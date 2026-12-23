@@ -21,6 +21,8 @@ type MessageInk uint8
 const (
 	MessageWhite MessageInk = iota
 	MessageGrey
+	// messagePlayerInk plus a player's number is that player's own ramp.
+	messagePlayerInk
 )
 
 // messageInkColor is the colour whose text.Shade ramp is ink's: level k of
@@ -176,6 +178,16 @@ func (v *Viewer) PostMessage(s string, ink MessageInk, life time.Duration) {
 	v.postMessageSlot(s, ink, life, 0, false)
 }
 
+// PostPlayerMessage is PostMessage in the colour ramp of player owner
+// (MISSION-MSGPOST-058); an owner without a colour takes white.
+func (v *Viewer) PostPlayerMessage(s string, owner uint32, life time.Duration) {
+	ink := MessageWhite
+	if _, ok := v.minimapOwnerColour(owner); ok && owner <= uint32(255-messagePlayerInk) {
+		ink = messagePlayerInk + MessageInk(owner)
+	}
+	v.postMessageSlot(s, ink, life, 0, false)
+}
+
 // postMessageSlot is PostMessage whose lines a later post of the same
 // non-zero slot replaces. With unlessNewest it drops a one-piece post equal to
 // the newest line standing. It reports whether it posted.
@@ -218,8 +230,15 @@ func (v *Viewer) setPlayerPaused(paused bool) {
 	}
 }
 
-// stepMessages delivers one clock reading to the message line.
+// stepMessages delivers one clock reading to the message line. A held mission
+// (a popup or the player's pause) sends no tick (ANIM-280, SESSION-125): the
+// reading only dates later posts, and the first tick after it counts the whole
+// span (MISSION-MSGLINE-057).
 func (v *Viewer) stepMessages(now time.Time) {
+	if v.popupOpen() || v.playerPaused {
+		v.messages.clock = now
+		return
+	}
 	v.messages.tick(now)
 }
 
@@ -227,7 +246,7 @@ func (v *Viewer) stepMessages(now time.Time) {
 // shadow one pixel down and right of its text in the line's ink. It is nil for
 // no font, no lines or lines that measure to no width. The text starts at the
 // picture's left edge.
-func composeMessages(lines []MessageLine, f *text.Font) *image.RGBA {
+func composeMessages(lines []MessageLine, f *text.Font, playerColour func(uint32) (color.RGBA, bool)) *image.RGBA {
 	if f == nil || f.Height() <= 0 || len(lines) == 0 {
 		return nil
 	}
@@ -243,6 +262,12 @@ func composeMessages(lines []MessageLine, f *text.Font) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, width+messageShadow, (len(lines)-1)*pitch+f.Height()+messageShadow))
 	for i, ln := range lines {
 		f.DrawFlat(img, ln.Text, messageShadow, i*pitch+messageShadow, messageShadowColor)
+		if ln.Ink >= messagePlayerInk && playerColour != nil {
+			if c, ok := playerColour(uint32(ln.Ink - messagePlayerInk)); ok {
+				f.DrawRamp(img, ln.Text, 0, i*pitch, numeralRamp(c))
+				continue
+			}
+		}
 		f.Draw(img, ln.Text, 0, i*pitch, messageInkColor(ln.Ink))
 	}
 	return img
@@ -258,7 +283,7 @@ func (v *Viewer) messagePresent() (*image.RGBA, image.Point, bool) {
 	}
 	if v.messagePic == nil || v.messageBuilt != v.messages.serial || v.messageSmooth != v.textSmoothingEnabled {
 		v.messagePic, v.messageBlit, v.messageText = glyphPicture(v.textSmoothingEnabled, func() *image.RGBA {
-			return composeMessages(v.MessageLines(), v.font)
+			return composeMessages(v.MessageLines(), v.font, v.minimapOwnerColour)
 		})
 		v.messageFresh = true
 		v.messageBuilt, v.messageSmooth = v.messages.serial, v.textSmoothingEnabled

@@ -555,7 +555,7 @@ func (mw *mapWorld) attachLockstep(localSlot uint32, transport TurnTransport, ge
 	if mw.localSlot != localSlot {
 		mw.bindLocalPage(localSlot)
 		if mw.fog != nil {
-			mw.fog.refresh(mw.world, mw.localSlot)
+			mw.refreshFog()
 		}
 		if mw.view != nil {
 			mw.view.SetLocalOwner(mw.localSlot)
@@ -701,6 +701,7 @@ func (mw *mapWorld) pollSession(peerAhead func(gen uint32) bool) {
 		return
 	}
 	s.receive()
+	mw.takeSessionChat()
 	if s.mapTicks != 0 && s.end == SessionPlaying && peerAhead(s.gen) {
 		for ticks := 1; ticks != 0 && s.end == SessionPlaying; {
 			ticks, _ = mw.tryLockstepTurn()

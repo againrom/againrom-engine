@@ -407,6 +407,10 @@ func TestEveryEntityGlyphStandsOnItsOwnCellsMarkerGeometry(t *testing.T) {
 							entityPinPlace(cam, lift(e.Cell),
 								terrain.SelectionMarkerRects(e.Cell.X, e.Cell.Y, w, h, terrain.CellSize)...)...)
 					}
+				}
+				// Bars go by cell row, then column from the right: rows 1, 2,
+				// 4 and 6 of the four.
+				for _, e := range []MapEntity{ents[2], ents[0], ents[1], ents[3]} {
 					bar, ok := terrain.StatusBarRect(terrain.HealthBar, e.Cell.X, e.Cell.Y, w, h, e.Art)
 					fill, pool := terrain.StatusBarFill(terrain.HealthBar, bar.Dx(), e.HP, e.MaxHP)
 					if !ok || !pool {

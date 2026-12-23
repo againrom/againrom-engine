@@ -314,7 +314,7 @@ func (mw *mapWorld) cheatUnitStatistics() {
 	var rows []unitStatRow
 	hostile, relations := mw.chatGame().hostileStats, mw.world.Relations()
 	for _, e := range mw.world.Entities() {
-		if hostile && !relations.Hostile(e.Owner, mw.localSlot) {
+		if !relations.Hostile(mw.localSlot, e.Owner) {
 			continue
 		}
 		var xp uint64

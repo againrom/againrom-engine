@@ -1762,7 +1762,7 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 			v.ClearMessages()
 		}
 		if in.FPS {
-			v.ToggleFPS()
+			a.flow.fpsShown = v.ToggleFPS()
 		}
 		v.quickSpellLabels = missionShortcutMarks(a.activeMissionKeys(), a.player.keys)
 		if !quickBlocked {

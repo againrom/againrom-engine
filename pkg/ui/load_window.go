@@ -344,7 +344,21 @@ func (f *flow) cancelPage(v pageView) {
 		f.clearMessage()
 		return
 	}
+	exit := f.failureLoad()
 	f.closeLoad()
+	if exit {
+		f.takeNoticeAction(NoticeExitMain)
+	}
+}
+
+// failureLoad reports a load page opened from the failure panel. Leaving it
+// without a chosen save is Exit to Main Menu (MISSION-DEFEAT-059, MISSION-067).
+func (f *flow) failureLoad() bool {
+	if f.loadBack != ScreenMap || f.viewer == nil || f.advance == nil {
+		return false
+	}
+	_, kind, open := f.viewer.NoticeState()
+	return open && kind == NoticeFailure
 }
 
 // stepPage drives one frame of the open page: the question or window that

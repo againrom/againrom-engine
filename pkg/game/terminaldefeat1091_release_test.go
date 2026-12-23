@@ -88,10 +88,10 @@ func TestReleaseTerminalDefeat1091AppNativeContinuation(t *testing.T) {
 	before, _ := old.world.MarshalBinary()
 	// The actual store list is captured at panel open; remove and corrupt a
 	// listed row afterwards. Both refusals must retain the terminal session.
+	if err := app.HeadlessActivate("load game"); err != nil {
+		t.Fatal(err)
+	}
 	for _, corrupt := range []bool{false, true} {
-		if err := app.HeadlessActivate("load game"); err != nil {
-			t.Fatal(err)
-		}
 		path := filepath.Join(store.Dir, runningName)
 		if corrupt {
 			if err := os.WriteFile(path, []byte("malformed save"), 0o600); err != nil {
@@ -106,31 +106,32 @@ func TestReleaseTerminalDefeat1091AppNativeContinuation(t *testing.T) {
 		if app.Screen() != ui.ScreenLoad || app.HeadlessMessage() == "" || f.live != old {
 			t.Fatal("refused load changed the session or hid refusal")
 		}
-		if err := app.HeadlessKey("escape"); err != nil {
-			t.Fatal(err)
-		}
-		if err := app.HeadlessStep(); err != nil {
-			t.Fatal(err)
-		}
-		after, _ := old.world.MarshalBinary()
-		if app.Screen() != ui.ScreenMap || !app.HeadlessNoticeOpen() || !bytes.Equal(before, after) {
-			t.Fatal("cancel resumed failed gameplay or changed XP/HP")
-		}
 		// Restore only the temporary fixture, never the lawful install.
 		if err := os.WriteFile(path, runningBytes, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
+	// Cancel in the load list opened from the failure panel exits.
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.HeadlessStep(); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := old.world.MarshalBinary()
+	if app.Screen() != ui.ScreenMenu || !bytes.Equal(before, after) {
+		t.Fatal("cancel did not exit to the menu or changed XP/HP")
+	}
 	scenario, err := ReadHeadlessScenario(filepath.Join("..", "..", "docs", "story", "1001_1100", "1091", "terminal-defeat.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	// DIV-610: the forced post-panel checkpoint belonged only to the AGS
-	// instrument. Keep the live failure, cancel, exit and pre-loss SAV LOAD.
+	// The scenario's panel steps ran above. Keep the menu and the pre-loss
+	// SAV LOAD.
 	if len(scenario.Steps) < 9 || scenario.Steps[7].Target != "lost 1091" {
 		t.Fatal("terminal scenario checkpoint shape changed")
 	}
-	scenario.Steps = append(scenario.Steps[:6], scenario.Steps[9:]...)
+	scenario.Steps = scenario.Steps[10:]
 	var trace bytes.Buffer
 	if err := RunHeadlessScenario(f, app, scenario, io.Discard, &trace); err != nil {
 		t.Fatalf("scenario: %v\n%s", err, trace.String())

@@ -67,6 +67,8 @@ var fogWalkTable = map[string]struct {
 		"digests the tint each entity paints under for the kept map picture; it draws no pixel and the tint gates nothing"},
 
 	// --- no map pixels ---
+	"putBackAt": {fogWalkNotADraw,
+		"asks whether the one selected hero is near the pointer to choose a cursor; the unit under the pointer comes from hoverMask, which reads the gated hover rectangles, so the bag never answers for a unit the fog hides"},
 	"beginSoundEntry":        {fogWalkNotADraw, "queues stage-one audio subjects; playHurt applies the existing visibility and placement gates when consumed"},
 	"RestoreSaveApplication": {fogWalkNotADraw, "validates saved selection identities before restoring viewer state; emits no map pixels"},
 	"SelectedUnits":          {fogWalkNotADraw, "returns the already-selected accepted ID population for book composition; emits no map pixels"},

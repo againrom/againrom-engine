@@ -6,7 +6,6 @@ import (
 
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
-	"againrom/pkg/ui"
 )
 
 // chatEffect names one operation a command row runs. An operation both games
@@ -110,7 +109,8 @@ func (mw *mapWorld) chatCommand(line string) {
 	g := mw.chatGame()
 	if !strings.HasPrefix(line, "#") {
 		if g.echo {
-			mw.view.PostMessage(mw.cheatDisplayPlayerName(mw.localSlot)+": "+EncodeInstallText(line, mw.view.TextSelector()), ui.MessageWhite, consoleLineLife)
+			mw.view.PostPlayerMessage(mw.cheatDisplayPlayerName(mw.localSlot)+": "+EncodeInstallText(line, mw.view.TextSelector()), mw.localSlot, consoleLineLife)
+			mw.sendSessionChat(line)
 		}
 		return
 	}

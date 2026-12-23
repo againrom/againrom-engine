@@ -2321,7 +2321,7 @@ func newMapWorldWith(w *sim.World, sched [][]sim.Command, units *terrain.UnitSet
 	// agree without either side converting.
 	b := w.Bounds()
 	mw.fog = newFogPlane(int(b.Width), int(b.Height))
-	mw.fog.refresh(w, mw.localSlot)
+	mw.refreshFog()
 	mw.stampMoved()
 	// The first push uses the restored world's tick, or zero for a fresh map.
 	mw.push()
@@ -4488,7 +4488,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// pushed. Ordinary updates retain the periodic world-tick cadence.
 	mw.stampMoved()
 	if mw.world.Tick()%fogPeriod == 0 || mw.localTeleportArrived(report.Relocations) {
-		mw.fog.refresh(mw.world, mw.localSlot)
+		mw.refreshFog()
 		mw.view.RefreshCheatFog()
 		// A mission's minimap shows its explored cells from the first
 		// periodic refresh that finds no opening notice up.

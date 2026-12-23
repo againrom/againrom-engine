@@ -77,7 +77,7 @@ func TestTerminalDefeat1091DisclosureGateClearsWithNotice(t *testing.T) {
 	}
 }
 
-func TestTerminalDefeat1091LoadRefusalsAndCancelKeepTheOldSession(t *testing.T) {
+func TestTerminalDefeat1091RefusalKeepsTheListAndCancelExits(t *testing.T) {
 	for _, refusal := range []string{"read", "open", "nil opener", "missing town"} {
 		t.Run(refusal, func(t *testing.T) {
 			load := func(string) (MapOpener, bool, error) {
@@ -107,14 +107,8 @@ func TestTerminalDefeat1091LoadRefusalsAndCancelKeepTheOldSession(t *testing.T) 
 			}
 			a.HeadlessKey("escape")
 			a.HeadlessStep()
-			if a.Screen() != ScreenMap || a.flow.viewer != seam.v || !seam.v.NoticeOpen() || a.flow.advance == nil || seam.ticks != before {
-				t.Fatal("cancel resumed a playable or torn-down mission")
-			}
-			if err := a.HeadlessActivate("exit to main menu"); err != nil {
-				t.Fatal(err)
-			}
-			if a.Screen() != ScreenMenu || a.flow.viewer != nil {
-				t.Fatal("explicit terminal exit retained the map")
+			if a.Screen() != ScreenMenu || a.flow.viewer != nil || seam.ticks != before {
+				t.Fatal("cancel did not exit to the main menu")
 			}
 		})
 	}

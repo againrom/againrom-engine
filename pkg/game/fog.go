@@ -3,6 +3,7 @@ package game
 import (
 	"image"
 
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -228,6 +229,18 @@ func (mw *mapWorld) stampAfterLoad() {
 	if mw.view != nil {
 		mw.push()
 	}
+}
+
+// refreshFog is the periodic refresh of the local player's fog: the bodies'
+// sight and the structures' sight.
+func (mw *mapWorld) refreshFog() {
+	mw.fog.refresh(mw.world, mw.localSlot)
+	if mw.mission == nil || mw.mission.table == nil {
+		return
+	}
+	mw.fog.fold(mw.world.StructureSight(mw.localSlot, func(kind uint16) uint8 {
+		return mapload.StructureScanRange(mw.mission.table, byte(kind))
+	}))
 }
 
 // fold ORs a stamp into the visible and explored layers without clearing.

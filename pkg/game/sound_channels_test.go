@@ -65,8 +65,8 @@ func TestSoundChannelsPersistRouteAndRejectFailedWrites(t *testing.T) {
 func TestSoundChannelPreferencesUseFieldDefaultsWithoutRepair(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "options.txt")
 	store := OptionsStore{Path: path}
-	if levels, err := store.SoundChannelVolumes(); err != nil || levels != audio.FullChannelVolumes() {
-		t.Fatal("old profile did not preserve full channels", levels, err)
+	if levels, err := store.SoundChannelVolumes(); err != nil || levels != (audio.ChannelVolumes{45, 45, 45}) {
+		t.Fatal("a profile without channels did not take the start volumes", levels, err)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatal("reading missing profile wrote a file")
@@ -75,7 +75,7 @@ func TestSoundChannelPreferencesUseFieldDefaultsWithoutRepair(t *testing.T) {
 	if err := os.WriteFile(path, []byte(payload), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if levels, err := store.SoundChannelVolumes(); err != nil || levels != (audio.ChannelVolumes{0, 100, 100}) {
+	if levels, err := store.SoundChannelVolumes(); err != nil || levels != (audio.ChannelVolumes{0, 45, 45}) {
 		t.Fatal("invalid field contaminated another channel", levels, err)
 	}
 	if err := store.SetSoundChannelVolumes(audio.ChannelVolumes{1, 2, 101}); err == nil {

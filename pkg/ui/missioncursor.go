@@ -103,14 +103,8 @@ func (v *Viewer) missionHoverCursor() (string, bool) {
 	if !v.gameAreaAt(v.cursorX, v.cursorY) {
 		return "default", true
 	}
-	// REPLACEMENTS (4) AND (5), the held-item cursor and `backpack`, are NOT
-	// applied here and are a named gap (`DIV-290`, the same row that carries
-	// (2) and (3): one row per claim, `AI-CURSOR-230`'s replacement list). This build draws the
-	// dragged item's own picture at the pointer while a drag is live
-	// (dragItemPresent, inventory.go) and mapCursorPresent already refuses to
-	// draw a manager cursor over it, so replacement (4)'s effect -- the hover
-	// cursor does not answer while an item is held -- is reproduced; the slot
-	// the original names and `backpack`'s own six conditions are not.
+	// REPLACEMENTS (4) AND (5), the held-item cursor and `backpack`, are the
+	// drag's own: dragItemPresent draws the item and putBackAt names the other.
 	if name, ok := v.armedMissionCursorAt(v.cursorX, v.cursorY); ok {
 		return name, true
 	}
@@ -169,6 +163,34 @@ func (v *Viewer) armedMissionCursorAt(x, y int) (string, bool) {
 	return missionModeCursor(mode)
 }
 
+// putBackCursor is the slot shown for a held item that a release would return
+// to the hero under it.
+const putBackCursor = "backpack"
+
+// putBackAt is replacement (5) of AI-CURSOR-230: an item is held, exactly one
+// player character of the local player is selected, the pointer's map cell is
+// within 2 of its own and a ground unit is under the pointer.
+func (v *Viewer) putBackAt(x, y int) bool {
+	if !v.dragActive || v.popupOpen() || !v.hasCursor || !v.gameAreaAt(x, y) {
+		return false
+	}
+	present := presentSelected(v.sel, v.entities)
+	if len(present) != 1 || !present[0].PlayerCharacter || present[0].Owner != v.localOwner {
+		return false
+	}
+	col, row, inside := v.groundCellAt(float64(x), float64(y))
+	if !inside || max(col-present[0].Cell.X, present[0].Cell.X-col) > 2 || max(row-present[0].Cell.Y, present[0].Cell.Y-row) > 2 {
+		return false
+	}
+	mask, _, _ := v.hoverMask(x, y)
+	return mask&hoverMaskUnit != 0
+}
+
+// putBackShown reports the held item's picture replaced by putBackCursor.
+func (v *Viewer) putBackShown() bool {
+	return v.dragActive && v.cursorMgr != nil && v.cursorMgr.CurrentName() == putBackCursor
+}
+
 // mapCursorName is the mission map's own cursor for this tick, outside attack
 // mode and a held item: the edge arrows first (AI-CURSOR-190, AI-CURSOR-207),
 // then the minimap's mode cursor, then the hover cursor, else `default`. It
@@ -217,7 +239,7 @@ func (v *Viewer) mapCursorName() string {
 // -WhenThisBuildDrawsOne). hoverHostilityCursor's own "attack" never sets the
 // flag, so it is never excluded here.
 func (v *Viewer) mapCursorPresent() (*image.RGBA, image.Point, bool) {
-	if v.attackShown() || v.dragActive || !v.hasCursor || v.cursorMgr == nil {
+	if v.attackShown() || v.dragActive && !v.putBackShown() || !v.hasCursor || v.cursorMgr == nil {
 		return nil, image.Point{}, false
 	}
 	if v.cursorAttackFromMode {

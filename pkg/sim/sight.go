@@ -438,7 +438,7 @@ func (w *World) Sight(owner uint32) []byte {
 	stamp := make([]byte, len(w.grid))
 	for i := range w.entities {
 		e := w.entities[i]
-		w.fogStamp(stamp, owner, &e)
+		w.fogBody(stamp, owner, &e)
 	}
 	return stamp
 }
@@ -473,29 +473,35 @@ var fogOwnerRules = [...]func(w *World, viewer, owner uint32) bool{
 // session matrix stores (R2-ENGINE-826).
 func (w *World) RevealsOwner(viewer, owner uint32) bool { return w.fogRevealed(viewer, owner) }
 
-// fogStamp ORs one body's fog stamp into stamp, the one walk of both games
-// (R2-ENGINE-643..646; TERR-FOG-266 states the first game's with the same
-// data). It returns unless the owner gate passes, the body is below the third
-// decay stage and its sight word is nonzero (R2-ENGINE-648). The walk centres
-// on the body's cell, seeded with the sight word (R2-ENGINE-644), and each
-// positive budget cell marks the 2x2 block (x,y)..(x+1,y+1) around a write
-// centre moved by half the footprint side (R2-ENGINE-646, TERR-FOG-273).
-// Only the fog reads this; the AI reader marches unchanged.
-func (w *World) fogStamp(stamp []byte, viewer uint32, e *Entity) {
-	word := e.SightWord(e.Humanoid)
-	if !w.fogRevealed(viewer, e.Owner) || e.Decay >= decayDarkStage || word == 0 {
+// fogBody stamps one body below the third decay stage with its sight word,
+// centred by half its footprint side (R2-ENGINE-646, TERR-FOG-273).
+func (w *World) fogBody(stamp []byte, viewer uint32, e *Entity) {
+	if e.Decay >= decayDarkStage {
 		return
 	}
-	from := cellOf(e)
-	var acc [sightArea]int32
-	w.marchInto(fogSight, nil, &acc, from, int32(word))
 	half := footprintSide(e.TokenSize) / 2
+	w.fogStamp(stamp, viewer, e.Owner, cellOf(e), int32(e.SightWord(e.Humanoid)), half, half)
+}
+
+// fogStamp ORs one object's fog stamp into stamp, the one walk of both games
+// (R2-ENGINE-643..646; TERR-FOG-266 states the first game's with the same
+// data). It returns unless the owner gate passes and the sight word is nonzero
+// (R2-ENGINE-648). The walk centres on the object's cell, seeded with the sight
+// word (R2-ENGINE-644), and each positive budget cell marks the 2x2 block
+// (x,y)..(x+1,y+1) around a write centre moved by the two halves. Only the fog
+// reads this; the AI reader marches unchanged.
+func (w *World) fogStamp(stamp []byte, viewer, owner uint32, from cell, word, halfX, halfY int32) {
+	if !w.fogRevealed(viewer, owner) || word == 0 {
+		return
+	}
+	var acc [sightArea]int32
+	w.marchInto(fogSight, nil, &acc, from, word)
 	for dy := int32(-sightHalf); dy <= sightHalf; dy++ {
 		for dx := int32(-sightHalf); dx <= sightHalf; dx++ {
 			if acc[sightOffset(dx, dy)] <= 0 {
 				continue
 			}
-			x, y := from.x+half+dx, from.y+half+dy
+			x, y := from.x+halfX+dx, from.y+halfY+dy
 			for _, c := range [4]cell{{x, y}, {x + 1, y}, {x, y + 1}, {x + 1, y + 1}} {
 				if i, ok := w.cellIndex(c.x, c.y); ok {
 					stamp[i] = 1
@@ -503,6 +509,18 @@ func (w *World) fogStamp(stamp []byte, viewer uint32, e *Entity) {
 			}
 		}
 	}
+}
+
+// StructureSight is the fog stamp of the structures: each one whose owner the
+// viewer's stamp admits and whose kind has a scan range stamps around its own
+// middle, by the bodies' walk (TERR-FOG-276, ANIM-289).
+func (w *World) StructureSight(viewer uint32, scanRange func(kind uint16) uint8) []byte {
+	stamp := make([]byte, len(w.grid))
+	for _, s := range w.structures {
+		word := int32(scanRange(s.Kind)) << 8
+		w.fogStamp(stamp, viewer, s.Owner, cell{s.Col, s.Row}, word, int32(s.Width)/2, int32(s.Height)/2)
+	}
+	return stamp
 }
 
 // SightOf is Sight restricted to the named entities: the same gate, the
@@ -513,7 +531,7 @@ func (w *World) SightOf(owner uint32, ids []EntityID) []byte {
 	for i := range w.entities {
 		e := w.entities[i]
 		if containsEntityID(ids, e.ID) {
-			w.fogStamp(stamp, owner, &e)
+			w.fogBody(stamp, owner, &e)
 		}
 	}
 	return stamp

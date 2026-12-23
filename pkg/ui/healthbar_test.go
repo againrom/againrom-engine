@@ -84,6 +84,8 @@ func hbViewer(t *testing.T) *Viewer {
 func TestOnlyTheLivingWithAHealthSystemCarryABar(t *testing.T) {
 	v := hbViewer(t)
 	grounds, fills := v.healthBarScreenRects()
+	// The sweep runs columns from right to left: read the fills by column.
+	slices.Reverse(fills)
 
 	if len(grounds) != 3 {
 		t.Fatalf("%d bar(s) over five units, want 3 — the dead one and the one with no health system "+
@@ -121,6 +123,8 @@ func TestOnlyMagesCarryABlueManaBar(t *testing.T) {
 		{ID: 4, Cell: image.Pt(4, 2), Life: LifeAlive, Mana: 0, MaxMana: 0},
 	})
 	grounds, fills := v.manaBarScreenRects()
+	// The sweep runs columns from right to left: read the fills by column.
+	slices.Reverse(fills)
 	if len(grounds) != 3 || len(fills) != 3 {
 		t.Fatalf("mana bars: %d bars and %d fills, want 3 and 3", len(grounds), len(fills))
 	}

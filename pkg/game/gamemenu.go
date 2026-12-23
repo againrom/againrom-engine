@@ -62,7 +62,12 @@ func gameMenuContext(mw *mapWorld, campaign bool, objective string) ui.GameMenuC
 // the local Player's relation toward a Player: bit 0 hostile (R2-ENGINE-1794,
 // AI-DIPLO-004), bit 1 ally (R2-ENGINE-1794), 0x10 vision (R2-ENGINE-2652),
 // and in the second game bit 2 (0x04) silent (R2-ENGINE-4440, R2-ENGINE-4441).
-// In the first game silent marks no bit any claim names; the map keeps it (DIV-6299).
+// The first game's Diplomacy window marks no bit for silent; the map keeps the
+// mark (DIV-6299).
+// silentRelation is the relation bit under which a Player's chat lines are not
+// shown (TEXT-206).
+const silentRelation = 0x04
+
 var (
 	diplomacyBits       = [ui.DiplomacyColumnKinds]byte{ui.DiplomacyEnemy: 1, ui.DiplomacyAlliance: 2, ui.DiplomacyVisible: 0x10}
 	secondDiplomacyBits = [ui.DiplomacyColumnKinds]byte{ui.DiplomacyEnemy: 1, ui.DiplomacyAlliance: 2, ui.DiplomacyVisible: 0x10, ui.DiplomacySilent: 4}

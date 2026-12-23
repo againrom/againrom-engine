@@ -20,6 +20,7 @@ const (
 	// spawn writes into `obj+0x42`/`+0x44`. It is read by the Field42 seed
 	// (fromalm.go, Structures) and by nothing in the footprint pass.
 	healthMaxSlot = 3
+	scanRangeSlot = 2
 
 	// blockingSlot is the BLOCKING set. The column's shipped title says
 	// passability, and a set bit makes its cell impassable, so the title is the
@@ -189,6 +190,17 @@ func BuildingName(t *Table, kind uint32) (row int, name string, ok bool) {
 	}
 	name = c.EntryName(row)
 	return row, name, name != ""
+}
+
+// StructureScanRange is the sight of a structure kind in cells, position
+// scanRangeSlot of the entry buildingParams selects (TERR-FOG-276); zero when
+// the table gives none.
+func StructureScanRange(t *Table, kind byte) uint8 {
+	p, ok := buildingParams(alm.Object{Kind: uint32(kind)}, t.buildings())
+	if !ok || len(p) <= scanRangeSlot || p[scanRangeSlot] < 0 {
+		return 0
+	}
+	return sightOf(p[scanRangeSlot])
 }
 
 // StructureMaxHealth is the maximum health the definition entry of

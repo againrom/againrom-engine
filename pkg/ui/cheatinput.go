@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"slices"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -125,9 +126,9 @@ func (a *App) stepCheatChat(in appInput) appInput {
 				keys := textInputKeys(in)
 				rules := TextInputRules{AppendOnly: true, SplitLineBreaks: true, ByteLimit: cheatChatLimit}
 				if keys.Backspace {
-					c.line = widgetkit.EditText(TextInputState{Text: c.line}, TextInputKeys{Backspace: true}, rules).Text
+					c.line = trimChatFront(widgetkit.EditText(TextInputState{Text: c.line}, TextInputKeys{Backspace: true}, rules).Text)
 					if n := len(c.history); c.line == "" && n > 0 {
-						c.line = c.history[n-1]
+						c.line = trimChatFront(c.history[n-1])
 						c.history = slices.Delete(c.history, n-1, n)
 					}
 					keys.Backspace = false
@@ -141,6 +142,10 @@ func (a *App) stepCheatChat(in appInput) appInput {
 	}
 	return in.passing(passCheatChat)
 }
+
+// trimChatFront drops the blanks at the front of a chat line, as Backspace
+// does (MENU-087).
+func trimChatFront(s string) string { return strings.TrimLeft(s, " \t\r\n\v\f") }
 
 // remember keeps a sent line, once when it repeats the newest one.
 func (c *cheatInputState) remember(line string) {

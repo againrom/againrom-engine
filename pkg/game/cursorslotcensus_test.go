@@ -50,7 +50,7 @@ func TestRegisteredCursorSlotsNamedByProductionCode(t *testing.T) {
 		}
 	}
 	sort.Strings(unnamed)
-	want := []string{"backpack", "dice", "sattack", "scast", "sdefault", "sdefend", "smove", "spatrol"}
+	want := []string{"dice", "sattack", "scast", "sdefault", "sdefend", "smove", "spatrol"}
 	if len(cursorRegistrations) != 28 || strings.Join(unnamed, " ") != strings.Join(want, " ") {
 		t.Fatalf("of %d slots, unnamed = %v, want %v", len(cursorRegistrations), unnamed, want)
 	}

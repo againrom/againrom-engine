@@ -38,9 +38,14 @@ func (v *Viewer) advanceCursorManager(now time.Time) {
 		v.cursorMgr.SetCursor("attack")
 		v.cursorAttackFromMode = true
 	case v.dragActive:
-		// See the doc above: the held item's own picture is drawn elsewhere,
-		// and leaving the manager's current cursor (and cursorAttackFromMode)
-		// untouched is correct.
+		// The held item's own picture is drawn elsewhere, and leaving the
+		// manager's current cursor is correct, except over the hero.
+		if v.putBackAt(v.cursorX, v.cursorY) {
+			v.cursorMgr.SetCursor(putBackCursor)
+			v.cursorAttackFromMode = false
+		} else if v.putBackShown() {
+			v.cursorMgr.SetCursor("default")
+		}
 	case v.popupOpen() && !v.popupCursor:
 		// A panel's first present keeps the last chosen cursor (MENU-307).
 	default:

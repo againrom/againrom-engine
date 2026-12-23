@@ -1335,7 +1335,7 @@ func (v *Viewer) DraggedDollSlot() (int, bool) {
 // no longer holds by the time TapSlop was crossed, which is not expected in
 // practice inside one held gesture but is refused rather than assumed.
 func (v *Viewer) dragItemPresent() (*image.RGBA, image.Point, bool) {
-	if !v.dragActive || v.dragIcon == nil || !v.hasCursor {
+	if !v.dragActive || v.dragIcon == nil || !v.hasCursor || v.putBackShown() {
 		return nil, image.Point{}, false
 	}
 	b := v.dragIcon.Bounds()

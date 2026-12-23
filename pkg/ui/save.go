@@ -691,6 +691,9 @@ func (f *flow) chooseLoad() {
 func (f *flow) loadChosen() {
 	i, ok := f.loadList.Choose()
 	if !ok {
+		if v, open := f.openPage(); open && f.failureLoad() {
+			f.cancelPage(v)
+		}
 		return
 	}
 	if f.loadGame == nil || i < 0 || i >= len(f.saves) {

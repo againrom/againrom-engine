@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"image"
 	"image/color"
 	"image/draw"
@@ -21,6 +22,7 @@ type statusBar struct {
 	Fill           int
 	Faded          bool
 	Value, Maximum int
+	air            bool
 }
 
 // statusBars admits visible units with positive pool maxima. A ground unit
@@ -58,9 +60,22 @@ func (v *Viewer) statusBars() []statusBar {
 			if !ok {
 				continue
 			}
-			bars = append(bars, statusBar{Cell: e.Cell, Kind: pool.kind, Rect: rect.Add(shift), Fill: fill, Faded: faded, Value: pool.value, Maximum: pool.maximum})
+			bars = append(bars, statusBar{Cell: e.Cell, Kind: pool.kind, Rect: rect.Add(shift), Fill: fill, Faded: faded, Value: pool.value, Maximum: pool.maximum,
+				air: e.DrawCategory == terrain.UnitAir})
 		}
 	}
+	// One sweep over the cells, rows downward and columns from right to left;
+	// in a cell the ground unit before the flyer, each health before mana
+	// (UNIT-248, TERR-SPR-138). A later bar lies over an earlier one.
+	slices.SortStableFunc(bars, func(a, b statusBar) int {
+		ground := func(air bool) int {
+			if air {
+				return 1
+			}
+			return 0
+		}
+		return cmp.Or(a.Cell.Y-b.Cell.Y, b.Cell.X-a.Cell.X, ground(a.air)-ground(b.air))
+	})
 	return bars
 }
 

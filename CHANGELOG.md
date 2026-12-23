@@ -22,11 +22,21 @@ modder or developer can notice gets no entry.
 - [BASE] In a network game a skill raised while the hero window is open no longer splits the two machines.
 - [BASE] A hero's maximum health and mana now count the partly learned experience everywhere: when a thing is put on or taken off, in town, at the next mission's start and in saves.
 - [BASE] A hero slowed below nothing, for example while overloaded, now keeps walking and turning slowly and gets back exactly his former speed. Before, he could turn fast and stay faster after the spell ended, and a skill raised meanwhile could change that speed.
+- [BASE] Holding an item over the selected hero shows an open bag at the pointer.
+- [BASE] A message line on the map no longer runs out while a menu or the pause holds the mission.
+- [BASE] A chat line you type shows in the colour of your player.
+- [BASE] In a network mission you now see and hear the chat lines of the other players.
+- [ROM1] The unit report of Alt and U counts only units hostile to you.
+- [BASE] After a defeat, leaving the load list without a save leads to the main menu instead of back to the defeat panel.
+- [BASE] The frame rate readout stays on and keeps its last rate into the next mission.
+- [BASE] Where the overhead bars of a crowd overlap, they lie in the order of the original.
+- [BASE] A new profile starts music, effects and speech quieter, at the volume of the original. Saved volumes stay.
 
 ### For map makers and modders
 
 - [BASE] F5 now plays a map that lies outside the folder of the open mod, saved or not, with the mod active and without adding the map to it. Before, the test play said the mission was refused, or asked where to save the map.
 - [ROM2] In the map editor a unit of a second game map now has a Name line, and the name is written to the mission's unit names page.
+- [BASE] A structure of the player with a sight range now clears the fog around it.
 
 ## 0.178.0
 

@@ -792,7 +792,7 @@ type Viewer struct {
 	// The frame-rate readout (fpsreadout.go): off at load, so the zero value is
 	// the default.
 	fpsShown bool
-	fps      fpsMeter
+	fps      *fpsMeter
 	fpsKey   fpsKey
 	fpsPic   *image.RGBA
 	fpsText  []text.DrawCall
@@ -1655,6 +1655,7 @@ func NewViewerWithStatics(title string, g terrain.Grid, set *terrain.Tileset, st
 		return nil, errNilTileset
 	}
 	v := &Viewer{
+		fps:                  new(fpsMeter),
 		wheelZoomPercent:     WheelZoomPercent,
 		textSmoothingEnabled: true,
 		tooltip:              &tooltipController{delay: DefaultTooltipDelay},
@@ -2903,7 +2904,7 @@ func (v *Viewer) step(in Input, now time.Time) {
 	// Sound delivery and entity retirement use the same wrapper and stay live.
 	v.stepNumerals(now)
 
-	// The message line keeps its UI clock through player pause and popups.
+	// The message line stands while the mission is held.
 	v.stepMessages(now)
 	v.stepMapChildren()
 

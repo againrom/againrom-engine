@@ -643,6 +643,8 @@ func TestFlow(t *testing.T) {
 			"kept": false,
 			// The next bird or animal call, which runs on over a LOAD.
 			"ambientDue": false,
+			// The frame-rate meter and its switch, which outlive a viewer.
+			"fps": false, "fpsShown": false,
 		}
 		if ft.NumField() != len(wantFields) {
 			names := make([]string, ft.NumField())

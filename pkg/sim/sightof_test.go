@@ -49,3 +49,22 @@ func TestSightOfStampsOnlyTheNamedBodiesOfTheOwner(t *testing.T) {
 		}
 	}
 }
+
+func TestStructureSightStampsTheViewersStructuresWithARange(t *testing.T) {
+	w := sightWorld(t, Bounds{Width: 45, Height: 45}, Terrain{})
+	w.structures = []Structure{
+		{Kind: 1, ID: 1, Col: 5, Row: 5, Width: 2, Height: 4, Owner: SelfSlot},
+		{Kind: 2, ID: 2, Col: 20, Row: 20, Width: 1, Height: 1, Owner: SelfSlot},
+		{Kind: 1, ID: 3, Col: 35, Row: 35, Width: 1, Height: 1, Owner: 2},
+	}
+	stamp := w.StructureSight(SelfSlot, func(kind uint16) uint8 {
+		if kind == 1 {
+			return 3
+		}
+		return 0
+	})
+	lit := func(x, y int) bool { return stamp[y*45+x] != 0 }
+	if !lit(6, 7) || lit(20, 20) || lit(35, 35) {
+		t.Fatal("structure stamp:", lit(6, 7), lit(20, 20), lit(35, 35))
+	}
+}

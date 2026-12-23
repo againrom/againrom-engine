@@ -374,6 +374,10 @@ type MapAdvance func(action ...NoticeAction) (NoticeDest, string, MapOpener)
 // transitions are decidable in a test and the engine layer above it holds no
 // branching of its own.
 type flow struct {
+	// The frame-rate meter and its switch outlive a mission's viewer
+	// (MENU-316, ANIM-435).
+	fps      fpsMeter
+	fpsShown bool
 	// openingStart marks a New Game whose first mission waits behind a
 	// world-map passage; the viewer that arrival enters starts the campaign.
 	openingStart                       bool
@@ -1152,6 +1156,8 @@ func (f *flow) enter(v *Viewer, tick MapTick, order MapOrder, cadence MapCadence
 	v.entryCampaignStart = (f.screen == ScreenChargen || f.openingStart) && v.missionCutscene > 0
 	f.openingStart = false
 	f.viewer = v
+	v.fps = &f.fps
+	v.fpsShown = f.fpsShown
 	v.keepAmbientDue(&f.ambientDue)
 	v.engineText = f.menuText
 	v.beginSoundEntry()

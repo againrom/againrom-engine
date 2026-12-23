@@ -459,8 +459,9 @@ func TestReleaseFPSReadoutCompositionAndSAVLoad(t *testing.T) {
 		}
 	}
 	groundAppLoad(t, coldApp, list, "fps-readout.sav")
-	if rate, _, _, shown := cold.live.view.FPSReadout(9000); rate != 0 || shown {
-		t.Fatal("same SAV/tick new successful LOAD inherited FPS", rate, shown)
+	// A successful LOAD keeps the meter and the switch (MENU-316, ANIM-435).
+	if rate, _, _, shown := cold.live.view.FPSReadout(10040); rate != retainedRate || !shown {
+		t.Fatal("successful LOAD lost the FPS sample or switch", rate, shown)
 	}
 	nextHash := cold.live.world.Hash()
 	cold.live.tick()

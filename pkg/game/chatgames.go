@@ -34,8 +34,8 @@ type chatAdapter struct {
 	unlockGate string
 	keys       map[byte]chatKey
 	help       []string
-	// hostileStats counts hostile units alone in the unit statistics and
-	// prints no empty lines before the totals (R2-ENGINE-5260).
+	// hostileStats gives the unit statistics the second game's blank rows
+	// and experience words (R2-ENGINE-5260).
 	hostileStats bool
 	// echo shows an ordinary line as chat and prints the debug letters'
 	// state lines.
