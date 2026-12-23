@@ -1097,8 +1097,8 @@ func TestKeyBlackClearsOnlyTheZeroWord(t *testing.T) {
 	pic.SetRGBA(1, 0, color.RGBA{G: 4, A: 0xff})
 	pic.SetRGBA(2, 0, color.RGBA{R: 0x80, G: 0x40, B: 0x20, A: 0xff})
 	screenart.KeyBlack(pic)
-	if got := pic.RGBAAt(0, 0).A; got != 0 {
-		t.Errorf("a pixel of word 0 kept alpha %d", got)
+	if got := pic.RGBAAt(0, 0); got != (color.RGBA{}) {
+		t.Errorf("a pixel of word 0 kept %v, which a blend adds to the ground", got)
 	}
 	if got := pic.RGBAAt(1, 0).A; got != 0xff {
 		t.Errorf("a near-black pixel lost alpha: %d", got)

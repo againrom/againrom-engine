@@ -42,11 +42,10 @@ func TestReleaseTavernInterior1121InstalledAppFramesSoundsAndNative(t *testing.T
 		}
 		pic := image.NewRGBA(image.Rect(0, 0, decoded.Width, decoded.Height))
 		for i, c := range decoded.Pix {
-			alpha := uint8(0xff)
-			if keyed && c.R == 0 && c.G == 0 && c.B == 0 {
-				alpha = 0
+			if keyed && c.R < 8 && c.G < 4 && c.B < 8 { // word 0 in RGB565
+				continue
 			}
-			pic.SetRGBA(i%decoded.Width, i/decoded.Width, color.RGBA{R: c.R, G: c.G, B: c.B, A: alpha})
+			pic.SetRGBA(i%decoded.Width, i/decoded.Width, color.RGBA{R: c.R, G: c.G, B: c.B, A: 0xff})
 		}
 		return pic
 	}

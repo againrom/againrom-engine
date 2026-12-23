@@ -419,18 +419,8 @@ func TestReleaseWeaponSwapAfterAQueuedDropEquipsNothingElse(t *testing.T) {
 		id := shieldWitnessSelect(t, f, app)
 		q := &qolWitness{f: f, app: app, id: id}
 		q.pause(t, true)
-		// An ordinary drop and pickup put the bow after the two-handed sword.
+		// The two-handed sword goes to the first shown cell, before the bow.
 		stacks, _ := f.live.world.CarriedStacks(id)
-		bow := slices.IndexFunc(stacks, func(s sim.ItemStack) bool { return s.Code == shieldWitnessBow })
-		if bow < 0 {
-			t.Fatal("the hero carries no bow")
-		}
-		at, _ := f.live.world.Entity(id)
-		f.live.enqueueDrop(false, bow, at.X, at.Y)
-		q.pause(t, false)
-		q.steps(t, 1)
-		q.pause(t, true)
-		stacks, _ = f.live.world.CarriedStacks(id)
 		sword := slices.IndexFunc(stacks, func(s sim.ItemStack) bool { return s.Code == shieldWitnessSword })
 		if sword < 0 {
 			t.Fatal("the hero carries no short sword")
@@ -438,7 +428,6 @@ func TestReleaseWeaponSwapAfterAQueuedDropEquipsNothingElse(t *testing.T) {
 		usePackCell(t, app, sword)
 		q.pause(t, false)
 		q.steps(t, 4)
-		q.key(t, "grab")
 		q.pause(t, true)
 		prev := f.live.packIndex(id, f.live.weaponSwap.previous[id].weapon)
 		packed, _ := f.live.world.CarriedStacks(id)

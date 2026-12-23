@@ -202,7 +202,9 @@ func TestReleaseItemInformationHasNoPriceLine(t *testing.T) {
 	t.Logf("pack cell %d: stored price %d, information %q", cell, taken.Price, want)
 
 	stacks, _ = f.live.world.CarriedStacks(hero)
-	if doc >= len(stacks) || stacks[doc].Code != code || stacks[doc].Price != -1 {
+	// The item taken off went to the first shown cell, before the access item.
+	doc = slices.IndexFunc(stacks, func(s sim.ItemStack) bool { return s.Code == code })
+	if doc < 0 || stacks[doc].Price != -1 {
 		t.Fatalf("hero pack after the hovers %+v, want the access item still at -1", stacks)
 	}
 	if got := stacks[cell].Price; got != taken.Price {

@@ -29,8 +29,9 @@ func packStackCells(stacks []sim.ItemStack, codes ...uint16) string {
 // 0x8134 off in the town shop after mission 10 and in mission 20 picks up
 // the 0x8134 lying in the Sack at (15,11): one cell of two through a mission
 // SAVE and cold LOAD. He then buys 0x8134 and the Wood Short Bow 0x8114 from
-// the weapons shelf: 0x8134 x3, and 0x8114, another code, in its own cell
-// through a town SAVE and cold LOAD (ITEM-MERGE-129).
+// the weapons shelf: 0x8134 x3, and 0x8114, another code, in its own cell at
+// the pickup's insert index 0 through a town SAVE and cold LOAD
+// (ITEM-MERGE-129, ITEM-248).
 func TestReleaseEqualBowsShareOnePackCell(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	const bow, cheap = 0x8134, 0x8114
@@ -95,12 +96,12 @@ func TestReleaseEqualBowsShareOnePackCell(t *testing.T) {
 	s := currentTownShop(g, "hero")
 	currentTownBuy(t, s, roomWeapons, bow)
 	currentTownBuy(t, s, roomWeapons, cheap)
-	if got := packStackCells(s.shopPackStacks(), bow, cheap); got != "[0x8134 x3 0x8114 x1]" {
-		t.Fatalf("town pack bows %s after two purchases; want 0x8134 x3 and 0x8114 x1", got)
+	if got := packStackCells(s.shopPackStacks(), bow, cheap); got != "[0x8114 x1 0x8134 x3]" {
+		t.Fatalf("town pack bows %s after two purchases; want 0x8114 x1 and 0x8134 x3", got)
 	}
 	h := currentTownReload(t, currentTownSave(t, g))
-	if got := packStackCells(currentTownShop(h, "hero").shopPackStacks(), bow, cheap); got != "[0x8134 x3 0x8114 x1]" {
-		t.Fatalf("cold town LOAD pack bows %s; want 0x8134 x3 and 0x8114 x1", got)
+	if got := packStackCells(currentTownShop(h, "hero").shopPackStacks(), bow, cheap); got != "[0x8114 x1 0x8134 x3]" {
+		t.Fatalf("cold town LOAD pack bows %s; want 0x8114 x1 and 0x8134 x3", got)
 	}
 }
 

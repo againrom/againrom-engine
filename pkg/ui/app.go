@@ -2905,15 +2905,17 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
 				c, hit := TownSurfaceControlAt(surface, p)
 				tavernCell := c.Kind == TownSurfaceControlCell && surface.Kind == TownSurfaceTavern
-				if hit && (tavernCell || in.buttonPress()) {
+				// The school's cells and buttons alone refuse a double click's
+				// second press (MENU-340, TAVERN-BUTTON-020, TOWN-344).
+				refuses := surface.Kind == TownSurfaceSchool && (c.Kind == TownSurfaceControlCell || c.Kind == TownSurfaceControlButton)
+				if hit && (!refuses || in.buttonPress()) {
 					a.townSurfacePress.Press(townSurfaceLatchID(c), true)
 					if presser, ok := a.flow.town.(TownSurfacePresser); ok {
 						presser.TownSurfacePress(c)
 					}
 					if c.Kind == TownSurfaceControlCell {
-						// The roster's double click runs its press again at
-						// the second press's point, then acts on the cell it
-						// hits (MENU-146, TAVERN-CLICK-019), when that cell
+						// The roster's double click selects again, then acts on
+						// the cell it hits (MENU-146, TAVERN-CLICK-019) if it
 						// holds the first press's occupant.
 						key := surface.Cells[c.Index].Key
 						a.clickTownSurface(c, tavernCell && in.PrimaryDouble && key == a.townSurfacePairKey)
@@ -2941,13 +2943,8 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 	// Mouse gestures retain the shelf, pack and trade-table routes. Panel
 	// shortcuts are dispatched above; Escape is handled before screen input.
 	if inShop {
-		// THE DRAG MACHINE'S OWN PER-FRAME ARM (1005 round 2, command.go's
-		// own "runs on EVERY SWALLOWED FRAME" doc restated): a press already
-		// armed keeps its own high-water distance current, and the doll's
-		// own suppression is pushed every frame a doll origin has crossed
-		// TapSlop — including the frame a release clears a.shopDragArmed,
-		// which is why this runs BEFORE the release case below rather than
-		// only in the press arm.
+		// An armed press keeps its greatest distance and the doll's
+		// suppression current each frame, the release's too.
 		if a.shopDragArmed {
 			held := a.shopDragMoved < TapSlop
 			// The window-pixel path converts through the placement's scale.
@@ -2983,11 +2980,8 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 		case shopRows != 0 && onFrame:
 			a.flow.scrollShop(wheelAt, shopRows)
 		case in.PrimaryPressed:
-			// THE DRAG MACHINE'S OWN ARM (1005 round 2): every press over the
-			// doll, the shelf grid or the pack strip is a candidate origin,
-			// resolved and held rather than acted on — a press that never
-			// crosses TapSlop is judged as a tap below, on release, exactly
-			// as command.go's own dragCandKind is.
+			// A press over the doll, the shelf or the pack strip may start a
+			// drag; one that never crosses TapSlop is a tap at its release.
 			a.shopPressDouble = false
 			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
 				a.shopPressX, a.shopPressY = p.X, p.Y
@@ -3033,13 +3027,10 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 					a.syncViewerLayout()
 				}
 			case armed && moved >= TapSlop:
-				// THE DRAG MACHINE'S OWN RELEASE: a candidate that crossed
-				// TapSlop is judged by where it LANDS, never by the ordinary
-				// click geometry — a release naming no recognised surface at
-				// all (dest, ok := ...; !ok) is `ITEM-DROP-008`'s counterpart
-				// for a town screen, DIV-088's own "no ground on a town
-				// screen": nothing is sent across the seam, so nothing moves
-				// and the item stays exactly where the drag began.
+				// A drag is judged by where it lands, never by the click
+				// geometry. A release over no known surface sends nothing and
+				// the item stays where the drag began: a town screen has no
+				// ground to drop the item upon (ITEM-DROP-008, DIV-088).
 				//
 				// held is the origin with the drag's Shift level: of the lift
 				// where the shop's rules say so (SHOP-225), else of this

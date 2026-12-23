@@ -200,18 +200,20 @@ func TestReleaseSchoolTraining1124InstalledAppFramesSoundAndNative(t *testing.T)
 		writeSchoolTrainingWitness(t, f, name, actual)
 	}
 
+	// The process's first paint steps at once: the clock's first stamp lies
+	// 100 ms back (TOWN-499).
 	frame := drawApp(0)
-	check("fighter-tr0000", frame, nil, fighterTR[0])
-	if s.schoolTraining().Sides[schoolFighterClass].TransitionIndex != 0 {
-		t.Fatal("zero-time App paint advanced entry tr")
+	check("fighter-tr0001", frame, nil, fighterTR[1])
+	if got := s.schoolTraining().Sides[schoolFighterClass].TransitionIndex; got != 1 {
+		t.Fatalf("the first App paint left entry tr at %d, want 1", got)
 	}
 	drawApp(83 * time.Millisecond)
-	if s.schoolTraining().Sides[schoolFighterClass].TransitionIndex != 0 {
+	if s.schoolTraining().Sides[schoolFighterClass].TransitionIndex != 1 {
 		t.Fatal("installed entry tr admitted 83ms equality")
 	}
-	for i := 0; i < 19; i++ {
+	for i := 1; i < 19; i++ {
 		elapsed := 84 * time.Millisecond
-		if i == 0 {
+		if i == 1 {
 			elapsed = time.Millisecond
 		}
 		frame = drawApp(elapsed)

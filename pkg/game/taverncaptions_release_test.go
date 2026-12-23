@@ -36,7 +36,7 @@ func TestReleaseTavernCaptionsMatchInstalledSelectionAndPixels(t *testing.T) {
 		for y := picture.Rect.Min.Y; y < picture.Rect.Max.Y; y++ {
 			for x := picture.Rect.Min.X; x < picture.Rect.Max.X; x++ {
 				p := picture.RGBAAt(x, y)
-				if p.R == 0 && p.G == 0 && p.B == 0 {
+				if p.R < 8 && p.G < 4 && p.B < 8 { // word 0 in RGB565
 					picture.SetRGBA(x, y, color.RGBA{})
 				}
 			}

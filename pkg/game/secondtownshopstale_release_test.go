@@ -44,9 +44,9 @@ func TestReleaseSecondTownDruidStaleStockSave(t *testing.T) {
 	runSpellWitnessChild(t, filepath.Join(dir, secondSaveFile(t, dir, "Stale")), "AGAINROM_SECOND_STALE_INPUT")
 }
 
-// TestReleaseSecondTownKaargDepartureStale: a departure that changes the record of
-// the location the stock was drawn for makes the next entry draw again, and
-// one that leaves the record equal keeps the stock.
+// TestReleaseSecondTownKaargDepartureStale: a departure that changes the
+// record the stock was drawn from leaves the shelves, for an entry too, and
+// the next town arrival draws them anew (R2-ENGINE-471, R2-ENGINE-473).
 func TestReleaseSecondTownKaargDepartureStale(t *testing.T) {
 	secondGameRoot(t)
 	f, app, s, _ := secondShopLaterTown(t, 2)
@@ -59,19 +59,30 @@ func TestReleaseSecondTownKaargDepartureStale(t *testing.T) {
 	if err := app.HeadlessKey("escape"); err != nil || c.room != secondTownSquare {
 		t.Fatal("escape", err)
 	}
-	// Loss control: a departure that writes nothing to record 2 keeps the stock.
+	// Loss control: a departure that names no record writes none.
+	record := c.shop.nativeRecords()[2]
 	c.shop.depart(99)
-	if c.shop.filled != 2 {
-		t.Fatal("a departure that changes no record marked the stock stale")
+	if !reflect.DeepEqual(record, c.shop.nativeRecords()[2]) {
+		t.Fatal("a departure of no mission changed the record")
 	}
 	c.current = partyPlace{1, 30}
 	c.completeBank(c.bank)
-	if c.shop.filled == 2 || c.bank[768] != 40 {
-		t.Fatalf("mission 30 departure: filled %d, stage %d", c.shop.filled, c.bank[768])
+	if reflect.DeepEqual(record, c.shop.nativeRecords()[2]) || c.bank[768] != 40 {
+		t.Fatalf("mission 30 departure: record %+v, stage %d", c.shop.nativeRecords()[2], c.bank[768])
 	}
 	c.current = partyPlace{2, 2}
 	secondShopEnter(t, f, app, s)
+	if c.shop.filled != 2 || !reflect.DeepEqual(first, c.shop.shelves) {
+		t.Fatalf("an entry with goods on the shelves drew again: filled %d", c.shop.filled)
+	}
+	if err := app.HeadlessKey("escape"); err != nil || c.room != secondTownSquare {
+		t.Fatal("escape", err)
+	}
+	if act := s.enterLocation(secondTown(2)); act.Msg != "" {
+		t.Fatal("arrival", act.Msg)
+	}
+	secondShopEnter(t, f, app, s)
 	if c.shop.filled != 2 || len(c.shop.shelves[0]) == 0 || reflect.DeepEqual(first, c.shop.shelves) {
-		t.Fatalf("next entry did not draw again: filled %d", c.shop.filled)
+		t.Fatalf("the arrival did not draw again: filled %d", c.shop.filled)
 	}
 }

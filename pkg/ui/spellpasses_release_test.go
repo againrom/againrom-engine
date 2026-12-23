@@ -119,10 +119,14 @@ func TestReleaseSpellPassesComposeInstalledArtAroundShadowsAndBodies(t *testing.
 				}
 				checked, changed := 0, 0
 				for y := 134; y < 155; y++ {
+					// Both solid 32x32 fixture units and their near-vertical
+					// shadows cover this literal interior; flying bodies stand 16
+					// pixels up and end at row 144 (ANIM-CATEGORY-084). Installed
+					// art is sampled from the raw decoded palette at the same cell.
+					if category == terrain.UnitAir && y == 144 {
+						sequence = sequence[:len(sequence)-2]
+					}
 					for x := 134; x < 155; x++ {
-						// Both solid 32x32 fixture units and their near-vertical
-						// shadows cover this literal interior. Installed art is
-						// sampled from the raw decoded palette at the same cell.
 						correct := releasePassPixel(art, x, y, sequence)
 						old := releasePassPixel(art, x, y, []string{"shadow", "shadow", "body1", "body2", "meteor", "fire", cloud, "earth"})
 						if got := target.pixels.RGBAAt(x, y); got != correct {

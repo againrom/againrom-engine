@@ -58,11 +58,10 @@ func loadTownSquareOracle(t *testing.T, f *FrontEnd) townSquareOracle {
 		}
 		pic := image.NewRGBA(image.Rect(0, 0, decoded.Width, decoded.Height))
 		for i, c := range decoded.Pix {
-			a := uint8(255)
 			if keyBlack && c.R < 8 && c.G < 4 && c.B < 8 { // word 0 in RGB565
-				a = 0
+				continue
 			}
-			pic.SetRGBA(i%decoded.Width, i/decoded.Width, color.RGBA{R: c.R, G: c.G, B: c.B, A: a})
+			pic.SetRGBA(i%decoded.Width, i/decoded.Width, color.RGBA{R: c.R, G: c.G, B: c.B, A: 255})
 		}
 		return pic
 	}

@@ -272,7 +272,9 @@ func sharedListBar(f *FrontEnd, arg image.Rectangle, rows, gap int) (image.Recta
 
 func assertInstalledFramedRows(t *testing.T, pic *image.RGBA, list image.Rectangle, pitch, rows, selected int) {
 	t.Helper()
-	shade, light, fill := color.RGBA{8, 8, 8, 255}, color.RGBA{94, 115, 101, 255}, color.RGBA{9, 7, 8, 255}
+	// dark is light's RGB565 word (11,28,12) at level 10 of 16, (4,10,4): the
+	// selected row darkens its bevel too (SESS-296).
+	shade, light, dark := color.RGBA{8, 8, 8, 255}, color.RGBA{94, 115, 101, 255}, color.RGBA{32, 40, 32, 255}
 	for i := range rows {
 		r := image.Rect(list.Min.X, list.Min.Y+i*pitch, list.Max.X, list.Min.Y+(i+1)*pitch)
 		bottom, right := r.Max.Y-2, r.Max.X-1
@@ -292,7 +294,7 @@ func assertInstalledFramedRows(t *testing.T, pic *image.RGBA, list image.Rectang
 		for _, x := range []int{r.Min.X + 1, r.Min.X + 2, right - 2, right - 1} {
 			want := light
 			if i == selected {
-				want = fill
+				want = dark
 			}
 			if got := pic.RGBAAt(x, bottom); got != want {
 				t.Fatalf("row %d bottom at %d,%d = %v want %v", i, x, bottom, got, want)

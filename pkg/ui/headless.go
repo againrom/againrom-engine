@@ -643,14 +643,15 @@ func (a *App) headlessDrawnMissionCard() (*image.RGBA, image.Point, error) {
 }
 
 // HeadlessGameMenuAction chooses a menu action by the production row's
-// action, rather than by its displayed label. The scenario vocabulary is
-// stable across installs, while the root labels come from the install's
-// localized dialogs.txt. Selection and activation still travel through the
-// same arrow and Enter dispatch as a windowed session.
+// action, not its displayed label: the vocabulary is stable across installs,
+// while the root labels come from the install's localized dialogs.txt.
+// Selection and activation travel through the arrow and Enter dispatch of a
+// windowed session. It ends a pair of clicks, as a click on the row does.
 func (a *App) HeadlessGameMenuAction(name string) error {
 	if a == nil || a.flow == nil {
 		return fmt.Errorf("headless game-menu action: nil application")
 	}
+	a.clicks.cancelPair()
 	if strings.EqualFold(strings.TrimSpace(name), "return") && a.flow.menuList == nil &&
 		(a.flow.screen == ScreenMap || a.flow.screen == ScreenTown) {
 		return nil // a window of the menu closed the menu with it

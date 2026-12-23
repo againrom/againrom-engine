@@ -36,14 +36,14 @@ func shopAnimationFixtureFS(t *testing.T, omit string) *vfs.FS {
 	for frame := 1; frame <= 29; frame++ {
 		path := fmt.Sprintf("shopanim/pose2-3/%d.bmp", frame)
 		if path != omit {
-			movies = append(movies, synth.File{Path: path, Data: shopSolidBMP(2, 2, color.RGBA{G: uint8(frame), A: 0xff})})
+			movies = append(movies, synth.File{Path: path, Data: shopSolidBMP(2, 2, color.RGBA{R: 0x80, G: uint8(frame), A: 0xff})})
 		}
 	}
 	for _, family := range []string{"yes", "no"} {
 		for frame := 2; frame <= 12; frame++ {
 			path := fmt.Sprintf("shopanim/%s/%d.bmp", family, frame)
 			if path != omit {
-				movies = append(movies, synth.File{Path: path, Data: shopSolidBMP(2, 2, color.RGBA{B: uint8(frame), A: 0xff})})
+				movies = append(movies, synth.File{Path: path, Data: shopSolidBMP(2, 2, color.RGBA{R: 0x80, B: uint8(frame), A: 0xff})})
 			}
 		}
 	}

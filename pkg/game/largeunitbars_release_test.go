@@ -87,10 +87,13 @@ func TestReleaseStatusBarsSpanALargeUnitsSelectionBox(t *testing.T) {
 		// health is the health bar's rectangle from the anchor pixel, the
 		// class centre's pixel on the footprint; zero for the one-cell rule.
 		health image.Rectangle
+		// height is what a flying body and its bars stand above the ground
+		// (UNIT-268, ANIM-CATEGORY-084).
+		height int
 	}
 	units := []*unit{
 		{name: "fighter", cell: image.Pt(18, 60), id: live.mission.ids[0]},
-		{name: "dragon", class: 71, cell: image.Pt(38, 61)},
+		{name: "dragon", class: 71, cell: image.Pt(38, 61), height: 16},
 		{name: "ogre", class: 66, cell: image.Pt(19, 19)},
 	}
 	for _, e := range live.world.EntityView() {
@@ -206,7 +209,7 @@ func TestReleaseStatusBarsSpanALargeUnitsSelectionBox(t *testing.T) {
 				t.Fatalf("the %s has no health pool: %+v", u.name, e)
 			}
 			faded := u.id != units[0].id
-			anchor := image.Pt(u.cell.X*32+16-int(cam.X), u.cell.Y*32+16+lift(u.cell)-int(cam.Y))
+			anchor := image.Pt(u.cell.X*32+16-int(cam.X), u.cell.Y*32+16+lift(u.cell)-int(cam.Y)-u.height)
 			if e.TokenSize > 1 {
 				d := (int(e.TokenSize) - 1) * 16
 				anchor = anchor.Add(image.Pt(d, d))
