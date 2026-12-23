@@ -73,7 +73,7 @@ var CaseFoldAllowed = map[string]string{
 	"pkg/game/music_preferences.go#FrontEnd.wireMusicPreferences": "looks a music title up by its lower-case key",
 	"pkg/game/music_preferences.go#musicTitles":                   "keys music titles by lower-case name",
 	"pkg/game/savactiondecode.go#checkCurrentWriterCarriers":      "matches a record name inside a save",
-	"pkg/game/savepages.go#secondSavePages":                       "upper-cases a dialog hint text",
+	"pkg/game/savepages.go#savePageWords.savePage":                "upper-cases a dialog hint text",
 	"pkg/game/savloadprerequisites.go#reservedParticipantName":    "matches the reserved player names of a map",
 	"pkg/game/scenario.go#HeadlessScenario.AssetSource":           "reads an asset source token of a scenario script",
 	"pkg/game/scenario.go#HeadlessStep.commands":                  "reads command tokens of a scenario script",

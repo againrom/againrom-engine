@@ -144,10 +144,11 @@ func escortF2Save(t *testing.T, f *FrontEnd, app *ui.App, name string) (string, 
 		}
 	}
 	text, kind, notice := f.LiveNotice()
+	dir := t.TempDir()
+	f.ConfigureSaveSeams(app, SaveStore{Dir: dir}, OriginalStore{}, nil)
 	if err := app.HeadlessKey("ctrl-f2"); err != nil || app.Screen() != ui.ScreenSave {
 		t.Fatalf("escort F2 SAVE: error=%v screen=%s message=%q notice=%t kind=%d text=%q", err, app.Screen(), app.HeadlessMessage(), notice, kind, text)
 	}
-	dir := t.TempDir()
 	if err := app.HeadlessSaveEdit(dir, name, ui.SaveSAV); err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +158,7 @@ func escortF2Save(t *testing.T, f *FrontEnd, app *ui.App, name string) (string, 
 	if f.live.world.Hash() != before {
 		t.Fatal("escort F2 SAVE changed World")
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, name+".sav"))
+	raw, err := os.ReadFile(filepath.Join(dir, savedAs(t, SaveStore{Dir: dir}, name)))
 	if err != nil {
 		t.Fatal(err)
 	}

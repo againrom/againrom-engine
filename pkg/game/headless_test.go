@@ -32,7 +32,7 @@ func TestHeadlessConvenienceSaveWritesCurrentSAV(t *testing.T) {
 	}
 	var saved string
 	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name, "scenario-save-") {
+		if strings.HasPrefix(entry.Label, "scenario-save-") {
 			saved = entry.Name
 		}
 		if filepath.Ext(entry.Name) != ".sav" {

@@ -99,7 +99,7 @@ func TestReleaseCorpseEntrySAVLoad(t *testing.T) {
 	if app.Screen() != ui.ScreenMap {
 		t.Fatal("named SAVE did not finish", app.Screen(), app.HeadlessMessage())
 	}
-	path := filepath.Join(store.Dir, "corpse-entry.sav")
+	path := filepath.Join(store.Dir, savedAs(t, store, "corpse-entry"))
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

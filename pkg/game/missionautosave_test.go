@@ -154,6 +154,7 @@ func TestMissionStartAutosaveUsesLastSuccessfulSaveDirectory(t *testing.T) {
 	first := SaveStore{Dir: t.TempDir()}
 	next := SaveStore{Dir: t.TempDir()}
 	app := f.App("mission autosave current directory")
+	app.SetSavePages(ui.SavePages{}) // the file window picks the folder
 	f.ConfigureSaveSeams(app, first, OriginalStore{}, nil)
 	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
 		t.Fatal(err)

@@ -87,8 +87,8 @@ type gameFiles struct {
 	// autoCastCaptions are the dialogs text lines of the automatic-casting
 	// row: its label and the three levels, or none.
 	autoCastCaptions []int
-	// savePages are the game's own load and save pages, or nil for the
-	// first game's LOAD window and save dialog. ownSaves makes both pages
+	// savePages are the game's own load and save pages; the first game's
+	// name no load page and keep its LOAD window. ownSaves makes both pages
 	// list only this game's game*.sav files by their label.
 	savePages func(*FrontEnd) *ui.SavePages
 	ownSaves  bool
@@ -268,7 +268,7 @@ var firstGameFiles = gameFiles{
 	itemPacket:             "",
 	itemRows:               nil,
 	autoCastCaptions:       nil,
-	savePages:              nil,
+	savePages:              firstSavePages,
 	ownSaves:               false,
 	sessionConfig:          "",
 	sessionHeroLabels:      false,

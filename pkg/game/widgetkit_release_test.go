@@ -162,6 +162,7 @@ func TestReleaseWidgetKitScreens(t *testing.T) {
 	}
 	openMissionGameMenu(t, app)
 	openMissionGameMenu(t, app)
+	app.SetSavePages(ui.SavePages{}) // the file window
 	if err := app.HeadlessGameMenuAction("save"); err != nil || app.Screen() != ui.ScreenSave {
 		t.Fatal("Save dialog", app.Screen(), err)
 	}

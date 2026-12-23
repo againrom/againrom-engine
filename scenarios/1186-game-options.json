@@ -29,6 +29,7 @@
     {"command": "activate", "target": "notice"},
     {"command": "capture", "name": "before_save"},
     {"command": "key", "key": "f2"},
+    {"command": "save_edit", "name": "Checkpoint"},
     {"command": "save_action", "target": "save"},
     {"command": "key", "key": "f3"},
     {"command": "key", "key": "enter"},

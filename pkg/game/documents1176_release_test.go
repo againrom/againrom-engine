@@ -263,7 +263,7 @@ func documentsUISave(t *testing.T, f *FrontEnd, app *ui.App, pages int) (*FrontE
 	if err := app.HeadlessSaveAction("save"); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(store.Dir, "Documents checkpoint.sav"))
+	raw, err := os.ReadFile(filepath.Join(store.Dir, savedAs(t, store, "Documents checkpoint")))
 	if err != nil {
 		t.Fatal("player SAVE did not publish SAV", err)
 	}

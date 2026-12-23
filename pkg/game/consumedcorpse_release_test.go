@@ -54,6 +54,10 @@ func consumedCorpseSave(t *testing.T, f *FrontEnd, app *ui.App, store SaveStore,
 	if app.Screen() != ui.ScreenMap {
 		t.Fatal("ordinary SAVE did not finish", app.Screen(), app.HeadlessMessage())
 	}
+	// The callers name the file: the list gives a new one a number.
+	if err := os.Rename(filepath.Join(store.Dir, savedAs(t, store, name)), filepath.Join(store.Dir, name+".sav")); err != nil {
+		t.Fatal(err)
+	}
 	raw, err := store.Read(name + ".sav")
 	if err != nil {
 		t.Fatal(err)

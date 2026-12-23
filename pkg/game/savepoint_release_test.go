@@ -102,7 +102,7 @@ func TestReleaseTwoSavePointsMissionAndCity(t *testing.T) {
 		if err := app.HeadlessSaveAction("save"); err != nil {
 			t.Fatal("resolved city SAVE", room, err)
 		}
-		raw, err := os.ReadFile(filepath.Join(store.Dir, label+".sav"))
+		raw, err := os.ReadFile(filepath.Join(store.Dir, savedAs(t, store, label)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -152,7 +152,7 @@ func TestReleaseTwoSavePointsMissionAndCity(t *testing.T) {
 	if err := app.HeadlessSaveAction("save"); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(store.Dir, "outward-city.sav"))
+	raw, err := os.ReadFile(filepath.Join(store.Dir, savedAs(t, store, "outward-city")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,6 +205,7 @@ func TestReleaseTwoSavePointsMissionAndCity(t *testing.T) {
 		t.Fatal("legacy return repeated reward")
 	}
 	resolvedStore := SaveStore{Dir: t.TempDir()}
+	cold.ConfigureSaveSeams(coldApp, resolvedStore, OriginalStore{}, nil)
 	if err := coldApp.HeadlessKey("ctrl-f2"); err != nil || coldApp.Screen() != ui.ScreenSave {
 		t.Fatal("resolved legacy F2", err)
 	}

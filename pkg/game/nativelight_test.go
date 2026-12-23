@@ -81,7 +81,7 @@ func nativeLightSaveFresh(t *testing.T, f *FrontEnd, front func(*testing.T) *Fro
 	entries, err := store.List()
 	var saved SaveEntry
 	for _, entry := range entries {
-		if entry.Name == "Scheduled light.sav" {
+		if entry.Label == "Scheduled light" {
 			saved = entry
 		}
 	}

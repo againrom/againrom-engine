@@ -4229,7 +4229,7 @@ a command does not take is refused. Commands of the front-end stage:
 | `wait_ticks` | `ticks` | steps the map screen that many ticks; the map screen only |
 | `wait_until` | `until`, `ticks` | steps the game until `until` holds or `ticks` steps pass (default 40000) |
 | `create_character` | `character` | sets the generation screen's character |
-| `save`, `save_open`, `save_edit`, `save_action`, `save_select` | `directory`, `name`, `target` | the SAVE dialog: `save` saves as `scenario-save-<time>` in one step; the others drive each step of the dialog |
+| `save`, `save_open`, `save_edit`, `save_action`, `save_select` | `directory`, `name`, `target` | the SAVE list: `save` makes a new save titled `scenario-save-<time>` in one step; the others drive each step. `name` is the title; `save_select` takes a row's index, 0 being the Empty Slot; `save_action` `overwrite` answers the question before a save is replaced. The list writes only to the scenario's save folder, so `directory` may name no other |
 | `abort_game` | none | ABORT GAME from the game menu, back to the main menu |
 | `capture` | `name` | records the state under `name`, once per name, and prints it with the town, the units seen and the texts of the screen (below) |
 | `frame` | `path` | writes the frame the game shows as a PNG (below) |

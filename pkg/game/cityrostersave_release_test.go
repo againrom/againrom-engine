@@ -24,7 +24,7 @@ func cityRosterF2Save(t *testing.T, app *ui.App, store SaveStore, label string) 
 	if err := app.HeadlessSaveAction("save"); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(store.Dir, label+".sav"))
+	raw, err := os.ReadFile(filepath.Join(store.Dir, savedAs(t, store, label)))
 	if err != nil {
 		t.Fatal(err)
 	}

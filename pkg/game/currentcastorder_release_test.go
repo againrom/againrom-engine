@@ -62,10 +62,11 @@ func castOrderF2Save(t *testing.T, f *FrontEnd, app *ui.App, name string) (strin
 	t.Helper()
 	f.live.world.PruneGroupsForSave() // SAVE prunes first; the rest of it changes nothing
 	before := f.live.world.Hash()
+	dir := t.TempDir()
+	f.ConfigureSaveSeams(app, SaveStore{Dir: dir}, OriginalStore{}, nil)
 	if err := app.HeadlessKey("ctrl-f2"); err != nil || app.Screen() != ui.ScreenSave {
 		t.Fatal("F2 SAVE", err, app.Screen())
 	}
-	dir := t.TempDir()
 	if err := app.HeadlessSaveEdit(dir, name, ui.SaveSAV); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +76,7 @@ func castOrderF2Save(t *testing.T, f *FrontEnd, app *ui.App, name string) (strin
 	if f.live.world.Hash() != before {
 		t.Fatal("F2 SAVE changed the current World")
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, name+".sav"))
+	raw, err := os.ReadFile(filepath.Join(dir, savedAs(t, SaveStore{Dir: dir}, name)))
 	if err != nil {
 		t.Fatal(err)
 	}

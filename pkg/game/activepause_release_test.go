@@ -291,6 +291,7 @@ func TestReleaseActivePauseOrderedSAVAndResume(t *testing.T) {
 	if err := app.HeadlessSaveAction("save"); err != nil {
 		t.Fatal(err)
 	}
+	paths[0] = filepath.Join(store.Dir, savedAs(t, store, "Paused expedition"))
 	if app.Screen() == ui.ScreenGameMenu {
 		if err := app.HeadlessGameMenuAction("return"); err != nil {
 			t.Fatal(err)

@@ -75,10 +75,11 @@ func autoGetF2Save(t *testing.T, f *FrontEnd, app *ui.App, name string) (string,
 	}
 	f.live.world.PruneGroupsForSave() // SAVE prunes first; the rest of it changes nothing
 	before := f.live.world.Hash()
+	dir := t.TempDir()
+	f.ConfigureSaveSeams(app, SaveStore{Dir: dir}, OriginalStore{}, nil)
 	if err := app.HeadlessKey("ctrl-f2"); err != nil || app.Screen() != ui.ScreenSave {
 		t.Fatal("F2 SAVE", err, app.Screen())
 	}
-	dir := t.TempDir()
 	if err := app.HeadlessSaveEdit(dir, name, ui.SaveSAV); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +98,7 @@ func autoGetF2Save(t *testing.T, f *FrontEnd, app *ui.App, name string) (string,
 	if app.Screen() != ui.ScreenMap {
 		t.Fatalf("%s: SAVE left the screen at %s", name, app.Screen())
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, name+".sav"))
+	raw, err := os.ReadFile(filepath.Join(dir, savedAs(t, SaveStore{Dir: dir}, name)))
 	if err != nil {
 		t.Fatal(err)
 	}

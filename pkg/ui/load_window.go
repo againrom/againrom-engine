@@ -46,8 +46,8 @@ type loadWindow struct {
 	// refusal is the prose of the refusal the window lists, for a run that
 	// draws no window.
 	refusal string
-	// question is the delete question of a page that asks in a window; it
-	// owns the page's input while the deletion awaits its answer.
+	// question is the delete or overwrite question of a page that asks in a
+	// window; it owns the page's input until its answer.
 	question dialogRun
 	// connect is the multiplayer connection box over the character page; it
 	// owns the page's input while open.
@@ -320,8 +320,8 @@ func (f *flow) commitDelete(v pageView) {
 	}
 }
 
-// stepPageQuestion drives the open delete question: its first answer deletes
-// as Ok does, any other leaves the question with the row still chosen.
+// stepPageQuestion drives the open question: its first answer deletes or
+// writes as Ok does, any other leaves it with the row still chosen.
 func (a *App) stepPageQuestion(v pageView, in appInput) {
 	font := a.flow.menuFont
 	if font == nil {

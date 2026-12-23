@@ -165,6 +165,7 @@ func TestReleaseSavedTypedLabelKeepsItsBytes(t *testing.T) {
 			wantBytes = append(wantBytes, stored)
 		}
 		dir := filepath.Join(store.Dir, fmt.Sprintf("Typed %d", block[0]))
+		f.ConfigureSaveSeams(app, SaveStore{Dir: dir}, OriginalStore{}, nil)
 		openMissionGameMenu(t, app)
 		if err := app.HeadlessGameMenuAction("save"); err != nil {
 			t.Fatal(err)
@@ -175,7 +176,7 @@ func TestReleaseSavedTypedLabelKeepsItsBytes(t *testing.T) {
 		if err := app.HeadlessSaveAction("save"); err != nil {
 			t.Fatal("save with the typed letters", err)
 		}
-		raw, err := ReadSaveFile(filepath.Join(dir, label+".sav"))
+		raw, err := ReadSaveFile(filepath.Join(dir, savedAs(t, SaveStore{Dir: dir, Selector: selector}, label)))
 		if err != nil {
 			t.Fatal(err)
 		}

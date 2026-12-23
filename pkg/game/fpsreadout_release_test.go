@@ -385,7 +385,7 @@ func TestReleaseFPSReadoutCompositionAndSAVLoad(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	path := filepath.Join(store.Dir, "fps-readout.sav")
+	path := filepath.Join(store.Dir, savedAs(t, store, "fps-readout"))
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -410,7 +410,7 @@ func TestReleaseFPSReadoutCompositionAndSAVLoad(t *testing.T) {
 	coldApp.SetCutscenes(nil)
 	cold.ConfigureSaveSeams(coldApp, store, OriginalStore{}, nil)
 	_, list, _ := cold.SaveSeams(store, OriginalStore{}, nil)
-	groundAppLoad(t, coldApp, list, "fps-readout.sav")
+	groundAppLoad(t, coldApp, list, filepath.Base(path))
 	loaded, ok := cold.live.entity(id)
 	if !ok || loaded.HP != int32(int16(hp)) || cold.live.world.Tick() != uint64(file.Head.CounterA) {
 		t.Fatal("source SAV Health/tick versus cold World", loaded, file.Head.CounterA)
@@ -458,7 +458,7 @@ func TestReleaseFPSReadoutCompositionAndSAVLoad(t *testing.T) {
 			t.Fatal("cancelled/failed LOAD reset FPS", failed, rate, shown)
 		}
 	}
-	groundAppLoad(t, coldApp, list, "fps-readout.sav")
+	groundAppLoad(t, coldApp, list, filepath.Base(path))
 	// A successful LOAD keeps the meter and the switch (MENU-316, ANIM-435).
 	if rate, _, _, shown := cold.live.view.FPSReadout(10040); rate != retainedRate || !shown {
 		t.Fatal("successful LOAD lost the FPS sample or switch", rate, shown)

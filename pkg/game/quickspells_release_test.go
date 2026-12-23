@@ -271,7 +271,7 @@ func TestReleaseQuickSpellsSaveFreshLoadAndCast(t *testing.T) {
 	rows, err := store.List()
 	var manual SaveEntry
 	for _, row := range rows {
-		if row.Name == "Quick spells.sav" {
+		if row.Label == "Quick spells" {
 			manual = row
 		}
 	}

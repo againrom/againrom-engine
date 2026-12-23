@@ -53,7 +53,7 @@ func saveDialogPreTownBattlefield(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(before, after) {
 		t.Fatal("SAV changed the live effect, World or campaign", err)
 	}
-	raw2, err := ReadSaveFile(filepath.Join(dir, "Mission20 return.sav"))
+	raw2, err := ReadSaveFile(filepath.Join(dir, savedAs(t, SaveStore{Dir: dir}, "Mission20 return")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,7 @@ func saveDialogPreTownBattlefield(t *testing.T) {
 	if err := app.HeadlessSaveAction("save"); err != nil {
 		t.Fatal("second mission SAVE", err)
 	}
-	checkpoint := loadAreaContinuation(t, filepath.Join(dir, "Mission20 checkpoint.sav"))
+	checkpoint := loadAreaContinuation(t, filepath.Join(dir, savedAs(t, SaveStore{Dir: dir}, "Mission20 checkpoint")))
 	assertCurrentWorldEqual(t, f.live.world, checkpoint.live.world, "second pre-town LOAD")
 	f.LiveAdvance(1)
 	checkpoint.LiveAdvance(1)
@@ -140,7 +140,7 @@ func saveDialogRepeatedSuffix(t *testing.T) {
 			index := -1
 			for i, row := range state.Entries {
 				if row.Name == tc.selected {
-					index = len(state.Directories) + i
+					index = 1 + i // after the Empty Slot
 				}
 			}
 			if err := app.HeadlessSaveSelect(index); err != nil {
@@ -222,6 +222,7 @@ func TestCurrentSaveDialogMissionConfirmationAndColdContinuation(t *testing.T) {
 	}
 	for cycle := 0; cycle < 2; cycle++ {
 		f.ConfigureSaveSeams(app, SaveStore{Dir: dir}, OriginalStore{}, nil)
+		app.SetSavePages(ui.SavePages{}) // the file window names the unreadable target
 		before := f.live.world.Hash()
 		if err := app.HeadlessKey("ctrl-f2"); err != nil || app.Screen() != ui.ScreenSave {
 			t.Fatal("open actual SAVE", app.Screen(), err)

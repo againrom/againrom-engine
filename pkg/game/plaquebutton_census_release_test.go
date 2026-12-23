@@ -263,12 +263,12 @@ func TestReleasePlaqueButtonCensus(t *testing.T) {
 		if err := app.HeadlessGameMenuAction("save"); err != nil || app.Screen() != ui.ScreenSave {
 			t.Fatal("Save dialog", app.Screen(), err)
 		}
-		away := image.Pt(320, 380)
+		away := image.Pt(320, 395)
 		census.pointer(t, app, "save-dialog", "hover", away)
 		for _, b := range []struct {
 			name string
 			at   image.Point
-		}{{"delete", image.Pt(196, 445)}, {"save", image.Pt(320, 445)}, {"cancel", image.Pt(444, 445)}, {"open", image.Pt(487, 65)}, {"up", image.Pt(570, 65)}} {
+		}{{"delete", image.Pt(319, 359)}, {"save", image.Pt(197, 359)}, {"cancel", image.Pt(441, 359)}} {
 			census.press(t, app, "save-dialog-"+b.name, b.at, away)
 		}
 	})

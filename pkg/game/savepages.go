@@ -27,9 +27,10 @@ var (
 	secondPageTitle   = image.Rect(102, 56, 538, 84)
 	secondPageMessage = image.Rect(120, 372, 527, 396)
 	secondPageName    = image.Rect(120, 98, 527, 122)
-	// secondPageQuestion is the delete question's window as the EN original
-	// draws it at 1024x768 (DIV-4176).
-	secondPageQuestion = ui.Dialog{ShapeSize: image.Pt(288, 224), TextTop: 57, TextWidth: 208, LinePitch: 17,
+	// savePageQuestion is the delete question's window as the second game's
+	// EN original draws it at 1024x768 (DIV-4176); no claim reads the first
+	// game's (DIV-7175).
+	savePageQuestion = ui.Dialog{ShapeSize: image.Pt(288, 224), TextTop: 57, TextWidth: 208, LinePitch: 17,
 		AnswerSize: image.Pt(82, 24), AnswerGap: 46, AnswerBottom: 28}
 	// secondSaveList and secondLoadList are the list arguments: 383 wide,
 	// the 24-pixel bar after them reaches the name box's right edge.
@@ -45,84 +46,167 @@ const (
 // secondEmptyInk is the Empty Slot row's white, selected or not.
 var secondEmptyInk = color.RGBA{240, 240, 240, 255}
 
-func secondPageButtons(top int, ok, del, cancel string) [3]ui.PageButton {
+// The first game's save page: the window and the three buttons of its LOAD
+// window (SESS-296), the name box at the claimed (40,68) and the list at
+// (40,128) inside it (MENU-126, MENU-121), seven rows of the LOAD list's
+// pitch, and the buttons 24 below them as LOAD's stand.
+var (
+	firstPagePanel   = image.Rect(76, 60, 556, 412)
+	firstPageTitle   = image.Rect(129, 86, 513, 114)
+	firstPageName    = image.Rect(116, 128, 524, 152)
+	firstPageHeading = image.Pt(116, 164)
+	firstSaveList    = image.Rect(116, 188, 497, 188)
+	firstPageMessage = image.Rect(116, 376, 516, 404)
+)
+
+const (
+	firstSaveRows      = 7
+	firstSaveButtonTop = 347
+)
+
+// pageButtonRow places Ok, Delete and Cancel: the first at left and top,
+// each width wide and 24 high, one every 122 pixels.
+func pageButtonRow(left, top, width int) [3]ui.PageButton {
 	var out [3]ui.PageButton
-	for i, caption := range []string{ok, del, cancel} {
-		out[i] = ui.PageButton{Rect: image.Rect(154+i*122, top, 250+i*122, top+24), Caption: caption}
+	for i := range out {
+		out[i].Rect = image.Rect(left+i*122, top, left+i*122+width, top+24)
 	}
 	return out
 }
 
-// secondSavePages builds the second game's load and save pages from its
-// dialogs.txt and patch.txt rows (R2-ASSET-098).
-func secondSavePages(f *FrontEnd) *ui.SavePages {
-	dialogs := &TextTable{}
-	patch := &TextTable{}
-	if f.Archives != nil {
-		dialogs = LoadTextTable(f.Archives.Containers, DialogsTextPath, f.textCode())
-		if p, err := openInstallContainers(f.Archives, patchArchive); err == nil {
-			patch = LoadTextTable(p, patchTextPath, f.textCode())
-		}
-	}
-	row := func(t *TextTable, i int, fallback string) string {
-		if s, ok := t.At(i); ok {
-			return s
-		}
-		return fallback
-	}
-	text := func(i int, fallback string, x, y int) ui.PageText {
-		return ui.PageText{Text: row(dialogs, i, fallback), At: image.Pt(x, y)}
-	}
-	title := func(i int, fallback string) ui.PageText {
-		return ui.PageText{Text: row(dialogs, i, fallback), Box: secondPageTitle}
-	}
-	heading := func(t ui.PageText) ui.PageText {
-		t.Focus = true
-		return t
-	}
-	selector := f.textSelector()
-	// The question is patch.txt row 50, the label and row 51 (R2-ENGINE-438);
-	// its answers are the engine's words.
-	confirm := ui.PageConfirm{Before: row(patch, 50, "Delete"), After: row(patch, 51, "?"), Window: secondPageQuestion,
-		Yes: encodeEngineWord(f.Words.Engine.Text("load.delete.yes"), selector),
-		No:  encodeEngineWord(f.Words.Engine.Text("load.delete.no"), selector)}
-	ok, del, cancel := row(dialogs, 0, "Ok"), row(dialogs, 157, "Delete"), row(dialogs, 1, "Cancel")
-	load := ui.NewSavePage(ui.SlotListPageProfile(), ui.SavePage{
-		Panel: secondPagePanel,
-		Texts: []ui.PageText{
-			title(151, "Load Saved Game"),
-			heading(text(24, "Load Game", 120, 98)),
-		},
-		List: secondLoadList, Rows: secondLoadRows, Ruled: true, RowHint: true,
-		Message: secondPageMessage, Buttons: secondPageButtons(338, ok, del, cancel),
-		Confirm: confirm, OKNeedsSave: true,
-	})
-	// The name box limit is the install language's record (R2-ENGINE-443).
-	limit := locale.OfEntry(f.Base().Profile.Language).SecondSaveNameLimit
-	save := ui.NewSavePage(ui.SlotListPageProfile(), ui.SavePage{
-		Panel: secondPagePanel,
-		Texts: []ui.PageText{
-			title(29, "Save Game"),
-			listing(heading(text(31, "Saved Games", 120, 134))),
-		},
-		List: secondSaveList, Rows: secondSaveRows, Ruled: true, RowHint: true,
-		Message: secondPageMessage, Buttons: secondPageButtons(318, ok, del, cancel),
-		Confirm: confirm,
-		NameBox: secondPageName, NameLimit: limit,
-		NameHint:  strings.ToUpper(row(dialogs, 30, "Enter a name for the saved game")),
-		EmptySlot: fontText(row(dialogs, 28, "<<< Empty Slot >>>"), selector),
-		EmptyInk:  secondEmptyInk,
-		Hidden:    secondSaveHidden(),
-		Slot:      secondSaveSlot,
-	})
-	return &ui.SavePages{Load: load, Save: &save}
+func secondPageButtons(top int) [3]ui.PageButton { return pageButtonRow(154, top, 96) }
+
+// savePageWords are the installed texts of a game's load and save pages: the
+// dialogs.txt and patch.txt rows, which both games number alike (R2-ASSET-098,
+// MENU-096, MENU-472).
+type savePageWords struct {
+	f              *FrontEnd
+	dialogs, patch *TextTable
+	selector       int
 }
 
-// secondSaveHidden are the names the save page does not list: the two the
-// original's restore points use (R2-SESSION-179) and the engine's quick and
-// timed slots, which only their own keys write (DIV-3080).
-func secondSaveHidden() []string {
-	out := []string{townLeaveSlot + savename.Original, townLeaveSlot + savename.Extended, missionStartSlot + savename.Original, missionStartSlot + savename.Extended}
+func (f *FrontEnd) savePageWords() savePageWords {
+	w := savePageWords{f: f, dialogs: &TextTable{}, patch: &TextTable{}, selector: f.textSelector()}
+	if f.Archives != nil {
+		w.dialogs = LoadTextTable(f.Archives.Containers, DialogsTextPath, f.textCode())
+		if p, err := openInstallContainers(f.Archives, patchArchive); err == nil {
+			w.patch = LoadTextTable(p, patchTextPath, f.textCode())
+		}
+	}
+	return w
+}
+
+// row is line i of t, or fallback.
+func (w savePageWords) row(t *TextTable, i int, fallback string) string {
+	if s, ok := t.At(i); ok {
+		return s
+	}
+	return fallback
+}
+
+// caption is dialogs.txt row i at a point, gold while the list has the focus.
+func (w savePageWords) caption(i int, fallback string, at image.Point) ui.PageText {
+	return ui.PageText{Text: w.row(w.dialogs, i, fallback), At: at, Focus: true}
+}
+
+// title is dialogs.txt row i centred in box.
+func (w savePageWords) title(i int, fallback string, box image.Rectangle) ui.PageText {
+	return ui.PageText{Text: w.row(w.dialogs, i, fallback), Box: box}
+}
+
+// question is a question in the page's window with the engine's answers.
+func (w savePageWords) question(before, after string) ui.PageConfirm {
+	return ui.PageConfirm{Before: before, After: after, Window: savePageQuestion,
+		Yes: encodeEngineWord(w.f.Words.Engine.Text("load.delete.yes"), w.selector),
+		No:  encodeEngineWord(w.f.Words.Engine.Text("load.delete.no"), w.selector)}
+}
+
+// deletes is patch.txt row 50, the label and row 51 (MENU-472, R2-ENGINE-438).
+func (w savePageWords) deletes() ui.PageConfirm {
+	return w.question(w.row(w.patch, 50, "Delete"), w.row(w.patch, 51, "?"))
+}
+
+// overwrites is the engine's own question before a save is replaced (DIV-7174).
+func (w savePageWords) overwrites() ui.PageConfirm {
+	before, after, _ := strings.Cut(w.f.Words.Engine.Text("save.overwrite.ask"), "%s")
+	return w.question(encodeEngineWord(before, w.selector), encodeEngineWord(after, w.selector))
+}
+
+// captioned gives a page its Ok, Delete and Cancel words.
+func (w savePageWords) captioned(page ui.SavePage) ui.SavePage {
+	for i, caption := range []string{w.row(w.dialogs, 0, "Ok"), w.row(w.dialogs, 157, "Delete"), w.row(w.dialogs, 1, "Cancel")} {
+		page.Buttons[i].Caption = caption
+	}
+	page.Confirm = w.deletes()
+	return page
+}
+
+// savePage is the one builder of a game's save page: page holds the game's
+// geometry, look and file rule, and the words, the Empty Slot row and the
+// questions are common.
+func (w savePageWords) savePage(profile ui.SavePageProfile, page ui.SavePage, title image.Rectangle, heading image.Point) *ui.SavePage {
+	page = w.captioned(page)
+	page.Texts = []ui.PageText{
+		w.title(29, "Save Game", title),
+		listing(w.caption(31, "Saved Games", heading)),
+	}
+	page.RowHint = true
+	page.Overwrite = w.overwrites()
+	page.NameHint = strings.ToUpper(w.row(w.dialogs, 30, "Enter a name for the saved game"))
+	page.EmptySlot = fontText(w.row(w.dialogs, 28, "<<< Empty Slot >>>"), w.selector)
+	out := ui.NewSavePage(profile, page)
+	return &out
+}
+
+// firstSavePages is the first game's save page; its LOAD window keeps its own
+// words (MENU-472).
+func firstSavePages(f *FrontEnd) *ui.SavePages {
+	return &ui.SavePages{Save: f.savePageWords().savePage(ui.AskingSlotListPageProfile(), ui.SavePage{
+		Panel: firstPagePanel,
+		List:  firstSaveList, Rows: firstSaveRows, Framed: true, BarGap: 3,
+		Message: firstPageMessage, Buttons: pageButtonRow(149, firstSaveButtonTop, 97),
+		NameBox: firstPageName,
+		Hidden:  saveHidden(missionStartSlot),
+		Slot:    numberedSaveSlot,
+	}, firstPageTitle, firstPageHeading)}
+}
+
+// secondSavePages builds the second game's load and save pages.
+func secondSavePages(f *FrontEnd) *ui.SavePages {
+	w := f.savePageWords()
+	load := ui.NewSavePage(ui.SlotListPageProfile(), w.captioned(ui.SavePage{
+		Panel: secondPagePanel,
+		Texts: []ui.PageText{
+			w.title(151, "Load Saved Game", secondPageTitle),
+			w.caption(24, "Load Game", image.Pt(120, 98)),
+		},
+		List: secondLoadList, Rows: secondLoadRows, Ruled: true, RowHint: true,
+		Message: secondPageMessage, Buttons: secondPageButtons(338),
+		OKNeedsSave: true,
+	}))
+	return &ui.SavePages{Load: load, Save: w.savePage(ui.SlotListPageProfile(), ui.SavePage{
+		Panel: secondPagePanel,
+		List:  secondSaveList, Rows: secondSaveRows, Ruled: true,
+		Message: secondPageMessage, Buttons: secondPageButtons(318),
+		// The name box limit is the install language's record (R2-ENGINE-443).
+		NameBox: secondPageName, NameLimit: locale.OfEntry(f.Base().Profile.Language).SecondSaveNameLimit,
+		EmptyInk: secondEmptyInk,
+		Hidden:   secondSaveHidden(),
+		Slot:     secondSaveSlot,
+	}, secondPageTitle, image.Pt(120, 134))}
+}
+
+// secondSaveHidden are the second game's: it has two restore points (R2-SESSION-179).
+func secondSaveHidden() []string { return saveHidden(townLeaveSlot, missionStartSlot) }
+
+// saveHidden are the names a save page does not list: the game's restore
+// points (MENU-472 for the first game's one) and the engine's quick and timed
+// slots, which only their own keys write (DIV-3080, DIV-7176).
+func saveHidden(restore ...string) []string {
+	var out []string
+	for _, slot := range restore {
+		out = append(out, slot+savename.Original, slot+savename.Extended)
+	}
 	for _, k := range allOwnedSlotKinds() {
 		for slot := range 3 {
 			out = append(out, string(k.slotBase(slot))+savename.Original)
@@ -141,8 +225,6 @@ func listing(t ui.PageText) ui.PageText {
 // leaves nothing. A name that any file of dir or any hidden name already
 // carries, compared as the host compares names, takes the smallest free
 // number " 2", " 3" and so on, so the slot never overwrites a file (DIV-4708).
-// The gameNNNN form takes the smallest number from 0 that no listed save
-// carries and whose file does not exist; 9998 and 9999 are never chosen.
 func secondSaveSlot(dir, label string, listed []string) string {
 	if base := saveFileBase(label); base != "" {
 		taken := map[string]bool{}
@@ -171,6 +253,14 @@ func secondSaveSlot(dir, label string, listed []string) string {
 			return name
 		}
 	}
+	return numberedSaveSlot(dir, label, listed)
+}
+
+// numberedSaveSlot is the Empty Slot's gameNNNN.sav, whatever the label: the
+// smallest number from 0 that no listed save carries (MENU-472,
+// R2-SESSION-179) and whose file does not exist; 9998 and 9999 are never
+// chosen.
+func numberedSaveSlot(dir, _ string, listed []string) string {
 	used := map[int]bool{}
 	for _, name := range listed {
 		if n, ok := saveSlotNumber(name); ok {

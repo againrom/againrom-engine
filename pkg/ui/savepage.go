@@ -18,7 +18,10 @@ type SavePageProfile struct {
 	fileNames, directories, overwriteQuestion, keyboardFocus bool
 	// genericName types the save name with the generic edit's backspace
 	// (MENU-369).
-	genericName                                          bool
+	genericName bool
+	// chosenTitleFirst writes the chosen row's file when its label is the typed
+	// one, though a row above it has the same label.
+	chosenTitleFirst                                     bool
 	activateRows, retainDeletedRow, clearDeleteAttempt   bool
 	clearListMessage, preserveListPointer, stopListError bool
 	fitButtons, selectNameOnOpen, reportDeletePath       bool
@@ -69,6 +72,17 @@ func SlotListPageProfile() SavePageProfile {
 	}
 }
 
+// AskingSlotListPageProfile is the slot list row whose Ok asks before it
+// overwrites a file. Of saves with one title the chosen one is written
+// (DIV-7174). Its name field is the generic edit (MENU-369), an empty row
+// picks the last save (MENU-144) and its controls sound.
+func AskingSlotListPageProfile() SavePageProfile {
+	row := SlotListPageProfile()
+	row.overwriteQuestion, row.chosenTitleFirst, row.genericName = true, true, true
+	row.emptyRowPicks, row.controlSound = true, true
+	return row
+}
+
 // loadWindowPageProfile is the first game's LOAD window row: the slot list
 // whose empty rows pick the last save and whose Ok with no choice closes it.
 func loadWindowPageProfile() SavePageProfile {
@@ -93,6 +107,9 @@ type SavePage struct {
 	Buttons [3]PageButton
 	// Confirm lays out the delete confirmation.
 	Confirm PageConfirm
+	// Overwrite is the window asking before a write over an existing file, on
+	// a page whose row asks; without one the page lists the files in its body.
+	Overwrite PageConfirm
 	// Ruled rules every list row and fills the chosen row opaque and dark.
 	Ruled bool
 	// Framed draws every list row as its own sunken frame, with no well
@@ -111,8 +128,8 @@ type SavePage struct {
 	// By default the save role starts with EmptySlot, followed by
 	// the listed saves except the Hidden names. NameBox holds the typed
 	// label, at most NameLimit characters when positive. Ok writes it to the
-	// selected row's file, or to the file Slot names from the box text for row 0, with no
-	// overwrite confirmation.
+	// selected row's file, or to the file Slot names from the box text for
+	// row 0, and asks before an overwrite only where the page's row says so.
 	NameBox   image.Rectangle
 	NameLimit int
 	// nameFits, when set, refuses a typed character by the text it makes.
@@ -227,8 +244,8 @@ type PageConfirm struct {
 // windowed reports whether the page asks in a notice window.
 func (c PageConfirm) windowed() bool { return c.Window.ShapeSize != (image.Point{}) }
 
-// question is the window asking to delete the save whose label the font
-// draws as label.
+// question is the window asking about the save whose label the font draws as
+// label.
 func (c PageConfirm) question(label string) dialogRun {
 	s := strings.ReplaceAll(c.Before, "#", " ") + label + strings.ReplaceAll(c.After, "#", " ")
 	w := dialogRun{Dialog: c.Window}
@@ -397,17 +414,20 @@ func (p SavePage) asCharacterList(c CharacterPage) SavePage {
 	return p
 }
 
-// SavePages supplies the load page and an optional save page description.
+// SavePages supplies a load page and a save page description, each optional:
+// a load page without a panel keeps the LOAD window, a nil save page the file
+// browser.
 type SavePages struct {
 	Load SavePage
 	Save *SavePage
 }
 
-// SetSavePages installs a game's pages. The first game's LOAD window is the
-// default and needs no call.
+// SetSavePages installs a game's pages.
 func (a *App) SetSavePages(p SavePages) {
-	load := p.Load
-	a.flow.pages.loadSet = &load
+	a.flow.pages.loadSet = nil
+	if load := p.Load; !load.Panel.Empty() {
+		a.flow.pages.loadSet = &load
+	}
 	a.flow.pages.saveSet = p.Save
 }
 
@@ -508,13 +528,22 @@ func (v pageView) confirming() bool {
 	return v.ui.confirm || v.edit.prepared != nil || v.ui.remove != nil
 }
 
-// asking reports whether a deletion awaits its answer in the page's question
-// window.
-func (v pageView) asking() bool { return v.confirming() && v.page.Confirm.windowed() }
+// pending is the layout of the question that awaits its answer: a prepared
+// write's own, else the deletion's.
+func (v pageView) pending() PageConfirm {
+	if v.edit.prepared != nil && v.page.Overwrite.windowed() {
+		return v.page.Overwrite
+	}
+	return v.page.Confirm
+}
+
+// asking reports whether a write or a deletion awaits its answer in the
+// page's question window.
+func (v pageView) asking() bool { return v.confirming() && v.pending().windowed() }
 
 // confirmingInPage reports whether a question awaits its answer in the
 // page's own body.
-func (v pageView) confirmingInPage() bool { return v.confirming() && !v.page.Confirm.windowed() }
+func (v pageView) confirmingInPage() bool { return v.confirming() && !v.pending().windowed() }
 
 // listFocus reports whether the list has the focus: always on a page without
 // a name field, else once a list key or a click in the list set it.

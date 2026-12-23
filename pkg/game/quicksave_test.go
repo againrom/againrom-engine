@@ -320,6 +320,7 @@ func TestQuickSaveAppFailureRecoveryAndManualDestination(t *testing.T) {
 		t.Fatal(err)
 	}
 	other := t.TempDir()
+	app.SetSavePages(ui.SavePages{}) // the file window picks the folder
 	if err := app.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}

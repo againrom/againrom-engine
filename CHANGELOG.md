@@ -193,6 +193,7 @@ modder or developer can notice gets no entry.
 - [BASE] When your multiplayer character could not be saved, or not with all his things, a window says so after every way of leaving the map; before, a host who changed the map was not told.
 - [BASE] A network character who does not fit the original's character file, for example with a weapon that poisons, an item of a mod or a number too large for it, is now kept whole in an extended file (.chrx or .a2cx) beside the usual ones and comes back whole on the next map and in the next game, for both players, also after an update of the mod. Before, the poison and the large numbers were lost.
 - [ROM1] A trap and the casting buildings of the Beast map that hold more power than the game allows now strike with power 100, as in the original; before, they struck harder.
+- [ROM1] Save Game now shows your saves as a list by title, as in the original: the first row makes a new save, a chosen row puts its title into the field, and the game asks before it replaces a save. Before, it was a window of files and folders.
 
 ### For map makers and modders
 

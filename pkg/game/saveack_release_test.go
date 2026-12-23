@@ -65,7 +65,7 @@ func TestReleaseSaveShowsTheScreenBehindTheMenu(t *testing.T) {
 			if err := app.HeadlessSaveAction("save"); err != nil || app.Screen() != want {
 				t.Fatal("SAVE did not return to the screen behind the menu", err, app.Screen(), app.HeadlessMessage())
 			}
-			raw, err := os.ReadFile(filepath.Join(out, "Readable checkpoint.sav"))
+			raw, err := os.ReadFile(filepath.Join(out, savedAs(t, store, "Readable checkpoint")))
 			if err != nil || !bytes.HasPrefix(raw, []byte("Asg&")) {
 				t.Fatal("ordinary SAVE produced no SAV", err)
 			}

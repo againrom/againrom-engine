@@ -74,7 +74,7 @@ func saveDialogMission(t *testing.T, f *FrontEnd, app *ui.App, out string) {
 	if _, err := os.Stat(filepath.Join(out, "Current expedition.ags")); !os.IsNotExist(err) {
 		t.Fatal("dialog produced AGS", err)
 	}
-	path := filepath.Join(out, "Current expedition.sav")
+	path := filepath.Join(out, savedAs(t, SaveStore{Dir: out}, "Current expedition"))
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -144,7 +144,7 @@ func saveDialogCurrentMission(t *testing.T, f *FrontEnd, path string, raw []byte
 	if err := app.HeadlessSaveAction("save"); err != nil {
 		t.Fatal("second interactive SAVE", err)
 	}
-	second := loadAreaContinuation(t, filepath.Join(filepath.Dir(path), "Second expedition.sav"))
+	second := loadAreaContinuation(t, filepath.Join(filepath.Dir(path), savedAs(t, SaveStore{Dir: filepath.Dir(path)}, "Second expedition")))
 	assertCurrentWorldEqual(t, cold.live.world, second.live.world, "second dialog cold LOAD")
 	actor, _ = cold.live.entity(hero)
 	cold.LiveOrder(uint32(hero), int(actor.X), int(actor.Y)+2)
@@ -315,6 +315,7 @@ func TestReleaseSaveDialog1173TownPairOverwriteAndRefusal(t *testing.T) {
 		t.Fatal(err)
 	}
 	app := f.App("1173 town")
+	app.SetSavePages(ui.SavePages{}) // the file window picks the folder
 	f.ConfigureSaveSeams(app, store, OriginalStore{}, nil)
 	if err := headlessOpenLoad(app); err != nil {
 		t.Fatal(err)

@@ -8,6 +8,7 @@
     {"command": "capture", "name": "before_save"},
     {"command": "key", "key": "f2"},
     {"command": "assert_state", "state": {"screen": "save"}},
+    {"command": "save_edit", "name": "Checkpoint"},
     {"command": "save_action", "target": "save"},
     {"command": "assert_state", "state": {"screen": "map"}},
     {"command": "key", "key": "f3"},

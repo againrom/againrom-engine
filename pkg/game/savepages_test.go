@@ -145,7 +145,7 @@ func TestSecondGamePagesAskDeleteInTheQuestionWindow(t *testing.T) {
 		t.Fatal("no save page")
 	}
 	for name, c := range map[string]ui.PageConfirm{"load": p.Load.Confirm, "save": p.Save.Confirm} {
-		if !reflect.DeepEqual(c.Window, secondPageQuestion) || c.Window.ShapeSize != image.Pt(288, 224) || c.Yes != "Yes" || c.No != "No" {
+		if !reflect.DeepEqual(c.Window, savePageQuestion) || c.Window.ShapeSize != image.Pt(288, 224) || c.Yes != "Yes" || c.No != "No" {
 			t.Fatalf("%s page: window %+v, answers %q %q", name, c.Window, c.Yes, c.No)
 		}
 	}
@@ -197,5 +197,177 @@ func TestNamedSecondGameSaveIsListedAndOpensTheLoadLock(t *testing.T) {
 	}
 	if n := len(scanSaves(saveScan{Dir: dir, Bounded: true, Regular: true, OfGame: true, Game: base.GameROM2, First: true})); n != 1 {
 		t.Fatalf("lock scan found %d saves", n)
+	}
+}
+
+// savedAs is the file of store whose title is title: a new save's name is a
+// number the list picks.
+func savedAs(t testing.TB, store SaveStore, title string) string {
+	t.Helper()
+	rows, err := store.List()
+	for _, row := range rows {
+		if row.Label == title {
+			return row.Name
+		}
+	}
+	t.Fatalf("no save titled %q in %v: %v", title, rows, err)
+	return ""
+}
+
+// TestFirstGameSaveListNumbersNewFilesAndAsksBeforeOverwrite drives the first
+// game's Save list without a mouse: the Empty Slot makes the lowest free
+// gameNNNN.sav, a row puts its title into the field, a write over a save asks
+// first and a refusal keeps its bytes, an equal title picks its save's file,
+// whatever the file is called, and Delete asks before it removes a row.
+func TestFirstGameSaveListNumbersNewFilesAndAsksBeforeOverwrite(t *testing.T) {
+	f := currentPoolFixtureFront(t, 91, 92)
+	store := SaveStore{Dir: t.TempDir()}
+	app := f.App("first game Save list")
+	f.ConfigureSaveSeams(app, store, OriginalStore{}, nil)
+	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
+		t.Fatal(err)
+	}
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err, app.HeadlessMessage())
+		}
+	}
+	state := func() ui.HeadlessSaveDialog {
+		t.Helper()
+		s, ok := app.HeadlessSaveState()
+		if !ok {
+			t.Fatal("the Save list is closed", app.Screen())
+		}
+		return s
+	}
+	open := func(saves int) {
+		t.Helper()
+		must(app.HeadlessKey("ctrl-f2"))
+		if s := state(); len(s.Entries) != saves || s.Request.Label != "" {
+			t.Fatalf("opened with %d saves and title %q, want %d and none", len(s.Entries), s.Request.Label, saves)
+		}
+		if rows := app.HeadlessRows(); len(rows) != saves+1 || rows[0].Text != "<<< Empty Slot >>>" {
+			t.Fatalf("rows %+v", rows)
+		}
+	}
+	write := func(title string) {
+		t.Helper()
+		must(app.HeadlessSaveEdit("", title, ui.SaveSAV))
+		must(app.HeadlessSaveAction("save"))
+	}
+	closed := func() {
+		t.Helper()
+		if app.Screen() != ui.ScreenMap {
+			t.Fatal("the save did not finish", app.Screen(), app.HeadlessMessage())
+		}
+	}
+	asked := func(name string) {
+		t.Helper()
+		if s := state(); !s.Confirmation || len(s.Existing) != 1 || filepath.Base(s.Existing[0]) != name {
+			t.Fatalf("no question over %s: %+v", name, s)
+		}
+	}
+
+	open(0) // the mission's restart save game9999.sav is not listed
+	if app.HeadlessSaveAction("save") == nil {
+		t.Fatal("an empty title was saved")
+	}
+	write("Camp")
+	closed()
+	if name := savedAs(t, store, "Camp"); name != "game0000.sav" {
+		t.Fatalf("the first new save is %s", name)
+	}
+
+	own := filepath.Join(store.Dir, "my own.sav")
+	must(os.Rename(filepath.Join(store.Dir, "game0000.sav"), own))
+	before, err := os.ReadFile(own)
+	must(err)
+	open(1)
+	must(app.HeadlessSaveSelect(1))
+	if s := state(); s.Request.Label != "Camp" {
+		t.Fatalf("the row put %q into the field", s.Request.Label)
+	}
+	write("Camp two")
+	asked("my own.sav")
+	must(app.HeadlessSaveAction("back"))
+	if s := state(); s.Confirmation || s.Request.Label != "Camp two" {
+		t.Fatalf("No left %+v", s)
+	}
+	if now, err := os.ReadFile(own); err != nil || string(now) != string(before) {
+		t.Fatal("No changed the save", err)
+	}
+	must(app.HeadlessSaveAction("save"))
+	must(app.HeadlessSaveAction("overwrite"))
+	closed()
+	if name := savedAs(t, store, "Camp two"); name != "my own.sav" {
+		t.Fatalf("the overwrite went to %s", name)
+	}
+
+	open(1)
+	write("New")
+	closed()
+	if name := savedAs(t, store, "New"); name != "game0000.sav" {
+		t.Fatalf("the next new save is %s", name)
+	}
+	rowOf := func(title string) int {
+		t.Helper()
+		for i, r := range app.HeadlessRows() {
+			if r.Text == title {
+				return i
+			}
+		}
+		t.Fatalf("no row %q", title)
+		return 0
+	}
+	before, err = os.ReadFile(own)
+	must(err)
+	open(2)
+	for _, row := range []int{rowOf("New"), 0} {
+		for _, no := range []func() error{
+			func() error { return app.HeadlessSaveAction("back") },
+			func() error { return app.HeadlessKey("escape") },
+			func() error { return app.HeadlessKey("enter") },
+		} {
+			must(app.HeadlessSaveSelect(row))
+			write("Camp two")
+			asked("my own.sav")
+			must(no())
+			if s := state(); s.Confirmation || s.Request.Label != "Camp two" || app.HeadlessListSelection() != row {
+				t.Fatalf("No left row %d, want %d: %+v", app.HeadlessListSelection(), row, s)
+			}
+		}
+	}
+	write("Camp three")
+	closed()
+	if name := savedAs(t, store, "Camp three"); name != "game0001.sav" {
+		t.Fatalf("after No a new title went to %s", name)
+	}
+	if now, err := os.ReadFile(own); err != nil || string(now) != string(before) {
+		t.Fatal("a new title after No changed the refused save", err)
+	}
+
+	// Of two saves with one title the chosen one is written.
+	must(os.WriteFile(filepath.Join(store.Dir, "copy.sav"), before, 0o644))
+	open(4)
+	for i, r := range app.HeadlessRows() {
+		if r.Text == "Camp two" {
+			must(app.HeadlessSaveSelect(i))
+			must(app.HeadlessSaveAction("save"))
+			asked(filepath.Base(state().Entries[i-1].Name))
+			must(app.HeadlessSaveAction("back"))
+		}
+	}
+	must(app.HeadlessSaveSelect(rowOf("New")))
+	must(app.HeadlessSaveAction("delete"))
+	if s := state(); !s.Confirmation || len(s.Entries) != 4 {
+		t.Fatalf("Delete did not ask: %+v", s)
+	}
+	must(app.HeadlessSaveAction("confirm"))
+	if s := state(); s.Confirmation || len(s.Entries) != 3 || s.Request.Label != "" {
+		t.Fatalf("after the delete: %+v", s)
+	}
+	if _, err := os.Stat(filepath.Join(store.Dir, "game0000.sav")); !os.IsNotExist(err) {
+		t.Fatal("the deleted save remains", err)
 	}
 }

@@ -159,6 +159,7 @@ func witnessSaveChooserStyle(t *testing.T, f *FrontEnd) {
 	})
 	t.Run("save-load-style", func(t *testing.T) {
 		app := f.App("installed Save style")
+		app.SetSavePages(ui.SavePages{}) // the file window draws its own list
 		t.Cleanup(app.StopAudio)
 		app.Layout(640, 480)
 		if err := app.OpenMission(f.DirectNewGame(10)); err != nil {

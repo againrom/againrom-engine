@@ -132,6 +132,7 @@ func TestScreenshotPublicationFailureRecoversPrivateStaging(t *testing.T) {
 func TestScreenshotKeepsLaunchDirectoryAfterSaveBrowse(t *testing.T) {
 	f := currentPoolFixtureFront(t, 91, 92)
 	a := f.App("screenshot profile")
+	a.SetSavePages(ui.SavePages{}) // the file window picks the folder
 	if err := a.OpenMission(f.MissionOpener(10)); err != nil {
 		t.Fatal(err)
 	}

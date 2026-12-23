@@ -96,7 +96,7 @@ func saveInnApp(t *testing.T, f *FrontEnd, app *ui.App) []byte {
 	if err := app.HeadlessSaveAction("save"); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, "Inn current.sav"))
+	raw, err := os.ReadFile(filepath.Join(dir, savedAs(t, SaveStore{Dir: dir}, "Inn current")))
 	if err != nil {
 		t.Fatal(err)
 	}

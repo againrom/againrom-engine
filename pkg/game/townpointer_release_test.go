@@ -120,6 +120,9 @@ func TestReleaseTownPointerPopupEntryAndColdLoad(t *testing.T) {
 	if err := r.app.HeadlessKey("ctrl-f2"); err != nil {
 		t.Fatal(err)
 	}
+	if err := r.app.HeadlessSaveEdit("", "Town square", ui.SaveSAV); err != nil {
+		t.Fatal(err)
+	}
 	if err := r.app.HeadlessSaveAction("save"); err != nil {
 		t.Fatal(err)
 	}

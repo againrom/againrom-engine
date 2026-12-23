@@ -222,7 +222,7 @@ func deliveryScopeControlled(w *deliveryWitness) {
 	if state, up := app.HeadlessSaveState(); up && state.Confirmation {
 		w.check(app.HeadlessSaveAction("overwrite"))
 	}
-	good, err := os.ReadFile(filepath.Join(store.Dir, "Lifecycle.sav"))
+	good, err := os.ReadFile(filepath.Join(store.Dir, savedAs(w.t, store, "Lifecycle")))
 	w.check(err)
 	if !bytes.Equal(good, baseline.raw) {
 		w.t.Fatal("ordinary SAVE did not write the complete current producer bytes")

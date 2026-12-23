@@ -465,6 +465,7 @@ func TestTimedAutosaveFollowsManualSaveDestination(t *testing.T) {
 	other := t.TempDir()
 	now := time.Unix(100, 0)
 	app := f.App("manual destination")
+	app.SetSavePages(ui.SavePages{}) // the file window picks the folder
 	f.ConfigureSaveSeams(app, store, OriginalStore{}, func() time.Time { return now })
 	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
 		t.Fatal(err)

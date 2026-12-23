@@ -3701,6 +3701,7 @@
 "save.nowhere" = "this build has nowhere to save to"
 "save.installed" = "installed game's folder"
 "save.installed_kept" = "a save in the installed game's folder is never deleted"
+"save.overwrite.ask" = "The saved game '%s' will be replaced. Continue?"
 "load.err.notown" = "this build has no town to load into"
 "load.err.nogame" = "the save named no game"
 "options.not_saved" = "Setting not saved: %v"

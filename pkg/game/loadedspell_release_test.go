@@ -158,7 +158,7 @@ func TestReleaseLoadedSpellBehavesAsBeforeSave(t *testing.T) {
 				b.Layout(1024, 768)
 				save, list, load := g.SaveSeams(store, OriginalStore{}, nil)
 				b.SetSaveSeams(save, list, load)
-				groundAppLoad(t, b, list, "Loaded spell.sav")
+				groundAppLoad(t, b, list, savedAs(t, store, "Loaded spell"))
 				for i := 0; b.HeadlessNoticeOpen() && i < 16; i++ {
 					loadedSpellReleaseKey(t, b, "enter")
 				}
