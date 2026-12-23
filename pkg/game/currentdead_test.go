@@ -16,7 +16,7 @@ import (
 func statesFixtureClass(a *poolFixtureActor) *poolFixtureActor {
 	a.typeID, a.equipmentRuntime = poolFixtureClass, &[3]byte{1, 0, 4}
 	a.loadWords = &[4]int16{10, 0, 0, 300}
-	a.profile = &profileFixture1107{stats: [3]uint16{30, 20, 20}, periods: [2]uint16{100, 50}}
+	a.profile = &actorProfileFixture{stats: [3]uint16{30, 20, 20}, periods: [2]uint16{100, 50}}
 	return a
 }
 

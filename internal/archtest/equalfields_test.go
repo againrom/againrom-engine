@@ -40,6 +40,7 @@ var equalFieldsKept = map[string]string{
 	"Profile.Variables": extendedMachineRow,
 	"Profile.Groups":    extendedMachineRow,
 	"Profile.Extended":  extendedMachineRow,
+	"Profile.Records":   extendedMachineRow,
 	// The viewer with no game's screen centres a notice on the map view.
 	"gameFiles.missionScreen.NoticeOnScreen": "the viewer's own zero screen takes the other arm",
 }

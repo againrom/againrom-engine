@@ -24,6 +24,17 @@ func TestWindowRowsHoldEachProgramsForm(t *testing.T) {
 	}
 }
 
+// needsDesktop skips a test that reads a window's size back while the desktop
+// is smaller than it, as under a full-screen program that set its own mode.
+func needsDesktop(t *testing.T) {
+	t.Helper()
+	const w, h = 1280, 960
+	widgetkit.ApplyWindowRow(WindowRow{W: w, H: h})
+	if gotW, gotH := ebiten.WindowSize(); gotW != w || gotH != h {
+		t.Skipf("the desktop holds a window of %dx%d, not %dx%d", gotW, gotH, w, h)
+	}
+}
+
 func TestApplyWindowRowSetsSizeLimitsAndResizing(t *testing.T) {
 	w, h := ebiten.WindowSize()
 	minW, minH, maxW, maxH := ebiten.WindowSizeLimits()
@@ -33,6 +44,7 @@ func TestApplyWindowRowSetsSizeLimitsAndResizing(t *testing.T) {
 		ebiten.SetWindowSize(w, h)
 		ebiten.SetWindowResizingMode(resizing)
 	})
+	needsDesktop(t)
 	for _, tc := range []struct {
 		name string
 		row  WindowRow

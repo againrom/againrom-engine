@@ -20,7 +20,7 @@ func actorProjection1115Fixture(t *testing.T, class string) (sav.DocumentData, S
 
 func actorProjectionFixture(t *testing.T, class string) (sav.DocumentData, SnapshotSAVActor, *sim.World) {
 	t.Helper()
-	profile := &profileFixture1107{stats: [3]uint16{20, 10, 5}, periods: [2]uint16{100, 50}, fractions: [2]byte{13, 27}}
+	profile := &actorProfileFixture{stats: [3]uint16{20, 10, 5}, periods: [2]uint16{100, 50}, fractions: [2]byte{13, 27}}
 	profile.attack = [24]byte{9, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0, 6, 0, 10, 2, 1, 3, 4, 5, 6, 2, 0xab, 0xcd}
 	profile.defence = [22]byte{8, 0, 7, 0, 0xe7, 3, 10, 0, 20, 0, 30, 0, 40, 0, 50, 0, 0xef, 1, 2, 3, 4, 5}
 	profile.modifier[40], profile.modifier[41] = 0x67, 0x89

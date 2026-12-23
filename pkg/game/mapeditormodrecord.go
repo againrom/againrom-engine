@@ -117,7 +117,7 @@ type fieldAt struct {
 	id                string
 	i                 int
 	prefix, key, rest string
-	word, tip, value  string
+	word, hint, value string
 	gone              error
 	owner             any
 	writes            []string
@@ -193,9 +193,9 @@ func (at *recordAt[R]) open(f *fieldRow[R], rest string) {
 		stem += "."
 	}
 	at.key, at.rest = at.prefix+stem+rest, rest
-	at.word, at.tip = id(cmp.Or(f.word, strings.TrimSuffix(stem, "."))), ""
+	at.word, at.hint = id(cmp.Or(f.word, strings.TrimSuffix(stem, "."))), ""
 	if f.help != "" {
-		at.tip = id(f.help)
+		at.hint = id(f.help)
 	}
 	if !f.spaces {
 		at.value = strings.TrimSpace(at.value)
@@ -528,8 +528,8 @@ func (at *fieldAt) label() string { return at.x.word(at.word) }
 
 // help is the help of the field, "" for a word without one.
 func (at *fieldAt) help() string {
-	if at.tip != "" {
-		return at.x.word(at.tip)
+	if at.hint != "" {
+		return at.x.word(at.hint)
 	}
 	for _, tail := range []string{".help", ".hint"} {
 		if h := at.x.word(at.word + tail); h != at.word+tail {

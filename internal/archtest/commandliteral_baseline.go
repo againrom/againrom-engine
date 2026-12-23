@@ -20,5 +20,5 @@ package archtest
 // outside pkg/sim/command.go writes one.
 var CommittedCommandLiterals = Ratchet{What: "sim.Command literals", Record: "CommittedCommandLiterals",
 	Instead: "a new test builds commands with the constructors", Committed: map[string]int{
-		commandLiteralTests: 905,
+		commandLiteralTests: 903,
 	}}

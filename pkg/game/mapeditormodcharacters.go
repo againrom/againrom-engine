@@ -308,7 +308,7 @@ var charactersRows = pageRows{files: heldFiles(mod.CharactersFile, mod.Companion
 			rows: slices.Concat([]fieldRow[mod.CharacterRow]{
 				{key: "name.", spaces: true, set: setCharacterName, show: func(at *characterAt) shown {
 					if at.r.Target != "" && at.r.NameKey == "" {
-						at.tip = "editor.characters.name.inherit.hint"
+						at.hint = "editor.characters.name.inherit.hint"
 					}
 					return at.only(!at.s.creatureTarget(*at.r), func() shown {
 						return at.langs(func(l string) string { return at.d.Strings[l][at.r.NameKey] })

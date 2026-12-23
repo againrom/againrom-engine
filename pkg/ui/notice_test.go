@@ -394,6 +394,7 @@ func TestSuccessPanelGeometryAndInputStateTable(t *testing.T) {
 			kind := NoticeSuccess
 			if tc.failure {
 				kind = NoticeFailure
+				a.flow.loadGame = func(string) (MapOpener, bool, error) { return nil, true, nil }
 				seam.v.setFailureLoadCheck(func() bool { return true })
 			}
 			seam.v.SetNotice("Mission Completed", kind)

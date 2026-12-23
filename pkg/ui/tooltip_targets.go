@@ -572,7 +572,7 @@ func (a *App) pageTooltip(p image.Point) tooltipTarget {
 		return tooltipTarget{tooltipText, "page/name", tooltipLines(v.page.NameHint), a.tooltip.baseFont}
 	}
 	for i, b := range v.page.Buttons {
-		if b.Hint != "" && p.In(b.Rect) {
+		if b.Hint != "" && v.page.layout().holds(i, p) {
 			return tooltipTarget{tooltipText, fmt.Sprintf("page/button/%d", i), tooltipLines(b.Hint), a.tooltip.baseFont}
 		}
 	}

@@ -103,8 +103,10 @@ func TestTargetMarksUseCurrentFinePoseAndBothActorPasses(t *testing.T) {
 	e.FinePosition, e.FineX, e.FineY = true, 192, 64
 	movedBack, movedFront := v.entityMarkRects(e)
 	shift := float64(terrain.CellSize / 4)
+	// The marks rise with the ground under the moved centre (TERR-327).
+	rise := float64(v.unitRise(e.Cell, image.Pt(terrain.CellSize/4, -terrain.CellSize/4)) - v.unitRise(e.Cell, image.Point{}))
 	for _, pair := range [][2]staticScreenRect{{back[0], movedBack[0]}, {front[0], movedFront[0]}} {
-		if pair[1].X-pair[0].X != shift || pair[1].Y-pair[0].Y != -shift {
+		if pair[1].X-pair[0].X != shift || pair[1].Y-pair[0].Y != -shift-rise {
 			t.Fatal("target mark used an old cell anchor instead of current fine pose", pair)
 		}
 	}
@@ -134,6 +136,7 @@ func TestMarksAndNumeralsShareALargeUnitsBodyAnchor(t *testing.T) {
 			}
 			body := sprites[0].Ground()
 			want := image.Pt(e.Cell.X*32+side*16+8, e.Cell.Y*32+side*16-8+shiftLift(shiftProjection(), relief, e.Cell))
+			want.Y -= v.unitRise(e.Cell, image.Pt(side*16-8, side*16-24))
 			if body != want {
 				t.Fatalf("side %d relief %v body %v, want %v", side, relief, body, want)
 			}

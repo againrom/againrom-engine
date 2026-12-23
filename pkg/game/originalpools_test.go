@@ -33,7 +33,7 @@ type poolFixtureActor struct {
 	classFlags                            byte   // U4C class flags; bit 4 is the mage bit
 	spells                                []byte // nil absent; non-nil slots 1..n, zero null
 	class                                 string // explicit Humanoid fixture; otherwise the old human flag
-	profile                               *profileFixture1107
+	profile                               *actorProfileFixture
 	holdings                              *holdingFixture
 	book                                  []*poolFixtureSpell
 	bookOff, off                          int       // literal writer positions for corruption tests

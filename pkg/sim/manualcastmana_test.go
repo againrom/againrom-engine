@@ -63,8 +63,8 @@ func TestRepeatedManualCastLeavesTheChargingRecord(t *testing.T) {
 }
 
 // A rule that pays at release: clicks never delay the wind-up, and the same
-// click on the release tick lets the cast release and spend once. Arriving
-// after that release, it starts the next animation as a recovery click does.
+// click on the release tick comes before the caster acts, so the cast releases
+// and spends once and no other starts.
 func TestRepeatedManualCastOnTheReleaseTickReleasesOnce(t *testing.T) {
 	spell := SpellRule{ID: 1, ManaCost: 5, MaxRange: 5, DamageMin: 4, DamageMax: 8, TargetsUnit: true, Damaging: true}
 	w := spWorld(t, 42, []SpellRule{spell}, spMage(1, 0, 0, 60, 50, 50, 1<<1), spEnt(2, 3, 0))
@@ -79,7 +79,7 @@ func TestRepeatedManualCastOnTheReleaseTickReleasesOnce(t *testing.T) {
 		t.Fatalf("repeated clicks changed the wind-up: %+v mana %d", w.bookCasts, w.entities[0].Mana)
 	}
 	events := StepObserved(w, []Command{spCast(1, 2, 1)})
-	if len(events) != 1 || w.entities[0].Mana != 45 || len(w.bookCasts) != 1 || w.bookCasts[0].Remaining != castWindupTicks(w.entities[0]) {
+	if len(events) != 1 || w.entities[0].Mana != 45 || len(w.bookCasts) != 0 {
 		t.Fatalf("release tick: %d events, mana %d, casts %+v", len(events), w.entities[0].Mana, w.bookCasts)
 	}
 }

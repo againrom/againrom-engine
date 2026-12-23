@@ -95,7 +95,7 @@ func structureFront(t *testing.T, generated ...bool) *FrontEnd {
 // The Player/Unit fixture establishes archive indices1..4; Building is5 and
 // its objects6/7. No production Building/slot projection supplies expected data.
 func structureSave1114(t *testing.T, remint uint32, badKey bool) []byte {
-	profile := &profileFixture1107{}
+	profile := &actorProfileFixture{}
 	profile.attack[20], profile.attack[21] = 20, 1
 	a := &poolFixtureActor{cell: 0x0c0b, hp: 100, maxHP: 100, name: "Builder witness", profile: profile,
 		loadWords: &[4]int16{100, 0, 0, 300}, equipmentRuntime: &[3]byte{1, 3, 2}}

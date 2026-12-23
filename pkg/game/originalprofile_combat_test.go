@@ -36,13 +36,13 @@ func TestOriginalProfile1107ElementalBlowAppAndNativeContinuation(t *testing.T) 
 						t.Fatal(err)
 					}
 				}
-				attacker := &profileFixture1107{periods: [2]uint16{100, 100}}
+				attacker := &actorProfileFixture{periods: [2]uint16{100, 100}}
 				attacker.attack[19], attacker.attack[21] = 20, tc.wire
-				target := &profileFixture1107{periods: [2]uint16{100, 100}}
+				target := &actorProfileFixture{periods: [2]uint16{100, 100}}
 				for i, p := range tc.protection {
 					binary.LittleEndian.PutUint16(target.defence[6+2*i:], uint16(p))
 				}
-				for _, p := range []*profileFixture1107{attacker, target} {
+				for _, p := range []*actorProfileFixture{attacker, target} {
 					binary.LittleEndian.PutUint16(p.modifier[10:], 65436) // -100: no regen masks a blow
 					binary.LittleEndian.PutUint16(p.modifier[14:], 65436)
 				}

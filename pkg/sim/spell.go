@@ -1595,10 +1595,22 @@ func (w *World) unitAimCell(t *Entity) (int32, int32) {
 func (w *World) withinCastReach(caster, target *Entity, reach int64, test castReachTest) bool {
 	a := castReachEnd{id: caster.ID, x: caster.X, y: caster.Y, size: caster.TokenSize}
 	b := castReachEnd{id: target.ID, x: target.X, y: target.Y, size: target.TokenSize}
-	if test == reachChoice && w.game.choiceByAnchor {
-		return withinCellCastReach(a, b, reach)
+	if test == reachChoice {
+		return choiceReaches[w.game.choiceReach](a, b, reach)
 	}
 	return withinFootprintCastReach(a, b, reach)
+}
+
+// choiceReaches are the measures of the automatic cast's candidate: the gap of
+// the two bodies, or their anchor cells.
+const (
+	choiceByFootprint uint8 = iota
+	choiceByAnchor
+)
+
+var choiceReaches = [...]func(a, b castReachEnd, reach int64) bool{
+	choiceByFootprint: withinFootprintCastReach,
+	choiceByAnchor:    withinCellCastReach,
 }
 
 type castReachEnd struct {

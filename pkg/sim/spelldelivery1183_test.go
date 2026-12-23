@@ -180,8 +180,10 @@ func TestDeliveryPointKeepsTargetAndIgnoresLaterCasterLoss(t *testing.T) {
 	if w.Hash() != back.Hash() || w.entities[1].HP != 995 {
 		t.Fatal("prepared point was retimed or cancelled")
 	}
+	standing := w.entities[1]
 	w.queuePointDelivery(0, 1, w.spells[0], 0)
 	w.entities[1].HP, w.entities[1].Decay, w.entities[1].CorpseDecayed = -10, DecayBones, true
+	torn := w.entities[1]
 	for i := 0; i < 30; i++ {
 		w.stepSpellDeliveries(nil)
 	}
@@ -190,8 +192,10 @@ func TestDeliveryPointKeepsTargetAndIgnoresLaterCasterLoss(t *testing.T) {
 	hero := &w.entities[0]
 	hero.HP, hero.TypeID, hero.GainsXP, hero.Mind = hero.MaxHP, PersistLow, true, 30
 	earned := hero.SkillXP
-	w.entities[1].HP, w.entities[1].XPValue = -10, 100000
+	w.entities[1] = standing
 	w.queuePointDelivery(0, 1, w.spells[0], 0)
+	w.entities[1] = torn
+	w.entities[1].XPValue = 100000
 	for i := 0; i < 30; i++ {
 		w.stepSpellDeliveries(nil)
 	}

@@ -19,7 +19,7 @@ import (
 
 // Independent wire fields: offsets are transcribed from the archive programme,
 // never read back through the projection under test or calculated from tables.
-type profileFixture1107 struct {
+type actorProfileFixture struct {
 	attack    [24]byte
 	defence   [22]byte
 	modifier  [64]byte
@@ -28,8 +28,8 @@ type profileFixture1107 struct {
 	fractions [2]byte
 }
 
-func literalProfile1107() *profileFixture1107 {
-	p := &profileFixture1107{stats: [3]uint16{0xfffd, 0x8001, 32766}, periods: [2]uint16{100, 100}, fractions: [2]byte{77, 51}}
+func literalProfile1107() *actorProfileFixture {
+	p := &actorProfileFixture{stats: [3]uint16{0xfffd, 0x8001, 32766}, periods: [2]uint16{100, 100}, fractions: [2]byte{77, 51}}
 	binary.LittleEndian.PutUint16(p.attack[:], 2000)
 	copy(p.attack[14:], []byte{40, 0, 1, 20, 0, 8, 0, 1, 211, 212})
 	binary.LittleEndian.PutUint16(p.defence[:], 0xfffe)

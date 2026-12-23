@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -620,8 +621,8 @@ func TestOrderAttackIsTheOnlySetterAndDecidesOnlyClearerIsTheRelease(t *testing.
 	if setters := funcsAssigning(t, "HasAttackTarget", "true", "binary.go"); len(setters) != 2 || setters[0] != "ImportOriginalActorActions" || setters[1] != "attachAttack" {
 		t.Errorf("HasAttackTarget = true is written (outside binary.go) by %v, want exactly [ImportOriginalActorActions attachAttack]", setters)
 	}
-	if callers := funcsCalling(t, "attachAttack"); len(callers) != 5 || callers[0] != "applyCommands" || callers[1] != "armCastApproach" || callers[2] != "cmdGroupAttack" || callers[3] != "copyQueuedVictim" || callers[4] != "orderAttack" {
-		t.Errorf("attachAttack is called by %v, want exactly [applyCommands armCastApproach cmdGroupAttack copyQueuedVictim orderAttack]", callers)
+	if callers := funcsCalling(t, "attachAttack"); !slices.Equal(callers, []string{"applyCommands", "armCastApproach", "cmdGroupAttack", "copyQueuedVictim", "importRecordedWalk", "orderAttack"}) {
+		t.Errorf("attachAttack is called by %v, want its four orders, their one setter and the LOAD of a record", callers)
 	}
 	if callers := funcsCalling(t, "releaseAttack"); len(callers) != 3 || callers[0] != "holdStrikeWindow" || callers[1] != "releaseFromBody" || callers[2] != "savedDecision" {
 		t.Errorf("releaseAttack is called by %v, want exactly [holdStrikeWindow releaseFromBody savedDecision]", callers)

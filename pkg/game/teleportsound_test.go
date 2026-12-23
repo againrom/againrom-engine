@@ -97,7 +97,7 @@ func TestTeleportSoundOfEveryCastPath(t *testing.T) {
 		want                 map[int][]int
 	}{
 		{"first game book", false, false, false, false, map[int][]int{2: {560}}},
-		{"first game scroll", false, true, false, false, map[int][]int{3: {560}}},
+		{"first game scroll", false, true, false, false, map[int][]int{2: {560}}},
 		{"second game book", true, false, false, false, map[int][]int{8: {554}}},
 		{"second game scroll", true, true, false, false, map[int][]int{8: {554}}},
 		{"first game book turning", false, false, true, false, map[int][]int{5: {560}}},

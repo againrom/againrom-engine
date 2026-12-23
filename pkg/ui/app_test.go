@@ -559,6 +559,7 @@ func TestStartupWindowRequestsNativeFullscreenOnMac(t *testing.T) {
 		ebiten.SetWindowSize(w, h)
 		ebiten.SetWindowResizingMode(resizing)
 	})
+	needsDesktop(t)
 	for _, tc := range []struct {
 		name, goos            string
 		monW, monH            int

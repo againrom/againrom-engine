@@ -219,6 +219,9 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 						if lit, ok := n.Value.(*ast.BasicLit); ok && key.Name == "words" {
 							args = append(args, &ast.BinaryExpr{X: lit, Op: token.ADD})
 						}
+						if key.Name == "lacks" {
+							args = append(args, n.Value)
+						}
 						switch {
 						case key.Name == "word" || key.Name == "CopyRefused" || strings.HasSuffix(key.Name, "Word"):
 							args = append(args, n.Value)
@@ -304,6 +307,9 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 					if ok && sel.Sel.Name == "Or" && len(n.Args) == 2 {
 						args = append(args, n.Args[1])
 					}
+					if ok && sel.Sel.Name == "records" && len(n.Args) == 1 {
+						args = append(args, n.Args[0])
+					}
 					if ok && sel.Sel.Name == "wordChoice" && len(n.Args) == 2 {
 						args = append(args, n.Args[1])
 					}
@@ -379,6 +385,13 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 						continue
 					}
 					used[id] = true
+					// A row of a mod page names its word below its kind's words.
+					if strings.HasPrefix(filepath.Base(name), "mapeditormod") && !strings.HasPrefix(id, "editor.") &&
+						slices.ContainsFunc(ids, func(full string) bool {
+							return strings.HasPrefix(full, "editor.") && strings.HasSuffix(full, "."+strings.TrimPrefix(id, "."))
+						}) {
+						continue
+					}
 					if !table[id] {
 						t.Errorf("%s reads %q, which the English table lacks", filepath.Base(name), id)
 					}

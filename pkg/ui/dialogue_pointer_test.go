@@ -304,6 +304,7 @@ func TestDialoguePointerOutcomePanelActsOnRelease(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a, seam := noticeApp(t)
+			a.flow.loadGame = func(string) (MapOpener, bool, error) { return nil, true, nil }
 			seam.v.setFailureLoadCheck(func() bool { return !tc.disabled })
 			seam.v.SetNotice("outcome", tc.kind)
 			layout := seam.v.noticeLayout()

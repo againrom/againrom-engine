@@ -16,6 +16,8 @@ var worldWriters = []string{"BindMergeOperands", "BindSourceDerive", "CompleteSa
 func init() {
 	worldMethods = append(worldMethods, "ReceiveStockItem", "AddArmourBlock", "PackIndex")
 	worldArgReaders["PackIndex"] = []reflect.Value{reflect.ValueOf(EntityID(1))}
+	worldMethods = append(worldMethods, "AwaitsReady", "Ready")
+	worldArgReaders["Ready"] = []reflect.Value{reflect.ValueOf(uint32(1))}
 	worldWriters = append(worldWriters, "ReceiveStockItem", "AddArmourBlock")
 	worldMethods = append(worldMethods, "SpellGame", "NativeMovers", "KeepsCastRetain", "ResidueOverBookCasts", "UsesCellEntries", "SessionExtras", "SavedCellOrder", "EntityFootprintTarget", "SavesBuildingCasters", "RewritesBooksAfterLoad")
 	worldMethods = append(worldMethods, "CheatGod", "CheatSpell", "CheatKillPlayer", "CheatPickupAll", "CheatAddGold", "CheatAddItem", "CheatCurse", "CheatSummon", "SetSafeMode", "SetSmoothRegen")

@@ -77,12 +77,12 @@ func TestTheArmyKeyReachesTheViewerThroughItsOwnFrame(t *testing.T) {
 // rows: Ctrl assigns the owned selection, plain recalls it, Shift augments
 // rather than replacing, Alt recalls and centres, and Ctrl wins over Alt.
 func TestTheGroupDigitsAssignRecallAugmentAndCentre(t *testing.T) {
-	t.Run("Ctrl assigns the OWNED members only", func(t *testing.T) {
+	t.Run("Ctrl assigns nothing with a foreign unit selected", func(t *testing.T) {
 		_, v := mkOnMap(t)
 		v.sel = selection{4, 7, 9} // 7 is another owner's
 		v.groupKey(1, true, false, false)
-		if want := (selection{4, 9}); !slices.Equal(v.groups[1], want) {
-			t.Fatalf("group 1 = %+v, want %+v — a foreign object is not carried into a group", v.groups[1], want)
+		if len(v.groups[1]) != 0 { // AI-1647
+			t.Fatalf("group 1 = %+v, want none", v.groups[1])
 		}
 		if want := (selection{4, 7, 9}); !slices.Equal(v.sel, want) {
 			t.Errorf("the assignment moved the selection to %+v, want %+v", v.sel, want)

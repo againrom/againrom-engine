@@ -680,7 +680,7 @@ var gridCells = &recordKind[gridCell]{words: "editor.items.", find: chosenGridCe
 	{key: "cell.create", when: (*gridCell).empty, show: func(at *gridCellAt) shown { return at.line(ui.NoteNone, fmt.Sprintf(at.label(), at.r.name)) }},
 	{key: itemsCellSprite, when: (*gridCell).picked, show: func(at *gridCellAt) shown {
 		if at.r.games() && !at.r.b.ownArmour() {
-			at.word, at.tip = "editor.items.cell.own", "editor.items.sprite.help"
+			at.word, at.hint = "editor.items.cell.own", "editor.items.sprite.help"
 			return at.png()
 		}
 		return at.only(at.r.empty(), at.png)
