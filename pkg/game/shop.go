@@ -284,7 +284,7 @@ func (s *Shop) GenerateWith(t *mapload.Table, seed int64, stock *random.Stream) 
 	s.drawSeed = seed
 	var r shopDrawSource = random.NewGo(seed)
 	if s.profile().rawStream {
-		r = shopRawDraw(stock.Raw)
+		r = secondshop.Rand(stock.Raw)
 	} else if stock != nil && stock.Shared() {
 		r = stock
 	}

@@ -51,6 +51,9 @@ type Rolls struct {
 // Rand answers one rand() value in 0..32767.
 type Rand func() int
 
+// Intn is (rand()*n)>>15, the draw's index over n candidates.
+func (r Rand) Intn(n int) int { return (r() * n) >> 15 }
+
 // Category is one 0x14-byte category entry of an assortment record
 // (R2-ENGINE-263).
 type Category struct {

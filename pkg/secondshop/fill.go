@@ -38,17 +38,11 @@ var filling = shopstock.Filling(Stacking, stackOf)
 
 func fill(list []Item, items ...Item) []Item { return shopstock.Insert(list, filling, items...) }
 
-// picks is rnd as the generator's draw source: Intn is (rand()*n)>>15, the
-// draw's index over n candidates.
-type picks Rand
-
-func (r picks) Intn(n int) int { return (r() * n) >> 15 }
-
 // Fill draws a stock from record r (R2-ENGINE-265) through the shared
 // generator.
 func (t Tables) Fill(r Record, rnd Rand) Stock {
 	var s Stock
-	copy(s[:], shopstock.Generate(t.Profile(r, rnd), picks(rnd)))
+	copy(s[:], shopstock.Generate(t.Profile(r, rnd), rnd))
 	return s
 }
 
@@ -121,7 +115,7 @@ const (
 func (t Tables) DeathItems(least, most int32, mask uint32, use uint8, rnd Rand) []sim.ItemInstance {
 	cat := Category{Min: least, Max: most, Draws: deathDraws, Bound: deathBound, Mask: mask}
 	p := shopstock.Profile[Item, Item]{Repeat: effectRepeat, Categories: []shopstock.Category[Item, Item]{t.category(cat, rnd)}}
-	list := shopstock.Generate(p, picks(rnd))[0]
+	list := shopstock.Generate(p, rnd)[0]
 	if use != 0 {
 		list = slices.DeleteFunc(slices.Clone(list), func(it Item) bool { return !t.usableBy(it, use) })
 	}
@@ -173,7 +167,7 @@ func (t Tables) SackItem(least, most int32, rnd Rand) (sim.ItemInstance, bool) {
 	}
 	var it Item
 	for range class.tries {
-		it = rows[picks(rnd).Intn(len(rows))]
+		it = rows[rnd.Intn(len(rows))]
 		it.Count, it.Price = 1, int32(t.Price(it))
 		if it.Price >= least && it.Price <= most {
 			break

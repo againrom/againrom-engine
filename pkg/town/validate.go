@@ -276,21 +276,6 @@ func validateControls(r RoomSpec, fail func(string, ...any) error) error {
 	return nil
 }
 
-// phases are the steps each program runs.
-var phases = map[string][]string{
-	"episode": {"trigger", "advance"}, "pendulum": {"advance"}, "stepper": {"advance"},
-	"driven": {"advance"}, "flock": {"settle", "arm", "advance"}, "families": {"advance", "schedule"}, "route": {"schedule", "advance"},
-	"loop": {"publish", "cue", "advance"}, "alternating": {"arm", "publish", "cue", "advance"},
-	"selector": {"advance"}, "priority": {"arm", "cue", "advance"}, "bounce": {"advance"},
-	"cycle": {"advance"}, "target": {}, "training": {"advance"}, "transit": {"advance"}, "sound-cycle": {"advance"},
-}
-
-// actions are the event actions each program answers; a priority actor
-// answers the name of each of its states.
-var actions = map[string][]string{
-	"selector": {"select"}, "bounce": {"arm"}, "training": {"change"}, "transit": {"choose"},
-}
-
 func listed(list []string, name string) bool {
 	for _, n := range list {
 		if n == name {
@@ -486,8 +471,8 @@ func (d *Description) validateScene(s *SceneSpec, rooms map[string]bool, fail fu
 		n.clocks[c.Name] = c
 	}
 	for _, a := range s.Actors {
-		if !listed(programs, a.Program) {
-			return fail("actor %q has unknown program %q%s", a.Name, a.Program, accepted(programs...))
+		if programOf(a.Program).name == "" {
+			return fail("actor %q has unknown program %q%s", a.Name, a.Program, accepted(programNames()...))
 		}
 		n.programs[a.Name] = a.Program
 		n.endpoints[a.Name] = len(a.Endpoints)
@@ -614,7 +599,7 @@ func (n *sceneNames) checkEntries(where string, list []string) error {
 		if !ok {
 			return n.fail("%s step %q names unknown actor", where, entry)
 		}
-		if !listed(phases[program], phase) {
+		if !listed(programOf(program).phases, phase) {
 			return n.fail("%s step %q: a %s has no phase %q", where, entry, program, phase)
 		}
 	}
@@ -697,7 +682,7 @@ func (n *sceneNames) validateActor(a ActorSpec) error {
 		return err
 	}
 	for _, on := range a.On {
-		known := listed(actions[a.Program], on.Do)
+		known := listed(programOf(a.Program).actions, on.Do)
 		if a.Program == "priority" {
 			for _, s := range a.States {
 				known = known || s.Name == on.Do

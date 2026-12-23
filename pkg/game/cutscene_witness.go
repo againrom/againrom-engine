@@ -175,17 +175,8 @@ func (f *FrontEnd) witnessMedia(root, helper, output string, report io.Writer) e
 				}
 				checked++
 				if n == 1 || n == 6 {
-					file, err := os.Create(filepath.Join(output, fmt.Sprintf("frame%03d.png", n)))
-					if err != nil {
+					if err := writeMediaFrame(output, fmt.Sprintf("frame%03d", n), pix); err != nil {
 						return err
-					}
-					err = png.Encode(file, pix)
-					closeErr := file.Close()
-					if err != nil {
-						return err
-					}
-					if closeErr != nil {
-						return closeErr
 					}
 				}
 			}

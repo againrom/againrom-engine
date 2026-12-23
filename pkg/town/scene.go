@@ -310,7 +310,7 @@ func NewScene(d *Description, room string, host Host, proc *Process) *Scene {
 		s.rooms[d.Rooms[i].Name] = &d.Rooms[i]
 	}
 	for i := range spec.Actors {
-		a := newActor(&spec.Actors[i])
+		a := programOf(spec.Actors[i].Program).make(&spec.Actors[i])
 		s.actors = append(s.actors, a)
 		s.byName[spec.Actors[i].Name] = a
 		for _, m := range a.members() {

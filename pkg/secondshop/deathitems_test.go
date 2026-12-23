@@ -153,7 +153,7 @@ func TestDeathItemsInstalledOgreFailureBound(t *testing.T) {
 			}
 			return it, ok
 		}
-		list := shopstock.Generate(p, picks(func() int { return int(g.Rand()) }))[0]
+		list := shopstock.Generate(p, Rand(func() int { return int(g.Rand()) }))[0]
 		if failed != 1001 || len(list) != tc.entries || g.State != tc.generator || gold != tc.gold {
 			t.Fatalf("R2-ENGINE-941 window %d..%d: failures %d entries %d RNG %d gold %d", tc.min, tc.max, failed, len(list), g.State, gold)
 		}

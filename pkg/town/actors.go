@@ -43,48 +43,51 @@ func (still) event(s *Scene, do string, args []int) bool { return false }
 func (still) activeNow() bool                            { return false }
 func (still) runsSheet(name string, sheet int) bool      { return false }
 
-// programs are the program names an actor may run, in either scene.
-var programs = []string{"episode", "pendulum", "stepper", "driven", "flock", "families", "route",
-	"loop", "alternating", "selector", "priority", "bounce", "cycle", "target", "training", "transit", "sound-cycle"}
+// program is one actor program: the steps it runs, the event actions it
+// answers and how its runtime is made. A priority actor also answers the name
+// of each of its states.
+type program struct {
+	name            string
+	phases, actions []string
+	make            func(a *ActorSpec) actor
+}
 
-func newActor(spec *ActorSpec) actor {
-	switch spec.Program {
-	case "episode":
-		return &Episode{spec: spec}
-	case "pendulum":
-		return &Pendulum{spec: spec, Members: make([]Swing, len(spec.Members))}
-	case "stepper":
-		return &Stepper{spec: spec}
-	case "driven":
-		return &Driven{spec: spec}
-	case "flock":
-		return &Flock{spec: spec, Progress: make([]int, spec.GroupSize)}
-	case "families":
-		return &Families{spec: spec, Members: make([]FamilyMember, len(spec.Members))}
-	case "route":
-		return &Route{spec: spec}
-	case "loop":
-		return &Loop{spec: spec}
-	case "alternating":
-		return &Alternating{spec: spec}
-	case "selector":
-		return &Selector{spec: spec}
-	case "priority":
-		return &Priority{spec: spec}
-	case "bounce":
-		return &Bounce{spec: spec}
-	case "cycle":
-		return &Cycle{spec: spec}
-	case "target":
-		return &Target{spec: spec}
-	case "training":
-		return &Training{spec: spec}
-	case "transit":
-		return &Transit{spec: spec}
-	case "sound-cycle":
-		return &SoundCycle{spec: spec}
+// programs are the programs an actor may run, in either scene.
+var programs = []program{
+	{"episode", []string{"trigger", "advance"}, nil, func(a *ActorSpec) actor { return &Episode{spec: a} }},
+	{"pendulum", []string{"advance"}, nil, func(a *ActorSpec) actor { return &Pendulum{spec: a, Members: make([]Swing, len(a.Members))} }},
+	{"stepper", []string{"advance"}, nil, func(a *ActorSpec) actor { return &Stepper{spec: a} }},
+	{"driven", []string{"advance"}, nil, func(a *ActorSpec) actor { return &Driven{spec: a} }},
+	{"flock", []string{"settle", "arm", "advance"}, nil, func(a *ActorSpec) actor { return &Flock{spec: a, Progress: make([]int, a.GroupSize)} }},
+	{"families", []string{"advance", "schedule"}, nil, func(a *ActorSpec) actor { return &Families{spec: a, Members: make([]FamilyMember, len(a.Members))} }},
+	{"route", []string{"schedule", "advance"}, nil, func(a *ActorSpec) actor { return &Route{spec: a} }},
+	{"loop", []string{"publish", "cue", "advance"}, nil, func(a *ActorSpec) actor { return &Loop{spec: a} }},
+	{"alternating", []string{"arm", "publish", "cue", "advance"}, nil, func(a *ActorSpec) actor { return &Alternating{spec: a} }},
+	{"selector", []string{"advance"}, []string{"select"}, func(a *ActorSpec) actor { return &Selector{spec: a} }},
+	{"priority", []string{"arm", "cue", "advance"}, nil, func(a *ActorSpec) actor { return &Priority{spec: a} }},
+	{"bounce", []string{"advance"}, []string{"arm"}, func(a *ActorSpec) actor { return &Bounce{spec: a} }},
+	{"cycle", []string{"advance"}, nil, func(a *ActorSpec) actor { return &Cycle{spec: a} }},
+	{"target", nil, nil, func(a *ActorSpec) actor { return &Target{spec: a} }},
+	{"training", []string{"advance"}, []string{"change"}, func(a *ActorSpec) actor { return &Training{spec: a} }},
+	{"transit", []string{"advance"}, []string{"choose"}, func(a *ActorSpec) actor { return &Transit{spec: a} }},
+	{"sound-cycle", []string{"advance"}, nil, func(a *ActorSpec) actor { return &SoundCycle{spec: a} }},
+}
+
+// programOf is the row of the named program, the zero row of an unknown one.
+func programOf(name string) program {
+	for _, p := range programs {
+		if p.name == name {
+			return p
+		}
 	}
-	return nil
+	return program{}
+}
+
+func programNames() (out []string) {
+	for _, p := range programs {
+		out = append(out, p.name)
+	}
+	return out
 }
 
 // frameAt answers frame i of a sequence, nil out of range.

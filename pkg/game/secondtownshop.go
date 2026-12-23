@@ -183,7 +183,7 @@ func (s *Shop) enter(tables secondshop.Tables, location int, rnd secondshop.Rand
 	}
 	s.dropLapsedGoods()
 	if s.entryFills() {
-		s.generate(s.tbl, shopRawDraw(rnd))
+		s.generate(s.tbl, rnd)
 	}
 }
 
@@ -240,7 +240,7 @@ func (s *Shop) leave(bag *[]sim.ItemInstance, at ...sim.PackIndex) {
 // no stock.
 func (s *Shop) drawStock(tables secondshop.Tables, location int, rnd secondshop.Rand) {
 	s.category, s.tables, s.location = 0, tables, location
-	s.generate(s.tbl, shopRawDraw(rnd))
+	s.generate(s.tbl, rnd)
 }
 
 // shopArrival is what a town arrival's refill reads: the install's shop

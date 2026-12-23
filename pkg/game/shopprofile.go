@@ -100,7 +100,7 @@ var bankShopProfile = shopProfile{
 		tables.Rolls = secondshop.Rolls{Factor: int(s.stockMultiplier), Source: func() shopstock.Source {
 			return random.NewGo(shopExtraRollSeed(s.drawSeed ^ int64(s.location)<<24 ^ int64(s.fills)<<44))
 		}}
-		return stockOf(tables, tables.Fill(*s.records[s.location], secondshop.Rand(src.(shopRawDraw))))
+		return stockOf(tables, tables.Fill(*s.records[s.location], src.(secondshop.Rand)))
 	},
 	departures: bankShopDepartures(), stages: bankShopStages(),
 	unlocks: []shopRecordPatch{{record: 3, category: 3, field: shopRecordMaskOr, value: secondShopClass4}},
@@ -199,10 +199,6 @@ func bankShopPlace(s *Shop, i ShopItem) ShopShelf {
 	}
 	return ShopShelf(secondshop.Place(record, item))
 }
-
-type shopRawDraw secondshop.Rand
-
-func (r shopRawDraw) Intn(n int) int { return (r() * n) >> 15 }
 
 type shopRecordField uint8
 

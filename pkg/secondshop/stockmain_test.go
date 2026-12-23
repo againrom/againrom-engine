@@ -39,7 +39,7 @@ func stockDigest(t *testing.T, tb Tables) string {
 				p.Categories[i].Finish = nil
 			}
 			var projected Stock
-			copy(projected[:], shopstock.Generate(p, picks(oldRand)))
+			copy(projected[:], shopstock.Generate(p, Rand(oldRand)))
 			if next != oldRand() || stockContents(actual) != stockContents(projected) {
 				t.Fatalf("town %d seed %d: server sort changed stock contents or draws", loc, seed)
 			}
