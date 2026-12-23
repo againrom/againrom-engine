@@ -3,6 +3,8 @@ package sim
 import (
 	"errors"
 	"slices"
+
+	"againrom/pkg/rules"
 )
 
 // PackDragPlan is where a pack move ends: merged as Form into element Target
@@ -21,7 +23,7 @@ type PackDragPlan struct {
 // first place at the head and past the last at the tail. One unit of a larger
 // element that meets its own element first stays (ITEM-269, ITEM-271,
 // R2-ENGINE-2338).
-func PlanPackDrag(pack []ItemStack, source, target int, whole bool, construct func(ItemInstance) ItemInstance) (PackDragPlan, bool) {
+func PlanPackDrag(pack []ItemStack, source, target int, whole bool, game rules.SpellGame, construct func(ItemInstance) ItemInstance) (PackDragPlan, bool) {
 	if source < 0 || source >= len(pack) || pack[source].Count == 0 || pack[source].Code == 0 {
 		return PackDragPlan{}, false
 	}
@@ -40,7 +42,7 @@ func PlanPackDrag(pack []ItemStack, source, target int, whole bool, construct fu
 		if held.Count == 0 || held.Code == 0 {
 			continue
 		}
-		form, join := EffectiveJoin(held.Instance(), incoming.Instance(), construct)
+		form, join := EffectiveJoin(held.Instance(), incoming.Instance(), game, construct)
 		if !join {
 			continue
 		}
@@ -71,8 +73,8 @@ type PackDragStore interface {
 // ExecutePackDrag is the one executor of a pack move: it plans the move over
 // pack and hands the plan to store. It reports false, without touching the
 // store, when the plan refuses the move.
-func ExecutePackDrag(pack []ItemStack, source, target int, whole bool, construct func(ItemInstance) ItemInstance, store PackDragStore) (bool, error) {
-	plan, ok := PlanPackDrag(pack, source, target, whole, construct)
+func ExecutePackDrag(pack []ItemStack, source, target int, whole bool, game rules.SpellGame, construct func(ItemInstance) ItemInstance, store PackDragStore) (bool, error) {
+	plan, ok := PlanPackDrag(pack, source, target, whole, game, construct)
 	if !ok {
 		return false, nil
 	}
@@ -144,7 +146,7 @@ func (w *World) rearrangeCarried(i, source, target int, whole bool) {
 		return constructItemWith(w.mergeOperands, v)
 	}
 	store := &carriedPackStore{w: w, i: i}
-	planned, err := ExecutePackDrag(w.carried[i], source, target, whole, construct, store)
+	planned, err := ExecutePackDrag(w.carried[i], source, target, whole, w.SpellGame(), construct, store)
 	if !planned || err != nil {
 		return
 	}

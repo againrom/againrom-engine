@@ -146,8 +146,8 @@ func innRewardItems(t *Table) sim.InnRewardItems {
 	}
 	return sim.InnRewardItems{
 		Name: func(code uint16) string {
-			// Bit 7 of the row byte marks a school book: its low bits name a
-			// spell and no row.
+			// Bit 7 of the row byte marks a school book of an older save: its
+			// low bits name a spell and no row.
 			if row := int(code & 0xff); code>>8 == 0x0e && row < 0x80 && t.MagicItems != nil && row < t.MagicItems.Len() {
 				return strings.ReplaceAll(t.MagicItems.EntryName(row), "_", " ")
 			}
@@ -173,8 +173,6 @@ func innRewardItems(t *Table) sim.InnRewardItems {
 			item := ItemInstanceFromCode(uint16(0x0e00|row), t)
 			item.Effects = []sim.ItemEffect{{Kind: 42, Operand: uint32(spell)}}
 			item.Price = RepriceItemInstance(item, t)
-			item.Code = uint16(0x0e00 | 0x80 | int(spell))
-			item.Kind = 0
 			return item, true
 		},
 	}

@@ -24,6 +24,25 @@ const (
 	typeBook     = 5
 )
 
+// bookRowOf is the MagicItems row of the school book that teaches spell: rows
+// 1 Air, 2 Water, 3 Fire, 4 Earth and 5 Astral (R2-ENGINE-5199). A spell no
+// shop has a book of takes its neighbours' school; 0 is no spell.
+func bookRowOf(spell int) int {
+	switch {
+	case spell < 1 || spell > bookSpells:
+		return 0
+	case spell <= 4:
+		return 3
+	case spell <= 9:
+		return 2
+	case spell <= 15:
+		return 1
+	case spell <= 19:
+		return 4
+	}
+	return 5
+}
+
 // itemID packs material, kind, class and row (R2-ENGINE-2670).
 func itemID(material, kind, class, row int) uint16 {
 	return uint16((material&0xff)<<12 | (kind&0xff)<<8 | (class&0xff)<<5 | (row & 0xff))
@@ -87,10 +106,11 @@ func unit(it Item, part int, kind uint8) (sim.ItemInstance, bool) {
 		}
 		out.Code = itemID(0, partMagic, 0, it.Row)
 	case Book:
-		if it.Spell < 0 || it.Spell >= bookRow {
+		row := bookRowOf(it.Spell)
+		if row == 0 {
 			return sim.ItemInstance{}, false
 		}
-		out.Code = itemID(0, partMagic, 0, bookRow|it.Spell)
+		out.Code = itemID(0, partMagic, 0, row)
 		out.Effects = []sim.ItemEffect{{Kind: tagTeach, Operand: uint32(it.Spell)}}
 	default:
 		return sim.ItemInstance{}, false
@@ -107,11 +127,14 @@ func typeOf(table Kind) uint8 {
 		return typeShield
 	case Weapon:
 		return typeWeapon
+	case Book:
+		return typeBook
 	}
 	return 0
 }
 
-// validBagType accepts R2-ENGINE-2670 types and old-save 0 on shields/magic.
+// validBagType accepts R2-ENGINE-2670 types and old-save 0 on shields, magic
+// and books.
 func validBagType(table Kind, kind uint8) bool {
 	switch table {
 	case Armor:
@@ -123,14 +146,38 @@ func validBagType(table Kind, kind uint8) bool {
 	case Magic:
 		return kind == 0 || kind == typePotion || kind == typeScroll || kind == typeBook
 	case Book:
-		return kind == 0
+		return kind == typeBook || kind == 0
 	}
 	return false
 }
 
+// itemOf reads the shop item in is, quantity 1 with no price or effect: its
+// ID's, or for a school's row the book its first teach effect names.
+func itemOf(in sim.ItemInstance) (Item, bool) {
+	it, ok := idItem(in.Code)
+	if !ok || it.Table != Magic {
+		return it, ok
+	}
+	at := slices.IndexFunc(in.Effects, func(e sim.ItemEffect) bool { return e.Kind == tagTeach && e.Mode == 0 })
+	if at >= 0 && in.Effects[at].Operand <= bookSpells {
+		if spell := int(in.Effects[at].Operand); it.Row != 0 && it.Row == bookRowOf(spell) {
+			return Item{Table: Book, Spell: spell, Count: 1}, true
+		}
+	}
+	return it, ok
+}
+
+// oldBook reports the ID older saves of this engine give a shop book: row bit
+// 7 over the spell, with type 0.
+func oldBook(in sim.ItemInstance) bool {
+	it, ok := idItem(in.Code)
+	return ok && it.Table == Book
+}
+
 // idItem reads an item ID as the shop item it names, quantity 1 with no
 // price or effect, or false when it names none: a part outside 1..14, or a
-// magic item or book with material bits.
+// magic item or book with material bits. A row with bit 7 is a book of an
+// older save.
 func idItem(code uint16) (Item, bool) {
 	it := Item{Count: 1}
 	switch part := int(code>>8) & 0xf; {
@@ -167,13 +214,13 @@ func MagicRow(code uint16) (int, bool) {
 // Unit is a worn item as the bag holds it: the shop item its ID names, at
 // its price and, for equipment, with its effects of the enchant's form,
 // written by Instance's rule. A
-// unit Instance writes is its own Unit; an ID that names no shop item is
-// kept as it is.
+// unit Instance writes is its own Unit, an older save's book takes its
+// school's ID; an ID that names no shop item is kept as it is.
 func Unit(in sim.ItemInstance) sim.ItemInstance {
-	if _, ok := FromInstance(in); ok {
+	if _, ok := FromInstance(in); ok && !oldBook(in) {
 		return in.Clone()
 	}
-	it, ok := idItem(in.Code)
+	it, ok := itemOf(in)
 	if !ok {
 		return in.Clone()
 	}
@@ -238,6 +285,9 @@ func MissionUnit(u sim.ItemInstance, decode func(code uint16) sim.ItemInstance) 
 	if len(u.Effects) != 0 {
 		out.Effects = slices.Clone(u.Effects)
 	}
+	if it, ok := FromInstance(u); ok && it.Table == Book {
+		out.Kind = u.Kind
+	}
 	return out
 }
 
@@ -255,6 +305,9 @@ func KeptUnit(in sim.ItemInstance, decode func(code uint16) sim.ItemInstance) (s
 		return sim.ItemInstance{}, false
 	}
 	out := Unit(in)
+	if _, ok := FromInstance(in); ok && oldBook(in) {
+		return out, true
+	}
 	it, ok := FromInstance(out)
 	if !ok {
 		return sim.ItemInstance{}, false
@@ -293,14 +346,14 @@ func FileBagUnit(in sim.ItemInstance) bool {
 // FromInstance reads one bag unit back as a shop item of quantity 1, or
 // false when the instance is not one Instance writes.
 func FromInstance(in sim.ItemInstance) (Item, bool) {
-	it, ok := idItem(in.Code)
+	it, ok := itemOf(in)
 	if !ok || !validBagType(it.Table, in.Kind) || in.Price < 0 && !signedPrice(it.Table) || in.ObjectID != 0 || in.NativeRecord != nil || in.WeightPresent || in.Weight != 0 || in.SourceEquipment != (sim.SourceEquipment{}) {
 		return Item{}, false
 	}
 	it.Price = in.Price
 	switch it.Table {
 	case Book:
-		return it, len(in.Effects) == 1 && in.Effects[0] == (sim.ItemEffect{Kind: tagTeach, Operand: uint32(it.Spell)})
+		return it, oldBook(in) == (in.Kind == 0) && len(in.Effects) == 1 && in.Effects[0] == (sim.ItemEffect{Kind: tagTeach, Operand: uint32(it.Spell)})
 	case Magic:
 		return it, len(in.Effects) == 0
 	}

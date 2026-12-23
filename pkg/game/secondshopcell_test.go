@@ -14,7 +14,7 @@ import (
 )
 
 // secondShopCellTable is a second-game table with spell 1, Fire Arrow, of the
-// Fire school, its school's book template in MagicItems row 1 and its scroll
+// Fire school, its school's book template in MagicItems row 3 and its scroll
 // in row 6, whose effect string casts it; the shipped names name both rows.
 func secondShopCellTable() *mapload.Table {
 	spells := make(dbCollection, 30)
@@ -24,10 +24,10 @@ func secondShopCellTable() *mapload.Table {
 	spells[1].name = "Fire Arrow"
 	spells[1].params[2] = 1
 	items := make(dbCollection, 40)
-	items[1] = dbEntry{name: "Book_Fire", params: []int32{1000}}
+	items[3] = dbEntry{name: "Book_Fire", params: []int32{1000}}
 	items[6] = dbEntry{name: "Scroll_Fire_Arrow", params: []int32{100}, strings: []string{"castSpell=Fire_Arrow:50"}}
 	return &mapload.Table{Spells: spells, MagicItems: items,
-		Names: data.ItemNames{0x0e01: "Book", 0x0e06: "Scroll", 0x6603: "Cloak"}}
+		Names: data.ItemNames{0x0e03: "Book", 0x0e06: "Scroll", 0x6603: "Cloak"}}
 }
 
 // secondShopCellPage is the shop page of a campaign whose shelf k holds items,

@@ -8,9 +8,10 @@ import (
 
 // bookForm is how one game's item names the spell its book teaches. A form
 // with an effect kind is an item of kind whose one effect of that kind names
-// the spell. A form with a part is an item ID of that part with the row bit
-// set and no material bits, the spell in the row's other bits. slotted
-// teaches only a spell the reader's book has a slot for.
+// the spell. A form with a part also reads an item ID of that part with the
+// row bit set and no material bits, the spell in the row's other bits: the ID
+// this engine once gave a second-game shop book, which its saves still hold.
+// slotted teaches only a spell the reader's book has a slot for.
 type bookForm struct {
 	kind, effect uint8
 	part, row    uint16
@@ -20,13 +21,12 @@ type bookForm struct {
 	consumeKnown bool
 }
 
-// The first game's book is the decoded Book object kind 5 with one teach
-// effect 42. The second game's is the bag's book ID, part 14 with row bit 7
-// (DIV-3043's codes); it is read by the first game's rule on owner direction
-// and teaches only a spell the book holds, 1..29 (DIV-4369).
+// A book is an item of kind 5 with one teach effect 42 in both games
+// (R2-ENGINE-5199). The second game's is read by the first game's rule on
+// owner direction and teaches only a spell the book holds, 1..29 (DIV-4369).
 var bookForms = [...]bookForm{
 	rules.SpellGameFirst:  {kind: 5, effect: 42, consumeKnown: true},
-	rules.SpellGameSecond: {part: 14, row: 0x80, slotted: true},
+	rules.SpellGameSecond: {kind: 5, effect: 42, part: 14, row: 0x80, slotted: true},
 }
 
 func bookFormOf(game rules.SpellGame) (bookForm, bool) {
@@ -42,10 +42,12 @@ func (i ItemInstance) IsBook(game rules.SpellGame) bool {
 	if !ok {
 		return false
 	}
-	if f.effect != 0 {
-		return i.Kind == f.kind
-	}
-	return i.Code>>8&0xf == f.part && i.Code&f.row != 0 && i.Code>>12 == 0
+	return i.Kind == f.kind || f.names(i.Code)
+}
+
+// names reports an item ID that names its book's spell itself.
+func (f bookForm) names(code uint16) bool {
+	return f.part != 0 && code>>8&0xf == f.part && code&f.row != 0 && code>>12 == 0
 }
 
 // BookSpell returns the one spell a readable book of game's form teaches. A
@@ -56,7 +58,7 @@ func (i ItemInstance) BookSpell(game rules.SpellGame) (uint16, bool) {
 		return 0, false
 	}
 	f, _ := bookFormOf(game)
-	if f.effect == 0 {
+	if f.names(i.Code) {
 		spell := i.Code & (f.row - 1)
 		return spell, spell != 0 && spell < 32
 	}

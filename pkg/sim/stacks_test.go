@@ -449,10 +449,10 @@ func TestFoldingIsIdempotentAndInvertsExpansion(t *testing.T) {
 		{{ItemInstance: ItemInstance{Code: stOther}, Count: 1}, {ItemInstance: ItemInstance{Code: stPotion}, Count: 70000}, {ItemInstance: ItemInstance{Code: stThird}, Count: 2}},
 	}
 	for _, c := range cases {
-		if got := foldContainer(c); !equalStacks(got, c) {
+		if got := foldContainer(c, bookFirstGame); !equalStacks(got, c) {
 			t.Errorf("foldContainer(%+v) = %+v, want it unchanged — P-1", c, got)
 		}
-		if got := foldContainer(appendUnits(nil, expandContainer(c))); !equalStacks(got, c) {
+		if got := foldContainer(appendUnits(nil, expandContainer(c)), bookFirstGame); !equalStacks(got, c) {
 			t.Errorf("folding the expansion of %+v gave %+v, want the container back — P-3", c, got)
 		}
 		if got := containerUnits(c); got != uint32(len(expandContainer(c))) {
@@ -485,7 +485,7 @@ func TestFoldingMergesIntoTheFirstPlaceAndDropsACountOfZero(t *testing.T) {
 			[]ItemStack{{ItemInstance: ItemInstance{Code: stPotion}, Count: 7}}}, // 2^31 + 2^31 wraps to 0, then + 7
 	}
 	for _, tc := range cases {
-		if got := foldContainer(tc.in); !equalStacks(got, tc.want) {
+		if got := foldContainer(tc.in, bookFirstGame); !equalStacks(got, tc.want) {
 			t.Errorf("%s: foldContainer(%+v) = %+v, want %+v", tc.name, tc.in, got, tc.want)
 		}
 	}

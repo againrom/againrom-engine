@@ -43,7 +43,11 @@ func originalGroundState(f *sav.File) ([]sim.Sack, []uint32, bool, int, error) {
 	var unsupported int
 	for _, saved := range source {
 		sack := sim.Sack{X: int32(saved.Cell & 255), Y: int32(saved.Cell >> 8), Gold: saved.Gold}
-		for _, piece := range saved.Items {
+		units := sim.PackIndexOf(saved.InsertIndex)
+		for k, piece := range saved.Items {
+			if uint64(k) < uint64(saved.InsertIndex) && units != 0 {
+				units += sim.PackIndex(piece.Stack) - 1
+			}
 			unsupported += len(piece.UnsupportedEffectStates)
 			item := originalItemInstance(piece, nil)
 			// ITEM-STACK-003: +42 is the count, distinct from the +08
@@ -53,6 +57,8 @@ func originalGroundState(f *sav.File) ([]sim.Sack, []uint32, bool, int, error) {
 				sack.ItemInstances = append(sack.ItemInstances, item.Clone())
 			}
 		}
+		// Over units here; applyOriginalGround counts the elements.
+		sack.Index = units
 		out = append(out, sack)
 		ids = append(ids, saved.RuntimeID)
 	}
@@ -70,6 +76,9 @@ func applyOriginalGround(ms *Mission, sacks []sim.Sack, ids []uint32, present bo
 		for j := range sacks[i].ItemInstances {
 			sacks[i].ItemInstances[j] = mapload.BindSourceItemDefinition(sacks[i].ItemInstances[j], table)
 		}
+	}
+	for i := range sacks {
+		sacks[i].Index = sim.SackUnitIndex(sacks[i].Index, sacks[i].ItemInstances, ms.World.SpellGame())
 	}
 	if err := ms.World.ReplaceGroundSacks(sacks); err != nil {
 		return fmt.Errorf("original ground loot: %w", err)

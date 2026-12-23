@@ -588,6 +588,7 @@ func projectCurrentUnboundSackRoots(b *generatedDocumentBuilder, state *Snapshot
 		}
 		mustSetRefs(&record, "Contents", refs)
 		mustSetCount(&record, "Contents", uint32(len(refs)))
+		mustSetValue(&record, "Contents1C", world.SackRecordIndex(sack))
 		mustSetValue(&record, "Contents20", uint32(weight))
 		// ITEM-SACK-010: the same gold-plus-items rule the sim's own ground
 		// writer recomputes (sim.SackTokenValue), off each item's own resolved

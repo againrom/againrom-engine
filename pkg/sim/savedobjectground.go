@@ -79,7 +79,8 @@ func (w *World) putGroundObjectAt(active int, x, y int32, gold uint32, item Item
 		binary.LittleEndian.PutUint16(token.Position[2:], uint16(x)|uint16(y)<<8)
 		w.savedObjects.Sacks = append(w.savedObjects.Sacks, SavedSackObject{ID: id, Origin: SavedObjectOrigin{Kind: SavedObjectGenerated}, Token: token, Gold: s.Gold, Coverage: SavedObjectCoverage{Unknown: SavedUnknownToken}})
 		w.savedObjects.SackRoots = append(w.savedObjects.SackRoots, id)
-		w.savedObjects.Containers = append(w.savedObjects.Containers, SavedObjectContainer{Owner: SavedObjectOwner{Kind: SavedOwnerSack, Object: id}, Present: true, InsertIndex: 10000, Coverage: SavedObjectCoverage{Unknown: SavedUnknownContainerLoad | SavedUnknownMergePolicy}})
+		w.savedObjects.Containers = append(w.savedObjects.Containers, SavedObjectContainer{Owner: SavedObjectOwner{Kind: SavedOwnerSack, Object: id}, Present: true, InsertIndex: s.Index.Field(FreshPackIndex(w.SpellGame())), Coverage: SavedObjectCoverage{Unknown: SavedUnknownContainerLoad | SavedUnknownMergePolicy}})
+		s.Index = 0
 	}
 	if !w.syncSavedSackSlots(j) {
 		return false
@@ -91,9 +92,14 @@ func (w *World) putGroundObjectAt(active int, x, y int32, gold uint32, item Item
 		return true
 	}
 	if item.ObjectID == 0 {
-		for range item.Count {
-			s.ItemInstances = append(s.ItemInstances, item.Instance())
-			c.Items = append(c.Items, 0)
+		units := slices.Repeat([]ItemInstance{item.Instance()}, int(item.Count))
+		if fresh || len(adopt) != 0 && adopt[0] {
+			s.ItemInstances = append(s.ItemInstances, cloneItems(units)...)
+		} else {
+			s.ItemInstances = w.addToSack(*s, units)
+		}
+		if !w.syncSavedSackSlots(j) {
+			return false
 		}
 		c.Coverage.Unknown |= SavedUnknownContainerLoad | SavedUnknownMergePolicy
 		c.weight(item, item.Count, true)
@@ -101,14 +107,16 @@ func (w *World) putGroundObjectAt(active int, x, y int32, gold uint32, item Item
 		w.savedObjects.sack(s.ObjectID).Token.T1C = w.sackRecordValue(*s)
 		return true
 	}
-	policy := SavedMergeNativeRetention
+	policy := w.savedMergePolicy()
 	if fresh || len(adopt) != 0 && adopt[0] {
 		policy = SavedMergeNone
 	}
-	// Nonmerge ground insertions append (DIV-6917); the Sack keeps the insert
-	// index it holds.
+	// A drain into a new Sack keeps the pack's order; any other add enters at
+	// the Sack's insert index, which stays (ITEM-256).
 	index := c.InsertIndex
-	c.InsertIndex = uint32(len(c.Items))
+	if policy == SavedMergeNone {
+		c.InsertIndex = uint32(len(c.Items))
+	}
 	unbound := make([]ItemInstance, 0)
 	for _, value := range s.ItemInstances {
 		if value.ObjectID == 0 {
@@ -178,6 +186,7 @@ func (w *World) dropSavedPackAt(i int, gold uint32, x, y int32) bool {
 		return false
 	}
 	existing := w.savedGroundIndex(x, y) >= 0
+	index := w.drainedPackIndex(i)
 	var adopted *SavedObjectContainer
 	if c := w.savedObjects.container(w.savedPackOwner(i)); c != nil && !existing {
 		copy := *c
@@ -195,12 +204,29 @@ func (w *World) dropSavedPackAt(i int, gold uint32, x, y int32) bool {
 	if first && gold != 0 && !w.putGroundObjectAt(i, x, y, gold, ItemStack{}) {
 		return false
 	}
-	if adopted != nil && !first {
-		s := w.sacks[w.savedGroundIndex(x, y)]
-		c := w.savedObjects.container(SavedObjectOwner{Kind: SavedOwnerSack, Object: s.ObjectID})
-		c.InsertIndex, c.Accumulator, c.Coverage = adopted.InsertIndex, adopted.Accumulator, adopted.Coverage
+	if j := w.savedGroundIndex(x, y); !existing && j >= 0 {
+		c := w.savedObjects.container(SavedObjectOwner{Kind: SavedOwnerSack, Object: w.sacks[j].ObjectID})
+		c.InsertIndex = index
+		if adopted != nil && !first {
+			c.Accumulator, c.Coverage = adopted.Accumulator, adopted.Coverage
+		}
 	}
 	return true
+}
+
+// drainedPackIndex is actor i's pack index over the places his pack takes in
+// a bound Sack, where an unbound stack takes one place for each unit.
+func (w *World) drainedPackIndex(i int) uint32 {
+	index := w.savedPackIndex(i)
+	if PackIndexOf(index) == 0 {
+		return index
+	}
+	for _, st := range w.carried[i][:PackIndexOf(index).Place(len(w.carried[i]))] {
+		if st.ObjectID == 0 {
+			index += st.Count - 1
+		}
+	}
+	return index
 }
 
 func (w *World) disposeSavedPack(i int) bool {
@@ -221,12 +247,12 @@ func (w *World) dropDeathPackAt(i int, gold uint32, x, y int32) bool {
 		return false
 	}
 	held, fresh := gold != 0 || len(w.carried[i]) != 0, w.savedGroundIndex(x, y) < 0
+	own, index := w.packIndex(i), w.deathSackIndex(i)
 	if !w.dropSavedPackAt(i, gold, x, y) {
 		return false
 	}
-	if j := w.savedGroundIndex(x, y); fresh && j >= 0 {
-		// The Sack a death makes holds container index 0 (ITEM-341).
-		w.savedObjects.container(SavedObjectOwner{Kind: SavedOwnerSack, Object: w.sacks[j].ObjectID}).InsertIndex = 0
+	if j := w.savedGroundIndex(x, y); fresh && j >= 0 && index != own {
+		w.savedObjects.container(SavedObjectOwner{Kind: SavedOwnerSack, Object: w.sacks[j].ObjectID}).InsertIndex = index.Field(NewPackIndex)
 	}
 	if held {
 		w.markHeroSack(i, x, y)

@@ -89,7 +89,7 @@ func TestMapInnNamedAndSpellRewardItems(t *testing.T) {
 	if item, ok := inns.Rewards.Named("SuperScroll Fire Ball"); !ok || item.Code != 0x0e23 || item.Kind != 4 || item.Price != 1000 {
 		t.Fatalf("named superscroll %+v ok=%v", item, ok)
 	}
-	if item, ok := inns.Rewards.Book("Book Fire", "Fire_Ball"); !ok || item.Code != 0x0e82 || item.Kind != 0 || item.Price != 735 ||
+	if item, ok := inns.Rewards.Book("Book Fire", "Fire_Ball"); !ok || item.Code != 0x0e01 || item.Kind != 5 || item.Price != 735 ||
 		!slices.Equal(item.Effects, []sim.ItemEffect{{Kind: 42, Operand: 2}}) {
 		t.Fatalf("spell book %+v ok=%v", item, ok)
 	}

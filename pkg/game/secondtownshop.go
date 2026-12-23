@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"againrom/pkg/mapload"
+	"againrom/pkg/rules"
 	"againrom/pkg/secondshop"
 	"againrom/pkg/sim"
 )
@@ -213,7 +214,7 @@ func (s *Shop) toBag(bag *[]sim.ItemInstance, items []ShopItem, at ...sim.PackIn
 	}
 	for _, it := range items {
 		units, _ := s.units(it)
-		*bag = mapload.AddToPack(*bag, index, units...)
+		*bag = sim.AddToPack(*bag, index, rules.SpellGameSecond, units...)
 	}
 }
 

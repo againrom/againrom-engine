@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"againrom/pkg/itemvalue"
+	"againrom/pkg/rules"
 	"againrom/pkg/shopstock"
 )
 
@@ -188,9 +189,11 @@ func ItemEqual(a, b ItemInstance) bool {
 	return itemEffectsEqual(a.Effects, b.Effects)
 }
 
-// CanMergeItemValues is the current container's scalar retention predicate.
+// CanMergeItemValues is the scalar retention predicate of game's containers.
 // Node identity and child lifetime belong to the caller's explicit graph.
-func CanMergeItemValues(a, b ItemInstance) bool { return SameUnit(a, b, UnitMerge) }
+func CanMergeItemValues(a, b ItemInstance, game rules.SpellGame) bool {
+	return SameUnit(a, b, MergeUnit(game))
+}
 
 func nativeItemMergeEqual(a, b *NativeItemRecord) bool {
 	if a == nil || b == nil {
@@ -232,19 +235,19 @@ func JoinForm(held, incoming ItemInstance, construct func(ItemInstance) ItemInst
 // JoinForm it never lets a plain value stand for operands its constructor
 // does not write, so items whose operands differ stay apart (DIV-754,
 // DIV-762). The merge keeps the destination (ITEM-MERGE-129).
-func EffectiveJoin(held, incoming ItemInstance, construct func(ItemInstance) ItemInstance) (ItemInstance, bool) {
+func EffectiveJoin(held, incoming ItemInstance, game rules.SpellGame, construct func(ItemInstance) ItemInstance) (ItemInstance, bool) {
 	effective := func(v ItemInstance) ItemInstance {
 		if v.WeightPresent || v.SourceEquipment.Class != 0 {
 			return v
 		}
 		return construct(v.Clone())
 	}
-	if !CanMergeItemValues(effective(held), effective(incoming)) {
+	if !CanMergeItemValues(effective(held), effective(incoming), game) {
 		return incoming, false
 	}
 	v := incoming.Clone()
 	v.Weight, v.WeightPresent, v.SourceEquipment, v.Kind = held.Weight, held.WeightPresent, held.SourceEquipment, held.Kind
-	return v, CanMergeItemValues(held, v)
+	return v, CanMergeItemValues(held, v, game)
 }
 
 // CastSpell returns the first ordered kind-41 effect as spell id and signed

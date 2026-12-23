@@ -39,7 +39,7 @@ table for himself, as long as he stands near a shop, and his pack lies there in 
 | map Shop page | `pkg/game/missionshop.go` OpenMissionShop | a party in place of one unit |
 | packs of the page's units | `pkg/game/missionshopunits.go` worldPacks | new: the one reading of the world's packs |
 | page deal | `pkg/sim/pagecommand.go` TradeDeal, WearDeal | `Taken`: what leaves other packs, all or nothing |
-| pack move | `pkg/sim/packrearrange.go` rearrangeCarried | the page may send its command |
+| pack order of a deal | `pkg/sim/packlayout.go` layPack | the deal carries the order the page shows |
 | page command in flight | `pkg/game/heldcommands.go` sendPage | new: guarded by the world `AfterPage` gives |
 
 ## Proof

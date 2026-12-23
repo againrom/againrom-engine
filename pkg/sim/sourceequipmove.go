@@ -566,7 +566,7 @@ func (w *World) sourceTerminalLoot(i int, x, y int32, validCell bool) bool {
 				// All fallible producer work is done. The caller's candidate owns
 				// this sack slice too, including an existing destination's items.
 				w.sacks = cloneGroundSacks(w.sacks)
-				w.pourSack(x, y, gold, items)
+				w.pourPack(x, y, gold, items, w.deathSackIndex(i))
 			}
 			w.markHeroSack(i, x, y)
 		}

@@ -83,8 +83,8 @@ func TestDeathItemsKeepOnlyTheVisitorsClass(t *testing.T) {
 			}
 			h := &random.MSVC{State: seed}
 			for _, it := range books.DeathItems(0, 1000, kindMagic, use, func() int { return int(h.Rand()) }) {
-				if it.Code == 0x0e81 || it.Code == 0x0e82 {
-					has[it.Code] = true
+				if it.Code == 0x0e03 && it.Kind == 5 {
+					has[0x0e80|uint16(it.Effects[0].Operand)] = true
 				}
 			}
 		}

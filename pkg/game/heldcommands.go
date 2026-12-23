@@ -49,13 +49,22 @@ func cloneTakes(takes []sim.PackTake) []sim.PackTake {
 
 func cloneTradeDeal(d sim.TradeDeal) sim.TradeDeal {
 	out := sim.TradeDeal{Sold: slices.Clone(d.Sold), Bought: slices.Clone(d.Bought), Purse: d.Purse, Learned: slices.Clone(d.Learned), Drunk: slices.Clone(d.Drunk)}
-	out.Guard, out.Taken = cloneGuard(d.Guard), cloneTakes(d.Taken)
+	out.Guard, out.Taken, out.Layout = cloneGuard(d.Guard), cloneTakes(d.Taken), clonePackLayout(d.Layout)
 	return out
+}
+
+func clonePackLayout(l *sim.PackLayout) *sim.PackLayout {
+	if l == nil {
+		return nil
+	}
+	out := *l
+	out.Elements = cloneItemInstances(l.Elements)
+	return &out
 }
 
 func cloneWearDeal(d sim.WearDeal) sim.WearDeal {
 	out := sim.WearDeal{Bought: slices.Clone(d.Bought), Steps: slices.Clone(d.Steps)}
-	out.Guard, out.Taken = cloneGuard(d.Guard), cloneTakes(d.Taken)
+	out.Guard, out.Taken, out.Layout = cloneGuard(d.Guard), cloneTakes(d.Taken), clonePackLayout(d.Layout)
 	return out
 }
 
@@ -214,7 +223,7 @@ func (mw *mapWorld) recallPage(was playerPage, n int) {
 func (mw *mapWorld) observeSettledPages(queued []sim.Command, report sim.Report) {
 	p := mw.pageFor(mw.localSlot)
 	for _, c := range queued {
-		if c.Kind != sim.KindTradeCarried && c.Kind != sim.KindWearCarried && c.Kind != sim.KindRearrangeCarried {
+		if c.Kind != sim.KindTradeCarried && c.Kind != sim.KindWearCarried {
 			continue
 		}
 		if len(p.flights) == 0 || p.flights[0].key != c.Group {
@@ -222,7 +231,7 @@ func (mw *mapWorld) observeSettledPages(queued []sim.Command, report sim.Report)
 		}
 		f := p.flights[0]
 		p.pagePending, p.flights = p.pagePending-1, p.flights[1:]
-		if c.Kind != sim.KindRearrangeCarried && !settledOK(report, c.Kind, c.Group) {
+		if !settledOK(report, c.Kind, c.Group) {
 			p.undoGoods(f)
 		}
 	}
@@ -276,7 +285,7 @@ func (mw *mapWorld) guardTakes(takes []sim.PackTake) bool {
 // tradeCarried is the Shop deal on hero's pack and purse, taken with what it
 // takes from other units, applied by the world's step before it returns; it
 // reports whether the world took it.
-func (mw *mapWorld) tradeCarried(hero sim.EntityID, sold []int, bought []sim.ItemStack, purse uint32, learned []uint16, drunk []sim.ItemStack, taken ...sim.PackTake) bool {
+func (mw *mapWorld) tradeCarried(hero sim.EntityID, sold []int, bought []sim.ItemStack, purse uint32, learned []uint16, drunk []sim.ItemStack, layout *sim.PackLayout, taken ...sim.PackTake) bool {
 	guard, ok := mw.dealGuard(hero, false)
 	if !ok || !mw.guardTakes(taken) {
 		return false
@@ -285,7 +294,7 @@ func (mw *mapWorld) tradeCarried(hero sim.EntityID, sold []int, bought []sim.Ite
 	if mw.deals.trade == nil {
 		mw.deals.trade = map[uint32]sim.TradeDeal{}
 	}
-	mw.deals.trade[t] = sim.TradeDeal{Sold: sold, Bought: bought, Purse: purse, Guard: guard, Learned: learned, Drunk: drunk, Taken: taken}
+	mw.deals.trade[t] = sim.TradeDeal{Sold: sold, Bought: bought, Purse: purse, Guard: guard, Learned: learned, Drunk: drunk, Taken: taken, Layout: layout}
 	if mw.lockstep != nil {
 		sent := mw.sendPage(sim.TradeCarried(hero, t))
 		if !sent {
@@ -300,7 +309,7 @@ func (mw *mapWorld) tradeCarried(hero sim.EntityID, sold []int, bought []sim.Ite
 
 // wearCarried is the Shop deal's body changes on hero, applied by the world's
 // step before it returns; it reports whether the world took them.
-func (mw *mapWorld) wearCarried(hero sim.EntityID, bought []sim.ItemStack, steps []sim.WearStep, taken ...sim.PackTake) bool {
+func (mw *mapWorld) wearCarried(hero sim.EntityID, bought []sim.ItemStack, steps []sim.WearStep, layout *sim.PackLayout, taken ...sim.PackTake) bool {
 	guard, ok := mw.dealGuard(hero, true)
 	if !ok || !mw.guardTakes(taken) {
 		return false
@@ -309,7 +318,7 @@ func (mw *mapWorld) wearCarried(hero sim.EntityID, bought []sim.ItemStack, steps
 	if mw.deals.wear == nil {
 		mw.deals.wear = map[uint32]sim.WearDeal{}
 	}
-	mw.deals.wear[t] = sim.WearDeal{Bought: bought, Steps: steps, Guard: guard, Taken: taken}
+	mw.deals.wear[t] = sim.WearDeal{Bought: bought, Steps: steps, Guard: guard, Taken: taken, Layout: layout}
 	if mw.lockstep != nil {
 		sent := mw.sendPage(sim.WearCarried(hero, t))
 		if !sent {

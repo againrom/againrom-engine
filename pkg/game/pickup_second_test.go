@@ -20,7 +20,7 @@ func TestSecondGamePickupAndGrantLinesNameTheItem(t *testing.T) {
 		code uint16
 		name string
 	}{
-		{"book", 0x0e80 | 1, "Fire Arrow"},
+		{"older save's book", 0x0e80 | 1, "Fire Arrow"},
 		{"magic item", 0x0e01, "Potion"},
 		{"equipment", 1<<12 | 3<<8 | 1<<5 | 0, "Cloak Steel Fine"},
 	}
@@ -37,5 +37,12 @@ func TestSecondGamePickupAndGrantLinesNameTheItem(t *testing.T) {
 		if got := grantLinesForItems(items, table, &words); len(got) != 1 || got[0] != wantGrant {
 			t.Errorf("%s grant = %q, want %q", c.what, got, wantGrant)
 		}
+	}
+	// A school's book has its school's code and is named with its spell.
+	table.Names[0x0e03] = "Book"
+	book := sim.ItemInstance{Code: 0x0e03, Kind: 5, Effects: []sim.ItemEffect{{Kind: 42, Operand: 1}}}
+	if got, want := pickupLinesForItems([]namedStack{{stack: sim.StackItem(book, 1), name: "Hero"}}, table, &words),
+		pickupItemLine(&words, "Book of Fire Arrow", 1, "Hero"); len(got) != 1 || got[0] != want {
+		t.Errorf("school book pickup = %q, want %q", got, want)
 	}
 }

@@ -196,6 +196,9 @@ const (
 	SavedMergeNone SavedMergePolicy = iota
 	SavedMergeNativeRetention
 	SavedMergeOriginalPredicate // predicate only; native counts still use uint32
+	// SavedMergeNativeScrolls is SavedMergeNativeRetention under the second
+	// game's stackable types (MergeUnit).
+	SavedMergeNativeScrolls
 )
 
 func (r *SavedObjects) Clone() *SavedObjects {
@@ -747,12 +750,17 @@ func (r *SavedObjects) TakeOneAt(id SavedObjectID, from SavedItemLocation, expec
 	return result, nil
 }
 
-func savedOriginalMerge(a, b ItemStack) bool {
-	return a.Code == b.Code && (a.Kind == 3 || len(a.Effects) == 0) && (b.Kind == 3 || len(b.Effects) == 0)
+func savedOriginalMerge(a, b ItemStack, rule UnitRule) bool {
+	scrolls := rule == UnitMergeScrolls
+	return a.Code == b.Code && stacks(a.view(), scrolls) && stacks(b.view(), scrolls)
 }
 
-func savedNativeMerge(a, b ItemStack) bool {
-	return CanMergeItemValues(a.Instance(), b.Instance())
+// savedMergePolicy is the merge policy of the World's own containers.
+func (w *World) savedMergePolicy() SavedMergePolicy {
+	if MergeUnit(w.SpellGame()) == UnitMergeScrolls {
+		return SavedMergeNativeScrolls
+	}
+	return SavedMergeNativeRetention
 }
 
 func (r *SavedObjects) dispose(id SavedObjectID) error {
@@ -786,7 +794,7 @@ func (r *SavedObjects) insertSelectedAt(id SavedObjectID, destination SavedObjec
 	var position uint32
 	err := r.mutate(func(n *SavedObjects) error {
 		row := n.item(id)
-		if row == nil || row.InFlight == 0 || policy > SavedMergeOriginalPredicate {
+		if row == nil || row.InFlight == 0 || policy > SavedMergeNativeScrolls {
 			return fmt.Errorf("sim: invalid saved item insertion")
 		}
 		if err := savedOwnerFault(destination); err != nil {
@@ -819,11 +827,15 @@ func (r *SavedObjects) insertSelectedAt(id SavedObjectID, destination SavedObjec
 				continue
 			}
 			held := n.item(candidate)
-			original, native := savedOriginalMerge(held.Value, row.Value), savedNativeMerge(held.Value, row.Value)
-			if original != native && policy == SavedMergeNativeRetention || original && policy == SavedMergeNone {
+			rule, retains := UnitMerge, policy == SavedMergeNativeRetention || policy == SavedMergeNativeScrolls
+			if policy == SavedMergeNativeScrolls {
+				rule = UnitMergeScrolls
+			}
+			original, native := savedOriginalMerge(held.Value, row.Value, rule), SameUnit(held.Value, row.Value, rule)
+			if original != native && retains || original && policy == SavedMergeNone {
 				row.Coverage.Unknown |= SavedUnknownMergePolicy
 			}
-			merge := policy == SavedMergeNativeRetention && native || policy == SavedMergeOriginalPredicate && original
+			merge := retains && native || policy == SavedMergeOriginalPredicate && original
 			if !merge {
 				continue
 			}
@@ -870,13 +882,13 @@ func (r *SavedObjects) insertSelectedAt(id SavedObjectID, destination SavedObjec
 // by the value's count and every container holding it gains that weight
 // (ITEM-MERGE-129). flags is the incoming Token +0x08 word, literal one for a
 // pickup (ITEM-GROUNDMOVE-130) and zero for a value no Token describes.
-func (r *SavedObjects) absorbValue(id SavedObjectID, value ItemStack, flags uint32) error {
-	return r.mutate(func(n *SavedObjects) error { return n.absorbValueInPlace(id, value, flags) })
+func (r *SavedObjects) absorbValue(id SavedObjectID, value ItemStack, flags uint32, rule UnitRule) error {
+	return r.mutate(func(n *SavedObjects) error { return n.absorbValueInPlace(id, value, flags, rule) })
 }
 
-func (r *SavedObjects) absorbValueInPlace(id SavedObjectID, value ItemStack, flags uint32) error {
+func (r *SavedObjects) absorbValueInPlace(id SavedObjectID, value ItemStack, flags uint32, rule UnitRule) error {
 	held := r.item(id)
-	if held == nil || held.Retired || value.ObjectID != 0 || value.Count == 0 || !savedNativeMerge(held.Value, value) {
+	if held == nil || held.Retired || value.ObjectID != 0 || value.Count == 0 || !SameUnit(held.Value, value, rule) {
 		return fmt.Errorf("sim: invalid saved value merge")
 	}
 	sum := uint64(held.Value.Count) + uint64(value.Count)
@@ -891,7 +903,7 @@ func (r *SavedObjects) absorbValueInPlace(id SavedObjectID, value ItemStack, fla
 	}
 	held.Value.Count = count
 	held.Token.T08 |= flags
-	if !savedOriginalMerge(held.Value, value) {
+	if !savedOriginalMerge(held.Value, value, rule) {
 		held.Coverage.Unknown |= SavedUnknownMergePolicy
 	}
 	if sum > 65535 {
@@ -905,7 +917,7 @@ func (r *SavedObjects) absorbValueInPlace(id SavedObjectID, value ItemStack, fla
 // incoming's count and +0x08 flags, and incoming is retired. value is
 // incoming's value written in id's form, so each container holding id gains
 // id's own per-unit weight.
-func (r *SavedObjects) absorbObject(id, incoming SavedObjectID, value ItemStack) error {
+func (r *SavedObjects) absorbObject(id, incoming SavedObjectID, value ItemStack, rule UnitRule) error {
 	return r.mutate(func(n *SavedObjects) error {
 		row := n.item(incoming)
 		if row == nil || row.Retired || row.InFlight == 0 || incoming == id || value.Count != row.Value.Count {
@@ -916,7 +928,7 @@ func (r *SavedObjects) absorbObject(id, incoming SavedObjectID, value ItemStack)
 			return err
 		}
 		value.ObjectID = 0
-		if err := n.absorbValueInPlace(id, value, flags); err != nil {
+		if err := n.absorbValueInPlace(id, value, flags, rule); err != nil {
 			return err
 		}
 		n.item(id).Coverage.Unknown |= unknown

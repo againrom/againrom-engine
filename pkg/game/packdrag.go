@@ -3,6 +3,7 @@ package game
 import (
 	"slices"
 
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -85,7 +86,7 @@ func (t *shopController) cityShopMovePack(source, target int, whole bool) error 
 		pack[k].ObjectID = root.Pack[k]
 	}
 	store := &cityPackStore{t: t, memberIndex: memberIndex, stacks: stacks, root: root}
-	planned, err := sim.ExecutePackDrag(pack, source, target, whole, func(v sim.ItemInstance) sim.ItemInstance {
+	planned, err := sim.ExecutePackDrag(pack, source, target, whole, mapload.SpellGameOf(t.in.Table), func(v sim.ItemInstance) sim.ItemInstance {
 		return cityConstructItem(v, t.in.Table)
 	}, store)
 	if !planned {

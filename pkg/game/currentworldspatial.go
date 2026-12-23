@@ -338,6 +338,7 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 		}
 		mustSetRefs(&r, "Contents", refs)
 		mustSetCount(&r, "Contents", uint32(len(refs)))
+		mustSetValue(&r, "Contents1C", w.SackRecordIndex(sack))
 		mustSetValue(&r, "Contents20", uint32(weight))
 		index, err := b.append(r)
 		if err != nil {

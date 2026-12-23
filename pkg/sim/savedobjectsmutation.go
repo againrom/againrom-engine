@@ -257,7 +257,7 @@ func (w *World) putCarriedObjectAt(i int, item ItemStack, index int, merge Saved
 	for _, row := range w.savedObjects.Items {
 		oldValues[row.ID] = row.Value.Clone()
 	}
-	id, at, err := w.savedObjects.insertSelectedAt(item.ObjectID, w.savedPackOwner(i), SavedMergeNativeRetention, merge, index >= 0)
+	id, at, err := w.savedObjects.insertSelectedAt(item.ObjectID, w.savedPackOwner(i), w.savedMergePolicy(), merge, index >= 0)
 	if err != nil {
 		return false
 	}

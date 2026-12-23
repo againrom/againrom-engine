@@ -25,6 +25,9 @@ type Sack struct {
 	// either, but reject conflicting double representations.
 	Items         []uint16
 	ItemInstances []ItemInstance
+	// Index is the insert index of a sack with no object row; the row's
+	// container holds it after (ITEM-256).
+	Index PackIndex
 	// runtimeID is the Sack's runtime id while it has no object row; the row's
 	// Token carries it after.
 	runtimeID uint32
@@ -128,7 +131,7 @@ func cloneGroundSacks(in []Sack) []Sack {
 
 func publicSack(s Sack) Sack {
 	items := cloneItems(s.ItemInstances)
-	out := Sack{ObjectID: s.ObjectID, X: s.X, Y: s.Y, Gold: s.Gold, Items: itemCodes(items)}
+	out := Sack{ObjectID: s.ObjectID, X: s.X, Y: s.Y, Gold: s.Gold, Items: itemCodes(items), Index: s.ownIndex()}
 	if itemsHaveMetadata(items) {
 		out.ItemInstances = items
 	}
@@ -205,7 +208,7 @@ func normaliseSacks(b Bounds, in []Sack) ([]Sack, error) {
 		}
 		if !found {
 			entry := makeSack(s.X, s.Y, s.Gold, items)
-			entry.ObjectID = s.ObjectID
+			entry.ObjectID, entry.Index = s.ObjectID, s.ownIndex()
 			out = append(out, entry)
 		}
 	}
@@ -240,8 +243,9 @@ func (w *World) sackAt(x, y int32) bool {
 // IT IS sackAt's OWN SEARCH, restated here rather than reused because this
 // call needs the INDEX to either merge at or insert at, exactly as
 // TakeSack (carry.go) restates it for the index it needs to remove.
-// MERGING APPENDS items AT THE FOUND SACK'S TAIL and adds gold with uint32
-// wrapping, the same one-sack-per-cell rule normaliseSacks applies at load.
+// MERGING ADDS items ONE BY ONE AT THE FOUND SACK'S INSERT INDEX (ITEM-256)
+// and adds gold with uint32 wrapping, the same one-sack-per-cell rule
+// normaliseSacks applies at load.
 // PLANTING A FRESH
 // SACK INSERTS AT THE SEARCH'S OWN INDEX, which preserves the (Y, X) order
 // by construction: nothing here re-sorts and nothing re-scans, and a
@@ -258,7 +262,7 @@ func (w *World) pourSack(x, y int32, gold uint32, items []ItemInstance) {
 	})
 	if j < len(w.sacks) && w.sacks[j].X == x && w.sacks[j].Y == y {
 		w.sacks[j].Gold += gold
-		w.sacks[j].ItemInstances = append(w.sacks[j].ItemInstances, cloneItems(items)...)
+		w.sacks[j].ItemInstances = w.addToSack(w.sacks[j], items)
 		w.sacks[j].Items = itemCodes(w.sacks[j].ItemInstances)
 		w.noteSavedSackAddition(w.sacks[j], len(items) != 0)
 		return
@@ -278,7 +282,7 @@ func (w *World) deathSackRefuses(x, y int32) bool {
 		return false
 	}
 	j := w.savedGroundIndex(x, y)
-	return j >= 0 && len(foldContainer(appendItems(nil, w.sacks[j].ItemInstances))) >= w.build.DeathSackCap
+	return j >= 0 && len(foldContainer(appendItems(nil, w.sacks[j].ItemInstances), w.SpellGame())) >= w.build.DeathSackCap
 }
 
 // deathBagAt is the items a death drop pours at (x, y): none where the

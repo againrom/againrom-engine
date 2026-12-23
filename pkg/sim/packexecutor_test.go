@@ -51,7 +51,7 @@ func TestExecutePackDragStoresAgree(t *testing.T) {
 			for _, whole := range []bool{false, true} {
 				w := effectiveMergeWorld(t, true, false, cloneStacks(pack), nil)
 				plain := &plainPackStore{pack: cloneStacks(pack)}
-				planned, err := ExecutePackDrag(pack, source, target, whole, func(v ItemInstance) ItemInstance { return v }, plain)
+				planned, err := ExecutePackDrag(pack, source, target, whole, bookFirstGame, func(v ItemInstance) ItemInstance { return v }, plain)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -69,7 +69,7 @@ func TestExecutePackDragStoresAgree(t *testing.T) {
 		}
 	}
 	var counted countedPackStore
-	if planned, _ := ExecutePackDrag(pack, 9, 0, true, func(v ItemInstance) ItemInstance { return v }, &counted); planned || counted != (countedPackStore{}) {
+	if planned, _ := ExecutePackDrag(pack, 9, 0, true, bookFirstGame, func(v ItemInstance) ItemInstance { return v }, &counted); planned || counted != (countedPackStore{}) {
 		t.Errorf("refused plan reached the store: %+v", counted)
 	}
 }

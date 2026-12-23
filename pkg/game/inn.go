@@ -312,7 +312,14 @@ func (t *townScreen) innChoiceText(resource lineText, o sim.InnOption) string {
 	}
 	switch {
 	case o.Item != 0:
-		return fmt.Sprintf("%s (%s)", label, itemName(data.ItemCode(o.Item), t.in.Table))
+		item, held := sim.PlainItem(o.Item), false
+		if t.visit != nil {
+			item, held = t.visit.building.InnPrize(t.visit.live.world, o)
+		}
+		if !held {
+			item = sim.PlainItem(o.Item)
+		}
+		return fmt.Sprintf("%s (%s)", label, itemLineName(item, t.in.Table, &t.in.Words))
 	case o.Amount != 0:
 		return fmt.Sprintf("%s (%d)", label, o.Amount)
 	default:

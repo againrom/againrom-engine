@@ -42,7 +42,8 @@ func TestBookFormsReadEachGamesBooks(t *testing.T) {
 		{"second ID with material", secondGame, ItemInstance{Code: 0x1e81}, false, 0, false},
 		{"second weapon", secondGame, ItemInstance{Code: 0x2101, Kind: 2}, false, 0, false},
 		{"second part 13", secondGame, ItemInstance{Code: 0x0d81}, false, 0, false},
-		{"second reads no first book", secondGame, first, false, 0, false},
+		{"second book of a school row", secondGame, ItemInstance{Code: 0x0e02, Kind: 5, Effects: []ItemEffect{{Kind: 42, Operand: 5}}}, true, 5, true},
+		{"second book, no effect", secondGame, ItemInstance{Code: 0x0e02, Kind: 5}, true, 0, false},
 		{"unknown game", unknownGame, first, false, 0, false},
 	} {
 		game := bookFirstGame

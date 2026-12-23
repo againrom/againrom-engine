@@ -98,10 +98,15 @@ func (t *shopController) shopFromPack(i int, whole bool) ui.TownAction {
 }
 
 // stageOwn puts the shown member's item on the table at the page's price for
-// it. pack is the stack it left, -1 for none.
+// it. The table refuses one of price 0, which goes back to its source
+// (SHOP-212, R2-ENGINE-5165). pack is the stack it left, -1 for none.
 func (t *shopController) stageOwn(item ShopItem, pack int) error {
 	item = t.ownShopItem(item, pack)
-	if price := t.shopItemValue(item.Instance()); price != item.Price {
+	price := t.shopItemValue(item.Instance())
+	if price == 0 {
+		return shopRefusal("the shop deals in nothing of price 0")
+	}
+	if price != item.Price {
 		var err error
 		if item, err = t.goods().reprice(item, price); err != nil {
 			return err

@@ -61,14 +61,12 @@ func (v *missionShopVisit) trades(id sim.EntityID) bool {
 
 // worldPack is a unit's pack in the world as the page can show it: each unit
 // of goods with the index of its stack. kept marks what the page's pack holds
-// too, gone what is on the table or was taken. order is the stacks the page's
-// pack holds, in its order.
+// too, gone what is on the table or was taken.
 type worldPack struct {
 	id         sim.EntityID
 	units      []sim.ItemInstance
 	stack      []int
 	kept, gone []bool
-	order      []int
 }
 
 // worldPacks reads the members' packs against the page's.
@@ -89,9 +87,6 @@ func (v *missionShopVisit) worldPacks(t *townScreen) []worldPack {
 			for _, u := range *page {
 				if k := p.lost(u); k >= 0 {
 					p.kept[k] = true
-					if !slices.Contains(p.order, p.stack[k]) {
-						p.order = append(p.order, p.stack[k])
-					}
 				}
 			}
 		}
@@ -188,40 +183,34 @@ func (v *missionShopVisit) readPacks(t *townScreen) {
 	}
 }
 
-// arrangePack gives id's pack in the world the order the page's has, by the
-// inventory window's own move: the player moved a stack, or took one back off
-// the table. Stacks the page does not show keep their places. In lockstep each
-// move carries a ticket in its whole-stack flag, as a deal does, to be known
-// when it settles.
-func (v *missionShopVisit) arrangePack(t *townScreen, id sim.EntityID) {
-	mw := v.live
-	stacks, _ := mw.pageWorld().CarriedStacks(id)
-	now, moved := make([]int, len(stacks)), false
-	for e := range now {
-		now[e] = e
+// packLayout is member i's pack as the page shows it, in the world's forms: the
+// order of its elements and its insert index. What he offers on the table is
+// not in it, so it keeps its place in the world until he takes it back.
+func (v *missionShopVisit) packLayout(t *townScreen, i int) *sim.PackLayout {
+	pack := v.packs[v.member(i)]
+	if pack == nil || t.sess == nil || i < 0 || i >= len(t.sess.Carried) {
+		return nil
 	}
-	for _, p := range v.worldPacks(t) {
-		if p.id != id {
+	var elements []sim.ItemInstance
+	for _, units := range sim.PackElements(*pack, v.live.world.SpellGame()) {
+		elements = append(elements, v.rule.worldOf(t.in.Table, units[0]))
+	}
+	return sim.NewPackLayout(elements, t.sess.Carried[i].PackAt())
+}
+
+// readPackIndexes makes each member's insert index, which the world counts over
+// his whole pack, a place of the pack the page shows. It follows readPacks.
+func (v *missionShopVisit) readPackIndexes(t *townScreen) {
+	world := v.live.pageWorld()
+	for i, id := range v.members {
+		l := v.packLayout(t, i)
+		stacks, ok := world.CarriedStacks(id)
+		if l == nil || !ok {
 			continue
 		}
-		for i, at := 0, 0; i < len(p.order); at++ {
-			if !slices.Contains(p.order, now[at]) {
-				continue
-			}
-			if from := slices.Index(now, p.order[i]); from != at {
-				move := sim.RearrangeCarried(id, sim.ItemSlot(from), sim.ItemSlot(at), true)
-				if mw.lockstep == nil {
-					mw.pending = append(mw.pending, move)
-				} else if move.Group = mw.deals.ticket(mw.localSlot); !mw.sendPage(move) {
-					return
-				}
-				now, moved = sim.MovePackElement(now, from, at), true
-			}
-			i++
+		if at := l.PageIndex(stacks, world.PackIndex(id)); at != l.Index {
+			t.sess.Carried[i].StorePackAt(at)
 		}
-	}
-	if moved {
-		mw.applyHeld()
 	}
 }
 

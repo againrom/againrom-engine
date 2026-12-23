@@ -245,7 +245,7 @@ func TestSecondShopDoubleClickWearsAndKeepsTheItem(t *testing.T) {
 		t.Fatalf("after the double click: bag %+v table %+v gold %d (was %d)", after.bag, after.table, after.gold, before.gold)
 	}
 
-	book := sim.ItemInstance{Code: 0x0e81, Price: 20, Effects: []sim.ItemEffect{{Kind: 42, Operand: 1}}}
+	book := sim.ItemInstance{Code: 0x0e03, Kind: 5, Price: 20, Effects: []sim.ItemEffect{{Kind: 42, Operand: 1}}}
 	for _, unit := range []sim.ItemInstance{secondDollStaff, book} {
 		s, c = secondDollShop(t, unit)
 		before = secondDollNow(s, c)

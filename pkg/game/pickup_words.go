@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"time"
 
-	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -114,7 +113,7 @@ func purseGain(before, after uint32) int32 {
 func pickupLinesForItems(items []namedStack, table *mapload.Table, words *ui.Words) []string {
 	var lines []string
 	for _, item := range items {
-		lines = append(lines, pickupItemLine(words, itemName(data.ItemCode(item.stack.Code), table), item.stack.Count, item.name))
+		lines = append(lines, pickupItemLine(words, itemLineName(item.stack.Instance(), table, words), item.stack.Count, item.name))
 	}
 	return lines
 }
@@ -123,7 +122,7 @@ func pickupLinesForItems(items []namedStack, table *mapload.Table, words *ui.Wor
 func grantLinesForItems(items []namedStack, table *mapload.Table, words *ui.Words) []string {
 	var lines []string
 	for _, item := range items {
-		lines = append(lines, grantItemLine(words, itemName(data.ItemCode(item.stack.Code), table), item.stack.Count, item.name))
+		lines = append(lines, grantItemLine(words, itemLineName(item.stack.Instance(), table, words), item.stack.Count, item.name))
 	}
 	return lines
 }

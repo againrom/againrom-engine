@@ -39,6 +39,9 @@ type TradeDeal struct {
 	Drunk []ItemStack
 	// Taken lists what leaves the packs of the player's other units.
 	Taken []PackTake
+	// Layout is the pack as the page shows it after the deal; nil keeps the
+	// places the deal itself gives.
+	Layout *PackLayout
 }
 
 // WearDeal is the lists of one Shop deal's body changes: WearCarried's
@@ -48,6 +51,7 @@ type WearDeal struct {
 	Steps  []WearStep
 	Guard  *DealGuard
 	Taken  []PackTake
+	Layout *PackLayout
 }
 
 // withTaken runs a deal of hero's after taking taken out of the other packs:
@@ -99,7 +103,7 @@ func (o *castObs) recordSettled(kind uint8, key uint32, ok bool) {
 // StepHeld's only kinds.
 func PageKind(kind uint8) bool {
 	switch kind {
-	case KindTradeCarried, KindWearCarried, KindOpenInn, KindChooseInn, KindPickUpUnderfoot, KindRearrangeCarried:
+	case KindTradeCarried, KindWearCarried, KindOpenInn, KindChooseInn, KindPickUpUnderfoot:
 		return true
 	}
 	return false
@@ -162,7 +166,7 @@ func (w *World) applyPageCommand(c Command, obs *castObs) {
 		if obs != nil && obs.deals != nil {
 			if d, found := obs.deals.TradeDeal(c.Group); found && w.guardOK(c.Entity, d.Guard) {
 				ok = w.withTaken(c.Entity, d.Taken, func(n *World) bool {
-					return n.tradeCarriedLearning(c.Entity, d.Sold, d.Bought, d.Purse, d.Learned, d.Drunk)
+					return n.tradeCarriedLearning(c.Entity, d.Sold, d.Bought, d.Purse, d.Learned, d.Drunk) && n.layPack(c.Entity, d.Layout)
 				})
 			}
 		}
@@ -171,7 +175,9 @@ func (w *World) applyPageCommand(c Command, obs *castObs) {
 		ok := false
 		if obs != nil && obs.deals != nil {
 			if d, found := obs.deals.WearDeal(c.Group); found && w.guardOK(c.Entity, d.Guard) {
-				ok = w.withTaken(c.Entity, d.Taken, func(n *World) bool { return n.WearCarried(c.Entity, d.Bought, d.Steps) })
+				ok = w.withTaken(c.Entity, d.Taken, func(n *World) bool {
+					return n.WearCarried(c.Entity, d.Bought, d.Steps) && n.layPack(c.Entity, d.Layout)
+				})
 			}
 		}
 		obs.recordSettled(c.Kind, c.Group, ok)
@@ -193,18 +199,14 @@ func (w *World) applyUnderfoot(c Command, obs *castObs) {
 	}
 }
 
-// AfterPage is the world as it stands once it took cmds, a page's deals and
-// pack moves, in order: a copy, and w keeps its own state. It reports false
-// when the world refuses one of them.
+// AfterPage is the world as it stands once it took cmds, a page's deals, in
+// order: a copy, and w keeps its own state. It reports false when the world
+// refuses one of them.
 func (w *World) AfterPage(cmds []Command, deals DealSource) (*World, bool) {
 	n, obs := w.sourceMutationCopy(0), castObs{deals: deals}
 	n.castObservation = nil
 	for _, c := range cmds {
-		if c.Kind != KindRearrangeCarried {
-			n.applyPageCommand(c, &obs)
-		} else if i := indexOfEntity(n.entities, c.Entity); i >= 0 {
-			n.rearrangeCarried(i, int(c.X), int(c.Y), c.Group != 0)
-		}
+		n.applyPageCommand(c, &obs)
 	}
 	for _, s := range obs.settled {
 		if !s.OK {

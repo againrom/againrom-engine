@@ -151,7 +151,7 @@ func (h partyItemHome) leaveLocation() {
 	}
 	pack, at := mapload.MemberCarriedItems(hero, h.table), bag.PackIndex
 	if at != 0 {
-		at += sim.PackIndex(len(mapload.PackElements(pack)))
+		at += sim.PackIndex(len(sim.PackElements(pack, mapload.SpellGameOf(h.table))))
 	}
 	if len(bag.CarriedItems) != 0 {
 		for _, u := range bag.CarriedItems {
@@ -177,7 +177,7 @@ func (h partyItemHome) bagIndexOf(pack []sim.ItemInstance, at sim.PackIndex) sim
 	if at == 0 {
 		return 0
 	}
-	elements := mapload.PackElements(pack)
+	elements := sim.PackElements(pack, mapload.SpellGameOf(h.table))
 	n := at.Place(len(elements))
 	out := at - sim.PackIndex(n)
 	for _, e := range elements[:n] {
@@ -404,7 +404,7 @@ func (s *CampaignSession) followHeroPack(before mapload.PartyMember, party []map
 // for a change that holds no session: a mission's adjust. It is false when
 // his carried load refuses them.
 func memberWithMore(member mapload.PartyMember, items []sim.ItemInstance, table *mapload.Table) (mapload.PartyMember, bool) {
-	return memberWithPack(member, mapload.AddToPack(mapload.MemberCarriedItems(member, table), member.PackAt(), items...), table, true)
+	return memberWithPack(member, sim.AddToPack(mapload.MemberCarriedItems(member, table), member.PackAt(), mapload.SpellGameOf(table), items...), table, true)
 }
 
 // memberWithPack is member holding items as his pack: in the carried form
@@ -471,6 +471,7 @@ func secondHeroBag(chars []sav.Character) ([]sim.ItemInstance, error) {
 			if !secondBagUnitForm(unit) {
 				continue
 			}
+			unit = secondshop.Unit(unit)
 			n := max(int(p.Stack), 1)
 			if len(out)+n > maxSecondBagUnits {
 				return nil, fmt.Errorf("second-game save: bag holds more than %d units", maxSecondBagUnits)

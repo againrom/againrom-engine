@@ -1,5 +1,7 @@
 package sim
 
+import "againrom/pkg/rules"
+
 // UnitRule is a row of the item identity rule: the fields a crossing of an
 // item between a shop, a bag, a party pack, the city holdings or a saved
 // form compares to call two items one unit. SameUnit answers every row.
@@ -27,6 +29,9 @@ const (
 	// UnitMerge is a new container merge: items that stack join by code alone
 	// (ITEM-MERGE-129); others compare as before (DIV-1473).
 	UnitMerge
+	// UnitMergeScrolls is UnitMerge where a scroll stacks by code as a potion
+	// does, whatever its price and spell power (R2-ENGINE-402).
+	UnitMergeScrolls
 	// UnitLoaded is a restored container: price and saved fields are compared.
 	UnitLoaded
 	// UnitWorn keeps the item across worn changes, a Weapon's owned Spell
@@ -38,6 +43,15 @@ const (
 	// native record are left out.
 	UnitForm
 )
+
+// MergeUnit is the container merge row of game's stackable types: type 3 in
+// the first (ITEM-STACK-003), types 3 and 4 in the second (R2-ENGINE-5020).
+func MergeUnit(game rules.SpellGame) UnitRule {
+	if game == rules.SpellGameSecond {
+		return UnitMergeScrolls
+	}
+	return UnitMerge
+}
 
 // ItemUnit is a value a crossing compares: one instance or one stack cell.
 type ItemUnit interface{ ItemInstance | ItemStack }
@@ -64,10 +78,10 @@ func SameUnit[T ItemUnit](a, b T, rule UnitRule) bool {
 		return i.Price == j.Price && ItemEqual(i, j)
 	case UnitPricedObject:
 		return i.ObjectID == j.ObjectID && i.Price == j.Price && ItemEqual(i, j)
-	case UnitMerge:
+	case UnitMerge, UnitMergeScrolls:
 		i.WeightPresent, i.Weight, i.SourceEquipment = false, 0, SourceEquipment{}
 		j.WeightPresent, j.Weight, j.SourceEquipment = false, 0, SourceEquipment{}
-		if stacks(i) && stacks(j) {
+		if scrolls := rule == UnitMergeScrolls; stacks(i, scrolls) && stacks(j, scrolls) {
 			return i.Code == j.Code && i.innMarked == j.innMarked
 		}
 		return ItemEqual(i, j) && i.Price == j.Price && nativeItemMergeEqual(i.NativeRecord, j.NativeRecord)
@@ -80,8 +94,11 @@ func SameUnit[T ItemUnit](a, b T, rule UnitRule) bool {
 	panic("sim: unknown item unit rule")
 }
 
-// stacks is the original's stackable test (ITEM-STACK-003).
-func stacks(a ItemInstance) bool { return a.Kind == 3 || !a.HasEnchantment() }
+// stacks is the original's stackable test (ITEM-STACK-003); scrolls adds the
+// second game's type 4 (R2-ENGINE-402).
+func stacks(a ItemInstance, scrolls bool) bool {
+	return a.Kind == 3 || scrolls && a.Kind == 4 || !a.HasEnchantment()
+}
 
 // Empty reports a cell that holds nothing: no item value and no count, the
 // null position of a saved pack.

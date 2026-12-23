@@ -287,7 +287,7 @@ func TestLockstepPagesKeepPerPlayerStateAndRefuseTheSecondBuy(t *testing.T) {
 	}
 
 	bought := []sim.ItemStack{sim.StackItem(sim.PlainItem(0x0e03), 1)}
-	if !mw1.tradeCarried(0, nil, bought, 70, nil, nil) || !mw2.tradeCarried(0, nil, bought, 70, nil, nil) {
+	if !mw1.tradeCarried(0, nil, bought, 70, nil, nil, nil) || !mw2.tradeCarried(0, nil, bought, 70, nil, nil, nil) {
 		t.Fatal("a loopback player's shop deal was not queued")
 	}
 	lockstepAdvancePair(t, mw1, mw2, 3)
@@ -315,7 +315,7 @@ func TestLockstepStaleGestureIsRefusedWithoutDuplicatingOrLosingGold(t *testing.
 	lockstepAdvancePair(t, mw1, mw2, 1)
 
 	bought := []sim.ItemStack{sim.StackItem(sim.PlainItem(0x0e03), 1)}
-	if !mw1.tradeCarried(0, nil, bought, 70, nil, nil) {
+	if !mw1.tradeCarried(0, nil, bought, 70, nil, nil, nil) {
 		t.Fatal("the stale shop deal was not queued")
 	}
 	lockstepAdvancePair(t, mw1, mw2, 3)

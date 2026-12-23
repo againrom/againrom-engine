@@ -13,11 +13,14 @@ import (
 // secondBookUnit is the bag's book of spell as a mission holds it.
 func secondBookUnit(t *testing.T, spell int) sim.ItemInstance {
 	t.Helper()
-	u, ok := secondshop.Tables{}.Instance(secondshop.Item{Table: secondshop.Book, Spell: spell, Price: 1000})
+	u, ok := secondshop.Tables{}.Instance(secondshop.Item{Table: secondshop.Book, Spell: min(spell, 29), Price: 1000})
 	if !ok {
 		t.Fatalf("no bag unit for the book of spell %d", spell)
 	}
-	return secondshop.MissionUnit(u, secondMissionItem(nil))
+	u = secondshop.MissionUnit(u, secondMissionItem(nil))
+	// The shop has no book of a spell past 29: another book names it.
+	u.Effects[0].Operand = uint32(spell)
+	return u
 }
 
 // secondBookMission is a second-game mission whose one member, a mage or a
@@ -126,7 +129,11 @@ func TestSecondGameMissionBookRefusals(t *testing.T) {
 // A known spell and a spell with no slot are refused and change nothing.
 func TestSecondGameMageLearnsABookInTheShop(t *testing.T) {
 	bagBook := func(spell int) sim.ItemInstance {
-		u, _ := secondshop.Tables{}.Instance(secondshop.Item{Table: secondshop.Book, Spell: spell, Price: 1000})
+		u, ok := secondshop.Tables{}.Instance(secondshop.Item{Table: secondshop.Book, Spell: spell, Price: 1000})
+		if !ok {
+			// Only an older save's ID holds the book of a spell past 29.
+			u = sim.ItemInstance{Code: 0x0e80 | uint16(spell), Price: 1000, Effects: []sim.ItemEffect{{Kind: 42, Operand: uint32(spell)}}}
+		}
 		return u
 	}
 	doll := ui.ShopControl{Kind: ui.ShopControlDoll}

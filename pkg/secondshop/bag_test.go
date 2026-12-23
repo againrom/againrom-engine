@@ -147,7 +147,7 @@ func TestKeptUnitLosesNothing(t *testing.T) {
 	}{
 		{sim.ItemInstance{Code: 0x2101, Kind: 2, Price: 40, Weight: 9, WeightPresent: true, Effects: cast}, sim.ItemInstance{Code: 0x2101, Kind: 2, Price: 40, Effects: cast}},
 		{sim.ItemInstance{Code: 0x4201, Kind: 1, Price: 15}, sim.ItemInstance{Code: 0x4201, Kind: 1, Price: 15}},
-		{sim.ItemInstance{Code: 0x0e8c, Price: 1500, Effects: []sim.ItemEffect{{Kind: 42, Operand: 12}}}, sim.ItemInstance{Code: 0x0e8c, Price: 1500, Effects: []sim.ItemEffect{{Kind: 42, Operand: 12}}}},
+		{sim.ItemInstance{Code: 0x0e8c, Price: 1500, Effects: []sim.ItemEffect{{Kind: 42, Operand: 12}}}, sim.ItemInstance{Code: 0x0e01, Kind: 5, Price: 1500, Effects: []sim.ItemEffect{{Kind: 42, Operand: 12}}}},
 		{sim.ItemInstance{Code: 0x0e01, Kind: 3, Price: 20, Effects: []sim.ItemEffect{{Kind: 6, Operand: 30}}}, sim.ItemInstance{Code: 0x0e01, Kind: 3, Price: 20}},
 		{crown, crown},
 		// Equipment keeps a price below 0 and one past the cap (R2-ENGINE-2337).
@@ -176,7 +176,7 @@ func TestKeptUnitLosesNothing(t *testing.T) {
 // kept as it is, and a worn item built from a row loses the fields the bag
 // does not keep and takes the type byte of its part.
 func TestUnitTakesTheBagForm(t *testing.T) {
-	book := sim.ItemInstance{Code: 0x0e8c, Price: 1500, Effects: []sim.ItemEffect{{Kind: 42, Operand: 12}}}
+	book := sim.ItemInstance{Code: 0x0e01, Kind: 5, Price: 1500, Effects: []sim.ItemEffect{{Kind: 42, Operand: 12}}}
 	if got := Unit(book); !reflect.DeepEqual(got, book) {
 		t.Fatalf("the book unit became %+v", got)
 	}

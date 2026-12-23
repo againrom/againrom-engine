@@ -139,7 +139,6 @@ and adds the new file to the table below.
 | `docs/divergences/accepted/rom2/multiplayer.md` |
 | `docs/divergences/accepted/rom2/orders.md` |
 | `docs/divergences/accepted/rom2/saves.md` |
-| `docs/divergences/accepted/rom2/town.md` |
 | `docs/divergences/closed.md` |
 | `docs/divergences/owner-accepted/base/campaign-and-town.md` |
 | `docs/divergences/owner-accepted/base/client.md` |

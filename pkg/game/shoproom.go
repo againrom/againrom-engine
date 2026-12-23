@@ -358,7 +358,7 @@ func (t *shopController) shopPackStacks() []sim.ItemStack { return t.goods().sta
 // shopPackUnits is the shown units, those of one stack together, equally
 // enchanted items included (DIV-1473, DIV-4584).
 func (t *shopController) shopPackUnits() [][]sim.ItemInstance {
-	return mapload.PackElements(t.shopPackItemInstances())
+	return sim.PackElements(t.shopPackItemInstances(), mapload.SpellGameOf(t.in.Table))
 }
 
 // shopItemPrice is what one unit of code is worth (SHOP-PRICE-011).

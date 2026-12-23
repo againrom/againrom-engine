@@ -271,7 +271,7 @@ func (w *World) firstMergeableHeld(i int, item ItemStack) int {
 		if held.NativeRecord != nil && uses[held.NativeRecord.Token.Identity] > 1 {
 			continue
 		}
-		if held.Code != 0 && held.Count != 0 && CanMergeItemValues(held.Instance(), item.Instance()) {
+		if held.Code != 0 && held.Count != 0 && CanMergeItemValues(held.Instance(), item.Instance(), w.SpellGame()) {
 			return k
 		}
 	}
@@ -292,7 +292,7 @@ func (w *World) joinForm(i int, item ItemStack) ItemStack {
 		if held.Code == 0 || held.Count == 0 {
 			continue
 		}
-		if v, ok := JoinForm(held.Instance(), item.Instance(), w.sourceConstructItem); ok && CanMergeItemValues(held.Instance(), v) {
+		if v, ok := JoinForm(held.Instance(), item.Instance(), w.sourceConstructItem); ok && CanMergeItemValues(held.Instance(), v, w.SpellGame()) {
 			return StackItem(v, item.Count)
 		}
 	}
@@ -311,7 +311,7 @@ func (w *World) boundJoin(i int, item ItemStack) (int, ItemStack) {
 		return -1, item
 	}
 	for _, held := range w.carried[i] {
-		if held.Code != 0 && held.Count != 0 && CanMergeItemValues(held.Instance(), item.Instance()) {
+		if held.Code != 0 && held.Count != 0 && CanMergeItemValues(held.Instance(), item.Instance(), w.SpellGame()) {
 			return -1, item
 		}
 	}
@@ -337,7 +337,7 @@ func (w *World) effectiveJoin(i int, item ItemStack) (int, ItemStack) {
 		if held.Code == 0 || held.Count == 0 {
 			continue
 		}
-		if v, ok := EffectiveJoin(held.Instance(), item.Instance(), construct); ok {
+		if v, ok := EffectiveJoin(held.Instance(), item.Instance(), w.SpellGame(), construct); ok {
 			return k, StackItem(v, item.Count)
 		}
 	}
@@ -352,7 +352,7 @@ func (w *World) mergeBoundIntoHeld(i, k int, item, v ItemStack, otherActive ...i
 	if held.ObjectID == 0 {
 		return w.mergeIntoHeld(i, k, item, 0, otherActive...)
 	}
-	if w.savedObjects.absorbObject(held.ObjectID, item.ObjectID, v) != nil {
+	if w.savedObjects.absorbObject(held.ObjectID, item.ObjectID, v, MergeUnit(w.SpellGame())) != nil {
 		return false
 	}
 	return w.syncSavedItemViews(held.ObjectID, held, i, otherActive...)
@@ -374,7 +374,7 @@ func (w *World) mergeIntoHeld(i, k int, item ItemStack, flags uint32, otherActiv
 		w.syncSavedPack(i)
 		return true
 	case item.ObjectID == 0:
-		if w.savedObjects.absorbValue(held.ObjectID, item, flags) != nil {
+		if w.savedObjects.absorbValue(held.ObjectID, item, flags, MergeUnit(w.SpellGame())) != nil {
 			return false
 		}
 		return w.syncSavedItemViews(held.ObjectID, held, i, otherActive...)

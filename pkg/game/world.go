@@ -513,9 +513,8 @@ type playerPage struct {
 	questOpen  map[[4]uint32]bool
 	questLines map[[4]uint32]string
 
-	// pagePending counts the local slot's Shop deal, wear and pack move
-	// commands still waiting for the world's step, and flights names them in
-	// order. ahead is the world as they leave it, which the page reads and
+	// pagePending counts the local slot's Shop deal and wear commands still
+	// waiting for the world's step, and flights names them in order. ahead is the world as they leave it, which the page reads and
 	// guards its next command against; nil with one pending says that the
 	// world refused a deal, and the page waits for the rest. goods is the
 	// Shop's goods before the gesture that runs.
@@ -2885,7 +2884,7 @@ func (mw *mapWorld) materializeFallbackWeapon(at sim.PackIndex) (int, bool) {
 		return 0, false
 	}
 	code := uint16(mw.invParty.startWeapon.Code)
-	grown := mapload.AddToPack(items, at, mapload.ItemInstanceFromCode(code, mw.invParty.table))
+	grown := sim.AddToPack(items, at, mw.world.SpellGame(), mapload.ItemInstanceFromCode(code, mw.invParty.table))
 	mapload.DeclareCodeWeights(mw.world, mw.invParty.table, []uint16{code})
 	if !mw.world.ReplaceStock(sim.Stock{ID: id, ItemInstances: grown, EquippedItems: equipped}) {
 		return 0, false
@@ -4068,6 +4067,20 @@ func (mw *mapWorld) sackAt(x, y int32) (sim.Sack, bool) {
 // itemName is the player's name for code: mapload.ItemDisplayName's.
 func itemName(code data.ItemCode, table *mapload.Table) string {
 	return mapload.ItemDisplayName(table, mapload.ItemSubject{Code: code, Rows: itemRowsOf(table, uint16(code))})
+}
+
+// itemLineName is the player's name for item on one line of its own: its code's
+// name, and where the game's composer reads bag rows, a school book's spell
+// after it. The first game's lines give the bare name (ITEM-PICKTEXT-145).
+func itemLineName(item sim.ItemInstance, table *mapload.Table, words *ui.Words) string {
+	name := itemName(data.ItemCode(item.Code), table)
+	if rows := itemRowsOf(table, item.Code); rows == nil || rows.Table == mapload.ItemRowBook {
+		return name
+	}
+	if spell, ok := item.BookSpell(mapload.SpellGameOf(table)); ok {
+		name += itemSpellFragment(spell, table, itemWords([]ui.Words{*words}))
+	}
+	return name
 }
 
 // itemRowsOf are the data.bin rows the game's composer row reads code as, or

@@ -28,7 +28,7 @@ func (w *World) ReceiveStockItem(id EntityID, item ItemInstance, slot, displace 
 		// The unit's making is no order: its pack is a new one.
 		w.entities[i].PackIndex = 0
 	}
-	w.carried[i] = foldContainer(w.carried[i])
+	w.carried[i] = foldContainer(w.carried[i], w.SpellGame())
 	w.recomputeLoad(i)
 	return true
 }

@@ -203,7 +203,7 @@ rack 3 shelf 3 stocked true name ""
 probe 0 code 0x0e06 kind 0 price 100 text ["Scroll_Fire_Arrow"] info ["Scroll of Fire Arrow"] value 100
 probe 1 code 0x0e46 kind 0 price 83 text [""] info ["0014070"] value 83
 probe 2 code 0x2623 kind 1 price 125 text ["" "" ""] info ["0206103"] value 125
-probe 3 code 0x0e81 kind 0 price 1000 text ["Fire Arrow"] info ["Book of Fire Arrow"] value 1000
+probe 3 code 0x0e03 kind 5 price 1000 text ["Fire Arrow"] info ["Book of Fire Arrow"] value 1000
 deal second campaign shop
 cityGraph false
 packUnits 8192
@@ -217,7 +217,7 @@ pack [e46 e46 e46 e46]
 hasActorContainer true
 setPack true
 packed 0 code 0x0e06 kind 0 price 100 fx 0
-packed 1 code 0x0e81 kind 0 price 1000 fx 1
+packed 1 code 0x0e03 kind 5 price 1000 fx 1
 gesture calls 1 msg "gesture"
 state chosen 0 shelf 0 shelfBase 0 packBase 0 tableBase 0 member 0 book false
 == visit

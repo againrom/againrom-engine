@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"slices"
+
+	"againrom/pkg/rules"
 )
 
 // PackIndex is a pack's insert index: where a thing that joins no equal stack
@@ -17,6 +19,14 @@ const (
 	NewPackIndex       uint32 = 10000
 	SecondNewPackIndex uint32 = 0x7fff
 )
+
+// FreshPackIndex is the index field of a new container of game.
+func FreshPackIndex(game rules.SpellGame) uint32 {
+	if game == rules.SpellGameSecond {
+		return SecondNewPackIndex
+	}
+	return NewPackIndex
+}
 
 // PackIndexOf reads a container's index field.
 func PackIndexOf(field uint32) PackIndex {
@@ -139,6 +149,48 @@ func (w *World) addPlain(i int, item ItemStack) int {
 	index := w.carryInsertIndex(i, len(w.carried[i]))
 	w.carried[i] = slices.Insert(w.carried[i], index, item.Clone())
 	return index
+}
+
+// PackElements is the units of a flat pack by element, those one pack cell
+// holds in game (CanMergeItemValues), in the order the elements stand.
+func PackElements(items []ItemInstance, game rules.SpellGame) [][]ItemInstance {
+	var out [][]ItemInstance
+	// Joined units share a code: compare only with the elements of that code.
+	byCode := map[uint16][]int{}
+	for _, item := range items {
+		found := -1
+		for _, k := range byCode[item.Code] {
+			if CanMergeItemValues(out[k][0], item, game) {
+				found = k
+				break
+			}
+		}
+		if found < 0 {
+			byCode[item.Code] = append(byCode[item.Code], len(out))
+			out = append(out, []ItemInstance{item})
+			continue
+		}
+		out[found] = append(out[found], item)
+	}
+	return out
+}
+
+// AddToPack is a flat pack with units added as the World's add does it: each
+// joins the first element it equals, whose price and fields stay
+// (ITEM-MERGE-129), or enters at the insert index at.
+func AddToPack(items []ItemInstance, at PackIndex, game rules.SpellGame, units ...ItemInstance) []ItemInstance {
+	elements := PackElements(items, game)
+	for _, u := range units {
+		k, joined := at.Enter(len(elements), func(k int) bool { return CanMergeItemValues(elements[k][0], u, game) })
+		if joined {
+			form := elements[k][0].Clone()
+			form.ObjectID = u.ObjectID
+			elements[k] = append(elements[k], form)
+			continue
+		}
+		elements = slices.Insert(elements, k, []ItemInstance{u})
+	}
+	return slices.Concat(elements...)
 }
 
 // packIndexFormVersion carries the insert index of each pack without a load

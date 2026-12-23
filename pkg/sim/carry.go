@@ -4,18 +4,23 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+
+	"againrom/pkg/rules"
 )
 
 // foldContainer sums equal unbound values with the same retained native record.
 // Independent native records need a complete alias census before merging.
 // Bound objects retain their graph roots; returned values own their metadata.
-func foldContainer(c []ItemStack) []ItemStack { return foldStacks(c, false) }
+func foldContainer(c []ItemStack, game rules.SpellGame) []ItemStack {
+	return foldStacks(c, MergeUnit(game))
+}
 
-// foldStacks is foldContainer; with words it folds a restored container: cells
-// of unequal loaded words stay apart, and so do cells that differ in kind,
-// weight or equipment operands.
-func foldStacks(c []ItemStack, words bool) []ItemStack {
+// foldStacks is foldContainer under rule; UnitLoaded folds a restored
+// container: cells of unequal loaded words stay apart, and so do cells that
+// differ in kind, weight or equipment operands.
+func foldStacks(c []ItemStack, rule UnitRule) []ItemStack {
 	var out []ItemStack
+	words := rule == UnitLoaded
 	for _, st := range c {
 		if st.Count == 0 {
 			continue
@@ -26,11 +31,6 @@ func foldStacks(c []ItemStack, words bool) []ItemStack {
 			// edges. Bound objects merge only through SavedObjects.Insert.
 			if st.ObjectID != 0 || out[k].ObjectID != 0 || words && st.LoadedWord != out[k].LoadedWord {
 				continue
-			}
-			// A restored container compares saved fields too.
-			rule := UnitMerge
-			if words {
-				rule = UnitLoaded
 			}
 			if (!words || nativeItemRecordEqual(out[k].NativeRecord, st.NativeRecord)) && SameUnit(out[k].Instance(), st.Instance(), rule) {
 				out[k].Count += st.Count
@@ -76,7 +76,7 @@ func appendItems(c []ItemStack, items []ItemInstance) []ItemStack {
 // (ITEM-MERGE-129). The city graph, a SAV and mission entry all fold a flat
 // party pack with it, so all three show the same cells.
 func FoldItems(items []ItemInstance) []ItemStack {
-	return foldStacks(appendItems(nil, items), true)
+	return foldStacks(appendItems(nil, items), UnitLoaded)
 }
 
 func appendCodes(c []ItemStack, codes []uint16) []ItemStack {
@@ -325,7 +325,7 @@ func normaliseHoldings(ents []Entity, in []Stock) ([][]ItemStack, [][EquipSlots]
 	}
 	for i := range out {
 		if !ordered[i] {
-			out[i] = foldStacks(out[i], true)
+			out[i] = foldStacks(out[i], UnitLoaded)
 		}
 	}
 	for _, st := range in {
@@ -897,6 +897,7 @@ func (w *World) dropAll(i int) {
 		n := w.sourceMutationCopy(i)
 		w = &n
 	}
+	index := w.packIndex(i)
 	w.carried[i] = nil
 	if !w.finishLoadMutation(i, before) {
 		return
@@ -905,5 +906,5 @@ func (w *World) dropAll(i int) {
 		*live = *w
 		w = live
 	}
-	w.pourSack(x, y, 0, items)
+	w.pourPack(x, y, 0, items, index)
 }

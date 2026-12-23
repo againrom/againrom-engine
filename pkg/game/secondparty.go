@@ -153,7 +153,11 @@ func validateSecondParty(party []currentPartyMember) error {
 func restoreSecondParty(party []currentPartyMember) []mapload.PartyMember {
 	var out []mapload.PartyMember
 	for _, p := range party {
-		out = append(out, p.restore())
+		m := p.restore()
+		for k, u := range m.CarriedItems {
+			m.CarriedItems[k] = secondshop.Unit(u)
+		}
+		out = append(out, m)
 	}
 	return out
 }

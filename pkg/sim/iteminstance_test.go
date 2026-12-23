@@ -66,7 +66,7 @@ func TestItemEqualityReadsNoWeaponBytes22And23(t *testing.T) {
 		merges := func(mutate func(*ItemInstance)) bool {
 			other := held.Clone()
 			mutate(&other)
-			return ItemEqual(held, other) && CanMergeItemValues(held, other) && ItemEqual(other, held) && CanMergeItemValues(other, held)
+			return ItemEqual(held, other) && CanMergeItemValues(held, other, bookFirstGame) && ItemEqual(other, held) && CanMergeItemValues(other, held, bookFirstGame)
 		}
 		for _, byteAt := range []int{22, 23} {
 			if !merges(func(i *ItemInstance) { i.SourceEquipment.Attack[byteAt] ^= 0xff }) {

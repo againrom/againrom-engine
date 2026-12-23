@@ -150,9 +150,10 @@ func TestReleaseMilestone2Sacks1151(t *testing.T) {
 	f.live.tick()
 	sack := source.rows[sackArchive]
 	oldLoad := int32(sack.values["Contents20"])
-	// The Sack keeps its insert index (DIV-6917).
+	// The item enters at the Sack's insert index, which stays (ITEM-256).
 	sack.values["Contents20"] = uint32(oldLoad + int32(wantItem.Weight))
-	sack.refs["Contents"] = append(sack.refs["Contents"], itemArchive)
+	entry := sim.PackIndexOf(sack.values["Contents1C"]).Place(len(sack.refs["Contents"]))
+	sack.refs["Contents"] = slices.Insert(sack.refs["Contents"], entry, itemArchive)
 	sack.counts["Contents"]++
 	// ITEM-SACK-010: the receiving Sack's own value slot is gold plus every
 	// carried item's own price, recomputed on every successful mutation

@@ -145,7 +145,7 @@ func RepairLegacyLinkedItems(w *World, reprice func(ItemInstance) int32) []Legac
 			changed = true
 		}
 		if changed {
-			w.carried[entityIndex] = foldContainer(w.carried[entityIndex])
+			w.carried[entityIndex] = foldContainer(w.carried[entityIndex], w.SpellGame())
 		}
 	}
 	for entityIndex := range w.equipment {

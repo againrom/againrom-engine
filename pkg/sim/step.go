@@ -1285,7 +1285,7 @@ func (w *World) dropTerminalLoot(i int) bool {
 			items := expandItems(w.carried[i])
 			if gold != 0 || len(items) != 0 {
 				if items = w.deathBagAt(x, y, items); gold != 0 || len(items) != 0 {
-					w.pourSack(x, y, gold, items)
+					w.pourPack(x, y, gold, items, w.deathSackIndex(i))
 				}
 				w.markHeroSack(i, x, y)
 			}

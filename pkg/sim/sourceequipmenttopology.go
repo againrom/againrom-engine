@@ -198,7 +198,7 @@ func (w *World) sourceTopologyPutCarried(i int, item ItemInstance, trace *source
 		return false
 	}
 	for at, held := range w.carried[i] {
-		if held.Code == 0 || held.Count == 0 || g.pack[at] == g.tickets[ticket] || !savedNativeMerge(held, StackItem(item, quantity)) {
+		if held.Code == 0 || held.Count == 0 || g.pack[at] == g.tickets[ticket] || !CanMergeItemValues(held.Instance(), item, w.SpellGame()) {
 			continue
 		}
 		if uint64(held.Count)+uint64(quantity) > MaxOriginalHoldingValues {

@@ -168,7 +168,7 @@ func (g unitGoods) putPack(item ShopItem, refresh bool) error {
 			units[i] = g.row.bagUnit(units[i])
 		}
 	}
-	return g.setUnits(mapload.AddToPack(g.shopPackItemInstances(), g.shopPackIndex(), units...), refresh)
+	return g.setUnits(sim.AddToPack(g.shopPackItemInstances(), g.shopPackIndex(), mapload.SpellGameOf(g.in.Table), units...), refresh)
 }
 
 func (g unitGoods) setUnits(units []sim.ItemInstance, refresh bool) error {
@@ -179,7 +179,7 @@ func (g unitGoods) setUnits(units []sim.ItemInstance, refresh bool) error {
 }
 
 func (g unitGoods) movePack(source, target int, whole bool) error {
-	planned, err := sim.ExecutePackDrag(g.stacks(), source, target, whole, func(v sim.ItemInstance) sim.ItemInstance { return v }, shownPackStore{g})
+	planned, err := sim.ExecutePackDrag(g.stacks(), source, target, whole, mapload.SpellGameOf(g.in.Table), func(v sim.ItemInstance) sim.ItemInstance { return v }, shownPackStore{g})
 	if err == nil && !planned {
 		return shopRefusal("pack move refused")
 	}

@@ -3,6 +3,7 @@ package game
 import (
 	"testing"
 
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -19,7 +20,7 @@ func TestCityShopPackStoreFollowsThePlan(t *testing.T) {
 	cityShopSetTestPack(t, f, 0, a, b, sim.StackItem(first.Instance(), 1))
 	cityShopGraph(t, f)
 	planned := cityMemberStacks(f.Carried[0], f.Table)
-	plan, ok := sim.PlanPackDrag(planned, 2, 1, true, func(v sim.ItemInstance) sim.ItemInstance { return v })
+	plan, ok := sim.PlanPackDrag(planned, 2, 1, true, rules.SpellGameFirst, func(v sim.ItemInstance) sim.ItemInstance { return v })
 	if !ok || !plan.Merge || plan.Target != 0 || plan.Count != 1 {
 		t.Fatalf("plan = %+v, %v", plan, ok)
 	}

@@ -82,13 +82,13 @@ func TestNativeItemsWithDistinctObjectKeysJoinThePack(t *testing.T) {
 	} {
 		other := b.Clone()
 		change(&other)
-		if !CanMergeItemValues(a, other) {
+		if !CanMergeItemValues(a, other, bookFirstGame) {
 			t.Fatal("plain items of one code stay apart")
 		}
 	}
 	enchanted := b.Clone()
 	enchanted.Effects = []ItemEffect{{Kind: 12, Operand: 1}}
-	if CanMergeItemValues(a, enchanted) {
+	if CanMergeItemValues(a, enchanted, bookFirstGame) {
 		t.Fatal("an enchanted item joined a plain one")
 	}
 	// The merge compares the code alone for kind, weight and equipment
@@ -101,7 +101,7 @@ func TestNativeItemsWithDistinctObjectKeysJoinThePack(t *testing.T) {
 	} {
 		other := b.Clone()
 		change(&other)
-		if !CanMergeItemValues(a, other) {
+		if !CanMergeItemValues(a, other, bookFirstGame) {
 			t.Fatal("equal-code items differing in kind, weight or equipment stay apart")
 		}
 		if SameUnit(a, other, UnitLoaded) {

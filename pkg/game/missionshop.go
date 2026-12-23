@@ -355,6 +355,7 @@ func (t *townScreen) OpenMissionShop() bool {
 		}
 	}
 	t.visit, t.sess = v, &n
+	v.readPackIndexes(t)
 	row := t.hostShopRow()
 	row.drunk = new([]sim.ItemInstance)
 	row.bag, row.packOwner = func(_ *CampaignSession, member int) *[]sim.ItemInstance { return v.packs[v.member(member)] }, nil
@@ -460,6 +461,7 @@ func (mw *mapWorld) refreshShopVisit(p *playerPage) {
 	if t.sess != nil && t.sess.Town != nil {
 		t.sess.Town.gold = purseGold(mw.world.Purse(v.owner))
 	}
+	v.readPackIndexes(t)
 }
 
 // closeMissionShop leaves the Shop room: its exit steps return the table,
@@ -572,12 +574,12 @@ func (t *townScreen) settleMissionDeal(act func() ui.TownAction) ui.TownAction {
 }
 
 // commitMissionDeal makes the shown unit's pack and the purse in the world what
-// the page holds: his pack and the player's places on the table. A place holds
-// what a unit's own pack in the world lost on the page, whichever unit offered
-// it; what another unit lost and no place holds leaves him in the same
-// TradeCarried call, which is one, or none when nothing changed. The page's
-// packs then take the world's order, the inventory window's. In lockstep the
-// world is the one the commands in flight lead to.
+// the page holds: his pack, each element where the page shows it, and the
+// player's places on the table. A place holds what a unit's own pack in the
+// world lost on the page, whichever unit offered it; what another unit lost and
+// no place holds leaves him in the same TradeCarried call, which is one, or
+// none when nothing changed. In lockstep the world is the one the commands in
+// flight lead to.
 func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 	mw := v.live
 	shown := v.shown()
@@ -587,7 +589,8 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 	deal := t.deal()
 	v.keepStock(deal)
 	others, _ := v.otherPacks(t, shown)
-	taken, ok := t.commitMissionWorn(v, others)
+	layout := v.packLayout(t, t.shopMemberIndex())
+	taken, ok := t.commitMissionWorn(v, others, layout)
 	if !ok {
 		return false
 	}
@@ -606,19 +609,25 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 	for _, item := range t.drunkLog() {
 		drunk = append(drunk, sim.StackItem(v.rule.worldOf(t.in.Table, item), 1))
 	}
-	if len(sold) == 0 && len(bought) == 0 && len(learned) == 0 && len(drunk) == 0 && len(takes) == 0 && purse == world.Purse(v.owner) {
-		v.arrangePack(t, shown)
+	moved := false
+	if layout != nil {
+		_, _, moved = layout.Arrange(stacks, world.PackIndex(shown))
+	}
+	traded := len(sold) != 0 || len(bought) != 0 || len(learned) != 0 || len(drunk) != 0 || len(takes) != 0 || purse != world.Purse(v.owner)
+	if !traded && !moved {
 		v.readPacks(t)
 		return true
 	}
-	if !mw.tradeCarried(shown, sold, bought, purse, learned, drunk, takes...) {
+	if !mw.tradeCarried(shown, sold, bought, purse, learned, drunk, layout, takes...) {
 		return false
 	}
 	t.setDrunkLog(nil)
 	v.readPacks(t)
 	mw.refreshPack()
 	mw.push()
-	mw.mission.buildings.dealt(mw)
+	if traded {
+		mw.mission.buildings.dealt(mw)
+	}
 	return true
 }
 
@@ -646,7 +655,7 @@ func (t *townScreen) missionLearnedSpells(v *missionShopVisit) []uint16 {
 // not hold joins it in the same WearCarried call: out of the pack of the unit
 // in others that lost it on the page, else bought straight onto the body. It
 // runs before the pack is settled, so the pack diff sees only real trades.
-func (t *townScreen) commitMissionWorn(v *missionShopVisit, others []worldPack) (taken []sim.ItemInstance, ok bool) {
+func (t *townScreen) commitMissionWorn(v *missionShopVisit, others []worldPack, layout *sim.PackLayout) (taken []sim.ItemInstance, ok bool) {
 	world := v.live.pageWorld()
 	shown := v.shown()
 	have, haveOK := world.EquippedItems(shown)
@@ -704,7 +713,7 @@ func (t *townScreen) commitMissionWorn(v *missionShopVisit, others []worldPack) 
 	if len(steps) == 0 {
 		return nil, true
 	}
-	return taken, v.live.wearCarried(shown, bought, steps, packTakes(lost)...)
+	return taken, v.live.wearCarried(shown, bought, steps, layout, packTakes(lost)...)
 }
 
 // shopDealDiff matches the world's pack, unit by unit, against the units the
