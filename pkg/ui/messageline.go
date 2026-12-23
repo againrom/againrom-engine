@@ -42,6 +42,9 @@ const (
 	// lines, and messageShadow is the offset of the shadow behind a line.
 	messageLinePad = 2
 	messageShadow  = 1
+	// messageAlternativeRow is the player colour row of the alternative
+	// message colours.
+	messageAlternativeRow = 2
 	// messageViewSnap is the row height the view's bottom snaps down to
 	// before the capacity is taken from it (MISSION-MSGLINE-057).
 	messageViewSnap = 32
@@ -108,6 +111,31 @@ func (m *messageList) post(pieces []string, ink MessageInk, life time.Duration, 
 func (m *messageList) clear() {
 	m.lines = nil
 	m.serial++
+}
+
+// setMessageColours switches every message line between its own ramp and the
+// alternative one, row 2 of the player colours (R2-ENGINE-1195).
+func (v *Viewer) setMessageColours(alternative bool) {
+	if v.messageAlternative != alternative {
+		v.messageAlternative = alternative
+		v.messages.serial++
+	}
+}
+
+// postMessageColourNotice posts the line of the colours now standing.
+func (v *Viewer) postMessageColourNotice() {
+	if s := v.words.MessageColours[noticeState(v.messageAlternative)]; s != "" {
+		v.PostMessage(s, MessageGrey, settingNoticeLife)
+	}
+}
+
+// alternativeMessageColour is row 2 of the player colours, as lit as a
+// player's own line.
+func (v *Viewer) alternativeMessageColour() (color.RGBA, bool) {
+	if !v.messageAlternative || v.minimapOriginal.paint == nil {
+		return color.RGBA{}, false
+	}
+	return v.lit(v.minimapOriginal.paint.OwnerShades[messageAlternativeRow]), true
 }
 
 // ClearMessages empties the map message line.
@@ -281,7 +309,15 @@ func (v *Viewer) messagePresent() (*image.RGBA, image.Point, bool) {
 	}
 	pic := v.messageHUD.present(messageKey{v.messages.serial, v.textSmoothingEnabled}, func() (pic, blit *image.RGBA, calls []text.DrawCall) {
 		return glyphPicture(v.textSmoothingEnabled, func() *image.RGBA {
-			return composeMessages(v.MessageLines(), v.font, v.minimapOwnerColour)
+			lines, colour := v.MessageLines(), v.minimapOwnerColour
+			if c, ok := v.alternativeMessageColour(); ok {
+				lines = slices.Clone(lines)
+				for i := range lines {
+					lines[i].Ink = messagePlayerInk
+				}
+				colour = func(uint32) (color.RGBA, bool) { return c, true }
+			}
+			return composeMessages(lines, v.font, colour)
 		})
 	})
 	return pic, image.Pt(messageOriginX, messageOriginY), pic != nil

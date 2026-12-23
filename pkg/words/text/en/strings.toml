@@ -322,6 +322,7 @@
 "keys.action.auto-healing" = "Auto healing"
 "keys.action.show-health" = "Show health"
 "keys.action.numerals" = "Damage numbers"
+"keys.action.message-colours" = "Message colors"
 "keys.action.select-all" = "Select all"
 "keys.action.inventory" = "Inventory"
 "keys.action.worn" = "Worn items"

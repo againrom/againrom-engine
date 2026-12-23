@@ -64,7 +64,7 @@ func (t *shopController) shopOffTable(i int, whole bool) ui.TownAction {
 func (t *shopController) shopFromShelf(i int, whole bool) ui.TownAction {
 	// A stack of price 0 goes back to its shelf with no line spoken
 	// (R2-ENGINE-5165, SHOP-212).
-	if shelf := t.deal().Shelf(t.shopShelf); i < 0 || i >= len(shelf) || shelf[i].Price == 0 {
+	if shelf := t.deal().Shelf(t.shopShelf); i < 0 || i >= len(shelf) || shelf[i].Price == 0 || shelf[i].Count < 1 {
 		return ui.TownAction{}
 	}
 	t.shopRevealTradeTable()
@@ -128,6 +128,9 @@ func (t *shopController) takeShelf(shelf ShopShelf, index int, whole bool) (Shop
 		return ShopItem{}, shopRefusal("no such shelf cell")
 	}
 	at := shown[index]
+	if r.keepEmptied && r.count(shop.shelves[shelf][at]) < 1 {
+		return ShopItem{}, shopRefusal("the shelf cell is empty")
+	}
 	item, err := t.goods().bind(shop.shelves[shelf][at])
 	if err != nil {
 		return ShopItem{}, err
@@ -377,7 +380,7 @@ func (t *shopController) shopEquipFromShelf(i int) ui.TownAction {
 	}
 	shelf, k := t.rack()[t.shopChosen].shelf, t.shelfBase+i
 	stock := t.deal().Shelf(shelf)
-	if k < 0 || k >= len(stock) || !t.merchantSells(stock[k]) {
+	if k < 0 || k >= len(stock) || stock[k].Count < 1 || !t.merchantSells(stock[k]) {
 		return ui.TownAction{}
 	}
 	return t.goods().act(func(n *shopController) (ui.TownAction, error) {

@@ -65,6 +65,9 @@ func (g OutcomeGeometry) onto(l, base Dialog) Dialog {
 	l.Button = pick(g.Button, base.Button)
 	l.SecondaryButton = pick(g.Secondary, base.SecondaryButton)
 	l.FrameInset, l.CenterText = g.FrameInset, g.CenterText
+	if g.Box.Empty() {
+		l.FrameInset = base.FrameInset
+	}
 	l.TitleTop, l.TitleLeft, l.Fit = g.TitleTop, g.TitleLeft, g.Fit
 	if g.Ink.A != 0 {
 		l.TextColor = g.Ink

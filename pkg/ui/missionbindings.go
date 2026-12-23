@@ -40,6 +40,7 @@ const (
 	missionKeyAutoHealing
 	missionKeyShowHealth
 	missionKeyNumerals
+	missionKeyMessageColours
 	missionKeyKill
 	missionKeyChip
 	missionKeySelectAll
@@ -204,6 +205,8 @@ func missionBindings(p missionKeyAction) []missionKeyBinding {
 		{name: "f", key: ebiten.KeyF, ctrl: modHeld, action: missionKeyFormation},
 		{name: "n", key: ebiten.KeyN, ctrl: modHeld, action: missionKeyTimeFlow},
 		{name: "o", key: ebiten.KeyO, ctrl: modHeld, action: missionKeySmoothing},
+		// Second game only: the first game reads Ctrl+C as C (AI-KEY-125).
+		{only: secondGameKeys, name: "c", key: ebiten.KeyC, ctrl: modHeld, action: missionKeyMessageColours},
 		{name: "u", key: ebiten.KeyU, ctrl: modHeld, action: missionKeyAutoHealing},
 		{name: "h", key: ebiten.KeyH, ctrl: modHeld, action: missionKeyShowHealth},
 		{name: "l", key: ebiten.KeyL, ctrl: modHeld, action: missionKeyNumerals},
@@ -431,6 +434,8 @@ func (in *appInput) act(b missionKeyBinding) {
 		in.ShowHealth = true
 	case missionKeyNumerals:
 		in.Numerals = true
+	case missionKeyMessageColours:
+		in.MessageColours = true
 	case missionKeyKill:
 		in.Kill = true
 	case missionKeyChip:

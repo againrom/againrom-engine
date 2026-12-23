@@ -358,9 +358,9 @@ func (s *noticeSeam) advance(actions ...NoticeAction) (NoticeDest, string, MapOp
 
 func TestSuccessPanelGeometryAndInputStateTable(t *testing.T) {
 	l := AuthoredSuccessLayout()
-	if l.Box != image.Rect(128, 200, 512, 380) ||
-		l.Button.Add(l.Box.Min) != image.Rect(176, 284, 464, 308) ||
-		l.SecondaryButton.Add(l.Box.Min) != image.Rect(176, 308, 464, 332) {
+	if l.Box != image.Rect(172, 156, 468, 324) ||
+		l.Button.Add(l.Box.Min) != image.Rect(212, 240, 420, 264) ||
+		l.SecondaryButton.Add(l.Box.Min) != image.Rect(212, 264, 420, 288) {
 		t.Fatalf("success geometry = box %v, controls %v/%v", l.Box,
 			l.Button.Add(l.Box.Min), l.SecondaryButton.Add(l.Box.Min))
 	}
@@ -370,16 +370,34 @@ func TestSuccessPanelGeometryAndInputStateTable(t *testing.T) {
 		name string
 		in   appInput
 		want NoticeAction
+		// before is a step taken ahead of in; failure opens the loss page.
+		before  appInput
+		failure bool
 	}{
-		{"Return activates initial Victory focus", appInput{Enter: true}, NoticeVictory},
-		{"Escape chooses Continue", appInput{Escape: true}, NoticeContinue},
-		{"Victory control", appInput{PrimaryPressed: true, CursorX: 320, CursorY: 296}, NoticeVictory},
-		{"Continue control", appInput{PrimaryPressed: true, CursorX: 320, CursorY: 320}, NoticeContinue},
+		{name: "Return activates initial Victory focus", in: appInput{Enter: true}, want: NoticeVictory},
+		{name: "Escape chooses Continue", in: appInput{Escape: true}, want: NoticeContinue},
+		{"Victory control", appInput{PrimaryPressed: true, CursorX: 320, CursorY: 252}, NoticeVictory, appInput{}, false},
+		{"Continue control", appInput{PrimaryPressed: true, CursorX: 320, CursorY: 276}, NoticeContinue, appInput{}, false},
+		{name: "Tab then Return", before: appInput{PaneMode: true}, in: appInput{Enter: true}, want: NoticeContinue},
+		{name: "arrow twice then Return", before: appInput{Down: true}, in: appInput{Up: true, Enter: true}, want: NoticeVictory},
+		{name: "letter of Victory", in: appInput{Typed: "v"}, want: NoticeVictory},
+		{name: "letter of Continue", in: appInput{Typed: "C"}, want: NoticeContinue},
+		{name: "failure Escape", in: appInput{Escape: true}, want: NoticeLoadGame, failure: true},
+		{name: "failure Return", in: appInput{Enter: true}, want: NoticeExitMain, failure: true},
+		{name: "failure Tab", before: appInput{PaneMode: true}, in: appInput{Enter: true}, want: NoticeLoadGame, failure: true},
+		{name: "failure letter of Load", in: appInput{Typed: "l"}, want: NoticeLoadGame, failure: true},
+		{name: "failure letter of Exit", in: appInput{Typed: "e"}, want: NoticeExitMain, failure: true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			a, seam := noticeApp(t)
-			seam.v.SetNotice("Mission Completed", NoticeSuccess)
+			kind := NoticeSuccess
+			if tc.failure {
+				kind = NoticeFailure
+				seam.v.setFailureLoadCheck(func() bool { return true })
+			}
+			seam.v.SetNotice("Mission Completed", kind)
+			a.step(tc.before, now)
 			a.step(tc.in, now)
 			if tc.in.PrimaryPressed {
 				a.step(appInput{PrimaryReleased: true, CursorX: tc.in.CursorX, CursorY: tc.in.CursorY}, now)

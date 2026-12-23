@@ -80,11 +80,11 @@ func TestFirstGameOutcomePagesAreAuthored(t *testing.T) {
 		v.noticeKind = c.kind
 		l := v.noticeLayout()
 		if l.Box != c.want.Box || l.Text != c.want.Text || l.Button != c.want.Button ||
-			l.SecondaryButton != c.want.SecondaryButton || l.FrameInset != 0 || l.CenterText {
+			l.SecondaryButton != c.want.SecondaryButton || l.FrameInset != dialogShadowBand || l.CenterText {
 			t.Fatalf("kind %d changed: %+v", c.kind, l)
 		}
 	}
-	if s.Box != image.Rect(128, 200, 512, 380) {
+	if s.Box != image.Rect(172, 156, 468, 324) || f.Box != image.Rect(76, 156, 564, 324) {
 		t.Fatalf("first-game success box %v", s.Box)
 	}
 }

@@ -485,12 +485,25 @@ func (l *ShopLayout) controlAt(p image.Point, pane TownCharacterView) (ShopContr
 	return l.controls(pane).hit(p)
 }
 
+// shopPackRightHitW is the right strip edge's click width: the 32 pixel arrow
+// and the 16 past it to the strip's end (SHOP-112).
+const shopPackRightHitW = 48
+
+// shopStripEdge is the click area of a strip arrow drawn at art: w wide and
+// one row past the picture above and below, the strip's full 90 (SHOP-112).
+func shopStripEdge(art image.Rectangle, w int) image.Rectangle {
+	if art.Empty() {
+		return art
+	}
+	return image.Rect(art.Min.X, art.Min.Y-1, art.Min.X+w, art.Max.Y+1)
+}
+
 // controls is the layout's controls in controlAt's order, the character
 // panel's corners on pane's own rectangle.
 func (l *ShopLayout) controls(pane TownCharacterView) controlSet[ShopControl] {
 	var s controlSet[ShopControl]
-	s.add(ShopControl{Kind: ShopControlPackLeft}, l.PackLeft, false)
-	s.add(ShopControl{Kind: ShopControlPackRight}, l.PackRight, false)
+	s.add(ShopControl{Kind: ShopControlPackLeft}, shopStripEdge(l.PackLeft, l.PackLeft.Dx()), false)
+	s.add(ShopControl{Kind: ShopControlPackRight}, shopStripEdge(l.PackRight, shopPackRightHitW), false)
 	for i, r := range l.Button {
 		s.add(ShopControl{Kind: ShopControlButton, Index: i}, r, false)
 	}

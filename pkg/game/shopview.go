@@ -122,8 +122,8 @@ func (t *shopController) ShopScreen() ui.ShopScreenView {
 			items := shop.Shelf(room.shelf)
 			for i := 0; i < len(v.Shelf); i++ {
 				k := t.shelfBase + i
-				if k < 0 || k >= len(items) {
-					continue
+				if k < 0 || k >= len(items) || items[k].Count < 1 {
+					continue // an emptied cell draws its empty back
 				}
 				v.Shelf[i] = t.labelled(t.shopShelfCell(items[k], purse), items[k].Instance())
 			}
@@ -309,7 +309,7 @@ func (t *shopController) shopDragStages(from ui.ShopControl, to ui.ShopControlKi
 			return false
 		}
 		shelf := t.deal().Shelf(t.rack()[t.shopChosen].shelf)
-		return (to == ui.ShopControlTableCell || to == ui.ShopControlPackCell) && t.shelfBase+from.Index < len(shelf)
+		return (to == ui.ShopControlTableCell || to == ui.ShopControlPackCell) && t.shelfBase+from.Index < len(shelf) && shelf[t.shelfBase+from.Index].Count > 0
 	}
 	return false
 }

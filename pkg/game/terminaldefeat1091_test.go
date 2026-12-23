@@ -106,7 +106,7 @@ func TestTerminalDefeat1091LostDisclosureWithoutFontStaysTerminal(t *testing.T) 
 		if _, kind, open := mw.view.NoticeState(); !open || kind != ui.NoticeFailure {
 			t.Fatal("disclosure did not return to failure")
 		}
-		if err := a.HeadlessKey("escape"); err != nil {
+		if err := a.HeadlessKey("enter"); err != nil {
 			t.Fatal(err)
 		}
 		if a.Screen() != ui.ScreenMenu || mw.world.Tick() != tick || mw.world.Hash() != before {

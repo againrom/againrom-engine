@@ -248,6 +248,11 @@ type Words struct {
 	// line the speed step posts (108..116). Every other entry is empty, and an
 	// empty entry posts nothing (MENU-057, MENU-058).
 	SettingNotice [221]string
+
+	// MessageColours is patch.txt rows 85 and 86: the line Ctrl+C posts for the
+	// standard and the alternative message colours. The first game's table
+	// ends before them.
+	MessageColours [2]string
 }
 
 // authoredSkillRaised is the EN root's own main.txt[130..139], the authored

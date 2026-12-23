@@ -216,7 +216,7 @@ func TestReleaseOriginalOutcome1097SyntheticDefeatHasNoCounterOrRecovery(t *test
 	if _, kind, open := f.LiveNotice(); !open || kind != ui.NoticeFailure {
 		t.Fatal("native defeat did not retain terminal panel")
 	}
-	if err := a.HeadlessKey("escape"); err != nil || a.Screen() != ui.ScreenMenu || f.Town.Done(20) || f.Town.Gold() != 600 {
+	if err := a.HeadlessKey("enter"); err != nil || a.Screen() != ui.ScreenMenu || f.Town.Done(20) || f.Town.Gold() != 600 {
 		t.Fatalf("defeat offered recovery/reward: screen=%v gold=%d err=%v", a.Screen(), f.Town.Gold(), err)
 	}
 	t.Logf("synthetic defeat outcome2 WIN0 LOSE0; native=%s hash=%016x; terminal reload/exit, no XP/purse change", native, f.live.world.Hash())

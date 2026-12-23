@@ -211,6 +211,8 @@ type appInput struct {
 	// same as the display being off — the display is on from the moment a map
 	// opens and the flag that says so lives on the viewer.
 	Numerals bool
+	// MessageColours is the second game's Ctrl+C switch of the message lines.
+	MessageColours bool
 
 	// Attack is the map screen's ARMING key and the command panel's own cell 0
 	// (docs/story/1001_1100/1028-command-panel contract B3). It is a press edge like every
@@ -659,6 +661,8 @@ type App struct {
 	mapEntryViewer  *Viewer
 	sel             menu.Selection
 	menuLabel       string
+	// messageColours is Ctrl+C's state, kept across missions for the run.
+	messageColours bool
 	// menuAway is set by a step on another screen. menuHeld keeps the menu's
 	// buttons unselected after a return to the menu while the pointer stays
 	// at menuHeldAt.
@@ -1652,9 +1656,16 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		} else {
 			mouseAdvance = a.stepNoticeButtons(&in)
 		}
-		if in.Enter || mouseAdvance {
+		if in.PaneMode || in.Up || in.Down || in.Left || in.Right {
+			a.flow.viewer.stepNoticeFocus()
+		}
+		letter, lettered := a.noticeLetter(in.Typed)
+		if in.Enter || mouseAdvance || lettered {
 			in.PrimaryPressed = false
 			action := a.flow.viewer.noticeDefaultAction()
+			if lettered {
+				action = letter
+			}
 			if mouseAdvance {
 				action = mouseAction
 			}
@@ -1872,6 +1883,13 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		// compiled default, so N is the key for the fixed sun rather than
 		// for the moving one — the reverse of the lattice and the readout,
 		// and stated because the asymmetry is easy to read as a bug.
+		if in.MessageColours {
+			a.messageColours = !a.messageColours
+		}
+		v.setMessageColours(a.messageColours)
+		if in.MessageColours {
+			v.postMessageColourNotice()
+		}
 		if in.TimeFlow {
 			if !a.flow.cycleGameOption(GameOptionDayNight) {
 				v.ToggleTimeFlow()
@@ -2387,7 +2405,10 @@ func (a *App) stepMenu(in appInput) (exit bool) {
 	case in.Viewer.PrimaryDown && a.assets.Bindings().DragLatches:
 		a.sel.Drag(hit)
 	default:
-		a.sel.Move(hit)
+		// Off the page the last hovered button keeps its glow (MENU-ROUTE-162).
+		if _, on := a.windowToNativeFrame(in.CursorX, in.CursorY); on || a.sel.Latched() != 0 {
+			a.sel.Move(hit)
+		}
 	}
 	return false
 }
@@ -5112,4 +5133,18 @@ func (a *App) Run() error {
 		return err
 	}
 	return nil
+}
+
+// noticeLetter is the open notice's button action for the first typed
+// character that names one.
+func (a *App) noticeLetter(typed string) (NoticeAction, bool) {
+	encode := a.flow.menuEncoder()
+	for _, r := range typed {
+		if b, ok := encode(r); ok {
+			if action, hit := a.flow.viewer.noticeLetterAction(b, a.flow.menuSelector()); hit {
+				return action, true
+			}
+		}
+	}
+	return NoticeAdvance, false
 }

@@ -62,6 +62,11 @@ type noticeKindRow struct {
 	// second button's word only while the layout leaves it enabled.
 	controls    []noticeControl
 	secondGated bool
+	// choices marks a two-button page: Tab and the arrows move the focus,
+	// Return presses the focused button and a button answers the letter after
+	// the tilde in its caption, or its letters entry where the caption has none.
+	choices bool
+	letters [2]byte
 }
 
 // noticeControl is one word the headless driver names and the button it
@@ -74,9 +79,9 @@ type noticeControl struct {
 var noticeKinds = [...]noticeKindRow{
 	NoticeDialogue: {dialogue: true, enter: NoticeAdvance, escape: NoticeAdvance, second: NoticeContinue},
 	NoticeOutcome:  {enter: NoticeAdvance, escape: NoticeAdvance, second: NoticeContinue},
-	NoticeSuccess: {enter: NoticeVictory, escape: NoticeContinue, second: NoticeContinue,
+	NoticeSuccess: {enter: NoticeVictory, escape: NoticeContinue, second: NoticeContinue, choices: true, letters: [2]byte{0, 'C'},
 		controls: []noticeControl{{"victory", false}, {"continue", true}}},
-	NoticeFailure: {terminal: true, enter: NoticeExitMain, escape: NoticeExitMain, second: NoticeLoadGame, secondGated: true,
+	NoticeFailure: {terminal: true, enter: NoticeExitMain, escape: NoticeLoadGame, second: NoticeLoadGame, secondGated: true, choices: true,
 		controls: []noticeControl{{"exit to main menu", false}, {"load game", true}}},
 }
 
@@ -502,25 +507,33 @@ func AuthoredOutcomeLayout() Dialog {
 	return d
 }
 
-// AuthoredSuccessLayout carries the compiled campaign-success geometry from
-// MISSION-VICTORY-029. Box is in the 640x480 design space; its controls are
-// panel-relative, as every Dialog child rectangle is. The text rectangle
-// and paint remain authored because the claim does not establish their pixels.
+// AuthoredSuccessLayout is the success page: built 384x180 and snapped to
+// 296x168, centred, with an 8 pixel shadow band (MENU-509). The page-relative
+// text and buttons are the second game's on the same page (R2-ENGINE-1300);
+// the paint remains authored.
 func AuthoredSuccessLayout() Dialog {
 	l := AuthoredOutcomeLayout()
-	l.Box = image.Rect(128, 200, 512, 380)
-	l.Text = image.Rect(48, 40, 336, 72)
-	l.Button = image.Rect(48, 84, 336, 108)
-	l.SecondaryButton = image.Rect(48, 108, 336, 132)
+	l.Box = newDialogGeometry(384, 180).Rectangle
+	l.FrameInset = dialogShadowBand
+	l.Text = image.Rect(40, 32, 232, 80)
+	l.Button = image.Rect(40, 84, 248, 108)
+	l.SecondaryButton = image.Rect(40, 108, 248, 132)
 	l.ButtonLabel = AuthoredWords().MenuVictory
 	l.SecondaryButtonLabel = AuthoredWords().OutcomeContinue
 	return l
 }
 
-// AuthoredFailureLayout uses the decoded failure choices. Geometry and paint
-// remain authored; MISSION-DEFEAT-046 establishes labels and dispatch only.
+// AuthoredFailureLayout is the failure page: built 576x180 and snapped to
+// 488x168, centred (MENU-509), its buttons at an eighth of the width from each
+// side, 96 and 72 above the bottom (R2-ENGINE-1301). Labels and dispatch are
+// MISSION-DEFEAT-046's; the text box and paint remain authored.
 func AuthoredFailureLayout() Dialog {
 	l := AuthoredSuccessLayout()
+	l.Box = newDialogGeometry(576, 180).Rectangle
+	w, h := l.Box.Dx(), l.Box.Dy()
+	l.Text = image.Rect(40, 32, w-40, h-100)
+	l.Button = image.Rect(w/8, h-96, 7*w/8, h-72)
+	l.SecondaryButton = image.Rect(w/8, h-72, 7*w/8, h-48)
 	l.ButtonLabel = AuthoredWords().MenuExitMain
 	l.SecondaryButtonLabel = AuthoredWords().MenuLoad
 	l.SecondaryDisabled = true
@@ -933,6 +946,7 @@ func (v *Viewer) SetNotice(s string, kind NoticeKind) {
 		v.dialogueBackdrop.shows = 0
 	}
 	v.notice, v.noticeKind, v.noticeOpen = s, kind, true
+	v.noticeFocus = 0
 	v.help = nil
 	v.noticeSerial++
 	v.noticeButtonState, v.noticeSecondState = DialogueButtonState{}, DialogueButtonState{}
@@ -1043,6 +1057,9 @@ func (v *Viewer) noticeLayout() Dialog {
 		state := v.noticeButtonState
 		state.Disabled = l.ButtonState.Disabled
 		l.ButtonState, l.SecondaryState = state, v.noticeSecondState
+		if v.noticeKind.row().choices {
+			l.Focus = v.noticeFocus + 1
+		}
 		if l.TitleTop != 0 {
 			l.Title = v.Words().OutcomeText(v.noticeKind.row().terminal)
 			if l.TitleInk.A == 0 {
@@ -1135,16 +1152,49 @@ func (v *Viewer) noticeButtonAt(x, y int) bool {
 	return ok
 }
 
-// noticeDefaultAction is Return's action. The first success child is Victory;
-// every single-button notice keeps the ordinary advance action.
+// noticeDefaultAction is Return's action: the focused button's on a two-button
+// page, which opens with its first button focused, and the kind's own on every
+// other notice.
 func (v *Viewer) noticeDefaultAction() NoticeAction {
 	if v == nil {
 		return NoticeAdvance
 	}
+	if row := v.noticeKind.row(); row.choices && v.noticeFocus == 1 {
+		return row.second
+	}
 	return v.noticeKind.row().enter
 }
 
-// noticeEscapeAction is the success panel's direct Continue/close route.
+// stepNoticeFocus moves the focus to the other button of a two-button page. A
+// disabled button takes no focus.
+func (v *Viewer) stepNoticeFocus() {
+	if !v.noticeKind.row().choices || v.noticeLayout().SecondaryDisabled {
+		return
+	}
+	v.noticeFocus = 1 - v.noticeFocus
+	v.noticeHUD.pic = nil
+}
+
+// noticeLetterAction is the action of the enabled button that answers the
+// typed byte c of a two-button page, selector being the install's language.
+func (v *Viewer) noticeLetterAction(c byte, selector int) (NoticeAction, bool) {
+	row := v.noticeKind.row()
+	if !row.choices {
+		return NoticeAdvance, false
+	}
+	l := v.noticeLayout()
+	c = gameMenuLower(c, selector)
+	if k := gameMenuAccelerator(l.ButtonLabel, row.letters[0], selector); k != 0 && k == c {
+		return row.enter, true
+	}
+	if k := gameMenuAccelerator(l.SecondaryButtonLabel, row.letters[1], selector); k != 0 && k == c && !l.SecondaryDisabled {
+		return row.second, true
+	}
+	return NoticeAdvance, false
+}
+
+// noticeEscapeAction is Escape's direct route, past the buttons: Continue on
+// the success page, the Load page on the failure page (R2-ENGINE-1305).
 func (v *Viewer) noticeEscapeAction() NoticeAction {
 	if v == nil {
 		return NoticeAdvance
@@ -1169,7 +1219,7 @@ func (v *Viewer) noticeDialogueInside(x, y int) bool {
 func (v *Viewer) noticeActionAt(x, y int) (NoticeAction, bool) {
 	switch id, _ := v.noticeButtonIDAt(x, y); id {
 	case noticePrimaryButton:
-		return v.noticeDefaultAction(), true
+		return v.noticeKind.row().enter, true
 	case noticeSecondButton:
 		return v.noticeKind.row().second, true
 	}

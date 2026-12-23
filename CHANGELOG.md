@@ -163,6 +163,12 @@ modder or developer can notice gets no entry.
 - [BASE] The party's road on the world map now follows the original's count, so some journeys take another way and the trail can run into a short dead end.
 - [BASE] Things keep their place in the pack while you trade in a shop on the map, and in a sack when more falls on it; a thing worth nothing stays off the shop's table. In the second game scrolls of one spell lie in one stack at any price, spell books from the original's saves and maps can be read, and a book you pick up or win is named with its spell.
 - [ROM2] With a mod that changes any item, the first town's shop is no longer empty. Weapons a mod adds are still not sold there.
+- [ROM1] The boxes that end a mission now have the size of the original: a narrower one after a win and a wider, lower one after a loss.
+- [BASE] On the mission-end page Tab, the arrows and the underlined letters work, and Escape after a defeat opens the Load page; Enter still leaves for the main menu.
+- [BASE] The glow of a main menu button now stays when the pointer leaves the picture into the black border.
+- [BASE] The right arrow of the pack in the shop now answers over a wider area, up to the end of the strip.
+- [ROM2] Taking the whole of an item from a shop shelf now leaves an empty place there, and the item goes back to that place.
+- [ROM2] Ctrl+C now switches the colour of the message lines, as in the original.
 
 ### For map makers and modders
 

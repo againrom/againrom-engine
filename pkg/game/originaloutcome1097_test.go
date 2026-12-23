@@ -140,7 +140,7 @@ func TestOriginalOutcome1097NativeBeforeAcknowledgementAndTerminalDefeat(t *test
 					t.Fatal("saved defeat admitted victory or continuation")
 				}
 			}
-			if err := a.HeadlessKey("escape"); err != nil || a.Screen() != ui.ScreenMenu {
+			if err := a.HeadlessKey("enter"); err != nil || a.Screen() != ui.ScreenMenu {
 				t.Fatalf("defeat exit = %s/%v", a.Screen(), err)
 			}
 			if f.Town.Done(10) {

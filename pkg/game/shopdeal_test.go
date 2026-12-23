@@ -34,9 +34,24 @@ func TestShopDealOneCoreBothGames(t *testing.T) {
 	})
 	r := second.rules()
 	for i := range 3 {
-		if !second.takeFromShelf(r, 0, 0, 1) {
+		if !second.takeFromShelf(r, 0, i, 1) {
 			t.Fatalf("second game: take %d refused", i)
 		}
+		if second.takeFromShelf(r, 0, i, 1) {
+			t.Fatalf("second game: emptied cell %d gave again", i)
+		}
+		if shown := second.shelf(r, 0); len(shown) != 3 || shown[i].Count != 0 {
+			t.Fatalf("second game: shown %v, want cell %d empty in its place", shown, i)
+		}
+	}
+	code := second.shelves[0][1].Code
+	second.returnToShelf(0, second.table[1].ShopItem)
+	if got := second.shelves[0]; len(got) != 3 || got[1].Code != code || got[1].Count != 1 || got[0].Count != 0 {
+		t.Fatalf("second game: put back gave %v, want the item in its own cell", got)
+	}
+	second.table = append(second.table[:1], second.table[2:]...)
+	if !second.takeFromShelf(r, 0, 1, 1) {
+		t.Fatal("second game: the refilled cell gave nothing")
 	}
 	if len(second.shelves[0]) != 3 || second.shelves[0][0].Count != 0 {
 		t.Fatalf("second game: emptied entries %v, want placeholders kept", second.shelves[0])

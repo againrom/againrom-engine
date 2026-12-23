@@ -184,14 +184,18 @@ func (v *Viewer) minimapOwnerColour(owner uint32) (color.RGBA, bool) {
 	if owner == v.localOwner && v.missionScreen.MinimapLocalRow0 {
 		shade = 0
 	}
-	c := v.minimapOriginal.paint.OwnerShades[shade]
+	return v.lit(v.minimapOriginal.paint.OwnerShades[shade]), true
+}
+
+// lit is a player colour under the light's tint.
+func (v *Viewer) lit(c color.RGBA) color.RGBA {
 	tint := v.lightTint()
 	return color.RGBA{
 		R: uint8(min(255, int(c.R)+int(tint[0]))),
 		G: uint8(min(255, int(c.G)+int(tint[1]))),
 		B: uint8(min(255, int(c.B)+int(tint[2]))),
 		A: 0xff,
-	}, true
+	}
 }
 
 // minimapInstalledRules is the first game's picture for geometry g. Each

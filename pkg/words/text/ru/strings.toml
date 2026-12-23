@@ -320,6 +320,7 @@
 "keys.action.auto-healing" = "Автолечение"
 "keys.action.show-health" = "Показать здоровье"
 "keys.action.numerals" = "Числа урона"
+"keys.action.message-colours" = "Цвет сообщений"
 "keys.action.select-all" = "Выбрать всех"
 "keys.action.inventory" = "Инвентарь"
 "keys.action.worn" = "Надетые вещи"

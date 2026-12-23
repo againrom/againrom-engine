@@ -125,6 +125,9 @@ type Dialog struct {
 	// is empty.
 	ButtonLabel, SecondaryButtonLabel string
 	SecondaryDisabled                 bool
+	// Focus is the button under the keyboard focus: 1 Button, 2
+	// SecondaryButton, 0 neither.
+	Focus int
 	// FirstLine is the first wrapped line drawn, Scrollbar the scroll bar
 	// beside the text and the two hot flags its endcap states; only the help
 	// panel sets them.
@@ -603,11 +606,11 @@ func placeDialogButtons(l *dialogLayout, s Dialog) {
 	row, state := s.styleRow(), s.ButtonState
 	if !s.Button.Empty() {
 		l.Pushes = append(l.Pushes, pushButton{Rect: s.Button, Label: s.ButtonLabel, Ramp: row.ramp, Hover: state.Hover,
-			Pressed: state.Pressed, Inside: state.Inside, Disabled: state.Disabled, Policy: s.DialogueBackdrop})
+			Pressed: state.Pressed, Inside: state.Inside, Disabled: state.Disabled, Focus: s.Focus == 1, Policy: s.DialogueBackdrop})
 	}
 	if second := s.SecondaryState; row.secondary && !s.SecondaryButton.Empty() {
 		l.Pushes = append(l.Pushes, pushButton{Rect: s.SecondaryButton, Label: s.SecondaryButtonLabel, Ramp: row.ramp, Hover: second.Hover,
-			Pressed: second.Pressed, Inside: second.Inside, Disabled: s.SecondaryDisabled, Policy: s.DialogueBackdrop})
+			Pressed: second.Pressed, Inside: second.Inside, Disabled: s.SecondaryDisabled, Focus: s.Focus == 2, Policy: s.DialogueBackdrop})
 	}
 	for i, r := range s.ReplyRows {
 		label := ""
