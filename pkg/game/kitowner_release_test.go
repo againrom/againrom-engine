@@ -342,11 +342,15 @@ func kitOwnerBuildCombat(t *testing.T) ([]byte, string) {
 
 	standing := kitOwnerCastCell(t, f, mageID, 3, 2)
 	mw.pending = append(mw.pending, sim.CastAt(mageID, 3, standing))
-	for tick := 0; tick < 24; tick++ {
+	// The caster turns to the cell before the wind-up.
+	for tick := 0; ; tick++ {
+		if areas, _ := w.NativeAreaSaveStates(); len(areas) != 0 {
+			break
+		}
+		if tick >= 64 {
+			t.Fatal("no standing area after the first cast")
+		}
 		mw.tick()
-	}
-	if areas, _ := w.NativeAreaSaveStates(); len(areas) == 0 {
-		t.Fatal("no standing area after the first cast")
 	}
 	flying := kitOwnerCastCell(t, f, mageID, 2, 5)
 	mw.pending = append(mw.pending, sim.CastAt(mageID, 2, flying))

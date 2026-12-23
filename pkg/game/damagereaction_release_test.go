@@ -9,7 +9,7 @@ import (
 
 func TestReleaseDistantSpellDamageAcquiresCaster(t *testing.T) {
 	f := releaseFront(t)
-	caster := sim.Entity{ID: 1, Owner: sim.SelfSlot, X: 16, Y: 24, HP: 1000, MaxHP: 1000,
+	caster := sim.Entity{ID: 1, TypeID: sim.HumanTypeID, Owner: sim.SelfSlot, X: 16, Y: 24, HP: 1000, MaxHP: 1000,
 		Mind: 60, Mana: 200, MaxMana: 200, KnownSpells: 1 << 1, ScanRange: 19}
 	target := sim.Entity{ID: 2, Owner: 2, X: 24, Y: 24, HP: 10000, MaxHP: 10000, ScanRange: 1}
 	var relations sim.Relations

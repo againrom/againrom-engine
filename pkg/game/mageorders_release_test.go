@@ -287,6 +287,13 @@ func TestReleaseAMageKeepsItsOrderedEnemyAndResumesAfterASelfCast(t *testing.T) 
 				}
 			}
 			t.Logf("with no order the mage struck the nearer creature on %d ticks and the farther on %d", nearFirst, farFirst)
+			// The weapon-only order comes while a cast is loaded.
+			for n := 0; !tc.armed && n < 64; n++ {
+				if e, _ := live.entity(arena.mage); e.AttackPhase == sim.AttackCasting && e.AttackCountdown > 4 {
+					break
+				}
+				arena.step()
+			}
 
 			arena.orderAttack(t, arena.far)
 			old, _ := live.entity(arena.mage)

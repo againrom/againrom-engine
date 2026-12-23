@@ -77,9 +77,15 @@ func swingSlotsAt(t *testing.T, f *FrontEnd, mw *mapWorld, id sim.EntityID) []in
 	}
 	heard := observeReleaseAudio(t, f)
 	mw.strike(uint32(id), uint32(victim))
-	// The victim keeps its constructor facing, turns to the hero and strikes
-	// first; the hero's first swing follows inside 32 ticks, its second after.
-	for tick := 0; tick < 32; tick++ {
+	// The hero turns to the victim and swings; the run ends with the recovery of
+	// that one blow, whatever its roll did to the victim.
+	for tick := 0; ; tick++ {
+		if e, _ := mw.entity(id); e.AttackPhase == sim.AttackRelaxing {
+			break
+		}
+		if tick >= 64 {
+			t.Fatal("the hero's first blow never landed")
+		}
 		mw.tick()
 	}
 	var slots []int

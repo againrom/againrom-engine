@@ -101,21 +101,33 @@ func TestReleaseMission81QuestItemHandoverAndColdSAV(t *testing.T) {
 			// where a guard the test leaves alive then reaches the club's cell
 			// first. So the cycle ends where the holder stands and the order is
 			// given on a tick that takes it.
+			//
+			// Club: the holder walks past the hostile ogres' camp, so it is kept
+			// at full health on every tick (AI-982).
+			keep := func() {
+				if e, _ := w.Entity(holder); mode == "club" && e.Alive() && e.HP < e.MaxHP {
+					quest81OK(t, w.HeadlessHeal(holder))
+				}
+			}
 			move := func(cell [2]int32) {
 				t.Helper()
-				// Club: the holder stays at full health through its cycle (AI-982).
-				for n := 0; n < 64; n++ {
+				// He goes on striking the ogre beside him, so his cycle ends in its
+				// last boundary and starts anew without a ready tick.
+				for n := 0; mode == "club"; n++ {
 					e, ok := f.live.entity(holder)
-					if !ok || e.AttackPhase == sim.AttackReady {
+					if !ok || e.AttackPhase == sim.AttackReady || e.AttackPhase == sim.AttackBoundaryTwo {
 						break
 					}
-					if mode == "club" && e.Alive() && e.HP < e.MaxHP {
-						quest81OK(t, w.HeadlessHeal(holder))
+					if n >= 64 {
+						t.Fatalf("holder's attack cycle still at phase %d after %d ticks", e.AttackPhase, n)
 					}
+					keep()
 					f.live.tick()
 				}
-				finishLoadedCycle(t, f.live, holder)
-				livePlaceAndWalk(t, f.live, holder, cell[0], cell[1])
+				if mode != "club" {
+					finishLoadedCycle(t, f.live, holder)
+				}
+				livePlaceAndWalk(t, f.live, holder, cell[0], cell[1], keep)
 			}
 			unchanged := func() {
 				t.Helper()
@@ -131,14 +143,12 @@ func TestReleaseMission81QuestItemHandoverAndColdSAV(t *testing.T) {
 				t.Helper()
 				for k := 0; k < n; k++ {
 					f.LiveAdvance(1)
-					if e, _ := w.Entity(holder); mode == "club" && e.Alive() && e.HP < e.MaxHP {
-						quest81OK(t, w.HeadlessHeal(holder))
-					}
+					keep()
 				}
 			}
 			// Proximity alone neither consumes an item nor wins the mission.
 			move(near)
-			f.LiveAdvance(32)
+			wait(32)
 			unchanged()
 			// Hostile guards stand around the club; they fall first, and any
 			// that reached it while the holder walked fall at the club.

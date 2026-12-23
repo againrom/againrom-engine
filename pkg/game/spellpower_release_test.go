@@ -223,6 +223,10 @@ func TestReleaseSlowAtPower255KeepsTheSpeedFloor(t *testing.T) {
 			sim.Step(w, nil)
 		}
 		sim.Step(w, []sim.Command{sim.MoveTo(2, sim.CellPoint{X: 6, Y: 50})})
+		// It turns to its way first.
+		for i := 0; i < 256 && entity(w, 2).Transit == 0; i++ {
+			sim.Step(w, nil)
+		}
 		return entity(w, 2).TransitTotal
 	}
 	for _, speed := range []int32{slowest, fastest} {

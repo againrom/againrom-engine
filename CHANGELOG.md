@@ -231,6 +231,7 @@ modder or developer can notice gets no entry.
 - [BASE] With Russian text, a capital Yo typed in a hero's name or a save's name is now written as a capital Ye; before, the key did nothing.
 - [BASE] A building on a map can carry a name of its own, given by the map's author: the game shows it wherever it showed the name of the building's kind; the editor's building window has a Name line for it.
 - [ROM2] On a Russian install, a name a mod gives to one unit on a map in a UTF-8 page shows in the right letters; before, its letters were replaced by others.
+- [ROM2] A hero who enters mission 80 alone no longer wins it at once: he can fight there and carry the crown home.
 
 ### For map makers and modders
 

@@ -109,10 +109,12 @@ func openOrderedVictimFight(t *testing.T) *orderedVictimFight {
 		return e
 	}
 	hero = place(hero, cx, cy)
-	trio[2] = place(trio[2], cx-1, cy)
-	trio[2].HP, trio[2].MaxHP = 60, 60
-	trio[0] = place(trio[0], cx, cy+4)
-	trio[1] = place(trio[1], cx+2, cy+7)
+	// The first creature is the nearest and slow: the two behind it reach the
+	// warrior before it does.
+	trio[2] = place(trio[2], cx-5, cy)
+	trio[2].HP, trio[2].MaxHP, trio[2].Speed = 60, 60, 4
+	trio[0] = place(trio[0], cx-6, cy+2)
+	trio[1] = place(trio[1], cx-6, cy-2)
 
 	worn, _ := live.world.EquippedItems(hero.ID)
 	for slot := range worn {
@@ -179,7 +181,9 @@ func (fight *orderedVictimFight) strikers() int {
 // The warrior is selected, ordered with the attack key and a click on the first
 // creature, and the world advances by ordinary ticks while the other two
 // creatures walk in and strike him. The unordered warrior in the same arena is
-// the control: it changes to a newcomer, so the fight is the tester's.
+// the control: it takes a newcomer, which reaches it first. Of enemies equally
+// near it takes the one it turns least for (AI-COST-071), so it would not leave
+// a victim it already strikes.
 //
 // The arena is installed-data ground, not a claim about where mission 20
 // places its creatures. The first creature's health is raised so it outlasts
@@ -187,29 +191,24 @@ func (fight *orderedVictimFight) strikers() int {
 // bring him down before it falls.
 func TestReleaseAWarriorKeepsItsOrderedVictim(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
-	t.Run("control: without the order the warrior changes to a newcomer", func(t *testing.T) {
+	t.Run("control: without the order the warrior takes a newcomer", func(t *testing.T) {
 		fight := openOrderedVictimFight(t)
 		live := fight.live
-		heldFirst, changed := false, false
-		for n := 0; n < 600 && !changed; n++ {
+		for n := 0; n < 600; n++ {
 			live.tick()
 			h, _ := live.entity(fight.hero)
+			if !h.HasAttackTarget {
+				continue
+			}
 			v, _ := live.entity(fight.first)
-			if !v.OrdinaryTargetable() {
-				break
+			if h.AttackTarget == fight.first || !v.OrdinaryTargetable() {
+				t.Fatalf("the unordered warrior holds %d with the first creature %d targetable %v: the arena does not produce the tester's fight",
+					h.AttackTarget, fight.first, v.OrdinaryTargetable())
 			}
-			switch {
-			case h.HasAttackTarget && h.AttackTarget == fight.first:
-				heldFirst = true
-			case heldFirst && h.HasAttackTarget && h.AttackTarget != fight.first:
-				changed = true
-				t.Logf("the unordered warrior left the first creature for %d at tick %d", h.AttackTarget, live.world.Tick())
-			}
+			t.Logf("the unordered warrior took %d at tick %d", h.AttackTarget, live.world.Tick())
+			return
 		}
-		if !heldFirst || !changed {
-			t.Fatalf("held the first creature %v, changed to a newcomer %v: the arena does not produce the tester's fight",
-				heldFirst, changed)
-		}
+		t.Fatal("the unordered warrior took no creature in 600 ticks")
 	})
 
 	t.Run("ordered: the warrior stays on the first creature until it falls", func(t *testing.T) {

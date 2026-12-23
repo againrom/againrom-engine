@@ -36,10 +36,10 @@ func TestAnUnresolvedRoleNodeIsNotBuiltUnderTheRoster(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		compiler mapload.ScriptCompiler
-		take     int32
+		drops    bool // the trigger that asks about the absent role is left out
 	}{
-		{"first game", mapload.FirstGameScript, 0},
-		{"second game", mapload.SecondGameScript, sim.ScriptNone},
+		{"first game", mapload.FirstGameScript, false},
+		{"second game", mapload.SecondGameScript, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			refs := mapload.ScriptRefs{Hero: 9, HasHero: true, Roster: true}
@@ -51,9 +51,15 @@ func TestAnUnresolvedRoleNodeIsNotBuiltUnderTheRoster(t *testing.T) {
 			if len(checks) != 2 || checks[0].Op != int32(0x10002) || checks[1].Op != 5 || checks[1].HasUnit {
 				t.Fatalf("checks %+v, want the constant at 0 and the unit-77 check at 1, built with no unit", checks)
 			}
+			if tc.drops {
+				if len(s.Triggers()) != 0 || !slices.Equal(rep.OmittedTriggers, []int{0}) {
+					t.Errorf("triggers %+v omitted %v, want the one trigger left out", s.Triggers(), rep.OmittedTriggers)
+				}
+				return
+			}
 			tr := s.Triggers()[0]
-			if tr.Instants[0] != tc.take || tr.Instants[1] != 1 {
-				t.Errorf("slots %v, want the unbuilt take at subscript %d and the message at 1", tr.Instants, tc.take)
+			if tr.Instants[0] != 0 || tr.Instants[1] != 1 {
+				t.Errorf("slots %v, want the unbuilt take at subscript 0 and the message at 1", tr.Instants)
 			}
 			if tr.Pairs[0].Left != 0 || tr.Pairs[1].Left != 1 {
 				t.Errorf("pairs %+v, want the unbuilt check at register 0 and the unit-77 check at 1", tr.Pairs)

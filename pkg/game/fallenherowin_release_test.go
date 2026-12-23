@@ -171,19 +171,32 @@ func TestReleaseFallenHeroWinKeepsHisMission(t *testing.T) {
 	// A monster that fled the fight can draw its camp after the party; the
 	// escort starts once the hero stands back at the merchant's side and no
 	// actor holds him or the merchant as its victim, the hero kept whole too.
-	engaged := func() bool {
+	// The camp's fliers follow him home, and no melee fighter can strike a flier:
+	// they are killed here. One left at him would strike his body down to the
+	// loss at -10 (DIV-219).
+	engaged := func() (sim.EntityID, bool) {
 		for _, e := range f.live.world.Entities() {
 			if e.Alive() && e.HasAttackTarget && (e.AttackTarget == hero || e.AttackTarget == merchant) {
-				return true
+				return e.ID, true
 			}
 		}
-		return false
+		return 0, false
 	}
 	f.live.enqueue(uint32(hero), 88, 105)
-	for i := 0; i < 2048; i++ {
-		if e, _ := f.live.entity(hero); e.X == 88 && e.Y == 105 && !engaged() {
+	for i := 0; ; i++ {
+		enemy, held := engaged()
+		if i >= 2048 {
+			t.Fatalf("setup: actor %d still holds the hero or the merchant (%v)", enemy, held)
+		}
+		e, _ := f.live.entity(hero)
+		home := e.X == 88 && e.Y == 105
+		if home && !held {
 			break
-		} else if (e.X != 88 || e.Y != 105) && !e.HasTarget && e.Transit == 0 && !e.HasAttackTarget {
+		} else if home {
+			if err := f.live.world.HeadlessKill(enemy); err != nil {
+				t.Fatal(err)
+			}
+		} else if !e.HasTarget && e.Transit == 0 && !e.HasAttackTarget {
 			f.live.enqueue(uint32(hero), 88, 105)
 		}
 		keepMerchant()

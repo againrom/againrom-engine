@@ -9,9 +9,9 @@ import (
 	"againrom/pkg/sim"
 )
 
-// A party member walking on an installed mission map lights the ground it
-// steps onto on the tick it steps, and the ground it left stays lit until the
-// period turns over.
+// A party member walking on an installed mission map lights the ground it sees
+// on the tick it reaches a cell's centre, and the ground it left stays lit
+// until the period turns over.
 func TestReleaseWalkingPartyMemberLightsNewGroundAtOnce(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
@@ -36,7 +36,7 @@ func TestReleaseWalkingPartyMemberLightsNewGroundAtOnce(t *testing.T) {
 	}
 	opening := append([]byte(nil), live.fog.visible...)
 	live.pending = append(live.pending, sim.MoveTo(id, sim.CellPoint{X: start.X + 5, Y: start.Y}))
-	moved := 0
+	moved, landed := 0, 0
 	last := start.X
 	for n := int(missionStartTick(live.world)) + 1; n < fogPeriod; n++ {
 		live.tick()
@@ -44,8 +44,11 @@ func TestReleaseWalkingPartyMemberLightsNewGroundAtOnce(t *testing.T) {
 			last = e.X
 			moved++
 		}
-		if i := visibleMisses(live); i >= 0 {
-			t.Fatalf("world tick %d: cell %d is in the walker's sight and not in the visible layer", live.world.Tick(), i)
+		if e, _ := live.entity(id); e.Transit == 0 {
+			landed += moved
+			if i := visibleMisses(live); i >= 0 {
+				t.Fatalf("world tick %d: cell %d is in the walker's sight and not in the visible layer", live.world.Tick(), i)
+			}
 		}
 		for i, v := range opening {
 			if v != 0 && live.fog.visible[i] == 0 {
@@ -53,7 +56,7 @@ func TestReleaseWalkingPartyMemberLightsNewGroundAtOnce(t *testing.T) {
 			}
 		}
 	}
-	if moved == 0 {
+	if landed == 0 {
 		t.Fatal("the party member did not walk")
 	}
 }

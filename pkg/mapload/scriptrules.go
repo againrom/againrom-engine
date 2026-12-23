@@ -52,6 +52,13 @@ var unitBodies = [...]func(v uint32, refs ScriptRefs) (sim.EntityID, bool){
 	scriptprofile.UnitByRole: resolveROM2Unit,
 }
 
+// absentRoleDrops reports whether a check naming an absent party member drops
+// the triggers that ask it.
+var absentRoleDrops = [...]bool{
+	scriptprofile.AbsentRoleRegisterZero: false,
+	scriptprofile.AbsentRoleDropsTrigger: true,
+}
+
 // lateBodies reports whether a value is a late reference.
 var lateBodies = [...]func(p scriptprofile.Profile, t, v uint32) bool{
 	scriptprofile.LateKept: func(scriptprofile.Profile, uint32, uint32) bool { return false },

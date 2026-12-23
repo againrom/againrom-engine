@@ -66,6 +66,24 @@ func spellClickFixture(t *testing.T) (*FrontEnd, sim.Entity, sim.Entity) {
 	return f, mage, releaseEntity(t, f.live, foe.ID)
 }
 
+// tickUntilPaid runs the ordered cast to the tick that pays for it: the caster
+// turns to its target first and spends nothing until it faces it.
+func tickUntilPaid(t *testing.T, f *FrontEnd, mage sim.Entity) {
+	t.Helper()
+	for range 32 {
+		f.live.tick()
+		m := releaseEntity(t, f.live, mage.ID)
+		if b, ok := runningBook(f, mage.ID); !ok {
+			t.Fatal("the ordered cast is gone before it paid")
+		} else if b.Paid {
+			return
+		} else if !m.Turning() || m.Mana != mage.Mana {
+			t.Fatalf("an unpaid cast: turning %v, mana %d after %d", m.Turning(), m.Mana, mage.Mana)
+		}
+	}
+	t.Fatal("the ordered cast never paid")
+}
+
 func runningBook(f *FrontEnd, caster sim.EntityID) (sim.BookContinuation, bool) {
 	for _, b := range f.live.world.Actions().Books {
 		if b.Caster == caster {
@@ -148,7 +166,7 @@ func TestReleaseSpellClicksSpendOnceAcrossSAVE(t *testing.T) {
 	f, mage, foe := spellClickFixture(t)
 	cost := f.live.world.Spells()[0].ManaCost
 	f.live.attackOrCast(uint32(mage.ID), uint32(foe.ID), 1, 0, 0, false)
-	f.live.tick()
+	tickUntilPaid(t, f, mage)
 	paid := releaseEntity(t, f.live, mage.ID).Mana
 	if books, _, _ := f.live.world.NativeCastContinuations(); books != 1 || mage.Mana-paid != cost {
 		t.Fatalf("one click: %d book casts, spent %d, want one wind-up and %d", books, mage.Mana-paid, cost)
@@ -198,7 +216,7 @@ func TestReleaseSpellClickDuringAPaidWindUpRunsNext(t *testing.T) {
 	f, mage, foe := spellClickFixture(t)
 	first, second := f.live.world.Spells()[0].ManaCost, f.live.world.Spells()[12].ManaCost
 	f.live.attackOrCast(uint32(mage.ID), uint32(foe.ID), 1, 0, 0, false)
-	f.live.tick()
+	tickUntilPaid(t, f, mage)
 	started, _ := runningBook(f, mage.ID)
 	paid := releaseEntity(t, f.live, mage.ID).Mana
 	f.live.attackOrCast(uint32(mage.ID), uint32(foe.ID), 13, 0, 0, false)
@@ -247,7 +265,7 @@ func TestReleaseMoveClickDuringAPaidWindUpWalksAfterTheCast(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f, mage, foe := spellClickFixture(t)
 	f.live.attackOrCast(uint32(mage.ID), uint32(foe.ID), 1, 0, 0, false)
-	f.live.tick()
+	tickUntilPaid(t, f, mage)
 	paid := releaseEntity(t, f.live, mage.ID).Mana
 	f.live.enqueue(uint32(mage.ID), 13, 44)
 	released := false

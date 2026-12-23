@@ -1083,12 +1083,15 @@ func (a *App) headlessActivateWorldMap(world TownWorldMapScreen, target string) 
 	}
 	if view.PointerPicks {
 		// The pointer targets the record nearest it; a press travels there,
-		// or skips a travel already running toward it.
+		// or skips a travel already running toward it. The map acts on the press.
 		x, y, ok := a.nativeFrameToWindow(view.Missions[want].Anchor)
 		if !ok {
 			return fmt.Errorf("headless activate %q: record %d stands outside the placed frame", target, number)
 		}
 		if err := a.HeadlessPointer("hover", x, y); err != nil {
+			return err
+		}
+		if err := a.HeadlessPointer("press", x, y); err != nil {
 			return err
 		}
 		if err := a.HeadlessPointer("release", x, y); err != nil {

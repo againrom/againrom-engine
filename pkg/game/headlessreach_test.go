@@ -9,12 +9,16 @@ import (
 const headlessReachLimit = 400
 
 // liveWalk walks a player's actor toward (x, y) on the right-click move order
-// and ordinary live ticks until it arrives or the order is spent.
-func liveWalk(t *testing.T, mw *mapWorld, id sim.EntityID, x, y int32) {
+// and ordinary live ticks until it arrives or the order is spent. each runs
+// after every tick.
+func liveWalk(t *testing.T, mw *mapWorld, id sim.EntityID, x, y int32, each ...func()) {
 	t.Helper()
 	mw.enqueue(uint32(id), int(x), int(y))
 	for n := 0; ; n++ {
 		mw.tick()
+		for _, f := range each {
+			f()
+		}
 		e, ok := mw.entity(id)
 		if !ok || mw.world.SackPickupArrived(e.ID) && (e.X == x && e.Y == y || !e.HasTarget) {
 			return
@@ -32,13 +36,13 @@ func stepsTo(e sim.Entity, x, y int32) bool {
 }
 
 // livePlaceAndWalk is HeadlessPlace near (x, y), then liveWalk.
-func livePlaceAndWalk(t *testing.T, mw *mapWorld, id sim.EntityID, x, y int32) {
+func livePlaceAndWalk(t *testing.T, mw *mapWorld, id sim.EntityID, x, y int32, each ...func()) {
 	t.Helper()
 	if err := mw.world.HeadlessPlace(id, x, y); err != nil {
 		t.Fatal(err)
 	}
 	if e, _ := mw.entity(id); e.X != x || e.Y != y {
-		liveWalk(t, mw, id, x, y)
+		liveWalk(t, mw, id, x, y, each...)
 	}
 	waitHeadlessCrossing(t, mw.world, id, func() { mw.tick() })
 }

@@ -382,10 +382,11 @@ func TestReleaseAreaLayerCostRecomputesOnTheCrossingTick(t *testing.T) {
 	t.Fatalf("none of %d layered-cell candidates has a baseline byte whose quarter changes the transit", len(triples))
 }
 
-// The area pass runs before the actors (MOVE-426). A cast whose cloud lands on
-// a tick is laid before that tick's movers: the first mover leaves the cell on
-// the landing tick and takes the first read of the layer, so the second mover
-// gets the quarter byte, as with the cloud already standing.
+// The area pass runs before the actors and lays a cloud on the tick after its
+// cast released it (MOVE-426, MAGIC-702). A mover that leaves the cell on the
+// laying tick takes the first read of the layer, so the second mover gets the
+// quarter byte, as with the cloud already standing. One that left a tick
+// earlier read bare ground, and the second mover takes the first read.
 func TestReleaseAreaLayerLandsBeforeTheActorsOfItsTick(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	r := openAreaCostRig(t)
@@ -401,22 +402,28 @@ func TestReleaseAreaLayerLandsBeforeTheActorsOfItsTick(t *testing.T) {
 		if want2 == plain2 {
 			continue
 		}
-		land := r.landing(t, r.world(t, a, b, nil))
-		w := r.world(t, a, b, nil)
+		laid := r.landing(t, r.world(t, a, b, nil)) + 1
 		cx, cy := int32(r.px+7), int32(r.py+7)
-		for step := 1; step <= land; step++ {
-			var cmds []sim.Command
-			if step == 1 {
-				cmds = append(cmds, sim.CastAt(areaCostCaster, sim.SpellID(r.spell), sim.CellPoint{X: cx, Y: cy}))
+		for _, leave := range []struct {
+			tick int
+			want uint16
+		}{{laid - 1, plain2}, {laid, want2}} {
+			w := r.world(t, a, b, nil)
+			for step := 1; step <= leave.tick; step++ {
+				var cmds []sim.Command
+				if step == 1 {
+					cmds = append(cmds, sim.CastAt(areaCostCaster, sim.SpellID(r.spell), sim.CellPoint{X: cx, Y: cy}))
+				}
+				if step == leave.tick {
+					cmds = append(cmds, sim.MoveTo(areaCostFirst, sim.CellPoint{X: int32(c[0]), Y: int32(c[1])}))
+				}
+				sim.Step(w, cmds)
 			}
-			if step == land {
-				cmds = append(cmds, sim.MoveTo(areaCostFirst, sim.CellPoint{X: int32(c[0]), Y: int32(c[1])}))
+			sim.Step(w, nil)
+			if second := areaCostSecondRead(t, w, a); second != leave.want {
+				t.Errorf("cloud laid on tick %d over %v, the first mover gone on tick %d: the second mover's transit is %d, want %d",
+					laid, a, leave.tick, second, leave.want)
 			}
-			sim.Step(w, cmds)
-		}
-		sim.Step(w, nil)
-		if second := areaCostSecondRead(t, w, a); second != want2 {
-			t.Errorf("cloud landing on tick %d over %v: the second mover's transit is %d, want the quarter byte's %d", land, a, second, want2)
 		}
 		// The cloud standing before the first mover leaves.
 		standing := r.world(t, a, b, nil)

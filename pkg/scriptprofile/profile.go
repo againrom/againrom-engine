@@ -120,6 +120,7 @@ type Profile struct {
 	Empty          EmptyRule
 	OmittedActions OmittedRule
 	Units          UnitRule
+	AbsentRole     AbsentRoleRule
 	Late           LateRule
 	Records        RecordRule
 	// LateLow and LateHigh bound the values a LateReferences rule leaves for
@@ -183,6 +184,18 @@ const (
 	UnitByRole
 )
 
+// AbsentRoleRule is what a trigger does when one of its checks names a party
+// member who is not there.
+type AbsentRoleRule uint8
+
+const (
+	// AbsentRoleRegisterZero keeps the trigger; its pair reads register 0
+	// (TRIG-HEROFAIL-078).
+	AbsentRoleRegisterZero AbsentRoleRule = iota
+	// AbsentRoleDropsTrigger leaves the trigger out (DIV-2355).
+	AbsentRoleDropsTrigger
+)
+
 // LateRule is whether a value in the late range is left for the session.
 type LateRule uint8
 
@@ -219,7 +232,7 @@ var (
 	Second = Profile{Ops: OpsSecond, Pairs: RecordPairs, Actions: RecordActions, MaxCompare: MaxCompare,
 		Registers: SecondRegisters, TickRegister: SecondTickRegister, CounterRegister: SecondCounterRegister, Players: SecondPlayers, GiveAllEntries: 1024, Latches: Latches,
 		Triggers: Triggers, MaxID: MaxID,
-		OmittedActions: OmittedBuildTime, Units: UnitByRole, Late: LateReferences,
+		OmittedActions: OmittedBuildTime, Units: UnitByRole, AbsentRole: AbsentRoleDropsTrigger, Late: LateReferences,
 		InstantSlots: true, AliveHeldBody: true, UntypedAsInt: true, LateLow: 8000, LateHigh: 9999,
 		Once: OnceOnCompletePair,
 		Own:  RegisterRange{900, SecondTickRegister}, ExtendedOwn: RegisterRange{900, SecondTickRegister}}

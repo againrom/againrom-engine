@@ -62,14 +62,8 @@ func engFighterOne(id EntityID, owner uint32, x, y int32) Entity {
 	return e
 }
 
-// engSight is the range every fighter this file builds is given, and it is THIS
-// FILE'S OWN NUMBER rather than anything production carries.
-//
-// Until 0091 these distances were written against the package constant that
-// seeded every march, so a test placing a candidate at "the edge of sight" moved
-// with the constant and pinned nothing about it. There is no constant now — the
-// range is the entity's — but the same hazard survives a rename, so the fixture
-// states a range and the distances are laid out against that.
+// engSight is the range every fighter of this file is given; the distances are
+// laid out against it, not against a production value.
 const engSight = 5
 
 // engRun advances w through n decision phases and answers where the decision
@@ -91,21 +85,10 @@ func engVictim(w *World, id EntityID) (EntityID, bool) {
 	return 0, false
 }
 
-// TestAHostileGroupStartsAFightNobodyOrdered is AC-4, and it is the whole story
-// in one test: two units that have never been commanded, a relation that says one
-// hates the other, and no commands at any tick. The guard closes, strikes, and
-// kills.
-//
-// 0108 MADE THE REVERSE CELL AUTHORED RATHER THAN ABSENT. Until that story a
-// blank cell stayed blank for the life of the mission, so "one way" was the
-// free consequence of naming one direction; now a connecting blow flips the
-// cell it was struck through, and this fixture's victim would fight back on
-// tick one. [3][2] is therefore LOCKED (bit 1) rather than left clear — the
-// one thing that declines a flip — so the one-wayness this test is about is
-// stated by the fixture instead of being an accident of the rules. The story
-// that made the flip is not being spared here: the victim's own retaliation
-// is what TestAStruckFlippablePairEndsHostileAndTheVictimsGroupAcquiresTheStriker
-// below exists to show.
+// TestAHostileGroupStartsAFightNobodyOrdered: two units never commanded and a
+// relation that says one hates the other. The guard closes, strikes and kills.
+// [3][2] is locked (bit 1), because a landed blow flips an unlocked cell and the
+// victim would fight back.
 func TestAHostileGroupStartsAFightNobodyOrdered(t *testing.T) {
 	t.Parallel()
 
@@ -346,13 +329,11 @@ func TestNoCandidateAGroupCanSeeIsEverClipped(t *testing.T) {
 	}
 }
 
-// TestAGuardingGroupClipsAtItsFrozenBaseNotLiveGeometry is 0095 AC-4 and AC-5,
-// and it is the story: a test about TIME rather than about arithmetic. Two
-// members are sent walking apart, far enough that a freshly recomputed notice
-// base would end up wider than the one the world was built with, and the
-// third member dies along the way — "a group ... walk[s] ... spread[s], and
-// lose[s] a member," in the spec's own words. What the clip uses at the end is
-// still the base the world was built with.
+// TestAGuardingGroupClipsAtItsFrozenBaseNotLiveGeometry: two members are sent
+// walking apart, far enough that a freshly recomputed notice base would end up
+// wider than the one the world was built with, and the third member dies along
+// the way. What the clip uses at the end is still the base the world was built
+// with.
 //
 // THE DISCRIMINATION is a candidate standing where the two readings disagree:
 // inside the sight of the member that walked toward it, outside the FROZEN
@@ -873,20 +854,9 @@ func TestARidgeStopsAnEngagementFlatGroundMakes(t *testing.T) {
 	}
 }
 
-// TestTheSightPredicateReachesNeitherTheBytesNorTheDigest is AC-11. The window
-// tables are derived from a constant and the stamp is scratch, so nothing this
-// story adds is state: a world round trips unchanged, and two worlds built alike
-// hash alike.
-//
-// AC-11 ORIGINALLY ALSO ASSERTED formatVersion == 16, and that clause was dropped
-// where 0089 merged into 0090. It was the wrong witness for its own claim. The
-// claim is "this story adds no field"; a literal version number cannot say that —
-// it would hold equally if some OTHER story added a field and forgot to bump, and
-// it fails when a story legitimately takes the next version, which is exactly what
-// 0089 did with 17. What witnesses the claim is the pair below plus the empty
-// pkg/sim field-set diff at the story's own merge. This is the same defect shape
-// 0090's own mutation audit caught in M4: a test that reads its bound off the very
-// constant it is pinning moves with whatever moves that constant.
+// TestTheSightPredicateReachesNeitherTheBytesNorTheDigest: the window tables are
+// derived from a constant and the stamp is scratch, so neither is state. A world
+// round trips unchanged, and two worlds built alike hash alike.
 func TestTheSightPredicateReachesNeitherTheBytesNorTheDigest(t *testing.T) {
 	t.Parallel()
 

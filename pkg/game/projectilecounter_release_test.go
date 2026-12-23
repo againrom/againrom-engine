@@ -186,6 +186,9 @@ func counterInstalledCast(t *testing.T, f *FrontEnd, app *ui.App) uint16 {
 		}
 	}
 	releasePauseMission(t, f, app)
+	// A tip left open goes on into the next mission and takes the clicks on its
+	// list (MENU-137).
+	f.live.view.ClearMissionTip()
 	caster := f.live.mission.ids[0]
 	flightLearn(t, f.live, caster, 21)
 	f.live.push()

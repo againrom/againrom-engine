@@ -76,22 +76,23 @@ func TestReleaseIdleRegenerationAfterManualCast(t *testing.T) {
 		live.tick()
 		e, _ := live.entity(id)
 		if live.world.Tick() == 9 {
-			// The command reads the sub-tick the session tick has already
-			// advanced, so the deadline is one higher (SESS-TICK-006).
-			if e.X != 30 || e.Y != 50 || e.Mana >= 1000 || e.ActionClock.End != 13 {
-				t.Fatalf("ordinary Teleport did not create the 8+4 action deadline: at%d,%d mana%d end%d", e.X, e.Y, e.Mana, e.ActionClock.End)
+			// The cast stamps the bare tick of its admission (UNIT-535), and the
+			// command reads the sub-tick the session tick has already advanced
+			// (SESS-TICK-006).
+			if e.X != 30 || e.Y != 50 || e.Mana >= 1000 || e.ActionClock.End != 1 {
+				t.Fatalf("ordinary Teleport did not stamp its admission tick: at%d,%d mana%d end%d", e.X, e.Y, e.Mana, e.ActionClock.End)
 			}
 			afterCastMana = e.Mana
 		}
 	}
 	e, _ := live.entity(id)
-	// Health ticks12/76 add2, ticks140/204 add6. Mana's six slots12..92
-	// add1 each; its ten slots108..252 add3 each, after the cast spent mana.
-	if afterCastMana == 0 || e.HP != 26 || e.Mana != afterCastMana+36 {
-		t.Fatalf("idle pools HP%d mana%d, want26 and%d", e.HP, e.Mana, afterCastMana+36)
+	// Health ticks12/76 add2, ticks140/204 add6. Mana's five slots12..76
+	// add1 each; its eleven slots92..252 add3 each, after the cast spent mana.
+	if afterCastMana == 0 || e.HP != 26 || e.Mana != afterCastMana+38 {
+		t.Fatalf("idle pools HP%d mana%d, want26 and%d", e.HP, e.Mana, afterCastMana+38)
 	}
 	if _, spell, armed := live.view.QuickSpellState(); spell != 26 || !armed {
 		t.Fatal("idle wait lost cast cursor")
 	}
-	t.Log("pointer Teleport at tick0; end12; HP10->26; mana+36 over260 ticks")
+	t.Log("pointer Teleport at tick0; stamp1; HP10->26; mana+38 over260 ticks")
 }
