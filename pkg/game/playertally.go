@@ -70,9 +70,15 @@ func carryTownTally(c carrierTown) error {
 	return nil
 }
 
-// seatTownTally gives a fresh mission the town's counts.
+// seatTownTally gives a fresh mission the town's counts, and a fresh session
+// those of its players' character files (HERO-246).
 func seatTownTally(c carrierSeat) error {
-	if c.r.fresh() && c.r.town != nil {
+	if c.r.fresh() {
+		for _, s := range c.r.fill.seats {
+			c.ms.World.SetPlayerTally(s.slot, s.tally)
+		}
+	}
+	if c.r.fresh() && c.r.town != nil && len(c.r.fill.seats) == 0 {
 		c.ms.World.SetPlayerTally(c.r.fill.localRosterSlot(), c.r.town.tally)
 	}
 	return nil

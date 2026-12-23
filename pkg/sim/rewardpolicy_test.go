@@ -14,16 +14,19 @@ func TestRewardOutputsAreRecorded(t *testing.T) {
 		dialect  ScriptDialect
 		marked   bool
 		humanoid bool
-		want     output
+		// unpaid: the map build marked the victim's owner.
+		unpaid bool
+		want   output
 	}{
-		{"first/plain/creature", ScriptROM1, false, false, output{8, true, true, 100}},
-		{"first/plain/human", ScriptROM1, false, true, output{8, true, true, 100}},
-		{"first/marked/creature", ScriptROM1, true, false, output{8, true, true, 100}},
-		{"first/marked/human", ScriptROM1, true, true, output{8, true, true, 100}},
-		{"second/plain/creature", ScriptROM2, false, false, output{8, true, true, 29}},
-		{"second/plain/human", ScriptROM2, false, true, output{8, true, true, 29}},
-		{"second/marked/creature", ScriptROM2, true, false, output{0, false, true, 29}},
-		{"second/marked/human", ScriptROM2, true, true, output{}},
+		{"first/unpaid owner/human", ScriptROM1, false, true, true, output{8, true, false, 0}},
+		{"first/plain/creature", ScriptROM1, false, false, false, output{8, true, true, 100}},
+		{"first/plain/human", ScriptROM1, false, true, false, output{8, true, true, 100}},
+		{"first/marked/creature", ScriptROM1, true, false, false, output{8, true, true, 100}},
+		{"first/marked/human", ScriptROM1, true, true, false, output{8, true, true, 100}},
+		{"second/plain/creature", ScriptROM2, false, false, false, output{8, true, true, 29}},
+		{"second/plain/human", ScriptROM2, false, true, false, output{8, true, true, 29}},
+		{"second/marked/creature", ScriptROM2, true, false, false, output{0, false, true, 29}},
+		{"second/marked/human", ScriptROM2, true, true, false, output{}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -34,6 +37,7 @@ func TestRewardOutputsAreRecorded(t *testing.T) {
 			source.SuppressRewards = tc.marked
 			w := cbWorld(t, 7, attacker, source)
 			w.game = newGameProfile(tc.dialect)
+			w.unpaidOwners[3] = tc.unpaid
 			got := output{gold: deathRollGold(w, 1), loot: w.hasTerminalLoot(1)}
 			w.awardSkill(0, 0, 100, 1)
 			got.xp = w.entities[0].SkillXP[3]

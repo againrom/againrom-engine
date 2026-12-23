@@ -71,6 +71,8 @@ type mapEntry struct {
 	// peers start from. A single-player entry has neither.
 	others []otherSeat
 	random *random.Session
+	// seats are what each human player's character file brings to a session.
+	seats []seatRecord
 	// smoothRegen, when set, is the launch option both peers of a network
 	// session use, in place of the local one.
 	smoothRegen *bool
@@ -84,6 +86,14 @@ type otherSeat struct {
 	slot   uint32
 	purse  uint32
 	points int32
+}
+
+// seatRecord is a session player's slot, his character file's counts and his
+// number, 0 in a game whose players have none.
+type seatRecord struct {
+	slot   uint32
+	tally  sim.PlayerTally
+	number uint8
 }
 
 // guestSeats are the guest starts an entry asks of its filler.
@@ -303,6 +313,7 @@ func campaignEntry(guests guestSeats) mapEntry {
 		guests:    guests,
 		others:    nil,
 		random:    nil,
+		seats:     nil,
 
 		localPoints: 0,
 		smoothRegen: nil,
@@ -339,11 +350,28 @@ func sessionEntry(s *mapSession) mapEntry {
 		guests: noGuests{},
 		others: s.net.others(),
 		random: s.net.randomSession(),
+		seats:  s.seatRecords(),
 
 		localPoints: localPoints,
 		smoothRegen: s.net.hostSmoothRegen(),
 		heroLabels:  s.heroLabels,
 	}
+}
+
+// seatRecords are the session's human players in the order they join, the host
+// first.
+func (s *mapSession) seatRecords() []seatRecord {
+	seats, asked := []seatRecord{{slot: sim.SelfSlot, tally: s.character.tally}}, []uint8{s.character.asked}
+	if n := s.net; n != nil {
+		seats = []seatRecord{{slot: n.seats[0], tally: n.tallies[0]}, {slot: n.seats[1], tally: n.tallies[1]}}
+		asked = n.asked[:]
+	}
+	if s.numbered {
+		for i, number := range playerNumbers(asked) {
+			seats[i].number = number
+		}
+	}
+	return seats
 }
 
 // missionPorts are the services a mission entry reaches, each through the
@@ -554,6 +582,7 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 		mw.carryUnlock(ports.session.live)
 	}
 	mw.mission.heroLabels = r.fill.heroLabels
+	mw.useSeatNumbers(r.fill.seats)
 	mv.Viewer.SetGameMenuContext(func() ui.GameMenuContext {
 		ctx := gameMenuContext(mw, true, ports.install.missionBriefing(r.n))
 		ctx.Exit = r.fill.exit

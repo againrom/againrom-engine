@@ -41,7 +41,7 @@ type gameProfile struct {
 	// General too in the first game (HERO-DEFEAT-136), the five schools in the
 	// second (R2-ENGINE-1866).
 	returnFirstSkill int32
-	// selfMark: which units the map build's Self loop marks
+	// selfMark: what the map build's Self loop marks
 	// (MarkSelfDiplomacy).
 	selfMark               selfMarkRule
 	fillsEmptyCreatureBook bool
@@ -317,7 +317,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				marksHandOver:              false,
 				tracesOnceOnly:             false,
 				returnFirstSkill:           0,
-				selfMark:                   selfMarkNone,
+				selfMark:                   selfMarkPlayers,
 				fillsEmptyCreatureBook:     false,
 				deathRollAt64:              false,
 				deathItemRoll:              false,

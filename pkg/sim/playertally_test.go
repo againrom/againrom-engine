@@ -3,8 +3,8 @@ package sim
 import "testing"
 
 // A hero's kills add to the monster or hero-typed count by the victim's type,
-// the main character's teardown adds a death, and the three survive the byte
-// form.
+// the main character's teardown adds a death, and the three and an unpaid owner
+// survive the byte form.
 func TestPlayerTallyCountsKillsAndMainHeroDeaths(t *testing.T) {
 	foe := diaryBody(3, HumanTypeID, 1)
 	foe.MapUnitID = 0
@@ -26,6 +26,7 @@ func TestPlayerTallyCountsKillsAndMainHeroDeaths(t *testing.T) {
 	w.markCorpseDecayed(i)
 	saved := diaryWorld(t, nil, diaryHero(1))
 	saved.SetPlayerTally(SelfSlot, w.PlayerTally(SelfSlot))
+	saved.unpaidOwners[3] = true
 	b, err := saved.MarshalBinary()
 	if err != nil {
 		t.Fatal(err)
@@ -36,5 +37,8 @@ func TestPlayerTallyCountsKillsAndMainHeroDeaths(t *testing.T) {
 	}
 	if got := back.PlayerTally(SelfSlot); got != (PlayerTally{Monsters: 11, Players: 21, Deaths: 3}) {
 		t.Fatalf("decoded tally = %+v", got)
+	}
+	if back.unpaidOwners != saved.unpaidOwners {
+		t.Fatalf("decoded unpaid owners %v", back.unpaidOwners)
 	}
 }

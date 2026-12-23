@@ -20,7 +20,7 @@ func TestEachProfileColumnTakesTheOtherGamesValue(t *testing.T) {
 		}},
 		{"selfMark", func(p *gameProfile, from gameProfile) { p.selfMark = from.selfMark }, func(w *World) any {
 			w.MarkSelfDiplomacy(true, SelfSlot)
-			return w.entities[1].SuppressRewards
+			return [2]bool{w.entities[1].SuppressRewards, w.unpaidOwners[w.entities[1].Owner]}
 		}},
 	}
 	games := []ScriptDialect{ScriptROM1, ScriptROM2}

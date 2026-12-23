@@ -48,9 +48,12 @@ type storedCharacter struct {
 	// number, when set, replaces A +0x30 in a second-game file's rewrite: the
 	// player number the character asks for (DIV-7062).
 	number *uint8
-	// tally is monsters killed, players killed and died as the file holds
-	// them (section E +0, +4 and +0xc; R2-ENGINE-5858).
-	tally [3]uint32
+	// asked is the number a second-game file asks for in a join, 0 for none
+	// (A +0x30, R2-ENGINE-5860).
+	asked uint8
+	// tally is the file's counts, and those a session's write stores (HERO-247;
+	// section E +0, +4 and +0xc, R2-ENGINE-5858).
+	tally sim.PlayerTally
 	// filePoints is the score the file holds (section E +8, R2-SESSION-517);
 	// points is what a session that keeps one writes there, nil keeps the
 	// file's.
@@ -97,6 +100,8 @@ func firstStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 			return storedCharacter{}, err
 		}
 		s.purse = l.Money
+		counts := l.Counts()
+		s.tally = sim.PlayerTally{Monsters: counts[0], Players: counts[1], Deaths: counts[2]}
 		if archive := l.Archive(); len(archive) > 0 {
 			if err := s.readArchive(archive, f.Table); err != nil {
 				return storedCharacter{}, fmt.Errorf("the archived hero: %w", err)
@@ -141,7 +146,8 @@ func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	// The engine's first files had no D and zeros at A +0x2d..+0x2f, where the
 	// original stores the face, the skill and 5 or 4 (R2-SESSION-514).
 	s.noWorn = c.Worn == nil && [3]byte(c.A.Rest[:3]) != [3]byte{}
-	s.tally = [3]uint32{c.E.Player[0], c.E.Player[1], c.E.Player[3]}
+	s.asked = c.A.Rest[3]
+	s.tally = sim.PlayerTally{Monsters: c.E.Player[0], Players: c.E.Player[1], Deaths: c.E.Player[3]}
 	s.filePoints = int32(c.E.Player[2])
 	for i, xp := range c.E.SkillXP {
 		if xp > math.MaxInt32 {
@@ -215,6 +221,8 @@ type mapSession struct {
 	bank   bool
 	// heroLabels: each human player's hero carries its name label.
 	heroLabels bool
+	// numbered: a player's colour follows his number (playerNumbers).
+	numbered bool
 	// out is set as the world takes the local player off the map. hosted is a
 	// host's map the other player is no more part of.
 	out, hosted bool
@@ -273,7 +281,7 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 	s.end = func(ms *Mission) { f.endSession(s, ms) }
 	s.write = func(ms *Mission) string { return f.tellUnstored(f.writeSession(s, ms)) }
 	s.bank = townBookOf(f.Base().Profile).hasBank()
-	s.heroLabels = files.sessionHeroLabels
+	s.heroLabels, s.numbered = files.sessionHeroLabels, files.numberedPlayers
 	s.rules = f.Archives.sessionRules(files.sessionConfig).each
 	return s, nil
 }
@@ -507,7 +515,7 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 	for i, v := range [4]int32{h.Body, h.Reaction, h.Mind, h.Spirit} {
 		gains.result.Stats[characterStats[i]] = int(v)
 	}
-	gains.purse = ms.World.Purse(missionLocalSlot(f.live))
+	gains.purse, gains.tally = ms.World.Purse(slot), ms.World.PlayerTally(slot)
 	gains.skillXP = party[0].Carry.SkillXP
 	for _, score := range ms.World.PlayerScores() {
 		if score.Player == slot {

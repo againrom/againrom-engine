@@ -57,6 +57,7 @@ func sessionEndCases() []sessionCase {
 type sessionGains struct {
 	xp    [data.SkillSlots]int32
 	purse uint32
+	tally sim.PlayerTally
 	items []sim.ItemInstance
 	worn  [sim.EquipSlots]sim.ItemInstance
 	file  []byte
@@ -173,7 +174,10 @@ func sessionFirstMap(t *testing.T, c sessionCase, route string) (*FrontEnd, *ui.
 	if g.xp == c.xp {
 		t.Fatalf("experience %v is the stored %v", g.xp, c.xp)
 	}
-	g.purse = f.live.world.Purse(sim.SelfSlot)
+	g.purse, g.tally = f.live.world.Purse(sim.SelfSlot), f.live.world.PlayerTally(sim.SelfSlot)
+	if c.name == base.ROM2EN && g.tally.Monsters != 1 {
+		t.Fatalf("the kill counted %+v", g.tally)
+	}
 	g.items, g.worn = sessionHolding(t, f)
 	sessionEnd(t, f, app, route)
 	b, err := os.ReadFile(filepath.Join(stored, c.file))
@@ -205,7 +209,7 @@ func sessionWantFile(t *testing.T, c sessionCase, g sessionGains) {
 			}
 		}
 		want.Flags, want.Long, got.Long = 0, nil, nil
-		if err != nil || lerr != nil || !reflect.DeepEqual(got, want) || long.Money != g.purse ||
+		if err != nil || lerr != nil || !reflect.DeepEqual(got, want) || long.Money != g.purse || long.Counts()[2] != g.tally.Deaths ||
 			worn != [sim.EquipSlots]uint16{} && entries != worn {
 			t.Fatalf("first game file %+v %+v, %v %v; want the stored document's long form with money %d, worn %v", got, long, err, lerr, g.purse, worn)
 		}
@@ -217,6 +221,7 @@ func sessionWantFile(t *testing.T, c sessionCase, g sessionGains) {
 	}
 	want, _ := a2c.Read(stored)
 	want.E.Money = g.purse
+	want.E.Player[0], want.E.Player[1], want.E.Player[3] = g.tally.Monsters, g.tally.Players, g.tally.Deaths
 	want.A.Rest[2] = 4
 	for i := range want.E.SkillXP {
 		want.E.SkillXP[i] = uint32(g.xp[data.SkillBlade+int32(i)])

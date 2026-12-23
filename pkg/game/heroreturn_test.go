@@ -241,6 +241,7 @@ func TestSessionDeathWritesTheCharacterFile(t *testing.T) {
 					} else {
 						returnFall(t, f, id)
 					}
+					tally := f.live.world.PlayerTally(sim.SelfSlot)
 					// The file the death wrote holds the gold and the experience the
 					// hero held, before any return penalty; his things lie in the sack.
 					b, err := os.ReadFile(filepath.Join(stored, c.file))
@@ -253,7 +254,7 @@ func TestSessionDeathWritesTheCharacterFile(t *testing.T) {
 						if err != nil || !bytes.Equal(after, b) {
 							t.Fatalf("leaving a fallen hero changed the file: %v", err)
 						}
-						sessionWantFile(t, c, sessionGains{xp: xp, purse: purse, file: b})
+						sessionWantFile(t, c, sessionGains{xp: xp, purse: purse, tally: tally, file: b})
 						return
 					}
 					returnSpace(t, f, app)
@@ -263,7 +264,7 @@ func TestSessionDeathWritesTheCharacterFile(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					sessionWantFile(t, c, sessionGains{xp: returnPenalty(xp), purse: purse, file: b})
+					sessionWantFile(t, c, sessionGains{xp: returnPenalty(xp), purse: purse, tally: tally, file: b})
 				})
 			}
 		}

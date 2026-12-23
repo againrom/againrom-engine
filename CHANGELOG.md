@@ -223,6 +223,9 @@ modder or developer can notice gets no entry.
 - [BASE] The release packages now include almtool, which prints what a map file holds.
 - [BASE] Network maps: the script action tied to a map's outpost now runs when the map starts, and on a second-game map again after the outpost's monsters come back.
 - [ROM2] A dialogue line written for a monster standing on the map now shows that monster's own picture.
+- [BASE] The monsters and players you killed and your deaths on a network map are now stored in your character and shown on the character page.
+- [ROM2] The number typed after a colon in a character's name now picks your colour in a network game; without one, each player takes the first free colour.
+- [ROM1] On a network map, killing or striking units of a side that is friendly to the players' side no longer gives experience, as in the original.
 
 ### For map makers and modders
 

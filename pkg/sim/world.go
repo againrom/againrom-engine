@@ -2033,6 +2033,9 @@ type World struct {
 	equipment [][EquipSlots]ItemInstance
 	purses    [scriptprofile.MaxPlayers]uint32
 	tallies   [scriptprofile.MaxPlayers]PlayerTally
+	// unpaidOwners are the players whose units pay no kill or blow award
+	// (markSelfPlayers).
+	unpaidOwners [scriptprofile.MaxPlayers]bool
 
 	smoothRegen bool
 

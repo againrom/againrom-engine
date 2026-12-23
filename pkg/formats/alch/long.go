@@ -50,6 +50,24 @@ func (l Long) Archive() []byte {
 	return l.Payload[min(playerSize, len(l.Payload)):]
 }
 
+// Counts are the rows +0x90, +0x94 and +0x98: Player +0x48, +0x4c and +0x54.
+func (l Long) Counts() (c [3]uint32) {
+	for i := range c {
+		c[i] = binary.LittleEndian.Uint32(l.Rows[4*i:])
+	}
+	return c
+}
+
+// SetCounts stores c in the rows and in the Player bytes of the payload.
+func (l *Long) SetCounts(c [3]uint32) {
+	for i, v := range c {
+		binary.LittleEndian.PutUint32(l.Rows[4*i:], v)
+		if len(l.Payload) >= playerSize {
+			binary.LittleEndian.PutUint32(l.Payload[4+4*i:], v)
+		}
+	}
+}
+
 // SetPayload stores money and archive in the payload and keeps its other
 // Player bytes. The payload is counted in words, so an odd archive gains a
 // zero byte, which the codec reads as an empty literal (SAV-CODEC-022).

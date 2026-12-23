@@ -190,7 +190,6 @@ and adds the new file to the table below.
 | `docs/divergences/unknown/rom1/audio.md` |
 | `docs/divergences/unknown/rom1/campaign-world-map.md` |
 | `docs/divergences/unknown/rom1/campaign.md` |
-| `docs/divergences/unknown/rom1/characters.md` |
 | `docs/divergences/unknown/rom1/client.md` |
 | `docs/divergences/unknown/rom1/combat-orders.md` |
 | `docs/divergences/unknown/rom1/dialogue.md` |

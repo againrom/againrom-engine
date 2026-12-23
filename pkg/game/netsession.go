@@ -46,6 +46,10 @@ type netSeat struct {
 	purses  [2]uint32
 	// points are the score each character file holds, the host's first.
 	points [2]int32
+	// tallies are the counts each file holds and asked the numbers the files
+	// ask for, the host's first.
+	tallies [2]sim.PlayerTally
+	asked   [2]uint8
 	// options are the players' stored game options, the local player's
 	// first; smoothRegen is the host's launch option, both worlds' own.
 	options     [2]netOptions
@@ -712,10 +716,13 @@ func (f *FrontEnd) netSessionOpener(file sessionFile, source string, host bool, 
 	var parties [2][]mapload.PartyMember
 	var purses [2]uint32
 	var points [2]int32
+	var tallies [2]sim.PlayerTally
+	var asked [2]uint8
 	for i, st := range starts {
 		c, err := f.decodeCharacter(file.row, st.Character)
 		if err == nil {
 			parties[i], purses[i], points[i] = f.storedParty(c), c.purse, c.filePoints
+			tallies[i], asked[i] = c.tally, c.asked
 			err = f.refuseCharacter(c)
 		}
 		if err == nil && len(parties[i]) == 0 {
@@ -729,6 +736,7 @@ func (f *FrontEnd) netSessionOpener(file sessionFile, source string, host bool, 
 	hostSlot, joinSlot := f.netSeatSlots()
 	n := &netSeat{
 		local: hostSlot, seats: [2]uint32{hostSlot, joinSlot}, random: rs, transport: t, parties: parties, purses: purses, points: points,
+		tallies: tallies, asked: asked,
 		options: [2]netOptions{starts[0].Options, starts[1].Options},
 		f:       f, file: file, source: source, host: host, gen: gen, peerName: starts[1].Name, rules: rules,
 	}
@@ -741,6 +749,8 @@ func (f *FrontEnd) netSessionOpener(file sessionFile, source string, host bool, 
 		n.parties[0], n.parties[1] = n.parties[1], n.parties[0]
 		n.purses[0], n.purses[1] = n.purses[1], n.purses[0]
 		n.points[0], n.points[1] = n.points[1], n.points[0]
+		n.tallies[0], n.tallies[1] = n.tallies[1], n.tallies[0]
+		n.asked[0], n.asked[1] = n.asked[1], n.asked[0]
 		n.smoothRegen = starts[1].SmoothRegen
 	}
 	n.mapTicks = s.rules.MapTicks

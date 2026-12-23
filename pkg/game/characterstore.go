@@ -125,7 +125,7 @@ var secondCharacterFiles = characterStoreRow{dir: "rom2", ext: ".a2c",
 // firstCharacterRecord is the AlCh file's four statistics over the loaded
 // document. A new file is the short form with flags 5, the name, the class
 // and sex bits, the statistics, the skill slot and the face (HERO-241,
-// DIV-5240). A rewrite with items is the long form: money, the worn entries
+// DIV-5240). A rewrite with items is the long form: money, the counts, the worn entries
 // and the archived hero over the loaded long form's other rows (HERO-247,
 // ITEM-281, PARTY-CARRY-005). A rewrite without them changes the name alone.
 func firstCharacterRecord(f *FrontEnd, c storedCharacter, _ int) ([]byte, error) {
@@ -161,7 +161,7 @@ func firstCharacterRecord(f *FrontEnd, c storedCharacter, _ int) ([]byte, error)
 			}
 		}
 		file.Flags &^= alch.FlagShort
-		if file.Long, err = alch.WriteLong(firstLong(long, file, c.purse, c.items, archive)); err != nil {
+		if file.Long, err = alch.WriteLong(firstLong(long, file, c.purse, c.tally, c.items, archive)); err != nil {
 			return nil, err
 		}
 	}
@@ -183,7 +183,7 @@ func renameNumber(digits string) uint8 {
 	return uint8(n)
 }
 
-// secondCharacterRecord is the .a2c file's E statistics, money and skill
+// secondCharacterRecord is the .a2c file's E statistics, counts, money and skill
 // experience over the loaded document; with items, D and F are the worn and
 // carried records and A +0x2f is the server's 4; every other section and
 // field is kept, but E +8 takes the points of a session that keeps a score
@@ -223,6 +223,7 @@ func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, erro
 			file.A.Rest[3] = *c.number
 		}
 		file.E.Money = c.purse
+		file.E.Player[0], file.E.Player[1], file.E.Player[3] = c.tally.Monsters, c.tally.Players, c.tally.Deaths
 		if c.points != nil {
 			file.E.Player[2] = uint32(*c.points)
 		}
@@ -510,7 +511,7 @@ func (f *FrontEnd) ConfigureCharacters(app *ui.App, store CharacterStore) {
 // purse and the file's tally, the statistics card and figure of the party
 // member the map entry would make of it.
 func (f *FrontEnd) characterSheet(c storedCharacter) ui.CharacterSheet {
-	s := ui.CharacterSheet{Counts: [4]int64{int64(c.purse), int64(c.tally[0]), int64(c.tally[1]), int64(c.tally[2])}}
+	s := ui.CharacterSheet{Counts: [4]int64{int64(c.purse), int64(c.tally.Monsters), int64(c.tally.Players), int64(c.tally.Deaths)}}
 	party := f.storedParty(c)
 	if len(party) == 0 {
 		return s

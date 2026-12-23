@@ -9,12 +9,13 @@ import (
 
 // PlayerTally is a Player's three counts: kills of monsters (+0x48), kills of
 // hero-typed units (+0x4c) and teardowns of the main character (+0x54).
-// Monsters stays zero in a game whose Diary states that count.
+// Monsters stays zero outside a session in a game whose Diary states that
+// count.
 type PlayerTally struct {
 	Monsters, Players, Deaths uint32
 }
 
-// playerTallyMost is where the two saturated words stop.
+// playerTallyMost is where the two saturated words of a save stop.
 const playerTallyMost = 0xffff
 
 // playerTallyFormVersion wraps only Worlds holding a nonzero tally.
@@ -35,8 +36,12 @@ func (w *World) SetPlayerTally(slot uint32, t PlayerTally) bool {
 	if slot >= w.players() {
 		return false
 	}
-	t.Monsters = min(t.Monsters, diaryBodies[w.game.diary].monstersMost)
-	t.Players, t.Deaths = min(t.Players, playerTallyMost), min(t.Deaths, playerTallyMost)
+	// A session's counts go to the character file, whose fields are dwords and
+	// hold the monster count in both games (HERO-247, R2-SESSION-517).
+	if !w.build.SessionMap {
+		t.Monsters = min(t.Monsters, diaryBodies[w.game.diary].monstersMost)
+		t.Players, t.Deaths = min(t.Players, playerTallyMost), min(t.Deaths, playerTallyMost)
+	}
 	w.tallies[slot] = t
 	return true
 }
