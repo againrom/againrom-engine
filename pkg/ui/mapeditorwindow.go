@@ -2810,7 +2810,10 @@ func init() {
 		return window(func(e *MapEditor) popupSpec { return e.panelSpecOf(id) })
 	}
 	strip := func(layout func(*MapEditor) popupLayout, acts func(*MapEditor) popupActs) row {
-		return func(e *MapEditor) (popupSpec, popupLayout) { return popupSpec{Acts: acts(e)}, layout(e) }
+		return func(e *MapEditor) (s popupSpec, l popupLayout) {
+			s.Acts = acts(e)
+			return s, layout(e)
+		}
 	}
 	whole := func(press func(*MapEditor, image.Point)) row {
 		return strip(func(*MapEditor) popupLayout { return popupLayout{} }, func(e *MapEditor) popupActs {

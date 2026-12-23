@@ -690,7 +690,7 @@ func (t *townScreen) ActivateTownSquare(i int) ui.TownAction {
 		p := t.innProfile()
 		seats, _ := t.innPageSeats()
 		if k := t.composed.seat; k >= 0 && k < len(seats) {
-			return t.innAction(p, &seats[k], p.doubleClick)
+			return t.innAction(p, &seats[k], p.seatVerb)
 		}
 		return ui.TownAction{}
 	}

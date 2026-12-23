@@ -25,14 +25,14 @@ type innTalkText struct {
 // ways the row finds the person behind a seat's NPC number, tried in order.
 // talkers are its talk seats, of the live offers less the missions heard in
 // the visit or of the talk options. pressHire is the press of a hire seat and
-// doubleClick the verb of a double click on any seat. opening and opened run
+// seatVerb the verb of a double click on any seat. opening and opened run
 // before and after a talk opens; a talk that waits for a reply runs neither,
 // and the reply that takes its mission runs taken's answer.
 type innProfile struct {
 	talkers                     func(home *Town, options []innOffer, heard []int) []innSeat
 	actors                      []innActorSource
 	pressHire                   func(t *townScreen, npc int) ui.TownAction
-	doubleClick                 innVerb
+	seatVerb                    innVerb
 	opening, opened             func(t *townScreen, req innTalkRequest)
 	taken                       func(t *townScreen, req innTalkRequest) func()
 	leaveScene, soundBeforeTalk bool
@@ -136,21 +136,21 @@ var hostInnProfiles map[town.InnMode]*innProfile
 // which a package-level initializer may not.
 func init() {
 	hostInnProfiles = map[town.InnMode]*innProfile{
-		town.InnChapter: {talkers: offerTalkers, actors: []innActorSource{actorTokens}, pressHire: pressSquadHire, doubleClick: innNoVerb,
+		town.InnChapter: {talkers: offerTalkers, actors: []innActorSource{actorTokens}, pressHire: pressSquadHire, seatVerb: innNoVerb,
 			opening: (*townScreen).joinAtOpen, opened: (*townScreen).queueOffer, taken: (*townScreen).offerTaken,
 			leaveScene: false, soundBeforeTalk: false, hire: &tavernHires, talkText: innTalkText{section: false, hireKey: ""},
 			rows: innRowProfile{sleep: false, hires: false, selects: false, talk: "NPC %-3d  %s", topic: [2]string{"nothing to say", "wants to talk"},
 				hire: "", fire: "", quiet: "the tavern is quiet - nobody here has work in this chapter", exit: ""},
 			seatList: campaignSeatList, pageSeats: campaignPageSeats, mark: secondInnHiredMark, markAppearance: nil,
 			pageFont: keepFont, openSeat: 0, board: innBoard{cards: false, visitPage: false, hidesTip: false, awardCaption: nil, awardColumns: 0}},
-		town.InnBank: {talkers: optionTalkers, actors: []innActorSource{actorIdentity, actorHire, actorKeyed}, pressHire: pressSeatHire, doubleClick: innActivate,
+		town.InnBank: {talkers: optionTalkers, actors: []innActorSource{actorIdentity, actorHire, actorKeyed}, pressHire: pressSeatHire, seatVerb: innActivate,
 			opening: noTalkEffect, opened: noTalkEffect, taken: (*townScreen).wordTaken,
 			leaveScene: true, soundBeforeTalk: true, hire: &bankHires, talkText: innTalkText{section: true, hireKey: "npc%dabout"},
 			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", topic: [2]string{"", ""},
 				hire: "HIRE %d", fire: "FIRE %d", quiet: "", exit: secondInnExit},
 			seatList: campaignSeatList, pageSeats: campaignPageSeats, mark: secondInnHiredMark, markAppearance: nil,
 			pageFont: keepFont, openSeat: 0, board: innBoard{cards: false, visitPage: false, hidesTip: false, awardCaption: nil, awardColumns: 0}},
-		innSessionMode: {talkers: optionTalkers, actors: []innActorSource{actorIdentity, actorHire, actorKeyed}, pressHire: pressSeatHire, doubleClick: innActivate,
+		innSessionMode: {talkers: optionTalkers, actors: []innActorSource{actorIdentity, actorHire, actorKeyed}, pressHire: pressSeatHire, seatVerb: innActivate,
 			opening: noTalkEffect, opened: noTalkEffect, taken: (*townScreen).wordTaken,
 			leaveScene: true, soundBeforeTalk: true, hire: &bankHires, talkText: innTalkText{section: true, hireKey: "npc%dabout"},
 			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", topic: [2]string{"", ""},

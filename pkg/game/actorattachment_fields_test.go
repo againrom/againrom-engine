@@ -227,7 +227,7 @@ func TestOtherAttachedSpellRowsKeepTheirType(t *testing.T) {
 
 func TestSecondGameEffectTypeHolderStillWritesZero(t *testing.T) {
 	doc := sav.DocumentData{Players: []uint16{1}, Objects: []sav.DocumentRecordData{
-		{Class: "Player", Values: []sav.DocumentValueData{{Name: "Hero", Value: 7}}},
+		{Class: "Player", Values: []sav.DocumentValueData{{Name: "Hero", Value: 7}, {Name: "Participant", Value: 0}}},
 		{Class: "Human", Values: []sav.DocumentValueData{{Name: "Identity", Value: 7}}},
 	}}
 	for _, row := range actorAttachmentCases {

@@ -52,11 +52,11 @@ type pageRules struct {
 
 	// barReach widens the list's press rectangle over its bar. blankRows: a
 	// press below the last row picks the last item, or -1 on an empty list
-	// (MENU-144). press is a press on the rows, chosen what a chosen row does,
+	// (MENU-144). pick is a press on the rows, chosen what a chosen row does,
 	// moved what follows a choice that keys or a held pointer moved.
 	barReach  int
 	blankRows bool
-	press     func(w *loadWindow, l *Picker, onRow, rowOK bool, row int, double bool) (took, second bool)
+	pick      func(w *loadWindow, l *Picker, onRow, rowOK bool, row int, double bool) (took, second bool)
 	chosen    func(a *App, v pageView)
 	moved     func(v pageView)
 
@@ -103,7 +103,7 @@ func init() {
 		needsName: true,
 		target:    pageView.slotTarget,
 		blankRows: true,
-		press:     (*loadWindow).pressRow,
+		pick:      (*loadWindow).pressRow,
 		chosen:    func(_ *App, v pageView) { v.pick() },
 		moved:     pageView.pick,
 		enter:     (*App).acceptPage,
@@ -145,7 +145,7 @@ func init() {
 		},
 		keepsLine: func(in appInput) bool { return in.SelectText },
 		barReach:  24,
-		press: func(_ *loadWindow, l *Picker, _, rowOK bool, row int, _ bool) (bool, bool) {
+		pick: func(_ *loadWindow, l *Picker, _, rowOK bool, row int, _ bool) (bool, bool) {
 			if rowOK {
 				l.Select(row)
 			}
