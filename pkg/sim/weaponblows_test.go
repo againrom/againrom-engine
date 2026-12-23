@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+
+	"againrom/pkg/shopstock"
 )
 
 // blowWorld is a wielder of weapon spell id at (14,18) and an enemy in his reach
@@ -192,5 +194,191 @@ func TestAWeaponSpellLandsOnTheBlowsItsArmNames(t *testing.T) {
 	}
 	if blows != 2 || stages != 2*ringStageCount(21) {
 		t.Fatalf("%d shots painted %d stages, want two whole storms", blows, stages)
+	}
+}
+
+// struckWorld is a wielder whose weapon in hand puts Poison Cloud's effect on
+// the one it strikes, an enemy in his reach and two neutrals beside that one.
+func struckWorld(t *testing.T, second bool, reach uint8, mana, damage, hp int32) *World {
+	t.Helper()
+	a := effectMage(1, 14, 18, 0)
+	a.MaxMana, a.Mana = mana, mana
+	a.HP, a.MaxHP, a.Reach, a.AlwaysHits = 5000, 5000, reach, true
+	a.DamageBase, a.AttackCharge, a.AttackRelax, a.GainsXP = damage, 2, 60, true
+	a.XPSlot, a.MainSkill = 4, 4
+	foe := func(id EntityID, owner uint32, x, y, hp int32) Entity {
+		e := spEnt(id, x, y)
+		e.Owner, e.TokenSize, e.TypeID, e.XPValue = owner, 1, 70, 400
+		e.HP, e.MaxHP, e.Protection[1] = hp, max(hp, 100), 50
+		return e
+	}
+	cells := make([]byte, relationLen)
+	cells[SelfSlot*firstWidth+2], cells[2*firstWidth+SelfSlot] = relationHostile, relationHostile
+	rel, err := NewRelations(cells)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := SpellRule{ID: 8, School: 2, Area: true, Distribution: 3, Radius: 2, AreaDuration: 10,
+		EffectKind: EffectHealth, EffectMode: EffectContinuous, EffectMagnitude: -4, EffectDuration: 128}
+	var s *Script
+	if second {
+		rule.ID = 6
+		rule = secondRow(rule)
+		if s, err = newScript(ScriptROM2, nil, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	x := int32(14 + reach)
+	// The first swing of this seed rolls below the auto-hit band.
+	w, err := NewSummoningWorld(3, Bounds{Width: 40, Height: 40}, ModeCanonical, Terrain{},
+		[]Entity{a, foe(2, 2, x, 18, hp), foe(3, 3, x, 17, 900), foe(4, 3, x, 19, 900)}, s, rel, nil, nil, []SpellRule{rule}, hlGhostTemplate())
+	if err != nil {
+		t.Fatal(err)
+	}
+	holdStruckWeapon(w, 60)
+	return w
+}
+
+// holdStruckWeapon puts that weapon of power in the wielder's hand; power 0
+// leaves him a plain one.
+func holdStruckWeapon(w *World, power uint16) {
+	item := sourceEquipmentWeapon(0x0102, 2, 0, 0, 0, 1)
+	if spell := w.spells[0].ID; power != 0 {
+		item.Effects = []ItemEffect{{Kind: 41, Operand: shopstock.PackOperand(shopstock.CastOnStruck(spell), power)}}
+		item.SourceEquipment.Spell = SourceItemSpell{Present: true, ID: uint8(spell), Range: 7}
+	}
+	w.equipment[0][slotWeapon] = item
+	syncWeaponItem(&w.entities[0], item)
+}
+
+// spellCosts is a Spells table of so many rows, each at enchant base 50.
+type spellCosts int
+
+func (n spellCosts) Len() int { return int(n) }
+func (n spellCosts) EntryParams(int) []int32 {
+	return slices.Repeat([]int32{50}, 32)
+}
+
+// A blow, a shot and a mage's strike that wound put the cloud's own poison on
+// the struck unit and on nobody else, and no cloud on the ground (DIV-7054).
+func TestAStruckWeaponPoisonsTheOneItWoundsAlone(t *testing.T) {
+	for _, second := range []bool{false, true} {
+		magnitude, repeated, pulses := int32(-12), int32(-12), int32(17)
+		if second {
+			// The second game attaches with no pulse and a repeat keeps the
+			// larger signed magnitude (R2-ENGINE-986).
+			magnitude, repeated, pulses = -9, -5, 16
+		}
+		// The weapon costs what it costs with the plain spell at that power.
+		spell, row := uint16(8), shopstock.FirstItemPrice
+		if second {
+			spell, row = 6, shopstock.SecondItemPrice
+		}
+		price := func(low uint16) int64 {
+			effects := []ItemEffect{{Kind: 41, Operand: shopstock.PackOperand(low, 60)}}
+			return shopstock.EffectsPrice(100, effects, shopstock.ItemWeapon, nil, spellCosts(9), row)
+		}
+		if got, want := price(shopstock.CastOnStruck(spell)), price(spell); got != want || got <= 100 {
+			t.Fatalf("second %v: the weapon costs %d, with the plain spell %d", second, got, want)
+		}
+		for _, wielder := range []struct {
+			name  string
+			reach uint8
+			mana  int32
+		}{{"melee", 1, 0}, {"bow", 6, 0}, {"mage", 5, 100}} {
+			for _, blow := range []struct {
+				name       string
+				damage, hp int32
+				poisons    bool
+			}{{"wound", 1, 900, true}, {"poison kills", 1, 8, true}, {"kill", 20, 20, false}, {"stopped", 0, 900, false}, {"miss", 40, 900, false}} {
+				t.Run(fmt.Sprintf("second %v %s %s", second, wielder.name, blow.name), func(t *testing.T) {
+					w := struckWorld(t, second, wielder.reach, wielder.mana, blow.damage, blow.hp)
+					plain := struckWorld(t, second, wielder.reach, wielder.mana, blow.damage, blow.hp)
+					holdStruckWeapon(plain, 0)
+					if blow.name == "miss" {
+						for _, m := range []*World{w, plain} {
+							m.entities[0].AlwaysHits, m.entities[0].ToHit = false, -1000
+						}
+					}
+					cold, order := w, []Command{cbOrder(1, 2)}
+					poisoned, struck := 0, false
+					for n := 0; n < 200 && !(struck && blow.name == "miss"); n++ {
+						r := StepReported(w, order)
+						Step(plain, order)
+						if cold != w {
+							Step(cold, order)
+							if cold.Hash() != w.Hash() {
+								t.Fatalf("tick %d: the loaded World parted from the played one", n)
+							}
+						}
+						order = nil
+						struck = struck || spAt(t, plain, 1).AttackPhase == AttackRelaxing
+						if len(r.Casts) != 0 || len(r.CastStarts) != 0 || len(w.CellEffects()) != 0 {
+							t.Fatalf("tick %d: casts %+v, %d clouds, want none", n, r.Casts, len(w.CellEffects()))
+						}
+						for _, e := range w.ActiveEffects() {
+							if e.Target != 2 || e.Caster != 1 || e.Spell != w.spells[0].ID || e.Magnitude != magnitude {
+								t.Fatalf("tick %d: effect %+v, want the struck unit's at %d", n, e, magnitude)
+							}
+							if poisoned++; poisoned == 1 {
+								if fx := spAt(t, w, 2); fx.SpellFXSpell != uint8(e.Spell) || fx.SpellFX == 0 {
+									t.Fatalf("the poisoned unit shows spell %d for %d ticks", fx.SpellFXSpell, fx.SpellFX)
+								}
+								holdStruckWeapon(w, 0)
+								cold = cloneWorld(t, w)
+							}
+						}
+					}
+					if !struck || (poisoned != 0) != blow.poisons {
+						t.Fatalf("struck %v, poisoned for %d ticks, want poison %v", struck, poisoned, blow.poisons)
+					}
+					for id := EntityID(1); id <= 4; id++ {
+						if id != 2 && spAt(t, w, id).HP != spAt(t, plain, id).HP {
+							t.Fatalf("unit %d stands at %d, want %d as beside a plain weapon", id, spAt(t, w, id).HP, spAt(t, plain, id).HP)
+						}
+					}
+					switch blow.name {
+					case "miss":
+						if hp := spAt(t, w, 2).HP; hp != blow.hp {
+							t.Fatalf("the missed one stands at %d", hp)
+						}
+					case "wound":
+						// Water protection 50 halves each pulse.
+						each := int32(poisonDamage(magnitude, 50))
+						if lost := spAt(t, plain, 2).HP - spAt(t, w, 2).HP; lost != pulses*each {
+							t.Fatalf("the poison took %d, want %d pulses of %d", lost, pulses, each)
+						}
+						// A fighter of the second game learns by no spell.
+						got, blows := spAt(t, w, 1).SkillXP, spAt(t, plain, 1).SkillXP
+						if paid := got[2] > blows[2] || got[4] > blows[4]; paid != (!second || wielder.mana != 0) {
+							t.Fatalf("the poison's ticks pay the wielder %v, a plain weapon's blows %v", got, blows)
+						}
+					case "poison kills":
+						if v, held := w.Entity(2); held && (v.Alive() || v.HP > -10 || v.KillCreditSource != 1) {
+							t.Fatalf("the poisoned one stands at %d, credited to %d", v.HP, v.KillCreditSource)
+						}
+					}
+				})
+			}
+		}
+		w := struckWorld(t, second, 6, 0, 1, 900)
+		order, strikes := []Command{cbOrder(1, 2)}, 0
+		for n := 0; strikes < 2; n++ {
+			if n == 400 {
+				t.Fatal("no second shot")
+			}
+			left := uint16(0)
+			if e := w.ActiveEffects(); len(e) == 1 {
+				left = e[0].Remaining
+			}
+			Step(w, order)
+			order = nil
+			if e := w.ActiveEffects(); len(e) == 1 && e[0].Remaining > left {
+				if strikes++; strikes == 2 && (left == 0 || e[0].Magnitude != repeated || e[0].Remaining < 126) {
+					t.Fatalf("second %v: the repeat over %d ticks left %+v, want magnitude %d", second, left, e[0], repeated)
+				}
+				holdStruckWeapon(w, 20)
+			}
+		}
 	}
 }

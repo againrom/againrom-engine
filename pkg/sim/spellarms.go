@@ -48,6 +48,9 @@ type spellArm struct {
 	burst bool
 	// weapon is which blows of a weapon that carries the arm land it.
 	weapon weaponBlows
+	// struckAlone: a weapon may put the arm's effect on the struck unit
+	// without the arm's area (DIV-7054).
+	struckAlone bool
 	// second is the second game's answers where its claims differ.
 	second secondArmRow
 }
@@ -225,7 +228,7 @@ var spellArms = [...]spellArm{
 	{arm: 6, heals: true, autoCast: autoCastPlace{1, 0, autoCastHealer}, creatureAim: creatureAimCaster, second: renews},
 	{arm: 7, magnitude: slowMagnitude, formulaMagnitude: true, creatureAim: creatureAimVictimCell, caption: captionRow{kind: SpellCaptionSpeed},
 		second: renews},
-	{arm: 8, poisonScaled: true, formulaMagnitude: true, creatureAim: creatureAimVictimCell, second: secondArmRow{keepsLarger: true, skipsFirstHealth: true, scoreRadius: 2}},
+	{arm: 8, struckAlone: true, poisonScaled: true, formulaMagnitude: true, creatureAim: creatureAimVictimCell, second: secondArmRow{keepsLarger: true, skipsFirstHealth: true, scoreRadius: 2}},
 	{arm: 9, creatureAim: creatureAimStepCell, second: renews},
 	{arm: 10, magnitude: halfPower, formulaMagnitude: true, lastingDuration: true, autoCast: autoCastPlace{3, 3, autoCastNoRole},
 		creatureAim: creatureAimCaster, caption: captionRow{kind: SpellCaptionProtection}, second: renewsVersus},
@@ -532,6 +535,10 @@ func WeaponSpellUseOf(rule SpellRule) WeaponSpellUse {
 	}
 	return WeaponSpellOnWound
 }
+
+// SpellStrikesAlone reports a rule whose effect a weapon may put on the struck
+// unit without its area.
+func SpellStrikesAlone(rule SpellRule) bool { return spellArmOf(rule.arm()).struckAlone }
 
 func SpellArmLighting(arm uint16) SpellLighting { return spellArmOf(arm).light }
 

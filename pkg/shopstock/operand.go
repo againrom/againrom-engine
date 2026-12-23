@@ -30,6 +30,20 @@ func PackCast(spell uint16, power int32) uint32 {
 // OperandLow is the low 16 bits: a spell or a plain value.
 func OperandLow(op uint32) uint16 { return uint16(op) }
 
+// castOnStruck marks a cast's spell half: the spell's effect goes on the unit
+// struck, without the spell's area (DIV-7054). It is a bit of the half's second
+// byte, which the original never reads (ITEM-CASTLINK-076).
+const castOnStruck uint16 = 1 << 8
+
+// CastSpell is the spell a cast's low half names and whether the half holds
+// the castOnStruck mark. No other code reads the mark.
+func CastSpell(low uint16) (spell uint16, onStruck bool) {
+	return low &^ castOnStruck, low&castOnStruck != 0
+}
+
+// CastOnStruck is spell's low half with the castOnStruck mark.
+func CastOnStruck(spell uint16) uint16 { return spell | castOnStruck }
+
 // OperandHigh is the high 16 bits unsigned: a duration or charge count.
 func OperandHigh(op uint32) uint16 { return uint16(op >> 16) }
 

@@ -246,7 +246,8 @@ func (w *World) sourcePrepareWeaponTraced(item *ItemInstance, trace *sourceEquip
 		if effect.Kind != 41 {
 			continue
 		}
-		rule, ok := w.findSpell(uint32(uint8(shopstock.OperandLow(effect.Operand))))
+		spell, _ := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))
+		rule, ok := w.findSpell(uint32(uint8(spell)))
 		if !ok {
 			return false
 		}

@@ -72,6 +72,9 @@ type SpellRule struct {
 	// itemCast marks a scroll or weapon release, which the second game's
 	// Stone Curse duration reads (R2-ENGINE-025).
 	itemCast bool
+	// struckAlone marks a weapon's spell that lands its effect on the struck
+	// unit without its area.
+	struckAlone bool
 	// earth is the victim's Earth protection when the script made the cast,
 	// read where earthRead is set (curseEarth).
 	earth     int32
@@ -439,7 +442,7 @@ func (w *World) pointEffect(ti int, rule SpellRule, power int32) (EffectKind, in
 		mag = arm.magnitude(mag, low)
 	}
 	if arm.poisonScaled {
-		mag = w.spellRow().poisonOf(mag, power)
+		mag = poisonMagnitudeUnder(w.spellRow(), w.rules, rule, power)
 	}
 	if arm.stoneCurse {
 		// The magnitude is the row's own column (MAGIC-EFFECT-015); Earth
@@ -718,10 +721,21 @@ func weaponSpellFor(spells []SpellRule, e Entity) (SpellRule, bool) {
 }
 
 func (w *World) weaponSpell(e Entity) (SpellRule, bool) {
-	if !w.wornWeaponHoldsSpell(e) {
+	if !w.wornWeaponHoldsSpell(e) || w.weaponStrikesAlone(e) {
 		return SpellRule{}, false
 	}
 	return weaponSpellFor(w.spells, e)
+}
+
+// weaponStrikesAlone reports whether e's worn Weapon puts its spell's effect
+// on the unit it strikes without the spell's area (DIV-7054). A mage strikes
+// with such a Weapon.
+func (w *World) weaponStrikesAlone(e Entity) bool {
+	if e.WeaponSpellSource != WeaponSpellItem || !spellArmOf(w.spellArm(e.WeaponSpell)).struckAlone {
+		return false
+	}
+	i := indexOfEntity(w.entities, e.ID)
+	return i >= 0 && w.equipment[i][slotWeapon].CastsOnStruck()
 }
 
 // wornWeaponHoldsSpell reports whether e's worn Weapon, the source of its
@@ -1307,8 +1321,16 @@ func (w *World) releaseWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
 }
 
 // landWeaponSpell applies the weapon spell of ai to ti and marks and reports
-// what landed, for a mage's release and a blow's rider alike.
+// what landed, for a mage's release and a blow's rider alike. An effect put on
+// the struck unit alone lands as a pulse of the spell's area lands it, with no
+// cast to draw or hear.
 func (w *World) landWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
+	if rule.struckAlone {
+		if w.ordinaryAreaEffect(ai, ti, rule, w.entities[ai].WeaponSpellLevel) {
+			w.markSpellEffect(ti, rule.ID)
+		}
+		return
+	}
 	casterID, targetID := w.entities[ai].ID, w.entities[ti].ID
 	if !w.weaponSpellApply(ai, ti, rule, w.entities[ai].WeaponSpellLevel, obs) || spellArmOf(rule.arm()).controlSpirit {
 		return // a raise has marked and reported the unit it raised
@@ -1380,7 +1402,8 @@ func weaponSpellAnswers(rule SpellRule, landing blowLanding) bool {
 func (w *World) weaponRiderApply(ai, ti int, landing blowLanding, obs *castObs) {
 	a := w.entities[ai]
 	rule, ok := weaponRiderSpellFor(w.spells, a)
-	if !ok || !w.wornWeaponHoldsSpell(a) || !weaponSpellAnswers(rule, landing) {
+	rule.struckAlone = w.weaponStrikesAlone(a)
+	if !ok && !rule.struckAlone || !w.wornWeaponHoldsSpell(a) || !weaponSpellAnswers(rule, landing) {
 		return
 	}
 	if spellArmOf(rule.arm()).weapon == weaponKillingBlow {

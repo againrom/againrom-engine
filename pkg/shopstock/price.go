@@ -151,7 +151,8 @@ func EffectsPrice(base int64, effects []Effect, class ItemClass, magic, spells P
 			if spells == nil {
 				continue
 			}
-			spell := int(int16(e.Operand))
+			id, _ := CastSpell(OperandLow(e.Operand))
+			spell := int(int16(id))
 			if spell < 0 || spell >= spells.Len() {
 				continue
 			}

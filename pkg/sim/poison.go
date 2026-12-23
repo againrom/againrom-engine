@@ -1,6 +1,9 @@
 package sim
 
-import "againrom/pkg/intmath"
+import (
+	"againrom/pkg/intmath"
+	"againrom/pkg/rules"
+)
 
 // ANIM-074: Token8 uses its own direct HP writer. The signed water protection
 // is not clamped, and zero protection bypasses the rounding conversion.
@@ -10,6 +13,23 @@ func poisonDamage(magnitude, protection int32) int64 {
 		damage = (damage*(100-int64(protection)) + 50) / 100
 	}
 	return damage
+}
+
+// poisonMagnitudeUnder is rule's health change a pulse at power before Water
+// protection: the row's own scaling, or a mod's magnitude formula.
+func poisonMagnitudeUnder(row *spellRow, r Rules, rule SpellRule, power int32) int32 {
+	if m, ok := magnitudeUnder(r, rule, int32(uint8(power))); ok {
+		return m
+	}
+	return row.poisonOf(rule.EffectMagnitude, power)
+}
+
+// StruckEffect is what a weapon's effect on the struck unit alone comes to:
+// the health one pulse takes from a unit with no protection, and the ticks it
+// lasts.
+func StruckEffect(game rules.SpellGame, r Rules, rule SpellRule, power int32) (loss int64, ticks uint16) {
+	row := spellRowOf(game)
+	return poisonDamage(poisonMagnitudeUnder(row, r, rule, power), 0), spellDurationOf(row, r, rule, power, durationEffect)
 }
 
 // applyPoisonAttachment puts one poison tick on the target. The tick tests no

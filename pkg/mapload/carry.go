@@ -226,10 +226,15 @@ func CarryRoster(party []PartyMember, w *sim.World, ids []sim.EntityID,
 // item a carried party holds, so the next world binds each item once. It
 // changes out in place and returns it.
 func DropObjectIDs(out []PartyMember) []PartyMember {
-	retain := func(item sim.ItemInstance) sim.ItemInstance {
+	return MapCarriedItems(out, func(item sim.ItemInstance) sim.ItemInstance {
 		item.ObjectID = 0
 		return item
-	}
+	})
+}
+
+// MapCarriedItems replaces each item the members of out carry or wear by what
+// retain makes of it.
+func MapCarriedItems(out []PartyMember, retain func(sim.ItemInstance) sim.ItemInstance) []PartyMember {
 	for i := range out {
 		c := out[i].Carry
 		if c == nil {

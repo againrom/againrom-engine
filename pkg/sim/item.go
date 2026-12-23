@@ -251,12 +251,25 @@ func EffectiveJoin(held, incoming ItemInstance, construct func(ItemInstance) Ite
 // power. ITEM-CASTLINK-076 defines the low word as id and the high word as
 // signed i16 power.
 func (i ItemInstance) CastSpell() (uint16, int32, bool) {
+	spell, power, _, ok := i.castSpell()
+	return spell, power, ok
+}
+
+// CastsOnStruck reports whether the item's spell goes on the struck unit
+// without its area (DIV-7054).
+func (i ItemInstance) CastsOnStruck() bool {
+	_, _, onStruck, _ := i.castSpell()
+	return onStruck
+}
+
+func (i ItemInstance) castSpell() (spell uint16, power int32, onStruck, ok bool) {
 	for _, e := range i.Effects {
 		if e.Kind == 41 {
-			return shopstock.OperandLow(e.Operand), shopstock.OperandPower(e.Operand), true
+			spell, onStruck = shopstock.CastSpell(shopstock.OperandLow(e.Operand))
+			return spell, shopstock.OperandPower(e.Operand), onStruck, true
 		}
 	}
-	return 0, 0, false
+	return 0, 0, false, false
 }
 
 func weaponPairPresent(e Entity) bool {

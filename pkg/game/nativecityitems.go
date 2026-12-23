@@ -117,7 +117,8 @@ func nativeCityWeaponSpell(item sim.ItemInstance, equipped bool, table *mapload.
 		if effect.Kind != 41 {
 			continue
 		}
-		id := uint8(shopstock.OperandLow(effect.Operand))
+		spell, _ := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))
+		id := uint8(spell)
 		// A first kind-41 effect with ID zero is an explicit empty
 		// attachment. It is preserved as an Effect but creates no owned Spell,
 		// matching SourceEquippedItem and the ordinary item reader.

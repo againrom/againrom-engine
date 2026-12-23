@@ -177,7 +177,9 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 	for _, effect := range item.Effects {
 		switch effect.Kind {
 		case 41:
-			spell, power := uint16(uint8(shopstock.OperandLow(effect.Operand))), int32(uint8(shopstock.OperandHigh(effect.Operand)))
+			spell, onStruck := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))
+			spell = uint16(uint8(spell))
+			power, context := int32(uint8(shopstock.OperandHigh(effect.Operand))), weaponDetails
 			name := weaponSpellName(spell, table)
 			if int(spell) < len(words.ItemSpellNames) && words.ItemSpellNames[spell] != "" {
 				name = words.ItemSpellNames[spell]
@@ -190,9 +192,17 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 					break
 				}
 			}
+			onStruck = onStruck && sim.SpellStrikesAlone(knower.rule)
+			if onStruck {
+				loss, ticks := sim.StruckEffect(mapload.SpellGameOf(table), mapload.TableRules(table), knower.rule, shopstock.OperandPower(effect.Operand))
+				knower.c, context = sim.SpellCharacteristics{DamageMin: loss, DamageMax: loss, Duration: ticks}, struckDetails
+			}
 			knower.c.Range = int64(uint8(w.Range))
-			lines = spellDetailsLines([]spellKnower{knower}, lines, &labels, weaponDetails, nil)
-			if sim.WeaponSpellUseOf(knower.rule) == sim.WeaponSpellOnKill {
+			lines = spellDetailsLines([]spellKnower{knower}, lines, &labels, context, nil)
+			switch {
+			case onStruck:
+				lines = append(lines, "#"+labels.ItemOnStruck)
+			case sim.WeaponSpellUseOf(knower.rule) == sim.WeaponSpellOnKill:
 				lines = append(lines, "#"+labels.ItemOnKill)
 			}
 		case 42:
@@ -255,6 +265,9 @@ func itemInstanceInfoLinesWithWeaponDamage(item sim.ItemInstance, table *mapload
 		}
 		if effect.Kind == 42 || book && effect.Kind == 41 {
 			id := shopstock.OperandLow(effect.Operand)
+			if effect.Kind == 41 {
+				id, _ = shopstock.CastSpell(id)
+			}
 			scrollID, scrollPower, scroll := sim.ScrollSpell(item)
 			power := scrollPower
 			if index == 0 && scroll {
@@ -307,7 +320,7 @@ func itemWords(installed []ui.Words) ui.Words {
 	for _, f := range []struct{ dst, src *string }{
 		{&words.ItemCasts, &authored.ItemCasts}, {&words.ItemDamage, &authored.ItemDamage},
 		{&words.ItemRange, &authored.ItemRange}, {&words.ItemRays, &authored.ItemRays},
-		{&words.ItemOnKill, &authored.ItemOnKill},
+		{&words.ItemOnKill, &authored.ItemOnKill}, {&words.ItemOnStruck, &authored.ItemOnStruck},
 	} {
 		if *f.dst == "" {
 			*f.dst = *f.src
@@ -330,7 +343,7 @@ func itemEffectInfoLine(effect sim.ItemEffect, table *mapload.Table, installed .
 	suffix := itemEffectModeInfo(effect)
 	switch {
 	case effect.Kind == 41:
-		spell := shopstock.OperandLow(effect.Operand)
+		spell, _ := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))
 		name := weaponSpellName(spell, table)
 		if int(spell) < len(words.ItemSpellNames) && words.ItemSpellNames[spell] != "" {
 			name = words.ItemSpellNames[spell]

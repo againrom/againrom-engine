@@ -338,7 +338,8 @@ func RepriceItemInstance(item sim.ItemInstance, table *Table) int32 {
 			if e.Kind != 41 || table.Spells == nil {
 				continue
 			}
-			spell := int(int16(e.Operand))
+			id, _ := shopstock.CastSpell(shopstock.OperandLow(e.Operand))
+			spell := int(int16(id))
 			if spell < 0 || spell >= table.Spells.Len() {
 				continue
 			}
@@ -464,7 +465,8 @@ func resolveWeaponCell(cell string, table *Table) (data.Weapon, sim.ItemInstance
 		if effect.Kind != 41 {
 			continue
 		}
-		spellID := int(shopstock.OperandLow(effect.Operand))
+		id, _ := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))
+		spellID := int(id)
 		if table.Spells != nil && spellID > 0 && spellID < table.Spells.Len() {
 			w.SpellName = strings.ReplaceAll(table.Spells.EntryName(spellID), " ", "_")
 			w.SpellPower = shopstock.OperandPower(effect.Operand)

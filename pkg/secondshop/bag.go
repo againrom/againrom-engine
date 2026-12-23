@@ -183,6 +183,9 @@ func Unit(in sim.ItemInstance) sim.ItemInstance {
 	}
 	if it.Table != Magic && it.Table != Book {
 		if spell, level, cast := in.CastSpell(); cast && level > 0 {
+			if in.CastsOnStruck() {
+				spell = shopstock.CastOnStruck(spell)
+			}
 			it.Effects = []sim.ItemEffect{{Kind: tagCastSpell, Operand: shopstock.PackOperand(uint16(spell), uint16(level))}}
 		} else {
 			for _, e := range in.Effects {

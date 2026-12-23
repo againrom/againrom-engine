@@ -1116,9 +1116,9 @@ whose leaf lists no such object, as every save written before this, holds
 shipped items only.
 
 A treasure has no install item code and no item stands in for it: its object
-holds its own code and the leaf lists it by mod and key. Such a state does not
+holds its own code and the leaf lists it by mod and key. Such a state, like one with a weapon that poisons with no cloud, does not
 fit SAV, so the one save producer writes it as SAVX, the SAV with that record,
-under `.savx` (owner ruling); a state without a treasure is written exactly as
+under `.savx` (owner ruling); a state without either is written exactly as
 before. The Save window, a named save and the mission-start save name it
 `.savx`; the quick and timed slots keep their `.sav` names.
 
@@ -4140,6 +4140,34 @@ where a spell works otherwise:
 - Heal, Bless, Haste, Shield, Invisibility and the protections help the one
   struck; Fire Sacrifice takes the wielder's own health; Teleport does nothing.
 - On a worn item other than a weapon no spell is cast.
+
+A weapon can also poison with no cloud on the ground. Its spell list holds
+Poison Cloud twice: the plain row lays the cloud at the struck unit, the row
+that ends in "poison on the one it wounds, no cloud" puts the cloud's poison on
+that unit alone. To make such a weapon:
+
+1. Give a sack, or a unit's stock, a weapon and press I for its magic recipe.
+2. In the item's `spell` field choose Poison Cloud with "no cloud". An original
+   map cannot hold it, so the editor asks to extend the map; answer "Extend and
+   apply". The map is then saved as an `.almx`.
+3. Set `power`, the strength of the poison.
+
+A blow or shot that wounds poisons; a miss, a stopped blow and a killing blow
+do not. The poison is the cloud's: the same health each pulse at the same
+power, less by the protection from Water, the same time a unit stays poisoned
+after it leaves the cloud, and the same rule for a second dose. A mage strikes
+with the weapon instead of casting. The item card states the health a pulse
+takes and the time. In a tool or a script of your own the value of the choice is
+the spell's number plus 256. The poison takes the weapon's one spell, so the
+weapon carries no other. A save that holds such a weapon is an `.savx` (Saves
+under Items). It costs what the same weapon costs with Poison Cloud at that
+power. A character file of a network game is written without the poison, and the
+weapon there has a plain weapon's price. A hero you play alone keeps the poison
+on the next map while the game runs; in a game of two both machines build the
+heroes from their files, so there the next map gives him a plain weapon.
+
+The recipe of an item on a second-game map has no spell field yet, so no weapon
+with a spell, this one included, can be made there.
 
 Up/Down cycles installed names
 and current map references in these field prompts; numeric input also works.

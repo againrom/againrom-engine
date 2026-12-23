@@ -468,7 +468,12 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 	}
 	gains.purse = ms.World.Purse(missionLocalSlot(f.live))
 	gains.skillXP = party[0].Carry.SkillXP
-	gains.items, gains.hero = partyItems(party[0], f.Table), &party[0]
+	// A character file is the original's and takes no struck cast (DIV-7054);
+	// the carry below keeps it.
+	filed := mapload.MapCarriedItems(mapload.CloneParty(party), func(item sim.ItemInstance) sim.ItemInstance {
+		return withoutStruckCast(item, f.Table)
+	})
+	gains.items, gains.hero = partyItems(filed[0], f.Table), &filed[0]
 	// Every character write sets the time of the last write first, and a write
 	// that fails leaves it set (R2-ENGINE-2171).
 	s.wrote, s.wroteAt = true, s.file.store.now()

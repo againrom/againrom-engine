@@ -26,7 +26,7 @@ func exceedsSAV(saved []byte) bool {
 	if err != nil {
 		return false
 	}
-	if sav.MayCarryNativeMods(engine) && markHoldsOwnItems(doc) {
+	if sav.MayCarryNativeMods(engine) && markHoldsOwnItems(doc) || saveHoldsStruckCast(doc) {
 		return true
 	}
 	raw, present, err := sav.NativeActions(doc.State)

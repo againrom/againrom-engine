@@ -347,6 +347,7 @@
 "item.duration_unit" = "sec"
 "item.rays" = "Rays"
 "item.on_kill" = "Cast on the one this weapon kills"
+"item.on_struck" = "Poisons the one it wounds, with no cloud; the damage comes every half second"
 "item.spell_of" = "of"
 "tavern.sleep" = "Sleep"
 # The shop's message line when the hero's book takes more than one page.
@@ -1777,6 +1778,7 @@
 "editor.script.limit.doll" = "%d node(s) change a unit's doll, which only an extended script runs."
 "editor.script.limit.heroclass" = "%d node(s) check the starting hero's class, which only an extended script runs."
 "editor.script.limit.undress" = "%d node(s) undress a unit, which only an extended script runs."
+"editor.script.limit.struckcast" = "A weapon that poisons with no cloud needs an extended map."
 "editor.script.limit.unitorder" = "Ordering a single unit requires an extended script."
 "editor.script.limit.id" = "A trigger slot names a node id up to %d, not %d."
 "editor.speaker.why.card" = "Message %s: %s"
@@ -2180,6 +2182,7 @@
 "editor.cast.spell" = "Spell"
 "editor.cast.power" = "Power (0..100)"
 "editor.cast.weapon.blow" = "each blow that hits a unit"
+"editor.cast.weapon.struck" = "poison on the one it wounds, no cloud"
 "editor.cast.weapon.kill" = "on the one it kills; power changes nothing"
 "editor.cast.weapon.foe" = "helps the one it strikes"
 "editor.cast.weapon.wielder" = "takes the wielder's health"

@@ -453,11 +453,14 @@ type spellDetailContext uint8
 // A Scroll's and a Weapon's description share the item formatter's tag-50 arm
 // (TEXT-129): its range line reads the filled Spell for a Scroll and the
 // Weapon's own range for any other class, with no zero test (ITEM-211). The
-// weaponDetails caller puts that range in the knower's Range.
+// weaponDetails caller puts that range in the knower's Range. struckDetails is a
+// Weapon whose effect goes on the struck unit alone: its damage is one number,
+// what a pulse takes.
 const (
 	spellbookDetails spellDetailContext = iota
 	scrollDetails
 	weaponDetails
+	struckDetails
 )
 
 func spellDetailsLines(knowers []spellKnower, lines []string, w *ui.Words, context spellDetailContext, book []uint16) []string {
@@ -476,7 +479,7 @@ func spellDetailsLines(knowers []spellKnower, lines []string, w *ui.Words, conte
 		rangeMin, rangeMax = min(rangeMin, k.c.Range), max(rangeMax, k.c.Range)
 		durMin, durMax = min(durMin, k.c.Duration), max(durMax, k.c.Duration)
 	}
-	item := context != spellbookDetails
+	item := context == scrollDetails || context == weaponDetails
 	showDamage := damageMax != 0
 	if item {
 		showDamage = damageMax != damageMin
@@ -488,7 +491,7 @@ func spellDetailsLines(knowers []spellKnower, lines []string, w *ui.Words, conte
 		}
 		lines = add(lines, spellLabelDamage, value)
 	}
-	if rangeMax != 0 || context == weaponDetails {
+	if rangeMax != 0 || context == weaponDetails || context == struckDetails {
 		lines = add(lines, spellLabelRange, spellPair(rangeMin, rangeMax, "%d", "-"))
 	}
 	switch {

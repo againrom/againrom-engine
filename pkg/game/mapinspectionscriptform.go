@@ -151,6 +151,9 @@ func originalRefusal(before, next *mapedit.Editor) error {
 	if !formOf(next).asksForm {
 		return nil
 	}
+	if err := struckCastRefusal(before, next); err != nil {
+		return err
+	}
 	_, sc, err := wizardScript(next)
 	p := next.Profile()
 	if err != nil || mapedit.ExtendedOnly(p, alm.Script{}, sc) == nil {
@@ -313,6 +316,9 @@ func (s *mapInspectionEdits) FoldScript() (_ *ui.InspectionDocument, said error)
 // foldScript folds m's script with the variable count of the original's
 // registers; settleVariables then finds each variable a cell among them.
 func foldScript(m *mapedit.Editor) error {
+	if err := struckCastRefusal(nil, m); err != nil {
+		return err
+	}
 	if held := m.OriginalProfile().Registers; m.ScriptVariables() > held {
 		if err := m.SetScriptVariables(held); err != nil {
 			return err

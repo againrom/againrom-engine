@@ -11,6 +11,7 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
+	"againrom/pkg/shopstock"
 	"againrom/pkg/ui"
 )
 
@@ -323,13 +324,17 @@ func recipeChoices(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoic
 	spells := x.recordCatalog("spell")
 	for i, recipe := range m.Enchantments {
 		if recipe.X == 0 && recipe.Y == 0 {
-			id := int64(uint16(recipe.SpellRaw))
+			cast, struck := shopstock.CastSpell(shopstock.OperandLow(recipe.SpellRaw))
+			id := int64(cast)
 			spell := fmt.Sprintf(x.word("editor.inventory.spellnumber"), id)
 			for _, c := range spells {
 				if c.Value == id {
 					spell = strings.TrimPrefix(c.Label, fmt.Sprintf("%d: ", id))
 					break
 				}
+			}
+			if struck {
+				spell += " (" + x.word("editor.cast.weapon.struck") + ")"
 			}
 			out = append(out, encodedChoice(int64(i+1), fmt.Sprintf(x.word("editor.inventory.recipe"), i+1, spell, len(recipe.Elements))))
 		}

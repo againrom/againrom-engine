@@ -1,7 +1,10 @@
 package game
 
 import (
+	"errors"
 	"image"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -12,6 +15,8 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
+	"againrom/pkg/savename"
+	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -26,6 +31,7 @@ var spellWeapons = []struct {
 	{"Iron Short Sword", 25, "editor.cast.weapon.kill"},
 	{"Wood Short Bow", 21, "editor.cast.weapon.blow"},
 	{"Iron Long Sword", 14, "editor.cast.weapon.blow"},
+	{"Wood Short Bow", int64(shopstock.CastOnStruck(8)), "editor.cast.weapon.struck"},
 }
 
 // walkingClass is a creature class of the install that walks the ground, so
@@ -51,7 +57,7 @@ func walkingClass(t *testing.T, x *MapInspector) int64 {
 }
 
 // spellWeaponMod makes, with the calls of the editor's windows, a mod whose
-// map lays the three weapons at the party's drop cell beside two enemies.
+// map lays the weapons at the party's drop cell beside two enemies.
 func spellWeaponMod(t *testing.T) string {
 	t.Helper()
 	root := newMapMod(t)
@@ -99,6 +105,18 @@ func spellWeaponMod(t *testing.T) string {
 			t.Fatalf("the choice of spell %d does not say when it works: %v", w.spell, choices)
 		}
 		d, err = s.SetField(ui.KindSack, i, "recipe1.spell", w.spell)
+		if _, struck := shopstock.CastSpell(uint16(w.spell)); struck {
+			// The original's map holds no such weapon: the editor asks to extend.
+			if need := (*ui.ScriptFormNeeded)(nil); !errors.As(err, &need) {
+				t.Fatalf("an original map took the poisoned weapon: %v", err)
+			}
+			d, err = s.ExtendScript()
+			do("extend", d, err)
+			d, err = s.SetField(ui.KindSack, i, "recipe1.spell", w.spell)
+			if foldScript(s.model.Clone()) == nil {
+				t.Fatal("the extended map with the poisoned weapon folds into an original one")
+			}
+		}
 		do("spell", d, err)
 		d, err = s.SetField(ui.KindSack, i, "recipe1.power", 40)
 		do("power", d, err)
@@ -106,7 +124,25 @@ func spellWeaponMod(t *testing.T) string {
 	if err := pastNotice(e, "saveas"); err != nil || e.Dirty() {
 		t.Fatalf("Save into the mod: %v", err)
 	}
+	if saved := mapFiles(t, root); len(saved) != 1 || filepath.Ext(saved[0]) != extendedMapExt {
+		t.Fatalf("the mod holds the maps %v, want one %s", saved, extendedMapExt)
+	}
 	return root
+}
+
+// mapFiles are the map files under root.
+func mapFiles(t *testing.T, root string) (out []string) {
+	t.Helper()
+	err := filepath.WalkDir(root, func(path string, _ fs.DirEntry, err error) error {
+		if err == nil && isMapExt(filepath.Ext(path), strings.EqualFold) {
+			out = append(out, path)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
 }
 
 // spellWeaponPeers is one mission on two machines fed the same commands.
@@ -165,9 +201,9 @@ func (c *deathCries) RequestSample(_ audio.Sample, r audio.Request) audio.Voice 
 	return nil
 }
 
-// TestReleaseWeaponSpellsOfAModPlaySaveAndLoad plays the three weapons in a
-// mission: the ghost of the killed one, who cries once, the bow's storm and the
-// sword's spray.
+// TestReleaseWeaponSpellsOfAModPlaySaveAndLoad plays the weapons in a
+// mission: the ghost of the killed one, who cries once, the bow's storm, the
+// sword's spray and the other bow's poison on the one it wounds, with no cloud.
 // A SAVE and cold LOAD in the middle of each keeps it, the weapon in hand and
 // those in the pack.
 func TestReleaseWeaponSpellsOfAModPlaySaveAndLoad(t *testing.T) {
@@ -209,16 +245,25 @@ func TestReleaseWeaponSpellsOfAModPlaySaveAndLoad(t *testing.T) {
 		ghosts,
 		func(w *sim.World) int { return len(w.CellEffects()) },
 		func(w *sim.World) int { return len(w.NativeSpellDeliverySaveStates()) },
+		func(w *sim.World) int { return len(w.ActiveEffects()) },
 	} {
-		spell := uint16(spellWeapons[i].spell)
+		spell, struck := shopstock.CastSpell(uint16(spellWeapons[i].spell))
 		carried, _ := p.world().CarriedItems(hero)
 		slot := slices.IndexFunc(carried, func(item sim.ItemInstance) bool { got, _, ok := item.CastSpell(); return ok && got == spell })
 		lines, ok := castWeaponInfoLines(carried[slot], p.fronts[0].Table, words)
 		if says := slices.Contains(lines, "#"+words.ItemOnKill); !ok || says != (spell == 25) {
 			t.Fatalf("spell %d: the card says %q", spell, lines)
 		}
+		if struck {
+			// Poison Cloud at power 40 takes 2 * (40/30 + 1) health a pulse.
+			for _, want := range []string{words.Hover[spellLabelDamage] + ": 4", words.Hover[spellLabelDuration] + ": " + spellDurationPair(128, 128, "-"), "#" + words.ItemOnStruck} {
+				if !slices.Contains(lines, want) {
+					t.Fatalf("the poisoned bow's card says %q, want %q", lines, want)
+				}
+			}
+		}
 		p.play(t, "equip", func(w *sim.World) bool { hand, _ := heldSpells(w, hero); return hand == spell }, sim.Equip(hero, sim.ItemSlot(slot), 1))
-		victim := enemy(p.world(), []uint16{2, 1, 1}[i])
+		victim := enemy(p.world(), []uint16{2, 1, 1, 1}[i])
 		var at image.Point
 		p.play(t, spellWeapons[i].item, func(w *sim.World) bool {
 			if e, ok := w.Entity(victim); ok {
@@ -227,10 +272,22 @@ func TestReleaseWeaponSpellsOfAModPlaySaveAndLoad(t *testing.T) {
 			return want(w) != 0
 		}, sim.Attack(hero, victim))
 
-		cold, _ := coldMissionFront(t, guestFront(t, root, newMapModID), guestMissionSave(t, p.fronts[0]))
+		saved := guestMissionSave(t, p.fronts[0])
+		if ext := saveExtOf(saved); ext != savename.Extended {
+			t.Fatalf("a mission with a poisoned bow is saved as %s", ext)
+		}
+		cold, _ := coldMissionFront(t, guestFront(t, root, newMapModID), saved)
+		if struck {
+			for _, w := range []*sim.World{p.world(), cold.live.world} {
+				worn, _ := w.EquippedItems(hero)
+				if e := w.ActiveEffects(); len(e) != 1 || e[0].Target != victim || e[0].Magnitude != -4 || len(w.CellEffects()) != 0 || !worn[0].CastsOnStruck() {
+					t.Fatalf("effects %+v and %d clouds, want the poison of the struck one %d", e, len(w.CellEffects()), victim)
+				}
+			}
+		}
 		hand, pack := heldSpells(p.world(), hero)
 		coldHand, coldPack := heldSpells(cold.live.world, hero)
-		if want(cold.live.world) != want(p.world()) || coldHand != hand || !slices.Equal(coldPack, pack) || len(pack) != 2 {
+		if want(cold.live.world) != want(p.world()) || coldHand != hand || !slices.Equal(coldPack, pack) || len(pack) != len(spellWeapons)-1 {
 			t.Fatalf("spell %d: LOAD holds %d of %d in the field, %d and %v of %d and %v in hand and pack", spell,
 				want(cold.live.world), want(p.world()), coldHand, coldPack, hand, pack)
 		}
@@ -246,5 +303,59 @@ func TestReleaseWeaponSpellsOfAModPlaySaveAndLoad(t *testing.T) {
 			}
 			sim.Step(cold.live.world, nil)
 		}
+	}
+	carryStruckBow(t, p.fronts[0], hero)
+}
+
+// carryStruckBow writes f's hero, the poisoned bow in his hand, to a character
+// file: the next entry of the running game holds the bow whole, and the file
+// alone a plain one at a plain one's price.
+func carryStruckBow(t *testing.T, f *FrontEnd, hero sim.EntityID) {
+	t.Helper()
+	worn, _ := f.live.world.EquippedItems(hero)
+	bow, plain := worn[0], worn[0].Clone()
+	plain.Effects = nil
+	plain.Price = mapload.RepriceItemInstance(plain, f.Table)
+	cloud := bow.Clone()
+	cloud.Effects[0].Operand = shopstock.PackCast(8, 40)
+	if want := mapload.RepriceItemInstance(cloud, f.Table); !bow.CastsOnStruck() || bow.Price != want || want <= plain.Price {
+		t.Fatalf("the poisoned bow costs %d, with the cloud %d, with no spell %d", bow.Price, want, plain.Price)
+	}
+	c := sessionCases()[0]
+	file := sessionFile{store: CharacterStore{Dir: t.TempDir(), Now: sessionNow}, row: f.files().characters, name: c.file, carried: sessionCarries{}}
+	dir := file.store.path(file.row)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, c.file), c.record(t), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	maps, _ := MultiplayerMaps(f.Maps, f.files().multiplayerMaps)
+	enter := func(carried sessionCarries) sim.ItemInstance {
+		t.Helper()
+		file.carried = carried
+		for _, m := range maps {
+			if s, err := f.newMapSession(file, m.Source); err == nil {
+				if len(carried) == 0 && carried != nil {
+					if line := f.writeSession(s, f.live.mission.state); line != "" {
+						t.Fatal(line)
+					}
+				}
+				return s.party[0].WornItems[0]
+			}
+		}
+		t.Fatalf("no multiplayer map of %d takes the hero", len(maps))
+		return sim.ItemInstance{}
+	}
+	carried := sessionCarries{}
+	enter(carried)
+	if got := enter(carried); !got.CastsOnStruck() || got.Price != bow.Price {
+		t.Fatalf("the next map's bow is %+v, want %+v", got, bow)
+	}
+	if _, _, cast := enter(nil).CastSpell(); cast {
+		t.Fatal("the character file holds the poison")
+	}
+	if got := enter(nil); got.Code != bow.Code || got.Price != plain.Price {
+		t.Fatalf("the file's bow is %+v, want %+v", got, plain)
 	}
 }

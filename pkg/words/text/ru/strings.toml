@@ -345,6 +345,7 @@
 "item.duration_unit" = "сек"
 "item.rays" = "Лучи"
 "item.on_kill" = "Действует на убитого этим оружием"
+"item.on_struck" = "Отравляет раненого, без облака; урон приходит каждые полсекунды"
 "item.spell_of" = "с заклинанием"
 "tavern.sleep" = "Спать"
 # The shop's message line when the hero's book takes more than one page.
@@ -1686,6 +1687,7 @@
 "editor.script.limit.doll" = "Узлов смены куклы: %d. Их выполняет только расширенный скрипт."
 "editor.script.limit.heroclass" = "Узлов проверки класса главного героя: %d. Их выполняет только расширенный скрипт."
 "editor.script.limit.undress" = "Узлов раздевания отряда: %d. Их выполняет только расширенный скрипт."
+"editor.script.limit.struckcast" = "Оружию, которое отравляет без облака, нужна расширенная карта."
 "editor.script.limit.unitorder" = "Для приказа одному отряду нужен расширенный скрипт."
 "editor.script.limit.id" = "Ячейка триггера называет id узла не выше %d, а не %d."
 "editor.speaker.why.card" = "Сообщение %s: %s"
@@ -2175,6 +2177,7 @@
 "editor.cast.spell" = "Заклинание"
 "editor.cast.power" = "Сила (0..100)"
 "editor.cast.weapon.blow" = "при каждом попадании по юниту"
+"editor.cast.weapon.struck" = "яд на раненого, без облака"
 "editor.cast.weapon.kill" = "на убитого этим оружием; сила ничего не меняет"
 "editor.cast.weapon.foe" = "помогает тому, кого бьют"
 "editor.cast.weapon.wielder" = "отнимает здоровье у владельца"

@@ -638,6 +638,7 @@ func (w *InstallWords) Words() ui.Words {
 		out.ItemSpellOf = encode(book.Text("item.spell_of"))
 		out.ItemRays = encode(book.Text("item.rays"))
 		out.ItemOnKill = encode(book.Text("item.on_kill"))
+		out.ItemOnStruck = encode(book.Text("item.on_struck"))
 		out.TavernSleep = encode(book.Text("tavern.sleep"))
 		out.Received = encode(book.Text("item.received"))
 		out.ZoomNotice = encode(book.Text("map.zoom"))

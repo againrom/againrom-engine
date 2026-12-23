@@ -8,6 +8,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
+	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -74,11 +75,21 @@ func (s *mapInspectionEdits) itemSpellChoices(recipe int, rows []ui.InspectionCh
 	if !worn {
 		return rows
 	}
-	words := map[int64]string{}
+	words, alone := map[int64]string{}, map[int64]bool{}
 	for _, rule := range mapload.SpellRules(table) {
 		words[int64(rule.ID)] = weaponSpellWords[sim.WeaponSpellUseOf(rule)]
+		alone[int64(rule.ID)] = sim.SpellStrikesAlone(rule)
 	}
 	rows = slices.Clone(rows)
+	for i := len(rows) - 1; weapon && i >= 0; i-- {
+		if spell := rows[i].Value; alone[spell] {
+			// The same spell without its area, a row of its own.
+			row := rows[i]
+			row.Value = int64(shopstock.CastOnStruck(uint16(spell)))
+			words[row.Value] = "editor.cast.weapon.struck"
+			rows = slices.Insert(rows, i+1, row)
+		}
+	}
 	for i := range rows {
 		word := words[rows[i].Value]
 		if !weapon {

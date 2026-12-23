@@ -97,7 +97,8 @@ func SourceEquippedItem(item sim.ItemInstance, t *Table) sim.ItemInstance {
 		if effect.Kind != 41 {
 			continue
 		}
-		id := uint8(shopstock.OperandLow(effect.Operand))
+		spell, _ := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))
+		id := uint8(spell)
 		rules := SpellRules(t)
 		if id == 0 || int(id) > len(rules) || rules[id-1].ID != uint16(id) {
 			return item
