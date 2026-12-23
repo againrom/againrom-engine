@@ -79,7 +79,17 @@ func originalFileSources() []originalFileSource {
 			name:      "city provenance",
 			townHolds: func(in originalTownInputs) bool { return !in.hasCurrent },
 			townGroups: func(in originalTownInputs) ([]cityLiveGroup, error) {
-				return cityGroupsFromLoaded(in.party, in.session.originalCity.snapshot()), nil
+				loaded := in.session.originalCity.snapshot()
+				if loaded != nil && loaded.Unavailable == "" {
+					return cityGroupsFromLoaded(in.party, loaded), nil
+				}
+				// The file's Groups list their actors without that record
+				// (SAV-GRPLOAD-560). A file whose graph does not read keeps none.
+				graph, err := in.src.sf.ActorGraph()
+				if err != nil {
+					return nil, nil
+				}
+				return cityGroupsFromGraph(graph, in.party, in.chars), nil
 			},
 		},
 		{

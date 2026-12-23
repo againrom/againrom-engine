@@ -206,6 +206,9 @@ func prepareOriginalActorRegistry(m *alm.Map, graph sav.SavedActorGraph, party [
 	return registry, nil
 }
 
+// actorStateDead is the Unit action word +0x50 of a torn-down body.
+const actorStateDead = 0x10
+
 func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, table *mapload.Table, states ...*SnapshotSAVDocument) error {
 	if ms == nil || ms.World == nil || registry == nil {
 		return fmt.Errorf("original actor registry has no candidate")
@@ -369,10 +372,15 @@ func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, ta
 			e.Decay, e.Dwell = sim.DecayNone, 0
 		}
 		if a.Dying() && e.InLife(sim.LifeDecaying) {
-			if a.DyingTimer < 0 || e.MaxHP < 0 {
-				return fmt.Errorf("original dying actor %d: unsupported timer %d or maximum HP %d", a.ArchiveIndex, a.DyingTimer, e.MaxHP)
+			if e.MaxHP < 0 {
+				return fmt.Errorf("original dying actor %d: unsupported maximum HP %d", a.ArchiveIndex, e.MaxHP)
 			}
-			e.Decay, e.Dwell = sim.DecayFallen, uint16(a.DyingTimer)
+			// A countdown below zero is finished (UNIT-650).
+			e.Decay, e.Dwell = sim.DecayFallen, uint16(max(a.DyingTimer, 0))
+			// Action 0x10 marks a body past its teardown (UNIT-403).
+			if a.ActorState == actorStateDead && sim.LifeBones.Holds(int64(a.HP), 0, false) {
+				e.CorpseDecayed = true
+			}
 		}
 		// Current continuation supplies the final lifecycle after the detached
 		// wire field/stock import. No death transition or gameplay runs here.

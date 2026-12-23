@@ -53,10 +53,7 @@ func TestOriginalPools1094ValidatesWholeBatchBeforeMutation(t *testing.T) {
 	for _, bad := range []OriginalActorPools{
 		{ID: 2, HP: 0, MaxHP: 10},
 		{ID: 2, HP: -1, MaxHP: 10},
-		{ID: 2, HP: 11, MaxHP: 10},
-		{ID: 2, HP: 1, MaxHP: 0},
 		{ID: 2, HP: 1, MaxHP: 10, Mana: -1, MaxMana: 10},
-		{ID: 2, HP: 1, MaxHP: 10, Mana: 11, MaxMana: 10},
 		{ID: 99, HP: 1, MaxHP: 10},
 		good,
 	} {

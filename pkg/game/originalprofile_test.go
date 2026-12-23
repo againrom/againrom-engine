@@ -176,7 +176,7 @@ func TestOriginalProfile1107BothAppDoorsNewRegenAndNativeContinuation(t *testing
 }
 
 func TestOriginalProfile1107LateRefusalLeavesActiveSession(t *testing.T) {
-	for _, kind := range []string{"ambiguous source", "bad active", "bad elemental", "zero mana period", "full mana zero period"} {
+	for _, kind := range []string{"ambiguous source", "bad active", "bad elemental"} {
 		t.Run(kind, func(t *testing.T) {
 			f := poolFixtureFront(t, 91, 92)
 			app := f.App("refuse")
@@ -198,11 +198,6 @@ func TestOriginalProfile1107LateRefusalLeavesActiveSession(t *testing.T) {
 				b.profile.attack[16] = 6
 			case "bad elemental":
 				b.profile.attack[21] = 6
-			case "zero mana period":
-				b.profile.periods[1] = 0
-			case "full mana zero period":
-				b.profile.periods[1] = 0
-				b.mana = b.maxMana
 			}
 			payload := poolFixtureSave(a, b)
 			// A refused LOAD returns no mission and no report.

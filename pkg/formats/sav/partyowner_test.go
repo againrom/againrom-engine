@@ -1,7 +1,6 @@
 package sav
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -84,8 +83,8 @@ func TestPartyWalkOwnsADeadMemberWhoseReferenceNamesNoPlayer(t *testing.T) {
 
 // A dead character whose effective owner is another Player is not this
 // Player's: a later Player's Group holds it too, and that Player's LOAD
-// stamps it last. The walk stops rather than read it as this Player's.
-func TestPartyWalkRefusesADeadMemberAnotherPlayerOwns(t *testing.T) {
+// stamps it last. The walk leaves it out and keeps the other members.
+func TestPartyWalkLeavesOutADeadMemberAnotherPlayerOwns(t *testing.T) {
 	const other = 0xa2a2a2a2
 	chars, _, err := walkOpen(t, partyOwnerFixture(other)).PartyWalk()
 	if err != nil {
@@ -100,8 +99,13 @@ func TestPartyWalkRefusesADeadMemberAnotherPlayerOwns(t *testing.T) {
 	if merc == 0 {
 		t.Fatal("the walk did not reach the dead merc")
 	}
-	_, _, err = walkOpen(t, partyOwnerFixture(other, otherPlayer(other, merc))).PartyWalk()
-	if err == nil || !strings.Contains(err.Error(), "another Player") {
-		t.Fatalf("PartyWalk err %v, want a refusal naming another Player", err)
+	rest, _, err := walkOpen(t, partyOwnerFixture(other, otherPlayer(other, merc))).PartyWalk()
+	if err != nil || len(rest) != len(chars)-1 {
+		t.Fatalf("PartyWalk %d members, err %v, want %d", len(rest), err, len(chars)-1)
+	}
+	for _, c := range rest {
+		if c.RuntimeID == 111 {
+			t.Fatal("another Player's actor stayed in the party")
+		}
 	}
 }

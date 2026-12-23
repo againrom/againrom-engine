@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"encoding/binary"
 	"slices"
 
@@ -160,6 +161,28 @@ func (t *Town) settleCityGroups(party []mapload.PartyMember) {
 		return
 	}
 	t.cityGroups, _ = reconcileCityGroups(t.cityGroups, party)
+}
+
+// orderHires moves the hired men of party, in type order, behind everyone else,
+// and their groups behind the other groups.
+func (t *Town) orderHires(party []mapload.PartyMember) {
+	typeOf := make(map[string]int, len(party))
+	for _, p := range party {
+		if p.Membership().Is(mapload.TavernMember) {
+			typeOf[p.ID] = int(p.TavernType())
+		}
+	}
+	rank := func(g cityLiveGroup) int {
+		for _, id := range g.Members {
+			if typ, ok := typeOf[id]; ok {
+				return typ
+			}
+		}
+		return 0
+	}
+	slices.SortStableFunc(party, func(a, b mapload.PartyMember) int { return cmp.Compare(typeOf[a.ID], typeOf[b.ID]) })
+	slices.SortStableFunc(t.cityGroups, func(a, b cityLiveGroup) int { return cmp.Compare(rank(a), rank(b)) })
+	t.settleCityGroups(party)
 }
 
 // pruneCityGroupsForSave removes from groups a LOAD read each group left with

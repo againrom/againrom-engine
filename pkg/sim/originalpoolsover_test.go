@@ -5,14 +5,16 @@ import (
 	"testing"
 )
 
-func TestSecondGamePartialImportKeepsHealthAboveMaximum(t *testing.T) {
-	w := guardRouteWorld(t, true, 0)
-	if err := w.ImportOriginalActorPools([]OriginalActorPools{{ID: guardRouteFoe, HP: 300, MaxHP: 132}}); err != nil {
-		t.Fatal(err)
-	}
-	e := &w.entities[indexOfEntity(w.entities, guardRouteFoe)]
-	if e.HP != 300 || e.MaxHP != 132 {
-		t.Fatalf("pools %d/%d, want 300/132", e.HP, e.MaxHP)
+func TestPartialImportKeepsPoolsAboveMaximum(t *testing.T) {
+	for _, second := range []bool{false, true} {
+		w := guardRouteWorld(t, second, 0)
+		if err := w.ImportOriginalActorPools([]OriginalActorPools{{ID: guardRouteFoe, HP: 300, MaxHP: 132, Mana: 65535, MaxMana: 101}}); err != nil {
+			t.Fatal(err)
+		}
+		e := &w.entities[indexOfEntity(w.entities, guardRouteFoe)]
+		if e.HP != 300 || e.MaxHP != 132 || e.Mana != 65535 || e.MaxMana != 101 {
+			t.Fatalf("pools %d/%d mana %d/%d", e.HP, e.MaxHP, e.Mana, e.MaxMana)
+		}
 	}
 }
 
@@ -22,9 +24,7 @@ func TestPartialImportStillRefusesOtherImpossiblePools(t *testing.T) {
 		second bool
 		pool   OriginalActorPools
 	}{
-		{"first game health above maximum", false, OriginalActorPools{ID: guardRouteFoe, HP: 300, MaxHP: 132}},
-		{"second game mana above maximum", true, OriginalActorPools{ID: guardRouteFoe, HP: 7, MaxHP: 31, Mana: 65535, MaxMana: 101}},
-		{"second game negative mana", true, OriginalActorPools{ID: guardRouteFoe, HP: 7, MaxHP: 31, Mana: -1, MaxMana: 101}},
+		{"negative mana", true, OriginalActorPools{ID: guardRouteFoe, HP: 7, MaxHP: 31, Mana: -1, MaxMana: 101}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := guardRouteWorld(t, tc.second, 0)

@@ -190,6 +190,7 @@ func (t *townScreen) toggleMercenary(typ int) (string, bool) {
 		return "the squad cannot be hired", false
 	}
 	tw.settleCityGroups(t.sess.Carried)
+	t.hiresPending = true
 	t.composeShopFaces()
 	return "", true
 }

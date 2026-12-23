@@ -31,6 +31,15 @@ modder or developer can notice gets no entry.
 - [BASE] The frame rate readout stays on and keeps its last rate into the next mission.
 - [BASE] Where the overhead bars of a crowd overlap, they lie in the order of the original.
 - [BASE] A new profile starts music, effects and speech quieter, at the volume of the original. Saved volumes stay.
+- [BASE] In a mission a character's to-hit and damage now follow the original's running totals: each thing put on adds to them and each thing taken off subtracts. After changing a bow or staff for another weapon a small rest can remain, as in the original.
+- [ROM1] A hired catapult or ballista loaded from a mission save of the original comes back where it stood and with its saved health; before, it came back whole at the start.
+- [ROM1] After you leave the inn the hired squads stand in the party in the order of their types, as in the original; before, in the order you pressed.
+- [BASE] A save of the original in which someone has more health or mana than his maximum now loads; before, it could be refused.
+- [BASE] After loading a save of the original, a unit under several spells keeps those the game knows even when one of them is unknown to it; before, it lost all of them.
+- [BASE] A save of the original made while someone was dying with a countdown already below zero now loads; before, it was refused.
+- [BASE] After loading a save, a body of a creature with no picture of bones now shows its standing picture; before, nothing was drawn.
+- [BASE] A body an original save lists as finished at health -10 is no longer loaded as still falling, so it cannot drop its things a second time.
+- [BASE] A save of the original in which a dead companion or mercenary also belongs to another player now loads your party without him; before, it could give you a fresh party.
 
 ### For map makers and modders
 

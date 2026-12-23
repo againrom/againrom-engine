@@ -119,7 +119,8 @@ func ResolveItemLoadout(items [sim.EquipSlots]sim.ItemInstance, fallback *data.W
 	if t != nil && t.Shapes != nil && t.Materials != nil {
 		mod = data.FoldWear(equipmentFromSlots(itemEquipmentCodes(items)), t.Shapes, t.Materials, t.Shields, t.Armors)
 	}
-	return data.Loadout{Weapon: weapon, Mod: mod, Rules: t.rules()}, items[0].Empty() || weapon != nil
+	return data.Loadout{Weapon: weapon, WeaponOffBody: items[0].Empty() && weapon != nil, Mod: mod, Rules: t.rules()},
+		items[0].Empty() || weapon != nil
 }
 
 // DIV-437

@@ -75,9 +75,6 @@ func applyOriginalActorProfiles(ms *Mission, source []sav.ActorCurrent, report *
 				basis = &current
 			}
 		}
-		if (basis == nil || *basis == sim.ProfileOriginalCurrent) && p.ManaPeriod == 0 && p.MaxMana != 0 {
-			return fmt.Errorf("original current profile: MapUnitID %d has nonzero mana maximum with zero regeneration divisor", p.MapUnitID)
-		}
 		secondary := sim.SecondaryDamage{Base: p.ElementalBase, Spread: p.ElementalSpread}
 		if secondary.Base != 0 || secondary.Spread != 0 {
 			if p.ElementalKind < 1 || p.ElementalKind > 5 {

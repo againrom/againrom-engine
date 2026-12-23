@@ -134,6 +134,7 @@ func (t *townScreen) leaveTavernInterior() {
 	}
 	t.roomView("tavern").scene().SetActive(false, t.inTavernInterior())
 	if !t.inTavernInterior() {
+		t.commitHires()
 		if t.composed != nil {
 			t.composed.seatFrames = nil
 		}
@@ -141,6 +142,20 @@ func (t *townScreen) leaveTavernInterior() {
 			t.destroyRoomAudio()
 		}
 	}
+}
+
+// commitHires puts the squads in the original's order once the party has left
+// the inn: it sends all hired types in one command, which makes a Group and the
+// men of each type in type order, after everyone else (MERC-HIRE-003,
+// PARTY-040).
+func (t *townScreen) commitHires() {
+	if !t.hiresPending || t.sess == nil || t.sess.Town == nil {
+		return
+	}
+	t.hiresPending = false
+	t.sess.Town.orderHires(t.sess.Carried)
+	t.clampTownMember()
+	t.composeShopFaces()
 }
 
 // TavernInteriorActive pauses the inn's pictures while the room is not the

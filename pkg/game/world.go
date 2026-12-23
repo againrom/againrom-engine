@@ -5594,6 +5594,14 @@ func (mw *mapWorld) virtualDeadDraws() []ui.MapEntity {
 		d := c.Corpse
 		frames := d.TierFrames(mw.tiers[r.ID])
 		frame, mirror, ok := terrain.SelectBoneFrame(d.Anim, len(frames), oct, int(r.Current.Stage))
+		if !ok && d.Anim.BoneSlot <= 0 {
+			// A class with no bone phases draws its standing frame (UNIT-500).
+			d, frames = c, c.TierFrames(mw.tiers[r.ID])
+			if len(frames) > 0 {
+				frame, mirror = terrain.SelectUnitFrame(d.Anim, len(frames), false, oct, 0, 0)
+				ok = frame >= 0 && frame < len(frames)
+			}
+		}
 		if !ok {
 			continue
 		}

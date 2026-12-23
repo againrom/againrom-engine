@@ -659,7 +659,7 @@ func TestOriginalPools1094BoundariesAndExactUniqueJoin(t *testing.T) {
 }
 
 func TestOriginalPools1094RefusedAppLoadRetainsOldSession(t *testing.T) {
-	for _, kind := range []string{"health above maximum", "mana above maximum", "zero maximum", "target collision", "truncated actor"} {
+	for _, kind := range []string{"target collision", "truncated actor"} {
 		t.Run(kind, func(t *testing.T) {
 			f := currentPoolFixtureFront(t, 91, 92)
 			if kind == "target collision" {
@@ -672,14 +672,6 @@ func TestOriginalPools1094RefusedAppLoadRetainsOldSession(t *testing.T) {
 			f.Offered, f.Carried = 10, mapload.CloneParty(f.liveParty)
 			a := &poolFixtureActor{mapID: 91, cell: 0x0605, hp: 7, maxHP: 31, mana: 5, maxMana: 23}
 			b := &poolFixtureActor{mapID: 92, cell: 0x0606, hp: 9, maxHP: 41, mana: 6, maxMana: 29}
-			switch kind {
-			case "health above maximum":
-				b.hp = 42
-			case "mana above maximum":
-				b.mana = 30
-			case "zero maximum":
-				b.maxHP = 0
-			}
 			payload := poolFixtureSave(a, b)
 			if kind == "truncated actor" {
 				body := poolFixtureBody([]*poolFixturePlayer{{}, {groups: [][]*poolFixtureActor{{a, b}}}}, nil)

@@ -488,6 +488,9 @@ func restoredMember(c sav.Character, bodies data.BodyList, t *mapload.Table,
 		if member, ok := siegeHireMember(t.Units, typ); ok {
 			r.Statistics++
 			r.Definitions++
+			// The record's cell and health words are the engine's own
+			// (SAV-UNITFLD-049).
+			member.Saved = restoredSaved(c, r)
 			return member
 		}
 	}

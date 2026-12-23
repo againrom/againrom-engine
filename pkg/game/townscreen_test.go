@@ -55,6 +55,7 @@ func nonZeroTownScreen() *townScreen {
 	ts.refusedDeal, ts.held = true, true
 	ts.worldTask = &image.Point{X: 30, Y: 40}
 	ts.detachedHolder = true
+	ts.hiresPending = true
 	ts.adapter = chapterTownCampaign{ts}
 	ts.defaults = ROM1TownDescription()
 	ts.composed = newTownSceneState(nil)

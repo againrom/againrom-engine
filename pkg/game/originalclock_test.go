@@ -85,7 +85,7 @@ func TestOriginalClockBothDoorsAndLateFailure(t *testing.T) {
 			t.Fatal(err)
 		}
 		badProfile := literalProfile1107()
-		badProfile.periods[1] = 0
+		badProfile.attack[21] = 6
 		bad := clockFixture1112(12, 7, &poolFixtureActor{mapID: 91, cell: 0x0605, hp: 10, maxHP: 100, mana: 10, maxMana: 100, profile: badProfile})
 		opener, _, err := f.RestoreOriginal(bad)
 		if err == nil {

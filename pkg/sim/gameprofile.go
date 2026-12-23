@@ -204,8 +204,7 @@ type gameProfile struct {
 	keepsCastRetain bool
 	// residueOverBookCasts: a SAVE holds the order residue of an actor with
 	// a current book cast too.
-	residueOverBookCasts    bool
-	keepsHealthAboveMaximum bool
+	residueOverBookCasts bool
 	// cellTail: how instant 25 encodes its six tail bytes (cellTailEncoders).
 	cellTail cellTailRule
 	// cellEvent: the cell move event (cellMoveEvent) moves the unit whose
@@ -389,7 +388,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				decay:                      decayLadder{finishedHP: controlSpiritCorpseHP},
 				keepsCastRetain:            false,
 				residueOverBookCasts:       false,
-				keepsHealthAboveMaximum:    false,
 				cellTail:                   cellTailLegacy,
 				cellEvent:                  cellEventRelocating,
 				cellMoveAir:                false,
@@ -476,7 +474,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				decay:                      decayLadder{heroFloor: true},
 				keepsCastRetain:            true,
 				residueOverBookCasts:       true,
-				keepsHealthAboveMaximum:    true,
 				cellTail:                   cellTailTargeted,
 				cellEvent:                  cellEventRelocating,
 				cellMoveAir:                true,

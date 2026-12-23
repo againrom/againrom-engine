@@ -82,8 +82,6 @@ func attachOriginalActorEffects(ms *Mission, state *SnapshotSAVDocument) error {
 			continue
 		}
 		seen := map[uint16]bool{}
-		start := len(effects)
-		unsupported := false
 		for _, index := range refs {
 			if index == 0 || int(index) > len(state.Document.Objects) {
 				return fmt.Errorf("actor %d has invalid Effect reference", actor.EntityID)
@@ -91,7 +89,6 @@ func attachOriginalActorEffects(ms *Mission, state *SnapshotSAVDocument) error {
 			value, err := savedEffectRecord(&state.Document.Objects[index-1])
 			if err != nil {
 				metadata.Unavailable = fmt.Sprintf("actor %d Effect%d: %v", actor.EntityID, index, err)
-				unsupported = true
 				continue
 			}
 			effect, err := originalActorEffect(value, actor.EntityID)
@@ -100,18 +97,11 @@ func attachOriginalActorEffects(ms *Mission, state *SnapshotSAVDocument) error {
 			}
 			if err != nil || incoming[index] != 1 || seen[effect.Spell] {
 				metadata.Unavailable = fmt.Sprintf("actor %d Effect%d requires shared/unsupported attachment lifecycle: %v", actor.EntityID, index, err)
-				unsupported = true
 				continue
 			}
 			seen[effect.Spell] = true
 			effects = append(effects, effect)
 			metadata.Rows = append(metadata.Rows, SnapshotSAVActorEffect{Entity: actor.EntityID, Spell: effect.Spell, ObjectIndex: index})
-		}
-		// An unsupported sibling can affect the same actor's expiry law. Keep
-		// its complete source graph explicit, without partially arming that actor.
-		if unsupported {
-			effects = effects[:start]
-			metadata.Rows = metadata.Rows[:start]
 		}
 	}
 	if err := ms.World.ImportOriginalAttachedEffects(effects); err != nil {

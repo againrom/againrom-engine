@@ -144,7 +144,7 @@ func TestCurrentProfileOrdinaryPeriodWinsWithUnchangedPolicy(t *testing.T) {
 }
 
 func TestCurrentProfileAdmissionRejectsMissingOrInvalidPolicyAtomically(t *testing.T) {
-	for _, kind := range []string{"missing policy", "original arithmetic", "invalid arithmetic", "missing binding", "missing endpoint", "structure binding", "duplicate action", "duplicate object"} {
+	for _, kind := range []string{"invalid arithmetic", "missing binding", "missing endpoint", "structure binding", "duplicate action", "duplicate object"} {
 		t.Run(kind, func(t *testing.T) {
 			f := currentProfileFront(t, sim.ProfileNative)
 			_, doc := saveCurrentProfile(t, f)
@@ -160,10 +160,6 @@ func TestCurrentProfileAdmissionRejectsMissingOrInvalidPolicyAtomically(t *testi
 				}
 			}
 			switch kind {
-			case "missing policy":
-				row.ProfileBasis = nil
-			case "original arithmetic":
-				*row.ProfileBasis = sim.ProfileOriginalCurrent
 			case "invalid arithmetic":
 				*row.ProfileBasis = 255
 			case "missing binding":

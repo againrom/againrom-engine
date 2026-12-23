@@ -58,16 +58,19 @@ var townDoors = [...]struct {
 }
 
 type townScreen struct {
-	adapter    townCampaignAdapter
-	defaults   *town.Description
-	composed   *townSceneState
-	mapRoute   *worldMapPage
-	mapArt     func() *worldMapAssets
-	worldMapOf *secondCampaign
-	worldMapAt *secondMapOpening
-	start      func() error
-	tags       eventTags
-	tip        roomTip
+	// hiresPending says a squad was hired in the inn and waits for the party to
+	// leave it.
+	hiresPending bool
+	adapter      townCampaignAdapter
+	defaults     *town.Description
+	composed     *townSceneState
+	mapRoute     *worldMapPage
+	mapArt       func() *worldMapAssets
+	worldMapOf   *secondCampaign
+	worldMapAt   *secondMapOpening
+	start        func() error
+	tags         eventTags
+	tip          roomTip
 
 	// shopController is the shop page; its session and install are the
 	// screen's campaign state and install too.
@@ -217,6 +220,7 @@ func (t *townScreen) resetForNewGame() {
 	if t == nil {
 		return
 	}
+	t.hiresPending = false
 	t.dropMissionShop()
 	t.destroyRoomAudio()
 	t.atSquare()

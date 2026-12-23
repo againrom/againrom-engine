@@ -74,9 +74,8 @@ func TestOriginalProfile1107ZeroManaFaultPolicyAndNativeRetirement(t *testing.T)
 	if err := w.ImportOriginalActorProfiles([]OriginalActorProfile{{ID: 1}}); err != nil {
 		t.Fatal(err)
 	}
-	before := w.Hash()
-	if err := w.ImportOriginalActorPools([]OriginalActorPools{{ID: 1, HP: 20, MaxHP: 100, Mana: 100, MaxMana: 100}}); err == nil || w.Hash() != before {
-		t.Fatal("full mana admitted with future zero divisor", err)
+	if err := w.ImportOriginalActorPools([]OriginalActorPools{{ID: 1, HP: 20, MaxHP: 100, Mana: 100, MaxMana: 100}}); err != nil {
+		t.Fatal("a mana maximum with a zero period was refused", err)
 	}
 	if err := w.ImportOriginalActorPools([]OriginalActorPools{{ID: 1, HP: 20, MaxHP: 100}}); err != nil {
 		t.Fatal("saved max0 was checked against fresh max100", err)
@@ -87,16 +86,15 @@ func TestOriginalProfile1107ZeroManaFaultPolicyAndNativeRetirement(t *testing.T)
 	if err := w.ImportOriginalActorPools([]OriginalActorPools{{ID: 1, HP: 20, MaxHP: 100, Mana: 100, MaxMana: 100}}); err != nil {
 		t.Fatal(err)
 	}
-	invalid := mustMarshal(t, w)
-	// Entity+139 is the existing mana period dword; form73's provenance
-	// remains source-current. This faulting native candidate must not load.
+	zero := mustMarshal(t, w)
+	// Entity+139 is the existing mana period dword; a zero there loads.
 	start := 34 + 3*8*8
 	for j := 0; j < 4; j++ {
-		invalid[start+139+j] = 0
+		zero[start+139+j] = 0
 	}
-	var rejected World
-	if err := rejected.UnmarshalBinary(invalid); err == nil {
-		t.Fatal("native zero-divisor input admitted")
+	var admitted World
+	if err := admitted.UnmarshalBinary(zero); err != nil {
+		t.Fatal("native zero period refused", err)
 	}
 	// Retirement changes authority, not a claim to original re-derivation.
 	if !w.SetCombat(1, CombatBlock{Reach: 1, AttackCharge: 1}) {

@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 
 	"againrom/pkg/data"
@@ -12,7 +11,6 @@ import (
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
-	"againrom/pkg/ui"
 )
 
 func TestOriginalHoldings1108RearmPreservesSecondPairThenBooksAndPools(t *testing.T) {
@@ -159,90 +157,5 @@ func TestOriginalHoldings1108BooksBothDoorsNewCastAndNativeContinuation(t *testi
 				t.Fatal("new cast/transfer did not survive native continuation")
 			}
 		})
-	}
-}
-
-func TestOriginalHoldings1108LatePoolRefusalKeepsStockBookAndLiveSession(t *testing.T) {
-	f := withCurrentMenuDefinitions(t, nonPartyBookFront1105(t), 5)
-	app := f.App("1108-composed-refusal")
-	if err := app.OpenMission(f.MissionOpener(10)); err != nil {
-		t.Fatal(err)
-	}
-	a := actorBookFixture(91, &poolFixtureSpell{id: 1, rangeByte: 7, cost: 3})
-	b := actorBookFixture(92, &poolFixtureSpell{id: 1, rangeByte: 9, cost: 4})
-	a.holdings = &holdingFixture{items: []*holdingFixtureItem{{class: "Item", code: 0x0e06, count: 3, kind: 3, price: -50}}}
-	b.holdings = &holdingFixture{}
-	a.profile, b.profile = literalProfile1107(), literalProfile1107()
-	// Prove the same holdings/books reach a complete handoff before changing
-	// only the later pool word. No parser error substitutes for staging rollback.
-	ms, report, err := loadOriginalMission(f, poolFixtureSave(a, b))
-	if err != nil || ms == nil || report.Stocked != 2 || report.Books.Restored != 2 || report.ProfilesRestored != 2 || report.PoolsRestored != 2 {
-		t.Fatalf("valid control: %+v %v", report, err)
-	}
-	assertCurrent1107(t, poolEntity(t, ms.World, 91))
-	assertCurrent1107(t, poolEntity(t, ms.World, 92))
-	b.mana = b.maxMana + 1
-	payload := poolFixtureSave(a, b)
-	// A refused LOAD returns no mission and no report; the pool word refuses it.
-	ms, _, err = loadOriginalMission(f, payload)
-	if err == nil || ms != nil || !strings.Contains(err.Error(), "pools") {
-		t.Fatalf("late pool refusal: %v", err)
-	}
-	f.Offered = 77
-	before, _, err := f.Snapshot(true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	oldLive, oldTown, oldHash := f.live, f.Town, f.live.world.Hash()
-	if _, _, err := f.RestoreOriginal(payload); err == nil || !strings.Contains(err.Error(), "pools") {
-		t.Fatal("FrontEnd accepted invalid late pool", err)
-	}
-	originals := t.TempDir()
-	if err := os.WriteFile(filepath.Join(originals, "game9999.sav"), payload, 0600); err != nil {
-		t.Fatal(err)
-	}
-	store := SaveStore{Dir: t.TempDir()}
-	save, list, load := f.SaveSeams(store, OriginalStore{Dir: originals}, nil)
-	app.SetSaveSeams(save, list, load)
-	if err := headlessOpenLoad(app); err != nil {
-		t.Fatal(err)
-	}
-	rows := list()
-	if len(rows) != 1 {
-		t.Fatalf("LOAD rows: %+v", rows)
-	}
-	if err := app.HeadlessActivate(rows[0].Label); err != nil {
-		t.Fatal(err)
-	}
-	after, _, err := f.Snapshot(true)
-	if err != nil || app.Screen() != ui.ScreenLoad || !strings.Contains(app.HeadlessMessage(), "pools") ||
-		f.live != oldLive || f.Town != oldTown || f.live.world.Hash() != oldHash || f.Offered != 77 || !reflect.DeepEqual(before, after) {
-		t.Fatal("late pool refusal changed old stock/book/session", err)
-	}
-	name, err := save(true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := store.Read(name)
-	if err != nil {
-		t.Fatal(err)
-	}
-	fresh := withCurrentMenuDefinitions(t, nonPartyBookFront1105(t), 5)
-	open, town, err := fresh.RestoreOriginal(raw)
-	if err != nil || town {
-		t.Fatal("post-refusal current SAV LOAD", town, err)
-	}
-	if err := fresh.App("post-refusal current SAV").OpenMission(open); err != nil {
-		t.Fatal(err)
-	}
-	if fresh.live.world.Hash() != oldHash || fresh.Offered != f.Offered {
-		t.Fatal("post-refusal SAVE changed the previous game")
-	}
-	for range 20 {
-		f.live.tick()
-		fresh.live.tick()
-		if f.live.world.Hash() != fresh.live.world.Hash() {
-			t.Fatal("post-refusal continuation changed")
-		}
 	}
 }

@@ -38,11 +38,6 @@ func (w *World) ImportOriginalActorPools(pools []OriginalActorPools, current ...
 		if !e.Alive() && !originalDyingEntity(e) && !e.HealthOnly() {
 			return fmt.Errorf("original actor pools: entity %d is not living or dying", pool.ID)
 		}
-		// Profiles precede these final pool writes. Validate against the saved
-		// maximum, never a fresh template maximum that this batch replaces.
-		if e.CurrentProfileBasis == ProfileOriginalCurrent && int16(e.ManaRegenPeriod) == 0 && pool.MaxMana != 0 {
-			return fmt.Errorf("original actor pools: entity %d has nonzero mana maximum with zero regeneration divisor", pool.ID)
-		}
 		if currentIDs[pool.ID] {
 			// Explicit current nodes receive wire words here. Anchored width
 			// residues restore signed/wide values in the continuation transaction.
@@ -55,8 +50,8 @@ func (w *World) ImportOriginalActorPools(pools []OriginalActorPools, current ...
 			if originalDyingEntity(e) {
 				validHP = LifeDecaying.Holds(int64(pool.HP), 0, false) && pool.MaxHP >= 0
 			}
-			overHealed := pool.MaxHP < pool.HP && !w.game.keepsHealthAboveMaximum
-			if !validHP || overHealed || pool.Mana < 0 || pool.MaxMana < pool.Mana {
+			// A current word above its maximum loads as saved (SAV-UNITFLD-049).
+			if !validHP || pool.Mana < 0 || pool.MaxMana < 0 {
 				return fmt.Errorf("original actor pools: entity %d has unsupported pools HP %d/%d mana %d/%d",
 					pool.ID, pool.HP, pool.MaxHP, pool.Mana, pool.MaxMana)
 			}

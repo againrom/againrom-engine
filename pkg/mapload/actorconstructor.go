@@ -104,6 +104,11 @@ func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, 
 		}
 	} else if member.UnitMember() && member.Membership().Is(CampaignMember) {
 		row = int(member.DefinitionRow)
+	} else if member.UnitMember() && member.Membership().Is(TavernMember) {
+		// A hired siege engine is a fresh Unit on its Units row (SAV-1135).
+		if r := Resolve(alm.Unit{ClassID: int16(member.Class), ClassSubID: uint16(member.FigureFace)}, t); r.Index > 0 && r.Index <= maxTokenRow {
+			row = r.Index
+		}
 	} else if member.ID == "" {
 		// A creature neither placed nor in the party was raised by Control
 		// Spirit (MAGIC-SING-019) or has lost its placement. SAV names its
@@ -152,6 +157,10 @@ func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, 
 	e.SourceBinding = sim.SourceBinding{Class: class, Identity: key, RuntimeID: runtime, TokenRow: uint16(row), TypeID: uint16(e.TypeID), Face: face}
 	if member.Membership().Is(CampaignMember) {
 		e.SourceBinding.DisplayBacking = uint32(member.CampaignHireID())
+	}
+	// A siege Unit stores its hire type too (SAV-1137).
+	if !e.Humanoid && member.UnitMember() && member.Membership().Is(TavernMember) {
+		e.SourceBinding.DisplayBacking = uint32(member.TavernType())
 	}
 	if e.Humanoid {
 		if !member.Membership().Is(CampaignMember) {

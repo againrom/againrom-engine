@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"testing"
 
 	"againrom/pkg/data"
@@ -277,6 +276,20 @@ func assertCurrentSignedPoolBoundary(t *testing.T, live *FrontEnd, raw []byte, i
 				}
 				return
 			}
+			if kind == "legacy word" {
+				cold := currentPoolFixtureFront(t, 91, 92)
+				open, town, err := cold.RestoreOriginal(changed)
+				if err == nil && !town {
+					err = cold.App("mana above its maximum").OpenMission(open)
+				}
+				if err != nil || town {
+					t.Fatal("mana above its maximum refused", err)
+				}
+				if got := poolEntity(t, cold.live.world, 91); got.Mana != 65535 || got.MaxMana != 101 {
+					t.Fatal("saved mana words changed", got.Mana, got.MaxMana)
+				}
+				return
+			}
 			prior := live.live
 			hash := prior.world.Hash()
 			before, _, err := live.Snapshot(true)
@@ -290,9 +303,6 @@ func assertCurrentSignedPoolBoundary(t *testing.T, live *FrontEnd, raw []byte, i
 			after, _, err := live.Snapshot(true)
 			if loadErr == nil || err != nil || prior != live.live || hash != live.live.world.Hash() || !reflect.DeepEqual(before, after) {
 				t.Fatal("invalid signed-pool input changed the live session", loadErr, err)
-			}
-			if kind == "legacy word" && !strings.Contains(loadErr.Error(), "unsupported pools") {
-				t.Fatal("legacy word failed before its pool boundary", loadErr)
 			}
 			t.Log("atomic refusal:", loadErr)
 		})

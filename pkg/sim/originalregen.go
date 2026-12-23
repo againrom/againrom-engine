@@ -43,9 +43,8 @@ func regenerateCurrentPart(cur *int32, maximum, period int32, rest *uint8, facto
 	if c >= m {
 		return
 	}
-	// LOAD and native decode refuse a source-current zero mana divisor with a
-	// nonzero maximum. Health zero is gated by the caller. Keep the low-level
-	// helper total for invalid hand-built state; this is not ROM1 fault handling.
+	// A zero period skips the pool; the original faults on a mana deficit
+	// (SAV-REGENFAULT-530). Health zero is gated by the caller.
 	if p == 0 {
 		return
 	}

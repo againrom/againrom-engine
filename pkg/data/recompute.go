@@ -143,7 +143,10 @@ type EquipMod struct {
 type Loadout struct {
 	StoredExperience *uint32
 	Weapon           *Weapon
-	Mod              EquipMod
+	// WeaponOffBody says Weapon comes from the member's record and no worn
+	// item holds it.
+	WeaponOffBody bool
+	Mod           EquipMod
 
 	// RotationSpeed is the definition-row base term. See the type doc above.
 	RotationSpeed int32
@@ -153,9 +156,25 @@ type Loadout struct {
 	KeptSecondaryDamage SecondaryDamage
 	KeepSecondaryDamage bool
 
+	// Words are the actor's held modifier words for to-hit and the damage
+	// pair. A held word takes the place of the worn items' sum.
+	Words *AttackWords
+
 	// Rules bound a restored skill level and give each level's experience. The
 	// zero value is the original game's.
 	Rules rules.Rules
+}
+
+// AttackWords are the modifier words a Human's to-hit and damage come from.
+// An equip adds an item's words and a removal subtracts them, so they can
+// differ from the sum of what he wears now (HERO-DAMAGE-022,
+// SAV-HUMEQUIP-447, UNIT-230). Base is the Loadout's Mod when the words were
+// taken: what is added to Mod afterwards is added to the words.
+type AttackWords struct {
+	ToHit                              int32
+	DamageBase, DamageSpread           int32
+	HasToHit, HasDamage, HasDamageSpan bool
+	Base                               EquipMod
 }
 
 // Derived is everything Recompute produces from a Hero, a Profile and a
@@ -353,6 +372,17 @@ func (h Hero) recompute(p Profile, l Loadout, live *[SkillSlots]int32) Derived {
 			ToHit: mod.ToHit + combat.ToHit, DamageBase: mod.DamageBase + combat.DamageBase, DamageSpread: mod.DamageSpread + combat.DamageSpread,
 			Defence: mod.Defence + combat.Defence, Absorption: mod.Absorption + combat.Absorption,
 			Protection: mod.Protection, Resistance: mod.Resistance}}
+	if w := l.Words; w != nil {
+		if w.HasToHit {
+			in.Terms.ToHit = w.ToHit + mod.ToHit - w.Base.ToHit
+		}
+		if w.HasDamage {
+			in.Terms.DamageBase = w.DamageBase + mod.DamageBase - w.Base.DamageBase
+		}
+		if w.HasDamageSpan {
+			in.Terms.DamageSpread = w.DamageSpread + mod.DamageSpread - w.Base.DamageSpread
+		}
+	}
 	// A native stat already holds its bonus, at most 100, as an effect writes
 	// it; the bonus raises the cap by the same amount (HERO-CAP-015).
 	in.StatClamp = l.Rules.StatClamp()

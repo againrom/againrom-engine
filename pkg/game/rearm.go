@@ -178,9 +178,7 @@ func (mw *mapWorld) deriveSheet(c *characterDerive, e sim.Entity, member mapload
 	if e.Humanoid {
 		d.RotationSpeed = mapload.HumanTurnRate(d.Speed)
 	}
-	// DIV-675: native modifier producers remain incomplete. Keep the
-	// observed pair; do not manufacture a new one from item arithmetic.
-	d.Combat.SecondBase, d.Combat.SecondSpread = e.SecondBase, e.SecondSpread
+	d.Combat.SecondBase, d.Combat.SecondSpread = mapload.SecondPair(e)
 	spellID, _ := mapload.SpellIDByToken(c.table, d.Combat.SpellName)
 	if e.WeaponSpellSource == sim.WeaponSpellInnate || e.WeaponSpellSource == sim.WeaponSpellLegacy {
 		spellID = e.WeaponSpell

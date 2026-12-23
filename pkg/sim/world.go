@@ -1321,9 +1321,6 @@ func regenFault(e Entity) error {
 	if e.CurrentProfileBasis > ProfileNativeRetired {
 		return fmt.Errorf("invalid current profile basis %d", e.CurrentProfileBasis)
 	}
-	if e.CurrentProfileBasis == ProfileOriginalCurrent && int16(e.ManaRegenPeriod) == 0 && e.MaxMana != 0 {
-		return fmt.Errorf("source-current nonzero mana maximum with zero regeneration divisor")
-	}
 	if e.CurrentProfileBasis != ProfileNative {
 		return nil
 	}

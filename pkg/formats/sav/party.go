@@ -328,7 +328,13 @@ func (f *File) PartyWalk() ([]Character, *Record, error) {
 		}
 		c.Hero = hero != 0 && c.Key == hero
 		c.Basis = effective[a.Off]
-		if owner, known := owners[a.Off]; c.Basis == nil && known {
+		owner, known := owners[a.Off]
+		// A dead member a later Player's Group took is that Player's
+		// (SAV-1855): the party loads without him. The hero always stays.
+		if c.Basis == nil && !c.Hero && known && owner.Resolved && owner.Class == "Player" && owner.ArchiveIndex != rec.Index {
+			continue
+		}
+		if c.Basis == nil && known {
 			c.Basis, cerr = partyBasis(a, owner, rec)
 		} else if c.Basis == nil {
 			c.Basis, cerr = actorBasis(a, []*Record{rec})
@@ -346,8 +352,9 @@ func (f *File) PartyWalk() ([]Character, *Record, error) {
 // the saved reference resolved when the Token loaded, then overwritten by the
 // Player whose Group holds the actor (SAV-PTRMAP-035, SAV-GRPOWNER-561,
 // PARTY-OWN-001). A walked Group member's saved reference to a later Player,
-// or to no Player, therefore names this Player. An effective owner that is
-// another Player, or that does not resolve, stops the walk.
+// or to no Player, therefore names this Player. An effective owner that does
+// not resolve stops the walk. A later Player's own values apply to a hero it
+// holds.
 func partyBasis(a *Record, owner ActorReference, player *Record) (*ActorBasis, error) {
 	b, err := actorBasisFields(a)
 	if err != nil || owner.Key == 0 {
@@ -355,9 +362,6 @@ func partyBasis(a *Record, owner ActorReference, player *Record) (*ActorBasis, e
 	}
 	if !owner.Resolved || owner.Class != "Player" {
 		return nil, fmt.Errorf("sav: actor %d owner %#x does not resolve", a.Off, owner.Key)
-	}
-	if owner.ArchiveIndex != player.Index {
-		return nil, fmt.Errorf("sav: actor %d owner %#x is another Player", a.Off, owner.Key)
 	}
 	b.Human.HasOwner, b.Human.ManaReservePercent = true, owner.PlayerF58
 	return b, nil

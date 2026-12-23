@@ -201,8 +201,7 @@ func ApplyRearmLoadout(w *sim.World, id sim.EntityID, h data.Hero, profile data.
 	var authoritativePower int32
 	for _, entity := range w.Entities() {
 		if entity.ID == id {
-			// Same explicit retention policy as the post-award recompute.
-			derived.Combat.SecondBase, derived.Combat.SecondSpread = entity.SecondBase, entity.SecondSpread
+			derived.Combat.SecondBase, derived.Combat.SecondSpread = SecondPair(entity)
 			source = entity.WeaponSpellSource
 			authoritativeSpell = entity.WeaponSpell
 			authoritativePower = entity.WeaponSpellLevel

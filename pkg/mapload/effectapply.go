@@ -98,12 +98,27 @@ func ApplyItemEffects(loadout *data.Loadout, equipped [sim.EquipSlots]sim.ItemIn
 }
 
 // ApplyModifierBlock puts a native actor's known modifier protections and
-// damage-kinds over the items' sum (R2-ENGINE-300).
+// damage-kinds over the items' sum (R2-ENGINE-300), and hands its known to-hit
+// word and damage pair to the derive (HERO-DAMAGE-022). A weapon that is not on
+// the body has no share in those words, so they are left alone then.
 func ApplyModifierBlock(loadout *data.Loadout, b sim.NativeActorBasis) {
 	if loadout == nil {
 		return
 	}
 	applyStoredExperience(loadout, b)
+	if !loadout.WeaponOffBody {
+		words := data.AttackWords{Base: loadout.Mod}
+		if b.ModifierByteKnown(18) && b.ModifierByteKnown(19) {
+			words.ToHit, words.HasToHit = int32(int16(binary.LittleEndian.Uint16(b.Modifier[18:]))), true
+		}
+		if b.ModifierByteKnown(32) {
+			words.DamageBase, words.HasDamage = int32(b.Modifier[32]), true
+		}
+		if b.ModifierByteKnown(33) {
+			words.DamageSpread, words.HasDamageSpan = int32(b.Modifier[33]), true
+		}
+		loadout.Words = &words
+	}
 	for i := range loadout.Mod.Protection {
 		if at := 48 + 2*i; b.ModifierByteKnown(at) && b.ModifierByteKnown(at+1) {
 			loadout.Mod.Protection[i] = int32(int16(binary.LittleEndian.Uint16(b.Modifier[at:])))
@@ -112,6 +127,20 @@ func ApplyModifierBlock(loadout *data.Loadout, b sim.NativeActorBasis) {
 			loadout.Mod.Resistance[i] = int32(b.Modifier[59+i])
 		}
 	}
+}
+
+// SecondPair is the second damage pair of a derived Human: the modifier
+// bytes, which the derive clears the live pair to and adds (HERO-MOD-016).
+// An unknown byte keeps the live one.
+func SecondPair(e sim.Entity) (base, spread uint8) {
+	base, spread = e.SecondBase, e.SecondSpread
+	if e.Humanoid && e.NativeBasis.ModifierByteKnown(35) {
+		base = e.NativeBasis.Modifier[35]
+	}
+	if e.Humanoid && e.NativeBasis.ModifierByteKnown(36) {
+		spread = e.NativeBasis.Modifier[36]
+	}
+	return base, spread
 }
 
 // EquippedSkillBonus is the per-slot skill bonus the worn items give a member
