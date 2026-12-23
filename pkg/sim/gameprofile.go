@@ -60,6 +60,9 @@ type gameProfile struct {
 	temporaryCasterHealth int32
 	// outposts: the map's type-10 pass builds Outposts (DeclareOutposts).
 	outposts bool
+	// groupOutpostAction: a built Outpost takes the first action naming its
+	// Group (MISSION-099); else only a type-10 entry gives one (R2-ENGINE-4503).
+	groupOutpostAction bool
 	// scriptOps: the game's one script op table, the shared bodies with the
 	// game's own rows in their place.
 	scriptOps scriptOpTable
@@ -309,6 +312,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				buildingCasters:            firstGameBuildingCasters,
 				temporaryCasterHealth:      30,
 				outposts:                   false,
+				groupOutpostAction:         true,
 				scriptOps:                  firstGameOps,
 				dialect:                    ScriptROM1,
 				holdsScriptState:           false,
@@ -384,6 +388,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				buildingCasters:            secondGameBuildingCasters,
 				temporaryCasterHealth:      0,
 				outposts:                   true,
+				groupOutpostAction:         false,
 				scriptOps:                  secondGameOps,
 				dialect:                    ScriptROM2,
 				holdsScriptState:           true,

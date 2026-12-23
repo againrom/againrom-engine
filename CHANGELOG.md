@@ -183,6 +183,7 @@ modder or developer can notice gets no entry.
 - [ROM1] On the Russian install a mod's quest talk with a payment line, and the letter yo in the documents panel, are drawn correctly.
 - [ROM2] The mod kit's map tool now opens maps of the second game, and with the game folder it names their structures, units and items.
 - [BASE] Units choosing their way now count a bridge or a doorway as easy ground, as in the original, so of two about equal ways they take the bridge; before, they counted the water or rock under it.
+- [ROM1] In a network game a map action that names a monster group now runs when that group is placed and each time it comes back, as in the original, and can end the mission as failed. No shipped network map has such an action.
 
 ### For map makers and modders
 

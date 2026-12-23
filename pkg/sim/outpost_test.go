@@ -395,3 +395,30 @@ func TestOutpostRunsItsActionAtBuildAndAfterEachReturn(t *testing.T) {
 		t.Fatal("the action slot does not survive the byte form")
 	}
 }
+
+// A first-game session Outpost runs the first action naming its Group at the
+// build and at each return, and a mission-failed action ends the mission.
+func TestOutpostRunsFirstActionNamingItsGroupInFirstGame(t *testing.T) {
+	s, err := NewScript(nil, []ScriptInstant{
+		{Op: ScriptInstantLose},
+		{Op: ScriptInstantIncVariable, Args: [scriptParams]int32{5}, Group: 7, HasGroup: true},
+		{Op: ScriptInstantLose, Group: 7, HasGroup: true},
+		{Op: ScriptInstantLose, Group: 8, HasGroup: true},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := scriptWorld(t, s, []Entity{outpostActor(2, 2, 7, 10, 10), outpostActor(4, 2, 8, 20, 20)})
+	w.DeclareOutposts(OutpostMap{Rule: SessionOutpostRule})
+	w.RunBuiltOutpostActions()
+	if _, lost := w.ScriptCounters(); w.registerAt(5) != 1 || lost != 1 {
+		t.Fatalf("at the build: register %d, lost %d", w.registerAt(5), lost)
+	}
+	if !w.remove([]EntityID{2}) {
+		t.Fatal("remove")
+	}
+	worldPasses(w, sessionReturnPasses+2)
+	if _, lost := w.ScriptCounters(); w.registerAt(5) != 2 || lost != 1 || w.outcome != OutcomeLost {
+		t.Fatalf("after the return: register %d, lost %d, outcome %d", w.registerAt(5), lost, w.outcome)
+	}
+}

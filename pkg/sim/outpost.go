@@ -21,8 +21,9 @@ type Outpost struct {
 	Counting     bool
 	Members      []PassiveBody
 	KeepsID      bool `json:",omitempty"`
-	// HasAction and Action are +0xb8: the script action slot the Outpost
-	// runs at its build and after each return (R2-ENGINE-510, R2-ENGINE-4084).
+	// HasAction and Action are the script action the Outpost runs at its build
+	// and after each return: an entry's slot (R2-ENGINE-510, R2-ENGINE-4084),
+	// or the index of the action naming its Group (MISSION-099).
 	HasAction bool  `json:",omitempty"`
 	Action    int32 `json:",omitempty"`
 }
@@ -134,6 +135,9 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 				o.Action = e.Action
 			}
 		}
+		if w.game.groupOutpostAction {
+			o.Action, o.HasAction = w.firstGroupAction(o.Group)
+		}
 		o.Countdown = o.Reload
 		for _, i := range members {
 			t := w.passiveHoldings(i)
@@ -150,6 +154,19 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 	}
 }
 
+// firstGroupAction is the index of the first action, in file order, whose
+// Group reference is group (MISSION-099, DIV-7150).
+func (w *World) firstGroupAction(group uint32) (int32, bool) {
+	if w.script != nil {
+		for i, in := range w.script.instants {
+			if in.HasGroup && in.Group == group {
+				return int32(i), true
+			}
+		}
+	}
+	return 0, false
+}
+
 // RunBuiltOutpostActions runs each built Outpost's action once, in build
 // order: a fresh start's step, which a LOAD leaves out (R2-ENGINE-4504). The
 // original runs it inside its group loop; here an action cannot change the
@@ -160,11 +177,12 @@ func (w *World) RunBuiltOutpostActions() {
 	}
 }
 
-// runOutpostAction runs an Outpost's action slot once through the script's
-// slot runner; an Outpost with none runs nothing.
+// runOutpostAction runs an Outpost's action once through the script's runner,
+// by index where the Group named it and by slot where an entry did; an Outpost
+// with none runs nothing.
 func (w *World) runOutpostAction(o Outpost) {
 	if o.HasAction {
-		w.runSlotAction(o.Action, false)
+		w.runSlotAction(o.Action, w.game.groupOutpostAction)
 	}
 }
 
