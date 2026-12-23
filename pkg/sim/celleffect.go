@@ -937,7 +937,9 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 
 				applied := false
 				if attaches {
-					applied = w.applyPointEffect(ci, i, rule, kept.kind, kept.mag, kept.dur, kept.mode)
+					if applied = w.applyPointEffect(ci, i, rule, kept.kind, kept.mag, kept.dur, kept.mode); applied {
+						w.areaAttribution(ci, i, rule)
+					}
 				} else if areaRow(rule.arm()).footprint {
 					// MAGIC-FIREDIV-047 divides the copied base and spread bytes
 					// independently by the actor footprint area. Reconstruct the

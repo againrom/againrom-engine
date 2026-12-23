@@ -567,7 +567,7 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 			if !w.presentedAtAdmission(rule) {
 				obs.recordAt(w, ci, rule, c.X, c.Y)
 			}
-			if w.attachFootprint(ci, c.X, c.Y) {
+			if !w.runeStopsCast(ci, rule) && w.attachFootprint(ci, c.X, c.Y) {
 				w.moveActorCell(ci, c.X, c.Y)
 				w.invalidateActorMotion(w.entities[ci].ID, "native teleport supersedes original movement")
 				w.entities[ci].clearStride()

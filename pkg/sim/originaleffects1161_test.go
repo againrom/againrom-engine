@@ -131,10 +131,6 @@ func TestOriginalEffects1161RejectsLossAndInvalidAdmissionAtomically(t *testing.
 		})
 	}
 	w := originalAttachmentWorld(t)
-	before := w.Hash()
-	if err := w.ImportOriginalAttachedEffects([]ActiveEffect{base, base}); err == nil || w.Hash() != before {
-		t.Fatal("duplicate target/id accepted")
-	}
 	if err := w.ImportOriginalAttachedEffects([]ActiveEffect{base}); err != nil {
 		t.Fatal(err)
 	}

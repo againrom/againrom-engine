@@ -448,28 +448,18 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 	}
 	n := *w
 	if a.EffectCasters != nil {
-		if len(a.EffectCasters) != len(w.attached) {
-			return fmt.Errorf("sim: incomplete current effect caster population")
-		}
+		// An effect without a row has no caster: an older save kept a second
+		// effect of a spell out of play and wrote none for it.
 		n.attached = slices.Clone(w.attached)
-		seen := map[[2]uint32]bool{}
+		rows := map[[2]uint32]int{}
 		for _, row := range a.EffectCasters {
 			key := [2]uint32{uint32(row.Target), uint32(row.Spell)}
-			if seen[key] {
-				return fmt.Errorf("sim: invalid current effect caster")
-			}
-			seen[key] = true
-			found := false
-			for i := range n.attached {
-				e := &n.attached[i]
-				if e.Target == row.Target && e.Spell == row.Spell {
-					e.Caster, e.HasCaster = row.Caster, row.HasCaster
-					found = true
-				}
-			}
-			if !found {
+			i := attachedIndex(n.attached, row.Target, row.Spell, rows[key])
+			if i < 0 {
 				return fmt.Errorf("sim: current effect caster lost its attachment")
 			}
+			rows[key]++
+			n.attached[i].Caster, n.attached[i].HasCaster = row.Caster, row.HasCaster
 		}
 	}
 	// A list is the game's width, or the first game's for a save written

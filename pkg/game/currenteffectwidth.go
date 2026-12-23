@@ -73,21 +73,21 @@ func captureCurrentEffectWidths(doc *sav.DocumentData, state *SnapshotSAVDocumen
 			actors[actor.EntityID] = actor.ObjectIndex
 		}
 	}
-	effects := map[[2]uint32]uint16{}
+	effects := map[actorEffectKey]uint16{}
 	if state.ActorEffects != nil {
-		for _, row := range state.ActorEffects.Rows {
-			if row.ObjectIndex != 0 {
-				effects[[2]uint32{uint32(row.Entity), uint32(row.Spell)}] = row.ObjectIndex
-			}
+		for i, key := range state.ActorEffects.keys() {
+			effects[key] = state.ActorEffects.Rows[i].ObjectIndex
 		}
 	}
+	seen := actorEffectKeys{}
 	for _, effect := range world.ActiveEffects() {
+		key := seen.next(effect.Target, effect.Spell)
 		wire := intmath.Word(effect.Magnitude)
 		lift := int64(effect.Magnitude) - int64(int16(wire))
 		if lift == 0 {
 			continue
 		}
-		object, actor := effects[[2]uint32{uint32(effect.Target), uint32(effect.Spell)}], actors[effect.Target]
+		object, actor := effects[key], actors[effect.Target]
 		if object == 0 || actor == 0 || int(object) > len(doc.Objects) {
 			return fmt.Errorf("current effect width has no exact ordinary binding")
 		}
@@ -122,13 +122,19 @@ func matchCurrentEffectWidths(ms *Mission, a *currentActionData) error {
 			actors[actor.ObjectIndex] = actor.EntityID
 		}
 	}
+	nth := map[uint16]int{}
+	if effects := ms.savedDocument.ActorEffects; effects != nil {
+		for i, key := range effects.keys() {
+			nth[effects.Rows[i].ObjectIndex] = key.Nth
+		}
+	}
 	for _, row := range rows {
 		id, bound := actors[row.Actor]
 		value, present := a.Values[id]
 		if !bound || !present {
 			return fmt.Errorf("current effect width has no current actor value binding")
 		}
-		value.EffectWidths = append(value.EffectWidths, sim.EffectNumericResidue{Spell: uint16(row.Spell), Wire: row.Wire, Lift: row.Lift})
+		value.EffectWidths = append(value.EffectWidths, sim.EffectNumericResidue{Spell: uint16(row.Spell), Nth: uint16(nth[row.Object]), Wire: row.Wire, Lift: row.Lift})
 		a.Values[id] = value
 	}
 	return nil

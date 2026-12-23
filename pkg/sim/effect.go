@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"cmp"
 	"encoding/binary"
 	"slices"
 	"sort"
@@ -9,8 +10,10 @@ import (
 	"againrom/pkg/rules"
 )
 
-// ActiveEffect is one lasting effect on an actor. The list is canonical by
-// target then spell; therefore a spell id has at most one record per actor.
+// ActiveEffect is one lasting effect on an actor. The list stands in
+// attachedOrder. Play refreshes the held effect of a spell and lays no second
+// one (MAGIC-ATTACH-016); an original save can hold several, which stand in
+// the file's order and each run by their own counter (DIV-1107).
 type ActiveEffect struct {
 	Target    EntityID
 	Caster    EntityID
@@ -125,11 +128,31 @@ func (w *World) InvisibleTo(target EntityID, owner uint32) bool {
 	return !w.perceives(perception{purpose: perceiveGroup, owner: owner, byOwner: true, target: indexOfEntity(w.entities, target)})
 }
 
+// attachedOrder is the list's order: target, then spell.
+func attachedOrder(a, b ActiveEffect) int {
+	return cmp.Or(cmp.Compare(a.Target, b.Target), cmp.Compare(a.Spell, b.Spell))
+}
+
+// attachedRepeat reports that record i is not its actor's first of its spell.
+func (w *World) attachedRepeat(i int) bool {
+	return i > 0 && attachedOrder(w.attached[i-1], w.attached[i]) == 0
+}
+
+// effectIndex finds the first record of spell on target, or its place.
 func effectIndex(a []ActiveEffect, target EntityID, spell uint16) (int, bool) {
 	i := sort.Search(len(a), func(i int) bool {
 		return a[i].Target > target || a[i].Target == target && a[i].Spell >= spell
 	})
 	return i, i < len(a) && a[i].Target == target && a[i].Spell == spell
+}
+
+// attachedIndex finds record nth, from 0, of spell on target, or -1.
+func attachedIndex(a []ActiveEffect, target EntityID, spell uint16, nth int) int {
+	i, held := effectIndex(a, target, spell)
+	if i += nth; !held || i >= len(a) || a[i].Target != target || a[i].Spell != spell {
+		return -1
+	}
+	return i
 }
 
 // insertAttached puts e at its place in the list's order and returns its index.
@@ -451,7 +474,7 @@ func (w *World) removeAttachedAt(i int) bool {
 	if ti := indexOfEntity(w.entities, e.Target); ti >= 0 {
 		w.settleSpeed(ti, e)
 	}
-	w.setNativeAttachedEffectMask(e.Target, e.Spell, false)
+	w.setNativeAttachedEffectMask(e.Target, e.Spell, w.hasAttachedSpell(e.Target, e.Spell))
 	return true
 }
 

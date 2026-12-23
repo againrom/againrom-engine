@@ -9,8 +9,9 @@ import (
 // MAGIC-CONSUME-144: LOAD restores the remaining counter and modified actor;
 // it neither attaches again nor derives. Existing native serialization and
 // the normal timer own all subsequent state. The caster was not serialized.
+// Several effects of one spell on one actor keep the given order.
 func (w *World) ImportOriginalAttachedEffects(effects []ActiveEffect) error {
-	if len(effects) > len(w.entities)*29 || len(w.attached) != 0 {
+	if len(w.attached) != 0 {
 		return fmt.Errorf("sim: invalid original attachment population")
 	}
 	next := make([]ActiveEffect, len(effects))
@@ -27,20 +28,7 @@ func (w *World) ImportOriginalAttachedEffects(effects []ActiveEffect) error {
 		}
 		next[i] = ActiveEffect(effect)
 	}
-	slices.SortFunc(next, func(a, b ActiveEffect) int {
-		if a.Target < b.Target {
-			return -1
-		}
-		if a.Target > b.Target {
-			return 1
-		}
-		return int(a.Spell) - int(b.Spell)
-	})
-	for i := 1; i < len(next); i++ {
-		if next[i].Target == next[i-1].Target && next[i].Spell == next[i-1].Spell {
-			return fmt.Errorf("sim: duplicate original attachment target/id")
-		}
-	}
+	slices.SortStableFunc(next, attachedOrder)
 	w.attached = next
 	w.markAllSpeedSlowed()
 	return nil

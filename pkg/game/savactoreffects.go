@@ -27,6 +27,43 @@ type SnapshotSAVActorEffect struct {
 	ObjectIndex uint16
 }
 
+// actorEffectKey names effect Nth, from 0, among those of one spell on one
+// actor: in the World's list, in the record's Effects and in Rows alike.
+type actorEffectKey struct {
+	Entity sim.EntityID
+	Spell  uint16
+	Nth    int
+}
+
+// actorEffectKeys hands out the keys of a list read in order.
+type actorEffectKeys map[actorEffectKey]int
+
+func (k actorEffectKeys) next(entity sim.EntityID, spell uint16) actorEffectKey {
+	key := actorEffectKey{Entity: entity, Spell: spell}
+	n := k[key]
+	k[key]++
+	key.Nth = n
+	return key
+}
+
+// keys is the key of each row. A retired row stands behind the bound ones of
+// its spell: an ended effect gives its place to the next one.
+func (s *SnapshotSAVActorEffects) keys() []actorEffectKey {
+	out, seen := make([]actorEffectKey, len(s.Rows)), actorEffectKeys{}
+	for i, row := range s.Rows {
+		out[i] = seen.next(row.Entity, row.Spell)
+	}
+	return out
+}
+
+func activeActorEffects(world *sim.World) map[actorEffectKey]sim.ActiveEffect {
+	out, seen := map[actorEffectKey]sim.ActiveEffect{}, actorEffectKeys{}
+	for _, e := range world.ActiveEffects() {
+		out[seen.next(e.Target, e.Spell)] = e
+	}
+	return out
+}
+
 func originalActorEffect(value sim.SavedEffectObject, target sim.EntityID) (sim.ActiveEffect, error) {
 	e := sim.ActiveEffect{Target: target, Spell: uint16(value.E0C), Magnitude: int32(int16(shopstock.OperandLow(value.Value.Operand))), Remaining: shopstock.OperandHigh(value.Value.Operand)}
 	e.Mode = sim.EffectMode(value.Value.Mode)
@@ -77,7 +114,6 @@ func attachOriginalActorEffects(ms *Mission, state *SnapshotSAVDocument) error {
 		if retainedDeadEffectOwner(state.Document, actor.ObjectIndex, refs, false, live) {
 			continue
 		}
-		seen := map[uint16]bool{}
 		for _, index := range refs {
 			if index == 0 || int(index) > len(state.Document.Objects) {
 				return fmt.Errorf("actor %d has invalid Effect reference", actor.EntityID)
@@ -94,11 +130,10 @@ func attachOriginalActorEffects(ms *Mission, state *SnapshotSAVDocument) error {
 			if err == nil && effect.Kind == sim.EffectNone && !ms.World.BlankEffectRow(effect.Spell) {
 				err = fmt.Errorf("unsupported actor Effect id%d/kind%d/mode%d", value.E0C, value.Value.Kind, value.Value.Mode)
 			}
-			if err != nil || incoming[index] != 1 || seen[effect.Spell] {
+			if err != nil || incoming[index] != 1 {
 				metadata.Unavailable = fmt.Sprintf("actor %d Effect%d requires shared/unsupported attachment lifecycle: %v", actor.EntityID, index, err)
 				continue
 			}
-			seen[effect.Spell] = true
 			effects = append(effects, effect)
 			metadata.Rows = append(metadata.Rows, SnapshotSAVActorEffect{Entity: actor.EntityID, Spell: effect.Spell, ObjectIndex: index})
 		}
@@ -165,23 +200,20 @@ func cloneSavedActorEffects(src *SnapshotSAVActorEffects, doc *sav.DocumentData,
 	if src == nil {
 		return nil, nil
 	}
-	if src.Version != 1 || doc == nil || len(src.Rows) > len(actors)*29 || len(src.Unavailable) > 600 || strings.ContainsRune(src.Unavailable, 0) {
+	if src.Version != 1 || doc == nil || len(src.Rows) > len(actors)*29+len(doc.Objects) || len(src.Unavailable) > 600 || strings.ContainsRune(src.Unavailable, 0) {
 		return nil, fmt.Errorf("invalid saved actor-effect metadata")
 	}
 	byActor := map[sim.EntityID]uint16{}
 	for _, a := range actors {
 		byActor[a.EntityID] = a.ObjectIndex
 	}
-	seen := map[[2]uint32]bool{}
 	objects := map[uint16]bool{}
 	incoming := savedDocumentIncoming(doc)
 	for _, row := range src.Rows {
 		index, found := byActor[row.Entity]
-		key := [2]uint32{uint32(row.Entity), uint32(row.Spell)}
-		if !found || row.Spell >= sim.SpellIDLimit || seen[key] || int(row.ObjectIndex) > len(doc.Objects) {
+		if !found || row.Spell >= sim.SpellIDLimit || int(row.ObjectIndex) > len(doc.Objects) {
 			return nil, fmt.Errorf("invalid saved actor-effect identity")
 		}
-		seen[key] = true
 		if row.ObjectIndex == 0 {
 			continue
 		}
@@ -243,19 +275,16 @@ func validateSavedActorEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 	if state == nil || state.ActorEffects == nil {
 		return nil
 	}
-	active := map[[2]uint32]sim.ActiveEffect{}
-	for _, e := range world.ActiveEffects() {
-		active[[2]uint32{uint32(e.Target), uint32(e.Spell)}] = e
-	}
-	for _, row := range state.ActorEffects.Rows {
-		e, found := active[[2]uint32{uint32(row.Entity), uint32(row.Spell)}]
+	active, keys := activeActorEffects(world), state.ActorEffects.keys()
+	for i, row := range state.ActorEffects.Rows {
+		e, found := active[keys[i]]
 		if state.ActorEffects.Unavailable == "" {
 			for _, actor := range state.Actors {
 				if actor.EntityID != row.Entity {
 					continue
 				}
 				mask, err := savedStructureValue(&state.Document.Objects[actor.ObjectIndex-1], "U144")
-				if err != nil || (mask&(uint32(1)<<row.Spell) != 0) != (row.ObjectIndex != 0) || found != (row.ObjectIndex != 0) {
+				if err != nil || keys[i].Nth == 0 && (mask&(uint32(1)<<row.Spell) != 0) != (row.ObjectIndex != 0) || found != (row.ObjectIndex != 0) {
 					return fmt.Errorf("saved actor Effect mask/presence differs from current World")
 				}
 			}
@@ -306,21 +335,16 @@ func projectSavedActorEffects(state *SnapshotSAVDocument, world *sim.World) erro
 	for _, a := range next.Actors {
 		actors[a.EntityID] = a.ObjectIndex
 	}
-	active := map[[2]uint32]sim.ActiveEffect{}
-	for _, e := range world.ActiveEffects() {
-		active[[2]uint32{uint32(e.Target), uint32(e.Spell)}] = e
+	active, rowOf := activeActorEffects(world), map[actorEffectKey]int{}
+	for i, key := range next.ActorEffects.keys() {
+		rowOf[key] = i
 	}
-	bound := map[[2]uint32]bool{}
-	for _, row := range next.ActorEffects.Rows {
-		if row.ObjectIndex != 0 {
-			bound[[2]uint32{uint32(row.Entity), uint32(row.Spell)}] = true
-		}
-	}
-	created := false
+	created, seen := false, actorEffectKeys{}
 	for _, e := range world.ActiveEffects() {
-		key := [2]uint32{uint32(e.Target), uint32(e.Spell)}
+		key := seen.next(e.Target, e.Spell)
 		index, actor := actors[e.Target]
-		if !actor || bound[key] {
+		at, held := rowOf[key]
+		if !actor || held && next.ActorEffects.Rows[at].ObjectIndex != 0 {
 			continue
 		}
 		record, err := newEffectAttachment(e)
@@ -336,32 +360,28 @@ func projectSavedActorEffects(state *SnapshotSAVDocument, world *sim.World) erro
 		owner := &next.Document.Objects[index-1]
 		refs, _ := savedObjectRefs(owner, "Effects")
 		savedObjectSetRefs(owner, "Effects", append(slices.Clone(refs), child), true)
-		reused := false
-		for i := range next.ActorEffects.Rows {
-			row := &next.ActorEffects.Rows[i]
-			if row.Entity == e.Target && row.Spell == e.Spell {
-				row.ObjectIndex = child
-				reused = true
-			}
-		}
-		if !reused {
+		if held {
+			next.ActorEffects.Rows[at].ObjectIndex = child
+		} else {
 			next.ActorEffects.Rows = append(next.ActorEffects.Rows, SnapshotSAVActorEffect{Entity: e.Target, Spell: e.Spell, ObjectIndex: child})
 		}
 		created = true
 	}
 	var retired []uint16
+	keys := next.ActorEffects.keys()
 	for i := range next.ActorEffects.Rows {
 		row := &next.ActorEffects.Rows[i]
-		e, found := active[[2]uint32{uint32(row.Entity), uint32(row.Spell)}]
+		e, found := active[keys[i]]
 		actor := &next.Document.Objects[actors[row.Entity]-1]
 		mask, err := savedStructureValue(actor, "U144")
 		if err != nil {
 			return err
 		}
+		if !found && keys[i].Nth == 0 {
+			mask &^= uint32(1) << row.Spell
+			savedObjectSetValue(actor, "U144", mask)
+		}
 		if row.ObjectIndex == 0 {
-			if !found {
-				savedObjectSetValue(actor, "U144", mask & ^(uint32(1)<<row.Spell))
-			}
 			continue
 		}
 		if !found {
@@ -370,7 +390,6 @@ func projectSavedActorEffects(state *SnapshotSAVDocument, world *sim.World) erro
 			savedObjectSetRefs(actor, "Effects", refs, true)
 			retired = append(retired, row.ObjectIndex)
 			row.ObjectIndex = 0
-			savedObjectSetValue(actor, "U144", mask & ^(uint32(1)<<row.Spell))
 			continue
 		}
 		current, err := newEffectAttachment(e)

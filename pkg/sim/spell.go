@@ -1243,7 +1243,7 @@ func (w *World) weaponSpellApply(ai, ti int, rule SpellRule, power int32, obs *c
 	if !spellApplicable(rule) {
 		return false
 	}
-	if arm.prismatic {
+	if arm.prismatic && !rule.Area {
 		victims := w.applyPrismaticItem(ai, ti, rule, power, true)
 		obs.holdFan(victims)
 		return len(victims) != 0

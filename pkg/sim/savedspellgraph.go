@@ -253,7 +253,10 @@ func (w *World) applyFrozenPoint(ci, ti int, rule SpellRule, payload *SavedEffec
 		}
 		return
 	}
-	if handled, _ := w.ownerlessPointTarget(ci, ti, rule); handled {
+	if handled, applied := w.ownerlessPointTarget(ci, ti, rule); handled {
+		if applied {
+			w.markSpellEffect(ti, rule.ID)
+		}
 		return
 	}
 	if w.applyPointEffect(ci, ti, rule, read.kind, read.mag, read.dur, read.mode) {

@@ -358,6 +358,10 @@ modder or developer can notice gets no entry.
 - [BASE] A Fire Ball whose damage a mod makes constant now blackens the ground too. Those marks are gone after a load, as in the original.
 - [BASE] Where a map puts two units on one cell, an area spell now strikes only the one that holds the cell, as in the original. Before, it struck both.
 - [BASE] A person placed from a template whose name begins with Hero is now built from the Man template of that name, as a hero and with nothing worn, as in the original. Before, the prefix meant nothing.
+- [BASE] When a save of the original holds two effects of one spell on a unit, both now act and end, each at its own time. Before, the second never ended.
+- [BASE] After a LOAD, a kill by a cloud or another standing spell of an area now counts for its caster. A spell that reaches a unit without an owner after a LOAD now shows its mark on him.
+- [ROM2] In teamplay of the Russian version the carrier of the enemy's rune can no longer move away by a Teleport scroll used on a place; the scroll is spent.
+- [BASE] A weapon that casts Prismatic Spray now lays an area when a mod gives the spell one.
 
 ### For developers
 

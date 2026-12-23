@@ -23,7 +23,7 @@ const (
 
 func (w *World) castingSectionLen() int {
 	n := 2*castingCountLen + castRecordLen*len(w.casts) + (bookRecordLen+1)*len(w.bookCasts) +
-		(areaHeadLen+1)*len(w.effects) + (attachedRecordLen+1)*len(w.attached)
+		(areaHeadLen+1)*len(w.effects) + (attachedRecordLen+1)*w.attachedFirsts()
 	for _, e := range w.effects {
 		n += 2 * len(e.Cells)
 	}
@@ -45,7 +45,7 @@ func (w *World) encodeCasting(b []byte, off int) int {
 		}
 		off += castRecordLen
 	}
-	binary.LittleEndian.PutUint32(b[off:off+4], uint32(len(w.bookCasts)+len(w.effects)+len(w.attached)))
+	binary.LittleEndian.PutUint32(b[off:off+4], uint32(len(w.bookCasts)+len(w.effects)+w.attachedFirsts()))
 	off += castingCountLen
 	for _, c := range w.bookCasts {
 		b[off] = castingBookTag
@@ -90,18 +90,13 @@ func (w *World) encodeCasting(b []byte, off int) int {
 			off += 2
 		}
 	}
-	for _, e := range w.attached {
+	for i, e := range w.attached {
+		if w.attachedRepeat(i) {
+			continue // appendAttachedRepeats writes it
+		}
 		b[off] = castingAttachTag
 		off++
-		binary.LittleEndian.PutUint32(b[off:off+4], uint32(e.Target))
-		binary.LittleEndian.PutUint32(b[off+4:off+8], uint32(e.Caster))
-		if e.HasCaster {
-			b[off+8] = 1
-		}
-		binary.LittleEndian.PutUint16(b[off+9:off+11], e.Spell)
-		b[off+11], b[off+12] = byte(e.Kind), byte(e.Mode)
-		binary.LittleEndian.PutUint32(b[off+13:off+17], uint32(e.Magnitude))
-		binary.LittleEndian.PutUint16(b[off+17:off+19], e.Remaining)
+		putAttached(b[off:off+attachedRecordLen], e)
 		off += attachedRecordLen
 	}
 	return off
@@ -203,25 +198,12 @@ func decodeCasting(row *spellRow, data []byte, spells []SpellRule) ([]scriptCast
 			if err := need(off, attachedRecordLen, "an attached-effect record"); err != nil {
 				return nil, nil, nil, nil, 0, err
 			}
-			e := ActiveEffect{Target: EntityID(binary.LittleEndian.Uint32(data[off : off+4])), Caster: EntityID(binary.LittleEndian.Uint32(data[off+4 : off+8])), Spell: binary.LittleEndian.Uint16(data[off+9 : off+11]), Kind: EffectKind(data[off+11]), Mode: EffectMode(data[off+12]), Magnitude: int32(binary.LittleEndian.Uint32(data[off+13 : off+17])), Remaining: binary.LittleEndian.Uint16(data[off+17 : off+19])}
-			switch data[off+8] {
-			case 0:
-			case 1:
-				e.HasCaster = true
-			default:
-				return nil, nil, nil, nil, 0, fmt.Errorf("sim: attached effect %d has invalid caster flag", len(attached))
-			}
-			// Remaining zero is a valid transient state. Instant 30 can author it
-			// after the ordinary effect pass, and that state must survive a save
-			// until the next pass removes the record.
-			if e.Kind == EffectNone && !blankEffectRowOf(row, spells, e.Spell) || e.Spell == 0 && (e.HasCaster || e.Caster != 0 ||
-				(e.Kind != EffectAbsorption && e.Kind != EffectHealthRegeneration && e.Kind != EffectManaRegeneration) ||
-				(e.Mode != EffectDuration && e.Mode != EffectContinuous)) {
-				return nil, nil, nil, nil, 0, fmt.Errorf("sim: attached effect %d has an empty field", len(attached))
+			e, err := readAttached(row, data[off:off+attachedRecordLen], spells, len(attached))
+			if err != nil {
+				return nil, nil, nil, nil, 0, err
 			}
 			if len(attached) > 0 {
-				p := attached[len(attached)-1]
-				if p.Target > e.Target || p.Target == e.Target && p.Spell >= e.Spell {
+				if attachedOrder(attached[len(attached)-1], e) >= 0 {
 					return nil, nil, nil, nil, 0, fmt.Errorf("sim: attached effects are not strictly ordered")
 				}
 			}
