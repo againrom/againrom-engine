@@ -31,7 +31,7 @@ func TestZeroOwnedStockKeepsItsDecodedForm(t *testing.T) {
 		if len(items) != 2 || !reflect.DeepEqual(items[0], want) || !reflect.DeepEqual(items[1], want) {
 			t.Fatalf("zero element changed decoded form: %+v", items)
 		}
-		table.StockUse = mapload.StockUse{Suited: true, CreatureShield: true}
+		table.StockUse = mapload.StockUse{Suited: true, CreatureShieldOnly: true}
 		second, err := mapload.FromALMWith(m, table, difficulty)
 		table.StockUse = mapload.StockUse{}
 		if err != nil || second.Hash() != w.Hash() {
@@ -146,7 +146,7 @@ func TestOwnedStockUsesEquipmentDispatchAfterTheRow(t *testing.T) {
 		}
 		// The second game's person wears only what suits his class: the
 		// fixture's Pike row states no class, so it lies in the bag.
-		table.StockUse = mapload.StockUse{Suited: true, CreatureShield: true}
+		table.StockUse = mapload.StockUse{Suited: true, CreatureShieldOnly: true}
 		second, err := mapload.FromALMWith(m, table, mapload.DifficultyNormal)
 		table.StockUse = mapload.StockUse{}
 		if err != nil {

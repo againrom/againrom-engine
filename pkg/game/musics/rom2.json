@@ -8,8 +8,6 @@
     "chrgen.wav", "credit.wav", "map.wav", "menu.wav"
   ],
   "list": "ordered",
-  "silence": "pause",
-  "unlisted": "keep",
   "renew-after-movie": true,
   "renew-on-visit-close": true,
   "scenes": {

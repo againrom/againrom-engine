@@ -12,6 +12,12 @@ package sim
 
 import "testing"
 
+// lookAhead is how far along its route a mover aims, in cells.
+const lookAhead = 3
+
+// subGoalIndex is min(lookAhead, n-1) for a route of n cells.
+func subGoalIndex(n int) int { return min(lookAhead, n-1) }
+
 // sgFar counts the far searches the next Step will run, by asking the contract's
 // own test — the one the tick asks — of every unit before the tick.
 //

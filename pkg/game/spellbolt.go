@@ -11,11 +11,6 @@ import (
 	"againrom/pkg/ui"
 )
 
-var uiSpellLifts = [...]ui.SpellLift{
-	data.SpellLiftCell:  ui.SpellLiftCell,
-	data.SpellLiftPoint: ui.SpellLiftPoint,
-}
-
 // spellBolt is one path figure's or shower's input: the two cells it runs
 // between, the picture, the driver calls made and the figure seed. The flying
 // object itself is a World record (flight.go); a path record is read into
@@ -96,17 +91,14 @@ func showerCohorts(b healBurst, through int) [][]showerParticle {
 // neither.
 //
 // A book cast and a staff's cast-diverted release each leave one cast record
-// (SAV-1129, ANIM-147). A siege or weapon-spell rider leaves none: it builds
-// its area effect and transport only (ANIM-115). Only Fire_Ball's blast and
+// (SAV-1129, ANIM-147). A siege or weapon-spell rider leaves none and sounds
+// no cast: it builds its area effect and transport only (ANIM-115, ANIM-313,
+// R2-ENGINE-5774). Only Fire_Ball's blast and
 // the staged stages build a burst record (ANIM-148).
 func (mw *mapWorld) observeCasts(events []sim.CastEvent) (marks []sim.ProjectileMark) {
 	for i, ev := range events {
 		from := image.Point{X: int(ev.FromX), Y: int(ev.FromY)}
 		to := image.Point{X: int(ev.ToX), Y: int(ev.ToY)}
-		if ev.Rider && !mw.files().riderCastSilent {
-			// No claim states where a second-game fighter's weapon spell sounds.
-			mw.playSpellSound(castSpellSoundSlot(mw.spells(), ev.Spell), ev.Owner, from, "weapon-cast-direct")
-		}
 		if !ev.Produced {
 			marks = append(marks, mw.releaseObservedCasts(events[i:i+1])...)
 			ev = events[i]
@@ -229,10 +221,6 @@ func isqrt(v int) int {
 type castRun struct {
 	span  int
 	spell uint16
-
-	// atStart sounds the hook at the cell and fine position the cast began in.
-	atStart    bool
-	cell, fine image.Point
 }
 
 // startCastRuns starts the run of each cast the step admitted: the caster
@@ -269,19 +257,8 @@ func (mw *mapWorld) beginCastRun(start sim.CastStart, swing int) {
 	if c == nil || swing >= len(c.Anim.AttackTrack) {
 		return
 	}
-	mw.castRun[start.Caster] = mw.placeCastRun(start.Caster, castRun{span: len(c.Anim.AttackTrack), spell: start.Spell})
+	mw.castRun[start.Caster] = castRun{span: len(c.Anim.AttackTrack), spell: start.Spell}
 	mw.swing[start.Caster] = swing
-}
-
-// placeCastRun keeps the place a Teleport run sounds at, in the game that
-// voices it where the cast began.
-func (mw *mapWorld) placeCastRun(id sim.EntityID, r castRun) castRun {
-	if mw.files().teleportSoundAtStart && sim.SpellArmTeleports(mw.world.SpellArm(r.spell)) {
-		if e, ok := mw.entity(id); ok {
-			r.atStart, r.cell, r.fine = true, drawnCell(e), mw.actorSoundFine(e)
-		}
-	}
-	return r
 }
 
 // casting reports that id is inside a cast run this tier is playing.
@@ -304,15 +281,11 @@ func (mw *mapWorld) endReplacedCastRun(e *sim.Entity) {
 	}
 }
 
-// soundCastRun plays the run's sound on the frame its class names.
+// soundCastRun plays the run's sound on the frame its class names, at the
+// caster's place then: a Teleport that has moved him sounds where he appears
+// (ANIM-TELEPORT-172, R2-ENGINE-5711).
 func (mw *mapWorld) soundCastRun(e *sim.Entity) {
-	r := mw.castRun[e.ID]
-	slot := castSpellSoundSlot(mw.spells(), r.spell)
-	if r.atStart {
-		mw.semanticAt("cast-animation", slot, e.Owner, r.cell, r.fine)
-		return
-	}
-	mw.playActorSound("cast-animation", slot, *e)
+	mw.playActorSound("cast-animation", castSpellSoundSlot(mw.spells(), mw.castRun[e.ID].spell), *e)
 }
 
 // advanceCastRuns drops the cast runs that have played out and those of actors
@@ -528,10 +501,11 @@ func (mw *mapWorld) areaEffectDraws(effects []sim.CellEffect, ents []sim.Entity)
 // built no records for.
 func (mw *mapWorld) observeAreaPaints(paints []sim.AreaPaint) {
 	for i, p := range paints {
-		// Picture 51 sounds from its common driver phase; other staged cells
-		// retain their construction sound, including ROM2's delayed cell.
+		// Picture 51 has no construction sound (ANIM-314, R2-ENGINE-5713); in
+		// the first game its driver phase sounds. Other staged cells retain
+		// theirs, including ROM2's delayed cell.
 		slot, delay := mw.spells().CellSound(int(p.Spell))
-		if mw.files().commonBurstSound && data.BurstPicture(int(p.Spell)) == 51 {
+		if data.BurstPicture(int(p.Spell)) == 51 {
 			slot = 0
 		}
 		source := "spell-effect"
@@ -641,7 +615,7 @@ func (mw *mapWorld) savedProjectileScene(trails bool) []ui.SpellBolt {
 			continue
 		}
 		height := mw.shotHeight(p, rows[p.ID])
-		out = append(out, ui.SpellBolt{Cell: cell, To: cell, Pos: image.Pt(int(p.X), int(p.Y)), AbsolutePosition: true, Lift: uiSpellLifts[set.Lift],
+		out = append(out, ui.SpellBolt{Cell: cell, To: cell, Pos: image.Pt(int(p.X), int(p.Y)), AbsolutePosition: true, Lift: ui.SpellLiftPoint,
 			Sheet: sheet, Frame: frame, Mirror: mirror, Owner: rows[p.ID].Owner, Raise: raise + height, InFlight: overFog})
 		if trails {
 			for _, b := range mw.savedProjectileTrail(p) {

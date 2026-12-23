@@ -88,7 +88,9 @@ func TestRelightHappensOnlyOnTheCadence(t *testing.T) {
 	}
 }
 
-func TestRestoreLightClockMatchesWarmCache(t *testing.T) {
+// A LOAD lights the saved minute, which the ordinary cadence reaches only on
+// its own ticks.
+func TestRestoreLightClockLightsTheSavedMinute(t *testing.T) {
 	warm, err := NewViewer("warm", cliffGrid(), litTileset())
 	if err != nil {
 		t.Fatal(err)
@@ -98,11 +100,12 @@ func TestRestoreLightClockMatchesWarmCache(t *testing.T) {
 		for ; next <= tick; next++ {
 			warm.SetLightClock(next)
 		}
+		warm.relight()
 		cold, err := NewViewer("cold", cliffGrid(), litTileset())
 		if err != nil {
 			t.Fatal(err)
 		}
-		cold.RestoreLightClock(tick, false)
+		cold.RestoreLightClock(tick)
 		if cold.Sun() != warm.Sun() || !sameLevels(cold.levels, warm.levels) {
 			t.Fatalf("tick%d: cold sun/grid %+v/%v, warm %+v/%v", tick,
 				cold.Sun(), cold.levels, warm.Sun(), warm.levels)
@@ -113,20 +116,15 @@ func TestRestoreLightClockMatchesWarmCache(t *testing.T) {
 	}
 }
 
-func TestRestoredLightUsesCurrentClockOnlyForAnExplicitForce(t *testing.T) {
+func TestRestoredLightStaysUntilTheNextScheduledOne(t *testing.T) {
 	v, err := NewViewer("restored", cliffGrid(), litTileset())
 	if err != nil {
 		t.Fatal(err)
 	}
-	v.RestoreLightClock(9343, false)
-	if theta := v.Sun().Theta; !(theta > 0.4799 && theta < 0.4801) {
-		t.Fatalf("restored theta%g, want last scheduled minute580", theta)
-	}
-	// Restoring must not replace the actual clock with its rounded cadence.
-	v.SetTimeFlow(true)
+	v.RestoreLightClock(9343)
 	forced := v.Sun()
 	if !(forced.Theta > 0.4864 && forced.Theta < 0.4866) {
-		t.Fatalf("forced theta%g, want current minute583", forced.Theta)
+		t.Fatalf("restored theta%g, want current minute583", forced.Theta)
 	}
 	v.SetLightClock(9344)
 	if v.Sun() != forced {

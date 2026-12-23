@@ -1526,8 +1526,8 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		in.SecondaryPressed, in.SecondaryReleased, in.Viewer.SecondaryDown = false, false, false
 	}
 
-	if in.Viewer.Alt && in.AltLetter != 0 && !in.Unfocused &&
-		(a.flow.missionCheatInput() || in.AltLetter == 'S' && a.screenshot.anywhere) {
+	// The screenshot key works on every screen (SESS-247, R2-ENGINE-5750).
+	if in.Viewer.Alt && in.AltLetter != 0 && !in.Unfocused && (a.flow.missionCheatInput() || in.AltLetter == 'S') {
 		a.dispatchCheatAlt(in.AltLetter)
 		in.AltLetter = 0
 		in.Typed = ""
@@ -2396,18 +2396,15 @@ func (a *App) stepMenu(in appInput) (exit bool) {
 	return false
 }
 
-// escapeStays reports whether the menu's binding table keeps Escape on the
-// screen showing: the menu itself or a Hall of Fame.
+// escapeStays reports whether Escape leaves the screen showing as it is: the
+// menu by its binding table, a Hall of Fame always (MISSION-181,
+// R2-ENGINE-5751).
 func (a *App) escapeStays() bool {
-	t := a.assets.Bindings()
 	switch a.flow.screen {
 	case ScreenMenu:
-		return t.EscapeStays
+		return a.assets.Bindings().EscapeStays
 	case ScreenEnding:
-		if a.flow.hallFromMenu {
-			return t.HallKeepsEscape
-		}
-		return t.EndingKeepsEscape && a.flow.endingPage == 2
+		return a.flow.hallFromMenu || a.flow.endingPage == 2
 	}
 	return false
 }
@@ -2433,7 +2430,7 @@ func (a *App) holdMenuCaption(in appInput) bool {
 // which is the same answer as a position over the brooch's background.
 func (a *App) buttonAt(x, y int) int {
 	b := a.hoverButtonAt(x, y)
-	if a.assets.Locked(b, a.flow.pages.hasSave) {
+	if a.assets.Locked(b, !a.flow.pages.noSave) {
 		return 0
 	}
 	return b
@@ -2450,7 +2447,7 @@ func (a *App) hoverButtonAt(x, y int) int {
 // loadLocked reports whether the menu's Load buttons are locked.
 func (a *App) loadLocked() bool {
 	for b := 1; b <= menu.ButtonCount; b++ {
-		if a.assets.Locked(b, a.flow.pages.hasSave) {
+		if a.assets.Locked(b, !a.flow.pages.noSave) {
 			return true
 		}
 	}
@@ -3436,7 +3433,8 @@ func (a *App) stepDocuments(in appInput) {
 	if p == nil {
 		return
 	}
-	if v := a.flow.viewer; in.Enter && v != nil && v.missionScreen.EnterClosesDocuments {
+	// Enter is the panel's OK (MENU-434, R2-ENGINE-5744).
+	if in.Enter && a.flow.viewer != nil {
 		a.flow.closeCover()
 		a.syncViewerLayout()
 		return
@@ -3687,12 +3685,12 @@ func (a *App) stepChargenDetailed(c *Chargen, in appInput, now time.Time) {
 			return
 		}
 	}
-	hit := chargenNone
+	hit, inPanel := chargenNone, false
 	if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
-		hit = detailedControlAt(c, p)
+		hit, inPanel = detailedHit(c, p)
 	}
 	a.chargenHover = hit
-	c.noteSkillHover(hit)
+	c.noteSkillHover(hit, inPanel)
 	a.chargenHoverText = ""
 	if c.setup.Detailed != nil && hit >= chargenSkill0 && hit <= chargenSkill4 && !a.chargenPress.Holds() {
 		a.chargenHoverText = c.setup.Detailed.SkillHover[c.columnClass()][int(hit-chargenSkill0)]

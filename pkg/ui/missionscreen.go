@@ -23,34 +23,19 @@ type MissionScreen struct {
 	// MovieOnScreen centres a movie on the live frame at its 640x480 place
 	// plus the centring offset, with black around it.
 	MovieOnScreen bool
-	// ShroudEdge is how a shroud quad is shaded (shroudUniforms).
-	ShroudEdge ShroudEdge
 	// MultiUnitItemCast lets an inventory-selected scroll cast for its own
-	// unit even while several units are selected (R2-ENGINE-4315).
+	// unit even while several units are selected. The second game sends one
+	// record a unit (R2-ENGINE-4315); the first sends one for the whole list
+	// (MAGIC-886) and shows no pack to choose from (MENU-478).
 	MultiUnitItemCast bool
 	// AmbientDelay is the wait after a bird or crow before the next scan.
 	AmbientDelay AmbientDelay
-	// InstalledGold is the first game's Drop Gold (MENU-321): its installed
-	// labels and hints, and a dialog that keeps the caret, the selection and
-	// the focus of its last use.
-	InstalledGold bool
-	// HeldItemToFront is the first game's rule that a pack drag ended by a
-	// change of subject puts the held item in the pack's front cell.
-	HeldItemToFront bool
-	// EnterClosesDocuments makes Enter the documents panel's OK (MENU-434).
-	EnterClosesDocuments bool
-	// OwnerRampNumerals draws a damage figure in font 2 and the struck
-	// unit's owner colour, starting off by the unit class's TileSize
-	// (ANIM-329). Off keeps the authored colours and a scale of one.
-	OwnerRampNumerals bool
-	// TipOutlivesMission keeps an open mission tip box through a change of
-	// map, until the main menu or the town (SESS-309), and the rest of
-	// missionCarry into the next mission.
-	TipOutlivesMission bool
-	// EffectBoundaryAlways draws spell and shot pictures with their
-	// boundary sheet kept with Smoothing off (R2-ENGINE-5554); off, they
-	// need the option (REG-PROJ-087).
-	EffectBoundaryAlways bool
+	// ClampedGold holds the amount of Drop Gold in 0 to the purse
+	// (R2-ENGINE-5550); off, it follows the first game's scan (MENU-391).
+	ClampedGold bool
+	// StillNumerals keeps a damage figure at its place beside the unit
+	// (R2-ENGINE-5745); off, it rises and drifts aside (ANIM-NUM-020).
+	StillNumerals bool
 }
 
 // AmbientDelay is the wait after a bird or crow: Base ms plus a raw draw of
@@ -58,19 +43,6 @@ type MissionScreen struct {
 type AmbientDelay struct {
 	Base, Div int
 }
-
-// ShroudEdge is the shading of one shroud quad.
-type ShroudEdge uint8
-
-const (
-	// ShroudEdgeRamp shades each pixel by its level's span ramp through the
-	// shroud table (TERR-FOG-084).
-	ShroudEdgeRamp ShroudEdge = iota
-	// ShroudEdgeGradient darkens each channel by the quad's corner levels
-	// over 16, interpolated across its two triangles; no claim of the second
-	// game states its shroud pass.
-	ShroudEdgeGradient
-)
 
 // UseOwnerMinimapMark gives the local player's minimap marks the row of his map
 // colour, the number he holds after a LOAD (R2-ENGINE-5673).

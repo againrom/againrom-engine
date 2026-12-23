@@ -26,8 +26,8 @@ func secondTestGenerator(t *testing.T) *GeneratorDescription {
 }
 
 // The second game's description names the card shadow, the hovered and held
-// caption, the lingering skill light and the mixed name field; the first
-// game's names no shadow, its own caption ink and offset, no linger and no mix.
+// caption and the mixed name field; the first game's names no shadow, its own
+// caption ink and offset and no mix.
 func TestSecondGeneratorNamesItsTextDetails(t *testing.T) {
 	d := secondTestGenerator(t).Detail
 	if s := d.CardShadow; s == nil || s.Ink != (GeneratorInk{8, 8, 8}) || s.At != (GeneratorPoint{1, 1}) {
@@ -39,11 +39,11 @@ func TestSecondGeneratorNamesItsTextDetails(t *testing.T) {
 	if p := d.CommandSink; p == nil || *p != (GeneratorPoint{1, 1}) {
 		t.Errorf("command sink %v, want (1,1)", p)
 	}
-	if !d.SkillStates.Linger || !secondTestGenerator(t).PreCreate.Name.Over {
-		t.Error("the second game's skill light does not linger or its name field does not mix")
+	if !secondTestGenerator(t).PreCreate.Name.Over {
+		t.Error("the second game's name field does not mix")
 	}
 	first := testGenerator()
-	if f := first.Detail; f.CardShadow != nil || f.SkillStates.Linger || first.PreCreate.Name.Over {
+	if f := first.Detail; f.CardShadow != nil || first.PreCreate.Name.Over {
 		t.Error("the first game's description names a second-game text detail")
 	}
 	if f := first.Detail; f.CommandHoverInk == nil || f.CommandHoverInk.RGBA() != (color.RGBA{255, 255, 115, 255}) || f.CommandSink == nil || f.CommandSink.Pt() != plaqueSink {
@@ -136,13 +136,12 @@ func TestSecondGeneratorCommandCaptionHover(t *testing.T) {
 	}
 }
 
-// The last hovered skill stays lit after the pointer leaves it, until
-// another skill is hovered or a skill is pressed.
+// The last hovered skill stays lit after the pointer leaves the skill panel,
+// until another skill or a bare place of the panel is hovered or a skill is
+// pressed (MENU-477).
 func TestSkillLightLingersUntilAnotherHoverOrAPress(t *testing.T) {
 	setup := soundChargenSetup()
-	l := *testGenerator()
-	l.Detail.SkillStates.Linger = true
-	setup.PreCreate.Art.Layout = &l
+	setup.PreCreate.Art.Layout = testGenerator()
 	a := newTestApp(t, appRows(1), okLoader(t))
 	c := NewChargen(setup)
 	if err := a.OpenChargen(c, func(ChargenResult) (MapOpener, error) { return nil, nil }); err != nil {
@@ -182,13 +181,12 @@ func TestSkillLightLingersUntilAnotherHoverOrAPress(t *testing.T) {
 			t.Errorf("after a skill press skill %d stays lit", i)
 		}
 	}
-	plain := testGenerator()
-	setup.PreCreate.Art.Layout = plain
-	c2 := NewChargen(setup)
-	c2.noteSkillHover(chargenSkill2)
-	c2.noteSkillHover(chargenNone)
-	if _, on := detailedSkillSelectedHover(c2, chargenSkill2, chargenNone, chargenNone); on {
-		t.Error("the first game's skill light lingers")
+	for _, inPanel := range []bool{false, true} {
+		c.noteSkillHover(chargenSkill2, true)
+		c.noteSkillHover(chargenNone, inPanel)
+		if _, on := detailedSkillSelectedHover(c, chargenSkill2, chargenNone, chargenNone); on == inPanel {
+			t.Errorf("pointer beside every skill, in the panel %t: lit %t", inPanel, on)
+		}
 	}
 }
 

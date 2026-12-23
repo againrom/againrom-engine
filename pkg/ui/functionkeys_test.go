@@ -256,7 +256,7 @@ func TestFunctionKeyNavigationOwnsEarlierHeldMouseRelease(t *testing.T) {
 		{"map Load", false, false, false, 200, 380},
 		{"town Save", true, false, true, 200, 155},
 		{"town Load", true, false, false, 200, 380},
-		{"standalone Diplomacy", false, true, false, 396, 364},
+		{"standalone Diplomacy", false, true, false, 396, 394},
 	} {
 		for _, downWithKey := range []bool{false, true} {
 			t.Run(tc.name+map[bool]string{false: "/earlier-down", true: "/same-frame-down"}[downWithKey], func(t *testing.T) {

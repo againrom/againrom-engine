@@ -32,8 +32,8 @@ const (
 // The offset a record is born at, relative to the struck unit's own drawn
 // position: sideways by the ownership sign, and upward (ANIM-NUM-020, High).
 //
-// The first game scales both by the struck unit's class key TileSize
-// (ANIM-329); the second game's scale is not read and stays one.
+// Both are scaled by the struck unit's class key TileSize (ANIM-329,
+// R2-ENGINE-5745).
 const (
 	damageNumeralOffsetX = 16
 	damageNumeralOffsetY = 48
@@ -44,8 +44,8 @@ const (
 // What is decoded is the RULE — the colour table is indexed by the victim's
 // owning player and by nothing else, and the constructor's colour argument is a
 // literal zero at its one call site, so no caller can override it
-// (ANIM-NUM-020, ANIM-NUM-021, High). The VALUES are ours; the first game's
-// come from the owner's palette instead (numeralColour).
+// (ANIM-NUM-020, ANIM-NUM-021, High). The VALUES are ours, for an owner whose
+// palette row holds no colour (numeralColour).
 //
 // It is indexed by OWNER and not by the mine/not-mine flag the drift uses, and
 // the difference is not cosmetic: collapsed to two entries, a four-participant
@@ -74,6 +74,7 @@ type damageNumeral struct {
 	born   time.Time
 	off    image.Point
 	drift  int
+	rise   int
 	colour color.RGBA
 	pic    *image.RGBA
 	blit   *image.RGBA
@@ -110,26 +111,22 @@ func (v *Viewer) ToggleDamageNumerals() bool {
 
 // numeralLook is how one game draws a damage figure over a unit.
 type numeralLook struct {
-	byClassSize  bool // the birth offset is scaled by the struck unit's TileSize
-	ownerPalette bool // the face takes the owner's palette colour where there is one
-	font         *text.Font
-	shadow       color.RGBA
-	ramp         func(color.RGBA) text.Ramp // nil draws the face in its colour alone
+	font        *text.Font
+	shadow      color.RGBA
+	ramp        func(color.RGBA) text.Ramp
+	rise, drift int // the flight, a tick of the animation clock
 }
 
 // numeralLook is the one place the game's look of a damage figure is chosen:
-// the first game draws it in the label font over the message shadow, in the
-// owner's palette through its ramp, off by the struck unit's class size; the
-// other keeps the viewer's font, the authored shadow and the plain colour at
-// scale one.
+// both games draw it in the label font over the message shadow, in the
+// owner's palette through its ramp (ANIM-501, R2-ENGINE-5745); only the first
+// game's flies.
 func (v *Viewer) numeralLook() numeralLook {
-	if v.missionScreen.OwnerRampNumerals {
-		return numeralLook{
-			byClassSize: true, ownerPalette: true,
-			font: v.unitLabelFont(), shadow: messageShadowColor, ramp: numeralRamp,
-		}
+	look := numeralLook{font: v.unitLabelFont(), shadow: messageShadowColor, ramp: numeralRamp}
+	if !v.missionScreen.StillNumerals {
+		look.rise, look.drift = damageNumeralRise, damageNumeralDrift
 	}
-	return numeralLook{font: v.font, shadow: DamageNumeralShadowColor}
+	return look
 }
 
 // receiveDamageNumeral consumes a causal message, never a snapshot decrease.
@@ -149,15 +146,11 @@ func (v *Viewer) receiveDamageNumeral(e soundEntity, tick uint64, damage int, no
 			return
 		}
 	}
-	scale := 1
-	if look.byClassSize {
-		scale = max(1, e.TileSize)
-	}
-	drift := damageNumeralDrift
+	scale, side := max(1, e.TileSize), 1
 	if e.Owner != v.localOwner {
-		drift = -damageNumeralDrift
+		side = -1
 	}
-	colour := v.numeralColour(e.Owner, look)
+	colour := v.numeralColour(e.Owner)
 	pic, blit, calls := glyphPicture(v.textSmoothingEnabled && v.font != nil, func() *image.RGBA {
 		return v.composeNumeral(damage, colour, look)
 	})
@@ -167,25 +160,23 @@ func (v *Viewer) receiveDamageNumeral(e soundEntity, tick uint64, damage int, no
 	}
 	v.numerals = append(v.numerals, damageNumeral{
 		victim: e.ID, tick: tick, damage: damage, born: now,
-		off:   image.Pt(drift*(damageNumeralOffsetX*scale+age), -damageNumeralOffsetY*scale-age*damageNumeralRise),
-		drift: drift, colour: colour, pic: pic, blit: blit, calls: calls,
+		off:   image.Pt(side*(damageNumeralOffsetX*scale+age*look.drift), -damageNumeralOffsetY*scale-age*look.rise),
+		drift: side * look.drift, rise: look.rise, colour: colour, pic: pic, blit: blit, calls: calls,
 	})
 }
 
 // numeralColour is the face colour of a figure over a unit of owner: the
 // owner's palette colour, the one minimapOwnerColour answers with the sky tint
-// included (ANIM-501), where the look takes it and the owner has one; an owner
-// without one takes the authored colour.
-func (v *Viewer) numeralColour(owner uint32, look numeralLook) color.RGBA {
-	if look.ownerPalette {
-		if c, ok := v.minimapOwnerColour(owner); ok {
-			return c
-		}
+// included (ANIM-501), where the owner has one; an owner without one takes the
+// authored colour.
+func (v *Viewer) numeralColour(owner uint32) color.RGBA {
+	if c, ok := v.minimapOwnerColour(owner); ok {
+		return c
 	}
 	return DamageNumeralColors[int(owner%uint32(len(DamageNumeralColors)))]
 }
 
-// numeralRamp is the first game's face ramp (ANIM-501): levels 2j and 2j+1
+// numeralRamp is the face ramp (ANIM-501): levels 2j and 2j+1
 // both take c scaled by (j+1)/8, and the full level is c itself.
 func numeralRamp(c color.RGBA) text.Ramp {
 	var r text.Ramp
@@ -242,7 +233,7 @@ func (v *Viewer) driftNumerals() {
 	}
 	for i := range v.numerals {
 		v.numerals[i].off.X += steps * v.numerals[i].drift
-		v.numerals[i].off.Y -= steps * damageNumeralRise
+		v.numerals[i].off.Y -= steps * v.numerals[i].rise
 	}
 }
 
@@ -281,7 +272,7 @@ func (v *Viewer) expireNumerals(now time.Time) {
 const DamageNumeralShadow = 1
 
 // DamageNumeralShadowColor is what the shadow is drawn in. Ours, for the reason
-// DamageNumeralColors is; the first game's figure takes messageShadowColor.
+// DamageNumeralColors is; the figure over a unit takes messageShadowColor.
 // Opaque black, so a figure stays legible over bright terrain and over its own unit's
 // art alike.
 var DamageNumeralShadowColor = color.RGBA{A: 0xff}

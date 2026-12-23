@@ -513,13 +513,13 @@ func (v *Viewer) SetWeaponsHeld(held func() bool) { v.weaponsHeld = held }
 // not mistaken for an unchanged subject.
 func (v *Viewer) SetInventorySubject(s InventorySubject) {
 	if v.invHasSubject && (s.NoPack || v.invSubject.ID != s.ID) {
-		// A drag belongs to the pack or doll it started in, so it ends here;
-		// the first game puts the held item in that pack's front cell
-		// (UNIT-603). invGrab stays and swallows the button's release.
-		if v.missionScreen.HeldItemToFront && v.dragActive && v.dragCandKind == dragFromPack &&
-			!v.isPurseCell(v.dragCandIdx) && v.dragCandIdx != 0 {
+		// A drag belongs to the pack or doll it started in, so it ends here:
+		// the held item goes to that pack's first shown cell (ITEM-366,
+		// R2-ENGINE-5743). invGrab stays and swallows the button's release.
+		if first := max(0, v.packScroll); v.dragActive && v.dragCandKind == dragFromPack &&
+			!v.isPurseCell(v.dragCandIdx) && v.dragCandIdx != first {
 			v.invPackMove.owner = v.invSubject.ID
-			v.invPackMove.source, v.invPackMove.target = v.dragCandIdx, 0
+			v.invPackMove.source, v.invPackMove.target = v.dragCandIdx, first
 			v.invPackMove.whole, v.invPackMove.pending = v.dragWhole, true
 		}
 		v.dragActive = false

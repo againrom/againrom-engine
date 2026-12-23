@@ -128,36 +128,15 @@ func (w *World) turnToStep(i int, x, y int32) bool {
 	return w.turnTo(i, heading(w.stepHeading(w.entities[i], x, y)))
 }
 
-// projectileAimPoint supplies the cached-centre geometry for actor targets.
-// AI-674, AI-675
+// projectileAimPoint is the point a projectile aims at a unit: the centre of
+// its whole footprint (AI-674, AI-675, R2-ENGINE-5707).
 func (w *World) projectileAimPoint(e Entity) (int32, int32) {
-	return projectileAimPoints[w.game.projectileAim](w, e)
+	x, y := w.moverFinePoint(e)
+	return int32(x), int32(y)
 }
 
-// projectileAimRule is the point a projectile aims at a unit.
-type projectileAimRule uint8
-
-const (
-	aimAtCentre projectileAimRule = iota
-	aimAtSavedPoint
-)
-
-// projectileAimPoints: the first game aims at the mover's fine point, the
-// second at the saved target point.
-var projectileAimPoints = [...]func(*World, Entity) (int32, int32){
-	aimAtCentre: func(w *World, e Entity) (int32, int32) {
-		x, y := w.moverFinePoint(e)
-		return int32(x), int32(y)
-	},
-	aimAtSavedPoint: (*World).savedProjectileTargetPoint,
-}
-
-// structureAimPoints is the point a projectile's driver aims at a structure:
-// the first game's is the centre of the whole footprint (UNIT-345), the
-// second's the centre of the anchor cell.
-var structureAimPoints = [...]func(Structure) (int32, int32){
-	aimAtCentre: func(s Structure) (int32, int32) {
-		return s.Col*256 + int32(s.Width)*128, s.Row*256 + int32(s.Height)*128
-	},
-	aimAtSavedPoint: structureTargetPoint,
+// structureAimPoint is the point a projectile's driver aims at a structure:
+// the centre of the whole footprint (UNIT-345).
+func structureAimPoint(s Structure) (int32, int32) {
+	return s.Col*256 + int32(s.Width)*128, s.Row*256 + int32(s.Height)*128
 }

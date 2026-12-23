@@ -7,13 +7,13 @@ import (
 
 // A shot at a structure is an ordinary unit-shot record whose target key is
 // the structure's id. Its segments are measured to the anchor cell's centre;
-// the first game's driver aims at the whole footprint's centre (SAV-1197,
-// UNIT-345), the second's at the anchor cell's.
+// the driver aims at the whole footprint's centre (SAV-1197, UNIT-345,
+// R2-ENGINE-5707).
 func TestReleaseUnitShotAtAStructureHomesOnItsFootprint(t *testing.T) {
 	for _, tc := range []struct {
 		second     bool
 		aimX, aimY int32
-	}{{false, 6*256 + 384, 4*256 + 256}, {true, 6*256 + 128, 4*256 + 128}} {
+	}{{false, 6*256 + 384, 4*256 + 256}, {true, 6*256 + 384, 4*256 + 256}} {
 		w := shotWorld(t, shotPair(4)...)
 		if tc.second {
 			secondProfileOf(w)

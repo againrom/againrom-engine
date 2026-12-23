@@ -25,7 +25,7 @@ func TestMissionScreenLooksAreChosenOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	builder := map[string]string{"InstalledGold": "goldBox", "OwnerRampNumerals": "numeralLook"}
+	builder := map[string]string{"ClampedGold": "goldBox", "StillNumerals": "numeralLook"}
 	reads := map[string]int{}
 	for name, source := range files {
 		if !strings.HasPrefix(name, "pkg/ui/") || strings.HasSuffix(name, "_test.go") {

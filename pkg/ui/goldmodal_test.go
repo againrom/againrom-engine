@@ -293,6 +293,7 @@ func TestPurseEditorClampsToTheBalanceAndRefusesUnparsableText(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			a, v, g := openPurseEditor(t)
+			v.missionScreen.ClampedGold = true
 			g.key(appInput{Delete: true})
 			typeGold(g, c.text)
 			g.key(appInput{Enter: true})
@@ -364,8 +365,8 @@ func TestPurseEditorActionClickAndFocusRing(t *testing.T) {
 	}
 }
 
-// Text keys reach the edit only while it holds focus, and an unfocused window
-// delivers nothing.
+// Editing keys reach the edit only while it holds focus, a typed character
+// gives it the focus (R2-ENGINE-5742), and an unfocused window delivers nothing.
 func TestPurseEditorGatesInputByFocus(t *testing.T) {
 	a, v, g := openPurseEditor(t)
 	g.key(appInput{Typed: "7", Unfocused: true})
@@ -378,11 +379,14 @@ func TestPurseEditorGatesInputByFocus(t *testing.T) {
 		t.Fatal("unfocused Enter requested gold")
 	}
 	g.key(appInput{PaneMode: true}) // action button focused
-	g.key(appInput{Typed: "9"})
 	g.key(appInput{Delete: true})
 	g.key(appInput{Backspace: true})
 	if got, _ := a.HeadlessGold(); got.Text != "0" || got.Focus != "action" {
 		t.Fatalf("keys reached the edit through a focused button: %+v", got)
+	}
+	g.key(appInput{Typed: "9"})
+	if got, _ := a.HeadlessGold(); got.Text != "90" || got.Focus != "edit" {
+		t.Fatalf("a typed character left the edit without the focus: %+v", got)
 	}
 }
 
@@ -577,11 +581,10 @@ func TestPurseEditorBackspaceThroughTheReader(t *testing.T) {
 	}
 }
 
-// The first game's Drop Gold reopens from its last use (MENU-321). In both
-// games gold dragged onto the map needs one selected unit (R2-ENGINE-5670).
-func TestInstalledGoldKeepsItsLastUseAndDropsAtAUnit(t *testing.T) {
+// Drop Gold reopens from its last use (MENU-321, R2-ENGINE-5742), and gold
+// dragged onto the map needs one selected unit (R2-ENGINE-5670).
+func TestDropGoldKeepsItsLastUseAndDropsAtAUnit(t *testing.T) {
 	a, v := purseApp(t)
-	v.missionScreen.InstalledGold = true
 	g := purseGesture{t, a}
 	cx, cy := purseCenter(t, v)
 	expect := func(when, text string, caret int, focus string) {
@@ -599,7 +602,7 @@ func TestInstalledGoldKeepsItsLastUseAndDropsAtAUnit(t *testing.T) {
 		t.Fatalf("request %+v, %v", req, ok)
 	}
 	g.doubleClick(cx, cy)
-	expect("after Enter in the edit", "0", 3, "edit")
+	expect("after Enter in the edit", "0", 3, "action")
 	typeGold(g, "7")
 	if got, _ := a.HeadlessGold(); got.Text != "07" || got.Focus != "edit" {
 		t.Fatalf("typed after the reopen: %+v, want 07 in the edit", got)
@@ -618,10 +621,7 @@ func TestInstalledGoldKeepsItsLastUseAndDropsAtAUnit(t *testing.T) {
 	}
 	v.SetEntities([]MapEntity{{ID: 5, Cell: image.Pt(1, 1)}, {ID: 6, Cell: image.Pt(2, 1)}})
 	v.sel = selection{5, 6}
-	for _, installed := range []bool{true, false} {
-		v.missionScreen.InstalledGold = installed
-		if req, ok := drag(); ok || v.GoldHeld() != 0 {
-			t.Fatalf("installed %v: two selected units dropped %+v, holding %d", installed, req, v.GoldHeld())
-		}
+	if req, ok := drag(); ok || v.GoldHeld() != 0 {
+		t.Fatalf("two selected units dropped %+v, holding %d", req, v.GoldHeld())
 	}
 }

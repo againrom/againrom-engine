@@ -233,9 +233,14 @@ func TestSecondGameSpellRecountStoresTheGroupByte(t *testing.T) {
 	if got := gate(); got != 0 {
 		t.Fatalf("a wound between recounts stored byte %d", got)
 	}
+	// Of the spells only Summon and Animate Dead recount (R2-ENGINE-5778).
 	if !w.castSpell(indexOfEntity(w.entities, 1), 2, 24, nil) {
 		t.Fatal("the Heal was refused")
 	}
+	if got := gate(); got != 0 {
+		t.Fatalf("a Heal stored byte %d, want no recount", got)
+	}
+	w.recountROM2Activity()
 	if !w.rom2ActivityMask().groupActive(2, 9) || gate() != 1 {
 		t.Fatalf("after the spell's recount the group's byte = %d, want 1", gate())
 	}

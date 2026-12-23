@@ -175,7 +175,7 @@ func (mw *mapWorld) restoreCastRuns(runs []SnapshotCastRun) {
 		if r.Swing >= r.Span {
 			continue
 		}
-		mw.castRun[r.Entity] = mw.placeCastRun(r.Entity, castRun{span: r.Span, spell: r.Spell})
+		mw.castRun[r.Entity] = castRun{span: r.Span, spell: r.Spell}
 		mw.swing[r.Entity] = r.Swing
 		mw.phase[r.Entity] = r.Phase
 	}

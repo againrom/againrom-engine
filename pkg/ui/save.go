@@ -535,20 +535,10 @@ type GameMenuProfile struct {
 	NativeMissionWindows bool
 	// MissionBackdrop overrides the popup wash; zero keeps the notice backdrop.
 	MissionBackdrop color.RGBA
-	// ShadowInPanel keeps the menu window's frame shadow in the panel's own
-	// picture, toned where the picture is empty; otherwise the shadow remaps
-	// the scene under the panel (MENU-ART-014, DIV-2725).
-	ShadowInPanel bool
 	// EndQuestFocus and AbortGameFocus are the row each confirmation page
 	// opens with focus on.
 	EndQuestFocus  int
 	AbortGameFocus int
-	// DiplomacyColumns are the Diplomacy Settings window's columns in order,
-	// one under each header word after the first; nil is the first game's.
-	DiplomacyColumns []DiplomacyColumn
-	// DiplomacyBars is how many player bars that window shows; zero is the
-	// first game's seven.
-	DiplomacyBars int
 	// Session is a multiplayer session's conduct, one row for either game;
 	// nil keeps the fields above.
 	Session *GameMenuConduct

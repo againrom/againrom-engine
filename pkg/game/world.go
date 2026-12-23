@@ -166,9 +166,6 @@ type mapWorld struct {
 	lockstep       *turnSchedule
 	innTimeUS      int // real time the ticks have not counted, passInnTime's
 	commanded      map[sim.EntityID]bool
-	// silent holds the Players the Diplomacy Settings window marks silent
-	// (DIV-6299); it enters no simulation and no save.
-	silent map[uint32]bool
 
 	// Diagnostic damage-message counts; voice dispatch consumes the ordered
 	// pending stream. Neither counter enters simulation or saves.

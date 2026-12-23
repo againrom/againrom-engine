@@ -17,27 +17,6 @@ func TestMissionReturnKeepsTheActionRunEnd(t *testing.T) {
 	}
 }
 
-// The second game's cull still clears the run end: no second-game claim states
-// that it survives the cull.
-func TestSecondGameMissionReturnClearsTheActionRunEnd(t *testing.T) {
-	w := sourceMutationWorld(t, PlainItem(0xe01))
-	script, err := NewROM2Script(nil, nil, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.script = script
-	w.initializeROM2Script()
-	e := &w.entities[0]
-	e.Owner, e.TypeID = SelfSlot, HumanTypeID
-	e.ActionClock = ActionClock{Known: true, End: 577}
-	if err := w.NormalizeMissionSurvivors(SelfSlot); err != nil {
-		t.Fatal(err)
-	}
-	if got := w.entities[0].ActionClock; got != (ActionClock{}) {
-		t.Fatalf("second-game survivor action clock = %+v, want unknown", got)
-	}
-}
-
 // A kept stamp S keeps the regeneration rate at 1 until the restarted clock
 // passes S by more than 80 sub-ticks (SAV-1355).
 func TestKeptStampHoldsRateOneUntilEightyPast(t *testing.T) {

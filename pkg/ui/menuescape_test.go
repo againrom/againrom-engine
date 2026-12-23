@@ -49,8 +49,8 @@ func TestMenuEscapeFollowsTheMenuTable(t *testing.T) {
 		a.flow.hallFromMenu, a.flow.endingPage = false, 2
 		a.flow.setScreen(ScreenEnding)
 		a.step(appInput{Escape: true, AnyKey: true}, now)
-		if stays := a.Screen() == ScreenEnding; stays != c.menuExits {
-			t.Errorf("%s: Escape on the campaign's hall stays %v, want %v", c.name, stays, c.menuExits)
+		if a.Screen() != ScreenEnding {
+			t.Errorf("%s: Escape left the campaign's hall for %v", c.name, a.Screen())
 		}
 	}
 }

@@ -582,7 +582,7 @@ func TestAFigureIsDrawnTwiceAShadowUnderAFace(t *testing.T) {
 				if c := pic.RGBAAt(x+DamageNumeralShadow, y+DamageNumeralShadow); c.A == 0 {
 					t.Errorf("the face pixel at (%d,%d) has no issue behind it", x, y)
 				}
-			case DamageNumeralShadowColor:
+			case messageShadowColor:
 				shadows++
 			}
 		}
@@ -591,7 +591,7 @@ func TestAFigureIsDrawnTwiceAShadowUnderAFace(t *testing.T) {
 		t.Errorf("the picture holds %d face and %d shadow pixel(s); both issues must be present",
 			faces, shadows)
 	}
-	if face == DamageNumeralShadowColor {
+	if face == messageShadowColor {
 		t.Errorf("the two issues are the same colour, so there is only one")
 	}
 }
@@ -743,11 +743,10 @@ func TestTheNumeralKeyDoesNothingOffTheMapScreen(t *testing.T) {
 	}
 }
 
-// The first game's figure takes the owner's palette colour and
-// starts off by the struck unit's class size (ANIM-329).
-func TestOwnerRampFigureTakesThePaletteAndTheClassSize(t *testing.T) {
+// A figure takes the owner's palette colour and starts off by the struck
+// unit's class size (ANIM-329, R2-ENGINE-5745); the second game's stays there.
+func TestAFigureTakesThePaletteAndTheClassSize(t *testing.T) {
 	v := numeralViewer(t)
-	v.missionScreen.OwnerRampNumerals = true
 	paint := &MinimapPaint{}
 	paint.OwnerShades[2] = color.RGBA{R: 10, G: 100, B: 200, A: 0xff}
 	v.minimapOriginal.paint = paint
@@ -771,5 +770,12 @@ func TestOwnerRampFigureTakesThePaletteAndTheClassSize(t *testing.T) {
 	}
 	if ramp[15] != n.colour {
 		t.Errorf("level 15 = %v, want the colour %v", ramp[15], n.colour)
+	}
+	v.missionScreen.StillNumerals = true
+	v.receiveDamageNumeral(soundEntityOf(u), 2, 5, at0)
+	v.numeralTick -= 3
+	v.driftNumerals()
+	if flies, still := v.numerals[0].off, v.numerals[1].off; flies != image.Pt(-35, -102) || still != image.Pt(-32, -96) {
+		t.Errorf("after 3 ticks the first game's figure is at %v and the second's at %v", flies, still)
 	}
 }

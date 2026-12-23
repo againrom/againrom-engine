@@ -38,30 +38,23 @@ type Button struct {
 // Actions is one game's main-menu binding table, indexed by button 1..8 at
 // [0..7].
 //
-// LoadNeedsSave locks every ActionLoad button while the front end reports no
-// save file. A locked button shows its hover but a release on it posts
-// nothing. EscapeStays makes Escape on the menu do nothing instead of ending
-// the program, HallKeepsEscape makes the Hall of Fame the menu opens ignore
-// Escape, and EndingKeepsEscape the hall that ends a campaign.
+// EscapeStays makes Escape on the menu do nothing instead of ending the
+// program.
 // CaptionAfterMove shows no button under a resting pointer after a return to
 // the menu until the pointer moves. CreditsCatchUp makes the credits roll
 // take every one-pixel step the elapsed time holds, so it rises one pixel per
 // 23 ms whatever the tick rate (R2-ENGINE-565).
 type Actions struct {
-	Buttons           [ButtonCount]Button
-	LoadNeedsSave     bool
-	EscapeStays       bool
-	HallKeepsEscape   bool
-	EndingKeepsEscape bool
-	CaptionAfterMove  bool
-	CreditsCatchUp    bool
-	DragLatches       bool // Selection.Drag follows a held press (MENU-364)
+	Buttons          [ButtonCount]Button
+	EscapeStays      bool
+	CaptionAfterMove bool
+	CreditsCatchUp   bool
+	DragLatches      bool // Selection.Drag follows a held press (MENU-364)
 }
 
-// FirstActions binds the first game's eight buttons. An Escape key-down with
-// a hall open posts nothing (MISSION-181).
+// FirstActions binds the first game's eight buttons.
 var FirstActions = func() Actions {
-	t := Actions{HallKeepsEscape: true, EndingKeepsEscape: true}
+	t := Actions{}
 	t.Buttons[NewGameButton-1] = Button{ActionNewGame, "new game"}
 	t.Buttons[MultiplayerButton-1] = Button{ActionMultiplayer, "multi player"}
 	t.Buttons[LoadGameButton-1] = Button{ActionLoad, "load game"}
@@ -92,9 +85,7 @@ var SecondActions = Actions{
 		{ActionHallOfFame, "hall of fame"},
 		{ActionExit, "exit"},
 	},
-	LoadNeedsSave:    true,
 	EscapeStays:      true,
-	HallKeepsEscape:  true,
 	CaptionAfterMove: true,
 	CreditsCatchUp:   true,
 }
@@ -119,5 +110,5 @@ func (a *Assets) Bindings() Actions {
 // Locked reports whether button b is locked while the front end reports
 // hasSave.
 func (a *Assets) Locked(b int, hasSave bool) bool {
-	return a != nil && a.Layout.Actions.LoadNeedsSave && !hasSave && a.Binding(b).Action == ActionLoad
+	return a != nil && !hasSave && a.Binding(b).Action == ActionLoad
 }

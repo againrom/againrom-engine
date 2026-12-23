@@ -327,7 +327,8 @@ func (v *Viewer) spritePair(base staticScreenRect, boundary *terrain.StaticFrame
 	if spriteVisible(base.screenRect, v.cam) {
 		out = append(out, base)
 	}
-	always := base.BoundaryAlways || base.Effect != nil && v.missionScreen.EffectBoundaryAlways
+	// A spell or shot picture reads no Smoothing (SPR256-191, R2-ENGINE-5554).
+	always := base.BoundaryAlways || base.Effect != nil
 	if boundary == nil || !v.graphics.Smoothing && !always {
 		return out
 	}

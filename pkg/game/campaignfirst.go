@@ -54,8 +54,6 @@ func (firstCampaignRules) chat() *chatAdapter { return &firstChat }
 // chatCampaign: the first game's adapter has no campaign rule.
 func (firstCampaignRules) chatCampaign(*Town) bool { return false }
 
-func (firstCampaignRules) loadForcesLight() bool { return true }
-
 func (firstCampaignRules) routeStages() []routeStage { return firstRouteStages }
 
 func (firstCampaignRules) eventTags() eventTags { return firstEventTags }

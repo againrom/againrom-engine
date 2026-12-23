@@ -26,7 +26,7 @@ type innTalkText struct {
 type innProfile struct {
 	liveOffers                  bool
 	actors                      []innActorSource
-	disablePoorHire, squadHire  bool
+	squadHire                   bool
 	joinOnOpen, applyTalk       bool
 	queueOffers                 bool
 	leaveScene, soundBeforeTalk bool
@@ -131,21 +131,21 @@ var hostInnProfiles map[town.InnMode]*innProfile
 func init() {
 	hostInnProfiles = map[town.InnMode]*innProfile{
 		town.InnChapter: {liveOffers: true, actors: []innActorSource{actorTokens},
-			disablePoorHire: true, squadHire: true, joinOnOpen: true, applyTalk: false, queueOffers: true,
+			squadHire: true, joinOnOpen: true, applyTalk: false, queueOffers: true,
 			leaveScene: false, soundBeforeTalk: false, hire: &tavernHires, talkText: innTalkText{section: false, hireKey: ""},
 			rows: innRowProfile{sleep: false, hires: false, selects: false, talk: "NPC %-3d  %s", topic: [2]string{"nothing to say", "wants to talk"},
 				hire: "", fire: "", quiet: "the tavern is quiet - nobody here has work in this chapter", exit: ""},
 			seatList: campaignSeatList, pageSeats: campaignPageSeats, mark: secondInnHiredMark, markAppearance: nil,
 			pageFont: keepFont, openSeat: 0, board: innBoard{cards: false, visitPage: false, hidesTip: false, awardCaption: nil, awardColumns: 0}},
 		town.InnBank: {liveOffers: false, actors: []innActorSource{actorIdentity, actorHire, actorKeyed},
-			disablePoorHire: false, squadHire: false, joinOnOpen: false, applyTalk: true, queueOffers: false,
+			squadHire: false, joinOnOpen: false, applyTalk: true, queueOffers: false,
 			leaveScene: true, soundBeforeTalk: true, hire: &bankHires, talkText: innTalkText{section: true, hireKey: "npc%dabout"},
 			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", topic: [2]string{"", ""},
 				hire: "HIRE %d", fire: "FIRE %d", quiet: "", exit: secondInnExit},
 			seatList: campaignSeatList, pageSeats: campaignPageSeats, mark: secondInnHiredMark, markAppearance: nil,
 			pageFont: keepFont, openSeat: 0, board: innBoard{cards: false, visitPage: false, hidesTip: false, awardCaption: nil, awardColumns: 0}},
 		innSessionMode: {liveOffers: false, actors: []innActorSource{actorIdentity, actorHire, actorKeyed},
-			disablePoorHire: false, squadHire: false, joinOnOpen: false, applyTalk: true, queueOffers: false,
+			squadHire: false, joinOnOpen: false, applyTalk: true, queueOffers: false,
 			leaveScene: true, soundBeforeTalk: true, hire: &bankHires, talkText: innTalkText{section: true, hireKey: "npc%dabout"},
 			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", topic: [2]string{"", ""},
 				hire: "HIRE %d", fire: "FIRE %d", quiet: "", exit: secondInnExit},
@@ -550,7 +550,9 @@ const (
 func innButtons(p innProfile, home *Town, seat *innSeat, sleep bool) [4]bool {
 	buttons := [4]bool{sleep, false, false, true}
 	if seat != nil {
-		buttons[innHire] = seat.hire() && (!p.disablePoorHire || seat.word.high || seat.word.affordable)
+		// A price above the purse leaves the button on; the press is refused
+		// with its sound (SHOP-322, R2-ENGINE-496).
+		buttons[innHire] = seat.hire()
 		buttons[innTalk] = true
 	}
 	return buttons

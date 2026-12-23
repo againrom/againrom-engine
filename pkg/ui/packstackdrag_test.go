@@ -52,7 +52,6 @@ func TestPackStackDragReleaseOffTheItemsNamesAPlace(t *testing.T) {
 		if !ok || source != tc.source || target != tc.target {
 			t.Errorf("%s: request %d to %d (%v), want %d to %d", tc.name, source, target, ok, tc.source, tc.target)
 		}
-		v.missionScreen.HeldItemToFront = tc.source == 2
 		x, y = packCellCenter(t, v, 2)
 		for _, edge := range []string{"press", "move"} {
 			if err := a.HeadlessPointer(edge, x, y); err != nil {
@@ -63,7 +62,7 @@ func TestPackStackDragReleaseOffTheItemsNamesAPlace(t *testing.T) {
 		dragged := v.dragActive
 		v.SetInventorySubject(packOf(6, pic, pic, pic))
 		owner, source, target, _, ok := v.TakeInventoryPackMove()
-		if !dragged || v.dragActive || ok != v.missionScreen.HeldItemToFront || ok && (owner != 5 || source != 2 || target != 0) {
+		if !dragged || v.dragActive || !ok || owner != 5 || source != 2 || target != 0 {
 			t.Errorf("another subject: dragged %v, still %v, request %d: %d to %d (%v)", dragged, v.dragActive, owner, source, target, ok)
 		}
 		if err := a.HeadlessPointer("release", to.X, to.Y); err != nil {

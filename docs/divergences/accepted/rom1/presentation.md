@@ -1,7 +1,0 @@
-# Divergences: presentation
-
-State: accepted, open to change. Game: first game. Row format: `docs/divergences/README.md`.
-
-| ID | Subsystem | Owner directive | ROM1 behaviour (claims) | Implemented behaviour | Type | Reason | Revisit condition | Status |
-|---|---|---|---|---|---|---|---|---|
-| DIV-1770 | rendering / fallen hero body identity | Tester item 50: a fallen hero must not become a cloakless mercenary | `HERO-APPEAR-042` and `HERO-191` (High): a hero who falls in play is drawn as `unarmed` or, a mage, `mage_st`, whatever he wears. `UNIT-500` (High for the row and the frame, Medium for the class) and `UNIT-451` (Medium): a hero loaded dead in stage 2 to 4 is drawn from the `Dying` row of the class his weapon, shield and armour give, at bone frame stage - 2 | A hero who falls in play follows the claims, from the sheets of his armour's directory (`heroDyingBody`). A hero loaded dead takes the corpse sheet of his record's class, not of the class his worn things give | FIDELITY-DEBT | Building the claim would draw the body the tester's item 50 forbids. In the first game's registry the classes of a sword, an axe and a pike name `Dying` row 4, whose bone frames start at 152; each hero sheet of these bodies ends there, so the picture falls to the common soldier's sheet `humans/swordsman_`. The unarmed hero's own dying sheet, drawn here, holds its bones | The owner's choice between the original's picture and item 50 for a hero loaded dead | OPEN |

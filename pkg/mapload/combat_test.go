@@ -497,7 +497,7 @@ func TestACreatureWearsTheStockShieldAMapMarks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second := mapload.StockUse{Suited: true, CreatureShield: true}
+	second := mapload.StockUse{Suited: true, CreatureShieldOnly: true}
 	for _, tc := range []struct {
 		name string
 		rule mapload.StockUse
@@ -510,7 +510,7 @@ func TestACreatureWearsTheStockShieldAMapMarks(t *testing.T) {
 		{"marked shield, two-handed weapon", second, uint16(piece.Code), 1, true, true},
 		{"unmarked shield", second, uint16(piece.Code), 0, false, false},
 		{"marked sword", second, 0x0101, 1, false, false},
-		{"first game", mapload.StockUse{}, uint16(piece.Code), 1, false, false},
+		{"first game", mapload.StockUse{}, uint16(piece.Code), 1, true, false},
 	} {
 		tbl.StockUse = tc.rule
 		tbl.Mods.Gear = nil

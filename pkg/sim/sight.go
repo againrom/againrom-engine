@@ -457,15 +457,18 @@ func (w *World) fogRevealed(viewer, owner uint32) bool {
 type fogOwnerRule uint8
 
 const (
-	fogOwnOnly fogOwnerRule = iota
+	fogOwnersByAlliance fogOwnerRule = iota
 	fogOwnersByRelation
 )
 
-// fogOwnerRules: the first game admits no other owner (DIV-4182); the second
-// admits owner Q for viewer P when M[Q][P] holds the vision bit 0x10 or
-// M[P][Q] holds 0x08 (R2-ENGINE-4130, R2-ENGINE-826).
+// fogOwnerRules: on a session map the first game admits owner Q for viewer P
+// when Q has made P his ally (UNIT-673); that the campaign sends the client
+// the same row is not read. The second admits Q when M[Q][P] holds the vision
+// bit 0x10 or M[P][Q] holds 0x08 (R2-ENGINE-4130, R2-ENGINE-826).
 var fogOwnerRules = [...]func(w *World, viewer, owner uint32) bool{
-	fogOwnOnly: func(*World, uint32, uint32) bool { return false },
+	fogOwnersByAlliance: func(w *World, viewer, owner uint32) bool {
+		return w.build.SessionMap && w.relations.Byte(owner, viewer)&relationLocked != 0
+	},
 	fogOwnersByRelation: func(w *World, viewer, owner uint32) bool {
 		return w.relations.Byte(owner, viewer)&relationVision != 0 || w.relations.Byte(viewer, owner)&relationSighted != 0
 	},

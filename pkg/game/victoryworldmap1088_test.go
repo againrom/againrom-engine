@@ -89,6 +89,7 @@ func TestVictoryLegacySnapshotReturnResolvesWithoutReplay(t *testing.T) {
 		t.Fatal("pending return admitted SAVE")
 	}
 	s.Back()
+	s.WorldMapTick()
 	snap, _, err := f.Snapshot(false)
 	if err != nil {
 		t.Fatal(err)
@@ -117,7 +118,12 @@ func TestVictory1088BackFinishesReturnBeforeReopeningGates(t *testing.T) {
 	f, s := victoryWorldMapFront(t)
 	ms, mw, _ := victoryContinueDriver(t, 30)
 	f.continuity(30, ms, mw.advanceNotice)(ui.NoticeVictory)
-	if !s.Back() || !s.AtTownSquare() {
+	s.WorldMapTick()
+	if !s.Back() || s.AtTownSquare() {
+		t.Fatal("Back ended the return before the next paint")
+	}
+	s.WorldMapTick()
+	if !s.AtTownSquare() {
 		t.Fatal("Back failed to finish the return")
 	}
 	if _, ok := f.Town.Take(TownShop, 0); !ok {

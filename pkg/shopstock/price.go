@@ -26,7 +26,6 @@ const (
 type ItemPriceRow struct {
 	Fixed             FixedEffect
 	OrdinaryCastKinds ItemClass
-	SkipNegativePower bool
 	Cap               int64
 	SpellCol          int
 	CostCol           int
@@ -47,7 +46,6 @@ var ItemPriceRows = map[string]ItemPriceRow{"rom1": FirstItemPrice, "rom2": Seco
 var FirstItemPrice = ItemPriceRow{
 	Fixed:             FixedOrdinary,
 	OrdinaryCastKinds: ItemArmor | ItemShield,
-	SkipNegativePower: true,
 	Cap:               9_999_999,
 	SpellCol:          20,
 	CostCol:           0,
@@ -57,7 +55,6 @@ var FirstItemPrice = ItemPriceRow{
 var SecondItemPrice = ItemPriceRow{
 	Fixed:             FixedReplace,
 	OrdinaryCastKinds: ItemArmor | ItemShield,
-	SkipNegativePower: false,
 	Cap:               19_999_999,
 	SpellCol:          20,
 	CostCol:           0,
@@ -162,11 +159,8 @@ func EffectsPrice(base int64, effects []Effect, class ItemClass, magic, spells P
 			if len(params) <= row.SpellCol || params[row.SpellCol] <= 0 {
 				continue
 			}
-			power := OperandPower(e.Operand)
-			if power < 0 && row.SkipNegativePower {
-				continue
-			}
-			price := SpellPrice(params[row.SpellCol], power)
+			// A power below 0 is priced as it stands (SHOP-320, R2-ENGINE-2337).
+			price := SpellPrice(params[row.SpellCol], OperandPower(e.Operand))
 			if row.WrapCast {
 				price = int64(int32(price))
 			}

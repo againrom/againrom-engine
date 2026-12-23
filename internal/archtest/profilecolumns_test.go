@@ -24,7 +24,6 @@ func TestProfileColumnsAreReadAsTableIndices(t *testing.T) {
 	}
 	columns := map[string]map[string]bool{
 		"sim": {"fogOwners": true, "healArm": true, "selfMark": true, "castRecovery": true},
-		"ui":  {"ShroudEdge": true},
 	}
 	for pkg, names := range columns {
 		files, err := filepath.Glob(filepath.Join(root, "pkg", pkg, "*.go"))

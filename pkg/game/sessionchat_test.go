@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"againrom/pkg/sim"
 )
 
 func TestSessionChatLineReachesTheOtherPlayerUnlessHeSilencesTheSender(t *testing.T) {
@@ -24,7 +26,7 @@ func TestSessionChatLineReachesTheOtherPlayerUnlessHeSilencesTheSender(t *testin
 	if !lines("hello") {
 		t.Fatal("the other player's line did not arrive")
 	}
-	mw2.silent = map[uint32]bool{mw1.localSlot: true}
+	sim.Step(mw2.world, []sim.Command{sim.SetRelation(mw2.localSlot, mw1.localSlot, silentRelation, silentRelation)})
 	if lines("again") {
 		t.Fatal("a silenced player's line was shown")
 	}

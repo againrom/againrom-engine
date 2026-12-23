@@ -39,7 +39,7 @@ var flightWitnessDigests = map[string]string{
 // releases its shot, and not the first game's.
 func TestFlightProfilesAreGameData(t *testing.T) {
 	if got, want := secondGameFiles.flight, (flightProfile{FlightProfile: sim.FlightProfile{Release: sim.ReleaseAtClient,
-		StartFromMovedCaster: true, ShotsNeedArt: true}, classRule: (*mapWorld).drawnFlightClassRule}); !sameFlightProfile(got, want) {
+		ShotsNeedArt: true}, classRule: (*mapWorld).drawnFlightClassRule}); !sameFlightProfile(got, want) {
 		t.Fatalf("second game's flight profile %+v, want %+v", got, want)
 	}
 	if got, want := firstGameFiles.flight, (flightProfile{registryRows: true, classRule: storedFlightClass}); !sameFlightProfile(got, want) {

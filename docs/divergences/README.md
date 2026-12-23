@@ -112,6 +112,7 @@ and adds the new file to the table below.
 |---|
 | `docs/divergences/accepted/base/client.md` |
 | `docs/divergences/accepted/base/inventory.md` |
+| `docs/divergences/accepted/base/magic.md` |
 | `docs/divergences/accepted/base/map-editor-maps-and-units.md` |
 | `docs/divergences/accepted/base/menus.md` |
 | `docs/divergences/accepted/base/saves.md` |
@@ -124,7 +125,6 @@ and adds the new file to the table below.
 | `docs/divergences/accepted/rom1/dialogue.md` |
 | `docs/divergences/accepted/rom1/magic.md` |
 | `docs/divergences/accepted/rom1/menus.md` |
-| `docs/divergences/accepted/rom1/presentation.md` |
 | `docs/divergences/accepted/rom1/saves-actions.md` |
 | `docs/divergences/accepted/rom1/saves-city.md` |
 | `docs/divergences/accepted/rom1/saves-entities.md` |

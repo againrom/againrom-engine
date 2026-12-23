@@ -48,8 +48,8 @@ func TestEffectsPriceMatchesBothGamesRows(t *testing.T) {
 		{"fixed effect ordinary vs replace armour", 1000, ItemArmor, withFixed, 13079, 500},
 		// R2-ENGINE-2336, R2-ENGINE-2337: the first one's dword, no cap.
 		{"fixed effect past the cap", 1000, ItemArmor, []Effect{{Kind: 1, Operand: 30_000_000}}, 1000, 30_000_000},
-		// R2-ENGINE-2336: the level is a signed word.
-		{"negative cast power skipped vs signed", 1000, ItemWeapon, negPower, 9750, 9750 + 250},
+		// SHOP-320, R2-ENGINE-2336: the level is a signed word.
+		{"negative cast power is signed", 1000, ItemWeapon, negPower, 9750 + 250, 9750 + 250},
 		// SHOP-163, R2-ENGINE-2337: a negative sum adds its negative surcharge.
 		{"negative points", 1000, ItemArmor, []Effect{{Kind: 5, Mode: 1, Operand: 0xffba}}, -4833, -4833},
 		{"negative cost", 10000, ItemArmor, []Effect{{Kind: 6, Operand: 70}}, 4167, 4167},

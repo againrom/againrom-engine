@@ -796,11 +796,11 @@ func seatWorld(r missionRequest, rules campaignService, table *mapload.Table, ms
 		}
 		// A fresh viewer has no light yet: light it before openMission
 		// projects the current tick.
-		v.RestoreLightClock(ms.World.Tick(), rules.loadForcesLight())
+		v.RestoreLightClock(ms.World.Tick())
 		return nil
 	}
 	if _, hasClock := ms.World.SessionClock(); hasClock && !r.fresh() {
-		v.RestoreLightClock(ms.World.Tick(), rules.loadForcesLight())
+		v.RestoreLightClock(ms.World.Tick())
 	}
 	mapload.BindFlightInputs(ms.World, table)
 	return nil

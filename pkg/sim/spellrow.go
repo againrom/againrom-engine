@@ -14,8 +14,6 @@ type spellRow struct {
 	// drainAstral: the Drain Life roll is scaled by the target's signed
 	// Astral resistance with no bound (R2-ENGINE-2232).
 	drainAstral bool
-	// drainWord: the Drain Life roll keeps a signed 16-bit word.
-	drainWord bool
 	// drainCredits: every Drain Life hit that takes health stores the caster
 	// and the spell as the victim's killer (R2-ENGINE-1767); the kill route
 	// applies its own class, health and owner test.
@@ -37,7 +35,6 @@ var spellRows = [rules.SpellGameSecond + 1]spellRow{
 	rules.SpellGameFirst: {
 		spanFloor:     0,
 		drainAstral:   false,
-		drainWord:     true,
 		drainCredits:  false,
 		wholeColumns:  true,
 		poisonDivisor: 30,
@@ -47,7 +44,6 @@ var spellRows = [rules.SpellGameSecond + 1]spellRow{
 	rules.SpellGameSecond: {
 		spanFloor:     1,
 		drainAstral:   true,
-		drainWord:     false,
 		drainCredits:  true,
 		wholeColumns:  true,
 		poisonDivisor: 45,
@@ -73,15 +69,13 @@ func (s *spellRow) drainAmount(w *World, ti int, base, spread int64) int64 {
 }
 
 // drainAfter is a Drain Life roll v after the row's Astral word astral and
-// width: v*(100-astral)/100 truncated toward zero where drainAstral holds.
+// width, a signed 16-bit word: v*(100-astral)/100 truncated toward zero where
+// drainAstral holds.
 func (s *spellRow) drainAfter(v int64, astral int32) int64 {
 	if s.drainAstral {
 		v = scaleByResistance(v, int16(astral))
 	}
-	if s.drainWord {
-		v = int64(int16(v))
-	}
-	return v
+	return int64(int16(v))
 }
 
 // creditDrain stores the caster ci and the spell as the killer of ti where

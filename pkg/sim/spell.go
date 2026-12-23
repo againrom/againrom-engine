@@ -1116,7 +1116,6 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 		obs.recordFromResult(w, ci, vi, rule, false, castFromX, castFromY, restored)
 		obs.recordVictims(victims)
 	}
-	w.recountROM2Activity()
 	return true
 }
 

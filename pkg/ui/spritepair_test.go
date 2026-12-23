@@ -120,23 +120,13 @@ func TestShotSiblingUsesTheSharedHalfAlphaDraw(t *testing.T) {
 	boundary := sackFrame(10, 9)
 	attachSibling(t, f, boundary)
 	v.SetSpellBolts([]SpellBolt{{Cell: image.Pt(2, 2), To: image.Pt(2, 2), Pos: image.Pt(2*ShotScale, 2*ShotScale), Sheet: &terrain.EffectSheet{Frames: []*terrain.EffectFrame{f}}, Mirror: true}})
-	original := v.missionScreen
-	defer v.SetMissionScreen(original)
-	for _, always := range []bool{false, true} {
-		screen := original
-		screen.EffectBoundaryAlways = always
-		v.SetMissionScreen(screen)
-		for _, on := range []bool{true, false} {
-			v.SetGraphicsOptions(GraphicsOptions{Smoothing: on})
-			var rec graphicsAlphaRecorder
-			v.drawSpellArt(&rec, v.spellArtPlacements(), SpellProjectiles)
-			want := graphicsAlphaRecorder{1}
-			if on || always {
-				want = append(want, 0.5)
-			}
-			if !reflect.DeepEqual(rec, want) {
-				t.Fatalf("always %v, smoothing %v: %v want %v", always, on, rec, want)
-			}
+	// A shot's picture reads no Smoothing (SPR256-191, R2-ENGINE-5554).
+	for _, on := range []bool{true, false} {
+		v.SetGraphicsOptions(GraphicsOptions{Smoothing: on})
+		var rec graphicsAlphaRecorder
+		v.drawSpellArt(&rec, v.spellArtPlacements(), SpellProjectiles)
+		if !reflect.DeepEqual(rec, graphicsAlphaRecorder{1, 0.5}) {
+			t.Fatalf("smoothing %v: %v want 1 then 0.5", on, rec)
 		}
 	}
 	v.SetSpellBolts([]SpellBolt{{Cell: image.Pt(2, 2), To: image.Pt(2, 2), Pos: image.Pt(-ShotScale/4, 2*ShotScale), AbsolutePosition: true, Sheet: &terrain.EffectSheet{Frames: []*terrain.EffectFrame{f}}}})

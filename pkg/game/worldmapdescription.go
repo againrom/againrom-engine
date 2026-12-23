@@ -41,8 +41,6 @@ type WorldMapDescription struct {
 	Pick string `json:"pick"`
 	// Preview draws the whole route to the target before travel starts.
 	Preview bool `json:"preview"`
-	// SkipAtStart lets a skip finish a travel before its first reveal.
-	SkipAtStart bool `json:"skip-at-start"`
 	// AnyKeySkips lets every key skip a travel; without it only Enter does,
 	// and Up and Down under the nearest pick (MENU-233, R2-ENGINE-428).
 	AnyKeySkips bool `json:"any-key-skips"`
@@ -52,9 +50,11 @@ type WorldMapDescription struct {
 	// CrossHold is how many paints past its sheet the Cross counter runs
 	// before a travel may end.
 	CrossHold    int  `json:"cross-hold"`
-	CrossAtEnter bool `json:"cross-at-enter"`
 	RoutePastEnd bool `json:"route-past-end"`
-	RevealLead   int  `json:"reveal-lead"`
+	// RevealLead is the progress the first travel paint finds: 0, so a skip
+	// before it does nothing (MOVE-318, MOVE-319), or 8, so a skip ends the
+	// travel at once (R2-ENGINE-5733, R2-ENGINE-5734).
+	RevealLead int `json:"reveal-lead"`
 	// Task is the sheet drawn at the chosen record while the party stands at
 	// the map's home point; empty for none.
 	Task WorldMapPlace `json:"task"`
@@ -93,21 +93,20 @@ type WorldMapSounds struct {
 // WorldMapPagePolicy supplies the host conditions, record sources and actions
 // of one map opening. Location entries remain campaign operations.
 type WorldMapPagePolicy struct {
-	Open              string                `json:"open"`
-	Build             string                `json:"build"`
-	Mode              string                `json:"mode"`
-	RouteMode         string                `json:"route-mode"`
-	Point             string                `json:"point"`
-	Records           []string              `json:"records"`
-	Font              string                `json:"font"`
-	HomeTitle         bool                  `json:"home-title"`
-	Task              bool                  `json:"task"`
-	History           bool                  `json:"history"`
-	RecordText        bool                  `json:"record-text"`
-	TravelOnOpen      bool                  `json:"travel-on-open"`
-	EscapeSkipsTravel bool                  `json:"escape-skips-travel"`
-	Leave             string                `json:"leave"`
-	Arrival           WorldMapArrivalPolicy `json:"arrival"`
+	Open         string                `json:"open"`
+	Build        string                `json:"build"`
+	Mode         string                `json:"mode"`
+	RouteMode    string                `json:"route-mode"`
+	Point        string                `json:"point"`
+	Records      []string              `json:"records"`
+	Font         string                `json:"font"`
+	HomeTitle    bool                  `json:"home-title"`
+	Task         bool                  `json:"task"`
+	History      bool                  `json:"history"`
+	RecordText   bool                  `json:"record-text"`
+	TravelOnOpen bool                  `json:"travel-on-open"`
+	Leave        string                `json:"leave"`
+	Arrival      WorldMapArrivalPolicy `json:"arrival"`
 
 	// WinTravel shows the road to a won mission's declared successor.
 	WinTravel bool `json:"win-travel"`

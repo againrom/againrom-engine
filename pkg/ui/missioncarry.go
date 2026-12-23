@@ -2,8 +2,9 @@ package ui
 
 import "slices"
 
-// missionCarry is what the mission screen keeps through a change of map, in a
-// game whose TipOutlivesMission is set. It is never saved.
+// missionCarry is what the mission screen keeps through a change of map. It is
+// never saved. The tip is read in both games (SESS-309, R2-ENGINE-5753), the
+// rest in the first (SESS-308).
 type missionCarry struct {
 	// tip is the open mission tip; a LOAD keeps it too (SESS-309).
 	tip string
@@ -28,9 +29,6 @@ func (v *Viewer) carryOut(next bool) missionCarry {
 // carryIn puts the carry on the screen being entered. A tip the new mission
 // already shows stays, and a member who did not come along is not selected.
 func (v *Viewer) carryIn(c missionCarry) {
-	if !v.missionScreen.TipOutlivesMission {
-		return
-	}
 	if c.tip != "" && v.mtip.text == "" {
 		v.ShowMissionTip(c.tip)
 	}

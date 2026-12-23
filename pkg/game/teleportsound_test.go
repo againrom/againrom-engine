@@ -138,19 +138,20 @@ func TestTeleportSoundHeroClass(t *testing.T) {
 	}
 }
 
-// The second game voices a Teleport cast at the cell the cast began in; the
-// first game keeps the caster's live cell for its animation sound (DIV-4289).
+// A Teleport sounds at the caster's place on the AttackDelay tick, in both
+// games: where he appears when the move came first, else where he stands
+// (ANIM-TELEPORT-172, R2-ENGINE-5711).
 func TestTeleportSoundCell(t *testing.T) {
 	for _, tc := range []struct {
 		name                  string
 		second, scroll, queue bool
-		// cells is the cell of each cast's start, in the order the casts sound.
+		// cells is where each cast sounds, in order; the move goes to (12,8).
 		cells []image.Point
 	}{
-		{"second game book", true, false, false, []image.Point{{X: 8, Y: 8}}},
-		{"second game scroll", true, true, false, []image.Point{{X: 8, Y: 8}}},
-		{"second game queued scroll", true, true, true, []image.Point{{X: 8, Y: 8}, {X: 12, Y: 8}}},
-		{"first game book", false, false, false, nil},
+		{"second game book", true, false, false, []image.Point{{X: 12, Y: 8}}},
+		{"second game scroll", true, true, false, []image.Point{{X: 12, Y: 8}}},
+		{"second game queued scroll", true, true, true, []image.Point{{X: 12, Y: 8}, {X: 12, Y: 8}}},
+		{"first game book, sound before the move", false, false, false, []image.Point{{X: 8, Y: 8}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mw, _ := teleportSoundWorld(t, tc.second, tc.scroll, false, tc.queue, secondMageClass)
@@ -166,26 +167,13 @@ func TestTeleportSoundCell(t *testing.T) {
 			if len(got) == 0 {
 				t.Fatal("no sound heard")
 			}
-			if !tc.second {
-				for _, h := range got {
-					if h.cell != h.live {
-						t.Errorf("first game sound at %v, want the live cell %v", h.cell, h.live)
-					}
-				}
-				return
-			}
 			if len(got) != len(tc.cells) {
 				t.Fatalf("heard %d sounds, want %d", len(got), len(tc.cells))
 			}
-			jumped := false
 			for i, h := range got {
-				jumped = jumped || h.live != tc.cells[0]
-				if h.cell != tc.cells[i] {
-					t.Errorf("sound %d at %v (caster now at %v), want the start cell %v", i, h.cell, h.live, tc.cells[i])
+				if h.cell != tc.cells[i] || h.live != tc.cells[i] {
+					t.Errorf("sound %d at %v with the caster at %v, want both at %v", i, h.cell, h.live, tc.cells[i])
 				}
-			}
-			if !jumped {
-				t.Fatal("the caster never left the first start cell; the test proves nothing")
 			}
 		})
 	}

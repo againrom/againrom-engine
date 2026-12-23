@@ -13,31 +13,13 @@ import (
 
 // shroudShader is the per-pixel shroud pass over one terrain quad: the level
 // of terrain.ShroudLevel, then the packed pixel looked up in row L of
-// shroudTable (TERR-FOG-084). Level 0 leaves the pixel as it is. With
-// Gradient set it darkens by the corner levels interpolated across the quad's
-// two triangles instead. src is the destination position, read from the copy
-// of the scene; image 1 is terrain.StepTexture, image 2 shroudTable.
+// shroudTable (TERR-FOG-084, R2-ENGINE-5741). Level 0 leaves the pixel as it
+// is. src is the destination position, read from the copy of the scene;
+// image 1 is terrain.StepTexture, image 2 shroudTable.
 const shroudShader = `//kage:unit pixels
 package main
 
 var GreenBits float
-var Gradient float
-
-func gradient(c, colour vec4, x, y, yTR, yBL, yBR float) vec4 {
-	a := colour.x
-	det := 32.0*yBR - 32.0*yTR
-	if (32.0*y-yBR*x)*(yTR-yBR) >= 0.0 && det != 0.0 {
-		u := (x*yBR - 32.0*y) / det
-		w := (32.0*y - yTR*x) / det
-		a = (1.0-u-w)*colour.x + u*colour.y + w*colour.w
-	} else if yBL != 0.0 {
-		u := x / 32.0
-		w := (32.0*y - yBR*x) / (32.0 * yBL)
-		a = (1.0-u-w)*colour.x + u*colour.w + w*colour.z
-	}
-	a = floor(clamp(a, 0.0, 1.0)*255.0+0.5) / 255.0
-	return vec4(c.rgb*(1.0-a), a+c.a*(1.0-a))
-}
 
 func edge(near, far, i float, forward bool) float {
 	d := abs(far - near)
@@ -59,9 +41,6 @@ func Fragment(dst vec4, src vec2, colour vec4, custom vec4) vec4 {
 	p := floor(custom.w + 0.5)
 	yBL := mod(p, 1024.0) - 512.0
 	yBR := floor(p/1024.0) - 512.0
-	if Gradient == 1.0 {
-		return gradient(c, colour, custom.x, custom.y, yTR, yBL, yBR)
-	}
 	top := edge(0.0, yTR, i, 0.0 < yTR)
 	h := edge(yBL, yBR, i, yBL >= yBR) - top
 	h = max(h, 1.0)
@@ -139,17 +118,14 @@ func shroudTable(layout backdrop.Layout, mode backdrop.Mode) *image.RGBA {
 	return dst
 }
 
-// shroudUniforms is the pass's pixel format and the game's shading of a quad.
+// shroudUniforms is the pass's pixel format.
 func (v *Viewer) shroudUniforms() map[string]any {
 	bits := float32(6)
 	if v.dialogueBackdrop.policy.Layout == backdrop.RGB555 {
 		bits = 5
 	}
-	return map[string]any{"GreenBits": bits, "Gradient": shroudEdgeGradient[v.missionScreen.ShroudEdge]}
+	return map[string]any{"GreenBits": bits}
 }
-
-// shroudEdgeGradient is the pass's Gradient uniform for each ShroudEdge.
-var shroudEdgeGradient = [...]float32{ShroudEdgeRamp: 0, ShroudEdgeGradient: 1}
 
 // drawShroudTiles submits every drawn cell with a shrouded corner as its
 // terrain quad. A cell whose four corners are visible draws nothing

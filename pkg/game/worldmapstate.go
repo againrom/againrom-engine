@@ -145,13 +145,12 @@ func (s *worldMapState) finishCross() {
 // skipTravel is the skip a click that misses every scroll, a press during a
 // travel or a key makes (`TOWN-121`, R2-ENGINE-432): it sets the reveal to the
 // route's own end and the Cross counter past its end, so that the next tick
-// arrives. Before the first reveal tick it does nothing unless the description
-// lets a skip finish a travel at its start (DIV-1516).
+// arrives. While the progress is still 0 it does nothing (DIV-1516).
 func (s *worldMapState) skipTravel() {
 	if !s.travelling() {
 		return
 	}
-	if d := s.desc(); s.shown > 0 || s.crossOnly || d != nil && d.SkipAtStart {
+	if d := s.desc(); s.shown > 0 || s.crossOnly || d != nil && d.RevealLead > 0 {
 		s.shown = s.routeEnd()
 		s.finishCross()
 	}
@@ -213,9 +212,6 @@ func (s *worldMapState) startTravel(i int) bool {
 	s.selected = i
 	s.route, s.shown = nil, 0
 	s.roads = nil
-	if d := s.desc(); d == nil || !d.CrossAtEnter {
-		s.cross = 0
-	}
 	if !m.Enabled {
 		return false
 	}

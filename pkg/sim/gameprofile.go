@@ -41,18 +41,9 @@ type gameProfile struct {
 	deathRollAt64 bool
 	// deathItemRoll: the death roll draws the item roll after the gold.
 	deathItemRoll bool
-	// dropGold: how a hand gold drop finds its anchor unit (dropGoldRules,
-	// R2-ENGINE-4290).
-	dropGold dropGoldRule
 	// sessionSackPass: on a session map the world pass culls ground sacks past
 	// W/2 and spawns a random sack at 1/21 below W/2 (R2-ENGINE-4446).
 	sessionSackPass bool
-	// sessionBless: a session map in Deathmatch or Teamplay applies the bless
-	// rules (sessionBlessRules).
-	sessionBless bool
-	// silentDiplomacyColumn: the Diplomacy Settings window carries a fourth,
-	// silent relation column, relation bit 4.
-	silentDiplomacyColumn bool
 	// scrollPointer: a reader holds one scroll pointer. A scroll read during
 	// a started scroll cast waits in it, the started cast's release destroys
 	// it, and its own cast then pays mana; a replaced waiting scroll is lost
@@ -94,9 +85,6 @@ type gameProfile struct {
 	// activityMask: actor and executor activity come from the second game's
 	// script activity mask rather than first-game activity covers.
 	activityMask bool
-	// cullClearsActionClock: the mission-return cull clears the action-run
-	// end; the first game keeps the one the mission set (SAV-1353).
-	cullClearsActionClock bool
 
 	// formHoldsConstructedGroups: the byte form writes the constructed Group
 	// registry too. The second game's form has no session clock to name an
@@ -126,10 +114,6 @@ type gameProfile struct {
 	// session map; the zero row is the return's search.
 	sessionLeave placeSearch
 
-	// closedRouteFarSearch sends a stored route with a terrain-closed cell
-	// in its look-ahead to one far search (DIV-2048); without it the near
-	// search settles beside a closed waypoint (AI-1362).
-	closedRouteFarSearch bool
 	// castReach: unit-target reach rule for automatic and scroll casts
 	// (castReachRules, R2-ENGINE-348, R2-ENGINE-1143).
 	castReach castReachRule
@@ -145,9 +129,6 @@ type gameProfile struct {
 	// (AI-1490, R2-ENGINE-2176).
 	worldListSweep      bool
 	nearSearchFootprint bool
-	// projectileAim: the point a projectile aims at a unit
-	// (projectileAimPoints, AI-674).
-	projectileAim projectileAimRule
 	// retreatMode: the rule that turns a retreat setting into thresholds
 	// (retreatModeRules).
 	retreatMode retreatModeRule
@@ -335,7 +316,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 		rowtable.Row[func() gameProfile]{Name: "rom1", Value: func() gameProfile {
 			return gameProfile{
 				spellGame:                  rules.SpellGameFirst,
-				fogOwners:                  fogOwnOnly,
+				fogOwners:                  fogOwnersByAlliance,
 				fogScansByRegistry:         false,
 				groupRoute:                 groupRouteProfile{},
 				creatureAim:                firstGameCreatureAim,
@@ -345,10 +326,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				fillsEmptyCreatureBook:     false,
 				deathRollAt64:              false,
 				deathItemRoll:              false,
-				dropGold:                   dropGoldCheckedHead,
 				sessionSackPass:            false,
-				sessionBless:               false,
-				silentDiplomacyColumn:      false,
 				scrollPointer:              true,
 				scrollReplacesUnstarted:    false,
 				tickClock:                  sessionTickClock,
@@ -364,7 +342,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				outcomeReport:              outcomeAtOne,
 				groupActivity:              groupActivityByCover,
 				activityMask:               false,
-				cullClearsActionClock:      false,
 				formHoldsConstructedGroups: false,
 				nativeEffectDriver:         false,
 				movers:                     moversBuilt,
@@ -374,14 +351,12 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				nativeTargetOrders:         false,
 				buildings:                  firstGameBuildings,
 				sessionLeave:               placeSearch{},
-				closedRouteFarSearch:       false,
 				castReach:                  castReachFootprint,
 				blowRelation:               blowRelationBoth,
 				rayReach:                   rayReachAny,
 				bookWalkNoFallback:         false,
 				worldListSweep:             true,
 				nearSearchFootprint:        false,
-				projectileAim:              aimAtCentre,
 				retreatMode:                retreatModeUniform,
 				slope:                      slopeShiftsSigned,
 				fleeSightExtra:             0,
@@ -435,10 +410,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				fillsEmptyCreatureBook:     true,
 				deathRollAt64:              true,
 				deathItemRoll:              true,
-				dropGold:                   dropGoldUncheckedHead,
 				sessionSackPass:            true,
-				sessionBless:               true,
-				silentDiplomacyColumn:      true,
 				scrollPointer:              true,
 				scrollReplacesUnstarted:    true,
 				tickClock:                  nativeTickClock,
@@ -454,7 +426,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				outcomeReport:              outcomeAtNonzero,
 				groupActivity:              groupActivityByMask,
 				activityMask:               true,
-				cullClearsActionClock:      true,
 				formHoldsConstructedGroups: true,
 				nativeEffectDriver:         true,
 				movers:                     moversNative,
@@ -464,14 +435,12 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				nativeTargetOrders:         true,
 				buildings:                  secondGameBuildings,
 				sessionLeave:               secondGameSearch,
-				closedRouteFarSearch:       true,
 				castReach:                  castReachCell,
 				blowRelation:               blowRelationAreaGated,
 				rayReach:                   rayReachKeyed,
 				bookWalkNoFallback:         true,
 				worldListSweep:             true,
 				nearSearchFootprint:        true,
-				projectileAim:              aimAtSavedPoint,
 				retreatMode:                retreatModeByClass,
 				slope:                      slopeShiftsMagnitude,
 				fleeSightExtra:             5,
@@ -540,10 +509,6 @@ func (w *World) paysNoReward(e Entity) bool {
 
 // SpellGame is the game whose spell effect rules this World's driver takes.
 func (w *World) SpellGame() rules.SpellGame { return w.game.spellGame }
-
-// SilentDiplomacyColumn reports whether the Diplomacy Settings window carries
-// the fourth, silent relation column, relation bit 4.
-func (w *World) SilentDiplomacyColumn() bool { return w.game.silentDiplomacyColumn }
 
 // RewritesBooksAfterLoad reports a game whose first tick after a LOAD
 // rewrites the local player's books.

@@ -90,13 +90,13 @@ func TestSecondMenuLocksLoadWithoutSave(t *testing.T) {
 	if !reflect.DeepEqual(hovered[false], hovered[true]) {
 		t.Error("a locked Load draws a different hover overlay than an unlocked one")
 	}
-	// Loss control: the first game's table never locks Load.
+	// The first game's menu locks it too.
 	a := newTestApp(t, appRows(1), okLoader(t))
 	a.SetSaveSeams(nil, func() []SaveEntry { return nil }, nil)
 	a.SetSaveFiles(func() bool { return false })
 	clickButton(a, menu.LoadGameButton, now)
-	if a.Screen() != ScreenLoad {
-		t.Fatalf("first game's Load without a save opens %v, want the LOAD window", a.Screen())
+	if a.Screen() != ScreenMenu {
+		t.Fatalf("first game's Load without a save opens %v, want the menu", a.Screen())
 	}
 }
 

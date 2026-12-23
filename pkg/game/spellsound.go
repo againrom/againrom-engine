@@ -57,16 +57,6 @@ func (mw *mapWorld) actorSoundFine(e sim.Entity) image.Point {
 	return fine
 }
 
-// semanticAt voices slot at a cell and fine position the caller kept.
-func (mw *mapWorld) semanticAt(source string, slot int, owner uint32, cell, fine image.Point) {
-	if slot <= 0 {
-		return
-	}
-	if mw.semanticSound != nil {
-		mw.semanticSound(source, slot, owner, cell, fine)
-	}
-}
-
 func (mw *mapWorld) playActorSound(source string, slot int, e sim.Entity) {
 	if slot <= 0 {
 		return

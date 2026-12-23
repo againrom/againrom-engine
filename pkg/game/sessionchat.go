@@ -41,7 +41,7 @@ func (mw *mapWorld) takeSessionChat() {
 	for _, p := range t.takeChats() {
 		from := p.Player
 		if p.Chat == nil || from == mw.localSlot || !slices.Contains(mw.lockstep.players, from) ||
-			mw.silent[from] || mw.world.Relations().Byte(mw.localSlot, from)&silentRelation != 0 {
+			mw.world.Relations().Byte(mw.localSlot, from)&silentRelation != 0 {
 			continue
 		}
 		mw.view.PostPlayerMessage(mw.cheatDisplayPlayerName(from)+": "+EncodeInstallText(p.Chat.Text, mw.view.TextSelector()), from, consoleLineLife)

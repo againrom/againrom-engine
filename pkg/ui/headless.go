@@ -1246,7 +1246,7 @@ func (a *App) headlessMenuButton(target string) error {
 		return fmt.Errorf("headless activate %q: the menu offers %s",
 			target, strings.Join(names, ", "))
 	}
-	if a.assets.Locked(want, a.flow.pages.hasSave) {
+	if a.assets.Locked(want, !a.flow.pages.noSave) {
 		return fmt.Errorf("headless activate %q: the button is locked", target)
 	}
 	px, py, found := 0, 0, false

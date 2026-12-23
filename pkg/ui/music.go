@@ -197,13 +197,8 @@ func (a *App) syncMusic() {
 		}
 	}
 	next, replace := a.musicRequest()
-	if next.scene == musicUnlisted {
-		if a.music.desc != nil && a.music.desc.Unlisted == MusicUnlistedKeep {
-			replace = false
-		}
-		next.scene = MusicSilent
-	}
-	if !replace {
+	// A screen no scene owns makes no request (MENU-475, R2-ENGINE-838).
+	if !replace || next.scene == musicUnlisted {
 		return
 	}
 	// A completed load always makes a fresh request; the scene's keep rule
@@ -247,7 +242,7 @@ func (a *App) musicScene() (MusicScene, bool, bool) {
 		return MusicSilent, false, true
 	}
 	switch a.flow.screen {
-	case ScreenMenu, ScreenCutsceneLibrary:
+	case ScreenMenu:
 		return MusicMenu, false, true
 	case ScreenCredits:
 		return MusicCredits, false, true
@@ -263,7 +258,7 @@ func (a *App) musicScene() (MusicScene, bool, bool) {
 			return scene, mageFirst, true
 		}
 		return MusicTown, false, true
-	case ScreenGameMenu, ScreenLoad, ScreenDocuments, ScreenSave, ScreenMod:
+	case ScreenCutsceneLibrary, ScreenGameMenu, ScreenLoad, ScreenDocuments, ScreenSave, ScreenMod:
 		// Full-screen overlays retain the list beneath them. Closing one finds
 		// the controller already on the restored scene and is idempotent.
 		return MusicSilent, false, false
@@ -282,7 +277,8 @@ func (m *MusicController) SetScene(scene MusicScene, mageFirst bool) {
 }
 
 // requestFrom applies the shown screen's request. An unchanged request does
-// nothing unless fresh. Silence clears or pauses; a scene that keeps its key
+// nothing unless fresh. Silence pauses the player and keeps its list and
+// position (MENU-474, R2-ENGINE-337); a scene that keeps its key
 // resumes the held entry when it is the one track asked for, in both games
 // (VIDEO-MUSIC-066, R2-ENGINE-335); other requests set a list.
 func (m *MusicController) requestFrom(next musicRequest, fresh bool) {
@@ -302,7 +298,7 @@ func (m *MusicController) requestFrom(next musicRequest, fresh bool) {
 		m.replaceRequest(next)
 		return
 	}
-	if len(tracks) == 0 && m.desc != nil && m.desc.Silence == MusicSilencePause {
+	if len(tracks) == 0 {
 		m.pause()
 		return
 	}
@@ -311,7 +307,7 @@ func (m *MusicController) requestFrom(next musicRequest, fresh bool) {
 	if len(tracks) == 1 {
 		sameKey = m.position >= 0 && m.position < len(m.order) && tracks[0] == m.order[m.position]
 	}
-	if m.set && (len(tracks) == 0 || m.desc.sceneSpec(next.scene).Keep) && sameKey {
+	if m.set && m.desc.sceneSpec(next.scene).Keep && sameKey {
 		if fresh {
 			m.record("skip:" + m.sceneKey(next))
 		}

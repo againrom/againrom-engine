@@ -142,7 +142,7 @@ func init() {
 			keep:       (*flow).keepDiplomacyPage,
 			drop:       (*flow).dropDiplomacy,
 			listWindow: menuWindowAll,
-			settings:   func(f *flow) (settingsPage, bool) { return diplomacyPage(f.diplomacyBars()), true },
+			settings:   func(f *flow) (settingsPage, bool) { return diplomacyPage(diplomacyBars), true },
 			view:       menuSettingsView,
 		},
 		gameMenuEndQuestConfirmation: {

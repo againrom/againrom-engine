@@ -14,8 +14,7 @@ import (
 
 // headlessShroudTarget runs the shroud pass on the CPU: each covered pixel
 // takes black at alpha level*255/16, the level being terrain.ShroudLevel of
-// the quad the vertices carry (shroudVertices), or with the Gradient uniform
-// the corner levels over 16 interpolated across the triangle.
+// the quad the vertices carry (shroudVertices).
 type headlessShroudTarget struct {
 	pixels *image.RGBA
 	err    error
@@ -25,7 +24,7 @@ func (r *headlessShroudTarget) Fill(c color.Color) {
 	draw.Draw(r.pixels, r.pixels.Bounds(), image.NewUniform(c), image.Point{}, draw.Src)
 }
 
-func (r *headlessShroudTarget) DrawTrianglesShader(vertices []ebiten.Vertex, indices []uint16, _ *ebiten.Shader, op *ebiten.DrawTrianglesShaderOptions) {
+func (r *headlessShroudTarget) DrawTrianglesShader(vertices []ebiten.Vertex, indices []uint16, _ *ebiten.Shader, _ *ebiten.DrawTrianglesShaderOptions) {
 	if r.err != nil {
 		return
 	}
@@ -44,7 +43,6 @@ func (r *headlessShroudTarget) DrawTrianglesShader(vertices []ebiten.Vertex, ind
 		uint8(math.Round(float64(q.ColorB) * 16)), uint8(math.Round(float64(q.ColorA) * 16))}
 	yTR, p := int(math.Round(float64(q.Custom2))), int(math.Round(float64(q.Custom3)))
 	yBL, yBR := p%1024-512, p/1024-512
-	gradient := op != nil && op.Uniforms["Gradient"] == float32(1)
 	for i := 0; i < len(indices); i += 3 {
 		if int(indices[i]) >= len(vertices) || int(indices[i+1]) >= len(vertices) || int(indices[i+2]) >= len(vertices) {
 			r.err = fmt.Errorf("headless shroud: triangle index outside vertices")
@@ -64,12 +62,6 @@ func (r *headlessShroudTarget) DrawTrianglesShader(vertices []ebiten.Vertex, ind
 				wb := ((cy-ay)*(px-cx) + (ax-cx)*(py-cy)) / den
 				wc := 1 - wa - wb
 				if wa < -1e-9 || wb < -1e-9 || wc < -1e-9 {
-					continue
-				}
-				if gradient {
-					at := func(k uint16) float64 { return float64(lv[min(int(k), 3)]) / 16 }
-					alpha := wa*at(indices[i]) + wb*at(indices[i+1]) + wc*at(indices[i+2])
-					r.pixels.SetRGBA(x, y, color.RGBA{A: uint8(math.Round(min(max(alpha, 0), 1) * 255))})
 					continue
 				}
 				col := min(max(int(math.Floor(wa*float64(a.Custom0)+wb*float64(b.Custom0)+wc*float64(c.Custom0))), 0), terrain.CellSize-1)

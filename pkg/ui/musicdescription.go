@@ -17,17 +17,15 @@ import (
 // form carries a cite list naming the claim, divergence row or owner ruling
 // behind its values; the controller ignores it.
 type MusicDescription struct {
-	Music    string                      `json:"music"`
-	Cite     []string                    `json:"cite"`
-	Archive  MusicArchiveSpec            `json:"archive"`
-	Tracks   []string                    `json:"tracks"`
-	List     string                      `json:"list"`
-	Silence  string                      `json:"silence"`
-	Unlisted string                      `json:"unlisted"`
-	Scenes   map[string]MusicSceneSpec   `json:"scenes"`
-	Towns    map[string]MusicTrackChoice `json:"towns"`
-	Areas    *MusicAreaSpec              `json:"areas"`
-	Fade     *MusicFadeSpec              `json:"fade"`
+	Music   string                      `json:"music"`
+	Cite    []string                    `json:"cite"`
+	Archive MusicArchiveSpec            `json:"archive"`
+	Tracks  []string                    `json:"tracks"`
+	List    string                      `json:"list"`
+	Scenes  map[string]MusicSceneSpec   `json:"scenes"`
+	Towns   map[string]MusicTrackChoice `json:"towns"`
+	Areas   *MusicAreaSpec              `json:"areas"`
+	Fade    *MusicFadeSpec              `json:"fade"`
 	// RenewAfterMovie: the request after a movie sets its list anew
 	// (R2-ENGINE-1637); the menu keeps its held track. RenewOnVisitClose: closing a shop or an inn outside
 	// the campaign does too (R2-ENGINE-838).
@@ -89,20 +87,6 @@ const (
 	MusicListOrdered  = "ordered"
 )
 
-// The silence rules. Clear: a silent request stops the player and drops its
-// list. Pause: it stops the player and keeps the list and the position.
-const (
-	MusicSilenceClear = "clear"
-	MusicSilencePause = "pause"
-)
-
-// The unlisted rules: what a screen no scene owns does. Silence: it makes a
-// silent request. Keep: it makes no request.
-const (
-	MusicUnlistedSilence = "silence"
-	MusicUnlistedKeep    = "keep"
-)
-
 // musicSceneNames are the scene names a description may key.
 var musicSceneNames = map[string]MusicScene{
 	"menu": MusicMenu, "credits": MusicCredits, "chargen": MusicChargen, "campaign": MusicCampaign,
@@ -132,10 +116,6 @@ func (d *MusicDescription) validate() error {
 		return fmt.Errorf("no archive path")
 	case d.List != MusicListShuffled && d.List != MusicListOrdered:
 		return fmt.Errorf("list rule %q", d.List)
-	case d.Silence != MusicSilenceClear && d.Silence != MusicSilencePause:
-		return fmt.Errorf("silence rule %q", d.Silence)
-	case d.Unlisted != MusicUnlistedSilence && d.Unlisted != MusicUnlistedKeep:
-		return fmt.Errorf("unlisted rule %q", d.Unlisted)
 	case d.Areas != nil && d.Areas.Period <= 0:
 		return fmt.Errorf("area period %d", d.Areas.Period)
 	case d.Fade != nil && (d.Fade.DurationMS <= 0 || d.Fade.Threshold <= 0 || d.Fade.IntervalMS <= 0):

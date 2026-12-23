@@ -152,14 +152,14 @@ func TestAttackFacingSecondGameKeepsAimAndAcquisition(t *testing.T) {
 	pair[1].TokenSize = 3
 	w = shotWorld(t, pair...)
 	asSecondGame(t, w)
-	if x, y := w.projectileAimPoint(w.entities[1]); x != 1408 || y != 1152 {
+	if x, y := w.projectileAimPoint(w.entities[1]); x != 1664 || y != 1408 {
 		t.Fatalf("second-game aim %d,%d", x, y)
 	}
 	if _, ok := w.ReleaseCast(CastRecord{Caster: 1, Picture: 10, Target: 2, HasTarget: true, X: 384, Y: 1152, Segments: 8}); !ok {
 		t.Fatal("second-game cast refused")
 	}
 	p, _ := savedProjectileOf(w, 0)
-	if p.ActionX != 1408 || p.ActionY != 1152 {
+	if p.ActionX != 1664 || p.ActionY != 1408 {
 		t.Fatalf("second-game cast aim %d,%d", p.ActionX, p.ActionY)
 	}
 }

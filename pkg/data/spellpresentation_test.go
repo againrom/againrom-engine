@@ -91,7 +91,7 @@ func TestTheFirstSetIsTheFirstGamesRulesUnchanged(t *testing.T) {
 		if row >= 1 && row <= 28 {
 			wantCast, wantSlot = 500+2*row+8, 500+2*row+9
 			if wantSlot == 551 {
-				wantDelay = 8
+				wantDelay = 9
 			}
 		}
 		if cast != wantCast || slot != wantSlot || delay != wantDelay {

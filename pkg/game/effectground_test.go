@@ -98,9 +98,8 @@ func groundAnchor(t *testing.T, mw *mapWorld) image.Point {
 	return image.Point{}
 }
 
-// A second-game effect record off its cell centre on rising ground stands at
-// the ground blended at its own point (R2-ENGINE-1518); the first game's
-// stands at its cell's mean corner height.
+// An effect record off its cell centre on rising ground stands at the ground
+// blended at its own point, in both games (ANIM-550, R2-ENGINE-1518).
 func TestSecondGameEffectStandsAtTheGroundBlendedAtItsPoint(t *testing.T) {
 	const x, y = 1*256 + 40, 1*256 + 200
 	proj := terrain.Project(groundAltitudes(), groundW, groundH)
@@ -113,7 +112,7 @@ func TestSecondGameEffectStandsAtTheGroundBlendedAtItsPoint(t *testing.T) {
 		name   string
 		second bool
 		height int
-	}{{"second game", true, blend}, {"first game", false, mean}} {
+	}{{"second game", true, blend}, {"first game", false, blend}} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := groundAnchor(t, groundWorld(t, tc.second, x, y))
 			want := image.Pt(x/8, y/8-tc.height-proj.MinV)
@@ -124,8 +123,8 @@ func TestSecondGameEffectStandsAtTheGroundBlendedAtItsPoint(t *testing.T) {
 	}
 }
 
-// A second-game Lightning end subtracts the ground blended at its point
-// (R2-ENGINE-1516, R2-ENGINE-1518); the first game's its cell's mean.
+// A Lightning end subtracts the ground blended at its point, in both games
+// (ANIM-550, R2-ENGINE-1516, R2-ENGINE-1518).
 func TestSecondGamePathEndSubtractsTheGroundBlendedAtItsPoint(t *testing.T) {
 	cell, launch := image.Pt(1, 1), image.Pt(-90, 60)
 	pos := castOrigin(cell, launch)
@@ -136,7 +135,7 @@ func TestSecondGamePathEndSubtractsTheGroundBlendedAtItsPoint(t *testing.T) {
 		name   string
 		second bool
 		height int
-	}{{"second game", true, groundBlend(proj.Altitude, fine.X, fine.Y)}, {"first game", false, proj.AnchorHeight(1, 1)}} {
+	}{{"second game", true, groundBlend(proj.Altitude, fine.X, fine.Y)}, {"first game", false, groundBlend(proj.Altitude, fine.X, fine.Y)}} {
 		t.Run(tc.name, func(t *testing.T) {
 			mw := groundWorld(t, tc.second, 300, 300)
 			mw.view.SetFlat(false)

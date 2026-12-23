@@ -202,8 +202,8 @@ const originalCharacterNameBytes = 32
 // originalCharacterName is the name the second game's mission entry reads
 // from the REG Character/Name leaf, which overwrites the name the document
 // carried (R2-SESSION-661). A store without the leaf keeps the document's
-// name; the getter's default is not modelled. A first-game file states no
-// such overwrite.
+// name; the getter's default is not modelled. The first game's hero keeps
+// the name of his own record (UNIT-686).
 func originalCharacterName(sf *sav.File, mission bool) (*string, error) {
 	if sf == nil || !mission || !fileCampaign(sf).loadsCharacterName() {
 		return nil, nil

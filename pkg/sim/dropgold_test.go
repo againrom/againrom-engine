@@ -97,7 +97,6 @@ func TestPlayerDropGoldRefusalsChangeNothing(t *testing.T) {
 		{"more than the purse", SelfSlot, 501, []Entity{{ID: 1, X: 5, Y: 5, Owner: SelfSlot}}},
 		{"no actor", SelfSlot, 10, []Entity{{ID: 1, X: 5, Y: 5, Owner: 2}}},
 		{"slot past the roster", 50, 10, []Entity{{ID: 1, X: 5, Y: 5, Owner: SelfSlot}}},
-		{"dead actor", SelfSlot, 10, []Entity{{ID: 1, X: 5, Y: 5, Owner: SelfSlot, HP: -5, MaxHP: 10}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w := dropGoldWorld(t, 500, nil, c.ents...)
@@ -118,17 +117,20 @@ func TestPlayerDropGoldRefusalsChangeNothing(t *testing.T) {
 			t.Fatalf("second game %t, purse -100: purse %#x, ground %+v", second, w.Purse(SelfSlot), w.Sacks())
 		}
 	}
-	// R2-ENGINE-4290: the second game anchors on the player's head unit without
-	// testing off-map or downed state, and drops nothing when the list is empty.
-	for _, head := range []Entity{
-		{ID: 1, X: 10, Y: 20, Owner: SelfSlot, HP: 10, MaxHP: 10, OffMap: true},
-		{ID: 1, X: 10, Y: 20, Owner: SelfSlot, HP: -5, MaxHP: 10},
-	} {
-		w2 := dropGoldWorld(t, 500, nil, head, Entity{ID: 2, X: 30, Y: 40, Owner: SelfSlot, HP: 10, MaxHP: 10})
-		setTestGame(w2, true)
-		Step(w2, []Command{DropGold(SelfSlot, 100, CellPoint{X: 30, Y: 40})})
-		if _, ok := dropGoldSack(t, w2, 10, 20); !ok || w2.Purse(SelfSlot) != 400 {
-			t.Fatalf("second game head %+v: purse %d sacks %+v", head, w2.Purse(SelfSlot), w2.Sacks())
+	// ITEM-362, R2-ENGINE-4290: both games anchor on the player's head unit
+	// without testing off-map or downed state, and drop nothing when the list
+	// is empty.
+	for _, second := range []bool{false, true} {
+		for _, head := range []Entity{
+			{ID: 1, X: 10, Y: 20, Owner: SelfSlot, HP: 10, MaxHP: 10, OffMap: true},
+			{ID: 1, X: 10, Y: 20, Owner: SelfSlot, HP: -5, MaxHP: 10},
+		} {
+			w2 := dropGoldWorld(t, 500, nil, head, Entity{ID: 2, X: 30, Y: 40, Owner: SelfSlot, HP: 10, MaxHP: 10})
+			setTestGame(w2, second)
+			Step(w2, []Command{DropGold(SelfSlot, 100, CellPoint{X: 30, Y: 40})})
+			if _, ok := dropGoldSack(t, w2, 10, 20); !ok || w2.Purse(SelfSlot) != 400 {
+				t.Fatalf("second game %t head %+v: purse %d sacks %+v", second, head, w2.Purse(SelfSlot), w2.Sacks())
+			}
 		}
 	}
 	wEmpty := dropGoldWorld(t, 500, nil, Entity{ID: 1, X: 10, Y: 20, Owner: 2, HP: 10, MaxHP: 10})

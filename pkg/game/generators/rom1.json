@@ -18,7 +18,7 @@
     "name": {
       "rect": [224, 310, 362, 337], "text-at": [224, 321], "ink": [101, 39, 61], "cap": 10, "caret-ms": 500, "tooltip": 256,
       "prompt": {"slot": 125, "at": [224, 305], "align": "left", "ink": [65, 47, 20], "cite": ["TEXT-077"]},
-      "enter-line": 20, "unnamed": "Unnamed", "last-press": true, "over": false,
+      "enter-line": 20, "unnamed": "Unnamed", "over": false,
       "cite": ["TEXT-073", "TEXT-074", "TEXT-075", "TEXT-076", "TEXT-077", "DIV-1496"]
     },
     "heroes": [
@@ -125,7 +125,7 @@
        ],
        "selectable": 5, "cite": ["TOWN-522", "HERO-ROUTE-182"]}
     ],
-    "skill-states": {"selected-at-rest": "on.bmp", "hover": "shine_off.bmp", "selected": "shine_on.bmp", "linger": false, "cite": ["TOWN-522"]},
+    "skill-states": {"selected-at-rest": "on.bmp", "hover": "shine_off.bmp", "selected": "shine_on.bmp", "cite": ["TOWN-522", "MENU-477"]},
     "stats": {
       "value": [[82, 54, 102, 74], [82, 86, 102, 106], [82, 118, 102, 138], [82, 150, 102, 170]],
       "plus": [[107, 54, 127, 74], [107, 86, 127, 106], [107, 118, 127, 138], [107, 150, 127, 170]],

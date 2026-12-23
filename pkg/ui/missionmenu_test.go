@@ -19,7 +19,7 @@ func nativeMenuApp(t *testing.T, size image.Point) *App {
 	a.flow = openMissionMenu(t)
 	a.flow.menuFont = chargenTestFont()
 	a.flow.viewer = backdropViewer(t)
-	a.SetGameMenuProfile(GameMenuProfile{NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, ShadowInPanel: true})
+	a.SetGameMenuProfile(GameMenuProfile{NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}})
 	a.Layout(size.X, size.Y)
 	a.flow.setMenuUp(true)
 	return a
@@ -237,8 +237,9 @@ func TestNativeMissionMenuModRowsFitAndClick(t *testing.T) {
 					}
 				}
 			}
-			if painted != box || pic.RGBAAt(p.Max.X+2, p.Max.Y+2) != frameShadowTone {
-				t.Fatalf("painted frame %v, want %v including shadow", painted, box)
+			body := windowFrame(p, a.flow.menuArt).body()
+			if painted != body || body.Max.Add(image.Pt(dialogShadowBand, dialogShadowBand)) != box.Max {
+				t.Fatalf("painted frame %v, want %v and its shadow under it", painted, body)
 			}
 			for n := range rows {
 				centre := image.Pt(p.Min.X+gameMenuRowLeft+(p.Dx()-gameMenuRowLeft-gameMenuRowInsetR)/2,

@@ -81,9 +81,6 @@ type campaignService interface {
 	// in the campaign that adapter admits commands in.
 	chat() *chatAdapter
 	chatCampaign(town *Town) bool
-	// loadForcesLight is that a LOAD relights for the saved minute instead of
-	// restoring the last scheduled light (SAV-1809).
-	loadForcesLight() bool
 
 	// hires is the hire state town's mission entry reads: its pools, and
 	// the campaign's bank where the game keeps one.
@@ -113,8 +110,9 @@ type campaignService interface {
 	// ownsGame refuses a save whose engine record names a game other than
 	// this campaign's.
 	ownsGame(g base.Game) error
-	// loadsCharacterName is that the mission LOAD reads REG Character/Name
-	// and writes it over the name the document carried (R2-SESSION-661).
+	// loadsCharacterName is that the mission LOAD gives the hero the REG
+	// Character/Name (R2-SESSION-661). The first game reads it into the
+	// session's name alone: the hero's record keeps its own (UNIT-686).
 	loadsCharacterName() bool
 }
 

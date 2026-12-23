@@ -2088,17 +2088,12 @@ func (v *Viewer) SetLightClock(subTicks uint64) {
 }
 
 // RestoreLightClock lights the first frame after a LOAD without advancing the
-// world. Forced, it relights for the saved minute itself, as the first game's
-// LOAD does (SAV-1809); else it rebuilds the last scheduled light. The actual
-// clock is retained, and SetLightClock's ordinary cadence is unchanged.
-func (v *Viewer) RestoreLightClock(subTicks uint64, forced bool) {
+// world: it relights for the saved minute itself, not for the last scheduled
+// one (SAV-1809, R2-ENGINE-5749). SetLightClock's ordinary cadence is
+// unchanged.
+func (v *Viewer) RestoreLightClock(subTicks uint64) {
 	v.lightClock = subTicks
-	if forced {
-		v.relight()
-		return
-	}
-	const period = terrain.SubTicksPerMinute * terrain.RelightPeriodMinutes
-	v.relightAt(subTicks - subTicks%period)
+	v.relight()
 }
 
 // SetTimeFlow moves the day/night cycle's switch and forces a relight on every

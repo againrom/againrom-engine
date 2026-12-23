@@ -165,9 +165,7 @@ func (f *FrontEnd) ShopTables() (secondshop.Tables, bool) { return secondShopTab
 // reaches the shelves at the next arrival (R2-ENGINE-471, R2-ENGINE-473); the
 // first category shows.
 func (s *Shop) enter(tables secondshop.Tables, location int, rnd secondshop.Rand, bag *[]sim.ItemInstance) {
-	if s.profile().undoOnEntry {
-		s.undo(bag)
-	}
+	s.undo(bag)
 	s.category, s.tables, s.location = 0, tables, location
 	if location < 0 || s.records[location] == nil {
 		return

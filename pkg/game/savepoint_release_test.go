@@ -81,7 +81,9 @@ func TestReleaseTwoSavePointsMissionAndCity(t *testing.T) {
 		t.Fatal("a cancelled LOAD let the pending return SAVE", err, app.Screen())
 	}
 	gold := f.Town.Gold()
+	screen.WorldMapTick()
 	screen.Back()
+	screen.WorldMapTick()
 	if !screen.AtTownSquare() || f.Town.Gold() != gold {
 		t.Fatal("ordinary return completion changed purse")
 	}

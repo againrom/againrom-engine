@@ -174,7 +174,9 @@ func (mw *mapWorld) passMapTime() {
 		if seconds < 60 {
 			row, n = mw.view.Words().MapChangeIn[1], seconds
 		}
+		// The line plays the notice sound once (R2-ENGINE-5763).
 		mw.postSessionNotice(strings.Replace(row, "%d", strconv.Itoa(n), 1))
+		mw.view.PlayUISound(ui.UISoundQuestNotice)
 	}
 }
 

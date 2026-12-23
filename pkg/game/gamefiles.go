@@ -41,8 +41,9 @@ type gameFiles struct {
 	cursorHotspots  [28]image.Point
 	table           databin.Layout
 	mapFormat       alm.Format
-	// objectMargins are the edge cells that draw no object; zero, the first
-	// game's, draws every cell.
+	// objectMargins are the edge cells that draw no object: the second game's
+	// copy of the plane is empty there (R2-ENGINE-5732); the first game's
+	// painter tests no map edge (ANIM-549).
 	objectMargins objectMargins
 	// editorCatalog is how the editor's unit and structure palettes list the
 	// data.bin rows and name a placement whose keys reach none.
@@ -70,7 +71,9 @@ type gameFiles struct {
 	// draws no death item.
 	deathItems func(*mapload.Table) sim.DeathItemDraw
 	// storedWeaponSpell writes a worn Weapon's Spell as the World holds it,
-	// without building a missing one: no second-game claim states the rule.
+	// without building a missing one. The original's hire equip builds it and
+	// its LOAD does not, as in the first game (R2-ENGINE-5709, R2-ENGINE-5714,
+	// R2-ENGINE-5715); the town's equip is not moved to that rule yet.
 	storedWeaponSpell bool
 	// shippedOwnerColours is the column a shipped mission's owners take their
 	// colour from: the map player row's, or the owner ordinal (R2-ENGINE-963).
@@ -97,7 +100,9 @@ type gameFiles struct {
 	savePages func(*FrontEnd) *ui.SavePages
 	ownSaves  bool
 	// missionAutosaveLabel is the label a mission-start autosave of the
-	// given mission carries.
+	// given mission carries. Both originals take row 55 of patch.txt
+	// (TEXT-314, R2-ENGINE-271); the first game names the mission by the
+	// owner's word (DIV-2167).
 	missionAutosaveLabel func(w ui.Words, mission int) string
 	boundedSaveView      bool
 	// characterDelete shows Delete on the character list page: the first
@@ -138,7 +143,8 @@ type gameFiles struct {
 	// purseMoneyWord makes the inventory purse's hover the install's one-line
 	// money word.
 	purseMoneyWord bool
-	// optionHints gives a patched Game Options caption as its box's hint too.
+	// optionHints gives a patched Game Options caption as its box's hint too
+	// (MENU-068); no box of the second game has a hint (R2-ENGINE-5730).
 	optionHints bool
 	// missionScreen is the game's mission screen layout data.
 	missionScreen ui.MissionScreen
@@ -176,21 +182,10 @@ type gameFiles struct {
 	// manaSpellcaster gives a creature without a mana pool no SPELLCASTER
 	// caption, as a person without one has none (DIV-4086).
 	manaSpellcaster bool
-	// fogStampAfterLoad folds the party's sight into the restored fog before
-	// the first frame after a LOAD (TERR-FOG-268).
-	fogStampAfterLoad bool
 	// flight is the record producer's profile.
 	flight flightProfile
 	// targetMarkOnRelease attaches Heal and Drain showers to their actor.
 	targetMarkOnRelease bool
-	// teleportSoundAtStart sounds a Teleport's run at the cell the cast began
-	// in (DIV-4289).
-	teleportSoundAtStart bool
-	// riderCastSilent leaves a fighter's weapon spell without the cast sound.
-	riderCastSilent bool
-	// commonBurstSound silences the cell sound of the picture 51 burst, which
-	// sounds from its common driver phase.
-	commonBurstSound bool
 	// projectileCounter tracks and seeds the World's saved projectile free
 	// index across missions.
 	projectileCounter bool
@@ -269,7 +264,7 @@ var firstGameFiles = gameFiles{
 	missionPackClosed:    true,
 	purseMoneyWord:       true,
 	optionHints:          true,
-	missionScreen:        ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, ShroudEdge: ui.ShroudEdgeRamp, InstalledGold: true, HeldItemToFront: true, EnterClosesDocuments: true, OwnerRampNumerals: true, TipOutlivesMission: true},
+	missionScreen:        ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true},
 	boundedSaveView:      true,
 	characterDelete:      true,
 	multiplayerMaps:      MultiplayerMapRule{MinWord70: 2},
@@ -292,15 +287,12 @@ var firstGameFiles = gameFiles{
 	guardRange:      guardRangeAddress,
 	dialogueDefault: dialogueDefaultText,
 
-	fogStampAfterLoad:    true,
-	flight:               flightProfile{registryRows: true, classRule: storedFlightClass, overFog: true},
-	targetMarkOnRelease:  true,
-	teleportSoundAtStart: false,
-	riderCastSilent:      true,
-	commonBurstSound:     true,
-	projectileCounter:    true,
-	loadedTavernStock:    true,
-	unitVoices:           firstGameVoices,
+	flight:              flightProfile{registryRows: true, classRule: storedFlightClass, overFog: true},
+	targetMarkOnRelease: true,
+
+	projectileCounter: true,
+	loadedTavernStock: true,
+	unitVoices:        firstGameVoices,
 	generator: generatorProfile{templates: false, missingProfile: [2]data.Profile{constructorDefaultProfile(), constructorDefaultProfile()},
 		campaignOutfit: false, documents: true, roomCard: false, start: generatorStartMission},
 	// DIV-6220: the second game's sub-objectives, read from page files.
@@ -342,18 +334,13 @@ var firstGameFiles = gameFiles{
 }
 
 // secondGameMenu's town popup stands at (100,100), 440x340 (R2-ENGINE-441).
-// Its windows keep their frame shadow in the panel: no claim of this game
-// states the remap of the scene under a menu window.
 // sessionMenuConduct is a session map's menu conduct in either game, the
 // second game's (DIV-6712).
 var sessionMenuConduct = ui.GameMenuConduct{EndQuestFocus: 1, AbortGameFocus: 2}
 
 var secondGameMenu = ui.GameMenuProfile{Session: &sessionMenuConduct, Rows: ui.SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440),
-	NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 48}, ShadowInPanel: true,
-	EndQuestFocus: 1, AbortGameFocus: 2,
-	DiplomacyColumns: []ui.DiplomacyColumn{ui.DiplomacyEnemy, ui.DiplomacyAlliance, ui.DiplomacyVisible, ui.DiplomacySilent},
-	// DiplomacyBars: seven other Players and the local row (R2-ENGINE-4487: no row dropped).
-	DiplomacyBars: 8}
+	NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 48},
+	EndQuestFocus: 1, AbortGameFocus: 2}
 
 var secondGameFiles = gameFiles{
 	messagePolicy:       reportMessagePolicy,
@@ -418,7 +405,7 @@ var secondGameFiles = gameFiles{
 	opensDocuments:        secondOpensDocuments,
 	packFixed:             secondPackFixed,
 	missionSelectedStarts: []int{0},
-	missionScreen:         ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, ShroudEdge: ui.ShroudEdgeGradient, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, EffectBoundaryAlways: true},
+	missionScreen:         ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, ClampedGold: true, StillNumerals: true},
 	gameMenu:              secondGameMenu,
 	missionBookClosed:     true,
 	dialogueDefault:       dialogueDefaultText,
@@ -439,7 +426,7 @@ var secondGameFiles = gameFiles{
 	unitKeys:            mapload.ServerUnitKeys,
 	creatureRowPictures: true,
 	creaturePortraits:   creaturePortraitProfile{bindingRow: true},
-	stockUse:            mapload.StockUse{Suited: true, CreatureShield: true},
+	stockUse:            mapload.StockUse{Suited: true, CreatureShieldOnly: true},
 	spellArms:           mapload.SecondGameSpellArms,
 	freshPlayers:        mapload.NoFreshPlayers,
 	creatureBooks:       mapload.ClassCellBooks,
@@ -480,23 +467,18 @@ var secondGameFiles = gameFiles{
 	// R2-ENGINE-583.
 	fallbackSpeakers: true,
 	unitSpeakers:     true,
-	flight: flightProfile{FlightProfile: sim.FlightProfile{Release: sim.ReleaseAtClient, StartFromMovedCaster: true, ShotsNeedArt: true},
+	flight: flightProfile{FlightProfile: sim.FlightProfile{Release: sim.ReleaseAtClient, ShotsNeedArt: true},
 		registryRows: false, classRule: (*mapWorld).drawnFlightClassRule, overFog: false},
 	targetMarkOnRelease: true,
-	// R2-ENGINE-704: state 8 for the type's attack frame list, Sfx 554 at
-	// AttackDelay from that run and none from the cast message.
-	teleportSoundAtStart: true,
-	riderCastSilent:      false,
-	heldMarks:            secondHeldMarks,
-	objectives:           objectivesProfile{subobjectives: true, lossEntries: true, npcKeys: true},
-	unitVoices:           secondGameVoices,
+
+	heldMarks:  secondHeldMarks,
+	objectives: objectivesProfile{subobjectives: true, lossEntries: true, npcKeys: true},
+	unitVoices: secondGameVoices,
 	generator: generatorProfile{templates: true, missingProfile: [2]data.Profile{{Fighter: true, HealthColumn: true}, {Fighter: false, HealthColumn: true}},
 		campaignOutfit: true, documents: false, roomCard: true, start: generatorStartTown},
 	// The first game's columns, which the second game leaves at their zero.
 	heroLabelSpeakers: nil,
 	boundedSaveView:   false,
-	fogStampAfterLoad: false,
-	commonBurstSound:  false,
 	projectileCounter: false,
 	loadedTavernStock: false,
 	optionHints:       false,

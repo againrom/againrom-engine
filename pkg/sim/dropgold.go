@@ -6,66 +6,21 @@ package sim
 // rather than an entity and is applied before entity lookup.
 const KindPlayerDropGold uint8 = 0x23
 
-// dropGoldRule selects how a hand gold drop finds its anchor unit.
-type dropGoldRule uint8
-
-const (
-	// dropGoldCheckedHead anchors on the first living on-map actor of the
-	// slot, in the Player's Groups or the actor traversal order.
-	dropGoldCheckedHead dropGoldRule = iota
-	// dropGoldUncheckedHead anchors on the player's head unit without testing
-	// off-map or downed state (R2-ENGINE-4290).
-	dropGoldUncheckedHead
-)
-
-// dropGoldRow holds one dropGoldRule's bodies: which owner unit qualifies,
-// and the walk that finds the first qualifying unit when the saved Player
-// registry names none.
-type dropGoldRow struct {
-	usable func(e Entity, slot uint32) bool
-	first  func(w *World, usable func(int) bool) int
-}
-
-var dropGoldRules = [...]dropGoldRow{
-	dropGoldCheckedHead: {
-		usable: func(e Entity, slot uint32) bool { return e.Owner == slot && !e.OffMap && e.Alive() },
-		first: func(w *World, usable func(int) bool) int {
-			for _, id := range w.actorTraversalIDs() {
-				if i := indexOfEntity(w.entities, id); i >= 0 && usable(i) {
-					return i
-				}
-			}
-			return -1
-		},
-	},
-	dropGoldUncheckedHead: {
-		usable: func(e Entity, slot uint32) bool { return e.Owner == slot && !e.InLife(LifeBones) },
-		first: func(w *World, usable func(int) bool) int {
-			for i := range w.entities {
-				if usable(i) {
-					return i
-				}
-			}
-			return -1
-		},
-	},
-}
-
-// playerFirstActor is the index of the addressed roster slot's first living
-// on-map actor, or -1 when the slot has none or its binding is ambiguous.
+// playerFirstActor is the index of the addressed roster slot's first unit, or
+// -1 when the slot has none or its binding is ambiguous. A fallen or off-map
+// unit counts until it is torn down (ITEM-362, R2-ENGINE-4290).
 //
 // With a saved Player registry the slot must name exactly one Player
-// container; the first living bound member of that Player's Groups, in the
+// container; the first bound member of that Player's Groups, in the
 // maintained container order, is the actor. A slot named by two containers is
 // ambiguous and has no first actor. Actors the registry does not bind, and
-// worlds without a registry, use the profile's fallback walk.
+// worlds without a registry, are walked in the World's order.
 // Neither the current selection nor the smallest entity ID takes part.
 func (w *World) playerFirstActor(slot uint32) int {
 	if slot >= w.players() {
 		return -1
 	}
-	row := dropGoldRules[w.game.dropGold]
-	usable := func(i int) bool { return row.usable(w.entities[i], slot) }
+	usable := func(i int) bool { return w.entities[i].Owner == slot && !w.entities[i].InLife(LifeBones) }
 	if w.savedGroups.PlayersPresent {
 		var player uint32
 		for _, p := range w.savedGroups.Players {
@@ -90,7 +45,12 @@ func (w *World) playerFirstActor(slot uint32) int {
 			}
 		}
 	}
-	return row.first(w, usable)
+	for i := range w.entities {
+		if usable(i) {
+			return i
+		}
+	}
+	return -1
 }
 
 // applyPlayerDropGold debits the addressed player's purse and puts the gold on

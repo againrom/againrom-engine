@@ -18,7 +18,7 @@
     "name": {
       "rect": [300, 433, 464, 449], "text-at": [300, 434], "ink": [255, 255, 116], "cap": 10, "caret-ms": 500, "tooltip": 256,
       "prompt": {"slot": 365, "at": [290, 434], "align": "right", "ink": [185, 159, 73], "cite": ["R2-ENGINE-284", "R2-ENGINE-386", "DIV-2769"]},
-      "enter-line": 20, "unnamed": "Unnamed", "last-press": false, "over": true,
+      "enter-line": 20, "unnamed": "Unnamed", "over": true,
       "cite": ["R2-ENGINE-284", "R2-ENGINE-285", "R2-ENGINE-384", "R2-ENGINE-386", "DIV-2769"]
     },
     "clan": {
@@ -133,7 +133,7 @@
        ],
        "selectable": 4, "tooltip": 176, "cite": ["R2-ENGINE-288", "R2-ENGINE-289"]}
     ],
-    "skill-states": {"selected-at-rest": "on.bmp", "hover": "shine_off.bmp", "selected": "shine_on.bmp", "linger": true, "cite": ["R2-ENGINE-288", "DIV-4094"]},
+    "skill-states": {"selected-at-rest": "on.bmp", "hover": "shine_off.bmp", "selected": "shine_on.bmp", "cite": ["R2-ENGINE-288", "DIV-4094"]},
     "stats": {
       "value": [[82, 54, 102, 74], [82, 86, 102, 106], [82, 118, 102, 138], [82, 150, 102, 170]],
       "plus": [[107, 54, 127, 74], [107, 86, 127, 106], [107, 118, 127, 138], [107, 150, 127, 170]],
@@ -167,6 +167,7 @@
     "command-sink": [1, 1],
     "preview": {"figure-offset": [0, 2], "missing-at": [482, 250], "missing": "PREVIEW UNAVAILABLE", "missing-ink": [255, 230, 150], "cite": ["DIV-2770"]},
     "keys": {"enter": "play", "escape": "none", "typing": "focused", "cite": ["R2-ENGINE-283", "DIV-2771"]},
+    "repeat": {"delay-ticks": 10, "interval-ticks": 4, "cite": ["R2-ENGINE-5736", "DIV-1493"]},
     "reset": [
       {"language": "", "values": "start", "skill": "keep", "cite": ["R2-ENGINE-286"]},
       {"language": "russian", "values": "template", "skill": "default", "cite": ["R2-ENGINE-286"]}

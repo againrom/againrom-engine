@@ -153,11 +153,8 @@ type ChargenPreCreate struct {
 	// texts a hero press and the page's enter rewrite; an empty one is none.
 	HeroNames [4]string
 	Unnamed   string
-	// EnterName is the text the page's enter writes over a default text, and
-	// LastPress keeps a hero press from writing when it repeats the last
-	// pressed picture.
+	// EnterName is the text the page's enter writes over a default text.
 	EnterName string
-	LastPress bool
 }
 
 // ChargenDetailed is the source wording and hover text for the detailed page.
@@ -400,7 +397,7 @@ func (c *Chargen) SelectPreChoice(choice int) {
 		return
 	}
 	c.LightPreChoice(choice)
-	if pre := c.setup.PreCreate; pre != nil && (!pre.LastPress || choice != c.lastPressed) && c.defaultName() && pre.HeroNames[choice] != "" {
+	if pre := c.setup.PreCreate; pre != nil && choice != c.lastPressed && c.defaultName() && pre.HeroNames[choice] != "" {
 		c.name = pre.HeroNames[choice]
 	}
 	c.lastPressed = choice
@@ -532,23 +529,23 @@ func (c *Chargen) enterDetailed() {
 }
 
 // noteSkillHover records the control under the pointer. Entering a skill
-// makes it the lingering one.
-func (c *Chargen) noteSkillHover(hit chargenControl) {
+// makes it the lingering one; a pointer over the skill panel beside every
+// skill puts the light out, and one outside the panel leaves it (MENU-477).
+func (c *Chargen) noteSkillHover(hit chargenControl, inPanel bool) {
 	skill := -1
 	if hit >= chargenSkill0 && hit <= chargenSkill4 {
 		skill = int(hit - chargenSkill0)
 	}
-	if skill >= 0 && skill != c.skillHovered {
+	if skill >= 0 && skill != c.skillHovered || skill < 0 && inPanel {
 		c.skillLit = skill
 	}
 	c.skillHovered = skill
 }
 
 // skillLingers reports whether skill id stays drawn hovered after the
-// pointer left it (GeneratorSkillStates.Linger).
+// pointer left it (MENU-477, DIV-4094).
 func (c *Chargen) skillLingers(id chargenControl) bool {
-	l := c.layout()
-	return l != nil && l.Detail.SkillStates.Linger && c.skillLit >= 0 && id == chargenSkill0+chargenControl(c.skillLit)
+	return c.skillLit >= 0 && id == chargenSkill0+chargenControl(c.skillLit)
 }
 
 // Back returns true when detailed state was discarded and pre-create is now

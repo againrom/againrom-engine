@@ -54,7 +54,7 @@ func (f *FrontEnd) ConfigureSaveSeams(app *ui.App, store SaveStore, original Ori
 	f.configureQuickSave(app, &current, fences, queue, observers...)
 	game := f.savedGame()
 	app.SetSaveFiles(func() bool {
-		return anyGameSave(current.Dir) || filesOf(game).ownSaves && f.anyLoadableSaveRow(SaveStore{Dir: current.Dir}, original)
+		return anyGameSave(current.Dir) || f.anyLoadableSaveRow(SaveStore{Dir: current.Dir}, original)
 	})
 	app.SetSaveAny(func() bool { return f.anyLoadableSaveRow(current, original) })
 	// Delete on an installed second-game save answers with the reason; the

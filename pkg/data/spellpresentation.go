@@ -7,13 +7,6 @@ import (
 	"againrom/pkg/rules"
 )
 
-type SpellLift uint8
-
-const (
-	SpellLiftCell SpellLift = iota
-	SpellLiftPoint
-)
-
 // SpellPresentation is one game's spell presentation: per effect
 // identifier, how long the object lives, what it draws, what it lights and
 // when its cell sound plays. A spell row r casts identifier 2r+8 and leaves
@@ -49,9 +42,7 @@ type SpellPresentation struct {
 	// counts every class (MAGIC-758).
 	BookFigureClasses []int32
 	LastInstallClass  int32
-	// Lift chooses cell-corner or point-blended terrain height.
-	Lift    SpellLift
-	effects []EffectPresentation
+	effects           []EffectPresentation
 }
 
 // CountsFigures reports a class whose spells the popup's figures count. A mod's
@@ -277,7 +268,7 @@ var firstSpellPresentation = SpellPresentation{
 		{ID: 34, LifeTicks: 13, LightKind: LightPath},
 		{ID: 36, LifeTicks: 13, Chain: true, LightKind: LightPath},
 		{ID: 47, Overlay: true},
-		{ID: 51, SoundDelay: 8},
+		{ID: 51, SoundDelay: 9}, // ANIM-551
 		{ID: 60, LifeTicks: 21, SecondRecord: true},
 	},
 }
@@ -289,10 +280,9 @@ var firstSpellPresentation = SpellPresentation{
 // R2-ENGINE-703's; Heal's and Drain Life's one update R2-ENGINE-691's. A cast
 // object no row names ends on its first update: the packet's life word is 0,
 // from a unit caster or any other (R2-ENGINE-691, R2-ENGINE-1520,
-// R2-ENGINE-445, R2-ENGINE-1567). An effect stands at the ground blended at its
-// point (R2-ENGINE-1518).
+// R2-ENGINE-445, R2-ENGINE-1567).
 var secondSpellPresentation = SpellPresentation{
-	Game: rules.SpellGameSecond, LastSoundRow: len(rules.SpellProfile(rules.SpellGameSecond)), SoundBase: 500, Lift: SpellLiftPoint,
+	Game: rules.SpellGameSecond, LastSoundRow: len(rules.SpellProfile(rules.SpellGameSecond)), SoundBase: 500,
 	BurstLight: burstLightSteps, BurstLightTail: LightStep{3, 0}, HasBurstLightTail: true,
 	PathLightStep: 10, SignedDamageCaption: true, NamedRows: len(rules.SpellProfile(rules.SpellGameSecond)), BookRows: rules.SpellBookRows(rules.SpellGameSecond),
 	effects: []EffectPresentation{

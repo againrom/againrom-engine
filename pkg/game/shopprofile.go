@@ -25,7 +25,6 @@ type shopProfile struct {
 	lotJoin                                func(ShopItem, ShopItem) bool
 	fill                                   func(*Shop, *mapload.Table, shopDrawSource) [shopShelfCount][]ShopItem
 	rawStream, ordinalSeed, derivedRecords bool
-	undoOnEntry                            bool
 	departures, stages, unlocks            []shopRecordPatch
 	unsold                                 []data.ItemCode
 }
@@ -37,8 +36,8 @@ var chapterShopProfile = shopProfile{
 	shown:       func(t *townScreen) bool { return t.displayRoom() == "shop" },
 	wholeBasket: true, keepEmptied: false, fallback: ShelfMagic,
 	rawStream: false, ordinalSeed: true, derivedRecords: true,
-	undoOnEntry: false, resetCategoryOnFill: false,
-	departures: nil, stages: nil, unlocks: nil,
+	resetCategoryOnFill: false,
+	departures:          nil, stages: nil, unlocks: nil,
 	unsold: []data.ItemCode{data.QuestDocumentCode}, // DIV-5650
 	split: func(i ShopItem, n int64) (ShopItem, ShopItem) {
 		moved, rest := i, i
@@ -81,8 +80,8 @@ var bankShopProfile = shopProfile{
 	binding:     (*townScreen).bankShopRow,
 	wholeBasket: true, keepEmptied: true, fallback: ShelfBooks,
 	rawStream: true, ordinalSeed: false, derivedRecords: false,
-	undoOnEntry: true, resetCategoryOnFill: true,
-	unsold: nil,
+	resetCategoryOnFill: true,
+	unsold:              nil,
 	split: func(i ShopItem, n int64) (ShopItem, ShopItem) {
 		moved, rest := i, i
 		moved.Count, rest.Count = int32(n), i.Count-int32(n)

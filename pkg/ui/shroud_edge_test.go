@@ -118,14 +118,6 @@ func TestShroudPassDrawsTheSpanRampThroughTheTable(t *testing.T) {
 	if got := mask.RGBAAt(80, 80).A; got != 0 {
 		t.Fatalf("an all-visible cell is shrouded: alpha %d", got)
 	}
-	v.SetMissionScreen(MissionScreen{ShroudEdge: ShroudEdgeGradient})
-	v.cam.X, v.cam.Y, v.cam.Zoom, v.cam.ViewW, v.cam.ViewH = 0, 0, 1, 96, 96
-	if mask, err = v.HeadlessShroudMask(); err != nil {
-		t.Fatal(err)
-	}
-	if got := mask.RGBAAt(32, 63).A; got != 247 {
-		t.Fatalf("second game: the gradient's bottom-left pixel has alpha %d, want 31/32 of the unseen corner, 247", got)
-	}
 	for _, c := range []struct {
 		level int
 		in    color.RGBA

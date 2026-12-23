@@ -163,11 +163,11 @@ func TestReleaseCityRosterMultipleHiredSquadsF2SAV(t *testing.T) {
 		f = cold
 		store = SaveStore{Dir: t.TempDir()}
 		app = f.App("cold city roster")
-		f.ConfigureSaveSeams(app, store, OriginalStore{}, nil)
 		seedSave, _, _ := f.SaveSeams(store, OriginalStore{}, nil)
 		if _, err := seedSave(false); err != nil {
 			t.Fatal(err)
 		}
+		f.ConfigureSaveSeams(app, store, OriginalStore{}, nil)
 		if err := headlessOpenLoad(app); err != nil {
 			t.Fatal(err)
 		}

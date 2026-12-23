@@ -1090,24 +1090,14 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	w.produceFlights(obs)
 }
 
-// lookAhead is the minimum prefix checked when validating a stored route (DIV-2048).
-const lookAhead = 3
-
-// subGoalIndex is min(lookAhead, n-1) for a route of n cells: the last cell the
-// open-terrain test of a stored route reaches.
-func subGoalIndex(n int) int {
-	if n-1 < lookAhead {
-		return n - 1
-	}
-	return lookAhead
-}
-
 // subGoal is the cell entity i's near search aims at, and whether the stored
 // route serves at all.
 //
 // The ways it does not are the whole of when a far search runs: the entity holds
 // no route; the route's last cell is not its current target; a flyer may no
-// longer rest at its end; or the sub-goal is outside the entity's window.
+// longer rest at its end; or the sub-goal is outside the entity's window. A
+// waypoint that has closed since is no such case: the near search settles
+// beside it (AI-1362, R2-ENGINE-5704).
 //
 // Nothing here counts; the static refresh counter is the walk section's
 // (MOVE-REFRESH-012).
@@ -1121,14 +1111,7 @@ func (w *World) subGoal(s *routeScratch, i int) (cell, bool) {
 	if last.x != e.TargetX || last.y != e.TargetY {
 		return cell{}, false
 	}
-	// Validate the stored prefix through the chosen waypoint and at least the shipped look-ahead.
-	index := w.walkGoalIndex(e, route)
-	for k := 0; w.game.closedRouteFarSearch && k <= max(index, subGoalIndex(len(route))); k++ {
-		if !w.terrainOpenFootprint(*e, route[k].x, route[k].y) {
-			return cell{}, false
-		}
-	}
-	sub := route[index]
+	sub := route[w.walkGoalIndex(e, route)]
 	win := window{centre: cell{x: e.X, y: e.Y}, half: dynamicWindow}
 	if !win.holds(sub.x, sub.y) {
 		return cell{}, false

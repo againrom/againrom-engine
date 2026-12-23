@@ -90,38 +90,36 @@ func TestMissionTipClosePressRequestsClick01(t *testing.T) {
 	}
 }
 
-// missionTipViewer is a fresh map viewer dressed for the mission tip, with the
-// game's TipOutlivesMission setting.
-func missionTipViewer(t *testing.T, outlives bool) *Viewer {
+// missionTipViewer is a fresh map viewer dressed for the mission tip.
+func missionTipViewer(t *testing.T) *Viewer {
 	t.Helper()
 	v, err := NewViewer("t", grid(8, 8), &terrain.Tileset{})
 	if err != nil {
 		t.Fatalf("NewViewer: %v", err)
 	}
-	v.SetMissionScreen(MissionScreen{TipOutlivesMission: outlives})
 	v.SetMissionTipDress(MissionTipDress{Rect: image.Rect(100, 100, 412, 300), Art: tipTestArt(), Font: shopTipTestFont()})
 	return v
 }
 
-// TestMissionTipOutlivesMission (SESS-309): an open tip box stays through a
-// load into the next mission, but not through the main menu or without the flag.
+// TestMissionTipOutlivesMission (SESS-309, R2-ENGINE-5753): an open tip box
+// stays through a load into the next mission, but not through the main menu.
 func TestMissionTipOutlivesMission(t *testing.T) {
 	const text = "a mission tip"
 	enter := func(f *flow, v *Viewer) {
 		f.enter(v, nil, nil, nil, nil, nil, nil, nil, nil, nil)
 	}
-	loaded := func(t *testing.T, outlives, nextOutlives bool) *flow {
+	loaded := func(t *testing.T) *flow {
 		t.Helper()
 		f := newFlow(NewPicker(flowFixture()), nil)
-		old := missionTipViewer(t, outlives)
+		old := missionTipViewer(t)
 		enter(f, old)
 		old.ShowMissionTip(text)
 		f.leaveMap()
-		enter(f, missionTipViewer(t, nextOutlives))
+		enter(f, missionTipViewer(t))
 		return f
 	}
 	t.Run("through a load", func(t *testing.T) {
-		f := loaded(t, true, true)
+		f := loaded(t)
 		got := f.viewer.MissionTip()
 		if got.Text != text || !got.Showing() {
 			t.Fatalf("new mission tip %q showing %v, want %q showing", got.Text, got.Showing(), text)
@@ -129,14 +127,14 @@ func TestMissionTipOutlivesMission(t *testing.T) {
 	})
 	t.Run("through toMenu", func(t *testing.T) {
 		f := newFlow(NewPicker(flowFixture()), nil)
-		old := missionTipViewer(t, true)
+		old := missionTipViewer(t)
 		enter(f, old)
 		old.ShowMissionTip(text)
 		f.toMenu()
 		if old.MissionTip().Showing() {
 			t.Fatalf("the viewer outlived the menu with tip %q", old.MissionTip().Text)
 		}
-		enter(f, missionTipViewer(t, true))
+		enter(f, missionTipViewer(t))
 		if got := f.viewer.MissionTip(); got.Showing() {
 			t.Fatalf("mission tip after toMenu shows %q, want none", got.Text)
 		}
@@ -145,7 +143,7 @@ func TestMissionTipOutlivesMission(t *testing.T) {
 	// over too, but not a member who stayed behind; a LOAD keeps none of them.
 	for _, next := range []bool{true, false} {
 		f := newFlow(NewPicker(flowFixture()), nil)
-		old, fresh := missionTipViewer(t, true), missionTipViewer(t, true)
+		old, fresh := missionTipViewer(t), missionTipViewer(t)
 		old.SetEntities([]MapEntity{{ID: 7, PartyID: "hero"}, {ID: 8, PartyID: "gone"}, {ID: 9}})
 		fresh.SetEntities([]MapEntity{{ID: 21}, {ID: 22, PartyID: "friend"}, {ID: 23, PartyID: "hero"}})
 		enter(f, old)
@@ -174,12 +172,6 @@ func TestMissionTipOutlivesMission(t *testing.T) {
 			t.Fatalf("next mission %v: selection %v, pack %v, book %v", next, got, fresh.hudShown(hudPanelPack), fresh.hudShown(hudPanelBook))
 		}
 	}
-	t.Run("without TipOutlivesMission", func(t *testing.T) {
-		f := loaded(t, false, false)
-		if got := f.viewer.MissionTip(); got.Showing() {
-			t.Fatalf("mission tip with TipOutlivesMission false shows %q, want none", got.Text)
-		}
-	})
 }
 
 // TestTownDialoguePagePressRequestsClick01: a town dialogue's page button

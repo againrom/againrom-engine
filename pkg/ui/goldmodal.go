@@ -134,9 +134,6 @@ func (v *Viewer) releaseGoldDrag(onGround bool, drop GoldDrop) {
 
 // goldBox is one game's Drop Gold as data.
 type goldBox struct {
-	keepsLastUse bool // a later open starts from the caret, selection and focus of the last (MENU-433)
-	hoverFocuses bool // a pointer move over a control focuses it
-	ownsTip      bool // the open box answers every hover text itself
 	// labels, buttons and hints are the installed words; empty takes the
 	// engine's words.
 	labels, buttons, hints [2]string
@@ -145,22 +142,22 @@ type goldBox struct {
 }
 
 // goldBox is the game's Drop Gold row, and the one reader of the profile flag
-// that picks it: the first game's (MENU-321, MENU-391) or the second's, which
+// that picks its amount: the first game's (MENU-391) or the second's, which
 // clamps the scanned number to the purse (R2-ENGINE-5550).
 func (v *Viewer) goldBox() goldBox {
-	if !v.missionScreen.InstalledGold {
-		return goldBox{amount: func(text string, purse uint32) uint32 {
-			return clampedGold(goldTextNumber(text), purse)
-		}}
-	}
 	w := v.Words()
-	return goldBox{
-		keepsLastUse: true, hoverFocuses: true, ownsTip: true,
+	row := goldBox{
 		labels: w.GoldLabels, buttons: w.GoldButtons, hints: w.GoldHints,
 		amount: func(text string, purse uint32) uint32 {
 			return takenGold(parseGoldAmount(text), purse)
 		},
 	}
+	if v.missionScreen.ClampedGold {
+		row.amount = func(text string, purse uint32) uint32 {
+			return clampedGold(goldTextNumber(text), purse)
+		}
+	}
+	return row
 }
 
 // goldDropAt is the drop a purse drag released at (x, y) asks for: a unit's
@@ -199,10 +196,10 @@ func (v *Viewer) GoldHeld() uint32 {
 }
 
 // openGoldModal opens the editor with the literal text 0. The first open
-// starts at caret 0 with the edit focused; with keepsLastUse a later open
-// keeps the caret and the selection, and the focus stays on the edit when it
-// was focused at the close and otherwise moves to the control after the last
-// focused one; a caret past the text inserts at its end. A purse of 0 or less,
+// starts at caret 0 with the edit focused; a later open keeps the caret and
+// the selection, and the focus moves to the control after the last focused one
+// (MENU-321, R2-ENGINE-5742); a caret past the text inserts at its end. A
+// purse of 0 or less,
 // read signed, opens nothing (SHOP-250).
 func (v *Viewer) openGoldModal() {
 	if _, n, ok := v.goldPurse(); !ok || int32(n) <= 0 {
@@ -210,10 +207,8 @@ func (v *Viewer) openGoldModal() {
 	}
 	g := &v.gold
 	g.open, g.text, g.press, g.pointerKnown = true, "0", buttonLatch{}, false
-	if v.goldBox().keepsLastUse && g.used {
-		if g.focus != goldFocusEdit {
-			g.focus = (g.focus + 1) % goldFocusCount
-		}
+	if g.used {
+		g.focus = (g.focus + 1) % goldFocusCount
 	} else {
 		g.caret, g.selStart, g.selEnd, g.focus = 0, 0, 0, goldFocusEdit
 	}
@@ -365,8 +360,10 @@ type goldKeys struct {
 	Left, Right, Tab, Enter, Escape, Shift bool
 }
 
-// stepGold applies one frame of editor input. Keys reach the edit only while
-// it holds focus; a focused button answers Enter alone. Escape is the cancel
+// stepGold applies one frame of editor input. A typed character gives the edit
+// the focus (R2-ENGINE-5742; MENU-433 saw the same); every other key reaches
+// it only while it holds focus, and a focused button answers Enter alone.
+// Escape is the cancel
 // alias, Enter the action alias except on a focused cancel button.
 func (v *Viewer) stepGold(k goldKeys, unfocused bool) {
 	if !v.gold.open || unfocused {
@@ -383,6 +380,9 @@ func (v *Viewer) stepGold(k goldKeys, unfocused bool) {
 			step = goldFocusCount - 1
 		}
 		g.focus = (g.focus + step) % goldFocusCount
+	}
+	if k.Typed != "" {
+		g.focus = goldFocusEdit
 	}
 	if g.focus == goldFocusEdit {
 		switch {
@@ -415,8 +415,8 @@ func (v *Viewer) stepGold(k goldKeys, unfocused bool) {
 }
 
 // stepGoldPointer applies the pointer to the editor. A press focuses a control
-// and a release on the same control activates a button; with hoverFocuses a
-// pointer move over a control focuses it too.
+// and a release on the same control activates a button; a pointer move over a
+// control focuses it too.
 func (v *Viewer) stepGoldPointer(x, y int, pressed, released bool) {
 	if !v.gold.open {
 		return
@@ -424,7 +424,7 @@ func (v *Viewer) stepGoldPointer(x, y int, pressed, released bool) {
 	fx, fy := v.windowToFrame(x, y)
 	c, hit := v.goldControlAt(image.Pt(fx, fy))
 	at := image.Pt(x, y)
-	if v.goldBox().hoverFocuses && hit && v.gold.pointerKnown && v.gold.pointer != at {
+	if hit && v.gold.pointerKnown && v.gold.pointer != at {
 		v.gold.focus = c
 	}
 	v.gold.pointer, v.gold.pointerKnown = at, true

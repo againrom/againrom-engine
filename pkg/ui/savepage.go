@@ -230,14 +230,14 @@ func (c PageConfirm) question(label string) dialogRun {
 }
 
 // pageSeams holds page descriptions; nil selects the built-in descriptions.
-// files answers whether any save file exists; hasSave is its answer when the
-// menu last showed.
+// files answers whether any save file exists; noSave is the answer no when
+// the menu last showed.
 type pageSeams struct {
 	loadSet, saveSet *SavePage
 	// menu is the game's game-menu data.
-	menu    GameMenuProfile
-	files   func() bool
-	hasSave bool
+	menu   GameMenuProfile
+	files  func() bool
+	noSave bool
 	// loadable answers whether the load list has a row without building it.
 	loadable func() bool
 	// characterSet is the character role's data; nil keeps the defaults.
@@ -549,5 +549,5 @@ func (f *flow) openPage() (pageView, bool) {
 
 // refreshMenuSave asks the front end again whether a save file exists.
 func (f *flow) refreshMenuSave() {
-	f.pages.hasSave = f.pages.files != nil && f.pages.files()
+	f.pages.noSave = f.pages.files != nil && !f.pages.files()
 }

@@ -8,7 +8,7 @@ type teleportStart struct {
 	found         bool
 }
 
-func teleportStartOf(t *testing.T, warrior, secondGame bool) teleportStart {
+func teleportStartOf(t *testing.T, warrior bool) teleportStart {
 	t.Helper()
 	caster := spEnt(1, 1, 1)
 	caster.AttackCharge, caster.AttackRelax = 4, 2
@@ -18,7 +18,6 @@ func teleportStartOf(t *testing.T, warrior, secondGame bool) teleportStart {
 	}
 	w := spWorld(t, 1090, []SpellRule{{ID: 26, MaxRange: 8}}, caster)
 	in := producerInputs(2)
-	in.Profile.StartFromMovedCaster = secondGame
 	in.Pictures[60] = FlightPicture{Present: true, Phases: 4, SecondRecord: true, LifeTicks: 60}
 	w.SetFlightInputs(in)
 	cmd := CastAt(1, 26, CellPoint{X: 3, Y: 3})
@@ -47,14 +46,11 @@ func teleportStartOf(t *testing.T, warrior, secondGame bool) teleportStart {
 }
 
 func TestAWarriorsTeleportStartsWhereAMagesDoes(t *testing.T) {
-	for _, secondGame := range []bool{false, true} {
-		mage := teleportStartOf(t, false, secondGame)
-		warrior := teleportStartOf(t, true, secondGame)
-		if !mage.found || mage.picture != 60 || mage.casterX != 1 {
-			t.Fatalf("second game %v: mage start %+v", secondGame, mage)
-		}
-		if warrior != mage {
-			t.Errorf("second game %v: warrior start %+v, mage start %+v", secondGame, warrior, mage)
-		}
+	mage, warrior := teleportStartOf(t, false), teleportStartOf(t, true)
+	if !mage.found || mage.picture != 60 || mage.casterX != 1 {
+		t.Fatalf("mage start %+v", mage)
+	}
+	if warrior != mage {
+		t.Errorf("warrior start %+v, mage start %+v", warrior, mage)
 	}
 }

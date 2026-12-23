@@ -17,7 +17,7 @@ func (g GameType) versus() bool { return g == GameDeathmatch || g == GameTeampla
 // sessionBlessRules reports whether spells land under the Russian server's
 // deathmatch and teamplay rules.
 func (w *World) sessionBlessRules() bool {
-	return w.game.sessionBless && w.build.SessionBless && w.build.GameType.versus()
+	return w.build.SessionBless && w.build.GameType.versus()
 }
 
 // TakesDiplomacy reports whether the session takes a player's change of its

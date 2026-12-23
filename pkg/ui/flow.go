@@ -917,7 +917,7 @@ func (f *flow) setScreen(s Screen) {
 		f.refreshMenuSave()
 		// The viewer outlives the main menu, so its kept tip is closed here;
 		// otherwise a LOAD from the menu would bring the old tip back (SESS-309).
-		if f.viewer != nil && f.viewer.missionScreen.TipOutlivesMission {
+		if f.viewer != nil {
 			f.viewer.ClearMissionTip()
 		}
 	}
@@ -1404,7 +1404,7 @@ func (f *flow) leaveMap() {
 	if f.viewer != nil {
 		// Carry only from a screen that stands over the map; a caller that
 		// switched to the picker first must not (SESS-309).
-		if f.viewer.missionScreen.TipOutlivesMission && screenOverMap(f.screen) {
+		if screenOverMap(f.screen) {
 			f.kept = f.viewer.carryOut(f.kept.next)
 		} else {
 			f.kept = missionCarry{}

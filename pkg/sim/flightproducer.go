@@ -11,12 +11,10 @@ type FlightInputs struct {
 }
 
 // FlightProfile is how the games' producers differ; zero is the first game's.
-// A moved caster's Teleport start record stands where he stands, not at his
-// cast cell (MAGIC-TELEPORT-358), and a shot needs a picture the client draws.
+// ShotsNeedArt: a shot needs a picture the client draws.
 type FlightProfile struct {
-	Release              FlightRelease
-	StartFromMovedCaster bool
-	ShotsNeedArt         bool
+	Release      FlightRelease
+	ShotsNeedArt bool
 }
 
 // FlightRelease is a game's release clock: the step's, a shot on the actor's
@@ -219,7 +217,9 @@ func (w *World) produceCast(ev *CastEvent, obs *castObs) {
 	x, y, ok := w.ProjectilePoint(ev.Caster)
 	ci := indexOfEntity(w.entities, ev.Caster)
 	moved := ci < 0 || w.entities[ci].X != ev.FromX || w.entities[ci].Y != ev.FromY
-	if !ok || p.SecondRecord && !w.flightInputs.Profile.StartFromMovedCaster && moved {
+	// A Teleport's start record stands at the cell of the cast, as the picture
+	// comes before the move (MAGIC-TELEPORT-358, R2-ENGINE-5710).
+	if !ok || p.SecondRecord && moved {
 		x, y = ev.FromX*256+128, ev.FromY*256+128
 	}
 	tx, ty := w.flightAim(ev.Target, !ev.AtCell, ev.ToX, ev.ToY)

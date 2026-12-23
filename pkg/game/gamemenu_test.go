@@ -22,28 +22,38 @@ func TestGameMenuContextReadsLiveOrderedRelations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, slot := range []uint32{sim.SelfSlot, 3, 5, 7} {
+		w.SeatHuman(slot)
+	}
 	before := w.Hash()
 	mw := &mapWorld{world: w, localSlot: sim.SelfSlot}
 	ctx := gameMenuContext(mw, false, "Reach the gate")
 	if after := w.Hash(); after != before {
 		t.Fatalf("reading the menu context moved hashed state: %#x -> %#x", before, after)
 	}
+	// AI-1611, AI-1612: every human Player has a row, the local one too.
+	k := slices.IndexFunc(ctx.Relations, func(r ui.GameMenuRelation) bool { return r.Slot == sim.SelfSlot })
+	if k < 0 {
+		t.Fatalf("rows %+v name no local Player", ctx.Relations)
+	}
+	rows := slices.Delete(slices.Clone(ctx.Relations), k, k+1)
 	want := []ui.GameMenuRelation{{Slot: 3, Name: "3", Marks: [ui.DiplomacyColumnKinds]bool{ui.DiplomacyAlliance: true}},
 		{Slot: 5, Name: "5"}, {Slot: 7, Name: "7", Marks: [ui.DiplomacyColumnKinds]bool{ui.DiplomacyEnemy: true}}}
-	if ctx.Campaign || ctx.Objective != "Reach the gate" || !slices.Equal(ctx.Relations, want) || ctx.Diplomacy == nil {
+	if ctx.Campaign || ctx.Objective != "Reach the gate" || !slices.Equal(rows, want) || ctx.Diplomacy == nil {
 		t.Fatalf("context = %+v", ctx)
 	}
-	// OK's relations: 3 enemy and visible, 5 silent, 7 cleared.
-	kept := slices.Clone(want)
-	kept[0].Marks = [ui.DiplomacyColumnKinds]bool{ui.DiplomacyEnemy: true, ui.DiplomacyVisible: true}
-	kept[1].Marks[ui.DiplomacySilent] = true
-	kept[2].Marks = [ui.DiplomacyColumnKinds]bool{}
+	// OK's relations: 3 enemy, 5 silent, 7 cleared; the own row's mark is lost.
+	kept := slices.Clone(ctx.Relations)
+	for i := range kept {
+		kept[i].Marks = [ui.DiplomacyColumnKinds]bool{ui.DiplomacyEnemy: kept[i].Slot == 3 || kept[i].Slot == sim.SelfSlot, ui.DiplomacySilent: kept[i].Slot == 5}
+	}
 	ctx.Diplomacy(kept)
 	sim.Step(w, mw.pending)
 	r := w.Relations()
-	if r.Byte(sim.SelfSlot, 3) != 0x11 || r.Byte(sim.SelfSlot, 5) != 0 || r.Byte(sim.SelfSlot, 7) != 0 || r.Byte(3, sim.SelfSlot) != 0 {
+	if r.Byte(sim.SelfSlot, 3) != 1 || r.Byte(sim.SelfSlot, 5) != 4 || r.Byte(sim.SelfSlot, 7) != 0 || r.Byte(3, sim.SelfSlot) != 0 {
 		t.Fatalf("relations after OK: 3 %#x, 5 %#x, 7 %#x", r.Byte(sim.SelfSlot, 3), r.Byte(sim.SelfSlot, 5), r.Byte(sim.SelfSlot, 7))
 	}
+	kept[k].Marks = ctx.Relations[k].Marks
 	if again := gameMenuContext(mw, false, ""); !slices.Equal(again.Relations, kept) {
 		t.Fatalf("relations read again %+v, want %+v", again.Relations, kept)
 	}

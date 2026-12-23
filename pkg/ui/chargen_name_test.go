@@ -19,7 +19,6 @@ func namedPreCreate() *Chargen {
 			HeroNames: [4]string{"Danath", "Fergard", "Naira", "Reniesta"},
 			Unnamed:   "Unnamed",
 			EnterName: "Danath",
-			LastPress: true,
 			Art:       &ChargenPresentation{Layout: testGenerator()},
 		},
 		EncodeName: func(r rune) (byte, bool) { return byte(r), r < 0x80 },
@@ -106,7 +105,6 @@ func TestPreCreateHeldMoveLightsWithoutWriting(t *testing.T) {
 		HeroNames: [4]string{"Danath", "Fergard", "Naira", "Reniesta"},
 		Unnamed:   "Unnamed",
 		EnterName: "Danath",
-		LastPress: true,
 		Art:       art,
 	}
 	c := NewChargen(setup)

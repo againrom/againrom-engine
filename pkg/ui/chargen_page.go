@@ -373,6 +373,13 @@ func detailedControlRect(c *Chargen, id chargenControl) image.Rectangle {
 }
 
 func detailedControlAt(c *Chargen, p image.Point) chargenControl {
+	id, _ := detailedHit(c, p)
+	return id
+}
+
+// detailedHit is the detail page's control under p and whether p stands on
+// the skill panel's mask.
+func detailedHit(c *Chargen, p image.Point) (id chargenControl, inPanel bool) {
 	hasMask := false
 	if l, art := c.layout(), c.art(); l != nil && art != nil {
 		class := c.columnClass()
@@ -382,15 +389,15 @@ func detailedControlAt(c *Chargen, p image.Point) chargenControl {
 			code := mask.ColorIndexAt(p.X-column.Min.X, p.Y-column.Min.Y)
 			for skill, s := range l.Detail.Classes[class].Skills[:c.selectableSkills()] {
 				if int(code) == s.Mask {
-					return chargenSkill0 + chargenControl(skill)
+					return chargenSkill0 + chargenControl(skill), true
 				}
 			}
 		}
 	}
 	if r, ok := detailedControlLayout(c, hasMask).hit(p); ok {
-		return chargenControl(r.id)
+		return chargenControl(r.id), hasMask
 	}
-	return chargenNone
+	return chargenNone, hasMask
 }
 
 // detailedControlLayout is the detail page's controls in detailedHitOrder;

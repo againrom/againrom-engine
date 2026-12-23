@@ -183,7 +183,6 @@ type GeneratorNameField struct {
 	Prompt    GeneratorPrompt `json:"prompt"`
 	EnterLine int             `json:"enter-line"`
 	Unnamed   string          `json:"unnamed"`
-	LastPress bool            `json:"last-press"`
 	// Over mixes the prompt's and the name's coverage glyphs into the page
 	// (text.Font.DrawOver) instead of drawing them darkened.
 	Over bool     `json:"over"`
@@ -325,10 +324,8 @@ type GeneratorSkillStates struct {
 	SelectedAtRest string `json:"selected-at-rest"`
 	Hover          string `json:"hover"`
 	Selected       string `json:"selected"`
-	// Linger keeps the last hovered skill drawn hovered after the pointer
-	// leaves it, until another skill is hovered or a skill is pressed.
-	Linger bool     `json:"linger"`
-	Cite   []string `json:"cite"`
+
+	Cite []string `json:"cite"`
 }
 
 // GeneratorStatButtons are one direction's button pictures.

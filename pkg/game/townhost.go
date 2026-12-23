@@ -317,7 +317,10 @@ func (t *townScreen) Back() bool {
 		}
 		return true
 	}
-	if t.AtWorldMap() && t.mapPage().policy().EscapeSkipsTravel {
+	// Esc does what Enter does on the map: it ends a running route (MENU-473,
+	// R2-ENGINE-432). A map with a town behind it leaves for the square on an
+	// idle Esc, which the original does not answer (DIV-6966).
+	if t.AtWorldMap() && (t.worldMap.travelling() || t.mapPage().policy().Leave != "square") {
 		worldMapChoose(t.mapPage())
 		return true
 	}

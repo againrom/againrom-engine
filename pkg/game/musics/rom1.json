@@ -9,21 +9,19 @@
     "schoolm.wav", "schoolw.wav", "shop.wav", "town.wav"
   ],
   "list": "shuffled",
-  "silence": "clear",
-  "unlisted": "silence",
   "scenes": {
     "menu": {"tracks": ["menu.wav"], "keep": true, "cite": ["VIDEO-076", "VIDEO-MUSIC-066"]},
-    "credits": {"tracks": ["inn_ssi.wav"], "keep": true, "cite": ["MENU-322"]},
+    "credits": {"tracks": ["inn_ssi.wav"], "keep": false, "cite": ["MENU-322", "MENU-474"]},
     "chargen": {"tracks": ["chrgen.wav"], "keep": true, "cite": ["VIDEO-076"]},
-    "campaign": {"tracks": ["map.wav"], "keep": true, "cite": ["VIDEO-076"]},
+    "campaign": {"tracks": ["map.wav"], "keep": false, "cite": ["VIDEO-076", "MENU-474"]},
     "mission": {"tracks": [
       "B00.wav", "B01.wav", "B02.wav", "B03.wav", "B04.wav", "B05.wav",
       "B06.wav", "B07.wav", "B08.wav", "B09.wav", "B10.wav", "B11.wav"
     ], "keep": false, "cite": ["VIDEO-076", "VIDEO-MUSIC-064", "VIDEO-MUSIC-066"]},
     "town": {"tracks": ["town.wav"], "keep": true, "cite": ["VIDEO-076", "VIDEO-MUSIC-065", "VIDEO-MUSIC-066"]},
-    "shop": {"tracks": ["shop.wav"], "keep": true, "cite": ["VIDEO-076"]},
-    "tavern": {"tracks": ["inn.wav"], "keep": true, "cite": ["VIDEO-076"]},
-    "school": {"tracks": ["schoolw.wav", "schoolm.wav"], "mage-first": ["schoolm.wav", "schoolw.wav"], "keep": true,
+    "shop": {"tracks": ["shop.wav"], "keep": false, "cite": ["VIDEO-076", "MENU-474"]},
+    "tavern": {"tracks": ["inn.wav"], "keep": false, "cite": ["VIDEO-076", "MENU-474"]},
+    "school": {"tracks": ["schoolw.wav", "schoolm.wav"], "mage-first": ["schoolm.wav", "schoolw.wav"], "keep": false,
                "cite": ["VIDEO-076", "VIDEO-MUSIC-008"]}
   },
   "towns": {},

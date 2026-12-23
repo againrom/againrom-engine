@@ -80,6 +80,30 @@ modder or developer can notice gets no entry.
 - [ROM2] The Druids' town square now has its birds, trees, wolf and bug sounds.
 - [ROM2] A speaker in town who has no words written for him now says "Nothing to say".
 - [ROM2] A hero saved right after a blow that left nobody to strike now finishes his swing after a load before he acts again, as in the original.
+- [ROM2] The edge of the unexplored dark is now one smooth ramp, as in the original; before, it was drawn from two triangles in each cell.
+- [ROM2] Damage numbers now stand still above the wounded unit in its owner's colour, as in the original; before, they rose in colours of our own.
+- [ROM2] An arrow or a spell now flies to the middle of a big monster or a building; before, it flew to one corner cell of it.
+- [ROM2] A unit whose way is closed by a wall or a door now waits beside it, as in the original; before, it set off on a far way round.
+- [ROM2] A fighter's enchanted weapon no longer adds the sound of a cast to its blow.
+- [ROM2] Enter now closes the documents page, and Escape and the arrow keys leave it alone, as in the original.
+- [ROM2] An open tip now stays when a saved game is loaded or the next mission begins, as in the original.
+- [ROM2] The windows of the game menu now throw their shadow over the map and the panels under them.
+- [ROM2] In the character generator a held plus or minus now repeats, and a name you typed stays when you pick another hero.
+- [ROM2] The screenshot key Alt+S now works on every screen, not only on the map.
+- [ROM2] After a load the map now has the light of the saved hour at once, and your units open the fog at once.
+- [ROM2] The line that counts down to a map change now comes with its sound.
+- [ROM2] The sound of a Teleport now comes from the place where the mage stands when it plays, as in the original; before, it always came from the place he left.
+- [ROM2] Escape no longer closes the hall of fame at the end of a campaign; the button and Enter do.
+- [ROM1] The menu music now goes on from the place where a film stopped it, and it no longer falls silent in the hall of fame.
+- [ROM1] Flying spells and lightning now follow the slope of the ground; before, they jumped at the edges of cells.
+- [ROM1] Gold you drop by hand now falls at the feet of your first unit whatever it is doing.
+- [ROM1] The Hire button in the tavern now stays lit when you cannot pay, and answers with the innkeeper's refusal, as in the original.
+- [ROM1] Load Game in the main menu is now locked while there is no saved game.
+- [ROM1] In a multiplayer game an ally's units now open the fog for you.
+- [ROM1] The multiplayer diplomacy window now lists the other players and you, without the owners of monsters, and keeps the silent mark in a save.
+- [BASE] Escape on the world map now ends a journey at once and takes you to its end; before, it did so in one game only.
+- [ROM1] A creature that stands on the map with a shield of its own now wears it.
+- [BASE] The thing in your hand now goes to the first pack cell you see when you choose another unit.
 
 ### For map makers and modders
 

@@ -7,13 +7,13 @@ import (
 
 // StockUse is a game's rule for an owned item whose word marks it for use; an
 // item the rule does not admit goes to the bag. The zero value is the first
-// game's: a person wears any piece, a creature none.
+// game's: a person wears any piece and a creature a shield (ITEM-364).
 type StockUse struct {
 	// Suited: a person wears only what suits his class (R2-ENGINE-2155).
 	Suited bool
-	// CreatureShield: a creature wears a shield and uses nothing else; its
-	// own weapon that takes both hands goes to the bag (R2-ENGINE-4569).
-	CreatureShield bool
+	// CreatureShieldOnly: a creature uses nothing but a shield; any other
+	// marked item goes to its bag (R2-ENGINE-4569).
+	CreatureShieldOnly bool
 }
 
 func (t *Table) stockUse() StockUse {
@@ -29,10 +29,10 @@ func (u StockUse) admits(e sim.Entity, mage bool, item sim.ItemInstance, slot in
 	switch {
 	case !marked:
 		return slot, false
-	case !e.Humanoid && u.CreatureShield:
-		return slot, slot == cellShield+1
+	case !e.Humanoid && slot == cellShield+1:
+		return slot, true
 	case !e.Humanoid:
-		return 0, true
+		return 0, !u.CreatureShieldOnly
 	case u.Suited && slot > 0:
 		allowed, _ := data.AllowsItem(data.ItemCode(item.Code), mage, t.Weapons, t.Shields, t.Armors)
 		return slot, allowed
