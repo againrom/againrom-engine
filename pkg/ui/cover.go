@@ -70,7 +70,7 @@ var coverRows = [coverKinds]coverRow{
 	CoverShop: {
 		shows: ScreenTown,
 		// A session's map runs on under the page (SESS-SCREEN-003, TOWN-373).
-		holdsMap: func(f *flow) bool { return f.viewer.readGameMenuContext().Session() },
+		holdsMap: func(f *flow) bool { return !f.viewer.mapHold().shop },
 		build: func(f *flow) bool {
 			s, ok := f.town.(MissionShopScreen)
 			if f.screen != ScreenMap || !ok || !s.OpenMissionShop() {

@@ -263,11 +263,11 @@ func (v *Viewer) setPlayerPaused(paused bool) {
 }
 
 // stepMessages delivers one clock reading to the message line. A held mission
-// (a popup or the player's pause) sends no tick (ANIM-280, SESSION-125): the
+// (a holding window or the player's pause) sends no tick (ANIM-280, SESSION-125): the
 // reading only dates later posts, and the first tick after it counts the whole
 // span (MISSION-MSGLINE-057).
 func (v *Viewer) stepMessages(now time.Time) {
-	if v.popupOpen() || v.playerPaused {
+	if v.windowHolds() || v.playerPaused {
 		v.messages.clock = now
 		return
 	}

@@ -241,6 +241,8 @@
 "session.net.desync" = "The two games differ at turn %d. The game is over."
 "connect.unreachable" = "No game answers there: %v"
 "connect.othergame" = "The other player runs another game or language."
+"connect.otherbuild" = "The program versions differ: yours is %s, the other player's is %s."
+"connect.othermods" = "Your mods differ from the other player's. Both need the same mods in the same versions, order and settings."
 # The chosen or next map is missing in one player's game (%s is its file).
 "session.net.nomap" = "The other player's game does not have this map."
 "connect.fetchmap" = "Receiving the map %s: %d%%"

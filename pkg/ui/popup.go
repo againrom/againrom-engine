@@ -37,13 +37,8 @@ func (v *Viewer) popupOpen() bool { return v.NoticeOpen() || v.menuUp || v.docUp
 // screen. It is the viewer's answer plus the screen test, so it is false on
 // every other screen and for a front-end holding no viewer at all.
 //
-// IT IS THE WHOLE OF THIS PRODUCT'S AUTHORED RULING that a popup stops the
-// world and that it takes every map-screen input but its own three. The
-// decode agrees on both: the original's idle handler tests one mask, and the
-// branch it takes while a panel is up runs no pacer arm at all — not the
-// sub-tick, not the presentation tick the ambient animation rides, not the
-// map-view drain, and not the command drain, which is what makes the halt
-// stricter than the engine's own pause (DLG-STOP-012, High).
+// A popup takes every map-screen input but its own three on every map. Whether
+// it also stops the steps is mapHold's answer.
 //
 // It is a method over noticeOpen rather than a second predicate beside it: the
 // rule belongs to "a popup is open" and not to a popup KIND, so the dialogue,
@@ -58,6 +53,39 @@ func (f *flow) popupOpen() bool {
 	}
 	return f.coverHoldsMap(ScreenMap) && f.viewer != nil && f.viewer.popupOpen()
 }
+
+// mapHold is what stops the steps of one kind of map while its player has it:
+// a window over the map (popupOpen), his own pause (the key and the speed
+// slider's stop), and the Shop or Inn page.
+type mapHold struct{ window, pause, shop bool }
+
+// The one table of holds. The original's idle gate tests the open panels only
+// in a campaign's mode, where the branch runs no pacer arm at all (DLG-STOP-012,
+// SESS-IDLE-019, R2-ENGINE-5011), and the pause key arms only there (TEXT-094,
+// R2-ENGINE-1181). A session map one player opened for himself keeps the
+// window and the pause.
+var (
+	campaignHold = mapHold{window: true, pause: true, shop: true}
+	aloneHold    = mapHold{window: true, pause: true}
+	networkHold  = mapHold{}
+)
+
+// mapHold is the row of the map under v.
+func (v *Viewer) mapHold() mapHold {
+	switch {
+	case v != nil && v.netPoll != nil:
+		return networkHold
+	case v.readGameMenuContext().Session():
+		return aloneHold
+	}
+	return campaignHold
+}
+
+// windowHolds reports whether a window stands over v's map and stops it.
+func (v *Viewer) windowHolds() bool { return v.popupOpen() && v.mapHold().window }
+
+// windowHolds is the viewer's answer on the front-end's open map screen.
+func (f *flow) windowHolds() bool { return f.popupOpen() && f.viewer.mapHold().window }
 
 // mapShowing reports the mission surface, including windows hosted over it.
 //

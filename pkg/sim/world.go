@@ -2152,6 +2152,8 @@ type World struct {
 	// inn holds the Inn guests and quests of a world of either game; the
 	// second game's byte form carries them in its script section.
 	inn innRecords
+	// shops are the Shops units entered, ascending by structure (shopstore.go).
+	shops []ShopStock
 	// mainHeroes are the entities of the party's permanent members, set by the
 	// session from the party and never saved: a load sets them again.
 	mainHeroes []EntityID

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net"
@@ -51,12 +52,12 @@ type netSeat struct {
 	tallies [2]sim.PlayerTally
 	asked   [2]uint8
 	// options are the players' stored game options, the local player's
-	// first; smoothRegen is the host's launch option, both worlds' own.
-	options     [2]netOptions
-	smoothRegen bool
-	random      random.Session
-	transport   *netTransport
-	live        *mapWorld
+	// first; launch are the host's launch options, both worlds' own.
+	options   [2]netOptions
+	launch    launchOptions
+	random    random.Session
+	transport *netTransport
+	live      *mapWorld
 	// Change Map reuses the transport at gen+1 over the same peer and file.
 	f         *FrontEnd
 	file      sessionFile
@@ -129,14 +130,13 @@ func (n *netSeat) randomSession() *random.Session {
 	return &rs
 }
 
-// hostSmoothRegen is the host's launch option; nil for a single-player
-// session.
-func (n *netSeat) hostSmoothRegen() *bool {
+// hostLaunch are the host's launch options; nil for a single-player session.
+func (n *netSeat) hostLaunch() *launchOptions {
 	if n == nil {
 		return nil
 	}
-	on := n.smoothRegen
-	return &on
+	o := n.launch
+	return &o
 }
 
 // startParty is the party both worlds are built with, the host's members
@@ -316,8 +316,8 @@ func (f *FrontEnd) newNetGame(file sessionFile, host bool) (*netGame, error) {
 		return nil, err
 	}
 	opts.Values, opts.Present = values, present
-	self := SessionStart{Game: f.Base().Profile.ID, Name: asciiLabel([]byte(c.result.Name), f.textSelector()), Character: c.doc,
-		Options: opts, SmoothRegen: f.runtime.smoothRegen}
+	self := SessionStart{Game: f.Base().Profile.ID, Build: f.runtime.build, Mods: f.modDigest(), Name: asciiLabel([]byte(c.result.Name), f.textSelector()), Character: c.doc,
+		Options: opts, Launch: f.runtime.launchOptions()}
 	return &netGame{f: f, file: file, self: self, host: host}, nil
 }
 
@@ -484,6 +484,10 @@ func (g *netGame) poll() {
 			g.refuse(g.f.Words.Engine.Text("connect.othergame"))
 			return
 		}
+		if line := g.unlike(st); line != "" {
+			g.refuse(line)
+			return
+		}
 		// The records of an extended character are the mod set's own.
 		if _, err := g.f.decodeCharacter(g.file.row, st.Character); errors.Is(err, ErrModMark) {
 			g.refuse(err.Error())
@@ -550,6 +554,27 @@ func (g *netGame) slot() uint32 {
 		return host
 	}
 	return join
+}
+
+// unlike names what keeps the other player's World from being this one's: the
+// program or the mods. It is empty when both are the same.
+func (g *netGame) unlike(st SessionStart) string {
+	switch {
+	case st.Build != g.self.Build:
+		return fmt.Sprintf(g.f.Words.Engine.Text("connect.otherbuild"), cmp.Or(g.self.Build, "?"), cmp.Or(st.Build, "?"))
+	case st.Mods != g.self.Mods:
+		return g.f.Words.Engine.Text("connect.othermods")
+	}
+	return ""
+}
+
+// modDigest names the active mods that change the World, with their files,
+// versions, settings and order.
+func (f *FrontEnd) modDigest() string {
+	if f.Table == nil {
+		return ""
+	}
+	return f.Table.Mods.Set.Marked().Digest()
 }
 
 func (g *netGame) refuse(line string) {
@@ -743,15 +768,15 @@ func (f *FrontEnd) netSessionOpener(file sessionFile, source string, host bool, 
 	s.rules = starts[1].Rules
 	if host {
 		s.rules = starts[0].Rules
-		n.smoothRegen = starts[0].SmoothRegen
+		n.launch = starts[0].Launch
 	} else {
 		n.local = joinSlot
 		n.parties[0], n.parties[1] = n.parties[1], n.parties[0]
 		n.purses[0], n.purses[1] = n.purses[1], n.purses[0]
 		n.points[0], n.points[1] = n.points[1], n.points[0]
+		n.launch = starts[1].Launch
 		n.tallies[0], n.tallies[1] = n.tallies[1], n.tallies[0]
 		n.asked[0], n.asked[1] = n.asked[1], n.asked[0]
-		n.smoothRegen = starts[1].SmoothRegen
 	}
 	n.mapTicks = s.rules.MapTicks
 	s.net = n

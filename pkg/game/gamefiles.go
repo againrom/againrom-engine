@@ -112,6 +112,8 @@ type gameFiles struct {
 	// sessionHeroLabels: on a session map each human player's hero carries
 	// its name label (DIV-6538).
 	sessionHeroLabels bool
+	// mapShop is the Shop placed at a structure of a map, by its own record.
+	mapShop func(m *alm.Map, structure sim.StructureID, town int) *Shop
 	// messageRestart: a message of any length posted into the empty message
 	// line restarts its clock (R2-ENGINE-5523); the first game's restarts for
 	// one line only (MISSION-MSGLINE-057).
@@ -288,6 +290,7 @@ var firstGameFiles = gameFiles{
 	sessionConfig:          "",
 	updateListSkips:        true,
 	sessionHeroLabels:      false,
+	mapShop:                firstMapShop,
 	messageRestart:         false,
 	spreadFullFirstLine:    false,
 	missionSelectedStarts:  nil,
@@ -414,6 +417,7 @@ var secondGameFiles = gameFiles{
 	sessionConfig:        "srv.cfg",
 	updateListSkips:      false,
 	sessionHeroLabels:    true,
+	mapShop:              secondMapShop,
 	messageRestart:       true,
 	numberedPlayers:      true,
 	// The starting rows' server ids give key 21 (R2-ENGINE-072).

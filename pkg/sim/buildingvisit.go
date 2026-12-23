@@ -106,8 +106,11 @@ func (w *World) enterBuilding(i int, s Structure, class VisitClass) {
 		return
 	}
 	v := BuildingVisit{Entity: w.entities[i].ID, Structure: s.ID, Class: class, Town: w.game.buildings.of(s.Kind).town}
-	if class == VisitInn {
+	switch class {
+	case VisitInn:
 		w.inn.InnGuests = append(w.inn.InnGuests, v)
+	case VisitShop:
+		w.editShop(s.ID, func(shop *ShopStock) { shop.Town, shop.Guests = v.Town, append(slices.Clone(shop.Guests), v.Entity) })
 	}
 	if o := w.castObservation; o != nil {
 		o.visits = append(o.visits, v)
@@ -117,6 +120,7 @@ func (w *World) enterBuilding(i int, s Structure, class VisitClass) {
 func (w *World) leaveBuilding(i int) {
 	e := w.entities[i]
 	w.inn.InnGuests = slices.DeleteFunc(w.inn.InnGuests, func(v BuildingVisit) bool { return v.Entity == e.ID })
+	w.leaveShops(e.ID)
 	search := placeSearch{}
 	if w.visits {
 		search = w.game.sessionLeave

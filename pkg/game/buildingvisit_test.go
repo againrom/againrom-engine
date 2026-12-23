@@ -138,10 +138,10 @@ func TestFirstGameSessionShopReadsItsOwnCapAndEvent250IsNewMission(t *testing.T)
 	}
 	v := visitEnter(t, c)
 	mw := v.f.live
-	if !v.f.townUI.MissionShopOpen() || len(mw.shop.stocks) != 1 {
-		t.Fatalf("Shop page open %v, stocks %v; want the page over the building's own stock", v.f.townUI.MissionShopOpen(), mw.shop.stocks)
+	if !v.f.townUI.MissionShopOpen() || !mw.world.ShopCustomer(v.hero) {
+		t.Fatalf("Shop page open %v; want the page over the building the hero is in", v.f.townUI.MissionShopOpen())
 	}
-	if s := mw.shop.stocks[mw.shop.structure]; s == nil || s.ceiling != 7000 {
+	if s := v.f.townUI.deal(); s == nil || s.ceiling != 7000 {
 		t.Fatalf("the session Shop's stock %+v, want its own value cap 7 x 1000", s)
 	}
 	mw.mission.buildings.visits = false
@@ -186,8 +186,7 @@ func TestSessionShopEquipsTheVisitingHero(t *testing.T) {
 					deal := s.deal()
 					deal.tables.Weapons = secondShopTestCollection{1: {0, 0, 0, 0, 1}, 2: {0, 0, 0, 0, 1}}
 					if source != "carried" {
-						deal.shelves[0] = secondShopItems(deal.tables, []secondshop.Item{{Table: secondshop.Weapon, Row: 2, Count: 1, Price: 40}})
-						s.openStockedShopShelf()
+						stockPage(s, [shopShelfCount][]ShopItem{secondShopItems(deal.tables, []secondshop.Item{{Table: secondshop.Weapon, Row: 2, Count: 1, Price: 40}})})
 						if source == "bought" {
 							missionShopBuy(s)
 						}
@@ -256,10 +255,6 @@ func TestSessionShopDealsWriteTheFileOncePerFifteenSeconds(t *testing.T) {
 	if !mw.world.CheatAddGold(uint32(e.Owner), 100) {
 		t.Fatal("purse fixture refused")
 	}
-	shop := NewShop(1000)
-	stock := ShopItem{Code: 0xe05, Price: 5, Count: 4}
-	shop.shelves[shopShelfForItem(stock, f.Table)] = []ShopItem{stock}
-	mw.shop.setShopStock(mw.world.Structures()[0].ID, shop)
 	path := filepath.Join(dir, c.file)
 	old := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 	stamp := func() {
@@ -287,6 +282,10 @@ func TestSessionShopDealsWriteTheFileOncePerFifteenSeconds(t *testing.T) {
 	if !f.townUI.MissionShopOpen() {
 		t.Fatal("the Shop page never opened")
 	}
+	stock := ShopItem{Code: 0xe05, Price: 5, Count: 4}
+	var goods [shopShelfCount][]ShopItem
+	goods[shopShelfForItem(stock, f.Table)] = []ShopItem{stock}
+	stockPage(f.townUI, goods)
 	for i, tc := range []struct {
 		after time.Duration
 		write bool
@@ -315,10 +314,6 @@ func TestSessionShopFailedDealWriteBlocksTheNextDealForFifteenSeconds(t *testing
 	if !mw.world.CheatAddGold(uint32(e.Owner), 100) {
 		t.Fatal("purse fixture refused")
 	}
-	shop := NewShop(1000)
-	stock := ShopItem{Code: 0xe05, Price: 5, Count: 4}
-	shop.shelves[shopShelfForItem(stock, f.Table)] = []ShopItem{stock}
-	mw.shop.setShopStock(mw.world.Structures()[0].ID, shop)
 	path := filepath.Join(dir, c.file)
 	old := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 	mw.useStructure(uint32(id), uint32(mw.world.Structures()[0].ID))
@@ -333,6 +328,10 @@ func TestSessionShopFailedDealWriteBlocksTheNextDealForFifteenSeconds(t *testing
 	if !f.townUI.MissionShopOpen() {
 		t.Fatal("the Shop page never opened")
 	}
+	stock := ShopItem{Code: 0xe05, Price: 5, Count: 4}
+	var goods [shopShelfCount][]ShopItem
+	goods[shopShelfForItem(stock, f.Table)] = []ShopItem{stock}
+	stockPage(f.townUI, goods)
 	// The character file is a folder, so the first deal's write fails.
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)

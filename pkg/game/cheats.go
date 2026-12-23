@@ -19,6 +19,8 @@ type runtimeSwitches struct {
 	chicken             bool
 	smoothRegen         bool
 	shopStockMultiplier int32
+	// build is the program's version and revision, empty when none is set.
+	build string
 }
 
 type cheatConsole struct {
@@ -40,6 +42,9 @@ type cheatConsole struct {
 
 func (f *FrontEnd) SetChickenAtMissionStart(on bool) { f.runtime.chicken = on }
 func (f *FrontEnd) ChickenAtMissionStart() bool      { return f != nil && f.runtime.chicken }
+
+// SetBuild names the program a network session compares with the other player's.
+func (f *FrontEnd) SetBuild(build string) { f.runtime.build = build }
 
 func (f *FrontEnd) SetSmoothRegen(on bool) { f.runtime.smoothRegen = on }
 func (f *FrontEnd) SmoothRegen() bool      { return f != nil && f.runtime.smoothRegen }

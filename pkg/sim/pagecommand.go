@@ -42,6 +42,8 @@ type TradeDeal struct {
 	// Layout is the pack as the page shows it after the deal; nil keeps the
 	// places the deal itself gives.
 	Layout *PackLayout
+	// Stock is what the deal does to the Shop's goods.
+	Stock *ShopChange
 }
 
 // WearDeal is the lists of one Shop deal's body changes: WearCarried's
@@ -52,12 +54,13 @@ type WearDeal struct {
 	Guard  *DealGuard
 	Taken  []PackTake
 	Layout *PackLayout
+	Stock  *ShopChange
 }
 
-// withTaken runs a deal of hero's after taking taken out of the other packs:
-// the world keeps all of it or nothing.
-func (w *World) withTaken(hero EntityID, taken []PackTake, deal func(*World) bool) bool {
-	if len(taken) == 0 {
+// withTaken runs a deal of hero's after taking taken out of the other packs and
+// changing the Shop's goods by stock: the world keeps all of it or nothing.
+func (w *World) withTaken(hero EntityID, taken []PackTake, stock *ShopChange, deal func(*World) bool) bool {
+	if len(taken) == 0 && stock == nil {
 		return deal(w)
 	}
 	h := indexOfEntity(w.entities, hero)
@@ -72,7 +75,7 @@ func (w *World) withTaken(hero EntityID, taken []PackTake, deal func(*World) boo
 			return false
 		}
 	}
-	if !deal(&n) {
+	if !n.changeShop(hero, stock) || !deal(&n) {
 		return false
 	}
 	*w = n
@@ -165,7 +168,7 @@ func (w *World) applyPageCommand(c Command, obs *castObs) {
 		ok := false
 		if obs != nil && obs.deals != nil {
 			if d, found := obs.deals.TradeDeal(c.Group); found && w.guardOK(c.Entity, d.Guard) {
-				ok = w.withTaken(c.Entity, d.Taken, func(n *World) bool {
+				ok = w.withTaken(c.Entity, d.Taken, d.Stock, func(n *World) bool {
 					return n.tradeCarriedLearning(c.Entity, d.Sold, d.Bought, d.Purse, d.Learned, d.Drunk) && n.layPack(c.Entity, d.Layout)
 				})
 			}
@@ -175,7 +178,7 @@ func (w *World) applyPageCommand(c Command, obs *castObs) {
 		ok := false
 		if obs != nil && obs.deals != nil {
 			if d, found := obs.deals.WearDeal(c.Group); found && w.guardOK(c.Entity, d.Guard) {
-				ok = w.withTaken(c.Entity, d.Taken, func(n *World) bool {
+				ok = w.withTaken(c.Entity, d.Taken, d.Stock, func(n *World) bool {
 					return n.WearCarried(c.Entity, d.Bought, d.Steps) && n.layPack(c.Entity, d.Layout)
 				})
 			}

@@ -48,6 +48,20 @@ func drawsAgain(shop *Shop) {
 	shop.policy = &row
 }
 
+// stockPage puts goods on the shelves of the open Shop page and of its Shop in
+// the World, and in the other worlds of its session.
+func stockPage(s *townScreen, goods [shopShelfCount][]ShopItem, others ...*sim.World) {
+	var drawn Shop
+	drawn.shelves = goods
+	shelves := drawn.worldShelves()
+	for _, w := range append(others, s.visit.live.world) {
+		w.StockShop(s.visit.building.Structure, shelves)
+	}
+	s.shop.shown = nil
+	s.deal().shelveWorld(shelves)
+	s.openStockedShopShelf()
+}
+
 // missionShop is one opened fixture mission: the hero, and his pack and purse
 // as they stood when he used the structure.
 type missionShop struct {
@@ -67,7 +81,7 @@ func missionShopOpened(t *testing.T, f *FrontEnd, extra ...sim.ItemStack) missio
 // missionShopUsed opens mission 10, puts one 0xe03 priced 9 in the hero's
 // pack and 50 gold in his purse, has him use the structure, and steps until
 // the use has ended or the town screen shows. On a session the map takes a
-// session map's building rule and the structure holds the fixture's shelf.
+// session map's building rule and the open Shop holds the fixture's shelf.
 func missionShopUsed(t *testing.T, f *FrontEnd, session bool, extra ...sim.ItemStack) missionShop {
 	t.Helper()
 	app := f.App("mission shop")
@@ -78,9 +92,6 @@ func missionShopUsed(t *testing.T, f *FrontEnd, session bool, extra ...sim.ItemS
 	if session {
 		f.live.mission.buildings.visits = true
 		f.live.world.SetBuildingVisits(true, f.live.mission.ids)
-		stock := cloneShopMutation(f.Shop)
-		drawsAgain(stock)
-		f.live.shop.setShopStock(f.live.world.Structures()[0].ID, stock)
 	}
 	e, _ := f.live.world.Entity(hero)
 	sold := sim.PlainItem(0xe03)
@@ -108,6 +119,9 @@ func missionShopUsed(t *testing.T, f *FrontEnd, session bool, extra ...sim.ItemS
 	}
 	if !seen {
 		t.Fatal("the use never started")
+	}
+	if session && f.townUI != nil && f.townUI.MissionShopOpen() && f.townUI.visit.building.Class == sim.VisitShop {
+		stockPage(f.townUI, f.Shop.shelves)
 	}
 	return missionShop{app: app, hero: hero, pack: pack, purse: purse}
 }

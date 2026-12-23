@@ -71,11 +71,11 @@ type mapEntry struct {
 	// peers start from. A single-player entry has neither.
 	others []otherSeat
 	random *random.Session
+	// launch, when set, are the launch options both peers of a network session
+	// use, in place of the local ones.
+	launch *launchOptions
 	// seats are what each human player's character file brings to a session.
 	seats []seatRecord
-	// smoothRegen, when set, is the launch option both peers of a network
-	// session use, in place of the local one.
-	smoothRegen *bool
 	// heroLabels says every human player's hero carries its name label.
 	heroLabels bool
 }
@@ -320,7 +320,7 @@ func campaignEntry(guests guestSeats) mapEntry {
 		seats:     nil,
 
 		localPoints: 0,
-		smoothRegen: nil,
+		launch:      nil,
 		heroLabels:  false,
 	}
 }
@@ -357,7 +357,7 @@ func sessionEntry(s *mapSession) mapEntry {
 		seats:  s.seatRecords(),
 
 		localPoints: localPoints,
-		smoothRegen: s.net.hostSmoothRegen(),
+		launch:      s.net.hostLaunch(),
 		heroLabels:  s.heroLabels,
 	}
 }
@@ -470,7 +470,7 @@ type missionDisplay struct {
 	textSmoothing      bool
 	deterministicFrame bool
 	chicken            bool
-	smoothRegen        bool
+	launch             launchOptions
 }
 
 // startSeated starts the decoded map as r's mission and seats its World as the
@@ -571,8 +571,8 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	// world opens nothing, and a driver that went looking for an install
 	// itself would give one mission two behaviours depending on when it ran.
 	mw := ports.install.openMissionDriver(ms, r.units, mv.Viewer)
-	if r.fill.smoothRegen != nil {
-		ports.display.smoothRegen = *r.fill.smoothRegen
+	if r.fill.launch != nil {
+		ports.display.launch = *r.fill.launch
 	}
 	ports.dressWorld(mw)
 	mw.mission.hero = r.hero
@@ -651,7 +651,8 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 // dressWorld sets the launch and display options on an opened world and its
 // view. Every map screen, a mission or a map-list map, takes them here.
 func (p missionPorts) dressWorld(mw *mapWorld) {
-	mw.world.SetSmoothRegen(p.display.smoothRegen)
+	mw.world.SetSmoothRegen(p.display.launch.SmoothRegen)
+	mw.shopStock = p.display.launch.ShopStock
 	p.audio.wireReplies(mw)
 	mw.view.SetPathfinding(p.display.pathfinding)
 	mw.view.SetGraphicsOptions(p.display.graphics)

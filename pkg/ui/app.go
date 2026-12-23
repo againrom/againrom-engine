@@ -836,6 +836,10 @@ type App struct {
 	// base keeps the origin bound to that one absolute source record.
 	shopDragOriginBase int
 	shopDragMoved      int
+	// shopDragThing is what the press took hold of, by the town's ShopHolder.
+	// shopPressStale says it moved or went away since: a click then does nothing.
+	shopDragThing  any
+	shopPressStale bool
 	// shopDragLiftShift is the Shift level when the drag lifted its item.
 	shopDragLiftShift bool
 	shopDragPath      windowDragPath
@@ -2566,7 +2570,28 @@ func (a *App) clearShopDrag() {
 	a.shopArrow, a.shopDragPath = shopArrowHold{}, windowDragPath{}
 	a.shopButtonPress.Clear()
 	a.shopDragOriginBase = 0
+	a.shopDragThing, a.shopPressStale = nil, false
 	a.shopDragIcon = nil
+}
+
+// followShopThing keeps an armed press on the thing it took hold of: the origin
+// moves with it, and the drag ends when it is gone.
+func (a *App) followShopThing(v ShopScreenView) {
+	holder, ok := a.flow.town.(ShopHolder)
+	if !ok || !a.shopDragArmed || a.shopDragThing == nil {
+		return
+	}
+	was := shopDragOriginAt(v, a.shopDragOrigin, a.shopDragOriginBase)
+	now, ok := holder.ShopThingAt(was, a.shopDragThing)
+	if !ok {
+		a.clearShopDrag()
+		a.shopPressStale = true
+		return
+	}
+	if now.Index != was.Index {
+		a.shopDragOrigin.Index += now.Index - was.Index
+		a.shopPressStale = true
+	}
 }
 
 func shopDragGridBase(v ShopScreenView, origin ShopControl) int {
@@ -2973,6 +2998,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 	// Mouse gestures retain the shelf, pack and trade-table routes. Panel
 	// shortcuts are dispatched above; Escape is handled before screen input.
 	if inShop {
+		a.followShopThing(shopView)
 		// An armed press keeps its greatest distance and the doll's
 		// suppression current each frame, the release's too.
 		if a.shopDragArmed {
@@ -3037,6 +3063,10 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				a.shopPressDouble = in.PrimaryDouble && (a.shopDragOrigin.Kind == ShopControlDoll ||
 					a.shopDragOrigin == last && a.shopDragOriginBase == lastBase)
 				a.shopDragIcon = shopDragOriginIcon(shopView, a.shopDragOrigin)
+				a.shopDragThing, a.shopPressStale = nil, false
+				if holder, ok := a.flow.town.(ShopHolder); ok && a.shopDragArmed {
+					a.shopDragThing = holder.ShopThing(a.shopDragOrigin)
+				}
 			}
 		case in.PrimaryReleased:
 			origin := shopDragOriginAt(shopView, a.shopDragOrigin, a.shopDragOriginBase)
@@ -3115,6 +3145,8 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 						a.syncViewerLayout()
 					}
 				}
+			case a.shopPressStale:
+				// The cell under the pointer is not the one pressed.
 			case armed && origin.Kind == ShopControlDoll && a.shopPressDouble:
 				// A still doll press takes the worn item off only on the second
 				// press of a double click (`TOWN-349`, `TOWN-350`, `DIV-308`).

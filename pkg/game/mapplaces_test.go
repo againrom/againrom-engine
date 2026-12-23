@@ -99,14 +99,9 @@ func placesShop(t *testing.T, c sessionCase, stock ShopItem, codes []uint16, cel
 }
 
 // placesStock makes stock the only goods of the open Shop page's first shelf.
-func placesStock(s *townScreen, stock ShopItem) {
-	s.shop.shown = nil
-	deal := s.deal()
-	deal.tables.Weapons = secondShopTestCollection{1: {0, 0, 0, 0, 1}, 2: {0, 0, 0, 0, 1}}
-	for i := range deal.shelves {
-		deal.shelves[i] = nil
-	}
-	deal.shelves[0] = []ShopItem{stock}
+func placesStock(s *townScreen, stock ShopItem, others ...*sim.World) {
+	s.deal().tables.Weapons = secondShopTestCollection{1: {0, 0, 0, 0, 1}, 2: {0, 0, 0, 0, 1}}
+	stockPage(s, [shopShelfCount][]ShopItem{{stock}}, others...)
 	s.click(ui.ShopControlShelfPick, 0)
 }
 
@@ -304,15 +299,15 @@ func placesNet(t *testing.T, c sessionCase, first, other uint16, stock ShopItem)
 	structure := s.visit.building.Structure
 	s.CloseMissionShop()
 	turns(4)
-	left := int32(0)
-	shop := mw.shop.stocks[structure]
-	for _, shelf := range shop.shelves {
+	left := uint32(0)
+	shop, _ := mw.world.ShopStock(structure)
+	for _, shelf := range shop.Shelves {
 		for _, it := range shelf {
 			left += it.Count
 		}
 	}
-	if left != 3 || len(shop.table) != 0 || mw.world.Purse(sim.SelfSlot) != purse {
-		t.Fatalf("after the page: %d on the shelves, table %v, purse %d, want 3, none, %d", left, shop.table, mw.world.Purse(sim.SelfSlot), purse)
+	if left != 3 || mw.world.Purse(sim.SelfSlot) != purse {
+		t.Fatalf("after the page: %d on the shelves, purse %d, want 3, %d", left, mw.world.Purse(sim.SelfSlot), purse)
 	}
 }
 

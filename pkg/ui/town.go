@@ -366,6 +366,17 @@ type ShopPresser interface {
 	ShopPress(ShopControl)
 }
 
+// ShopHolder names the thing a shop press takes hold of, since another customer
+// can change the lists before its release.
+type ShopHolder interface {
+	// ShopThing is what lies at a shelf, pack or table cell, nil for an empty
+	// cell and any other control.
+	ShopThing(ShopControl) any
+	// ShopThingAt is the cell where thing lies now, false when it is gone. It
+	// stays the cell given while that one still holds it.
+	ShopThingAt(at ShopControl, thing any) (ShopControl, bool)
+}
+
 // TownClickSounds reports whether the town follows the first game's click
 // model: the tip Close and dialogue page presses request click01 and the
 // tavern and school button releases request none. A town that does not

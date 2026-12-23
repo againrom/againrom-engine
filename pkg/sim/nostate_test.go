@@ -180,6 +180,7 @@ var nstPinned = []struct {
 		{"visitors", "[]sim.EntityID"},
 		{"innMap", "sim.InnMap"},
 		{"inn", "sim.innRecords"},
+		{"shops", "[]sim.ShopStock"},
 		{"mainHeroes", "[]sim.EntityID"},
 		{"networkSession", "bool"},
 		{"leaves", "[70]uint32"},

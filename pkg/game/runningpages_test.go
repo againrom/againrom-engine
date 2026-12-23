@@ -1,10 +1,13 @@
 package game
 
 import (
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"againrom/pkg/sim"
+	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
 
@@ -17,12 +20,7 @@ func TestNetworkMapRunsOnWhileAHeroTradesInAShop(t *testing.T) {
 	host, join := s.f[0], s.f[1]
 	turns := func(n int) {
 		t.Helper()
-		for range n {
-			to := max(host.live.world.Tick(), join.live.world.Tick()) + LockstepTurnTicks
-			s.play(t, [2]uint64{to, to})
-			host.live.refreshPlayerPages()
-			s.sameWorld(t, "a turn")
-		}
+		s.turns(t, n)
 	}
 	until := func(what string, done func() bool) {
 		t.Helper()
@@ -58,7 +56,7 @@ func TestNetworkMapRunsOnWhileAHeroTradesInAShop(t *testing.T) {
 
 	stood := returnHeroEntity(t, host, other)
 	join.live.pending = append(join.live.pending, sim.MoveTo(other, sim.CellPoint{X: 64, Y: 64}))
-	placesStock(page, ShopItem{Code: stocked, Price: 83, Count: 4})
+	placesStock(page, ShopItem{Code: stocked, Price: 83, Count: 4}, join.live.world)
 	purse := host.live.world.Purse(slot)
 	page.click(ui.ShopControlShelfCell, 0)
 	page.click(ui.ShopControlButton, 1)
@@ -102,6 +100,15 @@ func TestSessionPageFollowsTheRunningWorldAndClosesForTheOutcome(t *testing.T) {
 			}
 			v := visitEnter(t, c)
 			mw, s := v.f.live, v.f.townUI
+			// A second hero of the player, whose page is not shown, is sent out.
+			const second = sim.EntityID(77)
+			queued := slices.Clone(mw.pending)
+			mw.shop.inside = append([]sim.EntityID{second}, mw.shop.inside...)
+			mw.settleVisits()
+			if !slices.Equal(mw.shop.inside, []sim.EntityID{v.hero}) || !reflect.DeepEqual(mw.pending, append(queued, sim.LeaveBuilding(second))) {
+				t.Fatalf("inside %v with commands %v, want the hero of the open page alone", mw.shop.inside, mw.pending)
+			}
+			mw.pending = queued
 			owner, tick := s.visit.owner, mw.world.Tick()
 			want := mw.world.Purse(owner) + 500
 			if !mw.world.CheatAddGold(owner, 500) {
@@ -135,5 +142,186 @@ func TestSessionPageFollowsTheRunningWorldAndClosesForTheOutcome(t *testing.T) {
 				t.Fatalf("after the outcome: page open %v, screen %v, notice %v", v.f.townUI.MissionShopOpen(), v.app.Screen(), v.app.HeadlessNoticeOpen())
 			}
 		})
+	}
+}
+
+// turns runs n common turns of both engines, whose worlds are equal after each.
+func (s *rulesSession) turns(t *testing.T, n int) {
+	t.Helper()
+	for range n {
+		to := max(s.f[0].live.world.Tick(), s.f[1].live.world.Tick()) + LockstepTurnTicks
+		s.play(t, [2]uint64{to, to})
+		for _, f := range s.f {
+			f.live.refreshPlayerPages()
+		}
+		s.sameWorld(t, "a turn")
+	}
+}
+
+// Nothing one player opens stops a map two engines play: under his pause key,
+// the menu, its settings page and a dialogue the turns go on, the other hero
+// walks and strikes, and the worlds stay equal.
+func TestNetworkMapRunsOnWhateverOnePlayerOpens(t *testing.T) {
+	s := newRulesSession(t, visitCases()[1], [2]string{"", ""})
+	host, join := s.f[0], s.f[1]
+	s.turns(t, 1)
+	hero, other := netPlayHero(t, host.live, host.live.localSlot).ID, netPlayHero(t, join.live, join.live.localSlot).ID
+	stood := returnHeroEntity(t, host, other)
+	join.live.pending = append(join.live.pending, sim.MoveTo(other, sim.CellPoint{X: 64, Y: 64}))
+	runs := func(what string, up func() bool) {
+		t.Helper()
+		from := [2]uint64{host.live.world.Tick(), join.live.world.Tick()}
+		s.step(t, "ticks under "+what, func() bool {
+			return host.live.world.Tick() >= from[0]+2*LockstepTurnTicks && join.live.world.Tick() >= from[1]+2*LockstepTurnTicks
+		})
+		if !up() {
+			t.Fatalf("%s went while the map ran: screen %v", what, s.app[0].Screen())
+		}
+	}
+	sessionKey(t, s.app[0], "0")
+	runs("the pause key", func() bool { return !host.live.view.PlayerPaused() })
+	for _, page := range sessionPages {
+		if !slices.Contains([]string{"game menu", "options", "dialogue"}, page.name) {
+			continue
+		}
+		page.open(t, host, s.app[0])
+		runs(page.name, func() bool { return page.up(host, s.app[0]) })
+		if sessionMenuUp(host, s.app[0]) {
+			sessionKey(t, s.app[0], "escape")
+		}
+	}
+	for n := 0; ; n++ {
+		if e := returnHeroEntity(t, host, other); e.X != stood.X || e.Y != stood.Y {
+			break
+		}
+		if n == 1000 {
+			t.Fatal("the other hero never walked")
+		}
+		s.turns(t, 1)
+	}
+	join.live.pending = append(join.live.pending, sim.Attack(other, hero))
+	s.turns(t, 20)
+	if !host.live.view.NoticeOpen() {
+		t.Fatal("the dialogue closed without its player")
+	}
+}
+
+// Two heroes stand in one Shop whose shelf holds one unit, and both buy it in
+// the same turn. One gets it and pays; the other's deal is refused whole, and
+// the unit is gone from both open pages. Another program or mod set is refused
+// before the map.
+func TestNetworkShopSellsItsOneUnitToOneOfTwoHeroes(t *testing.T) {
+	const stocked = 0x0e00 | 70
+	s := newRulesSession(t, visitCases()[1], [2]string{"", ""})
+	s.turns(t, 1)
+	var hero [2]sim.EntityID
+	var slot [2]uint32
+	for i, f := range s.f {
+		slot[i] = f.live.localSlot
+		hero[i] = netPlayHero(t, f.live, slot[i]).ID
+	}
+	for _, f := range s.f {
+		if !f.live.world.CheatAddGold(slot[0], 1000) || !f.live.world.CheatAddGold(slot[1], 1000) {
+			t.Fatal("the purse fixture was refused")
+		}
+	}
+	for i, f := range s.f {
+		f.live.useStructure(uint32(hero[i]), uint32(f.live.world.Structures()[0].ID))
+	}
+	for n := 0; !returnHeroEntity(t, s.f[0], hero[0]).OffMap || !returnHeroEntity(t, s.f[0], hero[1]).OffMap; n++ {
+		if n == 1000 {
+			t.Fatal("the heroes never entered")
+		}
+		s.turns(t, 1)
+	}
+	s.step(t, "Shop pages", func() bool { return s.f[0].townUI.MissionShopOpen() && s.f[1].townUI.MissionShopOpen() })
+	s.turns(t, 1)
+
+	// A ware in the hand stays that ware when the shelf changes under it, and is
+	// dropped when it is gone.
+	hand := s.f[1].townUI
+	if d, ok := hand.composedTown(); ok {
+		hand.composed.art[d.Town+"/shop"] = &townRoomArt{scene: &town.Art{}}
+	}
+	ware, other := ShopItem{Code: stocked, Price: 83, Count: 1}, ShopItem{Code: stocked, Price: 82, Count: 1}
+	for _, tc := range []struct {
+		name  string
+		after []ShopItem
+		want  []int32
+	}{{"moved", []ShopItem{other, ware}, []int32{ware.Price}}, {"gone", []ShopItem{other}, nil}} {
+		placesStock(hand, ware, s.f[0].live.world)
+		point := func(action, kind string) {
+			t.Helper()
+			at := secondShopPagePoint(t, s.app[1], kind, 0)
+			if err := s.app[1].HeadlessPointer(action, at.X, at.Y); err != nil {
+				t.Fatal(action, err)
+			}
+		}
+		point("press", "shelf")
+		stockPage(hand, [shopShelfCount][]ShopItem{tc.after}, s.f[0].live.world)
+		point("move", "table")
+		point("release", "table")
+		var got []int32
+		for _, p := range hand.deal().Table() {
+			got = append(got, p.ShopItem.Price)
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Fatalf("%s: the table holds wares of %v gold, want %v", tc.name, got, tc.want)
+		}
+		hand.deal().table = nil
+	}
+
+	count := func(f *FrontEnd, i int) (n int) {
+		pack, _ := missionShopPack(f, hero[i])
+		for _, code := range pack {
+			if code == stocked {
+				n++
+			}
+		}
+		return n
+	}
+	var had [2]int
+	var purse [2]uint32
+	for i, f := range s.f {
+		placesStock(f.townUI, ShopItem{Code: stocked, Price: 83, Count: 1}, s.f[1-i].live.world)
+		had[i], purse[i] = count(f, i), f.live.world.Purse(slot[i])
+	}
+	for i, f := range s.f {
+		missionShopBuy(f.townUI)
+		if uint32(f.townUI.sess.Town.gold) >= purse[i] {
+			t.Fatalf("engine %d: the page did not take the unit", i)
+		}
+	}
+	s.turns(t, 4)
+	sold := 0
+	for i, f := range s.f {
+		got, left := count(f, i)-had[i], f.live.world.Purse(slot[i])
+		if got == 1 && left < purse[i] {
+			sold++
+		} else if got != 0 || left != purse[i] {
+			t.Fatalf("hero %d got %d units for %d gold", i, got, int(purse[i])-int(left))
+		}
+		if gold := uint32(f.townUI.sess.Town.gold); gold != left || !f.townUI.MissionShopOpen() {
+			t.Fatalf("hero %d: the page shows %d gold, the world holds %d", i, gold, left)
+		}
+		stock, _ := f.live.world.ShopStock(f.townUI.visit.building.Structure)
+		for k := range stock.Shelves {
+			shown := slices.ContainsFunc(f.townUI.deal().Shelf(ShopShelf(k)), func(i ShopItem) bool { return i.Count != 0 })
+			if len(stock.Shelves[k]) != 0 || shown {
+				t.Fatalf("engine %d: shelf %d still holds the sold unit", i, k)
+			}
+		}
+	}
+	g := &netGame{f: s.f[0], self: SessionStart{Build: "1", Mods: "a"}}
+	for _, tc := range []struct {
+		peer SessionStart
+		want string
+	}{{SessionStart{Build: "1", Mods: "a"}, ""}, {SessionStart{Mods: "a"}, "?"}, {SessionStart{Build: "1"}, g.f.Words.Engine.Text("connect.othermods")}} {
+		if line := g.unlike(tc.peer); (line == "") != (tc.want == "") || !strings.Contains(line, tc.want) {
+			t.Fatalf("a peer of %+v gets %q", tc.peer, line)
+		}
+	}
+	if sold != 1 {
+		t.Fatalf("%d heroes bought the one unit", sold)
 	}
 }

@@ -49,7 +49,7 @@ func cloneTakes(takes []sim.PackTake) []sim.PackTake {
 
 func cloneTradeDeal(d sim.TradeDeal) sim.TradeDeal {
 	out := sim.TradeDeal{Sold: slices.Clone(d.Sold), Bought: slices.Clone(d.Bought), Purse: d.Purse, Learned: slices.Clone(d.Learned), Drunk: slices.Clone(d.Drunk)}
-	out.Guard, out.Taken, out.Layout = cloneGuard(d.Guard), cloneTakes(d.Taken), clonePackLayout(d.Layout)
+	out.Guard, out.Taken, out.Layout, out.Stock = cloneGuard(d.Guard), cloneTakes(d.Taken), clonePackLayout(d.Layout), cloneShopChange(d.Stock)
 	return out
 }
 
@@ -64,7 +64,7 @@ func clonePackLayout(l *sim.PackLayout) *sim.PackLayout {
 
 func cloneWearDeal(d sim.WearDeal) sim.WearDeal {
 	out := sim.WearDeal{Bought: slices.Clone(d.Bought), Steps: slices.Clone(d.Steps)}
-	out.Guard, out.Taken, out.Layout = cloneGuard(d.Guard), cloneTakes(d.Taken), clonePackLayout(d.Layout)
+	out.Guard, out.Taken, out.Layout, out.Stock = cloneGuard(d.Guard), cloneTakes(d.Taken), clonePackLayout(d.Layout), cloneShopChange(d.Stock)
 	return out
 }
 
@@ -240,8 +240,9 @@ func (mw *mapWorld) observeSettledPages(queued []sim.Command, report sim.Report)
 	}
 }
 
-// undoGoods puts back the goods f's gesture moved, and with them those of the
-// gestures after it, which the world refuses too.
+// undoGoods puts back on the open page the goods f's gesture moved, and with
+// them those of the gestures after it, which the world refuses too. What the
+// Shop holds by then is the World's, and the page's next refresh shows it.
 func (p *playerPage) undoGoods(f pageFlight) {
 	p.ahead = nil
 	if f.goods == nil {
@@ -252,18 +253,10 @@ func (p *playerPage) undoGoods(f pageFlight) {
 			p.flights[i].goods = f.goods
 		}
 	}
-	goods, v := cloneShopMutation(f.goods), p.visit
-	if v == nil || v != f.visit {
-		// The page that made the deal is closed, and its table with it.
-		goods.clearTable(goods.rules())
-	}
-	if v != nil && v.screen != nil && v.screen.visit == v && v.building.Structure == f.structure {
-		*v.screen.deal() = *goods
+	if v := p.visit; v != nil && v == f.visit && v.screen != nil && v.screen.visit == v {
+		*v.screen.deal() = *cloneShopMutation(f.goods)
 		v.screen.composeShopFaces()
-		v.keepStock(v.screen.deal())
-		return
 	}
-	p.shop.setShopStock(f.structure, goods)
 }
 
 func settledOK(rep sim.Report, kind uint8, key uint32) bool {
@@ -285,7 +278,7 @@ func (mw *mapWorld) guardTakes(takes []sim.PackTake) bool {
 // tradeCarried is the Shop deal on hero's pack and purse, taken with what it
 // takes from other units, applied by the world's step before it returns; it
 // reports whether the world took it.
-func (mw *mapWorld) tradeCarried(hero sim.EntityID, sold []int, bought []sim.ItemStack, purse uint32, learned []uint16, drunk []sim.ItemStack, layout *sim.PackLayout, taken ...sim.PackTake) bool {
+func (mw *mapWorld) tradeCarried(hero sim.EntityID, sold []int, bought []sim.ItemStack, purse uint32, learned []uint16, drunk []sim.ItemStack, layout *sim.PackLayout, stock *sim.ShopChange, taken ...sim.PackTake) bool {
 	guard, ok := mw.dealGuard(hero, false)
 	if !ok || !mw.guardTakes(taken) {
 		return false
@@ -294,7 +287,7 @@ func (mw *mapWorld) tradeCarried(hero sim.EntityID, sold []int, bought []sim.Ite
 	if mw.deals.trade == nil {
 		mw.deals.trade = map[uint32]sim.TradeDeal{}
 	}
-	mw.deals.trade[t] = sim.TradeDeal{Sold: sold, Bought: bought, Purse: purse, Guard: guard, Learned: learned, Drunk: drunk, Taken: taken, Layout: layout}
+	mw.deals.trade[t] = sim.TradeDeal{Sold: sold, Bought: bought, Purse: purse, Guard: guard, Learned: learned, Drunk: drunk, Taken: taken, Layout: layout, Stock: stock}
 	if mw.lockstep != nil {
 		sent := mw.sendPage(sim.TradeCarried(hero, t))
 		if !sent {
@@ -309,7 +302,7 @@ func (mw *mapWorld) tradeCarried(hero sim.EntityID, sold []int, bought []sim.Ite
 
 // wearCarried is the Shop deal's body changes on hero, applied by the world's
 // step before it returns; it reports whether the world took them.
-func (mw *mapWorld) wearCarried(hero sim.EntityID, bought []sim.ItemStack, steps []sim.WearStep, layout *sim.PackLayout, taken ...sim.PackTake) bool {
+func (mw *mapWorld) wearCarried(hero sim.EntityID, bought []sim.ItemStack, steps []sim.WearStep, layout *sim.PackLayout, stock *sim.ShopChange, taken ...sim.PackTake) bool {
 	guard, ok := mw.dealGuard(hero, true)
 	if !ok || !mw.guardTakes(taken) {
 		return false
@@ -318,7 +311,7 @@ func (mw *mapWorld) wearCarried(hero sim.EntityID, bought []sim.ItemStack, steps
 	if mw.deals.wear == nil {
 		mw.deals.wear = map[uint32]sim.WearDeal{}
 	}
-	mw.deals.wear[t] = sim.WearDeal{Bought: bought, Steps: steps, Guard: guard, Taken: taken, Layout: layout}
+	mw.deals.wear[t] = sim.WearDeal{Bought: bought, Steps: steps, Guard: guard, Taken: taken, Layout: layout, Stock: stock}
 	if mw.lockstep != nil {
 		sent := mw.sendPage(sim.WearCarried(hero, t))
 		if !sent {

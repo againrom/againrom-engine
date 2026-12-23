@@ -41,20 +41,6 @@ func mapShopRecord(m *alm.Map, structure sim.StructureID) (secondshop.Record, bo
 
 var bankVisits = visitRule{
 	rooms: map[sim.VisitClass]string{sim.VisitShop: "shop", sim.VisitInn: "inn"},
-	stock: func(t *townScreen) *Shop {
-		c := secondOf(t.sess)
-		if c == nil {
-			return nil
-		}
-		shop := cloneShopMutation(&c.shop)
-		if mw := t.sess.live; mw != nil && mw.mission != nil && mw.mission.state != nil &&
-			mw.mission.buildings.visits && mw.shop.class == sim.VisitShop {
-			if rec, ok := mapShopRecord(mw.mission.state.Map, mw.shop.structure); ok {
-				shop.setRecord(mw.shop.town, rec)
-			}
-		}
-		return shop
-	},
 	seat: func(n *CampaignSession, stock *Shop, town int, pack []sim.ItemInstance) (*[]sim.ItemInstance, func()) {
 		orig := n.Town.second
 		c := *orig

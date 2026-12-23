@@ -585,6 +585,7 @@ func modFrontEnd(root string, o options, preferences game.OptionsStore, files mo
 	front.Markers = game.Markers{Objects: o.markers, Units: o.markers, Statics: o.markers}
 	front.SetChickenAtMissionStart(o.chicken)
 	front.SetSmoothRegen(o.smoothRegen)
+	front.SetBuild(buildLabel())
 	ui.SetWindowKernel(o.mitchell)
 	if err := front.SetShopStockMultiplier(max(launchset.ShopStockMultiplier.Min, o.shopStockMultiplier)); err != nil {
 		return nil, err

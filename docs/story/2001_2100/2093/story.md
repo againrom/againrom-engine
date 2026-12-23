@@ -13,7 +13,7 @@ On a map played alone, gold and things that arrive while the page is open are no
 - `R2-ENGINE-1912`: the hero inside is off the map until he leaves.
 - `SESS-SCREEN-003`, `TOWN-373`: the same gate in the first game.
 - Owner, MP-8: the shop and the inn are among the buildings of a session map.
-- DIV-5308 (closed here), DIV-4219, DIV-5294, DIV-6710: the page, the map under it, the leave, the waiting message.
+- DIV-5308 (closed here), DIV-4219, DIV-5294, DIV-7231: the page, the map under it, the leave, the waiting message.
 
 ## Rules
 
@@ -44,5 +44,4 @@ Release tests at the release: none.
 
 ## Open debt
 
-- The goods of a Shop are each engine's own; they are not part of the world both engines share.
-- A dialogue, a menu or the pause on the map itself still holds both worlds.
+- A message under the page waits for the leave, where the original shows it at once (DIV-7231).

@@ -18,6 +18,7 @@ var program = buildinfo.Program{Name: "againrom", Source: versionFile}
 func versionLine() string { return program.Line() }
 
 // menuLabel is the small text the main menu shows in its corner.
-func menuLabel() string {
-	return "Againrom " + program.Version() + " (" + buildinfo.Short(7) + ")"
-}
+func menuLabel() string { return "Againrom " + buildLabel() }
+
+// buildLabel is the version and revision a network session compares.
+func buildLabel() string { return program.Version() + " (" + buildinfo.Short(7) + ")" }

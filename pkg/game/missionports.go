@@ -89,7 +89,7 @@ func (f *FrontEnd) missionPorts() missionPorts {
 			textSmoothing:      !f.smoothingOff.text,
 			deterministicFrame: f.runtime.deterministicFrames,
 			chicken:            f.runtime.chicken,
-			smoothRegen:        f.runtime.smoothRegen,
+			launch:             f.runtime.launchOptions(),
 		},
 		art:         viewerArtSource{in: &f.InstallResources, pr: &f.Presentation, pc: &f.PersistenceContext}.resolve,
 		cityBase:    cityBaseFrom(f, f.Table),

@@ -106,7 +106,11 @@ modder or developer can notice gets no entry.
 - [ROM2] The mission music now follows the original's timing when you cross into another area of the map.
 - [ROM2] After a movie the next music track starts from its beginning, as in the original.
 - [ROM2] In a network game, closing a shop or an inn starts the mission music anew, as in the original.
-- [BASE] On a network map a message that comes while you are in a shop or an inn no longer stops the game for both players: it waits until you leave, and the end of the mission closes the page. On such a map played alone, gold or things that arrive meanwhile are no longer lost when you leave the shop.
+- [BASE] A message that comes while you are in a shop or an inn of a network map no longer stops the game from behind the page: it waits until you leave, and the end of the mission closes the page. On such a map played alone, gold or things that arrive meanwhile are no longer lost when you leave the shop.
+- [BASE] A network game no longer stops for both players when one of them opens a menu, the settings, the quest book or a dialogue, or presses the pause key: the map runs on under the window, as in the original. It runs on under the notice of victory or defeat too, so a victory can still turn into a defeat.
+- [BASE] Both players of a network map now buy from the same shelves: what one buys is gone from the other's open shop too, and the last piece goes to one of them. Before, each had shelves of his own.
+- [BASE] When two of your heroes are inside shops or inns of a network map, each comes back to the map when his own page closes.
+- [BASE] A network game now starts only when both players run the same program version and the same mods with the same settings; otherwise the connection window says which of them differs. Before, such a game broke off on the way.
 - [BASE] A shop item that costs nothing stays on its shelf, as in the original.
 - [ROM2] A talking character is picked among units of the same kind of talk as the original does, so some dialogues show another portrait than before.
 - [ROM2] After loading a game, spell ranges stay as saved until the next cast or level, as in the original.

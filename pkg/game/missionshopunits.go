@@ -56,7 +56,7 @@ func (v *missionShopVisit) shown() sim.EntityID { return v.member(v.screen.shopM
 // trades reports whether the Shop takes id for its customer: he came in, or he
 // stands near a Shop.
 func (v *missionShopVisit) trades(id sim.EntityID) bool {
-	return v.building.Class != sim.VisitShop || slices.Contains(v.live.shop.inside, id) || v.live.world.AtShop(id)
+	return v.building.Class != sim.VisitShop || v.live.world.ShopCustomer(id)
 }
 
 // worldPack is a unit's pack in the world as the page can show it: each unit

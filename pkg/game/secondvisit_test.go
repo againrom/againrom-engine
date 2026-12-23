@@ -145,9 +145,7 @@ func TestSessionSecondShopBuyMovesTheUnitAndThePriceAndWrites(t *testing.T) {
 	if !ok {
 		t.Fatal("the fixture's item tables do not make shop tables")
 	}
-	s.shop.shown = nil
-	deal := s.deal()
-	deal.shelves[0] = secondShopItems(tables, []secondshop.Item{{Table: secondshop.Magic, Row: 70, Count: 4, Price: 83}})
+	stockPage(s, [shopShelfCount][]ShopItem{secondShopItems(tables, []secondshop.Item{{Table: secondshop.Magic, Row: 70, Count: 4, Price: 83}})})
 	path := filepath.Join(v.dir, c.file)
 	old := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 	written := func() bool {

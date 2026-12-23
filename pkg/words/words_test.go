@@ -50,7 +50,7 @@ var laterIDs = map[string]bool{"keys.action.message-colours": true, "options.mes
 	"mapchoice.empty": true, "session.return": true,
 	"session.score.team": true, "session.rune.start": true, "session.rune.taken": true, "session.rune.scored": true,
 	"session.net.left": true, "session.net.lost": true, "session.net.desync": true,
-	"connect.unreachable": true, "connect.fetchmap": true, "connect.othergame": true, "connect.nomap": true, "session.net.nomap": true,
+	"connect.unreachable": true, "connect.fetchmap": true, "connect.othergame": true, "connect.otherbuild": true, "connect.othermods": true, "connect.nomap": true, "session.net.nomap": true,
 	"mapchoice.toostrong": true, "mapchoice.tooweak": true,
 	"quick.save_failed": true, "quick.load_done": true, "quick.load_failed": true,
 	"picker.title": true, "picker.help": true, "picker.none": true, "picker.extent": true, "picker.refuse.loader": true,

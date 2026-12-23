@@ -3046,7 +3046,7 @@ func (v *Viewer) advanceAnimation(now time.Time) {
 		// The unpaced owner loop has no deadline test. Updating last still
 		// consumes the real-time span so a later paced restore owes none of it.
 		v.last = now
-		if v.animate && !v.popupOpen() && !held {
+		if v.animate && !v.windowHolds() && !held {
 			v.anim.AdvanceOne()
 		}
 		return
@@ -3057,7 +3057,7 @@ func (v *Viewer) advanceAnimation(now time.Time) {
 	}
 	elapsed := now.Sub(v.last)
 	v.last = now
-	if !v.animate || v.popupOpen() || held {
+	if !v.animate || v.windowHolds() || held {
 		return
 	}
 	v.anim.AdvanceMicros(int(elapsed / time.Microsecond))

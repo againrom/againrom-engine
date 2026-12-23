@@ -18,10 +18,14 @@ import (
 // identity that unit reads back as; false when it has no bag form.
 func secondShopItem(t secondshop.Tables, it secondshop.Item) (ShopItem, bool) {
 	in, ok := t.Instance(it)
-	out := shopItemFromInstance(in, it.Count)
-	back, _ := secondshop.FromInstance(in)
-	out.Table, out.Row, out.Class, out.Material, out.Spell = back.Table, back.Row, back.Class, back.Material, back.Spell
-	return out, ok
+	return bagIdentity(shopItemFromInstance(in, it.Count)), ok
+}
+
+// bagIdentity is i with the table identity its bag unit reads back as.
+func bagIdentity(i ShopItem) ShopItem {
+	back, _ := secondshop.FromInstance(i.Instance())
+	i.Table, i.Row, i.Class, i.Material, i.Spell = back.Table, back.Row, back.Class, back.Material, back.Spell
+	return i
 }
 
 // secondShopItems are items as shop items; one with no bag form, which the

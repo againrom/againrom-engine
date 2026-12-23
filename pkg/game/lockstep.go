@@ -81,8 +81,12 @@ const (
 // game, its character's name and file, and from the host the chosen map,
 // the random session both worlds start from, and Begin when both enter.
 type SessionStart struct {
-	Gen       uint32 `json:",omitempty"`
-	Game      string
+	Gen  uint32 `json:",omitempty"`
+	Game string
+	// Build and Mods are the sender's program version and the digest of its
+	// active mods that change the World; both must be the same on both peers.
+	Build     string
+	Mods      string
 	Name      string
 	Character []byte
 	Map       string
@@ -94,9 +98,9 @@ type SessionStart struct {
 	// host's Begin.
 	Rules startRules
 	// Options are the sender's stored game options, which its slot starts
-	// with; SmoothRegen is the sender's launch option, used from the host's.
-	Options     netOptions
-	SmoothRegen bool
+	// with; Launch are the sender's launch options, used from the host's.
+	Options netOptions
+	Launch  launchOptions
 }
 
 // netOptions are one player's stored game option values and which of them
@@ -665,14 +669,9 @@ func (mw *mapWorld) paceLockstepTo(now time.Time) (ticks, applied int) {
 	}
 	mw.last = now.Add(-(elapsed % time.Microsecond))
 	// The first human player's machine counts the real time of the session's
-	// delivery limits: its own pause and the turns it waits for.
+	// delivery limits: the turns it waits for. Nothing its player opens stops
+	// the turns.
 	counts := mw.lockstep.localSlot == mw.lockstep.players[0]
-	if mw.stopped {
-		if counts {
-			mw.pauseInnTime(elapsed)
-		}
-		return 0, 0
-	}
 	turnPeriodUS := LockstepTurnTicks * mw.clock.Period()
 	if turnPeriodUS <= 0 {
 		turnPeriodUS = LockstepTurnTicks
@@ -702,7 +701,7 @@ func (mw *mapWorld) paceLockstepTo(now time.Time) (ticks, applied int) {
 }
 
 // pollSession takes the waiting packets and tells why the session ended. It
-// runs each frame on every screen, also one whose page stops the world. The
+// runs each frame on every screen, also under a page. The
 // other player already back at the map choice, peerAhead, has ended the map by
 // its time: his packets for the few turns left are here, so the map runs them
 // now and both peers leave it at the same tick.

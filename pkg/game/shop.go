@@ -178,6 +178,9 @@ type Shop struct {
 	// further rolls differ from one fill to the next; session-local.
 	fills int
 
+	// placed marks a map's Shop, whose goods the World draws and holds.
+	placed bool
+
 	policy   *shopProfile
 	records  shopRecords
 	location int
@@ -318,7 +321,7 @@ func (s *Shop) dealHolds() bool { return len(s.table) != 0 }
 // shelf is empty and no deal is open (SHOP-173, R2-ENGINE-471). A mod's goods
 // do not count.
 func (s *Shop) entryFills() bool {
-	return s != nil && !s.dealHolds() && !slices.ContainsFunc(s.shelves[0], func(i ShopItem) bool { return !heldOnShelf(s.goods, i.Instance()) })
+	return s != nil && !s.placed && !s.dealHolds() && !slices.ContainsFunc(s.shelves[0], func(i ShopItem) bool { return !heldOnShelf(s.goods, i.Instance()) })
 }
 
 func (s *Shop) generate(t *mapload.Table, r shopDrawSource) {

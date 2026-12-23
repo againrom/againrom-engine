@@ -1469,7 +1469,7 @@ func (f *flow) stepCadence(pause, faster, slower, unpaced, paced bool) {
 		if slower {
 			rung--
 		}
-		if pause {
+		if pause && f.viewer.mapHold().pause {
 			stopped = !stopped
 		}
 		// These two commands SET and CLEAR one bit; they do not toggle it. A
@@ -1490,8 +1490,7 @@ func (f *flow) stepCadence(pause, faster, slower, unpaced, paced bool) {
 	f.syncCadence(reset)
 }
 
-// THE SUSPENSION PREDICATE IS NOW popupOpen, IN popup.go. What was written
-// here about the ruling, and the claim that now backs it, is written there.
+// The suspension predicate is windowHolds, in popup.go.
 
 // syncCadence tells both consumers the cadence actually in force, and only
 // when it changed from what they were last told.
@@ -1525,7 +1524,7 @@ func (f *flow) syncCadence(reset bool) {
 		}
 		f.viewer.setPlayerPaused(f.stopped)
 	}
-	rung, stopped, unpaced := f.rung, f.stopped || f.popupOpen(), f.unpaced
+	rung, stopped, unpaced := f.rung, f.stopped || f.windowHolds(), f.unpaced
 	if rung == f.farRung && stopped == f.farStopped && unpaced == f.farUnpaced && !reset {
 		return
 	}

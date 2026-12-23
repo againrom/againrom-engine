@@ -77,7 +77,7 @@ func (f *flow) setDraftOption(o GameOption, value int) {
 func (f *flow) setDraftSpeed(level int) {
 	if d := f.gameOptions.draft; d != nil {
 		d.speed = min(max(level, 0), gameSpeedLevels)
-		if f.menuBack != ScreenMap && d.speed == 0 {
+		if d.speed == 0 && (f.menuBack != ScreenMap || !f.viewer.mapHold().pause) {
 			d.speed = 1
 		}
 		d.speedChanged = true

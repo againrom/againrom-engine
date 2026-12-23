@@ -90,6 +90,7 @@ func (w *World) removePlayerUnits(player uint32) {
 		return
 	}
 	w.inn.InnGuests = slices.DeleteFunc(slices.Clone(w.inn.InnGuests), func(v BuildingVisit) bool { return containsID(gone, v.Entity) })
+	w.leaveShops(gone...)
 	w.remove(gone)
 	for _, id := range gone {
 		w.expireBodyAttachments(id)

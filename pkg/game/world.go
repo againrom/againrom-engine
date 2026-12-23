@@ -167,6 +167,7 @@ type mapWorld struct {
 	// while the party marches by the program's (takeProgramOptions).
 	shownFormation heldSetting
 	deals          heldDeals
+	shopStock      int32 // the stock multiplier of the map's Shops, the host's
 	lockstep       *turnSchedule
 	innTimeUS      int // real time the ticks have not counted, passInnTime's
 	commanded      map[sim.EntityID]bool
@@ -505,8 +506,8 @@ type mapWorld struct {
 type playerPage struct {
 	slot uint32
 
-	// shop is the mission's Shop: the customer waiting for the page and the
-	// stock the mission's visits trade with. It reaches no world field or save.
+	// shop is the customer waiting for the page and the player's units inside.
+	// It reaches no world field or save.
 	shop  missionShopState
 	visit *missionShopVisit
 
