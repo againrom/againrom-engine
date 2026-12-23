@@ -552,18 +552,24 @@ func seatModDocuments(c carrierSeat) error {
 	return c.ms.World.SeatDocumentRegisters(list)
 }
 
-// seatTownDiaries gives a fresh mission the Diaries the town's knowledge
-// carries.
+// seatTownDiaries gives a fresh mission the Player's Diary the town's knowledge
+// carries and those its members bring. Every other owner keeps the Diary the
+// World's start made for him.
 func seatTownDiaries(c carrierSeat) error {
-	if d := c.r.town.knowledgeDiaries(); c.r.fresh() && len(d) != 0 {
-		rows := slices.Clone(d)
-		for _, held := range c.ms.World.SavedDiaries() {
-			if !held.Owner.Player {
-				rows = append(rows, held)
-			}
-		}
-		c.ms.World.SetSavedDiaries(c.ms.World.FoldDiaryLooks(rows))
+	if !c.r.fresh() {
+		return nil
 	}
+	rows := slices.Concat(c.r.town.knowledgeDiaries(), keptDiaries(c.ms))
+	if len(rows) == 0 {
+		return nil
+	}
+	for _, held := range c.ms.World.SavedDiaries() {
+		if !slices.ContainsFunc(rows, func(d sim.SavedDiary) bool { return d.Owner == held.Owner }) {
+			rows = append(rows, held)
+		}
+	}
+	slices.SortFunc(rows, func(a, b sim.SavedDiary) int { return sim.CompareSavedDiaryOwners(a.Owner, b.Owner) })
+	c.ms.World.SetSavedDiaries(c.ms.World.FoldDiaryLooks(rows))
 	return nil
 }
 

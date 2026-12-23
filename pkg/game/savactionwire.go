@@ -93,18 +93,28 @@ func projectNativeOrder(state *SnapshotSAVDocument, w *sim.World, entities []sim
 func projectCrossingProgress(state *SnapshotSAVDocument, w *sim.World) error {
 	for _, b := range state.Actors {
 		e, held := w.Entity(b.EntityID)
-		if b.Retired || b.ObjectIndex == 0 || !held || !e.Alive() || e.OffMap || e.Transit == 0 || !e.Stride.Present {
+		if b.Retired || b.ObjectIndex == 0 || !held || !betweenCells(e) {
 			continue
 		}
 		order, err := savedMotionRaw(&state.Document.Objects[b.ObjectIndex-1], "U158", 148)
 		if err != nil {
 			return err
 		}
-		if order[9] == 0 {
-			order[9] = 3
-		}
+		writeCrossingProgress(order, e)
 	}
 	return nil
+}
+
+// betweenCells is a living actor on the map between two cell centres.
+func betweenCells(e sim.Entity) bool {
+	return e.Alive() && !e.OffMap && e.Transit != 0 && e.Stride.Present
+}
+
+// writeCrossingProgress is the step slot of one order.
+func writeCrossingProgress(order []byte, e sim.Entity) {
+	if betweenCells(e) && order[9] == 0 {
+		order[9] = 3
+	}
 }
 
 // AI-ORDER-039/MAGIC-221 own the live order-8/9 endpoints and Spell range.

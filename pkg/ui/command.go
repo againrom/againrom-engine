@@ -943,6 +943,9 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 			})
 			if !v.shiftLatch {
 				v.noteSelected(added)
+				if len(added) > 0 {
+					v.loadedStructures = nil
+				}
 			}
 			v.held = false
 		}
@@ -1483,7 +1486,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	// A plain click that selected no unit selects the structure under it when
 	// the class allows (MISSION-065); one that missed everything clears it.
 	if g.tap && !g.shift && !ok && (!hadUnits || g.cursor == "select") {
-		v.selStructure = InspectionSubject{}
+		v.selStructure, v.loadedStructures = InspectionSubject{}, nil
 		if ref, hit := v.hoverAt(g.x, g.y); hit && len(sel) == 0 && v.selectableStructure(ref) {
 			v.selStructure = ref
 		}
@@ -1557,7 +1560,7 @@ func (v *Viewer) cancelMapCommand() {
 		v.clearArmedCast()
 		v.cmdOverlayHidden = false
 	default:
-		v.sel = nil
+		v.sel, v.loadedStructures = nil, nil
 		v.selStructure = InspectionSubject{}
 	}
 }

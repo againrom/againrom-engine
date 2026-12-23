@@ -173,6 +173,7 @@ func (f *FrontEnd) finishWinRows(in winInput) (int, string) {
 // mission uses, once per win, between a row's record and settle writes.
 func carryWin(f *FrontEnd, in winInput, s *winState) string {
 	s.install = f.townInstall()
+	f.keepMissionView(in.w)
 	var placed []sim.EntityID
 	if s.id.guest {
 		placed = s.id.record.placedActors(in.roster)

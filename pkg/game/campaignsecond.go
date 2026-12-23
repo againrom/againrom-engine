@@ -244,6 +244,9 @@ func (c destinationTownCampaign) setRoom(name string) {
 	if s := c.bank(); s != nil {
 		if r, ok := secondTownRooms[name]; ok {
 			s.room = r
+			if c.t.sess != nil && (r == secondTownShop || r == secondTownInn) {
+				c.t.sess.Town.closeSpellBook()
+			}
 		}
 	}
 }

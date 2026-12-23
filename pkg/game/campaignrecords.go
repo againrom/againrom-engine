@@ -159,11 +159,13 @@ func (t *Town) announceMission(mission int) {
 
 // missionEndTravel is the travel arm of a mission end (SAV-1329) for a
 // restored campaign whose AutoGetMission is not -1 and not above the current
-// main mission. It latches the main record's announce flag, selects that
-// record and answers its mission; it completes nothing. A higher value and -1
-// answer false and take the ordinary completion, as does the win of the
-// campaign's terminal mission, whose ending precedes the arm.
-func (t *Town) missionEndTravel(terminal bool) (int, bool) {
+// main mission. It latches the main record's announce flag and answers the
+// mission whose map opens; it completes nothing. A value equal to the main
+// mission selects it. A lower one selects nothing, so a side mission stays
+// selected and opens again (MISSION-186). A higher value and -1 answer false
+// and take the ordinary completion, as does the win of the campaign's
+// terminal mission, whose ending precedes the arm.
+func (t *Town) missionEndTravel(won int, terminal bool) (int, bool) {
 	if terminal || t == nil || t.progress == nil {
 		return 0, false
 	}
@@ -174,8 +176,11 @@ func (t *Town) missionEndTravel(terminal bool) (int, bool) {
 	}
 	p.main.announced = true
 	p.selected = p.main.mission
+	if request < int64(p.main.mission) && t.currentRecords().record(won) != nil {
+		p.selected = won
+	}
 	t.refreshAvailable()
-	return p.main.mission, true
+	return p.selected, true
 }
 
 func (t *Town) refreshAvailable() {

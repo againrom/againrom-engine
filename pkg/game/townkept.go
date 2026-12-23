@@ -3,7 +3,9 @@ package game
 import (
 	"encoding/binary"
 	"fmt"
+	"maps"
 	"slices"
+	"strings"
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
@@ -40,30 +42,53 @@ func currentActionRunEnd(e sim.Entity) uint32 {
 
 // carryKeptActors gives each carried member bound to a living actor of the
 // ended mission the state that actor holds after the cull. A member the
-// mission did not hold keeps the state it had.
-func carryKeptActors(world *sim.World, carried []mapload.PartyMember, byParty map[string]sim.EntityID) error {
+// mission did not hold keeps the state it had. moved is keptMotions of the
+// World before its reset; an actor not in it is read as the reset left him.
+func carryKeptActors(world *sim.World, state *SnapshotSAVDocument, carried []mapload.PartyMember, byParty map[string]sim.EntityID, moved map[sim.EntityID]*mapload.KeptActor) error {
 	entities := make(map[sim.EntityID]sim.Entity)
 	for _, e := range world.Entities() {
 		entities[e.ID] = e
 	}
-	motions, _, _, present := world.SavedActorMotions()
-	byEntity := make(map[sim.EntityID]sim.SavedActorMotion, len(motions))
-	for _, m := range motions {
-		byEntity[m.Entity] = m
-	}
+	left := newMissionLeavings(world, state)
 	for i := range carried {
 		id, bound := byParty[carried[i].ID]
 		e, live := entities[id]
 		if !bound || !live || !e.Alive() {
 			continue
 		}
-		kept, err := keptFromMission(world, e, byEntity, present)
-		if err != nil {
-			return err
+		kept := moved[id]
+		if kept == nil {
+			var err error
+			if kept, err = left.motion(e); err != nil {
+				return err
+			}
 		}
+		left.diary(kept, e)
+		left.unnamed(kept, e, carried[i])
 		carried[i].Kept = kept
 	}
 	return nil
+}
+
+// keptMotions reads what each living actor is doing before the mission's end
+// resets him: the original's cull leaves Position, Mover and Order as they
+// are (SAV-1353, SAV-1393). An actor whose walk has no saved form is left
+// out, so that it holds up no mission's end.
+func keptMotions(world *sim.World, state *SnapshotSAVDocument) map[sim.EntityID]*mapload.KeptActor {
+	out := map[sim.EntityID]*mapload.KeptActor{}
+	if world == nil {
+		return out
+	}
+	left := newMissionLeavings(world, state)
+	for _, e := range world.Entities() {
+		if !e.Alive() {
+			continue
+		}
+		if kept, err := left.motion(e); err == nil {
+			out[e.ID] = kept
+		}
+	}
+	return out
 }
 
 // striking is the actors of w the last tick drew in a blow, a shot or a cast.
@@ -77,6 +102,221 @@ func (mw *mapWorld) striking(w *sim.World) map[sim.EntityID]bool {
 		out[e.ID] = e.Alive() && (mw.casting(e.ID) || c != nil && e.HasAttackTarget && e.AttackPhase != sim.AttackReady &&
 			!e.Turning() && mw.swing[e.ID] < len(c.Anim.AttackTrack))
 	}
+	return out
+}
+
+// missionLeavings is what an ended mission holds of its actors: the imported
+// motions, the loaded records, the Orders and the actor Diaries.
+type missionLeavings struct {
+	world   *sim.World
+	motions map[sim.EntityID]sim.SavedActorMotion
+	present bool
+	terrain uint32
+	records map[sim.EntityID]*sav.DocumentRecordData
+	orders  map[sim.EntityID]sim.SavedActorOrder
+	diaries map[sim.EntityID]sim.SavedDiary
+}
+
+func newMissionLeavings(world *sim.World, state *SnapshotSAVDocument) missionLeavings {
+	left := missionLeavings{world: world, motions: map[sim.EntityID]sim.SavedActorMotion{}, records: map[sim.EntityID]*sav.DocumentRecordData{},
+		orders: map[sim.EntityID]sim.SavedActorOrder{}, diaries: map[sim.EntityID]sim.SavedDiary{}}
+	motions, _, _, present := world.SavedActorMotions()
+	left.present = present
+	for _, m := range motions {
+		left.motions[m.Entity] = m
+	}
+	if state != nil && state.Document != nil {
+		if state.Document.World != nil {
+			left.terrain = state.Document.World.TerrainIdentity
+		}
+		for _, a := range state.Actors {
+			if !a.Retired && a.ObjectIndex != 0 && int(a.ObjectIndex) <= len(state.Document.Objects) {
+				left.records[a.EntityID] = &state.Document.Objects[a.ObjectIndex-1]
+			}
+		}
+	}
+	_, orders, _ := world.SavedGroups()
+	for _, o := range orders {
+		left.orders[o.Entity] = o
+	}
+	for _, d := range world.SavedDiaries() {
+		if d.Owner.IsActor() {
+			left.diaries[d.Owner.Actor] = d
+		}
+	}
+	return left
+}
+
+// motion is the carrier with the actor's Position, Mover and Order. An actor
+// no import gave a Position stands on the loaded terrain.
+func (l missionLeavings) motion(e sim.Entity) (*mapload.KeptActor, error) {
+	kept, err := keptFromMission(l.world, e, l.motions, l.present)
+	if err != nil {
+		return nil, err
+	}
+	if _, imported := l.motions[e.ID]; !imported && kept.PositionPresent {
+		kept.Position.TerrainKey = l.terrain
+	}
+	l.order(kept, e)
+	return kept, nil
+}
+
+// order keeps the actor's Order and its word ring (SAV-1353). The keys of
+// actors that went with the mission stay in it as numbers, as the original's
+// stay as pointers.
+func (l missionLeavings) order(k *mapload.KeptActor, e sim.Entity) {
+	order := sim.ConstructorOrder()
+	raw := [144]byte(order[:144])
+	var ring []uint16
+	if o, held := l.orders[e.ID]; held {
+		o = sim.ProjectActorRetreatOrder(e, l.world.ProjectActorAcquireOrder(e, o))
+		raw, ring = o.Raw, o.Patrol
+		writeCrossingProgress(raw[:], e)
+	} else {
+		raw = sim.ProjectMotionOrder(raw, e)
+	}
+	copy(order[:], raw[:])
+	keepOrder(k, order, ring)
+}
+
+// diary keeps the actor's own Diary, when the World holds one for him.
+func (l missionLeavings) diary(k *mapload.KeptActor, e sim.Entity) {
+	if d, held := l.diaries[e.ID]; held {
+		d.Owner = sim.SavedDiaryOwner{}
+		k.Diary = &d
+	}
+}
+
+// unnamed keeps the actor's bytes no evidence names: those the World's basis
+// holds, else those of the record the mission was loaded with. The member's
+// own Human tails win over both.
+func (l missionLeavings) unnamed(k *mapload.KeptActor, e sim.Entity, member mapload.PartyMember) {
+	tails, current := currentCityHumanTails(member)
+	basis := sim.NativeBasisNow(e)
+	record := l.records[e.ID]
+	keepUnnamed(k, func(field string, value bool) []byte {
+		if value {
+			var v uint32
+			if record != nil {
+				v, _ = savedStructureValue(record, field)
+			}
+			for slot, name := range nativeScalarFields {
+				if name == field && basis.ScalarIsKnown(slot) {
+					if v = basis.Scalars[slot]; slot == sim.ScalarT08High {
+						v <<= 16
+					}
+				}
+			}
+			return binary.LittleEndian.AppendUint32(nil, v)
+		}
+		held := map[string][]byte{"U114": basis.Base[:], "UD4": basis.Modifier[:], "UA6": basis.Attack[:], "UBE": basis.Defence[:]}[field]
+		out := make([]byte, len(held))
+		if record != nil {
+			if raw, err := savedObjectRaw(record, field, len(held)); err == nil {
+				copy(out, raw)
+			}
+		}
+		for at := range out {
+			if heldBasisByte(&basis, field, at) {
+				out[at] = held[at]
+			}
+		}
+		if current {
+			switch field {
+			case "UA6":
+				copy(out[22:], tails[0][:])
+			case "U114":
+				copy(out[22:], tails[1][:])
+			case "UD4":
+				copy(out[40:], tails[2][:])
+			}
+		}
+		return out
+	})
+}
+
+// keepUnnamed fills the carrier's unnamed bytes from read, which answers the
+// record bytes of a field; value marks a dword field. Bytes outside the spans
+// savDocumentFallbacks names are cleared.
+func keepUnnamed(k *mapload.KeptActor, read func(field string, value bool) []byte) {
+	spans := unknownRecordSpans()
+	k.Unnamed = nil
+	for _, pattern := range slices.Sorted(maps.Keys(spans)) {
+		field, value := strings.CutPrefix(pattern, "Human.v.")
+		if !value {
+			var raw bool
+			if field, raw = strings.CutPrefix(pattern, "Human.r."); !raw {
+				continue
+			}
+		}
+		from := read(field, value)
+		out := make([]byte, len(from))
+		for _, span := range spans[pattern] {
+			copyUnknownBytes(out, from, span.offsets)
+		}
+		if slices.ContainsFunc(out, func(b byte) bool { return b != 0 }) {
+			k.Unnamed = append(k.Unnamed, mapload.KeptField{Name: field, Bytes: out})
+		}
+	}
+	slices.SortFunc(k.Unnamed, func(a, b mapload.KeptField) int { return strings.Compare(a.Name, b.Name) })
+}
+
+// writeKeptUnnamed writes each member's carried unnamed bytes over the spans
+// of his constructed record. A member with none keeps what the record holds.
+func writeKeptUnnamed(doc *sav.DocumentData, party []mapload.PartyMember, actors map[uint32]uint16) {
+	spans := unknownRecordSpans()
+	for i, p := range party {
+		index := actors[nativeCityIdentity(i)]
+		if p.Kept == nil || len(p.Kept.Unnamed) == 0 || index == 0 {
+			continue
+		}
+		r := &doc.Objects[index-1]
+		from := sav.DocumentRecordData{Class: r.Class}
+		for _, f := range p.Kept.Unnamed {
+			if _, err := savedStructureValue(r, f.Name); err == nil && len(f.Bytes) == 4 {
+				from.Values = append(from.Values, sav.DocumentValueData{Name: f.Name, Value: binary.LittleEndian.Uint32(f.Bytes)})
+			} else {
+				from.Raw = append(from.Raw, sav.DocumentRawData{Name: f.Name, Bytes: f.Bytes})
+			}
+		}
+		graftUnknownRecord(r, &from, spans, nil)
+	}
+}
+
+// writeTownDiaries gives each member's record the Diary he keeps.
+func writeTownDiaries(b *generatedDocumentBuilder, party []mapload.PartyMember, actors []uint16) error {
+	for i, p := range party {
+		if p.Kept == nil || p.Kept.Diary == nil || b.doc.Objects[actors[i]-1].Class == "Unit" {
+			continue
+		}
+		record, err := sav.ProjectDocumentDiary(mustNewDiaryRecord(0, 0),
+			sav.Diary{Length: p.Kept.Diary.Length, Entries: savedDiaryEntriesToSav(p.Kept.Diary.Entries)})
+		if err != nil {
+			return err
+		}
+		index, err := b.append(record)
+		if err != nil {
+			return err
+		}
+		mustSetRefs(&b.doc.Objects[actors[i]-1], "Diary", []uint16{index})
+	}
+	return nil
+}
+
+// keptDiaries are the Diaries the members of a fresh mission bring from the
+// town: the original keeps the actor and his Diary across the join walk, which
+// replaces his Mover and Order alone (SAV-1356). A Diary with no entry is the
+// constructor's, which the World's start gives to whom it belongs.
+func keptDiaries(ms *Mission) []sim.SavedDiary {
+	var out []sim.SavedDiary
+	for i, p := range ms.Party {
+		if i < len(ms.Start.IDs) && p.Kept != nil && p.Kept.Diary != nil && len(p.Kept.Diary.Entries) != 0 {
+			d := *p.Kept.Diary
+			d.Owner = sim.SavedDiaryOwner{Actor: ms.Start.IDs[i]}
+			out = append(out, d)
+		}
+	}
+	slices.SortFunc(out, func(a, b sim.SavedDiary) int { return sim.CompareSavedDiaryOwners(a.Owner, b.Owner) })
 	return out
 }
 
@@ -94,13 +334,18 @@ func keepStriking(carried, party []mapload.PartyMember, ids []sim.EntityID, stri
 
 // keptFromMission is the town state of one actor the cull kept: the cull's
 // two stores, and the run end, timer byte, Mover and word lists the mission
-// left. The engine holds no Order for a member after the cull.
+// left, and the Position it left him at.
 func keptFromMission(world *sim.World, e sim.Entity, motions map[sim.EntityID]sim.SavedActorMotion, present bool) (*mapload.KeptActor, error) {
 	k := &mapload.KeptActor{State: cullActorState, Done: cullActorDone, Deadline: currentActionRunEnd(e)}
 	if b := sim.NativeBasisNow(e); b.ScalarIsKnown(sim.ScalarU6C) {
 		k.Timer = uint8(b.Scalars[sim.ScalarU6C])
 	}
+	block := constructedPositionBlock(e.X, e.Y, 0)
+	defer func() { keepPosition(k, block) }()
 	old, imported := motions[e.ID]
+	if imported {
+		block = positionBlock(old.Position)
+	}
 	if imported && old.Current {
 		mover := old.SavedMover()
 		sim.EditMoverHead(mover[:], func(h *sim.MoverHead) { h.Facing = e.Facing })
@@ -120,6 +365,7 @@ func keptFromMission(world *sim.World, e sim.Entity, motions map[sim.EntityID]si
 	if err != nil {
 		return nil, fmt.Errorf("kept actor %d motion: %w", e.ID, err)
 	}
+	block = positionBlock(m.Position)
 	keepMover(k, m.SavedMover())
 	k.StaticRoute, k.DynamicRoute = cloneWords(m.StaticRoute), cloneWords(m.DynamicRoute)
 	return k, nil
@@ -137,16 +383,48 @@ func keptFromCharacter(c sav.Character) *mapload.KeptActor {
 		keepMover(k, [180]byte(t.Mover))
 	}
 	if len(t.Order) == len(k.Order) {
-		// The zero Order is the constructor's of older saves.
-		if o := [148]byte(t.Order); len(t.OrderRing) != 0 || o != ([148]byte{}) && o != sim.ConstructorOrder() {
-			k.Order, k.OrderRing, k.OrderPresent = o, cloneWords(t.OrderRing), true
-		}
+		keepOrder(k, [148]byte(t.Order), t.OrderRing)
 	}
-	if k.State == townBuiltState && k.Done == townBuiltDone && k.Deadline == townBuiltDeadline && k.Timer == 0 &&
-		!k.MoverPresent && !k.OrderPresent && k.StaticRoute == nil && k.DynamicRoute == nil {
+	keepPosition(k, t.Position)
+	if c.HasDiary {
+		k.Diary = &sim.SavedDiary{Length: c.Diary.Length, Entries: savDiaryEntriesToSaved(c.Diary.Entries)}
+	}
+	keepUnnamed(k, func(field string, _ bool) []byte { return t.Fields[field] })
+	k.Built = k.State == townBuiltState && k.Done == townBuiltDone && k.Deadline == townBuiltDeadline && k.Timer == 0 &&
+		!k.MoverPresent && !k.OrderPresent && k.StaticRoute == nil && k.DynamicRoute == nil
+	if k.Built && !k.PositionPresent && k.Diary == nil && k.Unnamed == nil {
 		return nil
 	}
 	return k
+}
+
+// keepOrder puts an Order and its ring in the carrier, unless the ring is
+// empty and the Order is the one the town writer's constructor writes, or the
+// zero Order, which is the constructor's of older saves.
+func keepOrder(k *mapload.KeptActor, order [148]byte, ring []uint16) {
+	if len(ring) == 0 && (order == [148]byte{} || order == sim.ConstructorOrder()) {
+		return
+	}
+	k.Order, k.OrderRing, k.OrderPresent = order, cloneWords(ring), true
+}
+
+// keepPosition puts a 12-byte Token Position in the carrier, unless it is the
+// town writer's constructor value: cell 0,0 at its centre.
+func keepPosition(k *mapload.KeptActor, block []byte) {
+	if len(block) != 12 || slices.Equal(block, constructedPositionBlock(0, 0, 0)) {
+		return
+	}
+	le := binary.LittleEndian
+	k.Position, k.PositionPresent = sim.SavedActorPosition{Cell: le.Uint16(block), PackedCell: le.Uint16(block[2:]),
+		FineX: block[4], FineY: block[5], Residue: le.Uint16(block[6:]), TerrainKey: le.Uint32(block[8:])}, true
+}
+
+// positionBlock is the 12-byte Token Position record of p.
+func positionBlock(p sim.SavedActorPosition) []byte {
+	b := binary.LittleEndian.AppendUint16(nil, p.Cell)
+	b = binary.LittleEndian.AppendUint16(b, p.PackedCell)
+	b = binary.LittleEndian.AppendUint16(append(b, p.FineX, p.FineY), p.Residue)
+	return binary.LittleEndian.AppendUint32(b, p.TerrainKey)
 }
 
 // keepMover puts m in the carrier without its turn rate, which the Human's
@@ -221,6 +499,9 @@ func writeTownActor(u *sav.CityUnitData, k *mapload.KeptActor) error {
 		// The turn rate is the one the Human's current basis supplies.
 		sim.CopyMover(u.Raw154, k.Mover, sim.KeepRate)
 		u.Words15c, u.Words178 = slices.Clone(k.StaticRoute), slices.Clone(k.DynamicRoute)
+	}
+	if k.PositionPresent && len(u.Token) >= 12 {
+		copy(u.Token, positionBlock(k.Position))
 	}
 	if k.OrderPresent {
 		copy(u.Raw158, k.Order[:])

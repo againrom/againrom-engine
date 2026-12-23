@@ -124,6 +124,11 @@ type Town struct {
 	// is replaced whole, never edited, and a new campaign starts without one.
 	knowledge []sim.SavedDiary
 
+	// leaves are the option, panel and view leaves the last mission left;
+	// nil in a town no mission of this session came home to, whose SAVE takes
+	// the loaded file's. Replaced whole, never edited.
+	leaves []sav.CityStateRecordData
+
 	// playerColor is the local Player's +0x44 the last mission or a town LOAD
 	// left; 0, the constructor's value, before either (SAV-1359).
 	playerColor uint8

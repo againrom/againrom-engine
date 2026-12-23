@@ -201,8 +201,8 @@ refusal worn position 2 err=original holdings actor 7: armor slot 2 overlaps nat
 refusal held weapon class err=original holdings actor 7: wrong held item class Shield unchanged=true
 refusal held shield class err=original holdings actor 7: wrong held item class Weapon unchanged=true
 refusal worn class err=original holdings actor 7: wrong armor class Weapon unchanged=true
-refusal worn code slot err=original holdings actor 7: unrepresentable equipment slot 4 code 0x501 count 1 unchanged=true
-refusal held code slot err=original holdings actor 7: unrepresentable equipment slot 2 code 0x101 count 1 unchanged=true
+refusal worn code slot err=<nil> unchanged=false
+refusal held code slot err=<nil> unchanged=false
 party err=<nil>
 party 91 fighter=true worn=[Weapon:0x0101 Shield:0x0201 Armor:0x0301 Armor:0x0401 Armor:0x0501 Armor:0x0601 Armor:0x0701 Armor:0x0801 Armor:0x0901 Armor:0x0a01 Armor:0x0b01 Armor:0x0c01] items=0
 party 92 fighter=false worn=[Weapon:0x0102 Armor:0x0302 Armor:0x0c02] items=1

@@ -242,10 +242,10 @@ func townRuntimeIDs(party []mapload.PartyMember, loaded *SnapshotOriginalCity) *
 	for _, p := range party {
 		listed[p.ID] = true
 	}
-	taken := map[uint32]bool{}
+	taken, kept := map[uint32]bool{}, keptMembers(party)
 	for _, b := range loaded.Bindings {
 		id := byIdentity[b.Identity]
-		if id != 0 && id <= 0xFFFF && b.PartyID != "" && !b.SetAside && listed[b.PartyID] && !taken[id] {
+		if id != 0 && id <= 0xFFFF && b.PartyID != "" && (!b.SetAside || kept[b.PartyID]) && listed[b.PartyID] && !taken[id] {
 			if _, dup := ids.kept[b.PartyID]; !dup {
 				ids.kept[b.PartyID] = id
 				taken[id] = true

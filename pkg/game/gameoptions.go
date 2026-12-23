@@ -66,6 +66,9 @@ type gameOptionRow struct {
 	// queue is the Player parameter a waiting command carries; a SAVE keeps
 	// such a command as a pending option.
 	queue *gameOptionQueue
+	// leaf is the option's word in the town's kept view; a change made off
+	// the map writes it (SAV-1952).
+	leaf string
 	// captions are the row's words on the page.
 	captions gameOptionCaptions
 }
@@ -118,6 +121,7 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 	ui.GameOptionDayNight: {initial: fixedValue(1), adopt: adoptAny, recorded: true,
 		read:     func(mw *mapWorld) int { return boolOption(mw.view.TimeFlow()) },
 		apply:    func(mw *mapWorld, v int) { mw.view.SetTimeFlow(v != 0) },
+		leaf:     "/GameOptions/ShowTimeFlow",
 		captions: gameOptionCaptions{label: "Day/Night changes", lines: []int{54}}},
 	ui.GameOptionHealth: {initial: fixedValue(1), adopt: adoptAny, recorded: true,
 		read: func(mw *mapWorld) int { return boolOption(mw.view.HealthBarsShown()) },
@@ -126,6 +130,7 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 				mw.view.ToggleShowHealth()
 			}
 		},
+		leaf:     "/GameOptions/ShowHP",
 		captions: gameOptionCaptions{label: "Show Health", lines: []int{56}}},
 	ui.GameOptionDamage: {initial: fixedValue(1), adopt: adoptAny, recorded: true,
 		read: func(mw *mapWorld) int {
@@ -137,11 +142,13 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 				mw.view.ToggleDamageNumerals()
 			}
 		},
+		leaf:     "/GameOptions/FlyingHP",
 		captions: gameOptionCaptions{label: "Show flying damage", lines: []int{78}}},
 	ui.GameOptionFormation: {initial: fixedValue(1), adopt: adoptAny, recorded: true,
 		read:  func(mw *mapWorld) int { return mw.formationSetting() },
 		apply: func(mw *mapWorld, v int) { mw.enqueueFormation(int32(v)) },
 		queue: queuedParameter(sim.PlayerParameterFormation),
+		leaf:  "/GameOptions/Formation",
 		captions: gameOptionCaptions{label: "Formation Mode", choices: []string{"Off", "Auto", "On"},
 			lines: []int{58, 60, 61, 62}}},
 	// The retreat label is the session's: the live map's Withdraw values
@@ -387,6 +394,8 @@ func (f *FrontEnd) setGameOption(onMap bool, o ui.GameOption, value int) error {
 	}
 	if live != nil && r.apply != nil {
 		r.apply(live, value)
+	} else if live == nil && r.leaf != "" && f.Town != nil {
+		f.Town.leaves = withLeaf(f.Town.leaves, r.leaf, func(int32) int32 { return int32(value) })
 	}
 	return nil
 }

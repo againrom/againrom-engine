@@ -81,9 +81,17 @@ func ProjectRefusedCastOperands(raw [144]byte, target, spell uint32, x, y int32,
 	return raw
 }
 
-func ProjectMotionOrderTarget(raw [144]byte, e Entity) [144]byte {
+// ProjectMotionOrder is the order of an actor the World holds no Order for,
+// from its walk: the pending move and its cell, and the step slot between two
+// cell centres.
+func ProjectMotionOrder(raw [144]byte, e Entity) [144]byte {
 	if e.HasTarget {
+		raw[8] = 1
 		binary.LittleEndian.PutUint16(raw[2:], uint16(e.TargetX)|uint16(e.TargetY)<<8)
+	}
+	raw[9] = 0
+	if e.Transit > 0 {
+		raw[9] = 3
 	}
 	return raw
 }

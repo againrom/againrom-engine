@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
 
@@ -18,9 +19,42 @@ type currentCityPlayerGraft struct {
 	Source, Current uint16
 }
 
+// documentIdentities is the object index of each nonzero key only one record
+// of doc holds in the field name.
+func documentIdentities(doc sav.DocumentData, name string) map[uint32]uint16 {
+	indices, duplicates := map[uint32]uint16{}, map[uint32]bool{}
+	for i, record := range doc.Objects {
+		key, err := savedStructureValue(&record, name)
+		if err != nil || key == 0 {
+			continue
+		}
+		if indices[key] != 0 {
+			duplicates[key] = true
+		}
+		indices[key] = uint16(i + 1)
+	}
+	for key := range duplicates {
+		delete(indices, key)
+	}
+	return indices
+}
+
+// keptMembers are the members a mission kept. Such a member is the same actor
+// the retained document holds, whatever his state at the mission's end, so a
+// binding set aside there still names him; a member the town built is another
+// actor under the same name.
+func keptMembers(party []mapload.PartyMember) map[string]bool {
+	out := map[string]bool{}
+	for _, p := range party {
+		out[p.ID] = p.Kept != nil && !p.Kept.Built
+	}
+	return out
+}
+
 func graftSnapshotCityResidue(current sav.DocumentData, snapshot Snapshot) (sav.DocumentData, error) {
 	retained := snapshot.OriginalCity
 	if retained == nil || retained.Unavailable != "" {
+		writeKeptUnnamed(&current, snapshot.Party, documentIdentities(current, "Identity"))
 		if err := avoidCurrentCityGraphKeyCollisions(current, snapshot.CityObjects); err != nil {
 			return sav.DocumentData{}, err
 		}
@@ -34,28 +68,12 @@ func graftSnapshotCityResidue(current sav.DocumentData, snapshot Snapshot) (sav.
 	if err != nil {
 		return sav.DocumentData{}, err
 	}
-	identities := func(doc sav.DocumentData, name string) map[uint32]uint16 {
-		indices, duplicates := map[uint32]uint16{}, map[uint32]bool{}
-		for i, record := range doc.Objects {
-			key, err := savedStructureValue(&record, name)
-			if err != nil || key == 0 {
-				continue
-			}
-			if indices[key] != 0 {
-				duplicates[key] = true
-			}
-			indices[key] = uint16(i + 1)
-		}
-		for key := range duplicates {
-			delete(indices, key)
-		}
-		return indices
-	}
-	sourceActors, currentActors := identities(source, "Identity"), identities(current, "Identity")
-	sourcePlayers, currentPlayers := identities(source, "This"), identities(current, "This")
+	sourceActors, currentActors := documentIdentities(source, "Identity"), documentIdentities(current, "Identity")
+	sourcePlayers, currentPlayers := documentIdentities(source, "This"), documentIdentities(current, "This")
+	kept := keptMembers(snapshot.Party)
 	byParty, counts := map[string]SnapshotCityBinding{}, map[string]int{}
 	for _, b := range retained.Bindings {
-		if b.SetAside {
+		if b.SetAside && !kept[b.PartyID] {
 			continue
 		}
 		byParty[b.PartyID] = b
@@ -99,6 +117,7 @@ func graftSnapshotCityResidue(current sav.DocumentData, snapshot Snapshot) (sav.
 	if err != nil {
 		return sav.DocumentData{}, err
 	}
+	writeKeptUnnamed(&out, snapshot.Party, currentActors)
 	if err := avoidCurrentCityGraphKeyCollisions(out, snapshot.CityObjects); err != nil {
 		return sav.DocumentData{}, err
 	}

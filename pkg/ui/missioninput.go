@@ -411,6 +411,7 @@ func (v *Viewer) selectAllOwnedUnits() {
 		}
 		next = append(next, e.ID)
 	}
+	v.loadedStructures = nil
 	if len(next) == 0 {
 		v.sel = nil
 		return
@@ -456,6 +457,8 @@ func (v *Viewer) groupKey(n int, ctrl, alt, shift bool) {
 	next := make(selection, 0, len(recalled)+len(v.sel))
 	if shift {
 		next = append(next, v.sel...)
+	} else {
+		v.loadedStructures = nil
 	}
 	for _, e := range recalled {
 		if !slices.Contains(next, e.ID) {

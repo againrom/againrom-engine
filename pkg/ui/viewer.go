@@ -712,6 +712,9 @@ type Viewer struct {
 	// selStructure is the one structure a plain click selected, valid only
 	// while no unit is selected (selectedStructure).
 	selStructure InspectionSubject
+	// loadedStructures are the structures a LOAD selected, beside its units
+	// too (MISSION-169). Any new choice of the player drops them.
+	loadedStructures []uint32
 
 	fillerImg *ebiten.Image
 

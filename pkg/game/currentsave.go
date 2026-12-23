@@ -275,6 +275,9 @@ func (f *FrontEnd) currentCityDocument(s Snapshot) (sav.DocumentData, error) {
 			return sav.DocumentData{}, err
 		}
 	}
+	if err := writeTownDiaries(&b, s.Party, actors); err != nil {
+		return sav.DocumentData{}, err
+	}
 	b.doc.GlobalDWord = cityHireCost(s, f.Table)
 	for _, index := range b.doc.Players {
 		p := &b.doc.Objects[index-1]

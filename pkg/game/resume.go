@@ -113,8 +113,15 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 	s.Party = mapload.CloneParty(f.Carried)
 	s.Offered = f.Offered
 	s.OriginalCity = f.originalCity.snapshot()
-	s.townOptions, err = townApplicationOptions(s.OriginalCity)
-	if err != nil {
+	if f.Town != nil && f.Town.leaves != nil {
+		// The town's options change the retreat label and no map view.
+		s.townOptions = withLeaf(f.Town.leaves, "/GameOptions/Wimpy", func(held int32) int32 {
+			if normalizedWimpy(held) == f.wimpyMode {
+				return held
+			}
+			return int32(f.wimpyMode)
+		})
+	} else if s.townOptions, err = townApplicationOptions(s.OriginalCity); err != nil {
 		return Snapshot{}, "", err
 	}
 	// A save taken off the map screen is a town save: f.live is never

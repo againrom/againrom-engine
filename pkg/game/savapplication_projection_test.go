@@ -47,7 +47,7 @@ func TestApplicationSelectionOriginalResaveShortIDs(t *testing.T) {
 }
 
 // A saved id no actor carries names the one structure whose record carries
-// it; an id neither carries, or one two structures carry, stays refused.
+// it; an id neither carries is left out, and no id refuses the LOAD.
 func TestApplicationSelectionNamesAStructureNoActorCarries(t *testing.T) {
 	actors := map[uint32]uint32{9: 0x21000089, 10: 12}
 	for _, tc := range []struct {
@@ -62,8 +62,8 @@ func TestApplicationSelectionNamesAStructureNoActorCarries(t *testing.T) {
 		{"actor wins the short id", []uint32{137}, map[uint32]uint32{3: 137}, []uint32{9}, nil, false},
 		{"actor and building", []uint32{12, 5}, map[uint32]uint32{4: 5}, []uint32{10}, []uint32{4}, false},
 		{"no carrier", []uint32{7}, map[uint32]uint32{0: 5}, []uint32{}, nil, false},
-		{"two buildings carry it", []uint32{5}, map[uint32]uint32{0: 5, 4: 5}, nil, nil, true},
-		{"one building twice", []uint32{5, 5}, map[uint32]uint32{0: 5}, nil, nil, true},
+		{"two buildings carry it", []uint32{5}, map[uint32]uint32{0: 5, 4: 5}, []uint32{}, []uint32{0}, false},
+		{"one building twice", []uint32{5, 5}, map[uint32]uint32{0: 5}, []uint32{}, []uint32{0}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, buildings, err := applicationSelection(tc.raw, actors, tc.structures)
@@ -82,6 +82,9 @@ func TestApplicationSelectionDropsAnIdNothingCarries(t *testing.T) {
 	}
 	if kept := heldSelection([]uint32{12, 7, 5}, actors, map[uint32]uint32{0: 5}); !slices.Equal(kept, []uint32{12, 5}) {
 		t.Fatalf("kept selection %v, want the carried ids alone", kept)
+	}
+	if kept := heldSelection([]uint32{5, 12, 5}, actors, map[uint32]uint32{0: 5}); !slices.Equal(kept, []uint32{5, 12}) {
+		t.Fatalf("kept selection %v, want a structure named twice once", kept)
 	}
 }
 

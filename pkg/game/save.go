@@ -81,7 +81,8 @@ type Snapshot struct {
 	// locations are the party members' world-map places at capture; the mod
 	// mark writes them.
 	locations characterLocations
-	// townOptions are the loaded town's option and view leaves, captured with
+	// townOptions are the town's option and view leaves, of the last mission
+	// or else of the loaded file, captured with
 	// the Snapshot as a mission captures its application state.
 	townOptions []sav.CityStateRecordData
 	// playerColor is the town's carried local Player +0x44 at capture.
@@ -427,6 +428,7 @@ func restoreTown(c Campaign, s Snapshot) (*Town, error) {
 	t.guest = s.guest.clone()
 	t.cityGroups, t.cityGroupsLoaded = slices.Clone(s.cityGroups), s.cityGroupsLoaded
 	_ = seatTownCarriers(townRestore, carrierTown{t: t, s: &s})
+	t.leaves = s.townOptions
 	t.playerColor = s.playerColor
 	t.loadedMark = t.playerColor > 1
 	t.tavernStockIDs = slices.Clone(s.tavernStockIDs)

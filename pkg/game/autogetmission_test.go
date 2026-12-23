@@ -120,8 +120,9 @@ func TestAFreshMissionTenWinAnnouncesTheSecondMission(t *testing.T) {
 
 // A loaded AutoGetMission other than -1 and not above the current main
 // mission takes the travel arm at a mission end (SAV-1329): the main record is
-// announced and opens again, nothing is completed or paid, and the town is not
-// reached. -1 completes into the town and 20 at mission 10 loads mission 20,
+// announced and opens again, or the won side mission after a lower value
+// (MISSION-186); nothing is completed or paid, and the town is not reached.
+// -1 completes into the town and 20 at mission 10 loads mission 20,
 // as before.
 func TestALoadedAutoGetMissionAtOrBelowTheMainTravelsToTheMain(t *testing.T) {
 	c := townCampaign(t)
@@ -136,7 +137,8 @@ func TestALoadedAutoGetMissionAtOrBelowTheMainTravelsToTheMain(t *testing.T) {
 		{"0 at main 10", 10, 10, 0, 10, false, false, 0, 10},
 		{"20 at main 20", 20, 20, 20, 20, false, false, 0, 20},
 		{"0 at main 30", 30, 30, 0, 30, false, false, 0, 30},
-		{"0 at main 30, side 31 won", 30, 31, 0, 30, false, false, 0, 30},
+		{"0 at main 30, side 31 won", 30, 31, 0, 31, false, false, 0, 30},
+		{"30 at main 30, side 31 won", 30, 31, 30, 30, false, false, 0, 30},
 		{"-2 at main 30", 30, 30, 0xFFFFFFFE, 30, false, false, 0, 30},
 		{"20 at main 10", 10, 10, 20, 20, true, false, 0, 20},
 		{"-1 at main 30", 30, 30, 0xFFFFFFFF, 0, true, true, 1000, 40},
@@ -171,14 +173,14 @@ func TestALoadedAutoGetMissionAtOrBelowTheMainTravelsToTheMain(t *testing.T) {
 		if !travel {
 			continue
 		}
-		if !snap.Campaign.Main.Announced || snap.Campaign.SelectedMission != uint32(tc.main) || snap.Campaign.AutoGetMission != tc.stored {
-			t.Errorf("%s: travel writes main %+v selected %d AutoGetMission %#x; want main %d announced, selected, %#x kept",
-				tc.name, snap.Campaign.Main, snap.Campaign.SelectedMission, snap.Campaign.AutoGetMission, tc.main, tc.stored)
+		if !snap.Campaign.Main.Announced || snap.Campaign.SelectedMission != uint32(tc.next) || snap.Campaign.AutoGetMission != tc.stored {
+			t.Errorf("%s: travel writes main %+v selected %d AutoGetMission %#x; want main %d announced, %d selected, %#x kept",
+				tc.name, snap.Campaign.Main, snap.Campaign.SelectedMission, snap.Campaign.AutoGetMission, tc.main, tc.next, tc.stored)
 		}
 		if tc.won != tc.main && len(snap.Campaign.Children) != 1 {
 			t.Errorf("%s: the won side record was removed: children %+v", tc.name, snap.Campaign.Children)
 		}
-		if want := fmt.Sprintf("mission %d won - the party goes back to mission %d's map point; mission %d opens again", tc.won, tc.main, tc.main); msg != want {
+		if want := fmt.Sprintf("mission %d won - the party goes back to mission %d's map point; mission %d opens again", tc.won, tc.main, tc.next); msg != want {
 			t.Errorf("%s: message %q, want %q", tc.name, msg, want)
 		}
 	}

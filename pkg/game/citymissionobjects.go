@@ -16,7 +16,8 @@ func carriedParty(party []mapload.PartyMember, world *sim.World, ids []sim.Entit
 
 // A mission return keeps graph identities separately from the value-only party
 // handles. The parallel runtime IDs are used before that boundary drops them.
-func currentMissionCityParty(world *sim.World, state *SnapshotSAVDocument, party []mapload.PartyMember, ids []sim.EntityID, roster map[sim.EntityID]mapload.PartyMember, table *mapload.Table) ([]mapload.PartyMember, *cityObjectTopology, error) {
+// moved is keptMotions of the World before its reset, where there was one.
+func currentMissionCityParty(world *sim.World, state *SnapshotSAVDocument, party []mapload.PartyMember, ids []sim.EntityID, roster map[sim.EntityID]mapload.PartyMember, table *mapload.Table, moved ...map[sim.EntityID]*mapload.KeptActor) ([]mapload.PartyMember, *cityObjectTopology, error) {
 	carried := carriedParty(party, world, ids, roster)
 	if world == nil {
 		return carried, nil, nil
@@ -33,7 +34,11 @@ func currentMissionCityParty(world *sim.World, state *SnapshotSAVDocument, party
 		byParty[liveParty[i].ID] = id
 	}
 	if tableCampaign(table).keepsTownActorState() {
-		if err := carryKeptActors(world, carried, byParty); err != nil {
+		var before map[sim.EntityID]*mapload.KeptActor
+		if len(moved) != 0 {
+			before = moved[0]
+		}
+		if err := carryKeptActors(world, state, carried, byParty, before); err != nil {
 			return nil, nil, err
 		}
 	}

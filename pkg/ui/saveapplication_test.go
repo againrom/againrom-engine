@@ -70,6 +70,30 @@ func TestSaveApplication1170CurrentControlsAndColdRestore(t *testing.T) {
 	}
 }
 
+// A LOAD selects every structure the save lists, beside its units too and
+// those a click could not select, and the next SAVE lists them again. A new
+// choice of the player drops them (MISSION-169, SAV-1360).
+func TestALoadedSelectionKeepsItsStructuresUntilANewChoice(t *testing.T) {
+	v := applicationViewer(t)
+	s := v.SaveApplication()
+	s.Selection, s.Structures = []uint32{7}, []uint32{3, 9}
+	for _, choose := range []func(){func() { v.selectAllOwnedUnits() }, func() { v.SelectUnit(41) }} {
+		if err := v.RestoreSaveApplication(s); err != nil {
+			t.Fatal(err)
+		}
+		if got := v.SaveApplication(); !reflect.DeepEqual(got, s) {
+			t.Fatalf("saved again %+v, want %+v", got, s)
+		}
+		if _, ok := v.selectedStructure(); ok {
+			t.Fatal("a structure beside a unit took the panel")
+		}
+		choose()
+		if got := v.SaveApplication(); len(got.Structures) != 0 {
+			t.Fatalf("a new choice left structures %v selected", got.Structures)
+		}
+	}
+}
+
 func TestSaveApplication1170RefusesBeforeChangingViewer(t *testing.T) {
 	v := applicationViewer(t)
 	v.selectAllOwnedUnits()

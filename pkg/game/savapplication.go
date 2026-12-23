@@ -241,8 +241,9 @@ func validateOriginalApplicationSource(doc *sav.DocumentData) error {
 // The fallback to the low 16 bits applies only when no actor carries the
 // whole id, and only to as many actors as the selection names. An id no
 // actor carries names the structure whose saved record carries the whole id
-// (SAV-1360, MISSION-065); byStructure maps structure IDs to runtime IDs. An
-// id nothing carries is left out (MISSION-169).
+// (SAV-1360, MISSION-065); byStructure maps structure IDs to runtime IDs. Of
+// two structures one id names the lowest, and a repeat selects nothing more.
+// An id nothing carries is left out (MISSION-169).
 func applicationSelection(runtime []uint32, byEntity, byStructure map[uint32]uint32) ([]uint32, []uint32, error) {
 	occurrences := map[uint32]int{}
 	for _, id := range runtime {
@@ -278,13 +279,8 @@ func applicationSelection(runtime []uint32, byEntity, byStructure map[uint32]uin
 					held = append(held, structure)
 				}
 			}
-			if len(held) == 0 {
-				continue
-			}
-			if len(held) != 1 || n != 1 {
-				return nil, nil, fmt.Errorf("application selection runtime ID %d names no live actor and %d structures for %d entries", id, len(held), n)
-			}
-			structures = append(structures, held[0])
+			slices.Sort(held)
+			structures = append(structures, held[:min(n, len(held))]...)
 			continue
 		}
 		if len(found) < n || short && len(found) != n {
@@ -308,9 +304,12 @@ func applicationSelection(runtime []uint32, byEntity, byStructure map[uint32]uin
 
 // heldSelection is raw with every id no actor or structure carries left out:
 // the original's LOAD keeps only the selection ids its object table finds
-// (MISSION-169, R2-ENGINE-3087). It keeps the saved form of the ids that do match.
+// (MISSION-169, R2-ENGINE-3087). It keeps the saved form of the ids that do
+// match; a structure named again is left out, as the original's SAVE lists
+// each selected object once (SAV-1360).
 func heldSelection(raw []uint32, byEntity, byStructure map[uint32]uint32) []uint32 {
 	out := make([]uint32, 0, len(raw))
+	named := map[uint32]int{}
 	for _, id := range raw {
 		held := false
 		for _, candidate := range byEntity {
@@ -320,12 +319,14 @@ func heldSelection(raw []uint32, byEntity, byStructure map[uint32]uint32) []uint
 			}
 		}
 		if !held {
+			carriers := 0
 			for _, candidate := range byStructure {
 				if candidate == id {
-					held = true
-					break
+					carriers++
 				}
 			}
+			held = named[id] < carriers
+			named[id]++
 		}
 		if held {
 			out = append(out, id)

@@ -82,7 +82,7 @@ func (v *Viewer) SelectUnit(id uint32) bool {
 		if e.ID != id || !selectableEntity(e) || v.localOwner != 0 && e.Owner != v.localOwner {
 			continue
 		}
-		v.sel = selection{id}
+		v.sel, v.loadedStructures = selection{id}, nil
 		return true
 	}
 	return false

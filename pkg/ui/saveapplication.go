@@ -15,8 +15,8 @@ import (
 // zoom; the original SAV writer must separately admit their integer-cell form.
 type SaveApplicationState struct {
 	Selection []uint32
-	// Structures are the selected structure IDs. The viewer holds at most one,
-	// and only while no actor is selected (selectedStructure).
+	// Structures are the selected structure IDs: the one a click selected
+	// while no actor is (selectedStructure), or those a LOAD selected.
 	Structures                   []uint32
 	ViewX, ViewY, Zoom           float64
 	InventoryOpen, SpellBookOpen bool
@@ -46,8 +46,10 @@ func (v *Viewer) SaveApplication() SaveApplicationState {
 		ShowHealth: v.HealthBarsShown(), FlyingHP: v.numeralsOn(), TimeFlow: v.TimeFlow(),
 		PressedSpell: v.selectedSpell, PeriodUS: v.anim.Period(), Unpaced: v.unpaced, PlayerPaused: v.playerPaused,
 	}
-	if ref, ok := v.selectedStructure(); ok {
-		s.Structures = []uint32{ref.ID}
+	s.Structures = slices.Clone(v.loadedStructures)
+	if ref, ok := v.selectedStructure(); ok && !slices.Contains(s.Structures, ref.ID) {
+		s.Structures = append(s.Structures, ref.ID)
+		slices.Sort(s.Structures)
 	}
 	if v.cam != nil {
 		s.ViewX = v.cam.X / camera.CellSize
@@ -110,9 +112,9 @@ func (v *Viewer) RestoreSaveApplication(s SaveApplicationState) error {
 		}
 	}
 	v.sel = slices.Clone(s.Selection)
-	// One saved structure becomes the selected structure when no actor is
-	// selected and a plain click could select it; otherwise none is.
-	v.selStructure = InspectionSubject{}
+	// Every listed structure stays selected (MISSION-169). One alone, that a
+	// plain click could select, is also the one the panel reads.
+	v.selStructure, v.loadedStructures = InspectionSubject{}, slices.Clone(s.Structures)
 	if len(s.Selection) == 0 && len(s.Structures) == 1 {
 		if ref := (InspectionSubject{Kind: InspectionStructure, ID: s.Structures[0]}); v.selectableStructure(ref) {
 			v.selStructure = ref

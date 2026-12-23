@@ -248,6 +248,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Alt+T and Alt+D now also show the actions of triggers that repeat.
 - [ROM1] A hero who returns in a network game now loses experience in the General skill too, as in the original.
 - [BASE] A trigger that names the drop location, or another action that cannot run, now runs the first action of the map as in the original, and the map check warns about it. A map whose ground planes have an odd size can be played.
+- [ROM1] A mission save of the original in which someone wears a thing in another place than its own, or a shield beside a two-handed weapon, now loads, and the thing stays where it is worn; a town save still puts it in its own place. Before, the game refused the whole file. After a won side mission the party goes where the original sends it, and a save made in town keeps what the last mission left of your people.
 
 ### For developers
 

@@ -136,17 +136,10 @@ func projectMotion(state *SnapshotSAVDocument, world *sim.World) error {
 		// An existing Order owns its cursor, mode and progress. Only an
 		// absent Order needs the mover's constructor spelling.
 		if live && !hasOrder[e.ID] {
-			if e.HasTarget {
-				order[8] = 1
-			}
 			var raw [144]byte
 			copy(raw[:], order)
-			raw = sim.ProjectMotionOrderTarget(raw, e)
+			raw = sim.ProjectMotionOrder(raw, e)
 			copy(order, raw[:])
-			order[9] = 0
-			if e.Transit > 0 {
-				order[9] = 3
-			}
 		}
 		*r = next
 		if live && e.ActorLoad.Source.Class == 0 && e.NativeBasis.BlockKnown != 0 {

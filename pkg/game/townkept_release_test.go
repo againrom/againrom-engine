@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"testing"
@@ -391,4 +392,127 @@ func TestReleaseMissionKeptHeroRegeneratesFromItsStamp(t *testing.T) {
 	}
 	ticks, gains = townKeptRegen(t, g, id, uint64(stamp)+80+5*64)
 	assertKeptRegen(t, stamp, ticks, gains)
+}
+
+// A town SAVE after a mission writes for a member the cell, Order, Diary and
+// unnamed bytes the mission left him, though the bytes no evidence names are
+// not his binding's to lose, and the last mission's view; a LOAD gives the
+// same record back, and the inn closes the spell book (SAV-1353, SAV-1393,
+// SAV-1785, SAV-1952).
+func TestReleaseTownSAVKeepsWhatTheMissionLeftOfAMember(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
+	f := loadedMission20(t, nil)
+	hero := equipmentReturnHero(t, f)
+	h, _ := f.live.entity(hero)
+	f.live.pending = append(f.live.pending, sim.MoveTo(hero, sim.CellPoint{X: h.X + 6, Y: h.Y}))
+	for i := 0; i < 400 && (h.Transit == 0 || !h.Stride.Present); i++ {
+		f.live.tick()
+		h, _ = f.live.entity(hero)
+	}
+	w := f.live.world
+	diaries := slices.DeleteFunc(w.SavedDiaries(), func(d sim.SavedDiary) bool { return d.Owner.Actor == hero })
+	w.SetSavedDiaries(append(diaries, sim.SavedDiary{Owner: sim.SavedDiaryOwner{Actor: hero}, Length: w.DiaryRows(),
+		Entries: []sim.SavedDiaryEntry{{Index: 5, Count: 3, Remaining: 1021}}}))
+	saved := f.live.mission.state.savedDocument
+	for _, a := range saved.Actors {
+		if a.EntityID == hero {
+			r := &saved.Document.Objects[a.ObjectIndex-1]
+			mustSetValue(r, "T08", 0xbeef0000)
+			raw, err := savedObjectRaw(r, "UBE", 22)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw[4], raw[5] = 0x12, 0x34
+		}
+	}
+	if err := f.live.view.RestoreCamera(21, 34, 1); err != nil {
+		t.Fatal(err)
+	}
+	record := func(raw []byte) (sav.TownActorState, sav.Diary, map[string]int32) {
+		t.Helper()
+		sf, err := sav.Open(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		chars, err := originalCityCharacters(sf, f.Table)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := sav.DecodeDocumentData(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		leaves := map[string]int32{}
+		for _, path := range cityApplicationLeaves {
+			v, _, err := doc.State.ReadLeaf(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			leaves[path] = v.Int32
+		}
+		for _, c := range chars {
+			if c.Hero {
+				return c.Town, c.Diary, leaves
+			}
+		}
+		t.Fatal("the written town has no hero")
+		return sav.TownActorState{}, sav.Diary{}, nil
+	}
+	s, _, err := f.Snapshot(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mission, err := f.ExportCurrentSave(s, "mission")
+	if err != nil {
+		t.Fatal(err)
+	}
+	left, _, view := record(mission)
+	if _, _, err := f.LiveCompleteCampaign(); err != nil {
+		t.Fatalf("finish mission 20: %v", err)
+	}
+	f.TownScreen().(*townScreen).campaignTown().setRoom("tavern")
+	f.Options.Path = ""
+	if err := f.setGameOption(false, ui.GameOptionHealth, int(1-view["/GameOptions/ShowHP"])); err != nil {
+		t.Fatal(err)
+	}
+	town := writtenTown(t, f)
+	kept, diary, leaves := record(town)
+	if !slices.Equal(kept.Position[:8], left.Position[:8]) || kept.Position[4] == 128 && kept.Position[5] == 128 {
+		t.Errorf("Position % x, the mission SAVE holds % x", kept.Position, left.Position)
+	}
+	if !slices.Equal(kept.Order, left.Order) || !slices.Equal(kept.OrderRing, left.OrderRing) || left.Order[8] == 0 {
+		t.Errorf("Order % x, the mission SAVE holds % x", kept.Order, left.Order)
+	}
+	if len(diary.Entries) != 1 || diary.Entries[0] != (sav.DiaryEntry{Index: 5, Count: 3, Remaining: 1021}) || diary.Length != w.DiaryRows() {
+		t.Errorf("Diary %+v", diary)
+	}
+	if got := kept.Fields["T08"]; got[2] != 0xef || got[3] != 0xbe || kept.Fields["UBE"][4] != 0x12 || kept.Fields["UBE"][5] != 0x34 {
+		t.Errorf("unnamed bytes % x and % x", got, kept.Fields["UBE"])
+	}
+	if leaves["/View/X"] != 21 || leaves["/View/Y"] != 34 || leaves["/SpellBook/IsOpen"] != 0 || leaves["/Inventory/IsOpen"] != view["/Inventory/IsOpen"] ||
+		leaves["/GameOptions/Speed"] != view["/GameOptions/Speed"] || leaves["/GameOptions/FlyingHP"] != view["/GameOptions/FlyingHP"] ||
+		leaves["/GameOptions/ShowHP"] != 1-view["/GameOptions/ShowHP"] {
+		t.Errorf("view leaves %v, the mission SAVE holds %v", leaves, view)
+	}
+	fresh := &FrontEnd{InstallResources: f.InstallResources}
+	if _, isTown, err := fresh.RestoreOriginal(town); err != nil || !isTown {
+		t.Fatalf("town LOAD: town %v, %v", isTown, err)
+	}
+	again, diaryAgain, leavesAgain := record(writtenTown(t, fresh))
+	if !reflect.DeepEqual(again, kept) || !reflect.DeepEqual(diaryAgain, diary) || !reflect.DeepEqual(leavesAgain, leaves) {
+		t.Errorf("LOAD and SAVE changed the record:\n%+v\n%+v\n%v\n%v", kept, again, leaves, leavesAgain)
+	}
+}
+
+func writtenTown(t *testing.T, f *FrontEnd) []byte {
+	t.Helper()
+	s, _, err := f.Snapshot(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := f.ExportCurrentSave(s, "town")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
 }

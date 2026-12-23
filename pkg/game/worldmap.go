@@ -581,6 +581,13 @@ func (t *townScreen) beginWorldMapTravel(n, mission int) bool {
 	if !s.missions[i].Enabled {
 		return false
 	}
+	if main := t.sess.Town.currentMain(); mission == n && main != n && p.kind == passageMap {
+		// A won side mission that opens again is reached at the main
+		// mission's object (MISSION-180).
+		if end := b.missionPoint(main); end.Enabled {
+			s.missions[i].Object, s.missions[i].Anchor, s.missions[i].Region = end.Object, end.Anchor, end.Region
+		}
+	}
 	if s.holdPassage(b, p, i) {
 		return true
 	}

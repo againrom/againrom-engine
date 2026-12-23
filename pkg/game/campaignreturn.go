@@ -207,6 +207,7 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 	striking := s.live.striking(w)
 	// A failed source inverse must not discard its live effect lifetime or
 	// publish town rewards. Keep the complete mission for its lossless SAVE.
+	moved := keptMotions(w, s.missionObjectSource(w))
 	if w != nil {
 		if err := w.NormalizeMissionSurvivors(localSlot, placed...); err != nil {
 			return fmt.Sprintf("mission %d return refused: %v", n, err)
@@ -217,7 +218,7 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 		carryParty, carryIDs = withoutDeparted(party, ids, s.live.mission.departed)
 	}
 	carryParty, carryIDs = withoutFallenBodies(carryParty, carryIDs, w)
-	carried, cityObjects, err := currentMissionCityParty(w, s.missionObjectSource(w), carryParty, carryIDs, roster, in.table)
+	carried, cityObjects, err := currentMissionCityParty(w, s.missionObjectSource(w), carryParty, carryIDs, roster, in.table, moved)
 	if err != nil {
 		return fmt.Sprintf("mission %d return: %v", n, err)
 	}

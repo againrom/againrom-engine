@@ -39,6 +39,7 @@ func (f *FrontEnd) leaveMission(n int, ms *Mission, action ui.NoticeAction) (ui.
 	if f.missionIdentity(n).guest && action != ui.NoticeRestart {
 		return ui.NoticeStay, "a guest's mission ends in victory or defeat; it cannot be abandoned", nil
 	}
+	f.keepMissionView(ms.World)
 	if refused := f.CampaignSession.leaveLive(f.townInstall(), n, ms, action == ui.NoticeRestart); refused != "" {
 		return ui.NoticeStay, refused, nil
 	}

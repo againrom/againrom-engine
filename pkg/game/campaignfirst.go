@@ -111,6 +111,9 @@ func (c chapterTownCampaign) room() string { return townRoomName(c.t.room) }
 func (c chapterTownCampaign) setRoom(name string) {
 	if r, ok := townRoomNames[name]; ok {
 		c.t.room = r
+		if c.t.sess != nil && (r == roomShop || r == roomTavern) {
+			c.t.sess.Town.closeSpellBook()
+		}
 	}
 }
 func (c chapterTownCampaign) townID() int {

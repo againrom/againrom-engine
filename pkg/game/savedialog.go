@@ -239,6 +239,7 @@ func (f *FrontEnd) citySnapshotFromMission(captured Snapshot) (*FrontEnd, Snapsh
 	}
 	world := *f.live.world
 	mercenaries := liveMercenaries(f.live.mission.party, &world, f.live.mission.ids)
+	moved := keptMotions(&world, f.live.mission.state.savedDocument)
 	if err := world.NormalizeMissionSurvivors(f.live.localSlot); err != nil {
 		return nil, Snapshot{}, nil, err
 	}
@@ -247,7 +248,7 @@ func (f *FrontEnd) citySnapshotFromMission(captured Snapshot) (*FrontEnd, Snapsh
 	ids := append([]sim.EntityID(nil), mission.ids...)
 	packs, worn := captureCityGraphs(party, &world, ids)
 	carryParty, carryIDs := withoutFallenBodies(party, ids, &world)
-	n.Carried, n.Town.cityObjects, err = currentMissionCityParty(&world, mission.state.savedDocument, carryParty, carryIDs, mission.state.Start.Roster, n.Table)
+	n.Carried, n.Town.cityObjects, err = currentMissionCityParty(&world, mission.state.savedDocument, carryParty, carryIDs, mission.state.Start.Roster, n.Table, moved)
 	if err != nil {
 		return nil, Snapshot{}, nil, err
 	}

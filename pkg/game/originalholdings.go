@@ -157,8 +157,9 @@ func restoreOriginalActorStock(ms *Mission, source []sav.ActorHoldings, table *m
 			r.UnsupportedItemEffects += len(p.UnsupportedEffectStates)
 			item := originalItemInstance(p, nil, table)
 			if slot >= 0 {
-				codeSlot, ok := data.EquipSlotFor(data.ItemCode(p.Code))
-				if !ok || codeSlot != slot+1 || p.Stack != 1 || !stock.Equipped[slot].Empty() {
+				// The reference names the slot, whatever slot the code names
+				// (SAV-CARRY-050).
+				if p.Stack != 1 || !stock.Equipped[slot].Empty() {
 					return fmt.Errorf("unrepresentable equipment slot %d code %#x count %d", slot+1, p.Code, p.Stack)
 				}
 				stock.Equipped[slot] = item
@@ -200,14 +201,8 @@ func restoreOriginalActorStock(ms *Mission, source []sav.ActorHoldings, table *m
 				return fmt.Errorf("original holdings actor %d: %w", actor.Off, err)
 			}
 		}
-		// Reject the constructor's shield/two-hand normalization rather than
-		// silently moving an original equipped object into the pack.
-		equipment := stock.Equipped
-		var displaced []sim.ItemInstance
-		mapload.NormalizeShieldLoadout(&equipment, &displaced, table)
-		if len(displaced) != 0 {
-			return fmt.Errorf("original holdings actor %d: unrepresentable shield/weapon combination", actor.Off)
-		}
+		// A shield beside a weapon that takes both hands stays where the file
+		// has it (SAV-CARRY-050); LOAD moves no worn piece to the pack.
 		batch = append(batch, stock)
 	}
 	// Rearm can refuse a derived sheet. Stage the entire handoff in a detached

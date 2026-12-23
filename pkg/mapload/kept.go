@@ -29,14 +29,34 @@ type KeptActor struct {
 	// StaticRoute and DynamicRoute are the Mover's word lists +0x15c and
 	// +0x178 (SAV-1357).
 	StaticRoute, DynamicRoute []uint16
-	// Order is the 148-byte Order record and its word ring when a LOAD read
-	// them. The end-of-mission path holds no Order of its own.
+	// Order is the 148-byte Order record and its word ring, when one of its
+	// bytes is not the constructor's.
 	Order        [148]byte
 	OrderRing    []uint16
 	OrderPresent bool
+	// Position is the cell, sub-cell and terrain word the actor left the
+	// mission with (SAV-1393). It places nobody: the next mission's join walk
+	// gives a start cell.
+	Position        sim.SavedActorPosition
+	PositionPresent bool
+	// Diary is the actor's own Diary with no owner named, nil for none.
+	Diary *sim.SavedDiary
+	// Unnamed are the actor's bytes whose meaning no evidence names, by SAV
+	// field name in name order, zero outside the unnamed spans. A field whose
+	// unnamed bytes are all zero is left out.
+	Unnamed []KeptField
+	// Built marks an actor the town built and no mission has kept: his record
+	// holds the constructor's run end, which is not a run he made.
+	Built bool
 	// Striking says the mission's last tick drew him in his blow, shot or
 	// cast (SHOP-345). No SAVE holds it, so a LOAD clears it.
 	Striking bool
+}
+
+// KeptField is one field of an actor record.
+type KeptField struct {
+	Name  string
+	Bytes []byte
 }
 
 // keptDeadline starts a kept actor with the action-run end it carried, which
@@ -48,12 +68,12 @@ func keptDeadline(e *sim.Entity, p PartyMember) {
 	if p.Carry == nil || p.Carry.LiveLoad == nil {
 		e.PackIndex = p.PackIndex
 	}
-	if p.Kept != nil {
+	if p.Kept != nil && !p.Kept.Built {
 		e.ActionClock = sim.ActionClock{Known: true, End: p.Kept.Deadline}
 	}
 }
 
-// Clone copies the route and ring lists.
+// Clone copies every list.
 func (k *KeptActor) Clone() *KeptActor {
 	if k == nil {
 		return nil
@@ -62,5 +82,14 @@ func (k *KeptActor) Clone() *KeptActor {
 	out.StaticRoute = slices.Clone(k.StaticRoute)
 	out.DynamicRoute = slices.Clone(k.DynamicRoute)
 	out.OrderRing = slices.Clone(k.OrderRing)
+	if k.Diary != nil {
+		diary := *k.Diary
+		diary.Entries = slices.Clone(k.Diary.Entries)
+		out.Diary = &diary
+	}
+	out.Unnamed = slices.Clone(k.Unnamed)
+	for i := range out.Unnamed {
+		out.Unnamed[i].Bytes = slices.Clone(out.Unnamed[i].Bytes)
+	}
 	return &out
 }
