@@ -124,7 +124,7 @@ func Fold(name string) string { return namefold.Host(name) }
 func segments(rel string) ([]string, error) {
 	parts := strings.Split(strings.ReplaceAll(rel, `\`, "/"), "/")
 	for _, p := range parts {
-		if p == "" || p == "." || p == ".." {
+		if !namefold.Component(p) {
 			return nil, &fs.PathError{Op: "resolve", Path: rel, Err: fs.ErrInvalid}
 		}
 	}

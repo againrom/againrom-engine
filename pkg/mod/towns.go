@@ -838,22 +838,18 @@ func ModDescriptionName(id, path string) string { return id + ":" + path }
 // its offer rows, [[tavern]] and [[inn]] tables. A refusal names the file
 // and the line. A description that names a file is not read here.
 func ParseTowns(id, file string, data []byte) ([]TownRecord, []OfferRecord, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[town]]", "[[tavern]]", "[[shop]]", "[[school]]", "[[inn]]")
 	if err != nil {
-		return nil, nil, fileError(file, err)
+		return nil, nil, err
 	}
 	bad := func(line int, id, format string, args ...any) error {
 		return badAt(file, line, id, format, args...)
-	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return nil, nil, bad(p.line, "outside", "%s is outside a table (this file holds %s)", p.key, "[[town]], [[tavern]], [[shop]], [[school]], [[inn]]")
 	}
 	var out []TownRecord
 	var rows []OfferRecord
 	seen := map[int]int{}
 	seenRow := map[town.OfferKey]int{}
-	for _, t := range tables[1:] {
+	for _, t := range tables {
 		if _, ok := offerTables[town.OfferTable(t.name)]; ok && t.array {
 			r, err := offerRecordFrom(id, file, town.OfferTable(t.name), t)
 			if err != nil {
@@ -865,9 +861,6 @@ func ParseTowns(id, file string, data []byte) ([]TownRecord, []OfferRecord, erro
 			seenRow[r.Key()] = t.line
 			rows = append(rows, r)
 			continue
-		}
-		if t.name != "town" || !t.array {
-			return nil, nil, bad(t.line, "unknowntable", "unknown table %q (this file holds %s)", t.name, "[[town]], [[tavern]], [[shop]], [[school]], [[inn]]")
 		}
 		r, err := townRecordFrom(id, file, t)
 		if err != nil {

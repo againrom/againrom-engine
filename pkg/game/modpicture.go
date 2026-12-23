@@ -119,6 +119,12 @@ func decodeModPicture(b []byte, rule modPictureRule) (image.Image, error) {
 	return img, nil
 }
 
+// takes is the refusal of b under the rule, nil for a picture it takes.
+func (r modPictureRule) takes(b []byte) error {
+	_, err := decodeModPicture(b, r)
+	return err
+}
+
 // modPictureRGBA is decodeModPicture's picture copied into an RGBA at the
 // origin.
 func modPictureRGBA(b []byte, rule modPictureRule) (*image.RGBA, error) {

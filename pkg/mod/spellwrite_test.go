@@ -75,14 +75,14 @@ func TestSpellsDraftGoesOverTheFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := folder
-	if err := draftSpells(DataReader{Mod: "m"}, &d, foldedDrafts{SpellsFile: []byte("[[spell]]\ntarget = \"Haste\"\nbook_position = 1\n")}, nil); err != nil {
+	if err := OverlayDrafts(DataReader{Mod: "m"}, &d, foldedDrafts{SpellsFile: []byte("[[spell]]\ntarget = \"Haste\"\nbook_position = 1\n")}); err != nil {
 		t.Fatal(err)
 	}
 	if len(d.Spells.Rows) != 1 || d.Spells.Rows[0].Target != "Haste" {
 		t.Fatalf("drafted rows %+v", d.Spells.Rows)
 	}
 	d = folder
-	if err := draftSpells(DataReader{Mod: "m"}, &d, foldedDrafts{}, nil); err != nil || !d.Spells.Empty() {
+	if err := OverlayDrafts(DataReader{Mod: "m"}, &d, foldedDrafts{}); err != nil || !d.Spells.Empty() {
 		t.Fatalf("a project without the file: %+v %v", d.Spells, err)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"sort"
 	"strings"
 
@@ -492,17 +493,8 @@ func cut(folded string) (head, rest string) {
 // not addressable by this tier: cleaning "a/../b" would resolve outside the
 // root the caller listed.
 func segments(folded string) ([]string, bool) {
-	if folded == "" {
-		return nil, false
-	}
 	segs := strings.Split(folded, "/")
-	for _, seg := range segs {
-		switch seg {
-		case "", ".", "..":
-			return nil, false
-		}
-	}
-	return segs, true
+	return segs, !slices.ContainsFunc(segs, func(seg string) bool { return !namefold.Component(seg) })
 }
 
 // notExist is the absent answer: an error naming the address as the caller

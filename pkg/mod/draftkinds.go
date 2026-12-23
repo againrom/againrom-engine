@@ -148,7 +148,7 @@ func RebuildsContext(name string, holds func(rel string) bool) bool {
 }
 
 // OverlayDrafts puts the map editor's drafts in view over d, the run of mod
-// r.Mod's folder in language r.Lang, through each kind's draft reader; a
+// r.Mod's folder in language r.Lang, through each kind's reader; a
 // kind whose records cite text reads it from the drafted strings.
 func OverlayDrafts(r DataReader, d *Data, view DraftView) error {
 	text := func() (textLookup, error) {
@@ -160,7 +160,7 @@ func OverlayDrafts(r DataReader, d *Data, view DraftView) error {
 		return nil, nil
 	}
 	for _, k := range dataKinds {
-		if k.draft == nil {
+		if k.drop == nil {
 			continue
 		}
 		if err := k.draft(r, d, view, text); err != nil {
@@ -180,161 +180,50 @@ func DraftText(lang string, file func(rel string) ([]byte, bool)) (textLookup, e
 	})
 }
 
-// draftItems puts the draft of the items file over d through the kind's
-// reader, its names read from the drafted strings, and hands the item layer
-// the drafted sprites in place of the folder's. A project that holds no
-// items file has none, whatever the folder holds: an undo past a save takes
-// the saved file out. Records an older mod reads from another file stay.
-func draftItems(r DataReader, d *Data, view DraftView, text func() (textLookup, error)) error {
-	src, _ := view.Draft(ItemsFile)
-	fixed := func(file string) bool { return namefold.ModTree(file) == namefold.ModTree(ItemsFile) }
-	items := &d.Items
-	items.Rows = slices.DeleteFunc(items.Rows, func(r ItemRow) bool { return fixed(r.File) })
-	items.Changes = slices.DeleteFunc(items.Changes, func(c ItemChange) bool { return fixed(c.File) })
-	if items.Empty() {
-		items.Mods = nil
-	}
-	if src != nil {
-		look, err := text()
-		if err != nil {
-			return err
-		}
-		r.Text = look
-		if err := readItems(r, d, ItemsFile, src); err != nil {
-			return err
-		}
-	}
-	for _, rel := range view.Drafted() {
-		if b, _ := view.Draft(rel); strings.HasPrefix(namefold.ModTree(rel), AssetsFolder+"/"+ItemSprite.Kind+"/") && b != nil {
-			if d.Items.Pictures == nil {
-				d.Items.Pictures = map[string][]byte{}
+// draft puts the editor's draft of the kind's file over d: the records the
+// mod's folder gave leave, so a project that holds no such file has none
+// whatever the folder holds, and the kind's reader reads the drafted file, its
+// words and the files it names from the drafts. A kind that hands on its
+// pictures hands on the drafted ones.
+func (k DataKind) draft(r DataReader, d *Data, view DraftView, text func() (textLookup, error)) (err error) {
+	k.drop(d, r.Mod)
+	if k.pictures != nil {
+		held := k.pictures(d)
+		for _, rel := range view.Drafted() {
+			if b, _ := view.Draft(rel); strings.HasPrefix(namefold.ModTree(rel), AssetsFolder+"/"+k.references[0].Kind+"/") && b != nil {
+				if *held == nil {
+					*held = map[string][]byte{}
+				}
+				(*held)[rel] = b
 			}
-			d.Items.Pictures[rel] = b
 		}
 	}
-	return nil
+	src, _ := view.Draft(k.Files[0])
+	if src == nil {
+		return nil
+	}
+	if k.text {
+		if r.Text, err = text(); err != nil {
+			return err
+		}
+	}
+	r.Draft = view.Draft
+	return k.read(r, d, k.Files[0], src)
 }
 
-func draftCharacters(r DataReader, d *Data, view DraftView, text func() (textLookup, error)) error {
-	src, _ := view.Draft(CharactersFile)
+// dropItems and dropCharacters take out the records of the kind's own file;
+// those an older mod reads from another file stay.
+func dropItems(d *Data, _ string) {
+	fixed := func(file string) bool { return namefold.ModTree(file) == namefold.ModTree(ItemsFile) }
+	d.Items.Rows = slices.DeleteFunc(d.Items.Rows, func(r ItemRow) bool { return fixed(r.File) })
+	d.Items.Changes = slices.DeleteFunc(d.Items.Changes, func(c ItemChange) bool { return fixed(c.File) })
+	if d.Items.Empty() {
+		d.Items.Mods = nil
+	}
+}
+
+func dropCharacters(d *Data, _ string) {
 	d.Characters.Rows = slices.DeleteFunc(d.Characters.Rows, func(c CharacterRow) bool {
 		return namefold.ModTree(c.File) == namefold.ModTree(CharactersFile)
 	})
-	if src == nil {
-		return nil
-	}
-	look, err := text()
-	if err != nil {
-		return err
-	}
-	r.Text = look
-	return readCharacters(r, d, CharactersFile, src)
-}
-
-// draftSpells puts the draft of the spells file over d's spells: the run of
-// one mod reads its spells from the one file, so a project that holds no
-// spells file has none, whatever the folder holds.
-func draftSpells(r DataReader, d *Data, view DraftView, _ func() (textLookup, error)) error {
-	src, _ := view.Draft(SpellsFile)
-	d.Spells, d.spellGlobals, d.spellFields = SpellData{Order: d.Spells.Order}, nil, nil
-	if src == nil {
-		return nil
-	}
-	if err := readSpells(r, d, SpellsFile, src); err != nil {
-		return err
-	}
-	for _, rel := range view.Drafted() {
-		if b, _ := view.Draft(rel); strings.HasPrefix(namefold.ModTree(rel), AssetsFolder+"/"+SpellIcon.Kind+"/") && b != nil {
-			if d.Spells.Pictures == nil {
-				d.Spells.Pictures = map[string][]byte{}
-			}
-			d.Spells.Pictures[rel] = b
-		}
-	}
-	return nil
-}
-
-// draftTerrain puts the draft of the terrain file over d's groups; none when absent.
-func draftTerrain(r DataReader, d *Data, view DraftView, _ func() (textLookup, error)) error {
-	src, _ := view.Draft(TerrainFile)
-	d.Terrain = TerrainData{}
-	if src == nil {
-		return nil
-	}
-	return readTerrain(r, d, TerrainFile, src)
-}
-
-// draftGlobals puts the draft of the globals file over the globals r.Mod
-// declares: a project that holds no globals file declares none.
-func draftGlobals(r DataReader, d *Data, view DraftView, _ func() (textLookup, error)) error {
-	src, _ := view.Draft(GlobalsFile)
-	d.Globals.Globals = slices.DeleteFunc(d.Globals.Globals, func(g Global) bool { return g.Mod == r.Mod })
-	if src == nil {
-		return nil
-	}
-	return readGlobals(r, d, GlobalsFile, src)
-}
-
-// draftStructures puts the draft of the structures file, with the drafted
-// pictures it names, over d's rows; none when absent.
-func draftStructures(r DataReader, d *Data, view DraftView, _ func() (textLookup, error)) error {
-	src, _ := view.Draft(StructuresFile)
-	d.Structures = StructureData{Order: d.Structures.Order}
-	if src == nil {
-		return nil
-	}
-	list, err := ReadStructures(r.Mod, r.Dir, StructuresFile, src, view.Draft)
-	if err != nil {
-		return err
-	}
-	d.Structures = list
-	return nil
-}
-
-// draftObjects puts the draft of the objects file, with the drafted pictures
-// it names, over d's rows; none when absent.
-func draftObjects(r DataReader, d *Data, view DraftView, _ func() (textLookup, error)) error {
-	src, _ := view.Draft(ObjectsFile)
-	d.Objects = ObjectData{Order: d.Objects.Order}
-	if src == nil {
-		return nil
-	}
-	list, err := ReadObjects(r.Mod, r.Dir, ObjectsFile, src, view.Draft)
-	if err != nil {
-		return err
-	}
-	d.Objects = list
-	return nil
-}
-
-// draftCreatures puts the draft of the creatures file, with the drafted
-// files it names, over d's rows; none when absent.
-func draftCreatures(r DataReader, d *Data, view DraftView, _ func() (textLookup, error)) error {
-	src, _ := view.Draft(CreaturesFile)
-	d.Creatures = CreatureData{Order: d.Creatures.Order}
-	if src == nil {
-		return nil
-	}
-	list, err := ReadCreatures(r.Mod, r.Dir, CreaturesFile, src, view.Draft)
-	if err != nil {
-		return err
-	}
-	d.Creatures = list
-	return nil
-}
-
-// draftSpeakers puts the draft of the speakers file, with the drafted
-// pictures it names, over d's records; none when absent.
-func draftSpeakers(r DataReader, d *Data, view DraftView, _ func() (textLookup, error)) error {
-	src, _ := view.Draft(SpeakersFile)
-	d.Speakers = SpeakerData{Order: d.Speakers.Order}
-	if src == nil {
-		return nil
-	}
-	speakers, err := ReadSpeakers(r.Mod, r.Dir, SpeakersFile, src, view.Draft)
-	if err != nil {
-		return err
-	}
-	d.Speakers = speakers
-	return nil
 }

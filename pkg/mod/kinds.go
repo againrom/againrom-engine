@@ -156,9 +156,13 @@ type DataKind struct {
 	// Draft is how the map editor drafts the kind's files; zero when no
 	// page drafts them.
 	Draft Drafting
-	// draft puts the editor's drafts of the kind in view over the run's
-	// records; text is the lookup over the drafted strings, built on ask.
-	draft func(r DataReader, d *Data, view DraftView, text func() (textLookup, error)) error
+	// drop takes out of d the kind's records the mod's folder gave, for the
+	// editor's draft of the file to be read in their place; nil when the run
+	// reads no draft of the kind through read.
+	drop func(d *Data, mod string)
+	// pictures is where the kind hands on the pictures of its first
+	// reference's folder; nil when read takes them itself.
+	pictures func(d *Data) *map[string][]byte
 	// lookup is the text lookup over the drafts of a kind others cite.
 	lookup func(lang string, file func(rel string) ([]byte, bool)) (textLookup, error)
 }
@@ -185,7 +189,8 @@ var dataKinds = []DataKind{
 		Base:   "the armour, shield and weapon rows of the definition table with their material masks; added rows take free code rows",
 		Shared: mergedShared + "; one field is one number of a row, one mask bit (row, tier, material) or `off`; two mods adding one key need `load-after` too",
 		read:   readItems, write: writeItems, text: true,
-		Draft: Drafting{Context: DraftAlways, Held: true}, draft: draftItems,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: dropItems,
+		pictures: func(d *Data) *map[string][]byte { return &d.Items.Pictures },
 		summary: func(d Data) string {
 			if d.Items.Empty() {
 				return ""
@@ -206,7 +211,7 @@ var dataKinds = []DataKind{
 		Base:   "the install's npc.reg records, read once, keyed `npc<n>`; `target` edits existing definition rows",
 		Shared: "catalog keys: " + mergedShared + "; `off` switches a mod's character off; target edits: all operations apply in load order, including overlapping families and rows, without requiring load-after",
 		read:   readCharacters, write: writeCharacters, text: true,
-		Draft: Drafting{Context: DraftAlways, Held: true}, draft: draftCharacters,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: dropCharacters,
 		summary: func(d Data) string {
 			if d.Characters.Empty() {
 				return ""
@@ -267,7 +272,10 @@ var dataKinds = []DataKind{
 		Base:   "the spell rows of the definition table, each keyed by its catalog name; the rows of the mods merge one per spell",
 		Shared: "yes, for different fields: the rows merge one per spell in load order; one field of one spell, or one global key, set by two mods is refused, `load-after` or not",
 		read:   readSpells, write: writeSpells,
-		Draft: Drafting{Context: DraftAlways, Held: true}, draft: draftSpells,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, _ string) {
+			d.Spells, d.spellGlobals, d.spellFields = SpellData{Order: d.Spells.Order}, nil, nil
+		},
+		pictures: func(d *Data) *map[string][]byte { return &d.Spells.Pictures },
 		summary: func(d Data) string {
 			if d.Spells.Empty() {
 				return ""
@@ -312,7 +320,7 @@ var dataKinds = []DataKind{
 		Shared: "no: a group is one mod's",
 		read:   readTerrain,
 		write:  writeTerrain,
-		Draft:  Drafting{Context: DraftAlways, Held: true}, draft: draftTerrain,
+		Draft:  Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, _ string) { d.Terrain = TerrainData{} },
 		summary: func(d Data) string {
 			if d.Terrain.Empty() {
 				return ""
@@ -329,7 +337,9 @@ var dataKinds = []DataKind{
 		Base:   "a global is a variable of its mod that the mod's maps read, set and add; the base has none",
 		Shared: "no: a global is its mod's own, and a map sees the globals of the mod that plays it",
 		read:   readGlobals, write: writeGlobals,
-		Draft: Drafting{Context: DraftAlways, Held: true}, draft: draftGlobals,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, mod string) {
+			d.Globals.Globals = slices.DeleteFunc(d.Globals.Globals, func(g Global) bool { return g.Mod == mod })
+		},
 		summary: func(d Data) string {
 			if d.Globals.Empty() {
 				return ""
@@ -346,7 +356,9 @@ var dataKinds = []DataKind{
 		Base:   "a register is its mod's folder of documents and its entries; the install's Valuable Documents are the stock register and take no row",
 		Shared: "no: a register is its mod's own",
 		read:   readDocuments, text: true, write: writeDocuments,
-		Draft: Drafting{Context: DraftAlways, Held: true}, draft: draftDocuments,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, mod string) {
+			d.Documents.Registers = slices.DeleteFunc(d.Documents.Registers, func(g DocumentRegister) bool { return g.Mod == mod })
+		},
 		summary: func(d Data) string {
 			if d.Documents.Empty() {
 				return ""
@@ -368,7 +380,9 @@ var dataKinds = []DataKind{
 		Base:   "empty: the install's figure folders stand below the faces a mod's doll takes",
 		Shared: "no: two mods serving one figure and face are refused unless `load-after` orders them",
 		read:   readDolls, write: writeDolls,
-		Draft: Drafting{Context: DraftAlways, Held: true}, draft: draftDolls,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, mod string) {
+			d.Dolls.Dolls = slices.DeleteFunc(d.Dolls.Dolls, func(o Doll) bool { return o.Mod == mod })
+		},
 		summary: func(d Data) string {
 			if d.Dolls.Empty() {
 				return ""
@@ -417,7 +431,7 @@ var dataKinds = []DataKind{
 		Base:   "empty: the install's records stand below the band of numbers a mod's record takes",
 		Shared: mergedShared + "; `off` switches a record off",
 		read:   readSpeakers, write: writeSpeakers, openHeld: openHeldSpeakers,
-		Draft: Drafting{Context: DraftAlways, Held: true}, draft: draftSpeakers,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, _ string) { d.Speakers.Speakers = nil },
 		summary: func(d Data) string {
 			if d.Speakers.Empty() {
 				return ""
@@ -433,7 +447,7 @@ var dataKinds = []DataKind{
 		Base:   "empty: a row takes a class id above the install's, in the order the rows are stated",
 		Shared: mergedShared + "; `off` switches a row off and keeps its class id",
 		read:   readStructures, write: writeStructures,
-		Draft: Drafting{Context: DraftAlways, Held: true}, draft: draftStructures,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, _ string) { d.Structures.Structures = nil },
 		summary: func(d Data) string {
 			if d.Structures.Empty() {
 				return ""
@@ -449,7 +463,7 @@ var dataKinds = []DataKind{
 		Base:   "empty: a row takes a placement byte above the install's, in the order the rows are stated",
 		Shared: mergedShared + "; `off` switches a row off and keeps its placement byte",
 		read:   readObjects, write: writeObjects,
-		Draft: Drafting{Context: DraftAlways, Held: true}, draft: draftObjects,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, _ string) { d.Objects.Objects = nil },
 		summary: func(d Data) string {
 			if d.Objects.Empty() {
 				return ""
@@ -466,7 +480,7 @@ var dataKinds = []DataKind{
 		Base:   "empty: a row takes a unit class id and type id above the install's, in the order the rows are stated",
 		Shared: mergedShared + "; `off` switches a row off and keeps its class id",
 		read:   readCreatures, write: writeCreatures,
-		Draft: Drafting{Context: DraftAlways, Held: true}, draft: draftCreatures,
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: func(d *Data, _ string) { d.Creatures.Creatures = nil },
 		summary: func(d Data) string {
 			if d.Creatures.Empty() {
 				return ""

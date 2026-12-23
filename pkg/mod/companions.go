@@ -136,24 +136,17 @@ func (d CompanionData) ForTalk(chapter int, building string, talk int) []Compani
 // its condition by chapter and companion; one that adds a condition sets every
 // key, which the layer step judges. A refusal names the file and the line.
 func ParseCompanions(id, file string, data []byte) (CompanionData, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[join]]")
 	if err != nil {
-		return CompanionData{}, fileError(file, err)
+		return CompanionData{}, err
 	}
 	bad := func(line int, id, format string, args ...any) error {
 		return badAt(file, line, id, format, args...)
 	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return CompanionData{}, bad(p.line, "join.isoutsideajoin", "%s is outside a [[join]] table", p.key)
-	}
 	var out CompanionData
 	keys := map[string]int{}
 	granted := map[[2]int]int{}
-	for _, t := range tables[1:] {
-		if t.name != "join" || !t.array {
-			return CompanionData{}, bad(t.line, "join.unknowntablethisfile", "unknown table %q (this file holds [[join]])", t.name)
-		}
+	for _, t := range tables {
 		j := CompanionJoin{Mod: id, File: file, Line: t.line, Fields: []PatchField{}}
 		have := map[string]bool{}
 		for _, p := range t.pairs {

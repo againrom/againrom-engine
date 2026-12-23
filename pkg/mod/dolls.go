@@ -71,22 +71,15 @@ func (r Doll) Errorf(format string, args ...any) error {
 // ParseDolls reads data/dolls.toml of the mod id: [[doll]] tables with the
 // keys figure, face and picture. A refusal names the file and the line.
 func ParseDolls(id, file string, data []byte) (DollData, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[doll]]")
 	if err != nil {
-		return DollData{}, fileError(file, err)
+		return DollData{}, err
 	}
 	bad := func(line int, id, format string, args ...any) error {
 		return badAt(file, line, id, format, args...)
 	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return DollData{}, bad(p.line, "doll.isoutsideadoll", "%s is outside a [[doll]] table", p.key)
-	}
 	var out DollData
-	for _, t := range tables[1:] {
-		if !t.array || t.name != "doll" {
-			return DollData{}, bad(t.line, "doll.unknowntablethisfile", "unknown table %q (this file holds [[doll]])", t.name)
-		}
+	for _, t := range tables {
 		r := Doll{Mod: id, File: file, Line: t.line, Face: -1}
 		for _, p := range t.pairs {
 			switch p.key {
@@ -150,22 +143,6 @@ func ReadDolls(id, dir, rel string, src []byte, pending func(rel string) ([]byte
 
 func readDolls(r DataReader, d *Data, rel string, src []byte) error {
 	dolls, err := ReadDolls(r.Mod, r.Dir, rel, src, r.Draft)
-	if err != nil {
-		return err
-	}
-	d.Dolls.Dolls = append(d.Dolls.Dolls, dolls.Dolls...)
-	return nil
-}
-
-// draftDolls puts the draft of the dolls file, with the drafted pictures it
-// names, over the dolls r.Mod declares; none when absent.
-func draftDolls(r DataReader, d *Data, view DraftView, _ func() (textLookup, error)) error {
-	src, _ := view.Draft(DollsFile)
-	d.Dolls.Dolls = slices.DeleteFunc(d.Dolls.Dolls, func(o Doll) bool { return o.Mod == r.Mod })
-	if src == nil {
-		return nil
-	}
-	dolls, err := ReadDolls(r.Mod, r.Dir, DollsFile, src, view.Draft)
 	if err != nil {
 		return err
 	}

@@ -83,7 +83,7 @@ func DraftKindFindings(files map[string]string) ([]string, error) {
 					name, _ = strconv.Unquote(s.Value)
 				}
 			}
-			if (keys["draft"] || keys["lookup"]) && !keys["Draft"] {
+			if (keys["drop"] || keys["lookup"]) && !keys["Draft"] {
 				out = append(out, fmt.Sprintf("%s: row %s has a draft reader and no Draft", DraftKindTable, name))
 			}
 		}

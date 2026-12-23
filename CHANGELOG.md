@@ -200,6 +200,7 @@ modder or developer can notice gets no entry.
 - [BASE] Checks, test listings, script listings and headless scenarios are built one way: a scenario key now sets what the same keys set in a window, and two script tools print an unknown comparison alike.
 - [BASE] A screen's name, cursor, Escape and list, the start and admission of a book cast, a restore on a copy of the World, a game's Group activity, and the falling-only counts of the guards are each built one way.
 - [BASE] The windows and pages of the map and mod editor are data: a prompt, a list window, a page of the mod window, an item number and a unit override are each one row of a table, and one body opens, draws, presses and types them. Esc in a prompt with an open list closes the list first.
+- [BASE] Mod files, the names and pictures they give and the editor's drafts of them are read one way for every kind of mod data; a key outside a table and an unknown table are refused in the same words in every file, and a path that leaves the mod folder is refused as such.
 
 ## 0.178.0
 

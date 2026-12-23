@@ -540,16 +540,12 @@ func cycleText(numbers []int) string {
 // line. The missions kind adds the file form's declarations of the same mod
 // after its rows (readMissionMaps).
 func ParseMissions(id, file string, data []byte, look func(string) (string, bool), lang string) (MissionData, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[mission]]")
 	if err != nil {
-		return MissionData{}, fileError(file, err)
+		return MissionData{}, err
 	}
 	bad := func(line int, id, format string, args ...any) error {
 		return badAt(file, line, id, format, args...)
-	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return MissionData{}, bad(p.line, "outside", "%s is outside a table (this file holds %s)", p.key, "[[mission]]")
 	}
 	var out MissionData
 	type afterAt struct {
@@ -557,10 +553,7 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 		heroes herokind.Set
 	}
 	keys, numbers, afters := map[string]int{}, map[int]int{}, map[int][]afterAt{}
-	for _, t := range tables[1:] {
-		if t.name != "mission" || !t.array {
-			return MissionData{}, bad(t.line, "unknowntable", "unknown table %q (this file holds %s)", t.name, "[[mission]]")
-		}
+	for _, t := range tables {
 		m := Mission{Mod: id, File: file, Line: t.line, Kind: MissionGuest, Carry: CarryJoin, language: lang}
 		have := map[string]bool{}
 		roadFromLine := 0

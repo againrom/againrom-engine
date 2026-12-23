@@ -76,23 +76,16 @@ func (s Structure) Rows() int {
 // height, full_height, health, hover, origin and off. A refusal names the file and
 // the line.
 func ParseStructures(id, file string, data []byte) (StructureData, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[structure]]")
 	if err != nil {
-		return StructureData{}, fileError(file, err)
+		return StructureData{}, err
 	}
 	bad := func(line int, id, format string, args ...any) error {
 		return badAt(file, line, id, format, args...)
 	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return StructureData{}, bad(p.line, "str.outside", "%s is outside a [[structure]] table", p.key)
-	}
 	var out StructureData
 	seen := map[string]bool{}
-	for _, t := range tables[1:] {
-		if t.name != "structure" || !t.array {
-			return StructureData{}, bad(t.line, "str.table", "unknown table %q (this file holds [[structure]])", t.name)
-		}
+	for _, t := range tables {
 		s := Structure{Mod: id, File: file, Line: t.line}
 		hasKey := false
 		for _, p := range t.pairs {

@@ -77,7 +77,7 @@ func TestParseSpellsSettingsReachKeys(t *testing.T) {
 func TestParseSpellsRefusalsNameFileAndLine(t *testing.T) {
 	row := "[[spell]]\ntarget = \"Heal\"\n"
 	for name, c := range map[string]struct{ src, want string }{
-		"pair outside a table":   {"mana = 1\n", "data/spells.toml:1: mana is outside a [global] or [[spell]] table"},
+		"pair outside a table":   {"mana = 1\n", "data/spells.toml:1: mana is outside a table (this file holds [global], [[spell]])"},
 		"unknown table":          {"[spells]\n", `data/spells.toml:1: unknown table "spells"`},
 		"unknown row key":        {row + "armour = 3\n", `data/spells.toml:3: unknown key "armour" in [[spell]]`},
 		"unknown global key":     {"[global]\nluck_mul = [1, 1]\n", `data/spells.toml:2: unknown key "luck_mul" in [global]`},

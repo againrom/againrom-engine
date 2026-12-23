@@ -370,19 +370,15 @@ func SpellFieldNames() []string {
 }
 
 func ParseSpells(id, file string, data []byte, setting func(name string) (int64, bool)) (SpellData, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[global]", "[[spell]]")
 	if err != nil {
-		return SpellData{}, fileError(file, err)
-	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return SpellData{}, badAt(file, p.line, "spl.outside", "%s is outside a [global] or [[spell]] table", p.key)
+		return SpellData{}, err
 	}
 	r := spellReader{file: file, setting: setting}
 	var out SpellData
-	for _, t := range tables[1:] {
-		switch {
-		case t.name == "global" && !t.array:
+	for _, t := range tables {
+		switch t.name {
+		case "global":
 			g, err := r.global(t)
 			if err != nil {
 				return SpellData{}, err
@@ -392,14 +388,12 @@ func ParseSpells(id, file string, data []byte, setting func(name string) (int64,
 			}
 			g.Line = t.line
 			out.Global = g
-		case t.name == "spell" && t.array:
+		case "spell":
 			row, err := r.row(id, t)
 			if err != nil {
 				return SpellData{}, err
 			}
 			out.Rows = append(out.Rows, row)
-		default:
-			return SpellData{}, badAt(file, t.line, "spl.table", "unknown table %q (this file holds [global] and [[spell]])", t.name)
 		}
 	}
 	return out, nil

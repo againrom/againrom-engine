@@ -49,23 +49,16 @@ func (d ObjectData) Empty() bool { return len(d.Objects) == 0 }
 // with the keys key, name, picture, tree and off. A refusal names the file
 // and the line.
 func ParseObjects(id, file string, data []byte) (ObjectData, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[object]]")
 	if err != nil {
-		return ObjectData{}, fileError(file, err)
+		return ObjectData{}, err
 	}
 	bad := func(line int, id, format string, args ...any) error {
 		return badAt(file, line, id, format, args...)
 	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return ObjectData{}, bad(p.line, "obj.outside", "%s is outside a [[object]] table", p.key)
-	}
 	var out ObjectData
 	seen := map[string]bool{}
-	for _, t := range tables[1:] {
-		if t.name != "object" || !t.array {
-			return ObjectData{}, bad(t.line, "obj.table", "unknown table %q (this file holds [[object]])", t.name)
-		}
+	for _, t := range tables {
 		o := Object{Mod: id, File: file, Line: t.line}
 		hasKey := false
 		for _, p := range t.pairs {

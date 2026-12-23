@@ -85,23 +85,16 @@ func (d CreatureData) Empty() bool { return len(d.Creatures) == 0 }
 // with the keys key, name, sheet, info_picture, sounds, face, class, stats,
 // origin and off. A refusal names the file and the line.
 func ParseCreatures(id, file string, data []byte) (CreatureData, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[creature]]")
 	if err != nil {
-		return CreatureData{}, fileError(file, err)
+		return CreatureData{}, err
 	}
 	bad := func(line int, id, format string, args ...any) error {
 		return badAt(file, line, id, format, args...)
 	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return CreatureData{}, bad(p.line, "str.outside", "%s is outside a [[creature]] table", p.key)
-	}
 	var out CreatureData
 	seen := map[string]bool{}
-	for _, t := range tables[1:] {
-		if t.name != "creature" || !t.array {
-			return CreatureData{}, bad(t.line, "str.table", "unknown table %q (this file holds [[creature]])", t.name)
-		}
+	for _, t := range tables {
 		c := Creature{Mod: id, File: file, Line: t.line}
 		hasKey := false
 		for _, p := range t.pairs {

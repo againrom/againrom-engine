@@ -1,10 +1,14 @@
 package data
 
+import "slices"
+
 // OverlayRow is one row of a RowOverlay: a row the base collection does not
 // hold, or a replacement for one it does.
 type OverlayRow struct {
 	Name   string
 	Params []int32
+	// Strings are the row's trailing strings. A nil Strings keeps the base row's.
+	Strings []string
 	// Raw is the row's record bytes: the ten-byte block of five material masks
 	// for an armour, shield or weapon row. A nil Raw keeps the base row's.
 	Raw []byte
@@ -36,7 +40,7 @@ func NewRowOverlay(base Collection, rows map[int]OverlayRow) *RowOverlay {
 		if i < 1 {
 			continue
 		}
-		o.rows[i] = OverlayRow{Name: r.Name, Params: append([]int32(nil), r.Params...), Raw: append([]byte(nil), r.Raw...), Pairs: r.Pairs}
+		o.rows[i] = OverlayRow{Name: r.Name, Params: append([]int32(nil), r.Params...), Strings: slices.Clone(r.Strings), Raw: append([]byte(nil), r.Raw...), Pairs: r.Pairs}
 		if i+1 > o.n {
 			o.n = i + 1
 		}
@@ -71,9 +75,12 @@ func (o *RowOverlay) EntryParams(i int) []int32 {
 	return nil
 }
 
-// EntryStrings is the base row's trailing strings; an overlay row past the base
-// carries none.
+// EntryStrings is the overlay row's trailing strings when it gives some, else
+// the base row's; an overlay row past the base has none but its own.
 func (o *RowOverlay) EntryStrings(i int) []string {
+	if r, ok := o.rows[i]; ok && r.Strings != nil {
+		return r.Strings
+	}
 	if o.inBase(i) {
 		return o.base.EntryStrings(i)
 	}

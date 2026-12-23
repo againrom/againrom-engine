@@ -102,10 +102,7 @@ func TestReleaseEditorTestPlayLaunchEntryWinAndAcknowledgement(t *testing.T) {
 	if err := f.SetMods(res.Rules, res.Set, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.SetModCompanions(res.Companions); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.SetModMissions(res.Missions); err != nil {
+	if _, err := f.SetModData(res.Data); err != nil {
 		t.Fatal(err)
 	}
 	a := f.App("editor test play lifecycle")

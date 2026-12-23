@@ -47,7 +47,7 @@ func TestParseCompanionsReadsAJoinCondition(t *testing.T) {
 
 func TestParseCompanionsRefusalsNameFileAndLine(t *testing.T) {
 	cases := []struct{ name, src, want string }{
-		{"outside a table", "key = \"a\"\n", "data/companions.toml:1: key is outside a [[join]] table"},
+		{"outside a table", "key = \"a\"\n", "data/companions.toml:1: key is outside a table (this file holds [[join]])"},
 		{"unknown table", "[[perk]]\n", `data/companions.toml:1: unknown table "perk"`},
 		{"single table", "[join]\n", `data/companions.toml:1: unknown table "join"`},
 		{"unknown key", strings.Replace(goodJoin, "talk      = 22", "talk      = 22\nwhen = 1", 1), `data/companions.toml:8: unknown key "when"`},

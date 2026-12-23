@@ -216,7 +216,7 @@ func cutsceneMember(name string) (string, error) {
 		return "", fmt.Errorf("video: invalid member name")
 	}
 	for _, part := range strings.Split(name, "/") {
-		if part == "" || part == "." || part == ".." {
+		if !namefold.Component(part) {
 			return "", fmt.Errorf("video: invalid member path")
 		}
 	}

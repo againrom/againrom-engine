@@ -212,23 +212,17 @@ func (d Dialogue) Pages() ([]DialogueNode, error) {
 // ParseDialogue reads the dialogue file named file. A refusal names the file
 // and the line.
 func ParseDialogue(file string, data []byte) (Dialogue, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[node]]", "[[reply]]")
 	if err != nil {
-		return Dialogue{}, fileError(file, err)
+		return Dialogue{}, err
 	}
 	bad := func(line int, id, format string, args ...any) error {
 		return badAt(file, line, id, format, args...)
 	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return Dialogue{}, bad(p.line, "dlg.isoutsideanode", "%s is outside a [[node]] table", p.key)
-	}
 	d := Dialogue{File: file}
-	for _, t := range tables[1:] {
-		switch {
-		case !t.array || t.name != "node" && t.name != "reply":
-			return Dialogue{}, bad(t.line, "dlg.unknowntablethisfile", "unknown table %q (this file holds [[node]] and [[reply]])", t.name)
-		case t.name == "node":
+	for _, t := range tables {
+		switch t.name {
+		case "node":
 			if len(d.Nodes) >= MaxDialogueNodes {
 				return Dialogue{}, bad(t.line, "dlg.morethannodes", "more than %d nodes", MaxDialogueNodes)
 			}

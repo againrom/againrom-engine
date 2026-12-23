@@ -58,6 +58,12 @@ func ArchiveEqual(a, b string) bool {
 	return true
 }
 
+// Component reports whether name is one name of a path: not empty, not "."
+// or "..", and holding no path separator.
+func Component(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, `/\`)
+}
+
 // ModTreeRune folds r as a Windows folder does for every letter a RES name can
 // hold: ASCII A-Z and the Cyrillic capitals of CP866 (А-Я, Ё, Є, Ї, Ў).
 func ModTreeRune(r rune) rune {

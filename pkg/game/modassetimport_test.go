@@ -211,7 +211,7 @@ func TestImportRefusesWhatTheKindsLoaderRefuses(t *testing.T) {
 			wide := assetPNG(t, maxModIconSide+1, 4, color.RGBA{A: 255})
 			small := assetPNG(t, 4, 4, color.RGBA{A: 255})
 			_, itemWords := modIconSprite(wide)
-			_, faceWords := decodeSpeakerPicture(small)
+			faceWords := speakerPictureRule().takes(small)
 			_, sheetWords := decodeModPicture([]byte("text"), plainPictureRule)
 			_, townWords := town.Parse([]byte("{"))
 			_, artWords := decodeModPicture([]byte("text"), bmpPictureRule)
@@ -258,7 +258,7 @@ func TestSpeakerFaceIsTheImport(t *testing.T) {
 			steps := len(s.undoWorkspace)
 			draft := workspaceBytes(s.workspace)
 			small, data := assetFile(t, "small.png", assetPNG(t, 4, 4, color.RGBA{A: 255}))
-			_, want := decodeSpeakerPicture(data)
+			want := speakerPictureRule().takes(data)
 			want = s.inspector.inLanguage(want)
 			if _, err := s.AddSpeaker(speakerLady, "Lady", small); err == nil || err.Error() != want.Error() {
 				t.Fatalf("the small face answered %v, want %v", err, want)

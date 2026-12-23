@@ -1245,7 +1245,7 @@ func dollSlot(field string) int {
 // dollLayerPreview is the doll layer picture b at half its side, the small
 // look the items page shows.
 func dollLayerPreview(b []byte) (image.Image, error) {
-	pic, err := decodeDollPreview(b)
+	pic, err := modPictureRGBA(b, dollPictureRule())
 	if err != nil {
 		return nil, err
 	}

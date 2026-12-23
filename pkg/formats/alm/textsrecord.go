@@ -19,6 +19,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"againrom/pkg/namefold"
 )
 
 // The texts record's numbers.
@@ -46,7 +48,7 @@ func checkTextsName(name string) error {
 		return textsRefusal("page name %q is not a page path", name)
 	}
 	parts := strings.Split(name, "/")
-	if len(parts) > 2 || slices.ContainsFunc(parts, func(p string) bool { return p == "" || p == "." || p == ".." }) {
+	if len(parts) > 2 || slices.ContainsFunc(parts, func(p string) bool { return !namefold.Component(p) }) {
 		return textsRefusal("page name %q is not a page path", name)
 	}
 	return nil

@@ -19,7 +19,7 @@ import (
 const HeroPictureAddress = mainPrefix + "text/heropicture.txt"
 
 // ModBodyChoiceAddress is where a front end running mods serves what the mods
-// choose about bodies, on its own forked filesystem (SetModBodies). No install
+// choose about bodies, on its own forked filesystem (setModBodies). No install
 // holds it, so an install without mods reads the shipped list alone.
 const ModBodyChoiceAddress = "againrom/mod-bodies.txt"
 

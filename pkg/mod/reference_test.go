@@ -158,7 +158,7 @@ func TestReferencePath(t *testing.T) {
 		{ItemSprite, "assets/items/a.png", "assets/items/a.png", ""},
 		{ItemSprite, "a.PNG", "a.PNG", ""},
 		{ItemSprite, "./a.png", "", "not a clean path"},
-		{ItemSprite, "a/../../b.png", "", "not a clean path"},
+		{ItemSprite, "a/../../b.png", "", "is not a path inside"},
 		{ItemSprite, "a.bmp", "", "is not a .png file"},
 		{BodySheetPicture, "a/b.png", "a/b.png", ""},
 		{BodySheetPicture, ".a/b.png", "", "starting with a dot"},

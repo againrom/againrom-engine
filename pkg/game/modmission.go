@@ -268,27 +268,6 @@ func (g *guestMission) clone() *guestMission {
 	return &c
 }
 
-// SetModMissions records the missions the mods declare and serves each one's
-// map and texts under its own mission number on this front end's filesystem:
-// a guest mission under a number of its own, a replacing mission over the
-// install's campaign mission. A declaration the campaign, the install or the
-// character catalog does not bear out, or whose map the map editor's rule
-// table reports an error for, is refused with the mod, the file and the line
-// (DIV-3256). The warnings of the same rules refuse nothing and come back as
-// lines naming the same mod, file and line. It runs once, after SetMods and
-// the other mod tables and before any game is opened.
-func (f *FrontEnd) SetModMissions(d mod.MissionData) (warnings []string, err error) {
-	answers, err := f.setModMissions(d, nil)
-	if err != nil {
-		return nil, err
-	}
-	mapWarnings, err := f.modMapWarnings(answers.merged)
-	if err != nil {
-		return nil, err
-	}
-	return append(append(answers.listing, mapWarnings...), answers.companions...).Lines(), nil
-}
-
 // missionSet is the missions step's answers: the overrides, the warnings of
 // the rows the listing did not list, the companions' warnings and the merged
 // rows the map rules run over afterwards.
@@ -298,13 +277,17 @@ type missionSet struct {
 	merged              mod.MissionData
 }
 
-// setModMissions is SetModMissions answering the missions a later mod
-// replaced. The file form's maps are admitted first by the counterpart test
-// campaignMap, a file without a counterpart coming back as a warning; then
-// the records merge through mod.MergeMissions. handed are the mission
-// numbers the mods' town rows hand out, which reach an added mission. The
-// map rules themselves run later (modMapWarnings), once the structures are
-// applied: they read the mod's own structure rows.
+// setModMissions records the missions the mods declare and serves each one's
+// map and texts under its own mission number on this front end's filesystem:
+// a guest mission under a number of its own, a replacing mission over the
+// install's campaign mission. A declaration the campaign, the install or the
+// character catalog does not bear out is refused. The file form's maps are
+// admitted first by the counterpart test campaignMap, a file without a
+// counterpart coming back as a warning; then the records merge through
+// mod.MergeMissions. handed are the mission numbers the mods' town rows hand
+// out, which reach an added mission. The map rules (DIV-3256) run later
+// (modMapWarnings), once the structures are applied: they read the mod's own
+// structure rows.
 func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missionSet, error) {
 	if declared.Empty() {
 		return missionSet{}, nil

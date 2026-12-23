@@ -188,7 +188,7 @@ func TestSetModCharactersWithNothingLeavesTheTableAlone(t *testing.T) {
 	if err := f.SetModCharacters(mod.CharacterData{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, edited := f.Table.Humans.(*data.EditedRows); edited || len(f.Table.Mods.Characters) != 0 {
+	if _, edited := f.Table.Humans.(*data.RowOverlay); edited || len(f.Table.Mods.Characters) != 0 {
 		t.Fatal("an empty edit changed the table")
 	}
 }

@@ -43,12 +43,10 @@ func (e *NameError) Error() string { return fmt.Sprintf("%s: %s", e.Path, e.Reas
 // is longer than MaxNameBytes bytes once encoded, is refused.
 func EncodeName(name string) ([]byte, error) {
 	switch {
-	case name == "" || name == "." || name == "..":
-		return nil, fmt.Errorf("%q is not a name a node can carry", name)
+	case !namefold.Component(name):
+		return nil, fmt.Errorf("%q is not a name a node can carry: one name, not empty, no path separator", name)
 	case !utf8.ValidString(name):
 		return nil, fmt.Errorf("the name is not UTF-8 text")
-	case strings.ContainsAny(name, `/\`):
-		return nil, fmt.Errorf("a name holds no path separator")
 	}
 	out := make([]byte, 0, len(name))
 	for _, r := range name {

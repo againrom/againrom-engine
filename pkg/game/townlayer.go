@@ -1,11 +1,9 @@
 package game
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"image"
-	"image/png"
 	"io/fs"
 	"maps"
 	"slices"
@@ -162,7 +160,7 @@ func layerTownBook(base *townBook, d mod.TownData, c Campaign, bounds func() (im
 			}
 		}
 		if r.PictureFile != nil {
-			img, err := png.Decode(bytes.NewReader(r.PictureFile.Data))
+			img, err := decodeModPicture(r.PictureFile.Data, plainPictureRule)
 			if err != nil {
 				return nil, nil, r.Source.Errorf("picture %s: %v", r.PictureFile.Path, err)
 			}

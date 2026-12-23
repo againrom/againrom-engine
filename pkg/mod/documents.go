@@ -2,7 +2,6 @@ package mod
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 
 	"againrom/pkg/locale"
@@ -101,26 +100,6 @@ func readDocuments(r DataReader, d *Data, rel string, src []byte) error {
 	return nil
 }
 
-// draftDocuments puts the draft of the documents file, with the drafted
-// pictures it names, over the registers r.Mod declares; none when absent.
-func draftDocuments(r DataReader, d *Data, view DraftView, text func() (textLookup, error)) error {
-	src, _ := view.Draft(DocumentsFile)
-	d.Documents.Registers = slices.DeleteFunc(d.Documents.Registers, func(g DocumentRegister) bool { return g.Mod == r.Mod })
-	if src == nil {
-		return nil
-	}
-	look, err := text()
-	if err != nil {
-		return err
-	}
-	docs, err := parseDocumentsIn(r.Mod, r.Dir, DocumentsFile, src, look, r.Lang, view.Draft)
-	if err != nil {
-		return err
-	}
-	d.Documents.Registers = append(d.Documents.Registers, docs.Registers...)
-	return nil
-}
-
 // writeDocuments is the documents kind's writer: source made to hold the
 // registers of d and their entries, each table kept where it stands with its
 // lines but for the keys it changes. A row the source does not hold is
@@ -184,16 +163,12 @@ func ParseDocuments(id, dir, file string, data []byte, text func(string) (string
 // parseDocumentsIn is ParseDocuments taking a picture pending holds from
 // there and not from the mod, for a file the editor has not written yet.
 func parseDocumentsIn(id, dir, file string, data []byte, text func(string) (string, bool), lang string, pending func(rel string) ([]byte, bool)) (DocumentData, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[register]]", "[[entry]]")
 	if err != nil {
-		return DocumentData{}, fileError(file, err)
+		return DocumentData{}, err
 	}
 	bad := func(line int, id, format string, args ...any) error {
 		return badAt(file, line, id, format, args...)
-	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return DocumentData{}, bad(p.line, "doc.isoutsidearegister", "%s is outside a [[register]] or [[entry]] table", p.key)
 	}
 	shown := func(line int, key string) (string, error) {
 		if text == nil {
@@ -224,10 +199,7 @@ func parseDocumentsIn(id, dir, file string, data []byte, text func(string) (stri
 	}
 	var out DocumentData
 	at := map[int32]int{}
-	for _, t := range tables[1:] {
-		if !t.array || t.name != "register" && t.name != "entry" {
-			return DocumentData{}, bad(t.line, "doc.unknowntablethisfile", "unknown table %q (this file holds [[register]] and [[entry]])", t.name)
-		}
+	for _, t := range tables {
 		ints := map[string]int64{}
 		strs := map[string]string{}
 		lines := map[string]int{}

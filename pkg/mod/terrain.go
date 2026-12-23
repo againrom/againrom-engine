@@ -90,22 +90,15 @@ func readTerrain(r DataReader, d *Data, rel string, src []byte) error {
 // an optional secondary, water and water_strips, and an optional minimap
 // colour "#rrggbb". Each refusal names the file and the line.
 func ParseTerrain(id, file string, data []byte) (TerrainData, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[group]]")
 	if err != nil {
-		return TerrainData{}, fileError(file, err)
+		return TerrainData{}, err
 	}
 	bad := func(line int, id, format string, args ...any) error {
 		return badAt(file, line, id, format, args...)
 	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return TerrainData{}, bad(p.line, "ter.outside", "%s is outside a [[group]] table", p.key)
-	}
 	var out TerrainData
-	for _, t := range tables[1:] {
-		if t.name != "group" || !t.array {
-			return TerrainData{}, bad(t.line, "ter.table", "unknown table %q (this file holds [[group]])", t.name)
-		}
+	for _, t := range tables {
 		g := TerrainGroup{Mod: id, File: file, Line: t.line}
 		have := map[string]bool{}
 		for _, p := range t.pairs {

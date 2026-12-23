@@ -270,7 +270,7 @@ func (s *mapInspectionEdits) spellsPageIcon(project *editorModDocument, p mod.Sp
 	if err != nil {
 		return nil
 	}
-	icon, _ := decodeSpellIcon(b)
+	icon, _ := modPictureRGBA(b, spellIconRule())
 	return icon
 }
 

@@ -63,23 +63,16 @@ func (d SpeakerData) Empty() bool { return len(d.Speakers) == 0 }
 // with the keys id, name, picture, map, unit, figure and off. A refusal names the file
 // and the line.
 func ParseSpeakers(id, file string, data []byte) (SpeakerData, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[speaker]]")
 	if err != nil {
-		return SpeakerData{}, fileError(file, err)
+		return SpeakerData{}, err
 	}
 	bad := func(line int, id, format string, args ...any) error {
 		return badAt(file, line, id, format, args...)
 	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return SpeakerData{}, bad(p.line, "spk.outside", "%s is outside a [[speaker]] table", p.key)
-	}
 	var out SpeakerData
 	seen := map[int32]bool{}
-	for _, t := range tables[1:] {
-		if t.name != "speaker" || !t.array {
-			return SpeakerData{}, bad(t.line, "spk.table", "unknown table %q (this file holds [[speaker]])", t.name)
-		}
+	for _, t := range tables {
 		s := Speaker{Mod: id, File: file, Line: t.line}
 		hasID, hasMap, hasUnit := false, false, false
 		for _, p := range t.pairs {

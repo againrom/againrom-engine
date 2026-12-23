@@ -12,7 +12,7 @@ func BaseID(info InstallInfo) string { return info.BaseID() }
 // SetMods applies the rules the mods set and records the mod set. Games the
 // front end opens afterwards run under those rules, and a save written under a
 // non-empty set carries it. It is called once, before any game is opened, and
-// leaves the items a SetModItems call already added in place.
+// leaves the items a setModItems call already added in place.
 func (f *FrontEnd) SetMods(r sim.Rules, set mod.Set, acceptUnmarked bool) error {
 	if f == nil || f.Table == nil {
 		return errModFrontEnd

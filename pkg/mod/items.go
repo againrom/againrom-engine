@@ -526,20 +526,13 @@ func ParseItems(id, file string, data []byte, text func(key string) (string, boo
 }
 
 func parseItems(id, dir, file string, data []byte, text func(string) (string, bool), lang string) (ItemData, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[item]]", "[[change]]", "[[material]]", "[[weapon]]", "[[treasure]]")
 	if err != nil {
-		return ItemData{}, fileError(file, err)
-	}
-	bad := func(line int, id, format string, args ...any) error {
-		return badAt(file, line, id, format, args...)
-	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return ItemData{}, bad(p.line, "outside", "%s is outside a table (this file holds %s)", p.key, "[[item]], [[change]], [[material]], [[weapon]], [[treasure]]")
+		return ItemData{}, err
 	}
 	var out ItemData
 	keys := map[string]int{}
-	for _, t := range tables[1:] {
+	for _, t := range tables {
 		if t.array && t.name == "change" {
 			c, err := itemChangeFrom(id, file, t)
 			if err != nil {
@@ -548,10 +541,7 @@ func parseItems(id, dir, file string, data []byte, text func(string) (string, bo
 			out.Changes = append(out.Changes, c)
 			continue
 		}
-		kind, ok := itemKindOf(t.name)
-		if !t.array || !ok {
-			return ItemData{}, bad(t.line, "unknowntable", "unknown table %q (this file holds %s)", t.name, "[[item]], [[change]], [[material]], [[weapon]], [[treasure]]")
-		}
+		kind, _ := itemKindOf(t.name)
 		row := itemKinds[kind].blank
 		row.Mod, row.Dir, row.File, row.Line, row.Kind = id, dir, file, t.line, kind
 		r, err := itemRowFrom(row, t, keys, text, lang)

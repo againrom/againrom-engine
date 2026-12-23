@@ -130,22 +130,12 @@ func (d CharacterData) Empty() bool { return len(d.Rows) == 0 }
 // key to its string in the game's language; lang names that language in a
 // refusal. A refusal names the file and the line.
 func ParseCharacters(id, file string, data []byte, text func(key string) (string, bool), lang string) (CharacterData, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[character]]")
 	if err != nil {
-		return CharacterData{}, fileError(file, err)
-	}
-	bad := func(line int, id, format string, args ...any) error {
-		return badAt(file, line, id, format, args...)
-	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return CharacterData{}, bad(p.line, "chr.isoutsideacharacter", "%s is outside a [[character]] table", p.key)
+		return CharacterData{}, err
 	}
 	var out CharacterData
-	for _, t := range tables[1:] {
-		if t.name != "character" || !t.array {
-			return CharacterData{}, bad(t.line, "chr.unknowntablethisfile", "unknown table %q (this file holds [[character]])", t.name)
-		}
+	for _, t := range tables {
 		row, err := characterRowFrom(id, file, t, text, lang)
 		if err != nil {
 			return CharacterData{}, err

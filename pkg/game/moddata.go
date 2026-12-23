@@ -26,37 +26,41 @@ type ModDataReport struct {
 // modDataApply applies one declared kind of the mods' data to the front end.
 type modDataApply func(f *FrontEnd, d mod.Data, r *ModDataReport) error
 
+// layeredStep is the apply step of a kind whose set answers the fields a later
+// mod sets over an earlier one, which the report lists, refused or not.
+func layeredStep(set func(f *FrontEnd, d mod.Data) ([]mod.Override, error)) modDataApply {
+	return func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
+		overrides, err := set(f, d)
+		r.override(overrides)
+		return err
+	}
+}
+
+// classStep is the apply step of a kind of class rows.
+func classStep[R, C any](kind modClassKind[R, C]) modDataApply {
+	return layeredStep(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return setModClasses(f, d, kind) })
+}
+
+// noStep is the step of a kind that reaches no front end table of its own.
+func noStep(*FrontEnd, mod.Data, *ModDataReport) error { return nil }
+
 // modDataAppliers apply each kind of mod.DataKinds, by its name. Screens and
 // settings reach no front end table: the window takes the screens
 // (ui.App.SetModScreens) and the mods' run takes the settings.
 var modDataAppliers = map[string]modDataApply{
-	"items": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
+	"items": layeredStep(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) {
 		if f.Table != nil {
 			f.Table.Mods.Documents = d.Documents
 		}
-		overrides, err := f.setModItems(d.Items)
-		r.override(overrides)
-		return err
-	},
-	"characters": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
-		overrides, err := f.setModCharacters(d.Characters)
-		r.override(overrides)
-		return err
-	},
-	"screens": func(*FrontEnd, mod.Data, *ModDataReport) error { return nil },
-	"companions": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
-		overrides, err := f.setModCompanions(d.Companions)
-		r.override(overrides)
-		return err
-	},
-	"spells": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
-		overrides, err := f.setModSpells(d.Spells)
-		r.override(overrides)
-		return err
-	},
+		return f.setModItems(d.Items)
+	}),
+	"characters": layeredStep(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return f.setModCharacters(d.Characters) }),
+	"screens":    noStep,
+	"companions": layeredStep(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return f.setModCompanions(d.Companions) }),
+	"spells":     layeredStep(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return f.setModSpells(d.Spells) }),
 	// The body sheets and the weapon bodies apply together: a weapon body
 	// may name a sheet a mod supplies.
-	"body sheets": func(*FrontEnd, mod.Data, *ModDataReport) error { return nil },
+	"body sheets": noStep,
 	"weapon bodies": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
 		overrides, warnings, err := f.setModBodies(d.Bodies)
 		r.override(overrides)
@@ -71,7 +75,7 @@ var modDataAppliers = map[string]modDataApply{
 	},
 	// The registers' folders are items: the items above seat the registers
 	// on the table and build the folders.
-	"documents": func(*FrontEnd, mod.Data, *ModDataReport) error { return nil },
+	"documents": noStep,
 	"missions": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
 		answers, err := f.setModMissions(d.Missions, d.Towns.HandedOut())
 		r.override(answers.overrides)
@@ -87,36 +91,23 @@ var modDataAppliers = map[string]modDataApply{
 		r.Overrides = append(r.Overrides, overrides...)
 		return err
 	},
-	"speakers": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
+	"speakers": layeredStep(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) {
 		overrides, err := f.setModSpeakers(d.Speakers)
-		r.override(overrides)
 		if err != nil {
-			return err
+			return overrides, err
 		}
 		var catalog *data.NPCCatalog
 		if f.Table != nil {
 			catalog = f.Table.NPCCatalog
 		}
-		return checkRowSpeakers(d.Towns, catalog)
-	},
-	"structures": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
-		overrides, err := setModClasses(f, d, structureClassKind)
-		r.override(overrides)
-		return err
-	},
-	"dolls": func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModDolls(d.Dolls) },
-	"objects": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
-		overrides, err := setModClasses(f, d, objectClassKind)
-		r.override(overrides)
-		return err
-	},
-	"creatures": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
-		overrides, err := setModClasses(f, d, creatureClassKind)
-		r.override(overrides)
-		return err
-	},
-	"terrain":  func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModTerrain(d.Terrain) },
-	"settings": func(*FrontEnd, mod.Data, *ModDataReport) error { return nil },
+		return overrides, checkRowSpeakers(d.Towns, catalog)
+	}),
+	"structures": classStep(structureClassKind),
+	"dolls":      func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModDolls(d.Dolls) },
+	"objects":    classStep(objectClassKind),
+	"creatures":  classStep(creatureClassKind),
+	"terrain":    func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModTerrain(d.Terrain) },
+	"settings":   noStep,
 }
 
 func (r *ModDataReport) override(list []mod.Override) {

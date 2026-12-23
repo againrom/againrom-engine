@@ -633,26 +633,18 @@ func scaleNames(s data.ScaleTable, n int) string {
 	return strings.Join(names, ", ")
 }
 
-// SetModItems builds the item tables the mods declare. The mods' item records
+// setModItems builds the item tables the mods declare. The mods' item records
 // merge through mod.Merge over layer 0, the shipped armour, shield and weapon
 // rows with their material masks; each merged row a mod named is then
 // written. It runs once, after SetMods and before any game is opened.
-//
 // A changed shipped row is an overlay row with its numbers and, when a mask
 // bit changed, its masks. Each added item and each added weapon row takes the
 // lowest free row of its table, in load order. Names go into the item-name
 // table, pictures into the file system the game reads pictures from, and the
 // save writer and the shop learn the added codes through the table's mod
-// context. A refusal names the mod, the file and the line.
-func (f *FrontEnd) SetModItems(items mod.ItemData) error {
-	_, err := f.setModItems(items)
-	return err
-}
-
-// setModItems is SetModItems answering the fields a later mod set over an
-// earlier one. Each document register the table's mods declare adds its
-// folder: a treasure row of price 0 named by the register, with the
-// register's icon or the stock documents icon.
+// context. Each document register the table's mods declare adds its folder: a
+// treasure row of price 0 named by the register, with the register's icon or
+// the stock documents icon.
 func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 	var docs mod.DocumentData
 	if f.Table != nil {

@@ -15,11 +15,6 @@ import (
 	"againrom/pkg/render/terrain"
 )
 
-func (f *FrontEnd) SetModSpells(d mod.SpellData) error {
-	_, err := f.setModSpells(d)
-	return err
-}
-
 // setModSpells refuses a row the table cannot take, then keeps the rows
 // merged one per spell over the table's names.
 func (f *FrontEnd) setModSpells(d mod.SpellData) ([]mod.Override, error) {
@@ -79,7 +74,7 @@ func (f *FrontEnd) setModSpellPictures(d mod.SpellData) error {
 			b, err := modSpellPicture(ref, p.Picture, d.Pictures)
 			if err == nil && p.Field == "icon" {
 				var icon *image.RGBA
-				if icon, err = decodeSpellIcon(b); err == nil {
+				if icon, err = modPictureRGBA(b, spellIconRule()); err == nil {
 					if f.Table.Mods.SpellIcons == nil {
 						f.Table.Mods.SpellIcons = map[uint16]*image.RGBA{}
 					}
@@ -151,11 +146,6 @@ func modSpellPicture(ref mod.Reference, p mod.SpellPicture, pictures map[string]
 	}
 	b, _, err := ref.ReadIn(p.Dir, clean)
 	return b, err
-}
-
-// decodeSpellIcon is the book icon a mod's PNG gives: exactly one book cell.
-func decodeSpellIcon(b []byte) (*image.RGBA, error) {
-	return modPictureRGBA(b, spellIconRule())
 }
 
 // spellSheetRow is the projectile row of picture id a mod's sheet b at rel

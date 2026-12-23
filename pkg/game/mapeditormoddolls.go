@@ -76,7 +76,7 @@ func (s *mapInspectionEdits) dollsFields(held pageView) ([]ui.InspectionField, e
 		file.Pick = []string{"png"}
 		file.Meaning = x.word("editor.dolls.picture.help")
 		out = append(out, figure, face, x.dataLine(key+"file", r.Picture, fmt.Sprintf(x.word("editor.dolls.picture.is"), r.Picture)), file)
-		if pic, err := decodeDollPreview(r.PictureBytes); err == nil {
+		if pic, err := modPictureRGBA(r.PictureBytes, dollPictureRule()); err == nil {
 			out = append(out, ui.InspectionField{Key: key + "look", ReadOnly: true, Picture: pic})
 		}
 		out = append(out, ui.InspectionField{Key: key + "remove", Label: x.word("editor.dolls.remove"), Meaning: x.word("editor.dolls.remove.help"), Action: true, Column: 1})

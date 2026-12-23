@@ -79,23 +79,16 @@ func validGlobalName(s string) bool {
 // the keys id, name, initial and a note per language code. A refusal names
 // the file and the line.
 func ParseGlobals(id, file string, data []byte) (GlobalData, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[global]]")
 	if err != nil {
-		return GlobalData{}, fileError(file, err)
+		return GlobalData{}, err
 	}
 	bad := func(line int, id, format string, args ...any) error {
 		return badAt(file, line, id, format, args...)
 	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return GlobalData{}, bad(p.line, "glob.isoutsideaglobal", "%s is outside a [[global]] table", p.key)
-	}
 	var out GlobalData
 	ids, names := map[int32]bool{}, map[string]bool{}
-	for _, t := range tables[1:] {
-		if t.name != "global" || !t.array {
-			return GlobalData{}, bad(t.line, "glob.unknowntablethisfile", "unknown table %q (this file holds [[global]])", t.name)
-		}
+	for _, t := range tables {
 		if len(out.Globals) == MaxGlobals {
 			return GlobalData{}, bad(t.line, "glob.amoddeclaresat", "a mod declares at most %d globals", MaxGlobals)
 		}

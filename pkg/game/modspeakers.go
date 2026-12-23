@@ -24,12 +24,6 @@ import (
 // cuts nothing.
 func speakerPictureSize() image.Point { return ui.NoticeFaceWindow(0, 0).Size() }
 
-// decodeSpeakerPicture is the face a mod's PNG gives, refused unless it is a
-// PNG of the pane's size.
-func decodeSpeakerPicture(b []byte) (*image.RGBA, error) {
-	return modPictureRGBA(b, speakerPictureRule())
-}
-
 // speakerLayer turns merged mod records into the catalog's layer, each name in
 // the install's own byte alphabet. A record bound to a unit carries the unit
 // and, by choice, a picture. A refusal names the mod, the file and the line.
@@ -42,7 +36,7 @@ func speakerLayer(records []mod.Speaker, selector int) ([]data.NPCLayerRecord, e
 			face.Unit = entry.BoundUnit()
 		}
 		if len(r.PictureBytes) != 0 || !r.Bound {
-			pic, err := decodeSpeakerPicture(r.PictureBytes)
+			pic, err := modPictureRGBA(r.PictureBytes, speakerPictureRule())
 			if err != nil {
 				return nil, r.Errorf("picture", "%v", err)
 			}

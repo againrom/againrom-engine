@@ -153,22 +153,15 @@ func (d BodyData) Empty() bool { return len(d.Weapons) == 0 && len(d.Bodies) == 
 // ParseWeaponBodies reads the weapon bodies file (WeaponBodiesFiles) of the mod id: [[weapon]]
 // tables with weapon and/or row, and body. A refusal names the file and line.
 func ParseWeaponBodies(id, file string, data []byte) ([]WeaponBody, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[weapon]]")
 	if err != nil {
-		return nil, fileError(file, err)
+		return nil, err
 	}
 	bad := func(line int, id, format string, args ...any) error {
 		return badAt(file, line, id, format, args...)
 	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return nil, bad(p.line, "bod.isoutsideaweapon", "%s is outside a [[weapon]] table", p.key)
-	}
 	var out []WeaponBody
-	for _, t := range tables[1:] {
-		if t.name != "weapon" || !t.array {
-			return nil, bad(t.line, "bod.unknowntablethisfile", "unknown table %q (this file holds [[weapon]])", t.name)
-		}
+	for _, t := range tables {
 		w := WeaponBody{Mod: id, File: file, Line: t.line}
 		for _, p := range t.pairs {
 			var err error
@@ -217,23 +210,16 @@ func ParseWeaponBodies(id, file string, data []byte) ([]WeaponBody, error) {
 // the file and line. Whether the sheets exist and cover every frame is
 // decided where the pictures are read.
 func ParseBodies(id, file string, data []byte) ([]BodySheet, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[body]]")
 	if err != nil {
-		return nil, fileError(file, err)
+		return nil, err
 	}
 	bad := func(line int, id, format string, args ...any) error {
 		return badAt(file, line, id, format, args...)
 	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return nil, bad(p.line, "bod.isoutsideabody", "%s is outside a [[body]] table", p.key)
-	}
 	var out []BodySheet
 	names := map[string]int{}
-	for _, t := range tables[1:] {
-		if t.name != "body" || !t.array {
-			return nil, bad(t.line, "bod.unknowntablethisfile2", "unknown table %q (this file holds [[body]])", t.name)
-		}
+	for _, t := range tables {
 		b := BodySheet{Mod: id, File: file, Line: t.line}
 		have := map[string]int{}
 		for _, p := range t.pairs {

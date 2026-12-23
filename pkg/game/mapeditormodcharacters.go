@@ -90,7 +90,7 @@ func (s *mapInspectionEdits) addModDolls(f *ui.InspectionField, dir data.FigureD
 			continue
 		}
 		f.Choices = append(f.Choices, s.inspector.textChoice(face, strconv.Itoa(int(d.Face))))
-		if pic, err := decodeDollPreview(d.PictureBytes); err == nil {
+		if pic, err := modPictureRGBA(d.PictureBytes, dollPictureRule()); err == nil {
 			f.Icons[face] = pic
 		}
 	}

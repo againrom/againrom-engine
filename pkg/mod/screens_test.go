@@ -84,7 +84,7 @@ func TestParseScreensRefusalsNameFileAndLine(t *testing.T) {
 		{"bad key", strings.Replace(base("text = [\"p.one\"]\n"), `key = "a"`, `key = "A b"`, 1), 2, `key "A b" must be`},
 		{"empty list", base("text = []\n"), 7, "text is empty"},
 		{"row not a pair", strings.Replace(base("rows = [[\"l.one\"]]\n"), `"info"`, `"table"`, 1), 7, "rows entry 1 must be a pair"},
-		{"top level pair", "x = 1\n", 1, "x is outside a [[screen]] table"},
+		{"top level pair", "x = 1\n", 1, "x is outside a table (this file holds [[screen]], [[action]])"},
 		{"unknown table", "[other]\nx = 1\n", 1, `unknown table "other"`},
 		{"long menu label", strings.Replace(base("text = [\"p.one\"]\n"), `m.about`, `m.long`, 1), 5, "has 29 characters; a menu entry has 1 to 28"},
 	}

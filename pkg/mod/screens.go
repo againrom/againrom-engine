@@ -136,23 +136,16 @@ func (d ScreenData) CheckSlots() error {
 // to its string in the game's language and reports whether the key exists; lang
 // names that language in a refusal. A refusal names the file and the line.
 func ParseScreens(id, file string, data []byte, text func(key string) (string, bool), lang string) (ScreenData, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	tables, err := rowTables(file, data, "[[screen]]", "[[action]]")
 	if err != nil {
-		return ScreenData{}, fileError(file, err)
+		return ScreenData{}, err
 	}
 	bad := func(line int, id, format string, args ...any) error {
 		return badAt(file, line, id, format, args...)
 	}
-	if len(tables[0].pairs) != 0 {
-		p := tables[0].pairs[0]
-		return ScreenData{}, bad(p.line, "scr.outside", "%s is outside a [[screen]] table", p.key)
-	}
 	var out ScreenData
 	keys := map[string]int{}
-	for _, t := range tables[1:] {
-		if !t.array || t.name != "screen" && t.name != "action" {
-			return ScreenData{}, bad(t.line, "scr.table", "unknown table %q (this file holds [[screen]] and [[action]])", t.name)
-		}
+	for _, t := range tables {
 		var s Screen
 		var err error
 		if t.name == "action" {

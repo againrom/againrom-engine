@@ -15,28 +15,18 @@ import (
 	"againrom/pkg/render/terrain"
 )
 
-// SetModBodies applies what the mods choose about hero bodies: the body a
-// weapon is drawn with, and the body sheets mods supply. It runs once, after
-// SetMods and before any game is opened. A refusal names the mod, the file and
-// the line.
-//
-// The choice reaches every reader of the body list through this front end's
-// own filesystem (ModBodyChoiceAddress), and every supplied sheet is built
-// into this front end's unit bundle under both body directories, so a hero
-// drawn with it never reads the archive for it. The class key stays the
-// shipped body's (data.HeroAppearance): the mods change pictures only.
-func (f *FrontEnd) SetModBodies(bodies mod.BodyData) error {
-	_, _, err := f.setModBodies(bodies)
-	return err
-}
-
 // errModFrontEnd is the one refusal of a mod set on a front end without the
 // definition table, weapon table, archives or unit bundle the mods are applied
 // to and checked against; the editor words it through its window words.
 var errModFrontEnd = mod.Refuse("editor.mod.err.bodyinstall", errors.New("the front end has no definition table, weapon table, archives or unit bundle to carry the mods"))
 
-// setModBodies is SetModBodies answering the fields a later mod set over an
-// earlier one.
+// setModBodies applies what the mods choose about hero bodies: the body a
+// weapon is drawn with, and the body sheets mods supply. The choice reaches
+// every reader of the body list through this front end's own filesystem
+// (ModBodyChoiceAddress), and every supplied sheet is built into this front
+// end's unit bundle under both body directories, so a hero drawn with it
+// never reads the archive for it. The class key stays the shipped body's
+// (data.HeroAppearance): the mods change pictures only.
 func (f *FrontEnd) setModBodies(bodies mod.BodyData) ([]mod.Override, mod.Warnings, error) {
 	if bodies.Empty() {
 		return nil, nil, nil

@@ -428,7 +428,7 @@ func newPackedTree(a packedArchive) (*packedTree, error) {
 				continue
 			}
 			n := nodes[i]
-			if n.Name == "" || n.Name == "." || n.Name == ".." || strings.ContainsAny(n.Name, `/\`) {
+			if !namefold.Component(n.Name) {
 				return Refuse("editor.mod.why.tree.archivename", fmt.Errorf("the archive holds the name %q, which no mod folder can hold", n.Name), n.Name)
 			}
 			rawPath := path.Join(rawParent, n.Name)

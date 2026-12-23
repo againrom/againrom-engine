@@ -66,7 +66,7 @@ func TestParseItemsRefusalsNameFileAndLine(t *testing.T) {
 		{"wrong type", row("defence = \"high\"\n"), 6, "defence must be an integer"},
 		{"out of range", row("defence = 2000000000\n"), 6, "use 0 to 1000000000"},
 		{"negative", row("price = -1\n"), 6, "use 0 to"},
-		{"bad sprite", row("sprite = \"../x.png\"\n"), 6, "not a clean path"},
+		{"bad sprite", row("sprite = \"../x.png\"\n"), 6, "is not a path inside"},
 		{"sprite extension", row("sprite = \"x.bmp\"\n"), 6, "not a .png file"},
 		{"bad for", row("for = \"all\"\n"), 6, "use any, fighter, mage"},
 		{"duplicate key", row("") + row(""), 6, `"a" is already used at line 1`},

@@ -6,18 +6,10 @@ import (
 	"againrom/pkg/mod"
 )
 
-// SetModCompanions records the join conditions the mods declare, merged by
+// setModCompanions records the join conditions the mods declare, merged by
 // mod.MergeCompanions. Each names a companion the campaign's town grants and
 // a tavern conversation of that town's own list; a condition the campaign
-// does not bear out is refused with the mod, the file and the line. It runs
-// once, after SetMods and before any game is opened.
-func (f *FrontEnd) SetModCompanions(d mod.CompanionData) error {
-	_, err := f.setModCompanions(d)
-	return err
-}
-
-// setModCompanions is SetModCompanions answering the fields a later mod
-// set over an earlier one.
+// does not bear out is refused with the mod, the file and the line.
 func (f *FrontEnd) setModCompanions(d mod.CompanionData) ([]mod.Override, error) {
 	if d.Empty() {
 		return nil, nil

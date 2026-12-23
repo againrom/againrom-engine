@@ -44,7 +44,7 @@ func TestParseWeaponBodiesReadsAMapping(t *testing.T) {
 
 func TestParseWeaponBodiesRefusalsNameFileAndLine(t *testing.T) {
 	cases := []struct{ name, src, want string }{
-		{"outside a table", "body = \"clubman\"\n", "data/wpnbodies.toml:1: body is outside a [[weapon]] table"},
+		{"outside a table", "body = \"clubman\"\n", "data/wpnbodies.toml:1: body is outside a table (this file holds [[weapon]])"},
 		{"unknown table", "[[mace]]\n", `data/wpnbodies.toml:1: unknown table "mace"`},
 		{"unknown key", goodWeaponBody + "shield = 1\n", `data/wpnbodies.toml:6: unknown key "shield" in [[weapon]]`},
 		{"empty weapon", strings.Replace(goodWeaponBody, `"War Hammer"`, `""`, 1), "data/wpnbodies.toml:3: weapon must be the name of a weapon table row"},
@@ -91,11 +91,11 @@ func TestParseBodiesReadsASheet(t *testing.T) {
 
 func TestParseBodiesRefusalsNameFileAndLine(t *testing.T) {
 	cases := []struct{ name, src, want string }{
-		{"outside a table", "name = \"x\"\n", "data/bodies.toml:1: name is outside a [[body]] table"},
+		{"outside a table", "name = \"x\"\n", "data/bodies.toml:1: name is outside a table (this file holds [[body]])"},
 		{"unknown key", goodBody + "colour = 1\n", `data/bodies.toml:13: unknown key "colour" in [[body]]`},
 		{"bad name", strings.Replace(goodBody, `"clubman2h"`, `"2h"`, 1), `data/bodies.toml:2: name "2h" is not a body name`},
 		{"not png", strings.Replace(goodBody, "clubman2h-heroes.png", "clubman2h-heroes.bmp", 1), `data/bodies.toml:3: heroes "bodies/clubman2h-heroes.bmp" is not a .png or .256 file`},
-		{"outside the folder", strings.Replace(goodBody, "bodies/clubman2h-heroes_l.png", "../x.png", 1), `data/bodies.toml:4: heroes_l "../x.png" is not a clean path inside the mod folder`},
+		{"outside the folder", strings.Replace(goodBody, "bodies/clubman2h-heroes_l.png", "../x.png", 1), `data/bodies.toml:4: heroes_l "../x.png" is not a path inside the mod folder`},
 		{"frame shape", strings.Replace(goodBody, "[96, 80]", "[96]", 1), "data/bodies.toml:5: frame must be an array of 2 integers"},
 		{"frame zero", strings.Replace(goodBody, "[96, 80]", "[0, 80]", 1), "data/bodies.toml:5: frame is 0x80"},
 		{"frame large", strings.Replace(goodBody, "[96, 80]", "[96, 900]", 1), "data/bodies.toml:5: frame must hold a width and a height of 0 to 512"},

@@ -38,7 +38,7 @@ var speakersRows = pageRows{kinds: []pageKind{placedKind("speaker", func(d mod.D
 			case len(r.PictureBytes) == 0 && !r.Bound:
 				problem = x.word("editor.speakers.err.nopicture")
 			default:
-				if _, err := decodeSpeakerPicture(r.PictureBytes); err != nil && len(r.PictureBytes) != 0 {
+				if err := speakerPictureRule().takes(r.PictureBytes); err != nil && len(r.PictureBytes) != 0 {
 					problem = x.inLanguage(err).Error()
 				} else if _, err := encodeSaveLabel(r.Name, x.textSelector()); err != nil {
 					problem = fmt.Sprintf(x.word("editor.speaker.err.undrawable"), r.Name)
@@ -78,7 +78,7 @@ func (s *mapInspectionEdits) speakersFields(held pageView) ([]ui.InspectionField
 			file.Pick = []string{"png"}
 			file.Meaning = x.word("editor.speakers.picture.help")
 			out = append(out, name, x.dataLine(key+"file", r.Picture, pic), file)
-			if face, err := decodeSpeakerPicture(r.PictureBytes); err == nil && len(r.PictureBytes) != 0 {
+			if face, err := modPictureRGBA(r.PictureBytes, speakerPictureRule()); err == nil && len(r.PictureBytes) != 0 {
 				out = append(out, ui.InspectionField{Key: key + "look", ReadOnly: true, Picture: face})
 			}
 			if r.Bound {

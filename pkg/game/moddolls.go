@@ -19,7 +19,7 @@ func dollPictureSize() image.Point { return image.Pt(data.PortraitW, data.Portra
 // picture fitted to one 256-colour palette like a body's. Another size is a
 // wrongPictureSize.
 func encodeDollSheet(b []byte) ([]byte, error) {
-	img, err := decodeDollPreview(b)
+	img, err := modPictureRGBA(b, dollPictureRule())
 	if err != nil {
 		return nil, err
 	}
@@ -90,12 +90,6 @@ func (f *FrontEnd) setModDolls(d mod.DollData) error {
 		}
 	}
 	return nil
-}
-
-// decodeDollPreview is the picture a Dolls page shows for a doll's PNG,
-// refused unless it is a PNG of the doll's size.
-func decodeDollPreview(b []byte) (*image.RGBA, error) {
-	return modPictureRGBA(b, dollPictureRule())
 }
 
 // withMissionDoll is fig drawn as doll, the value a change-doll action gave

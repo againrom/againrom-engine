@@ -10,24 +10,17 @@ import (
 	"againrom/pkg/mod"
 )
 
-// SetModCharacters applies the character edits the mods make to the definition
-// rows of the people the game builds, and records the names the panels show.
-// It runs once, after SetMods and before any game is opened.
+// setModCharacters applies the character edits the mods make, in load order,
+// to the definition rows of the people the game builds, records the names the
+// panels show and answers the overrides of the merged catalog a guest party
+// draws from.
 //
 // An edit names definition rows (a row, or every tier of a family) and changes
 // the class and figure columns of those rows, sets the statistics and the
 // weapon and shield cells a unit template gives, takes equipment off their
 // cells, and gives them a display name. Everything that builds a person from a
 // row reads the edited row, so a tavern candidate, a hired squad, a saved party
-// and a mission's placement of the row agree. A refusal names the mod, the file
-// and the line.
-func (f *FrontEnd) SetModCharacters(chars mod.CharacterData) error {
-	_, err := f.setModCharacters(chars)
-	return err
-}
-
-// setModCharacters applies target operations in load order and answers
-// overrides in the merged catalog a guest party draws from.
+// and a mission's placement of the row agree.
 func (f *FrontEnd) setModCharacters(chars mod.CharacterData) ([]mod.Override, error) {
 	if chars.Empty() {
 		return nil, nil
@@ -236,7 +229,7 @@ type templateTarget struct {
 	// changeOnly: the Characters page offers the rows of this kind to change, not to copy.
 	changeOnly bool
 	rows       func(t *mapload.Table) data.Collection
-	install    func(f *FrontEnd, t *mapload.Table, edited *data.EditedRows)
+	install    func(f *FrontEnd, t *mapload.Table, edited data.Collection)
 	minParams  int
 	inCells    bool
 	takes      templateKeys
@@ -247,7 +240,7 @@ type templateTarget struct {
 
 var humanTemplate = templateTarget{
 	rows:      func(t *mapload.Table) data.Collection { return t.Humans },
-	install:   func(f *FrontEnd, t *mapload.Table, e *data.EditedRows) { t.Humans, f.Humans = e, e },
+	install:   func(f *FrontEnd, t *mapload.Table, e data.Collection) { t.Humans, f.Humans = e, e },
 	minParams: data.HumanSlotsRequired,
 	inCells:   true,
 	takes:     keyName | keyKind | keyFace | keyStrip,
@@ -265,7 +258,7 @@ var creatureTemplate = templateTarget{
 	creature:   true,
 	changeOnly: true,
 	rows:       func(t *mapload.Table) data.Collection { return t.Units },
-	install:    func(_ *FrontEnd, t *mapload.Table, e *data.EditedRows) { t.Units = e },
+	install:    func(_ *FrontEnd, t *mapload.Table, e data.Collection) { t.Units = e },
 	refusal:    "%q is a creature row; it takes the unit template keys (body, reaction, mind, spirit, weapon, shield, armour, pack, gold) only",
 	seed: func(r *mod.CharacterRow, name string, params []int32) error {
 		def, err := data.NewUnitDef(name, params)
