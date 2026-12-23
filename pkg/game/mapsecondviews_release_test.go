@@ -1,8 +1,7 @@
-//go:build release
-
 package game
 
 import (
+	"image"
 	"strings"
 	"testing"
 
@@ -13,7 +12,8 @@ import (
 
 // On every installed second-game map the passability view switches on with
 // its note's word, the ring cells carry the border arm, the trigger areas are
-// cells, and the search, the legend and the height numbers answer; a new map
+// cells, boxes and squares as their operations name, and the search, the
+// legend and the height numbers answer; a new map
 // is a second-game map.
 func TestReleaseSecondMapViewsDrawOnlyWhatIsDecoded(t *testing.T) {
 	x := installedInspector(t)
@@ -41,7 +41,21 @@ func TestReleaseSecondMapViewsDrawOnlyWhatIsDecoded(t *testing.T) {
 			}
 		}
 		for _, a := range d.Script.Areas {
-			if a.Shape != int(mapload.AreaCell) {
+			c, r := a.Centre, a.Radius
+			switch mapload.ScriptAreaShape(a.Shape) {
+			case mapload.AreaCell:
+				if a.Rect.Dx() != 1 || a.Rect.Dy() != 1 {
+					t.Errorf("%s: cell area %v", source, a.Rect)
+				}
+			case mapload.AreaBox:
+				if a.Rect.Empty() {
+					t.Errorf("%s: empty box area", source)
+				}
+			case mapload.AreaSquare:
+				if a.Rect.Empty() || !a.Rect.In(image.Rect(c.X-r, c.Y-r, c.X+r+1, c.Y+r+1)) {
+					t.Errorf("%s: square area %v about %v radius %d", source, a.Rect, c, r)
+				}
+			default:
 				t.Errorf("%s: area shape %d", source, a.Shape)
 			}
 		}
@@ -64,5 +78,5 @@ func TestReleaseSecondMapViewsDrawOnlyWhatIsDecoded(t *testing.T) {
 	if host, ok := e.Document().Edits.(*mapInspectionEdits); !ok || host.model.Format() != alm.SecondFormat {
 		t.Errorf("the new map is not a second-game map; message %q", e.Message())
 	}
-	t.Logf("PASS: %d second-game maps, passability noted, ring and marked arms, cell areas (%s)", len(sources), installLanguage(x))
+	t.Logf("PASS: %d second-game maps, passability noted, ring and marked arms, trigger areas (%s)", len(sources), installLanguage(x))
 }

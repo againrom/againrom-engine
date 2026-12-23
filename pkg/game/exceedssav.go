@@ -187,8 +187,9 @@ func (x currentTemplateSavedLift) exceeds() bool {
 }
 
 // memberNumbers are the numbers of a member's record that exceed their
-// fields. A Unit's are the ones of his load; a Human's are the ones of the
-// state his record is written from.
+// fields. A Unit's are the ones of his load, or of the Units row a hired
+// creature is written from; a Human's are the ones of the state his record is
+// written from.
 func memberNumbers(member mapload.PartyMember, unit bool, table *mapload.Table) ([]sim.ActorNumericResidue, error) {
 	if load := currentCityLoad(member); load != nil && load.Inventory.Source.Class != 0 {
 		s := load.Inventory.Source
@@ -196,7 +197,14 @@ func memberNumbers(member mapload.PartyMember, unit bool, table *mapload.Table) 
 		return sim.SourceResidues(s), nil
 	}
 	if unit {
-		return nil, nil
+		if !nativeCitySiegeMember(member) {
+			return nil, nil
+		}
+		hire, err := mapload.SiegeHireActor(member, table, 0)
+		if err != nil {
+			return nil, err
+		}
+		return sim.SourceResidues(hire.Basis.ActorLoad.Source), nil
 	}
 	member = currentCityMember(member, table)
 	record := nativeCityUnitData(0, 0, member, member, table, [sav.UnitStatWords]uint16{}, [sav.CharacterSkillSlots]uint16{})

@@ -58,7 +58,7 @@ func TestReleaseSessionInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn(t *testi
 		t.Errorf("ally cell shows no unit figure in the figure frame on hover")
 	}
 	// The session frame shows each cell's hover under the pointer and lights
-	// the clicked cell's back.
+	// the clicked cell's back as the shop lights its selected cell.
 	steps := func(n int) {
 		for range n {
 			if err := v.app.HeadlessStep(); err != nil {
@@ -125,9 +125,10 @@ func TestReleaseSessionInnRewardCellsShowPrizesAndAllyAndTheAllyIsDrawn(t *testi
 	if lit := framePixel(); lit.R <= unlit.R || lit.G <= unlit.G || lit.B <= unlit.B {
 		t.Errorf("clicked experience cell back %v, want it lit above %v", lit, unlit)
 	} else {
-		lift := func(v uint8) uint8 { return v + uint8((255-int(v))*45/100) }
+		// The shop's selected cell: the green back times 31/20 per channel.
+		lift := func(v uint8) uint8 { return uint8(min(int(v)*31/20, 255)) }
 		if want := (color.RGBA{lift(unlit.R), lift(unlit.G), lift(unlit.B), unlit.A}); lit != want {
-			t.Errorf("clicked experience cell back %v, want the chosen spell's lift %v", lit, want)
+			t.Errorf("clicked experience cell back %v, want the shop's lit back %v", lit, want)
 		}
 	}
 	s.questAction(&seats[xp], innGet)

@@ -351,9 +351,7 @@ type options struct {
 	// the production App/controller/simulation pipeline and omits only the
 	// window, renderer and physical-input adapters.
 	headless      string
-	cutsceneCheck string
 	mediaCheck    bool
-	soundCheck    string
 	fidelityCheck string
 	movies        bool
 	// noMusic is -nomusic: no music archive is opened, so every music
@@ -428,9 +426,7 @@ func parse(args []string) (options, error) {
 	fs.BoolVar(&ignoredChargen, "chargen", false, chargenUsage)
 	fs.StringVar(&o.headless, "headless", "", "run a versioned JSON scenario through the production controller without opening a window")
 	fs.BoolVar(&o.noMusic, "nomusic", false, "play no music: every music request is silent")
-	fs.StringVar(&o.cutsceneCheck, "cutscene-check", "", "read-only native/App witness; write frames only to this existing private directory")
 	fs.BoolVar(&o.mediaCheck, "media-check", false, "check movie events and town speech without writing files or loading the native decoder")
-	fs.StringVar(&o.soundCheck, "sound-options-check", "", "check installed sound controls and active players; write only to this existing private profile directory")
 	fs.StringVar(&o.fidelityCheck, "owner-fidelity-check", "", "check installed HUD, pathfinding preference and LOAD; write only to this existing private profile directory")
 	// The -editor flag ends the game's flags: the arguments after it are the map
 	// editor's. An error from its Set is the flag package's one way to stop
@@ -491,7 +487,7 @@ func parse(args []string) (options, error) {
 	if o.check && o.headless != "" {
 		return o, errors.New("-check and -headless are mutually exclusive")
 	}
-	if o.dumpBase != "" && (o.check || o.headless != "" || strings.TrimSpace(mods) != "" || o.mediaCheck || o.cutsceneCheck != "" || o.soundCheck != "" || o.fidelityCheck != "") {
+	if o.dumpBase != "" && (o.check || o.headless != "" || strings.TrimSpace(mods) != "" || o.mediaCheck || o.fidelityCheck != "") {
 		return o, errors.New("-dump-base excludes -check, -headless, -mods and the other check modes")
 	}
 	if (o.packOut != "" || o.packReplace) && o.packMod == "" {
@@ -500,19 +496,13 @@ func parse(args []string) (options, error) {
 	if o.packMod != "" && o.packOut == "" {
 		return o, errors.New("-pack-mod needs -pack-out, the folder the packed file is written into")
 	}
-	if o.packMod != "" && (o.check || o.headless != "" || o.dumpBase != "" || strings.TrimSpace(mods) != "" || o.mediaCheck || o.cutsceneCheck != "" || o.soundCheck != "" || o.fidelityCheck != "") {
+	if o.packMod != "" && (o.check || o.headless != "" || o.dumpBase != "" || strings.TrimSpace(mods) != "" || o.mediaCheck || o.fidelityCheck != "") {
 		return o, errors.New("-pack-mod excludes -check, -headless, -dump-base, -mods and the other check modes")
 	}
-	if (o.cutsceneCheck != "" || o.mediaCheck) && (o.check || o.headless != "" || !o.movies) {
+	if o.mediaCheck && (o.check || o.headless != "" || !o.movies) {
 		return o, errors.New("media checks require movies and exclude -check/-headless")
 	}
-	if o.cutsceneCheck != "" && o.mediaCheck {
-		return o, errors.New("choose either -media-check or -cutscene-check")
-	}
-	if o.soundCheck != "" && (o.saves == "" || o.check || o.headless != "" || o.mediaCheck || o.cutsceneCheck != "") {
-		return o, errors.New("-sound-options-check requires an explicit -saves directory and excludes other check modes")
-	}
-	if o.fidelityCheck != "" && (o.saves == "" || o.check || o.headless != "" || o.mediaCheck || o.cutsceneCheck != "" || o.soundCheck != "") {
+	if o.fidelityCheck != "" && (o.saves == "" || o.check || o.headless != "" || o.mediaCheck) {
 		return o, errors.New("-owner-fidelity-check requires an explicit -saves directory and excludes other check modes")
 	}
 	if strings.TrimSpace(mods) != "" {
@@ -818,7 +808,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	}
 	var profile game.RuntimeProfile
 	orig := game.OriginalStore{Dir: root}
-	if profileOptions.saves != "" || !o.check && !o.mediaCheck && o.cutsceneCheck == "" && o.dumpBase == "" {
+	if profileOptions.saves != "" || !o.check && !o.mediaCheck && o.dumpBase == "" {
 		profile, orig, err = loadSources(root, profileOptions, executable, userConfigDir)
 		if err != nil {
 			fmt.Fprintln(stderr, "againrom: profile unavailable:", err)
@@ -862,32 +852,10 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		}
 		return 0
 	}
-	if o.soundCheck != "" {
-		fmt.Fprintf(stdout, "againrom: sound options witness build=%s assets=%s\n", launchStamp(), root)
-		if err := front.WitnessSoundOptions(root, o.soundCheck, stdout); err != nil {
-			fmt.Fprintln(stderr, err)
-			return 1
-		}
-		return 0
-	}
 	if o.mediaCheck {
 		front.Cutscenes = front.OpenCutscenes(game.CutsceneArchive(o.fourX, o.eightX))
 		fmt.Fprintf(stdout, "againrom: media witness build=%s assets=%s files=read-only\n", launchStamp(), root)
 		if err := front.WitnessMedia(stdout); err != nil {
-			fmt.Fprintln(stderr, err)
-			return 1
-		}
-		return 0
-	}
-	if o.cutsceneCheck != "" {
-		if executable == "" {
-			fmt.Fprintln(stderr, "againrom: executable path unavailable")
-			return 1
-		}
-		helper := filepath.Join(filepath.Dir(executable), "cutscenehelper.exe")
-		front.Cutscenes = front.OpenCutscenes(game.CutsceneArchive(o.fourX, o.eightX))
-		fmt.Fprintf(stdout, "againrom: cutscene witness build=%s helper=%s assets=%s\n", launchStamp(), helper, root)
-		if err := front.WitnessCutscene(root, helper, o.cutsceneCheck, stdout); err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
 		}

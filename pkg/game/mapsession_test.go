@@ -106,7 +106,11 @@ func sessionApp(t *testing.T, c sessionCase) (*FrontEnd, *ui.App, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.Archives.Loose, f.Maps = loose, BuildMapList(dm, nil)
+	// The archives of an install are shared by every front end of the process:
+	// the session's own map folder goes into a copy.
+	own := *f.Archives
+	own.Loose = loose
+	f.Archives, f.Maps = &own, BuildMapList(dm, nil)
 	store := CharacterStore{Dir: filepath.Join(t.TempDir(), "characters"), Now: sessionNow}
 	if err := os.MkdirAll(filepath.Join(store.Dir, c.dir), 0o700); err != nil {
 		t.Fatal(err)

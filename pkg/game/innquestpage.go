@@ -720,7 +720,7 @@ func (t *townScreen) allyName(o sim.InnOption) []string {
 // nil when the class is unknown.
 func (t *townScreen) allyPortrait(o sim.InnOption) *image.RGBA {
 	class := int32(o.Subject & 0xff)
-	if t.in.Units == nil || class < 0 || int(class) >= len(t.in.Units.Classes) || t.in.Units.Classes[class] == nil {
+	if t.in.Units == nil || t.in.Units.Classes[class] == nil {
 		return nil
 	}
 	var src entrySource
