@@ -252,6 +252,8 @@ modder or developer can notice gets no entry.
 - [BASE] The monsters and players you killed and your deaths on a network map are now stored in your character and shown on the character page.
 - [ROM2] The number typed after a colon in a character's name now picks your colour in a network game; without one, each player takes the first free colour.
 - [ROM1] On a network map, killing or striking units of a side that is friendly to the players' side no longer gives experience, as in the original.
+- [BASE] In a game loaded in a town, each worn thing now stays in the place the save has it in, also a thing made for another place. Before, such a thing moved to its own place or into the pack.
+- [BASE] The formation chosen with the key, or brought by a loaded game, now stays for the next mission. Before, each new mission went back to the one confirmed in Game Options.
 
 ### For map makers and modders
 

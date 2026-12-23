@@ -311,9 +311,9 @@ func (f *FrontEnd) newNetGame(file sessionFile, host bool) (*netGame, error) {
 		return nil, err
 	}
 	var opts netOptions
-	values, present, err := f.Options.gameOptions()
+	values, present, err := f.entryOptions()
 	if err != nil {
-		return nil, fmt.Errorf("read game options: %w", err)
+		return nil, err
 	}
 	opts.Values, opts.Present = values, present
 	self := SessionStart{Game: f.Base().Profile.ID, Name: asciiLabel([]byte(c.result.Name), f.textSelector()), Character: c.doc,

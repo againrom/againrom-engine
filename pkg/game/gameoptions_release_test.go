@@ -201,13 +201,15 @@ func TestReleaseGameOptions1186PreferencesAndCheckpoints(t *testing.T) {
 	if v, _, err := cold.Options.gameOptions(); err != nil || v != opposite {
 		t.Fatal("LOAD overwrote process preferences", v, err)
 	}
-	// A new mission still uses the remembered profile after a checkpoint with
-	// different settings has been loaded in this same process.
+	// A new mission uses the remembered profile after a checkpoint with
+	// different settings was loaded, but keeps the formation of the file.
+	entered := opposite
+	entered[ui.GameOptionFormation] = original.labels.formation.setting()
 	if err := oa.OpenMission(original.MissionOpenerWith(20, party)); err != nil {
 		t.Fatal(err)
 	}
-	if original.gameOptionValues(true) != opposite {
-		t.Fatal("fresh mission inherited the checkpoint instead of preferences", original.gameOptionValues(true))
+	if original.gameOptionValues(true) != entered {
+		t.Fatal("fresh mission does not hold the preferences with the held formation", original.gameOptionValues(true))
 	}
 	openMissionGameMenu(t, a)
 	if err := a.HeadlessGameMenuAction("game-options"); err != nil {

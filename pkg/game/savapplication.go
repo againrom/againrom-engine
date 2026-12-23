@@ -703,8 +703,7 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 		selection[i] = id
 	}
 	// A selected structure writes the runtime ID its saved record carries,
-	// after the actors. A structure without a saved record has no runtime ID
-	// to write and is left out (DIV-2109).
+	// after the actors; one without a saved record is left out.
 	structureIDs := applicationStructureIDs(world)
 	for _, structure := range app.View.Structures {
 		if id, found := structureIDs[structure]; found {

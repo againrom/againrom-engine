@@ -747,12 +747,9 @@ func restoredDefinition(c sav.Character, t *mapload.Table, r *RestoredParty) (da
 
 // restoredLoadout is what the character has on and what he is carrying.
 //
-// EVERY PIECE IS ROUTED BY THE SLOT ITS OWN CODE CARRIES and not by the site the
-// file read it from. The file writes fourteen equipment references — the weapon
-// at +0x74, the shield at +0x78 and the twelve armour slots — and each one's
-// appearance word already states which of the twelve slots it belongs to, field
-// B being both the slot and the class at once (data.EquipSlotFor). So there is
-// no site-to-slot table here to get wrong: the code says where it goes.
+// A worn piece stands in the slot its reference names, whatever slot its code
+// names (SAV-CARRY-050). A reference that names none falls to the code's slot
+// (data.EquipSlotFor).
 //
 // A PACK ITEM KEEPS ITS OWN SLOT CODE AND STAYS IN THE PACK. Being in the
 // container is what says an item is not worn; 73 of the 98 pack items measured
@@ -766,15 +763,18 @@ func restoredLoadout(c sav.Character, r *RestoredParty) ([sim.EquipSlots]uint16,
 func restoredItemLoadout(c sav.Character, r *RestoredParty, tables ...*mapload.Table) ([sim.EquipSlots]sim.ItemInstance, []sim.ItemInstance) {
 	var worn [sim.EquipSlots]sim.ItemInstance
 	var carried []sim.ItemInstance
-	for _, p := range c.Worn {
+	for i, p := range c.Worn {
 		item := originalItemInstance(p, r, tables...)
 		count := int(p.Stack)
 		if count == 0 {
 			count = 1
 		}
 		slot, ok := data.EquipSlotFor(data.ItemCode(p.Code))
+		if i < len(c.WornSlots) && c.WornSlots[i] >= 0 {
+			slot, ok = c.WornSlots[i]+1, true
+		}
 		if !ok || !worn[slot-1].Empty() {
-			// A piece whose code names no slot, or a second piece claiming a
+			// A piece that names no slot, or a second piece claiming a
 			// slot already filled, goes into the pack. It is on the
 			// character either way and dropping it would lose a real item.
 			for range count {

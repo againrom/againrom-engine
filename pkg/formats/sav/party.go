@@ -123,6 +123,10 @@ type Character struct {
 	// corpus agreement (SAV-CARRY-050).
 	Worn []Piece
 
+	// WornSlots is the equipment slot each Worn piece's reference names, or
+	// -1 where that slot takes no piece of its class from that reference.
+	WornSlots []int
+
 	// Items is his container at +0x7c, in the order the file holds it.
 	Items []Piece
 
@@ -438,11 +442,19 @@ func actorCharacter(r *Record) (Character, error) {
 	// THE WEAPON AND THE SHIELD ARE WORN TOO. Weapon::Equip stores into
 	// actor+0x74 and Shield::Equip into actor+0x78 (ITEM-HUMEQ-030); the
 	// twelve at +0x198 are the armour. All fourteen are equipment, so they are
-	// one list here and the consumer routes each by the slot its own code
-	// carries rather than by which site it was read from.
+	// one list here, and WornSlots keeps the slot of each reference.
 	for _, site := range EquipmentFields() {
+		ordinal := 0
 		for _, ref := range r.Refs[site] {
-			c.Worn = append(c.Worn, piece(ref))
+			if site == WornField {
+				for ordinal < len(r.WornSlots) && r.WornSlots[ordinal] != ref {
+					ordinal++
+				}
+			}
+			worn := piece(ref)
+			c.Worn = append(c.Worn, worn)
+			c.WornSlots = append(c.WornSlots, wornReferenceSlot(site, ordinal, worn.Class))
+			ordinal++
 		}
 	}
 	for _, ref := range r.Refs["Inventory"] {
@@ -459,6 +471,15 @@ func actorCharacter(r *Record) (Character, error) {
 		c.Diary = diary
 	}
 	return c, nil
+}
+
+// wornReferenceSlot is Character.WornSlots of one reference.
+func wornReferenceSlot(site string, ordinal int, class string) int {
+	slot, ok := EquipmentFieldSlot(site, ordinal)
+	if !ok || slot >= EquipmentSlots || site == WornField && WornOverlap(slot) || EquipmentSlotPlace(slot).ItemClass != class {
+		return -1
+	}
+	return slot
 }
 
 func (c *Character) readItemWords(r *Record) {

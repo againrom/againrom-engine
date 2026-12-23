@@ -431,12 +431,24 @@ func (mw *mapWorld) applyGameOption(o ui.GameOption, value int) {
 	}
 }
 
+// entryOptions are the options a map entry starts from: the profile's, with
+// the formation the program holds, whoever set it (R2-ENGINE-3092).
+func (p *PersistenceContext) entryOptions() (values ui.GameOptionValues, present [len(gameOptionKeys)]bool, err error) {
+	if values, present, err = p.Options.gameOptions(); err != nil {
+		return values, present, fmt.Errorf("read game options: %w", err)
+	}
+	if held := p.labels.formation; held != 0 {
+		values[ui.GameOptionFormation], present[ui.GameOptionFormation] = held.setting(), true
+	}
+	return values, present, nil
+}
+
 // Only fresh map doors call this. Restore/import must retain both application
 // flags and queued commands from their checkpoint, regardless of the profile.
 func (p *PersistenceContext) applyFreshGameOptions(mw *mapWorld, incoming []mapload.PartyMember) error {
-	values, present, err := p.Options.gameOptions()
+	values, present, err := p.entryOptions()
 	if err != nil {
-		return fmt.Errorf("read game options: %w", err)
+		return err
 	}
 	p.enterGameOptions(mw, values, present)
 	return p.openGameOptions(mw, mw.localSlot, incoming, values, present, true)
