@@ -449,6 +449,9 @@ func (e *Entity) restoreValues(v ActorValues) error {
 	if v.CorpseDecayed && (e.Alive() || e.Decay == DecayNone || e.Decay > decayLast || e.Dwell != 0) {
 		return fmt.Errorf("sim: decayed corpse state disagrees with living or dwelling actor")
 	}
+	if e.spentCorpse() {
+		e.DeathItem = DeathItemRoll{}
+	}
 	e.CorpseDecayed = v.CorpseDecayed || e.legacySpentCorpse()
 	e.settleCorpse()
 	e.attackNotice = attackNotice{Cell: v.AttackNoticeCell, Scans: v.AttackNoticeScans}

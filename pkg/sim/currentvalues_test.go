@@ -104,3 +104,22 @@ func TestCurrentRuntimeTypeHasOneOrdinaryAnchor(t *testing.T) {
 		t.Fatal("conflicting type lift accepted")
 	}
 }
+
+// The saved values hold no death item: a body whose drop is spent holds none
+// after LOAD, and one still to drop keeps its row's.
+func TestLoadedSpentBodyHoldsNoDeathItem(t *testing.T) {
+	row := DeathItemRoll{Chance: 30, Min: 1, Max: 2}
+	for _, c := range []struct {
+		spent bool
+		want  DeathItemRoll
+	}{{true, DeathItemRoll{}}, {false, row}} {
+		saved := Entity{HP: -5, MaxHP: 145, Decay: DecayFallen, SuppressCorpseLoot: c.spent}
+		loaded := Entity{HP: -5, MaxHP: 145, DeathItem: row}
+		if err := loaded.restoreValues(saved.Values()); err != nil {
+			t.Fatal(err)
+		}
+		if loaded.DeathItem != c.want {
+			t.Fatalf("spent=%t: death item = %+v, want %+v", c.spent, loaded.DeathItem, c.want)
+		}
+	}
+}

@@ -78,6 +78,14 @@ func (e Entity) discardsCorpseLoot() bool {
 // tells that drop's repeat visits from a first visit, which draws as ever.
 const spentTreasureMax = -1
 
+// spentCorpse reports a body whose drop is done: loot suppressed and the gold
+// columns cleared. The saved values hold no death item, so LOAD clears the
+// one the Units row gave such a body.
+func (e *Entity) spentCorpse() bool {
+	return e.Decay != DecayNone && e.SuppressCorpseLoot && e.GoldChance == 0 && e.TreasureMin == 0 &&
+		(e.TreasureMax == 0 || e.TreasureMax == spentTreasureMax)
+}
+
 // Older second-game saves marked a completed drop at -10 in the roll columns.
 func (e *Entity) legacySpentCorpse() bool {
 	return e.Decay == DecayFallen && e.HP == decayBonesHP && e.Dwell == 0 && e.SuppressCorpseLoot &&
