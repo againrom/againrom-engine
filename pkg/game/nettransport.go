@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"againrom/pkg/sim"
 )
@@ -36,9 +37,10 @@ const (
 	netWriteWait = 10 * time.Second
 	// netCloseDrain bounds how long a closed connection keeps reading.
 	netCloseDrain = 2 * time.Second
-	// netChatTextLimit and netChatSenderLimit bound one chat line on the wire;
-	// netChatHistoryLimit bounds how many chat lines a peer queues.
-	netChatTextLimit    = 200
+	// netChatTextLimit, 255 characters of any width (R2-ENGINE-6121), and
+	// netChatSenderLimit bound one chat line on the wire; netChatHistoryLimit
+	// bounds how many chat lines a peer queues.
+	netChatTextLimit    = 255 * utf8.UTFMax
 	netChatSenderLimit  = 64
 	netChatHistoryLimit = 64
 )
@@ -55,6 +57,7 @@ type netTransport struct {
 	turns  []TurnPacket
 	starts []TurnPacket
 	chats  []TurnPacket
+	files  []TurnPacket
 	err    error
 }
 
@@ -99,6 +102,8 @@ func (t *netTransport) queue(pkt TurnPacket) {
 		} else {
 			t.chats = append(t.chats, pkt)
 		}
+	case pkt.File != nil:
+		t.files = append(t.files, pkt)
 	case pkt.Start != nil:
 		t.starts = append(t.starts, pkt)
 	default:
@@ -120,7 +125,7 @@ func (t *netTransport) Send(pkt TurnPacket) error {
 	if err != nil {
 		return err
 	}
-	if pkt.Start == nil && pkt.Chat == nil {
+	if pkt.Start == nil && pkt.Chat == nil && pkt.File == nil {
 		own, err := decodeNetFrame(frame[4:])
 		if err != nil {
 			return err
@@ -152,6 +157,15 @@ func (t *netTransport) takeStarts() []TurnPacket {
 	defer t.mu.Unlock()
 	out := t.starts
 	t.starts = nil
+	return out
+}
+
+// takeFiles returns the waiting map file packets in arrival order.
+func (t *netTransport) takeFiles() []TurnPacket {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := t.files
+	t.files = nil
 	return out
 }
 

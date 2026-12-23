@@ -47,9 +47,10 @@ var installShares struct {
 }
 
 // installShareKey names an install by its root and each required archive's
-// size and modification time, so a rewritten archive is a new share. A root
-// whose archives cannot be stated has no key, and its front end reads its
-// own copy, reporting whatever OpenArchives reports.
+// size and modification time, and by the loose files read over them, so a
+// rewritten one is a new share. A root whose archives cannot be stated has no
+// key, and its front end reads its own copy, reporting whatever OpenArchives
+// reports.
 func installShareKey(root string) (string, bool) {
 	abs, err := filepath.Abs(root)
 	if err != nil {
@@ -63,6 +64,11 @@ func installShareKey(root string) (string, bool) {
 			return "", false
 		}
 		key += fmt.Sprintf("|%s %d %d", name, st.Size(), st.ModTime().UnixNano())
+	}
+	for _, name := range []string{updateList, tableAddress} {
+		if st, err := files.Stat(name); err == nil {
+			key += fmt.Sprintf("|%s %d %d", name, st.Size(), st.ModTime().UnixNano())
+		}
 	}
 	return key, true
 }

@@ -212,6 +212,8 @@ modder or developer can notice gets no entry.
 - [BASE] In the hall of fame the Ok button lights up under the pointer and goes down when pressed.
 - [BASE] A press on a barred main menu button now sounds, as in the original, and letting a button go no longer adds a second click.
 - [BASE] A quick second click on a scroll arrow in the shop no longer scrolls a second time, as in the original.
+- [BASE] A player who joins your network game without your map, or with another version of it, now receives it from you. The host's #kick with a name now takes that player out, and Tab completes a player's name in the chat line of a mission.
+- [BASE] Resting the pointer on a map in Select map to play now shows its description; in the second game the size and level columns have a hint too, and a new chat line there no longer moves the older lines you read.
 
 ### For map makers and modders
 
@@ -298,6 +300,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map check now names what the game leaves out of your map: a unit of an unknown kind, on blocked ground or on another unit, a bad item, and a trigger that loses its run-once mark.
 - [ROM2] A mission row with `after` or `AutoGetMission`, or an inn row, now opens a mission a mod adds, `-check` names what a win really opens, the map editor saves such a row, and a mod's `globalmap.txt` may hold only the cards it changes. A row of kind `campaign` with a `party` is refused at start, and a town save drops the place of a mission the changed mod no longer has.
 - [BASE] The groups bound with Ctrl and a digit are now kept in a mission save, and a save of the original gives its groups too. Before, every digit was empty after a load.
+- [BASE] A Data.bin laid in World\Data now replaces the one in the archive, and update.lst in the game folder makes the files it names be read from the folder, as in the original.
 
 ### For developers
 

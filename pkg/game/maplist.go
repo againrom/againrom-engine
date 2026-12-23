@@ -99,6 +99,9 @@ type MapEntry struct {
 	// Title is the row's display title when its reader sets one: the map
 	// editor's list sets the recorded name, else the mission title file.
 	Title string
+
+	// received is the file another player's game sent for this row, else nil.
+	received *receivedMap
 }
 
 // Choosable reports whether the map can be picked.

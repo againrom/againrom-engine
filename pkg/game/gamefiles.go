@@ -106,6 +106,9 @@ type gameFiles struct {
 	// and 17 (R2-ENGINE-2070, R2-ASSET-238); the first game keeps 1 and 2.
 	netSeats      [2]uint32
 	sessionConfig string
+	// updateListSkips: a line of update.lst that begins with no letter or
+	// digit is passed over, not the list's end.
+	updateListSkips bool
 	// sessionHeroLabels: on a session map each human player's hero carries
 	// its name label (DIV-6538).
 	sessionHeroLabels bool
@@ -271,6 +274,7 @@ var firstGameFiles = gameFiles{
 	savePages:              firstSavePages,
 	ownSaves:               false,
 	sessionConfig:          "",
+	updateListSkips:        true,
 	sessionHeroLabels:      false,
 	missionSelectedStarts:  nil,
 	gameMenu:               ui.GameMenuProfile{},
@@ -393,6 +397,7 @@ var secondGameFiles = gameFiles{
 	multiplayerMaps:      MultiplayerMapRule{ShowLevel: true, Extras: true, LevelMin: 1, LevelMax: 4},
 	netSeats:             [2]uint32{netSecondGameSeat, netSecondGameSeat + 1},
 	sessionConfig:        "srv.cfg",
+	updateListSkips:      false,
 	sessionHeroLabels:    true,
 	// The starting rows' server ids give key 21 (R2-ENGINE-072).
 	humanSpeakers: true,

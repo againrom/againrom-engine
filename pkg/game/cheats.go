@@ -50,6 +50,20 @@ func (f *FrontEnd) chatCommand(line string) {
 	}
 }
 
+// chatNames are the human players' names as they are typed, in slot order.
+func (f *FrontEnd) chatNames() []string {
+	if f == nil || f.live == nil {
+		return nil
+	}
+	var out []string
+	for _, slot := range f.live.world.HumanOwners() {
+		if name := f.live.cheatPlayerName(slot); utf8.ValidString(name) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
 func (f *FrontEnd) cheatsUnlocked() bool {
 	return f != nil && f.live != nil && f.live.cheatsUnlocked()
 }

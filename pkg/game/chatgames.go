@@ -99,7 +99,7 @@ const secondUnlock = "##Cowar"
 // DIV-2777.
 var secondChat = chatAdapter{
 	commands: []chatCommandRow{
-		{text: "#kick ", gate: chatHost},
+		{text: "#kick ", effect: chatKick, gate: chatHost},
 		{text: "#locate ", effect: chatLocate, gate: chatHost},
 		{text: "#set latency ", gate: chatHost},
 		{text: "#show latency", gate: chatHost},

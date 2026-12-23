@@ -109,8 +109,8 @@ func TestCheatChatConsumesGameplayAndEditsBoundedText(t *testing.T) {
 	if err := a.HeadlessType(strings.Repeat("Ж", cheatChatLimit), false); err != nil {
 		t.Fatal(err)
 	}
-	if line, _ := a.HeadlessChatState(); len(line) > cheatChatLimit || len(line) < cheatChatLimit-1 {
-		t.Fatalf("bounded UTF-8 draft has %d bytes", len(line))
+	if line, _ := a.HeadlessChatState(); len([]rune(line)) != 255 {
+		t.Fatalf("bounded draft has %d characters, want 255", len([]rune(line)))
 	}
 	if err := a.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)

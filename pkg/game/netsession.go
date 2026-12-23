@@ -24,8 +24,9 @@ const netSecondSlot = 2
 // map's own Players, which take 1..15 (R2-ENGINE-2070, R2-ASSET-238).
 const netSecondGameSeat = 16
 
-// netJoinWait bounds the dial of a join.
-const netJoinWait = 10 * time.Second
+// netJoinWait bounds the dial of a join and the wait for the host's first
+// answer (R2-ENGINE-5991).
+const netJoinWait = 15 * time.Second
 
 // netSeatSlots returns the host's and joined player's roster numbers from the
 // game's file row.
@@ -226,7 +227,7 @@ func (n *netSeat) changeMap(mw *mapWorld, initiate bool) (ui.NetGame, string) {
 		g.peerName = n.peerName
 	}
 	if n.host {
-		g.self.Map = n.source
+		g.setMap(n.source)
 		g.rules = n.rules
 		if mw.lockstep != nil && mw.lockstep.timeOver {
 			g.next = g.rules.next()
@@ -279,11 +280,16 @@ type netGame struct {
 	// alone is a host whose other player left the map before: the next map
 	// opens for the host's character alone, as Create does before anyone joins.
 	alone bool
+	// held is the map the joined player told the host he has, fetch the one he
+	// is being sent; answerBy is when a silent host is given up.
+	held     NetMapFile
+	fetch    *mapFetch
+	answerBy time.Time
 }
 
 // canStart reports a host with everyone the next map waits for.
 func (g *netGame) canStart() bool {
-	return g.host && (g.peer != nil || g.alone) && g.open == nil && g.refused == ""
+	return g.host && (g.peer != nil && g.peerHolds() || g.alone) && g.open == nil && g.refused == ""
 }
 
 type netDial struct {
@@ -324,7 +330,7 @@ func (f *FrontEnd) hostGame(file sessionFile, source, address string) (ui.NetGam
 	if err != nil {
 		return nil, err
 	}
-	g.self.Map = source
+	g.setMap(source)
 	g.currentMap = source
 	g.rules = f.Archives.sessionRules(f.files().sessionConfig)
 	l, err := hostNet(address)
@@ -372,6 +378,7 @@ func (g *netGame) Lobby() ui.NetLobby {
 		CurrentMap: g.currentMap,
 		Chat:       g.chatText(),
 		Host:       g.host,
+		Fetch:      g.fetchLine(),
 	}
 	peerName := g.otherName()
 	names := []string{g.self.Name}
@@ -396,6 +403,7 @@ func (g *netGame) Lobby() ui.NetLobby {
 		l.Map = g.f.netMapTitle(selected)
 	}
 	l.Ready = g.canStart()
+	l.Waiting = g.host && g.peer != nil && !l.Ready
 	return l
 }
 
@@ -472,15 +480,6 @@ func (g *netGame) poll() {
 			g.refuse(g.f.Words.Engine.Text("connect.othergame"))
 			return
 		}
-		if !g.host && g.gen == 0 && g.peer == nil {
-			// The joined character must be able to enter the host's map.
-			s, err := g.f.newMapSession(g.file, st.Map)
-			if err != nil {
-				g.refuseMap(st.Map, err)
-				return
-			}
-			s.releaseLock()
-		}
 		// The records of an extended character are the mod set's own.
 		if _, err := g.f.decodeCharacter(g.file.row, st.Character); errors.Is(err, ErrModMark) {
 			g.refuse(err.Error())
@@ -492,6 +491,20 @@ func (g *netGame) poll() {
 			g.begin(st.Random)
 			return
 		}
+		if !g.host && st.Map != "" {
+			if g.wantMap(st.Map, st.MapSum); g.refused != "" {
+				return
+			}
+		}
+	}
+	for _, p := range g.t.takeFiles() {
+		if g.takeFile(*p.File); g.refused != "" {
+			return
+		}
+	}
+	if g.peer == nil && !g.answerBy.IsZero() && time.Now().After(g.answerBy) {
+		g.refuse(fmt.Sprintf(g.f.Words.Engine.Text("connect.unreachable"), netJoinWait))
+		return
 	}
 	if g.t.Err() != nil {
 		g.refuse(g.f.Words.Engine.Text("session.net.lost"))
@@ -519,6 +532,9 @@ func (g *netGame) startNext() {
 
 func (g *netGame) connected(t *netTransport) {
 	g.t = t
+	if !g.host && g.gen == 0 {
+		g.answerBy = time.Now().Add(netJoinWait)
+	}
 	if err := t.Send(TurnPacket{Player: g.slot(), Start: &g.self}); err != nil {
 		g.refuse(g.f.Words.Engine.Text("session.net.lost"))
 	}
@@ -542,7 +558,7 @@ func (g *netGame) SelectMap(source string) {
 	if !g.host || g.open != nil || g.refused != "" || source == "" || source == g.self.Map {
 		return
 	}
-	g.self.Map = source
+	g.setMap(source)
 	if g.t != nil {
 		st := g.self
 		st.Gen, st.Begin = g.gen, false
@@ -552,19 +568,25 @@ func (g *netGame) SelectMap(source string) {
 	}
 }
 
-// StartMap starts the chosen map on both engines from Select map to play.
+// StartMap starts the chosen map on both engines from Select map to play, a
+// map the joined player still lacks once he has it.
 func (g *netGame) StartMap(source string) {
-	if !g.canStart() || source == "" {
+	if source == "" || g.peer == nil && !g.alone {
 		return
 	}
-	g.self.Map = source
+	g.SelectMap(source)
+	if !g.canStart() {
+		g.next = source
+		return
+	}
 	g.Start()
 }
 
 // SendChat appends text to the local chat and sends it over the transport.
 func (g *netGame) SendChat(text string) {
 	text = strings.TrimSpace(text)
-	if text == "" || g.open != nil || g.refused != "" {
+	// A # line is a command and is not relayed (R2-ENGINE-6112).
+	if text == "" || text[0] == '#' || g.open != nil || g.refused != "" {
 		return
 	}
 	line := newChatLine(g.slot(), text)

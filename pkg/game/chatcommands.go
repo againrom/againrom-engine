@@ -18,6 +18,7 @@ const (
 	// the engine does not have, so it changes nothing.
 	chatNoFacility chatEffect = iota
 	chatLocate
+	chatKick
 	chatCreate
 	chatModify
 	chatSummon
@@ -170,6 +171,9 @@ func (mw *mapWorld) runChatCommand(row chatCommandRow, arg string) bool {
 	case chatLocate:
 		mw.chatLocate(EncodeInstallText(arg, mw.view.TextSelector()))
 		return false
+	case chatKick:
+		mw.chatKick(EncodeInstallText(arg, mw.view.TextSelector()))
+		return false
 	case chatReady:
 		mw.pending = append(mw.pending, sim.SessionReady(mw.localSlot))
 		return false
@@ -253,22 +257,38 @@ func (mw *mapWorld) chatUnlock(line string, reply int) {
 	mw.cheatNotice(reply)
 }
 
-// chatLocate prints the cell of the human player of the name to the session's
-// host, the first human seat (R2-ENGINE-296).
-func (mw *mapWorld) chatLocate(name string) {
-	if s := mw.lockstep; s != nil && s.localSlot != s.players[0] {
-		return
+// hostNamed is the human player a host's command names; no other player's
+// command names one (R2-ENGINE-296).
+func (mw *mapWorld) hostNamed(name string) (uint32, bool) {
+	if s := mw.lockstep; s != nil && s.localSlot != s.host {
+		return 0, false
 	}
 	for _, slot := range mw.world.HumanOwners() {
-		if mw.cheatDisplayPlayerName(slot) != name {
-			continue
+		if mw.cheatDisplayPlayerName(slot) == name {
+			return slot, true
 		}
-		if _, ids := partyOf(mw.mission.state, slot); len(ids) != 0 {
-			if e, ok := mw.world.Entity(ids[0]); ok {
-				mw.consoleReply(fmt.Sprintf("%s (%d,%d)", name, e.X, e.Y))
-			}
-		}
+	}
+	return 0, false
+}
+
+// chatLocate prints the named player's cell to the host.
+func (mw *mapWorld) chatLocate(name string) {
+	slot, ok := mw.hostNamed(name)
+	if !ok {
 		return
+	}
+	if _, ids := partyOf(mw.mission.state, slot); len(ids) != 0 {
+		if e, ok := mw.world.Entity(ids[0]); ok {
+			mw.consoleReply(fmt.Sprintf("%s (%d,%d)", name, e.X, e.Y))
+		}
+	}
+}
+
+// chatKick takes the named other player out of the session, as the Church
+// does: his hero is written, then his units go.
+func (mw *mapWorld) chatKick(name string) {
+	if slot, ok := mw.hostNamed(name); ok && mw.lockstep != nil && slot != mw.localSlot {
+		mw.pending = append(mw.pending, sim.LeaveSession(slot))
 	}
 }
 

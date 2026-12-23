@@ -44,8 +44,10 @@ const (
 	mapChoiceVisibleRows = 7
 	mapChoiceChatRows    = 5
 	mapChoicePlayerRows  = 6
-	mapChoiceChatLimit   = 200
 	mapChoiceChatHistory = 64
+	// mapHintSizeX and mapHintLevelX are where the hints of the size and the
+	// level begin, from the list's left edge (R2-ENGINE-6111).
+	mapHintSizeX, mapHintLevelX = 300, 384
 )
 
 const mapChoiceChatInputControl = 0
@@ -195,12 +197,16 @@ func (m *mapChoiceState) setChat(lines []string) {
 	for i, line := range lines {
 		rows[i] = PickerRow{Text: line, Choosable: true}
 	}
+	// A new line moves only a history shown to its end (R2-ENGINE-6112).
+	atEnd := true
 	if m.chat == nil {
 		m.chat = NewPicker(rows).SetWindow(mapChoiceChatRows)
 	} else {
+		top, n := m.chat.Visible()
+		atEnd = top+n >= m.chat.Len()
 		m.chat.SetRows(rows)
 	}
-	if len(rows) > mapChoiceChatRows {
+	if atEnd {
 		m.chat.Scroll(len(rows))
 	}
 }
@@ -422,11 +428,15 @@ func (f *flow) pollMapChoice() bool {
 	}
 	peerNow := len(l.Players) > 1 && l.Ready || !l.Host && l.Selected != ""
 	changedCurrent := l.CurrentMap != m.currentMap
+	fetched := m.lobby.Fetch != "" && l.Fetch == ""
+	if l.Fetch != m.lobby.Fetch {
+		f.sayEngine(l.Fetch)
+	}
 	m.lobby = l
 	m.currentMap = l.CurrentMap
 	m.setPlayers(l.Players, l.LocalSlot)
 	m.setChat(l.Chat)
-	if changedCurrent || peerNow && !m.hadPeer {
+	if changedCurrent || fetched || peerNow && !m.hadPeer {
 		m.hadPeer = peerNow
 		sel := l.Selected
 		if l.Host && f.loadList != nil {
@@ -507,9 +517,12 @@ func (a *App) stepMapChoiceExtras(v pageView, in appInput, p image.Point, pointe
 			m.chatFocus = true
 			encode := a.flow.menuEncoder()
 			s := widgetkit.EditText(TextInputState{Text: m.chatInput, Caret: m.chatCaret, Anchor: m.chatCaret}, keys,
-				TextInputRules{Limit: mapChoiceChatLimit, Accept: func(r rune) bool {
+				TextInputRules{Accept: func(r rune) bool {
 					_, ok := encode(r)
 					return ok
+				}, Fits: func(s string) bool {
+					font := a.flow.menuFont
+					return font == nil || font.Advance(a.flow.menuDisplayText(a.drawableLoadText(s)))+8 < mapChoiceChatInput.Dx()
 				}})
 			m.chatInput, m.chatCaret = s.Text, s.Caret
 			return true
@@ -542,24 +555,16 @@ func (a *App) paintMapChoiceExtras(dst *image.RGBA, font *text.Font, v pageView,
 		}, pointer, pointerOK)
 	}
 	runes := []rune(m.chatInput)
-	caret := min(m.chatCaret, len(runes))
-	start := 0
-	for start < caret && font.Advance(a.flow.menuDisplayText(a.drawableLoadText(string(runes[start:caret])))) > mapChoiceChatInput.Dx()-16 {
-		start++
-	}
-	shown := a.flow.menuDisplayText(a.fitLoadText(string(runes[start:]), mapChoiceChatInput.Dx()-12))
-	if start == 0 {
-		shown = a.flow.menuDisplayText(a.fitLoadText(m.chatInput, mapChoiceChatInput.Dx()-12))
-	}
+	display := func(s string) string { return a.flow.menuDisplayText(a.drawableLoadText(s)) }
 	field := editField{
 		Rect:  mapChoiceChatInput,
 		TextH: font.Height(),
 		Focus: m.chatFocus,
 		Phase: a.blink.on(),
-		Caret: font.Advance(a.flow.menuDisplayText(a.drawableLoadText(string(runes[start:caret])))),
+		Caret: font.Advance(display(string(runes[:min(m.chatCaret, len(runes))]))),
 	}
 	drawEditField(dst, field, func(at image.Point) {
-		font.Draw(dst, shown, at.X, at.Y, listRowInk)
+		font.Draw(dst, display(m.chatInput), at.X, at.Y, listRowInk)
 	})
 }
 

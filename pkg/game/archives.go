@@ -2,6 +2,7 @@ package game
 
 import (
 	"path/filepath"
+	"strings"
 
 	"againrom/pkg/base"
 	"againrom/pkg/campaignset"
@@ -203,8 +204,47 @@ func OpenArchives(root string) (*Archives, error) {
 	a := &Archives{Root: root, Containers: containers, Loose: loose, art: screenart.NewLibrary(screenArtSource{containers})}
 	if match, err := DetectBase(root); err == nil {
 		a.Base = match
+		a.serveLoose(filesOf(match.Profile.GameOf()).updateListSkips)
 	}
 	return a, nil
+}
+
+// updateList names, one a line, the archive entries read from the disk only
+// (RES-MASK-035, R2-ENGINE-6001).
+const updateList = "update.lst"
+
+// serveLoose has the install's loose files stand for archive entries: a loose
+// data.bin over the archive's (DAT-LOC-001, R2-ASSET-495), and each entry
+// update.lst names, missing where the disk has no such file. skips passes over
+// a line that begins with no letter or digit; without it the first line that
+// begins with no printable character ends the list.
+func (a *Archives) serveLoose(skips bool) {
+	serve := func(address string) {
+		a.Containers.Overlay(address, func() ([]byte, error) { return a.Loose.ReadFile(address) })
+	}
+	if _, ok := a.Loose.Locate(tableAddress); ok {
+		serve(tableAddress)
+	}
+	list, err := a.Loose.ReadFile(updateList)
+	if err != nil {
+		return
+	}
+	for line := range strings.Lines(string(list)) {
+		line = strings.TrimRight(line, "\r\n")
+		switch {
+		case skips && (line == "" || !isAlphanumeric(line[0])):
+			continue
+		case !skips && (line == "" || line[0] < 0x20 || line[0] == 0x7f):
+			return
+		}
+		if _, ok := a.Containers.Locate(line); ok {
+			serve(line)
+		}
+	}
+}
+
+func isAlphanumeric(c byte) bool {
+	return c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
 }
 
 // OpenContainers opens the container filesystem over the single archive at path,

@@ -348,7 +348,8 @@ type NetGame interface {
 // until the host names it; Selected is the host's highlighted map source,
 // CurrentMap the host's current map source; Players are the players' names
 // in slot order with LocalSlot the local index; Chat are the chat lines;
-// Host says whether this player chooses; Ready when the host may start;
+// Host says whether this player chooses; Ready when the host may start, and
+// Waiting while the joined player lacks the map; Fetch tells him it comes;
 // Open, when set, the map both enter; Refused, when set, why the game ended.
 type NetLobby struct {
 	Map        string
@@ -359,6 +360,8 @@ type NetLobby struct {
 	Chat       []string
 	Host       bool
 	Ready      bool
+	Waiting    bool
+	Fetch      string
 	Open       MapOpener
 	Refused    string
 }

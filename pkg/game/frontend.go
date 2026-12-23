@@ -1022,6 +1022,7 @@ func (f *FrontEnd) App(title string) *ui.App {
 	a := ui.NewApp(title, f.Assets, rows, f.loadMap)
 	a.SetCheatCommands(f.chatCommand, f.debugLetter)
 	a.SetCheatPrivilege(f.cheatsUnlocked)
+	a.SetChatNames(f.chatNames)
 	tooltipDelay, _ := f.Options.TooltipDelay()
 	a.SetTooltipDelayPreference(tooltipDelay, f.Options.SetTooltipDelay)
 	a.SetTooltipFont(f.tipFont())
@@ -1390,6 +1391,9 @@ func (f *FrontEnd) loadMap(index int) (*ui.Viewer, ui.MapTick, ui.MapOrder, ui.M
 func (in *InstallResources) mapBytes(e MapEntry) ([]byte, error) {
 	if e.FromArchive {
 		return in.Archives.Containers.ReadFile(scenarioPrefix + e.Source)
+	}
+	if e.received != nil {
+		return e.received.Read(e.Source)
 	}
 	return in.Archives.Loose.ReadFile(e.Source)
 }

@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -13,7 +14,9 @@ import (
 	"againrom/pkg/ui/widgetkit"
 )
 
-const cheatChatLimit = 256
+// cheatChatLimit is the longest line, in characters, the original's players
+// receive whole (R2-ENGINE-6121).
+const cheatChatLimit = 255
 
 // cheatChatHistoryLimit is how many sent lines the session remembers.
 const cheatChatHistoryLimit = 50
@@ -22,6 +25,7 @@ type cheatInputState struct {
 	chat     func(string)
 	alt      func(byte)
 	unlocked func() bool
+	names    func() []string
 	viewer   *Viewer
 	open     bool
 	line     string
@@ -61,6 +65,39 @@ func (a *App) SetCheatCommands(chat func(string), alt func(byte)) {
 
 // SetCheatPrivilege installs the cheat-privilege test; nil means locked.
 func (a *App) SetCheatPrivilege(unlocked func() bool) { a.cheatInput.unlocked = unlocked }
+
+// SetChatNames installs the human players' names Tab completes.
+func (a *App) SetChatNames(names func() []string) { a.cheatInput.names = names }
+
+// completeChatName puts the first player's name that starts with the line's
+// last word in that word's place; a leading = or - is no part of the word
+// (R2-ENGINE-6119).
+func (a *App) completeChatName() {
+	c := &a.cheatInput
+	at := strings.LastIndexAny(c.line, " \t") + 1
+	if at == 0 && (strings.HasPrefix(c.line, "=") || strings.HasPrefix(c.line, "-")) {
+		at = 1
+	}
+	if at == len(c.line) || c.names == nil {
+		return
+	}
+	fold := func(s string) string {
+		b := []byte(a.flow.menuDisplayText(s))
+		for i := range b {
+			b[i] = gameMenuLower(b[i], a.flow.menuSelector())
+		}
+		return string(b)
+	}
+	word := fold(c.line[at:])
+	for _, name := range c.names() {
+		if strings.HasPrefix(fold(name), word) {
+			if line := c.line[:at] + name; utf8.RuneCountInString(line) <= cheatChatLimit {
+				c.line, c.pos = line, len(c.history)
+			}
+			return
+		}
+	}
+}
 
 func (a *App) cheatsUnlocked() bool {
 	return a.cheatInput.unlocked != nil && a.cheatInput.unlocked()
@@ -121,10 +158,12 @@ func (a *App) stepCheatChat(in appInput) appInput {
 			}
 		case in.Up || in.Down:
 			c.recall(in.Up)
+		case in.PaneMode:
+			a.completeChatName()
 		default:
 			if !in.Viewer.Alt {
 				keys := textInputKeys(in)
-				rules := TextInputRules{AppendOnly: true, SplitLineBreaks: true, ByteLimit: cheatChatLimit}
+				rules := TextInputRules{AppendOnly: true, SplitLineBreaks: true, Limit: cheatChatLimit}
 				if keys.Backspace {
 					c.line = trimChatFront(widgetkit.EditText(TextInputState{Text: c.line}, TextInputKeys{Backspace: true}, rules).Text)
 					if n := len(c.history); c.line == "" && n > 0 {

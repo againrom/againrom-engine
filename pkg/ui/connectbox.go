@@ -202,13 +202,16 @@ func (f *flow) connectionDialog(stage connectStage) Dialog {
 		if c.lobby.Map != "" {
 			d.Runs = []noticeRow{{{Text: c.lobby.Map}}}
 		}
+		if c.lobby.Fetch != "" {
+			d.Runs = []noticeRow{{{Text: f.menuText(c.lobby.Fetch)}}}
+		}
 		var players []noticeRow
 		for _, name := range c.lobby.Players {
 			players = append(players, noticeRow{{Text: f.menuText(name)}})
 		}
 		d.Lists = [][]noticeRow{players}
 		d.Answers, d.Default = []dialogAnswer{{Label: w.Games, Disabled: true}, {Label: w.Join, Disabled: true},
-			{Label: w.Create, Disabled: !c.hosting}, {Label: w.Cancel}}, connectCreate
+			{Label: w.Create, Disabled: !c.hosting || c.lobby.Waiting}, {Label: w.Cancel}}, connectCreate
 		return d
 	}
 	return Dialog{}
@@ -305,7 +308,7 @@ func (f *flow) hostGame(character, source string, g NetGame) {
 // second has joined; alone, the host enters the map as without a network.
 func (f *flow) startGame() {
 	c := &f.loadUI.connect
-	if c.game == nil || !c.hosting {
+	if c.game == nil || !c.hosting || c.lobby.Waiting {
 		return
 	}
 	if c.lobby.Ready {
@@ -347,7 +350,7 @@ func (f *flow) pollGame() {
 		f.showConnection(connectClosed)
 		f.enterCharacterOpener(character, l.Open)
 	default:
-		if !slices.Equal(l.Players, c.lobby.Players) || l.Map != c.lobby.Map || l.Ready != c.lobby.Ready {
+		if !slices.Equal(l.Players, c.lobby.Players) || l.Map != c.lobby.Map || l.Ready != c.lobby.Ready || l.Waiting != c.lobby.Waiting || l.Fetch != c.lobby.Fetch {
 			c.lobby = l
 			c.run.Dialog = f.connectionDialog(connectLobby)
 		}

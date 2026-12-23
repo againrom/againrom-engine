@@ -579,13 +579,32 @@ func (a *App) pageTooltip(p image.Point) tooltipTarget {
 	if !v.page.RowHint {
 		return tooltipTarget{}
 	}
-	row, ok := a.pageListBox(v).RowAt(p)
+	box := a.pageListBox(v)
+	// The size and level columns of the map choice answer beside an empty part
+	// of the list too (R2-ENGINE-6111).
+	if x := p.X - box.Rect.Min.X; v.ui.choice.open && len(v.page.Columns) != 0 && x >= mapHintSizeX && p.In(box.Rect) {
+		column := 1
+		if x >= mapHintLevelX {
+			column = 3
+		}
+		lines, _ := mapListColumnLines(a.flow.words, column)
+		return tooltipTarget{tooltipText, fmt.Sprintf("page/column/%d", column), lines, a.tooltip.baseFont}
+	}
+	row, ok := box.RowAt(p)
 	if !ok {
 		return tooltipTarget{}
 	}
 	top, count := v.list.Visible()
 	if row >= count {
 		return tooltipTarget{}
+	}
+	if v.ui.choice.open {
+		r := v.list.Rows()[top+row]
+		if r.Description == "" {
+			r.Description, _, _ = strings.Cut(r.Text, "\t")
+		}
+		lines, _ := mapListHoverLines(a.flow.words, r)
+		return tooltipTarget{tooltipText, fmt.Sprintf("page/row/%d", top+row), lines, a.tooltip.baseFont}
 	}
 	i := top + row - v.first()
 	if i < 0 || i >= len(v.saves) || v.saves[i].Detail == "" {

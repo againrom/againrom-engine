@@ -45,6 +45,8 @@ type TurnPacket struct {
 	// Chat, when set, carries one chat line outside the turn schedule and
 	// world digest.
 	Chat *NetChat `json:",omitempty"`
+	// File, when set, carries the host's map to the joined player.
+	File *NetMapFile `json:",omitempty"`
 }
 
 // NetChat is one chat line carried over the turn transport outside the
@@ -84,8 +86,10 @@ type SessionStart struct {
 	Name      string
 	Character []byte
 	Map       string
-	Random    random.Session
-	Begin     bool
+	// MapSum is mapFileSum of the host's map.
+	MapSum uint32 `json:",omitempty"`
+	Random random.Session
+	Begin  bool
 	// Rules are the map's rules by the sender's session config, used from the
 	// host's Begin.
 	Rules startRules
@@ -430,8 +434,11 @@ func (s *turnSchedule) take(pkts []TurnPacket) {
 			}
 			continue
 		}
-		// A command for another player's slot is no one's to author.
-		if slices.ContainsFunc(pkt.Commands, func(c sim.Command) bool { return namesPlayer(c) && c.Player != pkt.Player }) {
+		// A command for another player's slot is no one's to author, but the
+		// host may take a player out.
+		if slices.ContainsFunc(pkt.Commands, func(c sim.Command) bool {
+			return namesPlayer(c) && c.Player != pkt.Player && (c.Kind != sim.KindLeaveSession || pkt.Player != s.host)
+		}) {
 			s.finish(SessionDesync)
 			return
 		}
