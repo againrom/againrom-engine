@@ -289,6 +289,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Loading a mission no longer changes the formation, retreat and automatic casting you play with; Game Options shows the save's formation and retreat until you press OK or their key. A save made in a town now keeps both.
 - [BASE] The map check now names what the game leaves out of your map: a unit of an unknown kind, on blocked ground or on another unit, a bad item, and a trigger that loses its run-once mark.
 - [ROM2] A mission row with `after` or `AutoGetMission`, or an inn row, now opens a mission a mod adds, `-check` names what a win really opens, the map editor saves such a row, and a mod's `globalmap.txt` may hold only the cards it changes. A row of kind `campaign` with a `party` is refused at start, and a town save drops the place of a mission the changed mod no longer has.
+- [BASE] The groups bound with Ctrl and a digit are now kept in a mission save, and a save of the original gives its groups too. Before, every digit was empty after a load.
 
 ### For developers
 

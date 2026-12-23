@@ -3,6 +3,7 @@ package sav
 import (
 	"encoding/binary"
 	"fmt"
+	"slices"
 	"strings"
 
 	"againrom/pkg/formats/reg"
@@ -134,6 +135,25 @@ func (s *cityState) leafIndex() *stateLeafIndex {
 		values = append(values, CityStateRecordData{path, CityStateValueData{v.kind, v.int32, v.bytes}})
 	}
 	return indexStateLeaves(s.rootKind, dirs, values)
+}
+
+// storeStateRecord replaces or appends a record; records stay sorted by path.
+func storeStateRecord(state *DocumentStateData, r CityStateRecordData) {
+	records := slices.Clone(state.ValueRecords)
+	if at := StateLeafRecords(state.RootKind, state.DirectoryRecords, records, r.Path); len(at) == 0 {
+		records = append(records, r)
+	} else {
+		r.Path = records[at[0]].Path
+		records[at[0]] = r
+	}
+	slices.SortFunc(records, func(a, b CityStateRecordData) int { return strings.Compare(a.Path, b.Path) })
+	state.ValueRecords = records
+}
+
+func removeStateRecord(state *DocumentStateData, path string) {
+	state.ValueRecords = slices.DeleteFunc(slices.Clone(state.ValueRecords), func(r CityStateRecordData) bool {
+		return StateRecordIs(state.RootKind, state.DirectoryRecords, r.Path, path)
+	})
 }
 
 // ReadStateLeaf selects at most one value. Absence is distinct from ambiguity;

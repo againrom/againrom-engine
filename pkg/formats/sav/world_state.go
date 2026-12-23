@@ -213,8 +213,11 @@ func worldStateShape(state *cityState) ([]stateDirectory, error) {
 	if _, err := worldStateSerializedSize(state); err != nil {
 		return nil, err
 	}
-	shape, err := placeSupplementLeaves(state, append([]stateDirectory(nil), cityStateShape...), worldForm)
+	shape, err := commonStateShape(state)
 	if err != nil {
+		return nil, err
+	}
+	if shape, err = placeSupplementLeaves(state, shape, worldForm); err != nil {
 		return nil, err
 	}
 	shape = append(shape, stateDirectory{"Fog", []stateLeaf{{"FirstState", 2}, {"Data", 6}}})

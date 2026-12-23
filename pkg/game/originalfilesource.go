@@ -280,44 +280,59 @@ func (o applicationOrigin) state() (OriginalStateData, error) {
 	// A repeated id is checked against the actors that carry it when the
 	// selection is bound (applicationSelection).
 	state.Selection = selection
+	for n := range state.Groups {
+		group, _, err := originalObjectIDs(store, sav.ObjectGroupPath(n), wordSelection)
+		if err != nil {
+			return state, err
+		}
+		if len(group) > 1<<16 {
+			return state, fmt.Errorf("original application group %d exceeds 65536 actors", n)
+		}
+		state.Groups[n] = group
+	}
 	if _, err := pressedSpellID(rows, state.Pressed); err != nil {
 		return state, err
 	}
 	return state, nil
 }
 
-// originalSelectionState reads Objects/Selection. The first game's is the
-// int array of runtime IDs; the second game's word-array reader admits an int
+// originalSelectionState reads Objects/Selection, which every store holds.
+func originalSelectionState(store sav.DocumentStateData, wordSelection bool) ([]uint32, error) {
+	selection, present, err := originalObjectIDs(store, "/Objects/Selection", wordSelection)
+	if err == nil && !present {
+		err = fmt.Errorf("original application is missing /Objects/Selection")
+	}
+	return selection, err
+}
+
+// originalObjectIDs reads one list of runtime IDs of Objects. The first
+// game's is an int array; the second game's word-array reader admits an int
 // array as each dword's low word and a scalar int as one word, its low byte
 // (R2-ENGINE-4202). Other record kinds stay refused.
-func originalSelectionState(store sav.DocumentStateData, wordSelection bool) ([]uint32, error) {
-	if wordSelection {
-		value, present, err := store.ReadLeaf("/Objects/Selection")
+func originalObjectIDs(store sav.DocumentStateData, path string, words bool) ([]uint32, bool, error) {
+	value, present, err := store.ReadLeaf(path)
+	if err != nil || !present {
+		return nil, false, err
+	}
+	if words {
+		list, err := sav.StateWordWords(value)
 		if err != nil {
-			return nil, err
+			return nil, true, fmt.Errorf("original application has ambiguous or invalid %s: %w", path, err)
 		}
-		if !present {
-			return nil, fmt.Errorf("original application is missing /Objects/Selection")
-		}
-		words, err := sav.StateWordWords(value)
-		if err != nil {
-			return nil, fmt.Errorf("original application has ambiguous or invalid /Objects/Selection: %w", err)
-		}
-		out := make([]uint32, len(words))
-		for i, word := range words {
+		out := make([]uint32, len(list))
+		for i, word := range list {
 			out[i] = uint32(word)
 		}
-		return out, nil
+		return out, true, nil
 	}
-	selection, err := readStateLeaf(store, "/Objects/Selection", 6)
-	if err != nil {
-		return nil, err
+	if value, err = readStateLeaf(store, path, 6); err != nil {
+		return nil, true, err
 	}
-	out := make([]uint32, len(selection.Bytes)/4)
+	out := make([]uint32, len(value.Bytes)/4)
 	for i := range out {
-		out[i] = binary.LittleEndian.Uint32(selection.Bytes[4*i:])
+		out[i] = binary.LittleEndian.Uint32(value.Bytes[4*i:])
 	}
-	return out, nil
+	return out, true, nil
 }
 
 // sourceBoundActorIDs is the runtime ID of each living actor a mission file's

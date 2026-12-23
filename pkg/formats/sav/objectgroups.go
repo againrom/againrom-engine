@@ -1,0 +1,54 @@
+package sav
+
+import (
+	"encoding/binary"
+	"slices"
+	"strconv"
+)
+
+// ObjectGroups is the count of numbered unit groups a state store can hold
+// beside the selection: the int arrays Group0 to Group9 of /Objects, each
+// present only when it has a unit (SAV-1437, R2-SESSION-577).
+const ObjectGroups = 10
+
+const objectsDirectory = "Objects"
+
+func objectGroupName(n int) string { return "Group" + strconv.Itoa(n) }
+
+// ObjectGroupPath is the leaf of numbered group n.
+func ObjectGroupPath(n int) string { return "/" + objectsDirectory + "/" + objectGroupName(n) }
+
+// SetObjectGroup writes the runtime IDs of numbered group n. A group without
+// a unit has no leaf.
+func SetObjectGroup(state *DocumentStateData, n int, ids []uint32) {
+	if len(ids) == 0 {
+		removeStateRecord(state, ObjectGroupPath(n))
+		return
+	}
+	data := make([]byte, 0, 4*len(ids))
+	for _, id := range ids {
+		data = binary.LittleEndian.AppendUint32(data, id)
+	}
+	storeStateRecord(state, CityStateRecordData{Path: ObjectGroupPath(n), Value: CityStateValueData{Kind: 6, Bytes: data}})
+}
+
+// commonStateShape is the shape a town and a mission store share, with the
+// numbered groups state holds, in name order.
+func commonStateShape(state *cityState) ([]stateDirectory, error) {
+	shape := slices.Clone(cityStateShape)
+	if state == nil {
+		return shape, nil
+	}
+	at := slices.IndexFunc(shape, func(d stateDirectory) bool { return d.directory == objectsDirectory })
+	lookup := state.leafIndex()
+	var children []stateLeaf
+	for n := range ObjectGroups {
+		if _, present, err := lookup.read(ObjectGroupPath(n)); err != nil {
+			return nil, err
+		} else if present {
+			children = append(children, stateLeaf{objectGroupName(n), 6})
+		}
+	}
+	shape[at].children = append(children, shape[at].children...)
+	return shape, nil
+}

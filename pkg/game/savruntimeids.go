@@ -252,8 +252,8 @@ func adoptMapRuntimeIDs(saved []byte, base uint32) ([]byte, error) {
 }
 
 // renameStateRuntimeIDs writes the new id where a state leaf names an object
-// by its old one: each entry of the selection and each projectile's
-// actiontarget (R2-ENGINE-614, R2-SESSION-245).
+// by its old one: each entry of the selection and of the numbered groups and
+// each projectile's actiontarget (R2-ENGINE-614, R2-SESSION-245).
 func renameStateRuntimeIDs(st *sav.DocumentStateData, keys map[uint32]uint32) error {
 	renamed := func(id uint32) uint32 {
 		if to, found := keys[id]; found {
@@ -261,13 +261,19 @@ func renameStateRuntimeIDs(st *sav.DocumentStateData, keys map[uint32]uint32) er
 		}
 		return id
 	}
-	if _, err := patchStateLeaf(st.RootKind, st.DirectoryRecords, st.ValueRecords, "/Objects/Selection", func(leaf *sav.CityStateValueData) error {
-		for n := 0; n+4 <= len(leaf.Bytes); n += 4 {
-			binary.LittleEndian.PutUint32(leaf.Bytes[n:], renamed(binary.LittleEndian.Uint32(leaf.Bytes[n:])))
+	lists := []string{"/Objects/Selection"}
+	for n := range sav.ObjectGroups {
+		lists = append(lists, sav.ObjectGroupPath(n))
+	}
+	for _, path := range lists {
+		if _, err := patchStateLeaf(st.RootKind, st.DirectoryRecords, st.ValueRecords, path, func(leaf *sav.CityStateValueData) error {
+			for n := 0; n+4 <= len(leaf.Bytes); n += 4 {
+				binary.LittleEndian.PutUint32(leaf.Bytes[n:], renamed(binary.LittleEndian.Uint32(leaf.Bytes[n:])))
+			}
+			return nil
+		}); err != nil {
+			return err
 		}
-		return nil
-	}); err != nil {
-		return err
 	}
 	seen := map[string]bool{}
 	for _, record := range st.ValueRecords {

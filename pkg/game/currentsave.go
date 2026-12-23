@@ -190,7 +190,8 @@ func cityBaseDocument(table *mapload.Table, s Snapshot) (sav.DocumentData, []int
 		}
 		return nil
 	}
-	city, err := nativeCityDataConstruct(s.Party, nil, table, s.Difficulty, empty, applyHuman, townRuntimeIDs(s.Party, s.OriginalCity))
+	ids := townRuntimeIDs(s.Party, s.OriginalCity)
+	city, err := nativeCityDataConstruct(s.Party, nil, table, s.Difficulty, empty, applyHuman, ids)
 	if err != nil {
 		return sav.DocumentData{}, nil, err
 	}
@@ -208,6 +209,7 @@ func cityBaseDocument(table *mapload.Table, s Snapshot) (sav.DocumentData, []int
 	if err := projectCityApplication(&city, s.ApplicationState, s.townOptions); err != nil {
 		return sav.DocumentData{}, nil, err
 	}
+	writeTownGroups(&city, s.townOptions, ids.kept)
 	base, err := sav.CityFromData(city)
 	if err != nil {
 		return sav.DocumentData{}, nil, err
@@ -348,6 +350,11 @@ func townApplicationOptions(city *SnapshotOriginalCity) ([]sav.CityStateRecordDa
 		}
 		if present && value.Kind == 2 {
 			out = append(out, sav.CityStateRecordData{Path: path, Value: value})
+		}
+	}
+	for n := range sav.ObjectGroups {
+		if value, present, err := state.ReadLeaf(sav.ObjectGroupPath(n)); err == nil && present && value.Kind == 6 {
+			out = append(out, sav.CityStateRecordData{Path: sav.ObjectGroupPath(n), Value: value})
 		}
 	}
 	return out, nil

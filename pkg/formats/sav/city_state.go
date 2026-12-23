@@ -197,7 +197,11 @@ func validateCityStateFor(state *cityState, p *Profile) error {
 }
 
 func currentCityStateShape(state *cityState) ([]stateDirectory, error) {
-	return placeSupplementLeaves(state, append([]stateDirectory(nil), cityStateShape...), cityForm)
+	shape, err := commonStateShape(state)
+	if err != nil {
+		return nil, err
+	}
+	return placeSupplementLeaves(state, shape, cityForm)
 }
 
 func validateStateShape(state *cityState, shape []stateDirectory, p *Profile) error {
@@ -239,9 +243,9 @@ func validateStateShape(state *cityState, shape []stateDirectory, p *Profile) er
 			}
 			if value.Kind != child.kind {
 				// The second game's word-array reader admits a scalar int
-				// Selection as one word (R2-ENGINE-4202).
-				scalarSelection := p.wordSelection && value.Kind == 2 && directory.directory == "Objects" && child.name == "Selection"
-				if !scalarSelection {
+				// Selection or Group as one word (R2-ENGINE-4202).
+				scalarWord := p.wordSelection && value.Kind == 2 && directory.directory == objectsDirectory
+				if !scalarWord {
 					return fmt.Errorf("sav: city state %s kind is %d, want %d", path, value.Kind, child.kind)
 				}
 			}

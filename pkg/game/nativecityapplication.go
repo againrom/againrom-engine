@@ -80,6 +80,24 @@ func withLeaf(leaves []sav.CityStateRecordData, path string, change func(int32) 
 	return out
 }
 
+// writeTownGroups writes the numbered groups of the loaded town file with the
+// members that keep the id it gave them. A mission's end replaces the town's
+// leaves, and with them these groups.
+func writeTownGroups(data *sav.CityData, loaded []sav.CityStateRecordData, kept map[string]uint32) {
+	present := map[uint32]bool{}
+	for _, id := range kept {
+		present[id] = true
+	}
+	source := sav.DocumentStateData{RootKind: 17, ValueRecords: loaded}
+	state := sav.DocumentStateData{RootKind: data.State.RootKind, DirectoryRecords: data.State.DirectoryRecords, ValueRecords: data.State.ValueRecords}
+	for n := range sav.ObjectGroups {
+		if ids, held, err := originalObjectIDs(source, sav.ObjectGroupPath(n), false); err == nil && held {
+			sav.SetObjectGroup(&state, n, slices.DeleteFunc(ids, func(id uint32) bool { return !present[id] }))
+		}
+	}
+	data.State.ValueRecords = state.ValueRecords
+}
+
 // projectCityApplication fills a town document's option, panel and view
 // leaves by the SAV source order instead of leaving NewCityStateData's typed
 // zeros (DIV-878): current application state when the session has one, else

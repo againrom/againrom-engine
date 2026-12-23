@@ -9,6 +9,9 @@ import (
 	"againrom/pkg/render/terrain"
 )
 
+// SelectionGroups is the count of numbered groups the digit row assigns.
+const SelectionGroups = 10
+
 // SaveApplicationState is the current mission application state, detached from
 // the viewer. ViewX/Y are the scroll origin in cells, before the terrain
 // projection's canvas translation. Native saves keep fractional origins and
@@ -17,7 +20,9 @@ type SaveApplicationState struct {
 	Selection []uint32
 	// Structures are the selected structure IDs: the one a click selected
 	// while no actor is (selectedStructure), or those a LOAD selected.
-	Structures                   []uint32
+	Structures []uint32
+	// Groups are the present members of each numbered group.
+	Groups                       [SelectionGroups][]uint32
 	ViewX, ViewY, Zoom           float64
 	InventoryOpen, SpellBookOpen bool
 	// MinimapOpen remains a historical wire field; false no longer hides the map.
@@ -51,6 +56,11 @@ func (v *Viewer) SaveApplication() SaveApplicationState {
 		s.Structures = append(s.Structures, ref.ID)
 		slices.Sort(s.Structures)
 	}
+	for n := range v.groups {
+		for _, e := range presentSelected(v.groups[n], v.entities) {
+			s.Groups[n] = append(s.Groups[n], e.ID)
+		}
+	}
 	if v.cam != nil {
 		s.ViewX = v.cam.X / camera.CellSize
 		s.ViewY = (v.cam.Y + v.projectionMinY()) / camera.CellSize
@@ -71,6 +81,16 @@ func ValidateSaveApplication(s SaveApplicationState) error {
 	for i, id := range s.Structures {
 		if i > 0 && id <= s.Structures[i-1] {
 			return fmt.Errorf("saved application structure selection is not a unique ascending list")
+		}
+	}
+	for n, group := range s.Groups {
+		if len(group) > 1<<16 {
+			return fmt.Errorf("saved application group %d exceeds 65536 actors", n)
+		}
+		for i, id := range group {
+			if i > 0 && id <= group[i-1] {
+				return fmt.Errorf("saved application group %d is not a unique ascending entity list", n)
+			}
 		}
 	}
 	for _, x := range []float64{s.ViewX, s.ViewY, s.Zoom} {
@@ -112,6 +132,9 @@ func (v *Viewer) RestoreSaveApplication(s SaveApplicationState) error {
 		}
 	}
 	v.sel = slices.Clone(s.Selection)
+	for n := range v.groups {
+		v.groups[n] = slices.Clone(s.Groups[n])
+	}
 	// Every listed structure stays selected (MISSION-169). One alone, that a
 	// plain click could select, is also the one the panel reads.
 	v.selStructure, v.loadedStructures = InspectionSubject{}, slices.Clone(s.Structures)

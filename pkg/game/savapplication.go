@@ -21,6 +21,8 @@ type OriginalStateData struct {
 	Wimpy, ShowHP, FlyingHP, Formation, Speed, ShowTimeFlow int32
 	InventoryOpen, BookOpen, Pressed, ViewX, ViewY          int32
 	Selection                                               []uint32
+	// Groups are the runtime IDs of Objects/Group0 to Group9.
+	Groups [sav.ObjectGroups][]uint32
 }
 
 // SnapshotApplicationState is additive native persistence. Original and Baseline
@@ -58,6 +60,11 @@ func cloneApplicationState(s *SnapshotApplicationState) *SnapshotApplicationStat
 	out.Original.Selection = append([]uint32(nil), s.Original.Selection...)
 	out.View.Structures = append([]uint32(nil), s.View.Structures...)
 	out.Baseline.Structures = append([]uint32(nil), s.Baseline.Structures...)
+	for n := range out.View.Groups {
+		out.View.Groups[n] = append([]uint32(nil), s.View.Groups[n]...)
+		out.Baseline.Groups[n] = append([]uint32(nil), s.Baseline.Groups[n]...)
+		out.Original.Groups[n] = append([]uint32(nil), s.Original.Groups[n]...)
+	}
 	return &out
 }
 
@@ -156,6 +163,7 @@ func (a *fileApplication) view(view ui.SaveApplicationState) (*SnapshotApplicati
 	raw := a.raw
 	raw.Selection = heldSelection(raw.Selection, a.ids, a.structures)
 	view.Selection, view.Structures = selection, structures
+	view.Groups = applicationGroups(raw.Groups, a.ids)
 	view.ViewX, view.ViewY, view.Zoom = float64(raw.ViewX), float64(raw.ViewY), 1
 	view.InventoryOpen, view.SpellBookOpen = raw.InventoryOpen != 0, raw.BookOpen != 0
 	view.ShowHealth, view.FlyingHP, view.TimeFlow = raw.ShowHP != 0, raw.FlyingHP != 0, raw.ShowTimeFlow != 0
@@ -333,6 +341,47 @@ func heldSelection(raw []uint32, byEntity, byStructure map[uint32]uint32) []uint
 		}
 	}
 	return out
+}
+
+// applicationGroups names the actors each saved group holds, bound as the
+// selection's are. An id that names no actor, or no certain one, is left out
+// (SAV-1487, R2-ENGINE-3087).
+func applicationGroups(raw [sav.ObjectGroups][]uint32, byEntity map[uint32]uint32) (out [ui.SelectionGroups][]uint32) {
+	for n, ids := range raw {
+		entries := map[uint32]int{}
+		for _, id := range ids {
+			entries[id]++
+		}
+		delete(entries, 0)
+		for id, count := range entries {
+			if members, _, err := applicationSelection(slices.Repeat([]uint32{id}, count), byEntity, nil); err == nil {
+				out[n] = append(out[n], members...)
+			}
+		}
+		slices.Sort(out[n])
+		out[n] = slices.Compact(out[n])
+	}
+	return out
+}
+
+// writeObjectGroups writes each group's list from its members' runtime IDs;
+// an empty group has none (SAV-1437). The IDs the loaded list held keep its
+// order; the others follow in entity order.
+func writeObjectGroups(doc *sav.DocumentData, app *SnapshotApplicationState, byEntity map[uint32]uint32) {
+	for n, members := range app.View.Groups {
+		place := map[uint32]int{}
+		for i, id := range app.Original.Groups[n] {
+			place[id] = i - len(app.Original.Groups[n])
+		}
+		var ids []uint32
+		for _, entity := range members {
+			if id := byEntity[entity]; id != 0 {
+				ids = append(ids, id)
+			}
+		}
+		slices.SortStableFunc(ids, func(a, b uint32) int { return place[a] - place[b] })
+		sav.SetObjectGroup(&doc.State, n, ids)
+	}
 }
 
 func normalizedWimpy(raw int32) int {
@@ -622,7 +671,7 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 		if err != nil {
 			return err
 		}
-		base := ui.SaveApplicationState{Selection: selection, Structures: structures, ViewX: float64(original.ViewX), ViewY: float64(original.ViewY), Zoom: 1,
+		base := ui.SaveApplicationState{Selection: selection, Structures: structures, Groups: applicationGroups(original.Groups, ids), ViewX: float64(original.ViewX), ViewY: float64(original.ViewY), Zoom: 1,
 			InventoryOpen: original.InventoryOpen != 0, SpellBookOpen: original.BookOpen != 0,
 			ShowHealth: original.ShowHP != 0, FlyingHP: original.FlyingHP != 0, TimeFlow: original.ShowTimeFlow != 0,
 			PressedSpell: pressed, PeriodUS: terrain.SpeedIndexPeriod(int(original.Speed))}
@@ -761,6 +810,7 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 		set(path, sav.CityStateValueData{Kind: 6, Bytes: data})
 	}
 	doc.State.ValueRecords = records
+	writeObjectGroups(doc, app, ids)
 	return nil
 }
 

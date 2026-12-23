@@ -1,0 +1,171 @@
+package game
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"testing"
+
+	"againrom/internal/synth"
+	"againrom/pkg/formats/sav"
+	"againrom/pkg/ui"
+)
+
+type savedGroups = [ui.SelectionGroups][]uint32
+
+func liveGroups(t *testing.T, f *FrontEnd) savedGroups {
+	t.Helper()
+	app, ok := f.LiveApplication()
+	if !ok {
+		t.Fatal("no live application")
+	}
+	return app.Groups
+}
+
+// A mission file with numbered groups gives them to the player in both games.
+// An id no unit has is skipped, a file without groups gives none, and our
+// SAVE writes the groups a cold LOAD gives back. A list the player left alone
+// keeps its order; a group whose units are gone leaves the file.
+func TestMissionFileGroupsReachTheDigitsInBothGames(t *testing.T) {
+	first := func(raw []byte) *FrontEnd {
+		t.Helper()
+		f := currentPoolFixtureFront(t, 91, 92)
+		f.Campaign = resolved(saveCampaign(), nil)
+		open, town, err := f.RestoreOriginal(raw)
+		if err != nil || town {
+			t.Fatalf("LOAD: town %v, %v", town, err)
+		}
+		if err := f.App("groups").OpenMission(open); err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	save := func(f *FrontEnd) ([]byte, sav.DocumentData) {
+		t.Helper()
+		s, label, err := f.Snapshot(true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := f.ExportCurrentSave(s, label)
+		if err != nil {
+			t.Fatalf("SAVE: %v", err)
+		}
+		doc, err := sav.DecodeDocumentData(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw, doc
+	}
+	absent := func(doc sav.DocumentData, groups ...int) {
+		t.Helper()
+		for _, n := range groups {
+			if _, present, err := doc.State.ReadLeaf(sav.ObjectGroupPath(n)); present || err != nil {
+				t.Fatalf("group %d is in the file: %v", n, err)
+			}
+		}
+	}
+
+	const gone = 77
+	a, b := uint32(1234007), uint32(2345009)
+	actors := []*poolFixtureActor{
+		{mapID: 91, cell: 0x100f, hp: 10, maxHP: 100, mana: 10, maxMana: 100, profile: literalProfile1107(), runtime: &a},
+		{mapID: 92, cell: 0x1211, hp: 20, maxHP: 100, mana: 10, maxMana: 100, profile: literalProfile1107(), runtime: &b},
+	}
+	front := currentPoolFixtureFront(t, 91, 92)
+	front.Campaign = resolved(saveCampaign(), nil)
+	plain := completeDocumentTail1115(t, front, clockFixture1112(9343, 584, actors...))
+	f := first(plain)
+	if got := liveGroups(t, f); !reflect.DeepEqual(got, savedGroups{}) {
+		t.Fatalf("a file without groups gave %v", got)
+	}
+	entity := map[uint32]uint32{}
+	for _, e := range f.live.world.Entities() {
+		entity[e.SourceBinding.RuntimeID] = uint32(e.ID)
+	}
+	both := []uint32{entity[a], entity[b]}
+	slices.Sort(both)
+
+	source, err := sav.DecodeDocumentData(plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sav.SetObjectGroup(&source.State, 0, []uint32{b, gone})
+	sav.SetObjectGroup(&source.State, 3, []uint32{b, a})
+	sav.SetObjectGroup(&source.State, 9, []uint32{gone})
+	raw, err := sav.EncodeDocumentData(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := savedGroups{0: {entity[b]}, 3: both}
+	f = first(raw)
+	if got := liveGroups(t, f); !reflect.DeepEqual(got, want) {
+		t.Fatalf("groups after LOAD %v, want %v", got, want)
+	}
+	written, doc := save(f)
+	if got := appLeafInts(t, &doc, sav.ObjectGroupPath(0)); !slices.Equal(got, []uint32{b}) {
+		t.Fatalf("Group0 %v, want the one present unit", got)
+	}
+	if got := appLeafInts(t, &doc, sav.ObjectGroupPath(3)); !slices.Equal(got, []uint32{b, a}) {
+		t.Fatalf("Group3 %v, want the file's own order", got)
+	}
+	absent(doc, 1, 9)
+	if got := liveGroups(t, first(written)); !reflect.DeepEqual(got, want) {
+		t.Fatalf("groups after our SAVE and LOAD %v, want %v", got, want)
+	}
+	f.live.view.SetEntities(nil)
+	if got := liveGroups(t, f); !reflect.DeepEqual(got, savedGroups{}) {
+		t.Fatalf("groups with no unit left %v", got)
+	}
+
+	// A town SAVE keeps the loaded file's groups with the members that keep
+	// their ids; a file whose members are not bound gives none.
+	loaded := sav.DocumentStateData{RootKind: 17}
+	sav.SetObjectGroup(&loaded, 2, []uint32{5, gone, 1})
+	sav.SetObjectGroup(&loaded, 6, []uint32{gone})
+	for _, unavailable := range []string{"", "unsupported topology"} {
+		city := &SnapshotOriginalCity{Unavailable: unavailable, loadedState: loaded,
+			Document: sav.CityData{State: sav.CityStateData{RootKind: 17, ValueRecords: loaded.ValueRecords}}}
+		options, err := townApplicationOptions(city)
+		if err != nil {
+			t.Fatal(err)
+		}
+		kept := map[string]uint32{"hero": 1, "companion": 5}
+		if unavailable != "" {
+			kept = townRuntimeIDs(nil, city).kept
+		}
+		town := sav.CityData{State: sav.NewCityStateData("Hero")}
+		writeTownGroups(&town, options, kept)
+		state := sav.DocumentData{State: sav.DocumentStateData{RootKind: 17, DirectoryRecords: town.State.DirectoryRecords, ValueRecords: town.State.ValueRecords}}
+		absent(state, 0, 6)
+		if unavailable != "" {
+			absent(state, 2)
+		} else if got := appLeafInts(t, &state, sav.ObjectGroupPath(2)); !slices.Equal(got, []uint32{5, 1}) {
+			t.Fatalf("town Group2 %v, want the kept members", got)
+		}
+	}
+
+	nodes := secondMissionStoreNodes(4, 0, -1)
+	for i := range nodes {
+		if nodes[i].Name == "Objects" {
+			nodes[i].Children = append([]synth.RegNode{{Name: "Group2", Kind: 0x06, Ints: []int32{gone, 1}},
+				{Name: "Group5", Kind: 0x02, Int: 1}}, nodes[i].Children...)
+		}
+	}
+	second, _, _ := secondMissionLoadFile(t, secondMissionFile(secondMissionFixtureHero(), synth.Reg(0x11, nodes)))
+	hero := []uint32{uint32(secondMissionActor(t, second.live.world).ID)}
+	want = savedGroups{2: hero, 5: hero}
+	if got := liveGroups(t, second); !reflect.DeepEqual(got, want) {
+		t.Fatalf("second game: groups after LOAD %v, want %v", got, want)
+	}
+	written, doc = save(second)
+	absent(doc, 0, 3)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "game0001.sav"), written, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cold, _ := secondMissionLoad(t, dir, "game0001.sav")
+	if got := liveGroups(t, cold); !reflect.DeepEqual(got, want) {
+		t.Fatalf("second game: groups after our SAVE and LOAD %v, want %v", got, want)
+	}
+}

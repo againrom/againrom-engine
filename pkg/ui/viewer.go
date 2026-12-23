@@ -1233,15 +1233,10 @@ type Viewer struct {
 
 	// groups is the ten numbered selection groups the digit row assigns and
 	// recalls (`AI-KEY-125`'s digit rows, `AI-SELECT-122`'s group clauses).
-	// Slot n holds whatever ids Ctrl+n was pressed over, in the selection's own
-	// ascending order.
-	//
-	// IT STORES IDS AND NOT ENTITIES. A group outlives the entity snapshot it
-	// was assigned from -- the snapshot is replaced whole every tick -- so a
-	// recall filters through presentSelected the same way every other reader of
-	// a selection does, and a group whose members have all died recalls the
-	// empty set rather than a stale one.
-	groups [10]selection
+	// Slot n holds the ids Ctrl+n was pressed over, or a LOAD gave, ascending.
+	// A recall and a SAVE filter them through presentSelected, so a group
+	// whose members are all gone is empty.
+	groups [SelectionGroups]selection
 
 	// groupBadges holds the composed digit pictures the group marks over units
 	// draw, keyed by the digits text.

@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"slices"
-	"strings"
 )
 
 // Supplement leaves: Againrom state as registry dword arrays under
@@ -151,21 +150,12 @@ func (d *supplementLeaf) lookupPayload(state DocumentStateData) ([]byte, bool, e
 	return d.payload(b), true, nil
 }
 
-// store replaces or appends the framed value; records stay sorted by path.
+// store replaces or appends the framed value.
 func (d *supplementLeaf) store(state *DocumentStateData, b []byte) error {
 	if _, _, err := d.lookup(*state); err != nil {
 		return err
 	}
-	r := CityStateRecordData{Path: d.path, Value: CityStateValueData{Kind: d.kind, Bytes: b}}
-	records := slices.Clone(state.ValueRecords)
-	if at := StateLeafRecords(state.RootKind, state.DirectoryRecords, records, d.path); len(at) == 0 {
-		records = append(records, r)
-	} else {
-		r.Path = records[at[0]].Path
-		records[at[0]] = r
-	}
-	slices.SortFunc(records, func(a, b CityStateRecordData) int { return strings.Compare(a.Path, b.Path) })
-	state.ValueRecords = records
+	storeStateRecord(state, CityStateRecordData{Path: d.path, Value: CityStateValueData{Kind: d.kind, Bytes: b}})
 	return nil
 }
 
@@ -184,9 +174,7 @@ func (d *supplementLeaf) remove(state *DocumentStateData) {
 	if state == nil {
 		return
 	}
-	state.ValueRecords = slices.DeleteFunc(slices.Clone(state.ValueRecords), func(r CityStateRecordData) bool {
-		return StateRecordIs(state.RootKind, state.DirectoryRecords, r.Path, d.path)
-	})
+	removeStateRecord(state, d.path)
 }
 
 // placeSupplementLeaves inserts each present leaf the form carries where its
