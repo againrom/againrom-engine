@@ -176,7 +176,10 @@ func TestReleaseMission101FireBallDestroysAndDrawsTheShippedSwitch(t *testing.T)
 	if err := legacyWorld.UnmarshalBinary(legacy); err != nil {
 		t.Fatal(err)
 	}
+	// The predecessor form names no structure owner; the mission's map does.
+	placed := slices.Clone(live.world.Structures())
 	*live.world = legacyWorld
+	live.world.DeclareStructures(placed)
 	mapload.BindSourceDerive(live.world)
 	// A second explicit command is kept in wind-up so migration still carries
 	// a genuine production book record, without inventing paid legacy state.

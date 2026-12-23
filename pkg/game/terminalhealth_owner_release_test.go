@@ -116,6 +116,11 @@ func TestReleaseTerminalHealthMaximumOwnerSAV(t *testing.T) {
 						t.Errorf("cycle %d source actor %+v disappeared", cycle, key)
 						continue
 					}
+					if expected.stage == 4 {
+						// The older engine wrote a finished body at its last
+						// health; the game keeps it in the last state (UNIT-650).
+						expected.health, expected.stage = -10001, 5
+					}
 					if actual.terminalHealthWords != expected.terminalHealthWords {
 						t.Errorf("cycle %d actor %+v Health/HealthMax/Stage=%+v, source %+v", cycle, key, actual.terminalHealthWords, expected.terminalHealthWords)
 					}

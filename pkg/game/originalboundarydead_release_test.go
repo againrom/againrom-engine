@@ -20,9 +20,12 @@ import (
 
 // originalBoundaryActor is a living actor record whose order sits at
 // sub-phase 0 with completion 1 and a nonzero countdown byte.
+// Progress is its order's: only 1 is a running strike (UNIT-625).
 type originalBoundaryActor struct {
 	Identity  uint32
 	Countdown uint32
+	Victim    uint32
+	Progress  byte
 }
 
 func originalBoundaryActors(t *testing.T, doc *sav.DocumentData) []originalBoundaryActor {
@@ -43,7 +46,11 @@ func originalBoundaryActors(t *testing.T, doc *sav.DocumentData) []originalBound
 		stage, _ := savedStructureValue(r, "Stage")
 		identity, _ := savedStructureValue(r, "Identity")
 		if binary.LittleEndian.Uint32(phase) == 0 && complete != 0 && countdown != 0 && target != 0 && stage == 0 {
-			out = append(out, originalBoundaryActor{Identity: identity, Countdown: countdown})
+			order, err := savedMotionRaw(r, "U158", 148)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, originalBoundaryActor{Identity: identity, Countdown: countdown, Victim: target, Progress: order[9]})
 		}
 	}
 	return out
@@ -163,6 +170,11 @@ func TestReleaseOriginalBoundaryAndDeadEffectsLoad(t *testing.T) {
 			var watched []sim.EntityID
 			for _, b := range boundary {
 				e, ok := originalEntityByIdentity(w, b.Identity)
+				if ok && b.Progress != 1 {
+					requireNoStrike(t, w, e.ID, b.Victim)
+					t.Logf("actor %#x: entity %d, order progress %d, countdown byte %d, no strike", b.Identity, e.ID, b.Progress, b.Countdown)
+					continue
+				}
 				if !ok || !e.HasAttackTarget || e.AttackPhase != sim.AttackBoundaryOne || e.AttackCountdown != 0 {
 					t.Fatalf("boundary actor %#x (countdown byte %d) loaded as %+v", b.Identity, b.Countdown, e)
 				}

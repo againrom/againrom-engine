@@ -60,6 +60,10 @@ func savedMotionFixture(t *testing.T, fineX, fineY uint8, stepX, stepY int8, dir
 
 func importSavedMotion(t *testing.T, w *World, m SavedActorMotion, cells []SavedActorCell, blocks []SavedActorBlock) {
 	t.Helper()
+	// A far search stores its route's last cell beside the route (AI-1112).
+	if n := len(m.StaticRoute); n > 0 {
+		binary.LittleEndian.PutUint16(m.Mover[0x76:], m.StaticRoute[n-1])
+	}
 	if err := w.ImportOriginalActorMotions([]SavedActorMotion{m}, cells, blocks); err != nil {
 		t.Fatal(err)
 	}

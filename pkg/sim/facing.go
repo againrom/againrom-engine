@@ -195,11 +195,15 @@ func (e *Entity) requestFacing(desired uint8, deferStep ...bool) bool {
 // turnTo starts or preserves the turn to h, a byte one of the heading laws
 // produced (heading.go). A turn does not destroy the stored route
 // (MOVE-TURN-044 corrects MOVE-TURN-031). Its result says the act must wait.
-func (w *World) turnTo(i int, h heading) bool {
+func (w *World) turnTo(i int, h heading) bool { return w.startTurn(i, uint8(h)) }
+
+// startTurn is the one start of a turn, for an order's heading and for the
+// byte an idle look draws. A loaded unit's saved mover ends here: it would
+// keep the old direction, and the next SAVE would store it.
+func (w *World) startTurn(i int, desired uint8) bool {
 	if w.motionActive(w.entities[i].ID) {
 		return true
 	}
-	desired := uint8(h)
 	if desired != w.entities[i].Facing {
 		w.invalidateActorMotion(w.entities[i].ID, "native turn supersedes original mover")
 	}
@@ -231,17 +235,7 @@ func (w *World) stepIdleTurn(i int) {
 	if o := w.savedOrder(e.ID); o != nil {
 		o.Raw[0x54] = 0
 	}
-	desired := e.Facing + 0x21 + uint8(w.rng.aiRange(190))
-	oldRemaining, oldDesired := e.TurnRemaining, e.DesiredFacing
-	already := w.turnAlreadyStepped(e.ID)
-	if e.requestFacing(desired, already) {
-		if !already {
-			w.markTurnStepped(e.ID)
-		}
-		if oldRemaining == 0 || oldDesired != desired {
-			e.startAction(w.tick, int64(e.TurnRemaining))
-		}
-	}
+	w.startTurn(i, e.Facing+0x21+uint8(w.rng.aiRange(190)))
 }
 
 // cancelTurnForTargetChange ends movement-owned progress when a destination is

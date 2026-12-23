@@ -11,7 +11,7 @@ import "encoding/binary"
 // SAV-630, SAV-631, SAV-632, SAV-634, MOVE-283, SESSION-223, UNIT-557
 func (w *World) beginSavedRouteContinuation(i int, m *SavedActorMotion, listed bool) bool {
 	e := &w.entities[i]
-	route, near, goal, ok := w.savedWalk(i, m)
+	route, near, goal, anew, ok := w.savedWalk(i, m)
 	if !ok {
 		return false
 	}
@@ -23,6 +23,9 @@ func (w *World) beginSavedRouteContinuation(i int, m *SavedActorMotion, listed b
 	w.routes[i] = route
 	e.HasTarget, e.TargetX, e.TargetY = true, goal.x, goal.y
 	moverBodies[w.game.movers].loadWalk(e, &m.Mover)
+	if anew {
+		e.Walk = WalkRefresh{Age: e.Walk.Age}
+	}
 	if listed && len(near) > 0 && (cell{x: e.X, y: e.Y}).chebyshevTo(near[0]) == 1 {
 		e.Walk.list(near[0])
 	}
@@ -33,10 +36,12 @@ func (w *World) beginSavedRouteContinuation(i int, m *SavedActorMotion, listed b
 // far route left, the near list and the goal. Only a walk, an attack and a
 // cast at a unit use a saved route (SESSION-223); any other order stands,
 // whatever lists it carries. A walk keeps the lists only while its destination
-// is the one its last static search was for, else that search runs anew
-// (MOVE-283), and with no static node left it goes on to that search's end
-// (MOVE-208). A near list that itself leads to the goal serves as the route.
-func (w *World) savedWalk(i int, m *SavedActorMotion) (far, near []cell, goal cell, ok bool) {
+// is the one its last static search was for, else that search runs anew and its
+// count restarts (MOVE-130). With no static node left it goes on to that
+// search's end (MOVE-208), where the static list always ends (AI-1112). This
+// engine's saves may name no searched target, or keep an older walk's list: a
+// list is walked only where it ends at the cell the words name.
+func (w *World) savedWalk(i int, m *SavedActorMotion) (far, near []cell, goal cell, anew, ok bool) {
 	e := &w.entities[i]
 	here := cell{x: e.X, y: e.Y}
 	unpack := func(list []uint16) (out []cell) {
@@ -47,30 +52,40 @@ func (w *World) savedWalk(i int, m *SavedActorMotion) (far, near []cell, goal ce
 		}
 		return out
 	}
+	endsAt := func(list []cell, at cell) bool { return len(list) > 0 && list[len(list)-1] == at }
 	far, near = unpack(m.StaticRoute), unpack(m.DynamicRoute)
 	known := false
 	if o := w.savedOrder(e.ID); o != nil {
 		switch kind, asked, last := o.Raw[8], binary.LittleEndian.Uint16(o.Raw[10:]), readWalkClaim(&m.Mover); {
 		case kind == 5 || kind == 8:
 		case kind != 1:
-			return nil, nil, cell{}, false
+			return nil, nil, cell{}, false, false
+		case asked != 0 && last.Target == 0 && (endsAt(far, unpackCell(asked)) || endsAt(near, unpackCell(asked))):
+			goal, known = unpackCell(asked), true
+			if !endsAt(far, goal) {
+				far = near
+			}
+			near = nil // no search of this engine listed a step
 		case asked != 0 && asked != last.Target:
-			far, near, goal, known = nil, nil, unpackCell(asked), true
+			far, near, goal, known, anew = nil, nil, unpackCell(asked), true, true
 		case last.Claim != 0:
 			goal, known = unpackCell(last.Claim), true
+			if len(far) > 0 && !endsAt(far, goal) {
+				far, near = nil, nil
+			}
 		}
 	}
-	if len(far) == 0 && len(near) > 0 && (!known || near[len(near)-1] == goal) {
+	if len(far) == 0 && len(near) > 0 && (!known || endsAt(near, goal)) {
 		far = near
 	}
 	if len(far) > 0 {
 		goal, known = far[len(far)-1], true
 	}
 	if !known {
-		return nil, nil, cell{}, false
+		return nil, nil, cell{}, false, false
 	}
 	_, inside := w.cellIndex(goal.x, goal.y)
-	return far, near, goal, inside && goal != here
+	return far, near, goal, anew, inside && goal != here
 }
 
 func unpackCell(p uint16) cell { return cell{x: int32(p & 255), y: int32(p >> 8)} }

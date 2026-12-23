@@ -169,6 +169,10 @@ func TestSavedCurrentOrder1115ScriptToDocumentAndNativeContinuation(t *testing.T
 				if got.ActorState != tc.state {
 					t.Fatal("current state missing", got.ActorState, tc.state)
 				}
+				// SAVE writes progress 3 for an actor between two cells (UNIT-427).
+				if e, _ := front.live.world.Entity(binding.EntityID); e.Transit != 0 && want.Raw[9] == 0 {
+					want.Raw[9] = 3
+				}
 				if !slices.Equal(got.Order[:144], want.Raw[:]) {
 					t.Fatal("ordinary SAVE changed current Order144", got.Order[:144], want.Raw)
 				}

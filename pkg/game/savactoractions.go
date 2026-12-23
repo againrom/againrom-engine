@@ -444,11 +444,9 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 				bookCasts = append(bookCasts, c)
 			}
 		}
-		// Order kind 8 or 9 at progress 0 or 3 is a cast not yet begun: it
-		// starts from the order's own operands (SAV-1807). A scroll's order
-		// names no Spell.
-		if id, known := spellIDs[binary.LittleEndian.Uint32(order[0x30:])]; (order[8] == 8 || order[8] == 9) &&
-			(order[9] == 0 || order[9] == 3) && known && id <= 0xffff {
+		// A cast not yet begun starts from the order's own operands
+		// (SAV-1807). A scroll's order names no Spell.
+		if id, known := spellIDs[binary.LittleEndian.Uint32(order[0x30:])]; savedCastWaits(order) && known && id <= 0xffff {
 			c := sim.OriginalBookCast{Entity: b.EntityID, Spell: uint16(id), AtCell: order[8] == 9, Ordered: true}
 			aimed := c.AtCell
 			if c.AtCell {
@@ -464,7 +462,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		// its order+0c, and the saved step goes on as saved: no attack is
 		// restored from it (AI-1252, SAV-1638).
 		movesOnly := binary.LittleEndian.Uint32(stateRaw) == 1 && order[8] == 1
-		victims := savedVictimsOf(ms.World, keys, byIDForTargeting, b.EntityID, r, order, binary.LittleEndian.Uint32(stateRaw))
+		victims := savedVictimsOf(ms.World, keys, bodyKeys, byIDForTargeting, b.EntityID, r, order, binary.LittleEndian.Uint32(stateRaw))
 		a.Struck, a.HasStruck, a.Stands = victims.struck, victims.hasStruck, victims.stands
 		if victims.strikes && (action == 0xd || action == 0xe) {
 			action = 3 // the executor's next pass stores it from progress 1 (AI-354)
@@ -587,7 +585,7 @@ type savedVictims struct {
 	stands bool
 }
 
-func savedVictimsOf(w *sim.World, keys *savedActorKeys, byID map[sim.EntityID]sim.Entity, id sim.EntityID, r *sav.DocumentRecordData, order []byte, state uint32) savedVictims {
+func savedVictimsOf(w *sim.World, keys *savedActorKeys, bodies savedActorNames, byID map[sim.EntityID]sim.Entity, id sim.EntityID, r *sav.DocumentRecordData, order []byte, state uint32) savedVictims {
 	var v savedVictims
 	stage, err := savedStructureValue(r, "Stage")
 	source := byID[id]
@@ -595,7 +593,10 @@ func savedVictimsOf(w *sim.World, keys *savedActorKeys, byID map[sim.EntityID]si
 		return v
 	}
 	active, _ := savedStructureValue(r, "U5C")
-	v.struck, v.hasStruck = keys.Resolve(active)
+	if v.struck, v.hasStruck = keys.Resolve(active); !v.hasStruck {
+		// The word also maps to a dead actor of the file (SAV-1262).
+		v.struck, v.hasStruck = bodies[active]
+	}
 	_, held := byID[v.struck]
 	v.hasStruck = v.hasStruck && held && v.struck != id
 	v.strikes, v.stands = order[9] == 1, order[8] == 6
@@ -651,10 +652,17 @@ func originalAttackCycle(phase, complete, action uint32, progress byte, countdow
 	return sim.AttackReady, int32(countdown), false
 }
 
+// savedCastWaits reports an order of kind 8 or 9 at progress 0 or 3: a cast not
+// yet begun (SAV-1807).
+func savedCastWaits(order []byte) bool {
+	return (order[8] == 8 || order[8] == 9) && (order[9] == 0 || order[9] == 3)
+}
+
 // holdOrderResidues keeps the completion and countdown bytes of a living
 // actor in sub-phase 0 where they differ from the words the World writes for
 // it: no order cycle reads them before a charge start overwrites them
-// (HERO-CROSSHOLD-146, HERO-CADENCE-112).
+// (HERO-CROSSHOLD-146, HERO-CADENCE-112). A book cast that runs writes both
+// words itself; one that waits has written neither.
 func holdOrderResidues(state *SnapshotSAVDocument, w *sim.World, held map[sim.EntityID]sim.HeldOrder) error {
 	var books map[uint16]uint32
 	if !w.ResidueOverBookCasts() {
@@ -666,10 +674,19 @@ func holdOrderResidues(state *SnapshotSAVDocument, w *sim.World, held map[sim.En
 	}
 	for _, b := range state.Actors {
 		e, ok := byID[b.EntityID]
-		if _, taken := held[b.EntityID]; b.Retired || !ok || taken || !e.Alive() || books[b.ObjectIndex] != 0 {
+		if _, taken := held[b.EntityID]; b.Retired || !ok || taken || !e.Alive() {
 			continue
 		}
 		r := &state.Document.Objects[b.ObjectIndex-1]
+		if books[b.ObjectIndex] != 0 {
+			order, err := savedMotionRaw(r, "U158", 148)
+			if err != nil {
+				return err
+			}
+			if !savedCastWaits(order) {
+				continue
+			}
+		}
 		phase, err := savedMotionRaw(r, "U58", 4)
 		if err != nil {
 			return err

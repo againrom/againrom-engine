@@ -232,6 +232,8 @@ modder or developer can notice gets no entry.
 - [BASE] A building on a map can carry a name of its own, given by the map's author: the game shows it wherever it showed the name of the building's kind; the editor's building window has a Name line for it.
 - [ROM2] On a Russian install, a name a mod gives to one unit on a map in a UTF-8 page shows in the right letters; before, its letters were replaced by others.
 - [ROM2] A hero who enters mission 80 alone no longer wins it at once: he can fight there and carry the crown home.
+- [ROM1] After a load, a unit that had turned to look around keeps facing the way it was saved; before, it turned back.
+- [ROM1] A unit saved while walking goes on after a load at once and to the place it was ordered to; before, some units stood still for a moment or set off to an older place.
 
 ### For map makers and modders
 

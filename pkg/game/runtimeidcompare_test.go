@@ -14,7 +14,8 @@ import (
 // constructor's bit and an Item's mark are the file's, so a World that picked
 // up a Sack since its own LOAD holds a bit the next LOAD does not. Every other
 // field of w stays, so a comparison against loaded still covers every carried
-// id, and play continued from w allocates as play continued from loaded.
+// id, and play continued from w allocates as play continued from loaded. A
+// first-game LOAD also leaves no building caster (UNIT-615), so w drops its own.
 func adoptLoadedAllocator(t testing.TB, w, loaded *sim.World) *sim.World {
 	t.Helper()
 	marks := loaded.RuntimeIDMarks()
@@ -23,6 +24,9 @@ func adoptLoadedAllocator(t testing.TB, w, loaded *sim.World) *sim.World {
 		records[i] = sim.RuntimeIDLoad{Saved: uint32(id)}
 	}
 	w.RestoreRuntimeIDs(records)
+	if !w.SavesBuildingCasters() {
+		w.DeclareBuildingCasters(nil)
+	}
 	return w
 }
 

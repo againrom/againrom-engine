@@ -59,6 +59,7 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 	if err = world.UnmarshalBinary(s.World); err != nil {
 		return sav.DocumentData{}, err
 	}
+	decodeWorldCarriers(s, &world)
 	actions, err := readCurrentActions(state.Document)
 	if err != nil {
 		return sav.DocumentData{}, err

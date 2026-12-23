@@ -72,7 +72,9 @@ func storeMoverPursuit(e Entity, walk pursuitWalk, m *[MoverLen]byte, key func(E
 		kept := moverPursuitOf(m)
 		kept.Age = held.Age
 		if kept != held {
-			putMoverPursuit(m, held, walk.searched, !walk.claimed)
+			// The words a walk shares stay the search's while the actor walks
+			// nowhere: a cast armed during a strike has not begun to walk.
+			putMoverPursuit(m, held, walk.searched || !e.HasTarget, !walk.claimed)
 		}
 	}
 }

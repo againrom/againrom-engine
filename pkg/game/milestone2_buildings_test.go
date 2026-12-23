@@ -105,6 +105,13 @@ func buildings1145Expected(f *sav.File) ([]building1145Want, map[uint16]uint32, 
 	if uint64(n)*2 > uint64(end-p) {
 		return nil, nil, fmt.Errorf("Building root count exceeds span")
 	}
+	// A Building's Reference is the key of the Player that owns it.
+	owners := map[uint32]uint32{}
+	for _, player := range f.Players {
+		if key, ok := player.Field("This"); ok && key != 0 {
+			owners[key] = uint32(player.Slot)
+		}
+	}
 	var wants []building1145Want
 	seen := map[uint16]bool{}
 	for i := uint32(0); i < n; i++ {
@@ -148,6 +155,7 @@ func buildings1145Expected(f *sav.File) ([]building1145Want, map[uint16]uint32, 
 		if tag >= 0x8000 {
 			p = want.next
 		}
+		want.live.Owner = owners[want.source.Reference]
 		if !seen[row.ArchiveIndex] {
 			wants = append(wants, want)
 			seen[row.ArchiveIndex] = true

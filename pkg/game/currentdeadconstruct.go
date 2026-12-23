@@ -76,8 +76,8 @@ func (b *generatedDocumentBuilder) currentDeadRecord(record *sav.DocumentRecordD
 
 // worldDeadFields are the fields of a dead record the World holds for a body
 // it has no entity of: the decay tuple, the keys, the references, the place,
-// the pack's tail and the states the teardown stores. Every other value and
-// block comes from the loaded record, as the original writes the body's whole
+// the pack's tail and the states the teardown stores, and the health maximum
+// where the World knows it. Every other value and block comes from the loaded record, as the original writes the body's whole
 // record back (SAV-1837).
 var worldDeadFields = []string{"Identity", "Reference", "RuntimeID", "T08", "Stage", "Health", "U6C", "U5C", "U64", "U44", "U40",
 	"Block12", "U50", "U54", "Inventory1C", "Inventory20"}
@@ -102,7 +102,8 @@ func (b *generatedDocumentBuilder) retainDeadValues(record *sav.DocumentRecordDa
 	}
 	source := &b.loaded.Objects[object-1]
 	for _, field := range source.Values {
-		if _, err := savedStructureValue(record, field.Name); err != nil || worldDeadField(field.Name) {
+		held := worldDeadField(field.Name) || field.Name == "HealthMax" && s.MaxHPPresent
+		if _, err := savedStructureValue(record, field.Name); err != nil || held {
 			continue
 		}
 		if err := savedActorSetValue(record, field.Name, field.Value); err != nil {

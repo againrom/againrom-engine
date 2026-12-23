@@ -9,6 +9,22 @@ import (
 	"againrom/pkg/sim"
 )
 
+// requireNoStrike checks an actor whose order stands at progress 0: it strikes
+// nobody, and its active word names the last victim struck while that one has
+// a record (UNIT-625).
+func requireNoStrike(t *testing.T, w *sim.World, id sim.EntityID, active uint32) {
+	t.Helper()
+	e, found := w.Entity(id)
+	if !found || e.AttackPhase != sim.AttackReady || e.AttackCountdown != 0 {
+		t.Fatalf("actor %d at order progress 0 runs a strike: found=%t phase=%d count=%d", id, found, e.AttackPhase, e.AttackCountdown)
+	}
+	want, held := originalEntityByIdentity(w, active)
+	victim, kind, named := w.ActiveVictim(e)
+	if named != held || named && (kind != sim.AttackTargetUnit || victim != want.ID) {
+		t.Fatalf("actor %d active victim %d kind %d named %t, the file names %#x: actor %d held %t", id, victim, kind, named, active, want.ID, held)
+	}
+}
+
 func TestReleaseResavedAttackBoundaryKeepsItsCurrentAction(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	for _, fixture := range []struct{ name, hash string }{
@@ -40,7 +56,7 @@ func TestReleaseResavedAttackBoundaryKeepsItsCurrentAction(t *testing.T) {
 			for _, id := range ids {
 				e, found := f.live.world.Entity(id)
 				motion, bound := byID[id]
-				if !found || !bound || !e.HasAttackTarget || e.AttackPhase != sim.AttackBoundaryOne ||
+				if !found || !bound || e.HasAttackTarget ||
 					!motion.Current || motion.Active || motion.Issue != "" || motion.ActorAction != 0 ||
 					e.Transit != 0 || e.Turning() || !e.Alive() || e.OffMap {
 					t.Fatalf("actor %d source boundary: entity=%+v motion=%+v", id, e, motion)
@@ -64,6 +80,7 @@ func TestReleaseResavedAttackBoundaryKeepsItsCurrentAction(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			victims := make(map[sim.EntityID]uint32, len(ids))
 			for id, key := range keys {
 				found := false
 				for i := range sourceDoc.Objects {
@@ -87,6 +104,12 @@ func TestReleaseResavedAttackBoundaryKeepsItsCurrentAction(t *testing.T) {
 					if got := binary.LittleEndian.Uint32(action); got != 0 || complete != 1 || order[9] != 0 {
 						t.Fatalf("actor %d original boundary U54=%d U136=%d progress=%d", id, got, complete, order[9])
 					}
+					active, err := savedStructureValue(record, "U5C")
+					if err != nil || active == 0 {
+						t.Fatalf("actor %d original active victim %#x: %v", id, active, err)
+					}
+					victims[id] = active
+					requireNoStrike(t, f.live.world, id, active)
 					found = true
 					break
 				}
@@ -145,10 +168,7 @@ func TestReleaseResavedAttackBoundaryKeepsItsCurrentAction(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, id := range ids {
-				got, found := g.live.world.Entity(id)
-				if !found || got.AttackPhase != sim.AttackBoundaryOne {
-					t.Fatalf("actor %d cold LOAD boundary: found=%t phase=%d", id, found, got.AttackPhase)
-				}
+				requireNoStrike(t, g.live.world, id, victims[id])
 			}
 			if got := g.live.world.Hash(); got != before {
 				t.Errorf("cold LOAD World hash %016x, source %016x", got, before)

@@ -110,6 +110,13 @@ func TestLoadedWaitingWalkerIsSavedWithItsLiveCounts(t *testing.T) {
 	m.Mover[0], m.Mover[1], m.Mover[10], m.Mover[9], m.Mover[0x78] = 64, 64, 100, 2, 3
 	cells := []sim.SavedActorCell{{Cell: 0x0a0a, Ground: sim.SavedActorSlot{Key: 1, Entity: 1, Bound: true}}}
 	binary.LittleEndian.PutUint32(cells[0].Payload[4:], 1)
+	// Only a walk order goes on along its saved route (SESSION-223).
+	walk := sim.SavedActorOrder{Entity: 1}
+	walk.Raw[8] = 1
+	group := sim.SavedGroup{ID: 1, Selector: 1, Members: []sim.SavedGroupMember{{Archive: 1, Entity: 1, Bound: true}}}
+	if err := w.ImportSavedGroups([]sim.SavedGroup{group}, []sim.SavedActorOrder{walk}); err != nil {
+		t.Fatal(err)
+	}
 	if err := w.ImportOriginalActorMotions([]sim.SavedActorMotion{m}, cells, nil); err != nil {
 		t.Fatal(err)
 	}

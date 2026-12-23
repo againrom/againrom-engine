@@ -131,6 +131,15 @@ func TestPatrolRowWithoutOrderKeepsThePatrolThroughLOADAndSAVE(t *testing.T) {
 			}
 			cold := openCurrentEffectSave(t, f, input)
 			got, ok := patrolRowOrder(cold.live.world, 1)
+			held := held
+			if variant != "order row" {
+				// The file's own order holds progress 3 while the patroller is
+				// between two cells (UNIT-427).
+				if at, _ := w.Entity(1); at.Transit == 0 || held.Raw[9] != 0 {
+					t.Fatalf("fixture: transit %d progress %d", at.Transit, held.Raw[9])
+				}
+				held.Raw[9] = 3
+			}
 			if !ok || got.State != held.State || !got.Authored || !reflect.DeepEqual(got.Patrol, held.Patrol) || got.Raw != held.Raw {
 				t.Fatalf("LOAD order %+v held %v, want %+v", got, ok, held)
 			}
