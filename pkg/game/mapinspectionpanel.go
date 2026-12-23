@@ -2,9 +2,11 @@ package game
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"slices"
 	"strconv"
+	"strings"
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
@@ -182,4 +184,25 @@ func (x *MapInspector) modeField(v uint32) ui.InspectionField {
 		f.Choices = append(f.Choices, x.textChoice(int64(v), strconv.FormatUint(uint64(v), 10)))
 	}
 	return f
+}
+
+// startTimeField is the map's starting time: the word's minutes written as
+// hours and minutes (ALM-EDITTIME-205). The game does not read the word
+// (ALM-META-092).
+func (x *MapInspector) startTimeField(v uint32) ui.InspectionField {
+	f := workspaceText("0c", x.word("editor.meta.starttime"), fmt.Sprintf("%02d:%02d", v/60, v%60))
+	f.Meaning = x.word("editor.meta.starttime.help")
+	return f
+}
+
+// startTimeMinutes is a typed starting time as the number of its minutes;
+// text that is not hours and minutes is returned unchanged.
+func startTimeMinutes(value string) string {
+	hours, minutes, ok := strings.Cut(strings.TrimSpace(value), ":")
+	h, errH := strconv.ParseUint(hours, 10, 32)
+	m, errM := strconv.ParseUint(minutes, 10, 32)
+	if !ok || errH != nil || errM != nil || m > 59 {
+		return value
+	}
+	return strconv.FormatUint(h*60+m, 10)
 }

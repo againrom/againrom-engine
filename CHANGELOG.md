@@ -178,6 +178,7 @@ modder or developer can notice gets no entry.
 - [ROM1] Your mage no longer casts Heal on a flying unit by itself.
 - [BASE] A blow already begun at a unit that the mission takes off the map now lands.
 - [ROM2] A second timed potion now keeps the larger strength and the longer time of the two instead of replacing them.
+- [BASE] The map editor calls a building's hit points by name, sets the map's starting time in hours and minutes, lets you type a player's number, and saves the map's script count.
 
 ### For map makers and modders
 

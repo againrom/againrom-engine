@@ -611,6 +611,10 @@ func (s *mapInspectionEdits) metadataFields() []ui.InspectionField {
 			out = append(out, s.inspector.modeField(row.value))
 			continue
 		}
+		if row.key == "0c" {
+			out = append(out, s.inspector.startTimeField(row.value))
+			continue
+		}
 		out = append(out, ui.InspectionField{Key: row.key, Label: "Raw " + row.key + " bits (effect unknown)", Value: int64(row.value)})
 	}
 	return out
@@ -879,6 +883,9 @@ func (s *mapInspectionEdits) setMapMetadata(key, value string) (*ui.InspectionDo
 		case "description":
 			err = m.SetDescription(value)
 		default:
+			if key == "0c" {
+				value = startTimeMinutes(value)
+			}
 			v, parseErr := strconv.ParseUint(strings.TrimSpace(value), 0, 32)
 			if parseErr != nil {
 				return false, wordCause(parseErr, "editor.err.rawmeta")

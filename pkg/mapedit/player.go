@@ -13,10 +13,15 @@ const (
 	playerLimit = 16
 )
 
+// playerNumberField is the roster word the original's player window edits
+// as a number and the game does not read.
+var playerNumberField = Field{Key: "number", Label: "Number (the game does not read it)", Offset: alm.GroupScalar, Width: 4, Min: 0, Max: math.MaxUint32}
+
 var playerBaseFields = []Field{
 	{Key: "name", Label: "Name", Offset: alm.GroupName, Width: alm.GroupNameLen, Text: &alm.PlayerNameText},
 	{Key: "colour", Label: "Colour slot", Offset: alm.GroupColour, Width: 4, Min: 0, Max: 15},
 	{Key: "control", Label: "Control (0 human, 1 computer)", Offset: alm.GroupControl, Width: 4, Min: 0, Max: 1},
+	playerNumberField,
 }
 
 func playerFields(e *Editor, _ []byte) []Field {
@@ -69,8 +74,8 @@ func newPlayerRow(n int, self uint16) []byte {
 }
 
 // The second game's roster row has the first game's layout; the loader forces
-// the diagonal word to 0x12, no claim reads the +4 and +8 words as a control
-// or a score, and the relation byte is held to the shipped 0, 1 and 2.
+// the diagonal word to 0x12, no claim reads the +4 word as a control, and the
+// relation byte is held to the shipped 0, 1 and 2.
 const secondSelfRelation = 0x12
 
 func blankSecondPlayer(n int) []byte {
@@ -81,7 +86,7 @@ var secondPlayerBaseFields = []Field{
 	playerBaseFields[0],
 	{Key: "colour", Label: "Colour slot", Offset: alm.GroupColour, Width: 4, Min: 1, Max: 15},
 	{Key: "flags", Label: "Word +4 (unread by claims)", Offset: alm.GroupControl, Width: 4, Min: 0, Max: math.MaxUint32},
-	{Key: "unread", Label: "Word +8 (not read by the loader)", Offset: alm.GroupScalar, Width: 4, Min: 0, Max: math.MaxUint32},
+	playerNumberField,
 }
 
 func secondPlayerFields(e *Editor, rec []byte) []Field {
@@ -89,10 +94,10 @@ func secondPlayerFields(e *Editor, rec []byte) []Field {
 	return append(out, playerRelationFields(e)...)
 }
 
-// secondPlayerLocked holds the two unread words and the diagonal word, which
+// secondPlayerLocked holds the unread word +4 and the diagonal word, which
 // the loader overwrites.
 func secondPlayerLocked(i int, f Field) bool {
-	return f.Key == "flags" || f.Key == "unread" || f.Toward == i+1
+	return f.Key == "flags" || f.Toward == i+1
 }
 
 func validatePlayerName(rec []byte) error {
@@ -121,7 +126,7 @@ func validatePlayerRow(w walk, rec []byte, fields []Field, diagonal int) error {
 		return fmt.Errorf("mapedit: the roster already has %d players; maximum %d", w.n(), playerLimit)
 	}
 	for _, f := range fields {
-		if f.Text == nil && f.Key != "unread" && f.Key != "flags" {
+		if f.Text == nil && f.Key != "number" && f.Key != "flags" {
 			if v := f.decode(rec[f.Offset:]); v < f.Min || v > f.Max {
 				return fmt.Errorf("mapedit: %s %d is outside %d..%d", f.Label, v, f.Min, f.Max)
 			}

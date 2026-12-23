@@ -118,10 +118,10 @@ func TestMapEditorPlainViewRowsOfEachKind(t *testing.T) {
 		open   []string
 		want   []string
 	}{
-		{"structure", viewsStructure, nil, structureRows("1 + Placement word |", "1 + Data |")},
-		{"structure open", viewsStructure, []string{"+ Placement word", "+ Data"}, structureRows(
-			"1 - Placement word |",
-			"2 Word | 5",
+		{"structure", viewsStructure, nil, structureRows("1 + Hit points |", "1 + Data |")},
+		{"structure open", viewsStructure, []string{"+ Hit points", "+ Data"}, structureRows(
+			"1 - Hit points |",
+			"2 Hit points | 5",
 			"0 Hex 0x0005; bits set: 0, 2 |",
 			"0 Not 0: the building starts with its type's health. |",
 			"1 - Data |",

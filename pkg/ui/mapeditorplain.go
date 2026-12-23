@@ -458,6 +458,7 @@ func (e *MapEditor) plainFieldRows(s *popupSpec, links *[]int, v plainView, fiel
 				e.plainItemRow(&s.Rows[n], p.field)
 			}
 			if row.show == plainBits {
+				s.Rows[n].Help = e.word("editor.plain.placement.help")
 				for _, line := range e.placementLines(p.field) {
 					for _, part := range editorTextLines(e.bodyFont(), line, textWidth) {
 						s.Rows, *links = append(s.Rows, popupRow{Kind: popupText, Label: part}), append(*links, 0)

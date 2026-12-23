@@ -39,7 +39,7 @@ var structureFieldsBase = []Field{
 	structureKindField,
 	{Key: "owner", Label: "Owner slot", Offset: alm.ObjectOwner, Width: 2, Min: 1, Max: 16, Check: CheckRosterSlot},
 	{Key: "identity", Label: "Script target id", Offset: alm.ObjectIdentity, Width: 2, Min: 1, Max: math.MaxInt16, Check: CheckStructureIdentity},
-	{Key: "placement", Label: "Placement word (signed raw)", Offset: alm.ObjectPlacement, Width: 2, Signed: true, Min: math.MinInt16, Max: math.MaxInt16},
+	{Key: "placement", Label: "Hit points", Offset: alm.ObjectPlacement, Width: 2, Signed: true, Min: math.MinInt16, Max: math.MaxInt16},
 }
 
 var structureExtFields = []Field{

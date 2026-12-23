@@ -106,7 +106,16 @@ func (e *Editor) SaveBytes() ([]byte, error) {
 	if e.onlySpellEdits() {
 		return e.Bytes(), nil
 	}
-	return alm.SaveForm(e.data, e.format)
+	out, err := alm.SaveForm(e.data, e.format)
+	if err != nil {
+		return nil, err
+	}
+	// The word counts checks, actions and triggers together (ALM-TRIGMETA-166).
+	// The type-0 record leads the file, so its place holds in the saved bytes.
+	at := e.locate().required(alm.TypeMeta).abs(alm.MetaWord28)
+	nodes := e.Count(KindCondition) + e.Count(KindAction) + e.Count(KindTrigger)
+	binary.LittleEndian.PutUint32(out[at:], uint32(nodes))
+	return out, nil
 }
 
 func (e *Editor) onlySpellEdits() bool {
