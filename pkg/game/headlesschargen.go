@@ -277,7 +277,7 @@ func headlessChargenRead(app *ui.App, state *ui.HeadlessChargen) error {
 // gave none. Every refusal this file reports ends with it, so the sentence a
 // player would read is the sentence the scenario reports.
 func headlessChargenWhy(app *ui.App) string {
-	if msg := strings.TrimSpace(app.HeadlessMessage()); msg != "" {
+	if msg := strings.TrimSpace(app.HeadlessMessageText()); msg != "" {
 		return msg
 	}
 	return "the screen gave no refusal"

@@ -385,16 +385,18 @@ func (a *App) drawEnding() {
 }
 
 func (a *App) headlessEnding(target string) error {
-	for index, label := range a.flow.endingButtons() {
-		if !strings.EqualFold(target, label) {
-			continue
-		}
-		for i := 0; i < len(a.flow.endingButtons()) && a.flow.endingFocus != index; i++ {
-			if err := a.HeadlessKey("down"); err != nil {
-				return err
-			}
-		}
-		return a.HeadlessKey("enter")
+	labels := a.flow.endingButtons()
+	index, err := headlessMatch(target, "ending buttons", len(labels), func(i int) bool { return headlessSame(target, labels[i]) })
+	if err != nil {
+		return err
 	}
-	return fmt.Errorf("ending has no control %q", target)
+	if index < 0 {
+		return fmt.Errorf("ending has no control %q", target)
+	}
+	for i := 0; i < len(labels) && a.flow.endingFocus != index; i++ {
+		if err := a.HeadlessKey("down"); err != nil {
+			return err
+		}
+	}
+	return a.HeadlessKey("enter")
 }

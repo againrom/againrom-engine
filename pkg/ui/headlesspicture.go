@@ -27,6 +27,9 @@ const (
 	HeadlessPartCommandPanel
 	HeadlessPartTooltip
 	HeadlessPartGameMenuPanel
+	// HeadlessPartScreen is HeadlessPartFrame with the mission screen composed
+	// whole; HeadlessPartFrame refuses it unless Scaled is set.
+	HeadlessPartScreen
 	headlessPartCount
 )
 
@@ -120,6 +123,10 @@ var headlessPartRows = [headlessPartCount]headlessPartRow{
 	},
 	HeadlessPartGameMenuPanel: func(a *App, _ HeadlessRequest) (*image.RGBA, HeadlessExtras, error) {
 		return a.GameMenuPanel(), HeadlessExtras{}, nil
+	},
+	HeadlessPartScreen: func(a *App, _ HeadlessRequest) (*image.RGBA, HeadlessExtras, error) {
+		pix, note, err := a.headlessScreen()
+		return pix, HeadlessExtras{Note: note}, err
 	},
 }
 

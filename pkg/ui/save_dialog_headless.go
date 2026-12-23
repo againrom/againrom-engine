@@ -27,7 +27,7 @@ func (a *App) HeadlessSaveState() (HeadlessSaveDialog, bool) {
 	}
 	s := a.flow.saveScreen
 	h := HeadlessSaveDialog{Request: s.request, Entries: append([]SaveEntry(nil), s.saves...),
-		Confirmation: s.view().confirming(), Focus: saveControlName(s.focus), Message: a.flow.msg}
+		Confirmation: s.view().confirming(), Focus: saveControlName(s.focus), Message: a.HeadlessMessageText()}
 	if s.page.directories {
 		h.Directories = append([]string(nil), s.directory.Directories...)
 	}
@@ -71,7 +71,7 @@ func (a *App) HeadlessSaveEdit(directory, name string, format SaveFormat) error 
 			}
 			a.activateControl(s.view(), saveOpenControl)
 			if a.flow.msg != "" {
-				return fmt.Errorf("save directory: %s", a.flow.msg)
+				return fmt.Errorf("save directory: %s", a.HeadlessMessageText())
 			}
 		}
 	}
@@ -154,7 +154,7 @@ func (a *App) HeadlessSaveAction(action string) error {
 		a.activateControl(s.view(), c)
 	}
 	if a.flow.screen == ScreenSave && a.flow.msg != "" {
-		return fmt.Errorf("%s: %s", s.errorName(), a.flow.msg)
+		return fmt.Errorf("%s: %s", s.errorName(), a.HeadlessMessageText())
 	}
 	return nil
 }
@@ -183,7 +183,7 @@ func (a *App) HeadlessSaveSelect(index int) error {
 		s.view().setFocus(saveListControl)
 		a.activateControl(s.view(), saveListControl)
 		if a.flow.msg != "" {
-			return fmt.Errorf("save directory: %s", a.flow.msg)
+			return fmt.Errorf("save directory: %s", a.HeadlessMessageText())
 		}
 	} else {
 		s.view().pick()

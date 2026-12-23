@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
+	"math"
 	"time"
 
 	"againrom/pkg/render/frame"
@@ -440,16 +441,31 @@ func (a *App) planGameMenu(bounds image.Rectangle, target menuTarget) (p gameMen
 	return p, true
 }
 
-// paintGameMenuOverMap runs the plan on the CPU window frame: the frame
-// shadow, then the window's panel placed into the window.
-func (a *App) paintGameMenuOverMap(out *image.RGBA) {
+// paintGameMenuOverMap runs the plan on the CPU frame: the frame shadow, then
+// the window's panel. native is the mission frame at its own size: the plan
+// is taken back from the window through the mission's placement.
+func (a *App) paintGameMenuOverMap(out *image.RGBA, native bool) {
 	p, ok := a.planGameMenu(out.Bounds(), menuOverMission)
 	if !ok {
 		return
 	}
-	panel := p.transform.placedPanel(a)
+	var panel *image.RGBA
+	if native {
+		place := a.flow.viewer.place
+		ox, oy := place.Origin()
+		s := place.Scale()
+		p.x, p.y, p.scale = (p.x-ox)/s, (p.y-oy)/s, p.scale/s
+		p.shadow = a.menuShadowPlan(image.Pt(int(math.Round(p.x)), int(math.Round(p.y))), p.scale, out.Bounds())
+	} else {
+		panel = p.transform.placedPanel(a)
+	}
 	if panel == nil {
-		return
+		pic := a.GameMenuPanel()
+		if pic == nil {
+			return
+		}
+		panel = image.NewRGBA(out.Bounds())
+		referenceNearest(panel, pic, p.scale, p.x, p.y)
 	}
 	p.shadow.paint(out, nil)
 	draw.Draw(out, out.Bounds(), panel, image.Point{}, draw.Over)

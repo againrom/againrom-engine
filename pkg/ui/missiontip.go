@@ -131,15 +131,17 @@ func (v *Viewer) missionTipGesture(p image.Point, pressed, released bool) bool {
 	return false
 }
 
-// paintMissionTip composes the popup onto the frame.
 func (v *Viewer) paintMissionTip(screen *ebiten.Image) {
+	v.paintHUD(screen, v.mtip.card.layer(""), v.missionTipPresent)
+}
+
+// missionTipPresent is the popup's picture and its place on the frame.
+func (v *Viewer) missionTipPresent() (*image.RGBA, image.Point, bool) {
 	view := v.MissionTip()
 	if !view.Showing() {
-		return
+		return nil, image.Point{}, false
 	}
 	r := view.Rect
-	capture := beginTextCapture(v.textSmoothingEnabled)
-	defer endTextCapture(capture, r.Min)
 	pic := v.mtip.card.present(view, recorded(func() *image.RGBA {
 		local := view
 		local.Rect = r.Sub(r.Min)
@@ -148,7 +150,7 @@ func (v *Viewer) paintMissionTip(screen *ebiten.Image) {
 		ComposeTipPanel(pic, local)
 		return pic
 	}))
-	v.drawHUDLayer(screen, v.mtip.card.layer(""), pic, r.Min)
+	return pic, r.Min, true
 }
 
 // ComposeMissionTip composes the viewer's mission popup alone on a

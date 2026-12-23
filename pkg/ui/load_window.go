@@ -64,6 +64,8 @@ type loadWindow struct {
 	// edit is the edit state of a page the flow holds; the save page keeps
 	// its own beside its list.
 	edit pageEdit
+	// said is the page's last own line (sayPage), which is UTF-8.
+	said string
 }
 
 func (w *loadWindow) resetPointer() {

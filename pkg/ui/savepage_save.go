@@ -86,7 +86,7 @@ func (f *flow) submitSavePage() {
 	}
 	name, ok := v.target()
 	if !ok || f.saveDialogSeams.Prepare == nil {
-		f.sayInstall(f.saveWords().Unavailable)
+		f.sayPage(f.saveWords().Unavailable)
 		return
 	}
 	request := e.request
@@ -97,7 +97,7 @@ func (f *flow) submitSavePage() {
 		return
 	}
 	if prepared.Commit == nil || len(prepared.Paths) == 0 {
-		f.sayInstall(f.saveWords().Unavailable)
+		f.sayPage(f.saveWords().Unavailable)
 		return
 	}
 	e.prepared = &prepared

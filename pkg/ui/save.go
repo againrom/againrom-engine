@@ -619,7 +619,10 @@ func (f *flow) openListPage(back Screen, role *listRole) {
 	v.edit.lead = l.lead
 	f.loadBack = back
 	f.menuPlacement().underlay.raise(f)
-	f.sayInstall(l.message)
+	// A listing may keep the line that stands.
+	if l.message != f.msg {
+		f.sayPage(l.message)
+	}
 }
 
 // closeLoad returns to the screen that opened the load window.

@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"image"
-	"math"
 	"slices"
 	"sort"
 	"strconv"
@@ -137,6 +136,34 @@ func (a *App) headlessKeyInput(name string) (appInput, bool) {
 	return in, ok
 }
 
+// headlessArrows set the level a held arrow key gives the map's view.
+var headlessArrows = map[string]func(*Input){
+	"up": func(in *Input) { in.PanUp = true }, "down": func(in *Input) { in.PanDown = true },
+	"left": func(in *Input) { in.PanLeft = true }, "right": func(in *Input) { in.PanRight = true },
+}
+
+// HeadlessHold is HeadlessKey with an arrow key down for ticks ticks, so it
+// also moves the map's view; the first tick is the key's edge. Another key
+// is pressed for one tick only.
+func (a *App) HeadlessHold(name string, ticks int) error {
+	pan := headlessArrows[strings.ToLower(strings.TrimSpace(name))]
+	if pan == nil && ticks > 1 {
+		return fmt.Errorf("headless key %q: only an arrow key is held; accepted keys: up, down, left, right", name)
+	}
+	if pan == nil || a == nil || a.flow == nil {
+		return a.HeadlessKey(name)
+	}
+	in, _ := a.headlessKeyInput(name)
+	for range max(ticks, 1) {
+		pan(&in.Viewer)
+		if a.step(in, a.headlessAt()) {
+			return fmt.Errorf("headless key %q requested application exit", name)
+		}
+		in = a.headlessIdleInput()
+	}
+	return nil
+}
+
 // headlessKeyCodes are the keys a chord names outside the mission key table.
 var headlessKeyCodes = map[string]ebiten.Key{
 	"enter": ebiten.KeyEnter, "numpad-enter": ebiten.KeyNumpadEnter, "escape": ebiten.KeyEscape,
@@ -236,9 +263,18 @@ func (a *App) HeadlessMessage() string {
 	return a.flow.msg
 }
 
+// HeadlessMessageText is HeadlessMessage in UTF-8.
+func (a *App) HeadlessMessageText() string {
+	msg := a.HeadlessMessage()
+	if msg == "" || msg == a.flow.loadUI.said {
+		return msg
+	}
+	return a.HeadlessText(msg)
+}
+
 // headlessFrame returns the current CPU composition: the CPU steps of
 // townLayers. A native mission menu returns its placed layer with a note naming the absent
-// mission backdrop. Full mission frames require App.Draw and GPU readback.
+// mission backdrop; headlessScreen composes the whole mission frame.
 // Other screens that cannot compose on the CPU return an error and no image.
 // This method reads no ebiten-owned image.
 func (a *App) headlessFrame(scaled bool) (pix *image.RGBA, note string, err error) {
@@ -280,14 +316,8 @@ func (a *App) headlessNoticeFrame() (*image.RGBA, error) {
 // headlessCharacterPane composes the MISSION screen's character pane on its
 // own, and reports which of its two presentation modes it is in.
 //
-// IT EXISTS BECAUSE HeadlessPicture REFUSES THE WHOLE MISSION SCREEN. Viewer.Draw
-// paints the ebiten canvas directly, so no committed command can render the
-// mission at all; the pane is the one part of it that is composed on the CPU as
-// an *image.RGBA (panel.go's panelPresent), by the same call Draw itself makes,
-// so a reader can see the widget and its six corner controls without playing.
-// That is `AGENTS.md` rule 7 applied to a screen whose only composed part is
-// this one: the two modes are a screen each, and a mode no committed command
-// renders is a mode nobody checks.
+// It shows the widget and its six corner controls alone; the whole screen is
+// HeadlessPartScreen's.
 //
 // It composes through panelPresent and selects nothing of its own. A viewer
 // that is not on the mission screen, or that has no font, answers false.
@@ -701,7 +731,7 @@ func (a *App) HeadlessRebindKey(action, chord string) error {
 		return fmt.Errorf("headless rebind requested application exit")
 	}
 	if a.player.capture != "" {
-		return fmt.Errorf("headless rebind %s %s: %s", action, chord, a.flow.msg)
+		return fmt.Errorf("headless rebind %s %s: %s", action, chord, a.HeadlessMessageText())
 	}
 	return nil
 }
@@ -726,46 +756,10 @@ func (a *App) HeadlessActivate(target string) error {
 		return a.headlessMenuButton(target)
 	}
 	if a.flow.screen == ScreenMap {
-		if a.flow.noticeOpen() && len(a.flow.viewer.noticeKind.row().controls) > 0 && !strings.EqualFold(target, "notice") {
-			v := a.flow.viewer
-			l := v.noticeLayout()
-			row := v.noticeKind.row()
-			var button image.Rectangle
-			for _, c := range row.controls {
-				if strings.ToLower(target) != c.word {
-					continue
-				}
-				switch {
-				case !c.second:
-					button = l.Button
-				case !row.secondGated || !l.SecondaryDisabled:
-					button = l.SecondaryButton
-				}
-			}
-			if button.Empty() {
-				return fmt.Errorf("headless activate %q: outcome panel has no enabled control", target)
-			}
-			// Resolve the visible control, then drive the ordinary pointer
-			// dispatch. No headless-only destination bypasses the panel gates.
-			_, at, scale, visible := v.noticePresent()
-			if !visible {
-				return fmt.Errorf("headless activate %q: outcome panel is not visible", target)
-			}
-			button = image.Rect(int(math.Ceil(float64(button.Min.X)*scale)), int(math.Ceil(float64(button.Min.Y)*scale)),
-				int(math.Ceil(float64(button.Max.X)*scale)), int(math.Ceil(float64(button.Max.Y)*scale))).Add(at)
-			x, y, err := headlessControlPoint(button, v.place.WindowSize(), v.place.FrameToWindow, v.place.WindowToFrame, "headless outcome control")
-			if err != nil {
-				return err
-			}
-			if err := a.HeadlessPointer("press", x, y); err != nil {
-				return err
-			}
-			return a.HeadlessPointer("release", x, y)
-		}
-		if !strings.EqualFold(target, "notice") || !a.flow.noticeOpen() {
+		if !a.flow.noticeOpen() {
 			return fmt.Errorf("headless activate %q: map has no such active control", target)
 		}
-		return a.HeadlessKey("enter")
+		return a.headlessActivateNotice(target)
 	}
 	if a.flow.screen == ScreenTown {
 		if _, dialogue := townDialogue(a.flow.town); dialogue {
@@ -815,7 +809,7 @@ func (a *App) HeadlessActivate(target string) error {
 		}
 		return fmt.Errorf("headless activate @first: screen %s has no choosable row", a.flow.screen)
 	}
-	match, err := matchPickerRow(p, target, a.flow.screen)
+	match, err := a.matchPickerRow(p, target, a.flow.screen)
 	if err != nil {
 		return err
 	}
@@ -828,33 +822,24 @@ func (a *App) HeadlessActivate(target string) error {
 // fixed name (for example "GATES     1 mission(s) available"). screen names
 // the caller's own screen, for the error text alone. The matched row must
 // also be Choosable.
-func matchPickerRow(p *Picker, target string, screen Screen) (int, error) {
-	match := -1
-	for i, row := range p.Rows() {
-		if strings.EqualFold(strings.TrimSpace(row.Text), target) {
-			if match >= 0 {
-				return 0, fmt.Errorf("headless activate %q: ambiguous rows %d and %d", target, match, i)
-			}
-			match = i
-		}
+func (a *App) matchPickerRow(p *Picker, target string, screen Screen) (int, error) {
+	rows := p.Rows()
+	match, err := headlessMatch(target, "rows", len(rows), func(i int) bool {
+		return rows[i].Text == target || headlessSame(target, a.HeadlessRowText(rows[i]))
+	})
+	if match < 0 && err == nil {
+		match, err = headlessMatch(target, "row prefixes", len(rows), func(i int) bool {
+			text := strings.TrimSpace(a.HeadlessRowText(rows[i]))
+			return len(text) > len(target) && strings.EqualFold(text[:len(target)], target) && isHeadlessSpace(text[len(target)])
+		})
+	}
+	if err != nil {
+		return 0, err
 	}
 	if match < 0 {
-		for i, row := range p.Rows() {
-			text := strings.TrimSpace(row.Text)
-			if len(text) <= len(target) || !strings.EqualFold(text[:len(target)], target) ||
-				!isHeadlessSpace(text[len(target)]) {
-				continue
-			}
-			if match >= 0 {
-				return 0, fmt.Errorf("headless activate %q: ambiguous row prefixes %d and %d", target, match, i)
-			}
-			match = i
-		}
-	}
-	if match < 0 {
-		available := make([]string, 0, len(p.Rows()))
-		for _, row := range p.Rows() {
-			available = append(available, row.Text)
+		available := make([]string, 0, len(rows))
+		for _, row := range rows {
+			available = append(available, a.HeadlessRowText(row))
 		}
 		return 0, fmt.Errorf("headless activate %q: no row on screen %s; available: %q", target, screen, available)
 	}
@@ -873,7 +858,7 @@ func (a *App) headlessChooseTownSquareRow(target string) error {
 	if p == nil {
 		return fmt.Errorf("headless activate %q: screen %s has no list", target, a.flow.screen)
 	}
-	match, err := matchPickerRow(p, target, a.flow.screen)
+	match, err := a.matchPickerRow(p, target, a.flow.screen)
 	if err != nil {
 		return err
 	}
@@ -891,44 +876,18 @@ func (a *App) headlessChooseTownSquareRow(target string) error {
 // splits selection from Talk; the NPC arm below preserves that semantic
 // activation without changing what one player click does.
 func (a *App) headlessActivateTownSurface(surface TownSurfaceView, target string) error {
-	want := target
-	type candidate struct {
-		label   string
-		control TownSurfaceControl
-		enabled bool
-	}
-	candidates := make([]candidate, 0, len(surface.Cells)+len(surface.Buttons))
-	for i, cell := range surface.Cells {
-		visible, enabled := townSurfaceCellState(surface, i)
-		if !visible {
-			continue
-		}
-		label := cell.Semantic
-		if label == "" {
-			label = cell.Label
-		}
-		candidates = append(candidates, candidate{label,
-			TownSurfaceControl{Kind: TownSurfaceControlCell, Index: i}, enabled})
-	}
-	for i, button := range surface.Buttons {
-		candidates = append(candidates, candidate{button.Label,
-			TownSurfaceControl{Kind: TownSurfaceControlButton, Index: i}, button.Enabled})
-	}
-	match := -1
-	for i, c := range candidates {
-		if c.label == "" || !strings.EqualFold(strings.TrimSpace(c.label), want) {
-			continue
-		}
-		if match >= 0 {
-			return fmt.Errorf("headless activate %q: ambiguous town surface controls %d and %d", target, match, i)
-		}
-		match = i
+	candidates := headlessTownControls(surface)
+	match, err := headlessMatch(target, "town surface controls", len(candidates), func(i int) bool {
+		return a.headlessNames(target, candidates[i].label)
+	})
+	if err != nil {
+		return err
 	}
 	if match < 0 {
 		available := make([]string, 0, len(candidates))
 		for _, c := range candidates {
 			if c.label != "" {
-				available = append(available, c.label)
+				available = append(available, a.HeadlessText(c.label))
 			}
 		}
 		return fmt.Errorf("headless activate %q: no control on town surface; available: %q", target, available)
@@ -1140,17 +1099,22 @@ func isHeadlessSpace(b byte) bool {
 // found, and a button with no region at all is an error rather than a press
 // that lands on the brooch background.
 func (a *App) headlessMenuButton(target string) error {
-	for k, i := range a.flow.modScreenIndexes(false) {
-		if strings.EqualFold(strings.TrimSpace(target), a.flow.modUI.screens[i].MenuLabel) {
-			x, y, err := a.modEntryPoint(k)
-			if err != nil {
-				return fmt.Errorf("headless activate %q: %w", target, err)
-			}
-			a.clicks.armed = false // a click of its own, whatever the clock
-			a.step(appInput{CursorX: x, CursorY: y, PrimaryPressed: true}, a.headlessAt())
-			a.step(appInput{CursorX: x, CursorY: y, PrimaryReleased: true}, a.headlessAt())
-			return nil
+	entries := a.flow.modScreenIndexes(false)
+	k, err := headlessMatch(target, "menu entries", len(entries), func(i int) bool {
+		return headlessSame(target, a.flow.modUI.screens[entries[i]].MenuLabel)
+	})
+	if err != nil {
+		return err
+	}
+	if k >= 0 {
+		x, y, err := a.modEntryPoint(k)
+		if err != nil {
+			return fmt.Errorf("headless activate %q: %w", target, err)
 		}
+		a.clicks.armed = false // a click of its own, whatever the clock
+		a.step(appInput{CursorX: x, CursorY: y, PrimaryPressed: true}, a.headlessAt())
+		a.step(appInput{CursorX: x, CursorY: y, PrimaryReleased: true}, a.headlessAt())
+		return nil
 	}
 	want, names := 0, []string{}
 	for b := 1; b <= menu.ButtonCount; b++ {

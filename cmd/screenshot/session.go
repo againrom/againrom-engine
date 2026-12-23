@@ -188,7 +188,7 @@ func paneSnap(a *ui.App, subject string) capturedFrame {
 // snap captures a's current screen through HeadlessPicture, the one seam this
 // tool and pkg/ui/app.go's Draw both go through (see main.go's own header).
 func snap(a *ui.App) capturedFrame {
-	pix, note, err := a.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartFrame})
+	pix, note, err := a.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartScreen})
 	return capturedFrame{pix: pix, note: note.Note, err: err, tried: true}
 }
 

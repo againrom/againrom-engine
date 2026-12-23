@@ -816,6 +816,8 @@ type App struct {
 	// headlessAt's own doc for why every earlier headless consumer tolerated
 	// a frozen clock and this one cannot.
 	headlessClock time.Time
+	// headlessText is SetHeadlessText's decoder.
+	headlessText func(string) string
 
 	// The shop's own drag machine, command.go's dragCandKind family held
 	// here instead of on a Viewer: the shop has none. shopDragPath is the

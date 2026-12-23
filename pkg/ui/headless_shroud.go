@@ -7,6 +7,7 @@ import (
 	"image/draw"
 	"math"
 
+	"againrom/pkg/render/backdrop"
 	"againrom/pkg/render/terrain"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -14,9 +15,11 @@ import (
 
 // headlessShroudTarget runs the shroud pass on the CPU: each covered pixel
 // takes black at alpha level*255/16, the level being terrain.ShroudLevel of
-// the quad the vertices carry (shroudVertices).
+// the quad the vertices carry (shroudVertices). With shade set it takes
+// shade's colour for the pixel instead.
 type headlessShroudTarget struct {
 	pixels *image.RGBA
+	shade  func(x, y, level int) color.RGBA
 	err    error
 }
 
@@ -66,12 +69,41 @@ func (r *headlessShroudTarget) DrawTrianglesShader(vertices []ebiten.Vertex, ind
 				}
 				col := min(max(int(math.Floor(wa*float64(a.Custom0)+wb*float64(b.Custom0)+wc*float64(c.Custom0))), 0), terrain.CellSize-1)
 				row := int(math.Floor(wa*float64(a.Custom1) + wb*float64(b.Custom1) + wc*float64(c.Custom1)))
-				if level, ok := terrain.ShroudLevel(0, yTR, yBL, yBR, lv, col, row); ok && level > 0 {
+				level, ok := terrain.ShroudLevel(0, yTR, yBL, yBR, lv, col, row)
+				switch {
+				case !ok || level <= 0:
+				case r.shade != nil:
+					r.pixels.SetRGBA(x, y, r.shade(x, y, level))
+				default:
 					r.pixels.SetRGBA(x, y, color.RGBA{A: uint8((level*255 + 8) / 16)})
 				}
 			}
 		}
 	}
+}
+
+// paintHeadlessShroud is drawShroud on a CPU picture: each covered pixel is
+// looked up in its level's table from a copy of the scene, so an edge two
+// quads share is darkened once.
+func (v *Viewer) paintHeadlessShroud(dst *image.RGBA) error {
+	if len(v.fogPlane) == 0 || v.FogRevealed() {
+		return nil
+	}
+	scene := image.NewRGBA(dst.Rect)
+	copy(scene.Pix, dst.Pix)
+	var tables [terrain.ShroudLevels]*backdrop.Lookup
+	p := v.dialogueBackdrop.policy
+	for level := range tables {
+		var err error
+		if tables[level], err = backdrop.NewLevel(p.Layout, p.Mode, uint8(level)); err != nil {
+			return err
+		}
+	}
+	r := headlessShroudTarget{pixels: dst, shade: func(x, y, level int) color.RGBA {
+		return tables[level].Color(scene.RGBAAt(x, y))
+	}}
+	v.drawShroudTiles(&r, &ebiten.DrawTrianglesShaderOptions{Uniforms: v.shroudUniforms()})
+	return r.err
 }
 
 // HeadlessShroudMask rasterizes the production shroud submissions at pixel

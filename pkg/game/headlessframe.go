@@ -115,7 +115,11 @@ func (f *FrontEnd) writeHeadlessFrame(app *ui.App, path string, scaled bool) (He
 	if err := f.checkHeadlessFramePath(abs); err != nil {
 		return HeadlessFrame{}, "", err
 	}
-	pix, note, err := app.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartFrame, Scaled: scaled})
+	req := ui.HeadlessRequest{Part: ui.HeadlessPartScreen}
+	if scaled {
+		req = ui.HeadlessRequest{Part: ui.HeadlessPartFrame, Scaled: true}
+	}
+	pix, note, err := app.HeadlessPicture(req)
 	if err != nil {
 		return HeadlessFrame{}, "", err
 	}

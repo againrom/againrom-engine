@@ -4114,7 +4114,7 @@ a command does not take is refused. Commands of the front-end stage:
 | `load` | `target` | opens the LOAD list and loads the row `target` names; refused when the game does not open |
 | `activate` | `target` | presses the control `target` names on the screen shown; `select_control` is the same |
 | `open_menu` | `target` | `game` opens the game menu from the map or a town; `load` opens the LOAD list |
-| `key` | `key` | presses a key |
+| `key` | `key`, `ticks` | presses a key; from version 11 `ticks` holds an arrow key that many ticks |
 | `pointer` | `action`, `at` | one edge of a mouse gesture at a place the game's own hit test finds |
 | `select_member` | `id` | selects a party member on the map by the `id` a capture shows |
 | `wait_ticks` | `ticks` | steps the map screen that many ticks; the map screen only |
@@ -4122,7 +4122,7 @@ a command does not take is refused. Commands of the front-end stage:
 | `create_character` | `character` | sets the generation screen's character |
 | `save`, `save_open`, `save_edit`, `save_action`, `save_select` | `directory`, `name`, `target` | the SAVE dialog: `save` saves as `scenario-save-<time>` in one step; the others drive each step of the dialog |
 | `abort_game` | none | ABORT GAME from the game menu, back to the main menu |
-| `capture` | `name` | records the state under `name`, once per name, and prints it with the town (below) |
+| `capture` | `name` | records the state under `name`, once per name, and prints it with the town, the units seen and the texts of the screen (below) |
 | `frame` | `path` | writes the frame the game shows as a PNG (below) |
 | `assert_state`, `assert_member`, `assert_inventory`, `assert_shop` | `state`, `member`, `inventory`, `shop` | fail the run when the state differs from what the key names |
 
@@ -4138,7 +4138,10 @@ picker, a town's rows): the text of the row, matched without regard to case,
 or the start of it when the next character is a space (`GATES` for
 `GATES     1 mission(s) available`); `@first` is the first row that can be
 chosen. A row that cannot be chosen, or two rows that match, are refused with
-the rows on the screen.
+the rows on the screen. Every text a run prints is UTF-8 on every install, and
+`target` takes the text as a capture or a refusal lists it. Two controls with
+one text, also buttons, movies and a mod's menu entries, are refused as
+ambiguous.
 
 `target` of `activate` elsewhere:
 
@@ -4149,7 +4152,8 @@ the rows on the screen.
 | a town's tavern, shop and school | the label of a visible cell or button; the refusal lists them |
 | the world map (after `GATES`) | `mission N` or `town N`, the number the card shows; `walk out to mission N` and `travelling to mission N` mean `mission N`. The party travels and the step ends when it arrives |
 | a town's conversation | `dialogue` or `notice` closes it |
-| the mission screen's outcome panel | `victory`, `continue`, `exit to main menu`, `load game`, or `notice` |
+| a mission's dialogue | `notice` is Enter: it turns the page, or chooses the lit reply; a page with replies also takes the text of a reply, and the refusal of another target lists them |
+| the mission screen's outcome panel | `victory`, `continue`, `exit to main menu`, `load game`, the text of a button, or `notice` |
 
 `target` of `open_menu`: `game` or `load`.
 
@@ -4166,7 +4170,8 @@ to `ctrl-f8`, `help`, `readout`, `fps`, `alt-enter`, `alt-backspace`,
 `speed-reset`, `book`, `b`, `q`, `inventory`, `i`, `backquote`, `` ` ``,
 `doll`, `j`, and `alt-` followed by a letter `a` to `z`. The refusal of
 another name lists them. In a mission, `readout` (`f11`) and `ctrl-shift-f4`
-act only while the cheats are unlocked.
+act only while the cheats are unlocked. From version 11 an arrow key moves the
+view as in the window: 12 map pixels a tick, a cell being 32.
 
 `action` of `pointer`: `hover`, `press`, `move`, `release`, `right-press`,
 `right-move`, `right-release`, `middle-press`, `middle-move`,
@@ -4237,14 +4242,33 @@ only while an actor is active), the square's own picture first: an install
 key, or `mod:` and the path inside the mod folder. A version 9 or earlier file
 prints no `town`, and the second game prints none at any version.
 
+From version 11 a `capture` step prints two lists more. `units`, in a mission,
+is every unit the player sees now, also outside the part of the map on the
+screen: `id`, `name`, the cell `x` and `y`, `hp`, `max_hp`, the `owner` slot,
+`own` and `hostile` when they are true, and `state`, `downed` or `dead`, for a
+unit that is not alive. A unit under the fog is not listed. `text` is the texts
+shown, of the places below: each has a `place` and the `text`, and `off` when
+it cannot be chosen now. It leaves out the buttons of the main menu and of the
+generation screen, the words of a town's conversation (the room behind it is
+not listed either), a list's title and status line, and the panels of the
+mission screen.
+
+| `place` | text |
+|---|---|
+| `message`, `quest`, `tip`, `tooltip` | a message line, a line of the quest card, the mission's tip, a line of the hover box |
+| `dialogue`, `outcome` | the open page of a dialogue, the end of the mission |
+| `reply`, `row`, `button` | a reply of the dialogue, a row of a list, a button: a `target` of `activate` |
+
 ### The frame
 
 A `frame` step, version 10 and later, writes the game's current frame as a PNG
 to `path`, which must end in `.png`, and prints `frame`: the full `path`, the
 `width` and the `height` in pixels. The frame is the one the game's headless
 renderer composes for that state: a town, the world map, the main menu, the
-LOAD list, the generation screen. The mission screen and the mission picker are
-drawn straight to the window and have no frame; the step is refused on both.
+LOAD list, the generation screen and the mission screen with its map, units,
+fog, panels and open windows. The mission screen's picture leaves out the
+pointer, the frame rate and the debug readout. The mission picker is drawn
+straight to the window and has no frame; the step is refused there.
 The game menu over a town is drawn with its authored panel; the error output
 carries a note only when the install has no authored panel to draw.
 

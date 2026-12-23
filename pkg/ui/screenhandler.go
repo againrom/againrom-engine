@@ -23,7 +23,10 @@ import (
 //   - Draw paints the screen onto the application canvas.
 //   - Page answers the list page the screen shows; nil when it shows none.
 //   - List is the screen's list, and Rows its rows where it holds no list.
+//   - PlainRows: the rows are UTF-8, encoded when drawn, not the font's bytes.
 type ScreenHandler struct {
+	PlainRows bool
+
 	Name     string
 	Cursor   string
 	Step     func(a *App, in *appInput, now time.Time) (exit bool)
@@ -76,6 +79,8 @@ func init() {
 		Cursor: "default",
 		Escape: (*flow).endingBack,
 		Rows:   func(a *App) []PickerRow { return choosableRows(a.flow.endingButtons()) },
+
+		PlainRows: true,
 		Step: func(a *App, in *appInput, _ time.Time) bool {
 			a.stepEnding(*in)
 			return false
@@ -102,6 +107,8 @@ func init() {
 			f.clearMessage()
 		},
 		List: func(f *flow) *Picker { return f.picker },
+
+		PlainRows: true,
 		Step: func(a *App, in *appInput, _ time.Time) bool {
 			a.stepPicker(*in)
 			return false
@@ -195,6 +202,7 @@ func listPageHandler(name string, hold func(a *App, in appInput, now time.Time),
 			v, _ := page(f)
 			return v.list
 		},
+		PlainRows: true,
 	}
 }
 

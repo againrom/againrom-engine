@@ -64,9 +64,9 @@ func composeLayerSet[H, W, C any](set []frameLayer[H, W, C], h H, c C) error {
 // pushed over the frame with the darkening under them, the pointer
 // (MENU-237, MENU-238, MENU-239, MENU-242, R2-ENGINE-4175, R2-ENGINE-4176).
 var missionLayers = []missionLayer{
-	{name: "map", editor: true, window: (*Viewer).layerMap, cpu: (*Viewer).cpuMap, cpuSkips: "the Heal/Drain shower and the fog"},
-	{name: "marks", window: (*Viewer).layerMarks, cpu: (*Viewer).cpuMarks, cpuSkips: "the pause wash and the grid"},
-	{name: "path strokes", window: (*Viewer).layerPathStrokes, cpuSkips: "the route strokes"},
+	{name: "map", editor: true, window: (*Viewer).layerMap, cpu: (*Viewer).cpuMap},
+	{name: "marks", window: (*Viewer).layerMarks, cpu: (*Viewer).cpuMarks},
+	{name: "path strokes", window: (*Viewer).layerPathStrokes, cpu: (*Viewer).cpuPathStrokes},
 	{name: "numerals", window: (*Viewer).layerNumerals, cpu: (*Viewer).cpuNumerals},
 	{name: "backings", window: (*Viewer).layerBackings, cpu: (*Viewer).cpuBackings},
 	// The debug readout shares the message line's corner and stays under it.
@@ -77,7 +77,7 @@ var missionLayers = []missionLayer{
 	// The map view's children: the tip popups, the inventory and spellbook
 	// bands, the chat entry (MENU-239, MENU-240, R2-ENGINE-4177, R2-ENGINE-4179).
 	{name: "quest card", window: (*Viewer).layerQuestCard, cpu: (*Viewer).cpuQuestCard},
-	{name: "mission tip", window: (*Viewer).layerMissionTip, cpuSkips: "the mission tip"},
+	{name: "mission tip", window: (*Viewer).layerMissionTip, cpu: (*Viewer).cpuMissionTip},
 	{name: "pack bar", window: (*Viewer).layerPackBar, cpu: (*Viewer).cpuPackBar},
 	{name: "spellbook", window: (*Viewer).layerSpellbook, cpu: (*Viewer).cpuSpellbook},
 	{name: "chat entry", window: (*Viewer).layerChatEntry, cpu: (*Viewer).cpuChatEntry},
@@ -88,15 +88,15 @@ var missionLayers = []missionLayer{
 	{name: "command panel", window: (*Viewer).layerCommandPanel, cpu: (*Viewer).cpuCommandPanel},
 	{name: "panel", window: (*Viewer).layerPanel, cpu: (*Viewer).cpuPanel},
 	{name: "column filler", window: (*Viewer).layerColumnFiller, cpu: (*Viewer).cpuColumnFiller},
-	{name: "mission card", window: (*Viewer).layerMissionCard, cpuSkips: "the mission card"},
-	{name: "structure readout", window: (*Viewer).layerStructureReadout, cpuSkips: "the structure readout"},
-	{name: "worn", window: (*Viewer).layerWorn, cpuSkips: "the worn items window"},
+	{name: "mission card", window: (*Viewer).layerMissionCard, cpu: (*Viewer).cpuMissionCard},
+	{name: "structure readout", window: (*Viewer).layerStructureReadout, cpu: (*Viewer).cpuStructureReadout},
+	{name: "worn", window: (*Viewer).layerWorn, cpu: (*Viewer).cpuWorn},
 	// Boxes pushed over the frame, each with its darkening under it
 	// (MENU-240, MENU-242, R2-ENGINE-4180).
-	{name: "gold", window: (*Viewer).layerGold, cpuSkips: "the drop gold editor"},
-	{name: "popup backdrop", window: (*Viewer).layerPopupBackdrop, cpu: (*Viewer).cpuPopupBackdrop, cpuSkips: "the dialogue backdrop and the notice"},
+	{name: "gold", window: (*Viewer).layerGold, cpu: (*Viewer).cpuGold},
+	{name: "popup backdrop", window: (*Viewer).layerPopupBackdrop, cpu: (*Viewer).cpuPopupBackdrop},
 	// R2-ENGINE-4181: the pointer's hover help lies over the boxes too.
-	{name: "tooltip", window: (*Viewer).layerTooltip, cpuSkips: "the hover tooltip"},
+	{name: "tooltip", window: (*Viewer).layerTooltip, cpu: (*Viewer).cpuTooltip},
 	{name: "map to window", placed: true, editor: true, window: (*Viewer).layerMapToWindow, cpu: (*Viewer).cpuMapToWindow},
 	{name: "canvas to window", placed: true, editor: true, window: (*Viewer).layerCanvasToWindow, cpu: (*Viewer).cpuCanvasToWindow},
 	{name: "text overlay", placed: true, editor: true, window: (*Viewer).layerTextOverlay, cpuSkips: "the window-resolution text overlay"},
@@ -112,7 +112,7 @@ type frameHost interface {
 	cheatChatOpen() bool
 	cheatChatPicture() (*image.RGBA, image.Point)
 	drawGameMenuOverMap(screen *ebiten.Image)
-	paintGameMenuOverMap(out *image.RGBA)
+	paintGameMenuOverMap(out *image.RGBA, native bool)
 }
 
 // windowPass is what the window executor's steps pass on.

@@ -53,8 +53,7 @@ func TestMissionLayersNameWhatTheCPUFrameSkips(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("missionLayers = %q, want %q", got, want)
 	}
-	wantSkipped := []string{"path strokes", "readout", "frame rate", "mission tip", "cursor mode", "mission card",
-		"structure readout", "worn", "gold", "tooltip", "text overlay", "pointer"}
+	wantSkipped := []string{"readout", "frame rate", "cursor mode", "text overlay", "pointer"}
 	if !slices.Equal(skipped, wantSkipped) {
 		t.Fatalf("CPU skips %q, want %q", skipped, wantSkipped)
 	}

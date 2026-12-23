@@ -427,20 +427,27 @@ func (a *App) composeCredits() *image.RGBA {
 }
 
 func (a *App) headlessCutscene(target string) error {
-	for i, entry := range a.seenCutscenes() {
-		if !strings.EqualFold(target, entry.Title) && !(target == "@first" && i == 0) {
-			continue
+	movies := a.seenCutscenes()
+	match, err := headlessMatch(target, "movies", len(movies), func(i int) bool {
+		if target == "@first" {
+			return i == 0
 		}
-		for n := 0; n < len(a.seenCutscenes()) && a.movieList().Selection() != i; n++ {
-			key := "down"
-			if a.movieList().Selection() > i {
-				key = "up"
-			}
-			if err := a.HeadlessKey(key); err != nil {
-				return err
-			}
-		}
-		return a.HeadlessKey("enter")
+		return a.headlessNames(target, movies[i].Title)
+	})
+	if err != nil {
+		return err
 	}
-	return fmt.Errorf("cutscenes has no encountered movie %q", target)
+	if match < 0 {
+		return fmt.Errorf("cutscenes has no encountered movie %q", target)
+	}
+	for n := 0; n < len(movies) && a.movieList().Selection() != match; n++ {
+		key := "down"
+		if a.movieList().Selection() > match {
+			key = "up"
+		}
+		if err := a.HeadlessKey(key); err != nil {
+			return err
+		}
+	}
+	return a.HeadlessKey("enter")
 }

@@ -79,7 +79,9 @@ const (
 // Version 10 adds the frame command, which writes the current frame as a PNG
 // to a new file outside every install, and makes a capture on a town screen
 // name the town: its ID, its name as drawn and the art its square draws.
-const HeadlessScenarioVersion = 10
+// Version 11 makes a capture list the units the player sees and the texts on
+// the screen, and makes an arrow key move the map's view for its ticks.
+const HeadlessScenarioVersion = 11
 
 // HeadlessScenario is the versioned declarative input accepted by againrom's
 // production no-window runner. Paths are resolved relative to the scenario.
@@ -389,6 +391,10 @@ type HeadlessEvent struct {
 	// the picture a frame command wrote.
 	Town  *HeadlessTown  `json:"town,omitempty"`
 	Frame *HeadlessFrame `json:"frame,omitempty"`
+
+	// Units and Text are what a version-11 capture lists.
+	Units []ui.HeadlessUnit     `json:"units,omitempty"`
+	Text  []ui.HeadlessTextLine `json:"text,omitempty"`
 }
 
 // ReadHeadlessScenario strictly decodes and validates a scenario file.
@@ -469,7 +475,7 @@ func frontEndAt(v int) map[string]int { return map[string]int{StageFrontEnd: v} 
 func missionAt(v int) map[string]int  { return map[string]int{StageMission: v} }
 
 var headlessCommands = map[string]headlessCommandSpec{
-	"key":            {stages: frontEndAt(1), params: []string{"key"}, required: []string{"key"}},
+	"key":            {stages: frontEndAt(1), params: []string{"key", "ticks"}, required: []string{"key"}},
 	"activate":       {stages: frontEndAt(1), params: []string{"target"}, required: []string{"target"}},
 	"select_control": {stages: frontEndAt(1), params: []string{"target"}, required: []string{"target"}},
 	"open_menu":      {stages: frontEndAt(1), params: []string{"target"}, required: []string{"target"}},
@@ -721,6 +727,10 @@ func (s HeadlessStep) validate(version int, stage string) error {
 		return errors.New("ticks must be positive")
 	}
 	switch command {
+	case "key":
+		if version < 11 && s.Ticks != 0 {
+			return errors.New("key ticks requires scenario version 11")
+		}
 	case "assert_member":
 		if s.Member.ID == "" {
 			return errors.New("assert_member requires member.id")
@@ -946,6 +956,9 @@ func headlessAppSnapshot(front *FrontEnd, app *ui.App) HeadlessState {
 	if dialog, ok := app.HeadlessSaveState(); ok {
 		state.SaveDialog = &dialog
 	}
+	for i := range state.Members {
+		state.Members[i].decodeText(app.HeadlessText)
+	}
 	return state
 }
 
@@ -1068,7 +1081,7 @@ func headlessScreenNamed(name string) (ui.Screen, error) {
 func (u *HeadlessUntil) frontEndHolds(app *ui.App) (bool, error) {
 	if u.Control != "" {
 		for _, row := range app.HeadlessRows() {
-			text, target := strings.TrimSpace(row.Text), strings.TrimSpace(u.Control)
+			text, target := strings.TrimSpace(app.HeadlessRowText(row)), strings.TrimSpace(u.Control)
 			if row.Choosable && (strings.EqualFold(text, target) ||
 				(len(text) > len(target) && strings.EqualFold(text[:len(target)], target) &&
 					strings.ContainsRune(" \t\r\n", rune(text[len(target)])))) {
@@ -1150,10 +1163,14 @@ func RunHeadlessScenario(front *FrontEnd, app *ui.App, scenario HeadlessScenario
 	if scenario.Version >= 10 && front.TownAnimationNow == nil {
 		front.TownAnimationNow = app.HeadlessSceneNow
 	}
+	app.SetHeadlessText(headlessText(front.textSelector()))
 	captures := make(map[string]HeadlessState)
 	enc := json.NewEncoder(machine)
 	for i, step := range scenario.Steps {
 		command := strings.ToLower(strings.TrimSpace(step.Command))
+		if command == "key" && scenario.Version >= 11 {
+			step.Ticks = max(step.Ticks, 1)
+		}
 		var frame *HeadlessFrame
 		if command == "frame" {
 			written, note, err := front.writeHeadlessFrame(app, step.Path, step.Scaled)
@@ -1174,6 +1191,9 @@ func RunHeadlessScenario(front *FrontEnd, app *ui.App, scenario HeadlessScenario
 			if scenario.Version >= 10 {
 				event.Town = state.town
 			}
+			if scenario.Version >= 11 {
+				event.Units, event.Text = app.HeadlessUnits(), app.HeadlessTextLines()
+			}
 		}
 		if err := enc.Encode(event); err != nil {
 			return fmt.Errorf("step %d output: %w", i+1, err)
@@ -1192,7 +1212,10 @@ func RunHeadlessScenario(front *FrontEnd, app *ui.App, scenario HeadlessScenario
 func runHeadlessStep(front *FrontEnd, app *ui.App, step HeadlessStep, captures map[string]HeadlessState) error {
 	switch strings.ToLower(strings.TrimSpace(step.Command)) {
 	case "key":
-		return app.HeadlessKey(step.Key)
+		if step.Ticks == 0 {
+			return app.HeadlessKey(step.Key)
+		}
+		return app.HeadlessHold(step.Key, step.Ticks)
 	case "activate", "select_control":
 		return app.HeadlessActivate(step.Target)
 	case "open_menu":
@@ -1284,10 +1307,7 @@ func runHeadlessStep(front *FrontEnd, app *ui.App, step HeadlessStep, captures m
 			return nil
 		}
 		if message := app.HeadlessMessage(); message != front.Words.SaveAcknowledgement {
-			if message == "" {
-				message = "no success status"
-			}
-			return fmt.Errorf("save failed: %s", message)
+			return fmt.Errorf("save failed: %s", cmp.Or(app.HeadlessMessageText(), "no success status"))
 		}
 		return nil
 	case "abort_game":
@@ -1320,11 +1340,8 @@ func runHeadlessStep(front *FrontEnd, app *ui.App, step HeadlessStep, captures m
 			return err
 		}
 		if app.Screen() != ui.ScreenMap && app.Screen() != ui.ScreenTown && app.Screen() != ui.ScreenEnding {
-			message := app.HeadlessMessage()
-			if message == "" {
-				message = "no refusal status"
-			}
-			return fmt.Errorf("load %q did not enter a game; screen is %s: %s", step.Target, app.Screen(), message)
+			return fmt.Errorf("load %q did not enter a game; screen is %s: %s", step.Target, app.Screen(),
+				cmp.Or(app.HeadlessMessageText(), "no refusal status"))
 		}
 		return nil
 	case "create_character":

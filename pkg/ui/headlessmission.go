@@ -11,6 +11,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"againrom/pkg/render/catmullrom"
+	"againrom/pkg/render/terrain"
 )
 
 // headlessMapLayers composes the terrain and the art band under the current
@@ -35,10 +36,58 @@ func (v *Viewer) headlessMapLayers() (*image.RGBA, []HeadlessArtDraw, error) {
 	return r.pix, draws, nil
 }
 
-// headlessOverlayRects fills the overlay passes and the shot markers the way
-// drawMapMarks submits part of them: a pixel is covered where its centre is
-// inside.
+// headlessMapScene is headlessMapLayers under the Heal/Drain shower and the
+// fog, the world drawMapLayers draws.
+func (v *Viewer) headlessMapScene() (*image.RGBA, error) {
+	pix, _, err := v.headlessMapLayers()
+	if err != nil {
+		return nil, err
+	}
+	heal := headlessArtTarget{v: v}
+	v.drawHealArt(&heal)
+	if heal.err != nil {
+		return nil, heal.err
+	}
+	for _, d := range heal.draws {
+		compositeHeadlessArt(pix, d)
+	}
+	return pix, v.paintHeadlessShroud(pix)
+}
+
+// strokeHeadlessLine is a butt-capped stroke: a pixel is covered where its
+// centre is inside.
+func strokeHeadlessLine(dst *image.RGBA, x0, y0, x1, y1, width float64, c color.RGBA) {
+	dx, dy := x1-x0, y1-y0
+	length := math.Hypot(dx, dy)
+	if length == 0 {
+		return
+	}
+	dx, dy = dx/length, dy/length
+	pad, ink := width/2+1, image.NewUniform(c)
+	box := image.Rect(int(math.Floor(min(x0, x1)-pad)), int(math.Floor(min(y0, y1)-pad)),
+		int(math.Ceil(max(x0, x1)+pad)), int(math.Ceil(max(y0, y1)+pad))).Intersect(dst.Bounds())
+	for y := box.Min.Y; y < box.Max.Y; y++ {
+		for x := box.Min.X; x < box.Max.X; x++ {
+			px, py := float64(x)+0.5-x0, float64(y)+0.5-y0
+			along, across := px*dx+py*dy, px*dy-py*dx
+			if along >= 0 && along < length && across >= -width/2 && across < width/2 {
+				draw.Draw(dst, image.Rect(x, y, x+1, y+1), ink, image.Point{}, draw.Over)
+			}
+		}
+	}
+}
+
+// headlessOverlayRects paints the part of the marks drawMapMarks submits: a
+// pixel is covered where its centre is inside.
 func (v *Viewer) headlessOverlayRects(dst *image.RGBA, part marksPart) {
+	if part != marksFrame {
+		if v.playerPaused {
+			fillHeadlessRect(dst, screenRect{W: float64(v.cam.ViewW), H: float64(v.cam.ViewH)}, color.RGBA{A: 32})
+		}
+		for _, s := range v.gridScreenSegments() {
+			strokeHeadlessLine(dst, s.X0, s.Y0, s.X1, s.Y1, gridLineWidth*v.cam.Zoom, terrain.CellGridColor)
+		}
+	}
 	for _, pass := range v.overlayPasses() {
 		if !part.holds(pass) {
 			continue
@@ -65,35 +114,33 @@ func fillHeadlessRect(dst *image.RGBA, r screenRect, c color.RGBA) {
 
 // headlessMissionFrame composes the mission frame for a win-sized window on
 // the CPU and names every scaling stage it passed. It is the CPU executor of
-// missionLayers: it runs each step's cpu in list order, the map surface, the
-// overlay rectangles, the numerals, the panel backings and the HUD pictures
-// on the logical canvas, then the canvas placed in the window by the
-// final-frame scaler's reference and the host's game menu over it. A step
-// with no cpu, and what a step's
-// cpuSkips names, is not composed.
+// missionLayers: each step's cpu in list order. A step with no cpu, and what
+// a step's cpuSkips names, is not composed. The zero win is the laid-out
+// frame at its own size and scale 1.
 func (v *Viewer) headlessMissionFrame(win image.Point) (*image.RGBA, []string, error) {
-	if v == nil || v.cam == nil || win.X <= 0 || win.Y <= 0 {
+	native := win == image.Point{}
+	if v == nil || v.cam == nil || !native && (win.X <= 0 || win.Y <= 0) {
 		return nil, nil, fmt.Errorf("headless mission frame: no placed viewer")
 	}
-	v.Layout(win.X, win.Y)
+	if !native {
+		v.Layout(win.X, win.Y)
+	}
 	if !v.place.Valid() {
 		return nil, nil, fmt.Errorf("headless mission frame: no placement in %v", win)
 	}
 	v.syncMapViewport()
 	v.refreshHoverLighting()
-	f := &cpuPass{win: win, stages: []string{fmt.Sprintf("zoom %d%%", v.cam.ZoomPercent())}}
-	if _, _, _, visible := v.noticePresent(); visible {
-		f.stages = append(f.stages, "a notice is open and is not composed")
-		if v.canvasRemapsMap() {
-			f.stages = append(f.stages, "the map follows the canvas route; the dialogue backdrop is not composed")
-		}
+	f := &cpuPass{win: win, native: native, stages: []string{fmt.Sprintf("zoom %d%%", v.cam.ZoomPercent())}}
+	f.s = v.place.Scale()
+	f.ox, f.oy = v.place.Origin()
+	if native {
+		win = image.Pt(v.frameW, v.frameH)
+		f.win, f.s, f.ox, f.oy = win, 1, 0, 0
 	}
 	f.canvas = image.NewRGBA(image.Rect(0, 0, v.frameW, v.frameH))
 	f.mapRect = image.Rect(0, 0, v.cam.ViewW, v.cam.ViewH)
 	f.out = image.NewRGBA(image.Rect(0, 0, win.X, win.Y))
 	draw.Draw(f.out, f.out.Rect, image.NewUniform(color.RGBA{A: 0xff}), image.Point{}, draw.Src)
-	f.s = v.place.Scale()
-	f.ox, f.oy = v.place.Origin()
 	if err := composeLayerSet(v.frameLayers(missionLayers), v, f); err != nil {
 		return nil, nil, err
 	}
@@ -112,6 +159,9 @@ type cpuPass struct {
 	mapOp       ebiten.DrawImageOptions
 	remapped    bool
 	mapStage    string
+	native      bool
+	readoutPic  *image.RGBA
+	readoutAt   image.Point
 }
 
 func (f *cpuPass) over(pic image.Image, at image.Point, ok bool) {
@@ -124,7 +174,7 @@ func (v *Viewer) cpuMap(f *cpuPass) error {
 	if unit, op, ok := v.smoothMapPlacement(); ok {
 		var err error
 		v.underCamera(unit, func() {
-			if f.comp, _, err = v.headlessMapLayers(); err == nil {
+			if f.comp, err = v.headlessMapScene(); err == nil {
 				v.headlessOverlayRects(f.comp, marksMap)
 			}
 		})
@@ -137,7 +187,7 @@ func (v *Viewer) cpuMap(f *cpuPass) error {
 		}
 		return nil
 	}
-	layers, _, err := v.headlessMapLayers()
+	layers, err := v.headlessMapScene()
 	if err != nil {
 		return err
 	}
@@ -161,6 +211,13 @@ func (v *Viewer) cpuMarks(f *cpuPass) error {
 	v.headlessOverlayRects(f.canvas.SubImage(f.mapRect).(*image.RGBA), marksAll)
 	if z := v.cam.DrawnZoom(); z != 1 {
 		f.stages = append(f.stages, fmt.Sprintf("map sprites, tiles, status bars and marks -> canvas: nearest x%.4f each", z))
+	}
+	return nil
+}
+
+func (v *Viewer) cpuPathStrokes(f *cpuPass) error {
+	for _, s := range v.displayedPathSegments() {
+		strokeHeadlessLine(f.canvas, s.X0, s.Y0, s.X1, s.Y1, PathWidth, PathColor)
 	}
 	return nil
 }
@@ -197,16 +254,46 @@ func (v *Viewer) cpuCommandPanel(f *cpuPass) error { return f.cpuPicture(v.comma
 func (v *Viewer) cpuMessage(f *cpuPass) error      { return f.cpuPicture(v.messagePresent) }
 func (v *Viewer) cpuQuestCard(f *cpuPass) error    { return f.cpuPicture(v.questCardPresent) }
 func (v *Viewer) cpuChatEntry(f *cpuPass) error    { return f.cpuPicture(v.chatEntryPresent) }
+func (v *Viewer) cpuMissionTip(f *cpuPass) error   { return f.cpuPicture(v.missionTipPresent) }
+func (v *Viewer) cpuWorn(f *cpuPass) error         { return f.cpuPicture(v.wornPresent) }
+func (v *Viewer) cpuGold(f *cpuPass) error         { return f.cpuPicture(v.goldModalPresent) }
+func (v *Viewer) cpuTooltip(f *cpuPass) error      { return f.cpuPicture(v.tooltipPresent) }
 
-// cpuPopupBackdrop composes the popup dim; the dialogue backdrop and the
-// notice are not composed (cpuSkips).
+// cpuMissionCard asks for the structure readout first, as layerMissionCard
+// does: the card is blank under it.
+func (v *Viewer) cpuMissionCard(f *cpuPass) error {
+	pic, at, shown := v.structureReadoutPresent()
+	if shown {
+		f.readoutPic, f.readoutAt = pic, at
+	}
+	return f.cpuPicture(func() (*image.RGBA, image.Point, bool) { return v.missionCardPresentWith(shown) })
+}
+
+func (v *Viewer) cpuStructureReadout(f *cpuPass) error {
+	f.over(f.readoutPic, f.readoutAt, f.readoutPic != nil)
+	return nil
+}
+
 func (v *Viewer) cpuPopupBackdrop(f *cpuPass) error {
 	if _, shows, _ := v.DialogueBackdropPlan(); shows > 0 {
-		return nil
-	}
-	if p, ok := v.popupDimPlanOf(); ok {
+		v.dialogueBackdrop.apply(f.canvas, shows)
+	} else if p, ok := v.popupDimPlanOf(); ok {
 		paintPopupDimRGBA(f.canvas, p)
 	}
+	pic, at, scale, ok := v.noticePresent()
+	if !ok {
+		return nil
+	}
+	l, s, clip := v.noticeLayout(), &v.dialogueBackdrop, f.canvas.Rect
+	if l.shadowsOnScene() {
+		band := l.shadowBand()
+		body := image.Rectangle{Max: l.Box.Size().Sub(image.Pt(band, band))}
+		planFrameShadows(l.Frame.dialogueFrame(body, s.policy), at, scale, clip, shadowRemap, s.shadowTable).paint(f.canvas, nil)
+		clip = dialoguePolicyClip(s.policy, clip)
+	}
+	layer := image.NewRGBA(f.canvas.Rect)
+	referenceNearest(layer, pic, scale, float64(at.X), float64(at.Y))
+	draw.Draw(f.canvas, clip, layer, clip.Min, draw.Over)
 	return nil
 }
 
@@ -214,7 +301,7 @@ func (v *Viewer) cpuPopupBackdrop(f *cpuPass) error {
 // the window frame.
 func (v *Viewer) cpuGameMenu(f *cpuPass) error {
 	if v.host != nil {
-		v.host.paintGameMenuOverMap(f.out)
+		v.host.paintGameMenuOverMap(f.out, f.native)
 	}
 	return nil
 }
@@ -251,8 +338,20 @@ func (v *Viewer) cpuCanvasToWindow(f *cpuPass) error {
 	layer := image.NewRGBA(f.out.Rect)
 	filter := referenceFinalFrame(layer, f.canvas, f.s, f.ox, f.oy, v.canvasFilter())
 	draw.Draw(f.out, f.out.Rect, layer, image.Point{}, draw.Over)
-	f.stages = append(f.stages, fmt.Sprintf("canvas %dx%d -> window %dx%d: %s x%.4f", v.frameW, v.frameH, f.win.X, f.win.Y, filter, v.place.Scale()))
+	f.stages = append(f.stages, fmt.Sprintf("canvas %dx%d -> window %dx%d: %s x%.4f", v.frameW, v.frameH, f.win.X, f.win.Y, filter, f.s))
 	return nil
+}
+
+// headlessScreen is the visible screen at its own size: the whole mission
+// frame while a laid-out mission shows, else the frame headlessFrame composes.
+func (a *App) headlessScreen() (*image.RGBA, string, error) {
+	if a == nil || a.flow == nil || a.cutscene != nil || !a.flow.mapShowing() || a.flow.viewer == nil {
+		return a.headlessFrame(false)
+	}
+	v := a.flow.viewer
+	v.host = a
+	pix, _, err := v.headlessMissionFrame(image.Point{})
+	return pix, "", err
 }
 
 // headlessWindowFrame is the frame as the laid-out window shows it. The
