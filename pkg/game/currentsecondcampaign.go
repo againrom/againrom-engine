@@ -87,7 +87,7 @@ func (k *secondTailKept) withHall(time, events uint32) *secondTailKept {
 // new game's tail that withHall builds from the Hall words alone, so a loaded
 // new game holds the state the saved one did and a SAVE builds it again.
 func (k *secondTailKept) held() *secondTailKept {
-	if k != nil && len(k.Cells) == 0 && k.Records == nil && slices.Equal(k.Pairs, secondNewPairs) && k.PairTail != [2]uint32{} && !slices.ContainsFunc(k.PlayerRaw, func(b byte) bool { return b != 0 }) {
+	if k != nil && len(k.Cells) == 0 && k.Records == nil && slices.Equal(k.Pairs, secondNewPairs) && !slices.ContainsFunc(k.PlayerRaw, func(b byte) bool { return b != 0 }) {
 		return nil
 	}
 	return k.clone()

@@ -240,20 +240,16 @@ func secondShopDruidGate(t *testing.T, f *FrontEnd, app *ui.App, s *townScreen) 
 	if c.bank[770] != 2 || c.shop.records[3][3].Mask != 0x2bc042f0|secondShopClass4 {
 		t.Fatalf("inn NPC 675 topic 78: bank 770 %d, record 3 category 3 mask %#x", c.bank[770], c.shop.records[3][3].Mask)
 	}
-	// Loss control: the stock kept as drawn, which the stale mark replaces,
-	// still holds nothing in the fourth category.
-	if c.shop.filled == 3 {
-		t.Fatal("the conversation left the stock marked as drawn for the current record")
-	}
-	c.shop.filled = 3
+	// The stock stays as drawn for an entry with goods on its first shelf; the
+	// record's change reaches it at the next fill (R2-ENGINE-471, R2-ENGINE-473).
 	secondShopEnter(t, f, app, s)
 	if len(c.shop.shelves[3]) != 0 {
-		t.Fatal("the loss control's stock gained a fourth category")
+		t.Fatal("an entry with a stocked first shelf drew the stock anew")
 	}
 	if err := app.HeadlessKey("escape"); err != nil || c.room != secondTownSquare {
 		t.Fatal("escape", err)
 	}
-	c.shop.filled = 0
+	c.shop.shelves[0] = nil
 	secondShopEnter(t, f, app, s)
 	secondShopClassFour(t, c)
 	open := secondShopPaint(s)

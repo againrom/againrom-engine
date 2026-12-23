@@ -300,6 +300,7 @@ func TestReleaseSecondTownNamedSaveContinuation(t *testing.T) {
 		f, app := secondTownCold(t, filepath.Dir(path), filepath.Base(path))
 		secondTownAssertSample(t, proof.Sample, secondTownSampleNow(t, f, app))
 		secondTownEnter(t, f, app)
+		secondAlignAnimation(t, proof.Mission[0].Animation, f)
 		secondAssertSample(t, proof.Mission[0], secondSaveSampleNow(t, f, app))
 		secondMissionMove(t, app, proof.Actor, proof.X, proof.Y)
 		for range proof.Ticks {
@@ -339,6 +340,7 @@ func TestReleaseSecondTownNamedSaveContinuation(t *testing.T) {
 				secondTownAssertSample(t, before, secondTownSampleNow(t, again, b))
 				secondTownEnter(t, f, app)
 				secondTownEnter(t, cold, a)
+				secondAlignAnimation(t, f.live.view.SaveAnimation(), f, cold)
 				assertCurrentWorldEqual(t, f.live.world, cold.live.world, "first-town cold departure")
 				first := secondSaveSampleNow(t, f, app)
 				departed := secondSaveSampleNow(t, cold, a)
@@ -465,9 +467,6 @@ func TestReleaseSecondTownSaveEntryPoints(t *testing.T) {
 		}
 	}
 	view, detached := f.detachedExporter(snapshot)
-	if err := app.HeadlessKey("escape"); err != nil {
-		t.Fatal(err)
-	}
 	f.Town.second.bank[997]++
 	f.Carried[0].Name += " changed"
 	if err := app.HeadlessActivate("TAVERN"); err != nil {
@@ -491,10 +490,8 @@ func TestReleaseSecondTownSaveEntryPoints(t *testing.T) {
 	}
 	secondTownDismissAck(t, app)
 	secondTownAssertSample(t, before, secondTownSampleNow(t, f, app))
-	for _, target := range []string{"EXIT", "GATES"} {
-		if err := app.HeadlessActivate(target); err != nil {
-			t.Fatal(err)
-		}
+	if err := app.HeadlessActivate("GATES"); err != nil {
+		t.Fatal(err)
 	}
 	if f.Town.second.current != (partyPlace{}) {
 		t.Fatal("the global map did not open")

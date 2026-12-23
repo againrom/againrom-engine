@@ -104,6 +104,7 @@ modder or developer can notice gets no entry.
 - [BASE] Escape on the world map now ends a journey at once and takes you to its end; before, it did so in one game only.
 - [ROM1] A creature that stands on the map with a shield of its own now wears it.
 - [BASE] The thing in your hand now goes to the first pack cell you see when you choose another unit.
+- [BASE] A mission in which a unit went back to chasing after a cast order can be saved again; before, the save could be refused. A Bless just prepared at a unit is kept through a save.
 
 ### For map makers and modders
 

@@ -72,10 +72,7 @@ func autoCastColdLoad(t *testing.T, raw []byte) *FrontEnd {
 // continuation: the loss control for the SAV carrier.
 func autoCastWithoutCarrier(t *testing.T, raw []byte) []byte {
 	t.Helper()
-	doc, err := sav.DecodeDocumentData(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
+	doc := engineSaveDocument(t, raw)
 	a, err := readCurrentActions(&doc)
 	if err != nil || a == nil || len(a.Actions.AutoCast) == 0 {
 		t.Fatal("SAV carries no automatic-casting setting", err)

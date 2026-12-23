@@ -129,7 +129,9 @@ func (b *secondBlizzardWatch) observe(t *testing.T, w *sim.World, report sim.Rep
 // secondBlizzardStruck checks that a live actor standing still on a painted
 // cell lost at least max(trunc(B*(100-p)/100 + 0.75), 0) for its water
 // resistance p (R2-ENGINE-393), and counts the actors it checked.
-func secondBlizzardStruck(t *testing.T, before, after []sim.Entity, paints []sim.AreaPaint, power uint16) int {
+// The loss is read from the tick's damage: the actor may regain health on the
+// same tick (HERO-REGEN-021, R2-ENGINE-1205).
+func secondBlizzardStruck(t *testing.T, before, after []sim.Entity, paints []sim.AreaPaint, damages []sim.DamageEvent, power uint16) int {
 	t.Helper()
 	f := 1 + float64(min(power, 255))/30
 	base := int64(uint8(math.Trunc(10 * f)))
@@ -152,7 +154,13 @@ func secondBlizzardStruck(t *testing.T, before, after []sim.Entity, paints []sim
 		}
 		p := int64(min(max(a.Protection[1], 0), 100))
 		least := int64(n) * max(int64(math.Trunc(float64(base*(100-p))/100+0.75)), 0)
-		if lost := int64(a.HP) - int64(after[i].HP); lost < least && after[i].HP > 0 {
+		lost := int64(0)
+		for _, d := range damages {
+			if d.Target == a.ID {
+				lost += int64(d.BeforeHP) - int64(d.AfterHP)
+			}
+		}
+		if lost < least && after[i].HP > 0 {
 			t.Fatalf("actor %d on a struck cell lost %d health, want at least %d", a.ID, lost, least)
 		}
 		checked++
@@ -187,7 +195,7 @@ func secondBlizzardRun(t *testing.T) (secondBlizzardResult, int) {
 		report := sim.StepReported(w, nil)
 		watch.observe(t, w, report)
 		if a := watch.live(); a != nil {
-			checked += secondBlizzardStruck(t, before, w.Entities(), report.AreaPaints, a.Power)
+			checked += secondBlizzardStruck(t, before, w.Entities(), report.AreaPaints, report.Damages, a.Power)
 		}
 	}
 	out := secondBlizzardResult{Pulses: watch.pulses, Shared: watch.shared(), Hash: w.Hash()}

@@ -225,7 +225,11 @@ func secondMageCastSelf(t *testing.T, live *mapWorld, app *ui.App, id sim.Entity
 		t.Fatal(err)
 	}
 	spellbookClick(t, app, x, y)
-	if len(live.pending) != 1 || live.pending[0] != sim.Cast(id, id, sim.SpellID(spell)) {
+	want := sim.Cast(id, id, sim.SpellID(spell))
+	if len(live.pending) == 1 {
+		want.Group = live.pending[0].Group // the press's own tag (queueListed)
+	}
+	if len(live.pending) != 1 || live.pending[0] != want {
 		t.Fatalf("spell %d bar -> self: pending=%+v", spell, live.pending)
 	}
 	spent, previous := false, e.Mana

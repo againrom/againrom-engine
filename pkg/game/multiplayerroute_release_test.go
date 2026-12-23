@@ -49,7 +49,9 @@ func routeKill(t *testing.T, f *FrontEnd, from int) (killed, fell bool) {
 	}
 	score := map[sim.EntityID]int64{}
 	for _, e := range all {
-		if e.XPValue <= 0 {
+		// A computer unit that is no foe of the player's pays no reward
+		// (selfmark.go).
+		if e.XPValue <= 0 || e.SuppressRewards {
 			continue
 		}
 		near := int64(e.ToHit+10) * int64(e.DamageBase+1)
@@ -111,6 +113,11 @@ func routeChargenPress(t *testing.T, app *ui.App, kind string) {
 			// own focus, as the second game's pages do.
 			if c.Kind == kind && (c.Focus == st.Focus || c.Focus < 0) {
 				sessionKey(t, app, "enter")
+				// The second game's multiplayer page takes Enter in the name to
+				// its Clan field first (DIV-6200).
+				if now, open := app.HeadlessChargenState(); kind == ui.ChargenControlForward && open && now.Stage == st.Stage {
+					sessionKey(t, app, "enter")
+				}
 				return
 			}
 		}

@@ -94,6 +94,7 @@ func (s *mapInspectionEdits) BrushObjects() []ui.BrushObject {
 
 // Paint applies one stroke to the model as one edit.
 func (s *mapInspectionEdits) Paint(op ui.BrushStroke) (_ *ui.InspectionDocument, said error) {
+	defer s.worded(&said)
 	rule, ok := s.model.PlaneRule(brushPlanes[op.Plane].Plane)
 	if !ok {
 		return nil, s.refuse()
@@ -101,7 +102,6 @@ func (s *mapInspectionEdits) Paint(op ui.BrushStroke) (_ *ui.InspectionDocument,
 	if rule.Values != nil && (!slices.Contains(rule.Values, op.Value) || len(op.Forest.Kinds) > 0) {
 		return nil, wordErr(rule.Refusal)
 	}
-	defer s.worded(&said)
 	if op.Plane == ui.BrushPlaneObjects {
 		for i, code := range append([]int{op.Value}, op.Forest.Kinds...) {
 			if !slices.ContainsFunc(s.BrushObjects(), func(r ui.BrushObject) bool { return r.Code == code }) || i > 0 && code == 0 {

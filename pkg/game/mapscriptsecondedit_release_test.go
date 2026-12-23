@@ -74,8 +74,28 @@ func TestReleaseSecondMapParameterEditSavesAndReloads(t *testing.T) {
 				host := d.Edits.(*mapInspectionEdits)
 				key, want := "value"+string(rune('0'+slot)), int64(n.Value[slot])+1
 				if scriptAddressesVariable(condition, n.Opcode) && slot == 0 {
-					if _, err := host.SetField(kind, index, key, scriptprofile.SecondRegisters); err == nil {
-						t.Fatalf("%s node %d: register 1000 accepted", source, index)
+					// A variable has any number: the file holds a register the
+					// game reads (DIV-6972).
+					if _, err := host.SetField(kind, index, key, scriptprofile.SecondRegisters); err != nil {
+						t.Fatalf("%s node %d: variable 1000 refused: %v", source, index, err)
+					}
+					view, err := host.model.Map()
+					if err != nil {
+						t.Fatal(err)
+					}
+					script, err := view.Script()
+					if err != nil {
+						t.Fatal(err)
+					}
+					held := script.Actions
+					if condition {
+						held = script.Conditions
+					}
+					if held[index].Value[slot] >= scriptprofile.SecondRegisters {
+						t.Fatalf("%s node %d: the map holds register %d", source, index, held[index].Value[slot])
+					}
+					if _, err := host.Undo(); err != nil {
+						t.Fatal(err)
 					}
 				}
 				if _, err := host.SetField(kind, index, key, want); err != nil {

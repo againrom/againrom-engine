@@ -176,12 +176,12 @@ func TestReleaseSecondGameSavePageWritesSlotsAndLoadPageLoadsThem(t *testing.T) 
 	}
 	app.FlushBackground()
 	start := files()
-	if len(start) != 1 {
-		t.Fatalf("mission entry wrote %v, want its one autosave", start)
+	if len(start) != 2 {
+		t.Fatalf("mission entry wrote %v, want the town-leave save and the mission-start one (R2-ENGINE-5281)", start)
 	}
 
 	// The save page shows the Empty Slot row above the listed saves; the
-	// mission-start slot game9999 is one of the two the page does not list
+	// two restart saves, game9998 and game9999, are not listed
 	// (R2-ENGINE-440).
 	if err := app.HeadlessKey("ctrl-f2"); err != nil || app.Screen() != ui.ScreenSave {
 		t.Fatal("save page", err, app.Screen())
@@ -226,7 +226,7 @@ func TestReleaseSecondGameSavePageWritesSlotsAndLoadPageLoadsThem(t *testing.T) 
 	save("", "Page two")
 	save("Page one", "Page three")
 	got := files()
-	want := []string{"Page one.sav=Page three", "Page two.sav=Page two", start[0]}
+	want := []string{"Page one.sav=Page three", "Page two.sav=Page two", start[0], start[1]}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("saves %v, want %v", got, want)
 	}
@@ -242,13 +242,14 @@ func TestReleaseSecondGameSavePageWritesSlotsAndLoadPageLoadsThem(t *testing.T) 
 	for _, r := range coldApp.HeadlessRows() {
 		labels = append(labels, r.Text)
 	}
-	if want := []string{"Page three", "Page two", ownGameSaves(dir, f.textSelector(), f.savedGame())[2].Label}; !reflect.DeepEqual(labels, want) {
+	own := ownGameSaves(dir, f.textSelector(), f.savedGame())
+	if want := []string{"Page three", "Page two", own[2].Label, own[3].Label}; !reflect.DeepEqual(labels, want) {
 		t.Fatalf("load rows %q, want %q", labels, want)
 	}
 	several := secondFrame(t, coldApp)
 	secondPageWitness(t, "load-page-several", several)
-	for i := 1; i < 3; i++ {
-		if bytes.Equal(secondRowStrip(several, pages.Load.List, pitch, i), secondRowStrip(several, pages.Load.List, pitch, 3)) {
+	for i := 1; i < 4; i++ {
+		if bytes.Equal(secondRowStrip(several, pages.Load.List, pitch, i), secondRowStrip(several, pages.Load.List, pitch, 4)) {
 			t.Errorf("load row %d draws like an empty row", i)
 		}
 	}
@@ -299,8 +300,9 @@ func TestReleaseSecondGameSavePageOverwritesTheChosenOfTwoEqualLabels(t *testing
 		secondSaveVia(t, app, over, label)
 	}
 
-	// Two saves of one label: the chosen lower row is overwritten and the
-	// upper row's file keeps its bytes.
+	// Two saves of one label: Ok writes the first listed one, though the lower
+	// row is chosen, and the lower row's file keeps its bytes (R2-ENGINE-5351,
+	// DIV-3080).
 	save("", "Twin")
 	upper, lower := filepath.Join(dir, "Twin 2.sav"), filepath.Join(dir, "Twin.sav")
 	// The page cannot name a second save "Twin" (the name selects the first),
@@ -319,23 +321,23 @@ func TestReleaseSecondGameSavePageOverwritesTheChosenOfTwoEqualLabels(t *testing
 	if err := os.Chtimes(upper, upperWhen, upperWhen); err != nil {
 		t.Fatal(err)
 	}
-	upperBefore, err := os.ReadFile(upper)
+	lowerBefore, err := os.ReadFile(lower)
 	if err != nil {
 		t.Fatal(err)
 	}
 	save("Twin", "Twin")
-	upperAfter, err := os.ReadFile(upper)
+	lowerAfter, err := os.ReadFile(lower)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(upperBefore, upperAfter) {
-		t.Error("the upper Twin save changed")
+	if !bytes.Equal(lowerBefore, lowerAfter) {
+		t.Error("the lower Twin save changed")
 	}
-	if info, err := os.Stat(upper); err != nil || !info.ModTime().Equal(upperWhen) {
-		t.Error("Ok wrote the first row with the label, not the chosen row", err)
+	if info, err := os.Stat(lower); err != nil || !info.ModTime().Equal(lowerWhen) {
+		t.Error("Ok wrote the chosen row, not the first row with the label", err)
 	}
-	if info, err := os.Stat(lower); err != nil || info.ModTime().Before(time.Now().Add(-time.Hour)) {
-		t.Error("the chosen lower Twin save was not rewritten", err)
+	if info, err := os.Stat(upper); err != nil || info.ModTime().Before(time.Now().Add(-time.Hour)) {
+		t.Error("the first Twin save was not rewritten", err)
 	}
 	twinCold := secondGameFront(t)
 	twinApp := secondPageApp(t, twinCold, dir)

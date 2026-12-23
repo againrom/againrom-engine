@@ -254,8 +254,7 @@ func TestReleaseSecondGameMissionEntryAutosaveColdLoads(t *testing.T) {
 	assertCurrentWorldEqual(t, f.live.world, cold.live.world, "mission entry")
 	// A LOAD of a mission turns the player's own minimap marks from the light
 	// blue of a new game to his map colour (R2-ENGINE-5673, DIV-4118).
-	entry := secondSaveSampleNow(t, f, app).Minimap
-	f.live.view.UseOwnerMinimapMark()
+	entry := secondMinimapNow(t, f, app)
 	want := secondSaveSampleNow(t, f, app)
 	if entry == want.Minimap {
 		t.Fatal("the player's minimap mark of a new game has the colour of a loaded one")

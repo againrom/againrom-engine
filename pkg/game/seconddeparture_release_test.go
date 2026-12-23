@@ -387,6 +387,7 @@ func secondLaterMissionProof(t *testing.T, f *FrontEnd, app *ui.App, cold *Front
 	if f.liveMission != 21 || cold.liveMission != 21 {
 		t.Fatal("available21 did not enter")
 	}
+	secondAlignAnimation(t, f.live.view.SaveAnimation(), f, cold)
 	rep := secondScriptAdmissionReport(t, f)
 	t.Logf("M21 retained-roster unresolved=%+v omittedTriggers=%v omittedChecks=%v omittedActions=%v unsupported=%v", rep.Unresolved, rep.OmittedTriggers, rep.OmittedChecks, rep.OmittedActions, f.live.world.Script().Unsupported())
 	for range 20 {

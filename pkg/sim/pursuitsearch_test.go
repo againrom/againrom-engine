@@ -488,3 +488,27 @@ func TestPursuitHeadRemovalUsesTheSearchStart(t *testing.T) {
 		t.Fatalf("head %v, four cells from the search start, was removed; route %v", head, w.routes[0])
 	}
 }
+
+// A route found for another walk ends a held pursuit on its own last cell
+// (AI-413), and the action record carries a fresh Bless mark (R2-ENGINE-349).
+func TestActionsKeepAPursuitOnItsRouteAndAFreshBlessMark(t *testing.T) {
+	w := pursuitLine(t, 12)
+	Step(w, []Command{cbOrder(1, 2)})
+	Step(w, nil)
+	e := cbAt(t, w, 1)
+	last := cell{e.X, e.Y + 2}
+	w.routes[0] = []cell{{e.X, e.Y + 1}, last}
+	w.claimRoute(0, last)
+	if p := cbAt(t, w, 1).Pursuit; !p.Held || p.EndX != last.x || p.EndY != last.y {
+		t.Fatalf("the pursuit reads %+v, want its end at %v", p, last)
+	}
+	w.entities[1].blessPrepared = w.tick + 1
+	kept := w.Actions()
+	w.entities[1].blessPrepared = 0
+	if err := w.RestoreCurrentContinuation(nil, nil, kept, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !w.blessPaused(1) {
+		t.Fatal("the restored unit lost its Bless mark")
+	}
+}

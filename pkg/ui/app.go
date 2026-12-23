@@ -1346,10 +1346,7 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 	viewerBefore := a.flow.viewer
 	defer func() {
 		if v := a.flow.viewer; v != nil {
-			if v != a.counted && !v.animationRestored {
-				v.anim.Restore(v.anim.Count()+a.animationCount, v.anim.Remainder())
-			}
-			a.counted, a.animationCount = v, v.anim.Count()
+			a.carryAnimationCount(v)
 			if v != viewerBefore && v.animationRestored || a.flow.screen != ScreenMap || in.SaveGame || in.LoadGame || in.QuickSave || in.QuickLoad {
 				v.last = now
 			}
@@ -4118,6 +4115,15 @@ func (a *App) preCreateBack(c *Chargen, pressed bool) {
 	a.preCreateSounds.Stop()
 }
 
+// carryAnimationCount goes on with the last map view's animation count in v,
+// unless a LOAD gave v its own (ANIM-435), and holds v's count.
+func (a *App) carryAnimationCount(v *Viewer) {
+	if v != a.counted && !v.animationRestored {
+		v.anim.Restore(v.anim.Count()+a.animationCount, v.anim.Remainder())
+	}
+	a.counted, a.animationCount = v, v.anim.Count()
+}
+
 // syncViewerLayout sizes a freshly loaded map screen's camera to the window.
 //
 // The engine calls Layout only when the window changes, so a viewer created
@@ -4132,6 +4138,8 @@ func (a *App) syncViewerLayout() {
 		v.Layout(a.winW, a.winH)
 		if a.flow.screen == ScreenMap && a.mapEntry != nil && a.mapEntryViewer != v {
 			a.mapEntryViewer = v
+			// The mission's own save holds the count its first frame shows.
+			a.carryAnimationCount(v)
 			if !v.readGameMenuContext().Session() {
 				a.mapEntry(v)
 			}

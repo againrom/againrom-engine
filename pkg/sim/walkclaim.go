@@ -81,8 +81,16 @@ func (w *World) claimsWalk(i int) bool {
 // or the actor's own cell when none was (+0x76). A walk standing on its tail
 // raises the arrival flag, as a refusal always does (AI-658, AI-1112,
 // MOVE-182); a found route leaves it lowered.
+//
+// +0x76 is also the held pursuit's route end (AI-413): a route found for any
+// other walk, as a cast at a cell, ends the pursuit's on its tail too, so the
+// pursuit that goes on never aims at a cell its route does not reach.
 func (w *World) claimRoute(i int, tail cell) {
-	if !w.claimsWalk(i) {
+	claims := w.claimsWalk(i)
+	if p := &w.entities[i].Pursuit; p.Held && (claims || len(w.routes[i]) != 0) {
+		p.EndX, p.EndY = tail.x, tail.y
+	}
+	if !claims {
 		return
 	}
 	e := w.entities[i]
@@ -90,10 +98,6 @@ func (w *World) claimRoute(i int, tail cell) {
 	c := walkClaim{Target: binary.LittleEndian.Uint16(o.Raw[10:]), Claim: packedCell(tail.x, tail.y)}
 	c.Arrived = c.Claim == packedCell(e.X, e.Y)
 	w.setWalkClaim(e.ID, c)
-	if p := &w.entities[i].Pursuit; p.Held {
-		// +0x76 is also the held search's route end (AI-413).
-		p.EndX, p.EndY = tail.x, tail.y
-	}
 }
 
 // releaseWalkClaim is the claim release of the stand-down's member reset

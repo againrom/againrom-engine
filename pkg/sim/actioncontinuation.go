@@ -73,20 +73,23 @@ type ActorContinuation struct {
 	AutoSpell                                                   uint16
 	ActionClock                                                 ActionClock
 	FlightRun                                                   *FlightRun `json:",omitempty"`
-	ClientClassFixed                                            bool       `json:",omitempty"`
-	Withdraw, Wimpy                                             int32
-	PatrolHeadX, PatrolHeadY, PatrolTailX, PatrolTailY          int32
-	PatrolLeg                                                   uint8
-	PostX, PostY                                                int32
-	EscortTarget                                                EntityID
-	HasEscortTarget                                             bool
-	EscortRange                                                 uint8
-	EscortOrder                                                 uint8 `json:",omitempty"`
-	EscortTurnPending                                           bool  `json:",omitempty"`
-	CommandGroup                                                uint32
-	Order                                                       *ActionOrderContinuation
-	ProfileBasis                                                *CurrentProfileBasis
-	Current                                                     *ActorCurrentContinuation
+	// BlessPrepared is Entity.blessPrepared while it still pauses the support
+	// level; an older file has none and its units pause nothing.
+	BlessPrepared                                      uint64 `json:",omitempty"`
+	ClientClassFixed                                   bool   `json:",omitempty"`
+	Withdraw, Wimpy                                    int32
+	PatrolHeadX, PatrolHeadY, PatrolTailX, PatrolTailY int32
+	PatrolLeg                                          uint8
+	PostX, PostY                                       int32
+	EscortTarget                                       EntityID
+	HasEscortTarget                                    bool
+	EscortRange                                        uint8
+	EscortOrder                                        uint8 `json:",omitempty"`
+	EscortTurnPending                                  bool  `json:",omitempty"`
+	CommandGroup                                       uint32
+	Order                                              *ActionOrderContinuation
+	ProfileBasis                                       *CurrentProfileBasis
+	Current                                            *ActorCurrentContinuation
 }
 type ActorCurrentContinuation struct {
 	Class             *int32            `json:",omitempty"`
@@ -193,7 +196,7 @@ func (w *World) Actions() ActionContinuations {
 			break
 		}
 	}
-	for _, e := range w.entities {
+	for i, e := range w.entities {
 		var retreat *RetreatContinuation
 		if e.Retreat != (RetreatContinuation{}) {
 			control := e.Retreat
@@ -249,6 +252,9 @@ func (w *World) Actions() ActionContinuations {
 		if e.Walk != (WalkRefresh{}) {
 			r := e.Walk
 			a.Actors[len(a.Actors)-1].Walk = &r
+		}
+		if w.blessPaused(i) {
+			a.Actors[len(a.Actors)-1].BlessPrepared = e.blessPrepared
 		}
 		if e.FlightRun.Active {
 			run := e.FlightRun
@@ -555,6 +561,10 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 		}
 		e.AttackPhase, e.AttackCountdown, e.CastWait, e.AutoSpell = v.AttackPhase, v.AttackCountdown, v.CastWait, v.AutoSpell
 		e.ActionClock, e.Withdraw, e.Wimpy = v.ActionClock, v.Withdraw, v.Wimpy
+		if at := v.BlessPrepared; at != 0 && (at-1 > n.tick || n.tick-(at-1) > blessPauseTicks) {
+			return fmt.Errorf("sim: invalid Bless mark")
+		}
+		e.blessPrepared = v.BlessPrepared
 		e.FlightRun = FlightRun{}
 		e.ClientClassFixed = v.ClientClassFixed
 		if v.FlightRun != nil {

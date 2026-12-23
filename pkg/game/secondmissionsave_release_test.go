@@ -18,6 +18,7 @@ import (
 	"againrom/internal/witness"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
+	"againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -155,7 +156,25 @@ func secondMissionColdAt(t *testing.T, out, name string, mission int) (*FrontEnd
 	if !cold.live.mission.resumed || cold.liveMission != mission {
 		t.Fatal("LOAD reran fresh mission entry")
 	}
+	// The first frame has the light of the saved minute, not that of the last
+	// 20-minute mark the played game still shows (DIV-779, R2-ENGINE-5749).
+	view := cold.live.view
+	if want := terrain.SunAt(terrain.ClockMinute(cold.live.world.Tick()), view.TimeFlow()); view.Sun() != want {
+		t.Fatalf("LOAD light %+v, want the saved minute's %+v", view.Sun(), want)
+	}
 	return cold, app
+}
+
+// secondAlignAnimation gives a mission entered in a cold process the animation
+// state the first one has: the count runs from the program's start (ANIM-435,
+// DIV-4293), so two processes that enter one mission do not share it.
+func secondAlignAnimation(t *testing.T, state ui.AnimationState, fronts ...*FrontEnd) {
+	t.Helper()
+	for _, f := range fronts {
+		if err := f.live.view.RestoreAnimation(state); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 type secondPoseSample struct {
@@ -250,6 +269,12 @@ func secondSaveSampleNow(t *testing.T, f *FrontEnd, app *ui.App) secondSaveSampl
 		s.Latches[i] = f.live.world.ScriptLatched(int32(i))
 	}
 	s.Actions = f.live.world.Actions()
+	// Both sides are drawn in the light of their own minute: a LOAD starts in
+	// it, a played game takes it at the next 20-minute mark (DIV-779).
+	f.live.view.RestoreLightClock(f.live.world.Tick())
+	// A session a LOAD began marks the local player in his map colour, one a
+	// new game began in light blue (DIV-4118); both sides show the first.
+	f.live.view.UseOwnerMinimapMark()
 	viewport, under, err := f.live.view.HeadlessStatusBarFrame()
 	if err != nil {
 		t.Fatal(err)
@@ -263,18 +288,23 @@ func secondSaveSampleNow(t *testing.T, f *FrontEnd, app *ui.App) secondSaveSampl
 		t.Fatal(err)
 	}
 	s.HUD = sha256.Sum256(hud.Pix)
-	// A new mission's minimap hold is presentation no SAV carries; the sample
-	// reads the minimap as it stands once the hold ends. It reads the picture
-	// composed now: the shown one is kept up to ten presentation steps, a count
-	// no SAV carries.
+	s.Minimap = secondMinimapNow(t, f, app)
+	return s
+}
+
+// secondMinimapNow is the minimap as it stands once a new mission's hold,
+// presentation no SAV carries, ends. It reads the picture composed now: the
+// shown one is kept up to ten presentation steps, a count no SAV carries.
+func secondMinimapNow(t *testing.T, f *FrontEnd, app *ui.App) [sha256.Size]byte {
+	t.Helper()
 	f.live.view.ReleaseMinimapContent()
 	mini, _, err := app.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartMinimapComposed})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.Minimap = sha256.Sum256(mini.Pix)
-	return s
+	return sha256.Sum256(mini.Pix)
 }
+
 func secondAssertSample(t *testing.T, want, got secondSaveSample) {
 	t.Helper()
 	if !reflect.DeepEqual(want, got) {
