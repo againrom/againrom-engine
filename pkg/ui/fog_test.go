@@ -186,33 +186,28 @@ func TestFogGatesSacksByVisibility(t *testing.T) {
 	}
 }
 
-// TestFogGatesStaticAndStructurePlacementsByAnythingButUnseen is spec D-5,
-// over the real builder path — staticsGrid's own three placements at
-// (0,0), (2,0) and (1,1) (statics_test.go) — so the gate is exercised
-// through staticPlacements() and not merely through fogGateGround in
-// isolation.
+// TestFogGatesStaticAndStructurePlacementsByAnythingButUnseen runs the
+// object gate through the real builder path: an object is hidden only while
+// every corner under its picture is black (TERR-SPR-141).
 func TestFogGatesStaticAndStructurePlacementsByAnythingButUnseen(t *testing.T) {
 	v := newStaticsViewer(t, staticsBundle(), true, true)
+	all := len(v.staticPlacements())
 
 	plane := make([]byte, cliffW*cliffH) // zero value is FogUnseen throughout
-	plane[0*cliffW+2] = FogExplored      // cell (2,0): stays drawn once explored
-	plane[1*cliffW+1] = FogVisible       // cell (1,1): stays drawn, visible
-	// cell (0,0) is left FogUnseen and must be dropped.
 	v.SetFog(plane, cliffW, cliffH)
+	if got := v.staticPlacements(); len(got) != 0 {
+		t.Errorf("%d static placements on a black map, want none", len(got))
+	}
 
-	got := v.staticPlacements()
-	cells := make(map[image.Point]bool, len(got))
-	for _, p := range got {
+	// One explored corner two columns right of the object at (0,0) shows it,
+	// though its own cell is unseen.
+	plane[0*cliffW+2] = FogExplored
+	cells := make(map[image.Point]bool, all)
+	for _, p := range v.staticPlacements() {
 		cells[p.Cell] = true
 	}
-	if cells[image.Pt(0, 0)] {
-		t.Error("a static placement on an unseen cell reached the drawn set")
-	}
-	if !cells[image.Pt(2, 0)] {
-		t.Error("a static placement on an explored cell did not reach the drawn set")
-	}
-	if !cells[image.Pt(1, 1)] {
-		t.Error("a static placement on a visible cell did not reach the drawn set")
+	if !cells[image.Pt(0, 0)] || !cells[image.Pt(2, 0)] {
+		t.Errorf("drawn cells %v, want (0,0) and (2,0)", cells)
 	}
 }
 

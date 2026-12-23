@@ -172,35 +172,58 @@ func (v *Viewer) fogGateGround(col, row int) bool {
 	return v.fogAt(col, row) != FogUnseen
 }
 
-// fogGateStaticPlacements drops a placement whose own cell fails
-// fogGateGround (spec D-5), leaving every survivor's order and identity
-// untouched.
-//
-// IT RETURNS places UNCHANGED — same slice, same backing array — WHEN
-// NOTHING IS DROPPED, and that is not an optimisation on top of a filter, it
-// is the reason this exists as two passes rather than one: staticPlacements'
-// own pointer-identity contract (viewer.go,
-// TestSetFlatSelectsAListAndRebuildsNeither) promises a caller the very
-// slice the builder produced whenever nothing changed it, and a fog-free
-// viewer — every viewer built before this story, and every one this
-// story's own tests do not call SetFog on — must keep that promise
-// exactly. Since fogGateGround answers true for every cell while no plane is
-// pushed (fogAt is FogVisible everywhere), the first pass below finds
-// nothing to drop and the second pass never runs.
+// fogGateStatic reports whether a static object is drawn: while any shroud
+// corner under its picture is not black, in the columns from one left of its
+// cell to two right and the rows from the picture's top to one below its foot
+// (TERR-SPR-141). A placement with no picture answers by its own cell.
+func (v *Viewer) fogGateStatic(s cellSpace, p terrain.StaticPlacement) bool {
+	rect := p.Rect()
+	if v.fogReveal || len(v.fogPlane) == 0 || rect.Empty() {
+		return v.fogGateGround(p.Cell.X, p.Cell.Y)
+	}
+	for col := max(p.Cell.X-1, 0); col <= min(p.Cell.X+2, v.fogCols-1); col++ {
+		y := func(row int) float64 {
+			_, wy := s.corner(col, row)
+			return wy
+		}
+		row := min(max(p.Cell.Y, 0), v.fogRows-1)
+		for row > 0 && y(row) > float64(rect.Min.Y) {
+			row--
+		}
+		for row < v.fogRows-1 && y(row+1) <= float64(rect.Min.Y) {
+			row++
+		}
+		for ; row < v.fogRows; row++ {
+			if v.fogAt(col, row) != FogUnseen {
+				return true
+			}
+			if y(row) > float64(rect.Max.Y) {
+				break
+			}
+		}
+	}
+	return false
+}
+
+// fogGateStaticPlacements drops the placements fogGateStatic hides, leaving
+// every survivor's order and identity untouched. It returns places itself, the
+// same slice, when nothing is dropped: staticPlacements promises its caller the
+// builder's own slice then.
 func (v *Viewer) fogGateStaticPlacements(places []terrain.StaticPlacement) []terrain.StaticPlacement {
-	drop := false
-	for _, p := range places {
-		if !v.fogGateGround(p.Cell.X, p.Cell.Y) {
-			drop = true
+	space := v.cellSpace()
+	first := -1
+	for i, p := range places {
+		if !v.fogGateStatic(space, p) {
+			first = i
 			break
 		}
 	}
-	if !drop {
+	if first < 0 {
 		return places
 	}
-	out := make([]terrain.StaticPlacement, 0, len(places))
-	for _, p := range places {
-		if v.fogGateGround(p.Cell.X, p.Cell.Y) {
+	out := append(make([]terrain.StaticPlacement, 0, len(places)-1), places[:first]...)
+	for _, p := range places[first+1:] {
+		if v.fogGateStatic(space, p) {
 			out = append(out, p)
 		}
 	}

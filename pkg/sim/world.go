@@ -1482,7 +1482,7 @@ func (e *Entity) restorativeTargetable() bool {
 // longer, through restorativeTargetable, so expiring Dwell cannot let a mover
 // take the coordinates before Heal revives it.
 func (e *Entity) Dying() bool {
-	return !e.Alive() && e.Decay == DecayFallen && e.Dwell > 0
+	return !e.Alive() && e.Decay == DecayFallen && (e.Dwell > 0 || e.readyForTeardown())
 }
 
 // Restorable reports whether e has fallen and Heal can still raise it: health

@@ -1616,10 +1616,9 @@ func (w *World) markCorpseDecayed(i int) {
 //
 //   - a DWELL still owed falls by one, and nothing else happens. The body holds
 //     its cells for exactly as long as this lasts;
-//   - the tick the dwell reaches zero is the TEARDOWN. A mover of a non-ground
-//     domain is pinned below the ladder's last rung there, which is what makes
-//     the flying classes leave no body at all: they play their fall, hold it for
-//     the dwell, and are gone;
+//   - the pass after the dwell reaches zero is the TEARDOWN. A mover of a
+//     non-ground domain is pinned below the ladder's last rung, so a flying
+//     class plays its fall and leaves no body;
 //   - from then on the WALK takes one health on one tick of the period, and the
 //     STAGE is read off health on every tick — so a body overshot by its killing
 //     blow lands on the rung its health names rather than climbing to it.

@@ -140,18 +140,15 @@ func (w *World) decayDwellBody(i int, clk decayClock, step func(*World, *Entity,
 		return false
 	}
 	if e.Dwell > 0 {
-		e.Dwell--
-		if e.Dwell > 0 {
-			return false
+		// The pass that takes the dwell to zero only leaves; the teardown
+		// is the next one's (MOVE-133, R2-ENGINE-3014).
+		if e.Dwell--; e.Dwell == 0 {
+			e.clearAttack()
+			if e.Domain != DomainGround {
+				e.setCurrentHealth(noCorpseHP)
+			}
 		}
-		e.clearAttack()
-		// The teardown, on the tick the dwell reaches zero and not on the
-		// one after it — so a dwell of one is one tick of minimum occupancy.
-		// A terminal body then releases the cell; a restorative target keeps
-		// it through counted until revival or the finished-body floor.
-		if e.Domain != DomainGround {
-			e.setCurrentHealth(noCorpseHP)
-		}
+		return false
 	}
 	if step != nil {
 		step(w, e, clk)

@@ -85,7 +85,7 @@ func (w *World) NormalizeMissionSurvivors(owner uint32, placed ...EntityID) erro
 		if !n.entities[i].Alive() {
 			return fmt.Errorf("mission return effect removal felled actor %d", id)
 		}
-		if !n.cancelScroll(i) {
+		if !n.returnScroll(i) {
 			return fmt.Errorf("mission return cannot cancel actor %d scroll", id)
 		}
 	}

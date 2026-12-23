@@ -317,6 +317,18 @@ func (w *World) cancelScroll(ci int) bool {
 	return w.cancelScrollAt(ci, k)
 }
 
+// returnScroll ends a kept member's scroll cast at the mission's end. A scroll
+// whose cast winds up is spent, with the one that wind-up holds; a scroll that
+// still waits for its cast returns to the pack (PARTY-M100-034).
+func (w *World) returnScroll(ci int) bool {
+	id := w.entities[ci].ID
+	if k, ok := w.scrollIndex(id); ok && w.scrollCasts[k].Started {
+		w.spendScroll(k)
+		w.spendHeldScroll(id)
+	}
+	return w.cancelScroll(ci)
+}
+
 func (w *World) cancelScrollAt(ci, k int) bool {
 	if !w.sourceMutationReady(ci) || !w.hasActorContainer(ci) {
 		return false

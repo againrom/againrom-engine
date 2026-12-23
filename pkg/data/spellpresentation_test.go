@@ -147,7 +147,10 @@ func secondSetMismatches(s *SpellPresentation) []string {
 	e := s.Effect(12)
 	check(e.LightKind == LightPoint && e.Light == LightStep{1, 16}, "light 12")
 	check(s.Effect(13).LightKind == LightBurst && s.Effect(28).LightKind == LightPath && s.Effect(30).LightKind == LightPath, "light 13 28 30")
-	for _, id := range []int32{15, 16, 20, 21, 23, 24, 27, 34, 43, 46, 48, 54, 56, 60, 62, 64} {
+	// R2-ENGINE-995: Wall of Fire's cells write light at radius 1.
+	e = s.Effect(15)
+	check(e.LightKind == LightCell && e.Light == LightStep{Radius: 1}, "light 15")
+	for _, id := range []int32{16, 20, 21, 23, 24, 27, 34, 43, 46, 48, 54, 56, 60, 62, 64} {
 		check(s.Effect(id).LightKind == LightNone, "light %d", id)
 	}
 	want13 := []LightStep{{1, 16}, {2, 8}, {3, 0}, {3, 0}, {3, 8}, {3, 16}, {3, 24}, {3, 32}, {3, 40}, {3, 46}, {3, 46}, {3, 0}, {3, 0}}

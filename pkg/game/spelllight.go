@@ -221,8 +221,8 @@ func (mw *mapWorld) areaLightOf(effect sim.CellEffect) areaLight {
 }
 
 // wallFireLightStamps stamps each cell of a retained effect whose light is a
-// stamp (the first game's Wall of Fire, MAGIC-UNITLIGHT-057, footprint
-// MAGIC-271) at its flicker level.
+// stamp (Wall of Fire: MAGIC-UNITLIGHT-057, footprint MAGIC-271, and
+// R2-ENGINE-995) at its flicker level.
 func (mw *mapWorld) wallFireLightStamps(out []ui.LightStamp) []ui.LightStamp {
 	for _, effect := range mw.world.CellEffects() {
 		light := mw.areaLightOf(effect)

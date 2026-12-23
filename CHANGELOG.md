@@ -204,6 +204,7 @@ modder or developer can notice gets no entry.
 - [BASE] When one of two protection spells ends, the other now keeps its full strength; before, a share hidden by the upper limit was lost.
 - [BASE] A large creature squeezed onto a partly taken place is now hit and healed only on the cells it really holds.
 - [BASE] After loading, the minimap first shows the known land dimmed and without marks, as the original does.
+- [BASE] A dying unit now stays one step longer before its corpse and sack appear; a scroll whose cast is under way when the mission ends is used up; trees at the edge of explored ground now show their crowns; the second game's Wall of Fire now gives light.
 
 ### For map makers and modders
 
