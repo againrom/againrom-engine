@@ -8,7 +8,7 @@ package game
 func (mw *mapWorld) eventAudience(int) EventAudience {
 	m := mw.mission
 	audience := m.audience
-	audience.tags = m.campaign().eventTags()
+	audience.tags = m.campaign().eventTags
 	audience.NPCPresent = func(npc int) bool {
 		if npc < 0 || npc > 65535 {
 			return false

@@ -47,7 +47,7 @@ func TestShortcutLayoutSecondCityProvenanceRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := quickSpellsFromOriginalIndices([]int32{0, 1, -1, -1}, secondCampaignRules{}.shortcutLayout())
+	want, err := quickSpellsFromOriginalIndices([]int32{0, 1, -1, -1}, secondCampaignRules.shortcutLayout)
 	if err != nil {
 		t.Fatal(err)
 	}

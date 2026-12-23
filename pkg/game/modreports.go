@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"againrom/pkg/locale"
 	"againrom/pkg/mod"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -275,7 +274,7 @@ func (t *townScreen) reportTalk(m mod.Mission, giver int) ([]byte, []string, boo
 // reply that takes the mission, else each page that can end the talk. route is
 // the way through a talk whose pages offer replies, nil for pages shown one
 // after another. Any other row answers false.
-func (t *townScreen) rowTalk(r town.OfferRow) (payload []byte, voices []string, route *townTalkRoute, ok bool) {
+func (t *townScreen) rowTalk(r town.OfferRow) (payload []byte, voices []string, route *talkWalk, ok bool) {
 	home, book := t.sess.Town, t.campaignTown().book()
 	if home == nil || r.Talk.Name == "" || book == nil {
 		return nil, nil, nil, false
@@ -305,16 +304,7 @@ func (t *townScreen) rowTalk(r town.OfferRow) (payload []byte, voices []string, 
 	if !ok {
 		return nil, nil, nil, false
 	}
-	return payload, voices, t.newTalkRoute(book, r.Talk.Mod, pages, takes), true
-}
-
-// talkLanguage is the install's text selector and its language code.
-func (t *townScreen) talkLanguage() (selector int, lang string) {
-	selector = LanguageSelector(t.in.Archives.Containers)
-	if l, ok := locale.BySelector(selector); ok {
-		lang = l.Code
-	}
-	return selector, lang
+	return payload, voices, t.newTownWalk(book, r.Talk.Mod, pages), true
 }
 
 // pagesTalk is the one builder of a talk of dialogue pages, a mission
@@ -327,7 +317,7 @@ func (t *townScreen) pagesTalk(pages []mod.DialogueNode, giver, reward int, pays
 	if len(pages) == 0 || t.in.Archives == nil || t.in.Archives.Containers == nil {
 		return nil, nil, false
 	}
-	selector, lang := t.talkLanguage()
+	selector, lang := talkLanguage(t.in.Archives.Containers)
 	hero := t.talkAudience()
 	parts := make([]mod.TalkPart, len(pages))
 	var voices []string

@@ -17,12 +17,12 @@ var originalBookIDs = data.FirstSpellPresentation().BookRows
 
 // Unknown book IDs use the ordinary unbound cell. Current SAV session policy
 // retains those custom bindings; ordinary edits to a bound cell take priority.
-func quickSpellsToOriginalIndices(slots ui.ShortcutSlots, campaign campaignService) (sav.CityShortcuts, error) {
+func quickSpellsToOriginalIndices(slots ui.ShortcutSlots, campaign *campaignService) (sav.CityShortcuts, error) {
 	indices := sav.CityShortcuts{-1, -1, -1, -1}
 	if err := validateQuickSpells(slots); err != nil {
 		return indices, originalCityUnsupportedf("%v", err)
 	}
-	layout := campaign.shortcutLayout()
+	layout := campaign.shortcutLayout
 	if !layout.HasCells() {
 		return indices, nil
 	}
@@ -75,13 +75,13 @@ func quickSpellsFromOriginalIndices(indices []int32, layout ui.ShortcutLayout) (
 // the whole load, before either the town or mission adoption boundary. The
 // bounded policy is ours; malformed original runtime behaviour is Unknown.
 func originalQuickSpells(file *sav.File) (ui.ShortcutSlots, error) {
-	return fileQuickSpells(file, firstCampaignRules{}, 0)
+	return fileQuickSpells(file, firstCampaignRules, 0)
 }
 
 // loadedShortcutLayout is the row a file's cells load into in campaign's play;
 // a row without cells under the older slot numbering (0) loads the older row.
-func loadedShortcutLayout(campaign campaignService, numbering uint8) ui.ShortcutLayout {
-	layout := campaign.shortcutLayout()
+func loadedShortcutLayout(campaign *campaignService, numbering uint8) ui.ShortcutLayout {
+	layout := campaign.shortcutLayout
 	if !layout.HasCells() && numbering == 0 {
 		return ui.OlderSecondShortcutLayout
 	}
@@ -90,13 +90,13 @@ func loadedShortcutLayout(campaign campaignService, numbering uint8) ui.Shortcut
 
 // fileQuickSpells reads the file's shortcut cells into the loaded row. A row
 // without cells admits an empty array as no binding (DIV-4154).
-func fileQuickSpells(file *sav.File, campaign campaignService, numbering uint8) (ui.ShortcutSlots, error) {
+func fileQuickSpells(file *sav.File, campaign *campaignService, numbering uint8) (ui.ShortcutSlots, error) {
 	value, present, err := file.StateLeaves().ReadLeaf("/SpellBook/Shortcuts")
 	var leaf quickSpellLeaf
 	if err == nil && present {
 		leaf = quickSpellLeaf{present: true, ints: value.Ints, shapeOK: !value.Dir && value.Type == reg.TypeIntArray}
 	}
-	return readQuickSpells(leaf, err, nil, !campaign.shortcutLayout().HasCells(), loadedShortcutLayout(campaign, numbering))
+	return readQuickSpells(leaf, err, nil, !campaign.shortcutLayout.HasCells(), loadedShortcutLayout(campaign, numbering))
 }
 
 func quickSpellsFromState(state sav.DocumentStateData, layout ui.ShortcutLayout) (ui.ShortcutSlots, error) {

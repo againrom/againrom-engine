@@ -110,13 +110,13 @@ func TestTheOfferLabelSourceIsTheProfiles(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		camp     Campaign
-		rules    campaignService
+		rules    *campaignService
 		asLoaded bool
 	}{
-		{"no main list, chapter profile", Campaign{}, firstCampaignRules{}, true},
-		{"no main list, second profile", Campaign{}, secondCampaignRules{}, true},
-		{"main list, chapter profile", saveCampaign(), firstCampaignRules{}, false},
-		{"main list, second profile", saveCampaign(), secondCampaignRules{}, true},
+		{"no main list, chapter profile", Campaign{}, firstCampaignRules, true},
+		{"no main list, second profile", Campaign{}, secondCampaignRules, true},
+		{"main list, chapter profile", saveCampaign(), firstCampaignRules, false},
+		{"main list, second profile", saveCampaign(), secondCampaignRules, true},
 	} {
 		town := NewTown(tc.camp)
 		town.offerLabels = cloneOfferLabels(loaded)

@@ -86,7 +86,7 @@ func scrollRouteMission(t *testing.T, item func(*FrontEnd) sim.ItemInstance) (*F
 	f.Carried = party
 	screen := f.TownScreen().(*townScreen)
 	a.SetTown(screen)
-	destinationTownCampaign{screen}.leave()
+	screen.leaveTown()
 	if err := a.OpenMission(f.MissionOpener(42)); err != nil || f.live == nil {
 		t.Fatalf("mission 42: %v %s", err, a.HeadlessMessage())
 	}

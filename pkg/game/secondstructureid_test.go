@@ -56,7 +56,7 @@ func TestSecondMissionStartWritesEachStructureWithItsMapIDPlus0x6000(t *testing.
 	dir := t.TempDir()
 	f.Options = OptionsStore{Path: filepath.Join(t.TempDir(), "options.txt")}
 	f.ConfigureSaveSeams(app, SaveStore{Dir: dir}, OriginalStore{}, func() time.Time { return time.Unix(100, 0) })
-	destinationTownCampaign{screen}.leave()
+	screen.leaveTown()
 	if err := app.OpenMission(f.MissionOpener(10)); err != nil || f.live == nil {
 		t.Fatalf("%v %s", err, app.HeadlessMessage())
 	}

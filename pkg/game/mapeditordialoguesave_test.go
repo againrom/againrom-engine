@@ -115,8 +115,8 @@ func TestTestPlayOfASavedLooseMapOpensItsDialogue(t *testing.T) {
 	if got := mw.world.Purse(1); got != 500 {
 		t.Fatalf("the trigger paid %d gold", got)
 	}
-	if mw.mission.dialogue == nil || len(mw.mission.replies) != 4 {
-		t.Fatalf("the trigger opened no dialogue with four replies: %+v", mw.mission.replies)
+	if mw.mission.dialogue == nil || len(mw.mission.dialogue.rows) != 4 {
+		t.Fatalf("the trigger opened no dialogue with four replies: %+v", mw.mission.dialogue.rows)
 	}
 	mw.advanceNotice(ui.NoticeReply1)
 	missionSteps(mw, 1)

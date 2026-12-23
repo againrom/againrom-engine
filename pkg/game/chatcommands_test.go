@@ -44,10 +44,10 @@ func TestChatCommandTablesKeepTheirOrder(t *testing.T) {
 // names its adapter, and only the destinations campaign admits commands.
 func TestChatAdapterFollowsTheCampaignService(t *testing.T) {
 	first, second := campaignOf(base.GameROM1), campaignOf(base.GameROM2)
-	if first.chat() != &firstChat || second.chat() != &secondChat {
+	if first.chat != &firstChat || second.chat != &secondChat {
 		t.Fatal("campaign service chat adapters")
 	}
-	if second.chatCampaign(nil) || second.chatCampaign(&Town{}) || !second.chatCampaign(&Town{second: newSecondCampaign()}) {
+	if (*Town)(nil).holdsDestinations() || (&Town{}).holdsDestinations() || !(&Town{second: newSecondCampaign()}).holdsDestinations() {
 		t.Fatal("second-game campaign mode")
 	}
 	if secondChat.launchLine != secondUnlock || !secondChat.unlockOnLoad || firstChat.unlockOnLoad || firstChat.launchLine != "#Chicken" {

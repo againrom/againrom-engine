@@ -56,7 +56,7 @@ func (mw *mapWorld) chatGame() *chatAdapter {
 	if mw.mission.session() {
 		return &secondChat
 	}
-	return mw.mission.campaign().chat()
+	return mw.mission.campaign().chat
 }
 
 // The first game's commands: MENU-099 through MENU-114, MENU-062 for the debug

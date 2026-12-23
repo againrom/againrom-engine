@@ -120,8 +120,8 @@ func playYard(t *testing.T, f *FrontEnd) {
 	for range 40 {
 		f.live.tick()
 	}
-	if f.live.mission.dialogue == nil || len(f.live.mission.replies) != 2 {
-		t.Fatalf("the yard dialogue offers %d replies", len(f.live.mission.replies))
+	if f.live.mission.dialogue == nil || len(f.live.mission.dialogue.rows) != 2 {
+		t.Fatalf("the yard dialogue offers %d replies", len(f.live.mission.dialogue.rows))
 	}
 	f.live.advanceNotice(ui.NoticeReply1)
 	missionSteps(f.live, 2)
@@ -224,8 +224,8 @@ func TestGlobalsCampaignWinCarriesToTheNextMap(t *testing.T) {
 	for range 40 {
 		fresh.live.tick()
 	}
-	if fresh.live.world.ScriptRegister(50) != 0 || len(fresh.live.mission.replies) != 1 {
-		t.Fatalf("at the initials the trigger held or the reply was offered: %d replies", len(fresh.live.mission.replies))
+	if fresh.live.world.ScriptRegister(50) != 0 || len(fresh.live.mission.dialogue.rows) != 1 {
+		t.Fatalf("at the initials the trigger held or the reply was offered: %d replies", len(fresh.live.mission.dialogue.rows))
 	}
 }
 

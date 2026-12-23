@@ -197,15 +197,15 @@ func TestMillModPlaysOnBothLanguages(t *testing.T) {
 			selector := map[string]int{"en": 0, "ru": 1}[lang.name]
 			w := openExtendedMission(t, f, 40)
 			mw := f.live
-			if mw.mission.dialogue == nil || len(mw.mission.replies) != 4 {
-				t.Fatalf("the mill dialogue did not open with four replies: %+v", mw.mission.replies)
+			if mw.mission.dialogue == nil || len(mw.mission.dialogue.rows) != 4 {
+				t.Fatalf("the mill dialogue did not open with four replies: %+v", mw.mission.dialogue.rows)
 			}
 			v := mw.view
 			if text, _, _ := v.NoticeState(); text != EncodeModText(lang.node, selector) {
 				t.Fatalf("the first node shows %q", text)
 			}
-			if mw.mission.replies[0].text != EncodeModText(lang.first, selector) {
-				t.Fatalf("the first reply shows %q", mw.mission.replies[0].text)
+			if mw.mission.dialogue.rows[0].text != EncodeModText(lang.first, selector) {
+				t.Fatalf("the first reply shows %q", mw.mission.dialogue.rows[0].text)
 			}
 			mw.advanceNotice(ui.NoticeReply1)
 			missionSteps(mw, 1)
@@ -313,8 +313,8 @@ func TestMillModSecondReplyPaysGoldOnce(t *testing.T) {
 	if w.Purse(1) <= gold {
 		t.Fatalf("the gold reply paid nothing: %d then %d", gold, w.Purse(1))
 	}
-	if !mw.openInteractive(0) || len(mw.mission.replies) != 3 {
-		t.Fatalf("the paid reply is offered again: %+v", mw.mission.replies)
+	if !mw.openInteractive(0) || len(mw.mission.dialogue.rows) != 3 {
+		t.Fatalf("the paid reply is offered again: %+v", mw.mission.dialogue.rows)
 	}
 }
 

@@ -96,6 +96,9 @@ func (t *Town) offerState() innState {
 // party's town, the live chapter, the won missions, the mod globals and the
 // party.
 func (t *Town) stageState() innState {
+	if t == nil {
+		return innState{}
+	}
 	at := innState{town: t.townID(), stage: t.ChapterData().Mission, won: t.Done, globals: t.camp.Towns.globalsOver(t.globals)}
 	if t.audience != nil {
 		at.audience = t.audience()
@@ -335,7 +338,9 @@ func (rules offerRules) check(r town.OfferRow, table town.OfferTable) error {
 				return bad("global %d is not a global mod %q declares", g.ID, r.Talk.Mod)
 			}
 		}
-		when = append(when, replyConditions(reply, r.Talk.Mod, rules.member)...)
+		for _, c := range reply.When {
+			when = append(when, replyCondition(c, r.Talk.Mod, rules.member))
+		}
 	}
 	for _, c := range when {
 		names := "when names won mission"

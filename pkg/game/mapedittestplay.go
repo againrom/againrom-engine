@@ -750,7 +750,7 @@ func (s *mapInspectionEdits) testPlayOffer(hero herokind.Kind) ([]ui.TestPlayCar
 	if x.testPlay == nil || x.archives == nil || x.table == nil || s.TestPlayRefusal() != nil || !s.testPlayTakesParty() || !s.testPlayHeroes().Holds(hero) {
 		return nil, nil
 	}
-	rows := campaignOf(x.archives.Game()).testPlayParty()
+	rows := campaignOf(x.archives.Game()).testPlayParty
 	in, catalog, town, selector := x.townInstall(), installCharacters(x.table), x.testPlayNumber(s.testPlayOfferWorkspace()), x.textSelector()
 	ref := []mapload.PartyMember{{StartingHero: true, PlayerCharacter: true, Mage: hero.Mage(),
 		FigureDir: string(data.FigureDirFor(hero.Mage(), hero.Female()))}}

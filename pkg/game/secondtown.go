@@ -77,7 +77,7 @@ func newTownSceneState(_ *FrontEnd) *townSceneState {
 // install profile's catalog composes it under the second game's hook set. A
 // town the catalog does not list keeps the row list.
 func (t *townScreen) composedTown() (*town.Description, bool) {
-	if t.composed == nil && t.hostRules().Pages == town.PagesEntry || !t.campaignTown().present() {
+	if t.composed == nil && t.hostRules().Pages == town.PagesEntry || !t.inTown() {
 		return nil, false
 	}
 	d := t.townDescription()
@@ -87,35 +87,26 @@ func (t *townScreen) composedTown() (*town.Description, bool) {
 // roomName is the description's name of the campaign's current room.
 
 func (t *townScreen) scene(d *town.Description, room string) *town.Scene {
+	if s := t.builtScene(d, room); s != nil {
+		return s
+	}
 	if t.composed == nil {
 		t.composed = newTownSceneState(nil)
-	}
-	if t.hostRules().Pages == town.PagesRetained {
-		if room == d.Square.Name && t.square != nil {
-			return t.square
-		}
-		if room != d.Square.Name && t.pages[room] != nil {
-			return t.pages[room]
-		}
-	}
-	key := d.Town + "/" + room
-	if s := t.composed.scenes[key]; s != nil && t.hostRules().Pages != town.PagesRetained {
-		return s
 	}
 	s := town.NewScene(d, room, townSceneHost{t: t, room: room}, t.townProcess)
 	if s != nil {
 		t.bindRawDraws(s)
 	}
-	t.composed.scenes[key] = s
-	if room == d.Square.Name {
-		t.square = s
-	} else {
-		if t.pages == nil {
-			t.pages = map[string]*town.Scene{}
-		}
-		t.pages[room] = s
-	}
+	t.composed.scenes[d.Town+"/"+room] = s
 	return s
+}
+
+// builtScene is the scene scene has built for the room, nil before.
+func (t *townScreen) builtScene(d *town.Description, room string) *town.Scene {
+	if t.composed == nil {
+		return nil
+	}
+	return t.composed.scenes[d.Town+"/"+room]
 }
 
 // roomArt loads a room's art once for the screen through the install's art

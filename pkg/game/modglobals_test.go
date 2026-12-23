@@ -168,8 +168,8 @@ func TestGlobalsMillTriggersAndReplyReadSetAndAdd(t *testing.T) {
 	if got := w.ScriptGlobals(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("after the setup %v, want %v", got, want)
 	}
-	if mw.mission.dialogue == nil || len(mw.mission.replies) != 2 {
-		t.Fatalf("the mill dialogue did not open with two replies: %+v", mw.mission.replies)
+	if mw.mission.dialogue == nil || len(mw.mission.dialogue.rows) != 2 {
+		t.Fatalf("the mill dialogue did not open with two replies: %+v", mw.mission.dialogue.rows)
 	}
 	if w.ScriptRegister(50) != 0 {
 		t.Fatal("the comparison held before the reply")

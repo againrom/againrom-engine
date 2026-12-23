@@ -133,14 +133,11 @@ type townScreen struct {
 	// schoolSpent marks the teacher speech latches used since the program
 	// started or a load; a new game keeps them (TOWN-502, TOWN-702, TOWN-730).
 	schoolSpent [schoolLatchCount]bool
-	// square is the square's composer view, built on first use, squareLoop
-	// its entry loop's voice and squareAction the action a click's hooks left.
-	square       *town.Scene
+	// squareLoop is the square's entry loop's voice and squareAction the
+	// action a click's hooks left.
 	squareLoop   audio.Voice
 	squareAction ui.TownAction
-	// pages are the room pages the composer builds, by room name.
-	pages     map[string]*town.Scene
-	townStats bool
+	townStats    bool
 
 	// schoolSounds holds the school's own chrgen skill instances
 	// (VIDEO-SFX-059); presentation only.
@@ -469,7 +466,7 @@ func (f *FrontEnd) TownScreen() ui.TownScreen {
 		return f.townUI
 	}
 	t := &townScreen{shopController: shopController{shopChosen: shopNoShelf}, schoolCell: schoolNoSelection,
-		pages: map[string]*town.Scene{}, defaults: d, composed: newTownSceneState(f), tags: f.campaign().eventTags()}
+		defaults: d, composed: newTownSceneState(f), tags: f.campaign().eventTags}
 	if d.Host.StartsInTown {
 		t.start = f.startSecondCampaign
 	}

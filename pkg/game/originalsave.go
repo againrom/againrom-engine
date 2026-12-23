@@ -904,7 +904,7 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 	var dropped []int
 	if projection, ok, err := sf.Campaign(); err != nil {
 		return nil, err
-	} else if ok && sessionCampaign(currentSession).statesCampaign(currentSession) {
+	} else if ok && currentSession.statesCampaign() {
 		restoredTown = NewTown(Campaign{})
 		if projection.Main.Mission != uint32(n) || projection.SelectedMission != uint32(n) {
 			return nil, fmt.Errorf("current second campaign document does not match its mission")

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"slices"
 	"strconv"
 
 	"againrom/pkg/herokind"
@@ -23,27 +24,134 @@ func dialogueFilePath(mission int, name string) string {
 	return missionPageDirSource.at(mission).path + "dialogs/" + name + ".toml"
 }
 
-// dialogueReply is one reply a page shows: the words in the install's
-// alphabet, the node it pages to (0 closes the dialogue), the compiled
-// instants its outcome runs, the script variable recording a once reply
-// (-1 for none) and whether it is shown greyed and not choosable.
+// dialogueReply is one row of a page: the words in the install's alphabet,
+// the node it leads to (0 ends the talk), whether it is shown greyed and not
+// choosable, and its place in the node's replies, -1 for the next page of a
+// page with none.
 type dialogueReply struct {
 	text     string
 	next     int
-	instants []int32
-	mark     int32
 	disabled bool
-	node     int
 	index    int
 }
 
-// interactiveDialogue is the open dialogue's own state: the parsed file, the
-// node on show and the once replies chosen since it opened, whose variable
-// the world writes only when it next steps.
-type interactiveDialogue struct {
-	file mod.Dialogue
-	node int
-	done map[[2]int]bool
+// talkWalk is the one walk of a talk whose pages offer replies, on a map and
+// in a town. Page n of the talk is nodes[n-1], the first node's page 1. The
+// place gives its rules: holds tests one condition of a reply, spent that a
+// once reply was chosen in an earlier opening, and chosen makes the changes
+// of the reply the player takes.
+type talkWalk struct {
+	nodes    []mod.DialogueNode
+	selector int
+	lang     string
+	holds    func(mod.DialogueCondition) bool
+	spent    func(mod.DialogueReply) bool
+	chosen   func(mod.DialogueReply)
+
+	// at is the shown node, rows its replies as shown and choice whether
+	// they take the button's place; seen are the nodes shown since the last
+	// reply, so that pages without replies that lead round end the talk; done
+	// are the once replies taken since it opened, by node and place.
+	at     int
+	rows   []dialogueReply
+	choice bool
+	seen   map[int]bool
+	done   map[[2]int]bool
+}
+
+// newTalkWalk is the walk of nodes in the language of src, before its place
+// gives it rules.
+func newTalkWalk(src entrySource, nodes []mod.DialogueNode) *talkWalk {
+	w := &talkWalk{nodes: nodes, seen: map[int]bool{}, done: map[[2]int]bool{}}
+	w.selector, w.lang = talkLanguage(src)
+	return w
+}
+
+// talkLanguage is the text selector of an install and its language code.
+func talkLanguage(src entrySource) (selector int, lang string) {
+	selector = LanguageSelector(src)
+	l, _ := locale.BySelector(selector)
+	return selector, l.Code
+}
+
+// takes reports that a reply of the talk takes the mission of its row.
+func (w *talkWalk) takes() bool {
+	return w != nil && slices.ContainsFunc(w.nodes, mod.DialogueNode.Takes)
+}
+
+// show puts page n on show with its replies as the campaign or the map stands
+// now. A reply whose condition fails is left out or, when its file says so,
+// shown greyed; a once reply already taken is left out. Two or more shown
+// replies are a choice; one enabled reply, or the next page of a page with
+// none, is the button's own; none enabled leaves no row, and the button ends
+// the talk.
+func (w *talkWalk) show(n int) {
+	w.rows, w.choice = nil, false
+	if n < 1 || n > len(w.nodes) {
+		return
+	}
+	w.at = n - 1
+	node := w.nodes[w.at]
+	w.seen[node.ID] = true
+	if len(node.Replies) == 0 {
+		if node.Next > 0 {
+			w.rows = []dialogueReply{{next: node.Next, index: -1}}
+		}
+		return
+	}
+	enabled := false
+	for i, r := range node.Replies {
+		if r.Once && (w.done[[2]int{node.ID, i}] || w.spent(r)) {
+			continue
+		}
+		holds := !slices.ContainsFunc(r.When, func(c mod.DialogueCondition) bool { return !w.holds(c) })
+		if holds || r.Disabled {
+			enabled = enabled || holds
+			w.rows = append(w.rows, dialogueReply{text: EncodeModText(r.Text.Words(w.lang), w.selector), next: r.Next, disabled: !holds, index: i})
+		}
+	}
+	if !enabled {
+		w.rows = nil
+	}
+	w.choice = len(w.rows) > 1
+}
+
+// words are the words of a page's choice and which of them are greyed, nil
+// for a page the button leaves.
+func (w *talkWalk) words() (words []string, off []bool) {
+	if w == nil || !w.choice {
+		return nil, nil
+	}
+	for _, r := range w.rows {
+		words, off = append(words, r.text), append(off, r.disabled)
+	}
+	return words, off
+}
+
+// offers reports that the shown page is a choice whose row k (from 1) the
+// player can take.
+func (w *talkWalk) offers(k int) bool {
+	return w != nil && w.choice && k >= 1 && k <= len(w.rows) && !w.rows[k-1].disabled
+}
+
+// follow takes row k (from 1) of the shown page, the button's being row 1,
+// and answers the page it leads to, 0 for the end of the talk.
+func (w *talkWalk) follow(k int) int {
+	if k > len(w.rows) {
+		return 0
+	}
+	row := w.rows[k-1]
+	if row.index >= 0 {
+		n := w.nodes[w.at]
+		reply := n.Replies[row.index]
+		clear(w.seen)
+		w.done[[2]int{n.ID, row.index}] = reply.Once
+		w.chosen(reply)
+	}
+	if row.next == 0 || w.seen[row.next] {
+		return 0
+	}
+	return slices.IndexFunc(w.nodes, func(n mod.DialogueNode) bool { return n.ID == row.next }) + 1
 }
 
 // openInteractive opens dialogue idx of the mission's compiled list on its
@@ -98,10 +206,10 @@ func (mw *mapWorld) openNotFound(event int, name string) bool {
 func (mw *mapWorld) openDialogueFile(file mod.Dialogue, idx int) bool {
 	m := mw.mission
 	m.open, m.kind, m.payload, m.part = true, ui.NoticeDialogue, nil, 0
-	m.dialogue = &interactiveDialogue{file: file, node: file.Nodes[0].ID, done: map[[2]int]bool{}}
+	m.dialogue = mw.mapWalk(file.Nodes)
 	m.dialogueAudience = mw.eventAudience(idx)
 	m.tips, m.portrait = 0, false
-	mw.view.SetDialogue(mw.nodePage())
+	mw.view.SetDialogue(mw.nodePage(1))
 	return true
 }
 
@@ -112,130 +220,58 @@ func (mw *mapWorld) openDialogueFile(file mod.Dialogue, idx int) bool {
 // original-format message files keep their own file-wide rule.
 func dialogueNodePortrait(speaks bool) bool { return speaks }
 
-// pageReplies is the one builder of the replies a dialogue page shows, on a
-// map and in a town talk, and whether they take the button's place. test
-// answers whether reply i is offered and whether its condition holds. A reply
-// whose condition fails is left out or, when its file says so, shown greyed.
-// Two or more shown replies are a choice; one enabled reply, or the next page
-// of a page with none (index -1), is the button's own; none enabled answers
-// no row, and the button closes the dialogue.
-func pageReplies(node mod.DialogueNode, lang string, selector int, test func(i int, r mod.DialogueReply) (offered, holds bool)) (rows []dialogueReply, choice bool) {
-	enabled := 0
-	for i, r := range node.Replies {
-		offered, holds := test(i, r)
-		if !offered || !holds && !r.Disabled {
-			continue
+// mapWalk is the walk of a dialogue of nodes on the mission's map: a hero
+// condition is tested on the starting hero of the dialogue's audience as an
+// offer row's is, and a condition pair is asked of the world's one pair
+// evaluator through the check subscripts the script compiled, a pair naming a
+// condition node the script does not have failing. A reply queues one
+// run-instant for each action and one set-variable for a once reply's mark.
+func (mw *mapWorld) mapWalk(nodes []mod.DialogueNode) *talkWalk {
+	m := mw.mission
+	w := newTalkWalk(m.src, nodes)
+	w.holds = func(c mod.DialogueCondition) bool {
+		if c.Hero != "" {
+			hero := herokind.Of(m.dialogueAudience.HeroMage, m.dialogueAudience.HeroFemale)
+			return innState{audience: &offerAudience{hero: hero}}.holds(c.OfferCondition())
 		}
-		if holds {
-			enabled++
+		left, lok := m.state.CheckOf[uint32(c.Left)]
+		right, rok := m.state.CheckOf[uint32(c.Right)]
+		return lok && rok && mw.world.ConditionHolds(sim.ScriptPair{Left: left, Right: right, Cmp: int32(c.Cmp), Used: true})
+	}
+	w.spent = func(r mod.DialogueReply) bool { return mw.world.ScriptRegister(int32(r.Mark)) != 0 }
+	w.chosen = func(r mod.DialogueReply) {
+		for _, id := range r.Do {
+			if in, ok := m.state.ActionOf[uint32(id)]; ok {
+				mw.pending = append(mw.pending, sim.RunInstant(in))
+			}
 		}
-		rows = append(rows, dialogueReply{text: EncodeModText(r.Text.Words(lang), selector), next: r.Next, mark: -1, disabled: !holds, node: node.ID, index: i})
+		if r.Once {
+			mw.pending = append(mw.pending, sim.SetVariable(int32(r.Mark), 1))
+		}
 	}
-	if len(node.Replies) == 0 && node.Next > 0 {
-		// A page with no replies goes on to its next page at the button.
-		return []dialogueReply{{next: node.Next, mark: -1, node: node.ID, index: -1}}, false
-	}
-	if enabled == 0 {
-		return nil, false
-	}
-	return rows, len(rows) > 1
+	return w
 }
 
-// nodePage is the push for the dialogue's current node: its words and the
-// replies it offers (pageReplies). A once reply already chosen is not offered.
-func (mw *mapWorld) nodePage() ui.Dialogue {
+// nodePage is the push for page n of the open dialogue: its words and the
+// replies it offers.
+func (mw *mapWorld) nodePage(n int) ui.Dialogue {
 	m := mw.mission
-	d := m.dialogue
-	node, _ := d.file.Node(d.node)
-	selector := LanguageSelector(m.src)
-	lang := ""
-	if l, ok := locale.BySelector(selector); ok {
-		lang = l.Code
-	}
-	aud := m.dialogueAudience
-	shown := ui.Dialogue{Text: EncodeModText(node.TextFor(lang, aud.HeroFemale, aud.HeroMage), selector), Portrait: dialogueNodePortrait(node.Speaks), Speaks: node.Speaks}
+	w, aud := m.dialogue, m.dialogueAudience
+	w.show(n)
+	node := w.nodes[w.at]
+	shown := ui.Dialogue{Text: EncodeModText(node.TextFor(w.lang, aud.HeroFemale, aud.HeroMage), w.selector), Portrait: dialogueNodePortrait(node.Speaks), Speaks: node.Speaks}
 	if node.Speaks {
 		shown.Face, shown.FaceWindow = m.speakerFace(node.Speaker)
 	}
-	rows, choice := pageReplies(node, lang, selector, func(i int, r mod.DialogueReply) (offered, holds bool) {
-		if r.Once && (d.done[[2]int{node.ID, i}] || mw.world.ScriptRegister(int32(r.Mark)) != 0) {
-			return false, false
-		}
-		return true, mw.replyHolds(r)
-	})
-	for k := range rows {
-		if rows[k].index < 0 {
-			continue
-		}
-		r := node.Replies[rows[k].index]
-		if r.Once {
-			rows[k].mark = int32(r.Mark)
-		}
-		for _, id := range r.Do {
-			if in, ok := m.state.ActionOf[uint32(id)]; ok {
-				rows[k].instants = append(rows[k].instants, in)
-			}
-		}
-	}
-	m.replies = rows
-	if choice {
-		shown.Replies, shown.RepliesOff = replyWords(rows)
-	}
+	shown.Replies, shown.RepliesOff = w.words()
 	return shown
 }
 
-// replyWords are the words of rows and which of them are greyed.
-func replyWords(rows []dialogueReply) (words []string, off []bool) {
-	for _, r := range rows {
-		words, off = append(words, r.text), append(off, r.disabled)
-	}
-	return words, off
-}
-
-// replyHolds reports that every condition of r holds: a hero condition is
-// tested on the starting hero of the dialogue's audience by the offer rows'
-// hero sets, and a condition pair is asked of the world's one pair evaluator
-// through the check subscripts the script compiled. A pair naming a condition
-// node the script does not have does not hold.
-func (mw *mapWorld) replyHolds(r mod.DialogueReply) bool {
-	aud := mw.mission.dialogueAudience
-	hero := herokind.Of(aud.HeroMage, aud.HeroFemale)
-	for _, c := range r.When {
-		if c.Hero != "" {
-			if !heroSets[c.Hero].Holds(hero) {
-				return false
-			}
-			continue
-		}
-		left, lok := mw.mission.state.CheckOf[uint32(c.Left)]
-		right, rok := mw.mission.state.CheckOf[uint32(c.Right)]
-		if !lok || !rok || !mw.world.ConditionHolds(sim.ScriptPair{Left: left, Right: right, Cmp: int32(c.Cmp), Used: true}) {
-			return false
-		}
-	}
-	return true
-}
-
-// chooseReply is the player's pick of reply k (from 1) of the open page. A
-// disabled reply is not choosable. The outcome is queued as commands, one
-// run-instant for each action and one set-variable for a once reply's mark,
-// then the dialogue pages to the reply's node or closes.
-func (mw *mapWorld) chooseReply(k int) {
-	m := mw.mission
-	if k < 1 || k > len(m.replies) || m.dialogue == nil || m.replies[k-1].disabled {
-		return
-	}
-	r := m.replies[k-1]
-	for _, in := range r.instants {
-		mw.pending = append(mw.pending, sim.RunInstant(in))
-	}
-	if r.mark >= 0 {
-		mw.pending = append(mw.pending, sim.SetVariable(r.mark, 1))
-		m.dialogue.done[[2]int{r.node, r.index}] = true
-	}
-	if _, ok := m.dialogue.file.Node(r.next); ok && r.next > 0 {
-		m.dialogue.node = r.next
-		mw.view.PageDialogue(mw.nodePage())
+// followReply takes row k of the open dialogue's page and shows the page it
+// leads to, or closes the dialogue.
+func (mw *mapWorld) followReply(k int) {
+	if n := mw.mission.dialogue.follow(k); n != 0 {
+		mw.view.PageDialogue(mw.nodePage(n))
 		return
 	}
 	mw.raiseMissionTip()

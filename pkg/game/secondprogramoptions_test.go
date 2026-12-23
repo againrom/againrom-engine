@@ -202,7 +202,7 @@ func firstGameLoadTakesTheFilesOptions(t *testing.T) {
 			t.Fatalf("a program holding %d changes the first game's LOAD: hash %x and %x, formation %d and %d", held, again, hash, shown, formation)
 		}
 	}
-	if tableCampaign(f.Table).carriesMissionGroups() {
+	if tableCampaign(f.Table).carriesMissionGroups {
 		t.Fatal("a first-game town takes the mission's Groups")
 	}
 }

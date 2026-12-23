@@ -8,7 +8,6 @@ type townCampaignAdapter interface {
 	setRoom(string)
 	townID() int
 	ready() bool
-	present() bool
 	talking() bool
 	// talkSeated reports whether the campaign has a talk to turn, so that
 	// the town's one talk cursor is offered; endTalk is what the talk's end
@@ -18,11 +17,7 @@ type townCampaignAdapter interface {
 	// gateOpen reports whether the town's gate opens: a mission to play or
 	// a town to travel to.
 	gateOpen() bool
-	// offerCount is the count a square hint row names; -1 where the
-	// campaign keeps none.
-	offerCount(string) int
 	savePoint() bool
-	leave()
 	bank() *secondCampaign
 	// innInput is what the inn page seats under profile p: the campaign's
 	// inn options and hire offers.
@@ -34,15 +29,11 @@ type townCampaignAdapter interface {
 	// talkRow is the talk row behind a seat's talk of NPC record npc about
 	// mission, the second game's topic; none answers false.
 	talkRow(npc, mission int) (town.OfferRow, bool)
-	// offerState is the campaign state a row's conditions are tested on.
-	offerState() innState
 	// townShop is the shop the town's Sleep restocks; nil is none.
 	townShop() *Shop
-	// stageState is what the campaign's offer rows are admitted over now.
+	// stageState is what the campaign's offer rows are admitted over now, and
+	// a row's conditions tested on.
 	stageState() innState
-	chapter() int
-	unavailableTowns() []int
-	startCampaign() error
 }
 
 func (t *townScreen) campaignTown() townCampaignAdapter {
@@ -79,3 +70,25 @@ func (t *townScreen) displayRoom() string {
 	return t.roomName()
 }
 func (t *townScreen) state() *secondCampaign { return t.campaignTown().bank() }
+
+// inTown reports that the party stands in a town.
+func (t *townScreen) inTown() bool { return t.campaignTown().townID() != 0 }
+
+// leaveTown takes the party out through the gate. A destinations campaign
+// leaves the location for its map; a chapter's party belongs to its town until
+// a mission or a travel begins.
+func (t *townScreen) leaveTown() {
+	s := t.state()
+	if s == nil {
+		return
+	}
+	if t.leaving != nil && s.mayLeaveTown() && t.campaignTown().savePoint() {
+		t.leaving()
+	}
+	if s.leaveTown() {
+		in := t.in.townInstall()
+		t.sess.partyItems(in.table).keepEntry()
+		t.sess.leftLocation(in, false)
+	}
+	s.room = secondTownSquare
+}

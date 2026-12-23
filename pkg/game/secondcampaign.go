@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 	"image"
 	"slices"
@@ -284,7 +285,13 @@ func (f *FrontEnd) startSecondCampaignWith(party []mapload.PartyMember) {
 }
 
 func (t *townScreen) StartNewGame() error {
-	return t.campaignTown().startCampaign()
+	if t.start == nil {
+		return errors.New("campaign does not start in town")
+	}
+	if err := installText(t.in.Archives.Containers, townTextSource.at(), TextCode{}).err(); err != nil {
+		return fmt.Errorf("initial campaign town: %w", err)
+	}
+	return t.start()
 }
 
 // endInnTalk is the end of the inn talk o: the party gains each identity

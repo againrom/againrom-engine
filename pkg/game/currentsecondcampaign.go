@@ -323,7 +323,7 @@ func validateAuthoredGame(doc *sav.DocumentData, a *currentActionData, game base
 	if campaignOf(game).ownsGame(authored) != nil {
 		return fmt.Errorf("save game %s does not match installed game %s", authored.Normal(), game.Normal())
 	}
-	return validateAuthoredRecord(campaignOf(authored).continuations(), doc, a)
+	return validateAuthoredRecord(campaignOf(authored).continuations, doc, a)
 }
 
 // secondFileSession is the current-session record a native second-game file
@@ -417,8 +417,8 @@ func validateOriginalGame(saved []byte, game base.Game) error {
 	}
 	doc, err := sav.DecodeDocumentData(saved)
 	if err != nil {
-		if refusal := campaignOf(game).undecodedSave(err); refusal != nil {
-			return refusal
+		if refusal := campaignOf(game).undecodedSave; refusal != "" {
+			return fmt.Errorf("%s: %w", refusal, err)
 		}
 		sf, parseErr := sav.Open(saved)
 		if parseErr != nil {

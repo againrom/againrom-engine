@@ -248,7 +248,7 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 	if s.Town != nil && w != nil {
 		s.Town.cityObjects = cityObjects
 	}
-	if w != nil && s.Town != nil && tableCampaign(in.table).carriesMissionGroups() {
+	if w != nil && s.Town != nil && tableCampaign(in.table).carriesMissionGroups {
 		s.Town.takeMissionGroups(w, party, ids, roster)
 	}
 	s.Town.settleCityGroups(s.Carried)

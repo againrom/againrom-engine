@@ -271,7 +271,7 @@ func hireOffers(p *hireProfile, s hireState) []innOffer {
 // row marches, once, and gains a member of each marching row it lacks, in
 // row order; a town without a hire bank, or another profile, enters
 // unchanged.
-func enterHires(rules campaignService, files *gameFiles, party []mapload.PartyMember, town *Town, table *mapload.Table) ([]mapload.PartyMember, error) {
+func enterHires(rules *campaignService, files *gameFiles, party []mapload.PartyMember, town *Town, table *mapload.Table) ([]mapload.PartyMember, error) {
 	p, s := files.hire, rules.hires(town, table)
 	if p == nil || p.moment != hireAtEntry || s.bank == nil {
 		return party, nil

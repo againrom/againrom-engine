@@ -15,7 +15,7 @@ func TestSecondGameLoadDrawsFreshStock(t *testing.T) {
 	var seen []any
 	for i := 0; i < 4; i++ {
 		f.randomService().Begin(random.Session{Seed: 71})
-		secondCampaignRules{}.arriveLoaded(f, c)
+		secondCampaignRules.arriveLoaded(f, c)
 		seen = append(seen, f.Town.second.shop.stock())
 	}
 	distinct := false

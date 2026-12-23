@@ -222,11 +222,8 @@ func (d SecondDeparture) extraAdds() bool {
 // SecondGameCensus walks every campaign map the archives carry, ascending, and
 // reports each against this build. It writes nothing.
 func SecondGameCensus(archives *Archives) ([]SecondMapCensus, error) {
-	if archives == nil {
+	if archives == nil || !campaignOf(archives.Game()).continuations.bank {
 		return nil, fmt.Errorf("the census needs a second-game root")
-	}
-	if err := campaignOf(archives.Game()).censusRefusal(); err != nil {
-		return nil, err
 	}
 	defs, err := LoadDefinitionsOf(archives.Containers, archives.Base.Profile)
 	if err != nil {

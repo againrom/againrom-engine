@@ -46,14 +46,14 @@ func TestMillLongReplyRunsItsActionsInOrder(t *testing.T) {
 			mw.advanceNotice(ui.NoticeReply1)
 			missionSteps(mw, 1)
 			if c.fail {
-				if len(mw.mission.replies) != 0 {
-					t.Fatalf("a reply with a failing condition is offered: %+v", mw.mission.replies)
+				if len(mw.mission.dialogue.rows) != 0 {
+					t.Fatalf("a reply with a failing condition is offered: %+v", mw.mission.dialogue.rows)
 				}
 				return
 			}
-			node, _ := mw.mission.dialogue.file.Node(2)
-			if len(mw.mission.replies) != 1 || len(node.Replies) != 1 || len(node.Replies[0].When) != 9 || len(node.Replies[0].Do) != 17 {
-				t.Fatalf("the thanks node offers %+v", mw.mission.replies)
+			node := mw.mission.dialogue.nodes[mw.mission.dialogue.at]
+			if len(mw.mission.dialogue.rows) != 1 || len(node.Replies) != 1 || len(node.Replies[0].When) != 9 || len(node.Replies[0].Do) != 17 {
+				t.Fatalf("the thanks node offers %+v", mw.mission.dialogue.rows)
 			}
 			var want []int32
 			for _, id := range node.Replies[0].Do {

@@ -64,17 +64,17 @@ func TestRouteStageRows(t *testing.T) {
 		{"world-map", "town/worldmap", routeKindWorldMap},
 		{"next-mission-dialogue", "map", routeKindMissionDialogue},
 	}
-	if got := routeStageRows(campaignOf(base.GameROM2).routeStages()); !slices.Equal(got, secondRows) {
+	if got := routeStageRows(campaignOf(base.GameROM2).routeStages); !slices.Equal(got, secondRows) {
 		t.Errorf("second game's rows %v, want %v", got, secondRows)
 	}
-	if got := routeStageRows(campaignOf(base.GameROM1).routeStages()); !slices.Equal(got, firstRows) {
+	if got := routeStageRows(campaignOf(base.GameROM1).routeStages); !slices.Equal(got, firstRows) {
 		t.Errorf("first game's rows %v, want %v", got, firstRows)
 	}
 	town := []routeStageRow{firstRows[7], firstRows[8], firstRows[9], firstRows[10]}
-	if got := routeStageRows(routeTownRows(campaignOf(base.GameROM1).routeStages())); !slices.Equal(got, town) {
+	if got := routeStageRows(routeTownRows(campaignOf(base.GameROM1).routeStages)); !slices.Equal(got, town) {
 		t.Errorf("first game's town save rows %v, want %v", got, town)
 	}
-	if got := routeTownRows(campaignOf(base.GameROM2).routeStages()); len(got) != 0 {
+	if got := routeTownRows(campaignOf(base.GameROM2).routeStages); len(got) != 0 {
 		t.Errorf("second game's town save rows %v, want none", routeStageRows(got))
 	}
 }
@@ -92,7 +92,7 @@ func TestRouteStageRowData(t *testing.T) {
 		t.Fatalf("no row %s", name)
 		return routeData{}
 	}
-	rom2, rom1 := campaignOf(base.GameROM2).routeStages(), campaignOf(base.GameROM1).routeStages()
+	rom2, rom1 := campaignOf(base.GameROM2).routeStages, campaignOf(base.GameROM1).routeStages
 	if m := row(rom2, "menu").menu; m.launch.movie != "logos/nival.smk" || len(m.trips) != 4 || len(m.notes) != 1 || m.buttons == 0 {
 		t.Errorf("second game's menu %+v", m)
 	}
@@ -147,7 +147,7 @@ func TestRouteStageKindsHaveOneWalk(t *testing.T) {
 		seen[name] = routeKind(k)
 	}
 	used := map[routeKind]bool{}
-	for _, stages := range [][]routeStage{campaignOf(base.GameROM1).routeStages(), campaignOf(base.GameROM2).routeStages()} {
+	for _, stages := range [][]routeStage{campaignOf(base.GameROM1).routeStages, campaignOf(base.GameROM2).routeStages} {
 		for _, s := range stages {
 			if s.kind < 0 || s.kind >= routeKindCount {
 				t.Errorf("row %s has kind %d outside the kinds", s.name, s.kind)

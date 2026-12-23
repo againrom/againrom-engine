@@ -37,12 +37,12 @@ func withDifficultyWords(t *testing.T, raw []byte, head, word uint32) []byte {
 func TestDifficultyRecordRule(t *testing.T) {
 	for _, d := range []mapload.Difficulty{mapload.DifficultyEasy, mapload.DifficultyNormal, mapload.DifficultyHard} {
 		var doc sav.DocumentData
-		writeDifficulty(&doc, firstCampaignRules{}, d)
+		writeDifficulty(&doc, firstCampaignRules, d)
 		if doc.Head.Difficulty != uint32(d) || doc.Campaign.Scalars[1] != uint32(d)-1 {
 			t.Fatal("first game words", d, doc.Head.Difficulty, doc.Campaign.Scalars[1])
 		}
 		doc.Campaign.Scalars[1] = 7
-		writeDifficulty(&doc, secondCampaignRules{}, d)
+		writeDifficulty(&doc, secondCampaignRules, d)
 		if doc.Head.Difficulty != uint32(d) || doc.Campaign.Scalars[1] != 7 {
 			t.Fatal("second game changed its record word", d, doc.Campaign.Scalars[1])
 		}

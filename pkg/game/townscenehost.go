@@ -16,10 +16,6 @@ type townSceneHost struct {
 	room string
 }
 
-func newSquareScene(t *townScreen, d *town.Description) *town.Scene {
-	return t.scene(d, d.Square.Name)
-}
-
 func (h townSceneHost) Art() *town.Art                { return h.t.sceneArt(h.room) }
 func (h townSceneHost) Now() time.Time                { return h.t.sceneNow() }
 func (h townSceneHost) Draw(source string, n int) int { return h.t.sceneDraw(source, n) }

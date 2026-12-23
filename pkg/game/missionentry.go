@@ -143,7 +143,7 @@ const (
 )
 
 // admit names the map and its difficulty.
-func (e mapEntry) admit(rules campaignService, r missionRequest) (string, mapload.Difficulty, error) {
+func (e mapEntry) admit(rules *campaignService, r missionRequest) (string, mapload.Difficulty, error) {
 	if e.source == "" {
 		return admitMission(rules, r.town, r.n, !r.fresh(), r.difficulty)
 	}
@@ -152,7 +152,7 @@ func (e mapEntry) admit(rules campaignService, r missionRequest) (string, maploa
 }
 
 // hire is the party a fresh entry starts with, from the one it was given.
-func (e mapEntry) hire(rules campaignService, files *gameFiles, r missionRequest, table *mapload.Table) ([]mapload.PartyMember, error) {
+func (e mapEntry) hire(rules *campaignService, files *gameFiles, r missionRequest, table *mapload.Table) ([]mapload.PartyMember, error) {
 	if e.party == partyKept {
 		return r.party, nil
 	}
@@ -408,7 +408,7 @@ type missionPorts struct {
 	random *random.Service
 	// campaign is the campaign service of the install's profile; none is the
 	// first game's.
-	campaign campaignService
+	campaign *campaignService
 	// files are the game files row of the install's profile; none is the
 	// first game's.
 	files       *gameFiles
@@ -416,9 +416,9 @@ type missionPorts struct {
 }
 
 // rules is the entry's campaign service.
-func (p missionPorts) rules() campaignService {
+func (p missionPorts) rules() *campaignService {
 	if p.campaign == nil {
-		return firstCampaignRules{}
+		return firstCampaignRules
 	}
 	return p.campaign
 }
@@ -578,7 +578,7 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	mw.mission.hero = r.hero
 	mw.projectileCounter = ports.projectiles
 	mw.cheats.difficulty = diff
-	mw.cheats.campaign = ports.rules().chatCampaign(r.town)
+	mw.cheats.campaign = r.town.holdsDestinations()
 	mw.setTraceFlags(r.town.traceFlags())
 	mw.mission.fall = r.fill.fall
 	mw.mission.buildings = r.fill.buildings
@@ -887,7 +887,7 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 // seatWorld puts the world the mission runs in its starting state: a native
 // resume substitutes the saved world, anything else is seeded with the
 // between-mission purse.
-func seatWorld(r missionRequest, rules campaignService, table *mapload.Table, ms *Mission, v *ui.Viewer) error {
+func seatWorld(r missionRequest, rules *campaignService, table *mapload.Table, ms *Mission, v *ui.Viewer) error {
 	if err := seatWorldCarriers(entrySeat, carrierSeat{r: r, rules: rules, table: table, ms: ms}); err != nil {
 		return err
 	}

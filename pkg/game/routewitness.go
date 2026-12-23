@@ -2413,7 +2413,7 @@ func newRouteWitnessOn(t routeReport, f *FrontEnd, originals string, size image.
 	// The witness holds the App's own town screen; the entry policy can
 	// construct a fresh screen at each call.
 	w := &routeWitness{t: t, f: f, app: app, steps: map[string]int{}, size: image.Pt(width, height)}
-	stages := f.campaign().routeStages()
+	stages := f.campaign().routeStages
 	town, ok := f.TownScreen().(*townScreen)
 	if !ok {
 		t.Fatal("the game's town is not the common town screen")

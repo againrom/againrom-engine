@@ -13,7 +13,7 @@ func TestFirstGameCampaignRulesTakeTheSharedBodiesOnLoad(t *testing.T) {
 	src := &originalSource{campaign: &originalCampaignDecode{town: town}}
 	f := &FrontEnd{}
 	f.Town = town
-	for name, rules := range map[string]campaignService{"first": firstCampaignRules{}, "second": secondCampaignRules{}} {
+	for name, rules := range map[string]*campaignService{"first": firstCampaignRules, "second": secondCampaignRules} {
 		if got, err := rules.selectedMarkers(f, src); err != nil || got != nil {
 			t.Fatalf("%s: selectedMarkers = %v, %v; want none", name, got, err)
 		}

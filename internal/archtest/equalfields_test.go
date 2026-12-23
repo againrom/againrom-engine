@@ -21,6 +21,7 @@ import (
 var equalFieldRows = []struct{ dir, typ, first, second string }{
 	{"pkg/sim", "gameProfile", "", ""},
 	{"pkg/game", "gameFiles", "firstGameFiles", "secondGameFiles"},
+	{"pkg/game", "campaignService", "", ""},
 	{"pkg/game", "shopProfile", "chapterShopProfile", "bankShopProfile"},
 	{"pkg/scriptprofile", "Profile", "First", "Second"},
 	{"pkg/data", "SpellPresentation", "firstSpellPresentation", "secondSpellPresentation"},

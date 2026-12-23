@@ -84,8 +84,8 @@ type winRowSet struct {
 }
 
 // winRowSets is the one declaration of what follows a win, in the order the
-// sets are tried. The bank set holds when the campaign service answers that
-// the win takes it; every other win, the second game's direct entries
+// sets are tried. The bank set holds for a win of the bank's
+// town through the mission seam; every other win, the second game's direct entries
 // included, takes the chapter set.
 func winRowSets() []winRowSet {
 	return []winRowSet{
@@ -193,8 +193,9 @@ func carryWin(f *FrontEnd, in winInput, s *winState) string {
 	return f.CampaignSession.carryMissionHome(s.install, in.n, in.party, in.w, in.ids, in.roster, placed...)
 }
 
-// bankWin is the campaign service's answer whether the win takes the bank set.
-func bankWin(f *FrontEnd, seam bool) bool { return f.campaign().bankWin(f, seam) }
+// bankWin holds for a win through the mission seam on a town the bank stands
+// for.
+func bankWin(f *FrontEnd, seam bool) bool { return seam && f.Town.holdsDestinations() }
 
 // bankFinish completes the mission in the scenario bank.
 func bankFinish(f *FrontEnd, in winInput, _ *winState) string {
@@ -313,7 +314,7 @@ func guestJoiner(f *FrontEnd, in winInput, s *winState) string {
 			continue
 		}
 		placed := []mapload.PartyMember{mapload.CarryPlaced(in.roster[id], in.w, id)}
-		if tableCampaign(f.Table).keepsTownActorState() {
+		if tableCampaign(f.Table).keepsTownActorState {
 			if err := carryKeptActors(in.w, s.source, placed, map[string]sim.EntityID{placed[0].ID: id}, s.moved); err != nil {
 				return fmt.Sprintf("mission %d won - %s did not come home: %v", in.n, key, err)
 			}

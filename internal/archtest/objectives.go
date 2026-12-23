@@ -69,7 +69,7 @@ func CheckObjectives(files map[string]string) []Violation {
 				owner = fn.Name.Name
 				if fn.Recv != nil && len(fn.Recv.List) == 1 {
 					recv := objectivesTypeName(fn.Recv.List[0].Type)
-					if strings.HasSuffix(recv, "CampaignRules") && objectivesHooks[owner] {
+					if (recv == "campaignService" || strings.HasSuffix(recv, "CampaignRules")) && objectivesHooks[owner] {
 						vs = append(vs, Violation{From: at(fn), Reason: recv + "." + owner + " is a per-game objectives hook; the game's gameFiles.objectives row gives the one producer its difference"})
 					}
 				}

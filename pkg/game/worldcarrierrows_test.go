@@ -52,7 +52,7 @@ func TestTheSetSeatsTheTownPurseAndDiaries(t *testing.T) {
 	known := []sim.SavedDiary{{Owner: sim.SavedDiaryOwner{Player: true}, Length: 3, Entries: []sim.SavedDiaryEntry{{Index: 1, Count: 2, Remaining: 3}}}}
 	town := &Town{gold: 70, knowledge: known}
 	w := secondGameScriptWorld(t, nil, nil)
-	if err := seatWorldCarriers(entrySeat, carrierSeat{r: missionRequest{town: town}, rules: firstCampaignRules{}, ms: &Mission{World: w}}); err != nil {
+	if err := seatWorldCarriers(entrySeat, carrierSeat{r: missionRequest{town: town}, rules: firstCampaignRules, ms: &Mission{World: w}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := w.Purse(sim.SelfSlot); got != 70 {
@@ -64,7 +64,7 @@ func TestTheSetSeatsTheTownPurseAndDiaries(t *testing.T) {
 	bound := secondGameScriptWorld(t, nil, nil)
 	bound.SetPurse(sim.SelfSlot, 5)
 	ms := &Mission{World: bound, savedDocument: &SnapshotSAVDocument{PlayerPurses: &SnapshotSAVPlayerPurses{}}}
-	if err := seatWorldCarriers(entrySeat, carrierSeat{r: missionRequest{town: town}, rules: firstCampaignRules{}, ms: ms}); err != nil {
+	if err := seatWorldCarriers(entrySeat, carrierSeat{r: missionRequest{town: town}, rules: firstCampaignRules, ms: ms}); err != nil {
 		t.Fatal(err)
 	}
 	if got := bound.Purse(sim.SelfSlot); got != 5 {

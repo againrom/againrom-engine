@@ -26,7 +26,7 @@ func TestSecondTownLeaveWritesTheTownSave(t *testing.T) {
 		stood = c.current
 		f.townLeaveAutosave(SaveStore{Dir: dir}, OriginalStore{Dir: t.TempDir()}, queue)
 	})
-	destinationTownCampaign{screen}.leave()
+	screen.leaveTown()
 	queue.wait()
 	for _, r := range queue.take(false) {
 		if r.message != "" {

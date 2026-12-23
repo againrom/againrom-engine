@@ -247,7 +247,7 @@ var townHooks = map[string]townHook{
 	"tavern-detail-clear": {run: func(t *townScreen, _ string) { t.clearTavernDetail() }, offers: "chapter-keys"},
 	"tavern-selection":    {run: func(t *townScreen, _ string) { t.activateTavernSelection(t.tavernCandidates()) }, offers: "chapter-keys"},
 	"navigate": {run: func(t *townScreen, _ string) {
-		t.campaignTown().leave()
+		t.leaveTown()
 		if t.mapPage().policy().Build == "entry" {
 			t.enterWorldMap()
 		}
@@ -270,7 +270,7 @@ func (t *townScreen) squareView() *town.Scene {
 	if d == nil {
 		return nil
 	}
-	fresh := t.square == nil
+	fresh := t.builtScene(d, d.Square.Name) == nil
 	s := t.scene(d, d.Square.Name)
 	if fresh && t.hostRules().Pages == town.PagesRetained {
 		if st := t.draws.stream(random.TownWildlife); st != nil && st.Shared() {
@@ -283,8 +283,10 @@ func (t *townScreen) squareView() *town.Scene {
 // resetTownExterior returns the square's scene to the state of a scene just
 // built; its process-scoped state survives.
 func (t *townScreen) resetTownExterior() {
-	if t.square != nil {
-		t.square.Reset()
+	if d := t.townDescription(); d != nil {
+		if s := t.builtScene(d, d.Square.Name); s != nil {
+			s.Reset()
+		}
 	}
 }
 

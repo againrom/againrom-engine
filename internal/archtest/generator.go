@@ -190,7 +190,7 @@ func generatorShapesInSource(name string, src []byte) []string {
 		}
 		recv, fn := receiverName(fd.Recv), fd.Name.Name
 		switch {
-		case strings.HasSuffix(recv, "CampaignRules") && strings.HasPrefix(fn, "generator"):
+		case (recv == "campaignService" || strings.HasSuffix(recv, "CampaignRules")) && strings.HasPrefix(fn, "generator"):
 			add(fd.Pos(), "method "+recv+"."+fn+" is a campaign-rule generator hook")
 		case generatorBuilderName.MatchString(fn) && !(name == generatorHome && recv == "FrontEnd" && generatorBuilders[fn]):
 			add(fd.Pos(), "func "+fn+" is a second generator builder")

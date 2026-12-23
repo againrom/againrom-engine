@@ -24,7 +24,7 @@ func TestShortcutQuickSpellBuilderTakesTheLayout(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, sig := range []string{
-		"func quickSpellsToOriginalIndices(slots ui.ShortcutSlots, campaign campaignService)",
+		"func quickSpellsToOriginalIndices(slots ui.ShortcutSlots, campaign *campaignService)",
 		"func quickSpellsFromOriginalIndices(indices []int32, layout ui.ShortcutLayout)",
 	} {
 		if !strings.Contains(string(src), sig) {

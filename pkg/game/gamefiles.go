@@ -580,7 +580,7 @@ func tableEdition(t *mapload.Table) base.Edition { return *mapload.TableEdition(
 
 // tableCampaign and tableFiles are the campaign service and file readers of
 // that edition.
-func tableCampaign(t *mapload.Table) campaignService { return campaignOf(tableEdition(t).Game) }
+func tableCampaign(t *mapload.Table) *campaignService { return campaignOf(tableEdition(t).Game) }
 
 func tableFiles(t *mapload.Table) *gameFiles { return editionFiles(tableEdition(t)) }
 

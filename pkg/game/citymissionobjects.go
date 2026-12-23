@@ -33,7 +33,7 @@ func currentMissionCityParty(world *sim.World, state *SnapshotSAVDocument, party
 		}
 		byParty[liveParty[i].ID] = id
 	}
-	if tableCampaign(table).keepsTownActorState() {
+	if tableCampaign(table).keepsTownActorState {
 		var before map[sim.EntityID]*mapload.KeptActor
 		if len(moved) != 0 {
 			before = moved[0]

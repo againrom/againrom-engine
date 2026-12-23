@@ -206,7 +206,7 @@ const originalCharacterNameBytes = 32
 // name; the getter's default is not modelled. The first game's hero keeps
 // the name of his own record (UNIT-686).
 func originalCharacterName(sf *sav.File, mission bool) (*string, error) {
-	if sf == nil || !mission || !fileCampaign(sf).loadsCharacterName() {
+	if sf == nil || !mission || !fileCampaign(sf).loadsCharacterName {
 		return nil, nil
 	}
 	node, present, err := sf.StateLeaves().ReadLeaf("/Character/Name")

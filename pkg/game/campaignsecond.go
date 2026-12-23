@@ -1,7 +1,6 @@
 package game
 
 import (
-	"fmt"
 	"slices"
 
 	"againrom/pkg/base"
@@ -12,32 +11,48 @@ import (
 	"againrom/pkg/vfs"
 )
 
-// secondCampaignRules is the second game's campaign service: a scenario bank
-// that names the towns and missions the party may travel to, its save
-// points and the script's message queue. A session that
-// holds no second-campaign state yet keeps the first game's behaviour, which
-// the embedded rules give.
-type secondCampaignRules struct{ firstCampaignRules }
-
-func (secondCampaignRules) townAdapter(t *townScreen) townCampaignAdapter {
-	return destinationTownCampaign{t}
-}
-
-func (secondCampaignRules) refusals() *refusalTable { return secondRefusals }
-
-// recordProfile: the bank states the record of a session that holds the
-// destinations campaign; its town record carries its own home word, and a
+// secondCampaignRow is the second game's campaign: a scenario bank that names
+// the towns and missions the party may travel to, its save points and the
+// script's message queue. The bank states the record of a session that holds
+// the destinations campaign; its town record carries its own home word, and a
 // SAVE writes the offer labels as LOAD stated them. Its town save states the
 // difficulty, its files hold a session in the campaign tail, and its missions
-// are the maps the install holds.
-
-func (secondCampaignRules) recordProfile() campaignRecordProfile {
-	return campaignRecordProfile{stated: secondStatedRecord,
-		statedHome:     [campaignRecordKinds]campaignHome{townRecord: homeTown},
-		offerLabels:    offerLabelsAsLoaded,
-		townDifficulty: true,
-		fileSession:    secondTailSession,
-		heldMapsWhile:  secondContinues}
+// are the maps the install holds. Its npc.reg holds no npc record
+// (R2-ENGINE-247), so it names no companion for a test play.
+func secondCampaignRow() *campaignService {
+	return &campaignService{
+		game:     base.GameROM2,
+		refusals: secondRefusals,
+		record: campaignRecordProfile{stated: secondStatedRecord,
+			statedHome:     [campaignRecordKinds]campaignHome{townRecord: homeTown},
+			offerLabels:    offerLabelsAsLoaded,
+			townDifficulty: true,
+			fileSession:    secondTailSession,
+			heldMapsWhile:  secondContinues},
+		continuations: &secondContinuations,
+		undecodedSave: "ROM2 LOAD requires an authored current SAV",
+		headerDifficulty: func(word uint32) (mapload.Difficulty, error) {
+			if level := int32(word); level >= 1 && level <= 3 {
+				return mapload.Difficulty(level), nil
+			}
+			return mapload.DifficultyNormal, nil
+		},
+		shortcutLayout:          ui.SecondShortcutLayout,
+		shortcutCells:           true,
+		loadsCharacterName:      true,
+		loadKeepsProgramOptions: true,
+		carriesMissionGroups:    true,
+		departureMovie:          true,
+		townAdapter:             func(t *townScreen) townCampaignAdapter { return destinationTownCampaign{t} },
+		chat:                    &secondChat,
+		routeStages:             secondRouteStages,
+		eventTags:               secondEventTags,
+		// The second game states no scenario registry.
+		loadCampaign: func(*vfs.FS) (Campaign, error) { return Campaign{}, nil },
+		newGameLimit: func(base.Profile) string {
+			return "native character selection is unavailable; new game opens the initial campaign town with the default hero"
+		},
+	}
 }
 
 // secondTailSession is the session of a second-game file's campaign tail.
@@ -73,98 +88,7 @@ var secondContinuations = continuationRow{bank: true,
 		requires: []saveFact{factSaveMission, factWorld, factMissionBank, factScriptState, factBankPolicy, factFog}}},
 }
 
-func (secondCampaignRules) continuations() *continuationRow { return &secondContinuations }
-
-func (secondCampaignRules) undecodedSave(err error) error {
-	return fmt.Errorf("ROM2 LOAD requires an authored current SAV: %w", err)
-}
-
-func (secondCampaignRules) statesCampaign(s *currentSessionData) bool {
-	return s != nil && s.Second != nil
-}
-
-func (secondCampaignRules) keepsTownSurface(c *restoreCandidate) bool {
-	return c.town != nil && c.town.second != nil
-}
-
-func (secondCampaignRules) keepsTownActorState() bool { return false }
-
-// bankWin holds only for a win through the seam on a town the bank stands for.
-func (secondCampaignRules) bankWin(f *FrontEnd, seam bool) bool {
-	return seam && f.Town != nil && f.Town.second != nil
-}
-
-// openMission leaves the completion movie unset: the departure output
-// selects it at acknowledgement.
-func (secondCampaignRules) openMission(v *ui.Viewer) { v.SetCompletionCutscene("") }
-
-func (secondCampaignRules) chat() *chatAdapter { return &secondChat }
-
-// chatCampaign: a mission opened while the town holds the destinations
-// campaign runs in campaign mode (R2-ENGINE-296).
-func (secondCampaignRules) chatCampaign(town *Town) bool { return town != nil && town.second != nil }
-
-func (secondCampaignRules) routeStages() []routeStage { return secondRouteStages }
-
-func (secondCampaignRules) eventTags() eventTags { return secondEventTags }
-
-func (secondCampaignRules) newGameLimit(base.Profile) string {
-	return "native character selection is unavailable; new game opens the initial campaign town with the default hero"
-}
-
-func (secondCampaignRules) headerDifficulty(word uint32) (mapload.Difficulty, error) {
-	if level := int32(word); level >= 1 && level <= 3 {
-		return mapload.Difficulty(level), nil
-	}
-	return mapload.DifficultyNormal, nil
-}
-
-func (secondCampaignRules) difficultyRecord(mapload.Difficulty) (uint32, bool) { return 0, false }
-
-func (secondCampaignRules) loadsCharacterName() bool { return true }
-
-func (secondCampaignRules) loadKeepsProgramOptions() bool { return true }
-
-func (secondCampaignRules) carriesMissionGroups() bool { return true }
-
-func (secondCampaignRules) ownsGame(g base.Game) error {
-	if base.SameGame(g, base.GameROM2) {
-		return nil
-	}
-	return errOtherGame
-}
-
-func (secondCampaignRules) censusRefusal() error { return nil }
-
-// testPlayParty: the second game's npc.reg holds no npc record (R2-ENGINE-247),
-// so its party window offers the hero alone.
-func (secondCampaignRules) testPlayParty() []testPlayCompanion { return nil }
-
-// loadCampaign: the second game states no scenario registry.
-func (secondCampaignRules) loadCampaign(*vfs.FS) (Campaign, error) { return Campaign{}, nil }
-
 type destinationTownCampaign struct{ t *townScreen }
-
-func (destinationTownCampaign) chapter() int { return 0 }
-func (c destinationTownCampaign) unavailableTowns() []int {
-	s := c.bank()
-	if s == nil {
-		return nil
-	}
-	var ids []int
-	for id := 2; id <= 3; id++ {
-		if p := (partyPlace{kind: placeTown, id: id}); s.current == p || s.has(p) {
-			ids = append(ids, id)
-		}
-	}
-	return ids
-}
-func (c destinationTownCampaign) startCampaign() error {
-	if err := installText(c.t.in.Archives.Containers, townTextSource.at(), TextCode{}).err(); err != nil {
-		return fmt.Errorf("initial campaign town: %w", err)
-	}
-	return c.t.start()
-}
 
 // townShop is the campaign, whose one shop stocks the party's town.
 func (c destinationTownCampaign) townShop() *Shop {
@@ -269,8 +193,7 @@ func (c destinationTownCampaign) townID() int {
 	}
 	return 0
 }
-func (c destinationTownCampaign) ready() bool   { return c.bank() != nil }
-func (c destinationTownCampaign) present() bool { return c.townID() != 0 }
+func (c destinationTownCampaign) ready() bool { return c.bank() != nil }
 func (c destinationTownCampaign) talking() bool {
 	s := c.bank()
 	return s != nil && c.t.talkPage().payload != nil
@@ -291,13 +214,6 @@ func (c destinationTownCampaign) talkRow(npc, mission int) (town.OfferRow, bool)
 	return rows[i], true
 }
 
-func (c destinationTownCampaign) offerState() innState {
-	if s := c.bank(); s != nil {
-		return s.offerState()
-	}
-	return innState{}
-}
-
 func (c destinationTownCampaign) endTalk() {
 	s := c.bank()
 	if s == nil {
@@ -312,22 +228,8 @@ func (c destinationTownCampaign) endTalk() {
 func (c destinationTownCampaign) gateOpen() bool {
 	return c.bank() != nil && c.bank().gateOpen()
 }
-func (destinationTownCampaign) offerCount(string) int { return -1 }
 func (c destinationTownCampaign) savePoint() bool {
 	return c.bank() != nil && c.t.sess.Town.secondSavePoint()
-}
-func (c destinationTownCampaign) leave() {
-	if s := c.bank(); s != nil {
-		if c.t.leaving != nil && s.mayLeaveTown() && c.savePoint() {
-			c.t.leaving()
-		}
-		if s.leaveTown() {
-			in := c.t.in.townInstall()
-			c.t.sess.partyItems(in.table).keepEntry()
-			c.t.sess.leftLocation(in, false)
-		}
-		s.room = secondTownSquare
-	}
 }
 
 // SecondCampaignState is what a witness reads of the second campaign: the
@@ -356,6 +258,10 @@ func (t *Town) SecondState() (SecondCampaignState, bool) {
 	return out, true
 }
 
+// holdsDestinations reports that the town holds the destinations campaign: a
+// mission opened from it runs in campaign mode (R2-ENGINE-296).
+func (t *Town) holdsDestinations() bool { return t != nil && t.second != nil }
+
 // campaignStage is the bank's stage, zero on a town without a bank.
 func (t *Town) campaignStage() int32 {
 	if t == nil || t.second == nil {
@@ -363,7 +269,3 @@ func (t *Town) campaignStage() int32 {
 	}
 	return t.second.bank[768]
 }
-
-func (secondCampaignRules) shortcutLayout() ui.ShortcutLayout { return ui.SecondShortcutLayout }
-
-func (secondCampaignRules) cellCodec(t *mapload.Table) *cellCodec { return cellCodecOf(t) }

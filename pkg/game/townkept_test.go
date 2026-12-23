@@ -100,7 +100,7 @@ func TestTownActorLoadKeepsTheCarrierShape(t *testing.T) {
 // Only the first game carries the cull's actor state to town; a town LOAD
 // fills the carrier from the actor record in both games.
 func TestOnlyTheFirstGameKeepsTownActorState(t *testing.T) {
-	if !(firstCampaignRules{}).keepsTownActorState() || (secondCampaignRules{}).keepsTownActorState() {
+	if !firstCampaignRules.keepsTownActorState || secondCampaignRules.keepsTownActorState {
 		t.Fatal("town actor state switch: want first game true, second game false")
 	}
 	chars := []sav.Character{{Town: sav.TownActorState{State: cullActorState, Done: cullActorDone, Deadline: 623}}}

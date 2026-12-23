@@ -18,47 +18,37 @@ func (s speakerStandIn) of(speaker int) int {
 	return speaker
 }
 
-// townTalkRoute is the way through a town talk whose pages offer replies.
-// Part n of the talk's text is pages[n-1], the first node's part 1. holds
-// tests a reply's conditions and set makes its changes to the globals. give
-// takes the row's mission, once, at a reply that takes it; takes says the
-// talk has such a reply.
-type townTalkRoute struct {
-	pages    []mod.DialogueNode
-	selector int
-	lang     string
-	holds    func(mod.DialogueReply) bool
-	set      func(mod.DialogueReply)
-	give     func()
-	takes    bool
-	// keepSeat runs a reply's changes and leaves the chosen seat on the
-	// person it stood on.
-	keepSeat func(change func())
-
-	// at is the shown page; seen are the nodes shown since the last reply,
-	// so pages without replies that lead round end the talk as a talk
-	// without choices does.
-	at     int
-	seen   map[int]bool
-	rows   []dialogueReply
-	choice bool
-}
-
-// newTalkRoute is the route of the talk of pages of mod modID over the
-// campaign the screen shows.
-func (t *townScreen) newTalkRoute(book *townBook, modID string, pages []mod.DialogueNode, takes bool) *townTalkRoute {
-	r := &townTalkRoute{pages: pages, takes: takes, seen: map[int]bool{}, keepSeat: t.keepSeat}
-	r.selector, r.lang = t.talkLanguage()
-	r.holds = func(reply mod.DialogueReply) bool {
-		at := t.campaignTown().offerState()
-		return !slices.ContainsFunc(replyConditions(reply, modID, book.member), func(c town.OfferCondition) bool { return !at.holds(c) })
+// newTownWalk is the walk of the town talk of pages of mod modID over the
+// campaign the screen shows. A reply's conditions are an offer row's and its
+// changes the globals'; a talk in a town marks no reply as spent.
+func (t *townScreen) newTownWalk(book *townBook, modID string, pages []mod.DialogueNode) *talkWalk {
+	w := newTalkWalk(t.in.Archives.Containers, pages)
+	w.holds = func(c mod.DialogueCondition) bool {
+		return t.campaignTown().stageState().holds(replyCondition(c, modID, book.member))
 	}
-	r.set = func(reply mod.DialogueReply) {
-		for _, g := range reply.Set {
+	w.spent = func(mod.DialogueReply) bool { return false }
+	w.chosen = func(r mod.DialogueReply) {
+		for _, g := range r.Set {
 			t.sess.Town.changeGlobal(book, modID, g)
 		}
 	}
-	return r
+	return w
+}
+
+// giveAtReply has the first reply of w that takes the mission run give, nil
+// for none, before its own changes: a global it sets may take the row that
+// gives the mission off the list. The chosen seat stays on its person.
+func (t *townScreen) giveAtReply(w *talkWalk, give func()) {
+	change := w.chosen
+	w.chosen = func(r mod.DialogueReply) {
+		t.keepSeat(func() {
+			if r.Take && give != nil {
+				give()
+				give = nil
+			}
+			change(r)
+		})
+	}
 }
 
 // keepSeat runs change, which may take people off the inn's list, and moves
@@ -82,60 +72,15 @@ func (t *townScreen) keepSeat(change func()) {
 	})
 }
 
-// replyConditions are the conditions of a talk's reply as an offer row's, a
+// replyCondition is condition w of a talk's reply as an offer row's, a
 // global's of mod modID and a companion's by its registry key.
-func replyConditions(r mod.DialogueReply, modID string, member func(string) (string, bool)) []town.OfferCondition {
-	var out []town.OfferCondition
-	for _, w := range r.When {
-		c := w.Offer
-		if w.Hero != "" {
-			c = town.OfferCondition{Hero: w.Hero}
-		}
-		if c.Global.Set() {
-			c.Global.Mod = modID
-		}
-		if c.Companion != "" {
-			c.Member, _ = conditionMember(c.Companion, member)
-		}
-		out = append(out, c)
+func replyCondition(w mod.DialogueCondition, modID string, member func(string) (string, bool)) town.OfferCondition {
+	c := w.OfferCondition()
+	if c.Global.Set() {
+		c.Global.Mod = modID
 	}
-	return out
-}
-
-// show puts part on show: its replies as the campaign stands now.
-func (r *townTalkRoute) show(part int) {
-	r.rows, r.choice = nil, false
-	if part < 1 || part > len(r.pages) {
-		return
+	if c.Companion != "" {
+		c.Member, _ = conditionMember(c.Companion, member)
 	}
-	r.at = part - 1
-	n := r.pages[r.at]
-	r.seen[n.ID] = true
-	r.rows, r.choice = pageReplies(n, r.lang, r.selector, func(_ int, reply mod.DialogueReply) (offered, holds bool) { return true, r.holds(reply) })
-}
-
-// follow takes row k (from 1) of the shown page and answers the part it
-// leads to, 0 for the end of the talk. A page with no row ends it.
-func (r *townTalkRoute) follow(k int) int {
-	if k > len(r.rows) {
-		return 0
-	}
-	row := r.rows[k-1]
-	if row.index >= 0 {
-		reply := r.pages[r.at].Replies[row.index]
-		clear(r.seen)
-		// The mission comes first: a global the reply sets may take the row
-		// that gives it off the list.
-		r.keepSeat(func() {
-			if reply.Take && r.give != nil {
-				r.give()
-				r.give = nil
-			}
-			r.set(reply)
-		})
-	}
-	if row.next == 0 || r.seen[row.next] {
-		return 0
-	}
-	return slices.IndexFunc(r.pages, func(n mod.DialogueNode) bool { return n.ID == row.next }) + 1
+	return c
 }

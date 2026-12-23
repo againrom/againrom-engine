@@ -91,7 +91,7 @@ func secondBagSample() []sim.ItemInstance {
 // secondBagEnter leaves town 1 through its gates and opens mission 10.
 func secondBagEnter(t *testing.T, f *FrontEnd, app *ui.App, screen *townScreen) {
 	t.Helper()
-	destinationTownCampaign{screen}.leave()
+	screen.leaveTown()
 	if err := app.OpenMission(f.MissionOpener(10)); err != nil || f.live == nil {
 		t.Fatalf("mission 10: %v %s", err, app.HeadlessMessage())
 	}
@@ -101,7 +101,7 @@ func secondBagEnter(t *testing.T, f *FrontEnd, app *ui.App, screen *townScreen) 
 // the map, as a LOAD at the map does, and enters mission 10 from the map.
 func secondBagEnterFromMap(t *testing.T, f *FrontEnd, app *ui.App, screen *townScreen, bag []sim.ItemInstance) {
 	t.Helper()
-	destinationTownCampaign{screen}.leave()
+	screen.leaveTown()
 	c := f.Town.second
 	c.current = partyPlace{}
 	for _, it := range bag {

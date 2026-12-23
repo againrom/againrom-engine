@@ -219,7 +219,7 @@ func (r *recordCodes) rename(doc *sav.DocumentData) error {
 				r.member(&g.Party[i])
 			}
 		}
-		if sessionCampaign(s).statesCampaign(s) {
+		if s.statesCampaign() {
 			for i := range s.Second.Party {
 				r.member(&s.Second.Party[i])
 			}
@@ -247,5 +247,5 @@ func recordsNamed(saved []byte) bool {
 		return true
 	}
 	a, err := readCurrentActions(&doc)
-	return err == nil && (a == nil || a.Session == nil || a.Session.Guest == nil && !sessionCampaign(a.Session).statesCampaign(a.Session))
+	return err == nil && (a == nil || a.Session == nil || a.Session.Guest == nil && !a.Session.statesCampaign())
 }

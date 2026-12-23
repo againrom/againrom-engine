@@ -38,7 +38,7 @@ func newCampaignCandidate(campaign Campaign, units *terrain.UnitSet, level int64
 // the map it loads. resuming is true for a load, which carries its own
 // mission number and is not held to the restored main progress. The order of
 // the refusals is the entry's order: difficulty, progress, mission number.
-func admitMission(rules campaignService, town *Town, n int, resuming bool, level mapload.Difficulty) (address string, difficulty mapload.Difficulty, err error) {
+func admitMission(rules *campaignService, town *Town, n int, resuming bool, level mapload.Difficulty) (address string, difficulty mapload.Difficulty, err error) {
 	difficulty, err = campaignDifficulty(int64(level))
 	if err != nil {
 		return "", 0, err
@@ -111,7 +111,7 @@ func (s *CampaignSession) endLive() *mapWorld {
 //
 // party is the mission's own slice and not a copy: the running mission writes
 // through it and a save must read what it holds now.
-func (s *CampaignSession) activateLive(rules campaignService, mw *mapWorld, id missionIdentity, party []mapload.PartyMember) (outgoing *mapWorld) {
+func (s *CampaignSession) activateLive(rules *campaignService, mw *mapWorld, id missionIdentity, party []mapload.PartyMember) (outgoing *mapWorld) {
 	n := id.played
 	outgoing = s.live
 	s.detachProjectileCounter()

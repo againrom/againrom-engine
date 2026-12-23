@@ -13,114 +13,97 @@ import (
 	"againrom/pkg/vfs"
 )
 
-// campaignService is the campaign behaviour the two games differ in and that
-// is not a value of the profile's edition. A session reads it from the
-// profile; it is never re-derived from the install or from which campaign
-// state happens to exist. Each implementation is stateless: the state it
-// reads and writes is the session's own.
-type campaignService interface {
-	shortcutLayout() ui.ShortcutLayout
-	// cellCodec is the codec of the campaign tail's shortcut cells under the
-	// table t, nil where the game's SAV has none.
-	cellCodec(t *mapload.Table) *cellCodec
-	// townAdapter supplies the common host's campaign state.
-	townAdapter(t *townScreen) townCampaignAdapter
-	// place is where the session's party stands: a town or a mission.
-	place(s *CampaignSession) partyPlace
+// campaignService is what the two games' campaigns answer apart, one row per
+// game; every rule that is not a field here is one body for both. A session
+// reads its row from the profile; it is never re-derived from the install or
+// from which campaign state happens to exist.
+//
+// The second campaign's state is the kind and the first game holds none of
+// it: Town.second is seated only by a destination town's entry, and a
+// first-game save refuses a second-campaign record. So each branch below on
+// that state is idle there and the first game's answer remains.
+type campaignService struct {
+	game base.Game
 	// refusals is the game's save point refusal table; its rules
 	// (townSavePoint, exportable, refuseCompleted) decide every save point.
-	refusals() *refusalTable
-	// captureMission records the mission-only state a save taken on the map
-	// carries for this campaign.
-	captureMission(f *FrontEnd, s *Snapshot)
-	// recordProfile is the campaign's part of the campaign record a SAV
-	// carries: a record it states itself, that record's home word and the
-	// offer label source.
-	recordProfile() campaignRecordProfile
+	refusals *refusalTable
+	// record is the campaign's part of the campaign record a SAV carries: a
+	// record it states itself, that record's home word and the offer label
+	// source.
+	record campaignRecordProfile
 	// continuations is what this campaign's session records and authored
 	// saves may and must hold (validateSessionRecord, validateAuthoredRecord).
-	continuations() *continuationRow
+	continuations *continuationRow
 	// undecodedSave is the refusal of a save whose engine document does not
-	// decode; nil admits it as an original save.
-	undecodedSave(err error) error
-	// carryHall gives the campaign state a save is written from the
-	// snapshot's Hall words, where the game's SAV keeps them.
-	carryHall(s *Snapshot)
-	// statesCampaign reports whether a decoded session record states the
-	// campaign itself rather than through the save's chapter record.
-	statesCampaign(s *currentSessionData) bool
-	// canEnter reports whether mission n is a destination the town offers.
-	canEnter(town *Town, n int) bool
-	// enterMission records that mission n is under way.
-	enterMission(town *Town, n int)
-	// seatWorld gives a fresh mission's world the campaign's own state.
-	seatWorld(r missionRequest, ms *Mission) error
-	// selectedMarkers is the world-map record a loaded save restores.
-	selectedMarkers(f *FrontEnd, src *originalSource) (map[int]bool, error)
-	// arriveLoaded enters the town a loaded town save describes.
-	arriveLoaded(f *FrontEnd, c *restoreCandidate)
-	// keepsTownSurface reports whether a load leaves the town screen as it is.
-	keepsTownSurface(c *restoreCandidate) bool
-	// keepsTownActorState reports whether a member the mission's cull kept
-	// brings that actor's state to town. The second game's claims do not
-	// state the cull; in both games a town SAVE writes the actor state and
-	// Player colour a LOAD read, else the town constructor's.
-	keepsTownActorState() bool
-	// beforeAdvance refuses a mission's acknowledged end before it advances;
-	// what follows a win is the one finisher's (finishWin).
-	beforeAdvance(f *FrontEnd, n int, ms *Mission, action ui.NoticeAction) string
-	// bankWin reports whether a win, through the mission seam when seam
-	// holds, takes the finisher's bank row set.
-	bankWin(f *FrontEnd, seam bool) bool
-	// The mission driver's campaign behaviour: the movie a departure picks.
-	// The per-mission text, the outcome text and the objectives panel are
-	// gameFiles.objectives rows.
-	openMission(v *ui.Viewer)
-	// The chat command adapter, and whether a mission opened from town runs
-	// in the campaign that adapter admits commands in.
-	chat() *chatAdapter
-	chatCampaign(town *Town) bool
-
-	// hires is the hire state town's mission entry reads: its pools, and
-	// the campaign's bank where the game keeps one.
-	hires(town *Town, table *mapload.Table) hireState
-	// routeStages is the route witness's step table.
-	routeStages() []routeStage
-	// censusRefusal refuses a census of the campaign's maps: the census
-	// reports each map of a destination bank.
-	censusRefusal() error
-	// loadCampaign reads the campaign spine the install states; a game that
-	// states none answers the empty campaign.
-	loadCampaign(fsys *vfs.FS) (Campaign, error)
-	// testPlayParty are the companions the party window before a test play
-	// offers beside the hero, in the window's order; nil for a game whose
-	// registry holds no companion list, when the window offers the hero alone.
-	testPlayParty() []testPlayCompanion
-	// eventTags is how the game's event text tag bodies are read.
-	eventTags() eventTags
-
-	// newGameLimit states where a new game opens on profile p when p has no
-	// character generation.
-	newGameLimit(p base.Profile) string
-	// difficultyRecord is the campaign record word a save at difficulty d
-	// carries: the first game's, d minus one; the second's keeps its word.
-	difficultyRecord(d mapload.Difficulty) (uint32, bool)
-	headerDifficulty(word uint32) (mapload.Difficulty, error)
-	// ownsGame refuses a save whose engine record names a game other than
-	// this campaign's.
-	ownsGame(g base.Game) error
+	// decode; none admits it as an original save.
+	undecodedSave string
+	// headerDifficulty reads the difficulty word of a save's header.
+	headerDifficulty func(word uint32) (mapload.Difficulty, error)
+	// recordsDifficulty is that a save's campaign record carries the
+	// difficulty minus one; the second game's keeps its word.
+	recordsDifficulty bool
+	shortcutLayout    ui.ShortcutLayout
+	// shortcutCells is that the campaign tail of the game's SAV holds the
+	// shortcut cells.
+	shortcutCells bool
 	// loadsCharacterName is that the mission LOAD gives the hero the REG
 	// Character/Name (R2-SESSION-661). The first game reads it into the
 	// session's name alone: the hero's record keeps its own (UNIT-686).
-	loadsCharacterName() bool
+	loadsCharacterName bool
 	// loadKeepsProgramOptions is that a mission LOAD keeps the formation and
 	// the automatic casting of the running program (R2-ENGINE-5286,
 	// R2-ENGINE-5280). A first-game LOAD applies the saved options (DIV-1290).
-	loadKeepsProgramOptions() bool
+	loadKeepsProgramOptions bool
 	// carriesMissionGroups is that the party's Groups reach the town as the
 	// mission left them (R2-ENGINE-5406). The first game's town files hold
 	// Groups with a new Group's bytes.
-	carriesMissionGroups() bool
+	carriesMissionGroups bool
+	// keepsTownActorState is that a member the mission's cull kept brings
+	// that actor's state to town. The second game's claims do not state the
+	// cull; in both games a town SAVE writes the actor state and Player
+	// colour a LOAD read, else the town constructor's.
+	keepsTownActorState bool
+	// departureMovie is that the departure output selects a mission's
+	// completion movie at acknowledgement, so an open mission holds none.
+	departureMovie bool
+	// townAdapter supplies the common host's campaign state.
+	townAdapter func(t *townScreen) townCampaignAdapter
+	// chat is the chat command adapter.
+	chat *chatAdapter
+	// routeStages is the route witness's step table.
+	routeStages []routeStage
+	// eventTags is how the game's event text tag bodies are read.
+	eventTags eventTags
+	// loadCampaign reads the campaign spine the install states; a game that
+	// states none answers the empty campaign.
+	loadCampaign func(fsys *vfs.FS) (Campaign, error)
+	// testPlayParty are the companions the party window before a test play
+	// offers beside the hero, in the window's order; nil for a game whose
+	// registry holds no companion list, when the window offers the hero alone.
+	testPlayParty []testPlayCompanion
+	// newGameLimit states where a new game opens on profile p when p has no
+	// character generation.
+	newGameLimit func(p base.Profile) string
+}
+
+// firstCampaignRules and secondCampaignRules are the two games' rows. They
+// are set in init: the rows reach the town screen, which looks its row up.
+var firstCampaignRules, secondCampaignRules *campaignService
+
+func init() {
+	firstCampaignRules, secondCampaignRules = firstCampaignRow(), secondCampaignRow()
+}
+
+// recordProfile is the row's part of the campaign record.
+func (c *campaignService) recordProfile() campaignRecordProfile { return c.record }
+
+// ownsGame refuses a save whose engine record names a game other than this
+// campaign's.
+func (c *campaignService) ownsGame(g base.Game) error {
+	if base.SameGame(g, c.game) {
+		return nil
+	}
+	return errOtherGame
 }
 
 // originalFileState is what an original save file states in its own
@@ -137,27 +120,27 @@ type originalFileState struct {
 
 // fileCampaign is the campaign service of the game sf's envelope names;
 // the Asg& envelope names none and is read as the first game's.
-func fileCampaign(sf *sav.File) campaignService {
+func fileCampaign(sf *sav.File) *campaignService {
 	return campaignOf(base.Game(sf.EnvelopeGame()))
 }
 
 // errOtherGame is a campaign service's refusal of a game not its own.
 var errOtherGame = errors.New("the game is not the campaign's")
 
-// campaignOf is the campaign service of game g. It is the one place a service
-// implementation is picked.
-func campaignOf(g base.Game) campaignService {
+// campaignOf is the campaign service of game g. It is the one place a row is
+// picked.
+func campaignOf(g base.Game) *campaignService {
 	if g.Edition().Campaign == base.CampaignDestinations {
-		return secondCampaignRules{}
+		return secondCampaignRules
 	}
-	return firstCampaignRules{}
+	return firstCampaignRules
 }
 
 // campaign is the campaign service of the profile the install was detected as.
-func (f *FrontEnd) campaign() campaignService { return campaignOf(f.Base().Profile.GameOf()) }
+func (f *FrontEnd) campaign() *campaignService { return campaignOf(f.Base().Profile.GameOf()) }
 
 // campaign is the campaign service of the game the mission's table belongs to.
-func (m *missionNotices) campaign() campaignService {
+func (m *missionNotices) campaign() *campaignService {
 	if m == nil {
 		return campaignOf("")
 	}
@@ -167,14 +150,9 @@ func (m *missionNotices) campaign() campaignService {
 // files are the file readers of the game the mission's table belongs to.
 func (m *missionNotices) files() *gameFiles { return editionFiles(m.edition()) }
 
-// sessionCampaign is the campaign service of the game a decoded session
-// record names; no record is the first game's.
-func sessionCampaign(s *currentSessionData) campaignService {
-	if s == nil {
-		return campaignOf("")
-	}
-	return campaignOf(s.Game)
-}
+// statesCampaign reports whether a decoded session record states the campaign
+// itself rather than through the save's chapter record.
+func (s *currentSessionData) statesCampaign() bool { return s != nil && s.Second != nil }
 
 // edition is the edition of the game the mission's table belongs to.
 func (m *missionNotices) edition() base.Edition {
@@ -187,14 +165,9 @@ func (m *missionNotices) edition() base.Edition {
 // files are the file readers of the game the mission's table belongs to.
 func (mw *mapWorld) files() *gameFiles { return mw.mission.files() }
 
-// sharedCampaignRules is the one body of the campaign rules both games answer
-// alike. A first-game session never holds Town.second (a first-game save
-// refuses a second-campaign record, and only destination town entries seat
-// the bank), so every second-campaign branch below is idle there and the
-// first game's answer remains.
-type sharedCampaignRules struct{}
-
-func (sharedCampaignRules) carryHall(s *Snapshot) {
+// carryHall gives the campaign state a save is written from the snapshot's
+// Hall words, where the game's SAV keeps them.
+func (*campaignService) carryHall(s *Snapshot) {
 	if s.second != nil && s.Fame != nil && s.Fame.Known {
 		s.second.Kept = s.second.Kept.withHall(s.Fame.Time, s.Fame.Events)
 	}
@@ -204,7 +177,7 @@ func (sharedCampaignRules) carryHall(s *Snapshot) {
 // animation and motion, the live bank, whether a notice stands and whether a
 // won mission's panel was answered with Continue; a snapshot without it
 // records no open notice.
-func (sharedCampaignRules) captureMission(f *FrontEnd, s *Snapshot) {
+func (*campaignService) captureMission(f *FrontEnd, s *Snapshot) {
 	if s.second == nil {
 		s.noticeOpen = false
 		return
@@ -226,7 +199,7 @@ func (sharedCampaignRules) captureMission(f *FrontEnd, s *Snapshot) {
 // otherwise the party stands in its live mission while one is open, and
 // in the town its town state belongs to once the campaign has reached the
 // town; before that it stands nowhere.
-func (sharedCampaignRules) place(s *CampaignSession) partyPlace {
+func (*campaignService) place(s *CampaignSession) partyPlace {
 	switch {
 	case s == nil:
 		return partyPlace{}
@@ -240,9 +213,9 @@ func (sharedCampaignRules) place(s *CampaignSession) partyPlace {
 	return partyPlace{}
 }
 
-// hires reads the campaign's bank when the town holds the campaign; a town
+// hires is the hire state town's mission entry reads: the campaign's bank when the town holds the campaign; a town
 // without it reads its pools alone.
-func (sharedCampaignRules) hires(town *Town, table *mapload.Table) hireState {
+func (*campaignService) hires(town *Town, table *mapload.Table) hireState {
 	if town == nil || town.second == nil {
 		return hireState{town: town, table: table}
 	}
@@ -251,17 +224,20 @@ func (sharedCampaignRules) hires(town *Town, table *mapload.Table) hireState {
 	return s
 }
 
-func (sharedCampaignRules) canEnter(town *Town, n int) bool {
+// canEnter reports whether mission n is a destination the town offers.
+func (*campaignService) canEnter(town *Town, n int) bool {
 	return town == nil || town.second == nil || town.second.canEnter(n)
 }
 
-func (sharedCampaignRules) enterMission(town *Town, n int) {
+// enterMission records that mission n is under way.
+func (*campaignService) enterMission(town *Town, n int) {
 	if town != nil && town.second != nil {
 		town.second.current, town.second.mapOpen = partyPlace{kind: placeMission, id: n}, nil
 	}
 }
 
-func (sharedCampaignRules) seatWorld(r missionRequest, ms *Mission) error {
+// seatWorld gives a fresh mission's world the campaign's own state.
+func (*campaignService) seatWorld(r missionRequest, ms *Mission) error {
 	// A fresh mission clears its span of the campaign bank; an original
 	// mission file's bank is the live one it saved and is seated unchanged.
 	// An engine document's policy record has already restored the live
@@ -281,7 +257,7 @@ func (sharedCampaignRules) seatWorld(r missionRequest, ms *Mission) error {
 
 // captureTownDifficulty gives a save s taken off the map the difficulty the
 // campaign records there: the session's own where its town save states one.
-func captureTownDifficulty(c campaignService, f *FrontEnd, s *Snapshot, onMap bool) {
+func captureTownDifficulty(c *campaignService, f *FrontEnd, s *Snapshot, onMap bool) {
 	if c.recordProfile().townDifficulty && !onMap {
 		s.Difficulty = f.Difficulty
 	}
@@ -289,7 +265,7 @@ func captureTownDifficulty(c campaignService, f *FrontEnd, s *Snapshot, onMap bo
 
 // recordTownDifficulty writes the difficulty a town save of s carries in its
 // session record.
-func recordTownDifficulty(c campaignService, s Snapshot, record *currentSessionData) {
+func recordTownDifficulty(c *campaignService, s Snapshot, record *currentSessionData) {
 	if c.recordProfile().townDifficulty && s.Mission == 0 {
 		difficulty := s.Difficulty
 		record.Difficulty = &difficulty
@@ -299,7 +275,7 @@ func recordTownDifficulty(c campaignService, s Snapshot, record *currentSessionD
 // fileStateOf is what an original save file of campaign c states in its own
 // records, read before any state changes: the shortcut cells in c's layout
 // and, where c's file holds a campaign tail, its session (DIV-4153, DIV-4154).
-func fileStateOf(c campaignService, sf *sav.File) (originalFileState, error) {
+func fileStateOf(c *campaignService, sf *sav.File) (originalFileState, error) {
 	quick, err := fileQuickSpells(sf, c, 0)
 	if err != nil {
 		return originalFileState{}, err
@@ -318,7 +294,7 @@ func fileStateOf(c campaignService, sf *sav.File) (originalFileState, error) {
 // missionNumbersOf are the numbers a mod mission may name as a campaign
 // mission: the registry's over campaign camp, or the ordinary mission ids
 // whose map the install holds.
-func missionNumbersOf(c campaignService, camp Campaign, fsys *vfs.FS) campaignset.Numbers {
+func missionNumbersOf(c *campaignService, camp Campaign, fsys *vfs.FS) campaignset.Numbers {
 	while := c.recordProfile().heldMapsWhile
 	if while == nil {
 		return campaignset.Numbers{Main: camp.Main, Side: camp.Side, Offered: camp.Offered}
@@ -336,7 +312,7 @@ func missionNumbersOf(c campaignService, camp Campaign, fsys *vfs.FS) campaignse
 
 // selectedMarkers: a first-game town restores the markers its snapshot
 // holds; a town with second-campaign state carries none.
-func (sharedCampaignRules) selectedMarkers(f *FrontEnd, src *originalSource) (map[int]bool, error) {
+func (*campaignService) selectedMarkers(f *FrontEnd, src *originalSource) (map[int]bool, error) {
 	if src.campaign.town.second != nil {
 		return nil, nil
 	}
@@ -346,7 +322,7 @@ func (sharedCampaignRules) selectedMarkers(f *FrontEnd, src *originalSource) (ma
 // arriveLoaded enters a loaded second-game town with its shop stock drawn
 // anew from the current records before the shop can be entered: a SAV
 // carries no stock (DIV-3045). A first-game town arrives as the first game's.
-func (sharedCampaignRules) arriveLoaded(f *FrontEnd, c *restoreCandidate) {
+func (*campaignService) arriveLoaded(f *FrontEnd, c *restoreCandidate) {
 	second := c.town.second
 	if second == nil {
 		f.arriveInTownAs(arrivedByLoad)
@@ -361,7 +337,7 @@ func (sharedCampaignRules) arriveLoaded(f *FrontEnd, c *restoreCandidate) {
 
 // beforeAdvance refuses the end of a second-campaign mission the bank cannot
 // finish; a session with no bank refuses nothing.
-func (sharedCampaignRules) beforeAdvance(f *FrontEnd, n int, ms *Mission, action ui.NoticeAction) string {
+func (*campaignService) beforeAdvance(f *FrontEnd, n int, ms *Mission, action ui.NoticeAction) string {
 	town, live := f.Town, f.live
 	if town == nil || town.second == nil || live == nil || live.mission == nil {
 		return ""
@@ -473,7 +449,7 @@ func validateSessionRecord(s *currentSessionData) error {
 	if c.ownsGame(s.Game) != nil {
 		return fmt.Errorf("invalid current save game")
 	}
-	if (s.Second != nil) != c.continuations().bank {
+	if (s.Second != nil) != c.continuations.bank {
 		return fmt.Errorf("current save game and campaign disagree")
 	}
 	if s.Second != nil {

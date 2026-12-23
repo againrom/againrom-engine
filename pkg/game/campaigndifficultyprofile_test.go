@@ -10,9 +10,9 @@ func TestTownSaveDifficultyIsTheRecordProfileValue(t *testing.T) {
 	town := Snapshot{Difficulty: mapload.DifficultyHard}
 	for _, tc := range []struct {
 		name  string
-		rules campaignService
+		rules *campaignService
 		want  bool
-	}{{"first", firstCampaignRules{}, false}, {"second", secondCampaignRules{}, true}} {
+	}{{"first", firstCampaignRules, false}, {"second", secondCampaignRules, true}} {
 		if got := tc.rules.recordProfile().townDifficulty; got != tc.want {
 			t.Fatalf("%s profile townDifficulty = %v, want %v", tc.name, got, tc.want)
 		}

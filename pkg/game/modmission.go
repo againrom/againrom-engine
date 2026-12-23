@@ -472,7 +472,7 @@ func heldCampaign(a *Archives, c Campaign) Campaign {
 
 // bankMissions is the last mission rules' scenario bank keeps a win for, 0
 // for a campaign without one.
-func bankMissions(rules campaignService) (last int) {
+func bankMissions(rules *campaignService) (last int) {
 	if holds := rules.recordProfile().heldMapsWhile; holds != nil {
 		for holds(last + 1) {
 			last++

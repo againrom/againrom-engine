@@ -129,7 +129,7 @@ func TestCityMissionReturnRetainsCountedRootsAndSharedChildren(t *testing.T) {
 	// The city snapshot's own clone boundary retains these exact edges.
 	town := &Town{cityObjects: graph}
 	var snapshot Snapshot
-	snapshotTown(town, &snapshot, firstCampaignRules{})
+	snapshotTown(town, &snapshot, firstCampaignRules)
 	if !reflect.DeepEqual(snapshot.CityObjects, graph) {
 		t.Fatal("city snapshot lost return topology")
 	}

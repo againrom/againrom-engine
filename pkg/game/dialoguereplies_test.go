@@ -73,8 +73,8 @@ func TestInteractiveDialogueShowsItsOfferedReplies(t *testing.T) {
 	if text, kind, _ := v.NoticeState(); kind != ui.NoticeDialogue || !strings.HasPrefix(text, "Strangers!") {
 		t.Fatalf("the first node shows %q", text)
 	}
-	if v.NoticeReplyCount() != 4 || len(mw.mission.replies) != 4 {
-		t.Fatalf("rows %d, replies %d, want 4", v.NoticeReplyCount(), len(mw.mission.replies))
+	if v.NoticeReplyCount() != 4 || len(mw.mission.dialogue.rows) != 4 {
+		t.Fatalf("rows %d, replies %d, want 4", v.NoticeReplyCount(), len(mw.mission.dialogue.rows))
 	}
 	mw.advanceNotice(ui.NoticeAdvance)
 	if v.NoticeReplyCount() != 4 || len(mw.pending) != 0 {
@@ -219,8 +219,8 @@ func TestOnceReplyStaysUsedAfterSaveAndColdLoad(t *testing.T) {
 	f := front()
 	w := openExtendedMission(t, f, 40)
 	mw := f.live
-	if mw.mission.dialogue == nil || len(mw.mission.replies) != 2 {
-		t.Fatalf("the interactive dialogue did not open with two replies: %+v", mw.mission.replies)
+	if mw.mission.dialogue == nil || len(mw.mission.dialogue.rows) != 2 {
+		t.Fatalf("the interactive dialogue did not open with two replies: %+v", mw.mission.dialogue.rows)
 	}
 	mw.advanceNotice(ui.NoticeReply1)
 	missionSteps(mw, 1)
@@ -249,8 +249,8 @@ func TestOnceReplyStaysUsedAfterSaveAndColdLoad(t *testing.T) {
 	if got := cold.live.world.ScriptRegister(140); got != 1 {
 		t.Fatalf("the once mark after LOAD is %d, want 1", got)
 	}
-	if !cold.live.openInteractive(0) || len(cold.live.mission.replies) != 1 || cold.live.mission.replies[0].text != "Walk away." {
-		t.Errorf("the used reply is offered again after LOAD: %+v", cold.live.mission.replies)
+	if !cold.live.openInteractive(0) || len(cold.live.mission.dialogue.rows) != 1 || cold.live.mission.dialogue.rows[0].text != "Walk away." {
+		t.Errorf("the used reply is offered again after LOAD: %+v", cold.live.mission.dialogue.rows)
 	}
 }
 
@@ -270,8 +270,8 @@ ru = "Нет."
 	if text, _, _ := v.NoticeState(); text != EncodeModText("Привет.", 0) {
 		t.Errorf("the node shows %q, want the other language's text", text)
 	}
-	if len(mw.mission.replies) != 2 || mw.mission.replies[0].text != EncodeModText("Да.", 0) || mw.mission.replies[1].text != "No." {
-		t.Errorf("replies %+v", mw.mission.replies)
+	if len(mw.mission.dialogue.rows) != 2 || mw.mission.dialogue.rows[0].text != EncodeModText("Да.", 0) || mw.mission.dialogue.rows[1].text != "No." {
+		t.Errorf("replies %+v", mw.mission.dialogue.rows)
 	}
 }
 
@@ -334,12 +334,12 @@ ru = "Это видит каждый."
 		if mw.mission.dialogue == nil {
 			t.Fatalf("%s: the dialogue did not open", c.name)
 		}
-		if len(mw.mission.replies) != c.replies {
-			t.Fatalf("%s sees %d replies, want %d: %+v", c.name, len(mw.mission.replies), c.replies, mw.mission.replies)
+		if len(mw.mission.dialogue.rows) != c.replies {
+			t.Fatalf("%s sees %d replies, want %d: %+v", c.name, len(mw.mission.dialogue.rows), c.replies, mw.mission.dialogue.rows)
 		}
 		if c.name == "female mage" {
 			selector := LanguageSelector(f.Archives.Containers)
-			if got, expected := mw.mission.replies[0].text, EncodeModText(want, selector); got != expected {
+			if got, expected := mw.mission.dialogue.rows[0].text, EncodeModText(want, selector); got != expected {
 				t.Fatalf("on the %s install the reply shows %q, want %q", lang, got, expected)
 			}
 		}

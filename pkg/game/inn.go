@@ -756,7 +756,7 @@ type innTalkRequest struct {
 	giver  int
 	// route leads through a talk whose pages offer replies, nil for any
 	// other; standIn speaks for a record of the install's text.
-	route   *townTalkRoute
+	route   *talkWalk
 	standIn speakerStandIn
 }
 
@@ -802,7 +802,7 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 	// A talk one of whose replies takes the mission gives it, and the talk's
 	// companion, at that reply.
 	req = t.bindTalkRow(req)
-	waits := req.route != nil && req.route.takes
+	waits := req.route.takes()
 	if !waits {
 		t.joinAtOpen(p, req)
 	}
@@ -868,7 +868,7 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 	t.route, t.standIn = req.route, req.standIn
 	read := t.openTalk(t, payload, wasOpen)
 	if t.route != nil {
-		t.route.give = t.takeAtReply(p, req)
+		t.giveAtReply(t.route, t.takeAtReply(p, req))
 		t.route.show(1)
 	}
 	t.dialogue.voices, t.dialogue.giver = req.voices, req.giver
@@ -909,7 +909,7 @@ func platoonTalkObject(typ int, party []mapload.PartyMember) tavernTalkObject {
 // the reply sets.
 func (t *townScreen) takeAtReply(p innProfile, req innTalkRequest) func() {
 	switch {
-	case req.route == nil || !req.route.takes:
+	case !req.route.takes():
 		return nil
 	case p.applyTalk && req.word != nil:
 		word := *req.word

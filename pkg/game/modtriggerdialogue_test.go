@@ -104,7 +104,7 @@ func TestMissingDialogueAndTextOpenANotFoundWindow(t *testing.T) {
 			if !open || !strings.Contains(body, c.want) {
 				t.Fatalf("window %q open=%v, want %q", body, open, c.want)
 			}
-			if mw.mission.dialogue == nil || mw.mission.dialogue.file.Nodes[0].Speaker != int(mw.mission.files().heroSpeaker) {
+			if mw.mission.dialogue == nil || mw.mission.dialogue.nodes[0].Speaker != int(mw.mission.files().heroSpeaker) {
 				t.Fatal("the window is not the main hero's")
 			}
 			mw.advanceNotice()

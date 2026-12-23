@@ -109,7 +109,7 @@ func TestFirstGameSaveRefusalsAndCaptureUnchanged(t *testing.T) {
 	c := Campaign{Main: []int{30}, Last: map[int]bool{30: true}}
 	f := &FrontEnd{InstallResources: InstallResources{Campaign: resolved(c, nil)}, CampaignSession: CampaignSession{Town: NewTown(c)}}
 	rules := campaignOf(base.GameROM1)
-	table := rules.refusals()
+	table := rules.refusals
 	if table != firstRefusals {
 		t.Fatal("first game reads another refusal table")
 	}

@@ -77,7 +77,7 @@ func (t *refusalTable) refuse(c refusalCondition) error { return t[c] }
 // holds reports whether the table has a row for condition c. A table that
 // holds refusedHere admits a save only at a point the session's
 // second-campaign state states; a first-game session holds no such state
-// (sharedCampaignRules), so the rules' second-campaign tests are idle there.
+// (campaignService), so the rules' second-campaign tests are idle there.
 func (t *refusalTable) holds(c refusalCondition) bool { return t[c] != (saveRefusal{}) }
 
 // townSavePoint refuses a save taken off the map: a town that holds an open
@@ -221,7 +221,7 @@ func (f *FrontEnd) admitSave(s Snapshot) error {
 	if f.campaign().ownsGame(s.game) != nil {
 		return errors.New("captured save game differs from installed game")
 	}
-	rules := campaignOf(s.game).refusals()
+	rules := campaignOf(s.game).refusals
 	if err := rules.exportable(s); err != nil {
 		return err
 	}

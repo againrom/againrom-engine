@@ -98,11 +98,10 @@ func CheckWinRoute(files map[string]string) []Violation {
 					finishWin = append(finishWin, at(n.Pos()))
 				}
 			case *ast.TypeSpec:
-				it, ok := n.Type.(*ast.InterfaceType)
-				if !ok || n.Name.Name != "campaignService" {
+				if n.Name.Name != "campaignService" {
 					return true
 				}
-				for _, m := range it.Methods.List {
+				for _, m := range typeMembers(n.Type) {
 					for _, id := range m.Names {
 						if winRouteServiceSteps[id.Name] {
 							vs = append(vs, Violation{From: at(id.Pos()),
@@ -153,4 +152,16 @@ func winSuccessorConsumer(file, function string) bool {
 		file == "pkg/game/campaigngraph.go" && function == "follow" ||
 		file == "pkg/game/mapeditormodfields.go" && function == "modFields" ||
 		file == "pkg/game/mapedittestplay.go" && (function == "testPlayGuest" || function == "testPlayFirstLink")
+}
+
+// typeMembers are the methods of an interface type or the fields of a struct
+// type.
+func typeMembers(t ast.Expr) []*ast.Field {
+	switch t := t.(type) {
+	case *ast.InterfaceType:
+		return t.Methods.List
+	case *ast.StructType:
+		return t.Fields.List
+	}
+	return nil
 }

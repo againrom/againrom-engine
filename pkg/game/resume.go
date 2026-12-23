@@ -74,16 +74,16 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 		t.settleSecondTable()
 	}
 	if t := f.townUI; t != nil && t.worldMap != nil && t.worldMap.returnMission != 0 {
-		return Snapshot{}, "", f.campaign().refusals().refuse(refusedWorldMapReturn)
+		return Snapshot{}, "", f.campaign().refusals.refuse(refusedWorldMapReturn)
 	}
 	if t := f.townUI; t != nil && t.worldMap != nil && f.missionIdentity(t.worldMap.passageTo()).guest {
 		// The guest link the passage leads into was begun at the win; a town
 		// SAV cannot hold it.
-		return Snapshot{}, "", f.campaign().refusals().refuse(refusedPassage)
+		return Snapshot{}, "", f.campaign().refusals.refuse(refusedPassage)
 	}
 	if t := f.townUI; t != nil && t.opening != nil {
 		// The opening passage holds the prepared first mission: no SAV yet.
-		return Snapshot{}, "", f.campaign().refusals().refuse(refusedPassage)
+		return Snapshot{}, "", f.campaign().refusals.refuse(refusedPassage)
 	}
 	var s Snapshot
 	edition := f.Base().Profile.Edition()
@@ -120,7 +120,7 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 	// A save taken off the map screen is a town save: f.live is never
 	// cleared, so the screen the menu was opened over decides.
 	if !onMap || f.live == nil {
-		if err := f.campaign().refusals().townSavePoint(f); err != nil {
+		if err := f.campaign().refusals.townSavePoint(f); err != nil {
 			return Snapshot{}, "", err
 		}
 		s.shop = f.captureShop()
@@ -128,7 +128,7 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 		return s, fmt.Sprintf("town - gold %d", s.Gold), nil
 	}
 	if f.liveMission == 0 {
-		return Snapshot{}, "", f.campaign().refusals().refuse(refusedListMap)
+		return Snapshot{}, "", f.campaign().refusals.refuse(refusedListMap)
 	}
 	b, err := worldBytes(f.live.world)
 	if err != nil {
@@ -272,7 +272,7 @@ func (f *FrontEnd) installCandidate(c *restoreCandidate) {
 	if c.randomSession != nil {
 		f.beginRandomSession(*c.randomSession)
 	}
-	keeps := !c.newGame && !c.townOnly && f.campaign().loadKeepsProgramOptions()
+	keeps := !c.newGame && !c.townOnly && f.campaign().loadKeepsProgramOptions
 	var held programOptions
 	if keeps {
 		held = f.programOptions()
@@ -313,7 +313,8 @@ func (f *FrontEnd) installCandidate(c *restoreCandidate) {
 // game's state, then replays the candidate's own record of which world-map
 // missions were selected.
 func (f *FrontEnd) resetTownSurface(c *restoreCandidate) {
-	if f.campaign().keepsTownSurface(c) {
+	// The destinations campaign keeps the screen as it is.
+	if c.town.holdsDestinations() {
 		return
 	}
 	// A loaded game inherits no town screen state of the previous one.

@@ -166,7 +166,7 @@ func TestSecondSaveRefusalNamesTheReason(t *testing.T) {
 
 	g, _, gscreen, gdir := secondBagFront(t, nil)
 	g.Words.Engine = ru
-	destinationTownCampaign{gscreen}.leave()
+	gscreen.leaveTown()
 	g.Town.second.current = partyPlace{}
 	gseams := g.SaveDialogSeams(SaveStore{Dir: gdir}, OriginalStore{})
 	if _, err := gseams.Prepare(ui.SaveRequest{Admission: true}); err == nil || err.Error() != ru.Text("save.refused.world_map") {

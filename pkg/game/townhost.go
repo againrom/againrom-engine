@@ -148,7 +148,7 @@ func (t *townScreen) TownMusic() (ui.MusicScene, bool) {
 		return ui.MusicTown, false
 	}
 	d := t.townDescription()
-	state := townMusicState{room: t.displayRoom(), present: t.campaignTown().present()}
+	state := townMusicState{room: t.displayRoom(), present: t.inTown()}
 	if d != nil && t.defaults != nil {
 		if r := d.Room(state.room); r == nil || r.MusicRule == nil {
 			if fallback := t.defaults.Room(state.room); fallback != nil && fallback.MusicRule != nil {
@@ -205,13 +205,16 @@ func (t *townScreen) Rows() []ui.TownRow {
 	return t.squareRows()
 }
 
-// townHints is the text a square hint row shows beside its count, by the
-// count the hotspot names.
-var townHints = map[string]string{
-	"tavern-offers": "%d with something to say",
-	"shop-offers":   "%d on the shelf",
-	"school-offers": "%d on the board",
-	"missions":      "%d mission(s) available",
+// townHints are the text a square hint row shows and its count, by the count
+// the hotspot names.
+var townHints = map[string]struct {
+	form  string
+	count func(*Town) int
+}{
+	"tavern-offers": {"%d with something to say", func(t *Town) int { return countOffering(t.Offers(TownTavern)) }},
+	"shop-offers":   {"%d on the shelf", func(t *Town) int { return len(t.Offers(TownShop)) }},
+	"school-offers": {"%d on the board", func(t *Town) int { return len(t.Offers(TownSchool)) }},
+	"missions":      {"%d mission(s) available", func(t *Town) int { return len(t.Available()) }},
 }
 
 func (t *townScreen) squareRows() []ui.TownRow {
@@ -231,8 +234,8 @@ func (t *townScreen) squareRows() []ui.TownRow {
 		}
 		if t.hostRules().Rows == town.RowsChapterHints {
 			hint := ""
-			if form, ok := townHints[h.Hint]; ok {
-				hint = fmt.Sprintf(form, t.campaignTown().offerCount(h.Hint))
+			if row, ok := townHints[h.Hint]; ok {
+				hint = fmt.Sprintf(row.form, row.count(t.sess.Town))
 			}
 			label = fmt.Sprintf("%-8s  %s", label, hint)
 		}
@@ -290,7 +293,7 @@ func (t *townScreen) chooseFallback(i int) ui.TownAction {
 		return ui.TownAction{}
 	}
 	if i == len(rows)-1 {
-		t.campaignTown().leave()
+		t.leaveTown()
 		return ui.TownAction{}
 	}
 	if t.roomName() != "inn" {
@@ -350,7 +353,7 @@ func (t *townScreen) Back() bool {
 
 func (t *townScreen) Header() string {
 	if t.hostRules().Header == town.HeaderLocation {
-		if t.campaignTown().present() {
+		if t.inTown() {
 			switch t.roomName() {
 			case "inn":
 				return t.hostRules().HeaderPrefix + ": tavern"
@@ -361,7 +364,7 @@ func (t *townScreen) Header() string {
 		}
 		return t.hostRules().HeaderPrefix + ": destinations"
 	}
-	ch := t.campaignTown().chapter()
+	ch := t.sess.Town.Chapter()
 	where := "the town square"
 	switch t.roomName() {
 	case "gates":
@@ -387,8 +390,10 @@ func (t *townScreen) Header() string {
 func (t *townScreen) Footer() []string {
 	if t.hostRules().Footer == town.FooterServices {
 		var out []string
-		for _, id := range t.campaignTown().unavailableTowns() {
-			out = append(out, fmt.Sprintf("Town %d services are unavailable.", id))
+		for s, id := t.state(), 2; s != nil && id <= 3; id++ {
+			if p := secondTown(id); s.current == p || s.has(p) {
+				out = append(out, fmt.Sprintf("Town %d services are unavailable.", id))
+			}
 		}
 		return out
 	}

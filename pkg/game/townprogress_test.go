@@ -27,7 +27,7 @@ func requireClosedTown(t *testing.T, town *Town, main int) {
 			town.Open(), town.Chapter(), town.ChapterData().Mission, main, main)
 	}
 	var before Snapshot
-	snapshotTown(town, &before, firstCampaignRules{})
+	snapshotTown(town, &before, firstCampaignRules)
 	for _, building := range []TownBuilding{TownTavern, TownShop, TownSchool} {
 		if offers := town.Offers(building); len(offers) != 0 {
 			t.Fatalf("closed building %d offers %+v", building, offers)
@@ -37,7 +37,7 @@ func requireClosedTown(t *testing.T, town *Town, main int) {
 		}
 	}
 	var after Snapshot
-	snapshotTown(town, &after, firstCampaignRules{})
+	snapshotTown(town, &after, firstCampaignRules)
 	if !reflect.DeepEqual(before, after) {
 		t.Fatal("closed offer queries changed campaign state")
 	}
@@ -150,7 +150,7 @@ func TestTownLegacyMainAndOrdinaryPreTownProjectionAgree(t *testing.T) {
 		town := testRestoreTown(c, legacy)
 		requireClosedTown(t, town, mission)
 		var current Snapshot
-		snapshotTown(town, &current, firstCampaignRules{})
+		snapshotTown(town, &current, firstCampaignRules)
 		current.Mission = mission
 		if chapter, err := f.generatedCampaignChapter(current); current.MainMission != mission || err != nil || chapter != mission {
 			t.Fatalf("mission %d capture lost current main", mission)

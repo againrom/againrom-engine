@@ -309,7 +309,7 @@ type SnapshotResidue struct {
 // and stay that way: a save is not a reason to open the town's state to
 // every caller. rules is the campaign whose profile the carried campaign
 // record and the offer labels follow.
-func snapshotTown(t *Town, s *Snapshot, rules campaignService) {
+func snapshotTown(t *Town, s *Snapshot, rules *campaignService) {
 	if t == nil {
 		return
 	}

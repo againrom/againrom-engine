@@ -22,10 +22,10 @@ func campaignDifficulty(value int64) (mapload.Difficulty, error) {
 
 // writeDifficulty writes d to the head and, where the campaign keeps it, d
 // minus one to the campaign record word (SAV-1270).
-func writeDifficulty(doc *sav.DocumentData, rules campaignService, d mapload.Difficulty) {
+func writeDifficulty(doc *sav.DocumentData, rules *campaignService, d mapload.Difficulty) {
 	doc.Head.Difficulty = uint32(d)
-	if word, ok := rules.difficultyRecord(d); ok {
-		doc.Campaign.Scalars[1] = word
+	if rules.recordsDifficulty {
+		doc.Campaign.Scalars[1] = uint32(d) - 1
 	}
 }
 

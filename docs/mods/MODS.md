@@ -3070,7 +3070,9 @@ folder and makes it the line's voice. The Dialog window edits the line's text
 in every language (`en` and `ru`), beside the editor's own text.
 
 A node's `id` is a whole number from 1, not a name, and `next` names that
-number; 0 or no `next` ends the dialogue. A whole small dialogue file:
+number; 0 or no `next` ends the dialogue. Pages without replies that lead back
+to a page shown since the last reply end it too, on a map as in a town. A
+whole small dialogue file:
 
 ```toml
 [[node]]

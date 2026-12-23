@@ -153,8 +153,8 @@ func TestGlobalsSecondGameTriggersAndReplyReadSetAndAdd(t *testing.T) {
 		t.Fatalf("after the setup %v, want %v", got, secondMillSetup)
 	}
 	mw := f.live
-	if mw.mission.dialogue == nil || len(mw.mission.replies) != 2 {
-		t.Fatalf("the mill dialogue did not open with two replies: %+v", mw.mission.replies)
+	if mw.mission.dialogue == nil || len(mw.mission.dialogue.rows) != 2 {
+		t.Fatalf("the mill dialogue did not open with two replies: %+v", mw.mission.dialogue.rows)
 	}
 	mw.view.SetFont(missionFont())
 	if n := mw.view.NoticeReplyCount(); n != 2 {

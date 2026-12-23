@@ -134,7 +134,7 @@ type townTalkSeat struct {
 	talkDiagnostic string
 	// route leads through the open talk's replies, nil for pages shown one
 	// after another; standIn speaks for a record of the install's text.
-	route   *townTalkRoute
+	route   *talkWalk
 	standIn speakerStandIn
 }
 
@@ -177,9 +177,7 @@ func (s *townTalkSeat) view() ui.TownTalkView {
 		text = strings.TrimSpace(text)
 	}
 	page := ui.TownTalkPage{Text: text, Face: s.dialogue.face, FaceWindow: s.dialogue.faceWindow, Portrait: s.dialogue.hasPortrait}
-	if s.route != nil && s.route.choice {
-		page.Replies, page.RepliesOff = replyWords(s.route.rows)
-	}
+	page.Replies, page.RepliesOff = s.route.words()
 	return ui.TownTalkView{Profile: p.window, Open: true, Page: page, Art: s.talkHost.talkArt()}
 }
 
@@ -222,7 +220,7 @@ func (s *townTalkSeat) showTalkPart() bool {
 // ChooseTownReply is the player's pick of reply k (from 1) of the open page;
 // a greyed reply is not choosable.
 func (s *townTalkSeat) ChooseTownReply(k int) ui.TownAction {
-	if s.talkHost == nil || s.route == nil || !s.route.choice || k < 1 || k > len(s.route.rows) || s.route.rows[k-1].disabled {
+	if s.talkHost == nil || !s.route.offers(k) {
 		return ui.TownAction{}
 	}
 	c := s.talkHost.campaignTalk()

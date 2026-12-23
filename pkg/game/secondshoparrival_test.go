@@ -31,7 +31,7 @@ func sameStockStream(t *testing.T, f, control *FrontEnd) {
 
 func leaveSecondTown(t *testing.T, s *townScreen) {
 	t.Helper()
-	destinationTownCampaign{s}.leave()
+	s.leaveTown()
 	if c := s.state(); c.current != (partyPlace{}) || c.mapOpen == nil {
 		t.Fatal("the party did not leave for the map", c.current)
 	}

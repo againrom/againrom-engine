@@ -131,12 +131,10 @@ func CheckMissionMessages(files map[string]string) []Violation {
 					}
 				}
 				if n.Name.Name == "campaignService" {
-					if it, ok := n.Type.(*ast.InterfaceType); ok {
-						for _, field := range it.Methods.List {
-							for _, id := range field.Names {
-								if id.Name == "scriptMessages" || id.Name == "settleNotices" || id.Name == "acknowledgeNotice" {
-									report(id, "campaignService mission delivery hook: "+id.Name)
-								}
+					for _, field := range typeMembers(n.Type) {
+						for _, id := range field.Names {
+							if id.Name == "scriptMessages" || id.Name == "settleNotices" || id.Name == "acknowledgeNotice" {
+								report(id, "campaignService mission delivery hook: "+id.Name)
 							}
 						}
 					}

@@ -358,7 +358,7 @@ func TestAbandonKeepsTheDepartureCompanion(t *testing.T) {
 	c.bank[773] = 23
 	f.CampaignSession.leftLocation(f.townInstall(), true)
 	c.current = secondTown(2)
-	destinationTownCampaign{screen}.leave()
+	screen.leaveTown()
 	if len(f.Carried) != 2 || f.Carried[1].CompanionNPC != 23 {
 		t.Fatal("departure did not add its companion")
 	}

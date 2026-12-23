@@ -239,7 +239,7 @@ type carrierLoad struct {
 // started mission.
 type carrierSeat struct {
 	r     missionRequest
-	rules campaignService
+	rules *campaignService
 	// table is the definition table of entrySeat, whose mod context names
 	// the mod that plays the mission.
 	table *mapload.Table

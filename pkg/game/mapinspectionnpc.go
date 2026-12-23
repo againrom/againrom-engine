@@ -485,5 +485,5 @@ func (x *MapInspector) eventTags() eventTags {
 	if x == nil || x.archives == nil {
 		return firstEventTags
 	}
-	return campaignOf(x.archives.Game()).eventTags()
+	return campaignOf(x.archives.Game()).eventTags
 }

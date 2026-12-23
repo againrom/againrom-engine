@@ -58,6 +58,8 @@ var ProfileAllowed = map[string]string{
 	"pkg/game/campaignfirst.go":                         "the first game's campaign service refuses a second-campaign record and another game's save",
 	"pkg/game/campaignsecond.go":                        "the second game's campaign service guards its own state and refuses another game's save",
 	"pkg/game/campaignservice.go#campaignOf":            "the one picker of the campaign service",
+	"pkg/game/campaignservice.go#ownsGame":              "the one refusal of a save of a game other than the campaign row's",
+	"pkg/game/campaignservice.go#statesCampaign":        "the one test whether a session record states the second campaign",
 	"pkg/game/campaignservice.go#carryHall":             "the shared campaign rules guard the second campaign state both games answer through",
 	"pkg/game/campaignservice.go#place":                 "the shared campaign rules guard the second campaign state both games answer through",
 	"pkg/game/campaignservice.go#hires":                 "the shared campaign rules guard the second campaign state both games answer through",

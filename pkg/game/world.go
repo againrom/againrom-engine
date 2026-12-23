@@ -826,7 +826,7 @@ func (m *missionNotices) speakerFace(speaker int) (*image.RGBA, image.Rectangle)
 func (m *missionNotices) dialogueOf(r dialogueRead, n int) ui.Dialogue {
 	speaker, named := EventPartSpeaker(m.payload, n, m.dialogueAudience)
 	d := ui.Dialogue{Text: r.text, Portrait: m.portrait, Speaks: named}
-	m.replies = nil
+	m.dialogue = nil
 	if named {
 		d.Face, d.FaceWindow = m.speakerFace(speaker)
 	}
@@ -877,10 +877,8 @@ type missionNotices struct {
 	// what the same person was refused a moment earlier.
 	audience         EventAudience
 	dialogueAudience EventAudience
-	// replies are the open interactive page's replies as shown, and nil when
-	// it offers none; dialogue is that page's file and place.
-	replies  []dialogueReply
-	dialogue *interactiveDialogue
+	// dialogue is the walk of the open interactive dialogue, nil for none.
+	dialogue *talkWalk
 
 	// open is whether a notice is up, kind which surface it is, payload the
 	// event text a dialogue notice is paging through and part which part of it
@@ -1039,7 +1037,9 @@ func missionOutcomeText(v *ui.Viewer, o sim.Outcome) string {
 // give one mission two behaviours depending on when it was called.
 func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Viewer,
 	src entrySource, faces FaceSource, npcFaces map[int32]data.NPCFace) *mapWorld {
-	tableCampaign(t).openMission(v)
+	if tableCampaign(t).departureMovie {
+		v.SetCompletionCutscene("")
+	}
 	normalizeMissionShieldLoadouts(ms, t)
 	// NO SCHEDULE. A mission's units are moved by its script and by the AI, and
 	// by nothing else. The owner saw it and asked for it out; the generator now
@@ -2124,20 +2124,11 @@ func (mw *mapWorld) advanceNotice(actions ...ui.NoticeAction) (ui.NoticeDest, st
 	}
 	// A page that offers replies pages only by a reply; every other action is
 	// refused while they stand.
-	if len(m.replies) > 1 {
-		for k, a := range replyActions {
-			if action == a {
-				mw.chooseReply(k + 1)
-			}
-		}
-		return ui.NoticeStay, "", nil
-	}
-	if m.dialogue != nil {
-		if len(m.replies) == 1 {
-			mw.chooseReply(1)
-		} else {
-			mw.raiseMissionTip()
-			mw.settleNotices(messageAcknowledge)
+	if w := m.dialogue; w != nil {
+		if k := slices.Index(replyActions[:], action) + 1; !w.choice {
+			mw.followReply(1)
+		} else if w.offers(k) {
+			mw.followReply(k)
 		}
 		return ui.NoticeStay, "", nil
 	}
@@ -2162,7 +2153,6 @@ func (mw *mapWorld) showPart() bool {
 		if m.part > len(m.pages) {
 			return false
 		}
-		m.replies = nil
 		mw.view.PageDialogue(ui.Dialogue{Text: m.pages[m.part-1]})
 		return true
 	}
@@ -2214,7 +2204,7 @@ func (mw *mapWorld) closeNotice() {
 	m := mw.mission
 	m.open, m.payload, m.part, m.portrait, m.tips = false, nil, 0, false, 0
 	m.pages = nil
-	m.replies, m.dialogue = nil, nil
+	m.dialogue = nil
 	m.dialogueAudience = EventAudience{}
 	mw.view.ClearNotice()
 }

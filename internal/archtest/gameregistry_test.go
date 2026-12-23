@@ -17,10 +17,7 @@ var gameRegistryNames = map[string]bool{"GameROM1": true, "GameROM2": true, "ROM
 
 // gameRegistryAllowed are the sites, file#function, that still compare a game
 // constant, each with its reason.
-var gameRegistryAllowed = map[string]string{
-	"pkg/game/campaignfirst.go#ownsGame":  "the first campaign service refuses another game's save",
-	"pkg/game/campaignsecond.go#ownsGame": "the second campaign service refuses another game's save",
-}
+var gameRegistryAllowed = map[string]string{}
 
 // gameRegistryComparisons reports, file#function, each ==, != or case naming
 // a game constant or an unrecognised build's id, and each SameGame call

@@ -86,7 +86,7 @@ func projectCurrentSession(doc *sav.DocumentData, s Snapshot) error {
 	}
 	// A first-game play whose engine rows all sit in the original four cells
 	// keeps the original layout: rows numbered from the first cell.
-	layout := campaignOf(s.game).shortcutLayout()
+	layout := campaignOf(s.game).shortcutLayout
 	original := layout.HasCells()
 	for slot, bound := range s.QuickSpells {
 		cell, hasCell := layout.SlotCell(slot)
@@ -171,7 +171,7 @@ func validateCurrentSession(s *currentSessionData) error {
 			if err != nil || row.Item != "" || row.Slot < 4 && cell != -1 {
 				return fmt.Errorf("invalid current custom quick-spell binding")
 			}
-		} else if _, hasCell := campaignOf(s.Game).shortcutLayout().SlotCell(int(row.Slot)); hasCell {
+		} else if _, hasCell := campaignOf(s.Game).shortcutLayout.SlotCell(int(row.Slot)); hasCell {
 			cell, err := shortcutOriginalCell(bound)
 			if err != nil || cell != -1 {
 				return fmt.Errorf("invalid current ordinary shortcut residue")
@@ -259,7 +259,7 @@ func fameFromCurrentTown(t *Town, s *currentSessionData) SnapshotFame {
 			fame.Result = &FameResult{string(r.Name), r.Score, r.Recorded}
 		}
 	}
-	if sessionCampaign(s).statesCampaign(s) {
+	if s.statesCampaign() {
 		// The tail states the Hall words: every campaign end writes a row (DIV-4752).
 		hall := s.Second.Kept.hall()
 		fame.Known, fame.Time, fame.Events = true, hall[0], hall[1]
@@ -296,7 +296,7 @@ func currentQuickSpells(sf *sav.File, ordinary ui.ShortcutSlots, session *curren
 				return ui.ShortcutSlots{}, err
 			}
 		}
-		layout := play.shortcutLayout()
+		layout := play.shortcutLayout
 		for _, row := range session.QuickSpells {
 			slot := int(row.Slot)
 			if session.ShortcutLayout == 0 && layout.HasCells() {

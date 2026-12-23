@@ -27,10 +27,8 @@ func TestDialogueNodeWithNoSpeakerHasNoPortrait(t *testing.T) {
 		t.Fatal(err)
 	}
 	mw := &mapWorld{mission: &missionNotices{portrait: true}}
-	mw.mission.dialogue = &interactiveDialogue{file: file, node: 1, done: map[[2]int]bool{}}
-	first := mw.nodePage()
-	mw.mission.dialogue.node = 2
-	second := mw.nodePage()
+	mw.mission.dialogue = mw.mapWalk(file.Nodes)
+	first, second := mw.nodePage(1), mw.nodePage(2)
 	if first.Portrait || first.Speaks {
 		t.Fatalf("the node with no speaker has portrait=%v speaks=%v", first.Portrait, first.Speaks)
 	}

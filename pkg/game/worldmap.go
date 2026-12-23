@@ -651,8 +651,11 @@ func (t *townScreen) arriveInTown(m ui.WorldMapMission) ui.TownAction {
 	if t.sess.Town.progress != nil {
 		t.sess.Town.progress.firstMapPoint = true
 	}
-	if t.townDescription() != before {
-		t.square, t.pages = nil, nil
+	if t.townDescription() != before && t.composed != nil {
+		for _, s := range t.composed.scenes {
+			s.SetActive(false, false)
+		}
+		clear(t.composed.scenes)
 	}
 	t.atSquare()
 	return ui.TownAction{}

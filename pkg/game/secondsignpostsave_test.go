@@ -147,7 +147,7 @@ func TestSecondMissionStartWritesEachSignpostAsAPointerWithItsSlot(t *testing.T)
 		dir := t.TempDir()
 		f.Options = OptionsStore{Path: filepath.Join(t.TempDir(), "options.txt")}
 		f.ConfigureSaveSeams(app, SaveStore{Dir: dir}, OriginalStore{}, func() time.Time { return time.Unix(100, 0) })
-		destinationTownCampaign{screen}.leave()
+		screen.leaveTown()
 		if err := app.OpenMission(f.MissionOpener(tc.mission)); err != nil || f.live == nil {
 			t.Fatalf("mission %d: %v %s", tc.mission, err, app.HeadlessMessage())
 		}

@@ -139,7 +139,7 @@ func TestSecondFameSaveWritesTheCurrentWords(t *testing.T) {
 		town := NewTown(Campaign{})
 		town.second = c
 		s := Snapshot{Fame: fame}
-		snapshotTown(town, &s, secondCampaignRules{})
+		snapshotTown(town, &s, secondCampaignRules)
 		return s
 	}
 	loaded := newSecondCampaign()

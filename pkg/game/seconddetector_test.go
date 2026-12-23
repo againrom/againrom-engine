@@ -30,7 +30,7 @@ func detectorDistance(a, b sim.Entity) int32 {
 func secondDetectorFront(t *testing.T, c secondMissionContent) (*FrontEnd, []byte) {
 	t.Helper()
 	f, app, screen, _ := secondBagFrontOf(t, secondBagSample(), c)
-	destinationTownCampaign{screen}.leave()
+	screen.leaveTown()
 	bank := &f.Town.second.bank
 	bank[secondHireSelection+3], bank[secondHireAvailability+3] = 1, 1
 	f.Carried = append(f.Carried[:1], mapload.PartyMember{ID: "hire:4", Name: "Catapult", Temporary: true,

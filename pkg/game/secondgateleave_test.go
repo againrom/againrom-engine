@@ -17,7 +17,7 @@ func TestSecondGateLeaveAddsNoDepartureCompanion(t *testing.T) {
 	f.Carried = []mapload.PartyMember{identityHero()}
 	c := f.Town.second
 	c.current, c.bank[773] = secondTown(2), 23
-	destinationTownCampaign{screen}.leave()
+	screen.leaveTown()
 	if got := carriedIdentities(f.Carried, f.Table); len(got) != 1 || got[0] != 21 {
 		t.Fatalf("a town's gate leave carries identities %v, want the hero alone", got)
 	}
@@ -28,7 +28,7 @@ func TestSecondGateLeaveAddsNoDepartureCompanion(t *testing.T) {
 	party := []mapload.PartyMember{{ID: "hero", StartingHero: true}, {ID: "npc:23", CompanionNPC: 23, PlayerCharacter: true}}
 	first := &townScreen{shopController: shopController{sess: &CampaignSession{Town: NewTown(Campaign{}),
 		Carried: mapload.CloneParty(party)}, in: &InstallResources{Table: identityTable()}}}
-	first.campaignTown().leave()
+	first.leaveTown()
 	if !reflect.DeepEqual(first.sess.Carried, party) {
 		t.Fatalf("the first game's gate leave changed the party to %+v", first.sess.Carried)
 	}

@@ -219,7 +219,7 @@ func TestReleaseSecondGameMissionBridgesSurviveSAVAndLoad(t *testing.T) {
 	f.Carried = MissionParty(f.StartWeapon.Value(), f.Bodies, f.Table)
 	screen := f.TownScreen().(*townScreen)
 	app.SetTown(screen)
-	destinationTownCampaign{screen}.leave()
+	screen.leaveTown()
 	if err := app.OpenMission(f.MissionOpener(42)); err != nil || f.live == nil {
 		t.Fatalf("mission 42: %v %s", err, app.HeadlessMessage())
 	}

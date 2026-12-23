@@ -136,13 +136,13 @@ func (c *currentSecondCampaign) recordCells(slots ui.ShortcutSlots, pack []sim.I
 // recordShortcuts and takeShortcuts carry the bindings through the campaign
 // tail's cells, where the campaign's save has them.
 func (f *FrontEnd) recordShortcuts(s *Snapshot, onMap bool) {
-	if codec := f.campaign().cellCodec(f.Table); codec != nil {
-		s.second.recordCells(s.QuickSpells, f.shortcutPack(onMap, f.Table), codec)
+	if f.campaign().shortcutCells {
+		s.second.recordCells(s.QuickSpells, f.shortcutPack(onMap, f.Table), cellCodecOf(f.Table))
 	}
 }
 
 func (f *FrontEnd) takeShortcuts(onMap bool) {
-	if f.campaign().cellCodec(f.Table) != nil {
+	if f.campaign().shortcutCells {
 		f.takeShortcutCells(onMap, f.Table)
 	}
 }
