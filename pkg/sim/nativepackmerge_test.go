@@ -79,13 +79,17 @@ func TestNativeItemsWithDistinctObjectKeysJoinThePack(t *testing.T) {
 		func(i *ItemInstance) { i.NativeRecord.Token.Reference++ },
 		func(i *ItemInstance) { i.NativeRecord.F48++ },
 		func(i *ItemInstance) { i.Price++ },
-		func(i *ItemInstance) { i.Effects = []ItemEffect{{Kind: 12, Operand: 1}} },
 	} {
 		other := b.Clone()
 		change(&other)
-		if CanMergeItemValues(a, other) {
-			t.Fatal("distinct retained values merge")
+		if !CanMergeItemValues(a, other) {
+			t.Fatal("plain items of one code stay apart")
 		}
+	}
+	enchanted := b.Clone()
+	enchanted.Effects = []ItemEffect{{Kind: 12, Operand: 1}}
+	if CanMergeItemValues(a, enchanted) {
+		t.Fatal("an enchanted item joined a plain one")
 	}
 	// The merge compares the code alone for kind, weight and equipment
 	// operands (DIV-747, DIV-754, DIV-762); a restored container keeps them

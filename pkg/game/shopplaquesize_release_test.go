@@ -82,16 +82,31 @@ func plaqueSizePopulation(t *testing.T, f *FrontEnd) []plaqueSizeStock {
 	for k := int32(1000); k <= 100000; k *= 10 {
 		edges(k, 2*k-2)
 	}
-	fixture := first[prices[0]]
+	used := map[data.ItemCode]bool{}
+	for _, it := range chosen {
+		used[it.code] = true
+	}
+	spare := func(price int32) data.ShopCandidate {
+		for _, c := range pool {
+			if first[c.Price].Code != c.Code && !used[c.Code] {
+				used[c.Code] = true
+				return c
+			}
+		}
+		t.Fatalf("no spare item code for the fixture price %d", price)
+		return data.ShopCandidate{}
+	}
 	for k := int32(10); k <= 1000000; k *= 10 {
 		for _, p := range []int32{k - 1, k, 2*k - 2, 2*k - 1} {
 			if _, ok := chosen[p]; ok {
 				continue
 			}
-			if _, ok := first[p]; ok {
+			if c, ok := first[p]; ok && !used[c.Code] {
 				real(p)
+				used[c.Code] = true
 				continue
 			}
+			fixture := spare(p)
 			chosen[p] = plaqueSizeStock{price: p, code: fixture.Code, kind: fixture.ItemKind}
 		}
 	}

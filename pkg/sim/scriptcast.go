@@ -163,6 +163,9 @@ func (w *World) resolveScriptCast(c scriptCast, obs *castObs) {
 		w.markSpellEffect(vi, rule.ID)
 	}
 	ev := ScriptCastEvent{Spell: rule.ID, FromX: int32(c.FromX), FromY: int32(c.FromY), ToX: x, ToY: y, Victims: victims}
+	if c.AtUnit && rule.Delivery == 2 && spellArmOf(rule.arm()).form == formFlight {
+		ev.AtUnit, ev.Target = true, c.Target
+	}
 	if c.Announced {
 		ev.Building, ev.Target, ev.Silent = true, c.Target, rule.Delivery != 2
 	}

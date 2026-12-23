@@ -101,10 +101,7 @@ type castBusyRow struct {
 	// order: the wind-up runs on without a restart.
 	repeatRunsOn bool
 	strike       castStrike
-	// recoveryRefuses refuses the request during a one-shot recovery, before
-	// anything is drawn.
-	recoveryRefuses bool
-	reaim           castReaim
+	reaim        castReaim
 }
 
 // castBusyRows is every issuer's busy policy. The scroll and the script use
@@ -115,8 +112,7 @@ var castBusyRows = [castIssuerCount]castBusyRow{
 	castScroll:   {gate: gateNone, owned: ownedQueues, strike: strikeQueues},
 	castScript:   {},
 	castCreature: {gate: gateFresh, manaWaits: true, owned: ownedReplaces, strike: strikeHolds, reaim: reaimSlot},
-	castEngage: {gate: gateFresh, manaWaits: true, owned: ownedReplaces, strike: strikeHolds,
-		recoveryRefuses: true, reaim: reaimVictim},
+	castEngage:   {gate: gateFresh, manaWaits: true, owned: ownedReplaces, strike: strikeHolds, reaim: reaimVictim},
 	castAuto:     {gate: gateFresh},
 	castRetained: {gate: gateRetained, strike: strikeHolds},
 }
@@ -201,12 +197,6 @@ func (w *World) castStrikeWaits(r castRequest, refusal string) bool {
 		return w.strikeHoldsCast(r.caster, refusal)
 	}
 	return false
-}
-
-// castRecoveryRefuses reports a request its row refuses during a one-shot
-// recovery.
-func (w *World) castRecoveryRefuses(r castRequest) bool {
-	return r.row().recoveryRefuses && w.orderStateAt(r.caster).recoveryWaiting()
 }
 
 // castRefusal is the admission verdict for r under its row's guard and mana

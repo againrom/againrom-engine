@@ -475,12 +475,9 @@ func TestSavedObjects1115NativeAndOriginalPredicatesRemainDistinct(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if policy == SavedMergeNativeRetention {
-				if retained != 20 || r.Items[1].Coverage.Unknown&SavedUnknownMergePolicy == 0 || r.Items[1].Value.Price != -28 {
-					t.Fatal("native price retention was hidden or lost")
-				}
-			} else if retained != 10 || r.Items[0].Value.Price != -27 || r.Items[0].Value.Count != 4 {
-				t.Fatal("literal merge did not preserve destination operands")
+			// Both policies join two potions of one code (ITEM-MERGE-129).
+			if retained != 10 || r.Items[0].Value.Price != -27 || r.Items[0].Value.Count != 4 {
+				t.Fatal("the merge did not preserve destination operands")
 			}
 		})
 	}

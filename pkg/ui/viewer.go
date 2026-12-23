@@ -1094,6 +1094,7 @@ type Viewer struct {
 	// the moment a gesture's release has been resolved, so a stale candidate
 	// from a spent press is never read by the next one.
 	dragCandKind uint8
+	weaponsHeld  func() bool
 	dragCandIdx  int
 	dragActive   bool
 	dragWhole    bool

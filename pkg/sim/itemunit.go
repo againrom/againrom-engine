@@ -24,14 +24,10 @@ const (
 	UnitPricedObject
 	// UnitObject keeps the saved object alone.
 	UnitObject
-	// UnitMerge keeps what a new container merge compares (ITEM-STACK-003):
-	// the item code and stackability, the price and the native record apart
-	// from the record's identity and runtime words. Kind, weight and
-	// equipment operands are left out; the destination keeps its own.
+	// UnitMerge is a new container merge: items that stack join by code alone
+	// (ITEM-MERGE-129); others compare as before (DIV-1473).
 	UnitMerge
-	// UnitLoaded is a saved container's cells as restored: UnitMerge with
-	// kind, weight and equipment operands compared again, so a save that
-	// holds two stacks of one code restores two stacks.
+	// UnitLoaded is a restored container: price and saved fields are compared.
 	UnitLoaded
 	// UnitWorn keeps the item across worn changes, a Weapon's owned Spell
 	// left out: TakeOffWorn deletes it and WearWorn builds it again, so the
@@ -71,6 +67,9 @@ func SameUnit[T ItemUnit](a, b T, rule UnitRule) bool {
 	case UnitMerge:
 		i.WeightPresent, i.Weight, i.SourceEquipment = false, 0, SourceEquipment{}
 		j.WeightPresent, j.Weight, j.SourceEquipment = false, 0, SourceEquipment{}
+		if stacks(i) && stacks(j) {
+			return i.Code == j.Code && i.innMarked == j.innMarked
+		}
 		return ItemEqual(i, j) && i.Price == j.Price && nativeItemMergeEqual(i.NativeRecord, j.NativeRecord)
 	case UnitLoaded:
 		return ItemEqual(i, j) && i.Price == j.Price && i.Kind == j.Kind && nativeItemMergeEqual(i.NativeRecord, j.NativeRecord)
@@ -80,6 +79,9 @@ func SameUnit[T ItemUnit](a, b T, rule UnitRule) bool {
 	}
 	panic("sim: unknown item unit rule")
 }
+
+// stacks is the original's stackable test (ITEM-STACK-003).
+func stacks(a ItemInstance) bool { return a.Kind == 3 || !a.HasEnchantment() }
 
 // Empty reports a cell that holds nothing: no item value and no count, the
 // null position of a saved pack.

@@ -1110,17 +1110,10 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 
 		}
 
-		// THE DRAG ARM, and it runs on EVERY SWALLOWED FRAME rather than only on
-		// the press (1005 spec, "a press that moves past TapSlop picks the item
-		// up"): v.dragMoved is the SAME accumulator the map's own box-select
-		// judges a gesture by, raised in dragIntent (viewer.go) before command
-		// ever runs this frame, so "past TapSlop" means the identical distance for
-		// an inventory drag that it means for a map box, and there is no second
-		// measurement to disagree with it. Arming reads the candidate's own icon
-		// — Pack[idx] for a pack origin, Slots[idx] for a doll origin, the SAME
-		// icon the worn box already draws for that slot — so dragItemPresent has
-		// a picture to carry with no archive read of its own.
-		if v.dragCandKind != dragNone && !v.dragActive && v.dragMoved >= TapSlop && !v.candidateFixed() {
+		// THE DRAG ARM: the first move with the button held takes the item, for the
+		// pressed cell (MENU-460, TOWN-774); a weapon may refuse (TOWN-350).
+		striking := v.dragCandKind == dragFromDoll && v.dragCandIdx < 2 && v.weaponsHeld != nil && v.weaponsHeld()
+		if v.dragCandKind != dragNone && !v.dragActive && v.dragMoved > 0 && !v.candidateFixed() && !striking {
 			v.dragActive = true
 			v.dragWhole = in.ShiftHeld || in.Viewer.Shift
 			switch v.dragCandKind {

@@ -1116,6 +1116,10 @@ func (f *flow) armChargen(c *Chargen, begin func(ChargenResult) (MapOpener, erro
 	if c == nil {
 		return false
 	}
+	// One name field per program run (MENU-342).
+	if f.chargen != nil && f.chargen != c {
+		c.caret.off, c.caret.last = f.chargen.caret.off, f.chargen.caret.last
+	}
 	f.chargen = c
 	f.chargenBegin = begin
 	f.chargenBack = back

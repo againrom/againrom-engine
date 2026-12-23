@@ -14,13 +14,12 @@ import (
 func TestHostAreaCopyOfChosenLayersPastesOnlyThose(t *testing.T) {
 	for _, chosen := range []ui.CopyLayers{ui.CopyObjects, ui.CopyHeights} {
 		s := openNewHost(t, "new/48x48")
-		if _, err := s.RandomHeights(s.ReliefDefaults()); err != nil {
-			t.Fatal(err)
-		}
 		if _, err := s.change(func(m *mapedit.Editor) (bool, error) {
 			for x := 4; x < 12; x += 2 {
-				if err := m.SetCell(mapedit.GridRaw, mapedit.GridOverlay, x, 6, uint16(x)); err != nil {
-					return false, err
+				for _, plane := range []mapedit.GridLayer{mapedit.GridOverlay, mapedit.GridAltitude} {
+					if err := m.SetCell(mapedit.GridRaw, plane, x, 6, uint16(x)); err != nil {
+						return false, err
+					}
 				}
 			}
 			return true, nil

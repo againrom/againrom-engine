@@ -355,6 +355,11 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 			if o != nil {
 				o.Raw[8] = 0xb
 			}
+		} else if human && (order == orderStandGround || order == orderSwarm2) && e.HasTarget && !e.HasAttackTarget && w.healArmRules(*e) && w.idleHealArm(i) {
+			// The heal arm reads no walk (AI-383): the Heal replaces it.
+			if o != nil {
+				o.Raw[8] = 0
+			}
 		} else if human && !underCommand(*e) && (order == orderStandGround || w.healArmRules(*e) && w.standsOnOrder(i, order, w.savedGroupByID(id), o)) {
 			// A participant's member takes the one heal arm, else the pending
 			// order 0, not the idle turn (AI-349, AI-353, AI-1113, AI-1294);

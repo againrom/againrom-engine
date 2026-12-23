@@ -46,6 +46,15 @@ modder or developer can notice gets no entry.
 - [BASE] A movie now waits while the game window has no focus.
 - [ROM2] A signpost that does nothing now shows the use cursor and its card and can be clicked, like one that does something.
 - [ROM2] Leaving a town now makes an automatic save of that town, so you can abort a mission and return to it.
+- [ROM1] An enemy mage or dragon now finishes the spell it chose when you step behind a hill, instead of dropping it for a plain attack. Invisibility still protects you as before.
+- [ROM1] An enemy mage, the Dragon or the Daemon no longer waits out the recovery after a single spell before choosing the next one, so the next cast comes a little sooner.
+- [BASE] A Fire Arrow or Fire Ball from a trap or a mission script is now seen flying to its target; before, the target was hit by nothing visible.
+- [BASE] An area spell or Control Spirit cast at a big creature now lands around its body also while the creature walks.
+- [BASE] The flight of a Fire Arrow or Fire Ball is now measured from where the caster stands to the middle of the target, so it can last one step more or less against neighbours and big creatures.
+- [BASE] The sparkle on the character page now appears slightly sooner, as in the original.
+- [BASE] Equal potions and other plain things now share one cell of the pack even when their prices differ; the pack keeps the price of the one already there.
+- [BASE] An item in the pack or on the figure now follows the mouse from its first move, and a weapon or shield cannot be taken off in the middle of a strike or a cast.
+- [ROM1] A healer under Stand Ground or in a group fight now heals also while walking, and keeps the heal order until the mana suffices.
 
 ### For map makers and modders
 

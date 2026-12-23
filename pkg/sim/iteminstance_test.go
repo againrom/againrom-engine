@@ -95,6 +95,10 @@ func TestItemEqualityReadsNoWeaponBytes22And23(t *testing.T) {
 		for i := range spelled.Defence {
 			apart[fmt.Sprintf("defence byte %d", i)] = func(it *ItemInstance) { it.SourceEquipment.Defence[i]++ }
 		}
+		// Items that stack join whatever their price (ITEM-MERGE-129).
+		if effects == nil {
+			delete(apart, "price")
+		}
 		for name, mutate := range apart {
 			if merges(mutate) {
 				t.Errorf("effects %v: two items differing in %s merged", effects, name)

@@ -42,18 +42,6 @@ func todayGroupDetectsInvisible(w *World, members []int, candidate cell) bool {
 	return false
 }
 
-func todayComputerMageGroupSees(w *World, ci, vi int) bool {
-	caster, target := w.entities[ci], w.entities[vi]
-	if playsSecondGame(w) || !w.computerControlledUnit(caster) || !isMage(caster) {
-		return false
-	}
-	members := w.groupLivingMembers(caster.Owner, effectiveGroup(&caster))
-	stamp := w.groupSight(aiSight, members)
-	w.stampAttackNotices(stamp, members, false)
-	return w.sightShows(stamp, cellOf(&target)) &&
-		(!w.hasAttachedSpell(target.ID, w.armSpellID(15)) || todayGroupDetectsInvisible(w, members, cellOf(&target)))
-}
-
 func todayInvisibleTo(w *World, target EntityID, owner uint32) bool {
 	ti := indexOfEntity(w.entities, target)
 	if ti < 0 || !w.hasAttachedSpell(target, w.armSpellID(15)) {
@@ -140,22 +128,16 @@ func TestPerceptionQueryReproducesEachPredicate(t *testing.T) {
 									cases += 3
 								}
 							}
-							for i := 0; i < n; i++ {
-								for tg := 0; tg < n; tg++ {
-									if got, want := w.computerMageGroupSees(i, tg), todayComputerMageGroupSees(w, i, tg); got != want {
-										t.Fatalf("mage group %v %v see=%d x=%d %d->%d: %v, today %v", second, hidden, see, x, i, tg, got, want)
+							for tg := 0; tg < n; tg++ {
+								for _, members := range groups {
+									invisible := w.hasAttachedSpell(w.entities[tg].ID, w.armSpellID(15))
+									want := !invisible || todayGroupDetectsInvisible(w, members, cellOf(&w.entities[tg]))
+									if got := w.perceives(perception{purpose: perceiveGroup, members: members, target: tg}); got != want {
+										t.Fatalf("group %v %v see=%d x=%d %v->%d: %v, today %v", second, hidden, see, x, members, tg, got, want)
 									}
-									for _, members := range groups {
-										invisible := w.hasAttachedSpell(w.entities[tg].ID, w.armSpellID(15))
-										want := !invisible || todayGroupDetectsInvisible(w, members, cellOf(&w.entities[tg]))
-										if got := w.perceives(perception{purpose: perceiveGroup, members: members, target: tg}); got != want {
-											t.Fatalf("group %v %v see=%d x=%d %v->%d: %v, today %v", second, hidden, see, x, members, tg, got, want)
-										}
-										tally("group hidden", invisible && want)
-									}
-									tally("mage group", todayComputerMageGroupSees(w, i, tg))
-									cases += 1 + len(groups)
+									tally("group hidden", invisible && want)
 								}
+								cases += len(groups)
 							}
 							for id := EntityID(0); id <= 5; id++ {
 								for _, slot := range []uint32{0, SelfSlot, 2, 3} {

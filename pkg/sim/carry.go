@@ -27,17 +27,12 @@ func foldStacks(c []ItemStack, words bool) []ItemStack {
 			if st.ObjectID != 0 || out[k].ObjectID != 0 || words && st.LoadedWord != out[k].LoadedWord {
 				continue
 			}
-			// ItemEqual deliberately excludes transaction price for every
-			// non-Potion class. A container cell cannot: one Count has only
-			// one Price to preserve, so equal objects bought for different
-			// amounts remain separate cells. A restored container compares
-			// kind, weight and equipment operands too, so a save's cells
-			// stay as saved; a new fold keeps the destination's.
+			// A restored container compares saved fields too.
 			rule := UnitMerge
 			if words {
 				rule = UnitLoaded
 			}
-			if nativeItemRecordEqual(out[k].NativeRecord, st.NativeRecord) && SameUnit(out[k].Instance(), st.Instance(), rule) {
+			if (!words || nativeItemRecordEqual(out[k].NativeRecord, st.NativeRecord)) && SameUnit(out[k].Instance(), st.Instance(), rule) {
 				out[k].Count += st.Count
 				merged = true
 				break

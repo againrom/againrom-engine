@@ -172,11 +172,24 @@ func (c FlightClass) shotTick() int64 { return max(int64(c.ShootDelay), 0) }
 
 // segments is the life of a cast object, by its picture alone: the sender
 // writes one word, whatever the caster (MAGIC-CASTSPAWN-033, R2-ENGINE-445).
+// dx and dy are fine units, and a distance below the divisor gives no step
+// (MAGIC-692).
 func (p FlightPicture) segments(dx, dy int32) int32 {
 	if p.LifeDivisor > 0 {
-		return max(1, int32(256*isqrt64(int64(dx)*int64(dx)+int64(dy)*int64(dy)))/p.LifeDivisor)
+		return int32(isqrt64(int64(dx)*int64(dx)+int64(dy)*int64(dy))) / p.LifeDivisor
 	}
 	return p.LifeTicks
+}
+
+// flightAim is the point a flight's length is counted to: the centre of the
+// target's footprint, or of the cell without a target unit (MAGIC-692).
+func (w *World) flightAim(target EntityID, atUnit bool, cx, cy int32) (int32, int32) {
+	if i := indexOfEntity(w.entities, target); atUnit && i >= 0 {
+		x, y := w.savedProjectileTargetPoint(w.entities[i])
+		half := (footprintSide(w.entities[i].TokenSize) - 1) * 128
+		return x + half, y + half
+	}
+	return cx*256 + 128, cy*256 + 128
 }
 
 func (w *World) flightPreMove(obs *castObs, start FlightStart) func(int32, int32) {
@@ -209,9 +222,11 @@ func (w *World) produceCast(ev *CastEvent, obs *castObs) {
 	if !ok || p.SecondRecord && !w.flightInputs.Profile.StartFromMovedCaster && moved {
 		x, y = ev.FromX*256+128, ev.FromY*256+128
 	}
+	tx, ty := w.flightAim(ev.Target, !ev.AtCell, ev.ToX, ev.ToY)
+	segments := p.segments(tx-x, ty-y)
 	dx, dy := c.castOffset(ev.Facing, p.SecondRecord)
 	rec := CastRecord{Caster: ev.Caster, Picture: picture, Phases: p.Phases, X: x + dx, Y: y + dy, AimX: ev.ToX*256 + 128, AimY: ev.ToY*256 + 128,
-		Dir: (int32(ev.Facing) + 8) >> 4 & 15, AtUnit: !ev.AtCell, Segments: p.segments(ev.ToX-ev.FromX, ev.ToY-ev.FromY), Owner: ev.Owner, Mark: w.flightMarks(obs)}
+		Dir: (int32(ev.Facing) + 8) >> 4 & 15, AtUnit: !ev.AtCell, Segments: segments, Owner: ev.Owner, Mark: w.flightMarks(obs)}
 	target, _ := w.Entity(ev.Target)
 	if !ev.AtCell && p.Homes && (ev.Target != 0 || ProjectileTargetKey(target) != 0) {
 		rec.Target, rec.HasTarget = ev.Target, true
@@ -241,13 +256,16 @@ func (w *World) produceScriptCast(ev *ScriptCastEvent, obs *castObs) {
 	case formFan:
 		segments = p.segments(0, 0)
 	default:
-		if !ev.Building || ev.Silent {
+		// No client ID: delivery 2 alone (MAGIC-287).
+		rule, ok := w.findSpell(uint32(ev.Spell))
+		if ev.Silent || !ev.Building && (!ok || rule.Delivery != 2) {
 			return
 		}
-		segments = p.segments(ev.ToX-ev.FromX, ev.ToY-ev.FromY)
+		tx, ty := w.flightAim(ev.Target, ev.Building || ev.AtUnit, ev.ToX, ev.ToY)
+		segments = p.segments(tx-(ev.FromX*256+128), ty-(ev.FromY*256+128))
 	}
 	rec := CastRecord{Picture: picture, Phases: p.Phases, X: ev.FromX*256 + 128, Y: ev.FromY*256 + 128, AimX: ev.ToX*256 + 128, AimY: ev.ToY*256 + 128, Client: true, Segments: segments}
-	if target, ok := w.Entity(ev.Target); ok && ev.Building && p.Homes && ProjectileTargetKey(target) != 0 {
+	if target, ok := w.Entity(ev.Target); ok && (ev.Building || ev.AtUnit) && p.Homes && ProjectileTargetKey(target) != 0 {
 		rec.Target, rec.HasTarget = ev.Target, true
 	}
 	rec.PreMove = w.flightPreMove(obs, FlightStart{Picture: picture})

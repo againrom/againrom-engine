@@ -129,8 +129,13 @@ func (mw *mapWorld) advanceEffectMarks(marks ...sim.ProjectileMark) {
 			if held[entity][mark] {
 				continue
 			}
-			kept = append(kept, markElement{Entity: entity, Kind: mark.program, Picture: mark.picture,
-				Count: markElementStart})
+			// Open overwrites the first of its kind (MAGIC-MARK-060).
+			el := markElement{Entity: entity, Kind: mark.program, Picture: mark.picture, Count: markElementStart}
+			if i := slices.IndexFunc(kept, func(k markElement) bool { return k.Entity == entity && k.Kind == el.Kind }); i >= 0 && kept[i].Driver {
+				kept[i] = el
+				continue
+			}
+			kept = append(kept, el)
 		}
 	}
 	mw.markElements = kept

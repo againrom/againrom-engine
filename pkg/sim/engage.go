@@ -193,8 +193,7 @@ func (w *World) mageEngageCast(i int, victim EntityID) bool {
 // victim (AI-1094, R2-ENGINE-3585).
 func (w *World) offensiveChoice(i int, victim EntityID) (uint32, bool) {
 	e := w.entities[i]
-	r := castRequest{issuer: castEngage, caster: i, aim: castAim{target: victim, victim: victim}}
-	if !w.computerControlledUnit(e) || !skillMage(e) || w.castRecoveryRefuses(r) {
+	if !w.computerControlledUnit(e) || !skillMage(e) {
 		return 0, false
 	}
 	if e.Mind > 59 && w.rng.aiRange(100) < 30 {

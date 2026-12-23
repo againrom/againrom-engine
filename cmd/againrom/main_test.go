@@ -1748,6 +1748,12 @@ func definitionTable(o installOptions) []byte {
 	if o.omitStartingWeapon {
 		return d.Bytes()
 	}
+	mageRow := make([]int32, data.MinHumanRow)
+	for i := range mageRow {
+		mageRow[i] = -1
+	}
+	mageRow[4], mageRow[5] = 30, 70
+	d.Rows[synth.DataBinHumans] = []synth.DataBinRow{{Name: "PC_Fergard", Params: mageRow}, {Name: "PC_Reniesta", Params: mageRow}}
 	d.Rows[synth.DataBinShapes] = []synth.DataBinRow{scale("Common", 0.2)}
 	d.Rows[synth.DataBinMaterials] = []synth.DataBinRow{scale("Iron", 1)}
 	d.Rows[synth.DataBinWeapons] = []synth.DataBinRow{{

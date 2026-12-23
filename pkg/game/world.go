@@ -1254,6 +1254,15 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 		}
 	}
 	v.SetInventorySubject(mw.invSubject)
+	// TOWN-350.
+	v.SetWeaponsHeld(func() bool {
+		id := sim.EntityID(mw.invSubject.ID)
+		if _, _, casting := mw.world.CastingSpell(id); casting {
+			return true
+		}
+		e, ok := mw.entity(id)
+		return ok && e.AttackPhase == sim.AttackCharging
+	})
 	// newMapWorldWith's constructor push necessarily ran before mission state
 	// existed. Repeat the pure projection now that the guarded/player-character
 	// set is installed, including any joined actor recovered from a saved world.

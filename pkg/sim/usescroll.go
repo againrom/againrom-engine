@@ -580,12 +580,12 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 		victims = w.applyPrismaticItem(ci, ti, rule, power, true)
 		applied = len(victims) != 0
 	} else if rule.Area {
-		ax, ay := unitAimCell(&w.entities[ti])
+		ax, ay := w.unitAimCell(&w.entities[ti])
 		applied = w.landAreaAimed(areaAim{Target: c.Target, Has: true}, rule, uint16(power), a.ID, true, a.X, a.Y, ax, ay, obs)
 	} else if arm.controlSpirit {
 		// The arm finds its corpse by the target's cell and never reads the
 		// target object (MAGIC-251).
-		if corpse := w.controlSpiritCorpseAt(w.entities[ti].X, w.entities[ti].Y); corpse >= 0 &&
+		if corpse := w.controlSpiritCorpseAt(w.unitAimCell(&w.entities[ti])); corpse >= 0 &&
 			w.pointEffectRefusal(ci, corpse, rule, power) == "" {
 			applied = w.ordinaryEffect(ci, corpse, rule, power)
 		}

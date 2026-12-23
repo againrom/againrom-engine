@@ -219,15 +219,16 @@ func TestChargenPresetsAndSparkles1184(t *testing.T) {
 	}
 	start := time.Unix(42, 0)
 	c.advancePresentation(start, true)
-	hidden := ComposeChargenFrame(c)
-	c.advancePresentation(start.Add(63*time.Millisecond), true)
+	first := ComposeChargenFrame(c)
 	shown := ComposeChargenFrame(c)
-	if bytes.Equal(hidden.Pix, shown.Pix) {
+	c.advancePresentation(start.Add(63*time.Millisecond), true)
+	hidden := ComposeChargenFrame(c)
+	if bytes.Equal(hidden.Pix, shown.Pix) || !bytes.Equal(first.Pix, shown.Pix) {
 		t.Fatal("sparkle never composed")
 	}
 	c.advancePresentation(start.Add(time.Hour), false)
 	c.advancePresentation(start.Add(2*time.Hour), true)
-	if !bytes.Equal(shown.Pix, ComposeChargenFrame(c).Pix) {
+	if !bytes.Equal(hidden.Pix, ComposeChargenFrame(c).Pix) {
 		t.Fatal("unfocused sparkle clock caught up")
 	}
 }

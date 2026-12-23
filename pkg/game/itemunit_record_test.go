@@ -256,11 +256,11 @@ city-shelf-join potion ==....=....=..====
 city-shelf-join weapon ==...==....=..====
 city-shelf-join native ==.=.==....=..====
 city-shelf-join object ==.=.==....=..====
-city-pack-join plain ==.=..=======.=.==
-city-pack-join potion ==....=======.=.==
+city-pack-join plain ==.==========.====
+city-pack-join potion ==...=============
 city-pack-join weapon ==....=======.=.==
-city-pack-join native ==.=..=======.=.==
-city-pack-join object ==.=..=======.=.==
+city-pack-join native ==.==========.====
+city-pack-join object ==.==========.====
 city-bound-stock plain =.............=.==
 city-bound-stock potion =.............=.==
 city-bound-stock weapon =.............=.==

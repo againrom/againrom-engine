@@ -2,10 +2,13 @@ package sim
 
 import "testing"
 
-func TestComputerMageCastsWithGroupSightOnlyInsideSpellRange(t *testing.T) {
+// A computer mage asks no terrain sight of its target (MAGIC-340, MAGIC-428);
+// an invisible one needs a detector in its Group (AI-718).
+func TestComputerMageCastsAtAnInvisibleTargetOnlyWithAGroupDetector(t *testing.T) {
 	for _, tc := range []struct {
 		name                               string
 		human, second, unseen, otherGroup  bool
+		invisible                          bool
 		otherOwner, deadScout, offMapScout bool
 		x                                  int32
 		want, approach                     bool
@@ -15,12 +18,14 @@ func TestComputerMageCastsWithGroupSightOnlyInsideSpellRange(t *testing.T) {
 		{name: "second game: no sight asked", second: true, x: 9, want: true},
 		{name: "second game unseen by group", second: true, unseen: true, x: 9, want: true},
 		{name: "outside spell range", x: 13, approach: true},
-		{name: "outside spell range unseen by group", unseen: true, x: 13},
-		{name: "unseen by group", unseen: true, x: 9},
-		{name: "other group", otherGroup: true, x: 9},
-		{name: "other owner", otherOwner: true, x: 9},
-		{name: "dead scout", deadScout: true, x: 9},
-		{name: "off map scout", offMapScout: true, x: 9},
+		{name: "outside spell range unseen by group", unseen: true, x: 13, approach: true},
+		{name: "unseen by group", unseen: true, x: 9, want: true},
+		{name: "invisible, detected by a member", invisible: true, x: 9, want: true},
+		{name: "invisible, no detector", invisible: true, unseen: true, x: 9},
+		{name: "invisible, other group", invisible: true, otherGroup: true, x: 9},
+		{name: "invisible, other owner", invisible: true, otherOwner: true, x: 9},
+		{name: "invisible, dead scout", invisible: true, deadScout: true, x: 9},
+		{name: "invisible, off map scout", invisible: true, offMapScout: true, x: 9},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mage := spMage(1, 2, 8, 30, 100, 100, 1<<1)
@@ -33,6 +38,7 @@ func TestComputerMageCastsWithGroupSightOnlyInsideSpellRange(t *testing.T) {
 			target.Owner = 1
 			scout := spEnt(3, tc.x, 7)
 			scout.Owner, scout.Group, scout.ScanRange = mage.Owner, mage.Group, 4
+			scout.SeeInvisible = 2
 			if tc.unseen {
 				scout.X = 1
 			}
@@ -50,13 +56,17 @@ func TestComputerMageCastsWithGroupSightOnlyInsideSpellRange(t *testing.T) {
 			if tc.second {
 				w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
 			}
+			if tc.invisible && !w.attachEffect(2, 2, SpellRule{ID: 15}, EffectInvisible, 1, 300, EffectDuration) {
+				t.Fatal("fixture invisibility refused")
+			}
 			if w.actorSeesEntity(0, 1) {
 				t.Fatal("fixture target is personally visible")
 			}
 			if reason := w.BookSpellRefusal(1, 2, 1); (reason == "") != tc.want {
 				t.Fatalf("admission = %q, want admitted %v", reason, tc.want)
 			}
-			if tc.human {
+			// An attack order takes no invisible target.
+			if tc.human || tc.invisible {
 				return
 			}
 			if !w.orderAttack(0, 2) {

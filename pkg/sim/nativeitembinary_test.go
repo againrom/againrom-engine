@@ -34,8 +34,8 @@ func TestNativeItemRecordColdHashCloneAndAtomicDecode(t *testing.T) {
 	}
 	before := cold.Hash()
 	cold.carried[0][0].NativeRecord.Token.T18++
-	if cold.Hash() == before || CanMergeItemValues(clone.Instance(), item) {
-		t.Fatal("token history excluded from hash or discarded by a native merge")
+	if cold.Hash() == before {
+		t.Fatal("token history excluded from hash")
 	}
 	start := len(raw) - 9 - int(binary.LittleEndian.Uint32(raw[len(raw)-9:]))
 	for _, at := range []int{start, start + 4, len(raw) - 9} {

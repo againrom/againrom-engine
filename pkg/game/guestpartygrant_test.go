@@ -27,6 +27,8 @@ func grantedPartyFront(t *testing.T, party string) *FrontEnd {
 	humans := f.Table.Humans.(dbCollection)
 	humans[27] = dbEntry{name: "PC_Sword", params: humansParams(30, 0, 2)}
 	humans[27].params[0x18], humans[27].params[0x10] = 27, 22
+	// The mage woman's base row.
+	f.Humans = dbCollection{{}, {name: "PC_Reniesta", params: humansParams(30, 70, 1)}}
 	f.Table.Mods.Catalog = append(f.Table.Mods.Catalog, mod.Character{Key: "sword", Row: "PC_Sword"})
 	spell := make([]int32, 19)
 	spell[1], spell[2], spell[4], spell[6] = 3, 1, 1, 7

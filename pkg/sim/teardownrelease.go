@@ -1,13 +1,14 @@
 package sim
 
-// releaseAtTeardown is the footprint release an actor's teardown makes, at once
-// and at the actor's position: every cell of the footprint is recomputed, so a
-// layered cell under a removed body returns to the byte its layers give and no
-// cost contribution of the body stays in the plane (MOVE-089). The cell slots
-// themselves are cleared by the terminal registry.
+// releaseAtTeardown frees the body's footprint: by the step's slot walk where
+// the World holds slots, else by recomputing every cell (MOVE-089, MOVE-096).
 func (w *World) releaseAtTeardown(i int) {
 	e := w.entities[i]
 	if e.OffMap {
+		return
+	}
+	if w.holdsPresenceSlots() {
+		w.leavePresenceCells(i)
 		return
 	}
 	side := footprintSide(e.TokenSize)

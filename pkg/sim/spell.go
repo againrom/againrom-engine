@@ -355,7 +355,7 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32) b
 		w.relocateActor(ci, w.entities[ti].X, w.entities[ti].Y, w.castObservation)
 		return true
 	case arm.controlSpirit:
-		if ci < 0 || w.corpseRaiseProfile().prefer && !bonesCorpse(w.entities[ti]) || w.controlSpiritCorpseAt(w.entities[ti].X, w.entities[ti].Y) < 0 {
+		if ci < 0 || w.corpseRaiseProfile().prefer && !bonesCorpse(w.entities[ti]) || w.controlSpiritCorpseAt(w.unitAimCell(&w.entities[ti])) < 0 {
 			return false
 		}
 		consumed, _ := w.raiseControlSpirit(ci, ti)
@@ -1054,7 +1054,7 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	target := &w.entities[vi]
 	// An area row cast at an actor lands where the actor stands at the
 	// release, so each repeat follows it (MAGIC-428).
-	aimX, aimY := unitAimCell(target)
+	aimX, aimY := w.unitAimCell(target)
 	healthBefore := target.HP
 	var level int32
 	if rule.School < skillSlots {
@@ -1268,7 +1268,7 @@ func (w *World) weaponSpellApply(ai, ti int, rule SpellRule, power int32, obs *c
 		if ai < 0 || ai >= len(w.entities) || ti < 0 || ti >= len(w.entities) {
 			return false
 		}
-		corpse := w.controlSpiritCorpseAt(w.entities[ti].X, w.entities[ti].Y)
+		corpse := w.controlSpiritCorpseAt(w.unitAimCell(&w.entities[ti]))
 		if corpse < 0 || w.corpseRaiseProfile().prefer && !bonesCorpse(w.entities[corpse]) {
 			return false
 		}
@@ -1292,7 +1292,7 @@ func (w *World) weaponSpellApply(ai, ti int, rule SpellRule, power int32, obs *c
 	}
 	if rule.Area {
 		t := w.entities[ti]
-		ax, ay := unitAimCell(&t)
+		ax, ay := w.unitAimCell(&t)
 		if w.areaLandingRefusal(rule, uint16(power), ax, ay) != "" {
 			return false
 		}
@@ -1557,14 +1557,16 @@ const (
 	reachChoice
 )
 
-// unitAimCell is the cell a cast at unit t aims at: the cell of its body's
-// centre less one sub-unit, half the side less one cells in from the anchor
-// (MAGIC-449 for the first game, R2-ENGINE-1138 for the second). A body of one
-// cell aims at its own cell. The original's point also carries a fine part
-// that the engine does not hold (DIV-5042).
-func unitAimCell(t *Entity) (int32, int32) {
-	off := (footprintSide(t.TokenSize) - 1) >> 1
-	return t.X + off, t.Y + off
+// unitAimCell is the aimed cell; side 2 and up moves with the unit's fine
+// position (MAGIC-449, R2-ENGINE-1138).
+func (w *World) unitAimCell(t *Entity) (int32, int32) {
+	side := footprintSide(t.TokenSize)
+	if side < 2 {
+		return t.X, t.Y
+	}
+	x, y := w.savedProjectileTargetPoint(*t)
+	off := (side-1)*128 - 1
+	return (x + off) >> 8, (y + off) >> 8
 }
 
 // withinCastReach is the unit-target cast gate. The caster itself is always
@@ -2003,7 +2005,9 @@ func (w *World) bookSpellAdmissionRange(ci int, victim EntityID, spellID uint32,
 
 // castSightRule selects what a book cast at a unit asks of its target. Neither
 // game asks a player's or a creature's cast for sight of the target; the first
-// refuses an invisible one its caster does not detect (DIV-3996, AI-718).
+// refuses an invisible one its caster does not detect (DIV-3996, AI-718). A
+// computer caster's detectors are its Group's, and terrain sight is not asked
+// (MAGIC-340, MAGIC-428).
 type castSightRule uint8
 
 const (
@@ -2011,11 +2015,9 @@ const (
 	castSightUnasked
 )
 
-// castSightBody holds how a castSightRule judges a target unseen and whether a
-// computer mage's Group sees it.
+// castSightBody holds how a castSightRule judges a target unseen.
 type castSightBody struct {
-	unseen    func(w *World, ci, vi int) bool
-	groupSees func(w *World, ci, vi int) bool
+	unseen func(w *World, ci, vi int) bool
 }
 
 // castSightBodies holds the body each castSightRule runs.
@@ -2023,30 +2025,19 @@ var castSightBodies = [...]castSightBody{
 	castSightAsked: {
 		unseen: func(w *World, ci, vi int) bool {
 			caster, target := &w.entities[ci], &w.entities[vi]
-			if w.computerControlledUnit(*caster) && isMage(*caster) {
-				return !w.castSeesEntity(ci, vi) && !w.groupSeesTarget(ci, vi)
+			if w.ownOrAllied(caster, target) {
+				return false
 			}
-			return w.invisibleToActor(ci, vi) && !w.ownOrAllied(caster, target)
+			if w.computerControlledUnit(*caster) {
+				members := w.groupLivingMembers(caster.Owner, effectiveGroup(caster))
+				return !w.perceives(perception{purpose: perceiveGroup, members: members, target: vi})
+			}
+			return w.invisibleToActor(ci, vi)
 		},
-		groupSees: (*World).groupSeesTarget,
 	},
 	castSightUnasked: {
-		unseen:    func(*World, int, int) bool { return false },
-		groupSees: func(*World, int, int) bool { return false },
+		unseen: func(*World, int, int) bool { return false },
 	},
-}
-
-func (w *World) computerMageGroupSees(ci, vi int) bool {
-	return castSightBodies[w.game.castSight].groupSees(w, ci, vi)
-}
-
-func (w *World) groupSeesTarget(ci, vi int) bool {
-	caster, target := w.entities[ci], w.entities[vi]
-	if !w.computerControlledUnit(caster) || !isMage(caster) {
-		return false
-	}
-	members := w.groupLivingMembers(caster.Owner, effectiveGroup(&caster))
-	return w.sightShows(w.membersSight(members, false), cellOf(&target)) && w.perceives(perception{purpose: perceiveGroup, members: members, target: vi})
 }
 
 func (w *World) beginBookSpellAt(ci int, x, y int32, spellID uint32) bool {
@@ -2651,14 +2642,36 @@ func (w *World) autoCastRule(ci int, rule SpellRule) bool {
 	return found && w.castOrder(ci, Cast(w.entities[ci].ID, target, SpellID(rule.ID)))
 }
 
-// idleHealArm is a mage's unarmed heal at the idle choice's patient, the one
-// arm the idle sweep and a participant's group pass reach (MAGIC-320).
+// idleHealArm is the group pass's Heal; a walking or short member keeps it
+// (AI-383, AI-1259, AI-967).
 func (w *World) idleHealArm(ci int) bool {
 	if !isMage(w.entities[ci]) {
 		return false
 	}
 	heal, ok := w.unarmedHeal(ci)
-	return ok && w.autoCastRule(ci, heal)
+	if !ok {
+		return false
+	}
+	target, found := w.autoCastTarget(ci, heal)
+	if !found {
+		return false
+	}
+	e := w.entities[ci]
+	if s := w.orderStateAt(ci); s.book != castNone {
+		if c := w.bookCasts[s.bookAt]; c.Retained && c.Spell == uint16(heal.ID) && c.Target == target {
+			return true
+		}
+	}
+	cast := Cast(e.ID, target, SpellID(heal.ID))
+	// The cast replaces a walk.
+	walking := w.motionActive(e.ID) || e.HasTarget
+	if walking && w.walksToCast(e) && w.manualCastRefusal(cast) == "" {
+		return w.beginCastApproach(ci, cast)
+	}
+	if w.castOrder(ci, cast) {
+		return true
+	}
+	return w.manualCastApproach(cast) && w.beginCastApproach(ci, cast)
 }
 
 // autoCast is one unbidden attempt. It chooses a target and then reaches

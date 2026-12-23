@@ -548,8 +548,8 @@ func TestAC7BaseRowSelectionReachesThePartysProfile(t *testing.T) {
 	t.Run("own row absent, constructor defaults", func(t *testing.T) {
 		// PC_Reniesta (slot 3) is absent while the other names resolve. The
 		// original takes no other row: the hero is built from constructor
-		// defaults with no error (HERO-163, HERO-164), mana 0 and the mage bit
-		// clear, so Fighter is set although a mage was chosen.
+		// defaults with no error (HERO-163, HERO-164, UNIT-333), mana 0, mage
+		// bit clear: a chosen mage is a fighter of her sex.
 		humans := dbCollection{
 			{},
 			{name: "PC_Danath", params: humansParams(40, 0, 5)},
@@ -562,8 +562,8 @@ func TestAC7BaseRowSelectionReachesThePartysProfile(t *testing.T) {
 		if p[0].Profile != want || p[0].FigureFace != 1 || p[0].KnownSpells != 0 {
 			t.Errorf("profile/face/book = %+v/%d/%d, want %+v/1/0 -- no other row", p[0].Profile, p[0].FigureFace, p[0].KnownSpells, want)
 		}
-		if p[0].FigureDir != string(data.FigureDirWomanMage) || !p[0].Mage {
-			t.Errorf("FigureDir/Mage = %q/%v, want %q/true -- the player's own choice", p[0].FigureDir, p[0].Mage, data.FigureDirWomanMage)
+		if p[0].FigureDir != string(data.FigureDirWomanFighter) || p[0].Mage {
+			t.Errorf("FigureDir/Mage = %q/%v, want %q/false -- no row, no mage", p[0].FigureDir, p[0].Mage, data.FigureDirWomanFighter)
 		}
 	})
 
@@ -1015,7 +1015,8 @@ func TestAC4AMageHoldsTheMagesWeaponForEverySkillChoice(t *testing.T) {
 		{name: "Wood Staff", params: chargenWeaponParams(data.SkillBlade)},
 		{name: "Uncommon Wood Staff", params: chargenWeaponParams(data.SkillBlade)},
 	}
-	f := &FrontEnd{InstallResources: InstallResources{Table: &mapload.Table{Weapons: weapons, Shapes: emptyScale{}, Materials: emptyScale{}}, Bodies: data.NewBodyList("unarmed")}}
+	f := &FrontEnd{InstallResources: InstallResources{Table: &mapload.Table{Weapons: weapons, Shapes: emptyScale{}, Materials: emptyScale{}},
+		Humans: dbCollection{{}, {name: "PC_Fergard", params: humansParams(30, 70, 3)}}, Bodies: data.NewBodyList("unarmed")}}
 	const wantName = "Uncommon Wood Staff {castSpell=Fire_Arrow:10}"
 	for skill := 0; skill < 5; skill++ {
 		res := ui.ChargenResult{Choices: []int{0, 1, skill}, Stats: []int{25, 25, 25, 25}}

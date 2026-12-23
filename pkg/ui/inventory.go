@@ -492,6 +492,9 @@ func packMaxScroll(n, cols int) int {
 	return n - cols
 }
 
+// SetWeaponsHeld sets the weapon lift refusal (TOWN-350).
+func (v *Viewer) SetWeaponsHeld(held func() bool) { v.weaponsHeld = held }
+
 // SetInventorySubject hands the viewer the one character the inventory can
 // currently show, replacing whatever it held before.
 //

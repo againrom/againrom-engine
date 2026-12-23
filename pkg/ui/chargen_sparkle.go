@@ -5,13 +5,12 @@ import (
 	"time"
 )
 
-// sparkleRun is the sparkle's current run: when it began in shown time, how
-// long its frames and its gap last, and where it is placed.
+// sparkleRun is the current run: its step clock, length and place.
 type sparkleRun struct {
-	placed bool
-	start  time.Duration
-	length time.Duration
-	at     image.Point
+	placed, first bool
+	start         time.Duration
+	length        time.Duration
+	at            image.Point
 }
 
 func (c *Chargen) advancePresentation(now time.Time, active bool) {
@@ -42,7 +41,8 @@ func (c *Chargen) sparkleDraw() int {
 // placeSparkle begins a run: its length and its place.
 func (c *Chargen) placeSparkle(s *GeneratorSparkle, frames int) {
 	run := &c.spark
-	run.length = time.Duration(frames)*ms(s.StepMS) + ms(s.GapMS)
+	// Frames 2 and up last a step each; the gap is the hidden frame 0.
+	run.length = time.Duration(frames-2)*ms(s.StepMS) + ms(s.GapMS)
 	if s.GapDrawDivisor > 0 {
 		run.length += ms(c.sparkleDraw() / s.GapDrawDivisor)
 	}
@@ -52,11 +52,10 @@ func (c *Chargen) placeSparkle(s *GeneratorSparkle, frames int) {
 	if !r.Empty() {
 		run.at = run.at.Add(image.Pt(c.sparkleDraw()%r.Dx(), c.sparkleDraw()%r.Dy()))
 	}
-	run.placed = true
+	run.placed, run.first = true, true
 }
 
-// paintSparkle draws the sparkle frame the shown time reaches. Frame 0 of
-// each run is hidden, and so is every step of its gap.
+// paintSparkle draws frame 1 for one paint, then steps (MENU-365).
 func (c *Chargen) paintSparkle(dst *image.RGBA) {
 	l, p := c.layout(), c.art()
 	if l == nil || p == nil || l.PreCreate.Sparkle == nil || len(p.Sparkles) < 2 {
@@ -67,12 +66,19 @@ func (c *Chargen) paintSparkle(dst *image.RGBA) {
 		c.spark = sparkleRun{}
 		c.placeSparkle(s, len(frames))
 	}
-	for c.spark.length > 0 && c.sparkElapsed >= c.spark.start+c.spark.length {
-		c.spark.start += c.spark.length
+	if !c.spark.first && c.spark.start >= 0 && c.sparkElapsed >= c.spark.start+c.spark.length {
 		c.placeSparkle(s, len(frames))
 	}
-	frame := int((c.sparkElapsed - c.spark.start) / ms(s.StepMS))
-	if frame == 0 || frame >= len(frames) || frames[frame] == nil {
+	frame := 1
+	if c.spark.first {
+		c.spark.first, c.spark.start = false, -1
+	} else {
+		if c.spark.start < 0 {
+			c.spark.start = c.sparkElapsed
+		}
+		frame = 2 + int((c.sparkElapsed-c.spark.start)/ms(s.StepMS))
+	}
+	if frame >= len(frames) || frames[frame] == nil {
 		return
 	}
 	pic := frames[frame]

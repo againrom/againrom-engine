@@ -163,3 +163,30 @@ func TestTheGroupPassAndIdleHealingChooseTheSamePatient(t *testing.T) {
 		t.Errorf("hurt mage: Heal ordered %v at %d, want itself", cast, got)
 	}
 }
+
+// AI-1259, AI-967.
+func TestAWalkingOrShortHealerKeepsTheHealOrder(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name  string
+		mana  int32
+		walks bool
+	}{{name: "walking", mana: 100, walks: true}, {name: "short of mana", mana: 26}} {
+		w := healArmWorld(t, orderStandGround, SelfSlot, true, hurtUnit(4, SelfSlot, 9, 9, 20))
+		w.entities[0].Mana = tc.mana
+		if tc.walks {
+			w.entities[0].TargetX, w.entities[0].TargetY, w.entities[0].HasTarget = 14, 8, true
+		} else {
+			rule := hlHeal()
+			rule.ManaCost = 30
+			w.spells = []SpellRule{rule}
+			w.SetAutoHealing(SelfSlot, 20)
+		}
+		w.savedGroupPass(nil)
+		got, cast := healOrderedAt(w)
+		if !cast || got != 4 || len(w.bookCasts) != 1 || !w.bookCasts[0].Retained {
+			t.Errorf("%s: casts %+v, want a retained Heal at unit 4", tc.name, w.bookCasts)
+		}
+	}
+}

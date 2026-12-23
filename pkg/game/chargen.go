@@ -635,6 +635,10 @@ func (f *FrontEnd) generatorParty(res ui.ChargenResult) []mapload.PartyMember {
 		row, i, ok = data.ChargenBase(humans, mage, female)
 	}
 	profile, face, book, cells := chargenProfile(row, ok, humans, i, p.missingProfile[boolInt32(mage)])
+	if !ok {
+		// No row: the missing profile sets the class (HERO-164, UNIT-333).
+		mage = !profile.Fighter
+	}
 
 	spread := data.Spread{
 		Body:     chargenStatValue(res, chargenStatBody),
