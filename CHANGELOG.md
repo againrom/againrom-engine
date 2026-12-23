@@ -266,6 +266,11 @@ modder or developer can notice gets no entry.
 - [ROM1] On a map with more than 16 players, those past the sixteenth now start as enemies of the other kind, as in the original.
 - [ROM1] Two conditions and four actions the original has now work in a map script and are offered by the map editor: the number of a player's buildings still standing, moving the unit that stands on a cell, the script counter, moving an item from one unit to another, moving a unit to a cell, and the respawn timer of an Outpost's group.
 - [ROM2] The same six conditions and actions have new names in the map editor that say what they do: one was called "Terrain cell exists", though it moves the unit that stands on the cell.
+- [BASE] In a network game a hero who puts on, takes off or drops a worn thing now has the same numbers on both machines; before, only his own player's machine changed them, and the game could end by a mismatch.
+- [BASE] A companion who takes off a weapon of fire, water, air, earth or astral damage while the pack window shows somebody else no longer keeps that damage in his bare hands.
+- [ROM1] A trigger that hands an item from one unit to another now works; before, the game skipped it.
+- [BASE] A map's trigger can now undress a unit: everything it wears goes into its own pack, and its doll, figure and numbers change at once. It works for the hero, a companion, a hired man and an enemy person; the map is an extended map.
+- [BASE] The map editor's trigger wizard offers "Hand an item over to another unit", "Drop all of a unit's items into a sack" and "Undress a unit" beside the other item actions.
 
 ## 0.177.0
 

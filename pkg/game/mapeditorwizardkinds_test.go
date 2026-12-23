@@ -100,6 +100,8 @@ var kindForms = []kindForm{
 	{name: "A12", item: "editor.wizard.a.giveitem", action: true, node: kindNode{12, []uint32{kUnit, kItem}, []uint32{10, 7}}},
 	{name: "A13", item: "editor.wizard.a.replace", action: true, node: kindNode{18, []uint32{kUnit, kUnit}, []uint32{10, 11}}},
 	{name: "A14", item: "editor.wizard.a.giveall", action: true, node: kindNode{28, []uint32{kUnit, kUnit}, []uint32{10, 11}}},
+	{name: "hand over", item: "editor.wizard.a.handitem", action: true, node: kindNode{11, []uint32{kUnit, kUnit, kItem}, []uint32{10, 11, 7}}},
+	{name: "drop all", item: "editor.wizard.a.dropall", action: true, node: kindNode{20, []uint32{kUnit}, []uint32{10}}},
 	{name: "A15", item: "editor.wizard.a.trap", action: true, node: kindNode{25, []uint32{kInt, kInt, kX, kY}, []uint32{3, 4, 7, 8}}, lines: []string{"Power 4", "Point 7,8"}},
 	{name: "A16", item: "editor.wizard.a.unittime", action: true, node: kindNode{30, []uint32{kUnit, kInt, kInt}, []uint32{10, 3, 50}}, lines: []string{"Time 50"}},
 	{name: "A17", item: "editor.wizard.a.action7", action: true, node: kindNode{7, []uint32{kPlayer, kInt}, []uint32{1, 2}}, lines: []string{"Value 2"}},

@@ -28,9 +28,6 @@ type weaponSwapState struct {
 	// previous is the pair it held before its weapon last changed.
 	seen, previous map[sim.EntityID]heldPair
 	plans          []weaponSwapPlan
-	// forced makes rearm and refreshAppearance recompute although the
-	// subject's trackers were seeded from the state already changed.
-	forced bool
 }
 
 // weaponSwapPlan is one unit's swap in progress. Each step is one command
@@ -413,10 +410,11 @@ func changesInventory(k uint8) bool {
 }
 
 // wornBefore is a party member's worn items before the step that applies its
-// pending equip order.
+// pending equip order. layers is that a clothing layer came off in it too.
 type wornBefore struct {
-	id   sim.EntityID
-	worn [sim.EquipSlots]sim.ItemInstance
+	id     sim.EntityID
+	worn   [sim.EquipSlots]sim.ItemInstance
+	layers bool
 }
 
 // queuedEquipActors records, before the step, the worn items of every party
@@ -431,7 +429,9 @@ func (mw *mapWorld) queuedEquipActors() []wornBefore {
 			slices.ContainsFunc(out, func(b wornBefore) bool { return b.id == c.Entity }) {
 			continue
 		}
-		if _, ok := mw.swapMember(c.Entity); !ok {
+		// Whose machine this is does not matter: both players' orders reach
+		// each machine, and each must derive the same numbers from them.
+		if member := mw.equippedMember(c.Entity); member == nil || !data.ComposesFigure(member.Class) {
 			continue
 		}
 		if worn, ok := mw.world.EquippedItems(c.Entity); ok {
@@ -441,37 +441,58 @@ func (mw *mapWorld) queuedEquipActors() []wornBefore {
 	return out
 }
 
-// rearmEquipped re-derives, after the step, each recorded unit whose worn
-// items changed and that is not the tracked member. rearm and
-// refreshAppearance follow only that member, so each such unit becomes the
-// subject for one forced pass of both, and the subject the player had is
-// restored. The pass is the same derivation an equip from that unit's own
-// inventory runs.
-func (mw *mapWorld) rearmEquipped(before []wornBefore) {
-	tracked, ok := mw.trackedMember()
-	if len(before) == 0 || !ok {
-		return
-	}
-	s := &mw.weaponSwap
-	subject := mw.invSubject.ID
+// settleWorn gives, after the step, each recorded unit whose worn things
+// changed the numbers and the figure of what it wears now, and returns the
+// units it derived. It reads the World and the unit's own record and never who
+// sits at this machine, so every machine of a network game writes the same
+// numbers. The tracked member's figure follows in refreshAppearance.
+func (mw *mapWorld) settleWorn(before []wornBefore) []sim.EntityID {
+	var settled []sim.EntityID
 	for _, b := range before {
 		worn, ok := mw.world.EquippedItems(b.id)
-		if b.id == tracked || !ok || itemEquipmentStateEqual(worn, b.worn) {
+		if !ok || !b.layers && itemEquipmentStateEqual(worn, b.worn) {
 			continue
 		}
-		mw.switchInventorySubject(uint32(b.id))
-		if !mw.invSubjectSet || mw.invSubject.ID != uint32(b.id) {
+		if !b.worn[0].Empty() || !worn[0].Empty() {
+			mw.raiseWeaponLatch(b.id)
+		}
+		member, ok := mw.wornRecord(b.id)
+		if !ok {
 			continue
 		}
-		s.forced = true
-		mw.rearm()
-		mw.refreshAppearance()
-		s.forced = false
+		mw.rearmWorn(b.id, memberGear(member, mw.invParty.table), member.WeaponMaterialized, b.worn)
+		settled = append(settled, b.id)
+		if tracked, ok := mw.trackedMember(); !ok || tracked != b.id {
+			mw.redressPerson(b.id)
+		}
 	}
-	if now, _ := mw.trackedMember(); now != tracked {
-		mw.switchInventorySubject(uint32(tracked))
+	return settled
+}
+
+// wornRecord is the record id's numbers derive from: the live party member's,
+// else the one its derivation was installed with.
+func (mw *mapWorld) wornRecord(id sim.EntityID) (mapload.PartyMember, bool) {
+	if member := mw.missionPartyMember(id); member != nil {
+		return *member, true
 	}
-	if mw.invSubject.ID != subject {
-		mw.switchInventorySubject(subject)
+	k := slices.IndexFunc(mw.derives, func(c characterDerive) bool { return c.id == id })
+	if k < 0 {
+		return mapload.PartyMember{}, false
+	}
+	return mw.derives[k].member, true
+}
+
+// raiseWeaponLatch writes to each of id's records that a real weapon stood in
+// slot 1, so the starting weapon no longer fills an empty hand.
+func (mw *mapWorld) raiseWeaponLatch(id sim.EntityID) {
+	materializeStartingWeapon(mw.missionPartyMember(id))
+	for n := range mw.derives {
+		if mw.derives[n].id == id {
+			materializeStartingWeapon(&mw.derives[n].member)
+		}
+	}
+	if roster, placed := mw.rosterMember(id); placed {
+		materializeStartingWeapon(&roster)
+		mw.mission.state.Start.Roster[id] = roster
 	}
 }

@@ -8,7 +8,7 @@ import "testing"
 // rule bound keep their class.
 func TestAnEquipmentCommandStoresTheClassTheBoundRuleAnswers(t *testing.T) {
 	const sword = 0x101
-	rule := func(w *World, id EntityID) (int32, bool) {
+	rule := func(w *World, id EntityID, _ bool) (int32, bool) {
 		slots, ok := w.Equipped(id)
 		if !ok {
 			return 0, false

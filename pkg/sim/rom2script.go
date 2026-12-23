@@ -260,8 +260,8 @@ func (w *World) rom2CellEffect(key uint16, layer int32) bool {
 
 // moveScriptItem is action 11 in both games: the first element of U's bag
 // holding the node's item gives up one unit, the whole element at count 1,
-// and that unit joins V's bag, merged as a pickup merges (R2-ENGINE-1699).
-// A refusal leaves both bags as they were.
+// and that unit joins V's bag, merged as a pickup merges
+// (TRIG-XFERITEM-039, R2-ENGINE-1699). A refusal leaves both bags as they were.
 func (w *World) moveScriptItem(in ScriptInstant) {
 	gi, ok := w.scriptItemHolder(in)
 	if !ok || !in.HasUnit2 {

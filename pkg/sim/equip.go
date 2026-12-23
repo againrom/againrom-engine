@@ -181,6 +181,27 @@ func (w *World) unequip(i, slot int) {
 	w.clearFelled(i)
 }
 
+// undress is the undress action (DIV-6908): unit i's worn things go to its
+// pack, slot 1 to 12, each by the unequip an order runs. A creature, which
+// has no doll, and a unit that is not alive keep theirs; a weapon that is
+// part of the body stays, as death leaves it. A unit an item's loss fells
+// stops there.
+func (w *World) undress(i int) {
+	if !w.entities[i].Humanoid || !w.entities[i].Alive() {
+		return
+	}
+	worn := cloneEquipment(w.equipment[i])
+	for slot := 1; slot <= EquipSlots && w.entities[i].Alive(); slot++ {
+		if item := w.equipment[i][slot-1]; !item.Empty() && !item.innateWeapon() {
+			w.unequip(i, slot)
+		}
+	}
+	w.castObservation.recordUndressed(w.entities[i].ID, worn)
+	if equipmentCodes(worn) != equipmentCodes(w.equipment[i]) {
+		w.reclassAfterEquipment(i, true)
+	}
+}
+
 // Equipped returns id's twelve equipment slots, in slot order, as a copy —
 // Carried's own reason: mutating the result reaches nothing. UNLIKE Carried
 // it costs no fresh append to get that guarantee, because [EquipSlots]uint16

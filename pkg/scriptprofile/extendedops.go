@@ -20,6 +20,8 @@ const (
 	MissionDollOp = 0x410c // DIV-6673
 	// HeroClassOp checks the class of the campaign's starting hero.
 	HeroClassOp = 0x410d
+	// UndressOp takes off everything a unit wears into its pack.
+	UndressOp = 0x410e // DIV-6908
 )
 
 // The classes the hero class check's slot names by number.
@@ -66,6 +68,7 @@ var ExtendedOps = []ExtendedOp{
 	{Name: "unitorder", Ops: []OpID{{false, UnitOrderOp}}, Word: "editor.script.limit.unitorder", Original: true},
 	{Name: "doll", Ops: []OpID{{false, MissionDollOp}}, Word: "editor.script.limit.doll", Counted: true, Original: true},
 	{Name: "heroclass", Ops: []OpID{{true, HeroClassOp}}, Word: "editor.script.limit.heroclass", Counted: true, Original: true},
+	{Name: "undress", Ops: []OpID{{false, UndressOp}}, Word: "editor.script.limit.undress", Counted: true, Original: true},
 }
 
 // ExtendedOpAt is the index in ExtendedOps of the row of a node of the

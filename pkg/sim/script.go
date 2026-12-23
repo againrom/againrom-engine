@@ -127,8 +127,7 @@ const (
 	// 12 CREATES: it makes one unit of the code out of nothing and adds it.
 	// 13 TAKES ONE UNIT AWAY and destroys it: an element at a count of 1
 	// disappears, an element above 1 loses one from its count and keeps its
-	// place. Neither is a transfer — opcode 11 is the transfer, and no shipped
-	// map authors it.
+	// place. Neither is a transfer — opcode 11 is.
 	//
 	// The pair is the map's own way of handing out a quest item and consuming
 	// it at its destination. Implementing them ARMS NO TRIGGER, on the
@@ -1795,6 +1794,11 @@ var sharedInstantOps = map[int32]instantArm{
 	scriptprofile.AddEntryOp: func(w *World, in ScriptInstant, obs *castObs) {
 		w.addDocumentEntry(in.Args[0], in.Args[1])
 	},
+	scriptprofile.UndressOp: func(w *World, in ScriptInstant, obs *castObs) {
+		if i := indexOfEntity(w.entities, in.Unit); in.HasUnit && i >= 0 {
+			w.undress(i)
+		}
+	},
 	scriptprofile.MissionDollOp: func(w *World, in ScriptInstant, obs *castObs) {
 		if in.HasUnit && indexOfEntity(w.entities, in.Unit) >= 0 {
 			w.setMissionDoll(in.Unit, in.Args[0])
@@ -1879,45 +1883,14 @@ var sharedInstantOps = map[int32]instantArm{
 		}
 	},
 	ScriptInstantGiveAll: func(w *World, in ScriptInstant, obs *castObs) {
-		// THE POUR: the WHOLE of Unit's container becomes the tail of Unit2's —
-		// appended, IN UNIT'S OWN ORDER, after whatever Unit2 already held — and
-		// Unit's container becomes NIL rather than truncated, the same state every
-		// entity that has never held anything is already in. There is no capacity
-		// to reach, nothing that can refuse an item and no per-item failure, so
-		// the original's own take-index-0-and-append loop reduces to one append
-		// and one clear: one act with no partial outcome.
+		// The whole of Unit's container goes to Unit2's in Unit's own order. An
+		// element moves with its count and joins the element the receiver
+		// already holds that item in, at that element's place, else the tail.
+		// The worn places of both units, gold and orders are untouched.
 		//
-		// AND THE RECEIVER'S CONTAINER IS FOLDED: the giver's ELEMENTS append
-		// whole — a count moves as one value, which is D-1's point about the two
-		// halves never travelling apart — and the merge then joins each of them
-		// to the element the receiver already holds that code in, at THAT
-		// element's place. Two actors each holding two of one code leave the
-		// receiver with one element at count 4 (AC-6). The receiver's own order is
-		// otherwise untouched, so AC-4's own witness of two pours in sequence
-		// reads exactly as it did.
-		//
-		// NEITHER EQUIPMENT RECORD IS TOUCHED: the container and the twelve worn
-		// places are different state, and a giver wearing armour is still wearing
-		// it after the pour. Nothing else moves either — no gold, no position,
-		// no owner, no group, no state byte, no health, no order and not the tick.
-		//
-		// FOUR REFUSALS, each leaving the world exactly as it was found: no first
-		// reference, no second reference, a reference naming an entity this world
-		// does not hold, and the two references resolving to ONE entity. The
-		// self-transfer is the one refusal with no counterpart on the two
-		// hand-over arms above: the original's own loop removes index 0 and
-		// appends it back, so a self-transfer never terminates. That is undefined
-		// behaviour rather than behaviour, and it is refused here on registerAt's
-		// own precedent — the one other place this file already parts company
-		// with what it reconstructs, and only where the original's own behaviour
-		// is undefined.
-		//
-		// BOTH REFERENCES ARE RESOLVED THROUGH THE WORLD BY ID, not trusted from
-		// the compiled record, on the unit hand-over's own ground: an id fixed at
-		// compile time may no longer be in the world the trigger fires against,
-		// and a miss does nothing. Finding both by id is also what makes which
-		// entities this writes independent of the order the world happens to hold
-		// them in.
+		// A missing reference, an entity this world does not hold and a
+		// transfer to itself change nothing; the original's loop never ends on
+		// the last. Both references are resolved by id when the trigger fires.
 		if !in.HasUnit || !in.HasUnit2 {
 			return
 		}
@@ -1999,26 +1972,12 @@ var sharedInstantOps = map[int32]instantArm{
 	},
 
 	ScriptInstantTakeItem: func(w *World, in ScriptInstant, obs *castObs) {
-		// THE REMOVAL: exactly ONE unit of the node's own code leaves the named
-		// unit's container and is destroyed.
-		//
-		// THE SPLIT IS THE ORIGINAL'S OWN: an element holding one unit is
-		// UNLINKED WHOLE, and an element holding more loses one from its count
-		// and stays exactly where it is (AC-3). Removing the element in both
-		// cases would empty a stack of five on one node; leaving an element at
-		// a count of zero would break the container invariant that no element
-		// holds nothing.
-		//
-		// IT WALKS TO THE FIRST ELEMENT HOLDING THE CODE. Enchanted instances can
-		// now leave several elements with one code, so source order decides which
-		// complete object this code-only script removes. A code the container does
-		// not hold changes nothing — the original's own finder returns null and
-		// the arm falls straight into its notification tail, which writes no
-		// simulation state.
-		//
-		// NOTHING ELSE MOVES, on the give-all's own terms: not the twelve worn
-		// places, which are different state from the container, not the gold, the
-		// position, the owner, the group, the health, the order or the tick.
+		// One unit of the node's item leaves the container and is destroyed: an
+		// element of one goes whole, a larger one loses one from its count and
+		// keeps its place. The first element holding the code gives the unit, so
+		// the pack's order decides among enchanted instances of one code. A code
+		// the container does not hold changes nothing. Worn places, gold and
+		// orders are untouched.
 		i, ok := w.scriptItemHolder(in)
 		if !ok {
 			return

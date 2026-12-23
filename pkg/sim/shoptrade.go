@@ -129,7 +129,7 @@ func (w *World) WearCarried(hero EntityID, bought []ItemStack, steps []WearStep)
 				return false
 			}
 			n.unequip(i, s.Slot)
-			n.reclassAfterEquipment(i)
+			n.reclassAfterEquipment(i, false)
 			if !n.equipment[i][s.Slot-1].Empty() {
 				return false
 			}
@@ -146,7 +146,7 @@ func (w *World) WearCarried(hero EntityID, bought []ItemStack, steps []WearStep)
 			return false
 		}
 		n.equip(i, index, s.Slot, s.Displace)
-		n.reclassAfterEquipment(i)
+		n.reclassAfterEquipment(i, false)
 		if got := n.equipment[i][s.Slot-1]; got.Code != s.Item.Code {
 			return false
 		}

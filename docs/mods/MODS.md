@@ -2421,6 +2421,32 @@ carrying the extended record and a type-7 trigger, two extended records, or a
 value past a limit above is refused, and the message names the trigger and
 the entry.
 
+### Item actions of a trigger
+
+The trigger wizard lists the item actions together, for maps of both games:
+
+| wizard row | action | what it does |
+|---|---|---|
+| Take an item from a unit | 13 | one item leaves the pack and is gone |
+| Give an item to a unit | 12 | one new item comes into the pack |
+| Hand an item over to another unit | 11 | one item goes from the first unit's pack to the second's; a pack without it hands nothing over |
+| Drop all of a unit's items into a sack | 20 | the whole pack goes into the sack on the unit's cell; gold and worn things stay |
+| Give all of a unit's items to another unit | 28 | the whole pack goes to the other unit; worn things stay |
+| Undress a unit | 0x410e | everything worn goes into the unit's own pack |
+
+"Undress a unit" followed by "Give all of a unit's items to another unit" hands over everything, worn things
+included. The rows of a trigger run in order, and each sees what the row before it left.
+
+An item that reaches a pack joins a like stack there, else stands at the pack's end. "Undress a unit" works on the
+hero, a companion, a hired man and any placed person; a creature, a dead unit and a unit that wears nothing are left as
+they are. A weapon that is part of the body stays. A hired man's or an ordinary enemy's figure on the map is his
+kind's and keeps its picture; his numbers change. The unit can put its things on again.
+
+"Undress a unit" is this engine's own action (`DIV-6908`), so its map is an `.almx`: the editor refuses to save it as
+an `.alm`, and the original game runs none of an `.almx`'s triggers. If an original record did hold an action number the
+original does not know, the first game would write "Script: Bad instant" with the number to its log and do nothing
+(`TRIG-ACT-004`); the second game does nothing on a number above 39 either (`R2-ENGINE-2503`).
+
 ### The record's bytes
 
 Every word is a little-endian unsigned 32-bit integer. Append the record

@@ -1675,18 +1675,20 @@ func (mw *mapWorld) redressLifeChanges(before map[sim.EntityID]bool) {
 }
 
 // equipmentClassRule is the class the step stores for each member in before
-// as soon as his equipment command applies, so the step's own swing, shot and
-// cast read it (ANIM-107): the class redressEquipped writes after the step,
-// from the same members and the same look.
+// as soon as his equipment command applies, and for each member and placed
+// hero a script undresses, so the step's own swing, shot and cast read it
+// (ANIM-107): the class written after the step, from the same look.
 func (mw *mapWorld) equipmentClassRule(before []wornBefore) sim.EquipmentClassRule {
-	if len(before) == 0 {
-		return nil
-	}
-	return func(w *sim.World, id sim.EntityID) (int32, bool) {
-		if !slices.ContainsFunc(before, func(b wornBefore) bool { return b.id == id }) {
+	return func(w *sim.World, id sim.EntityID, script bool) (int32, bool) {
+		if !script && !slices.ContainsFunc(before, func(b wornBefore) bool { return b.id == id }) {
 			return 0, false
 		}
 		member := mw.equippedMember(id)
+		if e, _ := w.Entity(id); member == nil && data.FigureIsHero(e.TypeID) {
+			if placed, ok := mw.rosterMember(id); ok && !placed.Hired() && mw.missionPartyMember(id) == nil {
+				member = &placed
+			}
+		}
 		if member == nil {
 			return 0, false
 		}
@@ -3325,7 +3327,7 @@ func (mw *mapWorld) refreshAppearance() {
 		return
 	}
 	eq := mw.currentFigureEquipment()
-	if eq == mw.bodyEquipment && !mw.weaponSwap.forced {
+	if eq == mw.bodyEquipment {
 		return
 	}
 	mw.bodyEquipment = eq
@@ -3353,7 +3355,11 @@ func (mw *mapWorld) refreshAppearance() {
 	}
 }
 
-func (mw *mapWorld) rearm() {
+// rearm follows the tracked member: a changed level, worn thing or layer
+// reaches his numbers and the window's own trackers. settled names the units
+// settleWorn derived in this step; the tracked member among them refreshes his
+// window alone.
+func (mw *mapWorld) rearm(settled ...sim.EntityID) {
 	id, ok := mw.trackedMember()
 	if !ok {
 		return
@@ -3372,11 +3378,10 @@ func (mw *mapWorld) rearm() {
 	eq := mw.currentEquipment()
 	items := mw.currentEquipmentItems()
 	layers := mw.activeLayers(id)
-	forced := mw.weaponSwap.forced
-	if !forced && eq == mw.invEquipment && itemEquipmentStateEqual(items, mw.invEquipmentItems) && !levelMoved && slices.Equal(layers, mw.invLayers) {
+	if eq == mw.invEquipment && itemEquipmentStateEqual(items, mw.invEquipmentItems) && !levelMoved && slices.Equal(layers, mw.invLayers) {
 		return
 	}
-	if !forced && eq == mw.invEquipment && itemEquipmentStateEqual(items, mw.invEquipmentItems) && slices.Equal(layers, mw.invLayers) &&
+	if eq == mw.invEquipment && itemEquipmentStateEqual(items, mw.invEquipmentItems) && slices.Equal(layers, mw.invLayers) &&
 		(mw.world.NativeTrainingNeedsProducer(id) || held && e.NativeTraining.Present && !trainingMoved) {
 		return
 	}
@@ -3384,18 +3389,6 @@ func (mw *mapWorld) rearm() {
 	previous := mw.invEquipmentItems
 	mw.invEquipmentItems = items
 	mw.invLayers = layers
-
-	// THE HERO Rearm RECOMPUTES FROM IS A LOCAL COPY carrying the LIVE LEVELS,
-	// never mw.invParty.hero itself — invParty is resolved once at mission
-	// open and never written again (its own doc) — so the ten numbers a blow
-	// resolves against follow a raise exactly as they already follow an equip.
-	// A subject the world no longer holds keeps the hero's own seeded levels,
-	// currentEquipment's identical reasoning for the equipment array applied to
-	// the levels beside it.
-	hero := mw.invParty.hero
-	if held {
-		hero.Skill = e.TrainedSkills(mw.skillBonus[id])
-	}
 
 	// invWeaponEverEquipped ADVANCES HERE, ahead of the call, on invSkill's
 	// own precedent above: whether slot 1 is occupied THIS tick is a fact
@@ -3414,27 +3407,13 @@ func (mw *mapWorld) rearm() {
 		mw.invWeaponEverEquipped = true
 		materializeStartingWeapon(mw.missionPartyMember(id))
 	}
-	w, wrote := RearmWithLayers(mw.world, id, hero, mw.invParty.profile, mw.invParty.startWeapon, mw.invWeaponEverEquipped, mw.invParty.table,
-		mapload.RotationSpeedBase(mw.invParty.hired, mw.invParty.hiredRotationSpeed, mw.invParty.class, mw.invParty.table), layers, &previous)
-	if !wrote {
+	if slices.Contains(settled, id) {
+		mw.invWeaponEverEquipped = mw.invWeaponEverEquipped || !previous[0].Empty()
+	} else if !mw.rearmWorn(id, mw.invParty, mw.invWeaponEverEquipped, previous) {
 		return
 	}
-	mw.settleSkillBonus(id, mapload.EquippedSkillBonus(items, mw.invParty.profile.Fighter))
 	if now, ok := mw.entity(id); ok {
 		mw.invSkill = now.Skill
-	}
-	mw.refreshWornCharacter(id)
-
-	// The panel names the weapon Rearm resolved. mw.chars is filled at the
-	// mission's open; only a change of worn items changes the name, so it is
-	// written here and not overlaid in entityDraws on every tick. A nil w is
-	// a member without a weapon and clears the name.
-	if char, ok := mw.chars[id]; ok {
-		char.Weapon = ""
-		if w != nil {
-			char.Weapon = w.Name
-		}
-		mw.chars[id] = char
 	}
 }
 
@@ -4374,6 +4353,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	events := report.Casts
 	mw.startCastRuns(report.CastStarts)
 	mw.observeScriptCasts(report.ScriptCasts)
+	equipped = mw.settleUndressed(report.Undressed, equipped)
 	// A successful spell can raise a school level inside StepObserved. Fold
 	// that new level through the complete installed character graph before any
 	// later decision, save, hash or projection can observe a stale sheet.
@@ -4387,9 +4367,8 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	if sink != nil {
 		sink(events)
 	}
-	mw.rearm()
+	mw.rearm(mw.settleWorn(equipped)...)
 	mw.refreshAppearance()
-	mw.rearmEquipped(equipped)
 	mw.redressEquipped(equipped)
 	mw.redressLifeChanges(lives)
 	mw.settleHeroReturn()

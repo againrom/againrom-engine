@@ -444,6 +444,7 @@ type Report struct {
 	ProjectileMarks  []ProjectileMark
 	PurseCredits     []PurseCredit
 	ItemGrants       []ItemGrant
+	Undressed        []Undressed
 	Visits           []BuildingVisit
 	// SackPickups names each pending pickup the order's arm ended this step.
 	SackPickups []SackPickupSettled
@@ -467,7 +468,7 @@ func StepReportedDeals(w *World, cmds []Command, deals DealSource) Report {
 	return Report{Tick: w.Tick(), ScriptMessages: obs.scriptMessages, TriggerTraces: obs.triggerTraces, Casts: obs.casts, CastStarts: obs.castStarts, ScriptCasts: obs.scriptCasts,
 		AreaPaints: obs.paints, Damages: obs.damages, Relocations: obs.relocations, CreatedActors: obs.createdActors,
 		FlightStarts: obs.flightStarts, ProjectilePhases: obs.projectilePhases, ProjectileMarks: obs.projectileMarks, PurseCredits: obs.purseCredits,
-		ItemGrants: obs.itemGrants, Visits: obs.visits, SackPickups: obs.sackPickups, Settled: obs.settled,
+		ItemGrants: obs.itemGrants, Undressed: obs.undressed, Visits: obs.visits, SackPickups: obs.sackPickups, Settled: obs.settled,
 		RoundOver: obs.roundOver}
 }
 

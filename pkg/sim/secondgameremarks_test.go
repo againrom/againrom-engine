@@ -158,6 +158,9 @@ func TestAction11MovesOneItemBetweenBags(t *testing.T) {
 		{"second", secondGameScript(t, nil, []ScriptInstant{{Op: ScriptInstantMoveItem}}, nil)},
 		{"first", mustScript(t, nil, []ScriptInstant{{Op: ScriptInstantMoveItem}}, nil)},
 	} {
+		if gaps := game.script.Unsupported(); len(gaps) != 0 {
+			t.Fatalf("%s: action 11 reported as gap: %+v", game.name, gaps)
+		}
 		w, err := NewStockedWorld(1, Bounds{Width: 16, Height: 16}, ModeCanonical, Terrain{},
 			[]Entity{{ID: 1, X: 1, Y: 1, HP: 10, MaxHP: 10}, {ID: 2, X: 3, Y: 1, HP: 10, MaxHP: 10}}, game.script, Relations{}, nil,
 			[]Stock{{ID: 1, Items: []uint16{9, 9, 5}}, {ID: 2, Items: []uint16{9}}})

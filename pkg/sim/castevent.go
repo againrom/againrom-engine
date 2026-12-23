@@ -134,6 +134,7 @@ type castObs struct {
 	projectileMarks  []ProjectileMark
 	purseCredits     []PurseCredit
 	itemGrants       []ItemGrant
+	undressed        []Undressed
 	visits           []BuildingVisit
 	sackPickups      []SackPickupSettled
 	settled          []CommandSettled
@@ -174,6 +175,19 @@ type ItemGrant struct {
 func (o *castObs) recordItemGrant(holder EntityID, before, after []ItemStack) {
 	if o != nil {
 		o.itemGrants = append(o.itemGrants, ItemGrant{Holder: holder, Before: before, After: after})
+	}
+}
+
+// Undressed is one unit a mission script undressed and what it wore before,
+// for the driver that derives its numbers and its look from the worn set.
+type Undressed struct {
+	Unit EntityID
+	Worn [EquipSlots]ItemInstance
+}
+
+func (o *castObs) recordUndressed(unit EntityID, worn [EquipSlots]ItemInstance) {
+	if o != nil {
+		o.undressed = append(o.undressed, Undressed{Unit: unit, Worn: worn})
 	}
 }
 

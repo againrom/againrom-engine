@@ -23,18 +23,15 @@ func TestActionOutcomeOfAnOperationNoRowDecodes(t *testing.T) {
 	}
 }
 
-// Actions 7, 11, 14 and 15 are read and offer a ready row
-// (R2-ENGINE-2657).
+// Actions 7, 11, 14 and 15 are read and offer a ready row (R2-ENGINE-2657,
+// R2-ENGINE-1699).
 func TestSecondActionsSevenElevenFourteenFifteenAreRead(t *testing.T) {
-	for id, unread := range map[uint32]bool{7: false, 11: false, 14: false, 15: false, 65538: false} {
+	for _, id := range []uint32{7, 11, 14, 15, 65538} {
 		row, ok := OpRow(OpsSecond, false, id)
-		if !ok || row.EffectUnread != unread {
-			t.Errorf("action %d: found %v, effect unread %v, want %v", id, ok, row.EffectUnread, unread)
+		if !ok || row.EffectUnread {
+			t.Errorf("action %d: found %v, effect unread %v, want a read row", id, ok, row.EffectUnread)
 		}
-	}
-	for _, id := range []uint32{7, 11, 14, 15} {
-		row, _ := OpRow(OpsSecond, false, id)
-		if len(row.ReadyPresets()) == 0 {
+		if id != 65538 && len(row.ReadyPresets()) == 0 {
 			t.Errorf("action %d offers no ready row", id)
 		}
 	}

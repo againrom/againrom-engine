@@ -656,6 +656,20 @@ func missionDollRow(ops Ops) Op {
 		Presets: []WizardPreset{{Order: 39, Word: "editor.wizard.a.doll", Fields: map[string]string{"doll": "doll"}}}}
 }
 
+// undressRow is the action that takes off everything a unit wears into its
+// pack (DIV-6908): a row of both games' tables.
+func undressRow(ops Ops) Op {
+	return Op{Ops: ops, ID: UndressOp, Name: "Undress unit (Againrom)", Word: "editor.action.op16654", Decoded: true, Offered: true, Again: true, Signature: sig(unit("unit")),
+		Presets: []WizardPreset{{Order: 21, Word: "editor.wizard.a.undress", SubjectWord: "editor.wizard.s.items"}}}
+}
+
+// The wizard's readings of the original's actions 11 and 20 in both games.
+// They stand with the give-all row, after the take and give item rows.
+var (
+	handItemPreset = WizardPreset{Order: 21, Word: "editor.wizard.a.handitem", Fields: map[string]string{"unit2": "receiver"}}
+	dropAllPreset  = WizardPreset{Order: 21, Word: "editor.wizard.a.dropall", SubjectWord: "editor.wizard.s.items"}
+)
+
 // The mod global operations are rows of both games' tables, built once here
 // (DIV-5108): the same ids, words and wizard readings in each game.
 func readGlobalRow(ops Ops) Op {
@@ -697,7 +711,7 @@ func counterActionRow(ops Ops) Op {
 func moveItemActionRow(ops Ops) Op {
 	return Op{Ops: ops, ID: 11, Name: "Move item between units", Word: "editor.action.op11",
 		Decoded: true, Offered: true, Signature: sig(unit("unit"), unit("unit2"), item),
-		Presets: []WizardPreset{{Order: 41}}}
+		Presets: []WizardPreset{handItemPreset}}
 }
 
 // relocateUnitActionRow is action 27: it moves a unit to a cell, a row of both
@@ -713,7 +727,7 @@ func relocateUnitActionRow(ops Ops) Op {
 // R2-ENGINE-1701).
 func outpostCountdownActionRow(ops Ops) Op {
 	return Op{Ops: ops, ID: 31, Name: "Set group's Outpost respawn timer", Word: "editor.action.op31",
-		Decoded: true, Offered: true, Signature: sig(group, number("countdown")), Presets: []WizardPreset{{Order: 42}}}
+		Decoded: true, Offered: true, Signature: sig(group, number("countdown")), Presets: []WizardPreset{{Order: 41}}}
 }
 
 // ObjectiveOp is the action that sets a sub-objective's state.
@@ -775,7 +789,7 @@ var firstActions = []Op{
 	{ID: 19, Name: "Give unit to player", Word: "editor.action.op19", Decoded: true, Offered: true, Signature: sig(unit("unit"), player("player")), // PARTY-JOIN-025
 		Presets: []WizardPreset{{Order: 5, Word: "editor.wizard.a.giveunit"}}},
 	{ID: 20, Name: "Drop inventory", Word: "editor.action.op20", Decoded: true, Offered: true, Signature: sig(unit("unit")), // TRIG-DROPALL-024
-		Presets: []WizardPreset{}},
+		Presets: []WizardPreset{dropAllPreset}},
 	{ID: 21, Name: "Cast at cell", Word: "editor.action.op21", Decoded: true, Offered: true, Signature: sig(cell("cell"), cell("cell2"), number("spell"), number("power")), // TRIG-CAST-033
 		Presets: []WizardPreset{castCellPreset}},
 	{ID: 22, Name: "Give group to player", Word: "editor.action.op22", Decoded: true, Offered: true, Signature: sig(group, player("player")), // PARTY-JOIN-025
@@ -812,6 +826,7 @@ var firstActions = []Op{
 	giveFolderRow(OpsFirst),
 	addEntryRow(OpsFirst),
 	missionDollRow(OpsFirst),
+	undressRow(OpsFirst),
 	{ID: TeleportCellOp, Name: "Teleport (Againrom)", Word: "editor.action.op16646", Decoded: true, Offered: true, Again: true, Signature: sig(cell("source"), cell("cell2")), // DIV-5200
 		Presets: []WizardPreset{{Order: 35, Word: "editor.wizard.a.teleport", Fields: map[string]string{"source": "teleportsource", "cell2": "teleporttarget"}}}},
 }
@@ -934,7 +949,8 @@ var secondActions = []Op{
 		Presets: []WizardPreset{{Order: 22, Word: "editor.wizard.a.replace", Hint: "editor.wizard.a.replace.hint"}}},
 	{Ops: OpsSecond, ID: 19, Name: "Give unit to player", Word: "editor.second.action.19", Decoded: true, Offered: true, Signature: sig(unit("unit"), player("player")), // R2-ENGINE-1745
 		Presets: []WizardPreset{{Order: 5, Word: "editor.wizard.a.giveunit"}}},
-	{Ops: OpsSecond, ID: 20, Name: "Drop unit's items", Word: "editor.second.action.20", Decoded: true, Offered: true, Signature: sig(unit("unit"))}, // R2-ENGINE-1748
+	{Ops: OpsSecond, ID: 20, Name: "Drop unit's items", Word: "editor.second.action.20", Decoded: true, Offered: true, Signature: sig(unit("unit")), // R2-ENGINE-1748
+		Presets: []WizardPreset{dropAllPreset}},
 	{Ops: OpsSecond, ID: 21, Name: "Cast spell from cell at cell", Word: "editor.second.action.21", Decoded: true, Offered: true, Signature: sig(cell("cell"), cell("cell2"), number("spell"), number("power")), // R2-ENGINE-1741
 		Presets: []WizardPreset{castCellPreset}},
 	{Ops: OpsSecond, ID: 22, Name: "Give group to player", Word: "editor.second.action.22", Decoded: true, Offered: true, Signature: sig(group, player("player")), // R2-ENGINE-1745
@@ -979,6 +995,7 @@ var secondActions = []Op{
 	giveFolderRow(OpsSecond),
 	addEntryRow(OpsSecond),
 	missionDollRow(OpsSecond),
+	undressRow(OpsSecond),
 	// The compiler appends the node's value slots 0 and 1 as bytes to a list
 	// whatever trigger names it (R2-ENGINE-042, R2-ENGINE-1727): a trigger
 	// copy names the same node, so the list gains no entry. The list is the

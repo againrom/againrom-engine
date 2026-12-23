@@ -80,7 +80,7 @@ func lifeWord(e sim.Entity) string {
 
 // readTrialState names the values of w's one reading (sim.ObserveScriptWorld):
 // every unit through the reader of the unit sheet (valuesOf) with its place,
-// side, order, items and effects, and what the script writes beside units. A
+// side, order, items, worn places and effects, and what the script writes beside units. A
 // register a check of an original program owns is left out: the checks write
 // it, not the actions.
 func readTrialState(w *sim.World) trialState {
@@ -109,6 +109,12 @@ func readTrialState(w *sim.World) trialState {
 		}
 		for _, code := range state.CarriedOrder[e.ID] {
 			put("item", int64(code), state.Carried[e.ID][code])
+		}
+		worn, _ := w.Equipped(e.ID)
+		for slot, code := range worn {
+			if code != 0 {
+				put("worn", int64(slot+1), data.ItemCode(code))
+			}
 		}
 	}
 	for _, f := range state.Attached {
@@ -225,7 +231,7 @@ func (t *triggerTrial) change(m trialMark, from, to any) ui.TrialChange {
 		c.ID = &m.id
 	case "item":
 		c.ID, c.Name = &m.id, t.s.inspector.fontUTF8(itemName(data.ItemCode(m.id), t.s.inspector.table))
-	case "spell_effect":
+	case "spell_effect", "worn":
 		c.ID = &m.id
 	case "relation":
 		c.Cell = nil
@@ -252,6 +258,8 @@ func (t *triggerTrial) unit(id sim.EntityID) *ui.TrialUnit {
 // shown is a value of a trialState as the answer gives it.
 func (t *triggerTrial) shown(v any) any {
 	switch v := v.(type) {
+	case data.ItemCode:
+		return t.s.inspector.fontUTF8(itemName(v, t.s.inspector.table))
 	case trialOrder:
 		o := &ui.TrialOrder{Do: v.do, State: v.state, Range: v.span}
 		switch v.do {

@@ -255,14 +255,14 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			}
 		case KindEquip:
 			w.equip(i, int(c.X), int(c.Y), int(c.Spell))
-			w.reclassAfterEquipment(i)
+			w.reclassAfterEquipment(i, false)
 		case KindUnequip:
 			// The move itself is equip.go's own unequip, on equip's own
 			// precedent (D-3): the refusal of an out-of-range or
 			// already-empty slot is that function's, not a guard written
 			// out again here.
 			w.unequip(i, int(c.X))
-			w.reclassAfterEquipment(i)
+			w.reclassAfterEquipment(i, false)
 		case KindAutocast:
 			// The whole arm, on castSpell's own precedent below: a value
 			// is stored and nothing is resolved. Setting it does NOT
@@ -290,7 +290,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			// drop.go's own function again, restated over an equipment
 			// slot instead of a container element.
 			w.dropFromEquipment(i, int(c.Spell), c.X, c.Y)
-			w.reclassAfterEquipment(i)
+			w.reclassAfterEquipment(i, false)
 		case KindReadBook:
 			w.readBook(i, int(c.X))
 		case KindUsePotion:

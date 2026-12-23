@@ -84,8 +84,8 @@ func TestSecondMapRemainingScriptOperationsAreNamedAndEdit(t *testing.T) {
 			t.Errorf("condition %v operation %d is labelled %q", c.condition, c.id, w)
 		}
 	}
-	// Action 11's effect on the first unit's bag is read, like actions 7, 14
-	// and 15 (R2-ENGINE-2657).
+	// The effects of actions 7, 11, 14 and 15 are read (R2-ENGINE-2657,
+	// R2-ENGINE-1699).
 	for _, id := range []uint32{7, 11, 14, 15} {
 		row, _ := scriptprofile.OpRow(scriptprofile.OpsSecond, false, id)
 		if w := word(false, id); row.EffectUnread || strings.Contains(w, "not read") {

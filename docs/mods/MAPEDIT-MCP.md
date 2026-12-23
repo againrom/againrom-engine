@@ -398,6 +398,13 @@ Read tools answer JSON and change nothing:
   a unit or group value outside those choices. The window lists heroes 1 to 8
   and keeps a loaded hero value. `check` names, under `script-reference`, a unit
   value above 11000, which no placement holds.
+- **Item actions.** `write_trigger` takes `a.undress` (unit), `a.handitem`
+  (unit, receiver, item), `a.dropall` (unit) and `a.giveall` (unit, receiver)
+  beside `a.giveitem` and `a.takeitem`. `a.undress` needs an extended map:
+  `fold_script` with `extend` true, then `save_as` to an `.almx`. The rows run
+  in order, so `a.undress` and then `a.giveall` hand over the worn things too.
+  In `try_trigger` a change named `worn` gives the worn place as `id` and the
+  item's name in `from` or `to`.
 - **Groups.** A unit's Add steps include `group`. Without a `group` value a
   new unit takes the lowest group number no unit of the map carries, so each
   unit added that way is a script group of its own; a `group` value always

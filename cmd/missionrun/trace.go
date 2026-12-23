@@ -314,6 +314,10 @@ func instantName(op int32) string {
 		return "additem"
 	case sim.ScriptInstantTakeItem:
 		return "takeitem"
+	case sim.ScriptInstantMoveItem:
+		return "moveitem"
+	case sim.ScriptInstantDropAll:
+		return "dropall"
 	case sim.ScriptInstantStructField:
 		return "structfield"
 	}

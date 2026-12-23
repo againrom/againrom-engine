@@ -128,7 +128,8 @@ func (mw *mapWorld) recomputeCharacter(c *characterDerive, force bool) {
 	}
 	// Read the current member's weapon latch; entry derivation inputs are
 	// frozen and cannot record a later equip, unequip or sale.
-	everEquipped := mw.resolveWeaponMaterialized(mw.missionPartyMember(c.id), eq)
+	// A person outside the party has only this record of a weapon taken off.
+	everEquipped := mw.resolveWeaponMaterialized(mw.missionPartyMember(c.id), eq) || c.member.WeaponMaterialized
 	previous := items
 	if id, ok := mw.trackedMember(); ok && c.id == id {
 		previous = mw.invEquipmentItems
@@ -207,10 +208,45 @@ func (mw *mapWorld) projectDerivedCharacter(id sim.EntityID, d data.Derived) {
 	mw.chars[id] = ch
 }
 
-// refreshWornCharacter re-derives the inventory subject's panel character from
-// the items he now wears, so a statistic an item raises or lowers reaches the
+// memberGear is the part of member's record a rearm reads. The starting weapon
+// stays in it when the latch is up: a worn item of its code may name its spell.
+func memberGear(member mapload.PartyMember, table *mapload.Table) invPartyGear {
+	member.WeaponMaterialized = false
+	return invPartyGear{hero: member.Hero, profile: member.Profile, startWeapon: mapload.MemberWeapon(member, table), table: table,
+		class: member.Class, hired: member.Hired(), hiredRotationSpeed: member.HiredRotationSpeed}
+}
+
+// rearmWorn derives id's numbers from what he wears now and writes them to the
+// World and to his panel character, the weapon's name included. previous is
+// what he wore before, which decides whether the live elemental damage stays.
+func (mw *mapWorld) rearmWorn(id sim.EntityID, p invPartyGear, everEquipped bool, previous [sim.EquipSlots]sim.ItemInstance) bool {
+	hero := p.hero
+	if e, held := mw.entity(id); held {
+		hero.Skill = e.TrainedSkills(mw.skillBonus[id])
+	}
+	w, wrote := RearmWithLayers(mw.world, id, hero, p.profile, p.startWeapon, everEquipped, p.table,
+		mapload.RotationSpeedBase(p.hired, p.hiredRotationSpeed, p.class, p.table), mw.activeLayers(id), &previous)
+	if !wrote {
+		return false
+	}
+	items, _ := mw.world.EquippedItems(id)
+	mw.settleSkillBonus(id, mapload.EquippedSkillBonus(items, p.profile.Fighter))
+	mw.refreshWornCharacter(id, p, everEquipped)
+	// A nil weapon is a bare hand and clears the name.
+	if char, ok := mw.chars[id]; ok {
+		char.Weapon = ""
+		if w != nil {
+			char.Weapon = w.Name
+		}
+		mw.chars[id] = char
+	}
+	return true
+}
+
+// refreshWornCharacter re-derives a rearmed unit's panel character from the
+// items he now wears, so a statistic an item raises or lowers reaches the
 // sheet at the equip and not only at the next skill raise.
-func (mw *mapWorld) refreshWornCharacter(id sim.EntityID) {
+func (mw *mapWorld) refreshWornCharacter(id sim.EntityID, p invPartyGear, everEquipped bool) {
 	e, ok := mw.entity(id)
 	if !ok || e.ActorLoad.Source.Class != 0 {
 		return
@@ -219,8 +255,7 @@ func (mw *mapWorld) refreshWornCharacter(id sim.EntityID) {
 	if !ok {
 		return
 	}
-	p := mw.invParty
-	loadout, ok := mapload.ResolveItemLoadout(items, p.startWeapon, mw.invWeaponEverEquipped, p.table)
+	loadout, ok := mapload.ResolveItemLoadout(items, p.startWeapon, everEquipped, p.table)
 	if !ok {
 		return
 	}
