@@ -23,8 +23,10 @@ func TestSchoolCaptionSourcesAndFallbacks(t *testing.T) {
 		t.Fatalf("school captions: %q / %q", w.SchoolTrain, w.SchoolExit)
 	}
 	for _, lines := range []int{0, 231, 232, 234} {
-		w = LoadInstallWords(installFixture{MainTextPath: textFile(lines, map[int]string{231: "resolved-train"})}, TextCode{}).Words()
+		loaded := LoadInstallWords(installFixture{MainTextPath: textFile(lines, map[int]string{231: "resolved-train"})}, TextCode{})
+		w = loaded.Words()
 		want := ui.AuthoredWords()
+		loaded.fillInnWords(&want)
 		if lines > 231 {
 			want.SchoolTrain = "resolved-train"
 			want.Hover[231] = "resolved-train"
@@ -47,8 +49,10 @@ func TestTavernCaptionSourcesAndFallbacks(t *testing.T) {
 		t.Fatalf("tavern caption resolution: %q / %q / %q / %q", w.TavernHire, w.TavernFire, w.TavernTalk, w.TavernExit)
 	}
 	for _, lines := range []int{0, 242, 243, 258, 259, 261} {
-		w = LoadInstallWords(installFixture{MainTextPath: textFile(lines, map[int]string{258: "resolved-hire"})}, TextCode{}).Words()
+		loaded := LoadInstallWords(installFixture{MainTextPath: textFile(lines, map[int]string{258: "resolved-hire"})}, TextCode{})
+		w = loaded.Words()
 		want := ui.AuthoredWords()
+		loaded.fillInnWords(&want)
 		if lines > 258 {
 			want.TavernHire = "resolved-hire"
 			want.Hover[258] = "resolved-hire"

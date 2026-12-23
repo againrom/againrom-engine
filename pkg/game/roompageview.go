@@ -182,6 +182,9 @@ func placeRoomPerson(s *town.SeatSpec, pic func(string) image.Image, card ui.Tow
 	return p
 }
 
+// seatBox is the size of the picture a seat of s shows.
+func seatBox(s *town.SeatSpec) image.Point { return s.First.Rectangle().Size() }
+
 // placeNotePerson places a selected card that is no person: its line on the
 // card board from the card's offset, wrapped and spread as the QUESTS panel
 // draws a quest's line, and portrait in the figure frame, over a page-sized

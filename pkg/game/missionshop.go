@@ -296,7 +296,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	if v.page != nil {
 		// The page's scenes are the visit's own; the town's come back at its
 		// end.
-		t.room, t.square, t.pages, t.composed = roomSquare, nil, nil, newTownSceneState(nil)
+		t.room, t.composed = roomSquare, newTownSceneState(nil)
 	}
 	v.readPackIndexes(t)
 	row := t.hostShopRow()

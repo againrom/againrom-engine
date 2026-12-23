@@ -18,7 +18,7 @@ const mapInnKey = "map-inn"
 func mapInnTown() *town.Description { return firstMapInn() }
 
 var firstMapInn = sync.OnceValue(func() *town.Description {
-	return mapInnOf(townDescriptions["rom1"], townDescriptions["rom2-town1"].Room("inn"))
+	return mapInnOf(shippedTown("rom1"), shippedTown("rom2-town1").Room("inn"))
 })
 
 // mapInnOf is town d with one more room, the map Inn's: the places, layers and
@@ -95,7 +95,7 @@ func (t *townScreen) questSeatPicture(page *screenart.Set, seats *town.SeatSpec,
 	}
 	var made []image.Image
 	if pic != nil && !pic.Bounds().Empty() {
-		made = []image.Image{fittedPicture(pic, seats.First.Rectangle().Size())}
+		made = []image.Image{fittedPicture(pic, seatBox(seats))}
 	}
 	if v.seatPictures == nil {
 		v.seatPictures = map[questMark][]image.Image{}

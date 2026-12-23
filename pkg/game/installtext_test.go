@@ -200,8 +200,10 @@ func TestInstallWordsResolveEveryDecodedIndex(t *testing.T) {
 			dialogsSlotExitWindows:     "Exit to ~Windows",
 		}),
 	}
-	got := LoadInstallWords(src, TextCode{}).Words()
+	loaded := LoadInstallWords(src, TextCode{})
+	got := loaded.Words()
 	want := ui.AuthoredWords()
+	loaded.fillInnWords(&want)
 	want.NoticeButton = "Ok"
 	want.MissionWon = "Mission Completed"
 	want.MissionLost = "Mission Failed"

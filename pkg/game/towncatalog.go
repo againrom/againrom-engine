@@ -115,6 +115,9 @@ var (
 	townDescriptions map[string]*town.Description
 )
 
+// shippedTown is the shipped description that carries name, nil without one.
+func shippedTown(name string) *town.Description { return townDescriptions[name] }
+
 func init() {
 	townBooks = map[string]*townBook{}
 	townDescriptions = map[string]*town.Description{}

@@ -76,6 +76,7 @@ type PictureCapability struct {
 	Unbound     bool
 	SoundPhase  int32
 	Deformation bool
+	BurnPhase   int32 // the call on which its driver blackens the ground, 0 for never (ANIM-103)
 }
 
 var (
@@ -92,7 +93,7 @@ var (
 var pictureCapabilities = [...][]PictureCapability{
 	SpellGameFirst: {
 		{Picture: 7, Deformation: true},
-		{Picture: 13, Unbound: true},
+		{Picture: 13, Unbound: true, BurnPhase: 8},
 		{Picture: 18, Mark: TargetMarkHeld, Drive: followHalf, Unbound: true},
 		{Picture: 20, Mark: TargetMarkHeal, Drive: followFirst, Unbound: true},
 		{Picture: 24, Mark: TargetMarkHeld, Drive: followHalf, Unbound: true},
@@ -113,6 +114,7 @@ var pictureCapabilities = [...][]PictureCapability{
 	},
 	SpellGameSecond: {
 		{Picture: 7, Deformation: true},
+		{Picture: 13, BurnPhase: 8},
 		{Picture: 16, Drive: followFound},
 		{Picture: 20, Drive: followFound},
 		{Picture: 23, Drive: EffectDrive{EffectStill, FrameCounter}},

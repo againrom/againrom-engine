@@ -195,7 +195,8 @@ func TestCadence1045AreaReleaseRebindsTheBookSweepAfterEveryRemovalShape(t *test
 		t.Run(tc.name, func(t *testing.T) {
 			entities := make([]Entity, 0, 8)
 			for id := EntityID(1); id <= 7; id++ {
-				e := spMage(id, 8, 8, 30, 20, 20, 1<<2)
+				// Each stands on a cell of his own: an area strikes the holder of a cell.
+				e := spMage(id, 6+int32(id-1)%5, 7+int32(id-1)/5*2, 30, 20, 20, 1<<2)
 				e.AttackRelax = 20
 				if tc.felled[id] {
 					e.HP = 5

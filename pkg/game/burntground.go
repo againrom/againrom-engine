@@ -5,16 +5,13 @@ import (
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/render/terrain"
+	"againrom/pkg/rules"
 )
 
-// A Fire Ball's burst is picture 13, and its driver blackens the 3 by 3 block
-// around its cell on call 8, whatever the blast's spread, but for water that no
+// A Fire Ball's burst blackens the 3 by 3 block around its cell on the call its
+// picture's row names, whatever the blast's spread, but for water that no
 // object covers (ANIM-103).
-const (
-	burstPicture    = 13
-	burstBurnPhase  = 8
-	burstBurnRadius = 1
-)
+const burstBurnRadius = 1
 
 // noteBurntGround adds the blocks the bursts blacken in this tick. The marks
 // are the client's own: no SAVE holds one, so a LOAD shows the World's
@@ -26,7 +23,7 @@ func (mw *mapWorld) noteBurntGround() {
 		m = mw.mission.state.Map
 	}
 	for _, p := range mw.world.SavedProjectiles().Items {
-		if p.Picture == burstPicture && p.ActionPhase == burstBurnPhase {
+		if phase := rules.PictureCapabilityOf(mw.world.SpellGame(), p.Picture).BurnPhase; phase != 0 && p.ActionPhase == phase {
 			cx, cy := p.X/256, p.Y/256
 			for y := max(cy-burstBurnRadius, 0); y <= min(cy+burstBurnRadius, size.Height-1, 255); y++ {
 				for x := max(cx-burstBurnRadius, 0); x <= min(cx+burstBurnRadius, size.Width-1, 255); x++ {
