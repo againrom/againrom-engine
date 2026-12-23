@@ -1194,6 +1194,7 @@
 "editor.newmap.alts" = "Случайные высоты"
 "editor.newmap.alts.off" = "Нет"
 "editor.newmap.alts.on" = "Да"
+"editor.newmap.alts.noise" = "Шум -6..6"
 "editor.newmap.tiles" = "Случайные клетки"
 "editor.tools.randomterrain" = "Случайный ландшафт (Ctrl+E)"
 "editor.tools.randomheights" = "Случайные высоты (Ctrl+Shift+R)"

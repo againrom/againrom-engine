@@ -250,7 +250,7 @@ func (s *mapInspectionEdits) heroFace(id int64, heroes ui.HeroAudience) (*image.
 		pic, tried := sp.heroFaces[key]
 		if !tried {
 			r := s.speakerResolver(sp)
-			r.cast = newSpeakerCast(plantedHero(k), &speakerWorld{actors: sp.cast.actors, alive: sp.cast.alive, worn: sp.cast.worn, units: sp.cast.units})
+			r.cast = newSpeakerCast(plantedHero(k), &speakerWorld{actors: sp.cast.actors, alive: sp.cast.alive, worn: sp.cast.worn, units: sp.cast.units, picture: sp.cast.picture})
 			if f, window, ok := r.SpeakerFace(int(id)); ok {
 				pic = ui.SpeakerPortrait(f, window)
 			}

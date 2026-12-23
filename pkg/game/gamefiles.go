@@ -499,17 +499,29 @@ func npcFaceList(t *mapload.Table, whole bool) map[int32]data.NPCFace {
 			if err == nil {
 				rec := data.NPCFace{Kind: data.NPCPortrait, Class: def.TypeID, HasClass: true, Face: int(def.Face),
 					Tokens: data.NPCTokens(data.NPCTokenNotHuman) | data.NPCTokens(data.NPCTokenPicture) | data.NPCTokens(data.NPCTokenFace)}
-				if origin, found := files.portraitByType[def.TypeID]; found && origin.Y != -1 {
-					window := ui.NoticeFaceWindow(origin.X, origin.Y)
-					if window != ui.AuthoredDialogueLayout().PortraitWindow {
-						rec.WindowX, rec.WindowY, rec.HasWindow = window.Min.X, window.Min.Y, true
-					}
+				if window, own := unitPortraitWindow(files, def.TypeID); own {
+					rec.WindowX, rec.WindowY, rec.HasWindow = window.Min.X, window.Min.Y, true
 				}
+				rec.ByNumber = true
 				out[key] = rec
 			}
 		}
 	}
 	return out
+}
+
+// unitPortraitWindow is the dialogue pane's cut of class typeID's portrait
+// where it differs from the authored one.
+func unitPortraitWindow(files *gameFiles, typeID int32) (image.Rectangle, bool) {
+	origin, found := files.portraitByType[typeID]
+	if !found || origin.Y == -1 {
+		return image.Rectangle{}, false
+	}
+	window := ui.NoticeFaceWindow(origin.X, origin.Y)
+	if window == ui.AuthoredDialogueLayout().PortraitWindow {
+		return image.Rectangle{}, false
+	}
+	return window, true
 }
 
 // gameFilesRows are the rows of file readers by the name an edition's Files

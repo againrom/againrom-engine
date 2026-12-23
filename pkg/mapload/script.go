@@ -311,6 +311,8 @@ type ScriptReport struct {
 	// ids to the compiled instant subscript and check subscript they became,
 	// so a dialogue reply can name nodes of the map's own script.
 	ActionOf, CheckOf map[uint32]int32
+	// SecondGroups are the compiled actions that name a second group.
+	SecondGroups []sim.OutpostRef
 }
 
 // The message action's second parameter: 0 shows the event text page as the
@@ -473,6 +475,9 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			continue
 		}
 		instantOf[n.ID] = int32(len(instants))
+		if refd.hasGroup2 {
+			rep.SecondGroups = append(rep.SecondGroups, sim.OutpostRef{Group: refd.group2, Action: int32(len(instants))})
+		}
 		if src.Extended && scriptprofile.InteractiveDialogue(n.Opcode, args[1]) {
 			at := slices.Index(rep.Dialogues, n.Label)
 			if at < 0 {
@@ -767,8 +772,8 @@ type bound struct {
 	hasUnit, hasUnit2 bool
 	seenUnit          int
 
-	group    uint32
-	hasGroup bool
+	group, group2       uint32
+	hasGroup, hasGroup2 bool
 
 	player, player2       uint32
 	hasPlayer, hasPlayer2 bool
@@ -875,6 +880,8 @@ func bindParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool,
 			}
 			if !b.groupSeen {
 				b.group, b.hasGroup, b.groupSeen = v, v != scriptprofile.PartyHeroesGroup || refs.PartyHeroes, true
+			} else if !b.hasGroup2 {
+				b.group2, b.hasGroup2 = v, true
 			}
 		case t == typePlayer:
 			if refs.Players != nil && !refs.Players[v] {

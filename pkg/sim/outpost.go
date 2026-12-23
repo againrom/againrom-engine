@@ -105,6 +105,14 @@ type OutpostMap struct {
 	Runs    bool
 	Entries []OutpostEntry
 	Rule    OutpostRule
+	// SecondRefs are the actions whose second group reference names a group.
+	SecondRefs []OutpostRef
+}
+
+// OutpostRef is a compiled instant's index and the group it names second.
+type OutpostRef struct {
+	Group  uint32
+	Action int32
 }
 
 // OutpostRule is the part of the type-10 pass an entry states as data: whether
@@ -115,13 +123,15 @@ type OutpostRule struct {
 	AnyOwner      bool
 	ProfileReturn bool
 	KeepsID       bool
+	// RunsActions runs each Outpost's action inside the pass, as it is built.
+	RunsActions bool
 }
 
 // MapOutpostRule is the rule of a map's own type-10 entries.
-var MapOutpostRule = OutpostRule{IgnoresGate: false, AnyOwner: false, ProfileReturn: false, KeepsID: false}
+var MapOutpostRule = OutpostRule{IgnoresGate: false, AnyOwner: false, ProfileReturn: false, KeepsID: false, RunsActions: false}
 
 // SessionOutpostRule is the rule of a multiplayer session's map.
-var SessionOutpostRule = OutpostRule{IgnoresGate: true, AnyOwner: true, ProfileReturn: true, KeepsID: true}
+var SessionOutpostRule = OutpostRule{IgnoresGate: true, AnyOwner: true, ProfileReturn: true, KeepsID: true, RunsActions: true}
 
 // OutpostEntry is the part of a type-10 entry the pass carries: the group
 // number it matches, the reload percent, the flag bits (R2-ASSET-120) and the
@@ -164,7 +174,9 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 		return
 	}
 	fixed := in.Rule.ProfileReturn
-	for _, g := range w.savedGroups.Groups {
+	// Read by index: an action run inside the pass may change the registry.
+	for n := 0; n < len(w.savedGroups.Groups); n++ {
+		g := w.savedGroups.Groups[n]
 		owner := g.Owner.Owner
 		if owned, human := w.slotControl(owner); g.Owner.Class != 1 || !(owned || in.Rule.AnyOwner) || human {
 			continue
@@ -187,15 +199,15 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 			o.Radius = memberExtent(w.entities, members)
 		}
 		for _, e := range in.Entries {
-			if fixed {
-				break
-			}
 			if e.Group != o.Group {
 				continue
 			}
-			o.Reload = e.Percent * outpostScale / 100
-			if e.Flags&outpostKeepsSpread == 0 {
-				o.Radius = 0
+			// A session keeps its own delay and spread; the entry's action stays.
+			if !fixed {
+				o.Reload = e.Percent * outpostScale / 100
+				if e.Flags&outpostKeepsSpread == 0 {
+					o.Radius = 0
+				}
 			}
 			o.HasAction = e.Flags&outpostRunsAction != 0 && e.Action >= 0
 			o.Action = 0
@@ -204,7 +216,7 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 			}
 		}
 		if w.game.groupOutpostAction {
-			o.Action, o.HasAction = w.firstGroupAction(o.Group)
+			o.Action, o.HasAction = w.firstGroupAction(o.Group, in.SecondRefs)
 		}
 		o.Countdown = o.Reload
 		for _, i := range members {
@@ -217,15 +229,18 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 			o.Members = append(o.Members, t)
 		}
 		w.outposts = append(w.outposts, o)
+		if in.Rule.RunsActions {
+			w.runOutpostAction(o)
+		}
 	}
 }
 
 // firstGroupAction is the index of the first action, in file order, whose
-// Group reference is group (MISSION-099, DIV-7150).
-func (w *World) firstGroupAction(group uint32) (int32, bool) {
+// first or second Group reference is group (MISSION-099, TRIG-REC-011).
+func (w *World) firstGroupAction(group uint32, second []OutpostRef) (int32, bool) {
 	if w.script != nil {
 		for i, in := range w.script.instants {
-			if in.HasGroup && in.Group == group {
+			if in.HasGroup && in.Group == group || slices.Contains(second, OutpostRef{Group: group, Action: int32(i)}) {
 				return int32(i), true
 			}
 		}
@@ -234,9 +249,8 @@ func (w *World) firstGroupAction(group uint32) (int32, bool) {
 }
 
 // RunBuiltOutpostActions runs each built Outpost's action once, in build
-// order: a fresh start's step, which a LOAD leaves out (R2-ENGINE-4504). The
-// original runs it inside its group loop; here an action cannot change the
-// Groups that loop still reads.
+// order: the step of a fresh start whose pass did not run them itself, which a
+// LOAD leaves out (R2-ENGINE-4504).
 func (w *World) RunBuiltOutpostActions() {
 	for _, o := range slices.Clone(w.outposts) {
 		w.runOutpostAction(o)

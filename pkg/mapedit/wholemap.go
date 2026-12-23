@@ -89,7 +89,8 @@ func (e *Editor) RandomizeTerrain(src func(n int) int, blends []GroupBlend) (boo
 // change up or down, each through the height brush's own rule (heights:
 // fall-off, clamp 0..127, row step 31). The draws per stroke are x, y,
 // radius, change, sign. The format's edge ring (Band), tiles, objects and
-// every record are not touched. It reports whether a byte changed.
+// every record are not touched; r.Noise is noiseHeights instead. It reports
+// whether a byte changed.
 func (e *Editor) RandomizeHeights(src func(n int) int, r Relief) (bool, error) {
 	if src == nil {
 		return false, fmt.Errorf("mapedit: random heights need a random source")
@@ -104,6 +105,9 @@ func (e *Editor) RandomizeHeights(src func(n int) int, r Relief) (bool, error) {
 	w, h := e.GridSize()
 	span := f.required(alm.TypeAltitude)
 	old := append([]byte(nil), e.data[span.payloadOff:span.payloadOff+w*h]...)
+	if r.Noise {
+		return e.applyHeights(span, old, noiseHeights(src, old))
+	}
 	band := e.Band(PlaneHeight)
 	inside := func(next []byte, to func(byte) byte) {
 		for y := band; y < h-band; y++ {
@@ -133,10 +137,27 @@ func (e *Editor) RandomizeHeights(src func(n int) int, r Relief) (bool, error) {
 	if r.Low > 0 || r.High < alm.MaxHeight {
 		inside(next, func(v byte) byte { return byte(min(max(int(v), r.Low), r.High)) })
 	}
-	ed := byteRuns(span, old, next)
+	return e.applyHeights(span, old, next)
+}
+
+// applyHeights makes one edit of the height plane's changed bytes.
+func (e *Editor) applyHeights(sp span, old, next []byte) (bool, error) {
+	ed := byteRuns(sp, old, next)
 	if len(ed) == 0 {
 		return false, nil
 	}
 	e.apply(ed)
 	return true, nil
+}
+
+// noiseHeights steps every height of 7..120, edge ring included, by
+// r/2730 - 6 of a draw r below 32768 (R2-ASSET-470).
+func noiseHeights(src func(n int) int, old []byte) []byte {
+	next := append([]byte(nil), old...)
+	for i, v := range old {
+		if v >= 7 && v <= 120 {
+			next[i] = byte(int(v) + draw(src, 32768)/2730 - 6)
+		}
+	}
+	return next
 }

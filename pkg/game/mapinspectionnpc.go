@@ -133,6 +133,14 @@ func (s *mapInspectionEdits) missionStart() *editorSpeakers {
 		actors: missionSpeakers(m, t, roster, nil, nil, placedEntities(m, world.Entities(), roster, nil)),
 		alive:  mw.entityAlive, worn: mw.equipmentOf,
 		units: newSpeakerUnits(here, m, t, mw.unitEntity, mw.entityLiving),
+		picture: func(id sim.EntityID) *image.RGBA {
+			e, ok := world.Entity(id)
+			if !ok {
+				return nil
+			}
+			r := s.speakerResolver(sp)
+			return infoPortrait(r.src, r.units, e.Class, sp.tiers[id], r.portraits)
+		},
 	})
 	return sp
 }
@@ -222,8 +230,8 @@ func (s *mapInspectionEdits) npcPortraits(choices []ui.InspectionChoice) map[int
 // UnitSpeaker is the speaker that shows placement unit at mission start. A
 // person takes its own NPC record when that record resolves to it, else the
 // lowest speaker that resolves to it, and no record the player's hero answers
-// before it (heroAnswers). A creature takes the lowest speaker
-// whose picture is the one its info window shows. When no speaker shows the
+// before it (heroAnswers). A creature takes its Units row's number, else the
+// lowest speaker whose picture is the one its info window shows. When no speaker shows the
 // unit, the miss says why.
 func (s *mapInspectionEdits) UnitSpeaker(unit int) (int64, ui.SpeakerMiss) {
 	return s.unitSpeaker(unit)
@@ -355,6 +363,12 @@ func (s *mapInspectionEdits) creatureSpeaker(sp *editorSpeakers, unit int, ids [
 	want := infoPortrait(r.src, r.units, e.Class, sp.tiers[e.ID], r.portraits)
 	if want == nil {
 		return 0, miss
+	}
+	// The creature's own number first, where the dialogue shows its picture.
+	if a, ok := sp.cast.actor(e.ID); ok && a.creature {
+		if face, _, ok := r.SpeakerFace(int(a.word)); ok && face == want {
+			return int64(a.word), ui.SpeakerMiss{}
+		}
 	}
 	for _, id := range ids {
 		if face, _, ok := r.SpeakerFace(int(id)); ok && face == want {

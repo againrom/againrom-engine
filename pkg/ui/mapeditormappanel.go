@@ -564,6 +564,12 @@ const (
 	newModeTiles   = "editor.newmap.tiles"
 )
 
+// The values of the random heights row after off.
+const (
+	newHeightsRelief = 1
+	newHeightsNoise  = 2
+)
+
 // newModeFields are the question's rows: the starting height the keyboard
 // types and, where the host offers grounds, the ground and the switches of the
 // random heights and the random tiles.
@@ -578,7 +584,8 @@ func (e *MapEditor) newModeFields() *typedFields {
 		ground.values = append(ground.values, e.terrainWord(l.Name))
 	}
 	switches := []string{e.word("editor.newmap.alts.off"), e.word("editor.newmap.alts.on")}
-	t.fields = append(t.fields, ground, typedField{label: newModeHeights, values: switches}, typedField{label: newModeTiles, values: switches})
+	heights := append(slices.Clone(switches), e.word("editor.newmap.alts.noise"))
+	t.fields = append(t.fields, ground, typedField{label: newModeHeights, values: heights}, typedField{label: newModeTiles, values: switches})
 	return t
 }
 
@@ -596,7 +603,10 @@ func (e *MapEditor) newModeOpen(multi bool) error {
 		source += NewMapLand + strconv.Itoa(int(lands[n].Tile))
 	}
 	step := leaveStep{open: true, tiles: e.prompt.typed.value(newModeTiles) != 0}
-	if e.prompt.typed.value(newModeHeights) != 0 {
+	switch e.prompt.typed.value(newModeHeights) {
+	case newHeightsNoise:
+		step.heights = &Relief{Noise: true}
+	case newHeightsRelief:
 		// The settings the random heights window keeps; the zero value is
 		// the host's defaults.
 		step.heights = &Relief{}

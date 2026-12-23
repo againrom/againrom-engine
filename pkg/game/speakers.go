@@ -89,6 +89,13 @@ func (r *speakerResolver) speakerFigure(fig figureID, eq data.Equipment) *image.
 // is composed whenever the resolved worn set fills it, on both arms.
 func (r *speakerResolver) liveFigure(npc int32, rec data.NPCFace) (*image.RGBA, bool) {
 	if a, ok := r.cast.resolveNPC(npc, rec); ok {
+		if a.creature {
+			var pic *image.RGBA
+			if r.cast.picture != nil {
+				pic = r.cast.picture(a.id)
+			}
+			return pic, pic != nil
+		}
 		var eq data.Equipment
 		if r.cast.worn != nil {
 			eq = r.cast.worn(a.id)
@@ -223,6 +230,10 @@ func (r *speakerResolver) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle
 	if rec.HasWindow {
 		win = ui.NoticeFaceWindow(rec.WindowX, rec.WindowY)
 	}
+	// A creature is cut by its own class's window, not the record's.
+	if a, ok := r.cast.resolveNPC(int32(speaker), rec); ok && a.creature && live && r.figure == nil {
+		win = a.window
+	}
 	return pic, win, pic != nil
 }
 
@@ -247,6 +258,9 @@ func (mw *mapWorld) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle, bool
 			drawn:  mw.drawnFigure,
 			hero:   hero,
 			units:  mw.speakerUnits,
+			picture: func(id sim.EntityID) *image.RGBA {
+				return mw.inspectionUnitPicture(uint32(id))
+			},
 		}),
 	}
 	if mw.invSubjectSet {

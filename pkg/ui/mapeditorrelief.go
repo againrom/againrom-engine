@@ -10,7 +10,7 @@ import (
 // hill or hollow per Cells cells, a radius of SizeFrom..SizeTo cells and a
 // change of HeightFrom..HeightTo, Hollows per cent of them down, a flat step
 // or a smooth fall-off, over the present heights or an even height, within
-// Low..High. The host owns the defaults and the bounds.
+// Low..High, or the noise alone. The host owns the defaults and the bounds.
 type Relief struct {
 	Cells                int
 	SizeFrom, SizeTo     int
@@ -18,6 +18,7 @@ type Relief struct {
 	Hollows              int
 	Step, FromEven       bool
 	Even, Low, High      int
+	Noise                bool
 }
 
 // reliefFields are the window's rows, every setting of Relief: the key of

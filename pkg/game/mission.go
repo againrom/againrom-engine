@@ -94,6 +94,8 @@ type Mission struct {
 	// file has no complete document to give it.
 	fileApplication *fileApplication
 	pendingPickups  []heldStack
+	// secondGroups is the compile's answer for the type-10 pass of a fresh entry.
+	secondGroups []sim.OutpostRef
 
 	// DeadArt resolves a virtual corpse's TypeID. Original LOAD and the admitted
 	// document on native LOAD both reconstruct this presentation-only map.
@@ -341,6 +343,7 @@ func (ms *Mission) bindScript(t *mapload.Table, refs mapload.ScriptRefs) (*sim.S
 	s, rep, raiseErr := tableFiles(t).scriptCompiler.Compile(ms.Map, refs)
 	ms.Raises, ms.RaiseErr, ms.Dialogues = rep.Raises, raiseErr, rep.Dialogues
 	ms.ActionOf, ms.CheckOf = rep.ActionOf, rep.CheckOf
+	ms.secondGroups = rep.SecondGroups
 	ms.OmittedActions, ms.OmittedChecks = rep.OmittedActions, rep.OmittedChecks
 	return s, nil
 }

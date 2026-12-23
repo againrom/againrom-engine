@@ -8,7 +8,8 @@ import "againrom/pkg/formats/alm"
 // whole change over its circle instead of the cosine fall-off. FromEven lays
 // the hills over the height Even instead of the present ones. The result
 // inside the edge ring stays within Low..High. The zero value stands for
-// DefaultRelief.
+// DefaultRelief. Noise is a relief of its own and reads no other setting: the
+// original new map's step of -6..6 on every height of 7..120 (R2-ASSET-470).
 type Relief struct {
 	Cells                int
 	SizeFrom, SizeTo     int
@@ -16,6 +17,7 @@ type Relief struct {
 	Hollows              int
 	Step, FromEven       bool
 	Even, Low, High      int
+	Noise                bool
 }
 
 // DefaultRelief is the settings a random relief starts from.
@@ -45,6 +47,9 @@ func (e *ReliefError) Error() string {
 // Check refuses a setting outside what the height brush and the format take,
 // and a lower bound above its upper one.
 func (r Relief) Check() error {
+	if r.Noise {
+		return nil
+	}
 	for _, f := range []struct {
 		key         string
 		v, min, max int

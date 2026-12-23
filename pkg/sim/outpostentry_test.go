@@ -38,3 +38,33 @@ func TestOutpostKeepsIDSurvivesTheByteForm(t *testing.T) {
 		t.Fatal("the id rule did not survive the byte form")
 	}
 }
+
+// A session keeps a map entry's action and runs it at the build and after a
+// return; a first-game action naming the group second is linked too
+// (R2-ENGINE-4503, R2-ENGINE-4504, MISSION-099, TRIG-REC-011).
+func TestSessionOutpostRunsItsActionAtBuildAndReturn(t *testing.T) {
+	for _, game := range []struct {
+		name   string
+		script *Script
+		in     OutpostMap
+	}{
+		{"second", secondGameScript(t, nil, []ScriptInstant{{Op: ScriptInstantWin, Slot: 3}}, nil),
+			OutpostMap{Rule: SessionOutpostRule, Entries: []OutpostEntry{{Group: 8, Flags: outpostRunsAction, Action: 3}}}},
+		{"first", mustScript(t, nil, []ScriptInstant{{Op: ScriptInstantWin, Group: 30, HasGroup: true}}, nil),
+			OutpostMap{Rule: SessionOutpostRule, SecondRefs: []OutpostRef{{Group: 8}}}},
+	} {
+		w, err := NewSpelledWorld(1, Bounds{Width: 32, Height: 32}, ModeCanonical, nil,
+			[]Entity{outpostActor(1, 2, 8, 10, 10)}, game.script, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.DeclareOutposts(game.in)
+		if w.won != 1 {
+			t.Fatalf("%s build ran the action %d times", game.name, w.won)
+		}
+		w.returnOutpostMembers(0)
+		if w.won != 2 {
+			t.Fatalf("%s return left the count %d", game.name, w.won)
+		}
+	}
+}

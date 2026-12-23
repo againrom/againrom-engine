@@ -220,6 +220,8 @@ modder or developer can notice gets no entry.
 - [ROM2] A mod's mission that replaces one of the campaign and names its own party now opens from the world map; your main party plays it.
 - [BASE] A save made in town now loads after you change the order of your mods. After a mod update, items in the second game's town and with a waiting guest no longer turn into other items.
 - [BASE] The release packages now include almtool, which prints what a map file holds.
+- [BASE] Network maps: the script action tied to a map's outpost now runs when the map starts, and on a second-game map again after the outpost's monsters come back.
+- [ROM2] A dialogue line written for a monster standing on the map now shows that monster's own picture.
 
 ### For map makers and modders
 
@@ -307,6 +309,8 @@ modder or developer can notice gets no entry.
 - [ROM2] A mission row with `after` or `AutoGetMission`, or an inn row, now opens a mission a mod adds, `-check` names what a win really opens, the map editor saves such a row, and a mod's `globalmap.txt` may hold only the cards it changes. A row of kind `campaign` with a `party` is refused at start, and a town save drops the place of a mission the changed mod no longer has.
 - [BASE] The groups bound with Ctrl and a digit are now kept in a mission save, and a save of the original gives its groups too. Before, every digit was empty after a load.
 - [BASE] A Data.bin laid in World\Data now replaces the one in the archive, and update.lst in the game folder makes the files it names be read from the folder, as in the original.
+- [ROM2] Editor: clicking a monster to make it a dialogue speaker now writes the monster's own number.
+- [BASE] Editor: a new map can now be given the original editor's small random noise on its heights.
 
 ### For developers
 

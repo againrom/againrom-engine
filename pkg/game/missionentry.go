@@ -149,13 +149,18 @@ func (e mapEntry) hire(rules campaignService, files *gameFiles, r missionRequest
 	return enterHires(rules, files, r.party, r.town, table)
 }
 
-// declareOutposts runs the type-10 pass a fresh entry's values name, and then
-// each Outpost's action at the build.
-func (e mapEntry) declareOutposts(w *sim.World) {
-	if e.outposts != nil {
-		w.DeclareOutposts(*e.outposts)
+// declareOutposts runs the type-10 pass a fresh entry's values name over the
+// map's entries, each action inside it; an entry with no values of its own runs
+// the actions of the Outposts the map's build declared.
+func (e mapEntry) declareOutposts(ms *Mission, t *mapload.Table) {
+	if e.outposts == nil {
+		ms.World.RunBuiltOutpostActions()
+		return
 	}
-	w.RunBuiltOutpostActions()
+	in := *e.outposts
+	in.Entries = mapload.Outposts(ms.Map, t).Entries
+	in.SecondRefs = ms.secondGroups
+	ms.World.DeclareOutposts(in)
 }
 
 // savedMapAddress is the map a LOAD opens: the one the save's head names,
@@ -452,7 +457,7 @@ func startSeated(r *missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		return nil, nil, err
 	}
 	if r.fresh() {
-		r.fill.declareOutposts(ms.World)
+		r.fill.declareOutposts(ms, table)
 		if err := r.fill.seatLocalHuman(ms); err != nil {
 			return nil, nil, err
 		}

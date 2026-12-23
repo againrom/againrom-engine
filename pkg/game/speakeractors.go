@@ -2,6 +2,7 @@ package game
 
 import (
 	"cmp"
+	"image"
 	"slices"
 
 	"againrom/pkg/data"
@@ -60,8 +61,42 @@ type speakerActor struct {
 	// npc is the campaign npc record this person joined as, 0 for none.
 	npc int32
 
-	// word is the NPC word of a person placed by server id, 0 for any other.
+	// word is the NPC word of a person placed by server id, or the number of a
+	// placed creature's Units row; 0 for any other.
 	word uint16
+
+	// creature answers its number alone and shows the info window's picture,
+	// cut by window (the zero rectangle is the pane's own).
+	creature bool
+	window   image.Rectangle
+}
+
+// creatureSpeakers are the placed creatures of m that carry a number, by
+// placement index: the second game's lookup meets every unit, creature or
+// person (R2-ENGINE-5254), and a creature's number is its Units row's
+// (R2-ENGINE-5258).
+func creatureSpeakers(m *alm.Map, t *mapload.Table) map[int]speakerActor {
+	out := map[int]speakerActor{}
+	if m == nil || t == nil || !t.ActorKindWords || t.Units == nil {
+		return out
+	}
+	files := tableFiles(t)
+	for i, u := range m.Units {
+		r := mapload.Resolve(u, t)
+		if r.Arm != mapload.ArmUnits || !r.Found() {
+			continue
+		}
+		params := t.Units.EntryParams(r.Index)
+		id, ok := data.UnitServerID(params)
+		def, err := data.NewUnitDef(t.Units.EntryName(r.Index), params)
+		if !ok || id <= 0 || err != nil {
+			continue
+		}
+		a := speakerActor{id: sim.EntityID(i), word: uint16(id), typeID: def.TypeID, creature: true}
+		a.window, _ = unitPortraitWindow(files, def.TypeID)
+		out[i] = a
+	}
+	return out
 }
 
 // entitySpeakers is every placed person of m, in ascending entity id: the
@@ -197,8 +232,14 @@ func missionSpeakers(m *alm.Map, t *mapload.Table, roster map[sim.EntityID]maplo
 	for _, a := range persons {
 		byIndex[int(a.id)] = a
 	}
+	creatures := creatureSpeakers(m, t)
 	out := make([]speakerActor, 0, len(placed)+len(party))
 	for _, pe := range placed {
+		if a, ok := creatures[pe.index]; ok {
+			a.id = pe.id
+			out = append(out, a)
+			continue
+		}
 		if p, ok := roster[pe.id]; ok {
 			hero := pe.index < 0 && data.FigureIsHero(pe.typeID)
 			if m != nil && pe.index >= 0 && pe.index < len(m.Units) {
@@ -290,6 +331,8 @@ type speakerWorld struct {
 	drawn func(sim.EntityID, figureID) figureID
 	// units are the units of the map a mod's record can be bound to.
 	units *speakerUnits
+	// picture is the info window's picture of a creature.
+	picture func(sim.EntityID) *image.RGBA
 }
 
 // newSpeakerCast is the one constructor of a cast. The player's direction is
@@ -301,7 +344,7 @@ func newSpeakerCast(party []mapload.PartyMember, w *speakerWorld) speakerCast {
 	c.playerDir, c.hasPlayer = playerDirection(party)
 	if w != nil {
 		c.mapOrder = true
-		c.actors, c.alive, c.worn, c.drawn, c.units = w.actors, w.alive, w.worn, w.drawn, w.units
+		c.actors, c.alive, c.worn, c.drawn, c.units, c.picture = w.actors, w.alive, w.worn, w.drawn, w.units, w.picture
 		if w.hero.Absent {
 			c.playerDir, c.hasPlayer = w.hero.Dir, true
 			// The party leaves the player's character out, so no live actor is
@@ -363,6 +406,9 @@ type speakerCast struct {
 	// units are the units of the map a mod's record can be bound to; nil
 	// where no map is open.
 	units *speakerUnits
+
+	// picture is speakerWorld's.
+	picture func(sim.EntityID) *image.RGBA
 }
 
 // drawnAs is the figure unit id is drawn in, given its own.
@@ -396,7 +442,7 @@ func (c speakerCast) resolve(rec data.NPCFace) (speakerActor, bool) {
 	var first speakerActor
 	found := false
 	for _, a := range c.actors {
-		if c.alive(a.id) && c.matches(rec, a) && (!found || c.mapOrder && speakerBefore(a.id, first.id)) {
+		if !a.creature && c.alive(a.id) && c.matches(rec, a) && (!found || c.mapOrder && speakerBefore(a.id, first.id)) {
 			first, found = a, true
 		}
 	}
