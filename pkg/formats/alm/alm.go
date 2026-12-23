@@ -571,9 +571,11 @@ type fileHeader struct {
 // a struct rather than a tuple — absence is now representable, so a payload
 // slice can only be read together with the flag that says the file had one.
 type recordFrame struct {
-	fh          fileHeader
-	ext         [3][]byte
-	extPresent  [3]bool
+	fh         fileHeader
+	ext        [3][]byte
+	extPresent [3]bool
+	// lastExt is the file from the payload of a list record that ends the walk.
+	lastExt     []byte
 	payloads    [TypeIDCount][]byte
 	headerWords [TypeIDCount]uint32
 	present     [TypeIDCount]bool
@@ -677,6 +679,9 @@ func walkRecordsIn(data []byte, d dialect) (recordFrame, error) {
 		if d == dialectROM2 && typeID >= TypeIDCount && typeID < TypeIDCount+3 {
 			f.extPresent[typeID-TypeIDCount] = true
 			f.ext[typeID-TypeIDCount] = data[payloadStart:payloadEnd]
+			if i == fh.recordCount-1 {
+				f.lastExt = data[payloadStart:]
+			}
 		}
 		// The Againrom records a format's reader takes are its row of
 		// againromRecords; an id it does not take stays where the original

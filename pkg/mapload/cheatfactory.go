@@ -98,7 +98,8 @@ func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, 
 		return sim.Entity{}, nil, worn, err
 	}
 	e, found := w.Entity(0)
-	if !found || Resolve(placement, &local).Index != row {
+	r := Resolve(placement, &local)
+	if !found || r.Index != local.heroTemplate(Resolution{Arm: r.Arm, Index: row}).Index {
 		return sim.Entity{}, nil, worn, fmt.Errorf("actor definition did not construct its exact row")
 	}
 	pack, _ := w.CarriedStacks(e.ID)

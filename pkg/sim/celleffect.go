@@ -719,69 +719,46 @@ func (w *World) blastHasPositiveSpread(e cellEffect, rule SpellRule) bool {
 	return spread > 0
 }
 
-// cellLayerOccupants is every actor covering (x, y) that would reach a cell
-// record's occupant slot, split into the two movement layers: ground and
-// ghost together, the flyer alone.
-//
-// THE DECODED RECORD CAPS EACH LAYER'S SLOT AT ONE ACTOR
-// (`TERR-CELLREC-146`, High): `+0x4` takes an actor of domain 1 or 2, `+0x8`
-// an actor of domain 3, and both adds (at L02040 and
-// L02041) test their slot for occupancy and return without storing when the
-// slot is already taken. So the cap is a consequence of a
-// footprint that ROM1's own movement never lets overlap another one — the
-// branch above exists for a state validated movement does not produce.
-//
-// Reading one occupant per layer for that reachable state — fix round 2,
-// superseded here — made the actor that lost the collision immune to every
-// blast, ring and cloud on the shared cell (round 3 review, R3-A2; the since
-// closed DIV-054 and the still-open DIV-055). This function returns every
-// covering actor of a layer instead of
-// the first one found, which is what applyAreaCells now walks. It keeps the
-// one part of TERR-CELLREC-146 this build's own dwell ladder can maintain
-// unilaterally — `cellRecordHolds` — and gives up only the per-layer cap that
-// depends on a footprint invariant. Runtime movement and placement now enforce
-// it, but constructors, decoded forms and explicit headless force-actions can
-// still present an already-overlapping state. DIV-055 therefore remains open
-// and this function stays total over every state the World type can hold.
-//
-// `+0xc` is the structure slot and `+0x10` the sack slot. Neither is an entity
-// layer, so this helper still returns only ground and air actors;
-// applyAreaCells performs the ring/blast structure read separately, after both
-// actor groups and before advancing to the next cell.
+// cellLayerOccupants is the actor each layer's slot of cell (x, y) holds:
+// ground and ghost together, the flyer alone, at most one each
+// (TERR-CELLREC-146). Where bodies overlap, which only a World built from a
+// file can hold, the slot names its holder; a cell without a taken slot holds
+// the first body in entity order, the order the start enters them
+// (MOVE-088). The structure and sack slots are no entity layer.
 //
 // MOVE-REFRESH-012, MOVE-AREA-038
 func (w *World) cellLayerOccupants(x, y int32) (ground, air []int) {
+	held := [2]int{-1, -1}
 	if x >= 0 && x < 256 && y >= 0 && y < 256 {
 		if c := w.motionCell(uint16(y)<<8 | uint16(x)); c != nil {
 			for layer, slot := range []SavedActorSlot{c.Ground, c.Air} {
 				if slot.Bound && w.currentMotionSlot(slot) {
-					if i := indexOfEntity(w.entities, slot.Entity); i >= 0 {
-						if layer == 0 {
-							ground = append(ground, i)
-						} else {
-							air = append(air, i)
-						}
-					}
+					held[layer] = indexOfEntity(w.entities, slot.Entity)
 				}
 			}
 		}
 	}
+	bound := [2]bool{held[0] >= 0, held[1] >= 0}
 	for i := range w.entities {
 		e := &w.entities[i]
-		if !entityCoversCell(e, x, y) || !w.enteredCell(i, x, y) {
+		if !entityCoversCell(e, x, y) || !w.enteredCell(i, x, y) || !cellRecordHolds(e) {
 			continue
 		}
 		if m := w.motionFor(e.ID); m != nil && m.Current {
 			continue
 		}
-		if !cellRecordHolds(e) {
-			continue
+		layer := e.Domain.layer()
+		if held[layer] < 0 {
+			held[layer] = i
+		} else if !bound[layer] && w.slotHolds(e, x, y) {
+			held[layer], bound[layer] = i, true
 		}
-		if e.Domain.layer() == 0 {
-			ground = append(ground, i)
-		} else {
-			air = append(air, i)
-		}
+	}
+	if held[0] >= 0 {
+		ground = []int{held[0]}
+	}
+	if held[1] >= 0 {
+		air = []int{held[1]}
 	}
 	return ground, air
 }
@@ -931,8 +908,7 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 		ci = indexOfEntity(w.entities, e.Caster)
 	}
 	// Cell order is observable: every ring program paints one cell and walks
-	// that cell's occupant slots before producing the next. Keep the cell list's
-	// decoded order outermost and the world's stable entity-id order inside it.
+	// that cell's occupant slots before producing the next.
 	for _, k := range cells {
 		x, y := keyCell(k)
 		// WHICH LAYERS ARE READ DIFFERS BY MODE (`MAGIC-AREACELL-039`): the
@@ -940,13 +916,6 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 		// `L05437`, `L05438`) and blast (`L05439`, `L05440`,
 		// `L05441`) read all three in `+0x4`, `+0x8`, `+0xc` order. The third
 		// is the registered structure slot; clouds stop after the ground slot.
-		//
-		// EACH LAYER IS EVERY COVERING ACTOR AND NOT ITS FIRST ONE
-		// (R3-A2; cellLayerOccupants above). The decoded record caps a layer's
-		// slot at one, but this build does not maintain the footprint
-		// invariant that cap depends on, so a layer here can hold more than
-		// one actor — every one of them is walked, in the world's stable
-		// entity-id order within the layer.
 		ground, air := w.cellLayerOccupants(x, y)
 		groups := [...][]int{ground, air}
 		read := len(groups)

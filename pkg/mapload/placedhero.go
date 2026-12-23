@@ -74,7 +74,7 @@ func placedHeroTraits(u alm.Unit, t *Table, party []PartyMember) (data.HeroTrait
 	}
 	mage := h.ManaMax > 0
 	typeID := h.TypeID
-	if t.NPC.Hero(int32(u.ClassSubID)) {
+	if r.BuiltAsHero(u, t) {
 		dir, _ := data.FigureFor(h.TypeID, h.Face, h.Gender)
 		typeID = sim.HeroTypeID(mage, dir.Female())
 	}

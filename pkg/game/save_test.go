@@ -846,7 +846,7 @@ func TestEveryMapWorldFieldIsRuled(t *testing.T) {
 	cosmetic := map[string]bool{"prev": true, "crossing": true, "deathSlide": true, "stamped": true, "walk": true, "relocated": true, "died": true, "hurt": true, "blows": true, "strikes": true, "scene": true,
 		"pendingDamage": true, "soundEntities": true, "heard": true,
 		"spellSoundCues": true,
-		"markElements":   true, "fadingMarks": true, "shots": true, "flights": true, "drawnMoving": true}
+		"markElements":   true, "fadingMarks": true, "shots": true, "flights": true, "burnt": true, "drawnMoving": true}
 
 	ft := reflect.TypeOf(mapWorld{})
 	for i := 0; i < ft.NumField(); i++ {

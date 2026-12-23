@@ -68,7 +68,7 @@ func entityFigures(m *alm.Map, t *mapload.Table) map[sim.EntityID]figureID {
 		}
 		dir, face, _ := mapload.PlacedFigure(u, t)
 		out[sim.EntityID(i)] = figureID{Dir: dir, Face: face, Horse: data.FigureHasHorse(d.TypeID),
-			Hero: r.Arm == mapload.ArmNPC && t.NPC.Hero(int32(u.ClassSubID))}
+			Hero: r.BuiltAsHero(u, t)}
 	}
 	return out
 }

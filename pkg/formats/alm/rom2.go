@@ -156,18 +156,29 @@ func decodeMetaROM2(p []byte) (angle float32, info Info, meta Meta, err error) {
 	return angle, info, meta, nil
 }
 
+// listCount is a type-0 list count as the signed loops of types 10 to 12 take
+// it: zero or below reads nothing (R2-ASSET-129).
+func listCount(n uint32) uint64 { return uint64(max(int32(n), 0)) }
+
+// decodeExtension takes the lists by their counts. A size that disagrees with
+// the count misreads the next record, so the map is refused; the walk's last
+// record has no next one, and its count alone decides (R2-ASSET-129).
 func (m *Map) decodeExtension(f recordFrame) error {
-	n10 := uint64(m.Meta.Count10)
+	n10 := listCount(m.Meta.Count10)
 	n11 := m.Meta.Count11
-	n12 := uint64(m.Meta.Count12)
+	n12 := listCount(m.Meta.Count12)
 	want := [3]uint64{
 		rom2Type10Size * n10,
-		rom2Type11A*uint64(n11[0]) + rom2Type11B*uint64(n11[1]) + rom2Type11C*uint64(n11[2]),
+		rom2Type11A*listCount(n11[0]) + rom2Type11B*listCount(n11[1]) + rom2Type11C*listCount(n11[2]),
 		rom2Type12Head + rom2Type12Elem*n12,
 	}
 	for i := range want {
 		if !f.extPresent[i] {
 			continue
+		}
+		last := f.records[len(f.records)-1].TypeID == uint32(TypeIDCount+i)
+		if last && uint64(len(f.lastExt)) >= want[i] {
+			f.ext[i] = f.lastExt[:want[i]]
 		}
 		if uint64(len(f.ext[i])) != want[i] {
 			return fmt.Errorf("alm: type%d payload is %d bytes, want %d", 10+i, len(f.ext[i]), want[i])
@@ -302,7 +313,7 @@ func (m *Map) ShopStocks() (out []ShopStock, ok bool) {
 func (m *Map) listRecords(index int) []byte {
 	var offsets [4]uint64
 	for i, width := range [...]uint64{rom2Type11A, rom2Type11B, rom2Type11C} {
-		offsets[i+1] = offsets[i] + width*uint64(m.Meta.Count11[i])
+		offsets[i+1] = offsets[i] + width*listCount(m.Meta.Count11[i])
 	}
 	p := m.Extension[1]
 	if len(p) == 0 || uint64(len(p)) != offsets[3] {
@@ -321,7 +332,7 @@ type InnOffer struct {
 // InnOffers decodes the type-11a records in file order. ok is false when the
 // map carries no type-11 record or its length disagrees with the type-0 counts.
 func (m *Map) InnOffers() (out []InnOffer, ok bool) {
-	if m.Meta.Count11[0] > 0 && m.listRecords(0) == nil {
+	if listCount(m.Meta.Count11[0]) > 0 && m.listRecords(0) == nil {
 		return nil, false
 	}
 	le := binary.LittleEndian

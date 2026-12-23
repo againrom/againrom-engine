@@ -399,6 +399,37 @@ type Resolution struct {
 	Index int
 	// NPC is the npc record the npc arm looked up; 0 on every other arm.
 	NPC int32
+	// HeroName: the row searched first is named Hero (heroTemplate).
+	HeroName bool
+}
+
+// BuiltAsHero reports whether u's person is built in the hero mode: the npc
+// arm's Hero record, or a row named Hero (UNIT-313).
+func (r Resolution) BuiltAsHero(u alm.Unit, t *Table) bool {
+	return r.HeroName || r.Arm == ArmNPC && t.npc().Hero(int32(u.ClassSubID))
+}
+
+// heroTemplate is the Human constructor's branch for a row name beginning
+// with Hero (UNIT-313): the person is built from the row named by the tail five
+// characters on, under Man_ unless it begins with Man, without equipment. A
+// table without that row keeps the one found.
+func (t *Table) heroTemplate(r Resolution) Resolution {
+	if r.Arm == ArmUnits || !r.Found() {
+		return r
+	}
+	name, _, _ := strings.Cut(t.humans().EntryName(r.Index), ".")
+	if !strings.HasPrefix(name, "Hero") {
+		return r
+	}
+	tail := name[min(len("Hero_"), len(name)):]
+	if !strings.HasPrefix(tail, "Man") {
+		tail = "Man_" + tail
+	}
+	r.HeroName = true
+	if i := data.FindHumanByName(t.humans(), tail); i != data.NotFound {
+		r.Index = i
+	}
+	return r
 }
 
 // Found reports whether the search reached an entry. The searched collections
@@ -456,7 +487,7 @@ const (
 // arm it took and no entry, never with an error: a table and a map are two files
 // that need not have been shipped together.
 func Resolve(u alm.Unit, t *Table) Resolution {
-	return t.unitKeys().resolve(u, t)
+	return t.heroTemplate(t.unitKeys().resolve(u, t))
 }
 
 // UnitKeys is how a placement's keys select its definition, and how a cheat
@@ -1044,7 +1075,7 @@ func definitionForHuman(u alm.Unit, t *Table, resolved ...Resolution) (def data.
 	if err != nil {
 		return data.HumanDef{}, nil, [sim.EquipSlots]sim.ItemInstance{}, nil, false, err
 	}
-	if skipsGear(u, r.Arm) {
+	if skipsGear(u, r) {
 		return d, nil, [sim.EquipSlots]sim.ItemInstance{}, nil, true, nil
 	}
 	worn, rawCarried, wep, err := HumanRowEquipment(c.EntryStrings(r.Index), t)
@@ -1054,7 +1085,7 @@ func definitionForHuman(u alm.Unit, t *Table, resolved ...Resolution) (def data.
 	if g, geared := t.Mods.Gear[GearTarget{Row: r.Index}]; geared {
 		rawCarried = appendBag(rawCarried, g.Pack, t)
 	}
-	worn = placedPersonWorn(worn, r.Arm == ArmNPC && t.npc().Hero(int32(u.ClassSubID)), t)
+	worn = placedPersonWorn(worn, r.BuiltAsHero(u, t), t)
 	return d, wep, worn, rawCarried, true, nil
 }
 

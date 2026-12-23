@@ -126,6 +126,30 @@ func TestSecondGameMapDecodes(t *testing.T) {
 			}
 		}
 	}
+	// The lists are read by their counts: below zero is none, and bytes after
+	// the last record's list are never reached; a record between two others
+	// with a wrong size is refused (R2-ASSET-129).
+	meta := func(c10, c12 uint32) []byte { return rom2Meta(4, 3, 0, 0, 2, c10, [3]uint32{1, 1, 1}, c12, "second") }
+	for _, tc := range []struct {
+		name     string
+		c10, c12 uint32
+		b10, b12 int
+		n10, n12 int
+	}{
+		{"count below zero", ^uint32(0), 2, 0, 84, 0, 84},
+		{"last record longer", 1, 1, 16, 84, 16, 56},
+		{"inner record longer", 1, 2, 32, 84, -1, 0},
+		{"last record shorter", 1, 3, 16, 84, -1, 0},
+	} {
+		m, err := alm.OpenFormat(rom2File(1300, 5, func(p map[uint32][]byte) {
+			p[0], p[10], p[12] = meta(tc.c10, tc.c12), bytesN(tc.b10, 0x51), bytesN(tc.b12, 0x53)
+		}), alm.SecondFormat)
+		if (err != nil) != (tc.n10 < 0) {
+			t.Errorf("%s: %v", tc.name, err)
+		} else if err == nil && (len(m.Extension[0]) != tc.n10 || len(m.Extension[2]) != tc.n12) {
+			t.Errorf("%s: lists of %d and %d bytes, want %d and %d", tc.name, len(m.Extension[0]), len(m.Extension[2]), tc.n10, tc.n12)
+		}
+	}
 }
 
 func TestSecondGameVersionRange(t *testing.T) {

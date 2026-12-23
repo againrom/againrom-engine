@@ -354,6 +354,10 @@ modder or developer can notice gets no entry.
 - [BASE] Editor: a new map can now be given the original editor's small random noise on its heights.
 - [BASE] A save the Load page refuses now says why in the game's language, and quick load gives the same reason as the Load page.
 - [ROM1] An Inn a mod places on a network map of the first game now opens a page when a hero enters. There he takes a quest, reads about it, gives it back and picks his reward, while the map runs on. Before, he was put back on the map at once.
+- [ROM2] A map whose last list holds more data than its count says now opens, and a count below zero means an empty list, as in the original. Before, the game refused such a map.
+- [BASE] A Fire Ball whose damage a mod makes constant now blackens the ground too. Those marks are gone after a load, as in the original.
+- [BASE] Where a map puts two units on one cell, an area spell now strikes only the one that holds the cell, as in the original. Before, it struck both.
+- [BASE] A person placed from a template whose name begins with Hero is now built from the Man template of that name, as a hero and with nothing worn, as in the original. Before, the prefix meant nothing.
 
 ### For developers
 

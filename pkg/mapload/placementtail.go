@@ -122,10 +122,11 @@ func storesShooting(t alm.UnitTail) bool {
 }
 
 // skipsGear reports that the Human constructor builds u's row without its
-// equipment: flag bit 7 reaches the gate on the type-key and definition-id
-// arms, and the NPC arm passes zero (ALM-FLAGPATH-109, UNIT-PLACEGEAR-098).
-func skipsGear(u alm.Unit, arm Arm) bool {
-	return u.Tail.SkipGear && (arm == ArmHumansByType || arm == ArmServerID)
+// equipment: a row named Hero (UNIT-313), or flag bit 7, which reaches the
+// gate on the type-key and definition-id arms; the NPC arm passes zero
+// (ALM-FLAGPATH-109, UNIT-PLACEGEAR-098).
+func skipsGear(u alm.Unit, r Resolution) bool {
+	return r.HeroName || u.Tail.SkipGear && (r.Arm == ArmHumansByType || r.Arm == ArmServerID)
 }
 
 // authoredFacings maps each placement of m whose record authors a facing to

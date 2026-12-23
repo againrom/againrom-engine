@@ -132,7 +132,7 @@ func entitySpeakers(m *alm.Map, t *mapload.Table) []speakerActor {
 		}
 		dir, face, _ := mapload.PlacedFigure(u, t)
 		a := speakerActor{
-			id: sim.EntityID(i), hero: r.Arm == mapload.ArmNPC && t.NPC.Hero(int32(u.ClassSubID)),
+			id: sim.EntityID(i), hero: r.BuiltAsHero(u, t),
 			fig:  figureID{Dir: dir, Face: face},
 			face: int32(face), typeID: d.TypeID,
 		}
@@ -244,7 +244,7 @@ func missionSpeakers(m *alm.Map, t *mapload.Table, roster map[sim.EntityID]maplo
 			hero := pe.index < 0 && data.FigureIsHero(pe.typeID)
 			if m != nil && pe.index >= 0 && pe.index < len(m.Units) {
 				u := m.Units[pe.index]
-				hero = u.Flags&1 != 0 && t != nil && t.NPC.Hero(int32(u.ClassSubID))
+				hero = t != nil && (u.Flags&1 != 0 && t.NPC.Hero(int32(u.ClassSubID)) || mapload.Resolve(u, t).HeroName)
 			}
 			dir, face := memberFigure(p)
 			// A scenario-placed human's drawn class is his row's own TypeID

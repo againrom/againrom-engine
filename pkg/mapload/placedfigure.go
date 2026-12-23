@@ -30,8 +30,7 @@ func PlacedFigure(u alm.Unit, t *Table) (data.FigureDir, int, bool) {
 // placedFigure is PlacedFigure for a placement whose resolution and row the
 // caller already holds.
 func placedFigure(u alm.Unit, r Resolution, d data.HumanDef, t *Table) (data.FigureDir, int) {
-	heroMode := r.Arm == ArmNPC && t.npc().Hero(int32(u.ClassSubID))
-	if !heroMode && data.ComposesFigure(d.TypeID) {
+	if !r.BuiltAsHero(u, t) && data.ComposesFigure(d.TypeID) {
 		b, stored := t.unitKeys().placedFaceByte(u, r.Arm)
 		if !stored {
 			gender := int32(1)

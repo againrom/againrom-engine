@@ -967,7 +967,7 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 		// Only the exact Hero NPC constructor and the summon word hero replace
 		// the Human row's type.
 		typeID := h.TypeID
-		if r := Resolve(u, t); t.heroMode || r.Arm == ArmNPC && t.npc().Hero(int32(u.ClassSubID)) {
+		if r := Resolve(u, t); t.heroMode || r.BuiltAsHero(u, t) {
 			dir, _ := data.FigureFor(h.TypeID, h.Face, h.Gender)
 			typeID = sim.HeroTypeID(h.Profile().ManaColumn, dir.Female())
 		}

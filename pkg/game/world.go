@@ -365,6 +365,9 @@ type mapWorld struct {
 	// healBursts retains fixed-anchor legacy and targetless shower inputs.
 	healBursts []healBurst
 
+	// burnt is the bursts' blackened cells (burntground.go), not saved.
+	burnt []uint16
+
 	// projectiles is the projectile art bundle, keyed by picture id. It is
 	// FIXED, not a memory: loaded once with the archives and assigned when the
 	// mission opens, so the push may read it as freely as it reads the unit
@@ -4511,6 +4514,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	mw.advanceSwings()
 	mw.advanceUnitShots()
 	mw.advanceHealBursts()
+	mw.noteBurntGround()
 	mw.advanceSpellSoundCues()
 	// And the effect-mark elements, in the same window and for the same
 	// reason: one rebuild is one tick here (1002; effectmark.go).
@@ -4859,7 +4863,7 @@ func (mw *mapWorld) pushHeldState() {
 			mw.observeDeath(e.ID)
 		}
 	}
-	mw.view.SetScorchedCellsAt(mw.world.ScorchedCells(), uint64(mw.world.Tick()))
+	mw.view.SetScorchedCellsAt(mw.blackenedCells(), uint64(mw.world.Tick()))
 	mw.view.SetLightClock(mw.world.Tick())
 }
 
@@ -4967,7 +4971,7 @@ func (mw *mapWorld) push() {
 	mw.noteHeard(nil, false)
 	mw.view.SetUnitInspectionPictureSource(mw.inspectionUnitPicture)
 	mw.view.SetStructures(mw.structureDraws())
-	mw.view.SetScorchedCellsAt(mw.world.ScorchedCells(), uint64(mw.world.Tick()))
+	mw.view.SetScorchedCellsAt(mw.blackenedCells(), uint64(mw.world.Tick()))
 	mw.view.SetLightClock(mw.world.Tick())
 	mw.view.SetAmbientWallFire(wallFireAmbientCells(mw.cellEffectsByArm()))
 	mw.view.SetSacks(mw.sackDraws())

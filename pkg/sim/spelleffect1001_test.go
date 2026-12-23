@@ -739,13 +739,8 @@ func TestStagedAreaProgramsUseTheirDecodedOrderedCells(t *testing.T) {
 // this build's Domain.layer() is the same ground/air split. So a cell reaches
 // its ground-layer actors and its flyer, not the first three entities by id.
 //
-// THE DECODED RECORD CAPS EACH ACTOR SLOT AT ONE, because ROM1's own
-// movement refuses to register an actor's footprint over a same-layer cell
-// another actor holds (`TERR-FOOTPRINT-147`). Round 2 read that cap here
-// before this build enforced the footprint invariant, which made entity 5
-// below immune to every area effect. Constructors and canonical decode still
-// accept an already-overlapping state, so the round-3 defensive read of
-// every covering actor remains until DIV-055 defines that import policy.
+// Each actor slot holds one actor, the first to enter (`MOVE-088`), so entity
+// 5, which shares entity 4's cell and layer, takes nothing.
 //
 // The fixture is the representable failure: three decayed bodies on one cell filled
 // a three-slot cap keyed by nothing, and the living actor beneath them took
@@ -786,13 +781,8 @@ func TestAreaApplicationReadsTheDomainKeyedCellOccupantSlots(t *testing.T) {
 						t.Errorf("the cell's first ground-layer occupant %d was not hit", e.ID)
 					}
 				case e.ID == 5:
-					// R3-A2: a second ground-layer actor on the same cell is no
-					// longer immune. TO CONFIRM THE REVERT REDDENS IT, restore
-					// cellSlotOccupants' single-int return and applyAreaCells'
-					// `slots[:read]` cap and rerun: this actor reads 100 (0
-					// damage) again.
-					if e.HP >= 100 {
-						t.Errorf("a second ground-layer actor %d on entity 4's cell was not hit", e.ID)
+					if e.HP != 100 {
+						t.Errorf("a second ground-layer actor %d on entity 4's cell was hit", e.ID)
 					}
 				case e.ID == 6:
 					if hit := e.HP < 100; hit != mode.wantAir {
