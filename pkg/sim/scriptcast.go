@@ -118,8 +118,17 @@ func (w *World) stepScriptCasts(obs *castObs) {
 	}
 	casts := w.casts
 	w.casts = w.casts[:0]
-	for _, c := range casts {
-		w.resolveScriptCast(c, obs)
+	// Each cast of one pass is built before the first is delivered, so an
+	// earlier one that derives the target does not reach the length of a later
+	// one (MAGIC-300, MAGIC-482, UNIT-389).
+	earth := make([]int32, len(casts))
+	for k, c := range casts {
+		if i := indexOfEntity(w.entities, c.Target); c.AtUnit && i >= 0 {
+			earth[k] = w.entities[i].Protection[3]
+		}
+	}
+	for k, c := range casts {
+		w.resolveScriptCast(c, earth[k], obs)
 	}
 	// The list is emptied whatever the arms above did. Clearing the tail keeps
 	// no entity id alive in the slice's spare capacity.
@@ -133,7 +142,7 @@ func (w *World) stepScriptCasts(obs *castObs) {
 // The spell row decides the shape and the instant only the destination: a
 // point row needs a target unit, any other stands on a cell (MAGIC-SHAPE-008).
 // A spell id that names no row lands nothing.
-func (w *World) resolveScriptCast(c scriptCast, obs *castObs) {
+func (w *World) resolveScriptCast(c scriptCast, earth int32, obs *castObs) {
 	if w.relocatesOnCellEvent(c) {
 		w.relocateOnCellEvent(c, obs)
 		return
@@ -148,6 +157,7 @@ func (w *World) resolveScriptCast(c scriptCast, obs *castObs) {
 	if !ok {
 		return
 	}
+	rule.earth, rule.earthRead = earth, c.AtUnit
 	vi, x, y, ok := w.scriptCastDestination(c, rule)
 	if !ok {
 		return

@@ -56,6 +56,8 @@ func (w *World) importLivingActors(batch []OriginalLivingActor, current map[Enti
 			e.NativeBasis = NativeActorBasis{}
 			e.SpeedModifier = 0
 		}
+		// The saved numbers replace the map record's and what stood under them.
+		e.Derived = DerivedWords{}
 		e.liftEffectiveSkills(w.rules)
 		if seen[e.ID] || e.SourceBinding.Class == 0 || (!e.Alive() && !originalDyingEntity(e) && !e.HealthOnly()) || !e.Domain.defined() || !current[e.ID] && (!e.OffMap && (e.X < 0 || e.Y < 0 || e.X >= w.bounds.Width || e.Y >= w.bounds.Height) || e.TokenSize == 0) {
 			return fmt.Errorf("sim: unsupported original actor %d", e.ID)

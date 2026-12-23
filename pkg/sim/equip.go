@@ -16,8 +16,14 @@ func (w *World) ReceiveStockItem(id EntityID, item ItemInstance, slot, displace 
 	if use {
 		if item.Kind == 3 {
 			w.usePotion(i, index)
-		} else if slot > 0 {
+		} else if slot > 0 && slot <= EquipSlots {
+			held := w.equipment[i][slot-1]
 			w.equip(i, index, slot, displace, retained...)
+			// A weapon's attach derives the wearer, and so does an item's
+			// effect (UNIT-351, UNIT-PLACEFRONTIER-099).
+			if slot == slotWeapon+1 || len(item.Effects)+len(held.Effects) != 0 {
+				w.deriveAuthored(i)
+			}
 		}
 		// The unit's making is no order: its pack is a new one.
 		w.entities[i].PackIndex = 0
@@ -33,6 +39,9 @@ func (w *World) AddArmourBlock(id EntityID, defence, absorption int32) {
 	if i := indexOfEntity(w.entities, id); i >= 0 {
 		e := &w.entities[i]
 		e.Defence, e.Absorption = intmath.Add32(e.Defence, defence), intmath.Add32(e.Absorption, absorption)
+		if e.Derived.Present {
+			e.Derived.Defence, e.Derived.Absorption = intmath.Add32(e.Derived.Defence, defence), intmath.Add32(e.Derived.Absorption, absorption)
+		}
 	}
 }
 

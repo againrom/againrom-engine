@@ -176,8 +176,8 @@ func (w *World) beginLoadMutation(i int) loadMutation {
 func (w *World) finishLoadMutation(i int, before loadMutation) bool {
 	defer w.syncSavedPack(i)
 	e := &w.entities[i]
+	oldLoad := e.Load
 	if e.ActorLoad.Present {
-		oldLoad := e.Load
 		_, retained := e.RetainedHumanSpeed()
 		e.ActorLoad.OwnWeight += int16(w.wornWeight(i) - before.worn)
 		e.ActorLoad.Accumulator += w.containerWeight(i) - before.carried
@@ -196,10 +196,12 @@ func (w *World) finishLoadMutation(i int, before loadMutation) bool {
 			e.HumanMovement = HumanMovement{}
 		}
 		e.deriveNativeHumanSpeed()
+		w.deriveOnLoadStep(i, oldLoad)
 		return true
 	}
 	w.recomputeLoad(i)
 	w.entities[i].deriveNativeHumanSpeed()
+	w.deriveOnLoadStep(i, oldLoad)
 	return true
 }
 

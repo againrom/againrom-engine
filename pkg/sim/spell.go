@@ -72,6 +72,10 @@ type SpellRule struct {
 	// itemCast marks a scroll or weapon release, which the second game's
 	// Stone Curse duration reads (R2-ENGINE-025).
 	itemCast bool
+	// earth is the victim's Earth protection when the script made the cast,
+	// read where earthRead is set (curseEarth).
+	earth     int32
+	earthRead bool
 
 	// Restorative is the row's own healing flag, the exact complement of
 	// Damaging over the one row that carries damage columns and heals with
@@ -368,7 +372,7 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32) b
 		// The second game's Stone Curse keeps the low word of its draw over
 		// the signed ceiling; 0 attaches nothing and a word above 9600 never
 		// counts down (R2-ENGINE-025, R2-ENGINE-4702).
-		n := secondCurseCeiling(power, w.entities[ti].Protection[3], rule.itemCast)
+		n := secondCurseCeiling(power, w.curseEarth(ti, rule), rule.itemCast)
 		if duration = uint16(w.uniform(n)); duration == 0 {
 			return false
 		}
@@ -400,6 +404,14 @@ func (w *World) applyPointEffect(ci, ti int, rule SpellRule, kind EffectKind, ma
 		casterID = w.entities[ci].ID
 	}
 	return w.attachEffect(w.entities[ti].ID, casterID, rule, kind, mag, duration, mode)
+}
+
+// curseEarth is the Earth protection of entity ti that Stone Curse reads.
+func (w *World) curseEarth(ti int, rule SpellRule) int32 {
+	if rule.earthRead {
+		return rule.earth
+	}
+	return w.entities[ti].Protection[3]
 }
 
 // pointEffect gives admission and apply the same magnitude and duration.
@@ -435,7 +447,7 @@ func (w *World) pointEffect(ti int, rule SpellRule, power int32) (EffectKind, in
 		if ti >= 0 && ti < len(w.entities) && !w.spellRow().second(rule).drawnDuration {
 			// MAGIC-303, MAGIC-482: the word times 100 less the signed Earth
 			// resistance, divided by 100, kept as a word; zero is one.
-			duration = uint16(scaleByResistance(int64(duration), int16(w.entities[ti].Protection[3])))
+			duration = uint16(scaleByResistance(int64(duration), int16(w.curseEarth(ti, rule))))
 			if duration == 0 {
 				duration = 1
 			}
@@ -443,7 +455,7 @@ func (w *World) pointEffect(ti int, rule SpellRule, power int32) (EffectKind, in
 			// The second game's duration is drawn at the apply up to this
 			// ceiling, and the effect is timed whatever its row parsed to
 			// (R2-ENGINE-025, R2-ENGINE-453).
-			duration = curseCeilingWord(secondCurseCeiling(power, w.entities[ti].Protection[3], rule.itemCast))
+			duration = curseCeilingWord(secondCurseCeiling(power, w.curseEarth(ti, rule), rule.itemCast))
 			mode |= EffectDuration
 		}
 	}

@@ -103,6 +103,7 @@ func (w *World) SetDerived(id EntityID, d DerivedBlock) bool {
 		*e = next
 		return true
 	}
+	w.deriveAuthored(i)
 	if d.BodyPresent {
 		e.NativeBasis = e.NativeBasis.WithBody(d.Body)
 	}

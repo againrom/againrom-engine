@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"strconv"
+	"strings"
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
@@ -266,16 +267,22 @@ func (u *unitTemplateView) meaning(key string, value int64) string {
 		return ""
 	}
 	// A set value carries a line only where the game does not show it as
-	// typed: an NPC-arm placement skips the stores (DIV-3580), and the
-	// derivation or a lone Shooting byte (DIV-3581) can leave another value.
+	// typed: the derivation or a lone Shooting byte (DIV-3581) can leave
+	// another value, and a person holds some values only until a derive.
 	actual, _ := overrideTemplate(u.actual, key)
-	if mapload.Resolve(u.m.Units[u.index], x.table).Arm == mapload.ArmNPC && key != "hp" && key != "mana" && key != "body" && key != "mind" && key != "spirit" && key != "reaction" && key != "speed" && key != "sight" {
-		return fmt.Sprintf(x.word("editor.unit.meaning.ignored"), actual)
-	}
 	if actual != value {
 		return fmt.Sprintf(x.word("editor.unit.meaning.result"), actual)
 	}
+	if r := mapload.Resolve(u.m.Units[u.index], x.table); r.Found() && r.Arm != mapload.ArmUnits && endsAtDerive(key) {
+		return x.word("editor.unit.meaning.untilrecount")
+	}
 	return ""
+}
+
+// endsAtDerive reports whether a person's next derive replaces the map's value
+// of key (UNIT-321).
+func endsAtDerive(key string) bool {
+	return key == "defence" || key == "absorption" || strings.HasPrefix(key, "skill.") || strings.HasPrefix(key, "protection.")
 }
 
 var _ ui.InspectionUnitSettings = (*mapInspectionEdits)(nil)

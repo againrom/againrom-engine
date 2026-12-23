@@ -8,6 +8,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
 )
 
 func TestZeroOwnedStockKeepsItsDecodedForm(t *testing.T) {
@@ -157,5 +158,28 @@ func TestOwnedStockUsesEquipmentDispatchAfterTheRow(t *testing.T) {
 		if before[0] != uint16(sword.Code) || before[1] != uint16(shield.Code) || len(carried) != 2 || carried[0] != uint16(pike.Code) || carried[1] != 0x0e08 {
 			t.Fatal("an unsuited weapon was worn or lost", before, carried)
 		}
+	}
+	// A stock weapon derives its wearer before play, so the map's own numbers
+	// end; in the bag it leaves them (UNIT-PLACEFRONTIER-099, UNIT-351).
+	build := func(dispatch uint16, tail alm.UnitTail) sim.Entity {
+		m := humanMap()
+		m.Units[0].UnitID, m.Units[0].Tail = 7, tail
+		m.FormatVersion, m.Meta.Word2C = 990, 1
+		m.LootSection = alm.LootSection{Body: llJoin(llHead(1, 7, 0, 0, 999), llElement(uint32(pike.Code), dispatch, 0))}
+		w, err := mapload.FromALMWith(m, table, mapload.DifficultyNormal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return w.Entities()[0]
+	}
+	tail := alm.UnitTail{Mana: -1, Defence: 91, Absorption: 92, Skill: [5]uint8{61, 62, 63, 64, 65}, Protection: [5]uint8{71, 72, 73, 74, 75}}
+	none := alm.UnitTail{Mana: -1}
+	if armed, plain := build(1, tail), build(1, none); armed.Derived.Present || tailFields(armed) != tailFields(plain) {
+		t.Fatalf("with a stock weapon in hand: %+v, held %v; want the derived %+v", tailFields(armed), armed.Derived.Present, tailFields(plain))
+	}
+	want := tailFields(build(0, none))
+	want.Defence, want.Absorption, want.Skill, want.Protection = 91, 92, [6]int32{want.Skill[0], 61, 62, 63, 64, 65}, [5]int32{71, 72, 73, 74, 75}
+	if got := build(0, tail); !got.Derived.Present || tailFields(got) != want {
+		t.Fatalf("with a stock weapon in the bag: %+v, want the map's %+v", tailFields(got), want)
 	}
 }

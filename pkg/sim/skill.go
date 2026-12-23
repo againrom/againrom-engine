@@ -276,8 +276,15 @@ func (w *World) awardSkill(ai int, named int32, amount int64, srcIdx int) bool {
 		a.NativeBasis.Scalars[ScalarU130] += uint32(gain)
 	}
 	if !w.raisesSkill(a.SkillXP[slot], before) {
+		// The award itself restores the skills alone (UNIT-352).
+		if a.Derived.Present && a.Skill != a.Derived.Skill {
+			a.Skill = a.Derived.Skill
+			RefreshBook(w.rules, a, w.spells)
+			w.refreshSavedBookRoots(ai)
+		}
 		return false
 	}
+	w.deriveAuthored(ai)
 	w.writeTrainedSkill(ai, a, slot, before+1)
 	RefreshBook(w.rules, a, w.spells)
 	w.refreshSavedBookRoots(ai)

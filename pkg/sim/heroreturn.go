@@ -69,6 +69,7 @@ func (w *World) returnHero(i int, at CellPoint) {
 	hero.HeldOrder = HeldOrder{}
 	hero.CommandGroup = 0
 	hero.setCurrentDefence(doubledDefence(hero.Defence))
+	hero.takeDerived()
 	sum := uint32(0)
 	versus := w.build.SessionRounds && w.build.SessionMap && w.build.GameType.versus()
 	for slot := int32(1); slot < skillSlots; slot++ {

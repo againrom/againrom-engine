@@ -8,7 +8,7 @@ import (
 func TestEditorUnitValueMeaningsExistInBothLanguages(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		b := For(lang)
-		for _, key := range []string{"owner", "classkey", "tier", "class", "definition", "unitdefinition", "npcdefinition", "group", "gear", "skipgear", "ignored", "result"} {
+		for _, key := range []string{"owner", "classkey", "tier", "class", "definition", "unitdefinition", "npcdefinition", "group", "gear", "skipgear", "result", "untilrecount"} {
 			id := "editor.unit.meaning." + key
 			text := b.Text(id)
 			if text == id || text == "" || strings.ContainsAny(text, "ёЁ") {

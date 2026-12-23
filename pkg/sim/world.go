@@ -796,6 +796,11 @@ type Entity struct {
 	KindWord  uint16
 	MainSkill int32
 
+	// Derived holds a placed Human's derived words while his map record's
+	// own stand (DerivedWords). Its own byte form section and SAV's current
+	// values carry it.
+	Derived DerivedWords
+
 	// HandedOver marks an actor a hand-over gave to a player, the second
 	// game's +0x204 (R2-ENGINE-3750, R2-ENGINE-5223); no rule reads it, and
 	// SAVE writes it in the record's packed word.

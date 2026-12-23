@@ -33,6 +33,7 @@ func (w *World) usePotion(i, index int) bool {
 }
 
 func (w *World) applyPotion(i, index int, item ItemInstance) bool {
+	w.deriveAuthored(i)
 	for _, effect := range item.Effects {
 		e := &w.entities[i]
 		mode := EffectMode(effect.Mode)

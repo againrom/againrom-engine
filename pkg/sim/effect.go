@@ -252,6 +252,9 @@ func (w *World) applyEffectDeltaMode(i int, kind EffectKind, amount int32, mode 
 	if w.entities[i].ActorLoad.Source.Class != 0 {
 		return w.sourceEffectMode(i, kind, amount, mode)
 	}
+	// The derive comes at the delivery: every cast has computed its length and
+	// power by now, from a placed Human's map values (MAGIC-482, UNIT-389).
+	w.deriveAuthored(i)
 	// ITEM-EFFSYM-148 (High): a signed modifier speed above 24 is zeroed
 	// before every dispatch of any kind, and the dispatch ends in a recompute.
 	if e := &w.entities[i]; e.nativeHumanoid() && w.clearsSpeedModifier(int16(e.SpeedModifier)) {

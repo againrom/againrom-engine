@@ -55,9 +55,9 @@ func storedStat(v int32, override uint8) int32 {
 }
 
 // withTailWords applies the stores that follow the derivation to the actor
-// definition of placement u, resolved on arm. An NPC-arm placement keeps its
-// derived defence, absorption, skills and protections (DIV-3580).
-func withTailWords(d sim.ActorDefinition, u alm.Unit, arm Arm, r *CreatureDifficulty) sim.ActorDefinition {
+// definition of placement u, on every arm alike (UNIT-321). A Human keeps
+// what they replace for his next derive; a creature's values are for good.
+func withTailWords(d sim.ActorDefinition, u alm.Unit, r *CreatureDifficulty) sim.ActorDefinition {
 	if u.HasCurrentHP {
 		d.HP = int32(u.CurrentHP)
 	}
@@ -89,9 +89,8 @@ func withTailWords(d sim.ActorDefinition, u alm.Unit, arm Arm, r *CreatureDiffic
 		d.SuppressCorpseLoot = true
 		d.GoldChance, d.TreasureMin, d.TreasureMax, d.DeathItem = 0, 0, 0, sim.DeathItemRoll{}
 	}
-	if arm == ArmNPC {
-		return d
-	}
+	derived := sim.DerivedWords{Present: true, Defence: d.Defence, Absorption: d.Absorption, Skill: d.Skill, Protection: d.Protection}
+	before := d
 	if t.Defence != 0 && !r.RowStats {
 		d.Defence = int32(t.Defence)
 	}
@@ -107,6 +106,9 @@ func withTailWords(d sim.ActorDefinition, u alm.Unit, arm Arm, r *CreatureDiffic
 		if v != 0 {
 			d.Protection[i] = int32(v)
 		}
+	}
+	if d.Humanoid && d != before {
+		d.Derived = derived
 	}
 	return d
 }

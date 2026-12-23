@@ -1400,6 +1400,7 @@ func (w *World) restoreAfterHealthGain(i int, before int32) {
 	}
 	e.clearDecay()
 	e.setCurrentDefence(doubledDefence(e.Defence))
+	w.deriveAuthored(i)
 	if e.HeldOrder.Kind == HeldOrderFrozen {
 		e.HeldOrder = HeldOrder{}
 	}

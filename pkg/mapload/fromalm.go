@@ -289,7 +289,7 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 		// tail's words and bytes after the derivation, an authored current
 		// health signed and verbatim, while the second game's creature
 		// placement health follows the Easy factor with the maximum (DIV-4698).
-		def := withTailWords(b.actorDefinition(t), u, Resolve(u, t).Arm, t.creatureDifficulty())
+		def := withTailWords(b.actorDefinition(t), u, t.creatureDifficulty())
 		if u.HasCurrentHP && Resolve(u, t).Arm == ArmUnits {
 			def.HP = t.creatureDifficulty().AuthoredHealth(def.HP, def.MaxHP, diff)
 		}

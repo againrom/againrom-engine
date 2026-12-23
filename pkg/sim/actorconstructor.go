@@ -55,6 +55,8 @@ type ActorDefinition struct {
 	// (Entity.KindWord); the first game's definitions leave both zero.
 	KindWord  uint16 `json:",omitempty"`
 	MainSkill int32  `json:",omitempty"`
+	// Derived is set where a placement's own values stand over a Human's.
+	Derived DerivedWords `json:",omitzero"`
 }
 
 // ActorPlacement is where and for whom a new actor stands: its id, cell and
@@ -103,7 +105,7 @@ func NewActor(d ActorDefinition, at ActorPlacement) Entity {
 		GoldChance: d.GoldChance, TreasureMin: d.TreasureMin, TreasureMax: d.TreasureMax, DeathItem: d.DeathItem,
 		Skill: d.Skill, SkillXP: d.SkillXP, SuppressCorpseLoot: d.SuppressCorpseLoot,
 		NativeBasis: d.NativeBasis, NativeClass: d.NativeClass, NativeTraining: d.NativeTraining,
-		KindWord: d.KindWord, MainSkill: d.MainSkill,
+		KindWord: d.KindWord, MainSkill: d.MainSkill, Derived: d.Derived,
 	}
 }
 

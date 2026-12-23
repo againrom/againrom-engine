@@ -35,10 +35,10 @@ func TestSecondGamePlacementStatsAreRowNumbers(t *testing.T) {
 func TestSecondGameMapTailDefenceAndAbsorptionAreNotRead(t *testing.T) {
 	u := alm.Unit{Tail: alm.UnitTail{Defence: 9, Absorption: 8}}
 	d := sim.ActorDefinition{Defence: 1, Absorption: 2}
-	if got := withTailWords(d, u, ArmServerID, SecondGameCreatureDifficulty); got.Defence != 1 || got.Absorption != 2 {
+	if got := withTailWords(d, u, SecondGameCreatureDifficulty); got.Defence != 1 || got.Absorption != 2 {
 		t.Errorf("second game: defence %d absorption %d, want the row's 1 and 2", got.Defence, got.Absorption)
 	}
-	if got := withTailWords(d, u, ArmServerID, FirstGameCreatureDifficulty); got.Defence != 9 || got.Absorption != 8 {
+	if got := withTailWords(d, u, FirstGameCreatureDifficulty); got.Defence != 9 || got.Absorption != 8 {
 		t.Errorf("first game: defence %d absorption %d, want the record's 9 and 8", got.Defence, got.Absorption)
 	}
 }

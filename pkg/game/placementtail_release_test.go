@@ -138,6 +138,86 @@ func tailEntity(t *testing.T, w *sim.World, unit uint16) sim.Entity {
 	return sim.Entity{}
 }
 
+// tailSession starts a mission through the mission door with a new hero and
+// closes its opening messages.
+func tailSession(t *testing.T, mission int) (*FrontEnd, *ui.App) {
+	t.Helper()
+	f := releaseFront(t)
+	f.Options = OptionsStore{}
+	f.SetDeterministicFrames(true)
+	party := f.ChargenParty(ui.ChargenResult{Name: "TailProbe", Choices: []int{1, 0, 3}, Stats: []int{31, 27, 24, 29}})
+	app := f.App("placement tail SAVE")
+	t.Cleanup(app.StopAudio)
+	app.Layout(1024, 768)
+	f.ConfigureSaveSeams(app, SaveStore{Dir: t.TempDir()}, OriginalStore{}, nil)
+	if err := app.OpenMission(f.missionOpener(mission, party, nil, nil, nil)); err != nil {
+		t.Fatal(err)
+	}
+	app.Layout(1024, 768)
+	if err := app.HeadlessKey("0"); err != nil {
+		t.Fatal(err)
+	}
+	for k := 0; k < 8; k++ {
+		if _, _, open := f.LiveNotice(); !open {
+			break
+		}
+		if err := app.HeadlessKey("enter"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return f, app
+}
+
+// TestReleaseMapValuesLastUntilTheFirstDerive: scn:151's Lord, placed by an
+// NPC record, and a creature of scn:140 hold their records' bytes, also over
+// SAVE and a cold LOAD. The script's Stone Curse reads the Lord's 100 and lasts
+// one sub-tick, and he is derived by sub-tick 11 (UNIT-389, MAGIC-482); the
+// creature keeps its values.
+func TestReleaseMapValuesLastUntilTheFirstDerive(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
+	for _, c := range []struct {
+		mission int
+		unit    uint16
+		human   bool
+	}{{151, 205, true}, {140, 28, false}} {
+		t.Run(fmt.Sprint(c.mission), func(t *testing.T) {
+			f, app := tailSession(t, c.mission)
+			rec := tailRecord(t, f, c.mission, c.unit)
+			start := tailEntity(t, f.live.world, c.unit)
+			assertTailApplied(t, "at the start", rec, start)
+			if start.Humanoid != c.human || start.Derived.Present != c.human || rec[0x3e] != 100 && c.human {
+				t.Fatalf("unit %d: Human %v, derived words held %v", c.unit, start.Humanoid, start.Derived.Present)
+			}
+			dir, raw := castOrderF2Save(t, f, app, "values")
+			tailSaved(t, raw, c.unit, start)
+			g, _ := castOrderSession(t, dir)
+			for _, w := range []*sim.World{f.live.world, g.live.world} {
+				e := tailEntity(t, w, c.unit)
+				if tailValues(e) != tailValues(start) || e.Derived != start.Derived {
+					t.Fatalf("after SAVE and LOAD: %s, held %+v; want %s, held %+v", tailValues(e), e.Derived, tailValues(start), start.Derived)
+				}
+				curse := uint16(0)
+				for range 11 {
+					sim.Step(w, nil)
+					for _, a := range w.ActiveEffects() {
+						if a.Target == e.ID && a.Spell == 20 {
+							curse += a.Remaining
+						}
+					}
+				}
+				e = tailEntity(t, w, c.unit)
+				if !c.human {
+					assertTailApplied(t, "after eleven sub-ticks", rec, e)
+					continue
+				}
+				if e.Derived.Present || e.Defence != 15 || e.Absorption != 0 || e.Protection != [5]int32{8, 8, 8, 8, 8} || curse != 1 {
+					t.Fatalf("after eleven sub-ticks: %s, curse %d; want defence 15, absorption 0, protections 8 and one sub-tick of the curse", tailValues(e), curse)
+				}
+			}
+		})
+	}
+}
+
 // TestReleasePlacementTailSurvivesSaveColdLoad starts each mission through
 // the mission door, checks the applied override bytes on its actors, saves
 // SAV through F2, loads it cold and steps both sessions: the values hold.
@@ -152,29 +232,7 @@ func TestReleasePlacementTailSurvivesSaveColdLoad(t *testing.T) {
 		{41, []uint16{38}},       // a Human: five skills over the trained levels
 	} {
 		t.Run(fmt.Sprint(c.mission), func(t *testing.T) {
-			f := releaseFront(t)
-			f.Options = OptionsStore{}
-			f.SetDeterministicFrames(true)
-			party := f.ChargenParty(ui.ChargenResult{Name: "TailProbe", Choices: []int{1, 0, 3}, Stats: []int{31, 27, 24, 29}})
-			app := f.App("placement tail SAVE")
-			t.Cleanup(app.StopAudio)
-			app.Layout(1024, 768)
-			f.ConfigureSaveSeams(app, SaveStore{Dir: t.TempDir()}, OriginalStore{}, nil)
-			if err := app.OpenMission(f.missionOpener(c.mission, party, nil, nil, nil)); err != nil {
-				t.Fatal(err)
-			}
-			app.Layout(1024, 768)
-			if err := app.HeadlessKey("0"); err != nil {
-				t.Fatal(err)
-			}
-			for k := 0; k < 8; k++ {
-				if _, _, open := f.LiveNotice(); !open {
-					break
-				}
-				if err := app.HeadlessKey("enter"); err != nil {
-					t.Fatal(err)
-				}
-			}
+			f, app := tailSession(t, c.mission)
 			for _, u := range c.units {
 				assertTailApplied(t, fmt.Sprintf("mission %d unit %d", c.mission, u), tailRecord(t, f, c.mission, u), tailEntity(t, f.live.world, u))
 			}
@@ -271,7 +329,7 @@ func humanHealthMaximum(body int32, fighter bool, skill [data.SkillSlots]int32) 
 // Every present byte of every Cross.ALM tail record (EN) is its actor's
 // value; scn:141's Body 15 Human takes the health maximum HERO-HP-072
 // computes from Body 15 and the lesser live health; scn:151's NPC-arm Lord
-// keeps his derived absorption and protections (DIV-3580). Bit 7 ships on no
+// holds his record's absorption and protections (UNIT-389). Bit 7 ships on no
 // record (ALM-FLAGCORP-110), so a synthetic bit on scn:10's brigands removes
 // the row's equipment on the type-key arm and leaves a creature's weapon.
 func TestReleasePlacementTailWitnesses(t *testing.T) {
@@ -310,15 +368,14 @@ func TestReleasePlacementTailWitnesses(t *testing.T) {
 			e.NativeBasis.Body, e.HP, e.MaxHP, min(want, template), want, template)
 	}
 
-	// scn:151's NPC-arm Lord keeps his derived absorption and protections
-	// against his record's 240 and 100s (DIV-3580); the control is the same
-	// record off the NPC arm, which stores them.
+	// scn:151's NPC-arm Lord holds his record's 240 and 100s (UNIT-389), as
+	// the same record does off the NPC arm.
 	addr, _ = MissionMap(151)
 	b151 := slices.Clone(tailMap(t, f, addr))
 	w, m = tailSpawn(t, f, b151)
 	lord := tailEntity(t, w, 205)
-	if r := mapload.Resolve(m.Units[lord.ID], f.Table); r.Arm != mapload.ArmNPC || lord.Absorption == 240 || lord.Protection[3] == 100 {
-		t.Fatalf("scn:151 unit 205 on the %v arm: absorption %d protections %v, want the derived values on the NPC arm", r.Arm, lord.Absorption, lord.Protection)
+	if r := mapload.Resolve(m.Units[lord.ID], f.Table); r.Arm != mapload.ArmNPC || lord.Absorption != 240 || lord.Protection != [5]int32{100, 100, 100, 100, 100} {
+		t.Fatalf("scn:151 unit 205 on the %v arm: absorption %d protections %v, want 240 and 100s on the NPC arm", r.Arm, lord.Absorption, lord.Protection)
 	}
 	tailPayload(t, b151)[int(lord.ID)*70+0x0c] &^= 1
 	w, _ = tailSpawn(t, f, b151)

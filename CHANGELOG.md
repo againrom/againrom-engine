@@ -191,6 +191,7 @@ modder or developer can notice gets no entry.
 - [ROM1] A mission now ends when two events of victory or of defeat happen at once; before, it went on for ever.
 - [ROM1] A mage's automatic casting now takes targets that your side or your allies see; before, only those the mage saw himself.
 - [ROM1] Prismatic Spray now sends further rays only to targets within the spell's range of the caster; before, at any distance.
+- [ROM1] A person on a map is now as tough as the map says until the first spell, potion or change of weapon; then his usual numbers return. The lord of mission 151 starts with the absorption and protections of his map, which were ignored before, and the first Stone Curse on him lasts only a moment; two people of mission 41 no longer keep the skills of the map for the whole mission. A creature keeps its numbers for good.
 
 ### For developers
 
