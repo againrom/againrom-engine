@@ -225,6 +225,12 @@ func (a *App) stepCutscene(in appInput, now time.Time) {
 		a.StopCutscene()
 		return
 	}
+	// A movie holds its frame while the window has no focus, in both games
+	// (VIDEO-035, VIDEO-073, R2-ENGINE-5256, R2-ENGINE-5130).
+	if in.Unfocused {
+		a.cutscene.Hold(now)
+		return
+	}
 	if a.cutscene.FinalFrame() && !a.cutsceneFinalPresented {
 		return
 	}

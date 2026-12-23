@@ -112,7 +112,6 @@ and adds the new file to the table below.
 |---|
 | `docs/divergences/accepted/base/client.md` |
 | `docs/divergences/accepted/base/inventory.md` |
-| `docs/divergences/accepted/base/magic.md` |
 | `docs/divergences/accepted/base/map-editor-maps-and-units.md` |
 | `docs/divergences/accepted/base/menus.md` |
 | `docs/divergences/accepted/base/saves.md` |

@@ -40,6 +40,12 @@ modder or developer can notice gets no entry.
 - [BASE] After loading a save, a body of a creature with no picture of bones now shows its standing picture; before, nothing was drawn.
 - [BASE] A body an original save lists as finished at health -10 is no longer loaded as still falling, so it cannot drop its things a second time.
 - [BASE] A save of the original in which a dead companion or mercenary also belongs to another player now loads your party without him; before, it could give you a fresh party.
+- [ROM2] A unit turned to stone now ends the step, blow or spell it has already begun, and only then stands still.
+- [ROM2] A computer group now weighs your mage with a chosen automatic spell as a ranged fighter when it picks whom to attack.
+- [ROM2] A mod that changes ScanShift in map.reg now changes the fog as well as the sight of computer units.
+- [BASE] A movie now waits while the game window has no focus.
+- [ROM2] A signpost that does nothing now shows the use cursor and its card and can be clicked, like one that does something.
+- [ROM2] Leaving a town now makes an automatic save of that town, so you can abort a mission and return to it.
 
 ### For map makers and modders
 

@@ -124,6 +124,7 @@
 "autosave.interval" = "< Минут: %d >"
 "autosave.timed_failed" = "Автосохранение не удалось"
 "autosave.mission_start_failed" = "не удалось автосохранить начало миссии"
+"autosave.town_leave_failed" = "не удалось автосохранить город"
 "autosave.stopped" = "автосохранение остановлено: %v"
 "autosave.timed_sequence_exhausted" = "исчерпана нумерация автосохранений"
 "autosave.timed_slots_protected" = "все три слота автосохранения защищены"

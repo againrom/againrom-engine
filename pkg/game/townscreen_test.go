@@ -64,6 +64,7 @@ func nonZeroTownScreen() *townScreen {
 	ts.worldMapOf = newSecondCampaign()
 	ts.worldMapAt = &secondMapOpening{from: partyPlace{kind: placeTown, id: 1}}
 	ts.start = func() error { return nil }
+	ts.leaving = func() {}
 	ts.tags = firstEventTags
 	ts.tip = roomTip{of: &secondCampaign{}, room: "inn", text: "old", closed: true, revision: 1, away: true, second: true}
 	ts.talkHost = ts
@@ -111,6 +112,7 @@ func TestResetForNewGameDropsExactlyTheGamePopulation(t *testing.T) {
 		"townProcess":         "the town composer's process-scoped state; does not change across a load",
 		"pc":                  "the persistence component the screen reads; does not change across a load",
 		"openMission":         "the mission opener port; does not change across a load",
+		"leaving":             "the departure hook the application installs; does not change across a load",
 		"switches":            "the launch's runtime switches; does not change across a load",
 		"shop":                "the page's room hooks, bound with the screen",
 		"row":                 "the page's binding row, bound with the screen",

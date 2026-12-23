@@ -99,6 +99,7 @@ const (
 	dialogsSlotQuestHeading    = 68
 	patchSlotNewMission        = 0x61
 	patchSlotRestartLast       = 55
+	patchSlotAbortToTown       = 95
 	patchSlotQuestAccepted     = 0x58
 	patchSlotQuestDone         = 0x59
 	patchSlotQuestReturn       = 0x5a
@@ -769,6 +770,9 @@ func (w *InstallWords) Words() ui.Words {
 	}
 	if s, ok := w.patchRow(patchSlotRestartLast); ok {
 		out.RestartLastMission = s
+	}
+	if s, ok := w.patchRow(patchSlotAbortToTown); ok {
+		out.AbortToTown = s
 	}
 	for _, row := range []struct {
 		slot int

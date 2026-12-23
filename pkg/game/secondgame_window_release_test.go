@@ -245,8 +245,9 @@ func TestReleaseSecondGameMissionEntryAutosaveColdLoads(t *testing.T) {
 		t.Fatalf("mission entry screen %v tick %d", app.Screen(), f.live.world.Tick())
 	}
 	row := missionAutosaveRow(t, f, store, 10)
+	// The town left for the mission saved itself first (R2-ENGINE-5281).
 	entries, err := os.ReadDir(store.Dir)
-	if err != nil || len(entries) != 1 || entries[0].Name() != row.Name {
+	if err != nil || len(entries) != 2 || entries[0].Name() != townLeaveSlot+".sav" || entries[1].Name() != row.Name {
 		t.Fatalf("mission entry save files %v: %v", entries, err)
 	}
 	cold, loaded := secondMissionCold(t, store.Dir, row.Name)

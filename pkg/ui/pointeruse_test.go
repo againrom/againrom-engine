@@ -9,7 +9,8 @@ import (
 
 // A second-game Pointer with an action slot answers the hover with the use
 // cursor and a card at HEALTH 1000/1000, and a click sends one structure use
-// (R2-ENGINE-605, R2-ENGINE-606). Without a slot it answers neither.
+// (R2-ENGINE-605, R2-ENGINE-606). By its own admission one without a slot
+// answers neither; the second game's World admits it (R2-ENGINE-5135).
 func TestPointerWithASlotAnswersHoverClickAndCard(t *testing.T) {
 	a, v := inspectionFixture(t, image.Pt(1024, 768))
 	v.structureInfo[7].ID = 0x4a

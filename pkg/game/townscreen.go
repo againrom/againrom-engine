@@ -81,6 +81,9 @@ type townScreen struct {
 	townProcess *town.Process
 	pc          *PersistenceContext
 	openMission missionDoor
+	// leaving is called before a departure from a second-game town that
+	// stands at a save point; nil saves nothing.
+	leaving func()
 	// opening is the prepared first mission of a New Game whose passage is
 	// on the map: arrival enters it instead of building the mission again.
 	opening        ui.MapOpener
@@ -452,6 +455,9 @@ func (t *townScreen) townLines() []string {
 func (t *townScreen) saveAdmitted() bool {
 	return t.campaignTown().savePoint() && (t.worldMap == nil || t.worldMap.returnMission == 0)
 }
+
+// OnLeave installs what the town calls before a departure changes it.
+func (t *townScreen) OnLeave(leaving func()) { t.leaving = leaving }
 
 func (f *FrontEnd) TownScreen() ui.TownScreen {
 	book := townBookOf(f.Base().Profile)

@@ -73,10 +73,15 @@ func (c *secondCampaign) has(location partyPlace) bool {
 	return false
 }
 
+// mayLeaveTown is the town's leave test.
+func (c *secondCampaign) mayLeaveTown() bool {
+	return c.current.kind == placeTown && c.gateOpen()
+}
+
 // leaveTown is the type-2 departure: town 1 removes its node, a later town
 // keeps it, and both clear current (R2-ENGINE-144).
 func (c *secondCampaign) leaveTown() bool {
-	if c.current.kind != placeTown || !c.gateOpen() {
+	if !c.mayLeaveTown() {
 		return false
 	}
 	c.entryTown = c.current

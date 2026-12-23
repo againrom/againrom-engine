@@ -69,7 +69,14 @@ func (w *World) visitClass(kind uint16) VisitClass {
 }
 
 func (w *World) StructureUsable(s Structure) bool {
-	return s.Usable() || w.visitClass(s.Kind) != VisitNone
+	return w.takesUse(s) || w.visitClass(s.Kind) != VisitNone
+}
+
+// takesUse is Usable in this World's game: the second game admits every
+// Pointer, also one without an action (R2-ENGINE-5135). The first game's
+// Buildings table ends at kind 66 and holds no Pointer (DAT-BLD-005).
+func (w *World) takesUse(s Structure) bool {
+	return s.Usable() || w.game.everyPointerUsable && PointerKind(s.Kind) && s.Width != 0 && s.Height != 0
 }
 
 func (w *World) enterBuilding(i int, s Structure, class VisitClass) {

@@ -79,6 +79,9 @@ type Words struct {
 	// RestartLastMission is patch.txt row 55, the label of the second
 	// game's mission-start save (R2-ENGINE-271, R2-ENGINE-571).
 	RestartLastMission string
+	// AbortToTown is patch.txt row 95, the label of the second game's
+	// town-leave save (R2-ENGINE-271).
+	AbortToTown string
 	// QuestAccepted is patch.txt row 0x58, the line a quest taken at a map
 	// Inn posts (owner observation, DIV-5310).
 	QuestAccepted string
@@ -332,6 +335,7 @@ func AuthoredWords() Words {
 		QuestHeading:        "Quest Objectives and Hints:",
 		NewMission:          "You've got a new mission!",
 		RestartLastMission:  "Restart last mission",
+		AbortToTown:         "Abort mission and return to town",
 		QuestAccepted:       "You have accepted the quest",
 		CharacterDead:       [2]string{"Your character is dead.", "Press SPACE to continue game"},
 		MapChangeIn:         [2]string{"The map changes in %d min.", "The map changes in %d sec."},

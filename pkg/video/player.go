@@ -125,6 +125,14 @@ func (p *Player) Advance(now time.Time) bool {
 	return true
 }
 
+// Hold marks a tick the caller takes no frame on purpose, so that the wait
+// does not count towards StallLimit.
+func (p *Player) Hold(now time.Time) {
+	if p != nil {
+		p.progress = now
+	}
+}
+
 // FrameNumber is one-based, or zero before the first delivered frame.
 func (p *Player) FrameNumber() uint32 {
 	if p == nil {

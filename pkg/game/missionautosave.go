@@ -24,11 +24,15 @@ func (f *FrontEnd) missionStartAutosaveLabel(mission int) string {
 // R2-ENGINE-271).
 const missionStartSlot = "game9999"
 
-// writeMissionStartSlot writes raw as the mission-start save, over the
-// previous one, under the extension its state needs.
-func writeMissionStartSlot(store SaveStore, original OriginalStore, raw []byte) error {
+// townLeaveSlot is the file base of the second game's town-leave save, which
+// every departure replaces (R2-ENGINE-5281, R2-ENGINE-271).
+const townLeaveSlot = "game9998"
+
+// writeRestartSlot writes raw as the restart save at slot, over the previous
+// one, under the extension its state needs.
+func writeRestartSlot(slot string, store SaveStore, original OriginalStore, raw []byte) error {
 	files, _ := store.files.(namedSaveFileOps)
-	prepared, err := prepareNamedSave(store.Dir, validatedSaveName(missionStartSlot),
+	prepared, err := prepareNamedSave(store.Dir, validatedSaveName(slot),
 		[]namedSavePayload{{saveExtOf(raw), raw}}, []string{original.Dir}, files, store.profile)
 	if err != nil {
 		return err
@@ -54,34 +58,59 @@ func (f *FrontEnd) autosaveMissionStart(viewer *ui.Viewer, store SaveStore, orig
 		return
 	}
 	prefix := f.Words.Engine.Text("autosave.mission_start_failed") + ": "
+	report := func(message string) {
+		viewer.PostEngineMessage(message, ui.MessageWhite, 15*time.Second)
+	}
+	label := f.missionStartAutosaveLabel(f.liveMission)
+	f.writeRestartPoint(missionStartSlot, label, true, prefix, report, store, original, q, observers...)
+	if f.runsAutosaveInline() {
+		for _, r := range q.take(false) {
+			if r.message != "" {
+				report(r.message)
+			}
+		}
+	}
+}
+
+// townLeaveAutosave saves the town as it is being left, before the departure
+// changes it. A failure reaches the player with the next autosave messages.
+func (f *FrontEnd) townLeaveAutosave(store SaveStore, original OriginalStore, q *autosaveQueue, observers ...func(string, Snapshot)) {
+	if store.Dir == "" {
+		return
+	}
+	label := "autosave leaving town"
+	if text, ok := decodeSaveLabel(f.Words.AbortToTown, f.textSelector()); ok && text != "" {
+		label = text
+	}
+	prefix := f.Words.Engine.Text("autosave.town_leave_failed") + ": "
+	report := func(message string) {
+		q.submit(true, false, "", func() autosaveResult { return autosaveResult{message: message} })
+	}
+	f.writeRestartPoint(townLeaveSlot, label, false, prefix, report, store, original, q, observers...)
+}
+
+// writeRestartPoint captures the running game on the frame thread and queues
+// the export and the write of a restart save.
+func (f *FrontEnd) writeRestartPoint(slot, label string, onMap bool, prefix string, report func(string), store SaveStore, original OriginalStore, q *autosaveQueue, observers ...func(string, Snapshot)) {
 	var captured Snapshot
-	err := f.captureSave(captureTimer, true, func(s Snapshot, _ string) error {
+	err := f.captureSave(captureTimer, onMap, func(s Snapshot, _ string) error {
 		captured = s
 		return nil
 	})
 	if err != nil {
-		viewer.PostEngineMessage(prefix+f.playerSaveError(err).Error(), ui.MessageWhite, 15*time.Second)
+		report(prefix + f.playerSaveError(err).Error())
 		return
 	}
 	notifySaveCapture(observers, "entry", captured)
 	view, captured := f.detachedExporter(captured)
-	label := f.missionStartAutosaveLabel(f.liveMission)
-	inline := f.runsAutosaveInline()
-	q.submit(inline, false, prefix, func() autosaveResult {
+	q.submit(f.runsAutosaveInline(), false, prefix, func() autosaveResult {
 		raw, _, err := view.playerMissionSave(captured, label)
 		if err == nil {
-			err = writeMissionStartSlot(store, original, raw)
+			err = writeRestartSlot(slot, store, original, raw)
 		}
 		if err != nil {
 			return autosaveResult{err: err, message: prefix + view.playerSaveError(err).Error()}
 		}
 		return autosaveResult{}
 	})
-	if inline {
-		for _, r := range q.take(false) {
-			if r.message != "" {
-				viewer.PostEngineMessage(r.message, ui.MessageWhite, 15*time.Second)
-			}
-		}
-	}
 }

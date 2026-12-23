@@ -675,7 +675,7 @@ func (w *World) candidateCost(mi, ci int, order uint8) int32 {
 	// without a test noticing, since a symmetric pair of reach-4 ground
 	// entities scores identically either way.
 	col := lawDomain(c.Domain)
-	if c.Reach > 1 && (col == 1 || order == orderStandGround && !w.game.orders.standGroundScore) {
+	if w.acquireReach(ci) > 1 && (col == 1 || order == orderStandGround && !w.game.orders.standGroundScore) {
 		col = 0
 	}
 

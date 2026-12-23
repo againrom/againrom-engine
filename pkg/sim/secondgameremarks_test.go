@@ -3,7 +3,9 @@ package sim
 import "testing"
 
 // The second game's altars 76 and 77 toggle +0x42 between 0 and 1 as the
-// switches do (R2-ENGINE-1695); the first game places no such kind.
+// switches do (R2-ENGINE-1695); the first game places no such kind
+// (DAT-BLD-005). A Pointer kind without an action is not usable by itself;
+// the second game's World admits it (R2-ENGINE-5135).
 func TestSecondGameAltarsToggleLikeSwitches(t *testing.T) {
 	for _, kind := range []uint16{76, 77} {
 		if !(Structure{Kind: kind, Width: 2, Height: 2}).Usable() {

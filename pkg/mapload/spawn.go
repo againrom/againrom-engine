@@ -105,6 +105,11 @@ type Table struct {
 	// (R2-ENGINE-290); false is the first game's 50.
 	ClassStatCaps bool
 
+	// LastWeaponReach takes a creature row's reach from its last resolving
+	// weapon alone (R2-ENGINE-5400); false is the first game's sum, whose
+	// equip adds each weapon's term (ITEM-WEAPCOL-021).
+	LastWeaponReach bool
+
 	// ActorKindWords gives every actor the kind word and main skill its row
 	// and producer state (R2-ENGINE-319, R2-ENGINE-320, R2-ENGINE-525);
 	// false is the first game's, whose actors hold neither.
@@ -1266,7 +1271,8 @@ func wearRowItems(names []string, t *Table) (worn [sim.EquipSlots]sim.ItemInstan
 // in the place ResolveWeapon stands above — the same three-collection
 // guard and the same skip of an empty cell. Reach starts at the
 // constructor's 1 and every resolving weapon adds its range minus 1, as the
-// original's equip does (ITEM-WEAPCOL-021, UNIT-COMBAT-006).
+// original's equip does (ITEM-WEAPCOL-021, UNIT-COMBAT-006). A table that
+// takes the last weapon alone takes the earlier term back first.
 func unitReach(names []string, t *Table) int32 {
 	shapes, materials, weapons, ok := t.items()
 	if !ok {
@@ -1278,6 +1284,9 @@ func unitReach(names []string, t *Table) int32 {
 			continue
 		}
 		if r, ok := data.WeaponRange(n, shapes, materials, weapons); ok {
+			if t.LastWeaponReach {
+				reach = 1
+			}
 			reach += r - 1
 		}
 	}

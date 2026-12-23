@@ -349,7 +349,7 @@ func (w *World) retainedCastBusy(i int) bool {
 	if w.motionActive(w.entities[i].ID) {
 		return true
 	}
-	if w.stoneCursed(i) {
+	if w.stoneHeld(i) {
 		return true
 	}
 	e := w.entities[i]

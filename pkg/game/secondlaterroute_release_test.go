@@ -122,9 +122,12 @@ func secondLaterEnter(t *testing.T, f *FrontEnd, app *ui.App, n int) {
 	dismissSecondMissionDialogue(t, app, f.live)
 }
 
-func secondLaterAwaitVictory(t *testing.T, app *ui.App, live *mapWorld, ticks int) {
+func secondLaterAwaitVictory(t *testing.T, app *ui.App, live *mapWorld, ticks int, before ...func()) {
 	t.Helper()
 	for tick := 0; tick < ticks && !(live.mission.open && live.mission.kind == ui.NoticeSuccess); tick++ {
+		for _, f := range before {
+			f()
+		}
 		if err := app.HeadlessStep(); err != nil {
 			t.Fatal(err)
 		}
@@ -277,7 +280,17 @@ func TestReleaseSecondMovieExitAtLaterDeparture(t *testing.T) {
 			if err := live.world.HeadlessKill(subject); err != nil {
 				t.Fatal(err)
 			}
-			secondLaterAwaitVictory(t, app, live, 400)
+			// The hero stands in a battle of spell casters, and his fall
+			// would end the mission before the victory panel.
+			secondLaterAwaitVictory(t, app, live, 400, func() {
+				for _, e := range live.world.Entities() {
+					if e.Owner == sim.SelfSlot && e.Alive() {
+						if err := live.world.HeadlessHeal(e.ID); err != nil {
+							t.Fatal(err)
+						}
+					}
+				}
+			})
 			bank, _ = live.world.ROM2ScenarioState()
 			output := 4
 			if bank[779] != 0 {

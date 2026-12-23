@@ -245,15 +245,18 @@ type sightReader struct {
 	// ruled: the shift and tables are the world's (World.scanShift), not the
 	// fields above.
 	ruled bool
+	// profiled: the world's shift where the game's profile says the fog
+	// scans by the registry (gameProfile.fogScansByRegistry).
+	profiled bool
 }
 
 // aiSight is the AI reader: the group-acquisition sweep's own march. It runs
 // the world's shift.
 var aiSight = sightReader{tables: sightTables, shift: sightShift, inset: aiInset, ruled: true}
 
-// fogSight is the fog reader: the compiled shift, and the rectangle a ring cell
+// fogSight is the fog reader: the compiled shift or the profile's, and the rectangle a ring cell
 // is tested against.
-var fogSight = sightReader{tables: sightTables, shift: sightShift, inset: fogInset}
+var fogSight = sightReader{tables: sightTables, shift: sightShift, inset: fogInset, profiled: true}
 
 // aiInset is the AI reader's rectangle, read off the grid rather than
 // computed from the bounds. The law tests each ring cell against a rectangle
@@ -303,7 +306,7 @@ func (w *World) marchSight(reader sightReader, stamp []byte, from cell, scanRang
 // marchInto is marchSight's walk into a caller's accumulator from a sight in
 // 1/256 cell. A nil stamp marks no cell: the fog stamp reads the accumulator.
 func (w *World) marchInto(reader sightReader, stamp []byte, acc *[sightArea]int32, from cell, sight256 int32) {
-	if reader.ruled {
+	if reader.ruled || reader.profiled && w.game.fogScansByRegistry {
 		reader.shift = w.scanShift()
 		reader.tables = sightTablesAt[reader.shift]
 	}

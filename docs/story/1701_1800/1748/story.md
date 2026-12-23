@@ -52,7 +52,7 @@ and move a unit to a cell, after which a computer unit stands guard there.
 
 | test | rules |
 |---|---|
-| `TestSecondGameAltarsToggleLikeSwitches`, `TestPointerWithoutAPositiveSlotIsNotUsable` | 1 |
+| `TestSecondGameAltarsToggleLikeSwitches`, `TestPointerWithoutAPositiveSlotTakesTheUseAndRunsNothing` | 1 |
 | `TestSecondGameWellSpendsOneChargeAndHealsAtOnce` | 2 |
 | `TestSecondGameCountsUnconsciousUnitsAndNotTheDead`, `TestTheArmCountsTheGroupsLivingMembers` | 3 |
 | `TestSecondGameCompilerKeepsLateReferencesAndTheirTriggers` | 4 |

@@ -116,6 +116,9 @@ func (w *World) OrderSackCollect(taker EntityID) (order Command, ok bool) {
 	return order, false
 }
 
+// collectHeroType is the collect member test's type outside the persist band.
+const collectHeroType = PersistLow - 1
+
 // SackCollector reports whether taker passes the collect key's member test.
 func (w *World) SackCollector(taker EntityID) bool {
 	_, ok := w.collectTaker(taker)
@@ -123,14 +126,15 @@ func (w *World) SackCollector(taker EntityID) bool {
 }
 
 // collectTaker is the collect key's member test: a living hero of a human
-// player on the map, in a game whose pickup key collects.
+// player on the map, in a game whose pickup key collects. The hero types of
+// its member bit start one below the persist band (R2-ENGINE-805).
 func (w *World) collectTaker(taker EntityID) (Entity, bool) {
 	i := indexOfEntity(w.entities, taker)
 	if !w.game.orders.collectSacks || i < 0 {
 		return Entity{}, false
 	}
 	e := w.entities[i]
-	return e, e.Alive() && !e.OffMap && w.HumanOwner(e.Owner) && InPersistBand(e.TypeID)
+	return e, e.Alive() && !e.OffMap && w.HumanOwner(e.Owner) && (e.TypeID == collectHeroType || InPersistBand(e.TypeID))
 }
 
 // PickUpSackUnderfoot is the pickup key and the headless take: the taker takes

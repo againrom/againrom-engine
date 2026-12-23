@@ -35,6 +35,9 @@ const (
 	executeMove
 	executeStrike
 	executePending
+	// executeCastStart is a cast not yet begun: a curse refuses it also
+	// while the actor finishes an earlier action.
+	executeCastStart
 )
 
 // admission is the one answer to which arm owns actor i on this call. Cast,
@@ -45,6 +48,7 @@ type admission struct {
 	cell     primaryArm
 	progress uint8
 	hold     bool
+	cursed   bool
 	motion   bool
 	transit  bool
 	asleep   bool
@@ -52,7 +56,7 @@ type admission struct {
 
 func (w *World) admission(i int) admission {
 	e := w.entities[i]
-	a := admission{hold: w.stoneCursed(i), motion: w.motionActive(e.ID), transit: e.Transit != 0}
+	a := admission{hold: w.stoneHeld(i), cursed: w.stoneCursed(i), motion: w.motionActive(e.ID), transit: e.Transit != 0}
 	switch {
 	case a.hold:
 		a.arm = armHold
@@ -145,6 +149,8 @@ func (a admission) waits(k executor) bool {
 		return a.hold || a.motion
 	case executePending:
 		return a.hold || a.motion || a.transit
+	case executeCastStart:
+		return a.cursed || a.motion
 	}
 	return a.hold
 }

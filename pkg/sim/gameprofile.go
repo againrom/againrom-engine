@@ -21,6 +21,10 @@ type gameProfile struct {
 	// fogOwners: which other owner's bodies the fog stamp admits
 	// (fogOwnerRules).
 	fogOwners fogOwnerRule
+	// fogScansByRegistry: the fog stamp marches at the world's ScanShift, as
+	// the AI sight does (R2-ENGINE-4540); else at the compiled shift, the
+	// constant 7 of the first game's fog (TERR-FOG-088).
+	fogScansByRegistry bool
 	// groupRoute: the saved Group AI's routes and handler rules.
 	groupRoute groupRouteProfile
 	// creatureAim: the creature slot cast's aims and planner gates.
@@ -160,6 +164,13 @@ type gameProfile struct {
 	// fleesUnderStone: a unit under Stone Curse still takes the flee test and
 	// stores its walk, which holds until the curse ends (R2-ENGINE-2872).
 	fleesUnderStone bool
+	// endsBegunUnderStone: Stone Curse's hold waits for the end of a step,
+	// strike or cast already begun (R2-ENGINE-399, R2-ENGINE-542). The first
+	// game holds at once by the owner's decision (DIV-073), not by a claim.
+	endsBegunUnderStone bool
+	// everyPointerUsable: a Pointer takes the use also without an action
+	// (R2-ENGINE-5135); the first game has no Pointer kind (DAT-BLD-005).
+	everyPointerUsable bool
 	// keepsSuppressedAcquirer: the engage refuses no suppressed acquirer
 	// (AI-GUARD-007).
 	keepsSuppressedAcquirer bool
@@ -321,6 +332,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 			return gameProfile{
 				spellGame:                  rules.SpellGameFirst,
 				fogOwners:                  fogOwnOnly,
+				fogScansByRegistry:         false,
 				groupRoute:                 groupRouteProfile{},
 				creatureAim:                firstGameCreatureAim,
 				suppressedRewards:          false,
@@ -373,6 +385,8 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				postRingOrder:              true,
 				cellMoveRetries:            false,
 				fleesUnderStone:            false,
+				endsBegunUnderStone:        false,
+				everyPointerUsable:         false,
 				keepsSuppressedAcquirer:    false,
 				healArm:                    healArmHumanUnits,
 				castSight:                  castSightAsked,
@@ -407,6 +421,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 			return gameProfile{
 				spellGame:                  rules.SpellGameSecond,
 				fogOwners:                  fogOwnersByRelation,
+				fogScansByRegistry:         true,
 				groupRoute:                 secondGameGroupRoute,
 				creatureAim:                secondGameCreatureAim,
 				suppressedRewards:          true,
@@ -459,6 +474,8 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				postRingOrder:              true,
 				cellMoveRetries:            true,
 				fleesUnderStone:            true,
+				endsBegunUnderStone:        true,
+				everyPointerUsable:         true,
 				keepsSuppressedAcquirer:    true,
 				healArm:                    healArmNoUnit,
 				castSight:                  castSightUnasked,

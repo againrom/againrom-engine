@@ -270,7 +270,7 @@ func (w *World) clearTurnUnlessCasting(i int) {
 func (w *World) advanceTurns() {
 	for i := range w.entities {
 		e := &w.entities[i]
-		if !e.Alive() || e.OffMap || w.stoneCursed(i) || w.motionActive(e.ID) {
+		if !e.Alive() || e.OffMap || w.stoneHeld(i) || w.motionActive(e.ID) {
 			continue
 		}
 		if !e.Turning() {

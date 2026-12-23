@@ -124,7 +124,8 @@ func checkSecondMissionPosition(t *testing.T, name string, got, want secondMissi
 
 // Every second-game mission save point of a mission the engine started
 // from its own town departure writes the second game's mission file: the
-// save page, quick save and the timed autosave. Each LOADs back to the same
+// save page, quick save and the timed autosave. The departure itself first
+// writes the town save game9998 (R2-ENGINE-5281). Each mission save LOADs back to the same
 // World, mission, fog, party and campaign place; the file's records alone
 // LOAD the mission with the hero. Fails while a mission SAVE writes the
 // engine's Asg& document.
@@ -164,7 +165,7 @@ func TestSecondMissionSavePointsWriteTheSecondGameFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	points := map[string]string{"rom2-quick-save-1.sav": "quick save", "rom2-timed-autosave-1.sav": "timed autosave",
-		"game9999.sav": "mission start autosave", "page.sav": "save page"}
+		"game9999.sav": "mission start autosave", "page.sav": "save page", "game9998.sav": "town leave autosave"}
 	entries, err := secondSaveFiles(dir)
 	if err != nil || len(entries) != len(points) {
 		t.Fatalf("the save points wrote %v: %v", entries, err)
@@ -173,6 +174,12 @@ func TestSecondMissionSavePointsWriteTheSecondGameFile(t *testing.T) {
 		raw, err := os.ReadFile(filepath.Join(dir, file))
 		if err != nil {
 			t.Fatalf("%s: %v", point, err)
+		}
+		if point == "town leave autosave" {
+			if doc, err := sav.DecodeDocumentData(raw); err != nil || doc.Game != "rom2" || doc.Head.Mission == 10 {
+				t.Fatalf("%s: not the second game's save of the town left: %v", point, err)
+			}
+			continue
 		}
 		checkSecondMissionFile(t, raw, 10)
 		if point == "save page" {

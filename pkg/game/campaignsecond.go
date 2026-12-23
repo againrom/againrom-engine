@@ -284,6 +284,9 @@ func (c destinationTownCampaign) savePoint() bool {
 }
 func (c destinationTownCampaign) leave() {
 	if s := c.bank(); s != nil {
+		if c.t.leaving != nil && s.mayLeaveTown() && c.savePoint() {
+			c.t.leaving()
+		}
 		if s.leaveTown() {
 			in := c.t.in.townInstall()
 			c.t.sess.partyItems(in.table).keepEntry()

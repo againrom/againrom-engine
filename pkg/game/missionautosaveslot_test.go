@@ -21,7 +21,7 @@ func TestMissionStartAutosaveReplacesOneSlotInBothGames(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, raw := range []string{"first", "second"} {
-			if err := writeMissionStartSlot(SaveStore{Dir: dir}, OriginalStore{Dir: t.TempDir()}, []byte(raw)); err != nil {
+			if err := writeRestartSlot(missionStartSlot, SaveStore{Dir: dir}, OriginalStore{Dir: t.TempDir()}, []byte(raw)); err != nil {
 				t.Fatalf("%s: %v", game, err)
 			}
 			if got, err := os.ReadFile(filepath.Join(dir, "game9999.sav")); err != nil || string(got) != raw {

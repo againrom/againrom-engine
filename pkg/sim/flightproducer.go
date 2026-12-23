@@ -318,7 +318,7 @@ func (w *World) ReleaseClientShots(clock ShotClock) Released {
 	var obs castObs
 	for i := range w.entities {
 		e := w.entities[i]
-		if w.holdsStoneCurse(e.ID) || !e.Alive() || !e.HasAttackTarget || e.Reach <= 1 {
+		if w.stoneHeld(i) || !e.Alive() || !e.HasAttackTarget || e.Reach <= 1 {
 			continue
 		}
 		swing, physical := clock(e.ID)
@@ -365,7 +365,7 @@ func (w *World) produceUnitShots(obs *castObs) {
 			e.FlightRun = FlightRun{}
 			continue
 		}
-		if w.holdsStoneCurse(e.ID) {
+		if w.stoneHeld(i) {
 			continue
 		}
 		r := e.FlightRun

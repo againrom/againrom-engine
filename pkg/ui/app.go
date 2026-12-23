@@ -686,6 +686,7 @@ type App struct {
 	cutsceneName           string
 	cutsceneDrain          bool
 	cutsceneFinalPresented bool
+	townLeaving            func()
 	// cutsceneAudio streams the current movie's own decoded track, if any.
 	// cutsceneAudioStarted/cutsceneAudioFrame are pumpCutsceneAudio's own
 	// per-movie latches: Start fires once, the instant the format is known, and
@@ -4914,6 +4915,20 @@ func (a *App) SetTown(t TownScreen) {
 	a.resetTownSurfacePair()
 	a.cancelDialoguePointer()
 	a.flow.town = t
+	a.watchTownLeave()
+}
+
+// SetTownLeaveObserver installs what a town that reports its departures calls
+// before one changes it.
+func (a *App) SetTownLeaveObserver(leaving func()) {
+	a.townLeaving = leaving
+	a.watchTownLeave()
+}
+
+func (a *App) watchTownLeave() {
+	if town, ok := a.flow.town.(interface{ OnLeave(func()) }); ok {
+		town.OnLeave(a.townLeaving)
+	}
 }
 
 // Chargen screen layout, in frame pixels of the 640x480 virtual frame,

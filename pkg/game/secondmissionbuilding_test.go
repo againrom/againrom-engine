@@ -229,8 +229,9 @@ func TestSecondMissionKeepsAPointersZeroCount(t *testing.T) {
 					raw = withoutEngineDocument(t, raw)
 				}
 				f, app := secondStructureLoad(t, name, c, raw)
-				if sign := pointerSaveSign(t, f.live.world); sign.Usable() {
-					t.Fatalf("%s: the Pointer %+v is usable", name, sign)
+				sign := pointerSaveSign(t, f.live.world)
+				if word, _ := sign.PointerWord(); int32(word) > 0 {
+					t.Fatalf("%s: the Pointer %+v has an action", name, sign)
 				}
 				raw = secondPageSave(t, f, app)
 				if word, ok := secondRecordValue(secondFileStructure(t, name, raw), "P6C"); !ok || word != tc.want {

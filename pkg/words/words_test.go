@@ -55,7 +55,7 @@ var laterIDs = map[string]bool{"keys.action.bind-item": true, "keys.action.bind-
 	"chargen.refuse.hero": true, "chargen.refuse.spread": true, "chargen.refuse.begin": true, "chargen.refuse.name": true,
 	"chargen.refuse.reserved": true, "chargen.refuse.row": true, "load.failure.flight": true,
 	"town.book.page":        true,
-	"autosave.timed_failed": true, "autosave.mission_start_failed": true, "autosave.stopped": true,
+	"autosave.timed_failed": true, "autosave.mission_start_failed": true, "autosave.town_leave_failed": true, "autosave.stopped": true,
 	"autosave.timed_sequence_exhausted": true, "autosave.timed_slots_protected": true,
 	"quick.save_no_dir": true, "quick.save_sequence_exhausted": true, "quick.save_slots_protected": true, "quick.load_none": true,
 	"diplomacy.visible":    true,

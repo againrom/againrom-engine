@@ -159,6 +159,8 @@ type gameFiles struct {
 	schoolPoolExperience bool
 	// classStatCaps caps each statistic at its class-and-sex base.
 	classStatCaps bool
+	// lastWeaponReach takes a creature's reach from its last weapon alone.
+	lastWeaponReach bool
 	// actorKindWords gives every actor a kind word and a main skill.
 	actorKindWords bool
 	// structureKeepsZeroWord names the structure kinds that keep the row's
@@ -328,6 +330,7 @@ var firstGameFiles = gameFiles{
 	heroSpeaker:            0,
 	schoolPoolExperience:   false,
 	classStatCaps:          false,
+	lastWeaponReach:        false,
 	actorKindWords:         false,
 	structureKeepsZeroWord: nil,
 	fallbackSpeakers:       false,
@@ -465,6 +468,8 @@ var secondGameFiles = gameFiles{
 	schoolPoolExperience: true,
 	// R2-ENGINE-290.
 	classStatCaps: true,
+	// R2-ENGINE-5400.
+	lastWeaponReach: true,
 	// R2-ENGINE-319, R2-ENGINE-320, R2-ENGINE-525.
 	actorKindWords: true,
 	// R2-ENGINE-2656.

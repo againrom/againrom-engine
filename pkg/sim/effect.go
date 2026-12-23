@@ -85,6 +85,26 @@ func (w *World) stoneCursed(i int) bool {
 	return i >= 0 && i < len(w.entities) && w.hasAttachedSpell(w.entities[i].ID, w.stoneCurseSpell())
 }
 
+// stoneHeld reports that Stone Curse holds actor i's body now. Where the game
+// installs the hold only on an actor with no action in progress, a strike,
+// cast or step already begun runs to its end first (R2-ENGINE-542,
+// R2-ENGINE-399, R2-ENGINE-553). A new order is still asked of stoneCursed.
+func (w *World) stoneHeld(i int) bool {
+	return w.stoneCursed(i) && !(w.game.endsBegunUnderStone && w.actionBegun(i))
+}
+
+// actionBegun reports a step, strike cycle or cast that owns actor i.
+func (w *World) actionBegun(i int) bool {
+	e := w.entities[i]
+	return e.Transit != 0 || w.motionActive(e.ID) || !e.atLoadTurn() || w.castBegun(&e)
+}
+
+// StoneHolds reports, for presentation, that the unit's body is held now.
+func (w *World) StoneHolds(id EntityID) bool {
+	i := indexOfEntity(w.entities, id)
+	return i >= 0 && w.stoneHeld(i)
+}
+
 // InvisibleTo reports whether target is hidden from the participant in roster
 // slot owner (1002; MAGIC-ACTOR-066).
 //

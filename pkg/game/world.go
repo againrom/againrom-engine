@@ -4617,7 +4617,7 @@ func (mw *mapWorld) advanceOdometers() {
 	}
 	for _, e := range mw.world.EntityView() {
 		w := mw.walk[e.ID]
-		if mw.world.HasEffectArm(e.ID, sim.StoneCurseSpellArm()) {
+		if mw.world.StoneHolds(e.ID) {
 			// recordCells counted the proposed tick before the simulation held it.
 			if e.Transit > 0 && w.tick > 0 {
 				w.tick--
@@ -4667,7 +4667,7 @@ func (mw *mapWorld) advanceSwings() {
 	ents := mw.world.EntityView()
 	for i := range ents {
 		e := &ents[i]
-		if mw.world.HasEffectArm(e.ID, sim.StoneCurseSpellArm()) {
+		if mw.world.StoneHolds(e.ID) {
 			continue
 		}
 		was := mw.phase[e.ID]
@@ -4958,7 +4958,7 @@ func (mw *mapWorld) structureDraws() []ui.MapStructure {
 	out := mw.structureStateScratch[:0]
 	for _, s := range structures {
 		admit := interface{ Usable() bool }(s)
-		if mw.world.VisitsBuildings() {
+		if mw.world.VisitsBuildings() || sim.PointerKind(s.Kind) {
 			admit = worldAdmission{mw.world, s}
 		}
 		// The owner is the roster slot in the low word of the placement's
@@ -5217,8 +5217,10 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 		}
 		cell := drawnCell(e)
 		fineX, fineY, finePosition := mw.world.ActorFinePosition(e.ID)
+		// A cursed unit is grey; a held one also stands still.
 		stone := mw.world.HasEffectArm(e.ID, sim.StoneCurseSpellArm())
-		if stone && !finePosition {
+		held := mw.world.StoneHolds(e.ID)
+		if held && !finePosition {
 			// The held body and a cold LOAD use the same canonical SAV position.
 			fineX, fineY, finePosition = 128, 128, true
 			if motion, err := mw.world.ProjectActorMotion(e, sim.SavedActorMotion{}, nil, false); err == nil {
@@ -5228,7 +5230,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 		}
 
 		step, jump := mw.cellStep(e.ID, cell)
-		if stone {
+		if held {
 			jump = false
 			// A Stone-held unit keeps the crossing it was parked in
 			// (DIV-073); its origin is the World's stride, which a SAV
@@ -5241,7 +5243,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 			finePosition = false
 		}
 		transit, span := int(e.Transit), mw.crossingSpan(e)
-		if slide, sliding := mw.deathSlide[e.ID]; sliding && !e.Alive() && !stone {
+		if slide, sliding := mw.deathSlide[e.ID]; sliding && !e.Alive() && !held {
 			// A body felled mid-step slides to its logical cell's centre.
 			step, jump, finePosition = slide.step, false, false
 			transit, span = slide.owed, slide.span
@@ -5436,7 +5438,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 		// step already ended it.
 		casting := mw.casting(e.ID)
 		heldIdle := e.PursuitIdle && e.AttackPhase == sim.AttackReady
-		swinging := !stone && e.Alive() && (casting || e.HasAttackTarget && !e.Turning() && !heldIdle && !moving)
+		swinging := !held && e.Alive() && (casting || e.HasAttackTarget && !e.Turning() && !heldIdle && !moving)
 
 		// The orange mark stands in for a physical ranged shot whose class
 		// draws none: a held target past adjacency, two or more cells away. Its
@@ -5509,7 +5511,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 		// resume. The gate follows every frame-selection arm, so it covers each
 		// population at once.
 		draw.Stone = draw.Stone && e.Decay <= sim.DecayBones
-		if draw.Stone {
+		if draw.Stone && mw.world.StoneHolds(e.ID) {
 			// MAGIC-STONEDRAW-084
 			draw.DamageJolt = image.Point{}
 			if draw.Art != nil {

@@ -1749,7 +1749,7 @@ func (w *World) turnHeldNextTick(ci int) bool {
 	if !e.Turning() {
 		return false
 	}
-	advances := e.Alive() && !e.OffMap && !w.stoneCursed(ci) && !w.motionActive(e.ID)
+	advances := e.Alive() && !e.OffMap && !w.stoneHeld(ci) && !w.motionActive(e.ID)
 	return !(advances && e.Facing == e.DesiredFacing)
 }
 
@@ -1933,7 +1933,7 @@ func (w *World) bookSpellCellAdmissionRange(ci int, x, y int32, spellID uint32, 
 	if !skipRange && (cell{x: caster.X, y: caster.Y}).chebyshevTo(cell{x: x, y: y}) > spellRangeOf(w.rules, rule, power, rangeCast) {
 		return refusalCellOutOfRange
 	}
-	if w.stoneCursed(ci) || w.castActionBusy(ci, gate) {
+	if w.stoneHeld(ci) || w.castActionBusy(ci, gate) {
 		return refusalCasterBusy
 	}
 	if !allowInsufficient && !bookAffords(caster, rule) {
@@ -1992,7 +1992,7 @@ func (w *World) bookSpellAdmissionRange(ci int, victim EntityID, spellID uint32,
 	if !skipRange && !inReach {
 		return refusalTargetOutOfRange
 	}
-	if w.stoneCursed(ci) || w.castActionBusy(ci, gate) {
+	if w.stoneHeld(ci) || w.castActionBusy(ci, gate) {
 		return refusalCasterBusy
 	}
 	if !allowInsufficient && !bookAffords(caster, rule) {
@@ -2095,7 +2095,12 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
 			continue
 		}
-		if w.admission(ci).waits(executeCast) {
+		// A petrified caster that finishes its cast starts no other one.
+		gate := executeCast
+		if c.Phase == bookPending || c.Phase == bookBoundaryTwo || c.Phase == bookApproach {
+			gate = executeCastStart
+		}
+		if w.admission(ci).waits(gate) {
 			if c.Phase == bookCharging {
 				w.holdWaitingStart(obs, c.Caster)
 			}

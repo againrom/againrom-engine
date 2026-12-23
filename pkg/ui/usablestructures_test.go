@@ -114,6 +114,9 @@ func checkStructureAdmission(t *testing.T, kind uint16) {
 	}
 }
 
+// A structure's own admission gives class 70 no use; a second-game World
+// admits it as a Pointer (R2-ENGINE-5135), and the first game has no such
+// class (DAT-BLD-005).
 func TestUsableStructureAdmissionMatchesSimulation(t *testing.T) {
 	if (sim.Structure{Kind: 70, Width: 1, Height: 1}).Usable() {
 		t.Fatal("class 70 has no admitted use")

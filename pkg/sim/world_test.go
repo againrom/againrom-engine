@@ -117,7 +117,7 @@ func init() {
 	worldMethods = append(worldMethods, "ProjectPursuit", "ImportOriginalPursuits")
 	worldWriters = append(worldWriters, "ImportOriginalPursuits")
 	worldWriters = append(worldWriters, "ConstructMissionMovers")
-	worldMethods = append(worldMethods, "HasEffectArm", "SpellArm")
+	worldMethods = append(worldMethods, "HasEffectArm", "SpellArm", "StoneHolds")
 	// Summon's creature list is install-derived input, declared once per world.
 	worldMethods = append(worldMethods, "BlankEffectRow", "SpellCreatures", "DeclareSpellCreatures")
 	worldWriters = append(worldWriters, "DeclareSpellCreatures")
@@ -249,6 +249,7 @@ var worldArgReaders = map[string][]reflect.Value{
 	// lookup rather than stopping at "entity absent".
 	"HasEffectSpell":       {reflect.ValueOf(EntityID(7)), reflect.ValueOf(uint16(15))},
 	"HasEffectArm":         {reflect.ValueOf(EntityID(7)), reflect.ValueOf(uint16(15))},
+	"StoneHolds":           {reflect.ValueOf(EntityID(7))},
 	"SpellArm":             {reflect.ValueOf(uint16(15))},
 	"BlankEffectRow":       {reflect.ValueOf(uint16(18))},
 	"DropLanding":          {reflect.ValueOf(EntityID(7)), reflect.ValueOf(int32(0)), reflect.ValueOf(int32(0))},

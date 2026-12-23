@@ -69,7 +69,9 @@ func TestPointerUseWalksThenRunsItsSlotOnce(t *testing.T) {
 	}
 }
 
-func TestPointerWithoutAPositiveSlotIsNotUsable(t *testing.T) {
+// A Pointer without an action is not usable by itself, and the second game's
+// World still takes the use and runs nothing (R2-ENGINE-5135).
+func TestPointerWithoutAPositiveSlotTakesTheUseAndRunsNothing(t *testing.T) {
 	for _, tc := range []struct {
 		kind uint16
 		slot int32
@@ -81,9 +83,15 @@ func TestPointerWithoutAPositiveSlotIsNotUsable(t *testing.T) {
 		}
 	}
 	w := pointerWorld(t, 0x4a, 0)
-	Step(w, []Command{UseStructure(0, 0)})
-	if len(w.StructureUses()) != 0 {
-		t.Fatal("a Pointer with slot 0 admitted a use")
+	messages := StepReported(w, []Command{UseStructure(0, 0)}).ScriptMessages
+	if len(w.StructureUses()) != 1 {
+		t.Fatal("a Pointer with slot 0 refused the use")
+	}
+	for range 400 {
+		messages = append(messages, StepReported(w, nil).ScriptMessages...)
+	}
+	if len(messages) != 0 || len(w.StructureUses()) != 0 {
+		t.Fatalf("messages %v, uses %v; want an arrival that runs nothing", messages, w.StructureUses())
 	}
 }
 

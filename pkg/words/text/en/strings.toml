@@ -126,6 +126,7 @@
 "autosave.interval" = "< Minutes: %d >"
 "autosave.timed_failed" = "Timed autosave failed"
 "autosave.mission_start_failed" = "cannot autosave mission start"
+"autosave.town_leave_failed" = "cannot autosave the town"
 "autosave.stopped" = "autosave stopped: %v"
 "autosave.timed_sequence_exhausted" = "timed autosave sequence exhausted"
 "autosave.timed_slots_protected" = "all three timed autosave slots are protected"

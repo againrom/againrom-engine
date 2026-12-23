@@ -122,7 +122,7 @@ func secondSavePages(f *FrontEnd) *ui.SavePages {
 // original's restore points use (R2-SESSION-179) and the engine's quick and
 // timed slots, which only their own keys write (DIV-3080).
 func secondSaveHidden() []string {
-	out := []string{"game9998" + savename.Original, missionStartSlot + savename.Original, missionStartSlot + savename.Extended}
+	out := []string{townLeaveSlot + savename.Original, townLeaveSlot + savename.Extended, missionStartSlot + savename.Original, missionStartSlot + savename.Extended}
 	for _, k := range allOwnedSlotKinds() {
 		for slot := range 3 {
 			out = append(out, string(k.slotBase(slot))+savename.Original)

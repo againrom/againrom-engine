@@ -1,7 +1,0 @@
-# Divergences: magic
-
-State: accepted, open to change. Game: both games. Row format: `docs/divergences/README.md`.
-
-| ID | Subsystem | Owner directive | ROM1 behaviour (claims) | Implemented behaviour | Type | Reason | Revisit condition | Status |
-|---|---|---|---|---|---|---|---|---|
-| DIV-5095 | magic / cast refusals left unplaced by the debit claims | Owner remarks 2 and 5: follow published second-game cast debit claims; leave unplaced refusals as today | `R2-ENGINE-5041` (High / Medium, EN): range, facing, busy and low-mana refusals stand before the mana is taken; no body read before that tests a target's health, and the release refuses after it. `R2-ENGINE-1925` (High for the tests): the selector ends an attack, defend or follow order whose target is dead, and names no cast order. First game: `MAGIC-340`, `MAGIC-406` (High bodies): the admission refuses for mana alone and the arm's refusals follow the payment; `MAGIC-541` (Medium): a cast at a dead or removed target goes on | Both games: range, busy and low mana refuse before the debit, and every refusal of the application, of a target or a landing, after it. A non-restorative cast order whose target falls to -10 or below before the wind-up is dropped before the debit (`clearInvalidTargetReferences`) | FIDELITY-DEBT | Both originals cast and pay at a target that died before the wind-up (Medium, a composition for the second game); the build drops the order and keeps the mana | Both games keep such a cast order until its release | OPEN |

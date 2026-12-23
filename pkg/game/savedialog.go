@@ -46,6 +46,9 @@ func (f *FrontEnd) ConfigureSaveSeams(app *ui.App, store SaveStore, original Ori
 	if f.Archives != nil {
 		fences = append(fences, f.Archives.Root)
 	}
+	app.SetTownLeaveObserver(func() {
+		f.townLeaveAutosave(current, original, queue, observers...)
+	})
 	f.configureScreenshot(app, store, fences)
 	f.configureTimedAutosave(app, &current, fences, now, queue, observers...)
 	f.configureQuickSave(app, &current, fences, queue, observers...)

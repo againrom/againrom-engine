@@ -226,14 +226,15 @@ func completionFFmpeg(t *testing.T, input string, args ...string) []byte {
 
 func compareFirstMovieFrame(t *testing.T, got *image.RGBA, ref []byte, n uint32) {
 	t.Helper()
-	if got.Bounds() != image.Rect(0, 0, 640, 480) {
+	// The movie stands centred on the 1024x768 mission screen.
+	if got.Bounds() != image.Rect(0, 0, 1024, 768) {
 		t.Fatal("movie canvas", got.Bounds())
 	}
-	for y := 0; y < 480; y++ {
-		for x := 0; x < 640; x++ {
-			g := got.RGBAAt(x, y)
+	for sy := 0; sy < 768; sy++ {
+		for sx := 0; sx < 1024; sx++ {
+			g, x, y := got.RGBAAt(sx, sy), sx-192, sy-144
 			want := [3]byte{}
-			if y >= 60 && y < 420 {
+			if x >= 0 && x < 640 && y >= 60 && y < 420 {
 				i := ((y-60)*640 + x) * 4
 				copy(want[:], ref[i:i+3])
 				if n == 1 {
