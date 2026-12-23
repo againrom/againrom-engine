@@ -17,6 +17,7 @@ import (
 type rulesSession struct {
 	f   [2]*FrontEnd
 	app [2]*ui.App
+	dir [2]string // each player's character folder
 }
 
 // newRulesSession has both players of case c, under the Russian second game,
@@ -33,14 +34,14 @@ func newRulesSession(t *testing.T, c sessionCase, configs [2]string) *rulesSessi
 	}
 	s := &rulesSession{}
 	for i, config := range configs {
-		f, app, _ := sessionApp(t, c)
+		f, app, dir := sessionApp(t, c)
 		f.SetDeterministicFrames(false) // the pacing carries the session
 		f.Archives.Loose.Overlay("srv.cfg", func() ([]byte, error) { return []byte(config), nil })
 		if f.townUI == nil {
 			f.townUI = f.TownScreen().(*townScreen)
 			app.SetTown(f.townUI)
 		}
-		s.f[i], s.app[i] = f, app
+		s.f[i], s.app[i], s.dir[i] = f, app, dir
 	}
 	host, join := s.app[0], s.app[1]
 	address := netPlayAddress(t)

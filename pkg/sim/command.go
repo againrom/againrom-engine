@@ -247,6 +247,11 @@ func LeaveBuilding(visitor EntityID) Command {
 	return Command{Kind: KindLeaveBuilding, Entity: visitor}
 }
 
+// LeaveSession takes player out of a network session's map.
+func LeaveSession(player uint32) Command {
+	return Command{Kind: KindLeaveSession, Player: player}
+}
+
 func ReturnHero(hero EntityID, at CellPoint) Command {
 	return Command{Kind: KindReturnHero, Entity: hero, X: at.X, Y: at.Y}
 }

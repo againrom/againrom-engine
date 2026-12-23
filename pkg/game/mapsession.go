@@ -185,6 +185,11 @@ type mapSession struct {
 	bank    bool
 	// heroLabels: each human player's hero carries its name label.
 	heroLabels bool
+	// out is set as the world takes the local player off the map, and outLine
+	// is the answer of his character's write then. hosted is a host's map the
+	// other player is no more part of.
+	out, hosted bool
+	outLine     string
 	// lockKey is the character file this session holds in the lock set.
 	lockKey string
 	// net is a network session's seat; nil plays alone.
@@ -308,21 +313,24 @@ func (f *FrontEnd) sessionOpener(s *mapSession) (ui.MapOpener, error) {
 		v, tick, order, cad, aff, adv, atk, grab, stance, march, err := open()
 		if err == nil && s.net != nil {
 			// A network session plays its turns over the transport.
-			s.net.finishMap = func(mw *mapWorld) string {
-				msg := ""
-				if mw != nil && mw.mission != nil && mw.mission.state != nil {
-					msg = s.end(mw.mission.state)
-				}
-				s.releaseLock()
-				return msg
-			}
+			s.net.finishMap = s.finish
 			err = s.net.attach(f.live, &f.PersistenceContext)
+		}
+		if err == nil && (s.net != nil || s.hosted) {
+			s.writeLeaver(f.live)
 		}
 		if err != nil {
 			s.releaseLock()
 		}
 		return v, tick, order, cad, aff, adv, atk, grab, stance, march, err
 	}, nil
+}
+
+// finish writes the character and frees its file for the next entry.
+func (s *mapSession) finish(ms *Mission) string {
+	msg := s.end(ms)
+	s.releaseLock()
+	return msg
 }
 
 // advance is a session map's advance over the driver's: a won map's notice,
@@ -334,7 +342,8 @@ func (s *mapSession) advance(ms *Mission, driver ui.MapAdvance) ui.MapAdvance {
 		dest, msg, open := s.answer(ms, driver, actions)
 		if dest != ui.NoticeStay {
 			s.releaseLock()
-			// Leaving the map ends a network session for the other player.
+			// The others take the local player off their map, or end with him
+			// when he is the host.
 			s.net.leave()
 		}
 		return dest, msg, open
@@ -344,10 +353,14 @@ func (s *mapSession) advance(ms *Mission, driver ui.MapAdvance) ui.MapAdvance {
 // answer is advance's answer before the lock is judged: every answer that
 // leaves the map ends the session, whatever screen it goes to.
 func (s *mapSession) answer(ms *Mission, driver ui.MapAdvance, actions []ui.NoticeAction) (ui.NoticeDest, string, ui.MapOpener) {
-	// A network session that ended answers every notice with the list and
-	// the line naming why.
+	// A player taken off the map wrote his character before his units went.
+	if s.out {
+		return ui.NoticeToSession, s.outLine, nil
+	}
+	// A network session that ended answers every notice with the session
+	// window (R2-ENGINE-5613) and the line naming why.
 	if line := s.net.ended(); line != "" {
-		return ui.NoticeToCharacters, strings.TrimSpace(line + " " + s.end(ms)), nil
+		return ui.NoticeToSession, strings.TrimSpace(line + " " + s.end(ms)), nil
 	}
 	if len(actions) > 0 && actions[0] == ui.NoticeLeave {
 		return ui.NoticeToCharacters, s.end(ms), nil

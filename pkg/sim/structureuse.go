@@ -230,6 +230,11 @@ func (w *World) applyStructureUse(i, si int) {
 		}
 		return
 	}
+	if s.Kind == multiplayerChurch {
+		// The arm takes the unit's owner and asks for no hero (R2-ENGINE-5252).
+		w.markLeave(w.entities[i].Owner)
+		return
+	}
 	if (s.Kind != 15 && s.Kind != 16) || s.UseAmount <= 0 || int16(s.Field42) <= 0 || !w.sourceMutationReady(i) {
 		return
 	}

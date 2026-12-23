@@ -2131,6 +2131,11 @@ type World struct {
 	// mainHeroes are the entities of the party's permanent members, set by the
 	// session from the party and never saved: a load sets them again.
 	mainHeroes []EntityID
+	// networkSession, leaves and leaveWriter are the network session's leaves
+	// (playerleave.go), in no byte form.
+	networkSession bool
+	leaves         [scriptprofile.MaxPlayers]uint32
+	leaveWriter    LeaveWriter
 	// sackDocuments is where the pickup order's take sends quest documents,
 	// set by the session beside mainHeroes and never saved.
 	sackDocuments SackDocuments

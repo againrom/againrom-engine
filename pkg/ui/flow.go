@@ -1303,7 +1303,7 @@ func (f *flow) goNoticeDest(dest NoticeDest, msg string, open MapOpener) {
 		f.leaveMap()
 		f.toMenu()
 		f.clearMessage()
-	case NoticeToCharacters:
+	case NoticeToCharacters, NoticeToSession:
 		list := f.loadUI.session
 		f.leaveMap()
 		if list == nil {
@@ -1312,6 +1312,9 @@ func (f *flow) goNoticeDest(dest NoticeDest, msg string, open MapOpener) {
 			return
 		}
 		list(msg)
+		if dest == NoticeToSession {
+			f.showConnection(connectGames)
+		}
 	case NoticeToMapList:
 		f.leaveMap()
 		f.setScreen(ScreenPicker)

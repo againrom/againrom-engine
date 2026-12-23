@@ -1,0 +1,96 @@
+package sim
+
+import (
+	"math"
+	"slices"
+)
+
+// KindLeaveSession marks Player for removal from a network session's map.
+const KindLeaveSession uint8 = 0x51
+
+// multiplayerChurch is the building kind whose use takes the user's player
+// out of a network session, in both games (R2-ENGINE-1913, SESS-248).
+const multiplayerChurch uint16 = 66
+
+// playerLeft is the leave word of a player already taken out.
+const playerLeft uint32 = math.MaxUint32
+
+// leftUnitHealth is the health word a leaving player's units take as they go
+// (R2-SESSION-671).
+const leftUnitHealth = -600
+
+// LeaveWriter is called at the pass that takes player out, before his units
+// go, with a copy of the world it may change.
+type LeaveWriter func(player uint32, w *World)
+
+// SetNetworkSession says whether other engines play this world too: only
+// there does a player leave the map. The word and the leave marks are in no
+// byte form and no digest; a session's map has no SAVE.
+func (w *World) SetNetworkSession(on bool) { w.networkSession = on }
+
+// SetLeaveWriter binds the writer of a leaving player's character.
+func (w *World) SetLeaveWriter(write LeaveWriter) { w.leaveWriter = write }
+
+// PlayerLeft reports that player was taken out of the session's map.
+func (w *World) PlayerLeft(player uint32) bool {
+	return player < uint32(len(w.leaves)) && w.leaves[player] == playerLeft
+}
+
+// markLeave marks player for the first leave pass that reads a later whole
+// tick, 14 to 29 ticks after the mark (R2-ENGINE-3083). A second mark moves
+// nothing. The word is the whole tick plus one, so a mark of whole tick 0
+// counts.
+func (w *World) markLeave(player uint32) {
+	if w.networkSession && w.HumanOwner(player) && w.leaves[player] == 0 {
+		w.leaves[player] = w.fullTick + 1
+	}
+}
+
+// leavePass takes out each player whose mark a later whole tick has passed. It
+// runs last in the phase-12 block, after the world pass (R2-ENGINE-3083,
+// SESS-248).
+func (w *World) leavePass() {
+	for slot := range w.leaves {
+		if at := w.leaves[slot]; at == 0 || at == playerLeft || w.fullTick < at {
+			continue
+		}
+		player := uint32(slot)
+		if w.leaveWriter != nil {
+			n := *w
+			n.castObservation, n.damageObservation = nil, nil
+			w.leaveWriter(player, &n)
+		}
+		w.removePlayerUnits(player)
+		w.leaves[slot] = playerLeft
+	}
+}
+
+// removePlayerUnits takes every unit player owns out of the world, living or
+// fallen, with what it wears and carries, and leaves no body, no sack and no
+// unit a later raise could take. Sacks, area effects and script references by
+// id stay.
+func (w *World) removePlayerUnits(player uint32) {
+	var gone []EntityID
+	for i := range w.entities {
+		if w.entities[i].Owner != player {
+			continue
+		}
+		w.takeOffMap(i)
+		e := &w.entities[i]
+		gone = append(gone, e.ID)
+		e.Undying = false
+		e.setCurrentHealth(leftUnitHealth)
+		e.Decay = DecayStage(consumedCorpseStage)
+		w.clearFelledActions(i)
+		w.clearInvalidTargetReferences(e.ID)
+	}
+	if len(gone) == 0 {
+		return
+	}
+	w.inn.InnGuests = slices.DeleteFunc(slices.Clone(w.inn.InnGuests), func(v BuildingVisit) bool { return containsID(gone, v.Entity) })
+	w.remove(gone)
+	for _, id := range gone {
+		w.expireBodyAttachments(id)
+		w.takePooledDead(id)
+	}
+}

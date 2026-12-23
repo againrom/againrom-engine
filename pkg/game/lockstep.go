@@ -60,9 +60,9 @@ type SessionEnd uint8
 
 const (
 	SessionPlaying SessionEnd = iota
-	// SessionLeft: the other player left the map.
+	// SessionLeft: the sender left the map; from the host it ends the game.
 	SessionLeft
-	// SessionLost: the connection to the other player was lost.
+	// SessionLost: the connection to the host was lost.
 	SessionLost
 	// SessionDesync: the two worlds' digests differ at a turn boundary.
 	SessionDesync
@@ -71,6 +71,8 @@ const (
 	SessionChangeMap
 	// SessionNoMap: the other player's game does not have the map.
 	SessionNoMap
+	// SessionOut: the local player was taken off the map; no packet sends it.
+	SessionOut
 )
 
 // SessionStart is what a network peer tells the other before turn zero: its
@@ -104,7 +106,7 @@ type netOptions struct {
 // and not another field's value.
 func namesPlayer(c sim.Command) bool {
 	switch c.Kind {
-	case sim.KindPlayerParameter, sim.KindPlayerDropGold, sim.KindGroupRetreat, sim.KindSetRelation:
+	case sim.KindPlayerParameter, sim.KindPlayerDropGold, sim.KindGroupRetreat, sim.KindSetRelation, sim.KindLeaveSession:
 		return true
 	}
 	return false
@@ -158,7 +160,24 @@ func (l *turnHashLedger) record(turn uint64, player uint32, hash uint64) {
 		return
 	}
 	row[player] = hash
+	l.settle(turn, row)
+}
 
+// drop takes player out of the ledger: the rows that waited for him settle by
+// the players who stay.
+func (l *turnHashLedger) drop(player uint32) {
+	l.players = slices.DeleteFunc(l.players, func(p uint32) bool { return p == player })
+	for turn, row := range l.byTurn {
+		if delete(row, player); len(row) > 0 {
+			l.settle(turn, row)
+		} else {
+			delete(l.byTurn, turn)
+		}
+	}
+}
+
+// settle compares the digests of one turn's row and closes a full row.
+func (l *turnHashLedger) settle(turn uint64, row map[uint32]uint64) {
 	var firstSlot uint32
 	var firstHash uint64
 	diverged := false
@@ -310,6 +329,10 @@ func (e *loopbackEndpoint) Close() error { return nil }
 type turnSchedule struct {
 	localSlot uint32
 	players   []uint32
+	// host is the founder's slot, the lowest: the session ends with him. gone
+	// are the players whose last packet is here and who still stand on the map.
+	host      uint32
+	gone      map[uint32]bool
 	transport TurnTransport
 	gen       uint32
 	nextTurn  uint64
@@ -341,6 +364,8 @@ func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport
 	s := &turnSchedule{
 		localSlot: localSlot,
 		players:   norm,
+		host:      norm[0],
+		gone:      make(map[uint32]bool),
 		transport: transport,
 		gen:       g,
 		packets:   make(map[uint64]map[uint32]TurnPacket),
@@ -352,7 +377,9 @@ func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport
 			if s.receive(); s.end != SessionPlaying {
 				return s, nil
 			}
-			return nil, err
+			if !s.alone() {
+				return nil, err
+			}
 		}
 	}
 	s.receive()
@@ -360,17 +387,18 @@ func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport
 }
 
 // receive takes the waiting packets, then judges the session: a peer's end
-// packet, a digest mismatch, or a transport that carries no more ends it,
-// in that order, so a reason sent before the connection closed is kept.
+// packet, a digest mismatch, or a transport that carries no more, in that
+// order, so a reason sent before the connection closed is kept.
 func (s *turnSchedule) receive() {
+	lost := s.transport.Err() != nil // read first: all that came before it is in the drain
 	s.take(s.transport.Drain())
 	if s.end != SessionPlaying {
 		return
 	}
 	if _, bad := s.hashes.Mismatch(); bad {
 		s.finish(SessionDesync)
-	} else if s.transport.Err() != nil {
-		s.end = SessionLost
+	} else if lost {
+		s.lose()
 	}
 }
 
@@ -396,7 +424,7 @@ func (s *turnSchedule) take(pkts []TurnPacket) {
 		}
 		if pkt.End != SessionPlaying {
 			if pkt.Player != s.localSlot && s.end == SessionPlaying {
-				s.end = pkt.End
+				s.depart(pkt.Player, pkt.End)
 			}
 			continue
 		}
@@ -428,11 +456,8 @@ func (s *turnSchedule) ready(turn uint64) bool {
 		return false
 	}
 	row := s.packets[turn]
-	if len(row) < len(s.players) {
-		return false
-	}
 	for _, slot := range s.players {
-		if _, ok := row[slot]; !ok {
+		if _, ok := row[slot]; !ok && !s.gone[slot] {
 			return false
 		}
 	}
@@ -469,8 +494,15 @@ func (s *turnSchedule) takeReadyTurn() (turn uint64, cmds []sim.Command, trades 
 	}
 	var nextTag uint32
 	var tags map[groupKey]uint32
-	for _, slot := range s.players {
-		pkt := row[slot]
+	for _, slot := range slices.Clone(s.players) {
+		pkt, sent := row[slot]
+		if !sent {
+			// Every engine holds the same last packet of a player who is gone,
+			// so all take him out on the same turn.
+			cmds = append(cmds, sim.LeaveSession(slot))
+			s.drop(slot)
+			continue
+		}
 		for k, d := range pkt.Trades {
 			if trades == nil {
 				trades = map[uint32]sim.TradeDeal{}
@@ -531,6 +563,7 @@ func (mw *mapWorld) attachLockstep(localSlot uint32, transport TurnTransport, ge
 		}
 	}
 	mw.lockstep = sched
+	mw.world.SetNetworkSession(true)
 	return nil
 }
 
@@ -575,10 +608,15 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 	var deferred []sim.Command
 	for i := 0; i < LockstepTurnTicks; i++ {
 		applied += mw.tickStep(nil, i == LockstepTurnTicks-1)
+		if mw.world.PlayerLeft(s.localSlot) {
+			s.stepOut()
+			return i + 1, applied
+		}
 		if len(mw.pending) > 0 {
 			deferred = append(deferred, mw.drainLocalPending()...)
 		}
 	}
+	s.dropLeft(mw.world)
 	mw.dropDealLists(turnCmds)
 	localCmds = append(localCmds, deferred...)
 	localTrades, localWears := mw.takeDealLists(localCmds)
@@ -661,7 +699,8 @@ func (mw *mapWorld) pollSession(peerAhead func(gen uint32) bool) {
 }
 
 // tellSessionEnd shows once why the session ended: the message line and a
-// notice whose answer leaves the map for the character list. The transport
+// notice whose answer leaves the map. A local player taken off the map sees
+// the session window at once and no line (R2-ENGINE-5613). The transport
 // closes, so the other peer's turn waits no longer either.
 func (mw *mapWorld) tellSessionEnd() {
 	s := mw.lockstep
@@ -677,6 +716,10 @@ func (mw *mapWorld) tellSessionEnd() {
 	}
 	_ = s.transport.Close()
 	if mw.view == nil {
+		return
+	}
+	if s.end == SessionOut {
+		mw.view.RequestNetEnd(ui.NetEndOut)
 		return
 	}
 	line := sessionEndLine(mw.view.Words().Engine, s)
@@ -696,8 +739,8 @@ func (mw *mapWorld) changeMapLockstep() {
 	s.told = true
 }
 
-// leaveLockstep is the local player's leave: the other peer is told and
-// the transport closes.
+// leaveLockstep is the local player's leave through the menu: the others are
+// told, take his units off their map, and the transport closes.
 func (mw *mapWorld) leaveLockstep() {
 	s := mw.lockstep
 	if s == nil {

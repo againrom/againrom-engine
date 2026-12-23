@@ -4328,6 +4328,14 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	mw.world.SetEquipmentClassRule(mw.equipmentClassRule(equipped))
 	report := sim.StepReportedDeals(mw.world, cmds, &mw.deals)
 	mw.world.SetEquipmentClassRule(nil)
+	if mw.world.PlayerLeft(mw.localSlot) {
+		// The local player's map ends with this step; a turn schedule tells
+		// the front end itself.
+		if mw.lockstep == nil {
+			mw.view.RequestNetEnd(ui.NetEndOut)
+		}
+		return applied
+	}
 	mw.observeSettledPages(report.Settled)
 	mw.keepFlightStarts(report.FlightStarts)
 	mw.noteRelocated(report.Relocations)

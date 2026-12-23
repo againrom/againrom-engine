@@ -54,7 +54,7 @@ func (x GameMenuExit) take(advance MapAdvance) (dest NoticeDest, msg string, ope
 		return 0, "", nil, false
 	}
 	dest, msg, open = advance(NoticeLeave)
-	return dest, msg, open, dest == NoticeToCharacters
+	return dest, msg, open, dest == NoticeToCharacters || dest == NoticeToSession
 }
 
 // GameMenuContext is the campaign/session projection read when the in-game menu
@@ -129,6 +129,8 @@ const (
 	NetEndNotice
 	// NetEndChangeMap goes to Select map to play over the same connection.
 	NetEndChangeMap
+	// NetEndOut closes the map of a player taken off it, with no notice.
+	NetEndOut
 )
 
 // RequestNetEnd tells the front end that the network session ended.
@@ -142,10 +144,12 @@ func (v *Viewer) RequestNetEnd(end NetEnd) {
 // every screen alike; it reports whether the end took the frame.
 func (f *flow) stepNetSession() bool {
 	v := f.viewer
-	if v == nil || v.netPoll == nil {
+	if v == nil {
 		return false
 	}
-	v.netPoll()
+	if v.netPoll != nil {
+		v.netPoll()
+	}
 	end := v.netEnd
 	v.netEnd = netRuns
 	switch end {
@@ -154,6 +158,12 @@ func (f *flow) stepNetSession() bool {
 		return true
 	case NetEndChangeMap:
 		f.changeSessionMap(false)
+		return true
+	case NetEndOut:
+		f.closeMapPages()
+		if f.advance != nil {
+			f.takeNoticeAction(NoticeLeave)
+		}
 		return true
 	}
 	return false

@@ -32,6 +32,10 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			w.applyPlayerDropGold(c.Player, c.Group, CellPoint{X: c.X, Y: c.Y})
 			continue
 		}
+		if c.Kind == KindLeaveSession {
+			w.markLeave(c.Player)
+			continue
+		}
 		if c.Kind == KindSetVariable {
 			w.setRegisterAt(c.X, c.Y)
 			continue

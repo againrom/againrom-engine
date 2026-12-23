@@ -149,6 +149,9 @@ modder or developer can notice gets no entry.
 - [BASE] The key that picks up what lies underfoot does nothing while the leading selected unit has no pack of its own: a hired, summoned, charmed or foreign one; before, the hero shown before him picked it up.
 - [ROM2] A unit of an enemy group your party has left behind finishes the step or blow it has begun and only then stands, as in the original; before, it froze between two cells or in mid-swing until you came back.
 - [ROM1] A computer unit far from your party no longer begins a new blow, a waiting spell or a look around, as in the original: a fight between computer players out there starts when you come near.
+- [BASE] In a network game a hero who uses the Church leaves the session, as in the original: his character is saved, one to two seconds later his units leave the map, and Create or Join Game opens for him; before, the Church did nothing.
+- [BASE] In a network game the host now plays on when the other player leaves or loses the connection; before, the game ended for both. When the host leaves, it still ends for both.
+- [BASE] After a network game ends because the host left, the connection broke or the games differ, Create or Join Game opens instead of the bare character list.
 
 ### For map makers and modders
 

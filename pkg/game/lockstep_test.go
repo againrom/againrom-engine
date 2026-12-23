@@ -405,19 +405,19 @@ func TestLockstepReportsFirstDivergedTurn(t *testing.T) {
 		mw1, mw2, _, _ := lockstepFixtureNetPair(t)
 		lockstepReportsFirstDivergedTurn(t, mw1, mw2, nil)
 
-		// A leave ends the other player's session as a leave; a connection
-		// closed without a word ends it as lost.
-		mw1, mw2, _, t2 := lockstepFixtureNetPair(t)
+		// The host's leave ends the joined player's session as a leave; a
+		// connection closed without a word ends it as lost.
+		mw1, mw2, _, _ = lockstepFixtureNetPair(t)
 		lockstepTurnWithin(t, mw1, 0)
 		lockstepTurnWithin(t, mw2, 0)
-		mw2.leaveLockstep()
-		if end, _ := lockstepEndWithin(t, mw1); end != SessionLeft {
-			t.Fatalf("host's end after the joined player left = %d, want SessionLeft", end)
+		mw1.leaveLockstep()
+		if end, _ := lockstepEndWithin(t, mw2); end != SessionLeft {
+			t.Fatalf("joined player's end after the host left = %d, want SessionLeft", end)
 		}
-		mw1, _, _, t2 = lockstepFixtureNetPair(t)
-		_ = t2.Close()
-		if end, _ := lockstepEndWithin(t, mw1); end != SessionLost {
-			t.Fatalf("host's end after the connection closed = %d, want SessionLost", end)
+		_, mw2, t1, _ := lockstepFixtureNetPair(t)
+		_ = t1.Close()
+		if end, _ := lockstepEndWithin(t, mw2); end != SessionLost {
+			t.Fatalf("joined player's end after the connection closed = %d, want SessionLost", end)
 		}
 
 		// A character file over 65,535 bytes is refused when sent and when

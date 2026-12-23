@@ -15,6 +15,7 @@ func (w *World) periodicBuildings(obs *castObs) {
 	w.outpostPass()
 	w.sessionSackPass()
 	w.arenaRoundPass(obs)
+	w.leavePass()
 }
 
 // checkInnPosts is each Inn's periodic check of the quests that name it

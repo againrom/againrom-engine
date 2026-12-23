@@ -57,7 +57,7 @@ type netSeat struct {
 	host      bool
 	gen       uint32
 	peerName  string
-	finishMap func(*mapWorld) string
+	finishMap func(*Mission) string
 	// rules are the session's as the founder read them, the host's alone;
 	// mapTicks is the map's time on both peers.
 	rules    sessionRules
@@ -190,8 +190,8 @@ func (n *netSeat) changeMap(mw *mapWorld, initiate bool) (ui.NetGame, string) {
 	if initiate {
 		mw.changeMapLockstep()
 	}
-	if n.finishMap != nil {
-		n.finishMap(mw)
+	if n.finishMap != nil && mw.mission != nil {
+		n.finishMap(mw.mission.state)
 	}
 	t := n.transport
 	n.transport, n.live = nil, nil
@@ -203,7 +203,10 @@ func (n *netSeat) changeMap(mw *mapWorld, initiate bool) (ui.NetGame, string) {
 	g.gen = n.gen + 1
 	g.self.Gen = g.gen
 	g.currentMap = n.source
-	g.peerName = n.peerName
+	g.alone = n.host && mw.lockstep != nil && mw.lockstep.alone()
+	if !g.alone {
+		g.peerName = n.peerName
+	}
 	if n.host {
 		g.self.Map = n.source
 		g.rules = n.rules
@@ -211,7 +214,11 @@ func (n *netSeat) changeMap(mw *mapWorld, initiate bool) (ui.NetGame, string) {
 			g.next = g.rules.next()
 		}
 	}
-	g.connected(t)
+	if g.alone {
+		_ = t.Close()
+	} else {
+		g.connected(t)
+	}
 	return g, n.file.name
 }
 
@@ -251,6 +258,14 @@ type netGame struct {
 	// starts by itself once the other player answers.
 	rules sessionRules
 	next  string
+	// alone is a host whose other player left the map before: the next map
+	// opens for the host's character alone, as Create does before anyone joins.
+	alone bool
+}
+
+// canStart reports a host with everyone the next map waits for.
+func (g *netGame) canStart() bool {
+	return g.host && (g.peer != nil || g.alone) && g.open == nil && g.refused == ""
 }
 
 type netDial struct {
@@ -365,7 +380,7 @@ func (g *netGame) Lobby() ui.NetLobby {
 	if selected != "" {
 		l.Map = g.f.netMapTitle(selected)
 	}
-	l.Ready = g.host && g.peer != nil && g.refused == "" && g.open == nil
+	l.Ready = g.canStart()
 	return l
 }
 
@@ -383,6 +398,10 @@ func (g *netGame) appendChat(c NetChat) {
 
 func (g *netGame) poll() {
 	if g.refused != "" || g.open != nil {
+		return
+	}
+	if g.alone {
+		g.startNext()
 		return
 	}
 	if g.t == nil {
@@ -447,7 +466,7 @@ func (g *netGame) poll() {
 // player is back at the map choice. A map the choice does not list, or lists
 // outside the characters' level bounds, leaves the choice to the host.
 func (g *netGame) startNext() {
-	if g.next == "" || g.peer == nil {
+	if g.next == "" || !g.canStart() {
 		return
 	}
 	name := g.next
@@ -497,7 +516,7 @@ func (g *netGame) SelectMap(source string) {
 
 // StartMap starts the chosen map on both engines from Select map to play.
 func (g *netGame) StartMap(source string) {
-	if !g.host || g.peer == nil || g.open != nil || g.refused != "" || source == "" {
+	if !g.canStart() || source == "" {
 		return
 	}
 	g.self.Map = source
@@ -539,11 +558,22 @@ func (g *netGame) Maps() []ui.MapChoiceItem {
 // Start sends the host's begin with the random session both worlds start
 // from and enters the map.
 func (g *netGame) Start() {
-	if !g.host || g.peer == nil || g.open != nil || g.refused != "" {
+	if !g.canStart() {
+		return
+	}
+	g.self.Rules = g.rules.play(g.self.Map)
+	if g.alone {
+		s, err := g.f.newMapSession(g.file, g.self.Map)
+		if err == nil {
+			s.rules, s.hosted = g.self.Rules, true
+			g.open, err = g.f.sessionOpener(s)
+		}
+		if err != nil {
+			g.refuse(err.Error())
+		}
 		return
 	}
 	rs := g.f.randomService().Fresh(clockSessionSeed())
-	g.self.Rules = g.rules.play(g.self.Map)
 	st := g.self
 	st.Gen, st.Begin, st.Random = g.gen, true, rs
 	if err := g.t.Send(TurnPacket{Player: g.slot(), Start: &st}); err != nil {

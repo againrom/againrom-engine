@@ -171,11 +171,12 @@ func (w *World) HumanOwner(owner uint32) bool {
 	}
 }
 
-// HumanOwners returns the world's human player roster slots in ascending order.
+// HumanOwners returns the world's human player roster slots in ascending order,
+// without the players who left the session.
 func (w *World) HumanOwners() []uint32 {
 	var out []uint32
 	for slot := uint32(1); slot < scriptprofile.MaxPlayers; slot++ {
-		if w.HumanOwner(slot) {
+		if w.HumanOwner(slot) && !w.PlayerLeft(slot) {
 			out = append(out, slot)
 		}
 	}

@@ -175,6 +175,9 @@ const (
 	// NoticeToCharacters ends a multiplayer session's map: the character list
 	// shows again with the session's character row selected.
 	NoticeToCharacters NoticeDest = 7
+	// NoticeToSession is NoticeToCharacters with the session window, Create or
+	// Join Game, open over the list.
+	NoticeToSession NoticeDest = 8
 )
 
 func (l Dialog) WithDialogueButtonState(state DialogueButtonState) Dialog {
