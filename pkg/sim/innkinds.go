@@ -138,8 +138,7 @@ type innTrait uint8
 const traitNone innTrait = 0
 
 const (
-	traitTimed     innTrait = 1 << iota // a time limit drawn from the distance to the target Inn, started on acceptance
-	traitHeldOnly                       // a registered offer names its subject only while active
+	traitHeldOnly  innTrait = 1 << iota // a registered offer names its subject only while active
 	traitWithdraws                      // another player's credit withdraws the quest
 )
 
@@ -205,7 +204,8 @@ type innKind struct {
 	// bound, 0 for the map's. The reward is the hero's experience total over
 	// scale for share, otherwise scale x the subject's value x the count (at
 	// least 1). Rows with the same non-zero pool id draw once among
-	// themselves, in table order.
+	// themselves, in table order. limit is twice the least factor of the time
+	// limit's draw (innTimeLimit), 0 for no limit.
 	subject InnSubject
 	list    innList
 	admit   innAdmit
@@ -217,6 +217,7 @@ type innKind struct {
 	pool    uint8
 	needs   innNeeds
 	traits  innTrait
+	limit   int64
 
 	// Events.
 	hit  innHitShape
@@ -234,33 +235,33 @@ type innKind struct {
 // message 9 and parcel 10 (R2-ENGINE-3850, R2-ENGINE-3851, R2-ENGINE-3900,
 // R2-ENGINE-3901, R2-ENGINE-3902).
 var innKinds = []innKind{
-	{kind: innHunt, traits: traitNone, countMin: 1, countMax: innHuntMost, subject: InnSubjectKey, gates: gateOnMap | gateSettled | gateClassA | gateWindow,
+	{kind: innHunt, traits: traitNone, limit: 0, countMin: 1, countMax: innHuntMost, subject: InnSubjectKey, gates: gateOnMap | gateSettled | gateClassA | gateWindow,
 		session: true, scale: 1, hit: hitKey, card: InnCard{Slot: 1, Args: []InnCardArg{InnCardArgCount, InnCardArgName}, Shows: true}},
 	{kind: innKill, countMin: 1, countMax: 1, subject: InnSubjectUnit, list: listTargets, admit: admitStrangers,
-		gates: gateOnMap | gateSettled | gateClassB | gateNear | gateWindow | gateDraws, session: true, scale: 2, hit: hitUnit, traits: traitHeldOnly,
+		gates: gateOnMap | gateSettled | gateClassB | gateNear | gateWindow | gateDraws, session: true, scale: 2, hit: hitUnit, traits: traitHeldOnly, limit: 0,
 		card: InnCard{Slot: 0, Args: []InnCardArg{InnCardArgName, InnCardArgRegionAt, InnCardArgLandmarkAt}, Placed: true, Shows: true}},
 	{kind: innGroupKill, party: true, subject: InnSubjectGroup, list: listGroupTargets, admit: admitOutsiders,
-		gates: gateNear | gateWindow | gateUnnamed | gateDraws, session: true, scale: 5, hit: hitGroup, traits: traitHeldOnly,
+		gates: gateNear | gateWindow | gateUnnamed | gateDraws, session: true, scale: 5, hit: hitGroup, traits: traitHeldOnly, limit: 0,
 		card: InnCard{Slot: 2, Args: []InnCardArg{InnCardArgRegionAt, InnCardArgLandmarkAt}, Placed: true, Shows: true}},
 	{kind: innIntercept, place: placeGiver, subject: InnSubjectUnit, list: listIntercepts, admit: admitHostile, near: innNear,
-		gates: gateOnMap | gateClassB | gateNear | gateWindow | gateUnnamed | gateDraws, session: true, scale: 3, hit: hitUnit, traits: traitWithdraws, post: postUnit,
+		gates: gateOnMap | gateClassB | gateNear | gateWindow | gateUnnamed | gateDraws, session: true, scale: 3, hit: hitUnit, traits: traitWithdraws, limit: 0, post: postUnit,
 		card: InnCard{Slot: 10, Args: []InnCardArg{InnCardArgName}, Shows: true}},
 	{kind: innRaid, place: placeGiver, party: true, subject: InnSubjectGroup, list: listRaiders, admit: admitHostile, near: innNear,
-		gates: gateNear | gateWindow | gateUnnamed | gateDraws, session: true, scale: 6, hit: hitGroup, traits: traitWithdraws, post: postGroup,
+		gates: gateNear | gateWindow | gateUnnamed | gateDraws, session: true, scale: 6, hit: hitGroup, traits: traitWithdraws, limit: 0, post: postGroup,
 		card: InnCard{Slot: 11, Shows: true}},
-	{kind: innEscort, traits: traitNone, place: placeOther, subject: InnSubjectUnit, list: listEscorts, admit: admitOwn, gates: gateSettled | gateUnnamed | gateUnoffered,
+	{kind: innEscort, traits: traitNone, limit: 0, place: placeOther, subject: InnSubjectUnit, list: listEscorts, admit: admitOwn, gates: gateSettled | gateUnnamed | gateUnoffered,
 		share: true, scale: 33, card: InnCard{Slot: 3, Args: []InnCardArg{InnCardArgRegionDest}, Shows: true}},
-	{kind: innGhosts, traits: traitNone, place: placeGiver, countMin: 3, countMax: 9, pool: innPoolSummons, needs: innSummonsNeeds, session: true,
+	{kind: innGhosts, traits: traitNone, limit: 0, place: placeGiver, countMin: 3, countMax: 9, pool: innPoolSummons, needs: innSummonsNeeds, session: true,
 		post: postCount, tally: innTally{class: 0x45}, card: InnCard{Slot: 9, Args: []InnCardArg{InnCardArgCount}}},
-	{kind: innSkeletons, traits: traitNone, place: placeGiver, countMin: 3, countMax: 9, pool: innPoolSummons, needs: innSummonsNeeds, session: true,
+	{kind: innSkeletons, traits: traitNone, limit: 0, place: placeGiver, countMin: 3, countMax: 9, pool: innPoolSummons, needs: innSummonsNeeds, session: true,
 		post: postCount, tally: innTally{class: 0x59, reward: tallyFifth}, card: InnCard{Slot: 8, Args: []InnCardArg{InnCardArgCount}}},
-	{kind: innZombies, traits: traitNone, place: placeGiver, countMin: 3, countMax: 9, pool: innPoolSummons, needs: innSummonsNeeds, session: true,
+	{kind: innZombies, traits: traitNone, limit: 0, place: placeGiver, countMin: 3, countMax: 9, pool: innPoolSummons, needs: innSummonsNeeds, session: true,
 		post: postCount, tally: innTally{class: 0x52, reward: tallyFifth}, card: InnCard{Slot: 7, Args: []InnCardArg{InnCardArgCount}}},
-	{kind: innRival, traits: traitNone, subject: InnSubjectOwner, list: listFlagged, admit: admitRivals, gates: gateInn | gateDraws, session: true, scale: 10,
+	{kind: innRival, traits: traitNone, limit: 0, subject: InnSubjectOwner, list: listFlagged, admit: admitRivals, gates: gateInn | gateDraws, session: true, scale: 10,
 		hit: hitOwner, card: InnCard{Slot: 12, Args: []InnCardArg{InnCardArgRegionAt}, Shows: true}},
-	{kind: innMessage, place: placeOther, subject: InnSubjectHero, session: true, traits: traitTimed, share: true, scale: 50,
+	{kind: innMessage, place: placeOther, subject: InnSubjectHero, session: true, traits: traitNone, limit: 3, share: true, scale: 50,
 		card: InnCard{Slot: 5, Args: []InnCardArg{InnCardArgMinutes, InnCardArgSeconds, InnCardArgRegionDest}}},
-	{kind: innParcel, traits: traitNone, place: placeOther, subject: InnSubjectWord, share: true, scale: 100,
+	{kind: innParcel, traits: traitNone, limit: 0, place: placeOther, subject: InnSubjectWord, share: true, scale: 100,
 		card: InnCard{Slot: 4, Args: []InnCardArg{InnCardArgRegionDest}}},
 }
 
@@ -385,12 +386,8 @@ func (c innOffering) offer(row *innKind) {
 	if !ok {
 		return
 	}
-	if row.has(traitTimed) {
-		ticks, ok := w.innMessageTime(site, dest, c.hero)
-		if !ok {
-			return
-		}
-		q.Duration = ticks
+	if q.Duration, ok = w.innTimeLimit(row.limit, site, dest, c.hero); !ok {
+		return
 	}
 	if row.share {
 		q.Reward = c.total / row.scale

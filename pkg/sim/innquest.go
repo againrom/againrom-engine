@@ -369,11 +369,15 @@ func (w *World) innNamed(group bool, owner, subject uint32) bool {
 	})
 }
 
-// innMessageTime is block 9's time limit in ticks: the distance between the
-// two Inns times 256 times (r + 1.5) over the hero's speed, truncated, r a
+// innTimeLimit is a quest's time limit in ticks: the distance between the two
+// Inns times 256 times (r + least/2) over the hero's speed, truncated, r a
 // draw of 0..0x7fff over 0x7fff (R2-ENGINE-5074). The distance is held in 16
-// fraction bits. A hero of no speed has no message offer.
-func (w *World) innMessageTime(from, to InnSite, hero Entity) (uint32, bool) {
+// fraction bits. A least of 0 is no limit and no draw; a hero of no speed has
+// no offer under a limit.
+func (w *World) innTimeLimit(least int64, from, to InnSite, hero Entity) (uint32, bool) {
+	if least == 0 {
+		return 0, true
+	}
 	speed := hero.OwnSpeed()
 	if speed <= 0 {
 		return 0, false
@@ -381,7 +385,7 @@ func (w *World) innMessageTime(from, to InnSite, hero Entity) (uint32, bool) {
 	dx := int64(byte(from.Col)) - int64(byte(to.Col))
 	dy := int64(byte(from.Row)) - int64(byte(to.Row))
 	distance := isqrt64((dx*dx + dy*dy) << 32)
-	r := 2*int64(w.rng.raw()) + 3*0x7fff
+	r := 2*int64(w.rng.raw()) + least*0x7fff
 	return uint32(int32(distance * r / (int64(speed) * (0x7fff << 9)))), true
 }
 
@@ -774,10 +778,10 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) ([]CreatedActor, bool
 				return nil, false
 			}
 		}
-		if row.has(traitTimed) {
+		q.State = innActive
+		if q.timeRuns() {
 			q.Start = w.innTime()
 		}
-		q.State = innActive
 		if i := indexOfEntity(w.entities, EntityID(q.Subject)); i >= 0 && row.subject == InnSubjectUnit {
 			q.SeenClass, q.SeenCol, q.SeenRow = w.entities[i].Class+1, w.entities[i].X, w.entities[i].Y
 		}

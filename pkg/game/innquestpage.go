@@ -689,8 +689,8 @@ func (t *townScreen) ActivateTownSquare(i int) ui.TownAction {
 	if !t.questPage() {
 		p := t.innProfile()
 		seats, _ := t.innPageSeats()
-		if k := t.composed.seat; !p.squadHire && k >= 0 && k < len(seats) {
-			return t.innAction(p, &seats[k], innActivate)
+		if k := t.composed.seat; k >= 0 && k < len(seats) {
+			return t.innAction(p, &seats[k], p.doubleClick)
 		}
 		return ui.TownAction{}
 	}

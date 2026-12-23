@@ -43,34 +43,48 @@ func (still) event(s *Scene, do string, args []int) bool { return false }
 func (still) activeNow() bool                            { return false }
 func (still) runsSheet(name string, sheet int) bool      { return false }
 
-// program is one actor program: the steps it runs, the event actions it
-// answers and how its runtime is made. A priority actor also answers the name
-// of each of its states.
+// program is one actor program: the steps it runs, the event actions an actor
+// of it answers, the check of its own fields and how its runtime is made.
 type program struct {
-	name            string
-	phases, actions []string
-	make            func(a *ActorSpec) actor
+	name    string
+	phases  []string
+	actions func(a ActorSpec) []string
+	check   func(n *sceneNames, a ActorSpec, where string, fail failure) error
+	make    func(a *ActorSpec) actor
+}
+
+// answers is the actions of a program whose actors all answer the same names.
+func answers(names ...string) func(ActorSpec) []string {
+	return func(ActorSpec) []string { return names }
+}
+
+// answersStates is the actions of a program that answers its states' names.
+func answersStates(a ActorSpec) (out []string) {
+	for _, s := range a.States {
+		out = append(out, s.Name)
+	}
+	return out
 }
 
 // programs are the programs an actor may run, in either scene.
 var programs = []program{
-	{"episode", []string{"trigger", "advance"}, nil, func(a *ActorSpec) actor { return &Episode{spec: a} }},
-	{"pendulum", []string{"advance"}, nil, func(a *ActorSpec) actor { return &Pendulum{spec: a, Members: make([]Swing, len(a.Members))} }},
-	{"stepper", []string{"advance"}, nil, func(a *ActorSpec) actor { return &Stepper{spec: a} }},
-	{"driven", []string{"advance"}, nil, func(a *ActorSpec) actor { return &Driven{spec: a} }},
-	{"flock", []string{"settle", "arm", "advance"}, nil, func(a *ActorSpec) actor { return &Flock{spec: a, Progress: make([]int, a.GroupSize)} }},
-	{"families", []string{"advance", "schedule"}, nil, func(a *ActorSpec) actor { return &Families{spec: a, Members: make([]FamilyMember, len(a.Members))} }},
-	{"route", []string{"schedule", "advance"}, nil, func(a *ActorSpec) actor { return &Route{spec: a} }},
-	{"loop", []string{"publish", "cue", "advance"}, nil, func(a *ActorSpec) actor { return &Loop{spec: a} }},
-	{"alternating", []string{"arm", "publish", "cue", "advance"}, nil, func(a *ActorSpec) actor { return &Alternating{spec: a} }},
-	{"selector", []string{"advance"}, []string{"select"}, func(a *ActorSpec) actor { return &Selector{spec: a} }},
-	{"priority", []string{"arm", "cue", "advance"}, nil, func(a *ActorSpec) actor { return &Priority{spec: a} }},
-	{"bounce", []string{"advance"}, []string{"arm"}, func(a *ActorSpec) actor { return &Bounce{spec: a} }},
-	{"cycle", []string{"advance"}, nil, func(a *ActorSpec) actor { return &Cycle{spec: a} }},
-	{"target", nil, nil, func(a *ActorSpec) actor { return &Target{spec: a} }},
-	{"training", []string{"advance"}, []string{"change"}, func(a *ActorSpec) actor { return &Training{spec: a} }},
-	{"transit", []string{"advance"}, []string{"choose"}, func(a *ActorSpec) actor { return &Transit{spec: a} }},
-	{"sound-cycle", []string{"advance"}, nil, func(a *ActorSpec) actor { return &SoundCycle{spec: a} }},
+	{"episode", []string{"trigger", "advance"}, answers(), (*sceneNames).checkEpisode, func(a *ActorSpec) actor { return &Episode{spec: a} }},
+	{"pendulum", []string{"advance"}, answers(), (*sceneNames).checkPendulum, func(a *ActorSpec) actor { return &Pendulum{spec: a, Members: make([]Swing, len(a.Members))} }},
+	{"stepper", []string{"advance"}, answers(), (*sceneNames).checkRested, func(a *ActorSpec) actor { return &Stepper{spec: a} }},
+	{"driven", []string{"advance"}, answers(), (*sceneNames).checkRested, func(a *ActorSpec) actor { return &Driven{spec: a} }},
+	{"flock", []string{"settle", "arm", "advance"}, answers(), (*sceneNames).checkFlock, func(a *ActorSpec) actor { return &Flock{spec: a, Progress: make([]int, a.GroupSize)} }},
+	{"families", []string{"advance", "schedule"}, answers(), (*sceneNames).checkFamilies, func(a *ActorSpec) actor { return &Families{spec: a, Members: make([]FamilyMember, len(a.Members))} }},
+	{"route", []string{"schedule", "advance"}, answers(), (*sceneNames).checkRoute, func(a *ActorSpec) actor { return &Route{spec: a} }},
+	{"loop", []string{"publish", "cue", "advance"}, answers(), (*sceneNames).checkLoop, func(a *ActorSpec) actor { return &Loop{spec: a} }},
+	{"alternating", []string{"arm", "publish", "cue", "advance"}, answers(), (*sceneNames).checkAlternating, func(a *ActorSpec) actor { return &Alternating{spec: a} }},
+	{"selector", []string{"advance"}, answers("select"), (*sceneNames).checkSelector, func(a *ActorSpec) actor { return &Selector{spec: a} }},
+	{"priority", []string{"arm", "cue", "advance"}, answersStates, (*sceneNames).checkPriority, func(a *ActorSpec) actor { return &Priority{spec: a} }},
+	{"bounce", []string{"advance"}, answers("arm"), (*sceneNames).checkBounce, func(a *ActorSpec) actor { return &Bounce{spec: a} }},
+	{"cycle", []string{"advance"}, answers(), (*sceneNames).checkCycle, func(a *ActorSpec) actor { return &Cycle{spec: a} }},
+	{"target", nil, answers(), (*sceneNames).checkTarget, func(a *ActorSpec) actor { return &Target{spec: a} }},
+	{"training", []string{"advance"}, answers("change"), (*sceneNames).checkTraining, func(a *ActorSpec) actor { return &Training{spec: a} }},
+	{"transit", []string{"advance"}, answers("choose"), (*sceneNames).checkTransit, func(a *ActorSpec) actor { return &Transit{spec: a} }},
+	{"sound-cycle", []string{"advance"}, answers(), (*sceneNames).checkSoundCycle, func(a *ActorSpec) actor { return &SoundCycle{spec: a} }},
 }
 
 // programOf is the row of the named program, the zero row of an unknown one.

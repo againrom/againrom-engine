@@ -666,357 +666,57 @@ func (n *sceneNames) checkOps(where string, ops []Op) error {
 	return nil
 }
 
+// failure words one refusal of an actor.
+type failure func(format string, args ...any) error
+
+// validateActor checks what every actor states, then its program's own fields.
 func (n *sceneNames) validateActor(a ActorSpec) error {
 	where := "actor " + a.Name
 	fail := func(format string, args ...any) error {
 		return n.fail("%s: %s", where, fmt.Sprintf(format, args...))
 	}
-	needClock := func(period bool) error {
-		c := n.clocks[a.Clock]
-		if c == nil || period && c.PeriodMS == nil {
-			return fail("needs a clock with a period; %q is none", a.Clock)
-		}
-		return nil
-	}
 	if err := n.checkDraws(a, fail); err != nil {
 		return err
 	}
+	p := programOf(a.Program)
 	for _, on := range a.On {
-		known := listed(programOf(a.Program).actions, on.Do)
-		if a.Program == "priority" {
-			for _, s := range a.States {
-				known = known || s.Name == on.Do
-			}
-		}
-		if !known {
+		if !listed(p.actions(a), on.Do) {
 			return fail("a %s has no action %q", a.Program, on.Do)
 		}
 	}
-	switch a.Program {
-	case "episode":
-		if err := n.needArt(where, a.Art); err != nil {
+	return p.check(n, a, where, fail)
+}
+
+// needClock refuses an actor with no clock, or with period one of no period.
+func (n *sceneNames) needClock(a ActorSpec, period bool, fail failure) error {
+	c := n.clocks[a.Clock]
+	if c == nil || period && c.PeriodMS == nil {
+		return fail("needs a clock with a period; %q is none", a.Clock)
+	}
+	return nil
+}
+
+func (n *sceneNames) checkEpisode(a ActorSpec, where string, fail failure) error {
+	if err := n.needArt(where, a.Art); err != nil {
+		return err
+	}
+	if a.End != "" && a.End != "rewind" && a.End != "hold" {
+		return fail("unknown end %q", a.End)
+	}
+	if a.End == "hold" && (a.Frames <= 0 || a.RewindEvery <= 0) {
+		return fail("a held episode needs frames and rewind-every")
+	}
+	if a.Trigger != nil {
+		if err := n.needDraw(where, a.Trigger.Draw); err != nil {
 			return err
 		}
-		if a.End != "" && a.End != "rewind" && a.End != "hold" {
-			return fail("unknown end %q", a.End)
-		}
-		if a.End == "hold" && (a.Frames <= 0 || a.RewindEvery <= 0) {
-			return fail("a held episode needs frames and rewind-every")
-		}
-		if a.Trigger != nil {
-			if err := n.needDraw(where, a.Trigger.Draw); err != nil {
-				return err
-			}
-		}
-		if c := a.StartSound; c != nil {
-			if err := n.needSlot(where, c.Slot); err != nil {
-				return err
-			}
-			for _, s := range c.Stop {
-				if err := n.needSlot(where, s); err != nil {
-					return err
-				}
-			}
-		}
-	case "pendulum":
-		if a.Chance == nil || len(a.Members) == 0 {
-			return fail("a pendulum needs members and a chance")
-		}
-		for _, m := range a.Members {
-			if err := n.needArt(where, m.Art); err != nil {
-				return err
-			}
-		}
-		return n.needDraw(where, a.Chance.Draw)
-	case "stepper", "driven":
-		if err := n.needArt(where, a.Art); err != nil {
+	}
+	if c := a.StartSound; c != nil {
+		if err := n.needSlot(where, c.Slot); err != nil {
 			return err
 		}
-		if a.Rest != "first" && a.Rest != "last" {
-			return fail("unknown rest frame %q", a.Rest)
-		}
-		if a.HoldUnless != "" && a.Hold != "first" && a.Hold != "last" {
-			return fail("unknown hold frame %q", a.Hold)
-		}
-		if a.TowardFirstOnHover != "" && a.TowardLastOnHover != "" {
-			return fail("moves toward both ends on hover")
-		}
-		return n.needSlot(where, a.Slot)
-	case "flock":
-		if err := n.needArt(where, a.Art); err != nil {
-			return err
-		}
-		if a.Wait == nil || a.Group == nil || a.Count == nil || a.GroupSize <= 0 || a.Groups <= 0 || a.Frames <= 0 {
-			return fail("a flock needs groups, group-size, frames, wait, group and count")
-		}
-		for _, s := range []string{a.Wait.Draw, a.Group.Draw, a.Count.Draw} {
-			if err := n.needDraw(where, s); err != nil {
-				return err
-			}
-		}
-		return n.needSlot(where, a.Slot)
-	case "families":
-		return n.validateFamilies(a, where, fail)
-	case "route":
-		for _, slot := range a.RouteSounds {
-			if err := n.needKeyedSlot(where, slot); err != nil {
-				return err
-			}
-		}
-		if a.RouteFrames != nil {
-			if a.Route == nil || slices.ContainsFunc(a.RouteFrames, func(l []int) bool { return len(l) == 0 || slices.Min(l) < 0 }) {
-				return fail("a route of lists needs a route and frames in each list")
-			}
-			if err := n.needDraw(where, a.Route.Draw); err != nil {
-				return err
-			}
-			return n.needArt(where, a.Art)
-		}
-		if a.Frames <= 0 || a.First == nil || a.Wait == nil || a.Route == nil {
-			return fail("a route needs frames, first, wait and route")
-		}
-		for _, s := range []string{a.First.Draw, a.Wait.Draw, a.Route.Draw} {
-			if err := n.needDraw(where, s); err != nil {
-				return err
-			}
-		}
-		return n.needArt(where, a.Art)
-	case "loop":
-		if a.Frames <= 0 || a.Loop <= 0 || a.Loop > a.Frames {
-			return fail("needs frames and a loop no longer than them")
-		}
-		for _, c := range a.FrameCues {
-			if err := n.checkCueSlots(where, a.Name, c); err != nil {
-				return err
-			}
-			if c.Frame < 0 || c.Frame >= a.Loop {
-				return fail("cues frame %d beyond its loop of %d", c.Frame, a.Loop)
-			}
-		}
-		return n.needArt(where, a.Art)
-	case "alternating":
-		if err := needClock(true); err != nil {
-			return err
-		}
-		pick := a.Delay
-		if a.Choice != nil {
-			if a.Delay != nil || a.Modulus != 0 {
-				return fail("a choice takes no delay and no modulus")
-			}
-			pick = a.Choice
-		}
-		if err := n.needPick(where, pick); err != nil {
-			return err
-		}
-		if len(a.States) == 0 {
-			return fail("has no states")
-		}
-		if a.Modulus < 0 {
-			return fail("negative modulus %d", a.Modulus)
-		}
-		for _, s := range a.States {
-			if a.Choice != nil {
-				if s.When != "" || len(s.Residues) > 0 || len(s.Picks) == 0 {
-					return fail("state %q needs picks and neither parity nor residues under a choice", s.Name)
-				}
-			} else if len(s.Picks) > 0 {
-				return fail("state %q has picks and its actor no choice", s.Name)
-			} else if a.Modulus > 0 {
-				if s.When != "" || len(s.Residues) == 0 {
-					return fail("state %q needs residues and no parity under a modulus", s.Name)
-				}
-				for _, r := range s.Residues {
-					if r < 0 || r >= a.Modulus {
-						return fail("state %q residue %d outside modulus %d", s.Name, r, a.Modulus)
-					}
-				}
-			} else if s.When != "odd" && s.When != "even" {
-				return fail("state %q has unknown parity %q", s.Name, s.When)
-			}
-			if s.Motion != "forward" && s.Motion != "ping-pong" && s.Motion != "hold" && s.Motion != "table" {
-				return fail("state %q has unknown motion %q", s.Name, s.Motion)
-			}
-			if s.Motion == "hold" && s.Steps <= 0 {
-				return fail("state %q holds for no steps", s.Name)
-			}
-			if (s.Motion == "table") != (len(s.Table) > 0) {
-				return fail("state %q has motion %q and %d table entries", s.Name, s.Motion, len(s.Table))
-			}
-			for _, f := range s.Table {
-				if f < 0 || f >= s.Complete {
-					return fail("state %q table frame %d outside its %d frames", s.Name, f, s.Complete)
-				}
-			}
-			if err := n.checkState(where, s); err != nil {
-				return err
-			}
-		}
-	case "selector":
-		if len(a.Members) == 0 || a.Frames <= 0 {
-			return fail("needs members and frames")
-		}
-		for _, m := range a.Members {
-			if err := n.needArt(where, m.Art); err != nil {
-				return err
-			}
-		}
-		for _, i := range []int{a.LoopAt, a.LoopTo, a.StopAt, a.Release} {
-			if i < 0 || i > a.Frames {
-				return fail("index %d is outside its %d frames", i, a.Frames)
-			}
-		}
-		if a.StopAt < 1 || a.LoopAt < 1 || a.LoopTo >= a.LoopAt {
-			return fail("a member must loop back and stop: loop-at %d, loop-to %d, stop-at %d", a.LoopAt, a.LoopTo, a.StopAt)
-		}
-	case "priority":
-		if err := needClock(false); err != nil {
-			return err
-		}
-		if err := n.needArt(where, a.Art); err != nil {
-			return err
-		}
-		if err := n.needPick(where, a.Delay); err != nil {
-			return err
-		}
-		if len(a.States) == 0 {
-			return fail("has no states")
-		}
-		if a.End != "" && a.End != "all" {
-			return fail("unknown end %q", a.End)
-		}
-		if a.IdlePick != nil {
-			if err := n.needPick(where, a.IdlePick); err != nil {
-				return err
-			}
-			if lo, hi := pickRange(*a.IdlePick); lo < 0 || hi >= len(a.States) {
-				return fail("idle pick from %d to %d is outside its %d states", lo, hi, len(a.States))
-			}
-		}
-		if p := a.IdleSound; p != nil {
-			if n.clocks[p.Clock] == nil {
-				return fail("idle sound names no clock %q", p.Clock)
-			}
-			if err := n.needPick(where, p.Delay); err != nil {
-				return err
-			}
-			if err := n.needKeyedSlot(where, p.Slot); err != nil {
-				return err
-			}
-		}
-		for _, s := range a.States {
-			if s.Steps <= 0 {
-				return fail("state %q has no steps", s.Name)
-			}
-			if err := n.checkState(where, s); err != nil {
-				return err
-			}
-		}
-	case "bounce":
-		if a.Frames < 2 {
-			return fail("needs at least two frames")
-		}
-		return n.needArt(where, a.Art)
-	case "transit":
-		if a.Frames <= 0 || len(a.Segments) == 0 || a.Toward == nil || a.Value == "" {
-			return fail("needs frames, segments, a toward value and the value it starts on")
-		}
-		if l := a.Loops; len(l) != 2 || l[0][0] != 0 || l[0][0] > l[0][1] || l[0][1] >= l[1][0] || l[1][0] > l[1][1] || l[1][1] != a.Frames-1 {
-			return fail("needs a first loop from cell 0 and a later last loop to cell %d: %v", a.Frames-1, l)
-		}
-		for _, name := range append(append([]string{}, a.Segments...), a.SelectedSegments...) {
-			if err := n.needArt(where, name); err != nil {
-				return err
-			}
-		}
-	case "cycle":
-		if a.Frames <= 0 || a.Wait == nil || a.Wait.BaseMS <= 0 {
-			return fail("needs frames and a wait")
-		}
-		if a.DelayMS < 0 || a.DelayMS > 0 && a.Value == "" {
-			return fail("idle delay needs a nonnegative delay and a hover value")
-		}
-		if a.HoldUnless != "" && a.DelayMS <= 0 {
-			return fail("a hold condition needs an idle delay")
-		}
-		for _, order := range a.Order {
-			if len(order) != a.Frames {
-				return fail("order %v does not map its %d counts", order, a.Frames)
-			}
-		}
-	case "target":
-		if a.Wait == nil || a.Wait.BaseMS <= 0 || len(a.Endpoints) == 0 || a.Frames <= 0 {
-			return fail("needs frames, endpoints and a wait")
-		}
-		for _, e := range a.Endpoints {
-			if e < 0 || e >= a.Frames {
-				return fail("endpoint %d is outside its %d frames", e, a.Frames)
-			}
-		}
-		return n.needArt(where, a.Art)
-	case "sound-cycle":
-		if n.programs[a.Column] != "target" {
-			return fail("needs a target actor")
-		}
-		endpoints := n.endpoints[a.Column]
-		if len(a.States) != endpoints || a.DelayMS < 0 {
-			return fail("needs one state per endpoint and a nonnegative opening delay")
-		}
-		for _, pick := range []*PickSpec{a.Delay, a.HoldPick} {
-			if err := n.needPick(where, pick); err != nil {
-				return err
-			}
-			if lo, _ := pickRange(*pick); lo < 0 {
-				return fail("negative wait")
-			}
-		}
-		for _, slot := range []string{a.FirstSound, a.LastSound} {
-			if err := n.needKeyedSlot(where, slot); err != nil {
-				return err
-			}
-		}
-		for _, state := range a.States {
-			if len(state.StartSounds) == 0 {
-				return fail("state needs start sounds")
-			}
-			for _, slot := range append(append([]string{}, state.StartSounds...), state.EndSounds...) {
-				if err := n.needKeyedSlot(where, slot); err != nil {
-					return err
-				}
-			}
-		}
-	case "training":
-		if err := needClock(true); err != nil {
-			return err
-		}
-		if n.programs[a.Column] != "target" {
-			return fail("walks %q, which is no target actor", a.Column)
-		}
-		if err := n.needKeyedSlot(where, a.Slot); err != nil {
-			return err
-		}
-		if err := n.needPick(where, a.Delay); err != nil {
-			return err
-		}
-		if err := n.needPick(where, a.HoldPick); err != nil {
-			return err
-		}
-		if a.SettleMS < 0 {
-			return fail("settles for a negative time")
-		}
-		if len(a.Variants) == 0 {
-			return fail("has no variants")
-		}
-		for _, v := range a.Variants {
-			if v.TransitionCount <= 0 || v.IdleCount <= 0 {
-				return fail("variant %q needs transition and idle counts", v.Name)
-			}
-			if f := v.ReverseFrom; f != nil && (*f < 0 || *f >= v.IdleCount) {
-				return fail("variant %q reverses from %d of %d frames", v.Name, *f, v.IdleCount)
-			}
-			if err := n.needArt(where, v.Transition); err != nil {
-				return err
-			}
-			if err := n.needArt(where, v.Idle); err != nil {
+		for _, s := range c.Stop {
+			if err := n.needSlot(where, s); err != nil {
 				return err
 			}
 		}
@@ -1024,7 +724,342 @@ func (n *sceneNames) validateActor(a ActorSpec) error {
 	return nil
 }
 
-func (n *sceneNames) validateFamilies(a ActorSpec, where string, fail func(string, ...any) error) error {
+func (n *sceneNames) checkPendulum(a ActorSpec, where string, fail failure) error {
+	if a.Chance == nil || len(a.Members) == 0 {
+		return fail("a pendulum needs members and a chance")
+	}
+	for _, m := range a.Members {
+		if err := n.needArt(where, m.Art); err != nil {
+			return err
+		}
+	}
+	return n.needDraw(where, a.Chance.Draw)
+}
+
+func (n *sceneNames) checkRested(a ActorSpec, where string, fail failure) error {
+	if err := n.needArt(where, a.Art); err != nil {
+		return err
+	}
+	if a.Rest != "first" && a.Rest != "last" {
+		return fail("unknown rest frame %q", a.Rest)
+	}
+	if a.HoldUnless != "" && a.Hold != "first" && a.Hold != "last" {
+		return fail("unknown hold frame %q", a.Hold)
+	}
+	if a.TowardFirstOnHover != "" && a.TowardLastOnHover != "" {
+		return fail("moves toward both ends on hover")
+	}
+	return n.needSlot(where, a.Slot)
+}
+
+func (n *sceneNames) checkFlock(a ActorSpec, where string, fail failure) error {
+	if err := n.needArt(where, a.Art); err != nil {
+		return err
+	}
+	if a.Wait == nil || a.Group == nil || a.Count == nil || a.GroupSize <= 0 || a.Groups <= 0 || a.Frames <= 0 {
+		return fail("a flock needs groups, group-size, frames, wait, group and count")
+	}
+	for _, s := range []string{a.Wait.Draw, a.Group.Draw, a.Count.Draw} {
+		if err := n.needDraw(where, s); err != nil {
+			return err
+		}
+	}
+	return n.needSlot(where, a.Slot)
+}
+
+func (n *sceneNames) checkRoute(a ActorSpec, where string, fail failure) error {
+	for _, slot := range a.RouteSounds {
+		if err := n.needKeyedSlot(where, slot); err != nil {
+			return err
+		}
+	}
+	if a.RouteFrames != nil {
+		if a.Route == nil || slices.ContainsFunc(a.RouteFrames, func(l []int) bool { return len(l) == 0 || slices.Min(l) < 0 }) {
+			return fail("a route of lists needs a route and frames in each list")
+		}
+		if err := n.needDraw(where, a.Route.Draw); err != nil {
+			return err
+		}
+		return n.needArt(where, a.Art)
+	}
+	if a.Frames <= 0 || a.First == nil || a.Wait == nil || a.Route == nil {
+		return fail("a route needs frames, first, wait and route")
+	}
+	for _, s := range []string{a.First.Draw, a.Wait.Draw, a.Route.Draw} {
+		if err := n.needDraw(where, s); err != nil {
+			return err
+		}
+	}
+	return n.needArt(where, a.Art)
+}
+
+func (n *sceneNames) checkLoop(a ActorSpec, where string, fail failure) error {
+	if a.Frames <= 0 || a.Loop <= 0 || a.Loop > a.Frames {
+		return fail("needs frames and a loop no longer than them")
+	}
+	for _, c := range a.FrameCues {
+		if err := n.checkCueSlots(where, a.Name, c); err != nil {
+			return err
+		}
+		if c.Frame < 0 || c.Frame >= a.Loop {
+			return fail("cues frame %d beyond its loop of %d", c.Frame, a.Loop)
+		}
+	}
+	return n.needArt(where, a.Art)
+}
+
+func (n *sceneNames) checkAlternating(a ActorSpec, where string, fail failure) error {
+	if err := n.needClock(a, true, fail); err != nil {
+		return err
+	}
+	pick := a.Delay
+	if a.Choice != nil {
+		if a.Delay != nil || a.Modulus != 0 {
+			return fail("a choice takes no delay and no modulus")
+		}
+		pick = a.Choice
+	}
+	if err := n.needPick(where, pick); err != nil {
+		return err
+	}
+	if len(a.States) == 0 {
+		return fail("has no states")
+	}
+	if a.Modulus < 0 {
+		return fail("negative modulus %d", a.Modulus)
+	}
+	for _, s := range a.States {
+		if a.Choice != nil {
+			if s.When != "" || len(s.Residues) > 0 || len(s.Picks) == 0 {
+				return fail("state %q needs picks and neither parity nor residues under a choice", s.Name)
+			}
+		} else if len(s.Picks) > 0 {
+			return fail("state %q has picks and its actor no choice", s.Name)
+		} else if a.Modulus > 0 {
+			if s.When != "" || len(s.Residues) == 0 {
+				return fail("state %q needs residues and no parity under a modulus", s.Name)
+			}
+			for _, r := range s.Residues {
+				if r < 0 || r >= a.Modulus {
+					return fail("state %q residue %d outside modulus %d", s.Name, r, a.Modulus)
+				}
+			}
+		} else if s.When != "odd" && s.When != "even" {
+			return fail("state %q has unknown parity %q", s.Name, s.When)
+		}
+		if s.Motion != "forward" && s.Motion != "ping-pong" && s.Motion != "hold" && s.Motion != "table" {
+			return fail("state %q has unknown motion %q", s.Name, s.Motion)
+		}
+		if s.Motion == "hold" && s.Steps <= 0 {
+			return fail("state %q holds for no steps", s.Name)
+		}
+		if (s.Motion == "table") != (len(s.Table) > 0) {
+			return fail("state %q has motion %q and %d table entries", s.Name, s.Motion, len(s.Table))
+		}
+		for _, f := range s.Table {
+			if f < 0 || f >= s.Complete {
+				return fail("state %q table frame %d outside its %d frames", s.Name, f, s.Complete)
+			}
+		}
+		if err := n.checkState(where, s); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (n *sceneNames) checkSelector(a ActorSpec, where string, fail failure) error {
+	if len(a.Members) == 0 || a.Frames <= 0 {
+		return fail("needs members and frames")
+	}
+	for _, m := range a.Members {
+		if err := n.needArt(where, m.Art); err != nil {
+			return err
+		}
+	}
+	for _, i := range []int{a.LoopAt, a.LoopTo, a.StopAt, a.Release} {
+		if i < 0 || i > a.Frames {
+			return fail("index %d is outside its %d frames", i, a.Frames)
+		}
+	}
+	if a.StopAt < 1 || a.LoopAt < 1 || a.LoopTo >= a.LoopAt {
+		return fail("a member must loop back and stop: loop-at %d, loop-to %d, stop-at %d", a.LoopAt, a.LoopTo, a.StopAt)
+	}
+	return nil
+}
+
+func (n *sceneNames) checkPriority(a ActorSpec, where string, fail failure) error {
+	if err := n.needClock(a, false, fail); err != nil {
+		return err
+	}
+	if err := n.needArt(where, a.Art); err != nil {
+		return err
+	}
+	if err := n.needPick(where, a.Delay); err != nil {
+		return err
+	}
+	if len(a.States) == 0 {
+		return fail("has no states")
+	}
+	if a.End != "" && a.End != "all" {
+		return fail("unknown end %q", a.End)
+	}
+	if a.IdlePick != nil {
+		if err := n.needPick(where, a.IdlePick); err != nil {
+			return err
+		}
+		if lo, hi := pickRange(*a.IdlePick); lo < 0 || hi >= len(a.States) {
+			return fail("idle pick from %d to %d is outside its %d states", lo, hi, len(a.States))
+		}
+	}
+	if p := a.IdleSound; p != nil {
+		if n.clocks[p.Clock] == nil {
+			return fail("idle sound names no clock %q", p.Clock)
+		}
+		if err := n.needPick(where, p.Delay); err != nil {
+			return err
+		}
+		if err := n.needKeyedSlot(where, p.Slot); err != nil {
+			return err
+		}
+	}
+	for _, s := range a.States {
+		if s.Steps <= 0 {
+			return fail("state %q has no steps", s.Name)
+		}
+		if err := n.checkState(where, s); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (n *sceneNames) checkBounce(a ActorSpec, where string, fail failure) error {
+	if a.Frames < 2 {
+		return fail("needs at least two frames")
+	}
+	return n.needArt(where, a.Art)
+}
+
+func (n *sceneNames) checkTransit(a ActorSpec, where string, fail failure) error {
+	if a.Frames <= 0 || len(a.Segments) == 0 || a.Toward == nil || a.Value == "" {
+		return fail("needs frames, segments, a toward value and the value it starts on")
+	}
+	if l := a.Loops; len(l) != 2 || l[0][0] != 0 || l[0][0] > l[0][1] || l[0][1] >= l[1][0] || l[1][0] > l[1][1] || l[1][1] != a.Frames-1 {
+		return fail("needs a first loop from cell 0 and a later last loop to cell %d: %v", a.Frames-1, l)
+	}
+	for _, name := range append(append([]string{}, a.Segments...), a.SelectedSegments...) {
+		if err := n.needArt(where, name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (n *sceneNames) checkCycle(a ActorSpec, where string, fail failure) error {
+	if a.Frames <= 0 || a.Wait == nil || a.Wait.BaseMS <= 0 {
+		return fail("needs frames and a wait")
+	}
+	if a.DelayMS < 0 || a.DelayMS > 0 && a.Value == "" {
+		return fail("idle delay needs a nonnegative delay and a hover value")
+	}
+	if a.HoldUnless != "" && a.DelayMS <= 0 {
+		return fail("a hold condition needs an idle delay")
+	}
+	for _, order := range a.Order {
+		if len(order) != a.Frames {
+			return fail("order %v does not map its %d counts", order, a.Frames)
+		}
+	}
+	return nil
+}
+
+func (n *sceneNames) checkTarget(a ActorSpec, where string, fail failure) error {
+	if a.Wait == nil || a.Wait.BaseMS <= 0 || len(a.Endpoints) == 0 || a.Frames <= 0 {
+		return fail("needs frames, endpoints and a wait")
+	}
+	for _, e := range a.Endpoints {
+		if e < 0 || e >= a.Frames {
+			return fail("endpoint %d is outside its %d frames", e, a.Frames)
+		}
+	}
+	return n.needArt(where, a.Art)
+}
+
+func (n *sceneNames) checkSoundCycle(a ActorSpec, where string, fail failure) error {
+	if n.programs[a.Column] != "target" {
+		return fail("needs a target actor")
+	}
+	endpoints := n.endpoints[a.Column]
+	if len(a.States) != endpoints || a.DelayMS < 0 {
+		return fail("needs one state per endpoint and a nonnegative opening delay")
+	}
+	for _, pick := range []*PickSpec{a.Delay, a.HoldPick} {
+		if err := n.needPick(where, pick); err != nil {
+			return err
+		}
+		if lo, _ := pickRange(*pick); lo < 0 {
+			return fail("negative wait")
+		}
+	}
+	for _, slot := range []string{a.FirstSound, a.LastSound} {
+		if err := n.needKeyedSlot(where, slot); err != nil {
+			return err
+		}
+	}
+	for _, state := range a.States {
+		if len(state.StartSounds) == 0 {
+			return fail("state needs start sounds")
+		}
+		for _, slot := range append(append([]string{}, state.StartSounds...), state.EndSounds...) {
+			if err := n.needKeyedSlot(where, slot); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (n *sceneNames) checkTraining(a ActorSpec, where string, fail failure) error {
+	if err := n.needClock(a, true, fail); err != nil {
+		return err
+	}
+	if n.programs[a.Column] != "target" {
+		return fail("walks %q, which is no target actor", a.Column)
+	}
+	if err := n.needKeyedSlot(where, a.Slot); err != nil {
+		return err
+	}
+	if err := n.needPick(where, a.Delay); err != nil {
+		return err
+	}
+	if err := n.needPick(where, a.HoldPick); err != nil {
+		return err
+	}
+	if a.SettleMS < 0 {
+		return fail("settles for a negative time")
+	}
+	if len(a.Variants) == 0 {
+		return fail("has no variants")
+	}
+	for _, v := range a.Variants {
+		if v.TransitionCount <= 0 || v.IdleCount <= 0 {
+			return fail("variant %q needs transition and idle counts", v.Name)
+		}
+		if f := v.ReverseFrom; f != nil && (*f < 0 || *f >= v.IdleCount) {
+			return fail("variant %q reverses from %d of %d frames", v.Name, *f, v.IdleCount)
+		}
+		if err := n.needArt(where, v.Transition); err != nil {
+			return err
+		}
+		if err := n.needArt(where, v.Idle); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (n *sceneNames) checkFamilies(a ActorSpec, where string, fail failure) error {
 	names := map[string]bool{}
 	for _, m := range a.Members {
 		if err := n.needArt(where, m.Art); err != nil {
@@ -1175,7 +1210,7 @@ func (n *sceneNames) checkState(where string, s StateSpec) error {
 
 // checkDraws refuses a wait or pick with an unknown compare or form, a
 // negative number, or a draw from an unknown source.
-func (n *sceneNames) checkDraws(a ActorSpec, fail func(string, ...any) error) error {
+func (n *sceneNames) checkDraws(a ActorSpec, fail failure) error {
 	var waits []*WaitSpec
 	var picks []*PickSpec
 	waits = append(waits, a.Wait, a.First)

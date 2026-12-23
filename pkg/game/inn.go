@@ -23,12 +23,18 @@ type innTalkText struct {
 
 // innProfile is one Inn row; every row names every field. actors are the
 // ways the row finds the person behind a seat's NPC number, tried in order.
+// talkers are its talk seats, of the live offers less the missions heard in
+// the visit or of the talk options. pressHire is the press of a hire seat and
+// doubleClick the verb of a double click on any seat. opening and opened run
+// before and after a talk opens; a talk that waits for a reply runs neither,
+// and the reply that takes its mission runs taken's answer.
 type innProfile struct {
-	liveOffers                  bool
+	talkers                     func(home *Town, options []innOffer, heard []int) []innSeat
 	actors                      []innActorSource
-	squadHire                   bool
-	joinOnOpen, applyTalk       bool
-	queueOffers                 bool
+	pressHire                   func(t *townScreen, npc int) ui.TownAction
+	doubleClick                 innVerb
+	opening, opened             func(t *townScreen, req innTalkRequest)
+	taken                       func(t *townScreen, req innTalkRequest) func()
 	leaveScene, soundBeforeTalk bool
 	hire                        *hireProfile
 	talkText                    innTalkText
@@ -130,22 +136,22 @@ var hostInnProfiles map[town.InnMode]*innProfile
 // which a package-level initializer may not.
 func init() {
 	hostInnProfiles = map[town.InnMode]*innProfile{
-		town.InnChapter: {liveOffers: true, actors: []innActorSource{actorTokens},
-			squadHire: true, joinOnOpen: true, applyTalk: false, queueOffers: true,
+		town.InnChapter: {talkers: offerTalkers, actors: []innActorSource{actorTokens}, pressHire: pressSquadHire, doubleClick: innNoVerb,
+			opening: (*townScreen).joinAtOpen, opened: (*townScreen).queueOffer, taken: (*townScreen).offerTaken,
 			leaveScene: false, soundBeforeTalk: false, hire: &tavernHires, talkText: innTalkText{section: false, hireKey: ""},
 			rows: innRowProfile{sleep: false, hires: false, selects: false, talk: "NPC %-3d  %s", topic: [2]string{"nothing to say", "wants to talk"},
 				hire: "", fire: "", quiet: "the tavern is quiet - nobody here has work in this chapter", exit: ""},
 			seatList: campaignSeatList, pageSeats: campaignPageSeats, mark: secondInnHiredMark, markAppearance: nil,
 			pageFont: keepFont, openSeat: 0, board: innBoard{cards: false, visitPage: false, hidesTip: false, awardCaption: nil, awardColumns: 0}},
-		town.InnBank: {liveOffers: false, actors: []innActorSource{actorIdentity, actorHire, actorKeyed},
-			squadHire: false, joinOnOpen: false, applyTalk: true, queueOffers: false,
+		town.InnBank: {talkers: optionTalkers, actors: []innActorSource{actorIdentity, actorHire, actorKeyed}, pressHire: pressSeatHire, doubleClick: innActivate,
+			opening: noTalkEffect, opened: noTalkEffect, taken: (*townScreen).wordTaken,
 			leaveScene: true, soundBeforeTalk: true, hire: &bankHires, talkText: innTalkText{section: true, hireKey: "npc%dabout"},
 			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", topic: [2]string{"", ""},
 				hire: "HIRE %d", fire: "FIRE %d", quiet: "", exit: secondInnExit},
 			seatList: campaignSeatList, pageSeats: campaignPageSeats, mark: secondInnHiredMark, markAppearance: nil,
 			pageFont: keepFont, openSeat: 0, board: innBoard{cards: false, visitPage: false, hidesTip: false, awardCaption: nil, awardColumns: 0}},
-		innSessionMode: {liveOffers: false, actors: []innActorSource{actorIdentity, actorHire, actorKeyed},
-			squadHire: false, joinOnOpen: false, applyTalk: true, queueOffers: false,
+		innSessionMode: {talkers: optionTalkers, actors: []innActorSource{actorIdentity, actorHire, actorKeyed}, pressHire: pressSeatHire, doubleClick: innActivate,
+			opening: noTalkEffect, opened: noTalkEffect, taken: (*townScreen).wordTaken,
 			leaveScene: true, soundBeforeTalk: true, hire: &bankHires, talkText: innTalkText{section: true, hireKey: "npc%dabout"},
 			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", topic: [2]string{"", ""},
 				hire: "HIRE %d", fire: "FIRE %d", quiet: "", exit: secondInnExit},
@@ -400,21 +406,25 @@ func innTalkRows(rows []TownOffer) []innSeat {
 	return out
 }
 
-// innRoster projects talk options in order: live offer arrays for the first
-// game, the missions heard in the visit counted as taken, or every talk
-// option in option order (R2-ENGINE-968).
+// innRoster is the row's talk seats in order.
 func innRoster(p innProfile, home *Town, options []innOffer, heard ...int) []innSeat {
-	var live []innSeat
-	if p.liveOffers {
-		live = innTalkRows(home.offersHeard(TownTavern, heard))
-	} else {
-		for _, o := range options {
-			if o.speaker() {
-				live = append(live, innSeat{word: o})
-			}
+	return p.talkers(home, options, heard)
+}
+
+// offerTalkers are the live offers, the missions heard counted as taken.
+func offerTalkers(home *Town, _ []innOffer, heard []int) []innSeat {
+	return innTalkRows(home.offersHeard(TownTavern, heard))
+}
+
+// optionTalkers are the talk options in option order (R2-ENGINE-968).
+func optionTalkers(_ *Town, options []innOffer, _ []int) []innSeat {
+	var out []innSeat
+	for _, o := range options {
+		if o.speaker() {
+			out = append(out, innSeat{word: o})
 		}
 	}
-	return live
+	return out
 }
 
 // innSeats lists hires and talkers.
@@ -552,6 +562,7 @@ const (
 	innActivate
 	innGet
 	innAbout
+	innNoVerb // a press that does nothing
 )
 
 func innButtons(p innProfile, home *Town, seat *innSeat, sleep bool) [4]bool {
@@ -598,24 +609,7 @@ func (t *townScreen) innAction(p innProfile, seat *innSeat, verb innVerb) ui.Tow
 		if seat == nil || !seat.hire() {
 			return ui.TownAction{}
 		}
-		if p.squadHire {
-			t.pressMercenary(seat.word.npc)
-			return ui.TownAction{}
-		}
-		c, npc := t.state(), seat.word.npc
-		fired := c.hired(npc)
-		key := c.seatHire(npc)
-		switch {
-		case fired:
-			t.raiseShownRoomEvent(roomEventDismiss)
-		case c.hired(npc):
-			t.raiseShownRoomEvent(roomEventHire)
-		case key != "":
-			t.raiseShownRoomEvent(roomEventHireShort)
-		}
-		if key != "" {
-			return t.openTownText(key)
-		}
+		return p.pressHire(t, seat.word.npc)
 	case innTalk:
 		if seat == nil || !innButtons(p, t.sess.Town, seat, false)[innTalk] {
 			return ui.TownAction{}
@@ -649,6 +643,32 @@ func (t *townScreen) innAction(p innProfile, seat *innSeat, verb innVerb) ui.Tow
 			t.raiseRoomEvent(roomTavern, roomEventTalk)
 		}
 		return action
+	}
+	return ui.TownAction{}
+}
+
+// pressSquadHire hires or returns the squad of mercenary type npc.
+func pressSquadHire(t *townScreen, npc int) ui.TownAction {
+	t.pressMercenary(npc)
+	return ui.TownAction{}
+}
+
+// pressSeatHire hires or fires the campaign's hire npc; a refusal with a text
+// opens it.
+func pressSeatHire(t *townScreen, npc int) ui.TownAction {
+	c := t.state()
+	fired := c.hired(npc)
+	key := c.seatHire(npc)
+	switch {
+	case fired:
+		t.raiseShownRoomEvent(roomEventDismiss)
+	case c.hired(npc):
+		t.raiseShownRoomEvent(roomEventHire)
+	case key != "":
+		t.raiseShownRoomEvent(roomEventHireShort)
+	}
+	if key != "" {
+		return t.openTownText(key)
 	}
 	return ui.TownAction{}
 }
@@ -796,7 +816,8 @@ func (t *townScreen) bindTalkRow(req innTalkRequest) innTalkRequest {
 	return req
 }
 
-// startInnTalk opens one cursor and applies the profile's quest timing.
+// startInnTalk opens one cursor and applies the profile's quest timing. Only a
+// section row's request has a word, whose talk applies to the campaign.
 // File and section sources retain their distinct missing-text policies.
 func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownAction, bool) {
 	// A talk one of whose replies takes the mission gives it, and the talk's
@@ -804,7 +825,7 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 	req = t.bindTalkRow(req)
 	waits := req.route.takes()
 	if !waits {
-		t.joinAtOpen(p, req)
+		p.opening(t, req)
 	}
 	wasOpen := t.room == roomTalk
 	if req.candidate != 0 {
@@ -827,20 +848,18 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 			payload = t.townPayloadFor(req.building, req.offer, req.npc)
 		}
 	}
-	if p.applyTalk && req.word != nil && !waits {
+	if req.word != nil && !waits {
 		t.state().talkTo(*req.word)
 	}
 	if payload == nil && p.talkText.section && req.word != nil && req.candidate == 0 && !req.loaded {
 		// R2-ENGINE-5163: a talk without its section says the fixed line.
 		// TalkTo has run, so the page's close owes nothing (R2-ENGINE-343).
-		if p.applyTalk {
-			t.endInnTalk(*req.word)
-		}
+		t.endInnTalk(*req.word)
 		payload = fmt.Appendf(nil, "<NPC=%d,PART=1>\r\nNothing to say", req.word.npc)
 		req.word = nil
 	}
 	if payload == nil && req.candidate == 0 && !req.loaded {
-		if p.applyTalk && req.word != nil {
+		if req.word != nil {
 			t.endInnTalk(*req.word)
 		}
 		return ui.TownAction{}, false
@@ -868,7 +887,11 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 	t.route, t.standIn = req.route, req.standIn
 	read := t.openTalk(t, payload, wasOpen)
 	if t.route != nil {
-		t.giveAtReply(t.route, t.takeAtReply(p, req))
+		var take func()
+		if waits {
+			take = p.taken(t, req)
+		}
+		t.giveAtReply(t.route, take)
 		t.route.show(1)
 	}
 	t.dialogue.voices, t.dialogue.giver = req.voices, req.giver
@@ -878,15 +901,27 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 			t.talkDiagnostic = fmt.Sprintf("Mercenary dialogue unavailable: npc%02d", req.candidate)
 		}
 	}
-	if !waits && !req.plain && p.queueOffers && req.candidate == 0 && req.offer.Mission > 0 && req.offer.Index >= 0 && t.sess.Town != nil {
-		if req.building == TownTavern {
-			t.innQueue = append(t.innQueue, req.offer.Mission)
-		} else if mission, ok := t.sess.Town.Take(req.building, req.offer.Index); ok {
-			t.sess.Town.registerOfferedMission(mission)
-			t.markWorldSelected(mission)
-		}
+	if !waits {
+		p.opened(t, req)
 	}
 	return ui.TownAction{}, true
+}
+
+// noTalkEffect is a row's answer to a moment of a talk it takes no part in.
+func noTalkEffect(*townScreen, innTalkRequest) {}
+
+// queueOffer gives the mission of the opened talk req: a tavern's waits in the
+// visit's queue, another building's is taken at once.
+func (t *townScreen) queueOffer(req innTalkRequest) {
+	if req.plain || req.candidate != 0 || req.offer.Mission <= 0 || req.offer.Index < 0 || t.sess.Town == nil {
+		return
+	}
+	if req.building == TownTavern {
+		t.innQueue = append(t.innQueue, req.offer.Mission)
+	} else if mission, ok := t.sess.Town.Take(req.building, req.offer.Index); ok {
+		t.sess.Town.registerOfferedMission(mission)
+		t.markWorldSelected(mission)
+	}
 }
 
 // platoonTalkObject is the object a Platoon record of mercenary type typ
@@ -903,34 +938,38 @@ func platoonTalkObject(typ int, party []mapload.PartyMember) tavernTalkObject {
 	return o
 }
 
-// takeAtReply is what the reply that takes the mission of talk req does, nil
+// wordTaken is what the reply that takes the mission of talk req does, nil for
+// a talk with no word: the word's talk applies and ends at once.
+func (t *townScreen) wordTaken(req innTalkRequest) func() {
+	if req.word == nil {
+		return nil
+	}
+	word := *req.word
+	return func() {
+		t.state().talkTo(word)
+		t.endInnTalk(word)
+	}
+}
+
+// offerTaken is what the reply that takes the mission of talk req does, nil
 // for a talk with none: the companion of the talk joins, and the mission is
 // registered at once, so that a SAVE in the room holds it with the globals
 // the reply sets.
-func (t *townScreen) takeAtReply(p innProfile, req innTalkRequest) func() {
-	switch {
-	case !req.route.takes():
+func (t *townScreen) offerTaken(req innTalkRequest) func() {
+	if req.offer.Mission <= 0 || req.offer.Index < 0 {
 		return nil
-	case p.applyTalk && req.word != nil:
-		word := *req.word
-		return func() {
-			t.state().talkTo(word)
-			t.endInnTalk(word)
-		}
-	case p.queueOffers && req.offer.Mission > 0 && req.offer.Index >= 0:
-		return func() {
-			t.joinAtOpen(p, req)
-			if t.sess.Town.registerInnMission(req.offer.Mission) {
-				t.markWorldSelected(req.offer.Mission)
-			}
+	}
+	return func() {
+		t.joinAtOpen(req)
+		if t.sess.Town.registerInnMission(req.offer.Mission) {
+			t.markWorldSelected(req.offer.Mission)
 		}
 	}
-	return nil
 }
 
 // joinAtOpen adds the companions of the tavern talk req to the party.
-func (t *townScreen) joinAtOpen(p innProfile, req innTalkRequest) {
-	if !req.plain && p.joinOnOpen && req.building == TownTavern && req.candidate == 0 && t.sess.joinAtTalk(t.in.townInstall(), req.offer.NPC) {
+func (t *townScreen) joinAtOpen(req innTalkRequest) {
+	if !req.plain && req.building == TownTavern && req.candidate == 0 && t.sess.joinAtTalk(t.in.townInstall(), req.offer.NPC) {
 		t.composeShopFaces()
 	}
 }

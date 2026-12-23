@@ -17,14 +17,15 @@ func (w *World) InnTimeRuns() bool {
 
 func (q InnQuest) timeRuns() bool {
 	row, _ := innKindOf(q.Kind)
-	return q.State == innActive && row.has(traitTimed)
+	return q.State == innActive && row.limit != 0
 }
 
-// expired is the original's raw compare (R2-ENGINE-2367); a start passInnTime
-// moved before the clock's zero stands above now and counts the span.
+// expired reports a running limit that is over by the original's raw compare
+// (R2-ENGINE-2367); a start passInnTime moved before the clock's zero stands
+// above now and counts the span.
 func (q InnQuest) expired(now uint32) bool {
 	limit := q.Duration * 1000 >> 4
-	return now >= q.Start+limit || q.Start > now && now-q.Start >= limit
+	return q.timeRuns() && (now >= q.Start+limit || q.Start > now && now-q.Start >= limit)
 }
 
 // passInnTime moves the start of every running limit back by ms, so the limit
@@ -222,8 +223,7 @@ func (w *World) arriveInnQuest(q *InnQuest, event innArrival, now uint32) {
 	switch {
 	case row.escorted() && !event.unitAlive:
 		return
-	case row.carried() && event.carrier != q.Owner,
-		row.has(traitTimed) && q.expired(now):
+	case row.carried() && event.carrier != q.Owner, q.expired(now):
 		q.fail()
 		return
 	}
