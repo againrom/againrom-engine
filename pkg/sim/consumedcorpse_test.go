@@ -61,9 +61,14 @@ func TestCurrentTerminalStageDomainKeepsOldStagesAndRejectsCorruptionAtomically(
 		if err := w.ImportCurrentTerminalActors([]CurrentTerminalActor{row}); err != nil {
 			t.Fatalf("valid stage %d with independently chosen HP: %v", stage, err)
 		}
+		// A row of an older save that names no body becomes a finished one.
+		want := row
+		if row.LeavesNoBody() {
+			want.Stage, want.HP = consumedCorpseStage, controlSpiritCorpseHP
+		}
 		cold := dpReload(t, w)
-		if got := cold.CurrentTerminalActors(); !reflect.DeepEqual(got, []CurrentTerminalActor{row}) {
-			t.Fatal("valid tuple changed", got, row)
+		if got := cold.CurrentTerminalActors(); !reflect.DeepEqual(got, []CurrentTerminalActor{want}) {
+			t.Fatal("valid tuple changed", got, want)
 		}
 		before := cold.Hash()
 		bad := row

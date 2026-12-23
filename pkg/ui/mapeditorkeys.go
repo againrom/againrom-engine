@@ -352,7 +352,7 @@ func (e *MapEditor) helpScreen() helpScreen {
 		return screenGoals
 	}
 	if e.listView() {
-		return recordWindows[e.filter].screen
+		return recordWindows[e.filter].helps
 	}
 	return screenKeys
 }

@@ -71,7 +71,7 @@ func storeMoverPursuit(e Entity, walk pursuitWalk, m *[MoverLen]byte, key func(E
 		// count +0x78 is the walk's, taken at LOAD where the actor walks.
 		kept := moverPursuitOf(m)
 		if walk.searched && e.HasTarget {
-			m[0x78] = held.Age
+			putWalkRefresh(m, kept.Passes, held.Age)
 		}
 		kept.Age = held.Age
 		if kept != held {

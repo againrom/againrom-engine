@@ -10,4 +10,5 @@ func init() {
 	slices.Sort(worldMethods)
 	worldWriters = append(worldWriters, "SetNetworkSession", "SetLeaveWriter", "RestoreSession", "ClearSeat", "EnterMember")
 	worldArgReaders["PlayerLeft"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot))}
+	worldArgReaders["PlayerLeaving"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot))}
 }

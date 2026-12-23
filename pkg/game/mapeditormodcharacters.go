@@ -405,12 +405,15 @@ func templateRows() []fieldRow[mod.CharacterRow] {
 	for _, f := range lift(func(r *mod.CharacterRow) *mod.RowGear { return &r.RowGear }, slices.Concat(gearRows(), gearListRows("pack", "editor.mod.adjustpack", func(g *mod.RowGear) *[]string { return &g.Pack }))) {
 		show := f.show
 		f.when, f.set = changes, templateSetter(f.set)
-		f.show = func(at *characterAt) shown {
-			out := show(at)
-			for i := range out {
-				out[i].Meaning = cmp.Or(out[i].Meaning, at.x.word("editor.characters.gear.hint"))
+		// A row without a show of its own is an action alone.
+		if show != nil {
+			f.show = func(at *characterAt) shown {
+				out := show(at)
+				for i := range out {
+					out[i].Meaning = cmp.Or(out[i].Meaning, at.x.word("editor.characters.gear.hint"))
+				}
+				return out
 			}
-			return out
 		}
 		out = append(out, f)
 	}

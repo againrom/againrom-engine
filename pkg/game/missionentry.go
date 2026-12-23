@@ -326,6 +326,7 @@ func campaignEntry(guests guestSeats) mapEntry {
 		random:    nil,
 		seats:     nil,
 
+		running:     nil,
 		localPoints: 0,
 		launch:      nil,
 		heroLabels:  false,

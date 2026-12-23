@@ -811,7 +811,7 @@ type listWindow struct {
 	// help and the kind of record its own rows edit.
 	opened func(e *MapEditor)
 	arrows func(e *MapEditor, delta int)
-	screen helpScreen
+	helps  helpScreen
 	edits  RecordKind
 }
 
@@ -830,10 +830,10 @@ func init() {
 	records := palette
 	records.natural = true
 	structures, sacks, players, groups, spells, scenario := palette, palette, palette, records, records, records
-	structures.empty = func(e *MapEditor) []string { return e.nothingPlaced("editor.palette.nostructures") }
+	structures.empty = func(e *MapEditor) []string { return e.nothingPlaced(e.word("editor.palette.nostructures")) }
 	sacks.body, groups.spec = placeBody("editor.bar.sacks.help"), (*MapEditor).groupsSpec
 	players.body, players.opened, players.arrows = (*MapEditor).playersBody, (*MapEditor).playersOpened, (*MapEditor).stepPlayer
-	players.screen, players.edits = screenPlayers, KindPlayer
+	players.helps, players.edits = screenPlayers, KindPlayer
 	spells.body, spells.buttons = placeBody("editor.cast.palette.help"), (*MapEditor).cellSpellButtons
 	spells.choose, spells.arrows = (*MapEditor).cellSpellChoose, (*MapEditor).stepPlayer
 	scenario.body, scenario.buttons = (*MapEditor).scenarioBody, (*MapEditor).scenarioButtons

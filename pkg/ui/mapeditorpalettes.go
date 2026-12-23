@@ -108,7 +108,7 @@ func (e *MapEditor) emptyPaletteNote() []string {
 
 func (e *MapEditor) nothingPlaced(word string) []string {
 	if _, ok := e.addHost(); ok && len(e.placeShown()) == 0 {
-		return []string{e.word(word)}
+		return []string{word}
 	}
 	return nil
 }
@@ -122,7 +122,7 @@ func (e *MapEditor) brushEmpty() []string {
 		out = append(out, e.word(w.emptyWord))
 	}
 	if w.bar == "objects" {
-		out = append(out, e.nothingPlaced("editor.palette.nodecoration")...)
+		out = append(out, e.nothingPlaced(e.word("editor.palette.nodecoration"))...)
 	}
 	return out
 }

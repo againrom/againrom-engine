@@ -106,7 +106,7 @@ var worldCarrierOwners = map[string][]string{
 	"againrom/pkg/sim.World.ImportOriginalDiaries":                      {"againrom/pkg/game.applyOriginalDiaries", "againrom/pkg/game.importSavedDiaries"},
 	"againrom/pkg/sim.World.SetSavedDiaries":                            {"againrom/pkg/game.seatTownDiaries", "againrom/pkg/game.settleMarkedDiaries"},
 	"againrom/pkg/sim.World.ImportOriginalDeadActors":                   {"againrom/pkg/game.applyOriginalDeadWithOrigins"},
-	"againrom/pkg/sim.World.SetPurse":                                   {"againrom/pkg/game.seatTownPurse", "againrom/pkg/game.importSavedPlayerPurses", "againrom/pkg/game.savedPlayerPurseRows", "againrom/pkg/game.restoreCurrentPlayerSlots"},
+	"againrom/pkg/sim.World.SetPurse":                                   {"againrom/pkg/game.seatTownPurse", "againrom/pkg/game.netSeat.enterGuest", "againrom/pkg/game.importSavedPlayerPurses", "againrom/pkg/game.savedPlayerPurseRows", "againrom/pkg/game.restoreCurrentPlayerSlots"},
 	"againrom/pkg/sim.World.RestoreCurrentSackKeyAbsence":               {"againrom/pkg/game.restoreCurrentCarrierAbsence"},
 	"againrom/pkg/sim.World.RestoreCurrentCarrierAbsence":               {"againrom/pkg/game.restoreCurrentCarrierAbsence"},
 	"againrom/pkg/sim.World.SeatScriptGlobals":                          {"againrom/pkg/game.seatModGlobals"},
