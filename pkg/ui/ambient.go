@@ -90,7 +90,7 @@ func (c *ambientController) update(now time.Time, s ambientSnapshot) {
 	// with no eligible objects remains due, so an object entering the camera
 	// can satisfy it on the next presentation frame.
 	moved := !c.originReady || c.origin != s.geometry.Origin
-	due := gateAfter.reached(*c.next, now)
+	due := past(0).due(*c.next, now)
 	if !s.hasView {
 		c.stopLoop(AmbientRiver, &c.loop[AmbientRiver])
 		c.stopLoop(AmbientWallOfFire, &c.loop[AmbientWallOfFire])
@@ -371,3 +371,5 @@ func (a *App) StopAudio() {
 		owner.Service.Close()
 	}
 }
+
+func validAmbientLoop(kind AmbientLoop) bool { return kind < ambientLoopCount }

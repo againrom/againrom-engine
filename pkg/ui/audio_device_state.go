@@ -18,8 +18,6 @@ func AudioDeviceState(player any) (audio.Settings, []float64, bool) {
 		if d != nil {
 			return sharedDeviceState(d.scope.shared, audio.EffectsChannel)
 		}
-	case *device:
-		return SoundDeviceState(d)
 	case *musicDevice:
 		if d == nil {
 			break
@@ -30,19 +28,6 @@ func AudioDeviceState(player any) (audio.Settings, []float64, bool) {
 			return d.st, gain(d.pl), true
 		}
 		return d.st, nil, true
-	case *ambientDevice:
-		if d == nil {
-			break
-		}
-		d.mu.Lock()
-		defer d.mu.Unlock()
-		var gains []float64
-		for _, loop := range d.loops {
-			if loop.player != nil {
-				gains = append(gains, gain(loop.player)...)
-			}
-		}
-		return d.st, gains, true
 	case *cutsceneAudioDevice:
 		if d == nil {
 			break

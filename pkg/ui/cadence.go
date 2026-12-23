@@ -2,49 +2,29 @@ package ui
 
 import "time"
 
-// cadenceGate says how an elapsed time meets a cadence's period.
-type cadenceGate uint8
+// cadence is the one rule of a presentation clock: the least time after a
+// stamp at which the next step, flip or show is admitted. Every animated
+// presentation asks its clock through due, step or reached and nowhere else;
+// elapsed-time measurements (durations, timeouts, windows) are not cadences
+// and stay where they are.
+type cadence time.Duration
 
-const (
-	// gateAfter admits when the elapsed time is strictly more than the period.
-	gateAfter cadenceGate = iota
-	// gateAtLeast admits when the elapsed time reaches the period.
-	gateAtLeast
-)
-
-// cadence is the one descriptor of a presentation cadence: how long after a
-// stamp the next step, flip or show is admitted. phase is time already counted
-// toward the period when the stamp is taken, gate how the period is met. Every
-// animated presentation asks its clock through due or dueMillis and nowhere
-// else; elapsed-time measurements (durations, timeouts, windows) are not
-// cadences and stay where they are.
-type cadence struct {
-	period time.Duration
-	phase  time.Duration
-	gate   cadenceGate
-}
-
-// met reports whether elapsed, counted with the phase, meets the period.
-func (c cadence) met(elapsed, period int64) bool {
-	if c.gate == gateAtLeast {
-		return elapsed >= period
-	}
-	return elapsed > period
-}
+// past is the cadence of a clock that waits strictly longer than period.
+func past(period time.Duration) cadence { return cadence(period + 1) }
 
 // due reports whether the cadence admits at now, given the stamp last. A
 // stamp in the future is not yet due.
-func (c cadence) due(last, now time.Time) bool {
-	return c.met(int64(now.Sub(last)+c.phase), int64(c.period))
+func (c cadence) due(last, now time.Time) bool { return now.Sub(last) >= time.Duration(c) }
+
+// step is due for a clock that keeps its stamp: an admitted step stamps now,
+// and a clock with no stamp yet is admitted.
+func (c cadence) step(last *time.Time, now time.Time) bool {
+	if !last.IsZero() && !c.due(*last, now) {
+		return false
+	}
+	*last = now
+	return true
 }
 
-// dueMillis is due for a clock read in whole milliseconds.
-func (c cadence) dueMillis(last, now int64) bool {
-	return c.met(now-last+c.phase.Milliseconds(), c.period.Milliseconds())
-}
-
-// reached is due for a deadline: it reports whether now is past the deadline
-// (gateAfter) or at or past it (gateAtLeast). The period is zero.
-func (g cadenceGate) reached(deadline, now time.Time) bool {
-	return cadence{gate: g}.due(deadline, now)
-}
+// reached reports whether now is at or past the deadline.
+func reached(deadline, now time.Time) bool { return cadence(0).due(deadline, now) }

@@ -184,7 +184,7 @@ var allow = map[string][]string{
 	// The UI tier may use the whole render tier: pkg/render and everything under
 	// it (terrain, camera). The trailing slash is the prefix form. It also
 	// gains the audio leaf (0126 plan T2): sound.go's SetAudio takes an
-	// audio.Player and sounddev.go builds the one concrete audio.Player this
+	// audio.Player and deliverydev.go builds the one concrete audio.Player this
 	// tree ships, and pkg/audio's own empty allow-set (above) is what keeps
 	// this a one-directional grant rather than the audio leaf learning what
 	// a viewer, a camera or an entity is.

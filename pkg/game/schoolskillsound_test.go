@@ -28,7 +28,7 @@ func playingSchoolSounds() ui.SFXVoices {
 	bank := &SoundBank{named: map[string]soundCacheEntry{
 		schoolSkillMembers[0]: {sample: audio.Sample{Rate: audio.DeviceRate, PCM: []int16{schoolMemberTag(0)}}, ok: true},
 	}}
-	s.Request(&exteriorRecorder{}, bank, schoolSkillMembers[0])
+	s.RequestFor("character-generator", &exteriorRecorder{}, bank, schoolSkillMembers[0])
 	return s
 }
 

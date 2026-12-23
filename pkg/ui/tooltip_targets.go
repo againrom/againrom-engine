@@ -225,36 +225,24 @@ func (v *Viewer) additionalTooltipAt(p image.Point) tooltipTarget {
 	return tooltipTarget{}
 }
 
+// tooltipTarget is what the pointer hovers: the viewer's own target on the
+// map, elsewhere the target the screen's handler names.
 func (a *App) tooltipTarget() tooltipTarget {
-	return a.tooltipTargetWithSurface(nil)
-}
-
-func (a *App) tooltipTargetWithSurface(known *TownSurfaceView) tooltipTarget {
 	if a.flow == nil || a.cutscene != nil || a.cutsceneDrain {
 		return tooltipTarget{}
 	}
 	if a.flow.screen == ScreenMap && a.flow.viewer != nil {
 		return a.flow.viewer.tooltipTarget()
 	}
+	tip := screenHandlers[a.flow.screen].Tip
 	p, ok := a.windowToNativeFrame(a.tooltipPoint.X, a.tooltipPoint.Y)
-	if !ok {
+	if !ok || tip == nil {
 		return tooltipTarget{}
 	}
-	if a.flow.screen == ScreenSave || a.flow.screen == ScreenLoad {
-		return a.pageTooltip(p)
-	}
-	if a.flow.screen == ScreenGameMenu {
-		return a.settingsTooltip(p)
-	}
-	if a.flow.screen == ScreenPicker {
-		return a.pickerTooltip(p)
-	}
-	if a.flow.screen == ScreenChargen {
-		return a.chargenTooltip(p)
-	}
-	if a.flow.screen != ScreenTown {
-		return tooltipTarget{}
-	}
+	return tip(a, p)
+}
+
+func (a *App) townTooltip(p image.Point) tooltipTarget {
 	if d, ok := a.flow.town.(TownDialogueScreen); ok {
 		if _, showing := d.TownDialogue(); showing {
 			return tooltipTarget{}
@@ -283,13 +271,13 @@ func (a *App) tooltipTargetWithSurface(known *TownSurfaceView) tooltipTarget {
 		}
 		return shopTooltip(shop, w, p)
 	}
-	surface, inSurface := TownSurfaceView{}, false
-	if known != nil {
-		surface, inSurface = *known, true
-	} else {
-		surface, inSurface = townSurfaceScreen(a.flow.town)
+	surface := a.tooltipSurface
+	if surface == nil {
+		if s, ok := townSurfaceScreen(a.flow.town); ok {
+			surface = &s
+		}
 	}
-	if inSurface {
+	if surface != nil {
 		if surface.Tip.Covers(p) {
 			return tooltipTarget{}
 		}

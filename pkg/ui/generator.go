@@ -534,12 +534,12 @@ func (h *GeneratorHover) style() *hoverStyle {
 	if h == nil {
 		return nil
 	}
-	p := hoverParams{ink: h.Ink.RGBA(), authored: h.Lines == "authored"}
+	var shadow *color.RGBA
 	if h.Shadow != nil {
-		shadow := h.Shadow.RGBA()
-		p.shadow = &shadow
+		c := h.Shadow.RGBA()
+		shadow = &c
 	}
-	return hoverStyleFor(hoverStyleGame, p)
+	return hoverGameStyle(h.Ink.RGBA(), shadow, h.Lines == "authored")
 }
 
 // GeneratorTipCycles are both pages' highlight cycles while their tip shows.

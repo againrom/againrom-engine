@@ -148,7 +148,7 @@ func (m *CursorManager) Advance(nowMillis int64) {
 	if slot == nil || slot.FrameCount <= 1 {
 		return
 	}
-	if (cadence{period: time.Duration(slot.PeriodMillis) * time.Millisecond}).dueMillis(m.lastTick, nowMillis) {
+	if past(time.Duration(slot.PeriodMillis)*time.Millisecond).due(time.UnixMilli(m.lastTick), time.UnixMilli(nowMillis)) {
 		m.lastTick = nowMillis
 		m.frameIndex++
 		// The wrap happens HERE, before any reader below can observe an index

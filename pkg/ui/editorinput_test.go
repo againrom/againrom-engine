@@ -102,13 +102,13 @@ func TestEditorRepeatClock(t *testing.T) {
 				ms   int
 				want bool
 			}{{0, true}, {399, false}, {400, true}, {439, false}, {440, true}, {800, true}, {801, false}} {
-				got := m.Repeat(clock.Add(time.Duration(c.ms)*time.Millisecond), held, gateAtLeast.reached)
+				got := m.Repeat(clock.Add(time.Duration(c.ms)*time.Millisecond), held, reached)
 				if (len(got) == 1) != c.want {
 					t.Fatalf("%d ms: %v, want fire=%v", c.ms, got, c.want)
 				}
 			}
-			m.Repeat(clock.Add(time.Second), nil, gateAtLeast.reached)
-			if got := m.Repeat(clock.Add(time.Second), held, gateAtLeast.reached); !reflect.DeepEqual(got, []string{key}) {
+			m.Repeat(clock.Add(time.Second), nil, reached)
+			if got := m.Repeat(clock.Add(time.Second), held, reached); !reflect.DeepEqual(got, []string{key}) {
 				t.Fatal("release did not rearm", got)
 			}
 		})
@@ -120,13 +120,13 @@ func TestEditorRepeatKeepsDelayWhenChoiceChangesText(t *testing.T) {
 	e.openPrompt(editorPrompt{kind: promptOpen, path: "1"})
 	m, _ := e.inputModel()
 	now := time.Unix(100, 0)
-	m.Repeat(now, map[string]bool{"down": true}, gateAtLeast.reached)
+	m.Repeat(now, map[string]bool{"down": true}, reached)
 	e.prompt.path = "2"
 	m, _ = e.inputModel()
-	if keys := m.Repeat(now.Add(399*time.Millisecond), map[string]bool{"down": true}, gateAtLeast.reached); len(keys) != 0 {
+	if keys := m.Repeat(now.Add(399*time.Millisecond), map[string]bool{"down": true}, reached); len(keys) != 0 {
 		t.Fatal("choice restarted repeat immediately", keys)
 	}
-	if keys := m.Repeat(now.Add(400*time.Millisecond), map[string]bool{"down": true}, gateAtLeast.reached); len(keys) != 1 {
+	if keys := m.Repeat(now.Add(400*time.Millisecond), map[string]bool{"down": true}, reached); len(keys) != 1 {
 		t.Fatal("choice lost repeat deadline", keys)
 	}
 }

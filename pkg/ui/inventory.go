@@ -1041,7 +1041,12 @@ func (v *Viewer) packBarPresent() (*image.RGBA, image.Point, bool) {
 	v.syncPackStarPhases(scroll, cols)
 	pic := renderPackBarArt(subject, scroll, cols, bar, v.cardFont(), v.packStars.cells, v.packStarOmit(), v.bottomHUDArt)
 	if !eligible {
-		drawPackNoHeroText(pic, packCellRects(bar, cols), bar.Min, v.words.NoHeroSelected, v.cardFont(), v.font, v.bottomHUDArt != nil)
+		// The line stands over the cells.
+		var span image.Rectangle
+		for _, c := range packCellRects(bar, cols) {
+			span = span.Union(c)
+		}
+		v.drawNoHeroText(pic, span.Sub(image.Pt(0, bar.Min.Y)))
 	}
 	if v.bottomHUDArt != nil {
 		back, fwd := packScrollRects(bar, cols)
@@ -1053,25 +1058,6 @@ func (v *Viewer) packBarPresent() (*image.RGBA, image.Point, bool) {
 		}
 	}
 	return pic, image.Pt(0, bar.Min.Y), true
-}
-
-// drawPackNoHeroText centres the install's no-hero line over the pack cells,
-// the spellbook strip's own line and font. An empty line draws nothing.
-func drawPackNoHeroText(img *image.RGBA, cells []image.Rectangle, origin image.Point, line string, cardFont, font *text.Font, original bool) {
-	f := font
-	if original && cardFont != nil {
-		f = cardFont
-	}
-	if line == "" || f == nil || len(cells) == 0 {
-		return
-	}
-	span := cells[0]
-	for _, c := range cells[1:] {
-		span = span.Union(c)
-	}
-	span = span.Sub(image.Pt(0, origin.Y))
-	w, h := f.Measure(line)
-	f.Draw(img, line, span.Min.X+(span.Dx()-w)/2, span.Min.Y+(span.Dy()-h)/2, spellbookText)
 }
 
 // AdvanceInventoryStars is the mission grid's ITEM-STARPHASE-099 message

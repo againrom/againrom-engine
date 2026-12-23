@@ -47,15 +47,8 @@ func TestEveryDeviceRetunesItsStreamsToTheSettingsGain(t *testing.T) {
 	sample := audio.Sample{Rate: audio.DeviceRate, PCM: make([]int16, audio.DeviceRate)}
 	centre := audio.Placement{Left: audio.GainUnit, Right: audio.GainUnit}
 
-	sound, err := OpenAudio(quiet)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sound.(*device).StartVoice(sample, centre)
 	music, _ := OpenMusic(quiet)
 	music.Start(audio.Track{Rate: audio.DeviceRate, StereoPCM: make([]byte, 4*len(sample.PCM))})
-	ambient, _ := OpenAmbient(quiet)
-	ambient.StartLoop(AmbientRiver, sample, centre)
 	cutscene, _ := OpenCutsceneAudio(quiet)
 	cutscene.Start(audio.DeviceRate, 2)
 	<-cutscene.(*cutsceneAudioDevice).s.played
@@ -75,8 +68,8 @@ func TestEveryDeviceRetunesItsStreamsToTheSettingsGain(t *testing.T) {
 		t.Helper()
 		out.mu.Lock()
 		defer out.mu.Unlock()
-		if len(out.streams) != 6 {
-			t.Fatalf("%s: %d streams, want 6", when, len(out.streams))
+		if len(out.streams) != 4 {
+			t.Fatalf("%s: %d streams, want 4", when, len(out.streams))
 		}
 		for i, s := range out.streams {
 			if got := s.Volume(); got != musicVolume(st) {
@@ -85,11 +78,11 @@ func TestEveryDeviceRetunesItsStreamsToTheSettingsGain(t *testing.T) {
 		}
 	}
 	check("opened", quiet)
-	for _, d := range []any{sound, music, ambient, cutscene, scope.Player(audio.EffectsChannel), scope.Player(audio.SpeechChannel)} {
+	for _, d := range []any{music, cutscene, scope.Player(audio.EffectsChannel), scope.Player(audio.SpeechChannel)} {
 		d.(interface{ SetSettings(audio.Settings) }).SetSettings(louder)
 	}
 	check("after SetSettings", louder)
-	for _, d := range []any{music, ambient, cutscene} {
+	for _, d := range []any{music, cutscene} {
 		if st, _, ok := AudioDeviceState(d); !ok || st != louder {
 			t.Errorf("AudioDeviceState(%T) settings = %+v, want %+v", d, st, louder)
 		}

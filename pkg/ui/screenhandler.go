@@ -45,6 +45,8 @@ type ScreenHandler struct {
 	Music    func(a *App) (scene MusicScene, mageFirst, replace bool)
 	OverMenu func(f *flow) bool
 	Panel    func(f *flow) (panel image.Rectangle, whole bool)
+	// Tip is the hover target at p of the native frame, nil for none.
+	Tip func(a *App, p image.Point) tooltipTarget
 }
 
 // screenHandlers is the registry, keyed by Screen.
@@ -126,6 +128,7 @@ func init() {
 			return false
 		},
 		Draw:  (*App).drawPicker,
+		Tip:   (*App).pickerTooltip,
 		Music: playsMusic(MusicCampaign),
 	}
 	screenHandlers[ScreenChargen] = ScreenHandler{
@@ -144,6 +147,7 @@ func init() {
 		},
 		Compose: (*App).composeChargenScreen,
 		Draw:    (*App).drawChargen,
+		Tip:     (*App).chargenTooltip,
 	}
 	screenHandlers[ScreenTown] = ScreenHandler{
 		Name:   "town",
@@ -160,6 +164,7 @@ func init() {
 		Compose: (*App).composeTownScreen,
 		Draw:    (*App).drawTown,
 		Music:   townMusic,
+		Tip:     (*App).townTooltip,
 	}
 	screenHandlers[ScreenGameMenu] = ScreenHandler{
 		Name:   "gamemenu",
@@ -173,6 +178,7 @@ func init() {
 		Draw:     (*App).drawTown,
 		Music:    keepsMusic,
 		OverMenu: func(*flow) bool { return true },
+		Tip:      (*App).settingsTooltip,
 	}
 	screenHandlers[ScreenLoad] = listPageHandler("load",
 		func(a *App, in appInput, now time.Time) { a.flow.menuPlacement().underlay.hold(a, in, now) },
@@ -208,6 +214,7 @@ func init() {
 func listPageHandler(name string, hold func(a *App, in appInput, now time.Time), page func(f *flow) (pageView, bool), overMenu func(f *flow) bool) ScreenHandler {
 	return ScreenHandler{
 		Name:     name,
+		Tip:      (*App).pageTooltip,
 		Escape:   (*flow).escapePage,
 		Music:    keepsMusic,
 		OverMenu: overMenu,

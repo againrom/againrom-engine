@@ -48,7 +48,7 @@ func TestDragRectangleStaysOnTheCanvasInFramePixels(t *testing.T) {
 			t.Fatalf("zoom %v: %d passes in frame pixels, want the drag rectangle alone", z, frame)
 		}
 		canvas := image.NewRGBA(image.Rect(0, 0, v.cam.ViewW, v.cam.ViewH))
-		v.headlessOverlayRects(canvas, marksFrame)
+		v.paintMapMarks(cpuCanvas{canvas}, marksFrame)
 		top := v.marqueeScreenRects()[0]
 		if top.X != 100 || top.Y != 80 || top.W != 120 {
 			t.Errorf("zoom %v: the drag rectangle's top strip is at (%v,%v) width %v, want (100,80) width 120", z, top.X, top.Y, top.W)
@@ -62,7 +62,7 @@ func TestDragRectangleStaysOnTheCanvasInFramePixels(t *testing.T) {
 			continue
 		}
 		comp := image.NewRGBA(image.Rect(0, 0, unit.ViewW, unit.ViewH))
-		v.underCamera(unit, func() { v.headlessOverlayRects(comp, marksMap) })
+		v.underCamera(unit, func() { v.paintMapMarks(cpuCanvas{comp}, marksMap) })
 		for i := 0; i < len(comp.Pix); i += 4 {
 			if comp.Pix[i+3] != 0 {
 				t.Fatalf("zoom %v: the zoom-1 composition holds a mark of the drag rectangle", z)

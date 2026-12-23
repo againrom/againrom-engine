@@ -1391,7 +1391,6 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 	}
 	in.PrimaryDouble = a.clicks.observe(in, now)
 	a.blink.tick(now)
-	a.tooltipSurface = nil
 	a.validateDialoguePointer(in)
 	a.validateWidgetLatches(in)
 	defer func(screen Screen, page gameMenuPage) {
@@ -2840,8 +2839,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 		} else {
 			world.WorldMapHover(image.Pt(-1, -1), moved)
 		}
-		if a.worldMapTickAt.IsZero() || (cadence{period: worldMapTickInterval, gate: gateAtLeast}).due(a.worldMapTickAt, now) {
-			a.worldMapTickAt = now
+		if cadence(worldMapTickInterval).step(&a.worldMapTickAt, now) {
 			a.flow.applyTownAction(world.WorldMapTick())
 			if !world.AtWorldMap() || a.flow.screen != ScreenTown {
 				a.syncViewerLayout()
@@ -3841,7 +3839,7 @@ func (a *App) activateChargenDetailed(c *Chargen, id chargenControl, pointer boo
 		}
 		// No comparison with the previous selection guards the request.
 		if pointer && len(c.choiceIndex) > 2 && skill < len(c.choiceOptions(2)) {
-			a.detailedSounds.RequestFor("character-detail", a.soundPlayer, a.namedSounds(), c.skillSound(skill))
+			a.detailedSounds.RequestFor("character-detail", a.soundPlayer, a.namedSounds(), c.layout().SkillSound(c.columnClass(), skill))
 		}
 	case id >= chargenStatMinus0 && id <= chargenStatMinus3:
 		a.stepChargenStat(c, int(id-chargenStatMinus0), -1, pointer)
@@ -4070,7 +4068,7 @@ func (a *App) preCreateForward(c *Chargen, continued bool) {
 		return
 	}
 	if continued {
-		a.preCreateSounds.RequestFor("character-precreate", a.soundPlayer, a.namedSounds(), c.buttonSound(chargenForward))
+		a.preCreateSounds.RequestFor("character-precreate", a.soundPlayer, a.namedSounds(), c.layout().OKSound())
 	}
 	c.Forward()
 	a.flow.clearMessage()
@@ -4082,7 +4080,7 @@ func (a *App) preCreateForward(c *Chargen, continued bool) {
 // plays before the page closes, and the close stops it (VIDEO-SFX-058).
 func (a *App) preCreateBack(c *Chargen, pressed bool) {
 	if pressed {
-		a.preCreateSounds.RequestFor("character-precreate", a.soundPlayer, a.namedSounds(), c.buttonSound(chargenBack))
+		a.preCreateSounds.RequestFor("character-precreate", a.soundPlayer, a.namedSounds(), c.backSound())
 	}
 	a.flow.escape()
 	a.preCreateSounds.Stop()

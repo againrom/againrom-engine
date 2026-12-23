@@ -12,6 +12,7 @@ import (
 )
 
 func (a *App) updateTooltip(in appInput, now time.Time, changed bool) {
+	defer func() { a.tooltipSurface = nil }()
 	a.tooltipPoint = image.Pt(in.CursorX, in.CursorY)
 	if a.flow.viewer != nil {
 		a.flow.viewer.tooltip, a.flow.viewer.tooltipManaged = &a.tooltip, true
@@ -24,8 +25,7 @@ func (a *App) updateTooltip(in appInput, now time.Time, changed bool) {
 		a.tooltip.observe(now, a.tooltipPoint, "", true)
 		return
 	}
-	target := a.tooltipTargetWithSurface(a.tooltipSurface)
-	a.tooltip.observe(now, a.tooltipPoint, target.key(), false)
+	a.tooltip.observe(now, a.tooltipPoint, a.tooltipTarget().key(), false)
 }
 
 func (v *Viewer) updateTooltip(in Input, now time.Time) {

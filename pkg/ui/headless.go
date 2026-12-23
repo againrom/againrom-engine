@@ -592,8 +592,7 @@ func (a *App) headlessDrawnMissionCard() (*image.RGBA, image.Point, error) {
 		return nil, image.Point{}, fmt.Errorf("headless drawn mission card: no mission column")
 	}
 	v := a.flow.viewer
-	_, _, readout := v.structureReadoutPresent()
-	pic, at, ok := v.missionCardPresentWith(readout)
+	pic, at, ok := v.missionCardDrawn()
 	if !ok {
 		return nil, image.Point{}, fmt.Errorf("headless drawn mission card: the viewer draws none")
 	}

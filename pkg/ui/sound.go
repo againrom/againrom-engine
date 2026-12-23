@@ -42,9 +42,12 @@ func playUISound(p audio.Player, b SoundBank, slot UISoundSlot) audio.Voice {
 	if !ok {
 		return nil
 	}
-	return interfaceVoice{source: "fixed-interface", key: "registry:" + strconv.Itoa(int(slot)),
+	return interfaceVoice{source: "fixed-interface", key: uiSoundKey(slot),
 		channel: audio.EffectsChannel, priority: interfacePriority}.dispatch(p, s)
 }
+
+// uiSoundKey names a registry slot among the interface voices.
+func uiSoundKey(slot UISoundSlot) string { return "registry:" + strconv.Itoa(int(slot)) }
 
 // Priorities of the interface voices: the fixed interface sounds and the
 // character generator's own surface requests.
@@ -135,11 +138,7 @@ type voiceMemory struct {
 // claim takes the voice timestamp for a voice that waits gap since the last
 // one, and refuses while the gap has not passed.
 func (m *voiceMemory) claim(now time.Time, gap time.Duration) bool {
-	if !m.at.IsZero() && !(cadence{period: gap, gate: gateAtLeast}).due(m.at, now) {
-		return false
-	}
-	m.at = now
-	return true
+	return cadence(gap).step(&m.at, now)
 }
 
 func classSlot(sounds []int, idx int) int {
@@ -224,18 +223,9 @@ func (v *Viewer) PlayUISound(slot UISoundSlot) {
 // only when that entry is idle (R2-ENGINE-891). A player that reports no
 // voice leaves the entry idle.
 func (v *Viewer) PlayUISoundIdle(slot UISoundSlot) {
-	if last := v.idleVoices[slot]; last != nil && last.Playing() {
-		return
+	if key := uiSoundKey(slot); !v.idleVoices.playing(key) {
+		v.idleVoices.keep(key, playUISound(v.soundPlayer, v.soundBank, slot))
 	}
-	voice := playUISound(v.soundPlayer, v.soundBank, slot)
-	if voice == nil {
-		delete(v.idleVoices, slot)
-		return
-	}
-	if v.idleVoices == nil {
-		v.idleVoices = map[UISoundSlot]audio.Voice{}
-	}
-	v.idleVoices[slot] = voice
 }
 
 // PlayNamedUISound plays the sfx.res member named on the effects device,

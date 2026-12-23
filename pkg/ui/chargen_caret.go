@@ -12,9 +12,8 @@ import "time"
 // previous pre-create frame, then this tick's restart, and records whether
 // this tick's frame is a pre-create one.
 func (k *caretBlink) paint(now time.Time, preCreate bool, phase time.Duration) {
-	if !k.frame.IsZero() && (k.last.IsZero() || (cadence{period: phase}).due(k.last, k.frame)) {
+	if !k.frame.IsZero() && past(phase).step(&k.last, k.frame) {
 		k.off = !k.off
-		k.last = k.frame
 	}
 	if k.restart {
 		k.off, k.last, k.restart = false, now, false

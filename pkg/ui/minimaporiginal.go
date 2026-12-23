@@ -24,15 +24,11 @@ type MinimapPaint struct {
 }
 
 // minimapOriginalState is the first game's paint data and what the minimap
-// keeps between repaints: the terrain colours built for one brightness plane,
-// and the last composed picture with the counter value it was painted at.
+// keeps between repaints: the last composed picture with the counter value it
+// was painted at.
 type minimapOriginalState struct {
 	paint         *MinimapPaint
 	playerColours []uint32
-
-	terrain       []color.RGBA
-	terrainLevels *uint8
-	terrainBuilt  bool
 
 	pic     *image.RGBA
 	at      image.Point
@@ -92,45 +88,6 @@ func (v *Viewer) SetPlayerColours(colours []uint32) {
 func (v *Viewer) minimapOriginalActive() bool {
 	p := v.minimapOriginal.paint
 	return p != nil && p.Colours != nil && v.dialogFrame != nil && v.dialogFrame.Minimap != nil
-}
-
-// minimapOriginalTerrain is one colour per grid cell, row-major: the
-// MiniMapData sample of the tile word, scaled by the cell's brightness
-// (MISSION-083). The tile index t = word & 0x1fff samples (t>>4, t&15); a
-// sample outside the lookup is terrain.PlaceholderColor (DIV-2995). The
-// brightness factor is 96 minus the truncated mean of the cell's four corner
-// levels, the same level the terrain shade table is indexed by; each channel
-// becomes min(255, channel*factor>>5). Without a level plane the factor is 32,
-// the identity. The colours are rebuilt when the level plane is replaced.
-func (v *Viewer) minimapOriginalTerrain() []color.RGBA {
-	st := &v.minimapOriginal
-	var key *uint8
-	if len(v.levels) > 0 {
-		key = &v.levels[0]
-	}
-	if st.terrainBuilt && st.terrainLevels == key {
-		return st.terrain
-	}
-	cols, rows := v.grid.Width, v.grid.Height
-	lookup := st.paint.Colours
-	lb := lookup.Bounds()
-	out := v.minimapTerrain(func(word uint16, _, _ int) color.RGBA {
-		t := int(word & terrain.TileGroupBits)
-		x, y := t>>4, t&15
-		if x < lb.Dx() && y < lb.Dy() {
-			return lookup.RGBAAt(lb.Min.X+x, lb.Min.Y+y)
-		}
-		return terrain.PlaceholderColor
-	}, func(c color.RGBA, col, row int) color.RGBA {
-		factor := 32
-		if len(v.levels) >= cols*rows {
-			lv := terrain.CornerLevels(v.levels, cols, rows, col, row)
-			factor = 96 - (int(lv[0])+int(lv[1])+int(lv[2])+int(lv[3]))/4
-		}
-		return color.RGBA{R: minimapGain(c.R, factor), G: minimapGain(c.G, factor), B: minimapGain(c.B, factor), A: 0xff}
-	})
-	st.terrain, st.terrainLevels, st.terrainBuilt = out, key, true
-	return out
 }
 
 // minimapGain is one channel times factor/32, saturated (MISSION-083).
@@ -201,24 +158,50 @@ func (v *Viewer) lit(c color.RGBA) color.RGBA {
 	}
 }
 
-// minimapInstalledRules is the first game's picture for geometry g. Each
-// pixel shows its cell's terrain where the block fog OR has bit 14, the
-// average of terrain and the CrystalR background pixel under it where the OR
-// is exactly 0x8000, and the background pixel where it is zero (MISSION-084).
+// minimapInstalledRules is the first game's picture. A cell's colour is the
+// MiniMapData sample of its tile word: index t = word & 0x1fff samples
+// (t>>4, t&15), and a sample outside the lookup is terrain.PlaceholderColor
+// (DIV-2995). Its brightness factor is 96 minus the truncated mean of the
+// cell's four corner levels, 32 (the identity) without a level plane; each
+// channel becomes min(255, channel*factor>>5) (MISSION-083). A pixel shows
+// that colour where the block fog OR has bit 14, the average of it and the
+// CrystalR background pixel under it where the OR is exactly 0x8000, and the
+// background pixel where it is zero (MISSION-084).
+//
 // Every mark needs its quad's fog OR to be 0xc000 and an owner with a colour;
 // a unit is one cell and needs a corpse stage of at most 1 (MISSION-085). The
-// outline is the camera's cells, unclipped (MISSION-086).
-func (v *Viewer) minimapInstalledRules(g minimapGeom) minimapRules {
-	back := v.dialogFrame.Minimap
-	offset := g.Content.Min.Sub(g.Box.Min)
+// outline is the camera's cells, unclipped (MISSION-086). The picture stands
+// at (72-width/2, 82-height/2) in the widget, with arithmetic shifts.
+func (v *Viewer) minimapInstalledRules() minimapRules {
+	back, lookup := v.dialogFrame.Minimap, v.minimapOriginal.paint.Colours
+	lb := lookup.Bounds()
+	source := minimapColourSource{lookup: lookup}
+	if len(v.levels) > 0 {
+		source.levels = &v.levels[0]
+	}
 	return minimapRules{
-		colours: v.minimapOriginalTerrain,
-		fog: func(t color.RGBA, col, row int, at image.Point) color.RGBA {
+		source: source,
+		sample: func(word uint16, _, _ int) color.RGBA {
+			t := int(word & terrain.TileGroupBits)
+			x, y := t>>4, t&15
+			if x < lb.Dx() && y < lb.Dy() {
+				return lookup.RGBAAt(lb.Min.X+x, lb.Min.Y+y)
+			}
+			return terrain.PlaceholderColor
+		},
+		shade: func(c color.RGBA, col, row int) color.RGBA {
+			factor, cols, rows := 32, v.grid.Width, v.grid.Height
+			if len(v.levels) >= cols*rows {
+				lv := terrain.CornerLevels(v.levels, cols, rows, col, row)
+				factor = 96 - (int(lv[0])+int(lv[1])+int(lv[2])+int(lv[3]))/4
+			}
+			return color.RGBA{R: minimapGain(c.R, factor), G: minimapGain(c.G, factor), B: minimapGain(c.B, factor), A: 0xff}
+		},
+		fog: func(t color.RGBA, col, row int, p image.Point) color.RGBA {
 			fog := v.minimapBlockFog(col, row)
 			if fog&0x4000 != 0 {
 				return t
 			}
-			p := offset.Add(at)
 			bg := color.RGBA{A: 0xff}
 			if p.In(back.Bounds()) {
 				bg = back.RGBAAt(p.X, p.Y)
@@ -238,55 +221,22 @@ func (v *Viewer) minimapInstalledRules(g minimapGeom) minimapRules {
 			structure: func(s MapStructure) bool { return v.minimapMarkFog(s.Cell.X, s.Cell.Y) == 0xc000 },
 			unitSize:  image.Pt(1, 1),
 		},
-		outline:         func(view, _ image.Rectangle) image.Rectangle { return view },
-		separateOutline: true,
+		outline: func(view, _ image.Rectangle) image.Rectangle { return view },
+		edges:   minimapViewSpan,
+		origin:  func(size image.Point, _ int) image.Point { return image.Pt(72-size.X>>1, 82-size.Y>>1) },
+		repaint: minimapRepaintSteps,
 	}
 }
 
-// strokeMinimapView draws the camera's cell range as four inclusive edges:
-// left and top are the scaled origin, right and bottom add the separately
-// scaled span less one (MISSION-086). Scaling truncates toward zero. A pixel
-// outside the picture is dropped; an edge is never moved onto the picture's
-// border.
-func strokeMinimapView(img *image.RGBA, view image.Rectangle, num, den int, c color.RGBA) {
+// minimapViewSpan is the output pixels of the camera's cell range: the scaled
+// origin and the separately scaled span, each truncated toward zero and not
+// clipped to the picture (MISSION-086).
+func minimapViewSpan(view image.Rectangle, num, den int, _ image.Point) image.Rectangle {
 	if view.Empty() || den <= 0 {
-		return
+		return image.Rectangle{}
 	}
-	x0, y0 := minimapCellPixel(view.Min.X, num, den), minimapCellPixel(view.Min.Y, num, den)
-	x1 := x0 + max(1, minimapCellPixel(view.Dx(), num, den)) - 1
-	y1 := y0 + max(1, minimapCellPixel(view.Dy(), num, den)) - 1
-	w, h := x1-x0+1, y1-y0+1
-	fillBlock(img, x0, y0, w, 1, c)
-	fillBlock(img, x0, y1, w, 1, c)
-	fillBlock(img, x0, y0, 1, h, c)
-	fillBlock(img, x1, y0, 1, h, c)
-}
-
-// minimapRepaint is the picture Draw shows for the first game: the last
-// composed one while the presentation counter has moved fewer than
-// minimapRepaintSteps since it was painted and no repaint key changed, and a
-// fresh one otherwise, which records the counter (MISSION-087).
-func (v *Viewer) minimapRepaint(g minimapGeom) (*image.RGBA, image.Point, bool) {
-	st := &v.minimapOriginal
-	key := minimapRepaintKey{
-		box: g.Box, content: g.Content, view: v.minimapViewCells(),
-		reveal: v.fogReveal, hideLoot: v.graphics.HideLootDots,
-		frame: v.dialogFrame, paint: st.paint, held: v.minimapHeld,
-	}
-	count := v.anim.Count()
-	diff := int32(count - st.count)
-	if diff < 0 {
-		diff = -diff
-	}
-	if st.painted && st.key == key && diff < minimapRepaintSteps {
-		return st.pic, st.at, st.pic != nil
-	}
-	pic, at, ok := v.minimapCompose(g)
-	st.pic, st.at, st.key, st.count, st.painted = pic, at, key, count, true
-	if !ok {
-		st.pic = nil
-	}
-	return pic, at, ok
+	at := image.Pt(minimapCellPixel(view.Min.X, num, den), minimapCellPixel(view.Min.Y, num, den))
+	return image.Rectangle{Min: at, Max: at.Add(image.Pt(max(1, minimapCellPixel(view.Dx(), num, den)), max(1, minimapCellPixel(view.Dy(), num, den))))}
 }
 
 // minimapMarkColours is the local participant's mark colour and the set of

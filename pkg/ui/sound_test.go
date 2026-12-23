@@ -14,8 +14,7 @@ import (
 // numeral's own tests: SetEntities, then the viewer's step at a hand-made
 // instant. A recording audio.Player stands in for real audio hardware, so no
 // window, no clock and no sound archive is needed to say what a blow leaves
-// behind — the same reason a recording device stands in for real hardware in
-// sounddev.go's own doc comment, one file over.
+// behind.
 
 // recordedPlay is one call this test's recording audio.Player observed.
 type recordedPlay struct {
@@ -641,7 +640,7 @@ func TestInterfaceVoicesMakeOneRequestEach(t *testing.T) {
 	playUISound(rec, stubBank{int(UISoundCommonControl): sample}, UISoundCommonControl)
 	var voices SFXVoices
 	bank := namedStubBank{names: map[string]audio.Sample{"a.wav": sample}}
-	voices.Request(rec, bank, "a.wav")
+	voices.RequestFor("character-generator", rec, bank, "a.wav")
 	want := []audio.Request{
 		audio.FixedRequest("fixed-interface", "registry:2", audio.EffectsChannel, 220, false, centre),
 		audio.FixedRequest("character-generator", "a.wav", audio.EffectsChannel, 128, false, centre),

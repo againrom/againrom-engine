@@ -502,7 +502,7 @@ func (e *MapEditor) updateMCP() bool {
 		}
 		return true
 	}
-	if !gateAtLeast.reached(m.next, time.Now()) {
+	if !reached(m.next, time.Now()) {
 		return false
 	}
 	c := m.queue.Next()

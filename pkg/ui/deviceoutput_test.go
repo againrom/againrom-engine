@@ -46,12 +46,11 @@ func devicePlayersScaleOnlyTheDeviceGain(t *testing.T) {
 
 	for _, level := range []float64{0, 0.05} {
 		deviceOutputLevel = level
-		sound, _ := OpenAudio(st)
-		voice := sound.(*device).StartVoice(sample, centre)
+		shared, _ := OpenSharedAudio(st, st)
+		scope := shared.NewScope()
+		audio.Dispatch(scope.Player(audio.EffectsChannel), sample, audio.FixedRequest("fixed", "object", audio.EffectsChannel, 128, true, centre))
 		music, _ := OpenMusic(st)
 		music.Start(audio.Track{Rate: audio.DeviceRate, StereoPCM: make([]byte, 4*len(pcm))})
-		ambient, _ := OpenAmbient(st)
-		ambient.StartLoop(AmbientRiver, sample, centre)
 		cutscene, _ := OpenCutsceneAudio(st)
 		cutscene.Start(audio.DeviceRate, 2)
 		// One second of stereo fills Play's buffer, so Play returns.
@@ -60,10 +59,14 @@ func devicePlayersScaleOnlyTheDeviceGain(t *testing.T) {
 		<-session.played
 
 		players := map[string]*devicePlayer{
-			"sound":    voice.(*deviceVoice).player.(*devicePlayer),
 			"music":    music.(*musicDevice).pl,
-			"ambient":  ambient.(*ambientDevice).loops[AmbientRiver].player,
 			"cutscene": session.pl.(*devicePlayer),
+		}
+		for _, b := range shared.buffers {
+			players["shared"] = b.player.(*devicePlayer)
+		}
+		if len(players) != 3 {
+			t.Errorf("level %v: %d players, want 3", level, len(players))
 		}
 		for name, p := range players {
 			if p.Volume() != engine {
@@ -76,10 +79,10 @@ func devicePlayersScaleOnlyTheDeviceGain(t *testing.T) {
 		if _, gains, ok := AudioDeviceState(music); !ok || len(gains) != 1 || gains[0] != engine {
 			t.Errorf("level %v: AudioDeviceState(music) = %v, %v, want [%v]", level, gains, ok, engine)
 		}
-		voice.Stop()
 		music.Stop()
-		ambient.Stop()
 		cutscene.Stop()
+		scope.Destroy()
+		shared.Service.Close()
 	}
 }
 

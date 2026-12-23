@@ -61,7 +61,7 @@ func (e *MapEditor) unitTextTyping() bool {
 // unitDraftDue reports that a typed draft held back by the pause may be built.
 func (e *MapEditor) unitDraftDue(now time.Time) bool {
 	u := &e.obj.unit
-	return u.heldKey != "" && u.heldKey != u.key && (cadence{period: unitTypingPause, gate: gateAtLeast}).due(u.heldAt, now)
+	return u.heldKey != "" && u.heldKey != u.key && cadence(unitTypingPause).due(u.heldAt, now)
 }
 
 // unitSettingsFor builds the unit window's preview for the draft. While a text
@@ -84,7 +84,7 @@ func (e *MapEditor) unitSettingsFor(commit bool) (*PanelSubject, []InspectionFie
 		if o.unit.heldKey != key {
 			o.unit.heldKey, o.unit.heldAt = key, now
 		}
-		rebuild = (cadence{period: unitTypingPause, gate: gateAtLeast}).due(o.unit.heldAt, now)
+		rebuild = cadence(unitTypingPause).due(o.unit.heldAt, now)
 	}
 	if rebuild {
 		o.unit = unitSettingsView{key: key}

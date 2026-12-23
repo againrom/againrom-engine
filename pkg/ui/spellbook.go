@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"image"
 	"image/color"
 	"strings"
@@ -293,74 +294,108 @@ func (v *Viewer) bookDrag(in appInput) {
 	}
 }
 
+// bookLook is how a book bar looks on its ground, the installed atlas or the
+// font ground. The walk over the cells is composeSpellBar's.
+type bookLook struct {
+	ground func(img *image.RGBA, bar image.Rectangle, cols int)
+	// blank draws the cell of no spell, which hidden also gives a spell.
+	blank  func(img *image.RGBA, box image.Rectangle)
+	hidden func(e SpellEntry) bool
+	// spell draws a spell's cell and pick the sign of the selected one.
+	spell func(img *image.RGBA, box image.Rectangle, e SpellEntry, selected bool)
+	pick  func(img *image.RGBA, box image.Rectangle)
+	// mark writes a quick-spell slot's key on a cell.
+	mark func(img *image.RGBA, box image.Rectangle, label string, selected bool)
+}
+
+// bookLookOn is the look on art, or on the drawn ground for nil; font writes
+// what stands on the cells. The installed atlas holds the spells' own
+// pictures, so a covered cell and a moved one with no icon show the unknown
+// spell. The drawn ground has bordered cells with the spell's icon at its own
+// size, dark while covered, or a label for a spell with no icon.
+func bookLookOn(art *BottomHUDArt, font *text.Font) bookLook {
+	if art == nil {
+		return fontBookLook(font)
+	}
+	return bookLook{
+		ground: func(img *image.RGBA, _ image.Rectangle, cols int) { drawBookGround(img, art, cols) },
+		blank: func(img *image.RGBA, box image.Rectangle) {
+			drawPicture(img, art.UnknownSpell, box.Min, img.Bounds(), pictureOver)
+		},
+		hidden: func(e SpellEntry) bool { return e.covered() || e.Moved && e.Icon == nil },
+		spell: func(img *image.RGBA, box image.Rectangle, e SpellEntry, _ bool) {
+			if e.Moved {
+				drawPicture(img, e.Icon, box.Min, img.Bounds(), pictureOver)
+			}
+		},
+		pick: func(img *image.RGBA, box image.Rectangle) { tintSlot(img, box, liftTint) },
+		mark: func(img *image.RGBA, box image.Rectangle, label string, selected bool) {
+			drawOriginalQuickSpellMark(img, font, box, label, selected)
+		},
+	}
+}
+
+func fontBookLook(font *text.Font) bookLook {
+	return bookLook{
+		ground: func(img *image.RGBA, bar image.Rectangle, _ int) {
+			drawFrame(img, panelFrame(image.Rectangle{Max: bar.Size()}, spellbookFill, spellbookBorder))
+		},
+		blank:  func(img *image.RGBA, box image.Rectangle) { drawInventoryCell(img, box, nil, invCellBorder) },
+		hidden: func(SpellEntry) bool { return false },
+		spell: func(img *image.RGBA, box image.Rectangle, e SpellEntry, selected bool) {
+			border, ink := invCellBorder, spellbookText
+			if selected {
+				border, ink = spellbookSelected, spellbookSelected
+			} else if e.covered() {
+				ink = invCellBorder
+			}
+			drawInventoryCell(img, box, nil, border)
+			drawInventoryPicture(img, box, e.Icon)
+			if e.Icon == nil {
+				drawSpellLabel(img, font, box, spellAbbrev(e.Name), ink)
+			} else if e.covered() {
+				// Only the interior: the cell's marks stay legible.
+				tintSlot(img, box.Inset(1), shadeTint(3))
+			}
+		},
+		pick: func(img *image.RGBA, box image.Rectangle) {
+			drawFrame(img, frameSpec{Kind: frameOutline, Rect: box, Border: spellbookSelected})
+		},
+		mark: func(img *image.RGBA, box image.Rectangle, label string, _ bool) {
+			drawQuickSpellMark(img, font, box, label)
+		},
+	}
+}
+
 // composeSpellBar is the one painter of the spellbook bar (mission, town,
 // editor). The cells are data; art is the installed ground, nil the font one.
 func composeSpellBar(art *BottomHUDArt, f *text.Font, entries []SpellEntry, selected uint32, bar image.Rectangle, cols, phase int) *image.RGBA {
+	l := bookLookOn(art, f)
 	img := image.NewRGBA(image.Rectangle{Max: bar.Size()})
-	if art != nil {
-		drawBookGround(img, art, cols)
-	} else {
-		drawFrame(img, panelFrame(image.Rectangle{Max: bar.Size()}, spellbookFill, spellbookBorder))
-	}
+	l.ground(img, bar, cols)
 	for i, box := range bookCellRects(bar, cols) {
 		box = box.Sub(bar.Min)
-		if art != nil {
-			paintArtBookCell(img, art, box, entries, i, selected, phase)
-		} else {
-			paintFontBookCell(img, f, box, entries, i, selected, phase)
+		if i >= len(entries) || entries[i].ID == 0 {
+			l.blank(img, box)
+			continue
 		}
-	}
-	if art != nil {
-		// The one dimming rule of the bar: a Dim cell drawn above, at half.
-		for i, box := range bookCellRects(bar, cols) {
-			if i < len(entries) && entries[i].Dim && entries[i].ID != 0 {
-				dimSlot(img, box.Sub(bar.Min))
+		e := entries[i]
+		if l.hidden(e) {
+			l.blank(img, box)
+		} else {
+			l.spell(img, box, e, e.ID == selected)
+			if e.ID == selected {
+				l.pick(img, box)
 			}
+			if e.Autocast {
+				drawAutocastBorder(img, box, phase, autocastDashColor)
+			}
+		}
+		if e.Dim {
+			tintSlot(img, box, shadeTint(2))
 		}
 	}
 	return img
-}
-
-// paintFontBookCell draws cell i of the font ground into box.
-func paintFontBookCell(img *image.RGBA, f *text.Font, box image.Rectangle, entries []SpellEntry, i int, selected uint32, phase int) {
-	{
-		if i >= len(entries) || entries[i].ID == 0 {
-			drawInventoryCell(img, box, nil, invCellBorder)
-			return
-		}
-		e := entries[i]
-		border, ink := invCellBorder, spellbookText
-		if e.covered() {
-			ink = invCellBorder
-		}
-		if e.ID == selected {
-			border, ink = spellbookSelected, spellbookSelected
-		}
-		// Icons keep their native size; missing art falls back to a label.
-		drawInventoryCell(img, box, nil, border)
-		drawInventoryPicture(img, box, e.Icon)
-		if e.covered() && e.Icon != nil {
-			// Darken only the icon interior. Current and binding marks remain
-			// legible and separate from availability.
-			for y := box.Min.Y + 1; y < box.Max.Y-1; y++ {
-				for x := box.Min.X + 1; x < box.Max.X-1; x++ {
-					c := img.RGBAAt(x, y)
-					c.R, c.G, c.B = c.R/3, c.G/3, c.B/3
-					img.SetRGBA(x, y, c)
-				}
-			}
-		}
-		if e.ID == selected {
-			drawFrame(img, frameSpec{Kind: frameOutline, Rect: box, Border: border})
-		}
-		if e.Icon == nil {
-			drawSpellLabel(img, f, box, spellAbbrev(e.Name), ink)
-		}
-		// The autocast border is last, over icon and label.
-		if e.Autocast {
-			drawAutocastBorder(img, box, phase, autocastDashColor)
-		}
-	}
 }
 
 // spellbookPresent is the picture to draw this frame and where its top-left
@@ -372,55 +407,51 @@ func (v *Viewer) spellbookPresent() (*image.RGBA, image.Point, bool) {
 		return nil, image.Point{}, false
 	}
 	var art *BottomHUDArt
+	font := v.font
 	if v.bottomHUDArt != nil && (v.spellbookFixed || !v.spellbookHeld) {
-		art = v.bottomHUDArt
+		art, font = v.bottomHUDArt, v.cardFont()
 	}
-	original := art != nil
+	entries, lit := v.spellbook, v.bookLitSpell()
 	if !v.spellbookHeld {
-		img := composeSpellBar(art, v.font, nil, 0, bar, cols, int(v.anim.Count()))
-		drawNoHeroText(img, v.words.NoHeroSelected, v.cardFont(), v.font, original, cols)
+		entries, lit = nil, 0
+	}
+	img := composeSpellBar(art, font, entries, lit, bar, cols, int(v.anim.Count()))
+	if !v.spellbookHeld {
+		span := img.Bounds()
+		if v.bottomHUDArt != nil {
+			span.Min.X = bookAtlasX(span, cols)
+			span.Max.X = span.Min.X + bookAtlasW(cols)
+		}
+		v.drawNoHeroText(img, span)
 		return img, bar.Min, true
 	}
-	img := composeSpellBar(art, v.font, v.spellbook, v.bookLitSpell(), bar, cols, int(v.anim.Count()))
-	if v.quickSpells != nil {
-		for i, cell := range bookCellRects(bar, cols) {
-			if i >= len(v.spellbook) || v.spellbook[i].ID == 0 {
-				continue
-			}
-			for slot, id := range v.quickSpells {
-				if id.Spell == v.spellbook[i].ID {
-					if original {
-						if !v.spellbook[i].covered() {
-							drawOriginalQuickSpellMark(img, v.cardFont(), cell.Sub(bar.Min), v.quickSpellMark(slot), id.Spell == v.selectedSpell)
-						}
-					} else {
-						drawQuickSpellMark(img, v.font, cell.Sub(bar.Min), v.quickSpellMark(slot))
-					}
-				}
+	look, slots := bookLookOn(art, font), cmp.Or(v.quickSpells, &ShortcutSlots{})
+	for i, cell := range bookCellRects(bar, cols) {
+		if i >= len(entries) || entries[i].ID == 0 || entries[i].covered() && look.hidden(entries[i]) {
+			continue
+		}
+		for slot, id := range slots {
+			if id.Spell == entries[i].ID {
+				look.mark(img, cell.Sub(bar.Min), v.quickSpellMark(slot), id.Spell == v.selectedSpell)
 			}
 		}
 	}
 	return img, bar.Min, true
 }
 
-// drawNoHeroText centres the install's own "no hero selected" line on an
-// empty book strip. An empty line (an install without the string) draws
+// drawNoHeroText centres the install's own "no hero selected" line in span of
+// an empty bottom bar. An empty line (an install without the string) draws
 // nothing.
-func drawNoHeroText(img *image.RGBA, line string, cardFont, font *text.Font, original bool, cols int) {
-	f := font
-	if original && cardFont != nil {
-		f = cardFont
+func (v *Viewer) drawNoHeroText(img *image.RGBA, span image.Rectangle) {
+	f, line := v.font, v.words.NoHeroSelected
+	if v.bottomHUDArt != nil {
+		f = v.cardFont()
 	}
-	if line == "" || f == nil {
+	if line == "" || f == nil || span.Empty() {
 		return
 	}
 	w, h := f.Measure(line)
-	b := img.Bounds()
-	x0, dx := b.Min.X, b.Dx()
-	if original {
-		x0, dx = bookAtlasX(b, cols), bookAtlasW(cols)
-	}
-	f.Draw(img, line, x0+(dx-w)/2, b.Min.Y+(b.Dy()-h)/2, spellbookText)
+	f.Draw(img, line, span.Min.X+(span.Dx()-w)/2, span.Min.Y+(span.Dy()-h)/2, spellbookText)
 }
 
 // quickSpellMark is slot's mark: its key in the player's layout, or the
@@ -472,45 +503,26 @@ func drawQuickSpellMark(dst *image.RGBA, font *text.Font, cell image.Rectangle, 
 	font.Draw(dst, label, box.Min.X+1, box.Min.Y+1, spellbookText)
 }
 
-// paintArtBookCell draws cell i of the installed ground into box.
-func paintArtBookCell(img *image.RGBA, art *BottomHUDArt, box image.Rectangle, entries []SpellEntry, i int, selected uint32, phase int) {
-	if i >= len(entries) || entries[i].ID == 0 || entries[i].covered() || entries[i].Moved && entries[i].Icon == nil {
-		drawPicture(img, art.UnknownSpell, box.Min, img.Bounds(), pictureOver)
-		return
-	}
-	if entries[i].Moved {
-		drawPicture(img, entries[i].Icon, box.Min, img.Bounds(), pictureOver)
-	}
-	if entries[i].ID == selected {
-		liftPressedSlot(img, box)
-	}
-	if entries[i].Autocast {
-		drawAutocastBorder(img, box, phase, autocastDashColor)
-	}
-}
-
-// dimSlot draws box of img at half brightness.
-func dimSlot(img *image.RGBA, box image.Rectangle) {
+// tintSlot runs tint over the pixels of box of img.
+func tintSlot(img *image.RGBA, box image.Rectangle, tint func(color.RGBA) color.RGBA) {
 	box = box.Intersect(img.Bounds())
 	for y := box.Min.Y; y < box.Max.Y; y++ {
 		for x := box.Min.X; x < box.Max.X; x++ {
-			c := img.RGBAAt(x, y)
-			img.SetRGBA(x, y, color.RGBA{c.R / 2, c.G / 2, c.B / 2, c.A})
+			img.SetRGBA(x, y, tint(img.RGBAAt(x, y)))
 		}
 	}
 }
 
-func liftPressedSlot(img *image.RGBA, box image.Rectangle) {
-	box = box.Intersect(img.Bounds())
-	for y := box.Min.Y; y < box.Max.Y; y++ {
-		for x := box.Min.X; x < box.Max.X; x++ {
-			c := img.RGBAAt(x, y)
-			if c.A == 0 {
-				continue
-			}
-			img.SetRGBA(x, y, color.RGBA{liftChannel(c.R), liftChannel(c.G), liftChannel(c.B), c.A})
-		}
+// shadeTint is one part in n of a pixel's brightness.
+func shadeTint(n uint8) func(color.RGBA) color.RGBA {
+	return func(c color.RGBA) color.RGBA { return color.RGBA{c.R / n, c.G / n, c.B / n, c.A} }
+}
+
+func liftTint(c color.RGBA) color.RGBA {
+	if c.A == 0 {
+		return c
 	}
+	return color.RGBA{liftChannel(c.R), liftChannel(c.G), liftChannel(c.B), c.A}
 }
 
 // liftChannel is the selected cell's blend (SPR256-203).

@@ -8,20 +8,7 @@ import (
 
 // The hover style table: the only file that builds a hoverStyle, a
 // hoverBoxInk or a hoverShape. A hover box is a description (lines, style,
-// anchor) that composeHoverBox and placeHover draw; a style key names a row
-// here.
-
-// hoverStyleKey names a row of the hover style table.
-type hoverStyleKey uint8
-
-const (
-	// hoverStyleGame is the game's own hover style, from the generator
-	// description.
-	hoverStyleGame hoverStyleKey = iota
-	// hoverStyleShop is the characteristics box beside the pointer on the
-	// shop and the town screens.
-	hoverStyleShop
-)
+// anchor) that composeHoverBox and placeHover draw.
 
 // hoverStyle is how a hover box draws its text: the font when named, the
 // ink, a shadow one pixel right and down when named, and, when authored,
@@ -55,13 +42,6 @@ type hoverShape struct {
 	corners         bool
 	// clip keeps the text and the picture inside the frame's inner edge.
 	clip bool
-}
-
-// hoverParams are the values a keyed style takes from its caller.
-type hoverParams struct {
-	ink      color.RGBA
-	shadow   *color.RGBA
-	authored bool
 }
 
 // The hover box's requested colours.
@@ -98,16 +78,14 @@ func editorTipStyle(body *text.Font, ink popupInk) *hoverStyle {
 	return &hoverStyle{ink: ink.Value, box: &hoverBoxInk{fill: ink.TitleGround, light: ink.Edge}, shape: &shape}
 }
 
-// hoverStyleFor is the style of row key, filled from p where the row takes
-// the caller's values. The shared row is nil.
-func hoverStyleFor(key hoverStyleKey, p hoverParams) *hoverStyle {
-	switch key {
-	case hoverStyleGame:
-		return &hoverStyle{ink: p.ink, shadow: p.shadow, authored: p.authored}
-	case hoverStyleShop:
-		return &hoverStyle{ink: shopTextColor, box: &hoverBoxInk{fill: shopScreenFill, light: invBorder}, shape: &hoverShopShape}
-	}
-	return nil
+// hoverShopStyle is the characteristics box beside the pointer on the shop
+// and the town screens.
+var hoverShopStyle = hoverStyle{ink: shopTextColor, box: &hoverBoxInk{fill: shopScreenFill, light: invBorder}, shape: &hoverShopShape}
+
+// hoverGameStyle is the game's own hover style, from the generator
+// description's values.
+func hoverGameStyle(ink color.RGBA, shadow *color.RGBA, authored bool) *hoverStyle {
+	return &hoverStyle{ink: ink, shadow: shadow, authored: authored}
 }
 
 // shapeOf is the geometry the style names, the shared one for a nil style.

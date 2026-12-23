@@ -40,7 +40,7 @@ func composeMinimap(colours []color.RGBA, cols, rows int, fog func(col, row int)
 			}
 			return minimapSymbolicPixel(c, fog(col, row), false)
 		},
-		marks: marks, view: view, viewColour: minimapViewColor,
+		marks: marks, view: view, viewColour: minimapViewColor, edges: minimapViewBlocks,
 	}, box)
 }
 
@@ -398,12 +398,13 @@ func TestMinimapFunctionsTakeNoCursorPosition(t *testing.T) {
 	rectT := reflect.TypeOf(image.Rectangle{})
 	planT := reflect.TypeOf(minimapPlan{})
 	markRulesT := reflect.TypeOf(minimapMarkRules{})
+	rulesT := reflect.TypeOf(minimapRules{})
 	geomT := reflect.TypeOf(minimapGeom{})
 
 	check("composeMinimap", composeMinimap, []reflect.Type{colourSliceT, intT, intT, fogFuncT, marksT, rectT, pointT})
 	check("composeMinimapPlan", composeMinimapPlan, []reflect.Type{planT, pointT})
 	check("(*Viewer).minimapProducePlan", (*Viewer).minimapProducePlan, []reflect.Type{viewerPtr, geomT})
-	check("(*Viewer).minimapTerrainColours", (*Viewer).minimapTerrainColours, []reflect.Type{viewerPtr})
+	check("(*Viewer).minimapTerrainColours", (*Viewer).minimapTerrainColours, []reflect.Type{viewerPtr, rulesT})
 	check("(*Viewer).minimapPlanMarks", (*Viewer).minimapPlanMarks, []reflect.Type{viewerPtr, markRulesT})
 	check("(*Viewer).minimapPresent", (*Viewer).minimapPresent, []reflect.Type{viewerPtr})
 }

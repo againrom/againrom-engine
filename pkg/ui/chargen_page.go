@@ -1021,12 +1021,9 @@ func (c *Chargen) advanceLoops(now time.Time, active bool) {
 		c.loopCount, c.loopAt = append(c.loopCount, 0), append(c.loopAt, time.Time{})
 	}
 	for i, loop := range loops {
-		switch {
-		case c.loopAt[i].IsZero():
-			c.loopAt[i] = now
-		case (cadence{period: ms(loop.PeriodMS)}).due(c.loopAt[i], now):
+		first := c.loopAt[i].IsZero()
+		if past(ms(loop.PeriodMS)).step(&c.loopAt[i], now) && !first {
 			c.loopCount[i]++
-			c.loopAt[i] = now
 		}
 	}
 }
@@ -1114,27 +1111,11 @@ func (c *Chargen) levelSound(i int) string {
 	return ""
 }
 
-func (c *Chargen) buttonSound(id chargenControl) string {
-	l := c.layout()
-	switch {
-	case l == nil:
-		return ""
-	case id == chargenBack:
+func (c *Chargen) backSound() string {
+	if l := c.layout(); l != nil {
 		return l.PreCreate.Back.Sound
 	}
-	return l.PreCreate.Forward.Sound
-}
-
-func (c *Chargen) skillSound(i int) string {
-	l := c.layout()
-	if l == nil {
-		return ""
-	}
-	skills := l.Detail.Classes[c.columnClass()].Skills
-	if i < 0 || i >= len(skills) {
-		return ""
-	}
-	return skills[i].Sound
+	return ""
 }
 
 func (c *Chargen) statSound() string {

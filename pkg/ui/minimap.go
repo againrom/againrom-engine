@@ -66,29 +66,44 @@ type minimapPlan struct {
 	// A zero alpha leaves the pixel transparent.
 	pixel func(col, row int, at image.Point) color.RGBA
 	marks []minimapMark
-	// view is the outlined cell range. With separateOutline the range is not
-	// clipped to the grid: its origin and span are scaled separately and each
-	// outline pixel outside the picture is dropped (MISSION-086).
-	view            image.Rectangle
-	viewColour      color.RGBA
-	separateOutline bool
+	// view is the outlined cell range and edges the output pixels its outline
+	// encloses at scale num/den in a picture of size.
+	view       image.Rectangle
+	viewColour color.RGBA
+	edges      func(view image.Rectangle, num, den int, size image.Point) image.Rectangle
 }
 
 // minimapRules is everything that differs between the minimap pictures a
 // viewer can draw. minimapProducePlan reads it for every picture; a rule is a
 // value called for every instance, so neither picture has a path of its own.
 type minimapRules struct {
-	// colours is the terrain colour of every grid cell, row-major.
-	colours func() []color.RGBA
-	// fog is the colour output pixel at shows for grid cell (col, row), whose
-	// terrain colour is t.
+	// sample is the terrain colour of a cell's tile word, shade the cell's
+	// brightness on it, and source what the two read beside the grid and the
+	// tileset: the built colours are kept until it changes.
+	sample func(word uint16, col, row int) color.RGBA
+	shade  func(c color.RGBA, col, row int) color.RGBA
+	source minimapColourSource
+	// fog is the colour pixel at of the box shows for grid cell (col, row),
+	// whose terrain colour is t.
 	fog func(t color.RGBA, col, row int, at image.Point) color.RGBA
 	// marks is which marks the picture shows and in which colours.
 	marks minimapMarkRules
 	// outline is the outlined cell range from the camera's cells and the
-	// window; separateOutline is the composer's outline mode.
-	outline         func(view, win image.Rectangle) image.Rectangle
-	separateOutline bool
+	// window; edges is the plan's.
+	outline func(view, win image.Rectangle) image.Rectangle
+	edges   func(view image.Rectangle, num, den int, size image.Point) image.Rectangle
+	// origin is where a picture of size stands in the installed box, whose
+	// left seam is seam wide.
+	origin func(size image.Point, seam int) image.Point
+	// repaint is the counter difference below which the last picture stays.
+	repaint int32
+}
+
+// minimapColourSource names the lookup and the level plane terrain colours
+// were built from; nil for a rule that reads none.
+type minimapColourSource struct {
+	lookup *image.RGBA
+	levels *uint8
 }
 
 // minimapMarkRules is the gates and colours one mark walk reads.
@@ -103,10 +118,10 @@ type minimapMarkRules struct {
 	unitSize image.Point
 }
 
-// minimapRulesFor is the rule value of the picture the viewer draws for g.
-func (v *Viewer) minimapRulesFor(g minimapGeom) minimapRules {
+// minimapRulesFor is the rule value of the picture the viewer draws.
+func (v *Viewer) minimapRulesFor() minimapRules {
 	if v.minimapOriginalActive() {
-		return v.minimapInstalledRules(g)
+		return v.minimapInstalledRules()
 	}
 	return v.minimapSymbolicRules()
 }
@@ -117,9 +132,9 @@ func (v *Viewer) minimapRulesFor(g minimapGeom) minimapRules {
 // by the composer. Windowing, mark translation and the outline are written
 // here once.
 func (v *Viewer) minimapProducePlan(g minimapGeom) minimapPlan {
-	r := v.minimapRulesFor(g)
-	colours := r.colours()
-	cols := v.grid.Width
+	r := v.minimapRulesFor()
+	colours := v.minimapTerrainColours(r)
+	cols, offset := v.grid.Width, g.Content.Min.Sub(g.Box.Min)
 	win := image.Rectangle{Min: g.Origin, Max: g.Origin.Add(image.Pt(g.Cols, g.Rows))}
 	var marks []minimapMark
 	for _, m := range v.minimapPlanMarks(r.marks) {
@@ -133,24 +148,35 @@ func (v *Viewer) minimapProducePlan(g minimapGeom) minimapPlan {
 		cols: g.Cols, rows: g.Rows,
 		pixel: func(col, row int, at image.Point) color.RGBA {
 			gc, gr := col+g.Origin.X, row+g.Origin.Y
-			return r.fog(colours[gr*cols+gc], gc, gr, at)
+			return r.fog(colours[gr*cols+gc], gc, gr, offset.Add(at))
 		},
-		marks:           marks,
-		view:            r.outline(v.minimapViewCells(), win).Sub(g.Origin),
-		viewColour:      minimapViewColor,
-		separateOutline: r.separateOutline,
+		marks:      marks,
+		view:       r.outline(v.minimapViewCells(), win).Sub(g.Origin),
+		viewColour: minimapViewColor,
+		edges:      r.edges,
 	}
 }
 
 // minimapSymbolicRules is the picture of a viewer with no paint data: the
 // sampled tile colours with each cell's own fog, the crystal showing through
-// an unseen cell, one mark per living or restorable unit. A whole-map window
-// keeps the camera's cells unclipped.
+// an unseen cell, one mark per living or restorable unit, composed every frame
+// and centred in the box. A tile's colour is the one pixel at its sub-cell's
+// centre; a tile with no picture has terrain.PlaceholderColor. A whole-map
+// window keeps the camera's cells unclipped.
 func (v *Viewer) minimapSymbolicRules() minimapRules {
 	crystal := v.dialogFrame != nil && v.dialogFrame.Minimap != nil
 	whole := image.Rect(0, 0, v.grid.Width, v.grid.Height)
 	return minimapRules{
-		colours: v.minimapTerrainColours,
+		sample: func(word uint16, col, row int) color.RGBA {
+			ref := v.resolveCell(word, col, row)
+			img := v.set.Slot(ref.Slot).SubCell(ref.Sub)
+			if img == nil {
+				return terrain.PlaceholderColor
+			}
+			b := img.Bounds()
+			return paletteRGBA(img, b.Min.X+b.Dx()/2, b.Min.Y+b.Dy()/2)
+		},
+		shade: func(c color.RGBA, _, _ int) color.RGBA { return c },
 		fog: func(t color.RGBA, col, row int, _ image.Point) color.RGBA {
 			state := v.fogAt(col, row)
 			if v.minimapHeld {
@@ -172,6 +198,10 @@ func (v *Viewer) minimapSymbolicRules() minimapRules {
 				return view
 			}
 			return view.Intersect(win)
+		},
+		edges: minimapViewBlocks,
+		origin: func(size image.Point, seam int) image.Point {
+			return image.Pt(16+(128-size.X)/2-seam/2, 18+(128-size.Y)/2)
 		},
 	}
 }
@@ -253,20 +283,7 @@ func composeMinimapPlan(p minimapPlan, box image.Point) *image.RGBA {
 		}
 	}
 
-	if p.separateOutline {
-		strokeMinimapView(img, p.view, num, den, p.viewColour)
-		return img
-	}
-	outAt := func(col, row int) (int, int) {
-		return min(b.Max.X-1, minimapCellPixel(col, num, den)), min(b.Max.Y-1, minimapCellPixel(row, num, den))
-	}
-	outEnd := func(col, row int) (int, int) {
-		if num >= den {
-			return minimapCellPixel(col, num, den), minimapCellPixel(row, num, den)
-		}
-		return min(b.Max.X, ceilDiv(col*num, den)), min(b.Max.Y, ceilDiv(row*num, den))
-	}
-	drawMinimapView(img, p.view, outAt, outEnd, p.viewColour)
+	strokeMinimapView(img, p.edges(p.view, num, den, size), p.viewColour)
 	return img
 }
 
@@ -300,50 +317,32 @@ func minimapMarkRect(m minimapMark, cols, rows, num, den int, b image.Rectangle)
 	return image.Rect(x, y, x+1, y+1)
 }
 
-// drawMinimapView outlines the cell range the camera can currently see (0140,
-// owner). view is in CELLS, Min inclusive and Max exclusive — image.Rectangle's
-// own convention — and outAt/outEnd map a cell to its output pixel and to the
-// exclusive bound of one.
-//
-// IT IS AN OUTLINE AND NOT A FILL, which is the whole of why it can be drawn
-// LAST, over the marks: a filled rectangle at any alpha would either hide the
-// terrain it stands over or need blending this file has no other reason to
-// carry, where four one-pixel edges hide four lines of it and nothing else.
-// Drawn last is deliberate — the box says where the player is looking, and a
-// unit dot standing on its edge must not be able to erase the corner of it.
-//
-// IT IS NEVER THINNER THAN ONE PIXEL AND NEVER LARGER THAN THE PICTURE. A view
-// covering fewer cells than one output pixel represents still yields a 1x1
-// mark rather than nothing, because a rectangle that vanishes at some zooms
-// reads as a bug and not as a scale. A view covering the whole map yields edges
-// on the picture's own border, which fillBlock clips exactly as it clips
-// everything else.
-//
-// The lower and upper edges round in opposite directions when the picture is
-// smaller than the source grid. One visible cell still produces a one-pixel
-// outline, including at the far edge of a short axis.
-//
-// AN EMPTY OR INVERTED RANGE DRAWS NOTHING. camera.VisibleTiles clips to the
-// world and can return an empty range; a caller handing one in is saying the
-// camera sees no cell, and no cell is what gets outlined.
-func drawMinimapView(img *image.RGBA, view image.Rectangle, outAt, outEnd func(col, row int) (int, int), c color.RGBA) {
+// minimapViewBlocks is the output blocks of the cells of view, kept inside
+// the picture: never thinner than one pixel, and with its far edges rounded
+// up where a cell is smaller than a pixel. An empty range has none.
+func minimapViewBlocks(view image.Rectangle, num, den int, size image.Point) image.Rectangle {
 	if view.Empty() {
+		return image.Rectangle{}
+	}
+	x0, y0 := min(size.X-1, minimapCellPixel(view.Min.X, num, den)), min(size.Y-1, minimapCellPixel(view.Min.Y, num, den))
+	x1, y1 := minimapCellPixel(view.Max.X, num, den), minimapCellPixel(view.Max.Y, num, den)
+	if num < den {
+		x1, y1 = min(size.X, ceilDiv(view.Max.X*num, den)), min(size.Y, ceilDiv(view.Max.Y*num, den))
+	}
+	return image.Rect(x0, y0, max(x1, x0+1), max(y1, y0+1))
+}
+
+// strokeMinimapView draws the one-pixel inner outline of r over the marks. A
+// pixel outside the picture is dropped; an edge is never moved onto the
+// picture's border.
+func strokeMinimapView(img *image.RGBA, r image.Rectangle, c color.RGBA) {
+	if r.Empty() {
 		return
 	}
-	x0, y0 := outAt(view.Min.X, view.Min.Y)
-	x1, y1 := outEnd(view.Max.X, view.Max.Y)
-	if x1 <= x0 {
-		x1 = x0 + 1
-	}
-	if y1 <= y0 {
-		y1 = y0 + 1
-	}
-	w, h := x1-x0, y1-y0
-
-	fillBlock(img, x0, y0, w, 1, c)   // top
-	fillBlock(img, x0, y1-1, w, 1, c) // bottom
-	fillBlock(img, x0, y0, 1, h, c)   // left
-	fillBlock(img, x1-1, y0, 1, h, c) // right
+	fillBlock(img, r.Min.X, r.Min.Y, r.Dx(), 1, c)
+	fillBlock(img, r.Min.X, r.Max.Y-1, r.Dx(), 1, c)
+	fillBlock(img, r.Min.X, r.Min.Y, 1, r.Dy(), c)
+	fillBlock(img, r.Max.X-1, r.Min.Y, 1, r.Dy(), c)
 }
 
 // DIV-1281
@@ -400,49 +399,15 @@ func ceilDiv(a, b int) int {
 	return (a + b - 1) / b
 }
 
-// minimapTerrainColours is the cached terrain-colour build: one colour per
-// map cell, row-major, sampled ONCE from the tileset through the same
-// resolveCell -> Slot -> SubCell chain cornerScales already uses
-// (viewer.go), and kept for the viewer's whole life. NOTHING INVALIDATES IT,
-// because nothing can: the grid and the tileset arrive together at
-// construction (NewViewerWithStatics) and neither has a setter that replaces
-// either afterwards, so there is no event this cache could be stale across.
-//
-// THE SAMPLE IS ONE PIXEL, the sub-cell's own centre, not an average of the
-// whole 32x32 block: cornerScales' own four-corner reads make the same
-// trade for shading (viewer.go), and a minimap pixel is smaller than the
-// source cell under any scale this file computes, so a second colour
-// averaged from the whole block would cost a 1024-pixel walk per cell for a
-// difference nothing at minimap scale could show.
-//
-// A CELL WHOSE SUB-CELL IS NIL — an off-corpus tile word, or (every test in
-// this package that builds a viewer over &terrain.Tileset{}) a tileset with
-// nothing loaded at all — FALLS BACK TO terrain.PlaceholderColor, the same
-// magenta the terrain draw path itself fills an unresolved cell with
-// (pkg/render/terrain/composite.go). Reusing it rather than inventing a
-// second "we don't know" colour is deliberate: the minimap's placeholder
-// and the ground's placeholder name the same condition and should look
-// like they do.
-func (v *Viewer) minimapTerrainColours() []color.RGBA {
-	if v.minimapColours != nil {
+// minimapTerrainColours is one colour per grid cell, row-major: a mod group's
+// own colour where the cell's tile word names one (MinimapPaint.GroupColours),
+// the rule's sample otherwise, each through the rule's shade. The grid and the
+// tileset never change under a viewer, so the build stays until the rule's
+// source does.
+func (v *Viewer) minimapTerrainColours(r minimapRules) []color.RGBA {
+	if v.minimapColours != nil && v.minimapColourSource == r.source {
 		return v.minimapColours
 	}
-	v.minimapColours = v.minimapTerrain(func(word uint16, col, row int) color.RGBA {
-		ref := v.resolveCell(word, col, row)
-		img := v.set.Slot(ref.Slot).SubCell(ref.Sub)
-		if img == nil {
-			return terrain.PlaceholderColor
-		}
-		b := img.Bounds()
-		return paletteRGBA(img, b.Min.X+b.Dx()/2, b.Min.Y+b.Dy()/2)
-	}, func(c color.RGBA, _, _ int) color.RGBA { return c })
-	return v.minimapColours
-}
-
-// minimapTerrain is one colour per grid cell, row-major: a mod group's own
-// colour where the cell's tile word names one (MinimapPaint.GroupColours), the
-// colour source's sample otherwise, each through the shade rule.
-func (v *Viewer) minimapTerrain(sample func(word uint16, col, row int) color.RGBA, shade func(c color.RGBA, col, row int) color.RGBA) []color.RGBA {
 	cols, rows := v.grid.Width, v.grid.Height
 	out := make([]color.RGBA, cols*rows)
 	for row := 0; row < rows; row++ {
@@ -450,11 +415,12 @@ func (v *Viewer) minimapTerrain(sample func(word uint16, col, row int) color.RGB
 			word := v.tileWord(col, row)
 			c, ok := v.minimapGroupColour(word)
 			if !ok {
-				c = sample(word, col, row)
+				c = r.sample(word, col, row)
 			}
-			out[row*cols+col] = shade(c, col, row)
+			out[row*cols+col] = r.shade(c, col, row)
 		}
 	}
+	v.minimapColours, v.minimapColourSource = out, r.source
 	return out
 }
 
@@ -570,6 +536,10 @@ var authoredMinimapCorner = PanelLayout{Corner: PanelTopRight, Margin: image.Pt(
 // readoutPresent's own shape (readout.go), minus the font gate: the
 // minimap needs no glyph, so a viewer holding no font still shows one.
 //
+// The last composed picture stays while the presentation counter has moved
+// fewer than the rule's repaint steps since it was painted and no repaint key
+// changed (MISSION-087).
+//
 // THE BORDER IS PAINTED HERE, ONE PIXEL BEYOND composeMinimap's OWN
 // BOUNDS, and deliberately NOT inside that function: composeMinimap's
 // pixels are exactly what the fog and scale tests assert on, cell by cell,
@@ -584,10 +554,23 @@ func (v *Viewer) minimapPresent() (*image.RGBA, image.Point, bool) {
 	if !ok {
 		return nil, image.Point{}, false
 	}
-	if v.minimapOriginalActive() {
-		return v.minimapRepaint(g)
+	st := &v.minimapOriginal
+	key := minimapRepaintKey{
+		box: g.Box, content: g.Content, view: v.minimapViewCells(),
+		reveal: v.fogReveal, hideLoot: v.graphics.HideLootDots,
+		frame: v.dialogFrame, paint: st.paint, held: v.minimapHeld,
 	}
-	return v.minimapCompose(g)
+	count := v.anim.Count()
+	diff := int32(count - st.count)
+	if diff < 0 {
+		diff = -diff
+	}
+	if st.painted && st.key == key && diff < v.minimapRulesFor().repaint {
+		return st.pic, st.at, st.pic != nil
+	}
+	pic, at, ok := v.minimapCompose(g)
+	st.pic, st.at, st.key, st.count, st.painted = pic, at, key, count, true
+	return pic, at, ok
 }
 
 // minimapCompose composes the framed minimap for g now, with no repaint gate.
@@ -707,25 +690,13 @@ func (v *Viewer) minimapGeometry() (minimapGeom, bool) {
 		extent := image.Pt(128, 128)
 		num, den := minimapScale(cols, rows, extent)
 		contentSize := minimapPixelExtent(cols, rows, num, den)
-		cw, ch := contentSize.X, contentSize.Y
-		// CENTRED ON WHICHEVER AXIS DID NOT JUST REACH THE FULL 128 (owner): the
-		// tighter axis's own cw/ch now equals extent exactly
-		// (minimapCellPixel(cols, num, den) lands on num, and num is the box
-		// extent on the constraining axis by minimapScale's own contract), so its
-		// own margin term is 0 and this centring is now a no-op on that axis
-		// rather than the fixed dead margin the owner reported — the OTHER axis,
-		// still smaller than 128 by the map's own aspect, keeps exactly the margin
-		// its own proportion earns, not stretched to fill.
+		// The tighter axis reaches the full 128 and has no margin; the other
+		// keeps the margin its own proportion earns (owner).
 		seam := 0
 		if v.dialogFrame.MinimapSeam != nil {
 			seam = v.dialogFrame.MinimapSeam.Bounds().Dx()
 		}
-		at := box.Min.Add(image.Pt(16+(128-cw)/2-seam/2, 18+(128-ch)/2))
-		if v.minimapOriginalActive() {
-			// The first game's picture origin: (72-width/2, 82-height/2) from
-			// the widget's own origin, with arithmetic shifts (MISSION-083).
-			at = box.Min.Add(image.Pt(72-cw>>1, 82-ch>>1))
-		}
+		at := box.Min.Add(v.minimapRulesFor().origin(contentSize, seam))
 		return minimapGeom{Box: box, Content: image.Rectangle{Min: at, Max: at.Add(contentSize)}, Cols: cols, Rows: rows, Origin: win.Min, Num: num, Den: den, extent: extent}, true
 	}
 

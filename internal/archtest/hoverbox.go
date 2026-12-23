@@ -131,7 +131,7 @@ func HoverBoxHomesHold(root string) (bool, error) {
 		}
 	}
 	return found["hoverStyle"] && found["hoverBoxInk"] && found["hoverShape"] &&
-		found["hoverStyleFor"] && found["composeHoverBox"] && found["placeHover"] && found["drawHover"], nil
+		found["hoverGameStyle"] && found["composeHoverBox"] && found["placeHover"] && found["drawHover"], nil
 }
 
 func hoverBoxInSource(name string, src []byte) []string {

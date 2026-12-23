@@ -57,9 +57,8 @@ func (v *Viewer) SetCharacterPaneArt(figure, stats TownPane, corners *CharacterP
 }
 
 func (v *Viewer) SetCharacterPaneFillerArt(art TownPane) {
-	ensureLayerImage(&v.fillerImg, image.Point{})
 	if art.Body == nil {
-		v.paneFillerArt = nil
+		v.fillerHUD.pic = nil
 		return
 	}
 	bodySize := art.Body.Bounds().Size()
@@ -71,7 +70,7 @@ func (v *Viewer) SetCharacterPaneFillerArt(art TownPane) {
 	drawTownPane(pic, art,
 		image.Rect(seamW, 0, seamW+bodySize.X, bodySize.Y),
 		image.Rect(0, 0, seamW, bodySize.Y))
-	v.paneFillerArt = pic
+	v.fillerHUD.pic, v.fillerHUD.fresh = pic, true
 }
 
 // characterPaneRect is where the mission's pane stands in WINDOW PIXELS, and
@@ -293,6 +292,13 @@ func (v *Viewer) missionCardPresent() (*image.RGBA, image.Point, bool) {
 	return v.missionCardPresentWith(false)
 }
 
+// missionCardDrawn is the card as the frame draws it: its art alone while the
+// structure readout stands on it.
+func (v *Viewer) missionCardDrawn() (*image.RGBA, image.Point, bool) {
+	_, _, readout := v.structureReadoutShown()
+	return v.missionCardPresentWith(readout)
+}
+
 // missionCardPresentWith is missionCardPresent, optionally with the card's rows
 // left off: the box's background art alone, which the structure readout is
 // drawn on.
@@ -328,9 +334,11 @@ func (v *Viewer) missionCardPresentWith(blank bool) (*image.RGBA, image.Point, b
 	return card, image.Pt(rect.Min.X-characterPaneSeamW, rect.Min.Y), true
 }
 
-// columnFillerPresent is the filler, or false when the card covers it.
-func (v *Viewer) columnFillerPresent() (image.Image, image.Point, bool) {
-	if v.paneFillerArt == nil {
+// columnFillerPresent is the filler (MENU-COMBAT-017), or false when the card
+// covers it.
+func (v *Viewer) columnFillerPresent() (*image.RGBA, image.Point, bool) {
+	pic := v.fillerHUD.pic
+	if pic == nil {
 		return nil, image.Point{}, false
 	}
 	area := image.Pt(v.frameW, v.frameH)
@@ -342,6 +350,6 @@ func (v *Viewer) columnFillerPresent() (image.Image, image.Point, bool) {
 		return nil, image.Point{}, false
 	}
 	at := box.Min
-	at.X -= v.paneFillerArt.Bounds().Dx() - box.Dx()
-	return v.paneFillerArt, at, true
+	at.X -= pic.Bounds().Dx() - box.Dx()
+	return pic, at, true
 }

@@ -242,7 +242,7 @@ func (a *App) stepMedia(in appInput, now time.Time) {
 		switch {
 		case a.media.at.IsZero() && a.media.steps > 0:
 			a.media.at = now
-		case a.media.at.IsZero() || (cadence{period: creditsStepGap, gate: gateAtLeast}).due(a.media.at, now):
+		case a.media.at.IsZero() || cadence(creditsStepGap).due(a.media.at, now):
 			n := 1
 			if a.media.at.IsZero() || !a.assets.Bindings().CreditsCatchUp {
 				a.media.at = now

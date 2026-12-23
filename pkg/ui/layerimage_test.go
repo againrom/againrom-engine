@@ -3,6 +3,7 @@ package ui
 import (
 	"image"
 	"image/color"
+	"slices"
 	"testing"
 	"time"
 
@@ -68,7 +69,7 @@ func TestLayerImagesDisposeOnResize(t *testing.T) {
 			for _, msg := range []string{"A", "Longer message line", "Third even longer message line"} {
 				v.ClearMessages()
 				v.PostMessage(msg, MessageInk(0), time.Minute)
-				v.layerMessage(screen, &windowPass{})
+				drawMissionLayer(v, screen, "message")
 			}
 			if allocs() < 3 || live() != 1 {
 				t.Fatalf("message: allocs=%d disposes=%d live=%d, want allocs>=3 live=1", allocs(), disposes(), live())
@@ -142,7 +143,7 @@ func TestLayerImagesDisposeOnResize(t *testing.T) {
 				image.Rect(10, 10, 210, 130),
 			} {
 				v.SetMissionTipDress(MissionTipDress{Rect: r, Art: art, Font: panelFont()})
-				v.layerMissionTip(screen, &windowPass{})
+				drawMissionLayer(v, screen, "mission tip")
 			}
 			if allocs() < 3 || live() != 1 {
 				t.Fatalf("missionTip: allocs=%d disposes=%d live=%d, want allocs>=3 live=1", allocs(), disposes(), live())
@@ -157,9 +158,9 @@ func TestLayerImagesDisposeOnResize(t *testing.T) {
 					Body: solidPic(160, h, color.RGBA{B: 0x80, A: 0xff}),
 					Seam: solidPic(characterPaneSeamW, h, color.RGBA{R: 0x80, A: 0xff}),
 				})
-				v.layerColumnFiller(screen, &windowPass{})
+				drawMissionLayer(v, screen, "column filler")
 			}
-			if disposes() != 2 || v.fillerImg == nil {
+			if disposes() != 2 || v.fillerHUD.img == nil {
 				t.Fatalf("columnFiller: allocs=%d disposes=%d live=%d, want disposes=2 and a current image", allocs(), disposes(), live())
 			}
 		})
@@ -185,14 +186,14 @@ func TestLayerImagesDisposeOnResize(t *testing.T) {
 			{"panel", func(t *testing.T) {
 				v := columnViewer(t)
 				v.panelHUD.img = newLayerImage(1, 1)
-				v.layerPanel(screen, &windowPass{})
+				drawMissionLayer(v, screen, "panel")
 			}},
 			{"spellbook", func(t *testing.T) {
 				v := columnViewer(t)
 				v.SetSpellBookShown(true)
 				v.SetSpellbook(1, []SpellEntry{{ID: 1, Name: "Fire"}})
 				v.spellbookImg = newLayerImage(1, 1)
-				v.layerSpellbook(screen, &windowPass{})
+				drawMissionLayer(v, screen, "spellbook")
 			}},
 			{"readout", func(t *testing.T) {
 				v := columnViewer(t)
@@ -209,51 +210,47 @@ func TestLayerImagesDisposeOnResize(t *testing.T) {
 			{"minimap", func(t *testing.T) {
 				v := columnViewer(t)
 				v.minimapImg = newLayerImage(1, 1)
-				v.layerMinimap(screen, &windowPass{})
+				drawMissionLayer(v, screen, "minimap")
 			}},
 			{"missionCard", func(t *testing.T) {
 				v := columnViewer(t)
 				v.cardHUD.img = newLayerImage(1, 1)
-				v.layerMissionCard(screen, &windowPass{})
+				drawMissionLayer(v, screen, "mission card")
 			}},
 			{"structureReadout", func(t *testing.T) {
 				v := columnViewer(t)
 				v.structHUD.img = newLayerImage(1, 1)
 				v.structHUD.fresh = true
-				f := &windowPass{
-					readoutShown: true,
-					readoutPic:   solidPic(80, 40, color.RGBA{R: 0x40, A: 0xff}),
-				}
-				v.layerStructureReadout(screen, f)
+				v.drawHUDLayer(screen, v.structHUD.layer("structureReadout"), solidPic(80, 40, color.RGBA{R: 0x40, A: 0xff}), image.Point{})
 			}},
 			{"worn", func(t *testing.T) {
 				v := columnViewer(t)
 				layoutViewport(v, MenuWindowW, wornBoxFixtureH)
 				v.wornHUD.img = newLayerImage(1, 1)
-				v.layerWorn(ebiten.NewImage(v.frameW, v.frameH), &windowPass{})
+				drawMissionLayer(v, ebiten.NewImage(v.frameW, v.frameH), "worn")
 			}},
 			{"packBar", func(t *testing.T) {
 				v := columnViewer(t)
 				v.SetPackShown(true)
 				v.packImg = newLayerImage(1, 1)
-				v.layerPackBar(screen, &windowPass{})
+				drawMissionLayer(v, screen, "pack bar")
 			}},
 			{"commandPanel", func(t *testing.T) {
 				v := columnViewer(t)
 				v.commandPanelImg = newLayerImage(1, 1)
-				v.layerCommandPanel(screen, &windowPass{})
+				drawMissionLayer(v, screen, "command panel")
 			}},
 			{"gold", func(t *testing.T) {
 				v := columnViewer(t)
 				v.gold.open, v.gold.text = true, "10"
 				v.goldImg = newLayerImage(1, 1)
-				v.layerGold(screen, &windowPass{})
+				drawMissionLayer(v, screen, "gold")
 			}},
 			{"message", func(t *testing.T) {
 				v := columnViewer(t)
 				v.PostMessage("hello", MessageInk(0), time.Minute)
 				v.messageHUD.img = newLayerImage(1, 1)
-				v.layerMessage(screen, &windowPass{})
+				drawMissionLayer(v, screen, "message")
 			}},
 			{"tooltip", func(t *testing.T) {
 				v := columnViewer(t)
@@ -270,7 +267,7 @@ func TestLayerImagesDisposeOnResize(t *testing.T) {
 				v.tooltip = &tooltipController{delay: 0}
 				v.tooltip.observe(time.Now(), pt, target.key(), false)
 				v.itemPopupImg = newLayerImage(1, 1)
-				v.layerTooltip(screen, &windowPass{})
+				drawMissionLayer(v, screen, "tooltip")
 			}},
 		}
 		for _, tc := range cases {
@@ -286,4 +283,10 @@ func TestLayerImagesDisposeOnResize(t *testing.T) {
 			})
 		}
 	})
+}
+
+// drawMissionLayer runs the window step of missionLayers called name.
+func drawMissionLayer(v *Viewer, screen *ebiten.Image, name string) {
+	i := slices.IndexFunc(missionLayers, func(l missionLayer) bool { return l.name == name })
+	missionLayers[i].window(v, screen, &windowPass{})
 }

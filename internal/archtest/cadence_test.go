@@ -27,7 +27,7 @@ func TestCheckCadenceNamesEachShape(t *testing.T) {
 		{"a tick modulo", "pkg/ui/a.go",
 			"package ui\nfunc (v *x) frameOf() int { return v.tick % blinkPeriod }\n", "a count modulo a period"},
 		{"the cadence file itself", "pkg/ui/cadence.go",
-			"package ui\nfunc (c cadence) due(last, now time.Time) bool { return now.Sub(last) > c.period }\n", ""},
+			"package ui\nfunc (c cadence) due(last, now time.Time) bool { return now.Sub(last) >= time.Duration(c) }\n", ""},
 		{"a test file", "pkg/ui/a_test.go",
 			"package ui\nfunc f(now time.Time) bool { return now.After(next) }\n", ""},
 		{"outside pkg/ui", "pkg/town/a.go",
@@ -35,7 +35,7 @@ func TestCheckCadenceNamesEachShape(t *testing.T) {
 		{"a point difference", "pkg/ui/a.go",
 			"package ui\nfunc f(p, q image.Point) image.Point { return p.Sub(q) }\n", ""},
 		{"a due call", "pkg/ui/a.go",
-			"package ui\nfunc f(now time.Time) bool { return cadence{period: gap}.due(last, now) }\n", ""},
+			"package ui\nfunc f(now time.Time) bool { return cadence(gap).due(last, now) }\n", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -411,7 +411,7 @@ func TestOriginalMinimapWhiteOutlineFollowsScroll(t *testing.T) {
 	// outside and draw nothing, rather than moving onto the picture's border;
 	// the right and bottom edges remain.
 	img := image.NewRGBA(image.Rect(0, 0, 16, 16))
-	strokeMinimapView(img, image.Rect(-3, -3, 5, 5), 2, 1, white)
+	strokeMinimapView(img, minimapViewSpan(image.Rect(-3, -3, 5, 5), 2, 1, img.Rect.Max), white)
 	for _, tc := range []struct {
 		p    image.Point
 		want bool

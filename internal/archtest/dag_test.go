@@ -337,7 +337,7 @@ func TestLoadSkipsNestedModule(t *testing.T) {
 // here, where it has to be argued for, rather than pass unnoticed.
 //
 // PKG/AUDIO IS THE ONE ARGUED WIDENING (0126 plan T2): sound.go's SetAudio
-// takes an audio.Player and sounddev.go builds the one this tree ships, so
+// takes an audio.Player and deliverydev.go builds the one this tree ships, so
 // pkg/ui gains the audio leaf beside the render tier it already had.
 func TestUITierAllowanceIsPinned(t *testing.T) {
 	// Transcribed from docs/engine/ARCHITECTURE.md's tier table, not read back out of

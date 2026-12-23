@@ -79,7 +79,7 @@ func (m *MusicController) beginFade() {
 
 func (m *MusicController) stepFade(now time.Time) {
 	f := m.fade
-	if f == nil || !m.active || !gateAtLeast.reached(f.due, now) {
+	if f == nil || !m.active || !reached(f.due, now) {
 		return
 	}
 	f.due = f.due.Add(f.interval)

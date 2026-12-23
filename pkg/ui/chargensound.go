@@ -21,13 +21,9 @@ type SFXVoices struct {
 	scope   *AudioScope
 }
 
-// Restart stops a playing instance of member and requests the member again
+// RestartFor stops a playing instance of member and requests the member again
 // from its first sample: the stop, rewind and request of VIDEO-SFX-058 and
 // VIDEO-SFX-059.
-func (s *SFXVoices) Restart(p audio.Player, b NamedSoundBank, member string) {
-	s.RestartFor("character-generator", p, b, member)
-}
-
 func (s *SFXVoices) RestartFor(source string, p audio.Player, b NamedSoundBank, member string) {
 	if i := s.index(member); i >= 0 && s.voices[i] != nil {
 		audio.StopReset(s.voices[i])
@@ -35,16 +31,26 @@ func (s *SFXVoices) RestartFor(source string, p audio.Player, b NamedSoundBank, 
 	s.start(source, p, b, member)
 }
 
-// Request requests member unless its instance is playing.
-func (s *SFXVoices) Request(p audio.Player, b NamedSoundBank, member string) {
-	s.RequestFor("character-generator", p, b, member)
+// RequestFor requests member unless its instance is playing.
+func (s *SFXVoices) RequestFor(source string, p audio.Player, b NamedSoundBank, member string) {
+	if !s.playing(member) {
+		s.start(source, p, b, member)
+	}
 }
 
-func (s *SFXVoices) RequestFor(source string, p audio.Player, b NamedSoundBank, member string) {
-	if i := s.index(member); i >= 0 && s.voices[i] != nil && s.voices[i].Playing() {
+func (s *SFXVoices) playing(member string) bool {
+	i := s.index(member)
+	return i >= 0 && s.voices[i] != nil && s.voices[i].Playing()
+}
+
+// keep holds v, nil for none, as member's instance.
+func (s *SFXVoices) keep(member string, v audio.Voice) {
+	if i := s.index(member); i >= 0 {
+		s.voices[i] = v
 		return
 	}
-	s.start(source, p, b, member)
+	s.members = append(s.members, member)
+	s.voices = append(s.voices, v)
 }
 
 // Stop stops every instance the surface requested and forgets them, leaving
@@ -89,13 +95,7 @@ func (s *SFXVoices) start(source string, p audio.Player, b NamedSoundBank, membe
 	if s.scope != nil {
 		p = s.scope.Player(audio.EffectsChannel)
 	}
-	v := interfaceVoice{source: source, key: member, channel: audio.EffectsChannel, priority: surfacePriority}.dispatch(p, sample)
-	if i := s.index(member); i >= 0 {
-		s.voices[i] = v
-		return
-	}
-	s.members = append(s.members, member)
-	s.voices = append(s.voices, v)
+	s.keep(member, interfaceVoice{source: source, key: member, channel: audio.EffectsChannel, priority: surfacePriority}.dispatch(p, sample))
 }
 
 // The held statistic repeat in App ticks (DIV-1493). VIDEO-SFX-059 posts the

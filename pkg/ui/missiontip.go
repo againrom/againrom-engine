@@ -5,8 +5,6 @@ import (
 
 	"againrom/pkg/render/latch"
 	"againrom/pkg/render/text"
-
-	"github.com/hajimehoshi/ebiten/v2"
 )
 
 // missionTip is the mission tip popup, child 0x10 of the campaign window
@@ -130,10 +128,6 @@ func (v *Viewer) missionTipGesture(p image.Point, pressed, released bool) bool {
 		return consumed && !v.dragActive || armed
 	}
 	return false
-}
-
-func (v *Viewer) paintMissionTip(screen *ebiten.Image) {
-	v.paintHUD(screen, v.mtip.card.layer(""), v.missionTipPresent)
 }
 
 // missionTipPresent is the popup's picture and its place on the frame.

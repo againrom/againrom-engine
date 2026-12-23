@@ -213,7 +213,7 @@ func (v *Viewer) drawSmoothMap(dst *ebiten.Image, unit camera.Camera, op ebiten.
 	v.underCamera(unit, func() {
 		v.drawMapLayers(v.smoothMap)
 		if !v.editorView {
-			v.drawMapMarks(v.smoothMap, marksMap)
+			v.paintMapMarks(windowMarks{v, v.smoothMap, nil}, marksMap)
 		}
 	})
 	v.marksComposed = !v.editorView

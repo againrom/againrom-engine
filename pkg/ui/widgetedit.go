@@ -159,8 +159,8 @@ func (c *caretBlink) tick(now time.Time) {
 		c.last = now
 		return
 	}
-	if (cadence{period: editBlink}).due(c.last, now) {
-		c.off, c.last = !c.off, now
+	if past(editBlink).step(&c.last, now) {
+		c.off = !c.off
 	}
 }
 

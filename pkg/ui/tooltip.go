@@ -81,9 +81,7 @@ func (h *tooltipController) visible(key string) bool {
 		return false
 	}
 	delay := time.Duration(h.delay) * time.Millisecond
-	shown := cadence{period: delay, gate: gateAtLeast}
-	expired := cadence{period: delay + 25*time.Second, gate: gateAtLeast}
-	return shown.due(h.since, h.now) && !expired.due(h.since, h.now)
+	return cadence(delay).due(h.since, h.now) && !cadence(delay+25*time.Second).due(h.since, h.now)
 }
 
 type tooltipTarget struct {

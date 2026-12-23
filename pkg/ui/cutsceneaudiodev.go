@@ -10,9 +10,8 @@ import (
 )
 
 // OpenCutsceneAudio opens the retained cutscene-audio device on the
-// process-wide context, exactly like OpenMusic and OpenAmbient. Failure is
-// optional and callers degrade it to silence (following sounddev.go's own
-// OpenAudio contract).
+// process-wide context, exactly like OpenMusic. Failure is optional and
+// callers degrade it to silence.
 func OpenCutsceneAudio(st audio.Settings) (CutsceneAudioDevice, error) {
 	d := &cutsceneAudioDevice{}
 	if err := d.open(st); err != nil {

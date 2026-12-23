@@ -84,7 +84,7 @@ func (e *MapEditor) modBook(b *InspectionBook, width int) (*popupCanvas, []popup
 			// Without the book's art the cell holds its icon: dimmed by the same rule.
 			held := image.NewRGBA(box.Held.Bounds())
 			copy(held.Pix, box.Held.Pix)
-			dimSlot(held, held.Bounds())
+			tintSlot(held, held.Bounds(), shadeTint(2))
 			box.Held = held
 		}
 		if i < len(b.Tips) {

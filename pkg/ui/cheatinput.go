@@ -27,9 +27,6 @@ const (
 	chatRowLimit = 3
 )
 
-// chatCaret is the blink of the chat line's caret.
-var chatCaret = cadence{period: 500 * time.Millisecond}
-
 // chatSeparators end a word of the chat line for Ctrl+Backspace and Tab.
 const chatSeparators = " ,.:;"
 
@@ -46,11 +43,10 @@ type cheatInputState struct {
 	line     string
 	// history is the session's sent lines, oldest first; pos indexes the
 	// recalled line (len(history) means the draft); draft is the typed line.
-	history  []string
-	pos      int
-	draft    string
-	caretOff bool
-	caretAt  time.Time
+	history []string
+	pos     int
+	draft   string
+	caret   caretBlink
 }
 
 var altLetterKeys = [...]ebiten.Key{
@@ -162,11 +158,9 @@ func (a *App) stepCheatChat(in appInput, now time.Time) appInput {
 		}
 		c.open, c.line, c.viewer = true, "", v
 		c.pos, c.draft = len(c.history), ""
-		c.caretOff, c.caretAt = false, now
+		c.caret.reset(now)
 	} else if !in.Unfocused {
-		if chatCaret.due(c.caretAt, now) {
-			c.caretOff, c.caretAt = !c.caretOff, now
-		}
+		c.caret.tick(now)
 		switch {
 		case in.Escape:
 			c.open, c.line = false, ""
@@ -263,7 +257,7 @@ func (a *App) cheatChatPicture() (*image.RGBA, image.Point) {
 	}
 	pic := image.NewRGBA(image.Rect(0, 0, width, len(rows)*height+messageShadow+8))
 	at := image.Pt(4, 4)
-	field := editField{Rect: pic.Bounds(), Focus: true, Phase: !a.cheatInput.caretOff, Look: &editLook{Plain: true, Fill: true, Ground: color.RGBA{R: 8, G: 8, B: 8, A: 230}, Tail: "_", At: &at}}
+	field := editField{Rect: pic.Bounds(), Focus: true, Phase: a.cheatInput.caret.on(), Look: &editLook{Plain: true, Fill: true, Ground: color.RGBA{R: 8, G: 8, B: 8, A: 230}, Tail: "_", At: &at}}
 	drawEditField(pic, field, func(at image.Point) {
 		for i, row := range rows {
 			caption, x := row, at.X

@@ -202,19 +202,24 @@ func TestTheDimIsComposedAfterEverythingButThePopup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse missionframe.go: %v", err)
 	}
+	// A step is its row of the table with the viewer.go methods the row names.
 	var steps []ast.Stmt
 	ast.Inspect(plan, func(n ast.Node) bool {
-		kv, ok := n.(*ast.KeyValueExpr)
-		if !ok {
+		vs, ok := n.(*ast.ValueSpec)
+		if !ok || vs.Names[0].Name != "missionLayers" {
 			return true
 		}
-		if id, isID := kv.Key.(*ast.Ident); !isID || id.Name != "window" {
-			return true
+		for _, row := range vs.Values[0].(*ast.CompositeLit).Elts {
+			step := &ast.BlockStmt{List: []ast.Stmt{&ast.ExprStmt{X: row}}}
+			ast.Inspect(row, func(n ast.Node) bool {
+				if sel, ok := n.(*ast.SelectorExpr); ok && methods[sel.Sel.Name] != nil {
+					step.List = append(step.List, methods[sel.Sel.Name])
+				}
+				return true
+			})
+			steps = append(steps, step)
 		}
-		if sel, ok := kv.Value.(*ast.SelectorExpr); ok && methods[sel.Sel.Name] != nil {
-			steps = append(steps, methods[sel.Sel.Name])
-		}
-		return true
+		return false
 	})
 	if len(steps) != len(missionLayers) {
 		t.Fatalf("found %d of the %d window steps of missionLayers in viewer.go", len(steps), len(missionLayers))
@@ -268,7 +273,7 @@ func TestTheDimIsComposedAfterEverythingButThePopup(t *testing.T) {
 	if i := at("tooltipPresent"); i <= over {
 		t.Errorf("the hover help at statement %d stands under the backdrop at %d", i, over)
 	}
-	for _, under := range []string{"drawMapMarks", "displayedPathSegments", "panelPresent", "readoutPresent", "columnFillerPresent", "missionCardPresentWith", "wornPresent", "packBarPresent",
+	for _, under := range []string{"paintMapMarks", "displayedPathSegments", "panelPresent", "readoutPresent", "columnFillerPresent", "missionCardDrawn", "wornPresent", "packBarPresent",
 		"commandPanelPresent", "goldModalPresent", "messagePresent"} {
 		if i := at(under); i >= over {
 			t.Errorf("the whole-frame backdrop at statement %d stands before %q at %d", over, under, i)

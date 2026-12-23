@@ -708,7 +708,8 @@ type Viewer struct {
 	// too (MISSION-169). Any new choice of the player drops them.
 	loadedStructures []uint32
 
-	fillerImg *ebiten.Image
+	// The filler's picture, composed when its art is set.
+	fillerHUD hudPicture[struct{}]
 
 	// The debug readout. Every field below mirrors one of the panel's above and
 	// carries its reason; only the two at the end are this box's own.
@@ -937,7 +938,6 @@ type Viewer struct {
 	paneFigureArt   TownPane
 	paneStatsArt    TownPane
 	paneCornerArt   *CharacterPaneCornerArt
-	paneFillerArt   image.Image
 	paneMenuRequest bool
 	paneCornerGrab  bool
 
@@ -1445,10 +1445,11 @@ type Viewer struct {
 	cheatVisible   bool
 	cheatFogSource []byte
 
-	// The terrain colors stay cached for this grid and tileset; the uploaded
-	// texture is rebuilt only when its dimensions change.
-	minimapColours []color.RGBA
-	minimapImg     *ebiten.Image
+	// The terrain colors stay cached for this grid, tileset and source; the
+	// uploaded texture is rebuilt only when its dimensions change.
+	minimapColours      []color.RGBA
+	minimapColourSource minimapColourSource
+	minimapImg          *ebiten.Image
 	// minimapOriginal is the first game's minimap paint data and repaint
 	// state (minimaporiginal.go).
 	minimapOriginal minimapOriginalState
@@ -1484,7 +1485,7 @@ type Viewer struct {
 	healthBarsHidden bool
 
 	// A landed blow's SOUND (0126 spec; sound.go holds the rule and the
-	// throttle, sounddev.go the one device this tree ships).
+	// throttle, deliverydev.go the one device this tree ships).
 	//
 	// soundPlayer and soundBank are what SetAudio hands over, and NEITHER
 	// CARRIES A Settings VALUE — that is the one place this story's plan
@@ -1512,8 +1513,7 @@ type Viewer struct {
 	audioScope              *AudioScope
 	soundBank               SoundBank
 	voices                  map[uint32]voiceMemory
-	idleVoices              map[UISoundSlot]audio.Voice
-	namedVoices             SFXVoices
+	idleVoices, namedVoices SFXVoices
 	entrySounds             []MapEntity
 	soundMessages           []soundMessage
 	commandAcknowledgment   func(VoiceGesture, []uint32, time.Time)
@@ -3353,68 +3353,74 @@ func (v *Viewer) layerTextOverlay(screen *ebiten.Image, f *windowPass) {
 	}
 }
 
-// drawMapMarks draws what lies on the map under the camera: the pause wash,
-// the grid, the overlay passes with the status bars, and the shot markers.
-// part selects the marks by their coordinate space.
-func (v *Viewer) drawMapMarks(screen *ebiten.Image, part marksPart) {
-	if v.playerPaused && part != marksFrame {
-		r := image.Rect(0, 0, v.cam.ViewW, v.cam.ViewH)
-		wash := color.RGBA{A: 32}
-		vector.DrawFilledRect(screen, 0, 0, float32(r.Dx()), float32(r.Dy()), wash, false)
-		if part == marksAll {
-			v.canvasLog.overSolid(r, wash)
-		}
-	}
+// markCanvas is what the frame's marks are painted on: the window's canvas or
+// the CPU frame's. Coordinates pass through unrounded.
+type markCanvas interface {
+	fill(r screenRect, c color.RGBA)
+	// halfFill is the status bar's half blend with the pixel under it.
+	halfFill(r screenRect, c color.RGBA)
+	// ground fills whole pixels and, on the window's canvas, joins its log.
+	ground(r image.Rectangle, c color.RGBA)
+	stroke(x0, y0, x1, y1, width float64, c color.RGBA)
+}
 
+// windowMarks is the window's markCanvas; log is nil off the frame canvas.
+type windowMarks struct {
+	v   *Viewer
+	dst *ebiten.Image
+	log *pixelLog
+}
+
+func (w windowMarks) fill(r screenRect, c color.RGBA) {
+	vector.DrawFilledRect(w.dst, float32(r.X), float32(r.Y), float32(r.W), float32(r.H), c, false)
+}
+
+func (w windowMarks) halfFill(r screenRect, c color.RGBA) { w.v.drawStatusBarHalfRect(w.dst, r, c) }
+
+func (w windowMarks) ground(r image.Rectangle, c color.RGBA) {
+	w.fill(screenRect{X: float64(r.Min.X), Y: float64(r.Min.Y), W: float64(r.Dx()), H: float64(r.Dy())}, c)
+	if w.log != nil {
+		w.log.overSolid(r, c)
+	}
+}
+
+func (w windowMarks) stroke(x0, y0, x1, y1, width float64, c color.RGBA) {
+	vector.StrokeLine(w.dst, float32(x0), float32(y0), float32(x1), float32(y1), float32(width), c, false)
+}
+
+// paintMapMarks paints what lies on the map under the camera: the pause wash,
+// the grid, the overlay passes with the status bars in overlayPasses' order,
+// and the shot markers. part selects the marks by their coordinate space.
+func (v *Viewer) paintMapMarks(dst markCanvas, part marksPart) {
 	if part != marksFrame {
+		if v.playerPaused {
+			dst.ground(image.Rect(0, 0, v.cam.ViewW, v.cam.ViewH), color.RGBA{A: 32})
+		}
 		for _, s := range v.gridScreenSegments() {
-			vector.StrokeLine(screen, float32(s.X0), float32(s.Y0), float32(s.X1), float32(s.Y1),
-				float32(gridLineWidth)*float32(v.cam.Zoom), terrain.CellGridColor, false)
+			dst.stroke(s.X0, s.Y0, s.X1, s.Y1, gridLineWidth*v.cam.Zoom, terrain.CellGridColor)
 		}
 	}
-
-	// The pass slice: the entity layer's square half, then the diagnostics —
-	// placed objects (0008), placed units (0009), the static-object cells
-	// (0017). overlayPasses returns them already in draw order and omits any
-	// pass with nothing to draw, so this costs nothing and draws nothing by
-	// default. Iterating that slice rather than writing one loop per pass is
-	// deliberate: it makes the squares -> objects -> units -> statics order a
-	// value a test can read.
-	//
-	// EVERY PASS IS RECTANGLES NOW. The entity layer's SPRITE half was the one
-	// pass here that carried textures, and it has moved into the content band
-	// drawArt paints above — where a unit takes its place in the same
-	// back-to-front order the structure and object planes already share,
-	// instead of standing in front of every building on the map. THE LATTICE
-	// MOVED OUT OF THIS SLICE (item-2 hotfix) for the same reason: it is
-	// strokes, not filled rectangles, and is drawn immediately above instead.
-	//
-	// The coordinates are passed through as computed — the only rounding is the
-	// float32 the drawer takes, never a pixel snap of our own.
 	for _, pass := range v.overlayPasses() {
 		if !part.holds(pass) {
 			continue
 		}
+		paint := dst.fill
+		if pass.HalfAdd {
+			paint = dst.halfFill
+		}
 		for _, rect := range pass.Rects {
-			if pass.HalfAdd {
-				v.drawStatusBarHalfRect(screen, rect, pass.Color)
-				continue
-			}
-			vector.DrawFilledRect(screen, float32(rect.X), float32(rect.Y), float32(rect.W), float32(rect.H),
-				pass.Color, false)
+			paint(rect, pass.Color)
 		}
 	}
-
 	if part == marksFrame {
 		return
 	}
 	for _, r := range v.shotScreenRects() {
-		vector.DrawFilledRect(screen, float32(r.X), float32(r.Y), float32(r.W), float32(r.H),
-			ShotMarkerColor, false)
+		dst.fill(r, ShotMarkerColor)
 	}
 }
 
-// marksPart selects which map marks one drawMapMarks call draws. marksAll is
+// marksPart selects which map marks one paintMapMarks call paints. marksAll is
 // every mark, on the canvas under the player's camera. marksMap is the marks
 // in map coordinates, for the zoom-1 composition. marksFrame is the marks in
 // frame pixels, which stay on the canvas when the rest is composed.
@@ -3525,26 +3531,18 @@ func (v *Viewer) layerMap(screen *ebiten.Image, f *windowPass) {
 }
 
 func (v *Viewer) layerMarks(screen *ebiten.Image, f *windowPass) {
-	marks := marksAll
 	if v.marksComposed {
-		marks = marksFrame
+		v.paintMapMarks(windowMarks{v, screen, nil}, marksFrame)
+		return
 	}
-	v.drawMapMarks(screen, marks)
+	v.paintMapMarks(windowMarks{v, screen, &v.canvasLog}, marksAll)
 }
 
-func (v *Viewer) layerPathStrokes(screen *ebiten.Image, f *windowPass) {
-	// The path overlay, last of all. It is over every glyph rather than in the
-	// pass slice because it is the one instrument drawn as STROKES and not as
-	// filled quads, and an overlayPass carries rectangles: folding a polyline
-	// into that type would widen every pass with a field only one of them could
-	// ever hold. It draws nothing at all when nothing is selected and when no
-	// selected unit is under orders, which is what keeps a viewer that was
-	// never handed a route byte-identical here; when units ARE selected and
-	// under orders it draws every one of their lines, however many that is
-	// (FR-8a).
+// paintPathStrokes paints the route of every selected unit under orders, over
+// every glyph of the map.
+func (v *Viewer) paintPathStrokes(dst markCanvas) {
 	for _, s := range v.displayedPathSegments() {
-		vector.StrokeLine(screen, float32(s.X0), float32(s.Y0), float32(s.X1), float32(s.Y1),
-			PathWidth, PathColor, false)
+		dst.stroke(s.X0, s.Y0, s.X1, s.Y1, PathWidth, PathColor)
 	}
 }
 
@@ -3587,62 +3585,15 @@ func (v *Viewer) layerNumerals(screen *ebiten.Image, f *windowPass) {
 	endTextCapture(numeralCapture, image.Point{})
 }
 
-func (v *Viewer) layerBackings(screen *ebiten.Image, f *windowPass) {
-	// The mission surface ends at the top of its open bottom panels. World
-	// layers are deliberately composed first, then this opaque HUD backing
-	// removes every overhang below the live viewport before any panel or popup
-	// is painted. The map is therefore neither visible nor interactive under a
-	// book or inventory bar.
+// paintBackings covers what the world layers left below the live viewport and
+// beside it: the mission surface ends at the top of its open bottom panels.
+func (v *Viewer) paintBackings(dst markCanvas) {
 	if v.cam.ViewH < v.frameH {
-		vector.DrawFilledRect(screen, 0, float32(v.cam.ViewH), float32(v.cam.ViewW),
-			float32(v.frameH-v.cam.ViewH), invFill, false)
-		v.canvasLog.overSolid(image.Rect(0, v.cam.ViewH, v.cam.ViewW, v.frameH), invFill)
+		dst.ground(image.Rect(0, v.cam.ViewH, v.cam.ViewW, v.frameH), invFill)
 	}
 	if v.cam.ViewW < v.frameW {
-		vector.DrawFilledRect(screen, float32(v.cam.ViewW), 0, float32(v.frameW-v.cam.ViewW),
-			float32(v.frameH), missionColumnBackdrop, false)
-		v.canvasLog.overSolid(image.Rect(v.cam.ViewW, 0, v.frameW, v.frameH), missionColumnBackdrop)
+		dst.ground(image.Rect(v.cam.ViewW, 0, v.frameW, v.frameH), missionColumnBackdrop)
 	}
-}
-
-func (v *Viewer) layerPanel(screen *ebiten.Image, f *windowPass) {
-	// The unit information panel, in the right column. It is outside the pass
-	// slice for the reason the path overlay is: a pass carries filled
-	// rectangles and sprite placements in WORLD coordinates through the camera,
-	// and this is one image in WINDOW coordinates, so folding it in would widen
-	// every pass with a field only one of them could hold.
-	//
-	// panelPresent decides everything and this decides nothing — which is what
-	// leaves the panel's whole frame logic reachable without a window. It
-	// answers false for a viewer with no font and for one with no subject, and
-	// then not a single engine call is made here, so a viewer that was never
-	// given either draws exactly the frame it drew before this story.
-	//
-	// The upload happens only for a picture that has not had one, and reuses
-	// the image already there whenever the box has not changed size.
-	//
-	// Each text-bearing HUD picture captures in its own local coordinates,
-	// then shifts its glyphs by the same origin as its blit.
-	v.paintHUD(screen, v.panelHUD.layer("panel"), v.panelPresent)
-}
-
-func (v *Viewer) layerSpellbook(screen *ebiten.Image, f *windowPass) {
-	// THE SPELLBOOK BAR, above an open pack bar or at the bottom when alone
-	// (plan T6, placed where it now is by the owner's 0140 ruling — hud.go).
-	// It is outside the pass slice for the panel's own reason immediately
-	// above: one image in window coordinates, not a rectangle in world ones.
-	//
-	// spellbookPresent decides everything and this decides nothing — the
-	// panel's own shape. It answers false for a viewer with no font and for
-	// one holding no book, and then not a single engine call is made here,
-	// so a viewer that never had a spell pushed to it, or whose selected
-	// unit knows none, draws exactly the frame it drew before this story.
-	//
-	// IT RE-UPLOADS ITS TEXTURE EVERY FRAME IT DRAWS, the minimap's own
-	// choice and not the panel's fresh-flagged cache (spellbookImg's own
-	// field comment, viewer.go): a grid of small cells costs less to
-	// recompose than a rebuild key would save.
-	v.paintHUD(screen, hudLayer{img: &v.spellbookImg}, v.spellbookPresent)
 }
 
 func (v *Viewer) layerReadout(screen *ebiten.Image, f *windowPass) {
@@ -3666,44 +3617,6 @@ func (v *Viewer) layerFrameRate(screen *ebiten.Image, f *windowPass) {
 	if ok {
 		v.drawHUDLayer(screen, v.fpsHUD.layer(""), pic, at)
 	}
-}
-
-func (v *Viewer) layerMinimap(screen *ebiten.Image, f *windowPass) {
-	// THE MINIMAP, beside the readout and in the OTHER free corner
-	// (minimap.go). Top left is the readout's own and bottom left is the unit
-	// panel's (readout.go's own "THE CORNER IS THE OTHER ONE"); top right is
-	// simply free, so this project's third authored box docks there.
-	//
-	// minimapPresent decides everything and this decides nothing — the same
-	// shape the panel and the readout share immediately above. It answers
-	// false only when the map has no drawable geometry.
-	//
-	// IT RE-UPLOADS ITS TEXTURE EVERY FRAME IT DRAWS, mirroring the
-	// damage-numeral images a few hundred lines up rather than the panel's
-	// and the readout's own fresh-flag: minimapPresent's own doc explains
-	// why a rebuild key would cost what it saves.
-	//
-	// IT STANDS BEFORE THE POPUP DIM below, beside the panel and the readout
-	// and under their own reasoning (below): it is a HUD instrument a running
-	// popup already darkens along with everything else, not an exception carved
-	// out for it.
-	if pic, at, ok := v.minimapPresent(); ok {
-		v.drawHUDLayer(screen, hudLayer{img: &v.minimapImg, column: "minimap"}, pic, at)
-	}
-}
-
-func (v *Viewer) layerMissionTip(screen *ebiten.Image, f *windowPass) {
-	v.paintMissionTip(screen)
-}
-
-func (v *Viewer) layerQuestCard(screen *ebiten.Image, f *windowPass) {
-	v.paintHUD(screen, v.questCard.layer(""), v.questCardPresent)
-}
-
-// layerChatEntry paints the session's chat entry, a child of the map view
-// appended after the tip and the bands (MENU-241, R2-ENGINE-4178).
-func (v *Viewer) layerChatEntry(screen *ebiten.Image, f *windowPass) {
-	v.paintHUD(screen, hudLayer{img: &v.chatImg}, v.chatEntryPresent)
 }
 
 // chatEntryPresent is the host's chat entry and its frame position, or false
@@ -3732,96 +3645,6 @@ func (v *Viewer) layerCursorMode(screen *ebiten.Image, f *windowPass) {
 			mode = ebiten.CursorModeHidden
 		}
 		ebiten.SetCursorMode(mode)
-	}
-}
-
-func (v *Viewer) layerColumnFiller(screen *ebiten.Image, f *windowPass) {
-	// MENU-COMBAT-017
-	if pic, at, ok := v.columnFillerPresent(); ok {
-		if v.fillerImg == nil {
-			v.fillerImg = ebiten.NewImageFromImage(pic)
-		}
-		var op ebiten.DrawImageOptions
-		op.Filter = ebiten.FilterNearest
-		op.GeoM.Translate(float64(at.X), float64(at.Y))
-		blitColumnLayer(screen, v.fillerImg, &op, "filler")
-		if rgba, isRGBA := pic.(*image.RGBA); isRGBA {
-			v.canvasLog.over(rgba, at)
-		} else {
-			v.canvasLog.unknown(pic.Bounds().Sub(pic.Bounds().Min).Add(at))
-		}
-	}
-}
-
-func (v *Viewer) layerMissionCard(screen *ebiten.Image, f *windowPass) {
-	// Widget 8 replaces the lower statistics card's rows while its readout is
-	// drawn; the card's body art stays under the readout.
-	readoutCapture := beginTextCapture(v.textSmoothingEnabled)
-	f.readoutPic, f.readoutAt, f.readoutShown = v.structureReadoutPresent()
-	endTextCapture(readoutCapture, f.readoutAt)
-	v.paintHUD(screen, v.cardHUD.layer("missionCard"), func() (*image.RGBA, image.Point, bool) {
-		return v.missionCardPresentWith(f.readoutShown)
-	})
-}
-
-func (v *Viewer) layerStructureReadout(screen *ebiten.Image, f *windowPass) {
-	if f.readoutShown {
-		pic, at := f.readoutPic, f.readoutAt
-		v.drawHUDLayer(screen, v.structHUD.layer("structureReadout"), pic, at)
-	}
-}
-
-func (v *Viewer) layerWorn(screen *ebiten.Image, f *windowPass) {
-	// THE WORN BLIT GOES THROUGH blitColumnLayer TOO, since round 2 (W-2): it
-	// used to call screen.DrawImage directly, which is not the hooked seam
-	// missioncolumn_test.go's recordColumnLayers intercepts, so a test
-	// asserting the worn layer does not draw passed even after it started
-	// drawing at 1024x768 — the recorder was blind to the very layer the
-	// assertion was about, not agreeing with it.
-	if pic, at, ok := v.wornPresent(); ok {
-		v.drawHUDLayer(screen, v.wornHUD.layer("worn"), pic, at)
-	}
-}
-
-func (v *Viewer) layerPackBar(screen *ebiten.Image, f *windowPass) {
-	// The pack bar composes its picture every frame, so the counts on its
-	// cells are captured for the overlay the frame they are drawn.
-	v.paintHUD(screen, hudLayer{img: &v.packImg}, v.packBarPresent)
-}
-
-func (v *Viewer) layerCommandPanel(screen *ebiten.Image, f *windowPass) {
-	// The command panel, second of the column's children (MENU-237). Nothing
-	// overlaps it: hudStackTops reserves its own step.
-	if pic, at, ok := v.commandPanelPresent(); ok {
-		v.drawHUDLayer(screen, hudLayer{img: &v.commandPanelImg, column: "controlPanel"}, pic, at)
-	}
-}
-
-func (v *Viewer) layerGold(screen *ebiten.Image, f *windowPass) {
-	// THE DROP GOLD EDITOR is a root box over every HUD box (MENU-240). Its
-	// text is captured for the overlay like the pack bar's counts.
-	v.paintHUD(screen, hudLayer{img: &v.goldImg}, v.goldModalPresent)
-}
-
-func (v *Viewer) layerMessage(screen *ebiten.Image, f *windowPass) {
-	// THE MESSAGE LINE, in the map view's own paint and under each of its
-	// children (MENU-241). messagePresent decides everything and this decides nothing: it answers
-	// false for a viewer with no font and one with no lines, and then no
-	// engine call is made here. The upload happens only for a picture that has
-	// not had one, and reuses the image already there while the box keeps its
-	// size.
-	v.paintHUD(screen, v.messageHUD.layer(""), v.messagePresent)
-}
-
-func (v *Viewer) layerTooltip(screen *ebiten.Image, f *windowPass) {
-	// Every hover family uses the same delayed controller and final overlay.
-	// The third of the three mission HUD boxes DIV-1385 smooths — see the
-	// panel above.
-	tooltipCapture := beginTextCapture(v.textSmoothingEnabled)
-	pic, at, ok := v.tooltipPresent()
-	endTextCapture(tooltipCapture, at)
-	if ok {
-		v.drawHUDLayer(screen, hudLayer{img: &v.itemPopupImg}, pic, at)
 	}
 }
 

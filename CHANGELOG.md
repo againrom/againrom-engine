@@ -370,6 +370,7 @@ modder or developer can notice gets no entry.
 - [BASE] A list window of the map editor is one row of data with its help, contents and buttons, and one function takes the presses of the list, panel, selection and group windows; what they show and do is unchanged.
 - [BASE] The pages of the game menu, the save and load pages, the two hero pages, the music and window of a screen, the result of a load and the menu commands of a headless scenario are each one row of data over one body.
 - [BASE] A talk with replies is walked by one body on a map and in a town, and what the two campaigns answer apart is one table of values. A dialogue on a map whose pages without replies lead round now ends, as a talk in a town does.
+- [BASE] The clocks of the screens, the two minimap pictures, the cells of a spell book, the pictures and marks of the mission frame, the interface sounds and the tooltip of a screen are each built one way; two sound devices that no program opened are gone. What the game shows and plays is meant to stay the same.
 
 ## 0.178.0
 

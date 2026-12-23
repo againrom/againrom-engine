@@ -11,7 +11,6 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"againrom/pkg/render/catmullrom"
-	"againrom/pkg/render/terrain"
 )
 
 // headlessMapLayers composes the terrain and the art band under the current
@@ -77,39 +76,22 @@ func strokeHeadlessLine(dst *image.RGBA, x0, y0, x1, y1, width float64, c color.
 	}
 }
 
-// headlessOverlayRects paints the part of the marks drawMapMarks submits: a
-// pixel is covered where its centre is inside.
-func (v *Viewer) headlessOverlayRects(dst *image.RGBA, part marksPart) {
-	if part != marksFrame {
-		if v.playerPaused {
-			fillHeadlessRect(dst, screenRect{W: float64(v.cam.ViewW), H: float64(v.cam.ViewH)}, color.RGBA{A: 32})
-		}
-		for _, s := range v.gridScreenSegments() {
-			strokeHeadlessLine(dst, s.X0, s.Y0, s.X1, s.Y1, gridLineWidth*v.cam.Zoom, terrain.CellGridColor)
-		}
-	}
-	for _, pass := range v.overlayPasses() {
-		if !part.holds(pass) {
-			continue
-		}
-		for _, rect := range pass.Rects {
-			if pass.HalfAdd {
-				blendStatusBarRect(dst, rect, pass.Color)
-				continue
-			}
-			fillHeadlessRect(dst, rect, pass.Color)
-		}
-	}
-	if part == marksFrame {
-		return
-	}
-	for _, r := range v.shotScreenRects() {
-		fillHeadlessRect(dst, r, ShotMarkerColor)
-	}
+// cpuCanvas is the CPU frame's markCanvas: a pixel is covered where its centre
+// is inside.
+type cpuCanvas struct{ dst *image.RGBA }
+
+func (c cpuCanvas) fill(r screenRect, ink color.RGBA) {
+	draw.Draw(c.dst, statusBarPixelRect(r, c.dst.Bounds()), image.NewUniform(ink), image.Point{}, draw.Over)
 }
 
-func fillHeadlessRect(dst *image.RGBA, r screenRect, c color.RGBA) {
-	draw.Draw(dst, statusBarPixelRect(r, dst.Bounds()), image.NewUniform(c), image.Point{}, draw.Over)
+func (c cpuCanvas) halfFill(r screenRect, ink color.RGBA) { blendStatusBarRect(c.dst, r, ink) }
+
+func (c cpuCanvas) ground(r image.Rectangle, ink color.RGBA) {
+	draw.Draw(c.dst, r, image.NewUniform(ink), image.Point{}, draw.Over)
+}
+
+func (c cpuCanvas) stroke(x0, y0, x1, y1, width float64, ink color.RGBA) {
+	strokeHeadlessLine(c.dst, x0, y0, x1, y1, width, ink)
 }
 
 // headlessMissionFrame composes the mission frame for a win-sized window on
@@ -160,8 +142,6 @@ type cpuPass struct {
 	remapped    bool
 	mapStage    string
 	native      bool
-	readoutPic  *image.RGBA
-	readoutAt   image.Point
 }
 
 func (f *cpuPass) over(pic image.Image, at image.Point, ok bool) {
@@ -175,7 +155,7 @@ func (v *Viewer) cpuMap(f *cpuPass) error {
 		var err error
 		v.underCamera(unit, func() {
 			if f.comp, err = v.headlessMapScene(); err == nil {
-				v.headlessOverlayRects(f.comp, marksMap)
+				v.paintMapMarks(cpuCanvas{f.comp}, marksMap)
 			}
 		})
 		if err != nil {
@@ -205,19 +185,12 @@ func (v *Viewer) cpuPlaceMap(f *cpuPass, target *image.RGBA, targetName string, 
 
 func (v *Viewer) cpuMarks(f *cpuPass) error {
 	if f.comp != nil {
-		v.headlessOverlayRects(f.canvas.SubImage(f.mapRect).(*image.RGBA), marksFrame)
+		v.paintMapMarks(cpuCanvas{f.canvas.SubImage(f.mapRect).(*image.RGBA)}, marksFrame)
 		return nil
 	}
-	v.headlessOverlayRects(f.canvas.SubImage(f.mapRect).(*image.RGBA), marksAll)
+	v.paintMapMarks(cpuCanvas{f.canvas.SubImage(f.mapRect).(*image.RGBA)}, marksAll)
 	if z := v.cam.DrawnZoom(); z != 1 {
 		f.stages = append(f.stages, fmt.Sprintf("map sprites, tiles, status bars and marks -> canvas: nearest x%.4f each", z))
-	}
-	return nil
-}
-
-func (v *Viewer) cpuPathStrokes(f *cpuPass) error {
-	for _, s := range v.displayedPathSegments() {
-		strokeHeadlessLine(f.canvas, s.X0, s.Y0, s.X1, s.Y1, PathWidth, PathColor)
 	}
 	return nil
 }
@@ -226,51 +199,6 @@ func (v *Viewer) cpuNumerals(f *cpuPass) error {
 	for _, p := range v.numeralPlacements() {
 		draw.Draw(f.canvas, p.Pic.Bounds().Add(p.At), p.Pic, p.Pic.Bounds().Min, draw.Over)
 	}
-	return nil
-}
-
-func (v *Viewer) cpuBackings(f *cpuPass) error {
-	if v.cam.ViewH < v.frameH {
-		draw.Draw(f.canvas, image.Rect(0, v.cam.ViewH, v.cam.ViewW, v.frameH), image.NewUniform(invFill), image.Point{}, draw.Src)
-	}
-	if v.cam.ViewW < v.frameW {
-		draw.Draw(f.canvas, image.Rect(v.cam.ViewW, 0, v.frameW, v.frameH), image.NewUniform(missionColumnBackdrop), image.Point{}, draw.Src)
-	}
-	return nil
-}
-
-// cpuPicture places one HUD picture that its present function answers.
-func (f *cpuPass) cpuPicture(present func() (*image.RGBA, image.Point, bool)) error {
-	pic, at, ok := present()
-	f.over(pic, at, ok && pic != nil)
-	return nil
-}
-
-func (v *Viewer) cpuPanel(f *cpuPass) error        { return f.cpuPicture(v.panelPresent) }
-func (v *Viewer) cpuSpellbook(f *cpuPass) error    { return f.cpuPicture(v.spellbookPresent) }
-func (v *Viewer) cpuMinimap(f *cpuPass) error      { return f.cpuPicture(v.minimapPresent) }
-func (v *Viewer) cpuPackBar(f *cpuPass) error      { return f.cpuPicture(v.packBarPresent) }
-func (v *Viewer) cpuCommandPanel(f *cpuPass) error { return f.cpuPicture(v.commandPanelPresent) }
-func (v *Viewer) cpuMessage(f *cpuPass) error      { return f.cpuPicture(v.messagePresent) }
-func (v *Viewer) cpuQuestCard(f *cpuPass) error    { return f.cpuPicture(v.questCardPresent) }
-func (v *Viewer) cpuChatEntry(f *cpuPass) error    { return f.cpuPicture(v.chatEntryPresent) }
-func (v *Viewer) cpuMissionTip(f *cpuPass) error   { return f.cpuPicture(v.missionTipPresent) }
-func (v *Viewer) cpuWorn(f *cpuPass) error         { return f.cpuPicture(v.wornPresent) }
-func (v *Viewer) cpuGold(f *cpuPass) error         { return f.cpuPicture(v.goldModalPresent) }
-func (v *Viewer) cpuTooltip(f *cpuPass) error      { return f.cpuPicture(v.tooltipPresent) }
-
-// cpuMissionCard asks for the structure readout first, as layerMissionCard
-// does: the card is blank under it.
-func (v *Viewer) cpuMissionCard(f *cpuPass) error {
-	pic, at, shown := v.structureReadoutPresent()
-	if shown {
-		f.readoutPic, f.readoutAt = pic, at
-	}
-	return f.cpuPicture(func() (*image.RGBA, image.Point, bool) { return v.missionCardPresentWith(shown) })
-}
-
-func (v *Viewer) cpuStructureReadout(f *cpuPass) error {
-	f.over(f.readoutPic, f.readoutAt, f.readoutPic != nil)
 	return nil
 }
 
@@ -302,13 +230,6 @@ func (v *Viewer) cpuPopupBackdrop(f *cpuPass) error {
 func (v *Viewer) cpuGameMenu(f *cpuPass) error {
 	if v.host != nil {
 		v.host.paintGameMenuOverMap(f.out, f.native)
-	}
-	return nil
-}
-
-func (v *Viewer) cpuColumnFiller(f *cpuPass) error {
-	if pic, at, ok := v.columnFillerPresent(); ok && pic != nil {
-		f.over(pic, at, true)
 	}
 	return nil
 }

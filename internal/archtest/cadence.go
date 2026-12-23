@@ -23,8 +23,8 @@ import (
 //   - a modulo of a tick, frame, clock or elapsed count by a period, cycle,
 //     interval or blink.
 
-// A presentation cadence is asked through cadence.due, cadence.dueMillis or
-// cadenceGate.reached. The allow list holds the elapsed-time measurements:
+// A presentation cadence is asked through cadence.due, cadence.step or
+// reached. The allow list holds the elapsed-time measurements:
 // ages, lifetimes, timeouts, windows and clock-step guards.
 
 // cadenceMeasurements names the functions that compare elapsed time and are

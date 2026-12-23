@@ -23,7 +23,7 @@ func (g *guidedCycle) paint(now time.Time, steps [][]int, step, hovered int, hov
 	if !g.started {
 		g.started, g.hoverAt, g.stepAt, g.length, g.lastHovered = true, now, now, 1, -1
 	}
-	if !(cadence{period: hoverWait, gate: gateAtLeast}).due(g.hoverAt, now) {
+	if !cadence(hoverWait).due(g.hoverAt, now) {
 		g.stepAt = now
 		return -1
 	}
@@ -46,9 +46,8 @@ func (g *guidedCycle) paint(now time.Time, steps [][]int, step, hovered int, hov
 		g.length = -1
 	}
 	g.lastHovered = -1
-	if (cadence{period: stepGap}).due(g.stepAt, now) && g.length > 0 {
+	if g.length > 0 && past(stepGap).step(&g.stepAt, now) {
 		g.index = (g.index + 1) % g.length
-		g.stepAt = now
 	}
 	return draw
 }

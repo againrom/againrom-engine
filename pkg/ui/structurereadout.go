@@ -135,25 +135,33 @@ func composeStructureReadout(lines [3]string, f *text.Font) *image.RGBA {
 	}})
 }
 
-// structureReadoutPresent anchors the centred lines to the card box, or
-// returns false without a card font, room for the card or a structure.
-func (v *Viewer) structureReadoutPresent() (*image.RGBA, image.Point, bool) {
-	f := v.cardFont()
-	if f == nil {
-		return nil, image.Point{}, false
+// structureReadoutShown is the readout's lines and the card box they stand in,
+// or false without a card font, room for the card or a structure.
+func (v *Viewer) structureReadoutShown() (lines [3]string, box image.Rectangle, ok bool) {
+	if v.cardFont() == nil {
+		return lines, box, false
 	}
-	box, ok := missionCardBoxRect(image.Pt(v.frameW, v.frameH))
-	if !ok {
-		return nil, image.Point{}, false
+	if box, ok = missionCardBoxRect(image.Pt(v.frameW, v.frameH)); !ok {
+		return lines, box, false
 	}
 	ref, ok := v.readoutStructure()
 	if !ok {
-		return nil, image.Point{}, false
+		return lines, box, false
 	}
-	lines, ok := v.structureReadoutLines(ref)
+	if lines, ok = v.structureReadoutLines(ref); ok {
+		_, ok = structureReadoutLayout(lines, v.cardFont())
+	}
+	return lines, box, ok
+}
+
+// structureReadoutPresent anchors the centred lines to the card box, or
+// returns false where structureReadoutShown does.
+func (v *Viewer) structureReadoutPresent() (*image.RGBA, image.Point, bool) {
+	lines, box, ok := v.structureReadoutShown()
 	if !ok {
 		return nil, image.Point{}, false
 	}
+	f := v.cardFont()
 	pic := v.structHUD.present(structureReadoutKey{lines: lines, font: f}, recorded(func() *image.RGBA { return composeStructureReadout(lines, f) }))
 	if pic == nil {
 		return nil, image.Point{}, false
