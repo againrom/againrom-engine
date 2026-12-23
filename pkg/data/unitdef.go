@@ -456,28 +456,30 @@ func (d UnitDef) Combat() Combat {
 	}
 }
 
-// ByteStoredDamage is d with its damage pair as a creature row reader that
-// keeps the pair in two bytes stores it and the creature strike reads it
-// back (R2-ENGINE-483, R2-ENGINE-478 step 1). A pair outside the always-hits
-// arm with a base of 128 or more, or a spread above the base plus 255, is
-// stored in fifteens: the base at most 127 of them with the top bit set, the
-// spread at most 255. Any other pair is stored as its two low bytes. A base
-// byte with the top bit is read back as fifteens, whichever arm stored it.
-// A pair past what the two bytes can hold stays whole (DIV-7018).
-func (d UnitDef) ByteStoredDamage() UnitDef {
+// ByteStoredDamage is d with its pair as a creature row keeps it in two bytes
+// (R2-ENGINE-483, R2-ENGINE-478), a melee weapon w's two bytes added
+// (R2-ENGINE-5881); added tells the caller not to add them again. What the
+// bytes cannot state stays whole (DIV-7018, DIV-7077).
+func (d UnitDef) ByteStoredDamage(w *Weapon) (stored UnitDef, added bool) {
 	base15, spread15 := int32(127*15+14), int32(255*15+14)
 	if d.AlwaysHits {
 		base15, spread15 = 255, 255
 	}
 	if d.DamageBase > base15 || d.DamageSpread > spread15 {
-		return d
+		return d, false
 	}
 	base, spread := uint8(d.DamageBase), uint8(d.DamageSpread)
 	if !d.AlwaysHits && (d.DamageBase >= 128 || d.DamageSpread > d.DamageBase+255) {
 		base, spread = uint8(min(d.DamageBase/15, 127))|0x80, uint8(min(d.DamageSpread/15, 255))
 	}
+	if w != nil && !w.Ranged() {
+		b, s := intmath.Add32(int32(base), w.DamageBase), intmath.Add32(int32(spread), w.DamageSpread)
+		if w.DamageBase >= 0 && w.DamageSpread >= 0 && b <= 255 && s <= 255 && b&0x80 == int32(base&0x80) {
+			base, spread, added = uint8(b), uint8(s), true
+		}
+	}
 	d.DamageBase, d.DamageSpread = intmath.FromFifteens(base, spread)
-	return d
+	return d, added
 }
 
 // UnitCapacity is every Unit's carry capacity: the constructor's body x 10 at

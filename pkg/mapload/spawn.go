@@ -774,29 +774,7 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 	if d.DamageUnstored {
 		d.DamageBase, d.DamageSpread = rule.UnstoredDamage[0], rule.UnstoredDamage[1]
 	}
-	if rule.ByteDamage {
-		d = d.ByteStoredDamage()
-	}
-	// Applied ONCE, before anything is built from the definition, so the value
-	// cannot be applied twice by a second caller reading the same entry.
-	d, err = rule.Adjust(d, diff)
-	if err != nil {
-		return data.UnitDef{}, [sim.EquipSlots]sim.ItemInstance{}, err
-	}
-	// The class row's own equipment, off unitWeapon's own read of this row's
-	// two trailing strings — a units row carries no reach column of its own
-	// and no fold of its own either, so this is the only place a creature's row
-	// meets the weapon it names.
-	//
-	// THE FOLD ADDS, IT DOES NOT ASSIGN. The melee arm carries DamageBase,
-	// DamageSpread, weapon ToHit and Defence on top of the row. The ranged arm
-	// instead adds the row-copied General accuracy and, for exact types 11/12,
-	// its byte pair to SecondaryDamage.
-	// Reach and both cadence halves are assigned from every resolved weapon;
-	// SkillSlot is assigned on that same common arm, selecting a supported
-	// melee kind or clearing a ranged row to General (1039). Writing these
-	// eight folded fields back onto d therefore preserves both the additions
-	// and the assignments; the spell pair follows from the same block below.
+	// The row's weapon is read first: the byte-stored pair takes it in.
 	strs := c.EntryStrings(index)
 	gear, geared := t.Mods.Gear[GearTarget{Creature: true, Row: index}]
 	if geared && gear.Weapon != nil {
@@ -806,9 +784,33 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 	if weaponErr != nil {
 		return data.UnitDef{}, [sim.EquipSlots]sim.ItemInstance{}, weaponErr
 	}
+	stored := false
+	if rule.ByteDamage {
+		d, stored = d.ByteStoredDamage(w)
+	}
+	// Applied ONCE, before anything is built from the definition, so the value
+	// cannot be applied twice by a second caller reading the same entry.
+	d, err = rule.Adjust(d, diff)
+	if err != nil {
+		return data.UnitDef{}, [sim.EquipSlots]sim.ItemInstance{}, err
+	}
+	// The class row's own equipment meets the row only here.
+	//
+	// THE FOLD ADDS, IT DOES NOT ASSIGN. The melee arm carries the damage pair
+	// (unless the stored bytes took it above), ToHit and Defence on top of the
+	// row. The ranged arm adds the row-copied General accuracy and, for exact
+	// types 11/12, its byte pair to SecondaryDamage. Reach and both cadence
+	// halves are assigned from every resolved weapon; SkillSlot too, selecting a
+	// melee kind or clearing a ranged row to General (1039). Writing these folded
+	// fields back onto d preserves both the additions and the assignments;
+	// the spell pair follows from the same block below.
+	//
+	// A creature's row has no reach column of its own.
 	if w != nil {
 		cb := data.FoldWeapon(d.Combat(), w, general)
-		d.DamageBase, d.DamageSpread = cb.DamageBase, cb.DamageSpread
+		if !stored {
+			d.DamageBase, d.DamageSpread = cb.DamageBase, cb.DamageSpread
+		}
 		d.SecondaryDamage = cb.SecondaryDamage
 		d.ToHit, d.Defence = cb.ToHit, cb.Defence
 		d.AttackChargeTime, d.AttackRelaxTime = cb.AttackChargeTime, cb.AttackRelaxTime
@@ -859,6 +861,23 @@ func creatureGearCells(g mod.RowGear) ([]string, []string) {
 		}
 	}
 	return cells, g.Pack
+}
+
+// RowCardDamage is another player's card pair for Units row index: no weapon
+// (R2-ENGINE-5887). ok is false where rows are not kept in bytes.
+func RowCardDamage(t *Table, index int) (base, spread int32, ok bool) {
+	if t == nil || !t.creatureDifficulty().ByteDamage {
+		return 0, 0, false
+	}
+	_, d, ok := unitRowDef(t.units(), index)
+	if !ok {
+		return 0, 0, false
+	}
+	if d.DamageUnstored {
+		d.DamageBase, d.DamageSpread = t.creatureDifficulty().UnstoredDamage[0], t.creatureDifficulty().UnstoredDamage[1]
+	}
+	d, _ = d.ByteStoredDamage(nil)
+	return d.DamageBase, d.DamageSpread, true
 }
 
 // UnitRowCarried is what the open mods' unit template puts in the bag of a unit

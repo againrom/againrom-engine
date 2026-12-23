@@ -161,6 +161,16 @@ func (mw *mapWorld) drawnNameWords() *ui.Words {
 	return &words
 }
 
+// cardDamage is the pair e's card states (R2-ENGINE-5887).
+func (mw *mapWorld) cardDamage(e *sim.Entity) (int, int) {
+	if e.Owner != mw.localSlot && !e.Humanoid && mw.mission != nil {
+		if base, spread, ok := mapload.RowCardDamage(mw.mission.table, mw.world.UnitsRow(*e)); ok {
+			return int(base), int(spread)
+		}
+	}
+	return int(e.DamageBase), int(e.DamageSpread)
+}
+
 func sourceActorDefinitionName(table *mapload.Table, binding sim.SourceBinding) string {
 	if table == nil {
 		return ""

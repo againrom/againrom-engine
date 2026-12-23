@@ -149,6 +149,7 @@ modder or developer can notice gets no entry.
 - [BASE] The summon command now goes on to the next creature when one finds no place, and the kill command says nothing for a name nobody has.
 - [ROM2] A mission's question about a companion who is not with you is now answered as in the original game. A hero who comes without both companions therefore wins missions 52, 80 and 102 as they begin.
 - [BASE] A mage whose spell does nothing, for example because its target is gone, now rests after it as after any other spell; and a spell ordered while turning is given up if the mana runs short, instead of waiting without end.
+- [ROM2] Creatures with a weapon whose damage is counted in steps of fifteen now hit as hard as in the original, and another player's creature shows its damage without the weapon. A save of mission 77 is a plain .sav again.
 
 ### For map makers and modders
 

@@ -5363,6 +5363,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 		}
 		panelXPValue := tableFiles(missionTable).spellcasterValue(e.MaxMana, e.KnownSpells, e.TypeID >= 0 && e.TypeID < 0x1a)
 		clientClass := mw.spellClientClass(e.ID, e.Class)
+		damageBase, damageSpread := mw.cardDamage(&e)
 		draws[i] = ui.MapEntity{ID: uint32(e.ID), UnitNameIndex: nameIndex,
 			DrawCategory:    category,
 			SpellStateKnown: true, KnownSpells: e.KnownSpells,
@@ -5415,7 +5416,7 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 			// The eight numbers a blow reads, off this tick's entity, for the unit
 			// panel to state.
 			Combat: ui.UnitCombat{Known: true,
-				DamageBase: int(e.DamageBase), DamageSpread: int(e.DamageSpread),
+				DamageBase: damageBase, DamageSpread: damageSpread,
 				WeaponSpellKnown:       weaponSpellKnown,
 				WeaponSpellDamageKnown: spellDamageKnown,
 				SpellDamageBase:        spellBase, SpellDamageSpread: spellSpread,
