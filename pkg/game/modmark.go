@@ -48,6 +48,9 @@ type modMark struct {
 	// Locations are the party members' world-map places, sorted by key;
 	// absent from an older save, whose places are derived from its wins.
 	Locations []modMarkLocation `json:"locations,omitempty"`
+	// Names are the mod items by the codes the save's records hold; absent
+	// from an older save, which names its item objects and layers alone.
+	Names *[]modMarkName `json:"names,omitempty"`
 }
 
 // modMarkLayer is one worn clothing layer: the party member's identity, the
@@ -311,7 +314,8 @@ func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.Mod
 		return err
 	}
 	mark := modMark{Format: modMarkFormat, SetDigest: set.Digest(), SetRecord: set.Record(), Domain: domain, Items: standIns, Layers: layers,
-		Globals: globalKind.mark(globals), Documents: registerKind.mark(documents), Reports: reports.mark(), Dead: slices.Clone(dead), Locations: markLocations(locations)}
+		Globals: globalKind.mark(globals), Documents: registerKind.mark(documents), Reports: reports.mark(), Dead: slices.Clone(dead), Locations: markLocations(locations),
+		Names: modMarkNames(items)}
 	payload, err := json.Marshal(mark)
 	if err != nil {
 		return err
@@ -429,8 +433,8 @@ func unmarkedRefusal(format string, active mod.Set) error {
 //   - mods active and no mark: refused unless the context accepts unmarked saves;
 //   - mods active and a mark of the same set: the true values are restored;
 //   - a mark that names a mod now state-free counts that mod while it is active;
-//   - a town save whose mods changed only files, versions or settings (townAdmits):
-//     its items matched by mod and key, refused if its mark names none;
+//   - a town save whose mods changed only files, versions, settings or load order
+//     (townAdmits): items matched by mod and key, refused if its mark names none;
 //   - mods active and a mark of another set: refused, naming each difference.
 func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (modMarkLoad, error) {
 	active := ctx.Set.Marked()
@@ -475,7 +479,11 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 	if load.locations, err = markedLocations(mark.Locations); err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
 	}
-	if len(mark.Domain) == 0 && len(mark.Items) == 0 {
+	var records *recordCodes
+	if changed {
+		records = movedCodes(mark, ctx.Items)
+	}
+	if len(mark.Domain) == 0 && len(mark.Items) == 0 && records == nil {
 		return load, nil
 	}
 	var limit *modSkillDomain
@@ -487,6 +495,12 @@ func applyModMark(saved []byte, ctx mapload.ModContext, skills rules.Rules) (mod
 	}
 	if load.gone, err = restoreModItems(&doc, mark.Items, ctx.Items, changed); err != nil {
 		return modMarkLoad{}, modMarkRefusal("%v", err)
+	}
+	if records != nil {
+		if err = records.rename(&doc); err != nil {
+			return modMarkLoad{}, modMarkRefusal("%v", err)
+		}
+		load.records = records.rows
 	}
 	load.saved, err = sav.EncodeDocumentData(doc)
 	return load, err
@@ -567,6 +581,8 @@ type modMarkLoad struct {
 	// dropped lists the campaign missions and waiting guests the campaign
 	// decode left out (pruneUndeclaredMissions, adoptChangedGuests).
 	dropped []ui.ModMismatchRow
+	// records lists the items taken out of party records (recordCodes).
+	records []ui.ModMismatchRow
 }
 
 // modLoweredSkill is one skill slot of a document actor that the active cap
@@ -583,28 +599,27 @@ type modSkillDomain struct {
 }
 
 // townAdmits reports that a save whose mods differ from the active ones
-// loads all the same: the same base and the same mods in the same order, each
-// difference another version, other files or a setting, and a save made in
-// town. Another mod or another order is refused, as is any save made inside
-// a mission.
+// loads all the same: the same base and mods, each difference another version,
+// other files, a setting or the load order, and a save made in town. Another
+// mod is refused, as is any save made inside a mission.
 func townAdmits(saved []byte, saw, active mod.Set, diffs []mod.Difference) bool {
 	if saw.Base != active.Base || len(saw.Mods) != len(active.Mods) {
 		return false
 	}
-	for i := range saw.Mods {
-		if saw.Mods[i].ID != active.Mods[i].ID {
-			return false
-		}
-	}
 	for _, d := range diffs {
 		switch d.Kind {
-		case mod.DifferenceVersion, mod.DifferenceFiles, mod.DifferenceSetting, mod.DifferenceSettingGone, mod.DifferenceSettingNew:
+		case mod.DifferenceVersion, mod.DifferenceFiles, mod.DifferenceSetting, mod.DifferenceSettingGone, mod.DifferenceSettingNew, mod.DifferenceOrder:
 		default:
 			return false
 		}
 	}
 	sf, err := sav.Open(saved)
-	return err == nil && sf.Head.Mission == 0
+	if err != nil || sf.Head.Mission != 0 {
+		return false
+	}
+	// Compare names an order difference only where nothing else differs.
+	moved := !slices.EqualFunc(saw.Mods, active.Mods, func(a, b mod.SetEntry) bool { return a.ID == b.ID })
+	return !moved || recordsNamed(saved)
 }
 
 // restoreModDomain puts the true values of the mark back into the document.

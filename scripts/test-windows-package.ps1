@@ -16,7 +16,7 @@ if (Test-Path -LiteralPath $evidence) { throw 'Evidence directory already exists
 New-Item -ItemType Directory -Path $evidence | Out-Null
 $inputs = Join-Path $evidence 'inputs'
 New-Item -ItemType Directory -Path $inputs | Out-Null
-foreach ($name in @('againrom.exe', 'starter.exe')) { Copy-Item -LiteralPath (Join-Path $BinariesDirectory $name) -Destination $inputs }
+foreach ($name in @('againrom.exe', 'starter.exe', 'almtool.exe')) { Copy-Item -LiteralPath (Join-Path $BinariesDirectory $name) -Destination $inputs }
 foreach ($file in @('starter.ini', 'options.txt', 'famehall.dat', 'credential.txt', 'saves/private.sav', 'mods/private/mod.toml', 'main.res')) {
     $path = Join-Path $inputs $file
     New-Item -ItemType Directory -Path ([IO.Path]::GetDirectoryName($path)) -Force | Out-Null
@@ -31,7 +31,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $archive = [IO.Compression.ZipFile]::OpenRead($package.Zip)
 try {
     $actual = @($archive.Entries.FullName | Sort-Object)
-    $expected = @('againrom/againrom.exe', 'againrom/starter.exe', 'againrom/BUILD-INFO.json',
+    $expected = @('againrom/againrom.exe', 'againrom/starter.exe', 'againrom/almtool.exe', 'againrom/BUILD-INFO.json',
         'againrom/README.md', 'againrom/LICENSE', 'againrom/THIRD_PARTY_NOTICES.md',
         'againrom/LICENSES/Apache-2.0.txt', 'againrom/LICENSES/BSD-3-Clause.txt',
         'againrom/LICENSES/LGPL-2.1.txt', 'againrom/LICENSES/lz4-BSD-3-Clause.txt',
@@ -50,6 +50,8 @@ foreach ($program in @(@{ Name = 'againrom'; Version = $version }, @{ Name = 'st
     Assert-True ($LASTEXITCODE -eq 0 -and $line -ceq "$($program.Name) $($program.Version) $($revision.Substring(0, 12))") 'Extracted executable lost its version or stamp.'
     Assert-True ([Diagnostics.FileVersionInfo]::GetVersionInfo($exe).FileVersion -ceq $program.Version) 'Extracted executable lost its version resource.'
 }
+$tool = (& (Join-Path $runtime 'almtool.exe') -version | Out-String).Trim()
+Assert-True ($LASTEXITCODE -eq 0 -and $tool -ceq "almtool $($revision.Substring(0, 12))") 'Extracted almtool lost its stamp.'
 Assert-True (-not (Test-Path -LiteralPath (Join-Path $runtime 'starter.ini'))) 'Version inspection created starter.ini.'
 Assert-True (-not (Test-Path -LiteralPath (Join-Path $runtime 'options.txt'))) 'Version inspection created options.txt.'
 Assert-True (-not (Test-Path -LiteralPath (Join-Path $runtime 'saves'))) 'Version inspection created saves.'
@@ -82,4 +84,4 @@ foreach ($name in @('MAIN.RES', 'GRAPHICS.RES', 'SCENARIO.RES', 'WORLD.RES', 'MO
 }
 Assert-Refused { & $packager @arguments -OutputDirectory (Join-Path $install 'package') } 'Install-contained output was accepted.'
 Assert-True (-not (Test-Path -LiteralPath (Join-Path $install 'package'))) 'Install refusal wrote output.'
-Write-Output "windows-package: 12 entries; private sentinels excluded; extracted stamps, versions, version resources, manifest, returned digest, no checksum file and repeat bytes verified; existing output, missing starter.exe, four invalid tags, wrong revision and install-contained output refused. SHA256=$hash"
+Write-Output "windows-package: 13 entries; private sentinels excluded; extracted stamps, versions, version resources, manifest, returned digest, no checksum file and repeat bytes verified; existing output, missing starter.exe, four invalid tags, wrong revision and install-contained output refused. SHA256=$hash"

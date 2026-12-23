@@ -108,6 +108,7 @@ func modTownKeyless(t *testing.T, raw []byte) []byte {
 		t.Fatal(err)
 	}
 	mark := modTownMark(t, raw)
+	mark.Names = nil
 	for i := range mark.Items {
 		mark.Items[i].Mod, mark.Items[i].Key = "", ""
 	}
@@ -498,6 +499,69 @@ func TestATownSaveUnderChangedModsHoldsItsGuestsToTheDeclaredMissions(t *testing
 	}
 	if rows := adoptChangedGuests(nil, mods); rows != nil {
 		t.Fatal(rows)
+	}
+}
+
+// A town save loads under another load order of its mods, and as changed, so
+// its items are matched by mod and key; a mission save is refused. The item
+// codes of a waiting guest's and the second campaign's records follow.
+func TestATownSaveLoadsUnderAnotherLoadOrder(t *testing.T) {
+	doc, err := sav.DecodeDocumentData(modTestSAV(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := modTestSet(150)
+	set.Mods = append(set.Mods, mod.SetEntry{ID: "extra", Version: "2", Digest: "e"})
+	item := func(code uint16) []mapload.ModItem {
+		return []mapload.ModItem{{Mod: "skill-cap", Key: "x", Code: code, StandInCode: 0x0e02}}
+	}
+	if err := markDocumentForMods(&doc, set, item(0x0e01), nil, nil, nil, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	guest := captureCurrentParty(0, mapload.PartyMember{Carried: []uint16{0x0e01}})
+	hero := captureCurrentParty(0, mapload.PartyMember{Worn: [sim.EquipSlots]uint16{0x0e01}})
+	records, err := json.Marshal(currentActionData{Version: 1, Session: &currentSessionData{
+		Guest: &currentGuest{Mod: "skill-cap", Key: "m", Start: &guest},
+		Second: &currentSecondCampaign{Current: currentSecondLocation{1, 10}, Available: []currentSecondLocation{{1, 10}},
+			Party: []currentPartyMember{hero}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sav.SetNativeActions(&doc.State, records); err != nil {
+		t.Fatal(err)
+	}
+	town, err := sav.EncodeDocumentData(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Head.Mission = 3
+	mission, err := sav.EncodeDocumentData(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	swapped := set
+	swapped.Mods = []mod.SetEntry{set.Mods[1], set.Mods[0]}
+	load, err := applyModMark(town, mapload.ModContext{Set: swapped, Items: item(0x0e03)}, rules.Rules{})
+	if err != nil || !load.changed {
+		t.Fatalf("a town save under another order: %v", err)
+	}
+	got, err := sav.DecodeDocumentData(load.saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := readCurrentActions(&got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if carried := a.Session.Guest.Start.Member.Carried; !slices.Equal(carried, []uint16{0x0e03}) {
+		t.Fatalf("the waiting guest carries %#x", carried)
+	}
+	if worn := a.Session.Second.Party[0].Member.Worn[0]; worn != 0x0e03 {
+		t.Fatalf("the second campaign's hero wears %#x", worn)
+	}
+	if _, err := applyModMark(mission, mapload.ModContext{Set: swapped}, rules.Rules{}); !errors.Is(err, ErrModMark) {
+		t.Fatalf("a mission save under another order: %v", err)
 	}
 }
 

@@ -1,8 +1,8 @@
 // Command almtool inspects .alm maps of both games (developer tool). It reads a raw
 // .alm file from disk, decodes it with pkg/formats/alm in the grammar its header
 // declares, and dumps the result for
-// verification against a lawful install. It is developer-run only and is never
-// part of the test suite; it writes no asset and embeds no install path.
+// verification against a lawful install. The release packages carry it for mod
+// authors; it writes no asset and embeds no install path.
 //
 // Usage:
 //
@@ -28,6 +28,7 @@ import (
 	"fmt"
 	"os"
 
+	"againrom/internal/buildinfo"
 	"againrom/internal/toolbytes"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
@@ -35,6 +36,11 @@ import (
 )
 
 func main() {
+	// A release tool has no version of its own: the revision names the build.
+	if len(os.Args) == 2 && os.Args[1] == "-version" {
+		fmt.Println("almtool " + buildinfo.Revision())
+		return
+	}
 	if len(os.Args) < 3 {
 		usage()
 		os.Exit(2)

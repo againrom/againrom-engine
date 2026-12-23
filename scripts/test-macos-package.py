@@ -55,7 +55,7 @@ def verify(arguments):
     inputs = evidence / "inputs"
     inputs.mkdir()
     binaries = Path(os.path.abspath(arguments.binaries_directory))
-    for name in ("againrom", "starter"):
+    for name in ("againrom", "starter", "almtool"):
         shutil.copy2(binaries / name, inputs / name)
     for name in ("starter.ini", "options.txt", "famehall.dat", "credential.txt", "saves/private.sav", "mods/private/mod.toml", "main.res"):
         sentinel = inputs / name
@@ -88,7 +88,7 @@ def verify(arguments):
     assert_true(inventory(inputs) == input_before, "Package version inspection wrote into the input directory.")
     assert_true(inventory(Path(environment["HOME"])) == home_before, "Package version inspection wrote into the user profile.")
     expected = sorted((
-        "againrom/againrom", "againrom/starter", "againrom/BUILD-INFO.json",
+        "againrom/againrom", "againrom/starter", "againrom/almtool", "againrom/BUILD-INFO.json",
         "againrom/README.md", "againrom/LICENSE", "againrom/THIRD_PARTY_NOTICES.md",
         "againrom/LICENSES/Apache-2.0.txt", "againrom/LICENSES/BSD-3-Clause.txt",
         "againrom/LICENSES/LGPL-2.1.txt", "againrom/LICENSES/lz4-BSD-3-Clause.txt",
@@ -98,7 +98,7 @@ def verify(arguments):
         assert_true(archive.namelist() == expected, "ZIP contents differ from the exact public allowlist.")
         for entry in archive.infolist():
             mode = entry.external_attr >> 16
-            executable = entry.filename in ("againrom/againrom", "againrom/starter")
+            executable = entry.filename in ("againrom/againrom", "againrom/starter", "againrom/almtool")
             assert_true(entry.create_system == 3 and stat.S_ISREG(mode), "ZIP entry is not a regular Unix file.")
             assert_true(stat.S_IMODE(mode) == (0o755 if executable else 0o644), "ZIP entry permissions differ.")
             assert_true(entry.date_time == (1980, 1, 1, 0, 0, 0), "ZIP timestamps are not fixed.")
@@ -110,11 +110,11 @@ def verify(arguments):
     run(["/usr/bin/ditto", "-x", "-k", package["zip"], str(extracted)], repository, environment)
     runtime = extracted / "againrom"
     runtime_before = inventory(runtime)
-    for name, program_version in (("againrom", version), ("starter", starter_version)):
+    for name, program_version in (("againrom", version), ("starter", starter_version), ("almtool", "")):
         executable = runtime / name
         assert_true(stat.S_IMODE(executable.stat().st_mode) == 0o755, "Extraction lost executable permissions.")
         actual = run([str(executable), "-version"], runtime, environment)
-        assert_true(actual == f"{name} {program_version} {revision[:12]}", "Extracted executable version or source stamp differs.")
+        assert_true(actual == " ".join(filter(None, (name, program_version, revision[:12]))),"Extracted executable version or source stamp differs.")
         metadata = run(["go", "version", "-m", str(executable)], runtime, environment)
         assert_true(re.search(r": " + re.escape(manifest["go"]) + r"$", metadata.splitlines()[0]) is not None,
                     "Extracted executable toolchain differs from manifest.")

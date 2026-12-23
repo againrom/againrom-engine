@@ -24,7 +24,7 @@ PUBLIC_FILES = (
     "LICENSES/LGPL-2.1.txt", "LICENSES/lz4-BSD-3-Clause.txt",
     "LICENSES/starlark-BSD-3-Clause.txt", "LICENSES/ebiten-NOTICE.md",
 )
-PROGRAMS = ("againrom", "starter")
+PROGRAMS = ("againrom", "starter", "almtool")
 COMMON_FILES = (*PUBLIC_FILES, *PROGRAMS, "BUILD-INFO.json")
 APPIMAGE_FILES = ("AppRun", "againrom.desktop", "againrom.png", ".DirIcon", "LICENSES/AppImage-runtime.txt")
 INSTALL_ARCHIVES = {"main.res", "graphics.res", "scenario.res", "world.res", "movies.res"}
@@ -127,7 +127,8 @@ def validate_identity(tag, revision, head, version):
 def binary_identity(binary, name, version, revision, environment=None):
     if binary.is_symlink() or not binary.is_file() or not binary.stat().st_mode & 0o111:
         raise ValueError(f"Missing regular executable: {binary}")
-    if run([str(binary), "-version"], binary.parent, environment) != f"{name} {version} {revision[:12]}":
+    # A tool without its own version names only the revision.
+    if run([str(binary), "-version"], binary.parent, environment) != " ".join(filter(None, (name, version, revision[:12]))):
         raise ValueError(f"Unexpected version or source stamp: {binary}")
     # Go records tool telemetry; only the program inherits the profile under test.
     metadata = run(["go", "version", "-m", str(binary)], binary.parent).splitlines()
@@ -193,7 +194,7 @@ def package(arguments):
     pins = tool_pins()
     for name, pin in pins.items():
         verify_tool(tools / name, pin)
-    versions = {"againrom": version, "starter": starter_version}
+    versions = {"againrom": version, "starter": starter_version, "almtool": ""}
     go_versions = {binary_identity(binaries / name, name, value, head) for name, value in versions.items()}
     if len(go_versions) != 1:
         raise ValueError("Programs use different Go toolchains.")

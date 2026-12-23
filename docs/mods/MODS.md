@@ -546,7 +546,9 @@ names a mod loads while every mod it names is active, whether or not that
 mod is state-free now.
 
 A save made in town also loads when the active mods are the mods its mark
-names, in the same order, and only their files, versions or settings changed.
+names, and only their files, versions, settings or load order changed. A town
+save of the second game, or one with a waiting guest, written before this
+release is still refused under another load order.
 A changed setting takes the same load as changed files. What the
 active mods no longer hold is taken away on the load: an item they no longer
 define leaves its holder's pack or worn slot, a tavern hire's included (the
@@ -557,8 +559,8 @@ campaign mission they no longer declare leaves the town's lists. The Load
 page lists each of these in the mod window, titled "The save was loaded under
 changed mods", naming a removed item by its key and mod, and the town opens
 when it closes; a quick load opens the same window. The next save carries the
-active mods' mark. A save made inside a mission, another mod, another order
-or another base is refused as below.
+active mods' mark. A save made inside a mission, another mod or another base is
+refused as below.
 
 ### Route values
 
@@ -2012,6 +2014,9 @@ such a place. The rows hold with these differences:
   own places as they are.
 - The main party plays the mission. A row with `after` or of kind `campaign`
   that has a `party` or `guest` refuses launch.
+- A `replace` row with a `party` or `guest` opens as an added mission does:
+  the main party plays it, its `gold` is not used, and `-check` says so
+  (`DIV-7212`).
 - `map-point` takes the `{ point, rect }` form, or `{ record = true }` for a
   mission the map already holds. Without it the mission stands beside the
   mission it plays after. Give two missions that stand on the map together a
@@ -2893,8 +2898,8 @@ trigger's conditions with their groups.
 ### Looking into a map
 
 `almtool` prints what a map file of either game holds. It reads the format the
-file's header declares. The releases and the starter do not ship it: build it
-from the engine source with `go build ./cmd/almtool`.
+file's header declares. The release packages of every system carry it beside
+the game and the starter; run it from a terminal.
 
     almtool content <map> [game folder]   players, structures, units
     almtool loot    <map> [game folder]   sacks and shop stock

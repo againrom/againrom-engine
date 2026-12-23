@@ -87,7 +87,7 @@ func (l modMarkLoad) townLoss(saved []byte, party []mapload.PartyMember, chars [
 			loss.rows = append(loss.rows, ui.ModMismatchRow{Kind: ui.ModMismatchLayer, Who: party[i].Name, Mod: layer.Mod, What: layer.Key})
 		}
 	}
-	loss.rows = append(loss.rows, l.dropped...)
+	loss.rows = append(append(loss.rows, l.records...), l.dropped...)
 	return loss, nil
 }
 

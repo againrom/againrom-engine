@@ -49,7 +49,8 @@ def fresh_output(value):
 def binary_identity(binary, name, version, revision, arch):
     if binary.is_symlink() or not binary.is_file():
         raise ValueError(f"Missing regular executable: {binary}")
-    expected = f"{name} {version} {revision[:12]}"
+    # A tool without its own version names only the revision.
+    expected = " ".join(filter(None, (name, version, revision[:12])))
     if run([str(binary), "-version"], binary.parent) != expected:
         raise ValueError(f"Unexpected source stamp or VERSION: {binary}")
     metadata = run(["go", "version", "-m", str(binary)], binary.parent).splitlines()
@@ -85,7 +86,7 @@ def package(arguments):
     if sys.platform != "darwin" or native_arch != arguments.arch:
         raise ValueError("Packaging requires a native macOS host of the selected architecture.")
     binaries = Path(os.path.abspath(arguments.binaries_directory))
-    versions = {"againrom": version, "starter": starter_version}
+    versions = {"againrom": version, "starter": starter_version, "almtool": ""}
     go_versions = {
         binary_identity(binaries / name, name, program_version, arguments.revision, arguments.arch)
         for name, program_version in versions.items()

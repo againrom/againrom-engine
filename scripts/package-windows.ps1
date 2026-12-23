@@ -33,14 +33,17 @@ for ($directory = $parent; $null -ne $directory; $directory = $directory.Parent)
 }
 $binaries = [IO.Path]::GetFullPath($BinariesDirectory)
 $goVersion = ''
-$programs = @(@{ Name = 'againrom'; Version = $version }, @{ Name = 'starter'; Version = $starterVersion })
+$programs = @(@{ Name = 'againrom'; Version = $version }, @{ Name = 'starter'; Version = $starterVersion },
+    @{ Name = 'almtool'; Version = '' })
 foreach ($program in $programs) {
     $exe = Join-Path $binaries ($program.Name + '.exe')
     $line = (& $exe -version | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or $line -cne "$($program.Name) $($program.Version) $($Revision.Substring(0, 12))") {
+    $want = @($program.Name, $program.Version, $Revision.Substring(0, 12)) | Where-Object { $_ }
+    if ($LASTEXITCODE -ne 0 -or $line -cne ($want -join ' ')) {
         throw "Unexpected source stamp: $exe"
     }
-    if ([Diagnostics.FileVersionInfo]::GetVersionInfo($exe).FileVersion -cne $program.Version) {
+    # A tool without its own version carries no version resource.
+    if ($program.Version -and [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).FileVersion -cne $program.Version) {
         throw "Windows version resource does not match VERSION: $exe"
     }
     $metadata = @(& go version -m $exe)

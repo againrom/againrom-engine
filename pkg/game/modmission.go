@@ -356,6 +356,9 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missi
 	}
 	src := f.Archives.Containers
 	var met mod.Warnings
+	if c.BankMissions > 0 {
+		met = mainPartyPlays(d.Missions)
+	}
 	for _, m := range d.Missions {
 		bad := func(format string, args ...any) error {
 			return itemFileError(m.Mod, m.File, m.Line, format, args...)
@@ -476,6 +479,25 @@ func bankMissions(rules campaignService) (last int) {
 		}
 	}
 	return last
+}
+
+// mainPartyPlays gives a row with its own party to the main party, on a
+// campaign whose map of places has no place for a guest party, and names each
+// (DIV-7212). Only a replacing row reaches it: checkBankMission refuses the rest.
+func mainPartyPlays(rows []mod.Mission) (warnings mod.Warnings) {
+	for i := range rows {
+		m := &rows[i]
+		if m.Kind != mod.MissionReplace || !m.GuestParty() {
+			continue
+		}
+		log := itemFileError(m.Mod, m.File, m.PartyLine, "mission %d: in this game the main party plays it; party and gold are not used", m.Number)
+		n := m.Number
+		warnings = append(warnings, mod.Refuse("editor.mod.warn.mainparty", log, n).ReadWith(func(rd mod.Reader) (string, []any) {
+			return "editor.mod.warn.mainparty", []any{rd.MissionLabel(n)}
+		}))
+		m.Party, m.Guest, m.Chapter, m.Gold, m.Carry, m.MainParty = nil, 0, 0, 0, "", true
+	}
+	return warnings
 }
 
 // checkBankMission refuses what a bank campaign cannot play, or place on its

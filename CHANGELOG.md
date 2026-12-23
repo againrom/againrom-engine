@@ -216,6 +216,9 @@ modder or developer can notice gets no entry.
 - [BASE] A quick second click on a scroll arrow in the shop no longer scrolls a second time, as in the original.
 - [BASE] A player who joins your network game without your map, or with another version of it, now receives it from you. The host's #kick with a name now takes that player out, and Tab completes a player's name in the chat line of a mission.
 - [BASE] Resting the pointer on a map in Select map to play now shows its description; in the second game the size and level columns have a hint too, and a new chat line there no longer moves the older lines you read.
+- [ROM2] A mod's mission that replaces one of the campaign and names its own party now opens from the world map; your main party plays it.
+- [BASE] A save made in town now loads after you change the order of your mods. After a mod update, items in the second game's town and with a waiting guest no longer turn into other items.
+- [BASE] The release packages now include almtool, which prints what a map file holds.
 
 ### For map makers and modders
 

@@ -224,7 +224,7 @@ var allow = map[string][]string{
 	// it, so the tool reaches the tier that owns that classifier.
 	// Its content and loot verbs name records through the map editor's reader
 	// in pkg/game, which answers a pkg/ui document.
-	"cmd/almtool": {"pkg/formats/alm", "pkg/mapload", "pkg/game", "pkg/ui", "internal/toolbytes"},
+	"cmd/almtool": {"pkg/formats/alm", "pkg/mapload", "pkg/game", "pkg/ui", "internal/toolbytes", "internal/buildinfo"},
 	"cmd/sprtool": {"pkg/formats/res", "pkg/formats/spr256", "pkg/formats/spr16", "internal/toolpic"},
 	// png2spr256 packs PNG drawings into a .256 sheet through the one writer
 	// in pkg/formats/spr256; it reads no archive and names no other tier.

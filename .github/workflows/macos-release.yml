@@ -84,7 +84,7 @@ jobs:
           go test -trimpath -count=1 ./cmd/againrom ./pkg/game -run 'Test(RuntimeProfile|LaunchProfile|EditorMode)'
       - name: Build macOS programs
         shell: bash
-        run: bash scripts/build-tools.sh "$RUNNER_TEMP/againrom-binaries" ./cmd/againrom ./cmd/starter
+        run: bash scripts/build-tools.sh "$RUNNER_TEMP/againrom-binaries" ./cmd/againrom ./cmd/starter ./cmd/almtool
       - name: Check the public package boundary
         shell: bash
         run: python3 scripts/test-macos-package.py --binaries-directory "$RUNNER_TEMP/againrom-binaries" --evidence-directory "$RUNNER_TEMP/package-check" --arch "$GOARCH"

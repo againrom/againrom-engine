@@ -23,7 +23,7 @@ SPEC.loader.exec_module(PACKAGE)
 EXPECTED = (
     "BUILD-INFO.json", "LICENSE", "LICENSES/Apache-2.0.txt", "LICENSES/BSD-3-Clause.txt",
     "LICENSES/LGPL-2.1.txt", "LICENSES/ebiten-NOTICE.md", "LICENSES/lz4-BSD-3-Clause.txt",
-    "LICENSES/starlark-BSD-3-Clause.txt", "README.md", "THIRD_PARTY_NOTICES.md", "againrom", "starter",
+    "LICENSES/starlark-BSD-3-Clause.txt", "README.md", "THIRD_PARTY_NOTICES.md", "againrom", "almtool", "starter",
 )
 IMAGE_EXTRA = (".DirIcon", "AppRun", "LICENSES/AppImage-runtime.txt", "againrom.desktop", "againrom.png")
 
@@ -81,7 +81,7 @@ def check_tar(path, epoch):
         check(archive.getnames() == [f"againrom/{name}" for name in EXPECTED], "Tar members differ from the public allowlist.")
         for entry in archive.getmembers():
             name = entry.name.removeprefix("againrom/")
-            mode = 0o755 if name in ("againrom", "starter") else 0o644
+            mode = 0o755 if name in PACKAGE.PROGRAMS else 0o644
             check(entry.isfile() and entry.mode == mode, f"Tar type or executable bits differ: {entry.name}")
             check(entry.uid == entry.gid == 0 and entry.uname == entry.gname == "", "Tar leaks an owner identity.")
             check(entry.mtime == epoch, "Tar timestamps differ from the commit.")
@@ -213,13 +213,13 @@ def check_runtime(runtime, manifest, environment):
         check((runtime / name).read_bytes() == (PACKAGE.REPOSITORY / name).read_bytes(), f"Notice bytes differ: {name}")
     for name in PACKAGE.PROGRAMS:
         profile_before = inventory(Path(environment["HOME"]), include_directories=True)
-        version = manifest["starter_version"] if name == "starter" else manifest["version"]
+        version = {"againrom": manifest["version"], "starter": manifest["starter_version"]}.get(name, "")
         check(stat.S_IMODE((runtime / name).stat().st_mode) == 0o755, f"Not executable: {name}")
         check(PACKAGE.binary_identity(runtime / name, name, version, manifest["revision"], environment) == manifest["go"], "Go version differs.")
         check_unchanged(profile_before, inventory(Path(environment["HOME"]), include_directories=True),
                         f"{runtime.name}/{name} version inspection wrote a user profile.")
         output = PACKAGE.run([str(runtime / name), "-version"], runtime, environment)
-        check(output == f"{name} {version} {manifest['revision'][:12]}", "No-display version differs.")
+        check(output == " ".join(filter(None, (name, version, manifest['revision'][:12]))), "No-display version differs.")
         check_unchanged(profile_before, inventory(Path(environment["HOME"]), include_directories=True),
                         f"{runtime.name}/{name} -version wrote a user profile.")
     check_unchanged(before, inventory(runtime, include_directories=True), "Version inspection wrote into runtime.")

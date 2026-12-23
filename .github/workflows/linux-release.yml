@@ -78,7 +78,7 @@ jobs:
           python3 scripts/test-linux-package.py --unit --evidence-directory "$RUNNER_TEMP/package-unit"
       - name: Build Linux programs
         shell: bash
-        run: bash scripts/build-tools.sh "$RUNNER_TEMP/againrom-binaries" ./cmd/againrom ./cmd/starter
+        run: bash scripts/build-tools.sh "$RUNNER_TEMP/againrom-binaries" ./cmd/againrom ./cmd/starter ./cmd/almtool
       - name: Fetch checksum-pinned AppImage tools
         shell: bash
         run: python3 scripts/package-linux.py fetch-tools --output-directory "$RUNNER_TEMP/appimage-tools"
