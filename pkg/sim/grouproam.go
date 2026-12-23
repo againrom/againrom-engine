@@ -41,9 +41,10 @@ func (w *World) cmdGroupRoam(group uint32) {
 	}
 }
 
+// stopRoamMember ends a member's turn and its Group's pace. The order it
+// carries runs on until the Group pass gives a new one (AI-1624).
 func (w *World) stopRoamMember(i int) {
-	w.clearOrder(i)
-	w.retainCycleForState(i)
+	w.entities[i].clearTurn()
 	w.entities[i].clearGroupSpeed()
 }
 

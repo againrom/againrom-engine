@@ -423,6 +423,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	instantOf := make(map[uint32]int32, len(src.Actions))
 	buildTime := make(map[uint32]bool)
 	absentActions := make(map[uint32]bool)
+	var leftOut []sim.ScriptNames
 	slot := int32(-1)
 	for _, n := range src.Actions {
 		var args [10]int32
@@ -456,6 +457,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 				buildTime[n.ID] = true
 			}
 			rep.OmittedActions = append(rep.OmittedActions, n.ID)
+			leftOut = append(leftOut, refd.names())
 			continue
 		}
 		instantOf[n.ID] = int32(len(instants))
@@ -519,6 +521,9 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 				absentChecks[n.ID] = true
 			}
 			rep.OmittedChecks = append(rep.OmittedChecks, n.ID)
+			if int32(n.Opcode) != sim.ScriptCheckGroupCount {
+				leftOut = append(leftOut, refd.names())
+			}
 			continue
 		}
 		reg := int32(len(checks))
@@ -635,6 +640,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	if err != nil {
 		return nil, rep, fmt.Errorf("mapload: compiling the map's script: %w", err)
 	}
+	s.NameLeftOut(leftOut)
 	return s, rep, nil
 }
 
@@ -777,6 +783,12 @@ type bound struct {
 	late      int
 	groupSeen bool
 	lateGroup bool
+}
+
+// names is what the record names, for a record left out.
+func (b bound) names() sim.ScriptNames {
+	return sim.ScriptNames{Unit: b.unit, Unit2: b.unit2, HasUnit: b.hasUnit, HasUnit2: b.hasUnit2,
+		Group: b.group, HasGroup: b.hasGroup}
 }
 
 // lateReference reports a second-game value the compiler leaves for the

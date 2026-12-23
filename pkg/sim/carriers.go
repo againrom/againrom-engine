@@ -52,7 +52,11 @@ func (w *World) groupsAsConstructed() bool {
 	if s == nil || !s.fresh || s.native { // Decode can omit the registry until the complete form is read.
 		return false
 	}
-	return reflect.DeepEqual(cloneSavedGroups(s), cloneSavedGroups(w.constructedGroups(false)))
+	// The byte form holds no left-out record, so the decoder names no Group by
+	// one.
+	decoded := *w
+	decoded.script = w.script.withoutLeftOut()
+	return reflect.DeepEqual(cloneSavedGroups(s), cloneSavedGroups(decoded.constructedGroups(false)))
 }
 
 // GroupsConstructed reports whether the World's Group registry is the one
@@ -234,7 +238,8 @@ func (w *World) nativeGroupRecord(owner, group uint32) *groupAI {
 // selector or names one of its members as a unit: the references the trigger
 // binder resolves to a Group (AI-452). The instants are the binder's first
 // record pass and the checks its second; a group-count check (opcode 1)
-// leaves the wake mark of its group alone.
+// leaves the wake mark of its group alone. A record left out for one name
+// marks the Groups its other names reach (TRIG-277).
 func (w *World) scriptNamedGroups() func(selector uint32, members []int) bool {
 	groups, units := map[uint32]bool{}, map[EntityID]bool{}
 	note := func(group uint32, hasGroup bool, u, u2 EntityID, has, has2 bool) {
@@ -256,6 +261,9 @@ func (w *World) scriptNamedGroups() func(selector uint32, members []int) bool {
 		}
 		for _, in := range w.script.instants {
 			note(in.Group, in.HasGroup, in.Unit, in.Unit2, in.HasUnit, in.HasUnit2)
+		}
+		for _, n := range w.script.leftOut {
+			note(n.Group, n.HasGroup, n.Unit, n.Unit2, n.HasUnit, n.HasUnit2)
 		}
 	}
 	return func(selector uint32, members []int) bool {

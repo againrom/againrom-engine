@@ -646,6 +646,38 @@ type Script struct {
 	// empty outside a decode.
 	deferSlots   bool
 	pendingSlots []int32
+
+	// leftOut is the names of the records the binder left out. Only the
+	// mission start reads them; no form writes them.
+	leftOut []ScriptNames
+}
+
+// ScriptNames is the units and the Group one script record names, those that
+// resolved.
+type ScriptNames struct {
+	Unit, Unit2       EntityID
+	HasUnit, HasUnit2 bool
+	Group             uint32
+	HasGroup          bool
+}
+
+// NameLeftOut gives s the names of the records its compiler left out, for the
+// activity marks they leave at the mission start (TRIG-277). A group-count
+// check marks nothing (AI-452), so its caller passes none.
+func (s *Script) NameLeftOut(names []ScriptNames) {
+	if s != nil && len(names) != 0 {
+		s.leftOut = names
+	}
+}
+
+// withoutLeftOut is s as a byte form gives it back.
+func (s *Script) withoutLeftOut() *Script {
+	if s == nil || s.leftOut == nil {
+		return s
+	}
+	bare := *s
+	bare.leftOut = nil
+	return &bare
 }
 
 func (s *Script) registerCount() int {

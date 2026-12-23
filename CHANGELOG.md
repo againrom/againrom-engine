@@ -148,6 +148,7 @@ modder or developer can notice gets no entry.
 - [ROM1] The trace switches of the cheat keys now show the script's lines on the map screen.
 - [BASE] The summon command now goes on to the next creature when one finds no place, and the kill command says nothing for a name nobody has.
 - [ROM2] A mission's question about a companion who is not with you is now answered as in the original game. A hero who comes without both companions therefore wins missions 52, 80 and 102 as they begin.
+- [BASE] A mage whose spell does nothing, for example because its target is gone, now rests after it as after any other spell; and a spell ordered while turning is given up if the mana runs short, instead of waiting without end.
 
 ### For map makers and modders
 

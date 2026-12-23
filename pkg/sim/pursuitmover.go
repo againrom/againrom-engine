@@ -112,8 +112,29 @@ func adoptMoverPursuits(w *World, victims map[EntityID]EntityID) {
 		_, aimIn := cellIndexIn(w.bounds, p.AimX, p.AimY)
 		if endIn && aimIn {
 			e.Pursuit = p
+			w.countStaticRoute(i, m)
 		}
 	}
+}
+
+// countStaticRoute takes the near list back from an actor loaded at a cell
+// centre whose walk took it for want of a static one: its adopted search
+// counts the static list (SAV-1590). A crossing asks savedWalk at its end.
+func (w *World) countStaticRoute(i int, m *SavedActorMotion) {
+	if m.Active || len(w.routes[i]) == 0 {
+		return
+	}
+	far, _, goal, _, ok := w.savedWalk(i, m)
+	if len(far) != 0 {
+		return
+	}
+	e := &w.entities[i]
+	w.routes[i] = nil
+	if !ok {
+		e.clearTarget()
+		return
+	}
+	e.TargetX, e.TargetY = goal.x, goal.y
 }
 
 // savCell packs a cell as a SAV word; ok is false off the byte range.

@@ -688,6 +688,9 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		return
 	}
 
+	if e.AttackPhase != AttackReady {
+		w.countStrikePass(e.ID)
+	}
 	// Only progress zero runs the facing gate; the loaded cycle keeps its pair.
 	if e.AttackPhase == AttackBoundaryOne {
 		e.AttackPhase = AttackBoundaryTwo
@@ -737,6 +740,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 			e.AttackPhase = AttackCharging
 			e.AttackCountdown = int32(w.windUpTicks(*e, flight))
 		}
+		w.beginStrikePasses(e.ID)
 		// The load turn pays no decrement; the first one comes with the next
 		// update (AI-982, R2-ENGINE-2193).
 		return
@@ -797,6 +801,22 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 	e.AttackCountdown = recovery
 	if e.AttackCountdown == 0 {
 		e.AttackPhase = AttackBoundaryOne
+	}
+}
+
+// beginStrikePasses is the install of a strike: its order's byte +0x15, the
+// passes since, starts at 0 (AI-1512).
+func (w *World) beginStrikePasses(id EntityID) {
+	if o := w.savedOrder(id); o != nil {
+		o.Raw[0x15] = 0
+	}
+}
+
+// countStrikePass adds one pass of a loaded strike to its order's byte +0x15,
+// which wraps (AI-1512).
+func (w *World) countStrikePass(id EntityID) {
+	if o := w.savedOrder(id); o != nil {
+		o.Raw[0x15]++
 	}
 }
 

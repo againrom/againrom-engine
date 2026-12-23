@@ -75,7 +75,8 @@ func (w *World) standDownFromBodies() {
 // target. Attack and pursuit survive through -9. From -10 on a queued victim is
 // dropped, an active one stays until the attacker's AI slot
 // (standDownFromBodies), a cast order stays while spellOrderable takes the body,
-// and a cast in its wind-up and a script cast while spellActsOn does. Control
+// and an unpaid wind-up and a script cast while spellActsOn does. A paid wind-up
+// runs to its release (MAGIC-540, DIV-3161), and a recovery runs out. Control
 // Spirit retains its separate corpse route.
 func (w *World) clearInvalidTargetReferences(target EntityID) {
 	ti := indexOfEntity(w.entities, target)
@@ -108,9 +109,14 @@ func (w *World) clearInvalidTargetReferences(target EntityID) {
 					}
 				}
 			}
-			if drop {
-				if cast.Phase == bookApproach {
+			if drop && !cast.Paid {
+				switch cast.Phase {
+				case bookApproach:
 					walkers = append(walkers, cast)
+				case bookRelaxing:
+					if ci := indexOfEntity(w.entities, cast.Caster); ci >= 0 {
+						w.entities[ci].CastWait = cast.relaxSteps()
+					}
 				}
 				continue
 			}

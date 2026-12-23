@@ -534,4 +534,6 @@ func isRangeRefusal(refusal string) bool {
 
 func isSightRefusal(refusal string) bool { return refusal == refusalTargetNotVisible }
 
+func isBusyRefusal(refusal string) bool { return refusal == refusalCasterBusy }
+
 func isManaRefusal(refusal string) bool { return refusal == refusalNoMana }

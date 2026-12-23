@@ -157,35 +157,53 @@ func castPaysFacingItsTarget(t *testing.T, second bool) {
 
 // A cast whose caster turns first asks for its mana on the tick the facing
 // gate passes, not at the order. Short of the cost it pays nothing, starts no
-// countdown and is asked again on every later tick (MAGIC-340,
-// R2-ENGINE-543), so it goes on once the mana suffices.
-func TestATurningCastShortOfManaIsAskedAgain(t *testing.T) {
+// countdown and is asked again (MAGIC-340, R2-ENGINE-543): it goes on once the
+// mana suffices, and ends at the third pass after its caster faces the aim
+// (MAGIC-541).
+func TestATurningCastShortOfManaEndsAtTheThirdPass(t *testing.T) {
 	for _, second := range []bool{false, true} {
-		w := turningPaymentWorld(t, second)
-		StepObserved(w, []Command{Cast(1, 2, 1)})
-		if k, ok := w.bookCastIndex(1); !ok || w.bookCasts[k].Paid || !w.entities[0].Turning() {
-			t.Fatalf("second %v: order holds %+v, turning %v", second, w.bookCasts, w.entities[0].Turning())
-		}
-		w.entities[0].Mana, w.entities[0].ManaRegenPeriod = 1, 0
-		for k := range 60 {
-			for _, ev := range StepObserved(w, nil) {
-				if ev.Caster == 1 && ev.Spell == 1 {
-					t.Fatalf("second %v step %d: a Fire Arrow was released without its mana", second, k)
+		for _, paid := range []bool{false, true} {
+			w := turningPaymentWorld(t, second)
+			StepObserved(w, []Command{Cast(1, 2, 1)})
+			if k, ok := w.bookCastIndex(1); !ok || w.bookCasts[k].Paid || !w.entities[0].Turning() {
+				t.Fatalf("second %v: order holds %+v, turning %v", second, w.bookCasts, w.entities[0].Turning())
+			}
+			w.entities[0].Mana, w.entities[0].ManaRegenPeriod = 1, 0
+			faced, asked := -1, 0
+			for k := 0; k < 60; k++ {
+				StepObserved(w, nil)
+				at, ok := w.bookCastIndex(1)
+				if !ok {
+					break
+				}
+				if w.bookCasts[at].Paid || w.entities[0].Mana != 1 {
+					t.Fatalf("second %v step %d: casts %+v mana %d, want an unpaid cast", second, k, w.bookCasts, w.entities[0].Mana)
+				}
+				if w.bookCasts[at].Phase == bookPending {
+					if asked++; faced < 0 {
+						faced = k
+					}
+				}
+				if paid && asked == 2 {
+					w.entities[0].Mana = 50
+					break
 				}
 			}
-			if at, ok := w.bookCastIndex(1); !ok || w.bookCasts[at].Paid || w.entities[0].Mana != 1 {
-				t.Fatalf("second %v step %d: casts %+v mana %d, want an unpaid cast that waits", second, k, w.bookCasts, w.entities[0].Mana)
+			if e := w.entities[0]; faced < 0 || e.Facing != w.headingBetween(e, w.entities[1]) {
+				t.Fatalf("second %v: the short caster faces %d and never asked again", second, e.Facing)
+			}
+			if paid {
+				if falls, _ := manaDebits(t, w, nil); len(falls) != 1 || falls[0] != hlArrow().ManaCost {
+					t.Fatalf("second %v: mana fell by %v, want once by %d", second, falls, hlArrow().ManaCost)
+				}
+				continue
+			}
+			if _, ok := w.bookCastIndex(1); ok || asked != 4 {
+				t.Fatalf("second %v: the order stood %d steps after the turn, want its start and three refused passes", second, asked)
 			}
 		}
-		if e := w.entities[0]; e.Facing != w.headingBetween(e, w.entities[1]) {
-			t.Fatalf("second %v: the waiting caster faces %d", second, e.Facing)
-		}
-		w.entities[0].Mana = 50
-		if falls, _ := manaDebits(t, w, nil); len(falls) != 1 || falls[0] != hlArrow().ManaCost {
-			t.Fatalf("second %v: mana fell by %v, want once by %d", second, falls, hlArrow().ManaCost)
-		}
 
-		w = turningPaymentWorld(t, second)
+		w := turningPaymentWorld(t, second)
 		heading := w.headingBetween(w.entities[0], w.entities[1])
 		w.entities[0].Facing, w.entities[0].DesiredFacing = heading, heading
 		full := w.entities[0].Mana

@@ -44,9 +44,10 @@ func TestGroupRoam1148CommandAndColdContinuation(t *testing.T) {
 	w.entities[0].HasTarget, w.entities[0].TargetX, w.entities[0].TargetY = true, 50, 50
 	w.cmdGroupOrder(ScriptInstant{Op: ScriptInstantGroupOrder, HasGroup: true, Group: 19, Args: [10]int32{17, 70, 60}})
 	g := regGroup(t, w, 9, 19)
-	if g.AI[0x20] != 17 || g.AI[10] != 30 || g.AI[11] != 30 || g.AI[0x15] != 50 || w.entities[0].HasTarget {
-		t.Fatal("command17 seed/stop/counter", g)
+	if g.AI[0x20] != 17 || g.AI[10] != 30 || g.AI[11] != 30 || g.AI[0x15] != 50 || !w.entities[0].HasTarget {
+		t.Fatal("command17 seed/counter, or it ended the running walk", g)
 	}
+	w.clearOrder(0)
 	for range 130 {
 		cold := retreatRoundTrip1089(t, w)
 		Step(w, nil)
@@ -213,9 +214,10 @@ func TestGroupRoam1148KeepsActorStateButSupersedesPatrol(t *testing.T) {
 	before := w.entities[0]
 	w.cmdGroupRoam(19)
 	e := w.entities[0]
-	if e.ActorState != actorStatePatrol || e.PatrolHeadX != before.PatrolHeadX || e.PatrolTailX != before.PatrolTailX || e.PatrolLeg != before.PatrolLeg || e.HasTarget {
-		t.Fatal("command17 rebuilt or continued the old patrol ring")
+	if e.ActorState != actorStatePatrol || e.PatrolHeadX != before.PatrolHeadX || e.PatrolTailX != before.PatrolTailX || e.PatrolLeg != before.PatrolLeg || e.HasTarget != before.HasTarget {
+		t.Fatal("command17 rebuilt the old patrol ring or ended the running walk")
 	}
+	w.clearOrder(0)
 	for range 32 {
 		Step(w, nil)
 	}

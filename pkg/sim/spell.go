@@ -1656,6 +1656,19 @@ func (w *World) admitFacingPayment(ci int, c *bookCast, f ActorCast) bool {
 	return rule.Delivery == 0 || c.Paid
 }
 
+// retryShortCast turns the unpaid cast c of a player's caster who faces its
+// aim, short of the cost, into the order that asks for the mana on three
+// passes (MAGIC-340, MAGIC-541). A creature's order asks on without an end.
+func (w *World) retryShortCast(ci int, c *bookCast, f ActorCast) {
+	rule, _ := w.bookSpell(w.entities[ci], uint32(f.Spell))
+	if rule.Delivery == 0 || c.Paid || c.HoldsFlight || !w.walksToCast(w.entities[ci]) ||
+		w.castHeldNextTick(ci, *c) || bookAffords(w.entities[ci], rule) {
+		return
+	}
+	c.Retained = true
+	w.holdForMana(ci, c)
+}
+
 // refuseCastMana is record i's mana refusal: a one-shot cast ends and a
 // retained order waits pending for the cost (MAGIC-340). It reports whether
 // the record was removed.
@@ -1972,7 +1985,11 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 				if byHand {
 					gone := *c
 					w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
-					w.standCaster(ci, gone)
+					// The player's order stood its caster in a Group of order 0;
+					// an automatic cast leaves its Group's order (MAGIC-340).
+					if g := w.savedGroupFor(gone.Caster); g == nil || g.AI[0x20] == orderNone {
+						w.standCaster(ci, gone)
+					}
 					continue
 				}
 				c.Progress = 0
@@ -2092,8 +2109,10 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 		if held {
 			// The admission pays on the tick the turn ends the hold
 			// (paymentWaits).
+			if !c.Paid && !w.admitFacingPayment(ci, c, f) {
+				w.retryShortCast(ci, c, f)
+			}
 			if !c.Paid {
-				w.admitFacingPayment(ci, c, f)
 				obs.holdStart(c.Caster)
 			}
 			i++
@@ -2101,6 +2120,7 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 		}
 		unpaid := !c.Paid && c.Remaining == castWindupTicks(w.entities[ci])
 		if unpaid && !w.admitFacingPayment(ci, c, f) {
+			w.retryShortCast(ci, c, f)
 			obs.holdStart(c.Caster)
 			i++
 			continue
@@ -2130,19 +2150,18 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 			i++
 			continue
 		}
-		if refusal != "" {
+		if refusal != "" && (!state.Paid || isBusyRefusal(refusal)) {
 			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
 			continue
 		}
-		applied := false
-		if f.AtCell {
-			applied = w.castBookAt(ci, f.X, f.Y, uint32(f.Spell), obs)
-		} else {
-			applied = w.castSpell(ci, f.Target, uint32(f.Spell), obs)
-		}
-		if !applied {
-			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
-			continue
+		// The release reads no result of the application: a paid cast that
+		// does nothing recovers as one that lands (MAGIC-540, MAGIC-406).
+		switch {
+		case refusal != "":
+		case f.AtCell:
+			w.castBookAt(ci, f.X, f.Y, uint32(f.Spell), obs)
+		default:
+			w.castSpell(ci, f.Target, uint32(f.Spell), obs)
 		}
 		castIndex, castExists := w.bookCastIndex(state.Caster)
 		ci = indexOfEntity(w.entities, state.Caster)
@@ -2155,8 +2174,8 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 		// Application can fell any set of book casters in an area. clearFelled
 		// removes their records at the damage site, so the releasing record can
 		// move to another index or be removed. Rebind it by caster id before any
-		// later mutation. The recovery draw above remains part of every applied
-		// book action.
+		// later mutation. The recovery draw above remains part of every
+		// released book action.
 		if !w.entities[ci].Alive() {
 			w.clearFelled(ci)
 			i, _ = w.bookCastIndex(state.Caster)

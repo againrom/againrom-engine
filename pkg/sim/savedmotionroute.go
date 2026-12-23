@@ -41,7 +41,9 @@ func (w *World) beginSavedRouteContinuation(i int, m *SavedActorMotion, listed b
 // search's end (MOVE-208), where the static list always ends (AI-1112); an
 // order that names no destination asks no walk to it. This
 // engine's saves may name no searched target, or keep an older walk's list: a
-// list is walked only where it ends at the cell the words name.
+// list is walked only where it ends at the cell the words name. A pursuit
+// whose search was adopted counts the static list alone: with none left it
+// goes on to that search's end (SAV-1590).
 func (w *World) savedWalk(i int, m *SavedActorMotion) (far, near []cell, goal cell, anew, ok bool) {
 	e := &w.entities[i]
 	here := cell{x: e.X, y: e.Y}
@@ -62,6 +64,9 @@ func (w *World) savedWalk(i int, m *SavedActorMotion) (far, near []cell, goal ce
 			// The strike or the cast already runs: no step of it walks, and a
 			// route left from the approach stays unused (UNIT-625, SAV-1807).
 			return nil, nil, cell{}, false, false
+		case kind == 5 && e.Pursuit.Held && len(far) == 0 && len(near) > 0:
+			goal = cell{x: e.Pursuit.EndX, y: e.Pursuit.EndY}
+			return nil, near, goal, false, goal != here
 		case kind == 5 || kind == 8:
 		case kind != 1:
 			return nil, nil, cell{}, false, false
