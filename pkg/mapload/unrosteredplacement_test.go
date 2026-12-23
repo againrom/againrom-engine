@@ -31,7 +31,7 @@ func TestWithdrawBorderPlacementsDropsAUnitOfAnOwnerTheMapLacks(t *testing.T) {
 			}
 			m := &alm.Map{Width: 40, Height: 36, Units: units, Groups: make([]alm.Group, 2)}
 
-			if got := mapload.WithdrawBorderPlacements(m); got != 2 {
+			if got := mapload.WithdrawBorderPlacements(m, nil); got != 2 {
 				t.Fatalf("withdrew %d placements, want 2", got)
 			}
 			w, err := mapload.FromALMWith(m, tc.table, mapload.DifficultyNormal)
@@ -69,11 +69,11 @@ func TestWithdrawBorderPlacementsDropsAUnitOfAnOwnerTheMapLacks(t *testing.T) {
 func TestWithdrawBorderPlacementsKeepsEveryRosteredUnit(t *testing.T) {
 	x, y := cellAt(20, 20)
 	m := &alm.Map{Width: 40, Height: 36, Units: []alm.Unit{{X: x, Y: y, UnitID: 1, Owner: 1}, {X: x, Y: y, UnitID: 2, Owner: 2}}}
-	if got := mapload.WithdrawBorderPlacements(m); got != 1 || len(m.Units) != 1 || m.Units[0].UnitID != 1 {
+	if got := mapload.WithdrawBorderPlacements(m, nil); got != 1 || len(m.Units) != 1 || m.Units[0].UnitID != 1 {
 		t.Fatalf("a map with no roster record: withdrew %d, units %+v", got, m.Units)
 	}
 	m = &alm.Map{Width: 40, Height: 36, Groups: make([]alm.Group, 2), Units: []alm.Unit{{X: x, Y: y, UnitID: 1, Owner: 1}, {X: x, Y: y, UnitID: 2, Owner: 2}}}
-	if got := mapload.WithdrawBorderPlacements(m); got != 0 || len(m.Units) != 2 {
+	if got := mapload.WithdrawBorderPlacements(m, nil); got != 0 || len(m.Units) != 2 {
 		t.Fatalf("a rostered map: withdrew %d, units %+v", got, m.Units)
 	}
 }

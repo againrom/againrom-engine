@@ -43,6 +43,11 @@ func TestStartMissionFromWithdrawsAPartyCompanionTheMapPlaces(t *testing.T) {
 	if got := ms.Party[1].PlacedUnit; got != placedUnit {
 		t.Errorf("companion unit number %d, want %d", got, placedUnit)
 	}
+	// He takes the number also where the start left his placement out.
+	mapload.WithdrawPartyPlacements(&alm.Map{}, table, party, ms.authoredUnits)
+	if got := party[1].PlacedUnit; got != placedUnit {
+		t.Errorf("companion of a left-out placement has unit number %d, want %d", got, placedUnit)
+	}
 	if len(ms.authoredUnits) != 1 {
 		t.Errorf("%d authored units recorded, want 1", len(ms.authoredUnits))
 	}

@@ -79,7 +79,7 @@ func TestReleaseScriptUnbuiltNodeRealRosters(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		mapload.WithdrawBorderPlacements(m)
+		mapload.WithdrawBorderPlacements(m, base.Table)
 		maps[n] = m
 	}
 	var text, reached []string

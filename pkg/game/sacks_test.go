@@ -293,8 +293,8 @@ func TestPushHandsTheDrawnSacksToTheViewer(t *testing.T) {
 // (frontend_test.go).
 func looseSackMap(t *testing.T, dir string) {
 	t.Helper()
-	data := synth.ALM(synth.ALMOptions{Width: 6, Height: 5, Name: "Loot",
-		Units: []synth.ALMUnit{{X: 0x0180, Y: 0x0300}}})
+	data := synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: "Loot",
+		Units: []synth.ALMUnit{{X: 0x0c80, Y: 0x0c80}}})
 	if err := os.WriteFile(filepath.Join(dir, "a.alm"), data, 0o644); err != nil {
 		t.Fatalf("write a.alm: %v", err)
 	}

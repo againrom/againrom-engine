@@ -60,14 +60,9 @@ var lateBodies = [...]func(p scriptprofile.Profile, t, v uint32) bool{
 	},
 }
 
-// onceBody stores a trigger's fire-once flag: whether every trigger keeps it
-// before its pairs are read, and whether a complete mapped pair keeps it.
-type onceBody struct {
-	everyTrigger bool
-	completePair bool
-}
-
-var onceBodies = [...]onceBody{
-	scriptprofile.OnceEveryTrigger:   {everyTrigger: true},
-	scriptprofile.OnceOnCompletePair: {completePair: true},
+// onceBodies reports whether a pair of two nonzero ids keeps its trigger's
+// fire-once flag, by whether each id names a built condition.
+var onceBodies = [...]func(left, right bool) bool{
+	scriptprofile.OnceOnWrittenPair:  func(bool, bool) bool { return true },
+	scriptprofile.OnceOnCompletePair: func(left, right bool) bool { return left && right },
 }

@@ -108,7 +108,7 @@ func TestReleaseCampaignMapHumanoidsUseTheirOwnerShade(t *testing.T) {
 	mission20Witness := false
 	for _, n := range missions {
 		m := releaseMissionMap(t, f, n)
-		mapload.WithdrawBorderPlacements(m)
+		mapload.WithdrawBorderPlacements(m, f.Table)
 		if _, _, _, _, _, _, _, _, _, _, err := f.MissionOpenerWith(n, nil)(); err != nil {
 			t.Fatalf("open mission %d: %v", n, err)
 		}

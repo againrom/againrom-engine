@@ -459,6 +459,9 @@ func Resolve(u alm.Unit, t *Table) Resolution {
 type UnitKeys interface {
 	resolve(u alm.Unit, t *Table) Resolution
 	classPlacementFields() bool
+	// sessionFirstRow is the first map row a session map places a unit on
+	// (R2-ENGINE-2094); zero is no bound.
+	sessionFirstRow() int
 	// placedRewardMark reports whether a placement is built with the reward
 	// mark: the second game's row bit 8; the first game has none.
 	placedRewardMark(u alm.Unit) bool
@@ -489,9 +492,10 @@ type UnitKeys interface {
 // placementRow is the data of one game's placement keys that is not logic:
 // whether a record keeps class fields, whether it carries the reward mark,
 // the mask of the dword holding its Inn quest roles (zero where the record
-// holds a definition id there and no role), and whether a human is placed by
-// server id under the person flag.
+// holds a definition id there and no role), whether a human is placed by
+// server id under the person flag, and the first row of a session map.
 type placementRow struct {
+	firstRow        int
 	classFields     bool
 	rewardMark      bool
 	innRoleMask     uint32
@@ -509,6 +513,8 @@ type serverKeys struct {
 }
 
 func (r placementRow) classPlacementFields() bool { return r.classFields }
+
+func (r placementRow) sessionFirstRow() int { return r.firstRow }
 
 func (r placementRow) placedRewardMark(u alm.Unit) bool { return r.rewardMark && u.RewardMarkROM2() }
 
@@ -531,7 +537,7 @@ var (
 	ClassUnitKeys UnitKeys = classKeys{placementRow{classFields: true}, creatureKeyField}
 	// ServerUnitKeys select a creature or, under the person flag, a human by
 	// the placement's server id.
-	ServerUnitKeys UnitKeys = serverKeys{placementRow{rewardMark: true, innRoleMask: 7, humanByServerID: true}, creatureRowField}
+	ServerUnitKeys UnitKeys = serverKeys{placementRow{firstRow: 12, rewardMark: true, innRoleMask: 7, humanByServerID: true}, creatureRowField}
 )
 
 func (t *Table) unitKeys() UnitKeys {
@@ -1459,7 +1465,7 @@ func (t *Table) bindTableInputs(w *sim.World, m *alm.Map) {
 		w.SetDeathItemDraw(t.DeathItems)
 		build = t.Build
 	}
-	build.SessionMap = m != nil && int32(m.Meta.Word70) > 1
+	build.SessionMap = sessionMap(m)
 	w.SetBuildRules(build)
 }
 

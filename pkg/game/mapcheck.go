@@ -128,9 +128,13 @@ var mapRules = []mapRule{
 		Meaning:   "the map carries the extended script record under a name other than .almx: it plays here with the record, and the original game does not run its triggers",
 		run:       (*mapCheck).extendedName},
 	{ID: "unit-terrain", Error: false,
-		Authority: "mapload.Passability; the unit's movement domain",
-		Meaning:   "a unit stands on a cell its movement class cannot enter",
+		Authority: "MOVE-394, UNIT-LOAD-159, R2-ENGINE-1325; mapload.PlacementFates",
+		Meaning:   "a unit stands on a cell its movement class cannot enter: the mission does not place it",
 		run:       (*mapCheck).unitTerrain},
+	{ID: "left-out", Error: false,
+		Authority: "UNIT-LOAD-159, AI-1542, R2-ENGINE-1325, R2-ENGINE-2094, ITEM-LOAD-180, ALM-LINK-322, TRIG-263, R2-ENGINE-4292; mapload.PlacementFates, mapload.LeftOutLoot",
+		Meaning:   "the game leaves out what the map holds: a unit of an unknown class, on a cell an earlier unit took or above the first row of a multiplayer map, an item of class 0 or 15 or linked to a spell on a cell, or the once mark of a trigger with no complete condition",
+		run:       (*mapCheck).leftOut},
 	{ID: "unit-owner", Error: false,
 		Authority: "AI-476, ALM-OWN-039; mapload.WithdrawBorderPlacements",
 		Meaning:   "a unit names an owner slot the roster does not hold: the mission does not place it",
@@ -288,6 +292,7 @@ type mapCheck struct {
 	lootErr   error
 
 	plane      []byte
+	fates      []mapload.PlacementFate
 	terrainRan bool
 	terrainErr error
 	world      *sim.World
@@ -790,9 +795,17 @@ func (c *mapCheck) unitTerrain() []mapHit {
 	}
 	ents := w.Entities()
 	placed := mapload.PlacementEntities(c.m)
+	fates := c.unitFates()
 	var out []mapHit
 	for i, u := range c.m.Units {
 		cell := unitCell(u)
+		if fates[i].Refusal == mapload.RefusedGround {
+			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: cell, HasCell: true, Text: c.say("editor.check.unit.blocked", cell.X, cell.Y)})
+			continue
+		}
+		if admissionFor(c.model, ui.KindUnit, admitCheck).verdict(c.m, cell) != cellInRing {
+			continue
+		}
 		if placed[i] < 0 || placed[i] >= len(ents) {
 			continue
 		}
@@ -803,7 +816,7 @@ func (c *mapCheck) unitTerrain() []mapHit {
 		// A unit in the band is tested at the nearest inner cell where the
 		// game moves it.
 		tested, moved := cell, false
-		if play := mapload.Playable(c.m); c.outcome("unit-terrain").Clamp && !play.Empty() && admissionFor(c.model, ui.KindUnit, admitCheck).verdict(c.m, cell) == cellInRing {
+		if play := mapload.Playable(c.m); c.outcome("unit-terrain").Clamp && !play.Empty() {
 			tested, moved = image.Pt(min(max(cell.X, play.Min.X), play.Max.X-1), min(max(cell.Y, play.Min.Y), play.Max.Y-1)), true
 		}
 		if ent.Domain.BlockedBy(c.plane[tested.Y*c.width()+tested.X]) {
@@ -812,11 +825,66 @@ func (c *mapCheck) unitTerrain() []mapHit {
 					Text: c.say(c.outcome("unit-terrain").note, cell.X, cell.Y, tested.X, tested.Y)})
 				continue
 			}
-			text := c.say("editor.check.unit.blocked", cell.X, cell.Y)
-			if admissionFor(c.model, ui.KindUnit, admitCheck).verdict(c.m, cell) == cellInRing {
-				text += c.x.word("editor.check.unit.blocked.ring")
+			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: cell, HasCell: true, Text: c.say("editor.check.unit.blocked.ring", cell.X, cell.Y)})
+		}
+	}
+	return out
+}
+
+// unitFates is what the game does with each unit of the map, worked out once.
+func (c *mapCheck) unitFates() []mapload.PlacementFate {
+	if c.fates == nil {
+		c.fates = mapload.PlacementFates(c.m, c.x.table)
+	}
+	return c.fates
+}
+
+// leftOut notes what the game leaves out of the map and no other rule names.
+func (c *mapCheck) leftOut() []mapHit {
+	var out []mapHit
+	for i, fate := range c.unitFates() {
+		cell := unitCell(c.m.Units[i])
+		hit := mapHit{Kind: ui.KindUnit, Index: i, Cell: cell, HasCell: true}
+		switch fate.Refusal {
+		case mapload.RefusedClass:
+			hit.Text = c.x.word("editor.check.leftout.class")
+		case mapload.RefusedTaken:
+			hit.Text = c.say("editor.check.leftout.taken", cell.X, cell.Y, fate.By)
+		case mapload.RefusedRow:
+			hit.Text = c.say("editor.check.leftout.row", cell.X, cell.Y)
+		default:
+			continue
+		}
+		out = append(out, hit)
+	}
+	for i, r := range c.loot.Records {
+		for n, e := range r.Elements {
+			why := mapload.LeftOutLoot(e, c.m)
+			if why == nil {
+				continue
 			}
-			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: cell, HasCell: true, Text: text})
+			hit := mapHit{Kind: lootKind(r), Index: i, Text: c.say("editor.check.leftout.item", n)}
+			if why.Record != 0 {
+				hit.Text = c.say("editor.check.leftout.link", n, why.Record-1)
+			}
+			if r.Ground() {
+				hit.Cell, hit.HasCell = image.Pt(int(r.CellX()), int(r.CellY())), true
+			}
+			out = append(out, hit)
+		}
+	}
+	if c.script.Extended {
+		return out
+	}
+	for i, t := range c.script.Triggers {
+		first, _, _ := t.Pair(0)
+		whole := false
+		for k := range t.Pairs() {
+			left, right, _ := t.Pair(k)
+			whole = whole || left != 0 && right != 0
+		}
+		if t.Once != 0 && first != 0 && !whole {
+			out = append(out, mapHit{Kind: ui.KindTrigger, Index: i, Text: c.x.word("editor.check.leftout.once")})
 		}
 	}
 	return out

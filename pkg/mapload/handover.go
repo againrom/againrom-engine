@@ -108,22 +108,28 @@ func RegistryNPC(u alm.Unit, t *Table) (int, bool) {
 
 // WithdrawPartyPlacements removes from map m every placement of a companion
 // party holds, so one person is one body; the member takes its unit number
-// (PlacedUnit, zero for none). It answers how many it removed.
-func WithdrawPartyPlacements(m *alm.Map, t *Table, party []PartyMember) int {
+// (PlacedUnit, zero for none), from authored where the start left the
+// placement itself out. It answers how many it removed.
+func WithdrawPartyPlacements(m *alm.Map, t *Table, party []PartyMember, authored []alm.Unit) int {
 	for i := range party {
 		party[i].PlacedUnit = 0
 	}
 	if len(party) == 0 {
 		return 0
 	}
-	return WithdrawUnits(m, func(u alm.Unit) bool {
+	own := func(u alm.Unit) bool {
 		npc, ok := RegistryNPC(u, t)
 		k := slices.IndexFunc(party, func(p PartyMember) bool { return ok && p.CompanionID() == npc })
 		if k >= 0 && party[k].PlacedUnit == 0 {
 			party[k].PlacedUnit = u.UnitID
 		}
 		return k >= 0
-	})
+	}
+	n := WithdrawUnits(m, own)
+	for _, u := range authored {
+		own(u)
+	}
+	return n
 }
 
 // metPlacements mints in ents every companion placement of map m whose

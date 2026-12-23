@@ -32,7 +32,7 @@ func TestReleaseOriginalStreamStartDrawsAFacingForEveryRingPlacement(t *testing.
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := mapload.WithdrawBorderPlacements(m); got != tc.withdrawn {
+		if got := mapload.WithdrawBorderPlacements(m, f.Table); got != tc.withdrawn {
 			t.Fatalf("mission %d: %d ring placements, want %d", tc.mission, got, tc.withdrawn)
 		}
 		kept := map[uint16]bool{}

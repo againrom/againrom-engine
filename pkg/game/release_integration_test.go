@@ -581,7 +581,7 @@ func TestReleaseCampaignJoinIdentitiesAndMission20ClubmenUseCanonicalRows(t *tes
 		t.Fatalf("open mission 100: %v", err)
 	}
 	m100 := releaseMissionMap(t, f, 100)
-	mapload.WithdrawBorderPlacements(m100)
+	mapload.WithdrawBorderPlacements(m100, f.Table)
 	fergardID := sim.EntityID(^uint32(0))
 	for i, u := range m100.Units {
 		if u.Flags&1 != 0 && u.ClassSubID == 24 {

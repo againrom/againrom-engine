@@ -107,14 +107,14 @@ func (s *mapInspectionEdits) missionStart() *editorSpeakers {
 	}
 	sp.placed = make([]int, len(authored.Units))
 	kept := 0
-	for i := range authored.Units {
+	for i, fate := range mapload.PlacementFates(authored, t) {
 		sp.placed[i] = -1
-		if !mapload.BorderWithdrawn(authored, i) {
+		if fate.Refusal == mapload.Kept {
 			sp.placed[i] = kept
 			kept++
 		}
 	}
-	mapload.WithdrawBorderPlacements(m)
+	mapload.WithdrawBorderPlacements(m, t)
 	sp.m, sp.tiers = m, entityTiers(m, t)
 	sp.records = missionSpeakerFaces(t, mapSpeakerRows(authored), s.inspector.textSelector(), speakerFaces(t))
 	started, err := startInspection(m, t, inspectionRow{route: inspectRoster})

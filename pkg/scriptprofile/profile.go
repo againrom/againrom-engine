@@ -196,10 +196,10 @@ const (
 type OnceRule uint8
 
 const (
-	// OnceEveryTrigger stores the trigger's fire-once flag on every trigger.
-	OnceEveryTrigger OnceRule = iota
-	// OnceOnCompletePair stores the fire-once flag only inside a condition
-	// pair whose two ids are both nonzero and mapped (R2-ENGINE-4292).
+	// OnceOnWrittenPair stores the trigger's fire-once flag only inside a
+	// condition pair whose two ids are both nonzero (TRIG-263).
+	OnceOnWrittenPair OnceRule = iota
+	// OnceOnCompletePair also asks that both are mapped (R2-ENGINE-4292).
 	OnceOnCompletePair
 )
 

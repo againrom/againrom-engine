@@ -1073,8 +1073,10 @@ func TestPerturbingTheClassCentreMovesOnlyTheSprite(t *testing.T) {
 // takes bytes. The stream is the synthetic builder the other load tests use;
 // nothing here reads a game install.
 func TestOnlyTheGameFrontEndBuildsAWorld(t *testing.T) {
-	units := []synth.ALMUnit{{X: 0x0500, Y: 0x0080}, {X: 0x0180, Y: 0x0300}, {X: 0x02ff, Y: 0x0000}}
-	data := synth.ALM(synth.ALMOptions{Width: 6, Height: 5, Name: "Loaded", Units: units})
+	// The last one is on the border ring, where a mission places no unit.
+	units := []synth.ALMUnit{{X: 0x0d00, Y: 0x0880}, {X: 0x0980, Y: 0x0b00}, {X: 0x0aff, Y: 0x0800}, {X: 0x0300, Y: 0x0c80}}
+	placed := len(units) - 1
+	data := synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: "Loaded", Units: units})
 
 	t.Run("the shared load path owns no world", func(t *testing.T) {
 		mv, err := LoadMapViewer(&terrain.Tileset{}, data, "x", Markers{Units: true}, StaticLayer{}, StructureLayer{})
@@ -1110,14 +1112,14 @@ func TestOnlyTheGameFrontEndBuildsAWorld(t *testing.T) {
 		if cadence1 == nil {
 			t.Fatal("loadMap handed back no cadence seam, so the map screen could re-rate nothing (0041 FR-5, DD-6)")
 		}
-		if got := v1.EntityMarkers(); got != len(units) {
-			t.Fatalf("the opened viewer holds %d entity cells, want %d", got, len(units))
+		if got := v1.EntityMarkers(); got != placed {
+			t.Fatalf("the opened viewer holds %d entity cells, want %d", got, placed)
 		}
 		for i := 0; i < 10; i++ {
 			tick1()
 		}
-		if got := v1.EntityMarkers(); got != len(units) {
-			t.Errorf("after ten ticks the viewer holds %d entity cells, want %d every tick", got, len(units))
+		if got := v1.EntityMarkers(); got != placed {
+			t.Errorf("after ten ticks the viewer holds %d entity cells, want %d every tick", got, placed)
 		}
 
 		v2, tick2, order2, cadence2, _, _, _, _, _, _, err := f.loadMap(0)
@@ -1136,8 +1138,8 @@ func TestOnlyTheGameFrontEndBuildsAWorld(t *testing.T) {
 		if v2 == v1 {
 			t.Error("the second opening handed back the SAME viewer; each opening is a fresh map screen (FR-1)")
 		}
-		if got := v2.EntityMarkers(); got != len(units) {
-			t.Errorf("the second viewer holds %d entity cells, want %d", got, len(units))
+		if got := v2.EntityMarkers(); got != placed {
+			t.Errorf("the second viewer holds %d entity cells, want %d", got, placed)
 		}
 	})
 

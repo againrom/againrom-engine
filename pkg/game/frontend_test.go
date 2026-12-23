@@ -337,8 +337,8 @@ func TestABlowReachesTheWorldOnlyThroughAnAdvance(t *testing.T) {
 // is what a Font-less front-end DOES and not how one comes about.
 func TestAFontlessFrontEndStillOpensAMap(t *testing.T) {
 	dir := t.TempDir()
-	data := synth.ALM(synth.ALMOptions{Width: 6, Height: 5, Name: "Fontless",
-		Units: []synth.ALMUnit{{X: 0x0180, Y: 0x0300}}})
+	data := synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: "Fontless",
+		Units: []synth.ALMUnit{{X: 0x0c80, Y: 0x0c80}}})
 	if err := os.WriteFile(filepath.Join(dir, "a.alm"), data, 0o644); err != nil {
 		t.Fatalf("write: %v", err)
 	}

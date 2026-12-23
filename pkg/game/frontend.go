@@ -1350,6 +1350,8 @@ func (f *FrontEnd) loadMap(index int) (*ui.Viewer, ui.MapTick, ui.MapOrder, ui.M
 	// A multiplayer map has the QUESTS card, as every second-game map does; its
 	// W key shows the card (the mission key table asks the mode).
 	mv.Viewer.SetQuestCardMode(e.Mission == 0 && !e.FromArchive)
+	// The map holds the units its mission would.
+	mapload.WithdrawBorderPlacements(mv.Map, f.Table)
 	mw, err := openMapWorld(mv.Map, f.Table, f.Units, mv.Viewer)
 	if err != nil {
 		return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, fmt.Errorf("load %s: %w", e.Source, err)

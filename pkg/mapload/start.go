@@ -723,7 +723,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 	// The spawner constructs every map actor, and the constructor draws its
 	// facing, before the join walk draws the drop cell (MOVE-119, MOVE-122,
 	// R2-ENGINE-959).
-	base.ConstructPlacementFacings(draws, withdrawnBefore(m), authoredFacings(m))
+	base.ConstructPlacementFacings(draws, withdrawnBefore(m, t), authoredFacings(m))
 	cells := DropCells(m)
 	// The map's person roster travels with the start (0159 D-9). It keys on
 	// placement ids, which the party append below never reuses: the party takes

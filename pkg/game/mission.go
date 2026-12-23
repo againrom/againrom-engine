@@ -158,7 +158,7 @@ func StartMission(fsys entrySource, n int, t *mapload.Table, diff mapload.Diffic
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", addr, err)
 	}
-	mapload.WithdrawBorderPlacements(m)
+	mapload.WithdrawBorderPlacements(m, t)
 	return StartMissionFrom(m, addr, n, t, diff, party)
 }
 
@@ -281,7 +281,7 @@ func placeParty(m *alm.Map, t *mapload.Table, party []mapload.PartyMember,
 	if authored == nil {
 		authored = m.Units
 	}
-	mapload.WithdrawPartyPlacements(m, t, placed)
+	mapload.WithdrawPartyPlacements(m, t, placed, authored)
 	return placed, authored, t, nil
 }
 

@@ -194,6 +194,7 @@ modder or developer can notice gets no entry.
 - [BASE] A network character who does not fit the original's character file, for example with a weapon that poisons, an item of a mod or a number too large for it, is now kept whole in an extended file (.chrx or .a2cx) beside the usual ones and comes back whole on the next map and in the next game, for both players, also after an update of the mod. Before, the poison and the large numbers were lost.
 - [ROM1] A trap and the casting buildings of the Beast map that hold more power than the game allows now strike with power 100, as in the original; before, they struck harder.
 - [ROM1] Save Game now shows your saves as a list by title, as in the original: the first row makes a new save, a chosen row puts its title into the field, and the game asks before it replaces a save. Before, it was a window of files and folders.
+- [BASE] On a player-made map a unit put on ground it cannot stand on, such as water, a tree or a building, or on another unit no longer appears in the mission, as in the original; one bad item in a sack no longer stops the map from loading, and the other items stay.
 
 ### For map makers and modders
 
@@ -275,6 +276,7 @@ modder or developer can notice gets no entry.
 - [BASE] The new map question also offers Randomize tiles.
 - [BASE] In the map editor traps, trap areas, casting structures and the spells of weapons, staffs and scrolls take a power up to 255, and every power above 100 makes the spell stronger. Before, a trap stopped at 100. A trap or casting structure of another editor above 100 is shown at the 100 it works at until you type a power.
 - [ROM2] Loading a mission no longer changes the formation, retreat and automatic casting you play with; Game Options shows the save's formation and retreat until you press OK or their key. A save made in a town now keeps both.
+- [BASE] The map check now names what the game leaves out of your map: a unit of an unknown kind, on blocked ground or on another unit, a bad item, and a trigger that loses its run-once mark.
 
 ### For developers
 

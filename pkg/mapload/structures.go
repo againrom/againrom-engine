@@ -3,6 +3,7 @@ package mapload
 import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/sim"
 )
 
 // The definition entry's four parameter positions, and how wide a row has to be
@@ -327,6 +328,35 @@ func deriveTaken(m *alm.Map, t *Table) ([]byte, StructureCounts, []bool) {
 		walk(f, plane, taken, w, h, &c)
 	}
 	return plane, c, taken
+}
+
+// placementPlane is PassabilityWith with the original's object bit beside the
+// other two: a tree, the border and a structure's closed cell set it, its open
+// cell clears it (TERR-PASS-051, R2-ENGINE-809).
+func placementPlane(m *alm.Map, t *Table) []byte {
+	plane, _, taken := deriveTaken(m, t)
+	for i := range plane {
+		object := planeAt(m.Overlay, i) != 0 || plane[i]&blockAir != 0
+		if taken != nil && taken[i] {
+			object = plane[i]&blockGround != 0
+		}
+		if object {
+			plane[i] |= staticObject
+		}
+	}
+	return plane
+}
+
+// placementMask is the bits of placementPlane that refuse a unit of domain d
+// (MOVE-394): a ghost or a bee crosses closed ground and stops at an object.
+func placementMask(d sim.Domain) byte {
+	switch d {
+	case sim.DomainGhost:
+		return staticObject
+	case sim.DomainAir:
+		return blockAir
+	}
+	return blockGround
 }
 
 // StructureCells is, per in-bounds cell and row-major, whether a placed

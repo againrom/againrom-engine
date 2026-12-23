@@ -270,7 +270,7 @@ func secondCensusParty(defs *Definitions) []mapload.PartyMember {
 func secondMapCensus(m *alm.Map, n int, t *mapload.Table, party []mapload.PartyMember, src entrySource) SecondMapCensus {
 	c := SecondMapCensus{Mission: n, Placements: len(m.Units)}
 	authored := slices.Clone(m.Units)
-	c.Withdrawn = mapload.WithdrawBorderPlacements(m)
+	c.Withdrawn = mapload.WithdrawBorderPlacements(m, t)
 	secondPlacementRows(&c, m, t)
 	secondStructureRows(&c, m, t)
 	secondLootRows(&c, m, t)

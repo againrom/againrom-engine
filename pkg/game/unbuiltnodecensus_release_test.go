@@ -257,7 +257,7 @@ func TestReleaseScriptUnbuiltNodeCensus(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		mapload.WithdrawBorderPlacements(m)
+		mapload.WithdrawBorderPlacements(m, f.Table)
 		for _, roster := range unbuiltCensusRosters(f) {
 			refs := campaignScriptRefs(m, f.Table, roster.party, censusMissionNumber(name))
 			if roster.full {

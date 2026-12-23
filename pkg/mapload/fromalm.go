@@ -267,7 +267,7 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 	// people hands the boundary nothing to look in rather than an empty map.
 	// A map for several players sets the session flag that keeps every creature
 	// at its row, whatever the chosen difficulty (UNIT-GATE-013, R2-ENGINE-509).
-	if m != nil && m.Meta.Word70 > 1 {
+	if sessionMap(m) {
 		diff = DifficultyNormal
 	}
 	var roster map[sim.EntityID]PartyMember
@@ -539,12 +539,13 @@ func sacksFrom(m *alm.Map, t *Table) ([]sim.Sack, error) {
 		if x < 0 || y < 0 || int(x) >= w || int(y) >= h {
 			continue
 		}
-		items := make([]sim.ItemInstance, len(r.Elements))
-		for i, e := range r.Elements {
-			items[i], err = ItemInstanceFromLoot(e, m, t)
-			if err != nil {
-				return nil, err
-			}
+		made, err := lootItems(r, m, t)
+		if err != nil {
+			return nil, err
+		}
+		items := make([]sim.ItemInstance, len(made))
+		for i, element := range made {
+			items[i] = element.item
 		}
 		out = append(out, sim.Sack{X: x, Y: y, Gold: r.Gold, ItemInstances: items})
 	}
@@ -595,20 +596,63 @@ func stockFrom(m *alm.Map, t *Table) ([]ownedStock, error) {
 		if !ok {
 			continue
 		}
-		items := make([]ownedStockItem, len(r.Elements))
-		for i, e := range r.Elements {
-			items[i].item, err = ItemInstanceFromLoot(e, m, t)
-			items[i].use = e.Field04 != 0
-			if err != nil {
-				return nil, err
-			}
+		items, err := lootItems(r, m, t)
+		if err != nil {
+			return nil, err
 		}
 		out = append(out, ownedStock{id: sim.EntityID(idx), items: items, gold: r.Gold})
 	}
 	return out, nil
 }
 
+// lootItems is the items the original makes of record r's elements, in order.
+func lootItems(r alm.LootRecord, m *alm.Map, t *Table) ([]ownedStockItem, error) {
+	items := make([]ownedStockItem, 0, len(r.Elements))
+	for _, e := range r.Elements {
+		if LeftOutLoot(e, m) != nil {
+			continue
+		}
+		item, err := ItemInstanceFromLoot(e, m, t)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, ownedStockItem{item: item, use: e.Field04 != 0})
+	}
+	return items, nil
+}
+
+// LeftOutItem is why the original makes no item of a loot element and goes on
+// with the next: its code has class 0 or 15 (ITEM-LOAD-180), or it links type-9
+// record Record, counted from 1, that has a cell (ALM-LINK-322).
+type LeftOutItem struct {
+	Code   uint16
+	Record uint32
+}
+
+func (e *LeftOutItem) Error() string {
+	if e.Record == 0 {
+		return fmt.Sprintf("alm: loot item %#04x has class 0 or 15", e.Code)
+	}
+	return fmt.Sprintf("alm: loot item %#04x links type9 record %d, which has a cell", e.Code, e.Record)
+}
+
+// LeftOutLoot answers that reason for element of m, or nil.
+func LeftOutLoot(element alm.LootElement, m *alm.Map) *LeftOutItem {
+	if class := data.ItemCode(element.ItemCode()).Class(); class == 0 || class == 15 {
+		return &LeftOutItem{Code: element.ItemCode()}
+	}
+	if n := element.TileMarkerIndex; n != 0 && n <= uint32(len(m.Enchantments)) {
+		if recipe := m.Enchantments[n-1]; recipe.X != 0 || recipe.Y != 0 {
+			return &LeftOutItem{Code: element.ItemCode(), Record: n}
+		}
+	}
+	return nil
+}
+
 func ItemInstanceFromLoot(element alm.LootElement, m *alm.Map, t *Table) (sim.ItemInstance, error) {
+	if out := LeftOutLoot(element, m); out != nil {
+		return sim.ItemInstance{}, out
+	}
 	item := ItemInstanceFromCode(element.ItemCode(), t)
 	if element.TileMarkerIndex == 0 {
 		return item, nil
@@ -618,9 +662,6 @@ func ItemInstanceFromLoot(element alm.LootElement, m *alm.Map, t *Table) (sim.It
 		return sim.ItemInstance{}, fmt.Errorf("alm: loot item %#04x links type9 record %d, but the map holds %d", item.Code, element.TileMarkerIndex, len(m.Enchantments))
 	}
 	recipe := m.Enchantments[index]
-	if recipe.X != 0 || recipe.Y != 0 {
-		return sim.ItemInstance{}, fmt.Errorf("alm: loot item %#04x links ineligible type9 record %d at (%d,%d)", item.Code, element.TileMarkerIndex, recipe.X, recipe.Y)
-	}
 	appendEffect := func(kind uint32, operand uint32) error {
 		if kind > 255 {
 			return fmt.Errorf("alm: type9 record %d effect kind %d exceeds u8", element.TileMarkerIndex, kind)

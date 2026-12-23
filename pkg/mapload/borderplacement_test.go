@@ -34,7 +34,7 @@ func TestWithdrawBorderPlacementsKeepsInteriorUnitsInOrder(t *testing.T) {
 	}
 	m := &alm.Map{Width: w, Height: h, Units: units}
 
-	if got := mapload.WithdrawBorderPlacements(m); got != 6 {
+	if got := mapload.WithdrawBorderPlacements(m, nil); got != 6 {
 		t.Fatalf("withdrew %d placements, want 6", got)
 	}
 	var ids []uint16
@@ -50,10 +50,10 @@ func TestWithdrawBorderPlacementsKeepsInteriorUnitsInOrder(t *testing.T) {
 			t.Fatalf("survivors %v, want %v", ids, want)
 		}
 	}
-	if again := mapload.WithdrawBorderPlacements(m); again != 0 {
+	if again := mapload.WithdrawBorderPlacements(m, nil); again != 0 {
 		t.Fatalf("a second pass withdrew %d placements, want 0", again)
 	}
-	if mapload.WithdrawBorderPlacements(nil) != 0 {
+	if mapload.WithdrawBorderPlacements(nil, nil) != 0 {
 		t.Fatal("nil map withdrew placements")
 	}
 }
@@ -107,7 +107,7 @@ func TestFromALMWithDropsOwnerlessRecord(t *testing.T) {
 		t.Fatalf("FromALMWith changed the caller's map: %d units", len(m.Units))
 	}
 	start := build()
-	if got := mapload.WithdrawBorderPlacements(start); got != 2 {
+	if got := mapload.WithdrawBorderPlacements(start, nil); got != 2 {
 		t.Fatalf("mission start withdrew %d records, want 2", got)
 	}
 	if len(start.Units) != 2 || start.Units[0].UnitID != 100 || start.Units[1].UnitID != 102 {

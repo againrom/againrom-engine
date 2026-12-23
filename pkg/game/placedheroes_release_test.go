@@ -45,7 +45,7 @@ func TestReleasePlacedHeroOrdinals(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		mapload.WithdrawBorderPlacements(m)
+		mapload.WithdrawBorderPlacements(m, f.Table)
 		maps[n] = m
 	}
 	for _, roster := range unbuiltCensusRosters(f)[:4] {

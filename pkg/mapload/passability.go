@@ -236,11 +236,12 @@ func (a arms) block() byte {
 	return c
 }
 
-// Static values of the original's terrain plane: a blocked cell, a cell with
-// scenery, a border cell.
+// Static values of the original's terrain plane: a blocked cell, the object
+// bit, a cell with scenery, a border cell.
 const (
 	staticBlocked byte = 1
-	staticScenery byte = 5
+	staticObject  byte = 4
+	staticScenery      = staticBlocked | staticObject
 	staticBorder  byte = 0x1f
 )
 

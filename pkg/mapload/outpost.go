@@ -5,6 +5,10 @@ import (
 	"againrom/pkg/sim"
 )
 
+// sessionMap reports a map for several players: its mode word above 1, as a
+// signed number (R2-ENGINE-2651).
+func sessionMap(m *alm.Map) bool { return m != nil && int32(m.Meta.Word70) > 1 }
+
 // SelfMark is what the map gives the Self loop: the gate, type-0 dword 0x84
 // above 1, and the slot of the first type-5 record, in file order, whose name
 // is exactly Self, 0 for none (R2-ENGINE-4044).
@@ -12,7 +16,7 @@ func SelfMark(m *alm.Map) (runs bool, self uint32) {
 	if self = playerNamed(m, "Self"); self == 0 {
 		return false, 0
 	}
-	return m.Meta.Word70 > 1, self
+	return sessionMap(m), self
 }
 
 // RosterMarks are the slots of the map Players a network seat's relations come
@@ -43,7 +47,7 @@ func Outposts(m *alm.Map, t *Table) sim.OutpostMap {
 	if m == nil {
 		return sim.OutpostMap{Rule: sim.MapOutpostRule}
 	}
-	out := sim.OutpostMap{Runs: m.Meta.Word70 > 1, Rule: sim.MapOutpostRule}
+	out := sim.OutpostMap{Runs: sessionMap(m), Rule: sim.MapOutpostRule}
 	entries, _ := m.OutpostEntries()
 	var actions []alm.ScriptNode
 	if src, err := m.Script(); err == nil && len(entries) != 0 {

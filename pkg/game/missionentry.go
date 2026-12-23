@@ -706,7 +706,7 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		}
 		// A fresh start drops the placements the original loader refuses.
 		// A resume rebuilds its placement set from the saved actors.
-		mapload.WithdrawBorderPlacements(mv.Map)
+		mapload.WithdrawBorderPlacements(mv.Map, table)
 		town := r.town
 		if town == nil {
 			town = ports.session.Town
