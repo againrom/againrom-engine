@@ -156,7 +156,7 @@ func TestAnExplicitCastOneManaShortIsRefused(t *testing.T) {
 
 	ordered := build(t)
 	Step(ordered, []Command{spCast(1, 2, 1)})
-	for range 4 {
+	for range 3 {
 		if len(ordered.bookCasts) != 1 || spAt(t, ordered, 1).X != 0 {
 			t.Fatalf("the cast does not wait in place for its mana: %+v", ordered.bookCasts)
 		}

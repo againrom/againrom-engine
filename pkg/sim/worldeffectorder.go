@@ -155,7 +155,9 @@ func (w *World) stepWorldSpellEffects(obs *castObs) {
 			deadAreas[r.Index] = !w.tickCellEffect(int(r.Index), obs)
 		case EffectNativeDelivery:
 			d := &w.deliveries[r.Index]
-			if !d.Released {
+			if d.fresh {
+				d.fresh = false
+			} else if !d.Released {
 				d.Remaining--
 				if int16(d.Remaining) > 0 {
 					if d.TransportStopped {

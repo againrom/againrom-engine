@@ -29,7 +29,7 @@ func partOfPass(p stepPass, turn bool) StepPart {
 		return PartScript
 	case p == passRecount:
 		return PartActivating
-	case p == passGroups, p == passPatrols, p == passWithdrawals:
+	case p == passGroups:
 		return PartAI
 	}
 	return PartOther

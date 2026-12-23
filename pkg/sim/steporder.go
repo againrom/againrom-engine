@@ -7,28 +7,21 @@ import "slices"
 type stepPass uint8
 
 const (
-	// passScript, passGroups, passCellMoves, passPatrols, passWithdrawals and
-	// passBuildings act only on the group phase of the cycle.
+	// passScript, passGroups, passCellMoves and passBuildings act only on the
+	// group phase of the cycle.
 	passScript stepPass = iota
 	passGroups
 	passCellMoves
-	passPatrols
-	passWithdrawals
 	passBuildings
 	passRecount
-	// passSessionWorld and passNativeWorld are the world phase of each clock.
-	passSessionWorld
-	passNativeWorld
-	passUndying
+	// passWorld is the world phase of the World's clock.
+	passWorld
 	passStanding
 	passMarks
 	// passStarted notes the casts that stood before the group pass and the
 	// commands; passHeld finds the ones begun since.
 	passStarted
 	passHeld
-	// passInterrupts finds the casts the commands are about to replace, in a
-	// step that advances casts before it takes commands.
-	passInterrupts
 	passCommands
 	passScriptCasts
 	passBuildingCasts
@@ -46,25 +39,13 @@ const (
 	passClose
 )
 
-// sessionStepOrder is the first game's step. It takes the commands after the
-// effects and the casts of the step, where AI-371 and SESS-283 drain them
-// before both (DIV-7052).
-var sessionStepOrder = []stepPass{
-	passPickups, passPendingOrders, passUndying,
-	passScript, passGroups, passPatrols, passWithdrawals, passBuildings, passSessionWorld,
-	passStanding, passMarks,
-	passWorldEffects, passActorEffects, passScriptCasts, passBuildingCasts,
-	passTurns, passInterrupts, passCasts, passCommands, passAutoCasts, passSupport,
-	passOrders, passWalk, passStrikes, passClose,
-}
-
-// nativeStepOrder is the second game's step (R2-ENGINE-4980, R2-ENGINE-5136):
-// the group turn or the world phase, the commands, the bodies that cast for a
-// script or a building, the areas, then the actors, whose effects precede
-// their orders.
-var nativeStepOrder = []stepPass{
-	passRecount, passUndying, passStanding, passMarks, passStarted,
-	passScript, passGroups, passCellMoves, passBuildings, passNativeWorld,
+// stepOrder is the step of both games (AI-371, SESS-283, R2-ENGINE-4980,
+// R2-ENGINE-5136): the group turn or the world phase, the commands, the bodies
+// that cast for a script or a building, the areas, then the actors, whose
+// effects precede their orders.
+var stepOrder = []stepPass{
+	passRecount, passStanding, passMarks, passStarted,
+	passScript, passGroups, passCellMoves, passBuildings, passWorld,
 	passCommands, passHeld,
 	passScriptCasts, passBuildingCasts, passWorldEffects, passActorEffects,
 	passPickups, passPendingOrders,
@@ -86,9 +67,11 @@ type stepRun struct {
 	pickedUp      []EntityID
 	buildingCasts []scriptCast
 	// started holds the book casts that stood at passStarted, and dueMarked
-	// tells that the pass marked the pending script casts it found.
-	started   []bookCast
-	dueMarked bool
+	// tells that the pass marked the pending script casts it found. deliveries
+	// is the number of spells in flight there.
+	started    []bookCast
+	dueMarked  bool
+	deliveries int
 	// held names the casters whose cast does not advance in this step.
 	held         map[EntityID]bool
 	released     map[EntityID]bool
@@ -115,14 +98,6 @@ func (w *World) runStepPass(p stepPass, r *stepRun) {
 		if groupTurn {
 			w.retryCellMoves()
 		}
-	case passPatrols:
-		if groupTurn {
-			w.actorPass()
-		}
-	case passWithdrawals:
-		if groupTurn {
-			w.withdrawalPassObserved(r.withdrawals)
-		}
 	case passBuildings:
 		if groupTurn {
 			r.buildingCasts = w.buildingCasterPicks()
@@ -137,22 +112,11 @@ func (w *World) runStepPass(p stepPass, r *stepRun) {
 		if w.activityCache == nil {
 			w.activityCache = w.rom2ActivityMask()
 		}
-	case passSessionWorld:
-		w.runSessionWorldPhase(r.obs)
-	case passNativeWorld:
-		if r.phase == worldPassPhase {
-			w.summonCapPass()
-			w.periodicBuildings()
-		}
-	case passUndying:
-		// An undying unit has not died at any health, so a script pass that
-		// clears it below zero starts a death this step awards (DIV-4009).
-		for i := range w.entities {
-			if w.entities[i].Undying {
-				r.standing[w.entities[i].ID] = true
-			}
-		}
+	case passWorld:
+		tickClocks[w.game.tickClock].worldPhase(w)
 	case passStanding:
+		// It stands before the script, so a health the script clears below zero
+		// starts a death this step awards.
 		// A world with no layer here has nothing to recompute for one first
 		// present later in the step.
 		if len(w.effects) == 0 && len(w.areaCosts) == 0 {
@@ -168,14 +132,15 @@ func (w *World) runStepPass(p stepPass, r *stepRun) {
 		// life in steps.
 		w.decaySpellEffects()
 	case passStarted:
-		r.started, r.dueMarked = slices.Clone(w.bookCasts), true
+		r.started, r.dueMarked, r.deliveries = slices.Clone(w.bookCasts), true, len(w.deliveries)
 		for i := range w.casts {
 			w.casts[i].due = true
 		}
 	case passHeld:
 		r.held = w.castsBegunSince(r.started)
-	case passInterrupts:
-		r.held = unionOfClaims(r.held, w.manualActionInterruptions(r.cmds))
+		for i := r.deliveries; i < len(w.deliveries); i++ {
+			w.deliveries[i].fresh = true
+		}
 	case passCommands:
 		r.claimed = unionOfClaims(r.claimed, w.applyCommands(r.cmds, r.obs))
 	case passScriptCasts:

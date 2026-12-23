@@ -838,7 +838,7 @@ type Entity struct {
 }
 
 // Guard is the constructor/felled default. Patrol, Defend, Follow and
-// acquire-in-place are dispatched by actorPass. AI-STATE-011 and
+// acquire-in-place each have their own arm. AI-STATE-011 and
 // AI-FOLLOWSET-116 supply the state numbers; player Defend and the script
 // setters share the same persisted actor states, not group-name semantics.
 //
@@ -856,7 +856,7 @@ type Entity struct {
 //
 // IT HAS NO ARM, and that is D-1's seam rather than an omission: arm 3 is the
 // law's engage routine and re-issuing an order this package already holds would
-// be a behaviour, not a transcription. actorPass has no case for it, so an
+// be a behaviour, not a transcription. No dispatch has a case for it, so an
 // engaging member is left in every field exactly as it was before this state
 // existed — which is what makes writing it a change of ownership and not a
 // change of behaviour.

@@ -125,6 +125,32 @@ func TestMidStrikeScrollCurrentSAVKeepsReservationBesidePhysicalBody(t *testing.
 	}
 }
 
+// midStrikeStartsInItsStep checks an order given at progress zero: the drain
+// precedes the actors (SESS-283), so its row is admitted and starts in the step
+// that takes it. A LOAD goes on alike, and the old strike never lands.
+func midStrikeStartsInItsStep(t *testing.T, f *FrontEnd, started bool) {
+	t.Helper()
+	w := f.live.world
+	h := pendingVictimEntity(t, w, 1)
+	if !started || h.PendingOrder.Kind != sim.PendingNone || h.HasAttackTarget {
+		t.Fatalf("the order did not start in its own step: %+v", h)
+	}
+	raw, _, _ := saveCurrentEffect(t, f)
+	cold := openCurrentEffectSave(t, f, raw)
+	assertCurrentWorldEqual(t, w, cold.live.world, "started order SAVE cut")
+	for n := 0; pendingVictimEntity(t, w, 2).HP <= 40; n++ {
+		if n == 160 {
+			t.Fatal("the started order never landed")
+		}
+		sim.Step(w, nil)
+		sim.Step(cold.live.world, nil)
+		assertCurrentWorldEqual(t, w, cold.live.world, "started order application")
+	}
+	if pendingVictimEntity(t, w, 3).HP != 200 {
+		t.Fatal("the started order let the old strike land")
+	}
+}
+
 func TestMidStrikeKnownLogicalScrollRowsCurrentSAVKeepPointerAndActiveSpell(t *testing.T) {
 	for _, ready := range []bool{false, true} {
 		f := midStrikeScrollFront(t)
@@ -142,8 +168,13 @@ func TestMidStrikeKnownLogicalScrollRowsCurrentSAVKeepPointerAndActiveSpell(t *t
 		before := pendingVictimEntity(t, w, 1)
 		f.live.pending = []sim.Command{sim.UseScroll(1, 0, 2)}
 		f.live.tick()
+		if !ready {
+			casts := w.ScrollCasts()
+			midStrikeStartsInItsStep(t, f, len(casts) == 1 && casts[0].Started)
+			continue
+		}
 		h := pendingVictimEntity(t, w, 1)
-		if h.PendingOrder.Kind != sim.PendingScroll || h.PendingOrder.RowAdmitted == ready || h.AttackPhase != before.AttackPhase || h.AttackCountdown != before.AttackCountdown || h.WeaponSpell != 9 || len(w.ScrollCasts()) != 1 || w.ScrollCasts()[0].Started {
+		if h.PendingOrder.Kind != sim.PendingScroll || h.PendingOrder.RowAdmitted || h.AttackPhase != before.AttackPhase || h.AttackCountdown != before.AttackCountdown || h.WeaponSpell != 9 || len(w.ScrollCasts()) != 1 || w.ScrollCasts()[0].Started {
 			t.Fatal("scroll pointer setter conflated logical progress, active Spell and physical carrier")
 		}
 		raw, doc, supplement := saveCurrentEffect(t, f)
@@ -158,26 +189,24 @@ func TestMidStrikeKnownLogicalScrollRowsCurrentSAVKeepPointerAndActiveSpell(t *t
 		if id, _, ok := sim.ScrollSpell(reserved[0].Item); !ok || id != 6 || reserved[0].Started {
 			t.Fatal("current scroll pointer was not stored before logical row admission")
 		}
-		if ready {
-			order := savedRecordRawForTest(t, *r, "U158")
-			if order[8] != 0 || order[9] != 1 || savedRecordValueForTest(t, *r, "U5C") != savedRecordValueForTest(t, *generatedActorRecord(t, &doc, 3), "Identity") {
-				t.Fatal("physical Ready bypassed logical scroll progress")
-			}
-			incomplete := midStrikeSAVControl(t, f, doc, func(row *sim.ActorContinuation) { row.Retreat.Complete = false })
-			for range 2 {
-				sim.Step(w, nil)
-				sim.Step(cold.live.world, nil)
-				sim.Step(incomplete.live.world, nil)
-				assertCurrentWorldEqual(t, w, cold.live.world, "logical completion to scroll row")
-			}
-			if !pendingVictimEntity(t, w, 1).PendingOrder.RowAdmitted || pendingVictimEntity(t, incomplete.live.world, 1).PendingOrder.RowAdmitted || incomplete.live.world.ScrollCasts()[0].Started {
-				t.Fatal("completion-only loss did not govern first scroll row")
-			}
-			raw, doc, _ = saveCurrentEffect(t, f)
-			cold = openCurrentEffectSave(t, f, raw)
-			r = generatedActorRecord(t, &doc, 1)
-		}
 		order := savedRecordRawForTest(t, *r, "U158")
+		if order[8] != 0 || order[9] != 1 || savedRecordValueForTest(t, *r, "U5C") != savedRecordValueForTest(t, *generatedActorRecord(t, &doc, 3), "Identity") {
+			t.Fatal("physical Ready bypassed logical scroll progress")
+		}
+		incomplete := midStrikeSAVControl(t, f, doc, func(row *sim.ActorContinuation) { row.Retreat.Complete = false })
+		for range 2 {
+			sim.Step(w, nil)
+			sim.Step(cold.live.world, nil)
+			sim.Step(incomplete.live.world, nil)
+			assertCurrentWorldEqual(t, w, cold.live.world, "logical completion to scroll row")
+		}
+		if !pendingVictimEntity(t, w, 1).PendingOrder.RowAdmitted || pendingVictimEntity(t, incomplete.live.world, 1).PendingOrder.RowAdmitted || incomplete.live.world.ScrollCasts()[0].Started {
+			t.Fatal("completion-only loss did not govern first scroll row")
+		}
+		raw, doc, _ = saveCurrentEffect(t, f)
+		cold = openCurrentEffectSave(t, f, raw)
+		r = generatedActorRecord(t, &doc, 1)
+		order = savedRecordRawForTest(t, *r, "U158")
 		if order[8] != 8 || order[9] != 2 || binary.LittleEndian.Uint32(savedRecordRawForTest(t, *r, "U54")) != 0xd || savedRecordValueForTest(t, *r, "U5C") != savedRecordValueForTest(t, *generatedActorRecord(t, &doc, 2), "Identity") || savedRecordValueForTest(t, *r, "U64") != 0 || pendingVictimEntity(t, w, 1).WeaponSpell != 9 {
 			t.Fatal("admitted scroll row substituted the active Spell or lost requested row stores")
 		}
@@ -462,34 +491,36 @@ func TestMidStrikeKnownLogicalRowsCurrentSAVRetainSeparatePhysicalCarrier(t *tes
 		before := pendingVictimEntity(t, w, 1)
 		f.live.pending = []sim.Command{sim.Cast(1, 2, 6)}
 		f.live.tick()
+		if !ready {
+			midStrikeStartsInItsStep(t, f, len(w.Actions().Books) == 1)
+			continue
+		}
 		h := pendingVictimEntity(t, w, 1)
-		if h.AttackTarget != 3 || h.AttackPhase != before.AttackPhase || h.AttackCountdown != before.AttackCountdown || h.PendingOrder.RowAdmitted == ready || len(w.Actions().Books) != 0 || h.Retreat.Progress != before.Retreat.Progress || h.Retreat.Complete != before.Retreat.Complete {
+		if h.AttackTarget != 3 || h.AttackPhase != before.AttackPhase || h.AttackCountdown != before.AttackCountdown || h.PendingOrder.RowAdmitted || len(w.Actions().Books) != 0 || h.Retreat.Progress != before.Retreat.Progress || h.Retreat.Complete != before.Retreat.Complete {
 			t.Fatalf("setter replaced independent logical/physical fields: ready=%v before=%+v after=%+v", ready, before, h)
 		}
 		raw, doc, _ := saveCurrentEffect(t, f)
 		cold := openCurrentEffectSave(t, f, raw)
 		assertCurrentWorldEqual(t, w, cold.live.world, "known logical request SAVE cut")
-		if ready {
-			actor := generatedActorRecord(t, &doc, 1)
-			order := savedRecordRawForTest(t, *actor, "U158")
-			if order[8] != 0 || order[9] != 1 || savedRecordValueForTest(t, *actor, "U5C") != savedRecordValueForTest(t, *generatedActorRecord(t, &doc, 3), "Identity") {
-				t.Fatal("physical Ready bypassed known nonzero logical progress on SAVE")
-			}
-			incomplete := midStrikeSAVControl(t, f, doc, func(row *sim.ActorContinuation) { row.Retreat.Complete = false })
-			for range 2 {
-				sim.Step(w, nil)
-				sim.Step(cold.live.world, nil)
-				sim.Step(incomplete.live.world, nil)
-				assertCurrentWorldEqual(t, w, cold.live.world, "known completion to row admission")
-			}
-			if !pendingVictimEntity(t, w, 1).PendingOrder.RowAdmitted || pendingVictimEntity(t, incomplete.live.world, 1).PendingOrder.RowAdmitted || pendingVictimEntity(t, incomplete.live.world, 1).Retreat.Progress != 1 || len(incomplete.live.world.Actions().Books) != 0 {
-				t.Fatal("completion-only control did not govern first row admission")
-			}
-			raw, doc, _ = saveCurrentEffect(t, f)
-			cold = openCurrentEffectSave(t, f, raw)
-		}
 		actor := generatedActorRecord(t, &doc, 1)
 		order := savedRecordRawForTest(t, *actor, "U158")
+		if order[8] != 0 || order[9] != 1 || savedRecordValueForTest(t, *actor, "U5C") != savedRecordValueForTest(t, *generatedActorRecord(t, &doc, 3), "Identity") {
+			t.Fatal("physical Ready bypassed known nonzero logical progress on SAVE")
+		}
+		incomplete := midStrikeSAVControl(t, f, doc, func(row *sim.ActorContinuation) { row.Retreat.Complete = false })
+		for range 2 {
+			sim.Step(w, nil)
+			sim.Step(cold.live.world, nil)
+			sim.Step(incomplete.live.world, nil)
+			assertCurrentWorldEqual(t, w, cold.live.world, "known completion to row admission")
+		}
+		if !pendingVictimEntity(t, w, 1).PendingOrder.RowAdmitted || pendingVictimEntity(t, incomplete.live.world, 1).PendingOrder.RowAdmitted || pendingVictimEntity(t, incomplete.live.world, 1).Retreat.Progress != 1 || len(incomplete.live.world.Actions().Books) != 0 {
+			t.Fatal("completion-only control did not govern first row admission")
+		}
+		raw, doc, _ = saveCurrentEffect(t, f)
+		cold = openCurrentEffectSave(t, f, raw)
+		actor = generatedActorRecord(t, &doc, 1)
+		order = savedRecordRawForTest(t, *actor, "U158")
 		if order[8] != 8 || order[9] != 2 || binary.LittleEndian.Uint32(savedRecordRawForTest(t, *actor, "U54")) != 0xd || savedRecordValueForTest(t, *actor, "U5C") != savedRecordValueForTest(t, *generatedActorRecord(t, &doc, 2), "Identity") || savedRecordValueForTest(t, *actor, "U64") == 0 {
 			t.Fatal("known logical zero did not install ordinary actor row stores")
 		}
@@ -519,51 +550,71 @@ func TestMidStrikeKnownLogicalRowsCurrentSAVRetainSeparatePhysicalCarrier(t *tes
 }
 
 func TestMidStrikeKnownZeroPickupRowSAVTransferCompletionAndNextDecision(t *testing.T) {
-	f := midStrikeCastFront(t)
-	w := f.live.world
-	f.live.tick()
-	a := w.Actions()
-	a.Actors[0].ActorState = 0x16
-	a.Actors[0].Retreat = &sim.RetreatContinuation{Known: true}
-	if err := w.RestoreActions(a, nil); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.ReplaceGroundSacks([]sim.Sack{{X: 10, Y: 10, Gold: 500}}); err != nil {
-		t.Fatal(err)
-	}
-	before := pendingVictimEntity(t, w, 1)
-	sim.Step(w, []sim.Command{sim.PickUp(1, sim.CellPoint{X: 10, Y: 10})})
-	if h := pendingVictimEntity(t, w, 1); !h.PendingOrder.RowAdmitted || h.AttackPhase != before.AttackPhase || h.AttackCountdown != before.AttackCountdown || len(w.Sacks()) != 1 || w.Purse(1) != 0 {
-		t.Fatal("pickup row admission applied or lost the separate completed carrier")
-	}
-	raw, doc, _ := saveCurrentEffect(t, f)
-	r := generatedActorRecord(t, &doc, 1)
-	order := savedRecordRawForTest(t, *r, "U158")
-	if order[8] != 7 || order[9] != 0 || binary.LittleEndian.Uint32(savedRecordRawForTest(t, *r, "U54")) != 2 || savedRecordValueForTest(t, *r, "U6C") != uint32(before.AttackCountdown) {
-		t.Fatal("ordinary SAV lacks pickup row stores beside retained physical carrier")
-	}
-	cold := openCurrentEffectSave(t, f, raw)
-	assertCurrentWorldEqual(t, w, cold.live.world, "pickup row SAVE cut")
-	loss := midStrikeSAVControl(t, f, doc, func(row *sim.ActorContinuation) { row.PendingOrder.X = 14 })
-	f.live.tick()
-	cold.live.tick()
-	loss.live.tick()
-	assertCurrentWorldEqual(t, w, cold.live.world, "pickup transfer and completion")
-	h := pendingVictimEntity(t, w, 1)
-	if len(w.Sacks()) != 0 || w.Purse(1) != 500 || len(loss.live.world.Sacks()) != 1 || h.ActorState != 2 || h.PendingOrder.Kind != sim.PendingPickupComplete || pendingVictimEntity(t, w, 3).HP != 200 {
-		t.Fatal("pickup transfer/completion conflated the next decision or reapplied old carrier")
-	}
-	raw, doc, _ = saveCurrentEffect(t, f)
-	r = generatedActorRecord(t, &doc, 1)
-	order = savedRecordRawForTest(t, *r, "U158")
-	if binary.LittleEndian.Uint32(savedRecordRawForTest(t, *r, "U50")) != 0xc || order[8] != 0 || binary.LittleEndian.Uint32(order[0x50:]) != 1 {
-		t.Fatal("completion SAVE cut lost separate completion stores")
-	}
-	cold = openCurrentEffectSave(t, f, raw)
-	f.live.tick()
-	cold.live.tick()
-	assertCurrentWorldEqual(t, w, cold.live.world, "completion first next decision")
-	if h := pendingVictimEntity(t, w, 1); h.ActorState == 2 || h.PendingOrder.Kind != sim.PendingNone || h.HasAttackTarget || pendingVictimEntity(t, w, 3).HP != 200 {
-		t.Fatal("completion first decision applied completed physical carrier")
+	// The first taker stands on the sack's cell and takes it in the step of the
+	// order (SESS-283). The second walks one cell, so its admitted row stands
+	// between steps before the transfer.
+	for _, cell := range []sim.CellPoint{{X: 10, Y: 10}, {X: 9, Y: 10}} {
+		f := midStrikeCastFront(t)
+		w := f.live.world
+		f.live.tick()
+		a := w.Actions()
+		a.Actors[0].ActorState = 0x16
+		a.Actors[0].Retreat = &sim.RetreatContinuation{Known: true}
+		if err := w.RestoreActions(a, nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.ReplaceGroundSacks([]sim.Sack{{X: int32(cell.X), Y: int32(cell.Y), Gold: 500}}); err != nil {
+			t.Fatal(err)
+		}
+		before := pendingVictimEntity(t, w, 1)
+		sim.Step(w, []sim.Command{sim.PickUp(1, cell)})
+		if cell.X != 10 {
+			for n := 0; ; n++ {
+				h := pendingVictimEntity(t, w, 1)
+				if h.X == 9 && h.Transit == 0 {
+					break
+				}
+				if n == 80 {
+					t.Fatal("the taker never reached the sack")
+				}
+				sim.Step(w, nil)
+			}
+			if h := pendingVictimEntity(t, w, 1); !h.PendingOrder.RowAdmitted || len(w.Sacks()) != 1 || w.Purse(1) != 0 {
+				t.Fatal("pickup row admission applied early or was lost")
+			}
+			raw, doc, _ := saveCurrentEffect(t, f)
+			r := generatedActorRecord(t, &doc, 1)
+			order := savedRecordRawForTest(t, *r, "U158")
+			if order[8] != 7 || order[9] != 0 || binary.LittleEndian.Uint32(savedRecordRawForTest(t, *r, "U54")) != 2 || savedRecordValueForTest(t, *r, "U6C") != uint32(before.AttackCountdown) {
+				t.Fatal("ordinary SAV lacks pickup row stores beside retained physical carrier")
+			}
+			cold := openCurrentEffectSave(t, f, raw)
+			assertCurrentWorldEqual(t, w, cold.live.world, "pickup row SAVE cut")
+			loss := midStrikeSAVControl(t, f, doc, func(row *sim.ActorContinuation) { row.PendingOrder.X = 14 })
+			f.live.tick()
+			cold.live.tick()
+			loss.live.tick()
+			assertCurrentWorldEqual(t, w, cold.live.world, "pickup transfer and completion")
+			if len(loss.live.world.Sacks()) != 1 {
+				t.Fatal("the shifted row cell still took the sack")
+			}
+		}
+		h := pendingVictimEntity(t, w, 1)
+		if len(w.Sacks()) != 0 || w.Purse(1) != 500 || h.ActorState != 2 || h.PendingOrder.Kind != sim.PendingPickupComplete || pendingVictimEntity(t, w, 3).HP != 200 {
+			t.Fatal("pickup transfer/completion conflated the next decision or reapplied old carrier")
+		}
+		raw, doc, _ := saveCurrentEffect(t, f)
+		r := generatedActorRecord(t, &doc, 1)
+		order := savedRecordRawForTest(t, *r, "U158")
+		if binary.LittleEndian.Uint32(savedRecordRawForTest(t, *r, "U50")) != 0xc || order[8] != 0 || binary.LittleEndian.Uint32(order[0x50:]) != 1 {
+			t.Fatal("completion SAVE cut lost separate completion stores")
+		}
+		cold := openCurrentEffectSave(t, f, raw)
+		f.live.tick()
+		cold.live.tick()
+		assertCurrentWorldEqual(t, w, cold.live.world, "completion first next decision")
+		if h := pendingVictimEntity(t, w, 1); h.ActorState == 2 || h.PendingOrder.Kind != sim.PendingNone || h.HasAttackTarget || pendingVictimEntity(t, w, 3).HP != 200 {
+			t.Fatal("completion first decision applied completed physical carrier")
+		}
 	}
 }

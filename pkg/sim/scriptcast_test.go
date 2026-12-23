@@ -113,9 +113,9 @@ func TestAResolvedTemporaryCasterReportsItsSourceAndDestinationOnce(t *testing.T
 	if len(report.ScriptCasts) != 1 || !reflect.DeepEqual(report.ScriptCasts[0], want) {
 		t.Fatalf("script cast events = %+v, want [%+v]", report.ScriptCasts, want)
 	}
-	wantRaw := uint16((15 << 4) + (20<<4)/10)
+	wantRaw := uint16((15<<4)+(20<<4)/10) - 1
 	if got := w.CellEffects(); len(got) != 1 || got[0].Remaining != wantRaw {
-		t.Fatalf("reported script cloud = %+v, want raw counter %d", got, wantRaw)
+		t.Fatalf("reported script cloud = %+v, want raw counter %d after one update", got, wantRaw)
 	}
 	if got := StepReported(w, nil).ScriptCasts; len(got) != 0 {
 		t.Fatalf("consumed temporary caster repeated as %+v", got)
@@ -233,8 +233,10 @@ func TestAPendingCastResolvesOnTheNextTickAndLeavesAnAreaEffect(t *testing.T) {
 	if got := w.ScriptCasts(); len(got) != 0 {
 		t.Errorf("the world still holds %+v; a resolved cast is removed", got)
 	}
-	life := uint16((15 << 4) + (99<<4)/10)
-	want := []CellEffect{{X: 38, Y: 33, Spell: scAreaSpell, Remaining: life,
+	// The temporary caster runs before the shared effect list (AI-474,
+	// R2-ENGINE-5136), so the area has had its first update.
+	life := uint16((15<<4)+(99<<4)/10) - 1
+	want := []CellEffect{{X: 38, Y: 33, Spell: scAreaSpell, Remaining: life, Phase: 1,
 		Power: 99, Mode: areaModeCloud, Cells: [][2]int32{{37, 31}, {38, 31}, {37, 32}, {38, 32},
 			{37, 33}, {38, 33}, {37, 34}, {38, 34}, {37, 35}, {38, 35}}}}
 	if got := w.CellEffects(); !reflect.DeepEqual(got, want) {

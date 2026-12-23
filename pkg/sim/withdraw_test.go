@@ -236,13 +236,10 @@ func decisionThenTail(t *testing.T, w *World) (Entity, []WithdrawalDecision) {
 	control := worldRoundTripForTest(t, w)
 	control.entities[0].Withdraw = 0
 	control.engagementPass()
-	control.actorPass()
 	ordinary := control.entities[0]
 	ordinary.Withdraw = w.entities[0].Withdraw
 	var obs withdrawalObs
 	w.engagementPassTraced(nil, &obs)
-	w.actorPass()
-	w.withdrawalPassObserved(&obs)
 	return ordinary, obs.decisions
 }
 

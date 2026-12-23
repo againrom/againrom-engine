@@ -264,6 +264,9 @@ modder or developer can notice gets no entry.
 - [ROM2] A creature that carries no bag finishes its death, so a mission that waits for the fall of its side ends.
 - [ROM2] In the Russian game the message about a reward taken at an Inn is now in Russian. Before, it was in English.
 - [BASE] The timed autosave now fills a slot you deleted before it replaces an older autosave, as the quicksave does.
+- [ROM1] A turn now acts in the step that reads the order, and a patrol of a sleeping group stands until you come near. A scroll and an item under your feet also begin one step sooner, though the original makes them wait.
+- [ROM1] A unit you wounded and a mission script then kills now gives your hero its experience and its Diary mark, once. Before, he got nothing.
+- [ROM2] Prismatic Spray now flies one step longer before it lands.
 
 ### For map makers and modders
 

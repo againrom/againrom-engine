@@ -22,12 +22,6 @@ func (o *withdrawalObs) record(before, after Entity) {
 	o.decisions = append(o.decisions, WithdrawalDecision{Before: before, After: after})
 }
 
-func (w *World) withdrawalPassObserved(obs *withdrawalObs) {
-	for i := range w.entities {
-		w.patrolWithdrawal(i, obs)
-	}
-}
-
 // patrolWithdrawal is the withdrawal step of the authored patrol at index i.
 func (w *World) patrolWithdrawal(i int, obs *withdrawalObs) {
 	if !w.rom2ActivityMask().actorActive(&w.entities[i]) || !w.nativePatrol(i) {

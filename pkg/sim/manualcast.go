@@ -42,34 +42,6 @@ func (w *World) manualCastOwned(c Command) bool {
 	return ok && w.castOwned(r)
 }
 
-// Do not release an old book or scroll on the same tick that a valid manual
-// replacement arrives. Commands still execute in their ordinary slice order.
-func (w *World) manualActionInterruptions(cmds []Command) map[EntityID]bool {
-	var interrupted map[EntityID]bool
-	for _, c := range cmds {
-		admitted := (c.Kind == KindCast || c.Kind == KindCastAt) && !w.manualCastOwned(c) && (w.manualCastRefusal(c) == "" && !w.manualCastContinues(c) || w.manualCastApproach(c))
-		if c.Kind == KindUseStructure {
-			i := indexOfEntity(w.entities, c.Entity)
-			admitted = w.validStructureUse(i, StructureID(uint32(c.X))) && !w.castHolds(i, waitStructureUse)
-			if admitted {
-				if i >= 0 && w.orderState(&w.entities[i]).scrollPending() {
-					// Refund admission can fail in source containers. Probe an
-					// isolated candidate so a refused click keeps the old release.
-					n := w.sourceMutationCopy(i)
-					admitted = n.cancelScroll(i)
-				}
-			}
-		}
-		if admitted {
-			if interrupted == nil {
-				interrupted = make(map[EntityID]bool)
-			}
-			interrupted[c.Entity] = true
-		}
-	}
-	return interrupted
-}
-
 func (w *World) beginManualCast(i int, c Command) bool {
 	r := manualRequestOf(i, c)
 	if w.manualCastRefusal(c) != "" {

@@ -65,14 +65,20 @@ func regDecide(t *testing.T, w *World, owner, selector uint32, members []int) {
 }
 
 // regWithdrawalPass runs the withdrawal stage alone: on a registry World the
-// dispatch's tail over active Groups, then the patrol withdrawal pass.
+// dispatch's tail over active Groups.
 func regWithdrawalPass(w *World, obs *withdrawalObs) {
 	for gi := 0; gi < len(w.savedGroups.Groups); gi++ {
 		if g := &w.savedGroups.Groups[gi]; g.AI[0x45] != 0 || w.safeMode {
 			w.savedWithdrawalTail(g, obs)
 		}
 	}
-	w.withdrawalPassObserved(obs)
+}
+
+// actorPass runs every authored patrol's arm alone, in ascending id.
+func (w *World) actorPass() {
+	for i := range w.entities {
+		w.patrolArm(i)
+	}
 }
 
 // regActorPass runs the per-actor layer alone: on a registry World the

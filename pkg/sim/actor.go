@@ -19,28 +19,11 @@ import "encoding/binary"
 // below and this file still compiles, and every entity in that state is
 // left in every field, on every tick.
 
-// actorPass runs the actor layer's whole tick: every LIVING entity, in
-// ASCENDING id, dispatched on its own ActorState.
-//
-// The walk is w.entities IN SLICE ORDER and not a sort of its own: the
-// slice is kept sorted by id and the whole step loop already relies on
-// that (world.go's own doc on World.entities), so re-deriving the order
-// here would be a second place for it to be right.
-//
-// THE SWITCH HAS NO DEFAULT, and that absence is D-1's seam. Deleting every
-// case below leaves a switch with none: still compiling, still reaching no
-// arm for anything, on every tick. Pickup completion is the one defined
-// state still without a case; its own pass owns it (pickupcompletion.go).
-//
-// Patrol and both escort arms share this pass with acquire-in-place (1087).
-// Group order zero delegates to these actor states rather than deciding twice.
-func (w *World) actorPass() {
-	for i := range w.entities {
-		w.patrolArm(i)
-	}
-}
-
-// patrolArm is the pass for the one actor at index i.
+// patrolArm is one authored patrol's act in its Group's turn (AI-371,
+// R2-ENGINE-4980), dispatched on its own ActorState. The switch has no
+// default: a state without a case is left alone, and pickup completion is the
+// one such state (pickupcompletion.go). Group order zero delegates to these
+// actor states rather than deciding twice.
 func (w *World) patrolArm(i int) {
 	if !w.rom2ActivityMask().actorActive(&w.entities[i]) || !w.nativePatrol(i) {
 		return

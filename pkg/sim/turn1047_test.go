@@ -88,8 +88,10 @@ func TestTurnReplacementRestartsButARepeatedOrderPreservesProgress(t *testing.T)
 	}
 	Step(w, []Command{{Entity: 1, X: 4, Y: 2}})
 	e := w.entities[0]
-	if e.DesiredFacing != facingOfDir(0) || e.TurnRemaining != 7 || e.Facing != 112 {
-		t.Errorf("replacement destination left %+v, want current facing 112 and seven-call north turn", e)
+	// The order is drained before the walk (SESS-283), so the first step of the
+	// new turn is taken from the facing the old one had reached, 96.
+	if e.DesiredFacing != facingOfDir(0) || e.TurnRemaining != 6 || e.Facing != 80 {
+		t.Errorf("replacement destination left %+v, want facing 80 and a six-call north turn", e)
 	}
 }
 
@@ -344,8 +346,8 @@ func TestDeathDuringAnActiveTurnClearsItWithoutCompletingIt(t *testing.T) {
 	if e.TurnTotal != 0 {
 		t.Fatalf("death left TurnTotal = %d, want 0", e.TurnTotal)
 	}
-	if e.Facing != 128 {
-		t.Fatalf("death changed Facing to %d, want 128 from the kill tick's body step", e.Facing)
+	if e.Facing != 112 {
+		t.Fatalf("death changed Facing to %d, want the 112 it held when the kill was drained", e.Facing)
 	}
 	if e.DesiredFacing != e.Facing {
 		t.Fatalf("death left DesiredFacing %d != Facing %d, which turnFault refuses on a non-turning actor",

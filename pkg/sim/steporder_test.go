@@ -67,11 +67,7 @@ func TestTheStepRunsTheGroupTurnThenTheCommandsThenTheActors(t *testing.T) {
 			}
 			w.tick = scriptPassPhase
 			stepWorld(w, nil, nil, nil, &obs)
-			// The first game keeps its patrols in passes of their own (DIV-7052).
-			want := []string{"1 after 0", "2 after 0"}
-			if second {
-				want[1] = "2 after 1"
-			}
+			want := []string{"1 after 0", "2 after 1"}
 			// A patrol listed behind an absent member does not act.
 			if absent {
 				want = []string{"2 after 0"}
@@ -81,9 +77,7 @@ func TestTheStepRunsTheGroupTurnThenTheCommandsThenTheActors(t *testing.T) {
 			}
 		}
 		t.Run(name+"/withdrawal in the Group's own turn", func(t *testing.T) { withdrawal(t, false) })
-		if second {
-			t.Run(name+"/a patrol behind an absent member", func(t *testing.T) { withdrawal(t, true) })
-		}
+		t.Run(name+"/a patrol behind an absent member", func(t *testing.T) { withdrawal(t, true) })
 		t.Run(name+"/a cast lands its wind-up after the order", func(t *testing.T) {
 			for at := range uint64(scriptCycle) {
 				w := stepOrderWorld(t, second)
@@ -266,46 +260,51 @@ func stepOrderWorld(t *testing.T, second bool) *World {
 // Two machines given the same orders agree at every step, and a LOAD at any
 // step of three cycles goes on as if there had been none.
 func TestTwoMachinesAndALoadAgreeAtEveryStep(t *testing.T) {
-	const span, loads = 96, 3 * scriptCycle
-	orders := map[int][]Command{
-		3:  {MoveTo(1, CellPoint{X: 7, Y: 6})},
-		6:  {PickUp(2, CellPoint{X: 6, Y: 9}), Cast(1, 1, 24)},
-		22: {Attack(2, 5), Cast(1, 2, 24)},
-		29: {MoveTo(2, CellPoint{X: 9, Y: 10})},
-		38: {GroupStance(2, OrderStandGround, 0), Cast(1, 1, 24)},
-		54: {Attack(2, 5), MoveTo(1, CellPoint{X: 9, Y: 7})},
-	}
-	host, guest := stepOrderWorld(t, true), stepOrderWorld(t, true)
-	var loaded []*World
-	var casts, withdrawals int
-	var script []uint64
-	for k := range span {
-		if k < loads {
-			loaded = append(loaded, worldRoundTripForTest(t, host))
-		}
-		at := host.Tick()
-		rep := StepReported(host, orders[k])
-		withdrawals += len(StepWithdrawalTraced(guest, orders[k]))
-		if host.Hash() != guest.Hash() {
-			t.Fatalf("the two machines part at step %d", k)
-		}
-		for n, w := range loaded {
-			Step(w, orders[k])
-			if w.Hash() != host.Hash() {
-				t.Fatalf("a LOAD before step %d parts at step %d", n, k)
+	for name, second := range map[string]bool{"first game": false, "second game": true} {
+		t.Run(name, func(t *testing.T) {
+			heal := SpellID(stepOrderHeal(second))
+			const span, loads = 96, 3 * scriptCycle
+			orders := map[int][]Command{
+				3:  {MoveTo(1, CellPoint{X: 7, Y: 6})},
+				6:  {PickUp(2, CellPoint{X: 6, Y: 9}), Cast(1, 1, heal)},
+				22: {Attack(2, 5), Cast(1, 2, heal)},
+				29: {MoveTo(2, CellPoint{X: 9, Y: 10})},
+				38: {GroupStance(2, OrderStandGround, 0), Cast(1, 1, heal)},
+				54: {Attack(2, 5), MoveTo(1, CellPoint{X: 9, Y: 7})},
 			}
-		}
-		casts += len(rep.Casts)
-		for range rep.ScriptCasts {
-			script = append(script, at%scriptCycle)
-		}
-	}
-	if host.Purse(SelfSlot) != 25 || casts == 0 || withdrawals == 0 || len(script) == 0 {
-		t.Fatalf("the run is too thin: purse %d, casts %d, withdrawals %d, script casts %d",
-			host.Purse(SelfSlot), casts, withdrawals, len(script))
-	}
-	// The caster the script builds in the group turn lands one step later.
-	if slices.ContainsFunc(script, func(p uint64) bool { return p != scriptPassPhase+1 }) {
-		t.Fatalf("script casts landed on phases %v, want %d", script, scriptPassPhase+1)
+			host, guest := stepOrderWorld(t, second), stepOrderWorld(t, second)
+			var loaded []*World
+			var casts, withdrawals int
+			var script []uint64
+			for k := range span {
+				if k < loads {
+					loaded = append(loaded, worldRoundTripForTest(t, host))
+				}
+				at := host.Tick()
+				rep := StepReported(host, orders[k])
+				withdrawals += len(StepWithdrawalTraced(guest, orders[k]))
+				if host.Hash() != guest.Hash() {
+					t.Fatalf("the two machines part at step %d", k)
+				}
+				for n, w := range loaded {
+					Step(w, orders[k])
+					if w.Hash() != host.Hash() {
+						t.Fatalf("a LOAD before step %d parts at step %d", n, k)
+					}
+				}
+				casts += len(rep.Casts)
+				for range rep.ScriptCasts {
+					script = append(script, at%scriptCycle)
+				}
+			}
+			if host.Purse(SelfSlot) != 25 || casts == 0 || withdrawals == 0 || len(script) == 0 {
+				t.Fatalf("the run is too thin: purse %d, casts %d, withdrawals %d, script casts %d",
+					host.Purse(SelfSlot), casts, withdrawals, len(script))
+			}
+			// The caster the script builds in the group turn lands one step later.
+			if slices.ContainsFunc(script, func(p uint64) bool { return p != scriptPassPhase+1 }) {
+				t.Fatalf("script casts landed on phases %v, want %d", script, scriptPassPhase+1)
+			}
+		})
 	}
 }

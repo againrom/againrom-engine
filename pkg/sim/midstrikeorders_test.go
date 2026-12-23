@@ -479,8 +479,10 @@ func TestMidStrikeImportedProgressOnIdleReadyBodyDoesNotBlockPickup(t *testing.T
 		t.Fatal("idle ready body reports imported progress")
 	}
 	Step(w, []Command{PickUp(1, CellPoint{X: 20, Y: 20})})
-	if e := w.entities[0]; e.PendingOrder.Kind != PendingPickup || !e.PendingOrder.RowAdmitted {
-		t.Fatalf("pickup row not admitted: %+v", e.PendingOrder)
+	// The drained order meets the actor in the same step (SESS-283), and the
+	// taker already stands on the cell.
+	if e := w.entities[0]; e.PendingOrder.Kind != PendingNone || len(w.sacks) != 0 {
+		t.Fatalf("pickup did not run: %+v, sacks %+v", e.PendingOrder, w.sacks)
 	}
 	if w.savedGroups.Orders[0].Raw[9] != 0 {
 		t.Fatal("stale imported progress survives a step")

@@ -47,15 +47,10 @@ const (
 )
 
 type tickClockRow struct {
-	// order is the step's passes, walked by the one body (runStepPass).
-	order []stepPass
 	// phase is the place in the cycle the step begins at.
 	phase func(w *World) int32
-	// patrolInTurn and withdrawInTurn are an authored patrol's act and
-	// withdrawal in its own Group's turn; the session clock's order holds
-	// passes of their own behind every Group.
-	patrolInTurn      func(w *World, i int)
-	withdrawInTurn    func(w *World, i int, obs *withdrawalObs)
+	// worldPhase is the step's world pass; it gates itself.
+	worldPhase        func(w *World)
 	endStep           func(w *World, tr *ScriptTrace)
 	scriptPassJustRan func(w *World) bool
 	construct         func(w *World)
@@ -68,10 +63,8 @@ type tickClockRow struct {
 
 var tickClocks = [...]tickClockRow{
 	sessionTickClock: {
-		order:             sessionStepOrder,
-		patrolInTurn:      func(*World, int) {},
-		withdrawInTurn:    func(*World, int, *withdrawalObs) {},
 		phase:             (*World).sessionPhase,
+		worldPhase:        (*World).runSessionWorldPhase,
 		endStep:           (*World).endSessionTick,
 		scriptPassJustRan: (*World).sessionScriptPassJustRan,
 		scriptPassStep:    (*World).sessionScriptPassJustRan,
@@ -80,10 +73,8 @@ var tickClocks = [...]tickClockRow{
 		restore:           (*World).restoreSessionClock,
 	},
 	nativeTickClock: {
-		order:             nativeStepOrder,
 		phase:             (*World).nativePhase,
-		patrolInTurn:      (*World).patrolArm,
-		withdrawInTurn:    (*World).patrolWithdrawal,
+		worldPhase:        (*World).runNativeWorldPhase,
 		endStep:           (*World).advanceNativeTick,
 		scriptPassJustRan: (*World).nativeScriptPassJustRan,
 		scriptPassStep:    (*World).nativeScriptPassStep,
@@ -206,7 +197,7 @@ func (w *World) SessionClock() (SessionClock, bool) {
 // runSessionWorldPhase is the first game's world phase and the count that
 // follows it. SESS-TICK-006: the periodic arms inspect the entry SubTick; only
 // then does the ordinary body increment it, before commands and actor dispatch.
-func (w *World) runSessionWorldPhase(obs *castObs) {
+func (w *World) runSessionWorldPhase() {
 	c, _ := w.SessionClock()
 	if w.smoothRegen {
 		w.regenerateActorsSmooth(c)
@@ -220,6 +211,15 @@ func (w *World) runSessionWorldPhase(obs *castObs) {
 	}
 	c.advanceSubTick()
 	w.tick = uint64(c.SubTick)
+}
+
+// runNativeWorldPhase is the second game's world phase. Its tick is counted at
+// the end of the step.
+func (w *World) runNativeWorldPhase() {
+	if w.nativePhase() == worldPassPhase {
+		w.summonCapPass()
+		w.periodicBuildings()
+	}
 }
 
 // The report tests SubTick again after the body. Thus entry14 reports and

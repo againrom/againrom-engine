@@ -111,7 +111,7 @@ func TestIdleRegen1146ActionProducersAndReload(t *testing.T) {
 				cmd = Command{Kind: KindCastAt, Entity: e.ID, Spell: 26, X: 6, Y: 3}
 			case "scroll":
 				cmd = Command{Kind: KindUseScroll, Entity: e.ID, X: 2}
-				wantEnd = 1003 // started next tick, wind-up from the one after
+				wantEnd = 1002 // started this tick, wind-up from the next
 			}
 			for n := 0; n < 20 && w.entities[0].ActionClock.End == 0; n++ {
 				var cmds []Command

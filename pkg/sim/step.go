@@ -256,8 +256,8 @@ const killHP = -1
 // Step advances w one tick against cmds, mutating w in place. It is the only
 // exported call in this package that advances a world.
 //
-// The passes around them are the game's own list (sessionStepOrder,
-// nativeStepOrder). These four run in this order in both games:
+// The passes around them are the one list of both games (stepOrder). These four
+// run in this order:
 //
 //  1. every command in cmds, in slice order, is applied to its entity — so a
 //     later command for one entity overwrites an earlier one, and "later" means
@@ -539,7 +539,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	if tr != nil {
 		tr.Tick = w.tick
 	}
-	for _, p := range clock.order {
+	for _, p := range stepOrder {
 		w.runStepPass(p, r)
 		obs.endPart(partOfPass(p, r.phase == scriptPassPhase))
 	}

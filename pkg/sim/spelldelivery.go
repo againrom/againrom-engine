@@ -25,6 +25,9 @@ type spellDelivery struct {
 	ChildStopped     bool           `json:",omitempty"`
 	// aim names the actor aimed at; it sets the countdown and is not kept.
 	aim areaAim
+	// fresh marks a delivery an order of this step made: the order acts with
+	// the actors, behind the shared list, so its first count is the next step's.
+	fresh bool
 }
 
 // areaAim is the actor an area spell was aimed at; Has is false for a cast at

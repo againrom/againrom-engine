@@ -30,7 +30,7 @@ A network game stays equal on both machines, and a saved game goes on from any m
 4. A caster that a script or a building makes on the group tick lands its spell on the next step, never on the same.
 5. Two machines given the same orders hold the same state after every step.
 6. A SAVE is possible after every step, and a LOAD goes on as if there had been none.
-7. The first game keeps its own list: groups, patrols, effects, casts, then the commands.
+7. The first game walks the same list of passes as the second.
 8. When a member of a group is absent, a patrol listed behind it does not act, as no other unit behind it does.
 
 ## Code
@@ -38,7 +38,7 @@ A network game stays equal on both machines, and a saved game goes on from any m
 | kind | its one builder | change |
 |---|---|---|
 | step | `pkg/sim/step.go` stepWorld | walks the game's list of passes |
-| step order | `pkg/sim/steporder.go` sessionStepOrder, nativeStepOrder | one list per game, as data |
+| step order | `pkg/sim/steporder.go` stepOrder | one list for both games, as data |
 | clock row | `pkg/sim/sessionclock.go` tickClocks | holds the list in place of three hooks |
 | group turn | `pkg/sim/savedgroups.go` savedGroupPassTraced | an authored patrol acts and withdraws in it |
 | pending script casts | `pkg/sim/scriptcast.go` landScriptCasts, queueCasts | lands only those the step found |

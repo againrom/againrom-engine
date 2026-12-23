@@ -48,10 +48,6 @@ func TestReviewStructureUse1150ReleaseBoundary(t *testing.T) {
 				}
 			}
 			cold := retreatRoundTrip(t, w)
-			hash := w.Hash()
-			if !w.manualActionInterruptions([]Command{{Kind: KindUseStructure, Entity: 1, X: 0}})[1] || w.Hash() != hash {
-				t.Fatal("replacement admission probe refused or mutated the world")
-			}
 			mana, hp := w.entities[0].Mana, w.entities[1].HP
 			beforeStock := uint32(0)
 			if prior == "scroll" {
@@ -88,8 +84,7 @@ func TestStructureUse1150RefundCandidateRefusal(t *testing.T) {
 		return s, nil
 	})
 	hash := w.Hash()
-	if w.manualActionInterruptions([]Command{{Kind: KindUseStructure, Entity: 1, X: 0}})[1] ||
-		w.beginStructureUse(0, 0) || w.Hash() != hash {
+	if w.beginStructureUse(0, 0) || w.Hash() != hash {
 		t.Fatal("failed refund candidate interrupted or changed the old action")
 	}
 }
