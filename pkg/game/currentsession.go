@@ -30,6 +30,7 @@ type currentSessionData struct {
 	Guest              *currentGuest       `json:",omitempty"`
 	GuestWaiting       bool                `json:",omitempty"`
 	Towns              *currentTowns       `json:",omitempty"`
+	SideAges           []currentSideAge    `json:",omitempty"`
 }
 
 type currentQuickSpell struct {
@@ -138,6 +139,7 @@ func projectCurrentSession(doc *sav.DocumentData, s Snapshot) error {
 			a.Session.View.PressedSpell = v.PressedSpell
 		}
 	}
+	holdSideAges(&doc.Campaign, a.Session)
 	b, err := json.Marshal(a)
 	if err != nil {
 		return err
@@ -151,6 +153,9 @@ func validateCurrentSession(s *currentSessionData) error {
 	}
 	if err := validateSessionRecord(s); err != nil {
 		return err
+	}
+	if len(s.SideAges) > 65536 || slices.ContainsFunc(s.SideAges, func(r currentSideAge) bool { return r.Age < originalSideLife }) {
+		return fmt.Errorf("invalid current side record ages")
 	}
 	if s.ShortcutLayout > 1 {
 		return fmt.Errorf("invalid shortcut layout")

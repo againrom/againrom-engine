@@ -184,7 +184,7 @@ func campaignProgressFromSAV(c Campaign, in sav.CampaignProjection) (*campaignPr
 		if r.mission <= 0 || !(containsMission(c.Side, r.mission) || containsMission(c.Offered, r.mission)) {
 			return nil, fmt.Errorf("original campaign child %d mission %d is not a declared side mission", i, r.mission)
 		}
-		if r.age < 0 || r.age >= 2 {
+		if life := c.sideLife(r.mission); r.age < 0 || r.age >= originalSideLife && life != 0 && r.age >= life {
 			return nil, fmt.Errorf("original campaign child %d age %d is not retained", i, r.age)
 		}
 		if seen[r.mission] {

@@ -40,6 +40,37 @@ func (c Campaign) sideLife(mission int) int {
 	return originalSideLife
 }
 
+// currentSideAge is the whole age of a side record older than SAV holds.
+type currentSideAge struct{ Mission, Age uint32 }
+
+// holdSideAges leaves in the document the oldest age the original's record
+// holds and keeps the whole one beside it; such a save is SAVX (DIV-7172).
+func holdSideAges(record *sav.CityCampaignData, s *currentSessionData) {
+	s.SideAges = nil
+	for i := range record.Children {
+		if child := &record.Children[i]; child.Age >= originalSideLife {
+			s.SideAges = append(s.SideAges, currentSideAge{Mission: child.Base.DWords[0], Age: child.Age})
+			child.Age = originalSideLife - 1
+		}
+	}
+}
+
+// liftSideAges gives a loaded record its whole ages back. A record whose row
+// no longer keeps it that long stays at the age the document holds.
+func liftSideAges(c Campaign, record *sav.CampaignProjection, s *currentSessionData) {
+	if s == nil {
+		return
+	}
+	for _, row := range s.SideAges {
+		life := c.sideLife(int(row.Mission))
+		for i := range record.Children {
+			if child := &record.Children[i]; child.Mission == row.Mission && (life == 0 || int(row.Age) < life) {
+				child.Age = row.Age
+			}
+		}
+	}
+}
+
 func (r *campaignRecords) loadMain(c Campaign, main int, announced bool) {
 	kept := r.children[:0]
 	seen := make(map[int]bool)

@@ -145,7 +145,8 @@ func (a *currentActionData) exceeds(doc *sav.DocumentData, fifteens bool) bool {
 		}
 		return p.exceeds()
 	}
-	return slices.ContainsFunc(a.EffectWidths, func(x currentEffectWidth) bool { return outsideWord(int64(int16(x.Wire)) + x.Lift) }) ||
+	return a.Session != nil && len(a.Session.SideAges) != 0 ||
+		slices.ContainsFunc(a.EffectWidths, func(x currentEffectWidth) bool { return outsideWord(int64(int16(x.Wire)) + x.Lift) }) ||
 		slices.ContainsFunc(a.Ownership, currentOwnedObject.exceeds) ||
 		slices.ContainsFunc(a.Party, member) || slices.ContainsFunc(a.Roster, member)
 }

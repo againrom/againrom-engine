@@ -179,6 +179,7 @@ modder or developer can notice gets no entry.
 - [BASE] A blow already begun at a unit that the mission takes off the map now lands.
 - [ROM2] A second timed potion now keeps the larger strength and the longer time of the two instead of replacing them.
 - [BASE] The map editor calls a building's hit points by name, sets the map's starting time in hours and minutes, lets you type a player's number, and saves the map's script count.
+- [BASE] A save made while a mod's tavern offer has waited two missions or more now loads; such a save is a .savx file. Before, the game refused to load it.
 
 ### For map makers and modders
 

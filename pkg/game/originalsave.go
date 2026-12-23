@@ -911,6 +911,7 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 		if changed && n == 0 {
 			dropped = pruneUndeclaredMissions(campaign, &projection)
 		}
+		liftSideAges(campaign, &projection, currentSession)
 		progress, err := campaignProgressFromSAV(campaign, projection)
 		if err != nil {
 			return nil, err
