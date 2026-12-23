@@ -43,9 +43,9 @@ func (f modTalkFolder) TalkReplyFields(t ui.DialogueTalkReply) []ui.InspectionFi
 	if err != nil || s.workspace == nil || s.workspace.Project == nil {
 		return out
 	}
-	for i, c := range row.Stated(town.FormWhen) {
-		out = append(out, s.conditionFields("when."+strconv.Itoa(i+1)+".", i+1, row, c)...)
-	}
+	when, conditions := s.offerRecord(s.workspace, row, town.OfferKey{}, nil), offerWhenRow()
+	when.open(&conditions, "")
+	out = append(out, conditions.show(when)...)
 	out = append(out, ui.InspectionField{Key: "addwhen", Label: x.word("editor.towns.when.add"), Meaning: x.word("editor.talkreply.when.help"),
 		Choices: append([]ui.InspectionChoice{x.wordChoice(0, "editor.towns.when.add.choose")}, s.conditionKindChoices()...)})
 	declared := x.modGlobalList(s.workspace)
@@ -110,7 +110,7 @@ func (f modTalkFolder) SetTalkReply(t ui.DialogueTalkReply, key, value string) (
 		}
 		row.State(town.FormWhen, append(row.Stated(town.FormWhen), c)...)
 	case "when":
-		if row, err = s.editCondition(s.workspace, row, rest, value); err != nil {
+		if row, err = s.editHandout(s.workspace, row, town.OfferKey{}, "when."+rest, value); err != nil {
 			return t, err
 		}
 	case "addset":

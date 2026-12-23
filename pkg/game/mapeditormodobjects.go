@@ -24,11 +24,54 @@ const (
 // objectRowName names a row where the page shows it.
 func objectRowName(o mod.Object) string { return fmt.Sprintf("%s (%s)", o.Name, o.Key) }
 
-// objectsRows is the Objects page as rows: written whole, and its save gate,
-// which builds each class with the loader's own builder and names the row it
-// refuses.
-var objectsRows = pageRows{kinds: []pageKind{placedKind("object", func(d mod.Data) int { return len(d.Objects.Objects) })},
-	draft: (*mapInspectionEdits).objectsDraft, page: (*mapInspectionEdits).objectsFields, files: heldFiles(mod.ObjectsFile), save: "editor.objects.err.save",
+type objectAt = recordAt[mod.Object]
+
+// objectsRows is the Objects page: the Add field, the other game's classes,
+// then each class. Its save gate builds each class with the loader's own
+// builder and names the row it refuses.
+var objectsRows = pageRows{files: heldFiles(mod.ObjectsFile), save: "editor.objects.err.save", records: []pageRecords{
+	pageOwn("editor.objects.",
+		fieldRow[mod.Data]{key: "explain", word: "help", show: (*pageAt).says},
+		fieldRow[mod.Data]{key: objectsAddKey, word: "add", show: (*pageAt).png, file: addObject},
+		fieldRow[mod.Data]{key: objectImportKey, word: "import", show: showObjectImport, file: importObject}),
+	&recordKind[mod.Object]{pageKind: pageKind{name: "object"}, words: "editor.objects.",
+		list:  func(at *fieldAt) *[]mod.Object { return &at.d.Objects.Objects },
+		isOff: func(r *mod.Object) bool { return r.Off },
+		head:  func(at *objectAt) string { return objectRowName(*at.r) },
+		rows: []fieldRow[mod.Object]{
+			{key: "key", word: "editor.structures.key.is", off: true, show: func(at *objectAt) shown { return at.data(at.r.Key, fmt.Sprintf(at.label(), at.r.Key)) }},
+			{key: "off", word: "isoff", off: true, when: func(r *mod.Object) bool { return r.Off }, show: (*objectAt).says},
+			{key: "name", word: "editor.structures.name", help: "name.help", show: func(at *objectAt) shown { return at.typed(at.r.Name) }, set: func(at *objectAt) error {
+				if at.value == "" {
+					return wordErr("editor.objects.err.noname")
+				}
+				at.r.Name = at.value
+				at.r.SetField("name")
+				return nil
+			}},
+			{key: "tree", show: func(at *objectAt) shown {
+				v := int64(0)
+				if at.r.Tree {
+					v = 1
+				}
+				return at.choice(v, at.x.wordChoices("editor.bar.objects", "editor.bar.trees")...)
+			}, set: func(at *objectAt) error {
+				n, err := at.whole(0, 1, wordErr("editor.structures.err.number", at.value, 0, 1))
+				if err == nil {
+					at.r.Tree = n == 1
+					at.r.SetField("tree")
+				}
+				return err
+			}},
+			{key: "card", show: func(at *objectAt) shown {
+				return shown{{Key: at.key, ReadOnly: true, Covers: []string{at.prefix + "picture.file"},
+					Slots: []ui.InspectionSlot{at.x.pictureSlot(at.prefix+"picture", "editor.structures.picture", "editor.structures.picture.none", at.r.Picture, at.r.PictureBytes)}}}
+			}},
+			{key: "picture.file", word: "editor.structures.picture", show: func(at *objectAt) shown { return at.pictureFile(at.r.Picture) }},
+			{key: "picture", word: "editor.structures.picture.new", help: "picture.help", show: (*objectAt).png, file: importObjectPicture},
+			{key: "remove", off: true, show: (*objectAt).action, set: removeObject},
+		}},
+},
 	check: func(s *mapInspectionEdits, held mod.Data) error {
 		records, _, err := mod.MergeObjects(held.Objects)
 		if err != nil {
@@ -42,119 +85,28 @@ var objectsRows = pageRows{kinds: []pageKind{placedKind("object", func(d mod.Dat
 		return nil
 	}}
 
-// objectsFields is W's Objects page: the Add button, the other game's
-// classes, then each class's lines and fields.
-func (s *mapInspectionEdits) objectsFields(held pageView) ([]ui.InspectionField, error) {
-	x := s.inspector
-	add := workspaceText(objectsAddKey, x.word("editor.objects.add"), "")
-	add.Pick = []string{"png"}
-	add.Meaning = x.word("editor.objects.add.help")
-	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "explain", "", x.word("editor.objects.help")), add}
-	if f, ok := s.objectImportField(); ok {
-		out = append(out, f)
+// pictureFile is the line of a class's picture file, the field's word its
+// caption.
+func (at *fieldAt) pictureFile(have string) shown {
+	if have == "" {
+		return at.data("", at.x.word(at.word+".none"))
 	}
-	for i, o := range held.Objects.Objects {
-		key := "object." + strconv.Itoa(i) + "."
-		start := len(out)
-		out = append(out, x.dataLine(key+"key", o.Key, fmt.Sprintf(x.word("editor.structures.key.is"), o.Key)))
-		if o.Off {
-			out = append(out, x.pageLine(ui.NoteInfo, key+"off", "", x.word("editor.objects.isoff")))
-		} else {
-			out = append(out, s.objectRowFields(key, o)...)
+	return at.data(have, fmt.Sprintf(at.x.word("editor.structures.file.is"), at.label(), have))
+}
+
+// removeObject takes the class out. A removal of a class a map places, or of
+// one that moves the placement byte of a class a map places, is asked first.
+func removeObject(at *objectAt) error {
+	if !at.k.replace {
+		if ask := at.s.objectRemoveAsk(at.d.Objects, at.i); ask != nil {
+			return ask
 		}
-		out = append(out, ui.InspectionField{Key: key + "remove", Label: x.word("editor.objects.remove"), Meaning: x.word("editor.objects.remove.help"), Action: true, Column: 1})
-		inGroup(objectRowName(o), out[start:])
 	}
-	return out, nil
-}
-
-// objectRowFields are the fields of a class that is on.
-func (s *mapInspectionEdits) objectRowFields(key string, o mod.Object) []ui.InspectionField {
-	x := s.inspector
-	name := workspaceText(key+"name", x.word("editor.structures.name"), o.Name)
-	name.Meaning = x.word("editor.objects.name.help")
-	tree := ui.InspectionField{Key: key + "tree", Label: x.word("editor.objects.tree"), Meaning: x.word("editor.objects.tree.help"),
-		Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.bar.objects"), x.wordChoice(1, "editor.bar.trees")}}
-	if o.Tree {
-		tree.Value = 1
-	}
-	card := ui.InspectionField{Key: key + "card", ReadOnly: true, Covers: []string{key + "picture.file"},
-		Slots: []ui.InspectionSlot{x.pictureSlot(key+"picture", "editor.structures.picture", "editor.structures.picture.none", o.Picture, o.PictureBytes)}}
-	is := x.word("editor.structures.picture.none")
-	if o.Picture != "" {
-		is = fmt.Sprintf(x.word("editor.structures.file.is"), x.word("editor.structures.picture"), o.Picture)
-	}
-	pick := workspaceText(key+"picture", x.word("editor.structures.picture.new"), "")
-	pick.Pick = []string{"png"}
-	pick.Meaning = x.word("editor.objects.picture.help")
-	return []ui.InspectionField{name, tree, card, x.dataLine(key+"picture.file", o.Picture, is), pick}
-}
-
-// objectsDraft is the Objects page's edit of key to value in the draft step
-// k. An add or a picture imports its file in the same step.
-func (s *mapInspectionEdits) objectsDraft(k kindFiles, key, value string) error {
-	gone := wordErr("editor.objects.err.gone", key)
-	kind, i, field, row := modRowKey(key)
-	var im pageImport
-	var err error
-	switch {
-	case key == objectsAddKey:
-		im, err = s.objectAddImport(k.w, value)
-	case key == objectImportKey:
-		im, err = s.objectImport(k.w, value)
-	case !row || kind != "object":
-		return gone
-	case field == "picture":
-		im, err = s.objectPictureImport(k.w, i, value, gone)
-	default:
-		return k.editRows(nil, []string{mod.ObjectsFile}, func(d *mod.Data) error {
-			if i >= len(d.Objects.Objects) {
-				return gone
-			}
-			return s.editObject(k, d, i, field, value, gone)
-		})
-	}
-	if err != nil {
+	pic := at.r.Picture
+	if err := removeRecord(at); err != nil {
 		return err
 	}
-	return k.importFiles(im)
-}
-
-// editObject makes the edit of class i's field to value in step k. A removal
-// of a class a map places, or of one that moves the placement byte of a
-// class a map places, is asked first.
-func (s *mapInspectionEdits) editObject(k kindFiles, d *mod.Data, i int, field, value string, gone error) error {
-	o := &d.Objects.Objects[i]
-	if field == "remove" {
-		if !k.replace {
-			if ask := s.objectRemoveAsk(d.Objects, i); ask != nil {
-				return ask
-			}
-		}
-		pic := o.Picture
-		d.Objects.Objects = slices.Delete(d.Objects.Objects, i, i+1)
-		return k.dropObjectPicture(d.Objects.Objects, pic)
-	}
-	if o.Off {
-		return gone
-	}
-	switch field {
-	case "name":
-		if value == "" {
-			return wordErr("editor.objects.err.noname")
-		}
-		o.Name = value
-	case "tree":
-		n, err := strconv.Atoi(strings.TrimSpace(value))
-		if err != nil || n < 0 || n > 1 {
-			return wordErr("editor.structures.err.number", value, 0, 1)
-		}
-		o.Tree = n == 1
-	default:
-		return gone
-	}
-	o.SetField(field)
-	return nil
+	return at.k.dropObjectPicture(*at.list, pic)
 }
 
 // dropObjectPicture takes the object picture rel out of the mod when none of
@@ -188,101 +140,69 @@ func objectKeys(rows []mod.Object) []string {
 
 // objectRowImport is a class of name and key added to the objects file, its
 // picture written into the mod's assets/objects as key.png.
-func (s *mapInspectionEdits) objectRowImport(name, key string, picture []byte, tree bool) (pageImport, error) {
+func objectRowImport(at *pageAt, name, key string, picture []byte, tree bool) (pageImport, error) {
 	if _, err := decodeModPicture(picture, objectEditorPictureRule); err != nil {
-		return pageImport{}, s.inspector.inLanguage(err)
+		return pageImport{}, at.x.inLanguage(err)
 	}
-	rel, err := s.modAssetBytes(mod.ObjectPicture.Kind, key+".png", picture)
-	if err != nil {
-		return pageImport{}, err
-	}
-	return pageImport{files: []modDraftFile{{rel, picture}}, edit: func(w *editorWorkspaceState, rels []string) error {
-		return kindFiles{s: s, w: w}.editRows(nil, []string{mod.ObjectsFile}, func(d *mod.Data) error {
-			d.Objects.Objects = append(d.Objects.Objects, mod.NewObject(key, name, rels[0], tree))
-			return nil
-		})
-	}}, nil
+	rel, err := at.s.modAssetBytes(mod.ObjectPicture.Kind, key+".png", picture)
+	return at.brings([]modDraftFile{{rel, picture}}, false, func(at *pageAt, rels []string) error {
+		at.d.Objects.Objects = append(at.d.Objects.Objects, mod.NewObject(key, name, rels[0], tree))
+		return nil
+	}), err
 }
 
-// freeObjectKey is the key a class made from source takes among the rows of
-// the draft w.
-func (s *mapInspectionEdits) freeObjectKey(w *editorWorkspaceState, source string) (string, error) {
-	held, err := s.heldRows(w.Project, nil, mod.ObjectsFile)
-	if err != nil {
-		return "", err
-	}
-	return classKeyOf(source, objectKeys(held.Objects.Objects)), nil
-}
-
-// objectAddImport is the add of a class made from the host file value: its
-// key from the file's name, listed among the objects.
-func (s *mapInspectionEdits) objectAddImport(w *editorWorkspaceState, value string) (pageImport, error) {
-	if value == "" {
+// addObject is the add of a class made from the host file value: its key
+// from the file's name, listed among the objects.
+func addObject(at *pageAt) (pageImport, error) {
+	if at.value == "" {
 		return pageImport{}, wordErr("editor.structures.err.nopath")
 	}
-	key, err := s.freeObjectKey(w, value)
+	key := classKeyOf(at.value, objectKeys(at.d.Objects.Objects))
+	_, data, err := at.s.modAssetDraft(mod.ObjectPicture.Kind, at.value, key+".png", noSlot)
 	if err != nil {
 		return pageImport{}, err
 	}
-	_, data, err := s.modAssetDraft(mod.ObjectPicture.Kind, value, key+".png", noSlot)
-	if err != nil {
-		return pageImport{}, err
-	}
-	return s.objectRowImport(s.inspector.word("editor.objects.add.name"), key, data, false)
+	return objectRowImport(at, at.x.word("editor.objects.add.name"), key, data, false)
 }
 
-// objectPictureImport is the host file value as class i's picture. The file
+// importObjectPicture is the host file value as the class's picture. The file
 // it had leaves the mod when no class names it any more.
-func (s *mapInspectionEdits) objectPictureImport(w *editorWorkspaceState, i int, value string, gone error) (pageImport, error) {
-	held, err := s.heldRows(w.Project, nil, mod.ObjectsFile)
-	if err != nil {
-		return pageImport{}, err
-	}
-	if i >= len(held.Objects.Objects) || held.Objects.Objects[i].Off {
-		return pageImport{}, gone
-	}
-	if value == "" {
+func importObjectPicture(at *objectAt) (pageImport, error) {
+	if at.value == "" {
 		return pageImport{}, wordErr("editor.structures.err.nopath")
 	}
-	o := held.Objects.Objects[i]
-	rel, data, err := s.modAssetDraft(mod.ObjectPicture.Kind, value, o.Key+".png", noSlot)
+	rel, data, err := at.s.modAssetDraft(mod.ObjectPicture.Kind, at.value, at.r.Key+".png", noSlot)
 	if err != nil {
 		return pageImport{}, err
 	}
 	if _, err := decodeModPicture(data, objectEditorPictureRule); err != nil {
-		return pageImport{}, s.inspector.inLanguage(err)
+		return pageImport{}, at.x.inLanguage(err)
 	}
-	own := namefold.ModTree(o.Picture) == namefold.ModTree(rel)
-	return pageImport{files: []modDraftFile{{rel, data}}, own: own, edit: func(w *editorWorkspaceState, rels []string) error {
-		k := kindFiles{s: s, w: w}
-		return k.editRows(nil, []string{mod.ObjectsFile}, func(d *mod.Data) error {
-			r := &d.Objects.Objects[i]
-			old := r.Picture
-			r.Picture = rels[0]
-			r.SetField("picture")
-			return k.dropObjectPicture(d.Objects.Objects, old)
-		})
-	}}, nil
+	return at.brings([]modDraftFile{{rel, data}}, namefold.ModTree(at.r.Picture) == namefold.ModTree(rel), func(at *objectAt, rels []string) error {
+		old := at.r.Picture
+		at.r.Picture = rels[0]
+		at.r.SetField("picture")
+		return at.k.dropObjectPicture(*at.list, old)
+	}), nil
 }
 
-// objectImportField is the page's choice of the other game's object classes;
-// false when the manifest names no install of the other game.
-func (s *mapInspectionEdits) objectImportField() (ui.InspectionField, bool) {
-	x := s.inspector
-	set, catalog, ok := s.otherGameObjects()
+// showObjectImport is the page's choice of the other game's object classes;
+// nothing when the manifest names no install of the other game.
+func showObjectImport(at *pageAt) shown {
+	set, catalog, ok := at.s.otherGameObjects()
 	if !ok {
-		return ui.InspectionField{}, false
+		return nil
 	}
-	f := ui.InspectionField{Key: objectImportKey, Label: x.word("editor.objects.import"), Meaning: x.word("editor.objects.import.help")}
+	f := at.choice(0)
 	for b := 1; b <= 0xff; b++ {
 		if _, ok := otherObjectClass(set, b); ok {
-			f.Choices = append(f.Choices, x.textChoice(int64(b), fmt.Sprintf("%s (%d)", otherObjectName(catalog, b), b)))
+			f[0].Choices = append(f[0].Choices, at.x.textChoice(int64(b), fmt.Sprintf("%s (%d)", otherObjectName(catalog, b), b)))
 		}
 	}
-	if len(f.Choices) == 0 {
-		return x.pageLine(ui.NoteInfo, objectImportKey+".none", "", x.word("editor.objects.import.none")), true
+	if len(f[0].Choices) == 0 {
+		return shown{at.x.pageLine(ui.NoteInfo, at.key+".none", "", at.x.word("editor.objects.import.none"))}
 	}
-	return f, true
+	return f
 }
 
 // otherObjectName is the catalog's text of placement byte b, "object" when it
@@ -296,24 +216,16 @@ func otherObjectName(catalog *ObjectCatalog, b int) string {
 	return "object"
 }
 
-// objectImport is the add of the other game's object class value into the
+// importObject is the add of the other game's object class value into the
 // objects file: its frame as the mod's PNG, its name and tree flag from the
 // catalog and its key made free among the mod's rows.
-func (s *mapInspectionEdits) objectImport(w *editorWorkspaceState, value string) (pageImport, error) {
-	set, catalog, ok := s.otherGameObjects()
-	gone := wordErr("editor.objects.err.gone", value)
-	b, err := strconv.Atoi(strings.TrimSpace(value))
-	if !ok || err != nil {
-		return pageImport{}, gone
-	}
-	if _, frame := otherObjectClass(set, b); !frame {
-		return pageImport{}, gone
+func importObject(at *pageAt) (pageImport, error) {
+	set, catalog, ok := at.s.otherGameObjects()
+	b, err := strconv.Atoi(at.value)
+	if _, frame := otherObjectClass(set, b); !ok || err != nil || !frame {
+		return pageImport{}, wordErr("editor.objects.err.gone", at.value)
 	}
 	name := otherObjectName(catalog, b)
-	key, err := s.freeObjectKey(w, name)
-	if err != nil {
-		return pageImport{}, err
-	}
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, set.Classes[b].Frame.RGBA()); err != nil {
 		return pageImport{}, err
@@ -322,5 +234,5 @@ func (s *mapInspectionEdits) objectImport(w *editorWorkspaceState, value string)
 	if oc, ok := catalog.ByCode(byte(b)); ok {
 		tree = objectPaletteInput(oc).Tree
 	}
-	return s.objectRowImport(name, key, buf.Bytes(), tree)
+	return objectRowImport(at, name, classKeyOf(name, objectKeys(at.d.Objects.Objects)), buf.Bytes(), tree)
 }

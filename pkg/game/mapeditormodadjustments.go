@@ -2,17 +2,28 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
 	"againrom/pkg/mod"
-	"againrom/pkg/ui"
 )
 
-// adjustmentsRows is the Character adjustments page as rows: each adjustment
-// of the mod's missions, by its mission key and place, written whole.
-var adjustmentsRows = pageRows{
-	kinds: []pageKind{{name: "adjust", parts: 2, ids: func(s *mapInspectionEdits, _ mod.Data) []string {
+// adjustmentsRows is the Character adjustments page: each adjustment of the
+// mod's missions, by its mission key and place, written whole.
+var adjustmentsRows = pageRows{files: heldFiles(), records: []pageRecords{adjustmentRecords()}}
+
+// adjustmentRecords are the rows of the Missions page's adjust table taken by
+// the mission's key; a row shows no button that adds, removes or moves it.
+func adjustmentRecords() *recordKind[mod.Adjustment] {
+	k := adjustTable.records("editor.adjustments.character")
+	for i := range k.rows {
+		if slices.Contains([]string{"up", "down", "remove"}, k.rows[i].key) {
+			k.rows[i].show = nil
+		}
+	}
+	k.parts, k.gone = 2, func(string) error { return wordErr("editor.mod.err.noadjust") }
+	k.ids = func(s *mapInspectionEdits, _ mod.Data) []string {
 		project, err := s.projectOrOpen()
 		if err != nil || project == nil {
 			return nil
@@ -27,9 +38,30 @@ var adjustmentsRows = pageRows{
 			}
 		}
 		return ids
-	}}},
-	draft: (*mapInspectionEdits).adjustmentsDraft, page: (*mapInspectionEdits).adjustmentsFields,
-	files: heldFiles(),
+	}
+	// The selected mission's adjustments live in its package spec, which the
+	// workspace sync writes back into the project.
+	k.list = func(at *fieldAt) *[]mod.Adjustment {
+		i := at.adjustedMission()
+		if i < 0 {
+			return nil
+		}
+		if w := at.k.w; w != nil && w.Project.Selected == i {
+			return &w.Package.Adjust
+		}
+		return &at.project.Missions[i].Adjust
+	}
+	k.head = func(at *recordAt[mod.Adjustment]) string {
+		return fmt.Sprintf(at.x.word("editor.adjustments.head"), at.s.missionLabel(at.project, at.project.Missions[at.adjustedMission()].Number), at.s.adjustmentCharacter(at.r.Character))
+	}
+	return k
+}
+
+// adjustedMission is the place of the mission the record's id names, -1 for
+// none.
+func (at *fieldAt) adjustedMission() int {
+	key, _, _ := strings.Cut(at.id, ".")
+	return slices.IndexFunc(at.project.Missions, func(m mod.Mission) bool { return !m.Off && m.Key == key })
 }
 
 // adjustmentCharacter is the shown name of the character an adjustment names:
@@ -45,68 +77,4 @@ func (s *mapInspectionEdits) adjustmentCharacter(key string) string {
 		}
 	}
 	return key
-}
-
-// adjustmentsFields is W's Character adjustments page: each mission's
-// adjust table, the Missions page's table (rowTableFields) taken by the
-// mission's key, without the buttons that add, remove or move a row.
-func (s *mapInspectionEdits) adjustmentsFields(held pageView) ([]ui.InspectionField, error) {
-	x := s.inspector
-	name, t, _ := missionRowTableOf("adjust.0.character")
-	word := "editor.adjustments.character"
-	t.label = word
-	var out []ui.InspectionField
-	for _, m := range held.project.Missions {
-		if m.Off || m.Key == "" {
-			continue
-		}
-		table := name + "." + m.Key
-		for _, f := range s.rowTableFields(table, t, &editorPackageSpec{Adjust: m.Adjust}) {
-			row, _, _ := strings.Cut(strings.TrimPrefix(f.Key, table+"."), ".")
-			at, err := strconv.Atoi(row)
-			if err != nil || f.Action {
-				continue
-			}
-			f.Group = fmt.Sprintf(x.word("editor.adjustments.head"), s.missionLabel(held.project, m.Number), s.adjustmentCharacter(m.Adjust[at].Character))
-			out = append(out, f)
-		}
-	}
-	return out, nil
-}
-
-// adjustmentsDraft edits the adjustment the page's key names in the draft
-// step k through the Missions page's table edit (editRowTable): the selected mission's adjustment lives in its package spec,
-// which the workspace sync writes back into the project.
-func (s *mapInspectionEdits) adjustmentsDraft(k kindFiles, key, value string) error {
-	w := k.w
-	kind, id, field, ok := modRowIDs(key, 2)
-	mission, place, cut := strings.Cut(id, ".")
-	index, err := strconv.Atoi(place)
-	if !ok || kind != "adjust" || field == "" || !cut || err != nil || index < 0 || w == nil || w.Project == nil {
-		return wordErr("editor.mod.err.noadjust")
-	}
-	for i := range w.Project.Missions {
-		m := &w.Project.Missions[i]
-		if m.Off || m.Key != mission {
-			continue
-		}
-		list := m.Adjust
-		if w.Project.Selected == i {
-			list = w.Package.Adjust
-		}
-		if index >= len(list) {
-			return wordErr("editor.mod.err.noadjust")
-		}
-		p := &editorPackageSpec{Adjust: list}
-		if err := s.editRowTable(p, "adjust."+place+"."+field, value); err != nil {
-			return err
-		}
-		if w.Project.Selected == i {
-			w.Package.Adjust = p.Adjust
-		} else {
-			m.Adjust = p.Adjust
-		}
-		return nil
-	}
-	return wordErr("editor.mod.err.noadjust")
 }

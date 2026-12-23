@@ -161,42 +161,137 @@ func (s *mapInspectionEdits) handoutFields() []ui.InspectionField {
 	if len(buildings) == 0 {
 		return []ui.InspectionField{x.pageLine(ui.NoteInfo, "none", "", x.word("editor.tables.none"))}
 	}
-	building := int64(slices.Index(buildings, k.Table))
-	var choices []ui.InspectionChoice
-	for i, t := range buildings {
-		choices = append(choices, x.wordChoice(int64(i), "editor.handout.building."+string(t)))
-	}
-	out := []ui.InspectionField{{Key: "building", Label: x.word("editor.handout.building"), Value: building, Choices: choices}}
-	if r.Place == "" {
-		out = append(out, workspaceText("npc", x.word("editor.handout.npc"), strconv.Itoa(r.NPC)))
-	}
-	if r.Place == "" && offerRowOf(k.Table).Ordered {
-		out = append(out, s.offerOrderFields("", r)...)
-	}
-	out = append(out, s.offerTownField("", k.Table, r), s.offerStageField("", k.Table, r), s.offerFromField("", k.Table, r))
-	out = append(out, s.offerConditions("", k.Table, r)...)
-	out = append(out, s.offerTopicFields("", k.Table, r)...)
-	if r.Place == "" {
-		out = append(out, line("talk", s.talkLine(r)))
-	}
-	if _, held := keyed(base, k); held {
-		out = append(out, ui.InspectionField{Key: "off", Label: x.word("editor.handout.off"), Action: true})
-	}
-	if slices.ContainsFunc(s.workspace.Project.Towns, func(o mod.OfferRecord) bool { return o.Key() == k }) {
-		out = append(out, ui.InspectionField{Key: "remove", Label: x.word("editor.handout.remove"), Action: true})
-	}
-	return out
+	return s.offerRecord(s.workspace, r, k, base).shows()
 }
 
-// offerOrderFields are a tavern talk row's place among its NPC record's
-// rows of the chapter and the field that adds the record's next row.
-func (s *mapInspectionEdits) offerOrderFields(prefix string, r town.OfferRow) []ui.InspectionField {
-	x := s.inspector
-	order := workspaceText(prefix+"order", x.word("editor.handout.order"), strconv.Itoa(r.Order))
-	order.Meaning = x.word("editor.handout.order.hint")
-	more := workspaceText(prefix+"more", x.word("editor.handout.more"), "")
-	more.Meaning = x.word("editor.handout.more.hint")
-	return []ui.InspectionField{order, more}
+// townOffer is an offer row of either game's tables while a page shows or sets
+// it: whether the install holds it, whether the mod switches it off, its when
+// list, which the fields of a condition set, and every offer of the draft.
+type townOffer struct {
+	town.OfferRow
+	k         town.OfferKey
+	table     offerTableRow
+	game, off bool
+	when      []town.OfferCondition
+	all       []town.OfferRow
+}
+
+type offerAt = recordAt[townOffer]
+
+func newTownOffer(r town.OfferRow, k town.OfferKey, base []town.OfferRow) *townOffer {
+	_, game := keyed(base, k)
+	r.Stages, r.When = slices.Clone(r.Stages), slices.Clone(r.When)
+	return &townOffer{OfferRow: r, k: k, table: offerRowOf(k.Table), game: game, when: r.Stated(town.FormWhen)}
+}
+
+// offerRecord is row r of key k in the draft w with the hand-out's fields.
+func (s *mapInspectionEdits) offerRecord(w *editorWorkspaceState, r town.OfferRow, k town.OfferKey, base []town.OfferRow) *offerAt {
+	return &offerAt{fieldAt: fieldAt{s: s, x: s.inspector, project: w.Project, k: kindFiles{s: s, w: w}}, kind: handoutOffers, r: newTownOffer(r, k, base)}
+}
+
+// editHandout is row r of key k in the draft w with field key set to value.
+func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRow, k town.OfferKey, key, value string) (town.OfferRow, error) {
+	at := s.offerRecord(w, r, k, nil)
+	at.value, at.gone = value, handoutOffers.goneOf(key)
+	err := at.sets(key)
+	return at.r.OfferRow, err
+}
+
+// handoutOffers are the fields of the selected hand-out. The values the Towns
+// page alone shows are taken too.
+var handoutOffers = &recordKind[townOffer]{words: "editor.handout.", gone: func(key string) error { return wordErr("editor.mod.err.packagefield", key) },
+	rows: slices.Concat([]fieldRow[townOffer]{
+		{key: "building", show: func(at *offerAt) shown {
+			buildings := at.x.editorTables().handoutBuildings
+			f := at.choice(int64(slices.Index(buildings, at.r.k.Table)))
+			for i, t := range buildings {
+				f[0].Choices = append(f[0].Choices, at.x.wordChoice(int64(i), "editor.handout.building."+string(t)))
+			}
+			return f
+		}, set: func(at *offerAt) error {
+			i, err := at.s.number("building", at.value)
+			buildings := at.x.editorTables().handoutBuildings
+			if err == nil && (i < 0 || i >= len(buildings)) {
+				_, err = at.s.number("building", "")
+			}
+			if err != nil {
+				return err
+			}
+			if at.r.Place = buildings[i].Place(); at.r.Place != "" {
+				at.r.NPC = 0
+			}
+			return nil
+		}},
+		showFor(offerIsTalk, fieldRow[townOffer]{key: "npc", show: func(at *offerAt) shown { return at.number(int64(at.r.NPC)) }, set: setOfferNPC})[0],
+	}, offerOrderRows(nil), []fieldRow[townOffer]{offerTownRow(nil)}, offerStageRows(showOfferChapter), []fieldRow[townOffer]{offerFromRow()}, offerConditionRows(),
+		showFor(func(o *townOffer) bool { return !o.table.Topics }, fieldRow[townOffer]{key: "mission", show: func(at *offerAt) shown { return at.number(int64(at.r.Topic)) }, set: setOfferMission}),
+		showFor(offerHasTopics, offerTopicRows()...),
+		[]fieldRow[townOffer]{
+			{key: "talk", when: offerIsTalk, show: func(at *offerAt) shown { return at.line(ui.NoteNone, at.s.talkLine(at.r.OfferRow)) }},
+			{key: "off", show: func(at *offerAt) shown { return at.only(at.r.game, at.button) }, set: func(*offerAt) error { return nil }},
+			{key: "remove", show: func(at *offerAt) shown {
+				held := slices.ContainsFunc(at.project.Towns, func(o mod.OfferRecord) bool { return o.Key() == at.r.k })
+				return at.only(held, at.button)
+			}, set: func(*offerAt) error { return nil }},
+		}, showFor(func(*townOffer) bool { return false }, offerQuestRows()...))}
+
+func offerIsTalk(o *townOffer) bool { return o.Place == "" }
+
+func offerHasTopics(o *townOffer) bool { return o.table.Topics }
+
+func offerIsQuest(o *townOffer) bool { return o.Place == "" && o.table.Quest }
+
+// showFor is rows shown for the offers when tells alone, and taken for all.
+func showFor(when func(o *townOffer) bool, rows ...fieldRow[townOffer]) []fieldRow[townOffer] {
+	for i := range rows {
+		if show := rows[i].show; show != nil {
+			rows[i].show = func(at *offerAt) shown { return at.only(when(at.r), func() shown { return show(at) }) }
+		}
+	}
+	return rows
+}
+
+// offerNumber takes the whole number of field key for put.
+func offerNumber(key string, put func(o *townOffer, n int)) func(at *offerAt) error {
+	return func(at *offerAt) error {
+		n, err := at.s.number(key, at.value)
+		if err == nil {
+			put(at.r, n)
+		}
+		return err
+	}
+}
+
+func setOfferNPC(at *offerAt) error {
+	return offerNumber("npc", func(o *townOffer, n int) { o.NPC = n })(at)
+}
+
+// setOfferMission gives the row its mission, by its number or, a talk row, by
+// the key of the mod's mission row.
+func setOfferMission(at *offerAt) error {
+	if at.r.Place == "" && at.value != "" && strings.Trim(at.value, "-0123456789") != "" {
+		return at.s.missionByKey(at.k.w, at.r, at.value)
+	}
+	return offerNumber("mission", func(o *townOffer, n int) { o.Topic, o.Kind, o.MissionKey = n, town.MissionKind(n), "" })(at)
+}
+
+// offerOrderRows are a tavern talk row's place among its NPC record's rows of
+// the chapter and the field that adds the next, as add does.
+func offerOrderRows(add func(at *offerAt) error) []fieldRow[townOffer] {
+	ordered := func(o *townOffer) bool { return o.Place == "" && o.table.Ordered }
+	return []fieldRow[townOffer]{
+		{key: "order", word: "editor.handout.order", when: ordered, show: func(at *offerAt) shown { return at.number(int64(at.r.Order)) }, set: func(at *offerAt) error {
+			n, err := at.s.number("order", at.value)
+			if err == nil && (n < -town.MaxOfferOrder || n > town.MaxOfferOrder) {
+				_, err = at.s.number("order", "")
+			}
+			if err == nil {
+				at.r.Order = n
+			}
+			return err
+		}},
+		{key: "more", word: "editor.handout.more", when: ordered, show: func(at *offerAt) shown { return at.typed("") }, set: add},
+	}
 }
 
 // moreHandout is the next row of r's NPC record in r's chapter and town:
@@ -221,93 +316,248 @@ func (s *mapInspectionEdits) moreHandout(rows []town.OfferRow, r town.OfferRow, 
 	return next, nil
 }
 
-func (s *mapInspectionEdits) offerStageField(prefix string, table town.OfferTable, r town.OfferRow) ui.InspectionField {
-	if !offerRowOf(table).Topics || r.From > 0 {
-		return workspaceText(prefix+"chapter", s.inspector.word("editor.handout.chapter"), strconv.Itoa(r.Chapter()))
+// offerStageRows are the chapter of a row, shown as chapter shows it, or the
+// stages it lists.
+func offerStageRows(chapter func(at *offerAt) shown) []fieldRow[townOffer] {
+	return []fieldRow[townOffer]{
+		{key: "chapter", word: "editor.handout.chapter", show: func(at *offerAt) shown {
+			return at.only(!at.r.table.Topics || at.r.From > 0, func() shown { return chapter(at) })
+		}, set: offerNumber("chapter", func(o *townOffer, n int) {
+			if o.From > 0 {
+				o.From = n
+			} else {
+				o.Stages = []int{n}
+			}
+		})},
+		{key: "stages", word: "editor.handout.stages", show: func(at *offerAt) shown {
+			return at.only(at.r.table.Topics && at.r.From <= 0, func() shown { return at.typed(numberList(at.r.Stages)) })
+		}, set: func(at *offerAt) error {
+			list, err := at.offerNumbers("stages")
+			if err == nil {
+				at.r.Stages, at.r.From = list, 0
+			}
+			return err
+		}},
 	}
-	var stages []string
-	for _, n := range r.Stages {
-		stages = append(stages, strconv.Itoa(n))
-	}
-	f := workspaceText(prefix+"stages", s.inspector.word("editor.handout.stages"), strings.Join(stages, ", "))
-	f.Meaning = s.inspector.word("editor.handout.stages.hint")
-	return f
 }
 
-// offerFromField is the choice of row r between its stated stages and every
+func showOfferChapter(at *offerAt) shown { return at.number(int64(at.r.Chapter())) }
+
+// numberList is a list of numbers as a field shows it, and offerNumbers the
+// list typed in field key.
+func numberList(list []int) string {
+	words := make([]string, len(list))
+	for i, n := range list {
+		words[i] = strconv.Itoa(n)
+	}
+	return strings.Join(words, ", ")
+}
+
+func (at *fieldAt) offerNumbers(key string) ([]int, error) {
+	var list []int
+	for _, f := range strings.FieldsFunc(at.value, func(c rune) bool { return c == ',' || c == ' ' }) {
+		n, err := at.s.number(key, f)
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, n)
+	}
+	return list, nil
+}
+
+// offerFromRow is the choice of a row between its stated stages and every
 // stage from its one on.
-func (s *mapInspectionEdits) offerFromField(prefix string, table town.OfferTable, r town.OfferRow) ui.InspectionField {
-	x := s.inspector
-	floor := int64(0)
-	if r.From > 0 {
-		floor = 1
-	}
-	exact := offerRowOf(table).FromWord
-	return ui.InspectionField{Key: prefix + "from", Label: x.word("editor.handout.from"), Value: floor, Choices: []ui.InspectionChoice{
-		x.wordChoice(0, exact),
-		x.wordChoice(1, "editor.handout.from.on")}}
+func offerFromRow() fieldRow[townOffer] {
+	return fieldRow[townOffer]{key: "from", word: "editor.handout.from", show: func(at *offerAt) shown {
+		floor := int64(0)
+		if at.r.From > 0 {
+			floor = 1
+		}
+		return at.choice(floor, at.x.wordChoice(0, at.r.table.FromWord), at.x.wordChoice(1, "editor.handout.from.on"))
+	}, set: func(at *offerAt) error {
+		r, on := at.r, at.value == "1"
+		if on == (r.From > 0) {
+			return nil
+		}
+		n := r.Chapter()
+		if n == 0 && len(r.Stages) > 0 {
+			n = slices.Min(r.Stages)
+		}
+		if n == 0 {
+			n = 1
+		}
+		if r.Stages, r.From = []int{n}, 0; on {
+			r.Stages, r.From = nil, n
+		}
+		return nil
+	}}
 }
 
-// offerConditions are the one builder of the fields of a row's conditions,
-// for a row of every table: the won missions, the global condition and the
-// when list, each condition of it by its kind's fields (conditionFields)
-// under when.N, numbered from 1, then the field that adds one.
-func (s *mapInspectionEdits) offerConditions(prefix string, table town.OfferTable, r town.OfferRow) []ui.InspectionField {
-	x := s.inspector
-	var listed []string
-	for _, c := range r.Stated(town.FormWon) {
-		listed = append(listed, strconv.Itoa(c.Won))
-	}
-	won := workspaceText(prefix+"won", x.word("editor.handout.won"), strings.Join(listed, ", "))
-	won.Meaning = x.word("editor.handout.won.hint")
-	out := append([]ui.InspectionField{won}, s.offerGlobalFields(prefix, r.Global(), true)...)
-	out = append(out, s.offerHeroField(prefix, town.FormClass, r), s.offerHeroField(prefix, town.FormSex, r))
-	for i, c := range r.Stated(town.FormWhen) {
-		out = append(out, s.conditionFields(prefix+"when."+strconv.Itoa(i+1)+".", i+1, r, c)...)
-	}
-	add := ui.InspectionField{Key: prefix + "addwhen", Label: x.word("editor.towns.when.add"), Meaning: x.word("editor.towns.when.add.hint"),
-		Choices: append([]ui.InspectionChoice{x.wordChoice(0, "editor.towns.when.add.choose")}, s.conditionKindChoices()...)}
-	return append(out, add)
+// offerConditionRows are the fields of the conditions of a row of every table.
+// The when list is also taken as the towns file writes it.
+func offerConditionRows() []fieldRow[townOffer] {
+	return slices.Concat([]fieldRow[townOffer]{{key: "won", word: "editor.handout.won", show: func(at *offerAt) shown {
+		var listed []int
+		for _, c := range at.r.Stated(town.FormWon) {
+			listed = append(listed, c.Won)
+		}
+		return at.typed(numberList(listed))
+	}, set: func(at *offerAt) error {
+		list, err := at.offerNumbers("won")
+		if err != nil {
+			return err
+		}
+		var won []town.OfferCondition
+		for _, n := range list {
+			won = append(won, town.OfferCondition{Won: n})
+		}
+		at.r.State(town.FormWon, won...)
+		return nil
+	}}}, offerGlobalRows(nil, true, func(o *townOffer) town.OfferGlobal { return o.Global() }, func(at *offerAt, g town.OfferGlobal) error {
+		var stated []town.OfferCondition
+		if g.Set() {
+			stated = append(stated, town.OfferCondition{Global: g})
+		}
+		at.r.State(town.FormGlobal, stated...)
+		return nil
+	}), []fieldRow[townOffer]{
+		offerHeroRow(town.FormClass), offerHeroRow(town.FormSex), offerWhenRow(),
+		{key: "addwhen", word: "editor.towns.when.add", show: func(at *offerAt) shown {
+			return at.choice(0, append([]ui.InspectionChoice{at.x.wordChoice(0, "editor.towns.when.add.choose")}, at.s.conditionKindChoices()...)...)
+		}, set: func(at *offerAt) error {
+			if at.value == "" || at.value == "0" {
+				return nil
+			}
+			c, err := at.s.newCondition(at.k.w, at.r.OfferRow, at.value)
+			if err != nil {
+				return err
+			}
+			at.r.when = append(at.r.when, c)
+			return stateOfferWhen(at)
+		}},
+		{key: "when", set: func(at *offerAt) error { return readOfferWhen(at, at.value) }},
+	})
 }
 
-// offerHeroField is the choice of the starting hero's class or sex, by form,
-// that row r is offered for, any hero when it states none: the mission form's
-// heroField over the row's class or sex key.
-func (s *mapInspectionEdits) offerHeroField(prefix, form string, r town.OfferRow) ui.InspectionField {
-	word := ""
-	if text, ok := mod.OfferValue(s.townsBook().offerTable().Of(r), form, r); ok {
-		word, _ = strconv.Unquote(text)
+// offerWhenRow is the when list of a row, whose conditions count from 1.
+func offerWhenRow() fieldRow[townOffer] {
+	f := under(1, func(o *townOffer) *[]town.OfferCondition { return &o.when }, offerConditions)
+	set := f.set
+	f.set = func(at *offerAt) error {
+		if err := set(at); err != nil {
+			return err
+		}
+		return stateOfferWhen(at)
 	}
-	f := s.inspector.heroField(form, word)
-	f.Key, f.Column = prefix+form, 0
 	return f
 }
 
-// offerGlobalFields are the fields of a global condition g, when the mod
-// declares a global or g names one: the global by name, with a choice of
-// none when none holds, then, once one is picked, the comparison by word
-// and the value.
-func (s *mapInspectionEdits) offerGlobalFields(prefix string, g town.OfferGlobal, none bool) []ui.InspectionField {
-	x := s.inspector
-	declared := x.modGlobalList(s.workspace)
-	if len(declared) == 0 && !g.Set() {
-		return nil
+// stateOfferWhen gives the row its when list read back as the towns file reads
+// it (readOfferWhen), so a condition the file refuses is refused in its words.
+func stateOfferWhen(at *offerAt) error {
+	at.r.State(town.FormWhen, at.r.when...)
+	text, _ := mod.OfferValue(at.s.townsBook().offerTable().Of(at.r.OfferRow), "when", at.r.OfferRow)
+	return readOfferWhen(at, strings.TrimSpace(text))
+}
+
+func readOfferWhen(at *offerAt, text string) error {
+	r := &at.r.OfferRow
+	r.State(town.FormWhen)
+	if text != "" {
+		if err := mod.SetOfferValue(at.s.townsBook().offerTable().Of(*r), "when", text, r); err != nil {
+			return err
+		}
 	}
-	pick := ui.InspectionField{Key: prefix + "global", Label: x.word("editor.handout.global"), Meaning: x.word("editor.handout.global.hint"), Value: int64(g.ID)}
-	if none {
-		pick.Choices = []ui.InspectionChoice{x.wordChoice(0, "editor.handout.global.none")}
+	for i := range r.When {
+		if r.When[i].Global.Set() && r.When[i].Form == town.FormWhen {
+			r.When[i].Global.Mod = at.k.w.Package.ID
+		}
 	}
-	for _, d := range declared {
-		pick.Choices = append(pick.Choices, x.textChoice(int64(d.ID), d.Name))
+	return nil
+}
+
+// offerHeroRow is the choice of the starting hero's class or sex, by form,
+// that a row is offered for, any hero when it states none: the mission form's
+// heroField over the row's class or sex key.
+func offerHeroRow(form string) fieldRow[townOffer] {
+	return fieldRow[townOffer]{key: form, show: func(at *offerAt) shown {
+		word := ""
+		if text, ok := mod.OfferValue(at.s.townsBook().offerTable().Of(at.r.OfferRow), form, at.r.OfferRow); ok {
+			word, _ = strconv.Unquote(text)
+		}
+		f := at.x.heroField(form, word)
+		f.Key, f.Column = at.key, 0
+		return shown{f}
+	}, set: func(at *offerAt) error {
+		word, ok := heroWord(form, at.value)
+		if !ok {
+			return wordErr("editor.towns.when.err.value", at.value)
+		}
+		if at.r.State(form); word == "" {
+			return nil
+		}
+		return mod.SetOfferValue(at.s.townsBook().offerTable().Of(at.r.OfferRow), form, strconv.Quote(word), &at.r.OfferRow)
+	}}
+}
+
+// offerGlobalRows are the fields of a global condition a record when tells
+// holds at of, shown when the mod declares a global or the condition names
+// one: the global, with a choice of none where none is true, then its
+// comparison and value; put takes it back.
+func offerGlobalRows[R any](when func(r *R) bool, none bool, of func(r *R) town.OfferGlobal, put func(at *recordAt[R], g town.OfferGlobal) error) []fieldRow[R] {
+	// part is a field of a global picked, whose number n set takes; false for
+	// one out of its bounds.
+	part := func(key, word string, show func(at *recordAt[R], g town.OfferGlobal) shown, set func(g *town.OfferGlobal, n int32) bool) fieldRow[R] {
+		return fieldRow[R]{key: key, word: word, when: when, show: func(at *recordAt[R]) shown {
+			g := of(at.r)
+			return at.only(g.Set(), func() shown { return show(at, g) })
+		}, set: func(at *recordAt[R]) error {
+			g := of(at.r)
+			if !g.Set() {
+				return wordErr("editor.handout.global.err")
+			}
+			n, err := strconv.ParseInt(at.value, 10, 32)
+			if err != nil || !set(&g, int32(n)) {
+				return wordErr("editor.handout.global.err.number")
+			}
+			return put(at, g)
+		}}
 	}
-	if g.Set() && !slices.ContainsFunc(declared, func(d mod.Global) bool { return d.ID == g.ID }) {
-		pick.Choices = append(pick.Choices, x.textChoice(pick.Value, fmt.Sprintf(x.word("editor.handout.global.missing"), g.ID)))
+	return []fieldRow[R]{
+		{key: "global", word: "editor.handout.global", when: when, show: func(at *recordAt[R]) shown {
+			g, declared := of(at.r), at.x.modGlobalList(at.work())
+			if len(declared) == 0 && !g.Set() {
+				return nil
+			}
+			f := at.choice(int64(g.ID))
+			if none {
+				f[0].Choices = append(f[0].Choices, at.x.wordChoice(0, "editor.handout.global.none"))
+			}
+			for _, d := range declared {
+				f[0].Choices = append(f[0].Choices, at.x.textChoice(int64(d.ID), d.Name))
+			}
+			if g.Set() && !slices.ContainsFunc(declared, func(d mod.Global) bool { return d.ID == g.ID }) {
+				f[0].Choices = append(f[0].Choices, at.x.textChoice(f[0].Value, fmt.Sprintf(at.x.word("editor.handout.global.missing"), g.ID)))
+			}
+			return f
+		}, set: func(at *recordAt[R]) error {
+			n, err := strconv.ParseInt(at.value, 10, 32)
+			g := of(at.r)
+			switch {
+			case err == nil && n == 0:
+				g = town.OfferGlobal{}
+			case err == nil && at.x.mod != nil && slices.ContainsFunc(at.x.modGlobalList(at.k.w), func(d mod.Global) bool { return int64(d.ID) == n }):
+				g.Mod, g.ID = at.x.mod.id, int32(n)
+			default:
+				return wordErr("editor.handout.global.err")
+			}
+			return put(at, g)
+		}},
+		part("globalcmp", "editor.handout.global.cmp", func(at *recordAt[R], g town.OfferGlobal) shown { return at.choice(int64(g.Cmp), at.s.cmpChoices()...) },
+			func(g *town.OfferGlobal, n int32) bool { g.Cmp = n; return n >= 0 && n <= scriptprofile.MaxCompare }),
+		part("globalvalue", "editor.handout.global.value", func(at *recordAt[R], g town.OfferGlobal) shown { return at.number(int64(g.Value)) },
+			func(g *town.OfferGlobal, n int32) bool { g.Value = n; return true }),
 	}
-	if !g.Set() {
-		return []ui.InspectionField{pick}
-	}
-	cmp := ui.InspectionField{Key: prefix + "globalcmp", Label: x.word("editor.handout.global.cmp"), Value: int64(g.Cmp), Choices: s.cmpChoices()}
-	return []ui.InspectionField{pick, cmp, workspaceText(prefix+"globalvalue", x.word("editor.handout.global.value"), strconv.Itoa(int(g.Value)))}
 }
 
 // cmpChoices are the script comparisons by word.
@@ -320,38 +570,15 @@ func (s *mapInspectionEdits) cmpChoices() []ui.InspectionChoice {
 	return out
 }
 
-// editOfferGlobal is global condition g with field key set to value:
-// global picks a global the open mod declares in w or none, globalcmp a
-// comparison code and globalvalue the value.
-func (s *mapInspectionEdits) editOfferGlobal(w *editorWorkspaceState, g town.OfferGlobal, key, value string) (town.OfferGlobal, error) {
-	x := s.inspector
-	n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 32)
-	switch {
-	case key == "global" && err == nil && n == 0:
-		g = town.OfferGlobal{}
-	case key == "global" && err == nil && x.mod != nil && slices.ContainsFunc(x.modGlobalList(w), func(d mod.Global) bool { return int64(d.ID) == n }):
-		g.Mod, g.ID = x.mod.id, int32(n)
-	case key == "global" || !g.Set():
-		return g, wordErr("editor.handout.global.err")
-	case key == "globalcmp" && err == nil && n >= 0 && n <= scriptprofile.MaxCompare:
-		g.Cmp = int32(n)
-	case key == "globalvalue" && err == nil:
-		g.Value = int32(n)
-	default:
-		return g, wordErr("editor.handout.global.err.number")
+// offerTopicRows are the topic of a row keyed by one and its kind.
+func offerTopicRows() []fieldRow[townOffer] {
+	return []fieldRow[townOffer]{
+		{key: "topic", word: "editor.handout.topic", show: func(at *offerAt) shown { return at.number(int64(at.r.Topic)) },
+			set: offerNumber("topic", func(o *townOffer, n int) { o.Topic = n })},
+		{key: "kind", word: "editor.handout.kind", show: func(at *offerAt) shown {
+			return at.choice(int64(at.r.Kind), at.x.wordChoice(town.OfferTalk, "editor.handout.building.inn"), at.x.wordChoice(town.OfferMission, "editor.handout.mission"))
+		}, set: offerNumber("kind", func(o *townOffer, n int) { o.Kind = n })},
 	}
-	return g, nil
-}
-
-func (s *mapInspectionEdits) offerTopicFields(prefix string, table town.OfferTable, r town.OfferRow) []ui.InspectionField {
-	x := s.inspector
-	if !offerRowOf(table).Topics {
-		return []ui.InspectionField{workspaceText(prefix+"mission", x.word("editor.handout.mission"), strconv.Itoa(r.Topic))}
-	}
-	return []ui.InspectionField{workspaceText(prefix+"topic", x.word("editor.handout.topic"), strconv.Itoa(r.Topic)),
-		{Key: prefix + "kind", Label: x.word("editor.handout.kind"), Value: int64(r.Kind), Choices: []ui.InspectionChoice{
-			x.wordChoice(town.OfferTalk, "editor.handout.building.inn"),
-			x.wordChoice(town.OfferMission, "editor.handout.mission")}}}
 }
 
 // talkLine says which text file the tavern row r speaks in its chapter and
@@ -480,7 +707,7 @@ func (s *mapInspectionEdits) editHandoutPick(w *editorWorkspaceState, pick, key,
 			next, err = s.moreHandout(rows, r, value)
 			isRow, op = false, "add"
 		} else {
-			next, err = s.editHandout(w, r, key, value)
+			next, err = s.editHandout(w, r, k, key, value)
 		}
 	}
 	if err != nil {
@@ -571,266 +798,163 @@ func (s *mapInspectionEdits) newHandout(rows []town.OfferRow, chapter int, key, 
 	return r, nil
 }
 
-// editHandout is row r of the draft w with field key set to value.
-func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRow, key, value string) (town.OfferRow, error) {
-	r.Stages, r.When = slices.Clone(r.Stages), slices.Clone(r.When)
-	switch key {
-	case "off", "remove":
-		return r, nil
-	case "global", "globalcmp", "globalvalue":
-		g, err := s.editOfferGlobal(w, r.Global(), key, value)
-		if err != nil {
-			return r, err
-		}
-		var stated []town.OfferCondition
-		if g.Set() {
-			stated = append(stated, town.OfferCondition{Global: g})
-		}
-		r.State(town.FormGlobal, stated...)
-	case "building":
-		i, err := s.number(key, value)
-		buildings := s.inspector.editorTables().handoutBuildings
-		if err == nil && (i < 0 || i >= len(buildings)) {
-			_, err = s.number(key, "")
-		}
-		if err != nil {
-			return r, err
-		}
-		r.Place = buildings[i].Place()
-		if r.Place != "" {
-			r.NPC = 0
-		}
-	case "from":
-		on := strings.TrimSpace(value) == "1"
-		if on == (r.From > 0) {
-			return r, nil
-		}
-		n := r.Chapter()
-		if n == 0 && len(r.Stages) > 0 {
-			n = slices.Min(r.Stages)
-		}
-		if n == 0 {
-			n = 1
-		}
-		r.Stages, r.From = []int{n}, 0
-		if on {
-			r.Stages, r.From = nil, n
-		}
-	case "won", "stages":
-		var list []int
-		var won []town.OfferCondition
-		for _, f := range strings.FieldsFunc(value, func(c rune) bool { return c == ',' || c == ' ' }) {
-			n, err := s.number(key, f)
+// offerQuestRows are a talk row's values beside its key and its conditions. A
+// row keyed by topic has the talk and the speaker alone.
+func offerQuestRows() []fieldRow[townOffer] {
+	return []fieldRow[townOffer]{
+		{key: "missionkey", word: "editor.towns.offer.key", when: offerIsQuest, show: func(at *offerAt) shown {
+			f := at.choice(0, at.x.wordChoice(0, "editor.towns.offer.key.none"))
+			for _, m := range at.project.Missions {
+				if m.Key != "" && !m.Off && m.Number > 0 {
+					f[0].Choices = append(f[0].Choices, at.x.textChoice(int64(m.Number), m.Key))
+				}
+			}
+			if at.r.MissionKey != "" {
+				f[0].Value = int64(at.r.Topic)
+			}
+			return f
+		}, set: func(at *offerAt) error {
+			// The key of the mod's mission row of that number, 0 by its number.
+			key := at.value
+			if n, err := strconv.Atoi(key); err == nil {
+				if n == 0 {
+					at.r.MissionKey = ""
+					return nil
+				}
+				i := slices.IndexFunc(at.project.Missions, func(m mod.Mission) bool { return m.Number == n && m.Key != "" && !m.Off })
+				if i < 0 {
+					return wordErr("editor.towns.err.missionkey", key)
+				}
+				key = at.project.Missions[i].Key
+			}
+			return at.s.missionByKey(at.k.w, at.r, key)
+		}},
+		{key: "talk", word: "editor.towns.offer.dialogue", when: offerIsTalk, show: func(at *offerAt) shown {
+			f := at.choice(0, at.x.wordChoice(0, "editor.towns.offer.dialogue.none"))
+			names := at.offerTalks()
+			for i, name := range names {
+				f[0].Choices = append(f[0].Choices, at.x.textChoice(int64(i+1), name))
+			}
+			if at.r.Talk.Name == "" {
+				return f
+			}
+			if f[0].Value = int64(slices.Index(names, at.r.Talk.Name) + 1); f[0].Value == 0 {
+				f[0].Value = int64(len(names) + 1)
+				f[0].Choices = append(f[0].Choices, at.x.textChoice(f[0].Value, fmt.Sprintf(at.x.word("editor.towns.offer.dialogue.missing"), at.r.Talk.Name)))
+			}
+			return f
+		}, set: func(at *offerAt) error {
+			// Its bare name or its number in the mod's dialogue folder.
+			text := at.value
+			if n, err := strconv.Atoi(text); err == nil {
+				names := at.offerTalks()
+				switch {
+				case n == 0:
+					text = ""
+				case n > 0 && n <= len(names):
+					text = names[n-1]
+				default:
+					return wordErr("editor.towns.err.talkname", text)
+				}
+			}
+			if at.r.Talk = (town.TalkDialogue{}); text != "" {
+				text = strconv.Quote(text)
+			}
+			return setOfferQuest(at, "talk", text)
+		}},
+		{key: "payment", word: "editor.towns.offer.payment", when: offerIsQuest, show: func(at *offerAt) shown {
+			return at.number(int64(at.s.questPayment(at.project, at.r.OfferRow)))
+		}, set: func(at *offerAt) error {
+			n, err := at.whole(0, mod.MaxMissionPayment, wordErr("editor.towns.err.payment", mod.MaxMissionPayment))
 			if err != nil {
-				return r, err
+				return err
 			}
-			list, won = append(list, n), append(won, town.OfferCondition{Won: n})
-		}
-		if key == "won" {
-			r.State(town.FormWon, won...)
-		} else {
-			r.Stages, r.From = list, 0
-		}
-	case town.FormClass, town.FormSex:
-		word, ok := heroWord(key, value)
-		if !ok {
-			return r, wordErr("editor.towns.when.err.value", value)
-		}
-		r.State(key)
-		if word != "" {
-			if err := mod.SetOfferValue(s.townsBook().offerTable().Of(r), key, strconv.Quote(word), &r); err != nil {
-				return r, err
+			m := questMission(at.project, at.r.OfferRow)
+			if m == nil {
+				return wordErr("editor.towns.err.paymentmission")
 			}
-		}
-	case "addwhen":
-		text := strings.TrimSpace(value)
-		if text == "" || text == "0" {
-			return r, nil
-		}
-		c, err := s.newCondition(w, r, text)
-		if err != nil {
-			return r, err
-		}
-		r.State(town.FormWhen, append(r.Stated(town.FormWhen), c)...)
-		return s.conditionsRead(w, r)
-	case "when":
-		r.State(town.FormWhen)
-		if text := strings.TrimSpace(value); text != "" {
-			if err := mod.SetOfferValue(s.townsBook().offerTable().Of(r), key, text, &r); err != nil {
-				return r, err
+			if m.Payment = &n; n == 0 {
+				m.Payment = nil
 			}
-		}
-		for i := range r.When {
-			if r.When[i].Global.Set() && r.When[i].Form == town.FormWhen {
-				r.When[i].Global.Mod = w.Package.ID
+			return nil
+		}},
+		// The button opens the talk in the dialogue window; it writes nothing.
+		{key: "talkopen", word: "editor.towns.offer.dialogue.open", when: offerIsTalk, show: func(at *offerAt) shown {
+			if at.r.Talk.Name == "" {
+				return nil
 			}
-		}
-	case "talk", "lasts", "once", "missionkey", "speaker", "payment":
-		// A talk and its speaker stand on a talk row of either game's table.
-		if r.Place != "" || key != "talk" && key != "speaker" && !offerRowOf(s.townsBook().offerTable()).Quest {
-			return r, wordErr("editor.mod.err.packagefield", key)
-		}
-		return s.tavernQuestValue(w, r, key, strings.TrimSpace(value))
-	case "town":
-		if text := strings.TrimSpace(value); r.Place == "" && offerRowOf(s.townsBook().offerTable()).Quest && (text == "" || text == "0") {
-			r.Town = mod.TavernTownDefault
-			return r, nil
-		}
-		n, err := s.number(key, value)
-		if err != nil {
-			return r, err
-		}
-		r.Town = n
-	case "order":
-		if r.Place != "" || !offerRowOf(s.townsBook().offerTable()).Ordered {
-			return r, wordErr("editor.mod.err.packagefield", key)
-		}
-		n, err := s.number(key, value)
-		if err == nil && (n < -town.MaxOfferOrder || n > town.MaxOfferOrder) {
-			_, err = s.number(key, "")
-		}
-		if err != nil {
-			return r, err
-		}
-		r.Order = n
-	case "npc", "chapter", "mission", "topic", "kind":
-		if text := strings.TrimSpace(value); key == "mission" && r.Place == "" && text != "" && strings.Trim(text, "-0123456789") != "" {
-			return s.missionByKey(w, r, text)
-		}
-		n, err := s.number(key, value)
-		if err != nil {
-			return r, err
-		}
-		switch key {
-		case "kind":
-			r.Kind = n
-		case "topic":
-			r.Topic = n
-		case "npc":
-			r.NPC = n
-		case "chapter":
-			if r.From > 0 {
-				r.From = n
-			} else {
-				r.Stages = []int{n}
+			f := at.action()
+			f[0].Of, f[0].Dialogue = at.prefix+"talk", ui.DialogueRef{Folder: mod.ModDialogs, Name: at.r.Talk.Name}
+			return f
+		}},
+		{key: "speaker", word: "editor.towns.offer.speaker", when: offerIsTalk, show: showOfferSpeaker, set: func(at *offerAt) error {
+			n, err := strconv.Atoi(at.value)
+			if at.value == "" || err == nil && n == 0 {
+				at.r.Speaker = 0
+				return nil
 			}
-		default:
-			r.Topic, r.Kind, r.MissionKey = n, town.MissionKind(n), ""
-		}
-	default:
-		if cond, ok := strings.CutPrefix(key, "when."); ok {
-			return s.editCondition(w, r, cond, strings.TrimSpace(value))
-		}
-		return r, wordErr("editor.mod.err.packagefield", key)
+			if err != nil || !slices.ContainsFunc(at.s.modSpeakerRecords(), func(sp mod.Speaker) bool { return int(sp.ID) == n }) {
+				return wordErr("editor.towns.err.speaker", at.value)
+			}
+			at.r.Speaker = n
+			return nil
+		}},
+		{key: "lasts", word: "editor.towns.offer.lasts", when: offerIsQuest, show: func(at *offerAt) shown {
+			lasts, _ := mod.OfferValue(at.r.k.Table, "lasts", at.r.OfferRow)
+			return at.typed(lasts)
+		}, set: func(at *offerAt) error {
+			at.r.Lasts = 0
+			return setOfferQuest(at, "lasts", at.value)
+		}},
+		{key: "once", word: "editor.towns.offer.once", when: offerIsQuest, show: func(at *offerAt) shown {
+			v := int64(0)
+			if at.r.Once {
+				v = 1
+			}
+			return at.choice(v, at.x.wordChoices("editor.towns.offer.once.every", "editor.towns.offer.once.on")...)
+		}, set: func(at *offerAt) error {
+			// The page's choice gives 0 or 1, the file true or false.
+			if !slices.Contains([]string{"", "0", "false", "1", "true"}, at.value) {
+				return wordErr("editor.towns.err.once", at.value)
+			}
+			at.r.Once = at.value == "1" || at.value == "true"
+			return nil
+		}},
 	}
-	return r, nil
 }
 
-// tavernQuestValue is tavern row r with key talk, lasts, once, missionkey,
-// speaker or payment set to text as the towns file writes it. A talk is its
-// bare name or its number in the mod's dialogue folder (talkNames), empty
-// text takes the key out; missionkey names the mission by the key of the
-// mod's mission row of that number, 0 by its number; once is the page's 0
-// or 1; payment is the campaign mission row's Payment, 0 to
-// mod.MaxMissionPayment, and needs a campaign mission row of the mod.
-func (s *mapInspectionEdits) tavernQuestValue(w *editorWorkspaceState, r town.OfferRow, key, text string) (town.OfferRow, error) {
-	switch key {
-	case "payment":
-		n, err := strconv.Atoi(text)
-		if err != nil || n < 0 || n > mod.MaxMissionPayment {
-			return r, wordErr("editor.towns.err.payment", mod.MaxMissionPayment)
-		}
-		m := questMission(w.Project, r)
-		if m == nil {
-			return r, wordErr("editor.towns.err.paymentmission")
-		}
-		if n == 0 {
-			m.Payment = nil
-		} else {
-			v := n
-			m.Payment = &v
-		}
-		return r, nil
-	case "missionkey":
-		n, err := strconv.Atoi(text)
-		if err != nil {
-			return s.missionByKey(w, r, text)
-		}
-		if n == 0 {
-			r.MissionKey = ""
-			return r, nil
-		}
-		i := slices.IndexFunc(w.Project.Missions, func(m mod.Mission) bool { return m.Number == n && m.Key != "" && !m.Off })
-		if i < 0 {
-			return r, wordErr("editor.towns.err.missionkey", text)
-		}
-		return s.missionByKey(w, r, w.Project.Missions[i].Key)
-	case "once":
-		// The page's choice gives 0 or 1, the file true or false.
-		switch text {
-		case "", "0", "false":
-			r.Once = false
-		case "1", "true":
-			r.Once = true
-		default:
-			return r, wordErr("editor.towns.err.once", text)
-		}
-		return r, nil
-	case "speaker":
-		n, err := strconv.Atoi(text)
-		if text == "" || err == nil && n == 0 {
-			r.Speaker = 0
-			return r, nil
-		}
-		if err != nil || !slices.ContainsFunc(s.modSpeakerRecords(), func(sp mod.Speaker) bool { return int(sp.ID) == n }) {
-			return r, wordErr("editor.towns.err.speaker", text)
-		}
-		r.Speaker = n
-		return r, nil
-	}
-	switch key {
-	case "talk":
-		if n, err := strconv.Atoi(text); err == nil {
-			names := s.talkNames(w)
-			switch {
-			case n == 0:
-				text = ""
-			case n > 0 && n <= len(names):
-				text = names[n-1]
-			default:
-				return r, wordErr("editor.towns.err.talkname", text)
-			}
-		}
-		if r.Talk = (town.TalkDialogue{}); text != "" {
-			text = strconv.Quote(text)
-		}
-	default:
-		r.Lasts = 0
-	}
+// offerTalks are the names of the mod's dialogues a row may speak.
+func (at *fieldAt) offerTalks() []string {
+	return once(at, "talks", func() []string { return at.s.talkNames(at.work()) })
+}
+
+// setOfferQuest gives the row the value of key as the towns file writes it,
+// none for "".
+func setOfferQuest(at *offerAt, key, text string) error {
 	if text == "" {
-		return r, nil
+		return nil
 	}
-	if err := mod.SetOfferValue(offerQuestTable, key, text, &r); err != nil {
-		return r, err
+	if err := mod.SetOfferValue(offerQuestTable, key, text, &at.r.OfferRow); err != nil {
+		return err
 	}
-	if r.Talk.Name != "" {
-		r.Talk.Mod = w.Package.ID
+	if at.r.Talk.Name != "" {
+		at.r.Talk.Mod = at.k.w.Package.ID
 	}
-	return r, nil
+	return nil
 }
 
-// missionByKey is tavern row r naming the mission row of key of the open
-// mod by that key, as the towns file names it.
-func (s *mapInspectionEdits) missionByKey(w *editorWorkspaceState, r town.OfferRow, key string) (town.OfferRow, error) {
-	if err := mod.SetOfferValue(offerQuestTable, "mission", strconv.Quote(key), &r); err != nil {
-		return r, err
+// missionByKey gives row r the mission row of key of the open mod by that key,
+// as the towns file names it.
+func (s *mapInspectionEdits) missionByKey(w *editorWorkspaceState, r *townOffer, key string) error {
+	if err := mod.SetOfferValue(offerQuestTable, "mission", strconv.Quote(key), &r.OfferRow); err != nil {
+		return err
 	}
 	i := slices.IndexFunc(w.Project.Missions, func(m mod.Mission) bool { return m.Key == key && !m.Off })
 	if i < 0 {
-		return r, wordErr("editor.towns.err.missionkey", key)
+		return wordErr("editor.towns.err.missionkey", key)
 	}
 	r.Topic, r.Kind = w.Project.Missions[i].Number, town.OfferMission
-	return r, nil
+	return nil
 }
 
 // putHandout writes the edit op of the row of key old (none for a new row;

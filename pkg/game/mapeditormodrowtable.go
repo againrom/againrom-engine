@@ -13,480 +13,362 @@ import (
 	"againrom/pkg/ui"
 )
 
-// rowList is a table's rows of per-character rows as its one editor moves
-// them: each row's character key and gear.
-type rowList interface {
-	Len() int
-	Key(i int) string
-	SetKey(i int, key string)
-	Gear(i int) *mod.RowGear
-	Add(key string)
-	Delete(i int)
-	Swap(i, j int)
-}
-
-// rowsOf is the rowList of a slice of rows whose character key and gear row
-// gives, both nil for a row with neither; a table left with no row is nil.
-type rowsOf[T any] struct {
-	list *[]T
-	row  func(*T) (*string, *mod.RowGear)
-}
-
-func (r rowsOf[T]) Len() int { return len(*r.list) }
-
-func (r rowsOf[T]) Key(i int) string {
-	key, _ := r.row(&(*r.list)[i])
-	if key == nil {
-		return ""
-	}
-	return *key
-}
-
-func (r rowsOf[T]) SetKey(i int, key string) {
-	if k, _ := r.row(&(*r.list)[i]); k != nil {
-		*k = key
-	}
-}
-
-func (r rowsOf[T]) Gear(i int) *mod.RowGear {
-	_, g := r.row(&(*r.list)[i])
-	return g
-}
-
-func (r rowsOf[T]) Add(key string) {
-	var v T
-	if k, _ := r.row(&v); k != nil {
-		*k = key
-	}
-	*r.list = append(*r.list, v)
-}
-
-func (r rowsOf[T]) Delete(i int) {
-	*r.list = slices.Delete(*r.list, i, i+1)
-	if len(*r.list) == 0 {
-		*r.list = nil
-	}
-}
-
-func (r rowsOf[T]) Swap(i, j int) { (*r.list)[i], (*r.list)[j] = (*r.list)[j], (*r.list)[i] }
-
-// missionRowTable is one table of per-character rows of the Missions page,
-// as its one editor shows and edits it: rows are its rows of the mission
-// row; hero, that its character choice offers the main hero (-1); most, the
-// rows Add stops at (0 none); least, the rows Remove keeps; label, the word
-// of a row's character field, which leader adds to on the first row ("" for
-// none); add, the word of its Add button, and shown, whether Add shows over
-// n rows; full, last, none and field, the words of its refusals (no room,
-// the last row, no such row, no such field); fields and edit, its own
-// fields between the character and the gear. A table with newRow names no
-// character and carries no gear: its own fields are the whole row, newRow
-// makes the row Add appends, and campaign shows it on campaign and
-// replacing rows only.
-type missionRowTable struct {
-	rows                    func(p *editorPackageSpec) rowList
+// missionTable is one table of rows E of the Missions page. words are label,
+// the word of a row's character field, which leader adds to on the first row
+// ("" for none); add, of its Add button; full, last, none and field, of its
+// refusals (no room, the last row, no such row, no such field). rows are its
+// own field rows between the character and the gear; character and gear, nil
+// for both in a table that names no character, are a row's two; hero, that
+// its character choice offers the main hero (-1); most, the rows Add stops at
+// (0 none); least, the rows Remove keeps; adds, whether Add shows over n rows
+// (nil: always); newRow, what Add does in place of naming a character; and
+// campaign shows the table on campaign and replacing rows only.
+type missionTable[E any] struct {
+	name                    string
+	list                    func(p *editorPackageSpec) *[]E
+	character               func(e *E) *string
+	gear                    func(e *E) *mod.RowGear
 	hero                    bool
 	most, least             int
 	label, leader, add      string
-	shown                   func(n int) bool
+	adds                    func(n int) bool
 	full, last, none, field string
-	fields                  func(s *mapInspectionEdits, p *editorPackageSpec, at int, prefix string) []ui.InspectionField
-	edit                    func(s *mapInspectionEdits, p *editorPackageSpec, at int, field, value string) (bool, error)
+	rows                    []fieldRow[E]
 	newRow                  func(p *editorPackageSpec)
 	campaign                bool
 }
 
-// missionRowTables are the tables of ui.ModMissionRowTables, in its order:
-// the party's members, the adjust's entries, then the AutoGetMission list's
-// variants.
-var missionRowTables = [len(ui.ModMissionRowTables)]missionRowTable{{
-	rows: func(p *editorPackageSpec) rowList {
-		return rowsOf[mod.GuestMember]{&p.Party, func(g *mod.GuestMember) (*string, *mod.RowGear) { return &g.Character, &g.RowGear }}
-	},
-	most: mod.MaxGuestParty, least: 1,
-	label: "editor.mod.member", leader: "editor.mod.leader", add: "editor.mod.addmember",
-	shown: func(n int) bool { return n > 0 },
-	full:  "editor.mod.err.partyfull", last: "editor.mod.err.lastmember", none: "editor.mod.err.nomember", field: "editor.mod.err.partykey",
-	fields: func(s *mapInspectionEdits, p *editorPackageSpec, at int, prefix string) []ui.InspectionField {
-		x := s.inspector
-		levels := []ui.InspectionChoice{x.wordChoice(0, "editor.mod.default")}
-		for level := 1; level <= mod.MaxGuestLevel; level++ {
-			levels = append(levels, x.textChoice(int64(level), strconv.Itoa(level)))
-		}
-		return []ui.InspectionField{{Key: prefix + "level", Label: x.word("editor.mod.level"), Value: int64(p.Party[at].Level), Choices: levels, Column: 1, Parent: prefix}}
-	},
-	edit: func(s *mapInspectionEdits, p *editorPackageSpec, at int, field, value string) (bool, error) {
-		if field != "level" {
-			return false, nil
-		}
-		n, err := strconv.Atoi(value)
-		if err != nil || n < 0 || n > mod.MaxGuestLevel {
-			return true, wordErr("editor.mod.err.level")
-		}
-		p.Party[at].Level = n
-		return true, nil
-	},
-}, {
-	rows: func(p *editorPackageSpec) rowList {
-		return rowsOf[mod.Adjustment]{&p.Adjust, func(a *mod.Adjustment) (*string, *mod.RowGear) { return &a.Character, &a.RowGear }}
-	},
-	hero:  true,
-	label: "editor.mod.adjust", add: "editor.mod.addadjust",
-	shown: func(int) bool { return true },
-	none:  "editor.mod.err.noadjust", field: "editor.mod.err.adjustfield",
-	fields: func(s *mapInspectionEdits, p *editorPackageSpec, at int, prefix string) []ui.InspectionField {
-		x := s.inspector
-		var out []ui.InspectionField
-		for i, key := range adjustNumberKeys() {
-			word := "editor.unit.override." + key
-			if i >= len(mod.AdjustStats) {
-				word = "editor.unit.override.skill." + key
-			}
-			v, _ := p.Adjust[at].Number(key)
-			out = append(out, ui.InspectionField{Key: prefix + key, Label: x.word(word), Text: true, TextValue: v.String(), Column: 1, Parent: prefix,
-				Meaning: x.word("editor.mod.help.adjustvalue")})
-		}
-		return append(out, s.adjustDocumentFields(prefix, at, p)...)
-	},
-	edit: func(s *mapInspectionEdits, p *editorPackageSpec, at int, field, value string) (bool, error) {
-		if field == "documents" || strings.HasPrefix(field, "documents") {
-			return true, s.editAdjustDocuments(p, at, field, value)
-		}
-		v, _ := p.Adjust[at].Number(field)
-		if v == nil {
-			return false, nil
-		}
-		n, err := mod.ParseAdjustValue(value)
-		if err != nil {
-			return true, fmt.Errorf("%s %v", field, err)
-		}
-		*v = n
-		return true, nil
-	},
-}, {
-	rows: func(p *editorPackageSpec) rowList {
-		return rowsOf[mod.AutoLink]{&p.Links, func(*mod.AutoLink) (*string, *mod.RowGear) { return nil, nil }}
-	},
-	most: 4, label: "editor.mod.link", add: "editor.mod.addlink",
-	shown: func(int) bool { return true },
-	full:  "editor.mod.err.linksfull", none: "editor.mod.err.nolink", field: "editor.mod.err.linkfield",
-	fields: func(s *mapInspectionEdits, p *editorPackageSpec, at int, prefix string) []ui.InspectionField {
-		x := s.inspector
-		l := p.Links[at]
-		mission := s.successorField(s.CampaignGraph(), p.Number, &l.Mission)
-		mission.Key, mission.Label, mission.Column = prefix+"mission", fmt.Sprintf("%s %d", x.word("editor.mod.link"), at+1), 1
-		mission.Choices = slices.DeleteFunc(mission.Choices, func(c ui.InspectionChoice) bool { return c.Value <= 0 })
-		out := []ui.InspectionField{mission}
-		for _, w := range []struct{ key, word string }{{"class", l.Class}, {"sex", l.Sex}} {
-			f := x.heroField(w.key, w.word)
-			f.Key, f.Parent = prefix+w.key, prefix
-			out = append(out, f)
-		}
-		return out
-	},
-	edit: func(s *mapInspectionEdits, p *editorPackageSpec, at int, field, value string) (bool, error) {
-		l := &p.Links[at]
-		switch field {
-		case "mission":
-			n, err := strconv.Atoi(strings.TrimSpace(value))
-			if err != nil || n < 1 || n > 65535 {
-				return true, wordErr("editor.graph.err.successor")
-			}
-			l.Mission = n
-		case "class", "sex":
-			word, ok := heroWord(field, value)
-			if !ok {
-				return true, wordErr("editor.mod.err.linkfield", field)
-			}
-			if field == "class" {
-				l.Class = word
-			} else {
-				l.Sex = word
-			}
-		default:
-			return false, nil
-		}
-		return true, nil
-	},
-	// The first Add makes the number one variant for each class; a later
-	// one adds a variant to the same mission for the modder to narrow.
-	newRow: func(p *editorPackageSpec) {
-		if len(p.Links) == 0 {
-			n := 0
-			if p.AutoGetMission != nil && *p.AutoGetMission > 0 {
-				n = *p.AutoGetMission
-			}
-			p.AutoGetMission = nil
-			p.Links = []mod.AutoLink{{Mission: n, Class: herokind.Fighter}, {Mission: n, Class: herokind.Mage}}
-			return
-		}
-		p.Links = append(p.Links, mod.AutoLink{Mission: p.Links[len(p.Links)-1].Mission})
-	},
-	campaign: true,
-}}
+type specAt = recordAt[editorPackageSpec]
 
-// missionRowTableOf is the table key's field or button belongs to.
-func missionRowTableOf(key string) (string, missionRowTable, bool) {
-	name := ui.ModMissionRowTable(key)
-	at := slices.Index(ui.ModMissionRowTables[:], name)
-	if at < 0 {
-		return "", missionRowTable{}, false
+// partyTable, adjustTable and linksTable are the tables of
+// ui.ModMissionRowTables: the party's members, the adjust's entries and the
+// AutoGetMission list's variants.
+var (
+	partyTable = missionTable[mod.GuestMember]{
+		name: "party", list: func(p *editorPackageSpec) *[]mod.GuestMember { return &p.Party },
+		character: func(g *mod.GuestMember) *string { return &g.Character }, gear: func(g *mod.GuestMember) *mod.RowGear { return &g.RowGear },
+		most: mod.MaxGuestParty, least: 1,
+		label: "editor.mod.member", leader: "editor.mod.leader", add: "editor.mod.addmember",
+		adds: func(n int) bool { return n > 0 },
+		full: "editor.mod.err.partyfull", last: "editor.mod.err.lastmember", none: "editor.mod.err.nomember", field: "editor.mod.err.partykey",
+		rows: []fieldRow[mod.GuestMember]{{key: "level", show: func(at *recordAt[mod.GuestMember]) shown {
+			levels := []ui.InspectionChoice{at.x.wordChoice(0, "editor.mod.default")}
+			for level := 1; level <= mod.MaxGuestLevel; level++ {
+				levels = append(levels, at.x.textChoice(int64(level), strconv.Itoa(level)))
+			}
+			return at.cell(ui.InspectionField{Label: at.x.word("editor.mod.level"), Value: int64(at.r.Level), Choices: levels})
+		}, set: func(at *recordAt[mod.GuestMember]) error {
+			n, err := at.whole(0, mod.MaxGuestLevel, wordErr("editor.mod.err.level"))
+			if err == nil {
+				at.r.Level = n
+			}
+			return err
+		}}},
 	}
-	return name, missionRowTables[at], true
+	adjustTable = missionTable[mod.Adjustment]{
+		name: "adjust", list: func(p *editorPackageSpec) *[]mod.Adjustment { return &p.Adjust },
+		character: func(a *mod.Adjustment) *string { return &a.Character }, gear: func(a *mod.Adjustment) *mod.RowGear { return &a.RowGear },
+		hero: true, label: "editor.mod.adjust", add: "editor.mod.addadjust",
+		none: "editor.mod.err.noadjust", field: "editor.mod.err.adjustfield", rows: adjustRows(),
+	}
+	linksTable = missionTable[mod.AutoLink]{
+		name: "links", list: func(p *editorPackageSpec) *[]mod.AutoLink { return &p.Links },
+		most: 4, label: "editor.mod.link", add: "editor.mod.addlink", campaign: true,
+		full: "editor.mod.err.linksfull", none: "editor.mod.err.nolink", field: "editor.mod.err.linkfield",
+		rows: []fieldRow[mod.AutoLink]{
+			{key: "mission", show: func(at *recordAt[mod.AutoLink]) shown {
+				f := at.s.successorField(at.s.CampaignGraph(), at.owner.(*editorPackageSpec).Number, &at.r.Mission)
+				f.Key, f.Label, f.Column = at.key, fmt.Sprintf("%s %d", at.x.word("editor.mod.link"), at.i+1), 1
+				f.Choices = slices.DeleteFunc(f.Choices, func(c ui.InspectionChoice) bool { return c.Value <= 0 })
+				return shown{f}
+			}, set: func(at *recordAt[mod.AutoLink]) error {
+				n, err := at.whole(1, 65535, wordErr("editor.graph.err.successor"))
+				if err == nil {
+					at.r.Mission = n
+				}
+				return err
+			}},
+			linkHeroRow("class", func(l *mod.AutoLink) *string { return &l.Class }),
+			linkHeroRow("sex", func(l *mod.AutoLink) *string { return &l.Sex }),
+		},
+		// The first Add makes the number one variant for each class; a later
+		// one adds a variant to the same mission for the modder to narrow.
+		newRow: func(p *editorPackageSpec) {
+			if len(p.Links) == 0 {
+				n := 0
+				if p.AutoGetMission != nil && *p.AutoGetMission > 0 {
+					n = *p.AutoGetMission
+				}
+				p.AutoGetMission = nil
+				p.Links = []mod.AutoLink{{Mission: n, Class: herokind.Fighter}, {Mission: n, Class: herokind.Mage}}
+				return
+			}
+			p.Links = append(p.Links, mod.AutoLink{Mission: p.Links[len(p.Links)-1].Mission})
+		},
+	}
+)
+
+// cell is f in a table's row, at the field's key.
+func (at *fieldAt) cell(f ui.InspectionField) shown {
+	f.Key, f.Column, f.Parent = at.key, 1, at.prefix
+	return shown{f}
 }
 
-// editRowTable sets the field or presses the button key names in its table
-// of p: add names the main hero (where the table offers him), else the
-// first catalog character no row names; character takes a choice of the
-// table's character field or a key; remove, up and down take out or move
-// the row; the table's own fields, then the gear (editGear), take the rest.
-// The game's mod reader checks the row the edit leaves.
-func (s *mapInspectionEdits) editRowTable(p *editorPackageSpec, key, value string) error {
-	_, t, known := missionRowTableOf(key)
-	_, id, field, ok := modRowIDs(key, 1)
-	if !known || !ok || field == "" || strings.Contains(field, ".") {
-		return wordErr("editor.mod.err.partyfield")
-	}
-	at, err := strconv.Atoi(id)
-	if err != nil {
-		return err
-	}
-	l := t.rows(p)
-	named := func(key string, skip int) bool {
-		for i := range l.Len() {
-			if i != skip && l.Key(i) == key {
-				return true
-			}
+// linkHeroRow is a variant's hero choice.
+func linkHeroRow(key string, of func(l *mod.AutoLink) *string) fieldRow[mod.AutoLink] {
+	return fieldRow[mod.AutoLink]{key: key, show: func(at *recordAt[mod.AutoLink]) shown {
+		f := at.x.heroField(key, *of(at.r))
+		f.Key, f.Parent = at.key, at.prefix
+		return shown{f}
+	}, set: func(at *recordAt[mod.AutoLink]) error {
+		word, ok := heroWord(key, at.value)
+		if !ok {
+			return wordErr("editor.mod.err.linkfield", key)
 		}
-		return false
+		*of(at.r) = word
+		return nil
+	}}
+}
+
+// adjustRows are an adjustment's numbers and its documents. A skill slot also
+// takes its mage's word.
+func adjustRows() []fieldRow[mod.Adjustment] {
+	number := func(key, word string) fieldRow[mod.Adjustment] {
+		return fieldRow[mod.Adjustment]{key: key, show: func(at *recordAt[mod.Adjustment]) shown {
+			v, _ := at.r.Number(key)
+			return at.cell(ui.InspectionField{Label: at.x.word(word), Text: true, TextValue: v.String(), Meaning: at.x.word("editor.mod.help.adjustvalue")})
+		}, set: func(at *recordAt[mod.Adjustment]) error {
+			n, err := mod.ParseAdjustValue(at.value)
+			if err != nil {
+				return fmt.Errorf("%s %v", key, err)
+			}
+			v, _ := at.r.Number(key)
+			*v = n
+			return nil
+		}}
 	}
-	if field == "add" {
-		if t.most > 0 && l.Len() >= t.most {
+	var out []fieldRow[mod.Adjustment]
+	for i, key := range adjustNumberKeys() {
+		if i < len(mod.AdjustStats) {
+			out = append(out, number(key, "editor.unit.override."+key))
+			continue
+		}
+		mage := number(mod.AdjustSkills[i-len(mod.AdjustStats)][1], "")
+		mage.show = nil
+		out = append(out, number(key, "editor.unit.override.skill."+key), mage)
+	}
+	return append(out, fieldRow[mod.Adjustment]{key: "documents", show: showAdjustDocuments, set: addAdjustDocument},
+		fieldRow[mod.Adjustment]{key: "documents#", set: setAdjustDocument})
+}
+
+// records are the fields of the table's rows, the character headed label.
+func (t *missionTable[E]) records(label string) *recordKind[E] {
+	named := func(at *recordAt[E], skip int) func(key string) bool {
+		return func(key string) bool {
+			for i := range *at.list {
+				if i != skip && *t.character(&(*at.list)[i]) == key {
+					return true
+				}
+			}
+			return false
+		}
+	}
+	move := func(by int) func(at *recordAt[E]) error {
+		return func(at *recordAt[E]) error {
+			if j := at.i + by; j >= 0 && j < len(*at.list) {
+				(*at.list)[at.i], (*at.list)[j] = (*at.list)[j], (*at.list)[at.i]
+			}
+			return nil
+		}
+	}
+	button := func(key string, set func(at *recordAt[E]) error) fieldRow[E] {
+		return fieldRow[E]{key: key, set: set, show: func(at *recordAt[E]) shown {
+			return at.cell(ui.InspectionField{Label: at.x.modFieldLabel(key), Action: true})
+		}}
+	}
+	var rows []fieldRow[E]
+	if t.character != nil {
+		rows = append(rows, fieldRow[E]{key: "character", show: func(at *recordAt[E]) shown {
+			key := *t.character(at.r)
+			choices, value := at.s.catalogChoices(key)
+			if t.hero {
+				if key == mod.PartyHero {
+					value = -1
+				}
+				choices = append([]ui.InspectionChoice{at.x.wordChoice(-1, "editor.testparty.hero")}, choices...)
+			}
+			text := fmt.Sprintf("%s %d", at.x.word(label), at.i+1)
+			if at.i == 0 && t.leader != "" {
+				text += " / " + at.x.word(t.leader)
+			}
+			return shown{{Key: at.key, Label: text, Value: value, Choices: choices, Column: 1}}
+		}, set: func(at *recordAt[E]) error {
+			key, err := at.s.catalogKey(at.value, t.hero, named(at, at.i))
+			if err == nil {
+				*t.character(at.r) = key
+			}
+			return err
+		}})
+	}
+	rows = append(rows, t.rows...)
+	if t.gear != nil {
+		rows = append(rows, lift(t.gear, slices.Concat(gearRows(), gearListRows("wear", "editor.mod.adjustwear", func(g *mod.RowGear) *[]string { return &g.Wear }),
+			gearListRows("pack", "editor.mod.adjustpack", func(g *mod.RowGear) *[]string { return &g.Pack })))...)
+	}
+	return &recordKind[E]{pageKind: pageKind{name: t.name}, none: t.none, lacks: t.field, rows: append(rows,
+		button("up", move(-1)), button("down", move(1)), button("remove", func(at *recordAt[E]) error {
+			if len(*at.list) <= t.least {
+				return wordErr(t.last)
+			}
+			err := removeRecord(at)
+			if len(*at.list) == 0 {
+				*at.list = nil
+			}
+			return err
+		}))}
+}
+
+// fields are the table's rows and its Add button, which names the main hero
+// (where the table offers him), else the first catalog character no row
+// names.
+func (t *missionTable[E]) fields() []fieldRow[editorPackageSpec] {
+	rows := under(0, t.list, t.records(t.label))
+	add := fieldRow[editorPackageSpec]{key: t.name + ".0.add", show: func(at *specAt) shown {
+		n := len(*t.list(at.r))
+		return at.only((t.adds == nil || t.adds(n)) && (t.most == 0 || n < t.most), func() shown {
+			return shown{{Key: at.key, Label: at.x.word(t.add), Column: 1, Action: true}}
+		})
+	}, set: func(at *specAt) error {
+		list := t.list(at.r)
+		if t.most > 0 && len(*list) >= t.most {
 			return wordErr(t.full, t.most)
 		}
 		if t.newRow != nil {
-			t.newRow(p)
+			t.newRow(at.r)
 			return nil
 		}
-		key, err := s.firstFreeKey(t.hero, func(key string) bool { return named(key, -1) })
-		if err != nil {
-			return err
+		key, err := at.s.firstFreeKey(t.hero, func(key string) bool {
+			return slices.ContainsFunc(*list, func(e E) bool { return *t.character(&e) == key })
+		})
+		if err == nil {
+			var e E
+			*t.character(&e) = key
+			*list = append(*list, e)
 		}
-		l.Add(key)
-		return nil
+		return err
+	}}
+	if t.campaign {
+		for _, f := range []*fieldRow[editorPackageSpec]{&rows, &add} {
+			show := f.show
+			f.show = func(at *specAt) shown {
+				return at.only(at.r.inCampaign(), func() shown { return show(at) })
+			}
+		}
 	}
-	if at < 0 || at >= l.Len() {
-		return wordErr(t.none)
+	return []fieldRow[editorPackageSpec]{rows, add}
+}
+
+// gearRows are a row's weapon and shield cells and its armour choice (the
+// character's own, or all eight cells set) with the eight cells when set. A
+// cell takes an item code of the item catalogue or an item name, 0 or "" to
+// empty it, and weapon and shield -1 to keep the character's own.
+func gearRows() []fieldRow[mod.RowGear] {
+	cell := func(kind string, cell int, of func(g *mod.RowGear) **string) fieldRow[mod.RowGear] {
+		return fieldRow[mod.RowGear]{key: kind, show: func(at *gearAt) shown {
+			return at.gear(at.s.partyItemField(at.prefix, kind, kind, *of(at.r)))
+		}, set: func(at *gearAt) error {
+			if at.value == "-1" {
+				*of(at.r) = nil
+				return nil
+			}
+			name, err := at.s.gearItem(kind, cell, at.value)
+			if err == nil {
+				*of(at.r) = &name
+			}
+			return err
+		}}
 	}
-	switch field {
-	case "character":
-		key, err := s.catalogKey(value, t.hero, func(key string) bool { return named(key, at) })
-		if err != nil {
-			return err
-		}
-		l.SetKey(at, key)
-	case "remove":
-		if l.Len() <= t.least {
-			return wordErr(t.last)
-		}
-		l.Delete(at)
-	case "up", "down":
-		j := at + 1
-		if field == "up" {
-			j = at - 1
-		}
-		if j >= 0 && j < l.Len() {
-			l.Swap(at, j)
-		}
-	default:
-		if done, err := t.edit(s, p, at, field, value); done {
-			return err
-		}
-		if g := l.Gear(at); g != nil {
-			if done, err := s.editGear(g, field, value); done {
+	return []fieldRow[mod.RowGear]{
+		cell("weapon", data.HumanCellWeapon, func(g *mod.RowGear) **string { return &g.Weapon }),
+		cell("shield", data.HumanCellShield, func(g *mod.RowGear) **string { return &g.Shield }),
+		{key: "armour", show: func(at *gearAt) shown {
+			f := ui.InspectionField{Key: at.key, Label: at.x.word("editor.mod.armour"), Column: 1, Parent: at.prefix, Choices: at.x.wordChoices("editor.mod.template", "editor.mod.override")}
+			if at.r.Armour != nil {
+				f.Value = 1
+			}
+			return at.gear(f)
+		}, set: func(at *gearAt) error {
+			n, err := at.whole(0, 1, wordErr("editor.mod.err.armour"))
+			switch {
+			case err != nil:
+				return err
+			case n == 0:
+				at.r.Armour = nil
+			case at.r.Armour == nil:
+				at.r.Armour = []string{}
+			}
+			return nil
+		}},
+		{key: "armour#", show: func(at *gearAt) shown {
+			var out shown
+			for cell := range data.HumanCellCount - data.HumanCellArmour {
+				if at.r.Armour == nil {
+					break
+				}
+				name := ""
+				if cell < len(at.r.Armour) {
+					name = at.r.Armour[cell]
+				}
+				out = append(out, at.s.partyItemField(at.prefix, "armour"+strconv.Itoa(cell), "armour", &name))
+			}
+			return at.gear(out...)
+		}, set: func(at *gearAt) error {
+			n, err := strconv.Atoi(at.rest)
+			if err != nil || n < 0 || n >= data.HumanCellCount-data.HumanCellArmour {
+				return wordErr("editor.mod.err.armourcell")
+			}
+			name, err := at.s.gearItem("armour", data.HumanCellArmour+n, at.value)
+			if err != nil {
 				return err
 			}
-		}
-		return wordErr(t.field, field)
+			for len(at.r.Armour) <= n {
+				at.r.Armour = append(at.r.Armour, "")
+			}
+			at.r.Armour[n] = name
+			return nil
+		}},
 	}
-	return nil
 }
 
-// rowTableFields are the Missions page's rows of table name of p: each
-// row's character (with the main hero, -1, where the table offers him), the
-// table's own fields, the gear (gearFields), and Up, Down and Remove; then
-// the table's Add.
-func (s *mapInspectionEdits) rowTableFields(name string, t missionRowTable, p *editorPackageSpec) []ui.InspectionField {
-	x := s.inspector
-	l := t.rows(p)
-	var out []ui.InspectionField
-	for n := range l.Len() {
-		prefix := fmt.Sprintf("%s.%d.", name, n)
-		if t.newRow != nil {
-			out = append(out, t.fields(s, p, n, prefix)...)
-			out = append(out, s.rowActions(prefix)...)
-			continue
-		}
-		choices, value := s.catalogChoices(l.Key(n))
-		if t.hero {
-			if l.Key(n) == mod.PartyHero {
-				value = -1
-			}
-			choices = append([]ui.InspectionChoice{x.wordChoice(-1, "editor.testparty.hero")}, choices...)
-		}
-		label := fmt.Sprintf("%s %d", x.word(t.label), n+1)
-		if n == 0 && t.leader != "" {
-			label += " / " + x.word(t.leader)
-		}
-		out = append(out, ui.InspectionField{Key: prefix + "character", Label: label, Value: value, Choices: choices, Column: 1})
-		out = append(out, t.fields(s, p, n, prefix)...)
-		out = append(out, s.gearFields(prefix, *l.Gear(n))...)
-		out = append(out, s.rowActions(prefix)...)
+type gearAt = recordAt[mod.RowGear]
+
+// gear is fields of a row's gear with their help.
+func (at *fieldAt) gear(fields ...ui.InspectionField) shown {
+	for i := range fields {
+		fields[i].Meaning = at.x.modFieldHelp("gear." + strings.TrimPrefix(fields[i].Key, at.prefix))
 	}
-	if n := l.Len(); t.shown(n) && (t.most == 0 || n < t.most) {
-		out = append(out, ui.InspectionField{Key: name + ".0.add", Label: x.word(t.add), Column: 1, Action: true})
-	}
-	return out
+	return fields
 }
 
-// rowActions are a row's Up, Down and Remove under prefix.
-func (s *mapInspectionEdits) rowActions(prefix string) []ui.InspectionField {
-	var out []ui.InspectionField
-	for _, action := range []string{"up", "down", "remove"} {
-		out = append(out, ui.InspectionField{Key: prefix + action, Label: s.inspector.modFieldLabel(action), Column: 1, Parent: prefix, Action: true})
-	}
-	return out
-}
-
-// gearFields are a row's gear fields under prefix: the weapon and shield
-// cells, the armour choice (the character's own, or all eight cells set)
-// with the eight cells when set, and the items worn and put into the pack,
-// each an item picker with its chosen items listed for removal.
-func (s *mapInspectionEdits) gearFields(prefix string, g mod.RowGear) []ui.InspectionField {
-	x := s.inspector
-	var out []ui.InspectionField
-	for _, cell := range []struct {
-		key   string
-		value *string
-	}{{"weapon", g.Weapon}, {"shield", g.Shield}} {
-		out = append(out, s.partyItemField(prefix, cell.key, cell.key, cell.value))
-	}
-	armour := int64(0)
-	if g.Armour != nil {
-		armour = 1
-	}
-	out = append(out, ui.InspectionField{Key: prefix + "armour", Label: x.word("editor.mod.armour"), Value: armour, Column: 1, Parent: prefix, Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.mod.template"), x.wordChoice(1, "editor.mod.override")}})
-	if g.Armour != nil {
-		for cell := range data.HumanCellCount - data.HumanCellArmour {
-			name := ""
-			if cell < len(g.Armour) {
-				name = g.Armour[cell]
-			}
-			out = append(out, s.partyItemField(prefix, "armour"+strconv.Itoa(cell), "armour", &name))
-		}
-	}
-	choices, byName := s.gearItemChoices()
-	for _, l := range []struct {
-		key   string
-		label string
-		items []string
-	}{{"wear", "editor.mod.adjustwear", g.Wear}, {"pack", "editor.mod.adjustpack", g.Pack}} {
-		out = append(out, s.gearItemListFields(prefix, l.key, l.label, l.items, choices, byName)...)
-	}
-	for i := range out {
-		out[i].Meaning = x.modFieldHelp("gear." + strings.TrimPrefix(out[i].Key, prefix))
-	}
-	return out
-}
-
-// editGear sets field of gear g to value as a row's gear fields do: weapon,
-// shield and armour<N> take an item code of the item catalogue or an item
-// name, 0 or "" to empty the cell, and weapon and shield -1 to keep the
-// character's own; armour 1 sets all eight armour cells, 0 keeps his own;
-// wear and pack add an item by its code, or take a comma-separated list of
-// item names as the text field wrote it, and their numbered fields replace
-// or remove one item. False for a field that is no gear field.
-func (s *mapInspectionEdits) editGear(g *mod.RowGear, field, value string) (bool, error) {
-	switch {
-	case field == "wear" || field == "pack":
-		list := &g.Wear
-		if field == "pack" {
-			list = &g.Pack
-		}
-		return true, s.editGearList(list, field, value)
-	case strings.HasPrefix(field, "wear") || strings.HasPrefix(field, "pack"):
-		name, suffix := field[:4], field[4:]
-		if name != "wear" && name != "pack" {
-			return false, nil
-		}
-		if _, err := strconv.Atoi(suffix); err != nil {
-			return false, nil
-		}
-		list := &g.Wear
-		if name == "pack" {
-			list = &g.Pack
-		}
-		return true, s.editGearListItem(list, name, suffix, value)
-	case field == "armour":
-		switch value {
-		case "0":
-			g.Armour = nil
-		case "1":
-			if g.Armour == nil {
-				g.Armour = []string{}
-			}
-		default:
-			return true, wordErr("editor.mod.err.armour")
-		}
-	case field == "weapon" || field == "shield" || strings.HasPrefix(field, "armour"):
-		kind, cell := field, data.HumanCellWeapon
-		if kind == "shield" {
-			cell = data.HumanCellShield
-		}
-		if strings.HasPrefix(kind, "armour") {
-			n, err := strconv.Atoi(strings.TrimPrefix(kind, "armour"))
-			if err != nil || n < 0 || n >= data.HumanCellCount-data.HumanCellArmour {
-				return true, wordErr("editor.mod.err.armourcell")
-			}
-			cell, kind = data.HumanCellArmour+n, "armour"
-		}
-		if value == "-1" && kind != "armour" {
-			if kind == "weapon" {
-				g.Weapon = nil
-			} else {
-				g.Shield = nil
-			}
-			return true, nil
-		}
-		name := value
-		if n, err := strconv.ParseInt(value, 10, 64); err == nil {
-			name = ""
-			if n != 0 {
-				var ok bool
-				if name, ok = s.partyItemName(kind, n); !ok {
-					return true, wordErr("editor.mod.err.item", kind)
-				}
+// gearItem is the item name value gives cell of kind, an item code or a
+// name.
+func (s *mapInspectionEdits) gearItem(kind string, cell int, value string) (string, error) {
+	name := value
+	if n, err := strconv.ParseInt(value, 10, 64); err == nil {
+		name = ""
+		if n != 0 {
+			var ok bool
+			if name, ok = s.partyItemName(kind, n); !ok {
+				return "", wordErr("editor.mod.err.item", kind)
 			}
 		}
-		if s.inspector.table != nil {
-			if err := mapload.CheckCharacterCells(s.inspector.table, map[int]string{cell: name}); err != nil {
-				return true, err
-			}
-		}
-		switch kind {
-		case "weapon":
-			g.Weapon = &name
-		case "shield":
-			g.Shield = &name
-		default:
-			for len(g.Armour) <= cell-data.HumanCellArmour {
-				g.Armour = append(g.Armour, "")
-			}
-			g.Armour[cell-data.HumanCellArmour] = name
-		}
-	default:
-		return false, nil
 	}
-	return true, nil
+	if s.inspector.table != nil {
+		if err := mapload.CheckCharacterCells(s.inspector.table, map[int]string{cell: name}); err != nil {
+			return "", err
+		}
+	}
+	return name, nil
 }
 
 // A document gift choice and an adjust item choice take numeric values that
@@ -565,31 +447,26 @@ func (s *mapInspectionEdits) documentGiftChoices() []ui.InspectionChoice {
 	return out
 }
 
-// adjustDocumentFields are the Documents picker of adjust row at: an add
-// choice of the mod's registers and entries, then each current gift with the
-// choice that removes or replaces it.
-func (s *mapInspectionEdits) adjustDocumentFields(prefix string, at int, p *editorPackageSpec) []ui.InspectionField {
-	x := s.inspector
-	choices := s.documentGiftChoices()
+// showAdjustDocuments is the Documents picker of an adjustment: an add choice
+// of the mod's registers and entries, then each current gift with the choice
+// that removes or replaces it.
+func showAdjustDocuments(at *recordAt[mod.Adjustment]) shown {
+	x := at.x
+	choices := once(&at.fieldAt, "gifts", at.s.documentGiftChoices)
 	add := append([]ui.InspectionChoice{x.wordChoice(0, "editor.mod.adjustdocuments.choose")}, choices...)
 	help := x.word("editor.mod.help.adjustdocuments")
-	out := []ui.InspectionField{{Key: prefix + "documents", Label: x.word("editor.mod.adjustdocuments"),
-		TextValue: strings.Join(p.Adjust[at].Documents, ", "), Column: 1, Parent: prefix, Choices: add, Meaning: help}}
-	for j, gift := range p.Adjust[at].Documents {
-		value := int64(0)
+	out := at.cell(ui.InspectionField{Label: x.word("editor.mod.adjustdocuments"), TextValue: strings.Join(at.r.Documents, ", "), Choices: add, Meaning: help})
+	for j, gift := range at.r.Documents {
+		value := int64(-1)
 		itemChoices := append([]ui.InspectionChoice{x.wordChoice(0, "editor.mod.adjustdocuments.remove")}, choices...)
 		if register, entry, ok := mod.DocumentGift(gift); ok {
 			value = documentGiftCode(register, entry)
-			if !slices.ContainsFunc(choices, func(c ui.InspectionChoice) bool { return c.Value == value }) {
-				itemChoices = append(itemChoices, x.textChoice(value, gift))
-			}
-		} else {
-			value = -1
+		}
+		if value < 0 || !hasChoice(ui.InspectionField{Choices: choices}, value) {
 			itemChoices = append(itemChoices, x.textChoice(value, gift))
 		}
-		out = append(out, ui.InspectionField{Key: prefix + "documents" + strconv.Itoa(j+1),
-			Label: fmt.Sprintf(x.word("editor.mod.adjustdocuments.gift"), j+1), Value: value, Column: 1, Parent: prefix,
-			Choices: itemChoices, Meaning: help})
+		out = append(out, ui.InspectionField{Key: at.key + strconv.Itoa(j+1), Label: fmt.Sprintf(x.word("editor.mod.adjustdocuments.gift"), j+1),
+			Value: value, Column: 1, Parent: at.prefix, Choices: itemChoices, Meaning: help})
 	}
 	return out
 }
@@ -610,62 +487,50 @@ func (s *mapInspectionEdits) parseDocumentGifts(value string) ([]string, error) 
 	return gifts, nil
 }
 
-// editAdjustDocuments edits the Documents picker of adjust row at: the
-// picker adds a gift or removes one, and the old comma-separated list
-// replaces the gifts as the text field did.
-func (s *mapInspectionEdits) editAdjustDocuments(p *editorPackageSpec, at int, field, value string) error {
-	if at < 0 || at >= len(p.Adjust) {
-		return wordErr("editor.mod.err.noadjust")
-	}
-	docs := &p.Adjust[at].Documents
-	if field == "documents" {
-		if value == "0" {
-			return nil
-		}
-		if value == "" {
-			*docs = nil
-			return nil
-		}
-		if n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64); err == nil {
-			if gift, ok := documentGift(n); ok {
-				*docs = append(*docs, gift)
-				return nil
-			}
-			if n >= documentGiftStep {
-				return wordErr("editor.mod.err.adjustdocuments")
-			}
-		}
-		gifts, err := s.parseDocumentGifts(value)
-		if err != nil {
-			return err
-		}
-		*docs = gifts
+// addAdjustDocument gives the document the picker names; a comma-separated
+// list replaces the gifts and an empty value clears them.
+func addAdjustDocument(at *recordAt[mod.Adjustment]) error {
+	if at.value == "0" {
 		return nil
 	}
-	suffix, ok := strings.CutPrefix(field, "documents")
-	if !ok {
-		return wordErr("editor.mod.err.adjustfield", field)
+	if n, err := strconv.ParseInt(at.value, 10, 64); err == nil {
+		if gift, ok := documentGift(n); ok {
+			at.r.Documents = append(at.r.Documents, gift)
+			return nil
+		}
+		if n >= documentGiftStep {
+			return wordErr("editor.mod.err.adjustdocuments")
+		}
 	}
-	n, err := strconv.Atoi(suffix)
+	gifts, err := at.s.parseDocumentGifts(at.value)
+	if err == nil {
+		at.r.Documents = gifts
+	}
+	return err
+}
+
+// setAdjustDocument replaces one gift, or removes it with 0.
+func setAdjustDocument(at *recordAt[mod.Adjustment]) error {
+	docs := &at.r.Documents
+	n, err := strconv.Atoi(at.rest)
 	if err != nil || n < 1 || n > len(*docs) {
-		return wordErr("editor.mod.err.adjustfield", field)
+		return wordErr("editor.mod.err.adjustfield", "documents"+at.rest)
 	}
-	j := n - 1
-	if value == "0" {
-		*docs = slices.Delete(*docs, j, j+1)
+	if at.value == "0" {
+		*docs = slices.Delete(*docs, n-1, n)
 		return nil
 	}
-	if code, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64); err == nil {
-		if gift, ok := documentGift(code); ok {
-			(*docs)[j] = gift
-			return nil
+	gift := at.value
+	if code, err := strconv.ParseInt(gift, 10, 64); err == nil {
+		if named, ok := documentGift(code); ok {
+			gift = named
 		}
 	}
-	if _, _, ok := mod.DocumentGift(strings.TrimSpace(value)); ok {
-		(*docs)[j] = strings.TrimSpace(value)
-		return nil
+	if _, _, ok := mod.DocumentGift(gift); !ok {
+		return wordErr("editor.mod.err.adjustdocuments")
 	}
-	return wordErr("editor.mod.err.adjustdocuments")
+	(*docs)[n-1] = gift
+	return nil
 }
 
 // gearItemChoices are the item catalog as the sack picker offers it, labelled
@@ -730,88 +595,88 @@ func (s *mapInspectionEdits) itemGearDisplay(code int64) (string, bool) {
 	return raw, true
 }
 
-// gearItemListFields are one adjust wear or pack list as the sack picker
-// shows its items: an add choice of the item catalog, then each chosen item
-// with the choice that removes or replaces it.
-func (s *mapInspectionEdits) gearItemListFields(prefix, key, label string, items []string, choices []ui.InspectionChoice, byName map[string]int64) []ui.InspectionField {
-	x := s.inspector
-	add := append([]ui.InspectionChoice{x.wordChoice(0, "editor.inventory.choose")}, choices...)
-	out := []ui.InspectionField{{Key: prefix + key, Label: x.word(label), TextValue: strings.Join(items, ", "),
-		Column: 1, Parent: prefix, Choices: add, Groups: x.itemGroups, Pictures: s.itemPictures}}
-	for j, name := range items {
-		itemChoices := append([]ui.InspectionChoice{x.wordChoice(0, "editor.inventory.remove")}, choices...)
-		value := int64(-1)
-		if code, ok := byName[name]; ok {
-			value = code
-		} else if name != "" {
-			itemChoices = append(itemChoices, x.textChoice(value, name))
+// gearListRows are the wear or pack list of a row, key's: an add choice of the item
+// catalog, then each chosen item with the choice that removes or replaces it.
+// The add field takes an item code to add, or a comma-separated list of item
+// names, which replaces the list; an item's field takes a code or a name, or
+// 0 to remove it.
+func gearListRows(key, label string, of func(g *mod.RowGear) *[]string) []fieldRow[mod.RowGear] {
+	item := func(at *gearAt) (string, error) {
+		code, err := strconv.ParseInt(at.value, 10, 64)
+		name, ok := at.value, at.value != ""
+		if err == nil {
+			name, ok = at.s.itemGearName(code)
 		}
-		out = append(out, ui.InspectionField{Key: prefix + key + strconv.Itoa(j+1), Label: fmt.Sprintf("%s %d", x.word(label), j+1),
-			Value: value, Column: 1, Parent: prefix, Choices: itemChoices, Groups: x.itemGroups, Pictures: s.itemPictures})
-	}
-	return out
-}
-
-// editGearList edits the add field of wear or pack: an item code adds that
-// item, the old comma-separated list replaces the list, and an empty value
-// clears it.
-func (s *mapInspectionEdits) editGearList(list *[]string, key, value string) error {
-	v := strings.TrimSpace(value)
-	if v == "0" {
-		return nil
-	}
-	if v == "" {
-		*list = nil
-		return nil
-	}
-	if code, err := strconv.ParseInt(v, 10, 64); err == nil {
-		item, ok := s.itemGearName(code)
 		if !ok {
-			return wordErr("editor.mod.err.adjustitem", key, v)
+			return "", wordErr("editor.mod.err.adjustitem", key, at.value)
 		}
-		if len(*list) >= adjustGearMost {
+		return name, nil
+	}
+	return []fieldRow[mod.RowGear]{{key: key, show: func(at *gearAt) shown {
+		x, items := at.x, *of(at.r)
+		type catalog struct {
+			choices []ui.InspectionChoice
+			byName  map[string]int64
+		}
+		c := once(&at.fieldAt, "gear", func() catalog {
+			choices, byName := at.s.gearItemChoices()
+			return catalog{choices, byName}
+		})
+		field := func(key, label, first string, value int64, more ...ui.InspectionChoice) ui.InspectionField {
+			return ui.InspectionField{Key: key, Label: label, Value: value, Column: 1, Parent: at.prefix, Groups: x.itemGroups, Pictures: at.s.itemPictures,
+				Choices: slices.Concat([]ui.InspectionChoice{x.wordChoice(0, first)}, c.choices, more)}
+		}
+		out := shown{field(at.key, x.word(label), "editor.inventory.choose", 0)}
+		out[0].TextValue = strings.Join(items, ", ")
+		for j, name := range items {
+			value, ok := c.byName[name]
+			var own []ui.InspectionChoice
+			if !ok {
+				if value = -1; name != "" {
+					own = []ui.InspectionChoice{x.textChoice(value, name)}
+				}
+			}
+			out = append(out, field(at.key+strconv.Itoa(j+1), fmt.Sprintf("%s %d", x.word(label), j+1), "editor.inventory.remove", value, own...))
+		}
+		return at.gear(out...)
+	}, set: func(at *gearAt) error {
+		list := of(at.r)
+		if at.value == "0" {
+			return nil
+		}
+		var items []string
+		if _, err := strconv.ParseInt(at.value, 10, 64); err == nil {
+			name, err := item(at)
+			if err != nil {
+				return err
+			}
+			items = append(slices.Clone(*list), name)
+		} else {
+			for _, name := range strings.Split(at.value, ",") {
+				if name = strings.TrimSpace(name); name != "" {
+					items = append(items, name)
+				}
+			}
+		}
+		if len(items) > adjustGearMost {
 			return wordErr("editor.mod.err.adjustitems", adjustGearMost)
 		}
-		*list = append(*list, item)
+		*list = items
 		return nil
-	}
-	var items []string
-	for _, name := range strings.Split(value, ",") {
-		if name = strings.TrimSpace(name); name != "" {
-			items = append(items, name)
+	}}, {key: key + "#", set: func(at *gearAt) error {
+		list := of(at.r)
+		n, err := strconv.Atoi(at.rest)
+		if err != nil || n < 1 || n > len(*list) {
+			return wordErr("editor.mod.err.adjustfield", key+at.rest)
 		}
-	}
-	if len(items) > adjustGearMost {
-		return wordErr("editor.mod.err.adjustitems", adjustGearMost)
-	}
-	*list = items
-	return nil
-}
-
-// editGearListItem replaces one item of wear or pack by an item code or
-// removes it with 0.
-func (s *mapInspectionEdits) editGearListItem(list *[]string, key, suffix, value string) error {
-	index, err := strconv.Atoi(suffix)
-	if err != nil || index < 1 || index > len(*list) {
-		return wordErr("editor.mod.err.adjustfield", key+suffix)
-	}
-	j := index - 1
-	v := strings.TrimSpace(value)
-	if v == "0" {
-		*list = slices.Delete(*list, j, j+1)
-		return nil
-	}
-	if code, err := strconv.ParseInt(v, 10, 64); err == nil {
-		item, ok := s.itemGearName(code)
-		if !ok {
-			return wordErr("editor.mod.err.adjustitem", key, v)
+		if at.value == "0" {
+			*list = slices.Delete(*list, n-1, n)
+			return nil
 		}
-		(*list)[j] = item
-		return nil
-	}
-	if v == "" {
-		return wordErr("editor.mod.err.adjustitem", key, value)
-	}
-	(*list)[j] = v
-	return nil
+		name, err := item(at)
+		if err == nil {
+			(*list)[n-1] = name
+		}
+		return err
+	}}}
 }

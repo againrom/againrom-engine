@@ -201,7 +201,7 @@ func TestEditorTestPlayAndModRefusalsAreInTheEditorsLanguage(t *testing.T) {
 				{"test mod files", s.inspector.inLanguage(owned), "editor.err.tp.notowned", []any{file}},
 				{"test folder overlap", s.inspector.inLanguage(checkMissionPackageOverlap(file, testPlayRecord, []packageGuard{{dir: file, name: wordRef("editor.err.tp.guard.map")}})), "editor.err.tp.overlap",
 					[]any{book.Text("editor.err.tp.noun.test"), file, book.Text("editor.err.tp.rel.is"), book.Text("editor.err.tp.guard.map"), file}},
-				{"spells", s.inspector.inLanguage(setSpellRowField(&mod.SpellRow{}, "mana", "x")), "editor.err.spell.number", []any{"mana", "x"}},
+				{"spells", s.inspector.inLanguage(setSpellInt(&mod.SpellInt{}, "mana", "x")), "editor.err.spell.number", []any{"mana", "x"}},
 				{"library error", changed, "editor.err.library", []any{library.Error()}},
 			} {
 				want := fmt.Sprintf(book.Text(c.key), c.args...)

@@ -17,12 +17,7 @@ import (
 	"againrom/pkg/namefold"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/rules"
-	"againrom/pkg/ui"
 )
-
-// spellPictureKeys are the fields of a spell row that name a picture, in
-// the page's order.
-var spellPictureKeys = []string{"icon", "cast", "burst"}
 
 // setSpellPicture sets the picture field of r to p. A cast picture or burst
 // set anew draws by its own sheet's frames, so the registry row the row
@@ -85,40 +80,21 @@ func spellSheetOf(field, text string) (*mod.SpellSheet, error) {
 	return s, nil
 }
 
-// importSpellPicture copies the host file source into the open mod under
-// assets/spells, held to the check the game reads the picture by, and makes
-// it field of catalog spell name's row in the same draft step, through the
-// one file import.
-func (s *mapInspectionEdits) importSpellPicture(base *mapload.Table, name, field, source string, replace bool) (*ui.InspectionDocument, error) {
-	if err := s.prepareWorkspace(); err != nil {
-		return nil, err
-	}
-	im, err := s.spellPictureImport(base, name, field, source)
-	if err != nil {
-		return nil, err
-	}
-	_, d, err := s.importModFiles(nil, im, replace, func() (*ui.InspectionDocument, error) {
-		return s.importSpellPicture(base, name, field, source, true)
-	})
-	return d, err
-}
-
-// spellPictureImport is the host file source on its way into the mod as
-// the picture field of catalog spell name's row.
-func (s *mapInspectionEdits) spellPictureImport(base *mapload.Table, name, field, source string) (pageImport, error) {
-	rel, b, err := s.modAssetDraft(mod.SpellIcon.Kind, source, modAssetName(source), noSlot)
+// importSpellPicture is the host file the value names on its way into the mod
+// under assets/spells, held to the check the game reads the picture by, as the
+// picture field of the spell's row.
+func importSpellPicture(at *spellAt, field string) (pageImport, error) {
+	rel, b, err := at.s.modAssetDraft(mod.SpellIcon.Kind, at.value, modAssetName(at.value), noSlot)
 	if err != nil {
 		return pageImport{}, err
 	}
 	if want := mod.SpellIcon.Names(rel); want != (field == "icon") {
-		return pageImport{}, s.inspector.notSpellPicture(field, rel)
+		return pageImport{}, at.x.notSpellPicture(field, rel)
 	}
-	return pageImport{files: []modDraftFile{{rel, b}}, edit: func(w *editorWorkspaceState, rels []string) error {
-		return spellsDraft(base, func(d *mod.SpellData) error {
-			setSpellPicture(spellRow(d, name), field, mod.SpellPicture{Set: true, Path: rels[0]})
-			return nil
-		})(kindFiles{s: s, w: w})
-	}}, nil
+	return at.brings([]modDraftFile{{rel, b}}, false, func(at *spellAt, rels []string) error {
+		setSpellPicture(at.r, field, mod.SpellPicture{Set: true, Path: rels[0]})
+		return nil
+	}), nil
 }
 
 // notSpellPicture refuses a file of the wrong sort for field: a PNG for the
@@ -230,29 +206,12 @@ func (s *mapInspectionEdits) otherGameArt() (otherGameArt, bool) {
 	return look.otherArt, true
 }
 
-// copyOtherGameSpell copies catalog spell name's book icon, flying object
-// and burst from the install of the other game into the open mod's
-// assets/spells, each sheet with its registry row, and writes them into the
-// spell's row in the same draft step, marked imported. The mod keeps no
-// reference to the install. A picture the other game lacks is left out; a
-// spell with no book cell there lacks only its icon.
-func (s *mapInspectionEdits) copyOtherGameSpell(base *mapload.Table, name string, replace bool) (*ui.InspectionDocument, error) {
-	if err := s.prepareWorkspace(); err != nil {
-		return nil, err
-	}
-	im, err := s.otherGameImport(base, name)
-	if err != nil {
-		return nil, err
-	}
-	_, d, err := s.importModFiles(nil, im, replace, func() (*ui.InspectionDocument, error) {
-		return s.copyOtherGameSpell(base, name, true)
-	})
-	return d, err
-}
-
-// otherGameImport is catalog spell name's pictures of the other game's
-// install on their way into the mod, with the spell row's edit.
-func (s *mapInspectionEdits) otherGameImport(base *mapload.Table, name string) (pageImport, error) {
+// importOtherGameSpell is the spell's pictures from the install of the other
+// game on their way into the mod, each sheet with its registry row, the
+// spell's row marked imported. The mod keeps no reference to the install. A
+// picture the other game lacks is left out.
+func importOtherGameSpell(at *spellAt) (pageImport, error) {
+	s, name := at.s, at.id
 	root, ok := s.otherGameInstall()
 	if !ok {
 		return pageImport{}, wordErr("editor.spells.othergame.absent")
@@ -313,20 +272,17 @@ func (s *mapInspectionEdits) otherGameImport(base *mapload.Table, name string) (
 	if len(files) == 0 {
 		return pageImport{}, wordErr("editor.spells.othergame.nothing", spaced)
 	}
-	return pageImport{files: files, edit: func(w *editorWorkspaceState, rels []string) error {
-		return spellsDraft(base, func(d *mod.SpellData) error {
-			r := spellRow(d, name)
-			for i, field := range fields {
-				setSpellPicture(r, field, mod.SpellPicture{Set: true, Path: rels[i]})
-				switch field {
-				case "cast":
-					r.CastRow = sheets[i]
-				case "burst":
-					r.BurstRow = sheets[i]
-				}
+	return at.brings(files, false, func(at *spellAt, rels []string) error {
+		for i, field := range fields {
+			setSpellPicture(at.r, field, mod.SpellPicture{Set: true, Path: rels[i]})
+			switch field {
+			case "cast":
+				at.r.CastRow = sheets[i]
+			case "burst":
+				at.r.BurstRow = sheets[i]
 			}
-			r.Imported = mod.SpellBool{Set: true, Val: true, Line: r.Imported.Line}
-			return nil
-		})(kindFiles{s: s, w: w})
-	}}, nil
+		}
+		at.r.Imported = mod.SpellBool{Set: true, Val: true, Line: at.r.Imported.Line}
+		return nil
+	}), nil
 }

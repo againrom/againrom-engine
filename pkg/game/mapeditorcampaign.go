@@ -160,8 +160,6 @@ func (s *mapInspectionEdits) editCampaignField(w *editorWorkspaceState, n int, k
 		w.Package.AutoGetMission, w.Package.Links = auto, links
 	case !missionFieldKey(key):
 		err = wordErr("editor.mod.err.packagefield", key)
-	case key == "landing" || rowTableKey(key):
-		err = trial.editModControl(w, key, value)
 	default:
 		err = trial.editPackageField(w, key, value)
 	}

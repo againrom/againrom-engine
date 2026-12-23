@@ -392,6 +392,7 @@ modder or developer can notice gets no entry.
 - [BASE] The clocks of the screens, the two minimap pictures, the cells of a spell book, the pictures and marks of the mission frame, the interface sounds and the tooltip of a screen are each built one way; two sound devices that no program opened are gone. What the game shows and plays is meant to stay the same.
 - [BASE] A loaded area spell and a fresh one land through one function, a weapon's spell lands as a book or scroll cast does, and the end of a scroll, the place of an attached effect and the record of a spell burst are each written once; nothing changes in play.
 - [BASE] The parts of a save have one builder each: the rows per map cell, the automatic and quick save slots, the save writer and the records of a town's objects; a new check refuses a second save writer.
+- [BASE] A field of a record in the mod window of the map editor is one row that says how it is shown and how it is set, on every page of mod records; adding a field is adding that row.
 
 ## 0.178.0
 

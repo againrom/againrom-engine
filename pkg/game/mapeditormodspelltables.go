@@ -235,60 +235,39 @@ func spellEntriesShort(t []int32) string {
 	return spellEntriesText(t[:shown]) + ", ... " + entryText(t[len(t)-1])
 }
 
-// spellTableTurn opens, leaves or moves along a table of the chosen spell;
-// it writes nothing.
-func (s *mapInspectionEdits) spellTableTurn(base *mapload.Table, d mod.SpellData, key, value string) error {
-	tables := mapload.ModSpellTables(base, d, s.spell)
-	if key == spellTableBack {
+// spellTableTurn opens, leaves or moves along a table of the chosen spell; it
+// writes nothing.
+func spellTableTurn(at *fieldAt) (*ui.InspectionDocument, error) {
+	s, value, tables := at.s, at.value, at.spellTables(at.s.spell)
+	if at.key == spellTableBack {
 		s.spellTable = ""
-		return nil
+		return nil, nil
 	}
-	if at, ok := strings.CutPrefix(key, spellTableStep); ok {
+	if step, ok := strings.CutPrefix(at.key, spellTableStep); ok {
 		t, open := spellTableOf(tables, s.spellTable)
 		if !open {
-			return wordErr("editor.spells.err.gone", key)
+			return nil, at.gone
 		}
-		if at != "" {
-			value = strings.TrimPrefix(at, ".")
+		if step != "" {
+			value = strings.TrimPrefix(step, ".")
 		}
 		_, _, entries := rules.FormulaBounds(t.Formula)
 		n, err := strconv.Atoi(value)
 		if err != nil || n < 0 || n >= entries {
-			return wordErr("editor.spells.err.step", value, entries-1)
+			return nil, wordErr("editor.spells.err.step", value, entries-1)
 		}
 		s.spellStep = n
-		return nil
+		return nil, nil
 	}
-	name := strings.TrimPrefix(key, spellTableKey)
-	t, ok := spellTableOf(tables, name)
+	t, ok := spellTableOf(tables, at.rest)
 	if !ok {
-		return wordErr("editor.spells.err.gone", name)
+		return nil, wordErr("editor.spells.err.gone", at.rest)
 	}
 	// The tables differ in length: the row chosen in the last one can lie
 	// past this one's end.
 	_, _, entries := rules.FormulaBounds(t.Formula)
-	s.spellTable, s.spellStep = name, min(s.spellStep, entries-1)
-	return nil
-}
-
-// spellTableField reads field as a table of a spell row, whole (step -1) or
-// one entry of it, "<table>.<step>".
-func spellTableField(field string) (f rules.SpellFormula, step int, ok bool) {
-	name, at, one := strings.Cut(field, ".")
-	step = -1
-	if one {
-		n, err := strconv.Atoi(at)
-		if err != nil || n < 0 {
-			return 0, 0, false
-		}
-		step = n
-	}
-	for i := range mod.SpellGlobal.Formulas(mod.SpellGlobal{}) {
-		if f = rules.SpellFormula(i); f.String() == name {
-			return f, step, true
-		}
-	}
-	return 0, 0, false
+	s.spellTable, s.spellStep = at.rest, min(s.spellStep, entries-1)
+	return nil, nil
 }
 
 // setSpellTable sets table f of spell name in d to the typed value: the

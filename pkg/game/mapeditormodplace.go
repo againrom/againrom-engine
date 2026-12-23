@@ -225,11 +225,11 @@ func (s *mapInspectionEdits) routeMission(w *editorWorkspaceState, at int, to ui
 // writeMissionRow sets fields of row at in order with the row chosen, each
 // as the window sends it: the successor, and a campaign or replacing row's
 // route fields, through the Graph page's mission fields (editCampaignField);
-// the landing, the party, Move up, Move down and Remove through the Missions
-// page's controls; the passage, its briefing screen and the map point as the
-// World map page writes them; the rest through its fields. A field the Missions page
-// does not offer the row, or shows as a line, is refused. Each field's edit
-// reaches the row before the next.
+// Move up, Move down and Remove through the Missions page's controls; the
+// passage, its briefing screen and the map point as the World map page writes
+// them; the rest through its fields. A field the Missions page does not offer
+// the row, or shows as a line, is refused. Each field's edit reaches the row
+// before the next.
 func (s *mapInspectionEdits) writeMissionRow(w *editorWorkspaceState, at int, fields []ui.ModField) error {
 	d := w.Project
 	// The held dialogues belong to the open map, whose row is not the one
@@ -256,11 +256,7 @@ func (s *mapInspectionEdits) writeMissionRow(w *editorWorkspaceState, at int, fi
 			if err = s.offeredMissionField(w, f.Key); err != nil {
 				break
 			}
-			if f.Key == "landing" || rowTableKey(f.Key) {
-				err = s.editModControl(w, f.Key, f.Value)
-			} else {
-				err = s.editPackageField(w, f.Key, f.Value)
-			}
+			err = s.editPackageField(w, f.Key, f.Value)
 		}
 		if err != nil {
 			return err

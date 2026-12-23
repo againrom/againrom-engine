@@ -57,7 +57,7 @@ func TestModTownsPageWritesATownAnOfferAndItsTalkTexts(t *testing.T) {
 			edit := func(field, value string) {
 				t.Helper()
 				steps := len(s.undoWorkspace)
-				if _, err := s.changeWorkspace(func(w *editorWorkspaceState) error { return s.editTown(w, s.townsBook(), 1, field, value) }); err != nil {
+				if _, err := s.changeWorkspace(func(w *editorWorkspaceState) error { return townsStep(s, w, "town.1."+field, value) }); err != nil {
 					t.Fatalf("%s = %q: %v", field, value, err)
 				}
 				if len(s.undoWorkspace) != steps+1 {
@@ -332,8 +332,11 @@ func TestOfferTablesShareOneTownField(t *testing.T) {
 	_, s, _ := handoutEditFixture(t, "english", "")
 	d := s.workspace.Project
 	d.TownRecords = append(d.TownRecords, mod.TownRecord{Entry: town.Entry{ID: 99, Name: "Newtown"}})
-	tavern := s.offerTownField("offer.", town.TavernTable, town.OfferRow{})
-	shop := s.offerTownField("", town.ShopTable, town.OfferRow{Town: 99})
+	field := func(table town.OfferTable, r town.OfferRow) (f ui.InspectionField) {
+		f.Value, f.Choices = s.offerTowns(table, r)
+		return f
+	}
+	tavern, shop := field(town.TavernTable, town.OfferRow{}), field(town.ShopTable, town.OfferRow{Town: 99})
 	rest := func(f ui.InspectionField) []ui.InspectionChoice {
 		return slices.DeleteFunc(slices.Clone(f.Choices), func(c ui.InspectionChoice) bool { return c.Value == 0 })
 	}

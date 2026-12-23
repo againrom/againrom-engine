@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 
 	"againrom/pkg/formats/alm"
@@ -17,11 +16,143 @@ import (
 // documentAssets is the folder of the registers' icons and entry pictures.
 const documentAssets = "documents"
 
-// documentsRows is the Documents page as rows: written whole with the
-// strings files its names and texts stand in, and its save gate.
-var documentsRows = pageRows{kinds: []pageKind{placedKind("register", func(d mod.Data) int { return len(d.Documents.Registers) })},
-	draft: (*mapInspectionEdits).documentsDraft, page: (*mapInspectionEdits).documentsFields, edit: (*mapInspectionEdits).documentsEdit, files: heldFiles(documentFiles()...), save: "editor.documents.err.save",
-	spaces: true, text: func(s *mapInspectionEdits) rowText { return s.documentText }}
+type registerAt = recordAt[mod.DocumentRegister]
+type entryAt = recordAt[mod.DocumentEntry]
+
+// documentsRows is the Documents page: the New button, then each register
+// with its entries, written with the strings files its names and texts stand
+// in.
+var documentsRows = pageRows{files: heldFiles(documentFiles()...), save: "editor.documents.err.save",
+	text: func(s *mapInspectionEdits) rowText { return s.documentText }, records: []pageRecords{
+		pageOwn("editor.documents.", fieldRow[mod.Data]{key: ui.DocumentNewKey, word: "add", show: (*pageAt).action, set: addRegister}),
+		&recordKind[mod.DocumentRegister]{pageKind: pageKind{name: "register"}, words: "editor.documents.",
+			list: func(at *fieldAt) *[]mod.DocumentRegister { return &at.d.Documents.Registers },
+			head: func(at *registerAt) string { return fmt.Sprintf("%s (%d)", at.text(at.r.NameKey), at.r.ID) },
+			rows: []fieldRow[mod.DocumentRegister]{
+				{key: "name", show: func(at *registerAt) shown { return at.typed(at.text(at.r.NameKey)) }, set: func(at *registerAt) error { return at.setText(at.r.NameKey) }},
+				{key: "id", show: func(at *registerAt) shown { return at.line(ui.NoteNone, fmt.Sprintf(at.label(), at.r.ID)) }},
+				{key: "icon", show: func(at *registerAt) shown { return at.typed(at.r.Icon, "png") },
+					set: func(at *registerAt) error { at.r.Icon = ""; return nil },
+					file: func(at *registerAt) (pageImport, error) {
+						return importDocument(at, "", func(at *registerAt, rel string) error { at.r.Icon = rel; return nil })
+					}},
+				{key: "users", show: func(at *registerAt) shown { return at.documentUse(at.r.ID, 0) }},
+				under(0, func(r *mod.DocumentRegister) *[]mod.DocumentEntry { return &r.Entries }, entryRecords),
+				{key: "addtext", show: (*registerAt).action, set: func(at *registerAt) error {
+					t, lang := at.x.word("editor.documents.newtext"), at.x.pageLanguage()
+					return addEntry(at, func() mod.DocumentEntry {
+						return mod.DocumentEntry{TextKey: newModText(at.d.Strings, "docs.entry", map[string]string{locale.Fallback: t, lang: t})}
+					})
+				}},
+				{key: "addpicture", show: func(at *registerAt) shown { return at.picks("png") }, refusal: "editor.documents.err.nopath", file: func(at *registerAt) (pageImport, error) {
+					return importDocument(at, fmt.Sprintf("-entry%d", documentEntryID(*at.r)), func(at *registerAt, rel string) error {
+						return addEntry(at, func() mod.DocumentEntry { return mod.DocumentEntry{Picture: rel} })
+					})
+				}},
+				{key: "remove", show: (*registerAt).action, set: removeRecord[mod.DocumentRegister]},
+			}},
+	}}
+
+// entryRecords are a register's entries: the text or the picture of each,
+// the places that add it and its removal.
+var entryRecords = &recordKind[mod.DocumentEntry]{pageKind: pageKind{name: "entry"}, words: "editor.documents.", rows: []fieldRow[mod.DocumentEntry]{
+	// A text is written as typed, for its spaces and line breaks are its own.
+	{key: "text", word: "entry", spaces: true, show: func(at *entryAt) shown {
+		return at.only(at.r.Picture == "", func() shown {
+			f := at.typed(at.text(at.r.TextKey))
+			f[0].Label, f[0].Wrap, f[0].TextLines = fmt.Sprintf(at.label(), at.r.ID), true, 8
+			return f
+		})
+	}, set: func(at *entryAt) error {
+		if at.r.TextKey == "" {
+			return at.gone
+		}
+		return at.setText(at.r.TextKey)
+	}},
+	{key: "picture", word: "entry", show: func(at *entryAt) shown {
+		return at.only(at.r.Picture != "", func() shown {
+			f := at.typed(at.r.Picture, "png")
+			f[0].Label = fmt.Sprintf(at.label(), at.r.ID)
+			return f
+		})
+	}, file: func(at *entryAt) (pageImport, error) {
+		if at.value == "" {
+			return pageImport{}, wordErr("editor.documents.err.nopath")
+		}
+		register := at.owner.(*mod.DocumentRegister)
+		return importDocumentAs(at, register.ID, fmt.Sprintf("-entry%d", at.r.ID), func(at *entryAt, rel string) error {
+			at.r.Picture, at.r.TextKey = rel, ""
+			return nil
+		})
+	}},
+	{key: "users", show: func(at *entryAt) shown { return at.documentUse(at.owner.(*mod.DocumentRegister).ID, at.r.ID) }},
+	{key: "remove", word: "removeentry", show: (*entryAt).action, set: removeRecord[mod.DocumentEntry]},
+}}
+
+// text is the text of key in the page's language, setText what writes it.
+func (at *fieldAt) text(key string) string { return at.d.Strings[at.x.pageLanguage()][key] }
+
+func (at *fieldAt) setText(key string) error {
+	if strings.TrimSpace(at.value) == "" {
+		return wordErr("editor.documents.err.notext")
+	}
+	lang := at.x.pageLanguage()
+	if at.d.Strings[lang] == nil {
+		at.d.Strings[lang] = mod.Strings{}
+	}
+	at.d.Strings[lang][key] = at.value
+	return nil
+}
+
+// documentUse is the line of the places that give a register's folder (entry
+// 0) or add an entry.
+func (at *fieldAt) documentUse(register, entry int32) shown {
+	users := once(at, "users", func() map[[2]int32][]string { return at.s.documentUsers(at.s.workspace) })
+	if u := users[[2]int32{register, entry}]; len(u) > 0 {
+		return at.line(ui.NoteInfo, fmt.Sprintf(at.label(), strings.Join(u, "; ")))
+	}
+	return at.line(ui.NoteInfo, at.x.word("editor.documents.users.none"))
+}
+
+// addRegister adds a register of the first free id, named in the page's
+// language.
+func addRegister(at *pageAt) error {
+	id := int32(1)
+	for slices.ContainsFunc(at.d.Documents.Registers, func(r mod.DocumentRegister) bool { return r.ID == id }) {
+		id++
+	}
+	if id > mod.MaxDocumentRegisters {
+		return wordErr("editor.documents.err.full", mod.MaxDocumentRegisters)
+	}
+	name := fmt.Sprintf(at.x.word("editor.documents.newname"), id)
+	key := newModText(at.d.Strings, "docs.register", map[string]string{locale.Fallback: name, at.x.pageLanguage(): name})
+	at.d.Documents.Registers = append(at.d.Documents.Registers, mod.DocumentRegister{Mod: at.x.mod.id, File: mod.DocumentsFile, ID: id, NameKey: key})
+	return nil
+}
+
+// addEntry adds the entry make gives to the register, under its first free
+// id.
+func addEntry(at *registerAt, make func() mod.DocumentEntry) error {
+	id := documentEntryID(*at.r)
+	if id > mod.MaxDocumentEntries {
+		return wordErr("editor.documents.err.fullentries", mod.MaxDocumentEntries)
+	}
+	e := make()
+	e.ID = id
+	at.r.Entries = append(at.r.Entries, e)
+	return nil
+}
+
+// importDocument is the host file value as a picture of the register, put
+// where put says; its file is named for the register and tail.
+func importDocument(at *registerAt, tail string, put func(at *registerAt, rel string) error) (pageImport, error) {
+	return importDocumentAs(at, at.r.ID, tail, put)
+}
+
+func importDocumentAs[R any](at *recordAt[R], register int32, tail string, put func(at *recordAt[R], rel string) error) (pageImport, error) {
+	rel, data, err := at.s.modAssetDraft(documentAssets, at.value, fmt.Sprintf("register%d%s%s", register, tail, path.Ext(modAssetName(at.value))), noSlot)
+	return at.brings([]modDraftFile{{rel, data}}, true, func(at *recordAt[R], rels []string) error { return put(at, rels[0]) }), err
+}
 
 // documentText looks a document text key up in the project's strings files.
 func (s *mapInspectionEdits) documentText(d *editorModDocument) (func(key string) (string, bool), error) {
@@ -47,53 +178,6 @@ func (x *MapInspector) modRegisterList(w *editorWorkspaceState) []mod.DocumentRe
 
 // documentFiles are the files a Documents page step writes.
 func documentFiles() []string { return append([]string{mod.DocumentsFile}, textFiles()...) }
-
-// documentsFields is W's Documents page: the New button, then each
-// register's name, icon, id, the places that give its folder, its entries'
-// texts or pictures with the places that add each, and the buttons.
-func (s *mapInspectionEdits) documentsFields(held pageView) ([]ui.InspectionField, error) {
-	x := s.inspector
-	lang := x.pageLanguage()
-	text := func(k string) string { return held.Strings[lang][k] }
-	users := s.documentUsers(s.workspace)
-	usedLine := func(key string, u []string) ui.InspectionField {
-		used := x.word("editor.documents.users.none")
-		if len(u) > 0 {
-			used = fmt.Sprintf(x.word("editor.documents.users"), strings.Join(u, "; "))
-		}
-		return x.pageLine(ui.NoteInfo, key, "", used)
-	}
-	out := []ui.InspectionField{{Key: ui.DocumentNewKey, Label: x.word("editor.documents.add"), Meaning: x.word("editor.documents.add.help"), Action: true, Column: 1}}
-	action := func(key, label, help string) ui.InspectionField {
-		return ui.InspectionField{Key: key, Label: label, Meaning: help, Action: true, Column: 1}
-	}
-	for i, r := range held.Documents.Registers {
-		key := "register." + strconv.Itoa(i) + "."
-		start := len(out)
-		name := workspaceText(key+"name", x.word("editor.documents.name"), text(r.NameKey))
-		icon := workspaceText(key+"icon", x.word("editor.documents.icon"), r.Icon)
-		icon.Meaning, icon.Pick = x.word("editor.documents.icon.help"), []string{"png"}
-		out = append(out, name, x.pageLine(ui.NoteNone, key+"id", "", fmt.Sprintf(x.word("editor.documents.id"), r.ID)), icon,
-			usedLine(key+"users", users[[2]int32{r.ID, 0}]))
-		for j, e := range r.Entries {
-			ek := key + "entry." + strconv.Itoa(j) + "."
-			f := workspaceText(ek+"text", fmt.Sprintf(x.word("editor.documents.entry"), e.ID), text(e.TextKey))
-			f.Wrap, f.TextLines = true, 8
-			if e.Picture != "" {
-				f = workspaceText(ek+"picture", fmt.Sprintf(x.word("editor.documents.entry"), e.ID), e.Picture)
-				f.Pick = []string{"png"}
-			}
-			out = append(out, f, usedLine(ek+"users", users[[2]int32{r.ID, e.ID}]), action(ek+"remove", x.word("editor.documents.removeentry"), x.word("editor.documents.removeentry.help")))
-		}
-		addPicture := action(key+"addpicture", x.word("editor.documents.addpicture"), x.word("editor.documents.addpicture.help"))
-		addPicture.Pick = []string{"png"}
-		out = append(out, action(key+"addtext", x.word("editor.documents.addtext"), x.word("editor.documents.addtext.help")),
-			addPicture,
-			action(key+"remove", x.word("editor.documents.remove"), x.word("editor.documents.remove.help")))
-		inGroup(fmt.Sprintf("%s (%d)", text(r.NameKey), r.ID), out[start:])
-	}
-	return out, nil
-}
 
 // documentUsers is where the open project gives each register's folder
 // (entry 0) and adds each entry: the triggers of the mod's maps and the
@@ -146,104 +230,6 @@ func (s *mapInspectionEdits) documentUsers(w *editorWorkspaceState) map[[2]int32
 	return out
 }
 
-// editDocuments is one draft step of the documents file and the strings
-// files in the project w.
-func (s *mapInspectionEdits) editDocuments(w *editorWorkspaceState, edit func(*mod.Data) error) error {
-	return kindFiles{s: s, w: w}.editRows(s.documentText, documentFiles(), edit)
-}
-
-// documentsEdit is one field of the page: a text is written as typed, for
-// its spaces and line breaks are its own.
-func (s *mapInspectionEdits) documentsEdit(key, value string) (*ui.InspectionDocument, error) {
-	if !strings.HasSuffix(key, ".text") {
-		value = strings.TrimSpace(value)
-	}
-	return s.editKind(func(k kindFiles) error { return s.documentsDraft(k, key, value) })
-}
-
-// documentsDraft is the Documents page's edit of key to value in the draft
-// step k. An icon or a picture imports its file in the same step.
-func (s *mapInspectionEdits) documentsDraft(k kindFiles, key, value string) error {
-	x := s.inspector
-	gone := wordErr("editor.documents.err.gone", key)
-	lang := x.pageLanguage()
-	if key == ui.DocumentNewKey {
-		return s.editDocuments(k.w, func(d *mod.Data) error {
-			id := int32(1)
-			for slices.ContainsFunc(d.Documents.Registers, func(r mod.DocumentRegister) bool { return r.ID == id }) {
-				id++
-			}
-			if id > mod.MaxDocumentRegisters {
-				return wordErr("editor.documents.err.full", mod.MaxDocumentRegisters)
-			}
-			name := fmt.Sprintf(x.word("editor.documents.newname"), id)
-			key := newModText(d.Strings, "docs.register", map[string]string{locale.Fallback: name, lang: name})
-			d.Documents.Registers = append(d.Documents.Registers, mod.DocumentRegister{Mod: x.mod.id, File: mod.DocumentsFile, ID: id, NameKey: key})
-			return nil
-		})
-	}
-	kind, i, field, ok := modRowKey(key)
-	if !ok || kind != "register" {
-		return gone
-	}
-	entry := -1
-	if rest, found := strings.CutPrefix(field, "entry."); found {
-		n, f, _ := strings.Cut(rest, ".")
-		j, err := strconv.Atoi(n)
-		if err != nil {
-			return gone
-		}
-		entry, field = j, f
-	}
-	if field == "icon" && value != "" || field == "picture" || field == "addpicture" {
-		return s.documentPicture(k, i, entry, field, value, gone)
-	}
-	return s.editDocuments(k.w, func(d *mod.Data) error {
-		if i >= len(d.Documents.Registers) {
-			return gone
-		}
-		r := &d.Documents.Registers[i]
-		if entry >= len(r.Entries) {
-			return gone
-		}
-		setText := func(k string) error {
-			if strings.TrimSpace(value) == "" {
-				return wordErr("editor.documents.err.notext")
-			}
-			if d.Strings[lang] == nil {
-				d.Strings[lang] = mod.Strings{}
-			}
-			d.Strings[lang][k] = value
-			return nil
-		}
-		switch {
-		case entry >= 0 && field == "remove":
-			r.Entries = slices.Delete(r.Entries, entry, entry+1)
-		case entry >= 0 && field == "text" && r.Entries[entry].TextKey != "":
-			return setText(r.Entries[entry].TextKey)
-		case entry >= 0:
-			return gone
-		case field == "name":
-			return setText(r.NameKey)
-		case field == "icon":
-			r.Icon = ""
-		case field == "addtext":
-			id := documentEntryID(*r)
-			if id > mod.MaxDocumentEntries {
-				return wordErr("editor.documents.err.fullentries", mod.MaxDocumentEntries)
-			}
-			t := x.word("editor.documents.newtext")
-			key := newModText(d.Strings, "docs.entry", map[string]string{locale.Fallback: t, lang: t})
-			r.Entries = append(r.Entries, mod.DocumentEntry{ID: id, TextKey: key})
-		case field == "remove":
-			d.Documents.Registers = slices.Delete(d.Documents.Registers, i, i+1)
-		default:
-			return gone
-		}
-		return nil
-	})
-}
-
 // documentEntryID is the first entry id register r does not hold.
 func documentEntryID(r mod.DocumentRegister) int32 {
 	id := int32(1)
@@ -253,56 +239,4 @@ func documentEntryID(r mod.DocumentRegister) int32 {
 		}
 		id++
 	}
-}
-
-// documentPicture imports the host file value as register i's icon, as
-// entry's picture, or as the picture of a new entry (addpicture), in the
-// draft step k.
-func (s *mapInspectionEdits) documentPicture(k kindFiles, i, entry int, field, value string, gone error) error {
-	if value == "" {
-		return wordErr("editor.documents.err.nopath")
-	}
-	held, err := s.heldRows(k.w.Project, s.documentText, documentFiles()...)
-	if err != nil {
-		return err
-	}
-	if i >= len(held.Documents.Registers) || entry >= len(held.Documents.Registers[i].Entries) {
-		return gone
-	}
-	r := held.Documents.Registers[i]
-	name := fmt.Sprintf("register%d%s", r.ID, path.Ext(modAssetName(value)))
-	if field != "icon" {
-		id := documentEntryID(r)
-		if entry >= 0 {
-			id = r.Entries[entry].ID
-		}
-		name = fmt.Sprintf("register%d-entry%d%s", r.ID, id, path.Ext(modAssetName(value)))
-	}
-	rel, data, err := s.modAssetDraft(documentAssets, value, name, noSlot)
-	if err != nil {
-		return err
-	}
-	return k.importFiles(pageImport{files: []modDraftFile{{rel, data}}, own: true, edit: func(w *editorWorkspaceState, rels []string) error {
-		return s.editDocuments(w, func(d *mod.Data) error {
-			if i >= len(d.Documents.Registers) {
-				return gone
-			}
-			r := &d.Documents.Registers[i]
-			switch {
-			case field == "icon":
-				r.Icon = rels[0]
-			case field == "addpicture":
-				id := documentEntryID(*r)
-				if id > mod.MaxDocumentEntries {
-					return wordErr("editor.documents.err.fullentries", mod.MaxDocumentEntries)
-				}
-				r.Entries = append(r.Entries, mod.DocumentEntry{ID: id, Picture: rels[0]})
-			case entry < len(r.Entries):
-				r.Entries[entry].Picture, r.Entries[entry].TextKey = rels[0], ""
-			default:
-				return gone
-			}
-			return nil
-		})
-	}})
 }

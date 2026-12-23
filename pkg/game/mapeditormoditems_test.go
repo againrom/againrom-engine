@@ -265,7 +265,7 @@ func TestItemsPageTypesOnlyNamesAndNumbers(t *testing.T) {
 				}
 			}
 		case len(f.Pick) != 0:
-			if last != "sprite" && dollSlot(last) < 0 && f.Key != itemsNewTreasure {
+			if last != "sprite" && slices.IndexFunc(mod.DollFigures[:], func(f string) bool { return last == mod.DollKey(slices.Index(mod.DollFigures[:], f)) }) < 0 && f.Key != itemsNewTreasure {
 				t.Errorf("file choice %s", f.Key)
 			}
 		case strings.Contains(f.Key, ".name."):

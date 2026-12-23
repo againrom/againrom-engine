@@ -281,7 +281,7 @@ func TestWritePageRefusesAnEditThatMovesRowsItNames(t *testing.T) {
 func TestModRowPagesAreOneTable(t *testing.T) {
 	for _, r := range workspaceScopes {
 		p, listed := ui.ModRowPageOf(r.scope)
-		if written := r.rows != nil && r.rows.draft != nil; written != listed {
+		if written := r.rows != nil; written != listed {
 			t.Errorf("%s: written whole %v, in ui's table %v", r.scope, written, listed)
 		}
 		if listed && p.Rows == "" {
@@ -289,7 +289,7 @@ func TestModRowPagesAreOneTable(t *testing.T) {
 		}
 	}
 	keys := map[string][]string{
-		ui.ModTerrainScope: {terrainAddKey}, ui.ModCharactersScope: {"new", "change", companionsAddKey}, ui.ModItemsScope: append(slices.Clone(itemsPrompts), itemsNewTreasure, itemsNewThing),
+		ui.ModTerrainScope: {terrainAddKey}, ui.ModCharactersScope: {"new", "change", companionsAddKey}, ui.ModItemsScope: {itemsNewTreasure, itemsNewThing},
 		ui.ModBodiesScope: {bodiesAddKey, bodiesWeaponKey}, ui.ModCompanionsScope: {companionsAddKey},
 		ui.ModSettingsScope: {settingsAddKey}, ui.ModSpeakersScope: {speakersAddKey}, ui.ModGlobalsScope: {ui.GlobalNewKey},
 		ui.ModTownsScope: {"add", "offer.N.addwhen", "inn.N.addwhen"}, ui.ModScreensScope: {screensAddKey, screensActionKey, "screen.N.addline"}}

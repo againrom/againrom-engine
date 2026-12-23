@@ -310,7 +310,8 @@ func (d *editorModDocument) citedTexts(lang string) error {
 // fields; nil when no active mission row is selected.
 func (s *mapInspectionEdits) missionTextFields(key string) []ui.InspectionField {
 	x, d := s.inspector, s.workspace.Project
-	if x.mod == nil || d == nil || d.Selected < 0 || d.Selected >= len(d.Missions) || d.Missions[d.Selected].Off {
+	m := d.chosen()
+	if x.mod == nil || m == nil || m.Off {
 		return nil
 	}
 	read, err := s.heldRows(d, nil, textFiles()...)
@@ -318,9 +319,9 @@ func (s *mapInspectionEdits) missionTextFields(key string) []ui.InspectionField 
 		return nil
 	}
 	sets := read.Strings
-	cited := d.Missions[d.Selected].TitleKey
+	cited := m.TitleKey
 	if key == missionBriefKey {
-		cited = d.Missions[d.Selected].BriefKey
+		cited = m.BriefKey
 	}
 	return langTextPair(x.editorTextLanguage(), key, x.modFieldLabel(key), x.word("editor.mod."+key+".help"), func(l string) string {
 		if cited == "" {
@@ -359,7 +360,8 @@ func (s *mapInspectionEdits) textEmptied(d *editorModDocument, sets map[string]m
 // every language is empty.
 func (s *mapInspectionEdits) editMissionText(w *editorWorkspaceState, key, value string) error {
 	x, d := s.inspector, w.Project
-	if d == nil || d.Selected < 0 || d.Selected >= len(d.Missions) {
+	r := d.chosen()
+	if r == nil {
 		return wordErr("editor.mod.err.nomission")
 	}
 	gone := wordErr("editor.mod.err.packagefield", key)
@@ -367,7 +369,7 @@ func (s *mapInspectionEdits) editMissionText(w *editorWorkspaceState, key, value
 	if !ok || (base != missionTitleKey && base != missionBriefKey) {
 		return gone
 	}
-	r, title := &d.Missions[d.Selected], base == missionTitleKey
+	title := base == missionTitleKey
 	cited := r.TitleKey
 	if !title {
 		cited = r.BriefKey

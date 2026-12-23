@@ -20,11 +20,66 @@ const speakersAddKey = "newspeaker"
 // speakerName names a record where the page shows it.
 func speakerName(r mod.Speaker) string { return fmt.Sprintf("%s (%d)", r.Name, r.ID) }
 
-// speakersRows is the Speakers page as rows: written whole, and its save
-// gate, which refuses a speaker record the game cannot show, naming the
-// record and what to do.
-var speakersRows = pageRows{kinds: []pageKind{placedKind("speaker", func(d mod.Data) int { return len(d.Speakers.Speakers) })},
-	draft: (*mapInspectionEdits).speakersDraft, page: (*mapInspectionEdits).speakersFields, edit: (*mapInspectionEdits).speakersEdit, files: heldFiles(mod.SpeakersFile), save: "editor.speakers.err.save",
+type speakerAt = recordAt[mod.Speaker]
+
+// speakersRows is the Speakers page: the Add field, then each record. Its
+// save gate refuses a speaker record the game cannot show, naming the record
+// and what to do.
+var speakersRows = pageRows{files: heldFiles(mod.SpeakersFile), save: "editor.speakers.err.save", noted: true, records: []pageRecords{
+	pageOwn("editor.speakers.", fieldRow[mod.Data]{key: speakersAddKey, word: "add", show: (*pageAt).png, refusal: "editor.speakers.err.nopath", file: addSpeaker}),
+	&recordKind[mod.Speaker]{pageKind: pageKind{name: "speaker"}, words: "editor.speakers.",
+		list:  func(at *fieldAt) *[]mod.Speaker { return &at.d.Speakers.Speakers },
+		isOff: func(r *mod.Speaker) bool { return r.Off },
+		head:  func(at *speakerAt) string { return speakerName(*at.r) },
+		rows: []fieldRow[mod.Speaker]{
+			{key: "off", word: "isoff", off: true, when: func(r *mod.Speaker) bool { return r.Off }, show: (*speakerAt).says},
+			{key: "name", show: func(at *speakerAt) shown { return at.typed(at.r.Name) }, set: func(at *speakerAt) error {
+				if at.value == "" {
+					return wordErr("editor.speaker.add.noname")
+				}
+				if _, err := encodeSaveLabel(at.value, at.x.textSelector()); err != nil {
+					return at.x.inLanguage(wordErr("editor.speaker.err.undrawable", at.value))
+				}
+				at.r.Name = at.value
+				at.r.SetField("name")
+				return nil
+			}},
+			{key: "file", word: "editor.speakers.picture.is", show: func(at *speakerAt) shown {
+				is := at.x.word("editor.speakers.nopicture")
+				switch {
+				case at.r.Picture != "":
+					is = fmt.Sprintf(at.label(), at.r.Picture)
+				case at.r.Bound:
+					is = at.x.word("editor.speakers.nopicture.bound")
+				}
+				return at.data(at.r.Picture, is)
+			}},
+			{key: "picture", show: (*speakerAt).png, refusal: "editor.speakers.err.nopath", file: importSpeakerPicture},
+			{key: "look", show: func(at *speakerAt) shown {
+				if len(at.r.PictureBytes) == 0 {
+					return nil
+				}
+				face, _ := modPictureRGBA(at.r.PictureBytes, speakerPictureRule())
+				return at.look(face)
+			}},
+			{key: "bound", when: func(r *mod.Speaker) bool { return r.Bound }, show: func(at *speakerAt) shown {
+				return at.line(ui.NoteInfo, fmt.Sprintf(at.label(), at.r.Unit, at.r.Map))
+			}},
+			{key: "figure", show: showSpeakerFigure, set: func(at *speakerAt) error {
+				fig, ok := speakerFigure(at.value)
+				if !ok {
+					return wordErr("editor.speakers.err.figure", at.value)
+				}
+				if at.r.Figure = fig; fig == "" {
+					at.r.Fields = slices.DeleteFunc(slices.Clone(at.r.Fields), func(f mod.PatchField) bool { return f.Name == "figure" })
+				} else {
+					at.r.SetField("figure")
+				}
+				return nil
+			}},
+			{key: "remove", off: true, show: (*speakerAt).action, set: removeSpeaker},
+		}},
+},
 	check: func(s *mapInspectionEdits, held mod.Data) error {
 		x := s.inspector
 		for _, r := range held.Speakers.Speakers {
@@ -51,65 +106,24 @@ var speakersRows = pageRows{kinds: []pageKind{placedKind("speaker", func(d mod.D
 		return nil
 	}}
 
-// speakersFields is W's Speakers page: the Add button, then each record's
-// name, picture and removal.
-func (s *mapInspectionEdits) speakersFields(held pageView) ([]ui.InspectionField, error) {
-	x := s.inspector
-	add := workspaceText(speakersAddKey, x.word("editor.speakers.add"), "")
-	add.Pick = []string{"png"}
-	add.Meaning = x.word("editor.speakers.add.help")
-	out := []ui.InspectionField{add}
-	for i, r := range held.Speakers.Speakers {
-		key := "speaker." + strconv.Itoa(i) + "."
-		start := len(out)
-		if r.Off {
-			out = append(out, x.pageLine(ui.NoteInfo, key+"off", "", x.word("editor.speakers.isoff")))
-		} else {
-			name := workspaceText(key+"name", x.word("editor.speakers.name"), r.Name)
-			name.Meaning = x.word("editor.speakers.name.help")
-			pic := x.word("editor.speakers.nopicture")
-			if r.Bound {
-				pic = x.word("editor.speakers.nopicture.bound")
-			}
-			if r.Picture != "" {
-				pic = fmt.Sprintf(x.word("editor.speakers.picture.is"), r.Picture)
-			}
-			file := workspaceText(key+"picture", x.word("editor.speakers.picture"), "")
-			file.Pick = []string{"png"}
-			file.Meaning = x.word("editor.speakers.picture.help")
-			out = append(out, name, x.dataLine(key+"file", r.Picture, pic), file)
-			if face, err := modPictureRGBA(r.PictureBytes, speakerPictureRule()); err == nil && len(r.PictureBytes) != 0 {
-				out = append(out, ui.InspectionField{Key: key + "look", ReadOnly: true, Picture: face})
-			}
-			if r.Bound {
-				out = append(out, x.pageLine(ui.NoteInfo, key+"bound", "", fmt.Sprintf(x.word("editor.speakers.bound"), r.Unit, r.Map)))
-			}
-			out = append(out, s.speakerFigureField(key, r))
-		}
-		out = append(out, ui.InspectionField{Key: key + "remove", Label: x.word("editor.speakers.remove"), Meaning: x.word("editor.speakers.remove.help"), Action: true, Column: 1})
-		inGroup(speakerName(r), out[start:])
-	}
-	return out, nil
-}
-
-// speakerFigureField is the choice of record r's tavern figure: None, then
+// showSpeakerFigure is the choice of the record's tavern figure: None, then
 // each sheet the first game's tavern draws, valued from 1 in that order.
-func (s *mapInspectionEdits) speakerFigureField(key string, r mod.Speaker) ui.InspectionField {
-	x := s.inspector
-	f := ui.InspectionField{Key: key + "figure", Label: x.word("editor.speakers.figure"), Meaning: x.word("editor.speakers.figure.help"),
-		Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.speakers.figure.none")}, Strip: true, Icons: map[int64]*image.RGBA{}}
+func showSpeakerFigure(at *speakerAt) shown {
+	out := at.choice(0, at.x.wordChoice(0, "editor.speakers.figure.none"))
+	f := &out[0]
+	f.Strip, f.Icons = true, map[int64]*image.RGBA{}
 	for i, sheet := range tavernSheets(ROM1TownDescription()) {
-		f.Choices = append(f.Choices, x.textChoice(int64(i+1), sheet.String()))
-		f.Icons[int64(i+1)] = x.tavernPicture(sheet)
-		if sheet.String() == r.Figure {
+		f.Choices = append(f.Choices, at.x.textChoice(int64(i+1), sheet.String()))
+		f.Icons[int64(i+1)] = at.x.tavernPicture(sheet)
+		if sheet.String() == at.r.Figure {
 			f.Value = int64(i + 1)
 		}
 	}
-	if r.Figure != "" && f.Value == 0 {
+	if at.r.Figure != "" && f.Value == 0 {
 		f.Value = int64(len(f.Choices))
-		f.Choices = append(f.Choices, x.textChoice(f.Value, r.Figure))
+		f.Choices = append(f.Choices, at.x.textChoice(f.Value, at.r.Figure))
 	}
-	return f
+	return out
 }
 
 // speakerFigure is the figure a Speakers page value names: a choice's
@@ -132,64 +146,6 @@ func speakerFigure(value string) (string, bool) {
 // editSpeakers is one draft step of the speakers file in the project w.
 func (s *mapInspectionEdits) editSpeakers(w *editorWorkspaceState, edit func(*mod.SpeakerData) error) error {
 	return kindFiles{s: s, w: w}.editRows(nil, []string{mod.SpeakersFile}, func(d *mod.Data) error { return edit(&d.Speakers) })
-}
-
-func (s *mapInspectionEdits) speakersEdit(key, value string) (*ui.InspectionDocument, error) {
-	if key == speakersAddKey {
-		return s.addSpeakerFrom(value)
-	}
-	if kind, i, field, ok := modRowKey(key); ok && kind == "speaker" && field == "picture" {
-		return s.changeSpeakerPicture(i, value, wordErr("editor.speakers.err.gone", key))
-	}
-	return s.editKind(func(k kindFiles) error { return s.speakersDraft(k, key, value) })
-}
-
-// speakersDraft is the Speakers page's edit of key to value in the draft
-// step k. An add or a picture imports its file in the same step.
-func (s *mapInspectionEdits) speakersDraft(k kindFiles, key, value string) error {
-	gone := wordErr("editor.speakers.err.gone", key)
-	if key == speakersAddKey {
-		im, err := s.speakerPageImport(value)
-		if err != nil {
-			return err
-		}
-		return k.importFiles(im)
-	}
-	kind, i, field, ok := modRowKey(key)
-	if !ok || kind != "speaker" {
-		return gone
-	}
-	if field == "picture" {
-		im, err := s.speakerPictureImport(i, value, gone)
-		if err != nil {
-			return err
-		}
-		return k.importFiles(im)
-	}
-	return s.editSpeakers(k.w, func(d *mod.SpeakerData) error {
-		if i >= len(d.Speakers) {
-			return gone
-		}
-		return s.editSpeaker(k, d, i, field, value, gone)
-	})
-}
-
-// addSpeakerFrom adds a record of a free number, named New speaker, whose
-// picture is the host file value, imported as the mod's asset in the same
-// draft step: a record with no picture is no draft the run can read.
-func (s *mapInspectionEdits) addSpeakerFrom(value string) (*ui.InspectionDocument, error) {
-	return s.addSpeakerReplacing(value, false)
-}
-
-func (s *mapInspectionEdits) addSpeakerReplacing(value string, replace bool) (*ui.InspectionDocument, error) {
-	im, err := s.speakerPageImport(value)
-	if err != nil {
-		return nil, err
-	}
-	_, doc, err := s.importModFiles(nil, im, replace, func() (*ui.InspectionDocument, error) {
-		return s.addSpeakerReplacing(value, true)
-	})
-	return doc, err
 }
 
 // speakerAddImport is the one add of a speaker record of a free number: the
@@ -230,115 +186,46 @@ func (s *mapInspectionEdits) speakerAddImport(name string, bind func(*mod.Speake
 	}}, id, nil
 }
 
-// speakerPageImport is the Speakers page's add: a record named New speaker,
-// unbound, with the host file value as its picture.
-func (s *mapInspectionEdits) speakerPageImport(value string) (pageImport, error) {
-	x := s.inspector
-	if value == "" {
-		return pageImport{}, wordErr("editor.speakers.err.nopath")
-	}
-	im, _, err := s.speakerAddImport(x.word("editor.speaker.add.name"), nil, func(file string) (string, []byte, error) {
-		return s.modAssetDraft(speakerAssets, value, file, noSlot)
+// addSpeaker is the Speakers page's add: a record named New speaker, unbound,
+// with the host file value as its picture: a record with no picture is no
+// draft the run can read.
+func addSpeaker(at *pageAt) (pageImport, error) {
+	im, _, err := at.s.speakerAddImport(at.x.word("editor.speaker.add.name"), nil, func(file string) (string, []byte, error) {
+		return at.s.modAssetDraft(speakerAssets, at.value, file, noSlot)
 	})
 	return im, err
 }
 
-// editSpeaker makes the rename or removal of record i. A record a message
-// names is not removed: the refusal names where it is used.
-func (s *mapInspectionEdits) editSpeaker(k kindFiles, d *mod.SpeakerData, i int, field, value string, gone error) error {
-	x := s.inspector
-	r := &d.Speakers[i]
-	switch field {
-	case "remove":
-		if uses := s.speakerUses(k.w, r.ID); len(uses) > 0 {
-			return wordErr("editor.speakers.err.used", speakerName(*r), strings.Join(uses, ", "))
-		}
-		pic := r.Picture
-		d.Speakers = slices.Delete(d.Speakers, i, i+1)
-		if pic != "" && !slices.ContainsFunc(d.Speakers, func(o mod.Speaker) bool { return o.Picture == pic }) && mod.HeldDraft(pic) {
-			return k.drop(pic)
-		}
-	case "name":
-		if r.Off {
-			return gone
-		}
-		if value == "" {
-			return wordErr("editor.speaker.add.noname")
-		}
-		if _, err := encodeSaveLabel(value, x.textSelector()); err != nil {
-			return x.inLanguage(wordErr("editor.speaker.err.undrawable", value))
-		}
-		r.Name = value
-		r.SetField("name")
-	case "figure":
-		if r.Off {
-			return gone
-		}
-		fig, ok := speakerFigure(value)
-		if !ok {
-			return wordErr("editor.speakers.err.figure", value)
-		}
-		if r.Figure = fig; fig == "" {
-			r.Fields = slices.DeleteFunc(slices.Clone(r.Fields), func(f mod.PatchField) bool { return f.Name == "figure" })
-		} else {
-			r.SetField("figure")
-		}
-	default:
-		return gone
+// removeSpeaker takes the record out. A record a message names is not
+// removed: the refusal names where it is used.
+func removeSpeaker(at *speakerAt) error {
+	if uses := at.s.speakerUses(at.k.w, at.r.ID); len(uses) > 0 {
+		return wordErr("editor.speakers.err.used", speakerName(*at.r), strings.Join(uses, ", "))
 	}
-	return nil
+	pic := at.r.Picture
+	if err := removeRecord(at); err != nil || pic == "" || at.namesPicture(pic) || !mod.HeldDraft(pic) {
+		return err
+	}
+	return at.k.drop(pic)
 }
 
-// changeSpeakerPicture imports the host file value as record i's picture, the
-// import of the mod's assets, in one draft step with the record's new
-// picture path.
-func (s *mapInspectionEdits) changeSpeakerPicture(i int, value string, gone error) (*ui.InspectionDocument, error) {
-	return s.changeSpeakerPictureReplacing(i, value, gone, false)
+// namesPicture reports that a record of the page has the picture pic.
+func (at *fieldAt) namesPicture(pic string) bool {
+	return slices.ContainsFunc(at.d.Speakers.Speakers, func(o mod.Speaker) bool { return o.Picture == pic })
 }
 
-func (s *mapInspectionEdits) changeSpeakerPictureReplacing(i int, value string, gone error, replace bool) (*ui.InspectionDocument, error) {
-	im, err := s.speakerPictureImport(i, value, gone)
-	if err != nil {
-		return nil, err
-	}
-	_, doc, err := s.importModFiles(nil, im, replace, func() (*ui.InspectionDocument, error) {
-		return s.changeSpeakerPictureReplacing(i, value, gone, true)
-	})
-	return doc, err
-}
-
-// speakerPictureImport is the host file value as record i's new picture.
-func (s *mapInspectionEdits) speakerPictureImport(i int, value string, gone error) (pageImport, error) {
-	if value == "" {
-		return pageImport{}, wordErr("editor.speakers.err.nopath")
-	}
-	held, err := s.heldRows(s.workspace.Project, nil, mod.SpeakersFile)
-	if err != nil {
-		return pageImport{}, err
-	}
-	if i >= len(held.Speakers.Speakers) || held.Speakers.Speakers[i].Off {
-		return pageImport{}, gone
-	}
-	id := held.Speakers.Speakers[i].ID
-	rel, data, err := s.modAssetDraft(speakerAssets, value, path.Base(speakerPictureFile(id)), noSlot)
-	if err != nil {
-		return pageImport{}, err
-	}
-	own := namefold.ModTree(held.Speakers.Speakers[i].Picture) == namefold.ModTree(rel)
-	return pageImport{files: []modDraftFile{{rel, data}}, own: own, edit: func(w *editorWorkspaceState, rels []string) error {
-		rel := rels[0]
-		return s.editSpeakers(w, func(d *mod.SpeakerData) error {
-			r := &d.Speakers[i]
-			old := r.Picture
-			r.Picture = rel
-			r.SetField("picture")
-			if old != "" && old != rel && !slices.ContainsFunc(d.Speakers, func(o mod.Speaker) bool { return o.Picture == old }) &&
-				strings.HasPrefix(namefold.ModTree(old), mod.AssetsFolder+"/"+speakerAssets+"/") {
-				return kindFiles{s: s, w: w}.drop(old)
-			}
+// importSpeakerPicture is the host file value as the record's new picture.
+func importSpeakerPicture(at *speakerAt) (pageImport, error) {
+	rel, data, err := at.s.modAssetDraft(speakerAssets, at.value, path.Base(speakerPictureFile(at.r.ID)), noSlot)
+	return at.brings([]modDraftFile{{rel, data}}, namefold.ModTree(at.r.Picture) == namefold.ModTree(rel), func(at *speakerAt, rels []string) error {
+		old := at.r.Picture
+		at.r.Picture = rels[0]
+		at.r.SetField("picture")
+		if old == "" || old == rels[0] || at.namesPicture(old) || !strings.HasPrefix(namefold.ModTree(old), mod.AssetsFolder+"/"+speakerAssets+"/") {
 			return nil
-		})
-	}}, nil
+		}
+		return at.k.drop(old)
+	}), err
 }
 
 // speakerUses is where the open project names record id in a message or a

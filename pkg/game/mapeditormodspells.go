@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"image"
@@ -138,67 +139,185 @@ func spellsBook(base *mapload.Table, d mod.SpellData) ([]uint16, error) {
 	return p.BookRows(), nil
 }
 
-// spellsFields is the spells page: the chosen spell's fields, the globals
-// folded beside them, the catalog of both games' spells and the mod's book
-// as the game draws it. Read whole it shows every spell of the game, keyed
-// "spell.<name>.<field>", and the globals as "global.all.<field>".
-func (s *mapInspectionEdits) spellsFields(read pageView) ([]ui.InspectionField, error) {
-	x := s.inspector
-	base := x.contextBase().table
-	g := mapload.SpellGameOf(base)
-	rows, err := spellsBook(base, read.Spells)
-	if err != nil {
-		return nil, err
-	}
-	own := s.spellsPageIcons(read.project, read.Spells, g)
-	var out []ui.InspectionField
-	if read.every {
-		for _, name := range rules.SpellCatalog() {
-			if id, ok := rules.SpellNumber(g, name); ok {
-				fields := s.spellFields(base, read.Spells, own, name, spellFieldPrefix+name+".")
-				for _, t := range mapload.ModSpellTables(base, read.Spells, name) {
-					fields = append(fields, s.spellTableText(t, spellFieldPrefix+name+"."))
-				}
-				out = append(out, inGroup(x.spellHead(name, id), fields)...)
+// spellsRows is the spells page: the chosen spell's fields and tables, the
+// globals and the catalog. Read and written whole it has every spell of the
+// game, keyed "spell.<name>.<field>", and the globals as "global.all.<field>".
+var spellsRows = pageRows{noted: true, files: heldFiles(mod.SpellsFile), after: spellsHold,
+	full: func(s *mapInspectionEdits, key string) string {
+		if key == spellFieldPrefix+spellEntryField {
+			key = spellFieldPrefix + s.spellTable + "." + strconv.Itoa(s.spellStep)
+		}
+		if field, ok := strings.CutPrefix(key, spellFieldPrefix); ok {
+			return spellFieldPrefix + cmp.Or(s.spell, "-") + "." + field
+		}
+		if field, ok := strings.CutPrefix(key, spellGlobalKey); ok {
+			return spellGlobalKey + spellsGlobalRow + "." + field
+		}
+		return key
+	},
+	arrange: func(page *fieldAt, out shown) shown {
+		if _, err := page.spellsBook(); err != nil {
+			return shown{page.x.pageLine(ui.NoteWarning, "error", "", err.Error())}
+		}
+		if t, ok := spellTableOf(page.spellTables(page.s.spell), page.s.spellTable); ok && !page.every {
+			return page.s.spellTableView(t, page.spellNumber(page.s.spell))
+		}
+		return out
+	},
+	records: []pageRecords{
+		pageOwn("editor.spells.", fieldRow[mod.Data]{key: "chosen", word: "none", show: func(at *pageAt) shown {
+			if at.every {
+				return nil
 			}
-		}
-		out = append(out, inGroup(x.word("editor.spells.all"), s.spellGlobalFields(read.Spells.Global, spellGlobalKey+spellsGlobalRow+"."))...)
-	} else {
-		tables := mapload.ModSpellTables(base, read.Spells, s.spell)
-		if t, ok := spellTableOf(tables, s.spellTable); ok {
-			id, _ := rules.SpellNumber(g, s.spell)
-			return s.spellTableView(t, id), nil
-		}
-		out = append(append(s.chosenSpellFields(base, read.Spells, own), s.spellTableButtons(tables)...),
-			ui.InspectionField{Key: spellsGlobalsKey, Label: x.word("editor.spells.all"), Action: true, Column: 1})
-		if s.spellGlobals {
-			out = append(out, s.spellGlobalFields(read.Spells.Global, spellGlobalKey)...)
-		}
-	}
+			id := at.spellNumber(at.s.spell)
+			if id == 0 {
+				return append(at.says(), at.x.pageLine(ui.NoteHint, "chosen.hint", "", at.x.word("editor.spells.none.hint")))
+			}
+			head := at.x.spellHead(at.s.spell, id)
+			return shown{{Key: at.key, ReadOnly: true, Text: true, TextValue: head, Lines: []ui.InspectionLine{{Text: head}}}}
+		}}),
+		&recordKind[mod.SpellRow]{words: "editor.spells.", none: "editor.spells.none", lacks: "editor.err.spell.nofield",
+			pageKind: pageKind{name: "spell", ids: func(s *mapInspectionEdits, _ mod.Data) []string {
+				g := mapload.SpellGameOf(s.inspector.contextBase().table)
+				return slices.DeleteFunc(slices.Clone(rules.SpellCatalog()), func(name string) bool {
+					_, ok := rules.SpellNumber(g, name)
+					return !ok
+				})
+			}},
+			one: func(at *fieldAt) (string, string) { return at.s.spell, spellFieldPrefix },
+			head: func(at *spellAt) string {
+				if !at.every {
+					return ""
+				}
+				return at.x.spellHead(at.id, at.spellNumber(at.id))
+			},
+			// The row of the spell, made when a step sets one the mod lacks.
+			find: func(at *fieldAt) *mod.SpellRow {
+				i := spellRowIndex(at.d.Spells, at.id)
+				switch {
+				case at.spellNumber(at.id) == 0:
+					return nil
+				case at.k.w != nil:
+					return spellRow(&at.d.Spells, at.id)
+				case i >= 0:
+					return &at.d.Spells.Rows[i]
+				}
+				return &mod.SpellRow{}
+			},
+			rows: spellRows()},
+		pageOwn("editor.spells.", fieldRow[mod.Data]{key: spellTableKey, press: spellTableTurn, show: func(at *pageAt) shown {
+			return at.only(!at.every, func() shown { return at.s.spellTableButtons(at.spellTables(at.s.spell)) })
+		}}, fieldRow[mod.Data]{key: spellsGlobalsKey, word: "all", show: func(at *pageAt) shown { return at.only(!at.every, at.action) },
+			press: func(at *fieldAt) (*ui.InspectionDocument, error) {
+				at.s.spellGlobals = !at.s.spellGlobals
+				return nil, nil
+			}}),
+		&recordKind[mod.SpellGlobal]{words: "editor.spells.", lacks: "editor.err.spell.noglobal",
+			pageKind: pageKind{name: strings.TrimSuffix(spellGlobalKey, "."), ids: func(*mapInspectionEdits, mod.Data) []string { return []string{spellsGlobalRow} }},
+			one: func(at *fieldAt) (string, string) {
+				if at.s.spellGlobals {
+					return spellsGlobalRow, spellGlobalKey
+				}
+				return "", spellGlobalKey
+			},
+			head: func(at *recordAt[mod.SpellGlobal]) string {
+				if !at.every {
+					return ""
+				}
+				return at.x.word("editor.spells.all")
+			},
+			find: func(at *fieldAt) *mod.SpellGlobal {
+				if at.id != spellsGlobalRow {
+					return nil
+				}
+				return &at.d.Spells.Global
+			},
+			rows: spellGlobalRows()},
+		pageOwn("editor.spells.", fieldRow[mod.Data]{key: spellsGridKey, show: showSpellCatalog, press: func(at *fieldAt) (*ui.InspectionDocument, error) {
+			catalog := rules.SpellCatalog()
+			v, err := at.whole(1, len(catalog), wordErr("editor.spells.err.gone", at.value))
+			if err == nil {
+				at.s.spell, at.s.spellTable = catalog[v-1], ""
+			}
+			return nil, err
+		}}, fieldRow[mod.Data]{key: spellsBookKey, show: showSpellBook, press: bookGesture}),
+	}}
 
-	look := x.spellsLook()
-	ground := spellBookRows(base)
-	catalog := rules.SpellCatalog()
+type spellAt = recordAt[mod.SpellRow]
+
+// spellGame is the game whose spells the page shows, spellNumber the number of
+// catalog spell name in it, 0 for none, spellsBook the mod's book (spellsBook)
+// and spellTables the tables of a spell.
+func (at *fieldAt) spellGame() rules.SpellGame { return mapload.SpellGameOf(at.x.contextBase().table) }
+
+func (at *fieldAt) spellNumber(name string) int {
+	if id, ok := rules.SpellNumber(at.spellGame(), name); ok && name != "" {
+		return id
+	}
+	return 0
+}
+
+func (at *fieldAt) spellsBook() ([]uint16, error) {
+	type book struct {
+		rows []uint16
+		err  error
+	}
+	b := once(at, "book", func() book {
+		rows, err := spellsBook(at.x.contextBase().table, at.d.Spells)
+		return book{rows, err}
+	})
+	return b.rows, b.err
+}
+
+func (at *fieldAt) spellTables(name string) []mapload.ModSpellTable {
+	return once(at, "tables "+name, func() []mapload.ModSpellTable {
+		return mapload.ModSpellTables(at.x.contextBase().table, at.d.Spells, name)
+	})
+}
+
+// spellIcons are the book icons the mod's rows give (spellsPageIcons), and
+// gameSpell the game's own numbers of the spell.
+func (at *fieldAt) spellIcons() map[uint16]*image.RGBA {
+	return once(at, "icons", func() map[uint16]*image.RGBA { return at.s.spellsPageIcons(at.project, at.d.Spells, at.spellGame()) })
+}
+
+func (at *fieldAt) gameSpell() data.Spell {
+	spells := once(at, "spells", func() []data.Spell {
+		spells, _ := data.LoadSpells(at.x.contextBase().table.Spells)
+		return spells
+	})
+	if id := at.spellNumber(at.id); id >= 1 && id <= len(spells) {
+		return spells[id-1]
+	}
+	return data.Spell{}
+}
+
+// showSpellCatalog is the grid of both games' spells: one the game lacks is
+// shut, one the mod's book holds ticked.
+func showSpellCatalog(at *pageAt) shown {
+	x := at.x
+	rows, _ := at.spellsBook()
+	ground, catalog := spellBookRows(x.contextBase().table), rules.SpellCatalog()
 	marks := spellMarks(catalog)
-	grid := ui.InspectionField{Key: spellsGridKey, Label: x.word("editor.spells.catalog"), Grid: true, Small: true,
+	grid := ui.InspectionField{Key: at.key, Label: at.label(), Grid: true, Small: true,
 		Icons: map[int64]*image.RGBA{}, Marks: map[int64]string{}}
 	for i, name := range catalog {
 		v := int64(i + 1)
-		id, ok := rules.SpellNumber(g, name)
+		id := at.spellNumber(name)
 		label := x.spellLabel(name, id)
-		if !ok {
+		if id == 0 {
 			label = fmt.Sprintf(x.word("editor.spells.lacking"), strings.ReplaceAll(name, "_", " "))
 			grid.Shut = append(grid.Shut, v)
 		}
 		grid.Choices = append(grid.Choices, encodedChoice(v, label))
-		if pic := cutBookIcon(look.atlas, ground, own, uint16(id)); ok && pic != nil {
+		if pic := cutBookIcon(x.spellsLook().atlas, ground, at.spellIcons(), uint16(id)); id != 0 && pic != nil {
 			grid.Icons[v] = pic
 		}
 		grid.Marks[v] = marks[i]
-		if ok && slices.Contains(rows, uint16(id)) {
+		if id != 0 && slices.Contains(rows, uint16(id)) {
 			grid.Ticked = append(grid.Ticked, v)
 		}
-		if name == s.spell {
+		if name == at.s.spell {
 			grid.Value = v
 		}
 	}
@@ -206,23 +325,28 @@ func (s *mapInspectionEdits) spellsFields(read pageView) ([]ui.InspectionField, 
 	for _, c := range grid.Choices {
 		grid.Groups[0].Values = append(grid.Groups[0].Values, c.Value)
 	}
-	out = append(out, grid)
+	return shown{grid}
+}
 
-	book := &ui.InspectionBook{Art: look.art, Grow: fmt.Sprintf(x.word("editor.spells.full"), rules.SpellBookPositions()),
-		Caption: x.word("editor.spells.book"),
+// showSpellBook is the mod's book, whose cells and the catalog's drop on one
+// another.
+func showSpellBook(at *pageAt) shown {
+	x, g := at.x, at.spellGame()
+	rows, _ := at.spellsBook()
+	book := &ui.InspectionBook{Art: x.spellsLook().art, Grow: fmt.Sprintf(x.word("editor.spells.full"), rules.SpellBookPositions()),
+		Caption: at.label(),
 		Drops: []ui.InspectionDrop{
 			{From: ui.DropBook, To: ui.DropBook, Word: "move"},
 			{From: ui.DropGrid, To: ui.DropBook, Word: "add"},
 			{From: ui.DropBook, To: ui.DropGrid, Word: "remove"},
 		}}
-	book.Cells, book.Tips = x.bookCells(g, rows, ground, own)
+	book.Cells, book.Tips = x.bookCells(g, rows, spellBookRows(x.contextBase().table), at.spellIcons())
 	for _, id := range rows {
-		if id != 0 && rules.SpellProfile(g)[id-1].Name == s.spell {
+		if id != 0 && rules.SpellProfile(g)[id-1].Name == at.s.spell {
 			book.Chosen = uint32(id)
 		}
 	}
-	out = append(out, ui.InspectionField{Key: spellsBookKey, Label: x.word("editor.spells.book"), Book: book})
-	return out, nil
+	return shown{{Key: at.key, Label: at.label(), Book: book}}
 }
 
 // bookCells are the cells of a book of game g whose cells hold rows, and
@@ -283,21 +407,6 @@ func (s *mapInspectionEdits) spellsPageIcon(project *editorModDocument, p mod.Sp
 	return icon
 }
 
-// chosenSpellFields are the fields of the page's chosen spell: each number
-// the mod may set, empty while the game's stands, the game's value its
-// hint; its book cell and its switch.
-func (s *mapInspectionEdits) chosenSpellFields(base *mapload.Table, d mod.SpellData, own map[uint16]*image.RGBA) []ui.InspectionField {
-	x := s.inspector
-	g := mapload.SpellGameOf(base)
-	id, ok := rules.SpellNumber(g, s.spell)
-	if s.spell == "" || !ok {
-		return []ui.InspectionField{x.pageLine(ui.NoteInfo, "chosen", "", x.word("editor.spells.none")), x.pageLine(ui.NoteHint, "chosen.hint", "", x.word("editor.spells.none.hint"))}
-	}
-	head := x.spellHead(s.spell, id)
-	out := []ui.InspectionField{{Key: "chosen", ReadOnly: true, Text: true, TextValue: head, Lines: []ui.InspectionLine{{Text: head}}}}
-	return append(out, s.spellFields(base, d, own, s.spell, spellFieldPrefix)...)
-}
-
 // spellsGlobalRow is the id of the globals' row on the spells page read
 // whole: their fields are "global.all.<field>".
 const spellsGlobalRow = "all"
@@ -316,150 +425,220 @@ func inGroup(group string, fields []ui.InspectionField) []ui.InspectionField {
 	return fields
 }
 
-// spellFields are catalog spell name's fields, keyed prefix and the field:
-// each number the mod may set, empty while the game's stands, the game's
-// value its hint; its book cell, its pictures and its switch.
-func (s *mapInspectionEdits) spellFields(base *mapload.Table, d mod.SpellData, own map[uint16]*image.RGBA, name, prefix string) []ui.InspectionField {
-	x := s.inspector
-	g := mapload.SpellGameOf(base)
-	id, _ := rules.SpellNumber(g, name)
-	var out []ui.InspectionField
-	var game data.Spell
-	if spells, err := data.LoadSpells(base.Spells); err == nil && id <= len(spells) {
-		game = spells[id-1]
+// spellRows are a spell's fields: each number the mod may set, empty while the
+// game's stands, the game's value its hint; its damage laid out as its
+// formula, its book cell, its pictures, its switch and, read whole, its tables.
+func spellRows() []fieldRow[mod.SpellRow] {
+	num := func(key, word string, of func(r *mod.SpellRow) *mod.SpellInt, game func(at *spellAt) string) fieldRow[mod.SpellRow] {
+		return fieldRow[mod.SpellRow]{key: key, word: word, show: func(at *spellAt) shown { return at.inherits(spellIntText(*of(at.r)), game(at)) },
+			set: func(at *spellAt) error { return setSpellInt(of(at.r), key, at.value) }}
 	}
-	row := mod.SpellRow{}
-	if i := spellRowIndex(d, name); i >= 0 {
-		row = d.Rows[i]
+	of := func(v func(g data.Spell) int32) func(at *spellAt) string {
+		return func(at *spellAt) string { return strconv.Itoa(int(v(at.gameSpell()))) }
 	}
-	text := func(v mod.SpellInt) string {
-		if !v.Set {
-			return ""
+	// An empty column empties both; one alone takes the other from the game.
+	damage := func(f fieldRow[mod.SpellRow]) fieldRow[mod.SpellRow] {
+		set := f.set
+		f.set = func(at *spellAt) error {
+			if at.value == "" {
+				at.r.DamageMin, at.r.DamageMax = mod.SpellInt{}, mod.SpellInt{}
+				return nil
+			}
+			if err := set(at); err != nil {
+				return err
+			}
+			completeDamagePair(at.x.contextBase().table, at.id, at.r)
+			return nil
 		}
-		return strconv.Itoa(int(v.Val))
+		return f
 	}
-	num := func(key, word, value, inherited string) {
-		f := workspaceText(prefix+key, x.word(word), value)
-		f.Inherit, f.Inherited = true, inherited
-		out = append(out, f)
+	position := num("book_position", "cell", func(r *mod.SpellRow) *mod.SpellInt { return &r.BookPosition }, func(at *spellAt) string {
+		if p, ok := rules.GameSpellOf(at.spellGame(), at.spellNumber(at.id)); ok && p.Slot != 0 {
+			return strconv.Itoa(int(p.Slot))
+		}
+		return ""
+	})
+	setPosition := position.set
+	position.set = func(at *spellAt) error {
+		err := setPosition(at)
+		if err == nil && at.value != "" {
+			at.r.Off = mod.SpellBool{}
+		}
+		return err
 	}
-	num("mana", "editor.spells.mana", text(row.Mana), strconv.Itoa(int(game.ManaCost)))
-	num("range", "editor.spells.range", text(row.Range), strconv.Itoa(int(game.MaxRange)))
-	num("radius", "editor.spells.radius", text(row.Radius), strconv.Itoa(int(game.Radius)))
-	num("duration", "editor.spells.duration", text(row.Duration), strconv.Itoa(int(game.SpellDuration)))
-	num("area_duration", "editor.spells.areaduration", text(row.AreaLife), strconv.Itoa(int(game.AreaDuration)))
-	out = append(out, s.spellDamageFields(base, d, row, game, prefix)...)
-	slot := ""
-	if p, ok := rules.GameSpellOf(g, id); ok && p.Slot != 0 {
-		slot = strconv.Itoa(int(p.Slot))
+	rows := []fieldRow[mod.SpellRow]{
+		num("mana", "", func(r *mod.SpellRow) *mod.SpellInt { return &r.Mana }, of(func(g data.Spell) int32 { return int32(g.ManaCost) })),
+		num("range", "", func(r *mod.SpellRow) *mod.SpellInt { return &r.Range }, of(func(g data.Spell) int32 { return int32(g.MaxRange) })),
+		num("radius", "", func(r *mod.SpellRow) *mod.SpellInt { return &r.Radius }, of(func(g data.Spell) int32 { return int32(g.Radius) })),
+		num("duration", "", func(r *mod.SpellRow) *mod.SpellInt { return &r.Duration }, of(func(g data.Spell) int32 { return int32(g.SpellDuration) })),
+		num("area_duration", "areaduration", func(r *mod.SpellRow) *mod.SpellInt { return &r.AreaLife }, of(func(g data.Spell) int32 { return int32(g.AreaDuration) })),
+		damage(num("damage_min", "", func(r *mod.SpellRow) *mod.SpellInt { return &r.DamageMin }, of(func(g data.Spell) int32 { return int32(g.DamageMin) }))),
+		damage(num("damage_max", "", func(r *mod.SpellRow) *mod.SpellInt { return &r.DamageMax }, of(func(g data.Spell) int32 { return int32(g.DamageMax) }))),
+		damage(fieldRow[mod.SpellRow]{key: "damage", set: func(at *spellAt) error {
+			lo, hi, ok := strings.Cut(at.value, "-")
+			a, errA := strconv.ParseInt(strings.TrimSpace(lo), 10, 32)
+			b, errB := strconv.ParseInt(strings.TrimSpace(hi), 10, 32)
+			if !ok || errA != nil || errB != nil {
+				return wordErr("editor.err.spell.minmax", at.value)
+			}
+			at.r.DamageMin = mod.SpellInt{Set: true, Val: int32(a), Line: at.r.DamageMin.Line}
+			at.r.DamageMax = mod.SpellInt{Set: true, Val: int32(b), Line: at.r.DamageMax.Line}
+			return nil
+		}}),
+		{key: "damage_", show: showSpellDamage},
+		position,
 	}
-	num("book_position", "editor.spells.cell", text(row.BookPosition), slot)
-	out = append(out, s.spellPictureFields(row, own[uint16(id)], prefix)...)
-	off := ui.InspectionField{Key: prefix + mod.OffField, Label: x.word("editor.spells.state"), Meaning: x.word("editor.spells.off.help"), Value: 1,
-		Choices: []ui.InspectionChoice{x.wordChoice(1, "editor.spells.on"), x.wordChoice(2, "editor.spells.off")}}
-	if row.Off.Set && row.Off.Val {
-		off.Value = 2
+	rows = append(append(rows, spellPictureRows()...), fieldRow[mod.SpellRow]{key: mod.OffField, word: "state", help: "off.help", show: func(at *spellAt) shown {
+		v := int64(1)
+		if at.r.Off.Set && at.r.Off.Val {
+			v = 2
+		}
+		return at.choice(v, at.x.wordChoice(1, "editor.spells.on"), at.x.wordChoice(2, "editor.spells.off"))
+	}, set: func(at *spellAt) error {
+		n, err := at.whole(1, 2, wordErr("editor.err.spell.choice", mod.OffField, at.value))
+		if err != nil {
+			return err
+		}
+		line := at.r.Off.Line
+		if at.r.Off = (mod.SpellBool{}); n == 2 {
+			at.r.Off, at.r.BookPosition = mod.SpellBool{Set: true, Val: true, Line: line}, mod.SpellInt{}
+		}
+		return nil
+	}})
+	for i := range (mod.SpellGlobal{}).Formulas() {
+		f := rules.SpellFormula(i)
+		rows = append(rows, fieldRow[mod.SpellRow]{key: f.String(), show: func(at *spellAt) shown {
+			t, ok := spellTableOf(at.spellTables(at.id), f.String())
+			return at.only(ok && at.every, func() shown { return shown{at.s.spellTableText(t, at.prefix)} })
+		}, set: func(at *spellAt) error {
+			return setSpellTable(at.x.contextBase().table, &at.d.Spells, at.id, f, -1, at.value)
+		}}, fieldRow[mod.SpellRow]{key: f.String() + ".", set: func(at *spellAt) error {
+			n, err := strconv.Atoi(at.rest)
+			if err != nil || n < 0 {
+				return wordErr("editor.err.spell.nofield", f.String()+"."+at.rest)
+			}
+			return setSpellTable(at.x.contextBase().table, &at.d.Spells, at.id, f, n, at.value)
+		}})
 	}
-	return append(out, off)
+	return rows
 }
 
-// spellPictureFields are a spell's pictures, keyed prefix and the field: a
-// file picker each for its book icon, the object that flies and the burst,
-// the icon icon shows, and the copy from the other game, or the line saying
-// the starter lists no install of it.
-func (s *mapInspectionEdits) spellPictureFields(row mod.SpellRow, icon *image.RGBA, prefix string) []ui.InspectionField {
-	x := s.inspector
-	var out []ui.InspectionField
-	for _, p := range []struct {
-		field string
-		v     mod.SpellPicture
-		pick  []string
-	}{{"icon", row.Icon, []string{"png"}}, {"cast", row.Cast, []string{"16a", "256"}}, {"burst", row.Burst, []string{"16a", "256"}}} {
-		f := workspaceText(prefix+p.field, x.word("editor.spells."+p.field), p.v.Path)
-		f.Meaning, f.Pick = x.word("editor.spells."+p.field+".help"), p.pick
-		out = append(out, f)
-		if p.field == "icon" && icon != nil {
-			out = append(out, ui.InspectionField{Key: prefix + "icon.look", ReadOnly: true, Picture: icon})
-		}
+func spellIntText(v mod.SpellInt) string {
+	if !v.Set {
+		return ""
 	}
-	for _, r := range []struct {
-		field string
-		row   *mod.SpellSheet
-	}{{"cast", row.CastRow}, {"burst", row.BurstRow}} {
-		if v := spellSheetText(r.row); v != "" {
-			out = append(out, x.dataLine(prefix+r.field+"_row", v, fmt.Sprintf(x.word("editor.spells.sheetrow"), x.word("editor.spells."+r.field), v)))
-		}
-	}
-	if row.Imported.Val {
-		out = append(out, x.pageLine(ui.NoteInfo, prefix+"imported", "", x.word("editor.spells.imported")))
-	}
-	var kept []string
-	for _, k := range []struct {
-		key string
-		set bool
-	}{{"rays", row.Rays.Set}, {"effect", row.Effect != nil}, {"heal_hostile", row.HealHostile.Set}, {"self_cast", row.SelfCast.Set},
-		{"area_hits", row.AreaHits.Set}} {
-		if k.set {
-			kept = append(kept, k.key)
-		}
-	}
-	out = append(out, x.keptLines(prefix, kept...)...)
-	other := prefix + strings.TrimPrefix(spellOtherGameKey, spellFieldPrefix)
-	if _, ok := s.otherGameInstall(); !ok {
-		return append(out, x.pageLine(ui.NoteInfo, other, "", x.word("editor.spells.othergame.absent")))
-	}
-	return append(out, ui.InspectionField{Key: other, Label: x.word("editor.spells.othergame"), Meaning: x.word("editor.spells.othergame.help"), Action: true})
+	return strconv.Itoa(int(v.Val))
 }
 
-// spellGlobalFields are the page's globals in the right column, keyed
-// prefix and the field: each ratio and the book's cells.
-func (s *mapInspectionEdits) spellGlobalFields(g mod.SpellGlobal, prefix string) []ui.InspectionField {
-	x := s.inspector
-	var out []ui.InspectionField
-	ratio := func(v mod.SpellRatio) string {
-		switch {
-		case !v.Set:
-			return ""
-		case v.Den == 1:
-			return strconv.FormatInt(v.Num, 10)
+// spellPictureRows are a spell's pictures: a file picker each, the registry
+// rows they draw by, what the page keeps, and the copy from the other game, or
+// the line saying the mod names no install of it.
+func spellPictureRows() []fieldRow[mod.SpellRow] {
+	sheets := []string{"16a", "256"}
+	return []fieldRow[mod.SpellRow]{
+		spellPicture("icon", func(r *mod.SpellRow) string { return r.Icon.Path }, "png"),
+		{key: "icon.look", show: func(at *spellAt) shown { return at.look(at.spellIcons()[uint16(at.spellNumber(at.id))]) }},
+		spellPicture("cast", func(r *mod.SpellRow) string { return r.Cast.Path }, sheets...),
+		spellPicture("burst", func(r *mod.SpellRow) string { return r.Burst.Path }, sheets...),
+		pictureSheetRow("cast", func(r *mod.SpellRow) **mod.SpellSheet { return &r.CastRow }),
+		pictureSheetRow("burst", func(r *mod.SpellRow) **mod.SpellSheet { return &r.BurstRow }),
+		{key: "imported", show: func(at *spellAt) shown {
+			return at.only(at.r.Imported.Val, func() shown { return at.line(ui.NoteInfo, at.label()) })
+		}, set: func(at *spellAt) error {
+			at.r.Imported = mod.SpellBool{Set: true, Val: true, Line: at.r.Imported.Line}
+			return nil
+		}},
+		{key: "kept", show: func(at *spellAt) shown {
+			var kept []string
+			for _, k := range []struct {
+				key string
+				set bool
+			}{{"rays", at.r.Rays.Set}, {"effect", at.r.Effect != nil}, {"heal_hostile", at.r.HealHostile.Set}, {"self_cast", at.r.SelfCast.Set},
+				{"area_hits", at.r.AreaHits.Set}} {
+				if k.set {
+					kept = append(kept, k.key)
+				}
+			}
+			return at.x.keptLines(at.prefix, kept...)
+		}},
+		{key: strings.TrimPrefix(spellOtherGameKey, spellFieldPrefix), show: func(at *spellAt) shown {
+			if _, ok := at.s.otherGameInstall(); !ok {
+				return at.line(ui.NoteInfo, at.x.word("editor.spells.othergame.absent"))
+			}
+			return at.button()
+		}, file: importOtherGameSpell},
+	}
+}
+
+// spellPicture is the picture field of a spell, chosen among files of pick.
+func spellPicture(field string, of func(r *mod.SpellRow) string, pick ...string) fieldRow[mod.SpellRow] {
+	return fieldRow[mod.SpellRow]{key: field, show: func(at *spellAt) shown { return at.typed(of(at.r), pick...) },
+		set:  func(at *spellAt) error { setSpellPicture(at.r, field, mod.SpellPicture{}); return nil },
+		file: func(at *spellAt) (pageImport, error) { return importSpellPicture(at, field) }}
+}
+
+// pictureSheetRow is the registry row the picture field draws by, shown while it
+// has one.
+func pictureSheetRow(field string, of func(r *mod.SpellRow) **mod.SpellSheet) fieldRow[mod.SpellRow] {
+	return fieldRow[mod.SpellRow]{key: field + "_row", word: field, show: func(at *spellAt) shown {
+		v := spellSheetText(*of(at.r))
+		return at.only(v != "", func() shown { return at.data(v, fmt.Sprintf(at.x.word("editor.spells.sheetrow"), at.label(), v)) })
+	}, set: func(at *spellAt) error {
+		sheet, err := spellSheetOf(field+"_row", at.value)
+		if err == nil {
+			*of(at.r) = sheet
 		}
-		return fmt.Sprintf("%d/%d", v.Num, v.Den)
-	}
-	for _, r := range spellRatios(&g) {
-		f := workspaceText(prefix+r.key, fmt.Sprintf(x.word("editor.spells.multiplier"), x.word(r.word)), ratio(*r.v))
-		f.Inherit, f.Inherited, f.Meaning, f.Column = true, "1", x.word("editor.spells.ratio"), 1
-		out = append(out, f)
-	}
-	size := ""
-	if g.BookSize.Set {
-		size = strconv.Itoa(int(g.BookSize.Val))
-	}
-	f := workspaceText(prefix+"book_size", x.word("editor.spells.booksize"), size)
-	f.Inherit, f.Inherited, f.Column = true, strconv.Itoa(rules.GameProfile(mapload.SpellGameOf(x.contextBase().table)).BookSize), 1
-	return append(out, f)
+		return err
+	}}
 }
 
-// spellRatio is one global ratio of the spells file: its key, the word
-// that labels it and the value.
-type spellRatio struct {
-	key, word string
-	v         *mod.SpellRatio
-}
-
-// spellRatioWords are the global ratios' keys and the words that label
-// them, in the page's order.
-var spellRatioWords = [...][2]string{{"damage_mul", "editor.spells.damage"}, {"heal_mul", "editor.spells.heal"},
-	{"mana_mul", "editor.spells.mana"}, {"range_mul", "editor.spells.range"},
-	{"radius_mul", "editor.spells.radius"}, {"duration_mul", "editor.spells.duration"}}
-
-// spellRatios are the global ratios of g.
-func spellRatios(g *mod.SpellGlobal) []spellRatio {
-	values := [len(spellRatioWords)]*mod.SpellRatio{&g.Damage, &g.Heal, &g.Mana, &g.Range, &g.Radius, &g.Duration}
-	out := make([]spellRatio, len(values))
-	for i, w := range spellRatioWords {
-		out[i] = spellRatio{w[0], w[1], values[i]}
+// spellGlobalRows are the page's globals in the right column: each ratio, as n
+// or n/d, and the book's cells; empty leaves one to the game.
+func spellGlobalRows() []fieldRow[mod.SpellGlobal] {
+	type globalAt = recordAt[mod.SpellGlobal]
+	ratio := func(key, word string, of func(g *mod.SpellGlobal) *mod.SpellRatio) fieldRow[mod.SpellGlobal] {
+		return fieldRow[mod.SpellGlobal]{key: key, word: word, help: "ratio", show: func(at *globalAt) shown {
+			text := ""
+			if v := of(at.r); v.Set {
+				if text = strconv.FormatInt(v.Num, 10); v.Den != 1 {
+					text = fmt.Sprintf("%d/%d", v.Num, v.Den)
+				}
+			}
+			f := at.inherits(text, "1")
+			f[0].Label, f[0].Column = fmt.Sprintf(at.x.word("editor.spells.multiplier"), at.label()), 1
+			return f
+		}, set: func(at *globalAt) error {
+			v := of(at.r)
+			if at.value == "" {
+				*v = mod.SpellRatio{}
+				return nil
+			}
+			n, d, cut := strings.Cut(at.value, "/")
+			num, err := strconv.ParseInt(strings.TrimSpace(n), 10, 64)
+			den := int64(1)
+			if err == nil && cut {
+				den, err = strconv.ParseInt(strings.TrimSpace(d), 10, 64)
+			}
+			if err != nil || den <= 0 || num <= 0 || num > mod.SpellMaxRatio || den > mod.SpellMaxRatio {
+				return wordErr("editor.err.spell.ratio", key, at.value)
+			}
+			*v = mod.SpellRatio{Set: true, Num: num, Den: den, Line: v.Line}
+			return nil
+		}}
 	}
-	return out
+	return []fieldRow[mod.SpellGlobal]{
+		ratio("damage_mul", "damage", func(g *mod.SpellGlobal) *mod.SpellRatio { return &g.Damage }),
+		ratio("heal_mul", "heal", func(g *mod.SpellGlobal) *mod.SpellRatio { return &g.Heal }),
+		ratio("mana_mul", "mana", func(g *mod.SpellGlobal) *mod.SpellRatio { return &g.Mana }),
+		ratio("range_mul", "range", func(g *mod.SpellGlobal) *mod.SpellRatio { return &g.Range }),
+		ratio("radius_mul", "radius", func(g *mod.SpellGlobal) *mod.SpellRatio { return &g.Radius }),
+		ratio("duration_mul", "duration", func(g *mod.SpellGlobal) *mod.SpellRatio { return &g.Duration }),
+		{key: "book_size", word: "booksize", show: func(at *globalAt) shown {
+			f := at.inherits(spellIntText(at.r.BookSize), strconv.Itoa(rules.GameProfile(at.spellGame()).BookSize))
+			f[0].Column = 1
+			return f
+		}, set: func(at *globalAt) error { return setSpellInt(&at.r.BookSize, "book_size", at.value) }},
+	}
 }
 
 // spellRowIndex is the place of the row of d naming catalog spell name,
@@ -513,21 +692,17 @@ func spellRowText(d mod.SpellData, name, asGame string) string {
 	return rules.SpellKey(name) + ": " + asGame
 }
 
-func (s *mapInspectionEdits) spellsEdit(key, value string) (*ui.InspectionDocument, error) {
-	x := s.inspector
-	base := x.contextBase().table
-	g := mapload.SpellGameOf(base)
+// bookGesture is a gesture on the mod's book, a step of its own or a choice:
+// "choose N", "move N M", "add V N" from the catalog, "remove N", and "remove"
+// for the chosen spell. The page then says what the step wrote.
+func bookGesture(at *fieldAt) (*ui.InspectionDocument, error) {
+	s, x, g := at.s, at.x, at.spellGame()
+	if err := s.modPageGate(); err != nil {
+		return nil, err
+	}
 	catalog := rules.SpellCatalog()
-	gone := wordErr("editor.spells.err.gone", value)
-	project, err := s.projectOrOpen()
-	if err != nil {
-		return nil, err
-	}
-	read, err := s.heldRows(project, nil, mod.SpellsFile)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := spellsBook(base, read.Spells)
+	gone := wordErr("editor.spells.err.gone", at.value)
+	rows, err := at.spellsBook()
 	if err != nil {
 		return nil, err
 	}
@@ -543,402 +718,146 @@ func (s *mapInspectionEdits) spellsEdit(key, value string) (*ui.InspectionDocume
 		n, err := strconv.Atoi(word)
 		return n, err == nil && n >= 1 && n <= len(rows)
 	}
-	switch key {
-	case spellsGridKey:
-		v, err := strconv.Atoi(value)
-		if err != nil || v < 1 || v > len(catalog) {
-			return nil, gone
-		}
-		s.spell, s.spellTable = catalog[v-1], ""
-		return nil, nil
-	case spellsGlobalsKey:
-		s.spellGlobals = !s.spellGlobals
-		return nil, nil
-	}
-	if strings.HasPrefix(key, spellTableKey) {
-		return nil, s.spellTableTurn(base, read.Spells, key, value)
-	}
 	var touched []string
-	var edit func(d *mod.SpellData) error
-	// step is a field's or a global's edit, which the page's draft makes.
-	var step func(k kindFiles) error
+	var edit func(d *mod.SpellData)
+	words := strings.Fields(at.value)
 	switch {
-	case key == spellsBookKey:
-		words := strings.Fields(value)
-		switch {
-		case len(words) == 2 && words[0] == "choose":
-			name, ok := cell(words[1])
-			if !ok {
-				return nil, nil
-			}
+	case len(words) == 2 && words[0] == "choose":
+		if name, ok := cell(words[1]); ok {
 			s.spell = name
-			return nil, nil
-		case len(words) == 3 && words[0] == "move":
-			name, ok := cell(words[1])
-			to, in := position(words[2])
-			if !ok || !in {
-				return nil, gone
-			}
-			from, _ := position(words[1])
-			other, held := cell(words[2])
-			touched = []string{name}
-			if held {
-				touched = append(touched, other)
-			}
-			edit = func(d *mod.SpellData) error {
-				placeSpell(d, g, name, to)
-				if held {
-					placeSpell(d, g, other, from)
-				}
-				return nil
-			}
-			s.spell = name
-		case len(words) == 3 && words[0] == "add":
-			v, err := strconv.Atoi(words[1])
-			to, in := position(words[2])
-			if err != nil || v < 1 || v > len(catalog) || !in {
-				return nil, gone
-			}
-			name := catalog[v-1]
-			if _, ok := rules.SpellNumber(g, name); !ok {
-				return nil, wordErr("editor.spells.lacking", strings.ReplaceAll(name, "_", " "))
-			}
-			touched = []string{name}
-			// A held cell gives its spell up: it leaves the book as a drop on
-			// the catalog writes it.
-			out, held := cell(words[2])
-			held = held && out != name
-			if held {
-				touched = append(touched, out)
-			}
-			edit = func(d *mod.SpellData) error {
-				if held {
-					takeSpellOut(d, out)
-				}
-				placeSpell(d, g, name, to)
-				return nil
-			}
-			s.spell = name
-		case len(words) == 3 && words[0] == "remove", value == "remove":
-			name := s.spell
-			if len(words) == 3 {
-				var ok bool
-				if name, ok = cell(words[1]); !ok {
-					return nil, gone
-				}
-			} else if id, ok := rules.SpellNumber(g, name); !ok || !slices.Contains(rows, uint16(id)) {
-				return nil, wordErr("editor.spells.err.notinbook")
-			}
-			touched = []string{name}
-			edit = func(d *mod.SpellData) error { takeSpellOut(d, name); return nil }
-		default:
+		}
+		return nil, nil
+	case len(words) == 3 && words[0] == "move":
+		name, ok := cell(words[1])
+		to, in := position(words[2])
+		if !ok || !in {
 			return nil, gone
 		}
-	case strings.HasPrefix(key, spellFieldPrefix):
+		from, _ := position(words[1])
+		other, held := cell(words[2])
+		touched = []string{name}
+		if held {
+			touched = append(touched, other)
+		}
+		edit = func(d *mod.SpellData) {
+			placeSpell(d, g, name, to)
+			if held {
+				placeSpell(d, g, other, from)
+			}
+		}
+		s.spell = name
+	case len(words) == 3 && words[0] == "add":
+		v, err := strconv.Atoi(words[1])
+		to, in := position(words[2])
+		if err != nil || v < 1 || v > len(catalog) || !in {
+			return nil, gone
+		}
+		name := catalog[v-1]
+		if at.spellNumber(name) == 0 {
+			return nil, wordErr("editor.spells.lacking", strings.ReplaceAll(name, "_", " "))
+		}
+		touched = []string{name}
+		// A held cell gives its spell up: it leaves the book as a drop on
+		// the catalog writes it.
+		out, held := cell(words[2])
+		held = held && out != name
+		if held {
+			touched = append(touched, out)
+		}
+		edit = func(d *mod.SpellData) {
+			if held {
+				takeSpellOut(d, out)
+			}
+			placeSpell(d, g, name, to)
+		}
+		s.spell = name
+	case len(words) == 3 && words[0] == "remove", at.value == "remove":
 		name := s.spell
-		if _, ok := rules.SpellNumber(g, name); !ok {
-			return nil, wordErr("editor.spells.none")
+		if len(words) == 3 {
+			var ok bool
+			if name, ok = cell(words[1]); !ok {
+				return nil, gone
+			}
+		} else if id := at.spellNumber(name); id == 0 || !slices.Contains(rows, uint16(id)) {
+			return nil, wordErr("editor.spells.err.notinbook")
 		}
-		field := strings.TrimPrefix(key, spellFieldPrefix)
-		if field == spellEntryField {
-			field = s.spellTable + "." + strconv.Itoa(s.spellStep)
-		}
-		switch {
-		case key == spellOtherGameKey:
-			return s.copyOtherGameSpell(base, name, false)
-		case value != "" && slices.Contains(spellPictureKeys, field):
-			return s.importSpellPicture(base, name, field, value, false)
-		}
-		step = func(k kindFiles) error { return s.spellsPageDraft(k, spellFieldPrefix+name+"."+field, value) }
-	case strings.HasPrefix(key, spellGlobalKey):
-		field := strings.TrimPrefix(key, spellGlobalKey)
-		step = func(k kindFiles) error { return s.spellsPageDraft(k, spellGlobalKey+spellsGlobalRow+"."+field, value) }
+		touched = []string{name}
+		edit = func(d *mod.SpellData) { takeSpellOut(d, name) }
 	default:
 		return nil, gone
 	}
-	var doc *ui.InspectionDocument
-	if step != nil {
-		doc, err = s.editKind(step)
-	} else {
-		doc, err = s.editSpells(base, edit)
-	}
+	doc, err := s.editKind(func(k kindFiles) error {
+		return at.page.edits(k, nil, func(d *mod.Data) error { edit(&d.Spells); return nil })
+	})
 	if err != nil {
 		return nil, err
 	}
-	s.saveNote = ""
-	if len(touched) > 0 {
-		after, err := s.heldRows(s.workspace.Project, nil, mod.SpellsFile)
-		if err == nil {
-			var parts []string
-			for _, name := range touched {
-				parts = append(parts, spellRowText(after.Spells, name, x.word("editor.spells.asgame")))
-			}
-			s.saveNote = fmt.Sprintf(x.word("editor.spells.written"), strings.Join(parts, "; "))
+	if after, err := s.heldRows(s.workspace.Project, nil, mod.SpellsFile); err == nil {
+		var parts []string
+		for _, name := range touched {
+			parts = append(parts, spellRowText(after.Spells, name, x.word("editor.spells.asgame")))
 		}
+		s.saveNote = fmt.Sprintf(x.word("editor.spells.written"), strings.Join(parts, "; "))
 	}
 	return doc, nil
 }
 
-// spellsRows is the spells page written whole: each spell of the game is a
-// row "spell.<name>", with the fields the page shows it chosen, and the
-// globals are the row "global.all".
-var spellsRows = pageRows{kinds: []pageKind{
-	{name: "spell", ids: func(s *mapInspectionEdits, _ mod.Data) []string {
-		g := mapload.SpellGameOf(s.inspector.contextBase().table)
-		var ids []string
-		for _, name := range rules.SpellCatalog() {
-			if _, ok := rules.SpellNumber(g, name); ok {
-				ids = append(ids, name)
-			}
-		}
-		return ids
-	}},
-	{name: strings.TrimSuffix(spellGlobalKey, "."), ids: func(*mapInspectionEdits, mod.Data) []string { return []string{spellsGlobalRow} }},
-}, draft: (*mapInspectionEdits).spellsPageDraft, page: (*mapInspectionEdits).spellsFields, edit: (*mapInspectionEdits).spellsEdit, free: []string{spellsGridKey, spellsGlobalsKey, spellTableKey}, files: heldFiles(mod.SpellsFile)}
-
-// spellsPageDraft is the spells page's edit of key to value in the draft
-// step k: "spell.<name>.<field>" sets the field of spell name as the page
-// does with the spell chosen, a picture imported in the same step, and
-// "global.all.<field>" a global.
-func (s *mapInspectionEdits) spellsPageDraft(k kindFiles, key, value string) error {
-	x := s.inspector
-	base := x.contextBase().table
-	kind, id, field, _ := modRowIDs(key, 1)
-	var edit func(d *mod.SpellData) error
-	switch {
-	case kind+"." == spellFieldPrefix:
-		if _, ok := rules.SpellNumber(mapload.SpellGameOf(base), id); !ok {
-			return wordErr("editor.spells.none")
-		}
-		var im pageImport
-		var err error
-		switch {
-		case spellFieldPrefix+field == spellOtherGameKey:
-			im, err = s.otherGameImport(base, id)
-		case value != "" && slices.Contains(spellPictureKeys, field):
-			im, err = s.spellPictureImport(base, id, field, value)
-		default:
-			edit = func(d *mod.SpellData) error {
-				if f, step, ok := spellTableField(field); ok {
-					return setSpellTable(base, d, id, f, step, value)
-				}
-				r := spellRow(d, id)
-				if err := setSpellRowField(r, field, value); err != nil {
-					return err
-				}
-				completeDamagePair(base, id, r)
-				return nil
-			}
-		}
-		if err != nil {
-			return err
-		}
-		if edit == nil {
-			return k.importFiles(im)
-		}
-	case kind+"." == spellGlobalKey && id == spellsGlobalRow:
-		edit = func(d *mod.SpellData) error { return setSpellGlobal(&d.Global, field, value) }
-	default:
-		return wordErr("editor.spells.err.gone", key)
+// spellsHold ends a step on the spells file: a row left setting nothing leaves
+// the file, and the rows must pass the game's checks for a mod's spell rows and
+// its book.
+func spellsHold(k kindFiles, d *mod.Data) error {
+	base := k.s.inspector.contextBase().table
+	d.Spells.Rows = slices.DeleteFunc(d.Spells.Rows, func(r mod.SpellRow) bool { return r.Bare() })
+	if _, err := spellsBook(base, d.Spells); err != nil {
+		return err
 	}
-	return spellsDraft(base, edit)(k)
+	if spells, err := data.LoadSpells(base.Spells); err == nil && len(spells) > 0 {
+		for _, r := range d.Spells.Rows {
+			if _, msg := mapload.ModSpellRefusal(base, r); msg != "" {
+				return wordErr("editor.err.library", msg)
+			}
+		}
+	}
+	k.s.saveNote = ""
+	return nil
 }
 
-// editSpells is one draft step of the spells file: edit changes its rows,
-// a row left setting nothing leaves the file, and the rows must pass the
-// game's checks for a mod's spell rows and its book.
-func (s *mapInspectionEdits) editSpells(base *mapload.Table, edit func(*mod.SpellData) error) (*ui.InspectionDocument, error) {
-	return s.editKind(spellsDraft(base, edit))
-}
-
-// spellsDraft is the change of the spells file editSpells makes, for a
-// draft step of its own or an import's.
-func spellsDraft(base *mapload.Table, edit func(*mod.SpellData) error) func(k kindFiles) error {
-	return func(k kindFiles) error {
-		return k.editRows(nil, []string{mod.SpellsFile}, func(d *mod.Data) error {
-			if err := edit(&d.Spells); err != nil {
-				return err
-			}
-			d.Spells.Rows = slices.DeleteFunc(d.Spells.Rows, func(r mod.SpellRow) bool { return r.Bare() })
-			if _, err := spellsBook(base, d.Spells); err != nil {
-				return err
-			}
-			if spells, err := data.LoadSpells(base.Spells); err == nil && len(spells) > 0 {
-				for _, r := range d.Spells.Rows {
-					if _, msg := mapload.ModSpellRefusal(base, r); msg != "" {
-						return wordErr("editor.err.library", msg)
-					}
-				}
-			}
-			return nil
-		})
-	}
-}
-
-// setSpellRowField sets field of row r to the typed value; empty leaves
-// the field to the game.
-func setSpellRowField(r *mod.SpellRow, field, value string) error {
-	num := func(dst *mod.SpellInt) error {
-		if value == "" {
-			*dst = mod.SpellInt{}
-			return nil
-		}
-		v, err := strconv.ParseInt(value, 10, 32)
-		if err != nil {
-			return wordErr("editor.err.spell.number", field, value)
-		}
-		*dst = mod.SpellInt{Set: true, Val: int32(v), Line: dst.Line}
+// setSpellInt sets the number dst of field to the typed value; empty leaves it
+// to the game.
+func setSpellInt(dst *mod.SpellInt, field, value string) error {
+	if value == "" {
+		*dst = mod.SpellInt{}
 		return nil
 	}
-	switch field {
-	case "mana":
-		return num(&r.Mana)
-	case "range":
-		return num(&r.Range)
-	case "radius":
-		return num(&r.Radius)
-	case "duration":
-		return num(&r.Duration)
-	case "area_duration":
-		return num(&r.AreaLife)
-	case "book_position":
-		if err := num(&r.BookPosition); err != nil || value == "" {
-			return err
-		}
-		r.Off = mod.SpellBool{}
-		return nil
-	case "damage_min", "damage_max":
-		if value == "" {
-			r.DamageMin, r.DamageMax = mod.SpellInt{}, mod.SpellInt{}
-			return nil
-		}
-		if field == "damage_min" {
-			return num(&r.DamageMin)
-		}
-		return num(&r.DamageMax)
-	case "damage":
-		if value == "" {
-			r.DamageMin, r.DamageMax = mod.SpellInt{}, mod.SpellInt{}
-			return nil
-		}
-		lo, hi, ok := strings.Cut(value, "-")
-		a, errA := strconv.ParseInt(strings.TrimSpace(lo), 10, 32)
-		b, errB := strconv.ParseInt(strings.TrimSpace(hi), 10, 32)
-		if !ok || errA != nil || errB != nil {
-			return wordErr("editor.err.spell.minmax", value)
-		}
-		r.DamageMin = mod.SpellInt{Set: true, Val: int32(a), Line: r.DamageMin.Line}
-		r.DamageMax = mod.SpellInt{Set: true, Val: int32(b), Line: r.DamageMax.Line}
-		return nil
-	case "cast_row", "burst_row":
-		s, err := spellSheetOf(field, value)
-		if err != nil {
-			return err
-		}
-		if field == "cast_row" {
-			r.CastRow = s
-		} else {
-			r.BurstRow = s
-		}
-		return nil
-	case "imported":
-		r.Imported = mod.SpellBool{Set: true, Val: true, Line: r.Imported.Line}
-		return nil
-	case "icon", "cast", "burst":
-		if value != "" {
-			// A picture enters the mod through its picker, which copies it.
-			return spellPictureRefusal(field, value)
-		}
-		setSpellPicture(r, field, mod.SpellPicture{})
-		return nil
-	case mod.OffField:
-		switch value {
-		case "1":
-			r.Off = mod.SpellBool{}
-		case "2":
-			r.Off, r.BookPosition = mod.SpellBool{Set: true, Val: true, Line: r.Off.Line}, mod.SpellInt{}
-		default:
-			return wordErr("editor.err.spell.choice", field, value)
-		}
-		return nil
+	v, err := strconv.ParseInt(value, 10, 32)
+	if err != nil {
+		return wordErr("editor.err.spell.number", field, value)
 	}
-	return wordErr("editor.err.spell.nofield", field)
-}
-
-// setSpellGlobal sets global field of g to the typed value: a ratio as
-// n or n/d, the book's cells as a whole number; empty leaves it to the
-// game.
-func setSpellGlobal(g *mod.SpellGlobal, field, value string) error {
-	if field == "book_size" {
-		if value == "" {
-			g.BookSize = mod.SpellInt{}
-			return nil
-		}
-		v, err := strconv.ParseInt(value, 10, 32)
-		if err != nil {
-			return wordErr("editor.err.spell.number", "book_size", value)
-		}
-		g.BookSize = mod.SpellInt{Set: true, Val: int32(v), Line: g.BookSize.Line}
-		return nil
-	}
-	for _, r := range spellRatios(g) {
-		if r.key != field {
-			continue
-		}
-		if value == "" {
-			*r.v = mod.SpellRatio{}
-			return nil
-		}
-		n, d, cut := strings.Cut(value, "/")
-		num, err := strconv.ParseInt(strings.TrimSpace(n), 10, 64)
-		den := int64(1)
-		if err == nil && cut {
-			den, err = strconv.ParseInt(strings.TrimSpace(d), 10, 64)
-		}
-		if err != nil || den <= 0 || num <= 0 || num > mod.SpellMaxRatio || den > mod.SpellMaxRatio {
-			return wordErr("editor.err.spell.ratio", field, value)
-		}
-		*r.v = mod.SpellRatio{Set: true, Num: num, Den: den, Line: r.v.Line}
-		return nil
-	}
-	return wordErr("editor.err.spell.noglobal", field)
+	*dst = mod.SpellInt{Set: true, Val: int32(v), Line: dst.Line}
+	return nil
 }
 
 // spellDamageSums are the school skill plus Mind sums the damage line shows.
 var spellDamageSums = []int32{30, 60, 100, 130}
 
-// spellDamageFields lay a spell's damage out as its formula: the two base
-// columns the mod may set, the constants of the formula read-only, the
-// tables the row replaces them with, and the damage at a few sums of school
-// skill and Mind.
-func (s *mapInspectionEdits) spellDamageFields(base *mapload.Table, d mod.SpellData, row mod.SpellRow, game data.Spell, prefix string) []ui.InspectionField {
-	x := s.inspector
-	var out []ui.InspectionField
-	for _, c := range []struct {
-		key  string
-		v    mod.SpellInt
-		game int32
-	}{{"damage_min", row.DamageMin, game.DamageMin}, {"damage_max", row.DamageMax, game.DamageMax}} {
-		f := workspaceText(prefix+c.key, x.word("editor.spells."+c.key), "")
-		if c.v.Set {
-			f.TextValue = strconv.Itoa(int(c.v.Val))
-		}
-		f.Inherit, f.Inherited = true, strconv.Itoa(int(c.game))
-		f.Meaning = x.word("editor.spells." + c.key + ".help")
-		out = append(out, f)
-	}
-	pairs, ok := mapload.ModSpellDamage(base, d, row.Target, spellDamageSums)
+// showSpellDamage lays a spell's damage out as its formula beside the two base
+// columns: the constants of the formula read-only, the tables the row replaces
+// them with, and the damage at a few sums of school skill and Mind.
+func showSpellDamage(at *spellAt) shown {
+	x, g := at.x, at.d.Spells.Global
+	pairs, ok := mapload.ModSpellDamage(x.contextBase().table, at.d.Spells, at.r.Target, spellDamageSums)
 	if !ok {
-		return out
+		return nil
 	}
+	var out shown
 	for _, c := range []string{"offset", "step", "cap"} {
-		label := x.word("editor.spells.damage_" + c)
-		line := x.dataLine(prefix+"damage_"+c, "", label+": "+x.word("editor.spells.damage_"+c+".value"))
-		line.Meaning = x.word("editor.spells.damage_" + c + ".help")
+		word := "editor.spells.damage_" + c
+		line := x.dataLine(at.key+c, "", x.word(word)+": "+x.word(word+".value"))
+		line.Meaning = x.word(word + ".help")
 		out = append(out, line)
 	}
-	if row.DamageFactor.Set || row.Power.Set || d.Global.DamageFactor.Set || d.Global.Power.Set {
-		out = append(out, x.pageLine(ui.NoteInfo, prefix+"damage_tables", "", x.word("editor.spells.damage_tables")))
+	if at.r.DamageFactor.Set || at.r.Power.Set || g.DamageFactor.Set || g.Power.Set {
+		out = append(out, x.pageLine(ui.NoteInfo, at.key+"tables", "", x.word("editor.spells.damage_tables")))
 	}
 	line := ""
 	for i, p := range pairs {
@@ -947,7 +866,7 @@ func (s *mapInspectionEdits) spellDamageFields(base *mapload.Table, d mod.SpellD
 		}
 		line += fmt.Sprintf("%d: %d-%d", spellDamageSums[i], p[0], p[1])
 	}
-	return append(out, x.dataLine(prefix+"damage_result", line, fmt.Sprintf(x.word("editor.spells.damage_result"), line)))
+	return append(out, x.dataLine(at.key+"result", line, fmt.Sprintf(x.word("editor.spells.damage_result"), line)))
 }
 
 // completeDamagePair gives a row holding one damage column the game's value

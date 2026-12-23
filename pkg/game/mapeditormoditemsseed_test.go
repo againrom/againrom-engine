@@ -31,7 +31,8 @@ func seedItem(t *testing.T, s *mapInspectionEdits, key, value string) {
 		}
 	}
 	_, err := s.editKind(func(k kindFiles) error {
-		return s.writeItemsDraft(k.w, func(d *mod.ItemData, sets map[string]mod.Strings) error {
+		return itemsRows.edits(k, nil, func(held *mod.Data) error {
+			d, sets := &held.Items, held.Strings
 			switch key {
 			case "new.armour", "new.weapon":
 				keep := armourBase

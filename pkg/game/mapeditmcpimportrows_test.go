@@ -105,7 +105,9 @@ func spellsImport(t *testing.T, edit func(r *mod.SpellRow)) (h modHarness, from,
 	}
 	src.must("write_spells", map[string]any{"rows": []any{row("spell."+name, "mana", "20",
 		"cast", hostFile(t, "bolt-cast.16a", regCurSheet16A()), "burst", hostFile(t, "bolt-burst.16a", regCurSheet16A()))}})
-	if _, err := src.edits().editSpells(src.x.contextBase().table, func(d *mod.SpellData) error { edit(spellRow(d, name)); return nil }); err != nil {
+	if _, err := src.edits().editKind(func(k kindFiles) error {
+		return spellsRows.edits(k, nil, func(d *mod.Data) error { edit(spellRow(&d.Spells, name)); return nil })
+	}); err != nil {
 		t.Fatal(err)
 	}
 	src.set(t, "package", "save", "")
@@ -171,7 +173,8 @@ func TestImportModRowsCarriesABodysFrameTimes(t *testing.T) {
 	var want []int
 	s := src.edits()
 	if _, err := s.editKind(func(k kindFiles) error {
-		return s.editBodies(k.w, func(b *mod.BodyData) error {
+		return bodiesRows.edits(k, nil, func(d *mod.Data) error {
+			b := &d.Bodies
 			for i := range b.Bodies[0].Move.Ticks {
 				b.Bodies[0].Move.Ticks[i] = i + 2
 			}

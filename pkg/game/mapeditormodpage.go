@@ -24,15 +24,6 @@ func (s *mapInspectionEdits) modPageGate() error {
 	return nil
 }
 
-// pageView is what a mod page's fields are built from: the project, the
-// records of the page's held files in it, and whether every row is shown
-// where the page shows one chosen row.
-type pageView struct {
-	mod.Data
-	project *editorModDocument
-	every   bool
-}
-
 // read is the records of the held files rels name in the project d, a text
 // they cite looked up as p does.
 func (p *pageRows) read(s *mapInspectionEdits, d *editorModDocument, rels ...string) (mod.Data, error) {
@@ -43,22 +34,29 @@ func (p *pageRows) read(s *mapInspectionEdits, d *editorModDocument, rels ...str
 	return s.heldRows(d, text, rels...)
 }
 
-// modPageFields is the page p of the mod window, every as pageView has it:
-// none while the page is closed, else its fields, and after them the one
-// line of what could not be read.
+// modPageFields is the page p of the mod window, with every row shown where
+// it shows one chosen row for every: none while the page is closed, else its
+// fields, and after them the one line of what could not be read.
 func (s *mapInspectionEdits) modPageFields(p *pageRows, every bool) []ui.InspectionField {
 	if !s.modPageHolds() {
 		return nil
 	}
-	view, err := pageView{every: every}, error(nil)
-	if view.project, err = s.projectOrOpen(); err == nil {
-		if rels := p.files(view.project); len(rels) > 0 {
-			view.Data, err = p.read(s, view.project, rels...)
+	var held mod.Data
+	project, err := s.projectOrOpen()
+	if err == nil {
+		if rels := p.written(p.writes, project); len(rels) > 0 {
+			held, err = p.read(s, project, rels...)
 		}
 	}
 	var out []ui.InspectionField
 	if err == nil {
-		out, err = p.page(s, view)
+		page := fieldAt{s: s, x: s.inspector, page: p, project: project, d: &held, every: every, kept: map[string]any{}}
+		for _, r := range p.records {
+			out = append(out, r.show(page)...)
+		}
+		if p.arrange != nil {
+			out = p.arrange(&page, out)
+		}
 	}
 	if err != nil {
 		out = append(out, s.inspector.pageLine(ui.NoteWarning, "error", "", err.Error()))
@@ -67,63 +65,60 @@ func (s *mapInspectionEdits) modPageFields(p *pageRows, every bool) []ui.Inspect
 }
 
 // modPageEdit is one edit of the page p of the mod window. The workspace is
-// prepared; unless key is one of p's free keys, which write nothing, the
-// gate holds and an asset key imports its file; then the page's edit gets
-// the value, trimmed unless p keeps spaces, or its draft step does.
+// prepared; unless key is a field that is pressed, the gate holds and an
+// asset key imports its file; then the page's draft step gets the value.
 func (s *mapInspectionEdits) modPageEdit(p *pageRows, key, value string) (*ui.InspectionDocument, error) {
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
 	}
-	if !slices.ContainsFunc(p.free, func(k string) bool { return k == key || strings.HasSuffix(k, ".") && strings.HasPrefix(key, k) }) {
-		if err := s.modPageGate(); err != nil {
-			return nil, err
-		}
-		if isModAssetKey(key) {
-			d, _, err := s.setModAsset(key, value)
-			return d, err
-		}
+	full := key
+	if p.full != nil {
+		full = p.full(s, key)
 	}
-	if !p.spaces {
-		value = strings.TrimSpace(value)
+	st, _ := p.step(full, value)
+	if st.press != nil {
+		return st.press(s)
 	}
-	if p.edit != nil {
-		return p.edit(s, key, value)
+	if err := s.modPageGate(); err != nil {
+		return nil, err
 	}
-	return s.editKind(func(k kindFiles) error { return p.draft(s, k, key, value) })
-}
-
-// modRowKey splits a row key "<kind>.<index>.<field>" as the page read of
-// the MCP server does (ui.ModRowKey).
-func modRowKey(key string) (kind string, i int, field string, ok bool) {
-	return ui.ModRowKey(key)
-}
-
-// modRowIDs splits a row key whose id is a name or several dotted numbers,
-// "<kind>.<id>.<field>", as modRowKey does (ui.ModRowIDs).
-func modRowIDs(key string, parts int) (kind, id, field string, ok bool) {
-	return ui.ModRowIDs(key, parts)
+	if isModAssetKey(key) {
+		d, _, err := s.setModAsset(key, value)
+		return d, err
+	}
+	if p.noted && st.file != nil {
+		return s.importPage(func() (pageImport, error) {
+			project, err := s.projectOrOpen()
+			if err != nil {
+				return pageImport{}, err
+			}
+			return st.file(s, project)
+		}, false)
+	}
+	return s.editKind(func(k kindFiles) error { return p.set(k, full, value) })
 }
 
 // pageRows is the host's part of a page of rows of the mod window, whose
 // scope, row help and add fields are its row of ui's page table
-// (ui.ModRowPageOf): its kinds of row in the page's order, its fields, the
-// page's own edit of one key in a draft step, the edit of a field pressed
-// on the page (nil: the draft step alone) with the keys that write nothing
-// (one ending in a dot stands for every key it heads),
-// its held files and text lookup, whether a value goes untrimmed, and its
-// save gate (modRowsGate): the save word, which names the file and then the
-// reason, and the check of its records (nil: none).
+// (ui.ModRowPageOf): its records, which state their field rows, in the page's
+// order, arranged by arrange (nil: as they are), and the kinds of row they
+// hold; the files its steps write (nil: files) and what each ends with (after,
+// nil: nothing); whether a pressed import says where its file went (noted);
+// the key in the whole read of a key the page shows (full, nil: the same); its
+// held files and text lookup; and its save gate (modRowsGate): the save word,
+// which names the file and then the reason, and the check of its records.
 type pageRows struct {
-	kinds  []pageKind
-	draft  func(s *mapInspectionEdits, k kindFiles, key, value string) error
-	page   func(s *mapInspectionEdits, held pageView) ([]ui.InspectionField, error)
-	edit   func(s *mapInspectionEdits, key, value string) (*ui.InspectionDocument, error)
-	free   []string
-	files  func(d *editorModDocument) []string
-	text   func(s *mapInspectionEdits) rowText
-	spaces bool
-	save   string
-	check  func(s *mapInspectionEdits, held mod.Data) error
+	records []pageRecords
+	kinds   []pageKind
+	arrange func(page *fieldAt, out shown) shown
+	writes  []string
+	after   func(k kindFiles, d *mod.Data) error
+	noted   bool
+	full    func(s *mapInspectionEdits, key string) string
+	files   func(d *editorModDocument) []string
+	text    func(s *mapInspectionEdits) rowText
+	save    string
+	check   func(s *mapInspectionEdits, held mod.Data) error
 }
 
 // pageKind is one kind of row of a page: its name, the ids of the rows the
@@ -155,6 +150,17 @@ func placedKind(name string, count func(d mod.Data) int) pageKind {
 	}}
 }
 
+// allKinds are the kinds of row of the page: its records', then the rest.
+func (p *pageRows) allKinds() []pageKind {
+	var out []pageKind
+	for _, r := range p.records {
+		if k := r.rowKind(); k.name != "" {
+			out = append(out, k)
+		}
+	}
+	return append(out, p.kinds...)
+}
+
 // heldFiles is a page's held files, whatever the project holds.
 func heldFiles(rels ...string) func(*editorModDocument) []string {
 	return func(*editorModDocument) []string { return rels }
@@ -167,14 +173,15 @@ func (p *pageRows) rowKeys(s *mapInspectionEdits, w *editorWorkspaceState) ([]st
 	if err != nil {
 		return nil, err
 	}
-	ids := make([][]string, len(p.kinds))
-	for i, k := range p.kinds {
+	kinds := p.allKinds()
+	ids := make([][]string, len(kinds))
+	for i, k := range kinds {
 		ids[i] = k.ids(s, d)
 	}
 	var keys []string
 	var walk func(in, row, parent string)
 	walk = func(in, row, parent string) {
-		for i, k := range p.kinds {
+		for i, k := range kinds {
 			if k.in != in {
 				continue
 			}
@@ -198,7 +205,7 @@ func (p *pageRows) rowKeys(s *mapInspectionEdits, w *editorWorkspaceState) ([]st
 // shape is the shape of the keys of p's rows (ui.ModRowOf).
 func (p *pageRows) shape() []ui.ModRowKind {
 	var out []ui.ModRowKind
-	for _, k := range p.kinds {
+	for _, k := range p.allKinds() {
 		out = append(out, ui.ModRowKind{Name: k.name, In: k.in, Of: k.of, Parts: k.parts, Fields: k.fields})
 	}
 	return out
@@ -207,11 +214,12 @@ func (p *pageRows) shape() []ui.ModRowKind {
 // row is row key split by p's kinds, and its kind.
 func (p *pageRows) row(key string) (ui.ModRowAt, pageKind) {
 	at, _ := ui.ModRowOf(key, p.shape())
-	i := slices.IndexFunc(p.kinds, func(k pageKind) bool { return k.name == at.Kind })
+	kinds := p.allKinds()
+	i := slices.IndexFunc(kinds, func(k pageKind) bool { return k.name == at.Kind })
 	if i < 0 || at.Field != "" {
 		return ui.ModRowAt{}, pageKind{}
 	}
-	return at, p.kinds[i]
+	return at, kinds[i]
 }
 
 // adds reports whether add is an add field of page: a field of the page,
@@ -357,12 +365,6 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, re
 	d, err := s.editKindReplacing(func(k kindFiles) error {
 		t := s.editsOver(k.w)
 		k.s = t
-		value := func(v string) string {
-			if p.spaces {
-				return v
-			}
-			return strings.TrimSpace(v)
-		}
 		shown, err := p.rowKeys(t, k.w)
 		if err != nil {
 			return err
@@ -387,7 +389,7 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, re
 			if err != nil {
 				return err
 			}
-			if err := p.draft(t, k, row.Add, value(v)); err != nil {
+			if err := p.set(k, row.Add, v); err != nil {
 				return err
 			}
 			after, err := p.rowKeys(t, k.w)
@@ -418,7 +420,7 @@ func (s *mapInspectionEdits) WriteModPage(scope string, rows []ui.ModPageRow, re
 				if err != nil {
 					return err
 				}
-				if err := p.draft(t, k, key+"."+f.Key, value(v)); err != nil {
+				if err := p.set(k, key+"."+f.Key, v); err != nil {
 					return err
 				}
 				after, err := p.rowKeys(t, k.w)

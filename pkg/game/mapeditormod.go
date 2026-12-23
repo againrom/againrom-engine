@@ -207,8 +207,8 @@ func (d *editorModDocument) selected(p editorPackageSpec, word func(string) stri
 // fileMissionFixed refuses a change of the selected mission's route or place
 // in the list when its map file declares it: the file's name is the route.
 func (s *mapInspectionEdits) fileMissionFixed(w *editorWorkspaceState) error {
-	if d := w.Project; d != nil && d.Selected >= 0 && d.Selected < len(d.Missions) && d.Missions[d.Selected].ByFileName() {
-		return wordErr("editor.mod.err.filemission", d.Missions[d.Selected].Map)
+	if m := w.Project.chosen(); m != nil && m.ByFileName() {
+		return wordErr("editor.mod.err.filemission", m.Map)
 	}
 	return nil
 }

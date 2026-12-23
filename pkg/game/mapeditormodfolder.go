@@ -68,7 +68,7 @@ func (s *mapInspectionEdits) ModFolder(folder string) (_ ui.ModFolderData, said 
 		out.Texts[lang] = set
 	}
 	for _, r := range workspaceScopes {
-		if r.rows == nil || r.rows.draft == nil {
+		if r.rows == nil {
 			continue
 		}
 		fields, kinds := t.ModPageFields(r.scope)

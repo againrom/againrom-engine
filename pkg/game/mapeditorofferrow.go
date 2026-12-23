@@ -3,13 +3,12 @@ package game
 import (
 	"fmt"
 	"strconv"
-	"strings"
 
 	"againrom/pkg/town"
 )
 
 // offerTableRow is what differs between the offer tables the one offer
-// editor (editHandout, editOffer and their helpers) serves: its fields, their
+// editor (townOffer and putOffer) serves: its fields, their
 // order and its page keys. A new offer table is a row of offerTableRows, not
 // a branch of the editor. A table without a row (a building's) is the zero
 // row: a chapter, a mission and no further field. Every row names every
@@ -104,13 +103,3 @@ var offerQuestTable = func() town.OfferTable {
 	}
 	return ""
 }()
-
-// offerRowNamed reports whether page key names a row of an offer table.
-func offerRowNamed(key string) bool {
-	for _, r := range offerTableRows {
-		if strings.HasPrefix(key, r.Prefix+".") {
-			return true
-		}
-	}
-	return false
-}

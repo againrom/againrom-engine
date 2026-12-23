@@ -14,9 +14,16 @@ opens-after = 0
 cite = ["held by hand"]
 `
 
+// townsStep is the Towns page's own edit of key in the draft w, without the
+// check of the campaign the page's step ends with.
+func townsStep(s *mapInspectionEdits, w *editorWorkspaceState, key, value string) error {
+	st, _ := townsRows.step(key, value)
+	return st.set(kindFiles{s: s, w: w}, &mod.Data{})
+}
+
 // townsKeysEdit is one edit of town 1 by the page's one town step.
 func townsKeysEdit(s *mapInspectionEdits, field, value string) error {
-	_, err := s.changeWorkspace(func(w *editorWorkspaceState) error { return s.editTown(w, s.townsBook(), 1, field, value) })
+	_, err := s.changeWorkspace(func(w *editorWorkspaceState) error { return townsStep(s, w, "town.1."+field, value) })
 	return err
 }
 

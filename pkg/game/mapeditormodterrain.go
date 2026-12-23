@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"image/draw"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -56,30 +57,190 @@ func (x *MapInspector) terrainKindWord(class uint8) string {
 // its fields are "ground.<group>.<field>", the page's "<group>.<field>".
 const groundKind = "ground"
 
-// terrainFields is the terrain page: the button that adds a ground, the
-// pressed mod ground's name, kind and delete button, then one grid of every
-// ground, the game's then the mod's, each with its variations as its hover
-// pictures. Read whole it shows each mod ground's controls, keyed
-// "ground.<group>.<field>".
-func (s *mapInspectionEdits) terrainFields(read pageView) ([]ui.InspectionField, error) {
-	x := s.inspector
-	line := x.pageLine
-	rows := read.Terrain
-	var out []ui.InspectionField
-	if _, ok := freeTerrainGroup(rows); ok {
-		out = append(out, ui.InspectionField{Key: terrainAddKey, Label: x.word("editor.terrain.add"), Meaning: x.word("editor.terrain.add.help"), Action: true, Column: 1, Pick: []string{"png", "bmp"}})
-	} else {
-		out = append(out, line(ui.NoteInfo, "full", "", x.word("editor.terrain.full")))
+type terrainRowAt = recordAt[mod.TerrainGroup]
+
+// terrainRows is the terrain page: the button that adds a ground, the pressed
+// mod ground's controls, then one grid of every ground, the game's then the
+// mod's. Read and written whole it has each mod ground's controls.
+var terrainRows = pageRows{files: heldFiles(mod.TerrainFile),
+	full: func(_ *mapInspectionEdits, key string) string {
+		if key == terrainAddKey || key == terrainGridKey {
+			return key
+		}
+		return groundKind + "." + key
+	},
+	records: []pageRecords{
+		pageOwn("editor.terrain.", fieldRow[mod.Data]{key: terrainAddKey, word: "add", file: addGround, show: func(at *pageAt) shown {
+			if _, ok := freeTerrainGroup(at.d.Terrain); !ok {
+				return shown{at.x.pageLine(ui.NoteInfo, "full", "", at.x.word("editor.terrain.full"))}
+			}
+			return at.picks("png", "bmp")
+		}}),
+		&recordKind[mod.TerrainGroup]{words: "editor.terrain.", pageKind: pageKind{name: groundKind, ids: func(_ *mapInspectionEdits, d mod.Data) []string {
+			return rowKeys(d.Terrain.Groups, func(g mod.TerrainGroup) string { return strconv.Itoa(g.Group) })
+		}},
+			list: func(at *fieldAt) *[]mod.TerrainGroup { return &at.d.Terrain.Groups },
+			place: func(at *fieldAt) int {
+				return slices.IndexFunc(at.d.Terrain.Groups, func(g mod.TerrainGroup) bool { return strconv.Itoa(g.Group) == at.id })
+			},
+			one: func(at *fieldAt) (string, string) {
+				id := strconv.Itoa(at.chosenGround())
+				return id, id + "."
+			},
+			gone: func(key string) error {
+				return wordErr("editor.terrain.err.gone", strings.TrimPrefix(key, groundKind+"."))
+			},
+			head: func(at *terrainRowAt) string { return at.r.Name },
+			rows: []fieldRow[mod.TerrainGroup]{
+				{key: "state", word: "incomplete", show: func(at *terrainRowAt) shown {
+					return at.only(at.x.heldGroundWords(*at.r) == nil, func() shown { return at.line(ui.NoteWarning, at.label()) })
+				}},
+				{key: "name", show: func(at *terrainRowAt) shown { return at.typed(at.r.Name) }, set: func(at *terrainRowAt) error {
+					if at.value == "" || len(at.value) > 32 {
+						return wordErr("editor.terrain.err.name")
+					}
+					at.r.Name = at.value
+					return nil
+				}},
+				{key: "kind", show: func(at *terrainRowAt) shown {
+					return at.choice(int64(at.r.Class), at.x.groundChoices(false)...)
+				}, set: groundNumber(1, len(mod.TerrainKinds), func(at *terrainRowAt, n int) error {
+					if at.r.Secondary != 0 {
+						if err := at.x.stripsFit(at.r.Group, n == mod.TerrainWater, "editor.terrain.err.layout", at.r.Name); err != nil {
+							return err
+						}
+					}
+					at.r.Class = uint8(n)
+					return nil
+				})},
+				{key: "secondary", show: func(at *terrainRowAt) shown {
+					return at.choice(int64(at.r.Secondary), at.x.groundChoices(true)...)
+				}, set: groundNumber(0, len(mod.TerrainKinds), func(at *terrainRowAt, n int) error {
+					if n != 0 {
+						if err := at.x.stripsFit(at.r.Group, at.r.Class == mod.TerrainWater, "editor.terrain.err.layout", at.r.Name); err != nil {
+							return err
+						}
+					}
+					at.r.Secondary = uint8(n)
+					return nil
+				})},
+				// A joint's water is the game's or a water row that names its
+				// shore; its strips are a water row with no shore and no joint.
+				{key: "water", word: "joint", show: func(at *terrainRowAt) shown {
+					return at.joint(at.r.Class, int64(at.r.Water), func(o mod.TerrainGroup) bool { return o.Secondary != 0 }, at.x.textChoice(mod.TerrainWater, at.x.terrainKindWord(mod.TerrainWater)))
+				}, set: groundNumber(0, math.MaxInt, func(at *terrainRowAt, n int) error {
+					if at.r.Water = n; n == 0 {
+						at.r.WaterStrips = 0
+					}
+					return nil
+				})},
+				{key: "water_strips", word: "editor.terrain.joint.strips", show: func(at *terrainRowAt) shown {
+					return at.joint(at.r.Class, int64(at.r.WaterStrips), func(o mod.TerrainGroup) bool { return o.Secondary == 0 && o.Water == 0 })
+				}, set: groundNumber(0, math.MaxInt, func(at *terrainRowAt, n int) error {
+					if n == 0 {
+						at.r.Water, at.r.WaterStrips = 0, 0
+						return nil
+					}
+					if o, ok := at.d.Terrain.Group(n); ok {
+						if err := at.x.stripsFit(n, true, "editor.terrain.err.jointlayout", o.Name); err != nil {
+							return err
+						}
+					}
+					if at.r.WaterStrips = n; at.r.Water == 0 {
+						at.r.Water = mod.TerrainWater
+					}
+					return nil
+				})},
+				{key: "remove", show: (*terrainRowAt).action, set: func(at *terrainRowAt) error {
+					g := at.r.Group
+					if painted := at.s.groupPainters(g); len(painted) > 0 {
+						return wordErr("editor.terrain.err.painted", at.r.Name, strings.Join(painted, ", "))
+					}
+					err := removeRecord(at)
+					for b := range 4 {
+						if err == nil {
+							err = at.k.drop(modStripFile(g, b))
+						}
+					}
+					return err
+				}},
+			}},
+		pageOwn("editor.terrain.", fieldRow[mod.Data]{key: terrainGridKey, show: showGrounds, press: func(at *fieldAt) (*ui.InspectionDocument, error) {
+			g, err := strconv.Atoi(at.value)
+			if err == nil {
+				at.s.ground = g
+			}
+			return nil, err
+		}}),
+	}}
+
+// chosenGround is the ground whose controls the page shows: the pressed one,
+// the first of the mod's when it holds that one no more.
+func (at *fieldAt) chosenGround() int {
+	groups := at.d.Terrain.Groups
+	if _, held := at.d.Terrain.Group(at.s.ground); !held && len(groups) > 0 && at.s.ground >= 0 {
+		return groups[0].Group
 	}
-	var kinds []ui.InspectionChoice
-	underlays := []ui.InspectionChoice{x.textChoice(0, x.word("editor.terrain.secondary.none"))}
+	return at.s.ground
+}
+
+// heldGroundWords are the tile words of ground g over the strips the mod
+// holds; nil while a strip is missing.
+func (x *MapInspector) heldGroundWords(g mod.TerrainGroup) []uint16 {
+	held := x.mod.strips[g.Group]
+	if slices.Contains(held[:], 0) {
+		return nil
+	}
+	g.Frames = held
+	return groupWords(g)
+}
+
+// groundChoices are the kinds of land; with none, what may lie under a
+// ground: no water, and nothing first.
+func (x *MapInspector) groundChoices(none bool) []ui.InspectionChoice {
+	var out []ui.InspectionChoice
+	if none {
+		out = append(out, x.textChoice(0, x.word("editor.terrain.secondary.none")))
+	}
 	for i := range mod.TerrainKinds {
-		kinds = append(kinds, x.textChoice(int64(i+1), x.terrainKindWord(uint8(i+1))))
-		if i+1 != mod.TerrainWater {
-			underlays = append(underlays, x.textChoice(int64(i+1), x.terrainKindWord(uint8(i+1))))
+		if !none || i+1 != mod.TerrainWater {
+			out = append(out, x.textChoice(int64(i+1), x.terrainKindWord(uint8(i+1))))
 		}
 	}
-	grid := ui.InspectionField{Key: terrainGridKey, Label: x.word("editor.terrain.grounds"), Grid: true, Value: int64(s.ground),
+	return out
+}
+
+// groundNumber takes a number of lo to hi for set.
+func groundNumber(lo, hi int, set func(at *terrainRowAt, n int) error) func(at *terrainRowAt) error {
+	return func(at *terrainRowAt) error {
+		n, err := at.whole(lo, hi, at.gone)
+		if err == nil {
+			err = set(at, n)
+		}
+		return err
+	}
+}
+
+// joint is a water ground's choice of v among none, more and the other water
+// grounds that fit; nothing for land.
+func (at *fieldAt) joint(class uint8, v int64, fits func(o mod.TerrainGroup) bool, more ...ui.InspectionChoice) shown {
+	if class != mod.TerrainWater {
+		return nil
+	}
+	choices := append([]ui.InspectionChoice{at.x.textChoice(0, at.x.word("editor.terrain.secondary.none"))}, more...)
+	for _, o := range at.d.Terrain.Groups {
+		if strconv.Itoa(o.Group) != at.id && o.Class == mod.TerrainWater && fits(o) {
+			choices = append(choices, at.x.textChoice(int64(o.Group), o.Name))
+		}
+	}
+	return at.choice(v, choices...)
+}
+
+// showGrounds is the grid of every ground, each with its variations as its
+// hover pictures.
+func showGrounds(at *pageAt) shown {
+	x := at.x
+	grid := ui.InspectionField{Key: at.key, Label: at.label(), Grid: true, Value: int64(at.chosenGround()),
 		Icons: map[int64]*image.RGBA{}, Variations: map[int64][]*image.RGBA{}, Captions: map[int64]string{}}
 	gameCells, modCells := ui.InspectionChoiceGroup{Head: x.word("editor.terrain.captiongame")}, ui.InspectionChoiceGroup{Head: x.word("editor.terrain.captionmod")}
 	cell := func(value int64, name string, words []uint16) {
@@ -99,191 +260,22 @@ func (s *mapInspectionEdits) terrainFields(read pageView) ([]ui.InspectionField,
 			grid.Icons[value] = grid.Variations[value][0]
 		}
 	}
-	if _, held := rows.Group(s.ground); !held && len(rows.Groups) > 0 && s.ground >= 0 {
-		grid.Value = int64(rows.Groups[0].Group)
-	}
 	for i, p := range mapedit.Palette {
 		cell(int64(-i-1), x.terrainKindWord(p.Class), mapedit.Variants(p.Class))
 	}
-	for _, g := range rows.Groups {
-		held := x.mod.strips[g.Group]
-		var words []uint16
-		if !slices.Contains(held[:], 0) {
-			g.Frames = held
-			words = groupWords(g)
-		}
-		cell(int64(g.Group), g.Name, words)
-		key, start := strconv.Itoa(g.Group)+".", len(out)
-		if read.every {
-			key = groundKind + "." + key
-		} else if int64(g.Group) != grid.Value {
-			continue
-		}
-		if words == nil {
-			out = append(out, line(ui.NoteWarning, key+"state", "", x.word("editor.terrain.incomplete")))
-		}
-		name := workspaceText(key+"name", x.word("editor.terrain.name"), g.Name)
-		name.Meaning = x.word("editor.terrain.name.help")
-		out = append(out, name,
-			ui.InspectionField{Key: key + "kind", Label: x.word("editor.terrain.kind"), Meaning: x.word("editor.terrain.kind.help"), Value: int64(g.Class), Choices: kinds},
-			ui.InspectionField{Key: key + "secondary", Label: x.word("editor.terrain.secondary"), Meaning: x.word("editor.terrain.secondary.help"), Value: int64(g.Secondary), Choices: underlays})
-		if g.Class == mod.TerrainWater {
-			// A joint's water is the game's or a water row that names its
-			// shore; its strips are a water row with no shore and no joint.
-			waters := []ui.InspectionChoice{x.textChoice(0, x.word("editor.terrain.secondary.none")), x.textChoice(mod.TerrainWater, x.terrainKindWord(mod.TerrainWater))}
-			strips := []ui.InspectionChoice{x.textChoice(0, x.word("editor.terrain.secondary.none"))}
-			for _, o := range rows.Groups {
-				if o.Group == g.Group || o.Class != mod.TerrainWater {
-					continue
-				}
-				if o.Secondary != 0 {
-					waters = append(waters, x.textChoice(int64(o.Group), o.Name))
-				} else if o.Water == 0 {
-					strips = append(strips, x.textChoice(int64(o.Group), o.Name))
-				}
-			}
-			out = append(out,
-				ui.InspectionField{Key: key + "water", Label: x.word("editor.terrain.joint"), Meaning: x.word("editor.terrain.joint.help"), Value: int64(g.Water), Choices: waters},
-				ui.InspectionField{Key: key + "water_strips", Label: x.word("editor.terrain.joint.strips"), Meaning: x.word("editor.terrain.joint.strips.help"), Value: int64(g.WaterStrips), Choices: strips})
-		}
-		out = append(out,
-			ui.InspectionField{Key: key + "remove", Label: x.word("editor.terrain.remove"), Meaning: x.word("editor.terrain.remove.help"), Action: true, Column: 1})
-		inGroup(g.Name, out[start:])
+	for _, g := range at.d.Terrain.Groups {
+		cell(int64(g.Group), g.Name, x.heldGroundWords(g))
 	}
 	grid.Groups = []ui.InspectionChoiceGroup{gameCells}
 	if len(modCells.Values) > 0 {
 		grid.Groups = append(grid.Groups, modCells)
 	}
-	return append(out, grid), nil
+	return shown{grid}
 }
 
 // terrainGridKey is the terrain page's grid of grounds; a press picks the
 // ground whose controls the page shows above it.
 const terrainGridKey = "grounds"
-
-func (s *mapInspectionEdits) terrainEdit(key, value string) (*ui.InspectionDocument, error) {
-	if key == terrainGridKey {
-		g, err := strconv.Atoi(value)
-		if err != nil {
-			return nil, err
-		}
-		s.ground = g
-		return nil, nil
-	}
-	if strings.HasSuffix(key, ".name") && (strings.TrimSpace(value) == "" || len(value) > 32) {
-		return nil, wordErr("editor.terrain.err.name")
-	}
-	if key != terrainAddKey {
-		return s.editKind(func(k kindFiles) error { return s.terrainDraft(k, groundKind+"."+key, value) })
-	}
-	held, err := s.heldRows(s.workspace.Project, nil, mod.TerrainFile)
-	if err != nil {
-		return nil, err
-	}
-	g, _ := freeTerrainGroup(held.Terrain)
-	d, err := s.editKind(func(k kindFiles) error { return s.terrainDraft(k, key, value) })
-	if err == nil {
-		s.ground = g
-	}
-	return d, err
-}
-
-// terrainRows is the terrain page written whole: a ground's row is
-// "ground.<group>", every ground shown.
-var terrainRows = pageRows{kinds: []pageKind{{name: groundKind, ids: func(_ *mapInspectionEdits, d mod.Data) []string {
-	var ids []string
-	for _, g := range d.Terrain.Groups {
-		ids = append(ids, strconv.Itoa(g.Group))
-	}
-	return ids
-}}}, draft: (*mapInspectionEdits).terrainDraft, page: (*mapInspectionEdits).terrainFields, edit: (*mapInspectionEdits).terrainEdit, free: []string{terrainGridKey}, files: heldFiles(mod.TerrainFile)}
-
-// terrainDraft is the terrain page's edit of key to value in the draft step
-// k: the add of a ground from a picture, or "ground.<group>.<field>" of a
-// ground the mod holds.
-func (s *mapInspectionEdits) terrainDraft(k kindFiles, key, value string) error {
-	x := s.inspector
-	held, err := s.heldRows(k.w.Project, nil, mod.TerrainFile)
-	if err != nil {
-		return err
-	}
-	rows := held.Terrain
-	if key == terrainAddKey {
-		return s.addGround(k, rows, strings.TrimSpace(value))
-	}
-	page := strings.TrimPrefix(key, groundKind+".")
-	kind, g, field, ok := modRowKey(key)
-	if _, held := rows.Group(g); !ok || kind != groundKind || !held {
-		return wordErr("editor.terrain.err.gone", page)
-	}
-	key = page
-	var drop []string
-	if field == "remove" {
-		row, _ := rows.Group(g)
-		if painted := s.groupPainters(g); len(painted) > 0 {
-			return wordErr("editor.terrain.err.painted", row.Name, strings.Join(painted, ", "))
-		}
-		for b := range 4 {
-			drop = append(drop, modStripFile(g, b))
-		}
-	}
-	return terrainStep(func(t *mod.TerrainData) error {
-		i := slices.IndexFunc(t.Groups, func(r mod.TerrainGroup) bool { return r.Group == g })
-		r := &t.Groups[i]
-		switch field {
-		case "kind":
-			n, err := strconv.Atoi(strings.TrimSpace(value))
-			if err != nil || n < 1 || n > len(mod.TerrainKinds) {
-				return wordErr("editor.terrain.err.gone", key)
-			}
-			if r.Secondary != 0 {
-				if err := x.stripsFit(g, n == mod.TerrainWater, "editor.terrain.err.layout", r.Name); err != nil {
-					return err
-				}
-			}
-			r.Class = uint8(n)
-		case "secondary":
-			n, err := strconv.Atoi(strings.TrimSpace(value))
-			if err != nil || n < 0 || n > len(mod.TerrainKinds) {
-				return wordErr("editor.terrain.err.gone", key)
-			}
-			if n != 0 {
-				if err := x.stripsFit(g, r.Class == mod.TerrainWater, "editor.terrain.err.layout", r.Name); err != nil {
-					return err
-				}
-			}
-			r.Secondary = uint8(n)
-		case "water", "water_strips":
-			n, err := strconv.Atoi(strings.TrimSpace(value))
-			if err != nil || n < 0 {
-				return wordErr("editor.terrain.err.gone", key)
-			}
-			switch {
-			case n == 0:
-				r.Water, r.WaterStrips = 0, 0
-			case field == "water":
-				r.Water = n
-			default:
-				if o, ok := t.Group(n); ok {
-					if err := x.stripsFit(n, true, "editor.terrain.err.jointlayout", o.Name); err != nil {
-						return err
-					}
-				}
-				r.WaterStrips = n
-				if r.Water == 0 {
-					r.Water = mod.TerrainWater
-				}
-			}
-		case "name":
-			r.Name = strings.TrimSpace(value)
-		case "remove":
-			t.Groups = slices.Delete(t.Groups, i, i+1)
-		default:
-			return wordErr("editor.terrain.err.gone", key)
-		}
-		return nil
-	}, drop, nil)(k)
-}
 
 // stripsFit refuses a ground g whose held strips fall short of the blend
 // layout of water or of land, in the page's word with the ground's name and
@@ -298,55 +290,54 @@ func (x *MapInspector) stripsFit(g int, water bool, word, name string) error {
 	return nil
 }
 
-// addGround adds a ground from the host picture source in the draft step
-// k: its squares in four strips of one colour table, the first free group
-// of rows, and a row of land kind 1 named for the file with the picture's
-// average colour on the minimap.
-func (s *mapInspectionEdits) addGround(k kindFiles, rows mod.TerrainData, source string) error {
-	x := s.inspector
+// addGround adds a ground from the host picture the value names: its squares
+// in four strips of one colour table, the first free group, and a row of land
+// kind 1 named for the file with the picture's average colour on the minimap.
+// The page then shows the ground.
+func addGround(at *pageAt) (pageImport, error) {
+	x, source := at.x, at.value
 	if source == "" {
-		return wordErr("editor.terrain.err.nofile")
+		return pageImport{}, wordErr("editor.terrain.err.nofile")
 	}
-	g, ok := freeTerrainGroup(rows)
+	g, ok := freeTerrainGroup(at.d.Terrain)
 	if !ok {
-		return wordErr("editor.terrain.full")
+		return pageImport{}, wordErr("editor.terrain.full")
 	}
 	file := filepath.Base(source)
 	unread := func(err error) error { return wordErr("editor.terrain.err.picture", file, err) }
 	data, err := x.hostFileBytes(source, mod.MaxFileBytes, func([]byte) error { return nil }, unread(wordErr("editor.err.afolder")))
 	if err != nil {
-		return err
+		return pageImport{}, err
 	}
 	pic, err := modPictureRGBA(data, groundPictureRule)
 	if err != nil {
 		var wrong *wrongPictureSize
 		if errors.As(err, &wrong) {
 			if !wrong.aligned {
-				return wordErr("editor.terrain.err.size", file, wrong.got.X, wrong.got.Y)
+				return pageImport{}, wordErr("editor.terrain.err.size", file, wrong.got.X, wrong.got.Y)
 			}
-			return wordErr("editor.terrain.err.count", file, wrong.count, groundSquares)
+			return pageImport{}, wordErr("editor.terrain.err.count", file, wrong.count, groundSquares)
 		}
-		return unread(err)
+		return pageImport{}, unread(err)
 	}
 	strips, err := groundStrips(pic)
 	if err != nil {
-		return unread(err)
+		return pageImport{}, unread(err)
 	}
 	var files []modDraftFile
 	for b, data := range strips {
 		if !mod.HeldDraft(modStripFile(g, b)) {
-			return wordErr("editor.err.nokind.held", modStripFile(g, b))
+			return pageImport{}, wordErr("editor.err.nokind.held", modStripFile(g, b))
 		}
 		files = append(files, modDraftFile{modStripFile(g, b), data})
 	}
 	slices.SortFunc(files, func(a, b modDraftFile) int { return strings.Compare(a.rel, b.rel) })
 	row := mod.TerrainGroup{Group: g, Class: 1, Name: groundName(file), Minimap: averageColour(pic), HasMinimap: true}
-	return k.importFiles(pageImport{files: files, edit: func(w *editorWorkspaceState, _ []string) error {
-		return terrainStep(func(t *mod.TerrainData) error {
-			t.Groups = append(t.Groups, row)
-			return nil
-		}, nil, nil)(kindFiles{s: s, w: w})
-	}})
+	return at.brings(files, false, func(at *pageAt, _ []string) error {
+		at.d.Terrain.Groups = append(at.d.Terrain.Groups, row)
+		at.s.ground = g
+		return nil
+	}), nil
 }
 
 // groundStrips are the four strips of the squares of pic, a whole number of
@@ -453,26 +444,6 @@ func (s *mapInspectionEdits) mapsHolding(holds func(*alm.Map) bool) []string {
 		}
 	}
 	return out
-}
-
-// terrainStep is the change of the terrain file in the draft step k: edit
-// changes its rows through editRows; the files drop names leave the project
-// with it and the files put holds enter it.
-func terrainStep(edit func(*mod.TerrainData) error, drop []string, put map[string][]byte) func(k kindFiles) error {
-	return func(k kindFiles) error {
-		err := k.editRows(nil, []string{mod.TerrainFile}, func(d *mod.Data) error { return edit(&d.Terrain) })
-		for _, rel := range drop {
-			if err == nil {
-				err = k.drop(rel)
-			}
-		}
-		for _, rel := range slices.Sorted(maps.Keys(put)) {
-			if err == nil {
-				err = k.put(rel, put[rel])
-			}
-		}
-		return err
-	}
 }
 
 // kindFiles is one draft step's hold on the project w's files of the kinds

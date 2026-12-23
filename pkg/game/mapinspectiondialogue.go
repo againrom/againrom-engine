@@ -837,12 +837,12 @@ func (f modTalkFolder) DialogueUsers(name string) []ui.DialogueUser {
 	if book == nil || s.prepareWorkspace() != nil {
 		return nil
 	}
-	shown, _, _, err := s.townOffers(s.workspace)
+	offers, err := s.townOffers(s.workspace)
 	if err != nil {
 		return nil
 	}
 	var out []ui.DialogueUser
-	for _, r := range shown {
+	for _, r := range offers.shown {
 		if r.Talk.Name == name {
 			key := strings.TrimSuffix(townsOfferName(book.offerTable().Key(r)), ".")
 			out = append(out, ui.DialogueUser{Trigger: key, Index: -1, Actions: []uint32{}})

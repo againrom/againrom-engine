@@ -60,8 +60,8 @@ func TestModRowKeyScanNamesEachInlineSplit(t *testing.T) {
 	}
 }
 
-// A row key of a mod page is split by ui.ModRowKey or ui.ModRowIDs, through
-// modRowKey and modRowIDs, and nowhere inline.
+// A row key of a mod page is split by ui.ModRowOf and what stands on it, and
+// nowhere inline.
 func TestModPagesSplitARowKeyOnlyThroughTheSharedSplit(t *testing.T) {
 	wd, err := os.Getwd()
 	if err != nil {
@@ -79,6 +79,6 @@ func TestModPagesSplitARowKeyOnlyThroughTheSharedSplit(t *testing.T) {
 		t.Fatal("pkg/game/mapeditormodpage.go is missing; the scan guards nothing")
 	}
 	for _, s := range inlineRowKeySplits(t, files) {
-		t.Errorf("a mod page splits a row key inline, use modRowKey or modRowIDs: %s", s)
+		t.Errorf("a mod page splits a row key inline, use ui.ModRowOf: %s", s)
 	}
 }

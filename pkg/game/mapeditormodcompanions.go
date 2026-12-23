@@ -3,7 +3,6 @@ package game
 import (
 	"fmt"
 	"slices"
-	"strconv"
 
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
@@ -69,11 +68,12 @@ func (x *MapInspector) joinProblem(j mod.CompanionJoin) string {
 	return ""
 }
 
-// companionsRows is the Companions page as rows: written whole, and its
-// save gate, which refuses a join condition the campaign cannot run, naming
-// the row.
-var companionsRows = pageRows{kinds: []pageKind{placedKind("join", func(d mod.Data) int { return len(d.Companions.Joins) })},
-	draft: (*mapInspectionEdits).companionsDraft, page: (*mapInspectionEdits).companionsFields, files: heldFiles(mod.CompanionsFile), save: "editor.companions.err.save",
+type joinAt = recordAt[mod.CompanionJoin]
+
+// companionsRows is the Companions page. Its save gate refuses a join
+// condition the campaign cannot run, naming the row.
+var companionsRows = pageRows{files: heldFiles(mod.CompanionsFile), save: "editor.companions.err.save", records: []pageRecords{
+	joinAdder, joinRecords(func(at *joinAt) string { return at.s.joinName(*at.r) })},
 	check: func(s *mapInspectionEdits, held mod.Data) error {
 		x := s.inspector
 		for _, j := range held.Companions.Joins {
@@ -111,93 +111,88 @@ func (x *MapInspector) joinChoices(vals []int, cur int, label func(int) string) 
 	return out
 }
 
-// companionsFields is W's Companions page: the Add button, then each
-// condition's chapter, companion, tavern conversation and removal.
-func (s *mapInspectionEdits) companionsFields(held pageView) ([]ui.InspectionField, error) {
-	return s.companionsFieldsUnder(held, nil), nil
+// joinAdder is the Add button of the join conditions. With no companion left
+// to add it would only refuse: the page says why in its place.
+var joinAdder = &recordKind[mod.Data]{words: "editor.companions.", find: pageData, writes: []string{mod.CompanionsFile}, rows: []fieldRow[mod.Data]{
+	{key: companionsAddKey, word: "add", show: func(at *pageAt) shown {
+		if at.s.addJoin(&mod.CompanionData{Joins: slices.Clone(at.d.Companions.Joins)}) != nil {
+			return at.line(ui.NoteWarning, at.x.word("editor.companions.err.none"))
+		}
+		return at.action()
+	}, set: func(at *pageAt) error { return at.s.addJoin(&at.d.Companions) }}}}
+
+// joinRecords are the join conditions, each under head, after first.
+func joinRecords(head func(at *joinAt) string, first ...fieldRow[mod.CompanionJoin]) *recordKind[mod.CompanionJoin] {
+	return &recordKind[mod.CompanionJoin]{pageKind: pageKind{name: "join"}, words: "editor.companions.", head: head,
+		writes: []string{mod.CompanionsFile},
+		list:   func(at *fieldAt) *[]mod.CompanionJoin { return &at.d.Companions.Joins },
+		isOff:  func(j *mod.CompanionJoin) bool { return j.Off },
+		rows: append(first, []fieldRow[mod.CompanionJoin]{
+			{key: "off", word: "isoff", off: true, when: func(j *mod.CompanionJoin) bool { return j.Off }, show: (*joinAt).says},
+			{key: "chapter", show: func(at *joinAt) shown {
+				return at.joinNumber(at.r.Chapter, joinChapters(at.x.joinCampaign()), func(v int) string { return fmt.Sprintf(at.x.word("editor.companions.chapter.value"), v) })
+			}, set: joinSetter(func(at *joinAt, n int) {
+				at.r.Chapter = n
+				if c := at.x.joinCampaign(); c != nil {
+					// A companion or conversation the new chapter lacks gives way to its first.
+					if grants := joinGrants(c, n); len(grants) > 0 && !slices.Contains(grants, at.r.Companion) {
+						at.r.Companion = grants[0]
+					}
+					if talks := c.chapter(n).InnNPC; len(talks) > 0 && !slices.Contains(talks, at.r.Talk) {
+						at.r.Talk = talks[0]
+						at.r.SetField("talk")
+					}
+				}
+			})},
+			{key: "companion", show: func(at *joinAt) shown {
+				return at.joinNumber(at.r.Companion, joinGrants(at.x.joinCampaign(), at.r.Chapter), at.s.characterLabel)
+			}, set: joinSetter(func(at *joinAt, n int) { at.r.Companion = n })},
+			{key: "building", show: func(at *joinAt) shown {
+				return at.line(ui.NoteInfo, fmt.Sprintf(at.label(), at.x.joinBuilding(at.r.Building)))
+			}},
+			{key: "talk", show: func(at *joinAt) shown {
+				var talks []int
+				if c := at.x.joinCampaign(); c != nil {
+					talks = c.chapter(at.r.Chapter).InnNPC
+				}
+				return at.joinNumber(at.r.Talk, talks, at.s.characterLabel)
+			}, set: joinSetter(func(at *joinAt, n int) {
+				at.r.Talk = n
+				at.r.SetField("talk")
+			})},
+			{key: "state", show: func(at *joinAt) shown {
+				if p := at.x.joinProblem(*at.r); p != "" {
+					return at.line(ui.NoteWarning, fmt.Sprintf(at.label(), p))
+				}
+				return nil
+			}},
+			{key: "remove", off: true, show: (*joinAt).action, set: removeRecord[mod.CompanionJoin]},
+		}...)}
 }
 
-// companionsFieldsUnder is companionsFields with each condition's fields
-// under its group if groupOf is set, each group headed by a Companion line;
-// nil groupOf keeps each condition under its own name.
-func (s *mapInspectionEdits) companionsFieldsUnder(held pageView, groupOf func(mod.CompanionJoin) string) []ui.InspectionField {
-	x := s.inspector
-	out := []ui.InspectionField{{Key: companionsAddKey, Label: x.word("editor.companions.add"), Meaning: x.word("editor.companions.add.help"), Action: true, Column: 1}}
-	// With no companion left to add, the button would only refuse: the page
-	// says why in its place.
-	if s.addJoin(&mod.CompanionData{Joins: slices.Clone(held.Companions.Joins)}) != nil {
-		out[0] = x.pageLine(ui.NoteWarning, companionsAddKey, "", x.word("editor.companions.err.none"))
+// joinNumber is a field of the number v: a choice of vals, each labelled by
+// name, where the install's campaign has any.
+func (at *fieldAt) joinNumber(v int, vals []int, name func(int) string) shown {
+	if len(vals) == 0 {
+		return at.number(int64(v))
 	}
-	c := x.joinCampaign()
-	chapterLabel := func(v int) string { return fmt.Sprintf(x.word("editor.companions.chapter.value"), v) }
-	number := func(key, label, hint string, v int, vals []int, name func(int) string) ui.InspectionField {
-		var f ui.InspectionField
-		if c != nil && len(vals) > 0 {
-			f = ui.InspectionField{Key: key, Label: label, Value: int64(v), Choices: x.joinChoices(vals, v, name)}
-		} else {
-			f = workspaceText(key, label, strconv.Itoa(v))
-		}
-		f.Meaning = hint
-		return f
-	}
-	seen := map[string]bool{}
-	for i, j := range held.Companions.Joins {
-		key := "join." + strconv.Itoa(i) + "."
-		group := s.joinName(j)
-		if groupOf != nil {
-			group = groupOf(j)
-		}
-		start := len(out)
-		if groupOf != nil && !seen[group] {
-			seen[group] = true
-			head := x.pageLine(ui.NoteNone, key+"head", group, x.word("editor.companions.companion"))
-			head.Label, head.Meaning = x.word("editor.companions.companion"), x.word("editor.characters.companions")
-			out = append(out, head)
-		}
-		if j.Off {
-			out = append(out, x.pageLine(ui.NoteInfo, key+"off", "", x.word("editor.companions.isoff")))
-		} else {
-			talks := []int(nil)
-			if c != nil {
-				talks = c.chapter(j.Chapter).InnNPC
-			}
-			out = append(out,
-				number(key+"chapter", x.word("editor.companions.chapter"), x.word("editor.companions.chapter.help"), j.Chapter, joinChapters(c), chapterLabel),
-				number(key+"companion", x.word("editor.companions.companion"), x.word("editor.companions.companion.help"), j.Companion, joinGrants(c, j.Chapter), s.characterLabel),
-				x.pageLine(ui.NoteInfo, key+"building", "", fmt.Sprintf(x.word("editor.companions.building"), x.joinBuilding(j.Building))),
-				number(key+"talk", x.word("editor.companions.talk"), x.word("editor.companions.talk.help"), j.Talk, talks, s.characterLabel))
-			if p := x.joinProblem(j); p != "" {
-				out = append(out, x.pageLine(ui.NoteWarning, key+"state", "", fmt.Sprintf(x.word("editor.companions.state"), p)))
-			}
-		}
-		out = append(out, ui.InspectionField{Key: key + "remove", Label: x.word("editor.companions.remove"), Meaning: x.word("editor.companions.remove.help"), Action: true, Column: 1})
-		inGroup(group, out[start:])
-	}
-	return out
+	return at.choice(int64(v), at.x.joinChoices(vals, v, name)...)
 }
 
-// editJoins is one draft step of the companions file in the project w.
-func (s *mapInspectionEdits) editJoins(w *editorWorkspaceState, edit func(*mod.CompanionData) error) error {
-	return kindFiles{s: s, w: w}.editRows(nil, []string{mod.CompanionsFile}, func(d *mod.Data) error { return edit(&d.Companions) })
-}
-
-// companionsDraft is the Companions page's edit of key to value in the
-// draft step k.
-func (s *mapInspectionEdits) companionsDraft(k kindFiles, key, value string) error {
-	gone := wordErr("editor.companions.err.gone", key)
-	if key == companionsAddKey {
-		return s.editJoins(k.w, func(d *mod.CompanionData) error { return s.addJoin(d) })
-	}
-	kind, i, field, ok := modRowKey(key)
-	if !ok || kind != "join" {
-		return gone
-	}
-	return s.editJoins(k.w, func(d *mod.CompanionData) error {
-		if i >= len(d.Joins) {
-			return gone
+// joinSetter takes a number for set; two conditions never name one companion
+// of a chapter.
+func joinSetter(set func(at *joinAt, n int)) func(at *joinAt) error {
+	return func(at *joinAt) error {
+		n, err := at.whole(1, mod.MaxJoinNumber, wordErr("editor.companions.err.number", 1, mod.MaxJoinNumber))
+		if err != nil {
+			return err
 		}
-		return s.editJoin(d, i, field, value, gone)
-	})
+		set(at, n)
+		if !joinFree(*at.list, at.i, at.r.Chapter, at.r.Companion) {
+			return wordErr("editor.companions.err.twice", at.s.joinName(*at.r))
+		}
+		return nil
+	}
 }
 
 // joinFree reports whether no condition but index skip names the companion of
@@ -243,48 +238,6 @@ func (s *mapInspectionEdits) addJoin(d *mod.CompanionData) error {
 		j.SetField(f)
 	}
 	d.Joins = append(d.Joins, j)
-	return nil
-}
-
-// editJoin makes the edit of field of condition i.
-func (s *mapInspectionEdits) editJoin(d *mod.CompanionData, i int, field, value string, gone error) error {
-	x := s.inspector
-	if field == "remove" {
-		d.Joins = slices.Delete(d.Joins, i, i+1)
-		return nil
-	}
-	n, err := strconv.Atoi(value)
-	if err != nil || n < 1 || n > mod.MaxJoinNumber {
-		return wordErr("editor.companions.err.number", 1, mod.MaxJoinNumber)
-	}
-	j := &d.Joins[i]
-	if j.Off {
-		return gone
-	}
-	switch field {
-	case "chapter":
-		j.Chapter = n
-		if c := x.joinCampaign(); c != nil {
-			// A companion or conversation the new chapter lacks gives way to its first.
-			if grants := joinGrants(c, n); len(grants) > 0 && !slices.Contains(grants, j.Companion) {
-				j.Companion = grants[0]
-			}
-			if talks := c.chapter(n).InnNPC; len(talks) > 0 && !slices.Contains(talks, j.Talk) {
-				j.Talk = talks[0]
-				j.SetField("talk")
-			}
-		}
-	case "companion":
-		j.Companion = n
-	case "talk":
-		j.Talk = n
-		j.SetField("talk")
-	default:
-		return gone
-	}
-	if !joinFree(d.Joins, i, j.Chapter, j.Companion) {
-		return wordErr("editor.companions.err.twice", s.joinName(*j))
-	}
 	return nil
 }
 

@@ -206,13 +206,13 @@ func TestGraphDraftTownsPageKeepsWrittenTalk(t *testing.T) {
 	body := "<part=1 npc=22>\r\nHello.\r\n<part=2 npc=22>\r\nGoodbye.\r\n"
 	w.Project.Files["files/common/"+old] = []byte(body)
 	key := town.TavernTable.Key(before)
-	if err := s.editOffer(w, key, "mission", "31", nil); err != nil {
+	if err := townsStep(s, w, townsOfferName(key)+"mission", "31"); err != nil {
 		t.Fatal(err)
 	}
 	if w.Project.Files["files/common/"+old] != nil || string(w.Project.Files["files/common/"+next]) != body {
 		t.Fatal("changing the offer lost its dialogue")
 	}
-	if err := s.editOffer(w, key, "drop", "", nil); err != nil || string(w.Project.Files["files/common/"+next]) != body {
+	if err := townsStep(s, w, townsOfferName(key)+"drop", ""); err != nil || string(w.Project.Files["files/common/"+next]) != body {
 		t.Fatalf("dropping the offer lost its dialogue: %v", err)
 	}
 }

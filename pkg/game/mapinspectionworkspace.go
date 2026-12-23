@@ -734,7 +734,7 @@ func (s *mapInspectionEdits) setPackageField(key, value string) (*ui.InspectionD
 		}
 		return d, err
 	}
-	if (s.workspace.Package.Kind == mod.MissionCampaign || s.workspace.Package.Kind == mod.MissionReplace) && campaignFieldKey(key) {
+	if s.workspace.Package.inCampaign() && campaignFieldKey(key) {
 		return s.setCampaignField("campaign."+strconv.Itoa(s.workspace.Package.Number), key, value)
 	}
 	if next, handled, err := s.setModControl(key, value); handled {
@@ -745,106 +745,16 @@ func (s *mapInspectionEdits) setPackageField(key, value string) (*ui.InspectionD
 	})
 }
 
+// editPackageField sets the field key of the chosen mission's row in w.
 func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, value string) error {
 	if err := s.fileMissionFixed(w); err != nil {
 		return err
 	}
-	if isMissionTextKey(key) {
-		return s.editMissionText(w, key, value)
+	at := s.missionSpec(w, &w.Package, value)
+	if at.gone = wordErr("editor.mod.err.packagefield", key); rowTableKey(key) {
+		at.gone = wordErr("editor.mod.err.partyfield")
 	}
-	p := &w.Package
-	if key == "key" {
-		return s.editMissionKey(w, value)
-	}
-	if key == "number" && s.inspector.mod != nil && w.Project != nil && w.Project.Selected >= 0 && w.Project.Selected < len(w.Project.Missions) {
-		m := w.Project.Missions[w.Project.Selected]
-		if m.Kind != mod.MissionReplace {
-			return s.placeMission(w, m.Number, missionPlacement{op: "number", number: value})
-		}
-	}
-	switch key {
-	case "AutoGetMission":
-		p.Links = nil
-		if v := strings.TrimSpace(value); v == "" || v == "0" {
-			p.AutoGetMission = nil
-		} else {
-			n, err := strconv.Atoi(strings.TrimSpace(value))
-			if err != nil {
-				return wordErr("editor.graph.err.successor")
-			}
-			p.AutoGetMission = &n
-		}
-	case "kind":
-		if value == "0" {
-			value = mod.MissionGuest
-		}
-		if value == "1" {
-			value = mod.MissionReplace
-		}
-		if value != mod.MissionGuest && value != mod.MissionReplace {
-			return wordErr("editor.mod.err.routekind")
-		}
-		if value != p.Kind {
-			p.Kind = value
-			p.swapRoute()
-			if value == mod.MissionGuest && p.After == 0 && p.Guest == 0 && len(p.Party) == 0 {
-				s.defaultGuestRoute(p)
-			}
-		}
-	case "report":
-		return s.setReport(w, value)
-	case "route_color":
-		// The choice's value is 0 for the automatic colour, else the
-		// palette's index plus one.
-		n, err := strconv.Atoi(strings.TrimSpace(value))
-		names := mod.RouteColorNames()
-		if err != nil || n < 0 || n > len(names) {
-			return wordErr("editor.mod.err.range", wordRef("editor.mod.routecolor"), 0, len(names))
-		}
-		p.RouteColor = ""
-		if n > 0 {
-			p.RouteColor = names[n-1]
-		}
-	case "class", "sex":
-		word, ok := heroWord(key, value)
-		if !ok {
-			return wordErr("editor.mod.err.packagefield", key)
-		}
-		if key == "class" {
-			p.Class = word
-		} else {
-			p.Sex = word
-		}
-	default:
-		n, err := strconv.ParseInt(strings.TrimSpace(value), 0, 32)
-		maxValue, minValue := int64(65535), int64(1)
-		if key == "gold" {
-			maxValue, minValue = 1_000_000, 0
-		}
-		if err != nil || n < minValue || n > maxValue {
-			return wordErr("editor.mod.err.range", s.inspector.modFieldLabel(key), minValue, maxValue)
-		}
-		switch key {
-		case "number":
-			p.Number = int(n)
-		case "after":
-			p.After = int(n)
-			if len(p.Party) == 0 && !p.MainParty {
-				if town, ok := s.modDestination(w); ok {
-					p.Chapter = town
-				}
-			}
-		case "guest":
-			p.Guest = int(n)
-		case "chapter":
-			p.Chapter = int(n)
-		case "gold":
-			p.Gold = int(n)
-		default:
-			return wordErr("editor.mod.err.packagefield", key)
-		}
-	}
-	return nil
+	return at.sets(key)
 }
 
 // editMissionKey renames the chosen mission row's key. The key, not the
@@ -853,10 +763,10 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 // letter, and one row of a key in the mod.
 func (s *mapInspectionEdits) editMissionKey(w *editorWorkspaceState, value string) error {
 	d := w.Project
-	if d == nil || d.Selected < 0 || d.Selected >= len(d.Missions) {
+	row := d.chosen()
+	if row == nil {
 		return wordErr("editor.mod.err.nomission")
 	}
-	value = strings.TrimSpace(value)
 	if !mod.ValidRecordKey(value) {
 		return wordErr("editor.mod.err.key")
 	}
@@ -865,7 +775,7 @@ func (s *mapInspectionEdits) editMissionKey(w *editorWorkspaceState, value strin
 			return wordErr("editor.mod.err.keytaken", value, m.Number)
 		}
 	}
-	d.Missions[d.Selected].Key = value
+	row.Key = value
 	return nil
 }
 

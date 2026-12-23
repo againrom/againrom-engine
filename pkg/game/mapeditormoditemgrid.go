@@ -24,7 +24,6 @@ const (
 	itemsCellSprite = "cell.sprite"
 	itemsCellPrefix = "cell."
 	itemsCellOff    = "cell.off"
-	itemsCellName   = "cell.name"
 	itemsCellNum    = "cell.num."
 	itemsCellShop   = "cell.shop"
 	itemsBaseChange = "base.change"
@@ -32,18 +31,6 @@ const (
 	// mod has.
 	itemsOther = "other"
 )
-
-// itemBlock is one record's fields on the items page under its heading:
-// owner is the base whose view shows it ("install:<row name>",
-// "<kind>:<key>" or itemsOther), cell its grid cell (itemCellValue) for a
-// material record, 0 for none; own marks the fields of the added row the
-// base is.
-type itemBlock struct {
-	owner, head string
-	cell        int
-	own         bool
-	fields      []ui.InspectionField
-}
 
 // itemCellValue is the grid's choice value of the cell at tier shape and
 // material: the cells counted from 1 row by row, a row a material.
@@ -79,7 +66,7 @@ func itemRecordOwner(items mod.ItemData, install []installItem, name string) str
 }
 
 // itemBase is one thing the items page's base choice offers: id names it
-// as itemBlock.owner does, label and block are its choice and folder, it
+// as itemRecordOwner does, label and block are its choice and folder, it
 // the install row whose masks and figure sheets it has (for an added weapon
 // the row it copies, for an added armour ownArmourItem), key the added row's
 // key ("" for an install row) and sprite its picture; grid marks a base its
@@ -250,38 +237,47 @@ func (s *mapInspectionEdits) chosenItemBase(bases []itemBase) int {
 // chooseItemBase makes the base id and its cell the page's choice.
 func (s *mapInspectionEdits) chooseItemBase(id string, cell int) { s.itemBase, s.itemCell = id, cell }
 
+// bases are the things of the base choice, and itemBase the chosen one; false
+// for none.
+func (at *fieldAt) bases() []itemBase {
+	return once(at, "bases", func() []itemBase { return at.s.itemBases(at.d.Items, at.install()) })
+}
+
+func (at *fieldAt) itemBase() (itemBase, bool) {
+	bases := at.bases()
+	if len(bases) == 0 {
+		return itemBase{}, false
+	}
+	return bases[at.s.chosenItemBase(bases)], true
+}
+
 // itemsView makes a press of the base choice or of a grid cell the page's
 // choice; it writes nothing.
-func (s *mapInspectionEdits) itemsView(key, value string) error {
-	gone := wordErr("editor.items.err.gone", key)
-	v, err := strconv.Atoi(value)
+func itemsView(at *fieldAt) (*ui.InspectionDocument, error) {
+	v, err := strconv.Atoi(at.value)
 	if err != nil || v < 1 {
-		return gone
+		return nil, at.gone
 	}
-	if key == itemsGridKey {
+	if at.key == itemsGridKey {
 		if v > data.ShopShapes*data.ShopMaterials {
-			return gone
+			return nil, at.gone
 		}
-		s.itemCell = v
-		return nil
+		at.s.itemCell = v
+		return nil, nil
 	}
-	items, err := s.heldItems()
-	if err != nil {
-		return err
-	}
-	bases := s.itemBases(items, s.inspector.installItems())
+	bases := at.bases()
 	if v > len(bases) {
-		return gone
+		return nil, at.gone
 	}
-	if key == itemsSlotKey {
+	if at.key == itemsSlotKey {
 		slots := itemSlots(bases)
 		if v > len(slots) {
-			return gone
+			return nil, at.gone
 		}
 		v = slots[v-1].first + 1
 	}
-	s.chooseItemBase(bases[v-1].id, 0)
-	return nil
+	at.s.chooseItemBase(bases[v-1].id, 0)
+	return nil, nil
 }
 
 // itemSlot is one place of the items page's first choice: the block of the
@@ -330,93 +326,145 @@ func (x *MapInspector) itemCellState(shipped, now bool) string {
 	return x.word("editor.items.cell.empty")
 }
 
-// itemsGrid is the items page as it shows: the adders, the base choice,
-// the chosen base's grid of tiers by materials, and one group of the base's
-// own records, then the chosen cell's card with its material records.
-func (s *mapInspectionEdits) itemsGrid(adders []ui.InspectionField, blocks []itemBlock, items mod.ItemData, install []installItem) []ui.InspectionField {
-	x := s.inspector
-	out := slices.Clone(adders)
-	bases := s.itemBases(items, install)
-	if len(bases) == 0 {
-		return out
+// showItemSlots, showItemBases and showItemGrid are the choices of the page as
+// it shows: the place of the bases, the base, and its grid of tiers by
+// materials.
+func showItemSlots(at *pageAt) shown {
+	b, ok := at.itemBase()
+	if at.every || !ok {
+		return nil
 	}
-	at := s.chosenItemBase(bases)
-	b := bases[at]
-	slotChoice := ui.InspectionField{Key: itemsSlotKey, Label: x.word("editor.items.grid.slot"), Meaning: x.word("editor.items.grid.slot.help")}
-	for i, sl := range itemSlots(bases) {
+	f := at.choice(0)
+	for i, sl := range itemSlots(at.bases()) {
 		label := sl.block
 		if sl.total > 0 {
-			label = fmt.Sprintf(x.word("editor.items.grid.count"), sl.block, sl.filled, sl.total)
+			label = fmt.Sprintf(at.x.word("editor.items.grid.count"), sl.block, sl.filled, sl.total)
 		}
 		if sl.block == b.block {
-			slotChoice.Value = int64(i + 1)
+			f[0].Value = int64(i + 1)
 		}
-		slotChoice.Choices = append(slotChoice.Choices, x.textChoice(int64(i+1), label))
+		f[0].Choices = append(f[0].Choices, at.x.textChoice(int64(i+1), label))
 	}
-	choice := ui.InspectionField{Key: itemsBaseKey, Label: x.word("editor.items.grid.base"), Meaning: x.word("editor.items.grid.base.help"),
-		Value: int64(at + 1), Icons: map[int64]*image.RGBA{}}
-	for i, c := range bases {
+	return f
+}
+
+func showItemBases(at *pageAt) shown {
+	b, ok := at.itemBase()
+	if at.every || !ok {
+		return nil
+	}
+	f := at.choice(int64(at.s.chosenItemBase(at.bases()) + 1))
+	f[0].Icons = map[int64]*image.RGBA{}
+	for i, c := range at.bases() {
 		if c.block != b.block {
 			continue
 		}
 		v := int64(i + 1)
-		choice.Choices = append(choice.Choices, x.textChoice(v, c.label))
+		f[0].Choices = append(f[0].Choices, at.x.textChoice(v, c.label))
 		if c.icon != nil {
-			choice.Icons[v] = c.icon
+			f[0].Icons[v] = c.icon
 		}
 	}
-	out = append(out, slotChoice, choice)
+	return f
+}
+
+func showItemGrid(at *pageAt) shown {
+	b, ok := at.itemBase()
+	t := at.x.contextBase().table
+	if at.every || !ok || !b.grid || t == nil {
+		return nil
+	}
+	shipped, now := itemGridMasks(b, at.d.Items, t)
+	return shown{at.s.itemGridField(b, shipped, now, at.install())}
+}
+
+// itemsArranged lays the items page out. Read whole, two records may carry one
+// name (two armours from one game item), and a group is one record, so a
+// repeated heading takes its number. Else one group holds the chosen base's own
+// record and the changes of it, the chosen cell's card and its material
+// records.
+func itemsArranged(page *fieldAt, out shown) shown {
+	x, shape := page.x, page.page.shape()
+	var top, card shown
+	var blocks []shown
+	var rows []ui.ModRowAt
+	heads := map[string]bool{}
+	for _, f := range out {
+		row, ok := ui.ModRowOf(f.Key, shape)
+		switch {
+		case !ok && (strings.HasPrefix(f.Key, itemsCellPrefix) || f.Key == itemsBaseChange):
+			card = append(card, f)
+		case !ok:
+			top = append(top, f)
+		case len(rows) == 0 || rows[len(rows)-1].Row != row.Row:
+			rows, blocks = append(rows, row), append(blocks, shown{f})
+		default:
+			blocks[len(blocks)-1] = append(blocks[len(blocks)-1], f)
+		}
+	}
+	if page.every {
+		for _, bl := range blocks {
+			head := bl[0].Group
+			for n := 2; heads[head]; n++ {
+				head = fmt.Sprintf("%s (%d)", head, n)
+			}
+			heads[head] = true
+			top = append(top, inGroup(head, bl)...)
+		}
+		return top
+	}
+	b, ok := page.itemBase()
+	if !ok {
+		return top
+	}
 	head := b.label
-	var fields []ui.InspectionField
-	sub := func(n int, bl itemBlock) {
-		fields = append(fields, x.pageLine(ui.NoteNone, "head."+strconv.Itoa(n), "", bl.head))
-		for _, f := range bl.fields {
-			if strings.HasSuffix(f.Key, ".item") || bl.cell != 0 && (strings.HasSuffix(f.Key, ".tier") || strings.HasSuffix(f.Key, ".material")) {
+	var fields, cells shown
+	t := x.contextBase().table
+	grid := b.grid && t != nil
+	for n, bl := range blocks {
+		owner, cell := page.itemOwner(rows[n])
+		if owner != b.id || cell != 0 && grid && cell != page.s.itemCell {
+			continue
+		}
+		if owner == rows[n].Kind+":"+rows[n].ID {
+			head, fields = bl[0].Group, append(fields, bl...)
+			continue
+		}
+		under := shown{x.pageLine(ui.NoteNone, "head."+strconv.Itoa(n), "", bl[0].Group)}
+		for _, f := range bl {
+			if strings.HasSuffix(f.Key, ".item") || cell != 0 && (strings.HasSuffix(f.Key, ".tier") || strings.HasSuffix(f.Key, ".material")) {
 				continue
 			}
 			f.Inline = f.Inline || f.Action
-			fields = append(fields, f)
+			under = append(under, f)
+		}
+		if cell != 0 && grid {
+			cells = append(cells, under...)
+		} else {
+			fields = append(fields, under...)
 		}
 	}
-	changed := false
-	for n, bl := range blocks {
-		switch {
-		case bl.owner != b.id || bl.cell != 0 && b.grid:
-		case bl.own:
-			head = bl.head
-			fields = append(fields, bl.fields...)
-		default:
-			changed = changed || strings.HasPrefix(bl.fields[0].Key, "change.")
-			sub(n, bl)
-		}
-	}
-	t := x.contextBase().table
-	if b.grid && t != nil {
-		shipped, now := itemGridMasks(b, items, t)
+	if grid && b.key == "" {
+		_, now := itemGridMasks(b, page.d.Items, t)
 		tiers, materials := itemGridSize(t)
-		if b.key == "" {
-			head = fmt.Sprintf(x.word("editor.items.grid.head"), b.it.shown, b.block, itemFilled(now, tiers, materials), tiers*materials)
-			if rowOff(items, b.it.name) {
-				head = fmt.Sprintf(x.word("editor.items.headoff"), head)
-			}
-			if !changed {
-				fields = append(fields, ui.InspectionField{Key: itemsBaseChange, Label: x.word("editor.items.base.change"),
-					Meaning: x.word("editor.items.base.change.help"), Action: true, Inline: true})
-			}
-		}
-		out = append(out, s.itemGridField(b, shipped, now, install))
-		fields = append(fields, s.itemCard(b, shipped, now)...)
-		for n, bl := range blocks {
-			if bl.owner == b.id && bl.cell != 0 && bl.cell == s.itemCell {
-				sub(n, bl)
-			}
-		}
+		head = page.offHead(fmt.Sprintf(x.word("editor.items.grid.head"), b.it.shown, b.block, itemFilled(now, tiers, materials), tiers*materials), rowOff(page.d.Items, b.it.name))
 	}
-	for _, f := range fields {
-		f.Group = head
-		out = append(out, f)
+	return append(top, inGroup(head, slices.Concat(fields, card, cells))...)
+}
+
+// itemOwner is the base whose view shows the record row ("install:<row name>",
+// "<kind>:<key>" or itemsOther), and its grid cell for a material record, 0 for
+// none.
+func (at *fieldAt) itemOwner(row ui.ModRowAt) (owner string, cell int) {
+	n, err := strconv.Atoi(row.ID)
+	switch {
+	case row.Kind == itemChanges.name && err == nil:
+		return itemRecordOwner(at.d.Items, at.install(), at.d.Items.Changes[n].Item), 0
+	case row.Kind == itemMaterials.name && err == nil:
+		m := at.d.Items.Rows[at.d.Items.Nth(mod.ItemMaterial, n)]
+		return itemRecordOwner(at.d.Items, at.install(), m.Item), at.materialCell(m)
 	}
-	return out
+	return row.Kind + ":" + row.ID, 0
 }
 
 // itemCellCode is the code of install base b at tier shape and material; 0
@@ -525,64 +573,176 @@ func (x *MapInspector) itemCellName(b itemBase, code data.ItemCode, shape, mater
 	return fmt.Sprintf(x.word("editor.items.cell.name"), x.scaleText("tier", t.Shapes, shape), x.scaleText("material", t.Materials, material), b.it.shown)
 }
 
-// itemCard is the card of the grid's chosen cell of base b: its name, its
-// state, its picture and the numbers the game computes for it, then what
-// the cell can do: a game cell switched off or given its own picture or
-// name, an empty one made from a picture. Its material records follow it.
-func (s *mapInspectionEdits) itemCard(b itemBase, shipped, now [data.ShopShapes]uint16) []ui.InspectionField {
-	x := s.inspector
-	t := x.contextBase().table
-	tiers, materials := itemGridSize(t)
-	if s.itemCell < 1 {
-		return []ui.InspectionField{x.pageLine(ui.NoteNone, "cell.pick", "", x.word("editor.items.cell.pick"))}
-	}
-	shape, material := itemCellOf(s.itemCell)
-	if shape >= tiers || material >= materials {
-		return nil
-	}
-	bit := uint16(1) << uint(material)
-	was, is := shipped[shape]&bit != 0, now[shape]&bit != 0
-	code := x.itemCellCode(b, shape, material)
-	name := x.itemCellName(b, code, shape, material)
-	out := []ui.InspectionField{x.pageLine(ui.NoteNone, "cell.head", "", name), x.pageLine(ui.NoteNone, "cell.state", "", x.itemCellState(was, is))}
-	if is {
-		if pic := s.itemCellPicture(b, s.cellSprites(b), int64(s.itemCell), code); pic != nil {
-			out = append(out, ui.InspectionField{Key: "cell.look", ReadOnly: true, Picture: pic})
-		}
-		out = append(out, x.itemCellNumbers(b, code, shape, material)...)
-		if !(b.ownArmour() && shape == data.ModItemShape && material == data.ModItemMaterial) {
-			out = append(out, s.itemCellOwnNumbers(b)...)
-		}
-	}
-	held := slices.ContainsFunc(s.cellRecords(b), func(m mod.ItemRow) bool {
-		return itemRecordCell(t, m) == s.itemCell
-	})
-	pick := func(label, help string) ui.InspectionField {
-		f := workspaceText(itemsCellSprite, label, "")
-		f.Meaning, f.Pick = help, []string{"png"}
-		return f
-	}
-	switch {
-	case was && is && !held && b.ownArmour():
-		out = append(out, x.pageLine(ui.NoteNone, "cell.own", "", x.word("editor.items.cell.ownrow")))
-	case was && is && !held:
-		out = append(out, langTextPair(x.editorTextLanguage(), itemsCellName, x.word("editor.items.name"), x.word("editor.items.cell.name.help"), func(string) string { return "" }, 0)...)
-		out = append(out, pick(x.word("editor.items.cell.own"), x.word("editor.items.sprite.help")),
-			ui.InspectionField{Key: itemsCellOff, Label: x.word("editor.items.cell.switchoff"), Meaning: x.word("editor.items.cell.switchoff.help"), Action: true, Inline: true})
-	case !was && !is:
-		out = append(out, x.pageLine(ui.NoteNone, "cell.create", "", fmt.Sprintf(x.word("editor.items.cell.create"), name)),
-			pick(x.word("editor.items.cell.sprite"), x.word("editor.items.cell.sprite.help")))
-	}
-	return out
+// gridCell is the chosen base of the grid and its chosen cell (itemCellValue, 0
+// for none): the cell's tier, material, code and name, its bit in the shipped
+// masks and after the mod's records, whether the mod holds a record of it, and
+// the one that allows it.
+type gridCell struct {
+	b                     itemBase
+	cell, shape, material int
+	code                  data.ItemCode
+	name                  string
+	was, is, held         bool
+	rec                   mod.ItemRow
 }
 
-// cellRecords are the material records of base b the draft holds.
-func (s *mapInspectionEdits) cellRecords(b itemBase) []mod.ItemRow {
-	items, err := s.heldItems()
-	if err != nil {
+type gridCellAt = recordAt[gridCell]
+
+func chosenGridCell(at *fieldAt) *gridCell {
+	t := at.x.contextBase().table
+	if at.every || t == nil {
 		return nil
 	}
-	return slices.DeleteFunc(items.Of(mod.ItemMaterial), func(m mod.ItemRow) bool { return m.Item != b.recordItem() })
+	b, ok := at.itemBase()
+	if !ok || !b.grid {
+		return nil
+	}
+	c := &gridCell{b: b}
+	shape, material := itemCellOf(max(at.s.itemCell, 1))
+	if tiers, materials := itemGridSize(t); at.s.itemCell < 1 || shape >= tiers || material >= materials {
+		return c
+	}
+	shipped, now := itemGridMasks(b, at.d.Items, t)
+	bit := uint16(1) << uint(material)
+	c.cell, c.shape, c.material, c.was, c.is = at.s.itemCell, shape, material, shipped[shape]&bit != 0, now[shape]&bit != 0
+	c.code = at.x.itemCellCode(b, shape, material)
+	c.name = at.x.itemCellName(b, c.code, shape, material)
+	for _, m := range at.d.Items.Of(mod.ItemMaterial) {
+		if m.Item == b.recordItem() && itemRecordCell(t, m) == c.cell {
+			if c.held = true; m.Allow {
+				c.rec = m
+			}
+		}
+	}
+	return c
+}
+
+// picked reports that a cell is chosen; own that it states its own numbers and
+// doll layers, as the reference pair of an armour the mod adds does not; games
+// that it is a game cell with no record; empty that it holds no item.
+func (c *gridCell) picked() bool { return c.cell != 0 }
+
+func (c *gridCell) own() bool {
+	return c.is && !(c.b.ownArmour() && c.shape == data.ModItemShape && c.material == data.ModItemMaterial)
+}
+
+func (c *gridCell) games() bool { return c.was && c.is && !c.held }
+
+func (c *gridCell) empty() bool { return c.picked() && !c.was && !c.is }
+
+// gridCellRecord is the material record that allows the chosen cell, made when the
+// mod has none.
+func gridCellRecord(at *gridCellAt) *mod.ItemRow {
+	return &at.d.Items.Rows[at.x.cellMaterialRecord(&at.d.Items, at.r.b, at.r.cell)]
+}
+
+// gridCells is the card of the grid's chosen cell: what it is, the numbers the
+// game computes for it, the ones it states for itself, then what the cell can
+// do; before it the button that changes the base.
+var gridCells = &recordKind[gridCell]{words: "editor.items.", find: chosenGridCell, rows: slices.Concat([]fieldRow[gridCell]{
+	{key: itemsBaseChange, when: func(c *gridCell) bool { return c.b.key == "" }, show: func(at *gridCellAt) shown {
+		changed := slices.ContainsFunc(at.d.Items.Changes, func(c mod.ItemChange) bool {
+			return !ownItem(at.d.Items, c.Item) && itemRecordOwner(at.d.Items, at.install(), c.Item) == at.r.b.id
+		})
+		return at.only(!changed, at.inline)
+	}, set: func(at *gridCellAt) error {
+		at.d.Items.Changes = append(at.d.Items.Changes, at.x.newItemChange(at.r.b.it.name))
+		return nil
+	}},
+	{key: "cell.pick", show: func(at *gridCellAt) shown {
+		return at.only(at.s.itemCell < 1, func() shown { return at.line(ui.NoteNone, at.label()) })
+	}},
+	{key: "cell.head", when: (*gridCell).picked, show: func(at *gridCellAt) shown { return at.line(ui.NoteNone, at.r.name) }},
+	{key: "cell.state", when: (*gridCell).picked, show: func(at *gridCellAt) shown {
+		return at.line(ui.NoteNone, at.x.itemCellState(at.r.was, at.r.is))
+	}},
+	{key: "cell.look", when: func(c *gridCell) bool { return c.is }, show: func(at *gridCellAt) shown {
+		return at.look(at.s.itemCellPicture(at.r.b, at.s.cellSprites(at.r.b), int64(at.r.cell), at.r.code))
+	}},
+	{key: "cell.number.", when: func(c *gridCell) bool { return c.is }, show: func(at *gridCellAt) shown {
+		return at.x.itemCellNumbers(at.r.b, at.r.code, at.r.shape, at.r.material)
+	}},
+}, cellNumberRows(), []fieldRow[gridCell]{
+	{key: itemsCellShop, word: "pair.shop", when: (*gridCell).picked, show: func(at *gridCellAt) shown {
+		v := 2
+		if at.r.rec.NoShop {
+			v = 1
+		}
+		return at.only(at.r.own(), func() shown { return at.oneOf(v, "editor.items.no", "editor.items.yes") })
+	}, set: func(at *gridCellAt) error { gridCellRecord(at).NoShop = at.value == "1"; return nil }},
+}, cellDollRows(), []fieldRow[gridCell]{
+	{key: "cell.own", word: "cell.ownrow", when: func(c *gridCell) bool { return c.games() && c.b.ownArmour() }, show: func(at *gridCellAt) shown {
+		return at.line(ui.NoteNone, at.label())
+	}},
+	{key: "cell.name.", word: "name", help: "cell.name.help", when: (*gridCell).picked, show: func(at *gridCellAt) shown {
+		return at.only(at.r.games() && !at.r.b.ownArmour(), func() shown { return at.langs(func(string) string { return "" }) })
+	}, set: func(at *gridCellAt) error { return at.setMaterialName(gridCellRecord(at)) }},
+	{key: "cell.create", when: (*gridCell).empty, show: func(at *gridCellAt) shown { return at.line(ui.NoteNone, fmt.Sprintf(at.label(), at.r.name)) }},
+	{key: itemsCellSprite, when: (*gridCell).picked, show: func(at *gridCellAt) shown {
+		if at.r.games() && !at.r.b.ownArmour() {
+			at.word, at.tip = "editor.items.cell.own", "editor.items.sprite.help"
+			return at.png()
+		}
+		return at.only(at.r.empty(), at.png)
+	}, set: func(at *gridCellAt) error { return at.gone }, file: func(at *gridCellAt) (pageImport, error) {
+		// An empty cell becomes an item the mod adds, a game cell takes its own
+		// picture. The doll draws a new pair with its row's figure sheets, as
+		// the item layer serves them.
+		return importItemPicture(at, noSlot, func(at *gridCellAt, rel string) { gridCellRecord(at).Sprite = rel })
+	}},
+	{key: itemsCellOff, word: "cell.switchoff", when: (*gridCell).picked, show: func(at *gridCellAt) shown {
+		return at.only(at.r.games() && !at.r.b.ownArmour(), at.inline)
+	}, set: func(at *gridCellAt) error {
+		at.d.Items.Rows = append(at.d.Items.Rows, at.x.newItemMaterial(at.r.b.it, at.r.b.recordItem(), at.r.cell, false))
+		return nil
+	}},
+})}
+
+// cellNumberRows are the numbers the chosen cell states for itself, read from
+// its material record: an empty number stays as the game computes it, the
+// figure the lines above show; the field's own meaning names the key.
+func cellNumberRows() []fieldRow[gridCell] {
+	var rows []fieldRow[gridCell]
+	for _, k := range mod.PairNumberKeys {
+		rows = append(rows, fieldRow[gridCell]{key: itemsCellNum + k.Key, word: "pair." + k.Key, when: (*gridCell).picked, show: func(at *gridCellAt) shown {
+			if !at.r.own() || !pairKeyApplies(at.r.b, k) {
+				return nil
+			}
+			text := ""
+			if v, ok := at.r.rec.Number(k.Key); ok {
+				text = strconv.Itoa(int(v))
+			}
+			f := at.typed(text)
+			f[0].Meaning = fmt.Sprintf(at.x.word("editor.items.pair.number.help"), k.Max)
+			return f
+		}, set: func(at *gridCellAt) error {
+			n, err := strconv.Atoi(at.value)
+			if at.value != "" && (err != nil || n < 0 || int64(n) > k.Max) {
+				return wordErr("editor.items.err.number", wordRef(at.word), at.value)
+			}
+			r := gridCellRecord(at)
+			r.Numbers = slices.DeleteFunc(r.Numbers, func(n mod.PairNumber) bool { return n.Key == k.Key })
+			if at.value != "" {
+				r.Numbers = append(r.Numbers, mod.PairNumber{Key: k.Key, Value: int32(n)})
+			}
+			return nil
+		}})
+	}
+	return rows
+}
+
+// cellDollRows are the doll layers of the chosen cell.
+func cellDollRows() []fieldRow[gridCell] {
+	rows := itemDollRows(itemsCellPrefix, func(at *gridCellAt) *mod.ItemRow {
+		if !at.r.own() {
+			return nil
+		}
+		return &at.r.rec
+	}, gridCellRecord)
+	for i := range rows {
+		rows[i].when = (*gridCell).picked
+	}
+	return rows
 }
 
 // itemCellNumbers are the numbers the game computes for code, base b's
@@ -631,63 +791,6 @@ func pairKeyApplies(b itemBase, k mod.PairNumberKey) bool {
 	return !(k.Weapon && !weapon || k.Armour && weapon)
 }
 
-// itemCellOwnNumbers are the fields of the numbers the chosen cell states for
-// itself, and whether the shops may roll it, read from its material record:
-// an empty number stays as the game computes it, the figure the lines above
-// show; the field's own meaning names the key.
-func (s *mapInspectionEdits) itemCellOwnNumbers(b itemBase) []ui.InspectionField {
-	x := s.inspector
-	t := x.contextBase().table
-	var rec mod.ItemRow
-	for _, m := range s.cellRecords(b) {
-		if m.Allow && itemRecordCell(t, m) == s.itemCell {
-			rec = m
-		}
-	}
-	var out []ui.InspectionField
-	for _, k := range mod.PairNumberKeys {
-		if !pairKeyApplies(b, k) {
-			continue
-		}
-		text := ""
-		if v, ok := rec.Number(k.Key); ok {
-			text = strconv.Itoa(int(v))
-		}
-		f := workspaceText(itemsCellNum+k.Key, x.word("editor.items.pair."+k.Key), text)
-		f.Meaning = fmt.Sprintf(x.word("editor.items.pair.number.help"), k.Max)
-		out = append(out, f)
-	}
-	shop := ui.InspectionField{Key: itemsCellShop, Label: x.word("editor.items.pair.shop"), Meaning: x.word("editor.items.pair.shop.help"), Value: 2}
-	if rec.NoShop {
-		shop.Value = 1
-	}
-	shop.Choices = []ui.InspectionChoice{x.wordChoice(1, "editor.items.no"), x.wordChoice(2, "editor.items.yes")}
-	out = append(out, shop)
-	for i := range mod.DollFigures {
-		out = append(out, s.itemPictureFields(itemsCellPrefix, mod.DollKey(i), rec.Doll[i], 0)...)
-	}
-	return out
-}
-
-// pairNumberEdit is the edit of the chosen cell's number key to value: empty
-// leaves the number to the game, else it is an integer within the key's bound.
-func (x *MapInspector) pairNumberEdit(r *mod.ItemRow, key, value string) error {
-	i := slices.IndexFunc(mod.PairNumberKeys, func(k mod.PairNumberKey) bool { return k.Key == key })
-	if i < 0 {
-		return wordErr("editor.items.err.gone", key)
-	}
-	r.Numbers = slices.DeleteFunc(r.Numbers, func(n mod.PairNumber) bool { return n.Key == key })
-	if strings.TrimSpace(value) == "" {
-		return nil
-	}
-	n, err := strconv.Atoi(strings.TrimSpace(value))
-	if err != nil || n < 0 || int64(n) > mod.PairNumberKeys[i].Max {
-		return wordErr("editor.items.err.number", wordRef("editor.items.pair."+key), value)
-	}
-	r.Numbers = append(r.Numbers, mod.PairNumber{Key: key, Value: int32(n)})
-	return nil
-}
-
 // itemTableOf is t's armour, shield or weapon table by the name installItem
 // gives it.
 func itemTableOf(t *mapload.Table, table string) data.Collection {
@@ -712,27 +815,6 @@ func (x *MapInspector) newItemChange(name string) mod.ItemChange {
 	return c
 }
 
-// chosenCell is the page's chosen base, by the draft's records, and its
-// chosen grid cell (itemCellValue); false while no grid cell is chosen.
-func (s *mapInspectionEdits) chosenCell() (b itemBase, cell int, ok bool) {
-	items, err := s.heldItems()
-	t := s.inspector.contextBase().table
-	if err != nil || t == nil || s.itemCell < 1 {
-		return itemBase{}, 0, false
-	}
-	bases := s.itemBases(items, s.inspector.installItems())
-	if len(bases) == 0 {
-		return itemBase{}, 0, false
-	}
-	b = bases[s.chosenItemBase(bases)]
-	shape, m := itemCellOf(s.itemCell)
-	tiers, materials := itemGridSize(t)
-	if !b.grid || shape >= tiers || m >= materials {
-		return itemBase{}, 0, false
-	}
-	return b, s.itemCell, true
-}
-
 // cellMaterialRecord is the place in d.Rows of the last material record
 // allowing cell of base b, which newItemMaterial adds when there is none.
 func (x *MapInspector) cellMaterialRecord(d *mod.ItemData, b itemBase, cell int) int {
@@ -745,85 +827,4 @@ func (x *MapInspector) cellMaterialRecord(d *mod.ItemData, b itemBase, cell int)
 	}
 	d.Rows = append(d.Rows, x.newItemMaterial(b.it, b.recordItem(), cell, true))
 	return len(d.Rows) - 1
-}
-
-// cellEdit is the items edit of a key of the chosen cell or base: a name of
-// a game cell, which allows it with that name, switching a game cell off,
-// and the chosen base's properties; false for another key.
-func (s *mapInspectionEdits) cellEdit(key, value string) (func(*mod.ItemData, map[string]mod.Strings) error, bool) {
-	x := s.inspector
-	gone := wordErr("editor.items.err.gone", key)
-	lang, named := strings.CutPrefix(key, itemsCellName+".")
-	switch {
-	case key == itemsBaseChange:
-		items, err := s.heldItems()
-		if err != nil {
-			return func(*mod.ItemData, map[string]mod.Strings) error { return err }, true
-		}
-		bases := s.itemBases(items, x.installItems())
-		if len(bases) == 0 || bases[s.chosenItemBase(bases)].key != "" || !bases[s.chosenItemBase(bases)].grid {
-			return func(*mod.ItemData, map[string]mod.Strings) error { return gone }, true
-		}
-		name := bases[s.chosenItemBase(bases)].it.name
-		return func(d *mod.ItemData, _ map[string]mod.Strings) error {
-			d.Changes = append(d.Changes, x.newItemChange(name))
-			return nil
-		}, true
-	case key != itemsCellOff && key != itemsCellShop && !named && !strings.HasPrefix(key, itemsCellNum) && dollSlot(strings.TrimPrefix(key, itemsCellPrefix)) < 0:
-		return nil, false
-	}
-	b, cell, ok := s.chosenCell()
-	if !ok {
-		return func(*mod.ItemData, map[string]mod.Strings) error { return gone }, true
-	}
-	if key == itemsCellOff {
-		return func(d *mod.ItemData, _ map[string]mod.Strings) error {
-			d.Rows = append(d.Rows, x.newItemMaterial(b.it, b.recordItem(), cell, false))
-			return nil
-		}, true
-	}
-	if key == itemsCellShop {
-		return func(d *mod.ItemData, _ map[string]mod.Strings) error {
-			d.Rows[x.cellMaterialRecord(d, b, cell)].NoShop = value == "1"
-			return nil
-		}, true
-	}
-	if f := dollSlot(strings.TrimPrefix(key, itemsCellPrefix)); f >= 0 {
-		return func(d *mod.ItemData, _ map[string]mod.Strings) error {
-			d.Rows[x.cellMaterialRecord(d, b, cell)].Doll[f] = ""
-			return nil
-		}, true
-	}
-	if number, ok := strings.CutPrefix(key, itemsCellNum); ok {
-		return func(d *mod.ItemData, _ map[string]mod.Strings) error {
-			return x.pairNumberEdit(&d.Rows[x.cellMaterialRecord(d, b, cell)], number, value)
-		}, true
-	}
-	return func(d *mod.ItemData, sets map[string]mod.Strings) error {
-		return setItemMaterialName(&d.Rows[x.cellMaterialRecord(d, b, cell)], sets, lang, value, gone)
-	}, true
-}
-
-// cellSprite imports the host picture source as the picture of the chosen
-// cell in one draft step: an empty cell becomes an item the mod adds, a
-// game cell takes its own picture. The doll draws a new pair with its row's
-// figure sheets, as the item layer serves them.
-func (s *mapInspectionEdits) cellSprite(field, source string, replace bool) (*ui.InspectionDocument, error) {
-	x := s.inspector
-	b, cell, ok := s.chosenCell()
-	if !ok {
-		return nil, wordErr("editor.items.err.gone", itemsCellSprite)
-	}
-	_, d, err := s.importItemSprite(source, field, replace, func() (*ui.InspectionDocument, error) {
-		return s.cellSprite(field, source, true)
-	}, func(d *mod.ItemData, _ map[string]mod.Strings, rel string) error {
-		r := &d.Rows[x.cellMaterialRecord(d, b, cell)]
-		if f := dollSlot(field); f >= 0 {
-			r.Doll[f] = rel
-		} else {
-			r.Sprite = rel
-		}
-		return nil
-	})
-	return d, err
 }

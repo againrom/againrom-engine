@@ -15,10 +15,41 @@ import (
 	"againrom/pkg/ui"
 )
 
-// globalsRows is the Globals page as rows: written whole, and its save
-// gate, which refuses a file the game cannot read, naming the file.
-var globalsRows = pageRows{kinds: []pageKind{placedKind("global", func(d mod.Data) int { return len(d.Globals.Globals) })},
-	draft: (*mapInspectionEdits).globalsDraft, page: (*mapInspectionEdits).globalsFields, files: heldFiles(mod.GlobalsFile), save: "editor.globals.err.save"}
+type globalAt = recordAt[mod.Global]
+
+// globalsRows is the Globals page: the New button, then each global.
+var globalsRows = pageRows{files: heldFiles(mod.GlobalsFile), save: "editor.globals.err.save", records: []pageRecords{
+	pageOwn("editor.globals.", fieldRow[mod.Data]{key: ui.GlobalNewKey, word: "add", show: (*pageAt).action, set: addGlobal}),
+	&recordKind[mod.Global]{pageKind: pageKind{name: "global"}, words: "editor.globals.",
+		list: func(at *fieldAt) *[]mod.Global { return &at.d.Globals.Globals },
+		head: func(at *globalAt) string { return globalLabel(*at.r) },
+		rows: []fieldRow[mod.Global]{
+			{key: "name", show: func(at *globalAt) shown { return at.typed(at.r.Name) }, set: setGlobalName},
+			{key: "id", show: func(at *globalAt) shown { return at.line(ui.NoteNone, fmt.Sprintf(at.label(), at.r.ID)) }},
+			{key: "initial", show: func(at *globalAt) shown { return at.number(int64(at.r.Initial)) }, set: func(at *globalAt) error {
+				n, err := at.whole(math.MinInt32, math.MaxInt32, wordErr("editor.globals.err.initial", math.MinInt32, math.MaxInt32))
+				if err == nil {
+					at.r.Initial = int32(n)
+				}
+				return err
+			}},
+			{key: "note", show: func(at *globalAt) shown { return at.typed(at.r.Notes[at.x.pageLanguage()]) }, set: setGlobalNote},
+			{key: "users", show: func(at *globalAt) shown {
+				users := once(&at.fieldAt, "users", func() map[int32][]string { return at.s.globalUsers(at.s.workspace) })
+				used := at.x.word("editor.globals.users.none")
+				if u := users[at.r.ID]; len(u) > 0 {
+					used = fmt.Sprintf(at.label(), strings.Join(u, "; "))
+				}
+				return at.line(ui.NoteInfo, used)
+			}},
+			{key: "remove", show: (*globalAt).action, set: func(at *globalAt) error {
+				if u := at.s.globalUsers(at.k.w)[at.r.ID]; len(u) > 0 {
+					return wordErr("editor.globals.err.used", at.r.Name, strings.Join(u, "; "))
+				}
+				return removeRecord(at)
+			}},
+		}},
+}}
 
 // globalLabel names a global where the page shows it.
 func globalLabel(g mod.Global) string { return g.Name }
@@ -236,68 +267,16 @@ func path0(name string) string {
 	return name
 }
 
-// globalsFields is W's Globals page: the New button, then each global's
-// name, number, starting value, note, users and removal.
-func (s *mapInspectionEdits) globalsFields(held pageView) ([]ui.InspectionField, error) {
-	x := s.inspector
-	add := ui.InspectionField{Key: ui.GlobalNewKey, Label: x.word("editor.globals.add"), Meaning: x.word("editor.globals.add.help"), Action: true, Column: 1}
-	out := []ui.InspectionField{add}
-	users := s.globalUsers(s.workspace)
-	lang := x.pageLanguage()
-	for i, g := range held.Globals.Globals {
-		key := "global." + strconv.Itoa(i) + "."
-		start := len(out)
-		name := workspaceText(key+"name", x.word("editor.globals.name"), g.Name)
-		name.Meaning = x.word("editor.globals.name.help")
-		initial := workspaceText(key+"initial", x.word("editor.globals.initial"), strconv.Itoa(int(g.Initial)))
-		initial.Meaning = x.word("editor.globals.initial.help")
-		note := workspaceText(key+"note", x.word("editor.globals.note"), g.Notes[lang])
-		note.Meaning = x.word("editor.globals.note.help")
-		used := x.word("editor.globals.users.none")
-		if u := users[g.ID]; len(u) > 0 {
-			used = fmt.Sprintf(x.word("editor.globals.users"), strings.Join(u, "; "))
-		}
-		out = append(out, name, x.pageLine(ui.NoteNone, key+"id", "", fmt.Sprintf(x.word("editor.globals.id"), g.ID)), initial, note, x.pageLine(ui.NoteInfo, key+"users", "", used),
-			ui.InspectionField{Key: key + "remove", Label: x.word("editor.globals.remove"), Meaning: x.word("editor.globals.remove.help"), Action: true, Column: 1})
-		inGroup(globalLabel(g), out[start:])
-	}
-	return out, nil
-}
-
 // editGlobals is one draft step of the globals file in the project w.
 func (s *mapInspectionEdits) editGlobals(w *editorWorkspaceState, edit func(*mod.GlobalData) error) error {
 	return kindFiles{s: s, w: w}.editRows(nil, []string{mod.GlobalsFile}, func(d *mod.Data) error { return edit(&d.Globals) })
 }
 
-// globalsDraft is the Globals page's edit of key to value in the draft
-// step k.
-func (s *mapInspectionEdits) globalsDraft(k kindFiles, key, value string) error {
-	gone := wordErr("editor.globals.err.gone", key)
-	if key == ui.GlobalNewKey {
-		named := s.globalUsers(k.w)
-		return s.editGlobals(k.w, func(d *mod.GlobalData) error { return s.addGlobal(d, named) })
-	}
-	kind, i, field, ok := modRowKey(key)
-	if !ok || kind != "global" {
-		return gone
-	}
-	var users map[int32][]string
-	if field == "remove" {
-		users = s.globalUsers(k.w)
-	}
-	return s.editGlobals(k.w, func(d *mod.GlobalData) error {
-		if i >= len(d.Globals) {
-			return gone
-		}
-		return s.editGlobal(d, i, field, value, users, gone)
-	})
-}
-
 // addGlobal appends a global of the first number no declaration and no map
 // names, called global<number>. A number a map names is never given again
 // while the map names it.
-func (s *mapInspectionEdits) addGlobal(d *mod.GlobalData, named map[int32][]string) error {
-	x := s.inspector
+func addGlobal(at *pageAt) error {
+	d, named := &at.d.Globals, at.s.globalUsers(at.k.w)
 	if len(d.Globals) >= mod.MaxGlobals {
 		return wordErr("editor.globals.err.full", mod.MaxGlobals)
 	}
@@ -309,54 +288,37 @@ func (s *mapInspectionEdits) addGlobal(d *mod.GlobalData, named map[int32][]stri
 		if slices.ContainsFunc(d.Globals, func(g mod.Global) bool { return g.Name == name }) {
 			continue
 		}
-		d.Globals = append(d.Globals, mod.Global{RowHead: mod.RowHead{Mod: x.mod.id, File: mod.GlobalsFile}, ID: id, Name: name})
+		d.Globals = append(d.Globals, mod.Global{RowHead: mod.RowHead{Mod: at.x.mod.id, File: mod.GlobalsFile}, ID: id, Name: name})
 		return nil
 	}
 	return wordErr("editor.globals.err.full", mod.MaxGlobals)
 }
 
-// editGlobal makes the edit of field of global i. A global a map or a reply
-// uses is not removed: the refusal names where it is used.
-func (s *mapInspectionEdits) editGlobal(d *mod.GlobalData, i int, field, value string, users map[int32][]string, gone error) error {
-	x := s.inspector
-	g := &d.Globals[i]
-	switch field {
-	case "remove":
-		if u := users[g.ID]; len(u) > 0 {
-			return wordErr("editor.globals.err.used", g.Name, strings.Join(u, "; "))
-		}
-		d.Globals = slices.Delete(d.Globals, i, i+1)
-	case "name":
-		if !mod.ValidRecordKey(value) {
-			return wordErr("editor.globals.err.name")
-		}
-		if slices.ContainsFunc(d.Globals, func(o mod.Global) bool { return o.ID != g.ID && o.Name == value }) {
-			return wordErr("editor.globals.err.twice", value)
-		}
-		g.Name = value
-	case "initial":
-		n, err := strconv.ParseInt(value, 10, 32)
-		if err != nil || n < math.MinInt32 || n > math.MaxInt32 {
-			return wordErr("editor.globals.err.initial", math.MinInt32, math.MaxInt32)
-		}
-		g.Initial = int32(n)
-	case "note":
-		notes := map[string]string{}
-		for k, v := range g.Notes {
-			notes[k] = v
-		}
-		if lang := x.pageLanguage(); value == "" {
-			delete(notes, lang)
-		} else {
-			notes[lang] = value
-		}
-		if len(notes) == 0 {
-			notes = nil
-		}
-		g.Notes = notes
-	default:
-		return gone
+func setGlobalName(at *globalAt) error {
+	if !mod.ValidRecordKey(at.value) {
+		return wordErr("editor.globals.err.name")
 	}
+	if slices.ContainsFunc(*at.list, func(o mod.Global) bool { return o.ID != at.r.ID && o.Name == at.value }) {
+		return wordErr("editor.globals.err.twice", at.value)
+	}
+	at.r.Name = at.value
+	return nil
+}
+
+func setGlobalNote(at *globalAt) error {
+	notes := map[string]string{}
+	for k, v := range at.r.Notes {
+		notes[k] = v
+	}
+	if lang := at.x.pageLanguage(); at.value == "" {
+		delete(notes, lang)
+	} else {
+		notes[lang] = at.value
+	}
+	if len(notes) == 0 {
+		notes = nil
+	}
+	at.r.Notes = notes
 	return nil
 }
 

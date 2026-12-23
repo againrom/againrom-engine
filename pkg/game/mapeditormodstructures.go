@@ -33,20 +33,76 @@ const structureAssets = "structures"
 // structureHealthDefault is the health a new class starts with.
 const structureHealthDefault = 100
 
-// The pictures a class has, each with the field of the row that names it and
-// the suffix of the file an import gives it.
-var structurePictures = []struct{ page, field, suffix string }{
-	{"picture", "picture", ""}, {"destroyed", "destroyed", "-ruin"}, {"info", "info_picture", "-info"},
+// structurePicture is a picture a class has: its key on the page, the field
+// of the row that names it and the suffix of the file an import gives it.
+type structurePicture struct {
+	page, field, suffix string
+	of                  func(r *mod.Structure) *string
+	look                func(r *mod.Structure) []byte
+}
+
+var structurePictures = []structurePicture{
+	{"picture", "picture", "", func(r *mod.Structure) *string { return &r.Picture }, func(r *mod.Structure) []byte { return r.PictureBytes }},
+	{"destroyed", "destroyed", "-ruin", func(r *mod.Structure) *string { return &r.Destroyed }, func(r *mod.Structure) []byte { return r.DestroyedBytes }},
+	{"info", "info_picture", "-info", func(r *mod.Structure) *string { return &r.InfoPicture }, func(r *mod.Structure) []byte { return r.InfoPicBytes }},
 }
 
 // structureRowName names a row where the page shows it.
 func structureRowName(r mod.Structure) string { return fmt.Sprintf("%s (%s)", r.Name, r.Key) }
 
-// structuresRows is the Structures page as rows: written whole, and its save
-// gate, which refuses a class the game cannot build, naming the row and
-// what to do. The gate builds each class with the loader's own builder.
-var structuresRows = pageRows{kinds: []pageKind{placedKind("structure", func(d mod.Data) int { return len(d.Structures.Structures) })},
-	draft: (*mapInspectionEdits).structuresDraft, page: (*mapInspectionEdits).structuresFields, files: heldFiles(mod.StructuresFile), save: "editor.structures.err.save",
+type structureRowAt = recordAt[mod.Structure]
+
+// structuresRows is the Structures page: the Add field, the other game's
+// classes, then each class. Its save gate refuses a class the game cannot
+// build, naming the row and what to do; it builds each class with the
+// loader's own builder.
+var structuresRows = pageRows{files: heldFiles(mod.StructuresFile), save: "editor.structures.err.save", records: []pageRecords{
+	pageOwn("editor.structures.",
+		fieldRow[mod.Data]{key: "explain", word: "help", show: (*pageAt).says},
+		fieldRow[mod.Data]{key: structuresAddKey, word: "add", show: (*pageAt).png, file: addStructure},
+		fieldRow[mod.Data]{key: structureImportKey, word: "import", show: showStructureImport, file: importStructure}),
+	&recordKind[mod.Structure]{pageKind: pageKind{name: "structure"}, words: "editor.structures.",
+		list:  func(at *fieldAt) *[]mod.Structure { return &at.d.Structures.Structures },
+		isOff: func(r *mod.Structure) bool { return r.Off },
+		head:  func(at *structureRowAt) string { return structureRowName(*at.r) },
+		rows: slices.Concat([]fieldRow[mod.Structure]{
+			{key: "key", word: "editor.structures.key.is", off: true, show: func(at *structureRowAt) shown { return at.data(at.r.Key, fmt.Sprintf(at.label(), at.r.Key)) }},
+			{key: "off", word: "isoff", off: true, when: func(r *mod.Structure) bool { return r.Off }, show: (*structureRowAt).says},
+			{key: "name", show: func(at *structureRowAt) shown { return at.typed(at.r.Name) }, set: func(at *structureRowAt) error {
+				if at.value == "" {
+					return wordErr("editor.structures.err.noname")
+				}
+				at.r.Name = at.value
+				at.r.SetField("name")
+				return nil
+			}},
+			{key: "size", show: func(at *structureRowAt) shown {
+				return at.line(ui.NoteNone, fmt.Sprintf(at.label(), at.r.Width, at.r.Rows()))
+			}},
+			{key: "height", show: func(at *structureRowAt) shown { return at.number(int64(at.r.Height)) }, set: structureNumber(1, (*mod.Structure).Rows, func(r *mod.Structure, n int) error {
+				if n*r.Width > mod.MaxStructureCells {
+					return wordErr("editor.structures.err.cells", r.Width*n, mod.MaxStructureCells)
+				}
+				r.Height = n
+				return nil
+			})},
+			{key: "health", show: func(at *structureRowAt) shown { return at.number(int64(at.r.Health)) }, set: structureNumber(0, func(*mod.Structure) int { return mod.MaxStructureHealth }, func(r *mod.Structure, n int) error {
+				r.Health = n
+				return nil
+			})},
+			{key: "hover", show: func(at *structureRowAt) shown {
+				v := int64(1)
+				if at.r.NoHover {
+					v = 0
+				}
+				return at.choice(v, at.x.wordChoices("editor.structures.hover.no", "editor.structures.hover.yes")...)
+			}, set: structureNumber(0, func(*mod.Structure) int { return 1 }, func(r *mod.Structure, n int) error {
+				r.NoHover = n == 0
+				return nil
+			})},
+			{key: "card", show: showStructureCard},
+		}, structurePictureRows(), []fieldRow[mod.Structure]{{key: "remove", off: true, show: (*structureRowAt).action, set: removeStructure}})},
+},
 	check: func(s *mapInspectionEdits, held mod.Data) error {
 		x := s.inspector
 		fail := func(r mod.Structure, err error) error {
@@ -64,91 +120,58 @@ var structuresRows = pageRows{kinds: []pageKind{placedKind("structure", func(d m
 		return nil
 	}}
 
-// structuresFields is W's Structures page: the Add button, then each class's
-// lines and fields.
-func (s *mapInspectionEdits) structuresFields(held pageView) ([]ui.InspectionField, error) {
-	x := s.inspector
-	add := workspaceText(structuresAddKey, x.word("editor.structures.add"), "")
-	add.Pick = []string{"png"}
-	add.Meaning = x.word("editor.structures.add.help")
-	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "explain", "", x.word("editor.structures.help")), add}
-	if f, ok := s.structureImportField(); ok {
-		out = append(out, f)
-	}
-	for i, r := range held.Structures.Structures {
-		key := "structure." + strconv.Itoa(i) + "."
-		start := len(out)
-		out = append(out, x.dataLine(key+"key", r.Key, fmt.Sprintf(x.word("editor.structures.key.is"), r.Key)))
-		if r.Off {
-			out = append(out, x.pageLine(ui.NoteInfo, key+"off", "", x.word("editor.structures.isoff")))
-		} else {
-			out = append(out, s.structureRowFields(key, r)...)
+// structureNumber takes a number of lo to hi for the field of its key.
+func structureNumber(lo int, hi func(r *mod.Structure) int, set func(r *mod.Structure, n int) error) func(at *structureRowAt) error {
+	return func(at *structureRowAt) error {
+		n, err := at.whole(lo, hi(at.r), wordErr("editor.structures.err.number", at.value, lo, hi(at.r)))
+		if err == nil {
+			err = set(at.r, n)
 		}
-		out = append(out, ui.InspectionField{Key: key + "remove", Label: x.word("editor.structures.remove"), Meaning: x.word("editor.structures.remove.help"), Action: true, Column: 1})
-		inGroup(structureRowName(r), out[start:])
+		if err == nil {
+			at.r.SetField(strings.TrimPrefix(at.key, at.prefix))
+		}
+		return err
 	}
-	return out, nil
 }
 
-// structureRowFields are the fields of a class that is on.
-func (s *mapInspectionEdits) structureRowFields(key string, r mod.Structure) []ui.InspectionField {
-	x := s.inspector
-	name := workspaceText(key+"name", x.word("editor.structures.name"), r.Name)
-	name.Meaning = x.word("editor.structures.name.help")
-	number := func(field string, v int) ui.InspectionField {
-		f := workspaceText(key+field, x.word("editor.structures."+field), strconv.Itoa(v))
-		f.Meaning = x.word("editor.structures." + field + ".help")
-		return f
-	}
-	hover := ui.InspectionField{Key: key + "hover", Label: x.word("editor.structures.hover"), Meaning: x.word("editor.structures.hover.help"),
-		Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.structures.hover.no"), x.wordChoice(1, "editor.structures.hover.yes")}}
-	if !r.NoHover {
-		hover.Value = 1
-	}
-	out := []ui.InspectionField{name, x.pageLine(ui.NoteNone, key+"size", "", fmt.Sprintf(x.word("editor.structures.size"), r.Width, r.Rows())),
-		number("height", r.Height), number("health", r.Health), hover}
-	out = append(out, s.structureCard(key, r))
+// structurePictureRows are the file line and the pick of each picture; the
+// info picture shows beside them, as the card holds the other two. A
+// destroyed or info picture given no value is taken away.
+func structurePictureRows() []fieldRow[mod.Structure] {
+	var out []fieldRow[mod.Structure]
 	for _, p := range structurePictures {
-		have, bytes := r.Picture, r.PictureBytes
-		switch p.page {
-		case "destroyed":
-			have, bytes = r.Destroyed, r.DestroyedBytes
-		case "info":
-			have, bytes = r.InfoPicture, r.InfoPicBytes
-		}
-		is := x.word("editor.structures." + p.page + ".none")
-		if have != "" {
-			is = fmt.Sprintf(x.word("editor.structures.file.is"), x.word("editor.structures."+p.page), have)
-		}
-		pickWord := ".new"
-		if p.page == "destroyed" {
-			pickWord = ".replace"
-			if have == "" {
-				pickWord = ".add"
-			}
-		}
-		pick := workspaceText(key+p.page, x.word("editor.structures."+p.page+pickWord), "")
-		pick.Pick = []string{"png"}
-		pick.Meaning = x.word("editor.structures." + p.page + ".help")
-		out = append(out, x.dataLine(key+p.page+".file", have, is), pick)
-		if look := structureLook(bytes); look != nil && p.page == "info" {
-			out = append(out, ui.InspectionField{Key: key + p.page + ".look", ReadOnly: true, Picture: look})
-		}
+		out = append(out, fieldRow[mod.Structure]{key: p.page + ".file", word: p.page, show: func(at *structureRowAt) shown { return at.pictureFile(*p.of(at.r)) }},
+			fieldRow[mod.Structure]{key: p.page, show: func(at *structureRowAt) shown {
+				f := at.png()
+				word := ".new"
+				if p.page == "destroyed" {
+					word = ".replace"
+					if *p.of(at.r) == "" {
+						word = ".add"
+					}
+				}
+				f[0].Label = at.x.word(at.word + word)
+				return f
+			}, set: func(at *structureRowAt) error {
+				if p.page == "picture" {
+					return wordErr("editor.structures.err.nopath")
+				}
+				return setStructurePicture(at, p, "")
+			}, file: func(at *structureRowAt) (pageImport, error) { return importStructurePicture(at, p) }})
 	}
-	return out
+	return append(out, fieldRow[mod.Structure]{key: "info.look", show: func(at *structureRowAt) shown { return at.look(structureLook(at.r.InfoPicBytes)) }})
 }
 
-// structureCard is the one row that shows a class's picture and its ruin
+// showStructureCard is the one row that shows a class's picture and its ruin
 // picture side by side: each card holds its picture with its caption and
 // replace line, or, when the picture is missing, a box that says so and
 // imports on a press. The pick fields and file lines stay behind it as the
 // import path and the file names.
-func (s *mapInspectionEdits) structureCard(key string, r mod.Structure) ui.InspectionField {
-	x := s.inspector
-	return ui.InspectionField{Key: key + "card", ReadOnly: true, Covers: []string{key + "picture.file", key + "destroyed.file"},
+func showStructureCard(at *structureRowAt) shown {
+	return shown{{Key: at.key, ReadOnly: true, Covers: []string{at.prefix + "picture.file", at.prefix + "destroyed.file"},
 		Slots: []ui.InspectionSlot{
-			x.pictureSlot(key+"picture", "editor.structures.picture", "editor.structures.picture.none", r.Picture, r.PictureBytes),
-			x.pictureSlot(key+"destroyed", "editor.structures.destroyed", "editor.structures.destroyed.empty", r.Destroyed, r.DestroyedBytes)}}
+			at.x.pictureSlot(at.prefix+"picture", "editor.structures.picture", "editor.structures.picture.none", at.r.Picture, at.r.PictureBytes),
+			at.x.pictureSlot(at.prefix+"destroyed", "editor.structures.destroyed", "editor.structures.destroyed.empty", at.r.Destroyed, at.r.DestroyedBytes)}}}
 }
 
 // pictureSlot is one card of a class's picture: the picture with its caption
@@ -173,46 +196,6 @@ func structureLook(b []byte) *image.RGBA {
 		return nil
 	}
 	return out
-}
-
-// structuresDraft is the Structures page's edit of key to value in the draft
-// step k. An add or a picture imports its file in the same step.
-func (s *mapInspectionEdits) structuresDraft(k kindFiles, key, value string) error {
-	if key == structuresAddKey {
-		im, err := s.structureAddImport(k.w, value)
-		if err != nil {
-			return err
-		}
-		return k.importFiles(im)
-	}
-	if key == structureImportKey {
-		im, err := s.structureImport(k.w, value)
-		if err != nil {
-			return err
-		}
-		return k.importFiles(im)
-	}
-	gone := wordErr("editor.structures.err.gone", key)
-	kind, i, field, ok := modRowKey(key)
-	if !ok || kind != "structure" {
-		return gone
-	}
-	if slices.ContainsFunc(structurePictures, func(p struct{ page, field, suffix string }) bool { return p.page == field }) {
-		im, ok, err := s.structurePictureImport(k.w, i, field, value, gone)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			return nil
-		}
-		return k.importFiles(im)
-	}
-	return k.editRows(nil, []string{mod.StructuresFile}, func(d *mod.Data) error {
-		if i >= len(d.Structures.Structures) {
-			return gone
-		}
-		return s.editStructure(k, d, i, field, value, gone)
-	})
 }
 
 // rowKeys are the keys of rows.
@@ -277,28 +260,23 @@ func fitFootprint(r *mod.Structure, cells image.Point) {
 	r.SetField("full_height")
 }
 
-// structureAddImport is the add of a class made from the host file value: its
+// addStructure is the add of a class made from the host file value: its
 // picture imported, its key from the file's name, its footprint the
 // picture's cells and its health the default.
-func (s *mapInspectionEdits) structureAddImport(w *editorWorkspaceState, value string) (pageImport, error) {
-	x := s.inspector
-	if value == "" {
+func addStructure(at *pageAt) (pageImport, error) {
+	if at.value == "" {
 		return pageImport{}, wordErr("editor.structures.err.nopath")
 	}
-	held, err := s.heldRows(w.Project, nil, mod.StructuresFile)
+	key := classKeyOf(at.value, structureKeys(at.d.Structures.Structures))
+	_, data, err := at.s.modAssetDraft(structureAssets, at.value, key+".png", noSlot)
 	if err != nil {
 		return pageImport{}, err
 	}
-	key := classKeyOf(value, structureKeys(held.Structures.Structures))
-	_, data, err := s.modAssetDraft(structureAssets, value, key+".png", noSlot)
+	cells, err := at.x.structureSize(data)
 	if err != nil {
 		return pageImport{}, err
 	}
-	cells, err := x.structureSize(data)
-	if err != nil {
-		return pageImport{}, err
-	}
-	return s.structureRowImport(x.word("editor.structures.add.name"), key, data, nil, cells, cells.Y, structureHealthDefault, "", nil)
+	return at.s.structureRowImport(at.x.word("editor.structures.add.name"), key, data, nil, cells, cells.Y, structureHealthDefault, "", nil)
 }
 
 // structureRowImport is a class of name and key added to the structures
@@ -527,16 +505,15 @@ func (s *mapInspectionEdits) otherStructureRow(id int) (otherStructure, error) {
 		cells: image.Pt(c.TileWidth, c.FullHeight), height: c.TileHeight, health: health}, nil
 }
 
-// structureImportField is the Structures page's choice of the other game's
-// structure classes, after the Add button; false when the manifest names no
+// showStructureImport is the Structures page's choice of the other game's
+// structure classes, after the Add button; nothing when the manifest names no
 // install of the other game.
-func (s *mapInspectionEdits) structureImportField() (ui.InspectionField, bool) {
-	x := s.inspector
-	set, ok := s.otherGameStructures()
+func showStructureImport(at *pageAt) shown {
+	set, ok := at.s.otherGameStructures()
 	if !ok {
-		return ui.InspectionField{}, false
+		return nil
 	}
-	f := ui.InspectionField{Key: structureImportKey, Label: x.word("editor.structures.import"), Meaning: x.word("editor.structures.import.help")}
+	f := at.choice(0)
 	for id := 1; id < len(set.Classes); id++ {
 		c, ok := otherStructureClass(set, id)
 		if !ok {
@@ -546,36 +523,32 @@ func (s *mapInspectionEdits) structureImportField() (ui.InspectionField, bool) {
 		if c.Name != "" {
 			label = fmt.Sprintf("%s (%d)", c.Name, id)
 		}
-		f.Choices = append(f.Choices, x.textChoice(int64(id), label))
+		f[0].Choices = append(f[0].Choices, at.x.textChoice(int64(id), label))
 	}
-	if len(f.Choices) == 0 {
-		return x.pageLine(ui.NoteInfo, structureImportKey+".none", "", x.word("editor.structures.import.none")), true
+	if len(f[0].Choices) == 0 {
+		return shown{at.x.pageLine(ui.NoteInfo, at.key+".none", "", at.x.word("editor.structures.import.none"))}
 	}
-	return f, true
+	return f
 }
 
-// structureImport is the add of the other game's structure class value into
+// importStructure is the add of the other game's structure class value into
 // the structures file: its sheet composed into the class picture and, when the
 // class has twice the frames, the ruined picture; its name, footprint and
 // health taken from the class and the mod's own key made free among its rows.
-func (s *mapInspectionEdits) structureImport(w *editorWorkspaceState, value string) (pageImport, error) {
-	id, err := strconv.Atoi(strings.TrimSpace(value))
-	if _, ok := s.otherGameStructures(); !ok {
+func importStructure(at *pageAt) (pageImport, error) {
+	if _, ok := at.s.otherGameStructures(); !ok {
 		return pageImport{}, wordErr("editor.structures.import.none")
 	}
+	id, err := strconv.Atoi(at.value)
 	if err != nil || id < 1 {
-		return pageImport{}, wordErr("editor.structures.err.gone", value)
+		return pageImport{}, wordErr("editor.structures.err.gone", at.value)
 	}
-	row, err := s.otherStructureRow(id)
+	row, err := at.s.otherStructureRow(id)
 	if err != nil {
 		return pageImport{}, err
 	}
-	held, err := s.heldRows(w.Project, nil, mod.StructuresFile)
-	if err != nil {
-		return pageImport{}, err
-	}
-	key := classKeyOf(row.source, structureKeys(held.Structures.Structures))
-	return s.otherStructureImport(held.Structures.Structures, row, key, true)
+	rows := at.d.Structures.Structures
+	return at.s.otherStructureImport(rows, row, classKeyOf(row.source, structureKeys(rows)), true)
 }
 
 // otherStructureImport is the import of the second game's building row: with
@@ -590,41 +563,15 @@ func (s *mapInspectionEdits) otherStructureImport(rows []mod.Structure, row othe
 	return s.fillStructureInfo(im, rows, row)
 }
 
-// structurePictureImport is the host file value as class i's picture of the
-// page's field. A destroyed or info picture given no value is taken away
-// (ok false: nothing to import).
-func (s *mapInspectionEdits) structurePictureImport(w *editorWorkspaceState, i int, page, value string, gone error) (pageImport, bool, error) {
-	x := s.inspector
-	held, err := s.heldRows(w.Project, nil, mod.StructuresFile)
+// importStructurePicture is the host file value as the class's picture p.
+func importStructurePicture(at *structureRowAt, p structurePicture) (pageImport, error) {
+	x, r := at.x, at.r
+	rel, data, err := at.s.modAssetDraft(structureAssets, at.value, r.Key+p.suffix+".png", noSlot)
 	if err != nil {
-		return pageImport{}, false, err
-	}
-	if i >= len(held.Structures.Structures) || held.Structures.Structures[i].Off {
-		return pageImport{}, false, gone
-	}
-	r := held.Structures.Structures[i]
-	suffix := ""
-	for _, p := range structurePictures {
-		if p.page == page {
-			suffix = p.suffix
-		}
-	}
-	if value == "" {
-		if page == "picture" {
-			return pageImport{}, false, wordErr("editor.structures.err.nopath")
-		}
-		return pageImport{edit: func(w *editorWorkspaceState, _ []string) error {
-			return kindFiles{s: s, w: w}.editRows(nil, []string{mod.StructuresFile}, func(d *mod.Data) error {
-				return s.setStructurePicture(kindFiles{s: s, w: w}, &d.Structures, i, page, "")
-			})
-		}}, true, nil
-	}
-	rel, data, err := s.modAssetDraft(structureAssets, value, r.Key+suffix+".png", noSlot)
-	if err != nil {
-		return pageImport{}, false, err
+		return pageImport{}, err
 	}
 	var cells image.Point
-	switch page {
+	switch p.page {
 	case "picture":
 		cells, err = x.structureSize(data)
 	case "destroyed":
@@ -639,127 +586,60 @@ func (s *mapInspectionEdits) structurePictureImport(w *editorWorkspaceState, i i
 			err = x.inLanguage(err)
 		}
 	}
-	if err != nil {
-		return pageImport{}, false, err
-	}
-	own := namefold.ModTree(r.Picture) == namefold.ModTree(rel) || namefold.ModTree(r.Destroyed) == namefold.ModTree(rel) || namefold.ModTree(r.InfoPicture) == namefold.ModTree(rel)
-	return pageImport{files: []modDraftFile{{rel, data}}, own: own, edit: func(w *editorWorkspaceState, rels []string) error {
-		k := kindFiles{s: s, w: w}
-		return k.editRows(nil, []string{mod.StructuresFile}, func(d *mod.Data) error {
-			if err := s.setStructurePicture(k, &d.Structures, i, page, rels[0]); err != nil {
-				return err
-			}
-			if page == "picture" {
-				fitFootprint(&d.Structures.Structures[i], cells)
-			}
-			return nil
-		})
-	}}, true, nil
+	own := slices.ContainsFunc(structurePictures, func(p structurePicture) bool { return namefold.ModTree(*p.of(r)) == namefold.ModTree(rel) })
+	return at.brings([]modDraftFile{{rel, data}}, own, func(at *structureRowAt, rels []string) error {
+		if err := setStructurePicture(at, p, rels[0]); err != nil {
+			return err
+		}
+		if p.page == "picture" {
+			fitFootprint(at.r, cells)
+		}
+		return nil
+	}), err
 }
 
-// setStructurePicture makes rel ("": none) class i's picture of page, and
-// drops the file it had when no class names it any more.
-func (s *mapInspectionEdits) setStructurePicture(k kindFiles, d *mod.StructureData, i int, page, rel string) error {
-	r := &d.Structures[i]
-	field, old := "", ""
-	switch page {
-	case "picture":
-		field, old, r.Picture = "picture", r.Picture, rel
-	case "destroyed":
-		field, old, r.Destroyed = "destroyed", r.Destroyed, rel
-	default:
-		field, old, r.InfoPicture = "info_picture", r.InfoPicture, rel
-	}
-	if page == "info" && rel == "" && strings.HasPrefix(r.Origin, otherStructureOriginPrefix) {
+// setStructurePicture makes rel ("": none) the class's picture p, and drops
+// the file it had when no class names it any more.
+func setStructurePicture(at *structureRowAt, p structurePicture, rel string) error {
+	r := at.r
+	old := *p.of(r)
+	*p.of(r) = rel
+	if p.page == "info" && rel == "" && strings.HasPrefix(r.Origin, otherStructureOriginPrefix) {
 		r.Origin = structureRowOrigin(*r) + structureInfoRemoved
 		r.SetField("origin")
 	}
 	if rel == "" {
-		r.Fields = slices.DeleteFunc(slices.Clone(r.Fields), func(f mod.PatchField) bool { return f.Name == field })
+		r.Fields = slices.DeleteFunc(slices.Clone(r.Fields), func(f mod.PatchField) bool { return f.Name == p.field })
 	} else {
-		r.SetField(field)
+		r.SetField(p.field)
 	}
-	if old == "" || old == rel || !strings.HasPrefix(namefold.ModTree(old), mod.AssetsFolder+"/"+structureAssets+"/") {
+	if old == "" || old == rel || !strings.HasPrefix(namefold.ModTree(old), mod.AssetsFolder+"/"+structureAssets+"/") || namesStructurePicture(*at.list, old) {
 		return nil
 	}
-	if slices.ContainsFunc(d.Structures, func(o mod.Structure) bool {
-		return o.Picture == old || o.Destroyed == old || o.InfoPicture == old
-	}) {
-		return nil
-	}
-	return k.drop(old)
+	return at.k.drop(old)
 }
 
-// editStructure makes the edit of class i's field to value in step k. A
-// removal of a class a map places, or of one that moves the number of a
-// class a map places, is asked first.
-func (s *mapInspectionEdits) editStructure(k kindFiles, d *mod.Data, i int, field, value string, gone error) error {
-	r := &d.Structures.Structures[i]
-	if field == "remove" {
-		if !k.replace {
-			if ask := s.structureRemoveAsk(d.Structures, i); ask != nil {
-				return ask
-			}
+// namesStructurePicture reports that a class of rows has the picture pic.
+func namesStructurePicture(rows []mod.Structure, pic string) bool {
+	return slices.ContainsFunc(rows, func(o mod.Structure) bool { return o.Picture == pic || o.Destroyed == pic || o.InfoPicture == pic })
+}
+
+// removeStructure takes the class out. A removal of a class a map places, or
+// of one that moves the number of a class a map places, is asked first.
+func removeStructure(at *structureRowAt) error {
+	if !at.k.replace {
+		if ask := at.s.structureRemoveAsk(at.d.Structures, at.i); ask != nil {
+			return ask
 		}
-		pics := []string{r.Picture, r.Destroyed, r.InfoPicture}
-		d.Structures.Structures = slices.Delete(d.Structures.Structures, i, i+1)
-		for _, pic := range pics {
-			if pic == "" || !mod.HeldDraft(pic) || slices.ContainsFunc(d.Structures.Structures, func(o mod.Structure) bool {
-				return o.Picture == pic || o.Destroyed == pic || o.InfoPicture == pic
-			}) {
-				continue
-			}
-			if err := k.drop(pic); err != nil {
-				return err
-			}
-		}
-		return nil
 	}
-	if r.Off {
-		return gone
+	pics := []string{at.r.Picture, at.r.Destroyed, at.r.InfoPicture}
+	err := removeRecord(at)
+	for _, pic := range pics {
+		if err == nil && pic != "" && mod.HeldDraft(pic) && !namesStructurePicture(*at.list, pic) {
+			err = at.k.drop(pic)
+		}
 	}
-	number := func(lo, hi int) (int, error) {
-		n, err := strconv.Atoi(strings.TrimSpace(value))
-		if err != nil || n < lo || n > hi {
-			return 0, wordErr("editor.structures.err.number", value, lo, hi)
-		}
-		return n, nil
-	}
-	switch field {
-	case "name":
-		if value == "" {
-			return wordErr("editor.structures.err.noname")
-		}
-		r.Name = value
-		r.SetField("name")
-	case "height":
-		n, err := number(1, r.Rows())
-		if err != nil {
-			return err
-		}
-		if n*r.Width > mod.MaxStructureCells {
-			return wordErr("editor.structures.err.cells", r.Width*n, mod.MaxStructureCells)
-		}
-		r.Height = n
-		r.SetField("height")
-	case "health":
-		n, err := number(0, mod.MaxStructureHealth)
-		if err != nil {
-			return err
-		}
-		r.Health = n
-		r.SetField("health")
-	case "hover":
-		n, err := number(0, 1)
-		if err != nil {
-			return err
-		}
-		r.NoHover = n == 0
-		r.SetField("hover")
-	default:
-		return gone
-	}
-	return nil
+	return err
 }
 
 // structureRemoveAsk is the question a removal of class i of d puts: the

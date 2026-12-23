@@ -215,6 +215,10 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 				switch n := n.(type) {
 				case *ast.KeyValueExpr:
 					if key, ok := n.Key.(*ast.Ident); ok {
+						// A kind of record of a mod page reads the ids its words head.
+						if lit, ok := n.Value.(*ast.BasicLit); ok && key.Name == "words" {
+							args = append(args, &ast.BinaryExpr{X: lit, Op: token.ADD})
+						}
 						switch {
 						case key.Name == "word" || key.Name == "CopyRefused" || strings.HasSuffix(key.Name, "Word"):
 							args = append(args, n.Value)
@@ -256,6 +260,9 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 					}
 					if fn, ok := n.Fun.(*ast.Ident); ok && (fn.Name == "wordChoices" || fn.Name == "num" || fn.Name == "choice") {
 						args = append(args, n.Args...)
+					}
+					if fn, ok := n.Fun.(*ast.Ident); ok && fn.Name == "pageOwn" {
+						args = append(args, &ast.BinaryExpr{X: n.Args[0], Op: token.ADD})
 					}
 					if fn, ok := n.Fun.(*ast.Ident); ok && fn.Name == "word" && len(n.Args) == 1 {
 						args = append(args, n.Args[0])

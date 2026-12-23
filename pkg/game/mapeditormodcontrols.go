@@ -96,7 +96,7 @@ func (s *mapInspectionEdits) setModControl(key, value string) (*ui.InspectionDoc
 		}
 		return nil, true, err
 	}
-	known := isModMapKey(key) || key == "landing" || key == "add" || key == "remove" || key == "up" || key == "down" || rowTableKey(key)
+	known := isModMapKey(key) || key == "add" || key == "remove" || key == "up" || key == "down"
 	if !known {
 		return nil, false, nil
 	}
@@ -136,37 +136,6 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 		return s.addFolderMaps(w, value)
 	case copyModMapsKey, copyModMapsReplaceKey:
 		return s.copyModMaps(w, value, key == copyModMapsReplaceKey)
-	case "landing":
-		p.MainParty = false
-		if value == "2" {
-			p.MainParty, p.Party, p.Guest, p.Chapter, p.Gold = true, nil, 0, 0, 0
-			return nil
-		}
-		// A party array is no landing to choose: a row already written with
-		// one keeps it, and another landing replaces it.
-		if value == "1" && len(p.Party) > 0 {
-			return nil
-		}
-		if value == "0" {
-			n := p.mission(nil, nil, mod.MissionPlace{}).Companion()
-			if n != 0 && len(p.Party) > 0 {
-				return nil
-			}
-			if n == 0 {
-				c, e := s.inspector.loadCampaign()
-				if e != nil {
-					return e
-				}
-				m, e := testPlayGuest(c, s.inspector.archives.Containers)
-				if e != nil {
-					return e
-				}
-				n = m.Guest
-			}
-			p.Party, p.Guest, p.Chapter = nil, n, 0
-		} else {
-			return wordErr("editor.mod.err.landing")
-		}
 	case "up", "down":
 		if err := s.newModDocument(w); err != nil {
 			return err
@@ -241,7 +210,7 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 		}
 		return s.makeMission(w, d.Loose)
 	default:
-		return s.editRowTable(p, key, value)
+		return s.editPackageField(w, key, value)
 	}
 	return nil
 }
@@ -273,8 +242,7 @@ func (s *mapInspectionEdits) modCharacters() []mod.Character {
 }
 
 // rowTableKey reports that key is a field or button of one of the Missions
-// page's row tables (ui.ModMissionRowTables), which the page's controls edit
-// (editRowTable).
+// page's row tables (ui.ModMissionRowTables).
 func rowTableKey(key string) bool {
 	return ui.ModMissionRowTable(key) != ""
 }
