@@ -150,7 +150,7 @@ func TestAttackAdmissionUsesLiveEdgeDistanceBeforeApplication(t *testing.T) {
 		}
 		w.orderAcquire(0, asFoeA)
 		w.advanceAttack(0, nil)
-		// The first game's approach makes the turn (closeTurn).
+		// The first game turns on arrival.
 		if second && w.entities[0].AttackPhase != AttackReady {
 			t.Fatal("strike started before facing admission")
 		}

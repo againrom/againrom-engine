@@ -12,10 +12,7 @@ type groupRouteProfile struct {
 	guardRoute guardRouteRule
 	// constructsForOlderRegistry: a non-native registry gets its orders built.
 	constructsForOlderRegistry bool
-	// humanArm: a human's unit with no target takes no heal arm; else
-	// it does (AI-ACQUIRE-002, AI-349).
-	humanArm     humanArmRule
-	recordsBlows bool
+	recordsBlows               bool
 	// stampWindow: guard B's member cases 1 and 2 run from the stamp a
 	// failed approach route writes (R2-ENGINE-844, R2-ENGINE-873).
 	stampWindow bool
@@ -119,25 +116,6 @@ var targetlessRules = [...]targetlessRow{
 	targetlessEnds:      {ends: func(w *World, i int) bool { return w.engageHasNothingLeft(i) }},
 }
 
-// humanArmRule selects whether a human's unit with no target sets its order
-// byte to 0 when it is player controlled.
-type humanArmRule uint8
-
-const (
-	humanArmPlayerZeroes humanArmRule = iota
-	humanArmNone
-)
-
-// humanArmRow holds the test of a humanArmRule.
-type humanArmRow struct {
-	zeroes func(w *World, e Entity) bool
-}
-
-var humanArmRules = [...]humanArmRow{
-	humanArmPlayerZeroes: {zeroes: func(w *World, e Entity) bool { return w.playerControlledUnit(e) }},
-	humanArmNone:         {zeroes: func(*World, Entity) bool { return false }},
-}
-
 // programme is the programme byte a Group running order holds: the second
 // game holds its guard at 18, as every computer Group of its mission files
 // does (DIV-4285); every other order is its own byte.
@@ -148,7 +126,6 @@ func (p *groupRouteProfile) programme(order uint8) uint8 {
 var secondGameGroupRoute = groupRouteProfile{
 	guardRoute:                 guardRouteAt18,
 	constructsForOlderRegistry: true,
-	humanArm:                   humanArmNone,
 	recordsBlows:               true,
 	stampWindow:                true,
 	recentBlow:                 true,

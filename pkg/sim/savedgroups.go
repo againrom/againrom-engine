@@ -448,7 +448,7 @@ func (w *World) savedLiving(g *SavedGroup) ([]int, bool) {
 // on the cell the order names; the group pass then turns the order into a guard.
 func (w *World) savedMoveParked(i int, x, y int32) bool {
 	e := w.entities[i]
-	return e.X == x && e.Y == y && attackReachRules[w.game.orders.attackReach].parked(w, e)
+	return e.X == x && e.Y == y && w.restsOnCell(e)
 }
 
 func (w *World) savedMove(i int, o *SavedActorOrder) {

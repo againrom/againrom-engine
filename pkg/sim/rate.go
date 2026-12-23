@@ -12,9 +12,9 @@ package sim
 // runs the value of its build rules (PathFinding.SpeedMultiplier).
 //
 // slopeLimit and slopeShift are the height tilt: the two cells' height
-// difference saturates at plus or minus slopeLimit. The slope term shifts its
-// product by slopeShift. The first game shifts the signed product. The second
-// game shifts the magnitude of the uphill term before subtracting it.
+// difference saturates at plus or minus slopeLimit. The slope term shifts the
+// magnitude of its product by slopeShift and adds it downhill, subtracts it
+// uphill.
 //
 // fallbackMeanCost is what the law substitutes when the two cost bytes average
 // to zero. A world here carried no cost plane until 0076 and so always took it;
@@ -105,7 +105,13 @@ func (g gameProfile) rateOf(d Domain, multiplier, speed int32, costSrc, costDst,
 		if rise < -slopeLimit {
 			rise = -slopeLimit
 		}
-		v = slopeRules[g.slope](v, rise)
+		// The shift is of the term's magnitude (R2-ENGINE-1471), so a climb
+		// rounds towards the faster rate.
+		if rise < 0 {
+			v -= (v * -rise) >> slopeShift
+		} else {
+			v += (v * rise) >> slopeShift
+		}
 
 		// A byte-wide add: two costly cells CAN sum past 255 and wrap, and the
 		// law does not guard it. The mean is that wrapped byte halved, and a
@@ -124,27 +130,6 @@ func (g gameProfile) rateOf(d Domain, multiplier, speed int32, costSrc, costDst,
 		return rateCeil
 	}
 	return int32(v)
-}
-
-// slopeRule is the slope term's rounding: the rate v tilted by the saturated
-// rise.
-type slopeRule uint8
-
-const (
-	slopeShiftsSigned slopeRule = iota
-	slopeShiftsMagnitude
-)
-
-// slopeRules: the first game shifts the signed product; the second shifts
-// the magnitude of an uphill term before subtracting it.
-var slopeRules = [...]func(v, rise int64) int64{
-	slopeShiftsSigned: func(v, rise int64) int64 { return v + (v*rise)>>slopeShift },
-	slopeShiftsMagnitude: func(v, rise int64) int64 {
-		if rise < 0 {
-			return v - (v*-rise)>>slopeShift
-		}
-		return v + (v*rise)>>slopeShift
-	},
 }
 
 // diagonalStep is the per-axis step of a DIAGONAL move at rate v: the

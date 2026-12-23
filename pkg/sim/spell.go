@@ -1288,7 +1288,7 @@ func (w *World) releaseWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
 		return
 	}
 	// 3. neither reach nor sight is tested again: the attack admitted the cast
-	// at weaponCastInRange, and a victim that has walked off since is still
+	// at withinAttackRange, and a victim that has walked off since is still
 	// hit, as a book cast's release is (R2-ENGINE-1138; first game MAGIC-403).
 	// 4. and the row must actually land: weaponSpellApply's own refusals.
 	w.landWeaponSpell(ai, ti, rule, obs)
@@ -1541,9 +1541,9 @@ func (w *World) bookCastIndex(caster EntityID) (int, bool) {
 type castReachTest uint8
 
 const (
-	// reachOrder: a book order's admission and release.
+	// reachOrder: a book order's admission and release, and a scroll cast.
 	reachOrder castReachTest = iota
-	// reachChoice: the automatic cast's candidate test and a scroll cast.
+	// reachChoice: the automatic cast's candidate test.
 	reachChoice
 )
 
@@ -1562,35 +1562,23 @@ func (w *World) unitAimCell(t *Entity) (int32, int32) {
 // withinCastReach is the unit-target cast gate. The caster itself is always
 // in reach and any other target is within the cast's reach when the
 // footprint-gap distance of the two bodies does not exceed it (MAGIC-REACH-179;
-// R2-ENGINE-1143 for the second game's order). The second game's candidate
-// test keeps the whole-cell maximum axis between the two anchor cells
-// (R2-ENGINE-348). A cast at a cell measures the whole-cell maximum axis in
-// both games (MAGIC-REACH-180).
+// R2-ENGINE-1143 for the second game's order). The automatic cast's candidate
+// test is the whole-cell maximum axis between the two anchor cells
+// (R2-ENGINE-348). A cast at a cell measures the whole-cell maximum axis
+// (MAGIC-REACH-180).
 func (w *World) withinCastReach(caster, target *Entity, reach int64, test castReachTest) bool {
 	a := castReachEnd{id: caster.ID, x: caster.X, y: caster.Y, size: caster.TokenSize}
 	b := castReachEnd{id: target.ID, x: target.X, y: target.Y, size: target.TokenSize}
-	if test != reachChoice {
-		return withinFootprintCastReach(a, b, reach)
+	if test == reachChoice {
+		return withinCellCastReach(a, b, reach)
 	}
-	return castReachRules[w.game.castReach](a, b, reach)
+	return withinFootprintCastReach(a, b, reach)
 }
-
-type castReachRule uint8
-
-const (
-	castReachFootprint castReachRule = iota
-	castReachCell
-)
 
 type castReachEnd struct {
 	id   EntityID
 	x, y int32
 	size uint8
-}
-
-var castReachRules = [...]func(a, b castReachEnd, reach int64) bool{
-	castReachFootprint: withinFootprintCastReach,
-	castReachCell:      withinCellCastReach,
 }
 
 func withinFootprintCastReach(a, b castReachEnd, reach int64) bool {
@@ -2642,8 +2630,8 @@ func (w *World) attackRange(ci int) int64 {
 	return int64(e.Reach)
 }
 
-// The second game reads the mage's payable selection (R2-ENGINE-2996).
-// The first game's attack range excludes support spells.
+// attackSpell is the mage's selected book spell it can pay for now, whose
+// range its attack takes (R2-ENGINE-2996).
 func (w *World) attackSpell(e Entity) (SpellRule, bool) {
 	id := uint32(e.AutoSpell)
 	if id == 0 {
@@ -2653,10 +2641,7 @@ func (w *World) attackSpell(e Entity) (SpellRule, bool) {
 	if !ok {
 		return SpellRule{}, false
 	}
-	if w.game.orders.attackReach == attackReachLive {
-		return rule, skillMage(e) && bookAffords(e, rule)
-	}
-	return rule, w.AutoCastLevelOfSpell(e.AutoSpell) == 0 && e.Mana >= rule.ManaCost
+	return rule, skillMage(e) && bookAffords(e, rule)
 }
 
 // castReachOf is the cast reach of rule for caster e at e's own power.

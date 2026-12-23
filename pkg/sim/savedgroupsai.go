@@ -182,7 +182,9 @@ func (w *World) savedAcquire(i int, o *SavedActorOrder) {
 	case e.HasAttackTarget:
 		o.Raw[8] = 5
 		*o = w.ProjectActorAcquireOrder(e, *o)
-	case humanArmRules[w.game.groupRoute.humanArm].zeroes(w, e):
+	// A player's unit with nothing to attack holds no prepared order
+	// (AI-349, R2-ENGINE-1200).
+	case w.playerControlledUnit(e):
 		o.Raw[8] = 0
 	default:
 		o.Raw[8] = 0xb
@@ -220,7 +222,7 @@ func (w *World) savedGroupMove(i int, o *SavedActorOrder) {
 		w.savedAcquire(i, o)
 		return
 	}
-	if cellOf(&e) == o.walkCell() && e.Transit == 0 && attackReachRules[w.game.orders.attackReach].parked(w, e) && binary.LittleEndian.Uint32(o.Raw[0x50:]) == 0 {
+	if cellOf(&e) == o.walkCell() && e.Transit == 0 && w.restsOnCell(e) && binary.LittleEndian.Uint32(o.Raw[0x50:]) == 0 {
 		w.stopWalkOrder(i, true)
 	} else {
 		w.claimLatch(i, o)

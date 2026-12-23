@@ -89,7 +89,7 @@ func TestAScrollCastAtAWideTargetStartsAcrossTheFootprintGap(t *testing.T) {
 
 // TestTheSecondGameOrderReachIsTheFootprintGap: in the second game a book
 // order at a wide target is admitted and released at the footprint gap
-// (R2-ENGINE-1143); the candidate test and the scroll route keep the anchor
+// (R2-ENGINE-1143); the candidate test keeps the anchor
 // cells (R2-ENGINE-348).
 func TestTheSecondGameOrderReachIsTheFootprintGap(t *testing.T) {
 	t.Parallel()
@@ -118,8 +118,19 @@ func TestTheSecondGameOrderReachIsTheFootprintGap(t *testing.T) {
 	if events := StepObserved(far, []Command{spCast(1, 2, 1)}); len(events) != 0 || !far.orderStateAt(0).approaching() {
 		t.Fatalf("second game: the cast at gap distance 8 produced %d events or armed no approach", len(events))
 	}
-	// The candidate and scroll gate still measures the anchor cells.
-	if (&World{rom2: &rom2ScriptState{}, game: newGameProfile(ScriptROM2)}).withinCastReach(&Entity{ID: 1, X: 10, Y: 10, TokenSize: 1}, &Entity{ID: 2, X: 2, Y: 10, TokenSize: 2}, 7, reachChoice) {
-		t.Fatal("second game: the candidate gate admits anchor distance 8 at reach 7")
+	// In both games the automatic cast's candidate test measures the anchor
+	// cells, and a scroll cast at a unit measures the nearest body cell.
+	near, broad := Entity{ID: 1, X: 10, Y: 10, TokenSize: 1}, Entity{ID: 2, X: 2, Y: 10, TokenSize: 2}
+	for _, game := range []ScriptDialect{ScriptROM1, ScriptROM2} {
+		w := &World{game: newGameProfile(game), entities: []Entity{near, broad}}
+		if game == ScriptROM2 {
+			w.rom2 = &rom2ScriptState{}
+		}
+		if w.withinCastReach(&near, &broad, 7, reachChoice) {
+			t.Fatalf("game %d: the candidate test admits anchor distance 8 at reach 7", game)
+		}
+		if !w.scrollInReach(near, ScrollCast{Caster: 1, Target: 2}, 7) {
+			t.Fatalf("game %d: a scroll refuses nearest-cell distance 7 at reach 7", game)
+		}
 	}
 }

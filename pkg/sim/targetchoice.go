@@ -12,7 +12,15 @@ const (
 )
 
 type orderProfile struct {
-	attackReach attackReachRule
+	// acquiresAtAttackRange: a unit picks its own victims within its attack
+	// range (R2-ENGINE-1019, R2-ENGINE-2996), else its reach byte
+	// (AI-ACQUIRE-002).
+	acquiresAtAttackRange bool
+	// turnsAtSwing: the unit turns to its victim at the swing, else on
+	// arrival at its stop too (MAGIC-410, AI-414).
+	turnsAtSwing bool
+	// parksAtRest: a saved order parks only when no step is in progress.
+	parksAtRest bool
 	// standGroundScore: the stand-ground scorer folds only a ground candidate
 	// of reach above one onto the immobile column, as the ordinary one does
 	// (R2-ENGINE-1111; AI-REACH-072 folds any domain), and measures a wide body

@@ -19,6 +19,10 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM1] An attacking mage now keeps the range of the spell selected at this moment, as in the second game.
+- [ROM1] A unit walking uphill is now sometimes one unit of speed faster, as in the second game.
+- [ROM2] A scroll cast at a large unit now reaches as far as the same spell from the book.
+- [ROM1] A mage casting on its own now measures to one fixed cell of a large unit, so from some sides it comes closer before it casts.
 - [BASE] A save of the original in which a body still holds its weapon, or belongs to a unit your map does not have, now loads; before, the game refused the whole file.
 - [BASE] In a network game a skill raised while the hero window is open no longer splits the two machines.
 - [BASE] A hero's maximum health and mana now count the partly learned experience everywhere: when a thing is put on or taken off, in town, at the next mission's start and in saves.

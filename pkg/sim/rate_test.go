@@ -99,9 +99,8 @@ func TestTheGroundArmsSaturationsAndSubstitutions(t *testing.T) {
 		t.Errorf("uphill saturation: rate at -100 is %d, at -32 is %d, want equal", a, b)
 	}
 
-	// Uphill reduces and downhill increases, and the shift is arithmetic: the
-	// two must fall either side of the level rate rather than both above it,
-	// which is what a logical shift on the negative half would give.
+	// Uphill reduces and downhill increases: the two fall either side of the
+	// level rate.
 	level := (gameProfile{}).rateOf(DomainGround, shippedSpeedMultiplier, speed, 8, 8, 0, 0)
 	down := (gameProfile{}).rateOf(DomainGround, shippedSpeedMultiplier, speed, 8, 8, 32, 0)
 	up := (gameProfile{}).rateOf(DomainGround, shippedSpeedMultiplier, speed, 8, 8, 0, 32)
@@ -109,14 +108,12 @@ func TestTheGroundArmsSaturationsAndSubstitutions(t *testing.T) {
 		t.Errorf("uphill %d, level %d, downhill %d: want strictly increasing", up, level, down)
 	}
 
-	// THE SHIFT IS ARITHMETIC AND NOT A DIVIDE, which the ordering above cannot
-	// see: the two agree wherever the quotient is exact, and every whole
-	// direction step at this speed is exact. Here it is not — a rate of 8 tilted
-	// by −1 gives −8 over 64, which an arithmetic shift floors to −1 and a
-	// truncating divide takes to 0 — and the mean cost is 1, so the difference
-	// survives the divide and the clamp instead of being swallowed by them.
-	if v := (gameProfile{}).rateOf(DomainGround, shippedSpeedMultiplier, 1, 2, 0, 0, 1); v != 7 {
-		t.Errorf("an inexact uphill tilt: rate = %d, want 7 — a truncating divide gives 8", v)
+	// An inexact uphill term shifts its magnitude: a rate of 8 tilted by -1
+	// loses 8 >> 6 = 0, where a shift of the signed product would take 1.
+	for _, game := range []ScriptDialect{ScriptROM1, ScriptROM2} {
+		if v := newGameProfile(game).rateOf(DomainGround, shippedSpeedMultiplier, 1, 2, 0, 0, 1); v != 8 {
+			t.Errorf("game %d: an inexact uphill tilt: rate = %d, want 8", game, v)
+		}
 	}
 
 	// The cost add is a BYTE add, and the case has to survive the divide to say

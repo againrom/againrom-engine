@@ -320,8 +320,8 @@ func (w *World) approach(s *routeScratch, i int) int {
 	latched := w.entities[i].AttackPhase != AttackReady
 	// An armed approach closes to closedOn's own distance (MAGIC-239).
 	if w.closedOn(i, ti) && !w.orderStateAt(i).approaching() {
-		if !latched {
-			attackReachRules[w.game.orders.attackReach].closeTurn(w, i, ti)
+		if !latched && !w.game.orders.turnsAtSwing {
+			w.turnToActor(i, ti)
 		}
 		w.restAt(s, i)
 		return -1
@@ -534,89 +534,37 @@ func (w *World) stopWalkOrder(i int, latch bool) {
 // An armed attack spell is closed on the same reach test its release's
 // target choice uses, withinCastReach at reachChoice, against attackRange:
 // the mage walks until the target is within the spell's cast reach, not
-// until the nearest body cell is at the edge distance. A caster whose
-// weaponSpell is eligible (FR-2b) is closed on at weaponCastInRange, the
-// distance its attack is admitted at, and a striker at inReach. Sight is no
-// term: the caster stops there whether or not it sees the victim
-// (R2-ENGINE-1136, R2-ENGINE-1139; first game MAGIC-410).
+// until the nearest body cell is at the edge distance. A carried
+// weapon spell and a striker are closed on at withinAttackRange, the
+// distance the attack is admitted at. Sight is no term: the unit stops there
+// whether or not it sees the victim (R2-ENGINE-1136, R2-ENGINE-1139).
 func (w *World) closedOn(i, ti int) bool {
 	a, t := w.entities[i], w.entities[ti]
 	if _, ok := w.attackSpell(a); ok {
 		return w.withinCastReach(&a, &t, w.attackRange(i), reachChoice)
 	}
-	if _, ok := w.weaponSpell(a); ok {
-		return w.weaponCastInRange(i, ti)
-	}
-	return attackReachRules[w.game.orders.attackReach].strike(w, i, ti)
-}
-
-type attackReachRule uint8
-
-const (
-	attackReachStatic attackReachRule = iota
-	attackReachLive
-)
-
-type attackReachRow struct {
-	// acquire is the range a unit picks its own victims within: the reach byte
-	// (AI-ACQUIRE-002, AI-327), or the attack range with the selected spell
-	// (R2-ENGINE-1019, R2-ENGINE-2996).
-	acquire    func(w *World, i int) int64
-	strike     func(w *World, i, ti int) bool
-	weaponCast func(w *World, ai, ti int) bool
-	// closeTurn turns the actor to its victim once it has closed on it.
-	closeTurn func(w *World, i, ti int)
-	// holdTurn reports whether the weapon-cast arm waits on its turn.
-	holdTurn func(w *World, i, ti int, aligned bool) bool
-	// parked reports whether a saved order's actor stands still on its cell.
-	parked func(w *World, e Entity) bool
-}
-
-var attackReachRules = [...]attackReachRow{
-	attackReachStatic: {
-		acquire:    func(w *World, i int) int64 { return int64(w.entities[i].Reach) },
-		strike:     (*World).strikeInReach,
-		weaponCast: (*World).strikeInReach,
-		closeTurn:  func(w *World, i, ti int) { w.turnToActor(i, ti) },
-		holdTurn:   func(w *World, i, ti int, _ bool) bool { return w.turnToActor(i, ti) },
-		parked:     func(*World, Entity) bool { return true },
-	},
-	attackReachLive: {
-		acquire:    (*World).attackRange,
-		strike:     (*World).withinAttackRange,
-		weaponCast: (*World).withinAttackRange,
-		closeTurn:  func(*World, int, int) {},
-		holdTurn: func(w *World, i, ti int, aligned bool) bool {
-			return w.turnToActor(i, ti) || !aligned
-		},
-		parked: func(w *World, e Entity) bool { return e.Transit == 0 && !w.motionActive(e.ID) },
-	},
+	return w.withinAttackRange(i, ti)
 }
 
 // acquireReach is the range actor i picks its own victims within.
 func (w *World) acquireReach(i int) int64 {
-	return attackReachRules[w.game.orders.attackReach].acquire(w, i)
+	if w.game.orders.acquiresAtAttackRange {
+		return w.attackRange(i)
+	}
+	return int64(w.entities[i].Reach)
 }
 
-func (w *World) strikeInReach(i, ti int) bool {
-	return w.edgeInReach(w.entities[i], w.entities[ti])
+// restsOnCell reports whether a saved order's actor may park on its cell.
+func (w *World) restsOnCell(e Entity) bool {
+	return !w.game.orders.parksAtRest || e.Transit == 0 && !w.motionActive(e.ID)
 }
 
-// withinAttackRange is the second game's attack admission: the edge distance
-// of the two bodies at their current positions is at most the attack range
-// (R2-ENGINE-1106, R2-ENGINE-397).
+// withinAttackRange is the attack admission of a blow and of a spell weapon:
+// the edge distance of the two bodies at their current positions is at most
+// the attack range (R2-ENGINE-1106, R2-ENGINE-397). A spell weapon's cast
+// begins at the strike's phase 5 (R2-ENGINE-543); its release asks no distance.
 func (w *World) withinAttackRange(i, ti int) bool {
 	return int64(w.targetEdgeDistance(w.entities[i], w.entities[ti])) <= w.attackRange(i)
-}
-
-// weaponCastInRange reports whether caster ai stands close enough to victim
-// ti to begin its weapon spell; the release asks no distance. The first game compares the
-// edge distance with the weapon reach, the operand of both the approach stop
-// and the act gate; the spell's range is neither (MAGIC-409, MAGIC-410). The
-// second game admits a spell weapon's attack as any attack and turns it into
-// the cast at the strike's phase 5 (R2-ENGINE-1106, R2-ENGINE-543).
-func (w *World) weaponCastInRange(ai, ti int) bool {
-	return attackReachRules[w.game.orders.attackReach].weaponCast(w, ai, ti)
 }
 
 // walkTo gives entity i a destination and takes it out of its layer's plane if
@@ -767,7 +715,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 			}
 		} else {
 			aligned := e.Facing == w.headingBetween(*e, position)
-			if attackReachRules[w.game.orders.attackReach].holdTurn(w, i, ti, aligned) {
+			if w.turnToActor(i, ti) || w.game.orders.turnsAtSwing && !aligned {
 				return
 			}
 		}

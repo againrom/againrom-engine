@@ -106,9 +106,6 @@ type gameProfile struct {
 	// session map; the zero row is the return's search.
 	sessionLeave placeSearch
 
-	// castReach: unit-target reach rule for automatic and scroll casts
-	// (castReachRules, R2-ENGINE-348, R2-ENGINE-1143).
-	castReach castReachRule
 	// blowRelation: reverse-hostility gate on area blows (blowRelationRules).
 	blowRelation blowRelationRule
 	// bookWalkNoFallback: the engage book walk has no fallback row.
@@ -116,8 +113,6 @@ type gameProfile struct {
 	// retreatMode: the rule that turns a retreat setting into thresholds
 	// (retreatModeRules).
 	retreatMode retreatModeRule
-	// slope: the rounding of the ground rate's slope term (slopeRules).
-	slope slopeRule
 	// fleeSightExtra: the Wimpy test's hostile square is this many rings wider
 	// than the mover's search radius (R2-ENGINE-506); the first game adds none.
 	fleeSightExtra int64
@@ -327,11 +322,9 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				nativeTargetOrders:         false,
 				buildings:                  firstGameBuildings,
 				sessionLeave:               placeSearch{},
-				castReach:                  castReachFootprint,
 				blowRelation:               blowRelationBoth,
 				bookWalkNoFallback:         false,
 				retreatMode:                retreatModeUniform,
-				slope:                      slopeShiftsSigned,
 				fleeSightExtra:             0,
 				fleeTeleports:              false,
 				cellMoveRetries:            false,
@@ -403,11 +396,9 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				nativeTargetOrders:         true,
 				buildings:                  secondGameBuildings,
 				sessionLeave:               secondGameSearch,
-				castReach:                  castReachCell,
 				blowRelation:               blowRelationAreaGated,
 				bookWalkNoFallback:         true,
 				retreatMode:                retreatModeByClass,
-				slope:                      slopeShiftsMagnitude,
 				fleeSightExtra:             5,
 				fleeTeleports:              true,
 				cellMoveRetries:            true,
@@ -436,11 +427,13 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				blow:                       secondGameBlow,
 				skillAward:                 secondGameSkillAward,
 				orders: orderProfile{
-					attackReach:        attackReachLive,
-					standGroundScore:   true,
-					primaryCells:       true,
-					supportOrder:       true,
-					keepsWaitingScroll: true,
+					acquiresAtAttackRange: true,
+					turnsAtSwing:          true,
+					parksAtRest:           true,
+					standGroundScore:      true,
+					primaryCells:          true,
+					supportOrder:          true,
+					keepsWaitingScroll:    true,
 					attackRegroup: attackRegroupRule{
 						vetoRegroup:       true,
 						attachLeaveStates: []uint8{actorStateDefend, actorStateFollow, actorStateAcquire, actorStateRetreat, actorStatePickupComplete, actorStateSupport},
