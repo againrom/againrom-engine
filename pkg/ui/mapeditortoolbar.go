@@ -281,15 +281,12 @@ func (e *MapEditor) ToolbarState(key string) (on, disabled, ok bool) {
 	return false, false, false
 }
 
-func (e *MapEditor) toolbarPress(p image.Point) {
-	switch part, i := e.toolbarLayout().hit(p); part {
-	case popupClose:
-		e.dockToolbar()
-	case popupBarCellPart:
-		if t := e.toolStates()[i]; !t.closed {
+func (e *MapEditor) toolbarActs() popupActs {
+	return popupActs{Close: e.dockToolbar, Parts: popupParts{popupBarCellPart: func(c popupPress) {
+		if t := e.toolStates()[c.n]; !t.closed {
 			e.menuAct(t.key)
 		}
-	}
+	}}}
 }
 
 func (e *MapEditor) toolTip(p image.Point) (string, image.Rectangle, bool) {

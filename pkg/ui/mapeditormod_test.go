@@ -213,7 +213,7 @@ func TestModWindowTabAnswersAWaitingConfirmationAsCancel(t *testing.T) {
 		} else {
 			s, _, _ := e.modSpec()
 			r := layoutPopup(s, e.font, e.bodyFont()).Tabs[1]
-			e.modPress(r.Min.Add(r.Size().Div(2)))
+			e.windowPress(popObject, r.Min.Add(r.Size().Div(2)), false)
 		}
 		if e.modPage != modPageGraph || e.modConfirm != "" || len(calls.lines) != before {
 			t.Fatalf("byKey %v: page %d confirm %q calls %v", byKey, e.modPage, e.modConfirm, calls.lines[before:])

@@ -228,7 +228,7 @@ var brushModes = [brushModeCount]brushRow{
 			rows: []brushRowKind{brushRowSize, brushRowShape, brushRowStrength}, list: true}},
 	brushObjects: {key: "objects", menu: "brush.objects", help: screenObjects,
 		plane: BrushPlaneObjects, marker: BrushPlaneTerrain, list: brushListObjects, grid: brushGridPlace,
-		window: brushWindow{titleWord: "editor.bar.objects", helpWords: []string{"editor.bar.objects.help"},
+		window: brushWindow{titleWord: "editor.bar.objects", bar: "objects", emptyWord: "editor.palette.noobjects", helpWords: []string{"editor.bar.objects.help"},
 			rows: []brushRowKind{brushRowSize, brushRowShape}, list: true, picture: true}},
 	brushPassability: {key: "passability", menu: "brush.passability", help: screenPassability,
 		plane: BrushPlanePassability, marker: BrushPlaneTerrain, list: brushListPassability,
@@ -243,9 +243,9 @@ var brushModes = [brushModeCount]brushRow{
 // The Trees windows the objects list shows while the Trees palette is on:
 // One kind lists the tree classes, Forest ticks its kinds in the grid alone.
 var (
-	treesWindow = brushWindow{titleWord: "editor.bar.trees", helpWords: []string{"editor.bar.trees.help"},
+	treesWindow = brushWindow{titleWord: "editor.bar.trees", bar: "trees", emptyWord: "editor.palette.notrees", helpWords: []string{"editor.bar.trees.help"},
 		rows: []brushRowKind{brushRowTool, brushRowSize, brushRowShape}, list: true, picture: true}
-	forestWindow = brushWindow{titleWord: "editor.bar.trees", helpWords: []string{"editor.bar.trees.help"},
+	forestWindow = brushWindow{titleWord: "editor.bar.trees", bar: "trees", emptyWord: "editor.palette.notrees", helpWords: []string{"editor.bar.trees.help"},
 		rows: []brushRowKind{brushRowTool, brushRowSize, brushRowShape, brushRowDensity}}
 )
 
@@ -516,9 +516,11 @@ func (e *MapEditor) brushShapeWord(shape BrushShape) string {
 // brushWindow is one brush window as data for the one brush window builder,
 // brushBody: the word of its title, the words its
 // title's (?) says, its rows in order, and whether it shows its list and a
-// picture beside the list.
+// picture beside the list. A palette's has a bar entry and a word for none.
 type brushWindow struct {
 	titleWord string
+	bar       string
+	emptyWord string
 	helpWords []string
 	rows      []brushRowKind
 	list      bool

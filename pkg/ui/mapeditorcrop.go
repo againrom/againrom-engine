@@ -234,9 +234,9 @@ func (e *MapEditor) pictureCropSpec() popupSpec {
 }
 
 // cropPress takes hold of the frame at point at of the window laid out as l.
-func (e *MapEditor) cropPress(l popupLayout, at image.Point, _ int) {
+func (e *MapEditor) cropPress(c popupPress) {
 	if p := e.prompt.crop; p != nil {
-		p.press(at.Sub(l.Canvas.Min.Sub(l.CanvasAt)))
+		p.press(c.at.Sub(c.l.Canvas.Min.Sub(c.l.CanvasAt)))
 	}
 }
 

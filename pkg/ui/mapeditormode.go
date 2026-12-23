@@ -284,37 +284,28 @@ func (e *MapEditor) barWindow() string {
 	if run, ok := e.addRunning(); ok && run.brush {
 		return "objects"
 	}
-	switch e.listKind() {
-	case "panel":
+	if bar := e.shownList().bar; bar != nil {
+		return bar(e)
+	}
+	return ""
+}
+
+func (e *MapEditor) reportBar() string {
+	if e.panel {
 		return "panel"
-	case "records":
-		if c, ok := categoryOf(e.filter); ok {
-			return c.key
-		}
-	case "report":
-		if e.panel {
-			return "panel"
-		}
-		if c, ok := categoryOf(e.filter); ok && e.listShown {
-			return c.key
-		}
+	}
+	if c, ok := categoryOf(e.filter); ok && e.listShown {
+		return c.key
+	}
+	return e.barOwner
+}
+
+func (e *MapEditor) ownerBar() string {
+	if e.barOwner != "" && (!e.objectHidden && (e.selected != -1 || e.groupSel.set || e.messagePage != 0) || e.selectionWindow() || e.prompt.kind == promptPlace) {
 		return e.barOwner
-	case "brush":
-		if e.shownBrush().list == brushListObjects {
-			if e.brush.forest.trees || e.brush.forest.on {
-				return "trees"
-			}
-			return "objects"
-		}
-	case "":
-		if !e.objectHidden && (e.selected != -1 || e.groupSel.set || e.messagePage != 0) || e.selectionWindow() || e.prompt.kind == promptPlace {
-			if e.barOwner != "" {
-				return e.barOwner
-			}
-		}
-		if !e.objectHidden && e.selectedTrigger() >= 0 {
-			return "scripts"
-		}
+	}
+	if !e.objectHidden && e.selectedTrigger() >= 0 {
+		return "scripts"
 	}
 	return ""
 }

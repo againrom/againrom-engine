@@ -1162,7 +1162,7 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 			s.Canvas, s.Drops = e.modWorldMap(f.WorldMap, room, true)
 		}
 	}
-	// modPress hits this spec itself, so it stands where objectSpec does.
+	s.Acts = e.modActs()
 	e.keepInRoom(popObject, &s)
 	return s, links, true
 }
@@ -1430,142 +1430,129 @@ func (e *MapEditor) mapsFolderQuestion() pathQuestion {
 	}
 }
 
-func (e *MapEditor) modPress(p image.Point) bool {
-	w := e.windowRules()
-	if w.runButton == nil {
-		return false
-	}
-	// The press hits the window as drawn, after the room has stood it.
-	s, _, _ := e.objectSpec()
-	l := layoutPopup(s, e.font, e.bodyFont())
-	part, n := l.hit(p)
-	if part == popupClose {
-		if e.applyModField() != nil {
-			return true
-		}
-		e.closeObject()
-		return true
-	}
-	if part == popupButton {
-		e.modButton(n)
-		return true
-	}
-	if part == popupStretch {
-		e.stretchPopup(popObject, &e.modFull)
-		return true
-	}
-	if part == popupTab {
-		e.turnModPage(n)
-		return true
-	}
-	if e.modConfirm != "" {
-		return true
-	}
-	if part == popupNote {
-		if page, ok := e.modStatusLinks[n]; ok {
-			if k := slices.Index(e.modPages(), page); k >= 0 {
-				e.turnModPage(k)
-			}
-			return true
+// modActs are the presses of the mod window. While a question waits only its
+// buttons, the tabs, the stretch and the cross answer.
+func (e *MapEditor) modActs() popupActs {
+	field := func(c popupPress) {
+		if e.applyModField() == nil {
+			e.objectRowPress(c.part, c.n)
 		}
 	}
-	if e.carryPress(s, part, n, p) {
-		return true
-	}
-	if part == popupGridPart {
-		e.modGridPress(n)
-		return true
-	}
-	if part == popupRowSlot {
-		if row, k := n/popupSlotMax, n%popupSlotMax; row < len(s.Rows) && k < len(s.Rows[row].Slots) {
-			e.modSlotPick(s.Rows[row].Slots[k].Key)
-		}
-		return true
-	}
-	if part == popupListBar {
-		return true
-	}
-	if part == popupListRow {
-		// A row of the page's table runs the action its key names.
-		top, count := s.List.Visible()
-		if e.applyModField() == nil && n < count && top+n < len(e.obj.tableKeys) {
-			_ = e.modAction(e.obj.tableKeys[top+n], "")
-		}
-		return true
-	}
-	if part == popupCanvasBox || part == popupCanvasGround {
+	canvas := func(c popupPress) {
 		if e.pageRules().graph {
-			e.graphPress(part, n, p)
+			e.graphPress(c.part, c.n, c.at)
 		}
-		if f, ok := e.modWorldMapField(); ok && part == popupCanvasBox {
-			e.modCarryClick(s, part, n)
+		if f, ok := e.modWorldMapField(); ok && c.part == popupCanvasBox {
+			e.modCarryClick(c.s, c.part, c.n)
 		} else if ok {
-			e.worldMapClick(s, l, f, p)
-		}
-		return true
-	}
-	if part == popupRowButton || part == popupRowControl || part == popupRowControl2 || part == popupRowLine {
-		if err := e.applyModField(); err != nil {
-			return true
+			e.worldMapClick(c.s, c.l, f, c.at)
 		}
 	}
-	if part == popupRowButton {
-		if row, k, ok := l.rowButtonAt(p); ok && s.Rows[row].Kind == popupStrip {
-			e.stripPress(l, row, k)
-			return true
-		}
-		if row, k, ok := l.rowButtonAt(p); ok {
-			if i, found := e.obj.rowField[row]; found {
-				key := e.obj.fields[i].Key
-				if detail, ok := w.characterDetail(key); k == 1 && ok {
-					_ = w.action(e, detail+"remove", "")
-					return true
-				}
-				if key == w.source {
-					_ = w.action(e, "remove", "")
-					return true
-				}
+	return popupActs{
+		Close: func() {
+			if e.applyModField() == nil {
+				e.closeObject()
 			}
-			if actions := e.obj.rowActs[row]; k < len(actions) {
-				// A row's button opens its mission, or runs the key its map
-				// action names.
-				key := w.source
-				if keys := e.obj.modKeys[row]; k < len(keys) && keys[k] != "" {
-					key = keys[k]
-				}
-				if picks := e.obj.modPicks[row]; k < len(picks) && picks[k] != nil {
-					f := *picks[k]
-					first := ""
-					if len(f.Choices) > 0 {
-						first = strconv.FormatInt(f.Choices[0].Value, 10)
+		},
+		Tab:    func(n int) { e.turnModPage(n) },
+		Button: func(n int) { _ = e.modButton(n) },
+		First: func(c popupPress) bool {
+			switch c.part {
+			case popupClose, popupButton, popupStretch, popupTab:
+				return false
+			}
+			return e.modConfirm != "" || e.carryPress(c.s, c.part, c.n, c.at)
+		},
+		Parts: popupParts{
+			popupStretch: func(popupPress) { e.stretchPopup(popObject, &e.modFull) },
+			popupNote: func(c popupPress) {
+				if page, ok := e.modStatusLinks[c.n]; ok {
+					if k := slices.Index(e.modPages(), page); k >= 0 {
+						e.turnModPage(k)
 					}
-					e.openPrompt(editorPrompt{kind: promptModChoice, path: first, pick: &modPick{field: f, key: key, value: actions[k]}})
-					return true
 				}
-				if ask := modPathRows[key]; ask != nil && actions[k] == "" {
-					e.askPathQuestion(ask(e))
-					return true
+			},
+			popupGridPart: func(c popupPress) { e.modGridPress(c.n) },
+			popupRowSlot: func(c popupPress) {
+				if row, k := c.n/popupSlotMax, c.n%popupSlotMax; row < len(c.s.Rows) && k < len(c.s.Rows[row].Slots) {
+					e.modSlotPick(c.s.Rows[row].Slots[k].Key)
 				}
-				// A button whose field names host file kinds asks for the
-				// file first, as the field's own press does.
-				if i := slices.IndexFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key && f.Action && len(f.Pick) > 0 }); i >= 0 && actions[k] == "" {
-					e.askPathQuestion(e.modPickQuestion(e.obj.fields[i]))
-					return true
+			},
+			// A row of the page's table runs the action its key names.
+			popupListRow: func(c popupPress) {
+				top, count := c.s.List.Visible()
+				if e.applyModField() == nil && c.n < count && top+c.n < len(e.obj.tableKeys) {
+					_ = e.modAction(e.obj.tableKeys[top+c.n], "")
 				}
-				_ = e.modAction(key, actions[k])
-				return true
-			}
+			},
+			popupCanvasBox: canvas, popupCanvasGround: canvas,
+			popupRowControl: field, popupRowControl2: field,
+			popupRowLine: func(c popupPress) {
+				if e.applyModField() != nil {
+					return
+				}
+				if k, ok := e.modListRow[c.n]; ok && e.pageRules().emptyWord != "" {
+					e.modChosen[e.modPage], e.obj.detail = k, ""
+					return
+				}
+				e.objectRowPress(c.part, c.n)
+			},
+			popupRowButton: func(c popupPress) {
+				if e.applyModField() == nil {
+					e.modRowButton(c)
+				}
+			},
+		},
+	}
+}
+
+func (e *MapEditor) modRowButton(c popupPress) {
+	w, row, k := e.windowRules(), c.n, c.button
+	if c.s.Rows[row].Kind == popupStrip {
+		e.stripPress(c.l, row, k)
+		return
+	}
+	if i, found := e.obj.rowField[row]; found {
+		key := e.obj.fields[i].Key
+		if detail, ok := w.characterDetail(key); k == 1 && ok {
+			_ = w.action(e, detail+"remove", "")
+			return
+		}
+		if key == w.source {
+			_ = w.action(e, "remove", "")
+			return
 		}
 	}
-	if k, ok := e.modListRow[n]; ok && part == popupRowLine && e.pageRules().emptyWord != "" {
-		e.modChosen[e.modPage], e.obj.detail = k, ""
-		return true
+	actions := e.obj.rowActs[row]
+	if k >= len(actions) {
+		e.objectRowPress(c.part, row)
+		return
 	}
-	if part == popupRowButton || part == popupRowControl || part == popupRowControl2 || part == popupRowLine {
-		e.objectRowPress(part, n)
-		return true
+	// A row's button opens its mission, or runs the key its map action names.
+	key := w.source
+	if keys := e.obj.modKeys[row]; k < len(keys) && keys[k] != "" {
+		key = keys[k]
 	}
-	return false
+	if picks := e.obj.modPicks[row]; k < len(picks) && picks[k] != nil {
+		f := *picks[k]
+		first := ""
+		if len(f.Choices) > 0 {
+			first = strconv.FormatInt(f.Choices[0].Value, 10)
+		}
+		e.openPrompt(editorPrompt{kind: promptModChoice, path: first, pick: &modPick{field: f, key: key, value: actions[k]}})
+		return
+	}
+	if ask := modPathRows[key]; ask != nil && actions[k] == "" {
+		e.askPathQuestion(ask(e))
+		return
+	}
+	// A button whose field names host file kinds asks for the file first, as
+	// the field's own press does.
+	if i := slices.IndexFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key && f.Action && len(f.Pick) > 0 }); i >= 0 && actions[k] == "" {
+		e.askPathQuestion(e.modPickQuestion(e.obj.fields[i]))
+		return
+	}
+	_ = e.modAction(key, actions[k])
 }
 
 func (e *MapEditor) modButtonCount() int {

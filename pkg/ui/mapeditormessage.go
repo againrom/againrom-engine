@@ -589,6 +589,7 @@ func (e *MapEditor) messageSpec() (popupSpec, []int, bool) {
 	}
 	o.fieldsTop = max(0, min(o.fieldsTop, fieldsLines(s)-s.MaxRows))
 	s.ColumnTops = []int{e.objectTop, o.fieldsTop}
+	e.messageActs(&s)
 	return s, make([]int, len(s.Rows)), true
 }
 

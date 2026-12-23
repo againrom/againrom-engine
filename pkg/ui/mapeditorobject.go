@@ -158,7 +158,6 @@ type objectWindowRules struct {
 	rows                           func(*MapEditor) (popupSpec, []int, bool)
 	commitField                    func(*MapEditor) error
 	buttons                        func(*MapEditor) []modButtonRow
-	runButton                      func(*MapEditor, int) error
 	action                         func(*MapEditor, string, string) error
 	key                            func(*MapEditor, string) (bool, error)
 	notes                          windowNotes
@@ -196,7 +195,7 @@ func (e *MapEditor) selectWindow(row *objectWindowRules) { e.windowRow = row }
 // fields, buffered until Apply, with no scope, buttons, notes or toolbar.
 var objectWindowRow = objectWindowRules{
 	record: -1, scope: nil, rows: nil, commitField: nil,
-	buttons: nil, runButton: nil, action: nil, key: nil,
+	buttons: nil, action: nil, key: nil,
 	notes: windowNotes{}, fieldsTop: nil, gridTop: nil,
 	chain: "", characterSuffix: "", source: "", toolbar: nil,
 	searchChoices: false, keepOnSwitch: false, modal: false, bind: objectWindowBind,
@@ -223,8 +222,8 @@ func init() {
 	modWindowRow = objectWindowRules{
 		record: modObjectRecord, scope: (*MapEditor).modFieldScope,
 		rows: (*MapEditor).modSpec, commitField: (*MapEditor).applyModField,
-		buttons: (*MapEditor).activeModButtons, runButton: (*MapEditor).modButton,
-		action: (*MapEditor).modAction, key: (*MapEditor).modKey,
+		buttons: (*MapEditor).activeModButtons,
+		action:  (*MapEditor).modAction, key: (*MapEditor).modKey,
 		notes: windowNotes{lines: modNotesShown},
 		chain: ModChainKey, characterSuffix: ".character", source: "source",
 		toolbar:       []string{"add", "up", "down", "remove"},
@@ -1007,6 +1006,69 @@ func (e *MapEditor) focusObjectField(i int) {
 	}
 }
 
+// objectActs gives s the presses of a record's window. row is a press on a
+// row that opens nothing, button one on a row's button and act one on a button
+// of the button row without an act; nil does nothing.
+func (e *MapEditor) objectActs(s *popupSpec, links []int, row, button func(popupPress), act func(int)) {
+	line := func(c popupPress) {
+		link := 0
+		if c.n < len(links) {
+			link = links[c.n]
+		}
+		f, opens := e.obj.rowOpen[c.n]
+		switch {
+		case opens && c.s.Rows[c.n].Kind == popupLink:
+			e.openParameter(f)
+		case link > 0:
+			e.followReference(link)
+		case link < 0 && e.hasUsedBy() && e.doc.Records[-link-1].Kind.Scripted():
+			e.openObjectUse(-link - 1)
+		case link < 0:
+			e.openObjectRecord(-link-1, true)
+		case row != nil:
+			row(c)
+		}
+	}
+	s.Acts.Close, s.Acts.Switch, s.Acts.Button = func() { e.cancelPopup() }, e.switchView, act
+	s.Acts.Tab = func(n int) { e.obj.section, e.obj.open, e.obj.focus, e.objectTop = n, -1, -1, 0 }
+	s.Acts.Parts = popupParts{popupRowLine: line, popupRowControl: line, popupRowButton: button}
+}
+
+func (e *MapEditor) objectFieldPress(c popupPress) { e.objectRowPress(c.part, c.n) }
+
+func (e *MapEditor) objectRowButton(c popupPress) {
+	e.objectRowPress(c.part, c.n)
+	if c.s.Rows[c.n].Kind == popupDirection {
+		e.chooseObjectChoice(c.button)
+	}
+}
+
+// messageActs: a press beside the open speaker grid and its field closes it.
+func (e *MapEditor) messageActs(s *popupSpec) {
+	e.objectActs(s, nil, func(c popupPress) {
+		if _, ok := e.scriptVariableRow(e.selected); !ok {
+			e.objectRowPress(c.part, c.n)
+		}
+	}, func(c popupPress) { e.messageRowButton(c.n, c.button) }, e.objectButton)
+	s.Acts.First = func(c popupPress) bool {
+		o := &e.obj
+		if o.messageGrid == 0 || c.part == popupGridPart || c.part == popupGridBar {
+			return false
+		}
+		f, ok := o.rowField[c.n]
+		ok = ok && (c.part == popupRowControl || c.part == popupRowLine || c.part == popupRowButton)
+		if !ok || f < 0 || f >= len(o.fields) || !o.fields[f].Grid {
+			o.messageGrid = 0
+		}
+		return false
+	}
+	s.Acts.Parts[popupGridPart] = func(c popupPress) { e.messageGridPress(c.n) }
+	s.Acts.Parts[popupRowGrip] = func(c popupPress) {
+		e.obj.open = -1
+		e.drag, e.dragFrom, e.dragEdge, e.dragCard = popObject, c.at, 0, c.n+1
+	}
+}
+
 // objectRowPress is a press on a field row or the cell's pick button.
 func (e *MapEditor) objectRowPress(part popupPart, n int) {
 	o := &e.obj
@@ -1388,10 +1450,6 @@ func (e *MapEditor) endFieldTyping() {
 
 // objectButton is Apply (0) or Cancel (1).
 func (e *MapEditor) objectButton(n int) {
-	if run := e.windowRules().runButton; run != nil {
-		_ = run(e, n)
-		return
-	}
 	if n == 3 && e.unitWindowShown() && e.unitModeShown().backWord != "" {
 		e.unitSummaryBack()
 		return

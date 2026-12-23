@@ -9,12 +9,7 @@ type Palette uint8
 
 const editorCellSpellsFilter = 11
 
-func (e *MapEditor) paletteListsRecords() bool {
-	if c, ok := categoryOf(e.filter); ok {
-		return c.listRecords || c.members == membersScripts
-	}
-	return false
-}
+func (e *MapEditor) paletteListsRecords() bool { return recordWindows[e.filter].rows != nil }
 
 const (
 	PaletteOwn        Palette = iota
@@ -103,31 +98,31 @@ func (e *MapEditor) PaletteHolds(p Palette) (kinds []int64, objects []int) {
 }
 
 // emptyPaletteNote is the plain words of a palette that holds no record in
-// one of its categories, empty when it holds one in each: Structures with no
-// structure kind; Objects with no decoration object class or no decoration
-// structure kind; Trees with no tree class.
+// one of its categories, empty when it holds one in each.
 func (e *MapEditor) emptyPaletteNote() []string {
+	if empty := e.shownList().empty; empty != nil {
+		return empty(e)
+	}
+	return nil
+}
+
+func (e *MapEditor) nothingPlaced(word string) []string {
+	if _, ok := e.addHost(); ok && len(e.placeShown()) == 0 {
+		return []string{e.word(word)}
+	}
+	return nil
+}
+
+// brushEmpty is Objects with no decoration object class or no decoration
+// structure kind, and Trees with no tree class.
+func (e *MapEditor) brushEmpty() []string {
 	var out []string
-	switch {
-	case e.listKind() == "records" && e.filter == 2:
-		if _, ok := e.addHost(); ok && len(e.placeShown()) == 0 {
-			out = append(out, e.word("editor.palette.nostructures"))
-		}
-	case e.forestOn():
-		if len(e.forestKinds()) == 0 {
-			out = append(out, e.word("editor.palette.notrees"))
-		}
-	case e.listKind() == "brush" && e.shownBrush().list == brushListObjects && e.brush.forest.trees:
-		if len(e.brushObjectRows()) < 2 {
-			out = append(out, e.word("editor.palette.notrees"))
-		}
-	case e.listKind() == "brush" && e.shownBrush().list == brushListObjects:
-		if len(e.brushObjectRows()) < 2 {
-			out = append(out, e.word("editor.palette.noobjects"))
-		}
-		if _, ok := e.addHost(); ok && len(e.placeShown()) == 0 {
-			out = append(out, e.word("editor.palette.nodecoration"))
-		}
+	w := e.brushWindowOf()
+	if w.bar != "" && (e.brush.forest.on && len(e.forestKinds()) == 0 || !e.brush.forest.on && len(e.brushObjectRows()) < 2) {
+		out = append(out, e.word(w.emptyWord))
+	}
+	if w.bar == "objects" {
+		out = append(out, e.nothingPlaced("editor.palette.nodecoration")...)
 	}
 	return out
 }

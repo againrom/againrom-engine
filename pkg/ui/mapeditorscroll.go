@@ -182,14 +182,10 @@ func (e *MapEditor) listAreas() []scrollArea {
 	if l.HasList {
 		a = listArea(l.List, s.List, nil, &e.listWheel)
 	}
-	if e.model != nil && e.listKind() != "panel" && (e.listKind() != "brush" || e.brushWindowOf().list) {
-		a.Wheel = &e.listWheel
-		a.Step = func(rows int) {
-			if e.listKind() == "catalog" {
-				e.catalogStep(rows)
-			} else {
-				e.model.Move(rows)
-			}
+	if w := e.shownList(); e.model != nil && (w.listed == nil || w.listed(e)) {
+		a.Wheel, a.Step = &e.listWheel, func(rows int) { e.model.Move(rows) }
+		if w.step != nil {
+			a.Step = func(rows int) { w.step(e, rows) }
 		}
 	}
 	if a.List != nil || a.Step != nil {

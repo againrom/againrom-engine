@@ -625,12 +625,27 @@ type popupSpec struct {
 
 // popupActs are the presses of a window: its close button, the button row's
 // switch, tab n, list row n (double on a second press at one place) and its
-// buttons in their order; a nil one does nothing.
+// buttons in their order; a nil one does nothing. Button takes a button with
+// none among Buttons, First takes any press by true, before Parts.
 type popupActs struct {
 	Close, Switch func()
-	Tab           func(n int)
+	Tab, Button   func(n int)
 	List          func(n int, double bool)
 	Buttons       []func()
+	First         func(popupPress) bool
+	Parts         popupParts
+}
+
+type popupParts map[popupPart]func(popupPress)
+
+// popupPress is a press at a point of window s laid out as l.
+type popupPress struct {
+	s         popupSpec
+	l         popupLayout
+	part      popupPart
+	n, button int
+	at        image.Point
+	double    bool
 }
 
 // button adds a button to s's button row: its caption, whether it is off and
@@ -2438,7 +2453,11 @@ func (l popupLayout) hit(p image.Point) (popupPart, int) {
 		}
 		return popupBarCellPart, cell.Index
 	}
-	if part, i := (tabLayout{rects: l.Tabs}).hit(p); part == popupTab {
+	tabs := tabLayout{rects: l.Tabs}
+	if l.TabControls != nil {
+		tabs = *l.TabControls
+	}
+	if part, i := tabs.hit(p); part != popupMiss {
 		return part, i
 	}
 	if row, _, ok := l.rowButtonAt(p); ok {

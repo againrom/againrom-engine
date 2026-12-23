@@ -149,7 +149,7 @@ func TestScriptsListVariableLinksAndSharedRegister(t *testing.T) {
 				e.Select(tc.id, false)
 				layout := layoutPopup(s, e.font, e.bodyFont())
 				r := layout.Rows[i].Rect
-				e.objectPress(r.Min.Add(r.Size().Div(2)))
+				e.windowPress(popObject, r.Min.Add(r.Size().Div(2)), false)
 				if e.Selected() != -links[i]-1 {
 					t.Fatal("link did not open target", links[i], e.Selected())
 				}

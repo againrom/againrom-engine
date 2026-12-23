@@ -93,10 +93,19 @@ func (e *MapEditor) placeGridKind() (kind RecordKind, key string, ok bool) {
 // Structures tab the structure kinds of the Structures palette, and in the
 // object brush's one-kind mode the structure kinds of the Objects palette.
 func (e *MapEditor) placeGridOf() (kind RecordKind, key string, palette Palette, ok bool) {
-	if kind, key, ok := e.placeGridKind(); ok {
-		return kind, key, recordKinds[kind].grid.palette, true
+	if grid := e.shownList().grid; grid != nil {
+		return grid(e)
 	}
-	if _, host := e.addHost(); host && e.listKind() == "brush" && e.shownBrush().list == brushListObjects && !e.brush.forest.on && !e.brush.forest.trees {
+	return "", "", PaletteOwn, false
+}
+
+func (e *MapEditor) recordGrid() (RecordKind, string, Palette, bool) {
+	kind, key, ok := e.placeGridKind()
+	return kind, key, recordKinds[kind].grid.palette, ok
+}
+
+func (e *MapEditor) brushGridKind() (RecordKind, string, Palette, bool) {
+	if _, host := e.addHost(); host && e.brushWindowOf().bar == "objects" {
 		return KindStructure, "kind", PaletteObjects, true
 	}
 	return "", "", PaletteOwn, false
@@ -150,8 +159,8 @@ func (e *MapEditor) placeIn(kind RecordKind, key string, palette Palette) []Insp
 
 // placeTop is the first shown row of the shown grid.
 func (e *MapEditor) placeTop() *int {
-	if e.listKind() == "brush" {
-		return &e.place.brushTop
+	if top := e.shownList().top; top != nil {
+		return top(e)
 	}
 	return &e.place.top
 }
@@ -393,13 +402,10 @@ func (e *MapEditor) placeStart(kind RecordKind, given map[string]int64) {
 	if _, host := e.addHost(); !ok || !host || !e.offersKind(kind) {
 		return
 	}
-	fromBrush := e.listKind() == "brush"
-	x := leaveDrag | leavePick | leavePrompt
-	if !fromBrush {
-		x |= leaveBrush
-	}
-	e.leave(x)
-	r := &addRun{kind: kind, brush: fromBrush}
+	// A brush that shows its own window stays on under the placing.
+	own := e.shownList().leave & leaveBrush
+	e.leave((leaveDrag | leavePick | leavePrompt | leaveBrush) &^ own)
+	r := &addRun{kind: kind, brush: own != 0}
 	r.setSteps(row.Steps)
 	for i, st := range r.steps {
 		if v, ok := given[st.Key]; ok {

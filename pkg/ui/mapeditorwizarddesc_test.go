@@ -50,7 +50,7 @@ func TestTriggerWindowsHoldTheLayoutProperties(t *testing.T) {
 						t.Fatalf("details %t: hit at Add action gives %d row %d", details, part, i)
 					}
 					before, _ := e.WizardRowCounts()
-					e.objectPress(at)
+					e.windowPress(popObject, at, false)
 					after, _ := e.WizardRowCounts()
 					if details && !e.obj.shownAction(18) || !details && after != before+1 {
 						t.Fatalf("details %t: Add action hit failed to add a slot", details)

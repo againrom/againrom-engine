@@ -166,7 +166,7 @@ func (e *MapEditor) recordKey(key string) error {
 		if kind == KindUnit && e.askDelete([]RecordRef{{kind, index}}, true) {
 			return nil
 		}
-		if kind == KindPlayer && e.barWindow() != "players" {
+		if kind == KindPlayer && !e.rowEdited(kind) {
 			// Only the Players window deletes a player.
 			return nil
 		}
@@ -178,7 +178,7 @@ func (e *MapEditor) recordKey(key string) error {
 	case "field":
 		e.leave(leavePick | leavePrompt)
 		if kind == KindPlayer {
-			if e.barWindow() != "players" {
+			if !e.rowEdited(kind) {
 				e.openRecords(editorPlayersFilter)
 			}
 			e.typePlayerName(index)
@@ -401,7 +401,7 @@ func (e *MapEditor) deleteSelected(kind RecordKind, index int) error {
 		return err
 	}
 	e.selected = -1
-	if kind == KindPlayer && e.filter == editorPlayersFilter {
+	if recordWindows[e.filter].edits == kind {
 		if rows := e.rows(); len(rows) > 0 {
 			e.Select(rows[min(index, len(rows)-1)], false)
 		}

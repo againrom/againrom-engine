@@ -6,7 +6,7 @@ import (
 )
 
 // promptActs is one kind of prompt as data. promptSpecBase shows it,
-// promptPress answers its presses, promptDropdown its list and inputTarget
+// promptWindow gives its presses, promptDropdown its list and inputTarget
 // its typing, so a new kind is a row of promptTable.
 type promptActs struct {
 	// title and help are the word ids of a typed prompt's title, the name of
@@ -24,10 +24,11 @@ type promptActs struct {
 	spec func(*MapEditor) popupSpec
 	// accept is Enter and the first button. buttons are the others by their
 	// place; one it does not name leaves the prompt as the cross does.
-	accept  func(*MapEditor) error
-	buttons map[int]func(*MapEditor)
-	// parts are the presses at p on part n of the window laid out as l.
-	parts map[popupPart]func(e *MapEditor, l popupLayout, p image.Point, n int)
+	// first and leave, when set, stand for the first button and the cross.
+	accept       func(*MapEditor) error
+	buttons      map[int]func(*MapEditor)
+	first, leave func(*MapEditor)
+	parts        map[popupPart]func(*MapEditor, popupPress)
 	// list is the prompt's drop-down and step the arrow keys' move of it.
 	list func(*MapEditor) promptList
 	step func(e *MapEditor, delta int)
@@ -51,45 +52,53 @@ func (e *MapEditor) promptList() promptList {
 	return promptList{}
 }
 
-// promptPress is a press on the prompt window, whatever its kind: the first
-// button accepts, the cross and a button of no act leave, and a row, a list
-// row or another part does what its kind's row of promptTable says.
-func (e *MapEditor) promptPress(p image.Point, double bool) {
+// promptWindow is the prompt window with its presses, whatever its kind: the
+// first button accepts, the cross and a button of no act leave, and a row, a
+// list row or another part does what its kind's row of promptTable says.
+func (e *MapEditor) promptWindow() popupSpec {
 	s, _ := e.promptSpec()
-	l := layoutPopup(s, e.font, e.bodyFont())
-	part, n := l.hit(p)
 	w := promptTable[e.prompt.kind]
-	switch {
-	case e.prompt.kind == promptPlace:
-		// Only a message shows over a placing: OK or the cross clears it.
-		if part == popupClose || part == popupButton {
-			e.message = ""
-		}
-	case part == popupButton && n == 0 && !e.prompt.open():
-		e.cancelPopup(popPrompt)
-	case part == popupButton && n == 0:
-		_ = e.Key("enter")
-	case part == popupButton && w.buttons[n] != nil:
-		w.buttons[n](e)
-	case part == popupClose || part == popupButton:
-		e.cancelPopup()
-	case w.parts[part] != nil:
-		w.parts[part](e, l, p, n)
-	case part == popupListRow:
-		if top, count := s.List.Visible(); n < count {
-			s.List.Select(top + n)
-			if double {
-				_ = e.Key("enter")
-			}
-		}
-	case part != popupRowControl && part != popupRowLine:
-	case e.prompt.typed != nil:
-		e.pressTyped(s.Rows, n)
-	case s.Rows[n].Kind == popupSwitch:
-		e.switchTextsInside()
-	case s.Rows[n].Kind == popupChoice:
-		e.promptList().acts.Toggle()
+	enter := func(e *MapEditor) { _ = e.Key("enter") }
+	first, leave := enter, func(e *MapEditor) { e.cancelPopup() }
+	if w.first != nil {
+		first = w.first
 	}
+	if w.leave != nil {
+		leave = w.leave
+	}
+	row := func(c popupPress) {
+		switch {
+		case e.prompt.typed != nil:
+			e.pressTyped(s.Rows, c.n)
+		case s.Rows[c.n].Kind == popupSwitch:
+			e.switchTextsInside()
+		case s.Rows[c.n].Kind == popupChoice:
+			e.promptList().acts.Toggle()
+		}
+	}
+	s.Acts = popupActs{
+		Close: func() { leave(e) },
+		Button: func(n int) {
+			act := w.buttons[n]
+			if n == 0 {
+				act = first
+			} else if act == nil {
+				act = leave
+			}
+			act(e)
+		},
+		List: func(n int, double bool) {
+			s.List.Select(n)
+			if double {
+				enter(e)
+			}
+		},
+		Parts: popupParts{popupRowControl: row, popupRowLine: row},
+	}
+	for part, act := range w.parts {
+		s.Acts.Parts[part] = func(c popupPress) { act(e, c) }
+	}
+	return s
 }
 
 // pathAccept is the Enter press of a prompt that hands its typed path, trimmed,
@@ -104,10 +113,10 @@ func init() {
 	done := func(f func(*MapEditor)) func(*MapEditor) error {
 		return func(e *MapEditor) error { f(e); return nil }
 	}
-	grid := func(f func(*MapEditor, int)) map[popupPart]func(*MapEditor, popupLayout, image.Point, int) {
-		return map[popupPart]func(*MapEditor, popupLayout, image.Point, int){
-			popupGridPart: func(e *MapEditor, _ popupLayout, _ image.Point, n int) { f(e, n) }}
+	grid := func(f func(*MapEditor, int)) map[popupPart]func(*MapEditor, popupPress) {
+		return map[popupPart]func(*MapEditor, popupPress){popupGridPart: func(e *MapEditor, c popupPress) { f(e, c.n) }}
 	}
+	dismiss := func(e *MapEditor) { e.message = "" }
 	// field is a prompt that sets a field by accept: its choices are a list
 	// or a grid of pictures.
 	field := func(accept func(*MapEditor) error) promptActs {
@@ -135,11 +144,13 @@ func init() {
 		promptDelete:     {spec: (*MapEditor).playerDeleteSpec, accept: done((*MapEditor).playerDeleteGo)},
 		promptCopyLayers: {spec: (*MapEditor).copyLayersSpec, accept: (*MapEditor).copyLayersGo, parts: grid((*MapEditor).copyLayersSwitch)},
 		promptPictureCrop: {spec: (*MapEditor).pictureCropSpec, accept: (*MapEditor).cropSave,
-			parts: map[popupPart]func(*MapEditor, popupLayout, image.Point, int){popupCanvasGround: (*MapEditor).cropPress}},
+			parts: map[popupPart]func(*MapEditor, popupPress){popupCanvasGround: (*MapEditor).cropPress}},
 		promptRelief: {title: "editor.prompt.randomheights", spec: (*MapEditor).reliefSpec, accept: (*MapEditor).reliefApply,
 			buttons: map[int]func(*MapEditor){reliefDefaultsButton: (*MapEditor).reliefDefaults}},
 
-		promptPlace:      {accept: func(*MapEditor) error { return nil }},
+		// With no prompt, and over a placing, only a message shows.
+		promptNone:       {first: func(e *MapEditor) { e.cancelPopup(popPrompt) }},
+		promptPlace:      {accept: func(*MapEditor) error { return nil }, first: dismiss, leave: dismiss},
 		promptField:      field(func(e *MapEditor) error { return e.setField(e.prompt.path) }),
 		promptWorkspace:  field(func(e *MapEditor) error { return e.setField(e.prompt.path) }),
 		promptItemRecipe: recipe,

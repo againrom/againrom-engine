@@ -812,7 +812,7 @@ func (e *MapEditor) Pointer(in Input, now time.Time) {
 	// A right press clears the brush as Esc does; in Forest mode the right
 	// button thins instead.
 	if in.SecondaryDown && e.brushActive() && !e.brushErases() && !e.brush.down {
-		if e.listKind() == "brush" {
+		if e.shownList().leave&leaveBrush != 0 {
 			e.cancelPopup(popList)
 		} else {
 			e.leave(leaveBrush)

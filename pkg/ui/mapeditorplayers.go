@@ -19,7 +19,7 @@ func (e *MapEditor) keyPlayers(string) error {
 	if e.doc == nil {
 		return nil
 	}
-	if e.barWindow() == "players" {
+	if e.rowEdited(KindPlayer) {
 		e.closeBarWindow()
 		return nil
 	}
@@ -346,9 +346,6 @@ func (e *MapEditor) playerDeleteGo() {
 // and the value. The cells are the palette's side. The rows are the legend,
 // a row a named value with its picture and its (?).
 func (e *MapEditor) relationGridSpec() (*popupGrid, []popupRow, bool) {
-	if e.listKind() != "records" || e.filter != editorPlayersFilter {
-		return nil, nil, false
-	}
 	m := e.relationMatrixOf()
 	n, offered := len(m.players), false
 	g := &popupGrid{Cols: n, RoomTop: true, Act: e.relationPress, TopAt: &m.top}

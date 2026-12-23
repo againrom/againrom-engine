@@ -1125,7 +1125,8 @@ func (e *MapEditor) scriptCellPicked(cell image.Point) {
 }
 
 // scriptButton is a press on the popup's button row.
-func (e *MapEditor) scriptButton(v scriptView, n int) {
+func (e *MapEditor) scriptButton(n int) {
+	v, _ := e.scriptPopup()
 	if v.trigger != nil && e.obj.wiz != nil {
 		e.wizardButton(v, n)
 		return

@@ -351,8 +351,8 @@ func (e *MapEditor) helpScreen() helpScreen {
 	if len(e.report.goals) > 0 {
 		return screenGoals
 	}
-	if e.listView() && e.filter == editorPlayersFilter {
-		return screenPlayers
+	if e.listView() {
+		return recordWindows[e.filter].screen
 	}
 	return screenKeys
 }
@@ -481,7 +481,7 @@ func (e *MapEditor) keyEscape(string) error {
 		e.cancelPopup(popList)
 	case e.selectionShown():
 		e.clearSelection()
-	case e.groupSel.set && !e.objectHidden || e.selected != -1 && !e.objectHidden && !e.playersRowOnly():
+	case e.groupSel.set && !e.objectHidden || e.selected != -1 && !e.objectHidden && !e.selectedInRow():
 		e.cancelPopup()
 	case e.listShown:
 		e.cancelPopup(popList)
@@ -549,8 +549,8 @@ func (e *MapEditor) keyEnter(string) error {
 		e.catalogOpen()
 		return nil
 	}
-	if a, ok := promptTable[e.prompt.kind]; ok {
-		return a.accept(e)
+	if accept := promptTable[e.prompt.kind].accept; accept != nil {
+		return accept(e)
 	}
 	if len(e.report.goals) > 0 {
 		e.armGoal()
@@ -609,8 +609,8 @@ func (e *MapEditor) keyStep(key string) error {
 	if e.brushKey(key) {
 		return nil
 	}
-	if e.listView() && (e.filter == editorPlayersFilter || e.paletteListsRecords()) {
-		e.stepPlayer(delta)
+	if arrows := recordWindows[e.filter].arrows; e.listView() && arrows != nil {
+		arrows(e, delta)
 		return nil
 	}
 	e.reportStep(delta)
@@ -725,8 +725,7 @@ func (e *MapEditor) keyPage(key string) error {
 	return nil
 }
 
-// playersRowOnly: the Players window edits a player in its own row and opens
-// no window for it, so Esc has no window to close there.
-func (e *MapEditor) playersRowOnly() bool {
-	return e.doc != nil && e.selected >= 0 && e.selected < len(e.doc.Records) && e.doc.Records[e.selected].Kind == KindPlayer && e.barWindow() == "players"
+// selectedInRow: the selected record has no window of its own to close.
+func (e *MapEditor) selectedInRow() bool {
+	return e.doc != nil && e.selected >= 0 && e.selected < len(e.doc.Records) && e.rowEdited(e.doc.Records[e.selected].Kind)
 }

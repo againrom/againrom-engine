@@ -56,9 +56,10 @@ func TestWorldMapPageFillsItsView(t *testing.T) {
 		t.Fatalf("map %v fills neither the height nor the width of its view %v", frame.Rect, l.Canvas)
 	}
 	at := frame.Sheet(image.Pt(320, 240)).Add(l.Canvas.Min).Sub(l.CanvasAt)
-	if !e.modPress(at) {
+	if part, _ := l.hit(at); part != popupCanvasBox && part != popupCanvasGround {
 		t.Fatalf("a press on the mark at %v was not taken", at)
 	}
+	e.windowPress(popObject, at, false)
 }
 
 // The map picture is scaled once for a size and reused by every later

@@ -455,14 +455,15 @@ func (e *MapEditor) drawMapTabs(pic *image.RGBA) {
 	t.draw(pic, e.font, l, &e.buttonPress, part, i)
 }
 
-func (e *MapEditor) mapTabsPress(p image.Point) {
+func (e *MapEditor) mapTabsLayout() popupLayout {
 	_, l := e.mapTabStrip()
-	switch part, i := l.hit(p); part {
-	case popupClose:
-		e.closeOpenMapAt(l.first + i)
-	case popupTab:
-		e.ShowOpenMap(l.first + i)
-	case popupTabPage:
-		e.ShowOpenMap(l.pageTarget(i))
-	}
+	return popupLayout{Rect: e.mapTabsRect(), TabControls: &l}
+}
+
+func (e *MapEditor) mapTabsActs() popupActs {
+	return popupActs{Parts: popupParts{
+		popupClose:   func(c popupPress) { e.closeOpenMapAt(c.l.TabControls.first + c.n) },
+		popupTab:     func(c popupPress) { e.ShowOpenMap(c.l.TabControls.first + c.n) },
+		popupTabPage: func(c popupPress) { e.ShowOpenMap(c.l.TabControls.pageTarget(c.n)) },
+	}}
 }
