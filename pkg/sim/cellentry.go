@@ -24,7 +24,7 @@ func (w *World) DeclareCellTails(tails []CellTail) error {
 	for _, t := range tails {
 		i, _ := w.cellIndex(t.X, t.Y)
 		if w.grid[i]&blockGround == 0 {
-			w.writeCellTail(tailKey(t.X, t.Y), t.Bytes)
+			w.putCellTail(cellTail{Key: tailKey(t.X, t.Y), Bytes: t.Bytes, Capped: t.Capped})
 		}
 	}
 	return nil
@@ -68,10 +68,11 @@ func (w *World) requestCellCast(i int, cx, cy int32) {
 	if e.Domain != DomainGround && e.Domain != DomainGhost || len(w.cellTails) == 0 {
 		return
 	}
-	b, ok := w.cellTailOf(cx, cy)
+	tail, ok := w.cellTailOf(cx, cy)
 	if !ok {
 		return
 	}
+	b := tail.Bytes
 	if b[0] == w.cellMoveEvent() {
 		if w.game.cellMoveRetries {
 			w.entities[i].CellMoveWord = uint16(b[5])<<8 | uint16(b[4])
@@ -86,20 +87,20 @@ func (w *World) requestCellCast(i int, cx, cy int32) {
 	}
 	// Unlike instant 21, zero power is literal here (UNIT-M10CAST-056).
 	w.casts = append(w.casts, scriptCast{FromX: b[2], FromY: b[3],
-		Spell: b[0], Power: uint16(b[1]), Target: e.ID, AtUnit: true})
+		Spell: b[0], Power: w.mapCastPower(b[1], tail.Capped), Target: e.ID, AtUnit: true})
 }
 
 // cellTailOf is the record of cell (cx, cy), when the cell holds one.
-func (w *World) cellTailOf(cx, cy int32) ([cellTailLen]byte, bool) {
+func (w *World) cellTailOf(cx, cy int32) (cellTail, bool) {
 	if cx < 0 || cx > 255 || cy < 0 || cy > 255 {
-		return [cellTailLen]byte{}, false
+		return cellTail{}, false
 	}
 	key := tailKey(cx, cy)
 	k := sort.Search(len(w.cellTails), func(k int) bool { return w.cellTails[k].Key >= key })
 	if k == len(w.cellTails) || w.cellTails[k].Key != key {
-		return [cellTailLen]byte{}, false
+		return cellTail{}, false
 	}
-	return w.cellTails[k].Bytes, true
+	return w.cellTails[k], true
 }
 
 // stepCentred is the end of entity i's step, centred on its cell. Entering
@@ -111,7 +112,8 @@ func (w *World) stepCentred(i int) {
 	if e.Domain == DomainAir && !w.game.cellMoveAir {
 		return
 	}
-	b, ok := w.cellTailOf(e.X, e.Y)
+	tail, ok := w.cellTailOf(e.X, e.Y)
+	b := tail.Bytes
 	if !ok || b[0] != w.cellMoveEvent() {
 		return
 	}

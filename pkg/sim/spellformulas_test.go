@@ -358,7 +358,7 @@ func TestOwnEntriesKeepTheSpellsNumbers(t *testing.T) {
 						}
 						lo, hi := SpellFormulaCast(game, r, rule, f, i)
 						wantLo, wantHi := SpellFormulaCast(game, Rules{}, rule, f, i)
-						if lo != wantLo || hi != wantHi || row.wholeDamage(r, rule, i) != row.wholeDamage(Rules{}, rule, i) {
+						if lo != wantLo || hi != wantHi || row.blessWhole(r, rule, i) != row.blessWhole(Rules{}, rule, i) {
 							t.Fatalf("game %d spell %d %d-%d %s at %d gives %d-%d, the spell's own is %d-%d", game, arm, pair[0], pair[1], f, i, lo, hi, wantLo, wantHi)
 						}
 					}

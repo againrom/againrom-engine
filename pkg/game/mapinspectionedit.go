@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"image"
@@ -726,6 +727,22 @@ func init() {
 				return s.stockRecipeFields(index, element)
 			}
 			return nil
+		}},
+		mapedit.KindEnchantment: {after: func(s *mapInspectionEdits, index int, f mapedit.Field) []ui.InspectionField {
+			if !f.WholePower {
+				return nil
+			}
+			rec, err := s.shown().Record(mapedit.KindEnchantment, index)
+			if err != nil {
+				return nil
+			}
+			word := binary.LittleEndian.Uint16(rec[f.Offset:])
+			power, held := alm.HeldPowerOf(word)
+			if !held {
+				return nil
+			}
+			return []ui.InspectionField{{Key: "heldnote", ReadOnly: true, Lines: []ui.InspectionLine{
+				{Text: fmt.Sprintf(s.inspector.word("editor.cast.held"), power, word)}}}}
 		}},
 		mapedit.KindStructure: {after: func(s *mapInspectionEdits, index int, f mapedit.Field) []ui.InspectionField {
 			if f.Key == "kind" {

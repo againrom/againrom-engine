@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"againrom/pkg/data"
+	"againrom/pkg/intmath"
 	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
@@ -352,7 +353,7 @@ func RepriceItemInstance(item sim.ItemInstance, table *Table) int32 {
 			if !ok {
 				continue
 			}
-			value += int32(term) // ITEM-191
+			value = intmath.Clamp32(int64(value) + term) // ITEM-191, DIV-7073
 		}
 		if value != 0 {
 			return value

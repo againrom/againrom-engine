@@ -74,6 +74,9 @@ type editRow struct {
 	// bookWord words a unit spell record's view from its unit and spell; ""
 	// adds the power.
 	bookWord string
+	// wholePower: a trap or casting structure casts at any power its record
+	// states; false: the first game's, held at alm.WholePowerFrom unless marked.
+	wholePower bool
 	// scriptRefusal, undecoded and unstated are the words of the narrower
 	// script write: an edit writes a node's label and texts, the operation
 	// and parameter words of a decoded node, or moves a trigger; unstated
@@ -346,6 +349,7 @@ var editRows = map[alm.Format]*editRow{
 		// entering unit or the target cell (R2-ENGINE-1698).
 		trapWord:    "editor.cast.secondtrap",
 		bookWord:    "editor.cast.secondbook",
+		wholePower:  true,
 		testMission: mod.MissionReplace,
 		seams: []reflect.Type{
 			reflect.TypeFor[ui.InspectionListSource](),

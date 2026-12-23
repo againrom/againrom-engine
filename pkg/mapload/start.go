@@ -916,7 +916,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 	t.bindTableInputs(out, m)
 	BindFlightInputs(out, t)
 	out.CopyDiaryUnits(base)
-	if err := out.DeclareCellTails(base.CellTails()); err != nil {
+	if err := out.DeclareCellTails(CapCellTails(m, out, base.CellTails())); err != nil {
 		return nil, Start{}, err
 	}
 	out.DeclareBuildingCasters(BuildingCasters(m, out))
@@ -1247,7 +1247,7 @@ func startMissionScripted(m *alm.Map, t *Table, diff Difficulty, party []PartyMe
 	t.bindTableInputs(out, m)
 	BindFlightInputs(out, t)
 	out.CopyDiaryUnits(base)
-	if err := out.DeclareCellTails(base.CellTails()); err != nil {
+	if err := out.DeclareCellTails(CapCellTails(m, out, base.CellTails())); err != nil {
 		return nil, Start{}, err
 	}
 	// The map's casters: this rebuild carries only what it names.

@@ -1,6 +1,8 @@
 package mapload
 
 import (
+	"slices"
+
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/sim"
 )
@@ -29,7 +31,7 @@ func BuildingCasters(m *alm.Map, w *sim.World) []sim.BuildingCaster {
 		if !ok {
 			continue
 		}
-		out = append(out, sim.BuildingCaster{X: r.X, Y: r.Y, Spell: r.Spell, Power: r.Power, Reach: r.Reach,
+		out = append(out, sim.BuildingCaster{X: r.X, Y: r.Y, Spell: r.Spell, Power: r.Power, Reach: r.Reach, Capped: !r.Whole && w.CapsMapPower(r.Power),
 			Owner: uint32(uint16(m.Objects[i].Field0E)), Cell: sim.StructureCellWord(s)})
 	}
 	return out
@@ -70,5 +72,27 @@ func bindCellTails(w *sim.World, m *alm.Map) error {
 		tails[i] = sim.CellTail{X: int32(b.X), Y: int32(b.Y),
 			Bytes: [6]byte{b.Spell, b.Power, b.SourceX, b.SourceY, b.LastX, b.LastY}}
 	}
-	return w.DeclareCellTails(tails)
+	return w.DeclareCellTails(CapCellTails(m, w, tails))
+}
+
+// CapCellTails states of each trap whether w casts it at its game's cap: its
+// power is above the cap and m's last record on the cell, of the same spell
+// and power, carries no mark. A rebuild and a LOAD, whose saved record holds
+// the six bytes alone, ask the map again.
+func CapCellTails(m *alm.Map, w *sim.World, tails []sim.CellTail) []sim.CellTail {
+	bindings, err := m.CellBindings()
+	if err != nil {
+		bindings = nil
+	}
+	out := slices.Clone(tails)
+	for i := range out {
+		t := &out[i]
+		t.Capped = false
+		for _, b := range bindings {
+			if int32(b.X) == t.X && int32(b.Y) == t.Y && b.Spell == t.Bytes[0] && b.Power == t.Bytes[1] {
+				t.Capped = !b.Whole && w.CapsMapPower(b.Power)
+			}
+		}
+	}
+	return out
 }

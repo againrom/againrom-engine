@@ -3,6 +3,7 @@ package sim
 import (
 	"encoding/binary"
 	"fmt"
+	"slices"
 
 	"againrom/pkg/scriptprofile"
 )
@@ -36,12 +37,23 @@ import (
 const (
 	tailCountLen  = 4
 	tailRecordLen = 2 + cellTailLen
+	// tailsCapped in the count: one byte a tail follows the records, 1 for a
+	// capped one. A world with no capped tail has neither.
+	tailsCapped uint32 = 1 << 31
 )
+
+func (w *World) holdsCappedTail() bool {
+	return slices.ContainsFunc(w.cellTails, func(t cellTail) bool { return t.Capped })
+}
 
 // scriptStateSectionLen is how many bytes w's formation block and cell tails
 // occupy together.
 func (w *World) scriptStateSectionLen() int {
-	return firstWidth + tailCountLen + tailRecordLen*len(w.cellTails)
+	n := firstWidth + tailCountLen + tailRecordLen*len(w.cellTails)
+	if w.holdsCappedTail() {
+		n += len(w.cellTails)
+	}
+	return n
 }
 
 // encodeScriptState writes the section into b at off and returns the offset past
@@ -54,12 +66,25 @@ func (w *World) scriptStateSectionLen() int {
 func (w *World) encodeScriptState(b []byte, off int) int {
 	playerVectors[vectorFormation].putRange(w.playerSlots(), b[off:off+firstWidth], 0, firstWidth)
 	off += firstWidth
-	binary.LittleEndian.PutUint32(b[off:off+4], uint32(len(w.cellTails)))
+	count, capped := uint32(len(w.cellTails)), w.holdsCappedTail()
+	if capped {
+		count |= tailsCapped
+	}
+	binary.LittleEndian.PutUint32(b[off:off+4], count)
 	off += tailCountLen
 	for _, t := range w.cellTails {
 		binary.LittleEndian.PutUint16(b[off:off+2], t.Key)
 		copy(b[off+2:off+tailRecordLen], t.Bytes[:])
 		off += tailRecordLen
+	}
+	if capped {
+		for _, t := range w.cellTails {
+			b[off] = 0
+			if t.Capped {
+				b[off] = 1
+			}
+			off++
+		}
 	}
 	return off
 }
@@ -91,7 +116,13 @@ func decodeScriptState(data []byte) ([scriptprofile.MaxPlayers]uint8, []cellTail
 	playerVectors[vectorFormation].getRange(playerSlots{formations: &modes}, data, 0, firstWidth)
 	n := binary.LittleEndian.Uint32(data[off : off+tailCountLen])
 	off += tailCountLen
-	span := int64(n) * tailRecordLen
+	capped := n&tailsCapped != 0
+	n &^= tailsCapped
+	records := int64(n) * tailRecordLen
+	span := records
+	if capped {
+		span += int64(n)
+	}
 	if avail := int64(len(data) - off); span > avail {
 		return modes, nil, 0, fmt.Errorf(
 			"sim: byte form declares %d cell tail(s), whose records are %d byte(s), and carries %d byte(s) after the count",
@@ -108,7 +139,17 @@ func decodeScriptState(data []byte) ([scriptprofile.MaxPlayers]uint8, []cellTail
 				"sim: cell tail %d is at key %d, which is not past its predecessor's %d",
 				i, t.Key, tails[i-1].Key)
 		}
+		if capped {
+			mark := data[off+int(records)+i]
+			if mark > 1 {
+				return modes, nil, 0, fmt.Errorf("sim: cell tail %d has the cap mark %d", i, mark)
+			}
+			t.Capped = mark == 1
+		}
 		tails = append(tails, t)
+	}
+	if capped && !slices.ContainsFunc(tails, func(t cellTail) bool { return t.Capped }) {
+		return modes, nil, 0, fmt.Errorf("sim: byte form marks capped cell tails and holds none")
 	}
 	if n == 0 {
 		tails = nil

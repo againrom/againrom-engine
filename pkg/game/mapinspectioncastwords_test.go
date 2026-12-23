@@ -33,7 +33,7 @@ func TestEditorTrapWordsReachTheRussianFontOnce(t *testing.T) {
 	if !found {
 		t.Errorf("no popup line starts with the spell field name %q: %q", want, lines)
 	}
-	if _, err := s.SetField("Enchantment", 0, "power", 101); err == nil || strings.Contains(plainText(err.Error()), "?") {
+	if _, err := s.SetField("Enchantment", 0, "power", 256); err == nil || strings.Contains(plainText(err.Error()), "?") {
 		t.Errorf("range message %v", err)
 	}
 }

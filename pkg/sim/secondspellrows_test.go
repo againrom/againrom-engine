@@ -461,11 +461,10 @@ func TestSecondStoneCurseBookDurationIsTheRecordWord(t *testing.T) {
 	}
 }
 
-// A second-game lasting row's duration word past 65535 keeps its low 16 bits:
-// Spell Duration 20 at power 216 gives floor(320 x 1.025^216) = 66298, stored
-// 762, on the record and on the attached effect alike; the first game's word
-// stays at its ceiling (R2-ENGINE-4046, DIV-2616).
-func TestSecondLastingDurationWordWrapsPastItsSixteenBits(t *testing.T) {
+// A second-game lasting row's duration word past 65535 stops at the ceiling:
+// Spell Duration 20 at power 216 gives floor(320 x 1.025^216) = 66298, which
+// the original stores as 762 (R2-ENGINE-4046, DIV-7072).
+func TestSecondLastingDurationWordStopsAtItsCeiling(t *testing.T) {
 	raw := int64(math.Floor(20 * 16 * math.Pow(1.025, 216)))
 	if raw <= 65535 {
 		t.Fatalf("the fixture's raw word %d does not pass 16 bits", raw)
@@ -479,8 +478,8 @@ func TestSecondLastingDurationWordWrapsPastItsSixteenBits(t *testing.T) {
 		}
 		rows++
 		for _, p := range []durationProjection{durationRecord, durationEffect} {
-			if got := spellDurationOf(testRowOf(true), Rules{}, rule, 216, p); got != uint16(raw) {
-				t.Errorf("second game row %d projection %d at power 216: %d, want %d", id, p, got, uint16(raw))
+			if got := spellDurationOf(testRowOf(true), Rules{}, rule, 216, p); got != durationTickCeiling {
+				t.Errorf("second game row %d projection %d at power 216: %d, want the ceiling", id, p, got)
 			}
 		}
 	}

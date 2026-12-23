@@ -55,14 +55,9 @@ func spellDurationOf(s *spellRow, r Rules, rule SpellRule, power int32, p durati
 
 // lastingTicks is the duration word of a power-scaled effect: base sixteenths
 // of a unit times 1.025^power (durationSlow) or 1.05^power (durationFast),
-// truncated, saturating at durationTickCeiling.
+// truncated, saturating at durationTickCeiling. The second game stores the low
+// 16 bits of a longer one (R2-ENGINE-4046, DIV-7072).
 func lastingTicks(power int32, base int32, scale durationScale) uint16 {
-	return lastingTicksStored(power, base, scale, false)
-}
-
-// lastingTicksStored is lastingTicks whose word either saturates or, with
-// wrap, keeps the low 16 bits of the product (R2-ENGINE-4046).
-func lastingTicksStored(power int32, base int32, scale durationScale, wrap bool) uint16 {
 	if base <= 0 {
 		return 0
 	}
@@ -79,7 +74,7 @@ func lastingTicksStored(power int32, base int32, scale durationScale, wrap bool)
 			factor = durationFastQ56[power]
 		}
 		hi, lo := bits.Mul64(m, factor)
-		if hi>>56 != 0 && !wrap {
+		if hi>>56 != 0 {
 			return durationTickCeiling
 		}
 		v = hi<<8 | lo>>56
@@ -91,7 +86,7 @@ func lastingTicksStored(power int32, base int32, scale durationScale, wrap bool)
 		carry, _ := bits.Mul64(f.Frac, m)
 		v = f.Whole*m + carry
 	}
-	if v > durationTickCeiling && !wrap {
+	if v > durationTickCeiling {
 		return durationTickCeiling
 	}
 	return uint16(v)
@@ -162,7 +157,7 @@ func spellRecordRange(rule SpellRule, power int32) int64 {
 	case base != 0:
 		base += power / 30
 	}
-	return int64(uint8(base))
+	return int64(min(base, 255))
 }
 
 // spellRecordDuration is the record's word +0x10 in sixteenths of the duration
@@ -174,7 +169,7 @@ func spellRecordDuration(rule SpellRule, power int32) uint16 {
 	case rule.SpellDuration > 0:
 		return spellLastingTicks(rule, power)
 	case rule.AreaDuration > 0:
-		return uint16(int64(rule.AreaDuration)<<4 + (int64(power)<<4)/10)
+		return uint16(min(int64(rule.AreaDuration)<<4+(int64(power)<<4)/10, durationTickCeiling))
 	}
 	return 0
 }
@@ -211,9 +206,6 @@ func spellLastingTicksUnder(s *spellRow, r Rules, rule SpellRule, power int32) u
 			// application and in the spell record alike.
 			return uint16(min(int64(power)<<4, durationTickCeiling))
 		}
-		if s.durationWraps && spellArmOf(rule.arm()).durationLaw == lawSlow {
-			return lastingTicksStored(power, rule.SpellDuration, durationSlow, true)
-		}
 		return spellLastingTicks(rule, power)
 	}
 	base := int64(rule.SpellDuration)
@@ -223,11 +215,7 @@ func spellLastingTicksUnder(s *spellRow, r Rules, rule SpellRule, power int32) u
 	if base <= 0 {
 		return 0
 	}
-	v := base * 16 * int64(f) / 1000
-	if s.durationWraps && spellArmOf(rule.arm()).durationLaw == lawSlow {
-		return uint16(v)
-	}
-	return uint16(min(v, durationTickCeiling))
+	return uint16(min(base*16*int64(f)/1000, durationTickCeiling))
 }
 
 // lastingRule reports a row whose point effect lasts its power-scaled
@@ -287,7 +275,7 @@ func areaLife(rule SpellRule, power uint16) uint16 {
 	if v > 0 {
 		v += (int64(int16(power)) << 4) / 10
 	}
-	return uint16(v + 1)
+	return uint16(min(v+1, durationTickCeiling))
 }
 
 // ringLife is a staged effect's whole life in ticks: stage 0 runs at once and

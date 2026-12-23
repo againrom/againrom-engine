@@ -6,13 +6,12 @@ import "testing"
 // the game a wrapper decodes under, and an unknown game, which is the first.
 func TestSpellRowsComeFromTheOneTable(t *testing.T) {
 	for _, c := range []struct {
-		name         string
-		dialect      ScriptDialect
-		wholeColumns bool
-		armRows      bool
+		name    string
+		dialect ScriptDialect
+		armRows bool
 	}{
-		{"first", ScriptROM1, true, false},
-		{"second", ScriptROM2, true, true},
+		{"first", ScriptROM1, false},
+		{"second", ScriptROM2, true},
 	} {
 		w := spWorld(t, 1, nil, spEnt(1, 0, 0))
 		w.game = newGameProfile(c.dialect)
@@ -20,8 +19,8 @@ func TestSpellRowsComeFromTheOneTable(t *testing.T) {
 		if row != spellRowOf(w.game.spellGame) || row != &spellRows[w.game.spellGame] {
 			t.Errorf("%s: the World's row is not the table's", c.name)
 		}
-		if row.wholeColumns != c.wholeColumns || row.armRows != c.armRows {
-			t.Errorf("%s: row marks wholeColumns %v armRows %v", c.name, row.wholeColumns, row.armRows)
+		if row.armRows != c.armRows {
+			t.Errorf("%s: row marks armRows %v", c.name, row.armRows)
 		}
 		if row.poisonDivisor == 0 {
 			t.Errorf("%s: the row leaves a rule unset", c.name)

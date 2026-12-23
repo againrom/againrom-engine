@@ -155,7 +155,7 @@ func TestInitialStockAndIndependentRecipesKeepLinksAndUndoTogether(t *testing.T)
 			t.Fatal("recipe and item link are not one edit")
 		}
 	}
-	for _, set := range []mapedit.FieldSet{{Key: "spell", Value: 5}, {Key: "power", Value: -7}, {Key: "addeffect", Value: 12}, {Key: "low1", Value: 9}} {
+	for _, set := range []mapedit.FieldSet{{Key: "spell", Value: 5}, {Key: "power", Value: 255}, {Key: "addeffect", Value: 12}, {Key: "low1", Value: 9}} {
 		if err := e.SetField(mapedit.KindEnchantment, 0, set.Key, set.Value); err != nil {
 			t.Fatal(err)
 		}
@@ -170,7 +170,7 @@ func TestInitialStockAndIndependentRecipesKeepLinksAndUndoTogether(t *testing.T)
 	}
 	l, _ = m.Loot()
 	if l.Records[0].Elements[0].TileMarkerIndex != 1 || l.Records[1].Elements[0].TileMarkerIndex != 2 ||
-		len(m.Enchantments) != 2 || m.Enchantments[0].SpellRaw != uint32(5)|uint32(uint16(65529))<<16 ||
+		len(m.Enchantments) != 2 || m.Enchantments[0].SpellRaw != uint32(5)|255<<16 ||
 		!reflect.DeepEqual(m.Enchantments[0].Elements, []alm.EnchantmentElement{{Kind: 12, Low: 9}}) || m.Enchantments[1].SpellRaw != 0 || len(m.Enchantments[1].Elements) != 0 {
 		t.Fatal(l, m.Enchantments)
 	}

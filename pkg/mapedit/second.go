@@ -196,7 +196,7 @@ func secondEnchantmentFields(e *Editor, rec []byte) []Field {
 	default:
 		spell.Check = CheckCellSpell
 	}
-	return append([]Field{spell, {Key: "power", Label: "editor.cast.castpower", Offset: 20, Width: 1, Min: 0, Max: math.MaxUint8},
+	return append([]Field{spell, {Key: "power", Label: "editor.cast.power", Offset: 20, Width: 1, Min: 0, Max: SpellPowerMax},
 		cell[0], cell[1],
 		{Cell: CellSourceX, Key: CellSourceX.Key(), Label: "editor.cast.sourcex", Offset: 26, Width: 2, Min: 0, Max: 255},
 		{Cell: CellSourceY, Key: CellSourceY.Key(), Label: "editor.cast.sourcey", Offset: 28, Width: 2, Min: 0, Max: 255}}, cell[2:]...)
@@ -208,7 +208,7 @@ func secondEnchantmentFields(e *Editor, rec []byte) []Field {
 // the caster (R2-ENGINE-1669) and keep their bytes.
 var secondCasterFields = []Field{
 	{Key: "spell", Label: "editor.cast.spell", Offset: 18, Width: 1, Min: 1, Max: secondSpellMax},
-	{Key: "power", Label: "editor.cast.castpower", Offset: 20, Width: 1, Min: 0, Max: math.MaxUint8},
+	{Key: "power", Label: "editor.cast.power", Offset: 20, Width: 1, Min: 0, Max: SpellPowerMax},
 	{Key: "range", Label: "editor.cast.range", Offset: 0, Width: 1, Min: 0, Max: math.MaxUint8},
 }
 

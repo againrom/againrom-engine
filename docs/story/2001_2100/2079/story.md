@@ -24,7 +24,7 @@ A damage table of a mod deals its whole number on every route, buildings include
 4. An emptied entry takes back the row as it plays without the table; a table of those alone leaves the file.
 5. A row the author did not touch is `own`: the spell's own rule, to the point, in both games.
 6. A cast at an entry of a damage table deals the whole pair at once, in flight, on an area and on a building.
-7. A save in flight holds at most 255 for the base and the spread; a load deals the saved numbers.
+7. A save in flight holds at most 255 for the base and the spread and is SAVX above it; a load deals the whole pair.
 8. An entry written as a setting stays one while another entry is edited.
 9. The number of entries and their bounds are those of the file reader; the page states them.
 
@@ -36,7 +36,7 @@ A damage table of a mod deals its whole number on every route, buildings include
 | page fields | `spellsFields` | table buttons, the open table's view |
 | table in a page | `hostTable` | a chosen row, kept in view; a row's key runs in the page's scope |
 | spell under a mod's rows | `modSpellCast` in `pkg/mapload` | out of `ModSpellDamage`; `ModSpellTables` uses it |
-| damage route | `wholeDamage` in `pkg/sim` | a table's entry takes the route of a column above 255 |
+| damage route | `damageUnder` in `pkg/sim` | one whole pair for every row; `blessWhole` asks for a table's entry |
 | effect magnitude | `pointMagnitude` in `pkg/sim` | out of `pointEffect`; the page reads the same law |
 | table entry | `rules.SpellFormulaAt` | `own` answers as no table; bounds from `rules.FormulaBounds` |
 
@@ -47,7 +47,7 @@ A damage table of a mod deals its whole number on every route, buildings include
 | `TestSpellsPageEditsATableByItsRows` | 1, 2, 3, 4, 8, 9 |
 | `TestOwnEntriesKeepTheSpellsNumbers` | 5 |
 | `TestModDamageFireBallDividesWholeComponents`, `TestModDamageBuildingKeepsWholeRollLessFive` | 6 |
-| `TestModDamageQueuedPointKeepsWholeLiveAndSaturatedAfterLoad` | 6, 7 |
+| `TestModDamageQueuedPointKeepsWholeLiveAndAfterLoad` | 6, 7 |
 
 Release tests at the release: none.
 

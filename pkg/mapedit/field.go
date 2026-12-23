@@ -69,6 +69,11 @@ type Field struct {
 	CellWord string
 	// Cell is the role of a type-9 coordinate field; CellNone for the rest.
 	Cell CellRole
+	// WholePower marks the first game's cell spell power word, which carries
+	// alm.WholePowerMark beside a value the cast takes whole (DIV-7071). The
+	// field's value is the power the cast takes, so a held record reads as
+	// alm.WholePowerFrom and any number typed above that marks it.
+	WholePower bool
 }
 
 // UnitField and UnitFieldCheck are the type-6 names of Field and FieldCheck.
@@ -378,6 +383,14 @@ func (f Field) write(rec []byte, v int64) []byte {
 }
 
 func (f Field) put(b []byte, v int64) {
+	if f.WholePower {
+		if f.decode(b) == v {
+			return // the record already casts at v and keeps its word
+		}
+		if v > int64(alm.WholePowerFrom) {
+			v |= int64(alm.WholePowerMark)
+		}
+	}
 	if f.Mask != 0 {
 		raw := f
 		raw.Mask = 0
@@ -403,6 +416,10 @@ func (f Field) put(b []byte, v int64) {
 }
 
 func (f Field) decode(b []byte) int64 {
+	if f.WholePower {
+		power, _ := alm.HeldPowerOf(binary.LittleEndian.Uint16(b))
+		return int64(power)
+	}
 	if f.Mask != 0 {
 		raw := f
 		raw.Mask = 0

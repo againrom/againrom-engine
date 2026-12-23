@@ -87,7 +87,7 @@ func (w *World) queueSpellDelivery(d spellDelivery) {
 	}
 	d.Rule.bookInstance, d.Rule.bookDefensive, d.Rule.itemCast = false, 0, false
 	d.Rule.Delivery = 1 // the child is already delivered when consumed
-	if !d.Rule.Damaging || !w.spellRow().wholeDamage(w.rules, d.Rule, d.Power) {
+	if !spellDamageExceedsPayload(w.spellRow(), w.rules, d.Rule, d.Power) {
 		payload := w.writeSavedPayload(deliveryPayloadSource(d.Rule, d.Power, indexOfEntity(w.entities, d.Target)))
 		d.Payload = &payload
 	}

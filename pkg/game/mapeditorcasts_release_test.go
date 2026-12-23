@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"againrom/internal/firstgame"
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
@@ -226,10 +227,14 @@ func TestReleaseEditorOffAnchorCastingRecordEditsAndCopies(t *testing.T) {
 			closeMapPanel(t, e)
 			before, _ := s.model.Record(mapedit.KindEnchantment, i)
 			e.Select(recordIndex(t, e, "Enchantment", i), false)
-			power := int64(rec.SpellRaw>>16) ^ 1
-			recordFieldInput(t, e, "power", power)
+			shown, _ := rec.CellPower()
+			word := shown ^ 1
+			recordFieldInput(t, e, "power", int64(word))
+			if word > alm.WholePowerFrom {
+				word |= alm.WholePowerMark
+			}
 			want := bytes.Clone(before)
-			binary.LittleEndian.PutUint16(want[20:], uint16(power))
+			binary.LittleEndian.PutUint16(want[20:], word)
 			if got, _ := s.model.Record(mapedit.KindEnchantment, i); !bytes.Equal(got, want) {
 				t.Fatalf("%s record %d off anchor %v: edit %x want %x", key, i, anchor, got, want)
 			}

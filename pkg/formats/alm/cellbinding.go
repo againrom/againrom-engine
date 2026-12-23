@@ -9,6 +9,8 @@ type CellBinding struct {
 	Spell, Power     uint8
 	SourceX, SourceY uint8
 	LastX, LastY     uint8
+	// Whole is the record's WholePowerMark.
+	Whole bool
 }
 
 // CellBindings selects the cell arm and preserves file order. The other type-9
@@ -29,7 +31,8 @@ func (m *Map) CellBindings() ([]CellBinding, error) {
 		if len(r.Elements) < 2 {
 			return nil, fmt.Errorf("alm: cell binding %d needs two tail records, has %d", i, len(r.Elements))
 		}
-		out = append(out, CellBinding{
+		_, whole := r.CellPower()
+		out = append(out, CellBinding{Whole: whole,
 			X: uint8(r.X), Y: uint8(r.Y), Spell: uint8(r.SpellRaw), Power: uint8(r.SpellRaw >> 16),
 			SourceX: uint8(r.Elements[0].Kind), SourceY: uint8(r.Elements[0].Low),
 			LastX: uint8(r.Elements[1].Kind), LastY: uint8(r.Elements[1].Low),
@@ -80,6 +83,7 @@ type BuildingCasterRecord struct {
 	X, Y         uint8
 	Spell, Power uint8
 	Reach        uint8
+	Whole        bool // the record's WholePowerMark
 }
 
 // BuildingCasters selects the records of mode mask 4 with a nonzero cell and no
@@ -96,7 +100,8 @@ func (m *Map) BuildingCasters() []BuildingCasterRecord {
 		if r.A&4 == 0 || r.X == 0 && r.Y == 0 || bound[uint32(i)] {
 			continue
 		}
-		out = append(out, BuildingCasterRecord{Key: uint32(r.B) | uint32(r.C)<<16, X: uint8(r.X), Y: uint8(r.Y),
+		_, whole := r.CellPower()
+		out = append(out, BuildingCasterRecord{Whole: whole, Key: uint32(r.B) | uint32(r.C)<<16, X: uint8(r.X), Y: uint8(r.Y),
 			Spell: uint8(r.SpellRaw), Power: uint8(r.SpellRaw >> 16), Reach: uint8(r.Tag)})
 	}
 	return out

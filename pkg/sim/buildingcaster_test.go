@@ -126,7 +126,7 @@ func TestBuildingCasterFirstGameDrawsAndCandidates(t *testing.T) {
 	w.entities[2].X, w.entities[2].Y = 13, 13
 	w.actorTraversal = []EntityID{3, 1, 2}
 	near, empty := oneCaster(), oneCaster()
-	near.Power, empty.X = 200, 40
+	near.Power, near.Capped, empty.X = 200, true, 40
 	list := []BuildingCaster{empty, near, near, near, near, near, near}
 	w.DeclareBuildingCasters(list)
 	check := func(name string, order ...EntityID) {

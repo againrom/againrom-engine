@@ -74,8 +74,8 @@ type SpellRule struct {
 	itemCast bool
 	// pairFixed marks an area's pair already divided by the struck unit's
 	// footprint: the columns are the pair itself, and no table or power scales
-	// it again. pairWhole is the route the undivided pair took.
-	pairFixed, pairWhole bool
+	// it again. fixedBlessWhole is blessWhole of the undivided pair.
+	pairFixed, fixedBlessWhole bool
 	// struckAlone marks a weapon's spell that lands its effect on the struck
 	// unit without its area.
 	struckAlone bool
@@ -440,7 +440,7 @@ func (w *World) pointEffect(ti int, rule SpellRule, power int32) (EffectKind, in
 		if ti >= 0 && ti < len(w.entities) && !w.spellRow().second(rule).drawnDuration {
 			// MAGIC-303, MAGIC-482: the word times 100 less the signed Earth
 			// resistance, divided by 100, kept as a word; zero is one.
-			duration = uint16(scaleByResistance(int64(duration), int16(w.curseEarth(ti, rule))))
+			duration = uint16(min(scaleByResistance(int64(duration), int16(w.curseEarth(ti, rule))), durationTickCeiling))
 			if duration == 0 {
 				duration = 1
 			}
@@ -889,26 +889,11 @@ func clampByte(v int64) uint8 {
 	return uint8(v)
 }
 
-// SpellRecordDamage computes the byte damage pair at power in binary64
-// (TEXT-096, MAGIC-301, MAGIC-481, R2-ENGINE-2230, DIV-1882).
-func SpellRecordDamage(dmin, dmax, power int32) (base, spread uint8) {
-	f := doubleQuo(int64(uint8(power)), 30).add(doubleFromInt(1))
-	if dmin > 0 {
-		base = uint8(doubleFromInt(int64(dmin)).mul(f).trunc())
-	}
-	if dmax > 0 {
-		spread = uint8(doubleFromInt(int64(dmax)).mul(f).sub(doubleFromInt(int64(base))).trunc())
-	}
-	return base, spread
-}
-
-// SpellColumnDamage keeps mod columns above 255 whole (DIV-3002). Byte
-// columns retain the original record pair, including binary64 rounding.
+// SpellColumnDamage is the damage pair of a row's columns at power in
+// binary64 (TEXT-096, MAGIC-301, MAGIC-481, R2-ENGINE-2230). The original
+// keeps the low byte of each; a pair above a byte, which no installed row
+// reaches at any power, stays whole (DIV-3002).
 func SpellColumnDamage(dmin, dmax, power int32) (base, spread int64) {
-	if dmin <= 255 && dmax <= 255 {
-		b, s := SpellRecordDamage(dmin, dmax, power)
-		return int64(b), int64(s)
-	}
 	f := doubleQuo(int64(uint8(power)), 30).add(doubleFromInt(1))
 	if dmin > 0 {
 		base = doubleFromInt(int64(dmin)).mul(f).trunc()
@@ -1186,7 +1171,7 @@ func (w *World) payloadPair(ci int, rule SpellRule, power int32) (base, spread i
 	base, spread = w.spellRow().damageUnder(w.rules, rule, power)
 	if ci >= 0 && ci < len(w.entities) && w.sessionBlessRules() {
 		if _, blessed := w.attachedMagnitude(w.entities[ci].ID, w.blessingSpell()); blessed {
-			if w.spellRow().wholeDamage(w.rules, rule, power) {
+			if w.spellRow().blessWhole(w.rules, rule, power) {
 				return base * 4, max(spread, 0) * 4
 			}
 			return (base * 4) & 0xff, (max(spread, 0) * 4) & 0xff

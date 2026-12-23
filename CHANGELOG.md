@@ -192,6 +192,7 @@ modder or developer can notice gets no entry.
 - [BASE] Leaving a multiplayer map now opens the pages of the original: the exit leads to the main menu, Change Map and a won map to the map choice, and a player who joined comes to Create or Join Game while the host plays on.
 - [BASE] When your multiplayer character could not be saved, or not with all his things, a window says so after every way of leaving the map; before, a host who changed the map was not told.
 - [BASE] A network character who does not fit the original's character file, for example with a weapon that poisons, an item of a mod or a number too large for it, is now kept whole in an extended file (.chrx or .a2cx) beside the usual ones and comes back whole on the next map and in the next game, for both players, also after an update of the mod. Before, the poison and the large numbers were lost.
+- [ROM1] A trap and the casting buildings of the Beast map that hold more power than the game allows now strike with power 100, as in the original; before, they struck harder.
 
 ### For map makers and modders
 
@@ -270,6 +271,7 @@ modder or developer can notice gets no entry.
 - [ROM2] In a network game the oldest sack on the ground vanishes first; before, it was the one furthest north-west.
 - [BASE] Alt and I print all ten lines of turn statistics.
 - [BASE] The new map question also offers Randomize tiles.
+- [BASE] In the map editor traps, trap areas, casting structures and the spells of weapons, staffs and scrolls take a power up to 255, and every power above 100 makes the spell stronger. Before, a trap stopped at 100. A trap or casting structure of another editor above 100 is shown at the 100 it works at until you type a power.
 
 ### For developers
 

@@ -71,8 +71,8 @@ func releaseWholeModDamage(t *testing.T, power int32) {
 	}
 	checkBook(g.live)
 	rows := g.live.world.NativeSpellDeliverySaveStates()
-	if len(rows) != 1 || rows[0].Area.Payload.DirectDamage[19] != 255 || rows[0].Area.Payload.DirectDamage[20] != 255 {
-		t.Fatalf("cold queued payload did not retain saturated bytes: %+v", rows)
+	if len(rows) != 1 || rows[0].Area.Payload.DirectDamage[19] != 255 || rows[0].Area.Payload.DirectDamage[20] != 255 || !rows[0].Policy.WholePair {
+		t.Fatalf("cold queued cast is not the whole pair behind the saturated bytes: %+v", rows)
 	}
 	t.Logf("power %d: popup %d..%d, SAV and cold queued payload 255/255, live World unchanged by SAVE", power, base, top)
 }

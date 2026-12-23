@@ -13,6 +13,10 @@ import (
 
 const enchantmentHead = 26
 
+// SpellPowerMax is the highest power a trap, a unit's own spell, a casting
+// structure or an item recipe takes, on every route of both games.
+const SpellPowerMax = math.MaxUint8
+
 // enchantmentSection is the type-9 row of a format whose records take the
 // field table fields.
 func enchantmentSection(fields func(*Editor, []byte) []Field) *section {
@@ -142,15 +146,12 @@ func enchantmentFields(e *Editor, rec []byte) []Field {
 		if !spellRecordKnown(rec) {
 			return nil
 		}
-		// A casting structure's power and scan range reach the game as their
-		// low bytes (ALM-T9CAST-333), so both stop at 255 (DIV-4046).
-		power, label := int64(100), "editor.cast.power"
-		if binary.LittleEndian.Uint16(rec[12:]) == 4 {
-			power, label = math.MaxUint8, "editor.cast.castpower"
-		}
+		// Power and scan range reach the game as their low bytes
+		// (ALM-T9CAST-333), so both stop at 255 (DIV-4046). No unit takes the
+		// power of its own spell's record (ALM-T9ACTOR-176).
 		out := []Field{
 			{Key: "spell", Label: "editor.cast.spell", Offset: 18, Width: 2, Min: 0, Max: 28},
-			{Key: "power", Label: label, Offset: 20, Width: 2, Min: 0, Max: power},
+			{Key: "power", Label: "editor.cast.power", Offset: 20, Width: 2, Min: 0, Max: SpellPowerMax, WholePower: binary.LittleEndian.Uint16(rec[12:]) != 8},
 		}
 		if binary.LittleEndian.Uint16(rec[12:]) == 4 {
 			out = append(out, Field{Key: "range", Label: "editor.cast.range", Offset: 0, Width: 4, Min: 0, Max: math.MaxUint8})
@@ -178,7 +179,7 @@ func enchantmentFields(e *Editor, rec []byte) []Field {
 		{Key: "base", Label: "Head B (low byte = base)", Offset: 14, Width: 2, Min: 0, Max: math.MaxUint16},
 		{Key: "spread", Label: "Head C (low byte = spread)", Offset: 16, Width: 2, Min: 0, Max: math.MaxUint16},
 		{Key: "spell", Label: "Spell id (0 = none)", Offset: 18, Width: 2, Min: 0, Max: math.MaxInt16},
-		{Key: "power", Label: "Spell power", Offset: 20, Width: 2, Signed: true, Min: math.MinInt16, Max: math.MaxInt16},
+		{Key: "power", Label: "Spell power (0..255)", Offset: 20, Width: 2, Signed: true, Min: 0, Max: SpellPowerMax},
 	}
 	n := (len(rec) - enchantmentHead) / 6
 	for i := 0; i < n; i++ {

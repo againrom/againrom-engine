@@ -29,10 +29,10 @@ func TestModDamageColumnsKeepWholeRecordAndLandedEndpoints(t *testing.T) {
 				if uint32(w.RandomState()) != crtAfter(state, 2) {
 					t.Fatal("physical accuracy and elemental spread must take two draws")
 				}
-				b, s := SpellRecordDamage(300, 600, tc.power)
-				old := int32(b)
+				b, s := SpellColumnDamage(300, 600, tc.power)
+				old := int32(uint8(b))
 				if raw == 32767 {
-					old += int32(s)
+					old += int32(uint8(s))
 				}
 				if old == want {
 					t.Fatal("low-byte loss control agrees with whole damage")
@@ -43,7 +43,7 @@ func TestModDamageColumnsKeepWholeRecordAndLandedEndpoints(t *testing.T) {
 	}
 }
 
-func TestModDamageQueuedPointKeepsWholeLiveAndSaturatedAfterLoad(t *testing.T) {
+func TestModDamageQueuedPointKeepsWholeLiveAndAfterLoad(t *testing.T) {
 	for _, power := range []int32{0, 100, -1} {
 		w := deliveryTestWorld(t, 1)
 		w.spells[0].DamageMin, w.spells[0].DamageMax = 300, 600
@@ -71,47 +71,47 @@ func TestModDamageQueuedPointKeepsWholeLiveAndSaturatedAfterLoad(t *testing.T) {
 		if power == 100 {
 			want = 2600
 		}
-		if live, loaded := 10000-w.entities[1].HP, 10000-cold.entities[1].HP; live != want || loaded != 510 {
-			t.Fatalf("power %d: live damage %d, cold damage %d, want %d and saturated 510", power, live, loaded, want)
+		if live, loaded := 10000-w.entities[1].HP, 10000-cold.entities[1].HP; live != want || loaded != want {
+			t.Fatalf("power %d: live damage %d, cold damage %d, want %d", power, live, loaded, want)
 		}
 	}
 }
 
-func TestModDamageAreasKeepWholeLiveAndSaturatedAfterLoad(t *testing.T) {
+func TestModDamageAreasKeepWholeLiveAndAfterLoad(t *testing.T) {
 	rule := SpellRule{ID: 3, Area: true, Damaging: true, School: 1, DamageMin: 300, DamageMax: 600}
 	target := spEnt(1, 10, 10)
 	target.HP, target.MaxHP = 10000, 10000
 	w := spWorld(t, 7, []SpellRule{rule}, target)
 	w.effects = []cellEffect{{Key: 0x0a0a, Spell: 3, Mode: areaModeCloud, Remaining: 32, Cells: []uint16{0x0a0a}}}
 	cold := currentAreaOrdinaryWorld(t, w, nil)
-	if cold.effects[0].Current == nil {
-		t.Fatal("cold LOAD replaced the saturated payload with whole live columns")
+	if cold.effects[0].Current != nil {
+		t.Fatal("cold LOAD kept the saturated payload")
 	}
 	for _, world := range []*World{w, cold} {
 		originalStream(world, crtStateFor(t, 0, 32767))
 		world.applyAreaCells(world.effects[0], rule, []uint16{0x0a0a})
 	}
-	if live, loaded := 10000-w.entities[0].HP, 10000-cold.entities[0].HP; live != 600 || loaded != 510 {
-		t.Fatalf("area damage live %d cold %d, want 600 and saturated 510", live, loaded)
+	if live, loaded := 10000-w.entities[0].HP, 10000-cold.entities[0].HP; live != 600 || loaded != 600 {
+		t.Fatalf("area damage live %d cold %d, want 600", live, loaded)
 	}
 }
 
-func TestModDamageQueuedAreaKeepsSaturatedPayloadAfterLoad(t *testing.T) {
+func TestModDamageQueuedAreaKeepsWholeAfterLoad(t *testing.T) {
 	w := deliveryTestWorld(t, 2)
 	w.spells[0].Area, w.spells[0].TargetsUnit = true, false
 	w.spells[0].DamageMin, w.spells[0].DamageMax = 300, 600
 	w.entities[1].HP, w.entities[1].MaxHP = 10000, 10000
 	w.queueSpellDelivery(spellDelivery{Rule: w.spells[0], AtCell: true, X: 5, Y: 1})
 	cold := transferCurrentDelivery(t, w, nil)
-	if cold.deliveries[0].Current == nil {
-		t.Fatal("cold queued area replaced saturated bytes with whole columns")
+	if cold.deliveries[0].Current != nil {
+		t.Fatal("cold queued area kept the saturated bytes")
 	}
 	for _, world := range []*World{w, cold} {
 		originalStream(world, crtStateFor(t, 0, 32767))
 		world.applySpellDelivery(world.deliveries[0], nil)
 	}
-	if live, loaded := 10000-w.entities[1].HP, 10000-cold.entities[1].HP; live != 600 || loaded != 510 {
-		t.Fatalf("queued area damage live %d cold %d, want 600 and saturated 510", live, loaded)
+	if live, loaded := 10000-w.entities[1].HP, 10000-cold.entities[1].HP; live != 600 || loaded != 600 {
+		t.Fatalf("queued area damage live %d cold %d, want 600", live, loaded)
 	}
 }
 

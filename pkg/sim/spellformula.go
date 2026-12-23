@@ -35,8 +35,10 @@ func SpellDamagePair(game rules.SpellGame, r Rules, rule SpellRule, power int32)
 	return base, base + max(spread, 0)
 }
 
+// spellDamageExceedsPayload reports a pair the two bytes of a saved payload do
+// not hold: the cast in flight keeps its row and power in place of them.
 func spellDamageExceedsPayload(s *spellRow, r Rules, rule SpellRule, power int32) bool {
-	if !rule.Damaging || !s.wholeDamage(r, rule, power) {
+	if !rule.Damaging {
 		return false
 	}
 	base, spread := s.damageUnder(r, rule, power)

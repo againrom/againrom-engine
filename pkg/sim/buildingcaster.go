@@ -19,6 +19,10 @@ type BuildingCaster struct {
 	Owner        uint32
 	Cell         uint16
 	Tail         uint16 `json:",omitempty"`
+	// Capped: the record casts at mapCastPower's cap at most. A caster that
+	// does not state it casts at its whole power, so every route from a map
+	// states it (mapload.BuildingCasters).
+	Capped bool `json:",omitempty"`
 }
 
 // StructureCellWord is a structure's location cell word.
@@ -33,6 +37,7 @@ func (w *World) DeclareBuildingCasters(list []BuildingCaster) {
 // run the pass on scriptPassPhase after the group, actor and withdrawal passes,
 // at the place of the step their tickClocks row gives.
 type buildingCasterRule struct {
+	// powerMax is what a capped record's cast, a trap's too, takes at most.
 	powerMax uint8
 	// drawsEmpty: a caster with no candidate still takes its target draw.
 	drawsEmpty bool
@@ -67,6 +72,20 @@ func (w *World) BuildingCasters() []BuildingCaster {
 // SavesBuildingCasters reports whether this world's game keeps the caster list
 // over a SAVE and a LOAD.
 func (w *World) SavesBuildingCasters() bool { return w.game.buildingCasters.saved }
+
+// mapCastPower is the power of a cast that a map's trap or casting structure
+// makes: a capped record stops where the game's own caster does (MAGIC-862),
+// any other acts at its whole byte (DIV-7071).
+func (w *World) mapCastPower(power uint8, capped bool) uint16 {
+	if capped {
+		power = min(power, w.game.buildingCasters.powerMax)
+	}
+	return uint16(power)
+}
+
+// CapsMapPower reports whether a record that is not marked whole casts below
+// power in this world's game.
+func (w *World) CapsMapPower(power uint8) bool { return power > w.game.buildingCasters.powerMax }
 
 // buildingCasterPicks takes every caster once, in list order, and returns the
 // casts they make (R2-ENGINE-1007, AI-1579). No timer, cooldown or cost is read.
@@ -118,7 +137,7 @@ func (w *World) buildingCasterAct(c BuildingCaster) (scriptCast, bool) {
 	}
 	// The same temporary caster instant 24 builds: no actor casts, so no mana
 	// is paid and the cast request's script row is the one it meets.
-	return scriptCast{FromX: c.X, FromY: c.Y, Spell: c.Spell, Power: uint16(min(c.Power, game.powerMax)),
+	return scriptCast{FromX: c.X, FromY: c.Y, Spell: c.Spell, Power: w.mapCastPower(c.Power, c.Capped),
 		Target: target, AtUnit: true, Announced: game.announced}, true
 }
 
@@ -163,6 +182,15 @@ func (w *World) appendBuildingCasters(b []byte) []byte {
 			b = binary.LittleEndian.AppendUint16(b, c.Tail)
 		}
 	}
+	if slices.ContainsFunc(w.buildingCasters, func(c BuildingCaster) bool { return c.Capped }) {
+		for _, c := range w.buildingCasters {
+			mark := byte(0)
+			if c.Capped {
+				mark = 1
+			}
+			b = append(b, mark)
+		}
+	}
 	return endWrapper(b, ws, buildingCasterFormVersion)
 }
 
@@ -174,10 +202,14 @@ func (w *World) unmarshalBuildingCasters(data []byte, proof formProof) error {
 		return fail()
 	}
 	count := uint64(binary.LittleEndian.Uint32(payload))
-	tails := uint64(len(payload)) == 4+(buildingCasterRecordLen+2)*count
-	if count == 0 || !tails && uint64(len(payload)) != 4+buildingCasterRecordLen*count {
+	// Behind the records stand a word a caster for its tail, a byte a caster
+	// for its cap, both or neither: the length says which.
+	rest := uint64(len(payload)) - 4
+	if count == 0 || rest%count != 0 || rest/count < buildingCasterRecordLen || rest/count > buildingCasterRecordLen+3 {
 		return fail()
 	}
+	extra := rest/count - buildingCasterRecordLen
+	tails, caps := extra&2 != 0, extra&1 != 0
 	next := *w
 	if err := next.unmarshalForm(env.base(), proof); err != nil {
 		return err
@@ -189,6 +221,9 @@ func (w *World) unmarshalBuildingCasters(data []byte, proof formProof) error {
 			Owner: uint32(binary.LittleEndian.Uint16(r[5:])), Cell: binary.LittleEndian.Uint16(r[7:])}
 		if tails {
 			next.buildingCasters[i].Tail = binary.LittleEndian.Uint16(payload[4+buildingCasterRecordLen*count+2*uint64(i):])
+		}
+		if caps {
+			next.buildingCasters[i].Capped = payload[uint64(len(payload))-count+uint64(i)] == 1
 		}
 	}
 	if !next.marshalsTo(data, proof) {

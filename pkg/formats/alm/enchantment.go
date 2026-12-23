@@ -7,6 +7,38 @@ import (
 const enchantmentHeadSize = 26
 const enchantmentElementSize = 6
 
+// WholePowerMark in the high byte of a cell spell's power word says the cast
+// takes the low byte whole. The first game reads the low byte alone and casts
+// above WholePowerFrom as at it (ALM-T9CAST-333, MAGIC-862, DIV-7071).
+const (
+	WholePowerMark uint16 = 0x8000
+	WholePowerFrom uint16 = 100
+)
+
+// CellPower is a cell spell's power as its record states it, and whether the
+// word carries the mark. A word above a byte without the mark reads as it is.
+func (r Enchantment) CellPower() (power uint16, whole bool) {
+	return CellPowerOf(uint16(r.SpellRaw >> 16))
+}
+
+// CellPowerOf is CellPower of the word itself.
+func CellPowerOf(word uint16) (power uint16, whole bool) {
+	if low := word & 0xff; word&^0xff == WholePowerMark && low > WholePowerFrom {
+		return low, true
+	}
+	return word, false
+}
+
+// HeldPowerOf is the power a first-game cast takes from the word, and whether
+// it is held there: a byte above WholePowerFrom without the mark casts at it.
+func HeldPowerOf(word uint16) (power uint16, held bool) {
+	power, whole := CellPowerOf(word)
+	if whole || power <= WholePowerFrom || power > 0xff {
+		return power, false
+	}
+	return WholePowerFrom, true
+}
+
 func (m *Map) decodeEnchantments() error {
 	if !m.Present(TypeTileMarkers) {
 		m.Enchantments = nil

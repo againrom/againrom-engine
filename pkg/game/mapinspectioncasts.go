@@ -28,10 +28,12 @@ type castView struct {
 	move uint32
 	trap string
 	book string
+	// whole is the row's wholePower.
+	whole bool
 }
 
 func castViewOf(m *mapedit.Editor) castView {
-	return castView{move: cellMoveOf(m), trap: rowFor(m).trapWord, book: rowFor(m).bookWord}
+	return castView{move: cellMoveOf(m), trap: rowFor(m).trapWord, book: rowFor(m).bookWord, whole: rowFor(m).wholePower}
 }
 
 // castWords are the words of a type-9 record's label. The field names come
@@ -119,6 +121,10 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 		}
 	}
 	r.Label = fmt.Sprintf(word(castWords.Unknown), e.A)
+	power, held := uint16(e.SpellRaw>>16), false
+	if !cast.whole {
+		power, held = alm.HeldPowerOf(power)
+	}
 	switch {
 	case mapedit.IsTrapKind(e.A) && len(e.Elements) >= 2:
 		r.Cell, r.Size, r.Spatial = image.Pt(int(e.X), int(e.Y)), image.Pt(1, 1), true
@@ -132,7 +138,7 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 		if e.A&2 != 0 {
 			to = castWords.Unit
 		}
-		r.Label = fmt.Sprintf(word(castWords.Trap), word(from), word(to), spell, uint16(e.SpellRaw>>16))
+		r.Label = fmt.Sprintf(word(castWords.Trap), word(from), word(to), spell, power)
 		if cast.trap != "" {
 			source, target := e.Elements[0], e.Elements[1]
 			r.Label = fmt.Sprintf(x.word(cast.trap), spell, uint8(e.SpellRaw>>16), uint8(source.Kind), uint8(source.Low), uint8(target.Kind), uint8(target.Low))
@@ -159,7 +165,7 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 		r.FixedCell = true
 	case e.A == 4:
 		r.Cell, r.Spatial = image.Pt(int(e.X), int(e.Y)), true
-		r.Label = fmt.Sprintf(word(castWords.Caster), uint32(e.B)|uint32(e.C)<<16, spell, uint16(e.SpellRaw>>16), e.Tag)
+		r.Label = fmt.Sprintf(word(castWords.Caster), uint32(e.B)|uint32(e.C)<<16, spell, power, e.Tag)
 		if m != nil {
 			for _, o := range m.Objects {
 				if structureBindingID(o) == uint32(e.B)|uint32(e.C)<<16 {
@@ -172,6 +178,9 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 	}
 	if r.Spatial {
 		r.Size, r.Marker = image.Pt(1, 1), spell
+	}
+	if held && e.A != 8 {
+		r.Label = fmt.Sprintf(word("editor.cast.heldlabel"), r.Label, power, uint16(e.SpellRaw>>16))
 	}
 	if !spellBound(m, e) {
 		r.Label = fmt.Sprintf(word(castWords.Unbound), r.Label)

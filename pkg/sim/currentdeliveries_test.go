@@ -19,6 +19,7 @@ func ordinaryCurrentDelivery(t *testing.T, native *World, mutate func(*SavedSpel
 	if err := cold.UnmarshalBinary(mustMarshal(t, native)); err != nil {
 		t.Fatal(err)
 	}
+	cold.SetRules(native.Rules()) // the byte form holds no rules; a LOAD sets them
 	cold.deliveries, cold.effectOrder = nil, nil
 	cold.tick, cold.hasSessionClock = uint64(uint32(cold.tick)), true
 	child := SavedSpellNode{Value: SavedSpellEffect{Class: "PointEffect", SE41: 1, PE48: &r.Area.Payload}, Spell: r.Area.Spell, Target: r.Target, HasTarget: r.HasTarget}

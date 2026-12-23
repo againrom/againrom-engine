@@ -1,9 +1,13 @@
 package sim
 
-import "againrom/pkg/rules"
+import (
+	"math"
+
+	"againrom/pkg/rules"
+)
 
 // spellRow is how a game's spell rows run: the one place the two games'
-// amount rolls, damage columns and arm rows differ. It holds values only;
+// amount rolls and arm rows differ. It holds values only;
 // one roll body per amount reads them. spellRows is indexed by the World's
 // spell game; no code asks a spell row which game it is from.
 type spellRow struct {
@@ -18,16 +22,10 @@ type spellRow struct {
 	// and the spell as the victim's killer (R2-ENGINE-1767); the kill route
 	// applies its own class, health and owner test.
 	drainCredits bool
-	// wholeColumns: columns above 255 stay whole, so a payload byte cannot
-	// hold the pair.
-	wholeColumns bool
 	// poisonDivisor scales Poison Cloud's point magnitude by power/divisor+1.
 	poisonDivisor int32
 	// armRows: the arm table's second-game rows apply.
 	armRows bool
-	// durationWraps: the slow law's duration word keeps the low 16 bits of
-	// its product, with no ceiling (R2-ENGINE-4046).
-	durationWraps bool
 	// potionKeepsLarger: a second timed potion leaves the larger strength and
 	// the larger time (R2-ENGINE-1169); else its own (MAGIC-CONSUME-143).
 	potionKeepsLarger bool
@@ -41,10 +39,8 @@ var spellRows = [rules.SpellGameSecond + 1]spellRow{
 		spanFloor:     0,
 		drainAstral:   false,
 		drainCredits:  false,
-		wholeColumns:  true,
 		poisonDivisor: 30,
 		armRows:       false,
-		durationWraps: false,
 
 		potionKeepsLarger: false,
 		playerHealsFliers: false,
@@ -53,10 +49,8 @@ var spellRows = [rules.SpellGameSecond + 1]spellRow{
 		spanFloor:     1,
 		drainAstral:   true,
 		drainCredits:  true,
-		wholeColumns:  true,
 		poisonDivisor: 45,
 		armRows:       true,
-		durationWraps: true,
 
 		potionKeepsLarger: true,
 		playerHealsFliers: true,
@@ -79,14 +73,14 @@ func (s *spellRow) drainAmount(w *World, ti int, base, spread int64) int64 {
 	return s.drainAfter(base+s.fromOne(w, spread), w.entities[ti].Protection[4])
 }
 
-// drainAfter is a Drain Life roll v after the row's Astral word astral and
-// width, a signed 16-bit word: v*(100-astral)/100 truncated toward zero where
-// drainAstral holds.
+// drainAfter is a Drain Life roll v after the row's Astral word astral,
+// v*(100-astral)/100 truncated toward zero where drainAstral holds, held at
+// the ends of the signed 16-bit word the original keeps it in.
 func (s *spellRow) drainAfter(v int64, astral int32) int64 {
 	if s.drainAstral {
 		v = scaleByResistance(v, int16(astral))
 	}
-	return int64(int16(v))
+	return max(math.MinInt16, min(v, math.MaxInt16))
 }
 
 // creditDrain stores the caster ci and the spell as the killer of ti where
@@ -137,18 +131,18 @@ func (s *spellRow) damageUnder(r Rules, rule SpellRule, power int32) (base, spre
 	return base, int64(rule.DamageMax)*int64(f)/30 - base
 }
 
-// wholeDamage reports a cast whose damage pair is a mod's and stays whole on
-// every route: a column above a byte, or a damage table's entry at power. Every
-// other pair is held to the record's bytes (DIV-3002).
-func (s *spellRow) wholeDamage(r Rules, rule SpellRule, power int32) bool {
+// blessWhole reports a pair that a mod's numbers make, which the session's
+// Bless multiplies whole: a column or the pair above a byte, or a damage
+// table's entry at power. Any other keeps the original's 8 bits (DIV-3002).
+func (s *spellRow) blessWhole(r Rules, rule SpellRule, power int32) bool {
 	if rule.pairFixed {
-		return rule.pairWhole
+		return rule.fixedBlessWhole
 	}
-	if s.wholeColumns && (rule.DamageMin > 255 || rule.DamageMax > 255) {
+	if _, tabled := r.SpellFormulaAt(rules.FormulaDamage, rule.ID, power); tabled || rule.DamageMin > 255 || rule.DamageMax > 255 {
 		return true
 	}
-	_, tabled := r.SpellFormulaAt(rules.FormulaDamage, rule.ID, power)
-	return tabled
+	base, spread := s.damageUnder(r, rule, power)
+	return base > 255 || spread > 255
 }
 
 // second is the row's second-game arm difference, zero where the game runs

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
 
@@ -30,7 +31,7 @@ func applyOriginalCellTails(ms *Mission, tails []sim.CellTail, present bool, r *
 	if ms == nil || ms.World == nil {
 		return fmt.Errorf("original cell triggers: mission has no world")
 	}
-	if err := ms.World.ImportOriginalCellTails(tails); err != nil {
+	if err := ms.World.ImportOriginalCellTails(mapload.CapCellTails(ms.Map, ms.World, tails)); err != nil {
 		return fmt.Errorf("original cell triggers: %w", err)
 	}
 	if r != nil {

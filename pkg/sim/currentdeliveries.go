@@ -15,7 +15,10 @@ type CurrentDeliveryPolicy struct {
 	// DerivedArea records the native absence of a materialised area payload.
 	// A current restore must let the ordinary landing construct that payload;
 	// retaining it as an explicit Current value changes the SAV projection.
-	DerivedArea   bool `json:",omitempty"`
+	DerivedArea bool `json:",omitempty"`
+	// WholePair: the damage pair exceeds the payload's two bytes, so LOAD
+	// takes it from the spell's row and Power again.
+	WholePair     bool `json:",omitempty"`
 	Power         int32
 	School        *uint8 `json:",omitempty"`
 	Distribution  uint8
@@ -160,9 +163,13 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 		if d.AtCell && p.DerivedArea && d.Current != nil && !areaRow(w.spellArm(child.Spell)).sacrifice {
 			probe := cellEffect{Spell: child.Spell, Power: uint16(d.Power)}
 			expected := n.writeSavedPayload(n.areaPayloadSource(probe, baseRule))
-			if !spellDamageExceedsPayload(n.spellRow(), n.rules, baseRule, d.Power) && d.Current.Radius == baseRule.Radius && d.Current.Payload == expected {
+			if d.Current.Radius == baseRule.Radius && d.Current.Payload == expected {
 				d.Current = nil
 			}
+		}
+		if p.WholePair && d.Current == nil && spellDamageExceedsPayload(n.spellRow(), n.rules, baseRule, d.Power) &&
+			*d.Payload == n.writeSavedPayload(deliveryPayloadSource(baseRule, d.Power, indexOfEntity(n.entities, d.Target))) {
+			d.Payload = nil
 		}
 		removed[id] = true
 		converted[id] = WorldEffectRef{EffectNativeDelivery, uint32(len(n.deliveries))}

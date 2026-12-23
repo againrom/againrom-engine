@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/ui"
 )
@@ -58,7 +59,7 @@ func TestEditorCellSpellsAddWithoutATemplate(t *testing.T) {
 		{"unit spell", map[string]string{"template": strconv.Itoa(mapedit.SpellConstructor(8)), "cell": "9,10", "spell": "7", "power": "30"},
 			cellSpellBytes(0, 9, 10, 8, unit, 7, 30)},
 		{"casting structure off its anchor", map[string]string{"template": strconv.Itoa(mapedit.SpellConstructor(4)), "link": "7", "cell": "4,5", "spell": "5", "power": "200", "range": "240"},
-			cellSpellBytes(240, 4, 5, 4, 7, 5, 200)},
+			cellSpellBytes(240, 4, 5, 4, 7, 5, 200|alm.WholePowerMark)},
 	} {
 		if err := e.Key("casts"); err != nil {
 			t.Fatal(err)
@@ -137,7 +138,11 @@ func TestEditorCastingStructureFieldsStopAt255(t *testing.T) {
 				if width == 4 {
 					binary.LittleEndian.PutUint32(want[at+offset:], uint32(v))
 				} else {
-					binary.LittleEndian.PutUint16(want[at+offset:], uint16(v))
+					word := uint16(v)
+					if word > alm.WholePowerFrom {
+						word |= alm.WholePowerMark
+					}
+					binary.LittleEndian.PutUint16(want[at+offset:], word)
 				}
 				if at < 0 || !bytes.Equal(want, s.model.Bytes()) {
 					rec, _ := s.model.Record(mapedit.KindEnchantment, 0)
@@ -158,9 +163,20 @@ func TestEditorCellSpellsBindByIdAlone(t *testing.T) {
 	e := spellMap(t, off, unboundCaster, unboundBook)
 	s := e.Document().Edits.(*mapInspectionEdits)
 	e.Select(recordIndex(t, e, "Enchantment", 0), false)
-	recordFieldInput(t, e, "power", 151)
+	// The unmarked 150 casts at 100 and the window says so; 150 typed again
+	// is the author's own and marks the record.
+	if f := s.Fields("Enchantment", 0); f[1].Value != 100 || len(f) != 4 || !strings.Contains(f[2].Lines[0].Text, "150") {
+		t.Fatalf("a held record's fields %+v", f)
+	}
+	if label := e.Document().Records[recordIndex(t, e, "Enchantment", 0)].Label; !strings.Contains(label, "held at 100") {
+		t.Fatalf("a held record reads %q", label)
+	}
+	recordFieldInput(t, e, "power", 150)
+	if f := s.Fields("Enchantment", 0); f[1].Value != 150 || len(f) != 3 {
+		t.Fatalf("a marked record's fields %+v", f)
+	}
 	want := bytes.Clone(off)
-	binary.LittleEndian.PutUint16(want[20:], 151)
+	binary.LittleEndian.PutUint16(want[20:], 150|alm.WholePowerMark)
 	if got, _ := s.model.Record(mapedit.KindEnchantment, 0); !bytes.Equal(got, want) {
 		t.Fatalf("off-anchor edit: %x want %x", got, want)
 	}

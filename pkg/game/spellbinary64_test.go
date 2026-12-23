@@ -12,28 +12,27 @@ import (
 // the simulation package, and require equality over the whole input domain.
 // Each explicit float64 conversion rounds, so no operation is fused.
 
-func recordDamageBinary64(dmin, dmax, power int32) (uint8, uint8) {
+func columnDamageBinary64(dmin, dmax, power int32) (base, spread int64) {
 	f := float64(float64(uint8(power))/30.0) + 1.0
-	var base, spread uint8
 	if dmin > 0 {
-		base = uint8(int64(float64(float64(dmin) * f)))
+		base = int64(float64(float64(dmin) * f))
 	}
 	if dmax > 0 {
-		spread = uint8(int64(float64(float64(float64(dmax)*f) - float64(base))))
+		spread = int64(float64(float64(float64(dmax)*f) - float64(base)))
 	}
 	return base, spread
 }
 
-// TestSpellRecordDamageEqualsBinary64 covers every damage column byte against
-// every power byte, which contains every clamped cast power 0..100.
-func TestSpellRecordDamageEqualsBinary64(t *testing.T) {
+// TestSpellColumnDamageEqualsBinary64 covers every damage column byte against
+// every power byte; a pair above a byte stays whole (DIV-3002).
+func TestSpellColumnDamageEqualsBinary64(t *testing.T) {
 	failures := 0
 	for power := int32(0); power <= 255; power++ {
 		for dmin := int32(0); dmin <= 255; dmin++ {
 			for dmax := int32(0); dmax <= 255; dmax++ {
 				gb, gs := sim.SpellColumnDamage(dmin, dmax, power)
-				wb, ws := recordDamageBinary64(dmin, dmax, power)
-				if gb != int64(wb) || gs != int64(ws) {
+				wb, ws := columnDamageBinary64(dmin, dmax, power)
+				if gb != wb || gs != ws {
 					failures++
 					if failures <= 10 {
 						t.Errorf("power %d columns %d/%d: integer %d/%d, binary64 %d/%d", power, dmin, dmax, gb, gs, wb, ws)
@@ -46,8 +45,8 @@ func TestSpellRecordDamageEqualsBinary64(t *testing.T) {
 		t.Fatalf("%d of %d inputs differ", failures, 256*256*256)
 	}
 	for _, c := range [][3]int32{{-1, -1, 100}, {-5, 20, 50}, {12, -3, 100}, {300, 400, 30}, {1000, 70000, 255}} {
-		gb, gs := sim.SpellRecordDamage(c[0], c[1], c[2])
-		wb, ws := recordDamageBinary64(c[0], c[1], c[2])
+		gb, gs := sim.SpellColumnDamage(c[0], c[1], c[2])
+		wb, ws := columnDamageBinary64(c[0], c[1], c[2])
 		if gb != wb || gs != ws {
 			t.Errorf("columns %d/%d power %d: integer %d/%d, binary64 %d/%d", c[0], c[1], c[2], gb, gs, wb, ws)
 		}
@@ -71,15 +70,15 @@ func TestModDamageColumnsKeepBinary64Rounding(t *testing.T) {
 	}
 }
 
-// TestSpellRecordDamageLeavesTheIntegerFormula is the loss control: the
+// TestSpellColumnDamageLeavesTheIntegerFormula is the loss control: the
 // former 64-bit integer formula differs from binary64 on these inputs.
-func TestSpellRecordDamageLeavesTheIntegerFormula(t *testing.T) {
+func TestSpellColumnDamageLeavesTheIntegerFormula(t *testing.T) {
 	differs := 0
 	for power := int32(0); power <= 100; power++ {
 		for dmin := int32(1); dmin <= 255; dmin++ {
 			old := int64(dmin) * int64(power+30) / 30
-			b, _ := sim.SpellRecordDamage(dmin, 0, power)
-			if int64(b) != old {
+			b, _ := sim.SpellColumnDamage(dmin, 0, power)
+			if b != old {
 				differs++
 			}
 		}
@@ -88,12 +87,12 @@ func TestSpellRecordDamageLeavesTheIntegerFormula(t *testing.T) {
 		t.Fatal("the integer formula agrees everywhere; the binary64 form is not exercised")
 	}
 	// 45 * (12/30 + 1) is 62.99999999999999 in binary64: the record keeps 62.
-	if b, _ := sim.SpellRecordDamage(45, 0, 12); b != 62 {
+	if b, _ := sim.SpellColumnDamage(45, 0, 12); b != 62 {
 		t.Fatalf("columns 45 at power 12: base %d, want 62", b)
 	}
-	// 200 * (100/30 + 1) is 866, whose low byte is 98.
-	if b, _ := sim.SpellRecordDamage(200, 0, 100); b != 98 {
-		t.Fatalf("column 200 at power 100: base %d, want the low byte 98", b)
+	// 200 * (100/30 + 1) is 866, which no byte holds and the pair keeps.
+	if b, _ := sim.SpellColumnDamage(200, 0, 100); b != 866 {
+		t.Fatalf("column 200 at power 100: base %d, want 866", b)
 	}
 }
 

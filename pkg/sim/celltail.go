@@ -33,6 +33,10 @@ const cellTailLen = 6
 type cellTail struct {
 	Key   uint16
 	Bytes [cellTailLen]byte
+	// Capped: the map's record casts at the game's map cast cap at most
+	// (mapCastPower); a tail that does not state it casts whole. The saved
+	// record has no word for it; LOAD asks the map.
+	Capped bool
 }
 
 // tailKey is instant 25's own cell key: `(u8(y) << 8) OR u8(x)`.
@@ -50,8 +54,9 @@ func tailKey(x, y int32) uint16 {
 // CellTail is one cell tail as a consumer sees it: where it stands, and its
 // bytes.
 type CellTail struct {
-	X, Y  int32
-	Bytes [cellTailLen]byte
+	X, Y   int32
+	Bytes  [cellTailLen]byte
+	Capped bool `json:",omitempty"`
 }
 
 // CellTails returns every cell tail standing on the world, in ascending cell
@@ -66,7 +71,7 @@ func (w *World) CellTails() []CellTail {
 	out := make([]CellTail, len(w.cellTails))
 	for i, t := range w.cellTails {
 		x, y := keyCell(t.Key)
-		out[i] = CellTail{X: x, Y: y, Bytes: t.Bytes}
+		out[i] = CellTail{X: x, Y: y, Bytes: t.Bytes, Capped: t.Capped}
 	}
 	return out
 }
@@ -84,7 +89,7 @@ func (w *World) ImportOriginalCellTails(tails []CellTail) error {
 		}
 	}
 	for _, t := range tails {
-		w.writeCellTail(tailKey(t.X, t.Y), t.Bytes)
+		w.putCellTail(cellTail{Key: tailKey(t.X, t.Y), Bytes: t.Bytes, Capped: t.Capped})
 	}
 	return nil
 }
@@ -181,18 +186,24 @@ func (w *World) RepairCellEvents() {
 	}
 }
 
+// writeCellTail puts an uncapped record on a cell.
 func (w *World) writeCellTail(key uint16, bytes [cellTailLen]byte) {
+	w.putCellTail(cellTail{Key: key, Bytes: bytes})
+}
+
+func (w *World) putCellTail(t cellTail) {
+	key, bytes := t.Key, t.Bytes
 	if bytes != [cellTailLen]byte{} {
 		w.touchCellChain(key)
 	}
 	i := sort.Search(len(w.cellTails), func(i int) bool { return w.cellTails[i].Key >= key })
 	if i < len(w.cellTails) && w.cellTails[i].Key == key {
-		w.cellTails[i].Bytes = bytes
+		w.cellTails[i] = t
 		w.syncSavedCellTail(key, bytes)
 		return
 	}
 	w.cellTails = append(w.cellTails, cellTail{})
 	copy(w.cellTails[i+1:], w.cellTails[i:])
-	w.cellTails[i] = cellTail{Key: key, Bytes: bytes}
+	w.cellTails[i] = t
 	w.syncSavedCellTail(key, bytes)
 }

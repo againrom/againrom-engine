@@ -716,9 +716,6 @@ func (w *World) blastHasPositiveSpread(e cellEffect, rule SpellRule) bool {
 		return false
 	}
 	_, spread := w.spellRow().damageUnder(w.rules, rule, areaPowerWord(e.Power))
-	if !w.spellRow().wholeDamage(w.rules, rule, areaPowerWord(e.Power)) {
-		spread = int64(uint8(spread))
-	}
 	return spread > 0
 }
 
@@ -968,10 +965,7 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 					}
 					adjusted := rule
 					base, spread := w.spellRow().damageUnder(w.rules, rule, power)
-					adjusted.pairFixed, adjusted.pairWhole = true, w.spellRow().wholeDamage(w.rules, rule, power)
-					if !adjusted.pairWhole {
-						base, spread = int64(uint8(base)), int64(uint8(spread))
-					}
+					adjusted.pairFixed, adjusted.fixedBlessWhole = true, w.spellRow().blessWhole(w.rules, rule, power)
 					adjusted.DamageMin = int32(base / (side * side))
 					adjusted.DamageMax = adjusted.DamageMin + int32(spread/(side*side))
 					applied = w.ordinaryAreaEffect(ci, i, adjusted, 0)
@@ -1009,12 +1003,9 @@ func (w *World) applyStructureSpellAt(x, y int32, rule SpellRule, power int32) b
 
 func (w *World) applyStructureSpell(s *Structure, rule SpellRule, power int32) {
 	base, spread := w.spellRow().damageUnder(w.rules, rule, power)
-	if !w.spellRow().wholeDamage(w.rules, rule, power) {
-		base, spread = int64(uint8(base)), int64(uint8(spread))
-	}
 	// A zero spread suppresses the base; a positive spread rolls then loses five.
 	damage := int32(0)
-	if s.MaxHealth != 0 && spread != 0 {
+	if s.MaxHealth != 0 && spread > 0 {
 		damage = max(int32(base)+w.uniform(int32(spread))-5, 0)
 	}
 	w.removeBuildingCastersOn(s, damage)

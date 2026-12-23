@@ -8,11 +8,13 @@ import (
 
 type CurrentAreaPolicy struct {
 	DerivedPayload bool `json:",omitempty"`
-	Power          uint16
-	CloudPhase     uint8
-	RingLife       uint16
-	Caster         EntityID
-	HasCaster      bool
+	// WholePair: the damage pair exceeds the payload's two bytes.
+	WholePair  bool `json:",omitempty"`
+	Power      uint16
+	CloudPhase uint8
+	RingLife   uint16
+	Caster     EntityID
+	HasCaster  bool
 
 	// RingCells are a sampled staged program's last painted cells. Absent,
 	// the record holds none and LOAD draws nothing.
@@ -21,7 +23,7 @@ type CurrentAreaPolicy struct {
 
 // zero reports a policy holding no field at all.
 func (p CurrentAreaPolicy) zero() bool {
-	return !p.DerivedPayload && p.Power == 0 && p.CloudPhase == 0 && p.RingLife == 0 && p.Caster == 0 && !p.HasCaster && len(p.RingCells) == 0
+	return !p.DerivedPayload && !p.WholePair && p.Power == 0 && p.CloudPhase == 0 && p.RingLife == 0 && p.Caster == 0 && !p.HasCaster && len(p.RingCells) == 0
 }
 
 type CurrentAreaPayload struct {
@@ -118,7 +120,7 @@ func (w *World) RestoreCurrentAreas(rows []CurrentAreaRestore) error {
 					e.DamageMin = int32(e.Current.Payload.DirectDamage[19])
 					e.DamageMax = e.DamageMin + int32(e.Current.Payload.DirectDamage[20])
 				}
-				if !spellDamageExceedsPayload(n.spellRow(), n.rules, rule, areaPowerWord(e.Power)) && !e.Current.Stopped && e.Current.Radius == rule.Radius && e.Current.Payload == n.writeSavedPayload(n.areaPayloadSource(e, rule)) {
+				if !e.Current.Stopped && e.Current.Radius == rule.Radius && e.Current.Payload == n.writeSavedPayload(n.areaPayloadSource(e, rule)) {
 					e.Current = nil
 				}
 			}
