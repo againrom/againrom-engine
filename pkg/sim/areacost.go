@@ -126,15 +126,13 @@ func (w *World) RouteCost(x, y int32) uint8 {
 }
 
 // searchCostAt is the cost byte a route search prices a step into c with. It is
-// the plane byte as it stands, multiplied or decayed, and is never written.
+// the plane byte as it stands, multiplied, decayed or a Building's opened
+// ground (TERR-STRUCT-071, R2-ENGINE-4545), and is never written.
 func (w *World) searchCostAt(i int, c cell) uint8 {
-	if w.savedCellPlanes != nil {
-		if key, ok := savedPlaneKey(c.x, c.y); ok && w.layeredPlaneCell(key) {
+	if key, ok := savedPlaneKey(c.x, c.y); ok {
+		if w.savedCellPlanes != nil {
 			return w.savedCellPlanes.Cost[key]
 		}
-		return w.cost[i]
-	}
-	if key, ok := savedPlaneKey(c.x, c.y); ok {
 		if b, _, layered := w.areaStored(key, w.cost[i]); layered {
 			return b
 		}

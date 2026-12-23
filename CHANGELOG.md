@@ -182,6 +182,7 @@ modder or developer can notice gets no entry.
 - [BASE] A save made while a mod's tavern offer has waited two missions or more now loads; such a save is a .savx file. Before, the game refused to load it.
 - [ROM1] On the Russian install a mod's quest talk with a payment line, and the letter yo in the documents panel, are drawn correctly.
 - [ROM2] The mod kit's map tool now opens maps of the second game, and with the game folder it names their structures, units and items.
+- [BASE] Units choosing their way now count a bridge or a doorway as easy ground, as in the original, so of two about equal ways they take the bridge; before, they counted the water or rock under it.
 
 ### For map makers and modders
 
