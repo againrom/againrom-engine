@@ -90,7 +90,7 @@ func TestHeadlessControlCentresUseOneFinder(t *testing.T) {
 		file  string
 		names []string
 	}{
-		{"headless.go", []string{"HeadlessActivate"}},
+		{"headlesstext.go", []string{"headlessPressNotice"}},
 		{"headlesscommand.go", []string{"HeadlessCommandPoint"}},
 		{"headlesspointer.go", []string{"HeadlessWornCellPoint", "HeadlessDollBoxPoint", "HeadlessSpellPoint", "HeadlessShopPoint",
 			"HeadlessWorldMapMissionPoint", "HeadlessWorldMapTownPoint", "HeadlessDocumentPoint", "HeadlessHelpBarPoint", "HeadlessTipClosePoint"}},

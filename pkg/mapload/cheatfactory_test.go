@@ -92,6 +92,10 @@ func cheatActorTable() *Table {
 		{},
 		{name: "First Person", params: cheatActorParams(26, map[int]int32{0: 10, 16: 7, 17: 1, 18: 0, 24: 100})},
 		{name: "Named Person", params: cheatActorParams(26, map[int]int32{0: 30, 16: 7, 17: 2, 18: 0, 24: 100}), strings: []string{"Common Iron Blade", "Common Iron Shield"}},
+		{name: "Third Person", params: cheatActorParams(26, map[int]int32{0: 10, 16: 9, 17: 1, 18: 0, 24: 100})},
+		{name: "Fourth Person", params: cheatActorParams(26, map[int]int32{0: 10, 16: 9, 17: 1, 18: 0, 24: 100})},
+		// The row every person of a hero type is defined by.
+		{name: "Hero Row", params: cheatActorParams(26, map[int]int32{0: 10, 16: 33, 17: 1, 18: 0, 24: 100})},
 	}
 	return table
 }

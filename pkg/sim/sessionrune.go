@@ -53,9 +53,9 @@ func (w *World) noteRune(kind RuneEventKind, team int, player uint32) {
 	}
 }
 
-// teamOf is player's side in teamplay: the seated players take the two sides
+// TeamOf is player's side in teamplay: the seated players take the two sides
 // by turns in roster order (DIV-7059).
-func teamOf(player uint32, seated func(slot uint32) bool) int {
+func TeamOf(player uint32, seated func(slot uint32) bool) int {
 	before := 0
 	for slot := uint32(1); slot < min(player, scriptprofile.MaxPlayers); slot++ {
 		if seated(slot) {
@@ -65,9 +65,9 @@ func teamOf(player uint32, seated func(slot uint32) bool) int {
 	return before % 2
 }
 
-// team is teamOf over the session's seats; a player who left keeps his.
+// team is TeamOf over the session's seats; a player who left keeps his.
 func (w *World) team(player uint32) int {
-	return teamOf(player, func(slot uint32) bool { return w.humanSlots[slot] == humanSlotSeated })
+	return TeamOf(player, func(slot uint32) bool { return w.humanSlots[slot] == humanSlotSeated })
 }
 
 // hasRunes reports a teamplay session on a map with a start cell for each

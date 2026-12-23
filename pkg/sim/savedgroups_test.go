@@ -323,9 +323,11 @@ func TestSavedGroupsGuardAndDeathMutateCurrentState(t *testing.T) {
 	if w.entities[0].Decay != DecayFallen || len(g.Members) != 3 {
 		t.Fatal("fall detached the member before teardown")
 	}
-	w.decayPass()
-	if w.entities[0].Decay != DecayFallen || len(g.Members) != 3 {
-		t.Fatal("dying dwell detached the member before teardown")
+	for range 2 {
+		w.decayPass()
+		if w.entities[0].Decay != DecayFallen || len(g.Members) != 3 {
+			t.Fatal("dying dwell detached the member before teardown")
+		}
 	}
 	w.decayPass()
 	if w.entities[0].Decay < DecayBones || len(g.Members) != 2 || g.AI[0x44] != 7 {

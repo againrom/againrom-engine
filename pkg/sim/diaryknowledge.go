@@ -2,6 +2,7 @@ package sim
 
 import (
 	"maps"
+	"math"
 	"slices"
 )
 
@@ -79,8 +80,7 @@ func (w *World) constructPlayerDiary() { w.constructDiary(SavedDiaryOwner{Player
 // word, so a hired or an ordinary placed Human has none (SAV-846, SAV-1785,
 // HERO-CLASS-013). The second game's Human holds none (R2-ENGINE-208).
 func (w *World) TakesDiary(e Entity) bool {
-	return diaryBodies[w.game.diary].actors && e.Humanoid &&
-		e.TypeID >= HeroTypeID(false, false) && e.TypeID <= HeroTypeID(true, true)
+	return diaryBodies[w.game.diary].takes(e)
 }
 
 // ConstructActorDiaries gives each actor of ids that takes a Diary and holds
@@ -260,7 +260,7 @@ func (w *World) recordDiaryKill(ti int, torn bool) {
 		return
 	}
 	killer := w.entities[ci]
-	if diaryBodies[w.game.diary].tornKill == torn {
+	if diaryBodies[w.game.diary].tallied(torn) {
 		w.tallyKill(victim, killer)
 	}
 	if w.diary.rows <= 0 || !InPersistBand(killer.TypeID) || killer.Dead() || !w.HumanOwner(killer.Owner) {
@@ -291,16 +291,20 @@ const (
 type diaryRuleBody struct {
 	graded func(w *World, e Entity) (DiaryUnit, bool)
 	counts func(victim Entity, u DiaryUnit, row int, torn bool) bool
-	actors bool
-	// tornKill is the torn value of the one call that counts a kill, and
-	// talliesMonsters puts the monster count in the Player tally.
-	tornKill, talliesMonsters bool
+	takes  func(e Entity) bool
+	// tallied reports which of a victim's two calls, the one at its teardown
+	// (torn) or the earlier one, counts the kill in the Player tally.
+	tallied func(torn bool) bool
+	// monstersMost is the largest monster count of the Player tally: 0 where
+	// the Diary states it.
+	monstersMost uint32
 }
 
 // diaryBodies holds the body each diaryRule runs.
 var diaryBodies = [...]diaryRuleBody{
 	diaryWindowed: {
-		tornKill: true, talliesMonsters: true,
+		tallied:      func(torn bool) bool { return torn },
+		monstersMost: math.MaxUint32,
 		graded: func(w *World, e Entity) (DiaryUnit, bool) {
 			if e.TypeID < diaryFirstCreatureTID || e.TypeID > diaryLastCreatureTID {
 				return DiaryUnit{}, false
@@ -314,9 +318,13 @@ var diaryBodies = [...]diaryRuleBody{
 		counts: func(victim Entity, _ DiaryUnit, row int, torn bool) bool {
 			return torn && !(victim.Humanoid && row > diaryHumanRowLimit)
 		},
-		actors: true,
+		takes: func(e Entity) bool {
+			return e.Humanoid && e.TypeID >= HeroTypeID(false, false) && e.TypeID <= HeroTypeID(true, true)
+		},
 	},
 	diaryServerKeyed: {
+		takes:   func(Entity) bool { return false },
+		tallied: func(torn bool) bool { return !torn },
 		graded: func(w *World, e Entity) (DiaryUnit, bool) {
 			u, ok := w.diaryUnitOf(e)
 			return u, ok && !u.NoServerKey

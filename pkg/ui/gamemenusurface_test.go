@@ -547,13 +547,13 @@ func TestCompleteGameMenuPaintFrames(t *testing.T) {
 		want       string
 	}
 	cases := []frameCase{
-		{name: "campaign root", surface: gameMenuMission, page: gameMenuRoot, campaign: true, save: true, load: true, sound: true, want: "1d5a086106edfa9d44d2e8523fef7f35994d27b0a0d555cc26a9536566813d04"},
-		{name: "standalone root", surface: gameMenuMission, page: gameMenuRoot, save: true, load: true, sound: true, want: "9fb9989c729fd7e2eae6970dc40c48f5db69ebb67f6b8ad5eafeb57969e4292d"},
-		{name: "town root", surface: gameMenuTown, page: gameMenuRoot, save: true, load: true, sound: true, want: "fd6b1a4d830bb4ac5b9f7c1d50e2855758e87a15a3280a829946fe18b0b12ff8"},
-		{name: "game options", surface: gameMenuMission, page: gameMenuGameOptionsPage, campaign: true, want: "fee60c3d4bac042c1dea4dc4cc8f15f4be61e1aa1e2d64b83e6598cd187eaf77"},
-		{name: "sound options", surface: gameMenuMission, page: gameMenuSoundOptionsPage, campaign: true, sound: true, want: "52dfc3d5a762dea4d8d2f0e850904edb369eedbefe5359233b1df81c3bb96a16"},
-		{name: "end confirmation", surface: gameMenuMission, page: gameMenuEndQuestConfirmation, campaign: true, want: "f971676a751fe61e0f9e431cbeeece60e40c9069d1926e0c699805d43a1a4fa6"},
-		{name: "abort confirmation", surface: gameMenuTown, page: gameMenuAbortGameConfirmation, want: "c46a20e94a692a8c1c2381faecd9d8dd7846270872fbcd97febeac521a29af27"},
+		{name: "campaign root", surface: gameMenuMission, page: gameMenuRoot, campaign: true, save: true, load: true, sound: true, want: "03ee572cf34f91968901740079f53f073d738c2e61f13f291fd7c5d04b794064"},
+		{name: "standalone root", surface: gameMenuMission, page: gameMenuRoot, save: true, load: true, sound: true, want: "7ba2d895543f418174693e2052b4b2084739741b96ff9ad9fd9fc60a45b1aa14"},
+		{name: "town root", surface: gameMenuTown, page: gameMenuRoot, save: true, load: true, sound: true, want: "db23dde7b0d493fcee6a3c9e03159f92cd2e6d9ce89e41200ae8696a9432b32f"},
+		{name: "game options", surface: gameMenuMission, page: gameMenuGameOptionsPage, campaign: true, want: "9d56f3f6e54498ad88e2c0dfffc9c58c9908066875859dd06c0c496e4bfdfd21"},
+		{name: "sound options", surface: gameMenuMission, page: gameMenuSoundOptionsPage, campaign: true, sound: true, want: "6955a9584043787656f8751639e71f3c5372baa25e3be76dabc420d616ca18b6"},
+		{name: "end confirmation", surface: gameMenuMission, page: gameMenuEndQuestConfirmation, campaign: true, want: "e539f8873407c58880de80b4774f0a261dff89b8bfb6b08c3c5b2696ecdbcd8b"},
+		{name: "abort confirmation", surface: gameMenuTown, page: gameMenuAbortGameConfirmation, want: "55b822e5a6052d54cea673164199b3160d80003bc8649999bc887bc2b94cbdc8"},
 	}
 
 	for _, tc := range cases {

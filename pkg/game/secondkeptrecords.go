@@ -9,7 +9,6 @@ import (
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
-	"againrom/pkg/ui"
 )
 
 func secondCatalogAt(l currentSecondLocation) int {
@@ -146,15 +145,14 @@ func (c *secondCampaign) takePlayerPreference(w *sim.World, slot uint32) {
 	c.keepPreference(sav.PlayerAutoCastByte, byte(w.AutoCast(slot)))
 }
 
-// takeTownOption keeps what OK in the town's Game Options sends for the same
-// two bytes (R2-ENGINE-5286, R2-ENGINE-5280).
-func (c *secondCampaign) takeTownOption(o ui.GameOption, value int) {
-	switch o {
-	case ui.GameOptionFormation:
-		c.keepPreference(sav.PlayerTailFormationByte, sim.FormationModeOfSetting(int32(value)))
-	case ui.GameOptionAutoCast:
-		c.keepPreference(sav.PlayerAutoCastByte, byte(sim.DefaultAutoCast.WithLevel(sim.AutoCastLevel(value))))
-	}
+// takeTownFormation and takeTownAutoCast keep what OK in the town's Game
+// Options sends for the same two bytes (R2-ENGINE-5286, R2-ENGINE-5280).
+func (c *secondCampaign) takeTownFormation(value int) {
+	c.keepPreference(sav.PlayerTailFormationByte, sim.FormationModeOfSetting(int32(value)))
+}
+
+func (c *secondCampaign) takeTownAutoCast(value int) {
+	c.keepPreference(sav.PlayerAutoCastByte, byte(sim.DefaultAutoCast.WithLevel(sim.AutoCastLevel(value))))
 }
 
 // keepPreference writes one byte of the local Player's kept block.

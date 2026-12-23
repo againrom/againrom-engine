@@ -92,26 +92,33 @@ func TestOpenInfoAgreesWithOpen(t *testing.T) {
 // a caller must be able to observe. Through Open alone it is indistinguishable
 // from "this file is not a map".
 func TestOpenInfoSucceedsWhereOpenFails(t *testing.T) {
-	const w, h = 6, 4
+	const w, h = 64, 48
 
-	// A type-1 payload that is well formed as bytes but inconsistent with W*H.
-	// Both a short and a long one, since the size check is an equality.
+	// A plane read past the end of the file: the last record of the file is
+	// shorter than its cells. A size that only differs from W*H opens
+	// (R2-ENGINE-1338, ALM-TILEMAIN-121).
+	planes := func(tiles, altitudes, overlay int) []byte {
+		p := baseSections(w, h, 0, 0, 0)
+		p[0] = buildMeta(w, h, 0, 0, 0, "Half Decoded", nil)
+		p[1], p[2], p[3] = make([]byte, tiles), make([]byte, altitudes), make([]byte, overlay)
+		return buildMap(p)
+	}
 	for _, tc := range []struct {
 		label string
-		cells int
+		data  []byte
 	}{
-		{"grid too small", w*h - 1},
-		{"grid too large", w*h + 3},
+		{"type-1 plane past the file", planes(6, 6, 6)},
+		{"type-3 plane past the file", planes(2*w*h, w*h, 6)},
 	} {
 		t.Run(tc.label, func(t *testing.T) {
-			data := wellFramed(t, w, h, "Half Decoded", "", make([]byte, 2*tc.cells))
+			data := tc.data
 
 			// The file must still be well framed, or this would be testing the
 			// framing check instead of the grid check.
 			assertTilesToEOF(t, data)
 
 			if _, err := alm.Open(data); err == nil {
-				t.Fatalf("Open accepted a map whose type-1 grid is %d cells, want %d", tc.cells, w*h)
+				t.Fatal("Open accepted a map with a plane past the end of the file")
 			}
 
 			info, err := alm.OpenInfo(data)

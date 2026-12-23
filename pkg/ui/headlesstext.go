@@ -212,7 +212,7 @@ func (l Dialog) controlLabel(c noticeControl) string {
 // headlessActivateNotice presses the reply or button target names on the
 // open notice; "notice" is the Enter key, which chooses the lit reply.
 func (a *App) headlessActivateNotice(target string) error {
-	if strings.EqualFold(target, "notice") {
+	if headlessSame(target, "notice") {
 		return a.HeadlessKey("enter")
 	}
 	v := a.flow.viewer
@@ -238,7 +238,7 @@ func (a *App) headlessActivateNotice(target string) error {
 			live = append(live, c)
 		}
 	}
-	match, err := headlessMatch(target, "buttons", len(live), func(i int) bool { return strings.EqualFold(target, live[i].word) })
+	match, err := headlessMatch(target, "buttons", len(live), func(i int) bool { return headlessSame(target, live[i].word) })
 	if match < 0 && err == nil {
 		match, err = headlessMatch(target, "buttons", len(live), func(i int) bool { return a.headlessNames(target, l.controlLabel(live[i])) })
 	}

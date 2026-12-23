@@ -97,11 +97,11 @@ var spellArmFieldQuestions = map[string][]string{
 	"prismatic": {"prismatic"}, "teleport": {"teleport"}, "pointTarget": {"pointTarget"},
 	"fastRange": {"fastRange"}, "manualOnly": {"manualOnly"}, "controlSpirit": {"controlSpirit"},
 	"summon": {"summon"}, "stoneCurse": {"stoneCurse"}, "invisibility": {"invisibility"},
-	"attachAward": {"attachAward"}, "selfAimed": {"selfAimed"}, "sparesMages": {"sparesMages"}, "own": {"ownEffect", "ownScaled"},
+	"attachAward": {"attachAward"}, "struckAlone": {"struckAlone"}, "selfAimed": {"selfAimed"}, "sparesMages": {"sparesMages"}, "own": {"ownEffect", "ownScaled"},
 	"opposite": {"opposite"}, "magnitude": {"magnitude"}, "poisonScaled": {"magnitude"}, "formulaMagnitude": {"formulaMagnitude"},
 	"lastingDuration": {"lastingDuration"}, "durationLaw": {"durationLaw"}, "form": {"form"},
 	"autoCast": {"autoCastLevel", "autoCastOrder", "autoCastRole"}, "light": {"light"}, "sightClass": {"sightClass"},
-	"second": {"drawnDuration", "blankCurse", "keepsLarger", "powerDuration"}, "weapon": {"weapon"}, "struckAlone": {"struckAlone"},
+	"second": {"drawnDuration", "blankCurse", "keepsLarger", "powerDuration"}, "weapon": {"weapon"},
 }
 
 // TestSpellArmTable asks each capability of every probed arm's row in both

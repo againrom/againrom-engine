@@ -1,6 +1,8 @@
 package game
 
 import (
+	"image"
+	"slices"
 	"testing"
 
 	"againrom/internal/synth"
@@ -12,22 +14,27 @@ import (
 // no definition has no placement, and a person a record fits but another
 // unit shows first is named with that record and the cell it shows.
 func TestUnitSpeakerNamesWhyNone(t *testing.T) {
+	const faceless = 36
 	_, s := speakerPickEditorOn(t, speakerPickMapOf([]synth.ALMUnit{
-		pickUnit(pickPaladinCell, 1, 25, 1, 1),
-		pickUnit(pickGoblinCell, pickGoblinClass, 9, 0, 2),
-		pickUnit(pickLadyCell, 999, 0, 0, 3),
+		pickUnit(pickGoblinCell, pickGoblinClass, 1, 0, 2),
+		pickUnit(pickLadyCell, faceless, 1, 0, 3),
 		pickUnit(pickFighterCell, 1, 999, 1, 4),
-		pickUnit(pickFighterCell, 3, 99, 0, 5),
+		pickUnit(image.Pt(40, 16), 4, 0, 0, 5),
+		pickUnit(pickPaladinCell, 1, 25, 1, 1),
 	}))
+	// The game builds no unit of a class without a Units row.
+	row := dbEntry{name: "Faceless", params: slices.Clone(s.inspector.table.Units.(dbCollection)[1].params)}
+	row.params[29] = faceless
+	s.inspector.table.Units, s.speakers = append(s.inspector.table.Units.(dbCollection), row), nil
 	for _, tc := range []struct {
 		name  string
 		unit  int
 		cause ui.SpeakerCause
 	}{
-		{"a goblin with a portrait record", 1, ui.SpeakerShown},
-		{"a creature class no record carries", 2, ui.SpeakerNoPicture},
-		{"keys that name no definition", 3, ui.SpeakerNoPlacement},
-		{"a man shown after the paladin", 4, ui.SpeakerNotFirst},
+		{"a goblin with a portrait record", 0, ui.SpeakerShown},
+		{"a creature class no record carries", 1, ui.SpeakerNoPicture},
+		{"keys that name no definition", 2, ui.SpeakerNoPlacement},
+		{"a woman shown after the paladin", 3, ui.SpeakerNotFirst},
 	} {
 		_, why := s.UnitSpeaker(tc.unit)
 		if why.Cause != tc.cause {

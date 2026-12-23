@@ -32,6 +32,9 @@ const (
 	durationArea
 	// durationEffect is an attached effect's duration before resistance.
 	durationEffect
+	// durationTable is the power-scaled duration a duration table's entry
+	// states, whichever arm the row has.
+	durationTable
 )
 
 // spellRangeOf is the one range function. Rules{} reads no formula table.
@@ -49,8 +52,41 @@ func spellDurationOf(s *spellRow, r Rules, rule SpellRule, power int32, p durati
 		return spellRecordDurationUnder(s, r, rule, power)
 	case durationArea:
 		return areaLife(rule, uint16(power))
+	case durationTable:
+		return spellLastingTicksUnder(s, r, rule, power)
 	}
 	return spellPointDurationUnder(s, r, rule, power)
+}
+
+// OwnSpellFormula is rule's own law as entries of table f, for a reader to set
+// beside a mod's: the entry nearest the law, which rounding can leave a point
+// off. A table keeps the law itself by rules.OwnEntry.
+func OwnSpellFormula(game rules.SpellGame, rule SpellRule, f rules.SpellFormula) []int32 {
+	lo, hi, entries := rules.FormulaBounds(f)
+	out := make([]int32, entries)
+	ticks := int64(0)
+	if f == FormulaDuration {
+		if spellArmOf(rule.arm()).durationLaw != lawFastThree && rule.SpellDuration <= 0 {
+			rule.SpellDuration = 1
+		}
+		ticks = int64(rule.SpellDuration) * 16
+		if spellArmOf(rule.arm()).durationLaw == lawFastThree {
+			ticks = 3 * 16
+		}
+	}
+	for i := range out {
+		v, _ := SpellFormulaCast(game, Rules{}, rule, f, int32(i))
+		switch f {
+		case FormulaDamage:
+			v = int64(i) + 30
+		case FormulaRange:
+			v -= int64(rule.MaxRange)
+		case FormulaDuration:
+			v = (v*1000 + ticks - 1) / ticks
+		}
+		out[i] = int32(max(int64(lo), min(v, int64(hi))))
+	}
+	return out
 }
 
 // lastingTicks is the duration word of a power-scaled effect: base sixteenths

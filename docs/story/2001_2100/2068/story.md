@@ -35,10 +35,8 @@ mission or a load, as in the original.
 
 | kind | its one builder | change |
 |---|---|---|
-| trace switches of a campaign | `pkg/game/traceflags.go` | one type for the mission, the town and the trailer |
-| cheat state over a mission end, Alt letters | `pkg/game/chatcommands.go` carryUnlock, debugLetter | one rule for both games; a running trace goes off |
-| loaded action links | `pkg/game/savloadedlinks.go` | U64 comes from the World's held Spell |
-| rows a World carries across SAVE and LOAD | `pkg/game/worldcarriers.go` | two rows: town trace flags, held Spells |
+| trace switches of a campaign; cheat state over a mission end, Alt letters | `pkg/game/traceflags.go`; `pkg/game/chatcommands.go` carryUnlock, debugLetter | one type for the mission, the town and the trailer; one rule for both games, a running trace goes off |
+| loaded action links; rows a World carries across SAVE and LOAD | `pkg/game/savloadedlinks.go`; `pkg/game/worldcarriers.go` | U64 comes from the World's held Spell; two rows: town trace flags, held Spells |
 | book cast | `pkg/sim/spell.go` stepBookCasts | notes the Spell; `pkg/sim/heldspell.go` holds it |
 | Mover and Order of a constructor | `pkg/sim/moverbytes.go` | the hire's facing, ConstructorOrder |
 | new area record | `pkg/game/savarea_current.go` | the area flag is 1 |

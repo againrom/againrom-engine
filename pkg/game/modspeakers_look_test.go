@@ -88,21 +88,21 @@ func TestModSpeakerOfAUnitAnotherUnitFitsFirst(t *testing.T) {
 	second := image.Pt(40, 16)
 	remodel(t, s, []synth.ALMUnit{
 		pickUnit(pickPaladinCell, 1, 25, 1, 1),
-		pickUnit(pickFighterCell, 3, 0, 0, 2),
-		pickUnit(pickLadyCell, 4, 0, 0, 3),
 		pickUnit(second, 3, 0, 0, 5),
+		pickUnit(pickLadyCell, 4, 0, 0, 3),
+		pickUnit(pickFighterCell, 3, 0, 0, 2), // the newest answers first (R2-ENGINE-5254)
 	})
-	if _, miss := s.UnitSpeaker(3); miss.Cause != ui.SpeakerNotFirst {
+	if _, miss := s.UnitSpeaker(1); miss.Cause != ui.SpeakerNotFirst {
 		t.Fatalf("the second man's refusal is %+v", miss)
 	}
-	id, err := s.AddUnitSpeaker(3, "Twin")
+	id, err := s.AddUnitSpeaker(1, "Twin")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, why := s.UnitSpeaker(3); got != id || why.Cause != ui.SpeakerShown {
+	if got, why := s.UnitSpeaker(1); got != id || why.Cause != ui.SpeakerShown {
 		t.Fatalf("the second man answers %d %+v", got, why)
 	}
-	if got, _ := s.UnitSpeaker(1); got == id || got == 0 {
+	if got, _ := s.UnitSpeaker(3); got == id || got == 0 {
 		t.Fatalf("the first man answers %d", got)
 	}
 	if label, _ := s.speakerLabel(id); label != "Twin" {

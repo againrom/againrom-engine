@@ -262,11 +262,10 @@ func (c storedCharacter) givenBack(row characterStoreRow, f *FrontEnd, b []byte)
 			return false
 		}
 	}
-	mods := tableModContext(f.Table).Items
 	same := func(filed, item sim.ItemInstance) bool {
 		// A record without effects is a fresh item of its word.
 		return filed.Code == item.Code && (len(item.Effects) == 0 || slices.Equal(filed.Effects, item.Effects)) &&
-			(item.Code == 0 || !slices.ContainsFunc(mods, func(m mapload.ModItem) bool { return m.Code == item.Code }))
+			!mapload.OwnItem(f.Table, item.Code)
 	}
 	for i, item := range c.items.worn {
 		if !same(got.filed.worn[i], item) {

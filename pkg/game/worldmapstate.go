@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"image"
-	"strings"
 
 	rendertext "againrom/pkg/render/text"
 	"againrom/pkg/town"
@@ -499,11 +498,8 @@ func (b worldMapEntryBuilder) section(found, format string, id int) string {
 	if _, listed := b.assets.desc.point(placeMission, id); listed {
 		return found
 	}
-	key := fmt.Sprintf(format, id)
-	if at := strings.Index(b.assets.recordText, "#"+key); at >= 0 {
-		if rest := b.assets.recordText[at+1+len(key):]; rest != "" && rest[0] >= '0' && rest[0] <= '9' {
-			return ""
-		}
+	if longerNumberSection(b.assets.recordText, fmt.Sprintf(format, id)) {
+		return ""
 	}
 	return found
 }

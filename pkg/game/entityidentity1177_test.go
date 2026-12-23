@@ -34,8 +34,9 @@ func TestGuardedCharacterLostDoesNotMisreadAReusedIdAsTheDepartedMembersDeath(t 
 	// The departed companion herself genuinely returning — a persist-band
 	// TypeID, exactly as a minted party member or Hero-flagged NPC carries —
 	// must still clear the exemption and count as a loss when dead.
-	returned := world(&sim.Entity{ID: 2, Owner: sim.SelfSlot, HP: -10001, MaxHP: 10, TypeID: sim.HumanTypeID, Humanoid: true})
+	returned := world(&sim.Entity{ID: 2, Owner: sim.SelfSlot, HP: -10, MaxHP: 10, TypeID: sim.HumanTypeID, Humanoid: true})
 	returned.mission.departed = map[sim.EntityID]bool{2: true}
+	sim.Step(returned.world, nil) // the teardown is the next pass's (MOVE-133)
 	if _, lost := returned.guardedCharacterLost(); !lost {
 		t.Fatal("a currently owned dead character inherited an exemption meant for a reused id")
 	}

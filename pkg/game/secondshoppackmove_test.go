@@ -18,7 +18,8 @@ func TestSecondShopPackDragMovesTheShownStacks(t *testing.T) {
 	units := []sim.ItemInstance{secondStackStaff, secondStackStaff, secondStackAxe, secondStackRing, secondStackRing}
 	s, c := secondDollShop(t, units...)
 	table := s.in.Table
-	hidden := sim.ItemInstance{Code: 0x1402, Kind: 1, Price: 30, Effects: []sim.ItemEffect{{Kind: 41, Operand: 5 | 2<<16}, {Kind: 7}}}
+	// A code of no part is no item of the shop's tables.
+	hidden := sim.ItemInstance{Code: 0x0002, Kind: 1, Price: 30, Effects: []sim.ItemEffect{{Kind: 41, Operand: 5 | 2<<16}, {Kind: 7}}}
 	pack := []sim.ItemInstance{hidden}
 	for _, u := range units {
 		pack = append(pack, secondshop.MissionUnit(u, secondMissionItem(table)))

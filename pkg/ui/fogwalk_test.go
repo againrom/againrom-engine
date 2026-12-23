@@ -42,6 +42,7 @@ var fogWalkTable = map[string]struct {
 	why     string
 }{
 	// --- draws, gated ---
+	"HeadlessUnits":          {fogWalkGated, "the headless list of the units the player sees; it asks the gate for each"},
 	"entityLayer":            {fogWalkGated, "the sprite and the square; the gate's original and only call site"},
 	"inspectionPanel":        {fogWalkGated, "read-only hover stats use the live unit visibility gate"},
 	"Inspection":             {fogWalkNotADraw, "tagged subject lookup; hover is gated by the draw list and the selected fallback by visiblePanelSelection"},
@@ -71,6 +72,8 @@ var fogWalkTable = map[string]struct {
 		"asks whether the one selected hero is near the pointer to choose a cursor; the unit under the pointer comes from hoverMask, which reads the gated hover rectangles, so the bag never answers for a unit the fog hides"},
 	"beginSoundEntry":        {fogWalkNotADraw, "queues stage-one audio subjects; playHurt applies the existing visibility and placement gates when consumed"},
 	"RestoreSaveApplication": {fogWalkNotADraw, "validates saved selection identities before restoring viewer state; emits no map pixels"},
+	"SaveApplication":        {fogWalkNotADraw, "the units of the ten control groups a SAVE records; emits no map pixels"},
+	"castCursorAt":           {fogWalkNotADraw, "tests whether a selected unit reaches a sack; it answers the cursor's name"},
 	"SelectedUnits":          {fogWalkNotADraw, "returns the already-selected accepted ID population for book composition; emits no map pixels"},
 	"SetEntityAutocast":      {fogWalkNotADraw, "writes one autocast spell id into the held snapshot; emits no map pixels"},
 	"SelectUnit":             {fogWalkNotADraw, "selects one owned selectable unit by id at a mission's opening; emits no map pixels"},

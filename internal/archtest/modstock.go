@@ -27,6 +27,8 @@ var modStockReaders = map[string]string{
 	"pkg/game/mods.go SetMods":             "the carry into the session's mod context",
 	"pkg/mapload/layers.go LayerItem":      "the layer lookup",
 	"pkg/mapload/layers.go Treasure":       "the treasure lookup a sale shelves by",
+	"pkg/mapload/layers.go OwnItem":        "the lookup a character file is refused a mod's item by",
+	"pkg/mapload/layers.go RowItems":       "the lookup of one row's items a thing is made of",
 	"pkg/mapload/layers.go Folder":         "the folder lookup a document register opens by",
 }
 

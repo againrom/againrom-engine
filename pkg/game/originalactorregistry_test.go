@@ -10,7 +10,7 @@ import (
 	"againrom/pkg/sim"
 )
 
-func registrySource1111(index uint16, off int, mapID uint16) sav.ActorRecord {
+func registrySource(index uint16, off int, mapID uint16) sav.ActorRecord {
 	return sav.ActorRecord{Actor: sav.Actor{Off: off, Class: "Unit", RuntimeID: uint32(index), HP: 7, MapUnitID: mapID},
 		ArchiveIndex: index, Identity: uint32(0xa000) + uint32(index)}
 }
@@ -19,8 +19,8 @@ func TestOriginalActorRegistryKeepsExistingIDsAndAppendsSourceOnly(t *testing.T)
 	m := &alm.Map{Units: []alm.Unit{{UnitID: 11}, {UnitID: 22}, {UnitID: 33}}}
 	original := append([]alm.Unit(nil), m.Units...)
 	graph := sav.SavedActorGraph{Actors: []sav.ActorRecord{
-		registrySource1111(9, 90, 500), registrySource1111(4, 40, 22),
-		registrySource1111(8, 80, 500), registrySource1111(6, 60, 33), registrySource1111(7, 70, 0),
+		registrySource(9, 90, 500), registrySource(4, 40, 22),
+		registrySource(8, 80, 500), registrySource(6, 60, 33), registrySource(7, 70, 0),
 	}}
 	party := []mapload.PartyMember{{ID: "hero", Saved: &mapload.Saved{MapUnitID: 22}}}
 	r, units, err := planOriginalActors(m, graph, party, []int{40})
@@ -50,7 +50,7 @@ func TestOriginalActorRegistryKeepsExistingIDsAndAppendsSourceOnly(t *testing.T)
 
 func TestOriginalActorRegistryRefusesTwoALMUnitsWithOneIDAtomically(t *testing.T) {
 	m := &alm.Map{Units: []alm.Unit{{UnitID: 22}, {UnitID: 22}}}
-	graph := sav.SavedActorGraph{Actors: []sav.ActorRecord{registrySource1111(4, 40, 22)}}
+	graph := sav.SavedActorGraph{Actors: []sav.ActorRecord{registrySource(4, 40, 22)}}
 	before := append([]alm.Unit(nil), m.Units...)
 	registry, units, err := planOriginalActors(m, graph, nil, nil)
 	if err == nil || registry != nil || units != nil || !reflect.DeepEqual(before, m.Units) {
@@ -63,7 +63,7 @@ func TestOriginalActorRegistryRefusesTwoALMUnitsWithOneIDAtomically(t *testing.T
 // the unit wins over a lower archive index.
 func TestOriginalActorRegistryBindsOneOfSeveralClaimants(t *testing.T) {
 	claim := func(index uint16, off int, owner, typeID uint16) sav.ActorRecord {
-		a := registrySource1111(index, off, 22)
+		a := registrySource(index, off, 22)
 		a.OwnerSlot, a.TypeID = owner, typeID
 		return a
 	}
@@ -93,7 +93,7 @@ func TestOriginalActorRegistryBindsOneOfSeveralClaimants(t *testing.T) {
 func TestOriginalActorRegistryRejectsLateDuplicateSourceAndPartyAlias(t *testing.T) {
 	m := &alm.Map{Units: []alm.Unit{{UnitID: 10}}}
 	for _, offsets := range [][]int{nil, {40, 40}} {
-		graph := sav.SavedActorGraph{Actors: []sav.ActorRecord{registrySource1111(4, 40, 0), registrySource1111(6, 60, 0)}}
+		graph := sav.SavedActorGraph{Actors: []sav.ActorRecord{registrySource(4, 40, 0), registrySource(6, 60, 0)}}
 		party := make([]mapload.PartyMember, len(offsets))
 		if offsets == nil {
 			graph.Actors[1].Identity = graph.Actors[0].Identity
@@ -107,7 +107,7 @@ func TestOriginalActorRegistryRejectsLateDuplicateSourceAndPartyAlias(t *testing
 
 func TestOriginalActorRegistryReservesRetiredNativeIdentities(t *testing.T) {
 	m := &alm.Map{Units: []alm.Unit{{UnitID: 10}}}
-	graph := sav.SavedActorGraph{Actors: []sav.ActorRecord{registrySource1111(4, 40, 0)}}
+	graph := sav.SavedActorGraph{Actors: []sav.ActorRecord{registrySource(4, 40, 0)}}
 	r, _, err := planOriginalActors(m, graph, nil, nil, 27, 11)
 	if err != nil || r.actors[0].ID != 28 {
 		t.Fatalf("reserved IDs: %+v %v", r, err)

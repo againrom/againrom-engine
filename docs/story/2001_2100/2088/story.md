@@ -35,14 +35,12 @@ Both games have this, and the editor shows such things among the other items of 
 
 | kind | its one builder | change |
 |---|---|---|
-| item name reader | `CheatItem`, `itemHead` in `pkg/mapload` | both ask `thingByName` first |
-| item from a code | `ItemInstanceFromCode` in `pkg/mapload/itemeffects.go` | a thing's number makes the thing |
+| item from a name or a code | `CheatItem`, `itemHead`, `ItemInstanceFromCode` in `pkg/mapload` | the name readers ask `thingByName` first; a thing's number makes the thing |
 | item rows of a mod | `setModItems` in `pkg/game/moditemlayer.go` | `buildThings`; `shop = false` of a weapon row |
 | pair price | `PairNumbers` in `pkg/data` | `WithPairPrice` for a thing with no magic |
 | items file | `itemKinds`, `itemSourceRows` in `pkg/mod` | the `[[thing]]` table |
 | weapon spell | `weaponRiderApply` in `pkg/sim/spell.go` | the chance |
-| offer rows | `offerTables`, `layerOffers`, `innState.admits` | a shop row of things |
-| shop stock | `Shop.shelves` through the profile's `shelve` and `put` | `shelveGoods`, `dropLapsedGoods` |
+| shop offers and stock | `offerTables`, `layerOffers`, `innState.admits`; `Shop.shelves` through the profile's `shelve` and `put` | a shop row of things; `shelveGoods`, `dropLapsedGoods` |
 | second game's bag | `secondshop.Unit`, `FromInstance` | a weapon keeps its bonuses beside its spell |
 | items page | `itemsFields` in `pkg/game/mapeditormoditems.go` | the fields of a thing |
 

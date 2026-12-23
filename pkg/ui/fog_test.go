@@ -188,9 +188,11 @@ func TestFogGatesSacksByVisibility(t *testing.T) {
 
 // TestFogGatesStaticAndStructurePlacementsByAnythingButUnseen runs the
 // object gate through the real builder path: an object is hidden only while
-// every corner under its picture is black (TERR-SPR-141).
+// every corner under its picture is black (TERR-SPR-141). The flat view puts
+// the corners of a row at one height, so the test names them by cell.
 func TestFogGatesStaticAndStructurePlacementsByAnythingButUnseen(t *testing.T) {
 	v := newStaticsViewer(t, staticsBundle(), true, true)
+	v.SetFlat(true)
 	all := len(v.staticPlacements())
 
 	plane := make([]byte, cliffW*cliffH) // zero value is FogUnseen throughout

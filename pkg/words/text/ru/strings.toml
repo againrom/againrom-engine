@@ -228,9 +228,9 @@
 # Team play: a player's team and its points; a rune lies at its team's start,
 # a player of the other team took it, or brought it home.
 "session.score.team" = "команда %d: %d"
-"session.rune.start" = "Руна команды %d лежит на её старте."
+"session.rune.start" = "Руна команды %d лежит на ее старте."
 "session.rune.taken" = "Руну команды %d забрал игрок %s."
-"session.rune.scored" = "Руну команды %d принёс к себе игрок %s."
+"session.rune.scored" = "Руну команды %d принес к себе игрок %s."
 # A network game's end: the other player left, the connection was lost, or
 # the two games' worlds differ at a turn (%d); a join's refusals.
 "session.net.left" = "Другой игрок покинул игру."
@@ -2730,7 +2730,7 @@
 "editor.items.thing.chance.help" = "Сколько ранящих ударов или выстрелов из 100 вызывают заклинание. Пусто: каждый."
 "editor.items.thing.price.help" = "Цена вещи в золоте. Пусто: как считает игра."
 "editor.items.thing.number" = "Номер"
-"editor.items.thing.number.help" = "От 1 до 48: номер, под которым вещь записана на картах, свой у каждой вещи одной основы. Пусто: его даёт ключ. Задайте его, если номера двух вещей одной основы совпали."
+"editor.items.thing.number.help" = "От 1 до 48: номер, под которым вещь записана на картах, свой у каждой вещи одной основы. Пусто: его дает ключ. Задайте его, если номера двух вещей одной основы совпали."
 "editor.items.grid.other" = "Записи без основы"
 "editor.items.grid.cells" = "Качество и материал"
 "editor.items.base.change" = "Свойства основы"

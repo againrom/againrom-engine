@@ -12,9 +12,10 @@ func TestFallRuleDecidesTheGuardedCharacterLoss(t *testing.T) {
 		lost bool
 	}{{fallDefeats, true}, {fallReturns, false}} {
 		entities := []sim.Entity{{ID: 1, Owner: sim.SelfSlot, HP: 10, MaxHP: 10},
-			{ID: 2, Owner: sim.SelfSlot, HP: -10001, MaxHP: 10, TypeID: sim.HumanTypeID, Humanoid: true}}
+			{ID: 2, Owner: sim.SelfSlot, HP: -10, MaxHP: 10, TypeID: sim.HumanTypeID, Humanoid: true}}
 		mw := partyWorld(t, heroWorld(t, nil, nil, entities), townCompanionParty(), []sim.EntityID{1, 2})
 		mw.mission.fall = tc.fall
+		sim.Step(mw.world, nil) // the teardown is the next pass's (MOVE-133)
 		if _, lost := mw.guardedCharacterLost(); lost != tc.lost {
 			t.Fatalf("fall rule %d: lost %v, want %v", tc.fall, lost, tc.lost)
 		}

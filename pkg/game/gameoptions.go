@@ -69,6 +69,9 @@ type gameOptionRow struct {
 	// leaf is the option's word in the town's kept view; a change made off
 	// the map writes it (SAV-1952).
 	leaf string
+	// town keeps a change the town's page makes in the local Player's block
+	// (R2-ENGINE-5506).
+	town func(c *secondCampaign, value int)
 	// captions are the row's words on the page.
 	captions gameOptionCaptions
 }
@@ -146,6 +149,7 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 		captions: gameOptionCaptions{label: "Show flying damage", lines: []int{78}}},
 	ui.GameOptionFormation: {initial: fixedValue(1), adopt: adoptAny, recorded: true,
 		session:  func(f *FrontEnd) int { return f.labels.formation.setting() },
+		town:     (*secondCampaign).takeTownFormation,
 		remember: func(f *FrontEnd, v int) { f.labels.formation = holdSetting(v) },
 		read:     func(mw *mapWorld) int { return mw.formationSetting() },
 		apply:    func(mw *mapWorld, v int) { mw.enqueueFormation(int32(v)) },
@@ -216,6 +220,7 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 	// The automatic-casting level; the edition's column offers the values
 	// and names the new-game level.
 	ui.GameOptionAutoCast: {initial: ui.GameOptionAutoCast.Default, adopt: ui.GameOptionAutoCast.Offered, recorded: true,
+		town: (*secondCampaign).takeTownAutoCast,
 		read: func(mw *mapWorld) int { return mw.autoCastSetting(mw.localSlot).LevelNumber() },
 		apply: func(mw *mapWorld, v int) {
 			// The level the world already reads queues nothing.
@@ -321,6 +326,9 @@ func (f *FrontEnd) gameOptionValues(onMap bool) ui.GameOptionValues {
 	return values
 }
 
+// offMapOption is option o's value off the map.
+func (f *FrontEnd) offMapOption(o ui.GameOption) int { return f.gameOptionValues(false)[o] }
+
 // loadGameOptions is LoadOptions' half of the rows: each graphics flag and
 // each session copy from the profile, or the row's initial value.
 func (f *FrontEnd) loadGameOptions() {
@@ -405,8 +413,8 @@ func (f *FrontEnd) setGameOption(onMap bool, o ui.GameOption, value int) error {
 	} else if live == nil && r.leaf != "" && f.Town != nil {
 		f.Town.leaves = withLeaf(f.Town.leaves, r.leaf, func(int32) int32 { return int32(value) })
 	}
-	if !onMap && f.Town != nil {
-		f.Town.second.takeTownOption(o, value)
+	if !onMap && f.Town != nil && r.town != nil {
+		r.town(f.Town.second, value)
 	}
 	return nil
 }

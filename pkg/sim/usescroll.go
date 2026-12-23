@@ -321,10 +321,9 @@ func (w *World) cancelScroll(ci int) bool {
 // whose cast winds up is spent, with the one that wind-up holds; a scroll that
 // still waits for its cast returns to the pack (PARTY-M100-034).
 func (w *World) returnScroll(ci int) bool {
-	id := w.entities[ci].ID
-	if k, ok := w.scrollIndex(id); ok && w.scrollCasts[k].Started {
-		w.spendScroll(k)
-		w.spendHeldScroll(id)
+	if s := w.orderStateAt(ci); s.scrollBegun() {
+		w.spendScroll(s.scrollAt)
+		w.spendHeldScroll(w.entities[ci].ID)
 	}
 	return w.cancelScroll(ci)
 }

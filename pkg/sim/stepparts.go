@@ -69,7 +69,7 @@ func CountActors(w *World) ActorCounts {
 
 // scriptHolds reports an actor whose Group a script keeps active.
 func (w *World) scriptHolds(e *Entity) bool {
-	if w.game.activityMask {
+	if w.game.activity == activityByMask {
 		for _, g := range w.rom2.Groups {
 			if g.Owner == e.Owner && g.Group == effectiveGroup(e) {
 				return g.Forced

@@ -39,7 +39,7 @@ func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, o
 		}
 		admit := func(cx, cy int32) bool { return view.placementOpen(i, cx, cy) }
 		if base.hasRunes() {
-			start := base.build.StartCells[teamOf(entities[i].Owner, seated)]
+			start := base.build.StartCells[TeamOf(entities[i].Owner, seated)]
 			x, y = start.X, start.Y
 		}
 		cx, cy, ok := x, y, false

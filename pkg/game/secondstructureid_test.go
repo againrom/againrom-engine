@@ -101,7 +101,7 @@ func TestSecondMissionLoadOfSmallStructureIDsWritesTheMapIDPlus0x6000(t *testing
 	hero := secondMissionFixtureHero()
 	body := secondSavedWorldOf(10, 44, &hero, true, 0, planted)
 	raw := labelledContainer(sav.SecondGame.Magic, "mission", body,
-		append(secondMissionStore(4, 0, -1), secondSavedTail(0, [2]uint32{10, placeMission})...))
+		append(secondMissionWholeStore(4, 0, -1), secondSavedTail(0, [2]uint32{10, placeMission})...))
 	f0, err := sav.Open(raw)
 	if err != nil {
 		t.Fatal(err)

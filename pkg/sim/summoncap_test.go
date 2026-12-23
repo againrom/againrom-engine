@@ -213,8 +213,11 @@ func TestSecondKeyedDeathStoresTheSummonedHealthAndTheBodyLeavesAfterItsDwell(t 
 			t.Fatalf("step %d: the fallen keyed actor has id %d health %d key %d stage %d dwell %d", step, e.ID, e.HP, e.summonKey, e.Decay, e.Dwell)
 		}
 	}
+	if w.decayDwellBody(i, decayClock{}, nativeDecayStep, nil) || w.entities[i].Dwell != 0 || w.entities[i].HP != -12 || w.entities[i].summonKey != 1 {
+		t.Fatalf("the last dwell walk tore the body down: %+v", w.entities[i])
+	}
 	if !w.decayDwellBody(i, decayClock{}, nativeDecayStep, nil) {
-		t.Fatal("the last dwell walk did not finish")
+		t.Fatal("the walk after the dwell did not finish")
 	}
 	if e := w.entities[i]; e.HP != summonedDeathHP || e.summonKey != 0 || e.Decay != DecayFallen || e.Dwell != 0 {
 		t.Fatalf("dwell end: actor %d health %d key %d stage %d dwell %d", e.ID, e.HP, e.summonKey, e.Decay, e.Dwell)

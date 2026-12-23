@@ -221,7 +221,7 @@ func TestATownTalkReplyIsEditedInTheDialogueWindow(t *testing.T) {
 			{"id": 1, "text": words("Hold the ford?"), "replies": []map[string]any{first, {"text": words("Later.")}}}}}
 	}
 	h.must("write_dialogue", write(map[string]any{"text": words("Yes."), "take": true, "set": "[{ global = 1, value = 5 }]"}))
-	pageWrite(t, h, ui.ModTownsScope, []any{row(added, "talk", "ford")})
+	pageWrite(t, h, ui.ModTownsScope, []any{row(added, "missionkey", "first", "talk", "ford")})
 	h.must("mod_page", map[string]any{"name": pageName(ui.ModTownsScope)})
 	h.set(t, ui.ModTownsScope, added+".talkopen", "")
 	if !h.e.DialogueOpen() {

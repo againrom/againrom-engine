@@ -530,7 +530,10 @@ func (f *flow) menuWord(id string) string { return f.menuText(f.word(id)) }
 // sayInstall takes an install word as it is; sayInstallThenEngine takes an
 // install word followed by engine text; sayPage takes a list page's own line
 // in UTF-8, which the page encodes when it draws; clearMessage empties the line.
-func (f *flow) sayPage(s string)    { f.msg, f.loadUI.said = s, s }
+func (f *flow) sayPage(s string) {
+	f.sayInstall(s)
+	f.loadUI.said = s
+}
 func (f *flow) sayEngine(s string)  { f.msg = f.menuText(s) }
 func (f *flow) sayInstall(s string) { f.msg = s }
 func (f *flow) sayInstallThenEngine(word, engine string) {

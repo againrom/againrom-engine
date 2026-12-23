@@ -67,7 +67,8 @@ func TestMissionTextTownAddressesAreRecorded(t *testing.T) {
 
 // TestMissionTextAddressesAreRecorded holds the addresses and the text the
 // first and the second game's readers take for a mission, an event and a
-// failure.
+// failure. The second game reads a map's own page at the first game's address
+// before the mission text's section (DIV-7152).
 func TestMissionTextAddressesAreRecorded(t *testing.T) {
 	second := "#briefing\r\nSecond brief\r\n#event2\r\nSecond event two\r\n#failure2\r\nFailure two\r\n#failure3\r\nFailure three\r\n"
 	src := &recordingSource{files: map[string]string{

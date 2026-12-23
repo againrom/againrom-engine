@@ -325,24 +325,24 @@ func (w *World) returnOutpostMembers(k int) {
 // rebuildUnderOwnID removes the member's body, takes its unit off the dead
 // list and keeps its id, around the Outpost at its radius, else on its start
 // cell at radius 0 (DIV-5184).
-func rebuildUnderOwnID(w *World, o Outpost, m PassiveBody) (EntityID, bool, cell, int32, bool) {
+func rebuildUnderOwnID(w *World, o Outpost, m PassiveBody) (EntityID, cell, int32, bool) {
 	if i := indexOfEntity(w.entities, m.ID); i >= 0 {
 		if w.entities[i].Decay < decayDarkStage || !w.remove([]EntityID{m.ID}) {
-			return 0, false, cell{}, 0, false
+			return 0, cell{}, 0, false
 		}
 	}
 	w.takePooledDead(m.ID)
 	if o.Radius != 0 {
-		return m.ID, o.KeepsID, cell{x: o.X, y: o.Y}, int32(o.Radius), true
+		return m.ID, cell{x: o.X, y: o.Y}, int32(o.Radius), true
 	}
-	return m.ID, o.KeepsID, cellOf(m.Body), 0, true
+	return m.ID, cellOf(m.Body), 0, true
 }
 
 // recreateOutpostMember builds the member again from its template under its
 // own id by the positioning row, in both games (DIV-5303). It takes the runtime
 // id of its map id as at map build (R2-ENGINE-5051, R2-ENGINE-2834).
 func (w *World) recreateOutpostMember(o Outpost, m PassiveBody) (EntityID, bool) {
-	reuse, keepsID, at, r, ok := rebuildUnderOwnID(w, o, m)
+	reuse, at, r, ok := rebuildUnderOwnID(w, o, m)
 	if !ok {
 		return 0, false
 	}
@@ -350,7 +350,7 @@ func (w *World) recreateOutpostMember(o Outpost, m PassiveBody) (EntityID, bool)
 	body := *t.Body
 	body.Group, body.CommandGroup = o.Group, 0
 	id, err := w.createActor(body, t.Carried, t.Worn, at.x, at.y, freeCellSearch(at.x, at.y, r, secondGameSearch), true,
-		actorCreationProfile{reuse: reuse, keepsID: keepsID, ungrouped: true, level: w.innLevel(*m.Body), hasLevel: true,
+		actorCreationProfile{reuse: reuse, keepsID: true, ungrouped: true, level: w.innLevel(*m.Body), hasLevel: true,
 			runtimeID: w.mapRuntimeID(uint32(m.Body.MapUnitID))})
 	return id, err == nil
 }

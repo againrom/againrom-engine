@@ -137,7 +137,7 @@ func (v pageView) typeText(in appInput, width func(string) int) {
 		PlainBackspace: v.page.genericName && name}
 	if box := v.page.NameBox; name && width != nil && !box.Empty() {
 		rules.Fits = func(text string) bool {
-			return width(text)+8 < box.Dx() && (v.page.nameFits == nil || v.page.nameFits(text))
+			return width(text)+8 < box.Dx() && (!v.ui.renaming || v.clanFits(text))
 		}
 	}
 	state := widgetkit.EditText(TextInputState{Text: *field, Caret: e.caret, SelectedAll: e.selectedText}, textInputKeys(in), rules)
@@ -150,6 +150,7 @@ func (f *flow) editText(v pageView, in appInput) {
 	if v.editField() == nil {
 		return
 	}
+	v.encode = f.menuEncoder()
 	v.typeText(in, f.saveTextWidth)
 	if (!v.page.keyboardFocus || !in.SelectText) && (in.Backspace || in.Delete || in.Typed != "") {
 		f.clearMessage()

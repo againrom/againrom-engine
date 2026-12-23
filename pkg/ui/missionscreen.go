@@ -36,12 +36,15 @@ type MissionScreen struct {
 	Pointer PointerKeys
 }
 
-// PointerKeys are the two rules of the mission pointer the games do not
+// PointerKeys are the rules of the mission pointer the games do not
 // share. The zero value is the first game's (AI-CURSOR-226): Ctrl leaves the
 // attack pointer over a hostile unit, and on the ground Ctrl stands before Alt.
 // The second game's Ctrl swarms there and its Alt always wins (R2-ENGINE-5823).
 type PointerKeys struct {
 	CtrlSwarmsFoe, AltFirst bool
+	// BookCastTakesSack: an armed book spell shows pickup over a sack in reach
+	// where it shows move elsewhere (R2-ENGINE-5908).
+	BookCastTakesSack bool
 }
 
 // AmbientDelay is the wait after a bird or crow: Base ms plus a raw draw of

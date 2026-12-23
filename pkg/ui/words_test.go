@@ -69,7 +69,7 @@ func TestWordsHoldsExactlyTheNamedVocabularyFields(t *testing.T) {
 		"PickedUp":    false, "PickedUpNow": false, "PickedUpPieces": false,
 		"PickedUpGold": false, "PickedUpGoldUnit": false, "Received": false,
 		"ZoomNotice":    false,
-		"SettingNotice": false, "NoHeroSelected": false,
+		"SettingNotice": false, "NoHeroSelected": false, "MessageColours": false,
 		"GoldLabels": false, "GoldButtons": false, "GoldHints": false,
 	}
 	if ft.NumField() != len(want) {

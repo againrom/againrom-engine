@@ -2,7 +2,6 @@ package ui
 
 import (
 	"image"
-	"slices"
 )
 
 // replyPress is the reply row a primary press began on and the pointer
@@ -85,7 +84,12 @@ func (t townReplyPage) at(x, y int) int {
 		return 0
 	}
 	p = p.Sub(townDialogueOrigin(pic))
-	return slices.IndexFunc(t.page.Rows, func(r image.Rectangle) bool { return p.In(r) }) + 1
+	var rows controlLayout
+	for i, r := range t.page.Rows {
+		rows = append(rows, controlRow{id: i + 1, rect: r})
+	}
+	row, _ := rows.under(p)
+	return row.id
 }
 
 // stepDialogueReplies drives page v, which shows replies, and answers

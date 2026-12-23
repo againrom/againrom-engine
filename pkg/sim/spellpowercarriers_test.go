@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"againrom/pkg/intmath"
-	"againrom/pkg/rules"
 )
 
 // carrierRows is one row for every spell of a game, in the installed tables'
@@ -121,9 +120,9 @@ func castByCarrier(t *testing.T, second bool, carrier string, id uint16, power i
 // that table says (DIV-7071, DIV-7072).
 func TestEverySpellGrowsToPower255ByTrapBlowAndScroll(t *testing.T) {
 	runBothSpellGames(t, func(t *testing.T, second bool) {
-		game := rules.SpellGameFirst
+		game := testFirstGame
 		if second {
-			game = rules.SpellGameSecond
+			game = testSecondGame
 		}
 		value := func(rule SpellRule, power int32) [6]int64 {
 			c := SpellCharacteristicsAtPower(game, Rules{}, rule, power)

@@ -1226,6 +1226,16 @@ func (b worldMapEntryBuilder) placePoint(p partyPlace) ui.WorldMapMission {
 
 func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 	a := b.assets
+	// unlisted places a mission the install's map does not hold: at its row's
+	// map-point, else beside home, which it reports.
+	unlisted := func(m *ui.WorldMapMission, home image.Point) (beside bool) {
+		if mp := b.rowPoint(m.Number); mp != nil {
+			m.Object = -1
+			m.Anchor, m.Region, m.Enabled = townMapPoint(*mp, partyPlace{placeMission, m.Number}, a)
+			return false
+		}
+		return placeBeside(m, home)
+	}
 	objectFound, fallback := false, false
 	m := ui.WorldMapMission{Number: e.place.id, Kind: e.place.kind, Title: e.label, Payment: e.payment, Enabled: true}
 	if e.text == "mission-files" {
@@ -1264,12 +1274,12 @@ func (b worldMapEntryBuilder) record(e worldMapEntry) ui.WorldMapMission {
 			if a != nil && e.admission == "mission" {
 				home = worldMapHome(chapterTownEntry, a)
 			}
-			fallback = b.placeUnlisted(&m, home)
+			fallback = unlisted(&m, home)
 		}
 	} else if a != nil && a.desc != nil {
 		m.Anchor, m.Enabled = a.desc.point(e.place.kind, e.place.id)
 		if !m.Enabled && b.missionRow(m.Number) != nil {
-			b.placeUnlisted(&m, b.pointBefore(m.Number))
+			unlisted(&m, b.pointBefore(m.Number))
 		}
 	} else {
 		m.Enabled = false
@@ -1306,15 +1316,9 @@ func (b worldMapEntryBuilder) rowWords(n int, title, brief string) (string, stri
 	return title, brief
 }
 
-// placeUnlisted places mission record m the install's map does not hold: at
-// its row's map-point, else beside home, by owner decision, so that it is not
-// blocked. It reports the second; worldMapNoPoint is no home.
-func (b worldMapEntryBuilder) placeUnlisted(m *ui.WorldMapMission, home image.Point) (beside bool) {
-	if mp := b.rowPoint(m.Number); mp != nil {
-		m.Object = -1
-		m.Anchor, m.Region, m.Enabled = townMapPoint(*mp, partyPlace{placeMission, m.Number}, b.assets)
-		return false
-	}
+// placeBeside places mission record m beside home, by owner decision, so that
+// it is not blocked, and reports it; worldMapNoPoint is no home.
+func placeBeside(m *ui.WorldMapMission, home image.Point) bool {
 	if home == worldMapNoPoint {
 		return false
 	}

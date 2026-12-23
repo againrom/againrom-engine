@@ -25,7 +25,8 @@ func dyingTimeTable() *Table {
 
 // A fresh party member takes his bound Humans row's dying time, the value
 // SourceActorSeed gives the same member loaded from a SAV (DAT-SCHEMA-007),
-// and his body lies for that dwell before teardown (HERO-DWELL-065).
+// and his body lies for that dwell; the teardown is the next pass's
+// (HERO-DWELL-065, MOVE-133).
 func TestFreshPartyMemberBodyKeepsItsRowDyingTime(t *testing.T) {
 	table := dyingTimeTable()
 	for _, tc := range []struct {
@@ -61,12 +62,12 @@ func TestFreshPartyMemberBodyKeepsItsRowDyingTime(t *testing.T) {
 					t.Fatalf("body alive on tick %d", tick)
 				}
 				if e.Decay != sim.DecayFallen {
-					if tick != tc.dwell {
-						t.Fatalf("body torn down on tick %d, want after the row's dwell %d", tick, tc.dwell)
+					if tick != tc.dwell+1 {
+						t.Fatalf("body torn down on tick %d, want the tick after the row's dwell %d", tick, tc.dwell)
 					}
 					break
 				}
-				if tick > tc.dwell {
+				if tick > tc.dwell+1 {
 					t.Fatalf("body still at stage %d with dwell %d on tick %d", e.Decay, e.Dwell, tick)
 				}
 				sim.Step(w, nil)

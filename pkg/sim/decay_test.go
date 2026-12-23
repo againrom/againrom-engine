@@ -332,7 +332,7 @@ func TestANonGroundMoverLeavesNoBody(t *testing.T) {
 	})
 	// Ticks of dwell still owed: all three are still bodies, and the two that
 	// will leave none are indistinguishable from the one that will.
-	for k := 0; k < 2; k++ {
+	for k := 0; k < 3; k++ {
 		if len(w.Entities()) != 3 {
 			t.Fatalf("tick %d: %d entities, want 3 — the dwell is still owed", k, len(w.Entities()))
 		}

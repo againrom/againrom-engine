@@ -23,12 +23,11 @@ gets the usual file back. The list shows both kinds, one file for each character
 5. When such a hero enters a map, alone or in a new process, he has his things, skills and numbers whole.
 6. When two machines play, both build the same hero from the same extended bytes, session after session.
 7. When a hero wears or carries an item of a mod, his file is extended and names the item by mod and key.
-8. When the reader's mods add every item named, it reads the hero, whatever their version or settings; when
-   they do not, it refuses in the words of a save's mod mismatch.
+8. When the reader's mods add every item named, it reads the hero, whatever their version or settings.
 9. An extended file goes over the network up to 512 KB; the original's form keeps its 65535 bytes.
-
 10. When the records hold anything but one hero, they are refused before they are decoded.
 11. When a hero fits again, nothing says that he lost things.
+12. When the reader's mods lack a named item, it refuses in the words of a save's mod mismatch.
 
 ## Code
 
@@ -46,7 +45,7 @@ gets the usual file back. The list shows both kinds, one file for each character
 
 | test | rules |
 |---|---|
-| `TestACharacterPastHisFileIsKeptWhole` | 1 to 11 |
+| `TestACharacterPastHisFileIsKeptWhole` | 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 |
 | `TestReleaseWeaponSpellsOfAModPlaySaveAndLoad` | 2, 5 |
 
 Release tests at the release: `TestReleaseWeaponSpellsOfAModPlaySaveAndLoad`.

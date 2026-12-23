@@ -9,7 +9,7 @@ func TestADyingBodyIsTornDownOnThePassAfterItsDwellEnds(t *testing.T) {
 	t.Parallel()
 
 	w := dcWorld(t, dcEnt(1, 1, 1, 8))
-	Step(w, []Command{{Kind: KindDamage, Entity: 1, X: 120}})
+	Step(w, []Command{Damage(1, 120)})
 	for range 7 {
 		Step(w, nil)
 	}

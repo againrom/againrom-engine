@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"encoding/binary"
 	"os"
 	"testing"
 
@@ -40,6 +41,8 @@ func TestProtectIsTheFirstScriptEditAndSurvivesHistoryAndReopen(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved, err := os.ReadFile(path + ".out.alm")
+	// The save counts the script's one node, its condition (ALM-TRIGMETA-166).
+	binary.LittleEndian.PutUint32(after[alm.FileHeaderSize+alm.RecordHeaderSize+alm.MetaWord28:], 1)
 	if err != nil || !bytes.Equal(after, saved) {
 		t.Fatalf("saved Protect differs: %v", err)
 	}

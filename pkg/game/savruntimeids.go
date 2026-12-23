@@ -182,22 +182,18 @@ func anchorGeneratedRecords(doc *sav.DocumentData, a *currentActionData) error {
 	return sav.SetNativeActions(&doc.State, raw)
 }
 
-// adoptMapRuntimeIDs is a mission file with the ids of its map-placed objects
+// adoptMapRuntimeIDs gives the map-placed objects of a mission file their ids
 // in the game that keys them by map id (base is not 0). An older engine gave
-// them the allocator's ids, below base; every other file comes back as it is.
+// them the allocator's ids, below base; it reports whether it changed any.
 // The hero's Player's actors keep theirs: a companion holds the map id of the
 // mission he joined in (R2-SESSION-360). So does every actor of a file that
 // holds one under its map id's: a low id there is a companion given away.
-func adoptMapRuntimeIDs(saved []byte, base uint32) ([]byte, error) {
-	if base == 0 {
-		return saved, nil
-	}
-	doc, err := sav.DecodeDocumentData(saved)
-	if err != nil || doc.World == nil {
-		return saved, nil // the LOAD itself answers for the file
+func adoptMapRuntimeIDs(doc *sav.DocumentData, base uint32) (bool, error) {
+	if base == 0 || doc.World == nil {
+		return false, nil
 	}
 	var player uint32
-	hero, heroErr := secondTownHeroRecord(doc)
+	hero, heroErr := secondTownHeroRecord(*doc)
 	if heroErr == nil {
 		player, heroErr = savedStructureValue(&doc.Objects[hero-1], "Reference")
 	}
@@ -230,25 +226,25 @@ func adoptMapRuntimeIDs(saved []byte, base uint32) ([]byte, error) {
 		}
 		keys[was] = key
 		if err := savedStructureSetValue(r, "RuntimeID", key); err != nil {
-			return nil, err
+			return false, err
 		}
 	}
 	if len(keys) == 0 {
-		return saved, nil
+		return false, nil
 	}
 	if err := renameStateRuntimeIDs(&doc.State, keys); err != nil {
-		return nil, err
+		return false, err
 	}
-	a, err := readCurrentActions(&doc)
+	a, err := readCurrentActions(doc)
 	if err != nil {
-		return nil, err
+		return false, err
 	}
 	if a != nil {
-		if err := anchorGeneratedRecords(&doc, a); err != nil {
-			return nil, err
+		if err := anchorGeneratedRecords(doc, a); err != nil {
+			return false, err
 		}
 	}
-	return sav.EncodeDocumentData(doc)
+	return true, nil
 }
 
 // renameStateRuntimeIDs writes the new id where a state leaf names an object

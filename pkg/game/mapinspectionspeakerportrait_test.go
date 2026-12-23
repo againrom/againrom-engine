@@ -111,7 +111,7 @@ func TestMessageSpeakerListCarriesEachSpeakersFace(t *testing.T) {
 // 93b9ff232: identity cells show map sprites; portraits use the speaker row.
 func TestPersonWindowNPCListCarriesTheSpeakerListsFaces(t *testing.T) {
 	_, s, _ := nativeIdentityEditor(t)
-	faces := map[int32]data.NPCFace{8: {Kind: data.NPCFigure, Dir: data.FigureDirWomanFighter, Face: 7, HasWindow: true}, 7: {Kind: data.NPCNoPicture}}
+	faces := map[int32]data.NPCFace{8: {Kind: data.NPCFigure, Dir: data.FigureDirWomanFighter, Face: 7, HasWindow: true, Tokens: npcTokenSet(data.NPCTokenNotHero)}, 7: {Kind: data.NPCNoPicture, Tokens: npcTokenSet(data.NPCTokenNotHero)}} // a starting hero answers neither
 	s.inspector.table.NPCCatalog.Faces = faces
 	speakers := s.MessageFields(ui.NewMessagePage)
 	if len(speakers) != 2 || !speakers[1].IconTip {

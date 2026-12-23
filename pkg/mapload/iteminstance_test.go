@@ -62,7 +62,7 @@ func TestScrollValueUsesItsOwnScaleSignedOperandsAndIntegerEffectSum(t *testing.
 		{"truncate inside loop", []sim.ItemEffect{cast(1, 0), cast(1, 0)}, 2},
 		{"zero integer sum", []sim.ItemEffect{cast(1, 0), cast(2, 0)}, 37},
 		{"fraction truncates to zero", []sim.ItemEffect{cast(3, 0)}, 37},
-		{"signed spell index", []sim.ItemEffect{cast(0x8001, 0)}, 37},
+		{"spell is the low byte", []sim.ItemEffect{cast(0x8001, 0)}, 1},
 		{"ignore other effects", []sim.ItemEffect{cast(1, 0), {Kind: 1, Operand: 17}, {Kind: 15, Operand: 5}}, 1},
 		{"no cast", []sim.ItemEffect{{Kind: 1, Operand: 17}}, 37},
 	} {
@@ -160,7 +160,7 @@ func TestEquipmentInstanceStoresAggregateOrdinaryAndCastEffectPrices(t *testing.
 	}
 	// The session server's load lowers the first effect while the capacity,
 	// 25 here less 10 a point, is below 0 (R2-ENGINE-4235).
-	table.Shapes, table.Materials = itemTestWideScale(1), itemTestWideScale(1)
+	table.Shapes, table.Materials = itemTestWideScale(16), itemTestWideScale(16)
 	over := sim.ItemInstance{Code: uint16(data.ComposeItemCode(9, 1, 2, 20)), Kind: 2, Effects: []sim.ItemEffect{{Kind: 12, Operand: 22}, {Kind: 23, Operand: 1}}}
 	if got := LowerOverCapacity(over, table); got.Effects[0].Operand != 1 || got.Effects[1] != over.Effects[1] || over.Effects[0].Operand != 22 {
 		t.Fatalf("over-capacity item %+v from %+v, want the first effect lowered to 1 and the input kept", got.Effects, over.Effects)
@@ -185,7 +185,7 @@ func TestEquipmentInstanceStoresAggregateOrdinaryAndCastEffectPrices(t *testing.
 	} else if left, held := got.LoadedWord.Capacity(); !held || left != 15 {
 		t.Fatalf("a fitting item holds capacity %d, %v, want 15", left, held)
 	}
-	magic[44].params = []int32{10}
+	magic[44].params = []int32{20}
 	ranged := sim.ItemInstance{Code: over.Code, Kind: 2, Effects: []sim.ItemEffect{{Kind: 44, Operand: 2 | 5<<8}}}
 	if got := LowerOverCapacity(ranged, table); got.Effects[0].Operand != 5<<8 || ranged.Effects[0].Operand != 2|5<<8 {
 		t.Fatalf("ranged over-capacity item %+v from %+v, want base stopped at 0 with spread kept", got.Effects, ranged.Effects)

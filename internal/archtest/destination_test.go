@@ -17,6 +17,8 @@ var wantDestinationWriters = []string{
 	"savedDecision", "beginSavedRouteContinuation", "standDown", "retainCycleForState", "dispatchRetreatPending", "walkCastApproach",
 	// It restores the walk to a cast ordered before the SAVE, as stepScrollCasts walks to one.
 	"ImportOriginalBookCasts",
+	// It restores the walk a record holds in the middle of a step.
+	"continueRecordedRoute",
 }
 
 func diffDestinationWriters(findings []Finding, want []string) []string {

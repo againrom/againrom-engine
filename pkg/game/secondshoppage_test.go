@@ -102,7 +102,7 @@ func TestSecondShopPageKeepsUnstackableLotsApart(t *testing.T) {
 	s := secondShopPage(c, 901)
 	s.click(ui.ShopControlShelfPick, 0)
 	s.click(ui.ShopControlShelfCell, 0)
-	s.click(ui.ShopControlShelfCell, 0)
+	s.click(ui.ShopControlShelfCell, 1) // cell 0 stays, empty (R2-ENGINE-5740)
 	if len(c.shop.Table()) != 2 {
 		t.Fatalf("two enchanted items staged as %d places", len(c.shop.Table()))
 	}
@@ -156,12 +156,13 @@ func TestSecondShopPageTableHoldsFive(t *testing.T) {
 	s.click(ui.ShopControlShelfCell, 0)
 	offer(s, s.packCell(0))
 	offer(s, s.packCell(0))
+	// A taken lot leaves its cell empty (R2-ENGINE-5740).
 	s.click(ui.ShopControlShelfCell, 1)
-	s.click(ui.ShopControlShelfCell, 1)
+	s.click(ui.ShopControlShelfCell, 2)
 	if got := c.shop.Table(); len(got) != ShopTablePlaces || len(*c.heroBag()) != 1 {
 		t.Fatalf("five mixed lots: table %d places, bag %d", len(got), len(*c.heroBag()))
 	}
-	s.click(ui.ShopControlShelfCell, 1)
+	s.click(ui.ShopControlShelfCell, 3)
 	offer(s, s.packCell(0))
 	if got := c.shop.Table(); len(got) != ShopTablePlaces || c.shop.shelves[0][3].Count != 1 || len(*c.heroBag()) != 1 {
 		t.Fatalf("a sixth distinct lot: table %d places, shelf entry %d, bag %d", len(got), c.shop.shelves[0][3].Count, len(*c.heroBag()))

@@ -1,6 +1,10 @@
 package mapload
 
-import "againrom/pkg/data"
+import (
+	"slices"
+
+	"againrom/pkg/data"
+)
 
 // Placements of a clothing layer against its anchor slot.
 const (
@@ -31,6 +35,16 @@ func LayerItemIn(items []ModItem, code uint16) (ModItem, bool) {
 		}
 	}
 	return ModItem{}, false
+}
+
+// OwnItem reports that a code names an item a mod adds.
+func OwnItem(t *Table, code uint16) bool {
+	return t != nil && code != 0 && slices.ContainsFunc(t.Mods.Items, func(m ModItem) bool { return m.Code == code })
+}
+
+// RowItems are the items of the row a mod adds under key.
+func RowItems(t *Table, key string) []ModItem {
+	return slices.DeleteFunc(slices.Clone(t.Mods.Items), func(m ModItem) bool { return m.Key != key })
 }
 
 // Folder is the folder item of a mod's document register whose code is

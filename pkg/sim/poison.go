@@ -45,11 +45,12 @@ func (w *World) applyPoisonAttachment(index, target int) {
 	// MaxHP. The ordinary presentation delta sees no hit for a computed zero.
 	before := w.entities[target].HP
 	previous := w.entities[target]
+	waits := previous.readyForTeardown()
 	w.entities[target].setCurrentHealth(intmath.Clamp32(int64(before) - damage))
 	w.reportHealthMessage(previous, target)
 	w.awardPoisonTick(index, target, damage)
 	// A dying body this raises above 0 takes no reset of a heal: it keeps its
 	// dying mark, halved defence, countdown and pending order, and its next
 	// tick runs that order (UNIT-699).
-	w.clearFelled(target)
+	w.clearMoved(target, waits)
 }

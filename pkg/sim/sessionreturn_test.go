@@ -189,12 +189,10 @@ func returnedIDs(t *testing.T, m OutpostMap) []EntityID {
 	return ids
 }
 
-func TestCampaignOutpostGivesAnIDZeroMemberANewID(t *testing.T) {
-	campaign := returnedIDs(t, OutpostMap{Runs: true})
-	if slices.Contains(campaign, 0) || len(campaign) != 3 {
-		t.Fatalf("campaign ids %v, want a new id for member 0", campaign)
-	}
-	if session := returnedIDs(t, sessionOutpostValues()); !slices.Contains(session, 0) {
-		t.Fatalf("session ids %v, want member 0 kept", session)
+func TestAnOutpostKeepsTheIDOfMemberZero(t *testing.T) {
+	for name, m := range map[string]OutpostMap{"campaign": {Runs: true}, "session": sessionOutpostValues()} {
+		if ids := returnedIDs(t, m); !slices.Contains(ids, 0) || len(ids) != 3 {
+			t.Errorf("%s ids %v, want three with member 0", name, ids)
+		}
 	}
 }

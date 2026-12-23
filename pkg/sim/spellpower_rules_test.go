@@ -51,9 +51,9 @@ func TestSecondGameDamageFillAndPoisonChopInBinary64(t *testing.T) {
 	if lo, hi := SpellDamagePair(testSecondGame, Rules{}, arrow, 20); lo != 8 || hi != 24 {
 		t.Fatalf("second game power 20 damage = %d..%d, want 8..24", lo, hi)
 	}
-	wrapped := secondRow(SpellRule{ID: 26, DamageMin: 27, DamageMax: 54, TargetsUnit: true, Damaging: true})
-	if lo, hi := SpellDamagePair(testSecondGame, Rules{}, wrapped, 255); lo != 0 || hi != 1 {
-		t.Fatalf("second game power 255 wrapped damage = %d..%d, want 0..1", lo, hi)
+	whole := secondRow(SpellRule{ID: 26, DamageMin: 27, DamageMax: 54, TargetsUnit: true, Damaging: true})
+	if lo, hi := SpellDamagePair(testSecondGame, Rules{}, whole, 255); lo != 256 || hi != 513 {
+		t.Fatalf("second game power 255 damage = %d..%d, want the whole 256..513", lo, hi)
 	}
 	poison := secondRow(SpellRule{ID: 6, Area: true, Distribution: 3, EffectKind: EffectHealth, EffectMode: EffectContinuous, EffectMagnitude: -2, EffectDuration: 128})
 	w := spSecondWorld(t, 1, []SpellRule{poison}, spEnt(1, 2, 2))

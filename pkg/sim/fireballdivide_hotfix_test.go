@@ -31,7 +31,7 @@ func TestFireballDividesEachByteComponent(t *testing.T) {
 		{"mod base stays whole before divide", 20, 2, 267, 273, 0, full, 736, 8},
 		{"mod spread stays whole before divide", 20, 2, 11, 273, 0, full, 937, 8},
 		{"power before divide", 20, 2, 11, 17, 30, full, 978, 8},
-		{"power before byte narrowing", 20, 2, 100, 200, 60, full, 947, 8},
+		{"power above a byte stays whole", 20, 2, 100, 200, 60, full, 636, 8},
 		{"footprint exceeds each byte", 0, 16, 255, 510, 0, full, 1000, 4},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

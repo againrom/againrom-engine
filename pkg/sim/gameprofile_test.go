@@ -23,7 +23,8 @@ func (r gameProfileRow) String() string {
 		r.second, r.native, r.route, r.aim, r.spell, r.built, r.stepped)
 }
 
-// gameProfileRows pin construction and stepped state for every build path.
+// gameProfileRows pin construction and stepped state for every build path;
+// the stepped state counts the passes of a strike (AI-1512).
 var gameProfileRows = map[string]gameProfileRow{
 	"first decoded":                 {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x65b50eb30e0d455b, stepped: 0x2ae3b811b1fa9cf},
 	"first loaded":                  {second: false, native: false, route: "first", aim: "first", spell: 0, built: 0x9d503846558ecf57, stepped: 0x25012dfdb09d6141},

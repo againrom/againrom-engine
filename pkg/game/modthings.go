@@ -2,7 +2,6 @@ package game
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 
 	"againrom/pkg/data"
@@ -52,9 +51,9 @@ func thingCode(r mod.ItemRow, t *mapload.Table) (data.ItemCode, *itemClass, erro
 	}
 	params := class.base.EntryParams(row)
 	code := data.ComposeItemCode(material, class.shop(params), shape, row)
-	own := false
-	for _, it := range t.Mods.Items {
-		if it.Key != r.Base || it.Treasure {
+	own, items := false, mapload.RowItems(t, r.Base)
+	for _, it := range items {
+		if it.Treasure {
 			continue
 		}
 		if it.Layer != 0 {
@@ -64,7 +63,7 @@ func thingCode(r mod.ItemRow, t *mapload.Table) (data.ItemCode, *itemClass, erro
 			break
 		}
 	}
-	if !own && slices.ContainsFunc(t.Mods.Items, func(it mapload.ModItem) bool { return it.Key == r.Base }) {
+	if !own && len(items) != 0 {
 		return bad(r.Line, "base %q has no item of tier %q and material %q; a [[material]] row with allow = true gives it one", r.Base, r.Tier, r.Material)
 	}
 	if class.name == "weapon" {

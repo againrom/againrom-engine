@@ -39,11 +39,11 @@ func (v *Viewer) spellAim(id uint32) spellAim {
 // over a unit the party sees; a self spell over a selected unit that holds it.
 // The click is made under the answer, so elsewhere it is the ordinary click.
 // A hostile-only book spell answers move over a unit that is not hostile (AI-1411).
-// Where a book cast answers move, a sack in the caster's reach answers pickup
-// (R2-ENGINE-5908).
+// Where a book cast of the second game answers move, a sack in the caster's
+// reach answers pickup (R2-ENGINE-5908).
 func (v *Viewer) castCursorAt(x, y int) (string, bool) {
 	name, ok := v.castArmCursor(x, y)
-	if ok && name == "move" && (v.itemCast == nil || v.itemCast.fromBook) {
+	if ok && name == "move" && v.missionScreen.Pointer.BookCastTakesSack && (v.itemCast == nil || v.itemCast.fromBook) {
 		mask, hit, hasHit := v.hoverMask(x, y)
 		if pickupGate(presentSelected(v.sel, v.entities), mask, hit, hasHit) {
 			return "pickup", true

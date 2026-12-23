@@ -132,8 +132,6 @@ type SavePage struct {
 	// row 0, and asks before an overwrite only where the page's row says so.
 	NameBox   image.Rectangle
 	NameLimit int
-	// nameFits, when set, refuses a typed character by the text it makes.
-	nameFits  func(string) bool
 	EmptySlot string
 	// EmptyInk draws the Empty Slot row in this colour; zero keeps the list's.
 	EmptyInk color.RGBA
@@ -518,6 +516,8 @@ type pageView struct {
 	saves []SaveEntry
 	edit  *pageEdit
 	slots pageSlots
+	// encode is the install's byte of a typed character.
+	encode func(rune) (byte, bool)
 }
 
 // role is the page's open role.

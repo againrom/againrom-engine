@@ -229,6 +229,7 @@ func (t *townScreen) resetForNewGame() {
 	t.atSquare()
 	t.dialogueBuilding, t.mercenaryTalk, t.talkDiagnostic = TownTavern, 0, ""
 	t.dialogue = townDialogueState{}
+	t.route, t.standIn = nil, speakerStandIn{}
 	if c := t.talkPage(); c != nil {
 		*c = talkCursor{}
 	}

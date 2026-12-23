@@ -64,7 +64,9 @@ func TestASpellActsOnABodyUntilItsTeardown(t *testing.T) {
 			}
 			if tc.wantBuff && tc.hp < decayBonesHP {
 				w.castAtUnit(unitNode(1, 1, damage.ID, 50, 2))
+				// The pass that ends the dwell only leaves; the next tears down.
 				w.entities[0].Dwell = 1
+				w.runDecayPass(sessionDecayWalk, decayClock{})
 				w.runDecayPass(sessionDecayWalk, decayClock{})
 				if len(w.attached) != 0 || len(w.casts) != 0 {
 					t.Errorf("the teardown left %d effects and %d casts at the body", len(w.attached), len(w.casts))

@@ -213,13 +213,13 @@ func TestSecondMissionKeysMapActorsByMapIDFromEntryThroughSaveAndLoad(t *testing
 	check("the records' LOAD", secondRecordsAlone(t, raw), before)
 
 	file, older, current := olderSecondMissionFile(t, raw, ours, 1, 0x6000+secondMageNecro)
-	if got, err := adoptMapRuntimeIDs(older, 0x6000); err != nil || !bytes.Equal(got, current) {
+	if got, err := repairLoadedEquipmentRows(older, 0x6000); err != nil || !bytes.Equal(got, current) {
 		t.Fatalf("the older document is not the current one after LOAD's ids: %v", err)
 	}
-	if got, err := adoptMapRuntimeIDs(current, 0x6000); err != nil || !bytes.Equal(got, current) {
+	if got, err := repairLoadedEquipmentRows(current, 0x6000); err != nil || !bytes.Equal(got, current) {
 		t.Fatalf("LOAD changes a current document: %v", err)
 	}
-	if got, err := adoptMapRuntimeIDs(older, 0); err != nil || !bytes.Equal(got, older) {
+	if got, err := repairLoadedEquipmentRows(older, 0); err != nil || !bytes.Equal(got, older) {
 		t.Fatalf("a game without map ids changes a document: %v", err)
 	}
 	aged := maps.Clone(before)
@@ -238,7 +238,7 @@ func TestSecondMissionKeysMapActorsByMapIDFromEntryThroughSaveAndLoad(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := adoptMapRuntimeIDs(companion, 0x6000); err != nil || !bytes.Equal(got, companion) {
+	if got, err := repairLoadedEquipmentRows(companion, 0x6000); err != nil || !bytes.Equal(got, companion) {
 		t.Fatalf("LOAD changes a given-away companion's id: %v", err)
 	}
 

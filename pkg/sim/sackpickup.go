@@ -231,17 +231,39 @@ func (w *World) stepSackPickups(obs *castObs) []EntityID {
 	return completed
 }
 
-// afterCollect ends the pickup done of taker i and answers taken. The collect
-// order searches again at once, or stands until the group pass does where the
-// game collects at the pass (R2-ENGINE-3745, DIV-4884).
+// collectRule selects when a collect order searches again after a take.
+type collectRule uint8
+
+const (
+	collectAtOnce collectRule = iota
+	collectAtPass
+)
+
+// collectRuleBody holds how a collectRule goes on after the pickup done of
+// taker i and answers taken.
+type collectRuleBody struct {
+	next func(w *World, i int, done PendingOrder, taken SackPickup) SackPickup
+}
+
+// collectBodies: the first game searches at once (DIV-6571); the second lets
+// the order stand until the group pass (R2-ENGINE-3745, DIV-4884).
+var collectBodies = [...]collectRuleBody{
+	collectAtOnce: {next: func(w *World, _ int, _ PendingOrder, taken SackPickup) SackPickup { return w.collectNext(taken) }},
+	collectAtPass: {next: (*World).collectAgain},
+}
+
+// afterCollect ends the pickup done of taker i and answers taken.
 func (w *World) afterCollect(i int, done PendingOrder, taken SackPickup) SackPickup {
-	e := &w.entities[i]
-	switch {
-	case !done.Collect:
+	if !done.Collect {
 		return taken
-	case !w.game.orders.collectsAtPass:
-		return w.collectNext(taken)
-	case !e.Alive() || e.OffMap:
+	}
+	return collectBodies[w.game.orders.collect].next(w, i, done, taken)
+}
+
+// collectAgain leaves taker i the collect order of done for the group pass.
+func (w *World) collectAgain(i int, done PendingOrder, taken SackPickup) SackPickup {
+	e := &w.entities[i]
+	if !e.Alive() || e.OffMap {
 		return taken
 	}
 	if e.PendingOrder.Kind == PendingPickupComplete {

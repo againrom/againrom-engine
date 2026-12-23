@@ -252,7 +252,7 @@ func (k rowKind[K, T]) parse(id, file string, data []byte) ([]T, error) {
 // quotedKey is a record's key as a refusal quotes it.
 func quotedKey(key any) string {
 	if s, ok := key.(string); ok {
-		return strconv.Quote(s)
+		return fmt.Sprintf("%q", s)
 	}
 	return fmt.Sprint(key)
 }

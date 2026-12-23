@@ -105,8 +105,13 @@ func (k modKind[T, M]) restore(c carrierTown) error {
 // values the won mission's World holds.
 func (k modKind[T, M]) carry(c carrierTown) error {
 	if c.t != nil && c.w != nil && c.won != nil {
-		f := k.town(c.t)
-		*f = k.with(*f, c.won.Mod, k.held(c.w))
+		k.keepOn(c.t, c.won.Mod, k.held(c.w))
 	}
 	return nil
+}
+
+// keepOn puts values on the town as mod modID's entry in the campaign store.
+func (k modKind[T, M]) keepOn(t *Town, modID string, values []T) {
+	f := k.town(t)
+	*f = k.with(*f, modID, values)
 }

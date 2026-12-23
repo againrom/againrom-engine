@@ -289,7 +289,7 @@ func TestModRowPagesAreOneTable(t *testing.T) {
 		}
 	}
 	keys := map[string][]string{
-		ui.ModTerrainScope: {terrainAddKey}, ui.ModCharactersScope: {"new", "change", companionsAddKey}, ui.ModItemsScope: append(slices.Clone(itemsPrompts), itemsNewTreasure),
+		ui.ModTerrainScope: {terrainAddKey}, ui.ModCharactersScope: {"new", "change", companionsAddKey}, ui.ModItemsScope: append(slices.Clone(itemsPrompts), itemsNewTreasure, itemsNewThing),
 		ui.ModBodiesScope: {bodiesAddKey, bodiesWeaponKey}, ui.ModCompanionsScope: {companionsAddKey},
 		ui.ModSettingsScope: {settingsAddKey}, ui.ModSpeakersScope: {speakersAddKey}, ui.ModGlobalsScope: {ui.GlobalNewKey},
 		ui.ModTownsScope: {"add", "offer.N.addwhen", "inn.N.addwhen"}, ui.ModScreensScope: {screensAddKey, screensActionKey, "screen.N.addline"}}

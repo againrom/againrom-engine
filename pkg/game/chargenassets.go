@@ -158,8 +158,14 @@ func generatorArt(l *ui.GeneratorDescription) []screenart.Entry {
 		}
 	}
 	if d.Faces != nil {
+		// An install without the arrows shows the page without them. The
+		// character pane reads the same pictures and states no size (TOWN-354).
+		first := len(out)
 		pane("face/0", &d.Faces.Previous)
 		pane("face/1", &d.Faces.Next)
+		for i := range out[first:] {
+			out[first+i].Required, out[first+i].Size = false, nil
+		}
 	}
 	column := d.ColumnRect.Rectangle().Size()
 	inColumn := &screenart.Rect{0, 0, column.X, column.Y}

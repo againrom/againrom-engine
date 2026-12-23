@@ -3,8 +3,6 @@ package sim
 import (
 	"slices"
 	"testing"
-
-	"againrom/pkg/rules"
 )
 
 func formulaRules(t *testing.T, set SpellFormulaSet) Rules {
@@ -340,19 +338,26 @@ func TestFormulaTablesAreNotInTheWorldByteForm(t *testing.T) {
 // record's bytes, for every damaging spell of both games and a mod's columns.
 func TestOwnEntriesKeepTheSpellsNumbers(t *testing.T) {
 	pairs := [][2]int32{{4, 8}, {7, 13}, {1, 3}, {8, 16}, {10, 14}, {3, 5}, {5, 15}, {5, 25}, {5, 10}, {4, 6}, {10, 30}, {50, 100}, {300, 600}}
-	for _, game := range []rules.SpellGame{rules.SpellGameFirst, rules.SpellGameSecond} {
+	// Each formula's highest entry and its number of entries.
+	bounds := map[int][2]int32{int(FormulaPower): {255, 511}, int(FormulaDamage): {30000, 256}, int(FormulaRange): {255, 256}, int(FormulaDuration): {1000000, 256}, int(FormulaMagnitude): {32767, 256}}
+	const own = -1 << 31
+	for _, second := range []bool{false, true} {
+		game := testFirstGame
+		if second {
+			game = testSecondGame
+		}
 		for arm := uint16(1); arm <= 28; arm++ {
 			for _, pair := range pairs {
 				rule := SpellRule{ID: arm, MaxRange: 8, DamageMin: pair[0], DamageMax: pair[1], Damaging: true, SpellDuration: 90, EffectMagnitude: 6}
 				for f := FormulaPower; f <= FormulaMagnitude; f++ {
 					const touched = 124
-					_, hi, entries := rules.FormulaBounds(f)
-					table := constantTable(entries, rules.OwnEntry)
+					hi, entries := bounds[int(f)][0], bounds[int(f)][1]
+					table := constantTable(int(entries), own)
 					table[touched] = hi
 					var set SpellFormulaSet
 					set.Spell[f][arm] = table
 					r, row := formulaRules(t, set), spellRowOf(game)
-					for i := range int32(entries) {
+					for i := range entries {
 						if i == touched {
 							continue
 						}

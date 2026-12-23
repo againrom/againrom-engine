@@ -2,8 +2,6 @@ package sim
 
 import (
 	"testing"
-
-	"againrom/pkg/scriptprofile"
 )
 
 // testRuneCarrier has a hero take the enemy's rune with a scroll beside it:
@@ -173,7 +171,8 @@ func TestSessionScoreByGameType(t *testing.T) {
 
 	w, back := secondWorld(t, 1, Bounds{Width: 16, Height: 16}, nil), secondWorld(t, 1, Bounds{Width: 16, Height: 16}, nil)
 	bare := w.Hash()
-	w.score = sessionScore{Points: [scriptprofile.MaxPlayers]int32{host: 7, foe: -2}, Teams: [2]int32{0, 5}, RoundStart: 60}
+	w.score = sessionScore{Teams: [2]int32{0, 5}, RoundStart: 60}
+	w.score.Points[host], w.score.Points[foe] = 7, -2
 	w.score.Ready[ally] = true
 	w.score.Runes[1] = runeState{Laid: true, Held: true, Carrier: 3, Loose: 9}
 	b, err := w.MarshalBinary()

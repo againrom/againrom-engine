@@ -230,7 +230,7 @@ func (w *World) ProjectRecordedWalk(e Entity, m SavedActorMotion, key func(Entit
 		}
 	}
 	if !walk.searched {
-		m.Mover[0x6c] = 1
+		putPointApproach(&m.Mover)
 		putWalkClaim(&m.Mover, w.recordedClaim(i, e, m.StaticRoute))
 	}
 	return m, true

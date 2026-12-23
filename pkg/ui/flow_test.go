@@ -645,6 +645,8 @@ func TestFlow(t *testing.T) {
 			"ambientDue": false,
 			// The frame-rate meter and its switch, which outlive a viewer.
 			"fps": false, "fpsShown": false,
+			// The open multiplayer result window's round and its list.
+			"round": false, "roundList": false,
 		}
 		if ft.NumField() != len(wantFields) {
 			names := make([]string, ft.NumField())

@@ -12,8 +12,9 @@ func TestShopBuyRefusesWholeBasket(t *testing.T) {
 	for _, row := range []struct {
 		name string
 		shop *Shop
+		next int // the second lot's cell: the bank keeps an emptied one (R2-ENGINE-5740)
 	}{
-		{"chapter", NewShop(1000)}, {"bank", func() *Shop { s := newSecondShop(); s.filled = 1; return &s }()},
+		{"chapter", NewShop(1000), 0}, {"bank", func() *Shop { s := newSecondShop(); s.filled = 1; return &s }(), 1},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			s := row.shop
@@ -21,7 +22,7 @@ func TestShopBuyRefusesWholeBasket(t *testing.T) {
 			if !s.TakeFromShelf(0, 0, 1) {
 				t.Fatal("first place")
 			}
-			if !s.TakeFromShelf(0, 0, 1) {
+			if !s.TakeFromShelf(0, row.next, 1) {
 				t.Fatal("second place")
 			}
 			before := cloneShopMutation(s)
@@ -36,7 +37,7 @@ func TestShopBuyRefusesWholeBasket(t *testing.T) {
 	s := secondShopPage(c, 30)
 	s.shopShelf = 0
 	s.shopFromShelf(0, false)
-	s.shopFromShelf(0, false)
+	s.shopFromShelf(1, false)
 	if c.shop.BuyTotal() != 60 {
 		t.Fatal("fixture did not stage the two lots", c.shop.Table())
 	}

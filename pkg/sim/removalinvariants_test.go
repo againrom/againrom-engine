@@ -14,6 +14,7 @@ func TestABodyRemovedWhileCreditedLeavesAWorldTheByteFormCanCarry(t *testing.T) 
 	}
 
 	Step(w, []Command{{Kind: KindKill, Entity: 1}})
+	Step(w, nil)
 	if indexOfEntity(w.entities, 1) >= 0 {
 		t.Fatal("the credited source was not removed")
 	}

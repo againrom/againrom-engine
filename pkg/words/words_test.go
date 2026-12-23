@@ -56,7 +56,7 @@ var laterIDs = map[string]bool{"keys.action.message-colours": true, "keys.action
 	"picker.title": true, "picker.help": true, "picker.none": true, "picker.extent": true, "picker.refuse.loader": true,
 	"chargen.refuse.hero": true, "chargen.refuse.spread": true, "chargen.refuse.begin": true, "chargen.refuse.name": true,
 	"chargen.refuse.reserved": true, "chargen.refuse.row": true, "load.failure.flight": true,
-	"town.book.page": true, "item.on_kill": true, "item.on_struck": true,
+	"town.book.page": true, "item.on_kill": true, "item.on_struck": true, "item.chance": true,
 	"autosave.timed_failed": true, "autosave.mission_start_failed": true, "autosave.town_leave_failed": true, "autosave.stopped": true,
 	"autosave.timed_sequence_exhausted": true, "autosave.timed_slots_protected": true,
 	"quick.save_no_dir": true, "quick.save_sequence_exhausted": true, "quick.save_slots_protected": true, "quick.load_none": true,
@@ -245,7 +245,7 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 					if ok && sel.Sel.Name == "modGone" && len(n.Args) >= 1 {
 						args = append(args, n.Args[0])
 					}
-					if ok && sel.Sel.Name == "say" && len(n.Args) >= 1 {
+					if ok && (sel.Sel.Name == "say" || sel.Sel.Name == "sessionWord") && len(n.Args) >= 1 {
 						args = append(args, n.Args[0])
 					}
 					if ok && sel.Sel.Name == "tail" && len(n.Args) == 2 {
@@ -267,6 +267,11 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 					// its language.
 					if fn, ok := n.Fun.(*ast.Ident); ok && fn.Name == "wordErr" && len(n.Args) >= 1 {
 						args = append(args, n.Args[0])
+					}
+					// replyIssues(issues, dialogue, id, foreign) holds the id of the
+					// issue it adds.
+					if fn, ok := n.Fun.(*ast.Ident); ok && fn.Name == "replyIssues" && len(n.Args) == 4 {
+						args = append(args, n.Args[2])
 					}
 					// wordCause(err, id, figures...) and wordRef(id) hold ids
 					// the editor reads in its language.

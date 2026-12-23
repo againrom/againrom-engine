@@ -182,9 +182,9 @@ func TestBuilders(t *testing.T) {
 	})
 
 	// The shape a later task needs: the file tiles exactly to EOF, so the header
-	// walk succeeds, but the type-1 payload disagrees with 2*W*H, so the full
-	// decode must fail.
-	t.Run("alm with an inconsistent type-1 payload is well-framed and rejected", func(t *testing.T) {
+	// walk succeeds, but the type-1 payload disagrees with 2*W*H. The original
+	// does not compare the sizes (ALM-TILEMAIN-121): the map opens and says so.
+	t.Run("alm with an inconsistent type-1 payload is well-framed and marked uneven", func(t *testing.T) {
 		const w, h = 8, 5
 		for _, size := range []int{2*w*h - 2, 2*w*h + 2} {
 			data := synth.ALM(synth.ALMOptions{Width: w, Height: h, Type1Payload: make([]byte, size)})
@@ -192,11 +192,11 @@ func TestBuilders(t *testing.T) {
 				t.Fatalf("type-1 payload %d bytes: fixture is not well-framed: %v", size, err)
 			}
 			m, err := alm.Open(data)
-			if err == nil {
-				t.Errorf("type-1 payload %d bytes (want %d): alm.Open accepted the map, want an error", size, 2*w*h)
+			if err != nil {
+				t.Fatalf("type-1 payload %d bytes (want %d): alm.Open: %v", size, 2*w*h, err)
 			}
-			if err != nil && m != nil {
-				t.Errorf("type-1 payload %d bytes: alm.Open reported an error and a non-nil map", size)
+			if !m.UnevenPlanes || len(m.Tiles) != w*h {
+				t.Errorf("type-1 payload %d bytes: uneven %v with %d tiles, want true with %d", size, m.UnevenPlanes, len(m.Tiles), w*h)
 			}
 		}
 	})

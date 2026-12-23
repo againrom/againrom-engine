@@ -82,7 +82,7 @@ func TestMapEditorPlayersWindowEditsAreSeparateUndoSteps(t *testing.T) {
 		{0, "Copper", func(g alm.Group) bool { return g.Name == "Copper" }},
 		{1, "9", func(g alm.Group) bool { return g.Color == 9 }},
 		{2, "0", func(g alm.Group) bool { return g.Participant == 0 }},
-		{3, "0", func(g alm.Group) bool { return g.Relation[0] == 0 }},
+		{4, "0", func(g alm.Group) bool { return g.Relation[0] == 0 }},
 	} {
 		if err := set(step.field, step.value); err != nil {
 			t.Fatalf("field %d refused %q: %v", step.field, step.value, err)
@@ -137,7 +137,7 @@ func TestMapEditorPlayersRefuseInvalidFieldsAndSpatialEdits(t *testing.T) {
 	for _, tc := range []struct {
 		field int
 		value any
-	}{{0, strings.Repeat("x", 33)}, {0, "🙂"}, {1, 16}, {2, 2}, {3, 3}} {
+	}{{0, strings.Repeat("x", 33)}, {0, "🙂"}, {1, 16}, {2, 2}, {4, 3}} {
 		args := map[string]any{"kind": "Player", "index": 0, "key": e.Document().Edits.Fields("Player", 0)[tc.field].Key}
 		if text, ok := tc.value.(string); ok {
 			args["text"] = text

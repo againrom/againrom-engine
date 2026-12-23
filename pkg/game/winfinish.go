@@ -44,6 +44,10 @@ type winState struct {
 	install townInstall
 	// link is the mission the won mission's row opens at once, 0 for none.
 	link int
+	// source and moved are the mission's saved document and the motions the
+	// placed actors held before the carry reset them.
+	source *SnapshotSAVDocument
+	moved  map[sim.EntityID]*mapload.KeptActor
 }
 
 // winWrite is one write of a row; a non-empty answer is the refusal.
@@ -182,6 +186,10 @@ func carryWin(f *FrontEnd, in winInput, s *winState) string {
 	if s.id.guest {
 		placed = s.id.record.placedActors(in.roster)
 	}
+	if len(placed) != 0 {
+		s.source = f.missionObjectSource(in.w)
+		s.moved = keptMotions(in.w, s.source)
+	}
 	return f.CampaignSession.carryMissionHome(s.install, in.n, in.party, in.w, in.ids, in.roster, placed...)
 }
 
@@ -306,7 +314,7 @@ func guestJoiner(f *FrontEnd, in winInput, s *winState) string {
 		}
 		placed := []mapload.PartyMember{mapload.CarryPlaced(in.roster[id], in.w, id)}
 		if tableCampaign(f.Table).keepsTownActorState() {
-			if err := carryKeptActors(in.w, placed, map[string]sim.EntityID{placed[0].ID: id}); err != nil {
+			if err := carryKeptActors(in.w, s.source, placed, map[string]sim.EntityID{placed[0].ID: id}, s.moved); err != nil {
 				return fmt.Sprintf("mission %d won - %s did not come home: %v", in.n, key, err)
 			}
 		}

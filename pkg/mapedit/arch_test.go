@@ -47,6 +47,8 @@ var almReferences = nameTable{
 	"meta.go/(*Editor).SetWord70":           {"alm.MetaModeAt"},
 	"meta.go/(*Editor).SetWord74":           {"alm.MetaModeAt"},
 	"field.go/" + fileScope:                 {"alm.FacingDirections", "alm.SightCells", "alm.TextField"},
+	"field.go/(Field).decode":               {"alm.HeldPowerOf"},
+	"field.go/(Field).put":                  {"alm.WholePowerFrom", "alm.WholePowerMark"},
 	"player.go/" + fileScope:                {"alm.PlayerNameText", "alm.SecondUnitOwner"},
 	"script.go/nodeFields":                  {"alm.ScriptLabelText"},
 	"script.go/nodeTextFields":              {"alm.ScriptNodeText"},

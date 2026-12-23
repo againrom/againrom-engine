@@ -51,11 +51,8 @@ func TestCellSpellFieldsPreserveOpaqueWords(t *testing.T) {
 		if !bytes.Equal(got, want) {
 			t.Fatalf("kind %d: got %x want %x", kind, got, want)
 		}
-		high := int64(101)
-		if kind == 4 {
-			high = 256
-		}
-		for _, v := range []int64{-1, high, 4294967396} {
+		// Every kind takes a power up to a byte (DIV-7071).
+		for _, v := range []int64{-1, 256, 4294967396} {
 			if e.SetField(mapedit.KindEnchantment, i, "power", v) == nil {
 				t.Fatal("power accepted", v)
 			}

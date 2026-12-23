@@ -201,11 +201,11 @@ func (e mapEntry) seatLocalHuman(ms *Mission) error {
 		w.StartPoints(o.slot, o.points)
 	}
 	if e.localRosterSlot() >= netSecondGameSeat {
-		// No source here states a player's side, so every seat is on side 0,
-		// what the original stores for a record without one (R2-ENGINE-5902).
+		// The side is the one the score and the start cells take (DIV-7059).
+		seated := func(slot uint32) bool { return slices.Contains(slots, slot) }
 		seats := make([]sim.HumanSeat, len(slots))
 		for i, slot := range slots {
-			seats[i].Slot = slot
+			seats[i] = sim.HumanSeat{Slot: slot, Blue: sim.TeamOf(slot, seated) == 1}
 		}
 		w.AdmitHumans(mapload.RosterMarks(ms.Map), seats)
 	}
@@ -299,6 +299,7 @@ func campaignEntry(guests guestSeats) mapEntry {
 		others:    nil,
 		random:    nil,
 
+		localPoints: 0,
 		smoothRegen: nil,
 		heroLabels:  false,
 	}
@@ -662,8 +663,9 @@ func entryMember(member mapload.PartyMember, table *mapload.Table) mapload.Party
 // companion from: the town's waiting records; while a guest party plays, the
 // companions and the records of the party that waits, and stash is true.
 func (p missionPorts) waitingRecords(t *Town, n int) (records []mapload.PartyMember, stash bool, err error) {
-	g := t.guestMission()
-	if !g.playing(n) || len(g.stash) == 0 || p.waiting == nil {
+	id := t.missionIdentity(n, tableMissions(p.install.missionTable()))
+	g := id.record
+	if !id.guest || len(g.stash) == 0 || p.waiting == nil {
 		return t.waitingCompanions(), false, nil
 	}
 	members, records, err := p.waiting(g.stash, g.previous, g.fallen)
@@ -758,7 +760,8 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 	}
 	ports.install.nameJoinedRoster(ms)
 	if r.fresh() {
-		if g := r.town.guestMission(); g.playing(r.n) {
+		if id := r.town.missionIdentity(r.n, tableMissions(table)); id.guest {
+			g := id.record
 			g.placed = nil
 			for _, id := range rosterCompanions(ms.Start.Roster) {
 				key := registryKey(ms.Start.Roster[id])

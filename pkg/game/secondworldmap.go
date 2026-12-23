@@ -58,8 +58,8 @@ func (f *FrontEnd) missionBefore(n int) int {
 		if secondCatalogAt(currentSecondLocation{placeMission, n}) >= 0 {
 			return n
 		}
-		if m, ok := missions.ByNumber(n); ok {
-			n = missions.Chain(m)[0].After
+		if m := newMissionIdentity(n, nil, missions).own; m != nil {
+			n = missions.Chain(*m)[0].After
 			continue
 		}
 		source := 0
@@ -106,17 +106,25 @@ func secondCampaignAt(n, before int) *secondCampaign {
 	return c
 }
 
+// bankCampaign is the town's bank campaign, nil for none.
+func (t *Town) bankCampaign() *secondCampaign {
+	if t == nil {
+		return nil
+	}
+	return t.second
+}
+
 // placesLine is the check's report of a win of mission n that opens the world
 // map or ends the campaign; empty without a bank campaign.
-func (t *Town) placesLine(n int) string {
+func (c *secondCampaign) placesLine(n int) string {
 	switch {
-	case t == nil || t.second == nil:
+	case c == nil:
 		return ""
-	case t.second.ended():
+	case c.ended():
 		return fmt.Sprintf("againrom: winning mission %d ends the campaign", n)
 	}
-	places := make([]string, len(t.second.available))
-	for i, l := range t.second.available {
+	places := make([]string, len(c.available))
+	for i, l := range c.available {
 		places[i] = secondLocationName(l)
 	}
 	return fmt.Sprintf("againrom: winning mission %d opens the world map: %s", n, strings.Join(places, ", "))

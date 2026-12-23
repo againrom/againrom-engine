@@ -184,7 +184,8 @@ func TestSavedPlaneLayerEndsBeforeTheActorsOfItsTick(t *testing.T) {
 	const target = uint16(0x1111)
 	build := func(layer bool, remaining uint16) *World {
 		w := acPlaneWorldWith(t, []Entity{{ID: 1, X: 0x10, Y: 0x11, Speed: 16}})
-		for _, k := range []uint16{0x1011, target} {
+		// The route search reads the plane of every cell (TERR-STRUCT-071).
+		for k := range w.savedCellPlanes.Cost {
 			w.savedCellPlanes.Cost[k] = 8
 		}
 		if layer {
@@ -225,7 +226,7 @@ func TestASavedPlaneCrossingRecomputesTheEnteredLayeredCell(t *testing.T) {
 	t.Parallel()
 	const from, target = uint16(0x1110), uint16(0x1111)
 	w := acPlaneWorldWith(t, []Entity{{ID: 1, X: 0x10, Y: 0x11, Speed: 16}})
-	for _, k := range []uint16{from, target} {
+	for k := range w.savedCellPlanes.Cost {
 		w.savedCellPlanes.Cost[k] = 8
 	}
 	w.occupyMissionStartCells()

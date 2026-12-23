@@ -78,8 +78,8 @@ func TestALoadRefusedOverTheModsOpensTheWindowNotTheMessageLine(t *testing.T) {
 	if !open {
 		t.Fatalf("no window; the message line says %q", a.HeadlessMessage())
 	}
-	if a.HeadlessMessage() != "" {
-		t.Fatalf("the refusal also went to the message line: %q", a.HeadlessMessage())
+	if a.flow.msg != "" {
+		t.Fatalf("the refusal also went to the message line: %q", a.flow.msg)
 	}
 	if !reflect.DeepEqual(got.Rows, everyMismatchRow) {
 		t.Fatalf("rows\n%q\nwant\n%q", got.Rows, everyMismatchRow)

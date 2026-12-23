@@ -323,7 +323,7 @@ func TestSeatsTakeTheRelationsOfTheirGameType(t *testing.T) {
 			w.relations.Set(self, computer, relationHostile)
 			w.relations.Set(computer, self, relationVision)
 			w.AdmitHumans(RosterMarks{Self: self, Red: red, Blue: blue},
-				[]HumanSeat{{Slot: first}, {Slot: second, Second: tc.side}})
+				[]HumanSeat{{Slot: first}, {Slot: second, Blue: tc.side}})
 			for _, c := range []struct {
 				from, to uint32
 				want     byte

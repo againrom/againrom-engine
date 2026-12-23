@@ -36,6 +36,7 @@ var savByteProducers = map[string]savByteProducer{
 	"Compress":                     {savPart, "compresses the document body inside the container encoder"},
 	"EncodeDocPayload":             {savPart, "packs the native payload envelope into document chunks"},
 	"EncodeActorArchive":           {savPart, "serializes one actor of the producer's records for the first game's character file; firstArchive calls it"},
+	"EncodeSupplement":             {savPart, "stores the engine's leaves alone behind a character file; currentPartyMember.records calls it"},
 	"Decompress":                   {savReader, "decodes a stored body"},
 	"File.CellRecord":              {savReader, "returns a view of one record in an opened body"},
 	"NativeActions":                {savReader, "reads the native action supplement from a loaded document"},

@@ -149,11 +149,11 @@ func pruneUndeclaredMissions(c Campaign, in *sav.CampaignProjection) []int {
 // pruneUndeclaredPlaces is pruneUndeclaredMissions for a bank campaign's
 // places: it drops each mission that neither the catalogue nor a row of the
 // active mods holds, so the next save fits SAV again.
-func (t *Town) pruneUndeclaredPlaces(missions mod.MissionData) (dropped []int) {
-	if t == nil || t.second == nil {
+func (c *secondCampaign) pruneUndeclaredPlaces(missions mod.MissionData) (dropped []int) {
+	if c == nil {
 		return nil
 	}
-	t.second.available = slices.DeleteFunc(t.second.available, func(l partyPlace) bool {
+	c.available = slices.DeleteFunc(c.available, func(l partyPlace) bool {
 		gone := l.kind == placeMission && secondCatalogAt(currentSecondLocation{l.kind, l.id}) < 0 && newMissionIdentity(l.id, nil, missions).row() == nil
 		if gone {
 			dropped = append(dropped, l.id)

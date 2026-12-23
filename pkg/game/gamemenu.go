@@ -14,8 +14,9 @@ func gameMenuContext(mw *mapWorld, campaign bool, objective string) ui.GameMenuC
 	if mw == nil || mw.world == nil {
 		return ctx
 	}
-	// A network game ends through Change Map, not the campaign Victory page.
-	ctx.CampaignVictory = campaign && mw.lockstep == nil
+	// A network game, and a lone player's multiplayer map, ends through Change
+	// Map, not the campaign Victory page.
+	ctx.CampaignVictory = campaign && mw.lockstep == nil && !mw.mission.session()
 	ctx.Objectives = mw.missionObjectives()
 	ctx.VictoryAvailable = campaign && mw.mission != nil &&
 		mw.mission.delayedVictory && !mw.mission.victoryTaken

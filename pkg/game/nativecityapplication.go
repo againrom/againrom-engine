@@ -40,16 +40,24 @@ func (f *FrontEnd) keepMissionView(w *sim.World) {
 	if err != nil || app == nil {
 		return
 	}
-	raw, err := applicationCurrentRaw(app)
+	values, err := currentApplicationLeaves(app)
 	if err != nil {
 		return
 	}
-	values := applicationLeaves(raw)
 	var leaves []sav.CityStateRecordData
 	for _, path := range append([]string{"/GameOptions/Formation"}, cityApplicationLeaves...) {
 		leaves = append(leaves, sav.CityStateRecordData{Path: path, Value: sav.CityStateValueData{Kind: 2, Int32: values[path]}})
 	}
 	f.Town.leaves = leaves
+}
+
+// currentApplicationLeaves are the leaves of the current application state.
+func currentApplicationLeaves(app *SnapshotApplicationState) (map[string]int32, error) {
+	raw, err := applicationCurrentRaw(app)
+	if err != nil {
+		return nil, err
+	}
+	return applicationLeaves(raw), nil
 }
 
 // viewLeaves are the leaves the town keeps of its last mission, or city's
@@ -109,11 +117,10 @@ func projectCityApplication(data *sav.CityData, app *SnapshotApplicationState, l
 	values := map[string]int32{}
 	switch {
 	case app != nil && !app.LocalOnly:
-		raw, err := applicationCurrentRaw(app)
-		if err != nil {
+		var err error
+		if values, err = currentApplicationLeaves(app); err != nil {
 			return err
 		}
-		values = applicationLeaves(raw)
 	case len(loaded) > 0:
 		for _, path := range cityApplicationLeaves {
 			value, present, err := sav.ReadStateLeaf(17, nil, loaded, path)

@@ -60,10 +60,10 @@ func iwTerminalDeath(w *sim.World) {
 	sim.Step(w, []sim.Command{{Kind: sim.KindTerminalKill, Entity: 0}})
 	for {
 		entities := w.Entities()
+		sim.Step(w, nil) // the teardown is the pass after the dwell ends (MOVE-133)
 		if len(entities) == 0 || entities[0].Dwell == 0 {
 			return
 		}
-		sim.Step(w, nil)
 	}
 }
 

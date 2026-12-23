@@ -12,13 +12,16 @@ func TestDrainLifeThatTakesNoHealthRunsNoBlowHook(t *testing.T) {
 		second  bool
 		none    SpellRule
 		noneRes int32
+		noneHP  int32
 		control SpellRule
 	}{
-		// The first game's roll is a signed word: base 0x7fff plus the draw wraps negative.
-		{"first game", false, SpellRule{ID: 11, School: 5, DamageMin: 0x7fff, DamageMax: 0x7fff, TargetsUnit: true}, 0,
+		// The first game's roll does not wrap and asks no resistance
+		// (DIV-3002), so the cap at health+10 is what cuts it to nothing, on a
+		// victim the spell still reaches there.
+		{"first game", false, SpellRule{ID: 11, School: 5, DamageMin: 40, DamageMax: 60, TargetsUnit: true}, 0, -10,
 			SpellRule{ID: 11, School: 5, DamageMin: 40, DamageMax: 60, TargetsUnit: true}},
 		// The second game's roll is cut to nothing by a full Astral resistance.
-		{"second game", true, secondRow(SpellRule{ID: 26, School: 5, DamageMin: 40, DamageMax: 60, TargetsUnit: true}), 100,
+		{"second game", true, secondRow(SpellRule{ID: 26, School: 5, DamageMin: 40, DamageMax: 60, TargetsUnit: true}), 100, 100,
 			secondRow(SpellRule{ID: 26, School: 5, DamageMin: 40, DamageMax: 60, TargetsUnit: true})},
 	} {
 		build := func(astral int32, rule SpellRule) *World {
@@ -31,12 +34,13 @@ func TestDrainLifeThatTakesNoHealthRunsNoBlowHook(t *testing.T) {
 			return spWorld(t, 9, []SpellRule{rule}, caster, victim)
 		}
 		w := build(tc.noneRes, tc.none)
+		w.entities[1].HP, w.entities[1].Undying = tc.noneHP, tc.noneHP < 0
 		forward, backward := w.relations.Byte(1, 2), w.relations.Byte(2, 1)
 		if !w.ordinaryEffectPayload(0, 1, tc.none, 0) {
 			t.Fatalf("%s: Drain Life did not land", tc.name)
 		}
-		if got := w.entities[1].HP; got != 100 {
-			t.Fatalf("%s: victim health %d, want 100 (a roll that takes none)", tc.name, got)
+		if got := w.entities[1].HP; got != tc.noneHP {
+			t.Fatalf("%s: victim health %d, want %d (a roll that takes none)", tc.name, got, tc.noneHP)
 		}
 		if n := w.attackNoticeAt(1); n.Cell != 0 {
 			t.Errorf("%s: remembered attacker cell %#x, want none", tc.name, n.Cell)

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 
 	"againrom/pkg/render/terrain"
@@ -208,9 +209,11 @@ func TestSetModScreensRefusesAnActionOutsideTheGameMenu(t *testing.T) {
 	}
 }
 
+// The panel widens by whole tiles for a long row, in both games, until the
+// next tile would leave the frame; a longer label is clipped.
 func TestLongModRowLabelIsClippedToItsRow(t *testing.T) {
 	a := newTestApp(t, appRows(1), okLoader(t))
-	long := "An abandon label that is far too long to fit its menu row at all"
+	long := strings.Repeat("An abandon label that is far too long to fit its menu row at all ", 3)
 	if err := a.SetModScreens([]ModScreen{{Mod: "m", Key: "k", Kind: ModScreenInfo, Title: "T", MenuLabel: long, Game: true, Paragraphs: []string{"p"}}}); err != nil {
 		t.Fatal(err)
 	}

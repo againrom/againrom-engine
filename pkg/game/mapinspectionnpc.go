@@ -66,9 +66,11 @@ type editorSpeakers struct {
 	table *mapload.Table
 	here  speakerMap
 	// m is the map as the mission opens it; placed[i] is the index in m of the
-	// authored placement i, or -1 for a placement the border withdrew.
+	// authored placement i, or -1 for a placement the start withdrew by its
+	// fates[i].
 	m       *alm.Map
 	placed  []int
+	fates   []mapload.PlacementFate
 	world   *sim.World
 	tiers   map[sim.EntityID]int
 	records map[int32]data.NPCFace
@@ -107,7 +109,8 @@ func (s *mapInspectionEdits) missionStart() *editorSpeakers {
 	}
 	sp.placed = make([]int, len(authored.Units))
 	kept := 0
-	for i, fate := range mapload.PlacementFates(authored, t) {
+	sp.fates = mapload.PlacementFates(authored, t)
+	for i, fate := range sp.fates {
 		sp.placed[i] = -1
 		if fate.Refusal == mapload.Kept {
 			sp.placed[i] = kept
@@ -129,7 +132,7 @@ func (s *mapInspectionEdits) missionStart() *editorSpeakers {
 	sp.cast = newSpeakerCast(editorHero(), &speakerWorld{
 		actors: missionSpeakers(m, t, roster, nil, nil, placedEntities(m, world.Entities(), roster, nil)),
 		alive:  mw.entityAlive, worn: mw.equipmentOf,
-		units: newSpeakerUnits(here, m, t, mw.unitEntity),
+		units: newSpeakerUnits(here, m, t, mw.unitEntity, mw.entityLiving),
 	})
 	return sp
 }
@@ -218,7 +221,8 @@ func (s *mapInspectionEdits) npcPortraits(choices []ui.InspectionChoice) map[int
 
 // UnitSpeaker is the speaker that shows placement unit at mission start. A
 // person takes its own NPC record when that record resolves to it, else the
-// lowest speaker that resolves to it. A creature takes the lowest speaker
+// lowest speaker that resolves to it, and no record the player's hero answers
+// before it (heroAnswers). A creature takes the lowest speaker
 // whose picture is the one its info window shows. When no speaker shows the
 // unit, the miss says why.
 func (s *mapInspectionEdits) UnitSpeaker(unit int) (int64, ui.SpeakerMiss) {
@@ -235,6 +239,9 @@ func (s *mapInspectionEdits) unitSpeaker(unit int) (int64, ui.SpeakerMiss) {
 		return 0, ui.SpeakerMiss{Cause: ui.SpeakerNoMission}
 	}
 	if sp.placed[unit] < 0 {
+		if sp.fates[unit].Refusal == mapload.RefusedClass {
+			return 0, ui.SpeakerMiss{Cause: ui.SpeakerNoPlacement}
+		}
 		return 0, ui.SpeakerMiss{Cause: ui.SpeakerBorder}
 	}
 	if id, ok := s.boundSpeaker(unit); ok {
@@ -255,9 +262,12 @@ func (s *mapInspectionEdits) unitSpeaker(unit int) (int64, ui.SpeakerMiss) {
 	if r.Arm == mapload.ArmUnits {
 		return s.creatureSpeaker(sp, unit, ids)
 	}
+	if _, person := sp.cast.actor(sim.EntityID(unit)); person && !sp.world.EntityAlive(sim.EntityID(unit)) {
+		return 0, ui.SpeakerMiss{Cause: ui.SpeakerDown}
+	}
 	shows := func(id int64) bool {
 		rec, ok := sp.records[int32(id)]
-		if !ok {
+		if !ok || sp.heroAnswers(rec, sim.EntityID(unit)) {
 			return false
 		}
 		a, ok := sp.cast.resolveNPC(int32(id), rec)
@@ -274,18 +284,34 @@ func (s *mapInspectionEdits) unitSpeaker(unit int) (int64, ui.SpeakerMiss) {
 	return 0, s.personMiss(sp, unit, ids)
 }
 
+// heroAnswers reports whether the player's starting hero, of any kind, answers
+// rec before placement unit does. A mission mints him after the placements,
+// and the search meets the newest of a bucket first (DLG-ORDER-085), so a
+// record both fit names him and not the unit.
+func (sp *editorSpeakers) heroAnswers(rec data.NPCFace, unit sim.EntityID) bool {
+	id, ok := sp.world.NextEntityID()
+	if !ok || rec.ByNumber || !speakerBefore(id, unit) {
+		return false
+	}
+	for _, k := range herokind.AudienceOrder {
+		party := plantedHero(k)
+		c := sp.cast
+		c.playerDir, c.hasPlayer = playerDirection(party)
+		if c.matches(rec, partyActor(id, party[0])) {
+			return true
+		}
+	}
+	return false
+}
+
 // personMiss is why no speaker shows person unit of the mission start: the
-// placement makes no live person, the person starts down, no record's terms
-// fit it, or a record fits it and shows another unit first. For the last, the
+// placement makes no person, no record's terms fit it, or a record fits it and shows another unit first. For the last, the
 // record is the one with most terms (the lowest on a tie) and the cell the
 // first unit that record shows.
 func (s *mapInspectionEdits) personMiss(sp *editorSpeakers, unit int, ids []int64) ui.SpeakerMiss {
 	actor, ok := sp.cast.actor(sim.EntityID(unit))
 	if !ok {
 		return ui.SpeakerMiss{Cause: ui.SpeakerNoPlacement}
-	}
-	if !sp.cast.alive(actor.id) {
-		return ui.SpeakerMiss{Cause: ui.SpeakerDown}
 	}
 	best, terms := int64(-1), -1
 	for _, id := range ids {
@@ -303,6 +329,10 @@ func (s *mapInspectionEdits) personMiss(sp *editorSpeakers, unit int, ids []int6
 	first, ok := sp.cast.resolveNPC(int32(best), sp.records[int32(best)])
 	if !ok || int(first.id) >= len(sp.m.Units) {
 		return ui.SpeakerMiss{Cause: ui.SpeakerNoFit}
+	}
+	if int(first.id) == unit {
+		// Of the placements it is the first; the player's hero answers before it.
+		return ui.SpeakerMiss{Cause: ui.SpeakerNotFirst, Record: best, Unit: s.inspector.word("editor.towns.when.kind.hero")}
 	}
 	at := sp.m.Units[first.id]
 	return ui.SpeakerMiss{Cause: ui.SpeakerNotFirst, Record: best, Cell: image.Pt(int(at.X>>8), int(at.Y>>8)), Unit: s.inspector.unitLabel(at, s.mission())}

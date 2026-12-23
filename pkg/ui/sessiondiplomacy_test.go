@@ -153,6 +153,7 @@ func TestDiplomacyWindowKeepsPointsOffTheMarks(t *testing.T) {
 			Relations: []GameMenuRelation{{Slot: 2, Name: long, Score: "-999"}, {Slot: 5, Name: "Hi", Score: "7"}},
 			Teams:     []string{"team 1: 5 - " + long + ", " + long + ", " + long, "team 2: 0"}}
 	})
+	f.openGameMenu(ScreenMap) // reads the context
 	for i, font := range []*text.Font{gameMenuTestFont(), wrapperControlFont()} {
 		f.menuFont = font
 		f.rebuildGameMenu(gameMenuDiplomacyPage, 0)

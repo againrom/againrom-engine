@@ -126,6 +126,7 @@ func TestACharacterPastHisFileIsKeptWhole(t *testing.T) {
 				t.Fatal("a hero who fits is stored in the extended form")
 			}
 
+			app.OpenCharacters()
 			sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
 			hero := secondMissionActor(t, f.live.world).ID
 			bane := mapload.ItemInstanceFromCode(eqSwordCode, f.Table)
@@ -146,13 +147,16 @@ func TestACharacterPastHisFileIsKeptWhole(t *testing.T) {
 			name := c.file + "x"
 			doc := onlyCharacter(t, dir, name)
 			t.Logf("%d bytes, the original's form %d", len(doc), len(plain))
+			// The first game's graph holds the effect's word, the second's record
+			// a byte.
+			filed := []uint32{300, 255}[i]
 			row := f.files().characters
 			if part, _, err := splitCharacter(doc); err != nil {
 				t.Fatal(err)
 			} else if s, err := row.read(f, part); err != nil || !slices.ContainsFunc(s.filed.carried, func(s sim.ItemStack) bool {
-				return slices.Equal(s.Effects, []sim.ItemEffect{{Kind: 2, Operand: 255}})
+				return slices.Equal(s.Effects, []sim.ItemEffect{{Kind: 2, Operand: filed}})
 			}) {
-				t.Fatalf("the original's part holds %+v, %v; want the effect of 300 at 255", s.filed, err)
+				t.Fatalf("the original's part holds %+v, %v; want the effect of 300 at %d", s.filed, err, filed)
 			}
 
 			c := c

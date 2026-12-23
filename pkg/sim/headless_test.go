@@ -275,7 +275,7 @@ func TestHeadlessKillLeavesDwellLootAndRemovalToOrdinarySteps(t *testing.T) {
 					t.Fatalf("kill tick: entity %d decay %d dwell %d dying=%v", id, e.Decay, e.Dwell, e.Dying())
 				}
 			}
-			for n := 0; n < 2; n++ {
+			for n := 0; n < 3; n++ {
 				Step(w, nil)
 			}
 			if len(w.Entities()) != 3 || len(w.Sacks()) != 0 {

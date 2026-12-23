@@ -296,7 +296,7 @@ var secondSpellPresentation = SpellPresentation{
 		{ID: 10, LifeDivisor: 200, HasTrail: true, Trail: 0, LightKind: LightPoint, Light: LightStep{0, 16}},
 		{ID: 12, LifeDivisor: 384, HasTrail: true, Trail: 1, LightKind: LightPoint, Light: LightStep{1, 16}},
 		{ID: 13, BurstLife: burstLifeFire, LightKind: LightBurst},
-		{ID: 15, Overlay: true},
+		{ID: 15, Overlay: true, LightKind: LightCell, Light: LightStep{Radius: 1}}, // R2-ENGINE-995
 		{ID: 18, LifeDivisor: 200, LightKind: LightPoint, Light: LightStep{0, 16}},
 		{ID: 21, Overlay: true},
 		// The original's counter starts at -1 and voices at 8, with frame 8

@@ -93,32 +93,43 @@ func (r pageArrow) beyond(l *Picker) bool {
 // pressArrow steps the list by the arrow under p and reports whether one took
 // the press.
 func (v pageView) pressArrow(p image.Point) bool {
-	for i, r := range v.page.arrows {
-		if p.In(r.rect) {
-			v.ui.rowPressed = false
-			v.ui.press.Press(pageArrowLatch+i, true)
-			if r.beyond(v.list) {
-				v.list.Move(r.step)
-			}
-			return true
-		}
+	i, r, ok := v.arrowAt(p)
+	if !ok {
+		return false
 	}
-	return false
+	v.ui.rowPressed = false
+	v.ui.press.Press(pageArrowLatch+i, true)
+	if r.beyond(v.list) {
+		v.list.Move(r.step)
+	}
+	return true
+}
+
+// arrowAt is the arrow under p and its index.
+func (v pageView) arrowAt(p image.Point) (int, pageArrow, bool) {
+	var set controlSet[pageArrow]
+	for _, r := range v.page.arrows {
+		set.add(r, r.rect, false)
+	}
+	row, ok := set.rows.under(p)
+	if !ok {
+		return 0, pageArrow{}, false
+	}
+	return row.id, set.controls[row.id], true
 }
 
 // drawArrows draws the lit arrow under p.
 func (v pageView) drawArrows(dst *image.RGBA, p image.Point) {
-	for i, r := range v.page.arrows {
-		if !p.In(r.rect) || !r.beyond(v.list) {
-			continue
-		}
-		pic := r.hover
-		if v.ui.press.Pressed(pageArrowLatch + i) {
-			pic = r.held
-		}
-		if pic != nil {
-			drawPicture(dst, pic, r.rect.Min, r.rect, pictureSrc)
-		}
+	i, r, ok := v.arrowAt(p)
+	if !ok || !r.beyond(v.list) {
+		return
+	}
+	pic := r.hover
+	if v.ui.press.Pressed(pageArrowLatch + i) {
+		pic = r.held
+	}
+	if pic != nil {
+		drawPicture(dst, pic, r.rect.Min, r.rect, pictureSrc)
 	}
 }
 
@@ -253,22 +264,24 @@ func (f *flow) characterListPage() SavePage {
 	r := p.listBox(f.menuFont).Row(i - top)
 	at := image.Pt(r.Min.X+(r.Dx()-renameFieldWidth)/2, r.Min.Y-renameFieldLift)
 	p.NameBox = image.Rectangle{Min: at, Max: at.Add(image.Pt(renameFieldWidth, r.Dy()))}
-	first := 0
-	if i < len(f.saves) {
-		name, _, _ := strings.Cut(f.saves[i].Label, ClanSeparator)
-		first = utf8.RuneCountInString(name)
-	}
-	encode := f.menuEncoder()
-	p.nameFits = func(typed string) bool {
-		clan, _, _ := strings.Cut(typed, RenameNumberMark)
-		for _, r := range typed {
-			if _, ok := encode(r); !ok {
-				return false
-			}
-		}
-		return clan == "" || first+len(ClanSeparator)+utf8.RuneCountInString(clan) <= connectNameLimit
-	}
 	return p
+}
+
+// clanFits reports whether the Rename field may hold typed: every character has
+// a byte in the install's text, and the name with the clan is no longer than a
+// character file holds.
+func (v pageView) clanFits(typed string) bool {
+	for _, r := range typed {
+		if _, ok := v.encode(r); !ok {
+			return false
+		}
+	}
+	first := ""
+	if i := v.list.Selection(); i < len(v.saves) {
+		first, _, _ = strings.Cut(v.saves[i].Label, ClanSeparator)
+	}
+	clan, _, _ := strings.Cut(typed, RenameNumberMark)
+	return clan == "" || utf8.RuneCountInString(first)+len(ClanSeparator)+utf8.RuneCountInString(clan) <= connectNameLimit
 }
 
 // renameSelected is the Rename plaque: the selected character's clan is

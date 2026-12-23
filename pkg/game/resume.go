@@ -113,11 +113,10 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 	s.Party = mapload.CloneParty(f.Carried)
 	s.Offered = f.Offered
 	s.OriginalCity = f.originalCity.snapshot()
-	leaves, err := f.Town.viewLeaves(s.OriginalCity)
+	s.townOptions, err = f.savedTownOptions(s.OriginalCity)
 	if err != nil {
 		return Snapshot{}, "", err
 	}
-	s.townOptions = f.labels.townOptions(leaves)
 	// A save taken off the map screen is a town save: f.live is never
 	// cleared, so the screen the menu was opened over decides.
 	if !onMap || f.live == nil {

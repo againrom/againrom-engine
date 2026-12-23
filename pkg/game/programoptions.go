@@ -51,7 +51,7 @@ func (f *FrontEnd) programOptions() programOptions {
 		out.autoCast = f.live.autoCastSetting(f.live.localSlot)
 		return out
 	}
-	level := f.gameOptionValues(false)[ui.GameOptionAutoCast]
+	level := f.offMapOption(ui.GameOptionAutoCast)
 	out.autoCast = sim.DefaultAutoCast.WithLevel(sim.AutoCastLevel(level))
 	return out
 }
@@ -107,6 +107,15 @@ func (l *sessionLabels) takeTown(city *SnapshotOriginalCity) {
 			o.hold(l, int(v.Int32))
 		}
 	}
+}
+
+// savedTownOptions are the option leaves a SAVE writes for the town of city.
+func (f *FrontEnd) savedTownOptions(city *SnapshotOriginalCity) ([]sav.CityStateRecordData, error) {
+	leaves, err := f.Town.viewLeaves(city)
+	if err != nil {
+		return nil, err
+	}
+	return f.labels.townOptions(leaves), nil
 }
 
 // townOptions are the option leaves a town SAVE writes: leaves, which the town

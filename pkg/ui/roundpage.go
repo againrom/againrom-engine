@@ -109,7 +109,7 @@ func (f *flow) dropRoundPage() {
 
 // HeadlessRoundResult is the result window now open.
 func (a *App) HeadlessRoundResult() (RoundResult, bool) {
-	if a == nil || a.flow == nil || a.flow.screen != ScreenGameMenu || a.flow.menuPage != gameMenuRoundPage {
+	if a == nil || a.flow == nil || a.flow.screen != ScreenGameMenu || a.flow.roundList == nil {
 		return RoundResult{}, false
 	}
 	return RoundResult{Title: a.flow.round.Title, Rows: slices.Clone(a.flow.round.Rows)}, true

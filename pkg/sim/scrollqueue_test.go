@@ -17,7 +17,7 @@ func scrollQueueWorld(t *testing.T, second bool, teleports uint32) *World {
 	}
 	w.carried[0] = []ItemStack{
 		StackItem(ItemInstance{Code: 0xe10, Kind: 4, Price: 50, Effects: []ItemEffect{{Kind: 41, Operand: 26 | 60<<16}}}, teleports),
-		StackItem(ItemInstance{Code: 0xe10, Kind: 4, Price: 51, Effects: []ItemEffect{{Kind: 41, Operand: 1 | 60<<16}}}, 1),
+		StackItem(ItemInstance{Code: 0xe11, Kind: 4, Price: 51, Effects: []ItemEffect{{Kind: 41, Operand: 1 | 60<<16}}}, 1),
 	}
 	return w
 }

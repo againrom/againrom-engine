@@ -154,7 +154,7 @@ func TestScrollDescriptionsPreserveFormulaTablesAndWideDamage(t *testing.T) {
 	}{
 		{1, []string{"Scroll of localized spell 1", "Damage: 600-1200", "Range: 13"}},
 		{20, []string{"Scroll of localized spell 20", "Damage: 17-34", "Range: 10", "Duration:   2.0"}},
-		{17, []string{"Scroll of localized spell 17", "Damage: 17-34", "Range: 10", "C184: -9"}},
+		{17, []string{"Scroll of localized spell 17", "Damage: 17-34", "Range: 10", "C184: 9"}},
 		{27, []string{"Scroll of localized spell 27", "Damage: 17-34", "Range: 10", "C187: +55%"}},
 	} {
 		item := sim.ItemInstance{Code: 0x0e10, Kind: 4, Price: 137,
@@ -171,8 +171,8 @@ func TestScrollDescriptionsKeepByteTransportAndZeroSpreadOmission(t *testing.T) 
 	rows[1].params[6], rows[1].params[16], rows[1].params[17] = 254, 7, 7
 	item := sim.ItemInstance{Code: 0x0e10, Kind: 4, Price: 137,
 		Effects: []sim.ItemEffect{{Kind: 41, Operand: 0xab01 | 0x013c<<16}}}
-	if got := itemInstanceInfoLines(item, table, words); !slices.Equal(got, []string{"Scroll of localized spell 1"}) {
-		t.Fatalf("low-byte identity/power, wrapped range and zero spread = %q", got)
+	if got := itemInstanceInfoLines(item, table, words); !slices.Equal(got, []string{"Scroll of localized spell 1", "Range: 255"}) {
+		t.Fatalf("low-byte identity/power, range held at 255 and zero spread = %q", got)
 	}
 	rows[26].params[6], rows[26].params[16], rows[26].params[17] = 0, 0, 0
 	item.Effects[0].Operand = 26 | 6<<16

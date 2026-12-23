@@ -42,7 +42,7 @@ func (a *App) SetGameMenuArt(art *MenuPanelArt) {
 // questLines is the briefing's lines as the sheet draws them.
 func (f *flow) questLines() []string { return f.questLayout().Lines }
 
-func (f *flow) questWrap(width int) []string {
+func (f *flow) questBriefing(width int) []string {
 	s := strings.TrimSpace(f.menuContext.Objective)
 	if s == "" && len(f.menuContext.Objectives) != 0 {
 		return nil
@@ -131,12 +131,12 @@ func (f *flow) questLayout() questLayout {
 	if below != 0 {
 		below += 16
 	}
-	l := questLayout{Lines: f.questWrap(w - 2*questTextLeft)}
+	l := questLayout{Lines: f.questBriefing(w - 2*questTextLeft)}
 	// The tallest text whose snapped height is still the first one.
 	room := max(1, (first.Dy()-dialogSnapBaseH+dialogSnapTileH-1-questGrowth-questTextTop-below)/pitch)
 	l.Visible = min(len(l.Lines), room)
 	if len(l.Lines) > room {
-		l.Lines = f.questWrap(w - questBarInset - questTextLeft)
+		l.Lines = f.questBriefing(w - questBarInset - questTextLeft)
 	}
 	bottom := questTextTop + l.Visible*pitch
 	g := newDialogGeometry(questAskW, (bottom+below+questGrowth)/dialogSnapTileH*dialogSnapTileH+dialogSnapBaseH)

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"image"
 	"testing"
 
 	"againrom/pkg/audio"
@@ -40,7 +41,7 @@ func gameOptionsMenuRowPoint(t *testing.T, a *App) (int, int) {
 	}
 	a.flow.menuList.Select(i)
 	top, _ := a.flow.menuList.Visible()
-	r := gameMenuRowRect(gameMenuPanelRect(a.flow.menuPanelSurface()), i-top)
+	r := gameMenuRowRect(gameMenuPanelRectFor(a.flow.menuPanelSurface(), a.flow.menuRows(), a.flow.menuGeometryProfile()), i-top)
 	p := r.Min.Add(r.Size().Div(2))
 	return p.X, p.Y
 }
@@ -81,10 +82,18 @@ func TestMenuLatchCancelsOnFocusLoss(t *testing.T) {
 	}
 }
 
+// noticeButtonPoint is the middle of the open notice's first button in the
+// 640x480 frame.
+func noticeButtonPoint(v *Viewer) image.Point {
+	l := v.noticeLayout()
+	return midOf(l.Button.Add(l.Box.Min))
+}
+
 func TestNoticeLatchCancelsOnFocusLoss(t *testing.T) {
 	a, seam := noticeApp(t)
 	seam.v.SetNotice("outcome", NoticeSuccess)
-	if err := a.HeadlessPointer("press", 320, 296); err != nil {
+	at := noticeButtonPoint(seam.v)
+	if err := a.HeadlessPointer("press", at.X, at.Y); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.HeadlessFocus(false); err != nil {
@@ -93,16 +102,16 @@ func TestNoticeLatchCancelsOnFocusLoss(t *testing.T) {
 	if err := a.HeadlessFocus(true); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.HeadlessPointer("release", 320, 296); err != nil {
+	if err := a.HeadlessPointer("release", at.X, at.Y); err != nil {
 		t.Fatal(err)
 	}
 	if len(seam.actions) != 0 {
 		t.Fatalf("release after focus loss activated outcome: %v", seam.actions)
 	}
-	if err := a.HeadlessPointer("press", 320, 296); err != nil {
+	if err := a.HeadlessPointer("press", at.X, at.Y); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.HeadlessPointer("release", 320, 296); err != nil {
+	if err := a.HeadlessPointer("release", at.X, at.Y); err != nil {
 		t.Fatal(err)
 	}
 	if len(seam.actions) != 1 {
@@ -113,11 +122,12 @@ func TestNoticeLatchCancelsOnFocusLoss(t *testing.T) {
 func TestNoticeLatchCancelsOnReplacement(t *testing.T) {
 	a, seam := noticeApp(t)
 	seam.v.SetNotice("first outcome", NoticeSuccess)
-	if err := a.HeadlessPointer("press", 320, 296); err != nil {
+	at := noticeButtonPoint(seam.v)
+	if err := a.HeadlessPointer("press", at.X, at.Y); err != nil {
 		t.Fatal(err)
 	}
 	seam.v.SetNotice("replacement outcome", NoticeSuccess)
-	if err := a.HeadlessPointer("release", 320, 296); err != nil {
+	if err := a.HeadlessPointer("release", at.X, at.Y); err != nil {
 		t.Fatal(err)
 	}
 	if len(seam.actions) != 0 {

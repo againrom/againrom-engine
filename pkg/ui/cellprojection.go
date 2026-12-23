@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -161,4 +162,14 @@ func tileVertices(cam *camera.Camera, proj *terrain.Projection, tx, ty int) [4]e
 // flatTileVertices is tile (tx,ty)'s screen vertices over the flat lattice.
 func flatTileVertices(cam *camera.Camera, tx, ty int) [4]ebiten.Vertex {
 	return cellSpace{}.vertices(cam, tx, ty)
+}
+
+// CellViewPlace is cell's place on the screen in the original's units: 32
+// times its column of the view plus 16, and the height of its centre below the
+// view's top row (ANIM-AREAOFFSET-030). Zoom does not enter.
+func (v *Viewer) CellViewPlace(cell image.Point) image.Point {
+	_, y := v.cellWorldCentre(cell)
+	col := cell.X - int(math.Floor(v.cam.X/terrain.CellSize))
+	top := math.Floor(v.cam.Y/terrain.CellSize) * terrain.CellSize
+	return image.Pt(col*terrain.CellSize+terrain.CellSize/2, int(math.Floor(y-top)))
 }

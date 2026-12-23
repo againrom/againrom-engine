@@ -66,8 +66,9 @@ func TestGuardPostEngagePassesOverAFlier(t *testing.T) {
 	ranged := melee
 	ranged.Reach = 4
 	rw := engWorld(t, flierVetoRel(t), ranged, flier)
-	if !rw.postEngage(0, cell{x: 5, y: 5}) {
-		t.Error("a ranged guard refused a flier")
+	// A guard's block holds ground bodies alone (R2-ENGINE-2694, R2-ENGINE-2003).
+	if rw.postEngage(0, cell{x: 5, y: 5}) || laEnt(t, rw, 1).HasAttackTarget {
+		t.Error("a ranged guard took a flier")
 	}
 }
 

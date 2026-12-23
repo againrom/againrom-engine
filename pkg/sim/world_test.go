@@ -193,6 +193,13 @@ func init() {
 	worldWriters = append(worldWriters, "MarkSelfDiplomacy")
 	worldMethods = append(worldMethods, "FillReturnedPools", "CopyCarriedInputs", "ConstructSessionHead", "ConstructActorDiaries", "TakesDiary")
 	worldWriters = append(worldWriters, "FillReturnedPools", "CopyCarriedInputs", "ConstructSessionHead", "ConstructActorDiaries")
+	// The kill and death counts a saved Player holds.
+	worldMethods = append(worldMethods, "PlayerTally", "SetPlayerTally", "TalliesMonsters")
+	worldWriters = append(worldWriters, "SetPlayerTally")
+	worldArgReaders["PlayerTally"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot))}
+	worldArgReaders["TakesDiary"] = []reflect.Value{reflect.ValueOf(Entity{ID: 7})}
+	worldArgReaders["UnitsRow"] = []reflect.Value{reflect.ValueOf(Entity{ID: 7})}
+	worldArgReaders["SackRecordIndex"] = []reflect.Value{reflect.ValueOf(Sack{X: 2, Y: 2})}
 	slices.Sort(worldMethods)
 	worldWriters = append(worldWriters, "ImportOriginalStructures", "ImportSavedGroupPlayers", "ImportOriginalActorMotions", "ImportOriginalCellPlanes", "ImportSavedObjects", "SetRawSessionHead", "SetRawSessionMid", "ImportOriginalCellRecords", "SetSavedCellRecords", "SetSavedSpellEffects", "SetSkillLevels", "ImportOriginalProjectiles", "SetSavedProjectiles", "ImportOriginalDiaries", "SetSavedDiaries")
 }

@@ -37,12 +37,12 @@ func (w *World) SeatHuman(slot uint32) {
 // for one the map does not hold.
 type RosterMarks struct{ Self, Red, Blue uint32 }
 
-// HumanSeat is one human seated above the map's roster. Second is his side in
+// HumanSeat is one human seated above the map's roster. Blue is his side in
 // team play: the original reads it from the record that admits him
 // (R2-ENGINE-5902), false being side 0.
 type HumanSeat struct {
-	Slot   uint32
-	Second bool
+	Slot uint32
+	Blue bool
 }
 
 // relationAllied is an ally who shares his sight.
@@ -77,7 +77,7 @@ func (w *World) AdmitHumans(roster RosterMarks, seats []HumanSeat) {
 		}
 		if mode == GameTeamplay && roster.Red != 0 && roster.Blue != 0 {
 			ally, foe := roster.Red, roster.Blue
-			if s.Second {
+			if s.Blue {
 				ally, foe = foe, ally
 			}
 			both(ally, seat, relationAllied)
@@ -96,7 +96,7 @@ func (w *World) AdmitHumans(roster RosterMarks, seats []HumanSeat) {
 // (R2-ENGINE-5902). A seat is his own ally.
 func seatRelation(mode GameType, a, b HumanSeat) byte {
 	switch {
-	case a.Slot == b.Slot, mode == GameTeamplay && a.Second == b.Second:
+	case a.Slot == b.Slot, mode == GameTeamplay && a.Blue == b.Blue:
 		return relationAllied
 	case mode == GameCooperative:
 		return 0

@@ -234,15 +234,15 @@ func TestMultiplayerSessionGameType(t *testing.T) {
 // A campaign's new game opens the same world it opened before a character
 // row could enter a map. The first game's hash holds a new pack's insert
 // index in the hero's saved container (ITEM-CONT-004); the second game's holds
-// his detector 1 (R2-ENGINE-777).
+// his detector 1 (R2-ENGINE-777). A start holds the session timer (SAV-1868).
 func TestCampaignNewGameWorldIsUnchanged(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		front func(t *testing.T) *FrontEnd
 		want  uint64
 	}{
-		{base.ROM1EN, missionFrontEnd, 0xcec5ef084abad2c9},
-		{base.ROM2EN, secondMissionFront, 0x8593a651a8c084f6},
+		{base.ROM1EN, missionFrontEnd, 0x7de53d5d0211d893},
+		{base.ROM2EN, secondMissionFront, 0x8fa36d8827310be3},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := c.front(t)

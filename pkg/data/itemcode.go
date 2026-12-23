@@ -122,6 +122,13 @@ func ComposeItemCode(material, class, shape, row int) ItemCode {
 		uint16(shape&0x7)<<5 | uint16(row&0x1f))
 }
 
+// Unused is the code at place at, from 0, among those of c's class and row
+// whose shape no item has: the shapes from ShopShapes on, then the materials.
+func (c ItemCode) Unused(at int) ItemCode {
+	const shapes = 8 - ShopShapes
+	return ComposeItemCode(at/shapes, c.B(), ShopShapes+at%shapes, c.D())
+}
+
 // Name is a code's seven-digit name, by the original's own two rules (AC-2,
 // HERO-APPEAR-049). When B is ItemClassCarried the name is A and B as two
 // digits each and the code's WHOLE LOW BYTE — C and D together, the one

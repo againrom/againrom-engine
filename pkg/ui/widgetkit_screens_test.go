@@ -97,7 +97,7 @@ func TestQuestObjectivesDrawsThroughTheSharedBuilders(t *testing.T) {
 	a := NewApp("quest", appAssets(t), appRows(1), nil)
 	a.Layout(640, 480)
 	a.flow.menuFont = gameMenuTestFont()
-	a.flow.menuContext.Objective = strings.Repeat("Find the hidden road through the hills. ", 30)
+	a.flow.menuContext.Objective = strings.Repeat("Find the hidden road through the hills. ", 90)
 	calls := recordWidgets(t, func() { a.questPicture() })
 	wantWidgets(t, "quest objectives", calls, map[widgetKind]int{widgetVScrollBar: 1, widgetPushButton: 1})
 }

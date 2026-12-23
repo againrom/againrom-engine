@@ -42,15 +42,23 @@ func repairEquipmentDefinitionRows(doc *sav.DocumentData) int {
 }
 
 // repairLoadedEquipmentRows re-encodes only a document holding a row-0
-// record, so every reader of the loaded bytes binds the derived row.
-func repairLoadedEquipmentRows(saved []byte) []byte {
+// record or an older engine's ids of map-placed objects (adoptMapRuntimeIDs),
+// so every reader of the loaded bytes binds the derived row and the map's id.
+func repairLoadedEquipmentRows(saved []byte, base uint32) ([]byte, error) {
 	doc, err := sav.DecodeDocumentData(saved)
-	if err != nil || repairEquipmentDefinitionRows(&doc) == 0 {
-		return saved
+	if err != nil {
+		return saved, nil // the LOAD itself answers for the file
+	}
+	adopted, err := adoptMapRuntimeIDs(&doc, base)
+	if err != nil {
+		return nil, err
+	}
+	if repairEquipmentDefinitionRows(&doc) == 0 && !adopted {
+		return saved, nil
 	}
 	repaired, err := sav.EncodeDocumentData(doc)
-	if err != nil {
-		return saved
+	if err != nil && !adopted {
+		return saved, nil
 	}
-	return repaired
+	return repaired, err
 }

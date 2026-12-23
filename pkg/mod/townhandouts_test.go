@@ -57,7 +57,7 @@ func TestOfferTableRefusalsOfTheNewKeys(t *testing.T) {
 		{"once not a flag", "[[tavern]]\ntown = 1\nchapter = 50\nnpc = 41\nonce = 1\n", "data/towns.toml:5: once must be true or false"},
 		{"from zero", "[[school]]\ntown = 1\nfrom = 0\nmission = 31\n", "data/towns.toml:3: from"},
 		{"shop names an npc", "[[shop]]\ntown = 1\nchapter = 30\nnpc = 4\nmission = 31\n",
-			`data/towns.toml:4: unknown key "npc" in [[shop]] (keys: town, chapter, from, mission, won, global, class, sex, when, off)`},
+			`data/towns.toml:4: unknown key "npc" in [[shop]] (keys: town, chapter, from, mission, won, global, class, sex, when, things, off)`},
 		{"shop mission zero", "[[shop]]\ntown = 1\nchapter = 30\nmission = 0\n", "data/towns.toml:4: mission"},
 		{"inn floor and stages", "[[inn]]\ntopic = 7\nnpc = 520\nfrom = 20\nstages = [31]\n", "states both stages and from"},
 		{"shop row twice", "[[shop]]\ntown = 1\nchapter = 30\nmission = 31\n[[shop]]\ntown = 1\nfrom = 30\nmission = 31\n",

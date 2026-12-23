@@ -88,44 +88,13 @@ func SpellFormulaCast(game rules.SpellGame, r Rules, rule SpellRule, f rules.Spe
 		}
 		return lo, max(lo, hi)
 	case FormulaRange:
-		v = spellRangeUnder(r, rule, index)
+		v = spellRangeOf(r, rule, index, rangeCast)
 	case FormulaDuration:
-		v = int64(spellLastingTicksUnder(s, r, rule, index))
+		v = int64(spellDurationOf(s, r, rule, index, durationTable))
 	case FormulaMagnitude:
 		v = int64(s.pointMagnitude(r, rule, index))
 	}
 	return v, v
-}
-
-// OwnSpellFormula is rule's own law as entries of table f, for a reader to set
-// beside a mod's: the entry nearest the law, which rounding can leave a point
-// off. A table keeps the law itself by rules.OwnEntry.
-func OwnSpellFormula(game rules.SpellGame, rule SpellRule, f rules.SpellFormula) []int32 {
-	lo, hi, entries := rules.FormulaBounds(f)
-	out := make([]int32, entries)
-	ticks := int64(0)
-	if f == FormulaDuration {
-		if spellArmOf(rule.arm()).durationLaw != lawFastThree && rule.SpellDuration <= 0 {
-			rule.SpellDuration = 1
-		}
-		ticks = int64(rule.SpellDuration) * 16
-		if spellArmOf(rule.arm()).durationLaw == lawFastThree {
-			ticks = 3 * 16
-		}
-	}
-	for i := range out {
-		v, _ := SpellFormulaCast(game, Rules{}, rule, f, int32(i))
-		switch f {
-		case FormulaDamage:
-			v = int64(i) + 30
-		case FormulaRange:
-			v -= int64(rule.MaxRange)
-		case FormulaDuration:
-			v = (v*1000 + ticks - 1) / ticks
-		}
-		out[i] = int32(max(int64(lo), min(v, int64(hi))))
-	}
-	return out
 }
 
 func magnitudeUnder(r Rules, rule SpellRule, power int32) (int32, bool) {

@@ -407,11 +407,12 @@ func TestLoadMapViewer(t *testing.T) {
 			{"empty", nil},
 			{"garbage", []byte("not a map at all, not even close")},
 			{"truncated", synth.ALM(synth.ALMOptions{Width: 4, Height: 4})[:40]},
-			// Well framed, metadata reads, grid inconsistent: this is exactly the
-			// map that lists cleanly in the picker and only fails when chosen.
+			// Well framed, metadata reads, the tile plane runs past the end of
+			// the file: this is exactly the map that lists cleanly in the picker
+			// and only fails when chosen.
 			{"broken grid", synth.ALM(synth.ALMOptions{
-				Width: 5, Height: 5, Name: "Listed But Broken",
-				Type1Payload: make([]byte, 2*24),
+				Width: 100, Height: 100, Name: "Listed But Broken",
+				Type1Payload: make([]byte, 2*24), Overlay: make([]uint8, 1),
 			})},
 		} {
 			t.Run(tc.label, func(t *testing.T) {

@@ -412,7 +412,7 @@ func (v *Viewer) stepSound(now time.Time) {
 			}
 			// A blow to below -10 skips the fallen stage and its cue
 			// (R2-ENGINE-5832, ANIM-095).
-			if fell && e.HP >= BleedCeiling-1 && v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
+			if fell && e.HP >= GruntFloor && v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
 				v.playHurt(e, hurtDie)
 			}
 			m.framed, m.hp, m.alive, m.damaged = true, e.HP, e.Life == LifeAlive, false

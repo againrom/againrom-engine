@@ -79,6 +79,10 @@ func TestZeroDwellFlyingDeathPaysBeforeTheBodyIsRemoved(t *testing.T) {
 	before := spAt(t, w, 1).SkillXP[4]
 
 	Step(w, []Command{{Kind: KindKill, Entity: 2}})
+	if got, want := spAt(t, w, 1).SkillXP[4], before+int32(xpGain(50, 60)); got != want || indexOfEntity(w.entities, 2) < 0 {
+		t.Fatalf("the kill paid %d with the body gone, want %d paid while it stands", got, want)
+	}
+	Step(w, nil)
 	if indexOfEntity(w.entities, 2) >= 0 {
 		t.Fatal("one-dwell flying body was not removed")
 	}

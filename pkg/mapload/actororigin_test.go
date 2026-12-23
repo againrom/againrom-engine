@@ -109,6 +109,7 @@ func TestSiegeHireActorCarriesItsCensusFields(t *testing.T) {
 // no Humans row), sight-through-invisibility, retreat thresholds or treasure.
 func TestPartyActorCarriesItsCensusFields(t *testing.T) {
 	table := cheatActorTable()
+	table.Humans = table.Humans.(ghostResistanceCollection)[:3] // no hero row
 	sword := data.Weapon{Name: "Blade", DamageBase: 3, DamageSpread: 2, AttackType: data.SkillBlade,
 		ChargeTime: 6, RelaxTime: 4, Range: 2}
 	p := PartyMember{Name: "Hero", Class: 100, Hero: data.NewCampaignHero(data.SkillBlade), Weapon: &sword,

@@ -48,7 +48,7 @@ func TestObjectsPageWritesAnObjectTheBrushPlaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows, err := mod.ReadObjects("stone-tower", dir, mod.ObjectsFile, text, nil)
+	rows, err := mod.ParseObjects("stone-tower", mod.ObjectsFile, text)
 	if err != nil || len(rows.Objects) != 1 {
 		t.Fatalf("the written file %s: %v", text, err)
 	}

@@ -31,7 +31,7 @@ func TestTransferredCharacterLossGuardSurvivesRemovalAndCurrentResidue(t *testin
 		t.Helper()
 		entities := []sim.Entity{{ID: 1, Owner: sim.SelfSlot, HP: 10, MaxHP: 10}}
 		if present {
-			entities = append(entities, sim.Entity{ID: 2, Owner: owner, HP: -10001, MaxHP: 10, TypeID: sim.HumanTypeID, Humanoid: true})
+			entities = append(entities, sim.Entity{ID: 2, Owner: owner, HP: -10, MaxHP: 10, TypeID: sim.HumanTypeID, Humanoid: true})
 		}
 		w := heroWorld(t, nil, nil, entities)
 		return partyWorld(t, w, townCompanionParty(), []sim.EntityID{1, 2})
@@ -48,6 +48,7 @@ func TestTransferredCharacterLossGuardSurvivesRemovalAndCurrentResidue(t *testin
 	}
 	returned := world(sim.SelfSlot, true)
 	returned.applyResidue(residue)
+	sim.Step(returned.world, nil) // the teardown is the next pass's (MOVE-133)
 	if _, lost := returned.guardedCharacterLost(); !lost {
 		t.Fatal("a currently owned dead character inherited an enemy exemption")
 	}

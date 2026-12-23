@@ -13,8 +13,8 @@ import (
 // speaker UnitSpeaker names, and that is the face the mission's dialogue draws
 // for that speaker. The woman no speaker shows carries no face and says why.
 func TestUnitWindowShowsTheFaceItsSpeakerWears(t *testing.T) {
-	_, s := speakerPickEditor(t)
-	const goblin, lady = 3, 2
+	_, s := speakerPickEditorOn(t, speakerPickPaladinLast())
+	const goblin, lady = 2, 1
 
 	n, miss := s.UnitSpeaker(goblin)
 	if miss.Cause != ui.SpeakerShown || n != 41 {

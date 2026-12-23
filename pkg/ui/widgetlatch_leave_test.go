@@ -34,7 +34,7 @@ func TestMainMenuPressDoesNotOutliveTheMenu(t *testing.T) {
 // Objectives row.
 func gameMenuRowsFor(t *testing.T, a *App) (held, quest image.Point) {
 	t.Helper()
-	s := a.flow.menuPanelSurface()
+	panel := gameMenuPanelRectFor(a.flow.menuPanelSurface(), a.flow.menuRows(), a.flow.menuGeometryProfile())
 	h, q := -1, -1
 	for i, r := range a.flow.menuRows() {
 		if r.Action == gameMenuQuestObjectives {
@@ -46,7 +46,7 @@ func gameMenuRowsFor(t *testing.T, a *App) (held, quest image.Point) {
 	if h < 0 || q < 0 {
 		t.Fatalf("fixture: rows held %d quest %d", h, q)
 	}
-	return midOf(gameMenuRowRect(gameMenuPanelRect(s), h)), midOf(gameMenuRowRect(gameMenuPanelRect(s), q))
+	return midOf(gameMenuRowRect(panel, h)), midOf(gameMenuRowRect(panel, q))
 }
 
 // A press held while Escape closes the in-game menu does not survive it:

@@ -107,8 +107,9 @@ var allow = map[string][]string{
 	// The second game's shop rules read collections through their own
 	// interface and draw through a caller's rand(); they code the hero's bag
 	// as the engine's one item instance, so they read the simulation's item.
-	// Their stock is drawn by the shared stock generator.
-	"pkg/secondshop": {"pkg/sim", "pkg/shopitem", "pkg/shopstock", "pkg/formats/itempkt"},
+	// Their stock is drawn by the shared stock generator, and a mod's pair of
+	// shape and material is read where the item tables keep it.
+	"pkg/secondshop": {"pkg/data", "pkg/sim", "pkg/shopitem", "pkg/shopstock", "pkg/formats/itempkt"},
 	// The one shop item of both games holds the simulation's item unit.
 	"pkg/shopitem": {"pkg/data", "pkg/sim", "pkg/itemvalue"},
 	// The shop stock generator of both games is a leaf: each game supplies

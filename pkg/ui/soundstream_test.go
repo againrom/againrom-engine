@@ -84,12 +84,12 @@ func soundStreamDigest(t *testing.T, seed uint64) string {
 
 // The sound step queues only the drawable fields it reads. These digests are
 // the plays and voice memories the queue of whole drawables produced for the
-// same streams.
+// same streams, but that a fall to below -10 plays no cue.
 func TestSoundStreamMatchesTheWholeDrawableQueue(t *testing.T) {
 	for seed, want := range map[uint64]string{
 		1: "ae24c905868fbb9c009e92444f224c864484f5f64250e02190ecc576f628c9eb 13 111",
-		2: "747aba26014da9acd79e9afe2f3b4428695829543e1b8f269a5b5e0214787590 21 96",
-		3: "4b604d3b9bd87e8e736971d7b824949b702c6aa6c3da0e3fed62fba50a64efd2 11 114",
+		2: "ddf012254a2ba46e02053423507c9d48029ce7ba3f81074b1f59e59f5217e179 21 94",
+		3: "04b702c5d3578af83052006c861a762bc79ac305de3062aea8dac6e819084840 11 111",
 	} {
 		if got := soundStreamDigest(t, seed); got != want {
 			t.Errorf("seed %d: digest %s, want %s", seed, got, want)

@@ -185,8 +185,9 @@ func TestDeliveryPointKeepsTargetAndIgnoresLaterCasterLoss(t *testing.T) {
 	for i := 0; i < 30; i++ {
 		w.stepSpellDeliveries(nil)
 	}
-	if w.entities[1].HP != -10 || w.PendingSpellDeliveries() != 0 {
-		t.Fatal("dead target received an effect")
+	// An owned body past its teardown loses the waiting damage (MAGIC-901).
+	if w.entities[1].HP != -15 || w.entities[1].Decay != DecayBones || w.PendingSpellDeliveries() != 0 {
+		t.Fatalf("the torn body holds health %d at stage %d, want -15 and its stage", w.entities[1].HP, w.entities[1].Decay)
 	}
 }
 

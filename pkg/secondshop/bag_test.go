@@ -2,6 +2,7 @@ package secondshop
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"againrom/pkg/sim"
@@ -140,6 +141,7 @@ func TestMissionUnitTakesTheDecodersForm(t *testing.T) {
 // its bag form instead of its mission form.
 func TestKeptUnitLosesNothing(t *testing.T) {
 	cast := []sim.ItemEffect{{Kind: 41, Operand: 9 | 2<<16}}
+	both := []sim.ItemEffect{{Kind: 41, Operand: 9 | 2<<16}, {Kind: 7}}
 	// The Gold Crown a map's type-9 record gives five effects.
 	crown := sim.ItemInstance{Code: 0x46c6, Kind: 1, Price: 9999999, Effects: []sim.ItemEffect{{Kind: 25, Operand: 70}, {Kind: 23, Operand: 70}, {Kind: 2, Operand: 10}, {Kind: 16, Operand: 10}, {Kind: 1, Operand: 1000000}}}
 	for _, tc := range []struct {
@@ -150,6 +152,8 @@ func TestKeptUnitLosesNothing(t *testing.T) {
 		{sim.ItemInstance{Code: 0x0e8c, Price: 1500, Effects: []sim.ItemEffect{{Kind: 42, Operand: 12}}}, sim.ItemInstance{Code: 0x0e01, Kind: 5, Price: 1500, Effects: []sim.ItemEffect{{Kind: 42, Operand: 12}}}},
 		{sim.ItemInstance{Code: 0x0e01, Kind: 3, Price: 20, Effects: []sim.ItemEffect{{Kind: 6, Operand: 30}}}, sim.ItemInstance{Code: 0x0e01, Kind: 3, Price: 20}},
 		{crown, crown},
+		// A piece keeps its castspell beside its other effects.
+		{sim.ItemInstance{Code: 0x5321, Kind: 1, Price: 80, Effects: both}, sim.ItemInstance{Code: 0x5321, Kind: 1, Price: 80, Effects: both}},
 		// Equipment keeps a price below 0 and one past the cap (R2-ENGINE-2337).
 		{sim.ItemInstance{Code: 0x2101, Kind: 2, Price: -40, Effects: cast}, sim.ItemInstance{Code: 0x2101, Kind: 2, Price: -40, Effects: cast}},
 		{sim.ItemInstance{Code: 0x2101, Kind: 2, Price: 30_000_000, Effects: cast}, sim.ItemInstance{Code: 0x2101, Kind: 2, Price: 30_000_000, Effects: cast}},
@@ -160,7 +164,7 @@ func TestKeptUnitLosesNothing(t *testing.T) {
 	}
 	for _, in := range []sim.ItemInstance{
 		{Code: 0x0e4d, Price: -1},
-		{Code: 0x5321, Kind: 1, Price: 80, Effects: append(cast, sim.ItemEffect{Kind: 7})},
+		{Code: 0x5321, Kind: 1, Price: 80, Effects: append(both, sim.ItemEffect{Kind: 41, Operand: 1 | 2<<16})},
 		{Code: 0x5321, Kind: 1, Price: 80, Effects: []sim.ItemEffect{{Kind: 41, Mode: 1, Operand: 9 | 2<<16}}},
 		{Code: 0x0e01, Kind: 3, Price: 20, Effects: []sim.ItemEffect{{Kind: 6, Operand: 50}}},
 		{Code: 0x0e01, Price: 20, Effects: cast},
@@ -196,8 +200,9 @@ func TestUnitTakesTheBagForm(t *testing.T) {
 			t.Fatalf("Unit(%+v) = %+v has no bag form", tc.in, got)
 		}
 	}
-	if got := Unit(sim.ItemInstance{Code: 0x5321, Effects: []sim.ItemEffect{{Kind: 41, Operand: 9 | 2<<16}, {Kind: 7}}}); len(got.Effects) != 1 || got.Effects[0] != (sim.ItemEffect{Kind: 41, Operand: 9 | 2<<16}) {
-		t.Fatalf("the enchanted armour's effects are %+v, want its castspell only", got.Effects)
+	want := []sim.ItemEffect{{Kind: 41, Operand: 9 | 2<<16}, {Kind: 7}}
+	if got := Unit(sim.ItemInstance{Code: 0x5321, Effects: append(slices.Clone(want), sim.ItemEffect{Kind: 41, Operand: 1 | 2<<16})}); !reflect.DeepEqual(got.Effects, want) {
+		t.Fatalf("the enchanted armour's effects are %+v, want its first castspell and the other effect", got.Effects)
 	}
 }
 

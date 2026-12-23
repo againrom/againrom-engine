@@ -1239,6 +1239,17 @@ func sectionSpan(source, key string) (start, end int, ok bool) {
 	return start, end, true
 }
 
+// longerNumberSection reports that the first key of source beginning with key,
+// which ends in a number, goes on with another digit.
+func longerNumberSection(source, key string) bool {
+	at := strings.Index(source, "#"+key)
+	if at < 0 {
+		return false
+	}
+	rest := source[at+1+len(key):]
+	return rest != "" && rest[0] >= '0' && rest[0] <= '9'
+}
+
 // withTextSection is text with key's section holding lines, CR LF ended: the
 // section the game's lookup reads for key, else a new one at the end. Error
 // when that lookup would find text that is not key's own header.

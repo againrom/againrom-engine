@@ -307,7 +307,8 @@ func worldCarrierSet() []worldCarrier {
 			transform: func(c carrierLoad) { restorePointerSlots(c.w, c.m, c.table) }},
 		{home: "World ROM2 scenario state, the second game's Scenario bank",
 			seat: map[carrierSeatPoint]func(carrierSeat) error{
-				entrySeat: func(c carrierSeat) error { return c.rules.seatWorld(c.r, c.ms) }}},
+				entrySeat: func(c carrierSeat) error { return c.rules.seatWorld(c.r, c.ms) },
+				lineSeat:  func(c carrierSeat) error { return c.rules.seatWorld(c.r, c.ms) }}},
 		{home: "World mod globals, from the campaign store on the town or the initials of the mod that plays the mission (DIV-5108)",
 			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatModGlobals},
 			town: map[carrierTownPoint]func(carrierTown) error{

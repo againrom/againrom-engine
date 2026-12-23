@@ -35,7 +35,7 @@ var originalFileSourceOwners = map[string][]string{
 		"againrom/pkg/game.projectApplicationState",
 	},
 	"againrom/pkg/game.applicationActorIDs":   {"againrom/pkg/game.firstFrameSource.application", "againrom/pkg/game.projectApplicationState"},
-	"againrom/pkg/game.applicationCurrentRaw": {"againrom/pkg/game.projectCurrentSession", "againrom/pkg/game.projectCityApplication", "againrom/pkg/game.projectApplicationState"},
+	"againrom/pkg/game.applicationCurrentRaw": {"againrom/pkg/game.projectCurrentSession", "againrom/pkg/game.currentApplicationLeaves", "againrom/pkg/game.projectApplicationState"},
 }
 
 const originalFileSourceTable = "againrom/pkg/game.originalFileSources"

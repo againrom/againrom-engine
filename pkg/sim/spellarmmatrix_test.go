@@ -62,6 +62,7 @@ var spellArmRecord = map[string]armAnswers{
 	"stoneCurse":       bothGames(armSet(20)),
 	"invisibility":     bothGames(armSet(15)),
 	"attachAward":      bothGames(armSet(20, 27, 28)),
+	"struckAlone":      bothGames(armSet(8)),
 	"ownEffect":        bothGames(map[uint16]int{15: int(EffectInvisible), 23: int(EffectBless), 27: int(EffectCurse)}),
 	"ownScaled":        bothGames(armSet(23, 27)),
 	"opposite":         bothGames(map[uint16]int{23: 27, 27: 23}),

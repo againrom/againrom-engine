@@ -55,21 +55,21 @@ func oldCastDamage(dmin, dmax, power int64) (int64, int64) {
 	return base, dmax*(power+30)/30 - base
 }
 
-func TestCastDamageNarrowsTheRecordToBytes(t *testing.T) {
+func TestCastDamageKeepsTheWholePair(t *testing.T) {
 	target := spEnt(2, 3, 0)
 	target.HP, target.MaxHP = 2000, 2000
 	w := castDamageWorld(t, spEnt(1, 0, 0), target)
-	// 200 * (100/30 + 1) is 866, base byte 98; 210 * f - 98 is 812, spread
-	// byte 44. The draws are the physical step's accuracy roll, then raw 32767
-	// for the spread, which answers its inclusive top: 98 + 44.
+	// 200 * (100/30 + 1) is 866 and 210 * f is 910: base 866, spread 44, a
+	// pair above a byte whole (DIV-3002). The draws are the physical step's
+	// accuracy roll, then raw 32767 for the spread, its inclusive top.
 	originalStream(w, crtStateFor(t, 0, 32767))
 	rule := SpellRule{ID: 1, Damaging: true, DamageMin: 200, DamageMax: 210}
 	w.applySpellDamage(0, 1, rule, 100)
-	if got := 2000 - w.entities[1].HP; got != 142 {
-		t.Fatalf("damage %d, want 142 = 98 + 44", got)
+	if got := 2000 - w.entities[1].HP; got != 910 {
+		t.Fatalf("damage %d, want 910 = 866 + 44", got)
 	}
-	if base, spread := oldCastDamage(200, 210, 100); base+spread == 142 {
-		t.Fatal("loss control: the integer formula reaches the same damage")
+	if base, spread := oldCastDamage(200, 210, 100); base&0xff+spread&0xff == 910 {
+		t.Fatal("loss control: the byte pair reaches the same damage")
 	}
 }
 

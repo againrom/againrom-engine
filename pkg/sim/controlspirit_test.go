@@ -257,6 +257,12 @@ func TestZeroHealthGhostFallsForItsRowsDyingTime(t *testing.T) {
 				}
 			}
 		}
+		// The pass that ends the dwell leaves the Ghost its cell; the next
+		// tears it down (MOVE-133).
+		Step(w, nil)
+		if g, ok := w.Entity(id); !ok || !g.Dying() || g.Dwell != 0 {
+			t.Fatalf("corpse max %d: Ghost present %t, dying %t, dwell %d at the dwell's end", tc.maximum, ok, g.Dying(), g.Dwell)
+		}
 		Step(w, nil)
 		rows := w.CurrentTerminalActors()
 		// On an even full tick the ordinary teardown ages the -1000 store once.

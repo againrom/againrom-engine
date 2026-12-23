@@ -21,7 +21,7 @@ func layerGoods(book *townBook, records []mod.OfferRecord, rules offerRules, in 
 		}
 		row := r.Row
 		if !slices.ContainsFunc(book.catalog.Towns, func(e town.Entry) bool { return row.Town == 0 || e.ID == row.Town }) {
-			return nil, r.Errorf("[[shop]] town %d is not a town of the catalog", row.Town)
+			return nil, r.Errorf("a [[shop]] row: town %d is not a town of the catalog", row.Town)
 		}
 		// The row hands out nothing and speaks to nobody; its chapter and its
 		// conditions are judged as an offer's are.
@@ -35,7 +35,7 @@ func layerGoods(book *townBook, records []mod.OfferRecord, rules offerRules, in 
 		}
 		for _, name := range row.Things {
 			if in.Item != nil && !in.Item(name) {
-				return nil, r.Errorf("[[shop]] things names %q, which is no item", name)
+				return nil, r.Errorf("a [[shop]] row: things names %q, which is no item", name)
 			}
 		}
 		row.When = slices.Clone(row.When)

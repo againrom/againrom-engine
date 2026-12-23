@@ -1805,21 +1805,21 @@ func (f *FrontEnd) AdvanceLine(n int) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	banked := bankMissions(f.campaign()) > 0 && f.Town != nil
+	if banked {
+		f.Town.second = secondCampaignAt(n, f.missionBefore(n))
+	}
 	ms, err := f.startLineMission(n, diff)
 	if err != nil {
 		return "", err
 	}
-	in := winInput{n: n, party: ms.Party, w: ms.World, ids: ms.Start.IDs}
-	if bankMissions(f.campaign()) > 0 && f.Town != nil {
-		f.Town.second = secondCampaignAt(n, f.missionBefore(n))
-		in.seam, in.won = true, ms.World.SetROM2ScenarioState(f.Town.second.bank)
-	}
+	in := winInput{n: n, party: ms.Party, w: ms.World, ids: ms.Start.IDs, seam: banked, won: banked}
 	successor, completion := f.finishWin(in)
 	if successor < 0 {
 		return "", errors.New(completion)
 	}
 	if successor <= 0 {
-		if line := f.Town.placesLine(n); line != "" {
+		if line := f.Town.bankCampaign().placesLine(n); line != "" {
 			return line, nil
 		}
 		// WINNING INTO THE TOWN IS NOT WINNING INTO NOTHING. Until this story the
@@ -1847,8 +1847,8 @@ func (f *FrontEnd) AdvanceLine(n int) (string, error) {
 
 // startLineMission starts mission n for AdvanceLine with the start party.
 // AdvanceLine bypasses MissionOpener, so the carrier set's line seat installs
-// the participant purse that door installs before the completion path is
-// asked what follows. Without it the headless report would say 500 after
+// the campaign bank and the participant purse that door installs before the
+// completion path is asked what follows. Without the purse the headless report would say 500 after
 // mission 20 while the windowed route says 600: it would discard the fresh
 // participant's 100 before applying the transition reward.
 func (f *FrontEnd) startLineMission(n int, diff mapload.Difficulty) (*Mission, error) {
@@ -1856,7 +1856,7 @@ func (f *FrontEnd) startLineMission(n int, diff mapload.Difficulty) (*Mission, e
 	if err != nil {
 		return nil, err
 	}
-	if err := seatWorldCarriers(lineSeat, carrierSeat{r: missionRequest{n: n, town: f.Town}, ms: ms}); err != nil {
+	if err := seatWorldCarriers(lineSeat, carrierSeat{r: missionRequest{n: n, town: f.Town}, rules: f.campaign(), ms: ms}); err != nil {
 		return nil, err
 	}
 	return ms, nil

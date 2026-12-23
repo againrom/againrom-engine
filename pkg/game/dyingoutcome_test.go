@@ -35,7 +35,7 @@ func TestAFallenCharacterStillInsideHisDyingWindowDoesNotEndTheMission(t *testin
 }
 
 // A body already at -10 cannot be healed, so only its dying window defers the
-// loss, and the loss comes when that window closes.
+// loss, and the loss comes on the pass after that window closes (MOVE-133).
 func TestAFinishedBodyLosesTheMissionWhenTheDyingWindowCloses(t *testing.T) {
 	const dwell = 3
 	w := dyingCompanionWorld(t, -10, dwell)
@@ -44,7 +44,7 @@ func TestAFinishedBodyLosesTheMissionWhenTheDyingWindowCloses(t *testing.T) {
 	// One tick per owed dwell. The window is still open on each of them,
 	// which is what makes the announcement below attributable to its close
 	// rather than to any tick that happened to run.
-	for i := 0; i < dwell; i++ {
+	for i := 0; i <= dwell; i++ {
 		if mw.mission.announced {
 			t.Fatalf("announced on tick %d of %d, while the dying window was still open", i, dwell)
 		}

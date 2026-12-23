@@ -146,7 +146,12 @@ var headlessArrows = map[string]func(*Input){
 // also moves the map's view; the first tick is the key's edge. Another key
 // is pressed for one tick only.
 func (a *App) HeadlessHold(name string, ticks int) error {
-	pan := headlessArrows[strings.ToLower(strings.TrimSpace(name))]
+	var pan func(*Input)
+	for arrow, hold := range headlessArrows {
+		if headlessSame(name, arrow) {
+			pan = hold
+		}
+	}
 	if pan == nil && ticks > 1 {
 		return fmt.Errorf("headless key %q: only an arrow key is held; accepted keys: up, down, left, right", name)
 	}
@@ -830,7 +835,7 @@ func (a *App) matchPickerRow(p *Picker, target string, screen Screen) (int, erro
 	if match < 0 && err == nil {
 		match, err = headlessMatch(target, "row prefixes", len(rows), func(i int) bool {
 			text := strings.TrimSpace(a.HeadlessRowText(rows[i]))
-			return len(text) > len(target) && strings.EqualFold(text[:len(target)], target) && isHeadlessSpace(text[len(target)])
+			return len(text) > len(target) && headlessSame(target, text[:len(target)]) && isHeadlessSpace(text[len(target)])
 		})
 	}
 	if err != nil {

@@ -183,7 +183,7 @@ func TestAPurseBelowTheTotalKeepsBuyClickableAndRefusesTheTransaction(t *testing
 // (owner, DIV-046, DIV-047), which is what this test needs to exercise a
 // two-unit round trip.
 func TestAPackItemOnTheTableComesBackWhenTheTableIsCleared(t *testing.T) {
-	f, s := shopRoom(t, []uint16{0x0155, 0x0155, 0x0122})
+	f, s := shopRoom(t, []uint16{0x0101, 0x0101, 0x0122})
 	gold := f.Town.Gold()
 
 	clickShift(s, ui.ShopControlPackCell, s.packCell(0))

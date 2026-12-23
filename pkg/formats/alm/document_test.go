@@ -287,7 +287,7 @@ func TestDocumentRejectsSpecRejectionList(t *testing.T) {
 	badType0[0] = make([]byte, 631)
 
 	badGrid := sections()
-	badGrid[1] = bytesN(6, 0x10) // 6 != 2*W*H = 8
+	badGrid[0] = buildMeta(64, 64, 0, 0, 0, "", nil) // 2*W*H bytes run past the file
 
 	badWalk4 := baseSections(2, 2, 0, 1, 0)
 	badWalk4[4] = concat(type4Base(0x0100, 0x0200, 1, 0, 0, 0), []byte{0, 0, 0, 0}) // 24 bytes, walk consumes 20
@@ -318,7 +318,7 @@ func TestDocumentRejectsSpecRejectionList(t *testing.T) {
 		{"no type-2 record", buildPartial(sections(), 0, 1, 3)},
 		{"no type-0 record", buildPartial(sections(), 1, 2, 3)},
 		{"631-byte type-0", buildMap(badType0)},
-		{"grid-size mismatch", buildMap(badGrid)},
+		{"plane past the file", buildMap(badGrid)},
 		{"type-4-walk mismatch", buildMap(badWalk4)},
 		{"type-5-size mismatch", buildMap(badSize5)},
 		{"type-6-size mismatch", buildMap(badSize6)},

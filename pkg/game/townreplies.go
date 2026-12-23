@@ -61,38 +61,6 @@ func (t *townScreen) newTalkRoute(book *townBook, modID string, pages []mod.Dial
 	return r
 }
 
-// takeAtReply is what the reply that takes the mission of talk req does, nil
-// for a talk with none: the companion of the talk joins, and the mission is
-// registered at once, so that a SAVE in the room holds it with the globals
-// the reply sets.
-func (t *townScreen) takeAtReply(p innProfile, req innTalkRequest) func() {
-	switch {
-	case req.route == nil || !req.route.takes:
-		return nil
-	case p.applyTalk && req.word != nil:
-		word := *req.word
-		return func() {
-			t.state().talkTo(word)
-			t.endInnTalk(word)
-		}
-	case p.queueOffers && req.offer.Mission > 0 && req.offer.Index >= 0:
-		return func() {
-			t.joinAtOpen(p, req)
-			if t.sess.Town.registerInnMission(req.offer.Mission) {
-				t.markWorldSelected(req.offer.Mission)
-			}
-		}
-	}
-	return nil
-}
-
-// joinAtOpen adds the companions of the tavern talk req to the party.
-func (t *townScreen) joinAtOpen(p innProfile, req innTalkRequest) {
-	if !req.plain && p.joinOnOpen && req.building == TownTavern && req.candidate == 0 && t.sess.joinAtTalk(t.in.townInstall(), req.offer.NPC) {
-		t.composeShopFaces()
-	}
-}
-
 // keepSeat runs change, which may take people off the inn's list, and moves
 // the chosen seat to where its person now sits; a person who left leaves no
 // seat chosen.

@@ -71,6 +71,12 @@ func TestACastBehindAClosedPassageIsCastOnceItOpens(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				if !second {
+					// A first-game LOAD makes the session timer and the Player's Diary
+					// where the file has none.
+					w.ConstructSessionHead()
+					w.SetDiaryUnits(f.Table.Units.Len(), nil)
+				}
 				f.live.world, f.live.mission.state.World = w, w
 				command, state := sim.Cast(1, 2, 6), uint32(0xd)
 				if cell {

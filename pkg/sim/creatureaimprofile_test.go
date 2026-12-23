@@ -321,7 +321,7 @@ func TestTheFirstGameCreatureDrawsForAnOffMapVictim(t *testing.T) {
 }
 
 // The first game's creature casts keep their draws, aims, orders and hashed
-// state.
+// state, with the passes of a strike in its order's byte +0x15 (AI-1512).
 func TestTheFirstGameCreatureCastsKeepTheirHashedState(t *testing.T) {
 	want := map[uint32]uint64{1: 0x548f4d046bf9f0ec, 2: 0x4904ba58430332b4, 9: 0xbf77ca51094d654b,
 		15: 0x22819d30b6db7d6b, 26: 0x1d0fb6874781da0c}

@@ -15,6 +15,9 @@ func (r castPriceRows) EntryParams(i int) []int32 { return r[i] }
 // power times the cast row's cost 1 into the points and pays the one
 // surcharge on them (SHOP-158).
 func TestShopArmourCastEntersThePointsAndAWeaponCastIsPricedApart(t *testing.T) {
+	if WithCastChance(1, 100) != 1 || CastMarked(1) {
+		t.Fatal("a chance of 100 marks the operand")
+	}
 	effects := make(castPriceRows, castSpell+1)
 	effects[castSpell] = []int32{1}
 	spells := make(castPriceRows, 2)

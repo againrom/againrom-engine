@@ -116,7 +116,7 @@ func TestStructureDamageBytePairAndSignedWordClamp(t *testing.T) {
 		{"zero spread ignores base", 100, 100, 20, 20, 0, 100, 0},
 		{"zero max", 100, 0, 20, 21, 0, 100, 0},
 		{"nonpositive result", 100, 100, 1, 2, 0, 100, 1},
-		{"byte spread wraps to zero", 100, 100, 0, 128, 30, 100, 0},
+		{"spread above a byte stays whole", 100, 100, 0, 128, 30, 0, 1},
 		{"negative signed HP clamps", 0xffff, 100, 0, 0, 0, 0, 0},
 		{"zero HP stays zero after damage", 0, 100, 10, 11, 0, 0, 1},
 	} {

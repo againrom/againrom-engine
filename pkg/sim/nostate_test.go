@@ -119,6 +119,7 @@ var nstPinned = []struct {
 		{"carried", "[][]sim.ItemStack"},
 		{"equipment", "[][12]sim.ItemInstance"},
 		{"purses", "[70]uint32"},
+		{"tallies", "[70]sim.PlayerTally"},
 		{"smoothRegen", "bool"},
 		// The burst picture's installed phase count, install-derived like ghost
 		// and carried across a decode, and the blasts of one effect walk that
@@ -449,6 +450,7 @@ var nstPinned = []struct {
 		{"Gold", "uint32"},
 		{"Items", "[]uint16"},
 		{"ItemInstances", "[]sim.ItemInstance"},
+		{"Index", "sim.PackIndex"},
 		{"runtimeID", "uint32"},
 		{"heroes", "bool"},
 		{"laid", "uint32"},

@@ -48,7 +48,7 @@ func TestTerminalDefeat1091NoSavesDisablesVisibleLoad(t *testing.T) {
 		if err := a.HeadlessActivate("load game"); err == nil {
 			t.Fatal("disabled load activated")
 		}
-		if _, hit := seam.v.noticeActionAt(320, 320); hit {
+		if _, hit := seam.v.noticeActionAt(320, 264); hit {
 			t.Fatal("disabled button still hit")
 		}
 		before := seam.ticks
@@ -147,7 +147,7 @@ func TestTerminalDefeat1091ButtonsUseLocalizedWordsAndDisabledPaint(t *testing.T
 			}
 		}
 	}
-	if different == 0 || !image.Pt(320, 320).In(l.SecondaryButton.Add(l.Box.Min)) {
+	if different == 0 || !image.Pt(320, 264).In(l.SecondaryButton.Add(l.Box.Min)) {
 		t.Fatal("disabled Load has no distinct visible paint")
 	}
 	a.HeadlessKey("enter")
@@ -165,7 +165,9 @@ func TestTerminalDefeat1091MissingFontCannotResumePlay(t *testing.T) {
 	if seam.ticks != before || a.Screen() != ScreenMap || !seam.v.NoticeOpen() {
 		t.Fatal("missing font removed the terminal gate")
 	}
-	a.HeadlessKey("escape")
+	// Escape opens the Load page, which no save file leaves shut
+	// (R2-ENGINE-1305); Return takes Exit to Main Menu.
+	a.HeadlessKey("enter")
 	if a.Screen() != ScreenMenu {
 		t.Fatal("missing-font terminal state has no exit")
 	}

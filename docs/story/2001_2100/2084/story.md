@@ -21,21 +21,20 @@ play as before.
 
 ## Rules
 
-1. When a footprint cell of a unit is closed to its movement domain, or an earlier unit of its layer holds it,
-   the unit is not placed and takes no cell. A Ghost or a Bee crosses water and stops at a tree and at a
-   building's closed cell. Walkers and ghosts share a layer; flyers have their own.
-2. When no definition answers a unit's class, it is not placed (DIV-7122). A first-game person whose row is not
-   found is kept, because his row is composed at the start.
+1. A unit is left out and takes no cell when its footprint meets a cell closed to its domain or held in its layer.
+2. When no definition answers a unit's class, it is not placed (DIV-7122).
 3. When a map of the second game is made for more than one player, a unit above row 12 is not placed.
-4. When a unit is left out, the ones that stay take consecutive ids. A unit left out for its place or its class
-   has drawn its facing; one with an unknown owner has not.
-5. When an item has class 0 or 15, or links a type-9 record that has a cell, it is left out. The gold and the
-   other items of its record stay.
-6. When no condition pair of a trigger has two nonzero ids, its once mark is lost and it runs on every pass. The
-   second game also asks that both ids name a condition.
+4. When a unit is left out, the ones that stay take consecutive ids.
+5. An item of class 0 or 15, or linked to a type-9 record with a cell, is left out; its record's gold and rest stay.
+6. When no condition pair of a trigger has two nonzero ids, its once mark is lost and it runs on every pass.
 7. When the map check meets a case of rules 1 to 3, 5 or 6, it warns, in the language of the install.
 8. When a companion of the party has a placement that is left out, he still takes its unit number.
 9. When a plain map is opened from the map list, it holds the units a mission on it would hold.
+10. A Ghost or a Bee crosses water and stops at a tree and at a building's closed cell.
+11. Walkers and ghosts share a layer; flyers have their own.
+12. A first-game person whose row is not found is kept, because his row is composed at the start.
+13. A unit left out for its place or its class has drawn its facing; one with an unknown owner has not.
+14. For rule 6 the second game also asks that both ids name a condition.
 
 ## Code
 
@@ -51,9 +50,9 @@ play as before.
 
 | test | rules |
 |---|---|
-| `TestAMissionStartLeavesOutWhatTheOriginalLeavesOut` | 1, 2, 3, 4, 5 |
+| `TestAMissionStartLeavesOutWhatTheOriginalLeavesOut` | 1, 2, 3, 4, 5, 10, 11, 12, 13 |
 | `TestMapCheckNamesWhatTheGameLeavesOut` | 1, 2, 5, 6, 7 |
-| `TestCompileRoutesApplyProfileEmptyRule` | 6 |
+| `TestCompileRoutesApplyProfileEmptyRule` | 6, 14 |
 | `TestStartMissionFromWithdrawsAPartyCompanionTheMapPlaces` | 8 |
 | `TestOnlyTheGameFrontEndBuildsAWorld` | 9 |
 

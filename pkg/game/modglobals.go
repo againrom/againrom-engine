@@ -72,7 +72,7 @@ func (t *Town) changeGlobal(b *townBook, modID string, c mod.DialogueGlobal) {
 	} else {
 		list = slices.Insert(list, i, sim.ScriptGlobal{ID: c.ID, Value: v})
 	}
-	t.globals = globalKind.with(t.globals, modID, list)
+	globalKind.keepOn(t, modID, list)
 }
 
 // admittedGlobals is the store a LOAD keeps under the active mods: an active mod

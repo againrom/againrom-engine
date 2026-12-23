@@ -1081,7 +1081,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 	// answers uses the original's bare synthesised arm.
 	mw.speakerActors = missionSpeakers(ms.Map, t, ms.Start.Roster, ms.Party, ms.Start.IDs,
 		placedEntities(ms.Map, ms.World.Entities(), ms.Start.Roster, ms.savedDocument))
-	mw.speakerUnits = newSpeakerUnits(missionSpeakerMap(t, ms.Number), ms.authoredMap(), t, mw.unitEntity)
+	mw.speakerUnits = newSpeakerUnits(missionSpeakerMap(t, ms.Number), ms.authoredMap(), t, mw.unitEntity, mw.entityLiving)
 	// THE DRIVER IS ITS OWN FACE SOURCE WHERE NOTHING ELSE IS SUPPLIED (0141).
 	// The seam was left open because no published claim named a resource for
 	// that pane. `REG-NPC-088` has since named the two fields each key is

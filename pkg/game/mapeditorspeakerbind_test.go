@@ -17,26 +17,27 @@ import (
 )
 
 // speakerBindMap is the speaker pick map with a second man fighter at
-// pickSecondCell that every record fighter answers too, carrying script
-// number id.
+// pickSecondCell that every record fits too, carrying script number id. The
+// first man is placed last, so the records answer him (R2-ENGINE-5254).
 func speakerBindMap(id uint16) []byte {
 	acts := []scriptNode{{label: "Talk", opcode: 2, id: 1, tags: []uint32{1}, values: []uint32{1}}}
 	checks := []scriptNode{{label: "One", opcode: 0x10002, id: 1, tags: []uint32{1}, values: []uint32{1}}}
 	triggers := []goalTrigger{{name: "Talk here", left: 1, right: 1, actions: []uint32{1}}}
 	return synth.ALM(synth.ALMOptions{Width: 64, Height: 64, Type7Payload: goalScript(acts, checks, triggers), Units: []synth.ALMUnit{
 		pickUnit(pickPaladinCell, 1, 25, 1, 1),
-		pickUnit(pickFighterCell, 3, 0, 0, 2),
+		pickUnit(pickSecondCell, 3, 0, 0, id),
 		pickUnit(pickLadyCell, 4, 0, 0, 3),
 		pickUnit(pickGoblinCell, pickGoblinClass, 2, 0, 4),
-		pickUnit(pickSecondCell, 3, 0, 0, id),
+		pickUnit(pickFighterCell, 3, 0, 0, 2),
 	}})
 }
 
 // pickSecondCell is where the second man fighter stands.
 var pickSecondCell = image.Pt(40, 16)
 
-// speakerBindSecond is the placement index of the second man fighter.
-const speakerBindSecond = 4
+// speakerBindSecond and speakerBindFirst are the placement indices of the
+// second man fighter and the first.
+const speakerBindSecond, speakerBindFirst = 1, 4
 
 // clickSecondFighter opens the dialogue of page 1 from the action, arms the
 // speaker pick of card 1 and clicks the unit at pickSecondCell.
@@ -80,10 +81,10 @@ func TestSpeakerPickBindsTheClickedUnit(t *testing.T) {
 			if got, miss := s.UnitSpeaker(speakerBindSecond); got != id || miss.Cause != ui.SpeakerShown {
 				t.Fatalf("the clicked unit answers %d %+v, want %d", got, miss, id)
 			}
-			if got, _ := s.UnitSpeaker(1); got == id {
+			if got, _ := s.UnitSpeaker(speakerBindFirst); got == id {
 				t.Fatal("the first fighter answers the clicked unit's record")
 			}
-			if _, first := s.boundSpeaker(1); first {
+			if _, first := s.boundSpeaker(speakerBindFirst); first {
 				t.Fatal("the pick bound the first fighter")
 			}
 			written := func() bool {

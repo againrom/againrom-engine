@@ -316,7 +316,6 @@ func keptDiaries(ms *Mission) []sim.SavedDiary {
 			out = append(out, d)
 		}
 	}
-	slices.SortFunc(out, func(a, b sim.SavedDiary) int { return sim.CompareSavedDiaryOwners(a.Owner, b.Owner) })
 	return out
 }
 

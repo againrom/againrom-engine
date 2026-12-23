@@ -25,13 +25,13 @@ A save after changing a weapon or armour in a loaded mission holds the shot and 
 5. A mission LOAD of the second game puts the program's automatic-casting setting in force over the saved one.
 6. A mission SAVE writes that setting for the local player, the default too; another player keeps his own bytes.
 7. A town SAVE writes the last mission's view and panels, but the formation and retreat the program holds.
-   A town LOAD gives those two to the program.
 8. A town reached from a mission saves the formation and the casting setting of its end, or those of OK in the town.
 9. That town saves the party's groups of the mission: members in order, orders and number.
 10. The first game takes formation, retreat and casting from the file at a mission LOAD and no groups from a mission.
 11. A network game leaves the program with the formation the player had chosen before it.
 12. After a swap in a loaded mission a SAVE of either game forms the shot and defence bytes from the worn things.
 13. A running spell stays counted in those bytes.
+14. A town LOAD gives the formation and the retreat of the file to the program.
 
 ## Code
 
@@ -50,7 +50,7 @@ A save after changing a weapon or armour in a loaded mission holds the shot and 
 
 | test | rules |
 |---|---|
-| `TestSecondLoadKeepsTheProgramsOptions` | 1, 2, 3, 4, 5, 6, 7, 8, 10, 11 |
+| `TestSecondLoadKeepsTheProgramsOptions` | 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 14 |
 | `TestSecondPlayersKeepTheirFormation` | 1, 2, 6 |
 | `TestSecondPlayersKeepTheirAutoCastMask` | 5, 6 |
 | `TestReleaseSecondTownDruidsAfterMissionFifty` | 8, 9 |

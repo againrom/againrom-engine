@@ -117,7 +117,7 @@ func TestEditorTrapAreaRefusalAndUntouchedSaveBytes(t *testing.T) {
 		}
 	}
 	r := trapAreaRequest(image.Rect(10, 10, 12, 12))
-	r.Values[2].Value = 101
+	r.Values[2].Value = 256
 	if _, err := s.AddRecord(r); err == nil || !bytes.Equal(before, s.model.Bytes()) {
 		t.Fatal("invalid power wrote a partial area", err)
 	}

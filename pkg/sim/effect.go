@@ -412,9 +412,19 @@ func humanProtection(spirit, word int32) int32 {
 	return max(0, min(intmath.Add32(spirit/2, word), rules.HumanProtectionCeiling(spirit)))
 }
 
+// clearMoved is clearFelled after an effect moved body i. A body whose fall
+// had run out before (waits) is left to the decay pass, whose teardown also
+// frees its cells and ends its effects (MOVE-133, R2-ENGINE-1790).
+func (w *World) clearMoved(i int, waits bool) {
+	if !waits {
+		w.clearFelled(i)
+	}
+}
+
 func (w *World) removeAttachedAt(i int) bool {
 	e := w.attached[i]
 	if ti := indexOfEntity(w.entities, e.Target); ti >= 0 && w.entities[ti].ActorLoad.Source.Class != 0 {
+		waits := w.entities[ti].readyForTeardown()
 		n := w.sourceMutationCopy(ti)
 		if e.Mode&EffectContinuous == 0 && (e.Kind != EffectNone || w.blankEffectRow(e.Spell)) {
 			if _, ok := n.sourceEffectOnCandidate(ti, e.Kind, -e.Magnitude); !ok {
@@ -423,7 +433,7 @@ func (w *World) removeAttachedAt(i int) bool {
 		}
 		n.attached = append(n.attached[:i], n.attached[i+1:]...)
 		*w = n
-		w.clearFelled(ti)
+		w.clearMoved(ti, waits)
 		return true
 	}
 	if ti := indexOfEntity(w.entities, e.Target); ti >= 0 {
@@ -440,7 +450,7 @@ func (w *World) removeAttachedAt(i int) bool {
 // unapplyAttachedAt takes record i's delta off entity ti, the reversal of an
 // expiry, a replacement and a renewal. A continuous record has none.
 func (w *World) unapplyAttachedAt(i, ti int) {
-	e := w.attached[i]
+	e, waits := w.attached[i], w.entities[ti].readyForTeardown()
 	if e.Mode&EffectContinuous == 0 {
 		landed, moved := w.applyEffectDelta(ti, e.Kind, -e.Magnitude)
 		// A SECOND clamp, engaged by whatever ELSE is still active on the
@@ -464,7 +474,7 @@ func (w *World) unapplyAttachedAt(i, ti int) {
 		// attachEffect below, the continuous tick, and every blow. Without it
 		// the byte form refuses the world it produces, on binary.go's own
 		// "the five refusals are the states a tick cannot produce".
-		w.clearFelled(ti)
+		w.clearMoved(ti, waits)
 	}
 }
 
@@ -709,6 +719,7 @@ func (w *World) stepAttachedEffects() {
 		beforeRemaining := e.Remaining
 		if e.Mode&EffectContinuous != 0 && beforeRemaining%8 == 0 {
 			if ti := indexOfEntity(w.entities, e.Target); ti >= 0 {
+				waits := w.entities[ti].readyForTeardown()
 				if areaRow(w.spellArm(e.Spell)).poison {
 					w.applyPoisonAttachment(i, ti)
 				} else if _, ok := w.applyEffectDelta(ti, e.Kind, e.Magnitude); !ok && w.entities[ti].ActorLoad.Source.Class != 0 {
@@ -717,7 +728,7 @@ func (w *World) stepAttachedEffects() {
 				}
 				e = &w.attached[i]
 				w.settleSpeed(ti, *e)
-				w.clearFelled(ti)
+				w.clearMoved(ti, waits)
 			}
 		}
 		if e.Remaining > 9600 {

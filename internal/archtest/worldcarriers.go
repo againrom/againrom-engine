@@ -21,6 +21,14 @@ import (
 // bind the Player purses a loaded document carries. The effect and Pointer
 // writers also serve the original LOAD, the counter seed and the map start.
 var worldCarrierOwners = map[string][]string{
+	"againrom/pkg/game.archivedPlayerTally":                                    {worldCarrierSet},
+	"againrom/pkg/game.carryTownTally":                                         {worldCarrierSet},
+	"againrom/pkg/game.projectTownTally":                                       {worldCarrierSet},
+	"againrom/pkg/game.seatTownTally":                                          {worldCarrierSet},
+	"againrom/pkg/game.importHeldSpells":                                       {worldCarrierSet},
+	"againrom/pkg/game.writeHeldSpells":                                        {worldCarrierSet},
+	"againrom/pkg/game.settleMarkedDiaries":                                    {worldCarrierSet},
+	"againrom/pkg/game.traceFlags.write":                                       {worldCarrierSet},
 	"againrom/pkg/game.leaveUnboundEffectsOut":                                 {worldCarrierSet},
 	"againrom/pkg/game.restorePointerSlots":                                    {worldCarrierSet},
 	"againrom/pkg/game.seatTownPurse":                                          {worldCarrierSet},
@@ -84,9 +92,7 @@ var worldCarrierOwners = map[string][]string{
 	"againrom/pkg/game.importSavedDeadList":                                    {worldCarrierSet},
 	"againrom/pkg/sim.World.LoadDeadList":                                      {"againrom/pkg/game.importSavedDeadList"},
 	"againrom/pkg/game.writeDeadArt":                                           {worldCarrierSet},
-	"againrom/pkg/game.restoreResumedSessionHead":                              {worldCarrierSet},
 	"againrom/pkg/game.publishSessionEntry":                                    {worldCarrierSet},
-	"againrom/pkg/game.restoreAbsentSessionHead":                               {worldCarrierSet, "againrom/pkg/game.restoreResumedSessionHead"},
 	"againrom/pkg/game.generatedDocumentBuilder.retainDeadValues":              {"againrom/pkg/game.retainLoadedDead"},
 	"againrom/pkg/game.generatedDocumentBuilder.retainDeadBook":                {"againrom/pkg/game.retainLoadedDead"},
 	"againrom/pkg/game.generatedDocumentBuilder.retainDeadEffects":             {"againrom/pkg/game.retainLoadedDead"},
@@ -96,10 +102,10 @@ var worldCarrierOwners = map[string][]string{
 	"againrom/pkg/game.mapWorld.restoreOriginalActionView":                     {"againrom/pkg/game.settleLoadedApplication"},
 	"againrom/pkg/sim.World.ImportCurrentTerminalActors":                       {"againrom/pkg/game.importCurrentTerminalActors"},
 	"againrom/pkg/sim.World.RestoreCurrentCellCosts":                           {"againrom/pkg/game.restoreCurrentPlaneResidue"},
-	"againrom/pkg/game.savedDiaryRecords":                                      {"againrom/pkg/game.importSavedDiaries", "againrom/pkg/game.projectSavedDiaries", "againrom/pkg/game.currentDiaryRecords"},
-	"againrom/pkg/sim.CompareSavedDiaryOwners":                                 {"againrom/pkg/game.importSavedDiaries", "againrom/pkg/game.finalizeCurrentCarrierAbsence"},
+	"againrom/pkg/game.savedDiaryRecords":                                      {"againrom/pkg/game.importSavedDiaries", "againrom/pkg/game.projectSavedDiaries"},
+	"againrom/pkg/sim.CompareSavedDiaryOwners":                                 {"againrom/pkg/game.importSavedDiaries", "againrom/pkg/game.finalizeCurrentCarrierAbsence", "againrom/pkg/game.seatTownDiaries", "againrom/pkg/sim.World.constructDiary"},
 	"againrom/pkg/sim.World.ImportOriginalDiaries":                             {"againrom/pkg/game.applyOriginalDiaries", "againrom/pkg/game.importSavedDiaries"},
-	"againrom/pkg/sim.World.SetSavedDiaries":                                   {"againrom/pkg/game.seatTownDiaries"},
+	"againrom/pkg/sim.World.SetSavedDiaries":                                   {"againrom/pkg/game.seatTownDiaries", "againrom/pkg/game.settleMarkedDiaries"},
 	"againrom/pkg/sim.World.ImportOriginalDeadActors":                          {"againrom/pkg/game.applyOriginalDeadWithOrigins"},
 	"againrom/pkg/sim.World.SetPurse":                                          {"againrom/pkg/game.seatTownPurse", "againrom/pkg/game.importSavedPlayerPurses", "againrom/pkg/game.savedPlayerPurseRows", "againrom/pkg/game.restoreCurrentPlayerSlots"},
 	"againrom/pkg/sim.World.RestoreCurrentSackKeyAbsence":                      {"againrom/pkg/game.restoreCurrentCarrierAbsence"},
@@ -161,6 +167,7 @@ var worldCarrierDocumentNames = []string{"savedDocument", "SavedDocument", "Docu
 var worldCarrierNilDocumentReaders = map[string]string{
 	"againrom/pkg/game.mapWorld.virtualDeadDraws": "a draw that reads the loaded Player records and writes no carrier",
 	"againrom/pkg/game.loadedTavernStockIDs":      "tests the city file's own decoded document for the tavern stock, not the mission's loaded record",
+	"againrom/pkg/game.newMissionLeavings":        "reads the ended mission's own records for the town's members and writes no carrier",
 	"againrom/pkg/game.assertHeadlessState":       "its Document is a headless assertion field that shares the name",
 }
 
@@ -197,6 +204,7 @@ var worldCarrierNilDocumentOwners = []string{
 	"againrom/pkg/game.importOriginalActorEffects",
 	"againrom/pkg/game.importOriginalCellPlanes",
 	"againrom/pkg/game.importOriginalWorldEffects",
+	"againrom/pkg/game.importRecordedWalks",
 	"againrom/pkg/game.importSavedActorActions",
 	"againrom/pkg/game.importSavedActorMotions",
 	"againrom/pkg/game.importSavedDocument",

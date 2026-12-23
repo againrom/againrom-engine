@@ -42,6 +42,18 @@ func speakerPickMap() []byte {
 	})
 }
 
+// speakerPickPaladinLast is the speaker pick map with the paladin's placement
+// last: the lookup of a record that fits several persons meets the newest of a
+// bucket first (R2-ENGINE-5254).
+func speakerPickPaladinLast() []byte {
+	return speakerPickMapOf([]synth.ALMUnit{
+		pickUnit(pickFighterCell, 3, 0, 0, 2),
+		pickUnit(pickLadyCell, 4, 0, 0, 3),
+		pickUnit(pickGoblinCell, pickGoblinClass, 2, 0, 4),
+		pickUnit(pickPaladinCell, 1, 25, 1, 1),
+	})
+}
+
 // pickUnit is a placement at the middle of cell c.
 func pickUnit(c image.Point, class int16, sub uint16, flags uint32, id uint16) synth.ALMUnit {
 	return synth.ALMUnit{X: uint32(c.X)<<8 + 128, Y: uint32(c.Y)<<8 + 128, ClassID: class, ClassSubID: sub, Flags: flags, UnitID: id}
@@ -53,10 +65,14 @@ func speakerPickMapOf(units []synth.ALMUnit) []byte {
 	return synth.ALM(synth.ALMOptions{Width: 64, Height: 64, Type7Payload: script, Units: units})
 }
 
+// pickPaladinFace is the face of the paladin and of his record.
+const pickPaladinFace = 3
+
 // speakerPickFaces are the speaker records: 3 states no token and answers
 // the first live person; 12 and 13 are the man fighter of face 1 who is no
 // hero; 25 is the paladin; 30 is a woman of face 7 nobody on the map is;
-// 40 to 42 are the goblin's class portrait at tiers 1, 2 and 2.
+// The paladin's face 3 is no starting hero's, who answers before a placement
+// of a record both fit. 40 to 42 are the goblin's class portrait at tiers 1, 2 and 2.
 func speakerPickFaces() map[int32]data.NPCFace {
 	fighter := npcTokenSet(data.NPCTokenHuman, data.NPCTokenFace, data.NPCTokenNotFemale, data.NPCTokenNotMage)
 	goblin := npcTokenSet(data.NPCTokenNotHuman, data.NPCTokenPicture, data.NPCTokenFace)
@@ -64,7 +80,7 @@ func speakerPickFaces() map[int32]data.NPCFace {
 		3:  {Kind: data.NPCFigure, Dir: data.FigureDirManMage, Face: 1},
 		12: {Kind: data.NPCFigure, Dir: data.FigureDirManFighter, Face: 1, Tokens: fighter},
 		13: {Kind: data.NPCFigure, Dir: data.FigureDirManFighter, Face: 1, Tokens: fighter},
-		25: {Kind: data.NPCFigure, Dir: data.FigureDirManFighter, Face: dressPaladinFace,
+		25: {Kind: data.NPCFigure, Dir: data.FigureDirManFighter, Face: pickPaladinFace,
 			Tokens: npcTokenSet(data.NPCTokenHero, data.NPCTokenFace, data.NPCTokenNotFemale, data.NPCTokenNotMage)},
 		30: {Kind: data.NPCFigure, Dir: data.FigureDirWomanFighter, Face: 7,
 			Tokens: npcTokenSet(data.NPCTokenHuman, data.NPCTokenFemale, data.NPCTokenFace)},
@@ -80,7 +96,11 @@ func speakerPickTable() *mapload.Table {
 	t := dressTable()
 	lady := figureRow(4, 2, 1)
 	lady[24] = 44
-	t.Humans = append(slices.Clone(t.Humans.(dbCollection)), dbEntry{name: "M12_Lady", params: lady})
+	humans := slices.Clone(t.Humans.(dbCollection))
+	paladin := slices.IndexFunc(humans, func(e dbEntry) bool { return e.name == "PC_Paladin" })
+	humans[paladin].params = slices.Clone(humans[paladin].params)
+	humans[paladin].params[17] = pickPaladinFace
+	t.Humans = append(humans, dbEntry{name: "M12_Lady", params: lady})
 	goblin := func(tier int32) dbEntry {
 		p := make([]int32, 41)
 		for i := range p {
@@ -136,10 +156,11 @@ func speakerPickEditorOn(t *testing.T, m []byte) (*ui.MapEditor, *mapInspectionE
 	t.Helper()
 	archives := newTestPlayFixture(t).x.archives
 	for path, pic := range map[string][]byte{
-		data.ItemFigureBasePath(data.FigureDirManFighter, 1):   pickFigureSheet(pickFighterInk),
-		data.ItemFigureBasePath(data.FigureDirManMage, 1):      pickFigureSheet(pickMageInk),
-		data.ItemFigureBasePath(data.FigureDirWomanFighter, 7): pickFigureSheet(pickLadyInk),
-		data.ItemFigureBasePath(data.FigureDirWomanFighter, 2): pickFigureSheet(pickLadyFaceInk),
+		data.ItemFigureBasePath(data.FigureDirManFighter, 1):               pickFigureSheet(pickFighterInk),
+		data.ItemFigureBasePath(data.FigureDirManFighter, pickPaladinFace): pickFigureSheet(pickFighterInk),
+		data.ItemFigureBasePath(data.FigureDirManMage, 1):                  pickFigureSheet(pickMageInk),
+		data.ItemFigureBasePath(data.FigureDirWomanFighter, 7):             pickFigureSheet(pickLadyInk),
+		data.ItemFigureBasePath(data.FigureDirWomanFighter, 2):             pickFigureSheet(pickLadyFaceInk),
 	} {
 		archives.Containers.Overlay(graphicsPrefix+path, func() ([]byte, error) { return pic, nil })
 	}
@@ -216,17 +237,17 @@ func missionDriver(t *testing.T, s *mapInspectionEdits, ms *Mission, table *mapl
 // portrait is the picture his info window shows at his tier; a person no
 // record resolves to takes none.
 func TestUnitSpeakerIsTheRecordThatShowsTheUnit(t *testing.T) {
-	_, s := speakerPickEditor(t)
+	_, s := speakerPickEditorOn(t, speakerPickPaladinLast())
 	for _, tc := range []struct {
 		name string
 		unit int
 		want int64
 		miss ui.SpeakerCause
 	}{
-		{name: "the paladin's own record", unit: 0, want: 25},
-		{name: "the fighter's lowest record", unit: 1, want: 12},
-		{name: "no record shows the woman", unit: 2, miss: ui.SpeakerNotFirst},
-		{name: "the goblin's tier 2 portrait", unit: 3, want: 41},
+		{name: "the paladin's own record", unit: 3, want: 25},
+		{name: "the fighter's lowest record", unit: 0, want: 12},
+		{name: "no record shows the woman", unit: 1, miss: ui.SpeakerNotFirst},
+		{name: "the goblin's tier 2 portrait", unit: 2, want: 41},
 		{name: "no placement", unit: 4, miss: ui.SpeakerNoMission},
 	} {
 		got, why := s.UnitSpeaker(tc.unit)
@@ -243,11 +264,11 @@ func TestUnitSpeakerIsTheRecordThatShowsTheUnit(t *testing.T) {
 			t.Errorf("%s: unit %d takes speaker %d (cause %d), want %d", tc.name, tc.unit, got, why.Cause, tc.want)
 		}
 	}
-	if rec, ok := s.speakers.cast.resolveNPC(3, speakerPickFaces()[3]); !ok || rec.id != 0 {
+	if rec, ok := s.speakers.cast.resolveNPC(3, speakerPickFaces()[3]); !ok || rec.id != 3 {
 		t.Fatal("the fixture's record 3 does not resolve to the paladin, so the own record is not preferred over a lower one")
 	}
 	mw := missionStart(t, s)
-	info := mw.unitPicture(3, pickGoblinClass)
+	info := mw.unitPicture(2, pickGoblinClass)
 	if info == nil || info.RGBAAt(80, 120) != pickGoblin2Ink {
 		t.Fatal("the goblin's info window does not show his tier 2 picture")
 	}
@@ -263,7 +284,7 @@ func TestUnitSpeakerIsTheRecordThatShowsTheUnit(t *testing.T) {
 // that person's figure, not its own. A change to the map's units changes the
 // faces.
 func TestSpeakerListPortraitsAreTheMissionStartFaces(t *testing.T) {
-	_, s := speakerPickEditor(t)
+	_, s := speakerPickEditorOn(t, speakerPickPaladinLast())
 	check := func(when string, ids ...int) map[int64]*image.RGBA {
 		t.Helper()
 		fields := s.MessageFields(1)
@@ -284,12 +305,12 @@ func TestSpeakerListPortraitsAreTheMissionStartFaces(t *testing.T) {
 	if bytes.Equal(own.Pix, before[3].Pix) {
 		t.Fatal("the fixture's record 3 looks the same live and bare, so the test cannot tell the two apart")
 	}
-	if pick, why := s.UnitSpeaker(1); why.Cause != ui.SpeakerShown || !bytes.Equal(before[pick].Pix, missionStartFace(t, s, 12).Pix) {
+	if pick, why := s.UnitSpeaker(0); why.Cause != ui.SpeakerShown || !bytes.Equal(before[pick].Pix, missionStartFace(t, s, 12).Pix) {
 		t.Fatal("the fighter's picked speaker does not carry the fighter's face")
 	}
-	// The paladin and the fighter wear the same face-1 figure, so both go.
-	for range 2 {
-		if _, err := s.Delete("Unit", 0); err != nil {
+	// The paladin and the fighter are drawn in one colour, so both go.
+	for _, unit := range []int{3, 0} {
+		if _, err := s.Delete("Unit", unit); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -344,10 +365,10 @@ func TestPickedSpeakerWritesTheListsMarkup(t *testing.T) {
 	}
 }
 
-// A person placed dead is no speaker: record 3, which names no token and so
-// answers the first live person, shows its own picture in the list and the
-// dead man is picked for no record. A dead man and a live man of the same
-// look: the records resolve to the live one and a click on it sets the first.
+// A person placed dead is picked for no record, though his fallen body still
+// answers record 3, which names no token (DLG-PARTY-087). A dead man and a
+// live man of the same look: the records resolve to the live one, the newer,
+// and a click on it sets the first a starting hero does not answer.
 func TestSpeakerCastIsTheGamesLiveCast(t *testing.T) {
 	dead := func(c image.Point, id uint16) synth.ALMUnit {
 		u := pickUnit(c, 3, 0, 0, id)
@@ -356,9 +377,9 @@ func TestSpeakerCastIsTheGamesLiveCast(t *testing.T) {
 	}
 	t.Run("a corpse alone", func(t *testing.T) {
 		_, s := speakerPickEditorOn(t, speakerPickMapOf([]synth.ALMUnit{dead(pickFighterCell, 1)}))
-		own := gameSpeakerPortrait(t, s.inspector, speakerFaces(s.inspector.table), 3)
-		if got := s.MessageFields(1)[1].Icons[3]; got == nil || !bytes.Equal(got.Pix, own.Pix) {
-			t.Error("record 3's list face is not its own picture")
+		fallen := missionStartFace(t, s, 3)
+		if got := s.MessageFields(1)[1].Icons[3]; got == nil || !bytes.Equal(got.Pix, fallen.Pix) || !holdsInk(got, pickFighterInk) {
+			t.Error("record 3's list face is not the fallen man's")
 		}
 		if got, why := s.UnitSpeaker(0); why.Cause != ui.SpeakerDown {
 			t.Errorf("the corpse is picked for record %d with cause %d, want down", got, why.Cause)
@@ -366,8 +387,8 @@ func TestSpeakerCastIsTheGamesLiveCast(t *testing.T) {
 	})
 	t.Run("a corpse and a live man", func(t *testing.T) {
 		_, s := speakerPickEditorOn(t, speakerPickMapOf([]synth.ALMUnit{dead(pickFighterCell, 1), pickUnit(pickLadyCell, 3, 0, 0, 2)}))
-		if got, why := s.UnitSpeaker(1); why.Cause != ui.SpeakerShown || got != 3 {
-			t.Errorf("the live man is picked for record %d (cause %d), want 3", got, why.Cause)
+		if got, why := s.UnitSpeaker(1); why.Cause != ui.SpeakerShown || got != 12 {
+			t.Errorf("the live man is picked for record %d (cause %d), want 12", got, why.Cause)
 		}
 		if got, why := s.UnitSpeaker(0); why.Cause != ui.SpeakerDown {
 			t.Errorf("the corpse is picked for record %d with cause %d, want down", got, why.Cause)
@@ -383,8 +404,8 @@ func TestSpeakerCastIsTheGamesLiveCast(t *testing.T) {
 		if got, why := s.UnitSpeaker(0); why.Cause != ui.SpeakerBorder {
 			t.Errorf("the withdrawn placement is picked for record %d with cause %d, want border", got, why.Cause)
 		}
-		if got, why := s.UnitSpeaker(1); why.Cause != ui.SpeakerShown || got != 3 {
-			t.Errorf("the placement after it is picked for record %d (cause %d), want 3", got, why.Cause)
+		if got, why := s.UnitSpeaker(1); why.Cause != ui.SpeakerShown || got != 12 {
+			t.Errorf("the placement after it is picked for record %d (cause %d), want 12", got, why.Cause)
 		}
 	})
 }

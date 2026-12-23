@@ -329,7 +329,7 @@ func (f *flow) chooseCharacterMap(character string) {
 	}
 	back := f.loadBack
 	label := character
-	if i := slices.IndexFunc(f.saves, func(s SaveEntry) bool { return s.Name == character }); i >= 0 && f.saves[i].Label != "" {
+	if i := slices.IndexFunc(f.saves, func(s SaveEntry) bool { return sameCharacter(s.Name, character) }); i >= 0 && f.saves[i].Label != "" {
 		label = f.saves[i].Label
 	}
 	f.loadUI.choice.init(character, label, "", nil)

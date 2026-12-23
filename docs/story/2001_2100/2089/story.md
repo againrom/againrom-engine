@@ -17,14 +17,14 @@ In the English second game the inn's enchantment reward now goes by the room the
 
 ## Rules
 
-1. When a file is loaded, each piece holds its own capacity, and every SAVE writes it, in both games; what a removed
-   body still holds, and a mission an older engine saved, get a new item's.
+1. When a file is loaded, each piece holds its own capacity, and every SAVE writes it, in both games.
 2. When a piece has no capacity of its own, SAVE writes a new item's.
 3. When a shop's enchantment runs to its end, the piece's capacity loses the effects; when it ends early, it does not.
-   The piece keeps that capacity on the shelf, in the pack and after a sale.
 4. When a session reads a stored character, each piece with effects holds what they leave.
-5. When the English Inn offers the enchantment, it counts with the piece's own capacity; the Russian Inn counts a new
-   item's less the effects and lowers the copy's.
+5. When the English Inn offers the enchantment, it counts with the piece's own capacity.
+6. What a removed body still holds, and a mission an older engine saved, get a new item's capacity.
+7. A piece keeps the capacity an enchantment left it on the shelf, in the pack and after a sale.
+8. The Russian Inn counts a new item's capacity less the effects and lowers the copy's.
 
 ## Code
 
@@ -35,8 +35,7 @@ In the English second game the inn's enchantment reward now goes by the room the
 | new item's word | `NewItemCapacity` in `pkg/mapload/itemcapacity.go` | the one rule, the Inn's too; a loaded equal word is dropped |
 | item record writer | `savedCurrentItemRecord`, `nativeCityItemObjects` | write `SavedItemObject.CapacityWord` |
 | shop enchant | `Enchant.Apply` in `pkg/shopstock` | answers the capacity left |
-| second shop's bag unit | `unit` and `FromInstance` in `pkg/secondshop/bag.go` | carry the item's words both ways |
-| second shop's capacity | `levelProduct` in `pkg/secondshop/shop.go` | takes a mod pair's own number first |
+| second shop's bag unit and capacity | `unit`, `FromInstance` in `pkg/secondshop/bag.go`; `levelProduct` in `pkg/secondshop/shop.go` | carry the item's words both ways; a mod pair's own number first |
 | Inn enchant | `innEnchantCopy` in `pkg/sim/innenchant.go` | reads or counts the capacity |
 | World byte form | `appendROM2MissionSave` in `pkg/sim` | one more list, only where a piece holds the word |
 
@@ -44,8 +43,8 @@ In the English second game the inn's enchantment reward now goes by the room the
 
 | test | rules |
 |---|---|
-| `TestPiecesKeepTheirOwnCapacity` | 1, 2, 3 |
-| `TestInnEnchantCountsWithThePiecesOwnCapacity` | 1, 5 |
+| `TestPiecesKeepTheirOwnCapacity` | 1, 2, 3, 6, 7 |
+| `TestInnEnchantCountsWithThePiecesOwnCapacity` | 1, 5, 8 |
 | `TestEquipmentInstanceStoresAggregateOrdinaryAndCastEffectPrices` | 4 |
 
 Release tests at the release: none of its own.

@@ -58,7 +58,7 @@ func TestSecondFieldsNameTheirReaders(t *testing.T) {
 			}
 			return false
 		}
-		if !noReader(en, "no game reader found", "do not read it", "does not read it") || !noReader(ru, "чтение игрой", "не читают") {
+		if !noReader(en, "no game reader found", "do not read it", "does not read it", "does not read them") || !noReader(ru, "чтение игрой", "не читают") {
 			t.Errorf("%s: %q / %q lacks the no-reader mark", what, en.Text(key), ru.Text(key))
 		}
 	}

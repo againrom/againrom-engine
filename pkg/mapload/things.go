@@ -84,10 +84,6 @@ func (s *Things) of(code data.ItemCode, effects []sim.ItemEffect) (Thing, bool) 
 	return Thing{}, false
 }
 
-// thingTiers are the values of a code's three-bit shape field no item has.
-// They and the materials make the mod.ThingNumbers places of one base row.
-const thingTiers = 8 - data.ShopShapes
-
 // Add adds x, refusing a second thing of one code and effects: an item could
 // not tell them apart. Its face is place number, 1 to mod.ThingNumbers, among
 // the tiers no item has; 0 takes the place its key alone gives, so that no
@@ -102,8 +98,7 @@ func (s *Things) Add(x Thing, number int, free func(data.ItemCode) bool) (Thing,
 		_, _ = h.Write([]byte(x.Key))
 		number = int(h.Sum32()%mod.ThingNumbers) + 1
 	}
-	at := number - 1
-	x.Face = data.ComposeItemCode(at/thingTiers, x.Code.B(), data.ShopShapes+at%thingTiers, x.Code.D())
+	x.Face = x.Code.Unused(number - 1)
 	if i, taken := s.face[x.Face]; taken {
 		return x, fmt.Errorf("%q and %q (mod %q) are things of one base with one number, %d; write number = 1 to %d in the row of one of them, a number no other thing of this base has",
 			x.Key, s.list[i].Key, s.list[i].Mod, number, mod.ThingNumbers)
@@ -221,6 +216,9 @@ func thingPrice(code data.ItemCode, effects []sim.ItemEffect, t *Table) (int32, 
 // declareScriptThings tells w which items the things' faces are, so that a
 // map's script gives, takes and asks for a thing.
 func declareScriptThings(w *sim.World, t *Table) {
+	if t == nil {
+		return
+	}
 	things := t.Mods.Things.List()
 	if len(things) == 0 {
 		return

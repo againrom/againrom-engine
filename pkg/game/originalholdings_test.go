@@ -86,7 +86,7 @@ func holdingsMission(t *testing.T) *Mission {
 
 func TestOriginalHoldings1108BatchRefusalsAreAtomic(t *testing.T) {
 	good := sav.ActorHoldings{MapUnitID: 91, Cell: 0x0605, HP: 7}
-	for _, kind := range []string{"source collision", "dead source collision", "target collision", "zero code", "zero count", "equipped stack", "wrong slot", "slot collision", "armor held overlap", "held class", "aggregate expansion"} {
+	for _, kind := range []string{"source collision", "dead source collision", "target collision", "zero code", "zero count", "equipped stack", "worn stack", "slot collision", "armor held overlap", "held class", "aggregate expansion"} {
 		t.Run(kind, func(t *testing.T) {
 			ms := holdingsMission(t)
 			bad := sav.ActorHoldings{MapUnitID: 92, Cell: 0x0606, HP: 9, Items: []sav.Piece{{Class: "Item", Code: 0x0e06, Stack: 2, Kind: 3, Price: 50}}}
@@ -110,8 +110,9 @@ func TestOriginalHoldings1108BatchRefusalsAreAtomic(t *testing.T) {
 				bad.Items[0].Stack = 0
 			case "equipped stack":
 				bad.HeldWeapon = &sav.Piece{Class: "Weapon", Code: 0x0101, Stack: 2}
-			case "wrong slot":
-				bad.Worn[11] = &sav.Piece{Class: "Armor", Code: 0x0701, Stack: 1}
+			case "worn stack":
+				// Another slot than the code names is no refusal (SAV-CARRY-050).
+				bad.Worn[11] = &sav.Piece{Class: "Armor", Code: 0x0701, Stack: 2}
 			case "slot collision":
 				bad.HeldWeapon = &sav.Piece{Class: "Weapon", Code: 0x0101, Stack: 1}
 				bad.Worn[0] = &sav.Piece{Class: "Armor", Code: 0x0101, Stack: 1}

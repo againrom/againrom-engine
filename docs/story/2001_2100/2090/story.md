@@ -3,9 +3,8 @@
 ## Result
 
 In the second game every unit and building of a map now has the number the original gives it, from the first moment.
-A unit that appears later takes the lowest free small number, as in the original.
-A monster that comes back on a network map has its old number again.
-Wounded units therefore recover health in the same turns as in the original.
+A unit that appears later takes the lowest free small number, as in the original, and a monster that comes back on
+a network map has its old number again. Wounded units therefore recover health in the same turns as in the original.
 With several units selected, the collect key picks the one the original picks.
 Saved games hold the same numbers as the running game, and older saves still load.
 
@@ -22,12 +21,12 @@ Saved games hold the same numbers as the running game, and older saves still loa
 ## Rules
 
 1. When a second-game mission starts, a unit or structure with a map id carries 0x6000 plus that id, whoever owns it.
-   A second object with the same map id carries the same number, at the start and after LOAD.
 2. The hero and his companions take the lowest ids, from 1. A unit made later takes the lowest free id below 0x6000.
-   A member an Outpost brings back takes 0x6000 plus its map id again.
 3. SAVE writes the id the running game holds, in the records, the selection and a shot's target; LOAD keeps it.
 4. A mission file of an older version, with low ids on map objects, loads with the map's ids. Its selection holds.
 5. The first game gives the same ids as before.
+6. A second object with the same map id carries the same number, at the start and after LOAD.
+7. A member an Outpost brings back takes 0x6000 plus its map id again.
 
 ## Code
 
@@ -45,7 +44,7 @@ Saved games hold the same numbers as the running game, and older saves still loa
 
 | test | rules |
 |---|---|
-| `TestSecondMissionKeysMapActorsByMapIDFromEntryThroughSaveAndLoad` | 1, 2, 3, 4, 5 |
+| `TestSecondMissionKeysMapActorsByMapIDFromEntryThroughSaveAndLoad` | 1, 2, 3, 4, 5, 6, 7 |
 | `TestReleaseSecondMissionKeysMapObjectsByMapID` | 1, 2, 3 |
 | `TestSecondMissionLoadOfSmallStructureIDsWritesTheMapIDPlus0x6000` | 4 |
 

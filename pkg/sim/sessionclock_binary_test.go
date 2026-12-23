@@ -23,6 +23,16 @@ func constructedSessionClockPin(old []byte) []byte {
 	return out
 }
 
+// sessionClockAt is where the five clock bytes stand in a form: before the
+// fifteen sections that each end in their span.
+func sessionClockAt(form []byte) int {
+	at := len(form) - entityIDFloorLen - spellDeliverySpanLen
+	for range 15 {
+		at -= 4 + int(binary.LittleEndian.Uint32(form[at-4:]))
+	}
+	return at - 5
+}
+
 func strippedSessionClockPin(form []byte) []byte {
 	out := strippedNativeStridePin(form)
 	if out[0] >= 80 {
@@ -53,10 +63,9 @@ func TestSessionClockNativeHashBothWordsAndFreshNextPhase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// entityIDFloor (form94) closes the form outside this section entirely.
-	end := len(b) - entityIDFloorLen - spellDeliverySpanLen
-	if b[0] != formatVersion || !bytes.Equal(b[end-65:end-60], []byte{1, 0x48, 2, 0, 0}) || binary.LittleEndian.Uint64(b[1:9]) != 12 {
-		t.Fatal("literal form77 suffix/header", b[end-65:end-60])
+	at := sessionClockAt(b)
+	if b[0] != formatVersion || !bytes.Equal(b[at:at+5], []byte{1, 0x48, 2, 0, 0}) || binary.LittleEndian.Uint64(b[1:9]) != 12 {
+		t.Fatal("literal form77 suffix/header", b[at:at+5])
 	}
 	var cold World
 	if err := cold.UnmarshalBinary(b); err != nil {
@@ -89,14 +98,14 @@ func TestSessionClockNativeMalformedAndLateRefusalsAreAtomic(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, edit := range []func([]byte) []byte{
-		func(b []byte) []byte { b[len(b)-entityIDFloorLen-spellDeliverySpanLen-65] = 2; return b },
+		func(b []byte) []byte { b[sessionClockAt(b)] = 2; return b },
 		func(b []byte) []byte { binary.LittleEndian.PutUint64(b[1:9], 0x100000000); return b },
 		func(b []byte) []byte { return b[:len(b)-1] },
 		func(b []byte) []byte {
 			// A different valid pair followed by a later bad grid count: the
 			// suffix decoder cannot commit its clock before the world passes.
 			binary.LittleEndian.PutUint64(b[1:9], 12)
-			binary.LittleEndian.PutUint32(b[len(b)-entityIDFloorLen-spellDeliverySpanLen-48:], 99)
+			binary.LittleEndian.PutUint32(b[sessionClockAt(b)+17:], 99)
 			binary.LittleEndian.PutUint32(b[30:34], 0xffffffff)
 			return b
 		},

@@ -28,12 +28,12 @@ type castView struct {
 	move uint32
 	trap string
 	book string
-	// whole is the row's wholePower.
-	whole bool
+	// heldAt is the row's powerHeldAt.
+	heldAt uint16
 }
 
 func castViewOf(m *mapedit.Editor) castView {
-	return castView{move: cellMoveOf(m), trap: rowFor(m).trapWord, book: rowFor(m).bookWord, whole: rowFor(m).wholePower}
+	return castView{move: cellMoveOf(m), trap: rowFor(m).trapWord, book: rowFor(m).bookWord, heldAt: rowFor(m).powerHeldAt}
 }
 
 // castWords are the words of a type-9 record's label. The field names come
@@ -122,7 +122,7 @@ func (x *MapInspector) inspectionEnchantment(i int, e alm.Enchantment, m *alm.Ma
 	}
 	r.Label = fmt.Sprintf(word(castWords.Unknown), e.A)
 	power, held := uint16(e.SpellRaw>>16), false
-	if !cast.whole {
+	if cast.heldAt != 0 {
 		power, held = alm.HeldPowerOf(power)
 	}
 	switch {

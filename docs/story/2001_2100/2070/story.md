@@ -18,18 +18,16 @@ second game's deathmatch. The shipped maps play as in the original, and the item
 ## Rules
 
 1. Every editor route takes power 0..255 for the five kinds of record and refuses a larger one, naming the range.
-2. A record that holds another value opens and saves unchanged until its power is set. One held at 100 shows 100 and
-   the number the map states.
-3. In the first game the editor marks the record of a trap or casting structure when a number above 100 is
-   typed, the stated number too, and it casts whole.
+2. A record with another value opens and saves unchanged until set; one held at 100 shows 100 and the map's number.
+3. A number above 100 typed for a first-game trap or casting structure, the map's too, is marked and casts whole.
 4. A first-game trap or casting structure above 100 without the mark casts at 100, after a LOAD too.
 5. The second game has no such cap and writes no mark.
-6. No value of a spell falls when its power rises by one, from 0 to 255, in either game. One exception: a
-   blessed caster's pair in the second game's deathmatch is four times as large in 8 bits (`R2-ENGINE-4264`).
+6. No value of a spell falls when its power rises by one, from 0 to 255, in either game.
 7. A trap, a blow and a scroll of one power deal what the spell's table says at that power.
 8. A damage pair above a byte stays whole; a duration stops at 65535.
 9. A mission saved while a cast with such a pair is in flight is SAVX.
 10. The item card states the damage at the item's power, and the item's price is never negative.
+11. Except from rule 6: a blessed caster's pair in second-game deathmatch is four times as large in 8 bits.
 
 ## Code
 
@@ -47,7 +45,7 @@ second game's deathmatch. The shipped maps play as in the original, and the item
 
 | test | rules |
 |---|---|
-| `TestEverySpellGrowsToPower255ByTrapBlowAndScroll` | 4, 5, 6, 7, 8 |
+| `TestEverySpellGrowsToPower255ByTrapBlowAndScroll` | 4, 5, 6, 7, 8, 11 |
 | `TestReleaseSpellPower255OfAModPlaysSavesAndLoads` | 1, 3, 4, 7, 10 |
 | `TestEditorCastingStructureFieldsStopAt255` | 1, 3 |
 | `TestEditorCellSpellsBindByIdAlone` | 2, 3 |

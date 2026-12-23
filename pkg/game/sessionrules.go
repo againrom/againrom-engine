@@ -250,9 +250,9 @@ func (mw *mapWorld) sessionWord(id string, values ...any) string {
 	return fmt.Sprintf(EncodeInstallText(mw.view.Words().Engine.Text(id), mw.view.TextSelector()), values...)
 }
 
-// runeLines are the lines of a rune's changes, by kind. The original sends a
+// runeWords are the lines of a rune's changes, by kind. The original sends a
 // notice for each; its text is not read (DIV-7061).
-var runeLines = [...]string{sim.RuneAtStart: "session.rune.start", sim.RuneTaken: "session.rune.taken", sim.RuneScored: "session.rune.scored"}
+var runeWords = [...]string{sim.RuneAtStart: "session.rune.start", sim.RuneTaken: "session.rune.taken", sim.RuneScored: "session.rune.scored"}
 
 // observeRunes posts a line for each change of a rune.
 func (mw *mapWorld) observeRunes(events []sim.RuneEvent) {
@@ -264,7 +264,7 @@ func (mw *mapWorld) observeRunes(events []sim.RuneEvent) {
 		if e.Kind != sim.RuneAtStart {
 			values = append(values, mw.cheatDisplayPlayerName(e.Player))
 		}
-		mw.postSessionNotice(mw.sessionWord(runeLines[e.Kind], values...))
+		mw.postSessionNotice(mw.sessionWord(runeWords[e.Kind], values...))
 	}
 }
 

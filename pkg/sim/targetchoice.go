@@ -42,9 +42,8 @@ type orderProfile struct {
 	primaryCells     bool
 	// supportOrder admits L's order: programme 0x13 over member order 0x17.
 	supportOrder bool
-	// collectsAtPass: a collector looks for the next sack on the group pass
-	// after a take (R2-ENGINE-3745), else at once (DIV-6571).
-	collectsAtPass bool
+	// collect: when a collector looks for the next sack after a take.
+	collect collectRule
 	// keepsWaitingScroll leaves a scroll whose cast has not begun to its unit
 	// through an order whose target is gone (R2-ENGINE-5044).
 	keepsWaitingScroll bool

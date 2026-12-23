@@ -79,7 +79,7 @@ func TestMissionKeyTableListsEveryKeyOnce(t *testing.T) {
 	)
 	second := append(append(slices.Clone(both), slotRows("pickup-p")...),
 		"p no-ctrl = pickup", "g no-ctrl = guard", "d no-ctrl = defend", "c no-ctrl = cast", "s no-ctrl = march",
-		"t no-ctrl = stand-ground", "r no-ctrl = retreat", "m no-ctrl = move", "l no-ctrl = support",
+		"t no-ctrl = stand-ground", "r no-ctrl = retreat", "m no-ctrl = move", "l no-ctrl = support", "c ctrl = message-colours",
 	)
 	for _, tc := range []struct {
 		profile string
@@ -158,8 +158,9 @@ func missionRow(t *testing.T, p missionKeyAction, action missionKeyAction, key e
 
 // baseMissionInput is what the base (e49d4aeb4) read for the mission fields:
 // readAppInput's own key lines, barePauseKey, groupDigit and the table of
-// that time, transcribed, with one rule changed since: the second game's F10
-// quick key acts with Alt held too (R2-ENGINE-5840). pressed is the press edge
+// that time, transcribed, with two rules changed since: the second game's F10
+// quick key acts with Alt held too (R2-ENGINE-5840), and its Ctrl+C switches the
+// message colours. pressed is the press edge
 // and held the level.
 func baseMissionInput(second bool, pressed, held func(ebiten.Key) bool, ctrl, shift, alt bool) appInput {
 	in := appInput{Viewer: Input{Ctrl: ctrl, Shift: shift, Alt: alt}}
@@ -216,6 +217,7 @@ func baseMissionInput(second bool, pressed, held func(ebiten.Key) bool, ctrl, sh
 	in.March, in.StandGround = orders(ebiten.KeyS), orders(ebiten.KeyT)
 	in.PlayerRetreat, in.Move = orders(ebiten.KeyR), orders(ebiten.KeyM)
 	in.Support = second && pressed(ebiten.KeyL) && !ctrl
+	in.MessageColours = second && pressed(ebiten.KeyC) && ctrl
 	for i := 0; i < 9; i++ {
 		if pressed(ebiten.Key(int(ebiten.KeyF4)+i)) && (!alt || second && i == 6) {
 			switch {
@@ -240,7 +242,7 @@ func baseMissionInput(second bool, pressed, held func(ebiten.Key) bool, ctrl, sh
 // Every key, alone or beside a contested key, under every combination of
 // Ctrl, Shift and Alt and as an edge, a level or both, sets in each game what
 // the base set: the same actions, the same refusals, the same precedence;
-// baseMissionInput names the one rule changed since.
+// baseMissionInput names the two rules changed since.
 func TestMissionKeyRowsReadAsTheBaseRead(t *testing.T) {
 	never := func(ebiten.Key) bool { return false }
 	contested := []ebiten.Key{ebiten.KeyA, ebiten.KeyF, ebiten.KeyL, ebiten.KeyW, ebiten.KeySpace, ebiten.KeyEqual,

@@ -84,6 +84,9 @@ func TestNewAcceptsExactlyWhatOpenDocumentAccepts(t *testing.T) {
 		// thin marks a stream alm accepts whose roster is not the ten records
 		// this model was originally written against.
 		thin bool
+		// uneven marks a stream alm accepts and New refuses: its grid
+		// records are not of the size W and H give (DIV-7184).
+		uneven bool
 	}{
 		{name: "the fixture itself", data: clone(good)},
 		{name: "nil", data: nil},
@@ -97,7 +100,7 @@ func TestNewAcceptsExactlyWhatOpenDocumentAccepts(t *testing.T) {
 		{name: "a trailing byte the records do not cover", data: append(clone(good), 0x00)},
 		{name: "a W the grids do not match", data: spoil(func(b []byte) {
 			putU32(b, walkFrame(t, b).payload(t, 0, metaW, 4).off, fixW+1)
-		})},
+		}), uneven: true},
 		{name: "a #type6 the type-6 payload does not match", data: spoil(func(b []byte) {
 			putU32(b, walkFrame(t, b).payload(t, 0, metaCount6, 4).off, fixUnitsMax+1)
 		})},
@@ -113,6 +116,8 @@ func TestNewAcceptsExactlyWhatOpenDocumentAccepts(t *testing.T) {
 			name string
 			data []byte
 			thin bool
+
+			uneven bool
 		}{name: r.name, data: r.image(), thin: true})
 	}
 
@@ -126,6 +131,9 @@ func TestNewAcceptsExactlyWhatOpenDocumentAccepts(t *testing.T) {
 				t.Fatalf("New accepted a stream alm.OpenDocument rejected (%v): this model must never be looser than the acceptance it delegates to", docErr)
 			case err != nil && docErr == nil && c.thin:
 				t.Fatalf("New refused a roster alm accepts: %v", err)
+			case c.uneven && (err == nil || docErr != nil):
+				t.Fatalf("New error = %v and alm.OpenDocument error = %v over uneven grids, want a refusal of New alone", err, docErr)
+			case c.uneven:
 			case (err != nil) != (docErr != nil):
 				t.Fatalf("New error = %v but alm.OpenDocument error = %v: the two accept sets differ", err, docErr)
 			}

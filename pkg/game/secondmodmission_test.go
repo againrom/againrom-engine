@@ -54,10 +54,10 @@ func TestSecondCampaignTakesTheExitsOfMods(t *testing.T) {
 		t.Fatalf("the rebuilt list %v lost a place", c.available)
 	}
 	// A changed mod that dropped the mission takes its place away on LOAD.
-	if kept := f.Town.pruneUndeclaredPlaces(after(25, 20)); len(kept) != 0 || !c.has(secondMission(25)) {
+	if kept := f.Town.second.pruneUndeclaredPlaces(after(25, 20)); len(kept) != 0 || !c.has(secondMission(25)) {
 		t.Fatalf("the LOAD dropped %v, which the mod still declares", kept)
 	}
-	if gone := f.Town.pruneUndeclaredPlaces(mod.MissionData{}); !slices.Equal(gone, []int{25}) || captureSecondCampaign(c).offCatalog() {
+	if gone := f.Town.second.pruneUndeclaredPlaces(mod.MissionData{}); !slices.Equal(gone, []int{25}) || captureSecondCampaign(c).offCatalog() {
 		t.Fatalf("the LOAD dropped %v of %v, want 25", gone, c.available)
 	}
 	if _, next = win(20, mod.MissionData{}, map[int]int{20: 25}); next != 25 {

@@ -37,10 +37,14 @@ func TestAcquiredSavedItem1172TerminalMixedHoldings(t *testing.T) {
 			if tc.damage {
 				Step(w, []Command{{Kind: KindDamage, Entity: 7, X: 30}})
 				Step(w, nil)
+				if tc.dwell > 0 {
+					Step(w, nil)
+				}
 			} else if err := w.HeadlessKill(7); err != nil {
 				t.Fatal(err)
 			} else {
-				for n := int32(0); n < tc.dwell; n++ {
+				// The teardown comes on the pass after a dwell ends.
+				for n := int32(0); tc.dwell > 0 && n <= tc.dwell; n++ {
 					Step(w, nil)
 				}
 			}
@@ -137,8 +141,9 @@ func TestAcquiredSavedItem1172SourceTerminalMixedHoldings(t *testing.T) {
 		if err := w.HeadlessKill(1); err != nil {
 			t.Fatal(err)
 		}
-		Step(w, nil)
-		Step(w, nil)
+		for range e.DyingTime + 1 {
+			Step(w, nil)
+		}
 		e = &w.entities[0]
 		if e.Decay != DecayBones || len(w.carried[0]) != 0 || !w.equipment[0][0].Empty() ||
 			e.ActorLoad.OwnWeight != 0 || e.ActorLoad.Accumulator != 0 || e.ActorLoad.InsertIndex != 10000 || !e.ActorLoad.ContainerPresent {

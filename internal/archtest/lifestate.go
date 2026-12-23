@@ -22,6 +22,7 @@ var lifeStateKept = map[string]string{
 	"pkg/sim/originalpools.go:ImportOriginalActorPools:32767":                   "the 16-bit bounds of a saved health word, a range check",
 	"pkg/game/currenthealthadmission.go:currentAdmissionHealthByIdentity:65535": "the 16-bit width of a parsed health word, a range check",
 	"pkg/ui/sound.go:stepSound:0":                                               "pkg/ui takes no import from pkg/sim, so the sound step keeps its stored-health bleed band",
+	"pkg/ui/sound.go:stepSound:GruntFloor":                                      "pkg/ui takes no import from pkg/sim, so the sound step keeps the stored health below which a fall is silent",
 	"pkg/ui/sound.go:stepSound:BleedCeiling":                                    "pkg/ui takes no import from pkg/sim, so the sound step keeps its stored-health bleed band",
 }
 

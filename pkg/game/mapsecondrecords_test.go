@@ -101,6 +101,8 @@ func TestSecondMapCheckAdmitsFiveRulesWithTheGamesOutcome(t *testing.T) {
 			func(b []byte, p func(uint32) int) {
 				le.PutUint32(b[p(6)+alm.UnitX:], cell(3))
 				b[p(3)+10*32+8] = 1
+				// The other unit leaves the Shop's closed cell, which refuses it.
+				le.PutUint32(b[p(6)+alm.SecondUnitSize+alm.UnitX:], cell(20))
 			}},
 		{"a structure in the band", "structure-border", "Structure", "refuses it",
 			func(b []byte, p func(uint32) int) { le.PutUint32(b[p(4)+alm.ObjectX:], cell(3)) }},

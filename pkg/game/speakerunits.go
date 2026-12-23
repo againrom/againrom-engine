@@ -60,14 +60,17 @@ type speakerUnits struct {
 	here   speakerMap
 	placed map[int32]speakerPlacement
 	held   func(script uint16) (sim.EntityID, bool)
+	// living is whether a held unit is alive. The cast's gate is wider: a body
+	// that has only fallen answers a record's search (DLG-PARTY-087).
+	living func(sim.EntityID) bool
 }
 
 // newSpeakerUnits is the placements of m, as the mission opens it, that hold
 // a script number no other placement holds. A person stands in his figure as
 // the speaker search would draw him; a creature in its Units row's class at
 // its placement's tier.
-func newSpeakerUnits(here speakerMap, m *alm.Map, t *mapload.Table, held func(uint16) (sim.EntityID, bool)) *speakerUnits {
-	out := &speakerUnits{here: here, placed: map[int32]speakerPlacement{}, held: held}
+func newSpeakerUnits(here speakerMap, m *alm.Map, t *mapload.Table, held func(uint16) (sim.EntityID, bool), living func(sim.EntityID) bool) *speakerUnits {
+	out := &speakerUnits{here: here, placed: map[int32]speakerPlacement{}, held: held, living: living}
 	if m == nil || t == nil {
 		return out
 	}
@@ -143,7 +146,7 @@ func (c speakerCast) unit(u data.NPCUnit) (speakerPlacement, data.Equipment, boo
 		return p, eq, true
 	}
 	if id, held := c.units.held(uint16(u.Script)); held {
-		if c.alive == nil || c.alive(id) {
+		if c.units.living == nil || c.units.living(id) {
 			if a, ok := c.actor(id); ok {
 				p.fig = a.figure()
 			}
@@ -155,6 +158,9 @@ func (c speakerCast) unit(u data.NPCUnit) (speakerPlacement, data.Equipment, boo
 	}
 	return p, eq, true
 }
+
+// entityLiving is whether the world holds id alive.
+func (mw *mapWorld) entityLiving(id sim.EntityID) bool { return mw.world.EntityAlive(id) }
 
 // unitEntity is the entity placed as the unit of script number script: the
 // live one, or a dead one the world still holds.

@@ -86,8 +86,8 @@ func secondOriginalLoad(t *testing.T, raw []byte) *FrontEnd {
 // words the original's own files of that mission hold from the map record and
 // the template, and the records alone LOAD with the hero still on his walk.
 func TestReleaseSecondMissionSaveHoldsMapWordsAndTheWalk(t *testing.T) {
-	out := secondMissionSaveDirectory(t)
 	f, app := secondMissionSettledAt(t, 10)
+	out := secondMissionSaveDirectory(t)
 	w := f.live.world
 	var hero sim.Entity
 	for _, e := range w.EntityView() {

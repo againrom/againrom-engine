@@ -648,14 +648,13 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 }
 
 // ScriptRaises reads the slots of the running program, including a program
-// restored from SAV. An unbuilt action can announce instant zero (DIV-2793).
+// restored from SAV. An unbuilt action, a build-time one too, can announce
+// instant zero (DIV-2793, TRIG-BINDORDER-101).
 // A slot naming no authored action cannot. Extended slots already omit misses.
 func ScriptRaises(src alm.Script, instants []sim.ScriptInstant, triggers []sim.ScriptTrigger) []ScriptRaise {
 	named := make(map[uint32]bool)
 	for _, action := range src.Actions {
-		if RuntimeAction(action) {
-			named[action.ID] = true
-		}
+		named[action.ID] = true
 	}
 	var out []ScriptRaise
 	for _, tr := range triggers {

@@ -35,9 +35,7 @@ func (w *World) SetPlayerTally(slot uint32, t PlayerTally) bool {
 	if slot >= w.players() {
 		return false
 	}
-	if !diaryBodies[w.game.diary].talliesMonsters {
-		t.Monsters = 0
-	}
+	t.Monsters = min(t.Monsters, diaryBodies[w.game.diary].monstersMost)
 	t.Players, t.Deaths = min(t.Players, playerTallyMost), min(t.Deaths, playerTallyMost)
 	w.tallies[slot] = t
 	return true
@@ -53,7 +51,7 @@ func (w *World) tallyKill(victim, killer Entity) {
 	switch {
 	case InPersistBand(victim.TypeID):
 		t.Players++
-	case diaryBodies[w.game.diary].talliesMonsters:
+	default:
 		t.Monsters++
 	}
 	w.SetPlayerTally(killer.Owner, t)
@@ -116,4 +114,4 @@ func (w *World) unmarshalPlayerTallies(data []byte, proof formProof) error {
 
 // TalliesMonsters reports whether the Player tally, not the Diary, states
 // the monster count.
-func (w *World) TalliesMonsters() bool { return diaryBodies[w.game.diary].talliesMonsters }
+func (w *World) TalliesMonsters() bool { return diaryBodies[w.game.diary].monstersMost != 0 }
