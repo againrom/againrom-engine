@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 func TestSessionChatLineReachesTheOtherPlayerUnlessHeSilencesTheSender(t *testing.T) {
@@ -27,6 +28,34 @@ func TestSessionChatLineReachesTheOtherPlayerUnlessHeSilencesTheSender(t *testin
 	}
 	if !lines("hello") {
 		t.Fatal("the other player's line did not arrive")
+	}
+	// A second-game session sends a plain line too, and each prefix picks who
+	// reads it.
+	if mw1.mission == nil {
+		mw1.mission = &missionNotices{}
+	}
+	if mw1.mission.buildings.visits = true; mw1.chatGame() != &secondChat {
+		t.Fatal("the fixture is no session map")
+	}
+	mw1.view.SetFont(missionFont())
+	mw1.chatCommand("plainword")
+	if !lines("nextword") || !slices.ContainsFunc(mw2.view.MessageLines(), func(l ui.MessageLine) bool { return strings.HasSuffix(l.Text, ": plainword") }) {
+		t.Fatal("a session's plain line did not reach the other player")
+	}
+	name := mw2.cheatDisplayPlayerName(mw2.localSlot)
+	for _, c := range []struct {
+		line, text string
+		heard      bool
+	}{{"=all", "all", true}, {"-" + name + " you", " you", true}, {"-" + mw2.cheatDisplayPlayerName(mw1.localSlot) + " me", " me", false}, {"=", "", false}} {
+		if text, heard := mw2.heardChat(mw1.localSlot, c.line); text != c.text || heard != c.heard {
+			t.Errorf("%q reads %q, heard %v; want %q, %v", c.line, text, heard, c.text, c.heard)
+		}
+	}
+	for _, allied := range []byte{0, alliedRelation} {
+		sim.Step(mw2.world, []sim.Command{sim.SetRelation(mw1.localSlot, mw2.localSlot, alliedRelation, allied)})
+		if _, heard := mw2.heardChat(mw1.localSlot, "-~friends"); heard != (allied != 0) {
+			t.Errorf("allied %d: the line to the allies is heard %v", allied, heard)
+		}
 	}
 	sim.Step(mw2.world, []sim.Command{sim.SetRelation(mw2.localSlot, mw1.localSlot, silentRelation, silentRelation)})
 	if lines("again") {

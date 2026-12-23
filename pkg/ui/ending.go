@@ -287,13 +287,13 @@ func (a *App) endingPaint() *savePaint {
 	f, w := a.flow, a.flow.endingWords()
 	p := &savePaint{pix: image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))}
 	draw.Draw(p.pix, p.pix.Bounds(), image.NewUniform(pickerBackground), image.Point{}, draw.Src)
-	ink := gameMenuText
+	ink, scoreInk, shadow := gameMenuText, gameMenuText, false
 	if f.endingPage == 2 && f.ending.HallBackground != nil {
 		draw.Draw(p.pix, p.pix.Bounds(), f.ending.HallBackground, image.Point{}, draw.Src)
 		if f.endingOK > 0 && f.hallHasArtButton() {
 			drawPicture(p.pix, f.ending.HallOK[f.endingOK-1], hallEndRect.Min, hallEndRect, pictureSrc)
 		}
-		ink = color.RGBA{R: 40, G: 22, B: 8, A: 255}
+		ink, scoreInk, shadow = color.RGBA{R: 65, G: 47, B: 20, A: 255}, color.RGBA{R: 101, G: 39, B: 61, A: 255}, true
 	} else {
 		drawFrame(p.pix, panelFrame(image.Rect(20, 20, 620, 416), pickerBackground, saveFocusColor))
 		title := w.Title
@@ -305,7 +305,13 @@ func (a *App) endingPaint() *savePaint {
 		}
 		p.label(title, 46, 42, saveFocusColor)
 	}
-	label := func(s string, x, y, width int) { p.label(a.fitEndingText(s, width), x, y, ink) }
+	cell := func(s string, x, y int, c color.RGBA) {
+		if shadow {
+			p.label(s, x+1, y+1, color.RGBA{A: 255})
+		}
+		p.label(s, x, y, c)
+	}
+	label := func(s string, x, y, width int) { cell(a.fitEndingText(s, width), x, y, ink) }
 	rows, count := f.endingRows()
 	top := min(f.endingTop, max(0, len(rows)-count))
 	x, y, pitch, width := 48, 86, 15, 544
@@ -315,10 +321,11 @@ func (a *App) endingPaint() *savePaint {
 	for i := 0; i < count && top+i < len(rows); i++ {
 		if f.endingPage == 2 {
 			row := f.ending.Hall[top+i]
-			label(fmt.Sprintf("%d.", top+i+1), 145, y+i*pitch, 32)
-			label(row.Name, 176, y+i*pitch, 216)
+			// The places and inks are R2-ENGINE-6060's; a name is not cut.
+			cell(fmt.Sprintf("%d.", top+i+1), 145, y+i*pitch, ink)
+			cell(row.Name, 175, y+i*pitch, ink)
 			score := hallScoreText(row.Score)
-			label(score, 484-a.endingTextWidth(score), y+i*pitch, 88)
+			cell(score, 485-a.endingTextWidth(score), y+i*pitch, scoreInk)
 		} else {
 			label(rows[top+i], x, y+i*pitch, width)
 		}

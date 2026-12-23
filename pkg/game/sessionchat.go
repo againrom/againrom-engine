@@ -2,6 +2,7 @@ package game
 
 import (
 	"slices"
+	"strings"
 
 	"againrom/pkg/ui"
 )
@@ -37,7 +38,42 @@ func (mw *mapWorld) takeSessionChat() {
 			mw.world.Relations().Byte(mw.localSlot, from)&silentRelation != 0 {
 			continue
 		}
-		mw.view.PostPlayerMessage(mw.cheatDisplayPlayerName(from)+": "+EncodeInstallText(line.text, mw.view.TextSelector()), from, consoleLineLife)
-		mw.view.PlayUISound(ui.UISoundQuestNotice)
+		if mw.showChat(from, line.text) {
+			mw.view.PlayUISound(ui.UISoundQuestNotice)
+		}
 	}
+}
+
+// showChat posts the line of the player in slot from when the local player
+// hears it.
+func (mw *mapWorld) showChat(from uint32, line string) bool {
+	text, heard := mw.heardChat(from, EncodeInstallText(line, mw.view.TextSelector()))
+	if heard {
+		mw.view.PostPlayerMessage(mw.cheatDisplayPlayerName(from)+": "+text, from, consoleLineLife)
+	}
+	return heard
+}
+
+// heardChat is what the local player reads of a session line: all hear a plain
+// one and =text, -text the speaker's allies, -nametext the first player so
+// named; the speaker hears each (R2-ENGINE-6053). No server setting shortens
+// the reach of a plain line or spaces the shouts.
+func (mw *mapWorld) heardChat(from uint32, line string) (string, bool) {
+	if mw.lockstep == nil || line == "" {
+		return line, line != ""
+	}
+	switch line[0] {
+	case '=':
+		return line[1:], len(line) > 1
+	case '-':
+		text, own := line[1:], from == mw.localSlot
+		for _, slot := range mw.lockstep.players {
+			name := mw.cheatDisplayPlayerName(slot)
+			if rest, named := strings.CutPrefix(text, name); named && name != "" {
+				return rest, rest != "" && (own || slot == mw.localSlot)
+			}
+		}
+		return text, text != "" && (own || mw.world.Relations().Byte(from, mw.localSlot)&alliedRelation != 0)
+	}
+	return line, true
 }

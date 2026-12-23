@@ -32,6 +32,9 @@ type MissionScreen struct {
 	// StillNumerals keeps a damage figure at its place beside the unit
 	// (R2-ENGINE-5745); off, it rises and drifts aside (ANIM-NUM-020).
 	StillNumerals bool
+	// UnitInManyGroups lets Ctrl+Shift+digit add a group to a unit
+	// (R2-ENGINE-6021); off, a unit holds one group (SAV-1487).
+	UnitInManyGroups bool
 	// Pointer is what Ctrl and Alt do to the pointer over the map.
 	Pointer PointerKeys
 }

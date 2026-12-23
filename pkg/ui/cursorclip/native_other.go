@@ -4,6 +4,9 @@ package cursorclip
 
 import "image"
 
+// YUp says the client rectangle's Y grows upwards.
+const YUp = false
+
 type System struct{}
 
 func (*System) Rectangle() (image.Rectangle, bool) { return image.Rectangle{}, false }

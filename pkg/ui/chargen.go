@@ -768,10 +768,10 @@ func (c *Chargen) clanCap() int {
 // byte. Nothing selects or replaces, so the first keystroke extends a default
 // name. A character under the cap also restarts the caret; one at the cap and
 // backspace do not. A typed vertical bar is refused so the stored name and
-// clan stay one split.
-func (c *Chargen) EditName(typed string, backspace bool) {
+// clan stay one split. It reports a character taken or any backspace.
+func (c *Chargen) EditName(typed string, backspace bool) bool {
 	if c == nil {
-		return
+		return false
 	}
 	text, rules := c.name, TextInputRules{ByteUnits: true, AppendOnly: true, SplitLineBreaks: true, Limit: c.nameCap(), Encode: c.encodeName}
 	if c.clanFocused && c.hasClan() {
@@ -792,6 +792,7 @@ func (c *Chargen) EditName(typed string, backspace bool) {
 		c.name = state.Text
 	}
 	c.caret.restart = c.caret.restart || state.TypedBelowLimit
+	return backspace || state.Text != text
 }
 
 // encodeName is a typed rune's stored byte: the setup's install encoder, or

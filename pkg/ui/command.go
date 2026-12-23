@@ -1269,21 +1269,12 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		return nil, false
 	}
 
-	// THE SPELLBOOK SWALLOWS ITS OWN CLICKS, beside the inventory window's own
-	// guard immediately above and on the same reasoning (hotfix precedent,
-	// inventoryCaptures' own doc): a press landing on the strip selects or
-	// clears whichever row it named rather than falling through to the map
-	// underneath it, and hovering it with no press swallows the frame exactly
-	// as a hover over the open inventory window already does — this is not a
-	// full-screen modal either.
-	//
-	// NO LATCH IS NEEDED, unlike the inventory window's invGrab: a row click
-	// is a discrete toggle and never a drag, so nothing here can be dragged
-	// off the strip mid-gesture the way a pack cell's icon can be — v.held is
-	// still cleared on a swallowed release, for invGrab's own reason: leaving
-	// it raised would make the NEXT release anywhere on the map read as the
-	// tap of a press that was never delivered.
+	// The spell book takes its own clicks and hovers, as the inventory does. A
+	// press picks or clears its cell, a held button acts on each cell it enters
+	// (bookDrag). A release here lowers v.held, or the next one on the map
+	// would read as a tap.
 	if v.spellbookCaptures(in.CursorX, in.CursorY) {
+		v.bookDrag(in)
 		if in.SecondaryPressed {
 			if idx, ok := v.spellbookEntryAt(in.CursorX, in.CursorY); ok {
 				v.toggleAutocastAt(idx)
@@ -1342,38 +1333,12 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		return nil, false
 	}
 
-	// THE MINIMAP TAKES THE PRESS AND CENTRES THE VIEW (0140, owner: "clicking
-	// any point of the map moves it — that is the centring"). It is the third
-	// box in this function to swallow a press, after the inventory window and
-	// the spellbook strip, and it is placed LAST of the three on purpose: those
-	// two are drawn over the world and may sit over this corner, so whichever
-	// is on top keeps its own click.
-	//
-	// IT REVERSES 0118 AC-12, which held this box inert and had a test reading
-	// THIS FILE'S SOURCE to prove no minimap symbol appeared in it. That test
-	// is gone and its negation stands in its place; the reversal is the owner's
-	// and is recorded in minimap.go's own head comment.
-	//
-	// THE LATCH IS THE DRAG. minimapGrab is raised by a press that lands on the
-	// box and lowered by the release, and while it is up every frame re-centres
-	// on the cell under the cursor — so holding the button drags the view, which
-	// is what "move it" asks for. It is also what keeps a gesture that began
-	// here from becoming a box-select the moment the cursor leaves the box.
-	//
-	// A CURSOR THAT LEAVES THE PICTURE MID-DRAG CENTRES NOTHING rather than
-	// centring on the nearest edge: CenterOnMinimapPixel answers false for a
-	// pixel outside the terrain and the view simply stops following, which is
-	// the one behaviour here that cannot put the camera somewhere the player
-	// did not point at.
-	//
-	// v.held IS CLEARED ON A SWALLOWED RELEASE, the swallow above's own reason:
-	// leaving it raised would make the next release anywhere on the map read as
-	// the tap of a press that was never delivered.
-	//
-	// THE ACTION RUNS ON THE DOWN EDGE AND REPEATS PER DELIVERED MOVE, which is
-	// the claim's own shape and not this build's usual release-judged gesture:
-	// the map decides at the release because a release is where a marquee ends,
-	// and the minimap has no marquee to end.
+	// The minimap takes the press and centres the view. It comes after the
+	// inventory window and the spellbook, which may be drawn over it. A press on
+	// it raises minimapGrab until the release: the action runs on the press and
+	// on each move, and the gesture never becomes a box-select. A cursor outside
+	// the picture centres nothing. v.held is cleared on the swallowed release,
+	// or the next release on the map would read as a tap.
 	if in.PrimaryPressed && v.minimapCaptures(in.CursorX, in.CursorY) {
 		v.minimapGrab = true
 		v.minimapActX, v.minimapActY = in.CursorX, in.CursorY
@@ -1420,6 +1385,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 
 	if in.PrimaryPressed {
 		v.held = true
+		v.pressView = image.Pt(v.cam.ViewW, v.cam.ViewH)
 		v.dragMoved = 0
 		v.dragWinPath.begin(v.winCursorX, v.winCursorY)
 	}

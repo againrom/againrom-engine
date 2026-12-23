@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -21,6 +22,13 @@ const cheatChatLimit = 255
 // cheatChatHistoryLimit is how many sent lines the session remembers.
 const cheatChatHistoryLimit = 50
 
+const (
+	chatPrompt     = "> "
+	chatRowLimit   = 3
+	chatBreakFrom  = 10
+	chatCaretPhase = 500 * time.Millisecond
+)
+
 type cheatInputState struct {
 	chat     func(string)
 	alt      func(byte)
@@ -31,9 +39,11 @@ type cheatInputState struct {
 	line     string
 	// history is the session's sent lines, oldest first; pos indexes the
 	// recalled line (len(history) means the draft); draft is the typed line.
-	history []string
-	pos     int
-	draft   string
+	history  []string
+	pos      int
+	draft    string
+	caretOff bool
+	caretAt  time.Time
 }
 
 var altLetterKeys = [...]ebiten.Key{
@@ -71,10 +81,10 @@ func (a *App) SetChatNames(names func() []string) { a.cheatInput.names = names }
 
 // completeChatName puts the first player's name that starts with the line's
 // last word in that word's place; a leading = or - is no part of the word
-// (R2-ENGINE-6119).
+// (R2-ENGINE-6052, R2-ENGINE-6119).
 func (a *App) completeChatName() {
 	c := &a.cheatInput
-	at := strings.LastIndexAny(c.line, " \t") + 1
+	at := strings.LastIndexAny(c.line, chatSeparators) + 1
 	if at == 0 && (strings.HasPrefix(c.line, "=") || strings.HasPrefix(c.line, "-")) {
 		at = 1
 	}
@@ -130,7 +140,7 @@ func (f *flow) missionCheatInput() bool {
 	return false
 }
 
-func (a *App) stepCheatChat(in appInput) appInput {
+func (a *App) stepCheatChat(in appInput, now time.Time) appInput {
 	c := &a.cheatInput
 	v := a.flow.viewer
 	if a.flow.screen != ScreenMap || v == nil || a.flow.popupOpen() && !v.HelpOpen() || v.goldModalOpen() || c.viewer != v {
@@ -145,7 +155,11 @@ func (a *App) stepCheatChat(in appInput) appInput {
 		}
 		c.open, c.line, c.viewer = true, "", v
 		c.pos, c.draft = len(c.history), ""
+		c.caretOff, c.caretAt = false, now
 	} else if !in.Unfocused {
+		if now.Sub(c.caretAt) > chatCaretPhase {
+			c.caretOff, c.caretAt = !c.caretOff, now
+		}
 		switch {
 		case in.Escape:
 			c.open, c.line = false, ""
@@ -164,6 +178,9 @@ func (a *App) stepCheatChat(in appInput) appInput {
 			if !in.Viewer.Alt {
 				keys := textInputKeys(in)
 				rules := TextInputRules{AppendOnly: true, SplitLineBreaks: true, Limit: cheatChatLimit}
+				if keys.Backspace && keys.Ctrl && c.line != "" {
+					c.line, keys.Backspace = dropChatWord(c.line), false
+				}
 				if keys.Backspace {
 					c.line = trimChatFront(widgetkit.EditText(TextInputState{Text: c.line}, TextInputKeys{Backspace: true}, rules).Text)
 					if n := len(c.history); c.line == "" && n > 0 {
@@ -173,7 +190,13 @@ func (a *App) stepCheatChat(in appInput) appInput {
 					keys.Backspace = false
 				}
 				if keys.Typed != "" {
+					before := utf8.RuneCountInString(c.line)
 					c.line = widgetkit.EditText(TextInputState{Text: c.line}, keys, rules).Text
+					if v.font != nil {
+						_, held := a.chatRows(v)
+						line := []rune(c.line)
+						c.line = string(line[:min(len(line), max(held, before))])
+					}
 				}
 				c.pos = len(c.history)
 			}
@@ -224,8 +247,43 @@ func (a *App) cheatChatPicture() (*image.RGBA, image.Point) {
 	if !a.cheatInput.open || a.flow.screen != ScreenMap || v == nil || v.popupOpen() || a.cheatInput.viewer != v || v.font == nil {
 		return nil, image.Point{}
 	}
-	line := make([]byte, 0, len(a.cheatInput.line))
-	for _, r := range a.cheatInput.line {
+	width := max(1, v.cam.ViewW-2*messageOriginX)
+	rows, _ := a.chatRows(v)
+	height := v.font.Height()
+	if height <= 0 {
+		return nil, image.Point{}
+	}
+	pic := image.NewRGBA(image.Rect(0, 0, width, len(rows)*height+messageShadow+8))
+	at := image.Pt(4, 4)
+	field := editField{Rect: pic.Bounds(), Focus: true, Phase: !a.cheatInput.caretOff, Look: &editLook{Plain: true, Fill: true, Ground: color.RGBA{R: 8, G: 8, B: 8, A: 230}, Tail: "_", At: &at}}
+	drawEditField(pic, field, func(at image.Point) {
+		for i, row := range rows {
+			caption, x := row, at.X
+			if i == 0 {
+				caption = chatPrompt + row
+			} else {
+				x += v.font.Advance(chatPrompt)
+			}
+			if i == len(rows)-1 {
+				caption = field.Shown(caption)
+			}
+			v.font.DrawFlat(pic, caption, x+messageShadow, at.Y+i*height+messageShadow, messageShadowColor)
+			v.font.Draw(pic, caption, x, at.Y+i*height, messageInkColor(MessageWhite))
+		}
+	})
+	return pic, image.Pt(messageOriginX, max(messageOriginY, v.cam.ViewH-pic.Bounds().Dy()-messageOriginY))
+}
+
+// chatRows breaks the chat line, in the install's bytes, into the rows it
+// shows and counts the characters they hold. A row takes a character while it
+// and the caret stay inside the width; a full one breaks after its last space
+// at chatBreakFrom or later, else where it stands. What follows a full last
+// row is not held (R2-ENGINE-6050).
+func (a *App) chatRows(v *Viewer) (rows []string, held int) {
+	line := []rune(a.cheatInput.line)
+	limit := v.cam.ViewW - 2*messageOriginX - 8 - v.font.Advance(chatPrompt) - v.font.Advance("_")
+	row := ""
+	for i, r := range line {
 		b, ok := byte(r), r >= 32 && r < 127
 		if a.flow.encodeMenuKey != nil {
 			b, ok = a.flow.encodeMenuKey(r)
@@ -233,24 +291,31 @@ func (a *App) cheatChatPicture() (*image.RGBA, image.Point) {
 		if !ok {
 			b = '?'
 		}
-		line = append(line, b)
+		for row != "" && v.font.Advance(row) >= limit {
+			if len(rows) == chatRowLimit-1 {
+				return append(rows, row), i
+			}
+			rest := ""
+			if at := strings.LastIndexByte(row, ' '); at >= chatBreakFrom {
+				row, rest = row[:at], trimChatFront(row[at+1:])
+			}
+			rows, row = append(rows, row), rest
+		}
+		row += string([]byte{b})
 	}
-	width := max(1, v.cam.ViewW-2*messageOriginX)
-	for len(line) > 0 && v.font.Advance("> "+string(line)+"_")+8 > width {
-		line = line[1:]
+	return append(rows, row), len(line)
+}
+
+// chatSeparators end a word of the chat line for Ctrl+Backspace and Tab.
+const chatSeparators = " ,.:;"
+
+// dropChatWord is Ctrl+Backspace: a separator at the end goes alone, else the
+// last word goes with the separator before it (R2-ENGINE-6051).
+func dropChatWord(s string) string {
+	if s != "" && strings.ContainsRune(chatSeparators, rune(s[len(s)-1])) {
+		return s[:len(s)-1]
 	}
-	if v.font.Height() <= 0 {
-		return nil, image.Point{}
-	}
-	pic := image.NewRGBA(image.Rect(0, 0, width, v.font.Height()+messageShadow+8))
-	at := image.Pt(4, 4)
-	field := editField{Rect: pic.Bounds(), Focus: true, Phase: true, Look: &editLook{Plain: true, Fill: true, Ground: color.RGBA{R: 8, G: 8, B: 8, A: 230}, Tail: "_", At: &at}}
-	drawEditField(pic, field, func(at image.Point) {
-		caption := field.Shown("> " + string(line))
-		v.font.DrawFlat(pic, caption, at.X+messageShadow, at.Y+messageShadow, messageShadowColor)
-		v.font.Draw(pic, caption, at.X, at.Y, messageInkColor(MessageWhite))
-	})
-	return pic, image.Pt(messageOriginX, max(messageOriginY, v.cam.ViewH-pic.Bounds().Dy()-messageOriginY))
+	return s[:max(0, strings.LastIndexAny(s, chatSeparators))]
 }
 
 func (a *App) HeadlessChatState() (string, bool) {

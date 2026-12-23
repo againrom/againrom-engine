@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"image/color"
 	"testing"
 	"time"
 )
@@ -21,14 +22,14 @@ func commandViewerForMarquee(t *testing.T) *Viewer {
 }
 
 // marqueeRects is the outline's rectangles as this file reads them: the rects of
-// the pass carrying the marquee colour, nil when no such pass was built.
+// the frame pass, nil when no such pass was built.
 //
 // Reading through overlayPasses rather than a private accessor is deliberate —
 // the pass slice is the draw contract, so every assertion below holds for
 // exactly what Draw walks.
 func marqueeRects(v *Viewer) []screenRect {
 	for _, p := range v.overlayPasses() {
-		if p.Color == MarqueeColor {
+		if p.Frame {
 			return p.Rects
 		}
 	}
@@ -259,12 +260,12 @@ func TestTheOutlineIsAppendedAfterEveryOtherPass(t *testing.T) {
 		t.Fatalf("mid-drag the frame holds %d passes, want the %d it held plus the outline",
 			len(passes), before)
 	}
-	if last := passes[len(passes)-1]; last.Color != MarqueeColor {
-		t.Errorf("the last pass carries colour %+v, want the outline's %+v", last.Color, MarqueeColor)
+	if last := passes[len(passes)-1]; !last.Frame || last.Color != (color.RGBA{R: 255, G: 255, B: 255, A: 255}) || MarqueeThickness != 1 {
+		t.Errorf("the last pass has frame %v, colour %+v, width %d, want the white outline of one pixel", last.Frame, last.Color, MarqueeThickness)
 	}
 	for i := 0; i < before; i++ {
-		if passes[i].Color == MarqueeColor {
-			t.Errorf("pass %d carries the outline's colour, want it appended after every existing pass", i)
+		if passes[i].Frame {
+			t.Errorf("pass %d is the outline, want it appended after every existing pass", i)
 		}
 	}
 }

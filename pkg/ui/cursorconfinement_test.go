@@ -55,6 +55,43 @@ func TestCursorConfinementFocusGeometryAndExit(t *testing.T) {
 	}
 }
 
+// A left press on the map keeps the pointer in the map view, above an open
+// book, until the release or a change of the view, with the option off too.
+func TestAHeldMapPressKeepsThePointerInTheMapView(t *testing.T) {
+	a, v := mkOnMap(t)
+	client := image.Rect(100, 50, 100+a.winW, 50+a.winH)
+	var last image.Rectangle
+	a.pointerClip.read = func() (image.Rectangle, bool) { return client, true }
+	a.pointerClip.clip = func(r *image.Rectangle) bool {
+		last = image.Rectangle{}
+		if r != nil {
+			last = *r
+		}
+		return true
+	}
+	press := func(book bool) {
+		v.held, v.dragging, v.pressView = true, true, image.Pt(v.cam.ViewW, v.cam.ViewH)
+		a.applyPointerMode(false)
+		x, y, ok := v.place.FrameToWindow(image.Pt(v.cam.ViewW-1, v.cam.ViewH-1))
+		if !ok || last.Empty() || !last.In(client) || !image.Pt(100+x, 50+y).In(last) ||
+			last.Max.X > 102+x+int(v.place.Scale()) || last.Max.Y > 52+y+int(v.place.Scale()) {
+			t.Fatalf("book %v: the clip is %v, the last map pixel at (%d,%d) of %v", book, last, x, y, client)
+		}
+	}
+	press(false)
+	v.pressView.Y++ // the view changed under the press
+	a.applyPointerMode(false)
+	if !last.Empty() {
+		t.Fatalf("a changed view keeps the clip %v", last)
+	}
+	press(true)
+	v.held = false
+	a.applyPointerMode(false)
+	if !last.Empty() || a.pointerClip.clipped {
+		t.Fatalf("the release keeps the clip %v", last)
+	}
+}
+
 func TestCursorConfinementEmptyClientDisableAndFailedRelease(t *testing.T) {
 	c := cursorConfinement{enabled: true}
 	r := image.Rect(0, 0, 800, 600)

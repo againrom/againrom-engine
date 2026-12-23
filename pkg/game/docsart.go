@@ -207,6 +207,7 @@ func (f *FrontEnd) documentArt() *ui.DocumentPanelArt {
 	if err != nil {
 		return nil
 	}
+	a.SpreadFullFirstLine = f.files().spreadFullFirstLine
 	return f.docArtCache.store(a)
 }
 

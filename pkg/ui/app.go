@@ -1533,7 +1533,7 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		in.AltLetter = 0
 		in.Typed = ""
 	}
-	in = a.stepCheatChat(in)
+	in = a.stepCheatChat(in, now)
 	if a.flow.screen == ScreenGameMenu && a.player.capture != "" {
 		a.holdMapUnderMenu(in, now)
 		a.stepKeyCapture(in)
@@ -2375,8 +2375,9 @@ func (a *App) stepMenu(in appInput) (exit bool) {
 	switch {
 	case in.buttonPress():
 		// A press on any button, a locked one too, requests ok.wav unless it
-		// plays; closing the menu stops it (MENU-532, R2-ENGINE-6064).
-		if hover != 0 {
+		// plays; closing the menu stops it (MENU-532). With Shift or Ctrl the
+		// press is silent (R2-ENGINE-6064).
+		if hover != 0 && !in.Viewer.Shift && !in.Viewer.Ctrl {
 			a.menuSounds.RequestFor("main-menu", a.soundPlayer, a.namedSounds(), a.interfaceGenerator.OKSound())
 		}
 		a.sel.Press(hit)
@@ -4013,7 +4014,9 @@ func (a *App) stepPreCreate(c *Chargen, in appInput, now time.Time) {
 		return
 	}
 	if (keys.Typing == "always" || c.preFocusControl() == chargenName || c.preFocusControl() == chargenClan) && (in.Backspace || in.Typed != "") {
-		c.EditName(in.Typed, in.Backspace)
+		if c.EditName(in.Typed, in.Backspace) && keys.TypingSound != "" {
+			a.preCreateSounds.RequestFor("character-precreate", a.soundPlayer, a.namedSounds(), keys.TypingSound)
+		}
 	}
 }
 
@@ -4355,6 +4358,7 @@ func (a *App) composeMenuCanvas(c menuCompose) []text.DrawCall {
 // applyPointerMode refreshes confinement on updates and visibility before drawing.
 func (a *App) applyPointerMode(draw bool) {
 	if !draw {
+		a.keepPointer()
 		a.pointerClip.apply()
 		return
 	}

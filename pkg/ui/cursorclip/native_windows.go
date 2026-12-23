@@ -15,6 +15,9 @@ var (
 	cursorClip      = cursorUser32.NewProc("ClipCursor")
 )
 
+// YUp says the client rectangle's Y grows upwards.
+const YUp = false
+
 type System struct{ window windows.HWND }
 
 type cursorPoint struct{ X, Y int32 }

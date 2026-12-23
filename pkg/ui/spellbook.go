@@ -258,14 +258,39 @@ func (v *Viewer) spellbookEntryAt(x, y int) (int, bool) {
 	return 0, false
 }
 
-// spellbookCaptures reports that the bar stands under the window pixel
-// (x, y) — inventoryCaptures' own shape: an empty book captures nothing, so
-// every press on every screen the bar never grew on is answered by the same
-// statement rather than by a caller remembering to ask whether one exists
-// first.
+// spellbookCaptures reports that the bar of a held book stands under (x, y).
 func (v *Viewer) spellbookCaptures(x, y int) bool {
 	bar, _, ok := v.spellbookBar()
 	return ok && v.spellbookHeld && image.Pt(x, y).In(bar)
+}
+
+// bookDrag is a held button entering another cell of the book: the left one
+// picks a known spell and leaves the pick on any other cell, the right one
+// then drops the pick (MENU-544, R2-ENGINE-6029).
+func (v *Viewer) bookDrag(in appInput) {
+	left, right := in.Viewer.PrimaryDown && !v.held, in.Viewer.SecondaryDown
+	idx, ok := v.spellbookEntryAt(in.CursorX, in.CursorY)
+	cell := 0
+	if ok {
+		cell = idx + 1
+	}
+	pressed := in.PrimaryPressed || in.SecondaryPressed
+	if pressed || !left && !right || cell == v.bookDragCell {
+		v.bookDragCell = cell
+		return
+	}
+	v.bookDragCell = cell
+	if left && ok {
+		if e := v.spellbook[idx]; !e.Unavailable && e.ItemCast == nil && e.ID != v.selectedSpell {
+			v.clearArmedCast()
+			v.selectedSpell = e.ID
+			v.armBookSpell()
+		}
+	}
+	if right {
+		v.clearArmedCast()
+		v.selectedSpell = 0
+	}
 }
 
 // composeSpellBar is the one painter of the spellbook bar (mission, town,

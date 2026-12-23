@@ -3,6 +3,8 @@ package ui
 import (
 	"bytes"
 	"image"
+	"image/color"
+	"image/draw"
 	"testing"
 	"time"
 
@@ -55,14 +57,38 @@ func TestEndingControlsAndSourceRowsHaveVisibleGeometry(t *testing.T) {
 	}
 	want := image.NewRGBA(got.Bounds())
 	a.flow.menuFont.Draw(want, "1.", 145, 145, gameMenuText)
-	a.flow.menuFont.Draw(want, "First", 176, 145, gameMenuText)
+	a.flow.menuFont.Draw(want, "First", 175, 145, gameMenuText)
 	width, _ := a.flow.menuFont.Measure("-7")
-	a.flow.menuFont.Draw(want, "-7", 484-width, 145, gameMenuText)
+	a.flow.menuFont.Draw(want, "-7", 485-width, 145, gameMenuText)
 	for y := 145; y < 159; y++ {
 		for x := 145; x < 494; x++ {
 			if want.RGBAAt(x, y).A != 0 && want.RGBAAt(x, y) != got.RGBAAt(x, y) {
 				t.Fatal("source row origin or order changed", x, y)
 			}
+		}
+	}
+
+	// Over the installed ground the score has its own ink, every text a black
+	// shadow, and the button a picture only under the pointer.
+	a.flow.ending.HallBackground = image.NewRGBA(image.Rect(0, 0, 640, 480))
+	for i := range a.flow.ending.HallOK {
+		a.flow.ending.HallOK[i] = image.NewRGBA(image.Rect(0, 0, 44, 32))
+		draw.Draw(a.flow.ending.HallOK[i], image.Rect(0, 0, 44, 32), image.NewUniform(color.RGBA{R: uint8(100 + i), A: 255}), image.Point{}, draw.Src)
+	}
+	texts := a.endingPaint().texts
+	if texts[4].at != image.Pt(486-width, 146) || texts[4].color != (color.RGBA{A: 255}) ||
+		texts[5].at != image.Pt(485-width, 145) || texts[5].color != (color.RGBA{R: 101, G: 39, B: 61, A: 255}) {
+		t.Fatalf("the score and its shadow are %+v", texts[4:6])
+	}
+	for _, c := range []struct {
+		at   image.Point
+		held bool
+		want uint8
+	}{{image.Pt(570, 420), false, 100}, {image.Pt(570, 420), true, 101}, {image.Pt(500, 420), false, 0}} {
+		x, y, _ := a.nativeFrameToWindow(c.at)
+		a.step(appInput{CursorX: x, CursorY: y, Viewer: Input{PrimaryDown: c.held}}, time.Now())
+		if got := a.endingPaint().pix.RGBAAt(570, 420).R; got != c.want {
+			t.Errorf("pointer %v held %v: button ink %d, want %d", c.at, c.held, got, c.want)
 		}
 	}
 }

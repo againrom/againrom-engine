@@ -49,7 +49,7 @@ type Actions struct {
 	EscapeStays      bool
 	CaptionAfterMove bool
 	CreditsCatchUp   bool
-	DragLatches      bool // Selection.Drag follows a held press (MENU-364)
+	DragLatches      bool // Selection.Drag follows a held press (MENU-364, R2-ENGINE-6064)
 }
 
 // FirstActions binds the first game's eight buttons.
@@ -88,6 +88,7 @@ var SecondActions = Actions{
 	EscapeStays:      true,
 	CaptionAfterMove: true,
 	CreditsCatchUp:   true,
+	DragLatches:      true,
 }
 
 // Binding is button b's binding, or the zero Button outside 1..8 or without

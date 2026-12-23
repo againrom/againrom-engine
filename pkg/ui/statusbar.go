@@ -64,6 +64,7 @@ func (v *Viewer) statusBars() []statusBar {
 				air: e.DrawCategory == terrain.UnitAir})
 		}
 	}
+	bars = append(bars, v.structureBars()...)
 	// One sweep over the cells, rows downward and columns from right to left;
 	// in a cell the ground unit before the flyer, each health before mana
 	// (UNIT-248, TERR-SPR-138). A later bar lies over an earlier one.
@@ -76,6 +77,36 @@ func (v *Viewer) statusBars() []statusBar {
 		}
 		return cmp.Or(a.Cell.Y-b.Cell.Y, b.Cell.X-a.Cell.X, ground(a.air)-ground(b.air))
 	})
+	return bars
+}
+
+// structureBars are the health bars of the selected structures in sight, over
+// the selection box of the class (UNIT-248, R2-ENGINE-6020).
+func (v *Viewer) structureBars() []statusBar {
+	ids := v.loadedStructures
+	if ref, ok := v.selectedStructure(); ok && !slices.Contains(ids, ref.ID) {
+		ids = append(slices.Clip(ids), ref.ID)
+	}
+	var bars []statusBar
+	for _, record := range v.grid.Structures {
+		if !slices.Contains(ids, record.ID) {
+			continue
+		}
+		c, ref := v.structureInfo[record.ID], InspectionSubject{InspectionStructure, record.ID}
+		s, exists := v.structureState(ref)
+		panel, shown := v.inspectionPanel(ref)
+		col, row := terrain.AnchorCell(record.X, record.Y)
+		cell := image.Pt(col, row)
+		if c == nil || !exists || !shown || !c.SelectionSet || c.Indestructible || v.structureSight(s.Owner, c, cell) != FogVisible {
+			continue
+		}
+		_, height := (cellSpace{}).corner(0, c.TileHeight-c.FullHeight)
+		box := c.Selection.Canon().Add(cell.Mul(terrain.CellSize)).Add(image.Pt(0, int(height)))
+		rect := image.Rect(box.Min.X, box.Min.Y-terrain.StatusBarHeight/2, box.Max.X, box.Min.Y+terrain.StatusBarHeight/2)
+		if fill, ok := terrain.StatusBarFill(terrain.HealthBar, rect.Dx(), panel.HP, panel.MaxHP); ok {
+			bars = append(bars, statusBar{Cell: cell, Kind: terrain.HealthBar, Rect: rect, Fill: fill, Value: panel.HP, Maximum: panel.MaxHP})
+		}
+	}
 	return bars
 }
 

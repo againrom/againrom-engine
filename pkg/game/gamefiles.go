@@ -181,6 +181,9 @@ type gameFiles struct {
 	hire *hireProfile
 	// documents names the items whose use opens the documents panel.
 	documents itemSet
+	// spreadFullFirstLine is ui.DocumentPanelArt's rule of the same name; the
+	// first game leaves a paragraph's last line ragged (TEXT-139).
+	spreadFullFirstLine bool
 	// packHolds names the carried items no drag lifts off the mission strip.
 	packHolds itemSet
 }
@@ -280,6 +283,7 @@ var firstGameFiles = gameFiles{
 	sessionConfig:          "",
 	updateListSkips:        true,
 	sessionHeroLabels:      false,
+	spreadFullFirstLine:    false,
 	missionSelectedStarts:  nil,
 	gameMenu:               ui.GameMenuProfile{},
 	humanSpeakers:          false,
@@ -356,8 +360,9 @@ var secondGameFiles = gameFiles{
 	},
 	documents:             itemSet{codes: []data.ItemCode{secondQuestDocumentCode}},
 	packHolds:             secondPackHolds,
+	spreadFullFirstLine:   true,
 	missionSelectedStarts: []int{0},
-	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, ClampedGold: true, StillNumerals: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true}},
+	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, ClampedGold: true, StillNumerals: true, UnitInManyGroups: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true}},
 	gameMenu:              secondGameMenu,
 	table:                 databin.ROM2Layout,
 	mapFormat:             alm.SecondFormat,

@@ -96,6 +96,9 @@ type DocumentPanelArt struct {
 	Left  [3]*image.RGBA
 	Right [3]*image.RGBA
 	OK    [4]*image.RGBA
+	// SpreadFullFirstLine spreads a paragraph's first line, its last too, when
+	// one space more would pass the text width (R2-ENGINE-6059).
+	SpreadFullFirstLine bool
 }
 
 // DocumentPage is one element of the campaign document collection, already
@@ -212,6 +215,12 @@ func newDocumentPanel(art *DocumentPanelArt, font *text.Font, pages []DocumentPa
 		// The wrap is the original's rule (DIV-302); the paint indents and
 		// justifies.
 		p.lines[i] = documentLines(font, page.Text, docContentWidth)
+		for j := range p.lines[i] {
+			l := &p.lines[i][j]
+			if art != nil && art.SpreadFullFirstLine && l.indent && font.Advance(l.text+" ") > docContentWidth {
+				l.justify = true
+			}
+		}
 	}
 	return p
 }
@@ -221,10 +230,8 @@ func newDocumentPanel(art *DocumentPanelArt, font *text.Font, pages []DocumentPa
 // and whether it is stretched to fill the full width or left at its natural,
 // ragged one.
 //
-// A PARAGRAPH'S OWN LAST LINE IS NEVER JUSTIFIED, including a paragraph that
-// is only one line long — the original's own last line of a paragraph ends
-// ragged, at its natural width, which is the standard typeset rule this build
-// reproduces (Royal Edict reference screenshots, review/docs-original/, DIV-1387).
+// A paragraph's last line is left ragged (DIV-1387), but for the case of
+// DocumentPanelArt.SpreadFullFirstLine.
 type docLine struct {
 	words   []string
 	text    string
@@ -246,16 +253,10 @@ func documentLines(font *text.Font, s string, width int) []docLine {
 	return out
 }
 
-// drawDocumentLine draws one docLine's own words at (x, y): a plain
-// font.Draw for a line with nothing to justify (one word, or the last line of
-// its paragraph), or each word placed by hand with the line's leftover width
-// spread across its own gaps otherwise.
-//
-// THE SPREAD IS THE STANDARD ONE: extra = width - the line's own natural
-// advance, divided evenly over (word count - 1) gaps, with the remainder's
-// own pixels — never more than one per gap — added to the leftmost gaps
-// first. width is already indent-adjusted by the caller for an indented
-// line, so this function reads only the words and the target width.
+// drawDocumentLine draws one docLine at (x, y). A justified line of several
+// words shares what the words leave of width equally between its gaps, each
+// place cut to a whole pixel; the gap can be narrower than a space (TEXT-139,
+// DLG-LINE-038, R2-ENGINE-6059). The caller takes the indent off width.
 func drawDocumentLine(dst *image.RGBA, font *text.Font, l docLine, x, y, width int, c color.RGBA) {
 	if font == nil {
 		return
@@ -264,24 +265,11 @@ func drawDocumentLine(dst *image.RGBA, font *text.Font, l docLine, x, y, width i
 		font.Draw(dst, l.text, x, y, c)
 		return
 	}
-	natural := font.Advance(strings.Join(l.words, " "))
-	extra := width - natural
-	if extra < 0 {
-		extra = 0
-	}
 	gaps := len(l.words) - 1
-	base, rem := extra/gaps, extra%gaps
-	space := font.Advance(" ")
-	px := x
+	room := max(0, width-font.Advance(strings.Join(l.words, " "))+gaps*font.Advance(" "))
 	for i, w := range l.words {
-		font.Draw(dst, w, px, y, c)
-		if i == gaps {
-			break
-		}
-		px += font.Advance(w) + space + base
-		if i < rem {
-			px++
-		}
+		font.Draw(dst, w, x+i*room/gaps, y, c)
+		x += font.Advance(w)
 	}
 }
 

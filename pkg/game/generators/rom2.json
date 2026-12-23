@@ -96,7 +96,7 @@
     ],
     "focus": ["name"],
     "keys": {"enter": "forward", "escape": "leave", "escape-sound": "chrgen/ok.wav", "typing": "always",
-             "cite": ["R2-ENGINE-283", "DIV-2768"]},
+             "typing-sound": "letter1.wav", "cite": ["R2-ENGINE-283", "R2-ENGINE-6057", "DIV-2768"]},
     "cite": ["R2-ENGINE-283", "R2-ENGINE-284"]
   },
   "detail": {

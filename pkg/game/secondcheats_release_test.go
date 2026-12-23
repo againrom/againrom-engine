@@ -216,10 +216,13 @@ func TestReleaseSecondCampaignCheatCommands(t *testing.T) {
 	hash := mw.world.Hash()
 	gold := mw.world.Purse(sim.SelfSlot)
 
-	// Locked: every command, an ordinary line and every debug letter change
-	// nothing and send nothing (R2-ENGINE-297, R2-ENGINE-304).
-	for _, line := range []string{"#create 100 Gold", "#modify self +god", "#show map", "#killall", "#victory", "#event 1", "hello"} {
+	// Locked: every command and every debug letter change nothing and send
+	// nothing (R2-ENGINE-297, R2-ENGINE-304); a plain line is only shown.
+	for _, line := range []string{"#create 100 Gold", "#modify self +god", "#show map", "#killall", "#victory", "#event 1"} {
 		secondCheatWantNothing(t, f, secondCheatLines(t, f, a, line), hash, "locked "+line)
+	}
+	if plain := secondCheatLines(t, f, a, "hello"); len(plain) != 1 || plain[0].Text != mw.cheatDisplayPlayerName(sim.SelfSlot)+": hello" || mw.world.Hash() != hash {
+		t.Fatalf("a plain line posted %+v", plain)
 	}
 	for letter := byte('B'); letter <= 'Y'; letter++ {
 		mw.debugLetter(letter)

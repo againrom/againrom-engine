@@ -19,6 +19,15 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] While you hold the left button on the map, the pointer stays in the map view, above an open pack or spell book. The selection frame is now white and one pixel wide.
+- [BASE] In the spell book a held left button now picks each spell the pointer crosses, and a held right button drops the choice.
+- [BASE] A selected building now shows a health bar.
+- [BASE] Ctrl and a digit now takes the units out of their other groups, and the digit stands at the left end of the unit's bar. In the second game Ctrl, Shift and a digit adds a group and keeps the others.
+- [BASE] The Hall of Fame shows its Ok button under the pointer and while held, and its rows have the original's places, brown and dark red inks and a shadow. In the credits the headings are white and the names grey.
+- [ROM2] Each letter of a new hero's name now sounds. A button held down beside the main menu's buttons takes the first one it meets, and a first line of a document almost as wide as the page fills it.
+- [BASE] A press on a locked main menu button now sounds; a press with Shift or Ctrl is silent.
+- [BASE] On a network map your chat line is now shown and the other player receives it. In the second game a mission of the campaign shows it too.
+- [BASE] The chat line now stands in up to three rows with a blinking caret. Ctrl+Backspace removes the last word and Tab completes a player's name. In a network game a line that starts with - goes to your allies, one that starts with - and a player's name to him alone, and = is left out of a line to all.
 - [BASE] The scroll arrows of the shop act as soon as you press them and go on while you hold the button. Before, each click moved one step when you let go.
 - [BASE] The shop shelf stops at its last full view; before, the last page could stand half empty.
 - [BASE] Each hero's row of things in the shop stays where you left it when you switch to another hero and back.

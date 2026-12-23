@@ -69,31 +69,16 @@ const (
 	// is and why it is that.
 	startColumns = 27
 
-	// MarqueeThickness is how wide the selection rectangle's outline is drawn,
-	// in SCREEN pixels.
-	//
-	// It is screen pixels and not world pixels because the rectangle itself is:
-	// it is built from the press point and the current cursor and never passes
-	// through the world-to-screen transform, so a zoom changes what the box
-	// covers and never how thick its edge looks.
-	MarqueeThickness = 2
+	// MarqueeThickness is the width of the selection rectangle's outline in
+	// frame pixels, the same at any zoom (ANIM-388, R2-ENGINE-6022).
+	MarqueeThickness = 1
 
 	ShotMarkSize = 4
 )
 
-// MarqueeColor is the opaque colour the selection rectangle's outline is
-// drawn in.
-//
-// It lives here beside EdgeMargin and PanSpeed rather than in the render tier's
-// glyph palette, and so does the thickness above: every builder there takes a
-// cell and a scale, and a screen rectangle has neither.
-//
-// It is deliberately NOT the white the selected units' marks carry. Two passes
-// of one colour are indistinguishable to anything reading the pass slice, and
-// the pass slice is this package's only automated view of what a frame draws —
-// so a shared colour would cost the outline every assertion that can tell it
-// from a mark.
-var MarqueeColor = color.RGBA{R: 0x80, G: 0xff, B: 0x80, A: 0xff}
+// MarqueeColor is the white of the selection rectangle's outline (ANIM-481,
+// R2-ENGINE-6022). overlayPass.Frame tells its pass from a white map mark.
+var MarqueeColor = color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
 
 var ShotMarkerColor = color.RGBA{R: 0xff, G: 0x60, B: 0x00, A: 0xff}
 
@@ -664,6 +649,12 @@ type Viewer struct {
 	// that.
 	pressX, pressY int
 	boxing         bool
+	// pressView is the map view's size at a press on the map, zero when the
+	// press no longer confines the pointer (heldMapView).
+	pressView image.Point
+	// bookDragCell is the book cell the held button last acted on, counted
+	// from one; 0 is no cell.
+	bookDragCell int
 
 	// commandMode is whether this viewer is the front-end's map screen, with a
 	// world under it, rather than the standalone terrain viewer.

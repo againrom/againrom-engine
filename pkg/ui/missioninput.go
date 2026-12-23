@@ -425,16 +425,13 @@ func (v *Viewer) selectAllOwnedUnits() {
 //
 //	plain      select group n, replacing the selection
 //	Shift      select group n, AUGMENTING the selection rather than replacing
-//	Ctrl       assign the current owned selection to group n
-//	Alt        select group n and centre the camera at the member mean (0x406)
+//	Ctrl       make group n the owned members of the selection
+//	Alt        select group n and centre the camera at the member mean
 //	Ctrl+Alt   Ctrl wins
 //
-// AN ASSIGNMENT STORES THE OWNED MEMBERS ONLY -- "assign current owned
-// selection to group" -- so a foreign object a plain click put in the
-// selection is not carried into a group. A recall of an unassigned or emptied
-// group leaves the selection alone rather than clearing it, on
-// `AI-SELECT-122`'s own rule for a rectangle that qualifies nobody: a
-// selection form with no qualifier preserves.
+// An assignment takes its units out of the other groups, but with Shift in a
+// game of missionScreen.UnitInManyGroups (R2-ENGINE-6021). A recall of an
+// empty group leaves the selection alone (`AI-SELECT-122`).
 func (v *Viewer) groupKey(n int, ctrl, alt, shift bool) {
 	if n < 0 || n >= len(v.groups) {
 		return
@@ -444,6 +441,11 @@ func (v *Viewer) groupKey(n int, ctrl, alt, shift bool) {
 		for _, id := range v.sel {
 			if ownedCandidate(v.entities, id, v.localOwner) {
 				owned = append(owned, id)
+			}
+		}
+		for i := range v.groups {
+			if i != n && !(shift && v.missionScreen.UnitInManyGroups) {
+				v.groups[i] = slices.DeleteFunc(slices.Clone(v.groups[i]), func(id uint32) bool { return slices.Contains(owned, id) })
 			}
 		}
 		v.groups[n] = owned

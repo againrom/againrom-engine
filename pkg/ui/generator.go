@@ -230,6 +230,7 @@ type GeneratorKeys struct {
 	Escape             string   `json:"escape"`
 	EscapeSound        string   `json:"escape-sound"`
 	Typing             string   `json:"typing"`
+	TypingSound        string   `json:"typing-sound"` // each letter and Backspace of the name
 	FocusKeys          bool     `json:"focus-keys"`
 	DoubleClickForward bool     `json:"double-click-forward"`
 	Cite               []string `json:"cite"`

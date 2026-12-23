@@ -427,7 +427,13 @@ func (a *App) composeCredits() *image.RGBA {
 		if logo := a.media.roll.Logos[name]; logo != nil {
 			drawPicture(dst, logo, image.Pt((frame.W-logo.Bounds().Dx())/2, y), dst.Bounds(), pictureSrc)
 		} else if y > -a.creditsPitch() && y < frame.H && line != "" && !picture && name != creditsBlankLogo {
-			drawTownShellText(dst, font, line, image.Rect(8, y, frame.W-8, y+a.creditsPitch()), color.RGBA{255, 255, 255, 255})
+			// The first line and each line after an empty one are white, the
+			// others grey (R2-ENGINE-6062).
+			ink := color.RGBA{210, 210, 210, 255}
+			if i == 0 || a.media.roll.Lines[i-1] == "" {
+				ink = color.RGBA{255, 255, 255, 255}
+			}
+			drawTownShellText(dst, font, line, image.Rect(8, y, frame.W-8, y+a.creditsPitch()), ink)
 		}
 	}
 	return dst

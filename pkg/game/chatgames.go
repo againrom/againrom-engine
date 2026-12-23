@@ -36,8 +36,7 @@ type chatAdapter struct {
 	help       []string
 	// statistics is what the game's unit statistics add.
 	statistics chatStatistics
-	// echo shows an ordinary line as chat and prints the debug letters'
-	// state lines.
+	// echo prints the debug letters' state lines.
 	echo      bool
 	replyTime time.Duration
 	// letterTime is how long a debug letter's line stands.

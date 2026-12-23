@@ -21,6 +21,9 @@ func init() {
 	}
 }
 
+// YUp says the client rectangle's Y grows upwards.
+const YUp = true
+
 type System struct{ window objc.ID }
 
 type cursorCocoaRect struct {

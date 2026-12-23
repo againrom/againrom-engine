@@ -110,10 +110,8 @@ func (mw *mapWorld) chatCommand(line string) {
 	}
 	g := mw.chatGame()
 	if !strings.HasPrefix(line, "#") {
-		if g.echo {
-			mw.view.PostPlayerMessage(mw.cheatDisplayPlayerName(mw.localSlot)+": "+EncodeInstallText(line, mw.view.TextSelector()), mw.localSlot, consoleLineLife)
-			mw.sendSessionChat(line)
-		}
+		mw.showChat(mw.localSlot, line)
+		mw.sendSessionChat(line)
 		return
 	}
 	admission := g.admit(mw, line)

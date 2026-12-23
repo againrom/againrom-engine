@@ -337,14 +337,8 @@ func commandTooltipLabel(v *Viewer, cell commandPanelCell) string {
 // commandHoverPresent is the hovered cell's own label box and where it
 // stands, or false for no hover, no font, an inactive panel, or a disabled
 // cell.
-//
-// `MENU-COMBAT-019`'s own tooltip gate is narrower than this — active,
-// enabled, no modal or special cursor, and frame-state bits `0x0a` clear.
-// This build has no modelled modal cursor or frame-state byte to test, so
-// only the two conditions this tier already carries are applied: the panel's
-// own active gate and the cell's own skip mask. The narrower original gate
-// is not reconstructed (contract "What is not decoded": the message-post
-// route).
+// tooltipTarget also refuses an item in the hand and an open box
+// (`MENU-COMBAT-019`, R2-ENGINE-6028).
 func (v *Viewer) commandHoverPresent() (*image.RGBA, image.Point, bool) {
 	if v.font == nil || !v.hasCursor {
 		return nil, image.Point{}, false

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"slices"
 	"testing"
 )
 
@@ -22,12 +23,28 @@ func TestGroupDigitDrawsOverBoundUnit(t *testing.T) {
 	if len(got) != 1 || got[0].Pic == nil {
 		t.Fatalf("%d placements after binding unit 1, want its digit", len(got))
 	}
-	if d := v.groupDigits(1); d != "3" {
-		t.Fatalf("unit 1 digits %q, want 3", d)
+	if d := v.groupDigit(1); d != "3" {
+		t.Fatalf("unit 1 digit %q, want 3", d)
 	}
 	v.sel = selection{2}
 	v.groupKey(3, true, false, false)
-	if v.groupDigits(1) != "" || v.groupDigits(2) != "3" {
-		t.Fatalf("after rebinding, unit 1 %q unit 2 %q, want none and 3", v.groupDigits(1), v.groupDigits(2))
+	if v.groupDigit(1) != "" || v.groupDigit(2) != "3" {
+		t.Fatalf("after rebinding, unit 1 %q unit 2 %q, want none and 3", v.groupDigit(1), v.groupDigit(2))
+	}
+	for _, many := range []bool{false, true} {
+		v.missionScreen.UnitInManyGroups = many
+		v.groupKey(3, true, false, false)
+		v.groupKey(5, true, false, true)
+		want := "5"
+		if many {
+			want = "3"
+		}
+		if d := v.groupDigit(2); d != want || !slices.Contains(v.groups[5], 2) {
+			t.Fatalf("many groups %v: Ctrl+Shift+5 left digit %q, group 5 %v, want digit %s", many, d, v.groups[5], want)
+		}
+		v.groupKey(7, true, false, false)
+		if v.groupDigit(2) != "7" || len(v.groups[3])+len(v.groups[5]) != 0 {
+			t.Fatalf("many groups %v: Ctrl+7 left groups 3 %v and 5 %v", many, v.groups[3], v.groups[5])
+		}
 	}
 }

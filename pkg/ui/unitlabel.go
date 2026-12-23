@@ -165,15 +165,14 @@ func (v *Viewer) unitLabelPlacements() []numeralPlacement {
 	return append(out, v.groupBadgePlacements()...)
 }
 
-// groupDigits is the digits of the groups that hold unit id, ascending.
-func (v *Viewer) groupDigits(id uint32) string {
-	var digits []byte
+// groupDigit is the lowest group that holds unit id, "" for none.
+func (v *Viewer) groupDigit(id uint32) string {
 	for n := range v.groups {
 		if slices.Contains(v.groups[n], id) {
-			digits = append(digits, byte('0'+n))
+			return string(rune('0' + n))
 		}
 	}
-	return string(digits)
+	return ""
 }
 
 // hasGroupBadges reports whether any group holds a member.
@@ -186,10 +185,12 @@ func (v *Viewer) hasGroupBadges() bool {
 	return false
 }
 
-// groupBadgePlacements place the digit of each numbered group a living,
-// visible unit of the local player belongs to,
-// above and left of the top-left corner of the unit's selection box, in the
-// label font over a shadow at native size at any zoom.
+// groupBadgeDrop is how far the digit stands below the last bar's top row.
+const groupBadgeDrop = 6
+
+// groupBadgePlacements place the group digit of each living, visible unit of
+// the local player at the left end of its last bar (R2-ENGINE-6021), in the
+// label font over a shadow, at native size at any zoom. DIV-6604
 func (v *Viewer) groupBadgePlacements() []numeralPlacement {
 	if !v.hasGroupBadges() {
 		return nil
@@ -199,22 +200,20 @@ func (v *Viewer) groupBadgePlacements() []numeralPlacement {
 		if e.Life == LifeDead || !localOwns(v.localOwner, e.Owner) || !v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
 			continue
 		}
-		digits := v.groupDigits(e.ID)
+		digits := v.groupDigit(e.ID)
 		if digits == "" {
 			continue
 		}
-		corner, ok := terrain.StatusBarRect(terrain.HealthBar, e.Cell.X, e.Cell.Y, v.grid.Width, v.grid.Height, e.Art)
+		last := terrain.HealthBar
+		if e.MaxMana > 0 {
+			last = terrain.ManaBar
+		}
+		bar, ok := terrain.StatusBarRect(last, e.Cell.X, e.Cell.Y, v.grid.Width, v.grid.Height, e.Art)
 		if !ok {
 			continue
 		}
-		if foot, in := terrain.CellFootprint(e.Cell.X, e.Cell.Y, v.grid.Width, v.grid.Height, terrain.CellSize); in {
-			if c := e.Art; c != nil && c.Selection.Dx() > 0 {
-				corner.Min = foot.Min.Add(image.Pt(terrain.CellSize/2, terrain.CellSize/2)).
-					Add(c.Selection.Min).Sub(image.Pt(c.CenterX, c.CenterY))
-			}
-		}
-		corner = corner.Add(v.entityShift(e))
-		r, vis := v.placeArm(e.Cell, image.Rectangle{Min: corner.Min, Max: corner.Min.Add(image.Pt(1, 1))})
+		corner := bar.Min.Add(v.entityShift(e)).Add(image.Pt(0, groupBadgeDrop))
+		r, vis := v.placeArm(e.Cell, image.Rectangle{Min: corner, Max: corner.Add(image.Pt(1, 1))})
 		if !vis {
 			continue
 		}
@@ -237,9 +236,7 @@ func (v *Viewer) groupBadgePlacements() []numeralPlacement {
 		if b.pic == nil {
 			continue
 		}
-		bb := b.pic.Bounds()
-		at := image.Pt(int(r.X)-bb.Dx(), int(r.Y)-bb.Dy())
-		out = append(out, numeralPlacement{Pic: b.pic, At: at, Blit: b.blit, Calls: b.calls})
+		out = append(out, numeralPlacement{Pic: b.pic, At: image.Pt(int(r.X), int(r.Y)), Blit: b.blit, Calls: b.calls})
 	}
 	return out
 }

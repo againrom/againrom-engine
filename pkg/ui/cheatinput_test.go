@@ -112,6 +112,17 @@ func TestCheatChatConsumesGameplayAndEditsBoundedText(t *testing.T) {
 	if line, _ := a.HeadlessChatState(); len([]rune(line)) != 255 {
 		t.Fatalf("bounded draft has %d characters, want 255", len([]rune(line)))
 	}
+	v.SetFont(messageFont())
+	a.cheatInput.line = strings.Repeat("aaaaaaa ", 200)
+	rows, held := a.chatRows(v)
+	if len(rows) != chatRowLimit || held >= len(a.cheatInput.line) || strings.HasPrefix(rows[1], " ") || !strings.HasSuffix(rows[0], "a") {
+		t.Fatalf("%d of %d characters stand in rows %q", held, len(a.cheatInput.line), rows)
+	}
+	for _, s := range [][2]string{{"one two", "one"}, {"one two,", "one two"}, {"one", ""}, {"", ""}} {
+		if got := dropChatWord(s[0]); got != s[1] {
+			t.Errorf("Ctrl+Backspace leaves %q of %q, want %q", got, s[0], s[1])
+		}
+	}
 	if err := a.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}
@@ -193,6 +204,7 @@ func TestCheatChatUsesMissionFontAndInstallEncoder(t *testing.T) {
 			if err := a.HeadlessType(line, false); err != nil {
 				t.Fatal(err)
 			}
+			runes = nil // the row count of the typed line asks the encoder too
 			pic, _, err := a.HeadlessPicture(HeadlessRequest{Part: HeadlessPartChat})
 			if err != nil || pic.Bounds().Empty() || !slices.Equal(runes, []rune(line)) {
 				t.Fatalf("chat picture=%v encoder runes=%v error=%v", pic, runes, err)

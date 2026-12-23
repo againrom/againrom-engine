@@ -34,8 +34,8 @@ func TestFirstGameSessionTakesTheSessionDeliveryChatAudienceAndMenu(t *testing.T
 	before := len(mw.view.MessageLines())
 	mw.chatCommand("hello")
 	mw.chatCommand("#killall")
-	if got := len(mw.view.MessageLines()); got != before {
-		t.Fatalf("session chat posted %d lines, want none", got-before)
+	if got := len(mw.view.MessageLines()); got != before+1 {
+		t.Fatalf("session chat posted %d lines, want the plain one alone", got-before)
 	}
 	if a := mw.eventAudience(1); a.NPCPresent == nil || a.tagRules() != firstEventTags {
 		t.Fatalf("session audience %+v, want the session adapter over the first game's tags", a)
