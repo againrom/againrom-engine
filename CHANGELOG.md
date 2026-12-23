@@ -244,6 +244,9 @@ modder or developer can notice gets no entry.
 - [ROM2] Message pages beside a mod's map are now shown in play.
 - [ROM1] The mod check names a mission title that the world map card cuts.
 - [ROM2] The mod check no longer warns that a map rule was not run; the mod guide states that variable 999, not 93, counts the passes.
+- [ROM2] Alt+T and Alt+D now also show the actions of triggers that repeat.
+- [ROM1] A hero who returns in a network game now loses experience in the General skill too, as in the original.
+- [BASE] A trigger that names the drop location, or another action that cannot run, now runs the first action of the map as in the original, and the map check warns about it. A map whose ground planes have an odd size can be played.
 
 ### For developers
 

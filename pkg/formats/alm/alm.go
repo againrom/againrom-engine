@@ -339,6 +339,8 @@ type Map struct {
 	Tiles     []uint16 // type1, W*H pure cells (row-major); always read
 	Altitudes []uint8  // type2, W*H cells; always read
 	Overlay   []uint8  // type3, W*H cells; MANUFACTURED as zeros when absent (see Present)
+	// UnevenPlanes: a grid record's size is not the one W and H give.
+	UnevenPlanes bool
 
 	Objects []Object // type4; empty when the record is absent
 
@@ -693,7 +695,7 @@ func walkRecordsIn(data []byte, d dialect) (recordFrame, error) {
 		}
 		if typeID < TypeIDCount {
 			f.present[typeID] = true
-			f.payloads[typeID] = data[payloadStart:payloadEnd]
+			f.payloads[typeID] = data[payloadStart:payloadEnd:total]
 			f.headerWords[typeID] = word10
 		}
 
@@ -786,30 +788,27 @@ func decodeMetaPayload(p []byte) (angle float32, info Info, meta Meta, err error
 
 // decodeGrids decodes the type1/type2/type3 grid layers, each W*H pure cells at
 // payload+0 (no identity overlay under the corrected framing). cells = W*H is
-// computed in uint64 from two u32 factors so it cannot wrap; the type1 size is
-// checked as payloadSize/2 == cells (never as 2*cells, which could wrap for a
-// hostile W*H) so every allocation is bounded by the in-bounds payload length.
-// An absent type-3 record is MANUFACTURED as a W*H zero plane rather than left
-// empty, because that is what the engine does — it allocates W*H and zero-fills
-// (ALM-REQ-056) — and the default is semantically exact rather than a guess: the
-// consumer's own per-cell test is "nonzero means an object blocks this cell", so
-// an all-zero plane is a valid empty one. A short or nil Overlay would also be
-// the worse failure downstream, silently disabling every consumer that sizes its
-// work by len(Overlay) instead of failing where it could be seen.
+// computed in uint64 from two u32 factors so it cannot wrap. Each payload's
+// capacity ends at the end of the file.
+//
+// The record sizes are not compared (R2-ENGINE-1338, ALM-TILEMAIN-121): type 1
+// is read as 2*W*H bytes, type 2 by its own size and type 3 by type 2's size,
+// past the record where it is shorter. Only a read past the file is refused.
+// Cells a short type-2 plane lacks are zero (DIV-7184). An absent type-3 record
+// is a W*H zero plane, as the original makes it (ALM-REQ-056).
 func (m *Map) decodeGrids(p1, p2, p3 []byte, has3 bool) error {
 	cells := uint64(uint32(m.Width)) * uint64(uint32(m.Height))
 
-	if len(p1)%2 != 0 || uint64(len(p1))/2 != cells {
-		return fmt.Errorf("alm: type1 payload is %d bytes, want an even 2*W*H (W*H = %d cells)", len(p1), cells)
+	if cells > uint64(cap(p1))/2 {
+		return fmt.Errorf("alm: type1 plane of %d cells reads past the file", cells)
 	}
-	if uint64(len(p2)) != cells {
-		return fmt.Errorf("alm: type2 payload is %d bytes, want %d (W*H)", len(p2), cells)
+	n := int(cells) // bounded: 2*cells <= len(data)
+	m.UnevenPlanes = len(p1) != 2*n || len(p2) != n || has3 && len(p3) != n
+	p1 = p1[:2*n]
+	read := min(len(p2), n)
+	if has3 && read > cap(p3) {
+		return fmt.Errorf("alm: type3 plane of %d bytes reads past the file", read)
 	}
-	if has3 && uint64(len(p3)) != cells {
-		return fmt.Errorf("alm: type3 payload is %d bytes, want %d (W*H)", len(p3), cells)
-	}
-
-	n := int(cells) // bounded: cells == len(p2) <= len(data)
 	tiles := make([]uint16, n)
 	for i := 0; i < n; i++ {
 		tiles[i] = binary.LittleEndian.Uint16(p1[i*2 : i*2+2])
@@ -821,7 +820,7 @@ func (m *Map) decodeGrids(p1, p2, p3 []byte, has3 bool) error {
 	// make zero-fills, so the manufactured plane is the copy not happening.
 	m.Overlay = make([]uint8, n)
 	if has3 {
-		copy(m.Overlay, p3)
+		copy(m.Overlay, p3[:read])
 	}
 	return nil
 }

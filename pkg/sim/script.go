@@ -1097,9 +1097,7 @@ func (w *World) scriptPassObserved(tr *ScriptTrace, obs *castObs) {
 			continue
 		}
 		w.setLatch(t.Latch, 1)
-		if t.Once || !w.game.tracesOnceOnly {
-			w.noteTriggerTrace(obs, int32(i), t)
-		}
+		w.noteTriggerTrace(obs, int32(i), t)
 		decision := ScriptTriggerFired
 		if latchBefore != 0 {
 			decision = ScriptTriggerHeld
@@ -1127,7 +1125,7 @@ func (w *World) noteTriggerTrace(obs *castObs, index int32, t ScriptTrigger) {
 	if obs == nil {
 		return
 	}
-	n := TriggerTrace{Index: index}
+	n := TriggerTrace{Index: index, Unannounced: !t.Once && w.game.tracesOnceOnly}
 	for _, p := range t.conditions() {
 		if p.Used {
 			n.Conditions++

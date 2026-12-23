@@ -33,9 +33,14 @@ type gameProfile struct {
 	// marksHandOver: a hand-over marks the unit it gives (R2-ENGINE-1745);
 	// the first game's routine stores no such mark (PARTY-JOIN-025).
 	marksHandOver bool
-	// tracesOnceOnly: the runner reports only a one-shot trigger it ran, for
-	// the Alt+T trace lines (R2-ENGINE-4293), not each one (TRIG-275).
+	// tracesOnceOnly: the Alt+T trigger line is posted only for a one-shot
+	// trigger (R2-ENGINE-4293), not for each one (TRIG-275). The actions of
+	// every trigger post their lines (R2-ENGINE-3085).
 	tracesOnceOnly bool
+	// returnFirstSkill is the first skill slot a returning hero's loss takes:
+	// General too in the first game (HERO-DEFEAT-136), the five schools in the
+	// second (R2-ENGINE-1866).
+	returnFirstSkill int32
 	// selfMark: which units the map build's Self loop marks
 	// (MarkSelfDiplomacy).
 	selfMark               selfMarkRule
@@ -302,6 +307,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				suppressedRewards:          false,
 				marksHandOver:              false,
 				tracesOnceOnly:             false,
+				returnFirstSkill:           0,
 				selfMark:                   selfMarkNone,
 				fillsEmptyCreatureBook:     false,
 				deathRollAt64:              false,
@@ -378,6 +384,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				suppressedRewards:          true,
 				marksHandOver:              true,
 				tracesOnceOnly:             true,
+				returnFirstSkill:           1,
 				selfMark:                   selfMarkComputerUnits,
 				fillsEmptyCreatureBook:     true,
 				deathRollAt64:              true,

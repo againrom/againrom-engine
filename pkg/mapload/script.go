@@ -433,7 +433,8 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	instants := make([]sim.ScriptInstant, 0, len(src.Actions))
 	instantOf := make(map[uint32]int32, len(src.Actions))
 	buildTime := make(map[uint32]bool)
-	absentActions := make(map[uint32]bool)
+	// emptied: the actions whose trigger slot the original program leaves empty.
+	emptied := make(map[uint32]bool)
 	var leftOut []sim.ScriptNames
 	slot := int32(-1)
 	for _, n := range src.Actions {
@@ -461,11 +462,11 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			return nil, rep, err
 		}
 		if refd.absentHero {
-			absentActions[n.ID] = true
+			emptied[n.ID] = true
 		}
 		if refd.unbuilt(refs) {
 			if omittedAsBuildTime[p.OmittedActions] {
-				buildTime[n.ID] = true
+				buildTime[n.ID], emptied[n.ID] = true, true
 			}
 			rep.OmittedActions = append(rep.OmittedActions, n.ID)
 			leftOut = append(leftOut, refd.names())
@@ -618,17 +619,14 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			if act == 0 {
 				continue
 			}
-			// A consumed or discarded build-time record owns no runtime
-			// instant and therefore no runtime trigger slot. Do not pass it
-			// through the general missing-id rule: aliasing it to instant 0
-			// executes an unrelated action when the trigger fires.
-			if buildTime[act] || absentActions[act] {
+			if emptied[act] {
 				continue
 			}
-			// An id that names no built instant resolves to subscript 0, which
-			// is the id-to-subscript table's own miss value — unless nothing was
-			// built at all, where subscript 0 names nothing and the slot is left
-			// empty.
+			// An id that names no built instant resolves to subscript 0, the
+			// id-to-subscript table's miss value. The drop location and the
+			// other build-time forms are never built, so a slot naming one runs
+			// the first built action (TRIG-BINDORDER-101, R2-ENGINE-5702). With
+			// nothing built the slot is left empty.
 			if len(instants) == 0 {
 				continue
 			}

@@ -70,6 +70,11 @@ func New(data []byte) (*Editor, error) {
 	if err != nil {
 		return nil, fmt.Errorf("mapedit: %w", err)
 	}
+	// The editor writes cells into the grid records, so it takes only the
+	// sizes W and H give (DIV-7184).
+	if m.UnevenPlanes {
+		return nil, errors.New("mapedit: a tile, height or object record has a size other than the map's cells give")
+	}
 	if len(m.Units) > 0 && alm.UnitRecordSize(m.FormatVersion) != alm.UnitSize {
 		return nil, fmt.Errorf("mapedit: a map of version %d holds shorter unit records, which the editor does not edit", m.FormatVersion)
 	}

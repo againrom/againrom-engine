@@ -289,6 +289,8 @@ func (o *castObs) recordRelocation(e Entity, fromX, fromY int32) {
 type TriggerTrace struct {
 	Index, Conditions, Actions int32
 	Instants                   []InstantTrace
+	// Unannounced: the game posts the instants' lines and no trigger line.
+	Unannounced bool
 }
 
 // InstantTrace is one instant's index and type; Bad: the type has no arm.

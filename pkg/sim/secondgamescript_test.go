@@ -341,7 +341,8 @@ func commandBeforePass(w *World, cmds []Command) {
 
 // A second-game one-shot trigger that passes its latch is reported once with
 // its index and its condition and action counts; a trigger without the
-// one-shot flag is not (R2-ENGINE-4293).
+// one-shot flag is not announced (R2-ENGINE-4293), and its actions are traced
+// (R2-ENGINE-3085).
 func checkOneShotTriggerTraceReport(t *testing.T) {
 	t.Helper()
 	s := secondGameScript(t, nil, []ScriptInstant{{Op: 2, Args: [10]int32{4}}, {Op: 2, Args: [10]int32{3}}},
@@ -351,7 +352,14 @@ func checkOneShotTriggerTraceReport(t *testing.T) {
 	for range 2 * scriptCycle {
 		got = append(got, StepReported(w, nil).TriggerTraces...)
 	}
-	if want := []TriggerTrace{{Index: 1, Actions: 2, Instants: []InstantTrace{{Index: 1, Op: 2}, {Op: 2}}}}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("traces over two cycles %v, want %v", got, want)
+	repeating := TriggerTrace{Actions: 1, Instants: []InstantTrace{{Op: 2}}, Unannounced: true}
+	once := TriggerTrace{Index: 1, Actions: 2, Instants: []InstantTrace{{Index: 1, Op: 2}, {Op: 2}}}
+	if len(got) < 3 || !reflect.DeepEqual(got[:2], []TriggerTrace{repeating, once}) {
+		t.Fatalf("traces over two cycles %v, want %v then %v", got, repeating, once)
+	}
+	for _, later := range got[2:] {
+		if !reflect.DeepEqual(later, repeating) {
+			t.Fatalf("a later trace %v, want %v", later, repeating)
+		}
 	}
 }

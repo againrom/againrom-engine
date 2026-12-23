@@ -72,12 +72,12 @@ func (w *World) returnHero(i int, at CellPoint) {
 	hero.takeDerived()
 	sum := uint32(0)
 	versus := w.build.SessionRounds && w.build.SessionMap && w.build.GameType.versus()
-	for slot := int32(1); slot < skillSlots; slot++ {
+	for slot := w.game.returnFirstSkill; slot < skillSlots; slot++ {
 		level := int32(versusReturnSkill)
-		if versus {
+		if versus && slot > 0 {
 			hero.SkillXP[slot] = w.rules.SkillXP(level)
 		} else {
-			if !w.returnKeepsExperience() {
+			if !versus && !w.returnKeepsExperience() {
 				hero.SkillXP[slot] = returnedExperience(hero.SkillXP[slot])
 			}
 			level = w.game.skillAward.heldLevel(w.rules, hero.SkillXP[slot])

@@ -523,7 +523,7 @@ func (t *triggerTrial) unbuilt(id uint32) string {
 // action that runs itself.
 func (t *triggerTrial) standIn(k int) uint32 {
 	id := t.row.Acts[k]
-	if _, ok := t.action(id); t.script.Extended || ok && !slices.Contains(t.ms.OmittedActions, id) {
+	if n, ok := t.action(id); t.script.Extended || ok && mapload.RuntimeAction(n) && !slices.Contains(t.ms.OmittedActions, id) {
 		return 0
 	}
 	for _, n := range t.script.Actions {

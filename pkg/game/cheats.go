@@ -93,7 +93,7 @@ func (mw *mapWorld) cheatPlayerName(owner uint32) string {
 // Alt+D is on (TRIG-275, R2-ENGINE-4293).
 func (mw *mapWorld) observeTriggerTraces(traces []sim.TriggerTrace) {
 	for _, t := range traces {
-		if mw.cheats.scriptTrace {
+		if mw.cheats.scriptTrace && !t.Unannounced {
 			mw.traceLine("Script: Trigger %d ( %d ifs, %d instants ).", t.Index, t.Conditions, t.Actions)
 		}
 		for _, in := range t.Instants {

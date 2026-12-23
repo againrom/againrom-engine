@@ -175,10 +175,40 @@ var mapRules = []mapRule{
 		Authority: "TRIG-STORE-002, TRIG-ACTIONWRITE-135, SAV-650, SAV-658, R2-SESSION-265, R2-ENGINE-1451",
 		Meaning:   "an action or a once reply writes a variable whose register a check or the game writes too: the variable does not keep its value",
 		run:       (*mapCheck).variableCell},
+	{ID: "build-action-slot", Error: false,
+		Authority: "TRIG-BINDORDER-101, R2-ENGINE-5702",
+		Meaning:   "a trigger names an action the game never builds, such as the drop location",
+		run:       (*mapCheck).buildActionSlot},
 	{ID: "message-overlap", Error: false,
 		Authority: "DLG-LIFE-005, TRIG-MSGLIMIT-050",
 		Meaning:   "a trigger sends multiple messages while only the first can open",
 		run:       (*mapCheck).messageOverlap},
+}
+
+// buildActionSlot names each trigger with a slot for a build-time action. A
+// trigger of an original program with no first condition is dropped whole.
+func (c *mapCheck) buildActionSlot() []mapHit {
+	if c.scriptErr != nil {
+		return nil
+	}
+	word := "editor.report.buildslot"
+	if c.script.Extended {
+		word = "editor.report.buildslot.extended"
+	}
+	var out []mapHit
+	for i, trigger := range c.script.Triggers {
+		if first, _, _ := trigger.Pair(0); first == 0 && !c.script.Extended {
+			continue
+		}
+		for _, id := range trigger.Acts {
+			index := scriptNodeIndex(c.script.Actions, id)
+			if id != 0 && index >= 0 && !mapload.RuntimeAction(c.script.Actions[index]) {
+				out = append(out, mapHit{Kind: ui.KindTrigger, Index: i, Text: c.x.word(word)})
+				break
+			}
+		}
+	}
+	return out
 }
 
 // variableCell names each variable that loses its value to its cell.

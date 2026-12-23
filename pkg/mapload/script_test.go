@@ -683,10 +683,9 @@ func TestCompileReportsEveryRaiseWithItsLatch(t *testing.T) {
 	}
 }
 
-// A BUILD-TIME action has no runtime slot. This is not hypothetical: every
-// shipped map carries exactly one drop-location action, and the campaign's first
-// mission has a trigger that names it.
-func TestCompileDoesNotReportARaiseForABuildTimeAction(t *testing.T) {
+// A build-time action is never built, so a slot naming it runs the first built
+// action (TRIG-BINDORDER-101), and the raises read the running program.
+func TestASlotNamingTheDropLocationRunsTheFirstBuiltAction(t *testing.T) {
 	src := alm.Script{
 		Actions: []alm.ScriptNode{
 			node("Msg1", 2, 10, par(7, 1)),
@@ -700,12 +699,12 @@ func TestCompileDoesNotReportARaiseForABuildTimeAction(t *testing.T) {
 	}
 	s, rep := compileBoth(t, src, mapload.ScriptRefs{})
 
-	if len(rep.Raises) != 0 {
-		t.Fatalf("Raises = %+v, want none — the trigger names no message action", rep.Raises)
+	if len(rep.Raises) != 1 || rep.Raises[0].Event != 1 {
+		t.Fatalf("Raises = %+v, want the message of instant 0", rep.Raises)
 	}
 	tr := s.Triggers()
-	if got := tr[0].Instants[0]; got != sim.ScriptNone {
-		t.Fatalf("the build-time action left runtime slot %d, want none", got)
+	if got := tr[0].Instants[0]; got != 0 {
+		t.Fatalf("the slot naming the drop location runs instant %d, want 0", got)
 	}
 	if got := s.Instants()[0].Op; got != 2 {
 		t.Fatalf("instant 0 is opcode %d; this test needs it to be the message action", got)

@@ -657,14 +657,26 @@ func TestRejectRecordRoster(t *testing.T) {
 }
 
 func TestRejectGridSizes(t *testing.T) {
+	// A plane record of another size opens while its bytes are in the file
+	// (R2-ENGINE-1338, ALM-TILEMAIN-121).
 	t.Run("type1 size != 2*W*H", func(t *testing.T) {
 		p := baseSections(2, 2, 0, 0, 0)
-		p[1] = bytesN(6, 0) // 6 != 2*2*2 = 8
-		openReject(t, buildMap(p))
+		p[1] = bytesN(6, 0) // the fourth word lies past the record
+		m := openOK(t, buildMap(p))
+		if len(m.Tiles) != 4 || m.Tiles[2] != 0x0504 || !m.UnevenPlanes {
+			t.Fatalf("tiles %v uneven %v", m.Tiles, m.UnevenPlanes)
+		}
 	})
 	t.Run("type2 size != W*H", func(t *testing.T) {
 		p := baseSections(2, 2, 0, 0, 0)
-		p[2] = bytesN(3, 0) // 3 != 2*2 = 4
+		p[2] = bytesN(3, 1) // the fourth cell has no byte
+		m := openOK(t, buildMap(p))
+		if !bytes.Equal(m.Altitudes, []byte{1, 2, 3, 0}) || !m.UnevenPlanes {
+			t.Fatalf("altitudes %v uneven %v", m.Altitudes, m.UnevenPlanes)
+		}
+	})
+	t.Run("plane past the file", func(t *testing.T) {
+		p := map[uint32][]byte{0: buildMeta(64, 64, 0, 0, 0, "", nil), 1: bytesN(8, 0), 2: bytesN(4, 0)}
 		openReject(t, buildMap(p))
 	})
 	t.Run("W*H product overflows 64-bit", func(t *testing.T) {
