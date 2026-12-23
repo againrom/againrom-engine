@@ -36,7 +36,7 @@ func TestWorldMapScrollsCollapseAndExpandOnlyUnderThePointer(t *testing.T) {
 	}
 	for _, line := range worldMapCardDetail(v, 0) {
 		w, _ := font.Measure(line)
-		if w > worldMapCardW-20 {
+		if w > 150 {
 			t.Fatalf("unwrapped line %q", line)
 		}
 	}

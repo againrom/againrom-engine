@@ -22,17 +22,18 @@ func solidMark(c color.RGBA) *image.RGBA {
 
 var questMarkColours = [3]color.RGBA{{R: 250, A: 255}, {G: 250, A: 255}, {B: 250, A: 255}}
 
-// The objectives window's layout record against R2-ENGINE-888: below the
-// briefing, one row per shown objective with its mark at x 48..72 from
-// y - 3 and its text from x 80, the first row 16 below the briefing and 10 px
-// between rows, a row line the font height plus 4 (R2-ENGINE-5316); the window grows by the rows about the same centre and its
-// button moves below them. Without rows the window is the base panel.
+// The objectives window's layout record against MENU-516 and R2-ENGINE-888:
+// 488 wide on the dialog base, the briefing from y 68 at 17 a line, a height
+// of trunc((108+17r)/64)*64+104 for r lines; below the briefing, one row per
+// shown objective with its mark at x 48..72 from y - 3 and its text from
+// x 80, the first row 16 below the briefing and 10 px between rows, a row
+// line the font height plus 4 (R2-ENGINE-5316).
 func TestQuestObjectiveRowsStandBelowTheBriefing(t *testing.T) {
 	f := openMissionMenu(t)
 	f.menuFont = gameMenuTestFont()
 	f.menuContext.Objective = "Find the gate."
 	base := f.questLayout()
-	if base.Panel != questPanelRect || base.Button != questButtonRect || base.Bar != questBarRect || len(base.Rows) != 0 {
+	if base.Panel != image.Rect(76, 156, 556, 316) || base.Button != image.Rect(272, 264, 368, 288) || base.Visible != 1 || len(base.Rows) != 0 {
 		t.Fatalf("the window without rows is %+v", base)
 	}
 	long := strings.Repeat("Reach the elder before the bridge falls. ", 4)
@@ -40,28 +41,28 @@ func TestQuestObjectiveRowsStandBelowTheBriefing(t *testing.T) {
 		{Text: long, Mark: 2}, {Text: "Plain", Mark: NoObjectiveMark}}
 	l := f.questLayout()
 	pitch := f.questPitch()
-	wantLines := []int{1, 1, len(f.questRowLines(long, questPanelRect.Dx()-128)), 1}
+	wantLines := []int{1, 1, len(f.questRowLines(long, 360)), 1}
 	if wantLines[2] < 2 {
 		t.Fatalf("the long text wraps to %d lines", wantLines[2])
 	}
-	y := questBarRect.Min.Y + len(f.questLines())*pitch + 16
+	y := 68 + len(f.questLines())*pitch + 16
 	var ys []int
 	for _, n := range wantLines {
 		ys = append(ys, y)
 		y += n*(f.menuFont.Height()+4) + 10
 	}
-	grow := y - questBarRect.Max.Y
-	d := image.Pt(0, -(grow / 2))
-	if l.Panel != image.Rect(80, 130, 560, 350+grow).Add(d) || l.Button != questButtonRect.Add(d).Add(image.Pt(0, grow)) ||
-		l.Bar != questBarRect.Add(d) || l.Heading != image.Pt(120, 174).Add(d) || l.Body != image.Pt(120, 194).Add(d) {
-		t.Fatalf("the grown window is %+v, grow %d", l, grow)
+	h := (y+40)/64*64 + 104
+	d := image.Pt(76, (480-h)/2)
+	if l.Panel != image.Rect(0, 0, 480, h-8).Add(d) || l.Button != image.Rect(196, h-60, 292, h-36).Add(d) ||
+		l.Title != image.Rect(40, 48, 448, 64).Add(d) || l.Body != image.Pt(40, 68).Add(d) {
+		t.Fatalf("the grown window is %+v, height %d", l, h)
 	}
 	if len(l.Rows) != 4 {
 		t.Fatalf("%d rows, want 4", len(l.Rows))
 	}
 	for i, r := range l.Rows {
 		if r.Mark != f.menuContext.Objectives[i].Mark || len(r.Lines) != wantLines[i] ||
-			r.MarkRect != image.Rect(128, ys[i]-3, 152, ys[i]+21).Add(d) || r.Text != image.Pt(160, ys[i]).Add(d) {
+			r.MarkRect != image.Rect(48, ys[i]-3, 72, ys[i]+21).Add(d) || r.Text != image.Pt(80, ys[i]).Add(d) {
 			t.Fatalf("row %d is %+v, want mark at y %d", i, r, ys[i]+d.Y)
 		}
 	}
@@ -79,8 +80,8 @@ func TestQuestObjectiveRowsStandBelowTheBriefing(t *testing.T) {
 	}
 }
 
-// A briefing that fits puts the first row 16 below its last drawn line; a
-// briefing longer than its area keeps the first row below the area.
+// The first row stands 16 below the briefing's last drawn line. A briefing
+// longer than the first height holds keeps the height 488 and scrolls.
 func TestQuestObjectiveFirstRowFollowsTheBriefing(t *testing.T) {
 	f := openMissionMenu(t)
 	f.menuFont = gameMenuTestFont()
@@ -89,23 +90,23 @@ func TestQuestObjectiveFirstRowFollowsTheBriefing(t *testing.T) {
 		{Text: "c", Mark: 2}, {Text: "d", Mark: NoObjectiveMark}}
 	rowY := func() int {
 		l := f.questLayout()
-		return l.Rows[0].Text.Y - (l.Bar.Min.Y - questBarRect.Min.Y)
+		return l.Rows[0].Text.Y - l.Body.Y
 	}
 	f.menuContext.Objective = "one\ntwo\nthree"
 	if n := len(f.questLines()); n != 3 {
 		t.Fatalf("the briefing has %d lines, want 3", n)
 	}
-	lastLine := questBarRect.Min.Y + 2*pitch
-	if got, want := rowY(), lastLine+pitch+16; got != want {
+	if got, want := rowY(), 3*pitch+16; got != want {
 		t.Fatalf("first row at %d, want %d", got, want)
 	}
-	long := strings.TrimSpace(strings.Repeat("line\n", questBarRect.Dy()/pitch+3))
-	f.menuContext.Objective = long
-	if n := len(f.questLines()); n <= questBarRect.Dy()/pitch {
-		t.Fatalf("the long briefing has %d lines", n)
+	f.menuContext.Objective = strings.TrimSpace(strings.Repeat("line\n", 30))
+	l := f.questLayout()
+	if got, want := rowY(), l.Visible*pitch+16; got != want || l.Visible >= 30 || l.Panel.Dy() != 480 || l.Rows[3].Text.Y >= l.Button.Min.Y {
+		t.Fatalf("a long briefing shows %d lines, first row at %d, want %d, in %+v", l.Visible, got, want, l)
 	}
-	if got, want := rowY(), questBarRect.Max.Y+16; got != want {
-		t.Fatalf("first row of a long briefing at %d, want %d", got, want)
+	f.menuContext.Objectives = nil
+	if l = f.questLayout(); len(l.Lines) != 30 || l.Panel.Dy() != 480 || l.Bar.Dx() != 24 || l.Bar.Max.X != l.Panel.Max.X-34 {
+		t.Fatalf("the long briefing alone is %+v", l)
 	}
 }
 

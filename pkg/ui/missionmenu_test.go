@@ -54,7 +54,7 @@ func TestMissionMenuNativePlacementAndControlCentres(t *testing.T) {
 			case gameMenuSoundOptionsPage:
 				control = soundOptionRect(gameMenuMusicPlay)
 			case gameMenuQuestObjectivesPage:
-				control = questButtonRect
+				control = a.flow.questLayout().Button
 			}
 			if !control.Empty() {
 				centre := control.Min.Add(control.Size().Div(2))

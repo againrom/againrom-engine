@@ -530,7 +530,8 @@ func (f *flow) closeGameMenu() {
 // game's behaviour.
 type GameMenuProfile struct {
 	Rows GameMenuRows
-	// TownRootPanel is the town root popup's panel; zero keeps the decoded one.
+	// TownRootPanel is the rectangle the town root popup asks of the dialog
+	// base, which snaps and centres it; zero keeps the first game's.
 	TownRootPanel image.Rectangle
 	// NativeMissionWindows places hosted windows on the mission's pixel lattice.
 	NativeMissionWindows bool

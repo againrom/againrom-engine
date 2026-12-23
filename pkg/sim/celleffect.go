@@ -768,7 +768,7 @@ func (w *World) cellLayerOccupants(x, y int32) (ground, air []int) {
 	}
 	for i := range w.entities {
 		e := &w.entities[i]
-		if !entityCoversCell(e, x, y) {
+		if !entityCoversCell(e, x, y) || !w.enteredCell(i, x, y) {
 			continue
 		}
 		if m := w.motionFor(e.ID); m != nil && m.Current {

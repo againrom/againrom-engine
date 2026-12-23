@@ -76,6 +76,9 @@ func cheatDefinitionRow(name string, c data.Collection) int {
 	return -1
 }
 
+// CheatActor builds the actor a summon names: the creature of that name, else
+// the person. hero builds the person as a hero, which leaves with the party at
+// the mission's end (UNIT-741); it changes no creature.
 func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, []sim.ItemStack, [sim.EquipSlots]sim.ItemInstance, error) {
 	var worn [sim.EquipSlots]sim.ItemInstance
 	if t == nil || name == "" || len(name) > 4096 {
@@ -84,6 +87,7 @@ func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, 
 	local := *t
 	// The scratch map has no terrain: its World builds no installed cell planes.
 	local.TerrainCosts = nil
+	local.heroMode = hero
 	row, placement, err := t.unitKeys().cheatPlacement(name, t, &local, alm.Unit{X: 12<<8 | 128, Y: 12<<8 | 128})
 	if err != nil {
 		return sim.Entity{}, nil, worn, err
@@ -128,19 +132,17 @@ func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, 
 	}
 	e.NativeClass = sim.NativeClass{}
 	e.NativeTraining = sim.NativeTraining{}
-	if member, ok := SummonedHero(name, t); hero && e.Humanoid && ok {
-		// Constructor mode 1 writes the player character's type word over the
-		// row's and keeps the sex bit out of the face byte (HERO-252, UNIT-698).
-		e.TypeID = member.ServerTypeID()
-		if e.SourceBinding.Class != 0 {
-			e.SourceBinding.TypeID, e.SourceBinding.Face = uint16(e.TypeID), uint8(member.FigureFace)
-		}
+	if member, ok := SummonedHero(name, t); hero && e.Humanoid && ok && e.SourceBinding.Class != 0 {
+		// Constructor mode 1 keeps the sex bit out of the face byte: the type
+		// word carries it (HERO-252, UNIT-698).
+		e.SourceBinding.Face = uint8(member.FigureFace)
 	}
 	return e, pack, worn, nil
 }
 
 // SummonedHero is the roster member of the Humans row name built as a player
-// character; the caller keys it to the actor it creates.
+// character; the caller keys it to the actor it creates. He is a mage when his
+// row gives him mana, whatever its type (UNIT-741).
 func SummonedHero(name string, t *Table) (PartyMember, bool) {
 	if t == nil || t.Humans == nil {
 		return PartyMember{}, false
@@ -149,7 +151,12 @@ func SummonedHero(name string, t *Table) (PartyMember, bool) {
 	if row < 1 {
 		return PartyMember{}, false
 	}
-	return rosterTemplate(alm.Unit{}, t, 0, row)
+	p, ok := rosterTemplate(alm.Unit{}, t, 0, row)
+	if mage := p.Profile.ManaColumn; ok && mage != p.Mage {
+		p.Mage = mage
+		p.FigureDir = string(data.FigureDirFor(mage, data.FigureDir(p.FigureDir).Female()))
+	}
+	return p, ok
 }
 
 // declareSpellCreatures builds, by CheatActor, every actor a second-game

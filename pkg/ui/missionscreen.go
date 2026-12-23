@@ -95,6 +95,20 @@ func (v *Viewer) SelectUnit(id uint32) bool {
 // dialogue closes, in their first-mission captures (DIV-2998).
 func (v *Viewer) HoldMinimapContent() { v.minimapHeld = true }
 
+// DimMinimapContent paints a loaded mission's minimap as its first picture:
+// the explored cells at half strength, the cells in sight among them, and no
+// object (MENU-508). MapStepped ends it; the picture stands until its next
+// repaint.
+func (v *Viewer) DimMinimapContent() { v.minimapDim = true }
+
+// MapStepped tells the minimap that the map has run a step, which brings the
+// cells in sight.
+func (v *Viewer) MapStepped() {
+	if v != nil {
+		v.minimapDim = false
+	}
+}
+
 // ReleaseMinimapContent ends a hold when no notice is open.
 func (v *Viewer) ReleaseMinimapContent() {
 	if !v.noticeOpen {

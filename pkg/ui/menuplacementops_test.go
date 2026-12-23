@@ -138,7 +138,7 @@ func TestPlacementRowsCarryTheirOperations(t *testing.T) {
 		second := g.profile.NativeMissionWindows
 		want := wideFrameHost
 		if second {
-			want = menuWindowHost{centred: true, underlay: mapUnderlay, backdrop: noBackdrop, transform: missionViewTransform, tipOnPanel: tipOnWindowPanel}
+			want = menuWindowHost{underlay: mapUnderlay, backdrop: noBackdrop, transform: missionViewTransform, tipOnPanel: tipOnWindowPanel}
 		}
 		if got := g.profile.placement().menuWindowHost; got != want {
 			t.Fatalf("%s game row %+v, want %+v", g.game, got, want)

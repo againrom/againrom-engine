@@ -108,26 +108,26 @@ func TestTheThreeDestinationsAreReachable(t *testing.T) {
 // here rather than taken from the layout helpers, so this test compares the
 // code against the decode rather than against itself.
 func TestTheDecodedRectangles(t *testing.T) {
-	if got, want := gameMenuPanelRect(gameMenuMission), image.Rect(100, 60, 440, 400); got != want {
+	if got, want := gameMenuPanelRect(gameMenuMission), image.Rect(172, 92, 460, 380); got != want {
 		t.Errorf("the mission panel is %v, want %v", got, want)
 	}
-	if got, want := gameMenuPanelRect(gameMenuTown), image.Rect(100, 100, 440, 340); got != want {
+	if got, want := gameMenuPanelRect(gameMenuTown), image.Rect(172, 124, 460, 348); got != want {
 		t.Errorf("the town panel is %v, want %v", got, want)
 	}
 	// Row 0 of the mission panel: 40 in from the left, 40 below the panel top,
-	// 252 wide, 30 high.
-	if got, want := gameMenuRowRect(gameMenuPanelRect(gameMenuMission), 0), image.Rect(140, 100, 392, 130); got != want {
+	// 208 wide, 30 high.
+	if got, want := gameMenuRowRect(gameMenuPanelRect(gameMenuMission), 0), image.Rect(212, 132, 420, 162); got != want {
 		t.Errorf("mission row 0 is %v, want %v", got, want)
 	}
-	if got, want := gameMenuRowRect(gameMenuPanelRect(gameMenuTown), 0), image.Rect(140, 140, 392, 170); got != want {
+	if got, want := gameMenuRowRect(gameMenuPanelRect(gameMenuTown), 0), image.Rect(212, 164, 420, 194); got != want {
 		t.Errorf("town row 0 is %v, want %v", got, want)
 	}
 	for _, s := range []gameMenuSurface{gameMenuMission, gameMenuTown} {
 		panel := gameMenuPanelRect(s)
 		for n := 0; n < 7; n++ {
 			r := gameMenuRowRect(gameMenuPanelRect(s), n)
-			if r.Dx() != 252 || r.Dy() != 30 {
-				t.Errorf("surface %d row %d is %dx%d, want 252x30", s, n, r.Dx(), r.Dy())
+			if r.Dx() != 208 || r.Dy() != 30 {
+				t.Errorf("surface %d row %d is %dx%d, want 208x30", s, n, r.Dx(), r.Dy())
 			}
 			if n > 0 && r.Min.Y-gameMenuRowRect(gameMenuPanelRect(s), n-1).Min.Y != 30 {
 				t.Errorf("surface %d row %d does not sit 30 below row %d", s, n, n-1)
@@ -526,10 +526,10 @@ func TestGameMenuPaintUsesDecodedRectangles(t *testing.T) {
 	paintGameMenu(ebiten.NewImage(frame.W, frame.H), nil, f.menuSurface, f.menuRows(), f.menuList, GameMenuProfile{})
 
 	want := []draw{
-		{kind: "fill", x: 100, y: 60, w: 340, h: 320, colour: gameMenuFill},
-		{kind: "stroke", x: 100.5, y: 60.5, w: 339, h: 319, colour: gameMenuBorder},
-		{kind: "fill", x: 140, y: 100, w: 252, h: 30, colour: gameMenuFocusFill},
-		{kind: "fill", x: 140, y: 190, w: 252, h: 30, colour: gameMenuDisabled},
+		{kind: "fill", x: 172, y: 76, w: 288, h: 320, colour: gameMenuFill},
+		{kind: "stroke", x: 172.5, y: 76.5, w: 287, h: 319, colour: gameMenuBorder},
+		{kind: "fill", x: 212, y: 116, w: 208, h: 30, colour: gameMenuFocusFill},
+		{kind: "fill", x: 212, y: 206, w: 208, h: 30, colour: gameMenuDisabled},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("vector draws = %#v, want %#v", got, want)

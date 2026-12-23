@@ -12,10 +12,25 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-// The owner reference shows one paragraph panel and a centred OK control.
-// Geometry uses the native frame and the existing installed popup art.
-var questPanelRect = image.Rect(80, 130, 560, 350)
-var questButtonRect = image.Rect(270, 304, 370, 328)
+// The objectives sheet stands on the dialog base, asked for at 576x500
+// (MENU-516). Relative to it: the title at y 48..64 between x 40 and 40 from
+// the right, the briefing from y 68 (R2-ENGINE-5828), the scroll bar 24 wide
+// at x 422 with the text ending at its left edge, and the 96x24 button
+// centred with its top 60 from the bottom (MENU-079).
+const (
+	questAskW, questAskH = 576, 500
+	questTextLeft        = 40
+	questTitleTop        = 48
+	questTextTop         = 68
+	questBarW            = 24
+	questBarInset        = 66
+	questButtonW         = 96
+	questButtonH         = 24
+	questButtonUp        = 60
+	// questGrowth is what the base adds under the last line or row before it
+	// snaps the height (R2-ENGINE-888).
+	questGrowth = 40
+)
 
 func (a *App) SetGameMenuArt(art *MenuPanelArt) {
 	a.flow.menuArt = art
@@ -24,7 +39,10 @@ func (a *App) SetGameMenuArt(art *MenuPanelArt) {
 	}
 }
 
-func (f *flow) questLines() []string {
+// questLines is the briefing's lines as the sheet draws them.
+func (f *flow) questLines() []string { return f.questLayout().Lines }
+
+func (f *flow) questWrap(width int) []string {
 	s := strings.TrimSpace(f.menuContext.Objective)
 	if s == "" && len(f.menuContext.Objectives) != 0 {
 		return nil
@@ -44,7 +62,7 @@ func (f *flow) questLines() []string {
 		if titled && i == 1 {
 			continue
 		}
-		wrapped := shopTipLines(f.menuFont, f.menuDisplayText(para), 400)
+		wrapped := shopTipLines(f.menuFont, f.menuDisplayText(para), width)
 		if titled && i <= 2 {
 			wrapped[0] = questIndent + wrapped[0]
 		}
@@ -58,13 +76,16 @@ const questIndent = " "
 // questLayout is the objectives window as drawn. Below the briefing stands
 // one row per shown objective: its 24x24 mark at x 48..72 from y - 3 beside
 // its text, wrapped from x 80 to 48 short of the right edge, the first row
-// 16 below the briefing's last drawn line (below its scroll area when the
-// briefing is longer than the area) and 10 px between rows (R2-ENGINE-888). The window
-// grows by its rows about the same centre; without rows it is the base panel.
+// 16 below the briefing's last drawn line and 10 px between rows
+// (R2-ENGINE-888). The height snaps to what the text and the rows need. A
+// briefing longer than the first height holds keeps that height and scrolls
+// (MENU-516); Visible is the number of its lines on the sheet.
 type questLayout struct {
-	Panel, Button, Bar image.Rectangle
-	Heading, Body      image.Point
-	Rows               []questRowLayout
+	Panel, Button, Bar, Title image.Rectangle
+	Body                      image.Point
+	Lines                     []string
+	Visible                   int
+	Rows                      []questRowLayout
 }
 
 // questRowInks is the text ink of an objective row by its mark frame: the
@@ -100,33 +121,39 @@ func (f *flow) questRowPitch() int { return f.questPitch() + 2 }
 
 func (f *flow) questLayout() questLayout {
 	pitch := f.questPitch()
-	left := questPanelRect.Min.X
-	y := questBarRect.Max.Y + 16
-	if n := len(f.questLines()); n <= max(1, questBarRect.Dy()/pitch) {
-		y = questBarRect.Min.Y + n*pitch + 16
+	first := newDialogGeometry(questAskW, questAskH)
+	w, below := first.W(), 0
+	texts := make([][]string, len(f.menuContext.Objectives))
+	for i, o := range f.menuContext.Objectives {
+		texts[i] = f.questRowLines(o.Text, w-128)
+		below += len(texts[i])*f.questRowPitch() + 10
 	}
-	var rows []questRowLayout
-	for _, o := range f.menuContext.Objectives {
-		lines := f.questRowLines(o.Text, questPanelRect.Dx()-128)
-		rows = append(rows, questRowLayout{Mark: o.Mark, MarkRect: image.Rect(left+48, y-3, left+72, y+21),
-			Text: image.Pt(left+80, y), Lines: lines})
-		y += len(lines)*f.questRowPitch() + 10
+	if below != 0 {
+		below += 16
 	}
-	grow := 0
-	if len(rows) != 0 {
-		grow = y - questBarRect.Max.Y
+	l := questLayout{Lines: f.questWrap(w - 2*questTextLeft)}
+	// The tallest text whose snapped height is still the first one.
+	room := max(1, (first.Dy()-dialogSnapBaseH+dialogSnapTileH-1-questGrowth-questTextTop-below)/pitch)
+	l.Visible = min(len(l.Lines), room)
+	if len(l.Lines) > room {
+		l.Lines = f.questWrap(w - questBarInset - questTextLeft)
 	}
-	d := image.Pt(0, max(0, questPanelRect.Min.Y-grow/2)-questPanelRect.Min.Y)
-	l := questLayout{
-		Panel:   image.Rect(questPanelRect.Min.X, questPanelRect.Min.Y, questPanelRect.Max.X, questPanelRect.Max.Y+grow).Add(d),
-		Button:  questButtonRect.Add(d).Add(image.Pt(0, grow)),
-		Bar:     questBarRect.Add(d),
-		Heading: image.Pt(120, 174).Add(d),
-		Body:    image.Pt(120, 194).Add(d),
+	bottom := questTextTop + l.Visible*pitch
+	g := newDialogGeometry(questAskW, (bottom+below+questGrowth)/dialogSnapTileH*dialogSnapTileH+dialogSnapBaseH)
+	if g.Dy() > frame.H+dialogShadowBand {
+		g = newTopDialogGeometry(questAskW, g.Dy())
 	}
-	for _, r := range rows {
-		r.MarkRect, r.Text = r.MarkRect.Add(d), r.Text.Add(d)
-		l.Rows = append(l.Rows, r)
+	at := func(x, y int) image.Point { return g.Min.Add(image.Pt(x, y)) }
+	h := g.Dy()
+	l.Panel = g.Body()
+	l.Button = g.Rect((w-questButtonW)/2, h-questButtonUp, (w+questButtonW)/2, h-questButtonUp+questButtonH)
+	l.Bar = g.Rect(w-questBarInset, questTextTop, w-questBarInset+questBarW, bottom)
+	l.Title = g.Rect(questTextLeft, questTitleTop, w-questTextLeft, questTitleTop+16)
+	l.Body = at(questTextLeft, questTextTop)
+	y := bottom + 16
+	for i, o := range f.menuContext.Objectives {
+		l.Rows = append(l.Rows, questRowLayout{Mark: o.Mark, MarkRect: g.Rect(48, y-3, 72, y+21), Text: at(80, y), Lines: texts[i]})
+		y += len(texts[i])*f.questRowPitch() + 10
 	}
 	return l
 }
@@ -152,10 +179,11 @@ func (f *flow) questRowLines(s string, width int) []string {
 
 func (f *flow) questRows() []gameMenuRow {
 	rows := []gameMenuRow{{Label: f.words.QuestHeading, Literal: true, Status: true}}
-	for _, line := range f.questLines() {
+	l := f.questLayout()
+	for _, line := range l.Lines {
 		rows = append(rows, gameMenuRow{Label: line, Literal: true, Status: true})
 	}
-	for _, r := range f.questLayout().Rows {
+	for _, r := range l.Rows {
 		for _, line := range r.Lines {
 			rows = append(rows, gameMenuRow{Label: line, Literal: true, Status: true})
 		}
@@ -185,10 +213,11 @@ func (a *App) questPicture() *image.RGBA {
 		font.Draw(pix, s, x+1, y+1, color.RGBA{A: 255})
 		font.Draw(pix, s, x, y, ink)
 	}
-	label(f.words.QuestHeading, l.Heading.X, l.Heading.Y, townShellText)
-	lines := f.questLines()
+	titleW, _ := font.Measure(f.words.QuestHeading)
+	label(f.words.QuestHeading, l.Title.Min.X+(l.Title.Dx()-titleW)/2, l.Title.Min.Y, townShellText)
+	lines := l.Lines
 	pitch := f.questPitch()
-	count := max(1, questBarRect.Dy()/pitch)
+	count := l.Visible
 	top := min(max(0, f.questTop), max(0, len(lines)-count))
 	for i := 0; i < count && top+i < len(lines); i++ {
 		label(lines[top+i], l.Body.X, l.Body.Y+i*pitch, townShellText)
@@ -212,8 +241,6 @@ func (a *App) questPicture() *image.RGBA {
 		Hover: inside, Inside: inside, Pressed: f.questPress.Pressed(0)})
 	return pix
 }
-
-var questBarRect = image.Rect(530, 194, 554, 294)
 
 // QuestObjectivePanel exposes the same CPU composition uploaded by Draw.
 func (a *App) QuestObjectivePanel() *image.RGBA {
@@ -272,13 +299,12 @@ func (a *App) stepQuestObjectives(in appInput) {
 	if wheeled(in) {
 		f.questTop = max(0, f.questTop+questList.wheelStep(in))
 	}
-	pitch := f.questPitch()
 	l := f.questLayout()
-	most := max(0, len(f.questLines())-max(1, 100/pitch))
+	most := max(0, len(l.Lines)-l.Visible)
 	f.questTop = min(f.questTop, most)
 	p, valid := a.windowToNativeFrame(in.CursorX, in.CursorY)
 	if most > 0 {
-		owner := scrollOwner{Bar: lineBar(l.Bar, f.questTop, most, 0), Spec: questList, Visible: max(1, 100/pitch),
+		owner := scrollOwner{Bar: lineBar(l.Bar, f.questTop, most, 0), Spec: questList, Visible: l.Visible,
 			Set: func(n int) { f.questTop = n }}
 		f.questBar.drive(&owner, p, valid, in)
 		if f.questBar.active() {

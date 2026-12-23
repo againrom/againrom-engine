@@ -176,26 +176,22 @@ func (r gameMenuRow) accelerator(selector int) (byte, bool) {
 	return gameMenuAccelerator(r.Label, r.Fallback, selector), true
 }
 
-// Panel geometry, in the fixed 640x480 frame (MENU-ESC-010, MENU-ART-014).
-// The immediates are the decoded ones: the mission panel is pushed as
-// 0x190/0x1b8/0x3c/0x64 and the town panel as 0x154/0x1b8/0x64/0x64.
+// Panel sizes the menu asks of the dialog base, in the fixed 640x480 frame
+// (MENU-ESC-010); the base snaps them to 296x296 and 296x232 (MENU-516).
 const (
-	gameMenuPanelLeft = 100
-	gameMenuPanelW    = 340
+	gameMenuPanelW = 340
 
-	gameMenuMissionTop = 60
-	gameMenuMissionH   = 340
-
-	gameMenuTownTop = 100
-	gameMenuTownH   = 240
+	gameMenuMissionH = 340
+	gameMenuTownH    = 240
 
 	// The row helper's own numbers: the first row's top is 0x28 = 40 below the
-	// panel's, the pitch is 0x1e = 30, the left inset is 0x28 = 40 and the
-	// right edge is the panel width less 0x30 = 48. So a row is 252x30.
+	// panel's, the pitch is 0x1e = 30, the left inset is 0x28 = 40, and the
+	// right edge is the snapped width less 0x30 = 48, 40 from the edge of the
+	// body, which is 8 narrower. So a row is 208x30.
 	gameMenuRowTop    = 40
 	gameMenuRowPitch  = 30
 	gameMenuRowLeft   = 40
-	gameMenuRowInsetR = 48
+	gameMenuRowInsetR = 40
 )
 
 // gameMenuBottomMargin is the room kept under the last row when mod rows make

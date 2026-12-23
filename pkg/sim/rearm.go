@@ -251,6 +251,11 @@ func (w *World) SetCombat(id EntityID, c CombatBlock) bool {
 		prior := w.effectDelta(id, EffectProtectionFire+EffectKind(k))
 		e.Protection[k] = c.Protection[k]
 		hasEffect := e.Humanoid && EffectKind(k) <= EffectProtectionEarth-EffectProtectionFire
+		if word, ok := e.protectionWord(EffectProtectionFire + EffectKind(k)); ok && e.Protection[k] == humanProtection(e.Spirit, word) {
+			// The block already holds the modifier word, and the word holds the
+			// standing effects with their whole amounts (MAGIC-908).
+			continue
+		}
 		if hasEffect {
 			e.Protection[k] += w.effectDelta(id, EffectProtectionFire+EffectKind(k))
 		}

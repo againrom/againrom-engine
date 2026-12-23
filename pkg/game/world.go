@@ -4539,6 +4539,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// Teleport arrivals reveal their surroundings before the same frame is
 	// pushed. Ordinary updates retain the periodic world-tick cadence.
 	mw.stampMoved()
+	mw.view.MapStepped()
 	if mw.world.Tick()%fogPeriod == 0 || mw.localTeleportArrived(report.Relocations) {
 		mw.refreshFog()
 		mw.view.RefreshCheatFog()

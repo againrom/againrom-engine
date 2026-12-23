@@ -932,6 +932,8 @@ func settleMission(r missionRequest, mw *mapWorld, v *ui.Viewer, ms *Mission, fo
 			}
 		}
 		v.HoldMinimapContent()
+	} else if r.snap != nil && v != nil {
+		v.DimMinimapContent()
 	}
 	return nil
 }

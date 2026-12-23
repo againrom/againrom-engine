@@ -62,7 +62,7 @@ func (w *World) postCandidates(i int, post cell) []int {
 	var out []int
 	ranks := map[int]postRingRank{}
 	for _, ci := range foes {
-		eachGroundBodyCell(post, &w.entities[ci], radius, func(at cell) {
+		w.eachGroundBodyCell(post, ci, radius, func(at cell) {
 			r := postRingRankOf(post, at)
 			best, listed := ranks[ci]
 			if !listed {

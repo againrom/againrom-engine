@@ -179,7 +179,7 @@ func TestSecondGameTownMenuRowsPostTheirActions(t *testing.T) {
 func TestSecondGameTownPopupPanelAndRows(t *testing.T) {
 	f := secondGameTownMenu(t, installedWords())
 	panel := gameMenuPanelRectFor(gameMenuTown, f.menuRows(), f.menuGeometryProfile())
-	if panel != image.Rect(100, 100, 540, 440) {
+	if panel != image.Rect(124, 92, 508, 380) {
 		t.Fatalf("popup panel %v", panel)
 	}
 	for n := range f.menuRows() {
@@ -189,7 +189,7 @@ func TestSecondGameTownPopupPanelAndRows(t *testing.T) {
 		}
 	}
 	first := openTownMenu(t)
-	if got := gameMenuPanelRectFor(gameMenuTown, first.menuRows(), first.menuGeometryProfile()); got != image.Rect(100, 100, 440, 340) {
+	if got := gameMenuPanelRectFor(gameMenuTown, first.menuRows(), first.menuGeometryProfile()); got != image.Rect(172, 124, 460, 348) {
 		t.Fatalf("first game town panel %v", got)
 	}
 	mission := openMissionMenu(t)

@@ -74,14 +74,13 @@ func TestMenuRowsReadTheProfileRows(t *testing.T) {
 	}
 }
 
+// Both games' menu windows stand on the dialog base: 296x296 at (172,92) in a
+// mission, 296x232 at (172,124) in a town (MENU-516), each body 8 less right
+// and down; the second game's town root asks for 440x340 and gets 392x296.
 func TestPlacementIsTodaysForBothGamesAndPlaces(t *testing.T) {
 	decoded := map[gameMenuSurface]image.Rectangle{
-		gameMenuMission: image.Rect(100, 60, 440, 400),
-		gameMenuTown:    image.Rect(100, 100, 440, 340),
-	}
-	centred := map[gameMenuSurface]image.Rectangle{
-		gameMenuMission: newDialogGeometry(340, 340).Body(),
-		gameMenuTown:    newDialogGeometry(340, 240).Body(),
+		gameMenuMission: image.Rect(172, 92, 460, 380),
+		gameMenuTown:    image.Rect(172, 124, 460, 348),
 	}
 	for _, g := range gameMenuProfiles {
 		second := g.profile.NativeMissionWindows
@@ -89,12 +88,8 @@ func TestPlacementIsTodaysForBothGamesAndPlaces(t *testing.T) {
 			t.Fatalf("%s game backdrop %v", g.game, got)
 		}
 		for _, place := range []gameMenuSurface{gameMenuMission, gameMenuTown} {
-			want := decoded[place]
-			if second {
-				want = centred[place]
-			}
-			if got := gameMenuPanelRect(place, g.profile); got != want {
-				t.Fatalf("%s game place %d profile panel %v want %v", g.game, place, got, want)
+			if got := gameMenuPanelRect(place, g.profile); got != decoded[place] {
+				t.Fatalf("%s game place %d profile panel %v want %v", g.game, place, got, decoded[place])
 			}
 			if got := gameMenuPanelRect(place); got != decoded[place] {
 				t.Fatalf("place %d default panel %v", place, got)
@@ -102,14 +97,14 @@ func TestPlacementIsTodaysForBothGamesAndPlaces(t *testing.T) {
 		}
 		mission := openMissionMenu(t)
 		mission.pages.menu = g.profile
-		if got := mission.menuPlacement(); (got.menuWindowHost == missionViewHost) != second || gameMenuPanelRect(gameMenuMission, got) != map[bool]image.Rectangle{false: decoded[gameMenuMission], true: centred[gameMenuMission]}[second] {
+		if got := mission.menuPlacement(); (got.menuWindowHost == missionViewHost) != second || gameMenuPanelRect(gameMenuMission, got) != decoded[gameMenuMission] {
 			t.Fatalf("%s game mission menu placement %+v", g.game, got)
 		}
 		town := openTownMenu(t)
 		town.pages.menu = g.profile
 		root := decoded[gameMenuTown]
 		if second {
-			root = image.Rect(100, 100, 540, 440)
+			root = image.Rect(124, 92, 508, 380)
 		}
 		if got := town.menuPlacement(); got.menuWindowHost != wideFrameHost || gameMenuPanelRect(gameMenuTown, got) != root || got.wash != g.profile.MissionBackdrop {
 			t.Fatalf("%s game town root placement %+v", g.game, got)

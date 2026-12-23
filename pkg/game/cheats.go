@@ -153,22 +153,9 @@ func (mw *mapWorld) cheatNotice(code int) {
 // name between the two main.txt lines the code selects (5 the unlock, 6 a
 // refusal, 7 a success), shown for the adapter's reply time.
 func (mw *mapWorld) cheatReply(code int, owner uint32) {
-	if code == 0 || mw.mission == nil || mw.mission.src == nil {
-		return
+	if code != 0 {
+		mw.postNameLine(221+2*(code-5), owner, mw.chatGame().replyTime)
 	}
-	lines := installText(mw.mission.src, cheatLinesSource.at(), InstallTextCode(mw.mission.src, mw.mission.edition())).lines()
-	index := 221 + 2*(code-5)
-	if index < 0 || index+1 >= len(lines) {
-		return
-	}
-	prefix, suffix := lines[index], lines[index+1]
-	if !strings.HasSuffix(prefix, " ") {
-		prefix += " "
-	}
-	if !strings.HasPrefix(suffix, " ") {
-		suffix = " " + suffix
-	}
-	mw.view.PostMessage(prefix+mw.cheatDisplayPlayerName(owner)+suffix, ui.MessageWhite, mw.chatGame().replyTime)
 }
 
 func cheatInteger(s string) int32 {

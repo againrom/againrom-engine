@@ -120,9 +120,10 @@ var latchSites = []struct {
 		if err := a.HeadlessGameMenuAction("objectives"); err != nil {
 			t.Fatal(err)
 		}
-		s := latchSite{app: a, inside: midOf(questButtonRect), elsewhere: image.Pt(questButtonRect.Max.X+4, questButtonRect.Min.Y+4),
+		ok := a.flow.questLayout().Button
+		s := latchSite{app: a, inside: midOf(ok), elsewhere: image.Pt(ok.Max.X+4, ok.Min.Y+4),
 			count: func() int { return boolCount(a.Screen() == ScreenMap) },
-			other: midOf(questButtonRect), otherDone: func() bool { return a.Screen() == ScreenMap }}
+			other: midOf(ok), otherDone: func() bool { return a.Screen() == ScreenMap }}
 		s.leave = func(t *testing.T) { s.key(t, "escape") }
 		s.back = func(t *testing.T) { a.flow.openGameMenu(ScreenMap); s.action(t, "objectives") }
 		return s

@@ -132,8 +132,8 @@ func TestPauseConfirmationPopulationAndDecodedGeometry(t *testing.T) {
 					t.Errorf("row %d accelerator = (%q,%v), want (%q,true)", i, got, ok, tc.keys[i])
 				}
 			}
-			if got := gameMenuPanelRect(f.menuPanelSurface()); got != image.Rect(100, 100, 440, 340) {
-				t.Fatalf("panel = %v, want decoded confirmation rectangle", got)
+			if got := gameMenuPanelRect(f.menuPanelSurface()); got != image.Rect(172, 124, 460, 348) {
+				t.Fatalf("panel = %v, want the snapped confirmation rectangle", got)
 			}
 		})
 	}

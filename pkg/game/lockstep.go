@@ -347,6 +347,8 @@ type turnSchedule struct {
 	// and timeOver names it as why the session went back to the map choice.
 	mapTicks            uint64
 	countdown, timeOver bool
+	// diplomacy is the local player's row after the last turn.
+	diplomacy map[uint32]byte
 }
 
 func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport, gen ...uint32) (*turnSchedule, error) {
@@ -563,6 +565,7 @@ func (mw *mapWorld) attachLockstep(localSlot uint32, transport TurnTransport, ge
 		}
 	}
 	mw.lockstep = sched
+	sched.diplomacy = mw.diplomacyRow()
 	mw.world.SetNetworkSession(true)
 	return nil
 }
@@ -616,6 +619,7 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 			deferred = append(deferred, mw.drainLocalPending()...)
 		}
 	}
+	mw.observeDiplomacy(turnCmds)
 	s.dropLeft(mw.world)
 	mw.dropDealLists(turnCmds)
 	localCmds = append(localCmds, deferred...)

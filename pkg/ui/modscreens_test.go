@@ -205,8 +205,9 @@ func TestGameMenuModRowIsClickableWhereItIsDrawn(t *testing.T) {
 	a := modTestApp(t, modTestScreens())
 	a.flow.openGameMenu(ScreenTown)
 	base := gameMenuBaseRows(gameMenuTown)
-	r := gameMenuRowRect(gameMenuPanelRect(gameMenuTown), base)
-	if p := gameMenuPanelRectFor(gameMenuTown, a.flow.menuRows()); !r.In(p) || p.Dy() <= gameMenuPanelRect(gameMenuTown).Dy() {
+	p := gameMenuPanelRectFor(gameMenuTown, a.flow.menuRows())
+	r := gameMenuRowRect(p, base)
+	if !r.In(p) || p.Dy() <= gameMenuPanelRect(gameMenuTown).Dy() {
 		t.Fatalf("mod row %v is not inside the grown panel %v", r, p)
 	}
 	click(a, midOf(r))
@@ -221,14 +222,11 @@ func TestGameMenuPanelIsDecodedWithoutModRows(t *testing.T) {
 		if got := gameMenuPanelRectFor(s, rows); got != gameMenuPanelRect(s) {
 			t.Errorf("surface %d: panel %v, decoded %v", s, got, gameMenuPanelRect(s))
 		}
-		// Loss control: one mod row grows the town panel and keeps the mission one.
+		// Loss control: one mod row grows both snapped panels.
 		rows = append(rows, gameMenuRow{Mod: 1})
 		got := gameMenuPanelRectFor(s, rows)
-		if s == gameMenuTown && got.Dy() <= gameMenuPanelRect(s).Dy() {
-			t.Errorf("a mod row did not grow the town panel")
-		}
-		if s == gameMenuMission && got != gameMenuPanelRect(s) {
-			t.Errorf("one mod row moved the mission panel: %v", got)
+		if got.Dy() <= gameMenuPanelRect(s).Dy() {
+			t.Errorf("a mod row did not grow panel %d: %v", s, got)
 		}
 	}
 }

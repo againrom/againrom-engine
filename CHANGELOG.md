@@ -198,6 +198,12 @@ modder or developer can notice gets no entry.
 - [BASE] On a player-made map a unit put on ground it cannot stand on, such as water, a tree or a building, or on another unit no longer appears in the mission, as in the original; one bad item in a sack no longer stops the map from loading, and the other items stay.
 - [ROM2] A mod can now add missions of its own to the campaign: they stand on the world map with their own point, title and text, or open right after a win, and the campaign goes on after them.
 - [ROM2] In the Russian edition, network deathmatch, team play and arena games now count points: a hero who kills a hero gains one and a hero killed by anyone else loses one, the character keeps them and the player list shows them, an arena round also ends at the point limit of the server file and shows its result, and in team play each side has a rune to steal once every player has typed #ready.
+- [BASE] In a network game a line and a sound now tell you when another player allies himself with you, breaks the alliance, or goes to war or makes peace with you.
+- [BASE] The menu under Esc now stands in the middle of the screen in its original size, in a mission and in the town, and the quest objectives window grows with its text.
+- [ROM1] The scrolls of the world map now wrap and place their text as the original does.
+- [BASE] When one of two protection spells ends, the other now keeps its full strength; before, a share hidden by the upper limit was lost.
+- [BASE] A large creature squeezed onto a partly taken place is now hit and healed only on the cells it really holds.
+- [BASE] After loading, the minimap first shows the known land dimmed and without marks, as the original does.
 
 ### For map makers and modders
 

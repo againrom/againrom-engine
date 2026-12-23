@@ -89,7 +89,8 @@ func TestAClickOutsideTheEscMenuReachesNothingInTheTown(t *testing.T) {
 // and none is one of the fixture's own units.
 func menuMapSpot(t *testing.T, f *popupFix) image.Point {
 	t.Helper()
-	panel := gameMenuPanelRect(gameMenuMission)
+	// The Keys row lengthens the mission's panel by 16 up and down.
+	panel := gameMenuPanelRect(gameMenuMission).Inset(-16)
 	win := f.v.place.WindowSize()
 	free := func(col, row int) bool {
 		for _, u := range popupEntities() {

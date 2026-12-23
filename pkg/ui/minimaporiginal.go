@@ -146,6 +146,9 @@ func (v *Viewer) minimapFogWord(col, row int) uint16 {
 	}
 	switch v.fogAt(col, row) {
 	case FogVisible:
+		if v.minimapDim {
+			return 0x8000
+		}
 		return 0xc000
 	case FogExplored:
 		return 0x8000

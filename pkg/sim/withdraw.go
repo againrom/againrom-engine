@@ -339,7 +339,7 @@ func (w *World) withdrawalHostiles(i int, radius int64) []int {
 	})
 	var out []int
 	for _, ci := range hostiles {
-		out = withdrawListAppend(out, ci, centre, &w.entities[ci], radius)
+		out = w.withdrawListAppend(out, ci, centre, radius)
 	}
 	return out
 }
@@ -347,19 +347,21 @@ func (w *World) withdrawalHostiles(i int, radius int64) []int {
 // withdrawListAppend appends hostile ci once per footprint cell inside the
 // square; a flyer is never listed. Both games list this way (AI-697,
 // R2-ENGINE-2871).
-func withdrawListAppend(out []int, ci int, centre cell, c *Entity, radius int64) []int {
-	eachGroundBodyCell(centre, c, radius, func(cell) { out = append(out, ci) })
+func (w *World) withdrawListAppend(out []int, ci int, centre cell, radius int64) []int {
+	w.eachGroundBodyCell(centre, ci, radius, func(cell) { out = append(out, ci) })
 	return out
 }
 
-// eachGroundBodyCell yields each cell of c's footprint inside the square about
-// centre; a flier stands in no ground slot (AI-697).
-func eachGroundBodyCell(centre cell, c *Entity, radius int64, yield func(cell)) {
+// eachGroundBodyCell yields each cell of actor ci's footprint inside the
+// square about centre that he really entered (UNIT-740); a flier stands in no
+// ground slot (AI-697).
+func (w *World) eachGroundBodyCell(centre cell, ci int, radius int64, yield func(cell)) {
+	c := &w.entities[ci]
 	if c.Domain == DomainAir {
 		return
 	}
 	eachFootprintCell(c.TokenSize, c.X, c.Y, edgeKeepAll, func(cx, cy int32) bool {
-		if at := (cell{x: cx, y: cy}); centre.chebyshevTo(at) <= radius {
+		if at := (cell{x: cx, y: cy}); centre.chebyshevTo(at) <= radius && w.enteredCell(ci, cx, cy) {
 			yield(at)
 		}
 		return true

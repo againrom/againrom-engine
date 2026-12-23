@@ -62,6 +62,10 @@ type Table struct {
 	Units  data.Collection
 	Humans data.Collection
 
+	// heroMode builds every person as a hero: his class is the hero band's by
+	// his sex and mana, not his row's type (UNIT-741).
+	heroMode bool
+
 	// Edition is the edition the table was read under, carried for the
 	// caller; nil is the first game's. This package reads none of it: the
 	// caller sets the three values below from the same edition.

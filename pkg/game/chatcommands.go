@@ -320,7 +320,7 @@ func (mw *mapWorld) chatSummon(row chatCommandRow, arg string, hero sim.Entity) 
 
 // enrolSummonedHero enters a Humans creature of the word hero into the roster
 // as a player character: it joins the party as a handed-over actor does and
-// goes on into the town (UNIT-698).
+// goes on into the town and the next mission (UNIT-698, UNIT-741).
 func (mw *mapWorld) enrolSummonedHero(id sim.EntityID, name string) {
 	member, ok := mapload.SummonedHero(name, mw.mission.table)
 	if !ok {

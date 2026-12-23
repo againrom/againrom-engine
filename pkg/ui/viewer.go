@@ -126,6 +126,7 @@ func (m Mode) String() string {
 type Viewer struct {
 	missionScreen       MissionScreen
 	minimapHeld         bool
+	minimapDim          bool
 	mtip                missionTip
 	graphics            GraphicsOptions
 	sackBoundaries      map[*terrain.StaticFrame]*terrain.StaticFrame

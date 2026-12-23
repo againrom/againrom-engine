@@ -239,6 +239,38 @@ func (w *World) holdsPresenceSlots() bool {
 	return w.savedCellPlanes != nil || w.HoldsSlotTable() && (w.savedMotion == nil || len(w.savedMotion.Motions) == 0)
 }
 
+// enteredCell reports whether actor i really entered cell (x, y) of its
+// footprint. A wide unit's placement stops at the first taken cell, so its
+// lists and the strikes find it only on the cells before that one (UNIT-740,
+// AI-1298). A World without slots, or whose slots hold no cell of the actor,
+// has the whole footprint entered.
+func (w *World) enteredCell(i int, x, y int32) bool {
+	e := &w.entities[i]
+	if e.TokenSize <= 1 || !w.holdsPresenceSlots() || w.slotHolds(e, x, y) {
+		return true
+	}
+	some := false
+	eachFootprintCell(e.TokenSize, e.X, e.Y, edgeKeepAll, func(cx, cy int32) bool {
+		some = w.slotHolds(e, cx, cy)
+		return !some
+	})
+	return !some
+}
+
+// slotHolds reports whether the slot of e's layer at cell (x, y) holds e.
+func (w *World) slotHolds(e *Entity, x, y int32) bool {
+	key, ok := savedPlaneKey(x, y)
+	if !ok {
+		return false
+	}
+	c := w.motionCell(key)
+	if c == nil {
+		return false
+	}
+	slot := motionSlot(c, e.Domain.layer())
+	return slot.Bound && slot.Entity == e.ID
+}
+
 func (w *World) enterPresenceCells(i int) {
 	if w.holdsPresenceSlots() {
 		e := w.entities[i]

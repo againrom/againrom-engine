@@ -183,8 +183,12 @@ func townWorldMapScreen(t TownScreen) (TownWorldMapScreen, bool) {
 const (
 	worldMapCardW = 164
 	worldMapCardH = 40
-	// worldMapTextDrop lowers the title and detail lines so they sit centred
-	// between the scroll's two rolls.
+	// The scroll's pieces: a middle piece of 16 between two rolls of 12, one
+	// behind the title and the rest behind the text (TEXT-328).
+	worldMapRollH  = 12
+	worldMapPieceH = 16
+	// worldMapTextDrop lowers the title from the middle of the first middle
+	// piece (TOWN-607).
 	worldMapTextDrop   = 2
 	worldMapCardPage   = 3
 	worldMapBallStride = 8
@@ -199,6 +203,19 @@ func WorldMapCardRect(slot int) image.Rectangle {
 	return image.Rect(x, 0, x+worldMapCardW, worldMapCardH)
 }
 
+// worldMapCardText is the wrap width of a card's lines and the rectangle that
+// holds them on an unrolled card r: 150 wide from 4 right of a mission card's
+// edge, 107 on the town card, from the first middle piece's end to the lower
+// roll (TEXT-338).
+func worldMapCardText(r image.Rectangle, index int) (wrap int, box image.Rectangle) {
+	wrap = 150
+	w := wrap
+	if index < 0 {
+		wrap, w = r.Dx(), 107
+	}
+	return wrap, image.Rect(r.Min.X+4, r.Min.Y+worldMapRollH+worldMapPieceH, r.Min.X+4+w, r.Max.Y-worldMapRollH)
+}
+
 func worldMapCardDetail(v WorldMapView, index int) []string {
 	if !v.ScrollHovered || v.Hovered != index {
 		return nil
@@ -211,10 +228,11 @@ func worldMapCardDetail(v WorldMapView, index int) []string {
 		return nil
 	}
 	detail, payment := v.Words.WorldHomeDetail, 0
-	width := WorldMapCardRect(-1).Dx() - 20
+	width, _ := worldMapCardText(WorldMapCardRect(-1), -1)
 	if index >= 0 && index < len(v.Missions) {
 		m := v.Missions[index]
-		detail, payment, width = m.Briefing, m.Payment, worldMapCardW-20
+		detail, payment = m.Briefing, m.Payment
+		width, _ = worldMapCardText(WorldMapCardRect(0), index)
 		if m.Problem != "" {
 			detail = m.Problem
 		}
@@ -253,7 +271,7 @@ func worldMapCardRect(v WorldMapView, index, slot int) image.Rectangle {
 	if font != nil {
 		if n := len(worldMapCardDetail(v, index)); n > 0 {
 			// Whole middle pieces of 16 pixels (TEXT-328).
-			r.Max.Y += int(float64(n*font.Height())/16+0.9) * 16
+			r.Max.Y += int(float64(n*font.Height())/worldMapPieceH+0.9) * worldMapPieceH
 		}
 	}
 	return r
@@ -491,22 +509,25 @@ func drawWorldMapCard(dst *image.RGBA, v WorldMapView, index, slot int, title, _
 		top, paper, bottom = v.Pressed[0], v.Pressed[2], v.Pressed[1]
 	}
 	drawWorldMapScrollFrame(dst, r, top, paper, bottom, false)
-	clipped := dst.SubImage(r.Inset(7)).(*image.RGBA)
+	clipped := dst.SubImage(r).(*image.RGBA)
 	if v.Font != nil {
 		// The mission title files end in a line break; measuring it would put
 		// the visible ink left of the scroll's centre.
 		title = strings.TrimSpace(title)
 		w, _ := v.Font.Measure(title)
-		v.Font.Draw(clipped, title, max(r.Min.X+8, r.Min.X+(r.Dx()-w)/2), r.Min.Y+12+worldMapTextDrop, worldMapInk)
+		v.Font.Draw(clipped, title, max(r.Min.X+8, r.Min.X+(r.Dx()-w)/2), r.Min.Y+worldMapRollH+worldMapPieceH/2+worldMapTextDrop-v.Font.Height()/2, worldMapInk)
 	}
 	font := v.DetailFont
 	if font == nil {
 		font = v.Font
 	}
 	if font != nil {
-		for i, line := range worldMapCardDetail(v, index) {
+		lines := worldMapCardDetail(v, index)
+		_, box := worldMapCardText(r, index)
+		y := box.Min.Y + (box.Dy()-len(lines)*font.Height())/2 - 1
+		for i, line := range lines {
 			w, _ := font.Measure(line)
-			font.Draw(clipped, line, r.Min.X+(r.Dx()-w)/2, r.Min.Y+28+worldMapTextDrop+i*font.Height(), worldMapInk)
+			font.Draw(clipped, line, box.Min.X+box.Dx()/2-w/2, y+i*font.Height(), worldMapInk)
 		}
 	}
 }

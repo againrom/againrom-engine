@@ -10,12 +10,12 @@ import (
 	"againrom/pkg/render/frame"
 )
 
-// menuWindowPlacement places a window the menu hosts: its panels, its wash
-// and its host, whose operations are what every surface asks. Its frame is
-// missionMenuRect.
+// menuWindowPlacement places a window the menu hosts: the sizes its panels
+// ask of the dialog base, its wash and its host, whose operations are what
+// every surface asks. Its frame is missionMenuRect.
 type menuWindowPlacement struct {
 	menuWindowHost
-	mission, town image.Rectangle
+	mission, town image.Point
 	wash          color.RGBA
 }
 
@@ -29,7 +29,6 @@ func (pl menuWindowPlacement) frame(s frameSpec) dialogFrame {
 // operations a surface calls: the map held under it, the art behind it, the
 // mapping between window and frame, and where its hover tip is painted.
 type menuWindowHost struct {
-	centred    bool
 	underlay   menuUnderlay
 	backdrop   menuBackdrop
 	transform  menuTransform
@@ -67,18 +66,17 @@ const (
 	tipOnWindowPanel
 )
 
-// wideFrameHost is the first game's; missionViewHost centres every hosted
-// window over the held mission view.
+// wideFrameHost is the first game's; missionViewHost hosts every window over
+// the held mission view.
 var (
 	wideFrameHost   = menuWindowHost{}
-	missionViewHost = menuWindowHost{centred: true, underlay: mapUnderlay, backdrop: noBackdrop,
+	missionViewHost = menuWindowHost{underlay: mapUnderlay, backdrop: noBackdrop,
 		transform: missionViewTransform, tipOnPanel: tipOnWindowPanel}
 )
 
 // wideFramePlacement is the first game's.
 var wideFramePlacement = menuWindowPlacement{menuWindowHost: wideFrameHost,
-	mission: image.Rect(gameMenuPanelLeft, gameMenuMissionTop, gameMenuPanelLeft+gameMenuPanelW, gameMenuMissionTop+gameMenuMissionH),
-	town:    image.Rect(gameMenuPanelLeft, gameMenuTownTop, gameMenuPanelLeft+gameMenuPanelW, gameMenuTownTop+gameMenuTownH)}
+	mission: image.Pt(gameMenuPanelW, gameMenuMissionH), town: image.Pt(gameMenuPanelW, gameMenuTownH)}
 
 // placement is the placement builder.
 func (p GameMenuProfile) placement() menuWindowPlacement {
@@ -101,34 +99,27 @@ func placementOf(at []menuPlacer) menuWindowPlacement {
 	return wideFramePlacement
 }
 
+// panel is the body of surface s: both games' menu windows stand on the
+// dialog base, which snaps the size and centres it (MENU-516).
 func (pl menuWindowPlacement) panel(s gameMenuSurface) image.Rectangle {
-	h, r := gameMenuMissionH, pl.mission
+	size := pl.mission
 	if s == gameMenuTown {
-		h, r = gameMenuTownH, pl.town
+		size = pl.town
 	}
-	if pl.centred {
-		return newDialogGeometry(gameMenuPanelW, h).Body()
-	}
-	return r
+	return newDialogGeometry(size.X, size.Y).Body()
 }
 
-// grow lengthens panel p to need; a centred panel is centred again with its
-// shadow in the native canvas.
+// grow lengthens panel p to need and centres it again with its shadow in the
+// native canvas.
 func (pl menuWindowPlacement) grow(p image.Rectangle, need int) image.Rectangle {
 	p.Max.Y = p.Min.Y + need
-	if pl.centred {
-		box := windowFrame(p, nil).rect()
-		p = p.Add(image.Pt(0, (frame.H-box.Dy())/2-box.Min.Y))
-	}
-	return p
+	box := windowFrame(p, nil).rect()
+	return p.Add(image.Pt(0, (frame.H-box.Dy())/2-box.Min.Y))
 }
 
-// widen gives a centred panel whole dialog tiles of width until it is need
-// wide or the next tile would leave the native canvas, and centres it again.
+// widen gives a panel whole dialog tiles of width until it is need wide or
+// the next tile would leave the native canvas, and centres it again.
 func (pl menuWindowPlacement) widen(p image.Rectangle, need int) image.Rectangle {
-	if !pl.centred {
-		return p
-	}
 	for p.Dx() < need && p.Dx()+dialogSnapTileW+dialogShadowBand <= frame.W {
 		p.Max.X += dialogSnapTileW
 	}
@@ -279,7 +270,7 @@ func (f *flow) menuPlacement() menuWindowPlacement {
 		pl.menuWindowHost = wideFrameHost
 	}
 	if f.pages.menu.TownRootPanel != (image.Rectangle{}) && f.menuPageRow().root {
-		pl.town = f.pages.menu.TownRootPanel
+		pl.town = f.pages.menu.TownRootPanel.Size()
 	}
 	return pl
 }

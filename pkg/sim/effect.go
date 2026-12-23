@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"encoding/binary"
 	"sort"
 
 	"againrom/pkg/intmath"
@@ -268,7 +269,13 @@ func (w *World) applyEffectDeltaMode(i int, kind EffectKind, amount int32, mode 
 	if !moves {
 		return 0, false
 	}
-	nativeModifierEffectDelta(&next, kind, landed)
+	if _, whole := before.protectionWord(kind); whole {
+		// The modifier word took the whole amount, so the record keeps it and
+		// its end takes only its own share (MAGIC-908).
+		landed = amount
+	} else {
+		nativeModifierEffectDelta(&next, kind, landed)
+	}
 	if kind == EffectSpeed && next.nativeHumanoid() && next.SpeedModifier != before.SpeedModifier+landed {
 		next.clearSpeedModifierBasis()
 	}
@@ -371,12 +378,38 @@ func effectLandingMode(r Rules, e Entity, kind EffectKind, amount int32, mode Ef
 		}
 		k := int(kind - EffectProtectionFire)
 		before := e.Protection[k]
+		if word, ok := e.protectionWord(kind); ok {
+			was := humanProtection(e.Spirit, word)
+			word = max(0, intmath.Add32(word, amount))
+			e.NativeBasis = e.NativeBasis.WithModifierWord(48+2*k, word)
+			amount = humanProtection(e.Spirit, word) - was
+		}
 		v := max(0, intmath.Add32(before, amount))
 		v = min(v, rules.HumanProtectionCeiling(e.Spirit))
 		e.Protection[k] = v
 		return e, v - before, true
 	}
 	return e, 0, false
+}
+
+// protectionWord is the modifier word of a native Human's protection kind,
+// where its basis knows it. Every timed effect and worn item stands in it with
+// its whole amount (MAGIC-908).
+func (e *Entity) protectionWord(kind EffectKind) (int32, bool) {
+	if kind < EffectProtectionFire || kind > EffectProtectionEarth || !e.nativeHumanoid() {
+		return 0, false
+	}
+	at := 48 + 2*int(kind-EffectProtectionFire)
+	if !e.NativeBasis.ModifierByteKnown(at) || !e.NativeBasis.ModifierByteKnown(at+1) {
+		return 0, false
+	}
+	return int32(int16(binary.LittleEndian.Uint16(e.NativeBasis.Modifier[at:]))), true
+}
+
+// humanProtection is a Human's protection as the derive stores it: Spirit/2
+// plus the modifier word, held to its two bounds and then to 0 (MAGIC-908).
+func humanProtection(spirit, word int32) int32 {
+	return max(0, min(intmath.Add32(spirit/2, word), rules.HumanProtectionCeiling(spirit)))
 }
 
 func (w *World) removeAttachedAt(i int) bool {

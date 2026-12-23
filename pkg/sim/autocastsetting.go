@@ -494,7 +494,7 @@ func (w *World) areaListOrder(ci int, candidates []int, reach int64, groundSlotO
 			continue
 		}
 		eachFootprintCell(t.TokenSize, t.X, t.Y, edgeKeepAll, func(cx, cy int32) bool {
-			if c := (cell{x: cx, y: cy}); centre.chebyshevTo(c) <= reach {
+			if c := (cell{x: cx, y: cy}); centre.chebyshevTo(c) <= reach && w.enteredCell(ti, cx, cy) {
 				at[c] = append(at[c], ti)
 			}
 			return true
