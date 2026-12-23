@@ -66,7 +66,7 @@ func (e *MapEditor) heightModeGridSpec() (*popupGrid, bool) {
 	if e.shownBrush().grid != brushGridHeight {
 		return nil, false
 	}
-	g := &popupGrid{Side: heightModeSide, Rows: 1, Cols: int(heightModeCount), RowHeads: []string{e.word("editor.brush.mode")}}
+	g := &popupGrid{Side: heightModeSide, Rows: 1, Cols: int(heightModeCount), RowHeads: []string{e.word("editor.brush.mode")}, Act: e.heightModePress}
 	for m := range heightModeCount {
 		g.Cells = append(g.Cells, popupGridCell{Icon: heightModeIcon(m), Pressed: m == e.brush.heightMode, Tip: e.heightModeWord(m)})
 	}

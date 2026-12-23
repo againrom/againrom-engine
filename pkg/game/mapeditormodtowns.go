@@ -232,16 +232,12 @@ func townsOfferName(k town.OfferKey) string { return offerRowOf(k.Table).Name(k)
 // townsFields is W's Towns page: a list of towns, each with its own fields
 // and the table of its tavern offers; an offer's fields are the offer's
 // view (Detail). A change shows its mark and the game's value beside it.
-func (s *mapInspectionEdits) townsFields() (out []ui.InspectionField) {
+func (s *mapInspectionEdits) townsFields(held pageView) (out []ui.InspectionField, _ error) {
 	x := s.inspector
-	if !s.modPageHolds() || s.workspace.Project == nil {
-		return nil
-	}
-	book := s.townsBook()
+	book, d := s.townsBook(), held.project
 	if book == nil {
-		return nil
+		return nil, nil
 	}
-	d := s.workspace.Project
 	var sets map[string]mod.Strings
 	if textRead, err := s.heldRows(d, nil, textFiles()...); err == nil {
 		sets = textRead.Strings
@@ -249,7 +245,6 @@ func (s *mapInspectionEdits) townsFields() (out []ui.InspectionField) {
 	shown, off, base, err := s.townOffers(s.workspace)
 	if err != nil {
 		shown, off = nil, nil
-		defer func() { out = append(out, x.pageLine(ui.NoteWarning, "error", "", err.Error())) }()
 	}
 	main, _ := s.campaignMissions(d)
 	cur := func(n int) []ui.InspectionChoice { return s.characterChoices(n) }
@@ -418,11 +413,9 @@ func (s *mapInspectionEdits) townsFields() (out []ui.InspectionField) {
 		for _, r := range rows {
 			out = append(out, offerView(r)...)
 		}
-		for j := start; j < len(out); j++ {
-			out[j].Group = label
-		}
+		inGroup(label, out[start:])
 	}
-	return out
+	return out, err
 }
 
 // townsListed are the towns the Towns page lists: the game's and the mod's,
@@ -926,17 +919,6 @@ func (s *mapInspectionEdits) offerOffFields(r town.OfferRow) []ui.InspectionFiel
 	return []ui.InspectionField{{Key: townsOfferName(s.townsBook().offerTable().Key(r)) + "drop", Label: x.word("editor.towns.offer.on"), Meaning: x.word("editor.towns.offer.on.hint"), Action: true, Column: 1}}
 }
 
-// setTownsField makes one edit of the Towns page one draft step, the value
-// untrimmed (a talk text keeps its spaces); the draft
-// passes the game's check or is refused with its words.
-func (s *mapInspectionEdits) setTownsField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, func(k, _ string) (*ui.InspectionDocument, error) { return s.townsEdit(k, value) })
-}
-
-func (s *mapInspectionEdits) townsEdit(key, value string) (*ui.InspectionDocument, error) {
-	return s.changeWorkspace(func(w *editorWorkspaceState) error { return s.townsPageDraft(kindFiles{s: s, w: w}, key, value) })
-}
-
 // townsPageDraft is the Towns page's edit of key to value in the draft step
 // k; a town's or an offer's edit leaves a draft the game's check passes.
 func (s *mapInspectionEdits) townsPageDraft(k kindFiles, key, value string) error {
@@ -1033,7 +1015,7 @@ func (s *mapInspectionEdits) townsPageDraft(k kindFiles, key, value string) erro
 // offer by its town, chapter and character, among its town's rows, and in
 // a game of inns each inn offer by its topic and character; an offer's
 // removal is its drop button, which switches a game offer off.
-var townsRows = pageRows{spaces: true, files: heldFiles(), draft: (*mapInspectionEdits).townsPageDraft,
+var townsRows = pageRows{spaces: true, files: heldFiles(), draft: (*mapInspectionEdits).townsPageDraft, page: (*mapInspectionEdits).townsFields,
 	kinds: []pageKind{{name: "town", ids: func(s *mapInspectionEdits, _ mod.Data) []string {
 		book := s.townsBook()
 		if book == nil || s.workspace.Project == nil {

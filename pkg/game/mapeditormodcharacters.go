@@ -98,25 +98,21 @@ func (s *mapInspectionEdits) addModDolls(f *ui.InspectionField, dir data.FigureD
 
 // charactersFields is the Characters page: the mod's characters, each with
 // the companion fields of the character that is a companion.
-func (s *mapInspectionEdits) charactersFields() []ui.InspectionField {
-	out := s.characterRowFields()
-	if len(out) == 1 && out[0].Key == "error" {
-		return out
-	}
-	read, err := s.heldRows(s.workspace.Project, s.characterNames, mod.CharactersFile)
+func (s *mapInspectionEdits) charactersFields(read pageView) ([]ui.InspectionField, error) {
+	out, err := s.characterRowFields(read)
 	if err != nil {
-		return out
+		return nil, err
 	}
 	rows := read.Characters.Rows
 	groups := s.characterHeadings(rows)
-	comp := s.companionsFieldsUnder(func(j mod.CompanionJoin) string {
+	comp := s.companionsFieldsUnder(read, func(j mod.CompanionJoin) string {
 		return s.companionGroup(rows, groups, j)
 	})
 	comp = s.heroCompanionFields(comp)
 	if len(comp) == 0 {
-		return out
+		return out, nil
 	}
-	return characterCompanionFields(out, comp)
+	return characterCompanionFields(out, comp), nil
 }
 
 // heroJoins are the starting hero and the install's own companions of the
@@ -246,19 +242,12 @@ func characterCompanionFields(out, comp []ui.InspectionField) []ui.InspectionFie
 	return append(out, top...)
 }
 
-func (s *mapInspectionEdits) characterRowFields() []ui.InspectionField {
+func (s *mapInspectionEdits) characterRowFields(read pageView) ([]ui.InspectionField, error) {
 	x := s.inspector
-	if !s.modPageHolds() {
-		return nil
-	}
-	read, err := s.heldRows(s.workspace.Project, s.characterNames, mod.CharactersFile)
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
 	rows := read.Characters
 	if len(rows.Rows) == 0 && !s.characterAdding {
 		return []ui.InspectionField{{Key: "begin", Label: x.word("editor.characters.add"),
-			Meaning: x.word("editor.characters.add.hint"), Action: true, Column: 1}}
+			Meaning: x.word("editor.characters.add.hint"), Action: true, Column: 1}}, nil
 	}
 	out := []ui.InspectionField{s.characterSources("new", x.word("editor.characters.add"), x.word("editor.characters.add.hint")),
 		s.characterSources("change", x.word("editor.characters.change"), x.word("editor.characters.change.hint"))}
@@ -266,10 +255,11 @@ func (s *mapInspectionEdits) characterRowFields() []ui.InspectionField {
 		out = append(out, ui.InspectionField{Key: "cancel", Label: x.word("editor.characters.cancel"),
 			Meaning: x.word("editor.characters.cancel.hint"), Action: true, Column: 1})
 	}
-	if read, err = s.heldRows(s.workspace.Project, nil, textFiles()...); err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
+	texts, err := s.heldRows(read.project, nil, textFiles()...)
+	if err != nil {
+		return nil, err
 	}
-	sets := read.Strings
+	sets := texts.Strings
 	heads := s.characterHeadings(rows.Rows)
 	for i, r := range rows.Rows {
 		prefix := "character." + strconv.Itoa(i) + "."
@@ -291,11 +281,9 @@ func (s *mapInspectionEdits) characterRowFields() []ui.InspectionField {
 		}
 		out = append(out, ui.InspectionField{Key: prefix + "remove", Label: x.word("editor.characters.remove"),
 			Meaning: x.word("editor.characters.remove.hint"), Action: true, Column: 1})
-		for j := start; j < len(out); j++ {
-			out[j].Group = name
-		}
+		inGroup(name, out[start:])
 	}
-	return out
+	return out, nil
 }
 
 // templateSource reports that id is a row a Characters choice offers: a
@@ -407,21 +395,14 @@ func (s *mapInspectionEdits) setTemplateField(r *mod.CharacterRow, field, value 
 	return err
 }
 
-func (s *mapInspectionEdits) setCharactersField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, func(k, _ string) (*ui.InspectionDocument, error) {
-		if k == companionsAddKey || strings.HasPrefix(k, "join.") {
-			return s.companionsEdit(k, value)
-		}
-		return s.charactersEdit(k, value)
-	})
-}
-
+// charactersEdit is one field of the page; the add choices show while a
+// character is being added.
 func (s *mapInspectionEdits) charactersEdit(key, value string) (*ui.InspectionDocument, error) {
 	if key == "begin" || key == "cancel" {
 		s.characterAdding = key == "begin"
 		return nil, nil
 	}
-	doc, err := s.editKind(func(k kindFiles) error { return s.charactersDraft(k, key, value) })
+	doc, err := s.editKind(func(k kindFiles) error { return s.charactersPageDraft(k, key, value) })
 	if err == nil && (key == "new" || key == "change") && value != "0" {
 		s.characterAdding = false
 	}
@@ -438,6 +419,8 @@ var charactersRows = pageRows{
 		placedKind("join", func(d mod.Data) int { return len(d.Companions.Joins) }),
 	},
 	draft:  (*mapInspectionEdits).charactersPageDraft,
+	page:   (*mapInspectionEdits).charactersFields,
+	edit:   (*mapInspectionEdits).charactersEdit,
 	files:  heldFiles(mod.CharactersFile, mod.CompanionsFile),
 	text:   func(s *mapInspectionEdits) rowText { return s.characterNames },
 	spaces: true,

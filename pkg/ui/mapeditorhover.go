@@ -165,7 +165,7 @@ func (e *MapEditor) tipAt(p image.Point) (popupTip, bool) {
 	if label, pic, r, ok := e.choiceTipAt(p); ok {
 		return hoverTip(bounds, body, r, label, pic), true
 	}
-	if e.placeOwnerDropdownHit(p) {
+	if e.overOpenList(e.chromeHit(p), p) {
 		return popupTip{}, false
 	}
 	if cell, r, ok := e.gridCellAt(p); ok {
@@ -193,7 +193,7 @@ func (e *MapEditor) tipAt(p image.Point) (popupTip, bool) {
 			return popupTipAt(bounds, body, body, popupSpec{List: d.List}, l, p, true)
 		}
 		return popupTipAt(bounds, e.font, body, popupSpec{}, e.searchLayout(), p, true)
-	case id == popMenu || e.openDropdownHit(p) || e.promptDropdownHit(p):
+	case id == popMenu:
 		return popupTip{}, false
 	}
 	for i := len(e.tip.windows) - 1; i >= 0; i-- {

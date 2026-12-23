@@ -34,7 +34,7 @@ func (e *MapEditor) terrainVariantGridSpec() (*popupGrid, bool) {
 	}
 	fill := e.brushFill()
 	cols, rows := terrainVariantShape(n)
-	g := &popupGrid{Top: e.brush.variantTop, Cols: cols, LeastRows: 1}
+	g := &popupGrid{Top: e.brush.variantTop, TopAt: &e.brush.variantTop, Act: e.terrainVariantPress, Cols: cols, LeastRows: 1}
 	for group, head := range []string{"editor.brush.variants.pick", "editor.brush.variants.random"} {
 		for r := range rows {
 			if r == 0 {

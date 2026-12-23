@@ -17,7 +17,7 @@ import (
 // globalsRows is the Globals page as rows: written whole, and its save
 // gate, which refuses a file the game cannot read, naming the file.
 var globalsRows = pageRows{kinds: []pageKind{placedKind("global", func(d mod.Data) int { return len(d.Globals.Globals) })},
-	draft: (*mapInspectionEdits).globalsDraft, files: heldFiles(mod.GlobalsFile), save: "editor.globals.err.save"}
+	draft: (*mapInspectionEdits).globalsDraft, page: (*mapInspectionEdits).globalsFields, files: heldFiles(mod.GlobalsFile), save: "editor.globals.err.save"}
 
 // globalLabel names a global where the page shows it.
 func globalLabel(g mod.Global) string { return g.Name }
@@ -160,24 +160,13 @@ func path0(name string) string {
 
 // globalsFields is W's Globals page: the New button, then each global's
 // name, number, starting value, note, users and removal.
-func (s *mapInspectionEdits) globalsFields() []ui.InspectionField {
+func (s *mapInspectionEdits) globalsFields(held pageView) ([]ui.InspectionField, error) {
 	x := s.inspector
-	if !s.modPageHolds() {
-		return nil
-	}
-	project, err := s.projectOrOpen()
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
-	held, err := x.modGlobalData(project)
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
 	add := ui.InspectionField{Key: ui.GlobalNewKey, Label: x.word("editor.globals.add"), Meaning: x.word("editor.globals.add.help"), Action: true, Column: 1}
 	out := []ui.InspectionField{add}
 	users := s.globalUsers(s.workspace)
 	lang := x.pageLanguage()
-	for i, g := range held {
+	for i, g := range held.Globals.Globals {
 		key := "global." + strconv.Itoa(i) + "."
 		start := len(out)
 		name := workspaceText(key+"name", x.word("editor.globals.name"), g.Name)
@@ -192,25 +181,14 @@ func (s *mapInspectionEdits) globalsFields() []ui.InspectionField {
 		}
 		out = append(out, name, x.pageLine(ui.NoteNone, key+"id", "", fmt.Sprintf(x.word("editor.globals.id"), g.ID)), initial, note, x.pageLine(ui.NoteInfo, key+"users", "", used),
 			ui.InspectionField{Key: key + "remove", Label: x.word("editor.globals.remove"), Meaning: x.word("editor.globals.remove.help"), Action: true, Column: 1})
-		for k := start; k < len(out); k++ {
-			out[k].Group = globalLabel(g)
-		}
+		inGroup(globalLabel(g), out[start:])
 	}
-	return out
+	return out, nil
 }
 
 // editGlobals is one draft step of the globals file in the project w.
 func (s *mapInspectionEdits) editGlobals(w *editorWorkspaceState, edit func(*mod.GlobalData) error) error {
 	return kindFiles{s: s, w: w}.editRows(nil, []string{mod.GlobalsFile}, func(d *mod.Data) error { return edit(&d.Globals) })
-}
-
-// setGlobalsField makes one edit of the Globals page a draft step.
-func (s *mapInspectionEdits) setGlobalsField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, s.globalsEdit)
-}
-
-func (s *mapInspectionEdits) globalsEdit(key, value string) (*ui.InspectionDocument, error) {
-	return s.editKind(func(k kindFiles) error { return s.globalsDraft(k, key, value) })
 }
 
 // globalsDraft is the Globals page's edit of key to value in the draft

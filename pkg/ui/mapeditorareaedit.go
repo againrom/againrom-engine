@@ -448,29 +448,11 @@ func refCount(b bool) int {
 	return 0
 }
 
-// The shared-node notice's buttons, in order.
-const (
-	areaSharedGo = iota
-	areaSharedStay
-)
-
 // areaSharedSpec is the notice before a change reaches other triggers or
 // pairs.
 func (e *MapEditor) areaSharedSpec() popupSpec {
 	return e.questionSpec(question{title: e.word("editor.area.sharedtitle"), notes: e.prompt.area.notes,
 		buttons: []string{e.word("editor.area.change"), e.word("editor.button.cancel")}})
-}
-
-// areaSharedPress is a press on the shared-node notice.
-func (e *MapEditor) areaSharedPress(p image.Point) {
-	s, _ := e.promptSpec()
-	part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p)
-	switch {
-	case part == popupClose || part == popupButton && n == areaSharedStay:
-		e.cancelPopup()
-	case part == popupButton && n == areaSharedGo:
-		e.areaSharedContinue()
-	}
 }
 
 // areaSharedContinue leaves the notice and writes the edit it held.
@@ -521,12 +503,6 @@ func (e *MapEditor) areaDrawn(h *areaHandle) {
 	e.openPrompt(editorPrompt{kind: promptAreaTrigger, area: &areaPrompt{box: box, choice: choice}})
 }
 
-// The trigger choice's buttons, in order.
-const (
-	areaCreateGo = iota
-	areaCreateStay
-)
-
 // areaTriggerSpec is the trigger choice: the box as its note, what the box
 // becomes behind the title's (?), the trigger drop-down and Create and
 // Cancel. The drop-down cuts a long trigger name with a mark and its hover
@@ -538,39 +514,23 @@ func (e *MapEditor) areaTriggerSpec() popupSpec {
 	if a.note != "" {
 		notes = append(notes, a.note)
 	}
-	value := ""
-	if rows := a.choice.Rows(); a.choice.Selection() >= 0 && a.choice.Selection() < len(rows) {
-		value = rows[a.choice.Selection()].Text
-	}
 	return e.questionSpec(question{title: e.word("editor.area.newtitle"), help: e.word("editor.area.newtitle.help"),
-		rows:  []popupRow{{Kind: popupChoice, Label: e.word("editor.area.trigger"), Value: value, Focus: true}},
+		rows:  []popupRow{{Kind: popupChoice, Label: e.word("editor.area.trigger"), Value: pickedText(a.choice), Focus: true}},
 		notes: notes, state: a.note == "",
 		buttons: []string{e.word("editor.area.create"), e.word("editor.button.cancel")}})
 }
 
-// areaTriggerPress is a press on the trigger choice: the drop-down opens,
-// chooses and closes; Create adds the area, Cancel and the close button
-// leave.
-func (e *MapEditor) areaTriggerPress(p image.Point) {
+// areaTriggerList is the trigger choice's drop-down.
+func (e *MapEditor) areaTriggerList() promptList {
 	a := e.prompt.area
-	if d, ok := e.promptDropdown(); ok && d.press(e.bodyFont(), p, dropdownActs{
+	return promptList{list: a.choice, open: a.open, acts: dropdownActs{
 		Choose: func(row int) {
 			a.choice.Select(row)
 			a.open, a.note = false, ""
 		},
 		Toggle: func() { a.open = !a.open },
 		Off:    func() { a.open = false },
-	}) {
-		return
-	}
-	s, _ := e.promptSpec()
-	part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p)
-	switch {
-	case part == popupClose || part == popupButton && n == areaCreateStay:
-		e.cancelPopup()
-	case part == popupButton && n == areaCreateGo:
-		e.areaCreate()
-	}
+	}}
 }
 
 // areaStep moves the trigger choice by delta: the arrow keys.
@@ -679,9 +639,3 @@ func (e *MapEditor) controlAreaTriggerRect() (image.Rectangle, bool) {
 
 // AreaDrawArmed reports that the draw tool waits for a drag on the map.
 func (e *MapEditor) AreaDrawArmed() bool { return e.pick == pickArea }
-
-// openAreaDropdown is the trigger choice's drop-down while its list is open.
-func (e *MapEditor) openAreaDropdown() (dropdown, bool) {
-	d, ok := e.promptDropdown()
-	return d, ok && d.Open
-}

@@ -15,15 +15,17 @@ func TestModPageStepRefusesEveryPageWhenContextIsBroken(t *testing.T) {
 	seedProject(t, x, s, map[string]string{mod.SettingsName: src})
 	x.mod.contextIssue = "records broken"
 	refusal := x.word("editor.mod.readonly")
-	calls := map[string]func() error{
-		"settings":   func() error { _, err := s.setSettingsField(settingsAddKey, ""); return err },
-		"speakers":   func() error { _, err := s.setSpeakersField(speakersAddKey, ""); return err },
-		"bodies":     func() error { _, err := s.setBodiesField(bodiesAddKey, "x"); return err },
-		"screens":    func() error { _, err := s.setScreensField(screensAddKey, ""); return err },
-		"companions": func() error { _, err := s.setCompanionsField(companionsAddKey, ""); return err },
-	}
-	for name, call := range calls {
-		if err := call(); err == nil || !strings.Contains(err.Error(), refusal) {
+	for name, page := range map[string]struct {
+		rows       *pageRows
+		key, value string
+	}{
+		"settings":   {&settingsRows, settingsAddKey, ""},
+		"speakers":   {&speakersRows, speakersAddKey, ""},
+		"bodies":     {&bodiesRows, bodiesAddKey, "x"},
+		"screens":    {&screensRows, screensAddKey, ""},
+		"companions": {&companionsRows, companionsAddKey, ""},
+	} {
+		if _, err := s.modPageEdit(page.rows, page.key, page.value); err == nil || !strings.Contains(err.Error(), refusal) {
 			t.Errorf("%s: an edit under a broken context gave %v, want the read-only line", name, err)
 		}
 	}

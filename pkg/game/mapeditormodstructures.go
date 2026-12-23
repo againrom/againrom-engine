@@ -46,7 +46,7 @@ func structureRowName(r mod.Structure) string { return fmt.Sprintf("%s (%s)", r.
 // gate, which refuses a class the game cannot build, naming the row and
 // what to do. The gate builds each class with the loader's own builder.
 var structuresRows = pageRows{kinds: []pageKind{placedKind("structure", func(d mod.Data) int { return len(d.Structures.Structures) })},
-	draft: (*mapInspectionEdits).structuresDraft, files: heldFiles(mod.StructuresFile, mod.ObjectsFile), save: "editor.structures.err.save",
+	draft: (*mapInspectionEdits).structuresDraft, page: (*mapInspectionEdits).structuresFields, files: heldFiles(mod.StructuresFile, mod.ObjectsFile), save: "editor.structures.err.save",
 	check: func(s *mapInspectionEdits, held mod.Data) error {
 		x := s.inspector
 		fail := func(r mod.Structure, err error) error {
@@ -66,19 +66,8 @@ var structuresRows = pageRows{kinds: []pageKind{placedKind("structure", func(d m
 
 // structuresFields is W's Structures page: the Add button, then each class's
 // lines and fields.
-func (s *mapInspectionEdits) structuresFields() []ui.InspectionField {
+func (s *mapInspectionEdits) structuresFields(held pageView) ([]ui.InspectionField, error) {
 	x := s.inspector
-	if !s.modPageHolds() {
-		return nil
-	}
-	project, err := s.projectOrOpen()
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
-	held, err := s.heldRows(project, nil, mod.StructuresFile)
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
 	add := workspaceText(structuresAddKey, x.word("editor.structures.add"), "")
 	add.Pick = []string{"png"}
 	add.Meaning = x.word("editor.structures.add.help")
@@ -99,11 +88,9 @@ func (s *mapInspectionEdits) structuresFields() []ui.InspectionField {
 			out = append(out, s.structureRowFields(key, r)...)
 		}
 		out = append(out, ui.InspectionField{Key: key + "remove", Label: x.word("editor.structures.remove"), Meaning: x.word("editor.structures.remove.help"), Action: true, Column: 1})
-		for k := start; k < len(out); k++ {
-			out[k].Group = structureRowName(r)
-		}
+		inGroup(structureRowName(r), out[start:])
 	}
-	return out
+	return out, nil
 }
 
 // structureRowFields are the fields of a class that is on.
@@ -190,13 +177,6 @@ func structureLook(b []byte) *image.RGBA {
 		return nil
 	}
 	return out
-}
-
-// setStructuresField makes one edit of the Structures page a draft step.
-func (s *mapInspectionEdits) setStructuresField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, func(key, value string) (*ui.InspectionDocument, error) {
-		return s.editKind(func(k kindFiles) error { return s.structuresDraft(k, key, value) })
-	})
 }
 
 // structuresDraft is the Structures page's edit of key to value in the draft

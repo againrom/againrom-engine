@@ -114,17 +114,10 @@ func (s *mapInspectionEdits) heldInstallFiles(d *editorModDocument) map[string]s
 // filesFields is W's files page: the filter, the files the mod replaces,
 // the install's paths the filter matches with an import per language
 // folder, and the override lines; none with no mod folder open.
-func (s *mapInspectionEdits) filesFields() []ui.InspectionField {
+func (s *mapInspectionEdits) filesFields(p pageView) ([]ui.InspectionField, error) {
 	x := s.inspector
-	if !s.modPageHolds() {
-		return nil
-	}
 	line := x.pageLine
-	d, err := s.projectOrOpen()
-	if err != nil {
-		return []ui.InspectionField{line(ui.NoteWarning, "error", "", err.Error())}
-	}
-	held := s.heldInstallFiles(d)
+	held := s.heldInstallFiles(p.project)
 	filter := workspaceText(filesFilterKey, x.word("editor.files.filter"), x.filesFilter)
 	filter.Meaning = x.word("editor.files.filter.hint")
 	match, paths := x.filesMatch()
@@ -152,7 +145,7 @@ func (s *mapInspectionEdits) filesFields() []ui.InspectionField {
 		out = append(out, line(ui.NoteInfo, "shown", "", fmt.Sprintf(x.word("editor.files.shown"), filesShown, len(match))))
 	}
 	group = x.word("editor.files.overrides")
-	lines := s.filesOverrides(d)
+	lines := s.filesOverrides(p.project)
 	if len(lines) == 0 {
 		lines = []string{x.word("editor.files.nooverrides")}
 	}
@@ -162,13 +155,7 @@ func (s *mapInspectionEdits) filesFields() []ui.InspectionField {
 	if x.modNotEnabled(x.mod) {
 		out = append(out, line(ui.NoteInfo, fmt.Sprintf("override.%d", len(lines)), group, x.word("editor.files.notenabled")))
 	}
-	return out
-}
-
-// setFilesField makes one edit of the files page: the filter narrows the
-// list, an import or a removal is a draft step.
-func (s *mapInspectionEdits) setFilesField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, s.filesEdit, filesFilterKey)
+	return out, nil
 }
 
 func (s *mapInspectionEdits) filesEdit(key, value string) (*ui.InspectionDocument, error) {
@@ -279,8 +266,8 @@ func filesRow(key string) ui.ModRowAt {
 // files/, by its path in the mod, whose removal is its drop. The held rows
 // stand after the install rows, so a write drops before it imports a file
 // that adds a held row.
-func filesRows() pageRows {
-	return pageRows{files: heldFiles(), draft: (*mapInspectionEdits).filesDraft, kinds: []pageKind{
+func filesRows() *pageRows {
+	return &pageRows{files: heldFiles(), draft: (*mapInspectionEdits).filesDraft, page: (*mapInspectionEdits).filesFields, edit: (*mapInspectionEdits).filesEdit, free: []string{filesFilterKey}, kinds: []pageKind{
 		{name: filesInstallRow, fields: mod.InstallLanguages(), ids: func(s *mapInspectionEdits, _ mod.Data) []string {
 			match, _ := s.inspector.filesMatch()
 			return match[:min(len(match), filesShown)]

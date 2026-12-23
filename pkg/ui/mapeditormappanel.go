@@ -543,18 +543,6 @@ func (e *MapEditor) noticeNotes() []string {
 	return notes
 }
 
-// noticePress is a press on the notice.
-func (e *MapEditor) noticePress(p image.Point) {
-	s, _ := e.promptSpec()
-	part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p)
-	switch {
-	case part == popupClose || part == popupButton && n == noticeStay:
-		e.cancelPopup()
-	case part == popupButton && n == noticeGo:
-		_ = e.noticeContinue()
-	}
-}
-
 // The new-map question's buttons, in order.
 const (
 	newModeSingle = iota
@@ -566,8 +554,30 @@ const (
 // multiplayer before it opens.
 func (e *MapEditor) askNewMode(source string) {
 	e.leave(leaveDrag | leavePick)
-	land := max(0, slices.IndexFunc(e.newLands(), func(l EditorLand) bool { return l.Default }))
-	e.openPrompt(editorPrompt{kind: promptNewMode, path: strconv.Itoa(NewMapDefaultAltitude), land: land, then: leaveStep{open: true, source: source}})
+	e.openPrompt(editorPrompt{kind: promptNewMode, path: strconv.Itoa(NewMapDefaultAltitude), then: leaveStep{open: true, source: source}})
+}
+
+// The labels of the question's switches, which name them.
+const (
+	newModeGround  = "editor.newmap.land"
+	newModeHeights = "editor.newmap.alts"
+)
+
+// newModeFields are the question's rows: the starting height the keyboard
+// types and, where the host offers grounds, the ground and the switch of the
+// random heights.
+func (e *MapEditor) newModeFields() *typedFields {
+	t := &typedFields{fields: []typedField{{label: "editor.newmap.height", number: true}}, text: []string{""}}
+	lands := e.newLands()
+	if len(lands) == 0 {
+		return t
+	}
+	ground := typedField{label: newModeGround, value: max(0, slices.IndexFunc(lands, func(l EditorLand) bool { return l.Default }))}
+	for _, l := range lands {
+		ground.values = append(ground.values, e.terrainWord(l.Name))
+	}
+	t.fields = append(t.fields, ground, typedField{label: newModeHeights, values: []string{e.word("editor.newmap.alts.off"), e.word("editor.newmap.alts.on")}})
+	return t
 }
 
 // newModeOpen leaves the question and opens its new map in mode at the typed
@@ -580,11 +590,11 @@ func (e *MapEditor) newModeOpen(multi bool) error {
 		return nil
 	}
 	source := newMapAltitudeSource(e.prompt.then.source, h)
-	if lands := e.newLands(); len(lands) != 0 && !lands[e.prompt.land].Default {
-		source += NewMapLand + strconv.Itoa(int(lands[e.prompt.land].Tile))
+	if lands, n := e.newLands(), e.prompt.typed.value(newModeGround); n < len(lands) && !lands[n].Default {
+		source += NewMapLand + strconv.Itoa(int(lands[n].Tile))
 	}
 	step := leaveStep{open: true}
-	if e.prompt.randomAlts {
+	if e.prompt.typed.value(newModeHeights) != 0 {
 		// The settings the random heights window keeps; the zero value is
 		// the host's defaults.
 		step.heights = &Relief{}
@@ -608,32 +618,7 @@ func (e *MapEditor) newModeSpec() popupSpec {
 	if e.message != "" {
 		notes = append(notes, e.message)
 	}
-	rows := []popupRow{e.typedRow(0)}
-	if lands := e.newLands(); len(lands) != 0 {
-		alts := e.word("editor.newmap.alts.off")
-		if e.prompt.randomAlts {
-			alts = e.word("editor.newmap.alts.on")
-		}
-		rows = append(rows, popupRow{Kind: popupSwitch, Label: e.word("editor.newmap.land"), Value: e.terrainWord(lands[e.prompt.land].Name)},
-			popupRow{Kind: popupSwitch, Label: e.word("editor.newmap.alts"), Value: alts})
-	}
 	return e.questionSpec(question{title: e.word("editor.newmap.title"), help: e.word("editor.newmap.title.help"),
-		rows: rows, notes: notes,
+		rows: e.fieldRows(), notes: notes,
 		buttons: []string{e.word("editor.mode.single"), e.word("editor.mode.multi"), e.word("editor.button.cancel")}})
-}
-
-// newModePress is a press on the new-map question.
-func (e *MapEditor) newModePress(p image.Point) {
-	s, _ := e.promptSpec()
-	part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p)
-	switch {
-	case part == popupClose || part == popupButton && n == newModeStay:
-		e.cancelPopup()
-	case part == popupRowControl && n == 1:
-		e.prompt.land = (e.prompt.land + 1) % len(e.newLands())
-	case part == popupRowControl && n == 2:
-		e.prompt.randomAlts = !e.prompt.randomAlts
-	case part == popupButton && (n == newModeSingle || n == newModeMulti):
-		_ = e.newModeOpen(n == newModeMulti)
-	}
 }

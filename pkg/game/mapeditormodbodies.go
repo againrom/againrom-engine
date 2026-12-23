@@ -285,19 +285,8 @@ func (x *MapInspector) bodiesFreeRows(weapons []mod.WeaponBody) []int {
 // picture; once the mod holds a body or a weapon body, the list of weapons
 // to give a body, then each body's pictures, frames and timing and each
 // weapon's body. A mod with none shows the one button.
-func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
+func (s *mapInspectionEdits) bodiesFields(held pageView) ([]ui.InspectionField, error) {
 	x := s.inspector
-	if !s.modPageHolds() {
-		return nil
-	}
-	project, err := s.projectOrOpen()
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
-	held, err := s.heldRows(project, nil, bodyFiles(project)...)
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
 	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "explain", "", x.word("editor.bodies.help")), {Key: bodiesAddKey, Label: x.word("editor.bodies.add"), Meaning: x.word("editor.bodies.add.help"), Action: true, Column: 1, Pick: []string{"png", "256"}}}
 	bodies, weapons := held.Bodies.Bodies, held.Bodies.Weapons
 	shown := x.weaponShownNames()
@@ -332,7 +321,7 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 				f.Meaning, f.Pick = x.word("editor.bodies."+p.label+".help"), pick
 				out = append(out, f)
 			}
-			if problem := s.bodyProblem(project, b); problem != "" {
+			if problem := s.bodyProblem(held.project, b); problem != "" {
 				out = append(out, x.pageLine(ui.NoteWarning, key+"state", "", fmt.Sprintf(x.word("editor.bodies.state"), problem)))
 			}
 			layer := int64(1)
@@ -377,9 +366,7 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 			out = append(out, last)
 		}
 		out = append(out, ui.InspectionField{Key: key + "remove", Label: x.word("editor.bodies.remove"), Meaning: x.word("editor.bodies.remove.help"), Action: true, Column: 1})
-		for j := start; j < len(out); j++ {
-			out[j].Group = b.Name
-		}
+		inGroup(b.Name, out[start:])
 	}
 	for i, w := range weapons {
 		key := "weapon." + strconv.Itoa(i) + "."
@@ -389,14 +376,12 @@ func (s *mapInspectionEdits) bodiesFields() []ui.InspectionField {
 		f.Strip, f.Icons = true, map[int64]*image.RGBA{}
 		for n, name := range names {
 			f.Choices = append(f.Choices, x.textChoice(int64(n+1), name))
-			f.Icons[int64(n+1)] = s.bodyPicture(project, bodies, name)
+			f.Icons[int64(n+1)] = s.bodyPicture(held.project, bodies, name)
 		}
 		out = append(out, f, ui.InspectionField{Key: key + "remove", Label: x.word("editor.bodies.weapon.remove"), Meaning: x.word("editor.bodies.weapon.remove.help"), Action: true, Column: 1})
-		for j := start; j < len(out); j++ {
-			out[j].Group = x.weaponLabel(w, shown)
-		}
+		inGroup(x.weaponLabel(w, shown), out[start:])
 	}
-	return out
+	return out, nil
 }
 
 // firstTick is the ticks each frame of a is held for, the first frame's when
@@ -734,12 +719,6 @@ func dropSheets(k kindFiles, left []string, bodies []mod.BodySheet, keep string)
 	return nil
 }
 
-// setBodiesField makes one edit of the bodies page a draft step; a value the
-// reader refuses is refused in the page's words.
-func (s *mapInspectionEdits) setBodiesField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, s.bodiesEdit)
-}
-
 func (s *mapInspectionEdits) bodiesEdit(key, value string) (*ui.InspectionDocument, error) {
 	if key == bodiesAddKey {
 		return s.addBody(value, false)
@@ -758,7 +737,7 @@ func (s *mapInspectionEdits) bodiesEdit(key, value string) (*ui.InspectionDocume
 // bodiesRows is the bodies page written whole.
 var bodiesRows = pageRows{kinds: []pageKind{placedKind("body", func(d mod.Data) int { return len(d.Bodies.Bodies) }),
 	placedKind("weapon", func(d mod.Data) int { return len(d.Bodies.Weapons) })},
-	draft: (*mapInspectionEdits).bodiesDraft, files: bodyFiles}
+	draft: (*mapInspectionEdits).bodiesDraft, page: (*mapInspectionEdits).bodiesFields, edit: (*mapInspectionEdits).bodiesEdit, files: bodyFiles}
 
 // bodiesDraft is the bodies page's edit of key to value in the draft step
 // k; a new body or a body's picture imports its picture in the same step.

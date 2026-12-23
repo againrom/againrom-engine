@@ -311,17 +311,6 @@ func (e *MapEditor) playerDeleteSpec() popupSpec {
 		notes: []string{note}, buttons: []string{e.word("editor.players.deletego"), e.word("editor.button.cancel")}})
 }
 
-// playerDeletePress is a press on the question.
-func (e *MapEditor) playerDeletePress(p image.Point) {
-	s, _ := e.promptSpec()
-	switch part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p); {
-	case part == popupClose || part == popupButton && n == 1:
-		e.cancelPopup()
-	case part == popupButton && n == 0:
-		e.playerDeleteGo()
-	}
-}
-
 // playerDeleteGo deletes the player the question holds, as one edit.
 func (e *MapEditor) playerDeleteGo() {
 	ref := e.prompt.del
@@ -342,7 +331,7 @@ func (e *MapEditor) relationGridSpec() (*popupGrid, []popupRow, bool) {
 	}
 	m := e.relationMatrixOf()
 	n, offered := len(m.players), false
-	g := &popupGrid{Cols: n, RoomTop: true}
+	g := &popupGrid{Cols: n, RoomTop: true, Act: e.relationPress, TopAt: &m.top}
 	g.HeadH = g.side()
 	for i := range n {
 		// A row's head box holds the player's own controls, not its label.

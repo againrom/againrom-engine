@@ -162,7 +162,7 @@ func TestEditorLegacyFieldChoicesClamp(t *testing.T) {
 		delta int
 		want  string
 	}{{-1, "1"}, {1, "2"}, {1, "3"}, {1, "3"}, {-1, "2"}, {-1, "1"}, {-1, "1"}} {
-		if !e.stepChoice(c.delta) || e.prompt.path != c.want {
+		if e.stepChoice(c.delta); e.prompt.path != c.want {
 			t.Fatalf("stepChoice(%d) selected %q, want %q", c.delta, e.prompt.path, c.want)
 		}
 	}

@@ -52,13 +52,13 @@ func listArea(box listBox, m *Picker, over []image.Rectangle, wheel *float64) sc
 
 // dropdownArea is the region of an open drop-down d over everything under
 // it.
-func (e *MapEditor) dropdownArea(d dropdown, step func(int)) scrollArea {
+func (e *MapEditor) dropdownArea(d dropdown) scrollArea {
 	over := []image.Rectangle{d.listFrame(e.bodyFont())}
 	if !d.ListOnly {
 		over = append(over, d.Rect)
 	}
 	a := listArea(d.listBox(e.bodyFont()), d.List, over, &e.listWheel)
-	a.Opaque, a.Step = true, step
+	a.Opaque, a.Step = true, d.List.MoveChoice
 	return a
 }
 
@@ -99,27 +99,6 @@ func (e *MapEditor) gridArea(l popupLayout, g *popupGrid, top *int, wheel *float
 	}), true
 }
 
-// listGridTop is the first shown row of the list window's grid, nil for a
-// grid that does not scroll.
-func (e *MapEditor) listGridTop() *int {
-	switch {
-	case e.listKind() == "brush":
-		if e.forestOn() {
-			return &e.brush.forest.top
-		}
-		switch e.shownBrush().grid {
-		case brushGridPlace:
-			return e.placeTop()
-		case brushGridVariants:
-			return &e.brush.variantTop
-		}
-		return nil
-	case e.filter == editorPlayersFilter:
-		return &e.relationMatrixOf().top
-	}
-	return e.placeTop()
-}
-
 // scrollAreas is every scrolled region of popup target in the order the
 // wheel and a press try them.
 func (e *MapEditor) scrollAreas(target editorPopupID) []scrollArea {
@@ -129,6 +108,9 @@ func (e *MapEditor) scrollAreas(target editorPopupID) []scrollArea {
 		if ok {
 			out = append(out, a)
 		}
+	}
+	if d, _, ok := e.openList(target); ok {
+		out = append(out, e.dropdownArea(d))
 	}
 	switch target {
 	case popLegend:
@@ -147,9 +129,6 @@ func (e *MapEditor) scrollAreas(target editorPopupID) []scrollArea {
 		}
 		add(a, a.List != nil || a.Step != nil)
 	case popPrompt:
-		if d, ok := e.openAreaDropdown(); ok {
-			out = append(out, e.dropdownArea(d, d.List.Move))
-		}
 		if s, ok := e.promptSpec(); ok {
 			l := layoutPopup(s, e.font, e.bodyFont())
 			if l.HasList {
@@ -161,7 +140,7 @@ func (e *MapEditor) scrollAreas(target editorPopupID) []scrollArea {
 			add(e.pagedArea(popPrompt, s, l))
 		}
 	case popObject:
-		out = e.objectAreas()
+		out = append(out, e.objectAreas()...)
 	case popTree:
 		var a scrollArea
 		if s, ok := e.treeSpec(); ok {
@@ -174,7 +153,7 @@ func (e *MapEditor) scrollAreas(target editorPopupID) []scrollArea {
 		}
 		add(a, a.List != nil || a.Step != nil)
 	case popList:
-		out = e.listAreas()
+		out = append(out, e.listAreas()...)
 	case popServer:
 		if s, ok := e.serverSpec(); ok {
 			add(e.pagedArea(popServer, s, layoutPopup(s, e.font, e.bodyFont())))
@@ -186,16 +165,13 @@ func (e *MapEditor) scrollAreas(target editorPopupID) []scrollArea {
 // listAreas is the regions of the list window.
 func (e *MapEditor) listAreas() []scrollArea {
 	var out []scrollArea
-	if d, ok := e.placeOwnerDropdown(); ok && e.place.ownerList != nil {
-		out = append(out, e.dropdownArea(d, e.place.ownerList.Move))
-	}
 	s, ok := e.listSpec()
 	if !ok {
 		return out
 	}
 	l := layoutPopup(s, e.font, e.bodyFont())
 	if s.Grid != nil {
-		if a, ok := e.gridArea(l, s.Grid, e.listGridTop(), &e.listWheel); ok {
+		if a, ok := e.gridArea(l, s.Grid, s.Grid.TopAt, &e.listWheel); ok {
 			out = append(out, a)
 		}
 	}
@@ -225,9 +201,6 @@ func (e *MapEditor) listAreas() []scrollArea {
 // objectAreas is the regions of the object window.
 func (e *MapEditor) objectAreas() []scrollArea {
 	var out []scrollArea
-	if d, ok := e.openDropdown(); ok && d.Open {
-		out = append(out, e.dropdownArea(d, e.obj.choice.MoveChoice))
-	}
 	s, _, ok := e.objectSpec()
 	var l popupLayout
 	if ok {

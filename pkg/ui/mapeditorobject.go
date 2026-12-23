@@ -1137,12 +1137,58 @@ func (e *MapEditor) rowDropdown(control image.Rectangle, value string, list *Pic
 	return d.fitList(image.Rectangle{Max: e.window}, e.bodyFont(), 0, rows)
 }
 
-// drawRowDropdowns paints the open list of a choice row, the object
-// window's, the prompt's or the place palette's player row, over
-// everything but an open menu.
+// rowListWindows are the windows with a choice row whose list opens over
+// every window (openList).
+var rowListWindows = [...]editorPopupID{popObject, popPrompt, popList}
+
+// openList is the open list of a choice row of window id and what a press on
+// it does; false while none is open.
+func (e *MapEditor) openList(id editorPopupID) (d dropdown, act dropdownActs, ok bool) {
+	switch id {
+	case popObject:
+		shut := func() { e.obj.open = -1 }
+		d, ok = e.openDropdown()
+		act = dropdownActs{Choose: e.chooseObjectChoice, Toggle: shut, Off: shut}
+	case popPrompt:
+		d, ok = e.promptDropdown()
+		act = e.promptList().acts
+	case popList:
+		shut := func() { e.place.ownerList = nil }
+		d, ok = e.placeOwnerDropdown()
+		act = dropdownActs{Choose: func(row int) { e.placeOwnerTo(row); shut() }, Toggle: shut, Off: shut}
+	}
+	return d, act, ok && d.Open
+}
+
+// overOpenList reports that p lies on window id's open list or its box.
+func (e *MapEditor) overOpenList(id editorPopupID, p image.Point) bool {
+	d, _, ok := e.openList(id)
+	return ok && d.over(e.bodyFont(), p)
+}
+
+// openListPress is a press while a list of window id is open: a row chooses,
+// the box closes it, the bar scrolls it, and a press elsewhere closes it and
+// goes on to what lies under it.
+func (e *MapEditor) openListPress(id editorPopupID, p image.Point) bool {
+	d, act, ok := e.openList(id)
+	return ok && d.press(e.bodyFont(), p, act)
+}
+
+// frontOpenList is the first open list of rowListWindows.
+func (e *MapEditor) frontOpenList() (dropdown, bool) {
+	for _, id := range rowListWindows {
+		if d, _, ok := e.openList(id); ok {
+			return d, true
+		}
+	}
+	return dropdown{}, false
+}
+
+// drawRowDropdowns paints the open lists of choice rows over everything but
+// an open menu.
 func (e *MapEditor) drawRowDropdowns(pic *image.RGBA) {
-	for _, open := range []func() (dropdown, bool){e.openDropdown, e.promptDropdown, e.placeOwnerDropdown} {
-		if d, ok := open(); ok && d.Open {
+	for _, id := range rowListWindows {
+		if d, _, ok := e.openList(id); ok {
 			d.Press = &e.buttonPress
 			e.drawEditorDropdown(pic, e.bodyFont(), d)
 		}
@@ -1157,23 +1203,6 @@ func (e *MapEditor) drawEditorDropdown(pic *image.RGBA, f *editorFace, d dropdow
 		drawFrame(pic, frameSpec{Kind: frameFill, Rect: d.Rect, Fill: d.Fill})
 	}
 	drawDropdown(pic, f, nil, d, nil, e.pointer, e.pointerOK)
-}
-
-func (e *MapEditor) openDropdownHit(p image.Point) bool {
-	d, ok := e.openDropdown()
-	return ok && d.over(e.bodyFont(), p)
-}
-
-// openDropdownPress is a press while a drop-down is open: a row chooses, the
-// box closes it, the bar scrolls it, and a press elsewhere closes it and goes
-// on to what lies under it.
-func (e *MapEditor) openDropdownPress(p image.Point) bool {
-	d, ok := e.openDropdown()
-	if !ok {
-		return false
-	}
-	shut := func() { e.obj.open = -1 }
-	return d.press(e.bodyFont(), p, dropdownActs{Choose: e.chooseObjectChoice, Toggle: shut, Off: shut})
 }
 
 // chooseObjectChoice sets the open drop-down's field to choice row and

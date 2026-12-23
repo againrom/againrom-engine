@@ -1641,13 +1641,10 @@ func (e *MapEditor) controlRowButtonRect(n, k int, actions, head bool) (image.Re
 	return image.Rectangle{}, false
 }
 
-// controlDropdownRowRect is the window rectangle of row n of the open drop-down,
-// the object popup's or the trigger choice's, when that row is shown.
+// controlDropdownRowRect is the window rectangle of row n of the open
+// drop-down when that row is shown.
 func (e *MapEditor) controlDropdownRowRect(n int) (image.Rectangle, bool) {
-	d, ok := e.openDropdown()
-	if !ok {
-		d, ok = e.openAreaDropdown()
-	}
+	d, ok := e.frontOpenList()
 	if !ok {
 		return image.Rectangle{}, false
 	}
@@ -1660,10 +1657,7 @@ func (e *MapEditor) controlDropdownRowRect(n int) (image.Rectangle, bool) {
 
 // DropdownChoices are the texts of the open drop-down's rows.
 func (e *MapEditor) DropdownChoices() []string {
-	d, ok := e.openDropdown()
-	if !ok {
-		d, ok = e.openAreaDropdown()
-	}
+	d, ok := e.frontOpenList()
 	if !ok {
 		return nil
 	}
@@ -1676,9 +1670,7 @@ func (e *MapEditor) DropdownChoices() []string {
 
 // ScrollDropdown scrolls the open drop-down by n rows, as its wheel does.
 func (e *MapEditor) ScrollDropdown(n int) {
-	if _, ok := e.openDropdown(); ok {
-		e.obj.choice.Scroll(n)
-	} else if d, ok := e.openAreaDropdown(); ok {
+	if d, ok := e.frontOpenList(); ok {
 		d.List.Scroll(n)
 	}
 }

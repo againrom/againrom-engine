@@ -232,6 +232,10 @@ type popupGrid struct {
 	Rows   int
 	Top    int
 	Cols   int
+	// Act is what a press on cell n does, and TopAt the window's own first
+	// shown row, which a scroll moves; nil for a grid that does not.
+	Act   func(n int)
+	TopAt *int
 	// LeastRows is the fewest rows a grid of every row shows in a popup of
 	// its own size; zero is gridLeastRows.
 	LeastRows int

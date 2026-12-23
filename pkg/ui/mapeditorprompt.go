@@ -8,22 +8,6 @@ import (
 	"strings"
 )
 
-// promptWords are the word ids of a typed prompt's title, the name of what
-// it asks for, and of its title help, what to type; promptHelp puts the
-// keys after the help. A field prompt not listed takes both from its field.
-var promptWords = map[promptKind]struct{ title, help string }{
-	promptOpen:        {"editor.prompt.open", "editor.prompt.open.help"},
-	promptOpenAny:     {"editor.prompt.openany", "editor.prompt.openany.help"},
-	promptSave:        {"editor.prompt.save", "editor.prompt.save.help"},
-	promptItemRecipe:  {"editor.prompt.recipe", "editor.prompt.recipe.help"},
-	promptRectangle:   {"editor.prompt.newmap", "editor.prompt.newmap.help"},
-	promptForestShare: {"editor.prompt.share", "editor.prompt.share.help"},
-	promptRelief:      {"editor.prompt.randomheights", "editor.relief.help"},
-	promptMapsFolder:  {"editor.mod.addmaps.title", ""},
-	// The title is of the variable asked for.
-	promptVariableLabel: {"", "editor.labels.prompt.help"},
-}
-
 // promptTitle is a typed prompt's title: the name of what it asks for.
 func (e *MapEditor) promptTitle() string {
 	if p := e.prompt.variable; p != nil {
@@ -37,7 +21,7 @@ func (e *MapEditor) promptTitle() string {
 			return f.Label
 		}
 	}
-	if w, ok := promptWords[e.prompt.kind]; ok {
+	if w := promptTable[e.prompt.kind]; w.title != "" {
 		return e.word(w.title)
 	}
 	if e.prompt.fields() {
@@ -52,7 +36,7 @@ func (e *MapEditor) promptTitle() string {
 func (e *MapEditor) promptHelp() string {
 	var parts []string
 	keys := e.word("editor.prompt.keys")
-	if w := promptWords[e.prompt.kind]; w.help != "" {
+	if w := promptTable[e.prompt.kind]; w.help != "" {
 		parts = append(parts, e.word(w.help))
 	} else if fields := e.promptFields(); e.prompt.fields() && e.prompt.field < len(fields) {
 		if m := fields[e.prompt.field].Meaning; m != "" {
@@ -153,33 +137,17 @@ func (e *MapEditor) promptChoiceRows(s *popupSpec, f InspectionField, text int) 
 	s.Rows, s.Grid = []popupRow{row}, g
 }
 
-// promptDropdown is the prompt's one drop-down on its choice row: the area
-// prompt's trigger choice, or a field prompt's choices while their list is
-// open.
+// promptDropdown is the prompt's one drop-down (promptList).
 func (e *MapEditor) promptDropdown() (dropdown, bool) {
-	var list *Picker
-	open := false
-	switch {
-	case e.prompt.kind == promptAreaTrigger && e.prompt.area != nil:
-		list, open = e.prompt.area.choice, e.prompt.area.open
-	case e.prompt.list != nil && e.prompt.fields():
-		list, open = e.prompt.list, true
-	case e.prompt.kind == promptTestParty && e.prompt.party != nil && e.prompt.party.gear != nil:
-		g := e.prompt.party.gear
-		cell, ok := e.controlPromptGridCellRect(g.row, g.card)
-		if !ok {
-			return dropdown{}, false
-		}
-		held := ""
-		if rows := g.list.Rows(); g.list.Selection() >= 0 && g.list.Selection() < len(rows) {
-			held = rows[g.list.Selection()].Text
-		}
+	q := e.promptList()
+	if q.list == nil {
+		return dropdown{}, false
+	}
+	if !q.cell.Empty() {
 		// The box is the grid cell's own push button, not the narrow field.
-		d := e.rowDropdown(cell, held, g.list, min(10, g.list.Len()), true, false)
+		d := e.rowDropdown(q.cell, pickedText(q.list), q.list, min(10, q.list.Len()), q.open, false)
 		d.Button = true
 		return d, true
-	default:
-		return dropdown{}, false
 	}
 	base, ok := e.promptSpecBase()
 	if !ok {
@@ -188,16 +156,18 @@ func (e *MapEditor) promptDropdown() (dropdown, bool) {
 	s := e.sizedPrompt(base)
 	for _, rr := range layoutPopup(s, e.font, e.bodyFont()).Rows {
 		if s.Rows[rr.Index].Kind == popupChoice {
-			return e.rowDropdown(rr.Control, s.Rows[rr.Index].Value, list, min(10, list.Len()), open, false), true
+			return e.rowDropdown(rr.Control, s.Rows[rr.Index].Value, q.list, min(10, q.list.Len()), q.open, false), true
 		}
 	}
 	return dropdown{}, false
 }
 
-// promptDropdownHit reports that p lies on the prompt's open list.
-func (e *MapEditor) promptDropdownHit(p image.Point) bool {
-	d, ok := e.promptDropdown()
-	return ok && d.over(e.bodyFont(), p)
+// pickedText is the text of list's highlighted row, empty for none.
+func pickedText(list *Picker) string {
+	if rows, n := list.Rows(), list.Selection(); n >= 0 && n < len(rows) {
+		return rows[n].Text
+	}
+	return ""
 }
 
 // openPromptList opens or closes the list of a field prompt's choice row.
@@ -211,20 +181,11 @@ func (e *MapEditor) openPromptList() {
 	e.prompt.choices, e.prompt.list = &choices, list
 }
 
-// promptListPress is a press while a field prompt's list is open: a row
-// chooses, the box closes the list, the bar scrolls it, and a press
-// elsewhere closes it and goes on to what lies under it.
-func (e *MapEditor) promptListPress(p image.Point) bool {
-	if e.prompt.list == nil {
-		return false
-	}
-	d, ok := e.promptDropdown()
-	if !ok {
-		e.prompt.list = nil
-		return false
-	}
-	shut := func() { e.prompt.list = nil }
-	return d.press(e.bodyFont(), p, dropdownActs{Choose: e.choosePromptRow, Toggle: shut, Off: shut})
+// fieldPromptList is the list of a field prompt's choice row while it is
+// open.
+func (e *MapEditor) fieldPromptList() promptList {
+	return promptList{list: e.prompt.list, open: true, acts: dropdownActs{
+		Choose: e.choosePromptRow, Toggle: e.openPromptList, Off: func() { e.prompt.list = nil }}}
 }
 
 // choosePromptRow takes row of the field prompt's open list: a group opens

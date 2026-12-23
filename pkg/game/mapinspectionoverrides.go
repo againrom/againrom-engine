@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"againrom/pkg/formats/alm"
@@ -10,30 +11,65 @@ import (
 	"againrom/pkg/ui"
 )
 
-// overrideKeys are the unit popup's override fields in window order: the
-// record's override block, which the spawner stores after the constructor
+// unitOverride is one override field of the unit popup: its key, whose name
+// is the word editor.unit.override.<key>, the word editor.unit.group.<group>
+// it shows under, and the value the template actor holds for it.
+type unitOverride struct {
+	key, group string
+	template   func(v *unitValues) int32
+}
+
+// unitOverrides are the override fields in window order: the record's
+// override block, which the spawner stores after the constructor
 // (UNIT-PLACE-034), and Againrom's maximum health (DIV-4945) and maximum mana
 // (DIV-5150). Health, mana and maximum mana are absent at -1, every other at 0.
-var overrideKeys = []string{"hp", "hpmax", "mana", "manamax", "body", "mind", "spirit", "reaction", "defence", "absorption",
-	"speed", "sight", "skill.blade", "skill.axe", "skill.bludgeon", "skill.pike", "skill.shooting",
-	"protection.fire", "protection.water", "protection.air", "protection.earth", "protection.astral"}
+var unitOverrides = []unitOverride{
+	{"hp", "vitals", func(v *unitValues) int32 { return v.HP }},
+	{"hpmax", "vitals", func(v *unitValues) int32 { return v.MaxHP }},
+	{"mana", "vitals", func(v *unitValues) int32 { return v.Mana }},
+	{"manamax", "vitals", func(v *unitValues) int32 { return v.MaxMana }},
+	{"body", "attributes", func(v *unitValues) int32 { return v.Body }},
+	{"mind", "attributes", func(v *unitValues) int32 { return v.Mind }},
+	{"spirit", "attributes", func(v *unitValues) int32 { return v.Spirit }},
+	{"reaction", "attributes", func(v *unitValues) int32 { return v.Reaction }},
+	{"defence", "defence", func(v *unitValues) int32 { return v.Defence }},
+	{"absorption", "defence", func(v *unitValues) int32 { return v.Absorption }},
+	{"speed", "motion", func(v *unitValues) int32 { return v.Speed }},
+	{"sight", "motion", func(v *unitValues) int32 { return v.Sight }},
+	{"skill.blade", "skills", func(v *unitValues) int32 { return v.Skill[1] }},
+	{"skill.axe", "skills", func(v *unitValues) int32 { return v.Skill[2] }},
+	{"skill.bludgeon", "skills", func(v *unitValues) int32 { return v.Skill[3] }},
+	{"skill.pike", "skills", func(v *unitValues) int32 { return v.Skill[4] }},
+	{"skill.shooting", "skills", func(v *unitValues) int32 { return v.Skill[5] }},
+	{"protection.fire", "protections", func(v *unitValues) int32 { return v.Protection[0] }},
+	{"protection.water", "protections", func(v *unitValues) int32 { return v.Protection[1] }},
+	{"protection.air", "protections", func(v *unitValues) int32 { return v.Protection[2] }},
+	{"protection.earth", "protections", func(v *unitValues) int32 { return v.Protection[3] }},
+	{"protection.astral", "protections", func(v *unitValues) int32 { return v.Protection[4] }},
+}
+
+// overrideKeys are the keys of unitOverrides.
+var overrideKeys = func() (keys []string) {
+	for _, o := range unitOverrides {
+		keys = append(keys, o.key)
+	}
+	return keys
+}()
+
+// overrideOf is the override field key names; false for a key of none.
+func overrideOf(key string) (unitOverride, bool) {
+	i := slices.IndexFunc(unitOverrides, func(o unitOverride) bool { return o.key == key })
+	if i < 0 {
+		return unitOverride{}, false
+	}
+	return unitOverrides[i], true
+}
 
 // overrideGroup is the unit popup group key shows under; "" for a key that
 // is no override.
 func overrideGroup(x *MapInspector, key string) string {
-	switch {
-	case key == "hp" || key == "hpmax" || key == "mana" || key == "manamax":
-		return x.word("editor.unit.group.vitals")
-	case key == "body" || key == "mind" || key == "spirit" || key == "reaction":
-		return x.word("editor.unit.group.attributes")
-	case key == "defence" || key == "absorption":
-		return x.word("editor.unit.group.defence")
-	case key == "speed" || key == "sight":
-		return x.word("editor.unit.group.motion")
-	case strings.HasPrefix(key, "skill."):
-		return x.word("editor.unit.group.skills")
-	case strings.HasPrefix(key, "protection."):
-		return x.word("editor.unit.group.protections")
+	if o, ok := overrideOf(key); ok {
+		return x.word("editor.unit.group." + o.group)
 	}
 	return ""
 }
@@ -45,67 +81,17 @@ func overrideAbsent(key string) int64 {
 
 // overrideTemplate is the value the template actor v holds for key.
 func overrideTemplate(v unitValues, key string) (int64, bool) {
-	stats := map[string]int32{"hp": v.HP, "hpmax": v.MaxHP, "mana": v.Mana, "manamax": v.MaxMana, "body": v.Body, "mind": v.Mind, "spirit": v.Spirit,
-		"reaction": v.Reaction, "defence": v.Defence, "absorption": v.Absorption, "speed": v.Speed, "sight": v.Sight}
-	for i, name := range []string{"blade", "axe", "bludgeon", "pike", "shooting"} {
-		stats["skill."+name] = v.Skill[i+1]
+	o, ok := overrideOf(key)
+	if !ok {
+		return 0, false
 	}
-	for i, name := range []string{"fire", "water", "air", "earth", "astral"} {
-		stats["protection."+name] = v.Protection[i]
-	}
-	n, ok := stats[key]
-	return int64(n), ok
+	return int64(o.template(&v)), true
 }
 
 // overrideName is key's name in the install language.
 func (x *MapInspector) overrideName(key string) string {
-	switch key {
-	case "hp":
-		return x.word("editor.unit.override.hp")
-	case "hpmax":
-		return x.word("editor.unit.override.hpmax")
-	case "mana":
-		return x.word("editor.unit.override.mana")
-	case "manamax":
-		return x.word("editor.unit.override.manamax")
-	case "body":
-		return x.word("editor.unit.override.body")
-	case "mind":
-		return x.word("editor.unit.override.mind")
-	case "spirit":
-		return x.word("editor.unit.override.spirit")
-	case "reaction":
-		return x.word("editor.unit.override.reaction")
-	case "defence":
-		return x.word("editor.unit.override.defence")
-	case "absorption":
-		return x.word("editor.unit.override.absorption")
-	case "skill.blade":
-		return x.word("editor.unit.override.skill.blade")
-	case "skill.axe":
-		return x.word("editor.unit.override.skill.axe")
-	case "skill.bludgeon":
-		return x.word("editor.unit.override.skill.bludgeon")
-	case "skill.pike":
-		return x.word("editor.unit.override.skill.pike")
-	case "skill.shooting":
-		return x.word("editor.unit.override.skill.shooting")
-	case "protection.fire":
-		return x.word("editor.unit.override.protection.fire")
-	case "protection.water":
-		return x.word("editor.unit.override.protection.water")
-	case "protection.air":
-		return x.word("editor.unit.override.protection.air")
-	case "protection.earth":
-		return x.word("editor.unit.override.protection.earth")
-	case "protection.astral":
-		return x.word("editor.unit.override.protection.astral")
-	case "speed":
-		return x.word("editor.unit.override.speed")
-	case "sight":
-		return x.word("editor.unit.override.sight")
-	case "gear":
-		return x.word("editor.unit.override.gear")
+	if _, ok := overrideOf(key); ok || key == "gear" {
+		return x.word("editor.unit.override." + key)
 	}
 	return key
 }

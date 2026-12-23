@@ -266,26 +266,6 @@ func (e *MapEditor) toGroupSpec() popupSpec {
 		notes: notes, state: true, buttons: []string{e.word("editor.button.ok"), e.word("editor.button.cancel")}})
 }
 
-// toGroupPress is a press on the To group question.
-func (e *MapEditor) toGroupPress(p image.Point, double bool) {
-	s, _ := e.promptSpec()
-	q := e.prompt.group
-	switch part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p); {
-	case part == popupClose || part == popupButton && n == 1:
-		e.cancelPopup()
-	case part == popupButton && n == 0:
-		e.toGroupChosen()
-	case part == popupListRow:
-		top, count := q.list.Visible()
-		if n < count {
-			q.list.Select(top + n)
-			if double {
-				e.toGroupChosen()
-			}
-		}
-	}
-}
-
 // toGroupChosen puts the question's units in the highlighted group.
 func (e *MapEditor) toGroupChosen() {
 	q := e.prompt.group
@@ -355,17 +335,6 @@ func (e *MapEditor) groupWarnSpec() popupSpec {
 	}
 	return e.questionSpec(question{title: e.word("editor.group.warntitle"), notes: notes,
 		buttons: []string{e.word("editor.group.warngo"), e.word("editor.button.cancel")}})
-}
-
-// groupWarnPress is a press on the warning.
-func (e *MapEditor) groupWarnPress(p image.Point) {
-	s, _ := e.promptSpec()
-	switch part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p); {
-	case part == popupClose || part == popupButton && n == 1:
-		e.cancelPopup()
-	case part == popupButton && n == 0:
-		e.groupWarnGo()
-	}
 }
 
 // groupWarnGo runs the edit the warning held.

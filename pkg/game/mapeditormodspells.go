@@ -138,38 +138,21 @@ func spellsBook(base *mapload.Table, d mod.SpellData) ([]uint16, error) {
 	return p.BookRows(), nil
 }
 
-// spellsFields is W's spells page: the chosen spell's fields, the globals
+// spellsFields is the spells page: the chosen spell's fields, the globals
 // folded beside them, the catalog of both games' spells and the mod's book
-// as the game draws it.
-func (s *mapInspectionEdits) spellsFields() []ui.InspectionField {
-	return s.spellsPage(false)
-}
-
-// spellsPage is the spells page; every shows each spell of the game's
-// fields, keyed "spell.<name>.<field>" under its heading, and the globals
-// unfolded as "global.all.<field>", where the page shows the chosen spell.
-func (s *mapInspectionEdits) spellsPage(every bool) []ui.InspectionField {
+// as the game draws it. Read whole it shows every spell of the game, keyed
+// "spell.<name>.<field>", and the globals as "global.all.<field>".
+func (s *mapInspectionEdits) spellsFields(read pageView) ([]ui.InspectionField, error) {
 	x := s.inspector
-	if !s.modPageHolds() {
-		return nil
-	}
-	project, err := s.projectOrOpen()
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
-	read, err := s.heldRows(project, nil, mod.SpellsFile)
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
 	base := x.contextBase().table
 	g := mapload.SpellGameOf(base)
 	rows, err := spellsBook(base, read.Spells)
 	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
+		return nil, err
 	}
-	own := s.spellsPageIcons(project, read.Spells, g)
+	own := s.spellsPageIcons(read.project, read.Spells, g)
 	var out []ui.InspectionField
-	if every {
+	if read.every {
 		for _, name := range rules.SpellCatalog() {
 			if id, ok := rules.SpellNumber(g, name); ok {
 				out = append(out, inGroup(x.spellHead(name, id), s.spellFields(base, read.Spells, own, name, spellFieldPrefix+name+"."))...)
@@ -230,7 +213,7 @@ func (s *mapInspectionEdits) spellsPage(every bool) []ui.InspectionField {
 		}
 	}
 	out = append(out, ui.InspectionField{Key: spellsBookKey, Label: x.word("editor.spells.book"), Book: book})
-	return out
+	return out, nil
 }
 
 // bookCells are the cells of a book of game g whose cells hold rows, and
@@ -522,14 +505,6 @@ func spellRowText(d mod.SpellData, name, asGame string) string {
 	return rules.SpellKey(name) + ": " + asGame
 }
 
-// setSpellsField makes one edit of the spells page. A press on the catalog
-// or the book chooses a spell and writes nothing; a drop on the book, the
-// Remove button and each field are one draft step of the spells file,
-// refused where the game's rule for a mod's book or a row refuses it.
-func (s *mapInspectionEdits) setSpellsField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, s.spellsEdit, spellsGridKey, spellsGlobalsKey)
-}
-
 func (s *mapInspectionEdits) spellsEdit(key, value string) (*ui.InspectionDocument, error) {
 	x := s.inspector
 	base := x.contextBase().table
@@ -705,8 +680,7 @@ var spellsRows = pageRows{kinds: []pageKind{
 		return ids
 	}},
 	{name: strings.TrimSuffix(spellGlobalKey, "."), ids: func(*mapInspectionEdits, mod.Data) []string { return []string{spellsGlobalRow} }},
-}, draft: (*mapInspectionEdits).spellsPageDraft, files: heldFiles(mod.SpellsFile),
-	every: func(s *mapInspectionEdits) []ui.InspectionField { return s.spellsPage(true) }}
+}, draft: (*mapInspectionEdits).spellsPageDraft, page: (*mapInspectionEdits).spellsFields, edit: (*mapInspectionEdits).spellsEdit, free: []string{spellsGridKey, spellsGlobalsKey}, files: heldFiles(mod.SpellsFile)}
 
 // spellsPageDraft is the spells page's edit of key to value in the draft
 // step k: "spell.<name>.<field>" sets the field of spell name as the page

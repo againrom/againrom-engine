@@ -285,12 +285,12 @@ func TestMapEditorHeightBrushNamesTheCellHeight(t *testing.T) {
 func TestMapEditorTerrainListShowsSwatches(t *testing.T) {
 	e, p := passEditor(t)
 	_ = e.Key("terrain")
-	rows, _ := e.listRows("brush")
+	rows, _ := e.brushListRows()
 	if len(rows) != 2 || rows[0].Icon != p.swatch || rows[1].Icon != nil {
 		t.Fatalf("rows %+v", rows)
 	}
 	_ = e.Key("objects")
-	if rows, _ := e.listRows("brush"); rows[0].Icon != nil {
+	if rows, _ := e.brushListRows(); rows[0].Icon != nil {
 		t.Fatal("an objects row carries a swatch")
 	}
 	_ = e.Key("terrain")

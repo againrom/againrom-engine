@@ -233,19 +233,9 @@ func (e *MapEditor) pictureCropSpec() popupSpec {
 	return e.questionSpec(q)
 }
 
-// cropPress is a press on the crop window: Save writes the crop, Cancel and
-// the cross change nothing, the canvas takes hold of the frame.
-func (e *MapEditor) cropPress(at image.Point) {
-	p := e.prompt.crop
-	s, _ := e.promptSpec()
-	l := layoutPopup(s, e.font, e.bodyFont())
-	part, n := l.hit(at)
-	switch {
-	case part == popupClose || part == popupButton && n == 1:
-		e.cancelPopup()
-	case part == popupButton && n == 0:
-		_ = e.cropSave()
-	case part == popupCanvasGround && p != nil:
+// cropPress takes hold of the frame at point at of the window laid out as l.
+func (e *MapEditor) cropPress(l popupLayout, at image.Point, _ int) {
+	if p := e.prompt.crop; p != nil {
 		p.press(at.Sub(l.Canvas.Min.Sub(l.CanvasAt)))
 	}
 }

@@ -315,7 +315,7 @@ func TestMapEditorF1KeysAreTheInstallsLanguage(t *testing.T) {
 		}
 	}
 	// Each list row shows its line, not the report's rule and place.
-	shown, _ := e.listRows("report")
+	shown, _ := e.reportListRows()
 	for i, r := range e.report.rows {
 		if shown[i].Text != r.Text {
 			t.Errorf("F1 row %d shows %q, not %q", i, shown[i].Text, r.Text)

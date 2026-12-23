@@ -19,7 +19,7 @@ var scenarioBuilderRefs = map[string][]string{
 	"treeRowsOf":    {"treeRows", "scenarioRows"},
 	"addAccepted":   {"addPlacement", "addNow"},
 	"NewRecordStep": {"addOffer", "placeChoices"},
-	"addNow":        {"menuAct", "newTrigger", "chromePress", "addNow", "keyAdd"},
+	"addNow":        {"menuAct", "newTrigger", "listButtons", "addNow", "keyAdd"},
 }
 
 // checkScenarioBuilders reports, in one non-test pkg/ui source file, a

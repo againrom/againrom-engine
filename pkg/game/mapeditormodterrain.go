@@ -52,31 +52,19 @@ func (x *MapInspector) terrainKindWord(class uint8) string {
 	return x.word("editor.terrain." + mod.TerrainKinds[class-1])
 }
 
-// terrainFields is W's terrain page: the button that adds a ground, the
-// pressed mod ground's name, kind and delete button, then one grid of every
-// ground, the game's then the mod's, each with its variations as its hover
-// pictures; none with no mod folder open.
-func (s *mapInspectionEdits) terrainFields() []ui.InspectionField {
-	return s.terrainPage(false)
-}
-
 // groundKind is the kind of a ground's row on the terrain page read whole:
 // its fields are "ground.<group>.<field>", the page's "<group>.<field>".
 const groundKind = "ground"
 
-// terrainPage is the terrain page; every shows each mod ground's controls,
-// keyed "ground.<group>.<field>", and not the pressed one's alone.
-func (s *mapInspectionEdits) terrainPage(every bool) []ui.InspectionField {
+// terrainFields is the terrain page: the button that adds a ground, the
+// pressed mod ground's name, kind and delete button, then one grid of every
+// ground, the game's then the mod's, each with its variations as its hover
+// pictures. Read whole it shows each mod ground's controls, keyed
+// "ground.<group>.<field>".
+func (s *mapInspectionEdits) terrainFields(read pageView) ([]ui.InspectionField, error) {
 	x := s.inspector
-	if !s.modPageHolds() {
-		return nil
-	}
 	line := x.pageLine
-	held, err := s.heldRows(s.workspace.Project, nil, mod.TerrainFile)
-	if err != nil {
-		return []ui.InspectionField{line(ui.NoteWarning, "error", "", err.Error())}
-	}
-	rows := held.Terrain
+	rows := read.Terrain
 	var out []ui.InspectionField
 	if _, ok := freeTerrainGroup(rows); ok {
 		out = append(out, ui.InspectionField{Key: terrainAddKey, Label: x.word("editor.terrain.add"), Meaning: x.word("editor.terrain.add.help"), Action: true, Column: 1, Pick: []string{"png", "bmp"}})
@@ -126,7 +114,7 @@ func (s *mapInspectionEdits) terrainPage(every bool) []ui.InspectionField {
 		}
 		cell(int64(g.Group), g.Name, words)
 		key, start := strconv.Itoa(g.Group)+".", len(out)
-		if every {
+		if read.every {
 			key = groundKind + "." + key
 		} else if int64(g.Group) != grid.Value {
 			continue
@@ -160,26 +148,18 @@ func (s *mapInspectionEdits) terrainPage(every bool) []ui.InspectionField {
 		}
 		out = append(out,
 			ui.InspectionField{Key: key + "remove", Label: x.word("editor.terrain.remove"), Meaning: x.word("editor.terrain.remove.help"), Action: true, Column: 1})
-		for i := start; i < len(out); i++ {
-			out[i].Group = g.Name
-		}
+		inGroup(g.Name, out[start:])
 	}
 	grid.Groups = []ui.InspectionChoiceGroup{gameCells}
 	if len(modCells.Values) > 0 {
 		grid.Groups = append(grid.Groups, modCells)
 	}
-	return append(out, grid)
+	return append(out, grid), nil
 }
 
 // terrainGridKey is the terrain page's grid of grounds; a press picks the
 // ground whose controls the page shows above it.
 const terrainGridKey = "grounds"
-
-// setTerrainField makes one edit of the terrain page a draft step; a value
-// the loader refuses is refused in its words.
-func (s *mapInspectionEdits) setTerrainField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, s.terrainEdit, terrainGridKey)
-}
 
 func (s *mapInspectionEdits) terrainEdit(key, value string) (*ui.InspectionDocument, error) {
 	if key == terrainGridKey {
@@ -216,8 +196,7 @@ var terrainRows = pageRows{kinds: []pageKind{{name: groundKind, ids: func(_ *map
 		ids = append(ids, strconv.Itoa(g.Group))
 	}
 	return ids
-}}}, draft: (*mapInspectionEdits).terrainDraft, files: heldFiles(mod.TerrainFile),
-	every: func(s *mapInspectionEdits) []ui.InspectionField { return s.terrainPage(true) }}
+}}}, draft: (*mapInspectionEdits).terrainDraft, page: (*mapInspectionEdits).terrainFields, edit: (*mapInspectionEdits).terrainEdit, free: []string{terrainGridKey}, files: heldFiles(mod.TerrainFile)}
 
 // terrainDraft is the terrain page's edit of key to value in the draft step
 // k: the add of a ground from a picture, or "ground.<group>.<field>" of a

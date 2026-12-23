@@ -112,24 +112,17 @@ func (e *MapEditor) inputTarget() (*string, editorInputPolicy, string) {
 		return nil, p, key
 	}
 	if e.prompt.open() {
-		switch e.prompt.kind {
-		case promptOpen, promptOpenAny, promptSave, promptRectangle, promptForestShare, promptRelief, promptNewMode, promptField, promptItemRecipe, promptWorkspace, promptMapsFolder, promptVariableLabel, promptModChoice:
-		default:
+		if !e.prompt.types() {
 			return nil, p, key
 		}
 		target = &e.prompt.path
 		key = fmt.Sprintf("%d/%s/%d", e.prompt.kind, e.prompt.scope, e.prompt.field)
-		if e.prompt.kind == promptForestShare || e.prompt.typed != nil && e.prompt.typed.fields[e.prompt.field].number {
-			p.limit, p.bytes = 64, editorNumericBytes
+		rule := promptTable[e.prompt.kind].bytes
+		if e.prompt.typed != nil && e.prompt.typed.fields[e.prompt.field].number {
+			rule = editorNumericBytes
 		}
-		if e.prompt.kind == promptRectangle {
-			p.limit = 64
-			p.bytes = func(r rune) int {
-				if r == 'x' || r == 'X' || r == ' ' {
-					return 1
-				}
-				return editorNumericBytes(r)
-			}
+		if rule != nil {
+			p.limit, p.bytes = 64, rule
 		}
 		var fields []InspectionField
 		if e.doc != nil {

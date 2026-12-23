@@ -150,6 +150,7 @@ func (e *MapEditor) forestGridSpec() (*popupGrid, bool) {
 		return nil, false
 	}
 	g := placeGridShell(KindStructure, e.brush.forest.top)
+	g.Act, g.TopAt = e.forestGridPress, &e.brush.forest.top
 	for _, o := range kinds {
 		g.Cells = append(g.Cells, popupGridCell{Icon: e.forestIcon(o.Code), Ticked: e.brush.forest.ticks[o.Code], Tip: e.objectWord(o)})
 	}
@@ -185,15 +186,6 @@ func (e *MapEditor) forestDensityButton(k int) {
 		return
 	}
 	e.openPrompt(editorPrompt{kind: promptForestShare, path: strconv.Itoa(e.forestShare())})
-}
-
-// forestWindow gives the Forest mode's window its state: the count of the
-// ticked kinds as its note, and the button that unticks every kind at once,
-// off while none is ticked.
-func (e *MapEditor) forestWindow(s *popupSpec) {
-	ticked := len(e.forestTicked())
-	e.addNote(s, NoteInfo, e.noteHead(NoteInfo), fmt.Sprintf(e.word("editor.brush.forest.count"), ticked), 0)
-	s.Buttons, s.Disabled = append(s.Buttons, e.word("editor.brush.forest.clear")), append(s.Disabled, ticked == 0)
 }
 
 // forestClear unticks every kind in the grid.

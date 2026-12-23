@@ -73,7 +73,7 @@ func (x *MapInspector) joinProblem(j mod.CompanionJoin) string {
 // save gate, which refuses a join condition the campaign cannot run, naming
 // the row.
 var companionsRows = pageRows{kinds: []pageKind{placedKind("join", func(d mod.Data) int { return len(d.Companions.Joins) })},
-	draft: (*mapInspectionEdits).companionsDraft, files: heldFiles(mod.CompanionsFile), save: "editor.companions.err.save",
+	draft: (*mapInspectionEdits).companionsDraft, page: (*mapInspectionEdits).companionsFields, files: heldFiles(mod.CompanionsFile), save: "editor.companions.err.save",
 	check: func(s *mapInspectionEdits, held mod.Data) error {
 		x := s.inspector
 		for _, j := range held.Companions.Joins {
@@ -113,26 +113,15 @@ func (x *MapInspector) joinChoices(vals []int, cur int, label func(int) string) 
 
 // companionsFields is W's Companions page: the Add button, then each
 // condition's chapter, companion, tavern conversation and removal.
-func (s *mapInspectionEdits) companionsFields() []ui.InspectionField {
-	return s.companionsFieldsUnder(nil)
+func (s *mapInspectionEdits) companionsFields(held pageView) ([]ui.InspectionField, error) {
+	return s.companionsFieldsUnder(held, nil), nil
 }
 
 // companionsFieldsUnder is companionsFields with each condition's fields
 // under its group if groupOf is set, each group headed by a Companion line;
 // nil groupOf keeps each condition under its own name.
-func (s *mapInspectionEdits) companionsFieldsUnder(groupOf func(mod.CompanionJoin) string) []ui.InspectionField {
+func (s *mapInspectionEdits) companionsFieldsUnder(held pageView, groupOf func(mod.CompanionJoin) string) []ui.InspectionField {
 	x := s.inspector
-	if !s.modPageHolds() {
-		return nil
-	}
-	project, err := s.projectOrOpen()
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
-	held, err := s.heldRows(project, nil, mod.CompanionsFile)
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
 	out := []ui.InspectionField{{Key: companionsAddKey, Label: x.word("editor.companions.add"), Meaning: x.word("editor.companions.add.help"), Action: true, Column: 1}}
 	// With no companion left to add, the button would only refuse: the page
 	// says why in its place.
@@ -182,9 +171,7 @@ func (s *mapInspectionEdits) companionsFieldsUnder(groupOf func(mod.CompanionJoi
 			}
 		}
 		out = append(out, ui.InspectionField{Key: key + "remove", Label: x.word("editor.companions.remove"), Meaning: x.word("editor.companions.remove.help"), Action: true, Column: 1})
-		for k := start; k < len(out); k++ {
-			out[k].Group = group
-		}
+		inGroup(group, out[start:])
 	}
 	return out
 }
@@ -192,15 +179,6 @@ func (s *mapInspectionEdits) companionsFieldsUnder(groupOf func(mod.CompanionJoi
 // editJoins is one draft step of the companions file in the project w.
 func (s *mapInspectionEdits) editJoins(w *editorWorkspaceState, edit func(*mod.CompanionData) error) error {
 	return kindFiles{s: s, w: w}.editRows(nil, []string{mod.CompanionsFile}, func(d *mod.Data) error { return edit(&d.Companions) })
-}
-
-// setCompanionsField makes one edit of the Companions page a draft step.
-func (s *mapInspectionEdits) setCompanionsField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, s.companionsEdit)
-}
-
-func (s *mapInspectionEdits) companionsEdit(key, value string) (*ui.InspectionDocument, error) {
-	return s.editKind(func(k kindFiles) error { return s.companionsDraft(k, key, value) })
 }
 
 // companionsDraft is the Companions page's edit of key to value in the

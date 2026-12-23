@@ -69,10 +69,8 @@ type listKeep struct {
 
 func (e *MapEditor) listScroll() listScroll {
 	v := listScroll{page: e.places[popList].page}
-	if s := e.listKeep.base; s.Grid != nil {
-		if top := e.listGridTop(); top != nil {
-			v.grid = *top
-		}
+	if g := e.listKeep.base.Grid; g != nil && g.TopAt != nil {
+		v.grid = *g.TopAt
 	}
 	if m := e.listKeep.base.List; m != nil {
 		v.top, v.window = m.top, m.window
@@ -236,12 +234,12 @@ func (e *MapEditor) popupLayoutOf(id editorPopupID) (popupLayout, bool) {
 // the popup is not resizable there.
 func (e *MapEditor) resizeEdgeAt(id editorPopupID, p image.Point) popupEdge {
 	if _, ok := e.panelOf(id); ok {
-		if id == popObject && e.openDropdownHit(p) {
+		if e.overOpenList(id, p) {
 			return 0
 		}
 		return e.panelEdgeAt(id, p)
 	}
-	if !e.resizable(id) || id == popObject && e.openDropdownHit(p) || id == popPrompt && e.promptDropdownHit(p) || id == popList && e.placeOwnerDropdownHit(p) {
+	if !e.resizable(id) || e.overOpenList(id, p) {
 		return 0
 	}
 	s, ok := e.movableSpec(id)

@@ -63,8 +63,8 @@ var screensRows = pageRows{save: "editor.screens.err.save", files: heldFiles(mod
 		screenBody("text", mod.ScreenInfo, func(sc mod.Screen) int { return len(sc.TextKeys) }),
 		screenBody("items", mod.ScreenList, func(sc mod.Screen) int { return len(sc.ItemKeys) }),
 		screenBody("rows", mod.ScreenTable, func(sc mod.Screen) int { return len(sc.RowKeys) })},
-	draft: (*mapInspectionEdits).screensDraft,
-	text:  func(s *mapInspectionEdits) rowText { return s.screenStructure },
+	draft: (*mapInspectionEdits).screensDraft, page: (*mapInspectionEdits).screensFields,
+	text: func(s *mapInspectionEdits) rowText { return s.screenStructure },
 	check: func(s *mapInspectionEdits, held mod.Data) error {
 		x := s.inspector
 		d := s.workspace.Project
@@ -95,22 +95,11 @@ var screensRows = pageRows{save: "editor.screens.err.save", files: heldFiles(mod
 
 // screensFields is W's Screens page: the adders, then each screen's key,
 // kind, menu, inline EN/RU texts and removal.
-func (s *mapInspectionEdits) screensFields() []ui.InspectionField {
+func (s *mapInspectionEdits) screensFields(held pageView) ([]ui.InspectionField, error) {
 	x := s.inspector
-	if !s.modPageHolds() {
-		return nil
-	}
-	project, err := s.projectOrOpen()
+	strs, err := s.heldRows(held.project, nil, textFiles()...)
 	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
-	held, err := s.heldRows(project, s.screenStructure, mod.ScreensFile)
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
-	strs, err := s.heldRows(project, nil, textFiles()...)
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
+		return nil, err
 	}
 	sets := strs.Strings
 	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "explain", "", x.word("editor.screens.help")),
@@ -179,11 +168,9 @@ func (s *mapInspectionEdits) screensFields() []ui.InspectionField {
 		}
 		out = append(out, ui.InspectionField{Key: key + "remove", Label: removeLabel, Meaning: removeHelp, Action: true, Column: 1})
 		head := s.screenHead(sc, sets)
-		for k := start; k < len(out); k++ {
-			out[k].Group = head
-		}
+		inGroup(head, out[start:])
 	}
-	return out
+	return out, nil
 }
 
 // screenPreview shows screen sc as the game draws it: the game's own screen
@@ -242,15 +229,6 @@ func (s *mapInspectionEdits) screenHead(sc mod.Screen, sets map[string]mod.Strin
 		return fmt.Sprintf(x.word("editor.screens.head.untitled"), kind, sc.Key)
 	}
 	return fmt.Sprintf(x.word("editor.screens.head"), kind, text, sc.Key)
-}
-
-// setScreensField makes one edit of the Screens page a draft step.
-func (s *mapInspectionEdits) setScreensField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, s.screensEdit)
-}
-
-func (s *mapInspectionEdits) screensEdit(key, value string) (*ui.InspectionDocument, error) {
-	return s.editKind(func(k kindFiles) error { return s.screensDraft(k, key, value) })
 }
 
 // screensDraft is the Screens page's edit of key to value in the draft

@@ -28,7 +28,7 @@ var adjustmentsRows = pageRows{
 		}
 		return ids
 	}}},
-	draft: (*mapInspectionEdits).adjustmentsDraft,
+	draft: (*mapInspectionEdits).adjustmentsDraft, page: (*mapInspectionEdits).adjustmentsFields,
 	files: heldFiles(),
 }
 
@@ -50,20 +50,13 @@ func (s *mapInspectionEdits) adjustmentCharacter(key string) string {
 // adjustmentsFields is W's Character adjustments page: each mission's
 // adjust table, the Missions page's table (rowTableFields) taken by the
 // mission's key, without the buttons that add, remove or move a row.
-func (s *mapInspectionEdits) adjustmentsFields() []ui.InspectionField {
+func (s *mapInspectionEdits) adjustmentsFields(held pageView) ([]ui.InspectionField, error) {
 	x := s.inspector
-	if !s.modPageHolds() {
-		return nil
-	}
-	project, err := s.projectOrOpen()
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
 	name, t, _ := missionRowTableOf("adjust.0.character")
 	word := "editor.adjustments.character"
 	t.label = word
 	var out []ui.InspectionField
-	for _, m := range project.Missions {
+	for _, m := range held.project.Missions {
 		if m.Off || m.Key == "" {
 			continue
 		}
@@ -74,31 +67,18 @@ func (s *mapInspectionEdits) adjustmentsFields() []ui.InspectionField {
 			if err != nil || f.Action {
 				continue
 			}
-			f.Group = fmt.Sprintf(x.word("editor.adjustments.head"), s.missionLabel(project, m.Number), s.adjustmentCharacter(m.Adjust[at].Character))
+			f.Group = fmt.Sprintf(x.word("editor.adjustments.head"), s.missionLabel(held.project, m.Number), s.adjustmentCharacter(m.Adjust[at].Character))
 			out = append(out, f)
 		}
 	}
-	return out
+	return out, nil
 }
 
-// setAdjustmentsField makes one edit of the Character adjustments page a
-// draft step.
-func (s *mapInspectionEdits) setAdjustmentsField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, func(key, value string) (*ui.InspectionDocument, error) {
-		return s.editKind(func(k kindFiles) error { return s.adjustmentsDraft(k, key, value) })
-	})
-}
-
-// adjustmentsDraft is the Character adjustments page's edit of key to value
-// in the draft step k.
-func (s *mapInspectionEdits) adjustmentsDraft(k kindFiles, key, value string) error {
-	return s.editAdjustmentField(k.w, key, value)
-}
-
-// editAdjustmentField edits the adjustment the page's key names in the
-// workspace w through the Missions page's table edit (editRowTable): the selected mission's adjustment lives in its package spec,
+// adjustmentsDraft edits the adjustment the page's key names in the draft
+// step k through the Missions page's table edit (editRowTable): the selected mission's adjustment lives in its package spec,
 // which the workspace sync writes back into the project.
-func (s *mapInspectionEdits) editAdjustmentField(w *editorWorkspaceState, key, value string) error {
+func (s *mapInspectionEdits) adjustmentsDraft(k kindFiles, key, value string) error {
+	w := k.w
 	kind, id, field, ok := modRowIDs(key, 2)
 	mission, place, cut := strings.Cut(id, ".")
 	index, err := strconv.Atoi(place)

@@ -450,12 +450,13 @@ func (e *MapEditor) keyEscape(string) error {
 	case e.pick != pickNone:
 		e.leave(leavePick)
 		e.message = ""
-	case e.prompt.kind == promptAreaTrigger && e.prompt.area.open:
-		e.prompt.area.open = false
-	case e.prompt.kind == promptTestParty && e.prompt.party != nil && e.prompt.party.gear != nil:
-		e.prompt.party.gear = nil
 	case e.prompt.open():
-		e.cancelPopup()
+		// An open list closes first.
+		if d, ok := e.promptDropdown(); ok && d.Open {
+			e.promptList().acts.Off()
+		} else {
+			e.cancelPopup()
+		}
 	case e.searchTyping():
 		e.searchLeave(true)
 	case e.menu != "":
@@ -582,15 +583,10 @@ func (e *MapEditor) brushKeyRow(key string) error {
 // keyStep moves the brush palette's row, else the report's selected finding.
 func (e *MapEditor) keyStep(key string) error {
 	delta := editorList.keyStep(key == "up", key != "up")
-	if e.prompt.kind == promptPlace {
-		return nil
-	}
-	if e.prompt.kind == promptAreaTrigger {
-		e.areaStep(delta)
-		return nil
-	}
-	if e.prompt.fields() {
-		e.stepChoice(delta)
+	if e.prompt.open() {
+		if step := promptTable[e.prompt.kind].step; step != nil {
+			step(e, delta)
+		}
 		return nil
 	}
 	if e.searchTyping() {

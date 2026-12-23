@@ -190,21 +190,6 @@ func (e *MapEditor) copyLayersSpec() popupSpec {
 	return e.questionSpec(q)
 }
 
-// copyLayersPress is a press on the copy window: a box switches, Copy or
-// Save goes, Cancel and the cross copy nothing.
-func (e *MapEditor) copyLayersPress(at image.Point) {
-	s, _ := e.promptSpec()
-	part, n := layoutPopup(s, e.font, e.bodyFont()).hit(at)
-	switch {
-	case part == popupClose || part == popupButton && n == 1:
-		e.cancelPopup()
-	case part == popupButton && n == 0:
-		_ = e.copyLayersGo()
-	case part == popupGridPart:
-		e.copyLayersSwitch(n)
-	}
-}
-
 // copyLayersSwitch switches the box of the window's row.
 func (e *MapEditor) copyLayersSwitch(row int) {
 	p := e.prompt.layers

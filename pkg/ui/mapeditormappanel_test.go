@@ -408,6 +408,49 @@ func TestNewMapAsksSingleOrMultiplayer(t *testing.T) {
 	}
 }
 
+// The new-map window's switches answer by their own row: the ground turns
+// over the install's lands, the heights switch only itself, and the number
+// row keeps the caret.
+func TestNewMapSwitchesAnswerByTheirRow(t *testing.T) {
+	maps := []EditorMap{{Key: "new/32x32", Lands: []EditorLand{{Name: "Grass", Tile: 1, Default: true}, {Name: "Sand", Tile: 7}}}}
+	e, opened := mapPanelEditor(t, &mapPanelEdits{facts: playable()}, maps)
+	*opened = nil
+	e.askNewMode("new/32x32")
+	press := func(label string) string {
+		t.Helper()
+		for n := range 2 {
+			s, _ := e.promptSpec()
+			for _, rr := range layoutPopup(s, e.font, e.bodyFont()).Rows {
+				if s.Rows[rr.Index].Label != e.word(label) {
+					continue
+				}
+				if n == 1 {
+					return s.Rows[rr.Index].Value
+				}
+				chromeClick(e, center(rr.Control))
+				break
+			}
+		}
+		t.Fatalf("no row %s", label)
+		return ""
+	}
+	if ground := press(newModeGround); ground != e.word("editor.terrain.sand") {
+		t.Fatalf("the ground is %q", ground)
+	}
+	if alts := press(newModeHeights); alts != e.word("editor.newmap.alts.on") {
+		t.Fatalf("the heights switch is %q", alts)
+	}
+	press("editor.newmap.height")
+	_ = e.Key("tab")
+	if e.prompt.field != 0 || e.prompt.typed.value(newModeGround) != 1 {
+		t.Fatalf("the caret stands in field %d", e.prompt.field)
+	}
+	_ = e.Key("enter")
+	if want := []string{"new/32x32" + NewMapLand + "7"}; !slices.Equal(*opened, want) {
+		t.Fatalf("opened %q, want %q", *opened, want)
+	}
+}
+
 // The panel's lines use the words of the editor's language.
 func TestMapPanelWordsAreTheBooks(t *testing.T) {
 	e, _ := mapPanelEditor(t, &mapPanelEdits{facts: playable()}, nil)

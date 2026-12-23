@@ -241,6 +241,7 @@ func (e *MapEditor) placeGridSpec() (*popupGrid, string, bool) {
 		return nil, "", false
 	}
 	g := placeGridShell(kind, *e.placeTop())
+	g.Act, g.TopAt = e.placeChoose, e.placeTop()
 	r, chosen, placing := e.placing(key)
 	placing = placing && r.kind == kind
 	// The note is a state: what is being placed. How placing works is the
@@ -524,29 +525,6 @@ func (e *MapEditor) placeOwnerDropdown() (dropdown, bool) {
 		}
 	}
 	return dropdown{}, false
-}
-
-// placeOwnerDropdownHit reports that p lies on the player row's open
-// drop-down: its box or its list.
-func (e *MapEditor) placeOwnerDropdownHit(p image.Point) bool {
-	d, ok := e.placeOwnerDropdown()
-	return ok && d.Covers(e.bodyFont(), p)
-}
-
-// placeOwnerPress is a press while the player list is open: a row chooses
-// that player and closes the list, the box closes it, the bar scrolls it,
-// and a press elsewhere closes it and goes on to what lies under it.
-func (e *MapEditor) placeOwnerPress(p image.Point) bool {
-	d, ok := e.placeOwnerDropdown()
-	if !ok {
-		return false
-	}
-	shut := func() { e.place.ownerList = nil }
-	choose := func(row int) {
-		e.placeOwnerTo(row)
-		shut()
-	}
-	return d.press(e.bodyFont(), p, dropdownActs{Choose: choose, Toggle: shut, Off: shut})
 }
 
 // placeOwnerPressOff closes the player list on a press that reaches

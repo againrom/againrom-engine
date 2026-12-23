@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"image"
 	"path/filepath"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -120,18 +119,4 @@ func (e *MapEditor) leaveName(source string) string {
 		source = filepath.Base(filepath.FromSlash(source))
 	}
 	return source
-}
-
-// leavePress is a press on the question.
-func (e *MapEditor) leavePress(p image.Point) {
-	s, _ := e.promptSpec()
-	part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p)
-	switch {
-	case part == popupClose || part == popupButton && n == leaveStay:
-		e.cancelPopup()
-	case part == popupButton && n == leaveSave:
-		_ = e.leaveSaveAs()
-	case part == popupButton && n == leaveGo:
-		_ = e.runLeave(e.prompt.then)
-	}
 }

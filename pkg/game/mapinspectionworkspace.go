@@ -517,14 +517,11 @@ func workspaceScopeRows() []workspaceScope {
 		return workspaceScope{scope, func(s *edits, _ string) []ui.InspectionField { return fields(s) },
 			func(s *edits, _, key, value string) (*ui.InspectionDocument, error) { return set(s, key, value) }, nil, nil}
 	}
-	modPage := func(scope string, fields func(*edits) []ui.InspectionField, set func(*edits, string, string) (*ui.InspectionDocument, error)) workspaceScope {
-		r := page(scope, fields, set)
-		r.holds = (*edits).modPageHolds
-		return r
-	}
-	rowsPage := func(r workspaceScope, p pageRows) workspaceScope {
-		r.rows = &p
-		return r
+	modPage := func(scope string, p *pageRows) workspaceScope {
+		return workspaceScope{scope, func(s *edits, _ string) []ui.InspectionField { return s.modPageFields(p, false) },
+			func(s *edits, _, key, value string) (*ui.InspectionDocument, error) {
+				return s.modPageEdit(p, key, value)
+			}, (*edits).modPageHolds, p}
 	}
 	// A page of the open map shows no field and takes no write with no map
 	// open, and reads and writes once the workspace is ready.
@@ -555,23 +552,23 @@ func workspaceScopeRows() []workspaceScope {
 			func(s *edits, _, key, value string) (*ui.InspectionDocument, error) {
 				return s.setWorldMapField(key, value)
 			}, (*edits).worldMapHolds, nil},
-		rowsPage(modPage(ui.ModTerrainScope, (*edits).terrainFields, (*edits).setTerrainField), terrainRows),
-		rowsPage(modPage(ui.ModCharactersScope, (*edits).charactersFields, (*edits).setCharactersField), charactersRows),
-		rowsPage(modPage(ui.ModAdjustmentsScope, (*edits).adjustmentsFields, (*edits).setAdjustmentsField), adjustmentsRows),
-		rowsPage(modPage(ui.ModItemsScope, (*edits).itemsFields, (*edits).setItemsField), itemsRows),
-		rowsPage(modPage(ui.ModSpellsScope, (*edits).spellsFields, (*edits).setSpellsField), spellsRows),
-		rowsPage(modPage(ui.ModTownsScope, (*edits).townsFields, (*edits).setTownsField), townsRows),
-		rowsPage(modPage(ui.ModBodiesScope, (*edits).bodiesFields, (*edits).setBodiesField), bodiesRows),
-		rowsPage(modPage(ui.ModCompanionsScope, (*edits).companionsFields, (*edits).setCompanionsField), companionsRows),
-		rowsPage(modPage(ui.ModScreensScope, (*edits).screensFields, (*edits).setScreensField), screensRows),
-		rowsPage(modPage(ui.ModSettingsScope, (*edits).settingsFields, (*edits).setSettingsField), settingsRows),
-		rowsPage(modPage(ui.ModSpeakersScope, (*edits).speakersFields, (*edits).setSpeakersField), speakersRows),
-		rowsPage(modPage(ui.ModStructuresScope, (*edits).structuresFields, (*edits).setStructuresField), structuresRows),
-		rowsPage(modPage(ui.ModGlobalsScope, (*edits).globalsFields, (*edits).setGlobalsField), globalsRows),
-		rowsPage(modPage(ui.ModDocumentsScope, (*edits).documentsFields, (*edits).setDocumentsField), documentsRows),
-		rowsPage(modPage(ui.ModDollsScope, (*edits).dollsFields, (*edits).setDollsField), dollsRows),
-		rowsPage(modPage(ui.ModFilesScope, (*edits).filesFields, (*edits).setFilesField), filesRows()),
-		dialoguesPage(modPage(ui.ModDialoguesScope, (*edits).dialoguesFields, (*edits).setDialoguesField)),
+		modPage(ui.ModTerrainScope, &terrainRows),
+		modPage(ui.ModCharactersScope, &charactersRows),
+		modPage(ui.ModAdjustmentsScope, &adjustmentsRows),
+		modPage(ui.ModItemsScope, &itemsRows),
+		modPage(ui.ModSpellsScope, &spellsRows),
+		modPage(ui.ModTownsScope, &townsRows),
+		modPage(ui.ModBodiesScope, &bodiesRows),
+		modPage(ui.ModCompanionsScope, &companionsRows),
+		modPage(ui.ModScreensScope, &screensRows),
+		modPage(ui.ModSettingsScope, &settingsRows),
+		modPage(ui.ModSpeakersScope, &speakersRows),
+		modPage(ui.ModStructuresScope, &structuresRows),
+		modPage(ui.ModGlobalsScope, &globalsRows),
+		modPage(ui.ModDocumentsScope, &documentsRows),
+		modPage(ui.ModDollsScope, &dollsRows),
+		modPage(ui.ModFilesScope, filesRows()),
+		dialoguesPage(page(ui.ModDialoguesScope, (*edits).dialoguesFields, (*edits).setDialoguesField)),
 	}
 }
 

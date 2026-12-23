@@ -18,23 +18,12 @@ const settingsAddKey = "newsetting"
 // gate, which refuses a file the game cannot read, naming the file and the
 // row the reader names.
 var settingsRows = pageRows{kinds: []pageKind{placedKind("setting", func(d mod.Data) int { return len(d.Settings.Settings) })},
-	draft: (*mapInspectionEdits).settingsDraft, files: heldFiles(mod.SettingsName), save: "editor.settings.err.save"}
+	draft: (*mapInspectionEdits).settingsDraft, page: (*mapInspectionEdits).settingsFields, files: heldFiles(mod.SettingsName), save: "editor.settings.err.save"}
 
 // settingsFields is W's Settings page: the Add button, then each setting's
 // label per language, type, default, bounds or choices, and removal.
-func (s *mapInspectionEdits) settingsFields() []ui.InspectionField {
+func (s *mapInspectionEdits) settingsFields(held pageView) ([]ui.InspectionField, error) {
 	x := s.inspector
-	if !s.modPageHolds() {
-		return nil
-	}
-	project, err := s.projectOrOpen()
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
-	held, err := s.heldRows(project, nil, mod.SettingsName)
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
 	out := []ui.InspectionField{x.pageLine(ui.NoteInfo, "explain", "", x.word("editor.settings.help")), {Key: settingsAddKey, Label: x.word("editor.settings.add"), Meaning: x.word("editor.settings.add.help"), Action: true, Column: 1}}
 	kinds := []ui.InspectionChoice{x.wordChoice(int64(mod.KindInt), "editor.settings.type.int"),
 		x.wordChoice(int64(mod.KindBool), "editor.settings.type.bool"), x.wordChoice(int64(mod.KindChoice), "editor.settings.type.choice")}
@@ -67,11 +56,9 @@ func (s *mapInspectionEdits) settingsFields() []ui.InspectionField {
 			out = append(out, f, choices)
 		}
 		out = append(out, ui.InspectionField{Key: key + "remove", Label: x.word("editor.settings.remove"), Meaning: x.word("editor.settings.remove.help"), Action: true, Column: 1})
-		for k := start; k < len(out); k++ {
-			out[k].Group = settingHead(x, st)
-		}
+		inGroup(settingHead(x, st), out[start:])
 	}
-	return out
+	return out, nil
 }
 
 // settingHead is the heading of a setting in the list: its label in the
@@ -93,15 +80,6 @@ func (s *mapInspectionEdits) settingNumber(key, label, hint string, v int64) ui.
 // editSettings is one draft step of the settings file in the project w.
 func (s *mapInspectionEdits) editSettings(w *editorWorkspaceState, edit func(*mod.SettingData) error) error {
 	return kindFiles{s: s, w: w}.editRows(nil, []string{mod.SettingsName}, func(d *mod.Data) error { return edit(&d.Settings) })
-}
-
-// setSettingsField makes one edit of the Settings page a draft step.
-func (s *mapInspectionEdits) setSettingsField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, s.settingsEdit)
-}
-
-func (s *mapInspectionEdits) settingsEdit(key, value string) (*ui.InspectionDocument, error) {
-	return s.editKind(func(k kindFiles) error { return s.settingsDraft(k, key, value) })
 }
 
 // settingsDraft is the Settings page's edit of key to value in the draft

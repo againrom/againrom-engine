@@ -113,9 +113,6 @@ type editorPrompt struct {
 	scope     string
 	add       *addRun
 	then      leaveStep // the step a promptLeave holds, or the new map a promptNewMode opens
-	// land indexes the new-map question's ground; randomAlts is its switch.
-	land       int
-	randomAlts bool
 	// notice is what a promptNotice continues to: test play or the save
 	// into the mod.
 	notice noticeStep
@@ -152,14 +149,17 @@ type editorPrompt struct {
 
 func (p editorPrompt) open() bool { return p.kind != promptNone }
 
-func (p editorPrompt) modal() bool { return p.open() && p.kind != promptPlace }
-func (p editorPrompt) fields() bool {
-	return p.kind == promptField || p.kind == promptItemRecipe || p.kind == promptWorkspace || p.kind == promptModChoice
+func (p editorPrompt) modal() bool  { return p.open() && p.kind != promptPlace }
+func (p editorPrompt) fields() bool { return promptTable[p.kind].fields }
+
+// types reports a prompt with a text the keyboard types.
+func (p editorPrompt) types() bool {
+	return p.typed != nil || p.modal() && promptTable[p.kind].spec == nil
 }
 
 // tabs reports a prompt whose rows Tab goes through.
 func (p editorPrompt) tabs() bool {
-	return p.fields() || p.typed != nil && len(p.typed.fields) > 1
+	return p.fields() || p.typed != nil && p.typed.tabs()
 }
 
 // editorMode is every layer the window can be in.
@@ -396,8 +396,8 @@ func (e *MapEditor) openPrompt(p editorPrompt) {
 	if p.kind != promptPlace {
 		e.rememberCancel()
 	}
-	if p.typed == nil {
-		p.typed = kindFields(p.kind)
+	if typed := promptTable[p.kind].typed; p.typed == nil && typed != nil {
+		p.typed = typed(e)
 	}
 	e.input = editorInputState{}
 	e.prompt, e.message = p, ""

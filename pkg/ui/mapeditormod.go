@@ -497,17 +497,21 @@ func (e *MapEditor) modButton(n int) error {
 
 // modPathRows are the path questions of W's rows by the field, button or row
 // button key; the Publish folder field itself asks none: its row's Choose
-// button does.
-var modPathRows = map[string]func(*MapEditor) pathQuestion{
-	"folder":                 func(e *MapEditor) pathQuestion { return e.modOpenQuestion("folder") },
-	"open":                   func(e *MapEditor) pathQuestion { return e.modOpenQuestion("folder") },
-	"addmaps":                (*MapEditor).mapsFolderQuestion,
-	"folder" + modChoose:     func(e *MapEditor) pathQuestion { return e.modFolderQuestion("folder") },
-	"output" + modChoose:     func(e *MapEditor) pathQuestion { return e.modFolderQuestion("output") },
-	"start.path" + modChoose: func(e *MapEditor) pathQuestion { return e.modFolderQuestion("start.path") },
-	// The second-game folder's Choose button asks the system folder window;
-	// a host without one types the field.
-	"second-game" + modChoose: func(e *MapEditor) pathQuestion { return e.modFolderQuestion("second-game") },
+// button does. They are set at init: a question leads back to a row's press.
+var modPathRows map[string]func(*MapEditor) pathQuestion
+
+func init() {
+	modPathRows = map[string]func(*MapEditor) pathQuestion{
+		"folder":                 func(e *MapEditor) pathQuestion { return e.modOpenQuestion("folder") },
+		"open":                   func(e *MapEditor) pathQuestion { return e.modOpenQuestion("folder") },
+		"addmaps":                (*MapEditor).mapsFolderQuestion,
+		"folder" + modChoose:     func(e *MapEditor) pathQuestion { return e.modFolderQuestion("folder") },
+		"output" + modChoose:     func(e *MapEditor) pathQuestion { return e.modFolderQuestion("output") },
+		"start.path" + modChoose: func(e *MapEditor) pathQuestion { return e.modFolderQuestion("start.path") },
+		// The second-game folder's Choose button asks the system folder window;
+		// a host without one types the field.
+		"second-game" + modChoose: func(e *MapEditor) pathQuestion { return e.modFolderQuestion("second-game") },
+	}
 }
 
 // modChoose ends the key of a folder row's Choose button.

@@ -390,48 +390,45 @@ func testPartyCell(row int, rows []TestPlayRow, c TestPlayCard, name string, m T
 	return cell
 }
 
-// testPartyPress is a press on the party window: a box switches, Start
-// plays and Cancel or the close button leaves.
-func (e *MapEditor) testPartyPress(p image.Point) {
-	if g := e.prompt.party.gear; g != nil {
-		if d, ok := e.promptDropdown(); ok {
-			shut := func() { e.prompt.party.gear = nil }
-			d.press(e.bodyFont(), p, dropdownActs{Choose: e.testPartyChoose, Toggle: shut, Off: shut})
-			return
-		}
-		e.prompt.party.gear = nil
-	}
-	s, _ := e.promptSpec()
-	part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p)
-	switch {
-	case part == popupClose || part == popupButton && n == testPartyStay:
-		e.cancelPopup()
-	case part == popupButton && n == testPartyStart:
-		_ = e.testPartyGo()
-	case part == popupButton && n == testPartyMode && e.prompt.party.declared:
-		e.testPartyCustom = !e.testPartyCustom
+// testPartyNextHero offers the next kind of hero's cards.
+func (e *MapEditor) testPartyNextHero() {
+	p := e.prompt.party
+	if hero, cards := testPartyOffer(p.host, p.hero+1); len(cards) != 0 {
+		p.hero, p.cards, e.testPartyHero = hero, cards, hero
 		e.savePanels()
-	case part == popupButton && n == testPartyKind:
-		p := e.prompt.party
-		if hero, cards := testPartyOffer(p.host, p.hero+1); len(cards) != 0 {
-			p.hero, p.cards, e.testPartyHero = hero, cards, hero
-			e.savePanels()
-		}
-	case part == popupGridPart:
-		if cols := len(e.prompt.party.cards); cols > 0 {
-			e.testPartySwitch(n/cols, n%cols)
-		}
 	}
 }
 
-// testPartySwitch switches the box in row of card. The choice is the
-// editor's and its profile's, so the next window starts from it, in this
-// run and the next.
-func (e *MapEditor) testPartySwitch(row, card int) {
+// testPartySwitchMode switches between the mission's own party and the
+// window's choice.
+func (e *MapEditor) testPartySwitchMode() {
+	e.testPartyCustom = !e.testPartyCustom
+	e.savePanels()
+}
+
+// testPartyList is the open select of a choice row, on its card's box.
+func (e *MapEditor) testPartyList() promptList {
 	p := e.prompt.party
-	if p == nil || card < 0 || card >= len(p.cards) || p.declared && !e.testPartyCustom {
+	if p == nil || p.gear == nil {
+		return promptList{}
+	}
+	cell, ok := e.controlPromptGridCellRect(p.gear.row, p.gear.card)
+	if !ok {
+		return promptList{}
+	}
+	shut := func() { p.gear = nil }
+	return promptList{list: p.gear.list, open: true, cell: cell, acts: dropdownActs{Choose: e.testPartyChoose, Toggle: shut, Off: shut}}
+}
+
+// testPartySwitch switches box n of the grid. The choice is the editor's and
+// its profile's, so the next window starts from it, in this run and the
+// next.
+func (e *MapEditor) testPartySwitch(n int) {
+	p := e.prompt.party
+	if p == nil || n < 0 || len(p.cards) == 0 || p.declared && !e.testPartyCustom {
 		return
 	}
+	row, card := n/len(p.cards), n%len(p.cards)
 	c := p.cards[card]
 	m := e.testPartyMember(c)
 	switch {

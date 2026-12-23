@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"image"
 	"strconv"
 	"strings"
 )
@@ -21,53 +20,49 @@ type Relief struct {
 	Even, Low, High      int
 }
 
-// reliefNumbers are the window's number fields: the key of its words and the
-// setting it holds.
-var reliefNumbers = [...]struct {
-	key string
-	at  func(*Relief) *int
+// reliefFields are the window's rows, every setting of Relief: the key of
+// its words and the number it holds, or the switch and its two values' keys.
+var reliefFields = [...]struct {
+	key    string
+	at     func(*Relief) *int
+	on     func(*Relief) *bool
+	values [2]string
 }{
-	{"cells", func(r *Relief) *int { return &r.Cells }},
-	{"sizefrom", func(r *Relief) *int { return &r.SizeFrom }},
-	{"sizeto", func(r *Relief) *int { return &r.SizeTo }},
-	{"heightfrom", func(r *Relief) *int { return &r.HeightFrom }},
-	{"heightto", func(r *Relief) *int { return &r.HeightTo }},
-	{"hollows", func(r *Relief) *int { return &r.Hollows }},
-	{"even", func(r *Relief) *int { return &r.Even }},
-	{"low", func(r *Relief) *int { return &r.Low }},
-	{"high", func(r *Relief) *int { return &r.High }},
+	{key: "cells", at: func(r *Relief) *int { return &r.Cells }},
+	{key: "sizefrom", at: func(r *Relief) *int { return &r.SizeFrom }},
+	{key: "sizeto", at: func(r *Relief) *int { return &r.SizeTo }},
+	{key: "heightfrom", at: func(r *Relief) *int { return &r.HeightFrom }},
+	{key: "heightto", at: func(r *Relief) *int { return &r.HeightTo }},
+	{key: "hollows", at: func(r *Relief) *int { return &r.Hollows }},
+	{key: "shape", on: func(r *Relief) *bool { return &r.Step }, values: [2]string{"smooth", "step"}},
+	{key: "start", on: func(r *Relief) *bool { return &r.FromEven }, values: [2]string{"present", "even"}},
+	{key: "even", at: func(r *Relief) *int { return &r.Even }},
+	{key: "low", at: func(r *Relief) *int { return &r.Low }},
+	{key: "high", at: func(r *Relief) *int { return &r.High }},
 }
 
-// The window's rows that switch between two values stand before the even
-// height, after the hills' numbers.
-const (
-	reliefShapeRow = -1
-	reliefStartRow = -2
-)
+// reliefDefaultsButton is the place of the button between Apply and Cancel.
+const reliefDefaultsButton = 1
 
-var reliefRows = [...]int{0, 1, 2, 3, 4, 5, reliefShapeRow, reliefStartRow, 6, 7, 8}
-
-// The window's buttons.
-const (
-	reliefApplyButton = iota
-	reliefDefaultsButton
-	reliefCancelButton
-)
-
-// reliefPrompt is what the random heights window holds: the switches, the
-// numbers as the window's typed fields, the refusal it shows and the
-// document its last Apply made.
+// reliefPrompt is what the random heights window holds: its typed fields,
+// the refusal it shows and the document its last Apply made.
 type reliefPrompt struct {
 	*typedFields
-	r     Relief
 	note  string
 	after *InspectionDocument
 }
 
 func (p *reliefPrompt) set(r Relief) {
-	p.r, p.note = r, ""
-	for i, n := range reliefNumbers {
-		p.text[i] = strconv.Itoa(*n.at(&r))
+	p.note = ""
+	for i, f := range reliefFields {
+		if f.on == nil {
+			p.text[i] = strconv.Itoa(*f.at(&r))
+			continue
+		}
+		p.fields[i].value = 0
+		if *f.on(&r) {
+			p.fields[i].value = 1
+		}
 	}
 }
 
@@ -78,9 +73,14 @@ func (e *MapEditor) openRelief(h InspectionWholeMap) {
 	if e.brush.reliefSet {
 		r = e.brush.relief
 	}
-	typed := &typedFields{text: make([]string, len(reliefNumbers))}
-	for _, n := range reliefNumbers {
-		typed.fields = append(typed.fields, typedField{label: "editor.relief." + n.key, number: true})
+	typed := &typedFields{text: make([]string, len(reliefFields))}
+	for _, f := range reliefFields {
+		label := "editor.relief." + f.key
+		field := typedField{label: label, help: label + ".help", number: f.at != nil}
+		if f.on != nil {
+			field.values = []string{e.word(label + "." + f.values[0]), e.word(label + "." + f.values[1])}
+		}
+		typed.fields = append(typed.fields, field)
 	}
 	p := &reliefPrompt{typedFields: typed}
 	p.set(r)
@@ -89,60 +89,21 @@ func (e *MapEditor) openRelief(h InspectionWholeMap) {
 
 func (e *MapEditor) reliefSpec() popupSpec {
 	p := e.prompt.relief
-	var rows []popupRow
-	for _, k := range reliefRows {
-		if k < 0 {
-			key, on := "shape", p.r.Step
-			values := [2]string{"editor.relief.shape.smooth", "editor.relief.shape.step"}
-			if k == reliefStartRow {
-				key, on = "start", p.r.FromEven
-				values = [2]string{"editor.relief.start.present", "editor.relief.start.even"}
-			}
-			value := values[0]
-			if on {
-				value = values[1]
-			}
-			rows = append(rows, popupRow{Kind: popupSwitch, Label: e.word("editor.relief." + key), Value: e.word(value), Help: e.word("editor.relief." + key + ".help")})
-			continue
-		}
-		row := e.typedRow(k)
-		row.Help = e.word(p.fields[k].label + ".help")
-		rows = append(rows, row)
-	}
 	var notes []string
 	if p.note != "" {
 		notes = []string{p.note}
 	}
 	return e.questionSpec(question{title: e.word("editor.prompt.randomheights"), help: e.word("editor.relief.help"),
-		rows: rows, notes: notes, state: p.note == "",
+		rows: e.fieldRows(), notes: notes, state: p.note == "",
 		buttons: []string{e.word("editor.relief.apply"), e.word("editor.relief.defaults"), e.word("editor.button.cancel")}})
 }
 
-// reliefPress is a press on the window: a number takes the typing, a switch
-// switches, and the buttons apply, restore the defaults or leave.
-func (e *MapEditor) reliefPress(at image.Point) {
-	s, _ := e.promptSpec()
-	part, n := layoutPopup(s, e.font, e.bodyFont()).hit(at)
-	p := e.prompt.relief
-	switch {
-	case part == popupClose || part == popupButton && n == reliefCancelButton:
-		e.cancelPopup()
-	case part == popupButton && n == reliefApplyButton:
-		_ = e.reliefApply()
-	case part == popupButton && n == reliefDefaultsButton:
-		if h, ok := e.wholeMapHost(); ok {
-			p.set(h.ReliefDefaults())
-			e.prompt.path, e.input = p.text[e.prompt.field], editorInputState{}
-		}
-	case part == popupRowControl && n >= 0 && n < len(reliefRows):
-		switch k := reliefRows[n]; k {
-		case reliefShapeRow:
-			p.r.Step = !p.r.Step
-		case reliefStartRow:
-			p.r.FromEven = !p.r.FromEven
-		default:
-			e.focusTyped(k)
-		}
+// reliefDefaults puts the host's defaults back.
+func (e *MapEditor) reliefDefaults() {
+	if h, ok := e.wholeMapHost(); ok {
+		p := e.prompt.relief
+		p.set(h.ReliefDefaults())
+		e.prompt.path, e.input = p.text[e.prompt.field], editorInputState{}
 	}
 }
 
@@ -152,14 +113,18 @@ func (e *MapEditor) reliefPress(at image.Point) {
 // the host refuses changes nothing and the window says why.
 func (e *MapEditor) reliefApply() error {
 	p := e.prompt.relief
-	r := p.r
-	for i, n := range reliefNumbers {
+	var r Relief
+	for i, f := range reliefFields {
+		if f.on != nil {
+			*f.on(&r) = p.fields[i].value != 0
+			continue
+		}
 		v, err := strconv.Atoi(strings.TrimSpace(e.typedText(i)))
 		if err != nil {
 			p.note = fmt.Sprintf(e.word("editor.relief.nonumber"), e.word(p.fields[i].label))
 			return nil
 		}
-		*n.at(&r) = v
+		*f.at(&r) = v
 	}
 	h, ok := e.wholeMapHost()
 	if !ok {
@@ -180,7 +145,7 @@ func (e *MapEditor) reliefApply() error {
 		p.note = err.Error()
 		return err
 	}
-	p.r, p.note, p.after = r, "", nil
+	p.note, p.after = "", nil
 	if e.doc != before {
 		p.after = e.doc
 	}

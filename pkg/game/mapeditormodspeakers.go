@@ -24,7 +24,7 @@ func speakerName(r mod.Speaker) string { return fmt.Sprintf("%s (%d)", r.Name, r
 // gate, which refuses a speaker record the game cannot show, naming the
 // record and what to do.
 var speakersRows = pageRows{kinds: []pageKind{placedKind("speaker", func(d mod.Data) int { return len(d.Speakers.Speakers) })},
-	draft: (*mapInspectionEdits).speakersDraft, files: heldFiles(mod.SpeakersFile), save: "editor.speakers.err.save",
+	draft: (*mapInspectionEdits).speakersDraft, page: (*mapInspectionEdits).speakersFields, edit: (*mapInspectionEdits).speakersEdit, files: heldFiles(mod.SpeakersFile), save: "editor.speakers.err.save",
 	check: func(s *mapInspectionEdits, held mod.Data) error {
 		x := s.inspector
 		for _, r := range held.Speakers.Speakers {
@@ -53,19 +53,8 @@ var speakersRows = pageRows{kinds: []pageKind{placedKind("speaker", func(d mod.D
 
 // speakersFields is W's Speakers page: the Add button, then each record's
 // name, picture and removal.
-func (s *mapInspectionEdits) speakersFields() []ui.InspectionField {
+func (s *mapInspectionEdits) speakersFields(held pageView) ([]ui.InspectionField, error) {
 	x := s.inspector
-	if !s.modPageHolds() {
-		return nil
-	}
-	project, err := s.projectOrOpen()
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
-	held, err := s.heldRows(project, nil, mod.SpeakersFile)
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
 	add := workspaceText(speakersAddKey, x.word("editor.speakers.add"), "")
 	add.Pick = []string{"png"}
 	add.Meaning = x.word("editor.speakers.add.help")
@@ -98,11 +87,9 @@ func (s *mapInspectionEdits) speakersFields() []ui.InspectionField {
 			out = append(out, s.speakerFigureField(key, r))
 		}
 		out = append(out, ui.InspectionField{Key: key + "remove", Label: x.word("editor.speakers.remove"), Meaning: x.word("editor.speakers.remove.help"), Action: true, Column: 1})
-		for k := start; k < len(out); k++ {
-			out[k].Group = speakerName(r)
-		}
+		inGroup(speakerName(r), out[start:])
 	}
-	return out
+	return out, nil
 }
 
 // speakerFigureField is the choice of record r's tavern figure: None, then
@@ -145,11 +132,6 @@ func speakerFigure(value string) (string, bool) {
 // editSpeakers is one draft step of the speakers file in the project w.
 func (s *mapInspectionEdits) editSpeakers(w *editorWorkspaceState, edit func(*mod.SpeakerData) error) error {
 	return kindFiles{s: s, w: w}.editRows(nil, []string{mod.SpeakersFile}, func(d *mod.Data) error { return edit(&d.Speakers) })
-}
-
-// setSpeakersField makes one edit of the Speakers page a draft step.
-func (s *mapInspectionEdits) setSpeakersField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, s.speakersEdit)
 }
 
 func (s *mapInspectionEdits) speakersEdit(key, value string) (*ui.InspectionDocument, error) {

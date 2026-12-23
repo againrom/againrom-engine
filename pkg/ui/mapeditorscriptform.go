@@ -1,9 +1,6 @@
 package ui
 
-import (
-	"errors"
-	"image"
-)
+import "errors"
 
 // The script form question. An edit on an original map that only the
 // Againrom script record holds (a fourth pair, an OR group, a fifth action,
@@ -59,17 +56,6 @@ func (e *MapEditor) scriptFormSpec() popupSpec {
 	}
 	return e.questionSpec(question{title: e.word("editor.scriptform.title"), help: e.word("editor.scriptform.title.help"),
 		notes: notes, buttons: []string{e.word("editor.scriptform.go"), e.word("editor.button.cancel")}})
-}
-
-// scriptFormPress is a press on the question.
-func (e *MapEditor) scriptFormPress(p image.Point) {
-	s, _ := e.promptSpec()
-	switch part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p); {
-	case part == popupClose || part == popupButton && n == 1:
-		e.cancelPopup()
-	case part == popupButton && n == 0:
-		e.scriptFormGo()
-	}
 }
 
 // scriptFormGo is Yes: the form changes and the held edit runs again.

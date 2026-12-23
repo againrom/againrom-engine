@@ -42,7 +42,7 @@ func (x *MapInspector) modDollList(w *editorWorkspaceState) []mod.Doll {
 // dollsRows is the Dolls page as rows: written whole, and its save gate,
 // which refuses a doll whose picture the game cannot read.
 var dollsRows = pageRows{kinds: []pageKind{placedKind("doll", func(d mod.Data) int { return len(d.Dolls.Dolls) })},
-	draft: (*mapInspectionEdits).dollsDraft, files: heldFiles(mod.DollsFile), save: "editor.dolls.err.save",
+	draft: (*mapInspectionEdits).dollsDraft, page: (*mapInspectionEdits).dollsFields, edit: (*mapInspectionEdits).dollsEdit, files: heldFiles(mod.DollsFile), save: "editor.dolls.err.save",
 	check: func(s *mapInspectionEdits, held mod.Data) error {
 		for _, r := range held.Dolls.Dolls {
 			if _, err := encodeDollSheet(r.PictureBytes); err != nil {
@@ -54,19 +54,8 @@ var dollsRows = pageRows{kinds: []pageKind{placedKind("doll", func(d mod.Data) i
 
 // dollsFields is W's Dolls page: the Add button, then each doll's figure,
 // face, picture and removal.
-func (s *mapInspectionEdits) dollsFields() []ui.InspectionField {
+func (s *mapInspectionEdits) dollsFields(held pageView) ([]ui.InspectionField, error) {
 	x := s.inspector
-	if !s.modPageHolds() {
-		return nil
-	}
-	project, err := s.projectOrOpen()
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
-	held, err := s.heldRows(project, nil, mod.DollsFile)
-	if err != nil {
-		return []ui.InspectionField{x.pageLine(ui.NoteWarning, "error", "", err.Error())}
-	}
 	add := workspaceText(dollsAddKey, x.word("editor.dolls.add"), "")
 	add.Pick = []string{"png"}
 	add.Meaning = x.word("editor.dolls.add.help")
@@ -91,21 +80,14 @@ func (s *mapInspectionEdits) dollsFields() []ui.InspectionField {
 			out = append(out, ui.InspectionField{Key: key + "look", ReadOnly: true, Picture: pic})
 		}
 		out = append(out, ui.InspectionField{Key: key + "remove", Label: x.word("editor.dolls.remove"), Meaning: x.word("editor.dolls.remove.help"), Action: true, Column: 1})
-		for k := start; k < len(out); k++ {
-			out[k].Group = dollName(r)
-		}
+		inGroup(dollName(r), out[start:])
 	}
-	return out
+	return out, nil
 }
 
 // editDolls is one draft step of the dolls file in the project w.
 func (s *mapInspectionEdits) editDolls(w *editorWorkspaceState, edit func(*mod.DollData) error) error {
 	return kindFiles{s: s, w: w}.editRows(nil, []string{mod.DollsFile}, func(d *mod.Data) error { return edit(&d.Dolls) })
-}
-
-// setDollsField makes one edit of the Dolls page a draft step.
-func (s *mapInspectionEdits) setDollsField(key, value string) (*ui.InspectionDocument, error) {
-	return s.modPageEdit(key, value, s.dollsEdit)
 }
 
 func (s *mapInspectionEdits) dollsEdit(key, value string) (*ui.InspectionDocument, error) {
