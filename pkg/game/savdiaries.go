@@ -128,7 +128,7 @@ func projectSavedDiaries(state *SnapshotSAVDocument, world *sim.World) error {
 		r := records[d.Owner]
 		if r == nil {
 			// A departed actor with no written record takes its Diary with
-			// it (DIV-2501), as a Player no current Player names does; a
+			// it, as a Player no current Player names does; a
 			// live owner must have its record.
 			if diaryOwnerDeparted(world, d.Owner) {
 				continue

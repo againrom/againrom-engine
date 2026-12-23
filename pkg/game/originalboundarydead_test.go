@@ -53,37 +53,26 @@ func TestRetainedDeadEffectsAreReEmitted(t *testing.T) {
 		t.Fatalf("dead root Effects read %+v %v", got, ok)
 	}
 	b := &generatedDocumentBuilder{loaded: &doc}
-	if err := b.reserveRetainedDeadEffectKeys(&sim.World{}); err != nil {
-		t.Fatal(err)
-	}
 	record := mustNewRecord("Human")
-	if err := b.retainDeadEffects(&record, 5, sim.OriginalDeadSource{Identity: 0x0f6a3530, Class: 2}); err != nil {
+	index, err := b.append(record)
+	if err != nil {
 		t.Fatal(err)
 	}
-	refs, _ := savedObjectRefs(&record, "Effects")
-	mask, _ := savedStructureValue(&record, "U144")
+	body := deadRecordReader{doc: &doc}.body(5, 1, everyBodyEffect)
+	for _, e := range body.Effects {
+		b.retainKey(e.Token.Identity)
+	}
+	if err := b.deadBodyContents(index, body, &sim.World{}); err != nil {
+		t.Fatal(err)
+	}
+	refs, _ := savedObjectRefs(&b.doc.Objects[index-1], "Effects")
+	mask, _ := savedStructureValue(&b.doc.Objects[index-1], "U144")
 	if len(refs) != 1 || mask != 1<<8 {
 		t.Fatalf("written dead record Effects %v mask %#x", refs, mask)
 	}
 	written, err := savedEffectRecord(&b.doc.Objects[refs[0]-1])
 	if err != nil || written != effect {
 		t.Fatalf("written Effect %+v %v, want the loaded one with its Token", written, err)
-	}
-	other := mustNewRecord("Human")
-	if err := b.retainDeadEffects(&other, 6, sim.OriginalDeadSource{Identity: 0x0f6a3531, Class: 2}); err != nil {
-		t.Fatal(err)
-	}
-	if refs, _ := savedObjectRefs(&other, "Effects"); len(refs) != 0 {
-		t.Fatal("a record the loaded document does not hold took Effects", refs)
-	}
-	// A body the World holds attachments on keeps them as the World's own.
-	b.liveEffects = map[sim.EntityID]bool{5: true}
-	live := mustNewRecord("Human")
-	if err := b.retainDeadEffects(&live, 5, sim.OriginalDeadSource{Identity: 0x0f6a3530, Class: 2}); err != nil {
-		t.Fatal(err)
-	}
-	if refs, _ := savedObjectRefs(&live, "Effects"); len(refs) != 0 {
-		t.Fatal("a body with live attachments took retained Effects", refs)
 	}
 }
 

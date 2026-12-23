@@ -49,10 +49,8 @@ func bodyWordsOf(t *testing.T, r *sav.DocumentRecordData, names []string) map[st
 // the loaded root is a Group member.
 func TestLoadedBodyWordsComeFromADeadRootInNoGroup(t *testing.T) {
 	terminalWords := map[string]uint32{"U58": 5, "U136": 1, "U138": 3443, "U134": 8, "UA2": 60, "U48": 1}
-	words := maps.Clone(terminalWords)
-	words["U90"] = 22
 	for _, grouped := range []bool{false, true} {
-		loaded := &sav.DocumentData{Objects: []sav.DocumentRecordData{bodyWordsRecord(t, 0x2c24500, words)}, DeadActors: []uint16{1}}
+		loaded := &sav.DocumentData{Objects: []sav.DocumentRecordData{bodyWordsRecord(t, 0x2c24500, terminalWords)}, DeadActors: []uint16{1}}
 		if grouped {
 			member := mustNewRecord("Unit")
 			member.RefSlots = append(member.RefSlots, sav.DocumentRefsData{Name: "Members", Objects: []uint16{1}})
@@ -60,7 +58,7 @@ func TestLoadedBodyWordsComeFromADeadRootInNoGroup(t *testing.T) {
 		}
 		built := map[string]uint32{"U58": 0, "U136": 0, "U138": 0, "U134": 7, "UA2": 0, "U48": 0}
 		r := bodyWordsRecord(t, 0x2c24500, built)
-		if err := keepLoadedBodyWords(&r, &SnapshotSAVDocument{Document: loaded}, loadedTerminalWords); err != nil {
+		if err := keepLoadedBodyWords(&r, &SnapshotSAVDocument{Document: loaded}); err != nil {
 			t.Fatal(err)
 		}
 		want := terminalWords
@@ -69,20 +67,6 @@ func TestLoadedBodyWordsComeFromADeadRootInNoGroup(t *testing.T) {
 		}
 		if got := bodyWordsOf(t, &r, loadedTerminalWords); !maps.Equal(got, want) {
 			t.Fatalf("grouped %v: words %v, want %v", grouped, got, want)
-		}
-		// A dead body the World holds as an entity also takes its loaded
-		// run end and load word U90 (DIV-4144).
-		built = map[string]uint32{"U138": 0, "U90": 0}
-		r = bodyWordsRecord(t, 0x2c24500, built)
-		if err := keepLoadedBodyWords(&r, &SnapshotSAVDocument{Document: loaded}, loadedBodyWords); err != nil {
-			t.Fatal(err)
-		}
-		want = map[string]uint32{"U138": 3443, "U90": 22}
-		if grouped {
-			want = built
-		}
-		if got := bodyWordsOf(t, &r, loadedBodyWords); !maps.Equal(got, want) {
-			t.Fatalf("grouped %v: body words %v, want %v", grouped, got, want)
 		}
 	}
 }

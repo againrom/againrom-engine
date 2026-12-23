@@ -172,7 +172,6 @@ type carrierBuild struct {
 	ms     *Mission
 	record *sav.DocumentRecordData
 	body   sim.OriginalDeadRecord
-	entity bool
 	player uint32
 	name   *string
 }
@@ -292,6 +291,9 @@ func worldCarrierSet() []worldCarrier {
 					remapDeadArt(c.ms, ids)
 					return nil
 				}}},
+		{home: "World kept bodies of dead actors (sim.DeadBody), once their terminal rows and identities are restored",
+			decode: map[carrierRecord]func(carrierDecode) error{
+				identityRecord: func(c carrierDecode) error { return restoreDeadBodies(c.ms, c.actions, c.table) }}},
 		{home: "World terminal actors and their held state (CurrentTerminalActor.held)",
 			decode: map[carrierRecord]func(carrierDecode) error{terminalRecord: importCurrentTerminalActors}},
 		{home: "World actor actions, with the order words U40 and U5C the loaded record keeps for a body no entity holds",
@@ -400,7 +402,7 @@ func worldCarrierSet() []worldCarrier {
 			detach: func(c carrierDetach) { c.detached.DeadArt = maps.Clone(c.live.DeadArt) },
 			writer: func(c carrierSave) error { return projectDeadActors(c.state, c.world, c.s.loadedDocument) }, stage: graphStage,
 			build: map[carrierBuildPoint]func(carrierBuild) error{
-				keysBuild:       func(c carrierBuild) error { return c.b.reserveRetainedDeadEffectKeys(c.w) },
+				keysBuild:       func(c carrierBuild) error { return c.b.reserveDeadRecordKeys(c.w) },
 				deadRecordBuild: retainLoadedDead,
 				absentDeadBuild: writeDeadArt}},
 		{home: "World dead list order, read from the dead-actor roots rootDeadActors writes",
@@ -601,11 +603,9 @@ func settleMarkedDiaries(w *sim.World, marks []currentAbsentDiary) {
 }
 
 // seatLoadedDocument gives the generated document builder the document the
-// mission was loaded from.
+// mission's bodies were loaded from.
 func seatLoadedDocument(c carrierBuild) error {
-	if l := c.s.SavedDocument; l != nil {
-		c.b.loaded = l.Document
-	}
+	c.b.loaded = c.s.SavedDocument.bodyRecords()
 	return nil
 }
 
@@ -626,30 +626,39 @@ func joinLoadedActors(c carrierBuild) error {
 		held[d.Source.Identity] = true
 	}
 	b.joined = map[sim.EntityID]uint32{}
-	if l := c.s.SavedDocument; l != nil && l.Document != nil {
-		for _, a := range l.Actors {
-			if a.ObjectIndex != 0 && int(a.ObjectIndex) <= len(l.Document.Objects) {
-				if key, _ := savedStructureValue(&l.Document.Objects[a.ObjectIndex-1], "Identity"); key != 0 && !held[key] {
-					b.joined[a.EntityID], b.currentKeys[key] = key, true
-				}
+	l := c.s.SavedDocument
+	if l == nil || l.Document == nil {
+		return nil
+	}
+	join := func(id sim.EntityID, object uint16) {
+		if object != 0 && int(object) <= len(l.Document.Objects) {
+			if key, _ := savedStructureValue(&l.Document.Objects[object-1], "Identity"); key != 0 && !held[key] {
+				b.joined[id], b.currentKeys[key] = key, true
 			}
 		}
+	}
+	// A departed actor's record is bound by the actions leaf alone.
+	departed, err := currentTerminalActorBindings(l, w)
+	if err != nil {
+		return err
+	}
+	for id, object := range departed {
+		join(id, object)
+	}
+	for _, a := range l.Actors {
+		join(a.EntityID, a.ObjectIndex)
 	}
 	return nil
 }
 
 // retainLoadedDead writes onto a dead record what its loaded record keeps and
-// the World does not hold: the retained values, the spellbook and the
-// unexecuted Effects.
+// the World does not hold: the retained values and the spellbook.
 func retainLoadedDead(c carrierBuild) error {
 	s := c.body.Source
-	if err := c.b.retainDeadValues(c.record, s, c.entity); err != nil {
+	if err := c.b.retainDeadValues(c.record, s); err != nil {
 		return err
 	}
-	if err := c.b.retainDeadBook(c.record, s, c.entity); err != nil {
-		return err
-	}
-	return c.b.retainDeadEffects(c.record, c.body.ID, s)
+	return c.b.retainDeadBook(c.record, s)
 }
 
 // keepLoadedPlayerName gives a Player record the name its loaded record
@@ -715,16 +724,12 @@ func writeDeadArt(c carrierBuild) error {
 }
 
 // importCurrentTerminalActors puts the actions leaf's terminal actor rows in
-// the World, which holds each row by its held rule, and gives each departed
-// actor its contents.
+// the World, which holds each row by its held rule.
 func importCurrentTerminalActors(c carrierDecode) error {
 	if len(c.terminal) == 0 {
 		return nil
 	}
-	if err := c.ms.World.ImportCurrentTerminalActors(c.terminal); err != nil {
-		return err
-	}
-	return restoreDepartedContents(c.ms, c.actions, c.terminal)
+	return c.ms.World.ImportCurrentTerminalActors(c.terminal)
 }
 
 // restoreCurrentPlaneResidue seats the cell plane residue that matches the

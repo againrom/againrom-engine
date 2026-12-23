@@ -366,7 +366,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				spareMageTypes:             nil,
 				nativeRegen:                false,
 				decayWalk:                  sessionDecayWalk,
-				decay:                      decayLadder{finishedHP: controlSpiritCorpseHP},
+				decay:                      decayLadder{finishedHP: controlSpiritCorpseHP, keepsEnded: true},
 				keepsCastRetain:            false,
 				residueOverBookCasts:       false,
 				cellTail:                   cellTailLegacy,

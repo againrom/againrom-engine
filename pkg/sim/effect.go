@@ -683,12 +683,14 @@ func (w *World) awardPoisonTick(effectIndex, targetIndex int, damage int64) {
 
 // expireBodyAttachments is the death pass over a body's effects: a timed
 // effect takes duration 1 and one timer call, which ends it, and an effect
-// with no timer stays until the body leaves the world (MAGIC-399, MAGIC-464,
-// R2-ENGINE-1790, R2-ENGINE-786).
+// with no timer stays until the body leaves the field (MAGIC-399, MAGIC-464,
+// R2-ENGINE-1790, R2-ENGINE-786). The body keeps what its game leaves in the
+// dead list (decayLadder.bodyEffect).
 func (w *World) expireBodyAttachments(id EntityID) {
 	present := indexOfEntity(w.entities, id) >= 0
 	for i := 0; i < len(w.attached); {
-		if w.attached[i].Target != id || present && !effectIsTimed(w.attached[i].Mode) {
+		e := w.attached[i]
+		if e.Target != id || present && !effectIsTimed(e.Mode) {
 			i++
 			continue
 		}
@@ -697,6 +699,10 @@ func (w *World) expireBodyAttachments(id EntityID) {
 		}
 		if !w.removeAttachedAt(i) {
 			i++
+			continue
+		}
+		if row, ok := w.game.decay.bodyEffect(e, true); ok && present {
+			w.addBodyEffect(id, row)
 		}
 	}
 }

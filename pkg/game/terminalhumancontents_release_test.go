@@ -63,17 +63,17 @@ func TestReleaseTerminalHumanOriginalResaveContents(t *testing.T) {
 	}
 	f := releaseFront(t)
 	app, _ := openOriginalSAVApp(t, f, raw, "terminal-human-source.sav")
-	// LOAD keeps each terminal Human's worn items passive, as its record
+	// LOAD keeps each terminal Human's worn items on the body, as its record
 	// holds them.
-	kept := map[sim.EntityID]sim.PassiveBody{}
-	for _, p := range f.live.world.PassiveBodies() {
+	kept := map[sim.EntityID]sim.DeadBody{}
+	for _, p := range f.live.world.DeadBodies() {
 		kept[p.ID] = p
 	}
-	sourceItems := map[uint32]sim.PassiveBody{}
+	sourceItems := map[uint32]sim.DeadBody{}
 	for _, want := range humans {
 		id := requireTerminalHumanInactive(t, f.live.world, want.body.Identity).ID
 		items := terminalHumanRecordItems(t, doc, want.body.Identity)
-		if passiveBodyEmpty(items) || !reflect.DeepEqual(kept[id].Worn, items.Worn) || len(kept[id].Carried) != 0 {
+		if !items.HoldsItems() || !reflect.DeepEqual(kept[id].Worn, items.Worn) || len(kept[id].Carried) != 0 {
 			t.Fatalf("LOAD kept %+v for terminal Human %#x, record holds %+v", kept[id], want.body.Identity, items)
 		}
 		sourceItems[want.body.Identity] = items
@@ -91,8 +91,7 @@ func TestReleaseTerminalHumanOriginalResaveContents(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The root is written with the worn items the World kept, each in a
-		// fresh item record (DIV-3953).
+		// The root is written with the worn items the World kept.
 		for _, want := range humans {
 			got := terminalHumanContentsGraph(t, written, want.body.Identity)
 			items := terminalHumanRecordItems(t, written, want.body.Identity)
@@ -113,8 +112,8 @@ func TestReleaseTerminalHumanOriginalResaveContents(t *testing.T) {
 					t.Fatal("cold continuation changed fine position", cycle, tick, got)
 				}
 			}
-			if !reflect.DeepEqual(cold.live.world.PassiveBodies(), f.live.world.PassiveBodies()) {
-				t.Fatal("cold continuation changed the passive contents", cycle, tick)
+			if !reflect.DeepEqual(cold.live.world.DeadBodies(), f.live.world.DeadBodies()) {
+				t.Fatal("cold continuation changed the kept contents", cycle, tick)
 			}
 			if tick != 3 {
 				f.live.tick()
@@ -134,21 +133,21 @@ func TestReleaseTerminalHumanOriginalResaveContents(t *testing.T) {
 			t.Fatal(writeErr, closeErr)
 		}
 	}
-	t.Logf("source=%s dead-roots=193 terminal-equipment=20 Unit/4 Human; passive bodies %d; two menu SAVE/cold LOAD cycles and 3 ticks each; output-sha=%x", sourceSHA, len(kept), sha256.Sum256(saved))
+	t.Logf("source=%s dead-roots=193 terminal-equipment=20 Unit/4 Human; kept bodies %d; two menu SAVE/cold LOAD cycles and 3 ticks each; output-sha=%x", sourceSHA, len(kept), sha256.Sum256(saved))
 }
 
 // terminalHumanRecordItems reads the worn and carried items of the dead root
 // with identity.
-func terminalHumanRecordItems(t *testing.T, doc sav.DocumentData, identity uint32) sim.PassiveBody {
+func terminalHumanRecordItems(t *testing.T, doc sav.DocumentData, identity uint32) sim.DeadBody {
 	t.Helper()
 	for _, root := range doc.DeadActors {
 		if root == 0 || int(root) > len(doc.Objects) {
 			t.Fatal("dead root outside document", root)
 		}
 		if key, err := savedStructureValue(&doc.Objects[root-1], "Identity"); err == nil && key == identity {
-			return passiveRecordContents(&doc, root, true)
+			return deadRecordReader{doc: &doc}.body(0, root, everyBodyEffect)
 		}
 	}
 	t.Fatalf("no dead root %#x", identity)
-	return sim.PassiveBody{}
+	return sim.DeadBody{}
 }

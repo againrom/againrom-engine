@@ -71,6 +71,7 @@ func init() {
 	formWrappers = []formWrapper{
 		{scoreFormVersion, "SCO1", trailerSpan32, baseOlder, (*World).unmarshalScore, (*World).appendScore},
 		{sackOrderFormVersion, "SKO1", trailerSpan32, baseOlder, (*World).unmarshalSackOrder, (*World).appendSackOrder},
+		{deadBodyFormVersion, "PBC1", trailerSpan32, baseOlder, (*World).unmarshalDeadBodies, (*World).appendDeadBodies},
 		{sackIndexFormVersion, "SKI1", trailerSpan32, baseOlder, (*World).unmarshalSackIndexes, (*World).appendSackIndexes},
 		{playerTallyFormVersion, "PTL1", trailerSpan32, baseOlder, (*World).unmarshalPlayerTallies, (*World).appendPlayerTallies},
 		{derivedWordsFormVersion, "DRW1", trailerSpan32, baseOlder, (*World).unmarshalDerivedWords, (*World).appendDerivedWords},
@@ -108,7 +109,6 @@ func init() {
 		{tokenRowFormVersion, "TKR1", trailerSpan32, baseOlder, (*World).unmarshalTokenRows, (*World).appendTokenRows},
 		{scriptSlotFormVersion, "SLT1", trailerSpan32, baseOlder, (*World).unmarshalScriptSlots, (*World).appendScriptSlots},
 		{runtimeIDFormVersion, "RID1", trailerSpan32, baseOlder, (*World).unmarshalRuntimeIDs, (*World).appendRuntimeIDs},
-		{passiveBodyFormVersion, "PBC1", trailerSpan32, baseOlder, (*World).unmarshalPassiveBodies, (*World).appendPassiveBodies},
 		{moverRadiusFormVersion, "MRD1", trailerSpan32, baseOlder, (*World).unmarshalMoverRadii, (*World).appendMoverRadii},
 		{walkClaimFormVersion, "WCL1", trailerSpan32, baseOlder, (*World).unmarshalWalkClaims, (*World).appendWalkClaims},
 		{flightRunFormVersion, "FLR1", trailerSpan32, baseOlder, (*World).unmarshalFlightRuns, (*World).appendFlightRuns},

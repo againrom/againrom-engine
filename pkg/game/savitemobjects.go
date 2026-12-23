@@ -541,9 +541,9 @@ func attachSavedItemObjects(state *SnapshotSAVDocument, world *sim.World, regist
 			return nil, fmt.Errorf("saved SAV Sack has extra native units")
 		}
 	}
-	passive := passiveHolders(world)
+	bodies := deadContentHolders(world)
 	for _, actor := range state.Actors {
-		if actor.Retired || passive[actor.EntityID] {
+		if actor.Retired || bodies[actor.EntityID] {
 			continue
 		}
 		r := &doc.Objects[actor.ObjectIndex-1]

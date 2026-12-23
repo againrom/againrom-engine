@@ -6,7 +6,7 @@ import (
 )
 
 // Form155 carries each item the Russian Inn enchant builder marked and where
-// it stands. An unmarked World writes no form and keeps its bytes and hash.
+// it stands; a kept dead body's row says its own. An unmarked World writes no form and keeps its bytes and hash.
 const innMarkFormVersion byte = 155
 
 const innMarkRecordLen = 9
@@ -17,8 +17,6 @@ const (
 	innMarkWorn
 	innMarkScroll
 	innMarkSavedObject
-	innMarkBodyWorn
-	innMarkBodyCarried
 )
 
 type innMarkPlace struct {
@@ -77,18 +75,6 @@ func (w *World) appendInnMarks(b []byte) []byte {
 			}
 		}
 	}
-	for i, body := range w.passiveBodies {
-		for j, item := range body.Worn {
-			if item.innMarked {
-				record(innMarkBodyWorn, i, j)
-			}
-		}
-		for j, stack := range body.Carried {
-			if stack.innMarked {
-				record(innMarkBodyCarried, i, j)
-			}
-		}
-	}
 	if len(b) == ws.at {
 		return b
 	}
@@ -113,7 +99,7 @@ func (w *World) unmarshalInnMarks(data []byte, proof formProof) error {
 	var prior innMarkPlace
 	for at := 0; at < len(s); at += innMarkRecordLen {
 		place := innMarkPlace{kind: s[at], a: le.Uint32(s[at+1:]), b: le.Uint32(s[at+5:])}
-		if place.kind < innMarkSack || place.kind > innMarkBodyCarried || at > 0 && !innMarkBefore(prior, place) {
+		if place.kind < innMarkSack || place.kind > innMarkSavedObject || at > 0 && !innMarkBefore(prior, place) {
 			return fail()
 		}
 		prior = place
@@ -144,16 +130,6 @@ func (w *World) unmarshalInnMarks(data []byte, proof formProof) error {
 				return fail()
 			}
 			next.savedObjects.Items[a].Value.innMarked = true
-		case innMarkBodyWorn:
-			if a >= len(next.passiveBodies) || c >= EquipSlots {
-				return fail()
-			}
-			next.passiveBodies[a].Worn[c].innMarked = true
-		case innMarkBodyCarried:
-			if a >= len(next.passiveBodies) || c >= len(next.passiveBodies[a].Carried) {
-				return fail()
-			}
-			next.passiveBodies[a].Carried[c].innMarked = true
 		}
 	}
 	if !next.marshalsTo(data, proof) {

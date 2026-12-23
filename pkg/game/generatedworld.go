@@ -24,11 +24,8 @@ type generatedDocumentBuilder struct {
 	// loaded is the document the mission was loaded from; it supplies the
 	// fields the World does not hold, such as a dead record's retained Effects.
 	loaded *sav.DocumentData
-	// liveEffects names the actors the World holds attachments on; their
-	// Effects are the World's, never retained ones.
-	liveEffects map[sim.EntityID]bool
-	// retainedKeys are the loaded Identities of retained dead Effects this
-	// builder claimed; each is written as loaded.
+	// retainedKeys are the identities of the kept bodies' objects and the
+	// loaded dead books' Spells this builder claimed; each is written as held.
 	retainedKeys map[uint32]bool
 	// retainedSpells maps a loaded dead book's Spell object to the object
 	// this build wrote for it.
@@ -152,6 +149,18 @@ func (c *generatedDocumentBuilder) reserveCurrentWorld(w *sim.World) error {
 		}
 		for _, sack := range registry.Sacks {
 			c.reserveCurrentToken(sack.Token)
+		}
+	}
+	for _, body := range w.DeadBodies() {
+		eachBodyItem(body, func(_ uint32, item sim.ItemInstance) { c.reserveCurrentNativeItem(item.NativeRecord) })
+		for _, owned := range body.Children {
+			for _, token := range owned.Effects {
+				c.reserveCurrentToken(token)
+			}
+			c.currentKeys[owned.Spell] = true
+		}
+		for _, effect := range body.Effects {
+			c.reserveCurrentToken(effect.Token)
 		}
 	}
 	for _, actor := range w.OriginalDeadActors() {

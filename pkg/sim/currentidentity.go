@@ -50,7 +50,10 @@ func (w *World) RestoreActorIdentities(ids map[EntityID]EntityID, floor *uint64)
 	}
 	n.remapHeldSpells(ids)
 	n.sortRemovedNativeBases()
-	n.sortPassiveBodies()
+	for i, body := range n.deadBodies {
+		n.deadBodies[i] = formedBody(body)
+	}
+	slices.SortFunc(n.deadBodies, func(a, b DeadBody) int { return cmp.Compare(a.ID, b.ID) })
 	order := make([]int, len(n.entities))
 	for i := range order {
 		order[i] = i
@@ -179,9 +182,9 @@ func (w *World) actorIdentityFields(ref func(*EntityID)) {
 	for i := range w.removedNativeBases {
 		ref(&w.removedNativeBases[i].ID)
 	}
-	for i := range w.passiveBodies {
-		ref(&w.passiveBodies[i].ID)
-		if body := w.passiveBodies[i].Body; body != nil {
+	for i := range w.deadBodies {
+		ref(&w.deadBodies[i].ID)
+		if body := w.deadBodies[i].Body; body != nil {
 			ref(&body.ID)
 		}
 	}

@@ -170,21 +170,26 @@ func TestTerminalHumanContentsSurviveSAVColdLoadAndTicks(t *testing.T) {
 	if len(want.Roots) != 2 || len(want.Nodes) != 5 {
 		t.Fatal("fixture lost shared roots/items/effects", want)
 	}
+	// Worn position 0 is the weapon's, which HeldWeapon names.
+	for _, refs := range want.Refs {
+		if refs.Name == "Worn" {
+			refs.Keys[0] = 0
+		}
+	}
 	f := openCurrentRetainedRuntime(t, currentRetainedRuntimeFront(t), raw)
 	body := requireTerminalHumanInactive(t, f.live.world, identity)
 	if body.Current.FineX != 72 || body.Current.FineY != 184 {
 		t.Fatal("terminal source fine position changed", body)
 	}
 	purse, sacks := f.live.world.Purse(1), f.live.world.Sacks()
-	kept := f.live.world.PassiveBodies()
+	kept := f.live.world.DeadBodies()
 	if len(kept) != 1 || kept[0].Worn[0].Code != 0x0101 || kept[0].Worn[7].Code != 0x0c01 || kept[0].Worn[11].Code != 0x0c01 ||
 		len(kept[0].Carried) != 3 || kept[0].Carried[1].Code != 0x0101 || len(kept[0].Carried[1].Effects) != 3 || len(kept[0].Worn[0].Effects) != 3 {
 		t.Fatalf("LOAD did not keep the terminal Human's worn and carried items: %+v", kept)
 	}
 	// A SAVE writes the record from the World: the dead tuple keeps identity,
-	// stage and position and the passive contents get fresh item records; the
-	// repeated root, the actor's own effects and shared item records are not
-	// World state (DIV-3953). Every later SAVE writes the same record.
+	// stage and position, and the body its items and effects with their
+	// identity and aliases. The repeated root is not World state.
 	for cycle := range 2 {
 		raw = currentRuntimeSave(t, f)
 		written, err := sav.DecodeDocumentData(raw)
@@ -193,19 +198,8 @@ func TestTerminalHumanContentsSurviveSAVColdLoadAndTicks(t *testing.T) {
 		}
 		got := terminalHumanContentsGraph(t, written, identity)
 		if cycle == 0 {
-			if len(got.Roots) != 1 || len(got.Nodes) != 12 {
-				t.Fatalf("World-built terminal Human contents: %+v", got)
-			}
-			for _, refs := range got.Refs {
-				n := 0
-				for _, key := range refs.Keys {
-					if key != 0 {
-						n++
-					}
-				}
-				if want := map[string]int{"HeldWeapon": 1, "Inventory": 3, "Worn": 2}[refs.Name]; n != want {
-					t.Fatalf("terminal Human %s refs %v, want %d", refs.Name, refs.Keys, want)
-				}
+			if len(got.Roots) != 1 || !reflect.DeepEqual(got.Refs, want.Refs) || !reflect.DeepEqual(got.Nodes, want.Nodes) {
+				t.Fatalf("World-built terminal Human contents:\nwant %+v\ngot %+v", want, got)
 			}
 			want = got
 		}
@@ -218,8 +212,8 @@ func TestTerminalHumanContentsSurviveSAVColdLoadAndTicks(t *testing.T) {
 			if got := requireTerminalHumanInactive(t, cold.live.world, identity); got != body {
 				t.Fatal("terminal Human tuple changed", cycle, tick, got)
 			}
-			if !reflect.DeepEqual(cold.live.world.PassiveBodies(), kept) {
-				t.Fatal("cold LOAD changed the passive contents", cycle, tick, cold.live.world.PassiveBodies())
+			if !reflect.DeepEqual(cold.live.world.DeadBodies(), kept) {
+				t.Fatal("cold LOAD changed the kept contents", cycle, tick, cold.live.world.DeadBodies())
 			}
 			if cold.live.world.Purse(1) != purse || !reflect.DeepEqual(cold.live.world.Sacks(), sacks) || len(cold.live.world.ActiveEffects()) != 0 {
 				t.Fatal("terminal contents replayed loot, rewards or effects", cycle, tick)

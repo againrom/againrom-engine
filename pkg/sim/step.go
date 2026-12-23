@@ -1634,39 +1634,22 @@ func (w *World) decayPass() {
 // routes, their containers, and every attack order a survivor holds on one of
 // them.
 //
-// It is ONE COMPACTION after the pass rather than a deletion where each body is
-// found, because deleting in place invalidates the index the pass is walking —
-// the kind of defect that survives every test removing one entity and fails only
-// when two go at once.
+// It is one compaction after the pass: deleting where a body is found would
+// shift the index the pass walks. entities, routes, carried and equipment are
+// parallel, so one loop rebuilds all four and ascending id survives.
 //
-// THE FOUR SLICES ARE REBUILT TOGETHER, in the one loop, because they are
-// parallel by construction and every reader of one indexes the others with
-// the same i. carried joins entities and routes here rather than being swept
-// in a second pass afterwards: a separate walk could come to disagree with
-// this one about which entities survived, which is exactly how the two came
-// apart before this fix — carried stayed at its old length while entities
-// and routes shrank, so an index past a later removal read another entity's
-// container, and Stock() (carry.go), which pairs w.carried[i] with
-// w.entities[i], could run past the end of the shorter slice. equipment
-// joins them on the identical ground (0124 T2): it is parallel to entities
-// exactly as carried is, and a walk that swept it separately could come to
-// disagree with this one about which entities survived in exactly the way
-// carried once did. Ascending id survives every one of the four, being a
-// subsequence of an ascending one.
-//
-// The order sweep is the constructor's second pass done again, for the reason it
-// exists there: an order naming an entity the world does not hold is a shape the
-// byte form refuses, so a tick that produced one would build a world this package
-// can marshal and then not read back. It runs only when something was removed.
-//
-// NOTHING ELSE IS SWEPT. The group word and the owner slot are membership rather
-// than references — the count a script asks for is a count of the living members
-// of a group whose dead are still in it — and a script's own reference resolves
-// by id every time it is read, so a body that has finished decaying is measured
-// by nothing, exactly as a unit the world never held is. purses is by roster
-// slot and not by entity, so a removal cannot shrink it either.
+// The attack orders are swept because the byte form refuses an order that
+// names an entity the world does not hold. The group word and the owner slot
+// are membership, not references, and purses is by roster slot, so none of
+// them is swept.
 func (w *World) remove(gone []EntityID) bool {
 	complete := true
+	held := make(map[EntityID]DeadBody, len(gone))
+	for _, id := range gone {
+		if at := indexOfEntity(w.entities, id); at >= 0 {
+			held[id] = w.bodyHoldings(at)
+		}
+	}
 	if w.savedObjects != nil {
 		gone = slices.Clone(gone)
 		gone = slices.DeleteFunc(gone, func(id EntityID) bool {
@@ -1710,7 +1693,7 @@ func (w *World) remove(gone []EntityID) bool {
 			w.entityIDFloor = max(w.entityIDFloor, uint64(w.entities[i].ID)+1)
 			w.retireOriginalDead(w.entities[i].ID)
 			w.retainRemovedNativeBasis(w.entities[i])
-			w.retainPassiveBody(i)
+			w.keepDeadBody(i, held[w.entities[i].ID])
 			continue
 		}
 		keep = append(keep, w.entities[i])

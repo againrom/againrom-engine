@@ -18,8 +18,8 @@ import (
 // Sarindar, the placed person npc52, is a man mage in his own robe and amulet.
 // Mission 10's Snoot message names him in its parts 2 and 4, and the dialogue
 // window draws him in that worn set (DLG-SPEAKER-022). The ordinary SAVE
-// writes three departed creatures placed before him as terminal records
-// (DIV-2501), so LOAD keeps their placements; the owner save below withdraws
+// writes three departed creatures placed before him as terminal records,
+// so LOAD keeps their placements; the owner save below withdraws
 // them. He must speak in his worn set after either load.
 //
 // The state is reached through ordinary input (the selection, the attack key

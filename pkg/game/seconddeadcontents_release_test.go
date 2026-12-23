@@ -59,8 +59,8 @@ func TestReleaseSecondOriginalCorpseKeepsItsWeaponThroughSaveAndLoad(t *testing.
 	}
 	held(raw)
 	w := load(f, raw)
-	if len(w.PassiveBodies()) == 0 {
-		t.Fatal("no passive contents after LOAD")
+	if len(w.DeadBodies()) == 0 {
+		t.Fatal("no kept contents after LOAD")
 	}
 	for range 200 {
 		sim.Step(w, nil)
@@ -86,8 +86,8 @@ func TestReleaseSecondOriginalCorpseKeepsItsWeaponThroughSaveAndLoad(t *testing.
 	// held, so the digest is compared across the next SAVE and LOAD.
 	second, again := reload(save(f))
 	_, third := reload(save(second))
-	if len(again.PassiveBodies()) != len(w.PassiveBodies()) || !reflect.DeepEqual(third.PassiveBodies(), again.PassiveBodies()) {
-		t.Fatalf("passive contents after LOAD = %+v, want %+v", third.PassiveBodies(), w.PassiveBodies())
+	if len(again.DeadBodies()) != len(w.DeadBodies()) || !reflect.DeepEqual(third.DeadBodies(), again.DeadBodies()) {
+		t.Fatalf("kept contents after LOAD = %+v, want %+v", third.DeadBodies(), w.DeadBodies())
 	}
 	if third.Hash() != again.Hash() {
 		t.Fatalf("digest after LOAD = %#x, want %#x", third.Hash(), again.Hash())

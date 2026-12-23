@@ -6,7 +6,7 @@ import (
 )
 
 // Hash returns a 64-bit digest of the world's state: FNV-1a over the bytes
-// MarshalBinary produces, passive terminal contents included, since a later
+// MarshalBinary produces, kept bodies included, since a later
 // SAVE writes them.
 //
 // Hashing the byte form rather than the fields is what makes "every field the

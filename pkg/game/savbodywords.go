@@ -7,18 +7,9 @@ import (
 	"againrom/pkg/sim"
 )
 
-// A body loaded on the dead list and in no Group is never on the tick list
-// (SAV-1171), so the original writes its action-run end as LOAD read it. The
-// World holds no carrier for a body's run end (DIV-4059). A dead body the
-// World holds as an entity also writes its loaded load word U90 (DIV-4144):
-// the World's computed word replaces it after the dead join empties the
-// body's containers, and whether the World moved the body's items after
-// LOAD is not tracked separately.
-var loadedBodyWords = []string{"U138", "U90"}
-
-// A body that is no entity, a terminal record or a record no map unit binds,
-// has no World carrier for its order phase and completion, attack charge,
-// health hundredths and credit spell either; they also stay as loaded.
+// A departed body of an actor that died in play has no World carrier for its
+// order phase and completion, run end, attack charge, health hundredths and
+// credit spell (DIV-4059): they stay as the loaded record holds them.
 var loadedTerminalWords = []string{"U58", "U136", "U138", "U134", "UA2", "U48"}
 
 // recordBodyWords reads a body's attack charge, health hundredths and credit
@@ -42,16 +33,16 @@ func restoreBodyWords(w *sim.World, rows []sim.BodyReferenceRecord) error {
 	return w.RestoreBodyReferences(kept)
 }
 
-// keepLoadedBodyWords writes names into a body's record from the loaded
-// document's record of the same Identity and class, when that record is a
-// DeadActors root in no Group. Without such a record the words stay as the
+// keepLoadedBodyWords writes loadedTerminalWords into a body's record from the
+// loaded document's record of the same Identity and class, when that record is
+// a DeadActors root in no Group. Without such a record the words stay as the
 // writer built them.
-func keepLoadedBodyWords(r *sav.DocumentRecordData, loaded *SnapshotSAVDocument, names []string) error {
+func keepLoadedBodyWords(r *sav.DocumentRecordData, loaded *SnapshotSAVDocument) error {
 	source := loadedDeadRoot(r, loaded)
 	if source == nil {
 		return nil
 	}
-	for _, name := range names {
+	for _, name := range loadedTerminalWords {
 		if name == "U58" {
 			raw, err := savedMotionRaw(source, name, 4)
 			if err != nil {
@@ -127,14 +118,14 @@ func loadedBodyReference(state, loaded *SnapshotSAVDocument, r *sav.DocumentReco
 // loadedDeadRoot is the one loaded DeadActors root in no Group with the
 // record's Identity and class, or nil.
 func loadedDeadRoot(r *sav.DocumentRecordData, loaded *SnapshotSAVDocument) *sav.DocumentRecordData {
-	if loaded == nil || loaded.Document == nil {
+	doc := loaded.bodyRecords()
+	if doc == nil {
 		return nil
 	}
 	key, err := savedStructureValue(r, "Identity")
 	if err != nil || key == 0 {
 		return nil
 	}
-	doc := loaded.Document
 	var found uint16
 	for _, root := range doc.DeadActors {
 		if root == 0 || int(root) > len(doc.Objects) {

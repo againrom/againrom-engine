@@ -13,7 +13,7 @@ import (
 	"againrom/pkg/sim"
 )
 
-func (b *generatedDocumentBuilder) currentDeadRecord(record *sav.DocumentRecordData, body sim.OriginalDeadRecord, entity bool) error {
+func (b *generatedDocumentBuilder) currentDeadRecord(record *sav.DocumentRecordData, body sim.OriginalDeadRecord) error {
 	s, c := body.Source, body.Current
 	for _, v := range []sav.DocumentValueData{{Name: "Identity", Value: s.Identity}, {Name: "Reference", Value: s.OwnerKey}, {Name: "RuntimeID", Value: c.RuntimeID}, {Name: "T08", Value: uint32(s.MapUnitID)},
 		{Name: "Stage", Value: uint32(c.Stage)}, {Name: "Health", Value: uint32(uint16(c.HP))}, {Name: "U6C", Value: uint32(uint8(c.Timer))},
@@ -72,14 +72,14 @@ func (b *generatedDocumentBuilder) currentDeadRecord(record *sav.DocumentRecordD
 		}
 		mustSetRefs(record, sav.HeldWeaponField, []uint16{object})
 	}
-	return buildWorldCarriers(deadRecordBuild, carrierBuild{b: b, record: record, body: body, entity: entity})
+	return buildWorldCarriers(deadRecordBuild, carrierBuild{b: b, record: record, body: body})
 }
 
-// worldDeadFields are the fields of a dead record the World holds for a body
-// it has no entity of: the decay tuple, the keys, the references, the place,
-// the pack's tail and the states the teardown stores, and the health maximum
-// where the World knows it. Every other value and block comes from the loaded record, as the original writes the body's whole
-// record back (SAV-1837).
+// worldDeadFields are the fields of a loaded dead record the World moves or
+// holds: the decay tuple, the keys, the references, the place, the pack's
+// tail and the states the teardown stores, and the health maximum where the
+// World knows it. Every other value and block comes from the loaded record,
+// as the original writes the body's whole record back (SAV-1837).
 var worldDeadFields = []string{"Identity", "Reference", "RuntimeID", "T08", "Stage", "Health", "U6C", "U5C", "U64", "U44", "U40",
 	"Block12", "U50", "U54", "Inventory1C", "Inventory20"}
 
@@ -89,19 +89,26 @@ func worldDeadField(name string) bool {
 	return strings.HasPrefix(name, "Has") || slices.Contains(worldDeadFields, name)
 }
 
-// retainDeadValues writes every value and block outside worldDeadFields of a
-// dead record whose body the World holds as no entity from the loaded record
-// of the same Identity and class. A projection that writes from the World
-// later still wins.
-func (b *generatedDocumentBuilder) retainDeadValues(record *sav.DocumentRecordData, s sim.OriginalDeadSource, entity bool) error {
-	if entity {
-		return nil
-	}
+// retainDeadValues is keepLoadedFields from the loaded record of the dead
+// source's Identity and class.
+func (b *generatedDocumentBuilder) retainDeadValues(record *sav.DocumentRecordData, s sim.OriginalDeadSource) error {
 	object, err := b.loadedDeadObject(s)
 	if err != nil || object == 0 {
 		return err
 	}
-	source := &b.loaded.Objects[object-1]
+	return keepLoadedFields(record, &b.loaded.Objects[object-1], s)
+}
+
+// keepLoadedFields writes the name and every value and block outside
+// worldDeadFields of a dead record from source, its loaded record. The body
+// was past its teardown when it was loaded, on the field or not, so nothing
+// in the World moves them again.
+func keepLoadedFields(record, source *sav.DocumentRecordData, s sim.OriginalDeadSource) error {
+	for _, field := range source.Texts {
+		if err := savedStructureSetText(record, field.Name, field.Value); err != nil {
+			return err
+		}
+	}
 	for _, field := range source.Values {
 		held := worldDeadField(field.Name) || field.Name == "HealthMax" && s.MaxHPPresent
 		if _, err := savedStructureValue(record, field.Name); err != nil || held {
@@ -191,19 +198,12 @@ func loadedDeadBook(doc *sav.DocumentData, object uint16) (has, header, count ui
 	return has, header, count, refs, true
 }
 
-// retainDeadBook writes the spellbook of a dead record whose body the World
-// holds as no entity from the loaded document's record of the same Identity
-// and class. The World holds no book for such a body, so the loaded record is
-// its source: presence flag, header word, slot count, and each slot's Spell
-// copied with its loaded This when reserveRetainedDeadEffectKeys claimed it.
-// A loaded Spell two slots share stays one object. A body the World holds
-// as an entity writes the entity's book, which LOAD gave it from the same
-// record (applyOriginalActorSpellbooks); without a loaded record
+// retainDeadBook writes the spellbook of a dead record from the loaded
+// document's record of the same Identity and class: presence flag, header word, slot count, and each slot's Spell
+// copied with its loaded This when reserveDeadRecordKeys claimed it.
+// A loaded Spell two slots share stays one object. Without a loaded record
 // the book stays as built.
-func (b *generatedDocumentBuilder) retainDeadBook(record *sav.DocumentRecordData, s sim.OriginalDeadSource, entity bool) error {
-	if entity {
-		return nil
-	}
+func (b *generatedDocumentBuilder) retainDeadBook(record *sav.DocumentRecordData, s sim.OriginalDeadSource) error {
 	object, err := b.loadedDeadObject(s)
 	if err != nil || object == 0 {
 		return err
@@ -248,77 +248,15 @@ func (b *generatedDocumentBuilder) retainDeadBook(record *sav.DocumentRecordData
 	return nil
 }
 
-// retainDeadEffects writes the Effects a dead record keeps unexecuted, read
-// from the loaded document's record of the same identity and class, with that
-// record's spell mask U144, unless that body holds live attachments in the
-// loaded document or the World. The World holds no part of these Effects, so
-// each Token is the loaded one. Its RuntimeID is kept even where another
-// object holds the same handle, as original files repeat one on these Effects;
-// an Identity reserveRetainedDeadEffectKeys could not claim is left to the
-// minting pass.
-func (b *generatedDocumentBuilder) retainDeadEffects(record *sav.DocumentRecordData, body sim.EntityID, s sim.OriginalDeadSource) error {
-	object, err := b.loadedDeadObject(s)
-	if err != nil {
-		return err
-	}
-	effects, ok := retainedDeadEffects(b.loaded, object)
-	if !ok || b.liveEffects[body] {
-		return nil
-	}
-	if (&liveEffectReader{doc: b.loaded}).holds(object) {
-		return nil
-	}
-	refs := make([]uint16, 0, len(effects))
-	for _, effect := range effects {
-		token := effect.Token
-		if !b.retainedKeys[token.Identity] {
-			token.Identity = 0
-		}
-		index, err := b.append(savedCurrentEffectRecord(sim.SavedEffectObject{E0C: effect.E0C, Value: effect.Value, Token: token}))
-		if err != nil {
-			return err
-		}
-		refs = append(refs, index)
-	}
-	mask, err := savedStructureValue(&b.loaded.Objects[object-1], "U144")
-	if err != nil {
-		return err
-	}
-	savedObjectSetRefs(record, "Effects", refs, true)
-	savedObjectSetValue(record, "U144", mask)
-	return nil
-}
-
-// reserveRetainedDeadEffectKeys claims, before any key is minted, the Identity
-// of each Effect a loaded dead root keeps unexecuted (retainedDeadEffects) and
-// the This of each Spell in the loaded book of a dead body the World holds as
-// no entity (retainDeadBook).
-func (b *generatedDocumentBuilder) reserveRetainedDeadEffectKeys(w *sim.World) error {
+// reserveDeadRecordKeys claims, before any key is minted, the identity of the
+// objects the kept bodies hold and the This of each Spell in the loaded book
+// of a dead body (retainDeadBook).
+func (b *generatedDocumentBuilder) reserveDeadRecordKeys(w *sim.World) error {
+	b.reserveDeadBodyKeys(w)
 	if b.loaded == nil {
 		return nil
 	}
-	claim := func(key uint32) {
-		if key != 0 && !b.claimHeldKey(key) {
-			if b.retainedKeys == nil {
-				b.retainedKeys = map[uint32]bool{}
-			}
-			b.retainedKeys[key] = true
-		}
-	}
-	live := &liveEffectReader{doc: b.loaded}
-	for _, root := range b.loaded.DeadActors {
-		effects, ok := retainedDeadEffects(b.loaded, root)
-		if !ok || live.holds(root) {
-			continue
-		}
-		for _, effect := range effects {
-			claim(effect.Token.Identity)
-		}
-	}
 	for _, body := range w.OriginalDeadActors() {
-		if _, entity := w.Entity(body.ID); entity {
-			continue
-		}
 		object, err := b.loadedDeadObject(body.Source)
 		if err != nil {
 			return err
@@ -330,7 +268,7 @@ func (b *generatedDocumentBuilder) reserveRetainedDeadEffectKeys(w *sim.World) e
 			for _, ref := range refs {
 				if ref != 0 {
 					key, _ := savedStructureValue(&b.loaded.Objects[ref-1], "This")
-					claim(key)
+					b.retainKey(key)
 				}
 			}
 		}
@@ -357,17 +295,16 @@ func (b *generatedDocumentBuilder) constructedSearchRadius(r *sav.DocumentRecord
 }
 
 // appendAbsentDeadRecords writes each retained dead actor no written record
-// holds. A dead actor with a map placement takes its actor values from the
-// placement and the tables, as a fresh mission constructs them; its dead
-// tuple, references, held weapon and the items it kept at its terminal stage
-// come from the World. A dead actor whose Diary the World holds gets a Diary
+// holds: one that was dead in the loaded file. One with a map placement takes
+// the actor values its loaded record does not give from the placement; its
+// dead tuple, references, items and effects come from the World. A dead actor whose Diary the World holds gets a Diary
 // record of diaryRows entries.
 func (b *generatedDocumentBuilder) appendAbsentDeadRecords(w *sim.World, ms *Mission, hero mapload.PartyMember, diff mapload.Difficulty, diaries map[sim.EntityID]bool, diaryRows int) (bool, error) {
 	changed := false
 	var placed map[uint16]sim.Entity
-	passive := map[sim.EntityID]sim.PassiveBody{}
-	for _, p := range w.PassiveBodies() {
-		passive[p.ID] = p
+	bodies := map[sim.EntityID]sim.DeadBody{}
+	for _, body := range w.DeadBodies() {
+		bodies[body.ID] = body
 	}
 	for _, body := range w.OriginalDeadActors() {
 		found := false
@@ -414,7 +351,7 @@ func (b *generatedDocumentBuilder) appendAbsentDeadRecords(w *sim.World, ms *Mis
 				}
 			}
 		}
-		if err := b.currentDeadRecord(&r, body, false); err != nil {
+		if err := b.currentDeadRecord(&r, body); err != nil {
 			return false, err
 		}
 		if err := buildWorldCarriers(absentDeadBuild, carrierBuild{b: b, ms: ms, record: &r, body: body}); err != nil {
@@ -431,10 +368,8 @@ func (b *generatedDocumentBuilder) appendAbsentDeadRecords(w *sim.World, ms *Mis
 		if err != nil {
 			return false, err
 		}
-		if kept, held := passive[body.ID]; held {
-			if err := b.passiveDeadContents(index, body, kept, w); err != nil {
-				return false, err
-			}
+		if err := b.deadBodyContents(index, bodies[body.ID], w); err != nil {
+			return false, err
 		}
 		changed = true
 	}

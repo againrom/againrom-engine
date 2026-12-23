@@ -242,7 +242,7 @@ func TestSecondGameEffectTypeHolderStillWritesZero(t *testing.T) {
 		if holder.class != "Effect" || holder.field != "T0E" {
 			continue
 		}
-		if err := writeSecondTownHolders(&doc, []savedFormHolder{holder}, Snapshot{}, nil); err != nil {
+		if err := writeSecondTownHolders(&doc, []savedFormHolder{holder}, Snapshot{}, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		for i := 2; i < len(doc.Objects); i++ {

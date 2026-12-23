@@ -27,16 +27,13 @@ type SnapshotSAVActorEffect struct {
 	ObjectIndex uint16
 }
 
-// blankEffectKinds are the spells whose saved Effect holds kind 0 (MAGIC-899).
-var blankEffectKinds = map[uint16]sim.EffectKind{15: sim.EffectInvisible, 23: sim.EffectBless, 27: sim.EffectCurse}
-
 func originalActorEffect(value sim.SavedEffectObject, target sim.EntityID) (sim.ActiveEffect, error) {
 	e := sim.ActiveEffect{Target: target, Spell: uint16(value.E0C), Magnitude: int32(int16(shopstock.OperandLow(value.Value.Operand))), Remaining: shopstock.OperandHigh(value.Value.Operand)}
 	e.Mode = sim.EffectMode(value.Value.Mode)
 	kinds := map[uint8]sim.EffectKind{6: sim.EffectHealth, 8: sim.EffectHealthRegeneration, 11: sim.EffectManaRegeneration, 16: sim.EffectAbsorption, 17: sim.EffectSpeed, 19: sim.EffectScanRange, 21: sim.EffectProtectionFire, 22: sim.EffectProtectionWater, 23: sim.EffectProtectionAir, 24: sim.EffectProtectionEarth, 38: sim.EffectInvisible, 39: sim.EffectBless, 40: sim.EffectCurse}
 	e.Kind = kinds[value.Value.Kind]
 	if value.Value.Kind == 0 {
-		e.Kind = blankEffectKinds[e.Spell]
+		e.Kind = sim.BlankEffectKinds[e.Spell]
 	}
 	// Other tag-0 rows stay blank, admitted only by the World's blank row.
 	if value.Value.Mode == 0 || value.Value.Mode > 7 || e.Spell >= sim.SpellIDLimit || e.Kind == sim.EffectNone && (value.Value.Kind != 0 || e.Spell == 0) || e.Spell == 0 && (value.Value.Mode > 2 || e.Kind != sim.EffectHealthRegeneration && e.Kind != sim.EffectManaRegeneration && e.Kind != sim.EffectAbsorption) {
@@ -84,6 +81,9 @@ func attachOriginalActorEffects(ms *Mission, state *SnapshotSAVDocument) error {
 		for _, index := range refs {
 			if index == 0 || int(index) > len(state.Document.Objects) {
 				return fmt.Errorf("actor %d has invalid Effect reference", actor.EntityID)
+			}
+			if endedDeadEffect(state.Document, actor.ObjectIndex, index) {
+				continue
 			}
 			value, err := savedEffectRecord(&state.Document.Objects[index-1])
 			if err != nil {
@@ -216,7 +216,7 @@ func cloneSavedActorEffects(src *SnapshotSAVActorEffects, doc *sav.DocumentData,
 				continue
 			}
 			for _, index := range refs {
-				if !objects[index] {
+				if !objects[index] && !endedDeadEffect(doc, actor.ObjectIndex, index) {
 					return nil, fmt.Errorf("saved actor Effect lost its binding")
 				}
 			}

@@ -2361,7 +2361,7 @@ func (w *World) MarshalBinaryInto(dst []byte) ([]byte, error) {
 	if err := currentTerminalActorsFault(w.currentTerminalActors, w.bounds); err != nil {
 		return nil, err
 	}
-	if err := w.passiveBodiesFault(); err != nil {
+	if err := w.deadBodiesFault(); err != nil {
 		return nil, err
 	}
 	for _, r := range w.originalDead {
@@ -3127,40 +3127,15 @@ func (w *World) unmarshalBinary(data []byte) error {
 			return fmt.Errorf("sim: entity record %d: a group speed of %d on a unit at %d/%d, which is not alive",
 				i, e.GroupSpeed, e.HP, e.MaxHP)
 		}
-		// THE GROUP WORD TAKES NO SUCH CLAUSE, and the omission is deliberate
-		// enough to be written down beside four refusals it resembles. Those
-		// four refuse residue — a state the tick that left it has already
-		// spent. Membership is not residue: a felled unit is still the unit the
-		// map placed in that group, and the count the script asks for is a count
-		// of the LIVING members of a group whose dead members are still in it.
-		// A refusal here would make "the last member dies and the count reaches
-		// zero" a form this package cannot write down.
+		// The group word, the owner slot and the facing have no such clause.
+		// The four refusals above are of residue a tick has spent; a dead unit
+		// stays in its group and on its roster, both hand-over arms write one,
+		// and a body faces the way it fell.
 		//
-		// NEITHER DOES THE OWNER SLOT, on the same ground and with a sharper
-		// consequence. The dead stay on their roster exactly as they stay in
-		// their group, and both hand-over arms are specified to write a felled
-		// entity; a refusal here would make the world those arms produce one this
-		// package cannot read back, which is the asymmetry every clause above
-		// exists to prevent rather than to create. No value of the word is
-		// refused either: the constructor accepts every one, so refusing any here
-		// would break the same rule.
-		//
-		// AND NEITHER DOES THE FACING, on the group word's ground and with one
-		// more of its own. A body faces the way it fell, so a facing on a unit
-		// that is not alive is a fact about it rather than residue of a state it
-		// has left; and no VALUE of it is refused because every byte names a
-		// direction, where the mode, the domain and the phase each have bytes
-		// that name nothing and are refused for it.
-		// AN ATTACK ORDER on a unit that is not alive is refused on the same
-		// ground and needs its own clause for the same reason: a felled attacker
-		// is dropped out of its cycle where the blow lands, and none of the three
-		// refusals above can reach a unit whose only residue is a victim. The
-		// cycle fields need no clause of their own — a unit that is not alive and
-		// holds no order is caught by the residue refusal already made.
-		// DYING IS EXEMPT, on HERO-DYINGTICK-145's own ground: the order block
-		// survives the window in which a body lies where it fell, unlike every
-		// other residue this function refuses, so an attack order there is a
-		// fact about that window and not leftover from one the entity has left.
+		// An attack order on a unit that is not alive is refused: a felled
+		// attacker leaves its cycle where the blow lands, and no refusal above
+		// reaches a unit whose only residue is a victim. A dying unit is exempt
+		// (HERO-DYINGTICK-145): its order block survives while it lies.
 		if !e.Alive() && !e.Dying() && !e.HealthOnly() && e.HasAttackTarget {
 			return fmt.Errorf("sim: entity record %d: an attack order on entity %d, by a unit at %d/%d, which is not alive",
 				i, e.AttackTarget, e.HP, e.MaxHP)

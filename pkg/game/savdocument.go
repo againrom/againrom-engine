@@ -42,12 +42,28 @@ func decodeSavedRecord(raw []byte) (*SnapshotSAVDocument, []sav.DocumentObjectOr
 		if len(reason) > 4096 {
 			reason = reason[:4096]
 		}
-		return &SnapshotSAVDocument{Version: snapshotSAVDocumentVersion, Unavailable: reason}, nil, held
+		state := &SnapshotSAVDocument{Version: snapshotSAVDocumentVersion, Unavailable: reason}
+		if held != nil && len(held.doc.DeadActors) != 0 {
+			state.LoadedBodies = held.doc
+		}
+		return state, nil, held
 	}
 	state := &SnapshotSAVDocument{Version: snapshotSAVDocumentVersion, Document: &doc}
 	// A file decode does not fail.
 	_ = decodeWorldCarriersFrom(fileRecord, carrierDecode{state: state})
 	return state, origins, nil
+}
+
+// bodyRecords is the document a dead body's loaded record is read from: a
+// complete state's own, or the one a partial state holds for its bodies.
+func (s *SnapshotSAVDocument) bodyRecords() *sav.DocumentData {
+	switch {
+	case s == nil:
+		return nil
+	case s.Document == nil:
+		return s.LoadedBodies
+	}
+	return s.Document
 }
 
 // SnapshotSAVReferenceMiss is a Token Reference the loaded file held without
@@ -83,6 +99,9 @@ type SnapshotSAVDocument struct {
 	// SAVE writes that family as it writes a complete document's (DIV-4175).
 	// Nil when the record held none.
 	LoadedEffects *SnapshotSAVDocument `json:",omitempty"`
+	// LoadedBodies is, beside a partial state, the decoded document its dead
+	// bodies' records are read from. Nothing writes it.
+	LoadedBodies *sav.DocumentData `json:",omitempty"`
 }
 
 // ObjectIndex is the DTO's local index, NOT SourceBinding.ArchiveIndex. A
@@ -113,9 +132,9 @@ func cloneSavedDocument(src *SnapshotSAVDocument, allowCurrentSackDrift ...bool)
 		if err != nil {
 			return nil, err
 		}
-		return &SnapshotSAVDocument{Version: src.Version, Unavailable: src.Unavailable, LoadedEffects: effects}, nil
+		return &SnapshotSAVDocument{Version: src.Version, Unavailable: src.Unavailable, LoadedEffects: effects, LoadedBodies: src.LoadedBodies}, nil
 	}
-	if src.Unavailable != "" || src.LoadedEffects != nil || len(src.Actors) > len(src.Document.Objects) || len(src.ReferenceMisses) > len(src.Document.Objects) {
+	if src.Unavailable != "" || src.LoadedEffects != nil || src.LoadedBodies != nil || len(src.Actors) > len(src.Document.Objects) || len(src.ReferenceMisses) > len(src.Document.Objects) {
 		return nil, fmt.Errorf("saved SAV document has conflicting state or too many actor bindings")
 	}
 	doc, permutation, err := sav.ReindexDocumentData(*src.Document)
@@ -375,6 +394,9 @@ func snapshotSavedDocument(ms *Mission, fresh ...bool) (*SnapshotSAVDocument, er
 	if err := projectSavedWorldEffects(state, ms.World); err != nil {
 		return nil, err
 	}
+	if err := keepLoadedDeadRecords(state, ms.World, ms.savedDocument); err != nil {
+		return nil, err
+	}
 	doc, permutation, err := sav.ReindexDocumentData(*state.Document)
 	if err != nil {
 		return nil, err
@@ -456,7 +478,8 @@ func importSavedDocument(ms *Mission, state *SnapshotSAVDocument, origins []sav.
 // actor binding, by the record's class and Identity key, the key
 // rootDeadActors writes it under.
 func importSavedDeadList(w *sim.World, state *SnapshotSAVDocument) {
-	if state == nil || state.Document == nil {
+	doc := state.bodyRecords()
+	if doc == nil {
 		return
 	}
 	type sourceKey struct {
@@ -468,16 +491,16 @@ func importSavedDeadList(w *sim.World, state *SnapshotSAVDocument) {
 		records[sourceKey{savedActorClass(d.Source.Class), d.Source.Identity}] = d.ID
 	}
 	var ids []sim.EntityID
-	for _, root := range state.Document.DeadActors {
+	for _, root := range doc.DeadActors {
 		for _, a := range state.Actors {
 			if a.ObjectIndex == root && !a.Retired {
 				ids = append(ids, a.EntityID)
 			}
 		}
-		if root == 0 || int(root) > len(state.Document.Objects) {
+		if root == 0 || int(root) > len(doc.Objects) {
 			continue
 		}
-		r := &state.Document.Objects[root-1]
+		r := &doc.Objects[root-1]
 		if key, err := savedStructureValue(r, "Identity"); err == nil {
 			if id, ok := records[sourceKey{r.Class, key}]; ok {
 				ids = append(ids, id)

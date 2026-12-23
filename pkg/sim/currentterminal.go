@@ -206,6 +206,10 @@ func (w *World) RetireUnboundConstructors(ids []EntityID) error {
 	if !next.remove(slices.Clone(ids)) {
 		return fmt.Errorf("sim: could not retire unbound constructors")
 	}
+	// A constructor is no dead actor: the body of a departed one is its record's.
+	for _, id := range ids {
+		next.dropDeadBody(id)
+	}
 	*w = *next
 	return nil
 }

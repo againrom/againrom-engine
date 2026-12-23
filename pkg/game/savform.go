@@ -85,20 +85,22 @@ func (form savedForm) write(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.
 	if form.records == nil {
 		return sav.DocumentData{}, false, fmt.Errorf("no saved form for the document kind")
 	}
-	if len(form.holders) != 0 {
-		if err := writeSecondTownHolders(&doc, form.holders, s, f.Table); err != nil {
-			return sav.DocumentData{}, false, err
-		}
-	}
 	var keeps sav.ProfileKeeps
 	var w *sim.World
 	if form.keeps != nil && len(s.World) != 0 {
 		w = new(sim.World)
-		err := w.UnmarshalBinary(s.World)
-		if err == nil {
-			keeps, err = form.keeps(w, &doc)
+		if err := w.UnmarshalBinary(s.World); err != nil {
+			return sav.DocumentData{}, false, err
 		}
-		if err != nil {
+	}
+	if len(form.holders) != 0 {
+		if err := writeSecondTownHolders(&doc, form.holders, s, w, f.Table); err != nil {
+			return sav.DocumentData{}, false, err
+		}
+	}
+	if w != nil {
+		var err error
+		if keeps, err = form.keeps(w, &doc); err != nil {
 			return sav.DocumentData{}, false, err
 		}
 	}
@@ -422,6 +424,43 @@ type formHolding struct {
 	ownNames map[int]bool
 	// items are the current items' rows.
 	items []currentOwnedObject
+	// loadedDead are the records of the dead actors an original's file gave
+	// and of the items and effects on them. The engine's document already holds
+	// their loaded words (keepLoadedFields), so no holder writes them.
+	loadedDead map[int]bool
+}
+
+// addLoadedDead notes the dead actors of w that an original's file gave, by
+// their records in the document. An actor that died in play is not one: his
+// record takes the form's words at every SAVE.
+func (h *formHolding) addLoadedDead(w *sim.World) {
+	if w == nil {
+		return
+	}
+	h.loadedDead = map[int]bool{}
+	var owned func(object uint16)
+	owned = func(object uint16) {
+		for _, slot := range h.doc.Objects[object-1].RefSlots {
+			for _, ref := range slot.Objects {
+				if ref == 0 || int(ref) > len(h.doc.Objects) {
+					continue
+				}
+				switch h.doc.Objects[ref-1].Class {
+				case "Weapon", "Armor", "Shield", "Item", savedclass.EffectName:
+					if !h.loadedDead[int(ref)-1] {
+						h.loadedDead[int(ref)-1] = true
+						owned(ref)
+					}
+				}
+			}
+		}
+	}
+	for _, d := range w.OriginalDeadActors() {
+		if object := deadRootOf(h.doc, d.Source); object != 0 {
+			h.loadedDead[int(object)-1] = true
+			owned(object)
+		}
+	}
 }
 
 // secondFormHolders are the fields the second game's records hold that the
@@ -584,9 +623,13 @@ func secondEffectMark(h *formHolding, i int) (uint32, bool) {
 	return 0, true
 }
 
-// secondCreatureName empties the name of a creature that has none of its own.
+// secondCreatureName empties the name of a creature that has none of its
+// own.
 func secondCreatureName(h *formHolding, i int) (string, bool) {
-	return "", !h.ownNames[i]
+	if h.ownNames[i] {
+		return "", false
+	}
+	return "", true
 }
 
 // ownName reports that the actor's record holds his own name: a companion's
@@ -604,13 +647,14 @@ func (a *currentActionData) ownName(id sim.EntityID) bool {
 }
 
 // writeSecondTownHolders writes each holder's field in doc's records from
-// its source, in the holders' order.
-func writeSecondTownHolders(doc *sav.DocumentData, holders []savedFormHolder, s Snapshot, table *mapload.Table) error {
+// its source, in the holders' order. w is a mission's World, nil in a town.
+func writeSecondTownHolders(doc *sav.DocumentData, holders []savedFormHolder, s Snapshot, w *sim.World, table *mapload.Table) error {
 	hero, err := secondTownHeroRecord(*doc)
 	if err != nil {
 		return err
 	}
 	h := &formHolding{doc: doc, s: s, table: table, hero: hero}
+	h.addLoadedDead(w)
 	actions, err := readCurrentActions(doc)
 	if err != nil {
 		return err
@@ -639,7 +683,7 @@ func writeSecondTownHolders(doc *sav.DocumentData, holders []savedFormHolder, s 
 		}
 		for i := range doc.Objects {
 			r := &doc.Objects[i]
-			if r.Class != holder.class {
+			if r.Class != holder.class || h.loadedDead[i] {
 				continue
 			}
 			if holder.site == holderText {

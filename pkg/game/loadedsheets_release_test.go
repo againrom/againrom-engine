@@ -18,7 +18,7 @@ import (
 )
 
 // A mission SAVE taken after creatures have died and their bodies have left
-// the world writes each departed creature's terminal record (DIV-2501), so
+// the world writes each departed creature's terminal record, so
 // the LOAD keeps every placement and the departed creatures stay gone. Each
 // standing creature must carry the sheet of its own placement. A load that
 // withdraws placements, where an entity's id no longer indexes its own
@@ -26,13 +26,9 @@ import (
 // stood after such a load with the person sheet Body 30, Reaction 25, Mind
 // 25, Spirit 25 where their own is Body 5, Reaction 60, Mind 1, Spirit 2.
 //
-// The state is reached through ordinary input (the selection, the attack key
-// and a click on the target, a click on the ground) and ordinary ticks; each
-// mission notice closes with Enter. SAVE is the ordinary producer and LOAD the
-// load dialog of a cold front end. The fresh mission is the reference: each
-// creature's statistics card, hovered and read from the mission's character
-// pane after the J key, must be the same picture in the loaded mission as in
-// the fresh one.
+// The state is reached through ordinary input and ordinary ticks. The fresh
+// mission is the reference: each creature's hovered statistics card must be
+// the same picture in the loaded mission.
 func TestReleaseLoadedCreaturesKeepTheirSheets(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)

@@ -77,10 +77,11 @@ type currentActionData struct {
 	NativeBasisWires     []currentNativeBasisWire     `json:",omitempty"`
 	HeldNativeBasisWires bool                         `json:",omitempty"`
 	RemovedNativeBases   []sim.NativeActorBasisRecord `json:",omitempty"`
-	// DepartedBodies are the kept bodies of departed actors without a map
-	// unit or a party entry (sim.PassiveBody.Body), in ID order: nothing
-	// else describes the kind and state their dead records are built from.
-	DepartedBodies []sim.Entity `json:",omitempty"`
+	// DepartedBodies are the actors of the kept bodies (sim.DeadBody.Body), in
+	// ID order. An older save has those of actors with no map unit and no party
+	// entry only (constructedDeparted).
+	DepartedBodies     []sim.BodyEntity     `json:",omitempty"`
+	UnnamedBodyObjects []currentBodyUnnamed `json:",omitempty"`
 	// BuildingCasters is the World's caster list; the engine's own document has
 	// no list after its Sacks. BuildingCastersWritten says the list was carried:
 	// an older save omits it and takes the list the map rebuild gives.
@@ -183,7 +184,7 @@ func readCurrentActions(doc *sav.DocumentData) (*currentActionData, error) {
 	if a.WriterCarriers & ^currentCarrierAll != 0 {
 		return nil, fmt.Errorf("current action writer carriers contain unknown bits")
 	}
-	if err := validateDepartedBodies(a.DepartedBodies); err != nil {
+	if err := validateDepartedBodies(&a); err != nil {
 		return nil, err
 	}
 	if a.Program != nil && (doc.World == nil || a.Policy == nil) {
@@ -360,7 +361,8 @@ func sourceActorDocumentClass(class uint8) string {
 // layer relocates these addresses with every reindex/retirement; final key
 // completion is independent. Constructor objects may still have a zero wire key.
 func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w *sim.World, s Snapshot, table *mapload.Table, captured ...sim.CurrentWorldPolicy) error {
-	a := currentActionData{Version: 1, Actions: w.Actions(), RemovedNativeBases: w.RemovedNativeActorBases(), DepartedBodies: departedBodies(w)}
+	a := currentActionData{Version: 1, Actions: w.Actions(), RemovedNativeBases: w.RemovedNativeActorBases()}
+	captureDepartedBodies(w, &a)
 	if _, held := w.SavedCellPlanes(); held {
 		a.WriterCarriers = currentWriterCarriers
 	}
@@ -1095,7 +1097,7 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 	if err != nil {
 		return err
 	}
-	if err := decodeWorldCarriersFrom(identityRecord, carrierDecode{w: ms.World, ms: ms, state: ms.savedDocument, actions: a}); err != nil {
+	if err := decodeWorldCarriersFrom(identityRecord, carrierDecode{w: ms.World, ms: ms, state: ms.savedDocument, actions: a, table: table}); err != nil {
 		return err
 	}
 	archiveCoordinates, err := prepareCurrentArchiveCoordinates(ms, a)

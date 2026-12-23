@@ -210,15 +210,35 @@ func captureCurrentObjects(state *SnapshotSAVDocument, w *sim.World) (*currentOb
 			g.Containers = append(g.Containers, currentObjectContainer{c.Owner, c.Coverage})
 		}
 	}
+	type holdings struct {
+		object uint16
+		pack   []sim.ItemStack
+		worn   [sim.EquipSlots]sim.ItemInstance
+	}
+	var held []holdings
+	bodies := deadContentHolders(w)
 	for _, actor := range state.Actors {
-		if actor.Retired {
+		if actor.Retired || bodies[actor.EntityID] {
 			continue
 		}
 		if actor.ObjectIndex == 0 || state.Document == nil || int(actor.ObjectIndex) > len(state.Document.Objects) {
 			return nil, nil, fmt.Errorf("current actor inventory lost its object")
 		}
-		record := &state.Document.Objects[actor.ObjectIndex-1]
-		pack, _ := w.CarriedStacks(actor.EntityID)
+		h := holdings{object: actor.ObjectIndex}
+		h.pack, _ = w.CarriedStacks(actor.EntityID)
+		h.worn, _ = w.EquippedItems(actor.EntityID)
+		held = append(held, h)
+	}
+	if len(bodies) != 0 {
+		objects := deadBodyObjects(state, w)
+		for _, body := range w.DeadBodies() {
+			if object := objects[body.ID]; object != 0 && body.HoldsItems() {
+				held = append(held, holdings{object, body.Carried, body.Worn})
+			}
+		}
+	}
+	for _, h := range held {
+		record, pack, worn := &state.Document.Objects[h.object-1], h.pack, h.worn
 		refs, _ := savedObjectRefs(record, "Inventory")
 		at := 0
 		for _, v := range pack {
@@ -246,7 +266,6 @@ func captureCurrentObjects(state *SnapshotSAVDocument, w *sim.World) (*currentOb
 		if at != len(refs) {
 			return nil, nil, fmt.Errorf("current inventory has unmatched positions")
 		}
-		worn, _ := w.EquippedItems(actor.EntityID)
 		for slot, v := range worn {
 			if v.Empty() {
 				continue

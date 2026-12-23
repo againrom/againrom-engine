@@ -85,8 +85,7 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 	batch := make([]sim.OriginalDeadActor, 0, len(source))
 	type keptBody struct {
 		id     sim.EntityID
-		dead   sav.DeadActor
-		weapon bool
+		object uint16
 	}
 	var bodies []keptBody
 	unbound := make(map[uint32]bool)
@@ -141,14 +140,16 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 		}
 		terminalWeapon := d.Class == "Unit" && d.Stage == 5 && d.Worn == 1 && d.HeldWeapon.Present
 		effectsOnly := d.Carried == 0 && (d.Worn == 0 || terminalWeapon) && retainedDeadEffectsCount(state, origins, d) == d.Effects
-		if (d.Effects != 0 || d.Carried != 0 || (d.Worn != 0 && !terminalWeapon)) && !effectsOnly && !retainedDeadContents(state, origins, d) && !heldDeadItems(state, items, itemOrigins, d) {
+		if !currentBody && (d.Effects != 0 || d.Carried != 0 || (d.Worn != 0 && !terminalWeapon)) && !effectsOnly && !retainedDeadContents(state, origins, d) && !heldDeadItems(state, items, itemOrigins, d) {
 			return fmt.Errorf("original dead actor %#x: unsupported effects/carried/worn contents", d.Identity)
 		}
+		// The kept body holds the weapon wherever a document gives its record.
+		object := deadRecordObject(items, itemOrigins, d)
 		var heldWeapon sim.OriginalDeadWeapon
-		if terminalWeapon {
+		if terminalWeapon && object == 0 {
 			heldWeapon = sim.OriginalDeadWeapon(d.HeldWeapon)
 		}
-		bodies = append(bodies, keptBody{id, d, terminalWeapon})
+		bodies = append(bodies, keptBody{id, object})
 		var class uint8
 		switch d.Class {
 		case "Unit":
@@ -187,22 +188,21 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 	if err := restoreBodyWords(ms.World, bodyWords); err != nil {
 		return fmt.Errorf("original dead actors: %w", err)
 	}
-	// A dead record's items stay passive on the World (sim.PassiveBody), for a
-	// body of any stage: SAVE writes them back and nothing in play reads them.
-	var kept []sim.PassiveBody
-	for _, body := range bodies {
-		if items == nil {
-			break
+	// Nothing in play reads a dead record's items and effects: the World keeps
+	// them on the body (sim.DeadBody) and SAVE writes them back.
+	var kept []sim.DeadBody
+	if items != nil && items.Document != nil {
+		reader, live := deadRecordReader{doc: items.Document}, &liveEffectReader{doc: items.Document}
+		for _, body := range bodies {
+			_, field := ms.World.Entity(body.id)
+			row := reader.body(body.id, body.object, deadBodyEffects(items.Document, body.object, field, live))
+			if row.HoldsItems() || len(row.Effects) != 0 {
+				kept = append(kept, row)
+			}
 		}
-		contents := passiveRecordContents(items.Document, deadRecordObject(items, itemOrigins, body.dead), !body.weapon)
-		if passiveBodyEmpty(contents) {
-			continue
-		}
-		contents.ID = body.id
-		kept = append(kept, contents)
 	}
 	if len(kept) != 0 {
-		if err := ms.World.RestorePassiveBodies(kept); err != nil {
+		if err := ms.World.RestoreDeadBodies(kept); err != nil {
 			return fmt.Errorf("original dead actor contents: %w", err)
 		}
 	}
@@ -222,8 +222,8 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 }
 
 // retainedDeadContents is a dead record whose contents its loaded object
-// holds: the items become passive contents, the Effects of a body below stage
-// 5 stay only where retainedDeadEffects can write them back.
+// holds: the kept body takes the items, and the Effects of a body below stage
+// 5 only where retainedDeadEffects reads them.
 func retainedDeadContents(state *SnapshotSAVDocument, origins []sav.DocumentObjectOrigin, dead sav.DeadActor) bool {
 	if deadRecordObject(state, origins, dead) == 0 {
 		return false
@@ -303,8 +303,8 @@ func deadRecordObject(state *SnapshotSAVDocument, origins []sav.DocumentObjectOr
 // retainedDeadEffectsCount is the number of Effects a dead record keeps
 // unexecuted, or -1 when it keeps none this way. A DeadActors root in no
 // Group is never on the tick list (SAV-1171), and only the actor tick runs an
-// attachment (MAGIC-CONSUME-144), so its Effects stay as stored. The writer
-// re-emits them from the loaded document (retainedDeadEffects).
+// attachment (MAGIC-CONSUME-144), so its Effects stay as stored on the kept
+// body (sim.DeadBody).
 func retainedDeadEffectsCount(state *SnapshotSAVDocument, origins []sav.DocumentObjectOrigin, dead sav.DeadActor) int {
 	object := deadRecordObject(state, origins, dead)
 	if object == 0 {

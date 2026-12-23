@@ -203,7 +203,11 @@ func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...E
 		// Setting the late stage first makes clearFelled a cleanup only. It
 		// cannot halve defence, arm a dwell, or enter the death/drop boundary.
 		w.clearFelled(i)
+		// The record names the killer (SAV-908); the map's placement does not.
 		e.clearKillCredit()
+		if killer, named := savedSourceActor(d.Source.References[4], w.entities, nil); named {
+			e.KillCreditSource, e.HasKillCredit = killer, true
+		}
 		e.SuppressCorpseLoot = true
 		e.GoldChance, e.TreasureMin, e.TreasureMax, e.DeathItem = 0, 0, 0, DeathItemRoll{}
 		w.carried[i], w.equipment[i] = nil, [EquipSlots]ItemInstance{}
@@ -219,6 +223,10 @@ func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...E
 	}
 	if len(gone) != 0 {
 		w.remove(gone)
+		// The loaded record is the body's source, not the map's placement.
+		for _, id := range gone {
+			w.dropDeadBody(id)
+		}
 	}
 	if asBuilt {
 		w.reconstructFreshGroups()

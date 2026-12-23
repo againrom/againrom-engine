@@ -19,13 +19,81 @@ type Outpost struct {
 	Reload       int32
 	Countdown    int32
 	Counting     bool
-	Members      []PassiveBody
+	Members      []OutpostMember
 	KeepsID      bool `json:",omitempty"`
 	// HasAction and Action are the script action the Outpost runs at its build
 	// and after each return: an entry's slot (R2-ENGINE-510, R2-ENGINE-4084),
 	// or the index of the action naming its Group (MISSION-099).
 	HasAction bool  `json:",omitempty"`
 	Action    int32 `json:",omitempty"`
+}
+
+// OutpostMember is one member's template: the actor as he stood when the
+// Outpost was built, with what he wore and carried.
+type OutpostMember struct {
+	ID      EntityID
+	Body    *Entity `json:",omitempty"`
+	Worn    [EquipSlots]ItemInstance
+	Carried []ItemStack `json:",omitempty"`
+}
+
+// Clone returns a copy that shares no slice or pointer with m.
+func (m OutpostMember) Clone() OutpostMember {
+	m.Worn = cloneEquipment(m.Worn)
+	m.Carried = cloneStacks(m.Carried)
+	if len(m.Carried) == 0 {
+		m.Carried = nil
+	}
+	if m.Body != nil {
+		body := *m.Body
+		m.Body = &body
+	}
+	return m
+}
+
+// memberItem is an item as a template states it: no registry or record
+// identity, no loaded bytes, a stated weight, and no weapon definition or
+// effects marker. Each return makes a new item of it.
+func (w *World) memberItem(item ItemInstance) ItemInstance {
+	item = item.Clone()
+	item.ObjectID, item.NativeRecord, item.LoadedWord = 0, nil, 0
+	if !item.WeightPresent {
+		item.Weight, item.WeightPresent = int16(w.itemWeightOf(item.Code)), true
+	}
+	item.SourceEquipment.Definition = SourceWeaponDefinition{}
+	item.SourceEquipment.EffectsUnsupported = false
+	return item
+}
+
+// memberStacks is a container as a template states it, no stack wider than
+// one record's count.
+func (w *World) memberStacks(carried []ItemStack) []ItemStack {
+	var out []ItemStack
+	for _, st := range carried {
+		item := w.memberItem(st.Instance())
+		for count := st.Count; count != 0; {
+			part := min(count, uint32(maxBodyCount))
+			out = append(out, StackItem(item, part))
+			count -= part
+		}
+	}
+	return out
+}
+
+// memberTemplate is entity i as the Outpost builds him again.
+func (w *World) memberTemplate(i int) OutpostMember {
+	body := departedEntity(w.entities[i])
+	m := OutpostMember{ID: body.ID, Body: &body}
+	for slot, item := range w.equipment[i] {
+		if !item.Empty() {
+			m.Worn[slot] = w.memberItem(item)
+		}
+	}
+	m.Carried = w.memberStacks(w.carried[i])
+	if len(m.Carried) > maxBodyCarried {
+		m.Carried = m.Carried[:maxBodyCarried]
+	}
+	return m
 }
 
 // OutpostMap is what a map gives the type-10 pass: whether the pass runs
@@ -140,14 +208,12 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 		}
 		o.Countdown = o.Reload
 		for _, i := range members {
-			t := w.passiveHoldings(i)
+			t := w.memberTemplate(i)
 			// The member comes back with the weapon definition its class gave
 			// it, so a built-in weapon stays on the body at death.
 			if live := w.equipment[i][slotWeapon]; !t.Worn[slotWeapon].Empty() && live.innateWeapon() {
 				t.Worn[slotWeapon].SourceEquipment.Definition = live.SourceEquipment.Definition
 			}
-			body := passiveEntity(w.entities[i])
-			t.Body = &body
 			o.Members = append(o.Members, t)
 		}
 		w.outposts = append(w.outposts, o)
@@ -325,7 +391,7 @@ func (w *World) returnOutpostMembers(k int) {
 // rebuildUnderOwnID removes the member's body, takes its unit off the dead
 // list and keeps its id, around the Outpost at its radius, else on its start
 // cell at radius 0 (DIV-5184).
-func rebuildUnderOwnID(w *World, o Outpost, m PassiveBody) (EntityID, cell, int32, bool) {
+func rebuildUnderOwnID(w *World, o Outpost, m OutpostMember) (EntityID, cell, int32, bool) {
 	if i := indexOfEntity(w.entities, m.ID); i >= 0 {
 		if w.entities[i].Decay < decayDarkStage || !w.remove([]EntityID{m.ID}) {
 			return 0, cell{}, 0, false
@@ -341,7 +407,7 @@ func rebuildUnderOwnID(w *World, o Outpost, m PassiveBody) (EntityID, cell, int3
 // recreateOutpostMember builds the member again from its template under its
 // own id by the positioning row, in both games (DIV-5303). It takes the runtime
 // id of its map id as at map build (R2-ENGINE-5051, R2-ENGINE-2834).
-func (w *World) recreateOutpostMember(o Outpost, m PassiveBody) (EntityID, bool) {
+func (w *World) recreateOutpostMember(o Outpost, m OutpostMember) (EntityID, bool) {
 	reuse, at, r, ok := rebuildUnderOwnID(w, o, m)
 	if !ok {
 		return 0, false

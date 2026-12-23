@@ -65,7 +65,7 @@ func (w *World) takePooledDead(id EntityID) {
 	other := func(v EntityID) bool { return v == id }
 	w.currentTerminalActors = slices.DeleteFunc(slices.Clone(w.currentTerminalActors), func(r CurrentTerminalActor) bool { return other(r.ID) })
 	w.originalDead = slices.DeleteFunc(slices.Clone(w.originalDead), func(r originalDeadRecord) bool { return other(r.ID) })
-	w.passiveBodies = slices.DeleteFunc(slices.Clone(w.passiveBodies), func(r PassiveBody) bool { return other(r.ID) })
+	w.dropDeadBody(id)
 	w.removedNativeBases = slices.DeleteFunc(slices.Clone(w.removedNativeBases), func(r NativeActorBasisRecord) bool { return other(r.ID) })
 }
 

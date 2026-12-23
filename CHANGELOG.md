@@ -25,6 +25,7 @@ modder or developer can notice gets no entry.
 - [ROM1] A unit walking uphill is now sometimes one unit of speed faster, as in the second game.
 - [ROM2] A scroll cast at a large unit now reaches as far as the same spell from the book.
 - [ROM1] A mage casting on its own now measures to one fixed cell of a large unit, so from some sides it comes closer before it casts.
+- [BASE] A save now keeps every dead of the mission whole: his state, the things still on him and the spells that lay on him. Before, a body that had vanished was written again from the map and lost part of that.
 - [BASE] A save of the original in which a body still holds its weapon, or belongs to a unit your map does not have, now loads; before, the game refused the whole file.
 - [BASE] A mission you start now holds its timer, its kill journals and the ground values under things itself, and a save keeps them. Play looks the same.
 - [BASE] In a network game a skill raised while the hero window is open no longer splits the two machines.

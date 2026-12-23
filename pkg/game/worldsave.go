@@ -148,6 +148,9 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 	if err := projectCurrentCastWire(state, &world); err != nil {
 		return sav.DocumentData{}, err
 	}
+	if err := keepLoadedDeadRecords(state, &world, s.loadedDocument); err != nil {
+		return sav.DocumentData{}, err
+	}
 	state.Document.World.Session.Results = world.ScriptRegisters()
 	for i := range state.Document.Objects {
 		r := &state.Document.Objects[i]
@@ -262,6 +265,27 @@ func projectDeadActorContainers(state *SnapshotSAVDocument, world *sim.World) er
 // finishedCorpseStage is the stage a finished body keeps; its RuntimeID is 0.
 const finishedCorpseStage = 5
 
+// keepLoadedDeadRecords gives each dead actor an original's file gave the
+// fields of his loaded record (keepLoadedFields), after every projection that
+// writes an actor's fields from the World.
+func keepLoadedDeadRecords(state *SnapshotSAVDocument, world *sim.World, loaded *SnapshotSAVDocument) error {
+	for _, d := range world.OriginalDeadActors() {
+		r, err := currentDeadSourceRoot(state, d)
+		if err != nil {
+			return err
+		}
+		if r == nil {
+			continue
+		}
+		if source := loadedDeadRoot(r, loaded); source != nil {
+			if err := keepLoadedFields(r, source, d.Source); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func projectDeadActors(state *SnapshotSAVDocument, world *sim.World, loaded *SnapshotSAVDocument) error {
 	for _, d := range world.OriginalDeadActors() {
 		r, err := currentDeadSourceRoot(state, d)
@@ -288,13 +312,6 @@ func projectDeadActors(state *SnapshotSAVDocument, world *sim.World, loaded *Sna
 		}
 		p[0], p[1], p[2], p[3], p[4], p[5] = byte(c.Cell), byte(c.Cell>>8), byte(c.Cell), byte(c.Cell>>8), c.FineX, c.FineY
 		binary.LittleEndian.PutUint32(p[8:], d.Source.TerrainKey)
-		words := loadedBodyWords
-		if _, entity := world.Entity(d.ID); !entity {
-			words = loadedTerminalWords
-		}
-		if err := keepLoadedBodyWords(r, loaded, words); err != nil {
-			return err
-		}
 	}
 	terminalBindings, err := currentTerminalActorBindings(state, world)
 	if err != nil {
@@ -321,7 +338,7 @@ func projectDeadActors(state *SnapshotSAVDocument, world *sim.World, loaded *Sna
 			return err
 		}
 		p[0], p[1], p[2], p[3] = byte(terminal.Cell), byte(terminal.Cell>>8), byte(terminal.Cell), byte(terminal.Cell>>8)
-		if err := keepLoadedBodyWords(r, loaded, loadedTerminalWords); err != nil {
+		if err := keepLoadedBodyWords(r, loaded); err != nil {
 			return err
 		}
 	}

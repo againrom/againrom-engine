@@ -49,20 +49,20 @@ func TestSavEquipmentSitePolicyTable(t *testing.T) {
 	readers := map[string]savEquipmentPolicy{
 		"city topology":    {Worn: savWornByField, Held: savHeldExact, Low: savLowExclusive, High: savWornExactLength},
 		"worn mask":        {Worn: savWornByField, Held: savHeldFirst, Low: savLowFillsEmpty, High: savHighIgnored},
-		"passive body":     {Worn: savWornByClass, Held: savHeldSingle, Low: savLowIgnored, High: savHighIgnored},
+		"dead body":        {Worn: savWornByClass, Held: savHeldSingle, Low: savLowIgnored, High: savHighIgnored},
 		"saved item graph": {Worn: savWornByField, Held: savHeldExact, Low: savLowRefused, High: savHighRefused},
 		"city party":       {Worn: savWornByField, Held: savHeldFirst, Low: savLowFillsZero, High: savHighIgnored},
 	}
 	got := map[string]savEquipmentPolicy{
-		"city topology": cityTopologyEquipment, "worn mask": wornMaskEquipment, "passive body": passiveBodyEquipment,
+		"city topology": cityTopologyEquipment, "worn mask": wornMaskEquipment, "dead body": deadBodyEquipment,
 		"saved item graph": savedItemEquipment, "city party": cityPartyEquipment,
 	}
 	if !reflect.DeepEqual(got, readers) {
 		t.Fatalf("reader policies %+v, want %+v", got, readers)
 	}
-	writers := map[string]savWornRule{"city projection": savWornByField, "terminal body": savWornByClass,
+	writers := map[string]savWornRule{"city projection": savWornByField, "dead body": savWornByClass,
 		"current items": savWornByClass, "saved items": savWornByClass, "item binding check": savWornByClass}
-	gotWriters := map[string]savWornRule{"city projection": cityProjectionWorn, "terminal body": terminalBodyWorn,
+	gotWriters := map[string]savWornRule{"city projection": cityProjectionWorn, "dead body": deadBodyWorn,
 		"current items": currentItemsWorn, "saved items": savedItemsWorn, "item binding check": itemBindingCheckWorn}
 	if !reflect.DeepEqual(gotWriters, writers) {
 		t.Fatalf("writer rules %v, want %v", gotWriters, writers)
@@ -98,7 +98,7 @@ func TestReadSavEquipmentPolicies(t *testing.T) {
 		refs  [3]uint16
 		fault savEquipmentFault
 	}
-	policies := []savEquipmentPolicy{cityTopologyEquipment, wornMaskEquipment, passiveBodyEquipment, savedItemEquipment, cityPartyEquipment}
+	policies := []savEquipmentPolicy{cityTopologyEquipment, wornMaskEquipment, deadBodyEquipment, savedItemEquipment, cityPartyEquipment}
 	cases := []struct {
 		name   string
 		record *sav.DocumentRecordData

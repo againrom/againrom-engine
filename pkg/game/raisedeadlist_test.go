@@ -39,6 +39,10 @@ func raiseSAVFront(t *testing.T, extra ...sim.Entity) *FrontEnd {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A mission start gives its World the session head and the Player's Diary,
+	// as LOAD gives them to a file without them.
+	w.ConstructSessionHead()
+	w.SetSavedDiaries([]sim.SavedDiary{{Owner: sim.SavedDiaryOwner{Player: true}, Length: w.DiaryRows()}})
 	f.live.world, f.live.mission.state.World = insertFixtureRuntimeIDs(w), w
 	return f
 }
@@ -71,6 +75,7 @@ func raiseSAVCold(t *testing.T, f *FrontEnd, label string) *FrontEnd {
 	}
 	w, c := f.live.world, cold.live.world
 	if c.Hash() != w.Hash() || !reflect.DeepEqual(c.DeadList(), w.DeadList()) {
+		currentMenuWorldDiagnostics(t, w, c)
 		t.Fatalf("%s: SAVE/LOAD changed the World: dead list %v, want %v", label, c.DeadList(), w.DeadList())
 	}
 	return cold

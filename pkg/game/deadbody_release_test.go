@@ -12,20 +12,20 @@ import (
 
 // deadRootContents reads the worn and carried items of every dead root a SAV
 // writes, in root order; a root without items is an empty row.
-func deadRootContents(t *testing.T, raw []byte) []sim.PassiveBody {
+func deadRootContents(t *testing.T, raw []byte) []sim.DeadBody {
 	t.Helper()
 	doc, err := sav.DecodeDocumentData(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := make([]sim.PassiveBody, 0, len(doc.DeadActors))
+	out := make([]sim.DeadBody, 0, len(doc.DeadActors))
 	for _, root := range doc.DeadActors {
-		out = append(out, passiveRecordContents(&doc, root, true))
+		out = append(out, deadRecordReader{doc: &doc}.body(0, root, everyBodyEffect))
 	}
 	return out
 }
 
-func countPassiveRoots(rows []sim.PassiveBody, code uint16) int {
+func countDeadRoots(rows []sim.DeadBody, code uint16) int {
 	n := 0
 	for _, row := range rows {
 		if row.Worn[0].Code == code {
@@ -35,10 +35,10 @@ func countPassiveRoots(rows []sim.PassiveBody, code uint16) int {
 	return n
 }
 
-// passiveSaveReload writes an ordinary SAV and opens it in a fresh front end.
-// The state of play is the saved one, and the passive contents equal it in
+// deadBodySaveReload writes an ordinary SAV and opens it in a fresh front end.
+// The state of play is the saved one, and the kept contents equal it in
 // items.
-func passiveSaveReload(t *testing.T, f *FrontEnd, label string) ([]byte, *FrontEnd) {
+func deadBodySaveReload(t *testing.T, f *FrontEnd, label string) ([]byte, *FrontEnd) {
 	t.Helper()
 	before, _ := f.LiveWorld()
 	raw, err := os.ReadFile(saveCorpseMission(t, f, t.TempDir()))
@@ -60,15 +60,15 @@ func passiveSaveReload(t *testing.T, f *FrontEnd, label string) ([]byte, *FrontE
 		t.Fatalf("%s: LOAD hash %016x tick %d, saved %016x tick %d", label, after.Hash(), after.Tick(), before.Hash(), before.Tick())
 	}
 	if len(after.Entities()) != len(before.Entities()) || after.Purse(sim.SelfSlot) != before.Purse(sim.SelfSlot) || !reflect.DeepEqual(after.Sacks(), before.Sacks()) {
-		t.Fatalf("%s: passive contents became live entities, gold or loot", label)
+		t.Fatalf("%s: kept contents became live entities, gold or loot", label)
 	}
-	want, got := before.PassiveBodies(), after.PassiveBodies()
+	want, got := before.DeadBodies(), after.DeadBodies()
 	if len(got) != len(want) {
-		t.Fatalf("%s: passive bodies %d, saved %d", label, len(got), len(want))
+		t.Fatalf("%s: dead bodies %d, saved %d", label, len(got), len(want))
 	}
 	for i := range want {
 		if !reflect.DeepEqual(got[i], want[i]) {
-			t.Fatalf("%s: passive body %d after LOAD %+v body %+v, saved %+v body %+v", label, want[i].ID, got[i], got[i].Body, want[i], want[i].Body)
+			t.Fatalf("%s: dead body %d after LOAD %+v body %+v, saved %+v body %+v", label, want[i].ID, got[i], got[i].Body, want[i], want[i].Body)
 		}
 	}
 	return raw, next
@@ -76,7 +76,7 @@ func passiveSaveReload(t *testing.T, f *FrontEnd, label string) ([]byte, *FrontE
 
 // A departed actor without a map unit or a party entry keeps its body and
 // the items it still wore when it left: SAVE writes them on its dead record,
-// a cold LOAD keeps them passive, and the next SAVE writes the same items.
+// a cold LOAD keeps them on the body, and the next SAVE writes the same items.
 func TestReleaseDepartedUnplacedActorContentsSurviveSAV(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
@@ -150,26 +150,26 @@ func TestReleaseDepartedUnplacedActorContentsSurviveSAV(t *testing.T) {
 			t.Fatalf("witness terminal row %+v", row)
 		}
 	}
-	kept := w.PassiveBodies()
+	kept := w.DeadBodies()
 	held := false
 	for _, b := range kept {
 		held = held || b.ID == id && b.Body != nil && b.Body.TypeID == model.TypeID && b.Worn[0].Code == worn[0].Code &&
 			len(b.Carried) == 1 && b.Carried[0].Code == pack.Code && b.Carried[0].Count == pack.Count
 	}
 	if !held {
-		t.Fatalf("departure kept no passive body for %d: %+v", id, kept)
+		t.Fatalf("departure kept no body for %d: %+v", id, kept)
 	}
-	first, cold := passiveSaveReload(t, f, "departed contents first SAV")
-	second, again := passiveSaveReload(t, cold, "departed contents second SAV")
+	first, cold := deadBodySaveReload(t, f, "departed contents first SAV")
+	second, again := deadBodySaveReload(t, cold, "departed contents second SAV")
 	written := deadRootContents(t, first)
-	if n := countPassiveRoots(written, worn[0].Code); n == 0 {
+	if n := countDeadRoots(written, worn[0].Code); n == 0 {
 		t.Fatalf("first SAV wrote no dead record with the departed actor's weapon %#x", worn[0].Code)
 	}
 	if !reflect.DeepEqual(deadRootContents(t, second), written) {
 		t.Fatal("second SAV changed the dead records' items")
 	}
-	if !reflect.DeepEqual(again.live.world.PassiveBodies(), cold.live.world.PassiveBodies()) {
-		t.Fatal("second cold LOAD changed the passive bodies")
+	if !reflect.DeepEqual(again.live.world.DeadBodies(), cold.live.world.DeadBodies()) {
+		t.Fatal("second cold LOAD changed the dead bodies")
 	}
-	t.Logf("departed native %d type %d weapon %#x; dead roots %d, with this weapon %d", id, model.TypeID, worn[0].Code, len(written), countPassiveRoots(written, worn[0].Code))
+	t.Logf("departed native %d type %d weapon %#x; dead roots %d, with this weapon %d", id, model.TypeID, worn[0].Code, len(written), countDeadRoots(written, worn[0].Code))
 }

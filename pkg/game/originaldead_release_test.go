@@ -333,14 +333,8 @@ func assertTerminalWeapons1100(t *testing.T, w *sim.World, body []byte) {
 		end -= int(span) + 4
 	}
 	const sessionClockSuffixLen = 5 // pkg/sim.sessionClockLen: form77's clock suffix, unexported across packages
-	// Form77 appends only a final five-byte clock suffix after the relation
-	// trailer, stripped by splitSessionClock before UnmarshalBinary reaches
-	// this chain in production; this helper parses the raw MarshalBinary
-	// output directly and so must peel that suffix here too. Each section's
-	// own 4-byte length word sits immediately before its payload, not before
-	// the next section's length word, so loadStart (not loadEnd) is what the
-	// weight section's length word precedes — mirroring UnmarshalBinary's own
-	// loadEnd/loadStart/weightEnd chain exactly.
+	// The clock suffix follows the relation trailer. A section's length word
+	// stands right before its payload.
 	loadEnd := end - sessionClockSuffixLen - relation - 4
 	if loadEnd < 4 {
 		t.Fatal("missing native actor-load span")
@@ -361,30 +355,19 @@ func assertTerminalWeapons1100(t *testing.T, w *sim.World, body []byte) {
 	if start < 0 || binary.LittleEndian.Uint32(form[deadEnd:]) != 22*stride {
 		t.Fatal("wrong native dead span")
 	}
+	kept := map[sim.EntityID]sim.DeadBody{}
+	for _, body := range w.DeadBodies() {
+		kept[body.ID] = body
+	}
+	// The kept body holds the sole weapon of a finished Unit, with the word
+	// and identity of its record.
 	for i, v := range []struct {
-		bodyOff  int
-		archive  uint16
 		identity uint32
 		t0e      uint16
-	}{{34539, 110, 0x2ca4c80, 715}, {35272, 112, 0x2ca7640, 28769}} {
-		weapon := records[i].Source.HeldWeapon
-		if !weapon.Present || weapon.ArchiveIndex != v.archive || weapon.Identity != v.identity || weapon.T0E != v.t0e || weapon.F40 != 61720 {
+	}{{0x2ca4c80, 715}, {0x2ca7640, 28769}} {
+		weapon := kept[records[i].ID].Worn[0]
+		if weapon.Code != 61720 || weapon.NativeRecord == nil || weapon.NativeRecord.Token.Identity != v.identity || weapon.NativeRecord.Token.T0E != v.t0e {
 			t.Fatalf("wrong independent weapon identity: %+v", weapon)
-		}
-		// Fixed source anchors and member lengths are independent of production
-		// projection/encoding: Token37, empty Effects4, Item12 + Weapon47,
-		// null Spell2. Copying these named source ranges makes every unknown
-		// W52/W6A byte observable without committing any lawful-install bytes.
-		source := body[v.bodyOff : v.bodyOff+102]
-		if !bytes.Equal(source[37:41], []byte{0, 0, 0, 0}) || !bytes.Equal(source[100:102], []byte{0, 0}) {
-			t.Fatal("source Weapon left the zero-effects/null-reference boundary")
-		}
-		want := []byte{byte(v.archive), byte(v.archive >> 8)}
-		want = append(want, source[:37]...)
-		want = append(want, source[41:100]...)
-		at := start + i*stride + prefix
-		if form[at] != 1 || !bytes.Equal(form[at+1:at+99], want) {
-			t.Fatal("native held-Weapon lost an independently transcribed source member")
 		}
 		for _, e := range w.Entities() {
 			if e.MapUnitID == uint16(59+i) {
@@ -392,9 +375,9 @@ func assertTerminalWeapons1100(t *testing.T, w *sim.World, body []byte) {
 			}
 		}
 	}
-	for i := 2; i < len(records); i++ {
+	for i := range records {
 		if records[i].Source.HeldWeapon != (sim.OriginalDeadWeapon{}) || !bytes.Equal(form[start+i*stride+prefix:start+(i+1)*stride], make([]byte, 99)) {
-			t.Fatal("absent Weapon acquired state")
+			t.Fatal("the dead record holds a Weapon beside its body")
 		}
 	}
 }

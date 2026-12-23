@@ -80,8 +80,7 @@ func consumedCorpseCold(t *testing.T, store SaveStore, name string) (*FrontEnd, 
 }
 
 // consumedCorpseTuple checks the consumed body's terminal tuple and, when
-// present is set, its record. The SAVE writes a departed actor's record when
-// its map placement constructs it (DIV-2501).
+// present is set, its record.
 func consumedCorpseTuple(t *testing.T, raw []byte, want sim.CurrentTerminalActor, present bool) uint32 {
 	t.Helper()
 	doc, err := sav.DecodeDocumentData(raw)

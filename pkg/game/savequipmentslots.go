@@ -23,7 +23,7 @@ const (
 // The writers' and the binding check's Worn rules, one per site.
 var (
 	cityProjectionWorn   = savWornByField
-	terminalBodyWorn     = savWornByClass
+	deadBodyWorn         = savWornByClass
 	currentItemsWorn     = savWornByClass
 	savedItemsWorn       = savWornByClass
 	itemBindingCheckWorn = savWornByClass
@@ -93,7 +93,7 @@ type savEquipmentPolicy struct {
 var (
 	cityTopologyEquipment = savEquipmentPolicy{Worn: savWornByField, Held: savHeldExact, Low: savLowExclusive, High: savWornExactLength}
 	wornMaskEquipment     = savEquipmentPolicy{Worn: savWornByField, Held: savHeldFirst, Low: savLowFillsEmpty, High: savHighIgnored}
-	passiveBodyEquipment  = savEquipmentPolicy{Worn: savWornByClass, Held: savHeldSingle, Low: savLowIgnored, High: savHighIgnored}
+	deadBodyEquipment     = savEquipmentPolicy{Worn: savWornByClass, Held: savHeldSingle, Low: savLowIgnored, High: savHighIgnored}
 	savedItemEquipment    = savEquipmentPolicy{Worn: savWornByField, Held: savHeldExact, Low: savLowRefused, High: savHighRefused}
 	cityPartyEquipment    = savEquipmentPolicy{Worn: savWornByField, Held: savHeldFirst, Low: savLowFillsZero, High: savHighIgnored}
 )

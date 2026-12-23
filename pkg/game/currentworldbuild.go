@@ -31,10 +31,6 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 	if err := buildWorldCarriers(seatBuild, carrierBuild{b: b, s: &s, w: w}); err != nil {
 		return nil, err
 	}
-	b.liveEffects = map[sim.EntityID]bool{}
-	for _, e := range w.ActiveEffects() {
-		b.liveEffects[e.Target] = true
-	}
 	if err := b.reserveCurrentWorld(w); err != nil {
 		return nil, err
 	}
@@ -97,14 +93,15 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 			party[id] = s.Party[i]
 		}
 	}
-	departed, err := currentTerminalBodies(w, ms.Map, t, s.Difficulty, party)
-	if err != nil {
-		return nil, err
+	departed := departedActors(w)
+	contents := map[sim.EntityID]sim.DeadBody{}
+	for _, body := range w.DeadBodies() {
+		contents[body.ID] = body
 	}
 	owners := w.Entities()
 	for _, row := range w.CurrentTerminalActors() {
 		if body, held := departed[row.ID]; held && !haveCurrentPlayers {
-			owners = append(owners, body.entity)
+			owners = append(owners, sim.Entity(*body.Body))
 		}
 	}
 	for _, e := range owners {
@@ -271,7 +268,12 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 		mustSetValue(&r, "T08", uint32(e.MapUnitID))
 		mustSetRaw(&r, "Block12", constructedPositionBlock(e.X, e.Y, b.doc.World.TerrainIdentity))
 		mustSetText(&r, "Name", name)
-		for _, v := range []sav.DocumentValueData{{Name: "U4B", Value: uint32(source.Face)}, {Name: "U4C", Value: uint32(source.ClassFlags)}, {Name: "U148", Value: basis.RetainedU148()}, {Name: "U49", Value: uint32(e.TokenSize)}, {Name: "U4A", Value: uint32(e.Domain) + 1}, {Name: "Inventory1C", Value: e.ActorLoad.InsertIndex}, {Name: "Inventory20", Value: uint32(e.ActorLoad.Accumulator)}} {
+		insert := e.ActorLoad.InsertIndex
+		if _, field := w.Entity(e.ID); !field && !e.ActorLoad.Present {
+			// No later writer reads the pack of a body that left the field.
+			insert = e.PackIndex.Field(sim.NewPackIndex)
+		}
+		for _, v := range []sav.DocumentValueData{{Name: "U4B", Value: uint32(source.Face)}, {Name: "U4C", Value: uint32(source.ClassFlags)}, {Name: "U148", Value: basis.RetainedU148()}, {Name: "U49", Value: uint32(e.TokenSize)}, {Name: "U4A", Value: uint32(e.Domain) + 1}, {Name: "Inventory1C", Value: insert}, {Name: "Inventory20", Value: uint32(e.ActorLoad.Accumulator)}} {
 			mustSetValue(&r, v.Name, v.Value)
 		}
 		r, err = savedActorValueRecord(r, basis, true)
@@ -287,8 +289,7 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 			mustSetRefs(&r, "Diary", []uint16{index})
 		}
 		if retained != nil {
-			_, entity := w.Entity(e.ID)
-			if err := b.currentDeadRecord(&r, *retained, entity); err != nil {
+			if err := b.currentDeadRecord(&r, *retained); err != nil {
 				return 0, 0, err
 			}
 		}
@@ -296,14 +297,8 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 		if err != nil {
 			return 0, 0, err
 		}
-		if retained != nil {
-			for _, kept := range w.PassiveBodies() {
-				if kept.ID == e.ID {
-					if err := b.passiveDeadContents(index, *retained, kept, w); err != nil {
-						return 0, 0, err
-					}
-				}
-			}
+		if err := b.deadBodyContents(index, contents[e.ID], w); err != nil {
+			return 0, 0, err
 		}
 		return index, source.Identity, nil
 	}
@@ -371,8 +366,9 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 			mustSetValue(&b.doc.Objects[playerObject-1], "Hero", identity)
 		}
 	}
-	// A departed actor's record is written from its constructed body at the
-	// terminal row's cell, health and stage.
+	// A departed actor's record is written from his kept body at the terminal
+	// row's cell, health and stage.
+	written := map[sim.EntityID]bool{}
 	for _, row := range w.CurrentTerminalActors() {
 		body, held := departed[row.ID]
 		if !held || bound[row.ID] {
@@ -386,15 +382,33 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 				retained = &dead[i]
 			}
 		}
-		index, _, err := writeActor(body.entity, party[row.ID], retained)
+		member, isParty := party[row.ID]
+		if !isParty {
+			member = s.CurrentRoster[row.ID]
+		}
+		index, _, err := writeActor(sim.Entity(*body.Body), member, retained)
 		if err != nil {
 			return nil, err
 		}
 		state.Actors = append(state.Actors, SnapshotSAVActor{EntityID: row.ID, ObjectIndex: index, Retired: true})
-		if err := b.currentTerminalWorn(index, body.worn, w); err != nil {
+		written[row.ID] = true
+	}
+	// An actor of a loaded record that died in play and left the field.
+	for i := range dead {
+		id := dead[i].ID
+		body, held := departed[id]
+		if !held || bound[id] || written[id] {
+			continue
+		}
+		member, isParty := party[id]
+		if !isParty {
+			member = s.CurrentRoster[id]
+		}
+		index, _, err := writeActor(sim.Entity(*body.Body), member, &dead[i])
+		if err != nil {
 			return nil, err
 		}
-		if err := b.currentTerminalCarried(index, body.carried, w); err != nil {
+		if err := buildWorldCarriers(absentDeadBuild, carrierBuild{b: b, ms: ms, record: &b.doc.Objects[index-1], body: dead[i]}); err != nil {
 			return nil, err
 		}
 	}

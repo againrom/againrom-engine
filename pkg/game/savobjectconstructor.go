@@ -28,22 +28,9 @@ func (c *generatedDocumentBuilder) item(item sim.ItemInstance, count uint32, own
 	if err != nil {
 		return 0, err
 	}
-	var sequence sim.SavedObjectID
-	mint := func() (sim.SavedObjectID, sim.SavedObjectToken, error) {
-		sequence++
-		token := sim.SavedObjectToken{Identity: c.identity(), Reference: owner, T0E: 0x21}
-		token.Position[4], token.Position[5] = 128, 128
-		return sequence, token, nil
-	}
-	row, effects, spell, err := sim.ConstructSavedItem(sim.StackItem(item, count), mint)
+	row, effects, spell, err := c.constructedItem(item, count, owner)
 	if err != nil {
 		return 0, err
-	}
-	if item.SourceEquipment.Class != 0 && item.NativeRecord == nil {
-		construction, err := nativeCityItemConstructionFor(item.Code, c.table)
-		if err == nil {
-			row.F45, row.F46, row.F48 = construction.Shape, construction.Material, construction.F48
-		}
 	}
 	indices := map[sim.SavedObjectID]uint16{}
 	for _, effect := range effects {
@@ -77,4 +64,26 @@ func (c *generatedDocumentBuilder) item(item sim.ItemInstance, count uint32, own
 		c.nativeItems[observed] = nativeItemEmission{value.Clone(), index}
 	}
 	return index, err
+}
+
+// constructedItem is the item and its own objects under minted keys.
+func (c *generatedDocumentBuilder) constructedItem(item sim.ItemInstance, count, owner uint32) (sim.SavedItemObject, []sim.SavedEffectObject, *sim.SavedSpellObject, error) {
+	var sequence sim.SavedObjectID
+	mint := func() (sim.SavedObjectID, sim.SavedObjectToken, error) {
+		sequence++
+		token := sim.SavedObjectToken{Identity: c.identity(), Reference: owner, T0E: 0x21}
+		token.Position[4], token.Position[5] = 128, 128
+		return sequence, token, nil
+	}
+	row, effects, spell, err := sim.ConstructSavedItem(sim.StackItem(item, count), mint)
+	if err != nil {
+		return row, nil, nil, err
+	}
+	if item.SourceEquipment.Class != 0 && item.NativeRecord == nil {
+		construction, err := nativeCityItemConstructionFor(item.Code, c.table)
+		if err == nil {
+			row.F45, row.F46, row.F48 = construction.Shape, construction.Material, construction.F48
+		}
+	}
+	return row, effects, spell, nil
 }
