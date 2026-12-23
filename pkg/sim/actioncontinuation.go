@@ -107,6 +107,8 @@ type ActionOrderContinuation struct {
 	AbsentSpellKey                      *uint32 `json:",omitempty"`
 	// Strike is the order's second-game blow record and pursuit stamp.
 	Strike *SavedStrike `json:",omitempty"`
+	// Settled is the cell the walk ends at in place of the order's own.
+	Settled uint16 `json:",omitempty"`
 	// Projected lists the order bytes the writer projects from typed
 	// current state (a victim's minted key, a reach) over the World's own
 	// order bytes. LOAD restores the World's bytes while the file still
@@ -211,7 +213,7 @@ func (w *World) Actions() ActionContinuations {
 		}
 		if o := w.savedOrder(e.ID); o != nil {
 			ordinal := ordinals[e.ID]
-			order = &ActionOrderContinuation{State: o.State, Authored: o.Authored, RepairStage: o.RepairStage, Inner: o.Raw[8], Progress: o.Raw[9], Retry: o.Raw[0x15], Ordinal: &ordinal}
+			order = &ActionOrderContinuation{State: o.State, Authored: o.Authored, RepairStage: o.RepairStage, Inner: o.Raw[8], Progress: o.Raw[9], Retry: o.Raw[0x15], Ordinal: &ordinal, Settled: o.settled}
 			if s := w.orderState(&e); (s.booked() || s.queued) && binary.LittleEndian.Uint32(o.Raw[0x30:]) == 0 {
 				absent := uint32(0)
 				order.AbsentSpellKey = &absent
@@ -572,7 +574,7 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 				if v.Order.Authored {
 					o.authorNative()
 				}
-				o.State, o.Authored, o.RepairStage = v.Order.State, v.Order.Authored, v.Order.RepairStage
+				o.State, o.Authored, o.RepairStage, o.settled = v.Order.State, v.Order.Authored, v.Order.RepairStage, v.Order.Settled
 				o.Raw[8], o.Raw[9], o.Raw[0x15] = v.Order.Inner, v.Order.Progress, v.Order.Retry
 				if anchor := v.Order.AbsentSpellKey; anchor != nil && *anchor == binary.LittleEndian.Uint32(o.Raw[0x30:]) {
 					binary.LittleEndian.PutUint32(o.Raw[0x30:], 0)

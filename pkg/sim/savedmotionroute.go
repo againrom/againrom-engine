@@ -16,7 +16,7 @@ func (w *World) beginSavedRouteContinuation(i int, m *SavedActorMotion, listed b
 		return false
 	}
 	if o := w.savedOrder(e.ID); o != nil && o.Raw[8] == 1 {
-		w.settleSavedDestination(e.ID, unpackCell(binary.LittleEndian.Uint16(o.Raw[10:])), goal)
+		w.settleSavedDestination(e.ID, o.walkCell(), goal)
 	}
 	m.Current, m.Active, m.Issue = false, false, "native movement continues the imported route"
 	w.cancelTurnForTargetChange(i, goal.x, goal.y)

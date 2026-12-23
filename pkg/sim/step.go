@@ -853,11 +853,12 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 				continue
 			}
 			w.routes[i] = route
-			// THE ORDER TAKES THE CELL THE SEARCH SETTLED ON. For a goal the
+			// THE WALK TAKES THE CELL THE SEARCH SETTLED ON. For a goal the
 			// search reached this is the goal and the write changes nothing; for
-			// one it could not, it is the substitute, and from here the order is
-			// an order to that cell like any other — the route serves, the
-			// arrival clears it, and the sweep that found it runs once.
+			// one it could not, it is the substitute, and from here the walk is
+			// one to that cell like any other — the route serves, the arrival
+			// clears it, and the sweep that found it runs once. The saved order
+			// keeps the cell that was asked for.
 			//
 			// It is a DIVERGENCE and it is here rather than in the search
 			// because of what this tree does not have. The engine leaves the

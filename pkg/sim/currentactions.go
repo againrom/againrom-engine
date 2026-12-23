@@ -130,6 +130,11 @@ func (w *World) syncCurrentActorCarriers(i int) {
 		m.ActorAction = 0 // the strike is over: SAVE writes no action for it
 	}
 	if m != nil && !m.Current && e.Alive() && !e.OffMap {
+		// The unit's own steps move it, whoever listed the route: a body that
+		// falls in the middle of a step lies where that step had come to.
+		if next, err := w.ProjectMotion(*e, *m, false); err == nil {
+			m.Position = next.Position
+		}
 		moverBodies[w.game.movers].storeWalk(*e, w.pursuitWalkOf(*e), &m.Mover)
 		// The kept mover carries the search and the cast approach a SAVE
 		// writes, so LOAD returns the world this one is.

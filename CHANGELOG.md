@@ -237,6 +237,7 @@ modder or developer can notice gets no entry.
 - [ROM1] A unit saved in the middle of a shot or a blow goes on shooting in time after a load; before, some set off along an old path once the blow was done, and the next shot came late.
 - [ROM1] A unit saved while it strikes a fallen enemy whose body still lies there keeps striking after a load; before, the attack could be lost.
 - [ROM2] A unit saved at the moment it sets off keeps the cell it is about to enter after a load; before, the cell was free for another unit.
+- [ROM1] A unit sent to a place it cannot reach keeps in a save the place you sent it to; before, the save named the place where it had to stop.
 
 ### For map makers and modders
 

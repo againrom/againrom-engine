@@ -315,7 +315,7 @@ func (w *World) resetCommandOrder(i int, order uint8, ordered cell) {
 	o.authorNative()
 	binary.LittleEndian.PutUint32(o.Raw[0x50:], 0)
 	binary.LittleEndian.PutUint16(o.Raw[:], uint16(e.X)|uint16(e.Y)<<8)
-	binary.LittleEndian.PutUint16(o.Raw[10:], uint16(ordered.x)|uint16(ordered.y)<<8)
+	o.setDestination(packedCell(ordered.x, ordered.y))
 }
 
 // syncSourceGroupSelectors keeps each inline-Group actor's retained selector
@@ -383,14 +383,17 @@ func (w *World) savedMoveGroup(id EntityID) bool {
 	return g != nil && g.AI[0x20] == orderMove
 }
 
-// syncSavedDestination writes the entity's destination to its saved order and
-// clears the static-refusal latch word. The withdrawal tail restores that word
-// around this call, so a flee walk keeps the member's latch (AI-661, AI-1112).
+// syncSavedDestination writes the entity's destination to its saved order,
+// which keeps the cell it asks for while the walk is still its own, and clears
+// the static-refusal latch word. The withdrawal tail restores that word around
+// this call, so a flee walk keeps the member's latch (AI-661, AI-1112).
 func (w *World) syncSavedDestination(i int) {
 	e := w.entities[i]
 	o := w.ensureSavedOrder(i)
 	if e.HasTarget {
-		binary.LittleEndian.PutUint16(o.Raw[10:], uint16(e.TargetX)|uint16(e.TargetY)<<8)
+		if o.walkCell() != (cell{x: e.TargetX, y: e.TargetY}) {
+			o.setDestination(packedCell(e.TargetX, e.TargetY))
+		}
 		o.Raw[8] = 1
 	}
 	binary.LittleEndian.PutUint32(o.Raw[0x50:], 0)
@@ -399,15 +402,17 @@ func (w *World) syncSavedDestination(i int) {
 	}
 }
 
-// settleSavedDestination moves a registry order's destination from the cell
-// the order named to the cell the far search settled on, so the Group
-// dispatch does not re-issue the cell the order takes over from.
+// settleSavedDestination records in a registry order that its walk to from ends
+// at to, the cell the far search settled on, so the Group dispatch does not
+// issue the walk again. The order's own destination stays the one asked for.
 func (w *World) settleSavedDestination(id EntityID, from, to cell) {
 	if from == to {
 		return
 	}
-	if o := w.savedOrder(id); o != nil && int32(o.Raw[10]) == from.x && int32(o.Raw[11]) == from.y {
-		binary.LittleEndian.PutUint16(o.Raw[10:], uint16(to.x)|uint16(to.y)<<8)
+	if o := w.savedOrder(id); o != nil && o.walkCell() == from {
+		if o.settled = packedCell(to.x, to.y); o.settled == binary.LittleEndian.Uint16(o.Raw[10:]) {
+			o.settled = 0
+		}
 	}
 }
 

@@ -202,7 +202,7 @@ func (w *World) savedGuard(i int, o *SavedActorOrder) {
 	case guardEngaged:
 		o.Raw[8] = 5
 	case guardReturn:
-		binary.LittleEndian.PutUint16(o.Raw[10:], binary.LittleEndian.Uint16(o.Raw[:]))
+		o.setDestination(binary.LittleEndian.Uint16(o.Raw[:]))
 		w.savedMove(i, o)
 	case guardAcquire:
 		w.savedAcquire(i, o)
@@ -220,7 +220,7 @@ func (w *World) savedGroupMove(i int, o *SavedActorOrder) {
 		w.savedAcquire(i, o)
 		return
 	}
-	if e.X == int32(o.Raw[10]) && e.Y == int32(o.Raw[11]) && e.Transit == 0 && attackReachRules[w.game.orders.attackReach].parked(w, e) && binary.LittleEndian.Uint32(o.Raw[0x50:]) == 0 {
+	if cellOf(&e) == o.walkCell() && e.Transit == 0 && attackReachRules[w.game.orders.attackReach].parked(w, e) && binary.LittleEndian.Uint32(o.Raw[0x50:]) == 0 {
 		w.stopWalkOrder(i, true)
 	} else {
 		w.claimLatch(i, o)

@@ -153,7 +153,7 @@ func (w *World) finishStructureUse(i int) {
 	// it at the actual stopping cell before saved Group dispatch resumes.
 	dst := uint16(e.X) | uint16(e.Y)<<8
 	o := w.ensureSavedOrder(i)
-	binary.LittleEndian.PutUint16(o.Raw[10:], dst)
+	o.setDestination(dst)
 	binary.LittleEndian.PutUint32(o.Raw[0x50:], 0)
 	if g := w.savedGroupFor(e.ID); g != nil {
 		setGroupWords(w, g, nil, rowCommanded, groupValues{commanded: cellOf(&e)})

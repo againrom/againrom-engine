@@ -55,6 +55,24 @@ type SavedActorOrder struct {
 	// stood down to State 0xc (AI-649); only the setters clear it. LOAD
 	// derives it from State 0xc in a Group at order 4 or 5.
 	stoodDown bool
+	// settled is the cell the far search took for a destination it could not
+	// reach, 0 while the walk ends at the destination itself. The order keeps
+	// the cell it asks for (MOVE-130, AI-1112).
+	settled uint16
+}
+
+// walkCell is the cell the order's walk ends at.
+func (o *SavedActorOrder) walkCell() cell {
+	if o.settled != 0 {
+		return unpackCell(o.settled)
+	}
+	return unpackCell(binary.LittleEndian.Uint16(o.Raw[10:]))
+}
+
+// setDestination stores the cell the order asks for.
+func (o *SavedActorOrder) setDestination(packed uint16) {
+	binary.LittleEndian.PutUint16(o.Raw[10:], packed)
+	o.settled = 0
 }
 
 // stoodDownWalk reports whether o is a stood-down walk: marked and at the
@@ -97,7 +115,7 @@ func (o *SavedActorOrder) authorNative() {
 }
 
 func (o *SavedActorOrder) clearDestination() {
-	clear(o.Raw[10:12])
+	o.setDestination(0)
 }
 
 func cloneSavedGroups(s *savedGroupState) *savedGroupState {
@@ -434,7 +452,8 @@ func (w *World) savedMoveParked(i int, x, y int32) bool {
 }
 
 func (w *World) savedMove(i int, o *SavedActorOrder) {
-	x, y := int32(o.Raw[10]), int32(o.Raw[11])
+	to := o.walkCell()
+	x, y := to.x, to.y
 	if x >= w.bounds.Width || y >= w.bounds.Height {
 		return
 	}
@@ -490,7 +509,7 @@ func (w *World) savedPatrol(i int, o *SavedActorOrder) {
 	} else if ring.at < 0 && cursor == uint16(e.X)|uint16(e.Y)<<8 {
 		return
 	}
-	binary.LittleEndian.PutUint16(o.Raw[10:], cursor)
+	o.setDestination(cursor)
 	w.savedMove(i, o)
 }
 
@@ -525,7 +544,7 @@ func (w *World) patrolRefusedTail(i int) {
 			// of its own: the member walks to it and, standing there, takes
 			// the idle step, no guard step (R2-ENGINE-4347). savedRoam
 			// moves the point on.
-			o.Raw[10], o.Raw[11] = g.AI[10], g.AI[11]
+			o.setDestination(binary.LittleEndian.Uint16(g.AI[10:]))
 			w.savedMove(i, o)
 			return
 		}

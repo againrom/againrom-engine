@@ -120,8 +120,11 @@ func (w *World) heldClaim(i int) bool {
 		return false
 	}
 	e := w.entities[i]
-	c := w.walkClaimOf(e.ID)
-	return c.Arrived && e.Transit == 0 && c.Claim == packedCell(e.X, e.Y) && c.Target == packedCell(e.TargetX, e.TargetY)
+	c, target := w.walkClaimOf(e.ID), packedCell(e.TargetX, e.TargetY)
+	if o := w.savedOrder(e.ID); o.settled != 0 && target == o.settled {
+		target = binary.LittleEndian.Uint16(o.Raw[10:])
+	}
+	return c.Arrived && e.Transit == 0 && c.Claim == packedCell(e.X, e.Y) && c.Target == target
 }
 
 // clearClaimArrival lowers actor i's arrival flag as its static search

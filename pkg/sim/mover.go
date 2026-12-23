@@ -91,7 +91,10 @@ type moverRecord struct {
 	Entity EntityID
 	Mask   byte
 	Joined bool
-	Radius byte
+	// Uncached says the loaded Mover held a step cost and no entry cell: the
+	// zero stays until the actor enters its next cell (UNIT-428).
+	Uncached bool
+	Radius   byte
 	// Claim is the walk's claim (walkClaim); the claims form carries it.
 	Claim walkClaim
 }
@@ -100,8 +103,11 @@ const moverRecordLen = 2
 
 func (r moverRecord) appendHeld(b []byte) []byte {
 	joined := byte(0)
-	if r.Joined {
+	switch {
+	case r.Joined:
 		joined = 1
+	case r.Uncached:
+		joined = 2
 	}
 	return append(b, r.Mask, joined)
 }
@@ -109,7 +115,7 @@ func (r moverRecord) appendHeld(b []byte) []byte {
 // moverRecordFrom reads a mover form row. The row states no radius; the
 // radius form, written outside it, restores one that is not the constructor's.
 func moverRecordFrom(id EntityID, b []byte) (moverRecord, bool) {
-	return moverRecord{Entity: id, Mask: b[0], Joined: b[1] == 1, Radius: ConstructorSearchRadius}, b[1] <= 1
+	return moverRecord{Entity: id, Mask: b[0], Joined: b[1] == 1, Uncached: b[1] == 2, Radius: ConstructorSearchRadius}, b[1] <= 2
 }
 
 // ConstructorSearchRadius is the byte the mover constructor stores at +0x08
@@ -314,7 +320,7 @@ func (w *World) ConstructMissionMovers(joined []EntityID) {
 // store is in place.
 func (w *World) moverCrossed(id EntityID) {
 	if r := w.moverFor(id); r != nil {
-		r.Joined = false
+		r.Joined, r.Uncached = false, false
 	}
 }
 
@@ -372,7 +378,7 @@ func (w *World) ApplyMover(id EntityID, m *[180]byte) bool {
 		cost = w.stepCostWord(e, w.moverCell(e))
 	}
 	putStepCost(m, cost)
-	if w.HumanOwner(e.Owner) && !r.Joined {
+	if w.HumanOwner(e.Owner) && !r.Joined && !r.Uncached {
 		// The occupy stores each cell entered; the join walk's new mover
 		// holds 0 (UNIT-428).
 		at := w.moverCell(e)
@@ -404,7 +410,9 @@ func (w *World) adoptMover(e Entity, m *[180]byte) {
 	}
 	cost := binary.LittleEndian.Uint16(m[0x72:])
 	joined := cost == 0 && w.stepCostWord(e, w.moverCell(e)) != 0
-	w.setMover(heldMover(e, m, joined))
+	r := heldMover(e, m, joined)
+	r.Uncached = cost != 0 && binary.LittleEndian.Uint32(m[0x82:]) == 0 && w.HumanOwner(e.Owner)
+	w.setMover(r)
 }
 
 // constructBuiltMovers gives every actor that has no record the one the builder

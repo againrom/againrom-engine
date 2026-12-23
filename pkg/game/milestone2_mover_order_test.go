@@ -112,7 +112,9 @@ func mover1160CurrentOrderBytes(order sim.SavedActorOrder, entities map[sim.Enti
 	if !order.Authored && !escort {
 		return want, nil
 	}
-	if order.Authored && order.State != 0xa && order.State != 0xb && order.State != 0xc && !escort {
+	// State 1 is a walk's: the Move and Swarm setters store it (AI-648) and a
+	// member that leaves its Group in mid-walk keeps it (AI-521).
+	if order.Authored && order.State != 1 && order.State != 0xa && order.State != 0xb && order.State != 0xc && !escort {
 		return want, fmt.Errorf("authored state%x has no supported current producer", order.State)
 	}
 	if order.Raw[8] != 0 && order.Raw[8] != 1 && order.Raw[8] != 0xb && !(escort && order.Raw[8] == 4) {
