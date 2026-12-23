@@ -27,7 +27,7 @@ func corpseDecayedFixtureFront(t *testing.T, second bool, extra ...sim.Entity) *
 		if err != nil {
 			t.Fatal(err)
 		}
-		f.live.world, f.live.mission.state.World = insertFixtureRuntimeIDs(w), w
+		startFixtureWorld(f, insertFixtureRuntimeIDs(w))
 		return f
 	}
 	f, app, screen, _ := secondBagFrontOf(t, nil, secondMissionContent{})
@@ -60,7 +60,7 @@ func corpseDecayedFixtureFront(t *testing.T, second bool, extra ...sim.Entity) *
 	}
 	mapload.BindSourceDerive(w)
 	w = insertFixtureRuntimeIDs(w)
-	f.live.world, f.live.mission.state.World = w, w
+	startFixtureWorld(f, w)
 	f.live.mission.state.savedDocument = nil
 	return f
 }

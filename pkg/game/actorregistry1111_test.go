@@ -22,6 +22,7 @@ func actorRegistryTable() *mapload.Table {
 	for i := range unit {
 		unit[i] = -1
 	}
+	unit[29], unit[30] = poolFixtureClass, 0
 	human := make([]int32, 32)
 	for i := range human {
 		human[i] = -1

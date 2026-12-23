@@ -4411,6 +4411,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	}
 	cmds := mw.commands()
 	equipped := mw.queuedEquipActors()
+	heroes := mw.sessionWorn()
 	lives := mw.heroLives()
 	applied := len(mw.pending)
 	queued := slices.Clone(mw.pending)
@@ -4484,7 +4485,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	if sink != nil {
 		sink(events)
 	}
-	mw.rearm(mw.settleWorn(equipped)...)
+	mw.rearm(mw.settleWorn(joinWorn(equipped, heroes))...)
 	mw.refreshAppearance()
 	mw.redressEquipped(equipped)
 	mw.redressLifeChanges(lives)

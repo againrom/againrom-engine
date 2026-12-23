@@ -77,7 +77,7 @@ func TestEditorAuthorsTheUndyingNodesAndMarksTheMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved, err := os.ReadFile(out)
-	if err != nil || !bytes.Equal(saved, e.Document().SourceBytes) {
+	if err != nil || !bytes.Equal(saved, savedMap(t, e.Document().SourceBytes)) {
 		t.Fatalf("the saved copy differs: %v", err)
 	}
 	re, _ := openGoalMap(t, saved)

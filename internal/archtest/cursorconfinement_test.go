@@ -38,7 +38,7 @@ func TestCursorConfinementUsesTheAppPointerRoute(t *testing.T) {
 		clips += strings.Count(source, `"ClipCursor"`)
 		applies += strings.Count(source, ".pointerClip.apply()")
 		if filepath.Base(path) == "app.go" {
-			if !strings.Contains(source, "func (a *App) applyPointerMode(draw bool) {\n\tif !draw {\n\t\ta.pointerClip.apply()") ||
+			if !strings.Contains(source, "func (a *App) applyPointerMode(draw bool) {\n\tif !draw {\n\t\ta.keepPointer()\n\t\ta.pointerClip.apply()") ||
 				!strings.Contains(source, "defer a.pointerClip.release()") {
 				t.Error("App must own cursor confinement and release it at exit")
 			}

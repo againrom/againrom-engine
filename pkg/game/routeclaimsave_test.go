@@ -37,7 +37,7 @@ func routeClaimFront(t *testing.T, ticks int, blocked ...sim.CellPoint) *FrontEn
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.live.world, f.live.mission.state.World = w, w
+	startFixtureWorld(f, w)
 	sim.Step(w, []sim.Command{sim.MoveTo(1, sim.CellPoint{X: 20, Y: 10})})
 	for k := 1; k < ticks; k++ {
 		sim.Step(w, nil)

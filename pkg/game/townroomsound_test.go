@@ -221,14 +221,14 @@ func TestShopRoomRequestsTheCensusSounds(t *testing.T) {
 	if got := rec.keys(base); len(got) != 0 {
 		t.Fatalf("an empty buy and sale requested %q", got)
 	}
-	// A pack item of no value put on the table: Put_On; its sale requests
-	// nothing. The bought armour sold back: sell.
+	// A pack item of no value goes back to the pack (SHOP-212) with no sound,
+	// and a sale of nothing requests nothing. The bought armour sold back: sell.
 	base = len(rec.requests)
 	roomShopPointer(t, a, "pack", 0, "press")
 	roomShopPointer(t, a, "table", 0, "move", "release")
 	roomShopPointer(t, a, "button", 2, "press", "release")
-	if got := rec.keys(base); !reflect.DeepEqual(got, []string{"shop-interior:put_on.wav"}) {
-		t.Fatalf("a zero-value pack item and its sale requested %q, want Put_On only", got)
+	if got := rec.keys(base); len(got) != 0 {
+		t.Fatalf("a zero-value pack item and its sale requested %q, want nothing", got)
 	}
 	rec.endAll()
 	roomShopPointer(t, a, "button", 0, "press", "release")

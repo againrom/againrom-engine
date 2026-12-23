@@ -145,8 +145,9 @@ func networkDeaths(t *testing.T, c sessionCase, raised bool) {
 				}
 				step(1)
 			}
+			// The body is torn down on the pass after its dwell runs out (MOVE-133).
 			// The first game's fixture row states no dying time.
-			if fall != max(1, int(hero.DyingTime)) || c.name == base.ROM2EN && fall != 8 {
+			if fall != int(hero.DyingTime)+1 || c.name == base.ROM2EN && fall != 9 {
 				t.Fatalf("seat %d death %d: the sack lies after %d ticks of a fall of %d", seats[i], death, fall, hero.DyingTime)
 			}
 			requireSack("at the death")

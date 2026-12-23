@@ -49,7 +49,7 @@ func pursuitMoverFrontImporting(t *testing.T, importAt int) *FrontEnd {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.live.world, f.live.mission.state.World = w, w
+	startFixtureWorld(f, w)
 	if importAt != importNone {
 		manifest := &SnapshotActorManifest{Version: actorManifestVersion}
 		for _, e := range actors {

@@ -132,7 +132,10 @@ func (f *fakeTipShopCrossingTown) ShopSuppressDoll(slot int) {
 // moved over the panel and dropped through it, then a press inside the panel
 // released on a live shelf cell.
 func TestShopTipPanelCrossingLeavesNoLatch(t *testing.T) {
-	tip := TipPanelView{Rect: shopTipRect, Text: "the shop buys and sells", Art: tipTestArt(), Font: shopTipTestFont()}
+	// No shop cell lies under the panel's own place, so it stands lower here,
+	// over the table strip.
+	tipRect := shopTipRect.Add(image.Pt(0, 80))
+	tip := TipPanelView{Rect: tipRect, Text: "the shop buys and sells", Art: tipTestArt(), Font: shopTipTestFont()}
 	if !tip.Showing() {
 		t.Fatal("fixture tip is not Showing()")
 	}
@@ -143,9 +146,9 @@ func TestShopTipPanelCrossingLeavesNoLatch(t *testing.T) {
 		t.Fatal("showTown refused the shop fixture")
 	}
 
-	panelPt, ok := sampleInside(tipBackgroundZone(shopTipRect))
+	panelPt, ok := sampleInside(tipBackgroundZone(tipRect))
 	if !ok {
-		t.Fatal("fixture error: shopTipRect's own background zone is empty")
+		t.Fatal("fixture error: tipRect's own background zone is empty")
 	}
 	now := time.Unix(1_700_000_000, 0)
 
@@ -159,11 +162,24 @@ func TestShopTipPanelCrossingLeavesNoLatch(t *testing.T) {
 		t.Fatalf("fixture error: armed=%v moved=%d icon=%v after the move into the panel, want armed, moved >= %d and a captured icon",
 			a.shopDragArmed, a.shopDragMoved, a.shopDragIcon, TapSlop)
 	}
-	releaseAt(a, now, panelPt)
-
-	// The held item drops through the panel's text to the shop beneath it.
-	beneath, ok := ShopControlAt(panelPt)
-	if !ok || len(town.dragged) != 1 || town.dragged[0][0].Kind != ShopControlDoll || town.dragged[0][1] != beneath {
+	// The held item drops through the panel's text to the shop cell beneath it
+	// (R2-ENGINE-5968).
+	var beneath ShopControl
+	var overCell image.Point
+	text := tip.textRect()
+	for y := text.Min.Y; y < text.Max.Y && beneath.Kind == ShopControlNone; y++ {
+		for x := text.Min.X; x < text.Max.X; x++ {
+			if c, hit := shopGridControlAt(town.ShopScreen(), image.Pt(x, y)); hit && c.Kind != ShopControlDoll {
+				beneath, overCell = c, image.Pt(x, y)
+				break
+			}
+		}
+	}
+	if beneath.Kind == ShopControlNone {
+		t.Fatal("fixture error: no shop cell lies under the panel's text")
+	}
+	releaseAt(a, now, overCell)
+	if len(town.dragged) != 1 || town.dragged[0][0].Kind != ShopControlDoll || town.dragged[0][1] != beneath {
 		t.Fatalf("dragged = %v after a release over the panel's text, want the worn item to %+v", town.dragged, beneath)
 	}
 	town.dragged = nil

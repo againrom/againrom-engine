@@ -196,6 +196,12 @@ func init() {
 	// The kill and death counts a saved Player holds.
 	worldMethods = append(worldMethods, "PlayerTally", "SetPlayerTally", "TalliesMonsters")
 	worldWriters = append(worldWriters, "SetPlayerTally")
+	worldMethods = append(worldMethods, "StartDiary", "DiaryOver", "DiaryCounts", "PlayerDiaryEntries", "KnowledgeLevelFor")
+	worldWriters = append(worldWriters, "StartDiary")
+	worldArgReaders["DiaryOver"] = []reflect.Value{reflect.ValueOf([]SavedDiaryEntry(nil)), reflect.ValueOf(uint32(SelfSlot))}
+	worldArgReaders["DiaryCounts"] = []reflect.Value{reflect.ValueOf([]SavedDiaryEntry(nil))}
+	worldArgReaders["PlayerDiaryEntries"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot))}
+	worldArgReaders["KnowledgeLevelFor"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot)), reflect.ValueOf(Entity{ID: 7})}
 	worldArgReaders["PlayerTally"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot))}
 	worldArgReaders["TakesDiary"] = []reflect.Value{reflect.ValueOf(Entity{ID: 7})}
 	worldArgReaders["UnitsRow"] = []reflect.Value{reflect.ValueOf(Entity{ID: 7})}

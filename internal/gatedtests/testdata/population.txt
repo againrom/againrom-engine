@@ -1661,3 +1661,4 @@ pkg/game.TestReleaseSecondGamePlaysTheMissionsOfAMod
 pkg/game.TestReleaseMissionStartHoldsTheSessionTimer
 pkg/game.TestReleaseHeadlessMissionScreenIsSeenReadAndDriven
 pkg/game.TestReleaseFirstGameSaveListShowsInstalledWords
+pkg/game.TestReleaseOriginalDeadRecordsStayWhole

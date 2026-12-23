@@ -238,7 +238,7 @@ func TestTriggerCopyFiresAsTheOriginalAndEditsAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved, err := os.ReadFile(path + ".out.alm")
-	if err != nil || !bytes.Equal(saved, edited) {
+	if err != nil || !bytes.Equal(saved, savedMap(t, edited)) {
 		t.Fatalf("the saved map differs: %v", err)
 	}
 	reopened, _ := openGoalMap(t, saved)

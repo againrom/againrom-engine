@@ -84,6 +84,9 @@ func TestMissionMessageDeliveryRecord(t *testing.T) {
 				build = secondGameScriptWorld
 			}
 			w := build(t, instants, triggers)
+			if game == base.GameROM1 {
+				w.ConstructSessionHead() // a started mission holds the session timer (SAV-1868)
+			}
 			pages := missionSource{}
 			var combined strings.Builder
 			for _, e := range []int{3, 4, 250, 253, 254, 255} {

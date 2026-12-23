@@ -293,7 +293,7 @@ func (a *App) stepMedia(in appInput, now time.Time) {
 		if in.buttonPress() {
 			a.media.press.Press(a.movieButtonAt(p))
 		}
-		a.media.rowHeld = ok && p.In(box.Rect)
+		a.media.rowHeld = ok && box.holds(p)
 	}
 	if !in.PrimaryPressed && !in.Viewer.PrimaryDown {
 		a.media.rowHeld = false

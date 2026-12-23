@@ -32,7 +32,7 @@ func patrolRowFront(t *testing.T) *FrontEnd {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.live.world, f.live.mission.state.World = insertFixtureRuntimeIDs(w), w
+	startFixtureWorld(f, insertFixtureRuntimeIDs(w))
 	return f
 }
 

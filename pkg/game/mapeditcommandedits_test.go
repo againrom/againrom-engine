@@ -105,7 +105,7 @@ func TestMapEditorMCPExampleSessionSavesAndReopens(t *testing.T) {
 	// this map has no player records, so its units are written as player 1's.
 	saved, err := os.ReadFile(path)
 	want, werr := alm.SaveForm(e.Document().SourceBytes)
-	if err != nil || werr != nil || !bytes.Equal(saved, want) {
+	if err != nil || werr != nil || !bytes.Equal(saved, savedMap(t, want)) {
 		t.Fatalf("the saved file is not the edited map in its save form: %v %v", err, werr)
 	}
 	again := (&MapInspector{tiles: &terrain.Tileset{}, rules: []mapRule{}}).Editor()

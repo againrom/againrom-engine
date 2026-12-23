@@ -356,14 +356,7 @@ func shopTooltip(v ShopScreenView, w Words, p image.Point) tooltipTarget {
 		// Beside its cells and arrows a strip has its empty cell's caption
 		// (R2-ENGINE-6083).
 		c.Index = -1
-		switch l := v.layout(); {
-		case p.In(l.Shelf):
-			c.Kind = ShopControlShelfCell
-		case p.In(l.Pack):
-			c.Kind = ShopControlPackCell
-		case p.In(l.Table):
-			c.Kind = ShopControlTableCell
-		default:
+		if c.Kind, ok = v.layout().strips().hit(p); !ok {
 			return tooltipTarget{}
 		}
 	}
@@ -596,7 +589,7 @@ func (a *App) pageTooltip(p image.Point) tooltipTarget {
 	box := a.pageListBox(v)
 	// The size and level columns of the map choice answer beside an empty part
 	// of the list too (R2-ENGINE-6111).
-	if x := p.X - box.Rect.Min.X; v.ui.choice.open && len(v.page.Columns) != 0 && x >= mapHintSizeX && p.In(box.Rect) {
+	if x := p.X - box.Rect.Min.X; v.ui.choice.open && len(v.page.Columns) != 0 && x >= mapHintSizeX && box.holds(p) {
 		column := 1
 		if x >= mapHintLevelX {
 			column = 3

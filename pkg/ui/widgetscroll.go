@@ -143,6 +143,23 @@ func (b vScrollBar) bottom() image.Rectangle {
 	return image.Rect(b.Rect.Min.X, b.Rect.Max.Y-(b.Rect.Dx()-4), b.Rect.Max.X, b.Rect.Max.Y)
 }
 
+// The parts of a bar: its endcaps, its body and the reach a drag keeps.
+const (
+	barTopPart = iota
+	barBottomPart
+	barBodyPart
+	barReachPart
+)
+
+func (b vScrollBar) parts() controlLayout {
+	return controlLayout{
+		{id: barTopPart, rect: b.top()},
+		{id: barBottomPart, rect: b.bottom()},
+		{id: barBodyPart, rect: b.Rect},
+		{id: barReachPart, rect: b.Rect.Inset(-b.Rect.Dx())},
+	}
+}
+
 // withPointer sets the endcap states from pointer membership, as the bar's
 // move handler does.
 func (b vScrollBar) withPointer(p image.Point, ok bool) vScrollBar {
@@ -203,13 +220,14 @@ const (
 // press is the bar's down handler: which request a press at p makes, and
 // whether it grabbed the thumb.
 func (b vScrollBar) press(p image.Point) (barRequest, bool) {
-	if !p.In(b.Rect) || b.Disabled {
+	parts := b.parts()
+	if b.Disabled || !parts.holds(barBodyPart, p) {
 		return barNone, false
 	}
 	switch thumb := b.Thumb(); {
-	case p.In(b.top()):
+	case parts.holds(barTopPart, p):
 		return barLineUp, false
-	case p.In(b.bottom()):
+	case parts.holds(barBottomPart, p):
 		return barLineDown, false
 	case p.Y < thumb.Min.Y:
 		return barPageUp, false
@@ -245,7 +263,7 @@ type scrollBarInput struct {
 // step runs one tick of the bar's input and returns the request it makes.
 func (s *scrollBarInput) step(b vScrollBar, p image.Point, ok bool, in appInput) (barRequest, int) {
 	down := in.Viewer.PrimaryDown && !in.PrimaryReleased
-	if in.PrimaryPressed || s.away && down && ok && p.In(b.Rect) {
+	if in.PrimaryPressed || s.away && down && ok && b.parts().holds(barBodyPart, p) {
 		s.reset()
 		if !ok {
 			return barNone, 0
@@ -278,7 +296,7 @@ func (s *scrollBarInput) step(b vScrollBar, p image.Point, ok bool, in appInput)
 	if !s.drag || !ok {
 		return barNone, 0
 	}
-	if !p.In(b.Rect.Inset(-b.Rect.Dx())) {
+	if !b.parts().holds(barReachPart, p) {
 		s.drag, s.away = false, true
 	}
 	return barSetPos, b.dragPos(p.Y)
@@ -411,6 +429,9 @@ func listAtPitch(r image.Rectangle, rows, pitch int) listBox {
 	rect := image.Rect(r.Min.X, r.Min.Y, r.Max.X, r.Min.Y+rows*pitch+listBottomExtra)
 	return listBox{Rect: rect, Pitch: pitch, Rows: rows}
 }
+
+// holds reports whether p is inside the list, below its last row too.
+func (l listBox) holds(p image.Point) bool { return controlLayout{{rect: l.Rect}}.holds(0, p) }
 
 // Row is visible row i's rectangle.
 func (l listBox) Row(i int) image.Rectangle {

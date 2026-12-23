@@ -61,6 +61,8 @@ type gameOptionRow struct {
 	// enter runs at a fresh map door before the application record exists,
 	// with the stored value and whether the profile holds one.
 	enter func(p *PersistenceContext, value int, present bool)
+	// held is the value the program holds over the profile's at a map entry.
+	held func(p *PersistenceContext) (int, bool)
 	// open replaces apply at a fresh map door.
 	open func(mw *mapWorld, slot uint32, incoming []mapload.PartyMember, value int, present bool) error
 	// queue is the Player parameter a waiting command carries; a SAVE keeps
@@ -158,6 +160,9 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 			if present {
 				p.labels.formation = holdSetting(v)
 			}
+		},
+		held: func(p *PersistenceContext) (int, bool) {
+			return p.labels.formation.setting(), p.labels.formation != 0
 		},
 		queue: queuedParameter(sim.PlayerParameterFormation),
 		leaf:  "/GameOptions/Formation",
@@ -437,8 +442,13 @@ func (p *PersistenceContext) entryOptions() (values ui.GameOptionValues, present
 	if values, present, err = p.Options.gameOptions(); err != nil {
 		return values, present, fmt.Errorf("read game options: %w", err)
 	}
-	if held := p.labels.formation; held != 0 {
-		values[ui.GameOptionFormation], present[ui.GameOptionFormation] = held.setting(), true
+	for o, r := range gameOptionRows {
+		if r.held == nil {
+			continue
+		}
+		if v, ok := r.held(p); ok {
+			values[o], present[o] = v, true
+		}
 	}
 	return values, present, nil
 }

@@ -277,6 +277,11 @@ func (w *World) restoreCurrentPolicy(p CurrentWorldPolicy) error {
 	if dropPlanes {
 		w.savedCellPlanes = nil
 	}
+	if !p.PlaneCarrier && w.savedCellPlanes == nil {
+		// Without cell planes a cell holds a baseline row for its structure alone
+		// (ConstructSavedStructures).
+		w.savedStructureCells = slices.DeleteFunc(slices.Clone(w.savedStructureCells), func(c SavedStructureCell) bool { return !c.HasStructure })
+	}
 	// The magic wall bits are the native grid's own; a LOAD's planes carry
 	// none, so every restore marks the cells of each standing wall cloud.
 	w.grid = slices.Clone(w.grid)

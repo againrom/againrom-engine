@@ -23,11 +23,18 @@ const cheatChatLimit = 255
 const cheatChatHistoryLimit = 50
 
 const (
-	chatPrompt     = "> "
-	chatRowLimit   = 3
-	chatBreakFrom  = 10
-	chatCaretPhase = 500 * time.Millisecond
+	chatPrompt   = "> "
+	chatRowLimit = 3
 )
+
+// chatCaret is the blink of the chat line's caret.
+var chatCaret = cadence{period: 500 * time.Millisecond}
+
+// chatSeparators end a word of the chat line for Ctrl+Backspace and Tab.
+const chatSeparators = " ,.:;"
+
+// chatInput are the chat line's edit rules (R2-ENGINE-6051).
+var chatInput = TextInputRules{AppendOnly: true, SplitLineBreaks: true, Limit: cheatChatLimit, WordBreaks: chatSeparators}
 
 type cheatInputState struct {
 	chat     func(string)
@@ -157,7 +164,7 @@ func (a *App) stepCheatChat(in appInput, now time.Time) appInput {
 		c.pos, c.draft = len(c.history), ""
 		c.caretOff, c.caretAt = false, now
 	} else if !in.Unfocused {
-		if now.Sub(c.caretAt) > chatCaretPhase {
+		if chatCaret.due(c.caretAt, now) {
 			c.caretOff, c.caretAt = !c.caretOff, now
 		}
 		switch {
@@ -177,26 +184,27 @@ func (a *App) stepCheatChat(in appInput, now time.Time) appInput {
 		default:
 			if !in.Viewer.Alt {
 				keys := textInputKeys(in)
-				rules := TextInputRules{AppendOnly: true, SplitLineBreaks: true, Limit: cheatChatLimit}
-				if keys.Backspace && keys.Ctrl && c.line != "" {
-					c.line, keys.Backspace = dropChatWord(c.line), false
-				}
+				rules := chatInput
 				if keys.Backspace {
-					c.line = trimChatFront(widgetkit.EditText(TextInputState{Text: c.line}, TextInputKeys{Backspace: true}, rules).Text)
-					if n := len(c.history); c.line == "" && n > 0 {
+					word := keys.Ctrl && c.line != ""
+					c.line = widgetkit.EditText(TextInputState{Text: c.line}, TextInputKeys{Backspace: true, Ctrl: word}, rules).Text
+					if !word {
+						c.line = trimChatFront(c.line)
+					}
+					if n := len(c.history); !word && c.line == "" && n > 0 {
 						c.line = trimChatFront(c.history[n-1])
 						c.history = slices.Delete(c.history, n-1, n)
 					}
 					keys.Backspace = false
 				}
 				if keys.Typed != "" {
-					before := utf8.RuneCountInString(c.line)
-					c.line = widgetkit.EditText(TextInputState{Text: c.line}, keys, rules).Text
 					if v.font != nil {
-						_, held := a.chatRows(v)
-						line := []rune(c.line)
-						c.line = string(line[:min(len(line), max(held, before))])
+						rules.Fits = func(line string) bool {
+							_, held := a.chatRows(v, line)
+							return held == utf8.RuneCountInString(line)
+						}
 					}
+					c.line = widgetkit.EditText(TextInputState{Text: c.line}, keys, rules).Text
 				}
 				c.pos = len(c.history)
 			}
@@ -248,7 +256,7 @@ func (a *App) cheatChatPicture() (*image.RGBA, image.Point) {
 		return nil, image.Point{}
 	}
 	width := max(1, v.cam.ViewW-2*messageOriginX)
-	rows, _ := a.chatRows(v)
+	rows, _ := a.chatRows(v, a.cheatInput.line)
 	height := v.font.Height()
 	if height <= 0 {
 		return nil, image.Point{}
@@ -274,16 +282,12 @@ func (a *App) cheatChatPicture() (*image.RGBA, image.Point) {
 	return pic, image.Pt(messageOriginX, max(messageOriginY, v.cam.ViewH-pic.Bounds().Dy()-messageOriginY))
 }
 
-// chatRows breaks the chat line, in the install's bytes, into the rows it
-// shows and counts the characters they hold. A row takes a character while it
-// and the caret stay inside the width; a full one breaks after its last space
-// at chatBreakFrom or later, else where it stands. What follows a full last
-// row is not held (R2-ENGINE-6050).
-func (a *App) chatRows(v *Viewer) (rows []string, held int) {
-	line := []rune(a.cheatInput.line)
-	limit := v.cam.ViewW - 2*messageOriginX - 8 - v.font.Advance(chatPrompt) - v.font.Advance("_")
-	row := ""
-	for i, r := range line {
+// chatRows breaks a chat line, in the install's bytes, into the rows it shows
+// (chatRule) and counts the characters they hold: what follows a full last
+// row is not held.
+func (a *App) chatRows(v *Viewer, line string) (rows []string, held int) {
+	drawn := make([]byte, 0, len(line))
+	for _, r := range line {
 		b, ok := byte(r), r >= 32 && r < 127
 		if a.flow.encodeMenuKey != nil {
 			b, ok = a.flow.encodeMenuKey(r)
@@ -291,31 +295,13 @@ func (a *App) chatRows(v *Viewer) (rows []string, held int) {
 		if !ok {
 			b = '?'
 		}
-		for row != "" && v.font.Advance(row) >= limit {
-			if len(rows) == chatRowLimit-1 {
-				return append(rows, row), i
-			}
-			rest := ""
-			if at := strings.LastIndexByte(row, ' '); at >= chatBreakFrom {
-				row, rest = row[:at], trimChatFront(row[at+1:])
-			}
-			rows, row = append(rows, row), rest
-		}
-		row += string([]byte{b})
+		drawn = append(drawn, b)
 	}
-	return append(rows, row), len(line)
-}
-
-// chatSeparators end a word of the chat line for Ctrl+Backspace and Tab.
-const chatSeparators = " ,.:;"
-
-// dropChatWord is Ctrl+Backspace: a separator at the end goes alone, else the
-// last word goes with the separator before it (R2-ENGINE-6051).
-func dropChatWord(s string) string {
-	if s != "" && strings.ContainsRune(chatSeparators, rune(s[len(s)-1])) {
-		return s[:len(s)-1]
+	width := v.cam.ViewW - 2*messageOriginX - 8 - v.font.Advance(chatPrompt) - v.font.Advance("_")
+	for _, l := range chatRule.lines(lineBox{Measure: v.font.Advance, Width: width, MaxLines: chatRowLimit}, inkRun{Text: string(drawn)}) {
+		rows, held = append(rows, l.Text()), l.To
 	}
-	return s[:max(0, strings.LastIndexAny(s, chatSeparators))]
+	return rows, held
 }
 
 func (a *App) HeadlessChatState() (string, bool) {

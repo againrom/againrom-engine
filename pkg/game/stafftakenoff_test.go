@@ -23,10 +23,7 @@ func TestAStaffTakenOffInTheWindUpLeavesABlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// LOAD makes the session timer and the Player's Diary where the file has none.
-	w.ConstructSessionHead()
-	w.SetDiaryUnits(f.Table.Units.Len(), nil)
-	f.live.world, f.live.mission.state.World = w, w
+	startFixtureWorld(f, w)
 	sim.Step(w, []sim.Command{sim.Equip(1, 0, 1)})
 	sim.Step(w, []sim.Command{sim.Attack(1, 3)})
 	for tick := 0; pendingVictimEntity(t, w, 1).AttackPhase != sim.AttackCasting; tick++ {

@@ -1,6 +1,7 @@
 package widgetkit
 
 import (
+	"strings"
 	"time"
 	"unicode"
 )
@@ -23,7 +24,10 @@ type TextInputRules struct {
 	// PlainBackspace removes one unit before the caret and leaves the
 	// selection as it is.
 	PlainBackspace bool
-	Encode         func(rune) (byte, bool)
+	// WordBreaks end a word for Ctrl+Backspace: a break before the caret goes
+	// alone, else the word goes with the break before it. Empty: no such key.
+	WordBreaks string
+	Encode     func(rune) (byte, bool)
 }
 
 type TextInputKeys struct {
@@ -125,6 +129,8 @@ func (m *TextInputState) edit(k TextInputKeys) {
 	} else if m.SelectedAll {
 		m.Replace("")
 		m.SelectedAll = false
+	} else if k.Backspace && k.Ctrl && m.Rules.WordBreaks != "" && m.Caret > 0 {
+		m.eraseWord()
 	} else if k.Backspace && (m.Caret > 0 || m.Rules.Selection == TextDetachedSelection) {
 		m.Erase(true)
 	} else if k.Delete && !m.Rules.AppendOnly {
@@ -370,6 +376,21 @@ func (m *TextInputState) DeleteWordEdge(back bool) int {
 		}
 	}
 	return at
+}
+
+// eraseWord drops the word or the break before the caret (Rules.WordBreaks).
+func (m *TextInputState) eraseWord() {
+	r, at := m.units(), m.Caret-1
+	ends := func() bool { return strings.ContainsRune(m.Rules.WordBreaks, r[at]) }
+	if !ends() {
+		for at > 0 {
+			if at--; ends() {
+				break
+			}
+		}
+	}
+	m.Anchor = at
+	m.Replace("")
 }
 
 func (m *TextInputState) Erase(back bool) {

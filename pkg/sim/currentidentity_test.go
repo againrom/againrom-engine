@@ -185,7 +185,7 @@ func TestCurrentActorIdentitiesRejectInvalidMapsAtomically(t *testing.T) {
 func TestCurrentActorIdentitiesKeepNextSummonAfterPolicyDecode(t *testing.T) {
 	native := hlGhostWorld(t, 51, []SpellRule{{ID: 25, ManaCost: 2, TargetsUnit: true, MaxRange: 4}},
 		hlGhostTemplate(), effectMage(1, 1, 1, 1<<25), spEnt(2, 2, 1))
-	native.entities[1].HP, native.entities[1].Decay = -10, DecayBones
+	native.entities[1].HP, native.entities[1].Decay, native.entities[1].CorpseDecayed = -10, DecayBones, true
 	native.ReserveEntityIDs([]EntityID{49})
 	raw, err := json.Marshal(native.CurrentPolicy())
 	if err != nil {

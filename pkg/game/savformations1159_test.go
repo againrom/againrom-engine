@@ -15,7 +15,7 @@ import (
 	"againrom/pkg/sim"
 )
 
-func formation1159Front(t *testing.T) *FrontEnd {
+func savedFormationFront(t *testing.T) *FrontEnd {
 	t.Helper()
 	// Literal ALM: instant7(+08 identifier2, raw255), then Group77 Move(30,30).
 	// Command SelfSlot1 instead matches Player+04=1 on the OTHER Player.
@@ -59,7 +59,7 @@ func formation1159Front(t *testing.T) *FrontEnd {
 	return f
 }
 
-func formation1159Literal(t *testing.T, f *FrontEnd) []byte {
+func savedFormationLiteral(t *testing.T, f *FrontEnd) []byte {
 	t.Helper()
 	// Both actors start inside the playable rectangle, beyond its eight-cell border.
 	a := &poolFixtureActor{cell: 0x0c0c, hp: 100, maxHP: 100, name: "Formation A", loadWords: &[4]int16{20, 0, 0, 300}}
@@ -416,8 +416,8 @@ func formation1159SaveCycle(t *testing.T, raw []byte, front func(*testing.T) *Fr
 }
 
 func TestSavedFormation1159AppIdentityAndContinuation(t *testing.T) {
-	f := formation1159Front(t)
-	formation1159SaveCycle(t, formation1159Literal(t, f), formation1159Front, true)
+	f := savedFormationFront(t)
+	formation1159SaveCycle(t, savedFormationLiteral(t, f), savedFormationFront, true)
 }
 
 func TestReleaseSavedFormation1159AppContinuation(t *testing.T) {

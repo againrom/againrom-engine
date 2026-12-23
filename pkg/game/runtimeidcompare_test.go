@@ -124,3 +124,12 @@ func formWithLoadedAllocator(t *testing.T, form, loaded []byte) []byte {
 	}
 	return out
 }
+
+// startFixtureWorld makes w the World of f's open mission, with what a started
+// mission holds and a hand-built World lacks: the session timer and the local
+// Player's Diary. A LOAD makes both where a file has none (SAV-1868, SAV-667).
+func startFixtureWorld(f *FrontEnd, w *sim.World) {
+	w.ConstructSessionHead()
+	w.SetDiaryUnits(f.Table.Units.Len(), nil)
+	f.live.world, f.live.mission.state.World = w, w
+}

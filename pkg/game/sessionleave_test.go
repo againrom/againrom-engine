@@ -318,7 +318,7 @@ func TestTheChurchTakesOnePlayerToTheSessionWindow(t *testing.T) {
 		hero := netPlayHero(t, joined, joined.localSlot).ID
 		joined.pending = append(joined.pending, sim.LeaveSession(joined.localSlot))
 		if at.out > 973 {
-			s.play(t, [2]uint64{980, 980})
+			s.play(t, [2]uint64{981, 981}) // the pass that tears the fallen heroes down
 			if e, ok := joined.world.Entity(hero); !ok || e.Alive() {
 				t.Fatalf("the round left the hero %+v (%v)", e, ok)
 			}

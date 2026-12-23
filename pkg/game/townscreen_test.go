@@ -53,6 +53,7 @@ func nonZeroTownScreen() *townScreen {
 	}
 	ts.speechTableRelease = true
 	ts.refusedDeal, ts.held = true, true
+	ts.packPlaces = map[string]int{"previous hero": 5}
 	ts.worldTask = &image.Point{X: 30, Y: 40}
 	ts.detachedHolder = true
 	ts.hiresPending = true

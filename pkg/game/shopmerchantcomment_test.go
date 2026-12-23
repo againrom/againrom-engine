@@ -26,7 +26,7 @@ func shopCommentFixture(t *testing.T) (*FrontEnd, *ui.App, *townScreen, *tavernI
 	f.speech.player = r
 	f.Shop = NewShop(1000)
 	f.Shop.shelves[ShelfArmour] = []ShopItem{{Code: 0x0102, Count: 3, Price: 100}}
-	f.Carried[0].CarriedItems = []sim.ItemInstance{sim.PlainItem(0x0606), sim.PlainItem(0x0606)}
+	f.Carried[0].CarriedItems = []sim.ItemInstance{{Code: 0x0606, Price: 10}, {Code: 0x0606, Price: 10}}
 	f.Carried[0].Carried = []uint16{0x0606, 0x0606}
 	f.shopArtCache = resolved(shopInteriorTestArt(), nil)
 	now := time.Unix(200, 0)

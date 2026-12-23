@@ -48,9 +48,9 @@ type modMark struct {
 	// Locations are the party members' world-map places, sorted by key;
 	// absent from an older save, whose places are derived from its wins.
 	Locations []modMarkLocation `json:"locations,omitempty"`
-	// Names are the mod items by the codes the save's records hold; absent
+	// Coded are the mod items by the codes the save's records hold; absent
 	// from an older save, which names its item objects and layers alone.
-	Names *[]modMarkName `json:"names,omitempty"`
+	Coded *[]modMarkName `json:"names,omitempty"`
 }
 
 // modMarkLayer is one worn clothing layer: the party member's identity, the
@@ -315,7 +315,7 @@ func markDocumentForMods(doc *sav.DocumentData, set mod.Set, items []mapload.Mod
 	}
 	mark := modMark{Format: modMarkFormat, SetDigest: set.Digest(), SetRecord: set.Record(), Domain: domain, Items: standIns, Layers: layers,
 		Globals: globalKind.mark(globals), Documents: registerKind.mark(documents), Reports: reports.mark(), Dead: slices.Clone(dead), Locations: markLocations(locations),
-		Names: modMarkNames(items)}
+		Coded: modMarkNames(items)}
 	payload, err := json.Marshal(mark)
 	if err != nil {
 		return err

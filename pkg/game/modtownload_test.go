@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/pkg/base"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
@@ -108,7 +109,7 @@ func modTownKeyless(t *testing.T, raw []byte) []byte {
 		t.Fatal(err)
 	}
 	mark := modTownMark(t, raw)
-	mark.Names = nil
+	mark.Coded = nil
 	for i := range mark.Items {
 		mark.Items[i].Mod, mark.Items[i].Key = "", ""
 	}
@@ -521,6 +522,7 @@ func TestATownSaveLoadsUnderAnotherLoadOrder(t *testing.T) {
 	guest := captureCurrentParty(0, mapload.PartyMember{Carried: []uint16{0x0e01}})
 	hero := captureCurrentParty(0, mapload.PartyMember{Worn: [sim.EquipSlots]uint16{0x0e01}})
 	records, err := json.Marshal(currentActionData{Version: 1, Session: &currentSessionData{
+		Game:  base.GameROM2,
 		Guest: &currentGuest{Mod: "skill-cap", Key: "m", Start: &guest},
 		Second: &currentSecondCampaign{Current: currentSecondLocation{1, 10}, Available: []currentSecondLocation{{1, 10}},
 			Party: []currentPartyMember{hero}},

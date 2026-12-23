@@ -246,6 +246,7 @@ var firstGameFiles = gameFiles{
 	boundedSaveView:      true,
 	multiplayerMaps:      MultiplayerMapRule{},
 	netSeats:             [2]uint32{sim.SelfSlot, netSecondSlot},
+	numberedPlayers:      false,
 	characters:           firstCharacterFiles,
 	table:                databin.ROM1Layout,
 	mapFormat:            alm.FirstFormat,

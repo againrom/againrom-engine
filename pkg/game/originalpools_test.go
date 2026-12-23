@@ -400,11 +400,16 @@ func poolFixtureMap(ids ...uint16) []byte {
 	return poolFixtureMapOwned(1, ids...)
 }
 
+// poolFixtureClass is the class of the pool fixture's placements, which the
+// creature rows of actorRegistryTable have: a placement whose keys name no row
+// makes no unit (DIV-7122).
+const poolFixtureClass = 35
+
 // poolFixtureMapOwned is poolFixtureMap with every unit under owner slot owner.
 func poolFixtureMapOwned(owner uint32, ids ...uint16) []byte {
 	units := make([]synth.ALMUnit, len(ids))
 	for i := range units {
-		units[i] = synth.ALMUnit{X: uint32(15+i)<<8 | 128, Y: 16<<8 | 128, Owner: owner}
+		units[i] = synth.ALMUnit{X: uint32(15+i)<<8 | 128, Y: 16<<8 | 128, Owner: owner, ClassID: poolFixtureClass}
 	}
 	b := synth.ALM(synth.ALMOptions{Width: 40, Height: 40, Units: units})
 	for off := 20; off+20 <= len(b); {

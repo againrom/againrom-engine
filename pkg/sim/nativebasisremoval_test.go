@@ -23,12 +23,18 @@ func TestNativeBasisSurvivesActualTerminalCompaction(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !bytes.Equal(form[len(form)-4:], []byte("NAB1")) {
+		// The kept body's section wraps the basis section.
+		body, ok := readWrapper(form, deadBodyFormVersion)
+		if !ok {
+			t.Fatal("actual removal kept no dead body")
+		}
+		base := body.base()
+		if !bytes.Equal(base[len(base)-4:], []byte("NAB1")) {
 			t.Fatal("actual removal lost known native basis bytes and masks")
 		}
-		span := int(binary.LittleEndian.Uint32(form[len(form)-9:]))
-		at := len(form) - 9 - span + 4
-		if binary.LittleEndian.Uint32(form[at:]) != uint32(id) || binary.LittleEndian.Uint32(form[at+5:]) != corpse.NativeBasis.BaseKnown || form[at+31] != 96 || binary.LittleEndian.Uint64(form[at+33:]) != corpse.NativeBasis.ModifierKnown || form[at+81] != 100 {
+		span := int(binary.LittleEndian.Uint32(base[len(base)-9:]))
+		at := len(base) - 9 - span + 4
+		if binary.LittleEndian.Uint32(base[at:]) != uint32(id) || binary.LittleEndian.Uint32(base[at+5:]) != corpse.NativeBasis.BaseKnown || base[at+31] != 96 || binary.LittleEndian.Uint64(base[at+33:]) != corpse.NativeBasis.ModifierKnown || base[at+81] != 100 {
 			t.Fatal("terminal basis identity, current bytes or knowledge changed")
 		}
 		var cold World

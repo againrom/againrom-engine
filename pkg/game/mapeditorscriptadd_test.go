@@ -354,7 +354,7 @@ func TestScriptsVariableLabelsFileBesideTheMap(t *testing.T) {
 			t.Fatal(err)
 		}
 		saved, err := os.ReadFile(target)
-		if err != nil || !bytes.Equal(saved, e.Document().SourceBytes) {
+		if err != nil || !bytes.Equal(saved, savedMap(t, e.Document().SourceBytes)) {
 			t.Fatalf("%s: the labelled save's map bytes differ from the edited map: %v", l.name, err)
 		}
 		labels, err := os.ReadFile(filepath.Join(dir, "labelled.variables"))

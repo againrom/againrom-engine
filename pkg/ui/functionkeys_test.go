@@ -252,9 +252,9 @@ func TestFunctionKeyNavigationOwnsEarlierHeldMouseRelease(t *testing.T) {
 		save             bool
 		x, y             int
 	}{
-		{"map Save", false, false, true, 200, 115},
+		{"map Save", false, false, true, 240, 130},
 		{"map Load", false, false, false, 200, 380},
-		{"town Save", true, false, true, 200, 155},
+		{"town Save", true, false, true, 240, 180},
 		{"town Load", true, false, false, 200, 380},
 		{"standalone Diplomacy", false, true, false, 396, 394},
 	} {

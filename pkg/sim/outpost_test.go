@@ -396,8 +396,8 @@ func TestOutpostRunsItsActionAtBuildAndAfterEachReturn(t *testing.T) {
 	}
 }
 
-// A first-game session Outpost runs the first action naming its Group at the
-// build and at each return, and a mission-failed action ends the mission.
+// A first-game session Outpost runs the first action naming its Group inside
+// the build and at each return, and a mission-failed action ends the mission.
 func TestOutpostRunsFirstActionNamingItsGroupInFirstGame(t *testing.T) {
 	s, err := NewScript(nil, []ScriptInstant{
 		{Op: ScriptInstantLose},
@@ -410,7 +410,6 @@ func TestOutpostRunsFirstActionNamingItsGroupInFirstGame(t *testing.T) {
 	}
 	w := scriptWorld(t, s, []Entity{outpostActor(2, 2, 7, 10, 10), outpostActor(4, 2, 8, 20, 20)})
 	w.DeclareOutposts(OutpostMap{Rule: SessionOutpostRule})
-	w.RunBuiltOutpostActions()
 	if _, lost := w.ScriptCounters(); w.registerAt(5) != 1 || lost != 1 {
 		t.Fatalf("at the build: register %d, lost %d", w.registerAt(5), lost)
 	}

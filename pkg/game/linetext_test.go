@@ -214,10 +214,10 @@ func lineTextRows() []lineTextRow {
 				read := func(p string) ([]byte, error) { reads[p]++; return src.ReadFile(p) }
 				t := worldMapText{title: "Mission 21", brief: "Briefing unavailable"}
 				if raw, err := read(title); err == nil && len(strings.TrimSpace(string(raw))) > 0 {
-					t.title = string(raw)
+					t.title, t.titled = string(raw), true
 				}
 				if raw, err := read(briefMap); err == nil && len(strings.TrimSpace(string(raw))) > 0 {
-					t.brief = string(raw)
+					t.brief, t.briefed = string(raw), true
 				}
 				return []any{t, reads}
 			}},
@@ -229,7 +229,7 @@ func lineTextRows() []lineTextRow {
 			func(src entrySource, _ []byte, _ TextCode) any {
 				t := worldMapText{title: "Mission 21", brief: "Briefing unavailable"}
 				if raw, err := src.ReadFile(briefMap); err == nil && len(strings.TrimSpace(string(raw))) > 0 {
-					t.brief = string(raw)
+					t.brief, t.briefed = string(raw), true
 				}
 				return t
 			}},

@@ -48,7 +48,7 @@ func midStrikeCrossingFront(t *testing.T) *FrontEnd {
 	if !w.ActorMotionActive(1) || len(w.SavedActorMotionIssues()) != 0 || w.ActorOrderProgress(1) != 3 {
 		t.Fatal("fixture crossing was not admitted", w.SavedActorMotionIssues())
 	}
-	f.live.world, f.live.mission.state.World = w, w
+	startFixtureWorld(f, w)
 	manifest := &SnapshotActorManifest{Version: actorManifestVersion}
 	for _, e := range actors {
 		manifest.Actors = append(manifest.Actors, SnapshotActor{ID: e.ID})

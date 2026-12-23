@@ -54,8 +54,12 @@ func netPlayAddress(t *testing.T) string {
 	return l.Addr().String()
 }
 
+// createLive reports a lobby box whose Create takes a press: the host's, once
+// the joined player has the map (R2-ENGINE-5995).
+func createLive(box ui.HeadlessConnection) bool { return len(box.Disabled) > 2 && !box.Disabled[2] }
+
 // netPlayLobby steps both engines until the box of app shows the map and
-// both players.
+// both players and the host can start.
 func netPlayLobby(t *testing.T, app *ui.App, other *ui.App, players []string) ui.HeadlessConnection {
 	t.Helper()
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
@@ -68,7 +72,8 @@ func netPlayLobby(t *testing.T, app *ui.App, other *ui.App, players []string) ui
 		if !open {
 			t.Fatalf("the lobby box closed: %s", app.HeadlessMessage())
 		}
-		if len(box.Rows) == 1 && slices.Equal(box.Players, players) {
+		peer, _ := other.HeadlessConnection()
+		if len(box.Rows) == 1 && slices.Equal(box.Players, players) && (createLive(box) || createLive(peer)) {
 			return box
 		}
 	}

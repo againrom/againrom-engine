@@ -33,7 +33,7 @@ func overloadOrderFront(t *testing.T) *FrontEnd {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.live.world, f.live.mission.state.World = w, w
+	startFixtureWorld(f, w)
 	return f
 }
 

@@ -135,14 +135,24 @@ func shopCellAt(p image.Point) image.Rectangle {
 	return image.Rectangle{Min: p, Max: p.Add(image.Pt(shopCellSize, shopCellSize))}
 }
 
+// strips are the three strips, each named by the kind of its cells.
+func (l *ShopLayout) strips() controlSet[ShopControlKind] {
+	var s controlSet[ShopControlKind]
+	s.add(ShopControlShelfCell, l.Shelf, false)
+	s.add(ShopControlPackCell, l.Pack, false)
+	s.add(ShopControlTableCell, l.Table, false)
+	return s
+}
+
 // WheelAt answers which grid a wheel turn at p scrolls.
 func (l *ShopLayout) WheelAt(p image.Point) ShopWheelRegion {
+	kind, ok := l.strips().hit(p)
 	switch {
-	case p.In(l.Shelf):
+	case ok && kind == ShopControlShelfCell:
 		return ShopWheelShelf
-	case p.In(l.Pack):
+	case ok && kind == ShopControlPackCell:
 		return ShopWheelPack
-	case l.TableScroll && p.In(l.Table):
+	case ok && kind == ShopControlTableCell && l.TableScroll:
 		return ShopWheelTable
 	}
 	return ShopWheelNone

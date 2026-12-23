@@ -24,8 +24,7 @@ unchanged. Nothing on the field looks or plays differently.
 4. When death ends an effect, the first game's body keeps it as ended; the second game's body does not.
 5. SAVE writes the record of a vanished actor from his body and no longer from the map.
 6. LOAD gives the same bodies back, and the next SAVE writes the same records.
-7. The dead of an original save are written back as they were read, with their things and effects, whatever stage
-   the body is in. Only what the decay moves differs: health, stage and, at the end, the key.
+7. The dead of an original save are written back whole, at any stage; only health, stage and key move with the decay.
 8. A save of ours without the body's actor still loads: he is built once from his place on the map or in the party.
 9. A vanished body is not drawn, chosen, struck, robbed or counted.
 
@@ -33,16 +32,13 @@ unchanged. Nothing on the field looks or plays differently.
 
 | kind | its one builder | change |
 |---|---|---|
-| dead actor of the World | `pkg/sim/deadbody.go` keepDeadBody | replaces the part that was kept before |
-| World section of the dead | `pkg/sim/deadbodybinary.go` appendDeadBodies | the same section, whole bodies |
+| dead actor of the World | `pkg/sim/deadbody.go` keepDeadBody | replaces the part that was kept before; `deadbodybinary.go` appendDeadBodies writes whole bodies into the same section |
 | effects at death | `pkg/sim/effect.go` expireBodyAttachments | what the body keeps is data of the game's decay row |
 | dead record reader | `pkg/game/deadbody.go` deadRecordReader | one reader for saves of the original and of ours |
 | loaded dead record | `pkg/game/currentdeadconstruct.go` keepLoadedFields | the whole record, on the field or not; `savform.go` addLoadedDead keeps the second game's words off it |
 | killer of a loaded body | `pkg/sim/originaldead.go` ImportOriginalDeadActors | the record's killer is kept |
-| order of the dead | `pkg/game/savdocument.go` importSavedDeadList | read from a second-game original too |
-| dead record contents | `pkg/game/deadbodyrecord.go` deadBodyWriter | items and effects with their identity |
-| loaded document of the dead | `pkg/game/savdocument.go` bodyRecords | a second-game original's dead are read from it too |
-| actor record | `pkg/game/currentworldbuild.go` writeActor | writes the vanished from the body too |
+| loaded document and order of the dead | `pkg/game/savdocument.go` bodyRecords, importSavedDeadList | read from a second-game original too |
+| record of a vanished actor | `pkg/game/deadbodyrecord.go` deadBodyWriter, `currentworldbuild.go` writeActor | written from the body, items and effects with their identity |
 | Outpost member | `pkg/sim/outpost.go` OutpostMember | its own template, the stored form unchanged |
 
 ## Proof

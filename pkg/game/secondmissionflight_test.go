@@ -116,6 +116,21 @@ func TestSecondMissionFlightSavesAndColdLoads(t *testing.T) {
 	f, dir := secondMissionFlightLoadFile(t, hero)
 	save, _, _ := f.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
 	saved := map[string]bool{}
+	// The fixture file lists no cell. A SAVE lists the hero's, and its LOAD
+	// keeps that cell's baselines (SAV-CELLENTRY-582), so the hashed play
+	// starts from a file that lists it.
+	if _, err := save(true); err != nil {
+		t.Fatal(err)
+	}
+	first, err := secondSaveFiles(dir, "game0001.sav")
+	if err != nil || len(first) != 1 {
+		t.Fatalf("the first SAVE wrote %d files: %v", len(first), err)
+	}
+	f = secondMissionFlightLoad(t, dir, first[0].Name)
+	if err := os.Remove(filepath.Join(dir, first[0].Name)); err != nil {
+		t.Fatal(err)
+	}
+	save, _, _ = f.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
 	for step := range 3 {
 		w := f.live.world
 		want := secondFlightOf(t, w)

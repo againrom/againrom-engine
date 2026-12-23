@@ -62,6 +62,7 @@ var worldCarrierOwners = map[string][]string{
 	"againrom/pkg/game.seatLoadedDocument":                              {worldCarrierSet},
 	"againrom/pkg/game.joinLoadedActors":                                {worldCarrierSet},
 	"againrom/pkg/game.retainLoadedDead":                                {worldCarrierSet},
+	"againrom/pkg/game.keepLoadedDeadRecords":                           {worldCarrierSet, "againrom/pkg/game.snapshotSavedDocument"},
 	"againrom/pkg/game.restoreCurrentActorIdentities":                   {worldCarrierSet},
 	"againrom/pkg/game.importCurrentTerminalActors":                     {worldCarrierSet},
 	"againrom/pkg/game.restoreCurrentPlaneResidue":                      {worldCarrierSet},
@@ -164,10 +165,11 @@ var worldCarrierDocumentNames = []string{"savedDocument", "SavedDocument", "Docu
 // file, neither the capture chain nor a LOAD validator, that may test the
 // loaded record against nil, each with why it is no carrier step.
 var worldCarrierNilDocumentReaders = map[string]string{
-	"againrom/pkg/game.mapWorld.virtualDeadDraws": "a draw that reads the loaded Player records and writes no carrier",
-	"againrom/pkg/game.loadedTavernStockIDs":      "tests the city file's own decoded document for the tavern stock, not the mission's loaded record",
-	"againrom/pkg/game.newMissionLeavings":        "reads the ended mission's own records for the town's members and writes no carrier",
-	"againrom/pkg/game.assertHeadlessState":       "its Document is a headless assertion field that shares the name",
+	"againrom/pkg/game.mapWorld.virtualDeadDraws":       "a draw that reads the loaded Player records and writes no carrier",
+	"againrom/pkg/game.loadedTavernStockIDs":            "tests the city file's own decoded document for the tavern stock, not the mission's loaded record",
+	"againrom/pkg/game.newMissionLeavings":              "reads the ended mission's own records for the town's members and writes no carrier",
+	"againrom/pkg/game.SnapshotSAVDocument.bodyRecords": "names the document the dead bodies' steps read, a partial state's held one, and writes no carrier",
+	"againrom/pkg/game.assertHeadlessState":             "its Document is a headless assertion field that shares the name",
 }
 
 // worldCarrierNilDocumentOwners are the production functions outside the set

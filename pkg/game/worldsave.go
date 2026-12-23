@@ -148,7 +148,7 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 	if err := projectCurrentCastWire(state, &world); err != nil {
 		return sav.DocumentData{}, err
 	}
-	if err := keepLoadedDeadRecords(state, &world, s.loadedDocument); err != nil {
+	if err := writeWorldCarriers(carrierSave{s: &s, state: state, world: &world}, recordStage); err != nil {
 		return sav.DocumentData{}, err
 	}
 	state.Document.World.Session.Results = world.ScriptRegisters()

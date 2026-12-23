@@ -37,9 +37,10 @@ func pointerSaveFile() []byte {
 	return pointerSaveFileOf(pointerSaveRecord())
 }
 
-// pointerSaveRecord is the fixture's Pointer, whose +0x6c word is 1.
+// pointerSaveRecord is the fixture's Pointer, whose +0x6c word is 1 and whose
+// runtime id is 0x6000 plus its map id (R2-ENGINE-857).
 func pointerSaveRecord() secondSavedPointer {
-	return secondSavedPointer{col: 16, row: 21, kind: 0x4a, id: 42, key: 0x0b000001, word: 1}
+	return secondSavedPointer{col: 16, row: 21, kind: 0x4a, id: 42, key: 0x0b000001, word: 1, runtime: 0x6000 + 42}
 }
 
 // pointerSaveFileOf is pointerSaveFile with p in the place of the Pointer.

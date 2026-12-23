@@ -115,6 +115,7 @@ func TestMapDescriptionsNameSoundsAndCycles(t *testing.T) {
 func TestFirstMapCardsSoundOpeningAndClosing(t *testing.T) {
 	s := secondMapState(t, secondMapSelect, image.Pt(200, 300), secondRecord(1, 21, image.Pt(100, 200)))
 	s.assets.desc = worldMapDescriptions["rom1"]
+	s.current = s.home() // the cards show only while the party stands in its town
 	var keys []string
 	var voices []*routeVoice
 	s.play = func(key string) town.Voice {

@@ -174,7 +174,7 @@ func TestMapEditor1118LosslessMoveUndoSaveAsFreshOpen(t *testing.T) {
 	if !e.Document().Edits.CanUndo() {
 		t.Fatal("Save As over the map's own file discarded history")
 	}
-	if got, err := os.ReadFile(source); err != nil || !bytes.Equal(got, changed) {
+	if got, err := os.ReadFile(source); err != nil || !bytes.Equal(got, savedMap(t, changed)) {
 		t.Fatalf("Save As over the map's own file wrote wrong bytes: %v", err)
 	}
 	// Save writes the map's own file in place.

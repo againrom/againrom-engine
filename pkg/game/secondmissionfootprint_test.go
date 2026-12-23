@@ -117,12 +117,14 @@ func TestSecondMissionSaveMidStepRecordsClearTheAbandonedCell(t *testing.T) {
 	if err := w.HeadlessPlace(hero, 30, 34); err != nil {
 		t.Fatal(err)
 	}
+	// The loaded hero finishes the step his records hold, so its other cell is
+	// his until then (R2-ENGINE-3080).
 	held := 0
 	for _, ticks := range []int{3, 8, 14, 20} {
 		stepSecond(w, ticks, sim.MoveTo(hero, sim.CellPoint{X: 36, Y: 34}))
 		loaded, _ := loadSecondMissionFixture(t, content, withoutEngineDocument(t, save()))
 		lw := loaded.live.world
-		if len(strayFootprintCells(lw)) > 0 {
+		if _, stepping := lw.EntityFootprintTarget(secondHeroes(t, lw)[0]); stepping || len(strayFootprintCells(lw)) > 0 {
 			held++
 		}
 		sim.Step(lw, nil)

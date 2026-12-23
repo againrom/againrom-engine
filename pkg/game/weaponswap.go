@@ -441,6 +441,36 @@ func (mw *mapWorld) queuedEquipActors() []wornBefore {
 	return out
 }
 
+// sessionWorn records, before the step, the worn items of every player's hero
+// on a session map: a fall takes them off with no order, and each machine must
+// derive the same numbers from that.
+func (mw *mapWorld) sessionWorn() []wornBefore {
+	if !mw.mission.session() {
+		return nil
+	}
+	var out []wornBefore
+	for _, id := range mw.mission.ids {
+		if mw.equippedMember(id) == nil {
+			continue
+		}
+		if worn, ok := mw.world.EquippedItems(id); ok {
+			out = append(out, wornBefore{id: id, worn: worn})
+		}
+	}
+	return out
+}
+
+// joinWorn is equipped with the units of more it does not name yet.
+func joinWorn(equipped, more []wornBefore) []wornBefore {
+	out := slices.Clone(equipped)
+	for _, m := range more {
+		if !slices.ContainsFunc(equipped, func(b wornBefore) bool { return b.id == m.id }) {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
 // settleWorn gives, after the step, each recorded unit whose worn things
 // changed the numbers and the figure of what it wears now, and returns the
 // units it derived. It reads the World and the unit's own record and never who

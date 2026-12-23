@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/pathdialog"
 	"againrom/pkg/ui"
 )
@@ -48,6 +49,21 @@ func finishInspectionDialog(t *testing.T, e *ui.MapEditor, called <-chan pathdia
 		t.Fatal("editor did not ask the path dialog")
 		return pathdialog.Request{}
 	}
+}
+
+// savedScriptCount is map b as a save writes it: the word at +0x28 of its first
+// record holds the number of the script's nodes (ALM-TRIGMETA-166).
+func savedScriptCount(b []byte, nodes uint32) []byte {
+	out := bytes.Clone(b)
+	binary.LittleEndian.PutUint32(out[alm.FileHeaderSize+alm.RecordHeaderSize+alm.MetaWord28:], nodes)
+	return out
+}
+
+// savedMap is map b as a save writes it, its nodes counted in its own script.
+func savedMap(t *testing.T, b []byte) []byte {
+	t.Helper()
+	sc := wizScript(t, b)
+	return savedScriptCount(b, uint32(len(sc.Conditions)+len(sc.Actions)+len(sc.Triggers)))
 }
 
 func TestMapEditorDialogSaveMatchesTextPathBytes(t *testing.T) {
@@ -90,7 +106,7 @@ func TestMapEditorDialogSaveMatchesTextPathBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(chosen, typed) || !bytes.Equal(chosen, before.SourceBytes) {
+	if !bytes.Equal(chosen, typed) || !bytes.Equal(chosen, savedScriptCount(before.SourceBytes, 9)) {
 		t.Fatal("dialog save differs from the text-path write or authored bytes")
 	}
 	if dialogEditor.Document() != before || dialogEditor.Document().Source != dialogPath || dialogEditor.Dirty() || !before.Edits.CanUndo() {

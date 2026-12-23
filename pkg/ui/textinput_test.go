@@ -83,12 +83,12 @@ func TestGameFieldsUseSharedTextModel(t *testing.T) {
 		a, _ := mkOnMap(t)
 		a.SetCheatCommands(func(string) {}, nil)
 		_ = a.HeadlessKey("enter")
-		_ = a.HeadlessType(strings.Repeat("я", 127)+"Q🙂", false)
-		if line, _ := a.HeadlessChatState(); len(line) != 255 || !strings.HasSuffix(line, "Q") {
-			t.Fatal("chat limit", len(line))
+		_ = a.HeadlessType(strings.Repeat("я", 254)+"Q🙂", false)
+		if line, _ := a.HeadlessChatState(); len([]rune(line)) != 255 || !strings.HasSuffix(line, "Q") {
+			t.Fatal("chat limit", len([]rune(line)))
 		}
 		_ = a.HeadlessType("", true)
-		if line, _ := a.HeadlessChatState(); line != strings.Repeat("я", 127) {
+		if line, _ := a.HeadlessChatState(); line != strings.Repeat("я", 254) {
 			t.Fatal("chat backspace", line)
 		}
 	})

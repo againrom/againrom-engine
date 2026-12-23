@@ -610,6 +610,8 @@ func (s *mapSession) awarded(mw *mapWorld) { s.autosave(mw) }
 // his book, the permanent gains of his four statistics and, for a file that
 // holds them, his kill grades.
 type writeMark struct {
+	// taken tells a mark from none: a hero's id may be 0.
+	taken  bool
 	hero   sim.EntityID
 	spells uint32
 	stats  [4]int32
@@ -628,11 +630,11 @@ func (s *mapSession) stepped(mw *mapWorld) {
 	}
 	_, ids := partyOf(ms, slot)
 	hero, _ := ms.World.Entity(ids[0])
-	mark, was := writeMark{hero: hero.ID, spells: hero.KnownSpells, stats: hero.PotionStats}, s.mark
+	mark, was := writeMark{taken: true, hero: hero.ID, spells: hero.KnownSpells, stats: hero.PotionStats}, s.mark
 	if s.file.row.grades {
 		mark.grades = killGradeSum(ms.World.DiaryOver(s.character.grades, slot))
 	}
-	if s.mark = mark; was.hero == mark.hero && was != mark {
+	if s.mark = mark; was.taken && was.hero == mark.hero && was != mark {
 		s.writeOnMap(mw)
 	}
 }

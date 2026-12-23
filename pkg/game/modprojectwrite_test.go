@@ -273,7 +273,7 @@ func TestProjectSavePreservesOtherHandwrittenAndOwnedFiles(t *testing.T) {
 					t.Errorf("unexpected new file %s", name)
 				}
 			}
-			if after[entry.Map] == before[entry.Map] || after[entry.Map] != string(s.model.Bytes()) {
+			if after[entry.Map] == before[entry.Map] || after[entry.Map] != string(savedMap(t, s.model.Bytes())) {
 				t.Fatal("map change not written")
 			}
 			if _, ok := after[editorPackageRecord]; !ok || !s.inspector.mod.owned {

@@ -139,7 +139,7 @@ func TestSpeakerFacesNonHumanPortrait(t *testing.T) {
 			t.Errorf("existing speaker %d changed its record", key)
 		}
 	}
-	want := data.NPCFace{Kind: data.NPCPortrait, Class: 70, HasClass: true, Face: 3,
+	want := data.NPCFace{Kind: data.NPCPortrait, Class: 70, HasClass: true, Face: 3, ByNumber: true,
 		Tokens: data.NPCTokens(data.NPCTokenNotHuman) | data.NPCTokens(data.NPCTokenPicture) | data.NPCTokens(data.NPCTokenFace)}
 	if got := faces[623]; got != want {
 		t.Errorf("creature speaker = %+v, want %+v", got, want)

@@ -30,7 +30,7 @@ func currentProfileFront(t *testing.T, basis sim.CurrentProfileBasis) *FrontEnd 
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.live.world, f.live.mission.state.World = w, w
+	startFixtureWorld(f, w)
 	return f
 }
 

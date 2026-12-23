@@ -40,7 +40,7 @@ func TestHeadlessGroundPointUsesAnUnoccupiedPartOfTheCell(t *testing.T) {
 
 func TestHeadlessOutcomeControlUsesRepresentablePixel(t *testing.T) {
 	a, seam := failureOutcomeApp(t, nil, nil)
-	a.Layout(800, 480)
+	a.Layout(854, 480)
 	v := seam.v
 	pic, at, scale, visible := v.noticePresent()
 	if !visible || scale != 1 || !pic.Bounds().Add(at).In(image.Rectangle{Max: v.FrameSize()}) {

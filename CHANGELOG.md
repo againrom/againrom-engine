@@ -254,6 +254,7 @@ modder or developer can notice gets no entry.
 - [ROM1] On a network map, killing or striking units of a side that is friendly to the players' side no longer gives experience, as in the original.
 - [BASE] In a game loaded in a town, each worn thing now stays in the place the save has it in, also a thing made for another place. Before, such a thing moved to its own place or into the pack.
 - [BASE] The formation chosen with the key, or brought by a loaded game, now stays for the next mission. Before, each new mission went back to the one confirmed in Game Options.
+- [ROM2] A creature that carries no bag finishes its death, so a mission that waits for the fall of its side ends.
 
 ### For map makers and modders
 

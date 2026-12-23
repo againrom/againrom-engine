@@ -45,7 +45,8 @@ func (a *App) headlessIdleInput() appInput {
 	} else if v := a.flow.viewer; v != nil && v.hasWinCursor {
 		x, y = v.winCursorX, v.winCursorY
 	}
-	return appInput{CursorX: x, CursorY: y, Viewer: Input{CursorX: x, CursorY: y}, Unfocused: a.headlessUnfocused}
+	return appInput{CursorX: x, CursorY: y, Viewer: Input{CursorX: x, CursorY: y}, Unfocused: a.headlessUnfocused,
+		questCard: a.activeQuestCard()}
 }
 
 // HeadlessFocus drives Update's focus gate without moving the pointer.

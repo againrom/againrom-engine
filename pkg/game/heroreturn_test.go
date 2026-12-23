@@ -304,7 +304,7 @@ func TestSessionMapOffersNoSaveOrLoad(t *testing.T) {
 			if got := view.MessageLines(); len(got) != 0 {
 				t.Fatalf("the message list holds %+v, want none", got)
 			}
-			half := strings.Repeat("a", 400)
+			half := strings.Repeat("a", 500)
 			view.PostMessage(half+" "+half, ui.MessageWhite, time.Second)
 			posted := len(view.MessageLines())
 			steps(1)

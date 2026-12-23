@@ -64,7 +64,7 @@ func TestUnitChangesItsCellEditorRoundTrip(t *testing.T) {
 			if lines := trigLines(reopened); !strings.Contains(lines, leftCellWord(lang)) || !strings.Contains(lines, "12,14") {
 				t.Fatal("reopened row", lines)
 			}
-			if _, err := host.FoldScript(); err == nil || !bytes.Equal(b, host.model.Bytes()) {
+			if _, err := host.FoldScript(); err == nil || !bytes.Equal(b, savedMap(t, host.model.Bytes())) {
 				t.Fatal("fold did not preserve the extended map", err)
 			}
 			moved, err := host.Move(ui.KindUnit, 0, image.Pt(13, 14))

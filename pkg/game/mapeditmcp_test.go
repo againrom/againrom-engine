@@ -142,7 +142,7 @@ func TestMapEditorMCPKeepsRealModelHistoryAndSavedBytes(t *testing.T) {
 	if result := tool("save_as", map[string]string{"path": source}); result.IsError {
 		t.Fatalf("Save As over the map's own file: %+v", result)
 	}
-	if got, err := os.ReadFile(source); err != nil || !bytes.Equal(got, changed) {
+	if got, err := os.ReadFile(source); err != nil || !bytes.Equal(got, savedMap(t, changed)) {
 		t.Fatal("Save As over the map's own file did not write it", err)
 	}
 	if e.Dirty() {

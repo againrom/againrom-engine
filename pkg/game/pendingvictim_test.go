@@ -356,7 +356,7 @@ func unitQueuedBehindAStrikeAtABuildingSaves(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		f.live.world, f.live.mission.state.World = w, w
+		startFixtureWorld(f, w)
 		sim.Step(w, []sim.Command{sim.AttackStructure(1, id)})
 		for n := 0; n < 30 && !pendingVictimEntity(t, w, 1).HasPendingAttackTarget; n++ {
 			var c []sim.Command

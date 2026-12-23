@@ -117,6 +117,7 @@ func observeWriterSources(f *FrontEnd, captured Snapshot, route string) map[stri
 
 func TestWriterSourceObservationKeepsZeroHeadAndSeparateCurrentCarriers(t *testing.T) {
 	f := castOrderFront(t)
+	f.live.world.SetRawSessionHead([48]byte{})
 	captured, _, err := f.Snapshot(true)
 	if err != nil {
 		t.Fatal(err)

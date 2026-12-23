@@ -150,7 +150,7 @@ func TestScriptWindowAuthorsACompoundMissionWithOrderedActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved, err := os.ReadFile(path + ".saved.alm")
-	if err != nil || !bytes.Equal(saved, authored) {
+	if err != nil || !bytes.Equal(saved, savedMap(t, authored)) {
 		t.Fatalf("save %v", err)
 	}
 	reopened, _ := openGoalMap(t, saved)

@@ -11,8 +11,8 @@ import (
 
 func formation1159Snapshot(t *testing.T) (*FrontEnd, Snapshot) {
 	t.Helper()
-	f := formation1159Front(t)
-	open, town, err := f.RestoreOriginal(formation1159Literal(t, f))
+	f := savedFormationFront(t)
+	open, town, err := f.RestoreOriginal(savedFormationLiteral(t, f))
 	if err != nil || town {
 		t.Fatal("original fixture", err)
 	}
@@ -207,7 +207,7 @@ func TestSavedFormation1159ValidOwnerCoverageGaps(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				fresh = formation1159Front(t)
+				fresh = savedFormationFront(t)
 				if _, err = fresh.LoadObservedSAV(native); err != nil || fresh.live.world.Hash() != world.Hash() {
 					t.Fatal("resolved owner SAV state changed", err)
 				}

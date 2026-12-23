@@ -97,6 +97,12 @@ type lineRule struct {
 
 	// Strict asks a line to measure under the width, not up to it.
 	Strict bool
+	// Late asks it of the line before the last unit: a line takes one unit more.
+	Late bool
+	// BreakFrom is the first unit of a line a break byte ends it at.
+	BreakFrom int
+	// FullLast ends the last line of the cap where it is full, not at a break.
+	FullLast bool
 	// Edge ends a line at a break byte that is the first unit not to fit.
 	Edge bool
 	// Lossless keeps the break byte at the end of the line it ends.
@@ -221,6 +227,9 @@ var (
 		SkipLead: true, EmptyLine: true}
 	// textSpanRule: the editor's text input, as spans of the text.
 	textSpanRule = lineRule{Unit: unitRune, Scrub: true, Breaks: " ", Paras: parasLF, TrimCR: true, Lossless: true}
+	// chatRule: the chat line being typed. A full row ends at its last space at
+	// place 10 or later, else where it stands (R2-ENGINE-6050).
+	chatRule = lineRule{Breaks: " ", Strict: true, Late: true, BreakFrom: 10, FullLast: true, EmptyLine: true}
 	// cardNameRule: a character card's name in two rows.
 	cardNameRule = lineRule{Rule: breakBalanced, Breaks: " "}
 )
@@ -580,7 +589,11 @@ func (s *scan) run() []span {
 		forced := r.Rule == breakChar || r.Overflow == overflowCut
 		f := i
 		for j := s.step(i); ; j = s.step(j) {
-			if (f > i || !forced) && r.over(s.box.Measure(t[i:j]), limit) {
+			to := j
+			if r.Late {
+				to = f
+			}
+			if (f > i || !forced) && r.over(s.box.Measure(t[i:to]), limit) {
 				break
 			}
 			f = j
@@ -602,10 +615,14 @@ func (s *scan) run() []span {
 			out = append(out, span{a: i, b: end, indent: indent, first: first, closed: true})
 			break
 		}
+		if r.FullLast && len(out) == s.box.MaxLines-1 {
+			out = append(out, span{a: i, b: f, indent: indent, first: first})
+			break
+		}
 		// The last place a line may end inside what fits.
 		k, b := -1, -1
 		if r.Rule == breakWord {
-			for j := f - 1; j >= i; j-- {
+			for j := f - 1; j >= i+r.BreakFrom; j-- {
 				if r.isBreak(t[j]) {
 					k = j
 					break

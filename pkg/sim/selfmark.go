@@ -3,6 +3,7 @@ package sim
 import (
 	"encoding/binary"
 	"fmt"
+	"slices"
 
 	"againrom/pkg/scriptprofile"
 )
@@ -43,8 +44,14 @@ var selfMarks = [...]func(w *World, self uint32){
 	selfMarkComputerUnits: (*World).markComputerSelf,
 }
 
+// markSelfPlayers marks only a player the World holds: a slot nobody holds has
+// no relation to read.
 func (w *World) markSelfPlayers(self uint32) {
+	players, known := w.CurrentPlayers()
 	for slot := uint32(1); slot < w.players(); slot++ {
+		if known && !slices.ContainsFunc(players, func(p SavedGroupPlayer) bool { return p.Slot == slot }) {
+			continue
+		}
 		if owned, human := w.slotControl(slot); owned && !human && w.relations.Byte(slot, self)&selfMarkClear == 0 {
 			w.unpaidOwners[slot] = true
 		}

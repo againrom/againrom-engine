@@ -5,7 +5,7 @@ import "testing"
 func TestCurrentGhostPolicyKeepsNextControlSpirit(t *testing.T) {
 	source := hlGhostWorld(t, 51, []SpellRule{{ID: 25, ManaCost: 2, TargetsUnit: true, MaxRange: 4}},
 		hlGhostTemplate(), effectMage(1, 1, 1, 1<<25), spEnt(2, 2, 1))
-	source.entities[1].HP, source.entities[1].Decay = -10, DecayBones
+	source.entities[1].HP, source.entities[1].Decay, source.entities[1].CorpseDecayed = -10, DecayBones, true
 	policy := source.CurrentPolicy()
 	var cold World
 	if err := cold.UnmarshalBinary(mustMarshal(t, source)); err != nil {

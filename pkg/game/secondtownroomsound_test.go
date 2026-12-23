@@ -108,16 +108,19 @@ func actorSoundSlots(t *testing.T, actors []town.ActorSpec) []string {
 
 // secondRoomSoundExceptions are the first game's room requests a second-game
 // room makes no request for, the claims naming its own (DIV-4372,
-// R2-ENGINE-687, R2-ENGINE-5194).
+// R2-ENGINE-687, R2-ENGINE-5194). The shelf cues of towns 2 and 3 are Kotdel
+// and Dotdel (R2-ENGINE-6090).
 var secondRoomSoundExceptions = map[string][]roomSoundRequest{
 	"rom2-town1/shop": {{"enter", "town/shop/start.wav"}, {"actor", "town/shop/start.wav"}},
 	"rom2-town2/shop": append([]roomSoundRequest{
 		{"enter", "town/shop/enter.wav"}, {"enter", "town/shop/inshop.wav"}, {"step", "town/shop/inshop.wav"},
 		{"enter", "town/shop/start.wav"},
+		{"enter", "town/shop/depart.wav"}, {"on rack-changed", "town/shop/depart.wav"},
 	}, firstMerchantSounds...),
 	"rom2-town3/shop": append([]roomSoundRequest{
 		{"enter", "town/shop/enter.wav"}, {"enter", "town/shop/inshop.wav"}, {"step", "town/shop/inshop.wav"},
 		{"enter", "town/shop/start.wav"},
+		{"enter", "town/shop/depart.wav"}, {"on rack-changed", "town/shop/depart.wav"},
 	}, firstMerchantSounds...),
 	"rom2-town2/inn": {
 		{"enter", "town/inn/enter.wav"}, {"step", "town/inn/water.wav"}, {"step", "town/inn/steam.wav"},

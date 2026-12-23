@@ -172,7 +172,11 @@ func TestTriggerWizardNewMessageUsesFourClicksAndOneUndo(t *testing.T) {
 				t.Fatal(err)
 			}
 			s = e.Document().Edits.(*mapInspectionEdits)
-			if !bytes.Equal(changed, s.model.Bytes()) || string(s.workspace.Pages["event01.txt"]) != "<part=1,npc=21>\nNew dialogue" {
+			nodes := uint32(5)
+			if route.shared {
+				nodes++ // the trigger took an action of its own
+			}
+			if !bytes.Equal(savedScriptCount(changed, nodes), s.model.Bytes()) || string(s.workspace.Pages["event01.txt"]) != "<part=1,npc=21>\nNew dialogue" {
 				t.Fatal("cold Open lost page, speaker or attachment")
 			}
 			t.Logf("%s: %d pointer clicks, one body input, one Undo", route.name, clicks)

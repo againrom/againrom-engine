@@ -91,7 +91,7 @@ func TestProjectSaveTouchesOnlyItsChangedFiles(t *testing.T) {
 					t.Fatal("first save wrote no ownership record")
 				}
 			}
-			if len(after) != wantFiles || after[entry.Map] != string(s.model.Bytes()) || !s.inspector.mod.owned {
+			if len(after) != wantFiles || after[entry.Map] != string(savedMap(t, s.model.Bytes())) || !s.inspector.mod.owned {
 				t.Fatal("save changed the file list, map or ownership")
 			}
 			got, err := os.Stat(readOnly)

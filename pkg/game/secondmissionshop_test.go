@@ -7,6 +7,7 @@ import (
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/sim"
 )
 
 // secondStructureRow is a structure record's class and its own word, 0 where
@@ -121,6 +122,9 @@ func TestSecondMissionRecordsKeepEverySavedRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	preference := slices.Clone(player.Raw[sav.PlayerPreferenceName])
+	// A LOAD gives the local Player the program's two (R2-ENGINE-613,
+	// R2-ENGINE-614).
+	preference[sav.PlayerTailFormationByte], preference[sav.PlayerAutoCastByte] = newPlayerFormation, byte(sim.DefaultAutoCast)
 	c := pointerSaveMission()
 	for _, name := range []string{"the file", "the SAVE", "the SAVE's records", "their resave"} {
 		if name == "the SAVE's records" {

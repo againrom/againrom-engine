@@ -180,8 +180,8 @@ func townFileCarriesTheProgramsOptions(t *testing.T) {
 // A first-game LOAD gives the World and the program the file's settings,
 // whatever the program held (DIV-1290), and its towns take no mission Groups.
 func firstGameLoadTakesTheFilesOptions(t *testing.T) {
-	f := formation1159Front(t)
-	raw := formation1159Literal(t, f)
+	f := savedFormationFront(t)
+	raw := savedFormationLiteral(t, f)
 	app := f.App("first-game options")
 	load := func() (uint64, int) {
 		t.Helper()

@@ -367,7 +367,7 @@ func TestPendingCommandsPotionSlotOrderAndSingleDebit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.live.world, f.live.mission.state.World = w, w
+	startFixtureWorld(f, w)
 	f.live.pending = []sim.Command{sim.UsePotion(1, 0), sim.UsePotion(1, 1)}
 	before := marshalWorld(t, w)
 	raw, doc, _ := saveWithQueue(t, f)

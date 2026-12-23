@@ -99,7 +99,7 @@ func TestSpellColumnDamageLeavesTheIntegerFormula(t *testing.T) {
 func TestPoisonMagnitudeEqualsBinary64(t *testing.T) {
 	want := func(m, power int32) int32 {
 		f := float64(float64(power)/30.0) + 1.0
-		return int32(int16(int64(float64(float64(m) * f))))
+		return int32(int64(float64(float64(m) * f)))
 	}
 	failures := 0
 	check := func(m, power int32) {

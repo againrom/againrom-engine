@@ -40,7 +40,7 @@ func savedSpellSlot(doc *sav.DocumentData, actor *sav.DocumentRecordData, key ui
 
 // importHeldSpells reads the book Spell each saved actor holds in U64.
 func importHeldSpells(w *sim.World, state *SnapshotSAVDocument) {
-	held := map[sim.EntityID]uint16{}
+	var held map[sim.EntityID]uint16
 	for _, b := range state.Actors {
 		if b.Retired || b.ObjectIndex == 0 || int(b.ObjectIndex) > len(state.Document.Objects) {
 			continue
@@ -48,6 +48,9 @@ func importHeldSpells(w *sim.World, state *SnapshotSAVDocument) {
 		r := &state.Document.Objects[b.ObjectIndex-1]
 		key, _ := savedStructureValue(r, "U64")
 		if slot := savedSpellSlot(state.Document, r, key); slot != 0 {
+			if held == nil {
+				held = map[sim.EntityID]uint16{}
+			}
 			held[b.EntityID] = slot
 		}
 	}

@@ -39,7 +39,7 @@ type recordCodes struct {
 }
 
 // movedCodes is the renaming mark asks under items; nil where every code it
-// names is still its item's. A save older than mark.Names names the codes of
+// names is still its item's. A save older than mark.Coded names the codes of
 // its item objects and layers alone.
 func movedCodes(mark modMark, items []mapload.ModItem) *recordCodes {
 	r := &recordCodes{names: map[uint16]modMarkName{}, items: items}
@@ -53,8 +53,8 @@ func movedCodes(mark modMark, items []mapload.ModItem) *recordCodes {
 			moved = true
 		}
 	}
-	if mark.Names != nil {
-		for _, n := range *mark.Names {
+	if mark.Coded != nil {
+		for _, n := range *mark.Coded {
 			add(n.Code, n.Mod, n.Key)
 		}
 	}
@@ -219,7 +219,7 @@ func (r *recordCodes) rename(doc *sav.DocumentData) error {
 				r.member(&g.Party[i])
 			}
 		}
-		if s.Second != nil {
+		if sessionCampaign(s).statesCampaign(s) {
 			for i := range s.Second.Party {
 				r.member(&s.Second.Party[i])
 			}
@@ -243,9 +243,9 @@ func recordsNamed(saved []byte) bool {
 	if err != nil {
 		return false
 	}
-	if mark, _, err := readModMark(doc); err == nil && mark.Names != nil {
+	if mark, _, err := readModMark(doc); err == nil && mark.Coded != nil {
 		return true
 	}
 	a, err := readCurrentActions(&doc)
-	return err == nil && (a == nil || a.Session == nil || a.Session.Guest == nil && a.Session.Second == nil)
+	return err == nil && (a == nil || a.Session == nil || a.Session.Guest == nil && !sessionCampaign(a.Session).statesCampaign(a.Session))
 }

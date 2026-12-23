@@ -26,7 +26,7 @@ func midStrikeCastFront(t *testing.T) *FrontEnd {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.live.world, f.live.mission.state.World = w, w
+	startFixtureWorld(f, w)
 	sim.Step(w, []sim.Command{sim.Attack(1, 3)})
 	return f
 }
@@ -85,7 +85,7 @@ func midStrikeScrollFront(t *testing.T) *FrontEnd {
 	if err := w.RestoreActions(actions, nil); err != nil {
 		t.Fatal(err)
 	}
-	f.live.world, f.live.mission.state.World = w, w
+	startFixtureWorld(f, w)
 	return f
 }
 

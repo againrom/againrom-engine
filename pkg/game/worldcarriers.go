@@ -119,6 +119,9 @@ const (
 	// graphStage runs on the mission document's graph, after the actor
 	// motion and before the removed native bases are projected.
 	graphStage
+	// recordStage runs on the mission document's graph once every projection
+	// that writes an actor's fields has run.
+	recordStage
 	// graftStage runs on the mission document once the World effect order
 	// is written, before the terrain.
 	graftStage
@@ -247,7 +250,7 @@ type carrierSeat struct {
 
 // carrierSave is one SAVE's document under construction and its snapshot.
 // doc is the finished document of the keys and late stages; state and world
-// are the mission graph and the World copy of the graph stage. The graft
+// are the mission graph and the World copy of the graph and record stages. The graft
 // stage reads all three: doc is the mission document there.
 type carrierSave struct {
 	f     *FrontEnd
@@ -405,6 +408,8 @@ func worldCarrierSet() []worldCarrier {
 				keysBuild:       func(c carrierBuild) error { return c.b.reserveDeadRecordKeys(c.w) },
 				deadRecordBuild: retainLoadedDead,
 				absentDeadBuild: writeDeadArt}},
+		{home: "the loaded record of a dead actor an original's file gave, over the World's values",
+			writer: func(c carrierSave) error { return keepLoadedDeadRecords(c.state, c.world, c.s.loadedDocument) }, stage: recordStage},
 		{home: "World dead list order, read from the dead-actor roots rootDeadActors writes",
 			decode: map[carrierRecord]func(carrierDecode) error{
 				entryRecord: func(c carrierDecode) error { importSavedDeadList(c.w, c.ms.savedDocument); return nil }}},

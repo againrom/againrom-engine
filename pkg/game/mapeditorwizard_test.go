@@ -193,7 +193,7 @@ func TestTriggerWizardBuildsTheHeroAreaExample(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved, err := os.ReadFile(path + ".out.alm")
-	if err != nil || !bytes.Equal(saved, e.Document().SourceBytes) {
+	if err != nil || !bytes.Equal(saved, savedMap(t, e.Document().SourceBytes)) {
 		t.Fatalf("the saved map differs: %v", err)
 	}
 	back := wizScript(t, saved)

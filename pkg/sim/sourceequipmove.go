@@ -520,12 +520,18 @@ func (w *World) sourceTerminalLoot(i int, x, y int32, validCell bool) bool {
 	observation := w.damageObservation
 	w.damageObservation = nil
 	defer func() { w.damageObservation = observation }()
-	if !w.sourceMutationReady(i) || !w.hasActorContainer(i) {
+	if !w.sourceMutationReady(i) {
 		return false
 	}
 	e := &w.entities[i]
 	if !validCell && !e.discardsCorpseLoot() {
 		return true
+	}
+	// The death gives the actor a new bag, also one that had none
+	// (ITEM-DEATH-012, R2-ENGINE-2910).
+	if !w.hasActorContainer(i) {
+		e.ActorLoad.ContainerPresent, e.ActorLoad.InsertIndex = true, FreshPackIndex(w.SpellGame())
+		w.syncSavedPack(i)
 	}
 	for _, slot := range []int{2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12} {
 		item := w.equipment[i][slot-1]

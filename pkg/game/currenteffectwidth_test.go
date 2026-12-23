@@ -42,11 +42,7 @@ func currentEffectFront(t *testing.T, magnitude int32) *FrontEnd {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A started mission holds the session timer and the Player's Diary, and LOAD
-	// makes both where a file has none.
-	w.ConstructSessionHead()
-	w.SetDiaryUnits(f.Table.Units.Len(), nil)
-	f.live.world, f.live.mission.state.World = w, w
+	startFixtureWorld(f, w)
 	sim.Step(w, []sim.Command{sim.Cast(1, 2, 20)})
 	for tick := 0; tick < 64 && len(w.ActiveEffects()) == 0; tick++ {
 		sim.Step(w, nil)

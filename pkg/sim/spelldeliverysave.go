@@ -54,7 +54,7 @@ func (w *World) NativeSpellDeliverySaveStates() []SpellDeliverySaveState {
 			p.Special = &CurrentDeliveryOperands{Damaging: d.Rule.Damaging, DamageMin: d.Rule.DamageMin, DamageMax: d.Rule.DamageMax, Kind: d.Rule.EffectKind,
 				Mode: d.Rule.EffectMode, Magnitude: d.Rule.EffectMagnitude, Duration: d.Rule.EffectDuration, SpellDuration: d.Rule.SpellDuration}
 		}
-		out = append(out, SpellDeliverySaveState{Remaining: d.Remaining, Released: d.Released, Attribution: !d.Rule.Defensive, Target: d.Target, HasTarget: !d.AtCell, Caster: d.Caster, HasCaster: d.HasCaster, FromX: d.FromX, FromY: d.FromY, Area: a, AtCell: d.AtCell, Policy: p, TransportStopped: d.TransportStopped, ChildStopped: d.ChildStopped})
+		out = append(out, SpellDeliverySaveState{Remaining: d.Remaining, Released: d.Released, Attribution: d.AtCell || !d.Rule.Defensive, Target: d.Target, HasTarget: !d.AtCell, Caster: d.Caster, HasCaster: d.HasCaster, FromX: d.FromX, FromY: d.FromY, Area: a, AtCell: d.AtCell, Policy: p, TransportStopped: d.TransportStopped, ChildStopped: d.ChildStopped})
 	}
 	return out
 }
