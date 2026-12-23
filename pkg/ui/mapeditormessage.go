@@ -241,6 +241,28 @@ func HeroOf(mage, female bool) HeroAudience {
 	return 1 << herokind.Of(mage, female).In(herokind.AudienceOrder)
 }
 
+// HeroesOf is the audience of the heroes of set.
+func HeroesOf(set herokind.Set) HeroAudience {
+	var h HeroAudience
+	for _, k := range herokind.AudienceOrder {
+		if set.Holds(k) {
+			h |= HeroOf(k.Mage(), k.Female())
+		}
+	}
+	return h
+}
+
+// Set is the heroes of h as a set of kinds.
+func (h HeroAudience) Set() herokind.Set {
+	var set herokind.Set
+	for _, k := range herokind.AudienceOrder {
+		if h&HeroOf(k.Mage(), k.Female()) != 0 {
+			set |= herokind.SetOf(k)
+		}
+	}
+	return set
+}
+
 // HeroWord is the word that labels a cell of heroes h, empty for none.
 func HeroWord(h HeroAudience) string {
 	for _, w := range heroWords {
@@ -249,6 +271,45 @@ func HeroWord(h HeroAudience) string {
 		}
 	}
 	return ""
+}
+
+// HeroNames is the words of the starting heroes h: the one word of a sex, a
+// class or one hero, else each hero's own; word reads a word id.
+func HeroNames(h HeroAudience, word func(string) string) string {
+	if id := HeroWord(h); id != "" {
+		return word(id)
+	}
+	if h == EveryHero {
+		return word("editor.graph.heroes.all")
+	}
+	var parts []string
+	for _, w := range heroWords {
+		if one := w.Heroes&(w.Heroes-1) == 0; one && h&w.Heroes != 0 {
+			parts = append(parts, word(w.Word))
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// LinkHeroesField is the choice of whom a link between two missions holds
+// for: every hero, one of the four, or a class or a sex. A choice's value is
+// its HeroAudience.
+func LinkHeroesField(word func(string) string) InspectionField {
+	f := InspectionField{Key: "heroes", Label: word("editor.graph.addmap.heroes"), Meaning: word("editor.graph.addmap.heroes.hint"),
+		Value: int64(EveryHero), Choices: []InspectionChoice{{Value: int64(EveryHero), Label: HeroNames(EveryHero, word)}}}
+	for _, w := range heroWords {
+		f.Choices = append(f.Choices, InspectionChoice{Value: int64(w.Heroes), Label: word(w.Word)})
+	}
+	return f
+}
+
+// LinkValue is value, a mission number, for the heroes h only, as the
+// graph's AutoGetMission and place fields take it; no heroes is every hero.
+func LinkValue(h HeroAudience, value string) string {
+	if h == 0 {
+		return value
+	}
+	return strconv.Itoa(int(h)) + "|" + value
 }
 
 // NewMessagePage is the message popup's page while it writes a new message:

@@ -102,6 +102,9 @@ func TestCampaignGraphEditsAreDraftsWithOneUndo(t *testing.T) {
 			}
 			graphAction(t, e, "graph.link")
 			clickGraphMission(t, e, 20)
+			if err := e.Key("enter"); err != nil {
+				t.Fatal(err)
+			}
 			if s.workspace.Project.Missions[0].AutoGetMission == nil || *s.workspace.Project.Missions[0].AutoGetMission != 20 {
 				t.Fatal("canvas link missing")
 			}

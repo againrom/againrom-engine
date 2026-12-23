@@ -395,7 +395,7 @@ func editorCommandRows() []editorCommand {
 			(*MapEditor).decodeAddMapToMod, (*MapEditor).commandAddMapToMod),
 		windowCommand("place_mission", "Change the kind and place of a map of the open mod as W's Missions page does on that mission: draft takes the mission row away and keeps the map, guest makes a guest mission played after the win of mission after, replace a replacement of campaign mission number, campaign a chain mission after mission after (the Graph page's place). The game's mod reader checks the change, the mission keeps its key, and the Graph page shows it at its new place. state's missions lists each map with its key, kind, number and after",
 			[]commandArg{req("mission", textArg("Mission key, or the map's path in the mod for a draft")), req("kind", textArg("What the map becomes", "draft", "guest", "replace", "campaign")),
-				opt("number", intArg("For replace: the campaign mission it replaces; for guest, campaign: the number it runs as")), opt("after", intArg("For guest, campaign: the mission whose win starts it"))},
+				opt("number", intArg("For replace: the campaign mission it replaces; for guest, campaign: the number it runs as")), opt("after", intArg("For guest, campaign: the mission whose win starts it")), linkClassArg, linkSexArg},
 			(*MapEditor).decodePlaceMission, (*MapEditor).commandPlaceMission),
 		windowCommand("press", "Press a control of the shown popup by its key, as a click does: state's buttons list each key with its field, value and caption; field and value pick one of several of a key",
 			[]commandArg{req("key", textArg("Control key")), opt("field", textArg("The field key of the control's row")), opt("value", textArg("The value a mod window row button carries"))},

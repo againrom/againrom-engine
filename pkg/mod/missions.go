@@ -314,6 +314,67 @@ func LinkFor(links []AutoLink, k herokind.Kind) (int, bool) {
 // LinkFor is the mission the row's win opens for a starting hero of kind k.
 func (m Mission) LinkFor(k herokind.Kind) (int, bool) { return LinkFor(m.AutoLinks(), k) }
 
+// HeroLinks is the mission a win leads each starting hero to, by his kind;
+// 0 is none.
+type HeroLinks [4]int
+
+// One is the one mission the heroes of set are led to; false where they are
+// led to different ones and for no hero.
+func (h HeroLinks) One(set herokind.Set) (int, bool) {
+	next, held := 0, false
+	for _, k := range herokind.PictureOrder {
+		if !set.Holds(k) {
+			continue
+		}
+		if held && h[k] != next {
+			return 0, false
+		}
+		next, held = h[k], true
+	}
+	return next, held
+}
+
+// For is h of a mission only the heroes of set play: every other hero takes
+// the mission of the nearest hero of set, first of his sex, then of his
+// class, so that a list states no difference no one meets.
+func (h HeroLinks) For(set herokind.Set) HeroLinks {
+	out := h
+	for _, k := range herokind.PictureOrder {
+		for _, near := range [...]herokind.Kind{k, k ^ herokind.MaleMage, k ^ herokind.FemaleFighter, k ^ herokind.FemaleMage} {
+			if set.Holds(near) {
+				out[k] = h[near]
+				break
+			}
+		}
+	}
+	return out
+}
+
+// Variants is h as an AutoGetMission list: one variant for every hero, one a
+// class or one a sex where that tells the missions apart, else one a hero
+// in the class whose two heroes differ.
+func (h HeroLinks) Variants() []AutoLink {
+	var out []AutoLink
+	add := func(class, sex string) bool {
+		next, one := h.One(herokind.Named(class, sex))
+		if one {
+			out = append(out, AutoLink{Mission: next, Class: class, Sex: sex})
+		}
+		return one
+	}
+	if add("", "") || add("", herokind.Male) && add("", herokind.Female) {
+		return out
+	}
+	out = nil
+	for _, class := range []string{herokind.Fighter, herokind.Mage} {
+		if !add(class, "") {
+			add(class, herokind.Male)
+			add(class, herokind.Female)
+		}
+	}
+	return out
+}
+
 func (m Mission) GuestParty() bool { return m.Guest != 0 || len(m.Party) != 0 }
 
 // Companion is the npc.reg record the mission lands, whose record joins the

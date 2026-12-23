@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -225,6 +226,12 @@ func TestMoveAndLinkMissionChangeTheGraphRead(t *testing.T) {
 	}
 	if lines := readGraphLines(t, placedRead); !slices.Contains(lines, fmt.Sprintf("mission 10 > mission %v (mod)", placed["number"])) {
 		t.Fatalf("the graph read shows no edge from mission 10 to the placed mission:\n%s", strings.Join(lines, "\n"))
+	}
+	// class links the mages alone; the fighters keep the placed mission.
+	must("link_missions", map[string]any{"mission": "first", "successor": 20, "class": "mage"})
+	want := []any{map[string]any{"mission": placed["number"], "class": "fighter"}, map[string]any{"mission": float64(20), "class": "mage"}}
+	if row := readRow(t, modMissionsRead(t, must), "first"); !reflect.DeepEqual(row["links"], want) || row["successor"] != nil {
+		t.Fatalf("the row linked for the mages reads %v, want %v", row, want)
 	}
 }
 

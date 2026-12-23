@@ -54,12 +54,36 @@ type campaignGraph struct {
 	town     map[int]int    // the node of a chapter's town
 	film     map[int]int    // the film node of the start's or a mission's node
 	edges    map[[2]int]int // an arrow's place in the page, by its two nodes
-	walked   map[[3]int]bool
+	plays    []heroPlay     // the campaign as each starting hero plays it
+	walked   map[graphWalk]bool
 	laid     map[int]bool                    // the chapters whose town has its hand-outs
 	told     map[int]bool                    // the chapters whose town offers its mission itself
 	queue    []int                           // the chapters reached and not laid, in that order
 	base     map[town.OfferKey]town.OfferRow // the install's offer rows, layer 0
 	rows     []town.OfferRow                 // the campaign's offer rows: the merged ones, else layer 0
+}
+
+// heroPlay is the campaign as the starting heroes given play it.
+type heroPlay struct {
+	c      Campaign
+	heroes ui.HeroAudience
+}
+
+// graphWalk is a win follow has drawn: play's win of mission n, with the main
+// mission the campaign stands on and the chapter of the town n was taken in.
+type graphWalk struct{ play, n, stands, home int }
+
+// heroPlays is one play for every hero, or one a hero where a mission's list
+// leads them different ways.
+func heroPlays(c Campaign) []heroPlay {
+	if len(c.Links) == 0 {
+		return []heroPlay{{c, ui.EveryHero}}
+	}
+	var out []heroPlay
+	for _, k := range herokind.PictureOrder {
+		out = append(out, heroPlay{c.forHero(k), ui.HeroOf(k.Mage(), k.Female())})
+	}
+	return out
 }
 
 // campaignGraphOf is campaign c with the mod missions it runs with as a
@@ -70,7 +94,7 @@ type campaignGraph struct {
 // and each chapter's building lists.
 func campaignGraphOf(stock, c Campaign, missions mod.MissionData, films filmShelf) ui.CampaignGraphPage {
 	g := &campaignGraph{stock: stock, c: c, missions: missions, mission: map[int]int{}, town: map[int]int{},
-		film: map[int]int{}, edges: map[[2]int]int{}, walked: map[[3]int]bool{},
+		film: map[int]int{}, edges: map[[2]int]int{}, walked: map[graphWalk]bool{},
 		laid: map[int]bool{}, told: map[int]bool{}, base: map[town.OfferKey]town.OfferRow{}}
 	table := stock.Towns.offerTable()
 	if c.Towns == nil {
@@ -85,6 +109,7 @@ func campaignGraphOf(stock, c Campaign, missions mod.MissionData, films filmShel
 	}
 	g.rows = base
 	g.row = graphRowOf(g.c)
+	g.plays = heroPlays(g.c)
 	for _, id := range g.row.catalog {
 		g.townNode(id)
 	}
@@ -203,52 +228,65 @@ func (g *campaignGraph) reach(n int) int {
 	return to
 }
 
-// follow draws what the win of mission n, the node at, leads to, by the
-// campaign's walk of that win. stands is the main mission the campaign
+// follow draws what the win of mission n, the node at, leads each starting
+// hero to (followAs).
+func (g *campaignGraph) follow(at, n, stands, home int) {
+	for play := range g.plays {
+		g.followAs(play, at, n, stands, home)
+	}
+}
+
+// followAs draws what the win of mission n, the node at, leads the heroes of
+// play to, by their campaign's walk of that win. stands is the main mission the campaign
 // stands on, zero for a side mission nothing reaches; home is the chapter
 // of the town n was taken in, zero for none. A win that moves that town
 // nowhere returns to it; any other opens the town of the walk's offer, or
 // leads to the offer's mission where no town stands before it.
-func (g *campaignGraph) follow(at, n, stands, home int) {
-	if g.walked[[3]int{n, stands, home}] {
+func (g *campaignGraph) followAs(play, at, n, stands, home int) {
+	walk := graphWalk{play, n, stands, home}
+	if g.walked[walk] {
 		return
 	}
-	g.walked[[3]int{n, stands, home}] = true
-	path, stood, offer, ok := g.c.winRoute(n, stands)
+	g.walked[walk] = true
+	c, heroes := g.plays[play].c, g.plays[play].heroes
+	path, stood, offer, ok := c.winRoute(n, stands)
 	for _, next := range path[1:] {
 		to := g.reach(next)
-		g.edge(at, to, ui.EveryHero)
+		g.edge(at, to, heroes)
 		at = to
 	}
 	last := path[len(path)-1]
-	a := g.c.after(last, stood, false)
+	a := c.after(last, stood, false)
 	if a.declared {
 		return // the sections lead round without end
 	}
-	stays := home != 0 && stood == home && !g.c.advances(last, home)
+	stays := home != 0 && stood == home && !c.advances(last, home)
 	switch {
 	case stays && !(ok && a.town):
-		g.toTown(at, last, home)
+		g.toTown(at, last, home, heroes)
 	case !ok || stood == 0:
 	case offer.Town:
-		g.toTown(at, last, offer.Mission)
+		g.toTown(at, last, offer.Mission, heroes)
 		// The win set to open the town leaves its main mission announced.
 		if g.told[offer.Mission] = g.told[offer.Mission] || a.town; g.laid[offer.Mission] {
 			g.offered(offer.Mission)
 		}
 	default:
 		to := g.reach(offer.Mission)
-		g.edge(at, to, ui.EveryHero)
-		g.follow(to, offer.Mission, offer.Mission, 0)
+		g.edge(at, to, heroes)
+		g.followAs(play, to, offer.Mission, offer.Mission, 0)
 	}
 }
 
 // toTown draws the win of mission n, the node at, opening the town of
-// chapter, for each starting hero: through the guest missions the mod plays
-// for that hero after the win (AfterWin), then into the town.
-func (g *campaignGraph) toTown(at, n, chapter int) {
+// chapter, for each starting hero of heroes: through the guest missions the
+// mod plays for that hero after the win (AfterWin), then into the town.
+func (g *campaignGraph) toTown(at, n, chapter int, heroes ui.HeroAudience) {
 	for _, k := range herokind.PictureOrder {
 		from, won, hero := at, n, ui.HeroOf(k.Mage(), k.Female())
+		if heroes&hero == 0 {
+			continue
+		}
 		for range g.missions.Missions {
 			m, ok := g.missions.AfterWin(won, k)
 			if !ok {

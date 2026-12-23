@@ -27,6 +27,9 @@ func (s *mapInspectionEdits) ModMissionPlaces() []ui.ModMissionPlace {
 			next := *m.AutoGetMission
 			p.Successor = &next
 		}
+		for _, l := range m.Links {
+			p.Links = append(p.Links, ui.ModHeroLink(l))
+		}
 		for _, g := range m.Party {
 			p.Party = append(p.Party, ui.ModPartyMember{Character: g.Character, Hero: g.Hero, Level: g.Level})
 		}
@@ -109,14 +112,15 @@ func (s *mapInspectionEdits) placeModMission(w *editorWorkspaceState, mission st
 // placeInChain puts mission old, or the draft map rel when old is 0, into
 // the campaign chain after mission to.After as the Graph page's place field
 // does: the rows' AutoGetMission lead to.After's win to it and its win on to
-// the mission to.After led to. to.Number is the number the page's number
-// field takes, 0 for the page's own choice.
+// the mission to.After led to, for the starting heroes of to.Heroes (0 every
+// hero). to.Number is the number the page's number field takes, 0 for the
+// page's own choice.
 func (s *mapInspectionEdits) placeInChain(w *editorWorkspaceState, old int, rel string, to ui.ModMissionPlace) error {
 	number := ""
 	if to.Number != 0 {
 		number = strconv.Itoa(to.Number)
 	}
-	return s.placeMission(w, old, missionPlacement{op: "place", place: addMapForm{path: rel, afterMission: true, after: to.After}, number: number})
+	return s.placeMission(w, old, missionPlacement{op: "place", place: addMapForm{path: rel, afterMission: true, after: to.After, heroes: to.Heroes.Set()}, number: number})
 }
 
 // WriteModMission sets fields of the open mod's mission named by its key, or

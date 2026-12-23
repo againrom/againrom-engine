@@ -620,9 +620,14 @@ const ModMissionCampaign = "campaign"
 // field's choice, Guest, Chapter and Gold a guest companion's, Party a guest
 // party's members, Title its title in the page's language.
 type ModMissionPlace struct {
-	Key, Map, Kind       string
-	Number, After        int
-	Successor            *int
+	Key, Map, Kind string
+	Number, After  int
+	Successor      *int
+	// Links are its successors by the starting hero, in place of Successor;
+	// Heroes, of a place to take, the heroes whose link from After it stands
+	// on (0 every hero's).
+	Links                []ModHeroLink
+	Heroes               HeroAudience
 	Title                string
 	Landing              int
 	Guest, Chapter, Gold int
@@ -636,6 +641,13 @@ type ModMissionPlace struct {
 	MapPoint       *ModMapPoint
 	// RoadFrom is the mission the row's road starts from, 0 for none.
 	RoadFrom int
+}
+
+// ModHeroLink is the mission a win leads the starting heroes of Class and Sex
+// to, in the mission row's words; no word is every other hero.
+type ModHeroLink struct {
+	Mission    int
+	Class, Sex string
 }
 
 // ModMapPoint is a row's map-point: a registry object counted from 1, the
@@ -715,6 +727,19 @@ func (e *MapEditor) modMissionRow(p ModMissionPlace, route bool) map[string]any 
 	if p.Successor != nil {
 		row["successor"] = *p.Successor
 	}
+	if len(p.Links) > 0 {
+		links := []map[string]any{}
+		for _, l := range p.Links {
+			link := map[string]any{"mission": l.Mission}
+			for k, v := range map[string]string{"class": l.Class, "sex": l.Sex} {
+				if v != "" {
+					link[k] = v
+				}
+			}
+			links = append(links, link)
+		}
+		row["links"] = links
+	}
 	if p.Title != "" {
 		row["title"] = e.mcpDisplay(p.Title)
 	}
@@ -787,6 +812,7 @@ type missionPlaceArgs struct {
 	Kind    string
 	Number  int
 	After   int
+	linkWords
 }
 
 func (e *MapEditor) decodePlaceMission(raw json.RawMessage) (missionPlaceArgs, error) {
@@ -808,14 +834,22 @@ func (e *MapEditor) decodePlaceMission(raw json.RawMessage) (missionPlaceArgs, e
 	case a.Kind == ModMissionCampaign && a.After == 0:
 		return a, words.Refuse("editor.refusal.campaign_takes_after")
 	}
-	return a, nil
+	heroes, err := a.heroes()
+	if err == nil && heroes != 0 && a.Kind != ModMissionCampaign {
+		err = words.Refuse("editor.refusal.heroes_take_mission_place")
+	}
+	return a, err
 }
 
 // commandPlaceMission changes a map's kind and place in the open mod as W's
 // Missions page does on that mission, and shows W's page again.
 func (e *MapEditor) commandPlaceMission(a missionPlaceArgs) (editorChange, error) {
+	heroes, err := a.heroes()
+	if err != nil {
+		return editorChange{}, err
+	}
 	return e.modMissionEdit(func(host ModMissionPlacer) (*InspectionDocument, error) {
-		return host.PlaceModMission(a.Mission, ModMissionPlace{Kind: a.Kind, Number: a.Number, After: a.After})
+		return host.PlaceModMission(a.Mission, ModMissionPlace{Kind: a.Kind, Number: a.Number, After: a.After, Heroes: heroes})
 	}, a.Mission)
 }
 

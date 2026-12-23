@@ -376,19 +376,34 @@ func (e *MapEditor) graphMarks(n CampaignGraphNode) []graphMark {
 	return out
 }
 
-// graphHeroes is the words of the starting heroes h: the one word of a sex,
-// a class or one hero, else each hero's own.
-func (e *MapEditor) graphHeroes(h HeroAudience) string {
-	if word := HeroWord(h); word != "" {
-		return e.word(word)
-	}
-	var parts []string
-	for _, w := range heroWords {
-		if one := w.Heroes&(w.Heroes-1) == 0; one && h&w.Heroes != 0 {
-			parts = append(parts, e.word(w.Word))
+// graphHeroes is the words of the starting heroes h.
+func (e *MapEditor) graphHeroes(h HeroAudience) string { return HeroNames(h, e.word) }
+
+// graphLinks are the choices of whose arrow out of mission n is taken away:
+// every hero's, then each hero's own arrow by the mission it leads to. A
+// mission with one arrow, and an arrow to a guest mission, give none.
+func (e *MapEditor) graphLinks(page CampaignGraphPage, n int) []InspectionChoice {
+	out := []InspectionChoice{{Value: int64(EveryHero), Label: e.graphHeroes(EveryHero)}}
+	for _, r := range page.Routes {
+		from, to := page.Nodes[r.From], page.Nodes[r.To]
+		if from.Kind == GraphMission && from.Number == n && to.Kind == GraphMission && to.GuestAfter != n && r.Heroes != 0 {
+			out = append(out, InspectionChoice{Value: int64(r.Heroes), Label: e.graphHeroes(r.Heroes) + ": " + fmt.Sprintf(e.plainWord("editor.graph.mission"), to.Number)})
 		}
 	}
-	return strings.Join(parts, ", ")
+	if len(out) < 3 {
+		return nil
+	}
+	return out
+}
+
+// askLinkHeroes asks for whom the selected mission's link to value holds,
+// one of choices, or of every choice of heroes where there are none.
+func (e *MapEditor) askLinkHeroes(value string, choices []InspectionChoice) {
+	f := LinkHeroesField(e.plainWord)
+	if choices != nil {
+		f.Choices = choices
+	}
+	e.openPrompt(editorPrompt{kind: promptModChoice, path: strconv.FormatInt(f.Value, 10), pick: &modPick{field: f, key: "AutoGetMission", value: value}})
 }
 
 // graphBox is node n's box without its place: its text, marks and tip. A
@@ -1168,10 +1183,7 @@ func (e *MapEditor) graphPress(part popupPart, n int, p image.Point) {
 		number := page.Nodes[n].Number
 		e.graphPicked, e.graphAdd = false, false
 		if e.graphLink {
-			if err := e.modAction("AutoGetMission", strconv.Itoa(number)); err != nil {
-				return
-			}
-			e.graphLink = false
+			e.askLinkHeroes(strconv.Itoa(number), nil)
 			return
 		}
 		e.graphMission = number
@@ -1190,8 +1202,12 @@ func (e *MapEditor) graphPress(part popupPart, n int, p image.Point) {
 func (e *MapEditor) graphDrop(part popupPart, from, to int) {
 	page, _ := e.modGraph()
 	var place string
+	var heroes HeroAudience
 	if part == popupCanvasLine {
 		edge := page.Edges[to]
+		if page.Nodes[edge.To].Kind == GraphMission {
+			heroes = edge.Heroes
+		}
 		to = edge.From
 		if page.Nodes[to].Kind == GraphHandout && page.Nodes[edge.To].Kind == GraphMission {
 			place = page.Nodes[to].Pick
@@ -1202,7 +1218,7 @@ func (e *MapEditor) graphDrop(part popupPart, from, to int) {
 		}
 	}
 	if page.Nodes[to].Kind == GraphMission {
-		place = strconv.Itoa(page.Nodes[to].Number)
+		place = LinkValue(heroes, strconv.Itoa(page.Nodes[to].Number))
 	}
 	if place == "" || !page.Nodes[from].AddedMark {
 		e.message = e.plainWord("editor.graph.badtarget")
@@ -1293,6 +1309,10 @@ func (e *MapEditor) graphAction(key, value string) error {
 	case "graph.link":
 		e.graphLink = true
 	case "graph.unlink":
+		if links := e.graphLinks(page, e.graphMission); links != nil {
+			e.askLinkHeroes("-1", links)
+			return nil
+		}
 		return e.modAction("AutoGetMission", "-1")
 	}
 	e.dropObject()

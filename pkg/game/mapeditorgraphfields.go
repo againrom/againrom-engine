@@ -120,7 +120,7 @@ func (s *mapInspectionEdits) missionLinkFields(n int, row mod.Mission) []ui.Insp
 	}
 	for _, c := range places {
 		p.Choices = append(p.Choices, x.textChoice(int64(c.value), c.label))
-		if c.form.afterMission && c.form.after == parent {
+		if c.here || c.form.afterMission && c.form.after == parent && c.form.heroes == 0 {
 			p.Value = int64(c.value)
 		}
 		if parent == 0 && !c.form.afterMission && slices.ContainsFunc(w.Project.Towns, func(o mod.OfferRecord) bool {

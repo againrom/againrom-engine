@@ -4718,6 +4718,23 @@ or choose Draw arrow and click the destination. Remove automatic arrow ends
 the automatic link. Choose the inherited link to use the install's route.
 Esc cancels a pending arrow. Open maps restores the map-opening clicks.
 
+A new arrow asks For whom it holds: all heroes, one of the four starting
+heroes, or a class or a sex. For all it writes one number; for some it writes
+the `AutoGetMission` list (see Missions by starting hero) and keeps the other
+heroes' arrows. Each arrow of such a mission is a line of its own with its
+heroes' names on it. Remove automatic arrow then asks whose: the heroes who
+lose theirs take the one mission the others are led to, and nobody has a list
+when all go one way. A list cannot leave one hero without a next mission, so an
+edit that would is refused. An arrow for heroes of whom none plays the mission,
+and a mission placed after it for them, are refused too: lead them to it first.
+A mission dropped on one hero's line, or placed "After mission 12: Mage", stands
+on that line only. Dropped on the box it stands on every line; its number must
+then lie between the box's and the lowest next mission of all lines, and with no
+free number there the drop is refused. A removed or moved mission closes each
+hero's line on its own; the last mission of one hero's line is linked to a next
+mission before it is removed or moved.
+The second game's campaign has no such arrows: its towns hand missions out.
+
 The graph stands in levels by tens: missions 10 to 19 share one row in number
 order, 20 to 29 the row below, and so on. A chapter's town stands at the left
 of its level with its tavern talks, shop and school hand-outs in the column
@@ -4779,7 +4796,8 @@ How it appears is From a town or After a mission.
 - After a mission: After mission lists the graph's missions by number and
   name. The heroes go straight on from it to the new mission, with no town
   between. The chosen mission takes `AutoGetMission` to the new number and
-  the new row takes that mission's previous automatic successor.
+  the new row takes that mission's previous automatic successor. For whom
+  puts the new mission on the line of some starting heroes only.
 
 Whole party present? Yes writes `party = "main"`; No lists the hero and the
 mod's characters and writes a one-member party (`"hero"` or `"npc22"`). The row is `kind = "campaign"` with the map's stem

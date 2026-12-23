@@ -50,6 +50,45 @@ func TestGraphCarryPlacesMissionOnBoxAndArrow(t *testing.T) {
 	}
 }
 
+// The arrows of a mission that leads the heroes different ways are taken
+// away one at a time by the hero, and a mission dropped on one takes its
+// place on that hero's line only.
+func TestGraphHeroArrowsAreEditedOnTheirOwn(t *testing.T) {
+	page := modesGraph()
+	page.Mod = true
+	page.Nodes = append(page.Nodes[:3:3], CampaignGraphNode{Kind: GraphMission, Number: 21, AddedMark: true, Column: 2, Row: 1},
+		CampaignGraphNode{Kind: GraphMission, Number: 22, AddedMark: true, Column: 3, Row: 1})
+	page.Edges = page.Edges[:2:2]
+	page.Edges[1].Heroes = HeroWomanFighter | HeroManFighter
+	page.Edges = append(page.Edges, CampaignGraphEdge{From: 1, To: 3, Heroes: HeroWomanMage | HeroManMage})
+	page.Routes = page.Edges
+	e, calls := graphEditor(t, page)
+	e.Layout(1920, 1080)
+	e.doc.Edits.(*modesWorkspace).graphFields = append(modesCampaignFields(), InspectionField{Key: "place", Label: "Place", Text: true})
+	graphEditClick(t, e, 10)
+	graphEditAction(t, e, "graph.unlink")
+	var labels []string
+	for _, f := range e.promptFields() {
+		for _, c := range f.Choices {
+			labels = append(labels, c.Label)
+		}
+	}
+	if got := strings.Join(labels, "; "); got != "All heroes; Fighter: Mission 20; Mage: Mission 21" {
+		t.Fatalf("the arrow taken away asks %q", got)
+	}
+	e.choosePromptChoice(2)
+	if err := e.Key("enter"); err != nil {
+		t.Fatal(err)
+	}
+	if got := calls.lines[len(calls.lines)-1]; got != `Workspace campaign.10 AutoGetMission "5|-1"` {
+		t.Fatalf("unlink: %s", got)
+	}
+	e.graphDrop(popupCanvasLine, 4, 2)
+	if got := calls.lines[len(calls.lines)-1]; got != `Workspace campaign.22 place "5|10"` {
+		t.Fatalf("drop: %s", got)
+	}
+}
+
 func TestGraphLinkRowsFitSelectedMission(t *testing.T) {
 	for _, width := range []int{1920, 1280} {
 		t.Run(fmt.Sprint(width), func(t *testing.T) {

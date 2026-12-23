@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"againrom/pkg/herokind"
 	"againrom/pkg/words"
 	"encoding/json"
 	"slices"
@@ -36,6 +37,25 @@ func modFieldsArg(help string) map[string]any {
 			"key": textArg("Field key, as mod_fields lists it"), "value": textArg("Value as typed; a choice by its number")}}}
 }
 
+// linkClassArg and linkSexArg are the arguments that name the starting
+// heroes a link holds for, in the words a mission row uses.
+var (
+	linkClassArg = opt("class", textArg("The link holds for a starting hero of this class only; none for both", herokind.Fighter, herokind.Mage))
+	linkSexArg   = opt("sex", textArg("The link holds for a starting hero of this sex only; none for both", herokind.Male, herokind.Female))
+)
+
+// linkWords are those arguments of a call.
+type linkWords struct{ Class, Sex string }
+
+// heroes is whom the link holds for, 0 where the call names no hero.
+func (l linkWords) heroes() (HeroAudience, error) {
+	if l == (linkWords{}) {
+		return 0, nil
+	}
+	set, err := herokind.Parse(l.Class, l.Sex)
+	return HeroesOf(set), err
+}
+
 // modMissionCommands are the mission tools' rows of the command table.
 func modMissionCommands() []editorCommand {
 	mission := req("mission", textArg("Mission key, as mod_missions lists it, or the map path of a mission that has no other row"))
@@ -45,7 +65,8 @@ func modMissionCommands() []editorCommand {
 			(*MapEditor).decodeWriteMission, (*MapEditor).commandWriteMission),
 		windowCommand("move_mission", "Move one mission of the open mod as one edit: number renumbers it (a guest or added mission moves its chain and hand-outs with it, as the number field does), step moves its row up or down the Missions page's list, place puts an added mission at another place of the campaign graph as the Graph page's place field does, drafts too. Give exactly one",
 			[]commandArg{mission, opt("number", intArg("The number it runs as or replaces")), opt("step", textArg("Row order on the Missions page", "up", "down")),
-				opt("place", textArg("Graph place: a mission number it then follows, a place choice of mod_fields campaign.N's place field, or a hand-out row's pick"))},
+				opt("place", textArg("Graph place: a mission number it then follows, a place choice of mod_fields campaign.N's place field, or a hand-out row's pick")),
+				linkClassArg, linkSexArg},
 			(*MapEditor).decodeMoveMission, (*MapEditor).commandMoveMission),
 		windowCommand("renumber", "Give a mission or a global of the open mod a new number as one edit. kind mission writes the Missions page's number field of its row, as move_mission number does: a guest or added mission moves its chain and hand-outs with it and the graph shows it at the new number. kind global moves the Globals page's row (name, start value and notes stay), every script node of every map of the mod that names the global (checks and actions) and every hand-out row whose condition names it, as one undo step; the open map's nodes change in the editor and the other maps of the mod as drafts the next Save writes. A number another global holds or a map names is refused naming it, a number outside the globals' range is refused with the range, a node whose first slot is not a plain number (int, constant, X or Y) refuses the call naming its map, node and slot type, and a map open in another tab that names the global refuses the call. A game saved before the call loads the global at its default value, and the reply's note says so. dry (global only) lists the page row, each map with its node count and the hand-outs, and changes nothing",
 			[]commandArg{req("kind", textArg("What is renumbered", "mission", "global")), req("from", intArg("The number it has, as mod_missions or the Globals page lists it")), req("to", intArg("The number it takes")),
@@ -54,8 +75,8 @@ func modMissionCommands() []editorCommand {
 		windowCommand("remove_mission", "Remove one mission row of the open mod as the Missions page's Remove does with the row chosen; its map stays in the mod as a draft. A question the page asks first (reconnect its successors) comes back as asks and nothing changes; the same call with confirmed answers it. confirmed with no question pending for this mission is refused",
 			[]commandArg{mission, opt("confirmed", boolArg("Answer the question asks named for this mission"))},
 			(*MapEditor).decodeRemoveMission, (*MapEditor).commandRemoveMission),
-		windowCommand("link_missions", "Set the links of one mission of the open mod as one edit: after, the mission whose win starts a guest mission (the Missions page's after field), then successor, the mission its win leads to (the Graph page's successor field: 0 keeps the install's, -1 none). mod_missions shows the graph's new edges",
-			[]commandArg{mission, opt("after", intArg("For a guest: the mission whose win starts it")), opt("successor", intArg("The mission its win leads to; 0 keeps the install's, -1 none"))},
+		windowCommand("link_missions", "Set the links of one mission of the open mod as one edit: after, the mission whose win starts a guest mission (the Missions page's after field), then successor, the mission its win leads to (the Graph page's successor field: 0 keeps the install's, -1 none). class and sex set the successor of those starting heroes only and leave the others' as they are; -1 then gives them the one the others keep. mod_missions shows the graph's new edges",
+			[]commandArg{mission, opt("after", intArg("For a guest: the mission whose win starts it")), opt("successor", intArg("The mission its win leads to; 0 keeps the install's, -1 none")), linkClassArg, linkSexArg},
 			(*MapEditor).decodeLinkMissions, (*MapEditor).commandLinkMissions),
 		windowCommand("add_maps_from_folder", "Add every map of a folder of the computer to the open mod as the Missions page's Add maps does, each with its pages and labels, as drafts no mission row names; the result's maps are their paths in the mod, which add_map_to_mod or place_mission make missions of",
 			[]commandArg{req("folder", textArg("A folder of .alm or .almx maps"))},
@@ -259,6 +280,7 @@ type missionMove struct {
 	Number  int
 	Step    string
 	Place   string
+	linkWords
 }
 
 func (e *MapEditor) decodeMoveMission(raw json.RawMessage) (missionMove, error) {
@@ -278,7 +300,12 @@ func (e *MapEditor) decodeMoveMission(raw json.RawMessage) (missionMove, error) 
 	if a.Number < 0 {
 		return a, words.Refuse("editor.refusal.number_mission_number")
 	}
-	return a, nil
+	heroes, err := a.heroes()
+	// A choice of the place field below 0 is a town or a line of its own.
+	if n, bad := strconv.Atoi(a.Place); err == nil && heroes != 0 && (bad != nil || n <= 0) {
+		err = words.Refuse("editor.refusal.heroes_take_mission_place")
+	}
+	return a, err
 }
 
 func (e *MapEditor) commandMoveMission(a missionMove) (editorChange, error) {
@@ -292,12 +319,16 @@ func (e *MapEditor) commandMoveMission(a missionMove) (editorChange, error) {
 	if after, aerr := strconv.Atoi(a.Place); err != nil && aerr == nil && after > 0 && e.modDraftMap(a.Mission) {
 		// A draft map placed after a mission becomes a campaign mission
 		// there, as place_mission kind campaign makes it.
-		return e.commandPlaceMission(missionPlaceArgs{Mission: a.Mission, Kind: ModMissionCampaign, After: after})
+		return e.commandPlaceMission(missionPlaceArgs{Mission: a.Mission, Kind: ModMissionCampaign, After: after, linkWords: a.linkWords})
 	}
 	if err != nil {
 		return editorChange{}, err
 	}
-	return e.commandSetModField(mapField{Scope: "campaign." + strconv.Itoa(n), Key: "place", Value: a.Place})
+	heroes, err := a.heroes()
+	if err != nil {
+		return editorChange{}, err
+	}
+	return e.commandSetModField(mapField{Scope: "campaign." + strconv.Itoa(n), Key: "place", Value: LinkValue(heroes, a.Place)})
 }
 
 // modMissionNumber is the number of the open mod's mission of key mission.
@@ -453,12 +484,19 @@ type missionLinks struct {
 	Mission   string
 	After     *int
 	Successor *int
+	linkWords
 }
 
 func (e *MapEditor) decodeLinkMissions(raw json.RawMessage) (missionLinks, error) {
 	a, err := decodeArgs[missionLinks](raw, editorCommandArgs("link_missions"))
 	if err == nil && a.After == nil && a.Successor == nil {
 		err = words.Refuse("editor.refusal.give_after_successor_both")
+	}
+	if err == nil {
+		var heroes HeroAudience
+		if heroes, err = a.heroes(); err == nil && heroes != 0 && a.Successor == nil {
+			err = words.Refuse("editor.refusal.heroes_take_successor")
+		}
 	}
 	return a, err
 }
@@ -469,7 +507,11 @@ func (e *MapEditor) commandLinkMissions(a missionLinks) (editorChange, error) {
 		fields = append(fields, ModField{Key: "after", Value: strconv.Itoa(*a.After)})
 	}
 	if a.Successor != nil {
-		fields = append(fields, ModField{Key: "AutoGetMission", Value: strconv.Itoa(*a.Successor)})
+		heroes, err := a.heroes()
+		if err != nil {
+			return editorChange{}, err
+		}
+		fields = append(fields, ModField{Key: "AutoGetMission", Value: LinkValue(heroes, strconv.Itoa(*a.Successor))})
 	}
 	return e.writeMission(a.Mission, fields)
 }

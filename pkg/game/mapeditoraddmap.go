@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/town"
@@ -25,7 +26,10 @@ type addMapForm struct {
 	table        town.OfferTable
 	npc          int
 	after        int
-	offer        town.OfferKey
+	// heroes are the starting heroes whose link from mission after leads to
+	// the mission; none is every hero.
+	heroes herokind.Set
+	offer  town.OfferKey
 	// one says a single member plays it: the party's hero when member is
 	// empty, else the character member.
 	one    bool
@@ -74,7 +78,7 @@ func (s *mapInspectionEdits) addMapLists(w *editorWorkspaceState, f *addMapForm)
 		switch {
 		case n.Kind == ui.GraphTown && n.Pick != "":
 			l.towns = append(l.towns, n.Number)
-		case n.Kind == ui.GraphMission && reached[n.Number] && s.campaignAnchor(w, n.Number):
+		case n.Kind == ui.GraphMission && reached[n.Number] != 0 && s.campaignAnchor(w, n.Number):
 			l.anchors = append(l.anchors, n.Number)
 		}
 	}
@@ -109,9 +113,10 @@ func (s *mapInspectionEdits) addMapLists(w *editorWorkspaceState, f *addMapForm)
 }
 
 // linkReached are the missions of the draft w that the install's missions
-// and the draft's links reach: a mission after which a new mission passes the
-// campaign check. A mission only a town row hands out is not among them.
-func (s *mapInspectionEdits) linkReached(w *editorWorkspaceState) (map[int]bool, error) {
+// and the draft's links reach, with the starting heroes they lead there: a
+// mission after which a new mission passes the campaign check. A mission only
+// a town row hands out is not among them.
+func (s *mapInspectionEdits) linkReached(w *editorWorkspaceState) (map[int]herokind.Set, error) {
 	stock := s.inspector.installFlow()
 	if stock == nil {
 		return nil, wordErr("editor.graph.unbuilt")
@@ -121,8 +126,7 @@ func (s *mapInspectionEdits) linkReached(w *editorWorkspaceState) (map[int]bool,
 		return nil, err
 	}
 	c := stock.campaign
-	roots := slices.Concat(c.Main, c.Side, c.Offered)
-	return mod.LinkReached(roots, flow.campaign.Auto, len(flow.campaign.Auto)), nil
+	return flow.campaign.linkReached(slices.Concat(c.Main, c.Side, c.Offered)), nil
 }
 
 // campaignAnchor reports that a campaign row can be made for mission n, so
@@ -238,7 +242,11 @@ func (s *mapInspectionEdits) addMapFields() []ui.InspectionField {
 		for _, n := range l.anchors {
 			labels = append(labels, s.missionLabel(s.workspace.Project, n))
 		}
-		out = append(out, choice("after", "editor.graph.addmap.after", slices.Index(l.anchors, f.after), labels))
+		whom := ui.LinkHeroesField(x.word)
+		if f.heroes != 0 {
+			whom.Value = int64(ui.HeroesOf(f.heroes))
+		}
+		out = append(out, choice("after", "editor.graph.addmap.after", slices.Index(l.anchors, f.after), labels), whom)
 	} else {
 		var labels []string
 		for _, n := range l.towns {
@@ -341,6 +349,13 @@ func (s *mapInspectionEdits) setAddMapField(key, value string) (*ui.InspectionDo
 	case "after":
 		if err = at(len(l.anchors)); err == nil {
 			f.after = l.anchors[i]
+		}
+	case "heroes":
+		if i == 0 {
+			i = int(ui.EveryHero)
+		}
+		if err = at(int(ui.EveryHero) + 1); err == nil {
+			f.heroes = ui.HeroAudience(i).Set()
 		}
 	case "whole":
 		f.one = i == 1

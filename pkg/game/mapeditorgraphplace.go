@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -64,14 +65,38 @@ func (s *mapInspectionEdits) placeMission(w *editorWorkspaceState, old int, edit
 			row.Party = []mod.GuestMember{{Hero: f.member == "", Character: f.member}}
 		}
 	}
-	var parents []int
-	for n, to := range c.Auto {
-		if old != 0 && to == old {
-			parents = append(parents, n)
+	// Each starting hero has a line of his own through the campaign: next is
+	// where old's win leads him, and detached where a mission's win leads him
+	// once old is off his line. onward is where the placed mission leads him.
+	players := s.linkPlayers(flow)
+	next := c.heroLinks(old)
+	detached := func(n int) mod.HeroLinks {
+		links := c.heroLinks(n)
+		for k, to := range links {
+			if old != 0 && to == old {
+				links[k] = next[k]
+			}
 		}
+		return links
 	}
-	slices.Sort(parents)
-	next := c.Auto[old]
+	parents := c.linkParents(old)
+	if old != 0 && op == "place" && row.Campaign() && standsAt(d.Towns, c, players, old, f) {
+		return nil
+	}
+	heroes := f.heroes
+	if heroes == 0 {
+		heroes = herokind.Every
+	}
+	var onward mod.HeroLinks
+	first := func(links mod.HeroLinks) int {
+		low := 0
+		for _, n := range links {
+			if n > 0 && (low == 0 || n < low) {
+				low = n
+			}
+		}
+		return low
+	}
 	from, until := f.chapter, 0
 	var target town.OfferRow
 	if f.offer.Table != "" {
@@ -81,6 +106,9 @@ func (s *mapInspectionEdits) placeMission(w *editorWorkspaceState, old int, edit
 			return wordErr("editor.graph.badtarget")
 		}
 		from, until = target.Chapter(), target.Topic
+		for k := range onward {
+			onward[k] = until
+		}
 	} else if op == "number" {
 		from = row.After
 		for _, p := range parents {
@@ -91,30 +119,33 @@ func (s *mapInspectionEdits) placeMission(w *editorWorkspaceState, old int, edit
 				from = max(from, r.Chapter())
 			}
 		}
-		until = next
+		until = first(next)
 		for _, m := range d.Missions {
 			if m.After == old && (until == 0 || until > m.Number) {
 				until = m.Number
 			}
 		}
 	} else if op == "place" && f.afterMission {
-		from, until = f.after, c.Auto[f.after]
+		from = f.after
 		reached, err := s.linkReached(s.workspace)
 		if err != nil {
 			return err
 		}
-		if !reached[from] || !s.campaignAnchor(w, from) || from == old {
+		if reached[from] == 0 || !s.campaignAnchor(w, from) || from == old {
 			return wordErr("editor.graph.badtarget")
 		}
-		if old != 0 {
-			if until == old {
-				until = next
-			}
-			for child, steps := next, 0; child > 0 && s.addedRow(w, child) >= 0 && steps < len(d.Missions); steps++ {
+		who := heroes & players(from)
+		if who == 0 {
+			return wordErr("editor.graph.err.notplayed", from)
+		}
+		onward = detached(from).For(who)
+		until = first(onward)
+		for k := range next {
+			for child, steps := next[k], 0; child > 0 && s.addedRow(w, child) >= 0 && steps < len(d.Missions); steps++ {
 				if child == from {
 					return wordErr("editor.graph.chainfull")
 				}
-				child = c.Auto[child]
+				child = c.heroLinks(child)[k]
 			}
 		}
 	}
@@ -134,14 +165,10 @@ func (s *mapInspectionEdits) placeMission(w *editorWorkspaceState, old int, edit
 			if err != nil {
 				return err
 			}
-			link := next
-			if link == x.installFlow().campaign.Auto[p] {
-				d.Missions[i].AutoGetMission = nil
-			} else {
-				if link == 0 {
-					link = -1
-				}
-				d.Missions[i].AutoGetMission = &link
+			m := &d.Missions[i]
+			if m.AutoGetMission, m.Links, err = s.statedLinks(p, detached(p), players(p)); err != nil {
+				// old ends its heroes' line, and p leads the others on.
+				return wordErr("editor.graph.err.lastofline", old, p, old)
 			}
 		}
 	}
@@ -151,8 +178,13 @@ func (s *mapInspectionEdits) placeMission(w *editorWorkspaceState, old int, edit
 			if o.Off || o.Row.Kind != town.OfferMission || o.Row.Topic != old {
 				continue
 			}
-			if next != 0 {
-				if _, err := s.redirectHandout(w, rows, base, o.Key(), o.Row, next); err != nil {
+			// A hand-out names one mission, whoever the hero is.
+			to, one := next.For(players(old)).One(herokind.Every)
+			if !one {
+				return wordErr("editor.graph.err.heroesapart", old)
+			}
+			if to != 0 {
+				if _, err := s.redirectHandout(w, rows, base, o.Key(), o.Row, to); err != nil {
 					return err
 				}
 			} else {
@@ -188,13 +220,22 @@ func (s *mapInspectionEdits) placeMission(w *editorWorkspaceState, old int, edit
 	case "remove":
 		d.removeMissionRow(at)
 	case "place":
-		row.Kind, row.After, row.Number, row.AutoGetMission = mod.MissionCampaign, 0, n, nil
+		row.Kind, row.After, row.Number = mod.MissionCampaign, 0, n
 		if f.afterMission {
 			i, err := s.campaignRow(w, from)
 			if err != nil {
 				return err
 			}
-			d.Missions[i].AutoGetMission = &n
+			links := detached(from)
+			for _, k := range herokind.PictureOrder {
+				if heroes.Holds(k) {
+					links[k] = n
+				}
+			}
+			m := &d.Missions[i]
+			if m.AutoGetMission, m.Links, err = s.statedLinks(from, links, players(from)); err != nil {
+				return err
+			}
 		} else if f.offer.Table != "" {
 			placed, err = s.redirectHandout(w, rows, base, f.offer, target, n)
 			if err != nil {
@@ -206,8 +247,8 @@ func (s *mapInspectionEdits) placeMission(w *editorWorkspaceState, old int, edit
 				return err
 			}
 		}
-		if until != 0 {
-			row.AutoGetMission = &until
+		if row.AutoGetMission, row.Links, err = s.statedLinks(n, onward, herokind.Every); err != nil {
+			return err
 		}
 		if at < 0 {
 			d.Missions = append(d.Missions, row)
@@ -252,6 +293,8 @@ type missionPlaceChoice struct {
 	form  addMapForm
 	value int
 	label string
+	// here says the mission stands there now, on some heroes' line.
+	here bool
 }
 
 func (s *mapInspectionEdits) missionPlaces(n int) ([]missionPlaceChoice, error) {
@@ -260,11 +303,38 @@ func (s *mapInspectionEdits) missionPlaces(n int) ([]missionPlaceChoice, error) 
 	if err != nil {
 		return nil, err
 	}
+	flow, err := s.draftOf(w)
+	if err != nil {
+		return nil, err
+	}
+	players := s.linkPlayers(flow)
 	var choices []missionPlaceChoice
 	for _, a := range l.anchors {
-		if a != n {
-			choices = append(choices, missionPlaceChoice{addMapForm{afterMission: true, after: a}, a,
-				s.inspector.word("editor.graph.addmap.after") + " " + s.missionLabel(w.Project, a)})
+		if a == n {
+			continue
+		}
+		label := s.inspector.word("editor.graph.addmap.after") + " " + s.missionLabel(w.Project, a)
+		choices = append(choices, missionPlaceChoice{form: addMapForm{afterMission: true, after: a}, value: a, label: label})
+		// A mission whose heroes go different ways has a place on each line.
+		links, all := flow.campaign.heroLinks(a), players(a)
+		if _, one := links.One(all); one {
+			continue
+		}
+		var lines []int
+		for _, k := range herokind.PictureOrder {
+			if to := links[k]; all.Holds(k) && !slices.Contains(lines, to) {
+				lines = append(lines, to)
+			}
+		}
+		for _, to := range lines {
+			var line herokind.Set
+			for _, k := range herokind.PictureOrder {
+				if all.Holds(k) && links[k] == to {
+					line |= herokind.SetOf(k)
+				}
+			}
+			choices = append(choices, missionPlaceChoice{form: addMapForm{afterMission: true, after: a, heroes: line}, value: -len(choices) - 1,
+				label: label + ": " + ui.HeroNames(ui.HeroesOf(line), s.inspector.word), here: to == n})
 		}
 	}
 	for _, chapter := range l.towns {
@@ -273,8 +343,8 @@ func (s *mapInspectionEdits) missionPlaces(n int) ([]missionPlaceChoice, error) 
 			return nil, err
 		}
 		for _, g := range givers {
-			choices = append(choices, missionPlaceChoice{addMapForm{chapter: chapter, table: g.table, npc: g.npc},
-				-len(choices) - 1, fmt.Sprintf(s.inspector.word("editor.graph.town"), chapter) + " / " + g.label})
+			choices = append(choices, missionPlaceChoice{form: addMapForm{chapter: chapter, table: g.table, npc: g.npc},
+				value: -len(choices) - 1, label: fmt.Sprintf(s.inspector.word("editor.graph.town"), chapter) + " / " + g.label})
 		}
 	}
 	return choices, nil
@@ -289,9 +359,17 @@ func (s *mapInspectionEdits) changePlace(n int, key, value string) (*ui.Inspecti
 		}
 		edit.place.offer = k
 	} else if key == "place" {
+		heroes, value, err := cutHeroes(value)
+		if err != nil {
+			return nil, err
+		}
 		v, err := strconv.Atoi(value)
 		if err != nil {
 			return nil, err
+		}
+		if v == 0 && heroes == herokind.Every {
+			// The field's choice 0 is the place the mission has.
+			return nil, nil
 		}
 		l, err := s.missionPlaces(n)
 		if err != nil {
@@ -302,6 +380,12 @@ func (s *mapInspectionEdits) changePlace(n int, key, value string) (*ui.Inspecti
 			return nil, wordErr("editor.graph.badtarget")
 		}
 		edit.place = l[i].form
+		if heroes != herokind.Every {
+			if !edit.place.afterMission {
+				return nil, wordErr("editor.refusal.heroes_take_mission_place")
+			}
+			edit.place.heroes = heroes
+		}
 	} else if key == "number" {
 		edit.number = value
 	}

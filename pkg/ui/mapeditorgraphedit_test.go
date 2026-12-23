@@ -127,7 +127,14 @@ func TestCampaignGraphCanvasEditsUseWorkspaceFields(t *testing.T) {
 			graphEditClick(t, e, 10)
 			graphEditAction(t, e, "graph.link")
 			graphEditClick(t, e, 20)
-			if got := calls.lines[len(calls.lines)-1]; got != `Workspace campaign.10 AutoGetMission "20"` {
+			// The new arrow asks for whom it holds; Enter takes all heroes.
+			if f := e.promptFields(); e.prompt.kind != promptModChoice || len(f) != 1 || len(f[0].Choices) != 9 {
+				t.Fatalf("the link asks %v", f)
+			}
+			if err := e.Key("enter"); err != nil {
+				t.Fatal(err)
+			}
+			if got := calls.lines[len(calls.lines)-1]; got != `Workspace campaign.10 AutoGetMission "15|20"` {
 				t.Fatalf("link: %s", got)
 			}
 			if e.graphLink || e.graphMission != 10 {
@@ -177,6 +184,7 @@ func TestCampaignGraphCanvasRefusalKeepsTheSourceAndWords(t *testing.T) {
 	host.graphRefusal = errors.New("data/missions.toml:5: AutoGetMission cycle from mission 10 through mission 10")
 	count := len(calls.lines)
 	graphEditClick(t, e, 10)
+	_ = e.Key("enter")
 	if len(calls.lines) != count || !e.graphLink || e.graphMission != 10 || e.message != "" {
 		t.Fatalf("refused edit: %v %d %q", e.graphLink, e.graphMission, e.message)
 	}

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/ui"
@@ -120,12 +121,27 @@ func (s *mapInspectionEdits) setCampaignField(scope, key, value string) (*ui.Ins
 // page's mission fields set it; the chosen row stays chosen and the game's
 // mod reader admits the rows the edit leaves.
 func (s *mapInspectionEdits) editCampaignField(w *editorWorkspaceState, n int, key, value string) error {
-	if key == "AutoGetMission" && value == "0" {
-		value = ""
+	heroes := herokind.Every
+	if key == "AutoGetMission" {
+		var err error
+		if heroes, value, err = cutHeroes(value); err != nil {
+			return err
+		}
+		if value == "0" {
+			value = ""
+		}
 	}
 	if i := s.addedRow(w, n); i >= 0 && !w.Project.Missions[i].Campaign() && key == "AutoGetMission" {
 		m := w.Project.Missions[i]
 		if err := s.placeMission(w, n, missionPlacement{op: "place", place: addMapForm{afterMission: true, after: m.After}, number: strconv.Itoa(n)}); err != nil {
+			return err
+		}
+	}
+	var auto *int
+	var links []mod.AutoLink
+	if heroes != herokind.Every {
+		var err error
+		if auto, links, err = s.linkHeroes(w, n, heroes, value); err != nil {
 			return err
 		}
 	}
@@ -140,6 +156,8 @@ func (s *mapInspectionEdits) editCampaignField(w *editorWorkspaceState, n int, k
 	trial := *s
 	trial.workspace = w
 	switch {
+	case heroes != herokind.Every:
+		w.Package.AutoGetMission, w.Package.Links = auto, links
 	case !missionFieldKey(key):
 		err = wordErr("editor.mod.err.packagefield", key)
 	case key == "landing" || rowTableKey(key):

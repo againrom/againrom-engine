@@ -320,6 +320,9 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 	if err == nil && scope == GraphAddScope && (key == GraphAddOK || key == GraphAddCancel) {
 		e.graphAdd = false
 	}
+	if err == nil && key == "AutoGetMission" {
+		e.graphLink = false
+	}
 	if err != nil {
 		var leave *WorkspaceLeave
 		if errors.As(err, &leave) {

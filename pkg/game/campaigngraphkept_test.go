@@ -73,6 +73,9 @@ func TestCampaignGraphPageIsBuiltOncePerChange(t *testing.T) {
 	before = e.GraphBuilds()
 	graphAction(t, e, "graph.link")
 	clickGraphMission(t, e, 20)
+	if err := e.Key("enter"); err != nil {
+		t.Fatal(err)
+	}
 	_ = e.PopupLines()
 	if e.GraphBuilds() <= before {
 		t.Fatal("a new link shows no new canvas")
