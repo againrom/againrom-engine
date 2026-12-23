@@ -22,12 +22,12 @@ func hurtComputerMage(t *testing.T, second bool, mana int32, cost uint16) *World
 	return w
 }
 
-func TestComputerHealReadsTheSignedManaWord(t *testing.T) {
+func TestComputerHealReadsTheWholeMana(t *testing.T) {
 	for _, second := range healGames {
 		for _, tc := range []struct {
 			mana int32
 			want bool
-		}{{10, false}, {11, true}, {12, true}, {32767, true}, {32768, false}} {
+		}{{10, false}, {11, true}, {12, true}, {32767, true}, {32768, true}} {
 			w := hurtComputerMage(t, second, tc.mana, 3)
 			before := w.rng
 			w.supportCast(0)
@@ -98,34 +98,34 @@ func TestComputerMageReadsNoHealPercentage(t *testing.T) {
 	}
 }
 
-func TestParticipantHealComparesSignedWords(t *testing.T) {
+func TestParticipantHealComparesWholeNumbers(t *testing.T) {
 	for _, tc := range []struct {
-		mana  int32
-		floor uint16
-		want  bool
-	}{{49, 50, false}, {50, 50, false}, {51, 50, true}, {0, 0xffff, false}, {1, 0xffff, true},
-		{32767, 50, true}, {32768, 50, false}, {65535, 0xfffe, true}, {65534, 0xfffe, false}} {
+		mana, floor int32
+		want        bool
+	}{{49, 50, false}, {50, 50, false}, {51, 50, true}, {0, -1, false}, {1, -1, true},
+		{32767, 50, true}, {32768, 50, true}, {65535, 65534, true}, {65534, 65534, false}} {
 		caster := acCaster(1, 2, 2, tc.mana, 1<<6, 0)
 		caster.Owner, caster.MaxMana = SelfSlot, 65535
-		caster.ActorLoad.Source = SourceActor{Class: 1, HasSpellbook: true, ManaFloor: tc.floor}
+		caster.ActorLoad.Source = SourceActor{Class: 1, HasSpellbook: true}
+		caster.ActorLoad.Source.SetNumber(NumberManaFloor, tc.floor)
 		w := &World{entities: []Entity{caster}, game: newGameProfile(ScriptROM1)}
 		w.ImportAutoHealing(SelfSlot, 50)
 		if got := w.globalHealAllowed(0); got != tc.want {
-			t.Errorf("mana %d floor %#x: allowed %v, want %v", tc.mana, tc.floor, got, tc.want)
+			t.Errorf("mana %d floor %#x: allowed %v, want %v", tc.mana, uint32(tc.floor), got, tc.want)
 		}
 	}
 }
 
-func TestEscortHealComparesSignedWords(t *testing.T) {
+func TestEscortHealComparesWholeNumbers(t *testing.T) {
 	for _, tc := range []struct {
 		hp, mana, maxMana int32
 		percent           uint32
 		want              bool
 	}{
 		{49, 9, 50, 0, false}, {49, 10, 50, 0, true}, {49, 11, 50, 0, true},
-		{49, 32767, 50, 0, true}, {49, 32768, 50, 0, false},
+		{49, 32767, 50, 0, true}, {49, 32768, 50, 0, true},
 		{49, 10, 100, 102, true}, {49, 10, 100, 103, false}, {49, 10, 100, 104, false},
-		{49, 10, 32767, 50, true}, {49, 10, 40000, 50, false},
+		{49, 10, 32767, 50, true}, {49, 10, 40000, 50, true}, {49, 10, 40000, 101, false},
 		{99, 10, 100, 1, false}, {49, 10, 100, 1, true}, {99, 10, 99, 1, true},
 	} {
 		t.Run(fmt.Sprint(tc), func(t *testing.T) {
@@ -162,13 +162,13 @@ func TestEscortHealFloorWithoutAPercentage(t *testing.T) {
 	}
 }
 
-func TestSecondGameHumanHealReadsTheSignedManaWord(t *testing.T) {
+func TestSecondGameHumanHealReadsTheWholeMana(t *testing.T) {
 	for _, tc := range []struct {
 		mana int32
 		cost uint16
 		want bool
 	}{{4, 3, false}, {5, 3, true}, {6, 3, true}, {19, 20, false}, {20, 20, true}, {21, 20, true},
-		{32767, 3, true}, {32768, 3, false}} {
+		{32767, 3, true}, {32768, 3, true}} {
 		w, _, heal := computerSupportFixture(t, true, SelfSlot, 0, tc.mana, true, false, 3)
 		e := &w.entities[0]
 		e.MaxMana, e.HP, e.Book = 65535, e.MaxHP-10, Spellbook{}

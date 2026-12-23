@@ -36,7 +36,7 @@ func TestTrainedHumanMissionUsesOriginalFoldOrderAndCombat(t *testing.T) {
 		{"capacity order", 900, 2, 20, 20},
 		{"floor before modifier", 30000, 2, 8, 8},
 		{"negative signed final", 900, 65506, -12, 1},
-		{"word wrap before sign", 900, 32760, -32758, 1},
+		{"sum stops at the word's end", 900, 32760, 32767, 63},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := data.HumanState{Body: 41, Reaction: 35, Mind: 20, Spirit: 15, Weight: 40, Health: 110, HealthMax: 130, HealthPeriod: 100, ManaPeriod: 50,

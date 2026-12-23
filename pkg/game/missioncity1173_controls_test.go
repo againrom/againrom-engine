@@ -64,7 +64,7 @@ func TestNativeMission1173MaintainedPoolsAndTypedLoad(t *testing.T) {
 	}
 	// A wounded actor, a combat basis that differs from the derive, a source
 	// actor and pools past the record's width write the actor's current
-	// values; a face past seven bits writes the first face.
+	// values, a pool past its signed word the word's end; a face past seven bits writes the first face.
 	for name, change := range map[string]func(*sim.Entity){
 		"wounded": func(e *sim.Entity) { e.HP-- }, "to_hit": func(e *sim.Entity) { e.ToHit++ }, "face": func(*sim.Entity) {},
 		"source": func(e *sim.Entity) { e.ActorLoad.Source.Class = 2 }, "wide_pool": func(e *sim.Entity) { e.HP, e.MaxHP = 65536, 65536 }} {
@@ -78,7 +78,7 @@ func TestNativeMission1173MaintainedPoolsAndTypedLoad(t *testing.T) {
 			t.Fatal(name, "current Human refused:", err)
 		}
 		health, toHit := binary.LittleEndian.Uint16(target.Scalar2[16:]), binary.LittleEndian.Uint16(target.RawA6)
-		if health != uint16(min(bad.HP, 65535)) || toHit != uint16(bad.ToHit) || name == "face" && target.Scalar1[2]&0x7f != 1 {
+		if health != uint16(min(bad.HP, 32767)) || toHit != uint16(bad.ToHit) || name == "face" && target.Scalar1[2]&0x7f != 1 {
 			t.Fatalf("%s: written health %d to-hit %d face %d", name, health, toHit, target.Scalar1[2])
 		}
 	}

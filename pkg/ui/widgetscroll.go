@@ -542,6 +542,10 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 			rowText = l.captions(f, m)
 		}
 		top, count := m.Visible()
+		hover, over := 0, false
+		if l.Look != nil && pointerOK {
+			hover, over = l.RowAt(pointer)
+		}
 		for i := 0; i < count && i < l.Rows; i++ {
 			r := l.Row(i)
 			item := m.Rows()[top+i]
@@ -564,7 +568,7 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 					outline(dst, r, listSelectEdge)
 				}
 			}
-			if l.Look != nil && pointerOK && pointer.In(r) {
+			if over && hover == i {
 				ink = l.Look.Hover
 			}
 			if item.Ink != (color.RGBA{}) {
@@ -572,12 +576,7 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 			}
 			box := l.rowTextBox(r, item)
 			x, width := box.Min.X, box.Dx()
-			if item.IconFree {
-				if item.Icon != nil {
-					at := image.Pt(r.Min.X+listMarkInset, r.Min.Y-listMarkRise)
-					draw.Draw(dst, item.Icon.Bounds().Sub(item.Icon.Bounds().Min).Add(at), item.Icon, item.Icon.Bounds().Min, draw.Over)
-				}
-			} else if item.Icon != nil || item.IconCell {
+			if !item.IconFree && (item.Icon != nil || item.IconCell) {
 				side := listIconSide(l.rowIconPitch(r))
 				editorBlit(dst, item.Icon, screenRect{X: float64(r.Min.X + l.textInset()), Y: float64(r.Min.Y + 1), W: float64(side), H: float64(side)}, false)
 			}
@@ -644,6 +643,16 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 		for i := 0; i < l.Rows; i++ {
 			if r := l.Row(i); r.Max.Y-1 < l.Rect.Max.Y {
 				drawListRule(dst, r)
+			}
+		}
+	}
+	if m != nil && f != nil {
+		// A free picture rises over the rule of the row above.
+		top, count := m.Visible()
+		for i := 0; i < count && i < l.Rows; i++ {
+			if item := m.Rows()[top+i]; item.IconFree {
+				at := l.Row(i).Min.Add(image.Pt(listMarkInset, -listMarkRise))
+				drawPicture(dst, item.Icon, at, dst.Bounds(), pictureOver)
 			}
 		}
 	}

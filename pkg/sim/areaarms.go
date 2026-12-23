@@ -31,6 +31,7 @@ type areaArm struct {
 	footprint    bool // MAGIC-FIREDIV-047
 	onMiss       bool // a weapon rider applies without a living hit
 	poison       bool
+	attaches     bool // a cloud that lands a unit Effect (MAGIC-899)
 	// heldToNextPulse: the effect a cloud pulse lands lasts at least until
 	// the next pulse renews it, so a body standing in the cloud keeps it
 	// between pulses (DIV-4834, DIV-4835).
@@ -53,12 +54,12 @@ var areaArms = [...]areaArm{
 	{arm: 3, layer: 0, clears: []uint16{3, 7, 8}, uncapped: true, scorches: true, ambient: true,
 		overlay: areaOverlay{drawn: true, slot: 0}},
 	{arm: 4, layer: noAreaLayer, stages: 2, stage: fireSacrificeStage, firstStageDelay: 1, sacrifice: true},
-	{arm: 7, layer: 1, clears: []uint16{7, 3}, overlay: areaOverlay{drawn: true, slot: 2, secondPass: true}},
-	{arm: 8, layer: 2, clears: []uint16{8}, yieldsTo: 3, poison: true,
+	{arm: 7, layer: 1, attaches: true, clears: []uint16{7, 3}, overlay: areaOverlay{drawn: true, slot: 2, secondPass: true}},
+	{arm: 8, layer: 2, attaches: true, clears: []uint16{8}, yieldsTo: 3, poison: true,
 		overlay: areaOverlay{drawn: true, slot: 3, secondPass: true}},
 	{arm: 9, layer: noAreaLayer, stages: 6, stage: acidStreamStage, firstStageDelay: 1},
-	{arm: 12, layer: 4, clears: []uint16{12, 17}, cancels: 17, unattributed: true, heldToNextPulse: true},
-	{arm: 17, layer: 5, clears: []uint16{12, 17}, cancels: 12, heldToNextPulse: true},
+	{arm: 12, layer: 4, attaches: true, clears: []uint16{12, 17}, cancels: 17, unattributed: true, heldToNextPulse: true},
+	{arm: 17, layer: 5, attaches: true, clears: []uint16{12, 17}, cancels: 12, heldToNextPulse: true},
 	{arm: 19, layer: 3, blocks: true, clears: []uint16{19}, inert: true, unattributed: true,
 		overlay: areaOverlay{drawn: true, slot: 1}},
 	{arm: 21, layer: noAreaLayer, stages: 32, stage: meteorStormStage, firstStageDelay: 1, draws: true},
@@ -110,6 +111,11 @@ func areaArmBlocks(arm uint16) bool {
 func AreaArmInert(arm uint16) bool {
 	a, _ := areaArmOf(arm)
 	return a.inert
+}
+
+func AreaArmAttaches(arm uint16) bool {
+	a, _ := areaArmOf(arm)
+	return a.attaches
 }
 
 func AreaArmAmbient(arm uint16) bool {

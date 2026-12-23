@@ -139,12 +139,17 @@ func TestNativeItemHistoryAvailabilityAndDispatcherGates(t *testing.T) {
 			}
 		})
 	}
-	item = nativeHistoryItem(SourceShield, ItemEffect{Kind: 17, Operand: 30}, ItemEffect{Kind: 41}, ItemEffect{Kind: 16, Operand: 0xffff})
+	item = nativeHistoryItem(SourceShield, ItemEffect{Kind: 17, Operand: 30}, ItemEffect{Kind: 41}, ItemEffect{Kind: 16, Operand: 0xffffffff})
 	w = nativeItemHistoryWorld(t, item, [64]byte{})
 	Step(w, []Command{Equip(0, 0, 2)})
 	b = w.entities[0].NativeBasis
 	if binary.LittleEndian.Uint16(b.Modifier[4:]) != 0 || binary.LittleEndian.Uint16(b.Modifier[44:]) != 0 || !b.ModifierByteKnown(4) || !b.ModifierByteKnown(44) {
 		t.Fatal("empty arm prelude or signed absorption floor lost its literal zero", b)
+	}
+	w = nativeItemHistoryWorld(t, nativeHistoryItem(SourceShield, ItemEffect{Kind: 16, Operand: 0xffff}), [64]byte{})
+	Step(w, []Command{Equip(0, 0, 2)})
+	if b = w.entities[0].NativeBasis; b.ModifierByteKnown(44) || b.ModifierByteKnown(45) || !b.ModifierByteKnown(42) {
+		t.Fatal("an absorption past the word was kept as its low bits", b)
 	}
 }
 

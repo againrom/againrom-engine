@@ -46,7 +46,8 @@ func meleeFixture() data.Weapon {
 // TestARangedWeaponFoldsGeneralAndFireOutsideThePhysicalPair is DIV-363's
 // ranged half. Attack type 11 leaves the physical pair and Defence alone,
 // ignores the weapon's own ToHit, adds General to live accuracy, and adds its
-// byte pair to the existing third component before assigning Fire.
+// pair to the existing third component, each byte stopping at 255 (DIV-7018),
+// before assigning Fire.
 func TestARangedWeaponFoldsGeneralAndFireOutsideThePhysicalPair(t *testing.T) {
 	base := baseCombat()
 	base.SecondaryDamage = data.SecondaryDamage{Base: 200, Spread: 220, Selector: 4}
@@ -63,8 +64,13 @@ func TestARangedWeaponFoldsGeneralAndFireOutsideThePhysicalPair(t *testing.T) {
 		t.Errorf("ToHit = %d, want bearer %d + General 17 (weapon ToHit %d is not used)",
 			got.ToHit, base.ToHit, w.ToHit)
 	}
-	if want := (data.SecondaryDamage{Base: 44, Spread: 24, Selector: 0}); got.SecondaryDamage != want {
-		t.Errorf("SecondaryDamage = %+v, want wrapped byte adds and Fire selector %+v", got.SecondaryDamage, want)
+	if want := (data.SecondaryDamage{Base: 255, Spread: 255, Selector: 0}); got.SecondaryDamage != want {
+		t.Errorf("SecondaryDamage = %+v, want both bytes at their top and Fire selector %+v", got.SecondaryDamage, want)
+	}
+	low := base
+	low.SecondaryDamage = data.SecondaryDamage{Base: 155, Spread: 194, Selector: 4}
+	if got, want := data.FoldWeapon(low, &w, 17).SecondaryDamage, (data.SecondaryDamage{Base: 255, Spread: 254, Selector: 0}); got != want {
+		t.Errorf("SecondaryDamage = %+v, want the plain sums that fit a byte %+v", got, want)
 	}
 	if got.Reach != w.Range {
 		t.Errorf("Reach = %d, want the weapon's own range %d", got.Reach, w.Range)

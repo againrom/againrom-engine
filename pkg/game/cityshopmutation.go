@@ -168,7 +168,7 @@ func cityConstructItem(v sim.ItemInstance, table *mapload.Table) sim.ItemInstanc
 // cityPackJoins reports whether incoming joins the held pack cell.
 func cityPackJoins(held, incoming sim.ItemInstance, table *mapload.Table) bool {
 	v, ok := cityJoinForm(held, incoming, table)
-	return ok && sim.CanMergeItemValues(held, v)
+	return ok && sim.SameUnit(held, v, sim.UnitMerge)
 }
 
 // cityShelfJoins reports whether an item returned to a shelf joins the shelf

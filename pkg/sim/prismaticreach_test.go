@@ -35,7 +35,7 @@ func TestPrismaticSideTargetsStayWithinTheRangeBound(t *testing.T) {
 		}
 		check("the primary and the foe inside the bound", 2, 3, 5)
 		w.entities[0].Skill[1] = 256
-		check("book count at 256", 2, 3)
+		check("book count at 256", 2, 3, 5, 4)
 		rule.itemCast = true
 		check("scroll count with caster range", 2, 3, 5, 4)
 		w.entities[0].Skill[1] = 0

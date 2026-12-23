@@ -34,9 +34,10 @@ func TestPlacementTailStoresFollowTheDerivationOnAHuman(t *testing.T) {
 		t.Fatalf("Body 45: health %d/%d body %d; template %d/%d: want a higher maximum and the template's live health",
 			up.HP, up.MaxHP, up.NativeBasis.Body, base.HP, base.MaxHP)
 	}
-	// The derivation's first step holds a stat at 50 (HERO-CAP-015).
-	if _, capped := tailWorld(t, mapload.DifficultyNormal, 0, alm.UnitTail{Body: 60, Mana: -1}); capped.NativeBasis.Body != 50 || capped.MaxHP <= up.MaxHP {
-		t.Fatalf("Body 60: body %d health %d, want 50 and above Body 45's %d", capped.NativeBasis.Body, capped.MaxHP, up.MaxHP)
+	// A stored stat above a potion's cap plays in full (DIV-7019).
+	_, atCap := tailWorld(t, mapload.DifficultyNormal, 0, alm.UnitTail{Body: 50, Mana: -1})
+	if _, above := tailWorld(t, mapload.DifficultyNormal, 0, alm.UnitTail{Body: 60, Mana: -1}); above.NativeBasis.Body != 60 || atCap.MaxHP <= up.MaxHP || above.MaxHP <= atCap.MaxHP {
+		t.Fatalf("Body 60: body %d health %d, want 60 and above Body 50's %d, itself above Body 45's %d", above.NativeBasis.Body, above.MaxHP, atCap.MaxHP, up.MaxHP)
 	}
 	_, down := tailWorld(t, mapload.DifficultyNormal, 0, alm.UnitTail{Body: 2, Mana: -1})
 	if down.MaxHP >= base.MaxHP || down.HP != down.MaxHP {

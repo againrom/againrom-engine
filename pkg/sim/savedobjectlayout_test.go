@@ -16,7 +16,11 @@ func TestSavedObjectLayoutsMatchEncodingBinary(t *testing.T) {
 	rng := rand.New(rand.NewSource(11))
 	for _, sample := range samples {
 		typ := reflect.TypeOf(sample)
-		size := binary.Size(sample)
+		size, wide := binary.Size(sample), 0
+		if _, ok := sample.(SourceEquipment); ok {
+			wide = 4 * int(ItemNumbers)
+			size -= wide
+		}
 		for n := 0; n < 300; n++ {
 			v := reflect.New(typ)
 			randomLayoutValue(rng, v.Elem())
@@ -26,6 +30,7 @@ func TestSavedObjectLayoutsMatchEncodingBinary(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			want = want[:len(want)-wide]
 			if typ.Kind() != reflect.Uint8 && typ.Kind() != reflect.Uint16 && typ.Kind() != reflect.Uint32 && typ.Kind() != reflect.Uint64 {
 				got, ok := appendSavedObjectLayout([]byte{0xaa}, value)
 				if !ok || !bytes.Equal(got, want) {
@@ -40,7 +45,7 @@ func TestSavedObjectLayoutsMatchEncodingBinary(t *testing.T) {
 				y.Elem().Set(x.Elem())
 				ref := &savedObjectReader{data: data}
 				if b := ref.take(uint64(size)); b != nil {
-					_, ref.err = binary.Decode(b, binary.LittleEndian, x.Interface())
+					_, ref.err = binary.Decode(append(bytes.Clone(b), make([]byte, wide)...), binary.LittleEndian, x.Interface())
 				}
 				fast := &savedObjectReader{data: data}
 				if typ.Kind() == reflect.Bool {

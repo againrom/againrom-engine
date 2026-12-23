@@ -309,7 +309,7 @@ func (w *World) approach(s *routeScratch, i int) int {
 		return -1
 	}
 	ti := indexOfEntity(w.entities, w.entities[i].AttackTarget)
-	if ti < 0 || w.invisibleToActor(i, ti) {
+	if ti < 0 || !w.entities[i].swingBegun() && w.invisibleToActor(i, ti) {
 		w.entities[i].clearActiveAttack()
 		w.restAt(s, i)
 		return -1
@@ -652,6 +652,11 @@ func (w *World) walkTo(s *routeScratch, i int, x, y int32) {
 // hold, and wrapping it would turn a killing blow into a resurrection.
 const minHP int32 = -2147483648
 
+// swingBegun: until its recovery ends it asks no sight (R2-ENGINE-5800).
+func (e *Entity) swingBegun() bool {
+	return e.AttackPhase == AttackCharging || e.AttackPhase == AttackCasting || e.AttackPhase == AttackRelaxing
+}
+
 // advanceAttack advances one attack cycle, with at most one blow or release.
 // Ready loads the wind-up and pays its first tick in the same turn. At zero,
 // a blow rechecks weaponSpell and releases an eligible staff spell immediately
@@ -680,10 +685,8 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 	} else {
 		ti = indexOfEntity(w.entities, e.AttackTarget)
 		// A loaded order on a vetoed victim ends here, and so does an attack on
-		// a hidden one; a begun swing asks neither until its recovery ends
-		// (R2-ENGINE-5800).
-		begun := e.AttackPhase == AttackCharging || e.AttackPhase == AttackCasting || e.AttackPhase == AttackRelaxing
-		if ti >= 0 && !w.entities[ti].OffMap && (begun || !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti)) {
+		// a hidden one.
+		if ti >= 0 && !w.entities[ti].OffMap && (e.swingBegun() || !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti)) {
 			position, closed, valid = w.entities[ti], w.closedOn(i, ti), true
 			victimOwner = position.Owner
 			flight = w.rangedExtra(*e, position)
@@ -913,7 +916,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	a, t := &w.entities[ai], &w.entities[ti]
 	attackerID, victimID := a.ID, t.ID
-	if !w.blowInReach(*a, *t) || !t.hasHealth() && !(w.game.blow.unguardedMaxBlows && (t.MaxHP < 0 || t.MaxHP == 0 && t.HP > 0)) {
+	if !w.blowInReach(*a, *t) || !t.hasHealth() && !(w.game.blow.unguardedMaxBlows && (t.MaxHP < 0 || t.MaxHP == 0 && t.InLife(LifeStanding))) {
 		return
 	}
 	if w.game.blow.flyerRefusal && w.refusesFlyerBlow(ai, *t) {

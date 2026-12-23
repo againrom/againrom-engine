@@ -9,7 +9,7 @@ func TestRouteSearchFootprintAndStepAdmission(t *testing.T) {
 		w := walkStepWorld(t, second, mover, walkStepUnit(2, 7, 6, 0))
 		s := newRouteScratch(w)
 		route, ok := w.searchRoute(s, 0, unitRelation, dynamicWindow, scaledBudget, exactGoal, 6, 5)
-		if ok == second || !second && (len(route) != 1 || route[0] != (cell{6, 5})) {
+		if ok || len(route) != 0 {
 			t.Fatalf("near route %v, ok %t, second game %t", route, ok, second)
 		}
 		if w.advanceStep(s, 0, cell{6, 5}, false) != stepBlocked || w.entities[0].X != 5 {

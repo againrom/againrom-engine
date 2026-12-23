@@ -67,7 +67,8 @@ func frameInstanceHashes(t *testing.T) map[string]string {
 	return out
 }
 
-// pinnedFrameHashes were recorded before the frames became specs.
+// pinnedFrameHashes were recorded before the frames became specs; the second
+// world map card since the cards stand 166 apart (TEXT-328).
 var pinnedFrameHashes = map[string]string{
 	"cell/{138 116 70 255}/false": "a77a3c9932c458a9",
 	"cell/{138 116 70 255}/true":  "87db8cf236114237",
@@ -88,7 +89,7 @@ var pinnedFrameHashes = map[string]string{
 	"shelloutline/false":          "e297e7ca8af32da0",
 	"shelloutline/true":           "fcc1473bee45cdb4",
 	"worldmapcard/0":              "a3589423eb7351d2",
-	"worldmapcard/1":              "48047d72ad639eb1",
+	"worldmapcard/1":              "26c53c3941330aed",
 }
 
 // TestFrameInstancesKeepTheirPixels pins the pixels of every frame that moved

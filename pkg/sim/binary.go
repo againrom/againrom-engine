@@ -3429,6 +3429,9 @@ func (w *World) unmarshalBinary(data []byte) error {
 	if err := weighted.applySavedObjects(objects); err != nil {
 		return err
 	}
+	if err := weighted.decodeWideNumbers(wideNumbers, wideNumberOfSavedItem); err != nil {
+		return err
+	}
 	if err := weighted.decodeInstanceWeights(data[weightStart:weightEnd]); err != nil {
 		return err
 	}

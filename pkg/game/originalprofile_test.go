@@ -266,10 +266,10 @@ func TestOriginalProfile1107RawHighPoolWordsAreNotLoadArithmetic(t *testing.T) {
 		sim.Step(ms.World, nil)
 	}
 	e = poolEntity(t, ms.World, 91)
-	// Consumer reads 65530/65535 as -6/-1; health's signed maximum gate
-	// leaves its raw fraction untouched. Neither result is a LOAD rewrite.
-	if e.HP != 10 || e.HealthHundredths != 255 || e.Mana != -7 || e.ManaHundredths != 0 {
-		t.Fatal("signed read of raw pool words", e)
+	// The consumer reads both maxima whole (DIV-7018): each pool fills to its
+	// own. Neither result is a LOAD rewrite.
+	if e.HP != 65535 || e.HealthHundredths != 55 || e.Mana != 65535 || e.ManaHundredths != 0 {
+		t.Fatal("whole read of pools past a signed word", e)
 	}
 }
 

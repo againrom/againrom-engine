@@ -22,6 +22,7 @@ func TestCurrentPartyWeaponUsesHeldObjectAndDefinition(t *testing.T) {
 			Definition: sim.SourceWeaponDefinition{Present: true, AttackType: 12, Charge: -1, Relax: 11},
 			Spell:      sim.SourceItemSpell{Present: true, ID: 2}},
 		Effects: []sim.ItemEffect{{Kind: 41, Operand: uint32(0xfff9)<<16 | 1}, {Kind: 41, Operand: 2}}}
+	// The to-hit field is a signed word: 54321 reads as -11215.
 	binary.LittleEndian.PutUint16(item.SourceEquipment.Attack[:], 54321)
 	item.SourceEquipment.Attack[14], item.SourceEquipment.Attack[15] = 91, 17
 	binary.LittleEndian.PutUint16(item.SourceEquipment.Defence[:], 12345)
@@ -31,7 +32,7 @@ func TestCurrentPartyWeaponUsesHeldObjectAndDefinition(t *testing.T) {
 		t.Fatal("held weapon duplicated in supplement")
 	}
 	got := policy.restore(item, false, table)
-	if got == nil || got.Code != stale.Code || got.Row != 37 || got.ToHit != 54321 || got.Defence != 12345 ||
+	if got == nil || got.Code != stale.Code || got.Row != 37 || got.ToHit != -11215 || got.Defence != 12345 ||
 		got.DamageBase != 91 || got.DamageSpread != 17 || got.Range != 3 || got.AttackType != 12 ||
 		got.ChargeTime != -1 || got.RelaxTime != 11 || got.Weight != -3 || got.SpellPower != -7 ||
 		got.SpellName != string([]byte{0xc8, 0xf1, 0xea, 0xf0, 0xe0, '_', '2'}) {

@@ -18,8 +18,6 @@ const lifeStateRuleFile = "pkg/sim/world.go"
 // asked from. The key is "<file>:<function>:<constant as written>"; the value
 // is the reason.
 var lifeStateKept = map[string]string{
-	"pkg/game/worldsave.go:projectDeadActors:-32768":                            "the 16-bit bounds of a saved health word, a range check",
-	"pkg/game/worldsave.go:projectDeadActors:32767":                             "the 16-bit bounds of a saved health word, a range check",
 	"pkg/sim/originalpools.go:ImportOriginalActorPools:-32768":                  "the 16-bit bounds of a saved health word, a range check",
 	"pkg/sim/originalpools.go:ImportOriginalActorPools:32767":                   "the 16-bit bounds of a saved health word, a range check",
 	"pkg/game/currenthealthadmission.go:currentAdmissionHealthByIdentity:65535": "the 16-bit width of a parsed health word, a range check",

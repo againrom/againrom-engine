@@ -4,7 +4,8 @@ import "testing"
 
 // A mage under Retreat runs the ordinary acquisition when no living hostile
 // stands in the flee radius, so it heals its wounded team mate; with a living
-// hostile in the radius it keeps walking away and casts nothing (AI-RETREAT-273).
+// hostile in the radius it walks away and casts nothing (AI-RETREAT-273). Past
+// the radius it heals a mate its side sees (DIV-4872).
 func TestARetreatingMageHealsOnlyWhenNoLivingHostileIsNear(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -14,7 +15,7 @@ func TestARetreatingMageHealsOnlyWhenNoLivingHostileIsNear(t *testing.T) {
 	}{
 		{"clear radius", false, 0, true},
 		{"clear radius, second game", true, 0, true},
-		{"hostile in the radius", false, 4, false},
+		{"hostile in the radius", false, 4, true},
 		{"hostile in the radius, second game", true, 4, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -40,6 +41,9 @@ func TestARetreatingMageHealsOnlyWhenNoLivingHostileIsNear(t *testing.T) {
 			}
 			for n := 0; n < 200; n++ {
 				Step(w, nil)
+				if len(w.bookCasts) != 0 && w.retreatFleeing(0) {
+					t.Fatalf("step %d: a cast with a living hostile in the flee radius", n)
+				}
 			}
 			healed := spAt(t, w, 2).HP > 40
 			if healed != tc.wantHeal {

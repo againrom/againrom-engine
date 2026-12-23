@@ -166,7 +166,7 @@ func TestModSpellPicturesDrawInTheBookAndInFlightOnBothGames(t *testing.T) {
 			files := map[string][]byte{
 				"assets/spells/a.png":       spellPicturePNG(t, 36, 36, red),
 				"assets/spells/a-cast.16a":  regCurSheet16A(),
-				"assets/spells/a-burst.256": spellPictureSheet256(3, gold),
+				"assets/spells/a-burst.256": spellPictureSheet256(3, color.RGBA{R: gold.R / 2, G: gold.G / 2, A: 0xff}),
 			}
 			if bare != 0 {
 				src += row(bare, "icon = \"assets/spells/b.png\"\n")
@@ -205,7 +205,7 @@ func TestModSpellPicturesDrawInTheBookAndInFlightOnBothGames(t *testing.T) {
 				t.Fatal("the cast picture lost the install row's homing")
 			}
 			if b := f.Projectiles.Sheets[burst]; b == nil || len(b.Frames) != 3 || b.Phases != 3 || b.Frames[0].Pixels[0] != gold {
-				t.Fatalf("burst picture %d: %+v, want the mod's three gold frames", burst, b)
+				t.Fatalf("burst picture %d: %+v, want the mod's three frames at twice their palette colour, gold (SPR256-205)", burst, b)
 			}
 			if before.Projectiles.Sheets[burst] != nil {
 				t.Fatal("the fixture install already draws the burst")

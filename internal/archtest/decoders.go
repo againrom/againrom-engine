@@ -35,10 +35,7 @@ var decoderTranslations = map[string]string{
 // DecoderComposerDebt is the files the town composer moves onto the decoders.
 // The list may only fall: each entry must still hold a finding, and a file
 // that holds none must leave the list in the same commit.
-var DecoderComposerDebt = map[string]bool{
-	"cmd/schoolcheck/main.go":     true,
-	"cmd/townsquarecheck/main.go": true,
-}
+var DecoderComposerDebt = map[string]bool{}
 
 // DecoderFinding is one site and the shape found there.
 type DecoderFinding struct {

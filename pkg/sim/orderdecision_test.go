@@ -232,7 +232,7 @@ func TestFirstGameOrderCellsKeepTheirBytes(t *testing.T) {
 			want := map[string]uint64{
 				"body veto": 17157284657881764089, "body flier": 2656693272788140708,
 				"body reserve": 18085316621644716136, "saved acquisition": 11465139470068790403,
-				"joined score": 5348864682282054721, "cover preference": 2199002247402380554,
+				"joined score": 5348864682282054721, "cover preference": 7302902234668619361,
 				"idle escort": 16410490491839632455, "computer support": 1085492860677328990,
 				"empty guard": 15679626204088644423, "empty pursuit": 15888789541174563191,
 				"empty none": 17122016091738015506, "repick range": 16341346082256859235,

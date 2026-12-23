@@ -367,6 +367,11 @@ func TestResolvedTemporaryCasterUsesItsCarriedCellsAndNoAnimationHook(t *testing
 // and asks for no cast sound (ANIM-491).
 func TestBuildingCastShotStartsAtTheRecordCell(t *testing.T) {
 	mw := spWorld(t)
+	w, err := sim.NewSpelledWorld(1, mw.world.Bounds(), sim.ModeCanonical, nil, nil, nil, []sim.SpellRule{{ID: spFireBall, Delivery: 2}, {ID: 8, Delivery: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mw.world = w
 	plays := recordSpellSounds(mw)
 	ball := sim.ScriptCastEvent{Building: true, Target: 2, Spell: spFireBall, FromX: 2, FromY: 2, ToX: 9, ToY: 6}
 	mw.bindFlightInputs()

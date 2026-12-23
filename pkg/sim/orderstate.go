@@ -45,12 +45,13 @@ type orderState struct {
 	book   castPhase
 	bookAt int
 	// cell reports a book record aimed at a cell.
-	cell   bool
-	wait   bool
-	scroll uint8
-	queued bool
-	step   bool
-	strike bool
+	cell     bool
+	wait     bool
+	scroll   uint8
+	scrollAt int
+	queued   bool
+	step     bool
+	strike   bool
 }
 
 const (
@@ -81,7 +82,7 @@ func (w *World) orderState(e *Entity) orderState {
 	}
 	s.wait = e.CastWait != 0
 	if k, ok := w.scrollIndex(e.ID); ok {
-		s.scroll = scrollReserved
+		s.scroll, s.scrollAt = scrollReserved, k
 		if w.scrollCasts[k].Started {
 			s.scroll = scrollStarted
 		}

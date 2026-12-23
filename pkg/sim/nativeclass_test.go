@@ -238,7 +238,7 @@ func TestOriginalBookRangeUsesOrdinarySignedWords(t *testing.T) {
 	}{
 		{"projected named level", 1, 110, 10, 10, 12},
 		{"signed low sum", 1, -10, -10, 10, 10},
-		{"signed wide Mind word", 1, 100, 65546, 10, 12},
+		{"Mind past the word", 1, 0, 65546, 10, 13},
 		{"general has no named projection", 0, 200, -100, 10, 12},
 		{"power ceiling", 1, 110, 40, 10, 13},
 		{"zero base", 1, 100, 100, 0, 0},

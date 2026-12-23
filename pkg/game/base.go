@@ -41,7 +41,7 @@ func (f *FrontEnd) NewGameMission() int {
 // Obtaining the opener commits nothing, as NewGameOpener's own.
 func (f *FrontEnd) DirectNewGame(n int) ui.MapOpener {
 	return func() (*ui.Viewer, ui.MapTick, ui.MapOrder, ui.MapCadence, ui.MapAffect, ui.MapAdvance, ui.MapAttack, ui.MapGrab, ui.MapStance, ui.MapMarch, error) {
-		open, err := f.prepareNewGameWith(n, 0, missionPartyOf(baseHeroSpread(f.Base().Profile), false, f.StartWeapon.Value(), f.Bodies, f.Table))
+		open, err := f.prepareNewGameWith(n, 0, MissionPartyAs(false, f.StartWeapon.Value(), f.Bodies, f.Table, baseHeroSpread(f.Base().Profile)))
 		if err != nil {
 			return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, err
 		}

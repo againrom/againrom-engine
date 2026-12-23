@@ -450,7 +450,7 @@ func TestInstantThirtyFourFellsAUnitItWritesToZero(t *testing.T) {
 	}
 }
 
-func TestInstantThirtyFourRevivesAnAuthoredBodyAndSignExtendsItsWord(t *testing.T) {
+func TestInstantThirtyFourRevivesAnAuthoredBodyAndStoresAWholeNumber(t *testing.T) {
 	body := engFighter(1, 2, 5, 5)
 	body.HP, body.Defence = 0, 40
 	PrepareAuthoredBody(&body)
@@ -469,12 +469,17 @@ func TestInstantThirtyFourRevivesAnAuthoredBodyAndSignExtendsItsWord(t *testing.
 
 	laNode(w, ScriptInstant{Op: ScriptInstantProperty, Unit: 1, HasUnit: true,
 		Args: [scriptParams]int32{propertyHealth, 0xffff}})
+	if got := laEnt(t, w, 1); got.HP != 0xffff || got.Decay != DecayNone {
+		t.Fatalf("script health 65535 produced HP %d decay %d, want it whole and standing", got.HP, got.Decay)
+	}
+	laNode(w, ScriptInstant{Op: ScriptInstantProperty, Unit: 1, HasUnit: true,
+		Args: [scriptParams]int32{propertyHealth, -1}})
 	if got := laEnt(t, w, 1); got.HP != -1 || got.Decay != DecayNone {
-		t.Fatalf("script word 0xffff produced HP %d decay %d, want signed -1 and no fall yet", got.HP, got.Decay)
+		t.Fatalf("script health -1 produced HP %d decay %d, want -1 and no fall yet", got.HP, got.Decay)
 	}
 	Step(w, nil)
 	if got := laEnt(t, w, 1); got.HP != -1 || got.Decay != DecayFallen {
-		t.Fatalf("after its actor pass script word 0xffff produced HP %d decay %d, want signed -1/fallen", got.HP, got.Decay)
+		t.Fatalf("after its actor pass script health -1 produced HP %d decay %d, want -1/fallen", got.HP, got.Decay)
 	}
 }
 

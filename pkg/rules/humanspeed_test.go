@@ -3,8 +3,9 @@ package rules
 import "testing"
 
 // The expected words are written out from SAV-1116's step order: the penalty
-// and its floor act on the base, the modifier is added afterwards as a word,
-// and a negative sum clears the modifier rather than the speed.
+// and its floor act on the base, the modifier is added afterwards, and a
+// negative sum clears the modifier rather than the speed. The sum stops at the
+// ends of a word (DIV-7018).
 func TestHumanSpeedAppliesTheOverloadBeforeTheModifier(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
@@ -20,7 +21,8 @@ func TestHumanSpeedAppliesTheOverloadBeforeTheModifier(t *testing.T) {
 		{"a negative sum keeps the speed and clears the modifier", 20, -15, 6020, 301, -9, 0},
 		{"a zero sum keeps the modifier", 20, -6, 6020, 301, 0, -6},
 		{"a negative modifier above the floor stays", 20, -15, 0, 301, 5, -15},
-		{"the word add wraps", 32767, 1, 0, 301, -32768, 0},
+		{"the sum stops at the word's top", 32767, 1, 0, 301, 32767, 1},
+		{"the sum stops at the word's bottom", -32768, -1, 0, 301, -32768, 0},
 		{"a load above a word is compared whole", 20, 5, 40000, 301, 11, 5},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -37,8 +37,8 @@ func placedDamage(t *testing.T, table *Table) (base, spread int32, alwaysHits bo
 // bytes and its strike reads back (R2-ENGINE-483, R2-ENGINE-478 step 1): an
 // arm-0 pair with a minimum of 128 or more, or a spread above the minimum
 // plus 255, keeps whole fifteens, the base at most 127 of them and the spread
-// at most 255; any other pair is stored in the bytes as it is; the
-// always-hits arm is stored unencoded. The first game keeps the columns.
+// at most 255, and one past what they hold stays whole (DIV-7018); any other
+// pair is stored in the bytes as it is; the always-hits arm is stored unencoded. The first game keeps the columns.
 // Fails while the second game keeps the exact columns.
 func TestASecondGameCreatureDealsTheDamageItsRowBytesHold(t *testing.T) {
 	for _, tc := range []struct {
@@ -49,7 +49,8 @@ func TestASecondGameCreatureDealsTheDamageItsRowBytesHold(t *testing.T) {
 	}{
 		{"strong minimum", 200, 300, -1, [2]int32{195, 90}, [2]int32{200, 100}, false},
 		{"wide spread", 100, 500, -1, [2]int32{90, 390}, [2]int32{100, 400}, false},
-		{"capped", 2000, 6000, 0, [2]int32{1905, 3825}, [2]int32{2000, 4000}, false},
+		{"most the bytes hold", 1905, 5730, 0, [2]int32{1905, 3825}, [2]int32{1905, 3825}, false},
+		{"past the bytes", 2000, 6000, 0, [2]int32{2000, 4000}, [2]int32{2000, 4000}, false},
 		{"within the bytes", 20, 50, -1, [2]int32{20, 30}, [2]int32{20, 30}, false},
 		{"edge of the bytes", 127, 382, -1, [2]int32{127, 255}, [2]int32{127, 255}, false},
 		{"spread past a byte under the minimum plus 255", 100, 400, -1, [2]int32{100, 44}, [2]int32{100, 300}, false},

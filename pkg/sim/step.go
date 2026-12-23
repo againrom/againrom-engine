@@ -1021,7 +1021,7 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		}
 		e = &w.entities[i]
 		if weaponRelease && e.AttackPhase != AttackCasting && e.PendingOrder.Kind == PendingScroll {
-			w.loseScroll(id)
+			w.loseScroll(i)
 			e = &w.entities[i]
 		}
 		// Completion is observed separately from the next executor invocation.

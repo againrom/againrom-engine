@@ -159,10 +159,9 @@ func coverTarget(t *testing.T, second bool, subjectReach uint8, hidden EntityID,
 	return w.entities[0].AttackTarget
 }
 
-// A second-game defender whose defended unit has a range below 2 drops the
-// flyers from its list; a longer range keeps them first. The first game does
-// the same.
-func TestSecondDefenderDropsFlyersForAShortRangeUnit(t *testing.T) {
+// A defender takes no flyer at any range: its list reads a cell's ground slot
+// alone (AI-1260, R2-ENGINE-2690).
+func TestDefenderDropsFlyersAtAnyRange(t *testing.T) {
 	flyer := engFighter(3, SelfSlot, 22, 20)
 	flyer.Domain = DomainAir
 	ground := engFighter(4, SelfSlot, 24, 20)
@@ -174,7 +173,8 @@ func TestSecondDefenderDropsFlyersForAShortRangeUnit(t *testing.T) {
 	}{
 		{"first game, short range", false, 1, 4},
 		{"second game, short range", true, 1, 4},
-		{"second game, range 2", true, 2, 3},
+		{"first game, range 2", false, 2, 4},
+		{"second game, range 2", true, 2, 4},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := coverTarget(t, tc.second, tc.reach, 0, flyer, ground); got != tc.want {

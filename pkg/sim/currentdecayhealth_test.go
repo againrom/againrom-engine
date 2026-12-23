@@ -22,8 +22,8 @@ func TestCurrentDecayHealthPublishesOnlyExistingBasis(t *testing.T) {
 		}
 		e.HP, e.CurrentProfileBasis = -32768, ProfileOriginalCurrent
 		decaySessionHealth(&e)
-		if e.HP != 32767 || present && e.ActorLoad.Source.Stats[8] != 32767 {
-			t.Fatal("source-domain decay lost word arithmetic or its basis")
+		if e.HP != -32769 || present && (e.ActorLoad.Source.Stats[8] != 0x8000 || e.ActorLoad.Source.Number(NumberHealth) != -32769) {
+			t.Fatal("source-domain decay wrapped past the word or lost its basis")
 		}
 		e.setCurrentHealth(noCorpseHP)
 		if e.HP != noCorpseHP || present && e.ActorLoad.Source.Stats[8] != uint16(e.HP) || !present && e.ActorLoad.Source != (SourceActor{}) {

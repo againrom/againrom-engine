@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
+
+	"againrom/pkg/intmath"
 )
 
 func TestCurrentPoolsFollowRuntimeMutations(t *testing.T) {
@@ -69,14 +71,15 @@ func TestCurrentPoolWordsKeepSignedDebit(t *testing.T) {
 	for _, tc := range []struct {
 		mana, cost, want int32
 	}{
-		{0, -32768, -32768},
+		{0, -32768, 32768},
+		{-32768, 1, -32769},
 		{0, -1, 1},
 		{32767, 32767, 0},
 	} {
 		e := Entity{Mana: tc.mana, ActorLoad: ActorLoad{Present: true, Source: SourceActor{Class: 2}}}
 		debitBook(&e, SpellRule{ManaCost: tc.cost, bookInstance: true})
-		if e.Mana != tc.want || e.ActorLoad.Source.Stats[11] != uint16(tc.want) {
-			t.Fatal("debit changed signed arithmetic or left stale source word", tc, e)
+		if e.Mana != tc.want || e.ActorLoad.Source.Stats[11] != intmath.Word(tc.want) || e.ActorLoad.Source.Number(NumberMana) != tc.want {
+			t.Fatal("debit changed signed arithmetic or left stale source number", tc, e)
 		}
 	}
 }

@@ -312,14 +312,16 @@ func TestSetModItemsWeaponRowRefusesDamageTheByteWouldWrap(t *testing.T) {
 		tab.Materials = fixtureScale{names: []string{"Iron", "Leather", "Hard Leather"}, doubles: [][]float64{{0, 0, 1, 1, 1, 1, 1, 1, 0}, {0, 0, 0.5, 0.2, 1, 1, 0.3, 1, 0}, {0, 0, 0.6, 0.4, 1, 1, 0.6, 1, 1}}}
 		return tab
 	}
+	// The kinds fire and water, 11 and 12, fold into the second component, which
+	// has bytes only; any other weapon's pair is whole (DIV-7018).
 	for _, c := range []struct {
 		params map[string]int32
 		want   string
 	}{
 		{map[string]int32{"damage-min": 100}, `mod "m": data/items.toml:24: weapon row "star": damage-min is 100 and damage-max is 0`},
 		{map[string]int32{"damage-min": 80, "damage-max": 40}, `damage-min is 80 and damage-max is 40`},
-		{map[string]int32{"damage-min": 130, "damage-max": 140}, `damage-min 130 and damage-max 140 scale to base 260 and spread 20 at tier "Common" material "Iron"`},
-		{map[string]int32{"damage-min": 0, "damage-max": 130}, `scale to base 0 and spread 260 at tier "Common" material "Iron"`},
+		{map[string]int32{"kind": 11, "damage-min": 130, "damage-max": 140}, `damage-min 130 and damage-max 140 scale to base 260 and spread 20 at tier "Common" material "Iron"`},
+		{map[string]int32{"kind": 12, "damage-min": 0, "damage-max": 130}, `scale to base 0 and spread 260 at tier "Common" material "Iron"`},
 	} {
 		err := itemFront(big()).SetModItems(mod.ItemData{Rows: []mod.ItemRow{testWeapon("m", "star", "Dagger", c.params)}})
 		if err == nil || !strings.Contains(err.Error(), c.want) {
@@ -327,10 +329,13 @@ func TestSetModItemsWeaponRowRefusesDamageTheByteWouldWrap(t *testing.T) {
 		}
 	}
 	// In order and within a byte on every pair the masks allow: 127 * 2 = 254.
-	if err := itemFront(big()).SetModItems(mod.ItemData{Rows: []mod.ItemRow{testWeapon("m", "star", "Dagger", map[string]int32{"damage-min": 100, "damage-max": 127})}}); err != nil {
-		t.Errorf("an in-order row within a byte is refused: %v", err)
+	for _, params := range []map[string]int32{{"damage-min": 100, "damage-max": 127}, {"kind": 11, "damage-min": 100, "damage-max": 127},
+		{"damage-min": 130, "damage-max": 140}, {"damage-min": 0, "damage-max": 1_000_000_000}} {
+		if err := itemFront(big()).SetModItems(mod.ItemData{Rows: []mod.ItemRow{testWeapon("m", "star", "Dagger", params)}}); err != nil {
+			t.Errorf("%v: an in-order row its fields hold is refused: %v", params, err)
+		}
 	}
-	// A shipped row: its final masks and damage are held to a byte too. The
+	// A shipped row made a fire weapon: its final masks and damage are held to a byte too. The
 	// Rare tier doubles the Common one here, so a change of damage-max 127 and
 	// a [[material]] that allows Rare Iron overflow together, each alone not.
 	rare := func() *mapload.Table {
@@ -339,9 +344,14 @@ func TestSetModItemsWeaponRowRefusesDamageTheByteWouldWrap(t *testing.T) {
 		return tab
 	}
 	damage := mod.ItemChange{Mod: "m", File: "data/items.toml", Line: 30, Item: "Dagger"}
+	plain := damage
 	for _, p := range mod.ChangeParams() {
-		if p.Key == "damage-max" {
-			damage.Params = []mod.WeaponParamValue{{WeaponParam: p, Value: 127, Line: 31}}
+		switch p.Key {
+		case "damage-max":
+			damage.Params = append(damage.Params, mod.WeaponParamValue{WeaponParam: p, Value: 127, Line: 31})
+			plain.Params = append(plain.Params, mod.WeaponParamValue{WeaponParam: p, Value: 127, Line: 31})
+		case "kind":
+			damage.Params = append(damage.Params, mod.WeaponParamValue{WeaponParam: p, Value: 11, Line: 32})
 		}
 	}
 	pair := testMaterial("m", "Dagger", "Rare", "Iron", true)
@@ -351,6 +361,7 @@ func TestSetModItemsWeaponRowRefusesDamageTheByteWouldWrap(t *testing.T) {
 	}{
 		{mod.ItemData{Changes: []mod.ItemChange{damage}}, ""},
 		{mod.ItemData{Rows: []mod.ItemRow{pair}}, ""},
+		{mod.ItemData{Changes: []mod.ItemChange{plain}, Rows: []mod.ItemRow{pair}}, ""},
 		{mod.ItemData{Changes: []mod.ItemChange{damage}, Rows: []mod.ItemRow{pair}},
 			`mod "m": data/items.toml:`},
 	} {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 
 	"againrom/pkg/formats/sav"
@@ -205,9 +206,12 @@ func TestBoundAttachmentTypeHealingPreservesNonzero(t *testing.T) {
 }
 
 func TestOtherAttachedSpellRowsKeepTheirType(t *testing.T) {
+	// The 15 spells that attach an Effect to a unit state its type (MAGIC-899).
+	typed := []uint16{5, 7, 8, 10, 12, 15, 16, 17, 18, 20, 22, 23, 24, 27, 28}
 	for spell := uint16(0); spell < sim.SpellIDLimit; spell++ {
-		if spell == 5 || spell == 10 || spell == 15 || spell == 16 || spell == 18 || spell == 22 || spell == 23 || spell == 24 {
-			continue
+		var want uint16
+		if slices.Contains(typed, spell) {
+			want = 2*spell + 8
 		}
 		e := sim.ActiveEffect{Target: 7, Spell: spell, Kind: sim.EffectHealthRegeneration, Mode: sim.EffectDuration, Magnitude: 3, Remaining: 128}
 		record, err := newEffectAttachment(e)
@@ -215,8 +219,8 @@ func TestOtherAttachedSpellRowsKeepTheirType(t *testing.T) {
 			t.Fatal(err)
 		}
 		value, err := savedEffectRecord(&record)
-		if err != nil || value.Token.T0E != 0 || value.Value.Kind != 8 || value.Token.RuntimeID != 0 {
-			t.Fatalf("other row %d changed: %+v: %v", spell, value, err)
+		if err != nil || value.Token.T0E != want || value.Value.Kind != 8 || value.Token.RuntimeID != 0 {
+			t.Fatalf("row %d states type %d, want %d: %+v: %v", spell, value.Token.T0E, want, value, err)
 		}
 	}
 }

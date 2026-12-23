@@ -562,11 +562,13 @@ func defaultHeroName(t *mapload.Table, mage, female bool) string {
 // male fighter's, or the male mage's when mage is true. defaultHeroName reads
 // it off t, so the same bytes the generator's name field opens with name a
 // hero who never saw the field.
-func MissionPartyAs(mage bool, w *data.Weapon, list data.BodyList, t *mapload.Table) []mapload.PartyMember {
-	return missionPartyOf(PartySpread(), mage, w, list, t)
-}
-
-func missionPartyOf(spread data.Spread, mage bool, w *data.Weapon, list data.BodyList, t *mapload.Table) []mapload.PartyMember {
+//
+// stats, when given, are the hero's statistics in place of PartySpread.
+func MissionPartyAs(mage bool, w *data.Weapon, list data.BodyList, t *mapload.Table, stats ...data.Spread) []mapload.PartyMember {
+	spread := PartySpread()
+	if len(stats) != 0 {
+		spread = stats[0]
+	}
 	class, female := defaultChargenAxes()
 	if mage {
 		class = true

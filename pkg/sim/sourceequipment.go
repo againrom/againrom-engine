@@ -22,7 +22,8 @@ type SourceEquipment struct {
 	EffectsUnsupported            bool
 	// Wide keeps the whole value of a number its byte or word is too narrow
 	// for, read and written through Number and SetNumber.
-	Wide [ItemNumbers]int32
+	// Empty, it is left out of JSON, which a saved item's anchor is a hash of.
+	Wide [ItemNumbers]int32 `json:",omitzero"`
 }
 
 func (s SourceEquipment) Validate() error {

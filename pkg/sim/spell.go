@@ -2574,6 +2574,10 @@ var healArmTakers = [...]func(w *World, e Entity) bool{
 	healArmNoUnit:     func(*World, Entity) bool { return false },
 }
 
+// healArmIdles: the arm heals an idle mage; the second game's idle heal is
+// the support choice's own first step (R2-ENGINE-5796).
+var healArmIdles = [...]bool{healArmHumanUnits: true, healArmNoUnit: false}
+
 // victimInReach reports whether e holds a unit victim it can strike from
 // where it stands.
 func (w *World) victimInReach(e Entity) bool {
@@ -2664,9 +2668,7 @@ func (w *World) autoCastOrder(ci int) []SpellRule {
 	}
 	// A computer mage's unbidden heal is supportCast's (AI-963, R2-ENGINE-2041).
 	_, computer := w.computerSupport(w.entities[ci])
-	// The second game's idle heal is the support choice's own first step
-	// (R2-ENGINE-5796).
-	if heal, ok := w.unarmedHeal(ci); ok && w.game.healArm == healArmHumanUnits && !computer && !underCommand(w.entities[ci]) && !w.inCombat(ci) {
+	if heal, ok := w.unarmedHeal(ci); ok && healArmIdles[w.game.healArm] && !computer && !underCommand(w.entities[ci]) && !w.inCombat(ci) {
 		order = append(order, heal)
 	}
 	if hasArmed && !armedFirst {

@@ -443,18 +443,17 @@ func SpeakerPortrait(face *image.RGBA, window image.Rectangle) *image.RGBA {
 // viewers show the same notice" would then be true by mutation rather than by
 // design.
 func AuthoredDialogueLayout() Dialog {
-	return authoredNotice(Dialog{
-		Style:              NoticeStyleDialogue,
-		Box:                image.Rect(noticeBoxX, noticeBoxY, noticeBoxX+noticeBoxW, noticeBoxY+noticeBoxH),
-		Text:               image.Rect(noticeTextX, noticeTextY, noticeTextX+noticeTextW, noticeTextY+noticeTextH),
-		Button:             image.Rect(noticeButtonX, noticeButtonY, noticeButtonX+noticeButtonW, noticeButtonY+noticeButtonH),
-		Portrait:           image.Rect(noticePortraitX, noticePortraitY, noticePortraitX+noticePortraitW, noticePortraitY+noticePortraitH),
-		TextBesidePortrait: image.Rect(noticeFaceTextX, noticeFaceTextY, noticeFaceTextX+noticeFaceTextW, noticeFaceTextY+noticeFaceTextH),
-		PortraitAt:         image.Pt(noticeFaceAtX, noticeFaceAtY),
-		PortraitWindow:     image.Rect(noticeFaceDefX, noticeFaceDefY, noticeFaceDefX+noticeFaceW, noticeFaceDefY+noticeFaceDefH),
-		PortraitFill:       color.RGBA{A: 0xff},
-		PortraitBorder:     dialogueNoticeInks.edge,
-	}, dialogueNoticeInks)
+	d := authoredNotice(dialogueNoticeInks)
+	d.Style = NoticeStyleDialogue
+	d.Box = image.Rect(noticeBoxX, noticeBoxY, noticeBoxX+noticeBoxW, noticeBoxY+noticeBoxH)
+	d.Text = image.Rect(noticeTextX, noticeTextY, noticeTextX+noticeTextW, noticeTextY+noticeTextH)
+	d.Button = image.Rect(noticeButtonX, noticeButtonY, noticeButtonX+noticeButtonW, noticeButtonY+noticeButtonH)
+	d.Portrait = image.Rect(noticePortraitX, noticePortraitY, noticePortraitX+noticePortraitW, noticePortraitY+noticePortraitH)
+	d.TextBesidePortrait = image.Rect(noticeFaceTextX, noticeFaceTextY, noticeFaceTextX+noticeFaceTextW, noticeFaceTextY+noticeFaceTextH)
+	d.PortraitAt = image.Pt(noticeFaceAtX, noticeFaceAtY)
+	d.PortraitWindow = image.Rect(noticeFaceDefX, noticeFaceDefY, noticeFaceDefX+noticeFaceW, noticeFaceDefY+noticeFaceDefH)
+	d.PortraitFill, d.PortraitBorder = color.RGBA{A: 0xff}, dialogueNoticeInks.edge
+	return d
 }
 
 // noticeInks are a plain notice's colours; the box and its button share two.
@@ -466,12 +465,13 @@ var (
 )
 
 // authoredNotice is the one builder of the notices this project ships: the
-// geometry d with the authored button, line pitch and inks.
-func authoredNotice(d Dialog, inks noticeInks) Dialog {
-	d.ButtonLabel, d.Pitch = AuthoredNoticeButton, noticePitch
-	d.Fill, d.Border, d.TextColor = inks.box, inks.edge, inks.text
-	d.ButtonFill, d.ButtonBorder, d.ButtonText = inks.button, inks.edge, inks.text
-	return d
+// authored button, line pitch and inks; the caller sets the geometry.
+func authoredNotice(inks noticeInks) Dialog {
+	return Dialog{
+		ButtonLabel: AuthoredNoticeButton, Pitch: noticePitch,
+		Fill: inks.box, Border: inks.edge, TextColor: inks.text,
+		ButtonFill: inks.button, ButtonBorder: inks.edge, ButtonText: inks.text,
+	}
 }
 
 // The outcome notice's box, in the design space. EVERY NUMBER HERE IS OURS: the
@@ -494,12 +494,12 @@ const (
 
 // AuthoredOutcomeLayout is the outcome notice this project ships.
 func AuthoredOutcomeLayout() Dialog {
-	return authoredNotice(Dialog{
-		Box:      image.Rect(outcomeBoxX, outcomeBoxY, outcomeBoxX+outcomeBoxW, outcomeBoxY+outcomeBoxH),
-		Text:     image.Rect(outcomeTextX, outcomeTextY, outcomeTextX+outcomeTextW, outcomeTextY+outcomeTextH),
-		Button:   image.Rect(outcomeButtonX, outcomeButtonY, outcomeButtonX+outcomeButtonW, outcomeButtonY+outcomeButtonH),
-		GrowText: true,
-	}, outcomeNoticeInks)
+	d := authoredNotice(outcomeNoticeInks)
+	d.Box = image.Rect(outcomeBoxX, outcomeBoxY, outcomeBoxX+outcomeBoxW, outcomeBoxY+outcomeBoxH)
+	d.Text = image.Rect(outcomeTextX, outcomeTextY, outcomeTextX+outcomeTextW, outcomeTextY+outcomeTextH)
+	d.Button = image.Rect(outcomeButtonX, outcomeButtonY, outcomeButtonX+outcomeButtonW, outcomeButtonY+outcomeButtonH)
+	d.GrowText = true
+	return d
 }
 
 // AuthoredSuccessLayout carries the compiled campaign-success geometry from

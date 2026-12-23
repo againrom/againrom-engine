@@ -112,7 +112,7 @@ func TestTheAutomaticChoiceSeesWhatItsSidePerceives(t *testing.T) {
 		{name: "first game", want: "sees 101111111101 near 3 far 3 heal 1 support [0 3 4 6 7 9 11] " +
 			"side 101100111101 own 100000000101 hash 9f340f34117cec98"},
 		{name: "second game", second: true, want: "sees 101111111101 near 3 far 3 heal 1 support [0 3 4 6 7 9 11] " +
-			"side 101100111101 own 100000000101 hash 02ac173234dd1aa3"},
+			"side 101100111101 own 100000000101 hash d7b1e6e930029999"},
 	} {
 		games[tc.second] = true
 		t.Run(tc.name, func(t *testing.T) {

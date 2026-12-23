@@ -7,9 +7,12 @@ import (
 )
 
 // altSystemKey is the set of keys that act with Alt held (MENU-082): the
-// digit row's 1..9, the numpad's 0..9, S and B..Y.
-func altSystemKey(k ebiten.Key) bool {
+// digit row's 1..9, the numpad's 0..9, S and B..Y; in the second game F10 too,
+// a quick key Alt changes nothing of (R2-ENGINE-5840).
+func altSystemKey(k ebiten.Key, second bool) bool {
 	switch {
+	case k == ebiten.KeyF10:
+		return second
 	case k >= ebiten.KeyDigit1 && k <= ebiten.KeyDigit9:
 		return true
 	case k >= ebiten.KeyNumpad0 && k <= ebiten.KeyNumpad9:
@@ -22,9 +25,10 @@ func altSystemKey(k ebiten.Key) bool {
 
 func TestMissionBindingsAltActsOnlyOnTheSystemKeys(t *testing.T) {
 	for _, profile := range []string{"", "pickup-p"} {
+		second := profile != ""
 		rows := missionBindings(missionKeyProfiles[profile])
 		for _, b := range rows {
-			if !altSystemKey(b.key) && b.alt.admits(true) {
+			if !altSystemKey(b.key, second) && b.alt.admits(true) {
 				t.Errorf("profile %q: row %s (action %d) acts with Alt held", profile, b.name, b.action)
 			}
 		}
@@ -33,6 +37,7 @@ func TestMissionBindingsAltActsOnlyOnTheSystemKeys(t *testing.T) {
 			key  ebiten.Key
 			want bool
 		}{
+			{"alt-f10", ebiten.KeyF10, second},
 			{"alt-f12", ebiten.KeyF12, false},
 			{"alt-backspace", ebiten.KeyBackspace, false},
 			{"alt-f2", ebiten.KeyF2, false},

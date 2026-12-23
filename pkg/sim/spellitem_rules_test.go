@@ -445,13 +445,13 @@ func TestWornKindNineManaItemNeedsAPoolAndStopsAtTheMaximum(t *testing.T) {
 	}
 }
 
-func TestChargesOnlyStatPotionClampsThroughTheDeriveCeiling(t *testing.T) {
+func TestChargesOnlyStatPotionAddsInFullAboveTheCap(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
 		second bool
 		want   int32
-	}{{false, 51}, {true, 71}} {
+	}{{false, 71}, {true, 71}} {
 		actor := spEnt(1, 2, 2)
 		actor.Owner, actor.HP, actor.MaxHP = SelfSlot, 40, 100
 		actor.Humanoid, actor.TypeID, actor.Mind = true, HumanTypeID, 70

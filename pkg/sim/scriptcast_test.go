@@ -109,7 +109,7 @@ func TestAResolvedTemporaryCasterReportsItsSourceAndDestinationOnce(t *testing.T
 		Spell: uint8(scAreaSpell), Power: 20}}
 
 	report := StepReported(w, nil)
-	want := ScriptCastEvent{Spell: scAreaSpell, FromX: 7, FromY: 8, ToX: 30, ToY: 31}
+	want := ScriptCastEvent{Spell: scAreaSpell, FromX: 7, FromY: 8, ToX: 30, ToY: 31, Silent: true}
 	if len(report.ScriptCasts) != 1 || !reflect.DeepEqual(report.ScriptCasts[0], want) {
 		t.Fatalf("script cast events = %+v, want [%+v]", report.ScriptCasts, want)
 	}

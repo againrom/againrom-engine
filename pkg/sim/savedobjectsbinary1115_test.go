@@ -77,6 +77,11 @@ func binaryObjectsWorld1115(t *testing.T) *World {
 
 func TestSavedObjectsBinary1115FullRegistryAndLiveHandlesRoundTrip(t *testing.T) {
 	w := binaryObjectsWorld1115(t)
+	// A number past its byte stays whole in the registry and in the live item.
+	for i := range w.carried[0] {
+		w.carried[0][i].SourceEquipment.SetNumber(ItemDamageSpread, 592)
+		w.savedObjects.item(w.carried[0][i].ObjectID).Value.SourceEquipment.SetNumber(ItemDamageSpread, 592)
+	}
 	form := mustMarshal(t, w)
 	span := int(binary.LittleEndian.Uint32(form[len(form)-entityIDFloorLen-spellDeliverySpanLen-36:]))
 	start := len(form) - entityIDFloorLen - spellDeliverySpanLen - 36 - span

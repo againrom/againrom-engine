@@ -49,7 +49,11 @@ func TestAFighterBookListsACarriedScrollAtItsSpellsCell(t *testing.T) {
 	if e := book[4]; e.ID != 24 || !e.Unavailable || e.ItemCast == nil || e.ItemCast.Index != 0 || e.ItemCast.Key != itemCastKey(bookScrollItem(24)) {
 		t.Fatalf("cell 4: %+v item cast %+v", book[4], book[4].ItemCast)
 	}
-	book[4].ItemCast = nil
+	// A double-click of the cell reads the scroll (R2-ENGINE-5803).
+	if e := book[4]; !e.SelfCastable || bare[4].SelfCastable {
+		t.Fatalf("cell 4 casts on the reader: %v with the scroll, %v without, want only with it", e.SelfCastable, bare[4].SelfCastable)
+	}
+	book[4].ItemCast, book[4].SelfCastable = nil, false
 	if !reflect.DeepEqual(book, bare) {
 		t.Fatal("a cell other than the scroll's changed")
 	}

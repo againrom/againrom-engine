@@ -163,7 +163,7 @@ func TestSourceBookSignedCostAndRawDefensiveConsumers(t *testing.T) {
 		admitted    bool
 	}{
 		{32767, 32766, 32766, false}, {32767, 32767, 0, true},
-		{32768, 0, -32768, true}, {65535, 0, 1, true}, {1, 65535, 65535, false},
+		{32768, 0, 32768, true}, {65535, 0, 1, true}, {1, 65535, 65534, true},
 	} {
 		e := sourceMage1101(1, 1, BookSpell{5, 2, tc.cost})
 		e.Mana = tc.mana

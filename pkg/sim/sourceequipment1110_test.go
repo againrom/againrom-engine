@@ -58,9 +58,7 @@ func TestSourceEquipment1110EveryOwnerAndDistinctOperands(t *testing.T) {
 	// The detached scroll owner shares the same generic instance persistence.
 	w.scrollCasts = []ScrollCast{{Caster: 2, Item: item}}
 	b := make([]byte, sourceEquipmentLen)
-	if _, err := binary.Encode(b, binary.LittleEndian, item.SourceEquipment); err != nil {
-		t.Fatal(err)
-	}
+	putSourceEquipment(b, &item.SourceEquipment)
 	if len(b) != 77 || b[0] != 1 || b[1] != 37 || b[2] != 3 || !bytes.Equal(b[3:27], item.SourceEquipment.Attack[:]) || !bytes.Equal(b[27:49], item.SourceEquipment.Defence[:]) || b[49] != 1 || binary.LittleEndian.Uint32(b[50:54]) != 11 || binary.LittleEndian.Uint32(b[54:]) != 2 {
 		t.Fatal("literal source item layout")
 	}

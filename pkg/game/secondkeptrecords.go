@@ -349,7 +349,7 @@ func secondPartyState(h *formHolding, i int) (uint32, bool) {
 		return secondStoodState, state == townBuiltState && !hero
 	}
 	health, err := savedStructureValue(r, "Health")
-	return secondStoodState, state == 0 && err == nil && int16(health) > 0 && (hero || h.carriedMember(i))
+	return secondStoodState, state == 0 && err == nil && sim.LifeStanding.Holds(int64(int16(health)), 0, false) && (hero || h.carriedMember(i))
 }
 
 // carriedMember reports whether record i is a member the party brought into

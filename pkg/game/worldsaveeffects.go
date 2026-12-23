@@ -18,8 +18,12 @@ func newEffectAttachment(e sim.ActiveEffect) (sav.DocumentRecordData, error) {
 	}
 	row := sim.SavedEffectObject{E0C: uint8(e.Spell), Value: sim.ItemEffect{Kind: kind, Mode: uint8(e.Mode), Operand: shopstock.PackOperand(intmath.Word(e.Magnitude), e.Remaining)}}
 	row.Token.T0C = row.E0C
+	attaches := sim.AreaArmAttaches(e.Spell)
 	switch e.Spell { // MAGIC-899
-	case 5, 7, 8, 10, 12, 15, 16, 17, 18, 20, 22, 23, 24, 27, 28:
+	case 5, 10, 15, 16, 18, 20, 22, 23, 24, 27, 28:
+		attaches = true
+	}
+	if attaches {
 		row.Token.T0E = 2*e.Spell + 8
 	}
 	if kind := blankEffectKinds[e.Spell]; kind != sim.EffectNone && kind == e.Kind {

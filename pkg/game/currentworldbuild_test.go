@@ -151,8 +151,8 @@ func TestCurrentActorProjectionHasNoSourceOrWidthAdmission(t *testing.T) {
 		t.Fatal(err)
 	}
 	health, err := savedStructureValue(&doc.Objects[binding.ObjectIndex-1], "Health")
-	if err != nil || health != uint32(uint16(e.HP)) {
-		t.Fatal("ordinary word does not carry the current low bits", health, err)
+	if err != nil || health != 32767 {
+		t.Fatal("a health past the word is not written as the word's end", health, err)
 	}
 	if len(e.Values().Widths) < 2 {
 		t.Fatal("wide current pools have no explicit width residue")

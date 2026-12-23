@@ -89,6 +89,7 @@ func TestComputerMageHealsItsOwnSideAndAllies(t *testing.T) {
 		second      bool
 		control     uint32
 		healHostile bool
+		setting     AutoCastSetting
 		others      []Entity
 		wantHealed  []EntityID
 		wantSpared  []EntityID
@@ -101,13 +102,17 @@ func TestComputerMageHealsItsOwnSideAndAllies(t *testing.T) {
 		{name: "second game computer keeps a hostile that also carries the allied bit", second: true, control: computer, healHostile: true, others: []Entity{both}, wantHealed: []EntityID{6}},
 		{name: "second game computer keeps the allied bit beside the hostile bit on a plain row", second: true, control: computer, others: []Entity{both}, wantHealed: []EntityID{6}},
 		{name: "second game human leaves a hostile that also carries the allied bit on a plain row", second: true, control: human, others: []Entity{both}, wantSpared: []EntityID{6}},
-		{name: "second game human keeps the neutral tier", second: true, control: human, others: []Entity{neutral}, wantHealed: []EntityID{2}},
-		{name: "second game human keeps a hostile on a row that heals hostiles", second: true, control: human, healHostile: true, others: []Entity{foe}, wantHealed: []EntityID{5}},
+		{name: "second game human with the Neutral box heals a neutral", second: true, control: human, setting: AutoCastMinimum | AutoCastNeutral, others: []Entity{neutral}, wantHealed: []EntityID{2}},
+		{name: "second game human without the Neutral box leaves a neutral", second: true, control: human, setting: AutoCastMinimum | AutoCastOwn | AutoCastAllies, others: []Entity{neutral, ally}, wantHealed: []EntityID{3}, wantSpared: []EntityID{2}},
+		{name: "second game human leaves a hostile on a row that heals hostiles", second: true, control: human, healHostile: true, setting: AutoCastMinimum | autoCastTargets, others: []Entity{foe, neutral}, wantHealed: []EntityID{2}, wantSpared: []EntityID{5}},
 		{name: "first game computer keeps the neutral tier", control: computer, others: []Entity{neutral}, wantHealed: []EntityID{2}},
 		{name: "first game computer keeps a hostile on a row that heals hostiles", control: computer, healHostile: true, others: []Entity{foe}, wantHealed: []EntityID{5}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w, heal := computerHealWorld(t, tc.second, tc.control, tc.healHostile, tc.others...)
+			if tc.setting != 0 && !w.SetAutoCast(healCasterOwner, tc.setting) {
+				t.Fatal("automatic casting setting was refused")
+			}
 			got := healTargets(w, heal)
 			for _, id := range tc.wantHealed {
 				if got[id] == 0 {

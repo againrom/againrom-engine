@@ -120,15 +120,21 @@ func TestMapChoiceSelectOkAndCancel(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				// The mark starts 4 right of the row's edge and 2 above its top,
+				// 30 left of the name (R2-ENGINE-5859, R2-ENGINE-5862). The
+				// row's last two lines may hold the next row's mark.
 				r := box.Row(row)
-				side := listIconSide(box.rowIconPitch(r))
 				n := 0
-				for y := r.Min.Y + 1; y < r.Min.Y+1+side; y++ {
-					for x := r.Min.X + box.textInset(); x < r.Min.X+box.textInset()+side; x++ {
-						if pix.RGBAAt(x, y) != pix.RGBAAt(r.Min.X+box.textInset()-2, y) {
+				for y := r.Min.Y; y < r.Max.Y-2; y++ {
+					for x := r.Min.X + 4; x < r.Min.X+4+30; x++ {
+						if pix.RGBAAt(x, y) != pix.RGBAAt(r.Min.X+2, y) {
 							n++
 						}
 					}
+				}
+				corner := mapChoiceHostIconImage().RGBAAt(0, 0)
+				if at := r.Min.Add(image.Pt(4, -2)); n > 0 && pix.RGBAAt(at.X, at.Y) != corner {
+					t.Fatalf("row %d: the mark's corner is not at %v", row, at)
 				}
 				return n
 			}

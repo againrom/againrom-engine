@@ -224,11 +224,21 @@ func TestNativeModifierEquipmentWidthsAndKnowledgeDependencies(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		whole, past := [64]bool{}, 0
+		for n := range whole {
+			whole[n] = true
+		}
 		for n := 0; n < 16; n += 2 {
-			want := binary.LittleEndian.Uint16(raw[42+n:]) + binary.LittleEndian.Uint16(o.Equipment.Defence[n:])
-			if binary.LittleEndian.Uint16(got.Value[42+n:]) != want {
+			sum := int32(int16(binary.LittleEndian.Uint16(raw[42+n:]))) + int32(int16(binary.LittleEndian.Uint16(o.Equipment.Defence[n:])))
+			if sum != int32(int16(sum)) {
+				whole[42+n], whole[43+n] = false, false
+				past++
+			} else if binary.LittleEndian.Uint16(got.Value[42+n:]) != uint16(sum) {
 				t.Fatal("word width", class, n)
 			}
+		}
+		if got.Known != whole || past == 0 || past == 8 {
+			t.Fatal("known words", class, past, got.Known)
 		}
 		for n := 16; n < 22; n++ {
 			if got.Value[42+n] != raw[42+n]+o.Equipment.Defence[n] {
@@ -241,8 +251,13 @@ func TestNativeModifierEquipmentWidthsAndKnowledgeDependencies(t *testing.T) {
 			}
 		}
 		back, err := UpdateNativeModifierEquipment(got.Value, got.Known, NativeModifierRemove, o, NativeModifierEquipmentLiterals{})
-		if err != nil || back.Value != raw {
-			t.Fatal("inverse full operand", err)
+		if err != nil || back.Known != whole {
+			t.Fatal("inverse knowledge", err)
+		}
+		for n := range raw {
+			if whole[n] && back.Value[n] != raw[n] {
+				t.Fatal("inverse full operand", n)
+			}
 		}
 		o.DefenceKnown[0] = false
 		raw[42] = 0

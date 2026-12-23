@@ -187,14 +187,14 @@ func (s *SourceEquipment) Held(n ItemNumber) int32 { return s.field(n).held() }
 // SetNumber writes v into n's field and keeps v beside a field it exceeds.
 func (s *SourceEquipment) SetNumber(n ItemNumber, v int32) { s.Wide[n] = s.field(n).set(v) }
 
-// The wide section: one row for each wide value, in entity or item order.
-// A World without one writes nothing, so its bytes and digest are the ones a
-// World of ordinary numbers has. A row is a kind, an entity id or item
-// ordinal, the number and its value.
+// The wide section: one row for each wide value, in order. A World without one
+// writes nothing, so its bytes and digest stay. A row is a kind, an entity id,
+// item ordinal or registry index, the number and its value.
 const (
 	wideNumberRowLen      = 10
 	wideNumberOfActor     = 0
 	wideNumberOfItem      = 1
+	wideNumberOfSavedItem = 2
 	wideNumberFlag        = 1 << 30
 	actorLoadSpanMask     = 1<<30 - 1
 	sourceEquipmentPrefix = 1 << 31
@@ -208,6 +208,13 @@ func (w *World) eachWideNumber(visit func(kind byte, key uint32, n uint8, v int3
 	w.eachSourceEquipment(func(o uint32, _ uint16, s *SourceEquipment) {
 		s.eachWide(func(n ItemNumber, _, v int32) { visit(wideNumberOfItem, o, uint8(n), v) })
 	})
+	if w.savedObjects == nil {
+		return
+	}
+	for i := range w.savedObjects.Items {
+		s := &w.savedObjects.Items[i].Value.SourceEquipment
+		s.eachWide(func(n ItemNumber, _, v int32) { visit(wideNumberOfSavedItem, uint32(i), uint8(n), v) })
+	}
 }
 
 // eachWide visits each number that exceeds its field, with what the field holds.
@@ -256,25 +263,30 @@ func (w *World) encodeWideNumbers(b []byte, off int) int {
 }
 
 // decodeWideNumbers reads the rows of one kind; the World holds the actors
-// before it holds the items.
+// before the items, and the items before the registry.
 func (w *World) decodeWideNumbers(rows []byte, kind byte) error {
 	if len(rows)%wideNumberRowLen != 0 {
 		return fmt.Errorf("sim: invalid wide number span")
 	}
 	items := map[uint32]*SourceEquipment{}
-	if kind == wideNumberOfItem {
+	switch {
+	case kind == wideNumberOfItem:
 		w.eachSourceEquipment(func(o uint32, _ uint16, s *SourceEquipment) { items[o] = s })
+	case kind == wideNumberOfSavedItem && w.savedObjects != nil:
+		for i := range w.savedObjects.Items {
+			items[uint32(i)] = &w.savedObjects.Items[i].Value.SourceEquipment
+		}
 	}
 	for ; len(rows) != 0; rows = rows[wideNumberRowLen:] {
 		key, n, v := binary.LittleEndian.Uint32(rows[1:]), rows[5], int32(binary.LittleEndian.Uint32(rows[6:]))
-		if rows[0] > wideNumberOfItem {
+		if rows[0] > wideNumberOfSavedItem {
 			return fmt.Errorf("sim: invalid wide number kind")
 		}
 		if rows[0] != kind {
 			continue
 		}
 		ok := false
-		if kind == wideNumberOfItem {
+		if kind != wideNumberOfActor {
 			if s := items[key]; s != nil && n < uint8(ItemNumbers) {
 				ok = widenField(s.field(ItemNumber(n)), &s.Wide[n], v)
 			}

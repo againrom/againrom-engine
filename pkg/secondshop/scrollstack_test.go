@@ -57,8 +57,8 @@ func scrollStackLine(tb Tables, seed uint32, factor int) (string, []Item) {
 				rows = append(rows, it)
 				continue
 			}
-			// The record was drawn before an item held a loaded word, and while it named its city origins; a drawn row holds neither.
-			h.Write([]byte(strings.NewReplacer(" LoadedWord:0", "", " InnMarked:false", "", " Owners:", " CityOrigins:[] Owners:").Replace(fmt.Sprintf("%d %+v;", k, it))))
+			// The record was drawn before an item held a loaded word or whole numbers beside its fields, and while it named its city origins; a drawn row holds none of them.
+			h.Write([]byte(strings.NewReplacer(" LoadedWord:0", "", " InnMarked:false", "", " Wide:[0 0 0 0 0]", "", " Owners:", " CityOrigins:[] Owners:").Replace(fmt.Sprintf("%d %+v;", k, it))))
 		}
 	}
 	return fmt.Sprintf("seed %d x%d state %d rows %x scrolls %s", seed, factor, g.State, h.Sum(nil)[:8], strings.Join(scrolls, " ")), rows

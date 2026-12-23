@@ -17,7 +17,8 @@ func TestDamageMessageUsesClientStoredHealthAndEqualityBeforeFloor(t *testing.T)
 		{"client differs from server", 40, 90, 90, nil, []string{"mf_hero/hard.wav"}},
 		{"equality at floor", -10, -9, -10, []string{"slot 205"}, nil},
 		{"below floor changed", -10, -9, -11, nil, nil},
-		{"signed word equality", 65526, 0, 65526, []string{"slot 205"}, nil},
+		// Health is a whole number: 65526 is not the word -10 (DIV-7018).
+		{"equality past a word", 65526, 0, 65526, []string{"slot 205"}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			v, effects, speech := hurtDevices(t)
@@ -29,8 +30,8 @@ func TestDamageMessageUsesClientStoredHealthAndEqualityBeforeFloor(t *testing.T)
 			if !slices.Equal(heard(effects), tc.effects) || !slices.Equal(heard(speech), tc.speech) {
 				t.Fatalf("effects=%v speech=%v", heard(effects), heard(speech))
 			}
-			if got := v.voices[1].hp; got != int(int16(tc.after)) {
-				t.Fatalf("stored=%d want %d", got, int(int16(tc.after)))
+			if got := v.voices[1].hp; got != tc.after {
+				t.Fatalf("stored=%d want %d", got, tc.after)
 			}
 		})
 	}

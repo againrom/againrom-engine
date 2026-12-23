@@ -263,8 +263,9 @@ func TestDataBinVerbCensusesTheHumansCollection(t *testing.T) {
 		name   string
 		params []int32
 	}{
-		// Body caps at 50 (raw 999), column 1: derives to 217 -- by far the
-		// largest ratio of derived to column (217), and ABOVE its column.
+		// Body 999 counts in full (DIV-7019) and its health stops at the
+		// top of 32 bits (DIV-7018): by far the largest ratio of derived to
+		// column 1, and ABOVE its column.
 		{"Strong", binRow(map[int]int32{0: 999, 4: 1})},
 		// Body 1, column 500: derives to a small POSITIVE 2 -- BELOW its
 		// column, and nowhere near the largest ratio (2/500).
@@ -291,13 +292,13 @@ func TestDataBinVerbCensusesTheHumansCollection(t *testing.T) {
 	}
 	got := out.String()
 
-	if want := "humans health: 5 row(s), column sum 613, derived sum 359"; !strings.Contains(got, want) {
+	if want := "humans health: 5 row(s), column sum 613, derived sum 2147483789"; !strings.Contains(got, want) {
 		t.Errorf("the census does not carry %q:\n%s", want, got)
 	}
 	if want := "derived above column 2, below 2, equal 1; zero column 1, zero derived 1"; !strings.Contains(got, want) {
 		t.Errorf("the census does not carry %q:\n%s", want, got)
 	}
-	if want := `largest ratio: "Strong" derived 217 against column 1`; !strings.Contains(got, want) {
+	if want := `largest ratio: "Strong" derived 2147483647 against column 1`; !strings.Contains(got, want) {
 		t.Errorf("the census does not carry %q:\n%s", want, got)
 	}
 }

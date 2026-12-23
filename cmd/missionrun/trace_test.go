@@ -76,7 +76,7 @@ func TestTheReadoutNamesEachEventInTheMapsOwnTerms(t *testing.T) {
 		"check 3 groupcount(NO GROUP) WROTE NOTHING", // the silent check
 		"it names no group",                          // and why
 		"counters won=0 lost=2",                      // the firing's LOSE and the check's own
-		"REPORT won=0 lost=2 -> undecided",           // two losses in one pass make no report
+		"REPORT won=0 lost=2 -> lost",                // two losses in one pass lose the mission (DIV-7044)
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the readout does not carry %q:\n%s", want, got)
