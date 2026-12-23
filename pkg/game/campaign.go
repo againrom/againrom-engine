@@ -4,13 +4,13 @@ import (
 	"maps"
 	"slices"
 	"sort"
-	"strings"
 
 	"againrom/pkg/campaignset"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/reg"
 	"againrom/pkg/herokind"
 	"againrom/pkg/mod"
+	"againrom/pkg/namefold"
 	"againrom/pkg/vfs"
 )
 
@@ -549,7 +549,7 @@ func ReadCampaign(r *reg.Reg) Campaign {
 		if !section.Dir {
 			continue
 		}
-		if strings.EqualFold(section.Name, generalSection) {
+		if namefold.ArchiveEqual(section.Name, generalSection) {
 			c.Declared = int(sectionInt(section, totalMissionsKey))
 			c.MercenaryCount = sectionIntSlice(section, mercenaryCountKey)
 			continue
@@ -892,7 +892,7 @@ func sectionInts(section *reg.Node, key string) []int32 {
 // sectionIntOK is a section's key as a single integer, and whether the key
 // is present as one at all.
 func sectionIntOK(section *reg.Node, key string) (int32, bool) {
-	n := childNamed(section, key)
+	n := section.Child(key)
 	if n == nil || n.Type != reg.TypeInt || n.Dir {
 		return 0, false
 	}
@@ -904,21 +904,6 @@ func sectionIntOK(section *reg.Node, key string) (int32, bool) {
 func sectionInt(section *reg.Node, key string) int32 {
 	v, _ := sectionIntOK(section, key)
 	return v
-}
-
-// childNamed is the value node a section holds under name, folded
-// case-insensitively like every other name comparison against this format, and
-// nil for a name the section does not hold or holds as a directory.
-func childNamed(section *reg.Node, name string) *reg.Node {
-	for _, ch := range section.Children {
-		if ch.Dir {
-			continue
-		}
-		if strings.EqualFold(ch.Name, name) {
-			return ch
-		}
-	}
-	return nil
 }
 
 // maxCampaignMission is the highest main mission a mod's own campaign may

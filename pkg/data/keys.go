@@ -2,7 +2,6 @@ package data
 
 import (
 	"againrom/pkg/formats/reg"
-	"againrom/pkg/namefold"
 )
 
 // One key table per registry, and one descriptor beside it.
@@ -333,36 +332,6 @@ var (
 // malformed key. So the section node and the key node are resolved here, over
 // Reg.Root, and classified against the key table's own kind.
 
-// findChild returns the first child of n whose name matches under the fold, in
-// node-table order, or nil. The format permits duplicate sibling names and
-// assigns no meaning to one, so first-in-table-order is the rule two runs agree
-// on.
-func findChild(n *reg.Node, name string) *reg.Node {
-	if n == nil {
-		return nil
-	}
-	for _, c := range n.Children {
-		if namefold.ArchiveEqual(c.Name, name) {
-			return c
-		}
-	}
-	return nil
-}
-
-// findSection returns the directory node named name among the registry's
-// top-level nodes, or nil if there is none — a name that resolves to a value
-// node rather than a directory misses, as it does through reg's own accessors.
-func findSection(r *reg.Reg, name string) *reg.Node {
-	if r == nil {
-		return nil
-	}
-	sec := findChild(r.Root, name)
-	if sec == nil || !sec.Dir {
-		return nil
-	}
-	return sec
-}
-
 // keyState is what a section says about one key: the three answers the contract
 // treats differently, kept apart.
 type keyState int
@@ -384,7 +353,7 @@ const (
 // marker, and that is a present key of length 0, not a kind fault. A non-empty
 // string where an array is expected is the fault.
 func readKey(sec *reg.Node, name string, kind keyKind) (*reg.Node, keyState) {
-	n := findChild(sec, name)
+	n := sec.Child(name)
 	if n == nil {
 		return nil, keyAbsent
 	}

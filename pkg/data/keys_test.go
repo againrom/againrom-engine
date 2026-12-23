@@ -175,27 +175,27 @@ func readerReg(t *testing.T) *reg.Reg {
 func TestFindSection(t *testing.T) {
 	r := readerReg(t)
 
-	if findSection(r, "Unit0") == nil {
-		t.Error("findSection(Unit0) = nil, want the section node")
+	if r.Section("Unit0") == nil {
+		t.Error("Section(Unit0) = nil, want the section node")
 	}
-	if findSection(r, "uNiT0") == nil {
-		t.Error("findSection(uNiT0) = nil, want the section node — names fold over ASCII")
+	if r.Section("uNiT0") == nil {
+		t.Error("Section(uNiT0) = nil, want the section node — names fold over ASCII")
 	}
-	if got := findSection(r, "Unit1"); got != nil {
-		t.Errorf("findSection(Unit1) = %v, want nil — no such section", got)
+	if got := r.Section("Unit1"); got != nil {
+		t.Errorf("Section(Unit1) = %v, want nil — no such section", got)
 	}
-	if got := findSection(r, "Version"); got != nil {
-		t.Errorf("findSection(Version) = %v, want nil — a value node is not a section", got)
+	if got := r.Section("Version"); got != nil {
+		t.Errorf("Section(Version) = %v, want nil — a value node is not a section", got)
 	}
-	if got := findSection(nil, "Unit0"); got != nil {
-		t.Errorf("findSection(nil, ...) = %v, want nil", got)
+	if got := (*reg.Reg)(nil).Section("Unit0"); got != nil {
+		t.Errorf("nil Section(...) = %v, want nil", got)
 	}
 }
 
 func TestReadKeySeparatesAbsentPresentAndWrongKind(t *testing.T) {
-	sec := findSection(readerReg(t), "Unit0")
+	sec := readerReg(t).Section("Unit0")
 	if sec == nil {
-		t.Fatal("findSection(Unit0) = nil")
+		t.Fatal("Section(Unit0) = nil")
 	}
 
 	for _, tc := range []struct {
@@ -279,10 +279,10 @@ func TestFoldBoundary(t *testing.T) {
 		t.Fatalf("Parse: %v", err)
 	}
 
-	if findSection(r, hi) == nil || findSection(r, hiFolded) == nil {
+	if r.Section(hi) == nil || r.Section(hiFolded) == nil {
 		t.Error("the ASCII byte of a name must fold even beside a byte >= 0x80")
 	}
-	if got := findSection(r, hiOther); got != nil {
-		t.Errorf("findSection(0x53 0x81) = %v, want nil — 0x80 and 0x81 are not ASCII case variants", got)
+	if got := r.Section(hiOther); got != nil {
+		t.Errorf("Section(0x53 0x81) = %v, want nil — 0x80 and 0x81 are not ASCII case variants", got)
 	}
 }

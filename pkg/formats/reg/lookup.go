@@ -6,15 +6,17 @@ import "againrom/pkg/namefold"
 // it. Neither level goes deeper than that — the full tree stays exported
 // (Reg.Root) for anything that needs to walk further.
 //
-// Matching is case-insensitive over the ASCII range only: A-Z (0x41-0x5A)
-// folds with a-z (0x61-0x7A), and every other byte — including every byte
-// >= 0x80 — compares as itself. 0xC0 and 0xFF) — see plan.md DD11.
+// Names match under the archive fold: A-Z folds with a-z and every other byte
+// compares as itself.
 
-// findChild returns the first child of n, in node-table order, whose Name
-// matches name under the ASCII-only fold, or nil if none does. The format
-// permits duplicate sibling names and assigns no meaning to one, so "first
-// in table order" is the rule two runs agree on.
-func findChild(n *Node, name string) *Node {
+// Child returns n's first child, in node-table order, whose Name matches name,
+// or nil if none does or n is nil. The format permits duplicate sibling names
+// and assigns no meaning to one, so "first in table order" is the rule two runs
+// agree on.
+func (n *Node) Child(name string) *Node {
+	if n == nil {
+		return nil
+	}
 	for _, c := range n.Children {
 		if namefold.ArchiveEqual(c.Name, name) {
 			return c
@@ -23,18 +25,25 @@ func findChild(n *Node, name string) *Node {
 	return nil
 }
 
-// lookup resolves section among r.Root's children and then key among that
-// child's children, both by findChild. It reports (nil, false) — never a
-// panic — for a missing section, a section name that resolves to a value
-// node rather than a directory, or a missing key. It does not check the
+// Section returns the top-level directory named name, or nil: a name that
+// resolves to a value node misses.
+func (r *Reg) Section(name string) *Node {
+	if r == nil {
+		return nil
+	}
+	if sec := r.Root.Child(name); sec != nil && sec.Dir {
+		return sec
+	}
+	return nil
+}
+
+// lookup resolves section by Section and then key by Child. It reports
+// (nil, false) — never a panic — for a missing section, a section name that
+// resolves to a value node rather than a directory, or a missing key. It does not check the
 // resulting node's type: that is each accessor's own job, since a directory
 // used as a value miss the same way a type mismatch does.
 func (r *Reg) lookup(section, key string) (*Node, bool) {
-	sec := findChild(r.Root, section)
-	if sec == nil || !sec.Dir {
-		return nil, false
-	}
-	k := findChild(sec, key)
+	k := r.Section(section).Child(key)
 	if k == nil {
 		return nil, false
 	}

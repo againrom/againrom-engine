@@ -236,7 +236,7 @@ func (b *SoundBank) decode(slot int) (audio.Sample, bool) {
 // contract says the section holds nothing else, and this function's job is
 // the slots it CAN resolve, not a validator for the ones it cannot.
 func sfxSlotTable(r *reg.Reg) map[int]string {
-	sec := regSection(r, "Sfx")
+	sec := r.Section("Sfx")
 	if sec == nil {
 		return nil
 	}
@@ -254,26 +254,9 @@ func sfxSlotTable(r *reg.Reg) map[int]string {
 	return out
 }
 
-// regSection finds r's top-level child named name, matching ASCII case
-// insensitively — pkg/formats/reg's own findChild convention
-// (lookup.go), reimplemented here because that fold is unexported and this
-// function reads Root directly rather than this story adding a second
-// exported accessor to a leaf package for its one caller.
-func regSection(r *reg.Reg, name string) *reg.Node {
-	if r == nil || r.Root == nil {
-		return nil
-	}
-	for _, c := range r.Root.Children {
-		if c.Dir && namefold.ArchiveEqual(c.Name, name) {
-			return c
-		}
-	}
-	return nil
-}
-
 // sfxSlotID parses a [Sfx] section key into its slot id: "Sfx" followed by a
-// positive decimal, case-insensitively on the prefix since findChild's own
-// fold is (lookup.go). Anything else — a differently spelled key, or a zero
+// positive decimal, case-insensitively on the prefix as a registry name
+// does. Anything else — a differently spelled key, or a zero
 // or negative id no slot can be — is refused rather than guessed at.
 func sfxSlotID(name string) (int, bool) {
 	if len(name) <= 3 || !namefold.ArchiveEqual(name[:3], "sfx") {

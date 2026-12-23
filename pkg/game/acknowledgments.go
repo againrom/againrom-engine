@@ -1,27 +1,15 @@
 package game
 
-import "strconv"
-
 const acknowledgmentKey = "Acknowledgement"
 
-// Missing or malformed preferences retain the enabled startup policy. Any
-// valid nonzero integer follows the original chooser's zero/nonzero gate.
+// Acknowledgments is on unless 0 is stored.
 func (s OptionsStore) Acknowledgments() (bool, error) {
-	m, err := s.readAll()
-	if err != nil {
-		return true, err
-	}
-	v, err := strconv.Atoi(m[acknowledgmentKey])
-	return err != nil || v != 0, nil
+	return s.readSwitch(acknowledgmentKey, true)
 }
 
 func (f *FrontEnd) setAcknowledgments(on bool) error {
 	if f.Options.Path != "" {
-		err := f.Options.update(func(m map[string]string) error {
-			m[acknowledgmentKey] = strconv.Itoa(boolOption(on))
-			return nil
-		})
-		if err != nil {
+		if err := f.Options.setSwitch(acknowledgmentKey, on); err != nil {
 			return err
 		}
 	}

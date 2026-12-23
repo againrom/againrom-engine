@@ -125,6 +125,15 @@ func (s OptionsStore) readInt(k optionInt, fallback int) (int, error) {
 	return fallback, nil
 }
 
+// switchAt is an on/off option as the value setInts writes: 0 or 1.
+func switchAt(key string, on bool) optionValue { return optionInt{key, 0, 1}.at(boolOption(on)) }
+
+// readSwitch is the stored on/off option, or fallback where none is stored.
+func (s OptionsStore) readSwitch(key string, fallback bool) (bool, error) {
+	v, err := s.readInt(optionInt{key, 0, 1}, boolOption(fallback))
+	return v != 0, err
+}
+
 // setInts refuses any value out of range, then writes all in one update.
 func (s OptionsStore) setInts(values ...optionValue) error {
 	for _, v := range values {
@@ -219,10 +228,8 @@ const (
 )
 
 var (
-	gameSpeedOption     = optionInt{gameSpeedKey, terrain.CadenceRungMin, terrain.CadenceRungMax}
-	wimpyModeOption     = optionInt{wimpyModeKey, wimpyModeOff, wimpyModeHigh}
-	tipsModeOption      = optionInt{tipsModeKey, 0, 1}
-	textSmoothingOption = optionInt{textSmoothingKey, 0, 1}
+	gameSpeedOption = optionInt{gameSpeedKey, terrain.CadenceRungMin, terrain.CadenceRungMax}
+	wimpyModeOption = optionInt{wimpyModeKey, wimpyModeOff, wimpyModeHigh}
 )
 
 func defaultGameSpeedRung() int {
@@ -231,8 +238,7 @@ func defaultGameSpeedRung() int {
 
 // TipsMode reads the stored preference.
 func (s OptionsStore) TipsMode() (bool, error) {
-	v, err := s.readInt(tipsModeOption, 1)
-	return v != 0, err
+	return s.readSwitch(tipsModeKey, true)
 }
 
 // TextSmoothing reads owner decision method C's own stored preference
@@ -241,8 +247,7 @@ func (s OptionsStore) TipsMode() (bool, error) {
 // predates its own key: absent or malformed reads as the new default rather
 // than silently turning it off.
 func (s OptionsStore) TextSmoothing() (bool, error) {
-	v, err := s.readInt(textSmoothingOption, 1)
-	return v != 0, err
+	return s.readSwitch(textSmoothingKey, true)
 }
 
 // SetTextSmoothing writes the preference, keeping every other key already in
@@ -264,7 +269,7 @@ func (s OptionsStore) SetFrameSmoothing(on bool) error {
 }
 
 func (s OptionsStore) setSwitch(key string, on bool) error {
-	return s.setInts(optionInt{key, 0, 1}.at(boolOption(on)))
+	return s.setInts(switchAt(key, on))
 }
 
 // SetTipsMode writes the preference, keeping every other key already in the

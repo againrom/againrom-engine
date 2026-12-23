@@ -8,10 +8,10 @@ import (
 	"slices"
 	"sort"
 	"strconv"
-	"strings"
 
 	"againrom/pkg/formats/reg"
 	"againrom/pkg/installpath"
+	"againrom/pkg/namefold"
 	"againrom/pkg/vfs"
 )
 
@@ -53,7 +53,7 @@ func MapAddress(n int) (string, bool) {
 
 // SectionNumber is the mission number of a registry section name.
 func SectionNumber(name string) (int, bool) {
-	if len(name) <= len(sectionTag) || !strings.EqualFold(name[:len(sectionTag)], sectionTag) {
+	if len(name) <= len(sectionTag) || !namefold.ArchiveEqual(name[:len(sectionTag)], sectionTag) {
 		return 0, false
 	}
 	n, err := strconv.Atoi(name[len(sectionTag):])
@@ -107,17 +107,15 @@ func Read(r *reg.Reg) Numbers {
 
 // Ints is every integer a section's key holds, written as one or as an array.
 func Ints(section *reg.Node, key string) []int32 {
-	for _, ch := range section.Children {
-		if ch.Dir || !strings.EqualFold(ch.Name, key) {
-			continue
-		}
-		switch ch.Type {
-		case reg.TypeInt:
-			return []int32{ch.Int}
-		case reg.TypeIntArray:
-			return ch.Ints
-		}
+	ch := section.Child(key)
+	if ch == nil || ch.Dir {
 		return nil
+	}
+	switch ch.Type {
+	case reg.TypeInt:
+		return []int32{ch.Int}
+	case reg.TypeIntArray:
+		return ch.Ints
 	}
 	return nil
 }

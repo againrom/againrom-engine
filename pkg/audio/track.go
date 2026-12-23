@@ -20,8 +20,10 @@ type Track struct {
 func (t Track) Frames() int { return len(t.StereoPCM) / 4 }
 
 // DecodeTrackWAV decodes an uncompressed mono or stereo PCM WAV through
-// wav.Parse into interleaved 16-bit stereo at rate. Mono is duplicated; stereo
-// keeps left and right distinct.
+// wav.Parse into interleaved 16-bit stereo at rate, the caller's device rate.
+// Mono is duplicated; stereo keeps left and right distinct; a partial final
+// frame is not decoded. Resampling is nearest neighbour in exact integer
+// arithmetic. A non-positive rate is refused.
 func DecodeTrackWAV(b []byte, rate int) (Track, error) {
 	if rate <= 0 {
 		return Track{}, fmt.Errorf("audio: target rate %d, want a positive rate", rate)

@@ -35,7 +35,7 @@ var DefaultSettings = Settings{Master: MasterUnit, Muted: false}
 // 22050 Hz.
 //
 // THE MEASUREMENT IS DECODED AND THE CHOICE TO STANDARDISE ON IT IS OURS.
-// Picking that one is what makes resample's identity path (see DecodeWAV)
+// Picking that one is what makes the decoder's identity path (DecodeTrackWAV)
 // the common case rather than the exception, leaving only 2 of 290 leaves
 // doing any resampling arithmetic at all.
 const DeviceRate = 22050

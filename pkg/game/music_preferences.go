@@ -1,32 +1,22 @@
 package game
 
 import (
-	"strconv"
 	"strings"
 
 	"againrom/pkg/ui"
 )
 
-func (s OptionsStore) MusicPreferences() (ui.MusicPreferences, error) {
-	p := ui.DefaultMusicPreferences()
-	values, err := s.readAll()
-	if err != nil {
+func (s OptionsStore) MusicPreferences() (p ui.MusicPreferences, err error) {
+	p = ui.DefaultMusicPreferences()
+	if p.Enabled, err = s.readSwitch("MusicEnabled", p.Enabled); err != nil {
 		return p, err
 	}
-	for key, field := range map[string]*bool{"MusicEnabled": &p.Enabled, "RandomOrder": &p.RandomOrder} {
-		if value, err := strconv.Atoi(values[key]); err == nil {
-			*field = value != 0
-		}
-	}
-	return p, nil
+	p.RandomOrder, err = s.readSwitch("RandomOrder", p.RandomOrder)
+	return p, err
 }
 
 func (s OptionsStore) SetMusicPreferences(p ui.MusicPreferences) error {
-	return s.update(func(values map[string]string) error {
-		values["MusicEnabled"] = strconv.Itoa(boolOption(p.Enabled))
-		values["RandomOrder"] = strconv.Itoa(boolOption(p.RandomOrder))
-		return nil
-	})
+	return s.setInts(switchAt("MusicEnabled", p.Enabled), switchAt("RandomOrder", p.RandomOrder))
 }
 
 func musicTitles(table *TextTable) map[string]string {

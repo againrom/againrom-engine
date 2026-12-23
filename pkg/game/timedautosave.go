@@ -3,12 +3,15 @@ package game
 import (
 	"fmt"
 	"math"
-	"strconv"
 	"time"
 
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
+
+const timedAutosaveKey = "TimedAutosave"
+
+var autosaveMinutesOption = optionInt{"TimedAutosaveMinutes", 1, ui.MaxAutosaveMinutes}
 
 func (s OptionsStore) timedAutosave() (ui.TimedAutosaveSettings, error) {
 	v := ui.TimedAutosaveSettings{Enabled: true, Minutes: 5}
@@ -16,27 +19,17 @@ func (s OptionsStore) timedAutosave() (ui.TimedAutosaveSettings, error) {
 	if err != nil {
 		return v, err
 	}
-	if m["TimedAutosave"] == "0" {
-		v.Enabled = false
+	if on, ok := (optionInt{timedAutosaveKey, 0, 1}).read(m); ok {
+		v.Enabled = on != 0
 	}
-	if n, err := strconv.Atoi(m["TimedAutosaveMinutes"]); err == nil && n > 0 && n <= ui.MaxAutosaveMinutes {
+	if n, ok := autosaveMinutesOption.read(m); ok {
 		v.Minutes = n
 	}
 	return v, nil
 }
 
 func (s OptionsStore) setTimedAutosave(v ui.TimedAutosaveSettings) error {
-	if v.Minutes < 1 || v.Minutes > ui.MaxAutosaveMinutes {
-		return fmt.Errorf("autosave minutes outside valid duration")
-	}
-	return s.update(func(m map[string]string) error {
-		m["TimedAutosave"] = "0"
-		if v.Enabled {
-			m["TimedAutosave"] = "1"
-		}
-		m["TimedAutosaveMinutes"] = strconv.Itoa(v.Minutes)
-		return nil
-	})
+	return s.setInts(switchAt(timedAutosaveKey, v.Enabled), autosaveMinutesOption.at(v.Minutes))
 }
 
 func timedSavePosition(kind ownedSlotKind, dir string) (int, uint64, error) {

@@ -130,11 +130,11 @@ func LoadProjectiles(r *reg.Reg) (*Projectiles, error) {
 	if r == nil {
 		return out, nil
 	}
-	count, ok := r.GetInt("Global", "Count")
-	if !ok {
-		return nil, fmt.Errorf("projectiles.reg: [Global] Count is absent")
+	count, err := globalCount(r, "Count")
+	if err != nil {
+		return nil, fmt.Errorf("projectiles.reg: %w", err)
 	}
-	for i := int32(0); i < count; i++ {
+	for i := range count {
 		section := fmt.Sprintf("Projectile%d", i)
 		id, ok := r.GetInt(section, "ID")
 		if !ok {

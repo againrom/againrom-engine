@@ -78,13 +78,7 @@ func ReadGlobalMap(r *reg.Reg) (*globalMapData, error) {
 		out.Objects[i] = obj
 	}
 
-	var missionSection *reg.Node
-	for _, n := range r.Root.Children {
-		if n.Dir && namefold.ArchiveEqual(n.Name, "MissionObjects") {
-			missionSection = n
-			break
-		}
-	}
+	missionSection := r.Section("MissionObjects")
 	if missionSection == nil {
 		return out, nil
 	}

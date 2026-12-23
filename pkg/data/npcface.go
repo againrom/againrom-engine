@@ -6,7 +6,6 @@ import (
 
 	"againrom/pkg/formats/reg"
 	"againrom/pkg/herokind"
-	"againrom/pkg/namefold"
 )
 
 // What a dialogue speaker looks like: which of the two kinds of picture an NPC
@@ -152,21 +151,6 @@ const (
 	// npcStartKey gates the four speaker-conditional markup arms.
 	npcStartKey = "Start"
 )
-
-// hasKey reports whether a record states a key of this name, whatever its type
-// and whether or not it is itself a directory.
-//
-// IT IS A PRESENCE TEST AND NOT AN ACCESSOR. reg's typed getters answer false
-// for a key of the wrong type, which would read here as a record that does not
-// state the key at all, and the gate this feeds asks only whether it is stated.
-func hasKey(sec *reg.Node, key string) bool {
-	for _, k := range sec.Children {
-		if namefold.ArchiveEqual(k.Name, key) {
-			return true
-		}
-	}
-	return false
-}
 
 // NPCKind is which of the two pictures a speaker record calls for.
 type NPCKind int
@@ -328,7 +312,7 @@ func loadNPCFaces(r *reg.Reg) map[int32]NPCFace {
 		face, hasFace := r.GetInt(sec.Name, npcFaceKey)
 		pic, hasPic := r.GetInt(sec.Name, npcPictureKey)
 
-		v := NPCFace{Tokens: tokens, Start: hasKey(sec, npcStartKey)}
+		v := NPCFace{Tokens: tokens, Start: sec.Child(npcStartKey) != nil}
 		if flags["start"] {
 			v.Archetype = true
 			for i, section := range []string{"MaleFighter", "MaleMage", "FemaleFighter", "FemaleMage"} {

@@ -189,6 +189,7 @@ modder or developer can notice gets no entry.
 - [BASE] A setting that had one value in both games is no longer written per game, and a new test refuses such a pair in the two-game tables.
 - [BASE] Editor windows that type several fields, the quick keys of a save, items held in the pack, flying units, imported buildings, the save name field and the unit statistics of the chat are each built one way; a setting of a selected record no longer limits what you type into another editor window.
 - [BASE] The town shop has one deal: every gesture is written once over the holder of the goods, a town's own objects or a list of units.
+- [BASE] Registry names, saved preferences, WAV conversion and registry counts are each read in one way; a number in options.txt other than 0 or 1 still leaves a switch at its default.
 
 ## 0.178.0
 

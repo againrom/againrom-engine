@@ -201,7 +201,7 @@ var allow = map[string][]string{
 	"pkg/ui/widgetkit": {},
 	// installinfo is the cheap look at a directory as an install.
 	"pkg/installinfo": {"pkg/base", "pkg/locale", "pkg/vfs"},
-	"pkg/campaignset": {"pkg/formats/reg", "pkg/installpath", "pkg/vfs"},
+	"pkg/campaignset": {"pkg/formats/reg", "pkg/installpath", "pkg/namefold", "pkg/vfs"},
 	// heldkey reads held keyboard keys for the game and the launcher.
 	"pkg/ui/heldkey":     {},
 	"cmd/cutscenehelper": {"pkg/video"},

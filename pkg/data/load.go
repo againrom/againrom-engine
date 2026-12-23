@@ -172,7 +172,7 @@ func loadSet[T any](r *reg.Reg, rows []keyRow[T], d descriptor, lens lengths, de
 ) (classSet[T], error) {
 	var none classSet[T]
 
-	count, err := globalCount(r, d)
+	count, err := globalCount(r, d.countKey)
 	if err != nil {
 		return none, err
 	}
@@ -203,7 +203,7 @@ func loadSet[T any](r *reg.Reg, rows []keyRow[T], d descriptor, lens lengths, de
 	byID := make(map[int32]int)
 	for i := 0; i < count; i++ {
 		name := d.sectionPrefix + strconv.Itoa(i)
-		sec := findSection(r, name)
+		sec := r.Section(name)
 		if sec == nil {
 			return none, fmt.Errorf("%s: section missing", name)
 		}
@@ -211,7 +211,7 @@ func loadSet[T any](r *reg.Reg, rows []keyRow[T], d descriptor, lens lengths, de
 		// Parent is a key table row only where it is legal, so in a registry
 		// that does not inherit it would otherwise be ignored as an unknown key.
 		// It is malformed there, and only the section can say so.
-		if !d.parentLegal && findChild(sec, "Parent") != nil {
+		if !d.parentLegal && sec.Child("Parent") != nil {
 			return none, fmt.Errorf("%s: Parent: this registry does not inherit", name)
 		}
 
@@ -358,18 +358,18 @@ func loadSet[T any](r *reg.Reg, rows []keyRow[T], d descriptor, lens lengths, de
 	return classSet[T]{list: list, index: index}, nil
 }
 
-// globalCount reads the class count from [Global]. A missing [Global] and a
+// globalCount reads the count key names from [Global]. A missing [Global] and a
 // missing count key are the same answer — the count is not there — and a count
 // at another value type is the other.
-func globalCount(r *reg.Reg, d descriptor) (int, error) {
-	n, state := readKey(findSection(r, "Global"), d.countKey, kindInt)
+func globalCount(r *reg.Reg, key string) (int, error) {
+	n, state := readKey(r.Section("Global"), key, kindInt)
 	switch state {
 	case keyPresent:
 		return int(n.Int), nil
 	case keyWrongKind:
-		return 0, fmt.Errorf("Global: %s: wrong kind, want int", d.countKey)
+		return 0, fmt.Errorf("Global: %s: wrong kind, want int", key)
 	}
-	return 0, fmt.Errorf("Global: %s: missing", d.countKey)
+	return 0, fmt.Errorf("Global: %s: missing", key)
 }
 
 // rowIndex returns the index of the row named name, or -1. The two rows the

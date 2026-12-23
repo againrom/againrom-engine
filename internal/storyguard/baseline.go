@@ -28,7 +28,7 @@ var Committed = Baseline{
 		"rom1address":     0,
 		"funaddr":         0,
 		"expmention":      0,
-		"acclause":        1820,
+		"acclause":        1817,
 		"scclause":        495,
 		"barestorynumber": 1628,
 	},
@@ -41,5 +41,5 @@ var Committed = Baseline{
 		"stringliterals.test":    28,
 		"longcommentgroups":      1522,
 	},
-	CommentBytes: 12443155,
+	CommentBytes: 12440759,
 }

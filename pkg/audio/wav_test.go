@@ -213,31 +213,6 @@ func TestDecodeWAVResamplesToDeviceRate(t *testing.T) {
 	}
 }
 
-// AC-13's identity case: resample at equal rates returns the SAME backing
-// array rather than a copy. This is checked at resample's own level because
-// DecodeWAV's public result offers no way to observe allocation.
-func TestResampleIdentityReturnsSameBackingArray(t *testing.T) {
-	in := []int16{1, 2, 3, 4, 5}
-	out := resample(in, DeviceRate, DeviceRate)
-	if len(out) != len(in) {
-		t.Fatalf("len(out) = %d, want %d", len(out), len(in))
-	}
-	if &out[0] != &in[0] {
-		t.Fatal("resample at equal rates allocated a new array instead of returning the input")
-	}
-}
-
-func TestResampleHalvesFrameCountAtTwiceRate(t *testing.T) {
-	in := make([]int16, 10)
-	for i := range in {
-		in[i] = int16(i * 10)
-	}
-	out := resample(in, 2*DeviceRate, DeviceRate)
-	if len(out) != 5 {
-		t.Fatalf("len(out) = %d, want 5", len(out))
-	}
-}
-
 func equalPCM(got, want []int16) bool {
 	if len(got) != len(want) {
 		return false

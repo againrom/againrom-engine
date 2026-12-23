@@ -59,16 +59,12 @@ func newSpriteEnv(r *reg.Reg, d descriptor) (spriteEnv, error) {
 	if !d.hasFiles {
 		return env, nil
 	}
-	n, state := readKey(findSection(r, "Global"), "FileCount", kindInt)
-	switch state {
-	case keyPresent:
-		env.fileCount = n.Int
-	case keyWrongKind:
-		return spriteEnv{}, fmt.Errorf("Global: FileCount: wrong kind, want int")
-	default:
-		return spriteEnv{}, fmt.Errorf("Global: FileCount: missing")
+	n, err := globalCount(r, "FileCount")
+	if err != nil {
+		return spriteEnv{}, err
 	}
-	env.files = findSection(r, "Files")
+	env.fileCount = int32(n)
+	env.files = r.Section("Files")
 	return env, nil
 }
 
