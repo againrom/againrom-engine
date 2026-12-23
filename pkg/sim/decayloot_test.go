@@ -32,7 +32,7 @@ func TestSecondGameBodyAtTheBonesThresholdRollsItsLootOnce(t *testing.T) {
 			for k := range decayLootTicks {
 				Step(w, nil)
 				if k == 3 && tc.hp == -10 {
-					if w.entities[0].SuppressRewards || len(w.appendRewardMarks([]byte{0})) != 1 {
+					if w.entities[0].SuppressRewards || len(rewardMarkRows.appendRows(w, []byte{0})) != 1 {
 						t.Errorf("a spent body carries the reward mark: it would pay no experience if revived")
 					}
 					if !w.entities[0].SuppressCorpseLoot {

@@ -217,7 +217,7 @@ func (w *World) cheatHoldingCapacity(pack []ItemStack, worn *[EquipSlots]ItemIns
 		return true
 	}
 	for i, e := range w.entities {
-		if !e.Alive() && !originalDyingEntity(e) && !e.HealthOnly() {
+		if !e.livingOrDying() {
 			continue
 		}
 		for _, stack := range w.carried[i] {

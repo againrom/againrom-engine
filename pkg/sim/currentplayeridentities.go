@@ -17,18 +17,17 @@ func (w *World) RestoreCurrentPlayerIdentities(ids map[uint32]uint32) error {
 		seen[id] = true
 	}
 	next := *w
-	next.currentPlayers = cloneCurrentPlayers(w.currentPlayers)
 	next.savedGroups = cloneSavedGroups(w.savedGroups)
-	if next.currentPlayers != nil {
-		for i := range next.currentPlayers.Players {
-			p := &next.currentPlayers.Players[i]
-			p.ID = ids[p.ID]
+	current := cloneCurrentPlayers(w.currentPlayers)
+	if current != nil {
+		for i := range current.Players {
+			current.Players[i].ID = ids[current.Players[i].ID]
 		}
-		for i := range next.currentPlayers.Participants {
-			p := &next.currentPlayers.Participants[i]
-			p.PlayerID = ids[p.PlayerID]
+		for i := range current.Participants {
+			current.Participants[i].PlayerID = ids[current.Participants[i].PlayerID]
 		}
 	}
+	next.setCurrentPlayers(current)
 	if next.savedGroups.PlayersPresent {
 		for i := range next.savedGroups.Players {
 			p := &next.savedGroups.Players[i]
@@ -69,7 +68,6 @@ func (w *World) RestoreCurrentPlayerIdentities(ids map[uint32]uint32) error {
 	if err := savedGroupsFault(next.savedGroups, next.entities, next.originalDead); err != nil {
 		return err
 	}
-	next.syncHumanSlots()
 	*w = next
 	return nil
 }

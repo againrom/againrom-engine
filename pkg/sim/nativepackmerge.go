@@ -65,26 +65,10 @@ func (w *World) RepairNativePackCells(ids, blocked []EntityID) int {
 
 func (w *World) nativeItemIdentityUses() map[uint32]int {
 	uses := map[uint32]int{}
-	observe := func(item ItemInstance) {
+	w.eachOwnedItem(func(_ uint32, _ itemPlace, item *ItemInstance) {
 		if item.NativeRecord != nil && item.NativeRecord.Token.Identity != 0 {
 			uses[item.NativeRecord.Token.Identity]++
 		}
-	}
-	for i, stacks := range w.carried {
-		for _, st := range stacks {
-			observe(st.Instance())
-		}
-		for _, item := range w.equipment[i] {
-			observe(item)
-		}
-	}
-	for _, sack := range w.sacks {
-		for _, item := range sack.ItemInstances {
-			observe(item)
-		}
-	}
-	for _, cast := range w.scrollCasts {
-		observe(cast.Item)
-	}
+	})
 	return uses
 }

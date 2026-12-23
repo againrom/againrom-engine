@@ -356,6 +356,7 @@ modder or developer can notice gets no entry.
 
 ### For developers
 
+- [BASE] In the saved state of a mission, the walk over the items, the small sections of the units, the values of loaded units and the table of players are each built one way, and so is the trigger of a map script; no save or map changes.
 - [BASE] The bounded draw of the second game shop, the list of town actor programs and the frame picture of the cutscene witness are each built one way.
 - [BASE] The development tools open an install, write pictures, find archives and compare pictures one way each; the animation, inn sleep and sound checks now also take the install from AGAINROM_ASSETS.
 - [BASE] A setting that had one value in both games is no longer written per game, and a new test refuses such a pair in the two-game tables.

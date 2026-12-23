@@ -2,7 +2,6 @@ package sim
 
 import (
 	"encoding/binary"
-	"fmt"
 )
 
 // DeathItemRoll is a Units row's death item columns 41..44 (R2-ASSET-224):
@@ -77,57 +76,18 @@ func (w *World) deathRoll(i int) (gold uint32, item ItemInstance, rolled bool) {
 // forms and the first game's Worlds hold none and keep their bytes.
 const deathItemFormVersion byte = 134
 
-// deathItemRecordLen is one record: the entity index and the four columns.
-const deathItemRecordLen = 20
-
-func (w *World) appendDeathItems(b []byte) []byte {
-	ws := beginWrapper(b)
-	le := binary.LittleEndian
-	for i, e := range w.entities {
-		if r := e.DeathItem; r != (DeathItemRoll{}) {
-			b = le.AppendUint32(b, uint32(i))
-			b = le.AppendUint32(b, uint32(r.Chance))
-			b = le.AppendUint32(b, uint32(r.Min))
-			b = le.AppendUint32(b, uint32(r.Max))
-			b = le.AppendUint32(b, r.Mask)
-		}
-	}
-	if len(b) == ws.at {
+// deathItemRows holds the four columns of each actor's roll.
+var deathItemRows = entityFact{version: deathItemFormVersion, what: "death item", size: entityIndexLen + 16,
+	held: func(w *World, i int) bool { return w.entities[i].DeathItem != DeathItemRoll{} },
+	put: func(e *Entity, b []byte) []byte {
+		r := e.DeathItem
+		b, _ = binary.Append(b, binary.LittleEndian, [4]uint32{uint32(r.Chance), uint32(r.Min), uint32(r.Max), r.Mask})
 		return b
-	}
-	return endWrapper(b, ws, deathItemFormVersion)
-}
-
-func (w *World) unmarshalDeathItems(data []byte, proof formProof) error {
-	fail := func() error { return fmt.Errorf("malformed death item section") }
-	env, ok := readWrapper(data, deathItemFormVersion)
-	if !ok {
-		return fail()
-	}
-	s := env.section()
-	if len(s) == 0 || len(s)%deathItemRecordLen != 0 {
-		return fail()
-	}
-	next := *w
-	if err := next.unmarshalForm(env.base(), proof); err != nil {
-		return err
-	}
-	entities := append([]Entity(nil), next.entities...)
-	le := binary.LittleEndian
-	prior := int64(-1)
-	for at := 0; at < len(s); at += deathItemRecordLen {
-		index := le.Uint32(s[at:])
-		if int64(index) <= prior || uint64(index) >= uint64(len(entities)) {
-			return fail()
-		}
-		prior = int64(index)
-		entities[index].DeathItem = DeathItemRoll{Chance: int32(le.Uint32(s[at+4:])), Min: int32(le.Uint32(s[at+8:])),
-			Max: int32(le.Uint32(s[at+12:])), Mask: le.Uint32(s[at+16:])}
-	}
-	next.entities = entities
-	if !next.marshalsTo(data, proof) {
-		return fail()
-	}
-	*w = next
-	return nil
-}
+	},
+	take: func(_ *World, e *Entity, row []byte) bool {
+		var v [4]uint32
+		_, err := binary.Decode(row, binary.LittleEndian, &v)
+		e.DeathItem = DeathItemRoll{Chance: int32(v[0]), Min: int32(v[1]), Max: int32(v[2]), Mask: v[3]}
+		return err == nil
+	},
+}.section()

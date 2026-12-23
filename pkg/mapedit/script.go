@@ -39,7 +39,7 @@ func scriptSection(name string, array int, texts []Field) *section {
 	if array < 2 {
 		sec.fields = func(e *Editor, rec []byte) []Field { return append(nodeFields(e.Profile(), array == 1, rec), texts...) }
 	} else {
-		sec.fields = func(e *Editor, rec []byte) []Field { return triggerFields(e.Profile()) }
+		sec.fields = func(*Editor, []byte) []Field { return triggerFields(alm.ScriptTriggerSlots, typeSevenLabels) }
 	}
 	return sec
 }
@@ -129,20 +129,41 @@ func nodeTextFields() []Field {
 	return out
 }
 
-// triggerFields is the trigger record's field table: the name, each slot of
-// the record and the fire-once flag. SetTriggerSlots writes through it.
-func triggerFields(p scriptprofile.Profile) []Field {
+// triggerLabels words a trigger's slots in one of its two records: each label
+// takes the slot's number from 1. minID is the least node id a slot holds, 0
+// where a slot may stand empty.
+type triggerLabels struct {
+	group, left, right, cmp, act string
+	minID                        int64
+}
+
+var (
+	typeSevenLabels = triggerLabels{left: "Pair%d left condition ID (0 empty)", right: "Pair%d right condition ID",
+		cmp: "Pair%d comparison", act: "Action%d ID (0 empty)"}
+	recordLabels = triggerLabels{group: "Condition%d group", left: "Condition%d left ID", right: "Condition%d right ID",
+		cmp: "Condition%d comparison", act: "Action%d ID", minID: 1}
+)
+
+// triggerFields is a trigger's field table over its layout: the name, each
+// slot of the record and the fire-once flag. SetTriggerSlots writes through it.
+func triggerFields(l alm.ScriptTriggerLayout, words triggerLabels) []Field {
 	out := []Field{{Key: "name", Label: "Name", Offset: 0, Width: alm.ScriptLabelLen, Text: &alm.ScriptLabelText}}
+	add := func(run alm.ScriptSlots, k int, key, label string, least, most int64) {
+		if run.Step != 0 {
+			out = append(out, Field{Key: key, Label: fmt.Sprintf(label, k+1), Offset: run.Of(k), Width: 4, Min: least, Max: most})
+		}
+	}
 	maxID := int64(scriptprofile.MaxID)
-	for i := 0; i < alm.ScriptPairs; i++ {
-		out = append(out, Field{Key: scriptprofile.LeftKey(i), Label: fmt.Sprintf("Pair%d left condition ID (0 empty)", i+1), Offset: alm.ScriptTriggerPairs + 8*i, Width: 4, Max: maxID},
-			Field{Key: scriptprofile.RightKey(i), Label: fmt.Sprintf("Pair%d right condition ID", i+1), Offset: alm.ScriptTriggerPairs + 8*i + 4, Width: 4, Max: maxID},
-			Field{Key: scriptprofile.CmpKey(i), Label: fmt.Sprintf("Pair%d comparison", i+1), Offset: alm.ScriptTriggerCompare + 4*i, Width: 4, Max: int64(scriptprofile.MaxCompare)})
+	for k := range l.Pairs {
+		add(l.Group, k, scriptprofile.GroupKey(k), words.group, 0, int64(scriptprofile.ExtendedConditions-1))
+		add(l.Left, k, scriptprofile.LeftKey(k), words.left, words.minID, maxID)
+		add(l.Right, k, scriptprofile.RightKey(k), words.right, words.minID, maxID)
+		add(l.Cmp, k, scriptprofile.CmpKey(k), words.cmp, 0, int64(scriptprofile.MaxCompare))
 	}
-	for i := 0; i < alm.ScriptActionRefs; i++ {
-		out = append(out, Field{Key: scriptprofile.ActionKey(i), Label: fmt.Sprintf("Action%d ID (0 empty)", i+1), Offset: alm.ScriptTriggerActions + 4*i, Width: 4, Max: maxID})
+	for k := range l.Acts {
+		add(l.Act, k, scriptprofile.ActionKey(k), words.act, words.minID, maxID)
 	}
-	return append(out, Field{Key: "once", Label: "Fire once", Offset: alm.ScriptTriggerOnce, Width: 4, Max: 1})
+	return append(out, Field{Key: "once", Label: "Fire once", Offset: l.Once, Width: 4, Max: 1})
 }
 
 func (e *Editor) Reorder(k Kind, from, to int) error {
@@ -319,7 +340,7 @@ func triggerWords(p scriptprofile.Profile, t alm.ScriptTrigger, kept func(f Fiel
 	if g := slices.Max(append([]uint32{0}, t.Group...)); g > 0 {
 		return nil, nil, &ScriptLimitError{Limit: LimitGroups, Max: 1, Got: int64(g) + 1}
 	}
-	fields := triggerFields(p)
+	fields := triggerFields(alm.ScriptTriggerSlots, typeSevenLabels)
 	slots := fields[1 : len(fields)-1]
 	words := make([]uint32, 0, len(slots))
 	for pair := 0; pair < alm.ScriptPairs; pair++ {
@@ -362,21 +383,16 @@ func newScriptTrigger(p scriptprofile.Profile, label alm.TextField, t alm.Script
 	if len(name) >= alm.ScriptLabelLen {
 		return nil, fmt.Errorf("mapedit: a trigger name is under %d bytes", alm.ScriptLabelLen)
 	}
-	slots, words, err := triggerWords(p, t, kept)
-	if err != nil {
+	if _, _, err := triggerWords(p, t, kept); err != nil {
 		return nil, err
 	}
 	if t.Pairs() == 0 && slices.ContainsFunc(t.Acts, func(id uint32) bool { return id != 0 }) {
 		// A nonzero first left ID binds the trigger; an empty right side adds
 		// no comparison (TRIG-BIND-010), so its actions run unconditionally.
-		words[0] = 1
+		t.Left = []uint32{1}
 	}
 	rec := make([]byte, alm.ScriptTriggerSize)
-	copy(rec, name)
-	for i, f := range slots {
-		binary.LittleEndian.PutUint32(rec[f.Offset:], words[i])
-	}
-	binary.LittleEndian.PutUint32(rec[alm.ScriptTriggerOnce:], t.Once)
+	alm.ScriptTriggerSlots.Write(rec, name, t)
 	return rec, nil
 }
 
@@ -406,7 +422,7 @@ func (e *Editor) SetTriggerSlots(i int, t alm.ScriptTrigger) error {
 			sets = append(sets, FieldSet{Key: f.Key, Value: int64(words[k])})
 		}
 	}
-	if binary.LittleEndian.Uint32(rec[alm.ScriptTriggerOnce:]) != t.Once {
+	if binary.LittleEndian.Uint32(rec[alm.ScriptTriggerSlots.Once:]) != t.Once {
 		sets = append(sets, FieldSet{Key: "once", Value: int64(t.Once)})
 	}
 	if len(sets) == 0 {

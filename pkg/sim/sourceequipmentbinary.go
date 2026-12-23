@@ -7,31 +7,14 @@ import (
 
 const sourceEquipmentLen = 77
 
-// Ordinals use the same owner walk as explicit weights. Empty equipment
-// slots count too; retained values are sparse, never a parallel live owner.
+// eachSourceEquipment visits the equipment values of eachOwnedItem's items in
+// its order, then the constructor rows, which are no items.
 func (w *World) eachSourceEquipment(visit func(uint32, uint16, *SourceEquipment)) {
 	var ordinal uint32
-	item := func(i *ItemInstance) { visit(ordinal, i.Code, &i.SourceEquipment); ordinal++ }
-	for si := range w.sacks {
-		for ii := range w.sacks[si].ItemInstances {
-			item(&w.sacks[si].ItemInstances[ii])
-		}
-	}
-	for ei := range w.carried {
-		for si := range w.carried[ei] {
-			s := &w.carried[ei][si]
-			visit(ordinal, s.Code, &s.SourceEquipment)
-			ordinal++
-		}
-	}
-	for ei := range w.equipment {
-		for si := range w.equipment[ei] {
-			item(&w.equipment[ei][si])
-		}
-	}
-	for ci := range w.scrollCasts {
-		item(&w.scrollCasts[ci].Item)
-	}
+	w.eachOwnedItem(func(o uint32, _ itemPlace, i *ItemInstance) {
+		visit(o, i.Code, &i.SourceEquipment)
+		ordinal = o + 1
+	})
 	// Constructor rows follow all live item owners. Their code/weight table
 	// has already been decoded; no ordinal controls an allocation.
 	for i := range w.itemWeights {

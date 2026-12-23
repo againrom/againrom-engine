@@ -65,14 +65,14 @@ func Fine(m *alm.Map) (uint32, int) { return m.Triggers.EntryCount, len(m.Trigge
 import "againrom/pkg/formats/alm"
 func Fine(m *alm.Map) []byte { return m.Loot.Body }
 `, false},
-		{"a slot offset outside the writer", "caller", `package caller
+		{"a slot offset", "caller", `package caller
 import "againrom/pkg/formats/alm"
 func Bad(rec []byte) byte { return rec[alm.ScriptTriggerOnce] }
 `, true},
-		{"a slot offset in the writer", "againrom/pkg/mapedit", `package mapedit
+		{"a slot offset in the editor", "againrom/pkg/mapedit", `package mapedit
 import "againrom/pkg/formats/alm"
-func Fine(rec []byte) byte { return rec[alm.ScriptTriggerOnce] }
-`, false},
+func Bad(rec []byte) byte { return rec[alm.ScriptTriggerOnce] }
+`, true},
 		{"the record size", "caller", `package caller
 import "againrom/pkg/formats/alm"
 func Fine() []byte { return make([]byte, alm.ScriptTriggerSize) }

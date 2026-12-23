@@ -133,6 +133,13 @@ func cloneCurrentPlayers(s *currentPlayerState) *currentPlayerState {
 	return &n
 }
 
+// setCurrentPlayers is the one writer of the current Player table: the
+// human-owner set follows it. The caller has validated n; nil is no table.
+func (w *World) setCurrentPlayers(n *currentPlayerState) {
+	w.currentPlayers = n
+	w.syncHumanSlots()
+}
+
 // CurrentPlayers is independent of command/container provenance and selection.
 func (w *World) CurrentPlayers() ([]SavedGroupPlayer, bool) {
 	if w.currentPlayers != nil {
@@ -151,24 +158,20 @@ func (w *World) RestoreCurrentPlayers(players []SavedGroupPlayer, rows []PlayerP
 		// current Players.
 		next := *w
 		next.currentPlayers = n
-		w.savedGroups, w.currentPlayers = next.constructedGroups(w.savedGroups.native), n
-		w.syncHumanSlots()
+		w.savedGroups = next.constructedGroups(w.savedGroups.native)
+		w.setCurrentPlayers(n)
 		return nil
 	}
 	if groups, available := w.SavedGroupPlayers(); available && !slices.Equal(groups, players) {
 		return fmt.Errorf("sim: current Player identities differ from command containers")
 	}
-	w.currentPlayers = n
-	w.syncHumanSlots()
+	w.setCurrentPlayers(n)
 	return nil
 }
 
 // RestoreCurrentPlayerRegistryAbsent preserves older continuation absence.
 // Independent identities and values disappear; command containers remain.
-func (w *World) RestoreCurrentPlayerRegistryAbsent() {
-	w.currentPlayers = nil
-	w.syncHumanSlots()
-}
+func (w *World) RestoreCurrentPlayerRegistryAbsent() { w.setCurrentPlayers(nil) }
 
 func (w *World) currentPlayersFault() error {
 	if err := currentPlayersFault(w.currentPlayers); err != nil {
@@ -305,26 +308,20 @@ func (w *World) RestorePlayerParticipants(rows []PlayerParticipant, present bool
 	if !available {
 		return fmt.Errorf("sim: Participant requires exact current Player identities")
 	}
-	n := &currentPlayerState{Players: players}
-	n.Participants, n.ParticipantsPresent = slices.Clone(rows), present
+	n := &currentPlayerState{Players: players, Participants: slices.Clone(rows), ParticipantsPresent: present}
 	if err := currentPlayersFault(n); err != nil {
 		return err
 	}
-	w.currentPlayers = n
-	w.syncHumanSlots()
+	w.setCurrentPlayers(n)
 	return nil
 }
 
 func (w *World) SetPlayerParticipant(id, value uint32) error {
-	if w.currentPlayers != nil && w.currentPlayers.ParticipantsPresent {
-		for i, row := range w.currentPlayers.Participants {
-			if row.PlayerID == id {
-				n := cloneCurrentPlayers(w.currentPlayers)
-				n.Participants[i].Value = value
-				w.currentPlayers = n
-				w.syncHumanSlots()
-				return nil
-			}
+	rows, _ := w.PlayerParticipants()
+	for i := range rows {
+		if rows[i].PlayerID == id {
+			rows[i].Value = value
+			return w.RestorePlayerParticipants(rows, true)
 		}
 	}
 	return fmt.Errorf("sim: Participant lacks exact current Player %d", id)

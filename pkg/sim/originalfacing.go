@@ -14,28 +14,17 @@ type OriginalActorFacing struct {
 // order starts its turn from the restored direction, without resuming an
 // invented incoming turn. Both bytes already belong to the native hash/save.
 func (w *World) ImportOriginalActorFacings(batch []OriginalActorFacing) error {
-	if w == nil {
-		return fmt.Errorf("original facing: no world")
+	at, err := joinActors(w, "original facing", batch, func(f OriginalActorFacing) EntityID { return f.ID })
+	if err != nil {
+		return err
 	}
-	indices := make([]int, len(batch))
-	seen := make(map[EntityID]bool, len(batch))
 	for i, saved := range batch {
-		if seen[saved.ID] {
-			return fmt.Errorf("original facing: repeated entity %d", saved.ID)
-		}
-		seen[saved.ID] = true
-		index := indexOfEntity(w.entities, saved.ID)
-		if index < 0 {
-			return fmt.Errorf("original facing: missing entity %d", saved.ID)
-		}
-		e := w.entities[index]
-		if (!e.Alive() && !originalDyingEntity(e) && !e.HealthOnly()) || e.TurnRemaining != 0 {
+		if e := &w.entities[at[i]]; !e.livingOrDying() || e.TurnRemaining != 0 {
 			return fmt.Errorf("original facing: entity %d is not an on-map living non-turning actor", saved.ID)
 		}
-		indices[i] = index
 	}
 	for i, saved := range batch {
-		e := &w.entities[indices[i]]
+		e := &w.entities[at[i]]
 		e.Facing, e.DesiredFacing = saved.Facing, saved.Facing
 	}
 	return nil

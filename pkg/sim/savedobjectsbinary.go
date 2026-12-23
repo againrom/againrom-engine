@@ -12,7 +12,8 @@ const savedObjectsWireVersion = 2
 // Form84 is the outermost suffix after form83 planes. A zero span means no
 // registry and no live handles. Present payload: u32 schema, u8 registry
 // presence, u32 item-handle count, u32 Sack-handle count, then sparse 12-byte
-// (u32 ordinal, u64 ID) rows for each population. The explicit registry follows:
+// (u32 ordinal, u64 ID) rows for each population, an item's ordinal its place
+// in eachOwnedItem. The explicit registry follows:
 // u32 Version, u64 NextID, nine u32 counts (Items, Effects, Spells, Sacks,
 // SackRoots, Containers, ItemRoots, ScrollReservations, BookRoots), followed by those
 // populations in the same order. Item roots are ID and owner tuples; scroll
@@ -33,40 +34,13 @@ type savedScrollReservation struct {
 	Handle uint64
 }
 
-// Ordinals are the existing instance-weight walk, including empty worn slots.
-// Constructor rows are not live items and have no object identity.
-func (w *World) eachSavedObjectHandle(visit func(uint32, uint16, *SavedObjectID)) {
-	var ordinal uint32
-	item := func(i *ItemInstance) { visit(ordinal, i.Code, &i.ObjectID); ordinal++ }
-	for si := range w.sacks {
-		for ii := range w.sacks[si].ItemInstances {
-			item(&w.sacks[si].ItemInstances[ii])
-		}
-	}
-	for ei := range w.carried {
-		for si := range w.carried[ei] {
-			s := &w.carried[ei][si]
-			visit(ordinal, s.Code, &s.ObjectID)
-			ordinal++
-		}
-	}
-	for ei := range w.equipment {
-		for si := range w.equipment[ei] {
-			item(&w.equipment[ei][si])
-		}
-	}
-	for ci := range w.scrollCasts {
-		item(&w.scrollCasts[ci].Item)
-	}
-}
-
 func (w *World) savedObjectsBinarySize() (uint64, error) {
 	n, handles := uint64(13), uint64(0)
 	var fault error
-	w.eachSavedObjectHandle(func(_ uint32, code uint16, id *SavedObjectID) {
-		if *id != 0 {
+	w.eachOwnedItem(func(_ uint32, _ itemPlace, i *ItemInstance) {
+		if i.ObjectID != 0 {
 			handles++
-			if code == 0 {
+			if i.Code == 0 {
 				fault = fmt.Errorf("sim: empty item has saved object handle")
 			}
 		}
@@ -154,7 +128,7 @@ func (w *World) appendSavedObjects(dst []byte) []byte {
 	start := len(dst)
 	if w.savedObjects == nil {
 		hasHandle := false
-		w.eachSavedObjectHandle(func(_ uint32, _ uint16, id *SavedObjectID) { hasHandle = hasHandle || *id != 0 })
+		w.eachOwnedItem(func(_ uint32, _ itemPlace, i *ItemInstance) { hasHandle = hasHandle || i.ObjectID != 0 })
 		for _, s := range w.sacks {
 			hasHandle = hasHandle || s.ObjectID != 0
 		}
@@ -166,10 +140,10 @@ func (w *World) appendSavedObjects(dst []byte) []byte {
 	dst = appendSavedObjectFixed(dst, w.savedObjects != nil)
 	dst = append(dst, make([]byte, 8)...)
 	var ni, ns uint32
-	w.eachSavedObjectHandle(func(ordinal uint32, _ uint16, id *SavedObjectID) {
-		if *id != 0 {
+	w.eachOwnedItem(func(ordinal uint32, _ itemPlace, i *ItemInstance) {
+		if i.ObjectID != 0 {
 			dst = binary.LittleEndian.AppendUint32(dst, ordinal)
-			dst = binary.LittleEndian.AppendUint64(dst, uint64(*id))
+			dst = binary.LittleEndian.AppendUint64(dst, uint64(i.ObjectID))
 			ni++
 		}
 	})
@@ -505,13 +479,13 @@ func (w *World) applySavedObjects(section *savedObjectsSection) error {
 	}
 	off := 0
 	var fault error
-	w.eachSavedObjectHandle(func(ordinal uint32, code uint16, id *SavedObjectID) {
+	w.eachOwnedItem(func(ordinal uint32, _ itemPlace, i *ItemInstance) {
 		rows := section.itemHandles
 		if off < len(rows) && binary.LittleEndian.Uint32(rows[off:]) == ordinal {
-			if code == 0 {
+			if i.Code == 0 {
 				fault = fmt.Errorf("sim: saved object handle names empty item")
 			}
-			*id = SavedObjectID(binary.LittleEndian.Uint64(rows[off+4:]))
+			i.ObjectID = SavedObjectID(binary.LittleEndian.Uint64(rows[off+4:]))
 			off += 12
 		}
 	})

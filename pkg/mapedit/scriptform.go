@@ -2,7 +2,6 @@ package mapedit
 
 import (
 	"bytes"
-	"encoding/binary"
 	"fmt"
 	"slices"
 
@@ -23,7 +22,9 @@ var recordTriggers = &section{name: "trigger", typeID: alm.ScriptRecordTypeID,
 	layout:   recordTriggerLayout,
 	length:   recordTriggerLength,
 	cellless: func([]byte) bool { return true },
-	fields:   func(_ *Editor, rec []byte) []Field { return recordTriggerFields(rec) },
+	fields: func(_ *Editor, rec []byte) []Field {
+		return triggerFields(alm.ScriptRecordTriggerSlotsOf(rec), recordLabels)
+	},
 }
 
 func recordTriggerLayout(e *Editor, sp span) (arrayLayout, error) {
@@ -44,29 +45,6 @@ func recordTriggerLength(_ *Editor, b []byte) int {
 		return -1
 	}
 	return n
-}
-
-// recordTriggerFields is a record trigger's field table: the name, each
-// condition's group, ids and code, each action id and the fire-once word.
-// The slots are the ones the trigger holds; SetTriggerSlots changes their
-// number.
-func recordTriggerFields(rec []byte) []Field {
-	conds := int(binary.LittleEndian.Uint32(rec[alm.ScriptRecordCounts:]))
-	acts := int(binary.LittleEndian.Uint32(rec[alm.ScriptRecordCounts+4:]))
-	maxID := int64(scriptprofile.MaxID)
-	out := []Field{{Key: "name", Label: "Name", Offset: 0, Width: alm.ScriptLabelLen, Text: &alm.ScriptLabelText}}
-	for i := range conds {
-		at := alm.ScriptRecordTriggerHead + alm.ScriptRecordConditionSize*i
-		out = append(out, Field{Key: scriptprofile.GroupKey(i), Label: fmt.Sprintf("Condition%d group", i+1), Offset: at, Width: 4, Max: int64(scriptprofile.ExtendedConditions - 1)},
-			Field{Key: scriptprofile.LeftKey(i), Label: fmt.Sprintf("Condition%d left ID", i+1), Offset: at + 4, Width: 4, Min: 1, Max: maxID},
-			Field{Key: scriptprofile.RightKey(i), Label: fmt.Sprintf("Condition%d right ID", i+1), Offset: at + 8, Width: 4, Min: 1, Max: maxID},
-			Field{Key: scriptprofile.CmpKey(i), Label: fmt.Sprintf("Condition%d comparison", i+1), Offset: at + 12, Width: 4, Max: int64(scriptprofile.MaxCompare)})
-	}
-	base := alm.ScriptRecordTriggerHead + alm.ScriptRecordConditionSize*conds
-	for i := range acts {
-		out = append(out, Field{Key: scriptprofile.ActionKey(i), Label: fmt.Sprintf("Action%d ID", i+1), Offset: base + alm.ScriptRecordActionSize*i, Width: 4, Min: 1, Max: maxID})
-	}
-	return append(out, Field{Key: "once", Label: "Fire once", Offset: alm.ScriptRecordOnce, Width: 4, Max: 1})
 }
 
 // Extended reports that the map carries the Againrom script record.

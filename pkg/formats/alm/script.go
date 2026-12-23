@@ -200,19 +200,11 @@ func (t Triggers) Decode(label TextField) (Script, error) {
 	if err != nil {
 		return Script{}, err
 	}
-	acts, _, err := readScriptNodes(b, f.Actions.First-CountWordSize, int64(f.Actions.N), "action", label)
-	if err != nil {
-		return Script{}, err
-	}
-	conds, _, err := readScriptNodes(b, f.Conditions.First-CountWordSize, int64(f.Conditions.N), "condition", label)
-	if err != nil {
-		return Script{}, err
-	}
-	trgs, _, err := readScriptTriggers(b, f.Triggers.First-CountWordSize, int64(f.Triggers.N), label)
-	if err != nil {
-		return Script{}, err
-	}
-	return Script{Actions: acts, Conditions: conds, Triggers: trgs}, nil
+	return Script{
+		Actions:    readScriptArray(b, f.Actions, label, readScriptNode),
+		Conditions: readScriptArray(b, f.Conditions, label, readScriptNode),
+		Triggers:   readScriptArray(b, f.Triggers, label, ScriptTriggerSlots.read),
+	}, nil
 }
 
 // ScriptArray is where one counted array of the type-7 payload sits. CountAt
@@ -314,66 +306,90 @@ func frameScript(first uint32, body []byte) (ScriptFrame, error) {
 	return f, nil
 }
 
-// readScriptNodes reads n fixed-width node records from b at off.
-//
-// The span is multiplied out in int64 before it is compared, so a declared count
-// near the top of its width cannot wrap into a small plausible span that the
-// buffer then satisfies. That check is what turns a wrong count into a refusal
-// here rather than into a walk that reads a trigger record as a node.
-func readScriptNodes(b []byte, off int, n int64, what string, label TextField) ([]ScriptNode, int, error) {
-	span := n * ScriptNodeSize
-	if n < 0 || span > int64(len(b)-off) {
-		return nil, off, fmt.Errorf("alm: type7 declares %d %s node(s), which are %d byte(s), and %d remain",
-			n, what, span, len(b)-off)
-	}
-	out := make([]ScriptNode, n)
+// readScriptArray reads the records of a, which frameScript placed inside the
+// payload whose bytes after the first count word are body.
+func readScriptArray[T any](body []byte, a ScriptArray, label TextField, read func(rec []byte, label TextField) T) []T {
+	out := make([]T, a.N)
 	for i := range out {
-		rec := b[off+i*ScriptNodeSize : off+(i+1)*ScriptNodeSize]
-		node := ScriptNode{
-			Label:  label.Decode(rec[:ScriptLabelLen]),
-			Opcode: binary.LittleEndian.Uint32(rec[ScriptNodeOpcode:]),
-			ID:     binary.LittleEndian.Uint32(rec[ScriptNodeID:]),
-		}
-		for k := 0; k < ScriptParams; k++ {
-			node.Value[k] = binary.LittleEndian.Uint32(rec[ScriptNodeValues+4*k:])
-			node.Type[k] = binary.LittleEndian.Uint32(rec[ScriptNodeTypes+4*k:])
-		}
-		out[i] = node
+		at := a.First - CountWordSize + i*a.Size
+		out[i] = read(body[at:at+a.Size], label)
 	}
-	return out, off + int(span), nil
+	return out
 }
 
-// readScriptTriggers reads n fixed-width trigger records from b at off, on the
-// same terms as readScriptNodes.
-func readScriptTriggers(b []byte, off int, n int64, label TextField) ([]ScriptTrigger, int, error) {
-	span := n * ScriptTriggerSize
-	if n < 0 || span > int64(len(b)-off) {
-		return nil, off, fmt.Errorf("alm: type7 declares %d trigger(s), which are %d byte(s), and %d remain",
-			n, span, len(b)-off)
+func readScriptNode(rec []byte, label TextField) ScriptNode {
+	node := ScriptNode{
+		Label:  label.Decode(rec[:ScriptLabelLen]),
+		Opcode: binary.LittleEndian.Uint32(rec[ScriptNodeOpcode:]),
+		ID:     binary.LittleEndian.Uint32(rec[ScriptNodeID:]),
 	}
-	out := make([]ScriptTrigger, n)
-	for i := range out {
-		rec := b[off+i*ScriptTriggerSize : off+(i+1)*ScriptTriggerSize]
-		w := make([]uint32, 3*ScriptPairs+ScriptActionRefs)
-		t := ScriptTrigger{
-			Name:  label.Decode(rec[:ScriptLabelLen]),
-			Left:  w[0:ScriptPairs:ScriptPairs],
-			Right: w[ScriptPairs : 2*ScriptPairs : 2*ScriptPairs],
-			Cmp:   w[2*ScriptPairs : 3*ScriptPairs : 3*ScriptPairs],
-			Acts:  w[3*ScriptPairs:],
-			Once:  binary.LittleEndian.Uint32(rec[ScriptTriggerOnce:]),
-		}
-		for k := 0; k < ScriptPairs; k++ {
-			t.Left[k] = binary.LittleEndian.Uint32(rec[ScriptTriggerPairs+8*k:])
-			t.Right[k] = binary.LittleEndian.Uint32(rec[ScriptTriggerPairs+4+8*k:])
-			t.Cmp[k] = binary.LittleEndian.Uint32(rec[ScriptTriggerCompare+4*k:])
-		}
-		for k := 0; k < ScriptActionRefs; k++ {
-			t.Acts[k] = binary.LittleEndian.Uint32(rec[ScriptTriggerActions+4*k:])
-		}
-		out[i] = t
+	for k := range ScriptParams {
+		node.Value[k] = binary.LittleEndian.Uint32(rec[ScriptNodeValues+4*k:])
+		node.Type[k] = binary.LittleEndian.Uint32(rec[ScriptNodeTypes+4*k:])
 	}
-	return out, off + int(span), nil
+	return node
+}
+
+// ScriptSlots is where one kind of word stands in a trigger record: slot k at
+// At+Step*k. A zero Step is a kind the record does not hold.
+type ScriptSlots struct{ At, Step int }
+
+// Of is slot k's offset.
+func (s ScriptSlots) Of(k int) int { return s.At + s.Step*k }
+
+// ScriptTriggerLayout is where a trigger record keeps its Pairs condition
+// pairs, its Acts action ids and its fire-once word. The name is the first
+// ScriptLabelLen bytes. Every reader, writer and field table of a trigger
+// goes through it, whichever record holds the trigger.
+type ScriptTriggerLayout struct {
+	Pairs, Acts                  int
+	Group, Left, Right, Cmp, Act ScriptSlots
+	Once                         int
+}
+
+// ScriptTriggerSlots is the type-7 trigger record.
+var ScriptTriggerSlots = ScriptTriggerLayout{Pairs: ScriptPairs, Acts: ScriptActionRefs,
+	Left: ScriptSlots{ScriptTriggerPairs, 8}, Right: ScriptSlots{ScriptTriggerPairs + 4, 8},
+	Cmp: ScriptSlots{ScriptTriggerCompare, 4}, Act: ScriptSlots{ScriptTriggerActions, 4}, Once: ScriptTriggerOnce}
+
+type scriptSlotRun struct {
+	ScriptSlots
+	n     int
+	words *[]uint32
+}
+
+// runs pairs each kind of slot l holds with t's words of it.
+func (l ScriptTriggerLayout) runs(t *ScriptTrigger) []scriptSlotRun {
+	out := []scriptSlotRun{{l.Left, l.Pairs, &t.Left}, {l.Right, l.Pairs, &t.Right}, {l.Cmp, l.Pairs, &t.Cmp},
+		{l.Act, l.Acts, &t.Acts}, {l.Group, l.Pairs, &t.Group}}
+	if l.Group.Step == 0 {
+		out = out[:4]
+	}
+	return out
+}
+
+func (l ScriptTriggerLayout) read(rec []byte, label TextField) ScriptTrigger {
+	t := ScriptTrigger{Name: label.Decode(rec[:ScriptLabelLen]), Once: binary.LittleEndian.Uint32(rec[l.Once:])}
+	words := make([]uint32, 4*l.Pairs+l.Acts)
+	for _, run := range l.runs(&t) {
+		*run.words, words = words[:run.n:run.n], words[run.n:]
+		for k := range run.n {
+			(*run.words)[k] = binary.LittleEndian.Uint32(rec[run.Of(k):])
+		}
+	}
+	return t
+}
+
+// Write puts t into the zero record rec, its name as the encoded bytes name.
+// A slot t does not spell stays zero.
+func (l ScriptTriggerLayout) Write(rec, name []byte, t ScriptTrigger) {
+	copy(rec[:ScriptLabelLen], name)
+	for _, run := range l.runs(&t) {
+		for k := range run.n {
+			binary.LittleEndian.PutUint32(rec[run.Of(k):], slot(*run.words, k))
+		}
+	}
+	binary.LittleEndian.PutUint32(rec[l.Once:], t.Once)
 }
 
 // InteractiveMessage reports an action node that raises a message and asks for

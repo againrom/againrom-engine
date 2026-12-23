@@ -1662,122 +1662,27 @@ func (w *World) encodeInto(b []byte) []byte {
 	return w.appendFormWrappers(w.encodePlayInto(b))
 }
 
-func (w *World) appendCorpseDecayed(b []byte) []byte {
-	ws := beginWrapper(b)
-	for i := range w.entities {
-		if e := &w.entities[i]; e.CorpseDecayed && e.Decay == DecayFallen {
-			b = binary.LittleEndian.AppendUint32(b, uint32(i))
-		}
-	}
-	if len(b) == ws.at {
-		return b
-	}
-	return endWrapper(b, ws, corpseDecayedFormVersion)
-}
+var corpseDecayedRows = entityFact{version: corpseDecayedFormVersion, what: "corpse decayed", size: entityIndexLen,
+	held: func(w *World, i int) bool {
+		return w.entities[i].CorpseDecayed && w.entities[i].Decay == DecayFallen
+	},
+	take: func(_ *World, e *Entity, _ []byte) bool {
+		e.CorpseDecayed = !e.Alive() && e.Decay == DecayFallen && e.Dwell == 0
+		return e.CorpseDecayed
+	},
+}.section()
 
-func (w *World) unmarshalCorpseDecayed(data []byte, proof formProof) error {
-	fail := func() error { return fmt.Errorf("malformed corpse decayed section") }
-	env, ok := readWrapper(data, corpseDecayedFormVersion)
-	if !ok {
-		return fail()
-	}
-	s := env.section()
-	if len(s) == 0 || len(s)%4 != 0 {
-		return fail()
-	}
-	next := *w
-	if err := next.unmarshalForm(env.base(), proof); err != nil {
-		return err
-	}
-	entities := append([]Entity(nil), next.entities...)
-	prior := int64(-1)
-	for at := 0; at < len(s); at += 4 {
-		index := binary.LittleEndian.Uint32(s[at:])
-		if int64(index) <= prior || uint64(index) >= uint64(len(entities)) {
-			return fail()
-		}
-		prior = int64(index)
-		e := &entities[index]
-		if e.Alive() || e.Decay != DecayFallen || e.Dwell != 0 {
-			return fail()
-		}
-		e.CorpseDecayed = true
-	}
-	next.entities = entities
-	if !next.marshalsTo(data, proof) {
-		return fail()
-	}
-	next.markAllSpeedSlowed()
-	*w = next
-	return nil
-}
+var rewardMarkRows = entityMark(rewardMarkFormVersion, "reward mark", func(e *Entity) *bool { return &e.SuppressRewards })
 
-func (w *World) appendRewardMarks(b []byte) []byte {
-	return w.appendEntityMarks(b, rewardMarkFormVersion, (*Entity).rewardMark)
-}
+var handOverMarkRows = entityMark(handOverMarkFormVersion, "hand-over mark", func(e *Entity) *bool { return &e.HandedOver })
 
-func (w *World) unmarshalRewardMarks(data []byte, proof formProof) error {
-	return w.unmarshalEntityMarks(data, proof, rewardMarkFormVersion, (*Entity).rewardMark)
-}
-
-func (e *Entity) rewardMark() *bool { return &e.SuppressRewards }
-
-func (w *World) appendHandOverMarks(b []byte) []byte {
-	return w.appendEntityMarks(b, handOverMarkFormVersion, (*Entity).handOverMark)
-}
-
-func (w *World) unmarshalHandOverMarks(data []byte, proof formProof) error {
-	return w.unmarshalEntityMarks(data, proof, handOverMarkFormVersion, (*Entity).handOverMark)
-}
-
-func (e *Entity) handOverMark() *bool { return &e.HandedOver }
-
-// appendEntityMarks writes the form of one actor mark: the index of each
-// entity that holds it. A World without the mark writes no form.
-func (w *World) appendEntityMarks(b []byte, version byte, mark func(*Entity) *bool) []byte {
-	ws := beginWrapper(b)
-	for i := range w.entities {
-		if *mark(&w.entities[i]) {
-			b = binary.LittleEndian.AppendUint32(b, uint32(i))
-		}
-	}
-	if len(b) == ws.at {
-		return b
-	}
-	return endWrapper(b, ws, version)
-}
-
-func (w *World) unmarshalEntityMarks(data []byte, proof formProof, version byte, mark func(*Entity) *bool) error {
-	fail := func() error { return fmt.Errorf("malformed actor mark section of form %d", version) }
-	env, ok := readWrapper(data, version)
-	if !ok {
-		return fail()
-	}
-	s := env.section()
-	if len(s) == 0 || len(s)%4 != 0 {
-		return fail()
-	}
-	next := *w
-	if err := next.unmarshalForm(env.base(), proof); err != nil {
-		return err
-	}
-	entities := append([]Entity(nil), next.entities...)
-	prior := int64(-1)
-	for at := 0; at < len(s); at += 4 {
-		index := binary.LittleEndian.Uint32(s[at:])
-		if int64(index) <= prior || uint64(index) >= uint64(len(entities)) {
-			return fail()
-		}
-		prior = int64(index)
-		*mark(&entities[index]) = true
-	}
-	next.entities = entities
-	if !next.marshalsTo(data, proof) {
-		return fail()
-	}
-	next.markAllSpeedSlowed()
-	*w = next
-	return nil
+// entityMark is the section of one actor mark: the index of each entity that
+// holds it.
+func entityMark(version byte, what string, mark func(*Entity) *bool) formSection {
+	return entityFact{version: version, what: what, size: entityIndexLen,
+		held: func(w *World, i int) bool { return *mark(&w.entities[i]) },
+		take: func(_ *World, e *Entity, _ []byte) bool { *mark(e) = true; return true },
+	}.section()
 }
 
 // encodePlayInto writes the plain form: every section except the form wrappers.

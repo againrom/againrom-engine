@@ -21,23 +21,21 @@ func originalDyingEntity(e Entity) bool {
 // Timer is carried in the existing native dwell slot; later progression uses
 // native dying rules, not a claim of complete ROM1 callback equivalence.
 func (w *World) ImportOriginalDyingActors(batch []OriginalDyingActor) error {
-	if w == nil {
-		return fmt.Errorf("original dying actors require a world")
+	at, err := joinActors(w, "original dying actors", batch, func(d OriginalDyingActor) EntityID { return d.ID })
+	if err != nil {
+		return err
 	}
-	seen := map[EntityID]bool{}
-	for _, d := range batch {
-		i := indexOfEntity(w.entities, d.ID)
-		if seen[d.ID] || i < 0 || LifeStanding.Holds(int64(d.HP), 0, false) || d.Timer < 0 {
+	for k, d := range batch {
+		if LifeStanding.Holds(int64(d.HP), 0, false) || d.Timer < 0 {
 			return fmt.Errorf("unsupported original dying actor %d HP %d timer %d", d.ID, d.HP, d.Timer)
 		}
-		seen[d.ID] = true
-		e := w.entities[i]
+		e := w.entities[at[k]]
 		if !originalDyingEntity(e) || !heldByWord(e.HP, uint16(d.HP)) || e.Dwell != uint16(d.Timer) {
 			return fmt.Errorf("original dying actor %d has no restored construction binding", d.ID)
 		}
 	}
-	for _, d := range batch {
-		i := indexOfEntity(w.entities, d.ID)
+	for k, d := range batch {
+		i := at[k]
 		e := &w.entities[i]
 		// A current actor's full value stays while its word is the saved
 		// word; the pool and width operands own anything beyond that word.

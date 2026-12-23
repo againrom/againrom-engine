@@ -37,17 +37,12 @@ type OriginalActorProfile struct {
 // write. Assigning source current values must not replay effects, refresh a
 // spellbook, recompute a template, consume RNG, or advance any action clock.
 func (w *World) ImportOriginalActorProfiles(batch []OriginalActorProfile) error {
-	if w == nil {
-		return fmt.Errorf("original current profile: no world")
+	at, err := joinActors(w, "original current profile", batch, func(p OriginalActorProfile) EntityID { return p.ID })
+	if err != nil {
+		return err
 	}
-	seen := make(map[EntityID]bool, len(batch))
-	for _, p := range batch {
-		i := indexOfEntity(w.entities, p.ID)
-		if i < 0 || seen[p.ID] {
-			return fmt.Errorf("original current profile: absent or duplicate entity %d", p.ID)
-		}
-		e := w.entities[i]
-		if !e.Alive() && !originalDyingEntity(e) && !e.HealthOnly() {
+	for k, p := range batch {
+		if !w.entities[at[k]].livingOrDying() {
 			return fmt.Errorf("original current profile: entity %d is not living or dying", p.ID)
 		}
 		if p.ProfileBasis != nil && *p.ProfileBasis > ProfileNativeRetired {
@@ -59,10 +54,9 @@ func (w *World) ImportOriginalActorProfiles(batch []OriginalActorProfile) error 
 		if err := secondaryDamageFault(p.SecondaryDamage); err != nil {
 			return fmt.Errorf("original current profile: entity %d: %w", p.ID, err)
 		}
-		seen[p.ID] = true
 	}
-	for _, p := range batch {
-		e := &w.entities[indexOfEntity(w.entities, p.ID)]
+	for k, p := range batch {
+		e := &w.entities[at[k]]
 		e.CurrentProfileBasis = ProfileOriginalCurrent
 		if p.ProfileBasis != nil {
 			e.CurrentProfileBasis = *p.ProfileBasis

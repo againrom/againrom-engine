@@ -114,12 +114,9 @@ func (w *World) ImportOriginalDeadActors(batch []OriginalDeadActor, current ...E
 		batch[i].Source.State = heldDeadState(batch[i].Source.State)
 	}
 	asBuilt := w.groupsAsConstructed()
-	currentIDs := make(map[EntityID]bool, len(current))
-	for _, id := range current {
-		if currentIDs[id] {
-			return fmt.Errorf("repeated current dead actor binding")
-		}
-		currentIDs[id] = true
+	currentIDs, err := currentActorIDs(current)
+	if err != nil {
+		return err
 	}
 	seenID, seenKey, seenMap, seenIndex := map[EntityID]bool{}, map[uint32]bool{}, map[uint16]bool{}, map[uint16]bool{}
 	for _, d := range batch {

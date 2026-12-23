@@ -10,8 +10,8 @@ import (
 // the containers, then the saved objects' own values.
 func (w *World) eachLoadedItem(visit func(uint32, *itemvalue.Bytes)) {
 	var next uint32
-	w.eachItemValue(func(o uint32, _ uint16, _ SavedObjectID, _ **NativeItemRecord, v *itemvalue.Bytes) {
-		visit(o, v)
+	w.eachOwnedItem(func(o uint32, _ itemPlace, i *ItemInstance) {
+		visit(o, &i.LoadedWord)
 		next = o + 1
 	})
 	if w.savedObjects == nil {

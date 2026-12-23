@@ -13,6 +13,52 @@ const itemStateCountLen = 4
 const secondaryDamageWireLen = 2 * 5 * 4
 const itemDerivedStateLen = 3*4 + secondaryDamageWireLen
 
+// itemPlace is where an owned item stands: its container's kind, the
+// container's index and the item's own in it.
+type itemPlace struct {
+	kind byte
+	a, b uint32
+}
+
+// The containers in walk order; the kinds are Form155's bytes.
+const (
+	itemInSack byte = iota + 1
+	itemCarried
+	itemWorn
+	itemInScroll
+	itemOfSavedObject
+)
+
+// eachOwnedItem is the one walk over every item a container of the World
+// holds: the sacks, the packs, the worn slots and the scrolls being read. The
+// ordinal counts each place, an empty worn slot too; the sparse sections name
+// an item by it, so the order is part of the byte form.
+func (w *World) eachOwnedItem(visit func(ordinal uint32, at itemPlace, item *ItemInstance)) {
+	var ordinal uint32
+	item := func(kind byte, a, b int, i *ItemInstance) {
+		visit(ordinal, itemPlace{kind, uint32(a), uint32(b)}, i)
+		ordinal++
+	}
+	for si := range w.sacks {
+		for ii := range w.sacks[si].ItemInstances {
+			item(itemInSack, si, ii, &w.sacks[si].ItemInstances[ii])
+		}
+	}
+	for ei := range w.carried {
+		for si := range w.carried[ei] {
+			item(itemCarried, ei, si, &w.carried[ei][si].ItemInstance)
+		}
+	}
+	for ei := range w.equipment {
+		for si := range w.equipment[ei] {
+			item(itemWorn, ei, si, &w.equipment[ei][si])
+		}
+	}
+	for ci := range w.scrollCasts {
+		item(itemInScroll, ci, 0, &w.scrollCasts[ci].Item)
+	}
+}
+
 func (w *World) itemStateSectionLen() int {
 	n := itemStateCountLen
 	for _, sack := range w.sacks {

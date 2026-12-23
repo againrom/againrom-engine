@@ -57,22 +57,12 @@ func (w *World) admitsSpellID(id int) bool {
 const SpellIDLimit = 32
 
 func (w *World) ImportOriginalActorSpellbooks(books []OriginalActorSpellbook) error {
-	if w == nil {
-		return fmt.Errorf("original actor spellbooks: no world")
+	at, err := joinActors(w, "original actor spellbooks", books, func(b OriginalActorSpellbook) EntityID { return b.ID })
+	if err != nil {
+		return err
 	}
-	indices := make([]int, len(books))
-	seen := make(map[EntityID]bool, len(books))
 	for i, book := range books {
-		if seen[book.ID] {
-			return fmt.Errorf("original actor spellbooks: repeated entity %d", book.ID)
-		}
-		seen[book.ID] = true
-		index := indexOfEntity(w.entities, book.ID)
-		if index < 0 {
-			return fmt.Errorf("original actor spellbooks: missing entity %d", book.ID)
-		}
-		e := w.entities[index]
-		if !e.Alive() && !originalDyingEntity(e) && !e.HealthOnly() && !w.originalCorpseEntity(book.ID) {
+		if !w.entities[at[i]].livingOrDying() && !w.originalCorpseEntity(book.ID) {
 			return fmt.Errorf("original actor spellbooks: entity %d is not living, dying or a loaded corpse", book.ID)
 		}
 		switch book.Book.State {
@@ -90,10 +80,9 @@ func (w *World) ImportOriginalActorSpellbooks(books []OriginalActorSpellbook) er
 		if err := book.Book.Validate(book.KnownSpells); err != nil {
 			return fmt.Errorf("original actor spellbooks: entity %d: %w", book.ID, err)
 		}
-		indices[i] = index
 	}
 	for i, book := range books {
-		e := &w.entities[indices[i]]
+		e := &w.entities[at[i]]
 		if !w.game.fillsEmptyCreatureBook || book.KnownSpells != 0 || e.Humanoid || e.KnownSpells == 0 || !e.Book.HasInstances() {
 			e.KnownSpells, e.Book = book.KnownSpells, book.Book
 		}

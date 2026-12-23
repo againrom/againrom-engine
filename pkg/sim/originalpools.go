@@ -13,32 +13,22 @@ type OriginalActorPools struct {
 // construction and rearming, before publication or a gameplay tick. It does not
 // replay effects, heal, reset regeneration, or perform death transitions.
 func (w *World) ImportOriginalActorPools(pools []OriginalActorPools, current ...EntityID) error {
-	if w == nil {
-		return fmt.Errorf("original actor pools: no world")
+	currentIDs, err := currentActorIDs(current)
+	if err != nil {
+		return err
 	}
-	currentIDs := make(map[EntityID]bool, len(current))
-	for _, id := range current {
-		if currentIDs[id] {
-			return fmt.Errorf("original actor pools: repeated current entity %d", id)
-		}
-		currentIDs[id] = true
+	at, err := joinActors(w, "original actor pools", pools, func(p OriginalActorPools) EntityID { return p.ID })
+	if err != nil {
+		return err
 	}
-	indices := make([]int, len(pools))
-	seen := make(map[EntityID]bool, len(pools))
+	joined := 0
 	for i, pool := range pools {
-		if seen[pool.ID] {
-			return fmt.Errorf("original actor pools: repeated entity %d", pool.ID)
-		}
-		seen[pool.ID] = true
-		index := indexOfEntity(w.entities, pool.ID)
-		if index < 0 {
-			return fmt.Errorf("original actor pools: missing entity %d", pool.ID)
-		}
-		e := w.entities[index]
-		if !e.Alive() && !originalDyingEntity(e) && !e.HealthOnly() {
+		e := w.entities[at[i]]
+		if !e.livingOrDying() {
 			return fmt.Errorf("original actor pools: entity %d is not living or dying", pool.ID)
 		}
 		if currentIDs[pool.ID] {
+			joined++
 			// Explicit current nodes receive wire words here. Anchored width
 			// residues restore signed/wide values in the continuation transaction.
 			if pool.HP < -32768 || pool.HP > 32767 || pool.MaxHP < 0 || pool.MaxHP > 65535 ||
@@ -56,15 +46,12 @@ func (w *World) ImportOriginalActorPools(pools []OriginalActorPools, current ...
 					pool.ID, pool.HP, pool.MaxHP, pool.Mana, pool.MaxMana)
 			}
 		}
-		indices[i] = index
 	}
-	for _, id := range current {
-		if !seen[id] {
-			return fmt.Errorf("original actor pools: current entity %d is absent from batch", id)
-		}
+	if joined != len(current) {
+		return fmt.Errorf("original actor pools: a current entity is absent from batch")
 	}
 	for i, pool := range pools {
-		e := &w.entities[indices[i]]
+		e := &w.entities[at[i]]
 		hp, maxHP := pool.HP, pool.MaxHP
 		if currentIDs[pool.ID] {
 			// A current actor admitted with a full health pair keeps it while

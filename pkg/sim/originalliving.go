@@ -21,14 +21,46 @@ func (w *World) ImportOriginalLivingActors(batch []OriginalLivingActor) error {
 // admission. Native positions may be outside terrain bounds, and a zero
 // footprint is retained; its consumers use one cell.
 func (w *World) ImportCurrentLivingActors(batch []OriginalLivingActor, current []EntityID) error {
-	ids := make(map[EntityID]bool, len(current))
-	for _, id := range current {
-		if ids[id] {
-			return fmt.Errorf("sim: repeated current actor admission identity")
-		}
-		ids[id] = true
+	ids, err := currentActorIDs(current)
+	if err != nil {
+		return err
 	}
 	return w.importLivingActors(batch, ids)
+}
+
+// joinActors is the one join of a batch of saved actor values to the World's
+// entities: the entity index of each row, in batch order. A row without an
+// entity, or a second row for one, refuses the batch before a value is put.
+func joinActors[T any](w *World, what string, batch []T, id func(T) EntityID) ([]int, error) {
+	if w == nil {
+		return nil, fmt.Errorf("sim: %s: no world", what)
+	}
+	at, seen := make([]int, len(batch)), make(map[EntityID]bool, len(batch))
+	for k, row := range batch {
+		actor := id(row)
+		if at[k] = indexOfEntity(w.entities, actor); at[k] < 0 || seen[actor] {
+			return nil, fmt.Errorf("sim: %s: absent or repeated entity %d", what, actor)
+		}
+		seen[actor] = true
+	}
+	return at, nil
+}
+
+// currentActorIDs is ids as a set; an ID named twice refuses it.
+func currentActorIDs(ids []EntityID) (map[EntityID]bool, error) {
+	set := make(map[EntityID]bool, len(ids))
+	for _, id := range ids {
+		if set[id] {
+			return nil, fmt.Errorf("sim: repeated current actor %d", id)
+		}
+		set[id] = true
+	}
+	return set, nil
+}
+
+// livingOrDying admits an actor a saved record's current values are put on.
+func (e *Entity) livingOrDying() bool {
+	return e.Alive() || originalDyingEntity(*e) || e.HealthOnly()
 }
 
 func (w *World) importLivingActors(batch []OriginalLivingActor, current map[EntityID]bool) error {
@@ -59,7 +91,7 @@ func (w *World) importLivingActors(batch []OriginalLivingActor, current map[Enti
 		// The saved numbers replace the map record's and what stood under them.
 		e.Derived = DerivedWords{}
 		e.liftEffectiveSkills(w.rules)
-		if seen[e.ID] || e.SourceBinding.Class == 0 || (!e.Alive() && !originalDyingEntity(e) && !e.HealthOnly()) || !e.Domain.defined() || !current[e.ID] && (!e.OffMap && (e.X < 0 || e.Y < 0 || e.X >= w.bounds.Width || e.Y >= w.bounds.Height) || e.TokenSize == 0) {
+		if seen[e.ID] || e.SourceBinding.Class == 0 || !e.livingOrDying() || !e.Domain.defined() || !current[e.ID] && (!e.OffMap && (e.X < 0 || e.Y < 0 || e.X >= w.bounds.Width || e.Y >= w.bounds.Height) || e.TokenSize == 0) {
 			return fmt.Errorf("sim: unsupported original actor %d", e.ID)
 		}
 		seen[e.ID] = true

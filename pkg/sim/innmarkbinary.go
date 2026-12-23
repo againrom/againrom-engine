@@ -11,70 +11,24 @@ const innMarkFormVersion byte = 155
 
 const innMarkRecordLen = 9
 
-const (
-	innMarkSack byte = iota + 1
-	innMarkCarried
-	innMarkWorn
-	innMarkScroll
-	innMarkSavedObject
-)
-
-type innMarkPlace struct {
-	kind byte
-	a, b uint32
-}
-
-func innMarkBefore(x, y innMarkPlace) bool {
-	if x.kind != y.kind {
-		return x.kind < y.kind
+// eachInnItem visits the World's items, then the saved objects' own values.
+func (w *World) eachInnItem(visit func(itemPlace, *ItemInstance)) {
+	w.eachOwnedItem(func(_ uint32, at itemPlace, item *ItemInstance) { visit(at, item) })
+	if w.savedObjects != nil {
+		for i := range w.savedObjects.Items {
+			visit(itemPlace{itemOfSavedObject, uint32(i), 0}, &w.savedObjects.Items[i].Value.ItemInstance)
+		}
 	}
-	if x.a != y.a {
-		return x.a < y.a
-	}
-	return x.b < y.b
 }
 
 func (w *World) appendInnMarks(b []byte) []byte {
 	ws := beginWrapper(b)
 	le := binary.LittleEndian
-	record := func(kind byte, a, c int) {
-		b = append(b, kind)
-		b = le.AppendUint32(b, uint32(a))
-		b = le.AppendUint32(b, uint32(c))
-	}
-	for i := range w.sacks {
-		for j, item := range w.sacks[i].ItemInstances {
-			if item.innMarked {
-				record(innMarkSack, i, j)
-			}
+	w.eachInnItem(func(at itemPlace, item *ItemInstance) {
+		if item.innMarked {
+			b = le.AppendUint32(le.AppendUint32(append(b, at.kind), at.a), at.b)
 		}
-	}
-	for i := range w.carried {
-		for j, stack := range w.carried[i] {
-			if stack.innMarked {
-				record(innMarkCarried, i, j)
-			}
-		}
-	}
-	for i := range w.equipment {
-		for j, item := range w.equipment[i] {
-			if item.innMarked {
-				record(innMarkWorn, i, j)
-			}
-		}
-	}
-	for i, c := range w.scrollCasts {
-		if c.Item.innMarked {
-			record(innMarkScroll, i, 0)
-		}
-	}
-	if w.savedObjects != nil {
-		for i, item := range w.savedObjects.Items {
-			if item.Value.innMarked {
-				record(innMarkSavedObject, i, 0)
-			}
-		}
-	}
+	})
 	if len(b) == ws.at {
 		return b
 	}
@@ -96,41 +50,15 @@ func (w *World) unmarshalInnMarks(data []byte, proof formProof) error {
 		return err
 	}
 	le := binary.LittleEndian
-	var prior innMarkPlace
-	for at := 0; at < len(s); at += innMarkRecordLen {
-		place := innMarkPlace{kind: s[at], a: le.Uint32(s[at+1:]), b: le.Uint32(s[at+5:])}
-		if place.kind < innMarkSack || place.kind > innMarkSavedObject || at > 0 && !innMarkBefore(prior, place) {
-			return fail()
+	// The rows stand in the walk's order, so a row out of order, named twice
+	// or without an item is left over.
+	next.eachInnItem(func(at itemPlace, item *ItemInstance) {
+		if len(s) != 0 && at == (itemPlace{s[0], le.Uint32(s[1:]), le.Uint32(s[5:])}) {
+			item.innMarked, s = true, s[innMarkRecordLen:]
 		}
-		prior = place
-		a, c := int(place.a), int(place.b)
-		switch place.kind {
-		case innMarkSack:
-			if a >= len(next.sacks) || c >= len(next.sacks[a].ItemInstances) {
-				return fail()
-			}
-			next.sacks[a].ItemInstances[c].innMarked = true
-		case innMarkCarried:
-			if a >= len(next.carried) || c >= len(next.carried[a]) {
-				return fail()
-			}
-			next.carried[a][c].innMarked = true
-		case innMarkWorn:
-			if a >= len(next.equipment) || c >= EquipSlots {
-				return fail()
-			}
-			next.equipment[a][c].innMarked = true
-		case innMarkScroll:
-			if a >= len(next.scrollCasts) || c != 0 {
-				return fail()
-			}
-			next.scrollCasts[a].Item.innMarked = true
-		case innMarkSavedObject:
-			if next.savedObjects == nil || a >= len(next.savedObjects.Items) || c != 0 {
-				return fail()
-			}
-			next.savedObjects.Items[a].Value.innMarked = true
-		}
+	})
+	if len(s) != 0 {
+		return fail()
 	}
 	if !next.marshalsTo(data, proof) {
 		return fail()

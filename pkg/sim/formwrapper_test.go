@@ -68,7 +68,8 @@ func formVersionConstants(t *testing.T) map[string]struct {
 }
 
 // Every FormVersion constant is in formWrappers, and its codec writes and
-// reads its envelope through the shared helpers.
+// reads its envelope through the shared helpers: formSection's, of which the
+// file declares a value, or its own.
 func TestFormWrappersNameEveryWrapperVersion(t *testing.T) {
 	consts := formVersionConstants(t)
 	if len(consts) < len(formWrappers) {
@@ -94,7 +95,9 @@ func TestFormWrappersNameEveryWrapperVersion(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(src), "endWrapper(") || !strings.Contains(string(src), "readWrapper(data, ") {
+		codec := string(src)
+		section := strings.Contains(codec, "version: "+name) || strings.Contains(codec, "entityMark("+name)
+		if !section && (!strings.Contains(codec, "endWrapper(") || !strings.Contains(codec, "readWrapper(data, ")) {
 			t.Errorf("%s: %s's codec does not use the shared wrapper envelope", c.file, name)
 		}
 		delete(listed, c.value)
@@ -118,10 +121,14 @@ func TestWorldFormOrderIsTheWrapperTable(t *testing.T) {
 		}
 		rows++
 		name := runtime.FuncForPC(reflect.ValueOf(fw.encode).Pointer()).Name()
-		encoders[strings.TrimSuffix(name[strings.LastIndex(name, ".")+1:], "-fm")] = true
+		name = strings.TrimSuffix(name[strings.LastIndex(name, ".")+1:], "-fm")
+		if name != "appendRows" && encoders[name] { // formSection's codec serves many rows
+			t.Fatalf("%s encodes two rows", name)
+		}
+		encoders[name] = true
 	}
-	if len(encoders) != rows {
-		t.Fatalf("%d distinct encoders on %d rows", len(encoders), rows)
+	if rows == 0 {
+		t.Fatal("no row has an encoder")
 	}
 	files, err := filepath.Glob("*.go")
 	if err != nil {

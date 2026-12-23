@@ -20,7 +20,6 @@ func (w *World) RestoreCurrentPlayerSlots(rows []CurrentPlayerSlot, money map[ui
 	next := *w
 	next.entities = slices.Clone(w.entities)
 	next.savedGroups = cloneSavedGroups(w.savedGroups)
-	next.currentPlayers = cloneCurrentPlayers(w.currentPlayers)
 	byPlayer, byKey := map[uint32]CurrentPlayerSlot{}, map[uint32]CurrentPlayerSlot{}
 	for _, r := range rows {
 		if r.Player == 0 || r.Key == 0 || r.Wire == 0 || r.Wire > 16 || r.Wire == r.Native && r.Trigger == nil && !r.Shared || r.Native >= w.players() ||
@@ -44,9 +43,10 @@ func (w *World) RestoreCurrentPlayerSlots(rows []CurrentPlayerSlot, money map[ui
 			p.Slot = r.Native
 		}
 	}
-	if next.currentPlayers != nil {
-		for i := range next.currentPlayers.Players {
-			p := &next.currentPlayers.Players[i]
+	current := cloneCurrentPlayers(w.currentPlayers)
+	if current != nil {
+		for i := range current.Players {
+			p := &current.Players[i]
 			if r, ok := byPlayer[p.ID]; ok {
 				if p.Slot != r.Wire {
 					return fmt.Errorf("sim: current Player slot differs from its exact registry")
@@ -114,7 +114,7 @@ func (w *World) RestoreCurrentPlayerSlots(rows []CurrentPlayerSlot, money map[ui
 		}
 		next.purses[slot] = value
 	}
-	next.syncHumanSlots()
+	next.setCurrentPlayers(current)
 	if err := savedGroupsFault(next.savedGroups, next.entities, next.originalDead); err != nil {
 		return err
 	}

@@ -192,6 +192,22 @@ func EncodeScriptRecord(r ScriptRecord, label TextField) ([]byte, error) {
 	return out, nil
 }
 
+// ScriptRecordTriggerSlots is a trigger of the record that holds pairs
+// conditions and acts actions; it ends where action slot acts would stand.
+func ScriptRecordTriggerSlots(pairs, acts int) ScriptTriggerLayout {
+	word := func(n int) ScriptSlots {
+		return ScriptSlots{ScriptRecordTriggerHead + 4*n, ScriptRecordConditionSize}
+	}
+	return ScriptTriggerLayout{Pairs: pairs, Acts: acts, Group: word(0), Left: word(1), Right: word(2), Cmp: word(3),
+		Act: ScriptSlots{word(0).Of(pairs), ScriptRecordActionSize}, Once: ScriptRecordOnce}
+}
+
+// ScriptRecordTriggerSlotsOf is the layout the counts of trigger rec name.
+func ScriptRecordTriggerSlotsOf(rec []byte) ScriptTriggerLayout {
+	return ScriptRecordTriggerSlots(int(binary.LittleEndian.Uint32(rec[ScriptRecordCounts:])),
+		int(binary.LittleEndian.Uint32(rec[ScriptRecordCounts+4:])))
+}
+
 // DecodeScriptRecordTrigger is the one decoder of a trigger of the record:
 // trigger i at the start of b, and the bytes it takes. Its counts are bounded
 // by the extended profile and by the bytes left before anything is allocated,
@@ -217,33 +233,15 @@ func DecodeScriptRecordTrigger(i int, b []byte, label TextField) (ScriptTrigger,
 	if acts > int64(limits.Actions) {
 		return ScriptTrigger{}, 0, recordRefusal(i, -1, "actions", int64(limits.Actions), acts)
 	}
-	at := int64(ScriptRecordTriggerHead)
-	if need := conds*ScriptRecordConditionSize + acts*ScriptRecordActionSize; need > total-at {
-		return ScriptTrigger{}, 0, recordRefusal(i, -1, "length", need, total-at)
+	if need := conds*ScriptRecordConditionSize + acts*ScriptRecordActionSize; need > total-ScriptRecordTriggerHead {
+		return ScriptTrigger{}, 0, recordRefusal(i, -1, "length", need, total-ScriptRecordTriggerHead)
 	}
-	words := make([]uint32, 4*conds+acts)
-	t := ScriptTrigger{
-		Name:  label.Decode(head[:ScriptLabelLen]),
-		Group: words[0*conds : 1*conds : 1*conds],
-		Left:  words[1*conds : 2*conds : 2*conds],
-		Right: words[2*conds : 3*conds : 3*conds],
-		Cmp:   words[3*conds : 4*conds : 4*conds],
-		Acts:  words[4*conds:],
-		Once:  uint32(once),
-	}
-	for k := range conds {
-		rec := b[at+k*ScriptRecordConditionSize:]
-		t.Group[k], t.Left[k], t.Right[k], t.Cmp[k] = le.Uint32(rec), le.Uint32(rec[4:]), le.Uint32(rec[8:]), le.Uint32(rec[12:])
-	}
-	at += conds * ScriptRecordConditionSize
-	for k := range acts {
-		t.Acts[k] = le.Uint32(b[at+k*ScriptRecordActionSize:])
-	}
-	at += acts * ScriptRecordActionSize
+	l := ScriptRecordTriggerSlots(int(conds), int(acts))
+	t := l.read(b, label)
 	if err := checkRecordTrigger(i, t); err != nil {
 		return ScriptTrigger{}, 0, err
 	}
-	return t, int(at), nil
+	return t, l.Act.Of(l.Acts), nil
 }
 
 // EncodeScriptRecordTrigger is the one encoder of a trigger of the record:
@@ -259,21 +257,11 @@ func EncodeScriptRecordTrigger(i int, t ScriptTrigger, label TextField) ([]byte,
 		return nil, fmt.Errorf("alm: script record trigger %d: %w", i, err)
 	}
 	le := binary.LittleEndian
-	out := make([]byte, ScriptRecordTriggerHead, ScriptRecordTriggerHead+ScriptRecordConditionSize*t.Pairs()+ScriptRecordActionSize*len(t.Acts))
-	copy(out, name)
-	le.PutUint32(out[ScriptRecordOnce:], t.Once)
-	le.PutUint32(out[ScriptRecordCounts:], uint32(t.Pairs()))
-	le.PutUint32(out[ScriptRecordCounts+4:], uint32(len(t.Acts)))
-	for k := range t.Pairs() {
-		left, right, cmp := t.Pair(k)
-		out = le.AppendUint32(out, slot(t.Group, k))
-		out = le.AppendUint32(out, left)
-		out = le.AppendUint32(out, right)
-		out = le.AppendUint32(out, cmp)
-	}
-	for _, id := range t.Acts {
-		out = le.AppendUint32(out, id)
-	}
+	l := ScriptRecordTriggerSlots(t.Pairs(), len(t.Acts))
+	out := make([]byte, l.Act.Of(l.Acts))
+	l.Write(out, name, t)
+	le.PutUint32(out[ScriptRecordCounts:], uint32(l.Pairs))
+	le.PutUint32(out[ScriptRecordCounts+4:], uint32(l.Acts))
 	return out, nil
 }
 

@@ -5,34 +5,9 @@ import (
 	"fmt"
 )
 
-// The form-74 suffix stores only explicit per-instance weights. Ordinals
-// enumerate every slot, including empty equipment slots, in this fixed order.
-// The in-memory owner remains ItemInstance/ItemStack; no sidecar is retained.
-func (w *World) eachItemWeight(visit func(uint32, uint16, *bool, *int16)) {
-	var ordinal uint32
-	item := func(i *ItemInstance) { visit(ordinal, i.Code, &i.WeightPresent, &i.Weight); ordinal++ }
-	for si := range w.sacks {
-		for ii := range w.sacks[si].ItemInstances {
-			item(&w.sacks[si].ItemInstances[ii])
-		}
-	}
-	for ei := range w.carried {
-		for si := range w.carried[ei] {
-			s := &w.carried[ei][si]
-			visit(ordinal, s.Code, &s.WeightPresent, &s.Weight)
-			ordinal++
-		}
-	}
-	for ei := range w.equipment {
-		for si := range w.equipment[ei] {
-			item(&w.equipment[ei][si])
-		}
-	}
-	for ci := range w.scrollCasts {
-		item(&w.scrollCasts[ci].Item)
-	}
-}
-
+// The form-74 suffix stores only explicit per-instance weights, each named by
+// its item's place in eachOwnedItem. The in-memory owner remains
+// ItemInstance/ItemStack; no sidecar is retained.
 func itemWeightFault(code uint16, present bool, weight int16) error {
 	if !present && weight != 0 {
 		return fmt.Errorf("absent item weight has residue %d", weight)
@@ -44,8 +19,8 @@ func itemWeightFault(code uint16, present bool, weight int16) error {
 }
 
 func (w *World) itemWeightsFault() (fault error) {
-	w.eachItemWeight(func(o uint32, c uint16, p *bool, v *int16) {
-		if err := itemWeightFault(c, *p, *v); fault == nil && err != nil {
+	w.eachOwnedItem(func(o uint32, _ itemPlace, i *ItemInstance) {
+		if err := itemWeightFault(i.Code, i.WeightPresent, i.Weight); fault == nil && err != nil {
 			fault = fmt.Errorf("sim: item %d: %w", o, err)
 		}
 	})
@@ -54,8 +29,8 @@ func (w *World) itemWeightsFault() (fault error) {
 
 func (w *World) instanceWeightSectionLen() int {
 	n := 4
-	w.eachItemWeight(func(_ uint32, _ uint16, p *bool, _ *int16) {
-		if *p {
+	w.eachOwnedItem(func(_ uint32, _ itemPlace, i *ItemInstance) {
+		if i.WeightPresent {
 			n += 6
 		}
 	})
@@ -64,10 +39,10 @@ func (w *World) instanceWeightSectionLen() int {
 
 func (w *World) encodeInstanceWeights(b []byte, off int) int {
 	start := off
-	w.eachItemWeight(func(o uint32, _ uint16, p *bool, v *int16) {
-		if *p {
+	w.eachOwnedItem(func(o uint32, _ itemPlace, i *ItemInstance) {
+		if i.WeightPresent {
 			binary.LittleEndian.PutUint32(b[off:], o)
-			binary.LittleEndian.PutUint16(b[off+4:], uint16(*v))
+			binary.LittleEndian.PutUint16(b[off+4:], uint16(i.Weight))
 			off += 6
 		}
 	})
@@ -88,12 +63,12 @@ func (w *World) decodeInstanceWeights(b []byte) error {
 	// actual decoded population once and reject any unconsumed record.
 	off := 0
 	var fault error
-	w.eachItemWeight(func(o uint32, c uint16, p *bool, v *int16) {
+	w.eachOwnedItem(func(o uint32, _ itemPlace, i *ItemInstance) {
 		if off < len(b) && binary.LittleEndian.Uint32(b[off:]) == o {
-			if c == 0 {
+			if i.Code == 0 {
 				fault = fmt.Errorf("sim: instance-weight ordinal %d names an empty item", o)
 			}
-			*p, *v = true, int16(binary.LittleEndian.Uint16(b[off+4:]))
+			i.WeightPresent, i.Weight = true, int16(binary.LittleEndian.Uint16(b[off+4:]))
 			off += 6
 		}
 	})

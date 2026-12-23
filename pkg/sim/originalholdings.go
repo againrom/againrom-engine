@@ -19,21 +19,17 @@ type OriginalActorStock struct {
 // deltas, or synthetic innate items. An independent innate/legacy pair cannot
 // coexist with an item cast in the current one-source representation.
 func (w *World) ImportOriginalActorStock(batch []OriginalActorStock) error {
-	if w == nil {
-		return fmt.Errorf("sim: original holdings require a world")
+	at, err := joinActors(w, "original holdings", batch, func(s OriginalActorStock) EntityID { return s.ID })
+	if err != nil {
+		return err
 	}
 	entities := append([]Entity(nil), w.entities...)
-	seen := make(map[EntityID]bool)
 	var values uint64
-	for _, stock := range batch {
-		i := indexOfEntity(entities, stock.ID)
-		if i < 0 || seen[stock.ID] {
-			return fmt.Errorf("sim: original holdings absent/repeated actor %d", stock.ID)
-		}
+	for k, stock := range batch {
+		i := at[k]
 		if w.actorHasSavedItems(i) {
 			return fmt.Errorf("sim: original holdings cannot replace bound object ownership")
 		}
-		seen[stock.ID] = true
 		e := &entities[i]
 		if stock.LoadState != nil {
 			if err := stock.LoadState.Validate(); err != nil {
@@ -43,7 +39,7 @@ func (w *World) ImportOriginalActorStock(batch []OriginalActorStock) error {
 				return fmt.Errorf("sim: absent original container carries items")
 			}
 		}
-		if !e.Alive() && !originalDyingEntity(*e) && !e.HealthOnly() {
+		if !e.livingOrDying() {
 			return fmt.Errorf("sim: original holdings actor %d is not living or dying", stock.ID)
 		}
 		for _, stack := range stock.Carried {
@@ -79,8 +75,8 @@ func (w *World) ImportOriginalActorStock(batch []OriginalActorStock) error {
 			return fmt.Errorf("sim: original holdings actor %d: %w", stock.ID, err)
 		}
 	}
-	for _, stock := range batch {
-		i := indexOfEntity(entities, stock.ID)
+	for k, stock := range batch {
+		i := at[k]
 		w.entities[i] = entities[i]
 		w.carried[i] = cloneStacks(stock.Carried)
 		if stock.LoadState != nil {

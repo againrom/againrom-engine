@@ -9,18 +9,17 @@ import (
 
 const almPath = "againrom/pkg/formats/alm"
 
-// triggerSlotOffsets are the alm offsets of a trigger record's slots. The
-// trigger writer in pkg/mapedit is the one package outside the format that
-// writes at them.
+// triggerSlotOffsets are the alm offsets of a trigger record's slots, which
+// alm.ScriptTriggerSlots lays out for every reader and writer.
 var triggerSlotOffsets = map[string]bool{
 	"ScriptTriggerPairs": true, "ScriptTriggerActions": true,
 	"ScriptTriggerCompare": true, "ScriptTriggerOnce": true,
 }
 
 // CheckScriptFraming keeps the type-7 script payload to one walker and the
-// trigger record to one writer. Outside pkg/formats/alm no production file
-// reads alm.Triggers.Body except for its length, and outside pkg/formats/alm
-// and pkg/mapedit none names a trigger slot offset.
+// trigger record to one layout. Outside pkg/formats/alm no production file
+// reads alm.Triggers.Body except for its length or names a trigger slot
+// offset.
 func CheckScriptFraming(m *TypeCheckedModule) []string {
 	var findings []string
 	for path, p := range m.Packages {
@@ -50,8 +49,8 @@ func CheckScriptFraming(m *TypeCheckedModule) []string {
 					}
 				case *ast.Ident:
 					c, ok := p.Info.Uses[n].(*types.Const)
-					if ok && c.Pkg() != nil && c.Pkg().Path() == almPath && triggerSlotOffsets[c.Name()] && path != "againrom/pkg/mapedit" {
-						findings = append(findings, fmt.Sprintf("%s names alm.%s; a trigger record is written by mapedit.NewScriptTrigger", rel, c.Name()))
+					if ok && c.Pkg() != nil && c.Pkg().Path() == almPath && triggerSlotOffsets[c.Name()] {
+						findings = append(findings, fmt.Sprintf("%s names alm.%s; a trigger record is laid out by alm.ScriptTriggerSlots", rel, c.Name()))
 					}
 				}
 				return true

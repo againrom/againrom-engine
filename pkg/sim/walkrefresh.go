@@ -2,7 +2,6 @@ package sim
 
 import (
 	"encoding/binary"
-	"fmt"
 )
 
 // WalkRefresh is a walking mover's dynamic route state between passes
@@ -143,63 +142,18 @@ const walkRefreshFormVersion byte = 145
 // flag byte (bit 0 Listed, bit 1 Waited) and the listed cell.
 const walkRefreshRecordLen = 15
 
-func (w *World) appendWalkRefresh(b []byte) []byte {
-	ws := beginWrapper(b)
-	le := binary.LittleEndian
-	for i, e := range w.entities {
+var walkRefreshRows = entityFact{version: walkRefreshFormVersion, what: "walk refresh", size: walkRefreshRecordLen,
+	held: func(w *World, i int) bool { return w.entities[i].Walk != WalkRefresh{} },
+	put: func(e *Entity, b []byte) []byte {
 		r := e.Walk
-		if r == (WalkRefresh{}) {
-			continue
-		}
-		var flags byte
-		if r.Listed {
-			flags |= 1
-		}
-		if r.Waited {
-			flags |= 2
-		}
-		b = le.AppendUint32(b, uint32(i))
-		b = append(b, r.Age, r.Searches, flags)
-		b = le.AppendUint32(b, uint32(r.NextX))
-		b = le.AppendUint32(b, uint32(r.NextY))
-	}
-	if len(b) == ws.at {
-		return b
-	}
-	return endWrapper(b, ws, walkRefreshFormVersion)
-}
-
-func (w *World) unmarshalWalkRefresh(data []byte, proof formProof) error {
-	fail := func() error { return fmt.Errorf("malformed walk refresh section") }
-	env, ok := readWrapper(data, walkRefreshFormVersion)
-	if !ok {
-		return fail()
-	}
-	s := env.section()
-	if len(s) == 0 || len(s)%walkRefreshRecordLen != 0 {
-		return fail()
-	}
-	next := *w
-	if err := next.unmarshalForm(env.base(), proof); err != nil {
-		return err
-	}
-	entities := append([]Entity(nil), next.entities...)
-	le := binary.LittleEndian
-	prior := int64(-1)
-	for at := 0; at < len(s); at += walkRefreshRecordLen {
-		index := le.Uint32(s[at:])
-		flags := s[at+6]
-		if int64(index) <= prior || uint64(index) >= uint64(len(entities)) || flags > 3 || !entities[index].HasTarget {
-			return fail()
-		}
-		prior = int64(index)
-		entities[index].Walk = WalkRefresh{Age: s[at+4], Searches: s[at+5], Listed: flags&1 != 0, Waited: flags&2 != 0,
-			NextX: int32(le.Uint32(s[at+7:])), NextY: int32(le.Uint32(s[at+11:]))}
-	}
-	next.entities = entities
-	if !next.marshalsTo(data, proof) {
-		return fail()
-	}
-	*w = next
-	return nil
-}
+		b = append(b, r.Age, r.Searches, layoutBool(r.Listed)|layoutBool(r.Waited)<<1)
+		b = binary.LittleEndian.AppendUint32(b, uint32(r.NextX))
+		return binary.LittleEndian.AppendUint32(b, uint32(r.NextY))
+	},
+	take: func(_ *World, e *Entity, row []byte) bool {
+		flags := row[2]
+		e.Walk = WalkRefresh{Age: row[0], Searches: row[1], Listed: flags&1 != 0, Waited: flags&2 != 0,
+			NextX: int32(binary.LittleEndian.Uint32(row[3:])), NextY: int32(binary.LittleEndian.Uint32(row[7:]))}
+		return flags <= 3 && e.HasTarget
+	},
+}.section()

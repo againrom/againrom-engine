@@ -37,18 +37,14 @@ type OriginalActorAction struct {
 }
 
 func (w *World) ImportOriginalActorActions(actions []OriginalActorAction) error {
-	if w == nil {
-		return fmt.Errorf("sim: actor actions require a world")
+	at, err := joinActors(w, "actor actions", actions, func(a OriginalActorAction) EntityID { return a.Entity })
+	if err != nil {
+		return err
 	}
 	staged := *w
 	staged.entities = append([]Entity(nil), w.entities...)
-	seen := map[EntityID]bool{}
-	for _, a := range actions {
-		i := indexOfEntity(staged.entities, a.Entity)
-		if i < 0 || seen[a.Entity] {
-			return fmt.Errorf("sim: actor action has absent or duplicate entity %d", a.Entity)
-		}
-		seen[a.Entity] = true
+	for k, a := range actions {
+		i := at[k]
 		e := &staged.entities[i]
 		state := a.ActorState
 		if escortState(state) {

@@ -311,21 +311,13 @@ func (w *World) restoreCurrentPolicy(p CurrentWorldPolicy) error {
 		}
 		w.equipment = slices.Clone(w.equipment)
 		w.sacks = cloneGroundSacks(w.sacks)
-		for i := range w.carried {
-			for j := range w.carried[i] {
-				w.carried[i][j].ObjectID = 0
+		w.eachOwnedItem(func(_ uint32, at itemPlace, item *ItemInstance) {
+			if at.kind != itemInScroll { // the casts are not cloned here
+				item.ObjectID = 0
 			}
-		}
-		for i := range w.equipment {
-			for j := range w.equipment[i] {
-				w.equipment[i][j].ObjectID = 0
-			}
-		}
+		})
 		for i := range w.sacks {
 			w.sacks[i].ObjectID, w.sacks[i].runtimeID = 0, sackIDs[i]
-			for j := range w.sacks[i].ItemInstances {
-				w.sacks[i].ItemInstances[j].ObjectID = 0
-			}
 		}
 	}
 	order := w.CurrentWorldEffectOrder()
