@@ -108,15 +108,14 @@ func (w *World) syncSavedHold(i int, hold memberHold) {
 }
 
 // holdReplacesPendingRow is the setter's pending order 0 for a row a running
-// strike still holds back: a release, a pickup walk or a queued manual cast
-// that has not been installed. The strike keeps its body (AI-351, AI-352,
-// AI-354). An installed cast has written its own progress and action, which
-// the setter does not touch, and a pickup completion record is separate from
-// the pending order, so both stay (AI-356).
+// strike still holds back: a release, a pickup walk or its completion, or a
+// queued manual cast that has not been installed. The strike keeps its body
+// (AI-351, AI-352, AI-354, AI-371). An installed cast has written its own
+// progress and action, which the setter does not touch, so it stays.
 func (w *World) holdReplacesPendingRow(i int) {
 	e := &w.entities[i]
 	switch p := e.PendingOrder; {
-	case p.Kind == PendingRelease || p.Kind == PendingPickup:
+	case p.Kind == PendingRelease || p.Kind == PendingPickup || p.Kind == PendingPickupComplete:
 		e.PendingOrder = PendingOrder{}
 	case p.IsCastRow():
 		if !p.RowAdmitted {

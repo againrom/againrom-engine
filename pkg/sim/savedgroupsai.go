@@ -337,39 +337,37 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 			if o != nil {
 				o.Raw[8] = 5
 			}
-		} else if order == orderSwarm {
+		} else if e := &w.entities[i]; order == orderSwarm && (!arrived(*e) || !w.standsOnOrder(i, order, w.savedGroupByID(id), o)) {
 			current := w.savedGroupByID(id)
-			e := &w.entities[i]
 			x, y := int32(current.AI[10]), int32(current.AI[11])
-			if !arrived(*e) || e.X != x || e.Y != y {
-				w.cancelTurnForTargetChange(i, x, y)
-				w.clearOrder(i)
-				if escortState(e.ActorState) {
-					w.clearEscort(i)
-				}
-				e.clearAttackBetweenCycles()
-				e.TargetX, e.TargetY, e.HasTarget = x, y, true
-				w.syncSavedDestination(i)
-			} else if !human {
-				// On its cell with nothing assigned the order byte is idle (AI-910).
-				w.releaseAttack(i)
-				if o != nil {
-					o.Raw[8] = 0xb
-				}
+			w.cancelTurnForTargetChange(i, x, y)
+			w.clearOrder(i)
+			if escortState(e.ActorState) {
+				w.clearEscort(i)
 			}
-		} else if (order == orderStandGround || order == orderSwarm2 && w.healArmRules(w.entities[i])) && human && !underCommand(w.entities[i]) {
+			e.clearAttackBetweenCycles()
+			e.TargetX, e.TargetY, e.HasTarget = x, y, true
+			w.syncSavedDestination(i)
+		} else if order == orderSwarm && !human {
+			// On its cell with nothing assigned the order byte is idle (AI-910).
+			w.releaseAttack(i)
+			if o != nil {
+				o.Raw[8] = 0xb
+			}
+		} else if human && !underCommand(*e) && (order == orderStandGround || w.healArmRules(*e) && w.standsOnOrder(i, order, w.savedGroupByID(id), o)) {
 			// A participant's member takes the one heal arm, else the pending
-			// order 0, not the idle turn (AI-349, AI-353, AI-1113); order 3 stands it,
-			// order 5 stores nothing more. The word stays 0 under a heal: the
-			// cast's own writer projects it. A member walking to a cell it was
-			// sent to keeps its walk, as in a native group's decision (aiGroups).
+			// order 0, not the idle turn (AI-349, AI-353, AI-1113, AI-1294);
+			// order 3 stands it, the others store nothing more. The word stays
+			// 0 under a heal: the cast's own writer projects it. A member
+			// walking to a cell it was sent to keeps its walk, as in a native
+			// group's decision (aiGroups).
 			if !(w.healArmRules(w.entities[i]) && w.idleHealArm(i)) && order == orderStandGround {
 				w.standDown(i)
 			}
 			if o != nil {
 				o.Raw[8] = 0
 			}
-		} else {
+		} else if order != orderSwarm {
 			// Release is keyed to the member's actual owner, not a containing
 			// Player or the possibly null/discordant saved Group owner lookup.
 			if !human {
@@ -397,6 +395,20 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 	} else if order == orderSwarm2 && len(cands) == 0 {
 		w.resumeSavedSwarm(w.savedGroupByID(id), members)
 	}
+}
+
+// standsOnOrder reports a member on the cell its Group's order keeps it at:
+// the post under Guard, the order's cell under Swarm (AI-520). The other
+// orders name no cell.
+func (w *World) standsOnOrder(i int, order uint8, g *SavedGroup, o *SavedActorOrder) bool {
+	e := &w.entities[i]
+	switch order {
+	case orderGuard:
+		return o != nil && e.X == int32(o.Raw[0]) && e.Y == int32(o.Raw[1])
+	case orderSwarm:
+		return e.X == int32(g.AI[10]) && e.Y == int32(g.AI[11])
+	}
+	return true
 }
 
 // guardGeometry is live Guard's first act (AI-739, AI-RADFREEZE-075): over

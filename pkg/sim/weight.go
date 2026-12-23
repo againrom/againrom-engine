@@ -274,6 +274,25 @@ func CarriedLoad(worn, container int32) int32 {
 	return worn + container/carryHalving
 }
 
+// LoadStepsWith reports whether putting on and taking off pieces can move the
+// whole quotient of the wearer's load by its capacity, the change that
+// derives a Human (UNIT-351). It asks the load within their summed weight on
+// both sides, so the order of the changes and the bag's half do not matter. A
+// unit with no stated capacity has no quotient and derives.
+func (w *World) LoadStepsWith(id EntityID, pieces ...ItemInstance) bool {
+	i := indexOfEntity(w.entities, id)
+	if i < 0 || w.entities[i].Capacity <= 0 {
+		return true
+	}
+	e, sum := &w.entities[i], int32(0)
+	for _, piece := range pieces {
+		if !piece.Empty() {
+			sum += w.instanceWeight(piece)
+		}
+	}
+	return (e.Load-sum)/e.Capacity != (e.Load+sum)/e.Capacity
+}
+
 // recomputeLoad writes entity i's load. It is the ONE writer of Entity.Load,
 // so no producer can move a container and leave the field naming the contents
 // it had before.

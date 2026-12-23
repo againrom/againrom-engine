@@ -308,7 +308,7 @@ func (w *World) approach(s *routeScratch, i int) int {
 		return -1
 	}
 	ti := indexOfEntity(w.entities, w.entities[i].AttackTarget)
-	if ti < 0 || !w.entities[ti].OrdinaryTargetable() || w.invisibleToActor(i, ti) {
+	if ti < 0 || w.invisibleToActor(i, ti) {
 		w.entities[i].clearActiveAttack()
 		w.restAt(s, i)
 		return -1
@@ -655,8 +655,8 @@ const minHP int32 = -2147483648
 func (w *World) advanceAttack(i int, obs *castObs) {
 	e := &w.entities[i]
 
-	// A victim absent from the entity list, past the -10 combat boundary, taken
-	// off the map or invisible to this actor drops the order.
+	// A victim absent from the entity list, taken off the map or invisible to
+	// this actor drops the order. One past -10 does not (standDownFromBodies).
 	structure := e.AttackTargetKind == AttackTargetStructure
 	ti := -1
 	var position Entity
@@ -673,7 +673,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 	} else {
 		ti = indexOfEntity(w.entities, e.AttackTarget)
 		// A loaded order on a vetoed victim ends here.
-		if ti >= 0 && (w.entities[ti].OrdinaryTargetable() || windUpLandsOnBody(*e)) && !w.entities[ti].OffMap && !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti) {
+		if ti >= 0 && !w.entities[ti].OffMap && !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti) {
 			position, closed, valid = w.entities[ti], w.closedOn(i, ti), true
 			victimOwner = position.Owner
 			flight = w.rangedExtra(*e, position)
@@ -829,11 +829,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 	if !structure {
 		ti = indexOfEntity(w.entities, victimID)
 	}
-	if !structure && !casting && ti >= 0 {
-		w.endAttackOnBody(i, ti)
-	}
-	// Crossing the target to -10 clears this attack at the damage site. Do not
-	// consume recovery jitter or restore a phase after that canonical clear.
+	// An attack the blow ended consumes no recovery jitter.
 	if !e.HasAttackTarget {
 		return
 	}

@@ -263,10 +263,14 @@ func (w *World) approachWalksOn(i int, refusal string) bool {
 	return isRangeRefusal(refusal) || isSightRefusal(refusal) && !w.castApproachPursues(w.entities[i])
 }
 
-// standCaster ends a walking caster's walk and leaves it standing in place,
-// as the cast install stands the member (MAGIC-340).
-func (w *World) standCaster(i int) {
+// standCaster ends the walk of the caster of c and leaves it standing in
+// place, as the cast install stands the member (MAGIC-340). A defender
+// healing its charge goes on defending it.
+func (w *World) standCaster(i int, c bookCast) {
 	w.clearOrder(i)
+	if w.escortHeals(w.entities[i], c) {
+		return
+	}
 	w.commandGroup([]int{i}, orderNone, cell{})
 	w.acquireInPlace(i)
 	w.syncSavedActorCommand(i)

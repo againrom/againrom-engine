@@ -70,10 +70,7 @@ const (
 // at some other slot turns this into a value, and it turns it into a value in ONE
 // place.
 //
-// It is deliberately untyped: an entity's owner field is a uint32 and
-// freezeGroups reaches stand-ground by comparing a group's owner against this
-// constant for equality — every other owner takes guard — so an untyped
-// constant serves both comparisons without a conversion at either.
+// It is untyped, so it compares with an owner field without a conversion.
 const SelfSlot = 1
 
 // aiGroup projects one candidate scan's owner and living members.
@@ -85,19 +82,13 @@ type aiGroup struct {
 
 // engagementPass is the whole decision: every group, once.
 //
-// It runs on the phase the mission script already runs on and AFTER it. Both are
-// placed on the same slot of the sixteen by their own sources — the script by
-// SESS-TICK-006, the AI by AI-TICK-008's `server+0x04 % 16 == 6` — and nothing
-// read this round orders the two against each other, so the order here is OURS.
-// What decided it: the script is the authored surface and this is the reaction to
-// it, so a group command or a diplomacy change is visible to the same tick's
-// decision rather than to the next one.
+// It runs on the mission script's phase and after it (SESS-TICK-006,
+// AI-TICK-008). Nothing read orders the two, so the order is ours: a group
+// command or a diplomacy change is visible to the same tick's decision.
 //
-// It stands before the tick's occupancy scratch is built, which puts it in the
-// same position a command is in — and that is what it is. The engage clears a
-// member's destination and its stored route, and every other writer of those
-// either runs in the command phase or, as the approach does, runs against a live
-// plane it has to keep level. Here there is no plane yet.
+// It stands before the tick's occupancy scratch is built, as a command does:
+// it clears destinations and stored routes, and there is no plane yet to keep
+// level.
 func (w *World) engagementPass() { w.engagementPassObserved(nil) }
 
 func (w *World) engagementPassObserved(obs *castObs) { w.engagementPassTraced(obs, nil) }
@@ -108,6 +99,7 @@ func (w *World) engagementPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 	w.engageDrew = w.engageDrew[:0]
 	groupActivityRefreshers[w.game.groupActivity](w)
 	w.savedGroupPassTraced(obs, withdrawals)
+	w.standDownFromBodies()
 	w.joinSavedEngagedGroups()
 }
 

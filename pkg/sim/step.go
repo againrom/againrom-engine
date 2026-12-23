@@ -1157,33 +1157,19 @@ func (w *World) attachMoveOrder(i int, x, y int32, pickup bool) {
 		e.PendingOrder.RowAdmitted = w.pendingLogicalProgress(i) == 0
 	}
 	// A PLAIN ORDER IS A FRESH GROUP OF ONE, and a fresh group's rate
-	// term starts at zero — there is no non-group player move in what is
-	// being reconstructed, so this is that order's own behaviour rather
-	// than a clearing rule of ours. It is a no-op on every entity that
-	// has not been in a formation order, which is every entity any
-	// schedule written before this story can produce.
+	// term starts at zero.
 	e.clearGroupSpeed()
-	// AND NOW IT REALLY IS ONE: before this story the claim above was true
-	// only of the rate term — the entity itself stayed in whatever group
-	// the map placed it in, or a command group an earlier order left it in,
-	// and a guard idle on arrival walked home to its post because it never
-	// left the guard's own group at all. commandGroup (group.go) is what
-	// closes that gap: it releases this one member from whatever group it
-	// stood in and puts it, alone, into a fresh command group held at the
-	// move order — which has no walk home.
+	// commandGroup takes the member out of the group it stood in and puts it,
+	// alone, into a fresh command group held at the move order, which has no
+	// walk home.
 	w.commandGroup([]int{i}, orderMove, cell{x: x, y: y})
 	w.syncSavedDestination(i)
 }
 
 // clearOrder drops everything entity i's order consists of: the target, the
 // stall count that only means something while it holds one, and the stored
-// route.
-//
-// The three go together at every site rather than one at a time, because "an
-// entity holding no target holds no route and a zero count" is then true by
-// construction. It is not tidiness: both a nonzero count and a stored route on
-// an entity with no target are states the byte form REFUSES, so a site that
-// forgot one would build a world this package can marshal and then not read back.
+// route. The byte form refuses a count or a route on an entity with no target,
+// so the three go together at every site.
 func (w *World) clearOrder(i int) {
 	w.noteActorMotionOrder(w.entities[i].ID)
 	w.noteCommandOrder(w.entities[i].ID)
@@ -1194,27 +1180,14 @@ func (w *World) clearOrder(i int) {
 // restAt ends entity i's order and puts it into its layer's plane if ending the
 // order is what put it there. It reports whether the order actually ended.
 //
-// It is clearOrder plus one consequence, and the consequence exists because a
-// flyer is counted only while it holds no target: the tick that ends its order
-// is the tick it becomes visible to its peers, and it must become visible BEFORE
-// the next entity is resolved or a peer could come to rest on top of it.
+// A flyer is counted only while it holds no target, so the tick that ends its
+// order must count it before the next entity is resolved, or a peer could come
+// to rest on top of it. The complete footprint is asked before the order or
+// the plane changes: a refusal leaves movement and pursuit intact, so approach
+// keeps closing. A ground mover is counted throughout and is not counted twice.
 //
-// The test is "was it counted before, and is it counted now" rather than "is it
-// a flyer", so a ground mover — counted throughout — is not counted twice, and
-// nothing here has to know which domains the seed treats specially. That is the
-// same predicate the seed and the self-presence term ask.
-//
-// A MOVING FLYER IS THE TRANSITION THAT NEEDS ADMISSION. It is absent from the
-// plane while it holds a target and becomes counted when that target is cleared.
-// The complete-footprint enterable predicate is therefore asked BEFORE either
-// the order or the plane changes. Refusal leaves both movement and pursuit
-// intact, so approach can keep closing instead of stranding an uncounted flyer
-// where it first came into attack range.
-//
-// The four clearing sites inside the move loop call this; clearFelled keeps the
-// plain call, because a felled unit is not counted anyway — and that is the whole
-// of the reason now that it has a caller on both sides of the scratch's life,
-// phase 1 running before it exists and phase 3 after it stops being read.
+// The clearing sites inside the move loop call this; clearFelled keeps the
+// plain call, because a felled unit is not counted.
 func (w *World) restAt(s *routeScratch, i int) bool {
 	before := counted(&w.entities[i])
 	after := w.entities[i]

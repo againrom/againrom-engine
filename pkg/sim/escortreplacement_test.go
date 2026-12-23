@@ -296,24 +296,13 @@ func TestScriptDestinationsKeepNonEscortPatrolRing(t *testing.T) {
 }
 
 func TestDefenderHealExtraAdmissionGatesFallThroughToCover(t *testing.T) {
-	for _, gate := range []string{"restorative", "range"} {
-		t.Run(gate, func(t *testing.T) {
-			w := residueDefender(t, 49, 20, 0)
-			if gate == "restorative" {
-				w.spells[0].Restorative, w.spells[0].Damaging = false, true
-				if r := w.castRefusal(castRequest{issuer: castAuto, caster: 1, spell: 6, aim: castAim{target: 1}}, false); r != "" {
-					t.Fatalf("restorative control also refused by %q", r)
-				}
-			} else {
-				w.spells[0].MaxRange = 0
-				if r := w.castRefusal(castRequest{issuer: castAuto, caster: 1, spell: 6, aim: castAim{target: 1}}, false); r != refusalTargetOutOfRange {
-					t.Fatalf("range control refused by %q", r)
-				}
-			}
-			w.armDefend(1)
-			if len(w.bookCasts) != 0 || !w.entities[1].HasAttackTarget || w.entities[1].AttackTarget != 3 {
-				t.Fatal("extra heal refusal did not fall through to cover")
-			}
-		})
+	w := residueDefender(t, 49, 20, 0)
+	w.spells[0].Restorative, w.spells[0].Damaging = false, true
+	if r := w.castRefusal(castRequest{issuer: castAuto, caster: 1, spell: 6, aim: castAim{target: 1}}, false); r != "" {
+		t.Fatalf("restorative control also refused by %q", r)
+	}
+	w.armDefend(1)
+	if len(w.bookCasts) != 0 || !w.entities[1].HasAttackTarget || w.entities[1].AttackTarget != 3 {
+		t.Fatal("a spell that does not heal did not fall through to cover")
 	}
 }

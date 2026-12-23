@@ -406,8 +406,13 @@ func TestAnOrderedAttackKillsItsVictim(t *testing.T) {
 	if v.HasTarget || v.HasAttackTarget {
 		t.Error("a felled victim kept an order")
 	}
+	// The attacker holds the body until his next AI slot and ends a loaded
+	// strike on it (AI-636, AI-1114).
+	for k := 0; k < 3*scriptCycle && cbAt(t, w, 1).HasAttackTarget; k++ {
+		Step(w, nil)
+	}
 	if a := cbAt(t, w, 1); a.HasAttackTarget {
-		t.Fatal("health -10 left the retained order active")
+		t.Fatal("the AI slot left the order on the body active")
 	}
 	vi := indexOfEntity(w.entities, 2)
 	w.entities[vi].HP, w.entities[vi].Dwell = decayGoneHP-1, 0

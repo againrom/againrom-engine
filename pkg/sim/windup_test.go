@@ -100,14 +100,17 @@ func TestWindUpLandsOnABodyAnotherFighterFelled(t *testing.T) {
 		if w.entities[0].AttackPhase != AttackCharging {
 			t.Fatalf("second=%v: the wound-up swing was dropped at the crossing", second)
 		}
+		if q := w.entities[2]; !q.HasAttackTarget || q.AttackTarget != asFoeA {
+			t.Errorf("second=%v: the killer dropped the body before the AI slot", second)
+		}
 		for k := 0; k < 40; k++ {
 			Step(w, nil)
 		}
 		if w.entities[1].HP >= hp {
 			t.Errorf("second=%v: body health %d -> %d, the wound-up swing did not land", second, hp, w.entities[1].HP)
 		}
-		if w.entities[0].HasAttackTarget {
-			t.Errorf("second=%v: the swing keeps its order after landing", second)
+		if w.entities[0].HasAttackTarget || w.entities[2].HasAttackTarget {
+			t.Errorf("second=%v: an attacker keeps the body past the AI slot", second)
 		}
 	}
 }

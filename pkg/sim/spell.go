@@ -2166,9 +2166,10 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 			held := w.approachHeld(ci, *c)
 			switch {
 			case w.approachTargetGone(*c):
+				gone := *c
 				w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
 				if held && !w.castApproachPursues(w.entities[ci]) {
-					w.standCaster(ci)
+					w.standCaster(ci, gone)
 				}
 				continue
 			case refusal == "":
@@ -2185,9 +2186,10 @@ func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[E
 			case held && c.Retained && w.castStrikeWaits(retainedRequest(ci, *c), refusal):
 				// The order waits for the loaded strike to end.
 			case !held || !w.approachWalksOn(ci, refusal):
+				gone := *c
 				w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
 				if held && !w.castApproachPursues(w.entities[ci]) {
-					w.standCaster(ci)
+					w.standCaster(ci, gone)
 				}
 				continue
 			}

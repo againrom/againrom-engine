@@ -30,6 +30,27 @@ func (w *World) stopTargetOrder(i int) {
 	}
 }
 
+// releaseFromBody ends the attack of actor i on a body. A loaded strike goes
+// on and completes on it (AI-636, AI-642).
+func (w *World) releaseFromBody(i int) {
+	if e := &w.entities[i]; e.cycleLoaded() {
+		w.releaseAttack(i)
+		if e.ActorState != actorStateEngage {
+			return
+		}
+		e.ActorState = actorStateAcquire
+		w.latchPost(i)
+		if o := w.savedOrder(e.ID); o != nil {
+			o.authorNative()
+			o.State = uint32(e.ActorState)
+			binary.LittleEndian.PutUint16(o.Raw[:], uint16(e.PostX)|uint16(e.PostY)<<8)
+			binary.LittleEndian.PutUint32(o.Raw[0x50:], 1)
+		}
+		return
+	}
+	w.stopTargetOrder(i)
+}
+
 func (w *World) orderTargetPresent(e *Entity, o *SavedActorOrder, cast bool) bool {
 	if !cast {
 		if id, kind, ok := e.RequestedAttackTarget(); ok {

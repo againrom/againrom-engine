@@ -327,9 +327,11 @@ func (w *World) dropCastApproach(i int) {
 // castApproachPursues reports which order carries a caster's armed cast. A
 // computer caster holds an attack order on its victim, and so does a human
 // participant's creature on its own class-slot cast; the human participant's
-// book order holds a walk. Either walks as castApproachEntry says.
+// book order holds a walk, and so does a defender on its way to heal its
+// charge. Either walks as castApproachEntry says.
 func (w *World) castApproachPursues(e Entity) bool {
-	return w.computerControlledUnit(e) || e.hasCreatureSpells() && e.HasAttackTarget
+	return w.computerControlledUnit(e) && (e.HasAttackTarget || e.ActorState != actorStateDefend) ||
+		e.hasCreatureSpells() && e.HasAttackTarget
 }
 
 // armCastApproach is the one builder of an armed approach (the original's
@@ -357,11 +359,24 @@ func (w *World) armCastApproach(i int, c *bookCast, victim EntityID, pursue bool
 			w.clearOrder(i)
 		}
 	} else {
-		w.attachMoveOrder(i, c.X, c.Y, false)
+		w.walkCastApproach(i, *c)
 	}
 	c.Phase, c.Remaining, c.Progress, c.Complete = bookApproach, 0, 0, false
 	c.installFlight()
 	return true
+}
+
+// walkCastApproach sends a walking caster to the aim of c: a player's order
+// as a move order of its own, a defender on its way to heal as a walk under
+// the defend order it keeps.
+func (w *World) walkCastApproach(i int, c bookCast) {
+	if !w.escortHeals(w.entities[i], c) {
+		w.attachMoveOrder(i, c.X, c.Y, false)
+		return
+	}
+	w.clearOrder(i)
+	e := &w.entities[i]
+	e.TargetX, e.TargetY, e.HasTarget = c.X, c.Y, true
 }
 
 // rearmCastApproach turns a retained cast refused for range at a later
@@ -391,7 +406,7 @@ func (w *World) startApproachedCast(i int, c *bookCast) {
 	retained := c.Retained && pursues && held && kind == AttackTargetUnit
 	w.standForCreatureCast(i)
 	if !pursues {
-		w.standCaster(i)
+		w.standCaster(i, *c)
 	}
 	caster := w.entities[i]
 	rule, _ := w.bookSpell(caster, uint32(c.Spell))

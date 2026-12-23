@@ -52,7 +52,7 @@ func (w *World) syncNativePatrol(i int) {
 	}
 	e := w.entities[i]
 	o := w.savedOrder(e.ID)
-	patrolOrderFields(o, e, w.patrolInterrupted(i))
+	patrolOrderFields(o, e, binary.LittleEndian.Uint32(o.Raw[4:]) == 0)
 	if e.HasTarget {
 		w.syncSavedDestination(i)
 	}

@@ -11,9 +11,8 @@ import (
 type StockUse struct {
 	// Suited: a person wears only what suits his class (R2-ENGINE-2155).
 	Suited bool
-	// CreatureShield: a creature wears a shield and uses nothing else
-	// (R2-ENGINE-4569). One whose own weapon takes both hands keeps the
-	// shield in its bag (DIV-4208).
+	// CreatureShield: a creature wears a shield and uses nothing else; its
+	// own weapon that takes both hands goes to the bag (R2-ENGINE-4569).
 	CreatureShield bool
 }
 
@@ -24,14 +23,14 @@ func (t *Table) stockUse() StockUse {
 	return t.StockUse
 }
 
-// admits is the slot and use of a marked item on unit e; slot and displace
-// are the item's own.
-func (u StockUse) admits(e sim.Entity, mage bool, item sim.ItemInstance, slot, displace int, marked bool, t *Table) (int, bool) {
+// admits is the slot and use of a marked item on unit e; slot is the item's
+// own.
+func (u StockUse) admits(e sim.Entity, mage bool, item sim.ItemInstance, slot int, marked bool, t *Table) (int, bool) {
 	switch {
 	case !marked:
 		return slot, false
 	case !e.Humanoid && u.CreatureShield:
-		return slot, slot == cellShield+1 && displace == 0
+		return slot, slot == cellShield+1
 	case !e.Humanoid:
 		return 0, true
 	case u.Suited && slot > 0:
@@ -39,6 +38,36 @@ func (u StockUse) admits(e sim.Entity, mage bool, item sim.ItemInstance, slot, d
 		return slot, allowed
 	}
 	return slot, true
+}
+
+// WearArmour answers a change of worn armour or shield that derives nobody
+// anew: neither piece holds an effect, the weapon stays and the whole load
+// quotient does not move with either piece. The pieces' defence and
+// absorption join the wearer's own numbers, so what a map authored on a
+// placed person lasts (UNIT-351, ITEM-ARMFOLD-033). It reports false, and
+// writes nothing, for every change that derives.
+func WearArmour(w *sim.World, id sim.EntityID, previous, items [sim.EquipSlots]sim.ItemInstance, t *Table) bool {
+	e, ok := w.Entity(id)
+	if !ok || t == nil || !e.Humanoid || !e.Alive() || e.ActorLoad.Source.Class != 0 ||
+		e.CurrentProfileBasis != sim.ProfileNative || !ItemRecipeEqual(previous[cellWeapon], items[cellWeapon]) {
+		return false
+	}
+	var changed []sim.ItemInstance
+	for slot := range items {
+		if ItemRecipeEqual(previous[slot], items[slot]) {
+			continue
+		}
+		if len(previous[slot].Effects)+len(items[slot].Effects) != 0 {
+			return false
+		}
+		changed = append(changed, previous[slot], items[slot])
+	}
+	if len(changed) == 0 || w.LoadStepsWith(id, changed...) {
+		return false
+	}
+	before, after := wornArmour(previous, t), wornArmour(items, t)
+	w.AddArmourBlock(id, after.Defence-before.Defence, after.Absorption-before.Absorption)
+	return true
 }
 
 // wornArmour is the defence and absorption worn pieces add to the unit that

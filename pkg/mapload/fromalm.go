@@ -393,7 +393,7 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 			e, _ := w.Entity(stock.id)
 			worn, _ := w.EquippedItems(stock.id)
 			displace := EquipmentDisplacement(slot, item.Code, worn, t)
-			slot, use := t.stockUse().admits(e, roster[stock.id].Mage, item, slot, displace, element.use, t)
+			slot, use := t.stockUse().admits(e, roster[stock.id].Mage, item, slot, element.use, t)
 			if !w.ReceiveStockItem(stock.id, item, slot, displace, use, retained...) {
 				return nil, nil, fmt.Errorf("mapload: stock item %#04x could not reach actor %d", item.Code, stock.id)
 			}

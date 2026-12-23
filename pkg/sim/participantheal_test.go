@@ -57,8 +57,9 @@ func healOrderedAt(w *World) (EntityID, bool) {
 	return 0, false
 }
 
-// TestAParticipantMemberWithNoTargetTakesTheHealArm: under group orders 3 and
-// 5 a human participant's member the group assigns no target gets the
+// TestAParticipantMemberWithNoTargetTakesTheHealArm: under group orders 1, 2,
+// 3 and 5 a human participant's member the group assigns no target, on the
+// cell its order keeps it at (AI-1294), gets the
 // pending order 0, or Heal at itself when hurt, else at the first hurt unit
 // in the area list's order: the nearer of two hurt units, though the farther
 // is listed first among the entities and is the more hurt (AI-349, AI-789,
@@ -67,7 +68,7 @@ func healOrderedAt(w *World) (EntityID, bool) {
 func TestAParticipantMemberWithNoTargetTakesTheHealArm(t *testing.T) {
 	t.Parallel()
 
-	for _, order := range []uint8{orderStandGround, orderSwarm2} {
+	for _, order := range []uint8{orderGuard, orderSwarm, orderStandGround, orderSwarm2} {
 		for _, tc := range []struct {
 			name   string
 			selfHP int32
@@ -80,6 +81,10 @@ func TestAParticipantMemberWithNoTargetTakesTheHealArm(t *testing.T) {
 				extra: []Entity{hurtUnit(3, SelfSlot, 11, 8, 5), hurtUnit(4, SelfSlot, 9, 9, 45)}, want: 4},
 		} {
 			w := healArmWorld(t, order, SelfSlot, true, tc.extra...)
+			if order == orderSwarm {
+				w.savedGroups.Groups[0].AI[10], w.savedGroups.Groups[0].AI[11] = 8, 8
+			}
+			w.savedOrder(1).Raw[0], w.savedOrder(1).Raw[1] = 8, 8
 			w.entities[0].HP = tc.selfHP
 			w.savedGroupPass(nil)
 			got, cast := healOrderedAt(w)

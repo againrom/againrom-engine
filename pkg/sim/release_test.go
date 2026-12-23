@@ -623,8 +623,8 @@ func TestOrderAttackIsTheOnlySetterAndDecidesOnlyClearerIsTheRelease(t *testing.
 	if callers := funcsCalling(t, "attachAttack"); len(callers) != 5 || callers[0] != "applyCommands" || callers[1] != "armCastApproach" || callers[2] != "cmdGroupAttack" || callers[3] != "copyQueuedVictim" || callers[4] != "orderAttack" {
 		t.Errorf("attachAttack is called by %v, want exactly [applyCommands armCastApproach cmdGroupAttack copyQueuedVictim orderAttack]", callers)
 	}
-	if callers := funcsCalling(t, "releaseAttack"); len(callers) != 2 || callers[0] != "holdStrikeWindow" || callers[1] != "savedDecision" {
-		t.Errorf("releaseAttack is called by %v, want exactly [holdStrikeWindow savedDecision]", callers)
+	if callers := funcsCalling(t, "releaseAttack"); len(callers) != 3 || callers[0] != "holdStrikeWindow" || callers[1] != "releaseFromBody" || callers[2] != "savedDecision" {
+		t.Errorf("releaseAttack is called by %v, want exactly [holdStrikeWindow releaseFromBody savedDecision]", callers)
 	}
 	if callers := funcsCalling(t, "holdStrikeWindow"); len(callers) != 1 || callers[0] != "savedDecision" {
 		t.Errorf("holdStrikeWindow is called by %v, want exactly [savedDecision]", callers)

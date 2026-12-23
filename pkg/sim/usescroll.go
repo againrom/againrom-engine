@@ -489,7 +489,7 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 				debitBook(e, rule)
 			}
 			// The walk ends as the book cast's does: the member stands.
-			w.standCaster(ci)
+			w.standCaster(ci, bookCast{})
 			e = &w.entities[ci]
 			c.Started, c.Remaining = true, castWindupTicks(*e)
 			if c.AtCell && w.presentedAtAdmission(rule) {

@@ -306,7 +306,9 @@ func TestMultiplayerMapEndIsDeterministic(t *testing.T) {
 	}
 }
 
-func TestFallenCharacterReentersWithPurchasedItems(t *testing.T) {
+// What a fallen hero wore and carried lies in his sack: the file his death
+// wrote brings him back with his gold and experience alone (R2-ENGINE-5559).
+func TestFallenCharacterReentersWithoutHisThings(t *testing.T) {
 	for _, c := range sessionEndCases() {
 		for _, count := range []uint32{1, 2} {
 			t.Run(c.name, func(t *testing.T) {
@@ -327,15 +329,14 @@ func TestFallenCharacterReentersWithPurchasedItems(t *testing.T) {
 					t.Fatalf("no sword worn: %+v", worn[0].Code)
 				}
 				g := sessionGains{xp: secondMissionActor(t, w).SkillXP, purse: w.Purse(sim.SelfSlot)}
-				g.items, g.worn = sessionHolding(t, f)
 				returnFall(t, f, id)
 				sessionEnd(t, f, app, "leave")
 				b, err := os.ReadFile(filepath.Join(dir, c.file))
 				if err != nil {
 					t.Fatal(err)
 				}
-				if fresh := fileEnter(t, c, b); fileWorn(t, fresh)[0] != eqSwordCode {
-					t.Fatal("character file lost the worn sword")
+				if fresh := fileEnter(t, c, b); fileWorn(t, fresh)[0] != 0 {
+					t.Fatal("the character file kept the sword the fall put into the sack")
 				}
 				sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
 				if app.Screen() != ui.ScreenMap {

@@ -3,11 +3,12 @@ package sim
 import "encoding/binary"
 
 // AI-ACTIVITY-324: the nonzero dispatch gate is a rebuilt member count.
-// Living on-map actors with zero control supply the spatial sources.
+// On-map actors with zero control supply the spatial sources. The walk reads
+// no health: a body counts until its teardown (AI-653, AI-719).
 func (w *World) refreshSavedGroupActivity() {
 	var covered [32][32]bool
 	for _, e := range w.entities {
-		if !w.playerControlledUnit(e) || !e.Alive() || e.OffMap {
+		if !w.playerControlledUnit(e) || !e.OrdinaryTargetable() || e.OffMap {
 			continue
 		}
 		x, y := int(e.X)>>3, int(e.Y)>>3
@@ -42,7 +43,7 @@ func (w *World) refreshSavedGroupActivity() {
 				continue
 			}
 			e := w.entities[i]
-			if w.playerControlledUnit(e) || !e.Alive() || e.OffMap {
+			if w.playerControlledUnit(e) || !e.OrdinaryTargetable() || e.OffMap {
 				continue
 			}
 			represented = true

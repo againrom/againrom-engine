@@ -286,6 +286,7 @@ func TestTheRingStillAdvancesWhenGuardFindsNothing(t *testing.T) {
 
 	w := pxPatroller(t, 10, 10, 20, 10)
 	i := indexOfEntity(w.entities, 1)
+	regActorPass(w)                           // sets off, which latches the re-anchor
 	w.entities[i].X, w.entities[i].Y = 20, 10 // arrived at the tail
 
 	regActorPass(w)

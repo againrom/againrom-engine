@@ -282,13 +282,26 @@ func (w *World) relocateActor(i int, x, y int32, obs *castObs) bool {
 	return true
 }
 
+// EnterMissionCells asks the entry casts of the cells a mission start's join
+// walk seats ids on. The map's own placements come before the cell casters
+// are bound and ask none (MOVE-404, TERR-228).
+func (w *World) EnterMissionCells(ids []EntityID) {
+	for _, id := range ids {
+		if i := indexOfEntity(w.entities, id); i >= 0 && w.tick == 0 && !w.entities[i].OffMap {
+			w.requestFootprintCasts(i, w.entities[i].X, w.entities[i].Y)
+		}
+	}
+}
+
 // attachFootprint is the mutating placement counterpart of placementOpen.
-// Terrain rejects before attachment; an occupied ground slot rejects after
-// the cast request. No caller may use this to ask a hypothetical fit question.
+// The fit test comes first: a destination the terrain or another unit's slot
+// refuses fires no entry cast (MOVE-129, MOVE-197, R2-ENGINE-2953). A step
+// between cells asks its casts on its own route (requestFootprintCasts). No
+// caller may use this to ask a hypothetical fit question.
 func (w *World) attachFootprint(i int, x, y int32) bool {
-	if !w.terrainOpenFootprint(w.entities[i], x, y) {
+	if !w.placementOpen(i, x, y) {
 		return false
 	}
 	w.requestFootprintCasts(i, x, y)
-	return w.placementOpen(i, x, y)
+	return true
 }

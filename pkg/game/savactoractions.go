@@ -327,16 +327,6 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 	if keys.repeated {
 		return fmt.Errorf("SAV action actor key is ambiguous")
 	}
-	// The byte form's own UnmarshalBinary (binary.go, normaliseTargetReferences)
-	// silently drops every attack reference naming a body no longer
-	// OrdinaryTargetable (HP <= -10; target.go's clearInvalidTargetReferences).
-	// That is a standing world invariant, not something this reader may leave
-	// to a later round trip to enforce: a decode that restores a target on such
-	// a body would sit correct in memory right up until the first native
-	// SAVE/LOAD silently stripped it (witnessed on the synthetic-terminal-
-	// zero-timer fixture, mapID 54/entity 25 at HP -10), which is a decode bug
-	// here, not a byte-form one. Applying the same admission at decode time
-	// keeps the restored state consistent whether or not a round trip ever runs.
 	byIDForTargeting := map[sim.EntityID]sim.Entity{}
 	for _, e := range ms.World.Entities() {
 		byIDForTargeting[e.ID] = e
@@ -511,20 +501,9 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 					a.HasTarget = false
 				}
 			}
-			// A blow already in its wind-up lands on the body (AI-636, AI-640).
-			lands := action == 3 && order[9] == 1 && phase == 5 && value("U6C") != 0
 			if a.HasTarget {
-				if target, ok := byIDForTargeting[a.Target]; !ok || !target.OrdinaryTargetable() && !lands {
-					// The dying/late-corpse import that ran ahead of this one
-					// (applyOriginalDead/applyOriginalDying, both pre-existing)
-					// already carried this body past the finishing-blow floor;
-					// no live attacker keeps a real order on it. Same normal-
-					// isation as the self-reference case above.
-					if ok && (phase == 5 || phase == 7) {
-						holdBodyOrder(held, byIDForTargeting, b.EntityID, a.Target, phase, value("U6C"), value("U136"))
-					}
-					a.HasTarget = false
-				}
+				// A victim past -10 keeps its attacker until his AI slot.
+				_, a.HasTarget = byIDForTargeting[a.Target]
 			}
 			if a.HasTarget {
 				countdown := value("U6C")
@@ -626,8 +605,8 @@ func savedVictimsOf(w *sim.World, keys *savedActorKeys, byID map[sim.EntityID]si
 		return v
 	}
 	v.queued, v.hasQueued = keys.Resolve(binary.LittleEndian.Uint32(order[0x0c:]))
-	target, held := byID[v.queued]
-	v.hasQueued = v.hasQueued && held && target.OrdinaryTargetable() && v.queued != id
+	_, held = byID[v.queued]
+	v.hasQueued = v.hasQueued && held && v.queued != id
 	return v
 }
 

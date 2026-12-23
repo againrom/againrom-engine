@@ -465,8 +465,14 @@ func TestCadence1045TheStrikeCrossingMinusTenClearsTheCycle(t *testing.T) {
 	if got := cbAt(t, w, 3).HP; got != -16 {
 		t.Errorf("two ten-point strikes left target at %d, want -16", got)
 	}
+	if w.standDownFromBodies(); cbAt(t, w, 2).PendingOrder.Kind != PendingRelease {
+		t.Fatal("the AI slot left the strike on the body its order")
+	}
+	for range 2 * scriptCycle {
+		Step(w, nil)
+	}
 	if cbAt(t, w, 2).HasAttackTarget {
-		t.Fatal("the strike that crossed -10 left its retained attack target")
+		t.Fatal("the cycle ended with its victim past -10 retained")
 	}
 }
 

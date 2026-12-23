@@ -530,6 +530,7 @@ func (w *World) patrolRefusedTail(i int) {
 		if moved {
 			e.PatrolLeg = uint8(next)
 		}
+		w.setPatrolLatch(i, true)
 		w.syncNativePatrol(i)
 		return
 	}

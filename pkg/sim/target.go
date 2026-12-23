@@ -35,7 +35,7 @@ func (w *World) spellActsOn(target Entity, rule SpellRule) bool {
 }
 
 // spellOrderable is the rule of a cast order: it takes what the spell acts
-// on, and ends at health -10 as an attack order does (DIV-2018).
+// on, and ends at health -10, where a new attack order is refused too.
 func (w *World) spellOrderable(target Entity, rule SpellRule) bool {
 	return spellTargetable(target, rule) || target.OrdinaryTargetable() && w.spellActsOn(target, rule)
 }
@@ -55,34 +55,27 @@ func (w *World) spellIDTargetable(target Entity, spell uint32) bool {
 	return w.spellActsOn(target, rule)
 }
 
-// endAttackOrder stands attacker i down from its unit attack order.
-func (w *World) endAttackOrder(i int) {
-	w.entities[i].clearActiveAttack()
-	w.clearOrder(i)
-	if _, _, pending := w.entities[i].RequestedAttackTarget(); !w.game.nativeTargetOrders && w.entities[i].Alive() && !pending && !w.entities[i].PendingOrder.IsCastRow() {
-		w.stopTargetOrder(i)
+// standDownFromBodies closes the AI slot for every attacker still holding a
+// victim past -10: until this slot he pursues and strikes the body (AI-374,
+// AI-636, AI-1114, R2-ENGINE-1925, R2-ENGINE-2911).
+func (w *World) standDownFromBodies() {
+	for i := range w.entities {
+		e := &w.entities[i]
+		if !e.HasAttackTarget || e.AttackTargetKind != AttackTargetUnit || e.HasPendingAttackTarget || e.PendingOrder.Kind != PendingNone {
+			continue
+		}
+		if ti := indexOfEntity(w.entities, e.AttackTarget); ti >= 0 && !w.entities[ti].OrdinaryTargetable() {
+			w.releaseFromBody(i)
+		}
 	}
-}
-
-// endAttackOnBody ends attacker i's order after a swing landed on body ti:
-// when the original stands the swing down is Unknown, so the engine does.
-func (w *World) endAttackOnBody(i, ti int) {
-	if !w.entities[ti].OrdinaryTargetable() {
-		w.endAttackOrder(i)
-	}
-}
-
-// windUpLandsOnBody reports a swing already counting down: it lands on a body
-// another fighter took to -10, as the strike tests no health of its victim
-// (AI-640, R2-ENGINE-2911).
-func windUpLandsOnBody(a Entity) bool {
-	return a.AttackPhase == AttackCharging && a.AttackCountdown > 0
 }
 
 // clearInvalidTargetReferences removes every action that can no longer name
 // target. Attack, pursuit and the cast orders spellOrderable takes survive
-// through -9. From -10 on, a cast in its wind-up and a script cast stay while
-// spellActsOn takes the body. Control Spirit retains its separate corpse route.
+// through -9. From -10 on a queued victim is dropped, an active one stays
+// until the attacker's AI slot (standDownFromBodies), and a cast in its wind-up
+// and a script cast stay while spellActsOn takes the body. Control Spirit
+// retains its separate corpse route.
 func (w *World) clearInvalidTargetReferences(target EntityID) {
 	ti := indexOfEntity(w.entities, target)
 	if ti < 0 {
@@ -93,16 +86,9 @@ func (w *World) clearInvalidTargetReferences(target EntityID) {
 		if !targetState.OrdinaryTargetable() && w.entities[i].HasPendingAttackTarget && w.entities[i].PendingAttackTargetKind == AttackTargetUnit && w.entities[i].PendingAttackTarget == target {
 			w.entities[i].clearPendingAttack()
 		}
-		if !w.entities[i].HasAttackTarget || w.entities[i].AttackTargetKind != AttackTargetUnit || w.entities[i].AttackTarget != target {
-			continue
-		}
-		if targetState.OrdinaryTargetable() || windUpLandsOnBody(w.entities[i]) {
-			continue
-		}
-		w.endAttackOrder(i)
 	}
 
-	books, walkers := w.bookCasts[:0], []EntityID(nil)
+	books, walkers := w.bookCasts[:0], []bookCast(nil)
 	for _, cast := range w.bookCasts {
 		// A lost target ends the wind-up aimed at it, or else the order.
 		f := cast.order()
@@ -124,7 +110,7 @@ func (w *World) clearInvalidTargetReferences(target EntityID) {
 			}
 			if drop {
 				if cast.Phase == bookApproach {
-					walkers = append(walkers, cast.Caster)
+					walkers = append(walkers, cast)
 				}
 				continue
 			}
@@ -134,9 +120,9 @@ func (w *World) clearInvalidTargetReferences(target EntityID) {
 	w.bookCasts = books
 	// A caster walking to its lost target's cell stands; a pursuer's attack
 	// order ended above.
-	for _, id := range walkers {
-		if ci := indexOfEntity(w.entities, id); ci >= 0 && !w.castApproachPursues(w.entities[ci]) {
-			w.standCaster(ci)
+	for _, c := range walkers {
+		if ci := indexOfEntity(w.entities, c.Caster); ci >= 0 && !w.castApproachPursues(w.entities[ci]) {
+			w.standCaster(ci, c)
 		}
 	}
 

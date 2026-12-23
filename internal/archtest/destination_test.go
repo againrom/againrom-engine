@@ -9,10 +9,12 @@ import (
 
 // savedDecision originates Swarm's commanded destination through the registry.
 // It replaces the native armSwarm writer without adding a destination source.
+// walkCastApproach originates a healer's walk under its defend order, as
+// escortClose does.
 var wantDestinationWriters = []string{
 	"attachMoveOrder", "unmarshalBinary", "walkTo", "issueSavedGroupDestination", "armPatrol", "walkToCell",
 	"guardWalkHome", "escortClose", "escortStepAway", "withdrawFromAny", "stepScrollCasts", "savedMove",
-	"savedDecision", "beginSavedRouteContinuation", "standDown", "retainCycleForState", "dispatchRetreatPending",
+	"savedDecision", "beginSavedRouteContinuation", "standDown", "retainCycleForState", "dispatchRetreatPending", "walkCastApproach",
 	// It restores the walk to a cast ordered before the SAVE, as stepScrollCasts walks to one.
 	"ImportOriginalBookCasts",
 }

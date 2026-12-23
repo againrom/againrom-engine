@@ -119,8 +119,11 @@ func TestASourceBoundFlyingUnitLeavesAScriptReadableDeadRow(t *testing.T) {
 }
 
 func TestAGroundUnitPastItsLastDecayStageKeepsItsDeadAnswers(t *testing.T) {
-	// -590 after the blow; the ladder walks it past -600.
-	w, err := NewScriptedWorld(1, Bounds{Width: 16, Height: 16}, ModeCanonical, nil, dpEnts(DomainGround, 595), dpAliveDistanceScript(t))
+	// -590 after the blow; the ladder walks it past -600. The fighter's
+	// recovery outlasts his next AI slot, so he strikes the body no more.
+	ents := dpEnts(DomainGround, 595)
+	ents[0].AttackRelax = 2 * scriptCycle
+	w, err := NewScriptedWorld(1, Bounds{Width: 16, Height: 16}, ModeCanonical, nil, ents, dpAliveDistanceScript(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,8 +176,9 @@ func TestAFlyingVIPsDeathCountsTheLossAfterItLeaves(t *testing.T) {
 }
 
 func TestAControlSpiritCorpseStaysOnTheDeadList(t *testing.T) {
-	// -12 after the blow: bones.
+	// -12 after the blow: bones. One blow alone, as below.
 	ents := dpEnts(DomainGround, 17)
+	ents[0].AttackRelax = 2 * scriptCycle
 	ents = append(ents, effectMage(3, 1, 2, 1<<25))
 	s := mustScript(t, []ScriptCheck{
 		{Op: ScriptCheckHealth, Register: 0, Unit: dpVictim, HasUnit: true, Args: [scriptParams]int32{scriptCheckHealthGate}},

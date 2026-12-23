@@ -56,7 +56,7 @@ func TestCellEntry1084MovementDomainsStandingAndReentry(t *testing.T) {
 	}
 }
 
-func TestCellEntry1084AttemptPrecedesOccupancyButNotSearch(t *testing.T) {
+func TestCellEntry1084ARefusedPlacementCastsNothing(t *testing.T) {
 	w := entryWorld1084(t, DomainGround, 2)
 	w.entities = append(w.entities, Entity{ID: 8, X: 4, Y: 4, HP: 100, MaxHP: 100})
 	w.routes = append(w.routes, nil)
@@ -69,16 +69,23 @@ func TestCellEntry1084AttemptPrecedesOccupancyButNotSearch(t *testing.T) {
 	if len(w.casts) != 0 {
 		t.Fatal("read-only fit probes cast")
 	}
-	if w.placeAt(0, 3, 3) || w.entities[0].X != 2 || len(w.casts) != 1 {
-		t.Fatalf("failed attach did not retain one cast: pos=%d casts=%+v", w.entities[0].X, w.casts)
+	if w.placeAt(0, 3, 3) || w.entities[0].X != 2 || len(w.casts) != 0 {
+		t.Fatalf("a refused placement moved or cast: pos=%d casts=%+v", w.entities[0].X, w.casts)
 	}
-	if w.casts[0].Target != 7 {
-		t.Fatal("blocked attempt targeted occupant instead of entering actor")
+	// Each accepted placement is one cast at the entering actor. No cooldown,
+	// consumed flag or tower id.
+	w.entities[1].X, w.entities[1].Y = 9, 9
+	for n := 1; n <= 2; n++ {
+		if !w.placeAt(0, 3, 3) || len(w.casts) != n || w.casts[n-1].Target != 7 {
+			t.Fatalf("placement %d: casts=%+v", n, w.casts)
+		}
 	}
-	// Another attempt is another cast. No cooldown, consumed flag or tower id.
-	w.placeAt(0, 3, 3)
-	if len(w.casts) != 2 || w.cellTails[0].Bytes != ([6]byte{13, 1, 9, 10, 11, 12}) {
-		t.Fatal("repeat attempt mutated or consumed the binding")
+	// The join walk of a mission start asks the cell it seated a member on.
+	if w.EnterMissionCells([]EntityID{7}); len(w.casts) != 3 || w.casts[2].Target != 7 {
+		t.Fatalf("a mission start's join: casts=%+v", w.casts)
+	}
+	if w.cellTails[0].Bytes != ([6]byte{13, 1, 9, 10, 11, 12}) {
+		t.Fatal("a placement mutated the binding")
 	}
 	t.Run("unbound imported slot", func(t *testing.T) {
 		w.cellRecords = []SavedActorCell{{Cell: 6<<8 | 5, Ground: SavedActorSlot{Key: 0x1234}}}

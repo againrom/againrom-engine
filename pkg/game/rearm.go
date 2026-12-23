@@ -216,6 +216,17 @@ func memberGear(member mapload.PartyMember, table *mapload.Table) invPartyGear {
 		class: member.Class, hired: member.Hired(), hiredRotationSpeed: member.HiredRotationSpeed}
 }
 
+// wearArmour answers a change of armour or shield alone that derives nobody
+// anew (mapload.WearArmour) and brings id's panel character up to date.
+func (mw *mapWorld) wearArmour(id sim.EntityID, p invPartyGear, everEquipped bool, previous [sim.EquipSlots]sim.ItemInstance) bool {
+	items, ok := mw.world.EquippedItems(id)
+	if !ok || !mapload.WearArmour(mw.world, id, previous, items, p.table) {
+		return false
+	}
+	mw.refreshWornCharacter(id, p, everEquipped)
+	return true
+}
+
 // rearmWorn derives id's numbers from what he wears now and writes them to the
 // World and to his panel character, the weapon's name included. previous is
 // what he wore before, which decides whether the live elemental damage stays.

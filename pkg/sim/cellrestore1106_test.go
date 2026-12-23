@@ -88,13 +88,12 @@ func TestOriginalCellTails1106NextFootprintAndPendingContinuation(t *testing.T) 
 				}
 			}
 		}
-		// No local once flag: two actual blocked attachment attempts each
-		// visit both footprint records before rejecting the occupied slot.
+		// A placement another unit's slot refuses fires no record.
 		if domain != DomainAir {
 			w.entities = append(w.entities, Entity{ID: 8, X: 4, Y: 4, HP: 100, MaxHP: 100})
 			w.routes = append(w.routes, nil)
 			for attempt := 1; attempt <= 2; attempt++ {
-				if w.attachFootprint(0, 3, 3) || len(w.casts) != 2*attempt {
+				if w.attachFootprint(0, 3, 3) || len(w.casts) != 0 {
 					t.Fatalf("blocked repeated attempt %d: %+v", attempt, w.casts)
 				}
 			}

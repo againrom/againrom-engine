@@ -49,6 +49,38 @@ func TestEscortHealsWithTheGamesHeal(t *testing.T) {
 	}
 }
 
+// TestADefenderWalksToHealAChargeOutOfReach: the heal fork asks no range, so
+// a defending mage walks to its hurt charge, heals it from the spell's range
+// and goes on defending, a computer's and a participant's alike (AI-1316).
+func TestADefenderWalksToHealAChargeOutOfReach(t *testing.T) {
+	for _, human := range []bool{false, true} {
+		w, heal := secondHealWorld(t, false)
+		// A participant's unit in reach keeps the Groups awake.
+		w.entities[2].Owner = SelfSlot
+		if human {
+			w.entities[0].Owner, w.entities[1].Owner = SelfSlot, SelfSlot
+			w.ImportAutoHealing(SelfSlot, 0)
+		}
+		w.entities[1].X, w.entities[1].EscortRange = 32, 30
+		w.entities[1].MaxMana, w.entities[1].Mana = 100, 100
+		walked := false
+		for tick := 0; tick < 60 && w.entities[1].Mana == 100; tick++ {
+			Step(w, nil)
+			if s := w.orderStateAt(1); s.approaching() {
+				walked = true
+				if got := w.bookCasts[s.bookAt]; got.Target != 1 || uint32(got.Spell) != heal {
+					t.Fatalf("human %v: the approach holds %+v, want Heal at the charge", human, got)
+				}
+			}
+		}
+		e := w.entities[1]
+		if !walked || e.Mana != 90 || e.X >= 32 || e.ActorState != actorStateDefend || e.EscortTarget != 1 {
+			t.Errorf("human %v: walked %v, mana %d, healer at %d in state %d on %d", human, walked,
+				e.Mana, e.X, e.ActorState, e.EscortTarget)
+		}
+	}
+}
+
 // TestUnarmedAutoHealResolvesTheGamesHeal is the same for the unarmed
 // auto-heal.
 func TestUnarmedAutoHealResolvesTheGamesHeal(t *testing.T) {

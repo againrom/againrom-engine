@@ -11,7 +11,7 @@ import (
 func restoredOrderFixture(t *testing.T) (*SnapshotSAVDocument, *Mission) {
 	t.Helper()
 	body := sim.Entity{ID: 2, X: 5, Y: 5, HP: -57, MaxHP: 40, Decay: sim.DecayFallen, Dwell: 3}
-	attacker := sim.Entity{ID: 1, X: 4, Y: 4, HP: 40, MaxHP: 40}
+	attacker := sim.Entity{ID: 1, X: 4, Y: 4, HP: 40, MaxHP: 40, AttackCharge: 1, AttackRelax: 1}
 	w, err := sim.NewWorld(1, sim.Bounds{Width: 8, Height: 8}, sim.ModeCanonical, nil, []sim.Entity{attacker, body})
 	if err != nil {
 		t.Fatal(err)
@@ -58,15 +58,14 @@ func restoredOrderFields(t *testing.T, state *SnapshotSAVDocument) (target, phas
 	return get("U5C"), binary.LittleEndian.Uint32(raw), get("U6C"), get("U40")
 }
 
-// A restored attack on a body below the targetable floor is dropped by the
-// World. A save before the World advances keeps the loaded order fields, so the
-// order is not left half cleared; once the World advances they follow the
-// World, and the active word still names the last victim (UNIT-625).
-func TestProjectSavedActorActionsKeepsLoadedOrderOfADroppedTargetUntilTheFirstTick(t *testing.T) {
+// A saved strike on a body goes on after LOAD, and a save before the World
+// advances writes its fields as loaded. The attacker's AI slot ends it, and
+// the active word still names the last victim (AI-636, AI-1114, UNIT-625).
+func TestProjectSavedActorActionsRestoresAStrikeOnABodyUntilTheAISlot(t *testing.T) {
 	state, ms := restoredOrderFixture(t)
 	for _, e := range ms.World.Entities() {
-		if e.ID == 1 && e.HasAttackTarget {
-			t.Fatalf("the World kept an attack on a body: %+v", e)
+		if e.ID == 1 && (!e.HasAttackTarget || e.AttackTarget != 2) {
+			t.Fatalf("LOAD dropped the strike on a body: %+v", e)
 		}
 	}
 	if err := projectSavedActorActions(state, ms.World, nil); err != nil {
@@ -75,12 +74,14 @@ func TestProjectSavedActorActionsKeepsLoadedOrderOfADroppedTargetUntilTheFirstTi
 	if target, phase, countdown, credit := restoredOrderFields(t, state); target != 22 || phase != 7 || countdown != 2 || credit != 22 {
 		t.Fatalf("loaded order fields were rewritten: target %d phase %d countdown %d credit %d", target, phase, countdown, credit)
 	}
-	sim.Step(ms.World, nil)
+	for range 32 {
+		sim.Step(ms.World, nil)
+	}
 	if err := projectSavedActorActions(state, ms.World, nil); err != nil {
 		t.Fatal(err)
 	}
 	if target, phase, countdown, credit := restoredOrderFields(t, state); target != 22 || phase != 0 || countdown != 0 {
-		t.Fatalf("order fields outlived the first tick: target %d phase %d countdown %d credit %d", target, phase, countdown, credit)
+		t.Fatalf("order fields outlived the AI slot: target %d phase %d countdown %d credit %d", target, phase, countdown, credit)
 	}
 }
 

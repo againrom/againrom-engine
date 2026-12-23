@@ -500,11 +500,14 @@ func TestFR10sFiveRefusalsLeaveTheVictimUntouched(t *testing.T) {
 		vi := indexOfEntity(w.entities, 2)
 		w.entities[vi].HP = -10
 		Step(w, nil)
-		if e := spAt(t, w, 1); e.HasAttackTarget {
-			t.Fatalf("the stale weapon release kept target %d", e.AttackTarget)
-		}
 		if hp := spAt(t, w, 2).HP; hp != -10 {
 			t.Errorf("the refused release moved target health to %d", hp)
+		}
+		for range 3 * scriptCycle {
+			Step(w, nil)
+		}
+		if e := spAt(t, w, 1); e.HasAttackTarget {
+			t.Fatalf("the AI slot kept target %d", e.AttackTarget)
 		}
 	})
 

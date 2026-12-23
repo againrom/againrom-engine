@@ -1,5 +1,7 @@
 package sim
 
+import "encoding/binary"
+
 // THE ACTOR LAYER: what one actor does when its group is not deciding for
 // it.
 //
@@ -149,22 +151,12 @@ func (e *Entity) legY() int32 {
 // exclude are exactly a victim and a destination — the same substitution
 // acquireStanding already documents, read here instead of written.
 //
-// THE RE-ANCHOR IS DERIVED, NOT STORED (D-6, 1141). The law latches
-// `ord+0x04` on every advance and consumes it at the next entry to move
-// the post to the cell the actor stands on THEN (`AI-PATROL-018`,
-// `L00423` and `L00424`…`L00425`) — a one-tick delay that is the
-// whole mechanism: consumed at entry the post equals the actor's current
-// cell, so a patroller reads as home, its five-cell block travels with
-// it and the leash never walks it back, while the tick guard interrupts
-// leaves the post standing where the patrol broke off and leashes the
-// pursuit to it (`AI-BREAK-041`).
-//
-// What the latch records is precisely "the previous entry reached the
-// tail", and the tail's own last write is a destination equal to the
-// current leg. So patrolInterrupted reads that write back instead of
-// storing a second copy of it, on D-2's own ground — the leg is an index
-// and not a cell there for the same reason. Where the two part is named
-// in DIV-985 and it is one case: a pursuit dropped between two entries.
+// THE RE-ANCHOR LATCH lies in the order record. Every advance sets it and
+// the next entry consumes it to move the post to the cell the actor stands
+// on THEN (`AI-PATROL-018`): the five-cell block travels with the patroller
+// and the leash never walks it back, while the tick guard interrupts leaves
+// the post where the patrol broke off and leashes the pursuit to it
+// (`AI-BREAK-041`).
 //
 // AI-PATROL-013
 func (w *World) armPatrol(i int) {
@@ -177,18 +169,10 @@ func (w *World) armPatrol(i int) {
 	// cell compared against is still the leg BEFORE the flip.
 	held, heldX, heldY := e.HasTarget, e.TargetX, e.TargetY
 	legX, legY := e.legX(), e.legY()
-	// AND THE LATCH IS READ HERE, BEFORE clearOrder, for the same reason (pass
-	// 1 review, F-1). clearOrder zeroes HasTarget, so a latch read after it can
-	// only ever see the victim half of the question and never the walk home —
-	// which made the post re-anchor on the entry after every break-off and
-	// turned `AI-BREAK-041`'s post-relative leash into an actor-relative one
-	// that no pursuit ends.
-	interrupted := w.patrolInterrupted(i)
-
 	w.clearOrder(i) // step 1
 
-	// step 2: consume the derived latch, then guard.
-	if !interrupted {
+	// step 2: consume the latch, then guard.
+	if w.setPatrolLatch(i, false) {
 		w.latchPost(i)
 	}
 	w.armGuard(i)
@@ -206,26 +190,30 @@ func (w *World) armPatrol(i int) {
 	}
 	e.TargetX, e.TargetY = e.legX(), e.legY()
 	e.HasTarget = true // step 4
+	w.setPatrolLatch(i, true)
 }
 
-// patrolInterrupted reports whether the PREVIOUS entry of the patrol arm
-// was one whose tail did not run — the tick guard engaged, or sent the
-// actor home — which is the one fact the law's `ord+0x04` latch records.
-//
-// It is read BEFORE step 1's clearOrder, so the two fields are still the
-// ones the previous tick left behind. A victim is guard's engagement
-// (`ord+0x08 = 5`). A destination that is not the ring cell this actor is
-// walking to is guard's walk home, whose destination is the post
-// (`AI-GUARD-012`, `L00334`); a destination that IS the ring cell is
-// the tail's own last write and means the tail ran.
-//
-// AN ARRIVED WALK HOME IS NOT A PARTING CASE even though its destination
-// has been consumed: an actor that reached its post stands on it, so
-// re-anchoring writes the cell already there.
-func (w *World) patrolInterrupted(i int) bool {
-	return w.entities[i].patrolInterrupted()
+// setPatrolLatch stores the re-anchor latch of actor i's order record and
+// returns what it held: every advance along the ring sets it, and the next
+// entry consumes it. A pursuit leaves it clear however it ends, so the post
+// stays where the patrol broke off (AI-PATROL-018, AI-1383).
+func (w *World) setPatrolLatch(i int, on bool) bool {
+	o := w.savedOrder(w.entities[i].ID)
+	if o == nil {
+		return false
+	}
+	held := binary.LittleEndian.Uint32(o.Raw[4:]) != 0
+	var word uint32
+	if on {
+		word = 1
+	}
+	binary.LittleEndian.PutUint32(o.Raw[4:], word)
+	return held
 }
 
+// patrolInterrupted is the latch of a patroller that has no order record yet:
+// a victim, or a destination other than its ring cell, is guard's work and
+// leaves the latch clear; its ring cell is the advance's own store.
 func (e Entity) patrolInterrupted() bool {
 	if e.HasAttackTarget {
 		return true

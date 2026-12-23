@@ -62,7 +62,7 @@ func (w *World) savedEngage(i int, o *SavedActorOrder) {
 	}
 	if ok {
 		if ti := indexOfEntity(w.entities, id); ti >= 0 && !w.entities[ti].OrdinaryTargetable() {
-			w.stopTargetOrder(i)
+			w.releaseFromBody(i)
 			w.savedAcquire(i, o)
 			return
 		}

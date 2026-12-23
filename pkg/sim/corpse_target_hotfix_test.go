@@ -172,7 +172,8 @@ func stringHP(hp int32) string {
 }
 
 // A swing already counting down lands on the body another fighter took to -10
-// and draws its hit roll alone; both attackers then hold no order (AI-640).
+// and goes into its recovery; both attackers hold the body until their next AI
+// slot (AI-636, AI-640).
 func TestFirstAttackerCrossingMinusTenLeavesTheOtherSwingItsBlow(t *testing.T) {
 	build := func(armSecond bool) *World {
 		a1 := cbFighter(1, 0, 0, 1, 20)
@@ -199,13 +200,21 @@ func TestFirstAttackerCrossingMinusTenLeavesTheOtherSwingItsBlow(t *testing.T) {
 	if hp := cbAt(t, withSecond, 3).HP; hp != -20 {
 		t.Fatalf("two armed attackers left the target at %d, want -20", hp)
 	}
+	if n := cbDraws(t, withoutSecond.rng.state, withSecond.rng.state); n != 2 {
+		t.Fatalf("the swing on the body drew %d times, want its hit roll and recovery", n)
+	}
+	for _, id := range []EntityID{1, 2} {
+		if e := cbAt(t, withSecond, id); !e.HasAttackTarget {
+			t.Errorf("attacker %d dropped the body before his AI slot", id)
+		}
+	}
+	for range 3 * scriptCycle {
+		Step(withSecond, nil)
+	}
 	for _, id := range []EntityID{1, 2} {
 		if e := cbAt(t, withSecond, id); e.HasAttackTarget || e.HasTarget {
 			t.Errorf("attacker %d retained attack=%v route-target=%v", id, e.HasAttackTarget, e.HasTarget)
 		}
-	}
-	if n := cbDraws(t, withoutSecond.rng.state, withSecond.rng.state); n != 1 {
-		t.Fatalf("the swing on the body drew %d times, want its hit roll alone", n)
 	}
 }
 
@@ -234,8 +243,12 @@ func TestDecayFromMinusNineClearsRoutesAndOrdinaryCastsButKeepsControlSpirit(t *
 	if hp := cbAt(t, w, 2).HP; hp != -10 {
 		t.Fatalf("decay left body at %d, want -10", hp)
 	}
+	if e := cbAt(t, w, 1); !e.HasAttackTarget {
+		t.Fatal("decay ended the attack before the attacker's AI slot")
+	}
+	w.standDownFromBodies()
 	if e := cbAt(t, w, 1); e.HasAttackTarget || e.HasTarget || len(w.routes[0]) != 0 {
-		t.Fatalf("decay left attack=%v target=%v route=%v", e.HasAttackTarget, e.HasTarget, w.routes[0])
+		t.Fatalf("the AI slot left attack=%v target=%v route=%v", e.HasAttackTarget, e.HasTarget, w.routes[0])
 	}
 	if len(w.bookCasts) != 1 || w.bookCasts[0].Spell != controlSpiritSpellID {
 		t.Fatalf("pending book casts after cleanup: %+v", w.bookCasts)
@@ -306,8 +319,8 @@ func TestLoadNormalisesStaleCorpseReferencesAndRoundTrips(t *testing.T) {
 	if err := loaded.UnmarshalBinary(stale); err != nil {
 		t.Fatalf("UnmarshalBinary rejected a stale target: %v", err)
 	}
-	if e := cbAt(t, &loaded, 1); e.HasAttackTarget || e.HasTarget {
-		t.Fatalf("loaded attacker retained attack=%v target=%v", e.HasAttackTarget, e.HasTarget)
+	if e := cbAt(t, &loaded, 1); !e.HasAttackTarget || e.AttackTarget != 2 {
+		t.Fatalf("loaded attacker lost the body before his AI slot: attack=%v", e.HasAttackTarget)
 	}
 	if len(loaded.bookCasts) != 1 || loaded.bookCasts[0].Spell != controlSpiritSpellID ||
 		len(loaded.casts) != 1 || loaded.casts[0].Spell != controlSpiritSpellID {

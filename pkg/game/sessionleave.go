@@ -82,7 +82,7 @@ func (s *mapSession) writeLeaver(mw *mapWorld) {
 		}
 		// A hero felled in this very step has no file of his fall yet; the
 		// session's end writes none for a hero who is down.
-		mw.settleHeroFall()
+		mw.settleHeroFall(true)
 		ms := *mw.mission.state
 		ms.World = w
 		s.out, s.outLine = true, s.finish(&ms)

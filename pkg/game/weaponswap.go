@@ -460,7 +460,9 @@ func (mw *mapWorld) settleWorn(before []wornBefore) []sim.EntityID {
 		if !ok {
 			continue
 		}
-		mw.rearmWorn(b.id, memberGear(member, mw.invParty.table), member.WeaponMaterialized, b.worn)
+		if gear := memberGear(member, mw.invParty.table); b.layers || !mw.wearArmour(b.id, gear, member.WeaponMaterialized, b.worn) {
+			mw.rearmWorn(b.id, gear, member.WeaponMaterialized, b.worn)
+		}
 		settled = append(settled, b.id)
 		if tracked, ok := mw.trackedMember(); !ok || tracked != b.id {
 			mw.redressPerson(b.id)

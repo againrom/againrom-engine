@@ -3392,6 +3392,7 @@ func (mw *mapWorld) rearm(settled ...sim.EntityID) {
 	mw.invEquipment = eq
 	previous := mw.invEquipmentItems
 	mw.invEquipmentItems = items
+	derives := levelMoved || trainingMoved || !slices.Equal(layers, mw.invLayers)
 	mw.invLayers = layers
 
 	// invWeaponEverEquipped ADVANCES HERE, ahead of the call, on invSkill's
@@ -3413,7 +3414,7 @@ func (mw *mapWorld) rearm(settled ...sim.EntityID) {
 	}
 	if slices.Contains(settled, id) {
 		mw.invWeaponEverEquipped = mw.invWeaponEverEquipped || !previous[0].Empty()
-	} else if !mw.rearmWorn(id, mw.invParty, mw.invWeaponEverEquipped, previous) {
+	} else if (derives || !mw.wearArmour(id, mw.invParty, mw.invWeaponEverEquipped, previous)) && !mw.rearmWorn(id, mw.invParty, mw.invWeaponEverEquipped, previous) {
 		return
 	}
 	if now, ok := mw.entity(id); ok {

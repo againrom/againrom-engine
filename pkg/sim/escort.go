@@ -94,7 +94,9 @@ const (
 	escortOrderIdle
 )
 
-// AI-965, AI-968
+// escortHeal is the defend arm's Heal at the hurt charge. The original's fork
+// reads no range and no position, and the order's approach walks the healer
+// to a charge out of reach or sight (AI-1316, AI-965, AI-968).
 func (w *World) escortHeal(i, ti int) bool {
 	e, target := w.entities[i], w.entities[ti]
 	if !e.Book.WirePresent(e.KnownSpells) || w.computerHealRefuses(e, target) {
@@ -106,12 +108,35 @@ func (w *World) escortHeal(i, ti int) bool {
 	}
 	heal := uint32(w.healSpell())
 	rule, ok := w.bookSpell(e, heal)
-	if !ok || !rule.Restorative || !manaWordCovers(e.Mana, rule.ManaCost) || w.castRefusal(castRequest{issuer: castAuto, caster: i, spell: heal, aim: castAim{target: target.ID}}, false) != "" {
+	if !ok || !rule.Restorative || !manaWordCovers(e.Mana, rule.ManaCost) {
+		return false
+	}
+	r := castRequest{issuer: castAuto, caster: i, spell: heal, aim: castAim{target: target.ID}}
+	refusal := w.castRefusal(r, false)
+	approaches := (isRangeRefusal(refusal) || isSightRefusal(refusal)) && w.castRefusal(r, true) == ""
+	if refusal != "" && !approaches {
 		return false
 	}
 	w.clearOrder(i)
 	w.entities[i].clearAttackBetweenCycles()
-	return w.beginBookSpellOnce(i, target.ID, heal)
+	if !approaches {
+		return w.beginBookSpellOnce(i, target.ID, heal)
+	}
+	if w.entities[i].HasAttackTarget {
+		// A loaded strike ends first; the next pass asks again.
+		return true
+	}
+	w.dropCastApproach(i)
+	c := bookCast{Caster: e.ID, Target: target.ID, Spell: uint16(heal), X: target.X, Y: target.Y, Retained: true}
+	return w.armCastApproach(i, &c, target.ID, false) && w.queueBookCast(c)
+}
+
+// escortHeals reports that cast c of actor e is escortHeal's own: Heal at the
+// charge it defends. Its approach and its start leave the defend order
+// standing (AI-1259, AI-1316).
+func (w *World) escortHeals(e Entity, c bookCast) bool {
+	return e.ActorState == actorStateDefend && e.HasEscortTarget && !c.AtCell &&
+		c.Target == e.EscortTarget && c.Spell == w.healSpell()
 }
 
 // AI-ORDER-039, AI-TURN-104, AI-RETAL-056, AI-395, AI-417

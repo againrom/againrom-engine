@@ -50,13 +50,11 @@ func TestTargetOrderDeathBoundaryPreservesFinishing(t *testing.T) {
 			w := targetOrderWorld(t)
 			e, o := &w.entities[0], w.savedOrder(1)
 			e.AttackTarget, e.HasAttackTarget = 2, true
-			// A swing counting down keeps a target at -10 for its blow
-			// (AI-640); a recovering attacker does not.
-			phase := AttackCharging
+			// An attacker keeps a victim at -10 until his AI slot (AI-1114).
+			e.AttackPhase, e.AttackCountdown = AttackCharging, 3
 			if hp <= -10 {
-				phase = AttackRelaxing
+				e.AttackPhase, e.AttackCountdown = AttackReady, 0
 			}
-			e.AttackPhase, e.AttackCountdown = phase, 3
 			o.Raw[9] = 1
 			binary.LittleEndian.PutUint32(o.Raw[0xc:], 2)
 			before := *o
@@ -68,6 +66,10 @@ func TestTargetOrderDeathBoundaryPreservesFinishing(t *testing.T) {
 				}
 				return
 			}
+			if !e.HasAttackTarget {
+				t.Fatal("the attack ended before the AI slot")
+			}
+			w.standDownFromBodies()
 			requireTargetStand(t, w)
 			if o.Raw[9] != before.Raw[9] {
 				t.Fatal("terminal stand changed the retained native progress byte")
@@ -257,7 +259,12 @@ func TestTargetDeathPreservesAnIndependentPendingVictim(t *testing.T) {
 	binary.LittleEndian.PutUint32(o.Raw[0xc:], 3)
 	w.entities[1].setCurrentHealth(-10)
 	w.clearInvalidTargetReferences(2)
+	w.standDownFromBodies()
 	w.normaliseSavedTargetOrders()
+	if !e.HasPendingAttackTarget {
+		t.Fatal("the AI slot dropped the queued victim")
+	}
+	e.AttackPhase, e.AttackCountdown = AttackReady, 0
 	w.takePendingAttacks()
 	if !e.HasAttackTarget || e.AttackTarget != 3 || e.HasPendingAttackTarget || e.ActorState != actorStateEngage || o.State != uint32(actorStateEngage) || o.Raw[8] != 5 {
 		t.Fatalf("death of the active victim discarded the independent replacement: entity=%+v order=%+v", e, o)

@@ -422,6 +422,8 @@ type Start struct {
 	//
 	// It is empty for a start with no party, exactly as Cells is.
 	IDs []sim.EntityID
+	// seated is the members of IDs the start placed itself.
+	seated []sim.EntityID
 
 	// Crowded counts actors that could not be placed. They stay off the map.
 	Crowded int
@@ -884,6 +886,9 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 		st.Drop.X, st.Drop.Y, draws)
 	for i, id := range st.IDs {
 		st.Cells[i] = Cell{X: ents[id].X, Y: ents[id].Y}
+		if !preserved[i] {
+			st.seated = append(st.seated, id)
+		}
 	}
 	sacks := append(base.Sacks(), ground...)
 	if t != nil {
@@ -929,6 +934,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 	if !second {
 		out.ConstructMissionMovers(st.IDs)
 	}
+	out.EnterMissionCells(st.seated)
 	return out, st, nil
 }
 
@@ -1271,5 +1277,6 @@ func startMissionScripted(m *alm.Map, t *Table, diff Difficulty, party []PartyMe
 	out.ConstructMissionMovers(st.IDs)
 	// The type-10 pass reads the Groups and Players restored above.
 	out.DeclareOutposts(Outposts(m, t))
+	out.EnterMissionCells(st.seated)
 	return out, st, nil
 }

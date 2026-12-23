@@ -313,6 +313,15 @@ modder or developer can notice gets no entry.
 - [ROM1] A trigger that hands an item from one unit to another now works; before, the game skipped it.
 - [BASE] A map's trigger can now undress a unit: everything it wears goes into its own pack, and its doll, figure and numbers change at once. It works for the hero, a companion, a hired man and an enemy person; the map is an extended map.
 - [BASE] The map editor's trigger wizard offers "Hand an item over to another unit", "Drop all of a unit's items into a sack" and "Undress a unit" beside the other item actions.
+- [ROM1] Under Guard and an attack move, your units that heal by themselves now heal a hurt comrade when no enemy is at hand, as they already did when holding their ground.
+- [BASE] Monsters wake up near a hero who lies badly wounded, as in the original; before, a fallen hero woke nobody.
+- [BASE] A patrolling unit whose enemy died or fled keeps its patrol route; before, it could take the place of the fight for its new post.
+- [BASE] A teleport whose destination is taken no longer sets off the trap that lies there.
+- [BASE] A trap on the cell where your party enters a mission now goes off at the start, as in the original.
+- [BASE] A mage told to defend a unit now walks to it and heals it when it is hurt far away or out of sight; before, it healed only from where it stood.
+- [ROM2] A creature that a map gives a shield to wear puts it on, and its two-handed weapon goes to its bag, as in the original.
+- [BASE] A person from a map keeps the skills and defence the map gave him when light armour is changed on him, as in the original; before, any change of clothes reset them.
+- [BASE] A fighter whose enemy has just died may strike the body once more before turning to the next one, as in the originals; before, it turned at once.
 
 ## 0.177.0
 
