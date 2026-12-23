@@ -231,7 +231,7 @@ var overlaySpellRows = []overlaySpellRow{
 // one sprite blinking in unison.
 //
 // The spatial term of a standing effect is its cell's place on the screen, so
-// scrolling the map changes its frames (ANIM-AREAOFFSET-030, DIV-7140); x and
+// scrolling the map changes its frames (ANIM-AREAOFFSET-030); x and
 // y are that place, or the cell itself for a caller with no view.
 //
 // ok is false where the sheet states no positive phase count, EffectPhase's own

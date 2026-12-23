@@ -238,6 +238,10 @@ var spellBoltLifts = [...]func(*Viewer, SpellBolt) int{
 // spellBoltLift is one stamp's relief by b.Lift (`MAGIC-BOLTSHAPE-070`,
 // MAGIC-261).
 func (v *Viewer) spellBoltLift(b SpellBolt) int {
+	if b.Standing != 0 {
+		s := v.cellSpace()
+		return s.areaRow(b.Cell) - cellSpace{}.areaRow(b.Cell)
+	}
 	return spellBoltLifts[b.Lift](v, b)
 }
 

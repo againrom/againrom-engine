@@ -431,7 +431,8 @@ func (v *Viewer) selectAllOwnedUnits() {
 //
 // An assignment takes its units out of the other groups, but with Shift in a
 // game of missionScreen.UnitInManyGroups (R2-ENGINE-6021). A recall of an
-// empty group leaves the selection alone (`AI-SELECT-122`).
+// empty group leaves the selection alone (`AI-SELECT-122`), and an assignment
+// with a foreign unit selected changes nothing (AI-1647).
 func (v *Viewer) groupKey(n int, ctrl, alt, shift bool) {
 	if n < 0 || n >= len(v.groups) {
 		return
@@ -441,6 +442,8 @@ func (v *Viewer) groupKey(n int, ctrl, alt, shift bool) {
 		for _, id := range v.sel {
 			if ownedCandidate(v.entities, id, v.localOwner) {
 				owned = append(owned, id)
+			} else if slices.ContainsFunc(v.entities, func(e MapEntity) bool { return e.ID == id }) {
+				return
 			}
 		}
 		for i := range v.groups {

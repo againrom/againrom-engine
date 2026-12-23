@@ -350,6 +350,8 @@ type PartyMember struct {
 	// the single-player slot. A network session's second player's party
 	// carries that player's slot.
 	Owner uint32 `json:",omitempty"`
+	// Digits is the numbered groups he is in, bit n for group n (SAV-1975).
+	Digits uint16 `json:",omitempty"`
 }
 
 // MemberOwner is the roster slot the start places p under.

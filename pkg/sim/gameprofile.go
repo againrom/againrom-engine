@@ -156,6 +156,8 @@ type gameProfile struct {
 	// DIV-3957). The spell's range alone bounds any other cast at a unit in
 	// both games (MAGIC-340, MAGIC-348, R2-ENGINE-1136, R2-ENGINE-1143).
 	castSight castSightRule
+	// choiceByAnchor: the automatic cast measures anchor cells.
+	choiceByAnchor bool
 	// weaponSpell: a worn Weapon always holds its spell, and an
 	// unequip keeps it (MAGIC-379).
 	weaponSpell weaponSpellRule
@@ -358,6 +360,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				keepsSuppressedAcquirer:    false,
 				healArm:                    healArmHumanUnits,
 				castSight:                  castSightAsked,
+				choiceByAnchor:             false,
 				weaponSpell:                weaponSpellBuiltAtEquip,
 				autoCastDefault:            autoCastDefaultTargets,
 				computerShield:             shieldNone,
@@ -436,6 +439,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				keepsSuppressedAcquirer:    true,
 				healArm:                    healArmNoUnit,
 				castSight:                  castSightUnasked,
+				choiceByAnchor:             true,
 				weaponSpell:                weaponSpellKept,
 				autoCastDefault:            autoCastDefaultFull,
 				computerShield:             shieldAfterCandidateHeal,

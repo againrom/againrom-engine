@@ -491,19 +491,37 @@ func heroStands(ms *Mission, slot uint32) bool {
 }
 
 // fell writes the character at the hero's death, after his things went into the
-// sack and before the return penalty (R2-ENGINE-1868, R2-ENGINE-5559).
+// sack and before the return penalty (R2-ENGINE-1868, R2-ENGINE-5559). A
+// joined player reads that he is saved (MENU-564).
 func (s *mapSession) fell(mw *mapWorld) {
 	if s.write != nil && mw != nil && mw.mission != nil && mw.mission.state != nil {
-		s.writeOnMap(mw)
+		if line := s.writeOnMap(mw); line == "" && s.net != nil && !s.net.host {
+			mw.postSaved()
+		}
 	}
 }
 
 // writeOnMap writes the character of a map that goes on, and posts on it that
-// the file holds his archive no more.
-func (s *mapSession) writeOnMap(mw *mapWorld) {
+// the file holds his archive no more. It returns what the write says.
+func (s *mapSession) writeOnMap(mw *mapWorld) string {
 	was := s.unheld
-	if line := s.write(mw.mission.state); s.unheld && !was && mw.view != nil {
+	line := s.write(mw.mission.state)
+	if s.unheld && !was && mw.view != nil {
 		mw.postSessionNotice(line)
+	}
+	return line
+}
+
+// savedNoticeLife is how long the saved line stands (MENU-564).
+const savedNoticeLife = 30 * time.Second
+
+// postSaved posts that the character is saved, in grey.
+func (mw *mapWorld) postSaved() {
+	if mw.view == nil {
+		return
+	}
+	if line := mw.view.Words().SaveAcknowledgement; line != "" {
+		mw.view.PostMessage(line, ui.MessageGrey, savedNoticeLife)
 	}
 }
 
@@ -579,11 +597,11 @@ func (s *mapSession) saved(mw *mapWorld) {
 	if s.write == nil || mw.view == nil || mw.mission.state == nil || !heroStands(mw.mission.state, missionLocalSlot(mw)) {
 		return
 	}
-	line := s.write(mw.mission.state)
-	if line == "" {
-		line = mw.view.Words().SaveAcknowledgement
+	if line := s.write(mw.mission.state); line != "" {
+		mw.postSessionNotice(line)
+		return
 	}
-	mw.postSessionNotice(line)
+	mw.postSaved()
 }
 
 const dealWriteGap = 15 * time.Second

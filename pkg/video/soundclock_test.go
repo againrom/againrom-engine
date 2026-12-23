@@ -1,6 +1,8 @@
 package video
 
 import (
+	"bytes"
+	"image/color"
 	"io"
 	"sync/atomic"
 	"testing"
@@ -177,8 +179,42 @@ func (s *scriptedSource) Next() (*smacker.Frame, error) {
 		return nil, io.EOF
 	}
 	s.n++
-	f := &smacker.Frame{Indices: make([]byte, 320*180)}
+	f := &smacker.Frame{Indices: bytes.Repeat([]byte{byte(s.n)}, 320*180)}
+	for i := range f.Palette {
+		f.Palette[i] = [3]byte{byte(i * 40), 0, 0}
+	}
 	return f, nil
+}
+
+// A frame half a second or more behind the sound shows the picture before it,
+// and its palette comes with the next frame shown (VIDEO-114).
+func TestALateFrameHoldsThePictureBeforeIt(t *testing.T) {
+	info := stereoInfo()
+	info.Width, info.Height, info.Frames = 640, 360, 3
+	sp := newSoundPacing(info, 6666)
+	fc := &fakeClock{}
+	fc.ok.Store(true)
+	fc.pos.Store(sp.target(2) + sp.bytesPerSecond/2 - 1)
+	snd := &soundSource{}
+	snd.set(fc)
+	pr, pw := io.Pipe()
+	stop := make(chan struct{})
+	defer close(stop)
+	go writeSmackerStream(pw, &scriptedSource{interval: 6666}, info, newPresenter(320, 180, 3, nil), snd, stop)
+	if _, err := ReadHeader(pr); err != nil {
+		t.Fatal(err)
+	}
+	var got [3]color.RGBA
+	for i := range got {
+		img, _, err := ReadFrame(pr, info)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got[i] = img.RGBAAt(0, 0)
+	}
+	if got[0] != got[1] || got[1] == got[2] {
+		t.Fatalf("pictures %v, want the first one twice and then the third", got)
+	}
 }
 
 // The stream ends at the final frame with no further wait (VIDEO-082).

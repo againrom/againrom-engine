@@ -196,9 +196,11 @@ type PageText struct {
 }
 
 // PageButton is one push button. On a panel, plaque is its slot in the art.
+// Hint is its hover caption, each '#' a new line.
 type PageButton struct {
 	Rect    image.Rectangle
 	Caption string
+	Hint    string
 	word    string
 	plaque  int
 }

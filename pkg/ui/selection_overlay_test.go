@@ -128,12 +128,11 @@ func TestSelectionHighlightIsThatUnitsFootprint(t *testing.T) {
 		cells := []image.Point{b.cell}
 
 		got := selectionRects(v)
-		assertScreenRects(t, got, wantDisplacedRects(cam, proj, cells, nativeSelectionRim))
+		assertScreenRects(t, got, wantUnitRects(cam, proj, cells, nativeSelectionRim))
 
 		// The lift stated explicitly rather than only implied by the match: only
-		// Y moves, and it moves by exactly the AnchorHeight/MinV offset the four
-		// shipped glyphs take for the same cell.
-		dy := -proj.AnchorHeight(b.cell.X, b.cell.Y) - proj.MinV
+		// Y moves, and it moves by the ground height of the cell's centre.
+		dy := -proj.PointHeight(b.cell.X*256+128, b.cell.Y*256+128) - proj.MinV
 		flat := wantSelectionScreenRects(cam, cells)
 		if len(got) != len(flat) {
 			t.Fatalf("id %d: rectangle count changed under displacement: %d -> %d", b.id, len(flat), len(got))
@@ -143,7 +142,7 @@ func TestSelectionHighlightIsThatUnitsFootprint(t *testing.T) {
 				t.Fatalf("id %d strip %d: displaced %+v, flat %+v — only Y may move", b.id, i, got[i], flat[i])
 			}
 			if offset := got[i].Y - flat[i].Y; offset != float64(dy) {
-				t.Fatalf("id %d strip %d: Y offset = %v, want the AnchorHeight/MinV offset %d", b.id, i, offset, dy)
+				t.Fatalf("id %d strip %d: Y offset = %v, want the ground offset %d", b.id, i, offset, dy)
 			}
 		}
 		if dy == 0 {
@@ -329,7 +328,7 @@ func TestSelectionPassIsAppendedLastAndMovesNothing(t *testing.T) {
 			rim.Color, terrain.SelectionMarkerColor)
 	}
 	cam := staticsIdentityViewer(t, true, true).Camera()
-	assertScreenRects(t, rim.Rects, wantDisplacedRects(cam, cliffProjection(),
+	assertScreenRects(t, rim.Rects, wantUnitRects(cam, cliffProjection(),
 		[]image.Point{{X: selCol, Y: selRow}}, nativeSelectionRim))
 
 	// The covering, measured. after[2] is the unit-cross pass, over the very cell

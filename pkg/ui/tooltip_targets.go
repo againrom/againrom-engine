@@ -561,8 +561,8 @@ func MapListHint(w Words, row PickerRow, column int) ([]string, bool) {
 }
 
 // pageTooltip is the hover caption over the open save or load page: the save
-// page's name hint over its name box, and a listed row's detail where the
-// page gives its rows a hint.
+// page's name hint over its name box, a button's own hint, and a listed row's
+// detail where the page gives its rows a hint.
 func (a *App) pageTooltip(p image.Point) tooltipTarget {
 	v, open := a.flow.openPage()
 	if !open || v.list == nil || v.ui.confirm || v.ui.mismatch != nil || v.ui.connect.open() || v.ui.renaming || a.tooltip.baseFont == nil {
@@ -570,6 +570,11 @@ func (a *App) pageTooltip(p image.Point) tooltipTarget {
 	}
 	if v.page.NameHint != "" && v.page.layout().holds(pageNameControl, p) {
 		return tooltipTarget{tooltipText, "page/name", tooltipLines(v.page.NameHint), a.tooltip.baseFont}
+	}
+	for i, b := range v.page.Buttons {
+		if b.Hint != "" && p.In(b.Rect) {
+			return tooltipTarget{tooltipText, fmt.Sprintf("page/button/%d", i), tooltipLines(b.Hint), a.tooltip.baseFont}
+		}
 	}
 	if !v.page.RowHint {
 		return tooltipTarget{}

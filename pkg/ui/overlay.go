@@ -800,9 +800,10 @@ func (v *Viewer) SackMarkers() (sacks, frames int) { return len(v.sacks), len(v.
 //	left  = Transit*period + (period - clamp(elapsed, 0, period))
 //	total = max(TransitSpan, 1) * period
 //
-// In displaced mode the relief of the two cells is crossed the same way.
+// In displaced mode the unit follows the ground under its centre (unitRise).
 func (v *Viewer) entityShift(e MapEntity) image.Point {
 	shift := footprintCentre(e.TokenSize).Add(v.entityMotion(e))
+	shift.Y -= v.unitRise(e.Cell, shift)
 	if e.Airborne() {
 		shift.Y -= terrain.AirHeight
 	}
@@ -850,16 +851,10 @@ func (v *Viewer) entityMotion(e MapEntity) image.Point {
 	left := owed*int64(period) + int64(period-elapsed)
 	total := span * int64(period)
 
-	shift := image.Point{
+	return image.Point{
 		X: int(int64(-e.Step.X*terrain.CellSize) * left / total),
 		Y: int(int64(-e.Step.Y*terrain.CellSize) * left / total),
 	}
-	if v.Mode() == ModeDisplaced {
-		from := e.Cell.Sub(e.Step)
-		rise := v.proj.AnchorHeight(from.X, from.Y) - v.proj.AnchorHeight(e.Cell.X, e.Cell.Y)
-		shift.Y -= int(int64(rise) * left / total)
-	}
-	return shift
 }
 
 // entityGlyphRects places one glyph family over a list of entities: the

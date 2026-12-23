@@ -28,17 +28,6 @@ func (w *World) pourPack(x, y int32, gold uint32, items []ItemInstance, index Pa
 	}
 }
 
-// deathSackIndex is the insert index a new sack takes from the pack of the dead
-// unit i: the pack's own. Where that is a new container's, the sack of a
-// computer player's unit holds 0, the one value read (ITEM-341, DIV-7094).
-func (w *World) deathSackIndex(i int) PackIndex {
-	index := w.packIndex(i)
-	if owner := w.entities[i].Owner; index == 0 && owner != 0 && !w.HumanOwner(owner) {
-		return PackIndexOf(0)
-	}
-	return index
-}
-
 // addToSack is s's units with items added through its container's one add. An
 // index past every end appends the units as they come. In a bound sack each
 // unbound unit is a place of its own.

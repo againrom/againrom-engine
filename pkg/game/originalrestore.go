@@ -360,6 +360,7 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 		s.originalCity = bindOriginalCity(cityDocument, cityCharacters, bindingParty, nil, in.table)
 		s.originalCity.captureSession(s)
 	}
+	s.loadDigits()
 	for _, p := range sf.Players {
 		if p.Participant == 0 {
 			s.Town.gold = purseGold(p.Money)

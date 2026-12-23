@@ -362,6 +362,10 @@ modder or developer can notice gets no entry.
 - [BASE] After a LOAD, a kill by a cloud or another standing spell of an area now counts for its caster. A spell that reaches a unit without an owner after a LOAD now shows its mark on him.
 - [ROM2] In teamplay of the Russian version the carrier of the enemy's rune can no longer move away by a Teleport scroll used on a place; the scroll is spent.
 - [BASE] A weapon that casts Prismatic Spray now lays an area when a mod gives the spell one.
+- [BASE] Numbered groups of units now last through a won mission, the town and its saves.
+- [BASE] Large units now stand properly on slopes.
+- [BASE] Escape on the defeat page now opens the Load list even when there is no save. The Delete question and its buttons look as in the original.
+- [ROM1] Armour in the bag of a character placed on a map now adds to his protection, as in the original.
 
 ### For developers
 

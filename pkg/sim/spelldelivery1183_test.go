@@ -185,7 +185,19 @@ func TestDeliveryPointKeepsTargetAndIgnoresLaterCasterLoss(t *testing.T) {
 	for i := 0; i < 30; i++ {
 		w.stepSpellDeliveries(nil)
 	}
-	// An owned body past its teardown loses the waiting damage (MAGIC-901).
+	// An owned body past its teardown loses the waiting damage (MAGIC-901), and
+	// a living hero's damage to a computer player's body pays him (MAGIC-922).
+	hero := &w.entities[0]
+	hero.HP, hero.TypeID, hero.GainsXP, hero.Mind = hero.MaxHP, PersistLow, true, 30
+	earned := hero.SkillXP
+	w.entities[1].HP, w.entities[1].XPValue = -10, 100000
+	w.queuePointDelivery(0, 1, w.spells[0], 0)
+	for i := 0; i < 30; i++ {
+		w.stepSpellDeliveries(nil)
+	}
+	if w.entities[0].SkillXP == earned {
+		t.Fatal("the damage to a torn body paid no experience")
+	}
 	if w.entities[1].HP != -15 || w.entities[1].Decay != DecayBones || w.PendingSpellDeliveries() != 0 {
 		t.Fatalf("the torn body holds health %d at stage %d, want -15 and its stage", w.entities[1].HP, w.entities[1].Decay)
 	}

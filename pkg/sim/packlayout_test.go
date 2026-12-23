@@ -47,12 +47,11 @@ func TestPlacesHoldInSacksPagesAndStacks(t *testing.T) {
 		t.Fatal("the sack's insert index is not hashed")
 	}
 
-	// The untouched pack of a computer player's unit leaves its sack index 0,
-	// a human player's its own.
-	for owner, want := range map[uint32]PackIndex{SelfSlot: 0, SelfSlot + 1: PackIndexOf(0)} {
+	// The untouched pack of any player's unit is a new container's (ITEM-387).
+	for _, owner := range []uint32{SelfSlot, SelfSlot + 1} {
 		w.entities[1].Owner = owner
-		if got := w.deathSackIndex(1); got != want {
-			t.Fatalf("player %d's unit leaves a sack index %d, want %d", owner, got, want)
+		if got := w.packIndex(1); got != 0 {
+			t.Fatalf("player %d's unit leaves a sack index %d, want a new container's", owner, got)
 		}
 	}
 

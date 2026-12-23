@@ -45,6 +45,19 @@ func wantDisplacedRects(cam *camera.Camera, proj terrain.Projection, cells []ima
 	return want
 }
 
+// wantUnitRects is wantDisplacedRects for one-cell units, which stand at the
+// ground height of their cell's centre (TERR-327).
+func wantUnitRects(cam *camera.Camera, proj terrain.Projection, cells []image.Point, native func(col, row int) []image.Rectangle) []screenRect {
+	return wantDisplacedRects(cam, proj, cells, func(col, row int) []image.Rectangle {
+		rise := proj.PointHeight(col*256+128, row*256+128) - proj.AnchorHeight(col, row)
+		var out []image.Rectangle
+		for _, arm := range native(col, row) {
+			out = append(out, arm.Sub(image.Pt(0, rise)))
+		}
+		return out
+	})
+}
+
 // rectsOverlap reports whether two screen rects share any pixel, both taken
 // half-open as the culling test elsewhere in this package already treats them.
 func rectsOverlap(a, b screenRect) bool {

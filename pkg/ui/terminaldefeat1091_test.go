@@ -58,6 +58,12 @@ func TestTerminalDefeat1091NoSavesDisablesVisibleLoad(t *testing.T) {
 		if seam.ticks != before || a.Screen() != ScreenMap || !seam.v.NoticeOpen() {
 			t.Fatal("failure panel admitted gameplay or F2/F3")
 		}
+		// Escape passes the disabled button and opens the empty list, where a
+		// loader exists.
+		a.HeadlessKey("escape")
+		if want := map[bool]Screen{true: ScreenLoad, false: ScreenMap}[tc.load != nil]; a.Screen() != want {
+			t.Fatalf("Escape led to screen %v, want %v", a.Screen(), want)
+		}
 	}
 }
 

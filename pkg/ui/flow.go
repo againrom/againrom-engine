@@ -1232,7 +1232,9 @@ func (f *flow) advanceNotice(actions ...NoticeAction) {
 // The open notice and the later End Quest Victory row deliberately converge
 // here, so both reach the same MapAdvance/continuity completion boundary.
 func (f *flow) takeNoticeAction(action NoticeAction) {
-	if action == NoticeLoadGame && f.viewer != nil && f.viewer.noticeLayout().SecondaryDisabled {
+	// Escape opens the Load list with no save as well (MENU-565,
+	// R2-ENGINE-1305); the page's Load button is the one that is off.
+	if action == NoticeLoadGame && f.loadGame == nil {
 		return
 	}
 	dest, msg, open := f.advance(action)

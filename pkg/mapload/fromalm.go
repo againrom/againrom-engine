@@ -364,7 +364,7 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 	// yet.
 	declareItemWeights(w, t)
 	for _, stock := range authoredStock {
-		var healthDelta, manaDelta int32
+		var healthDelta, manaDelta, defenceDelta, absorptionDelta int32
 		var inherited [sim.EquipSlots]sim.ItemInstance
 		placement := units[int(stock.id)]
 		resolved := Resolve(placement, t)
@@ -398,10 +398,15 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 			if !w.ReceiveStockItem(stock.id, item, slot, displace, use, retained...) {
 				return nil, nil, fmt.Errorf("mapload: stock item %#04x could not reach actor %d", item.Code, stock.id)
 			}
-			if use && !e.Humanoid && slot > 0 {
+			if use && slot > 0 {
 				now, _ := w.EquippedItems(stock.id)
 				before, after := wornArmour(worn, t), wornArmour(now, t)
-				w.AddArmourBlock(stock.id, after.Defence-before.Defence, after.Absorption-before.Absorption)
+				defence, absorption := after.Defence-before.Defence, after.Absorption-before.Absorption
+				if e.Humanoid {
+					defenceDelta, absorptionDelta = defenceDelta+defence, absorptionDelta+absorption
+				} else {
+					w.AddArmourBlock(stock.id, defence, absorption)
+				}
 			}
 			after, _ := w.Entity(stock.id)
 			if use && item.Kind == 3 {
@@ -411,7 +416,8 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 			if use && (slot > 0 || e.PotionStats != after.PotionStats) {
 				if member, ok := roster[stock.id]; ok {
 					if _, ok := RearmWithLayers(w, stock.id, member.Hero, member.Profile, nil, true, t, e.RotationSpeed, nil,
-						InitialEquipment{Placed: true, Placement: units[int(stock.id)], HealthDelta: healthDelta, ManaDelta: manaDelta}); !ok {
+						InitialEquipment{Placed: true, Placement: units[int(stock.id)], HealthDelta: healthDelta, ManaDelta: manaDelta,
+							DefenceDelta: defenceDelta, AbsorptionDelta: absorptionDelta}); !ok {
 						return nil, nil, fmt.Errorf("mapload: stock equipment could not rebuild actor %d", stock.id)
 					}
 				}

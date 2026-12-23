@@ -72,12 +72,15 @@ func TestCellDisplacementDrawsOnlyAdjacentSteps(t *testing.T) {
 				}
 				end := jumpDrawPosition(t, v, cell, 62000)
 				projection := terrain.Project(m.Altitudes, m.Width, m.Height)
-				from := cell.Sub(wantStep)
-				rise := projection.AnchorHeight(from.X, from.Y) - projection.AnchorHeight(cell.X, cell.Y)
+				// The sprite follows the ground under its centre (TERR-327).
+				ground := func(shift image.Point) int {
+					at := cell.Mul(terrain.CellSize).Add(image.Pt(16, 16)).Add(shift).Mul(8)
+					return projection.PointHeight(at.X, at.Y)
+				}
 				for _, phase := range []int{-1000, 0, 15500, 31000, 62000, 63000} {
 					left := 62000 - min(max(phase, 0), 62000)
-					want := image.Pt(-wantStep.X*terrain.CellSize*left/62000,
-						-wantStep.Y*terrain.CellSize*left/62000-rise*left/62000)
+					want := image.Pt(-wantStep.X*terrain.CellSize*left/62000, -wantStep.Y*terrain.CellSize*left/62000)
+					want.Y -= ground(want) - ground(image.Point{})
 					if got := jumpDrawPosition(t, v, cell, phase).Sub(end); got != want {
 						t.Errorf("phase %d: production sprite shift=%v, want %v", phase, got, want)
 					}

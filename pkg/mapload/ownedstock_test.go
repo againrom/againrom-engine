@@ -161,11 +161,12 @@ func TestOwnedStockUsesEquipmentDispatchAfterTheRow(t *testing.T) {
 	}
 	// A stock weapon derives its wearer before play, so the map's own numbers
 	// end; in the bag it leaves them (UNIT-PLACEFRONTIER-099, UNIT-351).
+	piece := pike.Code
 	build := func(dispatch uint16, tail alm.UnitTail) sim.Entity {
 		m := humanMap()
 		m.Units[0].UnitID, m.Units[0].Tail = 7, tail
 		m.FormatVersion, m.Meta.Word2C = 990, 1
-		m.LootSection = alm.LootSection{Body: llJoin(llHead(1, 7, 0, 0, 999), llElement(uint32(pike.Code), dispatch, 0))}
+		m.LootSection = alm.LootSection{Body: llJoin(llHead(1, 7, 0, 0, 999), llElement(uint32(piece), dispatch, 0))}
 		w, err := mapload.FromALMWith(m, table, mapload.DifficultyNormal)
 		if err != nil {
 			t.Fatal(err)
@@ -181,5 +182,19 @@ func TestOwnedStockUsesEquipmentDispatchAfterTheRow(t *testing.T) {
 	want.Defence, want.Absorption, want.Skill, want.Protection = 91, 92, [6]int32{want.Skill[0], 61, 62, 63, 64, 65}, [5]int32{71, 72, 73, 74, 75}
 	if got := build(0, tail); !got.Derived.Present || tailFields(got) != want {
 		t.Fatalf("with a stock weapon in the bag: %+v, want the map's %+v", tailFields(got), want)
+	}
+	// Armour derives nobody: its block goes on top of the map's words (UNIT-764).
+	armors := wearArmors()
+	armors[1].params[slotArmorAbsorption-1], armors[1].params[slotArmorAbsorption] = 9, 7
+	table.Armors = armors
+	coat, err := data.ResolveArmor("Arm3", table.Shapes, table.Materials, table.Armors)
+	if err != nil {
+		t.Fatal(err)
+	}
+	piece = coat.Code
+	bare, dressed := build(0, none), build(1, none)
+	defence, absorption := dressed.Defence-bare.Defence, dressed.Absorption-bare.Absorption
+	if got := build(1, tail); defence == 0 || absorption == 0 || !got.Derived.Present || got.Defence != 91+defence || got.Absorption != 92+absorption {
+		t.Fatalf("in stock armour of %d and %d: defence %d, absorption %d, want both on top of 91 and 92", defence, absorption, got.Defence, got.Absorption)
 	}
 }

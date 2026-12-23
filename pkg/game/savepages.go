@@ -28,10 +28,12 @@ var (
 	secondPageMessage = image.Rect(120, 372, 527, 396)
 	secondPageName    = image.Rect(120, 98, 527, 122)
 	// savePageQuestion is the delete question's window as the second game's
-	// EN original draws it at 1024x768 (DIV-4176); no claim reads the first
-	// game's (DIV-7175).
+	// EN original draws it at 1024x768 (DIV-4176).
 	savePageQuestion = ui.Dialog{ShapeSize: image.Pt(288, 224), TextTop: 57, TextWidth: 208, LinePitch: 17,
 		AnswerSize: image.Pt(82, 24), AnswerGap: 46, AnswerBottom: 28}
+	// firstPageQuestion is the first game's, for two to five rows (MENU-566).
+	firstPageQuestion = ui.Dialog{ShapeSize: image.Pt(288, 224), TextTop: 56, TextBoxLeft: 40, TextWidth: 236, LinePitch: 17,
+		AnswerSize: image.Pt(84, 24), AnswerLeft: 42, AnswerGap: 43, AnswerBottom: 28}
 	// secondSaveList and secondLoadList are the list arguments: 383 wide,
 	// the 24-pixel bar after them reaches the name box's right edge.
 	secondSaveList = image.Rect(120, 160, 503, 160)
@@ -83,6 +85,8 @@ type savePageWords struct {
 	f              *FrontEnd
 	dialogs, patch *TextTable
 	selector       int
+	// asks holds the questions' window and answers.
+	asks ui.PageConfirm
 }
 
 func (f *FrontEnd) savePageWords() savePageWords {
@@ -93,6 +97,9 @@ func (f *FrontEnd) savePageWords() savePageWords {
 			w.patch = LoadTextTable(p, patchTextPath, f.textCode())
 		}
 	}
+	w.asks = ui.PageConfirm{Window: savePageQuestion,
+		Yes: encodeEngineWord(f.Words.Engine.Text("load.delete.yes"), w.selector),
+		No:  encodeEngineWord(f.Words.Engine.Text("load.delete.no"), w.selector)}
 	return w
 }
 
@@ -114,11 +121,10 @@ func (w savePageWords) title(i int, fallback string, box image.Rectangle) ui.Pag
 	return ui.PageText{Text: w.row(w.dialogs, i, fallback), Box: box}
 }
 
-// question is a question in the page's window with the engine's answers.
+// question is a question in the pages' window with their answers.
 func (w savePageWords) question(before, after string) ui.PageConfirm {
-	return ui.PageConfirm{Before: before, After: after, Window: savePageQuestion,
-		Yes: encodeEngineWord(w.f.Words.Engine.Text("load.delete.yes"), w.selector),
-		No:  encodeEngineWord(w.f.Words.Engine.Text("load.delete.no"), w.selector)}
+	w.asks.Before, w.asks.After = before, after
+	return w.asks
 }
 
 // deletes is patch.txt row 50, the label and row 51 (MENU-472, R2-ENGINE-438).
@@ -159,13 +165,23 @@ func (w savePageWords) savePage(profile ui.SavePageProfile, page ui.SavePage, ti
 }
 
 // firstSavePages is the first game's save page; its LOAD window asks before a
-// delete as that page does (MENU-472).
+// delete as that page does (MENU-472). The window, the answers of main.txt
+// rows 75 and 76 and the buttons' tips are MENU-566's.
 func firstSavePages(f *FrontEnd) *ui.SavePages {
 	w := f.savePageWords()
+	w.asks.Window = firstPageQuestion
+	if f.Archives != nil {
+		main := LoadTextTable(f.Archives.Containers, MainTextPath, f.textCode())
+		w.asks.Yes, w.asks.No = w.row(main, 75, w.asks.Yes), w.row(main, 76, w.asks.No)
+	}
+	buttons := pageButtonRow(149, firstSaveButtonTop, 97)
+	for i, row := range []int{32, 158, 33} {
+		buttons[i].Hint = w.row(w.dialogs, row, "")
+	}
 	return &ui.SavePages{LoadDelete: w.deletes(), Save: w.savePage(ui.AskingSlotListPageProfile(), ui.SavePage{
 		Panel: firstPagePanel,
 		List:  firstSaveList, Rows: firstSaveRows, Framed: true, BarGap: 3,
-		Message: firstPageMessage, Buttons: pageButtonRow(149, firstSaveButtonTop, 97),
+		Message: firstPageMessage, Buttons: buttons,
 		NameBox: firstPageName,
 		Hidden:  saveHidden(missionStartSlot),
 		Slot:    numberedSaveSlot,

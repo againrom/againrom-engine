@@ -50,7 +50,10 @@ type Dialog struct {
 	ShapeSize, AnswerSize         image.Point
 	TextTop, TextWidth, LinePitch int
 	AnswerGap, AnswerBottom       int
-	Latch                         *buttonLatch
+	// TextBoxLeft and AnswerLeft, when set, start a text window's text box
+	// and its first answer that far from its left edge, not centred.
+	TextBoxLeft, AnswerLeft int
+	Latch                   *buttonLatch
 	// Heads part a list window's list into lists side by side, each under
 	// its head; the rows fill the first and the others stand empty. Default
 	// is the answer Enter takes. A text window draws Title at its top and
@@ -411,7 +414,7 @@ func layoutDialog(s Dialog, f *text.Font) dialogLayout {
 		l.Edit = &e
 	}
 	if s.TextWidth > 0 {
-		x, bottom := b.Min.X+(b.Dx()-s.TextWidth)/2, b.Max.Y
+		x, bottom := b.Min.X+cmp.Or(s.TextBoxLeft, (b.Dx()-s.TextWidth)/2), b.Max.Y
 		if len(l.Answers) > 0 {
 			bottom = l.Answers[0].Min.Y
 		}
@@ -483,6 +486,11 @@ func (s Dialog) answerRects(b image.Rectangle) []image.Rectangle {
 	}
 	if s.AnswerSize == (image.Point{}) {
 		return noticeAnswers(b, image.Pt(noticeOKWidth, noticeOKHeight), noticeWindowMargin, 12, n)
+	}
+	if s.AnswerLeft != 0 {
+		// The row's box: noticeAnswers centres the row in it.
+		b.Min.X += s.AnswerLeft
+		b.Max.X = b.Min.X + n*s.AnswerSize.X + (n-1)*s.AnswerGap
 	}
 	return noticeAnswers(b, s.AnswerSize, s.AnswerGap, s.AnswerBottom, n)
 }

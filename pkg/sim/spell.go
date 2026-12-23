@@ -1589,13 +1589,13 @@ func (w *World) unitAimCell(t *Entity) (int32, int32) {
 // in reach and any other target is within the cast's reach when the
 // footprint-gap distance of the two bodies does not exceed it (MAGIC-REACH-179;
 // R2-ENGINE-1143 for the second game's order). The automatic cast's candidate
-// test is the whole-cell maximum axis between the two anchor cells
-// (R2-ENGINE-348). A cast at a cell measures the whole-cell maximum axis
-// (MAGIC-REACH-180).
+// test is the same in the first game (AI-1646) and the anchor cells' distance
+// in the second (R2-ENGINE-348). A cast at a cell measures the whole-cell
+// maximum axis (MAGIC-REACH-180).
 func (w *World) withinCastReach(caster, target *Entity, reach int64, test castReachTest) bool {
 	a := castReachEnd{id: caster.ID, x: caster.X, y: caster.Y, size: caster.TokenSize}
 	b := castReachEnd{id: target.ID, x: target.X, y: target.Y, size: target.TokenSize}
-	if test == reachChoice {
+	if test == reachChoice && w.game.choiceByAnchor {
 		return withinCellCastReach(a, b, reach)
 	}
 	return withinFootprintCastReach(a, b, reach)

@@ -56,17 +56,30 @@ func (v *Viewer) SaveApplication() SaveApplicationState {
 		s.Structures = append(s.Structures, ref.ID)
 		slices.Sort(s.Structures)
 	}
-	for n := range v.groups {
-		for _, e := range presentSelected(v.groups[n], v.entities) {
-			s.Groups[n] = append(s.Groups[n], e.ID)
-		}
-	}
+	s.Groups = v.Groups()
 	if v.cam != nil {
 		s.ViewX = v.cam.X / camera.CellSize
 		s.ViewY = (v.cam.Y + v.projectionMinY()) / camera.CellSize
 		s.Zoom = v.cam.Zoom
 	}
 	return s
+}
+
+// Groups is the present units of each numbered group.
+func (v *Viewer) Groups() (groups [SelectionGroups][]uint32) {
+	for n := range v.groups {
+		for _, e := range presentSelected(v.groups[n], v.entities) {
+			groups[n] = append(groups[n], e.ID)
+		}
+	}
+	return groups
+}
+
+// SetGroups replaces the numbered groups.
+func (v *Viewer) SetGroups(groups [SelectionGroups][]uint32) {
+	for n := range v.groups {
+		v.groups[n] = slices.Clone(groups[n])
+	}
 }
 
 func ValidateSaveApplication(s SaveApplicationState) error {
@@ -132,9 +145,7 @@ func (v *Viewer) RestoreSaveApplication(s SaveApplicationState) error {
 		}
 	}
 	v.sel = slices.Clone(s.Selection)
-	for n := range v.groups {
-		v.groups[n] = slices.Clone(s.Groups[n])
-	}
+	v.SetGroups(s.Groups)
 	// Every listed structure stays selected (MISSION-169). One alone, that a
 	// plain click could select, is also the one the panel reads.
 	v.selStructure, v.loadedStructures = InspectionSubject{}, slices.Clone(s.Structures)

@@ -207,6 +207,7 @@ func (s *CampaignSession) captureMissionReturn(n int, party []mapload.PartyMembe
 		(&mapWorld{}).resolveWeaponMaterialized(&entry, mapload.EquipmentFromParty(entry))
 		start := mapload.CloneParty([]mapload.PartyMember{party[i]})[0]
 		(&mapWorld{}).resolveWeaponMaterialized(&start, mapload.EquipmentFromParty(start))
+		entry.Digits, start.Digits = 0, 0
 		if err != nil || !reflect.DeepEqual(entry, start) || party[i].StartingHero != b.character.Hero {
 			return nil
 		}

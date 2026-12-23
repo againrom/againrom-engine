@@ -89,6 +89,16 @@ func (s *soundPacing) target(k int) int64 {
 	return int64(k) * s.bytesPerSecond * s.interval / 100000
 }
 
+// late reports that the sound is half a second or more past frame k's target,
+// so the frame's picture is skipped (VIDEO-114).
+func (s *soundPacing) late(snd *soundSource, k int) bool {
+	if s == nil || s.lost {
+		return false
+	}
+	pos, ok := snd.played()
+	return ok && pos >= s.target(k)+s.bytesPerSecond/2
+}
+
 // soundFrame is the output device's played position as a frame clock
 // (VIDEO-081): frame k waits until the played bytes reach its target within
 // soundSlack. A position that does not move for soundStallLimit ends sound

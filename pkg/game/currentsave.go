@@ -209,7 +209,7 @@ func cityBaseDocument(table *mapload.Table, s Snapshot) (sav.DocumentData, []int
 	if err := projectCityApplication(&city, s.ApplicationState, s.townOptions); err != nil {
 		return sav.DocumentData{}, nil, err
 	}
-	writeTownGroups(&city, s.townOptions, ids.kept)
+	writeTownGroups(&city, s.townOptions, cityNumberedUnits(city, s.Party))
 	base, err := sav.CityFromData(city)
 	if err != nil {
 		return sav.DocumentData{}, nil, err

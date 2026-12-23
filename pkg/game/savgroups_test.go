@@ -9,6 +9,8 @@ import (
 
 	"againrom/internal/synth"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -118,8 +120,17 @@ func TestMissionFileGroupsReachTheDigitsInBothGames(t *testing.T) {
 		t.Fatalf("groups with no unit left %v", got)
 	}
 
-	// A town SAVE keeps the loaded file's groups with the members that keep
-	// their ids; a file whose members are not bound gives none.
+	// The digits outlive a won mission: the members carry the groups of their
+	// units, and the next mission numbers their new units (SAV-1975).
+	home := []mapload.PartyMember{{ID: "hero"}, {ID: "joined"}, {ID: "companion"}}
+	keepDigits(home, []mapload.PartyMember{{ID: "hero"}, {ID: "companion"}}, []sim.EntityID{4, 9},
+		map[sim.EntityID]mapload.PartyMember{12: {ID: "joined"}}, savedGroups{1: {4, 9}, 7: {12, gone}})
+	if got, next := digitGroups(home, []sim.EntityID{21, 22, 23}), (savedGroups{1: {21, 23}, 7: {22}}); !reflect.DeepEqual(got, next) {
+		t.Fatalf("groups of the next mission %v, want %v", got, next)
+	}
+
+	// A town SAVE writes the members' groups, in the loaded file's order
+	// first; a file whose members are in no group gives none.
 	loaded := sav.DocumentStateData{RootKind: 17}
 	sav.SetObjectGroup(&loaded, 2, []uint32{5, gone, 1})
 	sav.SetObjectGroup(&loaded, 6, []uint32{gone})
@@ -130,18 +141,18 @@ func TestMissionFileGroupsReachTheDigitsInBothGames(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		kept := map[string]uint32{"hero": 1, "companion": 5}
+		units := []numberedUnit{{1, 1 << 2}, {5, 1 << 2}, {8, 1 << 2}}
 		if unavailable != "" {
-			kept = townRuntimeIDs(nil, city).kept
+			units = []numberedUnit{{1, 0}, {5, 0}}
 		}
 		town := sav.CityData{State: sav.NewCityStateData("Hero")}
-		writeTownGroups(&town, options, kept)
+		writeTownGroups(&town, options, units)
 		state := sav.DocumentData{State: sav.DocumentStateData{RootKind: 17, DirectoryRecords: town.State.DirectoryRecords, ValueRecords: town.State.ValueRecords}}
 		absent(state, 0, 6)
 		if unavailable != "" {
 			absent(state, 2)
-		} else if got := appLeafInts(t, &state, sav.ObjectGroupPath(2)); !slices.Equal(got, []uint32{5, 1}) {
-			t.Fatalf("town Group2 %v, want the kept members", got)
+		} else if got := appLeafInts(t, &state, sav.ObjectGroupPath(2)); !slices.Equal(got, []uint32{5, 1, 8}) {
+			t.Fatalf("town Group2 %v, want its members", got)
 		}
 	}
 

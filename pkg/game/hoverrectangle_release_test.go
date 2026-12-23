@@ -74,15 +74,15 @@ func TestReleaseMissionHoverRectangleReaders(t *testing.T) {
 			continue
 		}
 		inspectionCentre(live, e.Cell.X, e.Cell.Y)
+		centre := e.Cell.Mul(32).Add(image.Pt(16+max(0, e.TokenSize-1)*16, 16+max(0, e.TokenSize-1)*16))
+		if e.FinePosition {
+			centre = centre.Add(image.Pt((int(e.FineX)-128)*32/256, (int(e.FineY)-128)*32/256))
+		}
 		lift, origin := 0, 0
 		if live.view.Mode() == ui.ModeDisplaced {
-			lift, origin = proj.AnchorHeight(e.Cell.X, e.Cell.Y), proj.MinV
+			lift, origin = proj.PointHeight(centre.X*8, centre.Y*8), proj.MinV
 		}
-		offset := image.Pt(e.Cell.X*32+16-e.Art.CenterX, e.Cell.Y*32+16-e.Art.CenterY-lift-origin)
-		offset = offset.Add(image.Pt(max(0, e.TokenSize-1)*16, max(0, e.TokenSize-1)*16)).Add(e.DamageJolt)
-		if e.FinePosition {
-			offset = offset.Add(image.Pt((int(e.FineX)-128)*32/256, (int(e.FineY)-128)*32/256))
-		}
+		offset := centre.Sub(image.Pt(e.Art.CenterX, e.Art.CenterY+lift+origin)).Add(e.DamageJolt)
 		if !checkEdge(ui.InspectionSubject{Kind: ui.InspectionUnit, ID: e.ID}, frameRect(e.Art.Selection.Canon().Add(offset))) {
 			continue
 		}

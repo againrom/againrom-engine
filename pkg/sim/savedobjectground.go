@@ -246,13 +246,9 @@ func (w *World) dropDeathPackAt(i int, gold uint32, x, y int32) bool {
 	if w.deathSackRefuses(x, y) && !w.disposeSavedPack(i) {
 		return false
 	}
-	held, fresh := gold != 0 || len(w.carried[i]) != 0, w.savedGroundIndex(x, y) < 0
-	own, index := w.packIndex(i), w.deathSackIndex(i)
+	held := gold != 0 || len(w.carried[i]) != 0
 	if !w.dropSavedPackAt(i, gold, x, y) {
 		return false
-	}
-	if j := w.savedGroundIndex(x, y); fresh && j >= 0 && index != own {
-		w.savedObjects.container(SavedObjectOwner{Kind: SavedOwnerSack, Object: w.sacks[j].ObjectID}).InsertIndex = index.Field(NewPackIndex)
 	}
 	if held {
 		w.markHeroSack(i, x, y)

@@ -164,11 +164,27 @@ func flatTileVertices(cam *camera.Camera, tx, ty int) [4]ebiten.Vertex {
 	return cellSpace{}.vertices(cam, tx, ty)
 }
 
-// CellViewPlace is cell's place on the screen in the original's units: 32
-// times its column of the view plus 16, and the height of its centre below the
-// view's top row (ANIM-AREAOFFSET-030). Zoom does not enter.
+// unitRise is how far the ground at a unit's drawn centre, shift away from its
+// cell's, stands above that cell's lift: the one cell under the centre gives
+// it, with no mean over the unit's square (TERR-327).
+func (v *Viewer) unitRise(cell, shift image.Point) int {
+	s, half := v.cellSpace(), terrain.CellSize/2
+	at := cell.Mul(terrain.CellSize).Add(image.Pt(half, half)).Add(shift).Mul(256 / terrain.CellSize)
+	return s.groundHeight(cell, at, SpellLiftPoint) - s.groundHeight(cell, at, SpellLiftCell)
+}
+
+// areaRow is the world row a standing effect is centred on: half the sum of
+// the cell's higher top corner and lower bottom one (ANIM-591, R2-ENGINE-6176).
+func (s cellSpace) areaRow(cell image.Point) int {
+	q := s.quad(cell.X, cell.Y)
+	return int(min(q[0][1], q[1][1])+max(q[2][1], q[3][1])) / 2
+}
+
+// CellViewPlace is the place of cell's standing effect on the screen in the
+// original's units: 32 times its column of the view plus 16, and its row below
+// the view's top row (ANIM-AREAOFFSET-030). Zoom does not enter.
 func (v *Viewer) CellViewPlace(cell image.Point) image.Point {
-	_, y := v.cellWorldCentre(cell)
+	y := float64(v.cellSpace().areaRow(cell))
 	col := cell.X - int(math.Floor(v.cam.X/terrain.CellSize))
 	top := math.Floor(v.cam.Y/terrain.CellSize) * terrain.CellSize
 	return image.Pt(col*terrain.CellSize+terrain.CellSize/2, int(math.Floor(y-top)))

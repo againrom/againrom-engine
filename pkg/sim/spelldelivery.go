@@ -177,7 +177,7 @@ func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
 }
 
 // damageTornBody is the waiting damage of a point effect on a body its teardown
-// has passed: with an owner its health falls further (MAGIC-901, DIV-938).
+// has passed: with an owner its health falls and the caster is paid (MAGIC-922).
 func (w *World) damageTornBody(ci, ti int, d spellDelivery) {
 	rule, power, body := d.Rule, d.Power, &w.entities[ti]
 	if d.Payload != nil && SavedAreaPayloadSupported(d.Payload) {
@@ -191,7 +191,11 @@ func (w *World) damageTornBody(ci, ti int, d spellDelivery) {
 		return
 	}
 	base, spread := w.payloadPair(ci, rule, power)
-	body.loseHealth(w.spellDamageAmount(ci, ti, base, spread, rule.School))
+	amount := w.spellDamageAmount(ci, ti, base, spread, rule.School)
+	body.loseHealth(amount)
+	if amount > 0 {
+		w.awardSpellDamage(ci, ti, rule, amount)
+	}
 }
 
 // PendingSpellDeliveries is gameplay state, including off-screen casts.

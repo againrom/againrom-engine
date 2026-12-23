@@ -47,4 +47,9 @@ func TestGroupDigitDrawsOverBoundUnit(t *testing.T) {
 			t.Fatalf("many groups %v: Ctrl+7 left groups 3 %v and 5 %v", many, v.groups[3], v.groups[5])
 		}
 	}
+	// With a foreign unit selected the keys change nothing (AI-1647).
+	v.localOwner, v.entities[0].Owner, v.sel = 1, 2, selection{1}
+	if v.groupKey(7, true, false, false); !slices.Contains(v.groups[7], 2) {
+		t.Fatalf("Ctrl+7 with a foreign unit selected left group 7 %v", v.groups[7])
+	}
 }

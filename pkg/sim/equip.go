@@ -19,9 +19,9 @@ func (w *World) ReceiveStockItem(id EntityID, item ItemInstance, slot, displace 
 		} else if slot > 0 && slot <= EquipSlots {
 			held := w.equipment[i][slot-1]
 			w.equip(i, index, slot, displace, retained...)
-			// A weapon's attach derives the wearer, and so does an item's
-			// effect (UNIT-351, UNIT-PLACEFRONTIER-099).
-			if slot == slotWeapon+1 || len(item.Effects)+len(held.Effects) != 0 {
+			// A weapon put on or taken off derives the wearer, and so does
+			// an item's effect (UNIT-351, UNIT-764).
+			if slot == slotWeapon+1 || displace == slotWeapon+1 || len(item.Effects)+len(held.Effects) != 0 {
 				w.deriveAuthored(i)
 			}
 		}

@@ -976,6 +976,9 @@ func settleMission(r missionRequest, mw *mapWorld, v *ui.Viewer, ms *Mission, fo
 				mw.push()
 			}
 		}
+		if v != nil {
+			v.SetGroups(digitGroups(ms.Party, ms.Start.IDs))
+		}
 		v.HoldMinimapContent()
 	} else if r.snap != nil && v != nil {
 		v.DimMinimapContent()

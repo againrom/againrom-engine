@@ -233,7 +233,7 @@ func TestTheContentBandCarriesSpritesAndThePassSliceTheSquares(t *testing.T) {
 			"squares keep glyph and colour (AC-6, AC-7)", squares.Color, terrain.EntityMarkerColor)
 	}
 	assertScreenRects(t, squares.Rects,
-		wantDisplacedRects(cam, cliffProjection(), []image.Point{{X: 1, Y: 2}, {X: 0, Y: 3}}, nativeEntitySquare))
+		wantUnitRects(cam, cliffProjection(), []image.Point{{X: 1, Y: 2}, {X: 0, Y: 3}}, nativeEntitySquare))
 }
 
 // TestEntitySpriteCullKeepsACrownOnlySprite — SC-5 (AC-6's cull clause): a
@@ -757,7 +757,7 @@ func TestViewerGivenNoEntitiesIsTheOneThatShipped(t *testing.T) {
 		}
 
 		proj := cliffProjection()
-		assertScreenRects(t, passes[0].Rects, wantDisplacedRects(cam, proj, entities, nativeEntitySquare))
+		assertScreenRects(t, passes[0].Rects, wantUnitRects(cam, proj, entities, nativeEntitySquare))
 		assertScreenRects(t, passes[1].Rects, wantDisplacedRects(cam, proj, objects, nativeArms))
 		assertScreenRects(t, passes[2].Rects, wantDisplacedRects(cam, proj, units, nativeUnitArms))
 		assertScreenRects(t, passes[3].Rects, wantDisplacedRects(cam, proj, staticMarkedCells, nativeStaticArms))

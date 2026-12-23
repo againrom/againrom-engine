@@ -68,7 +68,9 @@ type InitialEquipment struct {
 	Placed                 bool
 	Placement              alm.Unit
 	HealthDelta, ManaDelta int32
-	Previous               *[sim.EquipSlots]sim.ItemInstance
+	// The armour blocks put on since the placement (UNIT-764).
+	DefenceDelta, AbsorptionDelta int32
+	Previous                      *[sim.EquipSlots]sim.ItemInstance
 }
 
 func RearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Profile, fallback *data.Weapon, everEquipped bool, t *Table, rotationBase int32, layers []uint16, options ...InitialEquipment) (*data.Weapon, bool) {
@@ -107,6 +109,13 @@ func rearmWithLayers(w *sim.World, id sim.EntityID, h data.Hero, profile data.Pr
 			definition := withTailWords(b.actorDefinition(t), p.Placement, t.creatureDifficulty())
 			if !actor.Derived.Present {
 				definition = definition.Rederived() // a stock item has ended them
+			} else if !t.creatureDifficulty().RowStats {
+				if p.Placement.Tail.Defence != 0 {
+					definition.Defence += p.DefenceDelta
+				}
+				if p.Placement.Tail.Absorption != 0 {
+					definition.Absorption += p.AbsorptionDelta
+				}
 			}
 			definition.NativeTraining = sim.NativeTraining{Present: true, Levels: h.Skill}
 			if p.HealthDelta != 0 {

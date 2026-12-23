@@ -107,10 +107,15 @@ func writeSmackerStream(w *io.PipeWriter, d frameSource, info Info, pres *presen
 		pacer := newTimerPacer(interval)
 		clock := pacerClock{start: time.Now(), stop: stop}
 		sp := newSoundPacing(info, interval)
+		// held is the last picture shown; a late frame shows it again, and a
+		// palette it carried goes with the next frame that is shown.
+		var held smacker.Frame
+		newPalette := false
 		for delivered := 0; delivered < int(info.Frames); delivered++ {
 			if !waitFrameSynced(pacer, clock, snd, sp, delivered) {
 				return io.ErrClosedPipe
 			}
+			late := delivered > 0 && sp.late(snd, delivered)
 			f, err := d.Next()
 			if err == io.EOF {
 				return nil
@@ -118,7 +123,12 @@ func writeSmackerStream(w *io.PipeWriter, d frameSource, info Info, pres *presen
 			if err != nil {
 				return err
 			}
-			if err := WriteFrame(w, info, pres.present(f.Indices, f.Palette, f.NewPalette), f.Audio[smackerAudioTrack]); err != nil {
+			newPalette = newPalette || f.NewPalette
+			show := newPalette && !late
+			if !late {
+				held.Indices, held.Palette, newPalette = append(held.Indices[:0], f.Indices...), f.Palette, false
+			}
+			if err := WriteFrame(w, info, pres.present(held.Indices, held.Palette, show), f.Audio[smackerAudioTrack]); err != nil {
 				return err
 			}
 		}

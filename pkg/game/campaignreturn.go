@@ -223,6 +223,9 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 		return fmt.Sprintf("mission %d return: %v", n, err)
 	}
 	keepStriking(carried, carryParty, carryIDs, striking)
+	if w != nil && s.live != nil && s.live.world == w && s.live.view != nil {
+		keepDigits(carried, party, ids, roster, s.live.view.Groups())
+	}
 
 	// THE TAVERN ECONOMY'S END-OF-MISSION HALF RUNS BEFORE THE CARRY, and the
 	// order is the original's own (MERC-DEATH-006): the live units are tallied
