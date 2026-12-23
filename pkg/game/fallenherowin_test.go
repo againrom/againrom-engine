@@ -141,13 +141,12 @@ func TestAHeroLyingFallenAtTheWinCarriesHisMissionIntoTown(t *testing.T) {
 		t.Fatalf("town hero carries experience %v, pack %v, worn %v; want %v, %v, %v",
 			carry.SkillXP, carry.Items, carry.Equipped, earned.SkillXP, pack, worn)
 	}
-	// Heal's transition doubles the halved defence back, so an odd defence
-	// comes back one lower (HERO-REVIVE-068, DIV-1448); the next mission
-	// derives this fixture's defence anew.
+	// The mission-end cull clears the stage without the revive's doubling, so
+	// the defence stays halved (UNIT-709); the next mission derives it anew.
 	raised, _ := mw.entity(1)
-	if !raised.Alive() || raised.HP != raised.MaxHP || raised.Decay != sim.DecayNone || raised.Defence != earned.Defence>>1<<1 {
+	if !raised.Alive() || raised.HP != raised.MaxHP || raised.Decay != sim.DecayNone || raised.Defence != earned.Defence>>1 {
 		t.Fatalf("finished world hero health %d/%d stage %d defence %d, want him raised at full health with defence %d",
-			raised.HP, raised.MaxHP, raised.Decay, raised.Defence, earned.Defence>>1<<1)
+			raised.HP, raised.MaxHP, raised.Decay, raised.Defence, earned.Defence>>1)
 	}
 
 	next, err := StartMission(f.Archives.Containers, f.Town.Chapter(), f.Table, openDifficulty, f.Carried)

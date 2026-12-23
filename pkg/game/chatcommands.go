@@ -287,7 +287,8 @@ func (mw *mapWorld) chatSummon(row chatCommandRow, arg string, hero sim.Entity) 
 	if difficulty == 0 {
 		difficulty = mapload.DifficultyNormal
 	}
-	template, pack, worn, err := mapload.CheatActor(EncodeInstallText(arg, mw.view.TextSelector()), asHero, mw.mission.table, difficulty)
+	name := EncodeInstallText(arg, mw.view.TextSelector())
+	template, pack, worn, err := mapload.CheatActor(name, asHero, mw.mission.table, difficulty)
 	if err != nil {
 		mw.cheats.failure = err
 		return false
@@ -304,9 +305,27 @@ func (mw *mapWorld) chatSummon(row chatCommandRow, arg string, hero sim.Entity) 
 			break
 		}
 		mw.rememberCreatedActor(id, arg)
+		if asHero && template.Humanoid {
+			mw.enrolSummonedHero(id, name)
+		}
 	}
 	mw.cheatNotice(row.reply)
 	return true
+}
+
+// enrolSummonedHero enters a Humans creature of the word hero into the roster
+// as a player character: it joins the party as a handed-over actor does and
+// goes on into the town (UNIT-698).
+func (mw *mapWorld) enrolSummonedHero(id sim.EntityID, name string) {
+	member, ok := mapload.SummonedHero(name, mw.mission.table)
+	if !ok {
+		return
+	}
+	member.ID = fmt.Sprintf("join:%d", id)
+	if mw.mission.state.Start.Roster == nil {
+		mw.mission.state.Start.Roster = make(map[sim.EntityID]mapload.PartyMember)
+	}
+	mw.mission.state.Start.Roster[id] = member
 }
 
 func (mw *mapWorld) chatModify(row chatCommandRow, arg string, hero sim.Entity, hasHero bool) {

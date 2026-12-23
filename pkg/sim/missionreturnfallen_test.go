@@ -9,8 +9,8 @@ import (
 // TestMissionReturnRaisesARestorableBandBody: PARTY-ENDCULL-026 keeps every
 // band actor of the participant without a health test and resets its pools
 // from their maxima. A band actor the K key's command felled to -1, and one the
-// L key's damage command downed at 0, rise through the Heal transition: full
-// pools, no corpse stage, the defence the fall halved doubled back, and the
+// L key's damage command downed at 0, are raised: full pools, no corpse stage,
+// the defence the fall halved left halved (UNIT-709), and the
 // experience, pack and worn set they fell with. A band actor the same damage
 // took to -10 inside its dying window (PARTY-CULL-004), a fallen creature and
 // another slot's fallen band actor are not raised.
@@ -48,7 +48,7 @@ func TestMissionReturnRaisesARestorableBandBody(t *testing.T) {
 	if got := w.BoundarySurvivors(SelfSlot); !reflect.DeepEqual(got, []EntityID{1, 2, 3}) {
 		t.Fatalf("the boundary keeps %v, want [1 2 3]", got)
 	}
-	for id, defence := range map[EntityID]int32{1: 20, 2: 52, 3: 30} {
+	for id, defence := range map[EntityID]int32{1: 20, 2: 26, 3: 15} {
 		e := cmdEntity(t, w, id)
 		if !e.Alive() || e.HP != e.MaxHP || e.Mana != e.MaxMana || e.Decay != DecayNone || e.Dwell != 0 || e.Defence != defence {
 			t.Fatalf("actor %d health %d/%d mana %d/%d stage %d dwell %d defence %d, want full pools, no stage and defence %d",

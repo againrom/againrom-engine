@@ -5,9 +5,9 @@ import "fmt"
 // NormalizeMissionSurvivors enacts PARTY-ENDCULL-026 before the live actor to
 // party join is discarded. The original keeps every band actor without a
 // health test. A fallen band actor Heal can still raise (health 0 through -9)
-// therefore rises first through the Heal transition, which doubles back the
-// defence its fall halved (DIV-1448), and is reset like a living survivor; a
-// body at -10 or below is not (PARTY-CULL-004).
+// therefore has its death stage cleared and is reset like a living survivor; a
+// body at -10 or below is not (PARTY-CULL-004). The halved defence stays until
+// the next derive: only the revive doubles it (UNIT-709).
 // Effect removal uses the ordinary inverse/derive producer. Pools are restored
 // after removal, so temporary maxima cannot leak.
 // Inventory, progression, equipment timing and regeneration residues remain.
@@ -37,9 +37,12 @@ func (w *World) NormalizeMissionSurvivors(owner uint32) error {
 	}
 	for _, id := range fallen {
 		i := indexOfEntity(n.entities, id)
-		before := n.entities[i].HP
-		n.entities[i].setCurrentHealth(n.entities[i].MaxHP)
-		n.restoreAfterHealthGain(i, before)
+		e := &n.entities[i]
+		e.setCurrentHealth(e.MaxHP)
+		e.clearDecay()
+		if e.HeldOrder.Kind == HeldOrderFrozen {
+			e.HeldOrder = HeldOrder{}
+		}
 		ids = insertAscending(ids, id)
 	}
 	// A living survivor still under the dying mark poison left loses it with

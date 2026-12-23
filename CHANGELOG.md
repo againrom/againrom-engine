@@ -153,6 +153,7 @@ modder or developer can notice gets no entry.
 - [ROM2] Creatures with a weapon whose damage is counted in steps of fifteen now hit as hard as in the original, and another player's creature shows its damage without the weapon. A save of mission 77 is a plain .sav again.
 - [BASE] Gold held on the pointer stays there through Escape, F1-F3 and saving; some projectile colours follow the time of day; in the first game no key picks a portrait or difficulty on the first hero page.
 - [BASE] A dying unit that poison raises keeps its halved defence; in the second game an effect that followed a unit now freezes when that unit is gone.
+- [BASE] A hero who is still lying fallen when the mission is won now keeps the halved defence until the next mission or a change of equipment or training, as in the original. A character made with #summon hero now joins your party and goes on into town.
 
 ### For map makers and modders
 

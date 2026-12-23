@@ -223,7 +223,12 @@ func TestCheatActorFallsBackToHumansWhenUnitTypeIsZero(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !e.Humanoid || e.TypeID != 7 || e.ActorLoad.Source.Class != 2 || e.SourceBinding.ActorClass() != 2 || e.SourceBinding.TokenRow != 2 || e.ActorLoad.Source.Stats[0] != 30 {
+		// The word hero builds the row in constructor mode 1 (HERO-252).
+		want := int32(7)
+		if hero {
+			want = sim.HeroTypeID(false, false)
+		}
+		if !e.Humanoid || e.TypeID != want || e.ActorLoad.Source.Class != 2 || e.SourceBinding.ActorClass() != 2 || e.SourceBinding.TokenRow != 2 || e.ActorLoad.Source.Stats[0] != 30 {
 			t.Fatalf("hero=%t did not take the type-zero Human fallback: %+v", hero, e)
 		}
 	}

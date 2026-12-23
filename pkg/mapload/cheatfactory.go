@@ -112,7 +112,28 @@ func CheatActor(name string, hero bool, t *Table, diff Difficulty) (sim.Entity, 
 	}
 	e.NativeClass = sim.NativeClass{}
 	e.NativeTraining = sim.NativeTraining{}
+	if member, ok := SummonedHero(name, t); hero && e.Humanoid && ok {
+		// Constructor mode 1 writes the player character's type word over the
+		// row's and keeps the sex bit out of the face byte (HERO-252, UNIT-698).
+		e.TypeID = member.ServerTypeID()
+		if e.SourceBinding.Class != 0 {
+			e.SourceBinding.TypeID, e.SourceBinding.Face = uint16(e.TypeID), uint8(member.FigureFace)
+		}
+	}
 	return e, pack, worn, nil
+}
+
+// SummonedHero is the roster member of the Humans row name built as a player
+// character; the caller keys it to the actor it creates.
+func SummonedHero(name string, t *Table) (PartyMember, bool) {
+	if t == nil || t.Humans == nil {
+		return PartyMember{}, false
+	}
+	row := cheatDefinitionRow(name, t.Humans)
+	if row < 1 {
+		return PartyMember{}, false
+	}
+	return rosterTemplate(alm.Unit{}, t, 0, row)
 }
 
 // declareSpellCreatures builds, by CheatActor, every actor a second-game
