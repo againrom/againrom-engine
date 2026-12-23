@@ -25,15 +25,19 @@ func (w *World) rom2ScriptStateFault() error {
 	if err := w.inn.validate(); err != nil {
 		return err
 	}
-	if len(w.rom2.Groups) > maxROM2Groups {
+	return groupActivityFault(w.rom2.Groups)
+}
+
+// groupActivityFault refuses rows past the bound or out of unique owner and
+// group order.
+func groupActivityFault(rows []CurrentROM2GroupActivity) error {
+	if len(rows) > maxROM2Groups {
 		return fmt.Errorf("sim: ROM2 group activity count exceeds %d", maxROM2Groups)
 	}
-	for i, row := range w.rom2.Groups {
-		if i > 0 {
-			prior := w.rom2.Groups[i-1]
-			if row.Owner < prior.Owner || row.Owner == prior.Owner && row.Group <= prior.Group {
-				return fmt.Errorf("sim: ROM2 group activity is not in unique owner/group order")
-			}
+	for i := 1; i < len(rows); i++ {
+		row, prior := rows[i], rows[i-1]
+		if row.Owner < prior.Owner || row.Owner == prior.Owner && row.Group <= prior.Group {
+			return fmt.Errorf("sim: ROM2 group activity is not in unique owner/group order")
 		}
 	}
 	return nil
@@ -133,17 +137,14 @@ func (w *World) unmarshalROM2ScriptState(data []byte, proof formProof) error {
 	for n := uint64(0); n < count; n++ {
 		o := start + rom2ScenarioWireLen + 4 + rom2GroupRecordLen*int(n)
 		flag := data[o+8]
-		row := rom2GroupActivity{Owner: binary.LittleEndian.Uint32(data[o:]), Group: binary.LittleEndian.Uint32(data[o+4:]), Forced: flag != 0}
+		row := CurrentROM2GroupActivity{Owner: binary.LittleEndian.Uint32(data[o:]), Group: binary.LittleEndian.Uint32(data[o+4:]), Forced: flag != 0}
 		if flag > 1 {
 			return fail()
 		}
-		if n > 0 {
-			prior := state.Groups[n-1]
-			if row.Owner < prior.Owner || row.Owner == prior.Owner && row.Group <= prior.Group {
-				return fail()
-			}
-		}
 		state.Groups = append(state.Groups, row)
+	}
+	if groupActivityFault(state.Groups) != nil {
+		return fail()
 	}
 	next := *w
 	// The byte form carries no arm: a second-game world's rows take theirs

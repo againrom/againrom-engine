@@ -2,7 +2,6 @@ package archtest
 
 import (
 	"os"
-	"strings"
 	"testing"
 )
 
@@ -31,8 +30,8 @@ func TestLiveCellGeometryStaysInItsFamily(t *testing.T) {
 	if owned == 0 {
 		t.Fatal("pkg/ui/cellprojection.go shows no cell geometry; the scan or the family moved")
 	}
-	for _, v := range CheckCellProjection(found, CellProjectionDebt) {
-		t.Error(v)
+	for _, v := range CellProjectionDebt.Check(CellProjectionCounts(found)) {
+		t.Errorf("%s (sites %v)", v, found)
 	}
 }
 
@@ -56,17 +55,11 @@ func h(n int) int { return n * 31 + n/32 }
 	if len(found) != 6 {
 		t.Fatalf("found %d sites, want 6: %v", len(found), found)
 	}
-	if v := CheckCellProjection(found, nil); len(v) != 1 || !strings.Contains(v[0], "cellprojection.go") {
+	if v := CellProjectionCounts(found); len(v) != 1 || v["pkg/ui/x.go"] != 6 {
 		t.Fatalf("an unlisted file: %v", v)
 	}
-	if v := CheckCellProjection(found, map[string]int{"pkg/ui/x.go": 6}); len(v) != 0 {
-		t.Fatalf("at its count: %v", v)
-	}
-	if v := CheckCellProjection(found, map[string]int{"pkg/ui/x.go": 7}); len(v) != 1 || !strings.Contains(v[0], "below its count") {
-		t.Fatalf("below its count: %v", v)
-	}
 	owned, _ := CellProjectionFindings("pkg/ui/cellprojection.go", src)
-	if v := CheckCellProjection(owned, nil); len(v) != 0 {
+	if v := CellProjectionCounts(owned); len(v) != 0 {
 		t.Fatalf("the family file is counted: %v", v)
 	}
 }

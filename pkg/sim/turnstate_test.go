@@ -102,7 +102,7 @@ func TestSelfCastWindupBypassesAnActiveFacingGate(t *testing.T) {
 		Defensive: true, EffectKind: EffectAbsorption, EffectMagnitude: 5}
 	caster := spMage(1, 3, 3, 40, 100, 100, 1<<18)
 	w := spWorld(t, 1, []SpellRule{spell}, caster)
-	if !w.beginBookSpellOnce(0, 1, 18) || len(w.bookCasts) != 1 {
+	if !w.beginBookCast(0, castAim{target: 1}, 18, false) || len(w.bookCasts) != 1 {
 		t.Fatal("self cast was not admitted")
 	}
 	w.entities[0].RotationSpeed = 16

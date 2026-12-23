@@ -78,7 +78,7 @@ func TestSavedMotion1115ActiveBlocksAutomaticCastButNotOneFineUpdate(t *testing.
 	if !w.actorActionBusy(0) || !w.retainedCastBusy(0) {
 		t.Fatal("active crossing admits conflicting action")
 	}
-	if w.beginBookSpellAt(0, 7, 5, 26) {
+	if w.beginBookCast(0, castAim{x: 7, y: 5, atCell: true}, 26, false) {
 		t.Fatal("ordinary admission interrupted imported movement")
 	}
 	Step(w, nil)

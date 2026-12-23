@@ -298,8 +298,8 @@ func (s *Shop) RestockWith(t *mapload.Table, seed int64, stock *random.Stream) b
 			return false
 		}
 		s.tables = tables
-	}
-	if s.profile().ordinalSeed {
+	} else {
+		// A stock on its own generator takes a new seed at each restock.
 		s.restocks++
 		seed = shopRestockSeed(seed, s.restocks)
 	}
@@ -611,7 +611,7 @@ func (s *Shop) rules() shopRules[ShopItem, ShopShelf] {
 		price:     func(i ShopItem) int64 { return int64(i.Price) },
 		withCount: func(i ShopItem, n int64) ShopItem { i.Count = int32(n); return i },
 		clone:     ShopItem.Clone,
-		split:     p.split,
+		split:     splitShopLot,
 		home:      func(place ShopPlace) ShopShelf { return p.home(s, place) },
 		shelve:    func(i ShopItem) ShopShelf { return p.shelve(s, i) },
 		put:       func(items []ShopItem, i ShopItem) []ShopItem { return p.put(s, items, i) },

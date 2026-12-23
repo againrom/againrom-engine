@@ -60,7 +60,7 @@ func TestCommandConstructorFileIsExempt(t *testing.T) {
 // direction of each number is decided here rather than by whichever tree
 // happens to be checked out.
 func TestCheckCommandLiteralsRatchets(t *testing.T) {
-	base := CommandLiteralBaseline{Tests: 936}
+	base := Ratchet{Committed: map[string]int{commandLiteralTests: 936}}
 	cases := []struct {
 		name    string
 		report  CommandLiteralReport

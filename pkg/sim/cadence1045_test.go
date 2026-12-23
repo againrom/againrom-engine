@@ -128,7 +128,7 @@ func TestCadence1045RetainedBookIntervalIncludesComplicationAndBoundaries(t *tes
 	w := spWorld(t, 1045, []SpellRule{rule}, caster, victim)
 	w.entities[0].Humanoid, w.entities[0].Reaction = true, 20
 	cadenceEquipWeightedWeapon(t, w, 1, 70) // penalty 10
-	if !w.beginBookSpell(0, 2, 1) {
+	if !w.beginBookCast(0, castAim{target: 2}, 1, true) {
 		t.Fatal("retained AI producer refused the fixture")
 	}
 	var releases []uint64
@@ -219,7 +219,7 @@ func TestCadence1045InsufficientManaRetainsRetryState(t *testing.T) {
 	victim := spEnt(2, 3, 0)
 	victim.HP, victim.MaxHP = 1<<20, 1<<20
 	w := spWorld(t, 1045, []SpellRule{rule}, caster, victim)
-	if !w.beginBookSpell(0, 2, 1) {
+	if !w.beginBookCast(0, castAim{target: 2}, 1, true) {
 		t.Fatal("retained AI producer refused the pending fixture")
 	}
 	if len(w.bookCasts) != 1 || w.bookCasts[0].Phase != bookPending || w.bookCasts[0].Complete {
@@ -254,7 +254,7 @@ func TestCadence1045InsufficientManaSeparatesOneShotAndRetainedProducers(t *test
 			DamageMin: 1, DamageMax: 1, TargetsUnit: true, Damaging: true}
 		w := spWorld(t, 1045, []SpellRule{rule},
 			spMage(1, 0, 0, 50, 10, 0, 1<<1), spEnt(2, 2, 0))
-		if !w.beginBookSpell(0, 2, 1) {
+		if !w.beginBookCast(0, castAim{target: 2}, 1, true) {
 			t.Fatal("retained AI producer refused the fixture")
 		}
 		if len(w.bookCasts) != 1 || !w.bookCasts[0].Retained || w.bookCasts[0].Target != 2 {
@@ -356,7 +356,7 @@ func TestCadence1045ActorDeathCancelsRecoveryResidue(t *testing.T) {
 			DamageMin: 1, DamageMax: 1, TargetsUnit: true, Damaging: true}
 		caster := spMage(1, 0, 0, 1, 12, 10, 1<<1)
 		w := spWorld(t, 1045, []SpellRule{rule}, caster, spEnt(2, 3, 0))
-		if !w.beginBookSpell(0, 2, 1) {
+		if !w.beginBookCast(0, castAim{target: 2}, 1, true) {
 			t.Fatal("retained AI producer refused the fixture")
 		}
 		for i := 0; i < 20 && (len(w.bookCasts) == 0 || !w.bookCasts[0].Complete); i++ {

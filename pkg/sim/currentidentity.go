@@ -30,12 +30,8 @@ func (w *World) RestoreActorIdentities(ids map[EntityID]EntityID, floor *uint64)
 	if floor != nil && *floor > entityIDLimit {
 		return fmt.Errorf("sim: current actor identity floor exceeds namespace")
 	}
-	raw, err := w.MarshalBinary()
+	n, err := w.formCopy()
 	if err != nil {
-		return err
-	}
-	n := *w
-	if err := n.UnmarshalBinary(raw); err != nil {
 		return err
 	}
 	n.actorTraversal = append([]EntityID{}, n.actorTraversalIDs()...)
@@ -87,15 +83,7 @@ func (w *World) RestoreActorIdentities(ids map[EntityID]EntityID, floor *uint64)
 		resolved = append(resolved, id)
 	}
 	n.reserveAbsentEntityIDs(resolved)
-	encoded, err := n.MarshalBinary()
-	if err != nil {
-		return err
-	}
-	if err := n.UnmarshalBinary(encoded); err != nil {
-		return err
-	}
-	*w = n
-	return nil
+	return w.commitForm(n)
 }
 
 // Extant actors and retained dead bodies already bound NextEntityID. Only

@@ -10,23 +10,22 @@ import (
 )
 
 type shopProfile struct {
-	shown                                  func(*townScreen) bool
-	visits                                 visitRule
-	resetCategoryOnFill                    bool
-	binding                                func(*townScreen) shopBinding
-	keepEmptied                            bool
-	fallback                               ShopShelf
-	split                                  func(ShopItem, int64) (ShopItem, ShopItem)
-	home                                   func(*Shop, ShopPlace) ShopShelf
-	shelve                                 func(*Shop, ShopItem) ShopShelf
-	put                                    func(*Shop, []ShopItem, ShopItem) []ShopItem
-	order                                  func(*Shop) func([]ShopItem) []int
-	join                                   func(ShopItem, ShopItem) bool
-	lotJoin                                func(ShopItem, ShopItem) bool
-	fill                                   func(*Shop, *mapload.Table, shopDrawSource) [shopShelfCount][]ShopItem
-	rawStream, ordinalSeed, derivedRecords bool
-	departures, stages, unlocks            []shopRecordPatch
-	unsold                                 []data.ItemCode
+	shown                       func(*townScreen) bool
+	visits                      visitRule
+	resetCategoryOnFill         bool
+	binding                     func(*townScreen) shopBinding
+	keepEmptied                 bool
+	fallback                    ShopShelf
+	home                        func(*Shop, ShopPlace) ShopShelf
+	shelve                      func(*Shop, ShopItem) ShopShelf
+	put                         func(*Shop, []ShopItem, ShopItem) []ShopItem
+	order                       func(*Shop) func([]ShopItem) []int
+	join                        func(ShopItem, ShopItem) bool
+	lotJoin                     func(ShopItem, ShopItem) bool
+	fill                        func(*Shop, *mapload.Table, shopDrawSource) [shopShelfCount][]ShopItem
+	rawStream, derivedRecords   bool
+	departures, stages, unlocks []shopRecordPatch
+	unsold                      []data.ItemCode
 }
 
 // chapterShopProfile and bankShopProfile are the two rows of the one shop:
@@ -35,16 +34,10 @@ type shopProfile struct {
 var chapterShopProfile = shopProfile{
 	shown:       func(t *townScreen) bool { return t.displayRoom() == "shop" },
 	keepEmptied: false, fallback: ShelfMagic,
-	rawStream: false, ordinalSeed: true, derivedRecords: true,
+	rawStream: false, derivedRecords: true,
 	resetCategoryOnFill: false,
 	departures:          nil, stages: nil, unlocks: nil,
 	unsold: []data.ItemCode{data.QuestDocumentCode}, // DIV-5650
-	split: func(i ShopItem, n int64) (ShopItem, ShopItem) {
-		moved, rest := i, i
-		moved.Count, rest.Count = int32(n), i.Count-int32(n)
-		moved.Owners, rest.Owners = takeShopOwners(i.Owners, int32(n))
-		return moved, rest
-	},
 	// The undo and the drag back file by type (SHOP-162, SHOP-164).
 	home:   func(s *Shop, p ShopPlace) ShopShelf { return shopShelfForItem(p.ShopItem, s.tbl) },
 	shelve: func(s *Shop, i ShopItem) ShopShelf { return shopShelfForItem(i, s.tbl) },
@@ -79,14 +72,9 @@ var bankShopProfile = shopProfile{
 	visits:      bankVisits,
 	binding:     (*townScreen).bankShopRow,
 	keepEmptied: true, fallback: ShelfBooks,
-	rawStream: true, ordinalSeed: false, derivedRecords: false,
+	rawStream: true, derivedRecords: false,
 	resetCategoryOnFill: true,
 	unsold:              nil,
-	split: func(i ShopItem, n int64) (ShopItem, ShopItem) {
-		moved, rest := i, i
-		moved.Count, rest.Count = int32(n), i.Count-int32(n)
-		return moved, rest
-	},
 	// The undo and the drag back return an item to its shelf (R2-ENGINE-2340).
 	home:   func(_ *Shop, p ShopPlace) ShopShelf { return p.From },
 	shelve: bankShopPlace,

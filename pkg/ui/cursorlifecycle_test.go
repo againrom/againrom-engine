@@ -33,7 +33,7 @@ func clRegistry() *CursorRegistry {
 // player's own key reaches, and the assertion is the cursor name afterwards.
 //
 // MUTATIONS THIS FAILS AGAINST: surfaceTransition gutted to a no-op; any
-// screenExitCursor row changed or removed; setScreen not running the table;
+// screenHandlers Cursor changed or removed; setScreen not running the table;
 // any one path restored to a bare f.screen assignment.
 func TestEveryPathToAScreenRunsThatScreensTransition(t *testing.T) {
 	f := newFlow(NewPicker(appRows(3)), nil)

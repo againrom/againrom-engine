@@ -585,6 +585,8 @@ func (a *App) HeadlessModBackPoint() (int, int, error) {
 
 func init() {
 	screenHandlers[ScreenMod] = ScreenHandler{
+		Name:   "mod",
+		Escape: (*flow).closeModScreen,
 		Step: func(a *App, in *appInput, now time.Time) bool {
 			if a.flow.modUI.back == ScreenGameMenu {
 				a.holdMapUnderMenu(*in, now)

@@ -198,6 +198,7 @@ modder or developer can notice gets no entry.
 - [BASE] An archived hero, a chat line between machines, the join of two items in a pack and the change of clothes in the shop each have one body now instead of two or more.
 - [BASE] The pictures the map screen keeps between frames, the scroll bars over lines of text, the notice layouts, the tip font and the tip delay are each built one way.
 - [BASE] Checks, test listings, script listings and headless scenarios are built one way: a scenario key now sets what the same keys set in a window, and two script tools print an unknown comparison alike.
+- [BASE] A screen's name, cursor, Escape and list, the start and admission of a book cast, a restore on a copy of the World, a game's Group activity, and the falling-only counts of the guards are each built one way.
 
 ## 0.178.0
 

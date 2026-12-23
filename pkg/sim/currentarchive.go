@@ -40,12 +40,8 @@ func (w *World) RestoreCurrentArchiveCoordinates(rows []CurrentArchiveCoordinate
 			return fmt.Errorf("sim: current archive coordinate collides with an unmoved holder")
 		}
 	}
-	raw, err := w.MarshalBinary()
+	n, err := w.formCopy()
 	if err != nil {
-		return err
-	}
-	n := *w
-	if err := n.UnmarshalBinary(raw); err != nil {
 		return err
 	}
 	move := func(index *uint16) {
@@ -98,15 +94,7 @@ func (w *World) RestoreCurrentArchiveCoordinates(rows []CurrentArchiveCoordinate
 			s.Class += 4
 		}
 	}
-	checked, err := n.MarshalBinary()
-	if err != nil {
-		return err
-	}
-	if err := n.UnmarshalBinary(checked); err != nil {
-		return err
-	}
-	*w = n
-	return nil
+	return w.commitForm(n)
 }
 
 func (w *World) currentArchiveFields(ref func(*uint16)) {

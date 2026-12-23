@@ -76,12 +76,8 @@ func (w *World) importCurrentTerminalActors(batch []CurrentTerminalActor, replac
 	if err := currentTerminalActorsFault(rows, w.bounds); err != nil {
 		return err
 	}
-	raw, err := w.MarshalBinary()
+	next, err := w.formCopy()
 	if err != nil {
-		return err
-	}
-	next := *w
-	if err := next.UnmarshalBinary(raw); err != nil {
 		return err
 	}
 	var remove []EntityID
@@ -160,7 +156,7 @@ func (w *World) importCurrentTerminalActors(batch []CurrentTerminalActor, replac
 			return fmt.Errorf("current terminal actor %d collides with a live entity", row.ID)
 		}
 	}
-	*w = next
+	*w = *next
 	return nil
 }
 
@@ -196,12 +192,8 @@ func (w *World) RetireUnboundConstructors(ids []EntityID) error {
 	if w == nil || len(ids) == 0 {
 		return nil
 	}
-	raw, err := w.MarshalBinary()
+	next, err := w.formCopy()
 	if err != nil {
-		return err
-	}
-	next := *w
-	if err := next.UnmarshalBinary(raw); err != nil {
 		return err
 	}
 	for _, id := range ids {
@@ -214,6 +206,6 @@ func (w *World) RetireUnboundConstructors(ids []EntityID) error {
 	if !next.remove(slices.Clone(ids)) {
 		return fmt.Errorf("sim: could not retire unbound constructors")
 	}
-	*w = next
+	*w = *next
 	return nil
 }

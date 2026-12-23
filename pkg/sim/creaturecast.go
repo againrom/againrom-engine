@@ -242,15 +242,12 @@ func (w *World) creatureEngageCast(i int, victim EntityID) bool {
 	r.aim = castAim{target: target, x: x, y: y, atCell: atCell, victim: victim}
 	refusal := w.castRefusal(r, false)
 	if refusal == "" {
-		return w.startEngageCast(i, victim, target, x, y, atCell, id)
+		return w.startEngageCast(r)
 	}
-	if w.castStrikeWaits(r, refusal) {
-		return w.armCreatureCast(i, victim, target, x, y, atCell, id)
-	}
-	if !isRangeRefusal(refusal) || w.castRefusal(r, true) != "" {
+	if !w.castStrikeWaits(r, refusal) && (!isRangeRefusal(refusal) || w.castRefusal(r, true) != "") {
 		return false
 	}
-	return w.armCreatureCast(i, victim, target, x, y, atCell, id)
+	return w.armCreatureCast(r)
 }
 
 // creatureSlotDraw is the slot half of a planner level: no draw for a victim
@@ -289,15 +286,12 @@ func (w *World) crossingDefersCast(i int) bool {
 // startEngageCast begins an engage-drawn cast that admission accepts. A caster
 // whose crossing defers the cast arms it instead and walks the crossing out;
 // stepBookCasts starts the armed cast at the cell centre.
-func (w *World) startEngageCast(i int, victim, target EntityID, x, y int32, atCell bool, id uint32) bool {
-	if w.crossingDefersCast(i) {
-		return w.armCreatureCast(i, victim, target, x, y, atCell, id)
+func (w *World) startEngageCast(r castRequest) bool {
+	if w.crossingDefersCast(r.caster) {
+		return w.armCreatureCast(r)
 	}
-	w.standForCreatureCast(i)
-	if atCell {
-		return w.beginBookSpellAtMode(i, x, y, id, true)
-	}
-	return w.beginBookSpellMode(i, target, id, true)
+	w.standForCreatureCast(r.caster)
+	return w.beginBookCast(r.caster, r.aim, r.spell, true)
 }
 
 // standForCreatureCast ends the creature's walk and its attack order with the
@@ -311,10 +305,10 @@ func (w *World) standForCreatureCast(i int) {
 
 // armCreatureCast stores a retained cast order the creature cannot yet fire
 // and sends the creature toward its victim.
-func (w *World) armCreatureCast(i int, victim, target EntityID, x, y int32, atCell bool, id uint32) bool {
-	c := bookCast{Caster: w.entities[i].ID, Target: target, Spell: uint16(id), X: x, Y: y,
-		AtCell: atCell, Retained: true}
-	return w.armCastApproach(i, &c, victim, true) && w.queueBookCast(c)
+func (w *World) armCreatureCast(r castRequest) bool {
+	c := bookCast{Caster: w.entities[r.caster].ID, Target: r.aim.target, Spell: uint16(r.spell), X: r.aim.x, Y: r.aim.y,
+		AtCell: r.aim.atCell, Retained: true}
+	return w.armCastApproach(r.caster, &c, r.aim.victim, true) && w.queueBookCast(c)
 }
 
 // dropCastApproach ends an armed approach, or one whose way was refused:

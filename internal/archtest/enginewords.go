@@ -68,9 +68,9 @@ func CheckEngineWords(found []EngineWordsFinding, debt map[string]int) []string 
 		}
 		out = append(out, f.String()+"; put engine words in pkg/words and read them through the install's language")
 	}
-	return appendRatchet(out, ratchetCounts(held, debt, "font-selector branches", "EngineWordsDebt", func(string) string {
-		return "put engine words in pkg/words"
-	}))
+	ratchet := Ratchet{What: "font-selector branches", Record: "EngineWordsDebt",
+		Instead: "put engine words in pkg/words", Committed: debt}
+	return append(out, ratchet.Check(held)...)
 }
 
 const (

@@ -81,10 +81,3 @@ func emptySpellLiteral(e ast.Expr) bool {
 	}
 	return false
 }
-
-// CheckSpellDeletionSites reports a count above or below its committed one.
-func CheckSpellDeletionSites(got, committed map[string]int) []Violation {
-	return ratchetCounts(got, committed, "Spell deletions", "CommittedSpellDeletionSites", func(string) string {
-		return "a worn item's Spell changes through sim.TakeOffWorn in " + WornChangeFile
-	})
-}

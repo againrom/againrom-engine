@@ -13,8 +13,7 @@ var gameMenuProfiles = []struct {
 	profile GameMenuProfile
 }{
 	{"first", GameMenuProfile{}},
-	{"second", GameMenuProfile{Rows: SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440), NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, EndQuestFocus: 1,
-		AbortGameFocus: 2}},
+	{"second", GameMenuProfile{Rows: SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440), NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, Conduct: GameMenuConduct{EndQuestFocus: 1, AbortGameFocus: 2}}},
 }
 
 // decodedRootRows is each place's decoded list, written apart from the data.

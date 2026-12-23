@@ -36,7 +36,7 @@ func TestManualCastPreemptsCurrentAction(t *testing.T) {
 					}
 				case "book-release":
 					// A different cast: the same one repeated runs on.
-					if !w.beginBookSpellAt(0, 5, 3, 26) {
+					if !w.beginBookCast(0, castAim{x: 5, y: 3, atCell: true}, 26, false) {
 						t.Fatal("predecessor cast refused")
 					}
 					w.bookCasts[0].Remaining = 1
@@ -169,7 +169,7 @@ func TestInvalidManualCastPreservesCurrentAction(t *testing.T) {
 	for _, bad := range []string{"mana", "unknown", "bounds", "stone", "off-map"} {
 		t.Run(bad, func(t *testing.T) {
 			w := manualCastWorld(t)
-			if !w.beginBookSpellOnce(0, 2, 1) {
+			if !w.beginBookCast(0, castAim{target: 2}, 1, false) {
 				t.Fatal("predecessor refused")
 			}
 			cmd := Command{Kind: KindCastAt, Entity: 1, Spell: 26, X: 6, Y: 3}

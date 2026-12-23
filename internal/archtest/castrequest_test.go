@@ -37,7 +37,7 @@ func TestCastRequestFoldCallIsFound(t *testing.T) {
 	wantCastRequestFindings(t, "pkg/sim/a.go", `package sim
 func (w *World) a(i int, s orderState) bool {
 	return w.actorCastBusy(i) || w.strikeHoldsCast(i, "") || s.castBusy() ||
-		w.bookSpellAdmissionRange(i, 0, 1, false, 0, false) == "" || w.castHolds(i, 0)
+		w.castAdmission(i, 1, castAim{}, false, 0, false, false) == "" || w.castHolds(i, 0)
 }
 `, "pkg/sim/a.go:3 cast-fold", "pkg/sim/a.go:3 cast-fold", "pkg/sim/a.go:3 cast-fold", "pkg/sim/a.go:4 cast-fold")
 }

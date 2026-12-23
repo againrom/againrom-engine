@@ -13,13 +13,9 @@ func NewControlledScriptWorld(base *World, script *Script) (*World, error) {
 	if script == nil {
 		return nil, fmt.Errorf("sim: no replacement program for controlled script")
 	}
-	form, err := base.MarshalBinary()
+	out, err := base.formCopy()
 	if err != nil {
 		return nil, fmt.Errorf("sim: copy controlled script world: %w", err)
-	}
-	out := *base
-	if err := out.UnmarshalBinary(form); err != nil {
-		return nil, fmt.Errorf("sim: restore controlled script world: %w", err)
 	}
 	// The trigger binder reads the new script (AI-452), and a copy into the
 	// other game takes that game's constructor. A registry play has changed
@@ -43,7 +39,7 @@ func NewControlledScriptWorld(base *World, script *Script) (*World, error) {
 	out.won, out.lost, out.outcome = 0, 0, OutcomeUndecided
 	out.casts = nil
 	out.presetRegisters()
-	return &out, nil
+	return out, nil
 }
 
 // RestoreScriptProgram replaces only the compiled mission program and keeps

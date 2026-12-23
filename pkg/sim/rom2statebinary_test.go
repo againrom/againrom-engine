@@ -22,7 +22,7 @@ func rom2FormWorld(t *testing.T, empty bool) *World {
 		t.Fatal("ROM2 world has no script state")
 	}
 	w.rom2.Scenario[0], w.rom2.Scenario[17], w.rom2.Scenario[1023] = -1, 0x12345678, -2147483648
-	w.rom2.Groups = []rom2GroupActivity{{Owner: 0, Group: 3}, {Owner: 2, Group: 0, Forced: true}, {Owner: 2, Group: 9}}
+	w.rom2.Groups = []CurrentROM2GroupActivity{{Owner: 0, Group: 3}, {Owner: 2, Group: 0, Forced: true}, {Owner: 2, Group: 9}}
 	return w
 }
 
@@ -194,7 +194,7 @@ func TestROM2FormRejectsInvalidWorldState(t *testing.T) {
 		"missing script":  func(w *World) { w.script = nil },
 		"ROM1 script":     func(w *World) { w.script = &Script{} },
 		"invalid dialect": func(w *World) { w.script = &Script{dialect: 99} },
-		"count limit":     func(w *World) { w.rom2.Groups = make([]rom2GroupActivity, 65536) },
+		"count limit":     func(w *World) { w.rom2.Groups = make([]CurrentROM2GroupActivity, 65536) },
 		"duplicate":       func(w *World) { w.rom2.Groups[1] = w.rom2.Groups[0] },
 		"owner order":     func(w *World) { w.rom2.Groups[0].Owner = 3 },
 		"group order":     func(w *World) { w.rom2.Groups[1].Group = 10 },

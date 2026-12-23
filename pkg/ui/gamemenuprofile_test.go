@@ -4,7 +4,7 @@ import "testing"
 
 var (
 	firstMenuProfile  = GameMenuProfile{}
-	secondMenuProfile = GameMenuProfile{EndQuestFocus: 1, AbortGameFocus: 2}
+	secondMenuProfile = GameMenuProfile{Conduct: GameMenuConduct{EndQuestFocus: 1, AbortGameFocus: 2}}
 )
 
 // holdSavePage shows an empty save page over the game menu.

@@ -213,11 +213,86 @@ func (w *World) castBeginRefusal(ci int, spell uint32, aim castAim, retained boo
 	return w.castAdmission(ci, spell, aim, retained, gateFresh, false, true)
 }
 
+// castAdmission is the one admission body of a book cast at a unit or a cell.
+// skipRange drops the range and sight tests, for the caller that asks whether
+// a walk would admit the cast; askSight false drops the sight test alone. The
+// order, the read-only explanation and the wind-up's start all ask it, so they
+// cannot disagree about one cast.
 func (w *World) castAdmission(ci int, spell uint32, aim castAim, allowInsufficient bool, gate castGate, skipRange, askSight bool) string {
-	if aim.atCell {
-		return w.bookSpellCellAdmissionRange(ci, aim.x, aim.y, spell, allowInsufficient, gate, skipRange)
+	caster := w.entities[ci]
+	rule, power, refusal := w.bookCastRow(caster, spell, aim.atCell)
+	if refusal != "" {
+		return refusal
 	}
-	return w.bookSpellAdmissionRange(ci, aim.target, spell, allowInsufficient, gate, skipRange, askSight)
+	reach := spellRangeOf(w.rules, rule, power, rangeCast)
+	if aim.atCell {
+		if _, inside := cellIndexIn(w.bounds, aim.x, aim.y); !inside {
+			return "cell outside the map"
+		}
+		if !skipRange && cellOf(&caster).chebyshevTo(cell{x: aim.x, y: aim.y}) > reach {
+			return refusalCellOutOfRange
+		}
+	} else {
+		vi := indexOfEntity(w.entities, aim.target)
+		if vi < 0 {
+			return "target absent"
+		}
+		target := w.entities[vi]
+		if !rule.Restorative && !w.spellOrderable(target, rule) {
+			return "target state refuses spell"
+		}
+		if aim.target == caster.ID && rule.Damaging && !rule.SelfCast {
+			return "damaging self target"
+		}
+		// A target the computer mage's Group sees is refused for range alone, so
+		// out of range the mage walks into range with the cast armed (AI-760).
+		if !skipRange && askSight && castSightBodies[w.game.castSight].unseen(w, ci, vi) {
+			return refusalTargetNotVisible
+		}
+		if !skipRange && !w.withinCastReach(&caster, &target, reach, reachOrder) {
+			return refusalTargetOutOfRange
+		}
+	}
+	if w.stoneHeld(ci) || w.castActionBusy(ci, gate) {
+		return refusalCasterBusy
+	}
+	if !allowInsufficient && !bookAffords(caster, rule) {
+		return refusalNoMana
+	}
+	return ""
+}
+
+// bookCastRow is the row a book cast of spell runs and its power, or why this
+// caster has none for a cast at a unit or, with atCell, at a cell. Admission
+// and both releases ask it.
+func (w *World) bookCastRow(caster Entity, spell uint32, atCell bool) (rule SpellRule, power int32, refusal string) {
+	if !caster.Alive() {
+		return rule, 0, "caster not alive"
+	}
+	if !bookCaster(caster) {
+		return rule, 0, "caster has no mana pool"
+	}
+	if !knowsSpell(caster, spell) {
+		return rule, 0, "spell not known"
+	}
+	rule, ok := w.bookSpell(caster, spell)
+	if !ok {
+		return rule, 0, "spell row absent"
+	}
+	arm := spellArmOf(rule.arm())
+	switch {
+	case atCell && !rule.Area && !arm.pointTarget && !arm.controlSpirit:
+		return rule, 0, "spell does not target a cell"
+	case !spellApplicable(rule):
+		return rule, 0, "spell has no applicable arm"
+	case !atCell && !castsAtActor(rule):
+		return rule, 0, "spell does not target a unit"
+	}
+	var level int32
+	if rule.School < skillSlots {
+		level = caster.Skill[rule.School]
+	}
+	return rule, spellPowerUnder(w.rules, rule, level, caster.Mind), ""
 }
 
 // castActionBusy is the action guard gate names, asked by admission.

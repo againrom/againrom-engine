@@ -77,7 +77,7 @@ type CastEvent struct {
 	// and it is empty for every cast that reaches exactly one actor.
 	//
 	// ONE ROW HAS ONE: Prismatic Spray, whose arm applies to every hostile actor
-	// within a power-scaled radius of the target (applyPrismatic, celleffect.go)
+	// within a power-scaled radius of the target (applyPrismaticItem, celleffect.go)
 	// and whose picture draws one figure per victim, tagged with that victim's
 	// own loop index (`MAGIC-BOLTLIST-071`). ToX/ToY still name the actor the cast
 	// was directed at and the list is drawn from rather than added to it: the

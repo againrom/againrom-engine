@@ -585,24 +585,19 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 	if ti < 0 {
 		return
 	}
-	var victims []CellPoint
-	applied := false
-	if arm.prismatic {
-		victims = w.applyPrismaticItem(ci, ti, rule, power, true)
-		applied = len(victims) != 0
-	} else if rule.Area {
-		ax, ay := w.unitAimCell(&w.entities[ti])
-		applied = w.landAreaAimed(areaAim{Target: c.Target, Has: true}, rule, uint16(power), a.ID, true, a.X, a.Y, ax, ay, obs)
-	} else if arm.controlSpirit {
+	x, y := w.unitAimCell(&w.entities[ti])
+	vi := ti
+	if arm.controlSpirit {
 		// The arm finds its corpse by the target's cell and never reads the
 		// target object (MAGIC-251).
-		if corpse := w.controlSpiritCorpseAt(w.unitAimCell(&w.entities[ti])); corpse >= 0 &&
-			w.pointEffectRefusal(ci, corpse, rule, power) == "" {
-			applied = w.ordinaryEffect(ci, corpse, rule, power)
-		}
-	} else if w.pointEffectRefusal(ci, ti, rule, power) == "" {
-		applied = w.ordinaryEffect(ci, ti, rule, power)
+		vi = w.controlSpiritCorpseAt(x, y)
 	}
+	if vi < 0 || w.pointEffectRefusal(ci, vi, rule, power) != "" {
+		return
+	}
+	victims, applied := w.landCast(castSource{ci: ci, caster: a.ID, hasCaster: true, fromX: a.X, fromY: a.Y,
+		aim: areaAim{Target: c.Target, Has: true}}, rule, power, vi, x, y, obs)
+	applied = applied && (!arm.prismatic || len(victims) != 0)
 	ci, ti = indexOfEntity(w.entities, a.ID), indexOfEntity(w.entities, c.Target)
 	if applied && ci >= 0 {
 		w.markSpellEffect(ci, rule.ID)

@@ -187,8 +187,8 @@ func TestBookSpellLiteralIDIsFound(t *testing.T) {
 	wantSpellArmFindings(t, `package sim
 func (w *World) a(e Entity, i int, t EntityID, id uint32) bool {
 	_, ok := w.bookSpell(e, 6)
-	return ok && w.bookSpellRefusal(i, t, 6, false, false) == "" && w.beginBookSpellOnce(i, t, 6) &&
-		w.beginBookSpellOnce(i, t, id)
+	return ok && w.bookSpellRefusal(i, t, 6, false, false) == "" && w.beginBookCast(i, t, 6, false) &&
+		w.beginBookCast(i, t, id, false)
 }
 `, "pkg/sim/a.go:3 book-id", "pkg/sim/a.go:4 book-id", "pkg/sim/a.go:4 book-id")
 }

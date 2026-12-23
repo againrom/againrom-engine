@@ -18,6 +18,7 @@ package archtest
 //
 // Production has no baseline because its rule is an absolute: no non-test file
 // outside pkg/sim/command.go writes one.
-var CommittedCommandLiterals = CommandLiteralBaseline{
-	Tests: 905,
-}
+var CommittedCommandLiterals = Ratchet{What: "sim.Command literals", Record: "CommittedCommandLiterals",
+	Instead: "a new test builds commands with the constructors", Committed: map[string]int{
+		commandLiteralTests: 905,
+	}}

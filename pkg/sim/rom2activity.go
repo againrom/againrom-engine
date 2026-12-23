@@ -26,23 +26,9 @@ func (w *World) recountROM2Activity() {
 
 // countROM2Activity builds a new mask; a World copy may hold the old one.
 func (w *World) countROM2Activity() *rom2Activity {
-	var covered [32][32]bool
 	// Every actor of a human player covers, living or dead, on the map or not
 	// (R2-ENGINE-2997, R2-ENGINE-4425).
-	for _, e := range w.entities {
-		if !w.humanOwned(e) {
-			continue
-		}
-		x, y := int(e.X)>>3, int(e.Y)>>3
-		for dx := -2; dx <= 2; dx++ {
-			for dy := -2; dy <= 2; dy++ {
-				cx, cy := x+dx, y+dy
-				if cx >= 0 && cx < 32 && cy >= 0 && cy < 32 {
-					covered[cx][cy] = true
-				}
-			}
-		}
-	}
+	covered := w.activityCovers(func(e *Entity) bool { return w.humanOwned(*e) }, 8)
 	a := &rom2Activity{active: make(map[rom2GroupKey]bool)}
 	for _, row := range w.rom2.Groups {
 		if row.Forced || w.HumanOwner(row.Owner) {
@@ -53,8 +39,7 @@ func (w *World) countROM2Activity() *rom2Activity {
 		if !e.Alive() || e.OffMap {
 			continue
 		}
-		x, y := int(e.X)>>3, int(e.Y)>>3
-		if w.humanOwned(e) || e.HP < e.MaxHP || x >= 0 && x < 32 && y >= 0 && y < 32 && covered[x][y] {
+		if w.humanOwned(e) || e.HP < e.MaxHP || covered.holds(&e) {
 			a.active[rom2GroupKey{e.Owner, effectiveGroup(&e)}] = true
 		}
 	}

@@ -6,24 +6,9 @@ import "encoding/binary"
 // On-map actors with zero control supply the spatial sources. The walk reads
 // no health: a body counts until its teardown (AI-653, AI-719).
 func (w *World) refreshSavedGroupActivity() {
-	var covered [32][32]bool
-	for _, e := range w.entities {
-		if !w.playerControlledUnit(e) || !e.OrdinaryTargetable() || e.OffMap {
-			continue
-		}
-		x, y := int(e.X)>>3, int(e.Y)>>3
-		for dx := -2; dx <= 2; dx++ {
-			for dy := -2; dy <= 2; dy++ {
-				if (dx == -2 || dx == 2) && (dy == -2 || dy == 2) {
-					continue
-				}
-				cx, cy := x+dx, y+dy
-				if cx >= 0 && cx < 32 && cy >= 0 && cy < 32 {
-					covered[cx][cy] = true
-				}
-			}
-		}
-	}
+	covered := w.activityCovers(func(e *Entity) bool {
+		return w.playerControlledUnit(*e) && e.OrdinaryTargetable() && !e.OffMap
+	}, 5)
 	for gi := range w.savedGroups.Groups {
 		g := &w.savedGroups.Groups[gi]
 		// Explicit native command groups keep their existing command lifetime.
@@ -47,8 +32,7 @@ func (w *World) refreshSavedGroupActivity() {
 				continue
 			}
 			represented = true
-			x, y := int(e.X)>>3, int(e.Y)>>3
-			if forced || x >= 0 && x < 32 && y >= 0 && y < 32 && covered[x][y] {
+			if forced || covered.holds(&e) {
 				count++
 			}
 		}
@@ -56,4 +40,34 @@ func (w *World) refreshSavedGroupActivity() {
 			setGroupWords(w, g, nil, rowGate, groupValues{active: count})
 		}
 	}
+}
+
+// activityCovers marks the eight-cell blocks round each actor that covers:
+// two blocks either way, within the squared block distance reach. The first
+// game's 5 leaves out the four corners the second game's 8 takes in.
+func (w *World) activityCovers(covers func(*Entity) bool, reach int) *activityBlocks {
+	var covered activityBlocks
+	for i := range w.entities {
+		e := &w.entities[i]
+		if !covers(e) {
+			continue
+		}
+		for dx := -2; dx <= 2; dx++ {
+			for dy := -2; dy <= 2; dy++ {
+				x, y := int(e.X)>>3+dx, int(e.Y)>>3+dy
+				if dx*dx+dy*dy <= reach && x >= 0 && x < 32 && y >= 0 && y < 32 {
+					covered[x][y] = true
+				}
+			}
+		}
+	}
+	return &covered
+}
+
+// activityBlocks is the map in eight-cell blocks.
+type activityBlocks [32][32]bool
+
+func (b *activityBlocks) holds(e *Entity) bool {
+	x, y := int(e.X)>>3, int(e.Y)>>3
+	return x >= 0 && x < 32 && y >= 0 && y < 32 && b[x][y]
 }

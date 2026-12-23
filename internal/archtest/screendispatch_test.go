@@ -12,7 +12,8 @@ import (
 
 // TestEveryScreenStepsThroughItsHandler states that App.step reaches a
 // screen's own step only through its screenHandlers row: no switch on the
-// screen and no direct call of a screen step. The cutscene overlay is one
+// screen and no direct call of a screen step. A screen's name, Escape and list
+// stand on its row too. The cutscene overlay is one
 // function that Draw and headlessFrame both call, and only it composes the
 // movie frame.
 func TestEveryScreenStepsThroughItsHandler(t *testing.T) {
@@ -23,6 +24,7 @@ func TestEveryScreenStepsThroughItsHandler(t *testing.T) {
 		t.Fatal(err)
 	}
 	screenSteps := map[string]bool{"stepMap": true, "stepChargen": true, "stepMedia": true, "stepTownAt": true, "stepGameMenu": true, "stepMenu": true}
+	rowReaders := map[string]bool{"app.go step": true, "flow.go String": true, "flow.go escape": true, "headless.go headlessList": true, "headless.go HeadlessRows": true}
 	overlayCallers := map[string]bool{}
 	sawStep := false
 	for _, e := range entries {
@@ -44,11 +46,12 @@ func TestEveryScreenStepsThroughItsHandler(t *testing.T) {
 			}
 			step := e.Name() == "app.go" && fd.Recv != nil && fd.Name.Name == "step"
 			sawStep = sawStep || step
+			reader := fd.Recv != nil && rowReaders[e.Name()+" "+fd.Name.Name]
 			ast.Inspect(fd.Body, func(n ast.Node) bool {
 				switch n := n.(type) {
 				case *ast.SwitchStmt:
-					if step && n.Tag != nil && exprText(n.Tag) == "a.flow.screen" {
-						t.Errorf("App.step switches on the screen; a screen steps through its screenHandlers row")
+					if tag := exprText(n.Tag); reader && (tag == "s" || strings.HasSuffix(tag, ".screen")) {
+						t.Errorf("%s: %s switches on the screen; read its screenHandlers row", e.Name(), fd.Name.Name)
 					}
 				case *ast.CallExpr:
 					sel, ok := n.Fun.(*ast.SelectorExpr)

@@ -535,10 +535,7 @@ type GameMenuProfile struct {
 	NativeMissionWindows bool
 	// MissionBackdrop overrides the popup wash; zero keeps the notice backdrop.
 	MissionBackdrop color.RGBA
-	// EndQuestFocus and AbortGameFocus are the row each confirmation page
-	// opens with focus on.
-	EndQuestFocus  int
-	AbortGameFocus int
+	Conduct         GameMenuConduct
 }
 
 // GameMenuConduct is where the menu's confirmation pages open their focus.
@@ -552,13 +549,12 @@ type GameMenuConduct struct {
 var sessionMenuConduct = GameMenuConduct{EndQuestFocus: 1, AbortGameFocus: 2}
 
 // menuConduct is the open menu's conduct: the session one on a session map,
-// else the game's own fields.
+// else the game's own.
 func (f *flow) menuConduct() GameMenuConduct {
-	p := f.pages.menu
 	if f.menuContext.Session() {
 		return sessionMenuConduct
 	}
-	return GameMenuConduct{EndQuestFocus: p.EndQuestFocus, AbortGameFocus: p.AbortGameFocus}
+	return f.pages.menu.Conduct
 }
 
 // SetGameMenuProfile adopts the game's game-menu data.

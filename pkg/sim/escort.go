@@ -120,7 +120,7 @@ func (w *World) escortHeal(i, ti int) bool {
 	w.clearOrder(i)
 	w.entities[i].clearAttackBetweenCycles()
 	if !approaches {
-		return w.beginBookSpellOnce(i, target.ID, heal)
+		return w.beginBookCast(i, r.aim, heal, false)
 	}
 	if w.entities[i].HasAttackTarget {
 		// A loaded strike ends first; the next pass asks again.

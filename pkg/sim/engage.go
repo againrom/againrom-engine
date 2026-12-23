@@ -98,26 +98,14 @@ func (w *World) engagementPassObserved(obs *castObs) { w.engagementPassTraced(ob
 func (w *World) engagementPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 	w.engageDrew = w.engageDrew[:0]
 	w.endBlockedWaits()
-	groupActivityRefreshers[w.game.groupActivity](w)
+	if w.game.activityMask {
+		w.refreshROM2SavedGroupActivity(w.rom2ActivityMask())
+	} else {
+		w.refreshSavedGroupActivity()
+	}
 	w.savedGroupPassTraced(obs, withdrawals)
 	w.standDownFromBodies()
 	w.joinSavedEngagedGroups()
-}
-
-type groupActivityRule uint8
-
-const (
-	groupActivityByCover groupActivityRule = iota
-	groupActivityByMask
-)
-
-var groupActivityRefreshers = [...]func(*World){
-	groupActivityByCover: (*World).refreshSavedGroupActivity,
-	groupActivityByMask:  (*World).refreshMaskedGroupActivity,
-}
-
-func (w *World) refreshMaskedGroupActivity() {
-	w.refreshROM2SavedGroupActivity(w.rom2ActivityMask())
 }
 
 // mageEngageCast is the full-book draw of the engage routine (AI-554,
@@ -155,13 +143,13 @@ func (w *World) mageEngageCast(i int, victim EntityID) bool {
 	}
 	w.dropCastApproach(i)
 	// The cast is at the victim; its cell is where an area row lands.
-	_, vx, vy, _, ok := w.victimAimOperands(i, victim, id)
-	if !ok {
+	var ok bool
+	if _, r.aim.x, r.aim.y, _, ok = w.victimAimOperands(i, victim, id); !ok {
 		return false
 	}
 	refusal := w.castRefusal(r, false)
 	if refusal == "" {
-		return w.startEngageCast(i, victim, victim, vx, vy, false, id)
+		return w.startEngageCast(r)
 	}
 	rest := refusal
 	if isRangeRefusal(refusal) {
@@ -171,7 +159,7 @@ func (w *World) mageEngageCast(i int, victim EntityID) bool {
 		rest = ""
 	}
 	if rest == "" {
-		return w.armCreatureCast(i, victim, victim, vx, vy, false, id)
+		return w.armCreatureCast(r)
 	}
 	if isManaRefusal(rest) {
 		// Admission refuses on mana alone and the order waits (MAGIC-348);

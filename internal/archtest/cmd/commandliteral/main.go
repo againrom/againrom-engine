@@ -1,4 +1,4 @@
-// commandliteral prints a fresh CommandLiteralBaseline for
+// commandliteral prints the fresh count for
 // internal/archtest/commandliteral_baseline.go by measuring the live tree, and
 // lists the test files that hold the count so the number can be argued with.
 package main

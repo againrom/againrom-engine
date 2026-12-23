@@ -108,7 +108,7 @@ func TestInvisibilityRemovesAnActorFromNewEntityTargetAdmissionUntilItIsCancelle
 	if !w.removeAttachedSpell(2, 15) {
 		t.Fatal("invisibility did not cancel")
 	}
-	if !w.beginBookSpell(0, 2, 1) {
+	if !w.beginBookCast(0, castAim{target: 2}, 1, true) {
 		t.Fatal("the same visible actor remained untargetable after invisibility ended")
 	}
 }
@@ -123,11 +123,11 @@ func TestSeeInvisibleUsesTheObserversOwnChebyshevRadiusAtTheBoundary(t *testing.
 	if !w.attachEffect(2, 2, SpellRule{ID: 15}, EffectInvisible, 1, 30, EffectDuration) {
 		t.Fatal("invisibility did not attach")
 	}
-	if w.beginBookSpell(0, 2, 1) {
+	if w.beginBookCast(0, castAim{target: 2}, 1, true) {
 		t.Fatal("detector radius one admitted an invisible target two cells away")
 	}
 	w.entities[0].SeeInvisible = 2
-	if !w.beginBookSpell(0, 2, 1) {
+	if !w.beginBookCast(0, castAim{target: 2}, 1, true) {
 		t.Fatal("detector did not admit an invisible target exactly on its boundary")
 	}
 

@@ -110,9 +110,9 @@ func CheckProfile(found []ProfileFinding, debt map[string]int) []string {
 		}
 		out = append(out, f.String()+"; read the profile's edition or call the campaign service")
 	}
-	return appendRatchet(out, ratchetCounts(held, debt, "game-profile findings", "ProfileDebt", func(string) string {
-		return "read the profile's edition or call the campaign service"
-	}))
+	ratchet := Ratchet{What: "game-profile findings", Record: "ProfileDebt",
+		Instead: "read the profile's edition or call the campaign service", Committed: debt}
+	return append(out, ratchet.Check(held)...)
 }
 
 // LoadProfileFindings walks every production file of the module outside

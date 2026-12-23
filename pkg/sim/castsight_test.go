@@ -51,7 +51,7 @@ func TestABookCastSeesAnInvisibleOwnOrAlliedTargetOnly(t *testing.T) {
 			if w.actorSeesEntity(0, 1) || !w.invisibleToActor(0, 1) {
 				t.Fatal("attack perception saw the invisible target")
 			}
-			if tc.seen && (refusal != "" || !w.beginBookSpell(0, 2, 1)) {
+			if tc.seen && (refusal != "" || !w.beginBookCast(0, castAim{target: 2}, 1, true)) {
 				t.Fatalf("the seen target was not cast at: %q", refusal)
 			}
 		})

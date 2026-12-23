@@ -35,8 +35,8 @@ func TestAMoveOrderOnACastingActorRoundTrips(t *testing.T) {
 
 	// An automatic cast begins while the walk is still in progress. Admission writes
 	// only Facing and the pending cast record; it does not touch the target
-	// or the route (beginBookSpell, spell.go).
-	if !w.beginBookSpellOnce(0, 2, 1) {
+	// or the route (beginBookCast, spell.go).
+	if !w.beginBookCast(0, castAim{target: 2}, 1, false) {
 		t.Fatal("automatic cast refused")
 	}
 	if len(w.bookCasts) != 1 {
@@ -80,7 +80,7 @@ func TestAGroupMoveOrderOnACastingMemberRoundTrips(t *testing.T) {
 		t.Fatalf("the fixture needs a stored route before the cast begins, got none")
 	}
 
-	if !w.beginBookSpellOnce(0, 2, 1) {
+	if !w.beginBookCast(0, castAim{target: 2}, 1, false) {
 		t.Fatal("automatic cast refused")
 	}
 	if len(w.bookCasts) != 1 {

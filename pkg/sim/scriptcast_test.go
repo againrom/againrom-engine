@@ -641,7 +641,7 @@ func TestAUnitCastWhoseTargetIsGoneLandsNothing(t *testing.T) {
 // calls an area, prismatic, point or delivery primitive itself.
 func TestScriptCastLandsThroughTheCastLanding(t *testing.T) {
 	primitives := map[string]bool{"landArea": true, "landAreaAimed": true,
-		"applyPrismatic": true, "ordinaryEffect": true, "queueSpellDelivery": true, "queuePointDelivery": true}
+		"applyPrismaticItem": true, "ordinaryEffect": true, "queueSpellDelivery": true, "queuePointDelivery": true}
 	for file, funcs := range map[string][]string{"spell.go": {"castSpell"}, "scriptcast.go": nil} {
 		f, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
 		if err != nil {

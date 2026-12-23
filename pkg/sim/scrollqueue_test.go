@@ -13,7 +13,7 @@ func scrollQueueWorld(t *testing.T, second bool, teleports uint32) *World {
 	w := manualCastWorld(t)
 	wakeGroups(w)
 	if second {
-		w.rom2, w.game = &rom2ScriptState{Groups: []rom2GroupActivity{{Owner: 2, Group: effectiveGroup(&w.entities[0]), Forced: true}}}, newGameProfile(ScriptROM2)
+		w.rom2, w.game = &rom2ScriptState{Groups: []CurrentROM2GroupActivity{{Owner: 2, Group: effectiveGroup(&w.entities[0]), Forced: true}}}, newGameProfile(ScriptROM2)
 	}
 	w.carried[0] = []ItemStack{
 		StackItem(ItemInstance{Code: 0xe10, Kind: 4, Price: 50, Effects: []ItemEffect{{Kind: 41, Operand: 26 | 60<<16}}}, teleports),

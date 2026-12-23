@@ -20,6 +20,15 @@ func (t *shopController) ownShopItem(item ShopItem, pack int) ShopItem {
 	return item
 }
 
+// splitShopLot divides a lot into n units moved and the rest, each with the
+// owners of its own units.
+func splitShopLot(i ShopItem, n int64) (moved, rest ShopItem) {
+	moved, rest = i, i
+	moved.Count, rest.Count = int32(n), i.Count-int32(n)
+	moved.Owners, rest.Owners = takeShopOwners(i.Owners, int32(n))
+	return moved, rest
+}
+
 func takeShopOwners(owners []shopOwnerQuantity, count int32) (taken, remaining []shopOwnerQuantity) {
 	for _, owner := range owners {
 		n := min(owner.Count, count)

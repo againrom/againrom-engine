@@ -2529,6 +2529,31 @@ func (w *World) UnmarshalBinary(data []byte) error {
 	return nil
 }
 
+// formCopy is a World of its own decoded from w's byte form. A restore edits
+// the copy, so a refusal leaves w as it was.
+func (w *World) formCopy() (*World, error) {
+	form, err := w.MarshalBinary()
+	if err != nil {
+		return nil, err
+	}
+	n := *w
+	if err := n.UnmarshalBinary(form); err != nil {
+		return nil, err
+	}
+	return &n, nil
+}
+
+// commitForm makes w the World n's byte form decodes back into; an n that does
+// not decode leaves w as it was.
+func (w *World) commitForm(n *World) error {
+	checked, err := n.formCopy()
+	if err != nil {
+		return err
+	}
+	*w = *checked
+	return nil
+}
+
 // unmarshalForm decodes one byte form exactly as written. Each wrapper form
 // decodes its base through it, so a wrapper's canonical re-encoding compares
 // the form it read; a proven form skips that comparison at every level.

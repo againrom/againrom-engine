@@ -23,6 +23,9 @@ var commandLiteralExempt = map[string]bool{
 	"pkg/sim/command_test.go": true,
 }
 
+// commandLiteralTests names the ratcheted count of the test files.
+const commandLiteralTests = "tests"
+
 // commandPackage is the import path whose Command type this measures.
 const commandPackage = "againrom/pkg/sim"
 
@@ -45,28 +48,15 @@ type CommandLiteralFile struct {
 	Count int
 }
 
-// CommandLiteralBaseline is the committed record of the ratcheted test count.
-type CommandLiteralBaseline struct {
-	Tests int
-}
-
 // CheckCommandLiterals reports every violation of the two rules: production is
 // an absolute zero, and the test count may only fall.
-func CheckCommandLiterals(report CommandLiteralReport, base CommandLiteralBaseline) []string {
+func CheckCommandLiterals(report CommandLiteralReport, base Ratchet) []string {
 	var out []string
 	for _, site := range report.Production {
 		out = append(out, fmt.Sprintf("%s writes a sim.Command composite literal; build it with a constructor in %s",
 			site, commandConstructors))
 	}
-	switch {
-	case report.Tests > base.Tests:
-		out = append(out, fmt.Sprintf("sim.Command literals in tests rose from %d to %d; a new test builds commands with the constructors",
-			base.Tests, report.Tests))
-	case report.Tests < base.Tests:
-		out = append(out, fmt.Sprintf("sim.Command literals in tests fell from %d to %d; write the new number into commandliteral_baseline.go in this commit",
-			base.Tests, report.Tests))
-	}
-	return out
+	return append(out, base.Check(map[string]int{commandLiteralTests: report.Tests})...)
 }
 
 // LoadCommandLiterals walks the module and counts sim.Command composite

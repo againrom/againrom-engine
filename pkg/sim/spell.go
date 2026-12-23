@@ -1007,7 +1007,7 @@ func (w *World) landCast(src castSource, rule SpellRule, power int32, vi int, x,
 	case src.fanPrepared:
 		return nil, true
 	case spellArmOf(rule.arm()).prismatic:
-		return w.applyPrismatic(src.ci, vi, rule, power), true
+		return w.applyPrismaticItem(src.ci, vi, rule, power, rule.itemCast), true
 	case rule.Delivery == 2 && !src.hasCaster:
 		w.queueSpellDelivery(spellDelivery{Target: w.entities[vi].ID, X: x, Y: y, FromX: src.fromX, FromY: src.fromY, Rule: rule, Power: power})
 		return nil, true
@@ -1019,28 +1019,8 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	caster := &w.entities[ci]
 	casterID := caster.ID
 	castFromX, castFromY := caster.X, caster.Y
-	// 1. held by the world is already true — ci came from the lookup the
-	// caller (stepWorld) already made. What is left is alive.
-	if !caster.Alive() {
-		return false
-	}
-	// 2. a mage, and one that knows this spell.
-	if !bookCaster(*caster) || !knowsSpell(*caster, spellID) {
-		return false
-	}
-	// 3. the spell id must name a row of the world's own table.
-	rule, ok := w.bookSpell(*caster, spellID)
-	if !ok {
-		return false
-	}
-	// 4. The row must name one of the decoded ordinary effect arms. Point and
-	// area delivery both converge here; the applicability table therefore owns
-	// protections, modifiers, healing and damage instead of a caller-specific
-	// allow-list.
-	if !spellApplicable(rule) {
-		return false
-	}
-	if !castsAtActor(rule) {
+	rule, power, refusal := w.bookCastRow(*caster, spellID, false)
+	if refusal != "" {
 		return false
 	}
 	vi := indexOfEntity(w.entities, victim)
@@ -1055,11 +1035,6 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	// release, so each repeat follows it (MAGIC-428).
 	aimX, aimY := w.unitAimCell(target)
 	healthBefore := target.HP
-	var level int32
-	if rule.School < skillSlots {
-		level = caster.Skill[rule.School]
-	}
-	power := spellPowerUnder(w.rules, rule, level, caster.Mind)
 	arm := spellArmOf(rule.arm())
 	if !w.payBookCast(ci, rule, spellID) {
 		return false
@@ -1092,15 +1067,9 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	}
 	ci, vi = w.summonIndices(summoned, ci, vi)
 
-	w.markSpellEffect(ci, rule.ID)
+	w.markBookCaster(ci, rule)
 	if rule.Delivery != 2 {
 		w.markSpellEffect(vi, rule.ID)
-	}
-	// AND THE WAIT IS RELOADED ON EVERY APPLIED BOOK CAST, commanded or
-	// unbidden alike, which is what makes the floor a property of the caster
-	// rather than of the arm that reached it.
-	if w.entities[ci].Alive() {
-		w.entities[ci].CastWait = uint16(w.castRecoveryTicks(ci, originEstimate, rule))
 	}
 	// AND THE OBSERVATION BESIDE THE MARK, on the same "applied only" terms:
 	// the mark says a unit was touched and the observation says by whom, which
@@ -1125,15 +1094,19 @@ func (w *World) finishControlSpiritCast(casterID EntityID, rule SpellRule, castF
 	if ci < 0 {
 		return
 	}
-	w.markSpellEffect(ci, rule.ID)
+	w.markBookCaster(ci, rule)
 	if vi >= 0 {
 		w.markSpellEffect(vi, rule.ID)
+		obs.recordFrom(w, ci, vi, rule, false, castFromX, castFromY)
 	}
+}
+
+// markBookCaster ends every applied book cast, commanded or unbidden alike:
+// the caster takes the spell's mark and its wait is reloaded.
+func (w *World) markBookCaster(ci int, rule SpellRule) {
+	w.markSpellEffect(ci, rule.ID)
 	if w.entities[ci].Alive() {
 		w.entities[ci].CastWait = uint16(w.castRecoveryTicks(ci, originEstimate, rule))
-	}
-	if vi >= 0 {
-		obs.recordFrom(w, ci, vi, rule, false, castFromX, castFromY)
 	}
 }
 
@@ -1144,19 +1117,11 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 	caster := &w.entities[ci]
 	casterID := caster.ID
 	castFromX, castFromY := caster.X, caster.Y
-	if !caster.Alive() || !bookCaster(*caster) || !knowsSpell(*caster, spellID) {
+	rule, power, refusal := w.bookCastRow(*caster, spellID, true)
+	if refusal != "" {
 		return false
 	}
-	rule, ok := w.bookSpell(*caster, spellID)
 	arm := spellArmOf(rule.arm())
-	if !ok || (!rule.Area && !arm.pointTarget && !arm.controlSpirit) || !spellApplicable(rule) {
-		return false
-	}
-	var level int32
-	if rule.School < skillSlots {
-		level = caster.Skill[rule.School]
-	}
-	power := spellPowerUnder(w.rules, rule, level, caster.Mind)
 	if _, inside := cellIndexIn(w.bounds, x, y); !inside {
 		return false
 	}
@@ -1165,7 +1130,6 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 	}
 	// The cell form pays the one cast award the unit form does (DIV-238).
 	w.awardBookCast(ci, rule.ID)
-	refusal := ""
 	if arm.controlSpirit {
 		refusal = w.controlSpiritCellRefusal(ci, x, y)
 	} else {
@@ -1197,10 +1161,7 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 		}
 		obs.recordAt(w, ci, rule, x, y)
 	}
-	w.markSpellEffect(ci, rule.ID)
-	if w.entities[ci].Alive() {
-		w.entities[ci].CastWait = uint16(w.castRecoveryTicks(ci, originEstimate, rule))
-	}
+	w.markBookCaster(ci, rule)
 	return true
 }
 
@@ -1824,26 +1785,21 @@ func (w *World) queueBookCast(c bookCast) bool {
 	return true
 }
 
-// beginBookSpell performs every refusal that can be known at admission without
-// rolling or mutating the world, then records the wind-up. Installed rules
-// pay at admission; pre-form95 native rules retain payment at release.
-func (w *World) beginBookSpell(ci int, victim EntityID, spellID uint32) bool {
-	return w.beginBookSpellMode(ci, victim, spellID, true)
-}
-
-func (w *World) beginBookSpellOnce(ci int, victim EntityID, spellID uint32) bool {
-	return w.beginBookSpellMode(ci, victim, spellID, false)
-}
-
-func (w *World) beginBookSpellMode(ci int, victim EntityID, spellID uint32, retained bool) bool {
-	caster := w.entities[ci]
-	if w.castBeginRefusal(ci, spellID, castAim{target: victim}, retained) != "" {
+// beginBookCast starts a book cast at a unit or a cell: every refusal that can
+// be known at admission, without rolling or mutating the world, then the
+// wind-up. Installed rules pay at admission; pre-form95 native rules retain
+// payment at release.
+func (w *World) beginBookCast(ci int, aim castAim, spellID uint32, retained bool) bool {
+	if w.castBeginRefusal(ci, spellID, aim, retained) != "" {
 		return false
 	}
+	caster := w.entities[ci]
 	rule, _ := w.bookSpell(caster, spellID)
-	target := w.entities[indexOfEntity(w.entities, victim)]
-	c := bookCast{Caster: caster.ID, Target: victim, Spell: uint16(spellID), X: target.X, Y: target.Y,
-		Retained: retained}
+	c := bookCast{Caster: caster.ID, Spell: uint16(spellID), X: aim.x, Y: aim.y, AtCell: aim.atCell, Retained: retained}
+	if !aim.atCell {
+		target := w.entities[indexOfEntity(w.entities, aim.target)]
+		c.Target, c.X, c.Y = target.ID, target.X, target.Y
+	}
 	if bookAffords(caster, rule) {
 		c.Phase, c.Remaining = bookCharging, castWindupTicks(caster)
 	}
@@ -1853,7 +1809,7 @@ func (w *World) beginBookSpellMode(ci int, victim EntityID, spellID uint32, reta
 	w.entities[ci].AdmittedBookSpell = uint16(spellID)
 	// Facing is part of admission: a refusal above writes nothing, and target
 	// movement during wind-up cannot restart or retarget this action.
-	w.turnToCastAim(ci, victim, false, 0, 0)
+	w.turnToCastAim(ci, c.Target, c.AtCell, c.X, c.Y)
 	if c.Phase == bookCharging {
 		w.chargeBookCast(ci, rule)
 	}
@@ -1906,7 +1862,7 @@ func (w *World) BookSpellRefusal(casterID, victim EntityID, spellID uint32) stri
 }
 
 // BookSpellCellRefusal is BookSpellRefusal for the CELL form: why a cast of
-// spellID at (x, y) would be refused, or "" when beginBookSpellAt will accept
+// spellID at (x, y) would be refused, or "" when beginBookCast will accept
 // it. No roll, queue or field is changed.
 //
 // IT IS A SECOND ENTRY POINT AND NOT A WIDENED FIRST ONE, because the two forms
@@ -1924,112 +1880,6 @@ func (w *World) BookSpellCellRefusal(casterID EntityID, x, y int32, spellID uint
 	}
 	return w.castRefusal(castRequest{issuer: castManual, caster: ci, spell: spellID,
 		aim: castAim{x: x, y: y, atCell: true}}, false)
-}
-
-// bookSpellCellAdmissionRange is the cell form of the book admission, asked
-// through castAdmission: beginBookSpellAt asks the same verdict the read-only
-// instrument reports, so the two cannot disagree about one cast. Both read
-// areaLandingRefusal for the landing's own half. The range test is optionally
-// skipped, for the caller that asks whether a cast is refused for range alone.
-func (w *World) bookSpellCellAdmissionRange(ci int, x, y int32, spellID uint32, allowInsufficient bool, gate castGate, skipRange bool) string {
-	caster := w.entities[ci]
-	if !caster.Alive() {
-		return "caster not alive"
-	}
-	if !bookCaster(caster) {
-		return "caster has no mana pool"
-	}
-	if !knowsSpell(caster, spellID) {
-		return "spell not known"
-	}
-	rule, ok := w.bookSpell(caster, spellID)
-	if !ok {
-		return "spell row absent"
-	}
-	arm := spellArmOf(rule.arm())
-	if !rule.Area && !arm.pointTarget && !arm.controlSpirit {
-		return "spell does not target a cell"
-	}
-	if !spellApplicable(rule) {
-		return "spell has no applicable arm"
-	}
-	if _, inside := cellIndexIn(w.bounds, x, y); !inside {
-		return "cell outside the map"
-	}
-	var level int32
-	if rule.School < skillSlots {
-		level = caster.Skill[rule.School]
-	}
-	power := spellPowerUnder(w.rules, rule, level, caster.Mind)
-	if !skipRange && (cell{x: caster.X, y: caster.Y}).chebyshevTo(cell{x: x, y: y}) > spellRangeOf(w.rules, rule, power, rangeCast) {
-		return refusalCellOutOfRange
-	}
-	if w.stoneHeld(ci) || w.castActionBusy(ci, gate) {
-		return refusalCasterBusy
-	}
-	if !allowInsufficient && !bookAffords(caster, rule) {
-		return refusalNoMana
-	}
-	return ""
-}
-
-// bookSpellAdmissionRange is the unit form of the book admission, asked
-// through castAdmission, with the sight and range tests optionally skipped,
-// for the caller that asks whether a walk would admit it, and the sight test
-// alone skipped when askSight is false.
-func (w *World) bookSpellAdmissionRange(ci int, victim EntityID, spellID uint32, allowInsufficient bool, gate castGate, skipRange, askSight bool) string {
-	caster := w.entities[ci]
-	if !caster.Alive() {
-		return "caster not alive"
-	}
-	if !bookCaster(caster) {
-		return "caster has no mana pool"
-	}
-	if !knowsSpell(caster, spellID) {
-		return "spell not known"
-	}
-	rule, ok := w.bookSpell(caster, spellID)
-	if !ok {
-		return "spell row absent"
-	}
-	if !spellApplicable(rule) {
-		return "spell has no applicable arm"
-	}
-	if !castsAtActor(rule) {
-		return "spell does not target a unit"
-	}
-	vi := indexOfEntity(w.entities, victim)
-	if vi < 0 {
-		return "target absent"
-	}
-	target := w.entities[vi]
-	if !rule.Restorative && !w.spellOrderable(target, rule) {
-		return "target state refuses spell"
-	}
-	if victim == caster.ID && rule.Damaging && !rule.SelfCast {
-		return "damaging self target"
-	}
-	var level int32
-	if rule.School < skillSlots {
-		level = caster.Skill[rule.School]
-	}
-	power := spellPowerUnder(w.rules, rule, level, caster.Mind)
-	inReach := w.withinCastReach(&caster, &target, spellRangeOf(w.rules, rule, power, rangeCast), reachOrder)
-	// A target the computer mage's Group sees is refused for range alone, so
-	// out of range the mage walks into range with the cast armed (AI-760).
-	if !skipRange && askSight && castSightBodies[w.game.castSight].unseen(w, ci, vi) {
-		return refusalTargetNotVisible
-	}
-	if !skipRange && !inReach {
-		return refusalTargetOutOfRange
-	}
-	if w.stoneHeld(ci) || w.castActionBusy(ci, gate) {
-		return refusalCasterBusy
-	}
-	if !allowInsufficient && !bookAffords(caster, rule) {
-		return refusalNoMana
-	}
-	return ""
 }
 
 // castSightRule selects what a book cast at a unit asks of its target. Neither
@@ -2067,36 +1917,6 @@ var castSightBodies = [...]castSightBody{
 	castSightUnasked: {
 		unseen: func(*World, int, int) bool { return false },
 	},
-}
-
-func (w *World) beginBookSpellAt(ci int, x, y int32, spellID uint32) bool {
-	return w.beginBookSpellAtMode(ci, x, y, spellID, false)
-}
-
-func (w *World) beginBookSpellAtMode(ci int, x, y int32, spellID uint32, retained bool) bool {
-	// The refusals are the cell admission's, asked once and stated there
-	// rather than here, on beginBookSpell's own shape for the unit form. That
-	// is what makes the read-only instrument report what this function will do:
-	// a cast the instrument calls admissible and this one drops, or the other
-	// way round, is the disagreement the two exist to prevent.
-	if w.castBeginRefusal(ci, spellID, castAim{x: x, y: y, atCell: true}, retained) != "" {
-		return false
-	}
-	caster := w.entities[ci]
-	rule, _ := w.bookSpell(caster, spellID)
-	c := bookCast{Caster: caster.ID, Spell: uint16(spellID), X: x, Y: y, AtCell: true, Retained: retained}
-	if bookAffords(caster, rule) {
-		c.Phase, c.Remaining = bookCharging, castWindupTicks(caster)
-	}
-	if !w.queueBookCast(c) {
-		return false
-	}
-	w.entities[ci].AdmittedBookSpell = uint16(spellID)
-	w.turnToCastAim(ci, 0, true, x, y)
-	if c.Phase == bookCharging {
-		w.chargeBookCast(ci, rule)
-	}
-	return true
 }
 
 // stepBookCasts advances each admitted cast once. The returned set names casts

@@ -44,23 +44,15 @@ const (
 	shapeMeshRead        = "reads a mesh corner or anchor height"
 )
 
-// CheckCellProjection reports a file whose findings rose above its committed
-// count, and a file whose count fell (lower CellProjectionDebt in that commit).
-func CheckCellProjection(found []CellProjectionFinding, debt map[string]int) []string {
+// CellProjectionCounts is each file's finding count, the owners left out.
+func CellProjectionCounts(found []CellProjectionFinding) map[string]int {
 	held := map[string]int{}
-	first := map[string]CellProjectionFinding{}
 	for _, f := range found {
-		if CellProjectionOwners[f.File] != "" {
-			continue
+		if CellProjectionOwners[f.File] == "" {
+			held[f.File]++
 		}
-		if held[f.File] == 0 {
-			first[f.File] = f
-		}
-		held[f.File]++
 	}
-	return appendRatchet(nil, ratchetCounts(held, debt, "cell-geometry sites", "CellProjectionDebt", func(name string) string {
-		return fmt.Sprintf("first %s: take a cell corner or centre from cellSpace in pkg/ui/cellprojection.go", first[name])
-	}))
+	return held
 }
 
 // LoadCellProjectionFindings reads every production file under pkg/ui and

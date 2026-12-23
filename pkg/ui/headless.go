@@ -185,19 +185,8 @@ func (a *App) HeadlessRows() []PickerRow {
 	if a == nil || a.flow == nil {
 		return nil
 	}
-	switch a.flow.screen {
-	case ScreenCutsceneLibrary:
-		var rows []PickerRow
-		for _, entry := range a.seenCutscenes() {
-			rows = append(rows, PickerRow{Text: entry.Title, Choosable: true})
-		}
-		return rows
-	case ScreenEnding:
-		var rows []PickerRow
-		for _, label := range a.flow.endingButtons() {
-			rows = append(rows, PickerRow{Text: label, Choosable: true})
-		}
-		return rows
+	if rows := screenHandlers[a.flow.screen].Rows; rows != nil {
+		return rows(a)
 	}
 	p := a.headlessList()
 	if p == nil {
@@ -220,22 +209,10 @@ func (a *App) HeadlessListSelection() int {
 
 // headlessList is the visible screen's list, or nil.
 func (a *App) headlessList() *Picker {
-	var p *Picker
-	switch a.flow.screen {
-	case ScreenPicker:
-		p = a.flow.picker
-	case ScreenTown:
-		p = a.flow.townList
-	case ScreenGameMenu:
-		p = a.flow.menuList
-	case ScreenLoad:
-		p = a.flow.loadList
-	case ScreenSave:
-		if a.flow.saveScreen != nil {
-			p = a.flow.saveScreen.list
-		}
+	if list := screenHandlers[a.flow.screen].List; list != nil {
+		return list(a.flow)
 	}
-	return p
+	return nil
 }
 
 // HeadlessGameplayScreen reports the map or town behind a game/load menu. It

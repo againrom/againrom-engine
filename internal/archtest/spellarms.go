@@ -38,7 +38,7 @@ var SpellArmAllowList = map[string]struct {
 }
 
 // bookLookups are the calls taking a book spell id, with its argument index.
-var bookLookups = map[string]int{"bookSpell": 1, "bookSpellRefusal": 2, "beginBookSpellOnce": 2}
+var bookLookups = map[string]int{"bookSpell": 1, "bookSpellRefusal": 2, "beginBookCast": 2}
 
 // armCalls are the calls whose result is an arm: SpellRule.arm and ArmID,
 // World.spellArm and SpellArm, and pkg/game's own row lookup.

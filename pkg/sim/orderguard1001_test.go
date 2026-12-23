@@ -231,7 +231,7 @@ func TestAnAttackCycleRefusesAnAutomaticCastAndAdmitsAnotherAttackOrder(t *testi
 	}
 
 	manaBefore := spAt(t, w, 1).Mana
-	if w.beginBookSpell(0, 3, 1) {
+	if w.beginBookCast(0, castAim{target: 3}, 1, true) {
 		t.Fatal("automatic cast preempted an attack")
 	}
 	Step(w, nil)

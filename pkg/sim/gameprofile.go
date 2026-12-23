@@ -74,11 +74,8 @@ type gameProfile struct {
 	// scriptSeed is the non-zero register written at session start
 	// (R2-SESSION-265); zero value writes none.
 	scriptSeed scriptRegisterSeed
-	// groupActivity: how the engagement pass refreshes Group activity
-	// (groupActivityRefreshers).
-	groupActivity groupActivityRule
-	// activityMask: actor and executor activity come from the second game's
-	// script activity mask rather than first-game activity covers.
+	// activityMask: Group, actor and executor activity come from the second
+	// game's script activity mask rather than first-game activity covers.
 	activityMask bool
 
 	// formHoldsConstructedGroups: the byte form writes the constructed Group
@@ -320,7 +317,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				objectives:                 objectivesOwn,
 				dropsEmptyScript:           true,
 				scriptSeed:                 scriptRegisterSeed{},
-				groupActivity:              groupActivityByCover,
 				activityMask:               false,
 				formHoldsConstructedGroups: false,
 				nativeEffectDriver:         false,
@@ -397,7 +393,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				objectives:                 objectivesInBank,
 				dropsEmptyScript:           false,
 				scriptSeed:                 scriptRegisterSeed{register: 901, value: 1},
-				groupActivity:              groupActivityByMask,
 				activityMask:               true,
 				formHoldsConstructedGroups: true,
 				nativeEffectDriver:         true,

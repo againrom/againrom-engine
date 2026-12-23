@@ -1117,7 +1117,7 @@ func (a *App) namedSounds() NamedSoundBank {
 // and does not depend on which one it is.
 func (a *App) SetCursorRegistry(reg *CursorRegistry) {
 	a.flow.cursor.SetRegistry(reg)
-	if exit, ok := screenExitCursor(a.flow.screen); ok {
+	if exit := screenHandlers[a.flow.screen].Cursor; exit != "" {
 		a.flow.surfaceTransition(exit)
 	}
 }
@@ -4400,7 +4400,7 @@ func (a *App) cursorPlacement() (CursorPlacement, bool) {
 //
 // NO PICTURE IS THE ORDINARY STATE before a registry is installed. It is not
 // the ordinary state on the picker or the load list: those screens run no
-// surface transition (flow.screenExitCursor), and B2's persistence rule then
+// surface transition (ScreenHandler.Cursor), and B2's persistence rule then
 // leaves whatever the previous screen set current, which is what is drawn.
 //
 // THE PICTURE IS SCALED BY THE CANVAS PLACEMENT. Every other pixel of these

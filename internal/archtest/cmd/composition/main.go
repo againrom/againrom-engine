@@ -1,4 +1,4 @@
-// composition prints a fresh CompositionBaseline for
+// composition prints the fresh counts for
 // internal/archtest/composition_baseline.go by measuring the live tree, and
 // lists every coordination point it counted so the number can be argued with.
 package main

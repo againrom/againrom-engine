@@ -144,13 +144,6 @@ func AreaArmSites(files map[string]string, arms map[int64]bool) (map[string]int,
 	return out, vs
 }
 
-// CheckAreaArmSites reports a count above or below its committed one.
-func CheckAreaArmSites(got, committed map[string]int) []Violation {
-	return ratchetCounts(got, committed, "arm sites", "CommittedAreaArmSites", func(string) string {
-		return "an area arm's property belongs in a row of " + AreaArmTableFile
-	})
-}
-
 // CheckSpellValues reports every range or duration formula outside its file.
 func CheckSpellValues(files map[string]string) []Violation {
 	values, ok := files[SpellValuesFile]

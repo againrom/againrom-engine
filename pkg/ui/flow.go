@@ -96,35 +96,8 @@ const (
 )
 
 func (s Screen) String() string {
-	switch s {
-	case ScreenCutsceneLibrary:
-		return "cutscenes"
-	case ScreenCredits:
-		return "credits"
-	case ScreenEnding:
-		return "ending"
-	case ScreenMenu:
-		return "menu"
-	case ScreenPicker:
-		return "picker"
-	case ScreenMap:
-		return "map"
-	case ScreenChargen:
-		return "chargen"
-	case ScreenTown:
-		return "town"
-	case ScreenGameMenu:
-		return "gamemenu"
-	case ScreenLoad:
-		return "load"
-	case ScreenSave:
-		return "save"
-	case ScreenDocuments:
-		return "documents"
-	case ScreenCutscene:
-		return "cutscene"
-	case ScreenMod:
-		return "mod"
+	if name := screenHandlers[s].Name; name != "" {
+		return name
 	}
 	return "unknown"
 }
@@ -881,30 +854,6 @@ func (f *flow) surfaceTransition(exit string) {
 	f.cursor.SetCursor(exit)
 }
 
-// screenExitCursor is the cursor each of this build's screens ends its own
-// surface transition on, and whether that screen runs one at all. It is the
-// whole of the screen-to-cursor mapping: one table, read by setScreen and by
-// nothing else.
-//
-// THE MAPPING IS AUTHORED where this build's screen set does not correspond
-// one to one with the original's seventeen transition routines. Menu, chargen,
-// map and town are the four with a decoded counterpart (MENU-CURSOR-046 for
-// the menu's `select` exit; TOWN-372 for the rest, at Medium on which routine
-// is which surface). Picker, load, the in-game menu and the documents panel
-// run no transition,
-// which stands in for TOWN-372's five-routine "sets no cursor" family without
-// claiming correspondence to any one of the five: B2's persistence rule is
-// what makes that safe, since the previous screen's cursor stays current.
-func screenExitCursor(s Screen) (string, bool) {
-	switch s {
-	case ScreenMenu:
-		return "select", true
-	case ScreenChargen, ScreenTown, ScreenMap, ScreenEnding, ScreenCutsceneLibrary, ScreenCredits:
-		return "default", true
-	}
-	return "", false
-}
-
 // setScreen is THE ONE SITE THAT ASSIGNS f.screen, and that is what makes the
 // surface transition a property of arriving at a screen rather than of the
 // path taken to it. cursorlifecycle_test.go asserts by source scan that this
@@ -926,7 +875,7 @@ func (f *flow) setScreen(s Screen) {
 		f.ending = EndingView{}
 		f.endingPage, f.endingTop, f.endingFocus, f.endingPress = 0, 0, 0, buttonLatch{}
 	}
-	if exit, ok := screenExitCursor(s); ok {
+	if exit := screenHandlers[s].Cursor; exit != "" {
 		f.surfaceTransition(exit)
 	}
 	f.screen = s
@@ -1594,82 +1543,36 @@ func (f *flow) syncCadence(reset bool) {
 // is a statement about where this is CALLED FROM, and this method's own
 // contract is unchanged.
 func (f *flow) escape() (exit bool) {
-	switch f.screen {
-	case ScreenMap:
-		// ESCAPE OPENS THE MINI-MENU AND NO LONGER LEAVES. Leaving is that menu's
-		// EXIT row, which runs exactly the two statements this arm used to. The
-		// alternative — a second key for the menu, with Escape still leaving —
-		// was rejected: the menu's four entries include EXIT, so a menu Escape
-		// does not reach is a menu with a redundant row and a player who still
-		// leaves his mission by reflex.
-		f.openGameMenu(ScreenMap)
-		return false
-	case ScreenGameMenu:
-		f.closeGameMenu()
-		return false
-	case ScreenLoad, ScreenSave:
-		if v, ok := f.openPage(); ok && v.ui.mismatch != nil {
-			f.closeModMismatch()
-		} else if ok && v.ui.connect.open() {
-			f.cancelConnection()
-		} else if ok {
-			f.cancelPage(v)
-		}
-		return false
-	case ScreenDocuments:
-		// ESCAPE IS THIS BUILD'S OWN and not the original's (DIV-304).
-		// MENU-DOC-009 gives the panel one way out, the OK button, and
-		// says nothing about a key. Escape unwinds one screen at a time
-		// everywhere else in this method, and a panel that a stuck
-		// pointer cannot leave is worse than a key the original did not
-		// have; it reaches the same statement OK does.
-		f.closeCover()
-		return false
-	case ScreenPicker:
-		f.toMenu()
-		f.clearMessage()
-		return false
-	case ScreenChargen:
-		// The screen holds no window and no map of its own to tear down —
-		// unlike leaveMap, there is nothing here to release — so switching
-		// screens is the whole of it.
-		//
-		// IT RETURNS TO THE SCREEN IT WAS ARMED FROM, not to a constant (0140). A
-		// player who reached generation from a picker row instead gets the map
-		// list back with his place in it kept: unwinding him two screens for
-		// backing out of one would lose the row he was on, and the picker is as
-		// intact behind this screen as the menu is.
-		f.setScreen(f.chargenBack)
-		f.clearMessage()
-		return false
-	case ScreenTown:
-		if f.advanceTownDialogue() || f.closeTownBox() {
-			return false
-		}
-		// Escape unwinds a room at a time: the town is several rooms behind one
-		// Screen value, and answers false only at the square.
-		//
-		// THE SEAM IS NOT DROPPED. town outlives the screen deliberately
-		// (see its own field comment): the player may leave the town and a
-		// mission may still end into it.
-		if f.town != nil && f.town.Back() {
-			f.refreshTown()
-			f.clearMessage()
-			f.settleCover()
-			return false
-		}
-		// AT THE SQUARE IT OPENS THE MINI-MENU, which is the map screen's own
-		// change applied here: the room unwind keeps first refusal on the press,
-		// and leaving the town for the menu is now that menu's EXIT row.
-		f.openGameMenu(ScreenTown)
-		return false
-	case ScreenEnding:
-		f.endingBack()
-		return false
-	case ScreenMod:
-		f.closeModScreen()
-		return false
-	default:
+	unwind := screenHandlers[f.screen].Escape
+	if unwind == nil {
 		return true
 	}
+	unwind(f)
+	return false
+}
+
+// escapePage closes the list page's open question first, then the page.
+func (f *flow) escapePage() {
+	if v, ok := f.openPage(); ok && v.ui.mismatch != nil {
+		f.closeModMismatch()
+	} else if ok && v.ui.connect.open() {
+		f.cancelConnection()
+	} else if ok {
+		f.cancelPage(v)
+	}
+}
+
+// escapeTown unwinds the town a room at a time and opens the mini-menu at the
+// square. The town outlives the screen: a mission may still end into it.
+func (f *flow) escapeTown() {
+	if f.advanceTownDialogue() || f.closeTownBox() {
+		return
+	}
+	if f.town != nil && f.town.Back() {
+		f.refreshTown()
+		f.clearMessage()
+		f.settleCover()
+		return
+	}
+	f.openGameMenu(ScreenTown)
 }

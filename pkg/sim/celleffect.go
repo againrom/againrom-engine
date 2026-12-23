@@ -1055,16 +1055,12 @@ func entityCoversCell(e *Entity, x, y int32) bool {
 	return x >= e.X && y >= e.Y && x < e.X+side && y < e.Y+side
 }
 
-// applyPrismatic is Prismatic Spray's own arm (MAGIC-SING-019 (g)). Both
+// applyPrismaticItem is Prismatic Spray's own arm (MAGIC-SING-019 (g)). Both
 // delivery arms apply prismaticVictims' list and answer each victim's cell in
 // that order, read before the apply: the drawing tier stamps one figure per
 // entry (MAGIC-SPRAY-136). The secondaries pass the caster group's filters;
 // the primary bypasses them and passes only the shared target gate, so a body
 // above -10 takes its ray (DIV-072).
-func (w *World) applyPrismatic(ci, ti int, rule SpellRule, power int32) []CellPoint {
-	return w.applyPrismaticItem(ci, ti, rule, power, false)
-}
-
 func (w *World) applyPrismaticItem(ci, ti int, rule SpellRule, power int32, itemCast bool) []CellPoint {
 	rule.itemCast = itemCast
 	if rule.Delivery == 2 {

@@ -80,7 +80,7 @@ func TestComputerSupportUsesTheExistingAdmission(t *testing.T) {
 			w.attached = append(w.attached, ActiveEffect{Target: 1, Spell: 27, Remaining: 200, Kind: EffectAbsorption, Mode: EffectDuration, Magnitude: 3})
 		}, false},
 		{"a paid cast keeps the caster", func(w *World) {
-			if !w.beginBookSpellOnce(0, 1, 27) {
+			if !w.beginBookCast(0, castAim{target: 1}, 27, false) {
 				t.Fatal("fixture Shield refused")
 			}
 		}, false},

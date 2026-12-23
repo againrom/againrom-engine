@@ -41,7 +41,7 @@ func TestLiveAreaArmSitesMatchTheirBaseline(t *testing.T) {
 	for _, v := range vs {
 		t.Error(v)
 	}
-	if bad := CheckAreaArmSites(got, CommittedAreaArmSites); len(bad) != 0 {
+	if bad := CommittedAreaArmSites.Check(got); len(bad) != 0 {
 		for _, v := range bad {
 			t.Error(v)
 		}
@@ -103,10 +103,6 @@ func b(spell uint16, n int) bool { return spell == 21 || n == 3 }
 	want := map[string]int{"pkg/sim/a.go": 7, "pkg/game/b.go": 1}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("sites %v, want %v", got, want)
-	}
-	vs = CheckAreaArmSites(got, map[string]int{"pkg/sim/a.go": 9, "pkg/sim/c.go": 1})
-	if len(vs) != 3 {
-		t.Fatalf("violations %v, want a fall, a new file and a gone file", vs)
 	}
 }
 

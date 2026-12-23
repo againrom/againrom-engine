@@ -5,43 +5,77 @@ import (
 	"time"
 )
 
-// ScreenHandler is what a screen contributes to the application's three
-// dispatches; a nil member is a dispatch the screen takes no part in.
+// ScreenHandler is everything the application asks of a screen by its
+// identity; a nil member is a question the screen has no part in.
 //
+//   - Name is the screen's name in scenarios and reports.
+//   - Cursor is the cursor an arrival at the screen ends its surface transition
+//     on. The four decoded ones are the menu's select (MENU-CURSOR-046) and the
+//     default of generation, map and town (TOWN-372, Medium on which routine is
+//     which surface). A screen with none runs no transition, and the previous
+//     screen's cursor stays current.
 //   - Step runs one tick of input and reports whether the program should exit;
 //     App.step's deferred steps read the input as Step leaves it.
 //   - OwnsTick runs Step ahead of the shared input steps (cover, focus,
 //     cheats, Escape, function keys) and ends the tick there.
+//   - Escape unwinds the screen by one step; without it Escape exits the program.
 //   - Compose builds the screen's CPU frame, or reports that it has none.
 //   - Draw paints the screen onto the application canvas.
 //   - Page answers the list page the screen shows; nil when it shows none.
+//   - List is the screen's list, and Rows its rows where it holds no list.
 type ScreenHandler struct {
+	Name     string
+	Cursor   string
 	Step     func(a *App, in *appInput, now time.Time) (exit bool)
 	OwnsTick bool
+	Escape   func(f *flow)
 	Compose  func(a *App) (*image.RGBA, error)
 	Draw     func(a *App)
 	Page     func(f *flow) (pageView, bool)
+	List     func(f *flow) *Picker
+	Rows     func(a *App) []PickerRow
 }
 
-// screenHandlers is the registry, keyed by Screen. App.step, composeScreen and
-// Draw look a screen up here.
+// screenHandlers is the registry, keyed by Screen.
 var screenHandlers = map[Screen]ScreenHandler{}
 
 func init() {
+	screenHandlers[ScreenCutscene] = ScreenHandler{Name: "cutscene"}
 	screenHandlers[ScreenCutsceneLibrary] = ScreenHandler{
+		Name:     "cutscenes",
+		Cursor:   "default",
 		Step:     stepMediaScreen,
 		OwnsTick: true,
 		Compose:  func(a *App) (*image.RGBA, error) { return a.composeCutsceneLibrary(), nil },
 		Draw:     drawMediaScreen,
+		Rows: func(a *App) []PickerRow {
+			var titles []string
+			for _, entry := range a.seenCutscenes() {
+				titles = append(titles, entry.Title)
+			}
+			return choosableRows(titles)
+		},
 	}
 	screenHandlers[ScreenCredits] = ScreenHandler{
+		Name:     "credits",
+		Cursor:   "default",
 		Step:     stepMediaScreen,
 		OwnsTick: true,
 		Compose:  func(a *App) (*image.RGBA, error) { return a.composeCredits(), nil },
 		Draw:     drawMediaScreen,
 	}
-	screenHandlers[ScreenMap] = ScreenHandler{Step: (*App).stepMap}
+	screenHandlers[ScreenMap] = ScreenHandler{
+		Name:   "map",
+		Cursor: "default",
+		Step:   (*App).stepMap,
+		// Escape opens the mini-menu; its EXIT row leaves the mission.
+		Escape: func(f *flow) { f.openGameMenu(ScreenMap) },
+	}
 	screenHandlers[ScreenEnding] = ScreenHandler{
+		Name:   "ending",
+		Cursor: "default",
+		Escape: (*flow).endingBack,
+		Rows:   func(a *App) []PickerRow { return choosableRows(a.flow.endingButtons()) },
 		Step: func(a *App, in *appInput, _ time.Time) bool {
 			a.stepEnding(*in)
 			return false
@@ -50,7 +84,9 @@ func init() {
 		Draw:    (*App).drawEnding,
 	}
 	screenHandlers[ScreenMenu] = ScreenHandler{
-		Step: func(a *App, in *appInput, _ time.Time) bool { return a.stepMenu(*in) },
+		Name:   "menu",
+		Cursor: "select",
+		Step:   func(a *App, in *appInput, _ time.Time) bool { return a.stepMenu(*in) },
 		Compose: func(a *App) (*image.RGBA, error) {
 			pix := a.assets.Compose(a.sel.State())
 			a.drawMenuLabel(pix)
@@ -60,6 +96,12 @@ func init() {
 		Draw: (*App).drawMenu,
 	}
 	screenHandlers[ScreenPicker] = ScreenHandler{
+		Name: "picker",
+		Escape: func(f *flow) {
+			f.toMenu()
+			f.clearMessage()
+		},
+		List: func(f *flow) *Picker { return f.picker },
 		Step: func(a *App, in *appInput, _ time.Time) bool {
 			a.stepPicker(*in)
 			return false
@@ -67,6 +109,14 @@ func init() {
 		Draw: (*App).drawPicker,
 	}
 	screenHandlers[ScreenChargen] = ScreenHandler{
+		Name:   "chargen",
+		Cursor: "default",
+		// Generation returns to the screen it was armed from, a picker with
+		// the player's place in it kept.
+		Escape: func(f *flow) {
+			f.setScreen(f.chargenBack)
+			f.clearMessage()
+		},
 		Step: func(a *App, in *appInput, now time.Time) bool {
 			a.stepChargen(*in, now)
 			return false
@@ -75,6 +125,10 @@ func init() {
 		Draw:    (*App).drawChargen,
 	}
 	screenHandlers[ScreenTown] = ScreenHandler{
+		Name:   "town",
+		Cursor: "default",
+		Escape: (*flow).escapeTown,
+		List:   func(f *flow) *Picker { return f.townList },
 		Step: func(a *App, in *appInput, now time.Time) bool {
 			a.holdMapUnderCover(*in, now)
 			if a.flow.screen == ScreenTown {
@@ -86,6 +140,9 @@ func init() {
 		Draw:    (*App).drawTown,
 	}
 	screenHandlers[ScreenGameMenu] = ScreenHandler{
+		Name:   "gamemenu",
+		Escape: (*flow).closeGameMenu,
+		List:   func(f *flow) *Picker { return f.menuList },
 		Step: func(a *App, in *appInput, now time.Time) bool {
 			a.holdMapUnderMenu(*in, now)
 			return a.stepGameMenu(*in)
@@ -93,11 +150,14 @@ func init() {
 		Compose: (*App).composeTownScreen,
 		Draw:    (*App).drawTown,
 	}
-	screenHandlers[ScreenLoad] = listPageHandler(
+	screenHandlers[ScreenLoad] = listPageHandler("load",
 		func(a *App, in appInput, now time.Time) { a.flow.menuPlacement().underlay.hold(a, in, now) },
 		func(f *flow) (pageView, bool) { return f.loadView(), true })
-	screenHandlers[ScreenSave] = listPageHandler((*App).holdMapUnderMenu, (*flow).saveView)
+	screenHandlers[ScreenSave] = listPageHandler("save", (*App).holdMapUnderMenu, (*flow).saveView)
 	screenHandlers[ScreenDocuments] = ScreenHandler{
+		Name: "documents",
+		// Escape is this build's own way out beside OK (DIV-304).
+		Escape: (*flow).closeCover,
 		Step: func(a *App, in *appInput, now time.Time) bool {
 			a.holdMapUnderCover(*in, now)
 			a.stepDocuments(*in)
@@ -117,8 +177,10 @@ func init() {
 // listPageHandler is a list page screen: what the screen holds under the
 // page, and the page it shows. Every list page screen steps, composes and
 // draws through the page's one builder.
-func listPageHandler(hold func(a *App, in appInput, now time.Time), page func(f *flow) (pageView, bool)) ScreenHandler {
+func listPageHandler(name string, hold func(a *App, in appInput, now time.Time), page func(f *flow) (pageView, bool)) ScreenHandler {
 	return ScreenHandler{
+		Name:   name,
+		Escape: (*flow).escapePage,
 		Step: func(a *App, in *appInput, now time.Time) bool {
 			hold(a, *in, now)
 			if v, ok := page(a.flow); ok {
@@ -129,7 +191,20 @@ func listPageHandler(hold func(a *App, in appInput, now time.Time), page func(f 
 		Compose: (*App).composeListPage,
 		Draw:    (*App).drawList,
 		Page:    page,
+		List: func(f *flow) *Picker {
+			v, _ := page(f)
+			return v.list
+		},
 	}
+}
+
+// choosableRows are list rows that can each be chosen.
+func choosableRows(texts []string) []PickerRow {
+	var rows []PickerRow
+	for _, text := range texts {
+		rows = append(rows, PickerRow{Text: text, Choosable: true})
+	}
+	return rows
 }
 
 // stepMediaScreen steps the cutscene library or the credits.

@@ -4,7 +4,7 @@ import "testing"
 
 func TestBlockedManualTeleportReplacesCurrentAction(t *testing.T) {
 	w := manualCastWorld(t)
-	if !w.beginBookSpellOnce(0, 2, 1) {
+	if !w.beginBookCast(0, castAim{target: 2}, 1, false) {
 		t.Fatal("predecessor refused")
 	}
 	w.grid[3*16+6] = 1

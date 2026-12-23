@@ -193,7 +193,6 @@ func TestRuleRowsAgreeWithTheirGates(t *testing.T) {
 		p := newGameProfile(d)
 		second := d == ScriptROM2
 		for name, ok := range map[string]bool{
-			"activity":  (p.groupActivity == groupActivityByMask) == p.activityMask,
 			"tickClock": (p.tickClock == nativeTickClock) == second,
 			"decayWalk": (p.decayWalk == nativeDecayWalk) == second,
 		} {

@@ -27,13 +27,7 @@ const (
 
 type rom2ScriptState struct {
 	Scenario ScenarioBank
-	Groups   []rom2GroupActivity
-}
-
-type rom2GroupActivity struct {
-	Owner  uint32
-	Group  uint32
-	Forced bool
+	Groups   []CurrentROM2GroupActivity
 }
 
 func NewROM2Script(checks []ScriptCheck, instants []ScriptInstant, triggers []ScriptTrigger) (*Script, error) {
@@ -184,7 +178,7 @@ func (w *World) initializeROM2Script() {
 	}
 	w.rom2 = &rom2ScriptState{Scenario: NewGameScenarioBank()} // R2-SESSION-023
 	for _, g := range w.groups {
-		w.rom2.Groups = append(w.rom2.Groups, rom2GroupActivity{Owner: g.owner, Group: g.group})
+		w.rom2.Groups = append(w.rom2.Groups, CurrentROM2GroupActivity{Owner: g.owner, Group: g.group})
 	}
 	for _, c := range w.script.checks {
 		if c.Op == ScriptCheckGroupCount {

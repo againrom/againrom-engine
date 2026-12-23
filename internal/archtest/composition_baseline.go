@@ -36,7 +36,8 @@ package archtest
 // short coordinators, and none of them reaches three components alone.
 // 15 to 12: gameOptionValues, setGameOption and LoadOptions walk the option
 // rows, whose functions each reach one component.
-var CommittedComposition = CompositionBaseline{
-	Fields:       79,
-	Coordinators: 11,
-}
+var CommittedComposition = Ratchet{What: "composition root", Record: "CommittedComposition",
+	Instead: "move the new state or the new reach", Committed: map[string]int{
+		compositionFields:       79,
+		compositionCoordinators: 11,
+	}}

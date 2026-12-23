@@ -20,13 +20,13 @@ const (
 	ShapeRefusalTest = "refusal-test" // == or != with a cast refusal, or a case naming one
 )
 
-// castFoldNames are the busy folds and the two admission bodies that only
+// castFoldNames are the busy folds and the admission body that only
 // the boundary calls. orderState.castBusy and retainsOldStrike are defined
 // elsewhere and asked only there.
 var castFoldNames = map[string]bool{
 	"actorCastBusy": true, "actorActionBusy": true, "retainedCastBusy": true, "castBusy": true,
 	"strikeHoldsCast": true, "replaceRetainedCast": true, "retainsOldStrike": true,
-	"bookSpellAdmissionRange": true, "bookSpellCellAdmissionRange": true,
+	"castAdmission": true,
 }
 
 // CastRequestAllowList names the sites the guard admits, keyed "file shape",

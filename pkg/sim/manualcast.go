@@ -164,10 +164,8 @@ func (w *World) castAfterStrike(i int, c Command) bool {
 // before it: the turn, the wind-up, the release and the recovery follow. A
 // player's cast and the automatic cast both start here.
 func (w *World) castOrder(i int, c Command) bool {
-	if c.Kind == KindCastAt {
-		return w.beginBookSpellAt(i, c.X, c.Y, uint32(c.Spell))
-	}
-	return w.beginBookSpellOnce(i, EntityID(uint32(c.X)), uint32(c.Y))
+	r := manualRequestOf(i, c)
+	return w.beginBookCast(i, r.aim, r.spell, false)
 }
 
 // castAfterWindUp keeps a manual cast as the caster's next order while a paid

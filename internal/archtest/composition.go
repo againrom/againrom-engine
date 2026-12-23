@@ -56,12 +56,15 @@ type FileComponents struct {
 	Components []string
 }
 
-// CompositionBaseline is the one committed record of both ratcheted numbers.
-// Each may only fall; a fall requires updating this value in the same commit,
-// and a rise is a regression the check reports.
-type CompositionBaseline struct {
-	Fields       int
-	Coordinators int
+// The two ratcheted counts of the composition root by name.
+const (
+	compositionFields       = "fields"
+	compositionCoordinators = "coordinators"
+)
+
+// Counts are the report's two ratcheted numbers.
+func (r CompositionReport) Counts() map[string]int {
+	return map[string]int{compositionFields: r.Fields, compositionCoordinators: len(r.Coordination)}
 }
 
 // LoadComposition measures pkg/game's composition root: the field count is
@@ -224,27 +227,4 @@ func funcLabel(fd *ast.FuncDecl) string {
 		}
 	}
 	return fd.Name.Name
-}
-
-// CheckComposition compares a measured report against the committed baseline
-// and returns every violation. Both numbers ratchet downward only.
-func CheckComposition(report CompositionReport, baseline CompositionBaseline) []string {
-	var out []string
-	out = append(out, ratchetDown("composition root fields", report.Fields, baseline.Fields,
-		"internal/archtest/composition_baseline.go: Fields")...)
-	out = append(out, ratchetDown("coordination points", len(report.Coordination), baseline.Coordinators,
-		"internal/archtest/composition_baseline.go: Coordinators")...)
-	return out
-}
-
-func ratchetDown(what string, got, want int, field string) []string {
-	switch {
-	case got == want:
-		return nil
-	case got > want:
-		return []string{fmt.Sprintf("%s rose from %d to %d: regression, move the new state or the new reach rather than raising %s",
-			what, want, got, field)}
-	default:
-		return []string{fmt.Sprintf("%s fell from %d to %d: set %s to %d in the same commit", what, want, got, field, got)}
-	}
 }

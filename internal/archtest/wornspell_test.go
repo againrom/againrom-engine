@@ -14,7 +14,7 @@ func TestLiveSpellDeletionsMatchTheirBaseline(t *testing.T) {
 	for _, v := range vs {
 		t.Error(v)
 	}
-	for _, v := range CheckSpellDeletionSites(got, CommittedSpellDeletionSites) {
+	for _, v := range CommittedSpellDeletionSites.Check(got) {
 		t.Errorf("%s (measured %v)", v, got)
 	}
 }
@@ -44,14 +44,5 @@ func TestSpellDeletionSitesAreFound(t *testing.T) {
 		if got[name] != n {
 			t.Fatalf("SpellDeletionSites = %v, want %v", got, want)
 		}
-	}
-	if vs := CheckSpellDeletionSites(got, map[string]int{"pkg/game/a.go": 1, "pkg/game/b.go": 1, "pkg/sim/c.go": 1}); len(vs) != 0 {
-		t.Fatalf("the committed counts refused: %v", vs)
-	}
-	if vs := CheckSpellDeletionSites(got, map[string]int{"pkg/game/a.go": 1, "pkg/game/b.go": 1}); len(vs) != 1 {
-		t.Fatalf("a new deletion file: %v, want one violation", vs)
-	}
-	if vs := CheckSpellDeletionSites(got, map[string]int{"pkg/game/a.go": 1, "pkg/game/b.go": 1, "pkg/sim/c.go": 2}); len(vs) != 1 {
-		t.Fatalf("a fallen count: %v, want one violation", vs)
 	}
 }

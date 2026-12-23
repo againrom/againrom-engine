@@ -304,7 +304,7 @@ func TestCadence1045ManaLostDuringChargeSeparatesRetainedAndOneShot(t *testing.T
 		arm      func(*World)
 	}{
 		{"retained", true, func(w *World) {
-			if !w.beginBookSpell(0, 2, 1) {
+			if !w.beginBookCast(0, castAim{target: 2}, 1, true) {
 				t.Fatal("retained AI producer refused the fixture")
 			}
 		}},

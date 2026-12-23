@@ -36,32 +36,31 @@ func TestLiveCompositionMatchesItsBaseline(t *testing.T) {
 	if sum != report.Fields {
 		t.Fatalf("component field counts sum to %d, total says %d", sum, report.Fields)
 	}
-	for _, v := range CheckComposition(report, CommittedComposition) {
+	for _, v := range CommittedComposition.Check(report.Counts()) {
 		t.Error(v)
 	}
 }
 
-// TestCheckCompositionRatchets holds the evaluator itself against a table, so
-// the direction of each number is decided here rather than by whichever tree
-// happens to be checked out.
-func TestCheckCompositionRatchets(t *testing.T) {
-	base := CompositionBaseline{Fields: 81, Coordinators: 18}
+// TestRatchetReportsEveryMove holds the one evaluator against a table: a rise,
+// a new name, a fall and a gone name are each one violation.
+func TestRatchetReportsEveryMove(t *testing.T) {
+	r := Ratchet{What: "sites", Record: "Committed", Instead: "use the builder", Committed: map[string]int{"a": 2, "b": 1}}
 	cases := []struct {
 		name    string
-		report  CompositionReport
+		got     map[string]int
 		want    int
 		wantSub string
 	}{
-		{"equal", reportOf(81, 18), 0, ""},
-		{"a field added", reportOf(82, 18), 1, "rose from 81 to 82"},
-		{"a field removed", reportOf(80, 18), 1, "fell from 81 to 80"},
-		{"a new coordination point", reportOf(81, 19), 1, "rose from 18 to 19"},
-		{"a coordination point removed", reportOf(81, 17), 1, "fell from 18 to 17"},
-		{"both moved", reportOf(80, 17), 2, "fell"},
+		{"equal", map[string]int{"a": 2, "b": 1}, 0, ""},
+		{"a rise", map[string]int{"a": 3, "b": 1}, 1, "a: sites rose from 2 to 3; use the builder"},
+		{"a new name", map[string]int{"a": 2, "b": 1, "c": 1}, 1, "c: sites rose from 0 to 1"},
+		{"a fall", map[string]int{"a": 1, "b": 1}, 1, "a: sites fell from 2 to 1; write it into Committed"},
+		{"a gone name", map[string]int{"a": 2}, 1, "b: sites fell from 1 to 0"},
+		{"both moved", map[string]int{"a": 1}, 2, "fell"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			got := CheckComposition(c.report, base)
+			got := r.Check(c.got)
 			if len(got) != c.want {
 				t.Fatalf("violations = %v, want %d", got, c.want)
 			}
@@ -70,14 +69,6 @@ func TestCheckCompositionRatchets(t *testing.T) {
 			}
 		})
 	}
-}
-
-func reportOf(fields, coordinators int) CompositionReport {
-	r := CompositionReport{Fields: fields}
-	for i := 0; i < coordinators; i++ {
-		r.Coordination = append(r.Coordination, FileComponents{File: "x.go"})
-	}
-	return r
 }
 
 func contains(list []string, sub string) bool {

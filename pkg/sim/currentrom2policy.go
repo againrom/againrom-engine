@@ -11,6 +11,8 @@ import (
 	"againrom/pkg/scriptprofile"
 )
 
+// CurrentROM2GroupActivity is one Group's script activity, in the World and
+// in a save's policy.
 type CurrentROM2GroupActivity struct {
 	Owner, Group uint32
 	Forced       bool
@@ -67,45 +69,32 @@ func (p *CurrentROM2Policy) UnmarshalJSON(raw []byte) error {
 	if err != nil || len(bank) != 1024 {
 		return fmt.Errorf("sim: current ROM2 scenario bank must contain 1024 values")
 	}
+	if len(fields.Groups) == 0 {
+		return fmt.Errorf("sim: current ROM2 policy names no group activity")
+	}
 	groups, err := currentROM2Rows[CurrentROM2GroupActivity](fields.Groups, maxROM2Groups)
 	if err != nil {
 		return err
 	}
-	var registers []int32
-	if len(fields.Registers) != 0 {
-		limit := scriptprofile.SecondRegisters - scriptRegisters
-		registers, err = currentROM2Rows[int32](fields.Registers, limit)
-		if err != nil {
-			return err
-		}
+	registers, err := currentROM2Rows[int32](fields.Registers, scriptprofile.SecondRegisters-scriptRegisters)
+	if err != nil {
+		return err
 	}
-	var cellExtras []CurrentROM2CellExtra
-	if len(fields.CellExtras) != 0 {
-		cellExtras, err = currentROM2Rows[CurrentROM2CellExtra](fields.CellExtras, 65536)
-		if err != nil {
-			return err
-		}
+	cellExtras, err := currentROM2Rows[CurrentROM2CellExtra](fields.CellExtras, 65536)
+	if err != nil {
+		return err
 	}
-	var cellOrder []uint16
-	if len(fields.CellOrder) != 0 {
-		cellOrder, err = currentROM2Rows[uint16](fields.CellOrder, 65536)
-		if err != nil {
-			return err
-		}
+	cellOrder, err := currentROM2Rows[uint16](fields.CellOrder, 65536)
+	if err != nil {
+		return err
 	}
-	var commands []SavedCommand
-	if len(fields.Commands) != 0 {
-		commands, err = currentROM2Rows[SavedCommand](fields.Commands, 65536)
-		if err != nil {
-			return err
-		}
+	commands, err := currentROM2Rows[SavedCommand](fields.Commands, 65536)
+	if err != nil {
+		return err
 	}
-	var players []SavedPlayerTable
-	if len(fields.Players) != 0 {
-		players, err = currentROM2Rows[SavedPlayerTable](fields.Players, maxSavedPlayerTables)
-		if err != nil {
-			return err
-		}
+	players, err := currentROM2Rows[SavedPlayerTable](fields.Players, maxSavedPlayerTables)
+	if err != nil {
+		return err
 	}
 	next := CurrentROM2Policy{
 		Groups: groups, Registers: registers, WideStances: fields.WideStances,
@@ -126,16 +115,8 @@ func (p *CurrentROM2Policy) validate() error {
 	if err := p.innRecords.validate(); err != nil {
 		return err
 	}
-	if len(p.Groups) > maxROM2Groups {
-		return fmt.Errorf("sim: current ROM2 group activity exceeds its bound")
-	}
-	for i, g := range p.Groups {
-		if i > 0 {
-			prior := p.Groups[i-1]
-			if g.Owner < prior.Owner || g.Owner == prior.Owner && g.Group <= prior.Group {
-				return fmt.Errorf("sim: current ROM2 group activity is not canonical")
-			}
-		}
+	if err := groupActivityFault(p.Groups); err != nil {
+		return err
 	}
 	if want := scriptprofile.SecondRegisters - scriptRegisters; len(p.Registers) != 0 && len(p.Registers) != want {
 		return fmt.Errorf("sim: current ROM2 registers must hold %d values, got %d", want, len(p.Registers))
@@ -181,9 +162,7 @@ func (w *World) currentROM2Policy() *CurrentROM2Policy {
 	if outer := w.relations.appendOuter(nil); slices.ContainsFunc(outer, func(c byte) bool { return c != 0 }) {
 		p.WideStances = outer
 	}
-	for _, g := range w.rom2.Groups {
-		p.Groups = append(p.Groups, CurrentROM2GroupActivity{g.Owner, g.Group, g.Forced})
-	}
+	p.Groups = append(p.Groups, w.rom2.Groups...)
 	if w.sessionExtras != (SessionExtras{}) {
 		ex := w.sessionExtras
 		p.Session = &ex
@@ -225,10 +204,7 @@ func (w *World) restoreCurrentROM2Policy(p *CurrentROM2Policy) error {
 			return fmt.Errorf("sim: current ROM2 wide stances do not fit a %d-Player relation", w.players())
 		}
 	}
-	state := &rom2ScriptState{Scenario: p.Scenario}
-	for _, g := range p.Groups {
-		state.Groups = append(state.Groups, rom2GroupActivity{g.Owner, g.Group, g.Forced})
-	}
+	state := &rom2ScriptState{Scenario: p.Scenario, Groups: append([]CurrentROM2GroupActivity(nil), p.Groups...)}
 	w.rom2, w.inn, w.relations = state, p.innRecords.saved(), relations
 	if len(p.Registers) != 0 {
 		copy(w.scriptVars, p.Registers)
@@ -269,8 +245,10 @@ func (w *World) restoreCurrentROM2Policy(p *CurrentROM2Policy) error {
 	return nil
 }
 
+// currentROM2Rows reads an array of at most limit rows; an absent field and a
+// null hold none.
 func currentROM2Rows[T any](raw []byte, limit int) ([]T, error) {
-	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+	if len(raw) == 0 || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
 		return nil, nil
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))

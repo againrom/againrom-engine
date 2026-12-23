@@ -55,7 +55,7 @@ func TestSourceBookSavedRetryAndWindupUseInstance(t *testing.T) {
 	caster := sourceMage1101(1, 1, BookSpell{3, 2, 7})
 	caster.Mana = 0
 	w := spWorld(t, 1101, []SpellRule{rule}, caster, spEnt(2, 5, 2))
-	if !w.beginBookSpell(0, 2, 1) || len(w.bookCasts) != 1 || w.bookCasts[0].Phase != bookPending {
+	if !w.beginBookCast(0, castAim{target: 2}, 1, true) || len(w.bookCasts) != 1 || w.bookCasts[0].Phase != bookPending {
 		t.Fatal("no retained retry")
 	}
 	var back World
