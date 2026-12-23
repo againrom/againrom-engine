@@ -85,7 +85,7 @@ func TestDiplomacyWindowColumnsOkAndCancel(t *testing.T) {
 		}
 		var controls []settingsControl
 		for _, r := range f.menuRows() {
-			controls = append(controls, a.diplomacyControl(r))
+			controls = append(controls, diplomacyPage(f).at(a, r))
 		}
 		return controls
 	}
@@ -157,7 +157,7 @@ func TestDiplomacyWindowKeepsPointsOffTheMarks(t *testing.T) {
 	for i, font := range []*text.Font{gameMenuTestFont(), wrapperControlFont()} {
 		f.menuFont = font
 		f.rebuildGameMenu(gameMenuDiplomacyPage, 0)
-		mark := a.diplomacyControl(f.menuRows()[0]).rect
+		mark := diplomacyPage(f).at(a, f.menuRows()[0]).rect
 		bars := a.diplomacyExtras()[1:]
 		for p, score := range []string{"-999", "7"} {
 			label := bars[p].label
@@ -207,7 +207,7 @@ func TestDiplomacyWindowScrollsPastItsBars(t *testing.T) {
 	if last := a.diplomacyExtras()[diplomacyBars]; last.label != "I" || last.rect.Max.X > owner.Bar.Rect.Min.X {
 		t.Fatalf("last bar %q %v, want I beside the bar %v", last.label, last.rect, owner.Bar.Rect)
 	}
-	mark := a.diplomacyControl(f.menuRows()[0]).rect
+	mark := diplomacyPage(f).at(a, f.menuRows()[0]).rect
 	click(mark.Min.Add(image.Pt(12, 12)))
 	if f.diplomacy.relations[0].Marks[DiplomacyEnemy] || !f.diplomacy.relations[1].Marks[DiplomacyEnemy] {
 		t.Fatal("a click on the first bar did not mark the second player")
@@ -261,7 +261,7 @@ func TestFirstGameDiplomacyWindowAddsVisibleColumn(t *testing.T) {
 			}
 			var controls []settingsControl
 			for _, r := range f.menuRows() {
-				controls = append(controls, a.diplomacyControl(r))
+				controls = append(controls, diplomacyPage(f).at(a, r))
 			}
 			if len(controls) != len(state)*4+2 {
 				t.Fatalf("%s %q: %d controls, want four checkboxes per player, OK and Cancel", lang, h.header, len(controls))

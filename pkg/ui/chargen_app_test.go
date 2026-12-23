@@ -459,7 +459,7 @@ func TestDetailedSkillClicksMoveTheOneSelectedSourceState(t *testing.T) {
 		a.step(appInput{CursorX: at.X, CursorY: at.Y, PrimaryPressed: true}, now.Add(time.Duration(selected)*time.Millisecond))
 		a.step(appInput{CursorX: at.X, CursorY: at.Y, PrimaryReleased: true}, now.Add(time.Duration(selected)*time.Millisecond))
 		frame := composeChargenPage(c, chargenNone, chargenNone)
-		const background = 18 // composeChargenDetailedPage's own fill color; this fixture sets no ColumnFill, so a rest corner's un-drawn pixel stays at this value
+		const background = 18 // composeChargenPage's own fill color; this fixture sets no ColumnFill, so a rest corner's un-drawn pixel stays at this value
 		for skill := 0; skill < 5; skill++ {
 			p := detailedSkillOrigin[0][skill].Add(chargenColumnOffset).Add(image.Pt(2, 2))
 			if skill == selected { // selected, not hovered: state 0 (on.bmp, pressed dark)

@@ -168,7 +168,7 @@ func (f *flow) saveFileRows(v pageView) listing {
 	e, page := v.edit, v.page
 	e.directory = SaveDirectory{Path: e.request.Directory}
 	var rows []PickerRow
-	if !page.fileNames {
+	if !page.browser {
 		rows = append(rows, PickerRow{Text: page.EmptySlot, Choosable: true, Ink: page.EmptyInk})
 	}
 	if f.saveDialogSeams.List == nil {
@@ -178,17 +178,17 @@ func (f *flow) saveFileRows(v pageView) listing {
 	dir, err := f.saveDialogSeams.List(e.request.Directory)
 	if err != nil {
 		message = err.Error()
-		if page.stopListError {
+		if page.browser {
 			return listing{rows: rows, message: message, lead: len(rows)}
 		}
 	}
 	e.directory = dir
 	if dir.Path != "" {
 		e.request.Directory = dir.Path
-	} else if !page.directories {
+	} else if !page.browser {
 		e.directory.Path = e.request.Directory
 	}
-	if page.directories {
+	if page.browser {
 		for _, name := range dir.Directories {
 			rows = append(rows, PickerRow{Text: "[" + name + "]", Choosable: true})
 		}
@@ -200,14 +200,14 @@ func (f *flow) saveFileRows(v pageView) listing {
 		}
 		out.saves = append(out.saves, entry)
 		label := entry.Label
-		if page.fileNames {
+		if page.browser {
 			label = saveListName(entry.Name)
 		}
 		rows = append(rows, PickerRow{Text: label, Choosable: true})
 	}
 	out.rows = rows
 	out.message = message
-	if page.clearListMessage {
+	if page.browser {
 		out.message = ""
 	}
 	return out

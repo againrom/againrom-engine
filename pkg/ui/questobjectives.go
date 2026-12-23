@@ -199,7 +199,7 @@ func (a *App) questPicture() *image.RGBA {
 	f := a.flow
 	pix := image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
 	l := f.questLayout()
-	drawDialog(pix, f.menuFont, Dialog{Box: pix.Bounds(), Frames: []dialogFrame{f.menuPlacement().frame(windowFrame(f.windowPanel(windowQuest), f.menuArt))}})
+	drawDialog(pix, f.menuFont, Dialog{Box: pix.Bounds(), Frames: []dialogFrame{f.menuPlacement().frame(windowFrame(l.Panel, f.menuArt))}})
 	for _, r := range l.Rows {
 		if mark := f.menuArt.objectiveMark(r.Mark); mark != nil {
 			draw.Draw(pix, image.Rectangle{Min: r.MarkRect.Min, Max: r.MarkRect.Min.Add(mark.Bounds().Size())}, mark, mark.Bounds().Min, draw.Over)
@@ -244,10 +244,7 @@ func (a *App) questPicture() *image.RGBA {
 
 // QuestObjectivePanel exposes the same CPU composition uploaded by Draw.
 func (a *App) QuestObjectivePanel() *image.RGBA {
-	if a == nil || a.flow == nil || a.flow.screen != ScreenGameMenu {
-		return nil
-	}
-	if a.flow.menuPageRow().window != windowQuest {
+	if a == nil || a.flow == nil || a.flow.screen != ScreenGameMenu || a.flow.menuPage != gameMenuQuestObjectivesPage {
 		return nil
 	}
 	return a.questPicture()

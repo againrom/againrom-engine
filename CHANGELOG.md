@@ -349,6 +349,7 @@ modder or developer can notice gets no entry.
 - [BASE] A Data.bin laid in World\Data now replaces the one in the archive, and update.lst in the game folder makes the files it names be read from the folder, as in the original.
 - [ROM2] Editor: clicking a monster to make it a dialogue speaker now writes the monster's own number.
 - [BASE] Editor: a new map can now be given the original editor's small random noise on its heights.
+- [BASE] A save the Load page refuses now says why in the game's language, and quick load gives the same reason as the Load page.
 
 ### For developers
 
@@ -366,6 +367,7 @@ modder or developer can notice gets no entry.
 - [BASE] Mod files, the names and pictures they give and the editor's drafts of them are read one way for every kind of mod data; a key outside a table and an unknown table are refused in the same words in every file, and a path that leaves the mod folder is refused as such.
 - [ROM2] Saving and loading again no longer gives bodies that have already dropped their loot an item to drop once more; nothing visible changes in play.
 - [BASE] A list window of the map editor is one row of data with its help, contents and buttons, and one function takes the presses of the list, panel, selection and group windows; what they show and do is unchanged.
+- [BASE] The pages of the game menu, the save and load pages, the two hero pages, the music and window of a screen, the result of a load and the menu commands of a headless scenario are each one row of data over one body.
 
 ## 0.178.0
 

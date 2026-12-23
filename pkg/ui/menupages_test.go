@@ -45,24 +45,24 @@ func TestMenuPageAddedAsRowOpensAppliesAndClosesThroughTheOnePath(t *testing.T) 
 			draft = ""
 		},
 		listWindow: menuWindowAll,
-		settings: func(*flow) (settingsPage, bool) {
+		settings: func(*flow) settingsPage {
 			return settingsPage{
 				dialog:    dialog,
 				titleSpan: dialog.Body().Dx(),
-				title:     func(*flow) string { return "Mod Settings" },
-				control: func(_ *App, row gameMenuRow) settingsControl {
-					if row.Status {
-						return settingsControl{kind: settingsHidden}
+				title:     "Mod Settings",
+				rect: func(action gameMenuAction) image.Rectangle {
+					if action == gameMenuOptionsCancel {
+						return dialog.Rect(180, 140, 280, 164)
 					}
-					r := dialog.Rect(40, 140, 140, 164)
-					if row.Action == gameMenuOptionsCancel {
-						r = dialog.Rect(180, 140, 280, 164)
-					}
-					return settingsControl{kind: settingsPush, rect: r, label: row.Label, literal: row.Literal, disabled: !row.Enabled}
+					return dialog.Rect(40, 140, 140, 164)
 				},
-			}, true
+				control: func(_ *App, row gameMenuRow, c *settingsControl) {
+					if row.Status {
+						c.kind = settingsHidden
+					}
+				},
+			}
 		},
-		view: menuSettingsView,
 	})
 	t.Cleanup(func() { gameMenuPages = gameMenuPages[:page] })
 
@@ -80,8 +80,9 @@ func TestMenuPageAddedAsRowOpensAppliesAndClosesThroughTheOnePath(t *testing.T) 
 	if _, visible := f.menuList.Visible(); visible != 9 {
 		t.Fatalf("list window visible = %d, want 9", visible)
 	}
-	if !f.settingsShown() || f.shownWindow() != windowSettings || a.GameMenuPanel() == nil {
-		t.Fatalf("settings presentation: shown=%v window=%v panel=%v", f.settingsShown(), f.shownWindow(), a.GameMenuPanel() != nil)
+	_, shown := f.settingsPage()
+	if panel, whole := f.windowPanel(); !shown || !whole || panel != dialog.Rectangle || a.GameMenuPanel() == nil {
+		t.Fatalf("settings presentation: shown=%v window=%v whole=%v panel=%v", shown, panel, whole, a.GameMenuPanel() != nil)
 	}
 	if got := a.GameMenuPanel().Bounds(); got != image.Rect(0, 0, 640, 480) {
 		t.Fatalf("panel bounds = %v, want 640x480", got)

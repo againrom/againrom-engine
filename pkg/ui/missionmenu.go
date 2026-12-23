@@ -276,34 +276,11 @@ func (f *flow) menuPlacement() menuWindowPlacement {
 }
 
 func (f *flow) menuWindowShown() bool {
-	switch f.screen {
-	case ScreenGameMenu:
-		return true
-	case ScreenSave:
-		return f.saveScreen != nil && f.saveScreen.page.overMenu()
-	case ScreenLoad:
-		return f.loadBack == ScreenGameMenu
-	case ScreenMod:
-		return f.modUI.back == ScreenGameMenu
-	}
-	return false
+	over := screenHandlers[f.screen].OverMenu
+	return over != nil && over(f)
 }
 
 func (f *flow) menuGeometryProfile() menuWindowPlacement { return f.menuPlacement() }
-
-// menuWindow names a window drawn in the menu's frame; each has one panel
-// rectangle, which its draw and the mission menu's rectangle both read.
-type menuWindow int
-
-const (
-	windowGameMenu menuWindow = iota
-	windowSave
-	windowLoad
-	windowMod
-	windowQuest
-	windowSettings
-	windowDocuments
-)
 
 // windowPanel is the rectangle a page draws its window frame in: its own frame
 // where it has one, else its panel.
@@ -314,47 +291,24 @@ func (p SavePage) windowPanel() image.Rectangle {
 	return p.Panel
 }
 
-// shownWindow is the window the current screen and menu page show.
-func (f *flow) shownWindow() menuWindow {
-	switch {
-	case f.screen == ScreenDocuments:
-		return windowDocuments
-	case f.screen == ScreenSave && f.saveScreen != nil:
-		return windowSave
-	case f.screen == ScreenLoad:
-		return windowLoad
-	case f.screen == ScreenMod:
-		return windowMod
-	case f.settingsShown():
-		return windowSettings
+// windowPanel is the one panel rectangle of the window the current screen and
+// menu page show, which its draw and the mission menu's rectangle both read.
+// whole says no menu frame closes round it: a settings window is framed by its
+// own dialog, so its rectangle is the dialog's.
+func (f *flow) windowPanel() (panel image.Rectangle, whole bool) {
+	if v, ok := f.openPage(); ok {
+		return v.page.windowPanel(), false
 	}
-	return f.menuPageRow().window
-}
-
-func (f *flow) settingsShown() bool {
-	_, ok := f.settingsPage()
-	return ok
-}
-
-// windowPanel is the one panel rectangle of a window. A settings window is
-// framed by its own dialog, so its rectangle is the dialog's.
-func (f *flow) windowPanel(w menuWindow) image.Rectangle {
-	switch w {
-	case windowSave:
-		return f.saveScreen.page.windowPanel()
-	case windowLoad:
-		return f.loadView().page.windowPanel()
-	case windowMod:
-		return modPanel
-	case windowQuest:
-		return f.questLayout().Panel
-	case windowSettings:
-		p, _ := f.settingsPage()
-		return p.dialog.Rectangle
-	case windowDocuments:
-		return docSheetRect
+	if panel := screenHandlers[f.screen].Panel; panel != nil {
+		return panel(f)
 	}
-	return gameMenuPanelRectFor(f.menuPanelSurface(), f.menuRows(), f.menuGeometryProfile())
+	if p, ok := f.settingsPage(); ok {
+		return p.dialog.Rectangle, true
+	}
+	if panel := f.menuPageRow().window; panel != nil {
+		return panel(f), false
+	}
+	return gameMenuPanelRectFor(f.menuPanelSurface(), f.menuRows(), f.menuGeometryProfile()), false
 }
 
 // menuWindowFrame is the frame of the window the game menu shows: a settings
@@ -363,7 +317,8 @@ func (f *flow) menuWindowFrame() frameSpec {
 	if p, ok := f.settingsPage(); ok {
 		return p.dialog.frame(f.menuArt)
 	}
-	return windowFrame(f.windowPanel(f.shownWindow()), f.menuArt)
+	panel, _ := f.windowPanel()
+	return windowFrame(panel, f.menuArt)
 }
 
 // menuShadowPlan is the game menu window's frame shadow over the scene under
@@ -463,12 +418,11 @@ func (a *App) paintGameMenuOverMap(out *image.RGBA, native bool) {
 }
 
 func (a *App) missionMenuRect() image.Rectangle {
-	f := a.flow
-	w := f.shownWindow()
-	if w == windowSettings || w == windowDocuments {
-		return f.windowPanel(w)
+	panel, whole := a.flow.windowPanel()
+	if whole {
+		return panel
 	}
-	return windowFrame(f.windowPanel(w), f.menuArt).rect()
+	return windowFrame(panel, a.flow.menuArt).rect()
 }
 
 func (a *App) missionMenuPlacement() (frame.Placement, image.Point) {

@@ -496,7 +496,7 @@ func (a *App) settingsTooltip(p image.Point) tooltipTarget {
 	var hints []string
 	var rows controlLayout
 	for i, row := range a.flow.menuRows() {
-		c := page.control(a, row)
+		c := page.at(a, row)
 		hints = append(hints, c.hint)
 		if c.hint != "" {
 			rows = append(rows, controlRow{id: i, rect: c.hit()})

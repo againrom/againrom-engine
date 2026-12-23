@@ -120,7 +120,7 @@ var screenRegistry = map[Screen]screenEntry{
 		GeometryTests: []string{"pkg/render/menu.TestSelectionAndCompose"},
 	},
 	ScreenChargen: {
-		Composer: "(*App).composeChargenScreen -> composeChargenPage (pre-create) / composeChargenDetailedPage",
+		Composer: "(*App).composeChargenScreen -> composeChargenPage",
 		Test:     "TestComposeScreenSelectsChargenComposer",
 		// Pre-create page: TestPreCreateNameControlRegionIsPublished and
 		// TestPreCreateNameTextDrawsAtItsOwnOrigin, both pre-existing.

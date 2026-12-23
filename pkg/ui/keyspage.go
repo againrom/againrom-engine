@@ -33,10 +33,10 @@ func keysButtonRect(action gameMenuAction) image.Rectangle {
 
 // keysPage is the Keys page: the list of the game's mission actions with
 // their keys, Defaults and Return; the page's message wraps under the list.
-func keysPage(f *text.Font) settingsPage {
+func keysPage(f *flow) settingsPage {
 	g := keysDialog
-	top := keysListBox(f).Rect.Max.Y + 6
-	return settingsPage{dialog: g, titleSpan: g.W(), title: func(f *flow) string { return f.menuWord("keys.title") },
+	top := keysListBox(f.menuFont).Rect.Max.Y + 6
+	return settingsPage{dialog: g, titleSpan: g.W(), title: f.menuWord("keys.title"), rect: keysButtonRect,
 		control: (*App).keysControl, notice: image.Rect(g.Min.X+32, top, g.Max.X-32, top+40)}
 }
 
@@ -48,14 +48,13 @@ func (f *flow) keysPageRows() []gameMenuRow {
 	}
 }
 
-func (a *App) keysControl(row gameMenuRow) settingsControl {
-	c := settingsControl{kind: settingsPush, rect: keysButtonRect(row.Action), label: row.Label, literal: row.Literal, disabled: !row.Enabled}
+// keysControl makes the list's row the actions with their keys.
+func (a *App) keysControl(row gameMenuRow, c *settingsControl) {
 	if row.Action == gameMenuKeyList {
 		box := keysListBox(a.flow.menuFont)
-		c.kind, c.rect, c.list, c.box, c.wheel = settingsList, box.Rect, a.keysList(), box, settingsPageList
+		c.kind, c.rect, c.list, c.box = settingsList, box.Rect, a.keysList(), box
 		c.text, c.picked = a.keyRowText, a.startKeyCapture
 	}
-	return c
 }
 
 // keysList is the page's list model, one row per listed action.

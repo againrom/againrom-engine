@@ -28,10 +28,8 @@ func (a *App) HeadlessSaveState() (HeadlessSaveDialog, bool) {
 	s := a.flow.saveScreen
 	h := HeadlessSaveDialog{Request: s.request, Entries: append([]SaveEntry(nil), s.saves...),
 		Confirmation: s.view().confirming(), Focus: saveControlName(s.focus), Message: a.HeadlessMessageText()}
-	if s.page.directories {
+	if s.page.browser {
 		h.Directories = append([]string(nil), s.directory.Directories...)
-	}
-	if s.page.reportDeletePath {
 		h.DeletePath = s.removePath
 	}
 	if s.prepared != nil {
@@ -76,7 +74,7 @@ func (a *App) HeadlessSaveEdit(directory, name string, format SaveFormat) error 
 		}
 	}
 	if name != "" {
-		if s.page.keyboardFocus {
+		if s.page.browser {
 			s.view().setFocus(saveNameControl)
 		}
 		if err := a.HeadlessKey("ctrl-a"); err != nil {
@@ -105,7 +103,7 @@ func (a *App) HeadlessSaveAction(action string) error {
 			}
 			return saveDialogError(action)
 		}
-		if !s.page.keyboardFocus && a.flow.controlDisabled(s.view(), saveWriteControl) {
+		if !s.page.browser && a.flow.controlDisabled(s.view(), saveWriteControl) {
 			return fmt.Errorf("save page: Ok is disabled")
 		}
 		c = saveWriteControl
@@ -148,7 +146,7 @@ func (a *App) HeadlessSaveAction(action string) error {
 	default:
 		return s.unknownAction(action)
 	}
-	if !s.page.keyboardFocus && c == saveWriteControl {
+	if !s.page.browser && c == saveWriteControl {
 		a.acceptPage(s.view())
 	} else {
 		a.activateControl(s.view(), c)
@@ -179,7 +177,7 @@ func (a *App) HeadlessSaveSelect(index int) error {
 	if s.list == nil || !s.list.Select(index) {
 		return fmt.Errorf("%s: row %d is unavailable", s.errorName(), index)
 	}
-	if s.page.activateRows {
+	if s.page.browser {
 		s.view().setFocus(saveListControl)
 		a.activateControl(s.view(), saveListControl)
 		if a.flow.msg != "" {

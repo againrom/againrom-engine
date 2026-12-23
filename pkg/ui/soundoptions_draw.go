@@ -69,20 +69,21 @@ func soundTrackBar(f *text.Font) vScrollBar { return vScrollBar{Rect: soundTrack
 
 // soundOptionsPage is the Sound Options page; the page's message wraps
 // under the title.
-func soundOptionsPage() settingsPage {
+func soundOptionsPage(f *flow) settingsPage {
+	if f.soundOptions.Read == nil {
+		return settingsPage{}
+	}
 	g := soundOptionsDialog
-	return settingsPage{dialog: g, titleSpan: g.W(), title: func(f *flow) string { return f.soundOptions.Words.Title },
-		control: (*App).soundOptionsControl, extras: (*App).soundOptionsExtras,
+	return settingsPage{dialog: g, titleSpan: g.W(), title: f.soundOptions.Words.Title,
+		rect: soundOptionRect, control: (*App).soundOptionsControl, extras: (*App).soundOptionsExtras,
 		notice: image.Rect(g.Min.X+40, g.Min.Y+44, g.Max.X-40, g.Min.Y+80)}
 }
 
 // soundOptionsControl is a Sound Options row's control: each channel a
 // slider over positions 0..soundSliderRange (MENU-118), the tracks the
 // shared list (MENU-120), two checkboxes and the push buttons.
-func (a *App) soundOptionsControl(row gameMenuRow) settingsControl {
+func (a *App) soundOptionsControl(row gameMenuRow, c *settingsControl) {
 	f := a.flow
-	r := soundOptionRect(row.Action)
-	c := settingsControl{kind: settingsPush, rect: r, label: row.Label, literal: row.Literal, disabled: !row.Enabled}
 	if channel, ok := soundActionChannel(row.Action); ok {
 		c.kind, c.label, c.focusing = settingsSlider, f.soundOptions.Words.Labels[channel], true
 		c.slider = hSlider{Rect: soundSliderRect(channel), Pos: soundPercentSlider(f.soundOptions.Read()[channel]), Max: soundSliderRange}
@@ -97,13 +98,13 @@ func (a *App) soundOptionsControl(row gameMenuRow) settingsControl {
 		if row.Enabled {
 			c.adjust = func(delta int) { f.stepSoundSlider(channel, delta*soundKeyStep) }
 		}
-		return c
+		return
 	}
 	switch {
 	case row.Action == gameMenuMusicTracks:
 		list := f.soundOptions.list
-		c.kind, c.label, c.list, c.box, c.wheel = settingsList, f.soundOptions.Words.Tracks, list, soundTrackBox(f.menuFont), settingsPageList
-		c.labelAt = image.Pt(r.Min.X, soundOptionsDialog.Min.Y+60)
+		c.kind, c.label, c.list, c.box = settingsList, f.soundOptions.Words.Tracks, list, soundTrackBox(f.menuFont)
+		c.labelAt = image.Pt(c.rect.Min.X, soundOptionsDialog.Min.Y+60)
 		c.text = func(row, _ int) string { return list.Rows()[row].Text }
 	case isSoundCheck(row.Action):
 		c.kind, c.on = settingsCheck, f.soundOptions.acknowledgments
@@ -115,7 +116,6 @@ func (a *App) soundOptionsControl(row gameMenuRow) settingsControl {
 	case row.Action == gameMenuVolumeUp:
 		c.label, c.literal = "+", true
 	}
-	return c
 }
 
 // soundOptionsExtras is the master volume between its two buttons.

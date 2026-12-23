@@ -599,7 +599,7 @@ func (f *flow) openListPage(back Screen, role *listRole) {
 	v, _ := f.openPage()
 	v.ui.role = role
 	v, _ = f.openPage()
-	if !v.page.preserveListPointer {
+	if !v.page.browser {
 		v.ui.resetPointer()
 	}
 	v.ui.confirm, v.ui.remove = false, nil
@@ -683,7 +683,7 @@ func (f *flow) chooseLoad() {
 func (f *flow) loadChosen() {
 	i, ok := f.loadList.Choose()
 	if !ok {
-		if v, open := f.openPage(); open && f.failureLoad() {
+		if v, open := f.openPage(); open && (v.page.emptyChoiceCloses || f.failureLoad()) {
 			f.cancelPage(v)
 		}
 		return
@@ -692,32 +692,39 @@ func (f *flow) loadChosen() {
 		return
 	}
 	name := f.saves[i].Name
-	notice, handled, err := f.loadRequest(func() (MapOpener, bool, error) { return f.loadGame(name) })
-	if handled {
-		return
-	}
-	if err == nil && notice != nil {
-		f.sayEngine(f.modMismatchWindow(*notice).modMismatchText())
-	}
-	if err != nil {
-		f.sayEngine(loadFailure(f.words.Engine, name, err))
-	}
+	f.requestLoad(loadRow{say: (*flow).sayEngine, name: name}, func() (MapOpener, bool, error) { return f.loadGame(name) })
 }
 
-// loadRequest is the one load: it opens the save, lets a town load under
+// loadRow is one load trigger as data: how it says a line of engine text, what
+// a failure line opens with, and the words of a finished load, none for a
+// trigger that says only what the mods changed.
+type loadRow struct {
+	say                func(f *flow, engine string)
+	name, done, modded string
+}
+
+// requestLoad is every load trigger: it opens the save, lets a town load under
 // changed mods open the Load page's mod window, prepares the load and lets a
-// load refused for the mods open that window. handled reports that a window
-// took the result; otherwise the notice and the error are the caller's to say.
-func (f *flow) loadRequest(load func() (MapOpener, bool, error)) (notice *ModMismatch, handled bool, err error) {
+// load refused for the mods open that window. Without a window the row says
+// the result.
+func (f *flow) requestLoad(row loadRow, load func() (MapOpener, bool, error)) {
 	open, town, err := load()
-	notice, err = loadNoticeOf(err)
+	notice, err := loadNoticeOf(err)
 	if err == nil && f.openLoadNotice(notice, town) {
-		return notice, true, nil
+		return
 	}
 	if err == nil {
 		err = f.loadPrepared(open, town)
 	}
-	return notice, f.openLoadRefusal(err), err
+	switch {
+	case f.openLoadRefusal(err):
+	case err != nil:
+		row.say(f, loadFailure(f.words.Engine, row.name, err))
+	case notice != nil:
+		row.say(f, row.modded+f.modMismatchWindow(*notice).modMismatchText())
+	case row.done != "":
+		row.say(f, row.done)
+	}
 }
 
 // saveRow is one save trigger as data: where its acknowledgement goes, none
@@ -851,8 +858,8 @@ func (f *flow) loadPrepared(open MapOpener, town bool) error {
 	return nil
 }
 
-// loadFailure is what the load window's message line says when a save will
-// not open: WHICH save, then why (1032 return 1).
+// loadFailure is what a load's message line says when a save will not open:
+// WHICH save, or which key asked, then why in the engine's words (1032 return 1).
 //
 // The name is the row the player just chose. It was absent before, and the
 // reason alone is not enough on a list of thirty rows named by date: a player
@@ -860,7 +867,7 @@ func (f *flow) loadPrepared(open MapOpener, town bool) error {
 // one it is about. The line is clipped to pickerCols by the draw, which now
 // marks the cut.
 func loadFailure(book words.Book, name string, err error) string {
-	reason := err.Error()
+	reason := words.Said(book, err)
 	switch reason {
 	case "sim: malformed flight release run span", "sim: invalid flight release run":
 		reason = book.Text("load.failure.flight")

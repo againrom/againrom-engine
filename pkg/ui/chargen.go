@@ -302,7 +302,7 @@ type Chargen struct {
 
 	// message is the detailed page's own transient hover/refusal copy (1022
 	// round-2), set by SetDetailMessage and drawn by
-	// composeChargenDetailedPage's own drawChargenMessage call. It replaces
+	// drawDetailedPage's own drawChargenMessage call. It replaces
 	// spec B4's dropped `chargenDetailMessageBox`: B4 removed the black
 	// rectangle the box painted, not the copy itself, and this field is the
 	// channel that copy needed and did not have (DIV-192).
@@ -850,13 +850,8 @@ func (c *Chargen) Focus() int { return c.focus }
 // focus untouched rather than wrapping over nothing.
 func (c *Chargen) Move(d int) {
 	n := c.Rows()
-	if l := c.layout(); c.setup.PreCreate != nil {
-		n = 0
-		if l != nil && c.stage == PreCreateStage {
-			n = len(l.PreCreate.Focus)
-		} else if l != nil {
-			n = len(l.Detail.Focus)
-		}
+	if c.setup.PreCreate != nil {
+		n = len(c.page().focus)
 	}
 	if n == 0 {
 		return
@@ -874,7 +869,7 @@ func (c *Chargen) Move(d int) {
 // focusOnLockedLevel reports a keyboard focus on a difficulty control that a
 // locked setup disables.
 func (c *Chargen) focusOnLockedLevel() bool {
-	return preControlLayout(c).disabled(int(c.preFocusControl()))
+	return preControlLayout(c).disabled(int(c.focusControl()))
 }
 
 // Adjust drives the focused row: a choice row cycles its option index within
@@ -885,7 +880,7 @@ func (c *Chargen) focusOnLockedLevel() bool {
 // which cannot be cycled onto anything and so is left exactly where it stood.
 func (c *Chargen) Adjust(d int) {
 	if c.stage == DetailedStage && c.setup.PreCreate != nil {
-		id := c.detailedFocusControl()
+		id := c.focusControl()
 		switch {
 		case id >= chargenStatMinus0 && id <= chargenStatMinus3:
 			c.AdjustStat(int(id-chargenStatMinus0), d)

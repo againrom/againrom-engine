@@ -159,13 +159,8 @@ func (a *App) HeadlessChargenState() (HeadlessChargen, bool) {
 		Remaining:  c.Remaining(),
 		Legal:      c.Legal(),
 	}
-	if c.Stage() == PreCreateStage {
-		state.Stage = ChargenStagePreCreate
-		state.Controls = c.preCreateControls()
-	} else {
-		state.Stage = ChargenStageDetailed
-		state.Controls = c.detailedControls()
-	}
+	page := c.page()
+	state.Stage, state.Controls = page.name, page.controls(c)
 	state.Name = a.HeadlessText(state.Name)
 	for i, control := range state.Controls {
 		state.Controls[i].Label = a.HeadlessText(control.Label)

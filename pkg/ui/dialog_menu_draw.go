@@ -23,7 +23,7 @@ func (a *App) GameMenuPanel() (pic *image.RGBA) {
 	if a.flow.screen != ScreenGameMenu {
 		return a.flow.menuPlacement().underlay.layer(a)
 	}
-	return a.flow.menuPageRow().view.picture(a)
+	return a.flow.openMenuView().picture(a)
 }
 
 // menuListPicture is a game-menu page drawn as the menu's list, with the

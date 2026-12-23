@@ -234,37 +234,32 @@ func (a *App) musicRequest() (musicRequest, bool) {
 	return next, replace
 }
 
-func (a *App) musicScene() (MusicScene, bool, bool) {
-	if a != nil && a.cutscene != nil {
+func (a *App) musicScene() (scene MusicScene, mageFirst, replace bool) {
+	if a == nil || a.flow == nil || a.cutscene != nil {
 		return MusicSilent, false, true
 	}
-	if a == nil || a.flow == nil {
-		return MusicSilent, false, true
+	if scene := screenHandlers[a.flow.screen].Music; scene != nil {
+		return scene(a)
 	}
-	switch a.flow.screen {
-	case ScreenMenu:
-		return MusicMenu, false, true
-	case ScreenCredits:
-		return MusicCredits, false, true
-	case ScreenPicker:
-		return MusicCampaign, false, true
-	case ScreenMap:
-		return MusicMission, false, true
-	case ScreenChargen:
-		return MusicChargen, false, true
-	case ScreenTown:
-		if town, ok := a.flow.town.(TownMusicScreen); ok {
-			scene, mageFirst := town.TownMusic()
-			return scene, mageFirst, true
-		}
-		return MusicTown, false, true
-	case ScreenCutsceneLibrary, ScreenGameMenu, ScreenLoad, ScreenDocuments, ScreenSave, ScreenMod:
-		// Full-screen overlays retain the list beneath them. Closing one finds
-		// the controller already on the restored scene and is idempotent.
-		return MusicSilent, false, false
-	default:
-		return musicUnlisted, false, true
+	return musicUnlisted, false, true
+}
+
+// playsMusic is a screen that owns one scene.
+func playsMusic(scene MusicScene) func(*App) (MusicScene, bool, bool) {
+	return func(*App) (MusicScene, bool, bool) { return scene, false, true }
+}
+
+// keepsMusic is an overlay: it retains the list beneath it, and closing it
+// finds the controller already on the restored scene.
+func keepsMusic(*App) (MusicScene, bool, bool) { return MusicSilent, false, false }
+
+// townMusic is the town's scene, which the open room answers.
+func townMusic(a *App) (MusicScene, bool, bool) {
+	if town, ok := a.flow.town.(TownMusicScreen); ok {
+		scene, mageFirst := town.TownMusic()
+		return scene, mageFirst, true
 	}
+	return MusicTown, false, true
 }
 
 // SetScene makes the request a screen showing scene makes. Repeating the

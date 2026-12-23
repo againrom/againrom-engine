@@ -81,26 +81,29 @@ func actionOption(a gameMenuAction) (GameOption, bool) {
 	return GameOption(a - gameMenuDayNight), true
 }
 
-func gameOptionsPage() settingsPage {
+func gameOptionsPage(f *flow) settingsPage {
+	if f.gameOptions.Read == nil {
+		return settingsPage{}
+	}
 	g := gameOptionsDialog
-	return settingsPage{dialog: g, titleSpan: g.Body().Dx(), title: func(f *flow) string { return f.gameOptions.Words.Title },
-		control: (*App).gameOptionsControl}
+	return settingsPage{dialog: g, titleSpan: g.Body().Dx(), title: f.gameOptions.Words.Title,
+		rect: gameOptionRect, control: (*App).gameOptionsControl}
 }
 
 // gameOptionsControl is a Game Options row's control. The speed slider is
 // two rows over one rectangle (MENU-118); the second draws nothing.
-func (a *App) gameOptionsControl(row gameMenuRow) settingsControl {
-	f := a.flow
+func (a *App) gameOptionsControl(row gameMenuRow, c *settingsControl) {
+	f, r := a.flow, c.rect
 	if row.Status {
-		return settingsControl{kind: settingsCaption, rect: gameOptionSpeedLabel(), label: row.Label}
+		*c = settingsControl{kind: settingsCaption, rect: gameOptionSpeedLabel(), label: row.Label}
+		return
 	}
-	r := gameOptionRect(row.Action)
-	c := settingsControl{rect: r, label: row.Label, literal: row.Literal, disabled: !row.Enabled}
 	d, w := f.gameOptions.draft, f.gameOptions.Words
 	if o, ok := actionOption(row.Action); ok {
 		c.hint = w.Hints[o]
 	}
 	rebuild := func() { f.rebuildGameMenu(gameMenuGameOptionsPage, f.menuList.Selection()) }
+	c.kind = settingsHidden
 	switch {
 	case r.Empty():
 	case row.Action == gameMenuSpeedDown || row.Action == gameMenuSpeedUp:
@@ -147,5 +150,4 @@ func (a *App) gameOptionsControl(row gameMenuRow) settingsControl {
 			c.label, c.on = w.Labels[o], f.optionValues()[o] != 0
 		}
 	}
-	return c
 }

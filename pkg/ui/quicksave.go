@@ -2,8 +2,6 @@ package ui
 
 import (
 	"errors"
-
-	"againrom/pkg/words"
 )
 
 type QuickSaveControls struct {
@@ -45,26 +43,11 @@ func (a *App) stepQuickSave(save bool) {
 		a.syncViewerLayout()
 		return
 	}
-	// The engine words are UTF-8; the message line draws install bytes, so each
-	// engine piece crosses menuText.
-	message := f.menuWord("quick.load_done")
-	var err error
-	if f.loadUI.quick.Load == nil {
-		err = errors.New(f.word("quick.load_unavailable"))
-	} else {
-		notice, handled, loadErr := f.loadRequest(f.loadUI.quick.Load)
-		if handled {
-			a.syncViewerLayout()
-			return
-		}
-		err = loadErr
-		if err == nil && notice != nil {
-			message = f.menuWord("load.mods.quick_done") + ": " + f.menuText(f.modMismatchWindow(*notice).modMismatchText())
-		}
+	load := f.loadUI.quick.Load
+	if load == nil {
+		load = func() (MapOpener, bool, error) { return nil, false, errors.New(f.word("quick.load_unavailable")) }
 	}
-	if err != nil {
-		message = f.menuWord("quick.load_failed") + ": " + f.menuText(words.Said(f.words.Engine, err))
-	}
-	f.postLine(message)
+	f.requestLoad(loadRow{say: func(f *flow, engine string) { f.postLine(f.menuText(engine)) },
+		name: f.word("quick.load_failed"), done: f.word("quick.load_done"), modded: f.word("load.mods.quick_done") + ": "}, load)
 	a.syncViewerLayout()
 }

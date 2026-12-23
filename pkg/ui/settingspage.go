@@ -7,18 +7,29 @@ import (
 )
 
 // settingsPage is one in-game menu settings page as data: its frame, the
-// width its title centres over, the title, each menu row's control and the
-// controls outside the focus order. One picture and one step serve each page.
+// width its title centres over, the title, where each menu row's control
+// stands, what a row has beside a push button and the controls outside the
+// focus order. One picture and one step serve each page; a page with no frame
+// is not wired.
 type settingsPage struct {
 	dialog    dialogGeometry
 	titleSpan int
-	title     func(*flow) string
-	control   func(a *App, row gameMenuRow) settingsControl
+	title     string
+	rect      func(action gameMenuAction) image.Rectangle
+	control   func(a *App, row gameMenuRow, c *settingsControl)
 	extras    func(a *App) []settingsControl
 	// scroll is the bar over rows the page hides, false when it shows all.
 	scroll func(a *App) (scrollOwner, bool)
 	// notice is where the page's message wraps, two lines at most.
 	notice image.Rectangle
+}
+
+// at is a menu row's control: a push button with the row's words at the row's
+// place, changed by the page where the row is something else.
+func (p settingsPage) at(a *App, row gameMenuRow) settingsControl {
+	c := settingsControl{kind: settingsPush, rect: p.rect(row.Action), label: row.Label, literal: row.Literal, disabled: !row.Enabled}
+	p.control(a, row, &c)
+	return c
 }
 
 type settingsKind uint8
@@ -55,7 +66,6 @@ type settingsControl struct {
 	slider   hSlider
 	list     *Picker
 	box      listBox
-	wheel    scrollSpec
 	text     listRowText
 	labelAt  image.Point
 	// set takes a radio choice or a slider position and answers the
@@ -94,7 +104,8 @@ func (c settingsControl) hit() image.Rectangle {
 // settingsPage is the open settings page, when its controls are wired.
 func (f *flow) settingsPage() (settingsPage, bool) {
 	if s := f.menuPageRow().settings; s != nil {
-		return s(f)
+		p := s(f)
+		return p, !p.dialog.Empty()
 	}
 	return settingsPage{}, false
 }
@@ -105,11 +116,11 @@ func (a *App) settingsPicture(p settingsPage) *image.RGBA {
 	dst := image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
 	drawDialog(dst, f.menuFont, Dialog{Box: dst.Bounds(), Frames: []dialogFrame{f.menuPlacement().frame(g.frame(f.menuArt))}})
 	font := f.menuFont
-	title := gameMenuLabelText(p.title(f))
+	title := gameMenuLabelText(p.title)
 	font.Draw(dst, title, g.Min.X+(p.titleSpan-font.Advance(title))/2, g.Min.Y+20, gameMenuText)
 	pointer, pointerOK := a.pointerFrame()
 	for i, row := range f.menuRows() {
-		a.drawSettingsControl(dst, p.control(a, row), i, i == f.menuList.Selection(), pointer, pointerOK)
+		a.drawSettingsControl(dst, p.at(a, row), i, i == f.menuList.Selection(), pointer, pointerOK)
 	}
 	if p.extras != nil {
 		for _, c := range p.extras(a) {
@@ -232,7 +243,7 @@ func (a *App) settingsKey(p settingsPage, in appInput) bool {
 	if at < 0 || at >= len(rows) {
 		return false
 	}
-	c := p.control(a, rows[at])
+	c := p.at(a, rows[at])
 	if (in.Left || in.Right) && c.adjust != nil {
 		delta := -1
 		if in.Right {
@@ -311,7 +322,7 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 	rows := f.menuRows()
 	controls := make([]settingsControl, len(rows))
 	for i, row := range rows {
-		controls[i] = p.control(a, row)
+		controls[i] = p.at(a, row)
 	}
 	moved := h.seen && h.at != pt
 	h.at, h.seen = pt, true
@@ -325,7 +336,7 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 			continue
 		}
 		if inFrame && pt.In(c.rect) && wheeled(in) {
-			c.list.Move(c.wheel.wheelStep(in))
+			c.list.Move(settingsPageList.wheelStep(in))
 		}
 		owner := listOwner(c.box, c.list)
 		if h.bar.drive(&owner, pt, inFrame, in) != barNone {

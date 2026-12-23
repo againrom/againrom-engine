@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
+	"slices"
 	"time"
 
 	"againrom/pkg/render/text"
@@ -149,48 +151,27 @@ func drawStateArt(dst *image.RGBA, arts []GeneratorStateArt, pics [3]image.Image
 	}
 }
 
-// preFocusControl is the pre-create control the keyboard focus names.
-func (c *Chargen) preFocusControl() chargenControl {
-	l := c.layout()
-	if l == nil || c.focus < 0 || c.focus >= len(l.PreCreate.Focus) {
-		return chargenNone
+// focusControl is the showing page's control the keyboard focus names.
+func (c *Chargen) focusControl() chargenControl {
+	if focus := c.page().focus; c.focus >= 0 && c.focus < len(focus) {
+		id, _ := generatorControlNamed(focus[c.focus])
+		return id
 	}
-	id, _ := generatorControlNamed(l.PreCreate.Focus[c.focus])
-	return id
-}
-
-// detailedFocusControl is the detail-page control the keyboard focus names.
-func (c *Chargen) detailedFocusControl() chargenControl {
-	l := c.layout()
-	if l == nil || c.focus < 0 || c.focus >= len(l.Detail.Focus) {
-		return chargenNone
-	}
-	id, _ := generatorControlNamed(l.Detail.Focus[c.focus])
-	return id
+	return chargenNone
 }
 
 // focusIndex is the focus position of a control on the showing page, or -1.
 func (c *Chargen) focusIndex(id chargenControl) int {
-	l := c.layout()
-	if l == nil {
-		return -1
-	}
-	list := l.PreCreate.Focus
-	if c.stage == DetailedStage {
-		list = l.Detail.Focus
-	}
-	for i, name := range list {
-		if got, _ := generatorControlNamed(name); got == id {
-			return i
-		}
-	}
-	return -1
+	return slices.IndexFunc(c.page().focus, func(name string) bool {
+		got, _ := generatorControlNamed(name)
+		return got == id
+	})
 }
 
 // heroState is hero i's state: chosen, under the pointer or the keyboard
 // focus, and the same two facts of the hero beside it.
 func (c *Chargen) heroState(i int, hover chargenControl) generatorState {
-	focus := c.preFocusControl()
+	focus := c.focusControl()
 	id := chargenChoice0 + chargenControl(i)
 	s := generatorState{selected: c.preChoice == i, hovered: hover == id || focus == id}
 	if l := c.layout(); l != nil && i < len(l.PreCreate.Heroes) {
@@ -204,7 +185,7 @@ func (c *Chargen) heroState(i int, hover chargenControl) generatorState {
 
 func (c *Chargen) levelState(i int, hover chargenControl) generatorState {
 	id := chargenLevel0 + chargenControl(i)
-	return generatorState{selected: c.preLevel == i, hovered: hover == id || c.preFocusControl() == id}
+	return generatorState{selected: c.preLevel == i, hovered: hover == id || c.focusControl() == id}
 }
 
 // drawLevels draws the three difficulty controls. A Disabled one draws none
@@ -284,7 +265,7 @@ func composePreCreateCycle(dst *image.RGBA, c *Chargen, p *ChargenPresentation) 
 		return
 	}
 	id := preMaskControl(l, uint8(l.TipCycles.PreCreateCycle[c.preStep][k]))
-	focus := c.preFocusControl()
+	focus := c.focusControl()
 	switch {
 	case id >= chargenChoice0 && id <= chargenChoice3:
 		i := int(id - chargenChoice0)
@@ -614,17 +595,27 @@ func promptOrigin(p *GeneratorPrompt, font *text.Font, prompt string) image.Poin
 	return at
 }
 
-// composeChargenPage produces the pre-create frame. Source images are copied
-// at native pixels and clipped to their declared control regions.
+// composeChargenPage produces the showing page's frame: the backdrop, the
+// page's own picture and the tip panel.
 func composeChargenPage(c *Chargen, hover, pressed chargenControl, tipState ...TipPanelView) *image.RGBA {
-	if c != nil && c.Stage() == DetailedStage {
-		return composeChargenDetailedPage(c, hover, pressed, tipState...)
-	}
-	l, p := c.layout(), c.art()
+	l := c.layout()
 	dst := newPage(l)
-	if l == nil || p == nil {
+	if l == nil {
 		return dst
 	}
+	c.page().draw(c, dst, hover, pressed)
+	v := c.TipPanel()
+	if len(tipState) != 0 {
+		v = tipState[0]
+	}
+	ComposeTipPanel(dst, v)
+	return dst
+}
+
+// drawPreCreatePage draws the pre-create page. Source images are copied at
+// native pixels and clipped to their declared control regions.
+func (c *Chargen) drawPreCreatePage(dst *image.RGBA, hover, pressed chargenControl) {
+	l, p := c.layout(), c.art()
 	pre := &l.PreCreate
 	drawPicture(dst, p.Background, pre.Background.At.Pt(), dst.Bounds(), pictureSrc)
 	c.paintLoops(dst)
@@ -632,7 +623,7 @@ func composeChargenPage(c *Chargen, hover, pressed chargenControl, tipState ...T
 	for _, i := range pre.HeroOrder {
 		drawStateArt(dst, pre.Heroes[i].Art, p.Choices[i], c.heroState(i, hover))
 	}
-	focus := c.preFocusControl()
+	focus := c.focusControl()
 	active := func(id chargenControl) bool { return hover == id || pressed == id || focus == id }
 	if active(chargenBack) {
 		drawPicture(dst, p.Amulet, pre.Back.Art.At.Pt(), dst.Bounds(), pictureKeyBlack)
@@ -666,8 +657,6 @@ func composeChargenPage(c *Chargen, hover, pressed chargenControl, tipState ...T
 		}
 	}
 	c.paintSparkle(dst)
-	composeChargenTip(dst, c, tipState)
-	return dst
 }
 
 // detailedSkillSelectedHover reports whether a skill cell reads as the
@@ -923,16 +912,11 @@ func paneRect(p *GeneratorPane) image.Rectangle {
 	return p.Rect.Rectangle()
 }
 
-// composeChargenDetailedPage composes the detailed stage into the same frame
-// as pre-create. Bodies draw first, then the column, then every seam over
-// the column, then the skill patches, commands, card, figure, message and
-// tip panel.
-func composeChargenDetailedPage(c *Chargen, hover, pressed chargenControl, tipState ...TipPanelView) *image.RGBA {
+// drawDetailedPage draws the detailed stage. Bodies draw first, then the
+// column, then every seam over the column, then the skill patches, commands,
+// card, figure and message.
+func (c *Chargen) drawDetailedPage(dst *image.RGBA, hover, pressed chargenControl) {
 	l, p := c.layout(), c.art()
-	dst := newPage(l)
-	if l == nil || p == nil {
-		return dst
-	}
 	d := &l.Detail
 	drawTownPane(dst, TownPane{Body: p.Plate}, d.Plate.Rect.Rectangle(), image.Rectangle{})
 	for stat := 0; stat < len(c.statValue) && stat < generatorStats; stat++ {
@@ -996,16 +980,6 @@ func composeChargenDetailedPage(c *Chargen, hover, pressed chargenControl, tipSt
 	if p.Font != nil && d.Message != nil {
 		drawChargenMessage(dst, p.Font, d.Message.Rectangle(), c.message)
 	}
-	composeChargenTip(dst, c, tipState)
-	return dst
-}
-
-func composeChargenTip(dst *image.RGBA, c *Chargen, state []TipPanelView) {
-	v := c.TipPanel()
-	if len(state) != 0 {
-		v = state[0]
-	}
-	ComposeTipPanel(dst, v)
 }
 
 // DetailedAttributeBoxes are attribute row stat's label, value, lower and
@@ -1057,33 +1031,72 @@ func (c *Chargen) advanceLoops(now time.Time, active bool) {
 	}
 }
 
-// noKeys is the key map of a page without a description: Enter activates the
-// focused control, Escape leaves, typing reaches a focused name field.
-var noKeys = GeneratorKeys{Enter: "focused", Escape: "leave", Typing: "focused", FocusKeys: true}
-
-// keys is the showing page's key map.
-func (c *Chargen) keys() *GeneratorKeys {
-	l := c.layout()
-	switch {
-	case l == nil:
-		k := noKeys
-		return &k
-	case c.stage == DetailedStage:
-		return &l.Detail.Keys
+// noGenerator is the pages of a setup without a description: Enter activates
+// the focused control, Escape leaves, typing reaches a focused name field.
+var (
+	noKeys      = GeneratorKeys{Enter: "focused", Escape: "leave", Typing: "focused", FocusKeys: true}
+	noGenerator = GeneratorDescription{
+		PreCreate: GeneratorPreCreate{Cursor: "default", Keys: noKeys},
+		Detail:    GeneratorDetail{Cursor: "default", Keys: noKeys},
 	}
-	return &l.PreCreate.Keys
+)
+
+// chargenPage is one pictorial generator page as data and its own parts; the
+// step, the frame, the keyboard focus and the harness read it the same way.
+type chargenPage struct {
+	stage  ChargenStage
+	focus  []string
+	keys   *GeneratorKeys
+	cursor string
+	// repeat is the held button's repeat, nil where the page has none.
+	repeat *GeneratorRepeat
+	// hit is the control under a point and whether the point is on the skill
+	// panel.
+	hit  func(*Chargen, image.Point) (chargenControl, bool)
+	step func(a *App, c *Chargen, in appInput, hit chargenControl, inPanel, repeat bool)
+	draw func(c *Chargen, dst *image.RGBA, hover, pressed chargenControl)
+	// cycle is the guided cycle's steps, its step and the region under the
+	// pointer; false while the page runs none.
+	cycle    func(*Chargen, chargenControl) (steps [][]int, step, hovered int, runs bool)
+	name     string
+	controls func(*Chargen) []HeadlessChargenControl
 }
 
-// pageCursor is the showing page's cursor name.
-func (c *Chargen) pageCursor() string {
-	l := c.layout()
-	switch {
-	case l == nil:
-		return "default"
-	case c.stage == DetailedStage:
-		return l.Detail.Cursor
+// page is the showing page.
+func (c *Chargen) page() chargenPage {
+	l := cmp.Or(c.layout(), &noGenerator)
+	if c.Stage() == PreCreateStage {
+		d := &l.PreCreate
+		return chargenPage{stage: PreCreateStage, focus: d.Focus, keys: &d.Keys, cursor: d.Cursor,
+			hit:  func(c *Chargen, p image.Point) (chargenControl, bool) { return preControlAt(c, p), false },
+			step: (*App).stepPreCreate, draw: (*Chargen).drawPreCreatePage, cycle: (*Chargen).preCreateCycle,
+			name: ChargenStagePreCreate, controls: (*Chargen).preCreateControls}
 	}
-	return l.PreCreate.Cursor
+	d := &l.Detail
+	return chargenPage{stage: DetailedStage, focus: d.Focus, keys: &d.Keys, cursor: d.Cursor, repeat: d.Repeat,
+		hit: detailedHit, step: (*App).stepChargenDetailed, draw: (*Chargen).drawDetailedPage, cycle: (*Chargen).skillCycle,
+		name: ChargenStageDetailed, controls: (*Chargen).detailedControls}
+}
+
+// preCreateCycle is the pre-create guided cycle, which runs while TipsMode is
+// set and the popup exists (TOWN-519). Its regions are the Mask.bmp codes.
+func (c *Chargen) preCreateCycle(hit chargenControl) ([][]int, int, int, bool) {
+	return c.layout().TipCycles.PreCreateCycle, c.preStep, c.preHoverRegion(hit), c.setup.TipsOn && c.preTip
+}
+
+// skillCycle is the detailed page's cycle over the skills, which runs while
+// the popup exists and its step is 0; it reads no TipsMode (TOWN-522,
+// MENU-136).
+func (c *Chargen) skillCycle(hit chargenControl) ([][]int, int, int, bool) {
+	hovered := -1
+	if hit >= chargenSkill0 && hit <= chargenSkill4 {
+		hovered = int(hit - chargenSkill0)
+	}
+	skills := make([]int, c.selectableSkills())
+	for i := range skills {
+		skills[i] = i
+	}
+	return [][]int{skills}, 0, hovered, c.detailTip && c.detailStep == 0
 }
 
 // The page sounds the description names; an empty name requests nothing.
@@ -1142,7 +1155,7 @@ func (c *Chargen) reservedNames() []string {
 // dollHover describes the doll the detailed page shows and the item
 // information of its worn slots, or no doll off that page or with no preview.
 // The mask is laid at the figure's drawn origin and answered inside the doll
-// box, exactly as composeChargenDetailedPage draws the figure. A slot's tip
+// box, exactly as drawDetailedPage draws the figure. A slot's tip
 // is keyed by the page and the one-based slot.
 func (c *Chargen) dollHover() DollHover {
 	if c == nil {

@@ -114,7 +114,7 @@ func (p SavePage) saveLayout() controlLayout {
 		{id: int(saveListControl), rect: p.List},
 		{id: int(saveNameControl), rect: p.NameBox},
 	}
-	if p.directories {
+	if p.browser {
 		l[3].rect.Max.X += 24
 	}
 	for i, c := range pageButtonControls {

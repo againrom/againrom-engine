@@ -1571,7 +1571,7 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		// keeps the existing flow unwind to the screen that armed generation.
 		// A page whose Escape does nothing swallows it.
 		if c := a.flow.chargen; a.flow.screen == ScreenChargen && c != nil {
-			switch c.keys().Escape {
+			switch c.page().keys.Escape {
 			case "none":
 				return false
 			case "back":
@@ -1593,7 +1593,7 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		// then closes the page, and the close stops it (VIDEO-SFX-058).
 		preCreate := a.flow.screen == ScreenChargen && a.flow.chargen != nil && a.flow.chargen.Stage() == PreCreateStage
 		if preCreate {
-			a.preCreateSounds.RequestFor("character-precreate", a.soundPlayer, a.namedSounds(), a.flow.chargen.keys().EscapeSound)
+			a.preCreateSounds.RequestFor("character-precreate", a.soundPlayer, a.namedSounds(), a.flow.chargen.page().keys.EscapeSound)
 		}
 		if a.escapeStays() {
 			return false
@@ -3389,7 +3389,7 @@ func (a *App) chooseGameMenu() {
 
 // stepGameMenu is the in-game menu's input: the open page's view takes it.
 func (a *App) stepGameMenu(in appInput) bool {
-	return a.flow.menuPageRow().view.step(a, in)
+	return a.flow.openMenuView().step(a, in)
 }
 
 // stepMenuList is the input of a game-menu page drawn as the menu's list.
@@ -3622,13 +3622,8 @@ func (a *App) stepChargen(in appInput, now time.Time) {
 	if c == nil {
 		return
 	}
-	if c.Stage() == PreCreateStage {
-		a.chargenRepeat = chargenRepeat{}
-		a.stepPreCreate(c, in, now)
-		return
-	}
 	if c.setup.PreCreate != nil {
-		a.stepChargenDetailed(c, in, now)
+		a.stepChargenPage(c, in, now)
 		return
 	}
 	c.EditName(in.Typed, in.Backspace)
@@ -3671,8 +3666,8 @@ func (a *App) AcceptChargenHero(female, mage bool) {
 	a.confirmChargen(c)
 }
 
-// confirmChargen is the one-stage screen's accept: the result begins, and
-// the map it opens is entered.
+// confirmChargen begins the result and enters the map it opens; without a map
+// it shows the town where the setup asks for it.
 func (a *App) confirmChargen(c *Chargen) {
 	result, ok := c.Result()
 	if !ok {
@@ -3688,7 +3683,17 @@ func (a *App) confirmChargen(c *Chargen) {
 		a.flow.sayEngine(err.Error())
 		return
 	}
+	if open == nil && c.setup.AcceptShowsTown {
+		a.preCreateSounds.Stop()
+		a.detailedSounds.Stop()
+		a.flow.showTown("")
+		return
+	}
 	if open == nil {
+		if a.flow.screen != ScreenChargen {
+			a.preCreateSounds.Stop()
+			a.detailedSounds.Stop()
+		}
 		if a.flow.screen == ScreenTown {
 			a.flow.resetTimedAutosave()
 		}
@@ -3703,23 +3708,24 @@ func (a *App) confirmChargen(c *Chargen) {
 	a.syncViewerLayout()
 }
 
-// stepChargenDetailed gives the pictorial stage one arbitration point. A
-// pointer press or completed release, Enter, movement, and text input are
-// mutually exclusive in this order, so a frame cannot both edit and launch.
-func (a *App) stepChargenDetailed(c *Chargen, in appInput, now time.Time) {
+// stepChargenPage steps the showing pictorial page: the cursor, the held
+// button, the tip panel, then the page's own input, then its guided cycle.
+//
+// THE SHOWING PANEL SWALLOWS EVERY PRESS AND RELEASE INSIDE ITS OWN RECT
+// BEFORE THE PAGE (DIV-162): its rectangle reaches over a portrait and over
+// the skill column. A swallowed event clears the page's press latch, so a
+// gesture that crosses the panel's edge activates nothing.
+func (a *App) stepChargenPage(c *Chargen, in appInput, now time.Time) {
+	page, repeat := c.page(), false
 	a.observeChargenTipPress(in)
-	a.flow.cursor.SetCursor(c.pageCursor())
+	a.flow.cursor.SetCursor(page.cursor)
 	a.chargenHeld = in.Viewer.PrimaryDown || in.PrimaryPressed
-	defer a.paintSkillCycle(c, in, now)
-	repeat := false
-	if l := c.layout(); l != nil && l.Detail.Repeat != nil {
-		repeat = a.chargenRepeat.tickEvery(in, l.Detail.Repeat.DelayTicks, l.Detail.Repeat.IntervalTicks)
+	defer a.paintChargenCycle(c, page, in, now)
+	if r := page.repeat; r != nil {
+		repeat = a.chargenRepeat.tickEvery(in, r.DelayTicks, r.IntervalTicks)
+	} else {
+		a.chargenRepeat = chargenRepeat{}
 	}
-	// THE SHOWING PANEL SWALLOWS EVERY PRESS AND RELEASE INSIDE ITS OWN RECT
-	// BEFORE THE PAGE (1022 spec B5, stepPreCreate's own precedent above):
-	// The detail tip rectangle reaches over the skill column, so a press meant for the
-	// panel's own close/toggle controls must not fall through to
-	// detailedControlAt below and land on a skill or stat cell instead.
 	if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok && (in.PrimaryPressed || in.PrimaryReleased) {
 		if kind, consumed := TipPanelControlAt(c.TipPanel(), p); consumed {
 			if in.PrimaryReleased {
@@ -3734,11 +3740,37 @@ func (a *App) stepChargenDetailed(c *Chargen, in appInput, now time.Time) {
 			return
 		}
 	}
-	hit, inPanel := chargenNone, false
-	if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
-		hit, inPanel = detailedHit(c, p)
-	}
+	hit, inPanel := a.chargenHit(c, page, in)
 	a.chargenHover = hit
+	page.step(a, c, in, hit, inPanel, repeat)
+}
+
+// chargenHit is the page's control under the pointer.
+func (a *App) chargenHit(c *Chargen, page chargenPage, in appInput) (chargenControl, bool) {
+	if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
+		return page.hit(c, p)
+	}
+	return chargenNone, false
+}
+
+// paintChargenCycle runs the page's guided cycle once per frame while the
+// step left the page showing.
+func (a *App) paintChargenCycle(c *Chargen, page chargenPage, in appInput, now time.Time) {
+	c.cycleDraw = -1
+	l := c.layout()
+	if a.flow.screen != ScreenChargen || c.Stage() != page.stage || l == nil {
+		return
+	}
+	hit, _ := a.chargenHit(c, page, in)
+	if steps, step, hovered, runs := page.cycle(c, hit); runs {
+		c.cycleDraw = a.tipCycles[page.stage].paint(now, steps, step, hovered, ms(l.TipCycles.HoverWaitMS), ms(l.TipCycles.StepGapMS))
+	}
+}
+
+// stepChargenDetailed is the detailed page's own input. A pointer press or
+// completed release, Enter, movement, and text input are mutually exclusive
+// in this order, so a frame cannot both edit and launch.
+func (a *App) stepChargenDetailed(c *Chargen, in appInput, hit chargenControl, inPanel, repeat bool) {
 	c.noteSkillHover(hit, inPanel)
 	a.chargenHoverText = ""
 	if c.setup.Detailed != nil && hit >= chargenSkill0 && hit <= chargenSkill4 && !a.chargenPress.Holds() {
@@ -3775,12 +3807,12 @@ func (a *App) stepChargenDetailed(c *Chargen, in appInput, now time.Time) {
 		}
 		return
 	}
-	keys := c.keys()
+	keys := c.page().keys
 	if in.Enter {
 		if keys.Enter == "play" {
 			a.playChargen(c)
 		} else {
-			a.activateChargenDetailed(c, c.detailedFocusControl(), false)
+			a.activateChargenDetailed(c, c.focusControl(), false)
 		}
 		return
 	}
@@ -3916,86 +3948,11 @@ func (a *App) playChargen(c *Chargen) {
 		}
 		return
 	}
-	result, ok := c.Result()
-	if !ok {
-		a.flow.sayEngine(a.flow.word("chargen.refuse.spread"))
-		return
-	}
-	if a.flow.chargenBegin == nil {
-		a.flow.sayEngine(a.flow.word("chargen.refuse.begin"))
-		return
-	}
-	open, err := a.flow.chargenBegin(result)
-	if err != nil {
-		a.flow.sayEngine(err.Error())
-		return
-	}
-	if open == nil && c.setup.AcceptShowsTown {
-		a.preCreateSounds.Stop()
-		a.detailedSounds.Stop()
-		a.flow.showTown("")
-		return
-	}
-	if open == nil {
-		if a.flow.screen != ScreenChargen {
-			a.preCreateSounds.Stop()
-			a.detailedSounds.Stop()
-		}
-		if a.flow.screen == ScreenTown {
-			a.flow.resetTimedAutosave()
-		}
-		return
-	}
-	v, tick, order, cadence, affect, advance, attack, grab, stance, march, err := open()
-	if err != nil {
-		a.flow.sayEngine(err.Error())
-		return
-	}
-	a.flow.enter(v, tick, order, cadence, affect, advance, attack, grab, stance, march)
-	a.syncViewerLayout()
+	a.confirmChargen(c)
 }
 
-func (a *App) stepPreCreate(c *Chargen, in appInput, now time.Time) {
-	a.observeChargenTipPress(in)
-	a.flow.cursor.SetCursor(c.pageCursor())
-	defer a.paintPreCreateCycle(c, in, now)
-	// THE SHOWING PANEL SWALLOWS EVERY PRESS AND RELEASE INSIDE ITS OWN RECT
-	// BEFORE THE PAGE (1018 spec behaviour 1, restored in round 3 / DIV-162),
-	// on the town screens' own precedent (stepShop/stepTownSurface /square
-	// dispatch above): a press on the panel's own painted body used to fall
-	// through to preControlAt below and could commit a portrait the player
-	// never clicked (round-3 review) — the researched-width rect's own small
-	// residual overlap against the first fighter portrait relies on this
-	// swallow.
-	if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok && (in.PrimaryPressed || in.PrimaryReleased) {
-		if kind, consumed := TipPanelControlAt(c.TipPanel(), p); consumed {
-			if in.PrimaryReleased {
-				switch kind {
-				case TipControlClose:
-					c.CloseTip()
-				case TipControlToggle:
-					c.ToggleTips()
-				}
-			}
-			// A SWALLOWED PRESS OR RELEASE CLEARS THE PAGE'S OWN PRESS
-			// LATCH (hotfix, tip-latch): the block below this one only
-			// arms or resolves a.chargenPress when the panel does NOT
-			// consume the event, so a gesture crossing the panel's own
-			// boundary in either direction used to leave the latch exactly
-			// as the last un-swallowed event left it, letting a release on
-			// a live control this press never touched call
-			// activatePreCreate. Clearing it here mirrors what the
-			// un-swallowed release path already does unconditionally at its
-			// own end (below).
-			a.chargenPress.Clear()
-			return
-		}
-	}
-	hit := chargenNone
-	if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
-		hit = preControlAt(c, p)
-	}
-	a.chargenHover = hit
+// stepPreCreate is the pre-create page's own input.
+func (a *App) stepPreCreate(c *Chargen, in appInput, hit chargenControl, _, _ bool) {
 	if in.PrimaryPressed {
 		a.chargenPress.Press(int(hit), hit != chargenNone)
 		double := in.PrimaryDouble && hit == a.chargenPairControl
@@ -4025,21 +3982,21 @@ func (a *App) stepPreCreate(c *Chargen, in appInput, now time.Time) {
 		}
 		return
 	}
-	keys := c.keys()
+	keys, focus := c.page().keys, c.focusControl()
 	if in.Enter {
 		switch {
 		case keys.Enter == "forward" && c.clanFieldFocused():
 			a.preCreateForward(c, true)
-		case keys.Enter == "forward" && c.hasClan() && c.preFocusControl() == chargenName:
+		case keys.Enter == "forward" && c.hasClan() && focus == chargenName:
 			c.focusClan()
 		case keys.Enter == "forward":
 			a.preCreateForward(c, true)
 		default:
-			a.activatePreCreate(c, c.preFocusControl(), false, false)
+			a.activatePreCreate(c, focus, false, false)
 		}
 		return
 	}
-	if c.hasClan() && !c.clanFocused && c.preFocusControl() == chargenName && (in.Down || in.PaneMode) {
+	if c.hasClan() && !c.clanFocused && focus == chargenName && (in.Down || in.PaneMode) {
 		c.focusClan()
 		return
 	}
@@ -4051,56 +4008,11 @@ func (a *App) stepPreCreate(c *Chargen, in appInput, now time.Time) {
 		c.Move(1)
 		return
 	}
-	if (keys.Typing == "always" || c.preFocusControl() == chargenName || c.preFocusControl() == chargenClan) && (in.Backspace || in.Typed != "") {
+	if (keys.Typing == "always" || focus == chargenName || focus == chargenClan) && (in.Backspace || in.Typed != "") {
 		if c.EditName(in.Typed, in.Backspace) && keys.TypingSound != "" {
 			a.preCreateSounds.RequestFor("character-precreate", a.soundPlayer, a.namedSounds(), keys.TypingSound)
 		}
 	}
-}
-
-// paintPreCreateCycle runs the pre-create guided cycle once per frame while
-// TipsMode is set and the popup exists (TOWN-519). Its hovered region is the
-// Mask.bmp code under the pointer.
-func (a *App) paintPreCreateCycle(c *Chargen, in appInput, now time.Time) {
-	if a.flow.screen != ScreenChargen || c.Stage() != PreCreateStage || !c.setup.TipsOn || !c.preTip {
-		c.cycleDraw = -1
-		return
-	}
-	hovered := -1
-	if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
-		hovered = c.preHoverRegion(preControlAt(c, p))
-	}
-	l := c.layout()
-	if l == nil {
-		c.cycleDraw = -1
-		return
-	}
-	c.cycleDraw = a.tipCycles[0].paint(now, l.TipCycles.PreCreateCycle, c.preStep, hovered, ms(l.TipCycles.HoverWaitMS), ms(l.TipCycles.StepGapMS))
-}
-
-// paintSkillCycle runs the detailed skill cycle while the popup exists and
-// its step is 0; it reads no TipsMode (TOWN-522, MENU-136).
-func (a *App) paintSkillCycle(c *Chargen, in appInput, now time.Time) {
-	if a.flow.screen != ScreenChargen || c.Stage() != DetailedStage || !c.detailTip || c.detailStep != 0 {
-		c.cycleDraw = -1
-		return
-	}
-	hovered := -1
-	if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
-		if id := detailedControlAt(c, p); id >= chargenSkill0 && id <= chargenSkill4 {
-			hovered = int(id - chargenSkill0)
-		}
-	}
-	l := c.layout()
-	if l == nil {
-		c.cycleDraw = -1
-		return
-	}
-	skills := make([]int, c.selectableSkills())
-	for i := range skills {
-		skills[i] = i
-	}
-	c.cycleDraw = a.tipCycles[1].paint(now, [][]int{skills}, 0, hovered, ms(l.TipCycles.HoverWaitMS), ms(l.TipCycles.StepGapMS))
 }
 
 // activatePreCreate runs one pre-create control. A pointer activation is the
@@ -4132,7 +4044,7 @@ func (a *App) activatePreCreate(c *Chargen, id chargenControl, pointer, double b
 		c.focusClan()
 	case chargenChoice0, chargenChoice1, chargenChoice2, chargenChoice3:
 		c.SelectPreChoice(int(id - chargenChoice0))
-		if double && c.keys().DoubleClickForward {
+		if double && c.page().keys.DoubleClickForward {
 			a.preCreateForward(c, false)
 			return
 		}

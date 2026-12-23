@@ -24,6 +24,11 @@ import (
 //   - Page answers the list page the screen shows; nil when it shows none.
 //   - List is the screen's list, and Rows its rows where it holds no list.
 //   - PlainRows: the rows are UTF-8, encoded when drawn, not the font's bytes.
+//   - Music answers the music scene the screen owns, the school's class order
+//     and false to keep the list beneath it; nil owns no scene.
+//   - OverMenu reports whether the screen shows a window over the game menu.
+//   - Panel is the window the screen shows where it has no list page or menu
+//     page; whole says no menu frame closes round it.
 type ScreenHandler struct {
 	PlainRows bool
 
@@ -37,6 +42,9 @@ type ScreenHandler struct {
 	Page     func(f *flow) (pageView, bool)
 	List     func(f *flow) *Picker
 	Rows     func(a *App) []PickerRow
+	Music    func(a *App) (scene MusicScene, mageFirst, replace bool)
+	OverMenu func(f *flow) bool
+	Panel    func(f *flow) (panel image.Rectangle, whole bool)
 }
 
 // screenHandlers is the registry, keyed by Screen.
@@ -51,6 +59,7 @@ func init() {
 		OwnsTick: true,
 		Compose:  func(a *App) (*image.RGBA, error) { return a.composeCutsceneLibrary(), nil },
 		Draw:     drawMediaScreen,
+		Music:    keepsMusic,
 		Rows: func(a *App) []PickerRow {
 			var titles []string
 			for _, entry := range a.seenCutscenes() {
@@ -66,6 +75,7 @@ func init() {
 		OwnsTick: true,
 		Compose:  func(a *App) (*image.RGBA, error) { return a.composeCredits(), nil },
 		Draw:     drawMediaScreen,
+		Music:    playsMusic(MusicCredits),
 	}
 	screenHandlers[ScreenMap] = ScreenHandler{
 		Name:   "map",
@@ -73,6 +83,7 @@ func init() {
 		Step:   (*App).stepMap,
 		// Escape opens the mini-menu; its EXIT row leaves the mission.
 		Escape: func(f *flow) { f.openGameMenu(ScreenMap) },
+		Music:  playsMusic(MusicMission),
 	}
 	screenHandlers[ScreenEnding] = ScreenHandler{
 		Name:   "ending",
@@ -98,7 +109,8 @@ func init() {
 			a.drawModMenuEntries(pix)
 			return pix, nil
 		},
-		Draw: (*App).drawMenu,
+		Draw:  (*App).drawMenu,
+		Music: playsMusic(MusicMenu),
 	}
 	screenHandlers[ScreenPicker] = ScreenHandler{
 		Name: "picker",
@@ -113,10 +125,12 @@ func init() {
 			a.stepPicker(*in)
 			return false
 		},
-		Draw: (*App).drawPicker,
+		Draw:  (*App).drawPicker,
+		Music: playsMusic(MusicCampaign),
 	}
 	screenHandlers[ScreenChargen] = ScreenHandler{
 		Name:   "chargen",
+		Music:  playsMusic(MusicChargen),
 		Cursor: "default",
 		// Generation returns to the screen it was armed from, a picker with
 		// the player's place in it kept.
@@ -145,6 +159,7 @@ func init() {
 		},
 		Compose: (*App).composeTownScreen,
 		Draw:    (*App).drawTown,
+		Music:   townMusic,
 	}
 	screenHandlers[ScreenGameMenu] = ScreenHandler{
 		Name:   "gamemenu",
@@ -154,17 +169,23 @@ func init() {
 			a.holdMapUnderMenu(*in, now)
 			return a.stepGameMenu(*in)
 		},
-		Compose: (*App).composeTownScreen,
-		Draw:    (*App).drawTown,
+		Compose:  (*App).composeTownScreen,
+		Draw:     (*App).drawTown,
+		Music:    keepsMusic,
+		OverMenu: func(*flow) bool { return true },
 	}
 	screenHandlers[ScreenLoad] = listPageHandler("load",
 		func(a *App, in appInput, now time.Time) { a.flow.menuPlacement().underlay.hold(a, in, now) },
-		func(f *flow) (pageView, bool) { return f.loadView(), true })
-	screenHandlers[ScreenSave] = listPageHandler("save", (*App).holdMapUnderMenu, (*flow).saveView)
+		func(f *flow) (pageView, bool) { return f.loadView(), true },
+		func(f *flow) bool { return f.loadBack == ScreenGameMenu })
+	screenHandlers[ScreenSave] = listPageHandler("save", (*App).holdMapUnderMenu, (*flow).saveView,
+		func(f *flow) bool { return f.saveScreen != nil && f.saveScreen.page.overMenu() })
 	screenHandlers[ScreenDocuments] = ScreenHandler{
 		Name: "documents",
 		// Escape is this build's own way out beside OK (DIV-304).
 		Escape: (*flow).closeCover,
+		Music:  keepsMusic,
+		Panel:  func(*flow) (image.Rectangle, bool) { return docSheetRect, true },
 		Step: func(a *App, in *appInput, now time.Time) bool {
 			a.holdMapUnderCover(*in, now)
 			a.stepDocuments(*in)
@@ -184,10 +205,12 @@ func init() {
 // listPageHandler is a list page screen: what the screen holds under the
 // page, and the page it shows. Every list page screen steps, composes and
 // draws through the page's one builder.
-func listPageHandler(name string, hold func(a *App, in appInput, now time.Time), page func(f *flow) (pageView, bool)) ScreenHandler {
+func listPageHandler(name string, hold func(a *App, in appInput, now time.Time), page func(f *flow) (pageView, bool), overMenu func(f *flow) bool) ScreenHandler {
 	return ScreenHandler{
-		Name:   name,
-		Escape: (*flow).escapePage,
+		Name:     name,
+		Escape:   (*flow).escapePage,
+		Music:    keepsMusic,
+		OverMenu: overMenu,
 		Step: func(a *App, in *appInput, now time.Time) bool {
 			hold(a, *in, now)
 			if v, ok := page(a.flow); ok {

@@ -93,7 +93,7 @@ func (g pageGround) framed(a *App) bool {
 // Window buttons follow the message. The window that owns input comes last.
 func (a *App) paintPage(v pageView) (*savePaint, error) {
 	page, font, e := v.page, a.flow.menuFont, v.edit
-	if font == nil && !page.deferredText {
+	if font == nil && !page.browser {
 		return nil, fmt.Errorf("list page has no installed font")
 	}
 	s := &savePaint{pix: image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))}
@@ -116,12 +116,12 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 			return pushButton{}
 		}
 		value := a.flow.saveCaption(b.word, b.Caption)
-		if page.fitButtons {
+		if page.browser {
 			value = a.flow.menuDisplayText(a.saveTextFit(value, r.Dx()-10))
 		}
 		inside := hover && pointer.In(r)
 		return pushButton{Rect: r, Label: value, Hover: inside, Inside: inside, Disabled: a.flow.controlDisabled(v, c),
-			Focus: page.keyboardFocus && e.focus == c, Pressed: v.ui.press.Pressed(v.latchID(c, 0))}
+			Focus: page.browser && e.focus == c, Pressed: v.ui.press.Pressed(v.latchID(c, 0))}
 	}
 	drawButton := func(b pushButton) {
 		if font != nil {
@@ -186,7 +186,7 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 		drawFrame(s.pix, windowFrame(page.windowPanel(), a.flow.menuArt))
 	}
 	label := func(value string, at image.Point, c color.RGBA) {
-		if page.deferredText || font == nil {
+		if page.browser || font == nil {
 			s.label(value, at.X, at.Y, c)
 		} else {
 			font.Draw(s.pix, value, at.X, at.Y, c)
@@ -265,7 +265,7 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 			if font != nil {
 				textH = font.Height()
 			}
-			field := editField{Rect: r, TextH: textH, Focus: !page.keyboardFocus || e.focus == c, Phase: a.blink.on()}
+			field := editField{Rect: r, TextH: textH, Focus: !page.browser || e.focus == c, Phase: a.blink.on()}
 			if field.Focus {
 				caret := min(e.caret, len(runes))
 				start = a.fieldStart(e, runes, caret, r.Dx())
@@ -401,7 +401,7 @@ func (a *App) pageRowText(v pageView, row, width int) string {
 		}
 		return strings.Join(cells, "\t")
 	}
-	if v.page.fileNames {
+	if v.page.browser {
 		return a.flow.menuDisplayText(a.saveTextFit(value, width))
 	}
 	return a.flow.menuDisplayText(a.fitLoadText(value, width))

@@ -102,7 +102,7 @@ func TestChargenDifficultyDraftInputAndState(t *testing.T) {
 		if err := la.HeadlessKey("down"); err != nil {
 			t.Fatal(err)
 		}
-		if id := lc.preFocusControl(); id >= chargenLevel0 && id <= chargenLevel2 {
+		if id := lc.focusControl(); id >= chargenLevel0 && id <= chargenLevel2 {
 			t.Fatal("keyboard focus reached a locked difficulty control")
 		}
 	}

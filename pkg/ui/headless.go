@@ -29,7 +29,7 @@ func (a *App) headlessGameOptionsFrame() (*image.RGBA, error) {
 	if a == nil || a.flow == nil || a.flow.screen != ScreenGameMenu || a.flow.menuPage != gameMenuGameOptionsPage || a.flow.gameOptions.draft == nil {
 		return nil, fmt.Errorf("headless game options: page is not open")
 	}
-	return a.settingsPicture(gameOptionsPage()), nil
+	return a.settingsPicture(gameOptionsPage(a.flow)), nil
 }
 
 // A headless input carries no player layout: scenarios, recorded and replayed
@@ -600,6 +600,22 @@ func (a *App) headlessDrawnMissionCard() (*image.RGBA, image.Point, error) {
 	return pic, at, nil
 }
 
+// headlessMenuActions are the harness names of the menu's row actions; an
+// option's row answers to the option's own name.
+var headlessMenuActions = map[string]gameMenuAction{
+	"save": gameMenuSave, "load": gameMenuLoad, "return": gameMenuReturn, "page-return": gameMenuPageReturn,
+	"diplomacy": gameMenuDiplomacy, "objectives": gameMenuQuestObjectives, "end": gameMenuEndQuest, "abort": gameMenuAbortGame,
+	"confirm-end": gameMenuConfirmEndQuest, "confirm-abort": gameMenuExitMain, "victory": gameMenuVictory,
+	"exit-main": gameMenuExitMain, "exit-windows": gameMenuExitWindows,
+	"keys": gameMenuKeys, "key-list": gameMenuKeyList, "key-defaults": gameMenuKeyDefaults,
+	"game-options": gameMenuGameOptions, "options-cancel": gameMenuOptionsCancel, "toggle-tips": gameMenuToggleTips,
+	"timed-autosave": gameMenuTimedAutosave, "autosave-minutes": gameMenuAutosaveMinutes,
+	"speed-down": gameMenuSpeedDown, "speed-up": gameMenuSpeedUp, "tooltip-delay": gameMenuTooltipDelay,
+	"sound-options": gameMenuSoundOptions, "toggle-sound": gameMenuToggleSound, "acknowledgments": gameMenuAcknowledgments,
+	"music-tracks": gameMenuMusicTracks, "music-random": gameMenuMusicRandom, "music-play": gameMenuMusicPlay, "music-stop": gameMenuMusicStop,
+	"volume-down": gameMenuVolumeDown, "volume-up": gameMenuVolumeUp, "test-sound": gameMenuTestSound,
+}
+
 // HeadlessGameMenuAction chooses a menu action by the production row's
 // action, not its displayed label: the vocabulary is stable across installs,
 // while the root labels come from the install's localized dialogs.txt.
@@ -617,77 +633,8 @@ func (a *App) HeadlessGameMenuAction(name string) error {
 	if a.flow.screen != ScreenGameMenu || a.flow.menuList == nil {
 		return fmt.Errorf("headless game-menu action %q: screen %s has no game menu", name, a.flow.screen)
 	}
-	var want gameMenuAction
-	switch strings.ToLower(strings.TrimSpace(name)) {
-	case "save":
-		want = gameMenuSave
-	case "load":
-		want = gameMenuLoad
-	case "diplomacy":
-		want = gameMenuDiplomacy
-	case "game-options":
-		want = gameMenuGameOptions
-	case "sound-options":
-		want = gameMenuSoundOptions
-	case "keys":
-		want = gameMenuKeys
-	case "key-list":
-		want = gameMenuKeyList
-	case "key-defaults":
-		want = gameMenuKeyDefaults
-	case "objectives":
-		want = gameMenuQuestObjectives
-	case "end":
-		want = gameMenuEndQuest
-	case "abort":
-		want = gameMenuAbortGame
-	case "return":
-		want = gameMenuReturn
-	case "page-return":
-		want = gameMenuPageReturn
-	case "options-cancel":
-		want = gameMenuOptionsCancel
-	case "timed-autosave":
-		want = gameMenuTimedAutosave
-	case "autosave-minutes":
-		want = gameMenuAutosaveMinutes
-	case "toggle-tips":
-		want = gameMenuToggleTips
-	case "toggle-sound":
-		want = gameMenuToggleSound
-	case "acknowledgments":
-		want = gameMenuAcknowledgments
-	case "music-tracks":
-		want = gameMenuMusicTracks
-	case "music-random":
-		want = gameMenuMusicRandom
-	case "music-play":
-		want = gameMenuMusicPlay
-	case "music-stop":
-		want = gameMenuMusicStop
-	case "volume-down":
-		want = gameMenuVolumeDown
-	case "volume-up":
-		want = gameMenuVolumeUp
-	case "speed-down":
-		want = gameMenuSpeedDown
-	case "speed-up":
-		want = gameMenuSpeedUp
-	case "tooltip-delay":
-		want = gameMenuTooltipDelay
-	case "test-sound":
-		want = gameMenuTestSound
-	case "confirm-end":
-		want = gameMenuConfirmEndQuest
-	case "confirm-abort":
-		want = gameMenuExitMain
-	case "victory":
-		want = gameMenuVictory
-	case "exit-main":
-		want = gameMenuExitMain
-	case "exit-windows":
-		want = gameMenuExitWindows
-	default:
+	want, ok := headlessMenuActions[strings.ToLower(strings.TrimSpace(name))]
+	if !ok {
 		o, ok := gameOptionNamed(name)
 		if !ok {
 			return fmt.Errorf("headless game-menu action: unknown action %q", name)
@@ -785,27 +732,15 @@ func (a *App) HeadlessActivate(target string) error {
 		}
 	}
 
-	var p *Picker
 	switch a.flow.screen {
-	case ScreenPicker:
-		p = a.flow.picker
-	case ScreenTown:
-		p = a.flow.townList
-	case ScreenGameMenu:
-		p = a.flow.menuList
-	case ScreenLoad:
-		p = a.flow.loadList
-	default:
-		if a.flow.screen == ScreenCutsceneLibrary {
-			return a.headlessCutscene(target)
-		}
-		if a.flow.screen == ScreenEnding {
-			return a.headlessEnding(target)
-		}
-		return fmt.Errorf("headless activate %q: screen %s has no row controls", target, a.flow.screen)
+	case ScreenCutsceneLibrary:
+		return a.headlessCutscene(target)
+	case ScreenEnding:
+		return a.headlessEnding(target)
 	}
+	p := a.headlessList()
 	if p == nil {
-		return fmt.Errorf("headless activate %q: screen %s has no list", target, a.flow.screen)
+		return fmt.Errorf("headless activate %q: screen %s has no row controls", target, a.flow.screen)
 	}
 	if strings.EqualFold(target, "@first") {
 		for i, row := range p.Rows() {

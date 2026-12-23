@@ -111,7 +111,7 @@ func TestDetailedPageCardGlyphsAreCapturedWhereThePageShowsThem(t *testing.T) {
 	text.ResetCapture()
 	t.Cleanup(text.ResetCapture)
 	text.SetCapture(false)
-	frame := composeChargenDetailedPage(c, chargenNone, chargenNone)
+	frame := composeChargenPage(c, chargenNone, chargenNone)
 	text.StopCapture()
 	calls := append([]text.DrawCall(nil), text.Captured()...)
 

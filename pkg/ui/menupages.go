@@ -43,37 +43,30 @@ const (
 	menuPanelTown
 )
 
-// menuPageView is how a game-menu page draws and takes input: as the menu's
-// list, as its settings page, or as its own window.
+// menuPageView is how a game-menu page draws and takes input.
 type menuPageView struct {
 	picture func(*App) *image.RGBA
 	step    func(*App, appInput) bool
 }
 
-var (
-	menuListView = menuPageView{picture: (*App).menuListPicture, step: (*App).stepMenuList}
-	// menuSettingsView draws the row's settings page, and the list while the
-	// row has none to show.
-	menuSettingsView = menuPageView{
-		picture: func(a *App) *image.RGBA {
-			if p, ok := a.flow.settingsPage(); ok {
-				return a.settingsPicture(p)
-			}
-			return a.menuListPicture()
-		},
-		step: func(a *App, in appInput) bool {
-			if p, ok := a.flow.settingsPage(); ok {
-				return a.stepSettingsPage(p, in)
-			}
-			return a.stepMenuList(in)
-		},
+// openMenuView is the open page's own window where its row has one, its
+// settings page while that is wired, else the menu's list.
+func (f *flow) openMenuView() menuPageView {
+	if v := f.menuPageRow().view; v.picture != nil {
+		return v
 	}
-	menuQuestView = menuPageView{picture: (*App).questPicture, step: (*App).stepQuestObjectivesPage}
-)
+	if p, ok := f.settingsPage(); ok {
+		return menuPageView{
+			picture: func(a *App) *image.RGBA { return a.settingsPicture(p) },
+			step:    func(a *App, in appInput) bool { return a.stepSettingsPage(p, in) },
+		}
+	}
+	return menuPageView{picture: (*App).menuListPicture, step: (*App).stepMenuList}
+}
 
 // menuPageRow is one game-menu page as data: its opening action, rows,
 // draft open/keep/drop lifecycle, list window, initial focus, panel surface,
-// optional settings page and the view that draws and drives it.
+// panel of its own window, optional settings page and optional view of its own.
 type menuPageRow struct {
 	root       bool
 	openAction gameMenuAction
@@ -86,8 +79,8 @@ type menuPageRow struct {
 	listWindow menuListWindow
 	focus      menuPageFocus
 	panel      menuPanelKind
-	window     menuWindow
-	settings   func(*flow) (settingsPage, bool)
+	window     func(*flow) image.Rectangle
+	settings   func(*flow) settingsPage
 	view       menuPageView
 }
 
@@ -104,7 +97,6 @@ func init() {
 			rows:       (*flow).rootMenuRows,
 			refresh:    (*flow).refreshGameMenuGates,
 			listWindow: menuWindowAll,
-			view:       menuListView,
 		},
 		gameMenuGameOptionsPage: {
 			openAction: gameMenuGameOptions,
@@ -113,8 +105,7 @@ func init() {
 			keep:       (*flow).keepGameOptions,
 			drop:       (*flow).dropGameOptions,
 			listWindow: menuWindowAll,
-			settings:   (*flow).gameOptionsSettingsPage,
-			view:       menuSettingsView,
+			settings:   gameOptionsPage,
 		},
 		gameMenuSoundOptionsPage: {
 			openAction: gameMenuSoundOptions,
@@ -123,8 +114,7 @@ func init() {
 			keep:       (*flow).keepSoundOptions,
 			drop:       (*flow).dropSoundOptions,
 			listWindow: menuWindowAll,
-			settings:   (*flow).soundOptionsSettingsPage,
-			view:       menuSettingsView,
+			settings:   soundOptionsPage,
 		},
 		gameMenuQuestObjectivesPage: {
 			openAction: gameMenuQuestObjectives,
@@ -132,8 +122,8 @@ func init() {
 			open:       (*flow).resetQuestObjectives,
 			drop:       (*flow).resetQuestObjectives,
 			focus:      menuFocusLast,
-			window:     windowQuest,
-			view:       menuQuestView,
+			window:     func(f *flow) image.Rectangle { return f.questLayout().Panel },
+			view:       menuPageView{picture: (*App).questPicture, step: (*App).stepQuestObjectivesPage},
 		},
 		gameMenuDiplomacyPage: {
 			openAction: gameMenuDiplomacy,
@@ -142,41 +132,35 @@ func init() {
 			keep:       (*flow).keepDiplomacyPage,
 			drop:       (*flow).dropDiplomacy,
 			listWindow: menuWindowAll,
-			settings:   func(f *flow) (settingsPage, bool) { return diplomacyPage(diplomacyBars), true },
-			view:       menuSettingsView,
+			settings:   diplomacyPage,
 		},
 		gameMenuEndQuestConfirmation: {
 			openAction: gameMenuEndQuest,
 			openFocus:  func(f *flow) int { return f.menuConduct().EndQuestFocus },
 			rows:       (*flow).endQuestRows,
 			panel:      menuPanelTown,
-			view:       menuListView,
 		},
 		gameMenuAbortGameConfirmation: {
 			openAction: gameMenuAbortGame,
 			openFocus:  func(f *flow) int { return f.menuConduct().AbortGameFocus },
 			rows:       (*flow).abortGameRows,
 			panel:      menuPanelTown,
-			view:       menuListView,
 		},
 		gameMenuModActionConfirmation: {
 			rows:  (*flow).modActionConfirmRows,
 			panel: menuPanelTown,
-			view:  menuListView,
 		},
 		gameMenuKeysPage: {
 			openAction: gameMenuKeys,
 			rows:       (*flow).keysPageRows,
 			listWindow: menuWindowAll,
-			settings:   func(f *flow) (settingsPage, bool) { return keysPage(f.menuFont), true },
-			view:       menuSettingsView,
+			settings:   keysPage,
 		},
 		gameMenuRoundPage: {
 			rows:       (*flow).roundPageRows,
 			drop:       (*flow).dropRoundPage,
 			listWindow: menuWindowAll,
-			settings:   func(*flow) (settingsPage, bool) { return roundPage(), true },
-			view:       menuSettingsView,
+			settings:   roundPage,
 		},
 	}
 }
@@ -306,13 +290,6 @@ func (f *flow) keepGameOptions(selection int) bool {
 
 func (f *flow) dropGameOptions() { f.gameOptions.draft = nil }
 
-func (f *flow) gameOptionsSettingsPage() (settingsPage, bool) {
-	if f.gameOptions.Read == nil {
-		return settingsPage{}, false
-	}
-	return gameOptionsPage(), true
-}
-
 func (f *flow) openSoundOptions() {
 	f.initSoundTracks()
 	if f.soundOptions.ReadAcknowledgments != nil {
@@ -335,13 +312,6 @@ func (f *flow) keepSoundOptions(_ int) bool {
 func (f *flow) dropSoundOptions() {
 	f.soundOptions.list = nil
 	f.soundOptions.acknowledgments = false
-}
-
-func (f *flow) soundOptionsSettingsPage() (settingsPage, bool) {
-	if f.soundOptions.Read == nil {
-		return settingsPage{}, false
-	}
-	return soundOptionsPage(), true
 }
 
 func (f *flow) openDiplomacy() {

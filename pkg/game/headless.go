@@ -1221,16 +1221,10 @@ func runHeadlessStep(front *FrontEnd, app *ui.App, step HeadlessStep, captures m
 	case "open_menu":
 		switch strings.ToLower(strings.TrimSpace(step.Target)) {
 		case "game":
-			if app.Screen() != ui.ScreenMap && app.Screen() != ui.ScreenTown {
-				return fmt.Errorf("game menu cannot open from %s", app.Screen())
+			if app.Screen() == ui.ScreenGameMenu {
+				return fmt.Errorf("game menu is already open")
 			}
-			if err := app.HeadlessKey("escape"); err != nil {
-				return err
-			}
-			if app.Screen() != ui.ScreenGameMenu {
-				return fmt.Errorf("game menu did not open; screen is %s", app.Screen())
-			}
-			return nil
+			return headlessOpenGameMenu(app, step.Command)
 		case "load":
 			return headlessOpenLoad(app)
 		default:
@@ -1273,13 +1267,8 @@ func runHeadlessStep(front *FrontEnd, app *ui.App, step HeadlessStep, captures m
 		}
 		return app.HeadlessSaveSelect(index)
 	case "save", "save_open":
-		if app.Screen() == ui.ScreenMap || app.Screen() == ui.ScreenTown {
-			if err := app.HeadlessKey("escape"); err != nil {
-				return err
-			}
-		}
-		if app.Screen() != ui.ScreenGameMenu {
-			return fmt.Errorf("save requires game menu, got %s", app.Screen())
+		if err := headlessOpenGameMenu(app, step.Command); err != nil {
+			return err
 		}
 		if err := app.HeadlessGameMenuAction("save"); err != nil {
 			return err
@@ -1311,13 +1300,8 @@ func runHeadlessStep(front *FrontEnd, app *ui.App, step HeadlessStep, captures m
 		}
 		return nil
 	case "abort_game":
-		if app.Screen() == ui.ScreenMap || app.Screen() == ui.ScreenTown {
-			if err := app.HeadlessKey("escape"); err != nil {
-				return err
-			}
-		}
-		if app.Screen() != ui.ScreenGameMenu {
-			return fmt.Errorf("abort_game requires game menu, got %s", app.Screen())
+		if err := headlessOpenGameMenu(app, step.Command); err != nil {
+			return err
 		}
 		if err := app.HeadlessGameMenuAction("abort"); err != nil {
 			return err
@@ -1366,22 +1350,31 @@ func runHeadlessStep(front *FrontEnd, app *ui.App, step HeadlessStep, captures m
 	return fmt.Errorf("unknown command %q", step.Command)
 }
 
+// headlessOpenGameMenu opens the game menu over a map or a town, unless it is
+// open.
+func headlessOpenGameMenu(app *ui.App, command string) error {
+	if app.Screen() == ui.ScreenMap || app.Screen() == ui.ScreenTown {
+		if err := app.HeadlessKey("escape"); err != nil {
+			return err
+		}
+	}
+	if app.Screen() != ui.ScreenGameMenu {
+		return fmt.Errorf("%s requires game menu, got %s", command, app.Screen())
+	}
+	return nil
+}
+
 func headlessOpenLoad(app *ui.App) error {
 	var err error
 	switch app.Screen() {
-	case ui.ScreenMenu:
-		err = app.HeadlessKey("load")
-	case ui.ScreenMap, ui.ScreenTown:
-		if err = app.HeadlessKey("escape"); err != nil {
-			return err
-		}
-		err = app.HeadlessGameMenuAction("load")
-	case ui.ScreenGameMenu:
-		err = app.HeadlessGameMenuAction("load")
 	case ui.ScreenLoad:
 		return nil
+	case ui.ScreenMenu:
+		err = app.HeadlessKey("load")
 	default:
-		return fmt.Errorf("load menu cannot open from %s", app.Screen())
+		if err = headlessOpenGameMenu(app, "load"); err == nil {
+			err = app.HeadlessGameMenuAction("load")
+		}
 	}
 	if err != nil {
 		return err

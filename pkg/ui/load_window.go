@@ -179,12 +179,6 @@ func (a *App) acceptPage(v pageView) {
 func (a *App) submitPage(v pageView) {
 	role := v.role()
 	if role.chooses {
-		if v.page.emptyChoiceCloses && v.list != nil {
-			if _, ok := v.list.Choose(); !ok {
-				a.flow.cancelPage(v)
-				return
-			}
-		}
 		a.activatePicker(v.list, a.flow.chooseLoad)
 		a.syncViewerLayout()
 		return
@@ -235,13 +229,13 @@ func (a *App) activateControl(v pageView, c saveControl) {
 		if !ok {
 			return
 		}
-		if v.page.directories && i < len(e.directory.Directories) {
+		if v.page.browser && i < len(e.directory.Directories) {
 			e.request.Directory = filepath.Join(e.directory.Path, e.directory.Directories[i])
 			f.refreshPage(v)
 			return
 		}
 		v.pick()
-		if v.page.activateRows {
+		if v.page.browser {
 			v.setFocus(saveNameControl)
 			e.selectedText = true
 			f.clearMessage()
@@ -272,13 +266,13 @@ func (f *flow) confirmDeletePage(v pageView) {
 		f.sayEngine(err.Error())
 		return
 	}
-	if remove == nil && v.page.clearDeleteAttempt {
+	if remove == nil && v.page.browser {
 		return
 	}
 	v.ui.remove, v.ui.confirm = remove, true
 	v.edit.removePath = filepath.Join(v.edit.directory.Path, entry.Name)
 	v.edit.confirmTop = 0
-	if v.page.keyboardFocus {
+	if v.page.browser {
 		v.setFocus(saveCancelControl)
 	}
 	if c := v.page.Confirm; c.windowed() {
@@ -290,7 +284,7 @@ func (f *flow) confirmDeletePage(v pageView) {
 // commitDelete removes the confirmed row and lists the page again with the
 // row's place kept, or the first row picked on a page that names its file.
 func (f *flow) commitDelete(v pageView) {
-	if !v.page.clearDeleteAttempt && !f.canDeletePage(v) {
+	if !v.page.browser && !f.canDeletePage(v) {
 		v.ui.confirm, v.ui.remove = false, nil
 		return
 	}
@@ -298,7 +292,7 @@ func (f *flow) commitDelete(v pageView) {
 		return
 	}
 	err := v.ui.remove()
-	if v.page.clearDeleteAttempt {
+	if v.page.browser {
 		v.ui.remove, v.ui.confirm, v.edit.removePath = nil, false, ""
 		v.setFocus(saveListControl)
 	}
@@ -307,12 +301,12 @@ func (f *flow) commitDelete(v pageView) {
 		return
 	}
 	i := v.list.Selection()
-	if v.page.retainDeletedRow {
+	if v.page.browser {
 		v.edit.request.Directory = v.edit.directory.Path
 	}
 	f.openListPage(f.loadBack, v.role())
 	nv, _ := f.openPage()
-	if v.page.retainDeletedRow || !v.named() {
+	if v.page.browser || !v.named() {
 		nv.list.Move(i)
 	} else {
 		nv.list.Select(0)
@@ -350,7 +344,7 @@ func (f *flow) cancelPage(v pageView) {
 	if v.confirming() {
 		deleting := v.ui.confirm || v.ui.remove != nil
 		v.edit.prepared, v.ui.remove, v.ui.confirm, v.edit.removePath = nil, nil, false, ""
-		if v.page.keyboardFocus {
+		if v.page.browser {
 			focus := saveNameControl
 			if deleting {
 				focus = saveListControl
@@ -413,7 +407,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 		}()
 	}
 	if in.Unfocused || l == nil {
-		if v.page.preserveListPointer {
+		if v.page.browser {
 			v.ui.press.Clear()
 		} else {
 			v.ui.resetPointer()
@@ -424,7 +418,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 	if role.side.takes(a, v, in, p, ok) {
 		return
 	}
-	if in.PaneMode && v.page.keyboardFocus {
+	if in.PaneMode && v.page.browser {
 		delta := 1
 		if in.ShiftHeld {
 			delta = -1
@@ -435,11 +429,11 @@ func (a *App) stepPage(v pageView, in appInput) {
 	before := l.Selection()
 	defer func() {
 		now, ok := f.openPage()
-		if ok && role.named && !v.page.activateRows && f.screen == role.shownOn && now.list.Selection() != before {
+		if ok && role.named && !v.page.browser && f.screen == role.shownOn && now.list.Selection() != before {
 			now.pick()
 		}
 	}()
-	if in.Enter && !v.page.keyboardFocus {
+	if in.Enter && !v.page.browser {
 		a.acceptPage(v)
 		return
 	}
@@ -458,15 +452,15 @@ func (a *App) stepPage(v pageView, in appInput) {
 			return
 		}
 		f.editText(v, in)
-		if !v.page.keyboardFocus && pageListKeyed(in) {
+		if !v.page.browser && pageListKeyed(in) {
 			v.ui.rowPressed = false
 			e.listFocus = true
 		}
 		canMove := role.side.moves(f)
-		if (!v.page.keyboardFocus || e.focus == saveListControl) && canMove {
+		if (!v.page.browser || e.focus == saveListControl) && canMove {
 			stepPageListKeys(l, in, v.page.wheel, !role.named)
 		}
-		if v.page.keyboardFocus && wheeled(in) && e.focus != saveListControl {
+		if v.page.browser && wheeled(in) && e.focus != saveListControl {
 			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok && v.page.saveLayout().holds(int(saveListControl), p) {
 				l.Move(v.page.hoverWheel.wheelStep(in))
 			}
@@ -478,7 +472,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 	}
 	if !v.confirming() {
 		if a.stepPageBar(v, l, p, ok, in, func() {
-			if v.page.keyboardFocus {
+			if v.page.browser {
 				v.setFocus(saveListControl)
 			}
 		}) {
@@ -490,7 +484,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 		a.pointText(v, p, true)
 	}
 	if !in.PrimaryPressed && !in.PrimaryReleased {
-		if v.ui.rowPressed && in.Viewer.PrimaryDown && ok && !v.confirming() && !v.page.activateRows && role.side.moves(f) {
+		if v.ui.rowPressed && in.Viewer.PrimaryDown && ok && !v.confirming() && !v.page.browser && role.side.moves(f) {
 			// The choice follows the held pointer (R2-ENGINE-5961).
 			if row, on := a.rowAt(v, p); on {
 				l.Select(row)
@@ -520,7 +514,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 		row, rowOK = a.rowAt(v, p)
 	}
 	if in.PrimaryPressed {
-		if !v.page.keyboardFocus && !v.confirming() {
+		if !v.page.browser && !v.confirming() {
 			if c == saveNameControl && hit {
 				e.listFocus = false
 			}
@@ -528,7 +522,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 				e.listFocus = true
 			}
 		}
-		if hit && v.page.keyboardFocus {
+		if hit && v.page.browser {
 			v.setFocus(c)
 		}
 		if hit && !v.confirming() && v.editField() != nil && c == v.editControl() {
@@ -538,14 +532,14 @@ func (a *App) stepPage(v pageView, in appInput) {
 		if !v.confirming() && hit && c == saveListControl {
 			if !role.side.moves(f) {
 				v.ui.rowPressed = false
-			} else if v.ui.pressRow(l, onRow, rowOK, row, in.PrimaryDouble, !v.page.activateRows) {
+			} else if v.ui.pressRow(l, onRow, rowOK, row, in.PrimaryDouble, !v.page.browser) {
 				return
 			}
 		} else {
 			v.ui.rowPressed = false
 		}
-		enabled := rowOK && (v.page.keyboardFocus || !f.controlDisabled(v, c))
-		took := enabled && (c != saveListControl && in.buttonPress() || c == saveListControl && v.page.activateRows)
+		enabled := rowOK && (v.page.browser || !f.controlDisabled(v, c))
+		took := enabled && (c != saveListControl && in.buttonPress() || c == saveListControl && v.page.browser)
 		v.ui.press.Press(v.latchID(c, row), took)
 		if took {
 			v.page.pressed(a, c)

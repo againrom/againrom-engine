@@ -2,6 +2,7 @@ package ui
 
 import (
 	"cmp"
+	"image"
 	"image/color"
 	"slices"
 	"strconv"
@@ -39,9 +40,10 @@ func roundListBox(f *text.Font) listBox {
 }
 
 // roundPage is the result window: its title, the list and one button.
-func roundPage() settingsPage {
-	return settingsPage{dialog: roundDialog, titleSpan: roundDialog.W(), title: func(f *flow) string { return f.round.Title },
-		control: (*App).roundControl}
+func roundPage(f *flow) settingsPage {
+	g := roundDialog
+	return settingsPage{dialog: g, titleSpan: g.W(), title: f.round.Title, control: (*App).roundControl,
+		rect: func(gameMenuAction) image.Rectangle { return g.Rect(g.W()/3, g.Dy()-60, 2*g.W()/3, g.Dy()-36) }}
 }
 
 func (f *flow) roundPageRows() []gameMenuRow {
@@ -51,20 +53,20 @@ func (f *flow) roundPageRows() []gameMenuRow {
 	}
 }
 
-func (a *App) roundControl(row gameMenuRow) settingsControl {
-	g, f := roundDialog, a.flow
+// roundControl makes the list's row the players by place.
+func (a *App) roundControl(row gameMenuRow, c *settingsControl) {
 	if row.Action != gameMenuRoundList {
-		return settingsControl{kind: settingsPush, rect: g.Rect(g.W()/3, g.Dy()-60, 2*g.W()/3, g.Dy()-36), label: row.Label}
+		return
 	}
-	box := roundListBox(f.menuFont)
-	return settingsControl{kind: settingsList, rect: box.Rect, literal: true, list: f.roundList, box: box, wheel: settingsPageList,
-		text: func(row, width int) string {
-			if row < 0 || row >= len(f.round.Rows) {
-				return ""
-			}
-			r := f.round.Rows[row]
-			return rowEnds(f.menuFont, strconv.Itoa(row+1)+". "+r.Name, r.Points, width)
-		}}
+	f, box := a.flow, roundListBox(a.flow.menuFont)
+	c.kind, c.rect, c.list, c.box = settingsList, box.Rect, f.roundList, box
+	c.text = func(row, width int) string {
+		if row < 0 || row >= len(f.round.Rows) {
+			return ""
+		}
+		r := f.round.Rows[row]
+		return rowEnds(f.menuFont, strconv.Itoa(row+1)+". "+r.Name, r.Points, width)
+	}
 }
 
 // RequestRoundResult has the front end open the result window over the map.

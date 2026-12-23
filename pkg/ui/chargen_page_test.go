@@ -215,7 +215,7 @@ func TestDetailedStatTextUsesDecodedPlateBoxes(t *testing.T) {
 		Cost:  triangular(50), Budget: 2000,
 	})
 	c.Forward()
-	frame := composeChargenDetailedPage(c, chargenNone, chargenNone)
+	frame := composeChargenPage(c, chargenNone, chargenNone)
 	st := &art.Layout.Detail.Stats
 	for row := range chargenStatValueBox {
 		// TOWN-534: each value starts at its box's left + 2, top + 4.
@@ -240,14 +240,14 @@ func TestDetailedStatTextUsesDecodedPlateBoxes(t *testing.T) {
 	if got := frame.RGBAAt(remaining.X, remaining.Y); got != st.PoolInk.RGBA() {
 		t.Errorf("remaining point text at %v = %#v, want the counter ink", remaining, got)
 	}
-	if got := composeChargenDetailedPage(c, chargenStatMinus0, chargenNone).RGBAAt(chargenStatMinusBox[0].Min.X, chargenStatMinusBox[0].Min.Y); got != buttonColor(0, 1) {
+	if got := composeChargenPage(c, chargenStatMinus0, chargenNone).RGBAAt(chargenStatMinusBox[0].Min.X, chargenStatMinusBox[0].Min.Y); got != buttonColor(0, 1) {
 		t.Errorf("minus hover pixel = %#v, want native mloff", got)
 	}
-	if got := composeChargenDetailedPage(c, chargenStatMinus0, chargenStatMinus0).RGBAAt(chargenStatMinusBox[0].Min.X, chargenStatMinusBox[0].Min.Y); got != buttonColor(0, 2) {
+	if got := composeChargenPage(c, chargenStatMinus0, chargenStatMinus0).RGBAAt(chargenStatMinusBox[0].Min.X, chargenStatMinusBox[0].Min.Y); got != buttonColor(0, 2) {
 		t.Errorf("minus pressed pixel = %#v, want native mlon", got)
 	}
 	c.statValue[0] = c.setup.Stats[0].Floor
-	if got := composeChargenDetailedPage(c, chargenNone, chargenNone).RGBAAt(chargenStatMinusBox[0].Min.X, chargenStatMinusBox[0].Min.Y); got != buttonColor(0, 4) {
+	if got := composeChargenPage(c, chargenNone, chargenNone).RGBAAt(chargenStatMinusBox[0].Min.X, chargenStatMinusBox[0].Min.Y); got != buttonColor(0, 4) {
 		t.Errorf("minus disabled pixel = %#v, want native mdisable", got)
 	}
 }
@@ -278,10 +278,10 @@ func TestDetailedSkillUsesSelectedHoverAndPressedSourceStates(t *testing.T) {
 
 	pixelAt := func(id chargenControl, hover, pressed chargenControl) color.RGBA {
 		r := detailedControlRect(c, id)
-		frame := composeChargenDetailedPage(c, hover, pressed)
+		frame := composeChargenPage(c, hover, pressed)
 		return frame.RGBAAt(r.Min.X+(r.Dx()-1)/2, r.Min.Y+(r.Dy()-1)/2)
 	}
-	const background = 18 // composeChargenDetailedPage's own fill color; no column art is set in this fixture, so the rest corner's un-drawn pixel stays at this value
+	const background = 18 // composeChargenPage's own fill color; no column art is set in this fixture, so the rest corner's un-drawn pixel stays at this value
 	if got := pixelAt(chargenSkill0, chargenNone, chargenNone); got.R != 20 {
 		t.Fatalf("selected, not hovered source state pixel = %#v, want state 0 (on.bmp, pressed dark)", got)
 	}
@@ -314,7 +314,7 @@ func TestDetailedSkillUsesSelectedHoverAndPressedSourceStates(t *testing.T) {
 			}
 		}
 	}
-	frame := composeChargenDetailedPage(c, chargenNone, chargenNone)
+	frame := composeChargenPage(c, chargenNone, chargenNone)
 	for y := frame.Bounds().Min.Y; y < frame.Bounds().Max.Y; y++ {
 		for x := frame.Bounds().Min.X; x < frame.Bounds().Max.X; x++ {
 			if got := frame.RGBAAt(x, y); got == (color.RGBA{R: 255, G: 255, A: 255}) {
@@ -422,7 +422,7 @@ func TestDetailedPageDrawsTheProductionCompactCard(t *testing.T) {
 		Stats: []ChargenStat{{Floor: 0, Ceiling: 50, Start: 25}}, Cost: triangular(50), Budget: 2000,
 	})
 	c.Forward()
-	frame := composeChargenDetailedPage(c, chargenNone, chargenNone)
+	frame := composeChargenPage(c, chargenNone, chargenNone)
 	// The card is the town card builder's: its view names the description's
 	// card rectangle and offset, and the page paints exactly its pixels.
 	v := c.CardView()
@@ -464,14 +464,14 @@ func TestDetailedPageDrawsTheProductionMessageStrip(t *testing.T) {
 	}
 
 	before, _ := newSetup()
-	frameBefore := composeChargenDetailedPage(before, chargenNone, chargenNone)
+	frameBefore := composeChargenPage(before, chargenNone, chargenNone)
 
 	after, _ := newSetup()
 	const msg = "cannot confirm: name is empty"
 	after.SetDetailMessage(msg)
-	frameAfter := composeChargenDetailedPage(after, chargenNone, chargenNone)
+	frameAfter := composeChargenPage(after, chargenNone, chargenNone)
 
-	// The expectation is built independently of composeChargenDetailedPage:
+	// The expectation is built independently of composeChargenPage:
 	// start from the message-free frame and draw the message directly with
 	// the font, onto a copy, rather than calling the production compose path
 	// a second time. AGENTS.md rule 6 requires a geometry witness to fail
@@ -630,7 +630,7 @@ func TestChargenSourcePlacementsMasksAndFrames(t *testing.T) {
 	}
 
 	c.Forward()
-	detail := composeChargenDetailedPage(c, chargenNone, chargenNone)
+	detail := composeChargenPage(c, chargenNone, chargenNone)
 	if got := detail.RGBAAt(chargenColumnDestination.Min.X, 0).G; got != 41 {
 		t.Fatalf("fighter column at destination x=%d = %d, want 41", chargenColumnDestination.Min.X, got)
 	}
@@ -657,7 +657,7 @@ func TestChargenSourcePlacementsMasksAndFrames(t *testing.T) {
 	c.Back()
 	c.SelectPreChoice(1)
 	c.Forward()
-	detail = composeChargenDetailedPage(c, chargenNone, chargenNone)
+	detail = composeChargenPage(c, chargenNone, chargenNone)
 	if got := detail.RGBAAt(chargenColumnDestination.Min.X, 0).G; got != 73 {
 		t.Fatalf("mage column at destination x=%d = %d, want 73", chargenColumnDestination.Min.X, got)
 	}

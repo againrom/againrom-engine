@@ -50,7 +50,7 @@ func (v pageView) named() bool { return v.role().named || v.ui.renaming }
 // nameField is the text the name field edits: the file name on a page that
 // names files, else the label.
 func (v pageView) nameField() *string {
-	if v.page.fileNames {
+	if v.page.browser {
 		return &v.edit.request.Name
 	}
 	return &v.edit.request.Label
@@ -64,7 +64,7 @@ func (v pageView) editField() *string {
 	if v.edit.focus == saveDirectoryControl && !v.page.DirectoryBox.Empty() {
 		return &v.edit.request.Directory
 	}
-	if v.edit.focus == saveNameControl || !v.page.keyboardFocus {
+	if v.edit.focus == saveNameControl || !v.page.browser {
 		return v.nameField()
 	}
 	return nil
@@ -111,12 +111,12 @@ func (v pageView) pick() {
 	value := ""
 	if e, _, ok := v.selected(); ok {
 		value = e.Label
-		if v.page.fileNames {
+		if v.page.browser {
 			value = saveFieldName(e.Name)
 		}
 	}
 	*v.nameField() = value
-	v.edit.selectedText, v.edit.selFrom, v.edit.selTo = v.page.activateRows, 0, 0
+	v.edit.selectedText, v.edit.selFrom, v.edit.selTo = v.page.browser, 0, 0
 	v.edit.caret = len([]rune(value))
 }
 
@@ -138,7 +138,7 @@ func (v pageView) applyText(keys TextInputKeys, width func(string) int) {
 	name := field == v.nameField()
 	keys.Clamp = true
 	rules := TextInputRules{Limit: v.page.NameLimit, Selection: TextDetachedSelection, SplitLineBreaks: true, LiteralArrows: true,
-		PlainBackspace: v.page.genericName && name}
+		PlainBackspace: name} // the generic edit's own (MENU-369, R2-ENGINE-5964)
 	if box := v.page.NameBox; name && width != nil && !box.Empty() {
 		rules.Fits = func(text string) bool {
 			return width(text)+8 < box.Dx() && (!v.ui.renaming || v.clanFits(text))
@@ -200,7 +200,7 @@ func (f *flow) editText(v pageView, in appInput) {
 	}
 	v.encode = f.menuEncoder()
 	v.typeText(in, f.saveTextWidth)
-	if (!v.page.keyboardFocus || !in.SelectText) && (in.Backspace || in.Delete || in.Typed != "") {
+	if (!v.page.browser || !in.SelectText) && (in.Backspace || in.Delete || in.Typed != "") {
 		f.clearMessage()
 	}
 	if in.Backspace || in.Delete || in.Typed != "" {
@@ -228,7 +228,7 @@ func (a *App) rowAt(v pageView, p image.Point) (int, bool) {
 	if !ok {
 		return 0, false
 	}
-	if _, n := v.list.Visible(); i >= n && !v.page.emptyRowPicks {
+	if _, n := v.list.Visible(); i >= n && v.page.browser {
 		return 0, false
 	}
 	if n, found := box.EntryAt(v.list, p); found {
@@ -294,7 +294,7 @@ func (f *flow) controlBlocked(v pageView, c saveControl) bool {
 		if can, set := v.role().side.gate(f, v); set {
 			return !can
 		}
-		return v.page.OKNeedsSave && len(v.saves) == 0 || v.named() && !v.page.fileNames && *v.nameField() == ""
+		return v.page.OKNeedsSave && len(v.saves) == 0 || v.named() && !v.page.browser && *v.nameField() == ""
 	case saveDeleteControl:
 		if v.confirmingInPage() && v.page.confirmRows > 0 && v.ui.remove != nil {
 			return false

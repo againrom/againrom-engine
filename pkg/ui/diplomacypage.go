@@ -73,11 +73,10 @@ const (
 // second game's rules (DIV-6712), so it shows that column too.
 var diplomacyColumns = []DiplomacyColumn{DiplomacyEnemy, DiplomacyAlliance, DiplomacyVisible, DiplomacySilent}
 
-func diplomacyPage(bars int) settingsPage {
-	g := diplomacyFrame(bars)
-	return settingsPage{dialog: g, titleSpan: g.Body().Dx(),
-		title:   func(f *flow) string { return cmp.Or(f.words.DiplomacyTitle, AuthoredWords().DiplomacyTitle) },
-		control: (*App).diplomacyControl, extras: (*App).diplomacyExtras, scroll: (*App).diplomacyScroll}
+func diplomacyPage(f *flow) settingsPage {
+	g := diplomacyFrame(diplomacyBars)
+	return settingsPage{dialog: g, titleSpan: g.Body().Dx(), title: cmp.Or(f.words.DiplomacyTitle, AuthoredWords().DiplomacyTitle),
+		rect: diplomacyButtonRect, control: (*App).diplomacyControl, extras: (*App).diplomacyExtras, scroll: (*App).diplomacyScroll}
 }
 
 // diplomacyRows are a checkbox row per shown player and column, then OK and
@@ -211,27 +210,27 @@ func (f *flow) diplomacyColumnCentres(n int) []int {
 	return centres
 }
 
-func diplomacyButtonRect(bars int, action gameMenuAction) image.Rectangle {
-	g := diplomacyFrame(bars)
+func diplomacyButtonRect(action gameMenuAction) image.Rectangle {
+	g := diplomacyFrame(diplomacyBars)
 	mid := g.Body().Dx() / 2
-	top := (bars - diplomacyBaseBars) * diplomacyBarPitch
+	top := (diplomacyBars - diplomacyBaseBars) * diplomacyBarPitch
 	if action == gameMenuOptionsCancel {
 		return g.Rect(mid+10, diplomacyButtonTop+top, mid+150, diplomacyButtonTop+top+24)
 	}
 	return g.Rect(mid-150, diplomacyButtonTop+top, mid-10, diplomacyButtonTop+top+24)
 }
 
-func (a *App) diplomacyControl(row gameMenuRow) settingsControl {
-	f := a.flow
+// diplomacyControl makes a mark's row a checkbox in its bar and column.
+func (a *App) diplomacyControl(row gameMenuRow, c *settingsControl) {
 	if row.Action != gameMenuDiplomacyMark {
-		return settingsControl{kind: settingsPush, rect: diplomacyButtonRect(diplomacyBars, row.Action), label: row.Label, disabled: !row.Enabled}
+		return
 	}
-	n := len(diplomacyColumns)
-	i, c, _ := f.diplomacyMark(row.Mark)
+	f, n := a.flow, len(diplomacyColumns)
+	i, column, _ := f.diplomacyMark(row.Mark)
 	x := f.diplomacyColumnCentres(n)[row.Mark%n] - diplomacyCheck/2
 	y := f.diplomacyRowRect(i-f.diplomacy.first).Min.Y + (diplomacyBarH-diplomacyCheck)/2
-	on := i < len(f.diplomacy.relations) && f.diplomacy.relations[i].Marks[c]
-	return settingsControl{kind: settingsCheck, rect: image.Rect(x, y, x+diplomacyCheck, y+diplomacyCheck), on: on, disabled: !row.Enabled}
+	c.kind, c.rect = settingsCheck, image.Rect(x, y, x+diplomacyCheck, y+diplomacyCheck)
+	c.on = i < len(f.diplomacy.relations) && f.diplomacy.relations[i].Marks[column]
 }
 
 // diplomacyScoreGap is the room between a player's points and the first

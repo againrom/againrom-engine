@@ -9,28 +9,23 @@ import (
 	"againrom/pkg/render/text"
 )
 
-// SavePageProfile is the rule set of a save or load page: whether it browses
-// files and directories, asks before overwriting, takes keyboard focus,
-// activates rows, keeps a deleted row, how it clears its list state, and what
-// a press on an empty row and Ok with no choice do. Each kind of page has one
-// named row; the page reads the fields and never asks which game it is.
+// SavePageProfile is the rule set of a save, load or map choice page. Each
+// kind of page has one named row; the page reads the fields and never asks
+// which game it is.
 type SavePageProfile struct {
-	fileNames, directories, overwriteQuestion, keyboardFocus bool
-	// genericName types the save name with the generic edit's backspace
-	// (MENU-369, R2-ENGINE-5964).
-	genericName bool
-	// chosenTitleFirst writes the chosen row's file when its label is the typed
-	// one, though a row above it has the same label.
-	chosenTitleFirst                                     bool
-	activateRows, retainDeletedRow, clearDeleteAttempt   bool
-	clearListMessage, preserveListPointer, stopListError bool
-	fitButtons, selectNameOnOpen, reportDeletePath       bool
-	deferredText                                         bool
-	// emptyRowPicks makes a press on any visible list row, including a row
-	// with no item behind it, clamp the selection to the last item, or -1 on
-	// an empty list (MENU-144). emptyChoiceCloses closes the page when Ok or a
-	// double click acts with no selection (MISSION-067).
-	emptyRowPicks, emptyChoiceCloses bool
+	// browser is the file window: the name field holds a file name, the list
+	// browses directories, every control takes the keyboard focus and a row acts
+	// when it is pressed. Any other page lists saves by label, and a press on
+	// any visible list row, including a row with no item behind it, clamps the
+	// selection to the last item, or -1 on an empty list (MENU-144).
+	browser bool
+	// overwriteQuestion asks before a file is replaced. Of saves with the typed
+	// title such a page writes the chosen one, which its question names
+	// (DIV-7174); any other page writes the first listed one (R2-ENGINE-5351).
+	overwriteQuestion bool
+	// emptyChoiceCloses closes the page when Ok or a double click acts with no
+	// selection (MISSION-067).
+	emptyChoiceCloses bool
 	// pageSounds are the sounds the page's controls request.
 	pageSounds
 	// wheel steps the list by key and wheel while it is the page's list in
@@ -47,38 +42,22 @@ func NewSavePage(row SavePageProfile, page SavePage) SavePage {
 	return page
 }
 
-// FileBrowserPageProfile is the file browser row: file names, directories and
-// keyboard focus.
+// FileBrowserPageProfile is the file browser row.
 func FileBrowserPageProfile() SavePageProfile {
-	return SavePageProfile{
-		fileNames: true, directories: true, overwriteQuestion: true, keyboardFocus: true, genericName: true,
-		activateRows: true, retainDeletedRow: true, clearDeleteAttempt: true,
-		clearListMessage: true, preserveListPointer: true, stopListError: true,
-		fitButtons: true, selectNameOnOpen: true, reportDeletePath: true, deferredText: true,
-		pageSounds: pageSounds{controlSound: true}, wheel: saveListFocused, hoverWheel: saveListHover,
-	}
+	return SavePageProfile{browser: true, overwriteQuestion: true,
+		pageSounds: pageSounds{controlSound: true}, wheel: saveListFocused, hoverWheel: saveListHover}
 }
 
 // SlotListPageProfile is the slot list row: a list of saves and label-and-slot
 // entry, with no file browsing. An empty row picks the last save (MENU-144,
-// R2-ENGINE-5961).
-func SlotListPageProfile() SavePageProfile {
-	return SavePageProfile{
-		fileNames: false, directories: false, overwriteQuestion: false, keyboardFocus: false,
-		activateRows: false, retainDeletedRow: false, clearDeleteAttempt: false,
-		clearListMessage: false, preserveListPointer: false, stopListError: false,
-		fitButtons: false, selectNameOnOpen: false, reportDeletePath: false, deferredText: false,
-		emptyRowPicks: true, emptyChoiceCloses: false, genericName: true,
-		pageSounds: pageSounds{}, wheel: pickerList, // no hover wheel: the list keeps no name box focus
-	}
-}
+// R2-ENGINE-5961). It has no hover wheel: the list keeps no name box focus.
+func SlotListPageProfile() SavePageProfile { return SavePageProfile{wheel: pickerList} }
 
 // AskingSlotListPageProfile is the slot list row whose Ok asks before it
-// overwrites a file. Of saves with one title the chosen one is written
-// (DIV-7174). Its controls sound.
+// overwrites a file. Its controls sound.
 func AskingSlotListPageProfile() SavePageProfile {
 	row := SlotListPageProfile()
-	row.overwriteQuestion, row.chosenTitleFirst, row.controlSound = true, true, true
+	row.overwriteQuestion, row.controlSound = true, true
 	return row
 }
 

@@ -40,7 +40,7 @@ func (f *flow) openSaveDialog() {
 	f.setMenuUp(true)
 	f.openListPage(ScreenGameMenu, saveListRole())
 	s.view().setFocus(saveNameControl)
-	s.selectedText = page.selectNameOnOpen
+	s.selectedText = page.browser
 }
 
 // target is the file the name field writes and its label: the file the field
@@ -49,11 +49,11 @@ func (f *flow) openSaveDialog() {
 // or the chosen row where the page's row says so. The choice does not move.
 func (v pageView) target() (SaveEntry, bool) {
 	label := *v.nameField()
-	if v.page.fileNames {
+	if v.page.browser {
 		return SaveEntry{Name: v.edit.request.Name, Label: label}, true
 	}
 	chosen, _, picked := v.selected()
-	if picked && v.page.chosenTitleFirst && chosen.Label == label {
+	if picked && v.page.overwriteQuestion && chosen.Label == label {
 		return chosen, true
 	}
 	for _, e := range v.saves {
@@ -79,7 +79,7 @@ func (v pageView) target() (SaveEntry, bool) {
 // overwrite question where the page has one, and commits.
 func (f *flow) submitSavePage() {
 	v, ok := f.saveView()
-	if !ok || !v.page.fileNames && *v.nameField() == "" {
+	if !ok || !v.page.browser && *v.nameField() == "" {
 		return
 	}
 	e := v.edit
@@ -107,7 +107,7 @@ func (f *flow) submitSavePage() {
 	e.prepared = &prepared
 	if v.page.overwriteQuestion && len(prepared.Existing) != 0 {
 		e.confirmTop = 0
-		if v.page.keyboardFocus {
+		if v.page.browser {
 			v.setFocus(saveCancelControl)
 		}
 		if c := v.page.Overwrite; c.windowed() {
@@ -135,7 +135,7 @@ func (f *flow) commitSavePage(overwrite bool) {
 		f.saveDialogSeams.Directory = e.request.Directory
 		return prepared.Notice, nil
 	})
-	if err != nil && v.page.keyboardFocus {
+	if err != nil && v.page.browser {
 		v.setFocus(saveNameControl)
 	}
 }

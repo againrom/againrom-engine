@@ -342,7 +342,7 @@ func (a *App) composeModScreen() (*image.RGBA, error) {
 	s := f.modUI.screens[f.modUI.open]
 	pix := image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
 	f.menuPlacement().backdrop.paint(a, pix)
-	spec := Dialog{Box: pix.Bounds(), Frames: []dialogFrame{{Spec: windowFrame(f.windowPanel(windowMod), f.menuArt)}}}
+	spec := Dialog{Box: pix.Bounds(), Frames: []dialogFrame{{Spec: windowFrame(modPanel, f.menuArt)}}}
 	font := f.menuFont
 	// Each text is a line of the dialog in the install's code page; without
 	// the install font the debug text draws it as given over the dialog.
@@ -585,8 +585,11 @@ func (a *App) HeadlessModBackPoint() (int, int, error) {
 
 func init() {
 	screenHandlers[ScreenMod] = ScreenHandler{
-		Name:   "mod",
-		Escape: (*flow).closeModScreen,
+		Name:     "mod",
+		Escape:   (*flow).closeModScreen,
+		Music:    keepsMusic,
+		OverMenu: func(f *flow) bool { return f.modUI.back == ScreenGameMenu },
+		Panel:    func(*flow) (image.Rectangle, bool) { return modPanel, false },
 		Step: func(a *App, in *appInput, now time.Time) bool {
 			if a.flow.modUI.back == ScreenGameMenu {
 				a.holdMapUnderMenu(*in, now)
