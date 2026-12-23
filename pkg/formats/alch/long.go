@@ -14,6 +14,9 @@ const (
 	// counted from the end of the header.
 	slotsAt   = 0x140 - HeaderSize
 	entriesAt = 0x170 - HeaderSize
+	// playerSize is the payload's Player bytes, money first, before the
+	// archive (PARTY-CARRY-005).
+	playerSize = 16
 	// CreationAt is file +0xa4, where the writer repeats the 28 creation
 	// bytes of file +0x54..+0x6f, counted from +0x90.
 	CreationAt = 0xa4 - 0x90
@@ -40,6 +43,24 @@ type Long struct {
 	Items   [Slots]Item
 	Payload []byte
 	Tail    []byte
+}
+
+// Archive is the payload's compressed object graph, empty without one.
+func (l Long) Archive() []byte {
+	return l.Payload[min(playerSize, len(l.Payload)):]
+}
+
+// SetPayload stores money and archive in the payload and keeps its other
+// Player bytes. The payload is counted in words, so an odd archive gains a
+// zero byte, which the codec reads as an empty literal (SAV-CODEC-022).
+func (l *Long) SetPayload(money uint32, archive []byte) {
+	player := make([]byte, playerSize, playerSize+len(archive)+1)
+	copy(player, l.Payload)
+	binary.LittleEndian.PutUint32(player, money)
+	l.Payload = append(player, archive...)
+	if len(l.Payload)%2 != 0 {
+		l.Payload = append(l.Payload, 0)
+	}
 }
 
 // ReadLong decodes b, the bytes after a long form's header.

@@ -31,6 +31,12 @@ type storedCharacter struct {
 	// items are the hero's items a file holds for the join, or nil where the
 	// join takes the generator's stock; a write with items stores them.
 	items *storedItems
+	// spells and face are what a first-game archive adds; nil and 0 keep the
+	// generator's.
+	spells *storedSpells
+	face   int
+	// hero is the party member a session's write stores.
+	hero *mapload.PartyMember
 	// noWorn is a second-game file without section D that no version of this
 	// engine wrote.
 	noWorn bool
@@ -48,7 +54,9 @@ const maxStoredStat = 255
 // firstStoredCharacter reads an AlCh file: its name, class and sex bits 7
 // and 6, four statistics and skill slot (HERO-241). A short form joins with
 // the purse 100 and its statistics, all four 25 past the budget (HERO-244);
-// a long form gives its money and worn entries (HERO-247, ITEM-281).
+// a long form gives its money and the archived hero, or, without an archive,
+// the worn entries (HERO-246, HERO-247, ITEM-281). An archive no reader takes
+// refuses the file, which keeps its bytes (DIV-6999).
 func firstStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	c, err := alch.Read(b)
 	if err != nil {
@@ -78,6 +86,11 @@ func firstStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 			return storedCharacter{}, err
 		}
 		s.purse = l.Money
+		if archive := l.Archive(); len(archive) > 0 {
+			if err := s.readArchive(archive, f.Table); err != nil {
+				return storedCharacter{}, fmt.Errorf("the archived hero: %w", err)
+			}
+		}
 	}
 	return s, nil
 }
@@ -182,7 +195,10 @@ type mapSession struct {
 	write   func(ms *Mission) string
 	wrote   bool
 	wroteAt time.Time
-	bank    bool
+	// unheld: a write of this session replaced the file's archived hero with
+	// a record that holds his money and worn things alone.
+	unheld bool
+	bank   bool
 	// heroLabels: each human player's hero carries its name label.
 	heroLabels bool
 	// out is set as the world takes the local player off the map, and outLine
@@ -264,6 +280,7 @@ func (s *mapSession) releaseLock() {
 // record holds items, they replace the generator's worn set and pack and the
 // figure follows them; where it states experience, skills one to five hold
 // it and the levels it gives, and the carry keeps both whole into the map.
+// An archived hero's spells, face and general experience join them.
 func (f *FrontEnd) storedParty(c storedCharacter) []mapload.PartyMember {
 	party := f.generatorParty(c.result)
 	if len(party) == 0 || !c.hasXP && c.items == nil {
@@ -271,7 +288,7 @@ func (f *FrontEnd) storedParty(c storedCharacter) []mapload.PartyMember {
 	}
 	p := party[0]
 	if c.items != nil {
-		p.WornItems, p.Carried, p.CarriedItems = c.items.worn, nil, nil
+		p.WornItems, p.Carried, p.CarriedItems, p.PackIndex = c.items.worn, nil, nil, c.items.at
 		for i, item := range c.items.worn {
 			p.Worn[i] = item.Code
 		}
@@ -284,12 +301,21 @@ func (f *FrontEnd) storedParty(c storedCharacter) []mapload.PartyMember {
 		look := heroAppearance(nil, 0, p, f.Bodies, heroCreated)
 		p.Class, p.Body, p.BodyDir = look.Class, string(look.Body), look.Dir
 	}
+	if c.face > 0 {
+		p.FigureFace = c.face
+	}
+	if s := c.spells; s != nil {
+		p.KnownSpells, p.Book, p.SpellbookRestored, p.SpellbookPresent = s.known, s.book, true, s.present
+	}
 	p = mapload.MaterializePartyCarry(p, f.Table)
 	if c.hasXP {
 		r, dialect := mapload.TableRules(f.Table), tableDialect(f.Table)
 		for s := data.SkillBlade; s < data.SkillSlots; s++ {
 			p.Carry.SkillXP[s] = c.skillXP[s]
 			p.Hero.Skill[s] = sim.HeldSkillLevel(dialect, r, c.skillXP[s])
+		}
+		if xp := c.skillXP[data.SkillGeneral]; xp != 0 {
+			p.Carry.SkillXP[data.SkillGeneral] = xp
 		}
 	}
 	party[0] = p
@@ -416,7 +442,16 @@ func heroStands(ms *Mission, slot uint32) bool {
 // sack and before the return penalty (R2-ENGINE-1868, R2-ENGINE-5559).
 func (s *mapSession) fell(mw *mapWorld) {
 	if s.write != nil && mw != nil && mw.mission != nil && mw.mission.state != nil {
-		s.write(mw.mission.state)
+		s.writeOnMap(mw)
+	}
+}
+
+// writeOnMap writes the character of a map that goes on, and posts on it that
+// the file holds his archive no more.
+func (s *mapSession) writeOnMap(mw *mapWorld) {
+	was := s.unheld
+	if line := s.write(mw.mission.state); s.unheld && !was && mw.view != nil {
+		mw.postSessionNotice(line)
 	}
 }
 
@@ -438,7 +473,7 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 	}
 	gains.purse = ms.World.Purse(missionLocalSlot(f.live))
 	gains.skillXP = party[0].Carry.SkillXP
-	gains.items = partyItems(party[0], f.Table)
+	gains.items, gains.hero = partyItems(party[0], f.Table), &party[0]
 	// Every character write sets the time of the last write first, and a write
 	// that fails leaves it set (R2-ENGINE-2171).
 	s.wrote, s.wroteAt = true, s.file.store.now()
@@ -446,9 +481,13 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 	if err != nil {
 		return fmt.Sprintf("the character was not written: %v", err)
 	}
+	s.unheld = !holdsGraph(doc) && (s.unheld || holdsGraph(s.character.doc))
 	s.character.doc = doc
 	if s.file.carried != nil {
 		s.file.carried[s.file.name] = sessionCarry{doc: doc, party: mapload.CloneParty(party), purse: gains.purse}
+	}
+	if s.unheld {
+		return f.Words.Engine.Text("characters.unheld")
 	}
 	return ""
 }
@@ -466,7 +505,7 @@ func (s *mapSession) autosave(mw *mapWorld) {
 	if !heroStands(mw.mission.state, missionLocalSlot(mw)) || s.wrote && s.file.store.now().Sub(s.wroteAt) <= dealWriteGap {
 		return
 	}
-	s.write(mw.mission.state)
+	s.writeOnMap(mw)
 }
 
 // awarded is the autosave an experience award asks for, in both games

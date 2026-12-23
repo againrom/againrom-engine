@@ -192,6 +192,7 @@
 "characters.left" = "Unreadable character files left out: %d"
 "characters.full" = "No free character file name is left. Delete a character first."
 "characters.unstored" = "This game has no character folder to store the character in."
+"characters.unheld" = "This hero no longer fits in his character file. Only his statistics, his money and what he wears were stored."
 
 # Select Connection's one row: the original lists the system's provider name.
 "connect.protocol" = "Internet TCP/IP Connection For DirectPlay"

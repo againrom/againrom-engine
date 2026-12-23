@@ -106,24 +106,26 @@ func (f *DocumentFragment) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
-func documentFragment(data DocumentFragment, strict bool) (DocumentFragment, []uint16, error) {
+// fragmentObjects are data's records, bound to one another and checked: one
+// actor and the classes its reference sites admit.
+func fragmentObjects(data DocumentFragment) ([]*Record, error) {
 	if data.Actor == 0 || int(data.Actor) > len(data.Objects) || len(data.Objects) > maxDocumentDataObjects {
-		return DocumentFragment{}, nil, fmt.Errorf("sav: invalid fragment actor or object count")
+		return nil, fmt.Errorf("sav: invalid fragment actor or object count")
 	}
 	if err := (&documentDataBudget{}).check(reflect.ValueOf(data), 0); err != nil {
-		return DocumentFragment{}, nil, err
+		return nil, err
 	}
 	objects := make([]*Record, len(data.Objects))
 	for i, r := range data.Objects {
 		actor := r.Class == "Unit" || r.Class == "Human" || r.Class == "Humanoid"
 		if actor != (uint16(i+1) == data.Actor) || !actor && r.Class != "Item" && r.Class != "Weapon" && r.Class != "Armor" && r.Class != "Shield" && r.Class != savedclass.EffectName && r.Class != "Spell" && r.Class != "Diary" {
-			return DocumentFragment{}, nil, fmt.Errorf("sav: fragment object %d has invalid class %s", i+1, r.Class)
+			return nil, fmt.Errorf("sav: fragment object %d has invalid class %s", i+1, r.Class)
 		}
 		objects[i] = newRecord(r.Class, 0, uint16(i+1))
 	}
 	for i, r := range data.Objects {
 		if err := documentRecordFromData(r, objects[i], objects, false, 0); err != nil {
-			return DocumentFragment{}, nil, fmt.Errorf("sav: fragment object %d: %w", i+1, err)
+			return nil, fmt.Errorf("sav: fragment object %d: %w", i+1, err)
 		}
 		for _, slot := range r.RefSlots {
 			for _, index := range slot.Objects {
@@ -143,10 +145,18 @@ func documentFragment(data DocumentFragment, strict bool) (DocumentFragment, []u
 					valid = class == "Diary"
 				}
 				if !valid {
-					return DocumentFragment{}, nil, fmt.Errorf("sav: fragment %s reference has invalid class %s", slot.Name, class)
+					return nil, fmt.Errorf("sav: fragment %s reference has invalid class %s", slot.Name, class)
 				}
 			}
 		}
+	}
+	return objects, nil
+}
+
+func documentFragment(data DocumentFragment, strict bool) (DocumentFragment, []uint16, error) {
+	objects, err := fragmentObjects(data)
+	if err != nil {
+		return DocumentFragment{}, nil, err
 	}
 	b := documentDataBuilder{ids: map[*Record]uint16{}, inline: map[*Record]bool{}}
 	actor, err := b.ref(objects[data.Actor-1], 0)

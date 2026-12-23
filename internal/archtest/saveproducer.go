@@ -68,6 +68,9 @@ func CheckSaveProducer(p *CheckedPackage) []string {
 				if called.Name() == "EncodeDocumentData" && (owner == root || loadReencoder) {
 					return true
 				}
+				if called.Name() == "EncodeActorArchive" && owner != nil && saveReceiverName(owner) == "" && owner.Name() == "firstArchive" {
+					return true
+				}
 				findings = append(findings, path+" selects second SAV producer via "+called.Name())
 				return true
 			})

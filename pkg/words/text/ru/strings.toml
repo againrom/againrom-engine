@@ -190,6 +190,7 @@
 "characters.left" = "Не прочитаны и пропущены файлы персонажей: %d"
 "characters.full" = "Свободных имен файлов персонажей не осталось. Сначала удалите персонажа."
 "characters.unstored" = "У этой игры нет папки персонажей, куда можно сохранить персонажа."
+"characters.unheld" = "Герой больше не помещается в файл персонажа. Сохранены только его характеристики, деньги и надетые вещи."
 
 # Select Connection's one row: the original lists the system's provider name.
 "connect.protocol" = "Подключение Internet TCP/IP для DirectPlay"

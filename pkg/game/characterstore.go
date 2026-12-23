@@ -129,9 +129,9 @@ var secondCharacterFiles = characterStoreRow{dir: "rom2", ext: ".a2c", order: ne
 // firstCharacterRecord is the AlCh file's four statistics over the loaded
 // document. A new file is the short form with flags 5, the name, the class
 // and sex bits, the statistics, the skill slot and the face (HERO-241,
-// DIV-5240). A rewrite with items is the long form: money and the worn
-// entries over the loaded long form's other rows (HERO-247, ITEM-281); the
-// experience and the carried items have no named field (DIV-5805).
+// DIV-5240). A rewrite with items is the long form: money, the worn entries
+// and the archived hero over the loaded long form's other rows (HERO-247,
+// ITEM-281, PARTY-CARRY-005). A rewrite without them changes the name alone.
 func firstCharacterRecord(f *FrontEnd, c storedCharacter, _ int) ([]byte, error) {
 	file := alch.Character{Name: []byte(c.result.Name), Flags: newFirstCharacterFlags}
 	if c.doc != nil {
@@ -145,20 +145,27 @@ func firstCharacterRecord(f *FrontEnd, c storedCharacter, _ int) ([]byte, error)
 		binary.LittleEndian.PutUint32(file.Store90[:], uint32(skillSlot(c.result)))
 		binary.LittleEndian.PutUint32(file.Store90[4:], uint32(f.generatedFace(c.result)))
 	}
-	stats, err := recordStats(c.result)
-	if err != nil {
-		return nil, err
+	if c.doc == nil || c.items != nil {
+		stats, err := recordStats(c.result)
+		if err != nil {
+			return nil, err
+		}
+		file.Stats = stats
 	}
-	file.Stats = stats
 	if c.items != nil {
+		var archive []byte
+		if c.hero != nil {
+			archive = firstArchive(*c.hero, f.Table)
+		}
 		var long alch.Long
+		var err error
 		if file.Flags&alch.FlagShort == 0 && len(file.Long) > 0 {
 			if long, err = alch.ReadLong(file.Long); err != nil {
 				return nil, err
 			}
 		}
 		file.Flags &^= alch.FlagShort
-		if file.Long, err = alch.WriteLong(firstLong(long, file, c.purse, c.items)); err != nil {
+		if file.Long, err = alch.WriteLong(firstLong(long, file, c.purse, c.items, archive)); err != nil {
 			return nil, err
 		}
 	}

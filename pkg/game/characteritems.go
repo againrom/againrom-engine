@@ -19,6 +19,8 @@ import (
 type storedItems struct {
 	worn    [sim.EquipSlots]sim.ItemInstance
 	carried []sim.ItemStack
+	// at is the pack's insert index an archived hero states.
+	at sim.PackIndex
 }
 
 // The A +0x2f values: a new file joins with the stored statistics and
@@ -88,7 +90,7 @@ func recordEffects(effects []sim.ItemEffect) []itemrec.Effect {
 
 // recordItem is the item a record names, built as a fresh item of its word;
 // a record's effects replace the word's and reprice it, and a stored price,
-// where the game's reader keeps one, replaces the price (DIV-5805).
+// where the game's reader keeps one, replaces the price.
 func recordItem(word uint16, effects []itemrec.Effect, price *uint32, t *mapload.Table) sim.ItemInstance {
 	if word == 0 {
 		return sim.ItemInstance{}
@@ -167,13 +169,11 @@ func secondFileItems(worn, bag []byte, t *mapload.Table) (*storedItems, error) {
 }
 
 // firstLong is l with the money, the creation bytes and the worn entries of
-// items; each occupied slot dword holds 1 (DIV-5805).
-func firstLong(l alch.Long, c alch.Character, money uint32, items *storedItems) alch.Long {
+// items, and archive after the payload's Player bytes; each occupied slot
+// dword holds 1 (DIV-6999).
+func firstLong(l alch.Long, c alch.Character, money uint32, items *storedItems, archive []byte) alch.Long {
 	l.Money = money
-	if len(l.Payload) < 16 {
-		l.Payload = append(l.Payload, make([]byte, 16-len(l.Payload))...)
-	}
-	l.Payload[0], l.Payload[1], l.Payload[2], l.Payload[3] = byte(money), byte(money>>8), byte(money>>16), byte(money>>24)
+	l.SetPayload(money, archive)
 	at := alch.CreationAt
 	for _, s := range c.Stats {
 		l.Rows[at], l.Rows[at+1], l.Rows[at+2], l.Rows[at+3] = byte(s), byte(s>>8), byte(s>>16), byte(s>>24)
@@ -189,8 +189,8 @@ func firstLong(l alch.Long, c alch.Character, money uint32, items *storedItems) 
 	return l
 }
 
-// firstItems are the long form's worn entries, each a count of 1; the form
-// names no carried item (HERO-247, DIV-5805).
+// firstItems are the long form's worn entries, each a count of 1; the
+// carried items are in the archive alone (HERO-247).
 func firstItems(l alch.Long, t *mapload.Table) (*storedItems, error) {
 	out := &storedItems{}
 	for i, s := range l.Slots {

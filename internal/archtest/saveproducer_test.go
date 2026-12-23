@@ -153,6 +153,7 @@ func NativeMods(DocumentStateData) ([]byte, bool, error) { return nil, false, ni
 func EngineDocument([]byte) ([]byte, error) { return nil, nil }
 func ReserveDocumentKeys(DocumentData, int) ([]uint32, error) { return nil, nil }
 func (DocumentFragment) MarshalJSON() ([]byte, error) { return nil, nil }
+func EncodeActorArchive(DocumentFragment) ([]byte, error) { return nil, nil }
 func Open([]byte) (*File, error) { return nil, nil }
 func ZZReviewWrite(d DocumentData) ([]byte, error) { return EncodeDocumentData(d) }
 `

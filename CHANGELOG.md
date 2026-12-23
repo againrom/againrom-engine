@@ -107,6 +107,7 @@ modder or developer can notice gets no entry.
 - [BASE] The thing in your hand now goes to the first pack cell you see when you choose another unit.
 - [BASE] A mission in which a unit went back to chasing after a cast order can be saved again; before, the save could be refused. A Bless just prepared at a unit is kept through a save.
 - [ROM2] In a loaded save of the original game, walking through a cloud such as Darkness now takes as long as it did before the save. Before, units crossed its cells at a quarter of the cost.
+- [ROM1] A hero of a network game now keeps his experience, his spells and everything he carries after you close the program. Before, only his money and what he wore came back. A character file the original wrote is read the same way, but this was tried only with heroes from saved games. If a hero no longer fits in his file, the game tells you.
 
 ### For map makers and modders
 
