@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"againrom/pkg/data"
 )
@@ -112,6 +113,33 @@ func characterTemplate(t *Table, s CharacterSpec, party []PartyMember, exactRow 
 	member.StartingHero = false
 	member.PlayerCharacter = true
 	return member, true
+}
+
+// CheckAuthoredCells is CheckCharacterCells for cells a mod writes: it also
+// refuses an element in braces the game would drop, such as a spell name its
+// spell table lacks. An installed row's cell drops the element instead.
+func CheckAuthoredCells(t *Table, cells map[int]string) error {
+	for _, pos := range slices.Sorted(maps.Keys(cells)) {
+		name := cells[pos]
+		_, tail, braced := strings.Cut(name, "{")
+		if !braced {
+			continue
+		}
+		tail, _, _ = strings.Cut(tail, "}")
+		for _, element := range strings.Split(tail, ",") {
+			if strings.TrimSpace(element) == "" {
+				continue
+			}
+			_, _, rejected, err := ParseItemCell("{"+element+"}", t)
+			if err != nil {
+				return fmt.Errorf("%q: %v", name, err)
+			}
+			if rejected != 0 {
+				return fmt.Errorf("%q: %q names no effect or no spell of this game", name, strings.TrimSpace(element))
+			}
+		}
+	}
+	return CheckCharacterCells(t, cells)
 }
 
 // CheckCharacterCells refuses an equipment cell that names no item of its

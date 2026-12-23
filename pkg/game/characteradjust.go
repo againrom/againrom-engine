@@ -251,6 +251,23 @@ func wearSourceCells(p *mapload.PartyMember, cells map[int]string, pack []string
 	return nil
 }
 
+// checkGear refuses gear a mod writes that names no item of the tables: the
+// one check of a template's gear and an adjustment's.
+func checkGear(table *mapload.Table, cells, worn map[int]string, pack []string) error {
+	if err := mapload.CheckAuthoredCells(table, cells); err != nil {
+		return err
+	}
+	if err := mapload.CheckAuthoredCells(table, worn); err != nil {
+		return fmt.Errorf("wear %v", err)
+	}
+	for _, name := range pack {
+		if _, ok := mapload.CheatItem(name, table); !ok {
+			return fmt.Errorf("%q is no item of the item tables", name)
+		}
+	}
+	return nil
+}
+
 // checkAdjust refuses an adjustment of row m that names a character the
 // catalog does not hold or an item the item tables do not.
 func checkAdjust(table *mapload.Table, m mod.Mission) error {
@@ -259,16 +276,8 @@ func checkAdjust(table *mapload.Table, m mod.Mission) error {
 			return fmt.Errorf("adjust: character %q is not in the character catalog (npc<n> of npc.reg, or the key of a mod's [[character]])", a.Character)
 		}
 		cells, worn, pack := rowGear(a.RowGear, table)
-		if err := mapload.CheckCharacterCells(table, cells); err != nil {
+		if err := checkGear(table, cells, worn, pack); err != nil {
 			return fmt.Errorf("adjust: %s: %v", a.Character, err)
-		}
-		if err := mapload.CheckCharacterCells(table, worn); err != nil {
-			return fmt.Errorf("adjust: %s: wear %v", a.Character, err)
-		}
-		for _, name := range pack {
-			if _, ok := mapload.CheatItem(name, table); !ok {
-				return fmt.Errorf("adjust: %s: %q is no item of the item tables", a.Character, name)
-			}
 		}
 		var docs mod.DocumentData
 		if table != nil {

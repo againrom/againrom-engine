@@ -28,7 +28,10 @@ type Tables struct {
 	Shapes, Materials, Armors, Shields, Weapons, MagicItems, Spells, Magic Collection
 	// Stocked are the items mods put in the shop: one unit each, filed by
 	// placement into every stock a fill draws.
-	Stocked      []Item
+	Stocked []Item
+	// ModWeaponRow is the first weapon row a mod added, zero with none. No
+	// fill puts that row or a later one on a shelf.
+	ModWeaponRow int
 	ItemRecords  map[uint16]itempkt.Record
 	TemplateCode func(uint16) uint16
 	// Rolls is the launch's count multiplier for a shop fill; its zero value
@@ -304,6 +307,9 @@ func (t Tables) Candidates(c Category, rnd Rand) []Item {
 			continue
 		}
 		t.eachPiece(tb.kind, c.Mask, tb.keep, func(it Item) {
+			if tb.kind == Weapon && t.ModWeaponRow > 0 && it.Row >= t.ModWeaponRow {
+				return
+			}
 			if tb.kind == Armor && excluded(it.Class, it.Material, it.Row) {
 				return
 			}

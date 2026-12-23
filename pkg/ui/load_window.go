@@ -39,6 +39,9 @@ type loadWindow struct {
 	// mismatch is the open window listing a refusal over the mods; it owns
 	// the page's input until it closes.
 	mismatch *dialogRun
+	// refusal is the prose of the refusal the window lists, for a run that
+	// draws no window.
+	refusal string
 	// mismatchTown: the window lists what a completed town load lost, and
 	// closing it enters that town (closeModMismatch).
 	mismatchTown bool

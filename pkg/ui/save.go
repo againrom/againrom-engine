@@ -813,7 +813,7 @@ func (f *flow) openLoadRefusal(err error) bool {
 	}
 	f.openLoadPage()
 	f.loadUI.resetPointer()
-	f.loadUI.mismatch = f.modMismatchWindow(m)
+	f.loadUI.mismatch, f.loadUI.refusal = f.modMismatchWindow(m), err.Error()
 	return true
 }
 

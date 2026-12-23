@@ -650,7 +650,7 @@ func guestSpec(t *mapload.Table, c mod.Character, g mod.GuestMember, cells map[i
 		}
 		s.Row = row
 	}
-	if err := mapload.CheckCharacterCells(t, s.Cells); err != nil {
+	if err := mapload.CheckAuthoredCells(t, s.Cells); err != nil {
 		return s, fmt.Errorf("character %q: no item of its cell is %v", g.Character, err)
 	}
 	return s, nil

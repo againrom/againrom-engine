@@ -58,6 +58,10 @@ func (f *FrontEnd) setModCharacters(chars mod.CharacterData) ([]mod.Override, er
 		if templateKeysOf(c)&^tg.takes != 0 {
 			return nil, itemFileError(c.Mod, c.File, c.Line, tg.refusal, c.Target)
 		}
+		cells := gearCells(mod.RowGear{Weapon: c.Weapon, Shield: c.Shield, Armour: c.Armour})
+		if err := checkGear(t, cells, nil, c.Pack); err != nil {
+			return nil, itemFileError(c.Mod, c.File, c.Line, "%v", err)
+		}
 		var names []string
 		for _, i := range idx {
 			names = append(names, base.EntryName(i))

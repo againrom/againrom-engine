@@ -162,6 +162,7 @@ modder or developer can notice gets no entry.
 - [BASE] A hero who is still lying fallen when the mission is won now keeps the halved defence until the next mission or a change of equipment or training, as in the original. A character made with #summon hero now joins your party and goes on into town.
 - [BASE] The party's road on the world map now follows the original's count, so some journeys take another way and the trail can run into a short dead end.
 - [BASE] Things keep their place in the pack while you trade in a shop on the map, and in a sack when more falls on it; a thing worth nothing stays off the shop's table. In the second game scrolls of one spell lie in one stack at any price, spell books from the original's saves and maps can be read, and a book you pick up or win is named with its spell.
+- [ROM2] With a mod that changes any item, the first town's shop is no longer empty. Weapons a mod adds are still not sold there.
 
 ### For map makers and modders
 

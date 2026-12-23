@@ -99,6 +99,24 @@ func (o *RowOverlay) EntryRaw(i int) []byte {
 	return nil
 }
 
+// EntryDoubles is the base row's doubles when the base has them, else nil: a
+// mod states none. The second game's shop reads every collection through this
+// method, so an overlay without it is no table there.
+func (o *RowOverlay) EntryDoubles(i int) []float64 {
+	if d, ok := o.base.(interface{ EntryDoubles(int) []float64 }); ok && o.inBase(i) {
+		return d.EntryDoubles(i)
+	}
+	return nil
+}
+
+// BaseLen is the number of rows of the collection the overlay lies over.
+func (o *RowOverlay) BaseLen() int {
+	if o.base == nil {
+		return 0
+	}
+	return o.base.Len()
+}
+
 // PairNumbers is the numbers the overlay row, else the base, holds for the pair.
 func (o *RowOverlay) PairNumbers(row, shape, material int) PairNumbers {
 	if r, ok := o.rows[row]; ok {

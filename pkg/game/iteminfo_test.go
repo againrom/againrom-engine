@@ -76,7 +76,7 @@ func TestItemInfoLinesStatesAResolvableWeaponsDamageAndCombat(t *testing.T) {
 		fmt.Sprintf("#Damage: %d-%d", w.DamageBase, w.DamageBase+w.DamageSpread),
 		fmt.Sprintf("#To-hit %+d", w.ToHit),
 		fmt.Sprintf("#Defence %+d", w.Defence),
-		fmt.Sprintf("#Item lore %d", w.Range),
+		fmt.Sprintf("#Range %d", w.Range),
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("itemInfoLines(eqSwordCode) = %v, want %v", got, want)
@@ -513,12 +513,12 @@ func TestItemInfoLinesBasePairsFollowTheWeaponStream(t *testing.T) {
 		row  int
 		want []string
 	}{
-		{1, []string{"Bow", "#Damage: 10-20", "#Item lore 6"}},
+		{1, []string{"Bow", "#Damage: 10-20", "#Range 6"}},
 		{2, []string{"Sword", "#Damage: 10-20", "#To-hit +5", "#Defence +3"}},
-		{3, []string{"Spear", "#Damage: 10-20", "#Item lore 2"}},
+		{3, []string{"Spear", "#Damage: 10-20", "#Range 2"}},
 		{4, []string{"Wand"}},
-		{5, []string{"Flamer", "#Damage: 10-20", "#Item lore 8"}},
-		{6, []string{"Beam", "#Item lore 4"}},
+		{5, []string{"Flamer", "#Damage: 10-20", "#Range 8"}},
+		{6, []string{"Beam", "#Range 4"}},
 		{7, []string{"Mace"}},
 	} {
 		code := data.ComposeItemCode(0, 1, 0, tc.row)
@@ -537,7 +537,7 @@ func TestItemInfoLinesBasePairsFollowTheWeaponStream(t *testing.T) {
 	}
 	// Effects follow the base pairs under the magic heading.
 	with := itemInstanceInfoLines(sim.ItemInstance{Code: uint16(code), Effects: []sim.ItemEffect{{Kind: 2, Operand: 3}}}, table)
-	if len(with) != 5 || with[2] != "#Item lore 6" || with[3] != words.ItemMagic || !strings.HasPrefix(with[4], "#") {
+	if len(with) != 5 || with[2] != "#Range 6" || with[3] != words.ItemMagic || !strings.HasPrefix(with[4], "#") {
 		t.Errorf("effect lines = %q", with)
 	}
 }

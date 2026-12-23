@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 
+	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/rules"
 	"againrom/pkg/secondshop"
@@ -138,6 +139,9 @@ func secondShopTables(t *mapload.Table) (secondshop.Tables, bool) {
 		{&out.Weapons, t.Weapons}, {&out.MagicItems, t.MagicItems}, {&out.Spells, t.Spells}, {&out.Magic, t.Magic}} {
 		c, is := x.src.(secondshop.Collection)
 		*x.dst, ok = c, ok && is && c != nil
+	}
+	if o, is := t.Weapons.(*data.RowOverlay); is && o.Len() > o.BaseLen() {
+		out.ModWeaponRow = o.BaseLen()
 	}
 	for _, m := range modStock(t, secondModStock) {
 		out.Stocked = append(out.Stocked, m.Item)

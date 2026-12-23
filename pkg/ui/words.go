@@ -432,7 +432,7 @@ func AuthoredWords() Words {
 		26: "Fighter skill", 27: "Blade skill", 28: "Axe skill",
 		29: "Bludgeon skill", 30: "Pike skill", 31: "Shooting skill",
 		32: "Mage skill", 33: "Fire skill", 34: "Water skill", 35: "Air skill",
-		36: "Earth skill", 37: "Astral skill", 38: "Item lore", 39: "Magic lore",
+		36: "Earth skill", 37: "Astral skill", 38: "Range", 39: "Magic lore",
 		40: "Creature lore", 41: "Cast", 42: "Teach", 43: "Damage",
 		44: "Fire damage", 45: "Water damage", 46: "Air damage",
 		47: "Earth damage", 48: "Astral damage", 49: "Damage bonus",

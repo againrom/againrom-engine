@@ -1122,7 +1122,8 @@ when the mod loads, naming the row, both values and the pair. Parameters 0, 1,
 4, 10 and 16 have no known reader (`ITEM-219`) and stay the base row's.
 A gear list names the new weapon by a material word and the `key`, as
 `Iron war_glaive`; the `key` alone is the material `None` (see "Item names with
-magic and bonuses").
+magic and bonuses"). The second game's shop puts no added weapon row on a shelf
+(`DIV-7158`).
 `[[material]]` tables name the new row by its `key`. A
 `data/wpnbodies.toml` record names it by its `key` as `weapon` to draw it with
 another body; the hero's class key stays the base row's.
@@ -2315,7 +2316,9 @@ a creature row takes no `name`, `kind`, `face` or `strip`). It takes `body`,
 name; `""` empties the cell), `armour` (an array of up to eight item names that
 replaces all eight armour cells), `pack` (an array of item names put in the
 bag) and `gold` (1 to 1000000). An item name is one of the game's or one the
-mod adds (see "Item names with magic and bonuses"). A statistic, weapon, shield, armour piece or bag item replaces or adds
+mod adds (see "Item names with magic and bonuses"); the check refuses any other,
+and a spell or bonus in its braces that the running game does not have. A
+statistic, weapon, shield, armour piece or bag item replaces or adds
 to that of the definition rows, so every unit of them on the mod's maps plays
 with it; a creature wears its armour and carries its bag, but its fighting
 values come from its row and weapon alone. `gold` is written into the unit's

@@ -114,6 +114,7 @@ and adds the new file to the table below.
 | `docs/divergences/accepted/base/inventory.md` |
 | `docs/divergences/accepted/base/map-editor-maps-and-units.md` |
 | `docs/divergences/accepted/base/menus.md` |
+| `docs/divergences/accepted/base/mods.md` |
 | `docs/divergences/accepted/base/saves.md` |
 | `docs/divergences/accepted/base/simulation.md` |
 | `docs/divergences/accepted/rom1/audio.md` |

@@ -230,6 +230,9 @@ func (a *App) HeadlessMessage() string {
 	if a == nil || a.flow == nil {
 		return ""
 	}
+	if a.flow.msg == "" && a.flow.screen == ScreenLoad && a.flow.loadUI.mismatch != nil {
+		return a.flow.loadUI.refusal
+	}
 	return a.flow.msg
 }
 
