@@ -243,8 +243,12 @@ func townDialogueButton(t TownScreen) (image.Rectangle, bool) {
 	if !ok || pic == nil {
 		return image.Rectangle{}, false
 	}
-	origin := image.Pt((frame.W-pic.Bounds().Dx())/2, (frame.H-pic.Bounds().Dy())/2)
-	return button.Add(origin), true
+	return button.Add(townDialogueOrigin(pic)), true
+}
+
+// townDialogueOrigin is where the town talk's picture stands in the frame.
+func townDialogueOrigin(pic *image.RGBA) image.Point {
+	return image.Pt((frame.W-pic.Bounds().Dx())/2, (frame.H-pic.Bounds().Dy())/2)
 }
 
 func advanceTownDialogue(t TownScreen) (TownAction, bool) {

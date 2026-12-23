@@ -6,6 +6,7 @@ import (
 
 	"againrom/pkg/base"
 	"againrom/pkg/mapload"
+	"againrom/pkg/town"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
@@ -160,6 +161,21 @@ func (c chapterTownCampaign) offerCount(name string) int {
 func (c chapterTownCampaign) savePoint() bool     { return c.ready() && c.t.sess.Town.Open() }
 func (chapterTownCampaign) leave()                {}
 func (chapterTownCampaign) bank() *secondCampaign { return nil }
+
+func (c chapterTownCampaign) talkRow(npc, mission int) (town.OfferRow, bool) {
+	home := c.t.sess.Town
+	if home == nil {
+		return town.OfferRow{}, false
+	}
+	return home.camp.chapterRow(home.ChapterData().Mission, TownTavern, npc, mission)
+}
+
+func (c chapterTownCampaign) offerState() innState {
+	if c.t.sess.Town == nil {
+		return innState{}
+	}
+	return c.t.sess.Town.offerState()
+}
 
 // innInput is the chapter's inn input: no options, the hire offers of the
 // profile's hire over the session's town.

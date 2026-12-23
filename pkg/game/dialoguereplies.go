@@ -112,11 +112,37 @@ func (mw *mapWorld) openDialogueFile(file mod.Dialogue, idx int) bool {
 // original-format message files keep their own file-wide rule.
 func dialogueNodePortrait(speaks bool) bool { return speaks }
 
+// pageReplies is the one builder of the replies a dialogue page shows, on a
+// map and in a town talk, and whether they take the button's place. test
+// answers whether reply i is offered and whether its condition holds. A reply
+// whose condition fails is left out or, when its file says so, shown greyed.
+// Two or more shown replies are a choice; one enabled reply, or the next page
+// of a page with none (index -1), is the button's own; none enabled answers
+// no row, and the button closes the dialogue.
+func pageReplies(node mod.DialogueNode, lang string, selector int, test func(i int, r mod.DialogueReply) (offered, holds bool)) (rows []dialogueReply, choice bool) {
+	enabled := 0
+	for i, r := range node.Replies {
+		offered, holds := test(i, r)
+		if !offered || !holds && !r.Disabled {
+			continue
+		}
+		if holds {
+			enabled++
+		}
+		rows = append(rows, dialogueReply{text: EncodeModText(r.Text.Words(lang), selector), next: r.Next, mark: -1, disabled: !holds, node: node.ID, index: i})
+	}
+	if len(node.Replies) == 0 && node.Next > 0 {
+		// A page with no replies goes on to its next page at the button.
+		return []dialogueReply{{next: node.Next, mark: -1, node: node.ID, index: -1}}, false
+	}
+	if enabled == 0 {
+		return nil, false
+	}
+	return rows, len(rows) > 1
+}
+
 // nodePage is the push for the dialogue's current node: its words and the
-// replies it offers. A once reply already chosen is not offered; a reply whose
-// condition fails is left out or, when its file says so, shown greyed. Two or
-// more shown replies take the button's place; one enabled reply is the button's
-// own; none enabled leaves a button that closes the dialogue.
+// replies it offers (pageReplies). A once reply already chosen is not offered.
 func (mw *mapWorld) nodePage() ui.Dialogue {
 	m := mw.mission
 	d := m.dialogue
@@ -131,47 +157,39 @@ func (mw *mapWorld) nodePage() ui.Dialogue {
 	if node.Speaks {
 		shown.Face, shown.FaceWindow = m.speakerFace(node.Speaker)
 	}
-	m.replies = nil
-	var rows []dialogueReply
-	enabled := 0
-	for i, r := range node.Replies {
+	rows, choice := pageReplies(node, lang, selector, func(i int, r mod.DialogueReply) (offered, holds bool) {
 		if r.Once && (d.done[[2]int{node.ID, i}] || mw.world.ScriptRegister(int32(r.Mark)) != 0) {
+			return false, false
+		}
+		return true, mw.replyHolds(r)
+	})
+	for k := range rows {
+		if rows[k].index < 0 {
 			continue
 		}
-		holds := mw.replyHolds(r)
-		if !holds && !r.Disabled {
-			continue
-		}
-		row := dialogueReply{text: EncodeModText(r.Text.Words(lang), selector), next: r.Next, mark: -1, disabled: !holds, node: node.ID, index: i}
+		r := node.Replies[rows[k].index]
 		if r.Once {
-			row.mark = int32(r.Mark)
+			rows[k].mark = int32(r.Mark)
 		}
 		for _, id := range r.Do {
-			if k, ok := m.state.ActionOf[uint32(id)]; ok {
-				row.instants = append(row.instants, k)
+			if in, ok := m.state.ActionOf[uint32(id)]; ok {
+				rows[k].instants = append(rows[k].instants, in)
 			}
 		}
-		if holds {
-			enabled++
-		}
-		rows = append(rows, row)
 	}
-	if len(node.Replies) == 0 && node.Next > 0 {
-		// A page with no replies goes on to its next page at the button.
-		rows, enabled = []dialogueReply{{next: node.Next, mark: -1, node: node.ID, index: -1}}, 1
-	}
-	switch {
-	case enabled == 0:
-	case len(rows) == 1:
-		m.replies = rows
-	default:
-		m.replies = rows
-		for _, r := range rows {
-			shown.Replies = append(shown.Replies, r.text)
-			shown.RepliesOff = append(shown.RepliesOff, r.disabled)
-		}
+	m.replies = rows
+	if choice {
+		shown.Replies, shown.RepliesOff = replyWords(rows)
 	}
 	return shown
+}
+
+// replyWords are the words of rows and which of them are greyed.
+func replyWords(rows []dialogueReply) (words []string, off []bool) {
+	for _, r := range rows {
+		words, off = append(words, r.text), append(off, r.disabled)
+	}
+	return words, off
 }
 
 // replyHolds reports that every condition of r holds: a hero condition is

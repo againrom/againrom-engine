@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -147,7 +148,84 @@ func (s *mapInspectionEdits) globalUsers(w *editorWorkspaceState) map[int32][]st
 			}
 		}
 	}
+	files, _ := s.talkFiles(w)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		file, err := mod.ParseDialogue(name+".toml", files[name])
+		if err != nil {
+			continue
+		}
+		for _, n := range file.Nodes {
+			for i, r := range n.Replies {
+				place := fmt.Sprintf(x.word("editor.globals.use.reply"), mod.ModDialogs, file.File, n.ID, i+1)
+				eachTalkGlobal(r, func(id *int32) {
+					if !slices.Contains(out[*id], place) {
+						out[*id] = append(out[*id], place)
+					}
+				})
+			}
+		}
+	}
 	return out
+}
+
+// eachTalkGlobal visits the number of each global a town talk's reply reads
+// or changes.
+func eachTalkGlobal(r mod.DialogueReply, visit func(id *int32)) {
+	for i := range r.When {
+		if g := &r.When[i].Offer.Global; g.Set() {
+			visit(&g.ID)
+		}
+	}
+	for i := range r.Set {
+		visit(&r.Set[i].ID)
+	}
+}
+
+// movedTalkGlobal are the mod's own dialogue files that name global from in
+// the draft w, rewritten to name to.
+func (s *mapInspectionEdits) movedTalkGlobal(w *editorWorkspaceState, from, to int) (map[string][]byte, error) {
+	return s.changedTalks(w, func(_ string, r mod.DialogueReply) (moved bool, err error) {
+		eachTalkGlobal(r, func(id *int32) {
+			if int(*id) == from {
+				*id, moved = int32(to), true
+			}
+		})
+		return moved, nil
+	})
+}
+
+// changedTalks are the mod's own dialogue files in the draft w that change
+// alters, written again. change gets each reply with its file's name, alters
+// what the reply's lists hold and answers whether it did.
+func (s *mapInspectionEdits) changedTalks(w *editorWorkspaceState, change func(file string, r mod.DialogueReply) (bool, error)) (map[string][]byte, error) {
+	files, err := s.talkFiles(w)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]byte{}
+	for name, b := range files {
+		d, err := mod.ParseDialogue(name+".toml", b)
+		if err != nil {
+			continue
+		}
+		moved := false
+		for _, n := range d.Nodes {
+			for _, r := range n.Replies {
+				changed, err := change(d.File, r)
+				if err != nil {
+					return nil, err
+				}
+				moved = moved || changed
+			}
+		}
+		if !moved {
+			continue
+		}
+		if out[name], err = mod.WriteDialogue(d); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // path0 is the last element of a slash path.

@@ -132,6 +132,10 @@ type townTalkSeat struct {
 	dialogue   townDialogueState
 	// talkDiagnostic replaces the words; the next turn ends the talk.
 	talkDiagnostic string
+	// route leads through the open talk's replies, nil for pages shown one
+	// after another; standIn speaks for a record of the install's text.
+	route   *townTalkRoute
+	standIn speakerStandIn
 }
 
 func (s *townTalkSeat) bindTalk(host townTalkHost) { s.talkHost = host }
@@ -172,13 +176,16 @@ func (s *townTalkSeat) view() ui.TownTalkView {
 	case p.trim:
 		text = strings.TrimSpace(text)
 	}
-	return ui.TownTalkView{Profile: p.window, Open: true,
-		Page: ui.TownTalkPage{Text: text, Face: s.dialogue.face, FaceWindow: s.dialogue.faceWindow, Portrait: s.dialogue.hasPortrait},
-		Art:  s.talkHost.talkArt()}
+	page := ui.TownTalkPage{Text: text, Face: s.dialogue.face, FaceWindow: s.dialogue.faceWindow, Portrait: s.dialogue.hasPortrait}
+	if s.route != nil && s.route.choice {
+		page.Replies, page.RepliesOff = replyWords(s.route.rows)
+	}
+	return ui.TownTalkView{Profile: p.window, Open: true, Page: page, Art: s.talkHost.talkArt()}
 }
 
 // turnTownTalk is the one page turn of both games; past the last part or a
-// diagnostic it ends the talk.
+// diagnostic it ends the talk. A page that shows a choice of replies is left
+// only by a reply.
 func (s *townTalkSeat) turnTownTalk() bool {
 	if s.talkHost == nil {
 		return false
@@ -187,15 +194,50 @@ func (s *townTalkSeat) turnTownTalk() bool {
 	if c == nil {
 		return false
 	}
-	c.next()
+	switch {
+	case s.route == nil:
+		c.next()
+	case s.route.choice:
+		return false
+	default:
+		c.part = s.route.follow(1)
+	}
+	return s.showTalkPart()
+}
+
+// showTalkPart shows the cursor's part, or ends the talk when there is none.
+func (s *townTalkSeat) showTalkPart() bool {
 	if s.talkDiagnostic == "" && s.readTalk() {
+		if s.route != nil {
+			s.route.show(s.talkHost.campaignTalk().part)
+		}
 		return true
 	}
 	s.dialogue.closeTips = s.dialogue.tips
-	s.talkDiagnostic = ""
+	s.talkDiagnostic, s.route = "", nil
 	s.talkHost.endTalk()
 	return true
 }
+
+// ChooseTownReply is the player's pick of reply k (from 1) of the open page;
+// a greyed reply is not choosable.
+func (s *townTalkSeat) ChooseTownReply(k int) ui.TownAction {
+	if s.talkHost == nil || s.route == nil || !s.route.choice || k < 1 || k > len(s.route.rows) || s.route.rows[k-1].disabled {
+		return ui.TownAction{}
+	}
+	c := s.talkHost.campaignTalk()
+	if c == nil {
+		return ui.TownAction{}
+	}
+	return s.talkWindow.Advance(func() bool {
+		c.part = s.route.follow(k)
+		return s.showTalkPart()
+	})
+}
+
+func (s *townTalkSeat) TownReplies() ui.TownReplies { return s.talkWindow.Replies(s.view()) }
+
+func (s *townTalkSeat) MarkTownReply(lit, held int) { s.talkWindow.MarkReply(lit, held) }
 
 func (s *townTalkSeat) TownDialogueRevision() uint64 { return s.talkWindow.Revision() }
 
@@ -260,6 +302,7 @@ func (t *townScreen) talkArt() ui.TownTalkArt {
 // notice's speaker resolver, or under mercenary faces a candidate or platoon
 // picture in the record's window.
 func (t *townScreen) talkFace(speaker int) (*image.RGBA, image.Rectangle, bool) {
+	speaker = t.standIn.of(speaker)
 	if t.talkProfile().mercenaryFaces {
 		rec := t.in.NPCFaces[int32(speaker)]
 		var win image.Rectangle

@@ -376,7 +376,7 @@ var offerTavernMission = func() offerKey {
 	return k
 }()
 
-// offerTalk is a tavern talk row's dialogue of the mod's own dialogue
+// offerTalk is a tavern or inn row's dialogue of the mod's own dialogue
 // folder (ModDialogs), played in place of the install's talk text.
 var offerTalk = offerKey{name: "talk",
 	read: func(file string, p tomlPair, r *town.OfferRow) error {
@@ -422,7 +422,7 @@ var offerOnce = offerKey{name: "once",
 	write: func(r town.OfferRow) string { return strconv.FormatBool(r.Once) },
 	has:   func(r town.OfferRow) bool { return r.Once }}
 
-// offerSpeaker is a tavern talk row's speaker: a mod's speaker record, from
+// offerSpeaker is a tavern or inn row's speaker: a mod's speaker record, from
 // FirstModSpeaker to LastModSpeaker, that speaks for the row's NPC record.
 var offerSpeaker = offerKey{name: "speaker",
 	read: func(file string, p tomlPair, r *town.OfferRow) error {
@@ -768,7 +768,7 @@ var offerTables = map[town.OfferTable][]offerKey{
 	), offerTalk, offerLasts, offerOnce, offerSpeaker),
 	town.ShopTable:   append(slices.Clone(buildingOffers), offerThings),
 	town.SchoolTable: buildingOffers,
-	town.InnTable: offerTable(
+	town.InnTable: append(offerTable(
 		offerInt("topic", true, 0, func(r *town.OfferRow) *int { return &r.Topic }),
 		offerInt("npc", true, 1, func(r *town.OfferRow) *int { return &r.NPC }),
 		offerInt("kind", false, 0, func(r *town.OfferRow) *int { return &r.Kind }),
@@ -782,7 +782,7 @@ var offerTables = map[town.OfferTable][]offerKey{
 		offerList("one", 0, func(r *town.OfferRow) *[]int { return &r.One }),
 		offerList("any", 0, func(r *town.OfferRow) *[]int { return &r.Any }),
 		offerGlobal,
-	),
+	), offerTalk, offerSpeaker),
 }
 
 // offerKeyNames are the names of table's keys that name the row, or of

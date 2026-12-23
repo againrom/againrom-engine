@@ -77,6 +77,9 @@ type dialogueReplyArgs struct {
 	Do          []uint32          `json:"do,omitempty"`
 	Conditions  []triggerRowArgs  `json:"conditions,omitempty"`
 	Actions     []triggerRowArgs  `json:"actions,omitempty"`
+	Take        bool              `json:"take,omitempty"`
+	OfferWhen   string            `json:"offer_when,omitempty"`
+	Set         string            `json:"set,omitempty"`
 }
 
 type dialogueWhen struct {
@@ -106,6 +109,9 @@ func dialogueNodesArg() map[string]any {
 		"do":          map[string]any{"type": "array", "description": "Existing map actions the reply runs, by action number", "items": map[string]any{"type": "integer"}},
 		"conditions":  triggerRowsArg(true),
 		"actions":     triggerRowsArg(false),
+		"take":        boolArg("Folder dialogs only: the reply takes the mission of the talk's row"),
+		"offer_when":  textArg("Folder dialogs only: the conditions the reply is offered on, as an offer row's when list: [{ won = 30 }, { global = 1, cmp = 4, value = 3 }]"),
+		"set":         textArg("Folder dialogs only: the globals the reply changes: [{ global = 1, value = 3 }, { global = 2, add = 1 }]"),
 	}
 	delete(reply["actions"].(map[string]any)["items"].(map[string]any)["properties"].(map[string]any), "parts")
 	node := map[string]any{
@@ -241,7 +247,7 @@ func (e *MapEditor) dialogueVoices() []string {
 }
 
 func (e *MapEditor) dialogueReplyFromArgs(r dialogueReplyArgs) (DialogueReplyData, error) {
-	reply := DialogueReplyData{Next: r.Next, Once: r.Once, Mark: r.Mark}
+	reply := DialogueReplyData{Next: r.Next, Once: r.Once, Mark: r.Mark, Talk: DialogueTalkReply{Take: r.Take, When: r.OfferWhen, Set: r.Set}}
 	for key, s := range r.Text {
 		if _, _, ok := dialogueTextKey(key, false); !ok {
 			return reply, words.Refuse("editor.refusal.text_key_language_code", key)
@@ -339,7 +345,7 @@ func dialogueToArgs(name string, d DialogueData) dialogueArgs {
 			node.Speaker = &n.Speaker
 		}
 		for _, r := range n.Replies {
-			reply := dialogueReplyArgs{Text: maps.Clone(r.Text), Next: r.Next, Once: r.Once, Mark: r.Mark}
+			reply := dialogueReplyArgs{Text: maps.Clone(r.Text), Next: r.Next, Once: r.Once, Mark: r.Mark, Take: r.Talk.Take, OfferWhen: r.Talk.When, Set: r.Talk.Set}
 			if r.Disabled {
 				reply.Unavailable = "disabled"
 			}

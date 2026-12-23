@@ -45,6 +45,25 @@ func TestParseDialogueReadsTheFixtureToItsNodesAndReplies(t *testing.T) {
 	}
 }
 
+// The pages that can end a talk: a reply without next, a run whose last page
+// leads back into the run, and a page whose replies all wait on conditions.
+func TestDialogueEndsAreThePagesThatCanCloseTheTalk(t *testing.T) {
+	d := Dialogue{Nodes: []DialogueNode{
+		{ID: 1, Replies: []DialogueReply{{Next: 2}, {Next: 4}}},
+		{ID: 2, Next: 3},
+		{ID: 3, Next: 2},
+		{ID: 4, Replies: []DialogueReply{{Next: 1}, {}}},
+		{ID: 5},
+	}}
+	if got := d.Ends(); len(got) != 2 || !got[3] || !got[4] {
+		t.Errorf("ends %v, want 3 and 4", got)
+	}
+	d.Nodes[0].Replies = []DialogueReply{{Next: 2, When: []DialogueCondition{{Left: 1, Right: 2, Cmp: 3}}}}
+	if got := d.Ends(); len(got) != 2 || !got[1] || !got[3] {
+		t.Errorf("ends %v, want 1 and 3", got)
+	}
+}
+
 func TestParseDialogueRefusalNamesFileAndLine(t *testing.T) {
 	head := "[[node]]\nid = 1\nen = \"a\"\n"
 	for name, c := range map[string]struct {

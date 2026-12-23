@@ -179,8 +179,8 @@ func readTowns(r DataReader, d *Data, rel string, src []byte) error {
 // ResolveTavernRows gives each tavern row that names its mission by key
 // the number of the mod's mission row of that key, and reads the mod's
 // dialogue folder for the rows that name a talk, unless d holds it: a key
-// no row holds, and a talk the folder does not hold or whose pages offer
-// replies, refuse the launch at the row's line.
+// no row holds, and a talk the folder does not hold, refuse the launch at
+// the row's line.
 func ResolveTavernRows(r DataReader, d *Data, rel string, rows []OfferRecord) error {
 	for i := range rows {
 		row := &rows[i].Row
@@ -211,7 +211,7 @@ func ResolveTavernRows(r DataReader, d *Data, rel string, rows []OfferRecord) er
 			}
 			d.Towns.Dialogues[r.Mod] = files
 		}
-		if _, err := DialoguePages(ModDialogs, files, PageRef{Key: "talk", Name: row.Talk.Name, File: rel, Line: line("talk")}); err != nil {
+		if _, err := NamedDialogue(ModDialogs, files, PageRef{Key: "talk", Name: row.Talk.Name, File: rel, Line: line("talk")}); err != nil {
 			return err
 		}
 	}

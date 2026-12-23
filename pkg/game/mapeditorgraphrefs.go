@@ -81,6 +81,21 @@ func (s *mapInspectionEdits) missionReferences(w *editorWorkspaceState, old, num
 			}
 		}
 	}
+	talks, err := s.changedTalks(w, func(file string, r mod.DialogueReply) (moved bool, err error) {
+		for i := range r.When {
+			if won := &r.When[i].Offer.Won; *won == old {
+				if err := change(mod.ModDialogs+"/"+file+" / won", won); err != nil {
+					return false, err
+				}
+				moved = true
+			}
+		}
+		return moved, nil
+	})
+	if err != nil {
+		return err
+	}
+	s.syncDialogueDrafts(d, mod.ModDialogs, talks)
 	view := projectView(s.inspector.mod.files, d.Files)
 	for _, rel := range view.names {
 		folded := namefold.ModTree(rel)

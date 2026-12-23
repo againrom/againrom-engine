@@ -1,0 +1,28 @@
+{
+  "window": "talkreply",
+  "rows": [
+    {"kind": "edit", "label": "editor.dialogue.reply", "indent": 2, "value": "text", "field": "text", "help": "editor.dialogue.reply.help"},
+    {"kind": "choice", "label": "editor.dialogue.transition", "indent": 2, "value": "next", "field": "next", "help": "editor.dialogue.transition.help"},
+    {"each": "take", "rows": [{"kind": "choice", "labelBind": "label", "indent": 2, "value": "value", "field": "param", "helpBind": "help"}]},
+    {"kind": "choice", "label": "editor.dialogue.unavailable", "indent": 2, "value": "unavailable", "field": "unavailable", "help": "editor.dialogue.unavailable.help"},
+    {"kind": "heading", "label": "editor.dialogue.when"},
+    {"each": "conditions",
+      "rows": [
+        {"kind": "choice", "when": "choose", "labelBind": "label", "indent": 2, "value": "value", "field": "param", "helpBind": "help",
+          "buttons": [{"word": "editor.trigger.remove", "act": "removetalk", "when": "removable"}]
+        },
+        {"kind": "edit", "when": "typed", "labelBind": "label", "indent": 2, "value": "value", "field": "param", "helpBind": "help"}
+      ]
+    },
+    {"kind": "heading", "label": "editor.dialogue.then"},
+    {"each": "changes",
+      "rows": [
+        {"kind": "choice", "when": "choose", "labelBind": "label", "indent": 2, "value": "value", "field": "param", "helpBind": "help",
+          "buttons": [{"word": "editor.trigger.remove", "act": "removetalk", "when": "removable"}]
+        },
+        {"kind": "edit", "when": "typed", "labelBind": "label", "indent": 2, "value": "value", "field": "param", "helpBind": "help"}
+      ]
+    },
+    {"kind": "text", "buttons": [{"word": "editor.dialogue.removereply", "act": "removereply"}]}
+  ]
+}

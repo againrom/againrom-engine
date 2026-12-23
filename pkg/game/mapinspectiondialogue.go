@@ -349,7 +349,22 @@ var dialogueIssueWords = map[mod.DialogueRule]string{
 // DialogueIssues are the file checks of d; a once mark is any number, for
 // which the write finds a cell.
 func (s *mapInspectionEdits) DialogueIssues(d ui.DialogueData) []ui.DialogueIssue {
-	return dialogueIssues(d)
+	return replyIssues(dialogueIssues(d), d, "editor.dialogue.check.maptalk", func(r ui.DialogueReplyData) bool { return r.Talk != (ui.DialogueTalkReply{}) })
+}
+
+// replyIssues is out with rule broken at each node of d with a reply that is
+// foreign to the dialogue's folder.
+func replyIssues(out []ui.DialogueIssue, d ui.DialogueData, rule string, foreign func(ui.DialogueReplyData) bool) []ui.DialogueIssue {
+	for _, n := range d.Nodes {
+		if slices.ContainsFunc(n.Replies, foreign) {
+			label := n.Name
+			if label == "" {
+				label = "#" + strconv.Itoa(n.ID)
+			}
+			out = append(out, ui.DialogueIssue{Rule: rule, Node: label})
+		}
+	}
+	return out
 }
 
 // dialogueIssues are the file checks of d.
@@ -691,9 +706,9 @@ func (s *mapInspectionEdits) DialogueFolder(folder string) (ui.InspectionDialogu
 // modTalkFolder is the mod's own dialogue folder as the dialogue window and
 // tools edit it: read through the one reader of a dialogue folder with the
 // project's drafts over it, written as the project's drafts
-// (syncDialogueDrafts) in one step of the mod workspace. A talk plays its
-// pages one after another, so a page offers no reply; the tavern rows that
-// name a dialogue are its users.
+// (syncDialogueDrafts) in one step of the mod workspace. Its replies are a
+// town talk's (ui.InspectionTalkReplies); the offer rows that name a
+// dialogue are its users.
 type modTalkFolder struct{ s *mapInspectionEdits }
 
 // talkFiles are the files of the mod's own dialogue folder in the draft w.
@@ -731,7 +746,33 @@ func (f modTalkFolder) ReadDialogue(name string) (ui.DialogueData, error) {
 	if err != nil {
 		return ui.DialogueData{}, err
 	}
-	return readDialogue(files, name)
+	d, err := readDialogue(files, name)
+	if err != nil {
+		return d, err
+	}
+	file, err := mod.ParseDialogue(name+".toml", files[name])
+	if err != nil {
+		return d, err
+	}
+	for i, n := range file.Nodes {
+		for k, r := range n.Replies {
+			d.Nodes[i].Replies[k].Pairs, d.Nodes[i].Replies[k].Talk = nil, talkReplyData(r)
+		}
+	}
+	return d, nil
+}
+
+// talkReplyData is the town talk's part of r as the dialogue window and the
+// tools hold it.
+func talkReplyData(r mod.DialogueReply) ui.DialogueTalkReply {
+	t := ui.DialogueTalkReply{Take: r.Take}
+	if len(r.When) > 0 {
+		t.When = r.WhenText()
+	}
+	if len(r.Set) > 0 {
+		t.Set = r.SetText()
+	}
+	return t
 }
 
 func (f modTalkFolder) WriteDialogue(name string, d ui.DialogueData) (_ *ui.InspectionDocument, said error) {
@@ -744,7 +785,18 @@ func (f modTalkFolder) WriteDialogue(name string, d ui.DialogueData) (_ *ui.Insp
 	if err := s.admitDialogue(files, name, d, f.DialogueIssues(d)); err != nil {
 		return nil, err
 	}
-	b, err := mod.WriteDialogue(toDialogue(name, d, nil, nil))
+	file := toDialogue(name, d, nil, nil)
+	for i, n := range d.Nodes {
+		for k, r := range n.Replies {
+			held, err := mod.ReadReplyLists(r.Talk.When, r.Talk.Set)
+			if err != nil {
+				return nil, err
+			}
+			to := &file.Nodes[i].Replies[k]
+			to.Take, to.When, to.Set = r.Talk.Take, held.When, held.Set
+		}
+	}
+	b, err := mod.WriteDialogue(file)
 	if err != nil {
 		return nil, err
 	}
@@ -798,21 +850,12 @@ func (f modTalkFolder) DialogueUsers(name string) []ui.DialogueUser {
 	return out
 }
 
-// DialogueIssues are the file checks of d, with no script variable to mark
-// a reply, and each page that offers replies.
+// DialogueIssues are the file checks of d and each page whose replies use a
+// map's script, which a talk in town has not.
 func (f modTalkFolder) DialogueIssues(d ui.DialogueData) []ui.DialogueIssue {
-	out := dialogueIssues(d)
-	word := "editor.dialogue.check.talkreplies"
-	for _, n := range d.Nodes {
-		if len(n.Replies) > 0 {
-			label := n.Name
-			if label == "" {
-				label = "#" + strconv.Itoa(n.ID)
-			}
-			out = append(out, ui.DialogueIssue{Rule: word, Node: label})
-		}
-	}
-	return out
+	return replyIssues(dialogueIssues(d), d, "editor.dialogue.check.talkmap", func(r ui.DialogueReplyData) bool {
+		return r.Once || len(r.Pairs) > 0 || len(r.Actions) > 0
+	})
 }
 
 func (f modTalkFolder) FreeMark(ui.DialogueData) int { return -1 }

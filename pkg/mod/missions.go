@@ -1155,18 +1155,23 @@ type PageRef struct {
 }
 
 // DialoguePages are the pages of dialogue ref.Name of folder, whose files
-// are files, in the order a town plays them (Dialogue.Pages); a name the
-// folder does not hold is refused by the row's file and line.
+// are files, in the order a town plays them (Dialogue.Pages).
 func DialoguePages(folder string, files map[string][]byte, ref PageRef) ([]DialogueNode, error) {
-	b, ok := files[ref.Name]
-	if !ok {
-		return nil, badAt(ref.File, ref.Line, "nodialogue", "%s names dialogue %q, which %s does not hold", ref.Key, ref.Name, folder)
-	}
-	d, err := ParseDialogue(folder+"/"+ref.Name+".toml", b)
+	d, err := NamedDialogue(folder, files, ref)
 	if err != nil {
 		return nil, err
 	}
 	return d.Pages()
+}
+
+// NamedDialogue is dialogue ref.Name of folder, whose files are files; a name
+// the folder does not hold is refused by the row's file and line.
+func NamedDialogue(folder string, files map[string][]byte, ref PageRef) (Dialogue, error) {
+	b, ok := files[ref.Name]
+	if !ok {
+		return Dialogue{}, badAt(ref.File, ref.Line, "nodialogue", "%s names dialogue %q, which %s does not hold", ref.Key, ref.Name, folder)
+	}
+	return ParseDialogue(folder+"/"+ref.Name+".toml", b)
 }
 
 // readDialogues reads the dialogue files beside the map, each parsed once so
@@ -1245,7 +1250,11 @@ func DialogueFolder(dir, folder string, drafts map[string][]byte, under, file st
 // malformed file is refused by file and line.
 func parseDialogueFolder(folder string, files map[string][]byte) error {
 	for _, name := range slices.Sorted(maps.Keys(files)) {
-		if _, err := ParseDialogue(folder+"/"+name+".toml", files[name]); err != nil {
+		d, err := ParseDialogue(folder+"/"+name+".toml", files[name])
+		if err == nil {
+			err = d.checkFolder(folder)
+		}
+		if err != nil {
 			return err
 		}
 	}

@@ -666,7 +666,8 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 			}
 		}
 	case "talk", "lasts", "once", "missionkey", "speaker", "payment":
-		if r.Place != "" || !offerRowOf(s.townsBook().offerTable()).Quest {
+		// A talk and its speaker stand on a talk row of either game's table.
+		if r.Place != "" || key != "talk" && key != "speaker" && !offerRowOf(s.townsBook().offerTable()).Quest {
 			return r, wordErr("editor.mod.err.packagefield", key)
 		}
 		return s.tavernQuestValue(w, r, key, strings.TrimSpace(value))

@@ -31,6 +31,11 @@ type townCampaignAdapter interface {
 	// current stage, wins left out, that reportGiverOf picks a report
 	// giver from (DIV-5799).
 	giverRows() []giverRow
+	// talkRow is the talk row behind a seat's talk of NPC record npc about
+	// mission, the second game's topic; none answers false.
+	talkRow(npc, mission int) (town.OfferRow, bool)
+	// offerState is the campaign state a row's conditions are tested on.
+	offerState() innState
 	// townShop is the shop the town's Sleep restocks; nil is none.
 	townShop() *Shop
 	// stageState is what the campaign's offer rows are admitted over now.

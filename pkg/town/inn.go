@@ -50,9 +50,10 @@ type OfferRow struct {
 	// Once makes a tavern talk row with nothing to give play its Talk once:
 	// the first opening marks it heard and the tavern seats it no more.
 	Once bool `json:"once,omitempty"`
-	// Speaker, when set, is the mod speaker record that speaks for a tavern
-	// row's NPC record: its face on the talk's pages that name no speaker
-	// and its figure in the row's talk cell. NPC still names the row.
+	// Speaker, when set, is the mod speaker record that speaks for a talk
+	// row's NPC record: its face on the pages of a Talk that name no speaker
+	// and on the pages the install's text gives that record, and its figure
+	// in the tavern's talk cell. NPC still names the row.
 	Speaker int `json:"speaker,omitempty"`
 	// Order places a tavern talk row among the rows of its NPC record in
 	// one chapter and names it beside the town, chapter and NPC: the
@@ -434,14 +435,14 @@ func (c *Catalog) validateOffers(towns map[int]bool) error {
 			return bad("lasts %d is negative", r.Lasts)
 		case r.Lasts != 0 && (!tavern || len(r.Stages) != 1):
 			return bad("lasts is stated on a row without one chapter; a tavern row with a chapter lasts from it")
-		case r.Talk != (TalkDialogue{}) && (!tavern || !talk || r.Talk.Name == ""):
-			return bad("talk %q is stated on a row that is not a tavern talk", r.Talk.Name)
+		case r.Talk != (TalkDialogue{}) && (!talk || r.Talk.Name == ""):
+			return bad("talk %q is stated on a row that is not a talk", r.Talk.Name)
 		case r.Once && r.Kind == OfferMission:
 			return bad("once is stated on a row that gives mission %d; a once row is a talk with nothing to give", r.Topic)
 		case r.Once && r.Talk.Name == "":
 			return bad("once is stated on a row without a talk; a once row plays its talk once")
-		case r.Speaker != 0 && r.Talk.Name == "":
-			return bad("speaker %d is stated on a row without a talk dialogue; the install's talk text names its own speakers", r.Speaker)
+		case r.Speaker != 0 && !talk:
+			return bad("speaker %d is stated on a row that is not a talk", r.Speaker)
 		}
 		for _, c := range r.When {
 			names := "when names won mission"

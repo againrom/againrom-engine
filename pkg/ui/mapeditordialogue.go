@@ -38,6 +38,8 @@ const (
 	// dlgTextPrefix starts the text field of the line's words in one
 	// language other than the editor's.
 	dlgTextPrefix = "d.text."
+	// dlgTalk starts the key of a field the host gives a town talk's reply.
+	dlgTalk = "d.talk."
 )
 
 // The row actions of the reply part.
@@ -45,6 +47,7 @@ const (
 	actAddReply    = "addreply"
 	actRemoveReply = "removereply"
 	actImportVoice = "importvoice"
+	actRemoveTalk  = "removetalk"
 )
 
 // afterKind is what follows a line.
@@ -66,6 +69,10 @@ type dlgReply struct {
 	markSet  bool // mark came from the file
 	disabled bool
 	rows     []wizRow
+	// talk is a town talk's part; bad is what the host refused of a typed
+	// value of it.
+	talk DialogueTalkReply
+	bad  string
 }
 
 // dlgLine is what the window keeps of a line beside its card: what follows
@@ -542,7 +549,7 @@ func (e *MapEditor) dialogueParts(data DialogueData) ([]InspectionMessagePart, m
 			line.after = afterEnd
 		}
 		for _, r := range n.Replies {
-			line.replies = append(line.replies, dlgReply{text: maps.Clone(r.Text), next: r.Next, once: r.Once, mark: r.Mark, markSet: r.Once, disabled: r.Disabled, rows: e.replyRows(r)})
+			line.replies = append(line.replies, dlgReply{text: maps.Clone(r.Text), next: r.Next, once: r.Once, mark: r.Mark, markSet: r.Once, disabled: r.Disabled, rows: e.replyRows(r), talk: r.Talk})
 		}
 		lines[n.ID] = line
 	}
@@ -728,7 +735,10 @@ func (e *MapEditor) dialogData() (DialogueData, error) {
 					}
 					next = id
 				}
-				reply := DialogueReplyData{Text: maps.Clone(r.text), Next: next, Once: r.once, Mark: r.mark, Disabled: r.disabled}
+				reply := DialogueReplyData{Text: maps.Clone(r.text), Next: next, Once: r.once, Mark: r.mark, Disabled: r.disabled, Talk: r.talk}
+				if r.bad != "" {
+					return data, fmt.Errorf(e.plainWord("editor.dialogue.err.reply"), k+1, j+1, r.bad)
+				}
 				plan, err := e.rowsPlan(WizardTrigger{}, r.rows)
 				if err != nil {
 					return data, fmt.Errorf(e.plainWord("editor.dialogue.err.reply"), k+1, j+1, err.Error())
@@ -1227,10 +1237,116 @@ func (e *MapEditor) dialogFields() {
 		next = append(next, InspectionChoice{Value: int64(r.next), Label: strconv.Itoa(r.next)})
 	}
 	add(InspectionField{Key: dlgNext, Label: e.word("editor.dialogue.transition"), Value: int64(r.next), Choices: next})
+	if h, ok := e.talkReplyHost(); ok {
+		add(e.unavailableField(r))
+		r.bad = ""
+		for _, f := range h.TalkReplyFields(r.talk) {
+			f.Key = dlgTalk + f.Key
+			add(f)
+		}
+		return
+	}
 	add(InspectionField{Key: dlgOnce, Label: e.word("editor.dialogue.once"), Value: boolInt(r.once), Choices: []InspectionChoice{{Value: 1, Label: e.word("editor.dialogue.once.yes")}, {Value: 0, Label: e.word("editor.dialogue.once.no")}}})
-	add(InspectionField{Key: dlgUnavailable, Label: e.word("editor.dialogue.unavailable"), Value: boolInt(r.disabled), Choices: []InspectionChoice{{Value: 0, Label: e.word("editor.dialogue.hidden")}, {Value: 1, Label: e.word("editor.dialogue.disabled")}}})
+	add(e.unavailableField(r))
 	o.wiz = &wizardState{rows: r.rows, draw: -1, drawRadius: -1}
 	e.wizardRowFields()
+}
+
+// unavailableField is the choice of how reply r shows when its condition
+// fails.
+func (e *MapEditor) unavailableField(r *dlgReply) InspectionField {
+	return InspectionField{Key: dlgUnavailable, Label: e.word("editor.dialogue.unavailable"), Value: boolInt(r.disabled),
+		Choices: []InspectionChoice{{Value: 0, Label: e.word("editor.dialogue.hidden")}, {Value: 1, Label: e.word("editor.dialogue.disabled")}}}
+}
+
+// talkReplyHost is the host of the shown dialogue when its replies are a
+// town talk's.
+func (e *MapEditor) talkReplyHost() (InspectionTalkReplies, bool) {
+	h, ok := e.dialogueHost()
+	if !ok {
+		return nil, false
+	}
+	t, ok := h.(InspectionTalkReplies)
+	return t, ok
+}
+
+// pullTalkReply takes field i of the window, a town talk's, into reply r. A
+// value the host refuses stays typed and in r.bad, which refuses Apply.
+func (e *MapEditor) pullTalkReply(r *dlgReply, i int) {
+	f, v := &e.obj.fields[i], e.obj.buf[i]
+	h, ok := e.talkReplyHost()
+	if !ok || f.Action || v == fieldInput(*f) {
+		return
+	}
+	next, err := h.SetTalkReply(r.talk, strings.TrimPrefix(f.Key, dlgTalk), v)
+	if err != nil {
+		r.bad = err.Error()
+		return
+	}
+	r.talk = next
+	if f.Text {
+		f.TextValue = v
+	} else if n, err := strconv.ParseInt(v, 10, 64); err == nil {
+		f.Value = n
+	}
+}
+
+// removeTalkEntry takes the condition or change that field f names out of
+// the open reply of a town talk.
+func (e *MapEditor) removeTalkEntry(f int) {
+	o, r := &e.obj, e.openReply()
+	h, ok := e.talkReplyHost()
+	if !ok || r == nil || f < 0 || f >= len(o.fields) {
+		return
+	}
+	key := strings.TrimPrefix(o.fields[f].Key, dlgTalk)
+	next, err := h.SetTalkReply(r.talk, key[:strings.LastIndexByte(key, '.')+1]+TalkReplyRemove, "")
+	if err != nil {
+		o.note = err.Error()
+		return
+	}
+	r.talk, o.messageChanged, o.focus = next, true, -1
+	e.dialogFields()
+}
+
+// talkReplyScope is the bindings of the open reply of a town talk: its text
+// and settings, then the host's fields, conditions before changes.
+func (e *MapEditor) talkReplyScope(top *popupScope) {
+	o := &e.obj
+	remove := map[string]bool{}
+	for _, f := range o.fields[o.extra:] {
+		if at, ok := strings.CutSuffix(f.Key, "."+TalkReplyRemove); ok {
+			remove[at] = true
+		}
+	}
+	top.Lists["take"], top.Lists["conditions"], top.Lists["changes"] = nil, nil, nil
+	for i := o.extra; i < len(o.fields); i++ {
+		f := o.fields[i]
+		key, ok := strings.CutPrefix(f.Key, dlgTalk)
+		if !ok || f.Action {
+			continue
+		}
+		item := popupScope{Values: map[string]string{"label": f.Label, "help": f.Meaning, "value": o.buf[i]}, Fields: map[string]int{"param": i}}
+		if len(f.Choices) > 0 {
+			item.Values["value"] = choiceText(f, o.buf[i])
+			item.flag("choose")
+		} else {
+			item.flag("typed")
+		}
+		at := f.Key[:max(strings.LastIndexByte(f.Key, '.'), 0)]
+		if remove[at] {
+			delete(remove, at)
+			item.flag("removable")
+		}
+		list := "changes"
+		switch {
+		case key == "take":
+			list = "take"
+		case key == "addwhen" || strings.HasPrefix(key, "when."):
+			list = "conditions"
+		}
+		top.Lists[list] = append(top.Lists[list], item)
+	}
 }
 
 // voiceField is the line's voice choice: None, then the host's sounds by
@@ -1279,6 +1395,9 @@ func (e *MapEditor) dialogPull() {
 		return
 	}
 	line, r := e.lineAt(number), e.openReply()
+	if r != nil {
+		r.bad = ""
+	}
 	lang := e.dialogueLanguage()
 	for i := o.extra; i < len(o.fields); i++ {
 		f, v := o.fields[i], o.buf[i]
@@ -1307,6 +1426,8 @@ func (e *MapEditor) dialogPull() {
 				line.texts[code] = v
 			}
 		case r == nil:
+		case strings.HasPrefix(f.Key, dlgTalk):
+			e.pullTalkReply(r, i)
 		case f.Key == dlgReplyText:
 			if r.text == nil {
 				r.text = map[string]string{}
@@ -1354,6 +1475,8 @@ func (e *MapEditor) dialogueRetype() {
 	if o.wiz != nil {
 		e.rewizard()
 		e.dialogPull()
+	} else if r := e.openReply(); r != nil && r.bad == "" {
+		e.dialogFields()
 	}
 }
 
@@ -1451,6 +1574,7 @@ func (e *MapEditor) dialogRowButton(row, k int) bool {
 	switch {
 	case act == actAddReply || act == actRemoveReply:
 	case act == actImportVoice:
+	case act == actRemoveTalk && hasField:
 	case wizardRowActs[act] && o.wiz != nil && (!hasField || f >= o.extra):
 	default:
 		return false
@@ -1458,6 +1582,8 @@ func (e *MapEditor) dialogRowButton(row, k int) bool {
 	o.note, o.open = "", -1
 	e.dialogPull()
 	switch act {
+	case actRemoveTalk:
+		e.removeTalkEntry(f)
 	case actImportVoice:
 		e.askPathQuestion(e.voiceImportQuestion())
 	case actAddReply:
@@ -1563,6 +1689,9 @@ func (e *MapEditor) replyScope() *popupScope {
 	bind("next", dlgNext)
 	bind("once", dlgOnce)
 	bind("unavailable", dlgUnavailable)
+	if _, talk := e.talkReplyHost(); talk {
+		e.talkReplyScope(top)
+	}
 	if o.wiz != nil {
 		conds, acts, _, _ := e.wizardLists(top, at)
 		if conds == 0 {
@@ -1576,6 +1705,9 @@ func (e *MapEditor) replyScope() *popupScope {
 }
 
 var dialogueDesc = embeddedPopupDesc("dialogue")
+
+// talkReplyDesc is the open reply's rows in a town talk.
+var talkReplyDesc = embeddedPopupDesc("talkreply")
 
 // dialogRows appends the right column's reply part to s: the line's choice
 // of what follows, then, for a reply choice, a header row for each reply
@@ -1640,7 +1772,11 @@ func (e *MapEditor) dialogRows(s *popupSpec, width int) {
 // reply to the right column of s, each bound to its field and actions.
 func (e *MapEditor) spliceReply(s *popupSpec, width int) {
 	o := &e.obj
-	sub, made := dialogueDesc().build(e.replyScope(), e.word)
+	desc := dialogueDesc()
+	if _, talk := e.talkReplyHost(); talk {
+		desc = talkReplyDesc()
+	}
+	sub, made := desc.build(e.replyScope(), e.word)
 	body := e.bodyFont()
 	rows, made := madeRowLines(sub.Rows, made, lineBox{Measure: advanceOf(body), Width: width - 2*popupPad - 8})
 	for i, r := range rows {

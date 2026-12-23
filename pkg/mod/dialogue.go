@@ -2,6 +2,7 @@ package mod
 
 import (
 	"maps"
+	"math"
 	"path"
 	"regexp"
 	"slices"
@@ -9,6 +10,7 @@ import (
 
 	"againrom/pkg/locale"
 	"againrom/pkg/scriptprofile"
+	"againrom/pkg/town"
 )
 
 // A dialogue file is one interactive dialogue of a mission, read from
@@ -27,6 +29,10 @@ import (
 // when does; once offers the reply until it is chosen and records the choice in
 // script variable mark; unavailable is hidden (default) or disabled. A reply
 // holds as many conditions and actions as an extended trigger does.
+//
+// A talk in town has no map (ModDialogs): its reply's when takes an offer
+// row's conditions, set changes globals of the mod and take takes the
+// mission the talk's row gives; it takes no do and no once.
 
 // The dialogue file's bounds.
 const (
@@ -86,10 +92,32 @@ func (t DialogueText) Words(lang string) string {
 // DialogueCondition is one condition of a reply: a condition pair, the two
 // condition node ids a trigger's pair names and its comparison code, or a
 // starting hero condition, Hero naming one of the four hero words. A hero
-// condition holds Left, Right and Cmp zero.
+// condition holds Left, Right and Cmp zero. Offer is, in a talk in town, an
+// offer row's condition of another kind.
 type DialogueCondition struct {
 	Left, Right, Cmp int
 	Hero             string
+	Offer            town.OfferCondition
+}
+
+// OfferCondition is c as an offer row's condition, zero for a map's pair.
+func (c DialogueCondition) OfferCondition() town.OfferCondition {
+	if c.Hero != "" {
+		return town.OfferCondition{Hero: c.Hero}
+	}
+	return c.Offer
+}
+
+// mapPair reports that c names condition nodes of a map.
+func (c DialogueCondition) mapPair() bool {
+	return c.Hero == "" && c.Offer == (town.OfferCondition{})
+}
+
+// DialogueGlobal is one change a talk's reply makes to global ID of its mod:
+// Value is what it sets, or what it adds when Add.
+type DialogueGlobal struct {
+	ID, Value int32
+	Add       bool
 }
 
 // DialogueReply is one answer of a node.
@@ -102,6 +130,10 @@ type DialogueReply struct {
 	Disabled bool
 	When     []DialogueCondition
 	Do       []int
+	// Take takes the mission of a talk's row; Set are the globals the reply
+	// changes, in order.
+	Take bool
+	Set  []DialogueGlobal
 }
 
 // DialogueNode is one page of a dialogue and the replies it offers. Speaker
@@ -207,6 +239,95 @@ func (d Dialogue) Pages() ([]DialogueNode, error) {
 		i = slices.IndexFunc(d.Nodes, func(o DialogueNode) bool { return o.ID == n.Next })
 	}
 	return out, nil
+}
+
+// Shown are the nodes a talk can show, in file order: those reached from the
+// first by a page's next and by its replies.
+func (d Dialogue) Shown() []DialogueNode {
+	seen := map[int]bool{}
+	var visit func(id int)
+	visit = func(id int) {
+		n, ok := d.Node(id)
+		if !ok || seen[id] {
+			return
+		}
+		seen[id] = true
+		if len(n.Replies) == 0 {
+			visit(n.Next)
+		}
+		for _, r := range n.Replies {
+			visit(r.Next)
+		}
+	}
+	if len(d.Nodes) > 0 {
+		visit(d.Nodes[0].ID)
+	}
+	return slices.DeleteFunc(slices.Clone(d.Nodes), func(n DialogueNode) bool { return !seen[n.ID] })
+}
+
+// Ends are the ids of the nodes whose page can end a talk: one with a reply
+// that names no next, one whose every reply waits on a condition, so that
+// none may be offered, and the last page of a run of pages without replies,
+// which a next to a page the run has shown ends too.
+func (d Dialogue) Ends() map[int]bool {
+	ends := map[int]bool{}
+	run := func(id int) {
+		seen := map[int]bool{}
+		for {
+			n, ok := d.Node(id)
+			if !ok || len(n.Replies) > 0 {
+				return
+			}
+			seen[id] = true
+			if n.Next == 0 || seen[n.Next] {
+				ends[id] = true
+				return
+			}
+			id = n.Next
+		}
+	}
+	for i, n := range d.Shown() {
+		if i == 0 {
+			run(n.ID)
+		}
+		free := len(n.Replies) == 0
+		for _, r := range n.Replies {
+			free = free || len(r.When) == 0
+			if r.Next == 0 {
+				ends[n.ID] = true
+			} else {
+				run(r.Next)
+			}
+		}
+		if !free {
+			ends[n.ID] = true
+		}
+	}
+	return ends
+}
+
+// Takes reports that a reply of n takes the mission of the talk's row.
+func (n DialogueNode) Takes() bool {
+	return slices.ContainsFunc(n.Replies, func(r DialogueReply) bool { return r.Take })
+}
+
+// checkFolder refuses, by file and line, a reply that uses what dialogues of
+// folder do not have: a map's nodes and variables in a talk in town, a
+// row's mission, the globals and an offer row's conditions beside a map.
+func (d Dialogue) checkFolder(folder string) error {
+	for _, n := range d.Nodes {
+		for _, r := range n.Replies {
+			pairs := slices.ContainsFunc(r.When, DialogueCondition.mapPair)
+			offers := slices.ContainsFunc(r.When, func(c DialogueCondition) bool { return c.Offer != (town.OfferCondition{}) })
+			switch talk := folder == ModDialogs; {
+			case talk && (r.Once || len(r.Do) != 0 || pairs):
+				return badAt(d.File, r.Line, "dlg.talkmap", "a talk in town has no map; its reply takes no do, once or mark and no left and right condition")
+			case !talk && (r.Take || len(r.Set) != 0 || offers):
+				return badAt(d.File, r.Line, "dlg.maptalk", "take, set and an offer row's conditions belong to a talk of %s/; a reply on a map uses do and node conditions", ModDialogs)
+			}
+		}
+	}
+	return nil
 }
 
 // ParseDialogue reads the dialogue file named file. A refusal names the file
@@ -444,6 +565,15 @@ func readDialogueReply(t tomlTable, bad dialogueBad) (DialogueReply, error) {
 				return readDialogueCondition(v, line, bad)
 			})
 			r.When = pairs
+		case "take":
+			if p.val.kind != tomlBool {
+				err = bad(p.line, "mustbool", "%s must be true or false, not %s", p.key, p.val.kind)
+			}
+			r.Take = p.val.flag
+		case "set":
+			r.Set, err = dialogueList(p, scriptprofile.Extended.Actions, bad, func(v tomlValue, line int) (DialogueGlobal, error) {
+				return readDialogueGlobal(v, line, bad)
+			})
 		default:
 			err = bad(p.line, "dlg.unknownkeyinreply", "unknown key %q in [[reply]]", p.key)
 		}
@@ -480,17 +610,44 @@ func dialogueList[T any](p tomlPair, max int, bad dialogueBad, item func(tomlVal
 	return out, nil
 }
 
+// readDialogueGlobal reads one table of a reply's set list.
+func readDialogueGlobal(v tomlValue, line int, bad dialogueBad) (DialogueGlobal, error) {
+	var g DialogueGlobal
+	ok := v.kind == tomlInline && len(v.tbl) == 2
+	for _, q := range v.tbl {
+		lo, hi := int64(math.MinInt32), int64(math.MaxInt32)
+		if q.key == "global" {
+			lo, hi = FirstGlobal, LastGlobal
+		}
+		ok = ok && q.val.kind == tomlInt && q.val.num >= lo && q.val.num <= hi
+		switch q.key {
+		case "global":
+			g.ID = int32(q.val.num)
+		case "value", "add":
+			g.Value, g.Add = int32(q.val.num), q.key == "add"
+		default:
+			ok = false
+		}
+	}
+	if !ok || g.ID == 0 {
+		return DialogueGlobal{}, bad(line, "dlg.setholds", "set holds { global = N, value = N } and { global = N, add = N } tables, a global from %d to %d", FirstGlobal, LastGlobal)
+	}
+	return g, nil
+}
+
 func readDialogueCondition(v tomlValue, line int, bad dialogueBad) (DialogueCondition, error) {
 	var c DialogueCondition
 	if v.kind != tomlInline || len(v.tbl) == 0 {
 		return c, bad(line, "dlg.whenholdsleftn", "when holds { left = N, right = N, cmp = N } and { hero = \"...\" } tables")
 	}
-	if v.tbl[0].key == "hero" {
+	if slices.Contains(ConditionKinds(), v.tbl[0].key) {
 		held, err := readCondition(v)
 		if err != nil {
 			return c, bad(line, "dlg.when", "%v", err)
 		}
-		c.Hero = held.Hero
+		if c.Hero = held.Hero; c.Hero == "" {
+			c.Offer = held
+		}
 		return c, nil
 	}
 	seen := map[string]bool{}

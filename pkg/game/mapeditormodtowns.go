@@ -329,6 +329,8 @@ func (s *mapInspectionEdits) townsFields(held pageView) (out []ui.InspectionFiel
 		out = append(out, s.offerConditions(prefix, k.Table, r)...)
 		if !offerRowOf(k.Table).Topics {
 			out = append(out, s.tavernQuestFields(prefix, k.Table, r)...)
+		} else {
+			out = append(out, s.offerTalkFields(prefix, r)...)
 		}
 		if path, section, ok := s.talkAddress(r); ok {
 			l := x.editorTextLanguage()
@@ -495,27 +497,10 @@ func (s *mapInspectionEdits) tavernQuestFields(prefix string, table town.OfferTa
 	if r.MissionKey != "" {
 		key.Value = int64(r.Topic)
 	}
-	talk := ui.InspectionField{Key: prefix + "talk", Label: x.word("editor.towns.offer.dialogue"), Meaning: x.word("editor.towns.offer.dialogue.hint"),
-		Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.towns.offer.dialogue.none")}}
-	names := s.talkNames(w)
-	for i, name := range names {
-		talk.Choices = append(talk.Choices, x.textChoice(int64(i+1), name))
-	}
-	if r.Talk.Name != "" {
-		if talk.Value = int64(slices.Index(names, r.Talk.Name) + 1); talk.Value == 0 {
-			talk.Value = int64(len(names) + 1)
-			talk.Choices = append(talk.Choices, x.textChoice(talk.Value, fmt.Sprintf(x.word("editor.towns.offer.dialogue.missing"), r.Talk.Name)))
-		}
-	}
-	out := []ui.InspectionField{key, talk}
+	talk := s.offerTalkFields(prefix, r)
 	payment := workspaceText(prefix+"payment", x.word("editor.towns.offer.payment"), strconv.Itoa(s.questPayment(w.Project, r)))
 	payment.Meaning = x.word("editor.towns.offer.payment.hint")
-	out = append(out, payment)
-	if r.Talk.Name != "" {
-		out = append(out, ui.InspectionField{Key: prefix + "talkopen", Of: prefix + "talk", Label: x.word("editor.towns.offer.dialogue.open"),
-			Meaning: x.word("editor.towns.offer.dialogue.open.hint"), Action: true, Column: 1, Dialogue: ui.DialogueRef{Folder: mod.ModDialogs, Name: r.Talk.Name}})
-	}
-	out = append(out, s.offerSpeakerField(prefix, r))
+	out := append([]ui.InspectionField{key, talk[0], payment}, talk[1:]...)
 	lasts, _ := mod.OfferValue(table, "lasts", r)
 	f := workspaceText(prefix+"lasts", x.word("editor.towns.offer.lasts"), lasts)
 	f.Meaning = x.word("editor.towns.offer.lasts.hint")
@@ -527,7 +512,30 @@ func (s *mapInspectionEdits) tavernQuestFields(prefix string, table town.OfferTa
 	return append(out, f, once, s.offerTownField(prefix, table, r))
 }
 
-// offerSpeakerField is the choice of a tavern row's speaker: None, the row's
+// offerTalkFields are the talk fields of a talk row of either game's table:
+// the choice of its dialogue, the button that opens a chosen one in the
+// dialogue window, and its speaker.
+func (s *mapInspectionEdits) offerTalkFields(prefix string, r town.OfferRow) []ui.InspectionField {
+	x := s.inspector
+	talk := ui.InspectionField{Key: prefix + "talk", Label: x.word("editor.towns.offer.dialogue"), Meaning: x.word("editor.towns.offer.dialogue.hint"),
+		Choices: []ui.InspectionChoice{x.wordChoice(0, "editor.towns.offer.dialogue.none")}}
+	names := s.talkNames(s.workspace)
+	for i, name := range names {
+		talk.Choices = append(talk.Choices, x.textChoice(int64(i+1), name))
+	}
+	if r.Talk.Name == "" {
+		return []ui.InspectionField{talk, s.offerSpeakerField(prefix, r)}
+	}
+	if talk.Value = int64(slices.Index(names, r.Talk.Name) + 1); talk.Value == 0 {
+		talk.Value = int64(len(names) + 1)
+		talk.Choices = append(talk.Choices, x.textChoice(talk.Value, fmt.Sprintf(x.word("editor.towns.offer.dialogue.missing"), r.Talk.Name)))
+	}
+	return []ui.InspectionField{talk, {Key: prefix + "talkopen", Of: prefix + "talk", Label: x.word("editor.towns.offer.dialogue.open"),
+		Meaning: x.word("editor.towns.offer.dialogue.open.hint"), Action: true, Column: 1, Dialogue: ui.DialogueRef{Folder: mod.ModDialogs, Name: r.Talk.Name}},
+		s.offerSpeakerField(prefix, r)}
+}
+
+// offerSpeakerField is the choice of a talk row's speaker: None, the row's
 // NPC record, then each speaker record of the mod, valued by its number, in
 // the picture strip of the figures the tavern draws.
 func (s *mapInspectionEdits) offerSpeakerField(prefix string, r town.OfferRow) ui.InspectionField {

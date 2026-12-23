@@ -754,13 +754,57 @@ type innTalkRequest struct {
 	// voices and giver go to the talk's page state (townDialogueState).
 	voices []string
 	giver  int
+	// route leads through a talk whose pages offer replies, nil for any
+	// other; standIn speaks for a record of the install's text.
+	route   *townTalkRoute
+	standIn speakerStandIn
+}
+
+// talkRowOf is the campaign's row behind talk req; none for a hire's talk, a
+// report or another building's.
+func (t *townScreen) talkRowOf(req innTalkRequest) (town.OfferRow, bool) {
+	switch {
+	case req.plain || req.loaded || req.candidate != 0 || req.building != TownTavern:
+		return town.OfferRow{}, false
+	case req.word != nil:
+		if !req.word.speaker() {
+			return town.OfferRow{}, false
+		}
+		return t.campaignTown().talkRow(req.word.npc, req.word.topic)
+	case req.key != "":
+		// A section with no talk word is a hire's own text.
+		return town.OfferRow{}, false
+	}
+	return t.campaignTown().talkRow(req.npc, req.offer.Mission)
+}
+
+// bindTalkRow gives req the talk its row states: a dialogue of the row's mod
+// in place of the install's text, or the row's speaker over that text.
+func (t *townScreen) bindTalkRow(req innTalkRequest) innTalkRequest {
+	r, ok := t.talkRowOf(req)
+	if !ok {
+		return req
+	}
+	payload, voices, route, ok := t.rowTalk(r)
+	if !ok {
+		req.standIn = speakerStandIn{npc: r.NPC, speaker: r.Speaker}
+		return req
+	}
+	// The recordings of the install's section do not speak a mod's words.
+	req.payload, req.voices, req.route, req.loaded, req.key = payload, voices, route, true, ""
+	t.sess.Town.hearOnce(r)
+	return req
 }
 
 // startInnTalk opens one cursor and applies the profile's quest timing.
 // File and section sources retain their distinct missing-text policies.
 func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownAction, bool) {
-	if !req.plain && p.joinOnOpen && req.building == TownTavern && req.candidate == 0 && t.sess.joinAtTalk(t.in.townInstall(), req.offer.NPC) {
-		t.composeShopFaces()
+	// A talk one of whose replies takes the mission gives it, and the talk's
+	// companion, at that reply.
+	req = t.bindTalkRow(req)
+	waits := req.route != nil && req.route.takes
+	if !waits {
+		t.joinAtOpen(p, req)
 	}
 	wasOpen := t.room == roomTalk
 	if req.candidate != 0 {
@@ -779,14 +823,11 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 			}
 		} else if req.candidate != 0 {
 			payload = t.townPayload()
-		} else if talk, voices, ok := t.rowTalk(req.building, req.offer, req.npc); ok {
-			payload, req.voices = talk, voices
-			t.sess.Town.hearOnce(req.npc, req.offer.Mission)
 		} else {
 			payload = t.townPayloadFor(req.building, req.offer, req.npc)
 		}
 	}
-	if p.applyTalk && req.word != nil {
+	if p.applyTalk && req.word != nil && !waits {
 		t.state().talkTo(*req.word)
 	}
 	if payload == nil && p.talkText.section && req.word != nil && req.candidate == 0 && !req.loaded {
@@ -809,7 +850,7 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 			t.adapter = destinationTownCampaign{t}
 			t.defaults = secondDefaultTownDescription()
 		}
-		if req.word != nil {
+		if req.word != nil && !waits {
 			t.state().talking = req.word
 		}
 		wasOpen = false
@@ -824,7 +865,12 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 	if p.talkText.section {
 		t.resolver = t.townSpeakers()
 	}
+	t.route, t.standIn = req.route, req.standIn
 	read := t.openTalk(t, payload, wasOpen)
+	if t.route != nil {
+		t.route.give = t.takeAtReply(p, req)
+		t.route.show(1)
+	}
 	t.dialogue.voices, t.dialogue.giver = req.voices, req.giver
 	if req.candidate != 0 {
 		t.dialogue.hasPortrait = true
@@ -832,7 +878,7 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 			t.talkDiagnostic = fmt.Sprintf("Mercenary dialogue unavailable: npc%02d", req.candidate)
 		}
 	}
-	if !req.plain && p.queueOffers && req.candidate == 0 && req.offer.Mission > 0 && req.offer.Index >= 0 && t.sess.Town != nil {
+	if !waits && !req.plain && p.queueOffers && req.candidate == 0 && req.offer.Mission > 0 && req.offer.Index >= 0 && t.sess.Town != nil {
 		if req.building == TownTavern {
 			t.innQueue = append(t.innQueue, req.offer.Mission)
 		} else if mission, ok := t.sess.Town.Take(req.building, req.offer.Index); ok {

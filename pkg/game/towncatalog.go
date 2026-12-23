@@ -81,6 +81,9 @@ type townBook struct {
 	// dialogues are the mods' own dialogue folders the rows' talks name,
 	// by mod and name.
 	dialogues map[string]map[string][]byte
+	// member is the registry key of a character key the conditions of those
+	// dialogues' replies name.
+	member func(key string) (string, bool)
 }
 
 // globalsOver is the reader of b's rows' global conditions over store.

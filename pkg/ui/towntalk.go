@@ -30,6 +30,18 @@ type TownTalkPage struct {
 	Face       *image.RGBA
 	FaceWindow image.Rectangle
 	Portrait   bool
+	// Replies are the words of two to MaxReplies replies in the button's
+	// place, none for a page with its button; a RepliesOff entry is greyed.
+	Replies    []string
+	RepliesOff []bool
+}
+
+// TownReplies are the reply rows of the shown page: their rectangles in the
+// window's picture, which are greyed, and the lit one, from 1 (0 none).
+type TownReplies struct {
+	Rows []image.Rectangle
+	Off  []bool
+	Lit  int
 }
 
 // TownTalkArt is the game's own resources the window is drawn with.
@@ -56,6 +68,8 @@ type TownTalk struct {
 	shows    uint64
 	button   DialogueButtonState
 	backdrop DialogueBackdrop
+	// lit and held are the reply lit and shown pressed, from 1, 0 none.
+	lit, held int
 }
 
 // Open records a conversation opening; wasOpen is whether one was open
@@ -66,6 +80,23 @@ func (w *TownTalk) Open(wasOpen bool) {
 	}
 	w.shows++
 	w.revision++
+	w.lit, w.held = 0, 0
+}
+
+// MarkReply lights reply lit and shows reply held pressed, each from 1.
+func (w *TownTalk) MarkReply(lit, held int) {
+	if w.lit != lit || w.held != held {
+		w.lit, w.held = lit, held
+		w.revision++
+	}
+}
+
+// Replies are the reply rows of the page v shows.
+func (w *TownTalk) Replies(v TownTalkView) TownReplies {
+	if !v.Open || len(v.Page.Replies) == 0 {
+		return TownReplies{}
+	}
+	return TownReplies{Rows: w.Layout(v).ReplyRows, Off: v.Page.RepliesOff, Lit: w.lit}
 }
 
 // Touch records a change of the window's picture.
@@ -107,7 +138,12 @@ func (w *TownTalk) Shows(v TownTalkView) uint64 {
 func (w *TownTalk) Layout(v TownTalkView) Dialog {
 	l := v.Art.Words.OnLayout(AuthoredDialogueLayout())
 	l.Frame = v.Art.Frame
-	return l.WithPortrait(v.Page.Portrait).WithDialogueButtonState(w.button).WithDialogueBackdrop(w.backdrop)
+	l = l.WithPortrait(v.Page.Portrait).WithDialogueButtonState(w.button).WithDialogueBackdrop(w.backdrop)
+	if len(v.Page.Replies) > 0 {
+		l = l.WithReplies(v.Art.Font, v.Page.Text, v.Page.Replies, v.Page.RepliesOff, w.lit)
+		l.ReplyHeld = w.held
+	}
+	return l
 }
 
 // Picture is the window drawn for the current page.
@@ -143,6 +179,7 @@ func (w *TownTalk) Button(v TownTalkView) (image.Rectangle, bool) {
 func (w *TownTalk) Advance(turn func() bool) TownAction {
 	if turn() {
 		w.revision++
+		w.lit, w.held = 0, 0
 	}
 	return TownAction{}
 }

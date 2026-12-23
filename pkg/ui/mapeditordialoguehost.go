@@ -38,6 +38,26 @@ type InspectionDialogues interface {
 // that holds it, "" for the open map's own, and Name its name.
 type DialogueRef struct{ Folder, Name string }
 
+// DialogueTalkReply is what a reply of a talk in town holds beside its words
+// and its next page: whether it takes the mission of the talk's row, and its
+// conditions and its changes to the mod's globals as the file's lists.
+type DialogueTalkReply struct {
+	Take      bool
+	When, Set string
+}
+
+// InspectionTalkReplies is a dialogue host whose replies are a town talk's:
+// TalkReplyFields are the fields of t and SetTalkReply is t with field key
+// set to value. The field that names a list entry has a key ending in a
+// number and a word; the same number with TalkReplyRemove takes it out.
+type InspectionTalkReplies interface {
+	TalkReplyFields(t DialogueTalkReply) []InspectionField
+	SetTalkReply(t DialogueTalkReply, key, value string) (DialogueTalkReply, error)
+}
+
+// TalkReplyRemove is the word of a talk reply's key that removes an entry.
+const TalkReplyRemove = "remove"
+
 // InspectionDialogueFolders is a host that also keeps dialogue files in a
 // folder of the open mod other than the map's: DialogueFolder is the
 // dialogue host of folder, false when it keeps none there.
@@ -131,4 +151,6 @@ type DialogueReplyData struct {
 	Disabled bool
 	Pairs    []WizardPair
 	Actions  []WizardNode
+	// Talk is a town talk's part, zero in a map's dialogue.
+	Talk DialogueTalkReply
 }

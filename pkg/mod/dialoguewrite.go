@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"againrom/pkg/locale"
+	"againrom/pkg/town"
 )
 
 // WriteDialogue is d as a dialogue file ParseDialogue reads back equal. A
@@ -53,7 +54,7 @@ func dialogueRows(d Dialogue) []sourceRow {
 		out = append(out, sourceRow{table: "node", pairs: p})
 		for _, r := range n.Replies {
 			p := []missionPair{{"next", strconv.Itoa(r.Next)}, {"once", strconv.FormatBool(r.Once)}, {"disabled", strconv.FormatBool(r.Disabled)},
-				{"when", fmt.Sprint(r.When)}, {"do", fmt.Sprint(r.Do)}}
+				{"when", fmt.Sprint(r.When)}, {"do", fmt.Sprint(r.Do)}, {"take", strconv.FormatBool(r.Take)}, {"set", fmt.Sprint(r.Set)}}
 			if r.Once {
 				p = append(p, missionPair{"mark", strconv.Itoa(r.Mark)})
 			}
@@ -120,15 +121,13 @@ func layDialogue(d Dialogue) ([]byte, error) {
 				b.WriteString("unavailable = \"disabled\"\n")
 			}
 			if len(r.When) != 0 {
-				parts := make([]string, len(r.When))
-				for k, c := range r.When {
-					if c.Hero != "" {
-						parts[k] = fmt.Sprintf("{ hero = %q }", c.Hero)
-					} else {
-						parts[k] = fmt.Sprintf("{ left = %d, right = %d, cmp = %d }", c.Left, c.Right, c.Cmp)
-					}
-				}
-				b.WriteString("when = [" + strings.Join(parts, ", ") + "]\n")
+				b.WriteString("when = " + r.WhenText() + "\n")
+			}
+			if len(r.Set) != 0 {
+				b.WriteString("set = " + r.SetText() + "\n")
+			}
+			if r.Take {
+				b.WriteString("take = true\n")
 			}
 			if len(r.Do) != 0 {
 				parts := make([]string, len(r.Do))
@@ -140,6 +139,50 @@ func layDialogue(d Dialogue) ([]byte, error) {
 		}
 	}
 	return []byte(b.String()), nil
+}
+
+// WhenText is r's when list as the file writes it.
+func (r DialogueReply) WhenText() string {
+	parts := make([]string, len(r.When))
+	for k, c := range r.When {
+		if c.mapPair() {
+			parts[k] = fmt.Sprintf("{ left = %d, right = %d, cmp = %d }", c.Left, c.Right, c.Cmp)
+			continue
+		}
+		list := writeConditions(town.FormWhen, []town.OfferCondition{c.OfferCondition()})
+		parts[k] = strings.TrimSuffix(strings.TrimPrefix(list, "["), "]")
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
+}
+
+// SetText is r's set list as the file writes it.
+func (r DialogueReply) SetText() string {
+	parts := make([]string, len(r.Set))
+	for k, g := range r.Set {
+		key := "value"
+		if g.Add {
+			key = "add"
+		}
+		parts[k] = fmt.Sprintf("{ global = %d, %s = %d }", g.ID, key, g.Value)
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
+}
+
+// ReadReplyLists reads a when and a set list as WhenText and SetText write
+// them, an empty text an empty list, through the file's one reader.
+func ReadReplyLists(when, set string) (DialogueReply, error) {
+	src := "[[node]]\nid = 1\nen = \"-\"\n\n[[reply]]\nen = \"-\"\n"
+	for _, list := range [][2]string{{"when", when}, {"set", set}} {
+		if text := strings.TrimSpace(list[1]); text != "" {
+			src += list[0] + " = " + text + "\n"
+		}
+	}
+	d, err := ParseDialogue(ModDialogs, []byte(src))
+	if err != nil {
+		return DialogueReply{}, err
+	}
+	r := d.Nodes[0].Replies[0]
+	return DialogueReply{When: r.When, Set: r.Set}, nil
 }
 
 // writeDialogueText writes the languages of t in the table's order.

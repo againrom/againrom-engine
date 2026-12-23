@@ -82,9 +82,14 @@ func (t *Town) shows(b TownBuilding, npc, mission int) bool {
 	if ok && r.Once && t.reports.wasHeard(r.Talk.Mod, r) {
 		return false
 	}
+	return !ok || t.offerState().admits(r)
+}
+
+// offerState is the live chapter as the conditions of its rows read it.
+func (t *Town) offerState() innState {
 	at := t.stageState()
 	at.every = true
-	return !ok || at.admits(r)
+	return at
 }
 
 // stageState is the state the town's offer rows are admitted over: the
@@ -219,6 +224,25 @@ type offerRules struct {
 	declares func(modID string, id int32) bool
 	// member is the registry key of a character key of the catalog.
 	member func(key string) (string, bool)
+	// dialogues are the mods' dialogue folders the rows' talks name.
+	dialogues map[string]map[string][]byte
+}
+
+// replies are the replies row r's talk can show; none for a row that plays
+// the install's text.
+func (rules offerRules) replies(r town.OfferRow) []mod.DialogueReply {
+	if r.Talk.Name == "" {
+		return nil
+	}
+	d, err := mod.NamedDialogue(mod.ModDialogs, rules.dialogues[r.Talk.Mod], mod.PageRef{Key: "talk", Name: r.Talk.Name})
+	if err != nil {
+		return nil
+	}
+	var out []mod.DialogueReply
+	for _, n := range d.Shown() {
+		out = append(out, n.Replies...)
+	}
+	return out
 }
 
 // conditionMember is the registry key of a companion condition's character
@@ -274,7 +298,7 @@ func offerRulesFor(table town.OfferTable, c Campaign, towns []town.Entry, in mod
 		if in.Talk != nil {
 			r.talk = func(o town.OfferRow) (string, bool) {
 				key := secondTalkKey(o.NPC, o.Topic)
-				return "section " + key + " of " + secondTownText, in.Talk(key)
+				return "section " + key + " of " + secondTownText, o.Talk.Name != "" || in.Talk(key)
 			}
 		}
 	}
@@ -301,7 +325,19 @@ func (rules offerRules) check(r town.OfferRow, table town.OfferTable) error {
 	if rules.npc != nil && !rules.npc(r.NPC) {
 		return bad("npc %d is not a record of the install's NPC table", r.NPC)
 	}
-	for _, c := range r.When {
+	when := slices.Clone(r.When)
+	for _, reply := range rules.replies(r) {
+		if reply.Take && r.Kind != town.OfferMission {
+			return bad("a reply of talk %q takes a mission, and the row gives none", r.Talk.Name)
+		}
+		for _, g := range reply.Set {
+			if rules.declares != nil && !rules.declares(r.Talk.Mod, g.ID) {
+				return bad("global %d is not a global mod %q declares", g.ID, r.Talk.Mod)
+			}
+		}
+		when = append(when, replyConditions(reply, r.Talk.Mod, rules.member)...)
+	}
+	for _, c := range when {
 		names := "when names won mission"
 		if c.Form == town.FormWon {
 			names = "won names mission"
@@ -359,6 +395,7 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 		}
 	}
 	base := book.baseOffers(c)
+	rules.dialogues = d.Dialogues
 	key := table.Key
 	patches := make([]mod.Patch[town.OfferKey, town.OfferRow], 0, len(d.Offers))
 	for _, r := range d.Offers {
@@ -418,7 +455,7 @@ func layerOffers(book *townBook, d mod.TownData, c Campaign, in modTownInstall) 
 		cat.Offers[i].When = when
 	}
 	book.catalog = &cat
-	book.dialogues = d.Dialogues
+	book.dialogues, book.member = d.Dialogues, rules.member
 	book.addedOffers = map[town.OfferKey]bool{}
 	for _, r := range l.Records {
 		if _, ok := layer0[key(r)]; !ok {

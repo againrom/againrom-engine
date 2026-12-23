@@ -151,8 +151,6 @@ func TestTavernLayerRefusals(t *testing.T) {
 			`unknown key "picture" in [[tavern]]`},
 		{"speaker not a mod record", "[[tavern]]\ntown = 1\nchapter = 30\nnpc = 22\nspeaker = 41\n", nil, nil,
 			`data/towns.toml:5: speaker must be a mod's speaker record, from 20000 to 99999`},
-		{"speaker without talk dialogue", "[[tavern]]\ntown = 1\nchapter = 30\nnpc = 22\nspeaker = 20000\n", nil, nil,
-			`mod "m": data/towns.toml:1: town catalog rom1: tavern row town 1 chapter 30 npc 22: speaker 20000 is stated on a row without a talk dialogue`},
 		{"side chapter", "[[tavern]]\ntown = 1\nchapter = 31\nnpc = 41\nmission = 0\n", []string{"main/text/inn/npc/npc41m31.txt"}, nil,
 			`mod "m": data/towns.toml:1: tavern row town 1 chapter 31 npc 41: chapter 31 is not a main mission of the campaign`},
 		{"no such mission", "[[tavern]]\ntown = 1\nchapter = 30\nnpc = 41\nmission = 77\n", []string{"main/text/inn/npc/npc41m77.txt"}, nil,

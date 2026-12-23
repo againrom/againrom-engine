@@ -2,10 +2,12 @@ package game
 
 import (
 	"fmt"
+	"slices"
 
 	"againrom/pkg/base"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
+	"againrom/pkg/town"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
@@ -275,6 +277,26 @@ func (c destinationTownCampaign) talking() bool {
 }
 
 func (c destinationTownCampaign) talkSeated() bool { return c.bank() != nil }
+
+func (c destinationTownCampaign) talkRow(npc, mission int) (town.OfferRow, bool) {
+	s := c.bank()
+	if s == nil {
+		return town.OfferRow{}, false
+	}
+	rows := s.offerRows()
+	i := slices.IndexFunc(rows, func(r town.OfferRow) bool { return r.Place == "" && r.NPC == npc && r.Topic == mission })
+	if i < 0 {
+		return town.OfferRow{}, false
+	}
+	return rows[i], true
+}
+
+func (c destinationTownCampaign) offerState() innState {
+	if s := c.bank(); s != nil {
+		return s.offerState()
+	}
+	return innState{}
+}
 
 func (c destinationTownCampaign) endTalk() {
 	s := c.bank()

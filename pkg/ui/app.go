@@ -1638,7 +1638,7 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 	// The outcome panels retain their press actions and release suppression.
 	// Return selects the default action; Escape is handled above.
 	if a.flow.noticeOpen() && a.flow.viewer.NoticeReplyCount() > 0 {
-		if k := a.stepDialogueReplies(&in); k > 0 {
+		if k := a.stepDialogueReplies(noticeReplies{a.flow.viewer}, &in); k > 0 {
 			a.flow.advanceNotice(NoticeReply1 + NoticeAction(k-1))
 		}
 	} else if a.flow.noticeOpen() {
@@ -2844,6 +2844,14 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 	surface, inSurface := townSurfaceScreen(a.flow.town)
 	if inSurface {
 		a.tooltipSurface = &surface
+	}
+	if page, choice := a.townReplies(); choice {
+		a.dialoguePress = dialoguePointerPress{}
+		if k := a.stepDialogueReplies(page, &in); k > 0 {
+			a.flow.applyTownAction(page.town.ChooseTownReply(k))
+			a.syncViewerLayout()
+		}
+		return
 	}
 	if picture, dialogue := townDialogue(a.flow.town); dialogue {
 		owner := a.townDialoguePointerOwner(picture)

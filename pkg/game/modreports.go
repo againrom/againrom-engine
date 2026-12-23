@@ -158,10 +158,9 @@ func carryModReport(c carrierTown) error {
 	return nil
 }
 
-// hearOnce marks the live chapter's tavern row of npc and mission played
-// when it talks once.
-func (t *Town) hearOnce(npc, mission int) {
-	if r, ok := t.camp.chapterRow(t.ChapterData().Mission, TownTavern, npc, mission); ok && r.Once {
+// hearOnce marks talk row r played when it talks once.
+func (t *Town) hearOnce(r town.OfferRow) {
+	if r.Once {
 		t.reports = t.reports.heard(r.Talk.Mod, r)
 	}
 }
@@ -250,7 +249,8 @@ func (c destinationTownCampaign) giverRows() []giverRow {
 	at.won = nil
 	var out []giverRow
 	for _, o := range innOffers(s.offerRows(), at) {
-		out = append(out, giverRow{npc: o.npc, mission: o.topic, shown: o.kind == town.OfferMission && o.place == ""})
+		row, _ := c.talkRow(o.npc, o.topic)
+		out = append(out, giverRow{npc: cmp.Or(row.Speaker, o.npc), mission: o.topic, shown: o.kind == town.OfferMission && o.place == ""})
 	}
 	return out
 }
@@ -265,49 +265,69 @@ func (t *townScreen) reportTalk(m mod.Mission, giver int) ([]byte, []string, boo
 	if err != nil {
 		return nil, nil, false
 	}
-	return t.pagesTalk(pages, giver, 0)
+	return t.pagesTalk(pages, giver, 0, nil)
 }
 
-// rowTalk is the talk of the live chapter's tavern row of npc when the row
-// names a dialogue of its mod's own folder: its pages through pagesTalk, a
-// page naming no speaker said by the row's speaker record or else by npc,
-// and the reward of the mission the
-// row gives closing the last page. Any other row answers false.
-func (t *townScreen) rowTalk(b TownBuilding, offer TownOffer, npc int) ([]byte, []string, bool) {
-	home := t.sess.Town
-	if b != TownTavern || home == nil {
-		return nil, nil, false
+// rowTalk is the talk of row r when the row names a dialogue of its mod's
+// own folder: its pages through pagesTalk, a page naming no speaker said by
+// the row's speaker record or else by its NPC record, and the reward of the
+// mission the row gives closing the page that offers it: each page with a
+// reply that takes the mission, else each page that can end the talk. route is
+// the way through a talk whose pages offer replies, nil for pages shown one
+// after another. Any other row answers false.
+func (t *townScreen) rowTalk(r town.OfferRow) (payload []byte, voices []string, route *townTalkRoute, ok bool) {
+	home, book := t.sess.Town, t.campaignTown().book()
+	if home == nil || r.Talk.Name == "" || book == nil {
+		return nil, nil, nil, false
 	}
-	r, ok := home.camp.chapterRow(home.ChapterData().Mission, TownTavern, npc, offer.Mission)
-	if !ok || r.Talk.Name == "" || home.camp.Towns == nil {
-		return nil, nil, false
-	}
-	pages, err := mod.DialoguePages(mod.ModDialogs, home.camp.Towns.dialogues[r.Talk.Mod], mod.PageRef{Key: "talk", Name: r.Talk.Name})
+	d, err := mod.NamedDialogue(mod.ModDialogs, book.dialogues[r.Talk.Mod], mod.PageRef{Key: "talk", Name: r.Talk.Name})
 	if err != nil {
-		return nil, nil, false
+		return nil, nil, nil, false
 	}
 	reward := 0
 	if r.Kind == town.OfferMission {
 		reward = home.campaignPayment(r.Topic)
 	}
-	return t.pagesTalk(pages, cmp.Or(r.Speaker, npc), reward)
+	giver := cmp.Or(r.Speaker, r.NPC)
+	pages, err := d.Pages()
+	if err == nil {
+		payload, voices, ok = t.pagesTalk(pages, giver, reward, func(i int) bool { return i == len(pages)-1 })
+		return payload, voices, nil, ok
+	}
+	pages = d.Shown()
+	takes, ends := slices.ContainsFunc(pages, mod.DialogueNode.Takes), d.Ends()
+	payload, voices, ok = t.pagesTalk(pages, giver, reward, func(i int) bool {
+		if takes {
+			return pages[i].Takes()
+		}
+		return ends[pages[i].ID]
+	})
+	if !ok {
+		return nil, nil, nil, false
+	}
+	return payload, voices, t.newTalkRoute(book, r.Talk.Mod, pages, takes), true
 }
 
-// pagesTalk is the one builder of a talk of dialogue pages, a mission
-// report's and a tavern row's: one part per page, its speaker the page's
-// or, on a page naming none, giver's when it is not 0, its words the page's
-// in the install's language for the party's hero, and a positive reward's
-// line (ui.PaymentLine) closing the last page, encoded into the install's
-// bytes; and the pages' voices by part, nil when no page has one.
-func (t *townScreen) pagesTalk(pages []mod.DialogueNode, giver, reward int) ([]byte, []string, bool) {
-	if len(pages) == 0 || t.in.Archives == nil || t.in.Archives.Containers == nil {
-		return nil, nil, false
-	}
-	selector := LanguageSelector(t.in.Archives.Containers)
-	lang := ""
+// talkLanguage is the install's text selector and its language code.
+func (t *townScreen) talkLanguage() (selector int, lang string) {
+	selector = LanguageSelector(t.in.Archives.Containers)
 	if l, ok := locale.BySelector(selector); ok {
 		lang = l.Code
 	}
+	return selector, lang
+}
+
+// pagesTalk is the one builder of a talk of dialogue pages, a mission
+// report's and a talk row's: one part per page, its speaker the page's
+// or, on a page naming none, giver's when it is not 0, its words the page's
+// in the install's language for the party's hero, and a positive reward's
+// line (ui.PaymentLine) closing each page pays names, encoded into the
+// install's bytes; and the pages' voices by part, nil when no page has one.
+func (t *townScreen) pagesTalk(pages []mod.DialogueNode, giver, reward int, pays func(page int) bool) ([]byte, []string, bool) {
+	if len(pages) == 0 || t.in.Archives == nil || t.in.Archives.Containers == nil {
+		return nil, nil, false
+	}
+	selector, lang := t.talkLanguage()
 	hero := t.talkAudience()
 	parts := make([]mod.TalkPart, len(pages))
 	var voices []string
@@ -322,9 +342,9 @@ func (t *townScreen) pagesTalk(pages []mod.DialogueNode, giver, reward int) ([]b
 		if n.Voice != "" {
 			voices[i] = n.Voice
 		}
-	}
-	if reward > 0 {
-		parts[len(parts)-1].Body += "\n" + utf8Words(ui.PaymentLine(t.in.Words, reward), selector)
+		if reward > 0 && pays(i) {
+			parts[i].Body += "\n" + utf8Words(ui.PaymentLine(t.in.Words, reward), selector)
+		}
 	}
 	return EncodeInstallTextFile(mod.TalkParts(parts), selector), voices, true
 }

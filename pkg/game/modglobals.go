@@ -54,6 +54,27 @@ func (g globalReader) holds(c town.OfferGlobal) bool {
 	return sim.ScriptCompare(c.Cmp, g.value(c.Mod, c.ID), c.Value)
 }
 
+// changeGlobal makes change c to a global of mod modID that book b declares,
+// outside a mission, as a trigger's action makes it on a map; an undeclared
+// global is not written.
+func (t *Town) changeGlobal(b *townBook, modID string, c mod.DialogueGlobal) {
+	if b == nil || !b.globals.Declares(modID, c.ID) {
+		return
+	}
+	v := c.Value
+	if c.Add {
+		v += b.globalsOver(t.globals).value(modID, c.ID)
+	}
+	list := slices.Clone(t.globals[modID])
+	i, held := slices.BinarySearchFunc(list, c.ID, func(g sim.ScriptGlobal, id int32) int { return int(g.ID - id) })
+	if held {
+		list[i].Value = v
+	} else {
+		list = slices.Insert(list, i, sim.ScriptGlobal{ID: c.ID, Value: v})
+	}
+	t.globals = globalKind.with(t.globals, modID, list)
+}
+
 // admittedGlobals is the store a LOAD keeps under the active mods: an active mod
 // keeps the ids it declares now and drops the others, and a mod that is not
 // active keeps its values untouched, so the next SAVE writes them back.

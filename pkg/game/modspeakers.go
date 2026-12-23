@@ -106,7 +106,7 @@ func checkSpeakerFigures(records []mod.Speaker) error {
 	return nil
 }
 
-// checkRowSpeakers refuses a tavern row of towns that names a speaker
+// checkRowSpeakers refuses a talk row of towns that names a speaker
 // record no loaded mod holds in catalog, naming the row's mod, file and the
 // speaker's line. The speakers kind applies after the towns, so it judges
 // the rows.
@@ -119,7 +119,7 @@ func checkRowSpeakers(towns mod.TownData, catalog *data.NPCCatalog) error {
 		if e, ok := catalog.Entry(int32(r.Row.Speaker)); !ok || e.Mod == "" {
 			src := r.Source
 			src.Line = r.Fields[at].Line
-			return src.Errorf("tavern row %v: speaker %d is not a speaker record of a loaded mod (%s)", r.Key(), r.Row.Speaker, mod.SpeakersFile)
+			return src.Errorf("%s row %v: speaker %d is not a speaker record of a loaded mod (%s)", r.Table, r.Key(), r.Row.Speaker, mod.SpeakersFile)
 		}
 	}
 	return nil

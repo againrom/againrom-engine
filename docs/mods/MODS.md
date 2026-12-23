@@ -3407,13 +3407,14 @@ game):
   `key`; the row gives that row's `number`. A key no mission row of the mod
   holds refuses the launch at the row's line.
 - `talk = "<name>"` plays `dialogs/<name>.toml` of the mod, a dialogue in
-  the form of "Interactive dialogues" whose shown nodes offer no replies, in
-  place of the install's talk text. It plays by the code that plays a
-  mission report: a page with `speaker` shows that NPC, a page without one
-  is said by the row's `npc`, and a node's `voice` plays. The mission's
-  reward, its row's `Payment`, closes the last page as the world map's
-  briefing card shows it (`Reward: 250`). A name the folder does not hold,
-  or a page with replies, refuses the launch at the row's line.
+  the form of "Interactive dialogues", in place of the install's talk text;
+  its pages may offer replies (see "Talks with replies"). It plays by the
+  code that plays a mission report: a page with `speaker` shows that NPC, a
+  page without one is said by the row's `npc`, and a node's `voice` plays.
+  The mission's reward, its row's `Payment`, closes the last page in the
+  words of the world map's briefing card, which are the install's own:
+  `Payment: 250` on an English install. A name the folder does not hold
+  refuses the launch at the row's line.
 - `when = [ ... ]` lists conditions that must all hold, each an inline
   table of one kind: `{ won = N }`; `{ global = id, cmp = C, value = V }`
   on a global the mod declares; `{ chapter = N, cmp = C }`, the current
@@ -3434,8 +3435,9 @@ game):
   talk's pages that name no speaker show its face, the row's talk cell
   draws its `figure`, the left panel shows its face, and a report of the
   row's mission has it as giver. The row's key keeps `npc`: the scenario's
-  talk pairs and a SAVE name the install's record. A row with `speaker`
-  needs `talk`, since the install's talk text names its own speakers. A
+  talk pairs and a SAVE name the install's record. A row with `speaker` and
+  no `talk` keeps the install's talk text: the pages that text gives to the
+  row's `npc` show the speaker's face, its other pages keep their own. A
   number no loaded mod holds refuses the launch at the row's line. The
   first game's talk window shows a face and no name.
 - A page's `speaker` in the `talk` dialogue may name a mod's record too:
@@ -3468,6 +3470,72 @@ mission = "smugglers"
 when    = [{ won = 30 }, { global = 1, cmp = 4, value = 3 }]
 talk    = "smugglers"
 lasts   = 1
+```
+
+### Talks with replies
+
+A page of a talk in `dialogs/` may offer replies, for a `[[tavern]]` row of
+the first game and an `[[inn]]` row of the second alike (`DIV-7123`). They are
+the `[[reply]]` tables of "Interactive dialogues" (`next`, `unavailable`, up
+to four on a page) with these keys in place of a map's `do`, `once` and
+`mark`, since a talk in town has no map:
+
+- `take = true` takes the mission the row gives. When a reply of the talk
+  takes it, opening the talk does not; a talk with no such reply gives the
+  mission when it opens, as a talk without replies does. A `take` reply on a
+  row that gives no mission refuses the launch. In the first game the mission
+  is in the campaign at once, so a SAVE made in the tavern holds it.
+- A companion who joins at the talk joins at the `take` reply too, in both
+  games; after any other reply he waits. In a talk with no `take` reply he
+  joins as in a talk without replies.
+- `set = [ ... ]` changes globals of the mod, in order: `{ global = 1,
+  value = 9 }` sets the value, `{ global = 1, add = 1 }` adds to it. The
+  missions, the offer rows and the replies read them (see "Global
+  variables"). A global the mod does not declare refuses the launch.
+- `when = [ ... ]` holds the conditions of an offer row's `when`; all must
+  hold for the reply to be offered. In the second game a `companion`
+  condition always holds.
+- A reply without `next` ends the talk. A reply with neither `take` nor `set`
+  leaves the quest for later: the talk stays in the tavern or the inn.
+
+A page with two or more shown replies is left only by one of them; one shown
+reply is the page's button, and Escape chooses it too, also when it takes the
+quest. The person asks again at every talk while his row is offered, in the
+second game also after `take`, so `add` can count more than once: guard such
+a reply with a `global` condition. The reward line closes each page with a
+`take` reply; a talk without one shows it on every page that can end the
+talk, by a reply without `next` or by its button. The town SAVE keeps what was chosen as the globals and the taken mission. A map's
+dialogue refuses `take`, `set` and an offer row's conditions, and a mission
+report still takes no replies.
+
+In the editor the dialogue window shows the replies of a talk with "Takes the
+quest", the conditions and the global changes, each with a Remove button.
+
+```toml
+# dialogs/smugglers.toml
+[[node]]
+id = 1
+en = "Smugglers took the ford. Will you drive them off?"
+
+[[reply]]
+en   = "I will."
+take = true
+set  = [{ global = 1, value = 1 }]
+
+[[reply]]
+en   = "Who are they?"
+next = 2
+
+[[reply]]
+en = "Later."
+
+[[node]]
+id = 2
+en = "Deserters. They fear a warrior."
+
+[[reply]]
+en   = "Let me think."
+next = 1
 ```
 
 ### Report talks
@@ -3610,9 +3678,11 @@ layer 0.
 | `nonzero` | bank slots that must hold a value other than 0 |
 | `one` | bank slots that must hold 1 |
 | `any` | bank slots of which at least one must hold a value other than 0 |
+| `talk` | a dialogue of the mod's `dialogs/` folder that plays in place of the town text, as a tavern row's does (see "Tavern quests" and "Talks with replies"); the row then needs no section of the town text |
+| `speaker` | a mod's speaker record, 20000 to 99999, whose face stands for the row's `npc`: on the pages of `talk` that name no speaker, or on that record's own pages of the town text. The figure at the inn's seat stays the NPC record's |
 | `off` | `true` switches the row off and stands alone in its table |
 
-In the editor, the Towns page edits inn rows (character, town, stage, conditions) and their talk text, one field for each language. A language other than the install's is edited when the mod holds its own `files/<language>/main/text/town.txt`, since the install holds the town text of one language only. The Campaign graph groups offers by town.
+In the editor, the Towns page edits inn rows (character, town, stage, conditions, talk dialogue, speaker) and their talk text, one field for each language. A language other than the install's is edited when the mod holds its own `files/<language>/main/text/town.txt`, since the install holds the town text of one language only. The Campaign graph groups offers by town.
 Each edit is one undo step. Saving the mod writes its towns file and any edited town text.
 
 A list a table sets replaces the row's list. The talk speaks the section

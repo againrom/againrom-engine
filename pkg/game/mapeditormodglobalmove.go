@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -84,6 +85,13 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 			move.Offers = append(move.Offers, fmt.Sprintf(x.word("editor.globals.use.offer"), mod.TownsFile, r.Table, r.Key()))
 		}
 	}
+	talks, err := s.movedTalkGlobal(s.workspace, from, to)
+	if err != nil {
+		return move, nil, err
+	}
+	for _, name := range slices.Sorted(maps.Keys(talks)) {
+		move.Offers = append(move.Offers, mod.ModDialogs+"/"+name+".toml")
+	}
 	if dry {
 		return move, nil, nil
 	}
@@ -140,6 +148,9 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 					rec.Fields = append(slices.Clone(rec.Fields), mod.PatchField{Name: name})
 				}
 			}
+		}
+		if len(talks) > 0 {
+			s.syncDialogueDrafts(k.w.Project, mod.ModDialogs, talks)
 		}
 		return nil
 	})
