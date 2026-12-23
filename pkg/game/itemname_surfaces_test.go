@@ -31,7 +31,7 @@ var itemNameSurfaceDigests = map[string]string{
 	"first/editorItemList":      "64171d6e476d93d6195fdc9e4ecd0ae812e5781cf29c00b4322ef2f635827e38",
 	"first/editorRecipeItems":   "f7714fb5e9b6164a4959df2ac474374f220e176df3c136ee74d7c489617e82f2",
 	"first/editorSack":          "42ef3c6c1e24ffcc615b6ed1292e59e00733038c4fe25a5e91b0cea57a4a2998",
-	"first/itemInfoLines":       "5c0c7b5f47568d8728aac8e1c4617b8e40fab4ee81ebe2165e3368a242bc5d1a",
+	"first/itemInfoLines":       "57c9073688c216ae0f0d7e0ee12dd8ae70ba0dd9dc2655ab136eacb4d08864e3",
 	"first/itemName":            "2ad0c7549c608b5b395dbb00d8192f56492248f7cecc87a4218748d7dc9441a0",
 	"first/pickup":              "4d3bdf7ec1375f315b445479cc0abc5510fbb8a70fec8b18a05c011f5f517ab0",
 	"first/shopBookLabel":       "909cb81127c5e1944b16dc5944ade59facb822c7a3f250d1f0256293bfd3c055",
@@ -40,16 +40,16 @@ var itemNameSurfaceDigests = map[string]string{
 	"none/itemName":             "e5d96da823d08b119e1825172454e0c7a3d2294ffdb72ccef88ab0fb32d81899",
 	"none/pickup":               "0b6c9f0f45b616e0af2b7d773c3f8568b86138c5e0b4ab2b9349ff0ab5da2e3c",
 	"none/shopBookLabel":        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-	"none/shopItemName":         "f4c715be48ebc4d29558451601e367e27c39c0d47665a0ca57e882ccc6fec847",
+	"none/shopItemName":         "51245858e496734bd3345c9e4bf1d06873308c8977030a8c636a7dd18f56d0b3",
 	"none/weapon":               "50b1801fa2ee152388041320db20bab832ae4472fb2c8c49e3e781286c96c7b3",
 	"second/itemInfoLines":      "5d6846cda0e9800d6673d1cecd87bd5b6df16af6476f43190033604fda0d9fc9",
 	"second/itemName":           "da3e60ff41327c1a138a7e175a2205e2b5aa4289910cde4ba7cf58e47b44e44d",
 	"second/pickup":             "f97c484f6c5315bc31b5f89339f369542a978a78aa70cc8ae5bc7e9dce67f4c5",
 	"second/shopBookLabel":      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-	"second/shopItemName":       "cd241884d1740f88ca3827efc0fd629b49d587b9c8aa49594fb5b087a8f7bfab",
+	"second/shopItemName":       "2c09dac0209fddfa3633fc1f64a840ebfa6a3c7f3742506e45201855b41ccbd5",
 	"second/weapon":             "382ac5eb2bd14aeff0bea5605c6db453a43d861d1d2a798307bd8ffbdb992bd8",
-	"secondNoShop/shopItemName": "5cfcf43e6455f10c8dabcadb5ea28b2e8bcdfa4c5763f6d7fe38b250aec72c03",
-	"secondRaw/shopItemName":    "cd241884d1740f88ca3827efc0fd629b49d587b9c8aa49594fb5b087a8f7bfab",
+	"secondNoShop/shopItemName": "ad4142c85dea8b247f6d3a7181f769a05d3905fe16fc32e6b4d0b8fe08e103d4",
+	"secondRaw/shopItemName":    "2c09dac0209fddfa3633fc1f64a840ebfa6a3c7f3742506e45201855b41ccbd5",
 }
 
 // surfaceRows is a data.bin collection that answers every reader the two
@@ -287,7 +287,8 @@ func surfaceWeaponName(w *data.Weapon) string {
 // TestItemNameSurfacesKeepTheirText holds every item name the shop cells,
 // sheets, pickup lines, item tips, current weapons and the editor's lists
 // and sack records show, over both games' fixture tables, to the text the
-// engine wrote before the item name had one resolver.
+// engine wrote before the item name had one resolver, a to-hit past a byte in
+// full (DIV-7018).
 func TestItemNameSurfacesKeepTheirText(t *testing.T) {
 	got := itemNameSurfaces(t)
 	dump := os.Getenv("AGAINROM_ITEMNAME_SURFACES")

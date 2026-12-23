@@ -166,6 +166,7 @@ func hireRecord(t *testing.T) string {
 	win := c.bank
 	win[512], win[513], win[535] = 1, 1, 2
 	line("rom2 complete output %d", c.completeBank(win))
+	c.enterInn()
 	secondState("rom2 completed")
 
 	// The second game's mission entry and its mission SAV.

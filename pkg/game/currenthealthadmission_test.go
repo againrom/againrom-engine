@@ -104,7 +104,7 @@ func TestCurrentHealthAdmissionTwoSAVCycles(t *testing.T) {
 }
 
 func TestCurrentHealthAdmissionRejectsMalformedSaveAtomically(t *testing.T) {
-	for _, kind := range []string{"missing binding", "missing endpoint", "structure binding", "duplicate action", "duplicate binding", "duplicate object", "bad wire", "zero lift", "fractional lift", "overflow", "duplicate field"} {
+	for _, kind := range []string{"missing binding", "missing endpoint", "structure binding", "duplicate action", "duplicate binding", "duplicate object", "bad wire", "zero lift", "underflow", "overflow", "duplicate field"} {
 		t.Run(kind, func(t *testing.T) {
 			f := currentProfileFront(t, sim.ProfileNativeRetired)
 			entities := f.live.world.Entities()
@@ -138,7 +138,7 @@ func TestCurrentHealthAdmissionRejectsMalformedSaveAtomically(t *testing.T) {
 					field = i
 				}
 			}
-			if field < 0 || v.Widths[field].Wire != 65535 || v.Widths[field].Lift != 65536 {
+			if field < 0 || v.Widths[field].Wire != 32767 || v.Widths[field].Lift != 32768 {
 				t.Fatal("literal HP operand missing", v.Widths)
 			}
 			switch kind {
@@ -163,8 +163,8 @@ func TestCurrentHealthAdmissionRejectsMalformedSaveAtomically(t *testing.T) {
 				v.Widths[field].Wire = 65536
 			case "zero lift":
 				v.Widths[field].Lift = 0
-			case "fractional lift":
-				v.Widths[field].Lift = 1
+			case "underflow":
+				v.Widths[field].Lift = -1 << 32
 			case "overflow":
 				v.Widths[field].Lift = 1 << 32
 			case "duplicate field":
@@ -459,10 +459,11 @@ func TestCurrentHealthAdmissionPoolsKeepWideValueOnlyForMatchingWords(t *testing
 	}
 }
 
-// DIV-1675: a Unit capacity whose low word is 0 is written as the default word,
-// so cold LOAD restores the default; every other low word survives.
-func TestCurrentUnitCapacityWithLowWordZeroRestoresTheDefaultWord(t *testing.T) {
-	for _, tc := range []struct{ capacity, want int32 }{{65536, 300}, {131072, 300}, {-65536, 300}, {65836, 65836}, {300, 300}} {
+// DIV-1675: a Unit capacity of 0 is written as the default word, so cold LOAD
+// restores the default; every other capacity survives, past the word too
+// (DIV-7020).
+func TestCurrentUnitCapacityOfZeroRestoresTheDefaultWord(t *testing.T) {
+	for _, tc := range []struct{ capacity, want int32 }{{0, 300}, {65536, 65536}, {131072, 131072}, {-65536, -65536}, {65836, 65836}, {300, 300}} {
 		f := currentProfileFront(t, sim.ProfileNativeRetired)
 		entities := f.live.world.Entities()
 		for i := range entities {

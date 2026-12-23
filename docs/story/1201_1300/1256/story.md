@@ -102,8 +102,8 @@ never refuses.
 
 ## Open debt
 
-- DIV-1675: a Unit capacity whose low word is 0 is written as 300 and restored as
-  300. Pinned by `TestCurrentUnitCapacityWithLowWordZeroRestoresTheDefaultWord`.
+- DIV-1675: a Unit capacity of 0 is written as 300 and restored as
+  300. Pinned by `TestCurrentUnitCapacityOfZeroRestoresTheDefaultWord`.
 - Not run: the six-case owner-input domain witness for the virtual dead bodies of
   game0032 and game0033 (`review/sav-queue-4424/m7-remaining-domains/v4`). It
   targets an older engine head and an overlay this story replaced. The M2 dead

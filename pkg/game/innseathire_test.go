@@ -58,6 +58,11 @@ func TestInnSeatShowsTheHireItsActionTakes(t *testing.T) {
 		t.Fatal("the talk seat of key 5 has no word")
 	}
 	c.talkTo(word)
+	// The page keeps its list: the seat talked about hires from the next entry on.
+	if c.seatHire(5); c.bank[516] != 0 || c.hired(5) {
+		t.Fatal("the seat of key 5 hires before the page is entered again")
+	}
+	c.enterInn()
 	for _, npc := range []int{3, 4, 5} {
 		c.seatHire(npc)
 	}

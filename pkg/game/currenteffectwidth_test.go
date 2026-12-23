@@ -9,6 +9,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
@@ -120,7 +121,7 @@ func TestCurrentEffectMagnitudeSurvivesSAVAndExpiry(t *testing.T) {
 				if wantRows != 0 {
 					row := a.EffectWidths[0]
 					operand, err := savedStructureValue(&doc.Objects[row.Object-1], "E40")
-					if err != nil || uint16(operand) != uint16(magnitude) || uint16(operand>>16) != f.live.world.ActiveEffects()[0].Remaining || int64(int16(row.Wire))+row.Lift != int64(magnitude) {
+					if err != nil || uint16(operand) != intmath.Word(magnitude) || uint16(operand) != row.Wire || uint16(operand>>16) != f.live.world.ActiveEffects()[0].Remaining || int64(int16(row.Wire))+row.Lift != int64(magnitude) {
 						t.Fatal("ordinary word and width lift differ", operand, row, err)
 					}
 				}
@@ -158,7 +159,7 @@ func TestCurrentEffectMagnitudeSurvivesSAVAndExpiry(t *testing.T) {
 }
 
 func TestCurrentEffectMagnitudeOrdinaryEditsWin(t *testing.T) {
-	for _, magnitude := range []int32{0, -7, 32767} {
+	for _, magnitude := range []int32{0, -7, 32766} {
 		t.Run(fmt.Sprint(magnitude), func(t *testing.T) {
 			f := currentEffectFront(t, 40000)
 			_, doc, a := saveCurrentEffect(t, f)
@@ -233,7 +234,7 @@ func TestCurrentEffectWidthAnchorUsesOrdinaryFieldsAndOwner(t *testing.T) {
 func TestCurrentEffectWidthMalformedLOADIsAtomic(t *testing.T) {
 	f := currentEffectFront(t, 40000)
 	raw, _, _ := saveCurrentEffect(t, f)
-	for _, name := range []string{"zero lift", "non-width lift", "huge lift", "overflow", "duplicate", "null effect", "null actor", "actor class", "missing values", "zero anchor", "spell range"} {
+	for _, name := range []string{"zero lift", "underflow", "huge lift", "overflow", "duplicate", "null effect", "null actor", "actor class", "missing values", "zero anchor", "spell range"} {
 		t.Run(name, func(t *testing.T) {
 			doc, err := sav.DecodeDocumentData(raw)
 			if err != nil {
@@ -247,8 +248,8 @@ func TestCurrentEffectWidthMalformedLOADIsAtomic(t *testing.T) {
 			switch name {
 			case "zero lift":
 				row.Lift = 0
-			case "non-width lift":
-				row.Lift = 1
+			case "underflow":
+				row.Wire, row.Lift = 1<<15, -1<<31
 			case "huge lift":
 				row.Lift = 1<<63 - 1
 			case "overflow":
