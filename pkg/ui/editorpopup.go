@@ -140,6 +140,10 @@ type popupRow struct {
 	// inputs (such as EN and RU).
 	Tag  string
 	Pair *popupRowPair
+	// Press is what a press on the row does, and Button one on its button k;
+	// nil does nothing.
+	Press  func()
+	Button func(k int)
 }
 
 // popupRowPair is the second edit input of a side-by-side pair on one row.
@@ -615,6 +619,39 @@ type popupSpec struct {
 	// side panel does (popupFlowOf): what the width cannot hold flows onto
 	// more lines instead of past the edge or over other text.
 	Fit bool
+	// Acts are what presses beside the rows and the grid do (windowPress).
+	Acts popupActs
+}
+
+// popupActs are the presses of a window: its close button, the button row's
+// switch, tab n, list row n (double on a second press at one place) and its
+// buttons in their order; a nil one does nothing.
+type popupActs struct {
+	Close, Switch func()
+	Tab           func(n int)
+	List          func(n int, double bool)
+	Buttons       []func()
+}
+
+// button adds a button to s's button row: its caption, whether it is off and
+// what it does.
+func (s *popupSpec) button(label string, off bool, act func()) {
+	acts := make([]func(), len(s.Buttons)+1)
+	copy(acts, s.Acts.Buttons)
+	acts[len(s.Buttons)] = act
+	s.Buttons, s.Disabled, s.Acts.Buttons = append(s.Buttons, label), append(s.Disabled, off), acts
+}
+
+// press runs the act of button n, none for one that is off; false for a
+// button that has none.
+func (s *popupSpec) press(n int) bool {
+	if n >= len(s.Acts.Buttons) || s.Acts.Buttons[n] == nil {
+		return false
+	}
+	if n >= len(s.Disabled) || !s.Disabled[n] {
+		s.Acts.Buttons[n]()
+	}
+	return true
 }
 
 // popupRowRect is the geometry of one shown row.

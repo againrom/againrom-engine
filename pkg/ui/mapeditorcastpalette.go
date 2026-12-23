@@ -124,7 +124,8 @@ func (e *MapEditor) castRows() []popupRow {
 		if !asked {
 			continue
 		}
-		row := popupRow{Kind: popupText, Label: e.castLabel(offer, s.word), Value: strconv.FormatInt(v, 10), Buttons: buttons}
+		row := popupRow{Kind: popupText, Label: e.castLabel(offer, s.word), Value: strconv.FormatInt(v, 10), Buttons: buttons,
+			Button: func(k int) { e.castStep(s.key, s.step, int64(2*k-1)) }}
 		for _, c := range offer.Choices {
 			if c.Value == v {
 				row.Value = c.Label
@@ -136,30 +137,21 @@ func (e *MapEditor) castRows() []popupRow {
 	return rows
 }
 
-func (e *MapEditor) castRowPress(s popupSpec, n, k int) bool {
-	if kind, _, _, ok := e.placeGridOf(); !ok || kind != KindEnchantment || n < 0 || n >= len(s.Rows) {
-		return false
-	}
-	for _, set := range castSettings {
-		v, offer, asked := e.castValue(set.key)
-		if !asked || s.Rows[n].Label != e.castLabel(offer, set.word) {
-			continue
+// castStep moves setting key by one choice, or by step within its bounds, the
+// way dir.
+func (e *MapEditor) castStep(key string, step, dir int64) {
+	v, offer, _ := e.castValue(key)
+	switch choices := offer.Choices; {
+	case len(choices) > 0:
+		at := slices.IndexFunc(choices, func(c InspectionChoice) bool { return c.Value == v })
+		at = (at + int(dir) + 2*len(choices)) % len(choices)
+		if key == "template" {
+			e.place.cast.source = 0
 		}
-		dir := int64(2*k - 1)
-		switch choices := offer.Choices; {
-		case len(choices) > 0:
-			at := slices.IndexFunc(choices, func(c InspectionChoice) bool { return c.Value == v })
-			at = (at + int(dir) + 2*len(choices)) % len(choices)
-			if set.key == "template" {
-				e.place.cast.source = 0
-			}
-			e.place.cast.set(set.key, choices[at].Value)
-		case offer.Bounds != nil:
-			e.place.cast.set(set.key, max(offer.Bounds.Min, min(offer.Bounds.Max, v+dir*set.step)))
-		}
-		return true
+		e.place.cast.set(key, choices[at].Value)
+	case offer.Bounds != nil:
+		e.place.cast.set(key, max(offer.Bounds.Min, min(offer.Bounds.Max, v+dir*step)))
 	}
-	return false
 }
 
 // A selected spell supplies the settings and remains the copy source as

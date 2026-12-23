@@ -62,8 +62,6 @@ type listKeep struct {
 	scroll listScroll
 	base   popupSpec
 	ok     bool
-	groups []groupsAct
-	links  []mapLine
 	source listSource // the source of the last list shown
 }
 
@@ -110,8 +108,8 @@ func (e *MapEditor) listSpec() (popupSpec, bool) {
 			e.place.icons, e.brush.variantIcons, e.brush.forest.icons = nil, nil, nil
 		}
 		e.dropForeignSize(popList, e.windowKey(popList, ""))
-		k.groups, k.links = nil, nil
 		k.base, k.ok = e.listSpecBase()
+		k.base.Acts.Close = func() { e.cancelPopup(popList) }
 		e.windows.known, e.windows.listKnown = false, false
 		return e.listSpecBuilt(k.base, k.ok), nil, k.ok
 	})

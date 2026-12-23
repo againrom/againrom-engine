@@ -365,6 +365,7 @@ modder or developer can notice gets no entry.
 - [BASE] The windows and pages of the map and mod editor are data: a prompt, a list window, a page of the mod window, an item number and a unit override are each one row of a table, and one body opens, draws, presses and types them. Esc in a prompt with an open list closes the list first.
 - [BASE] Mod files, the names and pictures they give and the editor's drafts of them are read one way for every kind of mod data; a key outside a table and an unknown table are refused in the same words in every file, and a path that leaves the mod folder is refused as such.
 - [ROM2] Saving and loading again no longer gives bodies that have already dropped their loot an item to drop once more; nothing visible changes in play.
+- [BASE] A list window of the map editor is one row of data with its help, contents and buttons, and one function takes the presses of the list, panel, selection and group windows; what they show and do is unchanged.
 
 ## 0.178.0
 

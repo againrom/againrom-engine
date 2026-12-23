@@ -285,7 +285,7 @@ func TestMapEditorBrushWindowKeepsItsListRows(t *testing.T) {
 	if s.List != nil || l.GridRows < gridLeastRows {
 		t.Fatalf("the Forest window shows a list (%v) or %d grid rows, want at least %d", s.List != nil, l.GridRows, gridLeastRows)
 	}
-	e.brushRowButton(0, 0)
+	e.brushPopupRows()[0].Button(0)
 	s = mustListSpec(t, e)
 	l = layoutPopup(s, e.font, e.bodyFont())
 	if s.List == nil {
@@ -312,7 +312,7 @@ func TestSackPaletteListsPlacedSacksAndAPressSelectsOne(t *testing.T) {
 			t.Fatalf("row %d is %q, want it to start %q", k, s.Rows[head+1+k].Value, want)
 		}
 	}
-	if !e.placedSackPress(s, head+len(at)) || e.Selected() != at[len(at)-1] {
+	if s.Rows[head+len(at)].Press(); e.Selected() != at[len(at)-1] {
 		t.Fatalf("a press on the last placed sack selected %d, want %d", e.Selected(), at[len(at)-1])
 	}
 }

@@ -514,7 +514,7 @@ func (e *MapEditor) brushShapeWord(shape BrushShape) string {
 }
 
 // brushWindow is one brush window as data for the one brush window builder,
-// the brush branch of listSpecBase: the word of its title, the words its
+// brushBody: the word of its title, the words its
 // title's (?) says, its rows in order, and whether it shows its list and a
 // picture beside the list.
 type brushWindow struct {
@@ -567,7 +567,8 @@ func (e *MapEditor) brushPopupRows() []popupRow {
 	return rows
 }
 
-// brushRow is row k of the brush window: its word, value, buttons and (?).
+// brushRow is row k of the brush window: its word, value, buttons with what
+// they do and (?).
 func (e *MapEditor) brushRow(k brushRowKind) popupRow {
 	steps := []string{e.word("editor.brush.less"), e.word("editor.brush.more")}
 	switch k {
@@ -577,37 +578,37 @@ func (e *MapEditor) brushRow(k brushRowKind) popupRow {
 			tool = e.word("editor.brush.tool.forest")
 		}
 		return popupRow{Kind: popupText, Label: e.word("editor.brush.tool"), Value: tool,
-			Buttons: []string{e.word("editor.brush.tool.one"), e.word("editor.brush.tool.forest")}}
+			Buttons: []string{e.word("editor.brush.tool.one"), e.word("editor.brush.tool.forest")}, Button: func(k int) { e.setForest(k == 1) }}
 	case brushRowSize:
 		return popupRow{Kind: popupText, Label: e.word("editor.brush.size"), Value: fmt.Sprint(e.brushRadius()), Buttons: steps,
-			Help: e.word("editor.brush.size.help")}
+			Help: e.word("editor.brush.size.help"), Button: func(k int) { e.setBrushRadius(e.brushRadius() + 2*k - 1) }}
 	case brushRowShape:
 		if e.shownBrush().rectangle {
 			return popupRow{Kind: popupText, Label: e.word("editor.brush.shape"), Value: e.word("editor.brush.rectangle")}
 		}
 		return popupRow{Kind: popupText, Label: e.word("editor.brush.shape"), Value: e.brushShapeWord(e.brush.shape),
-			Buttons: []string{e.brushShapeWord(BrushCircle), e.brushShapeWord(BrushSquare)}}
+			Buttons: []string{e.brushShapeWord(BrushCircle), e.brushShapeWord(BrushSquare)}, Button: func(k int) { e.brush.shape = BrushShape(k) }}
 	case brushRowStrength:
 		return popupRow{Kind: popupText, Label: e.word("editor.brush.strength"), Value: fmt.Sprint(e.brushStrength()), Buttons: steps,
-			Help: e.word("editor.brush.strength.help")}
+			Help: e.word("editor.brush.strength.help"), Button: func(k int) { e.setBrushStrength(e.brushStrength() + 2*k - 1) }}
 	case brushRowFill:
 		return popupRow{Kind: popupText, Label: e.word("editor.brush.fill"), Value: e.brushFillWord(),
 			Buttons: append([]string{e.word("editor.brush.fill.pattern"), e.word("editor.brush.fill.random")}, steps...),
-			Help:    e.word("editor.brush.fill.help")}
+			Help:    e.word("editor.brush.fill.help"), Button: e.setBrushFillButton}
 	case brushRowMask:
 		var buttons []string
 		for _, m := range brushMasks {
 			buttons = append(buttons, e.word(m.word))
 		}
 		return popupRow{Kind: popupText, Label: e.word("editor.brush.mask"), Value: buttons[e.brush.mask], Buttons: buttons,
-			Help: e.word("editor.brush.mask.help")}
+			Help: e.word("editor.brush.mask.help"), Button: func(k int) { e.brush.mask = BrushMask(k) }}
 	}
 	buttons := make([]string, 0, len(forestShares)+1)
 	for i := range forestShares {
 		buttons = append(buttons, e.forestPresetWord(i))
 	}
 	return popupRow{Kind: popupText, Label: e.word("editor.brush.density"), Value: fmt.Sprintf(e.word("editor.brush.density.value"), e.forestShare()),
-		Buttons: append(buttons, e.word("editor.brush.density.typed")), Help: e.word("editor.brush.density.help")}
+		Buttons: append(buttons, e.word("editor.brush.density.typed")), Help: e.word("editor.brush.density.help"), Button: e.forestDensityButton}
 }
 
 // brushFit gives the brush window its natural width: the label column as
@@ -708,37 +709,6 @@ func (e *MapEditor) setBrushFillButton(k int) {
 		}
 	}
 	e.brush.fill, e.brush.fillSet = f, true
-}
-
-// brushRowButton is a press on button k of the brush window's row: One kind
-// or Forest on the tool row, less or more on the size and strength rows,
-// Circle or Square on the shape row, the fill row's buttons, and the density
-// row's presets and its button that asks for a typed per cent.
-func (e *MapEditor) brushRowButton(row, k int) {
-	rows := e.brushWindowOf().rows
-	if row < 0 || row >= len(rows) {
-		return
-	}
-	switch rows[row] {
-	case brushRowTool:
-		e.setForest(k == 1)
-	case brushRowSize:
-		e.setBrushRadius(e.brushRadius() + 2*k - 1)
-	case brushRowShape:
-		if !e.shownBrush().rectangle {
-			e.brush.shape = BrushShape(k)
-		}
-	case brushRowStrength:
-		e.setBrushStrength(e.brushStrength() + 2*k - 1)
-	case brushRowFill:
-		e.setBrushFillButton(k)
-	case brushRowDensity:
-		e.forestDensityButton(k)
-	case brushRowMask:
-		if k >= 0 && k < len(brushMasks) {
-			e.brush.mask = BrushMask(k)
-		}
-	}
 }
 
 // brushKey handles the keys that choose a brush: T, H, B and Q switch their

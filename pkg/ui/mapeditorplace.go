@@ -337,7 +337,7 @@ func (e *MapEditor) placeSwitch(s *popupSpec) {
 		return
 	}
 	if _, blocks := e.placeGroups(e.placeShown()); len(blocks) > 1 {
-		s.Tabs, s.ActiveTab, s.TabSwitch = blocks, e.placeBlock(blocks), true
+		s.Tabs, s.ActiveTab, s.TabSwitch, s.Acts.Tab = blocks, e.placeBlock(blocks), true, e.placeSwitchTo
 		// A caption wider than its share takes a line of its own.
 		s.Fit = true
 	}
@@ -466,7 +466,7 @@ func (e *MapEditor) placeOwnerRow() (popupRow, bool) {
 	if !ok {
 		return popupRow{}, false
 	}
-	row := popupRow{Kind: popupChoice, Label: e.word("editor.place.player")}
+	row := popupRow{Kind: popupChoice, Label: e.word("editor.place.player"), Press: e.placeOwnerOpen}
 	for _, c := range choices {
 		if c.Value == owner {
 			row.Value = c.Label
@@ -689,7 +689,7 @@ func (e *MapEditor) sackRows() []popupRow {
 				label = c.Label
 			}
 		}
-		row := popupRow{Kind: popupText, Label: label, Buttons: []string{e.word("editor.button.remove")}}
+		row := popupRow{Kind: popupText, Label: label, Buttons: []string{e.word("editor.button.remove")}, Button: func(int) { e.sackTick(v) }}
 		if pic := e.placeIcon(kind, key, v); pic != nil {
 			row.Icons = []*image.RGBA{pic}
 		}
@@ -700,7 +700,7 @@ func (e *MapEditor) sackRows() []popupRow {
 
 // placedSackRows list the sacks already on the map under the palette's
 // item rows: the first item's picture and name, the cell and the item
-// count. A press on one is placedSackPress.
+// count. A press on one selects the sack and centres the map on it.
 func (e *MapEditor) placedSackRows(kind RecordKind, key string) []popupRow {
 	at := e.recordsOf(3)
 	if len(at) == 0 || e.doc.Edits == nil {
@@ -720,7 +720,7 @@ func (e *MapEditor) placedSackRows(kind RecordKind, key string) []popupRow {
 			}
 		}
 		row := popupRow{Kind: popupText, Label: strconv.FormatInt(first, 10),
-			Value: fmt.Sprintf(e.word("editor.sacks.row"), r.Cell.X, r.Cell.Y, n)}
+			Value: fmt.Sprintf(e.word("editor.sacks.row"), r.Cell.X, r.Cell.Y, n), Press: func() { e.Select(i, true) }}
 		for _, c := range e.placeChoices(kind, key) {
 			if c.Value == first {
 				row.Label = c.Label
@@ -732,33 +732,6 @@ func (e *MapEditor) placedSackRows(kind RecordKind, key string) []popupRow {
 		rows = append(rows, row)
 	}
 	return rows
-}
-
-// placedSackPress is a press on row n of s, the Sacks palette: a placed
-// sack's row selects the sack and centres the map on it, as a press on a
-// record's row in the list does.
-func (e *MapEditor) placedSackPress(s popupSpec, n int) bool {
-	head := slices.IndexFunc(s.Rows, func(r popupRow) bool {
-		return r.Kind == popupText && r.Label == e.word("editor.sacks.placed")
-	})
-	at := e.recordsOf(3)
-	if head < 0 || n <= head || n-head-1 >= len(at) {
-		return false
-	}
-	return e.Select(at[n-head-1], true)
-}
-
-// sackRowPress is a press on row n of s, the Sacks palette: a ticked item's
-// Remove unticks it. It reports whether the row is one of the item rows.
-func (e *MapEditor) sackRowPress(s popupSpec, n int) bool {
-	head := slices.IndexFunc(s.Rows, func(r popupRow) bool {
-		return r.Kind == popupText && r.Label == e.word("editor.sacks.next")
-	})
-	if head < 0 || n <= head || n-head-1 >= len(e.place.sack) {
-		return false
-	}
-	e.sackTick(e.place.sack[n-head-1])
-	return true
 }
 
 // castPalette is the Traps and spells palette's settings, by step key: the

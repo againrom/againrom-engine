@@ -404,11 +404,13 @@ func (e *MapEditor) serverSpec() (popupSpec, bool) {
 	s, _ := mcpConnectionDesc().build(sc, e.word)
 	for i := range s.Rows {
 		s.Rows[i].Focus = i == e.report.sel
+		s.Rows[i].Press = func() { e.report.sel = i }
 	}
 	s.TitleHelp = e.report.hint
 	if s.TitleHelp == "" && len(s.Rows) > 0 {
 		s.TitleHelp = e.word("editor.report.copyhint")
 	}
+	s.Acts.Close = e.closeServer
 	s.At, s.Bounds = e.keptCorner(popServer), e.popupBounds()
 	e.fitListPopupWidth(popServer, &s)
 	e.slackSpec(popServer, &s)
@@ -417,23 +419,6 @@ func (e *MapEditor) serverSpec() (popupSpec, bool) {
 		e.cornerStand(popServer, &s)
 	}
 	return s, true
-}
-
-// serverPress takes a press on the MCP server connection window: the close
-// button closes the window, and a press on a row chooses it for the copy key.
-func (e *MapEditor) serverPress(p image.Point) {
-	s, ok := e.serverSpec()
-	if !ok {
-		return
-	}
-	switch part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p); part {
-	case popupClose:
-		e.closeServer()
-	case popupRowLine, popupRowControl:
-		if n >= 0 && n < len(e.report.rows) {
-			e.report.sel = n
-		}
-	}
 }
 
 type EditorAction struct {

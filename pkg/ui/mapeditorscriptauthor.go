@@ -233,12 +233,21 @@ func (e *MapEditor) variableSpec(v scriptVariableView) (popupSpec, []int, bool) 
 	if label := e.variableLabel(v); label != "" {
 		title = fmt.Sprintf(e.word("editor.scripts.variablenamed"), v.register, label)
 	}
-	s := popupSpec{Title: title, TitleHelp: e.word("editor.scripts.variable.help"), At: e.keptCorner(popObject), Bounds: e.popupBounds(), NoteInk: editorPaper,
-		Buttons: []string{e.word("editor.button.cancel")}}
+	s := popupSpec{Title: title, TitleHelp: e.word("editor.scripts.variable.help"), At: e.keptCorner(popObject), Bounds: e.popupBounds(), NoteInk: editorPaper}
 	if _, ok := e.variableLabels(); ok {
-		s.Buttons = []string{e.word("editor.labels.edit"), e.word("editor.labels.clear"), e.word("editor.button.cancel")}
-		s.Disabled = []bool{false, v.label == "", false}
+		s.button(e.word("editor.labels.edit"), false, func() {
+			e.leave(leaveDrag | leavePick | leavePrompt)
+			e.askVariable(variablePrompt{register: v.register, into: -1}, v.register, v.label)
+		})
+		s.button(e.word("editor.labels.clear"), v.label == "", func() {
+			if _, _, err := e.commandLabelVariable(v.register, v.register, ""); err != nil {
+				e.message = err.Error()
+				return
+			}
+			e.selectVariable(v.register)
+		})
 	}
+	s.button(e.word("editor.button.cancel"), false, func() { e.cancelPopup() })
 	if !v.addressed {
 		e.addNote(&s, NoteInfo, e.noteHead(NoteInfo), e.word("editor.labels.unused"), 0)
 	}

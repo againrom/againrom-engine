@@ -114,6 +114,17 @@ func (e *MapEditor) drawGoalLinks(pic *image.RGBA, s popupSpec) {
 	}
 }
 
+// goalPress opens the arm or drop row whose Open button p lies on.
+func (e *MapEditor) goalPress(p image.Point) bool {
+	for row := range e.report.goals {
+		if r, ok := e.controlGoalOpenRect(row); ok && p.In(r) {
+			e.openGoal(row)
+			return true
+		}
+	}
+	return false
+}
+
 // controlGoalOpenRect is the visible arm or drop row's Open button.
 func (e *MapEditor) controlGoalOpenRect(row int) (image.Rectangle, bool) {
 	if e.listKind() != "report" || len(e.report.goals) == 0 {

@@ -218,7 +218,7 @@ func TestMapPanelChecksMarkTheStartAndVictoryLines(t *testing.T) {
 	f, rows := endless()
 	p := &mapPanelEdits{facts: f, rows: rows}
 	e, _ := mapPanelEditor(t, p, nil)
-	s, _ := e.panelSpec()
+	s := e.panelSpec()
 	ink := func(label string) bool {
 		return s.Rows[panelRow(t, e, label)].Ink == editorWarning
 	}
@@ -239,7 +239,7 @@ func TestMapPanelChecksMarkTheStartAndVictoryLines(t *testing.T) {
 	// Loss control: without the findings neither line is marked.
 	p.rows = nil
 	p.facts = playable()
-	s, _ = e.panelSpec()
+	s = e.panelSpec()
 	if ink("Start point") || ink("Victory") {
 		t.Fatal("a line is marked without a finding")
 	}

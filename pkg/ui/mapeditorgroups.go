@@ -437,10 +437,6 @@ func (e *MapEditor) groupKey(key string) error {
 	return nil
 }
 
-// groupsAct is what a line of the group list does: the group it chooses,
-// unset for a line that does nothing.
-type groupsAct struct{ group editorGroup }
-
 // groupsShown reports that the list popup shows the Groups palette.
 func (e *MapEditor) groupsShown() bool {
 	return e.listKind() == "records" && e.filter == editorGroupsFilter
@@ -474,12 +470,13 @@ const framePicturesMax = 256
 
 // groupsList is the map's group list as lines of text width wide: per
 // player a heading, then each group's number, its member count and the
-// triggers that name it. The tree lists the groups; GroupsText reads this.
-func (e *MapEditor) groupsList(width int) ([]popupRow, []groupsAct) {
+// triggers that name it, and each line's group, unset for none. The tree
+// lists the groups; GroupsText reads this.
+func (e *MapEditor) groupsList(width int) ([]popupRow, []editorGroup) {
 	var rows []popupRow
-	var acts []groupsAct
+	var of []editorGroup
 	add := func(row popupRow, g editorGroup) {
-		rows, acts = append(rows, row), append(acts, groupsAct{group: g})
+		rows, of = append(rows, row), append(of, g)
 	}
 	player := 0
 	for _, g := range e.groups() {
@@ -488,7 +485,8 @@ func (e *MapEditor) groupsList(width int) ([]popupRow, []groupsAct) {
 			add(popupRow{Kind: popupHeading, Label: fmt.Sprintf(e.word("editor.group.playerheading"), g.player)}, editorGroup{})
 		}
 		label := fmt.Sprintf(e.word("editor.group.number"), g.group)
-		row := popupRow{Kind: popupLink, Label: label, Value: fmt.Sprintf(e.word("editor.group.count"), len(g.members))}
+		row := popupRow{Kind: popupLink, Label: label, Value: fmt.Sprintf(e.word("editor.group.count"), len(g.members)),
+			Press: func() { e.chooseGroup(g, true) }}
 		if e.groupSel.set && g.player == e.groupSel.player && g.group == e.groupSel.group {
 			row.Label, row.Ink = "> "+label, editorGold
 		}
@@ -499,7 +497,7 @@ func (e *MapEditor) groupsList(width int) ([]popupRow, []groupsAct) {
 			}
 		}
 	}
-	return rows, acts
+	return rows, of
 }
 
 // groupsSpec is the Groups palette as data: with no group yet a hint, the
@@ -519,34 +517,12 @@ func (e *MapEditor) groupsSpec() popupSpec {
 	e.wholeNoteBind(sc)
 	s, _ := groupsDesc().build(sc, e.word)
 	if !e.groupSel.set {
-		s.Rows, e.listKeep.groups = e.groupsList(e.groupsWidth())
+		s.Rows, _ = e.groupsList(e.groupsWidth())
 	}
+	s.Acts.Buttons = []func(){e.toGroupAsk, e.removeFromGroup}
 	s.At, s.Bounds = e.keptCorner(popList), e.popupBounds()
 	e.fitListPopupWidth(popList, &s)
 	return s
-}
-
-// groupsPress is a press on the Groups palette.
-func (e *MapEditor) groupsPress(p image.Point) {
-	s, _ := e.listSpec()
-	switch part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p); part {
-	case popupClose:
-		e.cancelPopup(popList)
-	case popupRowLine, popupRowControl:
-		// A group's line does what its tree row does.
-		if acts := e.listKeep.groups; n < len(acts) && acts[n].group.set {
-			e.chooseGroup(acts[n].group, true)
-		}
-	case popupButton:
-		if n < len(s.Disabled) && s.Disabled[n] {
-			return
-		}
-		if n == 0 {
-			e.toGroupAsk()
-		} else {
-			e.removeFromGroup()
-		}
-	}
 }
 
 // controlGroupsRowRect is the window rectangle of player's group number's row in
@@ -559,10 +535,11 @@ func (e *MapEditor) controlGroupsRowRect(player, group int, cross bool) (image.R
 		}
 		return e.FindControl(ControlQuery{Role: ControlGroupDelete})
 	}
-	if e.groupsShown() {
+	if e.groupsShown() && !e.groupSel.set {
 		s, _ := e.listSpec()
-		for n, a := range e.listKeep.groups {
-			if a.group.set && a.group.player == player && a.group.group == group {
+		_, of := e.groupsList(e.groupsWidth())
+		for n, g := range of {
+			if g.set && g.player == player && g.group == group {
 				for _, row := range layoutPopup(s, e.font, e.bodyFont()).Rows {
 					if row.Index == n {
 						return row.Rect, true
@@ -667,6 +644,8 @@ func (e *MapEditor) selectionSpec() (popupSpec, bool) {
 		sc.flag("nounits")
 	}
 	s, _ := selectionDesc().build(sc, e.word)
+	s.Acts = popupActs{Close: func() { e.selection.hidden = true },
+		Buttons: []func(){e.toGroupAsk, e.removeFromGroup, func() { _ = e.deleteSelection() }}}
 	s.At, s.Bounds = e.keptCorner(popObject), e.popupBounds()
 	e.fitListPopupWidth(popObject, &s)
 	return s, true
@@ -683,28 +662,6 @@ func (e *MapEditor) wholeNoteBind(sc *popupScope) {
 
 func (e *MapEditor) selectionWindow() bool {
 	return e.selectionShown() && !e.selection.hidden && !e.groupSel.set
-}
-
-// selectionPress is a press on the selection's popup, laid out where
-// objectSpec stands it.
-func (e *MapEditor) selectionPress(p image.Point) {
-	s, _, _ := e.objectSpec()
-	switch part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p); part {
-	case popupClose:
-		e.selection.hidden = true
-	case popupButton:
-		if n < len(s.Disabled) && s.Disabled[n] {
-			return
-		}
-		switch n {
-		case 0:
-			e.toGroupAsk()
-		case 1:
-			e.removeFromGroup()
-		case 2:
-			_ = e.deleteSelection()
-		}
-	}
 }
 
 // controlSelectionButtonRect is the window rectangle of button n of the selection's

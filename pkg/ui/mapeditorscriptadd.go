@@ -216,34 +216,3 @@ func (e *MapEditor) selectVariable(register uint32) {
 	}
 	e.selected = -1
 }
-
-// The variable window's buttons, in order, on a host that keeps labels.
-const (
-	variableLabelButton = iota
-	variableClearButton
-)
-
-// variableButton is a press on the variable window's button row: Name asks
-// the number and the name, Clear name clears the name, Cancel closes.
-func (e *MapEditor) variableButton(v scriptVariableView, n int) {
-	if _, ok := e.variableLabels(); !ok {
-		e.cancelPopup()
-		return
-	}
-	switch n {
-	case variableLabelButton:
-		e.leave(leaveDrag | leavePick | leavePrompt)
-		e.askVariable(variablePrompt{register: v.register, into: -1}, v.register, v.label)
-	case variableClearButton:
-		if v.label == "" {
-			return
-		}
-		if _, _, err := e.commandLabelVariable(v.register, v.register, ""); err != nil {
-			e.message = err.Error()
-			return
-		}
-		e.selectVariable(v.register)
-	default:
-		e.cancelPopup()
-	}
-}

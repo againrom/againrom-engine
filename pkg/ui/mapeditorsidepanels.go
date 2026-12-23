@@ -281,6 +281,7 @@ func (e *MapEditor) sidePanelRect(i int) image.Rectangle {
 // width (popupFlowOf). Its title row's button minimizes the panel. A floating panel is
 // placed through the store instead, and its title row button closes it.
 func (e *MapEditor) inPanel(s popupSpec, i int) popupSpec {
+	s.Acts.Close = func() { e.togglePanel(i) }
 	if e.panelFloats(i) {
 		s.GripHover = true
 		return e.floatSpec(s, panelStoreRow(i))
@@ -298,7 +299,7 @@ func (e *MapEditor) stripSpec(i int) (popupSpec, bool) {
 	}
 	r := e.sidePanelRect(i)
 	return e.stripSpecOf(&e.strips[stripPanels+i], r, "", "", func() popupSpec {
-		s := popupSpec{CloseLabel: e.word(sidePanels[i].restoreWord), NoteInk: editorPaper}
+		s := popupSpec{CloseLabel: e.word(sidePanels[i].restoreWord), NoteInk: editorPaper, Acts: popupActs{Close: func() { e.togglePanel(i) }}}
 		dockSpec(&s, r, 0)
 		if sidePanels[i].stripTitled {
 			s.Title = e.word(sidePanels[i].titleWord)
@@ -978,16 +979,6 @@ func (e *MapEditor) panelRects() []image.Rectangle {
 	return out
 }
 
-// panelButtonPress takes a press on panel i's title row button: it
-// minimizes a restored panel and restores a minimized one.
-func (e *MapEditor) panelButtonPress(i int, p image.Point) bool {
-	if r, ok := e.FindControl(ControlQuery{Role: ControlPanelButton, N: i}); ok && p.In(r) {
-		e.togglePanel(i)
-		return true
-	}
-	return false
-}
-
 // editorCategory is one of the editor's record categories: the key its bar
 // entry and its tree branch share, its word, the records list filter that
 // holds its members and how the tree reads them. The bar's record entries
@@ -1298,7 +1289,7 @@ func (e *MapEditor) treeSpecBuilt() (popupSpec, bool) {
 		search.Focus = true
 		search.Edit = e.inputView(editorTextSpan{0, len([]rune(e.tree.search))}, false)
 	}
-	s.List, s.ListRows = m, 1
+	s.List, s.ListRows, s.Acts.List = m, 1, func(n int, _ bool) { e.treeChoose(n) }
 	s = e.inPanel(s, panelLeft)
 	if n := layoutPopup(s, e.font, e.bodyFont()).ListRows; n != e.tree.window {
 		e.tree.window = n
@@ -1459,28 +1450,6 @@ func (e *MapEditor) memberChoose(r treeRow) {
 		return
 	}
 	e.chooseListed(r.record)
-}
-
-// treePress is a press on the left panel or its strip.
-func (e *MapEditor) treePress(p image.Point) {
-	if e.panelButtonPress(panelLeft, p) {
-		return
-	}
-	s, ok := e.treeSpec()
-	if !ok {
-		return
-	}
-	if part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p); part == popupListRow {
-		if top, count := s.List.Visible(); n < count {
-			e.treeChoose(top + n)
-		}
-	}
-}
-
-// reportPress is a press on the bottom panel's hint or its strip: the title
-// row button minimizes or restores the panel.
-func (e *MapEditor) reportPress(p image.Point) {
-	e.panelButtonPress(panelBottom, p)
 }
 
 // treeSearchBox is the search field's box, empty while the panel is

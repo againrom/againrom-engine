@@ -100,8 +100,7 @@ func (e *MapEditor) objectBackButton(s *popupSpec) {
 	if len(e.objectBack) == 0 {
 		return
 	}
-	s.Buttons = append(s.Buttons, e.word("editor.trigger.back"))
-	s.Disabled = append(s.Disabled, false)
+	s.button(e.word("editor.trigger.back"), false, e.backObject)
 	fitButtons(s, e.bodyFont())
 }
 

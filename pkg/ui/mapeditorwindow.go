@@ -782,34 +782,74 @@ func (e *MapEditor) selectedIn(rows []int) bool {
 // listWindow is one kind of list window as data: the word of its title, what
 // closing it leaves, its rows with the state's selected row (-1 when the
 // model owns its selection), and the choice of row n, open on a second press.
+// body adds what stands beside the list and buttons the button row's own;
+// natural is a window as wide as what it holds. spec, when set, is the whole
+// window of a kind with no list.
 type listWindow struct {
-	word   string
-	leave  exits
-	rows   func(e *MapEditor) ([]PickerRow, int)
-	choose func(e *MapEditor, n int, open bool)
+	word    string
+	leave   exits
+	rows    func(e *MapEditor) ([]PickerRow, int)
+	choose  func(e *MapEditor, n int, open bool)
+	body    func(e *MapEditor, s *popupSpec, m *Picker)
+	buttons func(e *MapEditor, add buttonAdder)
+	natural bool
+	spec    func(e *MapEditor) popupSpec
 }
+
+type buttonAdder func(key, label string, off bool, act func())
 
 // listWindows are the list windows by listKind; "" is none. The brush, the
 // report and a palette of records take their title from what they show.
-var listWindows map[string]listWindow
+// recordWindows are the records list's by the category's filter.
+var (
+	listWindows   map[string]listWindow
+	recordWindows map[int]listWindow
+)
 
 func init() {
+	palette := listWindow{word: "editor.list.records", leave: leaveRecords, rows: (*MapEditor).recordListRows,
+		choose: func(e *MapEditor, n int, _ bool) { e.recordChoose(n) }, body: placeBody("editor.place.help")}
+	records := palette
+	records.natural = true
+	sacks, players, groups, spells, scenario := palette, palette, records, records, records
+	sacks.body, players.body, groups.spec = placeBody("editor.bar.sacks.help"), (*MapEditor).playersBody, (*MapEditor).groupsSpec
+	spells.body, spells.buttons = placeBody("editor.cast.palette.help"), (*MapEditor).cellSpellButtons
+	scenario.body, scenario.buttons = (*MapEditor).scenarioBody, (*MapEditor).scenarioButtons
+	recordWindows = map[int]listWindow{1: palette, 2: palette, 3: sacks, editorPlayersFilter: players,
+		editorGroupsFilter: groups, editorCellSpellsFilter: spells, editorScriptsFilter: scenario}
 	listWindows = map[string]listWindow{
 		"": {leave: leaveRecords},
-		"catalog": {word: "editor.picker.title", leave: leaveCatalog, rows: func(e *MapEditor) ([]PickerRow, int) {
+		"catalog": {word: "editor.picker.title", leave: leaveCatalog, natural: true, rows: func(e *MapEditor) ([]PickerRow, int) {
 			rows, _ := e.catalogRows()
 			return rows, -1
-		}, choose: (*MapEditor).catalogChoose},
-		"report": {word: "editor.side.report", leave: leaveReport, rows: (*MapEditor).reportListRows,
-			choose: func(e *MapEditor, n int, _ bool) { e.selectFinding(n) }},
+		}, choose: (*MapEditor).catalogChoose, body: func(e *MapEditor, s *popupSpec, _ *Picker) {
+			if e.doc == nil {
+				s.TitleHelp = e.word("editor.picker.hint")
+			}
+		}, buttons: func(e *MapEditor, add buttonAdder) {
+			add("open", e.word("editor.button.open"), false, e.catalogOpen)
+			add("file", e.word("editor.button.file"), false, e.askOpenAny)
+		}},
+		"report": {word: "editor.side.report", leave: leaveReport, natural: true, rows: (*MapEditor).reportListRows,
+			choose: func(e *MapEditor, n int, _ bool) { e.selectFinding(n) },
+			body:   (*MapEditor).reportBody, buttons: (*MapEditor).reportButtons},
 		"brush": {leave: leaveBrush, rows: (*MapEditor).brushListRows,
-			choose: func(e *MapEditor, n int, _ bool) { e.brushRowClick(n) }},
+			choose: func(e *MapEditor, n int, _ bool) { e.brushRowClick(n) },
+			body:   (*MapEditor).brushBody, buttons: (*MapEditor).brushButtons},
 		"variables": {word: "editor.variables.title", leave: leaveRecords, rows: (*MapEditor).variableListRows,
-			choose: func(e *MapEditor, n int, _ bool) { e.variablesChoose(n) }},
-		"records": {word: "editor.list.records", leave: leaveRecords, rows: (*MapEditor).recordListRows,
-			choose: func(e *MapEditor, n int, _ bool) { e.recordChoose(n) }},
-		"panel": {leave: leavePanel},
+			choose: func(e *MapEditor, n int, _ bool) { e.variablesChoose(n) },
+			body:   (*MapEditor).variableTableSpec, buttons: (*MapEditor).variableButtons},
+		"records": records,
+		"panel":   {leave: leavePanel, spec: (*MapEditor).panelSpec},
 	}
+}
+
+func (e *MapEditor) shownList() listWindow {
+	kind := e.listKind()
+	if w, ok := recordWindows[e.filter]; ok && kind == "records" {
+		return w
+	}
+	return listWindows[kind]
 }
 
 // closeList closes what the list popup shows.
@@ -1067,23 +1107,14 @@ func (e *MapEditor) popupRoom() image.Rectangle {
 	return b
 }
 
-func (e *MapEditor) naturalList(kind string) bool {
-	return kind == "catalog" || kind == "report" && !e.reportDocked() ||
-		kind == "records" && (!e.paletteShown() || e.filter == editorScriptsFilter || e.filter == editorCellSpellsFilter)
-}
-
 func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 	kind := e.listKind()
 	if kind == "" {
 		return popupSpec{}, false
 	}
-	if kind == "panel" {
-		s, links := e.panelSpec()
-		e.listKeep.links = links
-		return s, true
-	}
-	if e.groupsShown() {
-		return e.groupsSpec(), true
+	w := e.shownList()
+	if w.spec != nil {
+		return w.spec(e), true
 	}
 	// A record category's window is its palette: the tree lists the
 	// category's records, so the popup keeps only what is not that list.
@@ -1094,7 +1125,7 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 	if (!palette || e.paletteListsRecords()) && (kind != "brush" || e.brushWindowOf().list) {
 		m = e.syncList(kind, e.listWindow())
 	}
-	natural := e.naturalList(kind)
+	natural := w.natural && !e.reportDocked()
 	s := popupSpec{Title: e.listTitle(kind), At: e.keptCorner(popList), Bounds: e.popupBounds(), Room: e.mapArea(), List: m, ListRows: e.listWindow(), NoteInk: editorPaper}
 	if !natural {
 		s.Width = e.popupWide(popList, 400)
@@ -1104,109 +1135,13 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 		m.SetWindow(s.ListRows)
 	}
 	if m != nil {
-		s.ListText = (listBox{HeadingFace: e.font}).captions(e.bodyFont(), m)
+		s.ListText, s.Acts.List = (listBox{HeadingFace: e.font}).captions(e.bodyFont(), m), e.listRowPress
 	}
 	for _, b := range e.listButtons() {
-		s.Buttons, s.Disabled = append(s.Buttons, b.label), append(s.Disabled, b.off)
+		s.button(b.label, b.off, b.act)
 	}
-	switch kind {
-	case "report":
-		switch {
-		case len(e.report.goals) > 0:
-			s.ListAside = 84
-			s.TitleHelp = e.word("editor.arms.hint")
-		case e.reportDocked():
-			e.addFindingNotes(&s)
-			if e.report.hint != "" {
-				e.addNote(&s, NoteHint, e.word("editor.notes.report"), e.report.hint, 0)
-			}
-		default:
-			s.TitleHelp = e.report.hint
-			if m.Len() > 0 && s.TitleHelp == "" {
-				s.TitleHelp = e.word("editor.report.copyhint")
-			}
-			if e.report.outcome != "" {
-				errs, warnings := CountFindings(e.report.rows)
-				e.addNote(&s, NoteInfo, e.word("editor.notes.report"), e.report.outcome, 0)
-				e.addNote(&s, NoteInfo, e.word("editor.notes.report"), fmt.Sprintf(e.word("editor.panel.reportvalue"), errs, warnings), 0)
-				if e.report.confirm != nil {
-					e.addNote(&s, NoteWarning, e.word("editor.notes.report"), e.report.note, 0)
-				}
-			}
-		}
-	case "brush":
-		// One builder for every brush window; brushWindowOf is each as data.
-		w := e.brushWindowOf()
-		s.Rows = e.brushPopupRows()
-		for _, k := range w.helpWords {
-			s.TitleHelp = strings.TrimSpace(s.TitleHelp + " " + e.word(k))
-		}
-		if pic, ok := e.brushPicture(); ok && m != nil {
-			s.ListAside, s.ListPicture = brushPreviewW+popupPad, pic
-		}
-		if m != nil {
-			// As many rows as the list holds, never fewer than a sized
-			// window keeps.
-			s.ListRows = min(s.ListRows, max(popupMinRows, m.Len()))
-			m.SetWindow(s.ListRows)
-		}
-		note := ""
-		if g, ok := e.forestGridSpec(); ok {
-			s.Grid = g
-			e.addNote(&s, NoteInfo, e.noteHead(NoteInfo), fmt.Sprintf(e.word("editor.brush.forest.count"), len(e.forestTicked())), 0)
-		} else if g, ok := e.heightModeGridSpec(); ok {
-			s.Grid = g
-		} else if g, ok := e.terrainVariantGridSpec(); ok {
-			s.Grid = g
-		} else if g, placing, ok := e.placeGridSpec(); ok {
-			s.Grid, note = g, placing
-			s.TitleHelp = strings.TrimSpace(s.TitleHelp + " " + e.word("editor.place.help"))
-			if row, ok := e.placeOwnerRow(); ok {
-				s.Rows = append(s.Rows, row)
-			}
-		}
-		e.brushFit(&s)
-		if note != "" {
-			e.addNote(&s, NoteInfo, e.noteHead(NoteInfo), note, 0)
-		}
-	case "catalog":
-		if e.doc == nil {
-			s.TitleHelp = e.word("editor.picker.hint")
-		}
-	case "variables":
-		e.variableTableSpec(&s, m)
-	case "records":
-		if e.filter == editorScriptsFilter {
-			s.TitleHelp = e.word("editor.scripts.hint")
-			if len(e.rows()) == 0 && e.doc.ScriptNotice != "" {
-				e.addNote(&s, NoteInfo, e.noteHead(NoteInfo), e.doc.ScriptNotice, 0)
-			}
-		}
-		if g, note, ok := e.placeGridSpec(); ok {
-			s.Grid = g
-			s.TitleHelp = e.word("editor.place.help")
-			switch e.filter {
-			case 3:
-				s.TitleHelp = e.word("editor.bar.sacks.help")
-			case editorCellSpellsFilter:
-				s.TitleHelp = e.word("editor.cast.palette.help")
-			}
-			if row, ok := e.placeOwnerRow(); ok {
-				s.Rows = append(s.Rows, row)
-			}
-			s.Rows = append(s.Rows, e.sackRows()...)
-			s.Rows = append(s.Rows, e.castRows()...)
-			if note != "" {
-				e.addNote(&s, NoteInfo, e.noteHead(NoteInfo), note, 0)
-			}
-			e.placeSwitch(&s)
-			e.placeRuinedSwitch(&s)
-		}
-		if g, rows, ok := e.relationGridSpec(); ok {
-			s.Grid, s.Rows = g, append(s.Rows, rows...)
-			s.TitleHelp = e.word("editor.players.help")
-			e.relationFit(&s)
-		}
+	if w.body != nil {
+		w.body(e, &s, m)
 	}
 	for _, note := range e.emptyPaletteNote() {
 		e.addNote(&s, NoteInfo, e.noteHead(NoteInfo), note, 0)
@@ -1217,9 +1152,108 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 	return s, true
 }
 
+// reportBody keeps a column for the arms list's Open buttons.
+func (e *MapEditor) reportBody(s *popupSpec, m *Picker) {
+	switch {
+	case len(e.report.goals) > 0:
+		s.ListAside = 84
+		s.TitleHelp = e.word("editor.arms.hint")
+	case e.reportDocked():
+		e.addFindingNotes(s)
+		if e.report.hint != "" {
+			e.addNote(s, NoteHint, e.word("editor.notes.report"), e.report.hint, 0)
+		}
+	default:
+		s.TitleHelp = e.report.hint
+		if m.Len() > 0 && s.TitleHelp == "" {
+			s.TitleHelp = e.word("editor.report.copyhint")
+		}
+		if e.report.outcome != "" {
+			errs, warnings := CountFindings(e.report.rows)
+			e.addNote(s, NoteInfo, e.word("editor.notes.report"), e.report.outcome, 0)
+			e.addNote(s, NoteInfo, e.word("editor.notes.report"), fmt.Sprintf(e.word("editor.panel.reportvalue"), errs, warnings), 0)
+			if e.report.confirm != nil {
+				e.addNote(s, NoteWarning, e.word("editor.notes.report"), e.report.note, 0)
+			}
+		}
+	}
+}
+
+// brushBody is what every brush window shows, brushWindowOf each as data.
+func (e *MapEditor) brushBody(s *popupSpec, m *Picker) {
+	w := e.brushWindowOf()
+	s.Rows = e.brushPopupRows()
+	for _, k := range w.helpWords {
+		s.TitleHelp = strings.TrimSpace(s.TitleHelp + " " + e.word(k))
+	}
+	if pic, ok := e.brushPicture(); ok && m != nil {
+		s.ListAside, s.ListPicture = brushPreviewW+popupPad, pic
+	}
+	if m != nil {
+		// All the list's rows, never fewer than a sized window keeps.
+		s.ListRows = min(s.ListRows, max(popupMinRows, m.Len()))
+		m.SetWindow(s.ListRows)
+	}
+	note := ""
+	if g, ok := e.forestGridSpec(); ok {
+		s.Grid = g
+		e.addNote(s, NoteInfo, e.noteHead(NoteInfo), fmt.Sprintf(e.word("editor.brush.forest.count"), len(e.forestTicked())), 0)
+	} else if g, ok := e.heightModeGridSpec(); ok {
+		s.Grid = g
+	} else if g, ok := e.terrainVariantGridSpec(); ok {
+		s.Grid = g
+	} else if g, placing, ok := e.placeGridSpec(); ok {
+		s.Grid, note = g, placing
+		s.TitleHelp = strings.TrimSpace(s.TitleHelp + " " + e.word("editor.place.help"))
+		if row, ok := e.placeOwnerRow(); ok {
+			s.Rows = append(s.Rows, row)
+		}
+	}
+	e.brushFit(s)
+	if note != "" {
+		e.addNote(s, NoteInfo, e.noteHead(NoteInfo), note, 0)
+	}
+}
+
+// scenarioBody is the Scenario palette's help and the map's script notice.
+func (e *MapEditor) scenarioBody(s *popupSpec, _ *Picker) {
+	s.TitleHelp = e.word("editor.scripts.hint")
+	if len(e.rows()) == 0 && e.doc.ScriptNotice != "" {
+		e.addNote(s, NoteInfo, e.noteHead(NoteInfo), e.doc.ScriptNotice, 0)
+	}
+}
+
+func (e *MapEditor) playersBody(s *popupSpec, _ *Picker) {
+	if g, rows, ok := e.relationGridSpec(); ok {
+		s.Grid, s.Rows, s.TitleHelp = g, rows, e.word("editor.players.help")
+		e.relationFit(s)
+	}
+}
+
+// placeBody is a palette's grid of what it places, with the rows and the
+// switches that set the copies, under the help word.
+func placeBody(help string) func(*MapEditor, *popupSpec, *Picker) {
+	return func(e *MapEditor, s *popupSpec, _ *Picker) {
+		g, note, ok := e.placeGridSpec()
+		if !ok {
+			return
+		}
+		s.Grid, s.TitleHelp = g, e.word(help)
+		if row, ok := e.placeOwnerRow(); ok {
+			s.Rows = append(s.Rows, row)
+		}
+		s.Rows = append(append(s.Rows, e.sackRows()...), e.castRows()...)
+		if note != "" {
+			e.addNote(s, NoteInfo, e.noteHead(NoteInfo), note, 0)
+		}
+		e.placeSwitch(s)
+		e.placeRuinedSwitch(s)
+	}
+}
+
 func (e *MapEditor) listViewport(s popupSpec) popupSpec {
 	kind, m := e.listKind(), s.List
-	if kind == "panel" || e.groupsShown() {
+	if e.shownList().spec != nil {
 		return s
 	}
 	s.At = e.keptCorner(popList)
@@ -1252,7 +1286,7 @@ func (e *MapEditor) listViewport(s popupSpec) popupSpec {
 		top, n := m.Visible()
 		s.Notes[len(s.Notes)-1] = fmt.Sprintf(e.word("editor.list.counter"), top+1, top+n, m.Len())
 	}
-	if e.naturalList(kind) {
+	if e.shownList().natural && !e.reportDocked() {
 		e.fitListPopupWidth(popList, &s)
 		if kind == "report" && len(e.report.goals) == 0 {
 			e.addFindingNotes(&s)
@@ -1318,37 +1352,45 @@ func (e *MapEditor) listButtons() []menuItem {
 	add := func(key, label string, off bool, act func()) {
 		out = append(out, menuItem{key: key, label: label, off: off, act: act})
 	}
-	switch kind := e.listKind(); {
-	case kind == "catalog":
-		add("open", e.word("editor.button.open"), false, e.catalogOpen)
-		add("file", e.word("editor.button.file"), false, e.askOpenAny)
-	case kind == "brush":
-		if e.forestOn() && len(e.forestKinds()) > 0 {
-			add("forestclear", e.word("editor.brush.forest.clear"), len(e.forestTicked()) == 0, e.forestClear)
-		}
-	case kind == "report":
-		if _, ok := e.variableLabels(); ok && e.report.confirm == nil && slices.ContainsFunc(e.report.rows, func(f InspectionFinding) bool { return f.Rule == RuleVariableCell }) {
-			add("movevariables", e.word("editor.variables.move"), false, e.moveVariables)
-		}
-	case kind == "variables":
-		if _, ok := e.variableLabels(); ok && e.doc.Script != nil {
-			add("newvariable", e.word("editor.param.newvariable"), false, func() { e.askVariable(variablePrompt{fresh: true, into: -1}, e.freshVariable(), "") })
-		}
-	case e.filter == editorCellSpellsFilter:
-		add("traparea", e.word("editor.cast.area"), false, func() { _ = e.Key("traparea") })
-		if e.selected >= 0 && e.selected < len(e.doc.Records) && e.doc.Records[e.selected].SetSize > 0 {
-			add("delete", e.word("editor.cast.removeset"), false, func() { _ = e.Key("delete") })
-		}
-	case e.filter == editorScriptsFilter:
-		if _, ok := e.script(); ok {
-			add("drop", markWord(e.pick == pickDrop, e.word("editor.tools.dropzones")), false, func() { e.scriptKey("drop") })
-		}
-		add("newtrigger", e.word("editor.tool.newtrigger"), !e.addNowOpen(KindTrigger), func() { e.addNow(KindTrigger) })
+	if w := e.shownList(); w.buttons != nil {
+		w.buttons(e, add)
 	}
 	if row, ok := e.listAdd(); ok {
 		add("add", e.word("editor.button.add"), false, func() { e.addNow(row.Kind) })
 	}
 	return out
+}
+
+func (e *MapEditor) brushButtons(add buttonAdder) {
+	if e.forestOn() && len(e.forestKinds()) > 0 {
+		add("forestclear", e.word("editor.brush.forest.clear"), len(e.forestTicked()) == 0, e.forestClear)
+	}
+}
+
+func (e *MapEditor) reportButtons(add buttonAdder) {
+	if _, ok := e.variableLabels(); ok && e.report.confirm == nil && slices.ContainsFunc(e.report.rows, func(f InspectionFinding) bool { return f.Rule == RuleVariableCell }) {
+		add("movevariables", e.word("editor.variables.move"), false, e.moveVariables)
+	}
+}
+
+func (e *MapEditor) variableButtons(add buttonAdder) {
+	if _, ok := e.variableLabels(); ok && e.doc.Script != nil {
+		add("newvariable", e.word("editor.param.newvariable"), false, func() { e.askVariable(variablePrompt{fresh: true, into: -1}, e.freshVariable(), "") })
+	}
+}
+
+func (e *MapEditor) cellSpellButtons(add buttonAdder) {
+	add("traparea", e.word("editor.cast.area"), false, func() { _ = e.Key("traparea") })
+	if e.selected >= 0 && e.selected < len(e.doc.Records) && e.doc.Records[e.selected].SetSize > 0 {
+		add("delete", e.word("editor.cast.removeset"), false, func() { _ = e.Key("delete") })
+	}
+}
+
+func (e *MapEditor) scenarioButtons(add buttonAdder) {
+	if _, ok := e.script(); ok {
+		add("drop", markWord(e.pick == pickDrop, e.word("editor.tools.dropzones")), false, func() { e.scriptKey("drop") })
+	}
+	add("newtrigger", e.word("editor.tool.newtrigger"), !e.addNowOpen(KindTrigger), e.newTrigger)
 }
 
 // placeRuinedSwitch is the Structures palette's one switch on popup s: the
@@ -1357,6 +1399,7 @@ func (e *MapEditor) listButtons() []menuItem {
 func (e *MapEditor) placeRuinedSwitch(s *popupSpec) {
 	if kind, _, ok := e.placeGridKind(); ok && kind == KindStructure {
 		s.SwitchButton = markWord(e.place.ruined, e.word("editor.place.ruined"))
+		s.Acts.Switch = func() { e.place.ruined = !e.place.ruined }
 	}
 }
 
@@ -2672,10 +2715,15 @@ func (e *MapEditor) chromePress(target editorPopupID, p image.Point, double bool
 		return
 	}
 	switch target {
-	case popTree:
-		e.treePress(p)
-	case popReport:
-		e.reportPress(p)
+	case popTree, popReport:
+		e.windowPress(e.panelSpecOf(target), p, double)
+	case popServer:
+		s, _ := e.serverSpec()
+		e.windowPress(s, p, double)
+	case popList:
+		if s, _ := e.listSpec(); !e.goalPress(p) {
+			e.windowPress(s, p, double)
+		}
 	case popToolbar:
 		e.toolbarPress(p)
 	case popMenu:
@@ -2697,81 +2745,52 @@ func (e *MapEditor) chromePress(target editorPopupID, p image.Point, double bool
 		e.promptPress(p, double)
 	case popObject:
 		e.objectPress(p)
-	case popServer:
-		e.serverPress(p)
 	case popArea:
 		if t, ok := e.areaLabelAt(p); ok {
 			e.selectTrigger(t, false)
 		}
-	case popList:
-		e.listPress(p, double)
 	}
 }
 
-// listPress is a press on the list popup.
-func (e *MapEditor) listPress(p image.Point, double bool) {
-	if e.PanelOpen() {
-		e.panelPress(p)
-		return
-	}
-	if e.groupsShown() {
-		e.groupsPress(p)
-		return
-	}
-	s, _ := e.listSpec()
+// windowPress is a press at p on window s: each part does what s says.
+func (e *MapEditor) windowPress(s popupSpec, p image.Point, double bool) {
 	l := layoutPopup(s, e.font, e.bodyFont())
-	for row := range e.report.goals {
-		if r := e.goalButton(l, row); !r.Empty() && p.In(r) {
-			e.openGoal(row)
-			return
+	run := func(act func()) {
+		if act != nil {
+			act()
 		}
 	}
 	switch part, n := l.hit(p); part {
-	case popupTab:
-		e.placeSwitchTo(n)
 	case popupClose:
-		if e.reportDocked() {
-			e.togglePanel(panelBottom)
-		} else {
-			e.cancelPopup(popList)
-		}
-	case popupRowButton:
-		row, k, ok := l.rowButtonAt(p)
-		switch {
-		case ok && e.listKind() == "brush":
-			e.brushRowButton(row, k)
-		case ok && e.sackRowPress(s, row):
-		case ok && e.castRowPress(s, row, k):
-		case ok && s.Rows[row].HeadOf > 0:
-			e.playerHeadPress(s.Rows[row])
+		run(s.Acts.Close)
+	case popupSwitchButton:
+		run(s.Acts.Switch)
+	case popupTab:
+		if s.Acts.Tab != nil {
+			s.Acts.Tab(n)
 		}
 	case popupRowControl, popupRowLine:
-		if s.Rows[n].HeadOf > 0 {
-			e.playerHeadPress(s.Rows[n])
-		} else if e.placedSackPress(s, n) {
-		} else if n == e.placeOwnerAt(s) {
-			e.placeOwnerOpen()
+		run(s.Rows[n].Press)
+	case popupRowButton:
+		if row, k, ok := l.rowButtonAt(p); ok && s.Rows[row].Button != nil {
+			s.Rows[row].Button(k)
 		}
 	case popupGridPart:
 		s.Grid.Act(n)
 	case popupListRow:
-		top, count := e.model.Visible()
-		if n >= count {
-			return
-		}
-		row := top + n
-		double = double && row == e.lastRow
-		e.lastRow = row
-		e.listChoose(row, e.listKind() != "catalog" || double)
-	case popupSwitchButton:
-		if s.SwitchButton != "" {
-			e.place.ruined = !e.place.ruined
+		if top, count := s.List.Visible(); n < count {
+			s.Acts.List(top+n, double)
 		}
 	case popupButton:
-		if bs := e.listButtons(); n < len(bs) && !bs[n].off {
-			bs[n].act()
-		}
+		s.press(n)
 	}
+}
+
+// listRowPress chooses list row n, and opens it on a second press there.
+func (e *MapEditor) listRowPress(n int, double bool) {
+	double = double && n == e.lastRow
+	e.lastRow = n
+	e.listChoose(n, double)
 }
 
 // objectPress is a press on the object popup.
@@ -2779,11 +2798,11 @@ func (e *MapEditor) objectPress(p image.Point) {
 	if e.modPress(p) {
 		return
 	}
-	if _, ok := e.selectionSpec(); ok {
-		e.selectionPress(p)
+	s, links, _ := e.objectSpec()
+	if s.Acts.Close != nil {
+		e.windowPress(s, p, false)
 		return
 	}
-	s, links, _ := e.objectSpec()
 	l := layoutPopup(s, e.font, e.bodyFont())
 	part, n := l.hit(p)
 	if e.messagePage != 0 && e.obj.messageGrid != 0 && part != popupGridPart && part != popupGridBar {
@@ -2863,18 +2882,7 @@ func (e *MapEditor) objectPress(p image.Point) {
 	case popupSwitchButton:
 		e.switchView()
 	case popupButton:
-		if len(e.objectBack) > 0 && n == len(s.Buttons)-1 {
-			e.backObject()
-			return
-		}
-		if v, ok := e.scriptVariableRow(e.selected); ok {
-			e.variableButton(v, n)
-			return
-		}
-		if e.groupSel.set && e.selected < 0 {
-			if n == 0 {
-				e.removeGroupOf(e.groupSel)
-			}
+		if s.press(n) {
 			return
 		}
 		if v, ok := e.scriptPopup(); ok {

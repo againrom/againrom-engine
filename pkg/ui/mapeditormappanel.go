@@ -280,14 +280,13 @@ func (e *MapEditor) defeatLine(f InspectionMapFacts) mapLine {
 	return l
 }
 
-func (e *MapEditor) panelSpec() (popupSpec, []mapLine) {
+func (e *MapEditor) panelSpec() popupSpec {
 	s := popupSpec{Title: e.word("editor.panel.title"), TitleHelp: e.word("editor.panel.hint"), At: e.keptCorner(popList), Bounds: e.popupBounds(), Room: e.mapArea(), Fit: true}
 	p, ok := e.mapPanel()
 	if !ok {
-		return s, nil
+		return s
 	}
-	lines := e.panelLines(p.MapFacts(), e.panelFindings())
-	for _, l := range lines {
+	for _, l := range e.panelLines(p.MapFacts(), e.panelFindings()) {
 		kind := popupText
 		if l.link != linkNone {
 			kind = popupLink
@@ -296,14 +295,14 @@ func (e *MapEditor) panelSpec() (popupSpec, []mapLine) {
 		if l.warn {
 			ink = editorWarning
 		}
-		r := popupRow{Kind: kind, Label: l.label, Value: l.value, Ink: ink}
+		r := popupRow{Kind: kind, Label: l.label, Value: l.value, Ink: ink, Press: func() { e.panelFollowLine(l) }}
 		if strings.ContainsAny(r.Value, "\r\n") {
 			r.Value, r.Tip = collapseGaps(r.Value), r.Value
 		}
 		s.Rows = append(s.Rows, r)
 	}
 	s.Width = naturalWidth(&s, e.font, e.bodyFont(), 0)
-	return s, lines
+	return s
 }
 
 // PanelOpen reports whether the Map panel is what the list popup shows.
@@ -334,19 +333,6 @@ func (e *MapEditor) controlPanelRowRect(n int) (image.Rectangle, bool) {
 		}
 	}
 	return image.Rectangle{}, false
-}
-
-// panelPress is a press on the panel.
-func (e *MapEditor) panelPress(p image.Point) {
-	s, _ := e.listSpec()
-	switch part, n := layoutPopup(s, e.font, e.bodyFont()).hit(p); part {
-	case popupClose:
-		e.cancelPopup(popList)
-	case popupRowLine, popupRowControl:
-		if links := e.listKeep.links; n < len(links) {
-			e.panelFollowLine(links[n])
-		}
-	}
 }
 
 // panelFollowLine opens the place a panel line names: its page, or its link.

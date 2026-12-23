@@ -1648,7 +1648,7 @@ func (e *MapEditor) groupSpec() (popupSpec, []int, bool) {
 		{Kind: popupText, Label: e.word("editor.group.player"), Value: strconv.Itoa(g.player)},
 		{Kind: popupText, Label: e.word("editor.group.members"), Value: strconv.Itoa(len(g.members)), Icons: e.memberIcons(g)},
 	}
-	s.Buttons, s.Disabled = []string{e.word("editor.group.delete")}, []bool{false}
+	s.button(e.word("editor.group.delete"), false, func() { e.removeGroupOf(g) })
 	fitButtons(&s, e.bodyFont())
 	for _, id := range g.members {
 		if id < len(e.doc.Records) {

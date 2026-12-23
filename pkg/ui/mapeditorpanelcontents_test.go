@@ -142,7 +142,7 @@ func TestMapDescriptionIsOneLinkedValue(t *testing.T) {
 	p.facts.Description = strings.TrimSpace(strings.Repeat("Hold the northern bridge. ", 24))
 	e, _ := mapPanelEditor(t, p, nil)
 	e.Layout(1920, 1080)
-	s, links := e.panelSpec()
+	s, links := e.panelSpec(), e.panelLines(p.MapFacts(), nil)
 	n := 0
 	for i, line := range links {
 		if line.link == linkDescription {

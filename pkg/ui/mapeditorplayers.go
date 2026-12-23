@@ -155,8 +155,10 @@ const (
 
 // playerHeadRows are the controls left of each matrix row, as rows that
 // stand in the row's head box: the human/computer switch, the player's
-// number, its name field and the cross that deletes it. placeHeadColumn
-// stands them in the grid's head column at their natural widths.
+// number, its name field and the cross that asks before the delete. A press
+// on a field selects the player and takes the keyboard, Enter writing it as
+// one edit. placeHeadColumn stands them in the grid's head column at their
+// natural widths.
 func (e *MapEditor) playerHeadRows(m *relationMatrix, g *popupGrid) []popupRow {
 	focus, typed := e.playerTyping()
 	numberFocus, number := e.playerTypingField(playerNumberField)
@@ -165,14 +167,21 @@ func (e *MapEditor) playerHeadRows(m *relationMatrix, g *popupGrid) []popupRow {
 	add := func(r popupRow, col int) {
 		rows, cols = append(rows, r), append(cols, col)
 	}
+	typing := func(i int, key string) func() {
+		return func() {
+			if focus, _ := e.playerTypingField(key); focus != i {
+				e.typePlayerField(m.players[i], key)
+			}
+		}
+	}
 	for i := range m.players {
 		head := i + 1
 		if f := m.control[i]; f.Key != "" {
-			add(popupRow{Kind: popupSwitch, Value: e.controlName(f.Value), HeadOf: head}, 0)
+			add(popupRow{Kind: popupSwitch, Value: e.controlName(f.Value), HeadOf: head, Press: func() { e.playerControlTurn(i) }}, 0)
 		}
 		add(popupRow{Kind: popupText, Value: strconv.Itoa(m.players[i] + 1), HeadOf: head}, 1)
 		if f := m.names[i]; f.Key != "" {
-			name := popupRow{Kind: popupEdit, Value: f.TextValue, HeadOf: head}
+			name := popupRow{Kind: popupEdit, Value: f.TextValue, HeadOf: head, Press: typing(i, playerNameField)}
 			if focus == i {
 				name.Value, name.Focus = typed, true
 				name.Edit = e.inputView(editorTextSpan{0, len([]rune(typed))}, false)
@@ -180,7 +189,8 @@ func (e *MapEditor) playerHeadRows(m *relationMatrix, g *popupGrid) []popupRow {
 			add(name, 2)
 		}
 		if f := m.numbers[i]; f.Key != "" {
-			row := popupRow{Kind: popupEdit, Label: e.word("editor.player.number"), Value: fieldInput(f), Tip: e.word("editor.player.number.tip"), HeadOf: head}
+			row := popupRow{Kind: popupEdit, Label: e.word("editor.player.number"), Value: fieldInput(f), Tip: e.word("editor.player.number.tip"), HeadOf: head,
+				Press: typing(i, playerNumberField)}
 			if numberFocus == i {
 				row.Value, row.Focus = number, true
 				row.Edit = e.inputView(editorTextSpan{0, len([]rune(number))}, false)
@@ -188,7 +198,8 @@ func (e *MapEditor) playerHeadRows(m *relationMatrix, g *popupGrid) []popupRow {
 			add(row, 3)
 		}
 		// The first player is the one the map cannot lose.
-		add(popupRow{Kind: popupText, Buttons: []string{e.word("editor.players.delete")}, Disabled: []bool{m.players[i] == 0}, Tip: e.word("editor.players.delete.tip"), HeadOf: head}, 4)
+		add(popupRow{Kind: popupText, Buttons: []string{e.word("editor.players.delete")}, Disabled: []bool{m.players[i] == 0}, Tip: e.word("editor.players.delete.tip"), HeadOf: head,
+			Button: func(int) { e.askPlayerDelete(m.players[i]) }}, 4)
 	}
 	placeHeadColumn(g, rows, cols, e.bodyFont())
 	return rows
@@ -267,32 +278,12 @@ func (e *MapEditor) playerTypingField(key string) (int, string) {
 	return -1, ""
 }
 
-// playerHeadPress is a press on a matrix row's own control: the switch
-// sets the other control as one edit, the name or number field selects the
-// player and takes the keyboard, Enter writing it as one edit, and the
-// cross asks before the delete.
-func (e *MapEditor) playerHeadPress(row popupRow) {
+// playerControlTurn sets player row i's other control as one edit.
+func (e *MapEditor) playerControlTurn(i int) {
 	m := e.relationMatrixOf()
-	i := row.HeadOf - 1
-	if i < 0 || i >= len(m.players) {
-		return
-	}
-	switch {
-	case row.Kind == popupSwitch:
-		f := m.control[i]
-		if _, err := e.commandSetField(fieldEdit{Kind: KindPlayer, Index: m.players[i], Value: InspectionFieldValue{Key: f.Key, Value: 1 - min(1, max(0, f.Value))}}); err != nil {
-			e.message = err.Error()
-		}
-	case row.Kind == popupEdit:
-		key := playerNameField
-		if row.Label == e.word("editor.player.number") {
-			key = playerNumberField
-		}
-		if focus, _ := e.playerTypingField(key); focus != i {
-			e.typePlayerField(m.players[i], key)
-		}
-	case len(row.Buttons) > 0:
-		e.askPlayerDelete(m.players[i])
+	f := m.control[i]
+	if _, err := e.commandSetField(fieldEdit{Kind: KindPlayer, Index: m.players[i], Value: InspectionFieldValue{Key: f.Key, Value: 1 - min(1, max(0, f.Value))}}); err != nil {
+		e.message = err.Error()
 	}
 }
 

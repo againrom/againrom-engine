@@ -239,7 +239,7 @@ func TestMapEditorPlaceNamesStayTheRegistryNames(t *testing.T) {
 			t.Errorf("%s: the Objects list is %q", lang, rows)
 		}
 		chromeClick(e, barPoint(t, e, "trees"))
-		e.brushRowButton(0, 0)
+		e.brushPopupRows()[0].Button(0)
 		if rows := e.brushRows(); len(rows) != 76 || rows[1] != "Tree 1" || rows[75] != "Tree 75" {
 			t.Errorf("%s: the One kind list holds %d rows", lang, len(rows))
 		}
@@ -278,7 +278,7 @@ func TestMapEditorForestTicksInTheGridOnly(t *testing.T) {
 		if got := e.forestTicked(); len(got) != 1 {
 			t.Fatalf("%s: a grid press ticked %v", lang, got)
 		}
-		e.brushRowButton(0, 0)
+		e.brushPopupRows()[0].Button(0)
 		if s := mustListSpec(t, e); s.List == nil || s.Grid != nil {
 			t.Fatalf("%s: the One kind window shows a list %v, a grid %v", lang, s.List != nil, s.Grid != nil)
 		}
