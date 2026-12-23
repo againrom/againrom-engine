@@ -190,7 +190,6 @@ and adds the new file to the table below.
 | `docs/divergences/unknown/base/combat.md` |
 | `docs/divergences/unknown/base/magic.md` |
 | `docs/divergences/unknown/base/menus.md` |
-| `docs/divergences/unknown/base/mods.md` |
 | `docs/divergences/unknown/base/saves.md` |
 | `docs/divergences/unknown/base/simulation.md` |
 | `docs/divergences/unknown/rom1/audio.md` |
@@ -199,15 +198,10 @@ and adds the new file to the table below.
 | `docs/divergences/unknown/rom1/characters.md` |
 | `docs/divergences/unknown/rom1/client.md` |
 | `docs/divergences/unknown/rom1/combat-orders.md` |
-| `docs/divergences/unknown/rom1/combat.md` |
 | `docs/divergences/unknown/rom1/dialogue.md` |
 | `docs/divergences/unknown/rom1/magic-casting.md` |
 | `docs/divergences/unknown/rom1/magic.md` |
-| `docs/divergences/unknown/rom1/menus.md` |
 | `docs/divergences/unknown/rom1/presentation.md` |
-| `docs/divergences/unknown/rom1/saves-actions.md` |
-| `docs/divergences/unknown/rom1/saves-city.md` |
-| `docs/divergences/unknown/rom1/saves-entities.md` |
 | `docs/divergences/unknown/rom1/saves-original.md` |
 | `docs/divergences/unknown/rom1/simulation-pursuit.md` |
 | `docs/divergences/unknown/rom1/simulation.md` |

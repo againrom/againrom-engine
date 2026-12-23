@@ -70,13 +70,6 @@ func (w *World) chooseTarget(i int, candidates []int, order uint8, ranking targe
 		if !ok {
 			continue
 		}
-		if row.preferred != nil && winner >= 0 && row.preferred(w.entities[winner]) != row.preferred(w.entities[ci]) {
-			if row.preferred(w.entities[winner]) {
-				continue
-			}
-			winner, best = ci, cost
-			continue
-		}
 		if cost < best || row.ties == tieLater && cost == best {
 			winner, best = ci, cost
 		}
@@ -93,13 +86,11 @@ const (
 )
 
 // targetRow is one ranking's data: the key a candidate ranks by and whether it
-// is a candidate at all, which candidate an equal key keeps, and the class
-// that outranks any key. A row without a key engages each candidate in turn
-// instead.
+// is a candidate at all, and which candidate an equal key keeps. A row without
+// a key engages each candidate in turn instead.
 type targetRow struct {
-	key       func(w *World, i, ci int, order uint8) (int32, bool)
-	ties      targetTie
-	preferred func(Entity) bool
+	key  func(w *World, i, ci int, order uint8) (int32, bool)
+	ties targetTie
 }
 
 var targetRows = [...]targetRow{
@@ -109,7 +100,7 @@ var targetRows = [...]targetRow{
 	targetTurn: {ties: tieLater, key: func(w *World, i, ci int, _ uint8) (int32, bool) {
 		return facingArc(w.entities[i].Facing, w.headingBetween(w.entities[i], w.entities[ci])), true
 	}},
-	targetCover: {preferred: coverPreferred, key: func(w *World, i, ci int, _ uint8) (int32, bool) {
+	targetCover: {key: func(w *World, i, ci int, _ uint8) (int32, bool) {
 		if w.targetVetoed(i, ci) {
 			return 0, false
 		}

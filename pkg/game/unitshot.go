@@ -106,9 +106,12 @@ func (mw *mapWorld) shotEnds(p sim.SavedProjectile, row sim.SavedProjectileDrive
 	return from, to
 }
 
-// shotHeight is a record's own height now, moved as its position is
-// (ANIM-PROJ-025).
+// shotHeight is a record's own height now: the z a save gave it (ANIM-561),
+// else one moved as its position is (ANIM-PROJ-025).
 func (mw *mapWorld) shotHeight(p sim.SavedProjectile, row sim.SavedProjectileDriver) int {
+	if p.Z != 0 {
+		return int(p.Z)
+	}
 	from, to := mw.shotEnds(p, row)
 	switch rules.EffectDriveOf(mw.spells().Game, p.Picture).Motion {
 	case rules.EffectFollow:

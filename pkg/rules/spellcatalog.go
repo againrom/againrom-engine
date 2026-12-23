@@ -29,6 +29,8 @@ type GameSpell struct {
 	Book, Scroll bool
 	Arm          uint16
 	BookTarget   BookTarget
+	// ScrollUnit: a scroll of the spell wants a unit (AI-1625).
+	ScrollUnit bool
 }
 
 const (
@@ -43,31 +45,31 @@ var firstGameSpells = [...]GameSpell{
 	{Name: "Fire_Arrow", Slot: 1, Scroll: true, Arm: 1, BookTarget: BookTargetHostileUnit},
 	{Name: "Fire_Ball", Slot: 2, Book: true, Scroll: true, Arm: 2, BookTarget: BookTargetPoint},
 	{Name: "Wall_of_Fire", Slot: 3, Book: true, Scroll: true, Arm: 3, BookTarget: BookTargetPoint},
-	{Name: "Fire_Sacrifice", Slot: 4, Book: true, Scroll: true, Arm: 4, BookTarget: BookTargetUnit},
-	{Name: "Protection_from_Fire", Slot: 5, Book: true, Scroll: true, Arm: 5, BookTarget: BookTargetUnit},
-	{Name: "Heal", Slot: 13, Scroll: true, Arm: 6, BookTarget: BookTargetUnit},
+	{Name: "Fire_Sacrifice", Slot: 4, Book: true, Scroll: true, Arm: 4, BookTarget: BookTargetUnit, ScrollUnit: true},
+	{Name: "Protection_from_Fire", Slot: 5, Book: true, Scroll: true, Arm: 5, BookTarget: BookTargetUnit, ScrollUnit: true},
+	{Name: "Heal", Slot: 13, Scroll: true, Arm: 6, BookTarget: BookTargetUnit, ScrollUnit: true},
 	{Name: "Freezing_Cloud", Slot: 14, Book: true, Scroll: true, Arm: 7, BookTarget: BookTargetPoint},
 	{Name: "Poison_Cloud", Slot: 15, Book: true, Scroll: true, Arm: 8, BookTarget: BookTargetPoint},
 	{Name: "Acid_Stream", Slot: 16, Book: true, Scroll: true, Arm: 9, BookTarget: BookTargetPoint},
-	{Name: "Protection_from_Water", Slot: 17, Book: true, Scroll: true, Arm: 10, BookTarget: BookTargetUnit},
-	{Name: "Drain_Life", Scroll: true, Arm: 11},
+	{Name: "Protection_from_Water", Slot: 17, Book: true, Scroll: true, Arm: 10, BookTarget: BookTargetUnit, ScrollUnit: true},
+	{Name: "Drain_Life", Scroll: true, Arm: 11, ScrollUnit: true},
 	{Name: "Light", Slot: 12, Scroll: true, Arm: 12, BookTarget: BookTargetPoint},
-	{Name: "Lightning", Slot: 11, Book: true, Scroll: true, Arm: 13, BookTarget: BookTargetHostileUnit},
-	{Name: "Prismatic_Spray", Slot: 10, Book: true, Scroll: true, Arm: 14, BookTarget: BookTargetHostileUnit},
-	{Name: "Invisibility", Slot: 9, Book: true, Scroll: true, Arm: 15, BookTarget: BookTargetUnit},
-	{Name: "Protection_from_Air", Slot: 8, Book: true, Scroll: true, Arm: 16, BookTarget: BookTargetUnit},
+	{Name: "Lightning", Slot: 11, Book: true, Scroll: true, Arm: 13, BookTarget: BookTargetHostileUnit, ScrollUnit: true},
+	{Name: "Prismatic_Spray", Slot: 10, Book: true, Scroll: true, Arm: 14, BookTarget: BookTargetHostileUnit, ScrollUnit: true},
+	{Name: "Invisibility", Slot: 9, Book: true, Scroll: true, Arm: 15, BookTarget: BookTargetUnit, ScrollUnit: true},
+	{Name: "Protection_from_Air", Slot: 8, Book: true, Scroll: true, Arm: 16, BookTarget: BookTargetUnit, ScrollUnit: true},
 	{Name: "Darkness", Scroll: true, Arm: 17},
-	{Name: "Shield", Slot: 24, Scroll: true, Arm: 18, BookTarget: BookTargetUnit},
+	{Name: "Shield", Slot: 24, Scroll: true, Arm: 18, BookTarget: BookTargetUnit, ScrollUnit: true},
 	{Name: "Wall_of_Earth", Slot: 23, Book: true, Scroll: true, Arm: 19, BookTarget: BookTargetPoint},
-	{Name: "Stone_Curse", Slot: 22, Book: true, Scroll: true, Arm: 20, BookTarget: BookTargetHostileUnit},
+	{Name: "Stone_Curse", Slot: 22, Book: true, Scroll: true, Arm: 20, BookTarget: BookTargetHostileUnit, ScrollUnit: true},
 	{Name: "Meteor_Storm", Slot: 21, Book: true, Scroll: true, Arm: 21, BookTarget: BookTargetPoint},
-	{Name: "Protection_from_Earth", Slot: 20, Book: true, Scroll: true, Arm: 22, BookTarget: BookTargetUnit},
-	{Name: "Bless", Slot: 6, Book: true, Scroll: true, Arm: 23, BookTarget: BookTargetUnit},
-	{Name: "Haste", Slot: 7, Book: true, Scroll: true, Arm: 24, BookTarget: BookTargetUnit},
-	{Name: "Control_Spirit", Slot: 18, Book: true, Scroll: true, Arm: 25, BookTarget: BookTargetPoint},
+	{Name: "Protection_from_Earth", Slot: 20, Book: true, Scroll: true, Arm: 22, BookTarget: BookTargetUnit, ScrollUnit: true},
+	{Name: "Bless", Slot: 6, Book: true, Scroll: true, Arm: 23, BookTarget: BookTargetUnit, ScrollUnit: true},
+	{Name: "Haste", Slot: 7, Book: true, Scroll: true, Arm: 24, BookTarget: BookTargetUnit, ScrollUnit: true},
+	{Name: "Control_Spirit", Slot: 18, Book: true, Scroll: true, Arm: 25, BookTarget: BookTargetPoint, ScrollUnit: true},
 	{Name: "Teleport", Slot: 19, Book: true, Scroll: true, Arm: 26, BookTarget: BookTargetPoint},
-	{Name: "Curse", Scroll: true, Arm: 27},
-	{Name: "Slow", Arm: 28},
+	{Name: "Curse", Scroll: true, Arm: 27, ScrollUnit: true},
+	{Name: "Slow", Arm: 28, ScrollUnit: true},
 }
 
 var secondGameSpells = [...]GameSpell{
@@ -304,6 +306,12 @@ func SpellArm(g SpellGame, id int) uint16 {
 		return s.Arm
 	}
 	return SpellArmNone
+}
+
+// SpellScrollUnit reports whether a scroll of spell id wants a unit in game.
+func SpellScrollUnit(g SpellGame, id int) bool {
+	s, ok := GameSpellOf(g, id)
+	return ok && s.ScrollUnit
 }
 
 // SpellBookTarget is spell id's book target predicate in game.

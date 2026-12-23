@@ -2,6 +2,7 @@ package game
 
 import (
 	"againrom/pkg/base"
+	"againrom/pkg/data"
 	"againrom/pkg/ui"
 )
 
@@ -40,12 +41,21 @@ func (f *FrontEnd) NewGameMission() int {
 // Obtaining the opener commits nothing, as NewGameOpener's own.
 func (f *FrontEnd) DirectNewGame(n int) ui.MapOpener {
 	return func() (*ui.Viewer, ui.MapTick, ui.MapOrder, ui.MapCadence, ui.MapAffect, ui.MapAdvance, ui.MapAttack, ui.MapGrab, ui.MapStance, ui.MapMarch, error) {
-		open, err := f.prepareNewGameWith(n, 0, MissionParty(f.StartWeapon.Value(), f.Bodies, f.Table))
+		open, err := f.prepareNewGameWith(n, 0, missionPartyOf(baseHeroSpread(f.Base().Profile), false, f.StartWeapon.Value(), f.Bodies, f.Table))
 		if err != nil {
 			return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, err
 		}
 		return open()
 	}
+}
+
+// baseHeroSpread is the statistics of the hero a base without the generation
+// screen opens with.
+func baseHeroSpread(p base.Profile) data.Spread {
+	if s := p.Limits.HeroStats; s != [4]int32{} {
+		return data.Spread{Body: s[0], Reaction: s[1], Mind: s[2], Spirit: s[3]}
+	}
+	return PartySpread()
 }
 
 // profile is the profile the install was detected as; no install is the zero
@@ -74,9 +84,6 @@ func (f *FrontEnd) BaseLines() []string {
 	l := m.Profile.Limits
 	if l.NoCharacterGeneration {
 		lines = append(lines, "againrom: base limit: "+f.campaign().newGameLimit(m.Profile))
-	}
-	if l.OriginalSaveRefusal != "" {
-		lines = append(lines, "againrom: base limit: loading an original save is refused: "+l.OriginalSaveRefusal)
 	}
 	for _, n := range l.Notes {
 		lines = append(lines, "againrom: base limit: "+n)

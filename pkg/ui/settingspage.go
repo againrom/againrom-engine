@@ -251,17 +251,16 @@ func (a *App) settingsKey(p settingsPage, in appInput) bool {
 		return true
 	}
 	if (in.Up || in.Down) && c.kind == settingsRadio {
-		// Focused arrows move the group's own selection and keep the focus
-		// (MENU-123); past the group's end they move to the next control
-		// (DIV-2592).
+		// Focused arrows move the group's own selection, stop at its ends
+		// and keep the focus (MENU-501).
 		n := c.group.Selected + 1
 		if in.Up {
 			n -= 2
 		}
 		if n >= 0 && n < len(c.group.Labels) {
 			c.set(n)
-			return true
 		}
+		return true
 	}
 	if key := pickerList.keyStep(in.Up, in.Down); key != 0 {
 		f.menuList.Move(key)

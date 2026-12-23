@@ -74,9 +74,9 @@ type Limits struct {
 	// DefaultFirstMission.
 	FirstMission int
 
-	// OriginalSaveRefusal, when not empty, is why loading an original save of
-	// this base is refused. It is shown after the engine's own refusal.
-	OriginalSaveRefusal string
+	// HeroStats are the Body, Reaction, Mind and Spirit of the hero such a new
+	// game opens with; zeros mean the engine's default hero.
+	HeroStats [4]int32
 
 	// Notes are the other stated limits, one sentence each.
 	Notes []string
@@ -210,7 +210,7 @@ var Profiles = []Profile{
 		Limits: Limits{
 			NoCharacterGeneration: true,
 			FirstMission:          41,
-			OriginalSaveRefusal:   "the demo's own save carries campaign inn arrays of different lengths, which the engine's original-save reader refuses",
+			HeroStats:             [4]int32{40, 36, 25, 17}, // MENU-486
 			Notes: []string{
 				"ships missions 41, 51 and 91 only; the campaign registry declares the full set",
 				"ships no character generation, document or training art",

@@ -1151,6 +1151,7 @@ type Viewer struct {
 	quickSpells      *ShortcutSlots // session-owned; never retained by an actor
 	quickSpellLabels []string
 	itemCastSink     MapItemCast
+	scrollWantsUnit  func(spell uint32) bool
 
 	// autocastSink is SetAutocastSink's own value (spellbook.go): where the
 	// autocast toggle leaves this package, nil for a viewer never given one.
@@ -1924,8 +1925,8 @@ func (v *Viewer) structurePlacements() []terrain.StructurePlacement {
 // freezeStructurePhases gives each animated structure its own phase: one more
 // per count of the shared counter while its sight state is seen, unmoved while
 // it is explored or black (TERR-STRUCT-102, DIV-1351). A structure that comes
-// back into sight goes on from the phase it stopped at. One first met in sight
-// starts in step with the counter, one first met out of sight at phase 0.
+// back into sight goes on from the phase it stopped at. One first met starts
+// at phase 0 (UNIT-700).
 //
 // A frozen structure keeps its last frame, not the base grid frame that
 // animate=false selects. A ruined one is unaffected: its arm of
@@ -1953,11 +1954,8 @@ func (v *Viewer) freezeStructurePhases(places []terrain.StructurePlacement, anim
 		if !stepped[id] {
 			stepped[id] = true
 			phase, met := v.structurePhase[id]
-			if v.placementSight(*p) == FogVisible {
+			if met && v.placementSight(*p) == FogVisible {
 				phase += step
-				if !met {
-					phase = live
-				}
 			}
 			v.structurePhase[id] = phase
 		}
@@ -4343,6 +4341,9 @@ func paletteRGBA(img *image.Paletted, x, y int) color.RGBA {
 // while animating, the static one otherwise. Split out of cellImage so the
 // choice is testable without an engine context.
 func (v *Viewer) resolveCell(word uint16, col, row int) terrain.TileRef {
+	if v.animate && v.graphics.StaticObjects {
+		return terrain.ResolveStillWith(word, v.grid.ModWater)
+	}
 	if v.animate && v.fogAt(col, row) == FogVisible {
 		return terrain.ResolveAnimatedWith(word, col, row, v.anim.Count(), v.grid.ModWater)
 	}

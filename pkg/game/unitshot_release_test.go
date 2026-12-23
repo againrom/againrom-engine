@@ -394,7 +394,8 @@ func installedShotArt(t *testing.T, f *FrontEnd, shots map[int32][2]int) map[int
 			for i, px := range fr.Pixels {
 				if px.Opaque {
 					c := table[px.Index]
-					ef.Pixels[i] = color.RGBA{R: c.R, G: c.G, B: c.B, A: 0xff}
+					twice := func(v uint8) uint8 { return uint8(min(2*int(v), 0xff)) } // SPR256-205
+					ef.Pixels[i] = color.RGBA{R: twice(c.R), G: twice(c.G), B: twice(c.B), A: 0xff}
 				}
 			}
 			frames = append(frames, ef)

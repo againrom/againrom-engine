@@ -1,7 +1,9 @@
 package game
 
 import (
+	"cmp"
 	"image"
+	"slices"
 
 	"againrom/pkg/data"
 	"againrom/pkg/sim"
@@ -106,7 +108,18 @@ func (mw *mapWorld) objectLightStamps(ents []sim.Entity) []ui.LightStamp {
 	return mw.wallFireLightStamps(out)
 }
 
-// structureLightStamps is the structure walk in ID order (DIV-4294): a class
+// structureLightRank orders the structure walk: buckets of the runtime id
+// ascending, in one bucket the later file record first (ANIM-449, UNIT-711).
+// File record 0 has runtime id 2 (SAV-ID-015).
+func structureLightRank(a, b sim.Structure) int {
+	bucket := func(s sim.Structure) uint32 { return ((uint32(s.ID) + 2) >> 4) % 17 }
+	if c := cmp.Compare(bucket(a), bucket(b)); c != 0 {
+		return c
+	}
+	return cmp.Compare(b.ID, a.ID)
+}
+
+// structureLightStamps is the structure walk (structureLightRank): a class
 // with a nonzero LightRadius R whose health word is positive writes one byte
 // to the (TileWidth+1)x(TileHeight+1) vertices of its rectangle moved by R-1
 // (TERR-LIGHT-285, TERR-LIGHT-286). The byte reads the viewer's tick counter
@@ -117,7 +130,9 @@ func (mw *mapWorld) structureLightStamps(out []ui.LightStamp) []ui.LightStamp {
 		return out
 	}
 	tick := int32(mw.view.AnimationCounter())
-	for _, s := range mw.world.Structures() {
+	structures := mw.world.Structures()
+	slices.SortFunc(structures, structureLightRank)
+	for _, s := range structures {
 		c := mw.view.StructureClass(s.Kind)
 		if c == nil || c.LightRadius == 0 || structureHealthWord(s) <= 0 {
 			continue

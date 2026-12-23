@@ -126,17 +126,21 @@ func pruneUndeclaredMissions(c Campaign, in *sav.CampaignProjection) []int {
 			return true
 		})
 	}
-	if len(in.InnNPC) == len(in.InnMission) {
-		var npcs, missions []uint16
-		for i, v := range in.InnMission {
+	var npcs, missions []uint16
+	for i := range max(len(in.InnNPC), len(in.InnMission)) {
+		if i < len(in.InnMission) {
+			v := in.InnMission[i]
 			if v != 0 && !declared(int(v)) {
 				drop(int(v))
 				continue
 			}
-			npcs, missions = append(npcs, in.InnNPC[i]), append(missions, v)
+			missions = append(missions, v)
 		}
-		in.InnNPC, in.InnMission = npcs, missions
+		if i < len(in.InnNPC) {
+			npcs = append(npcs, in.InnNPC[i])
+		}
 	}
+	in.InnNPC, in.InnMission = npcs, missions
 	in.TCMission, in.ShopMission = candidates(in.TCMission), candidates(in.ShopMission)
 	return dropped
 }

@@ -67,13 +67,13 @@ func indexedSheet(table []color.RGBA) []byte {
 // TestAnIndexedRowDrawsThroughTheTableItsPaletteBitNames: a row with A16 0
 // names a .256 sheet (REG-PROJ-087). Palette 0 draws it through the shared
 // projectiles.pal even when the sheet carries a table of its own, and
-// Palette 1 through the sheet's own (ANIM-CAST-027, PAL-PROJ-011); a hole
-// stays transparent.
+// Palette 1 through the sheet's own (ANIM-CAST-027, PAL-PROJ-011), each at
+// twice its colour (SPR256-205); a hole stays transparent.
 func TestAnIndexedRowDrawsThroughTheTableItsPaletteBitNames(t *testing.T) {
 	t.Parallel()
 
 	own := make([]color.RGBA, 6)
-	own[5] = color.RGBA{R: 0xaa, G: 0xbb, B: 0xcc}
+	own[5] = color.RGBA{R: 0x2a, G: 0x3b, B: 0xcc}
 	shared := make(color.Palette, 256)
 	for i := range shared {
 		shared[i] = color.RGBA{A: 0xff}
@@ -100,8 +100,8 @@ func TestAnIndexedRowDrawsThroughTheTableItsPaletteBitNames(t *testing.T) {
 		picture int
 		want    color.RGBA
 	}{
-		{1, color.RGBA{R: 0x11, G: 0x22, B: 0x33, A: 0xff}},
-		{4, color.RGBA{R: 0xaa, G: 0xbb, B: 0xcc, A: 0xff}},
+		{1, color.RGBA{R: 0x22, G: 0x44, B: 0x66, A: 0xff}},
+		{4, color.RGBA{R: 0x54, G: 0x76, B: 0xff, A: 0xff}},
 	} {
 		sheet := set.Sheet(tc.picture)
 		if sheet == nil || len(sheet.Frames) != 1 {

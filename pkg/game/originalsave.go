@@ -4,7 +4,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -757,12 +756,6 @@ func (f *FrontEnd) RestoreOriginal(saved []byte) (open ui.MapOpener, town bool, 
 // record the save carries, as a guest's win brings her back to the stash.
 // lost lists what a town save loaded under changed mods no longer holds.
 func (f *FrontEnd) restoreOriginal(saved []byte, guest *guestMission) (open ui.MapOpener, town bool, lost []ui.ModMismatchRow, err error) {
-	defer func() {
-		var inn innArrayError
-		if note := f.Base().Profile.Limits.OriginalSaveRefusal; err != nil && note != "" && errors.As(err, &inn) {
-			err = fmt.Errorf("%w (base %s: %s)", err, f.Base().ID(), note)
-		}
-	}()
 	src, err := f.originalSourceOf(saved)
 	if err != nil {
 		return nil, false, nil, err

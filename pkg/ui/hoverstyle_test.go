@@ -28,8 +28,8 @@ func TestHoverStyleDrawsItsInkOverItsShadow(t *testing.T) {
 	if got := shared.RGBAAt(hoverTextX, hoverTextY); got != popupTextColor {
 		t.Errorf("shared text pixel %v, want %v", got, popupTextColor)
 	}
-	if got := shared.RGBAAt(hoverTextX+1, hoverTextY+1); got != hoverFill {
-		t.Errorf("shared box drew %v right and down of the text, want the fill %v", got, hoverFill)
+	if got := shared.RGBAAt(hoverTextX+1, hoverTextY+1); got != popupTextShadow {
+		t.Errorf("shared box drew %v right and down of the text, want the shadow %v", got, popupTextShadow)
 	}
 }
 

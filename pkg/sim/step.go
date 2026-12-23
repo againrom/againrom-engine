@@ -433,8 +433,7 @@ func StepObserved(w *World, cmds []Command) []CastEvent {
 type Report struct {
 	Tick           uint64
 	ScriptMessages []int32
-	// TriggerTraces names each second-game one-shot trigger that passed its
-	// latch this step.
+	// TriggerTraces names each trigger that passed its latch this step.
 	TriggerTraces []TriggerTrace
 	Casts         []CastEvent
 	CastStarts    []CastStart
@@ -1022,10 +1021,8 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 		}
 		e = &w.entities[i]
 		if weaponRelease && e.AttackPhase != AttackCasting && e.PendingOrder.Kind == PendingScroll {
-			if w.cancelScroll(i) {
-				e = &w.entities[i]
-				e.PendingOrder = PendingOrder{Kind: PendingRelease}
-			}
+			w.loseScroll(id)
+			e = &w.entities[i]
 		}
 		// Completion is observed separately from the next executor invocation.
 		w.observeRetreatCompletion(i)

@@ -387,15 +387,13 @@ func (w *World) cellIndex(x, y int32) (int, bool) {
 	return int(y)*int(w.bounds.Width) + int(x), true
 }
 
-// A terrain search reads the whole footprint without units. A local search
-// reads dynamic occupancy at the cells selected by the game profile. The
-// full-footprint check uses the same search to test a wide mover's passage.
+// Both relations read the mover's whole footprint; the unit relation reads
+// occupancy too (AI-1623).
 type relation uint8
 
 const (
 	terrainRelation relation = iota
 	unitRelation
-	footprintRelation
 )
 
 // dynamicWindow is the near search's half-width: it may label the cells within
@@ -755,11 +753,7 @@ func (w *World) open(s *routeScratch, r relation, self int, x, y int32) bool {
 	if r == terrainRelation {
 		return w.terrainOpenSize(e.Domain, e.TokenSize, x, y)
 	}
-	size := uint8(1)
-	if w.game.nearSearchFootprint || r == footprintRelation {
-		size = e.TokenSize
-	}
-	return w.cellsOpen(s, self, x, y, size, true)
+	return w.cellsOpen(s, self, x, y, e.TokenSize, true)
 }
 
 // label is (x, y)'s label as it stands, and whether it has one.

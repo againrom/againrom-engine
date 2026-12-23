@@ -77,6 +77,16 @@ func ResolveAnimatedWith(word uint16, col, row int, animCtr uint32, modWater fun
 	return TileRef{Slot: (waterGroupBase+phase)*blendColumns + b, Sub: sub, Water: true}
 }
 
+// ResolveStillWith is ResolveWith with every water class at phase 0, the
+// water of the Animation option switched off (ANIM-575).
+func ResolveStillWith(word uint16, modWater func(uint16) bool) TileRef {
+	g, b, sub := splitTileWord(word)
+	if !IsWaterGroup(g) {
+		return ResolveWith(word, modWater)
+	}
+	return TileRef{Slot: waterGroupBase*blendColumns + b, Sub: sub, Water: true}
+}
+
 // Tick cadence (TERR-ANIM-008). The game's own logic tick fires every
 // TickMillis ms, and the counter that drives WaterPhase advances by one per
 // tick.

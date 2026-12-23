@@ -471,8 +471,6 @@ func dimSlot(img *image.RGBA, box image.Rectangle) {
 	}
 }
 
-const pressedSlotLift = 45
-
 func liftPressedSlot(img *image.RGBA, box image.Rectangle) {
 	box = box.Intersect(img.Bounds())
 	for y := box.Min.Y; y < box.Max.Y; y++ {
@@ -486,9 +484,8 @@ func liftPressedSlot(img *image.RGBA, box image.Rectangle) {
 	}
 }
 
-func liftChannel(v uint8) uint8 {
-	return v + uint8((255-int(v))*pressedSlotLift/100)
-}
+// liftChannel is the selected cell's blend (SPR256-203).
+func liftChannel(v uint8) uint8 { return uint8(int(v)*12/16 + 63) }
 
 // quickSpellMarkInk is the digit ink of the mission spell bar's quick-spell
 // marks. It is its own value: the pack readout's ink changed in SHOP-108 and

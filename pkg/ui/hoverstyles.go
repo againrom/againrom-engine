@@ -15,7 +15,7 @@ import (
 type hoverStyleKey uint8
 
 const (
-	// hoverStyleShared is the shared hover help: popupTextColor, no shadow,
+	// hoverStyleShared is the shared hover help: popupTextColor, its shadow,
 	// lines trimmed, blank ones dropped and wrapped. Its row is a nil style.
 	hoverStyleShared hoverStyleKey = iota
 	// hoverStyleGame is the game's own hover style, from the generator

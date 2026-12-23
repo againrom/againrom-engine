@@ -73,7 +73,7 @@ func TestBaseRowsAndNotesStateTheProfile(t *testing.T) {
 		t.Fatalf("rows = %q", rows)
 	}
 	do(t, a, action{aSelectBase, 1})
-	for _, want := range []string{"rom1-demo (Rage of Mages demo 1.01; exact build)", "no character generation, new game opens mission 41", "original saves refused"} {
+	for _, want := range []string{"rom1-demo (Rage of Mages demo 1.01; exact build)", "no character generation, new game opens mission 41"} {
 		if !strings.Contains(a.status, want) || a.statusBad {
 			t.Fatalf("status %q lacks %q", a.status, want)
 		}

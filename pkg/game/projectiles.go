@@ -384,7 +384,19 @@ func sheetEffectFrames(sheet *installSheet, shared bool, sharedTable *[256]color
 	if shared {
 		table = sharedTable
 	}
+	if table != nil {
+		table = projectileShades(*table)
+	}
 	return sheet.effectFrames(table)
+}
+
+// projectileShades is a .256 projectile's colour table at shade row 0, which
+// every flying one takes: no cell light and no fog (SPR256-205).
+func projectileShades(table [256]color.RGBA) *[256]color.RGBA {
+	for i, c := range table {
+		table[i] = terrain.SpriteRGBA(c, [3]uint8{}, 0, false)
+	}
+	return &table
 }
 
 // effectSheetFrames is effectFrames over the bytes of a sheet.
@@ -422,9 +434,8 @@ func sharedProjectileTable(src terrain.EntrySource) *[256]color.RGBA {
 // It is nil when that table is missing or the stream will not decode.
 //
 // The format has no coverage, so an opaque pixel takes its entry at full
-// opacity and a hole stays the zero value. The draw's light level, the own
-// table's tint and the "b" sibling sheet are not applied: which shade level
-// the engine passes is not published (DIV-1454).
+// opacity and a hole stays the zero value. The own table's tint is not applied
+// (DIV-1454).
 func indexedEffectFrames(src terrain.EntrySource, addr string, shared bool, sharedTable *[256]color.RGBA) []*terrain.EffectFrame {
 	return loadEffectFrames(src, addr, sheetKind256, shared, sharedTable)
 }

@@ -353,7 +353,7 @@ func (w *World) pursuitRefused(s *routeScratch, i int) bool {
 		return false
 	}
 	t := w.entities[ti]
-	route, ok := w.searchRoute(s, i, footprintRelation, noWindow, w.farBudgetFor(i), settleOrdered, t.X, t.Y)
+	route, ok := w.searchRoute(s, i, unitRelation, noWindow, w.farBudgetFor(i), settleOrdered, t.X, t.Y)
 	if !ok {
 		return true
 	}

@@ -51,7 +51,7 @@ func sessionCases() []sessionCase {
 			binary.LittleEndian.PutUint32(b[alm.FileHeaderSize+alm.RecordHeaderSize+alm.MetaWord70:], 2)
 			return b
 		},
-		dir: "rom1", file: "char0000.chr",
+		dir: "rom1", file: "game0000.chr",
 		record: func(t *testing.T) []byte {
 			b, err := alch.Write(alch.Character{Name: []byte("Stored"), Flags: alch.FlagShort, Stats: [4]uint32{31, 27, 22, 26}})
 			if err != nil {

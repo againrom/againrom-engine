@@ -257,7 +257,9 @@ var residueCarriers = []residueCarrier{
 			snapshot: restorePendingCommands,
 			saved: func(l residueLoad) error {
 				if l.a.Pending != nil {
-					return l.mw.restoreCurrentPending(l.a.Pending, l.objects)
+					if err := l.mw.restoreCurrentPending(l.a.Pending, l.objects); err != nil || len(l.a.Pending.Commands) != 0 {
+						return err
+					}
 				}
 				for _, o := range l.a.Options {
 					l.mw.applyGameOption(o.Option, o.Value)
@@ -552,13 +554,11 @@ func restoreAttackClocks(mw *mapWorld, r SnapshotResidue) {
 	}
 }
 
+// capturePendingCommands writes no waiting command (SAV-1951): only the game
+// options among them, which the save keeps. A file with a queue still loads.
 func capturePendingCommands(mw *mapWorld, r *SnapshotResidue) {
 	r.PendingGameOptions = pendingGameOptions(mw.pending, mw.localSlot)
-	r.PendingQueue = &SnapshotPendingQueue{Commands: append([]sim.Command(nil), mw.pending...)}
-	if len(mw.pending) != 0 {
-		r.PendingQueue.Ignored = make([]bool, len(mw.pending))
-		copy(r.PendingQueue.Ignored, mw.pendingIgnored)
-	}
+	r.PendingQueue = &SnapshotPendingQueue{}
 	for id := range mw.commanded {
 		r.Commanded = append(r.Commanded, uint32(id))
 	}
@@ -568,7 +568,8 @@ func restorePendingCommands(mw *mapWorld, r SnapshotResidue) {
 	if r.PendingQueue != nil {
 		mw.pending = slices.Clone(r.PendingQueue.Commands)
 		mw.pendingIgnored = slices.Clone(r.PendingQueue.Ignored)
-	} else {
+	}
+	if len(mw.pending) == 0 {
 		for _, order := range r.PendingGameOptions {
 			mw.applyGameOption(order.Option, order.Value)
 		}

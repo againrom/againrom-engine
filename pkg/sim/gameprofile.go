@@ -33,9 +33,9 @@ type gameProfile struct {
 	// marksHandOver: a hand-over marks the unit it gives (R2-ENGINE-1745);
 	// the first game's routine stores no such mark (PARTY-JOIN-025).
 	marksHandOver bool
-	// tracesTriggers: the runner reports a one-shot trigger it ran, for the
-	// Alt+T trace line (R2-ENGINE-4293).
-	tracesTriggers bool
+	// tracesOnceOnly: the runner reports only a one-shot trigger it ran, for
+	// the Alt+T trace lines (R2-ENGINE-4293), not each one (TRIG-275).
+	tracesOnceOnly bool
 	// selfMark: which units the map build's Self loop marks
 	// (MarkSelfDiplomacy).
 	selfMark               selfMarkRule
@@ -121,8 +121,7 @@ type gameProfile struct {
 	// (rayReachRules, R2-ENGINE-1766).
 	rayReach rayReachRule
 	// bookWalkNoFallback: the engage book walk has no fallback row.
-	bookWalkNoFallback  bool
-	nearSearchFootprint bool
+	bookWalkNoFallback bool
 	// retreatMode: the rule that turns a retreat setting into thresholds
 	// (retreatModeRules).
 	retreatMode retreatModeRule
@@ -314,7 +313,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				creatureAim:                firstGameCreatureAim,
 				suppressedRewards:          false,
 				marksHandOver:              false,
-				tracesTriggers:             false,
+				tracesOnceOnly:             false,
 				selfMark:                   selfMarkNone,
 				fillsEmptyCreatureBook:     false,
 				deathRollAt64:              false,
@@ -347,7 +346,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				blowRelation:               blowRelationBoth,
 				rayReach:                   rayReachAny,
 				bookWalkNoFallback:         false,
-				nearSearchFootprint:        false,
 				retreatMode:                retreatModeUniform,
 				slope:                      slopeShiftsSigned,
 				fleeSightExtra:             0,
@@ -395,7 +393,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				creatureAim:                secondGameCreatureAim,
 				suppressedRewards:          true,
 				marksHandOver:              true,
-				tracesTriggers:             true,
+				tracesOnceOnly:             true,
 				selfMark:                   selfMarkComputerUnits,
 				fillsEmptyCreatureBook:     true,
 				deathRollAt64:              true,
@@ -428,7 +426,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				blowRelation:               blowRelationAreaGated,
 				rayReach:                   rayReachKeyed,
 				bookWalkNoFallback:         true,
-				nearSearchFootprint:        true,
 				retreatMode:                retreatModeByClass,
 				slope:                      slopeShiftsMagnitude,
 				fleeSightExtra:             5,

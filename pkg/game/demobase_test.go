@@ -58,7 +58,7 @@ func TestDemoBaseIsDetected(t *testing.T) {
 		t.Fatalf("BaseID = %q", BaseID(info))
 	}
 	p := info.Base.Profile
-	if !p.Limits.NoCharacterGeneration || p.Mission() != 41 || p.Limits.OriginalSaveRefusal == "" {
+	if !p.Limits.NoCharacterGeneration || p.Mission() != 41 {
 		t.Fatalf("the demo profile states %+v", p.Limits)
 	}
 	front := demoFront(t)
@@ -66,7 +66,7 @@ func TestDemoBaseIsDetected(t *testing.T) {
 		t.Fatalf("front end base %s, generation art %v", front.Base(), front.ChargenAssets != nil)
 	}
 	lines := strings.Join(front.BaseLines(), "\n")
-	for _, want := range []string{"base rom1-demo (Rage of Mages demo 1.01; exact build)", "mission 41", "inn arrays"} {
+	for _, want := range []string{"base rom1-demo (Rage of Mages demo 1.01; exact build)", "mission 41"} {
 		if !strings.Contains(lines, want) {
 			t.Errorf("base lines lack %q:\n%s", want, lines)
 		}
@@ -132,10 +132,9 @@ func TestDemoBaseNewGameRunsTheFirstMission(t *testing.T) {
 	}
 }
 
-// The demo's own save is refused by the engine's original-save reader, and the
-// refusal names the base and the limit. It is read through a copy in a
-// temporary store.
-func TestDemoBaseOriginalSaveIsRefusedWithTheBaseLimit(t *testing.T) {
+// The demo's own save holds more inn NPCs than inn missions and loads
+// (TOWN-786). It is read through a copy in a temporary store.
+func TestDemoBaseOriginalSaveLoadsWithUnequalInnLists(t *testing.T) {
 	root := demoRoot(t)
 	saved, err := os.ReadFile(filepath.Join(root, "game9999.sav"))
 	if err != nil {
@@ -152,16 +151,13 @@ func TestDemoBaseOriginalSaveIsRefusedWithTheBaseLimit(t *testing.T) {
 	scenario := HeadlessScenario{Version: HeadlessScenarioVersion, Steps: []HeadlessStep{
 		{Command: "load", Target: "@first"},
 	}}
-	err = RunHeadlessScenario(front, app, scenario, io.Discard, io.Discard)
-	if err == nil {
-		t.Fatal("loading the demo's own save succeeded; the profile's stated limit is stale")
+	if err := RunHeadlessScenario(front, app, scenario, io.Discard, io.Discard); err != nil {
+		t.Fatal(err)
 	}
-	for _, want := range []string{"inn arrays are 3 NPCs and 2 missions", "base rom1-demo"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("refusal %q lacks %q", err, want)
-		}
+	if app.Screen() != ui.ScreenMap {
+		t.Fatalf("the loaded save shows screen %v", app.Screen())
 	}
-	if app.Screen() == ui.ScreenMap {
-		t.Fatal("a refused load entered a game")
+	if p := front.Town.progress; p == nil || len(p.innNPC) != 3 || len(p.innMission) != 3 || p.innMission[2] != 0 {
+		t.Fatalf("inn lists after LOAD %+v", p)
 	}
 }

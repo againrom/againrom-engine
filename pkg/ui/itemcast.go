@@ -14,6 +14,9 @@ type MapItemCast func(owner uint32, index int, key string, victim uint32, x, y i
 
 func (v *Viewer) SetItemCastSink(sink MapItemCast) { v.itemCastSink = sink }
 
+// SetScrollTargets sets which spells' scrolls want a unit (AI-1625).
+func (v *Viewer) SetScrollTargets(unit func(spell uint32) bool) { v.scrollWantsUnit = unit }
+
 func (v *Viewer) itemCastOwnerPresent(present []MapEntity, owner uint32) bool {
 	if !v.missionScreen.MultiUnitItemCast {
 		return len(present) == 1 && present[0].ID == owner && (v.localOwner == 0 || present[0].Owner == v.localOwner)

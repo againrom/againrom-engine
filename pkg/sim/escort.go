@@ -220,7 +220,9 @@ func (w *World) coverEngage(i, ti int) {
 			if cellOf(c).chebyshevTo(cellOf(&subject)) > radius {
 				return false
 			}
-			return !(lawDomain(c.Domain) == 3 && w.attackRange(ti) < 2) &&
+			// A flier stands in the air slot, which the cover does not read
+			// (AI-1622).
+			return lawDomain(c.Domain) != 3 &&
 				w.perceives(perception{purpose: perceiveGroup, members: group, target: ci, detect: detectEdge})
 		},
 	})
@@ -238,8 +240,6 @@ func (w *World) coverEngage(i, ti int) {
 	}
 	w.orderAttack(i, w.entities[at].ID)
 }
-
-func coverPreferred(c Entity) bool { return lawDomain(c.Domain) == 3 }
 
 func (w *World) acquireStanding(i int) {
 	if p := w.entities[i].PendingOrder.Kind; p != PendingNone && p != PendingRelease {

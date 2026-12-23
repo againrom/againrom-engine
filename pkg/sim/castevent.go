@@ -282,9 +282,18 @@ func (o *castObs) recordRelocation(e Entity, fromX, fromY int32) {
 	}
 }
 
-// TriggerTrace is one one-shot trigger the runner took past its latch: its
-// index and its condition and action counts (R2-ENGINE-4293).
-type TriggerTrace struct{ Index, Conditions, Actions int32 }
+// TriggerTrace is one trigger the runner took past its latch: its index, its
+// condition and action counts and its instants (TRIG-275, R2-ENGINE-4293).
+type TriggerTrace struct {
+	Index, Conditions, Actions int32
+	Instants                   []InstantTrace
+}
+
+// InstantTrace is one instant's index and type; Bad: the type has no arm.
+type InstantTrace struct {
+	Index, Op int32
+	Bad       bool
+}
 
 func (o *castObs) recordTriggerTrace(t TriggerTrace) {
 	if o != nil {

@@ -563,6 +563,10 @@ func defaultHeroName(t *mapload.Table, mage, female bool) string {
 // it off t, so the same bytes the generator's name field opens with name a
 // hero who never saw the field.
 func MissionPartyAs(mage bool, w *data.Weapon, list data.BodyList, t *mapload.Table) []mapload.PartyMember {
+	return missionPartyOf(PartySpread(), mage, w, list, t)
+}
+
+func missionPartyOf(spread data.Spread, mage bool, w *data.Weapon, list data.BodyList, t *mapload.Table) []mapload.PartyMember {
 	class, female := defaultChargenAxes()
 	if mage {
 		class = true
@@ -570,11 +574,11 @@ func MissionPartyAs(mage bool, w *data.Weapon, list data.BodyList, t *mapload.Ta
 		w, _ = resolveWeaponForSlot(true, female, shapes, materials, weapons, PartySkillSlot())
 	}
 	humans := missionHumans(t)
-	base, i, ok := data.ChargenBase(humans, class, female)
-	profile, face, book, cells := chargenProfile(base, ok, humans, i, constructorDefaultProfile())
+	row, i, ok := data.ChargenBase(humans, class, female)
+	profile, face, book, cells := chargenProfile(row, ok, humans, i, constructorDefaultProfile())
 	return assembleParty(partyInputs{
 		Name:    defaultHeroName(t, class, female),
-		Spread:  PartySpread(),
+		Spread:  spread,
 		Slot:    PartySkillSlot(),
 		Mage:    class,
 		Profile: profile,

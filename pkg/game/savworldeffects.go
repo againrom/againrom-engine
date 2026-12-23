@@ -237,8 +237,8 @@ func bindOriginalWorldEffects(ms *Mission, table *mapload.Table, src entrySource
 				meta.unavailable("projectile constructor-default or ambiguous source leaves remain unbound")
 				continue
 			}
-			if p.Action < 0 || p.Action > 255 || p.Dir < 0 || p.Dir > 255 || p.ActionDir < 0 || p.ActionDir > 255 || p.ActionTarget < 0 || p.ActionTarget > 65535 || p.Picture < 0 || p.Z != 0 || p.ActionZ != 0 || p.ActionPhase < 0 || int64(p.ActionPhase)+int64(p.ActionSegments) >= 2147483647 || p.ActionSegments < 0 || p.ActionSegments > 65535 {
-				meta.unavailable("projectile altitude or out-of-domain action continuation is unbound")
+			if p.Action < 0 || p.Action > 255 || p.Dir < 0 || p.Dir > 255 || p.ActionDir < 0 || p.ActionDir > 255 || p.ActionTarget < 0 || p.ActionTarget > 65535 || p.Picture < 0 || p.ActionPhase < 0 || int64(p.ActionPhase)+int64(p.ActionSegments) >= 2147483647 || p.ActionSegments < 0 || p.ActionSegments > 65535 {
+				meta.unavailable("projectile out-of-domain action continuation is unbound")
 				continue
 			}
 			if !registryTried {

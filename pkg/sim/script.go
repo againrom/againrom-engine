@@ -1065,7 +1065,7 @@ func (w *World) scriptPassObserved(tr *ScriptTrace, obs *castObs) {
 			continue
 		}
 		w.setLatch(t.Latch, 1)
-		if t.Once && w.game.tracesTriggers {
+		if t.Once || !w.game.tracesOnceOnly {
 			w.noteTriggerTrace(obs, int32(i), t)
 		}
 		decision := ScriptTriggerFired
@@ -1089,9 +1089,12 @@ func (w *World) scriptPassObserved(tr *ScriptTrace, obs *castObs) {
 	}
 }
 
-// noteTriggerTrace reports a one-shot trigger's index and the counts of its
-// used condition pairs and its actions (R2-ENGINE-4293, R2-ENGINE-4493).
+// noteTriggerTrace reports a trigger's index, the counts of its used condition
+// pairs and its actions, and its actions (R2-ENGINE-4293, R2-ENGINE-4493).
 func (w *World) noteTriggerTrace(obs *castObs, index int32, t ScriptTrigger) {
+	if obs == nil {
+		return
+	}
 	n := TriggerTrace{Index: index}
 	for _, p := range t.conditions() {
 		if p.Used {
@@ -1101,6 +1104,8 @@ func (w *World) noteTriggerTrace(obs *castObs, index int32, t ScriptTrigger) {
 	for _, k := range t.actions() {
 		if k != ScriptNone {
 			n.Actions++
+			in := w.script.instants[k]
+			n.Instants = append(n.Instants, InstantTrace{Index: k, Op: in.Op, Bad: !w.runsInstant(in)})
 		}
 	}
 	obs.recordTriggerTrace(n)
@@ -1757,13 +1762,14 @@ func (w *World) runInstant(in ScriptInstant) {
 }
 
 func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
-	op := w.game.scriptOps.instant[in.Op]
-	if !op.own && !w.scriptMachine().supportsInstant(in) && !w.game.runsGroupArm(in) {
-		return
-	}
-	if op.arm != nil {
+	if op := w.game.scriptOps.instant[in.Op]; op.arm != nil && w.runsInstant(in) {
 		op.arm(w, in, obs)
 	}
+}
+
+// runsInstant reports whether the game has an arm for the instant's type.
+func (w *World) runsInstant(in ScriptInstant) bool {
+	return w.game.scriptOps.instant[in.Op].own || w.scriptMachine().supportsInstant(in) || w.game.runsGroupArm(in)
 }
 
 // sharedInstantOps are the instant op bodies both games share, one row

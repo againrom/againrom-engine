@@ -36,10 +36,9 @@ func (s hSlider) Knob() image.Rectangle {
 	return image.Rect(k, s.Rect.Min.Y, k+sliderKnobHit, s.Rect.Max.Y)
 }
 
-// left and right are the endcap regions: one height from the left edge, and
-// the height minus 4 from the right, mirroring the vertical bar (MENU-119).
+// left and right are the endcap regions, the height minus 4 wide (MENU-502).
 func (s hSlider) left() image.Rectangle {
-	return image.Rect(s.Rect.Min.X, s.Rect.Min.Y, s.Rect.Min.X+s.Rect.Dy(), s.Rect.Max.Y)
+	return image.Rect(s.Rect.Min.X, s.Rect.Min.Y, s.Rect.Min.X+s.Rect.Dy()-4, s.Rect.Max.Y)
 }
 
 func (s hSlider) right() image.Rectangle {

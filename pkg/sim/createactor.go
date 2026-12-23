@@ -2,9 +2,13 @@ package sim
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"slices"
 )
+
+// ErrNoFreeCell is a creation that found no cell for the actor.
+var ErrNoFreeCell = errors.New("sim: created actor found no free cell")
 
 // actorSearch finds the cell a created actor stands on. n is the candidate
 // World holding the actor at index i, off the map; a search may draw from n's
@@ -121,7 +125,7 @@ func (w *World) createActor(template Entity, pack []ItemStack, worn [EquipSlots]
 	px, py, found := search(&n, i)
 	if !found || !p.inherited && !n.placeAt(i, px, py) {
 		w.keepCandidateDraws(&n, keepDraws)
-		return 0, fmt.Errorf("sim: created actor found no free cell")
+		return 0, ErrNoFreeCell
 	}
 	if p.inherited {
 		n.appendActorTraversal(id)

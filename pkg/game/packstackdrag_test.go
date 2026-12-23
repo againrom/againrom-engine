@@ -375,17 +375,17 @@ func TestReleasePackStackDragPendingSAVEAndCancellation(t *testing.T) {
 	packDragRequire(t, "queued before SAVE", r.pack(t), before)
 	cold := r.cold(t, "pending-gesture")
 	packDragRequire(t, "pending cold LOAD", cold.pack(t), before)
-	if len(cold.f.live.pending) != 1 || cold.f.live.pending[0] != sim.RearrangeCarried(cold.hero, 2, 1, true) {
-		t.Fatalf("cold pending queue = %+v, want exact source, destination and quantity", cold.f.live.pending)
+	if len(cold.f.live.pending) != 0 {
+		t.Fatalf("cold pending queue = %+v, want none (SAV-1951)", cold.f.live.pending)
 	}
-	if err := cold.app.HeadlessKey("0"); err != nil {
+	if err := r.app.HeadlessKey("0"); err != nil {
 		t.Fatal(err)
 	}
-	cold.drain(t)
+	r.drain(t)
 	want := slices.Clone(before)
 	want[0].Count += want[2].Count
 	want = slices.Delete(want, 2, 3)
-	packDragRequire(t, "resumed queued drag", cold.pack(t), want)
+	packDragRequire(t, "resumed queued drag", r.pack(t), want)
 }
 
 func TestReleasePackStackDragOwnerDoubleSpear(t *testing.T) {

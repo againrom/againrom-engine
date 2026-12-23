@@ -376,6 +376,9 @@ const (
 	creditsStepGap = 23 * time.Millisecond
 )
 
+// creditsBlankLogo is a logo line without a picture: it draws nothing (MENU-489).
+const creditsBlankLogo = "monolith"
+
 // creditsScroll is the number of one-pixel steps the roll has taken.
 func (a *App) creditsScroll() int { return a.media.steps }
 
@@ -416,7 +419,7 @@ func (a *App) composeCredits() *image.RGBA {
 		name, picture := CreditsLogoName(line)
 		if logo := a.media.roll.Logos[name]; logo != nil {
 			drawPicture(dst, logo, image.Pt((frame.W-logo.Bounds().Dx())/2, y), dst.Bounds(), pictureSrc)
-		} else if y > -a.creditsPitch() && y < frame.H && line != "" && !picture {
+		} else if y > -a.creditsPitch() && y < frame.H && line != "" && !picture && name != creditsBlankLogo {
 			drawTownShellText(dst, font, line, image.Rect(8, y, frame.W-8, y+a.creditsPitch()), color.RGBA{255, 255, 255, 255})
 		}
 	}

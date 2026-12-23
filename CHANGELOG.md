@@ -120,6 +120,29 @@ modder or developer can notice gets no entry.
 - [ROM1] In a shop opened during a mission, things dragged inside the pack now change places.
 - [BASE] A mage sent to cast at a target behind a closed passage keeps the order and casts once the way opens or the target comes within range; before, he forgot it. A mage whose staff is taken off during his swing now strikes a blow instead of stopping.
 - [BASE] A weapon can now carry any spell. Prismatic Spray, Blizzard and Meteor Storm go off on every blow or shot that hits a unit, and Control Spirit raises the one the weapon kills on its owner's side; a player's own hero does not rise. Before, Prismatic Spray and Control Spirit did nothing on a fighter's weapon.
+- [BASE] A scroll read while a mage strikes with a spell staff is now lost, and its spell comes after the blow for mana, as in the original; before, the scroll went back to the pack.
+- [ROM1] A unit told to cover another no longer leaves it to fight a flying creature.
+- [BASE] A big creature blocked at one corner now steps another way instead of trying the same step again.
+- [ROM1] With a scroll in hand the cast pointer now shows only over a unit when the scroll's spell needs one.
+- [ROM1] Arrows and spells in flight are now as bright as in the original.
+- [BASE] Light falls as in the original where the light of two buildings meets.
+- [BASE] Mills, flags and other moving buildings now start from their first picture when you first see them.
+- [BASE] With Animation switched off the water now stands still too.
+- [BASE] The chosen spell in the spell book now has the brightness of the original.
+- [BASE] Hints under the pointer are now all in the gold of the original, with a shadow.
+- [BASE] In the options, chosen and pointed lines have the colours of the original, and the up and down keys stop at the ends of a group of choices.
+- [BASE] A slider in the options jumps to the pointer when you click beside its knob, as in the original.
+- [BASE] The Drop Gold window now has the frame and the centred lines of the original.
+- [ROM1] The mission scrolls on the world map stand where the original puts them and unroll in the same steps.
+- [ROM1] Music fades out and in with the steps of the original.
+- [ROM1] The credits leave the line of the third company blank, as the original does.
+- [BASE] A game saved in a mission no longer holds an order given under pause and not yet begun; after loading, give it again. The game you go on with still carries it out.
+- [ROM1] A shot loaded from a save of the original flies on at its height.
+- [ROM1] The save that comes with the demo now loads; before, the game refused it.
+- [ROM1] A new game of the demo now starts with the strength, reaction, mind and spirit the demo gives its hero.
+- [ROM1] The first character you make for a network game is now stored as game0000.chr, as in the original.
+- [ROM1] The trace switches of the cheat keys now show the script's lines on the map screen.
+- [BASE] The summon command now goes on to the next creature when one finds no place, and the kill command says nothing for a name nobody has.
 
 ### For map makers and modders
 

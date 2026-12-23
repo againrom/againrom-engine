@@ -19,9 +19,11 @@ import (
 //
 // IT DRAWS THROUGH THE SHARED HOVER BOX (composeHoverBox, MENU-128).
 
-// popupTextColor is the hover box's label ink: the label ramp's runtime
-// colour is Unknown (MENU-128), so the engine keeps the notice box's cream.
-var popupTextColor = color.RGBA{R: 0xf2, G: 0xe6, B: 0xc4, A: 0xff}
+// popupTextColor and popupTextShadow are the hover box's inks (TEXT-326).
+var (
+	popupTextColor  = color.RGBA{160, 120, 50, 255}
+	popupTextShadow = color.RGBA{8, 8, 8, 255}
+)
 
 // hoveredItemInfoAt is the popup text for whichever cell of the worn box,
 // the doll figure or the pack bar stands under the window pixel (x, y), or

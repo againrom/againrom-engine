@@ -200,7 +200,7 @@ func TestChoiceGroupChecksAndTipChecks(t *testing.T) {
 	tip := choiceGroup{Kind: choiceTipCheck, Rect: image.Rect(20, 20, 200, 52), Labels: []string{"A", "B"},
 		Pointer: image.Pt(100, 40), PointerOK: true, Off: off, On: on}
 	drawChoiceGroup(dst, f, tip)
-	for i, ink := range []color.RGBA{choiceIdleInk, choiceHotInk} {
+	for i, ink := range []color.RGBA{choiceHotInk, choiceTipInk} {
 		at, c := inkAt(t, f, "A", 42, 20+16*i+3, ink)
 		if dst.RGBAAt(at.X, at.Y) != c {
 			t.Fatalf("tip row %d label is not at (L+22,T+16i+3) in %v", i, ink)

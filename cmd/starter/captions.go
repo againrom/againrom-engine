@@ -140,7 +140,6 @@ const (
 	cHasLimits     captionID = "has-limits"
 	cInstallOf     captionID = "install-of"
 	cNoCharGen     captionID = "no-chargen"
-	cSavesRefused  captionID = "saves-refused"
 	cBadVolume     captionID = "bad-volume"
 	cPickerMission captionID = "picker-mission"
 	cBadMission    captionID = "bad-mission"
@@ -300,7 +299,6 @@ var captionRows = []captionRow{
 	row(cHasLimits, ", has limits", ", есть ограничения", ""),
 	row(cInstallOf, "%s install", "копия игры: %s", ""),
 	row(cNoCharGen, "no character generation, new game opens mission %d", "нет создания персонажа, новая игра открывает миссию %d", "main.txt: New Character, Mission Completed"),
-	row(cSavesRefused, "original saves refused", "оригинальные сохранения не принимаются", "dialogs.txt: Saved Games"),
 	row(cBadVolume, "volume %q is not a number from 0 to 100", "громкость %q - не число от 0 до 100", "dialogs.txt: Music volume"),
 	row(cPickerMission, "picker and mission cannot both be set", "выбор карты и номер миссии нельзя задать вместе", ""),
 	row(cBadMission, "mission %q is not a positive number", "миссия %q - не положительное число", ""),

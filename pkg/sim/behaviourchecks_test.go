@@ -116,14 +116,13 @@ func TestACoverRanksByEdgeDistance(t *testing.T) {
 	}
 }
 
-func TestACoverDropsFliersForAProtectedUnitOfReachBelowTwo(t *testing.T) {
+func TestACoverNeverEngagesAFlier(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		reach uint8
-		want  EntityID
 	}{
-		{"reach 1 drops the flier", 1, 3},
-		{"reach 2 prefers the flier", 2, 4},
+		{"reach 1", 1},
+		{"reach 2", 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			defender := withdrawalFighter(1, 2, 20, 20, 100)
@@ -135,8 +134,8 @@ func TestACoverDropsFliersForAProtectedUnitOfReachBelowTwo(t *testing.T) {
 			flier.Domain = DomainAir
 			w := engWorld(t, engRel(t, [3]uint32{2, 3, 1}, [3]uint32{3, 2, 1}), defender, subject, ground, flier)
 			w.coverEngage(0, 1)
-			if e := w.entities[0]; !e.HasAttackTarget || e.AttackTarget != tc.want {
-				t.Fatalf("defender engaged %d (%v), want %d", e.AttackTarget, e.HasAttackTarget, tc.want)
+			if e := w.entities[0]; !e.HasAttackTarget || e.AttackTarget != 3 {
+				t.Fatalf("defender engaged %d (%v), want the ground unit 3", e.AttackTarget, e.HasAttackTarget)
 			}
 		})
 	}

@@ -243,12 +243,12 @@ func TestFocusedRadioDownSelectsNextRow(t *testing.T) {
 	if focused() == gameMenuFormation || a.flow.optionValues()[GameOptionFormation] != 0 {
 		t.Fatalf("Tab: focus %v, selection %d", focused(), a.flow.optionValues()[GameOptionFormation])
 	}
-	// Past the last row, Down moves to the next control (DIV-2592).
+	// Past the last row, Down stays (MENU-501).
 	clickRect(t, a, gameOptionChoiceRect(gameMenuFormation, 2))
 	if err := a.HeadlessKey("down"); err != nil {
 		t.Fatal(err)
 	}
-	if focused() == gameMenuFormation || a.flow.optionValues()[GameOptionFormation] != 2 {
+	if focused() != gameMenuFormation || a.flow.optionValues()[GameOptionFormation] != 2 {
 		t.Fatalf("Down past the group: focus %v, selection %d", focused(), a.flow.optionValues()[GameOptionFormation])
 	}
 }

@@ -108,9 +108,9 @@ func paintTip(dst *image.RGBA, f *text.Font, t popupTip, ball image.Image) {
 	} else {
 		paintHoverBevel(dst, t.Rect, box, ball, shape)
 	}
-	ink := popupTextColor
+	ink, shadow := popupTextColor, &popupTextShadow
 	if s != nil {
-		ink = s.ink
+		ink, shadow = s.ink, s.shadow
 	}
 	over := dst
 	if shape.clip {
@@ -120,8 +120,8 @@ func paintTip(dst *image.RGBA, f *text.Font, t popupTip, ball image.Image) {
 	at := t.Rect.Min.Add(image.Pt(shape.textX, shape.textY))
 	for i, ln := range t.shown() {
 		x, y := at.X, at.Y+i*pitch
-		if s != nil && s.shadow != nil {
-			f.DrawFlat(over, ln, x+1, y+1, *s.shadow)
+		if shadow != nil {
+			f.DrawFlat(over, ln, x+1, y+1, *shadow)
 		}
 		f.Draw(over, ln, x, y, ink)
 	}
@@ -144,7 +144,7 @@ func paintTip(dst *image.RGBA, f *text.Font, t popupTip, ball image.Image) {
 // its bottom B one past its last row, so every side keeps a one-pixel margin
 // outside the bevel. Without a ball picture the corners stay unpainted. The
 // outlined box is the fill under a one-pixel outline. The text draws in
-// style s, or popupTextColor without a shadow when s is nil; a style's box
+// style s, or popupTextColor over its shadow when s is nil; a style's box
 // names the colours instead and its shape the geometry.
 func composeHoverBox(lines []string, f *text.Font, ball image.Image, s *hoverStyle) *image.RGBA {
 	if f == nil || len(lines) == 0 {

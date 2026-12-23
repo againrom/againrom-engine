@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -63,9 +64,7 @@ type chatCommandRow struct {
 	foldGold bool
 	// countFirst reads a summon count before the hero token.
 	countFirst bool
-	// replyTarget sends the reply for the Player the command named, and none
-	// when it named no Player.
-	replyTarget bool
+
 	// modifiers are the #modify arms, tested in order after the target word.
 	modifiers []chatModifierRow
 }
@@ -198,10 +197,7 @@ func (mw *mapWorld) runChatCommand(row chatCommandRow, arg string) bool {
 				break
 			}
 		}
-		switch {
-		case !row.replyTarget:
-			mw.cheatNotice(row.reply)
-		case found:
+		if found { // UNIT-721
 			mw.cheatReply(row.reply, target)
 		}
 	case chatPickupAll:
@@ -300,6 +296,9 @@ func (mw *mapWorld) chatSummon(row chatCommandRow, arg string, hero sim.Entity) 
 	template.ActorLoad.Source.HasOwner = true
 	for range count {
 		id, err := mw.world.ChatSummon(template, pack, worn, hero.X, hero.Y)
+		if errors.Is(err, sim.ErrNoFreeCell) {
+			continue // UNIT-698: no message, the next creature is tried
+		}
 		if err != nil {
 			mw.cheats.failure = err
 			break

@@ -66,6 +66,9 @@ func (m *MusicController) beginFade() {
 	}
 	f := &musicFade{volume: v, threshold: spec.Threshold, interval: time.Duration(spec.IntervalMS) * time.Millisecond,
 		terminal: t <= 0 || v <= -spec.Threshold}
+	if spec.PaceMS > 0 {
+		f.interval = time.Duration(spec.PaceMS) * time.Millisecond
+	}
 	f.due = m.now().Add(f.interval)
 	if !f.terminal {
 		q := spec.Threshold * spec.IntervalMS / t

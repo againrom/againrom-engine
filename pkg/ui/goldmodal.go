@@ -332,7 +332,7 @@ func (v *Viewer) goldModalBox() image.Rectangle {
 func (v *Viewer) goldModalLayout() controlLayout {
 	box := v.goldModalBox()
 	return controlLayout{
-		{id: int(goldFocusEdit), rect: image.Rect(box.Min.X+16, box.Min.Y+56, box.Max.X-16, box.Min.Y+84)},
+		{id: int(goldFocusEdit), rect: image.Rect(30, 65, 266, 85).Add(box.Min)}, // MENU-504
 		{id: int(goldFocusAction), rect: image.Rect(box.Min.X+16, box.Max.Y-48, box.Min.X+16+120, box.Max.Y-16)},
 		{id: int(goldFocusCancel), rect: image.Rect(box.Max.X-16-120, box.Max.Y-48, box.Max.X-16, box.Max.Y-16)},
 	}
@@ -490,10 +490,14 @@ func (v *Viewer) goldModalPresent() (*image.RGBA, image.Point, bool) {
 	box := v.goldModalBox()
 	size := box.Size()
 	img := image.NewRGBA(image.Rect(0, 0, box.Dx(), box.Dy()))
-	spec := Dialog{Box: image.Rectangle{Max: size}, Frames: []dialogFrame{{Spec: panelFrame(image.Rectangle{Max: size}, goldFill, invBorder)}}}
+	frame := panelFrame(image.Rectangle{Max: size}, goldFill, invBorder)
+	if v.dialogFrame.valid() {
+		frame = frameSpec{Kind: frameWindow, Rect: image.Rectangle{Max: size}, Art: v.dialogFrame} // MENU-506
+	}
+	spec := Dialog{Box: image.Rectangle{Max: size}, Frames: []dialogFrame{{Spec: frame}}}
 	edit, action, cancel := v.goldModalControls()
 	edit, action, cancel = edit.Sub(box.Min), action.Sub(box.Min), cancel.Sub(box.Min)
-	f := v.cardFont()
+	f := v.font
 	row := v.goldBox()
 	g := v.gold
 	g.clampEdit()
@@ -511,7 +515,13 @@ func (v *Viewer) goldModalPresent() (*image.RGBA, image.Point, bool) {
 		}
 		spec.Lines = []dialogLine{line(v.goldWord("gold.title"), image.Pt(16, 16))}
 		if w := row.labels; w[0] != "" {
-			spec.Lines = []dialogLine{line(w[0], image.Pt(16, 12)), line(w[1], image.Pt(16, 14+f.Height()))}
+			// MENU-504: two lines centred in x 20..276.
+			spec.Lines = nil
+			for i, s := range w {
+				width, _ := f.Measure(s)
+				spec.Lines = append(spec.Lines, dialogLine{Runs: []inkRun{{Text: s}}, Ink: pushButtonIdleInk, Shadow: 1,
+					At: image.Pt(20+centredOffset(256, width), 20+20*i)})
+			}
 		}
 		text := line(g.text, image.Point{})
 		spec.Edit = &dialogEdit{Field: e, Line: &text}

@@ -98,9 +98,8 @@ var firstCharacterFiles = characterStoreRow{dir: "rom1", ext: ".chr",
 		}
 		return h.Name, err
 	},
-	// The name's prefix text is unread and the original numbers by the
-	// selected row; this is the lowest free number (DIV-5242).
-	fileName: func(at int) (string, bool) { return fmt.Sprintf("char%04d.chr", at), at <= lastCharacterName },
+	// MENU-487
+	fileName: func(at int) (string, bool) { return fmt.Sprintf("game%04d.chr", at), at <= lastCharacterName },
 	record:   firstCharacterRecord, read: firstStoredCharacter}
 
 // secondCharacterFiles reads the .a2c files (R2-SESSION-022, R2-ENGINE-1840).

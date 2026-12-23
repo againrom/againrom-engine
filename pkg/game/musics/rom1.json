@@ -26,5 +26,5 @@
   },
   "towns": {},
   "areas": null,
-  "fade": {"duration-ms": 650, "threshold": 8000, "interval-ms": 50, "cite": ["MENU-425", "MENU-345", "DIV-1296"]}
+  "fade": {"duration-ms": 2000, "threshold": 8000, "interval-ms": 100, "pace-ms": 35, "cite": ["MENU-425", "MENU-500", "DIV-1296"]}
 }

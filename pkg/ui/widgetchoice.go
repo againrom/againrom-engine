@@ -27,11 +27,11 @@ const (
 	choiceTipCheck
 )
 
-// Label inks. The runtime ramp colours are Unknown (MENU-123..125); idle uses
-// the menu text, focus or pointer the menu gold.
+// Label inks (MENU-503). A tip checkbox is gold at rest.
 var (
-	choiceIdleInk = gameMenuText
-	choiceHotInk  = loadSelectedText
+	choiceIdleInk = pushButtonIdleInk
+	choiceHotInk  = dialogueButtonInk
+	choiceTipInk  = pushButtonHoverInk
 )
 
 // choiceGroup is one radio or checkbox group: rows from the top of Rect at the
@@ -93,7 +93,10 @@ func (g choiceGroup) ink(i int) color.RGBA {
 	case choiceCheck:
 		hot = g.Focus
 	case choiceTipCheck:
-		hot = g.PointerOK && g.Pointer.In(g.RowRect(i))
+		if g.PointerOK && g.Pointer.In(g.RowRect(i)) {
+			return choiceTipInk
+		}
+		hot = true
 	}
 	if hot {
 		return choiceHotInk

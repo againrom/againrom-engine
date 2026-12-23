@@ -289,6 +289,19 @@ func (w *World) spendHeldScroll(id EntityID) {
 	if !ok || !w.scrollCasts[k].Held {
 		return
 	}
+	w.spendScroll(k)
+}
+
+// loseScroll is a weapon spell's release taking the caster's scroll pointer:
+// the scroll read in the wind-up is lost, and its cast starts later, spent
+// (MAGIC-896).
+func (w *World) loseScroll(id EntityID) {
+	if k, ok := w.scrollIndex(id); ok {
+		w.spendScroll(k)
+	}
+}
+
+func (w *World) spendScroll(k int) {
 	c := &w.scrollCasts[k]
 	if !w.retireSessionObject(c.Item, c.Reservation) {
 		return

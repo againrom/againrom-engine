@@ -351,7 +351,7 @@ func checkOneShotTriggerTraceReport(t *testing.T) {
 	for range 2 * scriptCycle {
 		got = append(got, StepReported(w, nil).TriggerTraces...)
 	}
-	if want := []TriggerTrace{{Index: 1, Actions: 2}}; !reflect.DeepEqual(got, want) {
+	if want := []TriggerTrace{{Index: 1, Actions: 2, Instants: []InstantTrace{{Index: 1, Op: 2}, {Op: 2}}}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("traces over two cycles %v, want %v", got, want)
 	}
 }

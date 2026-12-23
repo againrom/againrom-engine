@@ -1600,7 +1600,7 @@ func (a *app) baseLabel(info installinfo.Info) string {
 
 func hasLimits(p basepkg.Profile) bool {
 	l := p.Limits
-	return l.NoCharacterGeneration || l.OriginalSaveRefusal != "" || len(l.Notes) != 0
+	return l.NoCharacterGeneration || len(l.Notes) != 0
 }
 
 // baseNote is the status line a selected or added base gets: the profile and
@@ -1614,9 +1614,6 @@ func (a *app) baseNote(info installinfo.Info) string {
 	l := m.Profile.Limits
 	if l.NoCharacterGeneration {
 		parts = append(parts, a.t(cNoCharGen, m.Profile.Mission()))
-	}
-	if l.OriginalSaveRefusal != "" {
-		parts = append(parts, a.t(cSavesRefused))
 	}
 	parts = append(parts, l.Notes...)
 	return strings.Join(parts, "; ")

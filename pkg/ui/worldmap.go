@@ -195,7 +195,7 @@ func WorldMapCardRect(slot int) image.Rectangle {
 	if slot < 0 {
 		return image.Rect(520, 0, 640, worldMapCardH)
 	}
-	x := 4 + slot*(worldMapCardW+4)
+	x := 4 + slot*(worldMapCardW+2)
 	return image.Rect(x, 0, x+worldMapCardW, worldMapCardH)
 }
 
@@ -252,7 +252,8 @@ func worldMapCardRect(v WorldMapView, index, slot int) image.Rectangle {
 	}
 	if font != nil {
 		if n := len(worldMapCardDetail(v, index)); n > 0 {
-			r.Max.Y += n*font.Height() + worldMapTextDrop
+			// Whole middle pieces of 16 pixels (TEXT-328).
+			r.Max.Y += int(float64(n*font.Height())/16+0.9) * 16
 		}
 	}
 	return r

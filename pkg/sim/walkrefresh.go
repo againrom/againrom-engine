@@ -50,15 +50,7 @@ func (w *World) nearBudgetRule(i int) budgetRule {
 func (w *World) nearStep(s *routeScratch, i int, goal cell, settle settleRule) (cell, bool) {
 	r := &w.entities[i].Walk
 	rule := w.nearBudgetRule(i)
-	search := func(r relation) ([]cell, bool) {
-		return w.searchRoute(s, i, r, dynamicWindow, rule, settle, goal.x, goal.y)
-	}
-	step, ok := search(unitRelation)
-	size := w.entities[i].TokenSize
-	if ok && len(step) != 0 && size > 1 && !w.game.nearSearchFootprint &&
-		!w.cellsOpen(s, i, step[0].x, step[0].y, size, true) {
-		step, ok = search(footprintRelation)
-	}
+	step, ok := w.searchRoute(s, i, unitRelation, dynamicWindow, rule, settle, goal.x, goal.y)
 	e := &w.entities[i]
 	if route := w.routes[i]; len(route) > 0 && (cell{e.X, e.Y}).chebyshevTo(route[0]) <= int64(w.pathFinding().DynamicByStaticLookup) {
 		w.routes[i] = route[1:]

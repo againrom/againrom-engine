@@ -31,7 +31,7 @@ func TestReleaseBaseProfileMatchesTheInstall(t *testing.T) {
 		t.Fatalf("BaseID = %q, want %q", BaseID(info), want)
 	}
 	p := info.Base.Profile
-	if p.Limits.NoCharacterGeneration || p.Limits.OriginalSaveRefusal != "" || len(p.Limits.Notes) != 0 || p.Mission() != base.DefaultFirstMission {
+	if p.Limits.NoCharacterGeneration || len(p.Limits.Notes) != 0 || p.Mission() != base.DefaultFirstMission {
 		t.Fatalf("a release profile states a limit: %+v", p.Limits)
 	}
 	f := releaseFront(t)

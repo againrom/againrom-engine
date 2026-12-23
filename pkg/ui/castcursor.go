@@ -34,7 +34,8 @@ func (v *Viewer) spellAim(id uint32) spellAim {
 // castCursorAt is the cursor an armed spell answers over the game area, and
 // false where the ordinary cursor stands. Where the cell fails castSightAt,
 // every cast arm answers move (MENU-CAST-153, R2-ENGINE-1190).
-// Otherwise an item cast and an area spell answer everywhere; a target spell
+// Otherwise an item cast answers everywhere, one that wants a unit over a unit
+// alone (AI-1625), and an area spell answers everywhere; a target spell
 // over a unit the party sees; a self spell over a selected unit that holds it.
 // The click is made under the answer, so elsewhere it is the ordinary click.
 // A hostile-only book spell answers move over a unit that is not hostile (AI-1411).
@@ -45,7 +46,12 @@ func (v *Viewer) castCursorAt(x, y int) (string, bool) {
 	if !v.castSightAt(x, y) {
 		return "move", true
 	}
-	if v.itemCast != nil {
+	if c := v.itemCast; c != nil {
+		if v.scrollWantsUnit != nil && v.scrollWantsUnit(c.spell) {
+			if mask, _, _ := v.hoverMask(x, y); mask&(hoverMaskUnit|hoverMaskAirUnit) == 0 {
+				return "move", true
+			}
+		}
 		return "cast", true
 	}
 	bookUnit := v.bookTargetsUnit(v.selectedSpell)

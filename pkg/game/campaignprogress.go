@@ -65,14 +65,6 @@ func intsFromU16(in []uint16) []int {
 	return out
 }
 
-// innArrayError is a campaign store whose InnNPC and InnMission arrays differ
-// in length; the two pair by position.
-type innArrayError struct{ npcs, missions int }
-
-func (e innArrayError) Error() string {
-	return fmt.Sprintf("original campaign inn arrays are %d NPCs and %d missions", e.npcs, e.missions)
-}
-
 func progressRecordFromSAV(in sav.CampaignRecord) campaignProgressRecord {
 	return campaignProgressRecord{
 		mission: int(in.Mission), mapObject: int(in.MapObject), payment: int(in.Payment),
@@ -149,9 +141,6 @@ func campaignProgressFromSAV(c Campaign, in sav.CampaignProjection) (*campaignPr
 		return nil, fmt.Errorf("original campaign mercenary arrays are %d/%d/%d, want 15/15/15",
 			len(in.MercenaryWorking), len(in.MercenaryPristine), len(in.MercenaryHired))
 	}
-	if len(in.InnNPC) != len(in.InnMission) {
-		return nil, innArrayError{npcs: len(in.InnNPC), missions: len(in.InnMission)}
-	}
 
 	p := &campaignProgress{
 		campaignRecords:  campaignRecords{main: progressRecordFromSAV(in.Main)},
@@ -169,6 +158,9 @@ func campaignProgressFromSAV(c Campaign, in sav.CampaignProjection) (*campaignPr
 		scoreEvents:      in.ScoreEvents,
 		scoreEventsKnown: in.ScoreEventsKnown,
 		markerSelected:   len(in.Markers) > 0,
+	}
+	for len(p.innMission) < len(p.innNPC) {
+		p.innMission = append(p.innMission, 0) // TOWN-786: an NPC with no mission value offers none
 	}
 	for i := 1; i < 16; i++ {
 		p.mercenaryWorking[i] = int(in.MercenaryWorking[i-1])

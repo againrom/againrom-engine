@@ -135,7 +135,7 @@ func TestNewCharacterIsGeneratedStoredAndListed(t *testing.T) {
 		files   [2]string
 		want    func(at int, name string, stats [4]int) []byte
 	}{
-		{base.ROM1EN, "rom1", [2]string{"char0000.chr", "char0001.chr"},
+		{base.ROM1EN, "rom1", [2]string{"game0000.chr", "game0001.chr"},
 			func(_ int, name string, stats [4]int) []byte { return newAlchFile(name, stats) }},
 		{base.ROM2EN, "rom2", [2]string{"10.a2c", "11.a2c"},
 			func(at int, name string, stats [4]int) []byte { return newA2CFile(uint32(at), name, stats) }},
@@ -241,11 +241,11 @@ func TestStoredCharacterReadsBackAsGenerated(t *testing.T) {
 	}
 	profile := t.TempDir()
 	store := CharacterStore{Dir: filepath.Join(profile, "characters")}
-	taken := filepath.Join(store.Dir, "rom1", "char0000.chr")
-	writeCharacters(t, filepath.Dir(taken), []storedFile{{"char0000.chr", []byte("kept"), 0}})
+	taken := filepath.Join(store.Dir, "rom1", "game0000.chr")
+	writeCharacters(t, filepath.Dir(taken), []storedFile{{"game0000.chr", []byte("kept"), 0}})
 	first := storeFront(t, base.ROM1EN)
 	name, err := first.storeCharacter(store, res(1, 1))
-	if err != nil || name != "char0001.chr" {
+	if err != nil || name != "game0001.chr" {
 		t.Fatalf("first game stored %q, %v", name, err)
 	}
 	if b, err := os.ReadFile(taken); err != nil || string(b) != "kept" {
@@ -256,7 +256,7 @@ func TestStoredCharacterReadsBackAsGenerated(t *testing.T) {
 		t.Fatalf("first game read %+v, %v", c, err)
 	}
 	row := firstCharacterFiles
-	row.fileName = func(at int) (string, bool) { return "char0000.chr", at == 0 }
+	row.fileName = func(at int) (string, bool) { return "game0000.chr", at == 0 }
 	if name, _, err := first.writeCharacter(row, store, storedCharacter{result: res(0, 0)}, ""); err == nil ||
 		err.Error() != "No free character file name is left. Delete a character first." || name != "" {
 		t.Fatalf("a folder with no free name stored %q, %v", name, err)

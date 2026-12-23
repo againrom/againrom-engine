@@ -141,7 +141,7 @@ func (w *World) savedWorldEffectsFault() error {
 			}
 			continue
 		}
-		if p == nil || p.Picture < 0 || p.ActionSegments < 0 || p.ActionSegments > 65535 || p.ActionPhase < 0 || int64(p.ActionPhase)+int64(p.ActionSegments) >= 2147483647 || p.ActionZ != 0 || p.Z != 0 || (p.ActionTarget != 0) != d.HasTarget {
+		if p == nil || p.Picture < 0 || p.ActionSegments < 0 || p.ActionSegments > 65535 || p.ActionPhase < 0 || int64(p.ActionPhase)+int64(p.ActionSegments) >= 2147483647 || (p.ActionTarget != 0) != d.HasTarget {
 			return fail()
 		}
 		if d.TargetStructure {
@@ -578,7 +578,7 @@ func (w *World) stepSavedProjectile(d *SavedProjectileDriver) *ProjectileMark {
 		switch drive.Motion {
 		case rules.EffectFollow:
 			if resolved {
-				p.X, p.Y, p.Z = p.ActionX, p.ActionY, p.ActionZ
+				p.X, p.Y = p.ActionX, p.ActionY // ANIM-561: z stays
 			}
 		case rules.EffectTravel:
 			p.X += (p.ActionX - p.X) / p.ActionSegments

@@ -27,6 +27,8 @@ type cheatConsole struct {
 	showMap     bool
 	turnTrace   bool
 	scriptTrace bool
+	turns       int
+	turnSum     time.Duration
 	safe        bool
 	difficulty  mapload.Difficulty
 	failure     error
@@ -86,16 +88,38 @@ func (mw *mapWorld) cheatPlayerName(owner uint32) string {
 	return strconv.FormatUint(uint64(owner), 10)
 }
 
-// observeTriggerTraces posts one chat line per traced trigger while the Alt+T
-// flag is on: its index and its condition and action counts (R2-ENGINE-4293).
-// The line's wording is Againrom's; the original's format is install text.
+// observeTriggerTraces posts the lines of the traced triggers: a trigger and
+// each of its instants while Alt+T is on, an instant without an arm while
+// Alt+D is on (TRIG-275, R2-ENGINE-4293).
 func (mw *mapWorld) observeTriggerTraces(traces []sim.TriggerTrace) {
-	if !mw.cheats.scriptTrace {
-		return
-	}
 	for _, t := range traces {
-		mw.cheatMessage(fmt.Sprintf("Trigger %d: %d conditions, %d actions", t.Index, t.Conditions, t.Actions))
+		if mw.cheats.scriptTrace {
+			mw.traceLine("Script: Trigger %d ( %d ifs, %d instants ).", t.Index, t.Conditions, t.Actions)
+		}
+		for _, in := range t.Instants {
+			if mw.cheats.scriptTrace {
+				mw.traceLine("Script: Instant %d ( type: %d ).", in.Index, in.Op)
+			}
+			if in.Bad && mw.cheats.turnTrace {
+				mw.traceLine("Script: Bad instant %d.", in.Op)
+			}
+		}
 	}
+}
+
+// observeTurnTime counts one world step and posts its time in milliseconds
+// while Alt+D is on (TRIG-275).
+func (mw *mapWorld) observeTurnTime(spent time.Duration) {
+	c := &mw.cheats
+	c.turns++
+	c.turnSum += spent
+	if c.turnTrace {
+		mw.traceLine("Stats: last turn - %d, average: %d.", spent.Milliseconds(), (c.turnSum / time.Duration(c.turns)).Milliseconds())
+	}
+}
+
+func (mw *mapWorld) traceLine(format string, args ...any) {
+	mw.view.PostMessage(fmt.Sprintf(format, args...), ui.MessageWhite, consoleLineLife)
 }
 
 // cheatMessage posts one line of a debug letter.

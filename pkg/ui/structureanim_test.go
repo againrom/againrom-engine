@@ -71,6 +71,7 @@ func TestStructureAnimationFreezesOutOfCurrentSight(t *testing.T) {
 	now := time.Unix(0, 0)
 	now = driveObjectAnim(v, now, 0)
 	v.SetFog(allVisiblePlane(8, 8), 8, 8)
+	structureFrameAt(v, 7)
 
 	now = driveObjectAnim(v, now, 1)
 	counter := v.AnimationCounter()
@@ -116,6 +117,7 @@ func TestStructureAnimationResumesFromItsOwnPhaseOnReturn(t *testing.T) {
 	now := time.Unix(0, 0)
 	now = driveObjectAnim(v, now, 0)
 	v.SetFog(allVisiblePlane(8, 8), 8, 8)
+	structureFrameAt(v, 7)
 	now = driveObjectAnim(v, now, 1)
 	stopped := v.AnimationCounter()
 	structureFrameAt(v, 7)

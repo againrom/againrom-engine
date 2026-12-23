@@ -276,7 +276,7 @@ func TestMidStrikePendingOrderMalformedBytesAndHistoricalDefaults(t *testing.T) 
 	}
 }
 
-func TestMidStrikeWeaponCleanupReplacesPendingScrollPointer(t *testing.T) {
+func TestAWeaponSpellsReleaseLosesTheScrollReadInItsWindUp(t *testing.T) {
 	w := scrollFixtureWorld(t, 12, 2)
 	e := &w.entities[0]
 	e.AttackCharge, e.AttackRelax, e.Reach = 20, 2, 1
@@ -289,8 +289,23 @@ func TestMidStrikeWeaponCleanupReplacesPendingScrollPointer(t *testing.T) {
 		t.Fatal("scroll pointer replaced active spell")
 	}
 	Step(w, nil)
-	if len(w.scrollCasts) != 0 || w.entities[0].PendingOrder.Kind != PendingRelease || len(w.carried[0]) != 1 || w.carried[0][0].Count != 2 {
-		t.Fatal("weapon cleanup retained the queued scroll or lost its authored refund")
+	if len(w.scrollCasts) != 1 || !w.scrollCasts[0].Spent || w.entities[0].PendingOrder.Kind != PendingScroll || len(w.carried[0]) != 1 || w.carried[0][0].Count != 1 {
+		t.Fatal("the release kept or returned the scroll, or ended its cast")
+	}
+	mana := w.entities[0].Mana
+	back := worldRoundTripForTest(t, w)
+	for tick := 0; tick < 120 && len(w.scrollCasts) != 0; tick++ {
+		Step(w, nil)
+		Step(back, nil)
+		if w.Hash() != back.Hash() {
+			t.Fatal("the spent scroll's cast differs after a cold decode")
+		}
+	}
+	if len(w.scrollCasts) != 0 || len(w.carried[0]) != 1 || w.carried[0][0].Count != 1 {
+		t.Fatal("the spent scroll's cast did not end, or gave a scroll back")
+	}
+	if w.entities[0].MaxMana != 0 && w.entities[0].Mana >= mana {
+		t.Fatalf("the mage paid no mana: %d of %d", w.entities[0].Mana, mana)
 	}
 }
 

@@ -115,7 +115,7 @@ var secondChat = chatAdapter{
 		{text: "#killall", effect: chatKillHostile, reply: 7},
 		{text: "#kill all", effect: chatKillHostile, reply: 7},
 		{text: "#kill cheaters", effect: chatKillCheaters},
-		{text: "#kill ", effect: chatKillNamed, reply: 7, replyTarget: true},
+		{text: "#kill ", effect: chatKillNamed, reply: 7},
 		{text: "#pickup all", effect: chatPickupAll, reply: 7},
 		{text: "#show map", effect: chatShowMap, reply: 7},
 		{text: "#hide map", effect: chatHideMap, reply: 7},

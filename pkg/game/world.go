@@ -15,6 +15,7 @@ import (
 	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -1046,6 +1047,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 	mw.installActorManifest(ms.ActorManifest, t)
 	mw.installCharacterDerivations(ms, t)
 	v.SetItemCastSink(mw.useScroll)
+	v.SetScrollTargets(func(spell uint32) bool { return rules.SpellScrollUnit(ms.World.SpellGame(), int(spell)) })
 	v.SetMusicAreas(missionMusicAreas(ms.Map), mw.musicHero)
 	// The human band's own lookup, beside the creature band's tier and resolved
 	// from the same map and table (figures.go). It is assigned rather than
@@ -4386,8 +4388,10 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// — the same code path with a sink handed down — and what comes back is
 	// a value this tier keeps, never state on the world.
 	mw.world.SetEquipmentClassRule(mw.equipmentClassRule(equipped))
+	stepped := time.Now()
 	report := sim.StepReportedDeals(mw.world, cmds, &mw.deals)
 	mw.world.SetEquipmentClassRule(nil)
+	mw.observeTurnTime(time.Since(stepped))
 	if mw.world.PlayerLeft(mw.localSlot) {
 		// The local player's map ends with this step; a turn schedule tells
 		// the front end itself.
