@@ -140,6 +140,9 @@ func decodeCasting(row *spellRow, data []byte, spells []SpellRule) ([]scriptCast
 	}
 	nstate := int(binary.LittleEndian.Uint32(data[off : off+4]))
 	off += 4
+	if nstate > len(data)-off {
+		return nil, nil, nil, nil, 0, fmt.Errorf("sim: byte form declares %d casting state(s) beyond the section", nstate)
+	}
 	effects := make([]cellEffect, 0, nstate)
 	attached := make([]ActiveEffect, 0, nstate)
 	book := make([]bookCast, 0, nstate)

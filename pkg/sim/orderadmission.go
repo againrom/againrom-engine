@@ -54,9 +54,20 @@ type admission struct {
 	asleep   bool
 }
 
+// progressAdmission is the admission's progress and the carriers under it: the
+// entity, its saved order and its motion. A byte form checks a pending order by
+// it before the players and the second game's rows are read.
+func (w *World) progressAdmission(i int) admission {
+	e := &w.entities[i]
+	a := admission{motion: w.motionActive(e.ID), transit: e.Transit != 0}
+	a.progress = w.admittedProgress(i, a)
+	return a
+}
+
 func (w *World) admission(i int) admission {
 	e := w.entities[i]
-	a := admission{hold: w.stoneHeld(i), cursed: w.stoneCursed(i), motion: w.motionActive(e.ID), transit: e.Transit != 0}
+	a := w.progressAdmission(i)
+	a.hold, a.cursed = w.stoneHeld(i), w.stoneCursed(i)
 	switch {
 	case a.hold:
 		a.arm = armHold
@@ -77,7 +88,6 @@ func (w *World) admission(i int) admission {
 			a.cell = armKeep
 		}
 	}
-	a.progress = w.admittedProgress(i, a)
 	struck := e.AttackPhase != AttackReady && !e.atLoadTurn()
 	a.asleep = !a.hold && !a.transit && !a.motion && !struck && w.groupSleeps(i) && !w.castBegun(&e)
 	return a

@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM2] Saving a mission or entering a running network map no longer crashes the game while a computer unit has an order waiting.
 - [ROM2] A save now keeps the spell chosen in the spell book as the original reads it. Before, the original could open our save with another spell chosen.
 - [ROM2] A mission save is no longer refused when the map lists another player before yours.
 - [BASE] A save made just after a heavy blow or spell on a body loads again.

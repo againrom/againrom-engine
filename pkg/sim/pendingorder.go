@@ -104,7 +104,7 @@ func (e *Entity) releaseBetweenCycles(kind uint8) {
 }
 
 func (w *World) pendingLogicalProgress(i int) uint8 {
-	return w.admission(i).progress
+	return w.progressAdmission(i).progress
 }
 
 func (w *World) ActorOrderProgress(id EntityID) uint8 {

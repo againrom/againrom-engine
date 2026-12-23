@@ -89,7 +89,7 @@ func TestExecutorGatesReadTheAdmission(t *testing.T) {
 					switch sel.Sel.Name {
 					case "stoneCursed", "motionActive":
 						t.Errorf("%s tests %s beside the admission", fn.Name.Name, sel.Sel.Name)
-					case "admission":
+					case "admission", "progressAdmission":
 						admits = true
 					}
 				}
