@@ -28,26 +28,23 @@ type editorTables struct {
 	// handoutBuildings are the offer tables of the building choice, in its
 	// order.
 	handoutBuildings []town.OfferTable
-	// heroChoices are the class and sex fields' choices in order: the word
-	// the mission table holds and the word book key of its label. Choice 0
-	// names no word, so the row leaves that axis open.
-	heroChoices map[string][3][2]string
-	// itemSuits are the "for" choices of an added row, by choice value less
-	// one.
-	itemSuits []itemSuit
 }
 
+// modHeroChoices are the class and sex fields' choices in order: the word the
+// mission table holds and the word book key of its label. Choice 0 names no
+// word, so the row leaves that axis open.
 var modHeroChoices = map[string][3][2]string{
 	"class": {{"", "editor.mod.anyhero"}, {herokind.Fighter, "editor.message.hero.fighter"}, {herokind.Mage, "editor.message.hero.mage"}},
 	"sex":   {{"", "editor.mod.anyhero"}, {herokind.Male, "editor.unit.look.male"}, {herokind.Female, "editor.unit.look.female"}},
 }
 
+// modItemSuits are the "for" choices of an added item row, by choice value.
+var modItemSuits = []itemSuit{{mod.SuitAny, "editor.items.for.any"}, {mod.SuitFighter, "editor.items.for.fighter"}, {mod.SuitMage, "editor.items.for.mage"}}
+
 var firstEditorTables = editorTables{
 	// The Magic Symbol (structures.reg ID 27).
 	objectKinds:      []int32{27},
 	handoutBuildings: []town.OfferTable{town.TavernTable, town.ShopTable, town.SchoolTable},
-	heroChoices:      modHeroChoices,
-	itemSuits:        []itemSuit{{mod.SuitAny, "editor.items.for.any"}, {mod.SuitFighter, "editor.items.for.fighter"}, {mod.SuitMage, "editor.items.for.mage"}},
 }
 
 // secondPlainKinds are the type-4 kinds with no loader branch, no client map
@@ -73,8 +70,6 @@ var secondEditorTables = editorTables{
 	objectKinds:      secondPlainKinds(),
 	rosterKinds:      secondPlainKinds(),
 	handoutBuildings: []town.OfferTable{town.InnTable},
-	heroChoices:      modHeroChoices,
-	itemSuits:        firstEditorTables.itemSuits,
 }
 
 // editorTables is the open install's tables.
@@ -94,9 +89,9 @@ func (t editorTables) isObjectKind(id int32) bool {
 
 // heroWord is the mission table word of key's choice value: the choice
 // index, or the word itself.
-func (t editorTables) heroWord(key, value string) (string, bool) {
+func heroWord(key, value string) (string, bool) {
 	value = strings.TrimSpace(value)
-	for i, c := range t.heroChoices[key] {
+	for i, c := range modHeroChoices[key] {
 		if value == strconv.Itoa(i) || value != "" && value == c[0] {
 			return c[0], true
 		}

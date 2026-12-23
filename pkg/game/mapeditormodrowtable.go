@@ -193,7 +193,7 @@ var missionRowTables = [len(ui.ModMissionRowTables)]missionRowTable{{
 			}
 			l.Mission = n
 		case "class", "sex":
-			word, ok := s.inspector.editorTables().heroWord(field, value)
+			word, ok := heroWord(field, value)
 			if !ok {
 				return true, wordErr("editor.mod.err.linkfield", field)
 			}

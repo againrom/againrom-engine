@@ -11,29 +11,6 @@ import (
 	"againrom/pkg/render/terrain"
 )
 
-func TestMissionScreenColumnWidthIsGameData(t *testing.T) {
-	for _, tc := range []struct {
-		screen MissionScreen
-		want   image.Point
-	}{
-		{MissionScreen{}, image.Pt(864, 768)},
-		{MissionScreen{ColumnW: MissionPanelW}, image.Pt(864, 768)},
-		{MissionScreen{ColumnW: 176}, image.Pt(848, 768)},
-	} {
-		v, err := NewViewer("column", bigGrid(), &terrain.Tileset{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		v.SetMissionScreen(tc.screen)
-		v.SetPackShown(false)
-		v.SetSpellBookShown(false)
-		v.Layout(MissionFrameW, MissionFrameH)
-		if got := v.ViewportSize(); got != tc.want {
-			t.Errorf("column %d: map view %v, want %v", tc.screen.ColumnW, got, tc.want)
-		}
-	}
-}
-
 // R2-ENGINE-588: the data says whether the opening dialogue stands on the
 // screen or on the map view.
 func TestMissionNoticeAreaIsGameData(t *testing.T) {
@@ -42,7 +19,7 @@ func TestMissionNoticeAreaIsGameData(t *testing.T) {
 		want   image.Point
 	}{
 		{MissionScreen{}, image.Pt(864, 768)},
-		{MissionScreen{ColumnW: 176, NoticeOnScreen: true}, image.Pt(1024, 768)},
+		{MissionScreen{NoticeOnScreen: true}, image.Pt(1024, 768)},
 	} {
 		v, err := NewViewer("notice", bigGrid(), &terrain.Tileset{})
 		if err != nil {

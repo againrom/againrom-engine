@@ -27,7 +27,7 @@ func (w *World) engagedFoes(owner uint32, members []int) []int {
 	}
 	foes, _ := w.foeCandidates(foeSweep{
 		owner:     owner,
-		traversal: w.game.worldListSweep,
+		traversal: true,
 		keep: func(fi int, f *Entity) bool {
 			if f.InLife(LifeDecaying) {
 				return false

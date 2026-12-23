@@ -10,9 +10,8 @@ import (
 )
 
 var missionHeightScreens = []MissionScreen{
-	{ColumnW: 160, NoticeOnScreen: true},
-	{ColumnW: 160, NoticeOnScreen: true, MovieOnScreen: true},
-	{ColumnW: 176, NoticeOnScreen: true},
+	{NoticeOnScreen: true},
+	{NoticeOnScreen: true, MovieOnScreen: true},
 }
 
 func TestMissionFrameUsesLowWindowHeight(t *testing.T) {
@@ -64,12 +63,12 @@ func TestMissionFrameMapRowsFollowHeight(t *testing.T) {
 		for _, c := range []struct{ height, rows int }{{720, 22}, {768, 24}, {1080, 22}, {1200, 24}, {600, 22}} {
 			v.Layout(1024, c.height)
 			if got := v.Camera().ViewH / 32; got != c.rows {
-				t.Errorf("column %d window height %d: map rows %d, want %d", screen.ColumnW, c.height, got, c.rows)
+				t.Errorf("movie %t window height %d: map rows %d, want %d", screen.MovieOnScreen, c.height, got, c.rows)
 			}
 			v.SetPackShown(true)
 			pack, _, ok := v.packBarShown()
 			if !ok || pack.Max.Y != v.FrameSize().Y || v.ViewportSize().Y != pack.Min.Y {
-				t.Errorf("column %d: pack %v visible %v, map %v, frame %v", screen.ColumnW, pack, ok, v.ViewportSize(), v.FrameSize())
+				t.Errorf("movie %t: pack %v visible %v, map %v, frame %v", screen.MovieOnScreen, pack, ok, v.ViewportSize(), v.FrameSize())
 			}
 			v.SetPackShown(false)
 		}
@@ -100,12 +99,12 @@ func TestMissionFrameColumnKeepsSlots(t *testing.T) {
 				got, ok := rec[c.layer]
 				if c.layer == "filler" && height == 720 {
 					if ok {
-						t.Errorf("column %d height %d: filler drawn under the card", screen.ColumnW, height)
+						t.Errorf("movie %t height %d: filler drawn under the card", screen.MovieOnScreen, height)
 					}
 					continue
 				}
 				if !ok || got.origin != c.at || got.size != c.size {
-					t.Errorf("column %d height %d layer %s: %v present %v, want origin %v size %v", screen.ColumnW, height, c.layer, got, ok, c.at, c.size)
+					t.Errorf("movie %t height %d layer %s: %v present %v, want origin %v size %v", screen.MovieOnScreen, height, c.layer, got, ok, c.at, c.size)
 				}
 			}
 			pic := v.missionCardPic

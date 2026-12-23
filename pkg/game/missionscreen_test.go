@@ -15,8 +15,8 @@ func TestMissionScreenIsEachGamesData(t *testing.T) {
 		files *gameFiles
 		want  ui.MissionScreen
 	}{
-		{"first", &firstGameFiles, ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true}},
-		{"second", &secondGameFiles, ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, ClampedGold: true, StillNumerals: true}},
+		{"first", &firstGameFiles, ui.MissionScreen{NoticeOnScreen: true}},
+		{"second", &secondGameFiles, ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, ClampedGold: true, StillNumerals: true}},
 	} {
 		if tc.files.missionScreen != tc.want {
 			t.Errorf("%s game: mission screen %+v, want %+v", tc.name, tc.files.missionScreen, tc.want)
@@ -24,23 +24,11 @@ func TestMissionScreenIsEachGamesData(t *testing.T) {
 	}
 }
 
-// MISSION-ROUTE-093, R2-ENGINE-588, DIV-4020: both games open a new mission
-// with the pack row closed; the second game opens it with the hero selected
-// (R2-ASSET-148's sheet and portrait from the first capture).
-func TestNewMissionPanelsAreEachGamesData(t *testing.T) {
-	for _, tc := range []struct {
-		name       string
-		files      *gameFiles
-		packClosed bool
-		selected   []int
-	}{
-		{"first", &firstGameFiles, true, nil},
-		{"second", &secondGameFiles, true, []int{0}},
-	} {
-		if tc.files.missionPackClosed != tc.packClosed || !slices.Equal(tc.files.missionSelectedStarts, tc.selected) {
-			t.Errorf("%s game: pack closed %v, selected starts %v; want %v, %v", tc.name,
-				tc.files.missionPackClosed, tc.files.missionSelectedStarts, tc.packClosed, tc.selected)
-		}
+// R2-ASSET-148: the second game opens a new mission with its hero selected,
+// as the first capture's sheet and portrait show.
+func TestNewMissionSelectionIsEachGamesData(t *testing.T) {
+	if first, second := firstGameFiles.missionSelectedStarts, secondGameFiles.missionSelectedStarts; first != nil || !slices.Equal(second, []int{0}) {
+		t.Errorf("selected starts %v and %v, want none and the hero", first, second)
 	}
 }
 
@@ -55,7 +43,6 @@ func TestPurseHoverIsEachGamesData(t *testing.T) {
 	}{
 		{"first", &firstGameFiles, []string{"Money"}},
 		{"second", &secondGameFiles, []string{"Money"}},
-		{"files without the word", &gameFiles{}, []string{"Gold", "Quantity: 100"}},
 	} {
 		if got := purseInfo(tc.files, w, 100); !slices.Equal(got, tc.want) {
 			t.Errorf("%s game: purse hover %q, want %q", tc.name, got, tc.want)

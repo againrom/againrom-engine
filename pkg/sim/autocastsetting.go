@@ -220,14 +220,20 @@ const (
 // computerSupportSetting admits every non-hostile owner; DIV-4756 narrows it.
 const computerSupportSetting = AutoCastMinimum | AutoCastOwn | AutoCastAllies | AutoCastNeutral
 
-// computerSupport is the profile's computer policy for a computer mage.
+// computerSupportPolicy is the computer mage's support policy of both games;
+// the profile gives its Shield step alone.
+var computerSupportPolicy = supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true,
+	idleOnly: true, pick: supportPicksDrawn, groundSlotOnly: true, groupPassOnly: true}
+
+// computerSupport is that policy for e, and whether e is a computer's unit.
 func (w *World) computerSupport(e Entity) (supportCastPolicy, bool) {
-	p := w.game.computerSupport
-	return p, p.minimumMana != 0 && w.computerControlledUnit(e)
+	p := computerSupportPolicy
+	p.shield = w.game.computerShield
+	return p, w.computerControlledUnit(e)
 }
 
-// supportCast shares the self-support prefix and book admission. Computer
-// policy is profile data (R2-ENGINE-1244, AI-785).
+// supportCast shares the self-support prefix and book admission with the
+// computer policy (R2-ENGINE-1244, AI-785).
 func (w *World) supportCast(ci int) {
 	caster := w.entities[ci]
 	s := w.AutoCast(caster.Owner)

@@ -396,7 +396,7 @@ func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, ta
 		// The Order block holds the thresholds the original tests, a loaded
 		// zero included (AI-WITHDRAW-027); the class value is only the
 		// constructor's start.
-		if withdraw, wimpy, ok := a.WithdrawalThresholds(); ok && tableFiles(table).orderThresholds {
+		if withdraw, wimpy, ok := a.WithdrawalThresholds(); ok {
 			e.Withdraw, e.Wimpy = withdraw, wimpy
 		}
 		if a.HasCommand {

@@ -223,8 +223,8 @@ func writeWizardTrigger(m *mapedit.Editor, vars *variableNumbers, t ui.WizardTri
 			_, _, held := before[0].Pair(slot)
 			keepsCmp = p.Cmp == held
 		}
-		if p.Cmp > limits.MaxCompare && !keepsCmp {
-			return wordErr("editor.err.condcompare", k+1, p.Cmp, limits.MaxCompare)
+		if p.Cmp > scriptprofile.MaxCompare && !keepsCmp {
+			return wordErr("editor.err.condcompare", k+1, p.Cmp, scriptprofile.MaxCompare)
 		}
 		for side, n := range []ui.WizardNode{p.Left, p.Right} {
 			id, err := wizardNode(m, vars, true, n, condRefs, planned)
@@ -346,7 +346,7 @@ func wizardNode(m *mapedit.Editor, vars *variableNumbers, condition bool, n ui.W
 	if err != nil {
 		return 0, err
 	}
-	if maxID := limits.MaxID; id > maxID {
+	if maxID := uint32(scriptprofile.MaxID); id > maxID {
 		return 0, wordErr("editor.err.nodeid", maxID)
 	}
 	rec, err := mapedit.NewScriptNode(label, n.Opcode, id, params...)

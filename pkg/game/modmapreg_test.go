@@ -49,7 +49,7 @@ func TestModMapRegistryReachesBothGames(t *testing.T) {
 		if err := b.serveInstallFiles(&Archives{Containers: fs, mods: b}, res.Files.Files); err != nil {
 			t.Fatalf("%s: %v", tc.install, err)
 		}
-		registry, ok, err := mapRegistry(fs, filesOf(tc.game).planeCosts)
+		registry, ok, err := mapRegistry(fs, terrainCostsAddress)
 		if err != nil || !ok {
 			t.Fatalf("%s: registry %v %v", tc.install, ok, err)
 		}
@@ -73,7 +73,7 @@ func TestMapRegistryCarriesSpeedMultiplierAndScanShiftInBothGames(t *testing.T) 
 			speed, shft int32
 		}{{"custom", custom, 4, 6}, {"keys missing", pathFindingReg(1), 8, 7}} {
 			fs := worldFS(t, synth.File{Path: "data/map.reg", Data: tc.reg})
-			registry, ok, err := mapRegistry(fs, filesOf(g).planeCosts)
+			registry, ok, err := mapRegistry(fs, terrainCostsAddress)
 			if err != nil || !ok {
 				t.Fatalf("%v %s: registry %v %v", g, tc.name, ok, err)
 			}
@@ -82,7 +82,7 @@ func TestMapRegistryCarriesSpeedMultiplierAndScanShiftInBothGames(t *testing.T) 
 			}
 		}
 		fs := worldFS(t)
-		if _, ok, err := mapRegistry(fs, filesOf(g).planeCosts); err != nil || ok {
+		if _, ok, err := mapRegistry(fs, terrainCostsAddress); err != nil || ok {
 			t.Errorf("%v: a missing file gave %v %v", g, ok, err)
 		}
 	}

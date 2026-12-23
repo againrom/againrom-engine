@@ -383,7 +383,7 @@ func (s *mapInspectionEdits) itemsPage(every bool) []ui.InspectionField {
 		return 0
 	}
 	slots := mod.ItemSlotNames()
-	suits := x.editorTables().itemSuits
+	suits := modItemSuits
 	var suitWords []string
 	for _, v := range suits {
 		suitWords = append(suitWords, v.word)
@@ -864,7 +864,7 @@ func (s *mapInspectionEdits) itemsDraft(k kindFiles, key, value string) error {
 				}
 				r.StandIn = name
 			case "for":
-				suits := s.inspector.editorTables().itemSuits
+				suits := modItemSuits
 				if len(suits) == 0 {
 					return wordErr("editor.tables.none")
 				}

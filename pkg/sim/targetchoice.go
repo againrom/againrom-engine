@@ -19,7 +19,6 @@ type orderProfile struct {
 	// of a player's member as any other (DIV-1651).
 	standGroundScore bool
 	primaryCells     bool
-	collectSacks     bool
 	// supportOrder admits L's order: programme 0x13 over member order 0x17.
 	supportOrder bool
 	// keepsWaitingScroll leaves a scroll whose cast has not begun to its unit
@@ -36,11 +35,6 @@ type orderProfile struct {
 // member (R2-ENGINE-3810); the second game also regroups a unit by itself at
 // its step.
 type attackRegroupRule struct {
-	// prologueGroup moves the order's resolved units into one fresh order-0
-	// Group before the step.
-	prologueGroup bool
-	// resetMembers resets the saved order of each unit the step accepts.
-	resetMembers bool
 	// vetoRegroup puts a unit whose order the veto refuses alone into a new
 	// Group.
 	vetoRegroup bool

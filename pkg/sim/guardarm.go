@@ -58,11 +58,9 @@ func (w *World) postCandidates(i int, post cell) []int {
 			return post.chebyshevTo(cellOf(c)) <= radius
 		},
 	})
-	if w.game.postRingOrder {
-		sort.SliceStable(out, func(a, b int) bool {
-			return postRingRankOf(post, cellOf(&w.entities[out[a]])).before(postRingRankOf(post, cellOf(&w.entities[out[b]])))
-		})
-	}
+	sort.SliceStable(out, func(a, b int) bool {
+		return postRingRankOf(post, cellOf(&w.entities[out[a]])).before(postRingRankOf(post, cellOf(&w.entities[out[b]])))
+	})
 	return out
 }
 

@@ -47,11 +47,6 @@ type gameProfile struct {
 	// sessionSackPass: on a session map the world pass culls ground sacks past
 	// W/2 and spawns a random sack at 1/21 below W/2 (R2-ENGINE-4446).
 	sessionSackPass bool
-	// scrollPointer: a reader holds one scroll pointer. A scroll read during
-	// a started scroll cast waits in it, the started cast's release destroys
-	// it, and its own cast then pays mana; a replaced waiting scroll is lost
-	// (AI-1273, AI-1274, R2-ENGINE-3587).
-	scrollPointer bool
 	// scrollReplacesUnstarted: a scroll read before the caster's scroll cast
 	// starts replaces that cast, and the first scroll is lost (R2-ENGINE-3587).
 	scrollReplacesUnstarted bool
@@ -126,11 +121,7 @@ type gameProfile struct {
 	// (rayReachRules, R2-ENGINE-1766).
 	rayReach rayReachRule
 	// bookWalkNoFallback: the engage book walk has no fallback row.
-	bookWalkNoFallback bool
-	// worldListSweep: a group's candidate sweep walks the world list order,
-	// the actor traversal a save keeps, and not the entity order
-	// (AI-1490, R2-ENGINE-2176).
-	worldListSweep      bool
+	bookWalkNoFallback  bool
 	nearSearchFootprint bool
 	// retreatMode: the rule that turns a retreat setting into thresholds
 	// (retreatModeRules).
@@ -143,7 +134,6 @@ type gameProfile struct {
 	// fleeTeleports: a unit that books Teleport and can pay it casts it
 	// to flee or back off, and walks otherwise (R2-ENGINE-1418).
 	fleeTeleports   bool
-	postRingOrder   bool
 	cellMoveRetries bool
 	// fleesUnderStone: a unit under Stone Curse still takes the flee test and
 	// stores its walk, which holds until the curse ends (R2-ENGINE-2872).
@@ -180,7 +170,9 @@ type gameProfile struct {
 	// autoCastDefault: a Player without a stored setting reads
 	// DefaultAutoCast (DIV-3007); the first game reads Off (DIV-3006).
 	autoCastDefault autoCastDefaultRule
-	computerSupport supportCastPolicy
+	// computerShield: the step of the computer support sequence that tries
+	// Shield at the caster (computerSupportPolicy).
+	computerShield supportShield
 	// bareFloorIsMaximum: a unit that wears nothing, of a Player that carries
 	// no percentage, takes its whole maximum mana as the floor (DIV-2600).
 	bareFloorIsMaximum bool
@@ -206,9 +198,6 @@ type gameProfile struct {
 	residueOverBookCasts bool
 	// cellTail: how instant 25 encodes its six tail bytes (cellTailEncoders).
 	cellTail cellTailRule
-	// cellEvent: the cell move event (cellMoveEvent) moves the unit whose
-	// step ends centred on the cell (R2-ENGINE-1778, DIV-4700, MOVE-129).
-	cellEvent cellEventRule
 	// A flier takes the centre move without the entry word (R2-ENGINE-3834).
 	cellMoveAir bool
 	// cellMoveSkipsOrigin: a cell move whose target is (0,0) queues nothing
@@ -331,7 +320,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				deathRollAt64:              false,
 				deathItemRoll:              false,
 				sessionSackPass:            false,
-				scrollPointer:              true,
 				scrollReplacesUnstarted:    false,
 				tickClock:                  sessionTickClock,
 				buildingCasters:            firstGameBuildingCasters,
@@ -359,13 +347,11 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				blowRelation:               blowRelationBoth,
 				rayReach:                   rayReachAny,
 				bookWalkNoFallback:         false,
-				worldListSweep:             true,
 				nearSearchFootprint:        false,
 				retreatMode:                retreatModeUniform,
 				slope:                      slopeShiftsSigned,
 				fleeSightExtra:             0,
 				fleeTeleports:              false,
-				postRingOrder:              true,
 				cellMoveRetries:            false,
 				fleesUnderStone:            false,
 				savedRangesStand:           false,
@@ -377,7 +363,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				autoCastSight:              autoCastCasterLight,
 				weaponSpell:                weaponSpellBuiltAtEquip,
 				autoCastDefault:            autoCastDefaultTargets,
-				computerSupport:            supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, groundSlotOnly: true, shield: shieldNone, groupPassOnly: true},
+				computerShield:             shieldNone,
 				bareFloorIsMaximum:         true,
 				computerHealOwnSide:        false,
 				spareMageTypes:             nil,
@@ -387,13 +373,12 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				keepsCastRetain:            false,
 				residueOverBookCasts:       false,
 				cellTail:                   cellTailLegacy,
-				cellEvent:                  cellEventRelocating,
 				cellMoveAir:                false,
 				cellMoveSkipsOrigin:        true,
 				bookListsScrolls:           false,
 				blow:                       firstGameBlow,
 				skillAward:                 firstGameSkillAward,
-				orders:                     orderProfile{attackRegroup: attackRegroupRule{prologueGroup: true, resetMembers: true}, collectSacks: true},
+				orders:                     orderProfile{},
 				diary:                      diaryWindowed,
 				diaryCountCap:              0,
 				sessionFields:              false,
@@ -416,7 +401,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				deathRollAt64:              true,
 				deathItemRoll:              true,
 				sessionSackPass:            true,
-				scrollPointer:              true,
 				scrollReplacesUnstarted:    true,
 				tickClock:                  nativeTickClock,
 				buildingCasters:            secondGameBuildingCasters,
@@ -444,13 +428,11 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				blowRelation:               blowRelationAreaGated,
 				rayReach:                   rayReachKeyed,
 				bookWalkNoFallback:         true,
-				worldListSweep:             true,
 				nearSearchFootprint:        true,
 				retreatMode:                retreatModeByClass,
 				slope:                      slopeShiftsMagnitude,
 				fleeSightExtra:             5,
 				fleeTeleports:              true,
-				postRingOrder:              true,
 				cellMoveRetries:            true,
 				fleesUnderStone:            true,
 				savedRangesStand:           true,
@@ -462,7 +444,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				autoCastSight:              autoCastAlliedSight,
 				weaponSpell:                weaponSpellKept,
 				autoCastDefault:            autoCastDefaultFull,
-				computerSupport:            supportCastPolicy{minimumMana: 11, requiresHeal: true, freeHeal: true, idleOnly: true, pick: supportPicksDrawn, groundSlotOnly: true, shield: shieldAfterCandidateHeal, groupPassOnly: true},
+				computerShield:             shieldAfterCandidateHeal,
 				bareFloorIsMaximum:         false,
 				computerHealOwnSide:        true,
 				spareMageTypes:             secondGameSpareMageTypes,
@@ -472,25 +454,21 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				keepsCastRetain:            true,
 				residueOverBookCasts:       true,
 				cellTail:                   cellTailTargeted,
-				cellEvent:                  cellEventRelocating,
 				cellMoveAir:                true,
 				cellMoveSkipsOrigin:        false,
 				bookListsScrolls:           true,
 				blow:                       secondGameBlow,
 				skillAward:                 secondGameSkillAward,
 				orders: orderProfile{
-					collectSacks:       true,
 					attackReach:        attackReachLive,
 					standGroundScore:   true,
 					primaryCells:       true,
 					supportOrder:       true,
 					keepsWaitingScroll: true,
 					attackRegroup: attackRegroupRule{
-						prologueGroup:     true,
 						vetoRegroup:       true,
 						attachLeaveStates: []uint8{actorStateDefend, actorStateFollow, actorStateAcquire, actorStateRetreat, actorStatePickupComplete, actorStateSupport},
 						moveGroupLeaves:   true,
-						resetMembers:      true,
 						leftOut:           attackLeftOutShortMage,
 					},
 				},

@@ -66,7 +66,7 @@ func TestCrystalBlackPixelsPreserveTheMissionUnderlay(t *testing.T) {
 
 func TestCrystalSeamConsumesInputOverTheMap(t *testing.T) {
 	v := minimapViewer(t)
-	v.SetMissionScreen(MissionScreen{ColumnW: MissionPanelW})
+	v.SetMissionScreen(MissionScreen{})
 	v.Layout(MissionFrameW, MissionFrameH)
 	v.SetDialogFrame(&DialogFrame{
 		Minimap:     solidPic(160, 158, color.RGBA{A: 255}),

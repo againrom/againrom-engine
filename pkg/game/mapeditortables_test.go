@@ -6,7 +6,6 @@ import (
 
 	"againrom/pkg/base"
 	"againrom/pkg/herokind"
-	"againrom/pkg/mod"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
@@ -18,11 +17,6 @@ func TestFirstEditorTablesKeepTheirValues(t *testing.T) {
 	want := editorTables{
 		objectKinds:      []int32{27},
 		handoutBuildings: []town.OfferTable{town.TavernTable, town.ShopTable, town.SchoolTable},
-		heroChoices: map[string][3][2]string{
-			"class": {{"", "editor.mod.anyhero"}, {herokind.Fighter, "editor.message.hero.fighter"}, {herokind.Mage, "editor.message.hero.mage"}},
-			"sex":   {{"", "editor.mod.anyhero"}, {herokind.Male, "editor.unit.look.male"}, {herokind.Female, "editor.unit.look.female"}},
-		},
-		itemSuits: []itemSuit{{mod.SuitAny, "editor.items.for.any"}, {mod.SuitFighter, "editor.items.for.fighter"}, {mod.SuitMage, "editor.items.for.mage"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("first-game tables %+v, want %+v", got, want)
@@ -30,7 +24,7 @@ func TestFirstEditorTablesKeepTheirValues(t *testing.T) {
 	if !got.isObjectKind(27) || got.isObjectKind(26) {
 		t.Error("the Magic Symbol alone lists in Objects")
 	}
-	if w, ok := got.heroWord("class", "1"); !ok || w != herokind.Fighter {
+	if w, ok := heroWord("class", "1"); !ok || w != herokind.Fighter {
 		t.Errorf("class choice 1 is %q, %v", w, ok)
 	}
 }
@@ -41,9 +35,6 @@ func TestSecondEditorTablesHoldOnlyWhatIsNamed(t *testing.T) {
 	got := filesOf(base.GameROM2).editorTables
 	if !reflect.DeepEqual(got.handoutBuildings, []town.OfferTable{town.InnTable}) {
 		t.Errorf("inn buildings %v", got.handoutBuildings)
-	}
-	if !reflect.DeepEqual(got.itemSuits, filesOf(base.GameROM1).editorTables.itemSuits) || !reflect.DeepEqual(got.heroChoices, modHeroChoices) {
-		t.Errorf("second-game tables lack the item limits or the inn hero choices: %+v", got)
 	}
 }
 

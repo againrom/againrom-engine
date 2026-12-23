@@ -23,7 +23,7 @@ type ScrollCast struct {
 	Queued bool
 	// Held marks a waiting scroll read while the cast ahead of it had
 	// started: it sits in the reader's scroll pointer, which that cast's
-	// release clears (gameProfile.scrollPointer).
+	// release clears (AI-1273, AI-1274, R2-ENGINE-3587).
 	Held bool `json:",omitempty"`
 	// Spent marks a cast whose scroll that release destroyed: it owns no
 	// item, returns none, and pays its spell's mana when it starts.
@@ -221,7 +221,7 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 	if atCell {
 		c.Target = 0
 	}
-	c.Held = queued && w.game.scrollPointer && w.orderStateAt(ci).scrollBegun()
+	c.Held = queued && w.orderStateAt(ci).scrollBegun()
 	k := sort.Search(len(w.scrollCasts), func(i int) bool { return w.scrollCasts[i].Caster >= e.ID })
 	if queued {
 		// A third scroll replaces the waiting one. A scroll the pointer held
@@ -521,9 +521,7 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 		// actor storage. An ineffective completed cast still consumes its item.
 		w.scrollCasts = append(w.scrollCasts[:k], w.scrollCasts[k+1:]...)
 		w.releaseScroll(ci, state, rule, power.Signed, obs)
-		if w.game.scrollPointer {
-			w.spendHeldScroll(state.Caster)
-		}
+		w.spendHeldScroll(state.Caster)
 		ci = indexOfEntity(w.entities, state.Caster)
 		if ci >= 0 && w.entities[ci].Alive() {
 			w.entities[ci].CastWait = uint16(w.castRecoveryTicks(ci, originScroll, rule))

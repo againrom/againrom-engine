@@ -67,7 +67,7 @@ func TestStructurePickFollowsItsLastExploredColumn(t *testing.T) {
 	} {
 		a, v := inspectionFixture(t, image.Pt(1024, 768))
 		v.entities[0].PlayerCharacter = true
-		v.SetMissionScreen(MissionScreen{ColumnW: MissionPanelW})
+		v.SetMissionScreen(MissionScreen{})
 		v.SetStructures([]MapStructure{{ID: 7, Kind: 0x4a, Size: image.Pt(2, 1), Cell: image.Pt(6, 6),
 			UseAdmission: sim.Structure{Kind: 0x4a, UseAmount: 24, Width: 2, Height: 1}}})
 		v.structureInfo[7].TileWidth = 2

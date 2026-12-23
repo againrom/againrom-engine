@@ -539,9 +539,6 @@ type GameMenuProfile struct {
 	// opens with focus on.
 	EndQuestFocus  int
 	AbortGameFocus int
-	// Session is a multiplayer session's conduct, one row for either game;
-	// nil keeps the fields above.
-	Session *GameMenuConduct
 }
 
 // GameMenuConduct is where the menu's confirmation pages open their focus.
@@ -550,12 +547,16 @@ type GameMenuConduct struct {
 	AbortGameFocus int
 }
 
-// menuConduct is the open menu's conduct: the session row on a session map,
+// sessionMenuConduct is a session map's menu conduct in either game, the
+// second game's (DIV-6712).
+var sessionMenuConduct = GameMenuConduct{EndQuestFocus: 1, AbortGameFocus: 2}
+
+// menuConduct is the open menu's conduct: the session one on a session map,
 // else the game's own fields.
 func (f *flow) menuConduct() GameMenuConduct {
 	p := f.pages.menu
-	if p.Session != nil && f.menuContext.Session() {
-		return *p.Session
+	if f.menuContext.Session() {
+		return sessionMenuConduct
 	}
 	return GameMenuConduct{EndQuestFocus: p.EndQuestFocus, AbortGameFocus: p.AbortGameFocus}
 }

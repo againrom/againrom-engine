@@ -605,7 +605,7 @@ func shopRestockSeed(seed int64, ordinal uint64) int64 {
 func (s *Shop) rules() shopRules[ShopItem, ShopShelf] {
 	p := s.profile()
 	return shopRules[ShopItem, ShopShelf]{
-		places: ShopTablePlaces, wholeBasket: p.wholeBasket,
+		places:      ShopTablePlaces,
 		keepEmptied: p.keepEmptied, fallback: p.fallback,
 		count:     func(i ShopItem) int64 { return int64(i.Count) },
 		price:     func(i ShopItem) int64 { return int64(i.Price) },

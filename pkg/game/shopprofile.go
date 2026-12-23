@@ -14,7 +14,7 @@ type shopProfile struct {
 	visits                                 visitRule
 	resetCategoryOnFill                    bool
 	binding                                func(*townScreen) shopBinding
-	wholeBasket, keepEmptied               bool
+	keepEmptied                            bool
 	fallback                               ShopShelf
 	split                                  func(ShopItem, int64) (ShopItem, ShopItem)
 	home                                   func(*Shop, ShopPlace) ShopShelf
@@ -34,7 +34,7 @@ type shopProfile struct {
 // no branch on which shop it is.
 var chapterShopProfile = shopProfile{
 	shown:       func(t *townScreen) bool { return t.displayRoom() == "shop" },
-	wholeBasket: true, keepEmptied: false, fallback: ShelfMagic,
+	keepEmptied: false, fallback: ShelfMagic,
 	rawStream: false, ordinalSeed: true, derivedRecords: true,
 	resetCategoryOnFill: false,
 	departures:          nil, stages: nil, unlocks: nil,
@@ -78,7 +78,7 @@ var bankShopProfile = shopProfile{
 	shown:       (*townScreen).bankShopShown,
 	visits:      bankVisits,
 	binding:     (*townScreen).bankShopRow,
-	wholeBasket: true, keepEmptied: true, fallback: ShelfBooks,
+	keepEmptied: true, fallback: ShelfBooks,
 	rawStream: true, ordinalSeed: false, derivedRecords: false,
 	resetCategoryOnFill: true,
 	unsold:              nil,

@@ -31,7 +31,9 @@ type townDialogueState struct {
 }
 
 // dialogueDefaultText is the first game's dialogue panel text before a page
-// shows (DLG-WIN-001); the program holds it in English on both roots.
+// shows (DLG-WIN-001, DIALOGUE-049); the program holds it in English on both
+// roots. The second game follows by owner direction while no second-game
+// claim states its panel's default (DIV-4053).
 const dialogueDefaultText = "Nothing to say"
 
 func newTownDialogue(payload []byte) townDialogueState {

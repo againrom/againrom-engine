@@ -125,7 +125,7 @@ func (w *World) buildingCasterAct(c BuildingCaster) (scriptCast, bool) {
 		}
 		return scriptCast{}, false
 	}
-	sortByWorldList(w, picks)
+	w.sortCandidates(picks)
 	target := w.entities[picks[w.rng.aiRange(int32(len(picks)))]].ID
 	if game.drawsFacing {
 		w.rng.aiRange(129) // the facing is 64 plus this; nothing here reads it

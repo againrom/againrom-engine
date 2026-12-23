@@ -1298,9 +1298,7 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 	}
 	matchCurrentManaReserves(ms, a)
 	matchCurrentDetectors(ms, a)
-	if tableFiles(table).orderThresholds {
-		matchCurrentWithdrawalThresholds(ms, a)
-	}
+	matchCurrentWithdrawalThresholds(ms, a)
 	if err := decodeWorldCarriersFrom(selectionRecord, carrierDecode{w: ms.World, ms: ms, state: ms.savedDocument, actions: a}); err != nil {
 		return err
 	}

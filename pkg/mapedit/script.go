@@ -87,7 +87,7 @@ func nodeFields(p scriptprofile.Profile, condition bool, rec []byte) []Field {
 	types := nodeSlotTypes(p, condition, rec)
 	out := []Field{{Key: "name", Label: "Name", Offset: 0, Width: alm.ScriptLabelLen, Text: &alm.ScriptLabelText},
 		{Key: "opcode", Label: "Operation", Offset: alm.ScriptNodeOpcode, Width: 4, Min: 1, Max: math.MaxUint32},
-		{Key: "id", Label: "Node ID", Offset: alm.ScriptNodeID, Width: 4, Min: 1, Max: int64(p.MaxID)}}
+		{Key: "id", Label: "Node ID", Offset: alm.ScriptNodeID, Width: 4, Min: 1, Max: int64(scriptprofile.MaxID)}}
 	for i := 0; i < alm.ScriptParams; i++ {
 		t := types[i]
 		out = append(out, Field{Key: fmt.Sprintf("type%d", i), Label: fmt.Sprintf("Par%d kind", i), Offset: alm.ScriptNodeTypes + 4*i, Width: 4, Min: 0, Max: 9})
@@ -133,11 +133,11 @@ func nodeTextFields() []Field {
 // the record and the fire-once flag. SetTriggerSlots writes through it.
 func triggerFields(p scriptprofile.Profile) []Field {
 	out := []Field{{Key: "name", Label: "Name", Offset: 0, Width: alm.ScriptLabelLen, Text: &alm.ScriptLabelText}}
-	maxID := int64(p.MaxID)
+	maxID := int64(scriptprofile.MaxID)
 	for i := 0; i < alm.ScriptPairs; i++ {
 		out = append(out, Field{Key: scriptprofile.LeftKey(i), Label: fmt.Sprintf("Pair%d left condition ID (0 empty)", i+1), Offset: alm.ScriptTriggerPairs + 8*i, Width: 4, Max: maxID},
 			Field{Key: scriptprofile.RightKey(i), Label: fmt.Sprintf("Pair%d right condition ID", i+1), Offset: alm.ScriptTriggerPairs + 8*i + 4, Width: 4, Max: maxID},
-			Field{Key: scriptprofile.CmpKey(i), Label: fmt.Sprintf("Pair%d comparison", i+1), Offset: alm.ScriptTriggerCompare + 4*i, Width: 4, Max: int64(p.MaxCompare)})
+			Field{Key: scriptprofile.CmpKey(i), Label: fmt.Sprintf("Pair%d comparison", i+1), Offset: alm.ScriptTriggerCompare + 4*i, Width: 4, Max: int64(scriptprofile.MaxCompare)})
 	}
 	for i := 0; i < alm.ScriptActionRefs; i++ {
 		out = append(out, Field{Key: scriptprofile.ActionKey(i), Label: fmt.Sprintf("Action%d ID (0 empty)", i+1), Offset: alm.ScriptTriggerActions + 4*i, Width: 4, Max: maxID})
@@ -333,9 +333,9 @@ func triggerWords(p scriptprofile.Profile, t alm.ScriptTrigger, kept func(f Fiel
 		if kept != nil && kept(slots[i], v) {
 			continue
 		}
-		limit, most := LimitID, p.MaxID
+		limit, most := LimitID, uint32(scriptprofile.MaxID)
 		if i < pairSides*alm.ScriptPairs && i%pairSides == pairSides-1 {
-			limit, most = LimitCompare, p.MaxCompare
+			limit, most = LimitCompare, uint32(scriptprofile.MaxCompare)
 		}
 		if v > most {
 			return nil, nil, &ScriptLimitError{Limit: limit, Max: int64(most), Got: int64(v)}
@@ -675,7 +675,7 @@ func (e *Editor) copyNodes(src *Editor, k Kind, nodes []alm.ScriptNode, ids []ui
 		return nil, err
 	}
 	profile := e.Profile()
-	maxID := profile.MaxID
+	maxID := uint32(scriptprofile.MaxID)
 	out := map[uint32]uint32{}
 	for _, id := range ids {
 		if _, done := out[id]; done || id == 0 {

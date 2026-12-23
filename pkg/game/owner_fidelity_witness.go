@@ -420,14 +420,8 @@ func (f *FrontEnd) witnessBottomHUD(a *ui.App, output string, report io.Writer) 
 // started with them closed (DIV-4020) and ends its minimap hold, as the first
 // periodic refresh with no notice up does.
 func (f *FrontEnd) openMissionPanels(a *ui.App) error {
-	files := filesOf(f.Archives.Game())
-	if files.missionPackClosed {
-		if err := a.HeadlessKey("inventory"); err != nil {
-			return err
-		}
-	}
-	if files.missionBookClosed {
-		if err := a.HeadlessKey("book"); err != nil {
+	for _, key := range []string{"inventory", "book"} {
+		if err := a.HeadlessKey(key); err != nil {
 			return err
 		}
 	}

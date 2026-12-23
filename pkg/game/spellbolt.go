@@ -109,15 +109,9 @@ func (mw *mapWorld) observeCasts(events []sim.CastEvent) (marks []sim.Projectile
 		mw.scheduleBlastSound(ev.Spell, ev.Owner, from, to, ev.Weapon && !ev.Rider)
 		target, targetPresent := mw.entity(ev.Target)
 		if arm := mw.world.SpellArm(ev.Spell); sim.SpellArmHeals(arm) || sim.SpellArmDrains(arm) {
-			if mw.files().targetMarkOnRelease {
-				if !ev.AtCell && targetPresent {
-					marks = append(marks, sim.ProjectileMark{Target: target.ID,
-						Picture: int32(data.CastPicture(int(ev.Spell))), Binding: target.SourceBinding})
-				}
-			} else {
-				mw.healBursts = append(mw.healBursts, healBurst{at: to,
-					picture: data.CastPicture(int(ev.Spell)), owner: ev.TargetOwner,
-					seed: mw.presentationSeed(liveCastIdentity(ev)), tile: mw.effectTileSize(ev.Target), drain: sim.SpellArmDrains(arm)})
+			if !ev.AtCell && targetPresent {
+				marks = append(marks, sim.ProjectileMark{Target: target.ID,
+					Picture: int32(data.CastPicture(int(ev.Spell))), Binding: target.SourceBinding})
 			}
 		}
 	}

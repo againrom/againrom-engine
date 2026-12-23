@@ -63,7 +63,7 @@ func readOriginalCellPlanes(m *alm.Map, source entrySource, groups *mod.TerrainD
 	if source == nil {
 		return nil, nil
 	}
-	registry, ok, err := mapRegistry(source, filesOf("").planeCosts)
+	registry, ok, err := mapRegistry(source, terrainCostsAddress)
 	if err != nil || !ok {
 		return nil, err // Preserve absent authority on partial/custom inputs.
 	}

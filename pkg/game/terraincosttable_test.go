@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"againrom/internal/synth"
-	"againrom/pkg/base"
 	"againrom/pkg/formats/alm"
 )
 
@@ -39,15 +38,6 @@ func TestTerrainCostTable(t *testing.T) {
 		if ok != tc.ok || (err == nil) != (tc.wantErr == "") || (err != nil && !strings.HasPrefix(err.Error(), tc.wantErr)) {
 			t.Errorf("%s: ok=%t err=%v", name, ok, err)
 		}
-	}
-}
-
-// Both games' rows name the one map.reg address their Worlds price cells
-// with and their cell planes read (R2-ENGINE-4393).
-func TestTerrainCostAddressesOfTheGameRows(t *testing.T) {
-	first, second := filesOf(base.GameROM1), filesOf(base.GameROM2)
-	if first.planeCosts != "world/data/map.reg" || second.planeCosts != first.planeCosts {
-		t.Fatalf("rows: %q / %q", first.planeCosts, second.planeCosts)
 	}
 }
 

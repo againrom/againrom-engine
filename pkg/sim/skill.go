@@ -106,9 +106,6 @@ type skillAwardProfile struct {
 	// spellNeedsMage: spell damage pays a mage alone, and a kill credited
 	// to a spell calls no award for a non-mage.
 	spellNeedsMage bool
-	// victimRow: the protected-relation refusal reads the victim's owner's
-	// relation toward the attacker's, not the attacker's toward the victim's.
-	victimRow bool
 	// victimKinds, when positive, is how many victim kinds the kill route
 	// counts per attacker; an award for a counted kind pays 10X / (n + 10).
 	victimKinds int
@@ -129,15 +126,14 @@ func binaryMindGain(amount int64, mind int32) int64 {
 	return doubleFromInt(amount).mul(doubleQuo(int64(int16(mind)), 30).add(doubleQuo(1, 4))).trunc()
 }
 
-// firstGameSkillAward is the first game's award: the refusal reads the
-// victim's owner's relation toward the attacker's.
-var firstGameSkillAward = skillAwardProfile{victimRow: true, attachAward: true}
+// firstGameSkillAward is the first game's award.
+var firstGameSkillAward = skillAwardProfile{attachAward: true}
 
 // secondGameSkillAward is the second game's award (R2-ENGINE-480,
 // R2-ENGINE-486, R2-ENGINE-488, R2-ENGINE-1156, R2-ENGINE-1157,
 // R2-ENGINE-1158).
 var secondGameSkillAward = skillAwardProfile{offMainDivisor: 8, freeSkill: 5, raise: raiseAtNextLevel,
-	spellNeedsMage: true, victimRow: true, victimKinds: maxVictimKinds}
+	spellNeedsMage: true, victimKinds: maxVictimKinds}
 
 // raisesSkill reports whether experience xp raises a skill whose trained
 // level is level.
@@ -218,11 +214,9 @@ func (w *World) awardSkill(ai int, named int32, amount int64, srcIdx int) bool {
 			if a.Owner == s.Owner || a.Owner == 0 {
 				return false
 			}
-			from, to := a.Owner, s.Owner
-			if award.victimRow {
-				from, to = to, from
-			}
-			if w.relations.Locked(from, to) {
+			// The refusal reads the victim's owner's relation toward the
+			// attacker's.
+			if w.relations.Locked(s.Owner, a.Owner) {
 				return false
 			}
 		}

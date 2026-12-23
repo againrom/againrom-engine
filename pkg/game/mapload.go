@@ -329,10 +329,12 @@ func newMapViewer(m *alm.Map, row mapViewerRow) (*ui.Viewer, error) {
 	}
 	if files := row.files; files != nil {
 		viewer.SetSpellTakesBody(files.spellTakesBody)
-		viewer.SetSpellBookShown(!files.missionBookClosed)
-		viewer.SetPackShown(!files.missionPackClosed)
+		// A new mission opens with the spellbook and the inventory row switched
+		// off (MISSION-ROUTE-093, R2-ENGINE-588, DIV-4020).
+		viewer.SetSpellBookShown(false)
+		viewer.SetPackShown(false)
 		viewer.SetMissionScreen(files.missionScreen)
-		viewer.SetHoverProfile(files.hover)
+		viewer.SetHoverProfile(ui.KindRectangleHover)
 	}
 
 	// Cells are derived once and handed over per overlay. An overlay that was

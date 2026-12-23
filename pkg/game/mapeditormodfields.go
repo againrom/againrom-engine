@@ -446,7 +446,7 @@ func (s *mapInspectionEdits) partyItemField(prefix, key, kind string, current *s
 // heroField is the class or sex field over the install's hero choices; with
 // none it is one read-only line saying so.
 func (x *MapInspector) heroField(key, word string) ui.InspectionField {
-	choices, ok := x.editorTables().heroChoices[key]
+	choices, ok := modHeroChoices[key]
 	if !ok {
 		return x.modLine(key, x.word("editor.tables.none"))
 	}

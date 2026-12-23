@@ -382,7 +382,7 @@ func (w *World) groupCandidates(g aiGroup, consume bool) []int {
 	// show or fail to show.
 	live, dead := w.foeCandidates(foeSweep{
 		owner:     decider.Owner,
-		traversal: w.game.worldListSweep,
+		traversal: true,
 		keep: func(ci int, c *Entity) bool {
 			return w.sightShows(stamp, cellOf(c)) &&
 				w.perceives(perception{purpose: perceiveGroup, members: g.members, target: ci, detect: detectEdge})

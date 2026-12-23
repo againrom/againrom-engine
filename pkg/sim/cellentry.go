@@ -72,7 +72,10 @@ func (w *World) requestCellCast(i int, cx, cy int32) {
 	if !ok {
 		return
 	}
-	if cellEventBodies[w.game.cellEvent].entry(w, i, b) {
+	if b[0] == w.cellMoveEvent() {
+		if w.game.cellMoveRetries {
+			w.entities[i].CellMoveWord = uint16(b[5])<<8 | uint16(b[4])
+		}
 		return
 	}
 	if b[0] == 0 || b[0] == 26 {
@@ -99,9 +102,28 @@ func (w *World) cellTailOf(cx, cy int32) ([cellTailLen]byte, bool) {
 	return w.cellTails[k].Bytes, true
 }
 
-// stepCentred is the end of entity i's step, centred on its cell: a cell
-// event that waits for the centre acts there (R2-ENGINE-1778).
-func (w *World) stepCentred(i int) { cellEventBodies[w.game.cellEvent].centred(w, i) }
+// stepCentred is the end of entity i's step, centred on its cell. Entering
+// the cell casts nothing; the step that ends centred on the unit's own cell
+// passes the unit to the move with the target, tail bytes 4 and 5
+// (R2-ENGINE-1778, MOVE-129). Only entry stores a retry.
+func (w *World) stepCentred(i int) {
+	e := w.entities[i]
+	if e.Domain == DomainAir && !w.game.cellMoveAir {
+		return
+	}
+	b, ok := w.cellTailOf(e.X, e.Y)
+	if !ok || b[0] != w.cellMoveEvent() {
+		return
+	}
+	// Where the profile's cellMoveSkipsOrigin holds, a target (0,0) queues
+	// nothing; elsewhere the record is queued and relocatesOnCellEvent refuses
+	// it.
+	if w.game.cellMoveSkipsOrigin && b[4]|b[5] == 0 {
+		return
+	}
+	w.casts = append(w.casts, scriptCast{FromX: uint8(e.X), FromY: uint8(e.Y), ToX: b[4], ToY: b[5],
+		Spell: b[0], Power: uint16(b[1]), Target: e.ID, AtUnit: true})
+}
 
 // cellMoveEvent is the cell event that moves the unit on it to the event's
 // target cell: the game's script vocabulary names it, 23 in the second game
@@ -116,71 +138,7 @@ func (g gameProfile) cellMoveEvent() uint8 {
 // relocatesOnCellEvent says whether a pending record is that event. A unit
 // cast an instant authors never holds a target cell, so the two cannot meet.
 func (w *World) relocatesOnCellEvent(c scriptCast) bool {
-	return cellEventBodies[w.game.cellEvent].relocates(w, c)
-}
-
-// cellEventRule selects whether the cell move event moves the entering unit.
-type cellEventRule uint8
-
-const (
-	cellEventIgnored cellEventRule = iota
-	cellEventRelocating
-)
-
-// cellEventBody holds what a cellEventRule does with the event: take it on
-// entry, queue it at a step's centre, recognise its pending record, and
-// repair an older save's tail.
-type cellEventBody struct {
-	entry     func(w *World, i int, b [cellTailLen]byte) bool
-	centred   func(w *World, i int)
-	relocates func(w *World, c scriptCast) bool
-	repair    func(w *World)
-}
-
-// cellEventBodies holds the body each cellEventRule runs.
-var cellEventBodies = [...]cellEventBody{
-	cellEventIgnored: {
-		entry:     func(*World, int, [cellTailLen]byte) bool { return false },
-		centred:   func(*World, int) {},
-		relocates: func(*World, scriptCast) bool { return false },
-		repair:    func(*World) {},
-	},
-	// Entering the cell casts nothing; the step that ends centred on the
-	// unit's own cell passes the unit to the move with the target, tail
-	// bytes 4 and 5 (R2-ENGINE-1778, MOVE-129). Only entry stores a retry.
-	cellEventRelocating: {
-		entry: func(w *World, i int, b [cellTailLen]byte) bool {
-			if b[0] != w.cellMoveEvent() {
-				return false
-			}
-			if w.game.cellMoveRetries {
-				w.entities[i].CellMoveWord = uint16(b[5])<<8 | uint16(b[4])
-			}
-			return true
-		},
-		centred: func(w *World, i int) {
-			e := w.entities[i]
-			if e.Domain == DomainAir && !w.game.cellMoveAir {
-				return
-			}
-			b, ok := w.cellTailOf(e.X, e.Y)
-			if !ok || b[0] != w.cellMoveEvent() {
-				return
-			}
-			// Where the profile's cellMoveSkipsOrigin holds, a target (0,0)
-			// queues nothing; elsewhere the record is queued and relocates
-			// refuses it.
-			if w.game.cellMoveSkipsOrigin && b[4]|b[5] == 0 {
-				return
-			}
-			w.casts = append(w.casts, scriptCast{FromX: uint8(e.X), FromY: uint8(e.Y), ToX: b[4], ToY: b[5],
-				Spell: b[0], Power: uint16(b[1]), Target: e.ID, AtUnit: true})
-		},
-		relocates: func(w *World, c scriptCast) bool {
-			return c.AtUnit && c.Spell == w.cellMoveEvent() && c.ToX|c.ToY != 0
-		},
-		repair: (*World).repairRelocatingCellEvents,
-	},
+	return c.AtUnit && c.Spell == w.cellMoveEvent() && c.ToX|c.ToY != 0
 }
 
 // relocateOnCellEvent moves the unit whose step ended on the event's cell,

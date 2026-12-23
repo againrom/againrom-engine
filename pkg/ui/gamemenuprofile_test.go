@@ -36,11 +36,11 @@ func TestWindowLastButtonShowsTheMapInBothGames(t *testing.T) {
 		for _, p := range []struct {
 			game    string
 			profile GameMenuProfile
-		}{{"first", firstMenuProfile}, {"second", secondMenuProfile}, {"first session", GameMenuProfile{Session: &GameMenuConduct{}}}} {
+		}{{"first", firstMenuProfile}, {"second", secondMenuProfile}, {"first session", firstMenuProfile}} {
 			t.Run(tc.name+"/"+p.game, func(t *testing.T) {
 				f := openMissionMenu(t)
 				f.pages.menu = p.profile
-				if p.profile.Session != nil {
+				if p.game == "first session" {
 					f.menuContext.Exit = GameMenuExitLeavesMap
 				}
 				tc.open(f)
@@ -67,7 +67,7 @@ func TestConfirmationFirstFocusByProfile(t *testing.T) {
 	}{
 		{"first", firstMenuProfile, 0, 0, gameMenuConfirmEndQuest, gameMenuExitMain, false},
 		{"second", secondMenuProfile, 1, 2, gameMenuExitMain, gameMenuPageReturn, false},
-		{"first session", GameMenuProfile{Session: &GameMenuConduct{EndQuestFocus: 1, AbortGameFocus: 2}},
+		{"first session", firstMenuProfile,
 			1, 2, gameMenuExitMain, gameMenuPageReturn, true},
 	} {
 		t.Run(p.game, func(t *testing.T) {

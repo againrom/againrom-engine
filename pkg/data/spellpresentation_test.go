@@ -155,7 +155,7 @@ func secondSetMismatches(s *SpellPresentation) []string {
 		got, ok := s.BurstLightAt(frame)
 		check(ok && got == w, "burst light frame %d", frame)
 	}
-	check(s.PathLightStep == 10, "path light step")
+	check(PathLightStep == 10, "path light step")
 	// R2-ENGINE-445: the travelling casts carry distance lives.
 	check(s.Travels(10) && s.Travels(12) && s.Travels(18) && s.Travels(40) && !s.Travels(28), "travel")
 	return miss

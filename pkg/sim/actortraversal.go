@@ -4,24 +4,12 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
-	"sort"
 )
 
-// sortCandidates puts a candidate list of entity indices in the order the
-// profile's candidate sweep walks: the world list for a profile that sweeps
-// it, ascending entity index otherwise.
+// sortCandidates puts a candidate list of entity indices in the order a
+// group's candidate sweep walks: the world list, the actor traversal a save
+// keeps (AI-1490, R2-ENGINE-2176).
 func (w *World) sortCandidates(idx []int) {
-	candidateSorts[w.game.worldListSweep](w, idx)
-}
-
-// candidateSorts holds the two candidate orders, keyed by the profile's
-// worldListSweep.
-var candidateSorts = map[bool]func(w *World, idx []int){
-	false: func(_ *World, idx []int) { sort.Ints(idx) },
-	true:  sortByWorldList,
-}
-
-func sortByWorldList(w *World, idx []int) {
 	ids := w.actorTraversalIDs()
 	at := make(map[EntityID]int, len(ids))
 	for n, id := range ids {

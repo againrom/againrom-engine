@@ -53,7 +53,7 @@ func recordTriggerLength(_ *Editor, b []byte) int {
 func recordTriggerFields(rec []byte) []Field {
 	conds := int(binary.LittleEndian.Uint32(rec[alm.ScriptRecordCounts:]))
 	acts := int(binary.LittleEndian.Uint32(rec[alm.ScriptRecordCounts+4:]))
-	maxID := int64(scriptprofile.Extended.MaxID)
+	maxID := int64(scriptprofile.MaxID)
 	out := []Field{{Key: "name", Label: "Name", Offset: 0, Width: alm.ScriptLabelLen, Text: &alm.ScriptLabelText}}
 	for i := range conds {
 		at := alm.ScriptRecordTriggerHead + alm.ScriptRecordConditionSize*i
@@ -224,7 +224,7 @@ func (f scriptForms) extended(t alm.ScriptTrigger) (alm.ScriptTrigger, error) {
 	if t.Once != 0 {
 		x.Once = 1
 	}
-	maxID := scriptprofile.Extended.MaxID
+	maxID := uint32(scriptprofile.MaxID)
 	for _, id := range t.Acts {
 		if id > maxID {
 			return x, &ScriptLimitError{Limit: LimitID, Max: int64(maxID), Got: int64(id)}

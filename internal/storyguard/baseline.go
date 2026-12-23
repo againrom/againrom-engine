@@ -41,5 +41,5 @@ var Committed = Baseline{
 		"stringliterals.test":    28,
 		"longcommentgroups":      1522,
 	},
-	CommentBytes: 12432451,
+	CommentBytes: 12430260,
 }

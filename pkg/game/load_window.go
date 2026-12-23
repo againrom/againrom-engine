@@ -56,8 +56,8 @@ func (f *FrontEnd) characterPage() ui.CharacterPage {
 	page := ui.CharacterPage{
 		Title:  encodeEngineWord(f.Words.Engine.Text("characters.title"), selector),
 		OK:     encodeEngineWord(f.Words.Engine.Text("characters.ok"), selector),
-		Delete: files.characterDelete,
-		New:    f.Words.Engine.Text(files.characters.newEntry),
+		Delete: true,
+		New:    f.Words.Engine.Text("characters.new"),
 		Sounds: files.characterSounds,
 	}
 	// A generator with a loader shows the list on the full-screen character

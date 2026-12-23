@@ -114,16 +114,3 @@ func TestMissionDefaultPageShowsNoFace(t *testing.T) {
 		t.Fatal("page 2's speaker's picture did not arrive")
 	}
 }
-
-// The second game follows the first while no second-game claim states its
-// panel's default (DIV-4053).
-func TestBothGamesOpenAMessageWithoutPageOneOnTheDefault(t *testing.T) {
-	for _, g := range []struct {
-		name  string
-		files *gameFiles
-	}{{"first", &firstGameFiles}, {"second", &secondGameFiles}} {
-		if g.files.dialogueDefault != dialogueDefaultText {
-			t.Errorf("%s game default = %q, want %q", g.name, g.files.dialogueDefault, dialogueDefaultText)
-		}
-	}
-}

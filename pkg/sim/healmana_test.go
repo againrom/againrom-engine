@@ -72,7 +72,7 @@ func TestComputerDrawnHealAsksNoCost(t *testing.T) {
 		for _, cost := range []uint16{60, 61} {
 			w, heal, _, _ := drawWorld(t, second, 60, ownUnit(2, 3, 2, 101))
 			w.entities[0].Book.Slots[heal-1].ManaCost = cost
-			w.supportDraw(0, []int{1}, w.game.computerSupport)
+			w.supportDraw(0, []int{1}, computerSupportPolicy)
 			for _, c := range w.bookCasts {
 				if c.Spell != heal {
 					t.Errorf("second %v cost %d: the draw went on to spell %d", second, cost, c.Spell)

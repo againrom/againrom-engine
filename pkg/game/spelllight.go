@@ -18,7 +18,7 @@ import (
 // display points; the column is x>>5 and the row is the ground row under the
 // point (DIV-2659).
 func (mw *mapWorld) pathLightStamps(out []ui.LightStamp, points []image.Point, phase int, bounds sim.Bounds) []ui.LightStamp {
-	level := mw.spells().PathLightStep * uint8(phase)
+	level := data.PathLightStep * uint8(phase)
 	for _, p := range points {
 		c, ok := mw.displayLightCell(p)
 		if !ok || c.X < 0 || c.Y < 0 || c.X >= int(bounds.Width) || c.Y >= int(bounds.Height) {

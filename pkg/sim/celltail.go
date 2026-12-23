@@ -158,9 +158,7 @@ func targetedCellTailBytes(a [scriptParams]int32) [cellTailLen]byte {
 // the first game's form, which holds no target (DIV-4701). Only a tail whose
 // bytes are exactly that form of its own script node changes, so a LOAD of any
 // other save, or a second LOAD of a repaired one, changes nothing.
-func (w *World) RepairCellEvents() { cellEventBodies[w.game.cellEvent].repair(w) }
-
-func (w *World) repairRelocatingCellEvents() {
+func (w *World) RepairCellEvents() {
 	if w.script == nil || w.game.cellTail == cellTailLegacy {
 		return
 	}

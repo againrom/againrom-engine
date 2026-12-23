@@ -48,10 +48,6 @@ type characterStoreRow struct {
 	ext string
 	// name decodes a file's name, or refuses the file.
 	name func([]byte) ([]byte, error)
-	// order sorts the listed files.
-	order func(a, b characterFile) int
-	// newEntry is the engine word of the list's last row.
-	newEntry string
 	// fileName is the at-th name a new file may take, or false past the
 	// last; record is the file of c: a new file under that name when c holds
 	// no loaded document, else the loaded document with the fields the row
@@ -60,9 +56,6 @@ type characterStoreRow struct {
 	record   func(f *FrontEnd, c storedCharacter, at int) ([]byte, error)
 	// read decodes a whole file as the character a map entry takes.
 	read func(f *FrontEnd, b []byte) (storedCharacter, error)
-	// levels are the map level bounds by best skill a file's character may
-	// enter; none admits every level.
-	levels []levelBound
 	// lock is that a running session refuses a second entry of the same
 	// character file: the second game's in-process join holds one character
 	// at a time (R2-SESSION-776).
@@ -97,7 +90,7 @@ func newestFirst(a, b characterFile) int {
 }
 
 // firstCharacterFiles reads the AlCh files (MENU-168, HERO-213).
-var firstCharacterFiles = characterStoreRow{dir: "rom1", ext: ".chr", order: newestFirst, newEntry: "characters.new",
+var firstCharacterFiles = characterStoreRow{dir: "rom1", ext: ".chr",
 	name: func(b []byte) ([]byte, error) {
 		h, err := alch.ReadHeader(b)
 		if err == nil {
@@ -108,12 +101,10 @@ var firstCharacterFiles = characterStoreRow{dir: "rom1", ext: ".chr", order: new
 	// The name's prefix text is unread and the original numbers by the
 	// selected row; this is the lowest free number (DIV-5242).
 	fileName: func(at int) (string, bool) { return fmt.Sprintf("char%04d.chr", at), at <= lastCharacterName },
-	// A map with a level refuses by the second game's bounds; a first-game
-	// map carries no level word, so every map admits (DIV-6570).
-	record: firstCharacterRecord, read: firstStoredCharacter, levels: secondLevelBounds}
+	record:   firstCharacterRecord, read: firstStoredCharacter}
 
 // secondCharacterFiles reads the .a2c files (R2-SESSION-022, R2-ENGINE-1840).
-var secondCharacterFiles = characterStoreRow{dir: "rom2", ext: ".a2c", order: newestFirst, newEntry: "characters.new",
+var secondCharacterFiles = characterStoreRow{dir: "rom2", ext: ".a2c",
 	name: func(b []byte) ([]byte, error) {
 		id, err := a2c.ReadIdentity(b)
 		if err == nil {
@@ -124,7 +115,7 @@ var secondCharacterFiles = characterStoreRow{dir: "rom2", ext: ".a2c", order: ne
 	// The name is the identity pair's two numbers, as the original's; the
 	// pair is (1, at) in place of a counter reading (DIV-5242).
 	fileName: func(at int) (string, bool) { return fmt.Sprintf("1%d.a2c", at), at <= lastCharacterName },
-	record:   secondCharacterRecord, read: secondStoredCharacter, levels: secondLevelBounds, lock: true}
+	record:   secondCharacterRecord, read: secondStoredCharacter, lock: true}
 
 // firstCharacterRecord is the AlCh file's four statistics over the loaded
 // document. A new file is the short form with flags 5, the name, the class
@@ -265,7 +256,7 @@ func (s CharacterStore) path(row characterStoreRow) string {
 // answers those the row's decoder accepts, in the row's order, and the count
 // it left out. An absent folder lists nothing. It writes nothing.
 func listCharacters(dir string, row characterStoreRow) ([]characterFile, int, error) {
-	return listProfileFiles(profileListing[characterFile]{dir: dir, exts: []string{row.ext}, regular: true, order: row.order,
+	return listProfileFiles(profileListing[characterFile]{dir: dir, exts: []string{row.ext}, regular: true, order: newestFirst,
 		read: func(dir string, e os.DirEntry) (characterFile, bool, error) {
 			file, err := readCharacter(filepath.Join(dir, e.Name()), row)
 			return file, err == nil, err
@@ -510,7 +501,7 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 		Maps: func(character string) []ui.MapChoiceItem {
 			bounds := levelBounds{}
 			if c, err := f.readStoredCharacter(store, row, character); err == nil {
-				bounds = f.levelBounds(row, c)
+				bounds = f.levelBounds(c)
 			}
 			items, _ := f.MultiplayerMapChoice(bounds)
 			return items
@@ -570,9 +561,8 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 			}
 		}
 	}
-	if !files.characterDelete {
-		return out
-	}
+	// Both games' list page has Delete (MENU-ROUTE-163; owner's picture of the
+	// second game's original).
 	out.CanDelete = func(name string) bool {
 		_, err := characterFilePath(dir, name, row, fences, store.profile)
 		return err == nil

@@ -7,10 +7,6 @@ import (
 // MissionScreen is one game's mission screen layout data, read by the one
 // mission screen builder; the zero value is the plain first-game layout.
 type MissionScreen struct {
-	// ColumnW is the column body's width. Both games use MissionPanelW;
-	// the art's 16-pixel seam overlaps the map. Column art and bottom rows
-	// keep their own placement.
-	ColumnW int
 	// NoticeOnScreen centres a mission notice on the whole frame, the 640x480
 	// place plus (192,144) at 1024x768 (R2-ENGINE-588), not on the map view.
 	NoticeOnScreen bool
@@ -59,19 +55,12 @@ func (v *Viewer) SetMissionScreen(s MissionScreen) {
 	v.syncMapViewport()
 }
 
-// columnW is the right column's width the map view stops at.
-func (v *Viewer) columnW() int {
-	if v.missionScreen.ColumnW > 0 {
-		return v.missionScreen.ColumnW
-	}
-	return MissionPanelW
-}
-
 // viewportSize is the map view at the live frame: the frame minus the
-// game's right column. A frame narrower than the column has no viewport and
+// right column, MissionPanelW wide in both games; the art's 16-pixel seam
+// overlaps the map. A frame narrower than the column has no viewport and
 // yields a zero width rather than a negative one.
 func (v *Viewer) viewportSize() image.Point {
-	return image.Pt(max(0, v.frameW-v.columnW()), v.frameH)
+	return image.Pt(max(0, v.frameW-MissionPanelW), v.frameH)
 }
 
 // SelectUnit makes the one selectable entity id, owned by the local

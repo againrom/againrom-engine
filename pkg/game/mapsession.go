@@ -244,7 +244,7 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 	if err != nil {
 		return nil, err
 	}
-	if err := f.refuseLevel(f.levelBounds(file.row, c), files.multiplayerMaps.mapLevel(kept[at].Word74)); err != nil {
+	if err := f.refuseLevel(f.levelBounds(c), files.multiplayerMaps.mapLevel(kept[at].Word74)); err != nil {
 		return nil, err
 	}
 	party, purse := f.storedParty(c), c.purse

@@ -57,8 +57,8 @@ func addScriptRecord(m *mapedit.Editor, k mapedit.Kind) (uint32, error) {
 		if id, err = m.NextScriptID(k); err != nil {
 			return 0, err
 		}
-		if id > limits.MaxID {
-			return 0, wordErr("editor.err.nodeid", limits.MaxID)
+		if id > scriptprofile.MaxID {
+			return 0, wordErr("editor.err.nodeid", scriptprofile.MaxID)
 		}
 		op, value := uint32(2), uint32(1)
 		if k == mapedit.KindCondition {

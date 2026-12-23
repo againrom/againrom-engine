@@ -45,13 +45,6 @@ func TestShopDealOneCoreBothGames(t *testing.T) {
 	if ok || len(bought) != 0 || spent != 0 || len(second.buying()) != 3 || len(second.shelves[0]) != 3 {
 		t.Fatalf("second game: buy at 75 bought %v spent %d left %v, want the whole basket refused", bought, spent, second.buying())
 	}
-	// Loss control: the first game's rules on the same deal refuse it whole.
-	whole := r
-	whole.wholeBasket = true
-	second.table = append(second.table, ShopPlace{ShopItem: magicUnit(73, 1, 50)})
-	if _, _, ok := second.shopDeal.buy(whole, 60); ok {
-		t.Fatal("whole-basket guard bought a basket the purse cannot cover")
-	}
 	second.table = nil
 	if !second.putOnTable(r, magicUnit(74, 2, 0)) {
 		t.Fatal("second game: offer refused")

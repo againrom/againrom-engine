@@ -83,9 +83,8 @@ func (p missionTextPages) objectiveLabels(src entrySource, code TextCode, missio
 // reads the placed speakers' keys. The empty row is the briefing and the
 // body as given.
 type objectivesProfile struct {
-	subobjectives bool
-	lossEntries   bool
-	npcKeys       bool
+	lossEntries bool
+	npcKeys     bool
 }
 
 // loadMissionText reads the per-mission text the game's objectives row names.
@@ -93,12 +92,9 @@ func loadMissionText(mw *mapWorld, src entrySource, ms *Mission, t *mapload.Tabl
 	code := InstallTextCode(src, tableEdition(t))
 	mw.authoredNames = missionPlacedNames(src, code, ms.Number)
 	row := mw.mission.files().objectives
-	if row == (objectivesProfile{}) {
-		return
-	}
-	if row.subobjectives {
-		mw.mission.objectiveLabels = mw.mission.files().task.objectiveLabels(src, code, ms.Number)
-	}
+	// Both games read sub-objectives, the second from its page files
+	// (DIV-6220).
+	mw.mission.objectiveLabels = mw.mission.files().task.objectiveLabels(src, code, ms.Number)
 	if row.npcKeys {
 		mw.mission.npcKeys = secondGameNPCKeys(ms, t)
 	}
@@ -126,7 +122,7 @@ func outcomeText(mw *mapWorld, body string) string {
 // nonzero, the text and the mark its state selects (R2-ENGINE-888). A game
 // whose row reads no sub-objectives shows none.
 func (mw *mapWorld) missionObjectives() []ui.QuestObjective {
-	if mw.mission == nil || !mw.mission.files().objectives.subobjectives {
+	if mw.mission == nil {
 		return nil
 	}
 	var rows []ui.QuestObjective

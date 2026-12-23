@@ -3,7 +3,6 @@ package game
 import (
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -59,7 +58,7 @@ func TestSecondGameLevelBoundsFollowTheBestSkill(t *testing.T) {
 		if got := boundsAt(secondLevelBounds, c.best); got != want {
 			t.Errorf("best skill %d: bounds %v, want %v", c.best, got, want)
 		}
-		if got := f.levelBounds(secondCharacterFiles, boundsCharacter(c.best)); got != want {
+		if got := f.levelBounds(boundsCharacter(c.best)); got != want {
 			t.Errorf("character with best skill %d: bounds %v, want %v", c.best, got, want)
 		}
 	}
@@ -82,7 +81,7 @@ func TestSecondGameMapChoiceRefusesMapsOutsideTheBounds(t *testing.T) {
 		{60, [6]bool{true, false, true, true}},
 		{97, [6]bool{true, false, false, false, true, true}},
 	} {
-		items, _ := f.MultiplayerMapChoice(f.levelBounds(secondCharacterFiles, boundsCharacter(c.skill)))
+		items, _ := f.MultiplayerMapChoice(f.levelBounds(boundsCharacter(c.skill)))
 		if len(items) != 6 {
 			t.Fatalf("skill %d: %d maps listed, want 6", c.skill, len(items))
 		}
@@ -93,7 +92,7 @@ func TestSecondGameMapChoiceRefusesMapsOutsideTheBounds(t *testing.T) {
 		}
 	}
 
-	items, _ := f.MultiplayerMapChoice(f.levelBounds(secondCharacterFiles, boundsCharacter(20)))
+	items, _ := f.MultiplayerMapChoice(f.levelBounds(boundsCharacter(20)))
 	var chosen ui.MapChoiceResult
 	app.OpenMapChoice(items, ui.ScreenMenu, func(res ui.MapChoiceResult) { chosen = res })
 	rows := app.HeadlessRows()
@@ -145,9 +144,6 @@ func TestSecondGameEntryRefusesTooWeakAndTooStrong(t *testing.T) {
 }
 
 func TestFirstGameEntryAndMapChoiceKeepEveryMap(t *testing.T) {
-	if fmt.Sprint(firstCharacterFiles.levels) != fmt.Sprint(secondLevelBounds) {
-		t.Fatalf("first-game bounds %v, want the second game's %v", firstCharacterFiles.levels, secondLevelBounds)
-	}
 	c := sessionCases()[0]
 	mapB := c.mapB
 	c.mapB = func(t *testing.T) []byte {

@@ -128,7 +128,7 @@ func loadDefinitionsFor(fsys *vfs.FS, g base.Game) (*Definitions, error) {
 		Magic:      f.Collection(databin.Magic),
 		MagicItems: f.Collection(databin.MagicItems),
 	})}
-	registry, haveRegistry, err := mapRegistry(fsys, filesOf(g).planeCosts)
+	registry, haveRegistry, err := mapRegistry(fsys, terrainCostsAddress)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +136,7 @@ func loadDefinitionsFor(fsys *vfs.FS, g base.Game) (*Definitions, error) {
 		d.Table.TerrainCosts = &registry.Costs
 		d.Table.Build.Path, d.Table.Build.Scan = &registry.Path, &registry.Scan
 	}
-	if floor, have, err := installRegistry(fsys, filesOf(g).guardRange, "original guard range", data.OriginalGuardRange); err != nil {
+	if floor, have, err := installRegistry(fsys, guardRangeAddress, "original guard range", data.OriginalGuardRange); err != nil {
 		return nil, err
 	} else if have {
 		d.Table.Build.MinimalGuardRange = &floor

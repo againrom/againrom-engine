@@ -806,7 +806,7 @@ func (s *mapInspectionEdits) editPackageField(w *editorWorkspaceState, key, valu
 			p.RouteColor = names[n-1]
 		}
 	case "class", "sex":
-		word, ok := s.inspector.editorTables().heroWord(key, value)
+		word, ok := heroWord(key, value)
 		if !ok {
 			return wordErr("editor.mod.err.packagefield", key)
 		}

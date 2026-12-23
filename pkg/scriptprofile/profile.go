@@ -87,12 +87,11 @@ func (r RegisterRange) Holds(n uint32) bool { return n >= r.First && n <= r.Last
 
 // Profile is one game's script limits.
 type Profile struct {
-	Ops             Ops    // the operation vocabulary of the game's nodes
-	Pairs, Actions  int    // condition pairs and action ids per trigger
-	MaxCompare      uint32 // the highest comparison code
-	Registers       int    // check-result registers, 0 for one result per check
-	TickRegister    int    // register incremented on each script pass
-	CounterRegister int    // register action 1 adds 1 to
+	Ops             Ops // the operation vocabulary of the game's nodes
+	Pairs, Actions  int // condition pairs and action ids per trigger
+	Registers       int // check-result registers, 0 for one result per check
+	TickRegister    int // register incremented on each script pass
+	CounterRegister int // register action 1 adds 1 to
 	// Own are the registers the game itself writes (SAV-650, SAV-658,
 	// TRIG-ACTIONWRITE-135; R2-SESSION-265), ExtendedOwn those of the
 	// extended machine's variables.
@@ -103,9 +102,8 @@ type Profile struct {
 	// GiveAllEntries is the pack entry count from which a Give All receiver
 	// takes nothing (R2-ENGINE-2344), 0 for no bound (TRIG-GIVEALL-025).
 	GiveAllEntries int
-	Latches        int    // fire-once latch bytes
-	Triggers       int    // triggers a map holds
-	MaxID          uint32 // the highest node id a slot names
+	Latches        int // fire-once latch bytes
+	Triggers       int // triggers a map holds
 	// Variables is the variable array kept apart from the check results;
 	// 0 where the variables are the check-result registers.
 	Variables int
@@ -225,13 +223,13 @@ const (
 // each check owns a result slot of its own, and the variables are an array
 // of their own.
 var (
-	First = Profile{Pairs: RecordPairs, Actions: RecordActions, MaxCompare: MaxCompare,
+	First = Profile{Pairs: RecordPairs, Actions: RecordActions,
 		Registers: FirstRegisters, TickRegister: FirstTickRegister, CounterRegister: FirstCounterRegister, Players: FirstPlayers, Latches: Latches,
-		Triggers: Triggers, MaxID: MaxID, Empty: EmptyNil, Records: RecordLookups,
+		Triggers: Triggers, Empty: EmptyNil, Records: RecordLookups,
 		Own: RegisterRange{FirstCounterRegister, FirstTickRegister}, ExtendedOwn: RegisterRange{FirstTickRegister, FirstTickRegister}}
-	Second = Profile{Ops: OpsSecond, Pairs: RecordPairs, Actions: RecordActions, MaxCompare: MaxCompare,
+	Second = Profile{Ops: OpsSecond, Pairs: RecordPairs, Actions: RecordActions,
 		Registers: SecondRegisters, TickRegister: SecondTickRegister, CounterRegister: SecondCounterRegister, Players: SecondPlayers, GiveAllEntries: 1024, Latches: Latches,
-		Triggers: Triggers, MaxID: MaxID,
+		Triggers:       Triggers,
 		OmittedActions: OmittedBuildTime, Units: UnitByRole, AbsentRole: AbsentRoleDropsTrigger, Late: LateReferences,
 		InstantSlots: true, AliveHeldBody: true, UntypedAsInt: true, LateLow: 8000, LateHigh: 9999,
 		Once: OnceOnCompletePair,

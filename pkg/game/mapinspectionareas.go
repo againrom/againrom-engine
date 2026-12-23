@@ -6,6 +6,7 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/ui"
 )
 
@@ -82,8 +83,8 @@ func addBoxArea(m *mapedit.Editor, vars *variableNumbers, box image.Rectangle, t
 	if err != nil {
 		return err
 	}
-	if id > limits.MaxID || !found && id+1 > limits.MaxID {
-		return wordErr("editor.err.nodeid", limits.MaxID)
+	if id > scriptprofile.MaxID || !found && id+1 > scriptprofile.MaxID {
+		return wordErr("editor.err.nodeid", scriptprofile.MaxID)
 	}
 	rec, err := mapedit.NewScriptNode(mapload.ScriptOperationNameIn(limits.Ops, true, 2), 2, id,
 		mapedit.ScriptParam{Type: mapload.ScriptUnit, Value: boxAreaUnit},

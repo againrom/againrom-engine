@@ -39,7 +39,7 @@ func TestSecondGameMenuProfileCarriesThePopup(t *testing.T) {
 	if !reflect.DeepEqual(second.Rows, ui.SecondGameMenuRows) || second.TownRootPanel != image.Rect(100, 100, 540, 440) {
 		t.Fatalf("second game menu rows %v panel %v", second.Rows, second.TownRootPanel)
 	}
-	if first := filesOf(base.GameROM1).gameMenu; second.Session == nil || !reflect.DeepEqual(first, ui.GameMenuProfile{Session: second.Session}) {
-		t.Fatalf("first game menu profile %+v, want the zero value with the session row", first)
+	if first := filesOf(base.GameROM1).gameMenu; !reflect.DeepEqual(first, ui.GameMenuProfile{}) {
+		t.Fatalf("first game menu profile %+v, want the zero value", first)
 	}
 }

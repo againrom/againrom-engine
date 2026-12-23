@@ -34,7 +34,6 @@ var missionDollSounds = dollSoundProfile{
 type gameFiles struct {
 	heroLabelSpeakers   []int64
 	testMissionRefusals map[string]error
-	hover               ui.HoverProfile
 	// characterSounds are the sfx.res members the character page's plaques
 	// request; empty members stay silent.
 	characterSounds ui.CharacterSounds
@@ -82,17 +81,11 @@ type gameFiles struct {
 	// main.res text/itemname.txt in both games (R2-ENGINE-267).
 	itemNameKeys string
 	itemPacket   string
-	// guardRange is the address of the registry the guard radius floor is in.
-	guardRange string
 	// itemRows reads a carried item's code as the rows the game's composer
 	// row names it by; nil for a game whose composer row names by code.
 	itemRows func(code uint16) *mapload.ItemRows
 	// autoCastCaptions are the dialogs text lines of the automatic-casting
 	// row: its label and the three levels, or none.
-	// planeCosts is the address of the installed Terrain cost table every
-	// World of the game prices cells with and the cell planes and the map
-	// checker read; both games read it (R2-ENGINE-4393).
-	planeCosts       string
 	autoCastCaptions []int
 	// savePages are the game's own load and save pages, or nil for the
 	// first game's LOAD window and save dialog. ownSaves makes both pages
@@ -105,10 +98,6 @@ type gameFiles struct {
 	// owner's word (DIV-2167).
 	missionAutosaveLabel func(w ui.Words, mission int) string
 	boundedSaveView      bool
-	// characterDelete shows Delete on the character list page: the first
-	// game's page has it (MENU-ROUTE-163); the second game's page has
-	// Accept, Delete, Rename and Cancel (owner's picture of the original).
-	characterDelete bool
 	// multiplayerMaps states the multiplayer map choice filter and level
 	// column rule (SESS-100, R2-ASSET-403, R2-ENGINE-1842).
 	multiplayerMaps MultiplayerMapRule
@@ -122,27 +111,11 @@ type gameFiles struct {
 	sessionHeroLabels bool
 	// characters is the game's row of the character store.
 	characters characterStoreRow
-	// orderThresholds keeps each actor's Withdraw and Wimpy in its SAV Order
-	// or command block, written on SAVE and read on LOAD (AI-WITHDRAW-027,
-	// R2-ENGINE-1005).
-	orderThresholds bool
-	// missionBookClosed opens a new mission with the spellbook switched off,
-	// as the first game's own mission-start saves store it (DIV-4020); the
-	// second game follows by owner direction while no second-game claim
-	// states its mission-start panels.
-	missionBookClosed bool
-	// missionPackClosed opens a new mission with the inventory row switched
-	// off: the first game's MISSION-ROUTE-093, the second game's R2-ENGINE-588
-	// (DIV-4020).
-	missionPackClosed bool
 	// missionSelectedStarts are the indexes of the mission's start units a
 	// new mission opens with selected: the second game's hero, so the
 	// portrait, the command grid and the sheet show him under the opening
 	// dialogue, as its original draws them (R2-ASSET-148).
 	missionSelectedStarts []int
-	// purseMoneyWord makes the inventory purse's hover the install's one-line
-	// money word.
-	purseMoneyWord bool
 	// optionHints gives a patched Game Options caption as its box's hint too
 	// (MENU-068); no box of the second game has a hint (R2-ENGINE-5730).
 	optionHints bool
@@ -152,11 +125,6 @@ type gameFiles struct {
 	messagePolicy missionMessagePolicy
 	// gameMenu is the game's game-menu data.
 	gameMenu ui.GameMenuProfile
-	// dialogueDefault is the text a mission dialogue shows when its message
-	// has no page 1 (DIALOGUE-049); empty opens no dialogue for it. The
-	// second game follows the first by owner direction while no second-game
-	// claim states its panel's default (DIV-4053).
-	dialogueDefault string
 	// humanSpeakers adds data.HumanSpeakerFaces beside the registry's
 	// records, which win; heroSpeaker is the player's key.
 	humanSpeakers bool
@@ -178,14 +146,14 @@ type gameFiles struct {
 	unitSpeakers        bool
 	creatureRowPictures bool
 	creaturePortraits   creaturePortraitProfile
-	portraitWindows     portraitWindowProfile
+	// portraitByType are the dialogue window origins of creature types that
+	// differ from the authored portrait window.
+	portraitByType map[int32]image.Point
 	// manaSpellcaster gives a creature without a mana pool no SPELLCASTER
 	// caption, as a person without one has none (DIV-4086).
 	manaSpellcaster bool
 	// flight is the record producer's profile.
 	flight flightProfile
-	// targetMarkOnRelease attaches Heal and Drain showers to their actor.
-	targetMarkOnRelease bool
 	// projectileCounter tracks and seeds the World's saved projectile free
 	// index across missions.
 	projectileCounter bool
@@ -257,20 +225,14 @@ var firstGameFiles = gameFiles{
 	editorTables:         firstEditorTables,
 	choiceCatalogs:       firstChoiceCatalogs,
 	hire:                 &tavernHires,
-	hover:                ui.KindRectangleHover,
 	cursorHotspots:       firstCursorHotspots,
-	portraitWindows:      portraitWindowProfile{fallback: ui.AuthoredDialogueLayout().PortraitWindow},
-	missionPackClosed:    true,
-	purseMoneyWord:       true,
+	portraitByType:       nil,
 	optionHints:          true,
-	missionScreen:        ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true},
+	missionScreen:        ui.MissionScreen{NoticeOnScreen: true},
 	boundedSaveView:      true,
-	characterDelete:      true,
-	multiplayerMaps:      MultiplayerMapRule{MinWord70: 2},
+	multiplayerMaps:      MultiplayerMapRule{},
 	netSeats:             [2]uint32{sim.SelfSlot, netSecondSlot},
 	characters:           firstCharacterFiles,
-	orderThresholds:      true,
-	missionBookClosed:    true,
 	table:                databin.ROM1Layout,
 	mapFormat:            alm.FirstFormat,
 	scriptCompiler:       mapload.FirstGameScript,
@@ -278,24 +240,19 @@ var firstGameFiles = gameFiles{
 	eventText: func(src entrySource, _ base.Edition, mission, event int) ([]byte, bool) {
 		return ReadEventText(src, mission, event)
 	},
-	unitKeys:        mapload.ClassUnitKeys,
-	freshPlayers:    mapload.SlotPlayers,
-	creatureBooks:   mapload.FirstGameCreatureBooks,
-	itemNameKeys:    ItemNameKeyAddress,
-	planeCosts:      terrainCostsAddress,
-	guardRange:      guardRangeAddress,
-	dialogueDefault: dialogueDefaultText,
+	unitKeys:      mapload.ClassUnitKeys,
+	freshPlayers:  mapload.SlotPlayers,
+	creatureBooks: mapload.FirstGameCreatureBooks,
+	itemNameKeys:  ItemNameKeyAddress,
 
-	flight:              flightProfile{registryRows: true, classRule: storedFlightClass, overFog: true},
-	targetMarkOnRelease: true,
+	flight: flightProfile{registryRows: true, classRule: storedFlightClass, overFog: true},
 
 	projectileCounter: true,
 	loadedTavernStock: true,
 	unitVoices:        firstGameVoices,
 	generator: generatorProfile{templates: false, missingProfile: [2]data.Profile{constructorDefaultProfile(), constructorDefaultProfile()},
 		campaignOutfit: false, documents: true, roomCard: false, start: generatorStartMission},
-	// DIV-6220: the second game's sub-objectives, read from page files.
-	objectives: objectivesProfile{subobjectives: true},
+	objectives: objectivesProfile{},
 	// The second game's columns, which the first game leaves at their zero.
 	testMissionRefusals:    nil,
 	objectMargins:          objectMargins{},
@@ -316,7 +273,7 @@ var firstGameFiles = gameFiles{
 	sessionConfig:          "",
 	sessionHeroLabels:      false,
 	missionSelectedStarts:  nil,
-	gameMenu:               ui.GameMenuProfile{Session: &sessionMenuConduct},
+	gameMenu:               ui.GameMenuProfile{},
 	humanSpeakers:          false,
 	heroSpeaker:            0,
 	schoolPoolExperience:   false,
@@ -333,11 +290,7 @@ var firstGameFiles = gameFiles{
 }
 
 // secondGameMenu's town popup stands at (100,100), 440x340 (R2-ENGINE-441).
-// sessionMenuConduct is a session map's menu conduct in either game, the
-// second game's (DIV-6712).
-var sessionMenuConduct = ui.GameMenuConduct{EndQuestFocus: 1, AbortGameFocus: 2}
-
-var secondGameMenu = ui.GameMenuProfile{Session: &sessionMenuConduct, Rows: ui.SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440),
+var secondGameMenu = ui.GameMenuProfile{Rows: ui.SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440),
 	NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 48},
 	EndQuestFocus: 1, AbortGameFocus: 2}
 
@@ -345,69 +298,59 @@ var secondGameFiles = gameFiles{
 	messagePolicy:       reportMessagePolicy,
 	testMissionRefusals: map[string]error{mod.MissionGuest: errors.New("Test play plays first-game maps only: this campaign has no guest missions")},
 	characters:          secondCharacterFiles,
-	characterDelete:     true,
 	editorCatalog:       secondEditorCatalog,
 	editorTables:        secondEditorTables,
 	choiceCatalogs:      secondChoiceCatalogs,
 	shippedOwnerColours: playerRowColours,
 	hire:                &bankHires,
 	characterSounds:     ui.CharacterSounds{Accept: "Click_Ok.wav", Delete: "Delete.wav", Cancel: "Undo.wav", Rename: "Rename.wav"},
-	hover:               ui.KindRectangleHover,
 	cursorHotspots:      secondCursorHotspots,
-	portraitWindows: portraitWindowProfile{
-		fallback: ui.AuthoredDialogueLayout().PortraitWindow,
-		byType: map[int32]image.Point{
-			64:  {X: 30, Y: 72},
-			65:  {X: 26, Y: 23},
-			66:  {X: 10, Y: 44},
-			67:  {X: -1, Y: -1},
-			68:  {X: 15, Y: 21},
-			69:  {X: 32, Y: 21},
-			70:  {X: -1, Y: -1},
-			71:  {X: 7, Y: 49},
-			72:  {X: -1, Y: -1},
-			73:  {X: -1, Y: -1},
-			74:  {X: 8, Y: 72},
-			75:  {X: -1, Y: -1},
-			76:  {X: -1, Y: -1},
-			77:  {X: -1, Y: -1},
-			78:  {X: -1, Y: -1},
-			79:  {X: 30, Y: 72},
-			80:  {X: 23, Y: 31},
-			81:  {X: 43, Y: 7},
-			82:  {X: 37, Y: 28},
-			83:  {X: 37, Y: 28},
-			84:  {X: 37, Y: 28},
-			85:  {X: 37, Y: 28},
-			86:  {X: 37, Y: 28},
-			87:  {X: 37, Y: 28},
-			88:  {X: 37, Y: 28},
-			89:  {X: 37, Y: 24},
-			90:  {X: 37, Y: 24},
-			91:  {X: 37, Y: 24},
-			92:  {X: 37, Y: 24},
-			93:  {X: 37, Y: 15},
-			94:  {X: 37, Y: 15},
-			95:  {X: 37, Y: 15},
-			96:  {X: 37, Y: 15},
-			97:  {X: 35, Y: 15},
-			98:  {X: 35, Y: 15},
-			99:  {X: 35, Y: 14},
-			100: {X: 35, Y: 21},
-			101: {X: 32, Y: 18},
-			102: {X: 15, Y: 21},
-		},
+	portraitByType: map[int32]image.Point{
+		64:  {X: 30, Y: 72},
+		65:  {X: 26, Y: 23},
+		66:  {X: 10, Y: 44},
+		67:  {X: -1, Y: -1},
+		68:  {X: 15, Y: 21},
+		69:  {X: 32, Y: 21},
+		70:  {X: -1, Y: -1},
+		71:  {X: 7, Y: 49},
+		72:  {X: -1, Y: -1},
+		73:  {X: -1, Y: -1},
+		74:  {X: 8, Y: 72},
+		75:  {X: -1, Y: -1},
+		76:  {X: -1, Y: -1},
+		77:  {X: -1, Y: -1},
+		78:  {X: -1, Y: -1},
+		79:  {X: 30, Y: 72},
+		80:  {X: 23, Y: 31},
+		81:  {X: 43, Y: 7},
+		82:  {X: 37, Y: 28},
+		83:  {X: 37, Y: 28},
+		84:  {X: 37, Y: 28},
+		85:  {X: 37, Y: 28},
+		86:  {X: 37, Y: 28},
+		87:  {X: 37, Y: 28},
+		88:  {X: 37, Y: 28},
+		89:  {X: 37, Y: 24},
+		90:  {X: 37, Y: 24},
+		91:  {X: 37, Y: 24},
+		92:  {X: 37, Y: 24},
+		93:  {X: 37, Y: 15},
+		94:  {X: 37, Y: 15},
+		95:  {X: 37, Y: 15},
+		96:  {X: 37, Y: 15},
+		97:  {X: 35, Y: 15},
+		98:  {X: 35, Y: 15},
+		99:  {X: 35, Y: 14},
+		100: {X: 35, Y: 21},
+		101: {X: 32, Y: 18},
+		102: {X: 15, Y: 21},
 	},
-	planeCosts:            terrainCostsAddress,
-	guardRange:            guardRangeAddress,
-	missionPackClosed:     true,
 	documents:             itemSet{codes: []data.ItemCode{secondQuestDocumentCode}},
 	packHolds:             secondPackHolds,
 	missionSelectedStarts: []int{0},
-	missionScreen:         ui.MissionScreen{ColumnW: ui.MissionPanelW, NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, ClampedGold: true, StillNumerals: true},
+	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, ClampedGold: true, StillNumerals: true},
 	gameMenu:              secondGameMenu,
-	missionBookClosed:     true,
-	dialogueDefault:       dialogueDefaultText,
 	table:                 databin.ROM2Layout,
 	mapFormat:             alm.SecondFormat,
 	objectMargins:         objectMargins{left: 8, top: 8, right: 8, bottom: 4},
@@ -430,7 +373,6 @@ var secondGameFiles = gameFiles{
 	freshPlayers:        mapload.NoFreshPlayers,
 	creatureBooks:       mapload.ClassCellBooks,
 	creatureDifficulty:  mapload.SecondGameCreatureDifficulty,
-	orderThresholds:     true,
 	deathItems:          secondDeathItems,
 	storedWeaponSpell:   true,
 	itemNameKeys:        worldPrefix + "data/itemname.bin",
@@ -443,7 +385,7 @@ var secondGameFiles = gameFiles{
 	// R2-ENGINE-271, R2-ENGINE-571: a mission-start save carries the
 	// patch.txt row 55 label.
 	missionAutosaveLabel: func(w ui.Words, _ int) string { return w.RestartLastMission },
-	multiplayerMaps:      MultiplayerMapRule{MinWord70: 2, ShowLevel: true, Extras: true, LevelMin: 1, LevelMax: 4},
+	multiplayerMaps:      MultiplayerMapRule{ShowLevel: true, Extras: true, LevelMin: 1, LevelMax: 4},
 	netSeats:             [2]uint32{netSecondGameSeat, netSecondGameSeat + 1},
 	sessionConfig:        "srv.cfg",
 	sessionHeroLabels:    true,
@@ -461,17 +403,15 @@ var secondGameFiles = gameFiles{
 	// R2-ENGINE-2656.
 	structureKeepsZeroWord: mapedit.SecondKeepsOnZeroWord,
 	// R2-ASSET-150.
-	purseMoneyWord:  true,
 	manaSpellcaster: true,
 	// R2-ENGINE-583.
 	fallbackSpeakers: true,
 	unitSpeakers:     true,
 	flight: flightProfile{FlightProfile: sim.FlightProfile{Release: sim.ReleaseAtClient, ShotsNeedArt: true},
 		registryRows: false, classRule: (*mapWorld).drawnFlightClassRule, overFog: false},
-	targetMarkOnRelease: true,
 
 	heldMarks:  secondHeldMarks,
-	objectives: objectivesProfile{subobjectives: true, lossEntries: true, npcKeys: true},
+	objectives: objectivesProfile{lossEntries: true, npcKeys: true},
 	unitVoices: secondGameVoices,
 	generator: generatorProfile{templates: true, missingProfile: [2]data.Profile{{Fighter: true, HealthColumn: true}, {Fighter: false, HealthColumn: true}},
 		campaignOutfit: true, documents: false, roomCard: true, start: generatorStartTown},
@@ -490,11 +430,6 @@ func speakerFaces(t *mapload.Table) map[int32]data.NPCFace { return npcFaceList(
 // CatalogFaces is the catalog's portraits alone, the rows of speakerFaces that
 // come from the catalog.
 func CatalogFaces(t *mapload.Table) map[int32]data.NPCFace { return npcFaceList(t, false) }
-
-type portraitWindowProfile struct {
-	fallback image.Rectangle
-	byType   map[int32]image.Point
-}
 
 // withCrewClasses copies faces and gives each siege engine's `Platoon` record
 // that engine's class (TAVERN-066).
@@ -554,12 +489,11 @@ func npcFaceList(t *mapload.Table, whole bool) map[int32]data.NPCFace {
 			if err == nil {
 				rec := data.NPCFace{Kind: data.NPCPortrait, Class: def.TypeID, HasClass: true, Face: int(def.Face),
 					Tokens: data.NPCTokens(data.NPCTokenNotHuman) | data.NPCTokens(data.NPCTokenPicture) | data.NPCTokens(data.NPCTokenFace)}
-				window := files.portraitWindows.fallback
-				if origin, found := files.portraitWindows.byType[def.TypeID]; found && origin.Y != -1 {
-					window = ui.NoticeFaceWindow(origin.X, origin.Y)
-				}
-				if window != ui.AuthoredDialogueLayout().PortraitWindow {
-					rec.WindowX, rec.WindowY, rec.HasWindow = window.Min.X, window.Min.Y, true
+				if origin, found := files.portraitByType[def.TypeID]; found && origin.Y != -1 {
+					window := ui.NoticeFaceWindow(origin.X, origin.Y)
+					if window != ui.AuthoredDialogueLayout().PortraitWindow {
+						rec.WindowX, rec.WindowY, rec.HasWindow = window.Min.X, window.Min.Y, true
+					}
 				}
 				out[key] = rec
 			}

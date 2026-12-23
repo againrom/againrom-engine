@@ -136,8 +136,8 @@ func (e *Editor) AddArm(kind ArmKind, target uint32) error {
 	if err != nil {
 		return err
 	}
-	if actionID > limits.MaxID || checkID+1 > limits.MaxID {
-		return fmt.Errorf("mapedit: the next node id passes %d", limits.MaxID)
+	if actionID > scriptprofile.MaxID || checkID+1 > scriptprofile.MaxID {
+		return fmt.Errorf("mapedit: the next node id passes %d", scriptprofile.MaxID)
 	}
 	action, err := NewScriptNode(arm.ActionLabel, arm.Instant, actionID, arm.ActionParams...)
 	if err != nil {

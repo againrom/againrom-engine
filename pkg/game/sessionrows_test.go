@@ -3,8 +3,6 @@ package game
 import (
 	"reflect"
 	"testing"
-
-	"againrom/pkg/base"
 )
 
 // TestFirstGameSessionTakesTheSessionDeliveryChatAudienceAndMenu enters a
@@ -41,9 +39,6 @@ func TestFirstGameSessionTakesTheSessionDeliveryChatAudienceAndMenu(t *testing.T
 	}
 	if a := mw.eventAudience(1); a.NPCPresent == nil || a.tagRules() != firstEventTags {
 		t.Fatalf("session audience %+v, want the session adapter over the first game's tags", a)
-	}
-	if first, second := filesOf(base.GameROM1).gameMenu.Session, filesOf(base.GameROM2).gameMenu.Session; first == nil || first != second {
-		t.Fatalf("session menu conduct %v and %v, want one row", first, second)
 	}
 
 	m.buildings.visits = false

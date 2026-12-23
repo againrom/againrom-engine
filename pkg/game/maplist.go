@@ -404,13 +404,15 @@ func (m *archiveMaps) Read(name string) ([]byte, error) {
 	return readMapSource(m.containers, nil, ui.MapSource{Kind: ui.SourceScenario, Path: name})
 }
 
-// MultiplayerMapRule is one game's multiplayer map choice rule: MinWord70
-// filters +0x70/+0x84 (SESS-100, R2-ENGINE-2635), ShowLevel shows +0x88
+// multiplayerMinWord70 is the least +0x70/+0x84 word of a map either game's
+// choice lists (SESS-100, R2-ENGINE-2635).
+const multiplayerMinWord70 = 2
+
+// MultiplayerMapRule is one game's multiplayer map choice rule: ShowLevel shows +0x88
 // (R2-ENGINE-1842), and LevelMin..LevelMax clamps the choice level bounds.
 // Extras gives the page Size and Level columns, Chat, Players and the host
 // icon.
 type MultiplayerMapRule struct {
-	MinWord70          uint32
 	ShowLevel          bool
 	Extras             bool
 	LevelMin, LevelMax int32
@@ -445,7 +447,7 @@ func MultiplayerMaps(list []MapEntry, rule MultiplayerMapRule) (kept []MapEntry,
 			failed++
 			continue
 		}
-		if rule.MinWord70 > 0 && int32(e.Word70) < int32(rule.MinWord70) {
+		if int32(e.Word70) < multiplayerMinWord70 {
 			continue
 		}
 		kept = append(kept, e)

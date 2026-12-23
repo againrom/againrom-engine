@@ -28,7 +28,7 @@ func TestAnOfferRowOnTheTownsPageTakesClassAndSex(t *testing.T) {
 		t.Fatal("Add talk made no offer of NPC 9")
 	}
 	pageWrite(t, h, scope, []any{row(added, "class", "1", "sex", "2")})
-	if w, ok := secondEditorTables.heroWord("sex", "2"); !ok || w != "female" {
+	if w, ok := heroWord("sex", "2"); !ok || w != "female" {
 		t.Fatalf("the second game offers no sex choice: %q %v", w, ok)
 	}
 	h.set(t, "package", "save", "")

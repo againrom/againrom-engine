@@ -1001,10 +1001,8 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 	if !w.entities[ti].OrdinaryTargetable() {
 		// A rider row that fires without a living hit answers the blow
 		// whatever it left the target at; no other row does, and the blow
-		// pays no experience.
-		if w.game.blow.riderPastCutoff {
-			w.weaponRiderApply(ai, ti, landing, obs)
-		}
+		// pays no experience (MAGIC-475).
+		w.weaponRiderApply(ai, ti, landing, obs)
 		return
 	}
 
@@ -1028,9 +1026,6 @@ func (w *World) resolveBlow(ai, ti int, obs *castObs) {
 // blowRule is a game's gates in resolveBlow (firstGameBlow,
 // secondGameBlow).
 type blowRule struct {
-	// riderPastCutoff: a weapon rider row that applies without a living hit
-	// still fires when the blow left the target at -10 or below (MAGIC-475).
-	riderPastCutoff bool
 	// negativeMaxBlows: a blow lands on a target whose maximum health is
 	// below zero and pays the award of the unguarded division
 	// (R2-ENGINE-2913).
@@ -1067,9 +1062,9 @@ func (w *World) refusesFlyerBlow(ai int, t Entity) bool {
 	return d.Present && d.AttackType != flyerBlowAttackType
 }
 
-var firstGameBlow = blowRule{riderPastCutoff: true}
+var firstGameBlow = blowRule{}
 
-var secondGameBlow = blowRule{riderPastCutoff: true, negativeMaxBlows: true, flyerRefusal: true}
+var secondGameBlow = blowRule{negativeMaxBlows: true, flyerRefusal: true}
 
 // blowValue is the physical pair's value and makes its draws. Bless that takes
 // effect gives base plus spread, Curse the base; the spread draws only when

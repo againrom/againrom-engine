@@ -544,11 +544,11 @@ func (g *netGame) SendChat(text string) {
 func (g *netGame) Maps() []ui.MapChoiceItem {
 	bounds := levelBounds{}
 	if c, err := g.file.row.read(g.f, g.self.Character); err == nil {
-		bounds = g.f.levelBounds(g.file.row, c)
+		bounds = g.f.levelBounds(c)
 	}
 	if g.peer != nil && len(g.peer.Character) > 0 {
 		if c, err := g.file.row.read(g.f, g.peer.Character); err == nil {
-			bounds = intersectLevelBounds(bounds, g.f.levelBounds(g.file.row, c))
+			bounds = intersectLevelBounds(bounds, g.f.levelBounds(c))
 		}
 	}
 	items, _ := g.f.MultiplayerMapChoice(bounds)

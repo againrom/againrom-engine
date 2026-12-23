@@ -632,7 +632,7 @@ func (s *mapInspectionEdits) editHandout(w *editorWorkspaceState, r town.OfferRo
 			r.Stages, r.From = list, 0
 		}
 	case town.FormClass, town.FormSex:
-		word, ok := s.inspector.editorTables().heroWord(key, value)
+		word, ok := heroWord(key, value)
 		if !ok {
 			return r, wordErr("editor.towns.when.err.value", value)
 		}

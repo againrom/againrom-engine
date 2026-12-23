@@ -149,17 +149,17 @@ func checkRecordTrigger(i int, t ScriptTrigger) error {
 		group = g
 		left, right, cmp := t.Pair(k)
 		for _, id := range [2]uint32{left, right} {
-			if id == 0 || id > limits.MaxID {
-				return recordRefusal(i, k, "condition id", int64(limits.MaxID), int64(id))
+			if id == 0 || id > scriptprofile.MaxID {
+				return recordRefusal(i, k, "condition id", int64(scriptprofile.MaxID), int64(id))
 			}
 		}
-		if cmp > limits.MaxCompare {
-			return recordRefusal(i, k, "comparison code", int64(limits.MaxCompare), int64(cmp))
+		if cmp > scriptprofile.MaxCompare {
+			return recordRefusal(i, k, "comparison code", int64(scriptprofile.MaxCompare), int64(cmp))
 		}
 	}
 	for k, id := range t.Acts {
-		if id == 0 || id > limits.MaxID {
-			return recordRefusal(i, k, "action id", int64(limits.MaxID), int64(id))
+		if id == 0 || id > scriptprofile.MaxID {
+			return recordRefusal(i, k, "action id", int64(scriptprofile.MaxID), int64(id))
 		}
 	}
 	return nil

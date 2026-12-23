@@ -28,10 +28,6 @@ type shopDeal[T any, S ~int] struct {
 type shopRules[T any, S ~int] struct {
 	// places bounds the table; zero leaves it unbounded.
 	places int
-	// wholeBasket is the client's buy guard: a buy is sent only when its
-	// total is non-zero and the purse covers all of it. Without it a buy
-	// takes the shop's places before the first one the purse cannot pay.
-	wholeBasket bool
 	// keepEmptied keeps a shelf entry taken down to no units as a
 	// placeholder until the customer leaves; without it the entry leaves
 	// the shelf.
@@ -252,13 +248,14 @@ func (d *shopDeal[T, S]) sellPayout(r shopRules[T, S]) int64 {
 // division, which is ceil(n/2) for a non-negative n and clamps nothing.
 func shopHalfUp[N int32 | int64](n N) N { return (n + 1) / 2 }
 
-// buy settles the shop's places in table order against purse: each is
+// buy settles the shop's places in table order against purse. It is sent only
+// when its total is non-zero and the purse covers all of it. Each place is
 // debited quantity x price, and the walk stops at the first one the purse
 // left cannot pay, which stays on the table with every place after it. It
 // answers the bought items and the coins spent; a refusal changes nothing.
 func (d *shopDeal[T, S]) buy(r shopRules[T, S], purse int64) (bought []T, spend int64, ok bool) {
 	total := d.buyTotal(r)
-	if r.wholeBasket && (total == 0 || purse < total) {
+	if total == 0 || purse < total {
 		return nil, 0, false
 	}
 	merchant := false

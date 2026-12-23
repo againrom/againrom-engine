@@ -17,15 +17,10 @@ type SpellPresentation struct {
 	Game rules.SpellGame
 	// LastSoundRow is the highest spell row that voices a sound slot.
 	LastSoundRow int
-	// SoundBase is added to an identifier to give its sound slot.
-	SoundBase int
-	// BurstLight is the light of a LightBurst effect by frame; a frame past
-	// it takes BurstLightTail when HasBurstLightTail, else nothing.
-	BurstLight        []LightStep
+	// BurstLightTail is the light of a LightBurst effect at a frame past
+	// burstLightSteps, with HasBurstLightTail; else such a frame has none.
 	BurstLightTail    LightStep
 	HasBurstLightTail bool
-	// PathLightStep is a path's light level per frame.
-	PathLightStep uint8
 	// NamedRows is how many spell rows `spell.txt` names, row r by line r-1.
 	NamedRows int
 	// SignedDamageCaption captions an item's effect of tag 43 as its name and
@@ -183,7 +178,7 @@ func (s *SpellPresentation) CastSound(row int) int {
 	if s == nil || row < 1 || row > s.LastSoundRow {
 		return 0
 	}
-	return s.SoundBase + CastPicture(row)
+	return soundBase + CastPicture(row)
 }
 
 // CellSound is the sound slot a cell object of row voices and the updates it
@@ -193,7 +188,7 @@ func (s *SpellPresentation) CellSound(row int) (slot, delay int) {
 		return 0, 0
 	}
 	id := BurstPicture(row)
-	return s.SoundBase + id, s.Effect(int32(id)).SoundDelay
+	return soundBase + id, s.Effect(int32(id)).SoundDelay
 }
 
 // DrawnFrame is the sheet frame id's object draws at frame and how many
@@ -212,9 +207,9 @@ func (s *SpellPresentation) DrawnFrame(id int32, frame int) (drawn, raise int) {
 // BurstLightAt is a LightBurst effect's stamp at frame, and false for none.
 func (s *SpellPresentation) BurstLightAt(frame int) (LightStep, bool) {
 	switch {
-	case frame >= 0 && frame < len(s.BurstLight):
-		return s.BurstLight[frame], true
-	case frame >= len(s.BurstLight) && s.HasBurstLightTail:
+	case frame >= 0 && frame < len(burstLightSteps):
+		return burstLightSteps[frame], true
+	case frame >= len(burstLightSteps) && s.HasBurstLightTail:
 		return s.BurstLightTail, true
 	}
 	return LightStep{}, false
@@ -244,6 +239,14 @@ func SpellPresentationNamed(name string) *SpellPresentation { return spellPresen
 // FirstSpellPresentation is the first game's set.
 func FirstSpellPresentation() *SpellPresentation { return &firstSpellPresentation }
 
+// soundBase is added to an identifier to give its sound slot, and
+// PathLightStep is a path's light level per frame: both games' values.
+const (
+	soundBase           = 500
+	PathLightStep uint8 = 10
+)
+
+// burstLightSteps is the light of a LightBurst effect by frame.
 var burstLightSteps = []LightStep{{1, 16}, {2, 8}, {3, 0}, {3, 0}, {3, 8}, {3, 16}, {3, 24}, {3, 32}, {3, 40}, {3, 46}, {3, 46}}
 
 // The first game's set: MAGIC-CASTSPAWN-033, MAGIC-BOLTSTILL-072,
@@ -251,8 +254,7 @@ var burstLightSteps = []LightStep{{1, 16}, {2, 8}, {3, 0}, {3, 0}, {3, 8}, {3, 1
 // ANIM-CAST-027, ANIM-147, MAGIC-265, MAGIC-270, MAGIC-271,
 // MAGIC-UNITLIGHT-057, DIV-501.
 var firstSpellPresentation = SpellPresentation{
-	Game: rules.SpellGameFirst, LastSoundRow: len(rules.SpellProfile(rules.SpellGameFirst)), SoundBase: 500,
-	BurstLight: burstLightSteps, PathLightStep: 10,
+	Game: rules.SpellGameFirst, LastSoundRow: len(rules.SpellProfile(rules.SpellGameFirst)),
 	NamedRows: len(rules.SpellProfile(rules.SpellGameFirst)), BookRows: rules.SpellBookRows(rules.SpellGameFirst), DrainLifeAliasRow: 11,
 	BookFigureClasses: []int32{23, 24}, LastInstallClass: 80,
 	effects: []EffectPresentation{
@@ -282,9 +284,9 @@ var firstSpellPresentation = SpellPresentation{
 // from a unit caster or any other (R2-ENGINE-691, R2-ENGINE-1520,
 // R2-ENGINE-445, R2-ENGINE-1567).
 var secondSpellPresentation = SpellPresentation{
-	Game: rules.SpellGameSecond, LastSoundRow: len(rules.SpellProfile(rules.SpellGameSecond)), SoundBase: 500,
-	BurstLight: burstLightSteps, BurstLightTail: LightStep{3, 0}, HasBurstLightTail: true,
-	PathLightStep: 10, SignedDamageCaption: true, NamedRows: len(rules.SpellProfile(rules.SpellGameSecond)), BookRows: rules.SpellBookRows(rules.SpellGameSecond),
+	Game: rules.SpellGameSecond, LastSoundRow: len(rules.SpellProfile(rules.SpellGameSecond)),
+	BurstLightTail: LightStep{3, 0}, HasBurstLightTail: true,
+	SignedDamageCaption: true, NamedRows: len(rules.SpellProfile(rules.SpellGameSecond)), BookRows: rules.SpellBookRows(rules.SpellGameSecond),
 	effects: []EffectPresentation{
 		{ID: 10, LifeDivisor: 200, HasTrail: true, Trail: 0, LightKind: LightPoint, Light: LightStep{0, 16}},
 		{ID: 12, LifeDivisor: 384, HasTrail: true, Trail: 1, LightKind: LightPoint, Light: LightStep{1, 16}},

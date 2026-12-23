@@ -121,7 +121,7 @@ func (w *World) groupAttackOrder(cmds []Command, first int, members []int) {
 	if c.Kind == KindAttack {
 		w.returnMemberScrolls(taken)
 	}
-	if c.Kind != KindAttack && c.Kind != KindAttackStructure || !w.game.orders.attackRegroup.prologueGroup {
+	if c.Kind != KindAttack && c.Kind != KindAttackStructure {
 		return
 	}
 	grouped := taken
@@ -146,11 +146,9 @@ func (w *World) returnMemberScrolls(members []int) {
 
 // resetAttackMember ends the patrol and escort of a unit the attack step
 // accepts and starts its saved order afresh, as a command Group does for its
-// members, when the order's rule resets members.
+// members.
 func (w *World) resetAttackMember(i int) {
-	if w.game.orders.attackRegroup.resetMembers {
-		w.resetCommandOrder(i, orderNone, cell{})
-	}
+	w.resetCommandOrder(i, orderNone, cell{})
 }
 
 // regroupAttackVeto puts a unit whose attack order the veto refuses alone into

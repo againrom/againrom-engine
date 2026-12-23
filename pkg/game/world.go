@@ -2021,10 +2021,6 @@ func (mw *mapWorld) openDialogue(event int) bool {
 	audience := mw.eventAudience(event)
 	r := readDialoguePart(payload, 1, audience, nil)
 	ok = r.ok
-	fallback := m.files().dialogueDefault
-	if !ok && fallback == "" {
-		return false
-	}
 	m.open, m.kind, m.payload, m.part = true, ui.NoticeDialogue, payload, 1
 	m.dialogueAudience = audience
 	m.tips = 0
@@ -2034,7 +2030,7 @@ func (mw *mapWorld) openDialogue(event int) bool {
 	// is then carried across every page of this window and re-derived at none
 	// of them.
 	m.portrait = EventHasSpeaker(dialoguePayload(payload))
-	page := ui.Dialogue{Text: fallback, Portrait: m.portrait}
+	page := ui.Dialogue{Text: dialogueDefaultText, Portrait: m.portrait}
 	if ok {
 		page = m.dialogueOf(r, 1)
 	}

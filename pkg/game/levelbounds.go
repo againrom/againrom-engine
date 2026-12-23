@@ -78,20 +78,17 @@ func boundsAt(rows []levelBound, best int32) levelBounds {
 	return levelBounds{}
 }
 
-// levelBounds are the map levels the stored character c of row may enter:
-// the row's bounds for the best of the five skill levels its experience
-// holds by the table's experience curve. The map choice and the entry both
-// read them; a row without bounds admits every level.
-func (f *FrontEnd) levelBounds(row characterStoreRow, c storedCharacter) levelBounds {
-	if len(row.levels) == 0 {
-		return levelBounds{}
-	}
+// levelBounds are the map levels the stored character c may enter: the
+// bounds for the best of the five skill levels its experience holds by the
+// table's experience curve. The map choice and the entry both read them. A
+// first-game map carries no level word, so every one admits (DIV-6570).
+func (f *FrontEnd) levelBounds(c storedCharacter) levelBounds {
 	r, dialect := mapload.TableRules(f.Table), tableDialect(f.Table)
 	best := int32(0)
 	for s := data.SkillBlade; s < data.SkillSlots; s++ {
 		best = max(best, sim.HeldSkillLevel(dialect, r, c.skillXP[s]))
 	}
-	return boundsAt(row.levels, best)
+	return boundsAt(secondLevelBounds, best)
 }
 
 // joinRefusal is the entry's refusal of a map outside the character's

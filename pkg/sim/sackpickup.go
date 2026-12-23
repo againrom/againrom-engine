@@ -126,11 +126,11 @@ func (w *World) SackCollector(taker EntityID) bool {
 }
 
 // collectTaker is the collect key's member test: a living hero of a human
-// player on the map, in a game whose pickup key collects. The hero types of
+// player on the map. The hero types of
 // its member bit start one below the persist band (R2-ENGINE-805).
 func (w *World) collectTaker(taker EntityID) (Entity, bool) {
 	i := indexOfEntity(w.entities, taker)
-	if !w.game.orders.collectSacks || i < 0 {
+	if i < 0 {
 		return Entity{}, false
 	}
 	e := w.entities[i]
