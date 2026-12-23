@@ -288,6 +288,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] The modding guide now lists every field of a map file and the numbers of the checks and actions, for both games. It also says what a second-game mod can do, how to sell a set magic item and how long a mission title may be.
 - [BASE] In the map editor, Save with an open mod now also writes a map that no mission of the mod names: a map outside the mod goes to its own file, a new map or a map of the game into the mod, and the status line names the place. Before, Save stopped and asked for a new map destination. Refusals of a mod's save now read in the editor's language.
 - [BASE] The mod window has an Objects page: it adds a tree or another map object of your own from a PNG picture, renames it, changes its picture and removes it, and the object can be placed on the map at once. Before, the file was written by hand. The import of the other game's objects moved there from the Structures page.
 - [BASE] A talk in a tavern or an inn can now offer the player replies: a reply takes the quest, leaves it for later, changes a global variable or ends the talk, and the map editor's dialogue window edits it. Before, the game refused a mod with such a talk.

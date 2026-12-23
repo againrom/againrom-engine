@@ -536,7 +536,9 @@ above.
 | `-mcp-pace` | `0` | Pause between tool calls, from zero to one minute. |
 
 MCP requires the window route. It cannot be combined with `-list`, `-check`,
-`-snapshot` or `-out`. The existing `-assets`, `-map`, `-new` and `-mod` flags
+`-snapshot` or `-out`. Without a window those flags check, draw and make a map
+(see "The editor without a window" in [MODS.md](MODS.md)); there is no
+windowless form of the tools. The existing `-assets`, `-map`, `-new` and `-mod` flags
 retain their meanings.
 
 ## First visible check

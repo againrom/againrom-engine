@@ -927,7 +927,8 @@ The braces hold `key=value` entries separated by commas.
 
 - `castSpell=<spell>:<power>`: the spell the weapon casts (see "Spell names";
   write a space as `_`) and its power. A third number, as in
-  `castSpell=Meteor_Storm:30:50`, is not read.
+  `castSpell=Meteor_Storm:30:50`, is not read. A chance to cast is the `chance`
+  of a `[[thing]]`.
 - A bonus is a whole number, which may be negative. The keys are `body`, `mind`,
   `reaction`, `spirit`, `health`, `healthMax`, `healthRegeneration`, `mana`,
   `manaMax`, `manaRegeneration`, `toHit`, `damageMin`, `damageMax`,
@@ -943,10 +944,18 @@ The braces hold `key=value` entries separated by commas.
 
 A bonus has no bound of its own short of a 32-bit whole number, and a
 statistic a bonus raises is not cut at 100 (`DIV-7019`; the original cuts it).
-An entry with a misspelt key or a spell the game does not have is left out
-with no message, and `-check` may accept it, so test the item in play. An item
-row and a shop table take no braces: a shop cannot be told to sell a set magic
-weapon.
+An entry with a misspelt key or a spell the game does not have refuses launch,
+and `-check` names it: `"castSpell=Bogus:60" names no effect or no spell of
+this game`.
+
+An item row takes no braces. To sell one set magic item, name it, braces
+included, in the `things` of a `[[shop]]` row (see "Shop and school rows"), or
+make it a `[[thing]]` with a name of its own (see "Finished things"):
+
+```toml
+[[shop]]
+things = ["Wood Staff {castSpell=Fire_Arrow:60}"]
+```
 
 ### Changes of a shipped row
 
@@ -1710,9 +1719,8 @@ The second game keeps a mission's texts in one file,
 `files/en/main/text/mission<M>.txt` (and `files/ru/...`), where `<M>` is the
 mission number. The file is split by lines that start with `#`: `#briefing`,
 `#subobjective1` and on, `#event1` and on (the message of that number) and
-`#failure2` and on (the text of that loss reason). Save it with Windows line
-ends (CR LF): with bare line feeds the game loses the first character of every
-section, and a paged message shows one page. Write the section names in lower
+`#failure2` and on (the text of that loss reason). Line ends may be CR LF or
+bare line feeds. Write the section names in lower
 case and in numeric order, so that `#event1` comes before `#event10`. A page of
 a message starts with a tag, `<part=1>` or, with a speaker, `<part=1 npc=N>`.
 
@@ -1748,7 +1756,7 @@ add a mission; see Campaign flow below.
 | `number` | required; the mission number the mission runs as, 1..65535; a `guest` row may not use a campaign number or one of the install's `scenario` container; a `replace` row must (see Replacing a campaign mission); a campaign row numbered 1 to 9 adds a side mission of chapter 0, offered in the first town the player reaches |
 | `map` | the map file inside the mod folder (at most 1 MiB); optional for a campaign row of an installed mission |
 | `texts` | optional; a folder inside the mod whose `*.txt` files (at most 64) serve as the mission's `main/text/battle/m<number>/` files: `eventNN.txt`, `tipsNN.txt`, `briefmap.txt`, the world map's mission text, `units.txt`, the names of the map's placed units, and `structures.txt`, the names of its placed buildings. Write them in UTF-8; the game encodes each into the running install's bytes, so one folder reads right on the English and the Russian base. Typographic quotes, dashes, the ellipsis and the no-break space are written as their plain forms (`"`, `'`, `-`, `...`, a space); any other character the install has no byte for is dropped, and the map check names it when the editor saves into the mod. A file that is not valid UTF-8 is served byte for byte, as mods written before UTF-8 were; `units.txt` and `structures.txt` on a Russian second-game install follow the rule under "A building's window". A short install-encoded Russian file whose high bytes happen to form valid UTF-8 (CP866 `e2 a0 ac`) is read as UTF-8; whole sentences are not |
-| `title`, `briefing` | optional; text keys of the mod's `text/<lang>/strings.toml`: the one store of the mission's title and of the briefing the in-game Task window shows, served as the mission's `title.txt` and `briefing.txt`. The mod window's Name and Briefing fields and the editor's X pages `title.txt` and `briefing.txt` of this mission's map read and write these keys, so an edit in one shows in the other and no page file is written for them. A `title.txt` or `briefing.txt` in the row's `texts` folder is kept for mods written before the keys: it is read, in the game and in X, only while the row has no key or the key has no text in the game's language or in English; a row's key text always wins over it |
+| `title`, `briefing` | optional; text keys of the mod's `text/<lang>/strings.toml`: the one store of the mission's title and of the briefing the in-game Task window shows, served as the mission's `title.txt` and `briefing.txt`. The mod window's Name and Briefing fields and the editor's X pages `title.txt` and `briefing.txt` of this mission's map read and write these keys, so an edit in one shows in the other and no page file is written for them. A `title.txt` or `briefing.txt` in the row's `texts` folder is kept for mods written before the keys: it is read, in the game and in X, only while the row has no key or the key has no text in the game's language or in English; a row's key text always wins over it. In the first game the world map card gives the title 149 pixels, about 15 letters; a longer title is cut there and `-check` warns. The second game's map does not cut it |
 | `after` | guest rows only, required; the mission whose win starts this mission: a campaign mission whose successor is a town (in the second game, any mission of the campaign), or a guest mission of the active mods |
 | `party` | who plays the row: `"main"`, `"hero"`, one character key (`"npc22"`), a list of keys (`["npc22", "sellsword"]`) or an array of `{ character = "...", level = 1..4, weapon = "...", shield = "...", armour = ["...", ...], wear = ["..."], pack = ["..."] }` tables, 1 to 8 members (see Guest parties and Row gear). Without `party` or `guest` the main party plays the row. Every character plays from the registry of met characters (see The registry of met characters) |
 | `guest` | an older form of `party = "npc<N>"` that still loads: a companion of the campaign (a town `AddHero` or a map handover) who plays the row; not with `party` |
@@ -1848,23 +1856,14 @@ party    = "npc22"
 
 ### What works only in the first game
 
-This is what holds in this version for a mission of the second game.
+"Missions in the second game" states how a mission row works there. These do
+not work in the second game:
 
-- `kind = "replace"` works: the mod's map is played in place of a campaign
-  mission, with its `adjust` and row gear.
-- `kind = "guest"` with `after` is refused: no win of the second game opens a
-  town in the sense this row needs (`the win of mission N opens no town`).
-- A `campaign` row's links do not change which mission the game opens, and an
-  `[[inn]]` row cannot offer a mission number the world map has no record of.
-  No tested way adds a new mission.
-- `[[town]]` and `[[tavern]]` tables are refused. An `[[inn]]` row takes no
-  `talk`, `speaker` or `mission`.
-- The row's `title` does not reach the world-map card. The card's text comes
-  from `main/text/globalmap.txt`; a mod that replaces that file replaces every
-  card's text, so carry all of them.
-- Message pages beside the map are not read. Write messages, the briefing and
-  the sub-objectives in `mission<M>.txt` (see "Writing text files").
-- `briefing-screen` and "Tavern quests" are first game only.
+- `[[town]]` and `[[tavern]]` tables refuse launch. An `[[inn]]` row adds a
+  talk to an inn and hands a mission out; it takes no `mission` key.
+- `briefing-screen` draws nothing.
+- "Tavern quests" have no second-game form.
+- `party` and `guest` do not choose who plays: the main party does.
 
 ### Campaign flow
 
@@ -2802,12 +2801,101 @@ An item in a script node is not the item code. The node holds the code less
 written as 54. A `capture` of a headless run and a save show codes. A take with
 the code itself in the node finds nothing and prints nothing.
 
+### The numbers of the games' script nodes
+
+These are the numbers a map's bytes hold for the checks and actions of the
+original games. The names are the ones `almtool script` and the map editor
+use. The node's record and the slots are described in the next two sections. A
+cell takes two slots, x and then y.
+
+Checks:
+
+| opcode | hex | first game | its slots | second game | its slots |
+|---|---|---|---|---|---|
+| 1 | 0x1 | Group count | group | Units in group | the same |
+| 2 | 0x2 | Unit in box | unit, cell, cell | Unit inside box | the same |
+| 3 | 0x3 | Unit in distance square | unit, cell, number (radius) | Unit within N cells of a cell | the same |
+| 4 | 0x4 | Unit field (selector 6) | unit, number (selector) | Unit health | the same |
+| 5 | 0x5 | Unit alive | unit | the same | the same |
+| 6 | 0x6 | Distance between units | unit, unit | Cells between two units | the same |
+| 7 | 0x7 | Point to unit distance | unit, cell | Cells from unit to cell | the same |
+| 8 | 0x8 | Player population | player | Units of player | the same |
+| 9 | 0x9 | Unit target ID | unit | Map id of the unit's attack target | the same |
+| 10 | 0xa | Player relation | player, player | Relation between players | the same |
+| 11 | 0xb | No-write arm | none | No effect | the same |
+| 12 | 0xc | Item presence | unit, item | Item is in unit's bag | the same |
+| 13 | 0xd | No-write arm | none | No effect | the same |
+| 14 | 0xe | Sack at cell | cell | Sack on cell | the same |
+| 15 | 0xf | Nearest player unit distance | player, cell | Cells from the nearest unit of a player to cell | the same |
+| 16 | 0x10 | Item to point distance | unit, item, cell | Cells from unit to cell, if it holds the item | the same |
+| 17 | 0x11 | Item presence | unit, item | Unit holds item | the same |
+| 18 | 0x12 | Lose if unit dies | unit | the same | the same |
+| 19 | 0x13 | Read variable | number (variable) | Variable | the same |
+| 20 | 0x14 | Player's standing buildings | player | the same | the same |
+| 21 | 0x15 | Structure field | structure | Parameter 3 of the building with a type-4 id | the same |
+| 22 | 0x16 | Move unit from cell | cell, cell | the same | the same |
+| 23 | 0x17 | no such number |  | Campaign variable | number (scenariovar) |
+| 24 | 0x18 | no such number |  | Sub-objective state | number (objective) |
+| 25 | 0x19 | no such number |  | Cell effect layer present | cell, number (layer) |
+| 26 | 0x1a | no such number |  | Unit effect active | unit, number (effect) |
+| 27 | 0x1b | no such number |  | Unit on cell centre | unit, cell; the game reads the cell wrong |
+| 65538 | 0x10002 | Constant / variable preset | number (value) | Number | the same |
+
+Actions:
+
+| opcode | hex | first game | its slots | second game | its slots |
+|---|---|---|---|---|---|
+| 1 | 0x1 | Add 1 to the script counter | none | the same | the same |
+| 2 | 0x2 | Send message | number (message) | Show event text | number (eventtext) |
+| 3 | 0x3 | Set variable | number (variable), number (value) | the same | the same |
+| 4 | 0x4 | Win | none | the same | the same |
+| 5 | 0x5 | Lose | none | the same | number (reason) |
+| 6 | 0x6 | Group command | number (order), what the order takes, the group last | the same | the same |
+| 7 | 0x7 | Set formation | player, number (value) | Set player's formation mode | player, number (mode) |
+| 8 | 0x8 | Increment variable | number (variable) | Add 1 to variable | the same |
+| 9 | 0x9 | No-op arm | none | No effect | the same |
+| 10 | 0xa | Set relation | number (player), number (player2), number (value) | Change relation | the same |
+| 11 | 0xb | Move item between units | unit, unit, item | the same | the same |
+| 12 | 0xc | Create item | unit, item | Give new item | the same |
+| 13 | 0xd | Take item | unit, item | Destroy unit's item | the same |
+| 14 | 0xe | no such number |  | No effect on play | unit |
+| 15 | 0xf | no such number |  | No effect on play, same as action 14 | unit |
+| 16 | 0x10 | Take unit off map | unit | Take unit off the map | the same |
+| 17 | 0x11 | Return unit to map | unit | the same | the same |
+| 18 | 0x12 | Replace unit on map | unit, unit | Put unit in place of unit | the same |
+| 19 | 0x13 | Give unit to player | unit, player | the same | the same |
+| 20 | 0x14 | Drop inventory | unit | Drop unit's items | the same |
+| 21 | 0x15 | Cast at cell | cell, cell, number (spell), number (power) | Cast spell from cell at cell | the same |
+| 22 | 0x16 | Give group to player | group, player | the same | the same |
+| 23 | 0x17 | Give money to player | player, number (money) | Give gold | the same |
+| 24 | 0x18 | Cast at unit | cell, unit, number (spell), number (power) | Cast spell from cell at unit | the same |
+| 25 | 0x19 | Set cell tail | number (spell), number (power), cell | Cell event | number, number, cell, cell, cell |
+| 26 | 0x1a | Set structure field | structure, number (value) | Set parameter 3 of a building | the same |
+| 27 | 0x1b | Move unit to cell | unit, cell | the same | the same |
+| 28 | 0x1c | Give entire inventory | unit, unit | Give all items | the same |
+| 29 | 0x1d | Set cell effect duration | cell, number (spell), number (time) | Set effect time on cell | the same |
+| 30 | 0x1e | Set unit effect duration | unit, number (spell), number (time) | Set effect time on unit | the same |
+| 31 | 0x1f | Set group's Outpost respawn timer | group, number (countdown) | the same | the same |
+| 32 | 0x20 | Take group off map | group | the same | the same |
+| 33 | 0x21 | Return group to map | group | the same | the same |
+| 34 | 0x22 | Set unit field | unit, number (selector), number (value) | Set unit property | the same |
+| 35 | 0x23 | no such number |  | Set campaign variable | number (scenariovar), number (value) |
+| 36 | 0x24 | Set sub-objective state | number (objective), number (state) | the same | the same |
+| 38 | 0x26 | no such number |  | Take an item out of listed units' bags | item |
+| 39 | 0x27 | no such number |  | Clear group forced activity | group |
+| 65538 | 0x10002 | Drop location (build time) | cell | Drop cell | the same |
+
+The orders of a group command and what they take are the ones of 0x410b below.
+Its slots are the order's number, what the order takes, and the group in the
+last slot; order 15 (Follow) has the group right after the number. Check 65538
+is the way to compare with a plain number.
+
 ### The numbers of Againrom's script nodes
 
 The trigger wizard writes these nodes. An author who writes a map's bytes needs
 their numbers and slots. A node is a 796-byte record of the map's script record
 (typeId 7): a name, the opcode, the node's id, ten values and ten slot types.
-Its bytes are on the published format page (see "The base layout of a map").
+Its bytes are in "The base layout of a map".
 The slot types are 0 unused, 1 number, 2 group, 3 player, 4 unit, 5 cell x,
 6 cell y, 7 constant, 8 item and 9 structure. A cell is an x slot and then a y
 slot. The node takes its numbers and cells in the order of the slots, and its
@@ -2846,28 +2934,139 @@ A trigger compares two checks. To compare with a plain number, add the check
 ### The base layout of a map
 
 A `.alm` file is a 20-byte header and then typed records, each with a 20-byte
-header of its own. The typeId of a record says what it holds:
+header of its own. Every number is little-endian. `u32`, `u16` and `u8` are
+unsigned, `i16` is signed. The easiest way to get a valid map to start from is
+`againrom.exe --editor -new 64x64 -out blank.alm`, which opens no window; with
+the second game's folder in `-assets` it makes a second-game map.
 
-| typeId | record |
+| offset | file header | record header |
+|---|---|---|
+| +0x00 | `M7R` and a zero byte | u32 tag: write 7; the game takes a first-game map with no other |
+| +0x04 | u32 20 | u32 20 |
+| +0x08 | u32 data size, not read | u32 payload size |
+| +0x0c | u32 record count, at least 3 | u32 typeId |
+| +0x10 | u32 format version: 990 in the first game, 1600 in the second | u32, not read |
+
+Records 0, 1 and 2 are required. A record of an unknown typeId is passed over.
+In records 4, 6 and 8 a position is the cell times 256, and the middle of a cell
+adds 128. In records 9 and 12 it is the plain cell. "Owner" is the player's
+place in record 5, counted from 1.
+
+| typeId | record | its rows |
+|---|---|---|
+| 0 | size, name, description, counts | one |
+| 1 | tiles | width x height u16; bits 0-9 the tile, bit 13 impassable |
+| 2 | heights | width x height u8 |
+| 3 | still objects | width x height u8, 0 none; the record may be absent |
+| 4 | structures | 20 bytes, 28 with a size |
+| 5 | players | 76 bytes |
+| 6 | units | 70 bytes; 48 in the second game |
+| 7 | script | a u32 count and the actions, a u32 count and the checks, a u32 count and the triggers |
+| 8 | loot: sacks, and what units carry | a head and 10 bytes an item |
+| 9 | casters: traps, spells of units and buildings, magic of items | a u32 count, then a 26-byte head and 6 bytes an entry |
+| 10 | second game: respawn of groups | 16 bytes |
+| 11 | second game: inns, shops and visits | three lists: 12, 84 and 12 bytes a row |
+| 12 | second game: music areas | 28 bytes |
+
+Record 0 is 632 bytes in the first game and 660 in the second. The second
+game's own editor writes 644 in its payload size, and the record is still 660
+bytes long.
+
+| record 0 | first game | second game |
+|---|---|---|
+| u32 width, u32 height | +0x00, +0x04 | the same |
+| f32 angle of the sun | +0x08 | the same |
+| u32 start time in minutes, u32 ambient light, u32 light range | +0x0c, +0x10, +0x14 | the same |
+| u32 mask of the tile groups used | +0x18 | the same |
+| u32 count of record 5, 4, 6 | +0x1c, +0x20, +0x24 | the same |
+| u32 sum of the three counts of record 7 | not read | +0x28 |
+| u32 count of record 8 | +0x2c | the same |
+| u32 count of record 10 | none | +0x30 |
+| u32 counts of the three lists of record 11 | none | +0x34, +0x38, +0x3c |
+| u32 count of record 12 | none | +0x40 |
+| name, 64 bytes | +0x30 | +0x44 |
+| u32 mode, above 1 for a multiplayer map | +0x70 | +0x84 |
+| u32 level of the map | +0x74 | +0x88 |
+| description, 512 bytes | +0x78 | +0x94 |
+
+| record 4, both games | field |
 |---|---|
-| 0 | metadata: size, name, description and the counts |
-| 1 | tiles |
-| 2 | heights |
-| 3 | still objects |
-| 4 | structures |
-| 5 | players |
-| 6 | units |
-| 7 | script: actions, checks, triggers |
-| 8 | loot |
-| 9 | casters |
+| +0x00, +0x04 | u32 x, u32 y |
+| +0x08 | u32 kind, the `ID` of `structures.reg` |
+| +0x0c | i16 hit points; for a shop of the first game its highest price in thousands. In the second game 0 takes the hit points away, any other value leaves those of the row, and a shop, an inn or a pointer does not read it |
+| +0x0e | u32 owner |
+| +0x12 | u16 id a script names |
+| +0x14, +0x18 | u32 width, u32 height; only when the kind is 0x21, and in the second game also when bit 0x1000000 of the kind is set |
 
-The published format pages give every field:
+| record 5, both games | field |
+|---|---|
+| +0x00 | u32 colour |
+| +0x04 | u32 0 for the human player, 1 for the computer; in the second game not known to be read |
+| +0x08 | u32, not read |
+| +0x0c | name, 32 bytes |
+| +0x2c | sixteen u16, the relation to each player: 0 neutral, 1 hostile, 2 ally |
+
+| record 6 | first game | second game |
+|---|---|---|
+| u32 x, u32 y | +0x00, +0x04 | the same |
+| i16 class | +0x08 | +0x08, a lookup number; what it changes is not known |
+| u16 tier of a creature, face of a person (bits 0-6) or NPC number | +0x0a | not read |
+| u32 flags | +0x0c: bit 0 NPC, bit 2 female, bit 7 no gear of the row, bit 8 leaves no loot (Againrom) | +0x0c: bit 4 a person of `Humans`, else a creature of `Units` |
+| u32 more flags | none | +0x10: bits 0-2 the unit can come up in the offers of an inn, bit 3 it drops nothing and gives no experience |
+| u32 definition | +0x10, a person's row; 0 takes class and tier | +0x14, the row's serverID |
+| u32 owner | +0x14 | +0x18 |
+| u32 loot row of record 8, from 1; 0 none | +0x18 | +0x1c |
+| i16 health, -1 for the row's | +0x20 | +0x24 |
+| i16 highest health | +0x28, 0 for the row's (Againrom) | +0x26, -1 for the row's |
+| i16 mana, -1 for the row's; i16 highest mana (Againrom) | +0x24, +0x26 | none |
+| u8 body, mind, spirit, reaction | +0x2c to +0x2f | none |
+| u8 speed (Againrom), defence, absorption, facing (Againrom), sight (Againrom) | +0x30 to +0x34 | none |
+| u8 skills: blade, axe, bludgeon, pike, shooting | +0x36 to +0x3a | none |
+| u8 protections: fire, water, air, earth, astral | +0x3b to +0x3f | none |
+| u16 unit id a script names | +0x40 | +0x28 |
+| u32 group | +0x42 | +0x2c |
+
+The original game does not read a field marked "(Againrom)".
+
+| record 7, both games | field |
+|---|---|
+| action or check, 796 bytes | +0x00 name, 64 bytes; +0x40 u32 opcode; +0x44 u32 id; +0x4c ten u32 values; +0x74 ten u32 slot types; +0x9c ten slot names of 64 bytes |
+| trigger, 184 bytes | +0x00 name, 64 bytes; +0x80 three pairs of u32 check ids, left and right, 0 for no pair; +0x98 four u32 action ids, 0 for none; +0xa8 three u32 comparison codes; +0xb4 u32, 1 to fire once |
+
+The pairs of a trigger must all hold. The comparison codes are 0 `==`, 1 `!=`,
+2 `>`, 3 `<`, 4 `>=` and 5 `<=`.
+
+| record 8, both games | field |
+|---|---|
+| +0x00 | u32 count of the items |
+| +0x04 | u32 id of the unit that carries it, 0 for a sack on the ground |
+| +0x08, +0x0c | u32 x, u32 y |
+| +0x10 | u32 gold |
+| each item, 10 bytes | +0x00 u32 item code; +0x04 u16; +0x06 u32 row of record 9 with its magic, from 1; 0 none |
+
+| record 9, both games | field |
+|---|---|
+| +0x00 | u32 tag; for a building its reach |
+| +0x04, +0x08 | u32 x, u32 y |
+| +0x0c | u16 mode: 4 a building, 8 a unit, below 4 a cell |
+| +0x0e | u32 id of the building or unit |
+| +0x12, +0x14 | u16 spell, u16 power |
+| +0x16 | u32 count of the entries |
+| each entry, 6 bytes | u16 kind, u16 low, u16 high: a bonus of an item. A trap has two: the cell the spell comes from, then the last cell, each as kind x and low y |
+
+| second game | row |
+|---|---|
+| record 10 | u32 group, u32 percent of the respawn time, u32 flags, u32 place of an action in record 7, from 0 |
+| record 11, inns | u32 structure id, u32 flags, u16 item code, two unused bytes |
+| record 11, shops | u32 structure id, then for the four shelves: four u32 goods masks, four lowest prices, four highest prices, four draws, four quantities |
+| record 11, visits | u32 structure id, u32 1 to be in force, u32 place of an action in record 7, from 0 |
+| record 12 | u32 x, u32 y, u32 radius, four i32 themes, -1 for none; a first row of zeros stands before the counted areas |
+
+The published format pages say how each field was found:
 <https://github.com/againrom/againrom-knowledge/tree/main/formats/alm> for the
-first game and `formats/rom2-alm` beside it for the second. The easiest way to
-get a valid map to start from is `againrom.exe --editor -new 64x64 -out
-blank.alm`, which opens no window.
+first game and `formats/rom2-alm` beside it for the second.
 
-### The record's bytes
+### The bytes of the script record, typeId 100
 
 Every word is a little-endian unsigned 32-bit integer. Append the record
 after the file's last record and add 1 to the record count at file header
@@ -4296,7 +4495,7 @@ the folder of the scenario file.
 
 | key | value |
 |---|---|
-| `version` | required; 1 to 10 in this build. A file keeps the commands of its version, so write 10 |
+| `version` | required; 1 to 11 in this build. A file keeps the commands of its version, so write 11 |
 | `stage` | `frontend` (default) or `mission` |
 | `assets` | `install` (default) or `synthetic`; `synthetic` is for the mission stage and reads no install |
 | `window` | `{ "w": 1280, "h": 960 }`, the window's size in pixels; front-end stage, version 4 and later |
@@ -4509,9 +4708,9 @@ then `key` `enter` choose the first reply; each further `down` moves to the
 next. The digit keys that choose a reply in the window are not in the list of
 `key` names.
 
-In the second game a run can report `no shop room is open` for `at.shop` with a
-`code`, and print no `shop`, while the frame shows the shop; check that shop by
-its frame.
+In a town of the second game `capture` prints no `town`, `town_place` or
+`shop`. `at.shop` takes an `index` there; with a `code` it reports `no shop room
+is open`, and so does `assert_shop`. Check that town and its shop by a frame.
 
 The folders of `path` are made. The step is refused, and nothing is written,
 when `path` is inside the install folder, inside a preserved install beside
