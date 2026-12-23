@@ -4738,10 +4738,16 @@ func (mw *mapWorld) advanceSwings() {
 		// A fresh run starts at the wind-up the attacker loads, of a blow or of
 		// a weapon-borne spell; a change between the two loads a fresh one. A
 		// cast run was already placed by startCastRuns.
-		if windUp(e.AttackPhase) && e.AttackPhase != was && !casting {
+		// A strike loaded while the last picture runs is dropped: the old
+		// picture plays on and the new strike has neither picture nor sound.
+		loaded := windUp(e.AttackPhase) && e.AttackPhase != was && !casting
+		if loaded && !mw.pictureRuns(e.ID) {
 			mw.swing[e.ID] = 0
 			mw.shots.begin(e.ID, e.AttackPhase)
 		} else {
+			if loaded {
+				mw.shots.drop(e.ID)
+			}
 			mw.swing[e.ID]++
 			// A run restored mid-wind-up has its clock and phase back but no
 			// memory of which wind-up opened it: it continues as that phase.

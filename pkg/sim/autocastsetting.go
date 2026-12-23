@@ -410,7 +410,9 @@ var supportPicks = [...]supportPick{
 			return w.areaListOrder(ci, w.autoCastCandidates(ci, s, heal.HealHostile), int64(heal.MaxRange), policy.groundSlotOnly)
 		},
 		finish: func(w *World, ci int, _ AutoCastSetting, candidates []int, policy supportCastPolicy) {
-			if policy.shield == shieldAfterCandidateHeal && w.autoCastAt(ci, ci, autoCastRoleArm(autoCastShielder), true, false) {
+			// This Shield arm compares no cost: an unpaid Shield ends the
+			// attempt and no other spell is drawn (R2-ENGINE-4544).
+			if policy.shield == shieldAfterCandidateHeal && w.autoCastAt(ci, ci, autoCastRoleArm(autoCastShielder), true, true) {
 				return
 			}
 			w.supportDraw(ci, candidates, policy)

@@ -114,6 +114,36 @@ func TestAnAttackerDrawsItsSwingAndThenStands(t *testing.T) {
 	}
 }
 
+// A picture longer than the strike cycle is not restarted by the next strike:
+// it plays to its end, and only a later strike starts the next one.
+func TestAStrikeInsideARunningPictureDoesNotRestartIt(t *testing.T) {
+	anim := swingAnimDesc()
+	anim.AttackTrack = make([]int, 30)
+	mw := swingWorld(t, anim, swingUnit(1, 4, 4), swingUnit(2, 5, 4))
+	mw.strike(1, 2)
+
+	mw.tick()
+	prev, last, dropped, restarts := mw.swing[1], mw.phase[1], 0, 0
+	for range 80 {
+		mw.tick()
+		now, phase := mw.swing[1], mw.phase[1]
+		switch {
+		case now == prev+1:
+			if phase == sim.AttackCharging && last != phase && now < len(anim.AttackTrack) {
+				dropped++
+			}
+		case now == 0 && prev+1 >= len(anim.AttackTrack):
+			restarts++
+		default:
+			t.Fatalf("the picture's clock went from %d to %d inside its run", prev, now)
+		}
+		prev, last = now, phase
+	}
+	if dropped == 0 || restarts == 0 {
+		t.Fatalf("strikes inside a running picture %d, later pictures %d, want both", dropped, restarts)
+	}
+}
+
 // TestAClassWithNoAttackBlockFallsThrough is AC-10's last clause: the swing
 // selection refuses and the entity draws exactly what it drew before a swing
 // could be drawn at all.

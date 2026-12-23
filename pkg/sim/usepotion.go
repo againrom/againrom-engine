@@ -1,11 +1,17 @@
 package sim
 
-import "againrom/pkg/shopstock"
+import (
+	"math"
+
+	"againrom/pkg/shopstock"
+)
 
 // usePotion shares the base Item application boundary, not the spellbook:
 // ITEM-EQUIP-006 refuses health <= 0 before applying any ordered effect.
 // Unsupported payloads are refused as a whole before either item or actor
-// changes. ITEM-USE-113 consumes capped and class-inapplicable uses too.
+// changes. ITEM-USE-113 consumes capped, class-inapplicable and empty uses, and
+// a negative stat value lowers the stat with no floor (R2-ENGINE-4560,
+// R2-ENGINE-4562).
 func (w *World) usePotion(i, index int) bool {
 	if i < 0 || i >= len(w.entities) || !w.entities[i].Living() || w.entities[i].OffMap || index < 0 || index >= len(w.carried[i]) {
 		return false
@@ -76,8 +82,9 @@ func (w *World) applyPotion(i, index int, item ItemInstance) bool {
 			if amount > 100-e.PotionStats[slot] {
 				amount = 100 - e.PotionStats[slot]
 			}
+			amount = max(amount, potionGainFloor-e.PotionStats[slot])
 			e.PotionStats[slot] += amount
-			e.PotionHeadroom[slot] -= amount
+			e.PotionHeadroom[slot] = min(100, e.PotionHeadroom[slot]-amount)
 			if slot == 0 && e.NativeBasis.BodyPresent && e.NativeBasis.BodyKnown {
 				e.NativeBasis.Body += amount
 			}
@@ -109,11 +116,14 @@ func (w *World) UseCarriedPotion(id EntityID, index int) bool {
 	return w.usePotion(indexOfEntity(w.entities, id), index)
 }
 
+// potionGainFloor is the lowest summed stat gain, the signed word's own.
+const potionGainFloor = math.MinInt16
+
 // UsablePotion bounds the implemented general-item vocabulary before mutation.
 // All thirteen shipped Potion rows are covered. Unknown custom effects refuse
 // the whole item instead of consuming a partially applied payload (DIV-582).
 func UsablePotion(item ItemInstance) bool {
-	if item.Kind != 3 || item.Price < 0 || len(item.Effects) == 0 || len(item.Effects) > 64 {
+	if item.Kind != 3 || item.Price < 0 || len(item.Effects) > 64 {
 		return false
 	}
 	for _, e := range item.Effects {
@@ -123,7 +133,7 @@ func UsablePotion(item ItemInstance) bool {
 			}
 		} else if (e.Mode != 0 && e.Mode != uint8(EffectCharges) && e.Mode != uint8(EffectSingleUse)) || (e.Kind != 6 && e.Kind != 9 && (e.Kind < 2 || e.Kind > 5)) {
 			return false
-		} else if e.Kind >= 2 && e.Kind <= 5 && e.Mode != uint8(EffectCharges) && (int32(e.Operand) < 0 || e.Operand > 100) {
+		} else if e.Kind >= 2 && e.Kind <= 5 && e.Mode != uint8(EffectCharges) && (int32(e.Operand) < math.MinInt16 || int32(e.Operand) > math.MaxInt16) {
 			return false
 		}
 	}

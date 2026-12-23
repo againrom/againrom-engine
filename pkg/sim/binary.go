@@ -2926,7 +2926,7 @@ func (w *World) unmarshalBinary(data []byte) error {
 		for k := 0; k < 4; k++ {
 			e.PotionStats[k] = int32(binary.LittleEndian.Uint32(data[o+294+4*k:]))
 			e.PotionHeadroom[k] = int32(binary.LittleEndian.Uint32(data[o+310+4*k:]))
-			if e.PotionStats[k] < 0 || e.PotionStats[k] > 100 || e.PotionHeadroom[k] < 0 || e.PotionHeadroom[k] > 100 {
+			if e.PotionStats[k] < potionGainFloor || e.PotionStats[k] > 100 || e.PotionHeadroom[k] < 0 || e.PotionHeadroom[k] > 100 {
 				return fmt.Errorf("sim: entity %d has invalid Potion attribute state", e.ID)
 			}
 		}

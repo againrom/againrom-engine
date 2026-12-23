@@ -128,7 +128,7 @@ func TestPotionRefusalIsAtomicAcrossActorIndexAndPayload(t *testing.T) {
 	}{
 		{"downed", 0, false, 0, valid}, {"dead", -10, false, 0, valid},
 		{"offmap", 10, true, 0, valid}, {"negative", 10, false, -1, valid},
-		{"pastend", 10, false, 1, valid}, {"empty", 10, false, 0, testPotion()},
+		{"pastend", 10, false, 1, valid},
 		{"mixed unknown", 10, false, 0, testPotion(ItemEffect{Kind: 6, Operand: 30}, ItemEffect{Kind: 255})},
 		{"not potion", 10, false, 0, testSpellBook(6)},
 	} {
@@ -147,6 +147,17 @@ func TestPotionRefusalIsAtomicAcrossActorIndexAndPayload(t *testing.T) {
 }
 
 func TestPotionPoolsClampWithoutOverflow(t *testing.T) {
+	// A potion with no effects is used up; a negative value lowers the stat,
+	// and the lowered gain survives the binary form.
+	w := bookWorld(t, Entity{ID: 7, HP: 10, MaxHP: 100}, testPotion(), testPotion(ItemEffect{Kind: 2, Operand: ^uint32(4)}))
+	if !w.usePotion(0, 1) || !w.usePotion(0, 0) || len(w.carried[0]) != 0 || w.entities[0].PotionStats != [4]int32{-5} {
+		t.Fatalf("gains %v, pack %+v", w.entities[0].PotionStats, w.carried[0])
+	}
+	form, err := w.MarshalBinary()
+	var loaded World
+	if err != nil || loaded.UnmarshalBinary(form) != nil || loaded.Hash() != w.Hash() {
+		t.Fatal("lowered gain did not load")
+	}
 	if got := potionPool(math.MaxInt32-2, math.MaxInt32, 100); got != math.MaxInt32 {
 		t.Fatal(got)
 	}

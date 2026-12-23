@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] Rare cases now go as in the original: a very fast attacker no longer restarts the attack picture and sound before they end, a potion with no effect or a negative one is drunk, and a computer mage of the second game who cannot pay for Shield casts nothing else instead.
 - [ROM2] Units and buildings of a map now carry the numbers the original gives them, from the start of the mission. A monster that comes back on a network map has its old number again. Wounded units heal in the original's turns, and with several units selected the collect key picks the same one as the original.
 - [BASE] Archives, registry files, old-version maps and item effects made by other tools, which the original game opens, now open here too.
 - [ROM1] An attacking mage now keeps the range of the spell selected at this moment, as in the second game.

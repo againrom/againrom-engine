@@ -2532,7 +2532,7 @@ func newWorld(seed uint64, b Bounds, mode Mode, t Terrain, ents []Entity, s *Scr
 	sort.Slice(cp, func(i, j int) bool { return cp[i].ID < cp[j].ID })
 	for i := range cp {
 		for k := range cp[i].PotionStats {
-			if cp[i].PotionStats[k] < 0 || cp[i].PotionStats[k] > 100 || cp[i].PotionHeadroom[k] < 0 || cp[i].PotionHeadroom[k] > 100 {
+			if cp[i].PotionStats[k] < potionGainFloor || cp[i].PotionStats[k] > 100 || cp[i].PotionHeadroom[k] < 0 || cp[i].PotionHeadroom[k] > 100 {
 				return nil, fmt.Errorf("sim: invalid potion state for entity %d", cp[i].ID)
 			}
 		}

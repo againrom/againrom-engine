@@ -170,6 +170,7 @@ func TestTheAcceleratorComesFromTheLabel(t *testing.T) {
 		{"DIPLOMACY", 'D', 'd'},
 		// `~~` is an escape and marks nothing.
 		{"A~~B", 'Z', 'z'},
+		{"~~~A", 'Z', 'z'},
 		// A lone trailing `~` marks nothing either.
 		{"TRAIL~", 'Z', 'z'},
 	} {

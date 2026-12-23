@@ -266,8 +266,9 @@ func gameMenuRowAt(panel image.Rectangle, rows int, p image.Point) (int, bool) {
 // gameMenuAccelerator resolves a row's accelerator (MENU-KEY-013, High).
 //
 // The decoded routine stores the passed immediate, then walks the label from
-// index 1: `~~` is an escape and skips two, and otherwise the first
-// character preceded by a single `~` replaces the stored one. This is that
+// index 1: `~~` is an escape, after which the next two characters are not
+// tested either (R2-ENGINE-5746), and otherwise the first character preceded
+// by a single `~` replaces the stored one. This is that
 // walk, and it runs over the row's DRAWN label whichever source that label
 // came from — this build's own English or the install's `dialogs.txt`
 // line.
@@ -288,7 +289,7 @@ func gameMenuAccelerator(label string, fallback byte, selector int) byte {
 			continue
 		}
 		if label[i] == '~' {
-			i++ // the escape consumes both, so neither can mark the next byte
+			i += 2 // so `~~~A` keeps the caller's key
 			continue
 		}
 		return gameMenuLower(label[i], selector)

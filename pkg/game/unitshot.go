@@ -24,6 +24,9 @@ import (
 // smoke-leaving record's trail.
 type unitShots struct {
 	run map[sim.EntityID]sim.AttackPhase
+	// replaced marks a run a turn or a step took over; late marks a strike
+	// loaded while the last picture still ran, which got no run of its own.
+	replaced, late map[sim.EntityID]bool
 	// trail is each smoke-leaving record's trail, oldest first: the point
 	// each driver call started from, at most six (ANIM-140). No record stores
 	// it, so a LOAD starts it empty (SAV-1193).
@@ -40,9 +43,39 @@ func (s *unitShots) begin(id sim.EntityID, phase sim.AttackPhase) {
 		s.run = make(map[sim.EntityID]sim.AttackPhase)
 	}
 	s.run[id] = phase
+	delete(s.replaced, id)
+	delete(s.late, id)
 }
 
-func (s *unitShots) end(id sim.EntityID) { delete(s.run, id) }
+func (s *unitShots) end(id sim.EntityID) {
+	delete(s.run, id)
+	delete(s.replaced, id)
+	delete(s.late, id)
+}
+
+func (s *unitShots) replace(id sim.EntityID) {
+	if s.replaced == nil {
+		s.replaced = make(map[sim.EntityID]bool)
+	}
+	s.replaced[id] = true
+}
+
+func (s *unitShots) drop(id sim.EntityID) {
+	if s.late == nil {
+		s.late = make(map[sim.EntityID]bool)
+	}
+	s.late[id] = true
+}
+
+// pictureRuns reports that id's last strike or cast picture still runs on this
+// tick, so a strike loaded now is dropped (ANIM-RUN-004, R2-ENGINE-5776).
+func (mw *mapWorld) pictureRuns(id sim.EntityID) bool {
+	if _, held := mw.shots.run[id]; !held || mw.shots.replaced[id] {
+		return false
+	}
+	c := mw.casterClass(id)
+	return c != nil && mw.swing[id]+1 < len(c.Anim.AttackTrack)
+}
 
 // physical reports whether id's current run is a physical swing: one that
 // opened in the charging wind-up and not in the casting one.
@@ -75,9 +108,9 @@ func (mw *mapWorld) advanceUnitShots() {
 }
 
 // shotClock is the tick of id's strike a shot is measured on: the run's own, or
-// the strike's when a live cast run dropped the strike's message (ANIM-313).
+// the strike's when a live run dropped the strike's message (ANIM-313).
 func (mw *mapWorld) shotClock(id sim.EntityID) (int, bool) {
-	if e, ok := mw.entity(id); ok && e.AttackPhase == sim.AttackCharging && mw.shots.run[id] == sim.AttackCasting {
+	if e, ok := mw.entity(id); ok && e.AttackPhase == sim.AttackCharging && (mw.shots.run[id] == sim.AttackCasting || mw.shots.late[id]) {
 		return mw.world.WindUpElapsed(id)
 	}
 	return mw.swing[id], mw.shots.physical(id)

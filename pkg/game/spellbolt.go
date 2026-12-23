@@ -272,6 +272,7 @@ func (mw *mapWorld) endReplacedCastRun(e *sim.Entity) {
 	moving := !jump && !mw.relocated[e.ID] && (step != image.Point{} || mw.world.ActorMotionActive(e.ID))
 	if !e.Alive() || e.Turning() || moving {
 		delete(mw.castRun, e.ID)
+		mw.shots.replace(e.ID)
 	}
 }
 
