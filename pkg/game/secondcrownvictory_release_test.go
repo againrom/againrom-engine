@@ -159,6 +159,8 @@ func secondCrownVictory(t *testing.T, n int, worn bool) {
 	app.Layout(1024, 768)
 	secondLaterEntryWith(t, f, app, n, int32(n), func(c *secondCampaign) {
 		c.bank[route.played] = 1
+		// Without both companions the script's checks on them read register 0.
+		f.addJoinedBy(f.townInstall(), n)
 		pack := mapload.MemberCarriedItems(f.Carried[0], f.Table)
 		for _, code := range route.brings {
 			pack = append(pack, mapload.ItemInstanceFromCode(code, f.Table))

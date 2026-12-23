@@ -280,7 +280,8 @@ func TestReleaseSecondGameBlizzardSaveContinuation(t *testing.T) {
 	f := secondGameFront(t)
 	app := f.App("blizzard save")
 	app.Layout(1024, 768)
-	secondLaterEntry(t, f, app, 102, 100)
+	// A hero without both companions wins mission 102 at its entry.
+	secondLaterEntryWith(t, f, app, 102, 100, func(*secondCampaign) { f.addJoinedBy(f.townInstall(), 102) })
 	hero := f.live.mission.ids[0]
 	secondBlizzardStart(t, f.live.world, hero)
 	caster := secondBlizzardCaster(t, f.live.world, hero)

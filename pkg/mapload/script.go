@@ -515,7 +515,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 			if !src.Extended {
 				registerOf[n.ID] = 0
 			}
-			if refd.absentHero || refd.roleFailed && absentRoleDrops[p.AbsentRole] {
+			if refd.absentHero {
 				absentChecks[n.ID] = true
 			}
 			rep.OmittedChecks = append(rep.OmittedChecks, n.ID)
@@ -546,7 +546,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 	// ---- pass 3: the triggers.
 	triggers := make([]sim.ScriptTrigger, 0, len(src.Triggers))
 	for i, t := range src.Triggers {
-		if triggerOnAbsentRole(t, absentChecks) {
+		if triggerOnAbsentHero(t, absentChecks) {
 			rep.OmittedTriggers = append(rep.OmittedTriggers, i)
 			continue
 		}
@@ -730,9 +730,9 @@ func lookupOr0(tbl map[uint32]int32, id uint32) int32 {
 	return 0
 }
 
-// triggerOnAbsentRole reports a trigger with a pair naming a check on a party
-// member whose absence drops it: it is dropped whole and reported.
-func triggerOnAbsentRole(t alm.ScriptTrigger, absentChecks map[uint32]bool) bool {
+// triggerOnAbsentHero reports a trigger with a pair naming a check on the
+// absent main hero: it is dropped whole and reported.
+func triggerOnAbsentHero(t alm.ScriptTrigger, absentChecks map[uint32]bool) bool {
 	for k := range t.Pairs() {
 		if left, right, _ := t.Pair(k); absentChecks[left] || absentChecks[right] {
 			return true

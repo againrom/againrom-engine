@@ -147,6 +147,7 @@ modder or developer can notice gets no entry.
 - [ROM1] The first character you make for a network game is now stored as game0000.chr, as in the original.
 - [ROM1] The trace switches of the cheat keys now show the script's lines on the map screen.
 - [BASE] The summon command now goes on to the next creature when one finds no place, and the kill command says nothing for a name nobody has.
+- [ROM2] A mission's question about a companion who is not with you is now answered as in the original game. A hero who comes without both companions therefore wins missions 52, 80 and 102 as they begin.
 
 ### For map makers and modders
 
