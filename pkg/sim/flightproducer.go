@@ -206,6 +206,25 @@ func (w *World) flightMarks(obs *castObs) func(ProjectileMark) {
 	return func(m ProjectileMark) { obs.projectileMarks = append(obs.projectileMarks, m) }
 }
 
+// releaseFlight releases one cast's records. The sender gives the start, the
+// life and, in HasTarget, that a homing picture may follow Target.
+func (w *World) releaseFlight(rec CastRecord, toX, toY int32, obs *castObs) (ids []uint16) {
+	p := w.flightInputs.Pictures[rec.Picture]
+	rec.Phases, rec.HasTarget = p.Phases, rec.HasTarget && p.Homes
+	rec.AimX, rec.AimY = toX*256+128, toY*256+128
+	for second := false; ; second = true {
+		rec.PreMove = w.flightPreMove(obs, FlightStart{Picture: rec.Picture, Shooter: rec.Caster, HasShooter: !rec.Client})
+		if id, ok := w.ReleaseCast(rec); ok {
+			ids = append(ids, id)
+		}
+		if second || rec.Client || !p.SecondRecord {
+			return ids
+		}
+		dx, dy := w.flightClass(rec.Caster).selectionOffset()
+		rec.X, rec.Y = rec.AimX+dx, rec.AimY+dy
+	}
+}
+
 func (w *World) produceCast(ev *CastEvent, obs *castObs) {
 	ev.Produced = true
 	if ev.Rider {
@@ -213,7 +232,6 @@ func (w *World) produceCast(ev *CastEvent, obs *castObs) {
 	}
 	picture := int32(ev.Spell)*2 + 8
 	p := w.flightInputs.Pictures[picture]
-	c := w.flightClass(ev.Caster)
 	x, y, ok := w.ProjectilePoint(ev.Caster)
 	ci := indexOfEntity(w.entities, ev.Caster)
 	moved := ci < 0 || w.entities[ci].X != ev.FromX || w.entities[ci].Y != ev.FromY
@@ -223,33 +241,19 @@ func (w *World) produceCast(ev *CastEvent, obs *castObs) {
 		x, y = ev.FromX*256+128, ev.FromY*256+128
 	}
 	tx, ty := w.flightAim(ev.Target, !ev.AtCell, ev.ToX, ev.ToY)
-	segments := p.segments(tx-x, ty-y)
-	dx, dy := c.castOffset(ev.Facing, p.SecondRecord)
-	rec := CastRecord{Caster: ev.Caster, Picture: picture, Phases: p.Phases, X: x + dx, Y: y + dy, AimX: ev.ToX*256 + 128, AimY: ev.ToY*256 + 128,
-		Dir: (int32(ev.Facing) + 8) >> 4 & 15, AtUnit: !ev.AtCell, Segments: segments, Owner: ev.Owner, Mark: w.flightMarks(obs)}
+	dx, dy := w.flightClass(ev.Caster).castOffset(ev.Facing, p.SecondRecord)
 	target, _ := w.Entity(ev.Target)
-	if !ev.AtCell && p.Homes && (ev.Target != 0 || ProjectileTargetKey(target) != 0) {
-		rec.Target, rec.HasTarget = ev.Target, true
-	}
-	release := func() {
-		rec.PreMove = w.flightPreMove(obs, FlightStart{Picture: picture, Shooter: ev.Caster, HasShooter: true})
-		if id, ok := w.ReleaseCast(rec); ok {
-			ev.Records = append(ev.Records, id)
-		}
-	}
-	release()
-	if p.SecondRecord {
-		dx, dy = c.selectionOffset()
-		rec.X, rec.Y = rec.AimX+dx, rec.AimY+dy
-		release()
-	}
+	ev.Records = append(ev.Records, w.releaseFlight(CastRecord{Caster: ev.Caster, Picture: picture, X: x + dx, Y: y + dy,
+		Target: ev.Target, HasTarget: !ev.AtCell && (ev.Target != 0 || ProjectileTargetKey(target) != 0),
+		Dir: (int32(ev.Facing) + 8) >> 4 & 15, AtUnit: !ev.AtCell, Segments: p.segments(tx-x, ty-y), Owner: ev.Owner, Mark: w.flightMarks(obs)},
+		ev.ToX, ev.ToY, obs)...)
 }
 
 func (w *World) produceScriptCast(ev *ScriptCastEvent, obs *castObs) {
 	ev.Produced = true
 	picture := int32(ev.Spell)*2 + 8
 	p := w.flightInputs.Pictures[picture]
-	segments := int32(0)
+	x, y, atUnit, segments := ev.FromX*256+128, ev.FromY*256+128, ev.Building || ev.AtUnit, int32(0)
 	switch spellArmOf(w.spellArm(ev.Spell)).form {
 	case formBolt:
 		segments = 5
@@ -260,17 +264,12 @@ func (w *World) produceScriptCast(ev *ScriptCastEvent, obs *castObs) {
 		if rule, ok := w.findSpell(uint32(ev.Spell)); ev.Silent || !ok || rule.Delivery != 2 {
 			return
 		}
-		tx, ty := w.flightAim(ev.Target, ev.Building || ev.AtUnit, ev.ToX, ev.ToY)
-		segments = p.segments(tx-(ev.FromX*256+128), ty-(ev.FromY*256+128))
+		tx, ty := w.flightAim(ev.Target, atUnit, ev.ToX, ev.ToY)
+		segments = p.segments(tx-x, ty-y)
 	}
-	rec := CastRecord{Picture: picture, Phases: p.Phases, X: ev.FromX*256 + 128, Y: ev.FromY*256 + 128, AimX: ev.ToX*256 + 128, AimY: ev.ToY*256 + 128, Client: true, Segments: segments}
-	if target, ok := w.Entity(ev.Target); ok && (ev.Building || ev.AtUnit) && p.Homes && ProjectileTargetKey(target) != 0 {
-		rec.Target, rec.HasTarget = ev.Target, true
-	}
-	rec.PreMove = w.flightPreMove(obs, FlightStart{Picture: picture})
-	if id, ok := w.ReleaseCast(rec); ok {
-		ev.Records = append(ev.Records, id)
-	}
+	target, _ := w.Entity(ev.Target)
+	ev.Records = append(ev.Records, w.releaseFlight(CastRecord{Picture: picture, X: x, Y: y, Client: true, Segments: segments,
+		Target: ev.Target, HasTarget: atUnit && ProjectileTargetKey(target) != 0}, ev.ToX, ev.ToY, obs)...)
 }
 
 func (w *World) produceAreaBursts(paint *AreaPaint) {

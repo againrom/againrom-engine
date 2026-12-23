@@ -486,10 +486,9 @@ func driveSchoolRoom(root string, w io.Writer) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if f.Town == nil {
-		return false, fmt.Errorf("drive: the front end started with no town")
+	if _, err := toolwalk.OpenTown(f, toolwalk.TownWalk{Fresh: true}); err != nil {
+		return false, fmt.Errorf("drive: %w", err)
 	}
-	f.Town.Arrive()
 	screen := f.TownScreen()
 	entered, err := toolwalk.EnterRoom(screen, "SCHOOL")
 	if err != nil {

@@ -493,7 +493,7 @@ func (e *MapEditor) setBrushRadius(r int) {
 // brushWheel turns the Alt+wheel into size steps, one per notch, up for a
 // turn away from the user.
 func (e *MapEditor) brushWheel(source wheelSource) {
-	wheel := source.wheelNotches()
+	wheel := source.WheelNotches()
 	if math.IsNaN(wheel) || math.IsInf(wheel, 0) {
 		return
 	}

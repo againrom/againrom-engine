@@ -429,12 +429,12 @@ func (a *App) stepPage(v pageView, in appInput) {
 		return
 	}
 	if v.confirming() {
-		wheel := confirmList.wheelStep(in)
+		wheel := confirmList.WheelStep(in)
 		if in.Up || wheel < 0 {
-			e.confirmTop -= confirmList.key
+			e.confirmTop -= confirmList.Key
 		}
 		if in.Down || wheel > 0 {
-			e.confirmTop += confirmList.key
+			e.confirmTop += confirmList.Key
 		}
 		a.clampConfirmationScroll(v)
 	} else {
@@ -453,7 +453,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 			}
 		} else if wheeled(in) {
 			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok && v.page.saveLayout().holds(int(saveListControl), p) {
-				l.Move(v.page.hoverWheel.wheelStep(in))
+				l.Move(v.page.hoverWheel.WheelStep(in))
 			}
 		}
 	}
@@ -554,8 +554,8 @@ func stepPageListKeys(l *Picker, in appInput, rule scrollSpec, home bool) {
 		l.Select(0)
 	case home && in.End:
 		l.Select(len(l.Rows()) - 1)
-	case rule.wheelStep(in) != 0:
-		l.Move(rule.wheelStep(in))
+	case rule.WheelStep(in) != 0:
+		l.Move(rule.WheelStep(in))
 	}
 }
 

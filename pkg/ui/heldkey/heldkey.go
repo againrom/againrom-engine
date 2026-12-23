@@ -8,6 +8,7 @@
 package heldkey
 
 import (
+	"slices"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -16,8 +17,10 @@ import (
 
 // Repeat presses the last pressed key again while it is held, as the system's
 // keyboard does. Read gives the wait before the first repeat and the time
-// between repeats at each press; without it no key repeats.
+// between repeats at each press; without it no key repeats. Keys, when set, are
+// the only keys that repeat; the press of another leaves the repeat alone.
 type Repeat struct {
+	Keys []ebiten.Key
 	Read func() (delay, interval time.Duration)
 
 	key      ebiten.Key
@@ -32,6 +35,9 @@ func (r *Repeat) Next(now time.Time) (ebiten.Key, bool) {
 }
 
 func (r *Repeat) advance(pressed []ebiten.Key, held func(ebiten.Key) bool, now time.Time) (ebiten.Key, bool) {
+	if r.Keys != nil {
+		pressed = slices.DeleteFunc(pressed, func(k ebiten.Key) bool { return !slices.Contains(r.Keys, k) })
+	}
 	if len(pressed) > 0 {
 		r.on = r.Read != nil
 		if r.on {

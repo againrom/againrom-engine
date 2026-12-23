@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"againrom/pkg/render/textfit"
+	"againrom/pkg/ui/widgetkit"
 	"againrom/pkg/words"
 )
 
@@ -286,12 +287,7 @@ func (p *Picker) scrollToSelection() {
 	if n := p.visibleRows(); p.sel >= p.top+n {
 		p.top = p.sel - n + 1
 	}
-	if max := len(p.rows) - p.visibleRows(); p.top > max {
-		p.top = max
-	}
-	if p.top < 0 {
-		p.top = 0
-	}
+	p.top = widgetkit.ListTop(p.top, len(p.rows), p.visibleRows())
 }
 
 // Visible reports the window the draw path must render: the first row index and

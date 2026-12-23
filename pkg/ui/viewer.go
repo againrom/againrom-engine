@@ -3000,10 +3000,10 @@ func (v *Viewer) step(in Input, now time.Time) {
 	// Over a switched-on pack the wheel scrolls the pack, one element per
 	// notch as its end strips do, and never zooms the map (owner).
 	if bar, onPack := v.packBarArea(); wheeled(in) && onPack && image.Pt(in.CursorX, in.CursorY).In(bar) {
-		if step := packStrip.wheelStep(in); step < 0 {
+		if step := packStrip.WheelStep(in); step < 0 {
 			v.ScrollPack(step)
 		} else {
-			v.ScrollPack(+packStrip.wheel)
+			v.ScrollPack(+packStrip.Wheel)
 		}
 	} else if wheeled(in) {
 		sx, sy := float64(v.cam.ViewW)/2, float64(v.cam.ViewH)/2

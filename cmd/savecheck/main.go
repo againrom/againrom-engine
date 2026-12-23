@@ -29,6 +29,7 @@ import (
 	"os"
 	"slices"
 
+	"againrom/internal/toolwalk"
 	"againrom/pkg/game"
 	"againrom/pkg/sim"
 )
@@ -274,7 +275,10 @@ func doSave(front *game.FrontEnd, store game.SaveStore, mission, ticks int,
 }
 
 func doTownSave(front *game.FrontEnd, store game.SaveStore, stdout, stderr io.Writer) int {
-	front.Town.Arrive()
+	if _, err := toolwalk.OpenTown(front, toolwalk.TownWalk{Fresh: true}); err != nil {
+		fmt.Fprintln(stderr, "savecheck:", err)
+		return 1
+	}
 	for n := 1; n <= 60; n++ {
 		front.Town.Won(n)
 	}

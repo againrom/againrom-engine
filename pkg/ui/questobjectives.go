@@ -288,13 +288,13 @@ func (a *App) stepQuestObjectives(in appInput) {
 		return
 	}
 	if in.Up {
-		f.questTop = max(0, f.questTop+questList.keyStep(true, false))
+		f.questTop = max(0, f.questTop+questList.KeyStep(true, false))
 	}
 	if in.Down {
-		f.questTop += questList.keyStep(false, true)
+		f.questTop += questList.KeyStep(false, true)
 	}
 	if wheeled(in) {
-		f.questTop = max(0, f.questTop+questList.wheelStep(in))
+		f.questTop = max(0, f.questTop+questList.WheelStep(in))
 	}
 	l := f.questLayout()
 	most := max(0, len(l.Lines)-l.Visible)

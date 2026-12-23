@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"time"
 
 	"againrom/internal/appicon"
 	"againrom/pkg/pathdialog"
@@ -18,6 +19,7 @@ type window struct {
 	a                  *app
 	img                *ebiten.Image
 	dialogInputRelease bool
+	repeat             heldkey.Repeat
 	// scale is the device scale the last LayoutF set; 0 before the first.
 	scale float64
 	// off is where the picture's corner lies in device pixels; the picture is
@@ -45,17 +47,19 @@ func runWindow(a *app) error {
 	ebiten.SetTPS(30)
 	ebiten.SetRunnableOnUnfocused(true)
 	desktop.setIcon(appicon.Images(appicon.Starter))
-	return desktop.run(&window{a: a, img: ebiten.NewImage(winW, winH)})
+	return desktop.run(&window{a: a, repeat: backspaceRepeat, img: ebiten.NewImage(winW, winH)})
 }
 
-// keyRepeat is true on the frame a key goes down and while it is held.
-func keyRepeat(k ebiten.Key) bool {
-	d := inpututil.KeyPressDuration(k)
-	return d == 1 || (d > 15 && d%2 == 0)
+// backspaceRepeat is the launcher's row of the key repeat: Backspace alone,
+// again after half a second and then fifteen times a second.
+var backspaceRepeat = heldkey.Repeat{
+	Keys: []ebiten.Key{ebiten.KeyBackspace},
+	Read: func() (delay, interval time.Duration) { return time.Second / 2, time.Second / 15 },
 }
 
 func (w *window) Update() error {
 	a := w.a
+	_, erase := w.repeat.Next(time.Now())
 	a.setFocused(ebiten.IsFocused())
 	if w.blockDialogInput(starterInputHeld()) {
 		return nil
@@ -68,7 +72,7 @@ func (w *window) Update() error {
 		}
 	}
 	if _, dy := ebiten.Wheel(); dy != 0 {
-		a.wheel(w.cursor(), widgetkit.ListWheelLines(dy))
+		a.wheel(w.cursor(), widgetkit.LauncherList.WheelStep(widgetkit.Notches(dy)))
 	}
 	ctrl := heldkey.Pressed(ebiten.KeyControl)
 	switch {
@@ -77,7 +81,7 @@ func (w *window) Update() error {
 	case !ctrl:
 		a.typed(string(ebiten.AppendInputChars(nil)))
 	}
-	if keyRepeat(ebiten.KeyBackspace) {
+	if erase || inpututil.IsKeyJustPressed(ebiten.KeyBackspace) {
 		a.backspace()
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyNumpadEnter) {

@@ -2504,7 +2504,7 @@ func (a *App) SetSaveFiles(exists func() bool) {
 // notch on a Windows mouse, fractional on some trackpads — so a step scaled by it
 // would be a step nobody could state.
 func (a *App) stepPicker(in appInput) {
-	wheel, key := pickerList.wheelStep(in), pickerList.keyStep(in.Up, in.Down)
+	wheel, key := pickerList.WheelStep(in), pickerList.KeyStep(in.Up, in.Down)
 	switch {
 	case wheel != 0:
 		a.flow.picker.Move(wheel)
@@ -2847,12 +2847,12 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				return // Arrival consumes this frame; stale map input cannot select a new trip.
 			}
 		}
-		wheel, key := worldMapList.wheelStep(in), worldMapList.keyStep(in.Up, in.Down)
+		wheel, key := worldMapList.WheelStep(in), worldMapList.KeyStep(in.Up, in.Down)
 		switch {
 		case wheel < 0 || key < 0:
-			world.WorldMapMove(-worldMapList.key)
+			world.WorldMapMove(-worldMapList.Key)
 		case wheel > 0 || key > 0:
-			world.WorldMapMove(+worldMapList.key)
+			world.WorldMapMove(+worldMapList.Key)
 		case in.Enter, in.AnyKey && world.WorldMapView().AnyKeySkips:
 			a.flow.applyTownAction(world.WorldMapChoose())
 			a.syncViewerLayout()
@@ -3026,7 +3026,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 		// THE WHEEL TURNS THE REGION UNDER THE POINTER (owner, DIV-005). A wheel
 		// event whose pointer is not over the frame at all,
 		wheelAt, onFrame := a.windowToNativeFrame(in.CursorX, in.CursorY)
-		shopRows := shopRegion.wheelStep(in)
+		shopRows := shopRegion.WheelStep(in)
 		if pager, ok := a.flow.town.(ShopPager); ok && in.PageUp != in.PageDown {
 			pager.ShopPageKey(in.PageDown)
 		}
@@ -3254,7 +3254,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 		return
 	}
 
-	wheel, key := pickerList.wheelStep(in), pickerList.keyStep(in.Up, in.Down)
+	wheel, key := pickerList.WheelStep(in), pickerList.KeyStep(in.Up, in.Down)
 	switch {
 	case wheel != 0:
 		a.flow.townList.Move(wheel)
@@ -3300,7 +3300,7 @@ func (a *App) stepList(in appInput, list *Picker, choose func()) {
 	if list == nil {
 		return
 	}
-	wheel, key := pickerList.wheelStep(in), pickerList.keyStep(in.Up, in.Down)
+	wheel, key := pickerList.WheelStep(in), pickerList.KeyStep(in.Up, in.Down)
 	switch {
 	case wheel != 0:
 		list.Move(wheel)
@@ -3414,7 +3414,7 @@ func (a *App) stepMenuList(in appInput) bool {
 		// activates nothing and drops the latch.
 		a.flow.menuPress.Clear()
 	}
-	switch key := pickerList.keyStep(in.Up, in.Down); {
+	switch key := pickerList.KeyStep(in.Up, in.Down); {
 	case key != 0:
 		list.Move(key)
 	case in.Enter:

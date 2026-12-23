@@ -65,7 +65,6 @@ var editorHostEnglishErrors = map[string][]string{
 	"mapinspectionworkspace.go":    {"unknown workspace %q", "unknown map metadata %q"},
 	"mapeditorhandout.go":          {"no town or hand-out %q"},
 	"mapplacednames.go":            {"record %d has no script number", "a record's name is not set here"},
-	"modspeakers.go":               {"the install has no speaker records for the mods to add to"},
 }
 
 var (

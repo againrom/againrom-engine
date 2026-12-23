@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"againrom/internal/toolpic"
+	"againrom/internal/toolwalk"
 	"againrom/pkg/game"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/ui"
@@ -465,10 +466,9 @@ func openSquare(root string) (ui.TownScreen, ui.TownSquareScene, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if f.Town == nil {
-		return nil, nil, fmt.Errorf("the front end started with no town")
+	if _, err := toolwalk.OpenTown(f, toolwalk.TownWalk{Fresh: true}); err != nil {
+		return nil, nil, err
 	}
-	f.Town.Arrive()
 	screen := f.TownScreen()
 	as, ok := screen.(ui.TownSquareArtScreen)
 	if !ok {

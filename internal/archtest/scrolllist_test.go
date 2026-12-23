@@ -23,7 +23,7 @@ func TestScrollingListsStepThroughOneModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !holds {
-		t.Fatalf("%s no longer declares %v and scrollSpec", scrollListHome, scrollListFuncs)
+		t.Fatalf("the list model no longer declares %v", scrollListFuncs)
 	}
 	sites, err := ScrollListSites(root)
 	if err != nil {
@@ -51,7 +51,7 @@ func f() float64 { _, wy := ebiten.Wheel(); return wy }`, "pkg/ui/screenx.go:2 W
 		{"the sampler called in the launcher", "cmd/starter/x.go", `package main
 func f() float64 { _, wy := ebiten.Wheel(); return wy }`, "cmd/starter/x.go:2 Wheel is called outside the list model"},
 		{"a wheel accessor called", ui, `package ui
-func f(in appInput) float64 { return in.wheelNotches() }`, "pkg/ui/screenx.go:2 wheelNotches is called outside the list model"},
+func f(in appInput) float64 { return in.WheelNotches() }`, "pkg/ui/screenx.go:2 WheelNotches is called outside the list model"},
 		{"an editor wheel route beside scrollAreas", ui, `package ui
 func (e *MapEditor) listWheelX(w wheelSource) bool { e.list.Move(editorWheelRows(&e.listWheel, w)); return true }`, "pkg/ui/screenx.go:2 editorWheelRows is called outside the list model"},
 		{"the wheel sign called", ui, `package ui
@@ -59,11 +59,11 @@ func f(in appInput) int { return wheelSign(in) }`, "pkg/ui/screenx.go:2 wheelSig
 		{"a model function declared elsewhere", ui, `package ui
 func listKey(m *Picker, up, down, pageUp, pageDown bool) bool { return false }`, "pkg/ui/screenx.go:2 listKey is declared beside the list model"},
 		{"a model method declared elsewhere", ui, `package ui
-func (s scrollSpec) wheelStep(in appInput) int { return 0 }`, "pkg/ui/screenx.go:2 wheelStep is declared beside the list model"},
+func (s ScrollSpec) WheelStep(in appInput) int { return 0 }`, "pkg/ui/screenx.go:2 WheelStep is declared beside the list model"},
 		{"a scrollSpec row written elsewhere", ui, `package ui
-var rows = scrollSpec{wheel: 3}`, "pkg/ui/screenx.go:2 a scrollSpec row is written beside the list model"},
+var rows = scrollSpec{Wheel: 3}`, "pkg/ui/screenx.go:2 a scrollSpec row is written beside the list model"},
 		{"a scrollSpec row written in a function", ui, `package ui
-func f() int { s := scrollSpec{wheel: 3}; return s.wheel }`, "pkg/ui/screenx.go:2 a scrollSpec row is written beside the list model"},
+func f() int { s := widgetkit.ScrollSpec{Wheel: 3}; return s.Wheel }`, "pkg/ui/screenx.go:2 a scrollSpec row is written beside the list model"},
 		{"a list moved by a number", ui, `package ui
 func f(l *Picker) { l.Move(-3) }`, "pkg/ui/screenx.go:2 Move is given a step written as a number"},
 		{"a pack scrolled by a number", ui, `package ui
@@ -77,18 +77,18 @@ func f(req barRequest, t *int) {
 		*t--
 	}
 }`, "pkg/ui/screenx.go:4 a bar request barLineUp is dispatched beside the list model"},
-		{"another type's keyStep is not the model's", ui, `package ui
-func (e *MapEditor) keyStep(key string) error { return nil }`, ""},
+		{"another type's KeyStep is not the model's", ui, `package ui
+func (e *MapEditor) KeyStep(key string) error { return nil }`, ""},
 		{"a wheel field written is not a read", ui, `package ui
 func f(in *appInput) { in.WheelY = 0 }`, ""},
 		{"a move by zero is not a step", ui, `package ui
 func f(l *Picker) { l.Move(0) }`, ""},
 		{"a move by a computed step is not a literal", ui, `package ui
-func f(l *Picker, in appInput) { l.Move(pickerList.wheelStep(in)) }`, ""},
+func f(l *Picker, in appInput) { l.Move(pickerList.WheelStep(in)) }`, ""},
 		{"the brush reads its accessor", "pkg/ui/mapeditorbrush.go", `package ui
-func (e *MapEditor) brushWheel(s wheelSource) { _ = s.wheelNotches() }`, ""},
+func (e *MapEditor) brushWheel(s wheelSource) { _ = s.WheelNotches() }`, ""},
 		{"the launcher takes the model's lines", "cmd/starter/window.go", `package main
-func f() { if _, dy := ebiten.Wheel(); dy != 0 { a.wheel(p, widgetkit.ListWheelLines(dy)) } }`, ""},
+func f() { if _, dy := ebiten.Wheel(); dy != 0 { a.wheel(p, widgetkit.LauncherList.WheelStep(widgetkit.Notches(dy))) } }`, ""},
 		{"the chargen focus moves by a number", "pkg/ui/app.go", `package ui
 func (a *App) stepChargen(c *Chargen) { c.Move(-1) }`, ""},
 	} {

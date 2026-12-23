@@ -227,7 +227,7 @@ func (a *App) stepEnding(in appInput) {
 	}
 	if wheeled(in) {
 		rows, count := f.endingRows()
-		f.endingTop = min(max(0, len(rows)-count), max(0, f.endingTop+endingList.wheelStep(in)))
+		f.endingTop = min(max(0, len(rows)-count), max(0, f.endingTop+endingList.WheelStep(in)))
 	}
 	if in.Enter {
 		a.activateEnding(f.endingFocus)

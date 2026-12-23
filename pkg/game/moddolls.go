@@ -2,7 +2,6 @@ package game
 
 import (
 	"encoding/binary"
-	"fmt"
 	"image"
 	"image/color"
 
@@ -69,12 +68,6 @@ func encodeDollSheet(b []byte) ([]byte, error) {
 // editor) reads it through the archives like an install's sheet. A face the
 // install already carries is refused.
 func (f *FrontEnd) setModDolls(d mod.DollData) error {
-	if d.Empty() {
-		return nil
-	}
-	if f.Archives == nil || f.Archives.Containers == nil {
-		return fmt.Errorf("the install has no figure folders for the mods' dolls")
-	}
 	files := f.modFileLayer(mod.Precedence{}, nil)
 	for _, r := range d.Dolls {
 		address := graphicsPrefix + data.ItemFigureBasePath(data.FigureDir(r.Figure), int(r.Face))

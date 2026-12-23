@@ -283,7 +283,7 @@ func (a *App) settingsKey(p settingsPage, in appInput) bool {
 		}
 		return true
 	}
-	if key := pickerList.keyStep(in.Up, in.Down); key != 0 {
+	if key := pickerList.KeyStep(in.Up, in.Down); key != 0 {
 		f.menuList.Move(key)
 		return true
 	}
@@ -336,7 +336,7 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 			continue
 		}
 		if inFrame && pt.In(c.rect) && wheeled(in) {
-			c.list.Move(settingsPageList.wheelStep(in))
+			c.list.Move(settingsPageList.WheelStep(in))
 		}
 		owner := listOwner(c.box, c.list)
 		if h.bar.drive(&owner, pt, inFrame, in) != barNone {

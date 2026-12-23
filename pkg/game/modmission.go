@@ -330,12 +330,6 @@ type missionSet struct {
 // (modMapWarnings), once the structures are applied: they read the mod's own
 // structure rows.
 func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missionSet, error) {
-	if declared.Empty() {
-		return missionSet{}, nil
-	}
-	if f == nil || f.Table == nil || f.Archives == nil || f.Archives.Containers == nil {
-		return missionSet{}, errors.New("the front end has no definition table or archives to carry the mods' missions")
-	}
 	declared, unmatched, err := declared.ListedWarnings(f.campaignMap, nil)
 	if err != nil {
 		return missionSet{}, err

@@ -135,9 +135,6 @@ func modRowName(d mod.Data, a *Archives, nameKey string) string {
 // under its runtime class id, so the map's records resolve, draw, block and
 // take damage as an install class does.
 func setModClasses[R, C any](f *FrontEnd, d mod.Data, kind modClassKind[R, C]) ([]mod.Override, error) {
-	if kind.empty(d) {
-		return nil, nil
-	}
 	records, overrides, ordinals, err := kind.rows(d)
 	if err != nil {
 		return nil, err

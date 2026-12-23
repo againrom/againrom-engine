@@ -11,12 +11,6 @@ import (
 // a tavern conversation of that town's own list; a condition the campaign
 // does not bear out is refused with the mod, the file and the line.
 func (f *FrontEnd) setModCompanions(d mod.CompanionData) ([]mod.Override, error) {
-	if d.Empty() {
-		return nil, nil
-	}
-	if f == nil || f.Table == nil {
-		return nil, errModFrontEnd
-	}
 	d, overrides, err := mod.MergeCompanions(d)
 	if err != nil {
 		return nil, err

@@ -273,7 +273,7 @@ func (a *App) stepMedia(in appInput, now time.Time) {
 	if in.End {
 		a.selectMovie(list.Len() - 1)
 	}
-	if wheel := pickerList.wheelStep(in); wheel != 0 {
+	if wheel := pickerList.WheelStep(in); wheel != 0 {
 		list.Move(wheel)
 	}
 	if in.Enter {

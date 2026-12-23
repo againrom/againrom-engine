@@ -16,21 +16,14 @@ import (
 	"againrom/pkg/town"
 )
 
-// SetModTowns applies the mods' layers over the install's town catalog: the
+// setModTowns applies the mods' layers over the install's town catalog: the
 // merged catalog passes the catalog decoder's rules, the campaign's opening
 // check and, for a stated map point, the world map's bounds, after each mod.
 // Every refusal names the mod, the file and the line. The campaign and the
 // session's town take the merged catalog; a catalog of chapter towns needs
 // the campaign's scenario, which a catalog of bank towns does not read. The
-// returned lines name every field a later mod sets over an earlier one. It
-// runs once, after SetMods and before any game is opened.
-func (f *FrontEnd) SetModTowns(d mod.TownData) (overrides []string, err error) {
-	if d.Empty() {
-		return nil, nil
-	}
-	if f == nil || f.Archives == nil || f.Archives.Containers == nil {
-		return nil, errors.New("the front end has no archives to carry the mods' towns")
-	}
+// overrides name every field a later mod sets over an earlier one.
+func (f *FrontEnd) setModTowns(d mod.TownData) ([]mod.Override, error) {
 	profile := f.Archives.Base.Profile
 	base := townBookOf(profile)
 	c, scenario := f.Campaign.Value(), f.Campaign.Err()
@@ -110,10 +103,7 @@ func (f *FrontEnd) SetModTowns(d mod.TownData) (overrides []string, err error) {
 	f.Campaign = resolved(c, scenario)
 	f.Town = NewTown(c)
 	f.bindAudience()
-	for _, o := range list {
-		overrides = append(overrides, o.String())
-	}
-	return overrides, nil
+	return list, nil
 }
 
 // layerTownBook is base, the install's book, with the mods' town layers

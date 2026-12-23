@@ -67,15 +67,9 @@ func speakerSourceLayer(declared, records []mod.Speaker, selector int) ([]data.N
 // catalog and rebuilds the speaker table from it, so every reader of a
 // speaker sees them.
 func (f *FrontEnd) setModSpeakers(d mod.SpeakerData) ([]mod.Override, error) {
-	if d.Empty() {
-		return nil, nil
-	}
 	records, overrides, err := mod.MergeSpeakers(d)
 	if err != nil {
 		return nil, err
-	}
-	if f.Table == nil {
-		return nil, errors.New("the install has no speaker records for the mods to add to")
 	}
 	layer, err := speakerSourceLayer(d.Speakers, records, f.textSelector())
 	if err != nil {

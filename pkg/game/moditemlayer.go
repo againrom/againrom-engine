@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -650,7 +649,7 @@ func scaleNames(s data.ScaleTable, n int) string {
 // setModItems builds the item tables the mods declare. The mods' item records
 // merge through mod.Merge over layer 0, the shipped armour, shield and weapon
 // rows with their material masks; each merged row a mod named is then
-// written. It runs once, after SetMods and before any game is opened.
+// written.
 // A changed shipped row is an overlay row with its numbers and, when a mask
 // bit changed, its masks. Each added item and each added weapon row takes the
 // lowest free row of its table, in load order. Names go into the item-name
@@ -660,24 +659,8 @@ func scaleNames(s data.ScaleTable, n int) string {
 // treasure row of price 0 named by the register, with the register's icon or
 // the stock documents icon.
 func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
-	var docs mod.DocumentData
-	if f.Table != nil {
-		docs = f.Table.Mods.Documents
-		selector := f.textSelector()
-		f.Table.EncodeName = func(name string) string {
-			if s, err := encodeSaveLabel(name, selector); err == nil {
-				return s
-			}
-			return name // it is in the install's bytes, or has no form in them
-		}
-	}
-	if items.Empty() && docs.Empty() {
-		return nil, nil
-	}
 	t := f.Table
-	if t == nil || t.Shapes == nil || t.Materials == nil || t.Armors == nil || t.Shields == nil || t.Weapons == nil {
-		return nil, mod.Refuse("editor.mod.why.items", errors.New("the install has no item tables for the mods to extend"))
-	}
+	docs := t.Mods.Documents
 	armors := &itemClass{name: "armour", base: t.Armors, shop: data.ArmorShopClass, rows: map[int]data.OverlayRow{}, next: t.Armors.Len()}
 	shields := &itemClass{name: "shield", base: t.Shields, shop: data.ShieldShopClass, rows: map[int]data.OverlayRow{}, next: t.Shields.Len()}
 	weapons := &itemClass{name: "weapon", base: t.Weapons, shop: data.WeaponShopClass, rows: map[int]data.OverlayRow{}, next: t.Weapons.Len()}

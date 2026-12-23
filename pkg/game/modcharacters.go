@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"slices"
 	"strings"
 
@@ -22,13 +21,7 @@ import (
 // row reads the edited row, so a tavern candidate, a hired squad, a saved party
 // and a mission's placement of the row agree.
 func (f *FrontEnd) setModCharacters(chars mod.CharacterData) ([]mod.Override, error) {
-	if chars.Empty() {
-		return nil, nil
-	}
 	t := f.Table
-	if t == nil || t.Humans == nil {
-		return nil, errors.New("the install has no definition rows for the mods to edit")
-	}
 	base := t.Humans
 	rows, catalog, overrides, err := mod.MergeCharacters(chars, installCharacters(t))
 	if err != nil {

@@ -154,14 +154,14 @@ func (w *dialogRun) step(in appInput, p image.Point, ok bool, l dialogLayout, li
 // the bar took the input.
 func (w *dialogRun) scrollStep(in appInput, p image.Point, ok bool, l dialogLayout, lines int) bool {
 	rows := l.List.Rows
-	wheel := noticeList.wheelStep(in)
+	wheel := noticeList.WheelStep(in)
 	switch {
 	case in.Up || in.Down:
-		w.scroll(noticeList.keyStep(in.Up, in.Down), lines, rows)
+		w.scroll(noticeList.KeyStep(in.Up, in.Down), lines, rows)
 	case in.PageUp:
-		w.scroll(-noticeList.pageUp(rows), lines, rows)
+		w.scroll(-noticeList.PageUp(rows), lines, rows)
 	case in.PageDown:
-		w.scroll(noticeList.pageDown(rows), lines, rows)
+		w.scroll(noticeList.PageDown(rows), lines, rows)
 	case in.Home:
 		w.top = 0
 	case in.End:

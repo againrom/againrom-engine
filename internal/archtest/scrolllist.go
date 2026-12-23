@@ -7,15 +7,22 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 )
 
-// scrollListHome is the one file that holds the steps of every scrolling list:
-// each list is a row of its scrollSpec table, and the wheel, key, page and bar
-// steps are read there.
-const scrollListHome = "pkg/ui/scrolllist.go"
+// scrollListHome holds the rows of the interface's lists and the bar and key
+// steps of a picker; scrollSpecHome holds the row's type, its steps and the
+// launcher's row.
+const (
+	scrollListHome = "pkg/ui/scrolllist.go"
+	scrollSpecHome = "pkg/ui/widgetkit/scrollspec.go"
+)
 
-// scrollListFuncs are the functions and methods of the model.
-var scrollListFuncs = []string{"listKey", "listBarRequest", "editorWheelRows", "wheelStep", "keyStep", "barStep", "wheelAccumulated"}
+// scrollListFuncs are the functions and methods of the model by their file.
+var scrollListFuncs = map[string][]string{
+	scrollListHome: {"listKey", "listBarRequest", "editorWheelRows", "barStep", "scrollSpec"},
+	scrollSpecHome: {"WheelStep", "KeyStep", "WheelAccumulated", "ListTop", "ScrollSpec", "LauncherList"},
+}
 
 // scrollListRoots are the directories whose production code is scanned.
 var scrollListRoots = []string{"pkg/ui", "cmd/starter"}
@@ -25,7 +32,7 @@ var scrollListRoots = []string{"pkg/ui", "cmd/starter"}
 // radius and the viewer's zoom, none of which moves a list.
 var scrollWheelReaders = map[string]map[string]bool{
 	"Wheel":        {"pkg/ui/app.go:readAppInput": true, "pkg/ui/viewer.go:readInput": true},
-	"wheelNotches": {"pkg/ui/mapeditorbrush.go:brushWheel": true},
+	"WheelNotches": {"pkg/ui/mapeditorbrush.go:brushWheel": true},
 	"wheelSign":    {"pkg/ui/viewer.go:step": true},
 	// The editor's wheel has one route, scrollAreas through scrollWheel; the
 	// tooltip page is the one other reader.
@@ -61,7 +68,7 @@ var scrollBarRequests = map[string]bool{"barLineUp": true, "barLineDown": true, 
 func ScrollListSites(root string) ([]string, error) {
 	var sites []string
 	for _, top := range scrollListRoots {
-		list, err := sourceList(root, func(rel string) bool { return productionGo(rel) && rel != scrollListHome }, top)
+		list, err := sourceList(root, func(rel string) bool { return productionGo(rel) && scrollListFuncs[rel] == nil }, top)
 		for _, f := range list {
 			sites = append(sites, scrollListInSource(f.Rel, f.Src)...)
 		}
@@ -73,37 +80,41 @@ func ScrollListSites(root string) ([]string, error) {
 	return sites, nil
 }
 
-// ScrollListHomeHolds reports whether the model file declares the model's
-// functions and the spec type, so that a rename cannot leave the scan with
-// nothing to exempt.
+// ScrollListHomeHolds reports whether the model's files declare its functions
+// and types, so that a rename cannot leave the scan with nothing to exempt.
 func ScrollListHomeHolds(root string) (bool, error) {
-	src, err := readSource(filepath.Join(root, filepath.FromSlash(scrollListHome)))
-	if err != nil {
-		return false, err
-	}
-	file, err := parseSource(scrollListHome, src)
-	if err != nil {
-		return false, err
-	}
-	found := map[string]bool{}
-	for _, d := range file.Decls {
-		switch d := d.(type) {
-		case *ast.FuncDecl:
-			found[d.Name.Name] = true
-		case *ast.GenDecl:
-			for _, s := range d.Specs {
-				if ts, ok := s.(*ast.TypeSpec); ok {
-					found[ts.Name.Name] = true
+	for home, names := range scrollListFuncs {
+		src, err := readSource(filepath.Join(root, filepath.FromSlash(home)))
+		if err != nil {
+			return false, err
+		}
+		file, err := parseSource(home, src)
+		if err != nil {
+			return false, err
+		}
+		found := map[string]bool{}
+		for _, d := range file.Decls {
+			switch d := d.(type) {
+			case *ast.FuncDecl:
+				found[d.Name.Name] = true
+			case *ast.GenDecl:
+				for _, s := range d.Specs {
+					switch s := s.(type) {
+					case *ast.TypeSpec:
+						found[s.Name.Name] = true
+					case *ast.ValueSpec:
+						found[s.Names[0].Name] = true
+					}
 				}
 			}
 		}
-	}
-	for _, name := range scrollListFuncs {
-		if !found[name] {
-			return false, nil
+		for _, name := range names {
+			if !found[name] {
+				return false, nil
+			}
 		}
 	}
-	return found["scrollSpec"], nil
+	return true, nil
 }
 
 func scrollListInSource(name string, src []byte) []string {
@@ -122,8 +133,10 @@ func scrollListInSource(name string, src []byte) []string {
 		}
 	}
 	inModel := map[string]bool{}
-	for _, f := range scrollListFuncs {
-		inModel[f] = true
+	for _, names := range scrollListFuncs {
+		for _, f := range names {
+			inModel[f] = true
+		}
 	}
 	for _, decl := range file.Decls {
 		if gd, ok := decl.(*ast.GenDecl); ok && (gd.Tok == token.CONST || gd.Tok == token.VAR) {
@@ -132,7 +145,7 @@ func scrollListInSource(name string, src []byte) []string {
 					for _, v := range vs.Values {
 						ast.Inspect(v, func(n ast.Node) bool {
 							if lit, ok := n.(*ast.CompositeLit); ok {
-								if id, ok := lit.Type.(*ast.Ident); ok && id.Name == "scrollSpec" {
+								if scrollSpecType(lit.Type) {
 									add(lit.Pos(), "a scrollSpec row is written beside the list model")
 								}
 							}
@@ -160,7 +173,7 @@ func scrollListInSource(name string, src []byte) []string {
 		}
 		hasListWheel := false
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
-			if c, ok := n.(*ast.CallExpr); ok && calleeName(c) == "ListWheelLines" {
+			if s, ok := n.(*ast.SelectorExpr); ok && s.Sel.Name == "LauncherList" {
 				hasListWheel = true
 			}
 			return true
@@ -177,7 +190,7 @@ func scrollListInSource(name string, src []byte) []string {
 					add(n.Pos(), "a wheel field is read beside the list model")
 				}
 			case *ast.CompositeLit:
-				if id, ok := n.Type.(*ast.Ident); ok && id.Name == "scrollSpec" {
+				if scrollSpecType(n.Type) {
 					add(n.Pos(), "a scrollSpec row is written beside the list model")
 				}
 			case *ast.CaseClause:
@@ -216,8 +229,16 @@ func scrollSpecReceiver(r *ast.FieldList) bool {
 	if star, ok := t.(*ast.StarExpr); ok {
 		t = star.X
 	}
+	return scrollSpecType(t)
+}
+
+// scrollSpecType reports the spec type under either of its names.
+func scrollSpecType(t ast.Expr) bool {
+	if sel, ok := t.(*ast.SelectorExpr); ok {
+		t = sel.Sel
+	}
 	id, ok := t.(*ast.Ident)
-	return ok && id.Name == "scrollSpec"
+	return ok && strings.EqualFold(id.Name, "scrollSpec")
 }
 
 // scrollLiteralStep reports a non-zero integer literal, signed or not.

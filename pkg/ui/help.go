@@ -225,18 +225,18 @@ func (v *Viewer) helpStep(up, down, pageUp, pageDown bool) {
 	switch {
 	case pageUp:
 		if h.cur == h.scroll {
-			v.helpSetPos(h.scroll - helpText.pageUp(g.visible))
+			v.helpSetPos(h.scroll - helpText.PageUp(g.visible))
 		} else {
 			v.helpSetPos(h.scroll)
 		}
 	case pageDown:
-		v.helpSetPos(h.scroll + helpText.pageDown(g.visible))
+		v.helpSetPos(h.scroll + helpText.PageDown(g.visible))
 	case up:
 		if h.cur > 0 {
-			v.helpSetPos(h.cur + helpText.keyStep(true, false))
+			v.helpSetPos(h.cur + helpText.KeyStep(true, false))
 		}
 	case down:
-		v.helpSetPos(h.cur + helpText.keyStep(false, true))
+		v.helpSetPos(h.cur + helpText.KeyStep(false, true))
 	}
 }
 
@@ -281,7 +281,7 @@ func (v *Viewer) helpPointer(in appInput) bool {
 		return false
 	}
 	g := v.helpGeo()
-	if step := helpText.wheelStep(in); step != 0 {
+	if step := helpText.WheelStep(in); step != 0 {
 		v.helpScrollBy(step)
 	}
 	l := v.noticeLayout()

@@ -33,7 +33,7 @@ func speakerRowFront(t *testing.T, dir string, face color.RGBA) *FrontEnd {
 	}
 	f := tavernQuestFront(t, dir)
 	var r ModDataReport
-	if err := modDataAppliers["speakers"](f, runTownModsFor(t, "rom1-en", dir, "quest").Data, &r); err != nil {
+	if err := modDataAppliers["speakers"].apply(f, runTownModsFor(t, "rom1-en", dir, "quest").Data, &r); err != nil {
 		t.Fatal(err)
 	}
 	return f
@@ -115,7 +115,7 @@ func TestATavernRowSpeaksThroughAModSpeaker(t *testing.T) {
 			}
 		}
 		var r ModDataReport
-		if err := modDataAppliers["speakers"](tavernQuestFront(t, dir), d, &r); err == nil || !strings.Contains(err.Error(), c.want) {
+		if err := modDataAppliers["speakers"].apply(tavernQuestFront(t, dir), d, &r); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Fatalf("figure %s, row speaker %d: %v, want %q", c.figure, c.row, err, c.want)
 		}
 	}

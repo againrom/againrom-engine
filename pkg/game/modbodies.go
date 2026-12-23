@@ -28,12 +28,6 @@ var errModFrontEnd = mod.Refuse("editor.mod.err.bodyinstall", errors.New("the fr
 // never reads the archive for it. The class key stays the shipped body's
 // (data.HeroAppearance): the mods change pictures only.
 func (f *FrontEnd) setModBodies(bodies mod.BodyData) ([]mod.Override, mod.Warnings, error) {
-	if bodies.Empty() {
-		return nil, nil, nil
-	}
-	if f.Table == nil || f.Table.Weapons == nil || f.Archives == nil || f.Archives.Containers == nil || f.Units == nil {
-		return nil, nil, errModFrontEnd
-	}
 	src := f.Archives.Containers
 	list, built, overrides, warnings, err := layerModBodies(src, f.Units, f.Table.Weapons, f.Bodies, bodies)
 	if err != nil {

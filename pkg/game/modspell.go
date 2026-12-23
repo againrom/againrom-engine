@@ -18,12 +18,6 @@ import (
 // setModSpells refuses a row the table cannot take, then keeps the rows
 // merged one per spell over the table's names.
 func (f *FrontEnd) setModSpells(d mod.SpellData) ([]mod.Override, error) {
-	if d.Empty() {
-		return nil, nil
-	}
-	if f == nil || f.Table == nil {
-		return nil, errModFrontEnd
-	}
 	for _, r := range d.Rows {
 		if line, err := mapload.CheckModSpell(f.Table, r); err != nil {
 			return nil, mod.WithWords(itemFileError(r.Mod, r.File, line, "%s", err), err)

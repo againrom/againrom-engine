@@ -439,7 +439,7 @@ func (a *App) stepModScreen(in appInput) {
 	if f.modUI.open < 0 || f.modUI.open >= len(f.modUI.screens) {
 		return
 	}
-	key, wheel := modScreenList.keyStep(in.Up, in.Down), modScreenList.wheelStep(in)
+	key, wheel := modScreenList.KeyStep(in.Up, in.Down), modScreenList.WheelStep(in)
 	switch {
 	case key < 0:
 		f.modUI.top = max(0, f.modUI.top+key)

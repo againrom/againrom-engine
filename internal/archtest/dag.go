@@ -253,7 +253,7 @@ var allow = map[string][]string{
 	// and pkg/sim for the world it reads a tick and a hash off — the same
 	// two missionrun above it already names, and no format or vfs import:
 	// the container filesystem reaches it as a return value.
-	"cmd/savecheck": {"pkg/game", "pkg/sim", "pkg/savedclass"},
+	"cmd/savecheck": {"internal/toolwalk", "pkg/game", "pkg/sim", "pkg/savedclass"},
 	// scenariofixture prepares explicit native UI-regression input through
 	// the frontend and changes only a detached world's controlled endpoint.
 	"cmd/scenariofixture": {"pkg/game", "pkg/namefold", "pkg/sim"},
@@ -388,7 +388,7 @@ var allow = map[string][]string{
 	// labels, and pkg/render/terrain for the mask decoder and the
 	// EntrySource type pkg/game already hands it. It names no simulation
 	// type.
-	"cmd/townsquarecheck": {"pkg/game", "pkg/ui", "pkg/render/terrain", "internal/toolpic"},
+	"cmd/townsquarecheck": {"internal/toolwalk", "pkg/game", "pkg/ui", "pkg/render/terrain", "internal/toolpic"},
 	// tippanelcheck is 1018 round 3's own instrument: it opens an install
 	// through pkg/game (NewFrontEnd) and drives the production town square,
 	// tavern, school, shop and chargen screens through pkg/ui's own exported

@@ -979,18 +979,9 @@ func (l scrollList) row(k int) image.Rectangle {
 // how many rows are in view.
 func (a *app) window(list, n int) (top, shown int) {
 	rows := scrollLists[list].rows
-	top = clampScroll(&a.scroll[list], n, rows)
+	top = widgetkit.ListTop(a.scroll[list], n, rows)
+	a.scroll[list] = top
 	return top, min(rows, n-top)
-}
-
-func clampScroll(offset *int, n, capacity int) int {
-	if max := n - capacity; *offset > max {
-		*offset = max
-	}
-	if *offset < 0 {
-		*offset = 0
-	}
-	return *offset
 }
 
 // command is the line Play would run.

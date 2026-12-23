@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"fmt"
 
 	"againrom/pkg/data"
@@ -23,12 +24,41 @@ type ModDataReport struct {
 	modMissions                  mod.MissionData
 }
 
-// modDataApply applies one declared kind of the mods' data to the front end.
-type modDataApply func(f *FrontEnd, d mod.Data, r *ModDataReport) error
+// modDataKind is how one declared kind of the mods' data reaches the front end.
+type modDataKind struct {
+	// seat hands the definition table what the mods declare, nothing included.
+	seat func(f *FrontEnd, d mod.Data)
+	// empty: set is left out.
+	empty func(d mod.Data) bool
+	// ready false: lacks refuses.
+	ready func(f *FrontEnd) bool
+	lacks error
+	set   func(f *FrontEnd, d mod.Data, r *ModDataReport) error
+	// check runs last, whether set ran or not.
+	check func(f *FrontEnd, d mod.Data, r *ModDataReport) error
+}
 
-// layeredStep is the apply step of a kind whose set answers the fields a later
-// mod sets over an earlier one, which the report lists, refused or not.
-func layeredStep(set func(f *FrontEnd, d mod.Data) ([]mod.Override, error)) modDataApply {
+func (k modDataKind) apply(f *FrontEnd, d mod.Data, r *ModDataReport) error {
+	if k.seat != nil && f.Table != nil {
+		k.seat(f, d)
+	}
+	if k.set != nil && (k.empty == nil || !k.empty(d)) {
+		if k.ready != nil && !k.ready(f) {
+			return k.lacks
+		}
+		if err := k.set(f, d, r); err != nil {
+			return err
+		}
+	}
+	if k.check != nil {
+		return k.check(f, d, r)
+	}
+	return nil
+}
+
+// layered is the set of a kind that answers the fields a later mod sets over
+// an earlier one, which the report lists, refused or not.
+func layered(set func(f *FrontEnd, d mod.Data) ([]mod.Override, error)) func(*FrontEnd, mod.Data, *ModDataReport) error {
 	return func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
 		overrides, err := set(f, d)
 		r.override(overrides)
@@ -36,78 +66,116 @@ func layeredStep(set func(f *FrontEnd, d mod.Data) ([]mod.Override, error)) modD
 	}
 }
 
-// classStep is the apply step of a kind of class rows.
-func classStep[R, C any](kind modClassKind[R, C]) modDataApply {
-	return layeredStep(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return setModClasses(f, d, kind) })
+func classStep[R, C any](kind modClassKind[R, C]) modDataKind {
+	return modDataKind{empty: kind.empty, set: layered(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return setModClasses(f, d, kind) })}
 }
 
-// noStep is the step of a kind that reaches no front end table of its own.
-func noStep(*FrontEnd, mod.Data, *ModDataReport) error { return nil }
+func hasTable(f *FrontEnd) bool    { return f.Table != nil }
+func hasArchives(f *FrontEnd) bool { return f.Archives != nil && f.Archives.Containers != nil }
 
 // modDataAppliers apply each kind of mod.DataKinds, by its name. Screens and
 // settings reach no front end table: the window takes the screens
 // (ui.App.SetModScreens) and the mods' run takes the settings.
-var modDataAppliers = map[string]modDataApply{
-	"items": layeredStep(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) {
-		if f.Table != nil {
+var modDataAppliers = map[string]modDataKind{
+	"items": {
+		seat: func(f *FrontEnd, d mod.Data) {
 			f.Table.Mods.Documents = d.Documents
-		}
-		return f.setModItems(d.Items)
-	}),
-	"characters": layeredStep(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return f.setModCharacters(d.Characters) }),
-	"screens":    noStep,
-	"companions": layeredStep(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return f.setModCompanions(d.Companions) }),
-	"spells":     layeredStep(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return f.setModSpells(d.Spells) }),
+			selector := f.textSelector()
+			f.Table.EncodeName = func(name string) string {
+				if s, err := encodeSaveLabel(name, selector); err == nil {
+					return s
+				}
+				return name // it is in the install's bytes, or has no form in them
+			}
+		},
+		empty: func(d mod.Data) bool { return d.Items.Empty() && d.Documents.Empty() },
+		ready: func(f *FrontEnd) bool {
+			t := f.Table
+			return t != nil && t.Shapes != nil && t.Materials != nil && t.Armors != nil && t.Shields != nil && t.Weapons != nil
+		},
+		lacks: mod.Refuse("editor.mod.why.items", errors.New("the install has no item tables for the mods to extend")),
+		set:   layered(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return f.setModItems(d.Items) }),
+	},
+	"characters": {
+		empty: func(d mod.Data) bool { return d.Characters.Empty() },
+		ready: func(f *FrontEnd) bool { return f.Table != nil && f.Table.Humans != nil },
+		lacks: errors.New("the install has no definition rows for the mods to edit"),
+		set:   layered(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return f.setModCharacters(d.Characters) }),
+	},
+	"screens": {},
+	"companions": {
+		empty: func(d mod.Data) bool { return d.Companions.Empty() }, ready: hasTable, lacks: errModFrontEnd,
+		set: layered(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return f.setModCompanions(d.Companions) }),
+	},
+	"spells": {
+		empty: func(d mod.Data) bool { return d.Spells.Empty() }, ready: hasTable, lacks: errModFrontEnd,
+		set: layered(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return f.setModSpells(d.Spells) }),
+	},
 	// The body sheets and the weapon bodies apply together: a weapon body
 	// may name a sheet a mod supplies.
-	"body sheets": noStep,
-	"weapon bodies": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
-		overrides, warnings, err := f.setModBodies(d.Bodies)
-		r.override(overrides)
-		r.bodyWarnings = append(r.bodyWarnings, warnings...)
-		return err
+	"body sheets": {},
+	"weapon bodies": {
+		empty: func(d mod.Data) bool { return d.Bodies.Empty() },
+		ready: func(f *FrontEnd) bool {
+			return hasTable(f) && f.Table.Weapons != nil && hasArchives(f) && f.Units != nil
+		},
+		lacks: errModFrontEnd,
+		set: func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
+			overrides, warnings, err := f.setModBodies(d.Bodies)
+			r.override(overrides)
+			r.bodyWarnings = append(r.bodyWarnings, warnings...)
+			return err
+		},
 	},
-	"globals": func(f *FrontEnd, d mod.Data, _ *ModDataReport) error {
-		if f.Table != nil {
-			f.Table.Mods.Globals = d.Globals
-		}
-		return nil
-	},
+	"globals": {seat: func(f *FrontEnd, d mod.Data) { f.Table.Mods.Globals = d.Globals }},
 	// The registers' folders are items: the items above seat the registers
 	// on the table and build the folders.
-	"documents": noStep,
-	"missions": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
-		answers, err := f.setModMissions(d.Missions, d.Towns.HandedOut())
-		r.override(answers.overrides)
-		if err != nil {
-			return err
-		}
-		r.missionWarnings, r.metWarnings, r.modMissions = answers.listing, answers.companions, answers.merged
-		r.Applied = append(r.Applied, tableMissions(f.Table).Replacements()...)
-		return nil
+	"documents": {},
+	"missions": {
+		empty: func(d mod.Data) bool { return d.Missions.Empty() },
+		ready: func(f *FrontEnd) bool { return hasTable(f) && hasArchives(f) },
+		lacks: errors.New("the front end has no definition table or archives to carry the mods' missions"),
+		set: func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
+			answers, err := f.setModMissions(d.Missions, d.Towns.HandedOut())
+			r.override(answers.overrides)
+			if err != nil {
+				return err
+			}
+			r.missionWarnings, r.metWarnings, r.modMissions = answers.listing, answers.companions, answers.merged
+			return nil
+		},
+		check: func(f *FrontEnd, _ mod.Data, r *ModDataReport) error {
+			r.Applied = append(r.Applied, tableMissions(f.Table).Replacements()...)
+			return nil
+		},
 	},
-	"towns": func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
-		overrides, err := f.SetModTowns(d.Towns)
-		r.Overrides = append(r.Overrides, overrides...)
-		return err
+	"towns": {
+		empty: func(d mod.Data) bool { return d.Towns.Empty() }, ready: hasArchives,
+		lacks: errors.New("the front end has no archives to carry the mods' towns"),
+		set:   layered(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return f.setModTowns(d.Towns) }),
 	},
-	"speakers": layeredStep(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) {
-		overrides, err := f.setModSpeakers(d.Speakers)
-		if err != nil {
-			return overrides, err
-		}
-		var catalog *data.NPCCatalog
-		if f.Table != nil {
-			catalog = f.Table.NPCCatalog
-		}
-		return overrides, checkRowSpeakers(d.Towns, catalog)
-	}),
+	"speakers": {
+		empty: func(d mod.Data) bool { return d.Speakers.Empty() }, ready: hasTable,
+		lacks: errors.New("the install has no speaker records for the mods to add to"),
+		set:   layered(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return f.setModSpeakers(d.Speakers) }),
+		check: func(f *FrontEnd, d mod.Data, _ *ModDataReport) error {
+			var catalog *data.NPCCatalog
+			if f.Table != nil {
+				catalog = f.Table.NPCCatalog
+			}
+			return checkRowSpeakers(d.Towns, catalog)
+		},
+	},
 	"structures": classStep(structureClassKind),
-	"dolls":      func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModDolls(d.Dolls) },
-	"objects":    classStep(objectClassKind),
-	"creatures":  classStep(creatureClassKind),
-	"terrain":    func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModTerrain(d.Terrain) },
-	"settings":   noStep,
+	"dolls": {
+		empty: func(d mod.Data) bool { return d.Dolls.Empty() }, ready: hasArchives,
+		lacks: errors.New("the install has no figure folders for the mods' dolls"),
+		set:   func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModDolls(d.Dolls) },
+	},
+	"objects":   classStep(objectClassKind),
+	"creatures": classStep(creatureClassKind),
+	"terrain":   {set: func(f *FrontEnd, d mod.Data, _ *ModDataReport) error { return f.setModTerrain(d.Terrain) }},
+	"settings":  {},
 }
 
 func (r *ModDataReport) override(list []mod.Override) {
@@ -123,11 +191,11 @@ func (r *ModDataReport) override(list []mod.Override) {
 func (f *FrontEnd) SetModData(d mod.Data) (ModDataReport, error) {
 	var r ModDataReport
 	for _, k := range mod.DataKinds() {
-		apply, ok := modDataAppliers[k.Name]
+		kind, ok := modDataAppliers[k.Name]
 		if !ok {
 			return r, fmt.Errorf("the game has no apply step for the mods' %s", k.Name)
 		}
-		if err := apply(f, d, &r); err != nil {
+		if err := kind.apply(f, d, &r); err != nil {
 			return r, err
 		}
 	}

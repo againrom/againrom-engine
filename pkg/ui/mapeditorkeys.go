@@ -582,7 +582,7 @@ func (e *MapEditor) brushKeyRow(key string) error {
 
 // keyStep moves the brush palette's row, else the report's selected finding.
 func (e *MapEditor) keyStep(key string) error {
-	delta := editorList.keyStep(key == "up", key != "up")
+	delta := editorList.KeyStep(key == "up", key != "up")
 	if e.prompt.open() {
 		if step := promptTable[e.prompt.kind].step; step != nil {
 			step(e, delta)

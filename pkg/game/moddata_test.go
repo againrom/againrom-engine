@@ -26,7 +26,7 @@ func TestModDataStepsCoverTheDeclaredKinds(t *testing.T) {
 		}
 	}
 	for _, name := range names {
-		if modDataAppliers[name] == nil {
+		if _, ok := modDataAppliers[name]; !ok {
 			t.Errorf("kind %q has no apply step", name)
 		}
 	}

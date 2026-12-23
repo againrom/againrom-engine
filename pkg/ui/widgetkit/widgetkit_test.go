@@ -70,12 +70,12 @@ func TestWheelStep(t *testing.T) {
 		{2, 3, true, -6},
 		{-1, 1, true, 1},
 	} {
-		if got := WheelStep(tc.w, tc.step, tc.whole); got != tc.want {
+		if got := (ScrollSpec{Wheel: tc.step, Whole: tc.whole}).WheelStep(Notches(tc.w)); got != tc.want {
 			t.Errorf("WheelStep(%v,%d,%v) = %d, want %d", tc.w, tc.step, tc.whole, got, tc.want)
 		}
 	}
-	if ListWheelLines(1) != -1 || ListWheelLines(-1) != 1 || ListWheelLines(0) != 0 {
-		t.Error("ListWheelLines is one line a notch, away from the user towards the first line")
+	if l := LauncherList; l.WheelStep(Notches(1)) != -1 || l.WheelStep(Notches(-1)) != 1 || l.WheelStep(Notches(0)) != 0 {
+		t.Error("the launcher's list is one line a notch, away from the user towards the first line")
 	}
 }
 
