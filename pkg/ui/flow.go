@@ -1265,11 +1265,16 @@ func (f *flow) goNoticeDest(dest NoticeDest, msg string, open MapOpener) {
 		// and failed loads must return to the same terminal state.
 		f.openLoad(ScreenMap)
 	case NoticeToMenu:
-		f.leaveMap()
-		f.toMenu()
-		f.clearMessage()
-	case NoticeToCharacters, NoticeToSession:
-		list := f.loadUI.session
+		f.leaveTo(func() {
+			f.toMenu()
+			f.clearMessage()
+		})
+	case NoticeToMapChoice, NoticeToSession:
+		// A running network game takes its players along.
+		if dest == NoticeToMapChoice && f.changeSessionMap(true) {
+			return
+		}
+		list, unstored := f.loadUI.session, f.viewer.unstoredLine()
 		f.leaveMap()
 		if list == nil {
 			f.toMenu()
@@ -1279,7 +1284,10 @@ func (f *flow) goNoticeDest(dest NoticeDest, msg string, open MapOpener) {
 		list(msg)
 		if dest == NoticeToSession {
 			f.showConnection(connectGames)
+		} else {
+			f.chooseCharacterMap(f.loadUI.connect.character)
 		}
+		f.showUnstored(unstored, nil)
 	case NoticeToMapList:
 		f.leaveMap()
 		f.setScreen(ScreenPicker)

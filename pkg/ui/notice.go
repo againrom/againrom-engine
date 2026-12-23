@@ -132,8 +132,10 @@ const (
 	NoticeReply2
 	NoticeReply3
 	NoticeReply4
-	// NoticeLeave leaves a multiplayer session's map through the game menu.
+	// NoticeLeave leaves a multiplayer session's map for the main menu.
 	NoticeLeave
+	// NoticeChangeMap is the game menu's Change Map on a session's map.
+	NoticeChangeMap
 )
 
 // NoticeDest is where advancing a notice sends the front-end. It is the
@@ -177,11 +179,11 @@ const (
 	// NoticeToLoad keeps the terminal mission behind the save selection panel.
 	NoticeToLoad   NoticeDest = 5
 	NoticeToEnding NoticeDest = 6
-	// NoticeToCharacters ends a multiplayer session's map: the character list
-	// shows again with the session's character row selected.
-	NoticeToCharacters NoticeDest = 7
-	// NoticeToSession is NoticeToCharacters with the session window, Create or
-	// Join Game, open over the list.
+	// NoticeToMapChoice ends a multiplayer host's map on the map choice, its
+	// first row selected (R2-ENGINE-5857).
+	NoticeToMapChoice NoticeDest = 7
+	// NoticeToSession ends a session's map on Create or Join Game over the
+	// character list, the session's character row selected.
 	NoticeToSession NoticeDest = 8
 )
 

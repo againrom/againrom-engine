@@ -349,6 +349,13 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 	if hasChat && (!slices.Contains(hostMC.Chat, wantChat) || !slices.Contains(joinMC.Chat, wantChat)) {
 		t.Fatalf("chat after joiner typed: host=%v join=%v, want %q on both", hostMC.Chat, joinMC.Chat, wantChat)
 	}
+	// The map choice opens on its first row; the players take the same map again.
+	if host.HeadlessListSelection() != 0 {
+		t.Fatalf("the host's map choice opened on row %d, want the first", host.HeadlessListSelection())
+	}
+	for range at {
+		sessionKey(t, host, "down")
+	}
 	sessionKey(t, host, "enter")
 	for deadline := time.Now().Add(20 * time.Second); (host.Screen() != ui.ScreenMap || join.Screen() != ui.ScreenMap) && time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
 		for _, a := range []*ui.App{host, join} {

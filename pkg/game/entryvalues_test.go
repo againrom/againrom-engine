@@ -31,7 +31,7 @@ func TestEntryOutpostValuesDecideTheDeclaration(t *testing.T) {
 	if campaignEntry(noGuests{}).outposts != nil {
 		t.Fatal("the campaign entry names an outpost rule; its map declares its own")
 	}
-	s := &mapSession{entry: MapEntry{Source: address}, end: func(*Mission) string { return "" }}
+	s := &mapSession{entry: MapEntry{Source: address}, end: func(*Mission) {}}
 	session := sessionEntry(s)
 	if session.outposts == nil || session.outposts.Rule != sim.SessionOutpostRule {
 		t.Fatalf("session outposts %+v, want the session rule", session.outposts)

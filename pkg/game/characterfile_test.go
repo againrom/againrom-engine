@@ -277,7 +277,7 @@ func TestInstalledShapeFileEntersWithItsItemsAndSkill(t *testing.T) {
 	if got := fileCarried(t, f); carried != 2 {
 		t.Fatalf("carried %v, want two swords", got)
 	}
-	// Rename stores a Cyrillic name in the install's code page (selector 1
+	// Rename stores a Cyrillic clan in the install's code page (selector 1
 	// the original's input shift of it) and keeps every other byte, the
 	// item sections among them; the list reads the name back.
 	for _, tc := range []struct {
@@ -305,16 +305,16 @@ func TestInstalledShapeFileEntersWithItsItemsAndSkill(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want.A.Name = tc.stored
+		want.A.Name = append([]byte("Stored|"), tc.stored...)
 		wanted, err := a2c.Write(want)
 		if err != nil {
 			t.Fatal(err)
 		}
 		after, err := os.ReadFile(path)
 		if err != nil || !bytes.Equal(after, wanted) {
-			t.Fatalf("selector %d: the renamed file differs from the file with the name %x alone changed: %v", tc.selector, tc.stored, err)
+			t.Fatalf("selector %d: the renamed file differs from the file with the clan %x alone added: %v", tc.selector, tc.stored, err)
 		}
-		if rows, _ := seams.List(); len(rows) != 1 || rows[0].Label != "Иван" {
+		if rows, _ := seams.List(); len(rows) != 1 || rows[0].Label != "Stored|Иван" {
 			t.Fatalf("selector %d: rows %+v, want the name read back", tc.selector, rows)
 		}
 	}

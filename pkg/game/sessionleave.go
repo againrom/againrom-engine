@@ -85,6 +85,7 @@ func (s *mapSession) writeLeaver(mw *mapWorld) {
 		mw.settleHeroFall(true)
 		ms := *mw.mission.state
 		ms.World = w
-		s.out, s.outLine = true, s.finish(&ms)
+		s.out = true
+		s.finish(&ms)
 	})
 }

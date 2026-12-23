@@ -45,7 +45,7 @@ func saveFieldName(name string) string {
 }
 
 // named reports whether the page has a name field.
-func (v pageView) named() bool { return v.role().named }
+func (v pageView) named() bool { return v.role().named || v.ui.renaming }
 
 // nameField is the text the name field edits: the file name on a page that
 // names files, else the label.
@@ -136,7 +136,9 @@ func (v pageView) typeText(in appInput, width func(string) int) {
 	rules := TextInputRules{Limit: v.page.NameLimit, Selection: selection, SplitLineBreaks: true, LiteralArrows: true,
 		PlainBackspace: v.page.genericName && name}
 	if box := v.page.NameBox; name && width != nil && !box.Empty() {
-		rules.Fits = func(text string) bool { return width(text)+8 < box.Dx() }
+		rules.Fits = func(text string) bool {
+			return width(text)+8 < box.Dx() && (v.page.nameFits == nil || v.page.nameFits(text))
+		}
 	}
 	state := widgetkit.EditText(TextInputState{Text: *field, Caret: e.caret, SelectedAll: e.selectedText}, textInputKeys(in), rules)
 	*field, e.caret, e.selectedText = state.Text, state.Caret, state.SelectedAll

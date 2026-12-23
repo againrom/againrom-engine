@@ -78,7 +78,7 @@ func characterListRole() *listRole {
 	return &listRole{
 		roleName: characterRoleName,
 		shownOn:  ScreenLoad,
-		page:     func(f *flow) SavePage { return f.installedLoadPage().asCharacterList(f.characterPage()) },
+		page:     (*flow).characterListPage,
 		list:     (*flow).characterRows,
 		accept:   (*flow).acceptCharacter,
 		deletes:  (*flow).characterDeletes,
@@ -319,7 +319,7 @@ func (f *flow) newCharacter() {
 // character: Create in Create or Join Game (DIV-5196). Cancel and Escape
 // show the character list again with that row selected; Ok enters the chosen
 // map with the character, and a refusal shows the list with the reason on its
-// message line. The end of the entered map shows the list again the same way.
+// message line. A host's Change Map comes here again.
 func (f *flow) chooseCharacterMap(character string) {
 	c := f.pages.characterFiles
 	if c.Maps == nil || c.Enter == nil {
@@ -368,8 +368,12 @@ func (f *flow) openNetMapChoice(character string, g NetGame) {
 			f.characterAgain(back, character)("")
 		}
 	}))
+	// The host starts on the first row (R2-ENGINE-5857) and the joined player
+	// follows the host's.
 	selected := l.Selected
-	if selected == "" {
+	if l.Host {
+		selected = ""
+	} else if selected == "" {
 		selected = l.CurrentMap
 	}
 	if selected != "" && f.loadList != nil {
@@ -390,12 +394,14 @@ func (f *flow) changeSessionMap(initiate bool) bool {
 	if g == nil {
 		return false
 	}
+	unstored := f.viewer.unstoredLine()
 	f.closeMapPages()
 	f.leaveMap()
 	// A session map change never carries the mission tip (SESS-309).
 	f.kept = missionCarry{}
 	f.clearMessage()
 	f.openNetMapChoice(character, g)
+	f.showUnstored(unstored, nil)
 	return true
 }
 
@@ -421,7 +427,7 @@ func (f *flow) enterCharacterMap(character, source string) {
 }
 
 // enterCharacterOpener enters the map open opens with character; leaving
-// it shows the character list again.
+// it for a session page shows that over the character list.
 func (f *flow) enterCharacterOpener(character string, open MapOpener) {
 	again := f.characterAgain(f.loadBack, character)
 	if err := f.enterOpened(open); err != nil {

@@ -4,6 +4,8 @@ import (
 	"image"
 	"image/color"
 	"strconv"
+	"strings"
+	"unicode/utf8"
 
 	"againrom/pkg/render/text"
 )
@@ -225,10 +227,90 @@ func (v pagePreview) draw(dst *image.RGBA, font *text.Font, sheet CharacterSheet
 	})
 }
 
-// renameSelected is the Rename plaque: it opens the Rename box for the
-// selected character.
-func (f *flow) renameSelected(v pageView) {
-	if entry, _, ok := v.selected(); ok && !v.page.rename.Rect.Empty() {
-		f.openRename(entry, v.page.rename.Caption)
+// ClanSeparator stands between the name and the clan in a character's stored
+// name, and RenameNumberMark before the number Rename stores.
+const (
+	ClanSeparator    = "|"
+	RenameNumberMark = ":"
+)
+
+// The Rename field over its row: its width and how far above the row it
+// stands (R2-ENGINE-5860).
+const (
+	renameFieldWidth = 0xce
+	renameFieldLift  = 4
+)
+
+// characterListPage is the character list; while Rename is open the page's
+// name field stands over the selected row.
+func (f *flow) characterListPage() SavePage {
+	p := f.installedLoadPage().asCharacterList(f.characterPage())
+	if !f.loadUI.renaming || f.loadList == nil {
+		return p
 	}
+	top, _ := f.loadList.Visible()
+	i := f.loadList.Selection()
+	r := p.listBox(f.menuFont).Row(i - top)
+	at := image.Pt(r.Min.X+(r.Dx()-renameFieldWidth)/2, r.Min.Y-renameFieldLift)
+	p.NameBox = image.Rectangle{Min: at, Max: at.Add(image.Pt(renameFieldWidth, r.Dy()))}
+	first := 0
+	if i < len(f.saves) {
+		name, _, _ := strings.Cut(f.saves[i].Label, ClanSeparator)
+		first = utf8.RuneCountInString(name)
+	}
+	encode := f.menuEncoder()
+	p.nameFits = func(typed string) bool {
+		clan, _, _ := strings.Cut(typed, RenameNumberMark)
+		for _, r := range typed {
+			if _, ok := encode(r); !ok {
+				return false
+			}
+		}
+		return clan == "" || first+len(ClanSeparator)+utf8.RuneCountInString(clan) <= connectNameLimit
+	}
+	return p
+}
+
+// renameSelected is the Rename plaque: the selected character's clan is
+// edited in its row. The New row and a store that cannot rename open nothing.
+func (f *flow) renameSelected(v pageView) {
+	entry, _, ok := v.selected()
+	if !ok || v.page.rename.Rect.Empty() || f.pages.characterFiles.Rename == nil {
+		return
+	}
+	_, clan, _ := strings.Cut(entry.Label, ClanSeparator)
+	v.ui.renaming = true
+	*v.nameField() = clan
+	v.setFocus(saveNameControl)
+	f.clearMessage()
+}
+
+// endRename closes the field and gives the list its keys again.
+func (f *flow) endRename(v pageView) {
+	v.ui.renaming, v.edit.listFocus = false, true
+}
+
+// stepRename drives the open field; the list and the plaques take nothing.
+// Enter stores a changed text and lists the page again on the same character,
+// a refusal on its message line.
+func (a *App) stepRename(v pageView, in appInput) {
+	f := a.flow
+	if in.Unfocused {
+		return
+	}
+	f.editText(v, in)
+	if !in.Enter {
+		return
+	}
+	entry, _, _ := v.selected()
+	if _, clan, _ := strings.Cut(entry.Label, ClanSeparator); *v.nameField() == clan {
+		f.endRename(v)
+		return
+	}
+	message := ""
+	if err := f.pages.characterFiles.Rename(entry.Name, *v.nameField()); err != nil {
+		message = err.Error()
+	}
+	f.endRename(v)
+	f.characterAgain(f.loadBack, entry.Name)(message)
 }

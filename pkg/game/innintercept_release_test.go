@@ -39,6 +39,7 @@ func TestReleaseSessionInnInterceptUnitSetsOutForTheInn(t *testing.T) {
 		}
 		if entered {
 			sessionEnd(t, f, app, "leave")
+			app.OpenCharacters()
 			sessionKey(t, app, "enter", "enter", "enter", "enter")
 		}
 		for range m {

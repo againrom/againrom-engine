@@ -112,40 +112,55 @@ func sessionHolding(t *testing.T, f *FrontEnd) ([]sim.ItemInstance, [sim.EquipSl
 	return items, worn
 }
 
-// sessionEnd ends the running session's map by route: "leave" is the game
-// menu's exit, "win" the success notice's Victory over a won mission.
-func sessionEnd(t *testing.T, f *FrontEnd, app *ui.App, route string) {
+// sessionWin wins the running map and takes the success notice's Victory.
+func sessionWin(t *testing.T, f *FrontEnd, app *ui.App) {
 	t.Helper()
-	if route == "win" {
-		f.live.recordMissionOutcome(sim.OutcomeWon, lossCause{})
-		f.live.showOutcome()
-		if _, kind, open := f.LiveNotice(); !open || kind != ui.NoticeSuccess {
-			t.Fatal("the won map opened no success notice")
-		}
-		app.Layout(1024, 768)
-		if err := app.HeadlessStep(); err != nil {
-			t.Fatal(err)
-		}
-		if err := app.HeadlessActivate("victory"); err != nil {
-			t.Fatal(err)
-		}
-	} else {
-		sessionKey(t, app, "escape")
-		if err := app.HeadlessGameMenuAction("end"); err != nil {
-			t.Fatal(err)
-		}
-		if err := app.HeadlessGameMenuAction("exit-main"); err != nil {
+	f.live.recordMissionOutcome(sim.OutcomeWon, lossCause{})
+	f.live.showOutcome()
+	if _, kind, open := f.LiveNotice(); !open || kind != ui.NoticeSuccess {
+		t.Fatal("the won map opened no success notice")
+	}
+	app.Layout(1024, 768)
+	if err := app.HeadlessStep(); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.HeadlessActivate("victory"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// sessionEndQuest takes row of the game menu's End Quest page.
+func sessionEndQuest(t *testing.T, app *ui.App, row string) {
+	t.Helper()
+	sessionKey(t, app, "escape")
+	for _, action := range []string{"end", row} {
+		if err := app.HeadlessGameMenuAction(action); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if !app.CharacterList() || app.HeadlessListSelection() != 0 {
-		t.Fatalf("the %s left screen %v list %v selection %d, want the character list on the character's row: %s",
-			route, app.Screen(), app.CharacterList(), app.HeadlessListSelection(), app.HeadlessMessage())
+}
+
+func sessionExit(t *testing.T, _ *FrontEnd, app *ui.App) { sessionEndQuest(t, app, "exit-main") }
+
+func sessionChangeMap(t *testing.T, _ *FrontEnd, app *ui.App) {
+	sessionEndQuest(t, app, "confirm-end")
+}
+
+// sessionEnd ends a lone player's map by route and checks the page that opens:
+// the main menu for "leave", the map choice on its first row for "win" and
+// "change".
+func sessionEnd(t *testing.T, f *FrontEnd, app *ui.App, route string) {
+	t.Helper()
+	map[string]func(*testing.T, *FrontEnd, *ui.App){"leave": sessionExit, "win": sessionWin, "change": sessionChangeMap}[route](t, f, app)
+	_, choice := app.HeadlessMapChoice()
+	if route == "leave" && app.Screen() != ui.ScreenMenu || route != "leave" && (!choice || app.HeadlessListSelection() != 0) {
+		t.Fatalf("the %s left screen %v, map choice %v on row %d: %s",
+			route, app.Screen(), choice, app.HeadlessListSelection(), app.HeadlessMessage())
 	}
 }
 
 // sessionFirstMap enters c's map with the stored character, gains by a kill
-// and the loot, and ends the map by route.
+// and the loot, ends the map by route and opens the character list again.
 func sessionFirstMap(t *testing.T, c sessionCase, route string) (*FrontEnd, *ui.App, string, sessionGains) {
 	t.Helper()
 	f, app, stored := sessionApp(t, c)
@@ -166,6 +181,7 @@ func sessionFirstMap(t *testing.T, c sessionCase, route string) (*FrontEnd, *ui.
 		t.Fatal(err)
 	}
 	g.file = b
+	app.OpenCharacters()
 	return f, app, stored, g
 }
 
@@ -242,14 +258,14 @@ func sessionWantParty(t *testing.T, f *FrontEnd, g sessionGains, items bool) {
 	}
 }
 
-// A won map and a leave through the game menu each end the session on the
-// character list with the character's row selected; the file is rewritten
+// A won map and Change Map open the map choice on its first row, the game
+// menu's exit the main menu; each ends the session, and the file is rewritten
 // with what it holds of the gains, the next map of the same process starts
 // with the gains and the items, and an unchanged character writes the same
 // bytes again.
 func TestMultiplayerMapEndWritesTheGainsForTheNextMap(t *testing.T) {
 	for _, c := range sessionEndCases() {
-		for _, route := range []string{"leave", "win"} {
+		for _, route := range []string{"leave", "win", "change"} {
 			t.Run(c.name+"/"+route, func(t *testing.T) {
 				f, app, stored, g := sessionFirstMap(t, c, route)
 				sessionWantFile(t, c, g)
@@ -338,6 +354,7 @@ func TestFallenCharacterReentersWithoutHisThings(t *testing.T) {
 				if fresh := fileEnter(t, c, b); fileWorn(t, fresh)[0] != 0 {
 					t.Fatal("the character file kept the sword the fall put into the sack")
 				}
+				app.OpenCharacters()
 				sessionKey(t, app, "enter", "enter", "enter", "enter", "enter")
 				if app.Screen() != ui.ScreenMap {
 					t.Fatalf("re-entry refused: %s", app.HeadlessMessage())

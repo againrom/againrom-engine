@@ -842,6 +842,8 @@ type Viewer struct {
 	netChangeMap func(initiate bool) (NetGame, string)
 	netPoll      func()
 	netEnd       NetEnd
+	// unstored says why the last write of a session's character fell short.
+	unstored string
 	// menuUp is the in-game menu's half of the popup answer. The flow raises it
 	// while the panel stands over this viewer's map and lowers it when the
 	// panel closes; popupOpen in popup.go is the one reader, and every

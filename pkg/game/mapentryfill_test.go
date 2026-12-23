@@ -19,7 +19,7 @@ func TestMapEntryReadsItsFillWhicheverFilledIt(t *testing.T) {
 	}{
 		{"campaign", func(*int) mapEntry { return campaignEntry(noGuests{}) }},
 		{"session", func(advanced *int) mapEntry {
-			s := &mapSession{entry: MapEntry{Source: address}, end: func(*Mission) string { return "" }}
+			s := &mapSession{entry: MapEntry{Source: address}, end: func(*Mission) {}}
 			f := sessionEntry(s)
 			f.mapFile = mapInContainer
 			own := f.advance
@@ -58,14 +58,14 @@ func TestMapEntryReadsItsFillWhicheverFilledIt(t *testing.T) {
 // to the campaign.
 func TestSessionEntryCommitsThroughItsOwnEnd(t *testing.T) {
 	ended := 0
-	s := &mapSession{end: func(*Mission) string { ended++; return "written" }}
+	s := &mapSession{end: func(*Mission) { ended++ }}
 	driver := func(...ui.NoticeAction) (ui.NoticeDest, string, ui.MapOpener) {
 		return ui.NoticeToMapList, "", nil
 	}
 	ports := missionPorts{session: &CampaignSession{}}
 	advance := sessionEntry(s).advances(ports, 0, &Mission{}, driver)
 	dest, msg, _ := advance(ui.NoticeLeave)
-	if dest != ui.NoticeToCharacters || msg != "written" || ended != 1 {
+	if dest != ui.NoticeToMenu || msg != "" || ended != 1 {
 		t.Fatalf("dest %v msg %q ended %d", dest, msg, ended)
 	}
 	if ports.session.live != nil {

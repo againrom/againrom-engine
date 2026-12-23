@@ -11,8 +11,8 @@ import (
 // With the second game's loader the character list is the full-screen
 // character page of the owner's pictures of the original: the rows stand in
 // the column and Accept, Delete and Cancel on their plaques; a character row
-// reads its sheet, the New row none; the Rename plaque opens a box holding
-// the row's name, and its Ok stores the typed name and lists the row again.
+// reads its sheet, the New row none; the Rename plaque puts a field with the
+// name's clan over the row, and Enter stores the typed text and lists again.
 func TestCharacterPageIsTheFullScreenFrame(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	for name, a := range multiplayerApps(t) {
@@ -29,7 +29,7 @@ func TestCharacterPageIsTheFullScreenFrame(t *testing.T) {
 			words := [8]string{"Accept", "Delete", "Rename", "Cancel", "GOLD", "MONSTERS", "PLAYERS", "DIED"}
 			a.SetCharacterPage(CharacterPage{Title: "Characters", OK: "Accept", New: "New Character", Delete: true,
 				Frame: &CharacterFrame{Art: art, Words: words, Empty: [2]string{"No units", "selected"}}})
-			calls := &characterStoreCalls{rows: []SaveEntry{{Name: "b.a2c", Label: "Beta"}}}
+			calls := &characterStoreCalls{rows: []SaveEntry{{Name: "b.a2c", Label: "Beta|Old"}}}
 			files := fakeCharacterFiles(calls)
 			var read, renamed []string
 			files.Sheet = func(c string) (CharacterSheet, bool) {
@@ -38,7 +38,7 @@ func TestCharacterPageIsTheFullScreenFrame(t *testing.T) {
 			}
 			files.Rename = func(c, n string) error {
 				renamed = append(renamed, c+"="+n)
-				calls.rows[0].Label = n
+				calls.rows[0].Label = "Beta|" + n
 				return nil
 			}
 			a.SetCharacterFiles(files)
@@ -70,7 +70,7 @@ func TestCharacterPageIsTheFullScreenFrame(t *testing.T) {
 				t.Fatalf("sheets read %q, want the character row's once and none for the New row", read)
 			}
 			key("up")
-			if m := a.flow.pageMessage(a.flow.loadView()); m == "Beta" {
+			if m := a.flow.pageMessage(a.flow.loadView()); m == "Beta|Old" {
 				t.Fatalf("the selected row's %q stands again under the rows", m)
 			}
 			r := plaque(characterRename)
@@ -79,11 +79,16 @@ func TestCharacterPageIsTheFullScreenFrame(t *testing.T) {
 				t.Fatalf("the Rename plaque %v is not in the window", r)
 			}
 			clickAt(a, now, image.Pt(x, y))
-			if got, open := a.HeadlessConnection(); !open || got.Title != "Rename" || got.Field != "Beta" {
-				t.Fatalf("Rename opened %v %+v, want the box holding Beta", open, got)
+			v := a.flow.loadView()
+			page, row := a.flow.loadPage(), a.flow.loadPage().List
+			if field := page.NameBox; !v.ui.renaming || *v.nameField() != "Old" || field.Dx() != 206 || !field.Overlaps(row) || field.Min.Y != row.Min.Y-4 {
+				t.Fatalf("Rename opened a field %v at %v holding %q, want 206 wide 4 over the row of %v holding Old", v.ui.renaming, field, *v.nameField(), row)
+			}
+			if texts := rowTexts(a); a.flow.loadPage().NameBox.Empty() || len(texts) != 2 {
+				t.Fatalf("rows under the field: %q", texts)
 			}
 			compose()
-			for range len("Beta") {
+			for range len("Old") {
 				if err := a.HeadlessType("", true); err != nil {
 					t.Fatal(err)
 				}
@@ -92,18 +97,21 @@ func TestCharacterPageIsTheFullScreenFrame(t *testing.T) {
 				t.Fatal(err)
 			}
 			key("enter")
-			if _, open := a.HeadlessConnection(); open || !a.CharacterList() || !slices.Equal(renamed, []string{"b.a2c=Gam ma"}) ||
-				!slices.Equal(rowTexts(a), []string{"Gam ma", "New Character"}) || a.HeadlessListSelection() != 0 {
-				t.Fatalf("Rename Ok: box %v renamed %q rows %q on row %d", open, renamed, rowTexts(a), a.HeadlessListSelection())
+			if a.flow.loadView().ui.renaming || !a.CharacterList() || !slices.Equal(renamed, []string{"b.a2c=Gam ma"}) ||
+				!slices.Equal(rowTexts(a), []string{"Beta|Gam ma", "New Character"}) || a.HeadlessListSelection() != 0 {
+				t.Fatalf("Enter: field open %v renamed %q rows %q on row %d", a.flow.loadView().ui.renaming, renamed, rowTexts(a), a.HeadlessListSelection())
 			}
-			// Ok on the name the box opened with writes nothing.
-			clickAt(a, now.Add(time.Minute), image.Pt(x, y))
-			if _, open := a.HeadlessConnection(); !open {
-				t.Fatal("the Rename plaque did not open the box again")
-			}
-			key("enter")
-			if _, open := a.HeadlessConnection(); open || len(renamed) != 1 {
-				t.Fatalf("Rename Ok on the listed name: box %v renamed %q", open, renamed)
+			// Escape, and Enter on the unchanged text, close the field alone and
+			// write nothing.
+			for i, k := range []string{"escape", "enter"} {
+				clickAt(a, now.Add(time.Duration(i+1)*time.Minute), image.Pt(x, y))
+				if !a.flow.loadView().ui.renaming {
+					t.Fatal("the Rename plaque did not open the field again")
+				}
+				key(k)
+				if a.flow.loadView().ui.renaming || !a.CharacterList() || len(renamed) != 1 {
+					t.Fatalf("%s: field open %v renamed %q", k, a.flow.loadView().ui.renaming, renamed)
+				}
 			}
 		})
 	}

@@ -4,6 +4,8 @@ import (
 	"image"
 	"image/color"
 	"path/filepath"
+
+	"againrom/pkg/render/text"
 )
 
 type LoadWindowWords struct{ Title, Subtitle, OK, Delete, Cancel, Confirm string }
@@ -36,21 +38,23 @@ type loadWindow struct {
 	// completed counts the loads that replaced the session, so presentation can
 	// tell a fresh load from an unchanged screen. It is never reset.
 	completed uint32
-	// mismatch is the open window listing a refusal over the mods; it owns
-	// the page's input until it closes.
+	// mismatch is the open notice window: a refusal over the mods, or why a
+	// character was not stored whole. It owns the page's input until it
+	// closes; closed, when set, then goes on, to a completed load's town say.
 	mismatch *dialogRun
+	closed   func()
 	// refusal is the prose of the refusal the window lists, for a run that
 	// draws no window.
 	refusal string
-	// mismatchTown: the window lists what a completed town load lost, and
-	// closing it enters that town (closeModMismatch).
-	mismatchTown bool
 	// question is the delete question of a page that asks in a window; it
 	// owns the page's input while the deletion awaits its answer.
 	question dialogRun
 	// connect is the multiplayer connection box over the character page; it
 	// owns the page's input while open.
 	connect connection
+	// renaming: the character list's Rename field stands over the selected
+	// row and owns the page's input.
+	renaming bool
 	// choice is the Select map to play page's chat, players list and network game.
 	choice mapChoiceState
 	// sheet is the character page's selected character as last read.
@@ -102,15 +106,17 @@ var pageButtonControls = [...]saveControl{
 func loadButtonRect(i int) image.Rectangle { return firstLoadPage(LoadWindowWords{}).layout().rect(i) }
 
 // pageListBox is a page's shared list.
-func (a *App) pageListBox(v pageView) listBox {
-	box := newListBox(v.page.List, v.page.Rows, a.flow.menuFont)
-	if v.page.rowPitch > 0 {
-		box = listAtPitch(v.page.List, v.page.Rows, v.page.rowPitch)
+func (a *App) pageListBox(v pageView) listBox { return v.page.listBox(a.flow.menuFont) }
+
+func (p SavePage) listBox(font *text.Font) listBox {
+	box := newListBox(p.List, p.Rows, font)
+	if p.rowPitch > 0 {
+		box = listAtPitch(p.List, p.Rows, p.rowPitch)
 	}
-	box.Look = v.page.rowLook
-	box.Columns, box.ColumnsFromRow = v.page.Columns, v.page.columnsFromRow
-	box.Ruled, box.Framed, box.BarGap = v.page.Ruled, v.page.Framed, v.page.BarGap
-	box.Dark = v.page.Ruled
+	box.Look = p.rowLook
+	box.Columns, box.ColumnsFromRow = p.Columns, p.columnsFromRow
+	box.Ruled, box.Framed, box.BarGap = p.Ruled, p.Framed, p.BarGap
+	box.Dark = p.Ruled
 	return box
 }
 
@@ -332,8 +338,13 @@ func (a *App) stepPageQuestion(v pageView, in appInput) {
 	}
 }
 
-// cancelPage is Cancel: it leaves a question, else closes the page.
+// cancelPage is Cancel: it leaves a question or the Rename field, else
+// closes the page.
 func (f *flow) cancelPage(v pageView) {
+	if v.ui.renaming {
+		f.endRename(v)
+		return
+	}
 	if v.confirming() {
 		deleting := v.ui.confirm || v.ui.remove != nil
 		v.edit.prepared, v.ui.remove, v.ui.confirm, v.edit.removePath = nil, nil, false, ""
@@ -377,6 +388,10 @@ func (a *App) stepPage(v pageView, in appInput) {
 	}
 	if v.ui.connect.open() {
 		a.stepConnection(v, in)
+		return
+	}
+	if v.ui.renaming {
+		a.stepRename(v, in)
 		return
 	}
 	if v.asking() {

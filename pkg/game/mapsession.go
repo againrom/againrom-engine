@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strings"
 	"time"
 
 	"againrom/pkg/data"
@@ -40,6 +39,9 @@ type storedCharacter struct {
 	noWorn bool
 	// doc is the loaded document a rewrite keeps; nil is a new file.
 	doc []byte
+	// number, when set, replaces A +0x30 in a second-game file's rewrite: the
+	// player number the character asks for (DIV-7062).
+	number *uint8
 	// tally is monsters killed, players killed and died as the file holds
 	// them (section E +0, +4 and +0xc; R2-ENGINE-5858).
 	tally [3]uint32
@@ -187,9 +189,9 @@ type mapSession struct {
 	purse     uint32
 	entry     MapEntry
 	file      sessionFile
-	// end writes the gains of the map's party back to the file (DIV-5258)
-	// and answers the line the character list shows.
-	end     func(ms *Mission) string
+	// end writes the gains of the map's party back to the file (DIV-5258);
+	// write is every write's body and answers why it fell short, if it did.
+	end     func(ms *Mission)
 	write   func(ms *Mission) string
 	wrote   bool
 	wroteAt time.Time
@@ -199,11 +201,9 @@ type mapSession struct {
 	bank   bool
 	// heroLabels: each human player's hero carries its name label.
 	heroLabels bool
-	// out is set as the world takes the local player off the map, and outLine
-	// is the answer of his character's write then. hosted is a host's map the
-	// other player is no more part of.
+	// out is set as the world takes the local player off the map. hosted is a
+	// host's map the other player is no more part of.
 	out, hosted bool
-	outLine     string
 	// lockKey is the character file this session holds in the lock set.
 	lockKey string
 	// net is a network session's seat; nil plays alone.
@@ -256,8 +256,8 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 	if lockKey != "" {
 		file.locks[lockKey] = true
 	}
-	s.end = func(ms *Mission) string { return f.endSession(s, ms) }
-	s.write = func(ms *Mission) string { return f.writeSession(s, ms) }
+	s.end = func(ms *Mission) { f.endSession(s, ms) }
+	s.write = func(ms *Mission) string { return f.tellUnstored(f.writeSession(s, ms)) }
 	s.bank = townBookOf(f.Base().Profile).hasBank()
 	s.heroLabels = files.sessionHeroLabels
 	s.rules = f.Archives.sessionRules(files.sessionConfig).each
@@ -348,20 +348,21 @@ func (f *FrontEnd) sessionOpener(s *mapSession) (ui.MapOpener, error) {
 }
 
 // finish writes the character and frees its file for the next entry.
-func (s *mapSession) finish(ms *Mission) string {
-	msg := s.end(ms)
+func (s *mapSession) finish(ms *Mission) {
+	s.end(ms)
 	s.releaseLock()
-	return msg
 }
 
-// advance is a session map's advance over the driver's: a won map's notice,
-// which the driver answers with the map list, and a leave through the game
-// menu end the session for the player on the character list (DIV-5260).
+// advance is a session map's advance over the driver's. Change Map and a won
+// map's notice, which the driver answers with the map list, take a host or a
+// lone player to the map choice and a joined player to the session window; the
+// menu's exit goes to the main menu (R2-ENGINE-5857, DIV-5260).
 // Every other answer is the driver's.
 func (s *mapSession) advance(ms *Mission, driver ui.MapAdvance) ui.MapAdvance {
 	return func(actions ...ui.NoticeAction) (ui.NoticeDest, string, ui.MapOpener) {
 		dest, msg, open := s.answer(ms, driver, actions)
-		if dest != ui.NoticeStay {
+		// A network host's map choice keeps the connection (netSeat.changeMap).
+		if dest != ui.NoticeStay && (dest != ui.NoticeToMapChoice || s.net == nil) {
 			s.releaseLock()
 			// The others take the local player off their map, or end with him
 			// when he is the host.
@@ -376,21 +377,45 @@ func (s *mapSession) advance(ms *Mission, driver ui.MapAdvance) ui.MapAdvance {
 func (s *mapSession) answer(ms *Mission, driver ui.MapAdvance, actions []ui.NoticeAction) (ui.NoticeDest, string, ui.MapOpener) {
 	// A player taken off the map wrote his character before his units went.
 	if s.out {
-		return ui.NoticeToSession, s.outLine, nil
+		return ui.NoticeToSession, "", nil
 	}
 	// A network session that ended answers every notice with the session
 	// window (R2-ENGINE-5613) and the line naming why.
 	if line := s.net.ended(); line != "" {
-		return ui.NoticeToSession, strings.TrimSpace(line + " " + s.end(ms)), nil
+		s.end(ms)
+		return ui.NoticeToSession, line, nil
 	}
-	if len(actions) > 0 && actions[0] == ui.NoticeLeave {
-		return ui.NoticeToCharacters, s.end(ms), nil
+	action := ui.NoticeAdvance
+	if len(actions) > 0 {
+		action = actions[0]
 	}
-	dest, msg, open := driver(actions...)
-	if dest == ui.NoticeToMapList {
-		return ui.NoticeToCharacters, s.end(ms), nil
+	switch action {
+	case ui.NoticeLeave:
+		s.end(ms)
+		return ui.NoticeToMenu, "", nil
+	case ui.NoticeChangeMap:
+	default:
+		if dest, msg, open := driver(actions...); dest != ui.NoticeToMapList {
+			return dest, msg, open
+		}
 	}
-	return dest, msg, open
+	if s.net != nil && s.net.host {
+		return ui.NoticeToMapChoice, "", nil // netSeat.changeMap writes
+	}
+	s.end(ms)
+	if s.net == nil {
+		return ui.NoticeToMapChoice, "", nil
+	}
+	return ui.NoticeToSession, "", nil
+}
+
+// tellUnstored hands the map's screen the answer of the character's last
+// write: the page after the map shows a line, and an empty one takes it back.
+func (f *FrontEnd) tellUnstored(line string) string {
+	if f.live != nil {
+		f.live.view.SetUnstored(line)
+	}
+	return line
 }
 
 // missionLocalSlot is the local player slot the live map was opened with, or
@@ -406,18 +431,19 @@ func missionLocalSlot(mw *mapWorld) uint32 {
 // character store: the survivors are normalized and carried as a won
 // mission's are, and the carried character's statistics, the purse and its
 // skill experience become the record over the loaded document. A character
-// that did not survive leaves the file as it was. A refusal is the answer.
-func (f *FrontEnd) endSession(s *mapSession, ms *Mission) string {
+// that did not survive leaves the file as it was.
+func (f *FrontEnd) endSession(s *mapSession, ms *Mission) {
 	if ms == nil || ms.World == nil {
-		return ""
+		return
 	}
 	if !heroStands(ms, missionLocalSlot(f.live)) {
-		return ""
+		return
 	}
 	if err := ms.World.NormalizeMissionSurvivors(missionLocalSlot(f.live)); err != nil {
-		return fmt.Sprintf(f.Words.Engine.Text("characters.unwritten"), err)
+		f.tellUnstored(fmt.Sprintf(f.Words.Engine.Text("characters.unwritten"), err))
+		return
 	}
-	return f.writeSession(s, ms)
+	s.write(ms)
 }
 
 // heroStands is whether the session's hero is on the map and alive: a hero

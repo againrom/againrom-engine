@@ -187,6 +187,9 @@ modder or developer can notice gets no entry.
 - [BASE] Units choosing their way now count a bridge or a doorway as easy ground, as in the original, so of two about equal ways they take the bridge; before, they counted the water or rock under it.
 - [ROM1] In a network game a map action that names a monster group now runs when that group is placed and each time it comes back, as in the original, and can end the mission as failed. No shipped network map has such an action.
 - [BASE] A save now counts the monsters and players your characters kill and the deaths of your main hero, going on from the numbers of a loaded save; before, they never grew.
+- [ROM2] Rename on the character page now edits the clan in the list row itself, as in the original: Enter stores it, Escape drops it. Before, a box over the page changed the whole name.
+- [BASE] Leaving a multiplayer map now opens the pages of the original: the exit leads to the main menu, Change Map and a won map to the map choice, and a player who joined comes to Create or Join Game while the host plays on.
+- [BASE] When your multiplayer character could not be saved, or not with all his things, a window says so after every way of leaving the map; before, a host who changed the map was not told.
 
 ### For map makers and modders
 

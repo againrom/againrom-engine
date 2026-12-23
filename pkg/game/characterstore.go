@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"againrom/pkg/data"
@@ -162,6 +163,21 @@ func firstCharacterRecord(f *FrontEnd, c storedCharacter, _ int) ([]byte, error)
 	return alch.Write(file)
 }
 
+// renameNumber is the number the typed digits start with, 0 outside 1 to 16.
+func renameNumber(digits string) uint8 {
+	n := 0
+	for _, r := range strings.TrimLeft(digits, " ") {
+		if r < '0' || r > '9' || n > 16 {
+			break
+		}
+		n = n*10 + int(r-'0')
+	}
+	if n > 16 {
+		return 0
+	}
+	return uint8(n)
+}
+
 // secondCharacterRecord is the .a2c file's E statistics, money and skill
 // experience over the loaded document; with items, D and F are the worn and
 // carried records and A +0x2f is the server's 4; every other section and
@@ -197,6 +213,9 @@ func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, erro
 			return nil, err
 		}
 		file.A.Name = []byte(c.result.Name)
+		if c.number != nil {
+			file.A.Rest[3] = *c.number
+		}
 		file.E.Money = c.purse
 		for i := range file.E.SkillXP {
 			xp := c.skillXP[data.SkillBlade+int32(i)]
@@ -533,21 +552,40 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 		}
 		return f.characterSheet(c), true
 	}
-	// Rename rewrites the file whole with the new name in its name field,
-	// encoded in the install's code page as a save label is (R2-ENGINE-1854
-	// names a name write of section A; DIV-6199). The items are not read
-	// back into the rewrite, so the item sections keep their bytes.
-	out.Rename = func(character, name string) error {
-		encoded, err := encodeSaveLabel(name, selector)
-		if err != nil {
-			return err
-		}
+	// Rename keeps the name's first part and stores the typed clan after it,
+	// encoded as a save label is, and the number a mark cuts off
+	// (R2-ENGINE-5860). The items are not read back into the rewrite, so the
+	// item sections keep their bytes. The file keeps its time, which orders
+	// the list: the row changes where it stands.
+	out.Rename = func(character, typed string) error {
 		c, err := f.readStoredCharacter(store, row, character)
 		if err != nil {
 			return err
 		}
-		c.result.Name, c.items = encoded, nil
-		_, _, err = f.writeCharacter(row, store, c, character)
+		clan, digits, marked := strings.Cut(typed, ui.RenameNumberMark)
+		if marked {
+			n := renameNumber(digits)
+			c.number = &n
+		}
+		first, held, _ := strings.Cut(c.result.Name, ui.ClanSeparator)
+		if clan != asciiLabel([]byte(held), selector) {
+			if held, err = encodeSaveLabel(clan, selector); err != nil {
+				return err
+			}
+		}
+		c.result.Name, c.items = first, nil
+		if held != "" {
+			c.result.Name += ui.ClanSeparator + held
+		}
+		path := filepath.Join(store.path(row), character)
+		was, err := os.Stat(path)
+		if err != nil {
+			return err
+		}
+		if _, _, err = f.writeCharacter(row, store, c, character); err == nil {
+			// A time that cannot be set back costs the row its place alone.
+			_ = os.Chtimes(path, time.Time{}, was.ModTime())
+		}
 		return err
 	}
 	if !f.directNewGame() {

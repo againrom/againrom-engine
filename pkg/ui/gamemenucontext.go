@@ -43,18 +43,18 @@ const (
 	// GameMenuExitToMain takes no exit of its own: the row goes on to the main menu.
 	GameMenuExitToMain GameMenuExit = iota
 	// GameMenuExitLeavesMap ends a multiplayer session's map through the advance
-	// seam, taken when that answers the character list.
+	// seam, taken when that answers a page.
 	GameMenuExitLeavesMap
 )
 
-// take is the one exit body. It is given the map's advance seam and reports
-// whether it took the exit, with the notice destination it reached.
-func (x GameMenuExit) take(advance MapAdvance) (dest NoticeDest, msg string, open MapOpener, taken bool) {
+// take is the one exit body. It is given the map's advance seam and the exit's
+// action, and reports whether it took the exit, with the destination reached.
+func (x GameMenuExit) take(advance MapAdvance, action NoticeAction) (dest NoticeDest, msg string, open MapOpener, taken bool) {
 	if x != GameMenuExitLeavesMap {
 		return 0, "", nil, false
 	}
-	dest, msg, open = advance(NoticeLeave)
-	return dest, msg, open, dest == NoticeToCharacters || dest == NoticeToSession
+	dest, msg, open = advance(action)
+	return dest, msg, open, dest != NoticeStay
 }
 
 // GameMenuContext is the campaign/session projection read when the in-game menu
@@ -110,6 +110,51 @@ func (v *Viewer) SetNetChangeMap(fn func(initiate bool) (NetGame, string)) {
 	if v != nil {
 		v.netChangeMap = fn
 	}
+}
+
+// SetUnstored states why the session's character was not stored whole, for the
+// page after the map to show; an empty line takes it back.
+func (v *Viewer) SetUnstored(line string) {
+	if v != nil {
+		v.unstored = line
+	}
+}
+
+func (v *Viewer) unstoredLine() string {
+	if v == nil {
+		return ""
+	}
+	return v.unstored
+}
+
+// leaveTo leaves the map for then's page. A character not stored whole is told
+// first, in the notice window over the session's character list.
+func (f *flow) leaveTo(then func()) {
+	line, list := f.viewer.unstoredLine(), f.loadUI.session
+	f.leaveMap()
+	if line == "" || list == nil || f.menuFont == nil {
+		then()
+		return
+	}
+	list("")
+	f.showUnstored(line, then)
+}
+
+// showUnstored puts line in the open list page's notice window; then runs as
+// it closes.
+func (f *flow) showUnstored(line string, then func()) {
+	if line == "" {
+		return
+	}
+	if f.menuFont == nil {
+		f.sayEngine(line)
+		return
+	}
+	w := &dialogRun{}
+	w.Title, w.Answers = f.word("characters.title"), dialogAnswers(f.word("load.mods.ok"))
+	w.Runs = []noticeRow{{{Text: line}}}
+	f.loadUI.resetPointer()
+	f.loadUI.mismatch, f.loadUI.closed = w, then
 }
 
 // SetNetPoll installs the packet poll run each frame of a network session,
@@ -209,6 +254,6 @@ func (f *flow) leaveSessionMap() {
 		return
 	}
 	if f.viewer.readGameMenuContext().Exit == GameMenuExitLeavesMap {
-		GameMenuExitLeavesMap.take(f.advance)
+		GameMenuExitLeavesMap.take(f.advance, NoticeLeave)
 	}
 }

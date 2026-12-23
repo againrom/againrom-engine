@@ -115,6 +115,8 @@ type SavePage struct {
 	// overwrite confirmation.
 	NameBox   image.Rectangle
 	NameLimit int
+	// nameFits, when set, refuses a typed character by the text it makes.
+	nameFits  func(string) bool
 	EmptySlot string
 	// EmptyInk draws the Empty Slot row in this colour; zero keeps the list's.
 	EmptyInk color.RGBA
@@ -297,8 +299,8 @@ type CharacterFiles struct {
 	// Sheet is the named character as the character page shows it; false
 	// shows the empty panels.
 	Sheet func(character string) (CharacterSheet, bool)
-	// Rename stores the named character under a new name.
-	Rename func(character, name string) error
+	// Rename stores the typed text as the named character's clan.
+	Rename func(character, typed string) error
 	// Host opens a network game of the character on the chosen map, taking
 	// the second player at the address it listens on; Join joins the game
 	// hosted at address. Nil, or an empty address, leaves Join inactive and

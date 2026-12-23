@@ -15,9 +15,9 @@ func TestGameMenuExitFollowsTheMapsExitValue(t *testing.T) {
 			a.flow.menuBack = ScreenMap
 			a.flow.advance = func(...NoticeAction) (NoticeDest, string, MapOpener) {
 				asked++
-				return NoticeToCharacters, "", nil
+				return NoticeToMenu, "", nil
 			}
-			if got := a.flow.leaveSession(); got != tc.want || (asked == 1) != tc.want {
+			if got := a.flow.leaveSession(NoticeLeave); got != tc.want || (asked == 1) != tc.want {
 				t.Fatalf("leaveSession = %v after %d asks, want %v", got, asked, tc.want)
 			}
 		})

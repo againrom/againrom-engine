@@ -27,7 +27,7 @@ func (mw *mapWorld) unitLabels() []ui.UnitLabel {
 	}
 	if mw.mission.heroLabels {
 		for _, id := range mapload.MainHeroIDs(mw.mission.party, mw.mission.ids) {
-			name, clan, _ := strings.Cut(mw.shownName(id), "|")
+			name, clan, _ := strings.Cut(mw.shownName(id), ui.ClanSeparator)
 			add(ui.UnitLabel{ID: uint32(id), Name: name, Clan: clan, Ink: ui.UnitLabelBlue})
 		}
 	}

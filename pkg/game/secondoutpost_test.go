@@ -56,7 +56,7 @@ func TestSecondMissionOutpostSavesNothingAndLoadsEmpty(t *testing.T) {
 	sc.names, sc.participants = map[int]string{0: "Local", 1: "Self"}, map[int]uint32{0: 1}
 	sf, sapp, _, _ := secondBagFrontOf(t, secondBagSample(), sc)
 	address, _ := MissionMap(10)
-	fill := sessionEntry(&mapSession{entry: MapEntry{Source: address}, end: func(*Mission) string { return "" }})
+	fill := sessionEntry(&mapSession{entry: MapEntry{Source: address}, end: func(*Mission) {}})
 	fill.mapFile = mapInContainer
 	req := missionRequest{n: 10, party: sf.Carried, town: sf.Town, fill: fill}
 	if err := sapp.OpenMission(sf.requestOpener(req)); err != nil || sf.live == nil {

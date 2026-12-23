@@ -186,7 +186,7 @@ func listPageHandler(name string, hold func(a *App, in appInput, now time.Time),
 			if v, ok := page(a.flow); ok {
 				a.stepPage(v, *in)
 			}
-			return false
+			return a.flow.takeMenuExit()
 		},
 		Compose: (*App).composeListPage,
 		Draw:    (*App).drawList,

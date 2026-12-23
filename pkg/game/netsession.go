@@ -57,7 +57,7 @@ type netSeat struct {
 	host      bool
 	gen       uint32
 	peerName  string
-	finishMap func(*Mission) string
+	finishMap func(*Mission)
 	// rules are the session's as the founder read them, the host's alone;
 	// mapTicks is the map's time on both peers.
 	rules    sessionRules

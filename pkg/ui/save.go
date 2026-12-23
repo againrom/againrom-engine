@@ -412,10 +412,7 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		// that owns the optional audio device. The production wrapper emits
 		// UISoundOptionsTest when this accepted action is dispatched.
 	case gameMenuConfirmEndQuest:
-		if f.changeSessionMap(true) {
-			return
-		}
-		if f.leaveSession() {
+		if f.leaveSession(NoticeChangeMap) {
 			return
 		}
 		f.setMenuUp(false)
@@ -425,7 +422,7 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 	case gameMenuVictory:
 		f.finishContinuedMission()
 	case gameMenuExitMain:
-		if f.leaveSession() {
+		if f.leaveSession(NoticeLeave) {
 			return
 		}
 		f.setMenuUp(false)
@@ -436,9 +433,13 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 		f.clearMessage()
 	case gameMenuExitWindows:
 		if f.advance != nil && f.menuBack == ScreenMap {
-			f.menuContext.Exit.take(f.advance)
+			f.menuContext.Exit.take(f.advance, NoticeLeave)
 		}
 		f.setMenuUp(false)
+		if f.viewer.unstoredLine() != "" {
+			f.leaveTo(func() { f.menuExit = true })
+			return
+		}
 		f.menuExit = true
 	default:
 		if page, focus, ok := f.menuPageForAction(action); ok {
@@ -497,14 +498,14 @@ func defaultMenuKeyEncode(r rune) (byte, bool) {
 
 // closeGameMenu returns to the screen the menu was opened from. It is the
 // return row and it is Escape on this screen, one statement for both.
-// leaveSession takes the game menu's exit from a multiplayer session's map:
-// the map screen's advance seam ends the session and answers the character
-// list. It reports whether the exit was taken so.
-func (f *flow) leaveSession() bool {
+// leaveSession takes the game menu's exit from a multiplayer session's map by
+// action: the map screen's advance seam answers the page that opens. It
+// reports whether the exit was taken so.
+func (f *flow) leaveSession(action NoticeAction) bool {
 	if f.advance == nil || f.menuBack != ScreenMap {
 		return false
 	}
-	dest, msg, open, taken := f.menuContext.Exit.take(f.advance)
+	dest, msg, open, taken := f.menuContext.Exit.take(f.advance, action)
 	if !taken {
 		return false
 	}
@@ -601,8 +602,8 @@ func (f *flow) openListPage(back Screen, role *listRole) {
 		v.ui.resetPointer()
 	}
 	v.ui.confirm, v.ui.remove = false, nil
-	v.ui.mismatch, v.ui.mismatchTown = nil, false
-	v.ui.connect.stage = connectClosed
+	v.ui.mismatch, v.ui.closed = nil, nil
+	v.ui.connect.stage, v.ui.renaming = connectClosed, false
 	v.ui.sheet = characterSheetCache{}
 	v.edit.prepared, v.edit.removePath = nil, ""
 	if !role.named {
@@ -790,7 +791,11 @@ func (f *flow) openLoadNotice(notice *ModMismatch, town bool) bool {
 	}
 	f.openLoadPage()
 	f.loadUI.resetPointer()
-	f.loadUI.mismatch, f.loadUI.mismatchTown = f.modMismatchWindow(*notice), true
+	f.loadUI.mismatch, f.loadUI.closed = f.modMismatchWindow(*notice), func() {
+		if err := f.loadPrepared(nil, true); err != nil {
+			f.sayEngine(err.Error())
+		}
+	}
 	return true
 }
 

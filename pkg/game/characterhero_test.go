@@ -12,6 +12,7 @@ import (
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 // recorded are items as an item record states them, each with its weight.
@@ -105,10 +106,14 @@ func TestFirstCharacterFileKeepsTheHeroAfterARestart(t *testing.T) {
 			t.Fatal("a stack was refused")
 		}
 	}
-	sessionEnd(t, f, app, "leave")
+	sessionExit(t, f, app)
+	told, _ := app.HeadlessModMismatch()
 	if full, err := os.ReadFile(filepath.Join(stored, c.file)); err != nil || holdsGraph(full) || !holdsGraph(first) ||
-		app.HeadlessMessage() != f.Words.Engine.Text("characters.unheld") {
-		t.Fatalf("a hero past the archive left with %q, %v", app.HeadlessMessage(), err)
+		!slices.Equal(told.Rows, []string{f.Words.Engine.Text("characters.unheld")}) {
+		t.Fatalf("a hero past the archive left with %q, %v", told.Rows, err)
+	}
+	if sessionKey(t, app, "enter"); app.Screen() != ui.ScreenMenu {
+		t.Fatalf("the notice of the unheld hero closed on %v", app.Screen())
 	}
 
 	file, _ := alch.Read(b)

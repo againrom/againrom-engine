@@ -226,6 +226,7 @@ func routeInstalled(t *testing.T, f *FrontEnd) {
 			// the character list.
 			if !first {
 				sessionEnd(t, f, app, "leave")
+				app.OpenCharacters()
 				sessionKey(t, app, "enter", "enter", "enter", "enter")
 			}
 			first = false
@@ -268,8 +269,7 @@ func routeInstalled(t *testing.T, f *FrontEnd) {
 		t.Logf("step 4: no gold was gained by the kill (purse %d)", purse1)
 	}
 
-	// Step 5: the game menu leave returns to the character list and rewrites
-	// the file.
+	// Step 5: the game menu's exit opens the main menu and rewrites the file.
 	sessionEnd(t, f, app, "leave")
 	after, err := os.ReadFile(file)
 	if err != nil {
@@ -291,6 +291,7 @@ func routeInstalled(t *testing.T, f *FrontEnd) {
 
 	// Step 6: the same character on the next admitted installed map.
 	second := open[(slices.Index(open, entered)+1)%len(open)]
+	app.OpenCharacters()
 	sessionKey(t, app, "enter", "enter", "enter", "enter")
 	for range second {
 		sessionKey(t, app, "down")

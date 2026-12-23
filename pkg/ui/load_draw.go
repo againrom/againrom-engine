@@ -104,7 +104,7 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 		return s, nil
 	}
 	window := v.ui.mismatch != nil || v.ui.connect.open()
-	hover := pointerOK && !window && !v.asking()
+	hover := pointerOK && !window && !v.asking() && !v.ui.renaming
 	layout := page.saveLayout()
 	ink := townShellText
 	if page.ink != (color.RGBA{}) {
@@ -223,6 +223,33 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 			a.drawPageQuestion(s.pix, font, v)
 		}
 	} else {
+		if v.list != nil {
+			box := a.pageListBox(v)
+			rowFont := font
+			if page.rowFont != nil {
+				rowFont = page.rowFont
+			}
+			if rowFont != nil {
+				a.drawPageList(s.pix, rowFont, v, func(row, width int) string { return a.pageRowText(v, row, width) })
+			} else {
+				drawEditField(s.pix, listWell(box), nil)
+				top, count := v.list.Visible()
+				for i := 0; i < count; i++ {
+					s.label(a.saveTextFit(v.list.Rows()[top+i].Text, box.Rect.Dx()-2*listTextX),
+						box.Row(i).Min.X+listTextX, box.Row(i).Min.Y+listTextY, townShellText)
+				}
+				drawVScrollBar(s.pix, a.media.scroll, listBar(box, v.list).withPointer(pointer, pointerOK))
+			}
+			if v.list.Len() == 0 && page.empty.word != "" {
+				caption(page.empty)
+			}
+			if entry, _, ok := v.selected(); ok && page.detail.At != (image.Point{}) {
+				t := page.detail
+				t.Text = a.saveTextFit(entry.Label, 560)
+				caption(t)
+			}
+		}
+		// A field may stand over a list row, so the fields follow the list.
 		for _, c := range []saveControl{saveDirectoryControl, saveNameControl} {
 			r := layout.rect(int(c))
 			if r.Empty() {
@@ -263,32 +290,6 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 				drawButton(button(c, page.Navigation[i]))
 			}
 		}
-		if v.list != nil {
-			box := a.pageListBox(v)
-			rowFont := font
-			if page.rowFont != nil {
-				rowFont = page.rowFont
-			}
-			if rowFont != nil {
-				a.drawPageList(s.pix, rowFont, v, func(row, width int) string { return a.pageRowText(v, row, width) })
-			} else {
-				drawEditField(s.pix, listWell(box), nil)
-				top, count := v.list.Visible()
-				for i := 0; i < count; i++ {
-					s.label(a.saveTextFit(v.list.Rows()[top+i].Text, box.Rect.Dx()-2*listTextX),
-						box.Row(i).Min.X+listTextX, box.Row(i).Min.Y+listTextY, townShellText)
-				}
-				drawVScrollBar(s.pix, a.media.scroll, listBar(box, v.list).withPointer(pointer, pointerOK))
-			}
-			if v.list.Len() == 0 && page.empty.word != "" {
-				caption(page.empty)
-			}
-			if entry, _, ok := v.selected(); ok && page.detail.At != (image.Point{}) {
-				t := page.detail
-				t.Text = a.saveTextFit(entry.Label, 560)
-				caption(t)
-			}
-		}
 		for _, block := range page.blocks {
 			for i, line := range a.saveLines(a.flow.saveCaption(block.word, ""), block.width) {
 				if i >= block.rows {
@@ -306,8 +307,9 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 		drawButton(b)
 	}
 	if v.ui.connect.open() {
-		a.composeConnection(s.pix, font, v, pointer, pointerOK)
-	} else if window {
+		a.composeConnection(s.pix, font, v, pointer, pointerOK && v.ui.mismatch == nil)
+	}
+	if v.ui.mismatch != nil {
 		w := v.ui.mismatch
 		w.compose(s.pix, font, page.Panel, a.flow.menuArt, a.media.scroll, a.modMismatchDisplay, pointer, pointerOK)
 	} else if v.asking() {
@@ -385,7 +387,11 @@ func (a *App) drawPageQuestion(pix *image.RGBA, font *text.Font, v pageView) {
 
 // pageRowText is row's text as the font receives it. A column page keeps the
 // tab between cells, so each cell is encoded alone and the list splits them.
+// The row under the Rename field has none.
 func (a *App) pageRowText(v pageView, row, width int) string {
+	if v.ui.renaming && row == v.list.Selection() {
+		return ""
+	}
 	value := v.list.Rows()[row].Text
 	if len(v.page.Columns) > 0 {
 		cells := strings.Split(value, "\t")
@@ -403,7 +409,7 @@ func (a *App) pageRowText(v pageView, row, width int) string {
 // drawPageList draws the list.
 func (a *App) drawPageList(pix *image.RGBA, font *text.Font, v pageView, rowText listRowText) {
 	pointer, pointerOK := a.pointerFrame()
-	pointerOK = pointerOK && v.ui.mismatch == nil && !v.ui.connect.open() && !v.asking()
+	pointerOK = pointerOK && v.ui.mismatch == nil && !v.ui.connect.open() && !v.asking() && !v.ui.renaming
 	drawListBox(pix, font, a.media.scroll, a.pageListBox(v), v.list, rowText, pointer, pointerOK)
 }
 

@@ -56,8 +56,6 @@ const (
 	connectSelect
 	connectSettings
 	connectGames
-	// connectRename is the character page's Rename box over the page.
-	connectRename
 	// connectLobby is Create or Join Game holding a hosted or joined
 	// network game: its map under Games, its players under Players.
 	connectLobby
@@ -117,9 +115,6 @@ type connection struct {
 	selectRun dialogRun
 	address   string
 	caret     int
-	// name is the Rename box's field, listed the name it opened with and
-	// renameWord its title.
-	name, listed, renameWord string
 	// under is the generator whose last page the boxes stand over after its
 	// Accept; nil stands them over the character page.
 	under *Chargen
@@ -141,38 +136,22 @@ func (c *connection) overGenerator() *Chargen {
 	return c.under
 }
 
-// text is the open box's field text: the name in the Rename box, else the
-// address; fielded reports whether the open box has a field.
-func (c *connection) text() *string {
-	if c.stage == connectRename {
-		return &c.name
-	}
-	return &c.address
-}
-
-func (c *connection) fielded() bool { return c.stage == connectSettings || c.stage == connectRename }
+// fielded reports whether the open box has a field, the address.
+func (c *connection) fielded() bool { return c.stage == connectSettings }
 
 // edit applies the field's keys: the address takes printable ASCII without
-// spaces; the name takes each letter the install's encoder stores as one
-// byte, so its bound counts the stored bytes.
-func (c *connection) edit(keys TextInputKeys, encode func(rune) (byte, bool)) {
+// spaces.
+func (c *connection) edit(keys TextInputKeys) {
 	rules := TextInputRules{ByteUnits: true, Limit: connectAddressLimit, Accept: func(r rune) bool { return r > 0x20 && r <= 0x7e }}
-	if c.stage == connectRename {
-		rules = TextInputRules{Limit: connectNameLimit, Accept: func(r rune) bool {
-			_, ok := encode(r)
-			return ok
-		}}
-	}
-	t := c.text()
-	s := widgetkit.EditText(TextInputState{Text: *t, Caret: c.caret, Anchor: c.caret}, keys, rules)
-	*t, c.caret = s.Text, s.Caret
+	s := widgetkit.EditText(TextInputState{Text: c.address, Caret: c.caret, Anchor: c.caret}, keys, rules)
+	c.address, c.caret = s.Text, s.Caret
 }
 
 // field is the open box's field as drawn: the text's end that fits, the
 // caret after the typed text; display turns the text into the font's bytes.
 func (c *connection) field(font *text.Font, phase bool, display func(string) string) *dialogEdit {
 	e := editField{Rect: connectFieldRect, TextH: listFallbackPitch - listPitchExtra, Focus: true, Phase: phase}
-	value := display(*c.text())
+	value := display(c.address)
 	shown, caret := value, min(c.caret, len(value))
 	if font != nil {
 		e.TextH = font.Height()
@@ -231,42 +210,8 @@ func (f *flow) connectionDialog(stage connectStage) Dialog {
 		d.Answers, d.Default = []dialogAnswer{{Label: w.Games, Disabled: true}, {Label: w.Join, Disabled: true},
 			{Label: w.Create, Disabled: !c.hosting}, {Label: w.Cancel}}, connectCreate
 		return d
-	case connectRename:
-		d := connectSettingsBox
-		d.Title, d.Answers = f.loadUI.connect.renameWord, dialogAnswers(w.OK, w.Cancel)
-		return d
 	}
 	return Dialog{}
-}
-
-// openRename opens the Rename box over the character page for the listed
-// character entry, its field holding the name. A store that cannot rename
-// opens nothing.
-func (f *flow) openRename(entry SaveEntry, title string) {
-	if f.pages.characterFiles.Rename == nil {
-		return
-	}
-	c := &f.loadUI.connect
-	c.character, c.name, c.listed, c.renameWord, c.under = entry.Name, entry.Label, entry.Label, title, nil
-	f.showConnection(connectRename)
-}
-
-// renameCharacter is the Rename box's Ok: the store renames the file and
-// the page lists again with that row selected; a refusal stands on the
-// message line. The name it opened with writes nothing.
-func (f *flow) renameCharacter() {
-	c := &f.loadUI.connect
-	var err error
-	if c.name != c.listed {
-		err = f.pages.characterFiles.Rename(c.character, c.name)
-	}
-	f.showConnection(connectClosed)
-	f.loadUI.sheet = characterSheetCache{}
-	character := c.character
-	f.showCharacters(f.loadBack, func(s SaveEntry) bool { return s.Name == character })
-	if err != nil {
-		f.sayEngine(err.Error())
-	}
 }
 
 // openConnection opens Select Connection over the character page for the
@@ -290,7 +235,7 @@ func (f *flow) showConnection(stage connectStage) {
 		// visible behind it (DIV-6200).
 		c.selectRun = dialogRun{Dialog: f.connectionDialog(connectSelect)}
 	}
-	c.caret = utf8.RuneCountInString(*c.text())
+	c.caret = utf8.RuneCountInString(c.address)
 	if stage == connectClosed {
 		c.under = nil
 	}
@@ -331,10 +276,6 @@ func (f *flow) answerConnection(answer int) {
 			return
 		}
 		f.showConnection(connectGames)
-	case c.stage == connectRename && answer == 0:
-		f.renameCharacter()
-	case c.stage == connectRename:
-		f.showConnection(connectClosed)
 	}
 }
 
@@ -427,7 +368,7 @@ func (a *App) stepConnection(v pageView, in appInput) {
 		return
 	}
 	if keys := textInputKeys(in); c.fielded() && !in.Unfocused && keys != (TextInputKeys{}) {
-		c.edit(keys, a.flow.menuEncoder())
+		c.edit(keys)
 	}
 	font := a.flow.menuFont
 	l := c.run.layout(font, v.page.Panel)
@@ -440,7 +381,7 @@ func (a *App) stepConnection(v pageView, in appInput) {
 	answer, done := c.run.step(in, p, ok, l, lines)
 	// An answer that can act requests the common control sound at its mouse
 	// press (R2-ENGINE-3933); one that cannot takes no press.
-	if c.run.took && c.stage != connectRename {
+	if c.run.took {
 		a.playUISound(UISoundCommonControl)
 	}
 	if done {
@@ -497,7 +438,7 @@ func (a *App) HeadlessConnection() (HeadlessConnection, bool) {
 		return HeadlessConnection{}, false
 	}
 	c := &a.flow.loadUI.connect
-	out := HeadlessConnection{Title: c.run.Title, Heads: c.run.Heads, Answers: answerLabels(c.run.Answers), Field: *c.text()}
+	out := HeadlessConnection{Title: c.run.Title, Heads: c.run.Heads, Answers: answerLabels(c.run.Answers), Field: c.address}
 	rowText := func(row noticeRow) string {
 		var b strings.Builder
 		for _, r := range row {

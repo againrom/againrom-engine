@@ -251,16 +251,14 @@ func (a *App) stepModMismatch(v pageView, in appInput) {
 	}
 }
 
-// closeModMismatch closes the Load page's mod window. A window over a
-// completed town load enters that town, as the load would have at once.
+// closeModMismatch closes the page's notice window and goes where its opener
+// said.
 func (f *flow) closeModMismatch() {
-	town := f.loadUI.mismatchTown
-	f.loadUI.mismatch, f.loadUI.mismatchTown = nil, false
+	closed := f.loadUI.closed
+	f.loadUI.mismatch, f.loadUI.closed = nil, nil
 	f.loadUI.resetPointer()
-	if town {
-		if err := f.loadPrepared(nil, true); err != nil {
-			f.sayEngine(err.Error())
-		}
+	if closed != nil {
+		closed()
 	}
 }
 
