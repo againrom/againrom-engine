@@ -86,7 +86,7 @@ func TestGraphNumberFollowsFileThenPlace(t *testing.T) {
 		if got != want || (err != nil) != (want == 0) {
 			t.Fatalf("after %d before %d, file %q request %q: %d / %v", from, until, file, request, got, err)
 		}
-		if request != "" && want == 0 && (!strings.Contains(err.Error(), "11") || !strings.Contains(err.Error(), "19")) {
+		if request != "" && want == 0 && (!strings.Contains(err.Error(), "1") || !strings.Contains(err.Error(), "65535")) {
 			t.Fatalf("missing range: %v", err)
 		}
 	}
@@ -95,10 +95,13 @@ func TestGraphNumberFollowsFileThenPlace(t *testing.T) {
 	check(10, 20, 16, "maps/14.almx", "", 16)
 	check(10, 20, 21, "maps/14.almx", "", 11)
 	check(11, 20, 0, "12.almx", "", 12)
-	for _, n := range []string{"13", "14", "15", "10", "20", "x"} {
+	for _, n := range []string{"13", "14", "15", "10", "20", "0", "65536", "x"} {
 		check(10, 20, 21, "11.almx", n, 0)
 	}
 	check(10, 20, 21, "11.almx", "18", 18)
+	// A typed number is free wherever it lies; an offered one stays between.
+	check(10, 20, 21, "11.almx", "35", 35)
+	check(10, 20, 35, "maps/36.almx", "", 11)
 }
 
 func TestGraphTownPlacementMovesTalkAndRemovesOffer(t *testing.T) {

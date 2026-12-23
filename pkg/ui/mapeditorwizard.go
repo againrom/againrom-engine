@@ -44,6 +44,8 @@ const (
 	wpDoll      // a choice of the mod's dolls and the reset to the unit's own
 	wpHero      // a choice of the starting hero condition's four hero words
 	wpHeroClass // a choice of the hero class check's two class words
+	wpRegister  // a choice of the mod's document registers, else a number
+	wpEntry     // a choice of the chosen register's entries, else a number
 )
 
 // wizParam is one parameter of an item: its kind, its label's word, its
@@ -139,8 +141,8 @@ var presetFields = map[string]wizParam{
 	"global":         {kind: wpGlobal, labelWord: "editor.wizard.p.global"},
 	"doll":           {kind: wpDoll, labelWord: "editor.wizard.p.doll"},
 	"heroclass":      {kind: wpHeroClass, labelWord: "editor.wizard.p.heroclass"},
-	"register":       {kind: wpNumber, labelWord: "editor.wizard.p.register", def: 1},
-	"entry":          {kind: wpNumber, labelWord: "editor.wizard.p.entry", def: 1},
+	"register":       {kind: wpRegister, labelWord: "editor.wizard.p.register", def: 1},
+	"entry":          {kind: wpEntry, labelWord: "editor.wizard.p.entry", def: 1},
 	"property":       {kind: wpProperty, labelWord: "editor.wizard.p.property", def: 6},
 	"spell":          {kind: wpSpell, labelWord: "editor.wizard.p.spell", def: 1},
 	"gold":           {kind: wpNumber, labelWord: "editor.wizard.p.gold", def: 500},
@@ -684,7 +686,7 @@ func (e *MapEditor) readParams(it wizItem, n InspectionScriptNode, right bool, o
 			out[k] = fmt.Sprintf("%d,%d", v[0], v[1])
 		case wpBox:
 			out[k] = fmt.Sprintf("%d,%d,%d,%d", v[0], v[1], v[2], v[3])
-		case wpNumber, wpMessage, wpRelation, wpVariable, wpSpell, wpProperty, wpGlobal, wpDoll, wpHeroClass:
+		case wpNumber, wpMessage, wpRelation, wpVariable, wpSpell, wpProperty, wpGlobal, wpDoll, wpHeroClass, wpRegister, wpEntry:
 			out[k] = strconv.FormatInt(int64(int32(v[0])), 10)
 		case wpCommand:
 			if !slices.Contains(e.itemCommands(it), v[0]) {
@@ -838,6 +840,13 @@ func (e *MapEditor) wizardDefaults(condition bool, i int) []string {
 			out = append(out, strconv.FormatInt(e.variableDefault(), 10))
 		case wpItem, wpStructure, wpSpell, wpProperty, wpDoll:
 			out = append(out, strconv.FormatInt(e.registryChoices(condition, it, len(out)-1, p.def)[0].Value, 10))
+		case wpRegister, wpEntry:
+			n := p.def
+			register := it.registerText(func(k int) string { return out[k] })
+			if c := e.documentChoices(p.kind, register, p.def); len(c) > 0 {
+				n = c[0].Value
+			}
+			out = append(out, strconv.FormatInt(n, 10))
 		case wpGlobal:
 			out = append(out, e.firstGlobal(condition, it, len(out)-1))
 		case wpDialogue:
@@ -858,6 +867,109 @@ func (e *MapEditor) wizardDefaults(condition bool, i int) []string {
 func (e *MapEditor) registryChoices(condition bool, it wizItem, k int, value int64) []InspectionChoice {
 	types, at, _ := it.itemSlots(it.params[k].right)
 	return e.parameterChoices(e.nodeParameterKind(scriptView{condition: condition}, it.opcode, types, at[k]), value)
+}
+
+// registerText is the text of it's register parameter among a row's field
+// texts, where field k+1 is parameter k; "" for an item that names none.
+func (it wizItem) registerText(text func(int) string) string {
+	for k, p := range it.params {
+		if p.kind == wpRegister {
+			return text(k + 1)
+		}
+	}
+	return ""
+}
+
+// documentChoices are the open mod's registers, or the entries of register,
+// with value kept as a number when it is none of them; nil when the mod
+// declares none, and the parameter is then typed.
+func (e *MapEditor) documentChoices(kind wizParamKind, register string, value int64) []InspectionChoice {
+	key, of := ScriptRegisterParameter, int64(0)
+	if kind == wpEntry {
+		key = ScriptEntryParameter
+		of, _ = strconv.ParseInt(strings.TrimSpace(register), 10, 64)
+	}
+	var out []InspectionChoice
+	found := false
+	for _, t := range e.doc.Script.Targets[key] {
+		if int64(t.Of) == of {
+			out = append(out, InspectionChoice{t.ChoiceValue(), t.ChoiceText()})
+			found = found || t.ChoiceValue() == value
+		}
+	}
+	if len(out) > 0 && !found {
+		out = append(out, InspectionChoice{value, strconv.FormatInt(value, 10)})
+	}
+	return out
+}
+
+// documentRole is the document parameter node slot s holds by its
+// signature's role, the word the wizard's items name it by; 0 for any other.
+func (e *MapEditor) documentRole(condition bool, opcode, command uint32, s int) wizParamKind {
+	if sig, ok := e.doc.Script.Catalog.signature(condition, opcode, command); ok {
+		if k := presetFields[sig[s].Role].kind; k == wpRegister || k == wpEntry {
+			return k
+		}
+	}
+	return 0
+}
+
+// nodeRegister is the text of a node's register slot, "" where it has none.
+func (e *MapEditor) nodeRegister(condition bool, opcode, command uint32, text func(int) string) string {
+	for s := range 10 {
+		if e.documentRole(condition, opcode, command, s) == wpRegister {
+			return text(s)
+		}
+	}
+	return ""
+}
+
+// syncNodeEntry lists the open node's entry choices again from the register
+// its fields now hold.
+func (e *MapEditor) syncNodeEntry(condition bool, opcode, command uint32, text map[string]string) {
+	o := &e.obj
+	register := e.nodeRegister(condition, opcode, command, func(s int) string { return text[fmt.Sprintf("value%d", s)] })
+	for s := range 10 {
+		if e.documentRole(condition, opcode, command, s) != wpEntry {
+			continue
+		}
+		key := fmt.Sprintf("value%d", s)
+		n, _ := strconv.ParseInt(strings.TrimSpace(text[key]), 10, 64)
+		for i := range o.fields {
+			if o.fields[i].Key == key {
+				o.fields[i].Choices = e.documentChoices(wpEntry, register, n)
+			}
+		}
+	}
+}
+
+// syncEntryFields lists each open entry field's choices again from the
+// register its row now has.
+func (e *MapEditor) syncEntryFields() {
+	o := &e.obj
+	w := o.wiz
+	for r, row := range w.rows {
+		if row.item < 0 {
+			continue
+		}
+		it := e.wizItems(row.condition)[row.item]
+		for k, p := range it.params {
+			if p.kind != wpEntry {
+				continue
+			}
+			text := row.vals[k+1]
+			if row.item == row.origItem && k+1 < len(row.orig) {
+				text = row.orig[k+1]
+			}
+			key := w.wizardKey(r, fmt.Sprintf("p%d", k))
+			for i := range o.fields {
+				if o.fields[i].Key == key {
+					o.fields[i] = e.paramField(row.condition, row.item, k, text, it.registerText(func(k int) string { return row.vals[k] }))
+					o.fields[i].Key = key
+				}
+			}
+		}
+	}
 }
 
 // multiplayer reports a map whose player capacity is above one: a hero
@@ -975,7 +1087,7 @@ func (e *MapEditor) wizardRowFields() {
 		}
 		it := items[row.item]
 		for k := range it.params {
-			f := e.paramField(row.condition, row.item, k, text(k+1))
+			f := e.paramField(row.condition, row.item, k, text(k+1), it.registerText(func(k int) string { return row.vals[k] }))
 			f.Key = w.wizardKey(r, fmt.Sprintf("p%d", k))
 			o.fields = append(o.fields, f)
 			o.buf = append(o.buf, row.vals[k+1])
@@ -991,8 +1103,8 @@ func (e *MapEditor) wizardRowFields() {
 
 // paramField is the field of parameter k of item i whose text is value: a
 // choice of what the parameter can name, or typed text. The wizard's rows
-// ask a parameter through it.
-func (e *MapEditor) paramField(condition bool, i, k int, value string) InspectionField {
+// ask a parameter through it; register is the row's register text.
+func (e *MapEditor) paramField(condition bool, i, k int, value, register string) InspectionField {
 	it := e.wizItems(condition)[i]
 	p := it.params[k]
 	f := InspectionField{Label: e.word(p.labelWord)}
@@ -1004,6 +1116,12 @@ func (e *MapEditor) paramField(condition bool, i, k int, value string) Inspectio
 	case wpVariable, wpItem, wpStructure, wpSpell, wpProperty, wpGlobal, wpDoll:
 		f.Value = n
 		f.Choices = e.registryChoices(condition, it, k, n)
+	case wpRegister, wpEntry:
+		if c := e.documentChoices(p.kind, register, n); len(c) > 0 {
+			f.Value, f.Choices = n, c
+		} else {
+			f.Text, f.TextValue = true, value
+		}
 	case wpHero:
 		f.Value = n
 		f.Choices = e.dialogueHeroChoices()
@@ -1242,6 +1360,8 @@ func (e *MapEditor) rewizard() {
 	if rebuilt {
 		e.wizardRefill()
 		o.open = -1
+	} else {
+		e.syncEntryFields()
 	}
 }
 

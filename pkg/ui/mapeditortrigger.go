@@ -638,7 +638,10 @@ func (e *MapEditor) nodeFields(v scriptView, types [10]uint32, opcode, command u
 			f.Value = 0
 		}
 		kind := e.nodeParameterKind(v, opcode, types, s)
+		document := e.documentRole(v.condition, opcode, command, s)
 		switch {
+		case document != 0:
+			f.Choices = e.documentChoices(document, e.nodeRegister(v.condition, opcode, command, func(j int) string { return strconv.FormatInt(int64(int32(n.Values[j])), 10) }), f.Value)
 		case kind == ScriptMessageParameter:
 			f.Label = e.word("editor.message.parameter")
 			f.Choices = e.parameterChoices(kind, f.Value)
@@ -747,6 +750,7 @@ func (e *MapEditor) retypeNode() {
 	opcode, command = e.formKey(v.condition, opcode, command, text)
 	key := [2]int64{opcode, command}
 	if key == o.signature {
+		e.syncNodeEntry(v.condition, uint32(opcode), uint32(command), text)
 		return
 	}
 	o.signature = key

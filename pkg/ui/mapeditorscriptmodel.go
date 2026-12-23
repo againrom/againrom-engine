@@ -130,6 +130,9 @@ const (
 	ScriptDollParameter = scriptprofile.ParamDoll
 	// The class the hero class check names.
 	ScriptHeroClassParameter = scriptprofile.ParamHeroClass
+	// A register of the open mod's documents and an entry of one.
+	ScriptRegisterParameter = scriptprofile.ParamRegister
+	ScriptEntryParameter    = scriptprofile.ParamEntry
 )
 
 // operations are the catalog's operations of a family.
@@ -253,6 +256,8 @@ type InspectionScriptTarget struct {
 	Members int
 	Name    string
 	Choice  string
+	// Of is the register an entry target belongs to.
+	Of uint32
 	// NewChoice is the create row's marker this target stands for, 0 for a
 	// record.
 	NewChoice int64

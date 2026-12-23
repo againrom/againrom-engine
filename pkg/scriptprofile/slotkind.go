@@ -27,6 +27,11 @@ const (
 	ParamDoll
 	// ParamHeroClass is the class the hero class check names.
 	ParamHeroClass
+	// ParamRegister and ParamEntry are a register of the open mod's
+	// documents and an entry of one: lists the trigger wizard offers. No slot
+	// reads as either.
+	ParamRegister
+	ParamEntry
 )
 
 // objectiveKind is the kind action 36's slot has: its first number names

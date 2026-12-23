@@ -202,6 +202,7 @@ modder or developer can notice gets no entry.
 - [ROM1] You can now make a weapon that poisons the one it wounds with no cloud on the ground: on a first game map, in the weapon's spell list choose Poison Cloud with "no cloud" and set its power. The map is then saved as an .almx.
 - [BASE] A spell ordered during a blow or a step now takes its whole casting time once it begins; before, it went off one tick early.
 - [ROM2] An order given at the moment the computer's groups decide now acts after their decision, and a computer patrol breaks off in its own group's turn; before, your order came first and all patrols broke off together at the end.
+- [BASE] Editor: the trigger wizard and node Details name the mod documents and entries, the World map page sets where a mission road starts and draws every road of a split party, an inserted mission may take any free number, and a mod campaign that lists a mission 1 to 9 in a later chapter is warned.
 
 ### For developers
 

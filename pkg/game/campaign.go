@@ -89,6 +89,8 @@ const (
 // the standing rule against hardcoding applied to the one place a literal
 // ladder would have been easiest.
 type Campaign struct {
+	// movedSides are the sides 1 to 9 a later chapter of the registry listed.
+	movedSides []movedSide
 	// Last retains each installed LastMission flag, including side sections.
 	Last map[int]bool
 	// Declared is [General] TotalMissions as the file states it, or zero
@@ -457,6 +459,13 @@ func (c Campaign) settleChapterZeroSides() Campaign {
 			continue
 		}
 		ch := chapters[n]
+		if n > target {
+			for _, m := range slices.Concat(ch.Inn[:min(len(ch.Inn), len(ch.InnNPC))], ch.Shop, ch.School) {
+				if isChapterZeroSide(m) {
+					c.movedSides = append(c.movedSides, movedSide{side: m, from: n, to: target})
+				}
+			}
+		}
 		var inn, npc []int
 		for i, m := range ch.Inn {
 			switch {
@@ -485,6 +494,22 @@ func (c Campaign) settleChapterZeroSides() Campaign {
 	chapters[target] = dest
 	c.Chapters = chapters
 	return c
+}
+
+// movedSide is a side mission 1 to 9 a later chapter from listed, which the
+// town of chapter to offers instead.
+type movedSide struct{ side, from, to int }
+
+// movedSideWarnings names each of them for the author of the campaign whose
+// registry is at.
+func (c Campaign) movedSideWarnings(at mod.Source) mod.Warnings {
+	var out mod.Warnings
+	for _, s := range c.movedSides {
+		err := at.Errorf("mission %d is listed by chapter %d, but a mission numbered 1 to 9 is offered in the first town (chapter %d); "+
+			"for a later town take it off the list and add the mission in mods.toml under another number with a town row", s.side, s.from, s.to)
+		out = append(out, mod.Refuse("editor.mod.warn.zeroside", err, s.side, s.from, s.to))
+	}
+	return out
 }
 
 // FirstMission is the lowest main mission the registry declares, the one a

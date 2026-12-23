@@ -133,6 +133,22 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 		}
 		out[ui.ScriptGlobalParameter] = append(out[ui.ScriptGlobalParameter], ui.InspectionScriptTarget{Record: -1, Name: x.word("editor.param.newglobal"), NewChoice: ui.NewGlobalChoice})
 	}
+	// The document operations offer the open mod's registers and entries.
+	for _, r := range x.modRegisterList(w) {
+		id := uint32(r.ID)
+		add(ui.ScriptRegisterParameter, id, -1, r.Name, fmt.Sprintf("%d: %s", id, r.Name), 0)
+		for _, e := range r.Entries {
+			name, _, _ := strings.Cut(e.Text, "\n")
+			if e.Picture != "" {
+				name = e.Picture
+			}
+			if runes := []rune(name); len(runes) > 48 {
+				name = string(runes[:48]) + "..."
+			}
+			add(ui.ScriptEntryParameter, uint32(e.ID), -1, name, fmt.Sprintf("%d: %s", e.ID, name), 0)
+			out[ui.ScriptEntryParameter][len(out[ui.ScriptEntryParameter])-1].Of = id
+		}
+	}
 	// The change-doll action offers the mod's dolls, then the unit's own doll.
 	for _, r := range x.modDollList(w) {
 		add(ui.ScriptDollParameter, uint32(mod.DollValue(r.Figure, r.Face)), -1, dollName(r), "", 0)

@@ -1918,7 +1918,8 @@ moves no one. This holds for the main party too, so a companion in the main
 party follows it. A join sets the joining companion's place to the town
 (DIV-6730). A leave changes nothing. A row's `road-from` forces the origin
 of its mission to the named mission's point for the whole party, whatever
-the places say (DIV-6731).
+the places say (DIV-6731). The editor's World map page sets it (Road starts
+at).
 
 The road is walked by the party that plays the next mission, its row's
 `party` (the main party without one). The main party's road is unchanged:

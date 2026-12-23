@@ -634,6 +634,8 @@ type ModMissionPlace struct {
 	Passage        string
 	BriefingScreen string
 	MapPoint       *ModMapPoint
+	// RoadFrom is the mission the row's road starts from, 0 for none.
+	RoadFrom int
 }
 
 // ModMapPoint is a row's map-point: a registry object counted from 1, the
@@ -760,6 +762,9 @@ func (e *MapEditor) modMissionRow(p ModMissionPlace, route bool) map[string]any 
 	}
 	if p.BriefingScreen != "" {
 		row["briefing-screen"] = p.BriefingScreen
+	}
+	if p.RoadFrom != 0 {
+		row["road-from"] = p.RoadFrom
 	}
 	if mp := p.MapPoint; mp != nil {
 		point := map[string]any{}

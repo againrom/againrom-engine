@@ -50,6 +50,6 @@ Release tests at the release: `TestReleaseEditorPublishedModChainSAV`,
 
 ## Open debt
 
-- The editor takes an inserted number between the mission it follows and that mission's successor (11 to 19
-  after 10); the owner's word allows any free number. Waits for a backlog item.
+- A typed number that a link leads into must be above the main mission the campaign stands on: the mod
+  reader refuses a lower one. The number the editor offers lies between the mission and its successor.
 - Switching off an inserted mission while the row before it still links to it refuses the mod.

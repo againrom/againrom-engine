@@ -364,6 +364,11 @@ func TestCampaignGraphAddMapAfterListsOnlyAcceptedAnchors(t *testing.T) {
 	if err := graphAddMap(t, s, e, "map", "maps/detour.alm", "how", "1", "after", "32"); err != nil {
 		t.Fatalf("the linked mission was refused as an anchor: %v", err)
 	}
+	// A link into a number at or below the main mission is the reader's refusal.
+	added := "campaign." + strconv.Itoa(s.workspace.Project.Missions[len(s.workspace.Project.Missions)-1].Number)
+	if _, err := s.SetWorkspaceField(added, "number", "5"); err == nil || !strings.Contains(err.Error(), "current main mission 10") {
+		t.Fatalf("number 5 behind a link: %v", err)
+	}
 }
 
 // What the form wrote after a mission, the game plays next: the win of that

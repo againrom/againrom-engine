@@ -378,14 +378,19 @@ func (s *mapInspectionEdits) handOut(w *editorWorkspaceState, rows []town.OfferR
 	return next, err
 }
 
+// freeMissionNumber is the number of the mission placed after from and before
+// until (0: none). A requested number may be any number of a side mission
+// that neither the install nor the open mod uses; one the editor offers
+// itself lies between the two.
 func (s *mapInspectionEdits) freeMissionNumber(w *editorWorkspaceState, c Campaign, from, until, old int, file, requested string) (int, error) {
-	lo, hi := from+1, 65535
+	const first, last = 1, 65535
+	lo, hi := from+1, last
 	if until > 0 {
 		hi = min(hi, until-1)
 	}
 	reason := func(n int) string {
 		switch {
-		case n < lo || n > hi:
+		case n < first || n > last:
 			return "bounds"
 		case n%mainMissionStride == 0:
 			return "main"
@@ -408,12 +413,13 @@ func (s *mapInspectionEdits) freeMissionNumber(w *editorWorkspaceState, c Campai
 				return n, nil
 			}
 		}
-		return 0, wordErr("editor.graph.range", requested, wordRef("editor.graph.number."+why), lo, hi)
+		return 0, wordErr("editor.graph.range", requested, wordRef("editor.graph.number."+why), first, last)
 	}
-	if named, ok := (mod.MissionPlace{Map: file}).NamedNumber(); ok && reason(named) == "" {
+	offered := func(n int) bool { return n >= lo && n <= hi && reason(n) == "" }
+	if named, ok := (mod.MissionPlace{Map: file}).NamedNumber(); ok && offered(named) {
 		return named, nil
 	}
-	if reason(old) == "" {
+	if offered(old) {
 		return old, nil
 	}
 	for n := lo; n <= hi; n++ {

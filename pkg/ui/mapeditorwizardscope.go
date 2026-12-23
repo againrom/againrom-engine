@@ -239,6 +239,11 @@ func (e *MapEditor) wizardItemScope(r int, at map[string]int, heroes *bool, drop
 					*heroes = true
 				}
 			}
+		case wpRegister, wpEntry:
+			if len(o.fields[i].Choices) > 0 {
+				param.flag("choose")
+				param.Values["value"] = choiceText(o.fields[i], o.buf[i])
+			}
 		case wpCell:
 			if wr.condition && it.hasRadius() {
 				param.flag("area")

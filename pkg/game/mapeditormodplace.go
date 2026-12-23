@@ -42,7 +42,7 @@ func (s *mapInspectionEdits) ModMissionPlaces() []ui.ModMissionPlace {
 			}
 			p.Adjust = append(p.Adjust, r)
 		}
-		p.Passage, p.BriefingScreen = m.Passage, m.BriefingScreen
+		p.Passage, p.BriefingScreen, p.RoadFrom = m.Passage, m.BriefingScreen, m.RoadFrom
 		if mp := m.MapPoint; mp != nil {
 			p.MapPoint = &ui.ModMapPoint{Object: mp.Object, Record: mp.Record, Point: slices.Clone(mp.Point), Rect: slices.Clone(mp.Rect)}
 		}
@@ -246,7 +246,7 @@ func (s *mapInspectionEdits) writeMissionRow(w *editorWorkspaceState, at int, fi
 			err = s.editCampaignField(w, row.Number, f.Key, f.Value)
 		case control:
 			err = s.editModControl(w, f.Key, f.Value)
-		case f.Key == "passage" || f.Key == "briefing-screen" || f.Key == "map-point":
+		case f.Key == "passage" || f.Key == "briefing-screen" || f.Key == "road-from" || f.Key == "map-point":
 			err = s.setRowPlace(w, at, f.Key, f.Value)
 		default:
 			if err = s.offeredMissionField(w, f.Key); err != nil {

@@ -28,6 +28,23 @@ func (s *mapInspectionEdits) documentText(d *editorModDocument) (func(key string
 	return d.textLookup(s.inspector.pageLanguage())
 }
 
+// modRegisterList are the registers the open mod declares, as the project w
+// holds them; none without an open mod or a readable documents file.
+func (x *MapInspector) modRegisterList(w *editorWorkspaceState) []mod.DocumentRegister {
+	if x.mod == nil {
+		return nil
+	}
+	var d *editorModDocument
+	if w != nil {
+		d = w.Project
+	}
+	held, err := x.heldRows(d, (&mapInspectionEdits{inspector: x}).documentText, mod.DocumentsFile)
+	if err != nil {
+		return nil
+	}
+	return held.Documents.Registers
+}
+
 // documentFiles are the files a Documents page step writes.
 func documentFiles() []string { return append([]string{mod.DocumentsFile}, textFiles()...) }
 

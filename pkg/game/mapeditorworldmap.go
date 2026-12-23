@@ -21,6 +21,7 @@ const (
 	worldMapMissionKey  = "mission"
 	worldMapPassageKey  = "passage"
 	worldMapBriefingKey = "briefing-screen"
+	worldMapRoadKey     = "road-from"
 	worldMapKey         = "map"
 	worldMapClearKey    = "clear"
 )
@@ -142,7 +143,7 @@ func (s *mapInspectionEdits) worldMapFields() []ui.InspectionField {
 	// opens, once. The first mission and one a win opens show their choices,
 	// then what they give.
 	if trip.chosen {
-		out = append(out, x.passageFields(b, chosen, trip)...)
+		out = append(out, x.passageFields(b, chosen, numbers, marks, trip)...)
 	}
 	out = append(out, x.pageLine(ui.NoteInfo, "road", "", trip.line))
 	play := ui.InspectionField{Key: ui.WorldMapPlayKey, Label: x.word("editor.worldmap.play"), Meaning: x.word("editor.worldmap.play.hint"), Action: true}
@@ -195,10 +196,11 @@ func (x *MapInspector) worldMapEntries(flow *campaignFlow) worldMapEntryBuilder 
 	return worldMapEntryBuilder{assets: x.worldMapArt(), in: in, rows: &flow.missions}
 }
 
-// passageFields are the choices of how mission n opens: its passage and the
-// briefing scroll before it, with a warning when the scroll has no text to
-// hold. The one builder of both choices.
-func (x *MapInspector) passageFields(b worldMapEntryBuilder, n int, trip worldMapTrip) []ui.InspectionField {
+// passageFields are the choices of how mission n opens: its passage, where
+// its road starts (any other placed mission of numbers; a new game's road
+// starts at the party's town) and the briefing scroll before it, with a
+// warning when the scroll has no text to hold. The one builder of them.
+func (x *MapInspector) passageFields(b worldMapEntryBuilder, n int, numbers []int, marks []ui.WorldMapMark, trip worldMapTrip) []ui.InspectionField {
 	row := mod.Mission{}
 	if r := b.missionRow(n); r != nil {
 		row = *r
@@ -223,7 +225,19 @@ func (x *MapInspector) passageFields(b worldMapEntryBuilder, n int, trip worldMa
 		return []ui.InspectionField{passage, {Key: worldMapBriefingKey, Label: briefing.Label, ReadOnly: true, Text: true, TextValue: off,
 			Lines: []ui.InspectionLine{{Text: off}}}}
 	}
-	out := []ui.InspectionField{passage, briefing}
+	out := []ui.InspectionField{passage}
+	if !trip.start && (row.Passage == "" || row.Passage == mod.PassageMap) {
+		road := ui.InspectionField{Key: worldMapRoadKey, Label: x.word("editor.worldmap.roadfrom"), Meaning: x.word("editor.worldmap.roadfrom.hint"),
+			Value: int64(row.RoadFrom), Choices: []ui.InspectionChoice{x.textChoice(0, x.word("editor.worldmap.roadfrom.default"))}}
+		for _, m := range numbers {
+			placed := slices.ContainsFunc(marks, func(k ui.WorldMapMark) bool { return k.Number == m && k.Placed })
+			if m != n && placed || m == row.RoadFrom {
+				road.Choices = append(road.Choices, x.textChoice(int64(m), strconv.Itoa(m)))
+			}
+		}
+		out = append(out, road)
+	}
+	out = append(out, briefing)
 	if row.BriefingScreen == mod.BriefingScroll && !b.briefingHeld(n) {
 		out = append(out, x.pageLine(ui.NoteWarning, "nobriefing", "", fmt.Sprintf(x.word("editor.worldmap.briefing.empty"), n)))
 	}
@@ -297,10 +311,25 @@ func (s *mapInspectionEdits) worldMapRoad(flow *campaignFlow, b worldMapEntryBui
 		t.line = line("brief")
 	case p.crossOnly:
 		t.line = line("cross")
-	case len(p.origins) == 0 || !point(p.origins[0]):
-		p.crossOnly, t.line = true, line("stands")
 	default:
-		t.from, t.line = worldMapEntry{place: p.origins[0], point: "registry"}, line("map", p.origins[0].id)
+		// A split party has a road from each origin: the picture starts one at
+		// every origin with a point, the first of them as the party's.
+		p.origins = slices.DeleteFunc(slices.Clone(p.origins), func(o partyPlace) bool { return !point(o) })
+		switch len(p.origins) {
+		case 0:
+			p.crossOnly, t.line = true, line("stands")
+		case 1:
+			t.line = line("map", p.origins[0].id)
+		default:
+			ids := make([]string, len(p.origins))
+			for i, o := range p.origins {
+				ids[i] = strconv.Itoa(o.id)
+			}
+			t.line = line("split", strings.Join(ids, ", "))
+		}
+		if len(p.origins) > 0 {
+			t.from = worldMapEntry{place: p.origins[0], point: "registry"}
+		}
 	}
 	if start {
 		t.from = home
@@ -349,7 +378,11 @@ func (s *mapInspectionEdits) worldMapView(b worldMapEntryBuilder, numbers []int,
 	v := st.view(s.inspector.worldMapViewInput(st))
 	v.HideScrolls = true
 	if s.worldPlay == nil {
+		// Every road is drawn whole, a longer one past the first one's end too.
 		v.RouteShown = len(v.Route)
+		for _, road := range v.Roads {
+			v.RouteShown = max(v.RouteShown, len(road))
+		}
 	}
 	if stands := trip.passage.kind == passageMap && !trip.cross || trip.start; !trip.play || !stands {
 		// The page knows no place the party stands at: its flag is off the map.
@@ -524,6 +557,8 @@ func (s *mapInspectionEdits) setWorldMapField(key, value string) (*ui.Inspection
 		if i, err := strconv.Atoi(v); err == nil && i >= 0 && i < len(worldMapPassages) {
 			v = worldMapPassages[i]
 		}
+	case worldMapRoadKey:
+		field = "road-from"
 	case worldMapBriefingKey:
 		field = "briefing-screen"
 		if i, err := strconv.Atoi(v); err == nil && i >= 0 && i < len(worldMapBriefings) {
@@ -609,6 +644,18 @@ func (s *mapInspectionEdits) setRowPlace(w *editorWorkspaceState, at int, key, v
 			return wordErr("editor.worldmap.err.passage", value)
 		}
 		m.Passage = value
+		return nil
+	case "road-from":
+		from := 0
+		if value != "" && value != "0" {
+			numbers, _ := s.worldMapMissions()
+			n, err := strconv.Atoi(value)
+			if err != nil || n == m.Number || !slices.Contains(numbers, n) {
+				return wordErr("editor.worldmap.err.roadfrom", value)
+			}
+			from = n
+		}
+		m.RoadFrom = from
 		return nil
 	case "briefing-screen":
 		if value != "" && !slices.Contains(mod.BriefingScreens, value) {
