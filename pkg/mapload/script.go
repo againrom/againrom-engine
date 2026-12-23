@@ -356,6 +356,17 @@ var (
 	SecondGameScript = ScriptCompiler{ops: scriptprofile.OpsSecond, build: sim.NewROM2Script}
 )
 
+// scriptCompilers is the compiler of each map grammar.
+var scriptCompilers = [...]*ScriptCompiler{alm.FirstFormat: &FirstGameScript, alm.SecondFormat: &SecondGameScript}
+
+// ScriptCompilerOf is the compiler of the scripts of a map in grammar f.
+func ScriptCompilerOf(f alm.Format) ScriptCompiler { return *scriptCompilers[f] }
+
+// OperationName is the name of an operation in the compiler's vocabulary.
+func (c ScriptCompiler) OperationName(condition bool, opcode uint32) string {
+	return ScriptOperationNameIn(c.ops, condition, opcode)
+}
+
 // Compile compiles a map's script into the program pkg/sim runs.
 //
 // A map carrying no script compiles to no script and an empty report, which is

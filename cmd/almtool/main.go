@@ -1,5 +1,6 @@
-// Command almtool inspects ROM1 .alm maps (developer tool). It reads a raw
-// .alm file from disk, decodes it with pkg/formats/alm, and dumps the result for
+// Command almtool inspects .alm maps of both games (developer tool). It reads a raw
+// .alm file from disk, decodes it with pkg/formats/alm in the grammar its header
+// declares, and dumps the result for
 // verification against a lawful install. It is developer-run only and is never
 // part of the test suite; it writes no asset and embeds no install path.
 //
@@ -8,7 +9,8 @@
 //	almtool info    <file.alm>              header, per-record typeId + payloadSize, tiling check
 //	almtool meta    <file.alm>              W, H, name, description, content counts
 //	almtool grid    <file.alm> <layer>      dump a grid layer: tiles | alt | overlay
-//	almtool content <file.alm>              type5 names, type4/type6 counts + sample X/Y, type7 entryCount
+//	almtool content <file.alm> [game]       type5 names, type4/type6 counts + sample X/Y, type7 entryCount;
+//	                                        with a game folder every structure and unit by name
 //	almtool roster  <file.alm>              the player roster and the diplomacy matrix it authors:
 //	                                        per record its 1-based slot, name, owned placements and
 //	                                        sixteen raw words, then the effective matrix
@@ -16,8 +18,9 @@
 //	almtool pass    <file.alm>              census of the derived passability plane: per byte value, per mover, per arm
 //	almtool script  <file.alm>              the map's authored mission script: the decoded nodes, the compiled
 //	                                        program, and every arm this build cannot evaluate
-//	almtool loot    <file.alm>              the map's authored loot (type8): per record its kind, cell,
-//	                                        gold and elements, and a closing census
+//	almtool loot    <file.alm> [game]       the map's authored loot (type8): per record its kind, cell,
+//	                                        gold and elements, and a closing census; with a game
+//	                                        folder every element by name
 package main
 
 import (
@@ -28,6 +31,7 @@ import (
 	"againrom/internal/toolbytes"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
+	"againrom/pkg/ui"
 )
 
 func main() {
@@ -36,6 +40,11 @@ func main() {
 		os.Exit(2)
 	}
 	cmd, path := os.Args[1], os.Args[2]
+
+	root := ""
+	if len(os.Args) > 3 {
+		root = os.Args[3]
+	}
 
 	var err error
 	switch cmd {
@@ -50,7 +59,7 @@ func main() {
 		}
 		err = cmdGrid(path, os.Args[3])
 	case "content":
-		err = cmdContent(path)
+		err = cmdContent(path, root)
 	case "roster":
 		err = cmdRoster(path)
 	case "roundtrip":
@@ -60,7 +69,7 @@ func main() {
 	case "script":
 		err = cmdScript(path)
 	case "loot":
-		err = cmdLoot(path)
+		err = cmdLoot(path, root)
 	default:
 		usage()
 		os.Exit(2)
@@ -72,7 +81,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: almtool <info|meta|grid|content|roster|roundtrip|pass|script|loot> <file.alm> [layer]")
+	fmt.Fprintln(os.Stderr, "usage: almtool <info|meta|grid|content|roster|roundtrip|pass|script|loot> <file.alm> [layer (grid) | game folder (content, loot)]")
 }
 
 func loadMap(path string) (*alm.Map, []byte, error) {
@@ -80,7 +89,7 @@ func loadMap(path string) (*alm.Map, []byte, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	m, err := alm.Open(data)
+	m, err := alm.OpenFormat(data, alm.FormatOf(data))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -99,7 +108,7 @@ func cmdInfo(path string) error {
 	total := 20 // file header
 	for i, r := range m.Records {
 		fmt.Printf("  [%d] typeId=%d payloadSize=%d\n", i, r.TypeID, r.PayloadSize)
-		total += 20 + int(r.PayloadSize)
+		total += 20 + int(alm.PayloadExtent(alm.FormatOf(data), r.TypeID, r.PayloadSize))
 	}
 	fmt.Printf("tiling: 20 + sum(20+payloadSize) = %d, file size = %d (%s)\n",
 		total, len(data), okStr(total == len(data)))
@@ -167,8 +176,12 @@ func dumpU8(cells []byte, w, h int) {
 	}
 }
 
-func cmdContent(path string) error {
+func cmdContent(path, root string) error {
 	m, _, err := loadMap(path)
+	if err != nil {
+		return err
+	}
+	d, err := inspectNamed(path, root)
 	if err != nil {
 		return err
 	}
@@ -177,16 +190,34 @@ func cmdContent(path string) error {
 		fmt.Printf("  [%d] %q scalar=%d\n", i, alm.PlayerNameText.Decode([]byte(g.Name)), g.Scalar)
 	}
 
+	// Without names a sample of eight; with them every record.
+	shown := func(n int) int {
+		if d != nil {
+			return n
+		}
+		return min(n, 8)
+	}
+	structures, units := recordNames(d, ui.KindStructure), recordNames(d, ui.KindUnit)
+	named := func(names map[int]string, i int) string {
+		if d == nil {
+			return ""
+		}
+		return fmt.Sprintf(" name=%q", names[i])
+	}
+
 	fmt.Printf("objects (type4): %d\n", len(m.Objects))
-	for i := 0; i < len(m.Objects) && i < 8; i++ {
+	for i := range shown(len(m.Objects)) {
 		o := m.Objects[i]
-		fmt.Printf("  [%d] tile=(%d,%d) kind=%#x ext=%v\n", i, o.X>>8, o.Y>>8, o.Kind, o.Ext != nil)
+		fmt.Printf("  [%d] tile=(%d,%d) kind=%#x ext=%v%s\n", i, o.X>>8, o.Y>>8, o.Kind, o.Ext != nil, named(structures, i))
 	}
 
 	fmt.Printf("units (type6): %d\n", len(m.Units))
-	for i := 0; i < len(m.Units) && i < 8; i++ {
+	for i := range shown(len(m.Units)) {
 		u := m.Units[i]
-		fmt.Printf("  [%d] tile=(%d,%d)\n", i, u.X>>8, u.Y>>8)
+		fmt.Printf("  [%d] tile=(%d,%d) class=%d%s\n", i, u.X>>8, u.Y>>8, u.ClassID, named(units, i))
+	}
+	if d == nil {
+		fmt.Println(namesHint)
 	}
 
 	fmt.Printf("triggers (type7): entryCount=%d body=%d bytes\n", m.Triggers.EntryCount, len(m.Triggers.Body))
@@ -213,7 +244,7 @@ func cmdRoundtrip(path string) error {
 	if err != nil {
 		return err
 	}
-	doc, err := alm.OpenDocument(data)
+	doc, err := alm.OpenDocument(data, alm.FormatOf(data))
 	if err != nil {
 		return err
 	}

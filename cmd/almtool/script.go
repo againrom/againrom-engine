@@ -64,7 +64,7 @@ const (
 )
 
 func cmdScript(path string) error {
-	m, _, err := loadMap(path)
+	m, data, err := loadMap(path)
 	if err != nil {
 		return err
 	}
@@ -93,7 +93,9 @@ func cmdScript(path string) error {
 	// is what this verb is for: the tool says what it cannot resolve instead of
 	// resolving it wrongly.
 	refs := mapload.ScriptRefs{Units: mapload.ScriptUnits(m, nil), Structures: mapload.ScriptStructures(m)}
-	s, rep, err := mapload.FirstGameScript.Compile(m, refs)
+	format := alm.FormatOf(data)
+	compiler := mapload.ScriptCompilerOf(format)
+	s, rep, err := compiler.Compile(m, refs)
 	if err != nil {
 		return err
 	}
@@ -182,7 +184,7 @@ func cmdScript(path string) error {
 	// IT IS WRITTEN INLINE rather than as functions taking the compiled types.
 	// internal/archtest's DAG refuses cmd/almtool -> pkg/sim, so no signature in
 	// this file may name ScriptTrigger, ScriptCheck or ScriptInstant; the values
-	// are reachable through mapload.FirstGameScript.Compile's return without naming their
+	// are reachable through the compiler's return without naming their
 	// types, and closures keep it that way. The three helpers below take plain
 	// int32 for the same reason.
 	triggers, allChecks, allInstants := s.Triggers(), s.Checks(), s.Instants()
@@ -300,6 +302,13 @@ func cmdScript(path string) error {
 		return "unresolved: " + strings.Join(parts, "; ")
 	}
 
+	opName := func(condition bool, op int32) string {
+		if format != alm.SecondFormat {
+			return ""
+		}
+		return " (" + compiler.OperationName(condition, uint32(op)) + ")"
+	}
+
 	printRegister := func(r int32) {
 		w := writers[r]
 		if len(w) == 0 {
@@ -323,8 +332,8 @@ func cmdScript(path string) error {
 			if badCheck[int32(ci)] {
 				gap = " [not implemented]"
 			}
-			fmt.Printf("      register %d <- check %d (authored node %d), opcode %d, %s%s\n",
-				r, ci, nodeID(ci), c.Op, refNote(ci), gap)
+			fmt.Printf("      register %d <- check %d (authored node %d), opcode %d%s, %s%s\n",
+				r, ci, nodeID(ci), c.Op, opName(true, c.Op), refNote(ci), gap)
 		}
 	}
 
@@ -374,6 +383,9 @@ func cmdScript(path string) error {
 				continue
 			}
 			note := instantNote(allInstants[n].Op)
+			if format == alm.SecondFormat {
+				note = opName(false, allInstants[n].Op)
+			}
 			if badInstant[n] {
 				note += " [not implemented]"
 			}

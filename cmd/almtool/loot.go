@@ -6,13 +6,17 @@ import (
 	"againrom/pkg/formats/alm"
 )
 
-func cmdLoot(path string) error {
+func cmdLoot(path, root string) error {
 	m, _, err := loadMap(path)
 	if err != nil {
 		return err
 	}
 
 	loot, err := m.Loot()
+	if err != nil {
+		return err
+	}
+	d, err := inspectNamed(path, root)
 	if err != nil {
 		return err
 	}
@@ -35,8 +39,12 @@ func cmdLoot(path string) error {
 			i, kind, r.CellX(), r.CellY(), r.Gold, len(r.Elements))
 		for j, e := range r.Elements {
 			code := e.ItemCode()
-			fmt.Printf("      element[%d] code=%#04x class=%d index=%d\n",
-				j, code, alm.ItemClass(code), alm.ItemIndex(code))
+			named := ""
+			if name, ok := itemName(d, code); ok {
+				named = fmt.Sprintf(" name=%q", name)
+			}
+			fmt.Printf("      element[%d] code=%#04x class=%d index=%d%s\n",
+				j, code, alm.ItemClass(code), alm.ItemIndex(code), named)
 		}
 		elements += len(r.Elements)
 		totalGold += uint64(r.Gold)
@@ -44,5 +52,8 @@ func cmdLoot(path string) error {
 
 	fmt.Printf("census: %d record(s) (%d ground, %d stock), %d element(s), total gold=%d, payload closed exactly\n",
 		len(loot.Records), ground, stock, elements, totalGold)
+	if d == nil && elements > 0 {
+		fmt.Println(namesHint)
+	}
 	return nil
 }

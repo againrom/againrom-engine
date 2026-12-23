@@ -181,6 +181,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor calls a building's hit points by name, sets the map's starting time in hours and minutes, lets you type a player's number, and saves the map's script count.
 - [BASE] A save made while a mod's tavern offer has waited two missions or more now loads; such a save is a .savx file. Before, the game refused to load it.
 - [ROM1] On the Russian install a mod's quest talk with a payment line, and the letter yo in the documents panel, are drawn correctly.
+- [ROM2] The mod kit's map tool now opens maps of the second game, and with the game folder it names their structures, units and items.
 
 ### For map makers and modders
 

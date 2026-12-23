@@ -2743,6 +2743,23 @@ codes are 0 `==`, 1 `!=`, 2 `>`, 3 `<`, 4 `>=`, 5 `<=`, applied as
 left `op` right. `almtool script <file>` prints the record's head and each
 trigger's conditions with their groups.
 
+### Looking into a map
+
+`almtool` prints what a map file of either game holds. It reads the format the
+file's header declares. The releases and the starter do not ship it: build it
+from the engine source with `go build ./cmd/almtool`.
+
+    almtool content <map> [game folder]   players, structures, units
+    almtool loot    <map> [game folder]   sacks and shop stock
+    almtool script  <map>                 conditions, actions, triggers
+    almtool roster  <map>                 players and their relations
+
+`almtool` with no arguments lists the other commands. With the folder of the
+map's own game, `content` lists every structure and unit by name and `loot`
+names every item, as the map editor does, in that game's language. Without it
+they print numbers. A second-game `script` listing names each operation. The
+commands change no file.
+
 ### Texts inside the map
 
 An `.almx` may also hold the map's text pages in one more record, the texts
