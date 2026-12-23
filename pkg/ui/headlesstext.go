@@ -218,6 +218,9 @@ func (l Dialog) controlLabel(c noticeControl) string {
 // headlessActivateNotice presses the reply or button target names on the
 // open notice; "notice" is the Enter key, which chooses the lit reply.
 func (a *App) headlessActivateNotice(target string) error {
+	if !a.flow.noticeOpen() {
+		return fmt.Errorf("headless activate %q: map has no such active control", target)
+	}
 	if headlessSame(target, "notice") {
 		return a.HeadlessKey("enter")
 	}

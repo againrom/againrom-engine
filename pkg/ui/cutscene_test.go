@@ -127,7 +127,7 @@ func TestCutsceneMissingAndStallAreFailOpenAndMusicReturns(t *testing.T) {
 	r, w := io.Pipe()
 	a.SetCutscenes(&testCutsceneSource{stream: r})
 	a.PlayCutscene("stall")
-	if scene, _, _ := a.musicScene(); scene != MusicSilent {
+	if next, _ := a.musicRequest(); next.scene != MusicSilent {
 		t.Fatal("music continues under movie")
 	}
 	now := time.Unix(10, 0)
@@ -139,7 +139,7 @@ func TestCutsceneMissingAndStallAreFailOpenAndMusicReturns(t *testing.T) {
 	if a.Screen() != ScreenMenu || a.CutsceneError() == nil {
 		t.Fatal("stall blocked menu")
 	}
-	if scene, _, _ := a.musicScene(); scene != MusicMenu {
+	if next, _ := a.musicRequest(); next.scene != MusicMenu {
 		t.Fatal("music not restored")
 	}
 	_ = w.Close()

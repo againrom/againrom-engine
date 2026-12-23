@@ -64,8 +64,8 @@ func firstSavePage() SavePage {
 		scrollHint: label("scroll-hint", 38, 408),
 		confirmAt:  image.Pt(42, 92), confirmWidth: 548, confirmRows: saveConfirmationRows, confirmPitch: 18,
 		confirmButtons: [3]PageButton{button(saveWriteControl, "overwrite"), button(saveDeleteControl, "delete"), button(saveCancelControl, "back")},
-		errorName:      "save dialog",
-		latchIDs:       []int{0, 1, 2, 3, 4, 5, 6, 7, 8}, ink: layout.TextColor,
+		errorName:      "save dialog", blocked: blockedPressed,
+		latchIDs: []int{0, 1, 2, 3, 4, 5, 6, 7, 8}, ink: layout.TextColor,
 	})
 }
 

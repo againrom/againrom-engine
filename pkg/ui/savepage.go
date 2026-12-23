@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"image"
 	"image/color"
 	"strings"
@@ -13,25 +14,159 @@ import (
 // kind of page has one named row; the page reads the fields and never asks
 // which game it is.
 type SavePageProfile struct {
-	// browser is the file window: the name field holds a file name, the list
-	// browses directories, every control takes the keyboard focus and a row acts
-	// when it is pressed. Any other page lists saves by label, and a press on
-	// any visible list row, including a row with no item behind it, clamps the
-	// selection to the last item, or -1 on an empty list (MENU-144).
-	browser bool
+	// rule is what the page's rows, name field, presses and keys do; nil is
+	// the slot list's.
+	rule *pageRules
 	// overwriteQuestion asks before a file is replaced. Of saves with the typed
 	// title such a page writes the chosen one, which its question names
 	// (DIV-7174); any other page writes the first listed one (R2-ENGINE-5351).
 	overwriteQuestion bool
-	// emptyChoiceCloses closes the page when Ok or a double click acts with no
-	// selection (MISSION-067).
-	emptyChoiceCloses bool
 	// pageSounds are the sounds the page's controls request.
 	pageSounds
 	// wheel steps the list by key and wheel while it is the page's list in
 	// use; hoverWheel turns it by the wheel with the pointer over it while
 	// another control holds focus. A zero hoverWheel says the page has none.
 	wheel, hoverWheel scrollSpec
+}
+
+// pageRules is what a page's rows, name field, presses and keys do. A nil
+// function is a step the page has no part in.
+type pageRules struct {
+	// lead are the rows before the saves and rowLabel is a save's row.
+	// drawable is a row's text as the list can show it. listed is the
+	// directory and the message line a listing leaves.
+	lead     func(p SavePage, dir SaveDirectory) []PickerRow
+	rowLabel func(e SaveEntry) string
+	drawable func(a *App, value string) string
+	listed   func(f *flow, dir SaveDirectory, err error) (SaveDirectory, string)
+
+	// field is the text the name field edits, and fill what a picked row puts
+	// there and whether all of it is selected. needsName keeps Ok off an empty
+	// field. target is the file Ok writes, false for none. keepsLine reports
+	// text keys that leave the message line.
+	field     func(e *pageEdit) *string
+	fill      func(e SaveEntry) (text string, selected bool)
+	needsName bool
+	target    func(v pageView) (SaveEntry, bool)
+	keepsLine func(in appInput) bool
+
+	// barReach widens the list's press rectangle over its bar. blankRows: a
+	// press below the last row picks the last item, or -1 on an empty list
+	// (MENU-144). press is a press on the rows, chosen what a chosen row does,
+	// moved what follows a choice that keys or a held pointer moved.
+	barReach  int
+	blankRows bool
+	press     func(w *loadWindow, l *Picker, onRow, rowOK bool, row int, double bool) (took, second bool)
+	chosen    func(a *App, v pageView)
+	moved     func(v pageView)
+
+	// enter is Enter ahead of the text keys; without it Enter runs the focused
+	// control after them. emptyChoice is Ok with no selection (MISSION-067).
+	enter       func(a *App, v pageView)
+	emptyChoice func(f *flow, v pageView)
+
+	// unfocused and relisted are what a lost window focus and a new listing do
+	// to the pointer's state.
+	unfocused, relisted func(w *loadWindow)
+
+	// deletable is asked again at a deletion's answer. refused follows a
+	// deletion that failed, and reselect picks a row after one that did not.
+	deletable func(f *flow, v pageView) bool
+	refused   func(v pageView)
+	reselect  func(v pageView, row int)
+
+	// noFont is the error of a draw without the installed font; nil draws the
+	// page in the built-in letters.
+	noFont error
+}
+
+// slotRules lists saves by label, fileRules browses files and directories,
+// and loadWindowRules is the slot list whose Ok with no choice closes it. They
+// are set in init because their functions reach the page that reads them.
+var slotRules, fileRules, loadWindowRules pageRules
+
+func init() {
+	slotRules = pageRules{
+		lead: func(p SavePage, _ SaveDirectory) []PickerRow {
+			return []PickerRow{{Text: p.EmptySlot, Choosable: true, Ink: p.EmptyInk}}
+		},
+		rowLabel: func(e SaveEntry) string { return e.Label },
+		drawable: (*App).drawableLoadText,
+		listed: func(f *flow, dir SaveDirectory, err error) (SaveDirectory, string) {
+			if err != nil {
+				return dir, err.Error()
+			}
+			return dir, f.msg
+		},
+		field:     func(e *pageEdit) *string { return &e.request.Label },
+		fill:      func(e SaveEntry) (string, bool) { return e.Label, false },
+		needsName: true,
+		target:    pageView.slotTarget,
+		blankRows: true,
+		press:     (*loadWindow).pressRow,
+		chosen:    func(_ *App, v pageView) { v.pick() },
+		moved:     pageView.pick,
+		enter:     (*App).acceptPage,
+		unfocused: (*loadWindow).resetPointer,
+		relisted:  (*loadWindow).resetPointer,
+		deletable: (*flow).canDeletePage,
+		reselect: func(v pageView, row int) {
+			if !v.named() {
+				v.list.Move(row)
+				return
+			}
+			v.list.Select(0)
+			v.pick()
+		},
+		noFont: errors.New("list page has no installed font"),
+	}
+	loadWindowRules = slotRules
+	loadWindowRules.emptyChoice = (*flow).cancelPage
+	fileRules = pageRules{
+		lead: func(_ SavePage, dir SaveDirectory) (rows []PickerRow) {
+			for _, name := range dir.Directories {
+				rows = append(rows, PickerRow{Text: "[" + name + "]", Choosable: true})
+			}
+			return rows
+		},
+		rowLabel: func(e SaveEntry) string { return saveListName(e.Name) },
+		drawable: func(_ *App, value string) string { return value },
+		listed: func(_ *flow, dir SaveDirectory, err error) (SaveDirectory, string) {
+			if err != nil {
+				return SaveDirectory{}, err.Error()
+			}
+			return dir, ""
+		},
+		field: func(e *pageEdit) *string { return &e.request.Name },
+		fill:  func(e SaveEntry) (string, bool) { return saveFieldName(e.Name), true },
+		target: func(v pageView) (SaveEntry, bool) {
+			name := *v.nameField()
+			return SaveEntry{Name: name, Label: name}, true
+		},
+		keepsLine: func(in appInput) bool { return in.SelectText },
+		barReach:  24,
+		press: func(_ *loadWindow, l *Picker, _, rowOK bool, row int, _ bool) (bool, bool) {
+			if rowOK {
+				l.Select(row)
+			}
+			return rowOK, false
+		},
+		chosen:    (*App).openRow,
+		unfocused: func(w *loadWindow) { w.press.Clear() },
+		refused: func(v pageView) {
+			v.dropQuestion()
+			v.setFocus(saveListControl)
+		},
+		reselect: func(v pageView, row int) { v.list.Move(row) },
+	}
+}
+
+// rules are the page's rules.
+func (p SavePage) rules() *pageRules {
+	if p.rule == nil {
+		return &slotRules
+	}
+	return p.rule
 }
 
 // NewSavePage is the one constructor of a save, load or map choice page: the
@@ -44,14 +179,16 @@ func NewSavePage(row SavePageProfile, page SavePage) SavePage {
 
 // FileBrowserPageProfile is the file browser row.
 func FileBrowserPageProfile() SavePageProfile {
-	return SavePageProfile{browser: true, overwriteQuestion: true,
+	return SavePageProfile{rule: &fileRules, overwriteQuestion: true,
 		pageSounds: pageSounds{controlSound: true}, wheel: saveListFocused, hoverWheel: saveListHover}
 }
 
 // SlotListPageProfile is the slot list row: a list of saves and label-and-slot
 // entry, with no file browsing. An empty row picks the last save (MENU-144,
 // R2-ENGINE-5961). It has no hover wheel: the list keeps no name box focus.
-func SlotListPageProfile() SavePageProfile { return SavePageProfile{wheel: pickerList} }
+func SlotListPageProfile() SavePageProfile {
+	return SavePageProfile{rule: &slotRules, wheel: pickerList}
+}
 
 // AskingSlotListPageProfile is the slot list row whose Ok asks before it
 // overwrites a file. Its controls sound.
@@ -65,7 +202,7 @@ func AskingSlotListPageProfile() SavePageProfile {
 // whose Ok with no choice closes it.
 func loadWindowPageProfile() SavePageProfile {
 	row := SlotListPageProfile()
-	row.emptyChoiceCloses = true
+	row.rule = &loadWindowRules
 	return row
 }
 

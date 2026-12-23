@@ -93,8 +93,8 @@ func (g pageGround) framed(a *App) bool {
 // Window buttons follow the message. The window that owns input comes last.
 func (a *App) paintPage(v pageView) (*savePaint, error) {
 	page, font, e := v.page, a.flow.menuFont, v.edit
-	if font == nil && !page.browser {
-		return nil, fmt.Errorf("list page has no installed font")
+	if err := page.rules().noFont; font == nil && err != nil {
+		return nil, err
 	}
 	s := &savePaint{pix: image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))}
 	pointer, pointerOK := a.pointerFrame()
@@ -116,12 +116,13 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 			return pushButton{}
 		}
 		value := a.flow.saveCaption(b.word, b.Caption)
-		if page.browser {
+		if b.word != "" {
+			// The engine's own word is UTF-8; an installed caption is not.
 			value = a.flow.menuDisplayText(a.saveTextFit(value, r.Dx()-10))
 		}
 		inside := hover && pointer.In(r)
 		return pushButton{Rect: r, Label: value, Hover: inside, Inside: inside, Disabled: a.flow.controlDisabled(v, c),
-			Focus: page.browser && e.focus == c, Pressed: v.ui.press.Pressed(v.latchID(c, 0))}
+			Focus: e.focus == c, Pressed: v.ui.press.Pressed(v.latchID(c, 0))}
 	}
 	drawButton := func(b pushButton) {
 		if font != nil {
@@ -185,20 +186,16 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 	if page.framed(a) {
 		drawFrame(s.pix, windowFrame(page.windowPanel(), a.flow.menuArt))
 	}
-	label := func(value string, at image.Point, c color.RGBA) {
-		if page.browser || font == nil {
-			s.label(value, at.X, at.Y, c)
-		} else {
-			font.Draw(s.pix, value, at.X, at.Y, c)
-		}
-	}
 	caption := func(t PageText) {
 		t = v.captionInk(t)
 		value := a.flow.saveCaption(t.word, t.Text)
-		if !t.Box.Empty() {
+		switch {
+		case !t.Box.Empty():
 			drawTownShellText(s.pix, font, value, t.Box, t.Ink)
-		} else {
-			label(value, t.At, t.Ink)
+		case t.word != "":
+			s.label(value, t.At.X, t.At.Y, t.Ink)
+		default:
+			font.Draw(s.pix, value, t.At.X, t.At.Y, t.Ink)
 		}
 	}
 	for _, t := range v.captions() {
@@ -214,7 +211,7 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 			a.clampConfirmationScroll(v)
 			lines := a.confirmationLines(v)
 			for i := 0; i < page.confirmRows && e.confirmTop+i < len(lines); i++ {
-				label(lines[e.confirmTop+i], page.confirmAt.Add(image.Pt(0, i*page.confirmPitch)), ink)
+				s.label(lines[e.confirmTop+i], page.confirmAt.X, page.confirmAt.Y+i*page.confirmPitch, ink)
 			}
 			if len(lines) > page.confirmRows {
 				caption(page.scrollHint)
@@ -244,9 +241,7 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 				caption(page.empty)
 			}
 			if entry, _, ok := v.selected(); ok && page.detail.At != (image.Point{}) {
-				t := page.detail
-				t.Text = a.saveTextFit(entry.Label, 560)
-				caption(t)
+				s.label(a.saveTextFit(entry.Label, 560), page.detail.At.X, page.detail.At.Y, page.detail.Ink)
 			}
 		}
 		// A field may stand over a list row, so the fields follow the list.
@@ -268,7 +263,7 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 			if face != nil {
 				textH = face.Height()
 			}
-			field := editField{Rect: r, TextH: textH, Focus: !page.browser || e.focus == c, Phase: a.blink.on()}
+			field := editField{Rect: r, TextH: textH, Focus: v.hasKeys(c), Phase: a.blink.on()}
 			if field.Focus {
 				caret := min(e.caret, len(runes))
 				start = a.fieldStart(e, runes, caret, r.Dx(), measure)
@@ -299,7 +294,7 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 				if i >= block.rows {
 					break
 				}
-				label(line, block.at.Add(image.Pt(0, i*block.pitch)), ink)
+				s.label(line, block.at.X, block.at.Y+i*block.pitch, ink)
 			}
 		}
 	}
@@ -404,10 +399,7 @@ func (a *App) pageRowText(v pageView, row, width int) string {
 		}
 		return strings.Join(cells, "\t")
 	}
-	if v.page.browser {
-		return a.flow.menuDisplayText(a.saveTextFit(value, width))
-	}
-	return a.flow.menuDisplayText(a.fitLoadText(value, width))
+	return a.flow.menuDisplayText(a.saveTextFit(v.page.rules().drawable(a, value), width))
 }
 
 // drawPageList draws the list.

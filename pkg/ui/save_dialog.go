@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"path/filepath"
+	"slices"
 
 	"againrom/pkg/namefold"
 	"againrom/pkg/savename"
@@ -47,14 +48,11 @@ func saveFieldName(name string) string {
 // named reports whether the page has a name field.
 func (v pageView) named() bool { return v.role().named || v.ui.renaming }
 
-// nameField is the text the name field edits: the file name on a page that
-// names files, else the label.
-func (v pageView) nameField() *string {
-	if v.page.browser {
-		return &v.edit.request.Name
-	}
-	return &v.edit.request.Label
-}
+// nameField is the text the name field edits.
+func (v pageView) nameField() *string { return v.page.rules().field(v.edit) }
+
+// lacksName reports a page that needs a name while its field is empty.
+func (v pageView) lacksName() bool { return v.page.rules().needsName && *v.nameField() == "" }
 
 // editField is the text the keys edit now, or nil while they edit none.
 func (v pageView) editField() *string {
@@ -64,13 +62,26 @@ func (v pageView) editField() *string {
 	if v.edit.focus == saveDirectoryControl && !v.page.DirectoryBox.Empty() {
 		return &v.edit.request.Directory
 	}
-	if v.edit.focus == saveNameControl || !v.page.browser {
+	if v.hasKeys(saveNameControl) {
 		return v.nameField()
 	}
 	return nil
 }
 
+// hasKeys reports whether control c hears the keys: always where the page's
+// focus order leaves it out, else while it has the focus.
+func (v pageView) hasKeys(c saveControl) bool {
+	return v.edit.focus == c || !slices.Contains(v.page.focusOrder, c)
+}
+
+// setFocus gives control c the focus where the page's focus order holds it.
 func (v pageView) setFocus(c saveControl) {
+	if slices.Contains(v.page.focusOrder, c) {
+		v.focusOn(c)
+	}
+}
+
+func (v pageView) focusOn(c saveControl) {
 	v.edit.focus = c
 	v.edit.selectedText, v.edit.selFrom, v.edit.selTo = false, 0, 0
 	if field := v.editField(); field != nil {
@@ -108,15 +119,10 @@ func (v pageView) moveFocus(delta int) {
 
 // pick fills the name field from the selected row.
 func (v pageView) pick() {
-	value := ""
-	if e, _, ok := v.selected(); ok {
-		value = e.Label
-		if v.page.browser {
-			value = saveFieldName(e.Name)
-		}
-	}
+	e, _, _ := v.selected()
+	value, selected := v.page.rules().fill(e)
 	*v.nameField() = value
-	v.edit.selectedText, v.edit.selFrom, v.edit.selTo = v.page.browser, 0, 0
+	v.edit.selectedText, v.edit.selFrom, v.edit.selTo = selected, 0, 0
 	v.edit.caret = len([]rune(value))
 }
 
@@ -201,10 +207,10 @@ func (f *flow) editText(v pageView, in appInput) {
 	}
 	v.encode = f.menuEncoder()
 	v.typeText(in, f.fieldWidth(v.page))
-	if (!v.page.browser || !in.SelectText) && (in.Backspace || in.Delete || in.Typed != "") {
-		f.clearMessage()
-	}
 	if in.Backspace || in.Delete || in.Typed != "" {
+		if keeps := v.page.rules().keepsLine; keeps == nil || !keeps(in) {
+			f.clearMessage()
+		}
 		v.edit.listFocus = false
 	}
 }
@@ -229,7 +235,7 @@ func (a *App) rowAt(v pageView, p image.Point) (int, bool) {
 	if !ok {
 		return 0, false
 	}
-	if _, n := v.list.Visible(); i >= n && v.page.browser {
+	if _, n := v.list.Visible(); i >= n && !v.page.rules().blankRows {
 		return 0, false
 	}
 	if n, found := box.EntryAt(v.list, p); found {
@@ -250,13 +256,15 @@ func (v pageView) latchID(c saveControl, row int) int {
 }
 
 // controlState is a control's one disabled value. disabled refuses the
-// control's action: its release acts on nothing. live is the control's look:
-// a live control is drawn enabled and gives press feedback though it is
-// disabled; a control that is not live is drawn disabled and takes no press.
-type controlState struct{ disabled, live bool }
+// control's action: its release acts on nothing. live draws a disabled control
+// enabled, and pressed lets it take the press and give its feedback.
+type controlState struct{ disabled, live, pressed bool }
 
-// looksDisabled reports whether the control is drawn disabled and takes no press.
+// looksDisabled reports whether the control is drawn disabled.
 func (s controlState) looksDisabled() bool { return s.disabled && !s.live }
+
+// takesPress reports whether the control takes a press.
+func (s controlState) takesPress() bool { return !s.disabled || s.pressed }
 
 // blockedRule is the state a page gives a control with nothing to act on.
 type blockedRule uint8
@@ -264,9 +272,11 @@ type blockedRule uint8
 const (
 	blockedDisabled blockedRule = iota
 	blockedLive
+	blockedPressed
 )
 
-var blockedStates = [...]controlState{blockedDisabled: {disabled: true}, blockedLive: {disabled: true, live: true}}
+var blockedStates = [...]controlState{blockedDisabled: {disabled: true}, blockedLive: {disabled: true, live: true, pressed: true},
+	blockedPressed: {disabled: true, pressed: true}}
 
 // controlState is control c's state: free while it has something to act on,
 // else the state the page's blocked rule gives it.
@@ -277,7 +287,7 @@ func (f *flow) controlState(v pageView, c saveControl) controlState {
 	return blockedStates[v.page.blocked]
 }
 
-// controlDisabled reports whether control c is drawn disabled and takes no press.
+// controlDisabled reports whether control c is drawn disabled.
 func (f *flow) controlDisabled(v pageView, c saveControl) bool {
 	return f.controlState(v, c).looksDisabled()
 }
@@ -295,7 +305,7 @@ func (f *flow) controlBlocked(v pageView, c saveControl) bool {
 		if can, set := v.role().side.gate(f, v); set {
 			return !can
 		}
-		return v.page.OKNeedsSave && len(v.saves) == 0 || v.named() && !v.page.browser && *v.nameField() == ""
+		return v.page.OKNeedsSave && len(v.saves) == 0 || v.named() && v.lacksName()
 	case saveDeleteControl:
 		if v.confirmingInPage() && v.page.confirmRows > 0 && v.ui.remove != nil {
 			return false

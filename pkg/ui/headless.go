@@ -704,39 +704,35 @@ func (a *App) HeadlessActivate(target string) error {
 	if target == "" {
 		return fmt.Errorf("headless activate: empty target")
 	}
-	if a.flow.screen == ScreenMenu {
-		return a.headlessMenuButton(target)
+	if activate := screenHandlers[a.flow.screen].Activate; activate != nil {
+		return activate(a, target)
 	}
-	if a.flow.screen == ScreenMap {
-		if !a.flow.noticeOpen() {
-			return fmt.Errorf("headless activate %q: map has no such active control", target)
-		}
-		return a.headlessActivateNotice(target)
-	}
-	if a.flow.screen == ScreenTown {
-		if _, dialogue := townDialogue(a.flow.town); dialogue {
-			if !strings.EqualFold(target, "dialogue") && !strings.EqualFold(target, "notice") {
-				return fmt.Errorf("headless activate %q: town dialogue is the only active control", target)
-			}
-			return a.HeadlessKey("enter")
-		}
-		if world, onMap := townWorldMapScreen(a.flow.town); onMap {
-			return a.headlessActivateWorldMap(world, target)
-		}
-		if surface, onSurface := townSurfaceScreen(a.flow.town); onSurface {
-			return a.headlessActivateTownSurface(surface, target)
-		}
-		if _, ready := townSquareView(a.flow.town); ready {
-			return a.headlessChooseTownSquareRow(target)
-		}
-	}
+	return a.headlessListRow(target)
+}
 
-	switch a.flow.screen {
-	case ScreenCutsceneLibrary:
-		return a.headlessCutscene(target)
-	case ScreenEnding:
-		return a.headlessEnding(target)
+// headlessActivateTown activates target in the town's open room: its talk,
+// world map, shared shell or square, else a row of its list.
+func (a *App) headlessActivateTown(target string) error {
+	if _, dialogue := townDialogue(a.flow.town); dialogue {
+		if !strings.EqualFold(target, "dialogue") && !strings.EqualFold(target, "notice") {
+			return fmt.Errorf("headless activate %q: town dialogue is the only active control", target)
+		}
+		return a.HeadlessKey("enter")
 	}
+	if world, onMap := townWorldMapScreen(a.flow.town); onMap {
+		return a.headlessActivateWorldMap(world, target)
+	}
+	if surface, onSurface := townSurfaceScreen(a.flow.town); onSurface {
+		return a.headlessActivateTownSurface(surface, target)
+	}
+	if _, ready := townSquareView(a.flow.town); ready {
+		return a.headlessChooseTownSquareRow(target)
+	}
+	return a.headlessListRow(target)
+}
+
+// headlessListRow chooses the row target names in the shown screen's list.
+func (a *App) headlessListRow(target string) error {
 	p := a.headlessList()
 	if p == nil {
 		return fmt.Errorf("headless activate %q: screen %s has no row controls", target, a.flow.screen)

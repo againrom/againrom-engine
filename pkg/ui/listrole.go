@@ -161,55 +161,30 @@ func (f *flow) saveDeletes() (func(string) bool, func(string) (func() error, err
 		func(name string) (func() error, error) { return seams.PrepareDelete(dir, name) }
 }
 
-// saveFileRows are the Save page's rows: the empty slot, the directories
-// where the page browses, then the listed files the page does not hide. The
-// open directory and the message line follow the listing's outcome.
+// saveFileRows are the Save page's rows: its lead rows, then the listed files
+// the page does not hide. The open directory and the message line follow the
+// listing's outcome.
 func (f *flow) saveFileRows(v pageView) listing {
-	e, page := v.edit, v.page
-	e.directory = SaveDirectory{Path: e.request.Directory}
-	var rows []PickerRow
-	if !page.browser {
-		rows = append(rows, PickerRow{Text: page.EmptySlot, Choosable: true, Ink: page.EmptyInk})
+	e, page, rules := v.edit, v.page, v.page.rules()
+	dir, message := SaveDirectory{}, f.saveWords().Unavailable
+	if list := f.saveDialogSeams.List; list != nil {
+		found, err := list(e.request.Directory)
+		dir, message = rules.listed(f, found, err)
 	}
-	if f.saveDialogSeams.List == nil {
-		return listing{rows: rows, message: f.saveWords().Unavailable, lead: len(rows)}
+	if dir.Path == "" {
+		dir.Path = e.request.Directory
 	}
-	message := f.msg
-	dir, err := f.saveDialogSeams.List(e.request.Directory)
-	if err != nil {
-		message = err.Error()
-		if page.browser {
-			return listing{rows: rows, message: message, lead: len(rows)}
-		}
-	}
-	e.directory = dir
-	if dir.Path != "" {
-		e.request.Directory = dir.Path
-	} else if !page.browser {
-		e.directory.Path = e.request.Directory
-	}
-	if page.browser {
-		for _, name := range dir.Directories {
-			rows = append(rows, PickerRow{Text: "[" + name + "]", Choosable: true})
-		}
-	}
-	out := listing{lead: len(rows)}
+	e.directory, e.request.Directory = dir, dir.Path
+	rows := rules.lead(page, dir)
+	out := listing{message: message, lead: len(rows)}
 	for _, entry := range dir.Entries {
 		if page.hidden(entry.Name) {
 			continue
 		}
 		out.saves = append(out.saves, entry)
-		label := entry.Label
-		if page.browser {
-			label = saveListName(entry.Name)
-		}
-		rows = append(rows, PickerRow{Text: label, Choosable: true})
+		rows = append(rows, PickerRow{Text: rules.rowLabel(entry), Choosable: true})
 	}
 	out.rows = rows
-	out.message = message
-	if page.browser {
-		out.message = ""
-	}
 	return out
 }
 

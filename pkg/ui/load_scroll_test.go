@@ -98,10 +98,12 @@ func TestLoadThumbBoundsAndCancellation(t *testing.T) {
 			case "outside bar":
 				loadScrollPointer(t, a, "move", 10, 400)
 				loadScrollState(t, a, calls, 26, 17)
+				// The row over a bar's width outside is the drag's last
+				// (MENU-304, R2-ENGINE-5962).
 				loadScrollPointer(t, a, "move", 10, 80)
-				loadScrollState(t, a, calls, 0, 0)
+				loadScrollState(t, a, calls, 26, 17)
 				loadScrollPointer(t, a, "release", 324, 392)
-				loadScrollState(t, a, calls, 0, 0)
+				loadScrollState(t, a, calls, 26, 17)
 				return
 			case "outside frame":
 				// Off the frame the drag keeps its capture and asks nothing.

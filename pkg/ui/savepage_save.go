@@ -39,19 +39,16 @@ func (f *flow) openSaveDialog() {
 	f.clearMessage()
 	f.setMenuUp(true)
 	f.openListPage(ScreenGameMenu, saveListRole())
-	s.view().setFocus(saveNameControl)
-	s.selectedText = page.browser
+	s.view().focusOn(saveNameControl)
+	_, s.selectedText = page.rules().fill(SaveEntry{})
 }
 
-// target is the file the name field writes and its label: the file the field
-// names, or the listed save whose label equals it, or the chosen row, or a new
-// slot. Of several equal labels the first listed one is taken (R2-ENGINE-5351),
-// or the chosen row where the page's row says so. The choice does not move.
-func (v pageView) target() (SaveEntry, bool) {
+// slotTarget is the file the typed label writes: the listed save whose label
+// equals it, or the chosen row, or a new slot. Of several equal labels the
+// first listed one is taken (R2-ENGINE-5351), or the chosen row where the
+// page's row says so. The choice does not move.
+func (v pageView) slotTarget() (SaveEntry, bool) {
 	label := *v.nameField()
-	if v.page.browser {
-		return SaveEntry{Name: v.edit.request.Name, Label: label}, true
-	}
 	chosen, _, picked := v.selected()
 	if picked && v.page.overwriteQuestion && chosen.Label == label {
 		return chosen, true
@@ -79,7 +76,7 @@ func (v pageView) target() (SaveEntry, bool) {
 // overwrite question where the page has one, and commits.
 func (f *flow) submitSavePage() {
 	v, ok := f.saveView()
-	if !ok || !v.page.browser && *v.nameField() == "" {
+	if !ok || v.lacksName() {
 		return
 	}
 	e := v.edit
@@ -88,7 +85,7 @@ func (f *flow) submitSavePage() {
 		f.commitSavePage(true)
 		return
 	}
-	target, ok := v.target()
+	target, ok := v.page.rules().target(v)
 	if !ok || f.saveDialogSeams.Prepare == nil {
 		f.sayPage(f.saveWords().Unavailable)
 		return
@@ -107,9 +104,7 @@ func (f *flow) submitSavePage() {
 	e.prepared = &prepared
 	if v.page.overwriteQuestion && len(prepared.Existing) != 0 {
 		e.confirmTop = 0
-		if v.page.browser {
-			v.setFocus(saveCancelControl)
-		}
+		v.setFocus(saveCancelControl)
 		if c := v.page.Overwrite; c.windowed() {
 			v.ui.question = c.question(f.menuDisplayText(target.Label))
 			v.ui.question.Default = 1 // Enter answers No (DIV-7174)
@@ -135,7 +130,7 @@ func (f *flow) commitSavePage(overwrite bool) {
 		f.saveDialogSeams.Directory = e.request.Directory
 		return prepared.Notice, nil
 	})
-	if err != nil && v.page.browser {
+	if err != nil {
 		v.setFocus(saveNameControl)
 	}
 }

@@ -299,7 +299,7 @@ func (f *flow) renameSelected(v pageView) {
 	_, clan, _ := strings.Cut(entry.Label, ClanSeparator)
 	v.ui.renaming = true
 	*v.nameField() = clan
-	v.setFocus(saveNameControl)
+	v.focusOn(saveNameControl)
 	f.clearMessage()
 }
 

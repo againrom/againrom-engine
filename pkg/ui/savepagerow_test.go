@@ -30,7 +30,7 @@ func TestSavePageRowsCarryWheelAndSound(t *testing.T) {
 	if p := firstSavePage(); p.wheel != saveListFocused || !p.controlSound {
 		t.Errorf("first save page lost its row values: %+v", p.wheel)
 	}
-	if p := firstLoadPage(LoadWindowWords{}); p.browser || !p.emptyChoiceCloses {
+	if p := firstLoadPage(LoadWindowWords{}); p.rules().emptyChoice == nil {
 		t.Errorf("first load page lost its empty choice rule")
 	}
 	if p := mapChoicePage(MapChoiceWords{}); p.wheel != pickerList || p.controlSound {

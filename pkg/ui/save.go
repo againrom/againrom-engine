@@ -5,7 +5,6 @@ import (
 	"image"
 	"image/color"
 	"strings"
-	"time"
 
 	"againrom/pkg/render/frame"
 	"againrom/pkg/render/text"
@@ -599,8 +598,8 @@ func (f *flow) openListPage(back Screen, role *listRole) {
 	v, _ := f.openPage()
 	v.ui.role = role
 	v, _ = f.openPage()
-	if !v.page.browser {
-		v.ui.resetPointer()
+	if relisted := v.page.rules().relisted; relisted != nil {
+		relisted(v.ui)
 	}
 	v.ui.confirm, v.ui.remove = false, nil
 	v.ui.mismatch, v.ui.closed = nil, nil
@@ -683,7 +682,13 @@ func (f *flow) chooseLoad() {
 func (f *flow) loadChosen() {
 	i, ok := f.loadList.Choose()
 	if !ok {
-		if v, open := f.openPage(); open && (v.page.emptyChoiceCloses || f.failureLoad()) {
+		v, open := f.openPage()
+		if !open {
+			return
+		}
+		if empty := v.page.rules().emptyChoice; empty != nil {
+			empty(f, v)
+		} else if f.failureLoad() {
 			f.cancelPage(v)
 		}
 		return
@@ -783,12 +788,10 @@ func (f *flow) saveFailed(row saveRow, err error) {
 	f.postLine(row.failed(f) + ": " + f.menuText(words.Said(f.words.Engine, err)))
 }
 
-// postLine puts an install-encoded message on the map's message line, or on
-// the town line off the map.
+// postLine puts an install-encoded message on the shown screen's own message
+// line, or on the town line where the screen has none.
 func (f *flow) postLine(message string) {
-	if f.screen == ScreenMap && f.viewer != nil {
-		f.viewer.PostMessage(message, MessageWhite, 15*time.Second)
-	} else {
+	if post := screenHandlers[f.screen].Post; post == nil || !post(f, message) {
 		f.sayInstall(message)
 	}
 }

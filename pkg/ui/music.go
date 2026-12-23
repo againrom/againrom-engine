@@ -163,20 +163,11 @@ func (a *App) updateMusic() {
 	}
 	a.syncMusic()
 	a.music.observeAreas()
-	var cues interface{ TakeMusicTune() (int, bool) }
 	if a.flow != nil {
-		switch a.flow.screen {
-		case ScreenMap:
-			if a.flow.viewer != nil {
-				cues = a.flow.viewer
+		if tune := screenHandlers[a.flow.screen].Tune; tune != nil {
+			if index, ok := tune(a.flow); ok {
+				a.music.Tune(index)
 			}
-		case ScreenTown:
-			cues, _ = a.flow.town.(interface{ TakeMusicTune() (int, bool) })
-		}
-	}
-	if cues != nil {
-		if index, ok := cues.TakeMusicTune(); ok {
-			a.music.Tune(index)
 		}
 	}
 	a.music.Update()
@@ -186,7 +177,12 @@ func (a *App) syncMusic() {
 	if a == nil || a.music == nil {
 		return
 	}
-	a.music.areas = a.missionMusicAreas()
+	a.music.areas = musicAreaSource{}
+	if a.flow != nil {
+		if areas := screenHandlers[a.flow.screen].MusicAreas; areas != nil {
+			a.music.areas = areas(a.flow)
+		}
+	}
 	if desc := a.music.desc; desc != nil {
 		if a.cutscene != nil && desc.RenewAfterMovie {
 			a.music.renew = true
@@ -211,55 +207,47 @@ func (a *App) syncMusic() {
 	a.music.requestFrom(next, fresh)
 }
 
-// missionMusicAreas is the shown map's areas and hero; other screens have none.
-func (a *App) missionMusicAreas() musicAreaSource {
-	if a == nil || a.flow == nil || a.flow.screen != ScreenMap || a.flow.viewer == nil {
-		return musicAreaSource{}
-	}
-	return a.flow.viewer.musicAreas
-}
-
-// musicRequest is the request the shown screen makes: its scene, the
-// school's class order and a town room's own track.
-func (a *App) musicRequest() (musicRequest, bool) {
-	scene, mageFirst, replace := a.musicScene()
-	next := musicRequest{scene: scene, mageFirst: mageFirst}
-	if replace && a.flow != nil && a.flow.screen == ScreenTown && a.cutscene == nil {
-		if town, ok := a.flow.town.(TownMusicTrack); ok {
-			if track, ok := town.TownMusicTrack(); ok {
-				next.track = track
-			}
-		}
-	}
-	return next, replace
-}
-
-func (a *App) musicScene() (scene MusicScene, mageFirst, replace bool) {
+// musicRequest is the request the shown screen makes, silence under a
+// cutscene, and false to keep the list that plays.
+func (a *App) musicRequest() (next musicRequest, replace bool) {
 	if a == nil || a.flow == nil || a.cutscene != nil {
-		return MusicSilent, false, true
+		return musicRequest{scene: MusicSilent}, true
 	}
-	if scene := screenHandlers[a.flow.screen].Music; scene != nil {
-		return scene(a)
+	if music := screenHandlers[a.flow.screen].Music; music != nil {
+		return music(a)
 	}
-	return musicUnlisted, false, true
+	return musicRequest{scene: musicUnlisted}, true
 }
 
 // playsMusic is a screen that owns one scene.
-func playsMusic(scene MusicScene) func(*App) (MusicScene, bool, bool) {
-	return func(*App) (MusicScene, bool, bool) { return scene, false, true }
+func playsMusic(scene MusicScene) func(*App) (musicRequest, bool) {
+	return func(*App) (musicRequest, bool) { return musicRequest{scene: scene}, true }
 }
 
 // keepsMusic is an overlay: it retains the list beneath it, and closing it
 // finds the controller already on the restored scene.
-func keepsMusic(*App) (MusicScene, bool, bool) { return MusicSilent, false, false }
+func keepsMusic(*App) (musicRequest, bool) { return musicRequest{scene: MusicSilent}, false }
 
-// townMusic is the town's scene, which the open room answers.
-func townMusic(a *App) (MusicScene, bool, bool) {
+// townMusic is the town's scene and track, which the open room answers.
+func townMusic(a *App) (musicRequest, bool) {
+	next := musicRequest{scene: MusicTown}
 	if town, ok := a.flow.town.(TownMusicScreen); ok {
-		scene, mageFirst := town.TownMusic()
-		return scene, mageFirst, true
+		next.scene, next.mageFirst = town.TownMusic()
 	}
-	return MusicTown, false, true
+	if town, ok := a.flow.town.(TownMusicTrack); ok {
+		if track, ok := town.TownMusicTrack(); ok {
+			next.track = track
+		}
+	}
+	return next, true
+}
+
+// townTune is the tune a talk in the open room asks for.
+func townTune(f *flow) (int, bool) {
+	if town, ok := f.town.(interface{ TakeMusicTune() (int, bool) }); ok {
+		return town.TakeMusicTune()
+	}
+	return 0, false
 }
 
 // SetScene makes the request a screen showing scene makes. Repeating the

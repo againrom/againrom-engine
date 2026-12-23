@@ -24,8 +24,8 @@ import (
 //   - Page answers the list page the screen shows; nil when it shows none.
 //   - List is the screen's list, and Rows its rows where it holds no list.
 //   - PlainRows: the rows are UTF-8, encoded when drawn, not the font's bytes.
-//   - Music answers the music scene the screen owns, the school's class order
-//     and false to keep the list beneath it; nil owns no scene.
+//   - Music answers the music the screen asks for and false to keep the list
+//     beneath it; nil owns no scene.
 //   - OverMenu reports whether the screen shows a window over the game menu.
 //   - Panel is the window the screen shows where it has no list page or menu
 //     page; whole says no menu frame closes round it.
@@ -42,9 +42,18 @@ type ScreenHandler struct {
 	Page     func(f *flow) (pageView, bool)
 	List     func(f *flow) *Picker
 	Rows     func(a *App) []PickerRow
-	Music    func(a *App) (scene MusicScene, mageFirst, replace bool)
+	Music    func(a *App) (next musicRequest, replace bool)
 	OverMenu func(f *flow) bool
 	Panel    func(f *flow) (panel image.Rectangle, whole bool)
+	// Tune takes the music cue the screen holds, and MusicAreas are the areas
+	// and hero its music follows.
+	Tune       func(f *flow) (index int, ok bool)
+	MusicAreas func(f *flow) musicAreaSource
+	// Post puts a message on the screen's own message line, false for none.
+	Post func(f *flow, message string) bool
+	// Activate presses the control the harness names; nil chooses a row of
+	// List.
+	Activate func(a *App, target string) error
 	// Tip is the hover target at p of the native frame, nil for none.
 	Tip func(a *App, p image.Point) tooltipTarget
 }
@@ -69,6 +78,7 @@ func init() {
 			}
 			return choosableRows(titles)
 		},
+		Activate: (*App).headlessCutscene,
 	}
 	screenHandlers[ScreenCredits] = ScreenHandler{
 		Name:     "credits",
@@ -86,6 +96,25 @@ func init() {
 		// Escape opens the mini-menu; its EXIT row leaves the mission.
 		Escape: func(f *flow) { f.openGameMenu(ScreenMap) },
 		Music:  playsMusic(MusicMission),
+		Tune: func(f *flow) (int, bool) {
+			if f.viewer == nil {
+				return 0, false
+			}
+			return f.viewer.TakeMusicTune()
+		},
+		MusicAreas: func(f *flow) musicAreaSource {
+			if f.viewer == nil {
+				return musicAreaSource{}
+			}
+			return f.viewer.musicAreas
+		},
+		Post: func(f *flow, message string) bool {
+			if f.viewer != nil {
+				f.viewer.PostMessage(message, MessageWhite, 15*time.Second)
+			}
+			return f.viewer != nil
+		},
+		Activate: (*App).headlessActivateNotice,
 	}
 	screenHandlers[ScreenEnding] = ScreenHandler{
 		Name:   "ending",
@@ -100,6 +129,8 @@ func init() {
 		},
 		Compose: (*App).composeEndingScreen,
 		Draw:    (*App).drawEnding,
+
+		Activate: (*App).headlessEnding,
 	}
 	screenHandlers[ScreenMenu] = ScreenHandler{
 		Name:   "menu",
@@ -113,6 +144,8 @@ func init() {
 		},
 		Draw:  (*App).drawMenu,
 		Music: playsMusic(MusicMenu),
+
+		Activate: (*App).headlessMenuButton,
 	}
 	screenHandlers[ScreenPicker] = ScreenHandler{
 		Name: "picker",
@@ -164,7 +197,10 @@ func init() {
 		Compose: (*App).composeTownScreen,
 		Draw:    (*App).drawTown,
 		Music:   townMusic,
+		Tune:    townTune,
 		Tip:     (*App).townTooltip,
+
+		Activate: (*App).headlessActivateTown,
 	}
 	screenHandlers[ScreenGameMenu] = ScreenHandler{
 		Name:   "gamemenu",
