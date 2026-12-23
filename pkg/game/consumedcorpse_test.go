@@ -78,9 +78,9 @@ func TestCurrentConsumedCorpseZeroIDSAVAndMissingBinding(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// A departed actor with no authored placement has no World source
-		// for a record, so a SAVE writes its tuple without one.
-		consumedCorpseTuple(t, raw, want, false)
+		// The World keeps the body of a departed actor, and a SAVE writes his
+		// record from it.
+		consumedCorpseTuple(t, raw, want, true)
 		cold := coldCurrentScript(t, f, raw)
 		if got := cold.live.world.RemovedNativeActorBases(); !reflect.DeepEqual(got, wantBases) {
 			t.Fatal("cold SAV lost consumed current native basis", got)
@@ -102,6 +102,11 @@ func TestCurrentConsumedCorpseZeroIDSAVAndMissingBinding(t *testing.T) {
 			if last, ok := cold.live.world.Entity(42); !ok || last.Dwell != 1 {
 				t.Fatal("loaded Ghost left before the last tick")
 			}
+			// The teardown is the pass after the count runs out (MOVE-133).
+			sim.Step(cold.live.world, nil)
+			if last, ok := cold.live.world.Entity(42); !ok || last.Dwell != 0 {
+				t.Fatal("loaded Ghost left on the pass its count ran out")
+			}
 			sim.Step(cold.live.world, nil)
 			if _, present := cold.live.world.Entity(42); present {
 				t.Fatal("loaded Ghost outlived its count")
@@ -114,7 +119,7 @@ func TestCurrentConsumedCorpseZeroIDSAVAndMissingBinding(t *testing.T) {
 			t.Fatal("zero-ID script binding was lost")
 		}
 		next := bindingOrderSave(t, cold, "zero consumed resave")
-		consumedCorpseTuple(t, next, want, false)
+		consumedCorpseTuple(t, next, want, true)
 		doc, err := sav.DecodeDocumentData(raw)
 		if err != nil {
 			t.Fatal(err)

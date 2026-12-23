@@ -330,14 +330,14 @@ func TestOriginalActorSpellbooks1105BothDoorsNewCastAndNativeWindup(t *testing.T
 			groundAppLoad(t, freshApp, xlist, entries[0].Name)
 			back = fresh.live.world
 		}
-		if holdGroundRows(w, back).Hash() != back.Hash() {
+		if w.Hash() != back.Hash() {
 			currentMenuWorldDiagnostics(t, w, back)
 			t.Fatal("native load changed wind-up")
 		}
 		released := false
 		for range 256 {
 			left, right := sim.StepObserved(w, nil), sim.StepObserved(back, nil)
-			if !reflect.DeepEqual(left, right) || holdGroundRows(w, back).Hash() != back.Hash() {
+			if !reflect.DeepEqual(left, right) || w.Hash() != back.Hash() {
 				t.Fatal("native events/hash diverged")
 			}
 			for _, event := range left {

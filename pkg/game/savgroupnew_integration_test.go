@@ -382,7 +382,7 @@ func newGroupNative1115(t *testing.T, f *FrontEnd, snapshot Snapshot, destinatio
 	if _, err := fresh.LoadObservedSAV(native); err != nil {
 		t.Fatal("current Group SAV LOAD", err)
 	}
-	if holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() || !sameResave(t, f, fresh) {
+	if f.live.world.Hash() != fresh.live.world.Hash() || !sameResave(t, f, fresh) {
 		t.Fatal("current Group SAVE/LOAD lost exact source state")
 	}
 	secondSnapshot, _, err := fresh.Snapshot(true)
@@ -394,14 +394,14 @@ func newGroupNative1115(t *testing.T, f *FrontEnd, snapshot Snapshot, destinatio
 		t.Fatal(err)
 	}
 	second := newGroupFront(t, destination)
-	if _, err = second.LoadObservedSAV(secondBytes); err != nil || second.live.world.Hash() != holdGroundRows(f.live.world, second.live.world).Hash() || !sameResave(t, f, second) {
+	if _, err = second.LoadObservedSAV(secondBytes); err != nil || second.live.world.Hash() != f.live.world.Hash() || !sameResave(t, f, second) {
 		t.Fatal("second Group SAVE/cold LOAD lost source state", err)
 	}
 	fresh = second
 	for tick := range 20 {
 		f.live.tick()
 		fresh.live.tick()
-		if holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
+		if f.live.world.Hash() != fresh.live.world.Hash() {
 			t.Fatal("generated Group AGS continuation diverged at", tick)
 		}
 	}
@@ -656,7 +656,7 @@ func newGroupGivenSaves(t *testing.T, f *FrontEnd, current Snapshot, destination
 		t.Fatal("handover Group LOAD", err)
 	}
 	for tick := 0; tick <= 20; tick++ {
-		if loaded.live.world.Hash() != holdGroundRows(f.live.world, loaded.live.world).Hash() {
+		if loaded.live.world.Hash() != f.live.world.Hash() {
 			t.Fatal("loaded handover world differs from its source at tick", tick)
 		}
 		for key, owner := range owners {

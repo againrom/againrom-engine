@@ -101,7 +101,7 @@ func TestSavedStride1115BothDoorsMenuSaveAndContinuation(t *testing.T) {
 				freshApp.SetSaveSeams(fs, fl, fn)
 				groundAppLoad(t, freshApp, fl, entries[0].Name)
 				after := groupDocumentSnapshot(t, fresh)
-				if !bytes.Equal(formWithLoadedAllocator(t, before.World, after.World), after.World) || holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() || strideActor1115(t, fresh).Stride != strideEast1115() {
+				if !bytes.Equal(before.World, after.World) || f.live.world.Hash() != fresh.live.world.Hash() || strideActor1115(t, fresh).Stride != strideEast1115() {
 					t.Fatal("current SAV/fresh App LOAD changed World or stride")
 				}
 				owed := strideActor1115(t, f).Transit
@@ -110,7 +110,7 @@ func TestSavedStride1115BothDoorsMenuSaveAndContinuation(t *testing.T) {
 					f.live.tick()
 					fresh.live.tick()
 					e, loaded := strideActor1115(t, f), strideActor1115(t, fresh)
-					if holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() || !reflect.DeepEqual(e, loaded) {
+					if f.live.world.Hash() != fresh.live.world.Hash() || !reflect.DeepEqual(e, loaded) {
 						t.Fatalf("native continuation diverged at tick %d", tick)
 					}
 					if sx, sy := e.StepCell(); tick <= int(owed) && (sx != 16 || sy != 16 || e.Transit != owed-uint16(tick) || e.Stride != strideEast1115()) {

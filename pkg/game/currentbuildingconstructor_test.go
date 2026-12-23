@@ -18,7 +18,14 @@ func TestCurrentBuildingConstructorOwnsFreshFieldsBeforeFirstSave(t *testing.T) 
 	}
 	world := f.live.world
 	sources, cells, present := world.SavedStructures()
-	if !present || len(sources) != 3 || len(cells) != 3 {
+	held := 0
+	for _, c := range cells {
+		if c.HasStructure {
+			held++
+		}
+	}
+	// The World also holds the ground row of each actor's cell (SAV-CELLENTRY-582).
+	if !present || len(sources) != 3 || held != 3 || len(cells) != 5 {
 		t.Fatal("fresh entry lacks complete current Building source/cell carriers", present, sources, cells)
 	}
 	keys, runtimes := map[uint32]bool{}, map[uint32]bool{}
@@ -47,7 +54,7 @@ func TestCurrentBuildingConstructorOwnsFreshFieldsBeforeFirstSave(t *testing.T) 
 	}
 	cold := coldCurrentBuildings(t, raw)
 	checkCurrentBuildingSources(t, cold.live.world, world.Structures(), sources)
-	if holdGroundRows(world, cold.live.world).Hash() != cold.live.world.Hash() {
+	if world.Hash() != cold.live.world.Hash() {
 		assertCurrentWorldEqual(t, world, cold.live.world, "fresh Building SAVE")
 	}
 	if !reflect.DeepEqual(world.CurrentPolicy().Terrain, cold.live.world.CurrentPolicy().Terrain) ||

@@ -309,7 +309,7 @@ func TestSavedGroupPlayersValidation1115DetachedCloneAndNativeRoundTrip(t *testi
 	}
 	front := groupDocumentFront1115(t)
 	decoded, err := front.LoadObservedSAV(encoded)
-	if err != nil || holdGroundRows(sourceFront.live.world, front.live.world).Hash() != front.live.world.Hash() || !sameResave(t, sourceFront, front) {
+	if err != nil || sourceFront.live.world.Hash() != front.live.world.Hash() || !sameResave(t, sourceFront, front) {
 		t.Fatal("current SAV lost Player/container/authored provenance", err)
 	}
 	before := groupDocumentSnapshot(t, front)

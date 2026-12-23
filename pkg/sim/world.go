@@ -1314,8 +1314,11 @@ func experienceFault(e Entity) error { return experienceSlotFault(e.XPSlot) }
 // (docs/story/1101_1200/1110/handoff.md's "EquipmentRuntimePresent discriminates saved
 // Reach/Charge/Relax bytes, including reach zero"). Refusing it here would
 // reject an original SAV this package must still load.
+//
+// A body past its teardown strikes nothing: a SAVE writes his loaded record's
+// reach byte as it stands, and any value of it loads.
 func reachFault(e Entity) error {
-	if e.Reach == 0 && !e.ActorLoad.Source.EquipmentRuntimePresent {
+	if e.Reach == 0 && !e.ActorLoad.Source.EquipmentRuntimePresent && !e.CorpseRemoved() {
 		return fmt.Errorf("reach is %d, which can never strike anything and has no value to fold onto", e.Reach)
 	}
 	return nil

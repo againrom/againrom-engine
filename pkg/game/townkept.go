@@ -262,7 +262,8 @@ func keepUnnamed(k *mapload.KeptActor, read func(field string, value bool) []byt
 }
 
 // writeKeptUnnamed writes each member's carried unnamed bytes over the spans
-// of his constructed record. A member with none keeps what the record holds.
+// of his constructed record. A member with none keeps what the record holds,
+// and his own Human tails stay as the constructor wrote them.
 func writeKeptUnnamed(doc *sav.DocumentData, party []mapload.PartyMember, actors map[uint32]uint16) {
 	spans := unknownRecordSpans()
 	for i, p := range party {
@@ -272,7 +273,11 @@ func writeKeptUnnamed(doc *sav.DocumentData, party []mapload.PartyMember, actors
 		}
 		r := &doc.Objects[index-1]
 		from := sav.DocumentRecordData{Class: r.Class}
+		_, tails := currentCityHumanTails(p)
 		for _, f := range p.Kept.Unnamed {
+			if tails && cityHumanTail[f.Name] {
+				continue
+			}
 			if _, err := savedStructureValue(r, f.Name); err == nil && len(f.Bytes) == 4 {
 				from.Values = append(from.Values, sav.DocumentValueData{Name: f.Name, Value: binary.LittleEndian.Uint32(f.Bytes)})
 			} else {

@@ -82,12 +82,12 @@ func TestOriginalCellTriggers1106BothLoadDoorsAndAppNativeSave(t *testing.T) {
 			fs, fl, fd := fresh.SaveSeams(store, OriginalStore{}, nil)
 			freshApp.SetSaveSeams(fs, fl, fd)
 			groundAppLoad(t, freshApp, fl, entries[0].Name)
-			if fresh.live.world.Hash() != holdGroundRows(w, fresh.live.world).Hash() || !reflect.DeepEqual(fresh.live.world.CellTails(), cellWant1106()) {
+			if fresh.live.world.Hash() != w.Hash() || !reflect.DeepEqual(fresh.live.world.CellTails(), cellWant1106()) {
 				t.Fatal("native SAVE/fresh LOAD changed overlay")
 			}
 			for range 3 {
 				a, b := sim.StepReported(w, nil), sim.StepReported(fresh.live.world, nil)
-				if !reflect.DeepEqual(a, b) || holdGroundRows(w, fresh.live.world).Hash() != fresh.live.world.Hash() {
+				if !reflect.DeepEqual(a, b) || w.Hash() != fresh.live.world.Hash() {
 					t.Fatal("native continuation changed")
 				}
 			}

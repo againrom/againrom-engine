@@ -241,7 +241,7 @@ func TestSavedGroupBindings1115EmptyPresenceAndOwnership(t *testing.T) {
 	fresh := currentPoolFixtureFront(t, 91)
 	fresh.Campaign = resolved(saveCampaign(), nil)
 	decoded, err := fresh.LoadObservedSAV(encoded)
-	if err != nil || !sameResave(t, front, fresh) || holdGroundRows(front.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
+	if err != nil || !sameResave(t, front, fresh) || front.live.world.Hash() != fresh.live.world.Hash() {
 		t.Fatal("SAV lost exact current Group values", err)
 	}
 	decoded.SavedDocument.GroupBindings.Groups[0].InlineIndex++

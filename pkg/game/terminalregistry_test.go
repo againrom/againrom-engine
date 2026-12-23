@@ -68,7 +68,7 @@ func TestTerminalRegistryOriginalBonesSaveColdLoadAndNextTick(t *testing.T) {
 func terminalGhostSource(t *testing.T) *FrontEnd {
 	t.Helper()
 	runtime, hp := uint32(0xabcdef77), int16(-76)
-	body := &poolFixtureActor{mapID: 92, cell: 0x0807, hp: uint16(hp), maxHP: 30, stage: 4, human: true, runtime: &runtime}
+	body := statesFixtureClass(&poolFixtureActor{mapID: 92, cell: 0x0807, hp: uint16(hp), maxHP: 30, stage: 4, human: true, runtime: &runtime})
 	living := &poolFixtureActor{mapID: 91, cell: 0x1211, hp: 23, maxHP: 30, name: "Living binding"}
 	f := currentRetainedRuntimeFront(t)
 	raw := savedContainer(poolFixtureBody([]*poolFixturePlayer{{groups: [][]*poolFixtureActor{{living}}}, {}}, []*poolFixtureActor{body}))

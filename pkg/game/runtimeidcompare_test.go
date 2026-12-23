@@ -2,12 +2,8 @@ package game
 
 import (
 	"bytes"
-	"cmp"
 	"encoding/binary"
-	"reflect"
-	"slices"
 	"testing"
-	"unsafe"
 
 	"againrom/pkg/sim"
 )
@@ -31,54 +27,7 @@ func adoptLoadedAllocator(t testing.TB, w, loaded *sim.World) *sim.World {
 	if !w.SavesBuildingCasters() {
 		w.DeclareBuildingCasters(nil)
 	}
-	return holdGroundRows(w, loaded)
-}
-
-// holdGroundRows is w for a comparison with loaded, the LOAD of its own SAVE: a
-// World without cell planes, with the baseline row a LOAD builds for each cell
-// entry of the file (SAV-CELLENTRY-582) where w has no row for the cell. A nil
-// loaded gives the entries a SAVE writes now, the cells of the actors and
-// Sacks. No installed game makes a World without planes. The fixture's ground
-// has the engine's default cost and is open but for the map's border of eight
-// cells. The played World w is not changed.
-func holdGroundRows(w, loaded *sim.World) *sim.World {
-	if _, planes := w.SavedCellPlanes(); planes {
-		return w
-	}
-	var cells []uint16
-	if loaded != nil {
-		_, rows, _ := loaded.SavedStructures()
-		for _, row := range rows {
-			if !row.HasStructure {
-				cells = append(cells, row.Cell)
-			}
-		}
-	} else {
-		for _, e := range w.Entities() {
-			if !e.CorpseRemoved() {
-				cells = append(cells, uint16(e.Y)<<8|uint16(uint8(e.X)))
-			}
-		}
-		for _, s := range w.Sacks() {
-			cells = append(cells, uint16(s.Y)<<8|uint16(uint8(s.X)))
-		}
-	}
-	_, held, _ := w.SavedStructures()
-	bounds := w.Bounds()
-	for _, cell := range cells {
-		static, x, y := uint8(0), int32(cell&255), int32(cell>>8)
-		if x < 8 || y < 8 || x >= bounds.Width-8 || y >= bounds.Height-8 {
-			static = 7
-		}
-		if !slices.ContainsFunc(held, func(h sim.SavedStructureCell) bool { return h.Cell == cell }) {
-			held = append(held, sim.SavedStructureCell{Cell: cell, BaselineCost: 8, BaselineStatic: static})
-		}
-	}
-	slices.SortFunc(held, func(a, b sim.SavedStructureCell) int { return cmp.Compare(a.Cell, b.Cell) })
-	copied := *w
-	field := reflect.ValueOf(&copied).Elem().FieldByName("savedStructureCells")
-	reflect.NewAt(field.Type(), unsafe.Pointer(field.UnsafeAddr())).Elem().Set(reflect.ValueOf(held))
-	return &copied
+	return w
 }
 
 // insertFixtureRuntimeIDs gives every on-map actor of a test-built World a

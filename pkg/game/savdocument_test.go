@@ -102,7 +102,7 @@ func TestDocument1115NativeOwnsWholeModelAndCurrentClock(t *testing.T) {
 	fresh := currentPoolFixtureFront(t, 91)
 	fresh.Campaign = resolved(saveCampaign(), nil)
 	loaded, err := fresh.LoadObservedSAV(encoded)
-	if err != nil || holdGroundRows(f.live.world, nil).Hash() != fresh.live.world.Hash() || !sameResave(t, f, fresh) {
+	if err != nil || f.live.world.Hash() != fresh.live.world.Hash() || !sameResave(t, f, fresh) {
 		t.Fatal("current SAV lost source state or document", err)
 	}
 	for range 4 {
@@ -125,7 +125,7 @@ func TestDocument1115NativeOwnsWholeModelAndCurrentClock(t *testing.T) {
 	}
 	sim.Step(f.live.world, nil)
 	sim.Step(fresh.live.world, nil)
-	if holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
+	if f.live.world.Hash() != fresh.live.world.Hash() {
 		t.Fatal("next native continuation differs")
 	}
 }
@@ -335,7 +335,7 @@ func TestDocument1115BothDoorsMenuSaveFreshProcess(t *testing.T) {
 				t.Fatal(err)
 			}
 			cmd := exec.Command(exe, "-test.run=^TestDocument1115BothDoorsMenuSaveFreshProcess$", "-test.v")
-			cmd.Env = append(os.Environ(), "AGAINROM_DOCUMENT_1115_NATIVE="+filepath.Join(store.Dir, entries[0].Name), "AGAINROM_DOCUMENT_1115_WORLD="+fmt.Sprintf("%x", holdGroundRows(f.live.world, nil).Hash()), "AGAINROM_DOCUMENT_1115_MODEL="+fmt.Sprintf("%x", sha256.Sum256(doc)))
+			cmd.Env = append(os.Environ(), "AGAINROM_DOCUMENT_1115_NATIVE="+filepath.Join(store.Dir, entries[0].Name), "AGAINROM_DOCUMENT_1115_WORLD="+fmt.Sprintf("%x", f.live.world.Hash()), "AGAINROM_DOCUMENT_1115_MODEL="+fmt.Sprintf("%x", sha256.Sum256(doc)))
 			out, err := cmd.CombinedOutput()
 			if err != nil || !bytes.Contains(out, []byte("next driver tick PASS")) {
 				t.Fatalf("fresh child %v\n%s", err, out)

@@ -315,16 +315,16 @@ func (f *flow) commitDelete(v pageView) {
 }
 
 // stepPageQuestion drives the open question: its first answer deletes or
-// writes as Ok does, any other leaves it with the row still chosen.
+// writes as Ok does, any other leaves it with the row still chosen. Without a
+// font the window has no layout and no buttons, and the keys answer it.
 func (a *App) stepPageQuestion(v pageView, in appInput) {
-	font := a.flow.menuFont
-	if font == nil {
-		a.flow.cancelPage(v)
-		return
-	}
 	w := &v.ui.question
+	var l dialogLayout
+	if font := a.flow.menuFont; font != nil {
+		l = w.layout(font, v.page.Panel)
+	}
 	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
-	answer, done := w.step(in, p, ok, w.layout(font, v.page.Panel), 0)
+	answer, done := w.step(in, p, ok, l, 0)
 	switch {
 	case !done:
 	case answer == 0:

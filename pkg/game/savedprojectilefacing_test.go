@@ -221,7 +221,7 @@ func TestRestoredProjectilesDrawTheFacingTheirSavedDirNames(t *testing.T) {
 		f.live.tick()
 		fresh.live.tick()
 		a, b := checkRestoredFacings(t, f, "continued"), checkRestoredFacings(t, fresh, "continued after LOAD")
-		if fmt.Sprint(a) != fmt.Sprint(b) || holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
+		if fmt.Sprint(a) != fmt.Sprint(b) || f.live.world.Hash() != fresh.live.world.Hash() {
 			t.Fatalf("tick %d: the LOAD of the engine SAVE continues differently", tick)
 		}
 	}

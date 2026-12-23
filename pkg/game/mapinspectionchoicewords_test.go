@@ -31,7 +31,8 @@ func TestEditorNativeChoiceWordsUseFontBytesInBothLanguages(t *testing.T) {
 					t.Fatalf("%s choice %d is not font-encoded: %q != %q", key, choice, f.Choices[choice].Label, want)
 				}
 			}
-			check("identity", 0, "editor.unit.identity.persons")
+			check("identity", 0, "editor.unit.identity.creatures")
+			check("identity", 2, "editor.unit.identity.persons")
 			check("face", 0, "editor.unit.look.inherit")
 			check("sex", 0, "editor.unit.look.male")
 			check("sex", 1, "editor.unit.look.female")

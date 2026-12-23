@@ -307,24 +307,34 @@ func TestNetworkSessionPlaysTheFoundersMapTimes(t *testing.T) {
 			t.Fatalf("%s: sessions %d and %d before the frames", names, s.f[0].live.lockstep.end, s.f[1].live.lockstep.end)
 		}
 		if k == len(sessionPages)-1 {
-			s.f[1].Maps = nil
+			s.f[0].Maps, s.f[1].Maps = nil, nil
 			break
 		}
+		// A map the joined player's game lost comes from the host's
+		// (R2-ENGINE-5995).
+		lost := k == len(sessionPages)-2
+		if lost {
+			s.f[1].Maps = nil
+		}
 		s.nextMap(t, names)
+		if lost && len(s.f[1].Maps) != 1 {
+			t.Fatalf("%s: the joined player holds the maps %+v, want the one sent", names, s.f[1].Maps)
+		}
 		for i, f := range s.f {
 			if s.app[i].Screen() != ui.ScreenMap || f.townUI.MissionShopOpen() {
 				t.Fatalf("%s: peer %d entered the next map with %v on top", names, i, s.app[i].Screen())
 			}
 		}
 	}
-	// The joined player's game lost the map: both are told so.
+	// Both games lost the map: the host is told its name, the joined player why
+	// the game ended.
 	nomap := s.f[0].Words.Engine.Text("session.net.nomap")
 	s.step(t, "missing map", func() bool {
-		told := s.app[0].HeadlessMessage()
-		if s.f[0].live != nil && told == "" {
-			told, _, _ = s.f[0].live.view.NoticeState()
+		told := s.app[1].HeadlessMessage()
+		if s.f[1].live != nil && told == "" {
+			told, _, _ = s.f[1].live.view.NoticeState()
 		}
-		return told == nomap && strings.Contains(strings.ToLower(s.app[1].HeadlessMessage()), "duel.alm")
+		return told == nomap && strings.Contains(strings.ToLower(s.app[0].HeadlessMessage()), "duel.alm")
 	})
 
 	rotation := s.f[0].Archives.sessionRules("srv.cfg")

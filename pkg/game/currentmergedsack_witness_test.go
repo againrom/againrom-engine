@@ -58,7 +58,7 @@ func TestCurrentMergedSackFromLegacyFixture(t *testing.T) {
 		for tick := range 20 {
 			f.live.tick()
 			cold.live.tick()
-			if holdGroundRows(f.live.world, cold.live.world).Hash() != cold.live.world.Hash() {
+			if f.live.world.Hash() != cold.live.world.Hash() {
 				currentMenuWorldDiagnostics(t, f.live.world, cold.live.world)
 				t.Fatal("current merged successor", cycle, tick)
 			}

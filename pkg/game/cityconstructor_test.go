@@ -103,6 +103,7 @@ func TestCurrentCityOpaqueHumanTailsFollowFieldAuthority(t *testing.T) {
 			case "retained document", "constructor":
 				member.Carry.LiveLoad, member.OriginalHuman = nil, nil
 				if mode == "constructor" {
+					member.Kept = nil
 					s.OriginalCity = nil
 					want = [3][2]byte{}
 				}

@@ -15,8 +15,8 @@ import (
 const withdrawalFixtureWithdraw, withdrawalFixtureWimpy = 30, 8
 
 // withdrawalFixtureFront opens the fixture mission whose creature (map unit
-// 91) is placed from a Units row carrying both thresholds; 92 is a person
-// with neither.
+// 91) is placed from a Units row carrying both thresholds; the row of 92 has
+// neither.
 func withdrawalFixtureFront(t *testing.T) *FrontEnd {
 	t.Helper()
 	mapBytes := poolFixtureMap(91, 92)
@@ -31,7 +31,9 @@ func withdrawalFixtureFront(t *testing.T) *FrontEnd {
 	f := poolFixtureFrontMap(t, mapBytes)
 	f.Table = actorRegistryTable()
 	row := unitsRow("Goblin_Sling", map[int]int32{4: 70, 34: withdrawalFixtureWithdraw, 35: withdrawalFixtureWimpy})
-	f.Table.Units = dbCollection{row, row}
+	// The second unit has the fixture's own class, which another row names.
+	other := unitsRow("map creature", map[int]int32{29: poolFixtureClass})
+	f.Table.Units = dbCollection{row, row, other}
 	f.Humans = fourBaseHumans()
 	f.Table.Humans = append(fourBaseHumans(), dbEntry{name: "actor runtime", params: humansParams(50, 0, 5)})
 	f.Campaign = resolved(Campaign{Main: []int{10}, Offered: []int{10}, Chapters: map[int]Chapter{10: {Mission: 10}}}, nil)

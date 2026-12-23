@@ -58,8 +58,15 @@ func raiseHost(t *testing.T, w *sim.World, ids []sim.EntityID) {
 		sim.Step(w, commands)
 		commands = nil
 	}
-	if e, ok := w.Entity(ids[0]); !ok || !e.Alive() || e.TypeID != 69 || e.Owner != caster.Owner {
-		t.Fatalf("the raise: present %v, health %d, type %d, owner %d", ok, e.HP, e.TypeID, e.Owner)
+	// The consumed body stays for the host's return, and the raised unit is
+	// another one (R2-ENGINE-5771).
+	if e, ok := w.Entity(ids[0]); !ok || e.HP != -10001 || e.TypeID != host.TypeID || e.Owner != host.Owner {
+		t.Fatalf("the raised host's body: present %v, health %d, type %d, owner %d", ok, e.HP, e.TypeID, e.Owner)
+	}
+	if !slices.ContainsFunc(w.Entities(), func(e sim.Entity) bool {
+		return e.ID != ids[0] && e.Alive() && e.TypeID == 69 && e.Owner == caster.Owner
+	}) {
+		t.Fatal("the raise made no unit of the caster's")
 	}
 }
 
@@ -159,6 +166,9 @@ func networkDeaths(t *testing.T, c sessionCase, raised bool) {
 			if err := back.UnmarshalBinary(b); err != nil {
 				t.Fatal(err)
 			}
+			// The session names its heroes to every World; no byte form holds them.
+			back.SetMainHeroes(ids)
+			back.SetBuildingVisits(true, ids)
 			step(300)
 			for range 300 {
 				sim.Step(&back, nil)

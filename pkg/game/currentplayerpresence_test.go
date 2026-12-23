@@ -97,7 +97,7 @@ func TestCurrentMixedPlayersKeepTwoSAVCyclesAndOrdinaryEdits(t *testing.T) {
 					t.Fatal(err)
 				}
 				w := cold.live.world
-				if previous != nil && holdGroundRows(previous, w).Hash() != w.Hash() {
+				if previous != nil && previous.Hash() != w.Hash() {
 					currentMenuWorldDiagnostics(t, previous, w)
 					t.Fatal("current Player presence changed full World", cycle)
 				}
@@ -155,7 +155,7 @@ func TestCurrentMixedPlayersKeepTwoSAVCyclesAndOrdinaryEdits(t *testing.T) {
 					for range 20 {
 						sim.Step(previous, nil)
 						sim.Step(w, nil)
-						if holdGroundRows(previous, w).Hash() != w.Hash() {
+						if previous.Hash() != w.Hash() {
 							t.Fatal("mixed Player successor diverged", cycle)
 						}
 					}

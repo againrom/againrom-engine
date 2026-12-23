@@ -83,7 +83,7 @@ func TestCurrentSourceActorStaleStageRestoresAndResaves(t *testing.T) {
 				found = e.ID == source.ID && e.HP == source.HP && e.Decay == sim.DecayNone
 			}
 		}
-		if !found || f.live.world.Hash() != wantHash || cold.live.world.Hash() != holdGroundRows(f.live.world, cold.live.world).Hash() {
+		if !found || cold.live.world.Hash() != wantHash {
 			t.Fatalf("LOAD cycle %d changed actor identity or current World", cycle)
 		}
 		raw = currentRuntimeSave(t, cold)

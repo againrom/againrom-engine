@@ -220,9 +220,11 @@ func TestMultiplayerSessionGameType(t *testing.T) {
 				if f.live == nil {
 					t.Fatal(app.HeadlessMessage())
 				}
-				want, hash := tc.mode, uint64(0x1f0a376e12c95c8d)
+				// Both entries hold the session timer (SAV-1868), the second
+				// game's also the two Diaries (SAV-667).
+				want, hash := tc.mode, uint64(0xd90dc9eaa06eb53d)
 				if c.name == base.ROM1EN {
-					want, hash = sim.GameCooperative, 0xc1bd5db7eeae615b
+					want, hash = sim.GameCooperative, 0x16cbf4919a4dc0f9
 				}
 				if got := f.live.world.BuildRules().GameType; got != want {
 					t.Errorf("game type %d, want %d", got, want)

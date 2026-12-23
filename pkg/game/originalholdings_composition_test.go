@@ -134,14 +134,14 @@ func TestOriginalHoldings1108BooksBothDoorsNewCastAndNativeContinuation(t *testi
 				groundAppLoad(t, freshApp, list, entries[0].Name)
 				back = fresh.live.world
 			}
-			if holdGroundRows(w, back).Hash() != back.Hash() {
+			if w.Hash() != back.Hash() {
 				currentMenuWorldDiagnostics(t, w, back)
 				t.Fatal("native LOAD changed stock or pending cast")
 			}
 			released := false
 			for range 256 {
 				left, right := sim.StepObserved(w, nil), sim.StepObserved(back, nil)
-				if !reflect.DeepEqual(left, right) || holdGroundRows(w, back).Hash() != back.Hash() {
+				if !reflect.DeepEqual(left, right) || w.Hash() != back.Hash() {
 					t.Fatal("composed native continuation diverged")
 				}
 				for _, event := range left {

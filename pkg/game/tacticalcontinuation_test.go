@@ -184,7 +184,7 @@ func TestCurrentTacticalSAVAfterCompletionClearIsWritable(t *testing.T) {
 		}
 		requireCompletionTacticalActorBytes(t, &doc, current, 0, phase)
 		cold := coldTacticalCurrent(t, f, raw)
-		if cold.live.world.Hash() != holdGroundRows(w, cold.live.world).Hash() {
+		if cold.live.world.Hash() != w.Hash() {
 			t.Fatal("completion-clear cold SAV LOAD changed state")
 		}
 		for i := range current.Actions.Actors {
@@ -209,7 +209,7 @@ func TestCurrentTacticalSAVAfterCompletionClearIsWritable(t *testing.T) {
 			sim.Step(w, nil)
 			sim.Step(cold.live.world, nil)
 			sim.Step(lost.live.world, nil)
-			if cold.live.world.Hash() != holdGroundRows(w, cold.live.world).Hash() {
+			if cold.live.world.Hash() != w.Hash() {
 				t.Fatal("completion-clear SAV changed next production action", tick)
 			}
 			if tick == 0 {
@@ -250,13 +250,13 @@ func TestCurrentTacticalSAVColdLoadAndNextAction(t *testing.T) {
 	}
 	requireTacticalActorBytes(t, &doc, actions, 0, 17, 20)
 	cold := coldTacticalCurrent(t, f, raw)
-	if cold.live.world.Hash() != holdGroundRows(w, cold.live.world).Hash() {
+	if cold.live.world.Hash() != w.Hash() {
 		t.Fatalf("cold tactical hash %x, want %x", cold.live.world.Hash(), w.Hash())
 	}
 	for range 2 {
 		sim.Step(w, nil)
 		sim.Step(cold.live.world, nil)
-		if cold.live.world.Hash() != holdGroundRows(w, cold.live.world).Hash() {
+		if cold.live.world.Hash() != w.Hash() {
 			t.Fatal("cold LOAD changed next production action")
 		}
 	}
@@ -346,7 +346,7 @@ func TestCurrentTacticalSAVCastDoesNotOverwritePending(t *testing.T) {
 				t.Fatal("a cast without a Spell record named one", spell)
 			}
 			cold := coldTacticalCurrent(t, f, raw)
-			if cold.live.world.Hash() != holdGroundRows(w, cold.live.world).Hash() {
+			if cold.live.world.Hash() != w.Hash() {
 				t.Fatal("cold LOAD lost retained cast or pending flee")
 			}
 			return

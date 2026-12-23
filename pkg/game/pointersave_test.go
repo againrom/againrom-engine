@@ -104,7 +104,7 @@ func TestPointerUseSavedOnTheWayColdLoadsAndRunsAsTheUninterruptedRun(t *testing
 	if msg := coldApp.HeadlessMessage(); cold.live == nil || cold.live.world == nil {
 		t.Fatalf("cold LOAD refused: %s", msg)
 	}
-	if cold.live.world.Hash() != holdGroundRows(f.live.world, cold.live.world).Hash() || len(cold.live.world.StructureUses()) != 1 {
+	if cold.live.world.Hash() != f.live.world.Hash() || len(cold.live.world.StructureUses()) != 1 {
 		t.Fatalf("cold LOAD: hash equal %v, uses %v", cold.live.world.Hash() == f.live.world.Hash(), cold.live.world.StructureUses())
 	}
 	opened := [2]int{-1, -1}
@@ -126,7 +126,7 @@ func TestPointerUseSavedOnTheWayColdLoadsAndRunsAsTheUninterruptedRun(t *testing
 				opened[i] = step
 			}
 		}
-		if holdGroundRows(f.live.world, cold.live.world).Hash() != cold.live.world.Hash() {
+		if f.live.world.Hash() != cold.live.world.Hash() {
 			t.Fatalf("the loaded run diverged at step %d", step)
 		}
 	}
@@ -165,7 +165,7 @@ func TestPointerUseSavedOnTheWayColdLoadsAndRunsAsTheUninterruptedRun(t *testing
 			}
 		}
 	}
-	if f.live.mission.open || cold.live.mission.open || holdGroundRows(f.live.world, cold.live.world).Hash() != cold.live.world.Hash() || f.live.world.Hash() == held {
+	if f.live.mission.open || cold.live.mission.open || f.live.world.Hash() != cold.live.world.Hash() || f.live.world.Hash() == held {
 		t.Fatalf("after the close: open %v/%v, hash equal %v, mission ran on %v", f.live.mission.open, cold.live.mission.open,
 			f.live.world.Hash() == cold.live.world.Hash(), f.live.world.Hash() != held)
 	}

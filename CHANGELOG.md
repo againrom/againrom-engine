@@ -274,6 +274,7 @@ modder or developer can notice gets no entry.
 - [ROM1] A turn now acts in the step that reads the order, and a patrol of a sleeping group stands until you come near. A scroll and an item under your feet also begin one step sooner, though the original makes them wait.
 - [ROM1] A unit you wounded and a mission script then kills now gives your hero its experience and its Diary mark, once. Before, he got nothing.
 - [ROM2] Prismatic Spray now flies one step longer before it lands.
+- [BASE] A save in which a body's record holds an attack reach of 0 now loads; before, the game refused the file.
 
 ### For map makers and modders
 

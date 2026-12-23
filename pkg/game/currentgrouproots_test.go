@@ -540,14 +540,14 @@ func TestCurrentGroupsKeepAbsentPlayerAndFormationCarriers(t *testing.T) {
 					t.Fatal("current AI, null member or actor population changed", got)
 				}
 				sources, cells, present := cold.live.world.SavedStructures()
-				// An edited baseline is real state and stays a row.
-				var rows []sim.SavedStructureCell
-				if change == "ordinary cell baseline" {
-					c := doc.World.Cells[0]
-					rows = append(rows, sim.SavedStructureCell{Cell: c.Cell, BaselineCost: c.Cost, BaselineStatic: c.Static})
+				// A first-game LOAD gives the World cell planes, and with them a
+				// row for every cell of the file, marked or not.
+				rows := make([]sim.SavedStructureCell, len(doc.World.Cells))
+				for i, c := range doc.World.Cells {
+					rows[i] = sim.SavedStructureCell{Cell: c.Cell, BaselineCost: c.Cost, BaselineStatic: c.Static}
 				}
 				if !present || len(sources) != 0 || !slices.Equal(cells, rows) {
-					t.Fatal("the loaded World holds other baseline rows than the saved one", sources, cells, rows, present)
+					t.Fatal("the World does not hold the baselines the file holds", sources, cells, rows, present)
 				}
 				next, _, err := cold.Snapshot(true)
 				if err != nil {

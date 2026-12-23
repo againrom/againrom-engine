@@ -244,17 +244,16 @@ func TestSecondBagPotionsComeHome(t *testing.T) {
 
 // At a town's arrival a pack unit comes home only when the bag keeps all it
 // holds: the mission's weapon, with its weight, comes home as the shop's
-// unit, while a unit at a negative price and an armour with a second effect
+// unit, while a unit at a negative price and one whose code names no part
 // stay in the hero's pack. Fails when the arrival writes every unit through
-// secondshop.Unit, which would price the first at 0 and drop the second's
-// other effect.
+// secondshop.Unit, which would price the first at 0 and lose the second.
 func TestSecondBagArrivalKeepsWhatTheBagWouldLose(t *testing.T) {
 	f, _, screen, _ := secondBagFront(t, nil)
 	carried := secondBagWeapon.Clone()
 	carried.Weight, carried.WeightPresent = 9, true
 	unpriced := sim.ItemInstance{Code: 0x0e4d, Price: -1}
-	twice := sim.ItemInstance{Code: 0x1402, Kind: 1, Price: 30, Effects: []sim.ItemEffect{{Kind: 41, Operand: 5 | 2<<16}, {Kind: 7}}}
-	hero, ok := memberWithPack(f.Carried[0], []sim.ItemInstance{secondBagPotion, unpriced, carried, twice}, f.Table, true)
+	nameless := sim.ItemInstance{Code: 0x0002, Kind: 1, Price: 30, Effects: []sim.ItemEffect{{Kind: 41, Operand: 5 | 2<<16}, {Kind: 7}}}
+	hero, ok := memberWithPack(f.Carried[0], []sim.ItemInstance{secondBagPotion, unpriced, carried, nameless}, f.Table, true)
 	if !ok {
 		t.Fatal("the hero's pack refused the units")
 	}
@@ -265,7 +264,7 @@ func TestSecondBagArrivalKeepsWhatTheBagWouldLose(t *testing.T) {
 	if got, want := bagLabels(*f.Town.second.heroBag()), bagLabels([]sim.ItemInstance{secondBagPotion, secondBagWeapon}); !slices.Equal(got, want) {
 		t.Fatalf("bag %v, want %v", got, want)
 	}
-	if got, want := bagLabels(mapload.MemberCarriedItems(f.Carried[0], f.Table)), bagLabels([]sim.ItemInstance{unpriced, twice}); !slices.Equal(got, want) {
+	if got, want := bagLabels(mapload.MemberCarriedItems(f.Carried[0], f.Table)), bagLabels([]sim.ItemInstance{unpriced, nameless}); !slices.Equal(got, want) {
 		t.Fatalf("hero's pack %v, want %v", got, want)
 	}
 }

@@ -10,9 +10,19 @@ import (
 	"againrom/pkg/sim"
 )
 
+// statesFixtureClass makes a's record state the numbers of the class its
+// placement has. A dead body holds its placement's numbers and its record the
+// file's, so a record of another class would change the body at the next LOAD.
+func statesFixtureClass(a *poolFixtureActor) *poolFixtureActor {
+	a.typeID, a.equipmentRuntime = poolFixtureClass, &[3]byte{1, 0, 4}
+	a.loadWords = &[4]int16{10, 0, 0, 300}
+	a.profile = &profileFixture1107{stats: [3]uint16{30, 20, 20}, periods: [2]uint16{100, 50}}
+	return a
+}
+
 func currentBoundCorpseFixture(t *testing.T, runtime uint32, health int16, references ...uint32) *FrontEnd {
 	t.Helper()
-	body := &poolFixtureActor{mapID: 92, cell: 0x0807, hp: uint16(health), maxHP: 30, stage: 2, human: true, runtime: &runtime}
+	body := statesFixtureClass(&poolFixtureActor{mapID: 92, cell: 0x0807, hp: uint16(health), maxHP: 30, stage: 2, human: true, runtime: &runtime})
 	living := &poolFixtureActor{mapID: 91, cell: 0x1211, hp: 23, maxHP: 30, name: "Living binding"}
 	f := currentRetainedRuntimeFront(t)
 	raw := savedContainer(poolFixtureBody([]*poolFixturePlayer{{groups: [][]*poolFixtureActor{{living}}}, {}}, []*poolFixtureActor{body}))
@@ -200,7 +210,7 @@ func TestCurrentBoundCorpseKeepsAbsentBasisAndTwoCycles(t *testing.T) {
 				for tick := 0; tick < 64; tick++ {
 					sim.Step(&left, nil)
 					sim.Step(&right, nil)
-					if holdGroundRows(&left, &right).Hash() != right.Hash() {
+					if left.Hash() != right.Hash() {
 						t.Fatalf("cycle%d successor%d diverged", cycle, tick)
 					}
 				}

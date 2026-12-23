@@ -125,7 +125,7 @@ func TestCurrentAuthoredGroupAbsentContainerKeepsTwoSAVCycles(t *testing.T) {
 				got, _, present := cold.live.world.SavedGroups()
 				_, players := cold.live.world.SavedGroupPlayers()
 				_, formations := cold.live.world.SavedPlayerFormations()
-				if !present || players || formations || !reflect.DeepEqual(got, []sim.SavedGroup{group}) || cold.live.world.Hash() != holdGroundRows(want, cold.live.world).Hash() {
+				if !present || players || formations || !reflect.DeepEqual(got, []sim.SavedGroup{group}) || cold.live.world.Hash() != want.Hash() {
 					t.Fatalf("cycle %d changed current Group state: hash %x/%x; players=%t formations=%t groups=%+v", cycle, want.Hash(), cold.live.world.Hash(), players, formations, got)
 				}
 				next, _, err := cold.Snapshot(true)

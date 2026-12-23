@@ -68,7 +68,7 @@ func TestCurrentBlockAbsenceKeepsNativeCrossingAndSuccessors(t *testing.T) {
 		if err != nil || town {
 			t.Fatal("crossing LOAD", town, err)
 		}
-		if holdGroundRows(want, cold.live.world).Hash() != cold.live.world.Hash() {
+		if want.Hash() != cold.live.world.Hash() {
 			before, _ := want.MarshalBinary()
 			after, _ := cold.live.world.MarshalBinary()
 			currentItemWorldDiagnostics(t, before, after)
@@ -81,7 +81,7 @@ func TestCurrentBlockAbsenceKeepsNativeCrossingAndSuccessors(t *testing.T) {
 		for tick := 0; tick < 2; tick++ {
 			sim.Step(want, nil)
 			sim.Step(cold.live.world, nil)
-			if holdGroundRows(want, cold.live.world).Hash() != cold.live.world.Hash() {
+			if want.Hash() != cold.live.world.Hash() {
 				t.Fatal("next crossing tick changed", cycle, tick)
 			}
 		}

@@ -58,8 +58,8 @@ func TestCurrentAdmissionKeepsNativeIDsAcrossUnjoinedALM(t *testing.T) {
 				t.Fatal(err)
 			}
 			before := f.live.world.Entities()
-			if len(before) != 3 || before[0].ID != 0 || before[0].TokenSize != 0 || before[1].TokenSize != 0 {
-				t.Fatal("fixture did not reach native zero-footprint map actors", before)
+			if len(before) != 3 || before[0].ID != 0 || before[0].TokenSize != 1 || before[1].TokenSize != 1 {
+				t.Fatal("fixture did not reach one-cell map actors of its class", before)
 			}
 			s, label, err := f.Snapshot(true)
 			if err != nil {

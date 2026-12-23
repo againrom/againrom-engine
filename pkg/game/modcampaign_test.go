@@ -188,7 +188,7 @@ func TestAModCampaignReadsThroughTheOverlayAndEndsAtItsLastMission(t *testing.T)
 	if got, err := f.Archives.Containers.ReadFile("scenario/30.alm"); err != nil || !slices.Equal(got, map30) {
 		t.Fatalf("the mod's map 30 is not served at scenario/30.alm: %v", err)
 	}
-	if page, err := f.Archives.Containers.ReadFile("main/text/battle/m30/title.txt"); err != nil || string(page) != "The third mission\n" {
+	if page, err := f.Archives.Containers.ReadFile("main/text/battle/m30/title.txt"); err != nil || string(page) != "The third mission\r\n" {
 		t.Fatalf("the mod's page is %q, %v", page, err)
 	}
 	if n := f.NewGameMission(); n != 10 {

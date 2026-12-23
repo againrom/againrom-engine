@@ -118,7 +118,7 @@ func TestGroups1155DyingBothDoorsRetainSourceAndCurrentGraph(t *testing.T) {
 				freshApp.SetSaveSeams(fs, fl, fn)
 				groundAppLoad(t, freshApp, fl, entries[0].Name)
 				gg, oo, present := fresh.live.world.SavedGroups()
-				if !present || !reflect.DeepEqual(groups, gg) || !reflect.DeepEqual(orders, oo) || holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
+				if !present || !reflect.DeepEqual(groups, gg) || !reflect.DeepEqual(orders, oo) || f.live.world.Hash() != fresh.live.world.Hash() {
 					t.Fatal("fresh native LOAD changed the restored Group/order or World")
 				}
 				// The complete producer adds ordinary reachability roots to the
@@ -129,7 +129,7 @@ func TestGroups1155DyingBothDoorsRetainSourceAndCurrentGraph(t *testing.T) {
 				for range 20 {
 					f.live.tick()
 					fresh.live.tick()
-					if holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
+					if f.live.world.Hash() != fresh.live.world.Hash() {
 						t.Fatal("dying Group continuation differs")
 					}
 					continued := group1155Entity(t, fresh.live.world, actor.ID)

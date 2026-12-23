@@ -166,7 +166,7 @@ func TestSavedPlayerPurses1115OriginalDoorsNativeSaveAndNextGoldAction(t *testin
 				freshApp.SetSaveSeams(save, list, load)
 				groundAppLoad(t, freshApp, list, name)
 				after := purseCheck1115(t, fresh, want)
-				if !bytes.Equal(formWithLoadedAllocator(t, before.World, after.World), after.World) || holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
+				if !bytes.Equal(before.World, after.World) || f.live.world.Hash() != fresh.live.world.Hash() {
 					t.Fatal("ordinary native SAVE/fresh LOAD changed current Player purses")
 				}
 				for range 16 {
@@ -176,7 +176,7 @@ func TestSavedPlayerPurses1115OriginalDoorsNativeSaveAndNextGoldAction(t *testin
 				want[0], want[1] = want[0]+5, want[1]+17
 				purseCheck1115(t, f, want)
 				purseCheck1115(t, fresh, want)
-				if holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
+				if f.live.world.Hash() != fresh.live.world.Hash() {
 					t.Fatal("next gold-producing tick differs after native LOAD")
 				}
 			})
