@@ -132,7 +132,7 @@ func TestReleaseSecondCampaignWorldMapSelectMode(t *testing.T) {
 	if app.Screen() != ui.ScreenTown || !screen.AtWorldMap() {
 		t.Fatal("the map is not open")
 	}
-	screen.WorldMapHover(image.Pt(215, 230))
+	screen.WorldMapHover(image.Pt(215, 230), true)
 	town := screen.WorldMapView()
 	if town.Problem != "" || town.Position != image.Pt(302, 158) || town.FlagAt != (ui.WorldMapPlace{Offset: image.Pt(-20, -44), TopLeft: true}) {
 		t.Fatalf("select-mode party at %v placed %+v: %q", town.Position, town.FlagAt, town.Problem)
@@ -152,7 +152,7 @@ func TestReleaseSecondCampaignWorldMapSelectMode(t *testing.T) {
 		t.Fatal("town 1 has no text key and drew text", town.Text.Name)
 	}
 
-	screen.WorldMapHover(image.Pt(300, 150))
+	screen.WorldMapHover(image.Pt(300, 150), true)
 	mission := screen.WorldMapView()
 	if mission.Hovered != 1 || mission.Route[len(mission.Route)-1] != image.Pt(306, 148) || mission.Missions[0].MarkerAt != other || mission.Missions[2].MarkerAt != target {
 		t.Fatalf("second target %d, markers %+v", mission.Hovered, mission.Missions)
@@ -216,7 +216,7 @@ func TestReleaseSecondCampaignWorldMapTravelKeepsText(t *testing.T) {
 		t.Fatal("mission 20 victory did not open the select map")
 	}
 	at := image.Pt(370, 305)
-	screen.WorldMapHover(at)
+	screen.WorldMapHover(at, true)
 	before := screen.WorldMapView()
 	if before.Text == nil || before.Text.Name == "" || before.Text.Body == "" {
 		t.Fatal("town 2 has no installed text before travel")

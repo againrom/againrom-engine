@@ -16,18 +16,12 @@ type fakeTavernInspectionTown struct {
 	view         TownSurfaceView
 	clicks       []TownSurfaceControl
 	surfaceCalls int
-	// ticks and phase stand for the town's seat clock with a period of six.
-	ticks, phase int
+	// phase is the town's selected seat frame.
+	phase int
 }
 
-func (f *fakeTavernInspectionTown) TownSeatTick(shown bool) {
-	if !shown {
-		f.ticks, f.phase = 0, 0
-	} else if f.ticks++; f.ticks == 6 {
-		f.ticks, f.phase = 0, f.phase+1
-	}
-}
-func (f *fakeTavernInspectionTown) TownSeatRestart() { f.ticks, f.phase = 0, 0 }
+// AdvanceTownSurfaceAnimation steps the selected seat once a paint.
+func (f *fakeTavernInspectionTown) AdvanceTownSurfaceAnimation() { f.phase++ }
 
 func (f *fakeTavernInspectionTown) AtTownSurface() bool { return true }
 func (f *fakeTavernInspectionTown) TownSurface() TownSurfaceView {
@@ -161,23 +155,16 @@ func TestAppTavernClockAdvancesOnlyTheSelectedMiniature(t *testing.T) {
 		t.Fatal("showTown refused tavern surface")
 	}
 	now := time.Unix(1_700_000_000, 0)
-	for i := 0; i < 6; i++ {
-		a.step(appInput{}, now.Add(time.Duration(i)*time.Millisecond))
-	}
+	a.step(appInput{}, now)
 	frame, err := a.composeTownRoom()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := frame.RGBAAt(176, 416); got.G != 0xa2 {
-		t.Fatalf("selected app-clock pixel = %#v, want second frame", got)
+		t.Fatalf("selected seat pixel = %#v, want second frame", got)
 	}
 	if got := frame.RGBAAt(224, 416); got.R != 0x91 {
-		t.Fatalf("unselected app-clock pixel = %#v, want frozen first frame", got)
-	}
-	a.flow.screen = ScreenMenu
-	a.step(appInput{}, now.Add(time.Second))
-	if town.ticks != 0 || town.phase != 0 {
-		t.Fatalf("leaving the tavern retained seat clock %d ticks, phase %d", town.ticks, town.phase)
+		t.Fatalf("unselected seat pixel = %#v, want frozen first frame", got)
 	}
 }
 

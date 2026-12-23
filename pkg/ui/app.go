@@ -1382,6 +1382,9 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 				town.ResumeTown()
 			}
 		}
+		if town, ok := a.flow.town.(TownHolder); ok {
+			town.TownHeld(!exit && !in.Unfocused && a.cutscene == nil && a.flow.screen != ScreenTown && a.gameplayScreen() == ScreenTown)
+		}
 		if town, ok := a.flow.town.(TownDialogueLifecycle); ok {
 			town.TownDialogueActive(!exit && !in.Unfocused && a.cutscene == nil && a.flow.screen == ScreenTown)
 		}
@@ -1450,9 +1453,6 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		return h.Step(a, &in, now)
 	}
 	a.flow.settleCover()
-	if clock, ok := a.flow.town.(TownSeatClock); ok {
-		clock.TownSeatTick(a.flow.screen == ScreenTown && atTownSurface(a.flow.town))
-	}
 	shop, atShop := a.flow.town.(TownShopScreen)
 	if a.flow.screen != ScreenTown || !atShop || !shop.AtTownShop() {
 		a.shopStars.reset()
@@ -2716,13 +2716,33 @@ func (a *App) clickShop(c ShopControl) bool {
 	return a.leavingShop(func() bool { return a.flow.clickShop(c) })
 }
 
+// gameplayScreen is the map or town that lies behind a menu of the game, else
+// the shown screen.
+func (a *App) gameplayScreen() Screen {
+	back := a.flow.screen
+	switch back {
+	case ScreenMod:
+		back = a.flow.modUI.back
+	case ScreenLoad:
+		back = a.flow.loadBack
+	case ScreenSave:
+		back = ScreenGameMenu
+	}
+	if back == ScreenGameMenu {
+		return a.flow.menuBack
+	}
+	return back
+}
+
 func (a *App) stepTownAt(in appInput, now time.Time) {
 	a.flow.dropCarry(ScreenTown)
+	was, had := a.townCursor, a.hasTownCursor
 	if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
 		a.townCursor, a.hasTownCursor = p, true
 	} else {
 		a.hasTownCursor = false
 	}
+	moved := a.townCursor != was || a.hasTownCursor != had
 	if a.stepTownBox(in) {
 		return
 	}
@@ -2749,9 +2769,9 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			a.flow.cursor.SetCursor(name)
 		}
 		if a.hasTownCursor {
-			world.WorldMapHover(a.townCursor)
+			world.WorldMapHover(a.townCursor, moved)
 		} else {
-			world.WorldMapHover(image.Pt(-1, -1))
+			world.WorldMapHover(image.Pt(-1, -1), moved)
 		}
 		if a.worldMapTickAt.IsZero() || (cadence{period: worldMapTickInterval, gate: gateAtLeast}).due(a.worldMapTickAt, now) {
 			a.worldMapTickAt = now
@@ -2874,9 +2894,6 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 						key := surface.Cells[c.Index].Key
 						a.clickTownSurface(c, surface.Kind == TownSurfaceTavern && in.PrimaryDouble && key == a.townSurfacePairKey)
 						a.townSurfacePairKey = key
-						if clock, ok := a.flow.town.(TownSeatClock); ok {
-							clock.TownSeatRestart()
-						}
 						a.syncViewerLayout()
 					}
 				}
@@ -2935,6 +2952,9 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 		// event whose pointer is not over the frame at all,
 		wheelAt, onFrame := a.windowToNativeFrame(in.CursorX, in.CursorY)
 		shopRows := shopRegion.wheelStep(in)
+		if pager, ok := a.flow.town.(ShopPager); ok && in.PageUp != in.PageDown {
+			pager.ShopPageKey(in.PageDown)
+		}
 		switch {
 		case shopRows != 0 && onFrame:
 			a.flow.scrollShop(wheelAt, shopRows)

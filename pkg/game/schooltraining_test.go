@@ -49,6 +49,11 @@ func schoolTrainingFixture(t *testing.T) (*FrontEnd, *townScreen, *time.Time, *s
 	return f, s, &now, recorder
 }
 
+// schoolTurning reports a class change that waits for its turn or runs.
+func schoolTurning(s *townScreen) bool {
+	return s.schoolTraining().Requested || s.schoolTrainingBusy()
+}
+
 func paintSchoolTraining(t *testing.T, s *townScreen, now *time.Time, elapsed time.Duration) *image.RGBA {
 	t.Helper()
 	*now = now.Add(elapsed)
@@ -93,15 +98,18 @@ func TestSchoolTrainingStrictGateTransitionColumnThresholdAndInputBlock(t *testi
 		t.Fatal("live-input probe left stray state or perturbed the untouched entry transition")
 	}
 
+	// The school's clock is the process's and holds no stamp yet, so the first
+	// paint steps (TOWN-499).
+	paintSchoolTraining(t, s, now, 0)
 	paintSchoolTraining(t, s, now, 83*time.Millisecond)
-	if got := s.schoolTraining().Sides[schoolFighterClass].TransitionIndex; got != 0 {
+	if got := s.schoolTraining().Sides[schoolFighterClass].TransitionIndex; got != 1 {
 		t.Fatalf("83ms equality advanced tr to %d", got)
 	}
 	paintSchoolTraining(t, s, now, time.Millisecond)
-	if got := s.schoolTraining().Sides[schoolFighterClass].TransitionIndex; got != 1 {
-		t.Fatalf("84ms advanced tr to %d, want 1", got)
+	if got := s.schoolTraining().Sides[schoolFighterClass].TransitionIndex; got != 2 {
+		t.Fatalf("84ms advanced tr to %d, want 2", got)
 	}
-	for i := 1; i < 19; i++ {
+	for i := 2; i < 19; i++ {
 		paintSchoolTraining(t, s, now, 84*time.Millisecond)
 	}
 	if s.schoolTrainingBusy() || s.schoolPanelClass() != schoolFighterClass || len(recorder.samples) != 0 {
@@ -109,18 +117,18 @@ func TestSchoolTrainingStrictGateTransitionColumnThresholdAndInputBlock(t *testi
 	}
 
 	s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlNext}, false)
-	if s.shopMemberIndex() != 1 || s.TownSurface().Hero.Member != 1 || s.schoolTraining().WaitVariant != schoolMageClass ||
-		s.schoolColumn().Frame != 0 || s.schoolColumn().Goal != 15 || len(recorder.samples) != 0 {
+	if s.shopMemberIndex() != 1 || s.TownSurface().Hero.Member != 1 || s.schoolTraining().Request != schoolMageClass || !s.schoolTraining().Requested ||
+		s.schoolColumn().Frame != 0 || s.schoolTrainingBusy() || len(recorder.samples) != 0 {
 		t.Fatalf("mage selection = member%d training%+v column%+v sounds%d", s.shopMemberIndex(), *s.schoolTraining(), *s.schoolColumn(), len(recorder.samples))
-	}
-	if s.schoolPanelClass() != -1 {
-		t.Fatal("old endpoint remained interactive during mage transition")
 	}
 	// The turn waits until more than 200 ms after the picker step (TOWN-703).
 	paintSchoolTraining(t, s, now, 200*time.Millisecond)
 	paintSchoolTraining(t, s, now, 83*time.Millisecond)
 	if s.schoolTraining().Sides[schoolMageClass].TransitionIndex != 0 || s.schoolColumn().Frame != 0 {
 		t.Fatal("class transition admitted equality boundary")
+	}
+	if !s.schoolTrainingBusy() || s.schoolColumn().Goal != 15 || s.schoolPanelClass() != -1 {
+		t.Fatal("the turn left the old class panel open")
 	}
 	for want := 1; want <= 4; want++ {
 		elapsed := 84 * time.Millisecond
@@ -140,7 +148,7 @@ func TestSchoolTrainingStrictGateTransitionColumnThresholdAndInputBlock(t *testi
 	if s.schoolTraining().Sides[schoolMageClass].TransitionIndex != 6 || s.schoolColumn().Frame != 2 {
 		t.Fatal("long gap caught up more or less than one shared step")
 	}
-	for i := 0; s.schoolTrainingBusy() && i < 64; i++ {
+	for i := 0; schoolTurning(s) && i < 64; i++ {
 		paintSchoolTraining(t, s, now, 84*time.Millisecond)
 	}
 	if s.schoolTrainingBusy() || s.schoolColumn().Frame != 15 || s.schoolPanelClass() != schoolMageClass || len(recorder.samples) != 1 {
@@ -154,7 +162,7 @@ func TestSchoolTrainingStrictGateTransitionColumnThresholdAndInputBlock(t *testi
 	// The opposite class uses its own measured index6 threshold and the same
 	// one-request-at-column-start rule.
 	s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlPrevious}, false)
-	if s.shopMemberIndex() != 0 || s.schoolTraining().WaitVariant != schoolFighterClass || s.schoolColumn().Goal != 0 {
+	if s.shopMemberIndex() != 0 || s.schoolTraining().Request != schoolFighterClass || s.schoolTrainingBusy() {
 		t.Fatalf("fighter selection = member%d training%+v column%+v", s.shopMemberIndex(), *s.schoolTraining(), *s.schoolColumn())
 	}
 	paintSchoolTraining(t, s, now, 200*time.Millisecond)
@@ -176,7 +184,7 @@ func TestSchoolTrainingStrictGateTransitionColumnThresholdAndInputBlock(t *testi
 	if s.schoolTraining().Sides[schoolFighterClass].TransitionIndex != 6 || s.schoolColumn().Frame != 14 || len(recorder.samples) != 2 {
 		t.Fatalf("fighter threshold = tr%d column%d sounds%d", s.schoolTraining().Sides[schoolFighterClass].TransitionIndex, s.schoolColumn().Frame, len(recorder.samples))
 	}
-	for i := 0; s.schoolTrainingBusy() && i < 64; i++ {
+	for i := 0; schoolTurning(s) && i < 64; i++ {
 		paintSchoolTraining(t, s, now, 84*time.Millisecond)
 	}
 	if s.schoolTrainingBusy() || s.schoolColumn().Frame != 0 || s.schoolPanelClass() != schoolFighterClass || len(recorder.samples) != 2 {
@@ -299,14 +307,12 @@ func TestSchoolTrainingReadOnlyLifecycleAndNativeBoundary(t *testing.T) {
 	if !reflect.DeepEqual(s.schoolTraining().Sides, frozen) {
 		t.Fatal("inactive school caught up hidden time")
 	}
+	// The clocks kept the time, so the first paint after the pause steps once.
 	s.SchoolTrainingActive(true)
+	paintSchoolTraining(t, s, now, 0)
 	paintSchoolTraining(t, s, now, 83*time.Millisecond)
-	if !reflect.DeepEqual(s.schoolTraining().Sides, frozen) {
-		t.Fatal("resume admitted strict equality")
-	}
-	paintSchoolTraining(t, s, now, time.Millisecond)
 	if s.schoolTraining().Sides[schoolFighterClass].TransitionIndex != 2 {
-		t.Fatal("resume did not advance after rebased 84ms")
+		t.Fatal("the resumed school did not step exactly once")
 	}
 	s.room, s.dialogueBuilding = roomTalk, TownSchool
 	paintSchoolTraining(t, s, now, 84*time.Millisecond)
@@ -427,30 +433,34 @@ func TestSchoolTrainingEntryAdmitsInputButClassChangeStillBlocks(t *testing.T) {
 		t.Fatal("entry at an already-matching endpoint was not silent")
 	}
 
-	// Properties 2 and 3: a CHANGED class still blocks the whole surface --
-	// Back still reports "handled" without actually leaving, TOWN-429's own
-	// documented shape -- until the tr counter returns to 0 and the column
-	// reaches the matching endpoint, and Rotate is still requested exactly
-	// once when that class change first starts column motion.
+	// A changed class closes the skill cells alone while the teachers turn, and
+	// Rotate is requested once, when the turn starts the column (TOWN-738).
 	s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlNext}, false)
+	paintSchoolTraining(t, s, now, 201*time.Millisecond)
 	if !s.schoolTrainingBusy() || s.schoolTraining().WaitVariant != schoolMageClass {
-		t.Fatal("a changed class no longer blocks school input")
+		t.Fatal("a changed class armed no turn")
 	}
-	if !s.Back() || s.room != roomSchool {
-		t.Fatal("a changed class no longer blocks Back/Escape")
+	s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlCell, Index: 0}, false)
+	if s.schoolCell != schoolNoSelection {
+		t.Fatal("a skill cell answered during the turn")
 	}
-	for i := 0; s.schoolTrainingBusy() && i < 64; i++ {
+	for i := 0; schoolTurning(s) && i < 64; i++ {
 		paintSchoolTraining(t, s, now, 84*time.Millisecond)
 	}
 	if s.schoolTrainingBusy() || s.schoolColumn().Frame != schoolColumnEndpoint(true) || len(recorder.samples) != 1 {
 		t.Fatalf("class change did not settle correctly: busy%v column%+v sounds%d", s.schoolTrainingBusy(), *s.schoolColumn(), len(recorder.samples))
+	}
+	s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlPrevious}, false)
+	paintSchoolTraining(t, s, now, 201*time.Millisecond)
+	if !s.schoolTrainingBusy() || !s.Back() || s.room == roomSchool {
+		t.Fatal("Exit did not leave during the turn")
 	}
 }
 
 // TestSchoolTrainingSuspendedFreezesTheLegacyColumnFallbackToo is the O-1
 // fix. AdvanceTownSurfaceAnimation's degraded-install column fallback used to
 // run whenever advanceSchoolTraining returned false, and that includes
-// SchoolTrainingActive(false) (focus loss, a menu or a cutscene, DIV-872)
+// SchoolTrainingActive(false) (focus loss or a cutscene)
 // while a class change is still moving the column: the fallback ignores
 // waitClass and the threshold entirely, so it kept walking the column toward
 // its new target every paint even though both training sides were correctly
@@ -459,6 +469,7 @@ func TestSchoolTrainingSuspendedFreezesTheLegacyColumnFallbackToo(t *testing.T) 
 	_, s, now, _ := schoolTrainingFixture(t)
 	finishSchoolEntryTransition(t, s, now)
 	s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlNext}, false)
+	paintSchoolTraining(t, s, now, 201*time.Millisecond)
 	if !s.schoolTrainingBusy() || s.schoolColumn().Frame != 0 || s.schoolColumn().Goal != 15 {
 		t.Fatalf("class change did not arm a pending column walk: %+v", *s.schoolColumn())
 	}

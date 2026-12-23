@@ -101,6 +101,7 @@ func TestSchoolSkillPressRequestsItsChrgenMember(t *testing.T) {
 		v.playing = false
 	}
 	s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlNext}, false)
+	paintSchoolTraining(t, s, now, 201*time.Millisecond)
 	if !s.schoolTrainingBusy() {
 		t.Fatal("stepping to the mage did not start the class transition")
 	}
@@ -110,7 +111,7 @@ func TestSchoolSkillPressRequestsItsChrgenMember(t *testing.T) {
 	if len(rec.samples) != 6 {
 		t.Fatalf("presses during the class transition requested %q", schoolRequested(rec)[6:])
 	}
-	for i := 0; s.schoolTrainingBusy() && i < 64; i++ {
+	for i := 0; schoolTurning(s) && i < 64; i++ {
 		paintSchoolTraining(t, s, now, 84*time.Millisecond)
 	}
 	if s.schoolTrainingBusy() || s.schoolPanelClass() != schoolMageClass {

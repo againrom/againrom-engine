@@ -25,7 +25,7 @@ func (f *dialogueOverMapTown) Back() bool            { return true }
 
 func (f *dialogueOverMapTown) AtWorldMap() bool                     { return true }
 func (f *dialogueOverMapTown) WorldMapView() WorldMapView           { return f.view }
-func (f *dialogueOverMapTown) WorldMapHover(image.Point)            {}
+func (f *dialogueOverMapTown) WorldMapHover(image.Point, bool)      {}
 func (f *dialogueOverMapTown) WorldMapMove(int)                     {}
 func (f *dialogueOverMapTown) WorldMapChoose() TownAction           { return TownAction{} }
 func (f *dialogueOverMapTown) WorldMapClick(image.Point) TownAction { return TownAction{} }

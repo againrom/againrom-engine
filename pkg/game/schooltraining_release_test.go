@@ -279,7 +279,7 @@ func TestReleaseSchoolTraining1124InstalledAppFramesSoundAndNative(t *testing.T)
 			}
 		}
 	}
-	for i := 0; s.schoolTrainingBusy() && i < 64; i++ {
+	for i := 0; schoolTurning(s) && i < 64; i++ {
 		drawApp(84 * time.Millisecond)
 	}
 	if s.schoolTrainingBusy() || s.schoolColumn().Frame != 15 || s.schoolPanelClass() != schoolMageClass {

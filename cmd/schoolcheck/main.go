@@ -29,9 +29,9 @@
 // Instrument A, correlation: slide a patch over a destination picture and, at
 // each offset, count the patch pixels whose per-channel absolute differences
 // sum to at most matchTolerance. Pure-black patch pixels are excluded from both
-// the numerator and the denominator, because pure black is this art's
-// transparent colour (DIV-013's rule, keyBlack in pkg/game/screenart.go) and the
-// build does not draw those pixels. A match is reported with the best fraction
+// the numerator and the denominator, because black is this art's
+// transparent colour (screenart.KeyBlack) and the build does not draw those
+// pixels. A match is reported with the best fraction
 // anywhere else in the offset space, so separation is a number rather than an
 // assertion. The three lit states of one skill are an internal control: they
 // must agree on one offset.
@@ -144,7 +144,7 @@ type transparencyCounts struct {
 	nonblackZero565, nonblackZero555 int
 }
 
-// patchTransparency reads source RGB, without production keyBlack. TOWN-150
+// patchTransparency reads source RGB, without production KeyBlack. TOWN-150
 // identifies the source-16-bit-zero key. TERR-LIGHT-019 supplies channel
 // truncation; these two standard layouts do not assert the runtime masks.
 func patchTransparency(raw []byte) (transparencyCounts, error) {

@@ -531,89 +531,41 @@ func TestWorldMapArrivalClearsSelectionMovesPositionAndOpensWithNoSecondClick(t 
 	}
 }
 
-// TestWorldMapRepeatedScrollClickKeepsTravelRunning checks DIV-1479. Two more
-// clicks on the travelled mission's scroll between every reveal tick leave the
-// route and its revealed prefix as they are, and the party arrives and the
-// mission opens on the tick one click alone gives. The first click and a click
-// on another mission's scroll behave as before: each starts travel from the
-// party's own position with nothing revealed.
-func TestWorldMapRepeatedScrollClickKeepsTravelRunning(t *testing.T) {
+// TestWorldMapClickDuringATravelFinishesIt holds every click of a running
+// travel to one rule, on the chosen scroll, on another mission's, on the town's
+// and beside them (MOVE-318, MOVE-319): before the first paint it does nothing,
+// after it the route stands at its end and the next paint arrives at the
+// mission chosen first.
+func TestWorldMapClickDuringATravelFinishesIt(t *testing.T) {
 	home := image.Pt(320, 240) // the starting town's home with no registry loaded
-	anchors := map[int]image.Point{30: image.Pt(0, 0), 40: image.Pt(620, 470)}
-	newScreen := func() *townScreen {
-		return (&FrontEnd{}).bindTown(&townScreen{worldMap: &worldMapState{
-			selected: -1, hovered: -1, assets: &worldMapAssets{}, current: home,
-			missions: []ui.WorldMapMission{
-				{Number: 30, Title: "A", Enabled: true, Anchor: anchors[30]},
-				{Number: 40, Title: "B", Enabled: true, Anchor: anchors[40]},
-			},
-		}})
-	}
-	scroll := func(slot int) image.Point {
+	card := func(slot int) image.Point {
 		r := ui.WorldMapCardRect(slot)
 		return image.Pt((r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2)
 	}
-	start := func(s *townScreen, slot, mission int) []image.Point {
-		t.Helper()
-		if act := s.WorldMapClick(scroll(slot)); act.Open != nil {
-			t.Fatalf("the click on mission %d's scroll opened it before travel", mission)
+	for name, at := range map[string]image.Point{
+		"the chosen scroll": card(0), "another scroll": card(1), "the town scroll": card(-1), "beside the scrolls": image.Pt(2, 2),
+	} {
+		s := (&FrontEnd{}).bindTown(&townScreen{worldMap: &worldMapState{
+			selected: -1, hovered: -1, assets: &worldMapAssets{}, current: home,
+			missions: []ui.WorldMapMission{
+				{Number: 30, Title: "A", Enabled: true, Anchor: image.Pt(0, 0)},
+				{Number: 40, Title: "B", Enabled: true, Anchor: image.Pt(620, 470)},
+			},
+		}})
+		s.WorldMapClick(card(0))
+		route := s.WorldMapView().Route
+		s.WorldMapClick(at)
+		if v := s.WorldMapView(); v.Selected != 0 || v.RouteShown != 0 || len(route) < 2 || !reflect.DeepEqual(v.Route, route) {
+			t.Fatalf("%s before the first paint: selected %d, shown %d of %d", name, v.Selected, v.RouteShown, len(v.Route))
 		}
-		v := s.WorldMapView()
-		if v.Selected != slot || v.RouteShown != 0 || len(v.Route) < 2 || v.Route[0] != home || v.Route[len(v.Route)-1] != anchors[mission] {
-			t.Fatalf("mission %d's scroll click: selected %d, shown %d, route %v", mission, v.Selected, v.RouteShown, v.Route)
+		s.WorldMapTick()
+		s.WorldMapClick(at)
+		if v := s.WorldMapView(); v.Selected != 0 || v.RouteShown != len(route) || !reflect.DeepEqual(v.Route, route) {
+			t.Fatalf("%s during the travel: selected %d, shown %d of %d", name, v.Selected, v.RouteShown, len(route))
 		}
-		return v.Route
-	}
-	arrive := func(s *townScreen, between func(tick int)) (int, ui.TownAction) {
-		t.Helper()
-		for tick := 1; tick <= 100; tick++ {
-			if act := s.WorldMapTick(); act.Open != nil {
-				return tick, act
-			}
-			between(tick)
+		if act := s.WorldMapTick(); act.Msg != "travelling to mission 30" || s.worldPosition != image.Pt(0, 0) {
+			t.Fatalf("%s: the next paint answered %q at %v", name, act.Msg, s.worldPosition)
 		}
-		t.Fatal("the travel never arrived")
-		return 0, ui.TownAction{}
-	}
-
-	control := newScreen()
-	route := start(control, 0, 30)
-	want := (len(route) + worldMapRouteReveal - 1) / worldMapRouteReveal
-	if ticks, act := arrive(control, func(int) {}); ticks != want || act.Msg != "travelling to mission 30" {
-		t.Fatalf("one click: arrival on tick %d with %q, want tick %d to mission 30", ticks, act.Msg, want)
-	}
-
-	repeated := newScreen()
-	start(repeated, 0, 30)
-	clicks := 0
-	ticks, act := arrive(repeated, func(tick int) {
-		for range 2 {
-			before := repeated.WorldMapView()
-			if act := repeated.WorldMapClick(scroll(0)); act.Open != nil {
-				t.Fatal("a repeated scroll click opened the mission")
-			}
-			clicks++
-			after := repeated.WorldMapView()
-			if after.RouteShown != before.RouteShown || after.Selected != 0 || !reflect.DeepEqual(after.Route, route) {
-				t.Fatalf("repeated click %d after tick %d restarted the travel: shown %d -> %d, route %d -> %d points",
-					clicks, tick, before.RouteShown, after.RouteShown, len(route), len(after.Route))
-			}
-		}
-		if got, want := repeated.WorldMapView().RouteShown, min(tick*worldMapRouteReveal, len(route)); got != want {
-			t.Fatalf("after tick %d the route shows %d coordinates, want %d", tick, got, want)
-		}
-	})
-	if ticks != want || act.Msg != "travelling to mission 30" || repeated.worldPosition != anchors[30] {
-		t.Fatalf("after %d repeated clicks: arrival on tick %d at %v with %q, want tick %d at %v", clicks, ticks, repeated.worldPosition, act.Msg, want, anchors[30])
-	}
-
-	other := newScreen()
-	start(other, 0, 30)
-	other.WorldMapTick()
-	other.WorldMapTick()
-	start(other, 1, 40)
-	if _, act := arrive(other, func(int) {}); act.Msg != "travelling to mission 40" || other.worldPosition != anchors[40] {
-		t.Fatalf("after another mission's scroll: arrival at %v with %q, want mission 40 at %v", other.worldPosition, act.Msg, anchors[40])
 	}
 }
 

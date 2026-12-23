@@ -278,8 +278,15 @@ func (t *townScreen) TownSurface() ui.TownSurfaceView {
 	}
 	candidates := t.tavernCandidates()
 	v.Kind, v.Title = ui.TownSurfaceTavern, "TAVERN"
-	v.AnimationFrame = t.townSeatPhase()
 	cells, selected, hasSelection := t.tavernSnapshot(candidates)
+	for i := range cells {
+		if t.composed != nil {
+			cells[i].Frame = t.seatFrame(i)
+		}
+		if cells[i].Selected {
+			v.AnimationFrame = cells[i].Frame
+		}
+	}
 	v.Cells = cells
 	v.TavernArt = t.tavernArt()
 	v.Scene = t.roomView("tavern")
@@ -362,7 +369,8 @@ func (t *townScreen) TownSurfacePress(c ui.TownSurfaceControl) {
 
 // TownSurfaceClick is the shared shell's one mutation door.
 func (t *townScreen) TownSurfaceClick(c ui.TownSurfaceControl, double bool) ui.TownAction {
-	if t.room == roomSchool && t.schoolTrainingBusy() {
+	// A class change closes the class panel alone (TOWN-738).
+	if t.room == roomSchool && c.Kind == ui.TownSurfaceControlCell && t.schoolTrainingBusy() {
 		return ui.TownAction{}
 	}
 	switch c.Kind {
@@ -424,9 +432,6 @@ func (t *townScreen) TownSurfaceClick(c ui.TownSurfaceControl, double bool) ui.T
 // itself stays for the legacy row-list Choose() path.
 func (t *townScreen) townSurfaceButton(i int) ui.TownAction {
 	if t.room == roomSchool {
-		if t.schoolTrainingBusy() {
-			return ui.TownAction{}
-		}
 		switch i {
 		case 0:
 			slot, price, ok := t.selectedSchoolSlot()

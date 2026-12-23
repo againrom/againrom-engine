@@ -73,7 +73,9 @@ type TownSurfaceCell struct {
 	Portrait      bool
 	Picture       image.Image
 	Frames        []image.Image
-	TalkOnly      bool
+	// Frame is the frame a cell that is not selected holds.
+	Frame    int
+	TalkOnly bool
 }
 
 // TownSurfaceButton is one screen-owned command in the upper extension.
@@ -362,8 +364,8 @@ type TownRoomView struct {
 	TavernArt       *TownTavernArt
 	// Scene is the room's composed centre; nil draws none.
 	Scene RoomScene
-	// AnimationFrame is a client presentation phase. Only the selected
-	// portrait cell consumes it; every other card holds its first frame.
+	// AnimationFrame is the frame of the selected portrait cell; every other
+	// card holds its own Frame.
 	AnimationFrame int
 
 	// Candidate is the tavern's selected mercenary, projected into the

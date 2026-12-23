@@ -80,7 +80,7 @@ func TestSecondMapTargetsTheNearestRecord(t *testing.T) {
 
 	scroll := secondMapState(t, secondMapSelect, image.Pt(200, 300), secondRecord(1, 21, a), secondRecord(2, 2, b))
 	scroll.assets.desc = worldMapDescriptions["rom1"]
-	worldMapHover(scrollCampaign{scroll}, image.Pt(110, 90))
+	worldMapHover(scrollCampaign{scroll}, image.Pt(110, 90), true)
 	if scroll.hovered == 0 {
 		t.Fatal("the scroll pick targeted the record nearest the pointer")
 	}
@@ -153,7 +153,7 @@ func TestSecondMapTravelRevealsAndEnds(t *testing.T) {
 	party, at := image.Pt(100, 300), image.Pt(100, 100)
 	s := secondMapState(t, secondMapSelect, party, secondRecord(1, 21, at))
 	c := scrollCampaign{s}
-	worldMapHover(c, at)
+	worldMapHover(c, at, true)
 	if v := s.view(worldMapViewInput{}); v.RouteShown != len(v.Route) || len(v.Route) < 2 {
 		t.Fatalf("preview shows %d of %d route points", v.RouteShown, len(v.Route))
 	}

@@ -4,45 +4,33 @@ import (
 	"testing"
 
 	"againrom/internal/synth"
-	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
 
-// shopItemSpeech names one recording: an effect description first, then a
-// spell description, then one drawn class/row part; a recording the install
-// lacks is passed over and an item with none is silent (SHOP-109, DIV-2115).
+// shopItemSpeech names one recording: the first described effect's, then the
+// spell's, then one drawn class/row part. Effects 12 to 26 and 32 name none
+// (ITEM-SOUND-183).
 func TestShopItemSpeechNamesOneRecording(t *testing.T) {
-	have := func(names ...string) func(string) bool {
-		return func(name string) bool {
-			for _, n := range names {
-				if n == name {
-					return true
-				}
-			}
-			return false
-		}
-	}
 	draw := func(v int) func(int) int { return func(int) int { return v } }
-	parts := []string{"speech/shop/s01i02p1.wav", "speech/shop/s01i02p2.wav", "speech/shop/s01i02p3.wav"}
-	plain := ShopItem{Code: 0x0102, Count: 1}
-	for v, want := range parts {
-		if got, ok := shopItemSpeech(plain, rules.SpellGameFirst, firstShopSpeech, have(parts...), draw(v)); !ok || got != want {
-			t.Fatalf("draw %d named %q, %v; want %q", v, got, ok, want)
+	effect := func(kind uint8, operand uint32) sim.ItemEffect { return sim.ItemEffect{Kind: kind, Operand: operand} }
+	for _, tc := range []struct {
+		effects []sim.ItemEffect
+		draw    int
+		want    string
+	}{
+		{nil, 0, "s01i02p1"},
+		{nil, 2, "s01i02p3"},
+		{[]sim.ItemEffect{effect(3, 1)}, 0, "effects/03"},
+		{[]sim.ItemEffect{effect(12, 1), effect(32, 1), effect(33, 0)}, 0, "effects/33"},
+		{[]sim.ItemEffect{effect(12, 1), effect(26, 1)}, 1, "s01i02p2"},
+		{[]sim.ItemEffect{effect(42, 7), effect(37, 1)}, 0, "effects/37"},
+		{[]sim.ItemEffect{effect(42, 7)}, 0, "books/07"},
+		{[]sim.ItemEffect{effect(41, 7)}, 0, "s01i02p1"},
+	} {
+		item := ShopItem{Code: 0x0102, Count: 1, Effects: tc.effects}
+		if got, want := shopItemSpeech(item, firstShopSpeech, draw(tc.draw)), "speech/shop/"+tc.want+".wav"; got != want {
+			t.Errorf("effects %v, draw %d named %q, want %q", tc.effects, tc.draw, got, want)
 		}
-	}
-	if got, _ := shopItemSpeech(plain, rules.SpellGameFirst, firstShopSpeech, have(parts[0], parts[2]), draw(1)); got != parts[2] {
-		t.Fatalf("a missing middle part: draw 1 named %q, want %q", got, parts[2])
-	}
-	if got, ok := shopItemSpeech(plain, rules.SpellGameFirst, firstShopSpeech, have(), draw(0)); ok {
-		t.Fatalf("an item without recordings named %q", got)
-	}
-	magic := ShopItem{Code: 0x0102, Count: 1, Effects: []sim.ItemEffect{{Kind: 3, Operand: 1}}}
-	effect := "speech/shop/effects/03.wav"
-	if got, _ := shopItemSpeech(magic, rules.SpellGameFirst, firstShopSpeech, have(append([]string{effect}, parts...)...), draw(0)); got != effect {
-		t.Fatalf("an item with a voiced effect named %q, want %q", got, effect)
-	}
-	if got, _ := shopItemSpeech(magic, rules.SpellGameFirst, firstShopSpeech, have(parts...), draw(1)); got != parts[1] {
-		t.Fatalf("an item whose effect has no recording named %q, want %q", got, parts[1])
 	}
 }
 

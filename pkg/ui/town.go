@@ -118,6 +118,11 @@ type TownShopScreen interface {
 	ShopSuppressDoll(slot int)
 }
 
+// ShopPager is the shop that turns its shelf by Page Up and Page Down.
+type ShopPager interface {
+	ShopPageKey(down bool)
+}
+
 // MissionShopScreen is the optional seam for the town's Shop page shown over
 // a mission. OpenMissionShop opens it for the waiting customer and reports
 // whether it opened; MissionShopOpen reports whether it still shows;
@@ -174,15 +179,13 @@ type TownSurfaceAnimator interface {
 }
 
 // townOwnSeatFrame asks composeTownRoom to leave the seat frame to the
-// town's own seat clock.
+// town.
 const townOwnSeatFrame = -1
 
-// TownSeatClock is the room's seat clock as the client drives it: one tick
-// per client step with whether a room surface is shown, and a restart when a
-// press selects a seat. The period and the frames are the room's.
-type TownSeatClock interface {
-	TownSeatTick(shown bool)
-	TownSeatRestart()
+// TownHolder is told each frame whether a menu lies over the town: the pause
+// it then receives stops the pictures and leaves the sounds and clocks.
+type TownHolder interface {
+	TownHeld(bool)
 }
 
 // SchoolTrainingLifecycle freezes the school's private clocks whenever its

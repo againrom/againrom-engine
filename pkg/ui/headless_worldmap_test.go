@@ -51,7 +51,7 @@ func (f *fakeGatesTown) WorldMapView() WorldMapView {
 	}
 }
 
-func (f *fakeGatesTown) WorldMapHover(image.Point) {}
+func (f *fakeGatesTown) WorldMapHover(image.Point, bool) {}
 
 // WorldMapMove mirrors townScreen.WorldMapMove: it steps by delta through the
 // mission slice, modulo its length, stops on the next ENABLED entry and starts

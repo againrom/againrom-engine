@@ -412,7 +412,7 @@ func (l *Library) picture(screen string, spec Entry, key string) (image.Image, e
 			return &memo{err: err}
 		}
 		if spec.Transparent == "black" {
-			pic = keyBlack(pic)
+			pic = KeyBlack(pic)
 		}
 		return &memo{frames: []image.Image{pic}}
 	})
@@ -508,15 +508,16 @@ func checkMaxSize(pic image.Image, envelope Point, key string) error {
 	return nil
 }
 
-// keyBlack makes every pure-black pixel transparent.
-func keyBlack(pic image.Image) image.Image {
+// KeyBlack makes every pixel whose RGB565 word is 0 transparent: the keyed blit
+// skips the 16-bit source word 0 (SHOP-227, R2-ENGINE-714).
+func KeyBlack(pic image.Image) image.Image {
 	rgba, ok := pic.(*image.RGBA)
 	if !ok {
 		rgba = image.NewRGBA(pic.Bounds())
 		draw.Draw(rgba, rgba.Bounds(), pic, pic.Bounds().Min, draw.Src)
 	}
 	for i := 0; i+3 < len(rgba.Pix); i += 4 {
-		if rgba.Pix[i] == 0 && rgba.Pix[i+1] == 0 && rgba.Pix[i+2] == 0 {
+		if rgba.Pix[i] < 8 && rgba.Pix[i+1] < 4 && rgba.Pix[i+2] < 8 {
 			rgba.Pix[i+3] = 0
 		}
 	}

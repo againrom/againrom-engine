@@ -133,8 +133,13 @@ func (t *townScreen) leaveTavernInterior() {
 		return
 	}
 	t.roomView("tavern").scene().SetActive(false, t.inTavernInterior())
-	if !t.inTavernInterior() && t.audioRoom == "tavern" {
-		t.destroyRoomAudio()
+	if !t.inTavernInterior() {
+		if t.composed != nil {
+			t.composed.seatFrames = nil
+		}
+		if t.audioRoom == "tavern" {
+			t.destroyRoomAudio()
+		}
 	}
 }
 
@@ -144,15 +149,14 @@ func (t *townScreen) TavernInteriorActive(active bool) {
 	if t == nil || t.sess == nil || t.townDescription() == nil || t.townDescription().Room("tavern") == nil {
 		return
 	}
-	t.roomView("tavern").scene().SetActive(active, t.inTavernInterior())
+	t.runScene(t.roomView("tavern").scene(), active, t.inTavernInterior())
 }
 
 func (t *townScreen) inShopInterior() bool { return t != nil && t.AtTownShop() }
 
 // ShopInteriorActive freezes the shop page's clocks while the shop is not the
-// focused live room. The first activation keeps the entry stamps; later
-// resumes rebase both clocks and cannot catch up time spent behind a menu,
-// cutscene or focus loss.
+// focused live room. Its clocks keep the time over a pause and a visit
+// elsewhere (SHOP-ANIMATION-084).
 func (t *townScreen) ShopInteriorActive(active bool) {
 	if t != nil && t.hostRules().Pages == town.PagesEntry {
 		if t.composed != nil && t.AtTownShop() {
@@ -163,7 +167,7 @@ func (t *townScreen) ShopInteriorActive(active bool) {
 	if t == nil || t.sess == nil {
 		return
 	}
-	t.shopPage().SetActive(active, t.inShopInterior())
+	t.runScene(t.shopPage(), active, t.inShopInterior())
 }
 
 // AdvanceShopInteriorAnimation is one paint of the shop page.

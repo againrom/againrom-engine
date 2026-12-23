@@ -74,21 +74,20 @@ func (t *townScreen) leaveSchoolTraining() {
 	}
 }
 
-// SchoolTrainingActive is Againrom's explicit delivery policy for focus,
-// menu and cutscene pauses. A resume rebases the shared gate, both idle
-// clocks and the shine, so hidden wall time can never catch up animation
-// frames (DIV-872).
+// SchoolTrainingActive stops the school's pictures under a menu, a film and
+// a loss of focus. The gate, both idle clocks and the shine keep the time
+// (TOWN-433, TOWN-499, TOWN-729).
 func (t *townScreen) SchoolTrainingActive(active bool) {
 	if t == nil || t.sess == nil || t.townDescription() == nil || t.townDescription().Room("school") == nil {
 		return
 	}
-	t.schoolPage().SetActive(active, t.inSchoolTraining())
+	t.runScene(t.schoolPage(), active, t.inSchoolTraining())
 }
 
-// retargetSchoolColumn raises the class change on the school page when the
-// shown member's class changes inside the school.
+// retargetSchoolColumn raises a step of the member picker on the school page
+// with the class before and after it: each step restarts the wait for the turn.
 func (t *townScreen) retargetSchoolColumn(previousMage, mage bool) {
-	if t.room != roomSchool || previousMage == mage {
+	if t.room != roomSchool {
 		return
 	}
 	t.schoolPage().Event("class-change", schoolClassForMage(previousMage), schoolClassForMage(mage))
@@ -147,7 +146,10 @@ func (t *townScreen) AdvanceTownSurfaceAnimation() {
 		t.rewardStars++
 	}
 	if t.inTavernInterior() {
-		t.advanceUnlessTalk(t.roomView("tavern").scene())
+		sc := t.roomView("tavern").scene()
+		if t.advanceUnlessTalk(sc) {
+			t.advanceTavernSeats(sc)
+		}
 		return
 	}
 	if t.inSchoolTraining() {
@@ -156,9 +158,11 @@ func (t *townScreen) AdvanceTownSurfaceAnimation() {
 }
 
 // advanceUnlessTalk is one paint step of a scene that an open conversation may
-// hold (TOWN-678, TOWN-727, TAVERN-102).
-func (t *townScreen) advanceUnlessTalk(sc *town.Scene) {
-	if t.room != roomTalk || !sc.TalkHolds() {
-		sc.Advance()
+// hold (TOWN-678, TOWN-727, TAVERN-102). It reports whether the step ran.
+func (t *townScreen) advanceUnlessTalk(sc *town.Scene) bool {
+	if t.room == roomTalk && sc.TalkHolds() {
+		return false
 	}
+	sc.Advance()
+	return true
 }

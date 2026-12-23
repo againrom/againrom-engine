@@ -170,9 +170,6 @@ func validateControls(r RoomSpec, fail func(string, ...any) error) error {
 		if s.Columns <= 0 || s.Rows <= 0 || s.First.Rectangle().Empty() {
 			return fail("seats need columns, rows and a first seat")
 		}
-		if s.FrameTicks < 0 || s.FrameTicks > 0 && s.FrameMS != 0 {
-			return fail("seats count either client ticks or milliseconds")
-		}
 		if s.HireOrder != "" && s.HireOrder != "draw-advance" && s.HireOrder != "advance-draw" {
 			return fail("seats hire order %q is neither draw-advance nor advance-draw", s.HireOrder)
 		}
@@ -1344,6 +1341,9 @@ func (d *Description) uses() []nameUse {
 		for _, a := range s.Actors {
 			where := prefix + "actor " + a.Name
 			use("condition", where, a.HoldUnless)
+			if a.IdleSound != nil {
+				use("condition", where, a.IdleSound.Unless)
+			}
 			use("value", where, a.Value)
 			use("value", where, a.Selected)
 			for _, on := range a.On {

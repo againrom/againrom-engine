@@ -101,7 +101,7 @@ func secondMapTravel(app *ui.App, screen *townScreen, l partyPlace) error {
 		if !m.Enabled || m.Number != l.id || m.Kind != l.kind {
 			continue
 		}
-		screen.WorldMapHover(m.Anchor)
+		screen.WorldMapHover(m.Anchor, true)
 		screen.WorldMapClick(m.Anchor)
 		for range 4000 {
 			action := screen.WorldMapTick()

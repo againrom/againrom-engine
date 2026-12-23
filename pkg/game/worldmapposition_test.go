@@ -177,8 +177,8 @@ func TestLoadPlacesThePartyByTheFirstMapPointWord(t *testing.T) {
 	}
 }
 
-// A restored marker entry paints the picture its own path names, also for a
-// mission whose registry row carries none, and a SAVE writes every restored
+// A restored marker entry paints the picture its own path names at its two
+// trailing words, also for a mission whose registry row carries none, and a SAVE writes every restored
 // entry back with its mission, path and two trailing words (SAV-1473,
 // SAV-CAMPMARK-073, TOWN-123).
 func TestRestoredMarkerEntriesPaintTheirOwnPictureAndSaveTheirFields(t *testing.T) {
@@ -204,8 +204,8 @@ func TestRestoredMarkerEntriesPaintTheirOwnPictureAndSaveTheirFields(t *testing.
 	if len(view.Missions) != 1 || view.Missions[0].Number != 30 || view.Missions[0].Marker != boss {
 		t.Fatalf("mission 30's scroll marker = %+v, want its entry's own picture", view.Missions)
 	}
-	if want := []ui.WorldMapMarker{{Anchor: image.Pt(20, 30), Picture: absent}}; !reflect.DeepEqual(view.Markers, want) {
-		t.Fatalf("map markers = %+v, want mission 31's entry picture on its point", view.Markers)
+	if want := []ui.WorldMapMarker{{At: image.Pt(5, 6), Picture: absent}}; !reflect.DeepEqual(view.Markers, want) {
+		t.Fatalf("map markers = %+v, want mission 31's entry picture at its two words", view.Markers)
 	}
 	if got := savCampaign(t, townSAV(t, g)).Markers; !reflect.DeepEqual(got, markers) {
 		t.Fatalf("SAVE after LOAD markers = %+v, want %+v", got, markers)

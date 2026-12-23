@@ -50,17 +50,6 @@ func trailerAcceptanceDifferences(want [100]uint32, state *SnapshotSAVDocument) 
 	return diff
 }
 
-// trailerCarriedDifferences compares the dwords a SAV LOAD carries. Dwords
-// 2..99 come from the loaded document; the producer writes the two named
-// trace-control dwords 0 and 1 from current state, which holds none, so they
-// are left out here. DIV-968 states all 400 bytes.
-func trailerCarriedDifferences(want [100]uint32, state *SnapshotSAVDocument) []string {
-	if state != nil && state.Document != nil {
-		want[0], want[1] = state.Document.Trailer[0], state.Document.Trailer[1]
-	}
-	return trailerAcceptanceDifferences(want, state)
-}
-
 func trailerAcceptancePattern() (out [100]uint32) {
 	for i := range out {
 		out[i] = 0xa1000203 + uint32(i)*0x010307
@@ -148,7 +137,7 @@ func trailerAcceptanceApp(t *testing.T, raw []byte, want [100]uint32, front func
 		if err != nil {
 			t.Fatal(err)
 		}
-		if diff := trailerCarriedDifferences(want, snapshot.SavedDocument); len(diff) != 0 {
+		if diff := trailerAcceptanceDifferences(want, snapshot.SavedDocument); len(diff) != 0 {
 			t.Fatal(diff)
 		}
 	}

@@ -439,7 +439,8 @@ func (q *Priority) phase(s *Scene, phase, name string, now time.Time) {
 				}
 			}
 		} else if p := q.spec.IdleSound; p != nil {
-			if elapsed(now.Sub(s.Clock(p.Clock)), s.pickWait(*p.Delay), s.compare(p.Clock)) {
+			due := elapsed(now.Sub(s.Clock(p.Clock)), s.pickWait(*p.Delay), s.compare(p.Clock))
+			if due && (p.Unless == "" || !s.host.Condition(p.Unless)) {
 				s.sound(p.Slot, "")
 				s.SetClock(p.Clock, now)
 			}
@@ -609,12 +610,6 @@ type Cycle struct {
 	remembered, painted int
 }
 
-func (c *Cycle) resume(s *Scene, now time.Time) {
-	c.Last = now
-	if c.spec.DelayMS > 0 {
-		c.idleLast, c.Stamped = now, false
-	}
-}
 func (c *Cycle) draw(s *Scene, dst *image.RGBA, l LayerSpec) {}
 
 func (c *Cycle) phase(s *Scene, phase, name string, now time.Time) {
@@ -753,18 +748,20 @@ func (t *Target) draw(s *Scene, dst *image.RGBA, layer LayerSpec) {
 // Training is a pair of variant sides, each with a transition sequence and
 // an idle sequence that has priority over it. Entry arms the transition of
 // the variant a host value names. A variant change arms that variant's
-// transition, waits for it, and walks the column actor to the new endpoint
-// from the transition's ColumnAt index; without a complete transition the
-// column walks on its own. A change holds that transition and the column until
-// more than SettleMS have passed since it. Sides step together on the clock's
-// period. An idle
-// sequence starts after its wait, plays forward, holds for a drawn count,
-// then plays back. Its timers, waits and holds outlive every entry.
+// transition and walks the column to the new endpoint from the transition's
+// ColumnAt index; without a complete transition the column walks on its own.
+// The turn starts more than SettleMS after the last event, once the transition
+// rests at its first frame; one at its last frame starts the wait again. Sides
+// step together on the clock's period. An idle sequence starts after its wait,
+// plays forward, holds for a drawn count, then plays back. Its timers, waits
+// and holds outlive every entry.
 type Training struct {
 	still
 	spec          *ActorSpec
 	WaitVariant   int
-	Changed       time.Time // the last variant change
+	Requested     bool      // a variant change waits for its turn
+	Request       int       // the variant it turns to
+	Changed       time.Time // the last event, or the end of a running transition
 	ColumnStarted bool
 	Sides         []TrainingSide
 	Static        []TrainingStatic
@@ -802,7 +799,7 @@ func (t *Training) members() []string {
 }
 
 func (t *Training) reset(s *Scene) {
-	t.WaitVariant, t.Changed, t.ColumnStarted = 0, time.Time{}, false
+	t.WaitVariant, t.Changed, t.ColumnStarted, t.Requested = 0, time.Time{}, false, false
 	t.Sides = make([]TrainingSide, len(t.spec.Variants))
 	if len(t.Static) != len(t.spec.Variants) {
 		t.Static = make([]TrainingStatic, len(t.spec.Variants))
@@ -819,15 +816,6 @@ func (t *Training) enter(s *Scene, now time.Time) {
 	t.WaitVariant = NoVariant
 	if v := s.host.Value(t.spec.Value); v >= 0 && v < len(t.Sides) {
 		t.armVariant(s, v, now, false)
-	}
-}
-
-func (t *Training) resume(s *Scene, now time.Time) {
-	t.Changed = now
-	for i := range t.Static {
-		if t.Static[i].Initialized {
-			t.Static[i].IdleLast = now
-		}
 	}
 }
 
@@ -851,7 +839,7 @@ func (t *Training) armVariant(s *Scene, v int, now time.Time, changed bool) bool
 	side := &t.Sides[v]
 	side.TransitionActive, side.TransitionIndex = true, 0
 	if changed {
-		t.WaitVariant, t.Changed = v, now
+		t.WaitVariant = v
 	}
 	col := t.column(s)
 	if !col.Ready {
@@ -872,15 +860,20 @@ func (t *Training) event(s *Scene, do string, args []int) bool {
 		return false
 	}
 	from, to := args[0], args[1]
+	now := s.host.Now()
 	if from == to {
+		t.Changed = now
 		return false
 	}
 	col := t.column(s)
 	if !col.Ready {
 		col.Rest(from)
 	}
-	now := s.host.Now()
-	if t.armVariant(s, to, now, true) {
+	if to >= 0 && to < len(t.Sides) && t.transitionComplete(s, to) {
+		t.Requested, t.Request, t.Changed = true, to, now
+		if t.spec.SettleMS == 0 {
+			t.turn(s, now)
+		}
 		return true
 	}
 	if !s.Complete(col.spec.Art, col.spec.Frames) {
@@ -891,6 +884,20 @@ func (t *Training) event(s *Scene, do string, args []int) bool {
 		s.sound(t.spec.Slot, "")
 	}
 	return true
+}
+
+// turn starts the requested change once its wait is over (TOWN-703).
+func (t *Training) turn(s *Scene, now time.Time) {
+	if !t.Requested || t.WaitVariant != NoVariant || now.Sub(t.Changed) <= time.Duration(t.spec.SettleMS)*time.Millisecond && t.spec.SettleMS > 0 {
+		return
+	}
+	switch side := t.Sides[t.Request]; {
+	case side.TransitionActive && side.TransitionIndex == t.spec.Variants[t.Request].TransitionCount-1 && t.spec.SettleMS > 0:
+		t.Changed = now
+	case !side.TransitionActive || side.TransitionIndex == 0 || t.spec.SettleMS == 0:
+		t.Requested = false
+		t.armVariant(s, t.Request, now, true)
+	}
 }
 
 func (t *Training) phase(s *Scene, phase, name string, now time.Time) {
@@ -909,6 +916,7 @@ func (t *Training) phase(s *Scene, phase, name string, now time.Time) {
 // advance runs the shared clock and answers whether a variant change owned
 // the column's step on this paint.
 func (t *Training) advance(s *Scene, now time.Time) bool {
+	t.turn(s, now)
 	owned := t.WaitVariant != NoVariant
 	if now.Before(s.Clock(t.spec.Clock)) {
 		s.SetClock(t.spec.Clock, now)
@@ -927,19 +935,18 @@ func (t *Training) advance(s *Scene, now time.Time) bool {
 		return owned
 	}
 	s.SetClock(t.spec.Clock, now)
-	settling := owned && now.Sub(t.Changed) <= time.Duration(t.spec.SettleMS)*time.Millisecond && t.spec.SettleMS > 0
 	for v := range t.Sides {
 		side := &t.Sides[v]
 		if side.IdleActive {
 			t.advanceIdle(s, v, now)
-		} else if side.TransitionActive && !(settling && v == t.WaitVariant) {
+		} else if side.TransitionActive {
 			side.TransitionIndex = (side.TransitionIndex + 1) % t.spec.Variants[v].TransitionCount
 			if side.TransitionIndex == 0 {
 				side.TransitionActive = false
 			}
 		}
 	}
-	if v := t.WaitVariant; v != NoVariant && !settling {
+	if v := t.WaitVariant; v != NoVariant {
 		side, col := &t.Sides[v], t.column(s)
 		if !t.ColumnStarted && side.TransitionIndex >= t.spec.Variants[v].ColumnAt {
 			t.ColumnStarted = true

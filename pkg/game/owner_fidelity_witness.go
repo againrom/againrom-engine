@@ -309,7 +309,7 @@ func (f *FrontEnd) witnessTownControls(output string, report io.Writer) error {
 	if err := writeMediaFrame(output, "world-map-closed", ui.ComposeWorldMap(v)); err != nil {
 		return err
 	}
-	t.WorldMapHover(ui.WorldMapCardRect(0).Min.Add(image.Pt(20, 20)))
+	t.WorldMapHover(ui.WorldMapCardRect(0).Min.Add(image.Pt(20, 20)), true)
 	if !t.WorldMapView().ScrollHovered {
 		return fmt.Errorf("town controls witness: mission scroll did not expand")
 	}

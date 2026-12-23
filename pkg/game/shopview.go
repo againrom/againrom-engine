@@ -287,7 +287,32 @@ func (t *shopController) ShopDrag(from, to ui.ShopControl) ui.TownAction {
 	t.speechTableRelease = from.Kind == ui.ShopControlShelfCell && to.Kind == ui.ShopControlTableCell
 	defer func() { t.speechTableRelease = previous }()
 	onFigure := from.Kind == ui.ShopControlDoll || to.Kind == ui.ShopControlDoll
-	return t.shopTableSounds(from.Kind == ui.ShopControlTableCell && !onFigure, onFigure, func() ui.TownAction { return t.shopDrag(from, to) })
+	before, sell := t.shopTableUnits(), t.shopDragStages(from, to.Kind)
+	a := t.shopTableSounds(from.Kind == ui.ShopControlTableCell && !onFigure, onFigure, func() ui.TownAction { return t.shopDrag(from, to) })
+	if sell && t.shopTableUnits() <= before {
+		// The table took nothing: the item is back at its origin (SHOP-309).
+		t.play("drop-refused")
+	}
+	return a
+}
+
+// shopDragStages reports whether a drag from a cell to a grid carries an item
+// to the trade table; an empty cell carries none.
+func (t *shopController) shopDragStages(from ui.ShopControl, to ui.ShopControlKind) bool {
+	switch from.Kind {
+	case ui.ShopControlDoll:
+		return to == ui.ShopControlTableCell || to == ui.ShopControlShelfCell
+	case ui.ShopControlPackCell:
+		i := t.packStack(from.Index)
+		return (to == ui.ShopControlTableCell || to == ui.ShopControlShelfCell) && i >= 0 && i < len(t.shopPackStacks())
+	case ui.ShopControlShelfCell:
+		if t.shopChosen < 0 || t.shopChosen >= len(t.rack()) || !t.rack()[t.shopChosen].stocked {
+			return false
+		}
+		shelf := t.deal().Shelf(t.rack()[t.shopChosen].shelf)
+		return (to == ui.ShopControlTableCell || to == ui.ShopControlPackCell) && t.shelfBase+from.Index < len(shelf)
+	}
+	return false
 }
 
 // shopTableSounds runs one shop gesture with the trade table's sounds: a
@@ -383,27 +408,12 @@ func (t *shopController) shopDrag(from, to ui.ShopControl) ui.TownAction {
 	case from.Kind == ui.ShopControlDoll && (to.Kind == ui.ShopControlShelfCell || to.Kind == ui.ShopControlTableCell):
 		return t.shopUnequipToTable(from.Index + 1)
 	case from.Kind == ui.ShopControlPackCell && (to.Kind == ui.ShopControlTableCell || to.Kind == ui.ShopControlShelfCell):
-		// PACK-TO-SHELF JOINS PACK-TO-TABLE (counterexample 5, round-2 adversarial
-		// review, second pass, `ITEM-CMD-007`), on doll-to-shelf's own precedent
-		// above: `ITEM-CMD-007`'s own opcode space pairs the container code (2)
-		// with a shop code (4..8) in either direction, table and shelf alike, so a
-		// shelf destination is no narrower a target than the table this build
-		// already stages every pack-origin move on. This build has no shelf-only
-		// stock mutation to reach beyond staging — a shelf's own contents are
-		// server-authored inventory, not a place the model writes player goods
-		// into — so the staging function already proven for the table is the
-		// SAME act a shelf drop names, not a second one invented for destination
-		// alone.
+		// A shelf's stock is the server's, so an own item released over it is
+		// laid on the table, as on the table itself (ITEM-CMD-007).
 		return t.shopFromPack(t.packStack(from.Index), from.Shift)
 	case from.Kind == ui.ShopControlShelfCell && (to.Kind == ui.ShopControlTableCell || to.Kind == ui.ShopControlPackCell):
-		// SHELF-TO-PACK JOINS SHELF-TO-TABLE, the same reasoning mirrored:
-		// `ITEM-CMD-007`'s shop code (4..8) pairs with the container code (2)
-		// symmetrically, and shopClickShelfCell is already this build's own "take
-		// a shelf item toward the player's side" act — staging on the table,
-		// where a price is asked before anything leaves the pack for good
-		// (shopBuy's own commit). A pack destination reaches the SAME act rather
-		// than an unpriced direct pack insert, which would let a shelf item enter
-		// the pack with no purse ever consulted.
+		// A ware released over the pack is laid on the table too: it enters the
+		// pack with the purchase alone.
 		return t.shopClickShelfCell(from.Index, from.Shift)
 	case from.Kind == ui.ShopControlTableCell && (to.Kind == ui.ShopControlPackCell || to.Kind == ui.ShopControlShelfCell):
 		return t.shopOffTable(t.tableBase+from.Index, from.Shift)
@@ -413,11 +423,6 @@ func (t *shopController) shopDrag(from, to ui.ShopControl) ui.TownAction {
 		if table := t.deal().Table(); i < 0 || i >= len(table) || !table[i].Mine {
 			return ui.TownAction{}
 		}
-		// COUNTEREXAMPLE 3 (round-2 adversarial review): the one pair among the
-		// five-place grid's own eight this switch left unrecognised.
-		// shopEquipFromTable is the table's own take-and-wear gesture,
-		// shopEquipFromPack's and shopEquipFromShelf's own pattern restated over
-		// TakeOffTable.
 		return t.shopEquipFromTable(i)
 	}
 	return ui.TownAction{}
@@ -880,6 +885,23 @@ func (t *shopController) shopClick(c ui.ShopControl) ui.TownAction {
 		return ui.TownAction{}
 	}
 	return ui.TownAction{}
+}
+
+// shopKeyRows is what one shelf key moves: the key calls the shelf's step six
+// times where an arrow click calls it twice (SHOP-SOUND-138).
+const shopKeyRows = 3
+
+// ShopPageKey is Page Up and Page Down on the shelf, one scroll sound a press.
+func (t *shopController) ShopPageKey(down bool) {
+	if !t.shownRoom() {
+		return
+	}
+	t.play("shelf-arrow")
+	if down {
+		t.scrollShelf(shopKeyRows)
+	} else {
+		t.scrollShelf(-shopKeyRows)
+	}
 }
 
 // ShopScroll turns the region the pointer stands in (owner, DIV-005). The

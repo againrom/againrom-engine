@@ -41,10 +41,6 @@ type townSceneState struct {
 	// moved its cursor on: the cursor from before the step (R2-ENGINE-686).
 	seatHeld   int
 	seatHeldOn bool
-	// seatTicks counts the client ticks since the last frame of a seat grid
-	// whose period is in ticks; seatPhase counts those frames. The selected
-	// seat alone shows seatPhase.
-	seatTicks, seatPhase int
 	// patrons are the seated people the pages have shown, built on first
 	// show.
 	patrons   map[secondInnPatronKey]*secondInnPatron
@@ -178,7 +174,7 @@ func (t *townScreen) roomActive(active bool) {
 		// A room page is built afresh at each entry (R2-ENGINE-248).
 		s.Reset()
 	}
-	s.SetActive(active, true)
+	t.runScene(s, active, true)
 	if r := d.Room(room); r != nil && r.Seats != nil {
 		if s.Present() && !t.composed.innShown {
 			t.enterSeats()
@@ -241,46 +237,24 @@ func (t *townScreen) enterSeats() {
 		t.composed.seat = t.innProfile().openSeat
 	}
 	t.composed.seatFrames, t.composed.seatHeldOn = nil, false
-	t.composed.seatTicks, t.composed.seatPhase = 0, 0
 	t.composed.seatStamp = t.sceneNow()
 }
 
-// TownSeatTick is one client tick of a seat clock whose period the room
-// counts in ticks: the selected seat advances one frame every FrameTicks
-// ticks while a room surface is shown, and the count restarts when none is.
-func (t *townScreen) TownSeatTick(shown bool) {
-	st := t.composed
-	if st == nil {
+// advanceTavernSeats is one paint of the surface inn's seats: the selected
+// cell steps its picture and every other cell holds its own
+// (TAVERN-TALKPIC-016).
+func (t *townScreen) advanceTavernSeats(s *town.Scene) {
+	r := t.townDescription().Room("tavern")
+	if t.composed == nil || r == nil || r.Seats == nil || !s.Active() {
 		return
 	}
-	var seats *town.SeatSpec
-	if d := t.townDescription(); d != nil && shown {
-		seats = d.TickSeats()
+	t.composed.seat = -1
+	for i, cell := range t.tavernSurfaceCells() {
+		if cell.Selected {
+			t.composed.seat = i
+			t.advanceSeats(s, r.Seats, cell.Frames)
+		}
 	}
-	if seats == nil {
-		st.seatTicks, st.seatPhase = 0, 0
-		return
-	}
-	if st.seatTicks++; st.seatTicks >= seats.FrameTicks {
-		st.seatTicks = 0
-		st.seatPhase++
-	}
-}
-
-// TownSeatRestart starts the selected seat's frames and tick count again, as
-// a press on a seat does.
-func (t *townScreen) TownSeatRestart() {
-	if st := t.composed; st != nil {
-		st.seatTicks, st.seatPhase = 0, 0
-	}
-}
-
-// townSeatPhase is the frame the selected seat of a tick-driven grid shows.
-func (t *townScreen) townSeatPhase() int {
-	if st := t.composed; st != nil {
-		return st.seatPhase
-	}
-	return 0
 }
 
 // advanceSeats advances the selected seat's actor one frame once its period

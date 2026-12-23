@@ -40,10 +40,10 @@ func TestWorldMapTaskFlagAnimatesAndTheCrossHolds(t *testing.T) {
 	}
 	drawn("two idle ticks, nothing hovered", ticks, false)
 	card := ui.WorldMapCardRect(0)
-	s.WorldMapHover(image.Pt((card.Min.X+card.Max.X)/2, (card.Min.Y+card.Max.Y)/2))
+	s.WorldMapHover(image.Pt((card.Min.X+card.Max.X)/2, (card.Min.Y+card.Max.Y)/2), true)
 	drawn("hover over the task's scroll", ticks, true)
 	clickScroll(s, 0)
-	s.WorldMapHover(image.Pt(600, 400))
+	s.WorldMapHover(image.Pt(600, 400), true)
 	drawn("the choice, pointer moved away", ticks, true)
 	if got := s.WorldMapView().Cross; got != image.Image(crosses[0]) {
 		t.Fatalf("Cross at the choice %v, want frame 0", got)

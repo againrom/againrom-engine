@@ -246,6 +246,8 @@ type Scene struct {
 	latches                         map[string]bool
 	voices                          []Voice
 	loopOn                          bool
+	// held is a pause that left the voices running.
+	held bool
 
 	clocks map[string]*sceneClock
 	order  []*sceneClock
@@ -334,7 +336,7 @@ func (s *Scene) Actor(name string) any {
 func (s *Scene) Reset() {
 	s.stopLoop()
 	s.silence()
-	s.ready, s.present, s.active, s.started = false, false, false, false
+	s.ready, s.present, s.active, s.started, s.held = false, false, false, false, false
 	s.hover = nil
 	s.pointerState = pointerNotSeen
 	s.latches = map[string]bool{}
@@ -402,8 +404,8 @@ func (s *Scene) enter(now time.Time) {
 // released; a hidden scene that was not present releases nothing, so a held
 // scene of another town never stops the shown room's sound. Shown again it
 // is entered. A pause clears the hover and stops every slot and the entry
-// loop; a resume restamps the clocks the scene rebases, lets each actor
-// rebase its own and starts the entry loop.
+// loop; a resume from it restamps the clocks the scene rebases, lets each actor
+// rebase its own and starts the entry loop. A resume from Hold does none of it.
 func (s *Scene) SetActive(active, shown bool) {
 	active = active && shown
 	followsShow := s.spec.Lifecycle == LifecycleShown
@@ -436,21 +438,34 @@ func (s *Scene) SetActive(active, shown bool) {
 	if s.active {
 		return
 	}
+	started, held := s.started, s.held
+	s.started, s.active, s.held = true, true, false
+	if held {
+		return
+	}
 	now := s.host.Now()
 	for _, c := range s.order {
-		if c.spec.Rebase == "every" || c.spec.Rebase == "after-first" && s.started {
+		if c.spec.Rebase == "every" || c.spec.Rebase == "after-first" && started {
 			s.setStamp(c, now)
 		}
 	}
 	for _, a := range s.actors {
 		a.resume(s, now)
 	}
-	s.started, s.active = true, true
 	s.startLoop()
 }
 
+// Hold stops the pictures of a running scene while a menu lies over its room:
+// no step runs and the hover is dropped, but the clocks, the voices and the
+// entry loop go on (MENU-242, TOWN-495).
+func (s *Scene) Hold() {
+	if s.active {
+		s.active, s.hover, s.held = false, nil, true
+	}
+}
+
 func (s *Scene) pause() {
-	s.active, s.hover = false, nil
+	s.active, s.hover, s.held = false, nil, false
 	s.silence()
 	s.stopLoop()
 }

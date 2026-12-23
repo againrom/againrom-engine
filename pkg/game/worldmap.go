@@ -354,17 +354,17 @@ func (a *worldMapAssets) marker(name string) *image.RGBA {
 	return pic
 }
 
-// worldMarkerPicture is the picture name of mission's marker: the one its
-// restored marker entry names, whose picture world-map entry builds from the
-// entry's own path (TOWN-123), else its map object's Picture, the name the
-// appender builds a new entry from.
-func (t *townScreen) worldMarkerPicture(mission int, obj globalMapObject) string {
+// worldMarker is the picture name of mission's marker and where its corner
+// stands on the map. A restored entry states both, its own path and its two
+// saved dwords; a new entry holds its map object's picture and zeros
+// (TOWN-123, SAV-1473, SAV-1784).
+func (t *townScreen) worldMarker(mission int, picture string) (string, image.Point) {
 	if t.sess != nil {
-		if path, ok := t.sess.Town.markerPath(mission); ok {
-			return markerPictureName(path)
+		if m, ok := t.sess.Town.marker(mission); ok {
+			return markerPictureName(m.picture), image.Pt(int(int32(m.field0)), int(int32(m.field1)))
 		}
 	}
-	return obj.Picture
+	return picture, image.Point{}
 }
 
 func WorldMapTextPaths(mission int) (title, briefing string, ok bool) {
@@ -475,6 +475,9 @@ func (t *townScreen) enterWorldMap() {
 func (t *townScreen) closeWorldMap() {
 	t.atSquare()
 	t.stopMapSounds()
+	if t.worldMap != nil {
+		t.worldTask = t.worldMap.task
+	}
 	t.worldMap = nil
 }
 
@@ -741,7 +744,7 @@ func frontWorldMapFilteredMarkers(front *FrontEnd) []int {
 func worldMapMarkerMissions(town *Town) []int {
 	var out []int
 	for _, mission := range town.selectedMarkerMissions() {
-		if path, _ := town.markerPath(mission); markerPictureName(path) != "" {
+		if m, _ := town.marker(mission); markerPictureName(m.picture) != "" {
 			out = append(out, mission)
 		}
 	}

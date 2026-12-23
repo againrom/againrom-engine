@@ -21,8 +21,11 @@ type worldMapState struct {
 	selected      int
 	hovered       int
 	scrollHovered bool
-	route         []image.Point
-	shown         int
+	// task is the map point of the scroll clicked last. It outlives the map,
+	// and Flag1 stands there until the pointer moves (TOWN-528).
+	task  *image.Point
+	route []image.Point
+	shown int
 	// anchors are the extra origin anchors of a multi-origin travel, and
 	// roads the extra routes from each anchor to the destination.
 	anchors []image.Point
@@ -373,6 +376,7 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 		RouteShown: min(s.shown, len(s.route)), Roads: cloneWorldMapRoads(s.roads), Position: s.current, AtHome: s.current == s.home(),
 		HideScrolls: s.hideScrolls(),
 		Returning:   s.returnMission != 0, Destination: s.home(),
+		Task:    s.task,
 		Problem: a.problem,
 	}
 	if d != nil {

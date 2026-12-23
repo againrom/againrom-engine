@@ -49,7 +49,7 @@ func TestReleaseTownPickersSkipAHiredSquadAndTheMissionCarriesIt(t *testing.T) {
 	}
 	settle := func() {
 		t.Helper()
-		for i := 0; i < 600 && s.schoolTrainingBusy(); i++ {
+		for i := 0; i < 600 && schoolTurning(s); i++ {
 			now = now.Add(84 * time.Millisecond)
 			if _, _, err := app.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartFrame}); err != nil {
 				t.Fatal(err)

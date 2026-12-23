@@ -377,11 +377,13 @@ type ActorSpec struct {
 
 // IdleSoundSpec is a slot a priority actor's cue requests while no state runs
 // once Clock is older than a wait drawn at every cue; the request restamps it.
+// While the host's condition Unless holds it requests nothing.
 type IdleSoundSpec struct {
-	Slot  string    `json:"slot"`
-	Clock string    `json:"clock"`
-	Delay *PickSpec `json:"delay"`
-	Cite  []string  `json:"cite"`
+	Slot   string    `json:"slot"`
+	Clock  string    `json:"clock"`
+	Delay  *PickSpec `json:"delay"`
+	Unless string    `json:"unless"`
+	Cite   []string  `json:"cite"`
 }
 
 // CountCue is the sound a flock requests when it starts with Count members;

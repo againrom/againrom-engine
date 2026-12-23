@@ -20,7 +20,7 @@ func (t *townScreen) mapPage() *worldMapPage {
 func (t *townScreen) AtWorldMap() bool                          { return t != nil && t.mapPage().atMap() }
 func (t *townScreen) WorldMapView() ui.WorldMapView             { return t.mapPage().WorldMapView() }
 func (t *townScreen) worldMapNow() *worldMapState               { return t.mapPage().worldMapNow() }
-func (t *townScreen) WorldMapHover(p image.Point)               { worldMapHover(t.mapPage(), p) }
+func (t *townScreen) WorldMapHover(p image.Point, moved bool)   { worldMapHover(t.mapPage(), p, moved) }
 func (t *townScreen) WorldMapMove(delta int)                    { worldMapMove(t.mapPage(), delta) }
 func (t *townScreen) WorldMapChoose() ui.TownAction             { return worldMapChoose(t.mapPage()) }
 func (t *townScreen) WorldMapClick(p image.Point) ui.TownAction { return worldMapClick(t.mapPage(), p) }
@@ -75,6 +75,23 @@ func (t *townScreen) TownSquareView() ui.TownSquareView {
 	return v
 }
 
+// TownHeld says a menu lies over the town.
+func (t *townScreen) TownHeld(held bool) {
+	if t != nil {
+		t.held = held
+	}
+}
+
+// runScene runs, holds or pauses a scene of the town: a menu over the shown
+// room holds it.
+func (t *townScreen) runScene(s *town.Scene, active, shown bool) {
+	if t.held && !active && shown {
+		s.Hold()
+		return
+	}
+	s.SetActive(active, shown)
+}
+
 func (t *townScreen) TownSquareActive(active bool) {
 	if t == nil || t.sess == nil {
 		return
@@ -85,7 +102,7 @@ func (t *townScreen) TownSquareActive(active bool) {
 		}
 		return
 	}
-	t.squareView().SetActive(active, t.AtTownSquare())
+	t.runScene(t.squareView(), active, t.AtTownSquare())
 }
 
 func (t *townScreen) TownSquarePointer(p image.Point) {
@@ -256,9 +273,6 @@ func (t *townScreen) Choose(i int) ui.TownAction {
 			return t.innAct(rows, i)
 		}
 		if r.Page == "school" {
-			if t.schoolTrainingBusy() {
-				return ui.TownAction{}
-			}
 			return t.openBuildingDialogue(TownSchool, i)
 		}
 		return ui.TownAction{}
@@ -322,9 +336,6 @@ func (t *townScreen) Back() bool {
 	r := d.Room(room)
 	if r == nil {
 		return false
-	}
-	if r.Page == "school" && t.schoolTrainingBusy() {
-		return true
 	}
 	if r.Page == "world-map" && t.worldMap != nil && t.worldMap.returnMission != 0 {
 		t.arriveWorldMap()

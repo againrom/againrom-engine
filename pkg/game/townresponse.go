@@ -5,13 +5,10 @@ import (
 	"slices"
 
 	"againrom/pkg/audio"
-	"againrom/pkg/mapload"
 	"againrom/pkg/random"
-	"againrom/pkg/rules"
 )
 
-// Responses are optional presentation around an explicit item/skill choice.
-// DIV-1263 records the inferred installed names and authored trigger/tier rules.
+// startTownResponse plays the recordings of an item or skill choice in order.
 func (t *townScreen) startTownResponse(names []string) {
 	if t == nil || t.sess == nil {
 		return
@@ -100,28 +97,28 @@ func (t *townScreen) speakSchoolTraining(slot int, level int32) {
 const shopItemSpeechPercent = 30
 
 type shopSpeechRules struct {
-	dir           string
-	effects       [][2]uint8
-	bookTag       uint8
-	kindMask      int
-	numberMask    int
-	kinds         [2]int
-	filterMissing bool
-	rawScaled     bool
-	tableRelease  bool
+	dir          string
+	effects      [][2]uint8
+	bookTag      uint8
+	kindMask     int
+	numberMask   int
+	rawScaled    bool
+	tableRelease bool
 }
 
 var firstShopSpeech = shopSpeechRules{
-	dir: "shop", effects: [][2]uint8{{1, 40}}, kindMask: 255, numberMask: 255,
-	kinds: [2]int{1, 13}, filterMissing: true,
+	dir: "shop", effects: [][2]uint8{{2, 11}, {27, 31}, {33, 37}},
+	bookTag: 42, kindMask: 15, numberMask: 31,
 }
 
 var secondShopSpeech = shopSpeechRules{
 	dir: "shop", effects: [][2]uint8{{2, 11}, {21, 25}, {27, 31}, {33, 37}},
-	bookTag: 42, kindMask: 15, numberMask: 31, kinds: [2]int{0, 15}, rawScaled: true, tableRelease: true,
+	bookTag: 42, kindMask: 15, numberMask: 31, rawScaled: true, tableRelease: true,
 }
 
-// shopItemResponse requests one table item's recording (SHOP-109, R2-ENGINE-862).
+// shopItemResponse requests one table item's recording: the first name its code
+// and effects give, silent when the install lacks it (SHOP-109, ITEM-SOUND-183,
+// ITEM-SOUND-184, R2-ENGINE-862).
 func (t *townScreen) shopItemResponse(item ShopItem) {
 	if t.draws == nil {
 		return
@@ -144,63 +141,25 @@ func (t *townScreen) shopItemResponse(item ShopItem) {
 	if draw(100) >= shopItemSpeechPercent {
 		return
 	}
-	present := func(name string) bool {
-		_, found := t.in.SpeechBank.Sample(name)
-		return found
-	}
-	var names []string
-	if name, ok := shopItemSpeech(item, mapload.SpellGameOf(t.in.Table), rules, present, draw); ok {
-		names = []string{name}
-	}
-	t.startTownResponse(names)
+	t.startTownResponse([]string{shopItemSpeech(item, rules, draw)})
 }
 
-// shopItemSpeech names the one recording of an item of game, or none.
-func shopItemSpeech(item ShopItem, game rules.SpellGame, names shopSpeechRules, present func(string) bool, draw func(int) int) (string, bool) {
-	accept := func(name string) bool { return !names.filterMissing || present(name) }
+// shopItemSpeech names the one recording of an item, whether or not the install
+// has it: its first described effect's, else its spell's, else one drawn part
+// of its class and row.
+func shopItemSpeech(item ShopItem, names shopSpeechRules, draw func(int) int) string {
+	spell := 0
 	for _, effect := range item.Effects {
 		if slices.ContainsFunc(names.effects, func(span [2]uint8) bool { return effect.Kind >= span[0] && effect.Kind <= span[1] }) {
-			if name := fmt.Sprintf("speech/%s/effects/%02d.wav", names.dir, effect.Kind); accept(name) {
-				return name, true
-			}
+			return fmt.Sprintf("speech/%s/effects/%02d.wav", names.dir, effect.Kind)
+		}
+		if effect.Kind == names.bookTag {
+			spell = int(effect.Operand)
 		}
 	}
-	spell, ok := 0, false
-	if names.bookTag != 0 {
-		for _, effect := range item.Effects {
-			if effect.Kind == names.bookTag {
-				spell = int(effect.Operand)
-			}
-		}
-		ok = spell != 0
-	} else {
-		instance := item.Instance()
-		book, found := instance.BookSpell(game)
-		spell, ok = int(book), found
-		if !ok {
-			var cast uint16
-			if cast, _, ok = instance.CastSpell(); ok {
-				spell, ok = int(cast), cast > 0 && cast < 32
-			}
-		}
-	}
-	if ok {
-		if name := fmt.Sprintf("speech/%s/books/%02d.wav", names.dir, spell); accept(name) {
-			return name, true
-		}
+	if spell != 0 {
+		return fmt.Sprintf("speech/%s/books/%02d.wav", names.dir, spell)
 	}
 	kind, number := int(item.Code.Class())&names.kindMask, int(item.Code.D())&names.numberMask
-	if kind < names.kinds[0] || kind > names.kinds[1] {
-		return "", false
-	}
-	var parts []string
-	for part := 1; part <= 3; part++ {
-		if name := fmt.Sprintf("speech/%s/s%02di%02dp%d.wav", names.dir, kind, number, part); accept(name) {
-			parts = append(parts, name)
-		}
-	}
-	if len(parts) == 0 {
-		return "", false
-	}
-	return parts[draw(len(parts))%len(parts)], true
+	return fmt.Sprintf("speech/%s/s%02di%02dp%d.wav", names.dir, kind, number, draw(3)%3+1)
 }

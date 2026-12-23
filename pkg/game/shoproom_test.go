@@ -8,6 +8,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
+	"againrom/pkg/screenart"
 	"againrom/pkg/ui"
 )
 
@@ -1088,16 +1089,16 @@ func TestTheWheelTurnsOnlyTheRegionItIsGiven(t *testing.T) {
 	}
 }
 
-// Pure black is the transparent colour of the shop's 24-bit bitmaps, and
-// keyBlack is where that is applied.
-func TestKeyBlackClearsOnlyPureBlack(t *testing.T) {
+// A pixel whose RGB565 word is 0 is the transparent colour of the shop's
+// 24-bit bitmaps (SHOP-227), and screenart.KeyBlack is where that is applied.
+func TestKeyBlackClearsOnlyTheZeroWord(t *testing.T) {
 	pic := image.NewRGBA(image.Rect(0, 0, 3, 1))
-	pic.SetRGBA(0, 0, color.RGBA{A: 0xff})
-	pic.SetRGBA(1, 0, color.RGBA{R: 1, A: 0xff})
+	pic.SetRGBA(0, 0, color.RGBA{R: 7, G: 3, B: 7, A: 0xff})
+	pic.SetRGBA(1, 0, color.RGBA{G: 4, A: 0xff})
 	pic.SetRGBA(2, 0, color.RGBA{R: 0x80, G: 0x40, B: 0x20, A: 0xff})
-	keyBlack(pic)
+	screenart.KeyBlack(pic)
 	if got := pic.RGBAAt(0, 0).A; got != 0 {
-		t.Errorf("a pure-black pixel kept alpha %d", got)
+		t.Errorf("a pixel of word 0 kept alpha %d", got)
 	}
 	if got := pic.RGBAAt(1, 0).A; got != 0xff {
 		t.Errorf("a near-black pixel lost alpha: %d", got)

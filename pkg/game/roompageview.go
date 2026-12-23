@@ -123,7 +123,7 @@ func surfaceRoomContents(v ui.TownSurfaceView, appearance *town.SeatAppearance) 
 		hired = ui.AuthoredWords().TavernHired
 	}
 	for _, cell := range v.Cells {
-		s := roomSeatInput{hidden: v.RosterUnpainted, selected: cell.Selected, frames: cell.Frames, price: cell.Price, detail: cell.Detail, hired: cell.Hired}
+		s := roomSeatInput{hidden: v.RosterUnpainted, selected: cell.Selected, frames: cell.Frames, frame: cell.Frame, price: cell.Price, detail: cell.Detail, hired: cell.Hired}
 		if len(s.frames) == 0 && cell.Picture != nil {
 			s.frames = []image.Image{cell.Picture}
 		}

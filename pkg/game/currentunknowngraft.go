@@ -267,6 +267,8 @@ func graftUnknownSingletons(doc *sav.DocumentData, loaded *SnapshotSAVDocument, 
 		return nil
 	}
 	old := loaded.Document
+	// The two trace switches have no console here and stay as loaded (TRIG-216).
+	copy(doc.Trailer[:2], old.Trailer[:2])
 	for _, entry := range savDocumentFallbacks {
 		span := parseUnknownSpan(entry)
 		switch entry.Pattern {

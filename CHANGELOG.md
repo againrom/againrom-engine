@@ -153,6 +153,19 @@ modder or developer can notice gets no entry.
 - [BASE] In a network game the host now plays on when the other player leaves or loses the connection; before, the game ended for both. When the host leaves, it still ends for both.
 - [BASE] After a network game ends because the host left, the connection broke or the games differ, Create or Join Game opens instead of the bare character list.
 
+- [ROM1] In the school, Train and Exit now work while the trainers change places after you pick a hero of the other class, as in the original; only the skill pictures wait.
+- [BASE] A menu opened over the town no longer cuts its sounds off: the crowd, the horse and the rooms go on behind it, and only the pictures stand still, as in the original.
+- [ROM1] In the school you can go on stepping through the heroes until the trainers start to change places; each step puts the change off a moment more.
+- [ROM1] The merchant, the trainers and the school's shine keep their own time while you are away or in a menu, as in the original; before, each visit started their waits anew.
+- [ROM1] The merchant speaks up soon after half a minute without trade and waits until the words about a ware are over.
+- [BASE] Page Up and Page Down turn the goods on the shelf in the shop.
+- [BASE] An item the shop will not take onto the table goes back with the sound of refusal; before, it went back silently.
+- [ROM1] The merchant tells of a ware by its first magic property alone and says nothing when the game holds no words for it, as in the original; before, he told another line of it.
+- [BASE] A few dark dots around the buttons and strips of the town's rooms are now see-through, as in the original.
+- [ROM1] In the inn the chosen figure moves a little slower, and one you leave stops where it is, as in the original; before, it jumped back to its first picture.
+- [ROM1] On the world map any click during the walk, on a mission's scroll too, brings the party to its goal at once, as in the original; before, a click on another scroll sent it elsewhere.
+- [ROM1] Back at the world map, the flag stands at the mission you chose last until you move the mouse, as in the original.
+
 ### For map makers and modders
 
 - [BASE] A building taken from the other game now brings its own picture for the info window; before, the window showed the map picture instead. A building taken earlier gets it when you import or place it again.

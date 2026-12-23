@@ -1,47 +1,54 @@
 package game
 
-import "testing"
+import (
+	"image"
+	"testing"
+	"time"
 
-// TestTownSeatClockCountsSixTicksPerFrame holds the first game's tavern seat
-// clock to its shipped step: one frame per six client ticks, restarted by a
-// press and stopped, back at zero, while no room surface is shown. The model
-// is the tick count divided by six.
-func TestTownSeatClockCountsSixTicksPerFrame(t *testing.T) {
+	"againrom/pkg/ui"
+)
+
+// TestTownSeatClockKeepsEachSeatsFrame holds the first game's inn seats to
+// their step: the selected cell steps once more than 125 ms have passed, a new
+// selection restarts nothing, and the cell it leaves keeps its frame.
+func TestTownSeatClockKeepsEachSeatsFrame(t *testing.T) {
 	f := shellFrontEnd()
+	now := time.Unix(100, 0)
+	f.TownAnimationNow = func() time.Time { return now }
+	art := &ui.TownTavernArt{}
+	for i := range art.UnitFrames {
+		for range 3 {
+			art.UnitFrames[i] = append(art.UnitFrames[i], image.NewRGBA(image.Rect(0, 0, 48, 64)))
+		}
+		art.Units[i] = art.UnitFrames[i][0]
+	}
+	f.TownTavernArt = resolved(art, nil)
 	s := f.townUI
 	s.room = roomTavern
-	tick := 0
-	for step := 1; step <= 60; step++ {
-		switch step {
-		case 17:
-			s.TownSeatRestart()
-			tick = 0
-		case 31:
-			s.TownSeatTick(false)
-			tick = 0
-		default:
-			s.TownSeatTick(true)
-			tick++
-		}
-		if got, want := s.TownSurface().AnimationFrame, tick/6; got != want {
-			t.Fatalf("step %d: seat frame %d, want %d", step, got, want)
-		}
+	s.TavernInteriorActive(true)
+	if cells := s.tavernSurfaceCells(); len(cells) < 2 || len(cells[0].Frames) != 3 || len(cells[1].Frames) != 3 {
+		t.Fatalf("the fixture's roster has %d cells", len(cells))
 	}
-}
-
-// TestTownSeatClockLeavesTimedSeatsAlone keeps the clock of a room whose seats
-// count milliseconds off the client tick.
-func TestTownSeatClockLeavesTimedSeatsAlone(t *testing.T) {
-	for _, name := range matrixDescriptions {
-		s, d, _ := matrixScreen(t, name)
-		if d.TickSeats() != nil {
-			continue
-		}
-		for i := 0; i < 20; i++ {
-			s.TownSeatTick(true)
-		}
-		if got := s.townSeatPhase(); got != 0 {
-			t.Fatalf("%s: tick-driven seat frame %d, want 0", name, got)
-		}
+	step := func(ms int) (int, int) {
+		now = now.Add(time.Duration(ms) * time.Millisecond)
+		s.AdvanceTownSurfaceAnimation()
+		cells := s.TownSurface().Cells
+		return cells[0].Frame, cells[1].Frame
+	}
+	pick := func(i int) {
+		s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlCell, Index: i}, false)
+	}
+	pick(0)
+	a, b := step(1000)
+	if x, y := step(125); x != a || y != b {
+		t.Fatalf("125 ms: frames %d,%d after %d,%d", x, y, a, b)
+	}
+	if x, y := step(1); x != a+1 || y != b {
+		t.Fatalf("126 ms: frames %d,%d after %d,%d", x, y, a, b)
+	}
+	step(60)
+	pick(1)
+	if x, y := step(66); x != a+1 || y != b+1 {
+		t.Fatalf("after a new selection: frames %d,%d, want %d,%d", x, y, a+1, b+1)
 	}
 }

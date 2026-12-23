@@ -92,7 +92,7 @@ func TestWorldMapCrossAnimationContinuesAcrossScrolls(t *testing.T) {
 	}
 	s.WorldMapTick()
 	s.WorldMapTick()
-	clickScroll(s, 1)
+	s.WorldMapMove(1)
 	v := s.WorldMapView()
 	if v.Selected != 1 || v.RouteShown != 0 || s.worldMap.cross != 2 || v.Cross != image.Image(s.worldMap.assets.cross[2]) {
 		t.Fatalf("second scroll reset the Cross: selected %d shown %d counter %d", v.Selected, v.RouteShown, s.worldMap.cross)

@@ -407,7 +407,7 @@ func TestRoomSoundTriggersValidate(t *testing.T) {
 	}
 }
 
-func TestShopRoomRequestsInShopAgainAfterEachPause(t *testing.T) {
+func TestShopRoomRequestsInShopAgainAfterAFocusLoss(t *testing.T) {
 	_, a, s, rec := shopSoundFixture(t)
 	step := func(n int) {
 		for i := 0; i < n; i++ {
@@ -450,19 +450,19 @@ func TestShopRoomRequestsInShopAgainAfterEachPause(t *testing.T) {
 		t.Fatal(err)
 	}
 	step(2)
-	if n, on := inshop(); n != 2 || on {
-		t.Fatalf("in the game menu InShop requests %d playing %v, want 2 and stopped", n, on)
+	if n, on := inshop(); n != 2 || !on {
+		t.Fatalf("in the game menu InShop requests %d playing %v, want 2 and playing", n, on)
 	}
 	if err := a.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}
 	step(5)
-	if n, on := inshop(); n != 3 || !on || s.room != roomShop {
-		t.Fatalf("after the game menu InShop requests %d playing %v room %d, want 3, playing, the shop", n, on, s.room)
+	if n, on := inshop(); n != 2 || !on || s.room != roomShop {
+		t.Fatalf("after the game menu InShop requests %d playing %v room %d, want 2, playing, the shop", n, on, s.room)
 	}
 	step(50)
-	if n, _ := inshop(); n != 3 {
-		t.Fatalf("steady play made %d InShop requests, want 3", n)
+	if n, _ := inshop(); n != 2 {
+		t.Fatalf("steady play made %d InShop requests, want 2", n)
 	}
 }
 

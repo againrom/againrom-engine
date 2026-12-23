@@ -210,6 +210,7 @@ func (p *worldMapPage) openWorldMap(from worldMapEntry, records []worldMapEntry)
 	s.play = func(key string) town.Voice {
 		return t.scenePlay("map", town.SoundRequest{Source: "world-map", Key: key})
 	}
+	s.task = t.worldTask
 	t.worldMap = s
 	return s
 }
@@ -263,7 +264,9 @@ func (p *worldMapPage) WorldMapView() ui.WorldMapView {
 		for i := range v.Missions {
 			if v.Missions[i].Enabled && v.Missions[i].Kind != placeTown && v.Missions[i].Object >= 0 && t.worldSelectedOnce[v.Missions[i].Number] {
 				obj := a.data.Objects[v.Missions[i].Object]
-				v.Missions[i].Marker = worldMapOptionalImage(a.marker(t.worldMarkerPicture(v.Missions[i].Number, obj)))
+				path, at := t.worldMarker(v.Missions[i].Number, obj.Picture)
+				v.Missions[i].Marker = worldMapOptionalImage(a.marker(path))
+				v.Missions[i].MarkerAt = ui.WorldMapPlace{TopLeft: true, Offset: at.Sub(v.Missions[i].Anchor)}
 			}
 		}
 		if a.data != nil {
@@ -275,12 +278,16 @@ func (p *worldMapPage) WorldMapView() ui.WorldMapView {
 			}
 			for _, mission := range sortedSelectedMissions(t.worldSelectedOnce) {
 				_, row, _ := a.data.missionObject(mission, -1)
-				if shown[mission] || row == nil {
+				if shown[mission] {
 					continue
 				}
-				obj := *row
-				if picture := worldMapOptionalImage(a.marker(t.worldMarkerPicture(mission, obj))); picture != nil {
-					v.Markers = append(v.Markers, ui.WorldMapMarker{Anchor: obj.Point, Picture: picture})
+				name := ""
+				if row != nil {
+					name = row.Picture
+				}
+				path, at := t.worldMarker(mission, name)
+				if picture := worldMapOptionalImage(a.marker(path)); picture != nil {
+					v.Markers = append(v.Markers, ui.WorldMapMarker{At: at, Picture: picture})
 				}
 			}
 		}

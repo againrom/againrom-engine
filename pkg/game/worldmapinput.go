@@ -22,8 +22,8 @@ type worldMapCampaign interface {
 
 // worldMapHover is the pointer. The nearest pick targets the record nearest
 // it (R2-ENGINE-431). The scroll pick hovers a card first, then a record's
-// region (`TOWN-118`).
-func worldMapHover(c worldMapCampaign, p image.Point) {
+// region (`TOWN-118`), and tests a pointer that moved only (`TOWN-528`).
+func worldMapHover(c worldMapCampaign, p image.Point, moved bool) {
 	s := c.worldMapNow()
 	if s == nil || s.brief || s.scroll {
 		return
@@ -31,6 +31,12 @@ func worldMapHover(c worldMapCampaign, p image.Point) {
 	if s.pickNearest() {
 		s.aim(p)
 		return
+	}
+	if !moved {
+		return
+	}
+	if s.selected < 0 {
+		s.task = nil
 	}
 	v := c.WorldMapView()
 	s.scrollHovered = false
@@ -51,8 +57,7 @@ func worldMapHover(c worldMapCampaign, p image.Point) {
 // mission before the selected one for delta -1 (Up, the wheel away from the
 // user) and after it for +1 (Down, the wheel toward the user). Reaching the
 // mission the party is already travelling to chooses nothing, so its route and
-// reveal keep running (DIV-1515), as a click on its scroll leaves them
-// (DIV-1479).
+// reveal keep running (DIV-1515).
 func worldMapMove(c worldMapCampaign, delta int) {
 	s := c.worldMapNow()
 	if s == nil || len(s.missions) == 0 || delta == 0 || s.brief || s.scroll {
@@ -128,16 +133,15 @@ func endWorldMapScroll(c worldMapCampaign) ui.TownAction {
 	return c.arriveWorldMap()
 }
 
-// worldMapClick is a press. Under the nearest pick a press skips a running
-// travel, or starts the travel to the target (R2-ENGINE-431, R2-ENGINE-432).
+// worldMapClick is a press. During a travel a press anywhere, on a scroll too,
+// finishes the travel and chooses nothing (`TOWN-121`, `MOVE-318`,
+// R2-ENGINE-432).
 //
-// Under the scroll pick it chooses through the mission scrolls only
-// (`TOWN-118`, High): a scroll click starts travel to its mission, and a click
-// on another mission's scroll restarts travel toward that one. A click on the
-// scroll of the mission already being travelled to leaves the route and its
-// reveal running (DIV-1479); the town scroll leaves the map. A click that
-// lands on no card is the miss-a-scroll skip arm (`TOWN-121`; DIV-1516).
-// Arrival opens the record by itself, with no second click.
+// Else under the nearest pick it starts the travel to the target
+// (R2-ENGINE-431), and under the scroll pick it chooses through the scrolls
+// only (`TOWN-118`, High): a mission's scroll starts the travel to it, the
+// town scroll leaves the map. Arrival opens the record by itself, with no
+// second click.
 func worldMapClick(c worldMapCampaign, p image.Point) ui.TownAction {
 	s := c.worldMapNow()
 	if s == nil {
@@ -153,11 +157,11 @@ func worldMapClick(c worldMapCampaign, p image.Point) ui.TownAction {
 		// A passage's text: any press continues.
 		return c.arriveWorldMap()
 	}
+	if s.travelling() {
+		s.skipTravel()
+		return ui.TownAction{}
+	}
 	if s.pickNearest() {
-		if s.travelling() {
-			s.skipTravel()
-			return ui.TownAction{}
-		}
 		s.aim(p)
 		if s.hovered >= 0 {
 			c.chooseWorldRecord(s.hovered)
@@ -170,12 +174,12 @@ func worldMapClick(c worldMapCampaign, p image.Point) ui.TownAction {
 			c.leaveWorldMap()
 			return ui.TownAction{}
 		}
-		if !s.travellingTo(i) {
-			c.chooseWorldRecord(i)
+		if s.missions[i].Enabled {
+			at := s.missions[i].Anchor
+			s.task = &at
 		}
-		return ui.TownAction{}
+		c.chooseWorldRecord(i)
 	}
-	s.skipTravel()
 	return ui.TownAction{}
 }
 

@@ -72,9 +72,9 @@ func (f *fakeWorldMapTown) AtWorldMap() bool      { return true }
 func (f *fakeWorldMapTown) WorldMapView() WorldMapView {
 	return f.view
 }
-func (f *fakeWorldMapTown) WorldMapHover(p image.Point) { f.hovers = append(f.hovers, p) }
-func (f *fakeWorldMapTown) WorldMapMove(delta int)      { f.moves = append(f.moves, delta) }
-func (f *fakeWorldMapTown) WorldMapChoose() TownAction  { f.chooses++; return TownAction{} }
+func (f *fakeWorldMapTown) WorldMapHover(p image.Point, _ bool) { f.hovers = append(f.hovers, p) }
+func (f *fakeWorldMapTown) WorldMapMove(delta int)              { f.moves = append(f.moves, delta) }
+func (f *fakeWorldMapTown) WorldMapChoose() TownAction          { f.chooses++; return TownAction{} }
 func (f *fakeWorldMapTown) WorldMapClick(p image.Point) TownAction {
 	f.clicks = append(f.clicks, p)
 	return TownAction{}
@@ -342,7 +342,7 @@ func TestWorldMapCompositionPlacesMarkersAndPaintsOnesWithoutAScroll(t *testing.
 	v := WorldMapView{
 		HideScrolls: true, Selected: -1, Hovered: -1, Position: image.Pt(5, 5),
 		Missions: []WorldMapMission{{Enabled: true, Anchor: image.Pt(181, 96), Marker: overlay}},
-		Markers:  []WorldMapMarker{{Anchor: image.Pt(400, 300), Picture: small}},
+		Markers:  []WorldMapMarker{{At: image.Pt(400, 300), Picture: small}},
 	}
 	got := ComposeWorldMap(v)
 	if c := got.RGBAAt(150, 80); c != red {
@@ -351,10 +351,10 @@ func TestWorldMapCompositionPlacesMarkersAndPaintsOnesWithoutAScroll(t *testing.
 	if c := got.RGBAAt(150-640/2+181, 80-480/2+96); c == red {
 		t.Fatal("the overlay was centred on its mission point")
 	}
-	if c := got.RGBAAt(400, 300); c != green {
-		t.Fatalf("scrollless small marker centre = %v, want %v", c, green)
+	if c := got.RGBAAt(402, 302); c != green {
+		t.Fatalf("scrollless small marker corner = %v, want %v", c, green)
 	}
-	if c := got.RGBAAt(398, 298); c == green {
+	if c := got.RGBAAt(399, 299); c == green {
 		t.Fatal("the small marker spilled outside its 3x3 footprint")
 	}
 }

@@ -217,7 +217,7 @@ func (w *deliveryWitness) fixedAppRoutes() {
 		w.t.Fatalf("instrument: school entry remained %v", s.room)
 	}
 	s.CloseTip()
-	for n := 0; s.schoolTrainingBusy() && n < 64; n++ {
+	for n := 0; schoolTurning(s) && n < 64; n++ {
 		w.paint(84 * time.Millisecond)
 	}
 	view := s.TownSurface()
@@ -240,7 +240,7 @@ func (w *deliveryWitness) fixedAppRoutes() {
 	w.requireSource("town-response")
 	w.requireSource("school-training")
 	w.click(image.Pt(614, 459))
-	for n := 0; s.schoolTrainingBusy() && n < 64; n++ {
+	for n := 0; schoolTurning(s) && n < 64; n++ {
 		w.paint(84 * time.Millisecond)
 	}
 	rotate := false

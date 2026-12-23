@@ -165,12 +165,17 @@ type townScreen struct {
 	// (`DIV-137`, authored: not evidenced by any claim read for this story).
 	worldPosition    image.Point
 	worldPositionSet bool
+	// worldTask is the open or last world map's task (worldMapState.task).
+	worldTask *image.Point
 
 	// worldFlag1Frame is the task Flag1's frame counter. It advances on every
 	// world-map paint whether the flag is drawn or not, and wraps modulo the
 	// sheet; only the view's construction zeroes it, not an entry (`TOWN-529`),
 	// which here is a new game.
 	worldFlag1Frame int
+
+	// held says a menu lies over the town (runScene).
+	held bool
 
 	// worldSelectedOnce is which missions have been registered or selected
 	// at least once this loaded game (`DIV-128`/`DIV-138`; `TOWN-123`/
@@ -239,6 +244,7 @@ func (t *townScreen) resetForNewGame() {
 	t.shopSuppressFigure, t.shopSuppressMask = nil, nil
 	t.resetWorldMarkers()
 	t.resetWorldPosition()
+	t.worldTask = nil
 	t.stopMapSounds()
 	t.worldMap, t.worldFlag1Frame = nil, 0
 	t.opening, t.openingMission = nil, 0
@@ -246,7 +252,6 @@ func (t *townScreen) resetForNewGame() {
 	t.resetRoomTip()
 	if t.composed != nil {
 		t.composed.seat, t.composed.seatFrames, t.composed.patrons = -1, nil, nil
-		t.composed.seatTicks, t.composed.seatPhase = 0, 0
 		t.composed.hero, t.composed.innShown = nil, false
 		t.composed.pointer = image.Pt(-1, -1)
 	}

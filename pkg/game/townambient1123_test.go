@@ -326,18 +326,18 @@ func TestTownAmbientCrowdStartsOnceCleansAndRetriesWithoutVisualState(t *testing
 	if err := app.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}
-	if len(crowd.stops) != 2 {
-		t.Fatal("menu did not clean crowd")
+	if len(crowd.stops) != 1 {
+		t.Fatal("the menu stopped the crowd")
 	}
 	if err := app.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}
 	exteriorPaint(t, app, now, time.Millisecond)
-	if len(crowd.starts) != 3 {
-		t.Fatal("menu resume did not restart crowd")
+	if len(crowd.starts) != 2 {
+		t.Fatal("the closed menu restarted the crowd")
 	}
 	screen.resetForNewGame()
-	if len(crowd.stops) != 3 || screen.squareView().Ready() || screen.sqBirds().Active || screen.sqEpisode("star").Frame != 0 {
+	if len(crowd.stops) != 2 || screen.squareView().Ready() || screen.sqBirds().Active || screen.sqEpisode("star").Frame != 0 {
 		t.Fatal("new-game reset retained crowd/exterior state")
 	}
 

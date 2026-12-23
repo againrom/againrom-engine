@@ -281,13 +281,15 @@ func TestShopInteriorLifecycleDegradationAndPresentationBoundary(t *testing.T) {
 	if err := app.HeadlessFocus(true); err != nil {
 		t.Fatal(err)
 	}
+	// The clock kept the time, so the first paint steps and the next waits.
+	drawShopInteriorApp(t, app, s, now, 0)
+	if shopRacks(s).Index[0] == before {
+		t.Fatal("the first paint after the pause did not step")
+	}
+	before = shopRacks(s).Index[0]
 	drawShopInteriorApp(t, app, s, now, 99*time.Millisecond)
 	if shopRacks(s).Index[0] != before {
-		t.Fatal("resume admitted less than 100ms")
-	}
-	drawShopInteriorApp(t, app, s, now, time.Millisecond)
-	if shopRacks(s).Index[0] == before {
-		t.Fatal("resume did not advance at rebased 100ms equality")
+		t.Fatal("the shop stepped before 100ms")
 	}
 
 	// A missing rack or reaction family falls back locally. Complete siblings
@@ -299,6 +301,7 @@ func TestShopInteriorLifecycleDegradationAndPresentationBoundary(t *testing.T) {
 	incomplete[0] = shopInteriorPixel(color.RGBA{R: 0xee, A: 0xff})
 	scene["rack2"] = incomplete
 	s.shopPage().Event("rack", 2)
+	setShopModes(s, shopMerchantYes) // the hour away raised the idle move
 	shopMerchant(s).Index = 1
 	delete(scene, "yes")
 	view := s.ShopScreen()

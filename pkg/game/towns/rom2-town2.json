@@ -434,6 +434,7 @@
            {"on": "rack-changed", "slot": "depart", "cite": ["R2-ENGINE-269", "DIV-4372"]},
            {"on": "buy", "slot": "buy", "cite": ["R2-ENGINE-269", "DIV-4372"]},
            {"on": "buy-short", "slot": "nofit", "cite": ["R2-ENGINE-269", "DIV-4372"]},
+           {"on": "drop-refused", "slot": "nofit", "cite": ["SHOP-309"]},
            {"on": "sell", "slot": "sell", "cite": ["R2-ENGINE-269", "DIV-4372"]},
            {"on": "button-press-0", "slot": "undo", "cite": ["R2-ENGINE-249", "DIV-4372"]},
            {"on": "button-press-3", "slot": "out", "cite": ["R2-ENGINE-249", "DIV-4372"]}

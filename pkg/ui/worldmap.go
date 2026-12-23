@@ -74,7 +74,8 @@ func WorldMapTextLines(t *WorldMapTextBlock) []string {
 // not its mission still has a scroll, because a marker outlives the mission's
 // offer (`TOWN-123`: nothing removes a marker in play).
 type WorldMapMarker struct {
-	Anchor  image.Point
+	// At is where the picture's corner stands on the map.
+	At      image.Point
 	Picture image.Image
 }
 
@@ -128,6 +129,9 @@ type WorldMapView struct {
 	CardBase int
 	Hovered  int
 	Selected int
+	// Task is where the task flag stands while no record is hovered or
+	// selected, nil for nowhere.
+	Task *image.Point
 
 	Route      []image.Point
 	RouteShown int
@@ -157,7 +161,9 @@ type WorldMapView struct {
 type TownWorldMapScreen interface {
 	AtWorldMap() bool
 	WorldMapView() WorldMapView
-	WorldMapHover(image.Point)
+	// WorldMapHover is the pointer of a frame and whether it moved since the
+	// frame before.
+	WorldMapHover(p image.Point, moved bool)
 	WorldMapMove(int)
 	WorldMapChoose() TownAction
 	WorldMapClick(image.Point) TownAction
@@ -392,6 +398,9 @@ func ComposeWorldMap(v WorldMapView) *image.RGBA {
 	if i := worldMapTaskFlag(v); i >= 0 {
 		placeSprite(dst, v.Available, v.Missions[i].Anchor, v.AvailableAt, color.RGBA{R: 220, G: 210, B: 175, A: 255}, 3)
 	}
+	if v.Task != nil && v.Hovered < 0 && v.Selected < 0 && v.AtHome && !v.Returning && !v.ScrollOpen {
+		placeSprite(dst, v.Available, *v.Task, v.AvailableAt, color.RGBA{R: 220, G: 210, B: 175, A: 255}, 3)
+	}
 	placeSprite(dst, v.Flag, v.Position, v.FlagAt, color.RGBA{R: 242, G: 235, B: 211, A: 255}, 4)
 
 	words := v.Words
@@ -589,7 +598,7 @@ func drawWorldMapMarkers(dst *image.RGBA, v WorldMapView) {
 		drawMarker(dst, m.Marker, m.Anchor)
 	}
 	for _, m := range v.Markers {
-		drawMarker(dst, m.Picture, m.Anchor)
+		placeSprite(dst, m.Picture, m.At, WorldMapPlace{TopLeft: true}, worldMapMark, 0)
 	}
 }
 

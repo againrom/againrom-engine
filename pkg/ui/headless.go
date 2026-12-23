@@ -303,22 +303,7 @@ func (a *App) HeadlessGameplayScreen() Screen {
 	if a == nil || a.flow == nil {
 		return ScreenMenu
 	}
-	switch a.flow.screen {
-	case ScreenGameMenu, ScreenSave:
-		return a.flow.menuBack
-	case ScreenMod:
-		if a.flow.modUI.back == ScreenGameMenu {
-			return a.flow.menuBack
-		}
-		return a.flow.modUI.back
-	case ScreenLoad:
-		if a.flow.loadBack == ScreenGameMenu {
-			return a.flow.menuBack
-		}
-		return a.flow.loadBack
-	default:
-		return a.flow.screen
-	}
+	return a.gameplayScreen()
 }
 
 // HeadlessMessage returns the production screen's current refusal/status line.

@@ -286,10 +286,10 @@
                "captions": [{"value": "price", "place": 1, "cite": ["TOWN-467"]},
                             {"value": "detail", "place": 2, "cite": ["TOWN-467"]},
                             {"value": "hired", "place": 3, "cite": ["TOWN-468"]}], "cite": ["owner"]},
-               "back": "man-back-talk", "hire-back": "man-back", "frame-ticks": 6,
+               "back": "man-back-talk", "hire-back": "man-back", "frame-ms": 125, "compare": "greater",
                "card": {"rect": [0, 0, 160, 238], "art": "left-stats", "seam": "left-stats-seam", "offset": [12, 0], "cite": ["TAVERN-TALKSTATS-017"]},
                "figure": {"rect": [0, 238, 160, 480], "offset": [11, 2], "cite": ["TAVERN-065"]},
-               "cite": ["TOWN-467", "TOWN-468"]},
+               "cite": ["TOWN-467", "TOWN-468", "TAVERN-TALKPIC-016"]},
      "scene": {
        "backdrop": [
          {"art": "center", "rect": [160, 0, 480, 480], "cite": ["TOWN-214", "DIV-176"]},
@@ -439,6 +439,7 @@
            {"on": "rack-changed", "slot": "depart", "cite": ["SHOP-SOUND-137"]},
            {"on": "buy", "slot": "buy", "cite": ["SHOP-SOUND-136"]},
            {"on": "buy-short", "slot": "nofit", "cite": ["SHOP-SOUND-136"]},
+           {"on": "drop-refused", "slot": "nofit", "cite": ["SHOP-SOUND-135", "SHOP-309"]},
            {"on": "sell", "slot": "sell", "cite": ["SHOP-SOUND-136"]},
            {"on": "button-press-0", "slot": "undo", "cite": ["SHOP-SOUND-136"]},
            {"on": "button-press-3", "slot": "out", "cite": ["SHOP-SOUND-136"]}
@@ -464,9 +465,9 @@
           "transparent": "black", "cite": ["SHOP-ANIMATION-083", "DIV-856"]}
        ],
        "clocks": [
-         {"name": "step", "period-ms": 100, "compare": "at-least", "entry-ms": -100, "back-stamps": true, "rebase": "after-first",
-          "cite": ["SHOP-ANIMATION-081", "DIV-850", "DIV-852"]},
-         {"name": "idle", "compare": "at-least", "rebase": "after-first", "cite": ["SHOP-ANIMATION-081", "DIV-852"]},
+         {"name": "step", "period-ms": 100, "compare": "at-least", "back-stamps": true, "process": true, "unstamped": "admit",
+          "cite": ["SHOP-ANIMATION-081", "SHOP-ANIMATION-084", "DIV-850"]},
+         {"name": "idle", "compare": "at-least", "process": true, "unstamped": "stamp", "cite": ["SHOP-ANIMATION-081", "SHOP-ANIMATION-084"]},
          {"name": "patter", "compare": "greater", "process": true, "unstamped": "stamp", "cite": ["TOWN-670"]}
        ],
        "actors": [
@@ -480,9 +481,9 @@
           ],
           "on": [{"event": "rack", "do": "select", "cite": ["SHOP-ANIMATION-082", "SHOP-ANIMATION-084"]}],
           "cite": ["SHOP-ANIMATION-082", "DIV-853"]},
-         {"name": "merchant", "program": "priority", "art": "merchant", "clock": "idle",
+         {"name": "merchant", "program": "priority", "art": "merchant", "clock": "idle", "keep": true,
           "delay": {"draw": "idle", "n": 5, "times": 1000, "base": 5000, "cite": ["SHOP-ANIMATION-081", "DIV-851"]},
-          "idle-sound": {"slot": "start", "clock": "patter", "delay": {"draw": "ambient", "base": 30000, "n": 30000, "cite": ["TOWN-670"]}, "cite": ["TOWN-670"]},
+          "idle-sound": {"slot": "start", "clock": "patter", "unless": "room-speech", "delay": {"draw": "ambient", "base": 30000, "n": 30000, "cite": ["TOWN-670"]}, "cite": ["TOWN-670"]},
           "states": [
             {"name": "idle", "art": "idle", "complete": 28, "steps": 28,
              "frame-sounds": [
@@ -608,7 +609,7 @@
          ],
          "cite": ["TOWN-147", "TOWN-551"]},
        "clocks": [
-         {"name": "gate", "period-ms": 83, "compare": "greater", "rebase": "every", "cite": ["TOWN-430", "DIV-872"]}
+         {"name": "gate", "period-ms": 83, "compare": "greater", "process": true, "unstamped": "admit", "cite": ["TOWN-430", "TOWN-499"]}
        ],
        "enter-active": true,
        "enter": ["sound enter"],
