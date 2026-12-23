@@ -28,6 +28,10 @@ type milestone2CarrierLoss struct {
 
 // milestone2WriterCarriersChecked holds every bit of currentWriterCarriers.
 var milestone2WriterCarriersChecked = map[uint32]milestone2WriterCarrier{
+	currentCarrierSessionBlock: {name: "SessionBlock", losses: []milestone2CarrierLoss{
+		// LOAD gives a file without the timer the constructed one, which the file does not hold.
+		{"no-timer", func(d *sav.DocumentData) { d.World.Session.Raw08 = [48]byte{} }},
+	}},
 	currentCarrierTerrainBlockPlane: {name: "TerrainBlockPlane", check: milestone2TerrainFile, losses: []milestone2CarrierLoss{
 		// SAV-BLOCK-011: a row's dynamic byte is above 0x0f and its cell lies in the sweep window.
 		{"dynamic-gate", func(d *sav.DocumentData) { d.World.Blocks[len(d.World.Blocks)/2].Dyn = 0x0f }},

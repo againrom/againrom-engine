@@ -186,6 +186,14 @@ func (w *World) ConstructSavedStructures(source []SavedStructure, cells []SavedS
 	w.savedStructures, w.savedStructureCells, w.hasSavedStructures = cloneSavedStructures(source), slices.Clone(cells), true
 	w.rebuildStructureSlots()
 	w.attachStructureRecords()
+	// An entry that stood before the roster holds its cell's baselines too, as
+	// every entry a LOAD reads does (SAV-CELLENTRY-582).
+	// Without cell planes a record holds its two slots and no baseline.
+	if w.savedCellPlanes != nil {
+		for _, c := range w.cellRecords {
+			w.syncSavedStructureCell(c)
+		}
+	}
 	return nil
 }
 

@@ -129,5 +129,6 @@ func (w *World) ImportOriginalDiaries(diaries []SavedDiary) error {
 		return d.Owner.PlayerID != 0 && len(d.Entries) == 0 && d.Length == w.DiaryRows()
 	})
 	w.savedDiaries = cloneSavedDiaries(w.FoldDiaryLooks(diaries))
+	w.constructPlayerDiary()
 	return nil
 }

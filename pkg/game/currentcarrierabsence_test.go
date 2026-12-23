@@ -21,7 +21,7 @@ func currentCarrierFixture(t *testing.T) (*FrontEnd, Snapshot) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(f.live.world.CellTails()) != 0 || len(f.live.world.SavedCellRecords()) != 0 || len(f.live.world.SavedDiaries()) != 0 {
+	if len(f.live.world.CellTails()) != 0 || len(f.live.world.SavedCellRecords()) != 0 {
 		t.Fatal("fixture no longer represents absent native carriers")
 	}
 	return f, s
@@ -56,7 +56,7 @@ func TestCurrentCarrierAbsenceKeepsStrictNativeWorldAcrossTwoCycles(t *testing.T
 			t.Fatal(err)
 		}
 		a, err := readCurrentActions(&doc)
-		if err != nil || len(a.AbsentCellTails) == 0 || len(a.AbsentCellRecords) == 0 || len(a.AbsentDiaries) == 0 {
+		if err != nil || len(a.AbsentCellTails) == 0 || len(a.AbsentCellRecords) == 0 {
 			t.Fatal("absent carriers have no final ordinary anchors", err)
 		}
 		f = openCurrentCarrierSave(t, raw)
@@ -228,24 +228,14 @@ func TestCurrentCarrierAbsenceKeepsOrdinaryEditsAndPresentRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, field := range []string{"tail", "residue", "ground", "diary count", "diary remaining", "diary self"} {
+	for _, field := range []string{"tail", "residue", "ground"} {
 		t.Run(field, func(t *testing.T) {
 			doc, err := sav.DecodeDocumentData(raw)
 			if err != nil {
 				t.Fatal(err)
 			}
-			a, err := readCurrentActions(&doc)
-			if err != nil {
-				t.Fatal(err)
-			}
 			leaf, _, _ := sav.NativeActions(doc.State)
 			cell := &doc.World.Cells[0]
-			diaries, err := currentDiaryRecords(&doc, a, f.live.world)
-			if err != nil {
-				t.Fatal(err)
-			}
-			owner := a.AbsentDiaries[0].Owner
-			diary := diaries[owner].Record
 			switch field {
 			case "tail":
 				cell.Operation, cell.Power = 26, 17
@@ -253,18 +243,6 @@ func TestCurrentCarrierAbsenceKeepsOrdinaryEditsAndPresentRows(t *testing.T) {
 				cell.LayerCount, cell.Residue03, cell.Residue32 = 3, 19, 0x1234
 			case "ground":
 				cell.GroundActor = 0
-			case "diary count", "diary remaining":
-				for i := range diary.Raw {
-					r := &diary.Raw[i]
-					if field == "diary count" && r.Name == "Journal" {
-						binary.LittleEndian.PutUint32(r.Bytes, 713)
-					}
-					if field == "diary remaining" && r.Name == "JournalWords" {
-						binary.LittleEndian.PutUint16(r.Bytes, 907)
-					}
-				}
-			case "diary self":
-				mustSetValue(diary, "D2C", 0x12345678)
 			}
 			candidate, err := sav.EncodeDocumentData(doc)
 			if err != nil {
@@ -281,19 +259,13 @@ func TestCurrentCarrierAbsenceKeepsOrdinaryEditsAndPresentRows(t *testing.T) {
 				switch field {
 				case "tail":
 					want := []sim.CellTail{{X: int32(cell.Cell & 255), Y: int32(cell.Cell >> 8), Bytes: [6]byte{26, 17}}}
-					if !reflect.DeepEqual(w.CellTails(), want) || len(w.SavedCellRecords()) != 0 || len(w.SavedDiaries()) != 0 {
-						t.Fatal("ordinary tail lost or adopted unrelated carriers", cycle, w.CellTails(), w.SavedCellRecords(), w.SavedDiaries())
+					if !reflect.DeepEqual(w.CellTails(), want) || len(w.SavedCellRecords()) != 0 {
+						t.Fatal("ordinary tail lost or adopted unrelated carriers", cycle, w.CellTails(), w.SavedCellRecords())
 					}
 				case "residue", "ground":
 					rows := w.SavedCellRecords()
-					if len(rows) != 1 || rows[0].Cell != cell.Cell || rows[0].LayerCount != cell.LayerCount || rows[0].Residue0 != cell.Residue03 || rows[0].Residue1 != ([2]byte{byte(cell.Residue32), byte(cell.Residue32 >> 8)}) || field == "ground" && rows[0].Ground.Key != 0 || len(w.CellTails()) != 0 || len(w.SavedDiaries()) != 0 {
+					if len(rows) != 1 || rows[0].Cell != cell.Cell || rows[0].LayerCount != cell.LayerCount || rows[0].Residue0 != cell.Residue03 || rows[0].Residue1 != ([2]byte{byte(cell.Residue32), byte(cell.Residue32 >> 8)}) || field == "ground" && rows[0].Ground.Key != 0 || len(w.CellTails()) != 0 {
 						t.Fatal("ordinary residue lost or adopted unrelated carriers", cycle, rows)
-					}
-				default:
-					rows := w.SavedDiaries()
-					want, err := sav.ReadDocumentDiary(*diary)
-					if err != nil || len(rows) != 1 || rows[0].Owner != owner || rows[0].Length != want.Length || !reflect.DeepEqual(rows[0].Entries, savDiaryEntriesToSaved(want.Entries)) || len(w.CellTails()) != 0 || len(w.SavedCellRecords()) != 0 {
-						t.Fatal("ordinary Diary lost or adopted unrelated carriers", cycle, rows, want, err)
 					}
 				}
 				if cycle == 0 {
@@ -345,7 +317,7 @@ func TestCurrentCarrierAbsenceMalformedPolicyDoesNotChangeSession(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, fault := range []string{"cell duplicate", "cell empty anchor", "diary duplicate", "diary object", "diary owner"} {
+	for _, fault := range []string{"cell duplicate", "cell empty anchor"} {
 		doc, _ := sav.DecodeDocumentData(raw)
 		a, _ := readCurrentActions(&doc)
 		switch fault {
@@ -353,12 +325,6 @@ func TestCurrentCarrierAbsenceMalformedPolicyDoesNotChangeSession(t *testing.T) 
 			a.AbsentCellTails = append(a.AbsentCellTails, a.AbsentCellTails[0])
 		case "cell empty anchor":
 			a.AbsentCellRecords[0].Anchor = [32]byte{}
-		case "diary duplicate":
-			a.AbsentDiaries = append(a.AbsentDiaries, a.AbsentDiaries[0])
-		case "diary object":
-			a.AbsentDiaries[0].Object = 0
-		case "diary owner":
-			a.AbsentDiaries[0].Owner.Actor = 17
 		}
 		leaf, _ := json.Marshal(a)
 		if err := sav.SetNativeActions(&doc.State, leaf); err != nil {
@@ -371,95 +337,6 @@ func TestCurrentCarrierAbsenceMalformedPolicyDoesNotChangeSession(t *testing.T) 
 		live, hash := f.live, f.live.world.Hash()
 		if _, _, err := f.RestoreOriginal(candidate); err == nil || f.live != live || f.live.world.Hash() != hash {
 			t.Fatal("malformed absence policy changed live session", fault, err)
-		}
-	}
-}
-
-func TestCurrentCarrierAbsenceFollowsChangedDiaryOwners(t *testing.T) {
-	f := currentPoolFixtureFront(t, 91, 92)
-	opener, town, err := f.RestoreOriginal(spellbookSave1096(true, 1))
-	if err == nil && !town {
-		err = f.App("ordinary Diary owners").OpenMission(opener)
-	}
-	if err != nil || town {
-		t.Fatal(err)
-	}
-	f.live.world.SetSavedDiaries(nil)
-	s, label, err := f.Snapshot(true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := f.ExportCurrentSave(s, label)
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc, err := sav.DecodeDocumentData(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	a, err := readCurrentActions(&doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var actors []currentActionBinding
-	for _, b := range a.Bindings {
-		if b.Missing || b.Structure {
-			continue
-		}
-		r := &doc.Objects[b.Object-1]
-		if r.Class == "Human" || r.Class == "Humanoid" {
-			actors = append(actors, b)
-		}
-	}
-	if len(actors) != 2 {
-		t.Fatal("owner control requires two distinct ordinary Human Diaries", len(actors))
-	}
-	left, right := &doc.Objects[actors[0].Object-1], &doc.Objects[actors[1].Object-1]
-	leftRefs, _ := savedObjectRefs(left, "Diary")
-	rightRefs, _ := savedObjectRefs(right, "Diary")
-	if len(leftRefs) != 1 || len(rightRefs) != 1 || leftRefs[0] == 0 || rightRefs[0] == 0 || leftRefs[0] == rightRefs[0] {
-		t.Fatal("fixture Diary edges are absent or already aliased")
-	}
-	want := map[sim.SavedDiaryOwner]sav.Diary{}
-	want[sim.SavedDiaryOwner{Actor: actors[0].ID}], err = sav.ReadDocumentDiary(doc.Objects[rightRefs[0]-1])
-	if err != nil {
-		t.Fatal(err)
-	}
-	want[sim.SavedDiaryOwner{Actor: actors[1].ID}], err = sav.ReadDocumentDiary(doc.Objects[leftRefs[0]-1])
-	if err != nil {
-		t.Fatal(err)
-	}
-	mustSetRefs(left, "Diary", rightRefs)
-	mustSetRefs(right, "Diary", leftRefs)
-	doc, _, err = sav.ReindexDocumentData(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err = sav.EncodeDocumentData(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for cycle := 0; cycle < 2; cycle++ {
-		f = openCurrentCarrierSave(t, raw)
-		got := f.live.world.SavedDiaries()
-		if len(got) != 2 {
-			t.Fatal("ordinary Diary owner edit was swallowed by absence", cycle, got)
-		}
-		for _, row := range got {
-			d, ok := want[row.Owner]
-			if !ok || row.Length != d.Length || !reflect.DeepEqual(row.Entries, savDiaryEntriesToSaved(d.Entries)) {
-				t.Fatal("current Diary belongs to a different owner", cycle, row)
-			}
-		}
-		if cycle == 0 {
-			s, label, err := f.Snapshot(true)
-			if err != nil {
-				t.Fatal(err)
-			}
-			raw, err = f.ExportCurrentSave(s, label)
-			if err != nil {
-				t.Fatal(err)
-			}
 		}
 	}
 }

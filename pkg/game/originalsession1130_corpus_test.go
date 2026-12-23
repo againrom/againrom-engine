@@ -24,7 +24,7 @@ func TestSessionCorpusAudit1130(t *testing.T) {
 	}
 	f.SetDeterministicFrames(true)
 
-	total, worlds, cities, unreadable, mismatches, absentHeads := 0, 0, 0, 0, 0, 0
+	total, worlds, cities, unreadable, mismatches := 0, 0, 0, 0, 0
 	walkErr := walkFirstGameSaves(corpus, func(path, rel string) error {
 		total++
 		t.Run(rel, func(t *testing.T) {
@@ -58,16 +58,7 @@ func TestSessionCorpusAudit1130(t *testing.T) {
 			if doc.World == nil || doc.World.Session.Raw08 != fileState.RawHead {
 				t.Fatal("the document's session head is not the session block's")
 			}
-			// A head its writer marked absent is dropped by LOAD and is
-			// written back as none (DIV-2885).
-			wantHead, err := sessionHeadAfterLoad(&doc)
-			if err != nil {
-				t.Fatalf("session head policy: %v", err)
-			}
-			if wantHead != fileState.RawHead {
-				absentHeads++
-				t.Log("session head marked absent by its writer: LOAD keeps none")
-			}
+			wantHead := fileState.RawHead
 
 			ms, report, err := sharedOriginalMission(t, raw)
 			if err != nil {
@@ -153,6 +144,6 @@ func TestSessionCorpusAudit1130(t *testing.T) {
 	if walkErr != nil {
 		t.Fatal(walkErr)
 	}
-	t.Logf("audited %d file(s): %d world-half (%d with a head marked absent), %d between-mission, %d unreadable, %d mismatching",
-		total, worlds, absentHeads, cities, unreadable, mismatches)
+	t.Logf("audited %d file(s): %d world-half, %d between-mission, %d unreadable, %d mismatching",
+		total, worlds, cities, unreadable, mismatches)
 }

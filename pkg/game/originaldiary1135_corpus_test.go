@@ -29,7 +29,7 @@ func TestDiaryCorpusAudit1135(t *testing.T) {
 	}
 
 	total, worlds, cities, unreadable, nonEmpty, mismatches := 0, 0, 0, 0, 0, 0
-	otherPlayers, droppedFiles, saved := 0, 0, 0
+	otherPlayers, saved := 0, 0
 	walkErr := walkFirstGameSaves(corpus, func(path, rel string) error {
 		total++
 		t.Run(rel, func(t *testing.T) {
@@ -88,14 +88,6 @@ func TestDiaryCorpusAudit1135(t *testing.T) {
 			if err != nil {
 				t.Fatalf("DecodeDocumentData: %v", err)
 			}
-			dropped, err := diariesDroppedAtLoad(&doc)
-			if err != nil {
-				t.Fatalf("diariesDroppedAtLoad: %v", err)
-			}
-			if len(dropped) > 0 {
-				droppedFiles++
-			}
-
 			loaded, err := sharedOriginalFront(t, raw)
 			if err != nil {
 				t.Fatalf("RestoreOriginal: %v", err)
@@ -138,10 +130,9 @@ func TestDiaryCorpusAudit1135(t *testing.T) {
 				gotBy[d.Owner] = d
 			}
 			want := map[sim.SavedDiaryOwner]sav.Diary{}
-			if player := (sim.SavedDiaryOwner{Player: true}); wantHasPlayer && !dropped[player] {
+			if player := (sim.SavedDiaryOwner{Player: true}); wantHasPlayer {
 				want[player] = wantPlayer
 			}
-			droppedActor := map[uint16]bool{}
 			for _, a := range owners {
 				bound, ok := ms.actorRegistry.actor(a.Off)
 				if !ok {
@@ -149,11 +140,7 @@ func TestDiaryCorpusAudit1135(t *testing.T) {
 					t.Errorf("actor %d: LOAD builds it but the registry has no binding", a.ArchiveIndex)
 					continue
 				}
-				if owner := (sim.SavedDiaryOwner{Actor: bound.ID}); dropped[owner] {
-					droppedActor[a.ArchiveIndex] = true
-				} else {
-					want[owner] = a.Character.Diary
-				}
+				want[sim.SavedDiaryOwner{Actor: bound.ID}] = a.Character.Diary
 			}
 			for owner, wd := range want {
 				gd, ok := gotBy[owner]
@@ -214,8 +201,7 @@ func TestDiaryCorpusAudit1135(t *testing.T) {
 			}
 
 			// The player's SAVE writes every carried Diary, joined by Identity:
-			// a SAVE renumbers archive indices. A Diary dropped as absent is no
-			// oracle: its writer did not hold it (DIV-2885).
+			// a SAVE renumbers archive indices.
 			s, _, err := loaded.Snapshot(true)
 			if err != nil {
 				t.Fatalf("Snapshot: %v", err)
@@ -233,7 +219,7 @@ func TestDiaryCorpusAudit1135(t *testing.T) {
 			if err != nil {
 				t.Fatalf("PlayerDiary (SAVE): %v", err)
 			}
-			if player := (sim.SavedDiaryOwner{Player: true}); !dropped[player] && !sameDiary(savedHasPlayer, savedPlayer, wantHasPlayer, wantPlayer) {
+			if !sameDiary(savedHasPlayer, savedPlayer, wantHasPlayer, wantPlayer) {
 				mismatches++
 				t.Errorf("SAVE player diary = present=%v %+v, want present=%v %+v",
 					savedHasPlayer, savedPlayer, wantHasPlayer, wantPlayer)
@@ -266,9 +252,6 @@ func TestDiaryCorpusAudit1135(t *testing.T) {
 				byIdentity[a.Identity] = append(byIdentity[a.Identity], a)
 			}
 			for _, a := range owners {
-				if droppedActor[a.ArchiveIndex] {
-					continue
-				}
 				sa := byIdentity[a.Identity]
 				if a.Identity == 0 || len(sa) != 1 {
 					mismatches++
@@ -283,16 +266,16 @@ func TestDiaryCorpusAudit1135(t *testing.T) {
 				}
 				saved++
 			}
-			t.Logf("player diary present=%v length=%d entries=%d; %d actor diaries in the file (%d of other Players), %d dropped as absent, %d carried",
-				wantHasPlayer, wantPlayer.Length, len(wantPlayer.Entries), len(owners), fileOther, len(dropped), len(got))
+			t.Logf("player diary present=%v length=%d entries=%d; %d actor diaries in the file (%d of other Players), %d carried",
+				wantHasPlayer, wantPlayer.Length, len(wantPlayer.Entries), len(owners), fileOther, len(got))
 		})
 		return nil
 	})
 	if walkErr != nil {
 		t.Fatal(walkErr)
 	}
-	t.Logf("audited %d file(s): %d world-half, %d between-mission, %d unreadable, %d with a Diary beyond an empty Player's, %d actor diaries of other Players, %d file(s) with diaries dropped as absent, %d actor diaries checked through SAVE, %d mismatching",
-		total, worlds, cities, unreadable, nonEmpty, otherPlayers, droppedFiles, saved, mismatches)
+	t.Logf("audited %d file(s): %d world-half, %d between-mission, %d unreadable, %d with a Diary beyond an empty Player's, %d actor diaries of other Players, %d actor diaries checked through SAVE, %d mismatching",
+		total, worlds, cities, unreadable, nonEmpty, otherPlayers, saved, mismatches)
 }
 
 // otherPlayerDiaries reads each non-local Player's own Diary in object order.

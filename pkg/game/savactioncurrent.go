@@ -65,11 +65,11 @@ const (
 
 // currentWriterCarriers are the carriers a SAVE builds from a World that holds
 // the cell planes, and that LOAD of the written file binds as it binds an
-// original's: the Blocks are the World's planes (currentSpatialPlanes). A town
-// SAVE of an install whose Worlds hold the planes records the same bits. The
-// other bits stay clear while the written carrier still holds a constructor
-// value or LOAD drops it (DIV-2885).
-const currentWriterCarriers = currentCarrierTerrainBlockPlane
+// original's: the Blocks are the World's planes (currentSpatialPlanes) and the
+// session block is the World's from its mission start. A town SAVE of an
+// install whose Worlds hold the planes records the same bits. The other bits
+// stay clear while a part of the carrier is not the World's (DIV-2885).
+const currentWriterCarriers = currentCarrierTerrainBlockPlane | currentCarrierSessionBlock
 
 type currentActionData struct {
 	structureGenerated   map[uint32]bool
@@ -122,24 +122,30 @@ type currentActionData struct {
 	GroupsConstructed bool `json:",omitempty"`
 	// GroupsNative states that the registry carries an older engine's native
 	// Group records (sim.World.GroupsNative).
-	GroupsNative         bool                             `json:",omitempty"`
-	GroupPlayers         *bool                            `json:",omitempty"`
-	GroupFormations      *bool                            `json:",omitempty"`
-	GroupParticipants    *bool                            `json:",omitempty"`
-	PlayerIdentities     *[]currentPlayerIdentity         `json:",omitempty"`
-	DepartedCharacters   []uint32                         `json:",omitempty"`
-	AbsentPlayers        []currentAbsentPlayer            `json:",omitempty"`
-	ArchiveCoordinates   []currentArchiveCoordinate       `json:",omitempty"`
-	ActorGroups          []currentActorGroupCoordinate    `json:",omitempty"`
-	PlayerSlots          []currentPlayerSlot              `json:",omitempty"`
-	AbsentSessionHead    []byte                           `json:",omitempty"`
-	AbsentCellTails      currentCellAbsence               `json:",omitempty"`
-	AbsentCellRecords    currentCellAbsence               `json:",omitempty"`
-	AbsentMotionCells    currentCellAbsence               `json:",omitempty"`
-	AbsentBlocks         currentBlockAbsence              `json:",omitempty"`
-	AbsentDiaries        []currentAbsentDiary             `json:",omitempty"`
-	AbsentCellSacks      []currentAbsentCellSack          `json:",omitempty"`
-	AbsentStructureCells []sim.CurrentAbsentStructureCell `json:",omitempty"`
+	GroupsNative       bool                          `json:",omitempty"`
+	GroupPlayers       *bool                         `json:",omitempty"`
+	GroupFormations    *bool                         `json:",omitempty"`
+	GroupParticipants  *bool                         `json:",omitempty"`
+	PlayerIdentities   *[]currentPlayerIdentity      `json:",omitempty"`
+	DepartedCharacters []uint32                      `json:",omitempty"`
+	AbsentPlayers      []currentAbsentPlayer         `json:",omitempty"`
+	ArchiveCoordinates []currentArchiveCoordinate    `json:",omitempty"`
+	ActorGroups        []currentActorGroupCoordinate `json:",omitempty"`
+	PlayerSlots        []currentPlayerSlot           `json:",omitempty"`
+	// AbsentSessionHead is a mark of an older engine SAV whose World held no
+	// session head. LOAD binds the head the file holds and does not read it.
+	AbsentSessionHead []byte              `json:",omitempty"`
+	AbsentCellTails   currentCellAbsence  `json:",omitempty"`
+	AbsentCellRecords currentCellAbsence  `json:",omitempty"`
+	AbsentMotionCells currentCellAbsence  `json:",omitempty"`
+	AbsentBlocks      currentBlockAbsence `json:",omitempty"`
+	// AbsentDiaries is a mark of an older engine SAV whose World held no such
+	// Diary. LOAD binds the Diary the file holds and does not read it.
+	AbsentDiaries   []currentAbsentDiary    `json:",omitempty"`
+	AbsentCellSacks []currentAbsentCellSack `json:",omitempty"`
+	// AbsentStructureCells is a mark of an older engine SAV whose World held no
+	// baseline row for these cells. LOAD binds the rows the file holds.
+	AbsentStructureCells []currentAbsentStructureCell `json:",omitempty"`
 	CellCosts            []sim.CurrentCellCost
 	CellPlaneResidue     currentCellPlaneResidues `json:",omitempty"`
 	SpellCasters         []currentSpellCaster
@@ -205,9 +211,6 @@ func readCurrentActions(doc *sav.DocumentData) (*currentActionData, error) {
 		return nil, fmt.Errorf("current Participant presence lacks exact Player identities")
 	}
 	if err := validateCurrentSession(a.Session); err != nil {
-		return nil, err
-	}
-	if err := validateAbsentSessionHead(a.AbsentSessionHead, doc); err != nil {
 		return nil, err
 	}
 	if err := validateCurrentCarrierAbsence(doc, &a); err != nil {
@@ -365,7 +368,6 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 	if _, err := a.Program.compile(); err != nil {
 		return err
 	}
-	a.AbsentSessionHead = captureAbsentSessionHead(doc, w)
 	policy := w.CurrentPolicy()
 	if len(captured) != 0 {
 		policy = captured[0]
@@ -419,24 +421,6 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 		a.Roster = append(a.Roster, captureCurrentParty(id, p))
 	}
 	slices.SortFunc(a.Roster, func(x, y currentPartyMember) int { return int(x.Entity) - int(y.Entity) })
-	if _, cells, present := w.SavedStructures(); present {
-		current := make(map[uint16]bool, len(cells))
-		for _, cell := range cells {
-			current[cell.Cell] = true
-		}
-		last := make(map[uint16]int, len(doc.World.Cells))
-		for i, cell := range doc.World.Cells {
-			last[cell.Cell] = i
-		}
-		for i, cell := range doc.World.Cells {
-			if !current[cell.Cell] && last[cell.Cell] == i {
-				if cell.Building != 0 {
-					return fmt.Errorf("transported structure cell has no current binding")
-				}
-				a.AbsentStructureCells = append(a.AbsentStructureCells, sim.CurrentAbsentStructureCell{Cell: cell.Cell, Cost: cell.Cost, Static: cell.Static})
-			}
-		}
-	}
 	groups, _, hasGroups := w.SavedGroups()
 	if err := captureCurrentPlayerIdentities(state, w, &a); err != nil {
 		return err
@@ -1255,9 +1239,6 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 				}
 			}
 		}
-	}
-	if err := ms.World.RestoreAbsentStructureCells(a.AbsentStructureCells); err != nil {
-		return err
 	}
 	live := map[sim.EntityID]bool{}
 	for _, e := range ms.World.Entities() {

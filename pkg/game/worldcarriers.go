@@ -86,9 +86,6 @@ const (
 	// heldRecord is a LOAD's SAV document once the mission holds it and its
 	// World holds the loaded record.
 	heldRecord
-	// resumeRecord is a native resume's Snapshot document once the mission
-	// holds it.
-	resumeRecord
 	// entryRecord is an original LOAD's mission document once the spell book
 	// walk resumes, before the restored Groups are counted.
 	entryRecord
@@ -360,7 +357,8 @@ func worldCarrierSet() []worldCarrier {
 				archiveLiving: func(c carrierDecode) error {
 					return applyOriginalDiaries(c.ms, c.src.diaryPlayerRec, c.src.diaryChars, c.report, c.table)
 				},
-				documentRecord: func(c carrierDecode) error { return importSavedDiaries(c.ms, c.state) }},
+				documentRecord: func(c carrierDecode) error { return importSavedDiaries(c.ms, c.state) },
+				actionsRecord:  func(c carrierDecode) error { settleMarkedDiaries(c.ms.World, c.actions.AbsentDiaries); return nil }},
 			seat:   map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatTownDiaries},
 			writer: func(c carrierSave) error { return projectSavedDiaries(c.state, c.world) }, stage: graphStage,
 			town: map[carrierTownPoint]func(carrierTown) error{
@@ -430,13 +428,7 @@ func worldCarrierSet() []worldCarrier {
 		{home: "World building casters, carried by the actions leaf of the engine's document",
 			decode: map[carrierRecord]func(carrierDecode) error{
 				actionsRecord: func(c carrierDecode) error { restoreCurrentBuildingCasters(c.ms.World, c.actions); return nil }}},
-		{home: "World session head absence (the actions leaf's AbsentSessionHead)",
-			decode: map[carrierRecord]func(carrierDecode) error{
-				actionsRecord: func(c carrierDecode) error {
-					return restoreAbsentSessionHead(c.ms.World, c.ms.savedDocument.Document, c.actions.AbsentSessionHead)
-				},
-				resumeRecord: restoreResumedSessionHead}},
-		{home: "World carrier absence: cell tails, cell records, motion cells, Sack keys, blocks and Diaries",
+		{home: "World carrier absence: cell tails, cell records, motion cells, Sack keys and blocks",
 			decode: map[carrierRecord]func(carrierDecode) error{
 				actionsRecord: func(c carrierDecode) error {
 					return restoreCurrentCarrierAbsence(c.ms.World, c.ms.savedDocument.Document, c.actions)
@@ -564,9 +556,33 @@ func seatModDocuments(c carrierSeat) error {
 // carries.
 func seatTownDiaries(c carrierSeat) error {
 	if d := c.r.town.knowledgeDiaries(); c.r.fresh() && len(d) != 0 {
-		c.ms.World.SetSavedDiaries(c.ms.World.FoldDiaryLooks(d))
+		rows := slices.Clone(d)
+		for _, held := range c.ms.World.SavedDiaries() {
+			if !held.Owner.Player {
+				rows = append(rows, held)
+			}
+		}
+		c.ms.World.SetSavedDiaries(c.ms.World.FoldDiaryLooks(rows))
 	}
 	return nil
+}
+
+// settleMarkedDiaries brings the actor Diaries of an older engine SAV to the
+// rule a mission start follows. That SAV holds one for every party Human and
+// marks those its World did not hold: an untouched marked one stays only with
+// an actor that takes a Diary. A file without marks is bound as it is.
+func settleMarkedDiaries(w *sim.World, marks []currentAbsentDiary) {
+	if len(marks) == 0 {
+		return
+	}
+	w.SetSavedDiaries(slices.DeleteFunc(w.SavedDiaries(), func(d sim.SavedDiary) bool {
+		if !d.Owner.IsActor() || len(d.Entries) != 0 ||
+			!slices.ContainsFunc(marks, func(m currentAbsentDiary) bool { return m.Owner == d.Owner }) {
+			return false
+		}
+		e, live := w.Entity(d.Owner.Actor)
+		return !live || !w.TakesDiary(e)
+	}))
 }
 
 // seatLoadedDocument gives the generated document builder the document the
@@ -674,21 +690,6 @@ func remapDeadArt(ms *Mission, ids map[sim.EntityID]sim.EntityID) {
 	ms.DeadArt = art
 }
 
-// restoreResumedSessionHead gives a native resume's World the absent session
-// head its document's actions leaf records, so a later SAVE does not turn the
-// retained constructor bytes into live state.
-func restoreResumedSessionHead(c carrierDecode) error {
-	document := c.state
-	if document == nil || document.Document == nil {
-		return nil
-	}
-	actions, err := readCurrentActions(document.Document)
-	if err != nil || actions == nil {
-		return err
-	}
-	return restoreAbsentSessionHead(c.ms.World, document.Document, actions.AbsentSessionHead)
-}
-
 // writeDeadArt writes into a dead record whose body the World holds as no
 // entity the art type its mission keeps for the body.
 func writeDeadArt(c carrierBuild) error {
@@ -753,7 +754,8 @@ func carryTownKnowledge(c carrierTown) error {
 	}
 	c.t.knowledge = nil
 	for _, d := range c.w.SavedDiaries() {
-		if d.Owner.Player {
+		// An untouched Diary is no knowledge (savedPlayerDiary).
+		if d.Owner.Player && len(d.Entries) != 0 {
 			c.t.knowledge = []sim.SavedDiary{d}
 		}
 	}

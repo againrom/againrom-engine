@@ -1316,6 +1316,7 @@ func (mw *mapWorld) syncJoinedHeroes() {
 	}
 	mw.mission.state.Party = party
 	mw.mission.state.Start.IDs = ids
+	mw.world.ConstructActorDiaries(ids[first:])
 	mw.world.SetMainHeroes(mapload.MainHeroIDs(party, ids))
 	for i := first; i < len(party) && i < len(ids); i++ {
 		id := ids[i]

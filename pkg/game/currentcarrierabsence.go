@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
-	"slices"
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
@@ -99,6 +98,11 @@ func (rows *currentCellAbsence) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+type currentAbsentStructureCell struct {
+	Cell         uint16
+	Cost, Static uint8
+}
+
 type currentAbsentDiary struct {
 	Owner  sim.SavedDiaryOwner
 	Object uint16
@@ -110,45 +114,6 @@ type currentAbsentCellSack struct {
 	Cell     uint16
 	Wire     uint32
 	Carriers uint8 `json:",omitempty"`
-}
-
-type currentDiaryRecord struct {
-	Object uint16
-	Inline uint32
-	Record *sav.DocumentRecordData
-}
-
-func currentDiaryRecords(doc *sav.DocumentData, a *currentActionData, world *sim.World) (map[sim.SavedDiaryOwner]currentDiaryRecord, error) {
-	// No Player roots: another Player's Diary has no absence row, since LOAD
-	// does not carry its construction default (sim.ImportOriginalDiaries).
-	state := &SnapshotSAVDocument{Document: doc}
-	for _, b := range a.Bindings {
-		if !b.Structure && !b.Missing {
-			state.Actors = append(state.Actors, SnapshotSAVActor{EntityID: b.ID, ObjectIndex: b.Object})
-		}
-	}
-	records, err := savedDiaryRecords(state, world)
-	if err != nil {
-		return nil, err
-	}
-	locations := map[*sav.DocumentRecordData]currentDiaryRecord{}
-	for i := range doc.Objects {
-		r := &doc.Objects[i]
-		locations[r] = currentDiaryRecord{Object: uint16(i + 1), Record: r}
-		for j := range r.Inline {
-			child := &r.Inline[j].Record
-			locations[child] = currentDiaryRecord{Object: uint16(i + 1), Inline: uint32(j), Record: child}
-		}
-	}
-	out := make(map[sim.SavedDiaryOwner]currentDiaryRecord, len(records))
-	for owner, record := range records {
-		location, ok := locations[record]
-		if !ok {
-			return nil, fmt.Errorf("current Diary has no ordinary record location")
-		}
-		out[owner] = location
-	}
-	return out, nil
 }
 
 func currentCellCarrierAnchor(cell sav.DocumentCellData, tail bool) [32]byte {
@@ -183,15 +148,7 @@ func currentMotionCellAnchors(cells []sav.DocumentCellData) map[uint16][32]byte 
 	return anchors
 }
 
-func currentDiaryAnchor(record *sav.DocumentRecordData) ([32]byte, error) {
-	if _, err := sav.ReadDocumentDiary(*record); err != nil {
-		return [32]byte{}, err
-	}
-	raw, err := json.Marshal(record)
-	return sha256.Sum256(raw), err
-}
-
-// Final keys matter for cell actor/layer operands and Diary Self. Capture the
+// Final keys matter for cell actor/layer operands. Capture the
 // absence marker after key completion; no ordinary value is copied into policy.
 func finalizeCurrentCarrierAbsence(doc *sav.DocumentData, worldBytes []byte) error {
 	if doc == nil || doc.World == nil {
@@ -218,7 +175,7 @@ func finalizeCurrentCarrierAbsence(doc *sav.DocumentData, worldBytes []byte) err
 	for _, row := range motionCells {
 		motionSacks[row.Cell] = binary.LittleEndian.Uint32(row.Payload[16:])
 	}
-	a.AbsentCellTails, a.AbsentCellRecords, a.AbsentDiaries = nil, nil, nil
+	a.AbsentCellTails, a.AbsentCellRecords = nil, nil
 	a.AbsentCellSacks = nil
 	a.AbsentBlocks = nil
 	a.AbsentMotionCells = nil
@@ -268,25 +225,6 @@ func finalizeCurrentCarrierAbsence(doc *sav.DocumentData, worldBytes []byte) err
 			}
 		}
 	}
-	diaries, err := currentDiaryRecords(doc, a, &world)
-	if err != nil {
-		return err
-	}
-	present := map[sim.SavedDiaryOwner]bool{}
-	for _, row := range world.SavedDiaries() {
-		present[row.Owner] = true
-	}
-	for owner, record := range diaries {
-		if present[owner] {
-			continue
-		}
-		anchor, err := currentDiaryAnchor(record.Record)
-		if err != nil {
-			return err
-		}
-		a.AbsentDiaries = append(a.AbsentDiaries, currentAbsentDiary{Owner: owner, Object: record.Object, Inline: record.Inline, Anchor: anchor})
-	}
-	slices.SortFunc(a.AbsentDiaries, func(x, y currentAbsentDiary) int { return sim.CompareSavedDiaryOwners(x.Owner, y.Owner) })
 	if err := validateCurrentCarrierAbsence(doc, a); err != nil {
 		return err
 	}
@@ -304,10 +242,10 @@ func finalizeCurrentCarrierAbsence(doc *sav.DocumentData, worldBytes []byte) err
 }
 
 func validateCurrentCarrierAbsence(doc *sav.DocumentData, a *currentActionData) error {
-	if len(a.AbsentCellTails)+len(a.AbsentCellRecords)+len(a.AbsentMotionCells)+len(a.AbsentDiaries)+len(a.AbsentCellSacks)+len(a.AbsentBlocks) == 0 {
+	if len(a.AbsentCellTails)+len(a.AbsentCellRecords)+len(a.AbsentMotionCells)+len(a.AbsentCellSacks)+len(a.AbsentBlocks) == 0 {
 		return nil
 	}
-	if doc == nil || doc.World == nil || len(a.AbsentCellTails) > 65536 || len(a.AbsentCellRecords) > 65536 || len(a.AbsentMotionCells) > 65536 || len(a.AbsentDiaries) > 65536 || len(a.AbsentCellSacks) > 65536 || len(a.AbsentBlocks) > 65536 {
+	if doc == nil || doc.World == nil || len(a.AbsentCellTails) > 65536 || len(a.AbsentCellRecords) > 65536 || len(a.AbsentMotionCells) > 65536 || len(a.AbsentCellSacks) > 65536 || len(a.AbsentBlocks) > 65536 {
 		return fmt.Errorf("invalid current carrier absence population")
 	}
 	seenSacks := map[uint16]bool{}
@@ -347,21 +285,6 @@ func validateCurrentCarrierAbsence(doc *sav.DocumentData, a *currentActionData) 
 			return fmt.Errorf("current motion cell absence conflicts with a present cost carrier")
 		}
 	}
-	owners := map[sim.SavedDiaryOwner]bool{}
-	for _, row := range a.AbsentDiaries {
-		if !row.Owner.IsActor() && row.Owner.Actor != 0 || row.Owner.Player && row.Owner.PlayerID != 0 || owners[row.Owner] || row.Object == 0 || int(row.Object) > len(doc.Objects) || row.Anchor == ([32]byte{}) {
-			return fmt.Errorf("current Diary absence has an invalid owner, object or anchor")
-		}
-		owners[row.Owner] = true
-		r := &doc.Objects[row.Object-1]
-		if !row.Owner.IsActor() {
-			if r.Class != "Player" || uint64(row.Inline) >= uint64(len(r.Inline)) || r.Inline[row.Inline].Record.Class != "Diary" {
-				return fmt.Errorf("current Player Diary absence has no embedded record")
-			}
-		} else if row.Inline != 0 || r.Class != "Diary" {
-			return fmt.Errorf("current actor Diary absence has no ordinary Diary")
-		}
-	}
 	return nil
 }
 
@@ -369,7 +292,7 @@ func restoreCurrentCarrierAbsence(world *sim.World, doc *sav.DocumentData, a *cu
 	if err := validateCurrentCarrierAbsence(doc, a); err != nil {
 		return err
 	}
-	if len(a.AbsentCellTails)+len(a.AbsentCellRecords)+len(a.AbsentMotionCells)+len(a.AbsentDiaries)+len(a.AbsentCellSacks)+len(a.AbsentBlocks) == 0 {
+	if len(a.AbsentCellTails)+len(a.AbsentCellRecords)+len(a.AbsentMotionCells)+len(a.AbsentCellSacks)+len(a.AbsentBlocks) == 0 {
 		return nil
 	}
 	last := map[uint16]sav.DocumentCellData{}
@@ -427,31 +350,6 @@ func restoreCurrentCarrierAbsence(world *sim.World, doc *sav.DocumentData, a *cu
 		}
 		return keys
 	}
-	diaries, err := currentDiaryRecords(doc, a, world)
-	if err != nil {
-		return err
-	}
-	diaryPresent := map[sim.SavedDiaryOwner]bool{}
-	for _, row := range world.SavedDiaries() {
-		diaryPresent[row.Owner] = true
-	}
-	var owners []sim.SavedDiaryOwner
-	for _, row := range a.AbsentDiaries {
-		if !diaryPresent[row.Owner] {
-			continue
-		}
-		current, ok := diaries[row.Owner]
-		if !ok || current.Object != row.Object || current.Inline != row.Inline {
-			continue // An ordinary owner/edge edit establishes a real Diary.
-		}
-		anchor, err := currentDiaryAnchor(current.Record)
-		if err != nil {
-			return err
-		}
-		if anchor == row.Anchor {
-			owners = append(owners, row.Owner)
-		}
-	}
 	lastBlock := make(map[uint16]sav.BlockRecord, len(doc.World.Blocks))
 	for _, block := range doc.World.Blocks {
 		lastBlock[block.Cell] = block
@@ -469,5 +367,5 @@ func restoreCurrentCarrierAbsence(world *sim.World, doc *sav.DocumentData, a *cu
 			motionCells = append(motionCells, row.Cell)
 		}
 	}
-	return world.RestoreCurrentCarrierAbsence(matching(a.AbsentCellTails, true, tailPresent), matching(a.AbsentCellRecords, false, recordPresent), owners, blocks, motionCells)
+	return world.RestoreCurrentCarrierAbsence(matching(a.AbsentCellTails, true, tailPresent), matching(a.AbsentCellRecords, false, recordPresent), blocks, motionCells)
 }

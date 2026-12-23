@@ -505,8 +505,9 @@ func TestCurrentGroupsKeepAbsentPlayerAndFormationCarriers(t *testing.T) {
 			if change == "ordinary AI" {
 				crossingRawField(t, &doc.Objects[row.Object-1].Groups[row.Inline], "G3C")[0x12] = 67
 			}
-			if len(a.AbsentStructureCells) == 0 {
-				t.Fatal("fixture lacks actor-cell transport")
+			// Every cell entry's baseline row is the World's own.
+			if len(a.AbsentStructureCells) != 0 {
+				t.Fatal("the file marks a baseline row absent")
 			}
 			if change == "ordinary cell baseline" {
 				doc.World.Cells[0].Cost = 43
@@ -539,12 +540,12 @@ func TestCurrentGroupsKeepAbsentPlayerAndFormationCarriers(t *testing.T) {
 					t.Fatal("current AI, null member or actor population changed", got)
 				}
 				sources, cells, present := cold.live.world.SavedStructures()
-				wantCells := 0
-				if change == "ordinary cell baseline" {
-					wantCells = 1
+				rows := make([]sim.SavedStructureCell, len(doc.World.Cells))
+				for i, c := range doc.World.Cells {
+					rows[i] = sim.SavedStructureCell{Cell: c.Cell, BaselineCost: c.Cost, BaselineStatic: c.Static}
 				}
-				if !present || len(sources) != 0 || len(cells) != wantCells || wantCells == 1 && cells[0].BaselineCost != 43 {
-					t.Fatal("ordinary actor cells changed native structure presence", sources, cells, present)
+				if !present || len(sources) != 0 || !slices.Equal(cells, rows) {
+					t.Fatal("the World does not hold the baselines the file holds", sources, cells, rows, present)
 				}
 				next, _, err := cold.Snapshot(true)
 				if err != nil {

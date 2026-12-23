@@ -730,6 +730,8 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 			rest = append(rest, e.ID)
 		}
 		ms.World.InsertActorRuntimeIDs(rest)
+		ms.World.ConstructSessionHead()
+		ms.World.ConstructActorDiaries(rest)
 		ms.World.InsertSackRuntimeIDs(ms.Start.SackCells...)
 	}
 	if r.fresh() {

@@ -63,7 +63,7 @@ func (w *World) RestoreCurrentSackKeyAbsence(rows []CurrentSackKeyAbsence) error
 // RestoreCurrentCarrierAbsence removes only carrier rows whose ordinary
 // representation was checked by the current LOAD adapter. Motion, terrain and
 // every other projection of the same cell remain independent current state.
-func (w *World) RestoreCurrentCarrierAbsence(tails, records []uint16, diaries []SavedDiaryOwner, spatialRows ...[]uint16) error {
+func (w *World) RestoreCurrentCarrierAbsence(tails, records []uint16, spatialRows ...[]uint16) error {
 	if len(spatialRows) > 2 {
 		return fmt.Errorf("sim: excessive current spatial absence populations")
 	}
@@ -112,24 +112,11 @@ func (w *World) RestoreCurrentCarrierAbsence(tails, records []uint16, diaries []
 	if err := validateCells(motionKeys, cells); err != nil {
 		return err
 	}
-	owners := map[SavedDiaryOwner]bool{}
-	for _, row := range w.savedDiaries {
-		owners[row.Owner] = true
-	}
-	for _, owner := range diaries {
-		if owner.Player && owner.Actor != 0 || !owners[owner] {
-			return fmt.Errorf("sim: current carrier absence has a missing or repeated Diary owner")
-		}
-		owners[owner] = false
-	}
 	if len(tails) != 0 {
 		w.cellTails = slices.DeleteFunc(slices.Clone(w.cellTails), func(row cellTail) bool { return !tailKeys[row.Key] })
 	}
 	if len(records) != 0 {
 		w.savedCellRecords = slices.DeleteFunc(slices.Clone(w.savedCellRecords), func(row SavedCellRecord) bool { return !recordKeys[row.Cell] })
-	}
-	if len(diaries) != 0 {
-		w.savedDiaries = slices.DeleteFunc(cloneSavedDiaries(w.savedDiaries), func(row SavedDiary) bool { return !owners[row.Owner] })
 	}
 	if len(blocks)+len(cells) != 0 {
 		w.savedMotion = cloneActorMotions(w.savedMotion)

@@ -12,12 +12,12 @@ func TestCurrentBlockAbsenceLeavesTerrainAndOtherMotionState(t *testing.T) {
 	w.SetSavedCellRecords([]SavedCellRecord{{Cell: 0x0101, Residue0: 13}})
 	before, policy := w.Hash(), w.CurrentPolicy()
 	for _, rows := range [][]uint16{{0x0101, 0x0101}, {0x0303}} {
-		if err := w.RestoreCurrentCarrierAbsence(nil, nil, nil, rows); err == nil || w.Hash() != before {
+		if err := w.RestoreCurrentCarrierAbsence(nil, nil, rows); err == nil || w.Hash() != before {
 			t.Fatal("invalid block removal changed state", rows, err)
 		}
 	}
 	cells, records := append([]SavedActorCell(nil), w.cellRecords...), w.SavedCellRecords()
-	if err := w.RestoreCurrentCarrierAbsence(nil, nil, nil, []uint16{0x0101}); err != nil {
+	if err := w.RestoreCurrentCarrierAbsence(nil, nil, []uint16{0x0101}); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(w.savedMotion.Blocks, []SavedActorBlock{{Cell: 0x0202, Dyn: 64}}) || !reflect.DeepEqual(w.cellRecords, cells) || !reflect.DeepEqual(w.SavedCellRecords(), records) || !reflect.DeepEqual(w.CurrentPolicy(), policy) {

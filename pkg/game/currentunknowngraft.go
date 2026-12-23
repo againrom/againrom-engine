@@ -290,10 +290,6 @@ func graftUnknownSingletons(doc *sav.DocumentData, loaded *SnapshotSAVDocument, 
 	for _, entry := range savDocumentFallbacks {
 		span := parseUnknownSpan(entry)
 		switch entry.Pattern {
-		case "World.Session.Raw08":
-			if world.RawSessionHead() == ([48]byte{}) {
-				copyUnknownBytes(n.Raw08[:], o.Raw08[:], span.offsets)
-			}
 		case "World.Session.FlagA48":
 			n.FlagA48 = o.FlagA48
 		case "World.Session.FlagA49":
@@ -303,6 +299,7 @@ func graftUnknownSingletons(doc *sav.DocumentData, loaded *SnapshotSAVDocument, 
 		case "World.Session.ValueB3B0":
 			copyUnknownValue(&n.ValueB3B0, o.ValueB3B0, span.offsets)
 		case "World.Cells[].Residue03", "World.Cells[].Residue32":
+		case "World.Session.Raw08": // the World holds its session head
 		default:
 			if strings.HasPrefix(entry.Pattern, "World.") {
 				return fmt.Errorf("unknown-meaning World field %s has no graft", entry.Pattern)

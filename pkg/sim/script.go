@@ -2843,8 +2843,7 @@ func (w *World) ScriptRegistersBeyond() []int32 {
 
 // RawSessionHead and RawSessionMid return the two opaque session-block spans
 // ImportOriginalSession carried in, byte for byte, from an original save
-// (SAV-SESS-031). Both are the zero array for a world that never imported
-// one. A native mission SAVE is their intended reader; nothing in this
+// (SAV-SESS-031), or ConstructSessionHead made. A native mission SAVE is their intended reader; nothing in this
 // package interprets either.
 func (w *World) RawSessionHead() [sessionRawHeadLen]byte { return w.rawSessionHead }
 func (w *World) RawSessionMid() [sessionRawMidLen]byte   { return w.rawSessionMid }

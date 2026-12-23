@@ -180,13 +180,6 @@ func TestTheLoadedRecordSitesAreStepsOfTheirRows(t *testing.T) {
 			t.Errorf("the actor actions are written after %s", later)
 		}
 	}
-	head := worldCarrierRow(t, "World session head absence")
-	if head.decode[actionsRecord] == nil || head.decode[resumeRecord] == nil {
-		t.Error("the session head absence is not decoded at the SAV LOAD and the native resume")
-	}
-	if worldCarrierIndex(t, "World session head absence") > worldCarrierIndex(t, "World carrier absence") {
-		t.Error("the session head absence is decoded after the carrier absence")
-	}
 	if worldCarrierRow(t, "World session entry").decode[entryRecord] == nil {
 		t.Error("the session entry is not published at the original LOAD's entry point")
 	}

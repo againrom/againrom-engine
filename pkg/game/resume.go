@@ -601,14 +601,6 @@ func resumeWorld(ms *Mission, s *Snapshot, table *mapload.Table) error {
 	} else if err := restoreSavedDocument(ms, document); err != nil {
 		return err
 	}
-	// A current SAV may intentionally carry an absent live session head while
-	// its retained document already contains the constructor timer.  Restore
-	// the world-side absence before any later SAVE; otherwise the native
-	// checkpoint would silently turn the retained constructor bytes into live
-	// simulation state on LOAD.
-	if err := decodeWorldCarriersFrom(resumeRecord, carrierDecode{w: ms.World, ms: ms, s: s, state: document}); err != nil {
-		return err
-	}
 	if err := rebuildActorPeople(ms, table); err != nil {
 		return err
 	}

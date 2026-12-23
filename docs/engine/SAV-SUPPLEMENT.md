@@ -14,11 +14,12 @@ which original carriers the writer built from its World. The field is metadata;
 it neither creates a carrier at LOAD nor changes World state. A missing field
 has the deterministic value zero, meaning that the writer held none of the
 listed carriers. The current writer emits the field explicitly. It records
-`"WriterCarriers":1024` (bit 10, TerrainBlockPlane) when the saved World holds
+`"WriterCarriers":1280` (bit 8, SessionBlock, and bit 10, TerrainBlockPlane) when the saved World holds
 the cell planes, which every first-game World does from mission start, and on a
 town SAVE of an install whose Worlds hold them (the installed `map.reg` cost
-table). A second-game SAVE, whose Worlds hold no planes (DIV-3095), records 0.
-Bits 0..9 stay clear (DIV-2885, `docs/story/1401_1500/1482/story.md`).
+table). A second-game World holds the planes too, so its SAVE records the same
+value; a World without planes records 0.
+Bits 0..7 and 9 stay clear (DIV-2885, `docs/story/2001_2100/2069/story.md`).
 
 Production LOAD rejects an ambiguous record with
 `current actions: invalid WriterCarriers record` and a bounded reason. The

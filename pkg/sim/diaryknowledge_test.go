@@ -67,7 +67,7 @@ func TestDiaryIgnoresKillsTheWriterDoesNotAdmit(t *testing.T) {
 			mutate(&hero, &body)
 			w := diaryWorld(t, map[uint16]DiaryUnit{2: {Row: 70, Face: 2}}, hero, body)
 			diaryKill(w, 2)
-			if _, ok := w.playerDiary(); ok {
+			if d, _ := w.playerDiary(); len(d.Entries) != 0 {
 				t.Fatal("the diary rose")
 			}
 		})
@@ -79,7 +79,7 @@ func TestDiaryHumanoidVictimRowAbove63IsRejected(t *testing.T) {
 	body.Humanoid = true
 	w := diaryWorld(t, map[uint16]DiaryUnit{2: {Row: 70, Face: 2}}, diaryHero(1), body)
 	diaryKill(w, 2)
-	if _, ok := w.playerDiary(); ok {
+	if d, _ := w.playerDiary(); len(d.Entries) != 0 {
 		t.Fatal("a Humanoid row above 63 was counted")
 	}
 }

@@ -136,6 +136,7 @@ func (w *World) ImportOriginalSession(s OriginalSession) error {
 	w.relations = relations
 	w.won, w.lost, w.outcome = s.Won, s.Lost, s.Outcome
 	w.rawSessionHead, w.rawSessionMid = s.RawHead, s.RawMid
+	w.ConstructSessionHead()
 	if w.game.sessionFields {
 		w.sessionExtras = SessionExtras{
 			DiplomacyOwner: s.DiplomacyOwner,
@@ -156,25 +157,29 @@ func (w *World) SessionExtras() (SessionExtras, bool) {
 	return w.sessionExtras, w.game.sessionFields
 }
 
+// The performance timer the session constructor makes: its counter frequency
+// and the divisor that turns a count into milliseconds (SAV-1079, SAV-1868).
+const (
+	sessionTimerFrequency = 10000000
+	sessionTimerDivisor   = sessionTimerFrequency / 1000
+)
+
+// ConstructSessionHead gives a World without a session head the one the
+// session constructor makes. A mission start and a LOAD of a file whose head
+// is all zero, as an older engine SAV can hold it, both take it here.
+func (w *World) ConstructSessionHead() {
+	if w.rawSessionHead != ([sessionRawHeadLen]byte{}) {
+		return
+	}
+	binary.LittleEndian.PutUint64(w.rawSessionHead[16:24], sessionTimerFrequency)
+	binary.LittleEndian.PutUint32(w.rawSessionHead[32:36], sessionTimerDivisor)
+}
+
 func (w *World) advanceSessionTimer() {
+	w.ConstructSessionHead()
 	h := &w.rawSessionHead
-	freq := binary.LittleEndian.Uint64(h[16:24])
-	if freq == 0 {
-		freq = 10000000
-		binary.LittleEndian.PutUint64(h[16:24], freq)
-	}
-	div := binary.LittleEndian.Uint32(h[32:36])
-	if div == 0 {
-		div = uint32(freq / 1000)
-		if div == 0 {
-			div = 1
-		}
-		binary.LittleEndian.PutUint32(h[32:36], div)
-	}
+	div := max(1, binary.LittleEndian.Uint32(h[32:36]))
 	step := uint64(div)
-	if step == 0 {
-		step = 1
-	}
 	start := binary.LittleEndian.Uint64(h[8:16]) + step
 	stop := start + step
 	ticks := uint32(stop - start)

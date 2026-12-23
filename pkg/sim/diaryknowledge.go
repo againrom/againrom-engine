@@ -67,6 +67,39 @@ type diaryRuntime struct {
 // A world with no rows records no kill.
 func (w *World) SetDiaryUnits(rows int, units map[uint16]DiaryUnit) {
 	w.diary = diaryRuntime{rows: rows, units: maps.Clone(units), types: w.diary.types, first: w.diary.first}
+	w.constructPlayerDiary()
+}
+
+// constructPlayerDiary gives a World without one the local Player's Diary its
+// constructor makes: one untouched element per Units row (SAV-667).
+func (w *World) constructPlayerDiary() { w.constructDiary(SavedDiaryOwner{Player: true}) }
+
+// TakesDiary reports whether the constructor that made e gave it a Diary. The
+// first game makes one in the arm that also writes the player-character type
+// word, so a hired or an ordinary placed Human has none (SAV-846, SAV-1785,
+// HERO-CLASS-013). The second game's Human holds none (R2-ENGINE-208).
+func (w *World) TakesDiary(e Entity) bool {
+	return diaryBodies[w.game.diary].actors && e.Humanoid &&
+		e.TypeID >= HeroTypeID(false, false) && e.TypeID <= HeroTypeID(true, true)
+}
+
+// ConstructActorDiaries gives each actor of ids that takes a Diary and holds
+// none the one it is made with.
+func (w *World) ConstructActorDiaries(ids []EntityID) {
+	for _, id := range ids {
+		if i := indexOfEntity(w.entities, id); i >= 0 && w.TakesDiary(w.entities[i]) {
+			w.constructDiary(SavedDiaryOwner{Actor: id})
+		}
+	}
+}
+
+func (w *World) constructDiary(owner SavedDiaryOwner) {
+	if w.diary.rows <= 0 || slices.ContainsFunc(w.savedDiaries, func(d SavedDiary) bool { return d.Owner == owner }) {
+		return
+	}
+	rows := append(cloneSavedDiaries(w.savedDiaries), SavedDiary{Owner: owner, Length: w.diary.rows})
+	slices.SortStableFunc(rows, func(a, b SavedDiary) int { return CompareSavedDiaryOwners(a.Owner, b.Owner) })
+	w.savedDiaries = rows
 }
 
 // SetDiaryTypes installs the row of each creature type for a body no placement
@@ -139,6 +172,7 @@ func (w *World) DiaryRows() int { return w.diary.rows }
 func (w *World) CopyDiaryUnits(src *World) {
 	if src != nil {
 		w.diary = diaryRuntime{rows: src.diary.rows, units: maps.Clone(src.diary.units), types: maps.Clone(src.diary.types), first: maps.Clone(src.diary.first)}
+		w.constructPlayerDiary()
 	}
 }
 
@@ -248,11 +282,13 @@ const (
 	diaryServerKeyed
 )
 
-// diaryRuleBody holds how a diaryRule grades a card and admits a kill.
+// diaryRuleBody holds how a diaryRule grades a card and admits a kill, and
+// whether a player character has a Diary of its own.
 // The first game counts at the death teardown (UNIT-147, MISSION-185).
 type diaryRuleBody struct {
 	graded func(w *World, e Entity) (DiaryUnit, bool)
 	counts func(victim Entity, u DiaryUnit, row int, torn bool) bool
+	actors bool
 }
 
 // diaryBodies holds the body each diaryRule runs.
@@ -271,6 +307,7 @@ var diaryBodies = [...]diaryRuleBody{
 		counts: func(victim Entity, _ DiaryUnit, row int, torn bool) bool {
 			return torn && !(victim.Humanoid && row > diaryHumanRowLimit)
 		},
+		actors: true,
 	},
 	diaryServerKeyed: {
 		graded: func(w *World, e Entity) (DiaryUnit, bool) {
@@ -286,15 +323,10 @@ var diaryBodies = [...]diaryRuleBody{
 // the profile's cap.
 func (w *World) addDiaryKill(row int) {
 	at := slices.IndexFunc(w.savedDiaries, func(d SavedDiary) bool { return d.Owner.Player })
-	if at < 0 {
-		w.savedDiaries = append(cloneSavedDiaries(w.savedDiaries),
-			SavedDiary{Owner: SavedDiaryOwner{Player: true}, Length: w.diary.rows})
-		at = len(w.savedDiaries) - 1
-	}
-	d := &w.savedDiaries[at]
-	if row >= d.Length {
+	if at < 0 || row >= w.savedDiaries[at].Length {
 		return
 	}
+	d := &w.savedDiaries[at]
 	entries := slices.Clone(d.Entries)
 	i, found := slices.BinarySearchFunc(entries, row, func(e SavedDiaryEntry, r int) int { return e.Index - r })
 	if !found {

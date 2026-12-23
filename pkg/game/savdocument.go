@@ -293,7 +293,7 @@ func snapshotSavedDocument(ms *Mission, fresh ...bool) (*SnapshotSAVDocument, er
 	}
 	clock := ms.World.SavedClock()
 	state.Document.Head.CounterA, state.Document.Head.CounterB = clock.SubTick, clock.FullTick
-	state.Document.World.Session.Raw08 = savedSessionHead(ms.World.RawSessionHead(), state.Document.World.Session.Raw08)
+	state.Document.World.Session.Raw08 = ms.World.RawSessionHead()
 	state.Document.World.Session.RawA828 = ms.World.RawSessionMid()
 	if ex, ok := ms.World.SessionExtras(); ok {
 		if ex.DiplomacyOwner != 0 {

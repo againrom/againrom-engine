@@ -219,9 +219,15 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 		}
 		return keys[e.Owner], objects[e.Owner]
 	}
+	diaries := map[sim.EntityID]bool{}
+	for _, d := range w.SavedDiaries() {
+		if d.Owner.IsActor() {
+			diaries[d.Owner.Actor] = true
+		}
+	}
 	// writeActor writes one actor record from a World body: a live entity or
 	// the body a terminal row holds.
-	writeActor := func(e sim.Entity, member mapload.PartyMember, retained *sim.OriginalDeadRecord, diary bool) (uint16, uint32, error) {
+	writeActor := func(e sim.Entity, member mapload.PartyMember, retained *sim.OriginalDeadRecord) (uint16, uint32, error) {
 		var placement *alm.Unit
 		for i := range ms.Map.Units {
 			if e.MapUnitID != 0 && ms.Map.Units[i].UnitID == e.MapUnitID {
@@ -272,9 +278,8 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 		if err != nil {
 			return 0, 0, err
 		}
-		// A party character always has an actor Diary; another actor has one
-		// only when the World holds its Diary.
-		if r.Class != "Unit" && diary {
+		// The World alone decides whether an actor has a Diary.
+		if r.Class != "Unit" && diaries[e.ID] {
 			index, err := b.append(mustNewDiaryRecord(diaryRows, 0))
 			if err != nil {
 				return 0, 0, err
@@ -308,12 +313,6 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 	for _, d := range dead {
 		if d.Source.Identity != 0 {
 			b.claimHeldKey(d.Source.Identity)
-		}
-	}
-	diaries := map[sim.EntityID]bool{}
-	for _, d := range w.SavedDiaries() {
-		if d.Owner.IsActor() {
-			diaries[d.Owner.Actor] = true
 		}
 	}
 	for _, e := range w.Entities() {
@@ -362,7 +361,7 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 				continue
 			}
 		}
-		index, identity, err := writeActor(e, member, retained, isParty || diaries[e.ID])
+		index, identity, err := writeActor(e, member, retained)
 		if err != nil {
 			return nil, err
 		}
@@ -387,8 +386,7 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 				retained = &dead[i]
 			}
 		}
-		member, isParty := party[row.ID]
-		index, _, err := writeActor(body.entity, member, retained, isParty || diaries[row.ID])
+		index, _, err := writeActor(body.entity, party[row.ID], retained)
 		if err != nil {
 			return nil, err
 		}

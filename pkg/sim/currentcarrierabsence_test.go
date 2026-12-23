@@ -14,32 +14,27 @@ func TestCurrentCarrierAbsenceIsIndependentAndAtomic(t *testing.T) {
 	}
 	tails := []CellTail{{X: 1, Y: 1}, {X: 2, Y: 2, Bytes: [6]byte{25, 31, 2, 3, 4, 5}}}
 	records := []SavedCellRecord{{Cell: 0x0101, Residue0: 19}, {Cell: 0x0202, Residue1: [2]byte{7, 11}}}
-	diaries := []SavedDiary{{Owner: SavedDiaryOwner{Player: true}, Length: 3}, {Owner: SavedDiaryOwner{Actor: 1}, Length: 7}}
 	if err := w.ImportOriginalCellTails(tails); err != nil {
 		t.Fatal(err)
 	}
 	w.SetSavedCellRecords(records)
-	w.SetSavedDiaries(diaries)
 	before := w.Hash()
 	for _, fault := range []struct {
 		tails, records []uint16
-		diaries        []SavedDiaryOwner
 	}{
 		{tails: []uint16{0x0101, 0x0101}},
 		{tails: []uint16{0x0101}, records: []uint16{0x0303}},
 		{records: []uint16{0x0202, 0x0202}},
-		{tails: []uint16{0x0101}, records: []uint16{0x0202}, diaries: []SavedDiaryOwner{{Actor: 1}, {Actor: 1}}},
-		{diaries: []SavedDiaryOwner{{Player: true, Actor: 1}}},
 	} {
-		if err := w.RestoreCurrentCarrierAbsence(fault.tails, fault.records, fault.diaries); err == nil || w.Hash() != before {
+		if err := w.RestoreCurrentCarrierAbsence(fault.tails, fault.records); err == nil || w.Hash() != before {
 			t.Fatal("invalid absent carrier changed World", fault, err)
 		}
 	}
-	if err := w.RestoreCurrentCarrierAbsence([]uint16{0x0101}, []uint16{0x0202}, []SavedDiaryOwner{{Actor: 1}}); err != nil {
+	if err := w.RestoreCurrentCarrierAbsence([]uint16{0x0101}, []uint16{0x0202}); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(w.CellTails(), tails[1:]) || !reflect.DeepEqual(w.SavedCellRecords(), records[:1]) || !reflect.DeepEqual(w.SavedDiaries(), diaries[:1]) {
-		t.Fatal("absence removed a different cell projection or Diary owner")
+	if !reflect.DeepEqual(w.CellTails(), tails[1:]) || !reflect.DeepEqual(w.SavedCellRecords(), records[:1]) {
+		t.Fatal("absence removed a different cell projection")
 	}
 }
 
@@ -80,11 +75,11 @@ func TestCurrentMotionCellAbsenceIsAtomicAndKeepsOtherCarriers(t *testing.T) {
 	old, oldCells := cloneActorMotions(w.savedMotion), slices.Clone(w.cellRecords)
 	before := w.Hash()
 	for _, rows := range [][][]uint16{{nil, {0x0303}}, {nil, {0x0101, 0x0101}}, {{0x0101}, {0x0101}, nil}} {
-		if err := w.RestoreCurrentCarrierAbsence(nil, nil, nil, rows...); err == nil || w.Hash() != before {
+		if err := w.RestoreCurrentCarrierAbsence(nil, nil, rows...); err == nil || w.Hash() != before {
 			t.Fatal("malformed motion absence changed current World", rows, err)
 		}
 	}
-	if err := w.RestoreCurrentCarrierAbsence(nil, nil, nil, nil, []uint16{0x0101}); err != nil {
+	if err := w.RestoreCurrentCarrierAbsence(nil, nil, nil, []uint16{0x0101}); err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(w.cellRecords, oldCells[1:]) || !reflect.DeepEqual(w.savedMotion.Blocks, old.Blocks) || w.SavedCellRecords()[0].Sack != 91 || oldCells[0].Payload[3] != 71 {

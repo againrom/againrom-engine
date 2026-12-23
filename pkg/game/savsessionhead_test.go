@@ -42,7 +42,7 @@ func worldBytesWithConstructedCurrentSessionHead1115(t *testing.T, raw []byte) [
 	return encoded
 }
 
-func TestCurrentSAVSessionHeadPrecedenceAndAbsence(t *testing.T) {
+func TestCurrentSAVSessionHeadIsTheWorlds(t *testing.T) {
 	var current, retained, partial [48]byte
 	for i := range current {
 		current[i], retained[i] = byte(i+1), byte(255-i)
@@ -55,10 +55,8 @@ func TestCurrentSAVSessionHeadPrecedenceAndAbsence(t *testing.T) {
 	}{
 		{"current-before-source", current, retained, current},
 		{"current-without-source", current, [48]byte{}, current},
-		{"retained-without-current", [48]byte{}, retained, retained},
-		{"both-absent", [48]byte{}, [48]byte{}, constructed},
-		{"partial-current-is-not-absent", partial, retained, partial},
-		{"partial-source-is-not-absent", [48]byte{}, partial, partial},
+		{"constructed-before-source", constructed, retained, constructed},
+		{"partial-current", partial, retained, partial},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f, _ := documentSnapshotFixture(t)
@@ -98,7 +96,7 @@ func TestCurrentSAVSessionHeadPrecedenceAndAbsence(t *testing.T) {
 	}
 }
 
-func TestReleaseMissionSAVConstructsAbsentSessionTimer(t *testing.T) {
+func TestReleaseMissionStartHoldsTheSessionTimer(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
 	party := f.ChargenParty(ui.ChargenResult{Name: "Timer witness", Choices: []int{1, 0, 3}, Stats: []int{31, 27, 24, 29}})
@@ -125,7 +123,7 @@ func TestReleaseMissionSAVConstructsAbsentSessionTimer(t *testing.T) {
 	}
 	raw := check(generatedMissionSave(t, f, app))
 	checkpoint, _, err := f.Snapshot(true)
-	if err != nil || f.live.world.RawSessionHead() != ([48]byte{}) || checkpoint.SavedDocument != nil {
+	if err != nil || f.live.world.RawSessionHead() != want || checkpoint.SavedDocument != nil {
 		t.Fatal("ordinary SAV projection mutated the live checkpoint or attached retained source state", err)
 	}
 	g := releaseFront(t)
@@ -137,8 +135,8 @@ func TestReleaseMissionSAVConstructsAbsentSessionTimer(t *testing.T) {
 	if err = nativeApp.OpenMission(opener); err != nil {
 		t.Fatal(err)
 	}
-	if g.live.world.RawSessionHead() != ([48]byte{}) {
-		t.Fatal("native LOAD must retain the absent World head")
+	if g.live.world.RawSessionHead() != want {
+		t.Fatal("LOAD left the World without the timer")
 	}
 	check(generatedMissionSave(t, g, nativeApp))
 	for _, clearHead := range []bool{false, true} {
@@ -162,8 +160,8 @@ func TestReleaseMissionSAVConstructsAbsentSessionTimer(t *testing.T) {
 		if err := coldApp.OpenMission(opener); err != nil {
 			t.Fatal(err)
 		}
-		if g.live.world.RawSessionHead() != ([48]byte{}) {
-			t.Fatal("LOAD materialized retained timer bytes into current World state")
+		if g.live.world.RawSessionHead() != want {
+			t.Fatal("LOAD left the World without the timer")
 		}
 		for range 16 {
 			sim.Step(g.live.world, nil)
