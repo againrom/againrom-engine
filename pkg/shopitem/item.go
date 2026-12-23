@@ -46,6 +46,15 @@ type Item struct {
 	Spell int `json:"-"`
 }
 
+// PairCapacity is the capacity a mod states in the equipment table c for a
+// row's shape and material, or false when it states none.
+func PairCapacity(c any, row, shape, material int) (int32, bool) {
+	if own := data.PairOf(c, row, shape, material).ManaCap; own != nil {
+		return *own, true
+	}
+	return 0, false
+}
+
 func (i Item) Instance() sim.ItemInstance {
 	return sim.ItemInstance{ObjectID: i.ObjectID, Code: uint16(i.Code), Kind: i.Kind,
 		Effects: append([]sim.ItemEffect(nil), i.Effects...), Price: i.Price, Weight: i.Weight, WeightPresent: i.WeightPresent, SourceEquipment: i.SourceEquipment, LoadedWord: i.LoadedWord}.WithInnMarked(i.InnMarked)

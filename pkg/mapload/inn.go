@@ -202,13 +202,7 @@ func innEnchantData(t *Table) sim.InnEnchantData {
 		return sim.InnEnchantData{}
 	}
 	return sim.InnEnchantData{
-		Capacity: func(code uint16) int32 {
-			c := data.ItemCode(code)
-			if !c.Family().Equipment() || t.Shapes == nil || t.Materials == nil {
-				return 0
-			}
-			return data.CodeMagCap(c, t.Shapes, t.Materials, t.Weapons, t.Shields, t.Armors)
-		},
+		Capacity: func(code uint16) int32 { return int32(int16(NewItemCapacity(code, t))) },
 		Row: func(tag uint8) (int32, int32, bool) {
 			if t.Magic == nil || tag == 0 {
 				return 0, 0, false

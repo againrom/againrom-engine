@@ -6,14 +6,34 @@ import (
 	"againrom/pkg/sim"
 )
 
+// NewItemCapacity is the capacity word +0x48 a new item of code is made with
+// (ITEM-ARMFILL-032, R2-ENGINE-5645): 0 outside the equipment families.
+func NewItemCapacity(code uint16, t *Table) uint16 {
+	c := data.ItemCode(code)
+	if t == nil || t.Shapes == nil || t.Materials == nil || !c.Family().Equipment() {
+		return 0
+	}
+	return uint16(data.CodeMagCap(c, t.Shapes, t.Materials, t.Weapons, t.Shields, t.Armors))
+}
+
+// SettleCapacity drops the capacity a loaded item holds where it is a new
+// item's, so a loaded plain piece and a made one are one value.
+func SettleCapacity(item sim.ItemInstance, t *Table) sim.ItemInstance {
+	if t != nil && t.Shapes != nil && t.Materials != nil {
+		item.LoadedWord = item.LoadedWord.Settled(NewItemCapacity(item.Code, t))
+	}
+	return item
+}
+
 // LowerOverCapacity is an equipment item as the session server's load leaves
 // it (R2-ENGINE-4235): while the item's enchantment capacity, its shape and
 // material capacity less the summed effect points, is below 0 and its first
 // effect has a value of at least 2, that value drops by 1. Items of other
 // families and items without effects keep their form. An item with a price
 // of 2 is exempt from that loop and takes the tag-2 cap of 3 instead; what
-// the exemption selects is Medium. The client's over-capacity flag (+0x50) is
-// not kept: no engine rule reads it (DIV-6375).
+// the exemption selects is Medium. The item holds the capacity left. The
+// client's over-capacity flag (+0x50) is not kept: no engine rule reads it
+// (DIV-6375).
 func LowerOverCapacity(item sim.ItemInstance, t *Table) sim.ItemInstance {
 	if item.Empty() || len(item.Effects) == 0 || t == nil || t.Shapes == nil || t.Materials == nil || t.Magic == nil {
 		return item
@@ -33,6 +53,11 @@ func LowerOverCapacity(item sim.ItemInstance, t *Table) sim.ItemInstance {
 		}
 		return left
 	}
+	counted := func(effects []sim.ItemEffect) sim.ItemInstance {
+		item.Effects = effects
+		item.LoadedWord = item.LoadedWord.WithCapacity(uint16(capacity(effects)))
+		return SettleCapacity(item, t)
+	}
 	effects := append([]sim.ItemEffect(nil), item.Effects...)
 	first := rowOf(effects[0].Kind)
 	floor, exempt := int64(2), false
@@ -42,7 +67,7 @@ func LowerOverCapacity(item sim.ItemInstance, t *Table) sim.ItemInstance {
 		// of tag 2 at 3 unless the material (+0x46) is 4 or 2.
 		exempt = true
 		if effects[0].Kind != 2 || code.A() == 4 || code.A() == 2 {
-			return item
+			return counted(effects)
 		}
 		floor = 4
 	}
@@ -57,6 +82,5 @@ func LowerOverCapacity(item sim.ItemInstance, t *Table) sim.ItemInstance {
 		}
 		effects[0].Operand = next
 	}
-	item.Effects = effects
-	return item
+	return counted(effects)
 }

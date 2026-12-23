@@ -4,7 +4,7 @@ import "fmt"
 
 // ConstructSavedItem constructs a new graph from explicit current operands.
 // The caller owns transactional ID/key allocation and the final insertion.
-// Zero F45/F46/F47/F48 and Effect E0C are native initialization policy, not a
+// Zero F45/F46/F47 and Effect E0C are native initialization policy, not a
 // claim about original allocation. Each Effect occurrence gets its own node.
 func ConstructSavedItem(value ItemStack, mint func() (SavedObjectID, SavedObjectToken, error)) (SavedItemObject, []SavedEffectObject, *SavedSpellObject, error) {
 	var out SavedItemObject
@@ -34,6 +34,7 @@ func ConstructSavedItem(value ItemStack, mint func() (SavedObjectID, SavedObject
 		out.F45, out.F46, out.F47, out.F48 = history.F45, history.F46, history.F47, history.F48
 		out.Value.NativeRecord = nil
 	}
+	out.F48 = out.CapacityWord()
 	var effects []SavedEffectObject
 	for _, effect := range value.Effects {
 		childID, childToken, err := mint()
@@ -56,6 +57,15 @@ func ConstructSavedItem(value ItemStack, mint func() (SavedObjectID, SavedObject
 		spell = &SavedSpellObject{ID: childID, Origin: SavedObjectOrigin{Kind: SavedObjectGenerated}, Value: value.SourceEquipment.Spell, This: childToken.Identity}
 	}
 	return out, effects, spell, nil
+}
+
+// CapacityWord is the capacity word a SAVE writes for v: the piece's own,
+// else its record's.
+func (v SavedItemObject) CapacityWord() uint16 {
+	if own, held := v.Value.LoadedWord.Capacity(); held {
+		return own
+	}
+	return v.F48
 }
 
 // Acquisition owns native identity. Unbound values keep their absent
@@ -111,6 +121,10 @@ func (w *World) constructSavedAcquisition(item ItemStack) (ItemStack, bool) {
 	row, effects, spell, err := ConstructSavedItem(StackItem(value, item.Count), mint)
 	if err != nil {
 		return item, false
+	}
+	if fresh := w.innMap.Enchant.Capacity; fresh != nil && value.NativeRecord == nil && value.SourceEquipment.Class != 0 {
+		row.F48 = uint16(fresh(value.Code))
+		row.F48 = row.CapacityWord()
 	}
 	n.Items = append(n.Items, row)
 	n.Effects = append(n.Effects, effects...)

@@ -192,8 +192,10 @@ type Piece struct {
 	// would corrupt the code's own shape field (ITEM-APPEAR-023).
 	Row   uint8
 	Stack uint16
-	// Loaded is +0xe and the byte at +0x47, the record's last, under a
-	// profile with itemWord, else zero.
+	// Loaded is the capacity word +0x48 and, under a profile with itemWord,
+	// +0xe and the byte at +0x47, the record's last. A record whose shape,
+	// material and capacity are all 0 states no capacity: an engine SAVE wrote
+	// a picked up piece so.
 	Loaded itemvalue.Bytes
 
 	// Kind and Price are Item's concrete-kind byte and Token value. Effects
@@ -473,7 +475,7 @@ func (c *Character) readItemWords(r *Record) {
 }
 
 func (p *Piece) readLoaded(r *Record) {
-	p.Loaded = itemvalue.New(uint16(r.value("T0E")), uint8(r.value("F47")))
+	p.Loaded |= itemvalue.New(uint16(r.value("T0E")), uint8(r.value("F47")))
 }
 
 // piece reads one item record into the view above.
@@ -486,6 +488,9 @@ func piece(r *Record) Piece {
 		Kind:   uint8(r.value("F44")),
 		Price:  int32(r.value("T1C")),
 		Weight: int16(r.value("F4A")),
+	}
+	if f48 := r.value("F48"); f48|r.value("F45")|r.value("F46") != 0 {
+		p.Loaded = p.Loaded.WithCapacity(uint16(f48))
 	}
 	copy(p.W52[:], r.Raw["W52"])
 	copy(p.W6A[:], r.Raw["W6A"])

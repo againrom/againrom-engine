@@ -431,6 +431,7 @@ func attachSavedItemObjects(state *SnapshotSAVDocument, world *sim.World, regist
 		// Definition is the already-bound installed table operand, not a SAV
 		// field. All actual serialized instance operands are compared below.
 		row.Value.SourceEquipment.Definition = native.SourceEquipment.Definition
+		row.Value.LoadedWord = native.LoadedWord
 		if owner.Kind == sim.SavedOwnerActorWorn {
 			native.Count = row.Value.Count
 		}

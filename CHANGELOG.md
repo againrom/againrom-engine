@@ -30,6 +30,7 @@ modder or developer can notice gets no entry.
 - [BASE] A hero's maximum health and mana now count the partly learned experience everywhere: when a thing is put on or taken off, in town, at the next mission's start and in saves.
 - [BASE] A hero slowed below nothing, for example while overloaded, now keeps walking and turning slowly and gets back exactly his former speed. Before, he could turn fast and stay faster after the spell ended, and a skill raised meanwhile could change that speed.
 - [BASE] Holding an item over the selected hero shows an open bag at the pointer.
+- [ROM2] A thing now keeps its own room for magic through the bag, the shop, the town, a mission and a save. Before, a save made in town gave it the room of a new thing. In the English game the inn's enchantment reward now goes by that room.
 - [BASE] A message line on the map no longer runs out while a menu or the pause holds the mission.
 - [BASE] A chat line you type shows in the colour of your player.
 - [BASE] In a network mission you now see and hear the chat lines of the other players.

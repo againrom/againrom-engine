@@ -22,14 +22,19 @@ func (w *World) eachLoadedItem(visit func(uint32, *itemvalue.Bytes)) {
 	}
 }
 
-// loadedItemRows is each nonzero loaded value with its place in the visit.
-func (w *World) loadedItemRows() (rows [][2]uint32) {
+// loadedItemRows is each nonzero half of a loaded value, the loaded bytes and
+// the own capacity, with its place in the visit.
+func (w *World) loadedItemRows() (loaded, capacity [][2]uint32) {
 	w.eachLoadedItem(func(o uint32, v *itemvalue.Bytes) {
-		if *v != 0 {
-			rows = append(rows, [2]uint32{o, uint32(*v)})
+		l, c := v.Halves()
+		if l != 0 {
+			loaded = append(loaded, [2]uint32{o, l})
+		}
+		if c != 0 {
+			capacity = append(capacity, [2]uint32{o, c})
 		}
 	})
-	return rows
+	return loaded, capacity
 }
 
 func appendLoadedItemRows(b []byte, rows [][2]uint32) []byte {
@@ -40,9 +45,9 @@ func appendLoadedItemRows(b []byte, rows [][2]uint32) []byte {
 	return b
 }
 
-// readLoadedItemRows gives w's Items the rows at the start of s and answers
-// the bytes past them.
-func (w *World) readLoadedItemRows(s []byte) ([]byte, bool) {
+// readLoadedItemRows gives w's Items the rows of one half at the start of s
+// and answers the bytes past them.
+func (w *World) readLoadedItemRows(s []byte, capacity bool) ([]byte, bool) {
 	if len(s) < 4 {
 		return nil, false
 	}
@@ -50,11 +55,18 @@ func (w *World) readLoadedItemRows(s []byte) ([]byte, bool) {
 	if s = s[4:]; n == 0 || n > uint64(len(s)/8) {
 		return nil, false
 	}
-	rows, rest := s[:8*n], s[8*n:]
+	rows, rest, whole := s[:8*n], s[8*n:], true
 	w.eachLoadedItem(func(o uint32, v *itemvalue.Bytes) {
 		if len(rows) != 0 && binary.LittleEndian.Uint32(rows) == o {
-			*v, rows = itemvalue.Bytes(binary.LittleEndian.Uint32(rows[4:])), rows[8:]
+			l, c := v.Halves()
+			if half := binary.LittleEndian.Uint32(rows[4:]); capacity {
+				c = half
+			} else {
+				l = half
+			}
+			value, ok := itemvalue.Join(l, c)
+			*v, rows, whole = value, rows[8:], whole && ok
 		}
 	})
-	return rest, len(rows) == 0
+	return rest, whole && len(rows) == 0
 }

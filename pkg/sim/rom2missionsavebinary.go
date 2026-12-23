@@ -19,6 +19,8 @@ const (
 	// rom2SaveFlagWait lists the entities whose CastWait is wrappedRecovery,
 	// which the entity record's wait byte holds as 0.
 	rom2SaveFlagWait byte = 1 << 6
+	// rom2SaveFlagCapacity lists the Items that hold their own capacity.
+	rom2SaveFlagCapacity byte = 1 << 7
 )
 
 // wrappedWaits is the ascending entity indices whose CastWait is
@@ -66,9 +68,12 @@ func (w *World) appendROM2MissionSave(b []byte) []byte {
 	if len(w.savedPlayerTables) > 0 {
 		flags |= rom2SaveFlagPlayers
 	}
-	items := w.loadedItemRows()
+	items, capacities := w.loadedItemRows()
 	if len(items) > 0 {
 		flags |= rom2SaveFlagItems
+	}
+	if len(capacities) > 0 {
+		flags |= rom2SaveFlagCapacity
 	}
 	waits := w.wrappedWaits()
 	if len(waits) > 0 {
@@ -136,6 +141,9 @@ func (w *World) appendROM2MissionSave(b []byte) []byte {
 		for _, i := range waits {
 			b = binary.LittleEndian.AppendUint32(b, i)
 		}
+	}
+	if flags&rom2SaveFlagCapacity != 0 {
+		b = appendLoadedItemRows(b, capacities)
 	}
 	return endWrapper(b, ws, rom2MissionSaveFormVersion)
 }
@@ -207,7 +215,7 @@ func (w *World) unmarshalROM2MissionSave(data []byte, proof formProof) error {
 		return fail()
 	}
 	flags := s[0]
-	if flags == 0 || flags&^(rom2SaveFlagSession|rom2SaveFlagCells|rom2SaveFlagChain|rom2SaveFlagCommand|rom2SaveFlagPlayers|rom2SaveFlagItems|rom2SaveFlagWait) != 0 {
+	if flags == 0 {
 		return fail()
 	}
 	next := *w
@@ -333,7 +341,7 @@ func (w *World) unmarshalROM2MissionSave(data []byte, proof formProof) error {
 		next.savedPlayerTables, at = rows, len(s)-len(rest)
 	}
 	if flags&rom2SaveFlagItems != 0 {
-		rest, ok := next.readLoadedItemRows(s[at:])
+		rest, ok := next.readLoadedItemRows(s[at:], false)
 		if !ok {
 			return fail()
 		}
@@ -344,6 +352,13 @@ func (w *World) unmarshalROM2MissionSave(data []byte, proof formProof) error {
 		if next.entities, at, ok = readWrappedWaits(next.entities, s, at); !ok {
 			return fail()
 		}
+	}
+	if flags&rom2SaveFlagCapacity != 0 {
+		rest, ok := next.readLoadedItemRows(s[at:], true)
+		if !ok {
+			return fail()
+		}
+		at = len(s) - len(rest)
 	}
 	if at != len(s) || !next.marshalsTo(data, proof) {
 		return fail()

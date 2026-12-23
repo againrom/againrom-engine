@@ -98,7 +98,7 @@ func savedCurrentItemRecord(row sim.SavedItemObject, indices map[sim.SavedObject
 	if row.Value.Count > 65535 {
 		return r, fmt.Errorf("saved SAV current Item count exceeds original word")
 	}
-	for _, f := range []sav.DocumentValueData{{Name: "F40", Value: uint32(row.Value.Code)}, {Name: "F42", Value: row.Value.Count}, {Name: "F44", Value: uint32(row.Value.Kind)}, {Name: "F45", Value: uint32(row.F45)}, {Name: "F46", Value: uint32(row.F46)}, {Name: "F47", Value: uint32(row.F47)}, {Name: "F48", Value: uint32(row.F48)}, {Name: "F4A", Value: uint32(uint16(row.Value.Weight))}} {
+	for _, f := range []sav.DocumentValueData{{Name: "F40", Value: uint32(row.Value.Code)}, {Name: "F42", Value: row.Value.Count}, {Name: "F44", Value: uint32(row.Value.Kind)}, {Name: "F45", Value: uint32(row.F45)}, {Name: "F46", Value: uint32(row.F46)}, {Name: "F47", Value: uint32(row.F47)}, {Name: "F48", Value: uint32(row.CapacityWord())}, {Name: "F4A", Value: uint32(uint16(row.Value.Weight))}} {
 		savedObjectSetValue(&r, f.Name, f.Value)
 	}
 	refs, err := savedObjectRefIDs(row.Effects, indices)

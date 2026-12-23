@@ -58,7 +58,7 @@ func TestEnchantedItemsPriceThroughEffectsPrice(t *testing.T) {
 						CastPriceTimes: [2]int64{100, 10}, Row: row, CastInCapacity: row.Fixed == FixedReplace,
 						Repeat: RepeatReplace}
 					b := Base{Price: 2500, Capacity: 90, Ceiling: 60000, Slot: 3, Fighter: mode == 1, Forced: mode == 2, Class: class}
-					got, ok := e.Apply(b, source(i))
+					got, _, ok := e.Apply(b, source(i))
 					if !ok {
 						t.Fatalf("row %d class %d mode %d source %d: no effects", line, class, mode, i)
 					}

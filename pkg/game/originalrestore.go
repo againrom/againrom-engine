@@ -314,6 +314,12 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 			if err := secondPartyItems.takeLoadedPack(restored, in.table); err != nil {
 				return report, modTownLoss{}, err
 			}
+			if c := secondOf(s); c != nil && len(c.party) != 0 {
+				bag := *c.heroBag()
+				for i := range bag {
+					bag[i] = mapload.SettleCapacity(bag[i], in.table)
+				}
+			}
 			keepLoadedTownActors(restored, cityCharacters)
 		} else if !report.Fallback {
 			doc, err := sav.DecodeDocumentData(saved)

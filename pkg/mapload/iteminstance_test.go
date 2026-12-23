@@ -182,6 +182,8 @@ func TestEquipmentInstanceStoresAggregateOrdinaryAndCastEffectPrices(t *testing.
 	fits := sim.ItemInstance{Code: over.Code, Kind: 2, Effects: []sim.ItemEffect{{Kind: 12, Operand: 1}}}
 	if got := LowerOverCapacity(fits, table); got.Effects[0].Operand != 1 {
 		t.Fatalf("a fitting item became %+v", got.Effects)
+	} else if left, held := got.LoadedWord.Capacity(); !held || left != 15 {
+		t.Fatalf("a fitting item holds capacity %d, %v, want 15", left, held)
 	}
 	magic[44].params = []int32{10}
 	ranged := sim.ItemInstance{Code: over.Code, Kind: 2, Effects: []sim.ItemEffect{{Kind: 44, Operand: 2 | 5<<8}}}

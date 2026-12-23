@@ -214,11 +214,13 @@ func (t Tables) make(it Item, cat Category, src shopstock.Source) (Item, bool) {
 	}
 	it.Count = 1
 	if enchant {
-		effects, ok := t.enchant().Apply(t.enchantBase(it, cat), src)
+		base := t.enchantBase(it, cat)
+		effects, left, ok := t.enchant().Apply(base, src)
 		if !ok {
 			return it, false
 		}
 		it.Effects = effects
+		it.LoadedWord = it.LoadedWord.WithCapacity(uint16(left)).Settled(uint16(base.Capacity))
 	}
 	p := t.Price(it)
 	it.Price = int32(p)

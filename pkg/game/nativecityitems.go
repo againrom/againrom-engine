@@ -40,7 +40,7 @@ func nativeCityItemConstructionFor(code uint16, table *mapload.Table) (nativeCit
 		return nativeCityItemConstruction{}, originalCityUnsupportedf(
 			"native city item code %d has an unsupported F48 constructor product", code)
 	}
-	return nativeCityItemConstruction{Shape: uint8(c.C()), Material: uint8(c.A()), F48: uint16(int32(math.Trunc(v)))}, nil
+	return nativeCityItemConstruction{Shape: uint8(c.C()), Material: uint8(c.A()), F48: mapload.NewItemCapacity(code, table)}, nil
 }
 
 // nativeCityItemObjects writes one record of count units of item through
@@ -65,7 +65,7 @@ func nativeCityItemObjects(base int, item sim.ItemInstance, count uint32, owner 
 	binary.LittleEndian.PutUint16(fields[0:2], v.Code)
 	binary.LittleEndian.PutUint16(fields[2:4], uint16(v.Count))
 	fields[4], fields[5], fields[6], fields[11] = v.Kind, row.F45, row.F46, row.F47
-	binary.LittleEndian.PutUint16(fields[7:9], row.F48)
+	binary.LittleEndian.PutUint16(fields[7:9], row.CapacityWord())
 	binary.LittleEndian.PutUint16(fields[9:11], uint16(v.Weight))
 	var derived []byte
 	s := v.SourceEquipment

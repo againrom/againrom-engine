@@ -84,15 +84,17 @@ type EffectDraw struct {
 	Points, Cast int32
 }
 
-// Apply enchants b on src and answers the effects, or false when the first
-// effect fails; EffectsPrice prices them. A forced item takes one cast. Another takes a
+// Apply enchants b on src and answers the effects and the capacity word the
+// item keeps, or false when the first effect fails; EffectsPrice prices them.
+// The word loses the effects' points only where the chain runs to its end
+// (SHOP-EFFCAP-069, R2-ENGINE-711). A forced item takes one cast. Another takes a
 // weighted first effect; a cast ends it there. Otherwise a second and a third
 // pick are each attempted on a draw of 0..100 below 50 and below 25; a failed
 // pick, or a cast, which is dropped, ends the chain. An effect whose UsableBy
 // mask shares no bit with a held effect's is dropped.
-func (e Enchant) Apply(b Base, src Source) ([]Effect, bool) {
+func (e Enchant) Apply(b Base, src Source) ([]Effect, int32, bool) {
 	if e.Effects == nil || src == nil {
-		return nil, false
+		return nil, 0, false
 	}
 	var effects []Effect
 	var points []int32
@@ -162,11 +164,11 @@ func (e Enchant) Apply(b Base, src Source) ([]Effect, bool) {
 
 	first, ok := construct(b.Forced)
 	if !ok {
-		return nil, false
+		return nil, 0, false
 	}
 	add(first)
 	if first.Effect.Kind == castSpell {
-		return effects, true
+		return effects, b.Capacity, true
 	}
 	for _, threshold := range []int{50, 25} {
 		if gate, _ := Inclusive(src, 0, 100); gate >= threshold {
@@ -174,11 +176,11 @@ func (e Enchant) Apply(b Base, src Source) ([]Effect, bool) {
 		}
 		g, ok := construct(false)
 		if !ok || g.Effect.Kind == castSpell {
-			return effects, true
+			return effects, b.Capacity, true
 		}
 		add(g)
 	}
-	return effects, true
+	return effects, remaining, true
 }
 
 // usableBy is an effect row's UsableBy mask; a row without one restricts

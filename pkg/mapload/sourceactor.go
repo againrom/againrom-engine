@@ -18,7 +18,7 @@ func BindSourceDerive(w *sim.World) { w.BindSourceDerive(deriveSourceActor) }
 // self-contained and never silently reads an appearance-code row instead.
 func BindSourceItemDefinition(item sim.ItemInstance, t *Table) sim.ItemInstance {
 	bindWeaponRow(&item.SourceEquipment, t)
-	return LiftItemNumbers(item, t)
+	return LiftItemNumbers(SettleCapacity(item, t), t)
 }
 
 // LiftItemNumbers gives an item read from a record its whole numbers: the

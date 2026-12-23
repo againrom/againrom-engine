@@ -73,12 +73,14 @@ func shopEnchant(c data.ShopCandidate, ceiling int32, t *mapload.Table, r shopDr
 	base := shopstock.Base{Price: c.Price, Capacity: c.MagCap, Ceiling: ceiling, Slot: c.EffectSlot, Fighter: c.Fighter, Forced: c.ForcedCast,
 		Class: class}
 	rules := shopEnchantRules(t, repeat)
-	effects, ok := rules.Apply(base, r)
+	effects, left, ok := rules.Apply(base, r)
 	if !ok {
 		return ShopItem{}, false
 	}
 	price := int32(shopstock.EffectsPrice(int64(c.Price), effects, class, rules.Effects, rules.Spells, shopstock.FirstItemPrice))
-	return shopItemFromInstance(sim.ItemInstance{Code: uint16(c.Code), Kind: c.ItemKind, Price: price, Effects: effects}, 1), true
+	item := sim.ItemInstance{Code: uint16(c.Code), Kind: c.ItemKind, Price: price, Effects: effects}
+	item.LoadedWord = item.LoadedWord.WithCapacity(uint16(left)).Settled(uint16(c.MagCap))
+	return shopItemFromInstance(item, 1), true
 }
 
 func shopOrdinaryEffect(magic data.Collection, kind uint8, budget int64, capacity int32, r shopDrawSource) (generatedEffect, bool) {

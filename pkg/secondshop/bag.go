@@ -87,9 +87,10 @@ func (t Tables) Instance(it Item) (sim.ItemInstance, bool) {
 	return unit(it, part, kind)
 }
 
-// unit is Instance over the item's equipment part and type byte.
+// unit is Instance over the item's equipment part and type byte. The words
+// the item holds, its own capacity among them, go with it.
 func unit(it Item, part int, kind uint8) (sim.ItemInstance, bool) {
-	out := sim.ItemInstance{Price: it.Price, Kind: kind}
+	out := sim.ItemInstance{Price: it.Price, Kind: kind, LoadedWord: it.LoadedWord}
 	switch it.Table {
 	case Armor, Shield, Weapon:
 		if part < partWeapon || part >= partMagic || it.Row < 0 || it.Row > 0x1f || it.Class < 0 || it.Class > 7 || it.Material < 0 || it.Material > 0xf {
@@ -343,14 +344,14 @@ func FileBagUnit(in sim.ItemInstance) bool {
 	return ok
 }
 
-// FromInstance reads one bag unit back as a shop item of quantity 1, or
-// false when the instance is not one Instance writes.
+// FromInstance reads one bag unit back as a shop item of quantity 1 with the
+// words it holds, or false when the instance is not one Instance writes.
 func FromInstance(in sim.ItemInstance) (Item, bool) {
 	it, ok := itemOf(in)
 	if !ok || !validBagType(it.Table, in.Kind) || in.Price < 0 && !signedPrice(it.Table) || in.ObjectID != 0 || in.NativeRecord != nil || in.WeightPresent || in.Weight != 0 || in.SourceEquipment != (sim.SourceEquipment{}) {
 		return Item{}, false
 	}
-	it.Price = in.Price
+	it.Price, it.LoadedWord = in.Price, in.LoadedWord
 	switch it.Table {
 	case Book:
 		return it, oldBook(in) == (in.Kind == 0) && len(in.Effects) == 1 && in.Effects[0] == (sim.ItemEffect{Kind: tagTeach, Operand: uint32(it.Spell)})

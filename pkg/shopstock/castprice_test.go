@@ -29,7 +29,7 @@ func TestShopArmourCastEntersThePointsAndAWeaponCastIsPricedApart(t *testing.T) 
 			class = ItemArmor
 		}
 		b := Base{Price: 1000, Capacity: 100, Ceiling: 100000, Slot: 1, Forced: true, Class: class}
-		got, ok := e.Apply(b, &seq{values: []int{0, 9}})
+		got, _, ok := e.Apply(b, &seq{values: []int{0, 9}})
 		if !ok || len(got) != 1 || got[0].Kind != castSpell {
 			t.Fatalf("armour %v: effects %+v ok %v, want one cast", armour, got, ok)
 		}

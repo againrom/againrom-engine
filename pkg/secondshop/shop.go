@@ -252,8 +252,12 @@ func (t Tables) Price(it Item) int64 {
 }
 
 // levelProduct is trunc(material level x class level), the enchant level
-// field (R2-ENGINE-265, R2-ENGINE-327).
+// field (R2-ENGINE-265, R2-ENGINE-327), or the capacity a mod states for the
+// item's shape and material.
 func (t Tables) levelProduct(it Item) int {
+	if own, ok := shopitem.PairCapacity(t.equipment(it.Table), it.Row, it.Class, it.Material); ok {
+		return int(own)
+	}
 	return int(factor(t.Materials, it.Material, factorLevel) * factor(t.Shapes, it.Class, factorLevel))
 }
 

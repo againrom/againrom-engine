@@ -60,8 +60,8 @@ type ItemInstance struct {
 	WeightPresent   bool
 	SourceEquipment SourceEquipment
 	NativeRecord    *NativeItemRecord
-	// LoadedWord is the Item's loaded bytes; no rule reads them and a merge
-	// keeps the held piece's.
+	// LoadedWord is the Item's loaded bytes and its own capacity, which the
+	// Inn's enchant step reads; a merge keeps the held piece's.
 	LoadedWord itemvalue.Bytes `json:",omitempty"`
 	// innMarked is the Russian enchant builder's mark of a worn candidate
 	// (R2-ENGINE-3890, R2-ENGINE-3891). It is item state: the world byte form,
