@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"strings"
 
 	"againrom/pkg/mapload"
@@ -16,6 +17,7 @@ const (
 	// chatNoFacility: the command exists in the table but reaches a facility
 	// the engine does not have, so it changes nothing.
 	chatNoFacility chatEffect = iota
+	chatLocate
 	chatCreate
 	chatModify
 	chatSummon
@@ -164,6 +166,9 @@ func (mw *mapWorld) runChatCommand(row chatCommandRow, arg string) bool {
 			return false
 		}
 		mw.cheatNotice(row.reply)
+	case chatLocate:
+		mw.chatLocate(EncodeInstallText(arg, mw.view.TextSelector()))
+		return false
 	case chatModify:
 		mw.chatModify(row, arg, hero, hasHero)
 	case chatSummon:
@@ -247,6 +252,25 @@ func (mw *mapWorld) chatUnlock(line string, reply int) {
 	mw.cheatNotice(reply)
 }
 
+// chatLocate prints the cell of the human player of the name to the session's
+// host, the first human seat (R2-ENGINE-296).
+func (mw *mapWorld) chatLocate(name string) {
+	if s := mw.lockstep; s != nil && s.localSlot != s.players[0] {
+		return
+	}
+	for _, slot := range mw.world.HumanOwners() {
+		if mw.cheatDisplayPlayerName(slot) != name {
+			continue
+		}
+		if _, ids := partyOf(mw.mission.state, slot); len(ids) != 0 {
+			if e, ok := mw.world.Entity(ids[0]); ok {
+				mw.consoleReply(fmt.Sprintf("%s (%d,%d)", name, e.X, e.Y))
+			}
+		}
+		return
+	}
+}
+
 func (mw *mapWorld) chatSummon(row chatCommandRow, arg string, hero sim.Entity) bool {
 	asHero := false
 	count := uint32(1)
@@ -275,7 +299,7 @@ func (mw *mapWorld) chatSummon(row chatCommandRow, arg string, hero sim.Entity) 
 	template.Owner = hero.Owner
 	template.ActorLoad.Source.HasOwner = true
 	for range count {
-		id, err := mw.world.CheatSummon(template, pack, worn, hero.X, hero.Y)
+		id, err := mw.world.ChatSummon(template, pack, worn, hero.X, hero.Y)
 		if err != nil {
 			mw.cheats.failure = err
 			break

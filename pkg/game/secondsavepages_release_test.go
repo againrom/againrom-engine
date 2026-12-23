@@ -104,7 +104,7 @@ func TestReleaseSecondGameMenuButtonsReachTheirScreens(t *testing.T) {
 		want   ui.Screen
 	}{
 		{menu.ActionMultiplayer, "multi player", ui.ScreenLoad},
-		{menu.ActionNone, "server", ui.ScreenMenu},
+		{menu.ActionServer, "server", ui.ScreenLoad},
 		{menu.ActionCredits, "credits", ui.ScreenCredits},
 		{menu.ActionHallOfFame, "hall of fame", ui.ScreenEnding},
 		{menu.ActionNewGame, "new game", ui.ScreenTown},

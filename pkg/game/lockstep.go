@@ -653,7 +653,13 @@ func (mw *mapWorld) paceLockstepTo(now time.Time) (ticks, applied int) {
 		return 0, 0
 	}
 	mw.last = now.Add(-(elapsed % time.Microsecond))
+	// The first human player's machine counts the real time of the session's
+	// delivery limits: its own pause and the turns it waits for.
+	counts := mw.lockstep.localSlot == mw.lockstep.players[0]
 	if mw.stopped {
+		if counts {
+			mw.pauseInnTime(elapsed)
+		}
 		return 0, 0
 	}
 	turnPeriodUS := LockstepTurnTicks * mw.clock.Period()
@@ -667,6 +673,11 @@ func (mw *mapWorld) paceLockstepTo(now time.Time) (ticks, applied int) {
 		return 0, 0
 	}
 	ticks, applied = mw.tryLockstepTurn()
+	if waited := mw.lockstep.elapsedUS - turnPeriodUS; counts && ticks > 0 {
+		mw.passInnTime(ticks, turnPeriodUS)
+	} else if counts {
+		mw.innTimeUS += min(waited, turnPeriodUS)
+	}
 	if ticks > 0 {
 		mw.lockstep.elapsedUS -= turnPeriodUS
 		if mw.lockstep.elapsedUS >= turnPeriodUS {

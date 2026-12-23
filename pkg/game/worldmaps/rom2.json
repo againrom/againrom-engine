@@ -83,6 +83,7 @@
   "pick": "nearest",
   "preview": true,
   "skip-at-start": true,
+  "any-key-skips": true,
   "ball": "ball",
   "cross": {"art": "cross", "at": [-10, -12], "cite": ["R2-ENGINE-432"]},
   "cross-hold": 2,

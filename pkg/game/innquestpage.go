@@ -1,7 +1,6 @@
 package game
 
 import (
-	"cmp"
 	"fmt"
 	"image"
 	"slices"
@@ -153,7 +152,7 @@ func (t *townScreen) showTakenQuests() {
 			}
 		}
 		live.view.SetQuestTargets(targets)
-		t.announceSettled(live, owner)
+		t.announceSettled(live, open, settled)
 	})
 }
 
@@ -163,18 +162,22 @@ func (t *townScreen) showTakenQuests() {
 // is taken and it leaves both lists.
 func (mw *mapWorld) heldQuestText(text func(*sim.World, sim.InnOption) string, open, settled []sim.InnOption) func(*sim.World, sim.InnOption) string {
 	p := mw.pageFor(mw.localSlot)
-	key := func(o sim.InnOption) [4]uint32 { return [4]uint32{uint32(o.Kind), o.Subject, o.Target, o.Giver} }
 	kept := make(map[[4]uint32]string)
 	for _, o := range append(slices.Clone(open), settled...) {
-		kept[key(o)] = p.questLines[key(o)]
+		kept[questKey(o)] = p.questLines[questKey(o)]
 	}
 	p.questLines = kept
 	return func(w *sim.World, o sim.InnOption) string {
 		if s := text(w, o); s != "" {
-			p.questLines[key(o)] = s
+			p.questLines[questKey(o)] = s
 		}
-		return p.questLines[key(o)]
+		return p.questLines[questKey(o)]
 	}
+}
+
+// questKey names one quest among its player's.
+func questKey(o sim.InnOption) [4]uint32 {
+	return [4]uint32{uint32(o.Kind), o.Subject, o.Target, o.Giver}
 }
 
 // questCardRows are the QUESTS card's lines: the open quests, then each finished
@@ -193,26 +196,43 @@ func questCardRows(w *sim.World, open, settled []sim.InnOption, text func(*sim.W
 	return lines, done, failed
 }
 
-// announceSettled posts the completed or failed line once for each quest of
-// owner that has settled; a quest the Inn has paid or cleared is forgotten.
-func (t *townScreen) announceSettled(live *mapWorld, owner uint32) {
-	p := live.pageFor(owner)
-	now := make(map[[4]uint32]bool)
-	for _, o := range (sim.BuildingVisit{}).InnSettled(live.world, owner) {
-		key := [4]uint32{uint32(o.Kind), o.Subject, o.Target, o.Giver}
-		now[key] = true
-		if p.questTold[key] {
-			continue
-		}
-		line := cmp.Or(t.in.Words.QuestReturn, t.in.Words.QuestDone)
-		if o.Failed {
-			line = t.in.Words.QuestFailed
-		}
+// questNotice posts a quest's lines for five seconds with their one sound
+// (R2-ENGINE-4523).
+func questNotice(v *ui.Viewer, lines ...string) {
+	for _, line := range lines {
 		if line != "" {
-			live.view.PostMessage(line, ui.MessageWhite, 30*time.Second)
+			v.PostMessage(line, ui.MessageWhite, 5*time.Second)
 		}
 	}
-	p.questTold = now
+	v.PlayUISound(ui.UISoundQuestNotice)
+}
+
+// announceSettled posts the lines of each of the local player's quests once
+// when it settles: completed and return to the Inn, failed, or no longer to be
+// completed for an open quest that left without settling. A quest the Inn has
+// paid or cleared is forgotten.
+func (t *townScreen) announceSettled(live *mapWorld, open, settled []sim.InnOption) {
+	p, words := live.pageFor(live.localSlot), &t.in.Words
+	was, told := p.questOpen, p.questTold
+	p.questOpen, p.questTold = make(map[[4]uint32]bool), make(map[[4]uint32]bool)
+	for _, o := range open {
+		p.questOpen[questKey(o)] = true
+		delete(was, questKey(o))
+	}
+	for _, o := range settled {
+		p.questTold[questKey(o)] = true
+		delete(was, questKey(o))
+		switch {
+		case told[questKey(o)]:
+		case o.Failed:
+			questNotice(live.view, words.QuestFailed)
+		default:
+			questNotice(live.view, words.QuestDone, words.QuestReturn)
+		}
+	}
+	for range was {
+		questNotice(live.view, words.QuestLost)
+	}
 }
 
 // openQuestInn runs the Inn's entry for the entering hero before the page
@@ -307,14 +327,14 @@ func (t *townScreen) takeMarkedQuest() {
 		return
 	}
 	t.showTakenQuests()
-	line := t.in.Words.QuestAccepted
-	if request == sim.InnGiveUp {
-		line = ""
-	} else if chosen.Kind == 0 {
-		line = t.rewardLine(chosen)
-	}
-	if line != "" && v.live.view != nil {
-		v.live.view.PostMessage(line, ui.MessageWhite, 30*time.Second)
+	switch view := v.live.view; {
+	case view == nil || request == sim.InnGiveUp:
+	case chosen.Kind == 0:
+		if line := t.rewardLine(chosen); line != "" {
+			view.PostMessage(line, ui.MessageWhite, 30*time.Second)
+		}
+	default:
+		questNotice(view, t.in.Words.QuestAccepted)
 	}
 }
 
@@ -481,13 +501,14 @@ func (t *townScreen) questCardText(w *sim.World, o sim.InnOption) string {
 }
 
 // The reward box's main text rows and their points in a cell
-// (R2-ENGINE-3903, R2-ENGINE-3904): XP, Upgrade, magic and Selected.
+// (R2-ENGINE-3903, R2-ENGINE-3904): XP, Upgrade, magic, Selected and an ally.
 const (
 	mainSlotRewardXP       = 0x2e
 	mainSlotRewardMoney    = 0x4a
 	mainSlotRewardUpgrade  = 0x161
 	mainSlotRewardMagic    = 0x162
 	mainSlotRewardSelected = 0x163
+	mainSlotRewardAlly     = 0x166
 )
 
 var (
@@ -517,8 +538,7 @@ func (t *townScreen) rewardCell(list []innSeat, i int, in *roomSeatInput) {
 		cell.Text = []string{mainWord(&t.in.Words, mainSlotRewardXP, false)}
 		in.hover = cell.Text
 	case show == sim.InnRewardAlly:
-		key := "inn.reward.ally"
-		cell.Text = []string{t.in.engineWord(key)}
+		cell.Text = []string{mainWord(&t.in.Words, mainSlotRewardAlly, false)}
 		in.hover = t.allyName(*o)
 	case o.Item == 0:
 		cell.Money = true

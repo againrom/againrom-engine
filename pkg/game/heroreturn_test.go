@@ -64,6 +64,24 @@ func returnFall(t *testing.T, f *FrontEnd, id sim.EntityID) {
 	t.Fatal("the fallen hero's body was never torn down")
 }
 
+// returnSpace presses Space and answers the return the outcome pass queues for
+// it: one in sixteen ticks, never the pass that marks the death.
+func returnSpace(t *testing.T, f *FrontEnd, app *ui.App) (none sim.Command) {
+	t.Helper()
+	sessionKey(t, app, "space")
+	for range 40 {
+		if q := f.live.pending; len(q) == 1 && q[0].Kind == sim.KindReturnHero {
+			if f.live.world.Tick()%16 != 14 {
+				t.Fatalf("the return came on tick %d, off the outcome pass", f.live.world.Tick())
+			}
+			return q[0]
+		}
+		f.live.tick()
+	}
+	t.Fatal("no outcome pass took Space's request")
+	return none
+}
+
 func returnPenalty(xp [data.SkillSlots]int32) [data.SkillSlots]int32 {
 	for s := data.SkillBlade; s < data.SkillSlots; s++ {
 		xp[s] = int32(uint32(xp[s])*9) / 10
@@ -102,6 +120,7 @@ func TestSessionHeroReturnsOnSpaceAtTheDropCell(t *testing.T) {
 			f, app, _, id, xp := returnSession(t, c)
 			mw := f.live
 			drop := mw.mission.state.Start.Drop
+			mw.mission.state.Start.Drops = []mapload.Cell{drop}
 			death := mapload.Cell{X: drop.X + 6, Y: drop.Y}
 			returnWalk(t, f, id, death.X, death.Y)
 			returnFall(t, f, id)
@@ -120,8 +139,7 @@ func TestSessionHeroReturnsOnSpaceAtTheDropCell(t *testing.T) {
 			if sackAt < 0 || !slices.Contains(mw.world.Sacks()[sackAt].Items, eqSwordCode) {
 				t.Fatalf("no sack with the sword on the death cell: %+v", mw.world.Sacks())
 			}
-			sessionKey(t, app, "space")
-			if q := mw.pending; len(q) != 1 || q[0] != sim.ReturnHero(id, sim.CellPoint{X: drop.X, Y: drop.Y}) {
+			if q := returnSpace(t, f, app); q != sim.ReturnHero(id, sim.CellPoint{X: drop.X, Y: drop.Y}) {
 				t.Fatalf("Space queued %+v, want the return at the drop cell %v", q, drop)
 			}
 			mw.tick()
@@ -160,13 +178,12 @@ func TestSessionHeroReturnsNearTheShopCell(t *testing.T) {
 				[sim.EquipSlots]sim.ItemInstance{}, shop.X, shop.Y); err != nil {
 				t.Fatal(err)
 			}
-			sessionKey(t, app, "space")
-			if q := mw.pending; len(q) != 1 || q[0] != sim.ReturnHero(id, sim.CellPoint{X: shop.X, Y: shop.Y}) {
+			if q := returnSpace(t, f, app); q != sim.ReturnHero(id, sim.CellPoint{X: shop.X, Y: shop.Y}) {
 				t.Fatalf("Space queued %+v, want the return at the Shop cell %v", q, shop)
 			}
 			mw.tick()
-			if e := returnHeroEntity(t, f, id); !e.Alive() || e.X != shop.X || e.Y != shop.Y-1 {
-				t.Fatalf("hero alive %v at %d,%d, want the free cell %d,%d nearest the Shop cell", e.Alive(), e.X, e.Y, shop.X, shop.Y-1)
+			if e := returnHeroEntity(t, f, id); !e.Alive() || e.X == shop.X && e.Y == shop.Y || max(e.X-shop.X, shop.X-e.X, e.Y-shop.Y, shop.Y-e.Y) > 5 {
+				t.Fatalf("hero alive %v at %d,%d, want a free cell of the placement around the Shop cell %v", e.Alive(), e.X, e.Y, shop)
 			}
 		})
 	}
@@ -178,7 +195,7 @@ func TestSessionHeroReturnsAtFullHealthAndManaEachTime(t *testing.T) {
 			f, app, _, id, _ := returnSession(t, c)
 			for round := 1; round <= 4; round++ {
 				returnFall(t, f, id)
-				sessionKey(t, app, "space")
+				returnSpace(t, f, app)
 				for tick := 0; tick < 4; tick++ {
 					f.live.tick()
 					e := returnHeroEntity(t, f, id)
@@ -210,7 +227,6 @@ func TestSessionDeathWritesTheCharacterFile(t *testing.T) {
 						t.Fatal("purse fixture refused")
 					}
 					purse := f.live.world.Purse(sim.SelfSlot)
-					held, worn := sessionHolding(t, f)
 					if exact {
 						f.live.pending = append(f.live.pending, sim.Damage(id, returnHeroEntity(t, f, id).HP))
 						for tick := 0; tick < returnWait; tick++ {
@@ -225,8 +241,8 @@ func TestSessionDeathWritesTheCharacterFile(t *testing.T) {
 					} else {
 						returnFall(t, f, id)
 					}
-					// The file the fall wrote holds the gold and the experience the
-					// hero held at that moment, before any return penalty.
+					// The file the death wrote holds the gold and the experience the
+					// hero held, before any return penalty; his things lie in the sack.
 					b, err := os.ReadFile(filepath.Join(stored, c.file))
 					if err != nil {
 						t.Fatal(err)
@@ -237,10 +253,10 @@ func TestSessionDeathWritesTheCharacterFile(t *testing.T) {
 						if err != nil || !bytes.Equal(after, b) {
 							t.Fatalf("leaving a fallen hero changed the file: %v", err)
 						}
-						sessionWantFile(t, c, sessionGains{xp: xp, purse: purse, items: held, worn: worn, file: b})
+						sessionWantFile(t, c, sessionGains{xp: xp, purse: purse, file: b})
 						return
 					}
-					sessionKey(t, app, "space")
+					returnSpace(t, f, app)
 					f.live.tick()
 					sessionEnd(t, f, app, "leave")
 					b, err = os.ReadFile(filepath.Join(stored, c.file))
@@ -321,7 +337,7 @@ func TestSessionHeroThatFallsAgainIsOfferedTheReturnAgain(t *testing.T) {
 				if !returnOffered(mw, c) {
 					t.Fatalf("fall %d: a waiting hero was left without the offer once the line was gone", round)
 				}
-				sessionKey(t, app, "space")
+				returnSpace(t, f, app)
 				mw.tick()
 				if e := returnHeroEntity(t, f, id); !e.Alive() {
 					t.Fatalf("fall %d: Space did not return the hero", round)

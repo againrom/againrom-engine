@@ -100,6 +100,9 @@ func newestFirst(a, b characterFile) int {
 var firstCharacterFiles = characterStoreRow{dir: "rom1", ext: ".chr", order: newestFirst, newEntry: "characters.new",
 	name: func(b []byte) ([]byte, error) {
 		h, err := alch.ReadHeader(b)
+		if err == nil {
+			err = h.ListedUnder(alch.SessionKey)
+		}
 		return h.Name, err
 	},
 	// The name's prefix text is unread and the original numbers by the
@@ -253,8 +256,7 @@ func (s CharacterStore) path(row characterStoreRow) string {
 
 // listCharacters reads dir's regular files with the row's extension and
 // answers those the row's decoder accepts, in the row's order, and the count
-// it left out; the original's filter value is Unknown (DIV-5192). An absent
-// folder lists nothing. It writes nothing.
+// it left out. An absent folder lists nothing. It writes nothing.
 func listCharacters(dir string, row characterStoreRow) ([]characterFile, int, error) {
 	return listProfileFiles(profileListing[characterFile]{dir: dir, exts: []string{row.ext}, regular: true, order: row.order,
 		read: func(dir string, e os.DirEntry) (characterFile, bool, error) {

@@ -357,7 +357,7 @@ func (f *flow) characterPage() CharacterPage {
 
 // OpenCharacters shows the character list over the menu, as the menu's
 // Multiplayer button does.
-func (a *App) OpenCharacters() { a.flow.openCharacters() }
+func (a *App) OpenCharacters() { a.flow.openCharacters(false) }
 
 // CharacterList reports whether the list page shows its character role.
 func (a *App) CharacterList() bool {

@@ -100,7 +100,10 @@ const (
 	patchSlotNewMission        = 0x61
 	patchSlotRestartLast       = 55
 	patchSlotQuestAccepted     = 0x58
-	patchSlotQuestReturn       = 90
+	patchSlotQuestDone         = 0x59
+	patchSlotQuestReturn       = 0x5a
+	patchSlotQuestFailed       = 0x5b
+	patchSlotQuestLost         = 0x5c
 	patchSlotMapChangeMinutes  = 0xca
 	patchSlotMapChangeSeconds  = 0xcc
 	patchSlotRoundTimeOver     = 0xd3
@@ -767,11 +770,14 @@ func (w *InstallWords) Words() ui.Words {
 	if s, ok := w.patchRow(patchSlotRestartLast); ok {
 		out.RestartLastMission = s
 	}
-	if s, ok := w.patchRow(patchSlotQuestAccepted); ok {
-		out.QuestAccepted = s
-	}
-	if s, ok := w.patchRow(patchSlotQuestReturn); ok {
-		out.QuestReturn = s
+	for _, row := range []struct {
+		slot int
+		word *string
+	}{{patchSlotQuestAccepted, &out.QuestAccepted}, {patchSlotQuestDone, &out.QuestDone}, {patchSlotQuestReturn, &out.QuestReturn},
+		{patchSlotQuestFailed, &out.QuestFailed}, {patchSlotQuestLost, &out.QuestLost}} {
+		if s, ok := w.patchRow(row.slot); ok {
+			*row.word = s
+		}
 	}
 	for i := range out.CharacterDead {
 		if s, ok := w.patchRow(patchSlotCharacterDead + i); ok {

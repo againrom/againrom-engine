@@ -594,8 +594,12 @@ func (f *flow) takeMenuExit() bool {
 // player's hand.
 func (f *flow) openLoad(back Screen) { f.openListPage(back, loadListRole()) }
 
-// openCharacters shows the list page's character role over the menu.
-func (f *flow) openCharacters() { f.openListPage(ScreenMenu, characterListRole()) }
+// openCharacters shows the list page's character role over the menu; creates
+// makes its connection boxes answer Create or Join Game with Create.
+func (f *flow) openCharacters(creates bool) {
+	f.loadUI.connect.creates = creates
+	f.openListPage(ScreenMenu, characterListRole())
+}
 
 // openListPage shows the list page in role over back: the role's rows and
 // message line, with the previous page's pointer, question and removal

@@ -187,11 +187,22 @@ func (w *World) SetSafeMode(enabled bool) { w.safeMode = enabled }
 // window. It is a launch option: not saved, not hashed.
 func (w *World) SetSmoothRegen(on bool) { w.smoothRegen = on }
 
+// CheatSummon places the actor on the free cell nearest (x, y).
 func (w *World) CheatSummon(template Entity, pack []ItemStack, worn [EquipSlots]ItemInstance, x, y int32) (EntityID, error) {
 	if _, ok := w.cellIndex(x, y); !ok {
 		return 0, fmt.Errorf("sim: cheat summon anchor is outside map")
 	}
 	return w.createActor(template, pack, worn, x, y, nearestFreeCell(x, y), false)
+}
+
+// ChatSummon is CheatSummon for the summon command: the second game's
+// placement at radius 3, whose failure creates nothing (R2-ENGINE-301). The
+// first game's placement is unread and takes the same one (DIV-2777).
+func (w *World) ChatSummon(template Entity, pack []ItemStack, worn [EquipSlots]ItemInstance, x, y int32) (EntityID, error) {
+	if _, ok := w.cellIndex(x, y); !ok {
+		return 0, fmt.Errorf("sim: cheat summon anchor is outside map")
+	}
+	return w.createActor(template, pack, worn, x, y, secondPlacement(x, y, 3), true)
 }
 
 func (w *World) cheatHoldingCapacity(pack []ItemStack, worn *[EquipSlots]ItemInstance, ground bool) bool {

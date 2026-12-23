@@ -148,9 +148,13 @@ func (w *World) DeclareOutposts(in OutpostMap) {
 		}
 		w.outposts = append(w.outposts, o)
 	}
-	// Each Outpost then runs its action once, in build order. The original runs
-	// it inside its group loop; this build runs it after, so an action cannot
-	// change the Groups the loop still reads.
+}
+
+// RunBuiltOutpostActions runs each built Outpost's action once, in build
+// order: a fresh start's step, which a LOAD leaves out (R2-ENGINE-4504). The
+// original runs it inside its group loop; here an action cannot change the
+// Groups that loop still reads.
+func (w *World) RunBuiltOutpostActions() {
 	for _, o := range slices.Clone(w.outposts) {
 		w.runOutpostAction(o)
 	}

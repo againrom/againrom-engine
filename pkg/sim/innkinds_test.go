@@ -5,6 +5,53 @@ import (
 	"testing"
 )
 
+// The whole group of an intercept's unit comes to the Inn from beyond every
+// human's cover, in both games, and a member that sees an enemy on the way
+// attacks him (R2-ENGINE-4520, R2-ENGINE-1985).
+func TestInterceptGroupComesToTheInnAndFights(t *testing.T) {
+	for _, second := range []bool{false, true} {
+		for _, enemy := range []bool{false, true} {
+			actor := func(id EntityID, owner, group uint32, x, y int32) Entity {
+				e := outpostActor(id, owner, group, x, y)
+				e.HP, e.MaxHP, e.Speed, e.ScanRange, e.DamageBase, e.ToHit = 100, 100, 20, 6, 5, 100
+				return e
+			}
+			ents := []Entity{actor(1, SelfSlot, 3, 70, 70), actor(6, 5, 7, 50, 10), actor(7, 5, 7, 52, 12)}
+			if enemy {
+				ents[0].X, ents[0].Y = 30, 10
+			}
+			var script *Script
+			if second {
+				script = secondGameScript(t, nil, nil, nil)
+			}
+			var relations Relations
+			relations.Set(5, SelfSlot, relationHostile)
+			relations.Set(SelfSlot, 5, relationHostile)
+			w, err := NewStructuredWorld(7, Bounds{Width: 80, Height: 80}, ModeCanonical, Terrain{}, ents, script, relations, nil, nil, nil, GhostTemplate{},
+				[]Structure{{ID: 0, Kind: 67, Col: 10, Row: 10, Width: 1, Height: 1, Owner: 4}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.innMap.Sites = []InnSite{{Structure: 0, Key: 7, Col: 10, Row: 10}}
+			w.innSendTargets(InnQuest{Kind: innIntercept, Subject: 6, Giver: 7, State: innActive})
+			came, fought := 0, false
+			for range 6000 {
+				Step(w, nil)
+				came = 0
+				for _, e := range w.entities[1:] {
+					fought = fought || e.HasAttackTarget && e.AttackTarget == 1
+					if cellOf(&e).chebyshevTo(cell{10, 10}) <= 4 {
+						came++
+					}
+				}
+			}
+			if fought != enemy || came != 2 {
+				t.Errorf("second game %v, enemy %v: %d of 2 came to the Inn, fought %v: %+v", second, enemy, came, fought, w.entities)
+			}
+		}
+	}
+}
+
 // A kind that exists only as a table row is offered by the offer builder,
 // accepted, finished by the death check, validated by the store and paid
 // through the reward list like any other kind.
@@ -90,6 +137,17 @@ func TestInnKindAddedAsTimedEscortRowIsOfferedTakenAndDelivered(t *testing.T) {
 	taken := w.inn.InnQuests[slices.IndexFunc(w.inn.InnQuests, func(q InnQuest) bool { return q.Kind == added })]
 	if taken.State != innActive || taken.Start != w.innTime() {
 		t.Fatalf("taken %+v, want active with its clock started", taken)
+	}
+	// Real time the ticks did not count runs the limit out.
+	limit := int32(taken.Duration * 1000 >> 4)
+	for _, late := range []int32{limit - 1, limit} {
+		w.passInnTime(late)
+		probe := w.inn.InnQuests[slices.IndexFunc(w.inn.InnQuests, func(q InnQuest) bool { return q.Kind == added })]
+		w.arriveInnQuest(&probe, innArrival{target: probe.Target, subject: probe.Subject, unitAlive: true}, taken.Start)
+		if (probe.State == innFailed) != (late == limit) || !w.InnTimeRuns() {
+			t.Fatalf("%d of %d ms passed: %+v", late, limit, probe)
+		}
+		w.passInnTime(-late)
 	}
 	w.entities[1].X, w.entities[1].Y = 12, 12
 	w.checkInnArrivalsAt(taken.Start)

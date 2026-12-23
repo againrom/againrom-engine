@@ -51,13 +51,22 @@ func (f *FrontEnd) ConfigureSaveSeams(app *ui.App, store SaveStore, original Ori
 	f.configureQuickSave(app, &current, fences, queue, observers...)
 	game := f.savedGame()
 	app.SetSaveFiles(func() bool {
-		return anyGameSave(current.Dir) || filesOf(game).ownSaves && f.anyLoadableSaveRow(SaveStore{Dir: current.Dir}, OriginalStore{})
+		return anyGameSave(current.Dir) || filesOf(game).ownSaves && f.anyLoadableSaveRow(SaveStore{Dir: current.Dir}, original)
 	})
 	app.SetSaveAny(func() bool { return f.anyLoadableSaveRow(current, original) })
+	// Delete on an installed second-game save answers with the reason; the
+	// first game's page draws it disabled there.
+	installed := func(token string) bool {
+		_, local := localOriginalSaveName(token)
+		return filesOf(game).ownSaves && !local && IsOriginal(token)
+	}
 	app.SetSaveDelete(func(token string) bool {
 		_, err := loadDeletePath(current.Dir, token, fences, current.profile)
-		return err == nil
+		return err == nil || installed(token)
 	}, func(token string) (func() error, error) {
+		if installed(token) {
+			return nil, errors.New(f.Words.Engine.Text("save.installed_kept"))
+		}
 		queue.wait()
 		return prepareLoadDelete(current.Dir, token, fences, current.profile)
 	})

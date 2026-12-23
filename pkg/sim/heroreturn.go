@@ -6,6 +6,11 @@ const KindLeaveBuilding uint8 = 0x4a
 
 const returnPenaltyTenths = 9
 
+// versusReturnSkill is the level the Russian server's deathmatch and teamplay
+// give each skill of a returning hero, with that level's experience
+// (R2-ENGINE-1909).
+const versusReturnSkill = 70
+
 func returnedExperience(xp int32) int32 {
 	return int32(uint32(xp)*returnPenaltyTenths) / 10
 }
@@ -30,12 +35,32 @@ func (w *World) FillReturnedPools(id EntityID) bool {
 	return true
 }
 
+// returnCell is where a returning hero stands: the map start's own placement
+// from at (R2-ENGINE-1865), and with every cell of it taken the nearest free
+// one (DIV-5294).
+func (w *World) returnCell(i int, at CellPoint) (int32, int32, bool) {
+	population := 0
+	for _, e := range w.entities {
+		if w.HumanOwner(e.Owner) {
+			population++
+		}
+	}
+	draw := func(top int32) int32 { return w.uniform(top + 1) }
+	admit := func(x, y int32) bool { return w.placeFree(i, x, y) }
+	for _, radius := range [...]int32{0, missionPlacementRadius(population)} {
+		if x, y, ok := missionPlacementCell(at.X, at.Y, radius, draw, w.seatClamp(at.X, at.Y), admit); ok {
+			return x, y, true
+		}
+	}
+	return nearestFreeCell(at.X, at.Y)(w, i)
+}
+
 func (w *World) returnHero(i int, at CellPoint) {
 	body := w.entities[i]
 	if body.Alive() || !body.CorpseDecayed || body.ActorLoad.Source.Class != 0 {
 		return
 	}
-	x, y, ok := nearestFreeCell(at.X, at.Y)(w, i)
+	x, y, ok := w.returnCell(i, at)
 	if !ok {
 		return
 	}
@@ -45,12 +70,19 @@ func (w *World) returnHero(i int, at CellPoint) {
 	hero.CommandGroup = 0
 	hero.setCurrentDefence(doubledDefence(hero.Defence))
 	sum := uint32(0)
+	versus := w.build.SessionRounds && w.build.SessionMap && w.build.GameType.versus()
 	for slot := int32(1); slot < skillSlots; slot++ {
-		if !w.returnKeepsExperience() {
-			hero.SkillXP[slot] = returnedExperience(hero.SkillXP[slot])
+		level := int32(versusReturnSkill)
+		if versus {
+			hero.SkillXP[slot] = w.rules.SkillXP(level)
+		} else {
+			if !w.returnKeepsExperience() {
+				hero.SkillXP[slot] = returnedExperience(hero.SkillXP[slot])
+			}
+			level = w.game.skillAward.heldLevel(w.rules, hero.SkillXP[slot])
 		}
 		sum += uint32(hero.SkillXP[slot])
-		w.writeTrainedSkill(i, &hero, slot, w.game.skillAward.heldLevel(w.rules, hero.SkillXP[slot]))
+		w.writeTrainedSkill(i, &hero, slot, level)
 	}
 	if hero.NativeBasis.ScalarIsKnown(ScalarU130) {
 		hero.NativeBasis.Scalars[ScalarU130] = sum

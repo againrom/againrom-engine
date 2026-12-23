@@ -362,6 +362,19 @@ func (p PartyMember) ServerTypeID() int32 {
 	return sim.HeroTypeID(p.Mage, data.FigureDir(p.FigureDir).Female())
 }
 
+// DrawDrop draws a party's drop cell from cells; fallback reports a cell drawn
+// at random, for an empty list or a cell with a zero coordinate.
+func DrawDrop(cells []Cell, draws *sim.Draws) (at Cell, fallback bool) {
+	if len(cells) > 0 {
+		at = cells[draws.Upto(int32(len(cells)-1))]
+	}
+	if at.X != 0 && at.Y != 0 {
+		return at, false
+	}
+	x := fallbackLow + draws.Upto(fallbackSpan)
+	return Cell{X: x, Y: fallbackLow + draws.Upto(fallbackSpan)}, true
+}
+
 // Start is what a mission start decided, beside the world it built.
 //
 // It is RETURNED and never stored on the world. A world is a hashed simulation
@@ -372,8 +385,9 @@ type Start struct {
 	// start. It is transient constructor input, never a persisted SAVE basis.
 	ConstructionTable *Table
 	// Drop is the cell the party started from — the map's own, or the
-	// fallback's.
-	Drop Cell
+	// fallback's. Drops is the list it was drawn from.
+	Drop  Cell
+	Drops []Cell
 
 	// Authorised is how many cells the map's script authorised. Zero and a
 	// picked cell with a zero coordinate both send the start to the fallback,
@@ -747,16 +761,8 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 	// sequence a fallback then reads does not depend on which branch was taken.
 	// A one-element list is a degenerate draw that consumes nothing, which is
 	// what makes a shipped map's start a function of the map alone.
-	if len(cells) > 0 {
-		st.Drop = cells[draws.Upto(int32(len(cells)-1))]
-	}
-	if st.Drop.X == 0 || st.Drop.Y == 0 {
-		st.Fallback = true
-		st.Drop = Cell{
-			X: fallbackLow + draws.Upto(fallbackSpan),
-			Y: fallbackLow + draws.Upto(fallbackSpan),
-		}
-	}
+	st.Drops = cells
+	st.Drop, st.Fallback = DrawDrop(cells, draws)
 
 	planes := Planes(m, t)
 	st.Cells = make([]Cell, len(party))

@@ -140,11 +140,13 @@ func (e mapEntry) hire(rules campaignService, files *gameFiles, r missionRequest
 	return enterHires(rules, files, r.party, r.town, table)
 }
 
-// declareOutposts runs the type-10 pass a fresh entry's values name.
+// declareOutposts runs the type-10 pass a fresh entry's values name, and then
+// each Outpost's action at the build.
 func (e mapEntry) declareOutposts(w *sim.World) {
 	if e.outposts != nil {
 		w.DeclareOutposts(*e.outposts)
 	}
+	w.RunBuiltOutpostActions()
 }
 
 // localRosterSlot is the local human player's roster number.
@@ -230,7 +232,7 @@ type buildingRule struct {
 	// awarded runs after a step in which a unit of the player gained
 	// experience.
 	awarded func(mw *mapWorld)
-	// fell runs once when the player's hero falls, before his body is torn
+	// fell runs once when the player's hero falls, after his body is torn
 	// down.
 	fell func(mw *mapWorld)
 }

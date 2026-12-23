@@ -34,7 +34,7 @@ func TestChatCommandTablesKeepTheirOrder(t *testing.T) {
 		t.Fatalf("modifiers %q / %q", firstMods, secondMods)
 	}
 	for _, row := range secondChat.commands {
-		if (row.gate == chatHost) != (row.effect == chatNoFacility) || row.gate == chatUnlocked {
+		if (row.gate == chatHost) != (row.effect == chatNoFacility || row.effect == chatLocate) || row.gate == chatUnlocked {
 			t.Fatalf("second row %q gate %d effect %d", row.text, row.gate, row.effect)
 		}
 	}

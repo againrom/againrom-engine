@@ -15,8 +15,8 @@ func TestCharacterPageIsTheGamesData(t *testing.T) {
 		if got := a.assets.Binding(2); got != (menu.Button{Action: menu.ActionMultiplayer, Name: "multi player"}) {
 			t.Fatalf("%s: button 2 binds %+v", name, got)
 		}
-		if got := a.assets.Binding(6); got.Action != menu.ActionNone {
-			t.Fatalf("%s: Server binds %+v, want no action", name, got)
+		if got := a.assets.Binding(6); got != (menu.Button{Action: menu.ActionServer, Name: "server"}) {
+			t.Fatalf("%s: Server binds %+v", name, got)
 		}
 		load := a.flow.loadPage()
 		for _, del := range []bool{true, false} {

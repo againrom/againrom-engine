@@ -623,6 +623,31 @@ func TestSessionInnPageListsQuestCardsAndExitTakesTheGivenOne(t *testing.T) {
 	if !slices.ContainsFunc(v.f.live.view.MessageLines(), func(m ui.MessageLine) bool { return m.Text == s.in.Words.QuestFailed }) {
 		t.Fatalf("no failed notice among %v", v.f.live.view.MessageLines())
 	}
+	// The player's pause runs on a delivery's limit (DIV-5664); ordinary
+	// play at another speed moves it by the difference to real time.
+	live := v.f.live
+	policy = w.CurrentPolicy()
+	policy.ROM2.InnQuests = []sim.InnQuest{{Kind: 6, Owner: owner, Giver: 7, Target: 8, Subject: uint32(hero), Start: 50, Duration: 1600}}
+	if err := w.RestoreCurrentContinuation(&policy, nil, w.Actions(), nil); err != nil {
+		t.Fatal(err)
+	}
+	start := func() uint32 { return w.CurrentPolicy().ROM2.InnQuests[0].Start }
+	live.unpaced = false
+	sessionKey(t, v.app, "0")
+	if !live.stopped || !live.view.PlayerPaused() {
+		t.Fatal("the key 0 did not pause the map")
+	}
+	begun := start()
+	now := time.Now()
+	live.last = now
+	live.paceTo(now.Add(30 * time.Second))
+	live.stopped = false
+	for i := range 20 {
+		live.paceTo(now.Add(30*time.Second + time.Duration(i+1)*100*time.Millisecond))
+	}
+	if got := begun - start(); got < 29000 || got > 31000 {
+		t.Fatalf("a pause of 30 s moved the delivery's start by %d ms", int32(got))
+	}
 }
 
 // The hero carries its name over its clan in blue; the local player's held

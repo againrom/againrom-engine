@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -969,5 +970,32 @@ func TestFirstGameLoadListLeavesOutABsgFile(t *testing.T) {
 	}
 	if got := ownGameSaves(dir, 0, base.GameROM2); len(got) != 1 || got[0].Name != "game0000.sav" {
 		t.Fatalf("second-game rows %+v, want the Bsg& file", got)
+	}
+	// The second game's Load lists the installed game's file of the same name
+	// after its own; Delete there leaves the file and says why (DIV-3077).
+	g, own := secondMissionFront(t), t.TempDir()
+	app := g.App("t")
+	app.Layout(1024, 768)
+	g.ConfigureSaveSeams(app, SaveStore{Dir: own}, OriginalStore{Dir: dir}, nil)
+	for i, want := range [][]string{{"game0000.sav"}, {"local-sav:game0000.sav", "game0000.sav"}} {
+		if !g.anyLoadableSaveRow(SaveStore{Dir: own}, OriginalStore{Dir: dir}) {
+			t.Fatal("the installed save does not open Load")
+		}
+		var names []string
+		for _, r := range g.saveRows(SaveStore{Dir: own}, OriginalStore{Dir: dir}, false) {
+			names = append(names, r.Name)
+		}
+		if !slices.Equal(names, want) {
+			t.Fatalf("rows %d %q, want %q", i, names, want)
+		}
+		if err := os.WriteFile(filepath.Join(own, "game0000.sav"), secondFixtureTown("Own town", secondFixtureHero(), 45), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := errors.Join(app.HeadlessKey("l"), app.HeadlessKey("down"), app.HeadlessKey("delete")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "game0000.sav")); err != nil || app.HeadlessMessage() != g.Words.Engine.Text("save.installed_kept") {
+		t.Fatalf("after Delete on the installed save: %v, message %q", err, app.HeadlessMessage())
 	}
 }

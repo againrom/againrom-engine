@@ -784,9 +784,9 @@ func TestSessionInnBlocksOfferAndSettleEveryKind(t *testing.T) {
 		t.Fatalf("summons after %d units came %+v, want finished paying %d and the units at -50", count, q, want)
 	}
 	w.innSendTargets(*byKind[innRaid])
-	if raider := w.entities[indexOfEntity(w.entities, 7)]; raider.CommandGroup == 0 || raider.Group != 3 ||
+	if raider := w.entities[indexOfEntity(w.entities, 7)]; w.savedRoute(w.savedGroupFor(7)) != orderSwarm || raider.Group != 3 ||
 		len(w.innMembers(4, 3)) != 1 || !slices.Contains((BuildingVisit{}).InnTargets(w, InnOption{Kind: innRaid, Subject: 3, Party: 4}), EntityID(7)) {
-		t.Fatalf("the ordered raider %+v left its raid group", raider)
+		t.Fatalf("the ordered raider %+v is not under programme 2 or left its raid group", raider)
 	}
 	w.entities[indexOfEntity(w.entities, 7)].X, w.entities[indexOfEntity(w.entities, 7)].Y = 4, 4
 	w.checkInnPosts()
@@ -1052,6 +1052,13 @@ func TestInnLevelOfUnitsMadeAfterTheMapLoaded(t *testing.T) {
 	}
 	if got := w.innLevel(w.entities[indexOfEntity(w.entities, id)]); got != 1 {
 		t.Fatalf("created unit level %d, want 1", got)
+	}
+	e := w.entities[indexOfEntity(w.entities, id)]
+	for _, face := range []uint8{5, 0xff} {
+		e.SourceBinding.Class, e.SourceBinding.Face = 4, face
+		if got, want := w.innLevel(e), map[uint8]uint8{5: 5, 0xff: 1}[face]; got != want {
+			t.Fatalf("a creature of a Units row with face %d has level %d, want %d", face, got, want)
+		}
 	}
 	w.setInnLevel(id, 4)
 	if got := w.innLevel(w.entities[indexOfEntity(w.entities, id)]); got != 4 || len(placed) != 4 || placed[3] != 3 {

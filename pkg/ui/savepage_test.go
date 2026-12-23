@@ -100,18 +100,32 @@ func TestSecondMenuLocksLoadWithoutSave(t *testing.T) {
 	}
 }
 
-func TestSecondMenuServerButtonDoesNothingAndCutscenesOpen(t *testing.T) {
+// The Server button of both games goes the way of Multiplayer with Create or
+// Join Game answered: the character list, the two connection boxes, then the
+// map choice.
+func TestServerButtonCreatesAGameAndCutscenesOpen(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	assets := secondAppAssets(t)
-	for _, b := range []int{6} {
-		if got := assets.Binding(b); got.Action != menu.ActionNone || got.Name == "" {
-			t.Fatalf("button %d binding %+v, want a named button with no action", b, got)
+	for name, a := range multiplayerApps(t) {
+		asked := ""
+		a.SetCharacterFiles(CharacterFiles{
+			List:  func() ([]SaveEntry, string) { return []SaveEntry{{Name: "a.chr", Label: "A"}}, "" },
+			Maps:  func(c string) []MapChoiceItem { asked = c; return []MapChoiceItem{{Source: "m.alm"}} },
+			Enter: func(string, string) (MapOpener, error) { return nil, nil },
+		})
+		clickButton(a, menu.ServerButton, now)
+		if !a.CharacterList() {
+			t.Fatalf("%s: Server opened %v, want the character list", name, a.Screen())
 		}
-		a := NewApp("t", assets, appRows(1), okLoader(t))
-		a.Layout(640, 480)
-		clickButton(a, b, now)
-		if a.Screen() != ScreenMenu {
-			t.Errorf("button %d opened %v", b, a.Screen())
+		clickPageButton(t, a, loadOKButton, now)
+		for _, stage := range []connectStage{connectSelect, connectSettings} {
+			if got := a.flow.loadUI.connect.stage; got != stage {
+				t.Fatalf("%s: box %v, want %v", name, got, stage)
+			}
+			a.flow.answerConnection(0)
+		}
+		if a.flow.loadUI.role.roleName != "maps" || asked != "a.chr" {
+			t.Fatalf("%s: role %q for %q, want the character's map choice", name, a.flow.loadUI.role.roleName, asked)
 		}
 	}
 	cut := buttonOf(t, assets, menu.ActionCutscenes)

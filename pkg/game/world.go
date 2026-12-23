@@ -164,6 +164,7 @@ type mapWorld struct {
 	pendingIgnored []bool
 	deals          heldDeals
 	lockstep       *turnSchedule
+	innTimeUS      int // real time the ticks have not counted, passInnTime's
 	commanded      map[sim.EntityID]bool
 	// silent holds the Players the Diplomacy Settings window marks silent
 	// (DIV-6299); it enters no simulation and no save.
@@ -226,10 +227,10 @@ type mapWorld struct {
 	// world resumed from its bytes needs nothing of it.
 	groupTag uint32
 
-	// collectOffered is whether the collect key press being dispatched has
-	// offered its one member (grab). The press's calls are one synchronous
-	// walk, so nothing saved or hashed reads it.
-	collectOffered bool
+	// collectPress is the members of the collect key press being dispatched
+	// (grab). The press's calls are one synchronous walk, so nothing saved or
+	// hashed reads it.
+	collectPress []sim.EntityID
 
 	// tiers is which TIER each entity's art is drawn in, keyed by entity id. It
 	// lives here for the sixth time for the reason every memory above it does
@@ -508,8 +509,10 @@ type playerPage struct {
 	shop  missionShopState
 	visit *missionShopVisit
 
-	// questTold and questLines are the Inn page's one-shot settled-quest marks.
+	// questTold and questLines are the Inn page's one-shot settled-quest
+	// marks, questOpen the quests open at the last look.
 	questTold  map[[4]uint32]bool
+	questOpen  map[[4]uint32]bool
 	questLines map[[4]uint32]string
 
 	// pagePending counts the local slot's Shop deal and wear commands still
@@ -939,9 +942,10 @@ type missionNotices struct {
 	returnCell    mapload.Cell
 	hasReturnCell bool
 	returning     []sim.EntityID
-	// fellWritten is set once the hero's fall has run the fall rule, and
-	// cleared when he stands again.
-	fellWritten bool
+	// fellWritten is set once the hero's fall has run the fall rule,
+	// fallMarked once an outcome pass has seen him down and returnAsked by
+	// Space; all are cleared when he stands again.
+	fellWritten, fallMarked, returnAsked bool
 
 	// announced is whether the outcome has been latched, outcome which way it
 	// went, and outcomeShown whether its notice has reached the screen.
@@ -3830,18 +3834,21 @@ func (mw *mapWorld) grab(entity uint32, col, row int, action ui.GrabAction) {
 		}
 		mw.pickUpUnderfoot(sim.EntityID(mw.invSubject.ID))
 	case ui.GrabCollect:
-		// One press offers only the first member, in the selection's order,
-		// that the collect key admits; that member's search alone decides
-		// whether anyone collects. col is the member's place in the press
-		// (R2-ENGINE-3605, DIV-4882).
+		// One press offers one member, whose search alone decides whether
+		// anyone collects. col is the member's place in the press, row the
+		// members after it (R2-ENGINE-3605, DIV-4882).
 		if col == 0 {
-			mw.collectOffered = false
+			mw.collectPress = mw.collectPress[:0]
 		}
-		if mw.collectOffered || !mw.world.SackCollector(sim.EntityID(entity)) {
+		mw.collectPress = append(mw.collectPress, sim.EntityID(entity))
+		if row > 0 {
 			return
 		}
-		mw.collectOffered = true
-		if order, ok := mw.world.OrderSackCollect(sim.EntityID(entity)); ok {
+		taker, ok := mw.collectTaker(mw.collectPress)
+		if !ok {
+			return
+		}
+		if order, ok := mw.world.OrderSackCollect(taker); ok {
 			mw.queueGroup(func(tag uint32) sim.Command {
 				order.Group = tag
 				return order
@@ -3850,6 +3857,20 @@ func (mw *mapWorld) grab(entity uint32, col, row int, action ui.GrabAction) {
 	case ui.GrabAtCell:
 		mw.orderPickup(sim.EntityID(entity), int32(col), int32(row))
 	}
+}
+
+// collectTaker is the member of a collect press the collect key admits first
+// in the original client's unit map: by bucket of the unit's key, and in one
+// bucket the unit that arrived later (R2-ENGINE-5254).
+func (mw *mapWorld) collectTaker(press []sim.EntityID) (taker sim.EntityID, ok bool) {
+	best := uint32(0)
+	for _, e := range mw.world.EntityView() {
+		bucket := e.SourceBinding.RuntimeID >> 4 % 17
+		if slices.Contains(press, e.ID) && mw.world.SackCollector(e.ID) && (!ok || bucket <= best) {
+			taker, best, ok = e.ID, bucket, true
+		}
+	}
+	return taker, ok
 }
 
 // orderPickup queues the World's map pickup order for the sack at (x, y) when
@@ -4113,10 +4134,13 @@ func (mw *mapWorld) paceTo(now time.Time) (ticks, applied int) {
 		// owner callback is one tick, even at the same timestamp or after a
 		// long stall. last is still refreshed so the paced arm can never see
 		// the span spent here as debt.
+		elapsed := now.Sub(mw.last)
 		mw.last = now
 		if mw.stopped {
+			mw.pauseInnTime(elapsed)
 			return 0, 0
 		}
+		mw.passInnTime(1, int(min(elapsed, nominalTick)/time.Microsecond))
 		mw.clock.AdvanceOne()
 		applied = mw.tick()
 		mw.view.SetPhase(0, mw.clock.Period())
@@ -4133,6 +4157,7 @@ func (mw *mapWorld) paceTo(now time.Time) (ticks, applied int) {
 	}
 	mw.last = now.Add(-(elapsed % time.Microsecond))
 	if mw.stopped {
+		mw.pauseInnTime(elapsed)
 		return 0, 0
 	}
 
@@ -4140,9 +4165,35 @@ func (mw *mapWorld) paceTo(now time.Time) (ticks, applied int) {
 	if bound := maxCatchUp(mw.clock.Period()); n > bound {
 		n = bound
 	}
+	mw.passInnTime(n, n*mw.clock.Period())
 	applied = mw.advanceTicks(n, nil)
 	mw.view.SetPhase(mw.clock.Remainder(), mw.clock.Period())
 	return n, applied
+}
+
+// nominalTick is the simulation's time of one tick.
+const nominalTick = time.Second / 16
+
+// pauseInnTime counts the player's own pause on the deliveries' time limits.
+func (mw *mapWorld) pauseInnTime(elapsed time.Duration) {
+	if mw.view.PlayerPaused() {
+		mw.innTimeUS += int(elapsed / time.Microsecond)
+	}
+}
+
+// passInnTime counts n ticks that take us microseconds of real time and gives
+// the world the seconds its ticks have not counted, as one command every
+// machine of a session applies at the same turn (DIV-5664).
+func (mw *mapWorld) passInnTime(n, us int) {
+	if !mw.world.InnTimeRuns() {
+		mw.innTimeUS = 0
+		return
+	}
+	mw.innTimeUS += us - n*int(nominalTick/time.Microsecond)
+	if ms := mw.innTimeUS / 1000; ms >= 1000 || ms <= -1000 {
+		mw.innTimeUS -= ms * 1000
+		mw.pending = append(mw.pending, sim.PassInnTime(int32(ms)))
+	}
 }
 
 // advanceTicks runs n driver ticks and projects only the last, the one a

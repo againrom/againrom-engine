@@ -151,7 +151,7 @@ func walkCollectFixture(t *testing.T, mw *mapWorld, id sim.EntityID, at sim.Cell
 // pressCollect dispatches one collect press over members as the key does.
 func pressCollect(mw *mapWorld, members ...sim.Entity) {
 	for k, e := range members {
-		mw.grab(uint32(e.ID), k, 0, ui.GrabCollect)
+		mw.grab(uint32(e.ID), k, len(members)-1-k, ui.GrabCollect)
 	}
 }
 
@@ -165,7 +165,7 @@ func tickUntil(mw *mapWorld, n int, done func() bool) {
 func TestSecondGameCollectKeyOrdersOneHeroWhoCollectsUntilTheSearchFails(t *testing.T) {
 	f, _, hero, other, cells := collectRowMission(t)
 	w := f.live.world
-	pressCollect(f.live, hero, other)
+	pressCollect(f.live, hero)
 	if q := f.live.pending; len(q) != 1 || q[0].Entity != hero.ID || q[0].Kind != sim.KindPickUp || q[0].X != cells[0].X {
 		t.Fatalf("P queued %+v, want one collect pickup for hero %d at %+v", q, hero.ID, cells[0])
 	}
@@ -184,25 +184,25 @@ func TestSecondGameCollectKeyOrdersOneHeroWhoCollectsUntilTheSearchFails(t *test
 	}
 	after, _ := w.Entity(other.ID)
 	if after.X != before.X || after.Y != before.Y || after.HasTarget || after.PendingOrder != before.PendingOrder || after.ActorState != before.ActorState {
-		t.Fatalf("the second selected hero changed: %+v -> %+v", before, after)
+		t.Fatalf("the other hero changed: %+v -> %+v", before, after)
 	}
 }
 
-// The key's message names one member, the first the member test admits; that
-// member's search alone decides, and a later member is never offered
-// (R2-ENGINE-3605).
+// The key's message names one member, the first the member test admits in the
+// client's unit map, whatever the selection's order: the two heroes' keys
+// share a bucket, so the later arrival. That member's search alone decides,
+// and the other is never offered (R2-ENGINE-3605, R2-ENGINE-5254).
 func TestSecondGameCollectKeyOffersOnlyTheFirstAdmittedMember(t *testing.T) {
 	f, _, hero, other, cells := collectRowMission(t)
 	w := f.live.world
 	// An id the World does not hold is a member the admission refuses.
 	pressCollect(f.live, sim.Entity{ID: 0xfffff}, hero, other)
-	if q := f.live.pending; len(q) != 1 || q[0].Entity != hero.ID || q[0].Kind != sim.KindPickUp {
-		t.Fatalf("P queued %+v, want the first admitted member %d", q, hero.ID)
+	if q := f.live.pending; hero.SourceBinding.RuntimeID>>4 != other.SourceBinding.RuntimeID>>4 || len(q) != 1 || q[0].Entity != other.ID || q[0].Kind != sim.KindPickUp {
+		t.Fatalf("P queued %+v, want the later of the two heroes %d", q, other.ID)
 	}
 	f.live.pending = f.live.pending[:0]
 	// The hero stands on the third sack, the only one left, out of the
-	// other's reach: the other, first in the press, finds nothing and the
-	// hero is not offered.
+	// other's reach: the other finds nothing and the hero is not offered.
 	keep, ro := cells[2], int32(other.ScanRange)
 	if d := keep.X - other.X; d <= ro && -d <= ro && keep.Y-other.Y <= ro && other.Y-keep.Y <= ro {
 		t.Fatalf("fixture: sack %+v is in the other hero %+v's reach", keep, other)
@@ -221,7 +221,7 @@ func TestSecondGameCollectKeyOffersOnlyTheFirstAdmittedMember(t *testing.T) {
 	if q := f.live.pending; len(q) != 0 || w.Hash() != before {
 		t.Fatalf("P with the first member's search empty queued %+v, want nothing", q)
 	}
-	pressCollect(f.live, hero, other)
+	pressCollect(f.live, hero)
 	if q := f.live.pending; len(q) != 1 || q[0].Entity != hero.ID || q[0].X != keep.X || q[0].Y != keep.Y {
 		t.Fatalf("P queued %+v, want the hero %d's pickup at %+v", q, hero.ID, keep)
 	}
@@ -238,9 +238,9 @@ func TestSecondGameCollectKeyOffersOnlyTheFirstAdmittedMember(t *testing.T) {
 }
 
 func TestSecondGameCollectStopsAtAMoveOrder(t *testing.T) {
-	f, _, hero, other, cells := collectRowMission(t)
+	f, _, hero, _, cells := collectRowMission(t)
 	w := f.live.world
-	pressCollect(f.live, hero, other)
+	pressCollect(f.live, hero)
 	tickUntil(f.live, 300, func() bool {
 		e, _ := w.Entity(hero.ID)
 		return len(w.Sacks()) == 3 && e.PendingOrder.Collect && e.PendingOrder.X == cells[1].X
@@ -278,14 +278,14 @@ func loadCollectSAV(t *testing.T, raw []byte) (*FrontEnd, *ui.App) {
 // a take its orphan list differs after LOAD as for a plain pickup, so that
 // case compares actors, sacks and purse instead of the hash.
 func TestSecondGameCollectContinuesAfterSAVLoad(t *testing.T) {
-	f, app, hero, other, cells := collectRowMission(t)
+	f, app, hero, _, cells := collectRowMission(t)
 	start := secondPageSave(t, f, app)
 	for _, afterTake := range []bool{false, true} {
 		var runs [2]*mapWorld
 		for k := range runs {
 			g, gapp := loadCollectSAV(t, start)
 			w := g.live.world
-			pressCollect(g.live, hero, other)
+			pressCollect(g.live, hero)
 			first := w.Tick() + 3
 			tickUntil(g.live, 300, func() bool {
 				e, _ := w.Entity(hero.ID)

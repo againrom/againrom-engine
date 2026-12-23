@@ -84,8 +84,8 @@ func monitorSize() (int, int) {
 // reachable in a test with no window. Update stays a gatherer with no logic of
 // its own.
 type appInput struct {
-	// AnyKey is used only by the cutscene overlay (VIDEO-036). Other screens
-	// continue to consume their named controls rather than arbitrary keys.
+	// AnyKey is used by the cutscene overlay (VIDEO-036) and by a world map
+	// whose AnyKeySkips is set. Other screens consume their named controls.
 	AnyKey  bool
 	AnyHeld bool
 	Keys    []ebiten.Key // pressed this tick, for the Keys page's capture
@@ -2239,8 +2239,9 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 			if grab := a.flow.grab; grab != nil {
 				if in.GrabReply {
 					if v.selectionSummary()&selSummaryNeutral == 0 {
-						for k, id := range v.marked() {
-							grab(id, k, 0, GrabCollect)
+						ids := v.marked()
+						for k, id := range ids {
+							grab(id, k, len(ids)-1-k, GrabCollect)
 						}
 					}
 				} else {
@@ -2362,8 +2363,8 @@ func (a *App) stepMenu(in appInput) (exit bool) {
 			a.openCutsceneLibrary()
 		case menu.ActionCredits:
 			a.openCredits(ScreenMenu)
-		case menu.ActionMultiplayer:
-			a.flow.openCharacters()
+		case menu.ActionMultiplayer, menu.ActionServer:
+			a.flow.openCharacters(a.assets.Binding(released).Action == menu.ActionServer)
 		case menu.ActionExit:
 			return true
 		}
@@ -2788,10 +2789,13 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			world.WorldMapMove(-worldMapList.key)
 		case wheel > 0 || key > 0:
 			world.WorldMapMove(+worldMapList.key)
-		case in.Enter:
+		case in.Enter, in.AnyKey && world.WorldMapView().AnyKeySkips:
 			a.flow.applyTownAction(world.WorldMapChoose())
 			a.syncViewerLayout()
-		case in.PrimaryReleased && a.hasTownCursor:
+		case in.PrimaryPressed && a.hasTownCursor:
+			// The map acts at the press (MOVE-319, R2-ENGINE-428); the release
+			// belongs to it wherever the action leads.
+			a.suppressPrimaryRelease = true
 			a.flow.applyTownAction(world.WorldMapClick(a.townCursor))
 			a.syncViewerLayout()
 		}

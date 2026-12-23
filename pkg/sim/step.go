@@ -232,6 +232,10 @@ const (
 	// KindChooseInn is the visitor's choice at the Inn: the visit as KindOpenInn
 	// names it and Group the request.
 	KindChooseInn uint8 = 0x50
+	// KindPassInnTime is an Againrom command with no original opcode: X
+	// milliseconds of real time the ticks did not count pass on the time limit
+	// of every open delivery. It is applied before entity lookup.
+	KindPassInnTime uint8 = 0x52
 )
 
 // OrderGuard, OrderStandGround and OrderSupport are the values KindGroupStance's

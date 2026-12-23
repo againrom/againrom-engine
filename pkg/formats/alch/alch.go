@@ -20,12 +20,26 @@ const (
 	HeaderSize = 0x8c
 	// FlagShort is flag bit 0: the writer stops after the header.
 	FlagShort = 1
+	// SessionKey is the list key the application holds before a server sends
+	// one (HERO-242).
+	SessionKey = 0
 )
 
 // Header is what the character list reads: the name's bytes in the install's
 // code page, cut at the first NUL.
 type Header struct {
 	Name []byte
+	// ListKey is the dword at file +0x6c.
+	ListKey uint32
+}
+
+// ListedUnder reports ErrOwner when the list held under key leaves the file
+// out (MENU-168).
+func (h Header) ListedUnder(key uint32) error {
+	if h.ListKey != key {
+		return ErrOwner
+	}
+	return nil
 }
 
 // Character is a file's fields in the writer's order. Stats are the four
@@ -51,12 +65,15 @@ var (
 	ErrTag  = errors.New("alch: not a character file")
 	ErrSize = errors.New("alch: shorter than the character header")
 	ErrName = errors.New("alch: the name does not fit its 32-byte field")
+	// ErrOwner is a file another server's list key owns.
+	ErrOwner = errors.New("alch: the character belongs to another server")
 )
 
-// ReadHeader checks the tag and the header size and answers the name.
+// ReadHeader checks the tag and the header size and answers the name and the
+// list key.
 func ReadHeader(b []byte) (Header, error) {
 	c, err := Read(b)
-	return Header{Name: c.Name}, err
+	return Header{Name: c.Name, ListKey: binary.LittleEndian.Uint32(c.Store90[8:])}, err
 }
 
 // Read checks the tag and the header size and answers the file's fields.

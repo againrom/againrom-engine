@@ -36,10 +36,19 @@ func (w *World) SeatHuman(slot uint32) {
 // AdmitHumans gives each human seated above the map's roster the relations of
 // the roster's Self entry at slot self, both ways with slots 2 to 15; Self
 // gives it sight, and two seats are at 0 both ways (R2-ENGINE-5555,
-// R2-ENGINE-2073). A roster with no Self, self 0, admits with none.
+// R2-ENGINE-2073). A roster with no Self, self 0, admits with none. The
+// Russian server's deathmatch copies nothing: a seat and a computer Player
+// start hostile both ways (R2-ENGINE-4443, R2-ENGINE-4442).
 func (w *World) AdmitHumans(self uint32, seats []uint32) {
+	joins := w.build.SessionRounds && w.build.SessionMap && w.build.GameType == GameDeathmatch
 	for _, seat := range seats {
-		if self != 0 {
+		for slot := uint32(1); joins && slot <= 16; slot++ {
+			if !slices.Contains(seats, slot) {
+				w.relations.Set(slot, seat, relationHostile)
+				w.relations.Set(seat, slot, relationHostile)
+			}
+		}
+		if self != 0 && !joins {
 			for slot := uint32(2); slot <= 15; slot++ {
 				w.relations.Set(slot, seat, w.relations.Byte(slot, self))
 				w.relations.Set(seat, slot, w.relations.Byte(self, slot))

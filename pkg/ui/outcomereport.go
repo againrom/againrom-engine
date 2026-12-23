@@ -20,9 +20,9 @@ type OutcomeGeometry struct {
 	TitleTop int
 	// TitleLeft starts the title at the text box's left edge.
 	TitleLeft bool
-	// TitleInk is the title's ink when its alpha is nonzero.
-	TitleInk color.RGBA
-	Fit      pageFit
+	// Ink draws the page's title and text when its alpha is nonzero.
+	Ink color.RGBA
+	Fit pageFit
 }
 
 // pageFit is a page whose height follows its body: the text ends under its
@@ -65,7 +65,10 @@ func (g OutcomeGeometry) onto(l, base Dialog) Dialog {
 	l.Button = pick(g.Button, base.Button)
 	l.SecondaryButton = pick(g.Secondary, base.SecondaryButton)
 	l.FrameInset, l.CenterText = g.FrameInset, g.CenterText
-	l.TitleTop, l.TitleLeft, l.TitleInk, l.Fit = g.TitleTop, g.TitleLeft, g.TitleInk, g.Fit
+	l.TitleTop, l.TitleLeft, l.Fit = g.TitleTop, g.TitleLeft, g.Fit
+	if g.Ink.A != 0 {
+		l.TextColor = g.Ink
+	}
 	return l
 }
 
@@ -85,12 +88,13 @@ func SecondGameOutcomeReport() OutcomeReport {
 			Secondary:  image.Rect(40, 108, 248, 132),
 			FrameInset: dialogShadowBand,
 			CenterText: true,
+			Ink:        messageInkColor(MessageGrey),
 		},
 		Failure: OutcomeGeometry{
 			Box:        fail.Rectangle,
 			TitleTop:   44,
 			TitleLeft:  true,
-			TitleInk:   messageInkColor(MessageGrey),
+			Ink:        messageInkColor(MessageGrey),
 			Text:       image.Rect(40, 68, w-40, h-76),
 			Button:     image.Rect(w/8, h-96, 7*w/8, h-72),
 			Secondary:  image.Rect(w/8, h-72, 7*w/8, h-48),

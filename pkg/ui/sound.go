@@ -24,6 +24,7 @@ const (
 	UISoundBookToggle      UISoundSlot = 7
 	UISoundCommandPanel    UISoundSlot = 8
 	UISoundMissionComplete UISoundSlot = 14
+	UISoundQuestNotice     UISoundSlot = 15
 	UISoundMissionFailed   UISoundSlot = 16
 	UISoundOptionsTest     UISoundSlot = 100
 )

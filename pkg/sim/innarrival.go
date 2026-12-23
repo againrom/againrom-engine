@@ -7,6 +7,33 @@ import (
 
 func (w *World) innTime() uint32 { return uint32(w.tick * 1000 / 16) }
 
+// InnTimeRuns reports an open quest under a time limit.
+func (w *World) InnTimeRuns() bool {
+	return slices.ContainsFunc(w.inn.InnQuests, InnQuest.timeRuns)
+}
+
+func (q InnQuest) timeRuns() bool {
+	row, _ := innKindOf(q.Kind)
+	return q.State == innActive && row.has(traitTimed)
+}
+
+// expired is the original's raw compare (R2-ENGINE-2367); a start passInnTime
+// moved before the clock's zero stands above now and counts the span.
+func (q InnQuest) expired(now uint32) bool {
+	limit := q.Duration * 1000 >> 4
+	return now >= q.Start+limit || q.Start > now && now-q.Start >= limit
+}
+
+// passInnTime moves the start of every running limit back by ms, so the limit
+// follows the real clock the original reads (R2-ENGINE-5405).
+func (w *World) passInnTime(ms int32) {
+	for i := range w.inn.InnQuests {
+		if q := &w.inn.InnQuests[i]; q.timeRuns() {
+			q.Start -= uint32(ms)
+		}
+	}
+}
+
 func (w *World) periodicBuildings(obs *castObs) {
 	w.rechargeStructures()
 	w.ageInnOffers()
@@ -192,7 +219,7 @@ func (w *World) arriveInnQuest(q *InnQuest, event innArrival, now uint32) {
 	case row.escorted() && !event.unitAlive:
 		return
 	case row.carried() && event.carrier != q.Owner,
-		row.has(traitTimed) && now >= q.Start+(q.Duration*1000>>4):
+		row.has(traitTimed) && q.expired(now):
 		q.fail()
 		return
 	}

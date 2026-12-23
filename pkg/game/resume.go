@@ -446,7 +446,15 @@ func (f *FrontEnd) SaveSeams(store SaveStore, orig OriginalStore, now func() tim
 // unless raw is set; the install's rows are never altered.
 func (f *FrontEnd) saveRows(store SaveStore, orig OriginalStore, drawable bool) []ui.SaveEntry {
 	if g := f.savedGame(); filesOf(g).ownSaves {
-		return ownSaveRows(ownGameSaves(store.Dir, store.Selector, g), localOriginalSaveToken)
+		// The install's saves of the game stand after the engine's own, by
+		// bare name as the first game's do; their hint names their folder
+		// (DIV-3077).
+		out := ownSaveRows(ownGameSaves(store.Dir, store.Selector, g), localOriginalSaveToken)
+		installed := ownSaveRows(gameSaves(saveScan{Dir: orig.Dir, Regular: true, OfGame: true, Game: g}, orig.Selector), filepath.Base)
+		for i := range installed {
+			installed[i].Detail += "  " + f.Words.Engine.Text("save.installed")
+		}
+		return append(out, installed...)
 	}
 	var out []ui.SaveEntry
 	// Decode stored labels at the seam; SaveStore.List retains header bytes.
@@ -473,7 +481,8 @@ func (f *FrontEnd) saveRows(store SaveStore, orig OriginalStore, drawable bool) 
 // reading more than the first save that opens.
 func (f *FrontEnd) anyLoadableSaveRow(store SaveStore, orig OriginalStore) bool {
 	if g := f.savedGame(); filesOf(g).ownSaves {
-		return len(scanSaves(saveScan{Dir: store.Dir, Bounded: true, Regular: true, OfGame: true, Game: g, First: true})) != 0
+		return len(scanSaves(saveScan{Dir: store.Dir, Bounded: true, Regular: true, OfGame: true, Game: g, First: true})) != 0 ||
+			len(scanSaves(saveScan{Dir: orig.Dir, Regular: true, OfGame: true, Game: g, First: true})) != 0
 	}
 	return len(scanSaves(saveScan{Dir: store.Dir, Bounded: true, First: true})) != 0 ||
 		len(scanSaves(saveScan{Dir: orig.Dir, First: true})) != 0

@@ -270,8 +270,14 @@ func anyGameSave(dir string) bool {
 // Asg& envelope with the game named in its current-session leaf. Its quick
 // and timed saves are listed beside game*.sav (DIV-2404, DIV-3079).
 func ownGameSaves(dir string, selector int, g base.Game) []SaveEntry {
+	return gameSaves(saveScan{Dir: dir, Bounded: true, Regular: true, OfGame: true, Game: g}, selector)
+}
+
+// gameSaves are the entries of scan, labelled as the second game's pages draw
+// them.
+func gameSaves(scan saveScan, selector int) []SaveEntry {
 	var out []SaveEntry
-	for _, e := range scanSaves(saveScan{Dir: dir, Bounded: true, Regular: true, OfGame: true, Game: g}) {
+	for _, e := range scanSaves(scan) {
 		out = append(out, SaveEntry{Name: e.Name, Label: asciiLabel(e.Label, selector), Mod: e.Mod})
 	}
 	return out

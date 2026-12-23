@@ -28,19 +28,30 @@ func (mw *mapWorld) waitingHero() (sim.EntityID, bool) {
 	return 0, false
 }
 
+// returnHero is Space over a fallen hero: the request the next outcome pass
+// takes (settleHeroFall).
 func (mw *mapWorld) returnHero() bool {
-	id, ok := mw.waitingHero()
-	if !ok {
+	if _, ok := mw.waitingHero(); !ok {
 		return false
 	}
+	mw.mission.returnAsked = true
+	return true
+}
+
+// sendReturn queues the waiting hero's return from the cell of his last Shop
+// or Inn entry, else from a new draw of the map's drop cells (R2-ENGINE-1865).
+func (mw *mapWorld) sendReturn() {
+	id, ok := mw.waitingHero()
+	if !ok {
+		return
+	}
 	m := mw.mission
-	at := m.state.Start.Drop
-	if m.hasReturnCell {
-		at = m.returnCell
+	at := m.returnCell
+	if !m.hasReturnCell {
+		at, _ = mapload.DrawDrop(m.state.Start.Drops, sim.NewDraws(mw.world.Tick()))
 	}
 	mw.pending = append(mw.pending, sim.ReturnHero(id, sim.CellPoint{X: at.X, Y: at.Y}))
 	m.returning = append(m.returning, id)
-	return true
 }
 
 func (mw *mapWorld) noteReturnCell(id sim.EntityID) {
@@ -93,7 +104,9 @@ func (mw *mapWorld) offerReturn() {
 
 // settleHeroFall is the fall of the session's hero: health of zero or below
 // is death, and a body above -10 is taken to -10 at once so the return is
-// offered without the wait. The fall rule runs once before the body is torn down.
+// offered without the wait. The fall rule runs once after the body is torn
+// down. The first outcome pass, one in sixteen ticks, that finds him down marks
+// the death and a later one takes Space's request (R2-ENGINE-3734).
 func (mw *mapWorld) settleHeroFall() {
 	m := mw.mission
 	if m == nil || mw.world == nil {
@@ -111,19 +124,25 @@ func (mw *mapWorld) settleHeroFall() {
 		}
 		down = true
 		if e.CorpseRemoved() {
-			continue
-		}
-		if !m.fellWritten {
-			m.fellWritten = true
-			if m.buildings.fell != nil {
-				m.buildings.fell(mw)
+			if !m.fellWritten {
+				m.fellWritten = true
+				if m.buildings.fell != nil {
+					m.buildings.fell(mw)
+				}
 			}
+			continue
 		}
 		if !e.InLife(sim.LifeBones) {
 			mw.pending = append(mw.pending, sim.Damage(id, e.HP+sessionHeroFallHealth))
 		}
 	}
-	if !down {
-		m.fellWritten = false
+	switch pass := mw.world.Tick()%16 == 14; {
+	case !down:
+		m.fellWritten, m.fallMarked, m.returnAsked = false, false, false
+	case pass && !m.fallMarked:
+		m.fallMarked = true
+	case pass && m.returnAsked:
+		m.returnAsked = false
+		mw.sendReturn()
 	}
 }

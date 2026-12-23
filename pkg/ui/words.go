@@ -90,11 +90,13 @@ type Words struct {
 	// arena round ended by its time (R2-ENGINE-5617).
 	MapChangeIn   [2]string
 	RoundTimeOver string
-	// QuestDone, QuestFailed and QuestReward are the lines a finished quest,
-	// a failed quest and its payment post; the reward line takes gold,
-	// experience and the item count (DIV-5310).
+	// QuestDone, QuestFailed and QuestLost are patch.txt rows 0x59, 0x5b and
+	// 0x5c, the lines a finished quest, a failed one and one that can no
+	// longer be completed post (R2-ENGINE-4523). QuestReward is its payment's
+	// line, with gold, experience and the item count (DIV-5310).
 	QuestDone   string
 	QuestFailed string
+	QuestLost   string
 	QuestReward string
 	// QuestNone is the one line of the QUESTS card with no quest; QuestReturn
 	// the line posted once a quest is done and its reward not taken.
@@ -336,6 +338,7 @@ func AuthoredWords() Words {
 		RoundTimeOver:       "The round's time is over.",
 		QuestDone:           "You have completed the quest",
 		QuestFailed:         "You have failed the quest",
+		QuestLost:           "The quest can no longer be completed",
 		QuestNone:           "NO QUESTS",
 		QuestReturn:         "Return back to the Inn to get a reward!",
 		QuestReward:         "Reward: %d gold, %d experience, %d items",

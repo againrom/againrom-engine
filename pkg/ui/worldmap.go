@@ -114,7 +114,9 @@ type WorldMapView struct {
 	Cursor string
 	// PointerPicks reports that the pointer targets the nearest record and a
 	// press travels to it, rather than the scroll cards choosing.
-	PointerPicks  bool
+	PointerPicks bool
+	// AnyKeySkips reports that every key acts as Enter does on the map.
+	AnyKeySkips   bool
 	Scroll        [3]image.Image
 	Pressed       [3]image.Image
 	Font          *rendertext.Font

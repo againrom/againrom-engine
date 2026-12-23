@@ -366,9 +366,10 @@ func TestOutpostRunsItsActionAtBuildAndAfterEachReturn(t *testing.T) {
 	w.DeclareOutposts(OutpostMap{Runs: true, Entries: []OutpostEntry{
 		{Group: 7, Percent: 1, Flags: 1, Action: 2}, {Group: 8, Percent: 1, Action: 0},
 	}})
-	if o := outpostOf(t, w, 2, 7); !o.HasAction || o.Action != 2 {
-		t.Fatalf("group 7 Outpost = %+v, want action slot 2", o)
+	if o := outpostOf(t, w, 2, 7); !o.HasAction || o.Action != 2 || w.registerAt(2) != 0 {
+		t.Fatalf("group 7 Outpost = %+v, register 2 = %d, want action slot 2 not run by the build itself", o, w.registerAt(2))
 	}
+	w.RunBuiltOutpostActions()
 	if got := [2]int32{w.registerAt(1), w.registerAt(2)}; got != [2]int32{0, 1} {
 		t.Fatalf("after the build registers 1, 2 = %v, want [0 1]", got)
 	}

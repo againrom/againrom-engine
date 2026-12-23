@@ -78,6 +78,11 @@ func (mw *mapWorld) cheatPlayerName(owner uint32) string {
 	if owner == mw.localSlot && mw.mission != nil && len(mw.mission.party) != 0 {
 		return mw.mission.party[0].Name
 	}
+	if mw.lockstep != nil && mw.mission != nil && mw.mission.state != nil && mw.world.HumanOwner(owner) {
+		if party, _ := partyOf(mw.mission.state, owner); len(party) != 0 && party[0].Name != "" {
+			return party[0].Name
+		}
+	}
 	return strconv.FormatUint(uint64(owner), 10)
 }
 

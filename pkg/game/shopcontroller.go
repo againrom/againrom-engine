@@ -16,6 +16,9 @@ import (
 // game's city graph is the session's own state, absent in the second game,
 // so a page move runs as the city transaction only where the graph exists.
 type shopController struct {
+	// refusedDeal: the gesture asked for a purchase the page refused, which on
+	// a map asks for the character write as a done one does (R2-ENGINE-4132).
+	refusedDeal bool
 	// sess and in are the campaign the page trades in and its install.
 	sess *CampaignSession
 	in   *InstallResources

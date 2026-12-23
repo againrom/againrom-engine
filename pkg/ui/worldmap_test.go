@@ -283,20 +283,29 @@ func TestApplicationDrivesAndDrawsTheWorldMapThroughTown(t *testing.T) {
 	}
 	card := WorldMapCardRect(0)
 	p := image.Pt((card.Min.X+card.Max.X)/2, (card.Min.Y+card.Max.Y)/2)
-	step(appInput{CursorX: p.X, CursorY: p.Y, PrimaryReleased: true})
+	step(appInput{CursorX: p.X, CursorY: p.Y, PrimaryPressed: true})
 	if !reflect.DeepEqual(town.clicks, []image.Point{p}) || town.ticks != 1 {
 		t.Fatalf("world map clicks=%v ticks=%d, want one of each", town.clicks, town.ticks)
 	}
-	step(appInput{Down: true, CursorX: p.X, CursorY: p.Y})
+	step(appInput{Down: true, AnyKey: true, CursorX: p.X, CursorY: p.Y, PrimaryReleased: true})
 	step(appInput{WheelY: 1, CursorX: p.X, CursorY: p.Y})
-	step(appInput{Up: true, CursorX: p.X, CursorY: p.Y})
-	step(appInput{Enter: true, CursorX: p.X, CursorY: p.Y})
-	if !reflect.DeepEqual(town.moves, []int{1, -1, -1}) || town.chooses != 1 || town.ticks != 5 {
-		t.Fatalf("moves=%v chooses=%d ticks=%d", town.moves, town.chooses, town.ticks)
+	step(appInput{Up: true, AnyKey: true, CursorX: p.X, CursorY: p.Y})
+	step(appInput{Enter: true, AnyKey: true, CursorX: p.X, CursorY: p.Y})
+	if !reflect.DeepEqual(town.moves, []int{1, -1, -1}) || len(town.clicks) != 1 || town.chooses != 1 || town.ticks != 5 {
+		t.Fatalf("moves=%v clicks=%d chooses=%d ticks=%d", town.moves, len(town.clicks), town.chooses, town.ticks)
+	}
+	// Another key does nothing on a map that names its keys, and acts as
+	// Enter on one that takes every key.
+	for i, skips := range []bool{false, true} {
+		town.view.AnyKeySkips = skips
+		a.step(appInput{AnyKey: true, CursorX: p.X, CursorY: p.Y}, now)
+		if town.chooses != 1+i {
+			t.Fatalf("any key skips %v: %d chooses", skips, town.chooses)
+		}
 	}
 	a.canvas = ebiten.NewImage(frame.W, frame.H)
 	a.drawTown()
-	if len(town.hovers) != 5 {
+	if len(town.hovers) != 7 {
 		t.Fatalf("hover updates = %d, want one per driven frame", len(town.hovers))
 	}
 }

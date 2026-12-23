@@ -275,14 +275,18 @@ func (g innGates) near(e Entity, bound int32) bool {
 	return int32(byte(cellOf(&e).chebyshevTo(cell{x: g.site.Col, y: g.site.Row}))) < bound
 }
 
-// innLevel is a unit's level byte: the map's value for a placed unit, 1 for
-// a unit made after the map loaded (R2-ENGINE-3973).
+// innLevel is a unit's level byte: the face a unit built from a Units row
+// carries, else the map's value for a placed unit and 1 for one made after
+// the map loaded; a row's -1 is no value (R2-ENGINE-3973).
 func (w *World) innLevel(e Entity) uint8 {
-	if i := int(e.ID); i >= 0 && i < len(w.innMap.Levels) {
-		return w.innMap.Levels[i]
-	}
 	if w.innMap.Levels == nil {
 		return 0
+	}
+	if b := e.SourceBinding; !e.Humanoid && b.Class != 0 && b.Face != 0 && b.Face != 0xff {
+		return b.Face
+	}
+	if i := int(e.ID); i >= 0 && i < len(w.innMap.Levels) {
+		return w.innMap.Levels[i]
 	}
 	return 1
 }
@@ -900,42 +904,38 @@ func (BuildingVisit) InnPrize(w *World, o InnOption) (ItemInstance, bool) {
 	return q.Prizes[o.prize].Clone(), true
 }
 
-// innSendTargets sends the units an intercept or raid quest names to walk to
-// its Inn, as the quest text says they do: a unit or the members of a group
-// the quest fails on once it is near the Inn.
+// innSendTargets gives the whole group of the unit an intercept names, or the
+// group a raid names, programme 2 toward the Inn, and marks it active: its
+// members walk there and fight what they see (R2-ENGINE-4520, R2-ENGINE-1985).
 func (w *World) innSendTargets(q InnQuest) {
 	row, _ := innKindOf(q.Kind)
-	var indices []int
+	var g *SavedGroup
 	switch row.post {
 	case postUnit:
-		if i := indexOfEntity(w.entities, EntityID(q.Subject)); i >= 0 {
-			indices = []int{i}
-		}
+		g = w.savedGroupFor(EntityID(q.Subject))
 	case postGroup:
-		indices = w.innMembers(q.Party, q.Subject)
-	default:
+		if members := w.innMembers(q.Party, q.Subject); len(members) != 0 {
+			g = w.savedFormationGroup(members)
+		}
+	}
+	at := slices.IndexFunc(w.innMap.Sites, func(site InnSite) bool { return site.Key == q.Giver })
+	if g == nil || at < 0 {
 		return
 	}
-	for _, site := range w.innMap.Sites {
-		if site.Key != q.Giver {
-			continue
+	site := w.innMap.Sites[at]
+	goal := cell{site.Col, site.Row}
+	if si := indexOfStructure(w.structures, site.Structure); si >= 0 {
+		if use, _ := structureUseGoal(w.structures[si]); use.chebyshevTo(goal) <= 4 {
+			goal = use
 		}
-		for _, i := range indices {
-			if !w.entities[i].Alive() || w.stoneCursed(i) {
-				continue
-			}
-			w.cancelScroll(i)
-			w.dropCastApproach(i)
-			goal := cell{site.Col, site.Row}
-			if si := indexOfStructure(w.structures, site.Structure); si >= 0 {
-				goal, _ = structureUseGoal(w.structures[si])
-				if goal.chebyshevTo(cell{site.Col, site.Row}) > 4 {
-					goal = cell{site.Col, site.Row}
-				}
-			}
-			w.attachMoveOrder(i, goal.x, goal.y, false)
-			w.leaveSupport(i)
-		}
-		return
 	}
+	members, _ := w.savedLiving(g)
+	for _, i := range members {
+		w.cancelScroll(i)
+		w.dropCastApproach(i)
+		w.leaveSupport(i)
+	}
+	setGroupWords(w, g, members, rowOrderToCell, groupValues{order: orderSwarm, commanded: goal})
+	setGroupWords(w, g, nil, rowNamed, groupValues{})
+	w.setROM2GroupForced(g.Owner.Owner, g.Selector, true)
 }

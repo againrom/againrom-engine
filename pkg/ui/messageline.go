@@ -208,6 +208,9 @@ func (v *Viewer) MessageLines() []MessageLine {
 	return lines
 }
 
+// PlayerPaused reports the player's own pause, not a menu's stop.
+func (v *Viewer) PlayerPaused() bool { return v.playerPaused }
+
 func (v *Viewer) setPlayerPaused(paused bool) {
 	if v.playerPaused != paused {
 		v.playerPaused = paused

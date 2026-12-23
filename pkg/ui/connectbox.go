@@ -108,7 +108,10 @@ var (
 type connection struct {
 	stage     connectStage
 	character string
-	run       dialogRun
+	// creates is a page the menu's Server button opened: Create or Join Game
+	// is answered with Create and never shown.
+	creates bool
+	run     dialogRun
 	// selectRun is Select Connection's window beneath TCP/IP Settings
 	// (DIV-6200): drawn without focus or hover, it takes no input.
 	selectRun dialogRun
@@ -296,7 +299,8 @@ func (f *flow) showConnection(stage connectStage) {
 
 // answerConnection takes the open box's answer: Ok goes one box on, Cancel
 // one box back, and Select Connection's Cancel shows the character page.
-// Create opens the character's map choice; Games and Join do nothing.
+// Create opens the character's map choice, on a page of the Server button Ok
+// in TCP/IP Settings does; Games and Join do nothing.
 func (f *flow) answerConnection(answer int) {
 	c := &f.loadUI.connect
 	switch {
@@ -304,6 +308,9 @@ func (f *flow) answerConnection(answer int) {
 		f.showConnection(connectSettings)
 	case c.stage == connectSelect:
 		f.showConnection(connectClosed)
+	case c.stage == connectSettings && answer == 0 && c.creates:
+		f.showConnection(connectClosed)
+		f.chooseCharacterMap(c.character)
 	case c.stage == connectSettings && answer == 0:
 		f.showConnection(connectGames)
 	case c.stage == connectSettings:
@@ -319,6 +326,10 @@ func (f *flow) answerConnection(answer int) {
 		f.startGame()
 	case c.stage == connectLobby && answer > connectCreate:
 		f.closeGame()
+		if c.creates {
+			f.showConnection(connectSettings)
+			return
+		}
 		f.showConnection(connectGames)
 	case c.stage == connectRename && answer == 0:
 		f.renameCharacter()

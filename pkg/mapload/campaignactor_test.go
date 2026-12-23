@@ -52,7 +52,7 @@ func TestNamedCampaignActorDoesNotResolveThroughAnotherRowsServerID(t *testing.T
 	}
 }
 
-func TestCampaignHireHumansRowAboveTheTokenByteTakesItsTypesFirstRow(t *testing.T) {
+func TestCampaignHireKeepsItsOwnHumansRow(t *testing.T) {
 	keyed := func(key, typ int32) []int32 {
 		p := composedHumanRow(typ, 1, 0)
 		p[24] = key
@@ -72,16 +72,13 @@ func TestCampaignHireHumansRowAboveTheTokenByteTakesItsTypesFirstRow(t *testing.
 		identity int
 		name     string
 		row      uint16
-	}{{1, "hire thirty", 5}, {2, "narrow hire", 200}} {
+	}{{1, "hire thirty", 264}, {2, "narrow hire", 200}, {3, "no narrow row", 290}} {
 		p, ok := mapload.CampaignActor(tbl, mapload.CampaignActorSpec{Profile: profile, Identity: tc.identity, Stage: 30, Hire: true}, nil)
-		if !ok || p.Name != tc.name || p.DefinitionRow != tc.row || p.Class != 15 {
+		if !ok || p.Name != tc.name || p.DefinitionRow != tc.row {
 			t.Fatalf("hire %d: name %q row %d class %d ok %v, want %q row %d", tc.identity, p.Name, p.DefinitionRow, p.Class, ok, tc.name, tc.row)
 		}
 		if got := mapload.PartyHumanRow(p, mapload.PartyMember{}, tbl); got != int(tc.row) {
 			t.Fatalf("hire %d: party row %d, want %d", tc.identity, got, tc.row)
 		}
-	}
-	if p, ok := mapload.CampaignActor(tbl, mapload.CampaignActorSpec{Profile: profile, Identity: 3, Stage: 30, Hire: true}, nil); ok {
-		t.Fatalf("a hire whose TypeID has no row below 256 resolved: %+v", p)
 	}
 }

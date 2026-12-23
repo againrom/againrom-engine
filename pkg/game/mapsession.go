@@ -412,9 +412,8 @@ func heroStands(ms *Mission, slot uint32) bool {
 	return ok && hero.Alive()
 }
 
-// fell writes the character at the hero's fall, with what he held and earned
-// up to that moment (R2-ENGINE-1868); the writer runs before the body is torn
-// down and before the return penalty.
+// fell writes the character at the hero's death, after his things went into the
+// sack and before the return penalty (R2-ENGINE-1868, R2-ENGINE-5559).
 func (s *mapSession) fell(mw *mapWorld) {
 	if s.write != nil && mw != nil && mw.mission != nil && mw.mission.state != nil {
 		s.write(mw.mission.state)

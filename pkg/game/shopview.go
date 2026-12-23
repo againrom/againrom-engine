@@ -945,6 +945,7 @@ func (t *shopController) shopButton(i int) ui.TownAction {
 		}
 		if int32(t.sess.Town.Gold()) < total || !t.shopBuyFits() {
 			t.keeper(shopKeeperRefused)
+			t.refusedDeal = true
 			a := t.shopBuy()
 			t.play("buy-short")
 			return a

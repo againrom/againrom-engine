@@ -405,7 +405,7 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 		return v
 	}
 	v.FlagAt, v.CrossAt, v.AvailableAt = mode.Party.place(), d.Cross.place(), d.Task.place()
-	v.PointerPicks = d.Pick == "nearest"
+	v.PointerPicks, v.AnyKeySkips = d.Pick == "nearest", d.AnyKeySkips
 	// Rule markers stand over the route dots (R2-ENGINE-429); registry
 	// pictures are whole-map overlays beneath them.
 	v.MarkersOverRoute = len(d.Markers) > 0

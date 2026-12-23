@@ -564,6 +564,7 @@ func (t *townScreen) settleMissionDeal(act func() ui.TownAction) ui.TownAction {
 	}
 	shop, bag, gold := cloneShopMutation(t.deal()), cloneItemInstances(*v.pack), t.sess.Town.gold
 	party, drunk := mapload.CloneParty(t.sess.Carried), t.drunkLog()
+	t.refusedDeal = false
 	a := act()
 	if t.visit != v {
 		return a
@@ -573,7 +574,11 @@ func (t *townScreen) settleMissionDeal(act func() ui.TownAction) ui.TownAction {
 		t.setDrunkLog(drunk)
 		t.composeShopFaces()
 		v.keepStock(t.deal())
+		v.live.mission.buildings.dealt(v.live)
 		return ui.TownAction{}
+	}
+	if t.refusedDeal {
+		v.live.mission.buildings.dealt(v.live)
 	}
 	return a
 }

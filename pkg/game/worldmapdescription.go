@@ -43,6 +43,9 @@ type WorldMapDescription struct {
 	Preview bool `json:"preview"`
 	// SkipAtStart lets a skip finish a travel before its first reveal.
 	SkipAtStart bool `json:"skip-at-start"`
+	// AnyKeySkips lets every key skip a travel; without it only Enter does,
+	// and Up and Down under the nearest pick (MENU-233, R2-ENGINE-428).
+	AnyKeySkips bool `json:"any-key-skips"`
 	// Ball names the route dot; Cross the travel target sheet.
 	Ball  string        `json:"ball"`
 	Cross WorldMapPlace `json:"cross"`

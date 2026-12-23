@@ -50,6 +50,10 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			}
 			continue
 		}
+		if c.Kind == KindPassInnTime {
+			w.passInnTime(c.X)
+			continue
+		}
 		if c.Kind == KindDocumentRead {
 			w.applyDocumentRead(c.X, c.Y)
 			continue

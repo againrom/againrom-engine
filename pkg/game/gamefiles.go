@@ -346,7 +346,7 @@ var firstGameFiles = gameFiles{
 var sessionMenuConduct = ui.GameMenuConduct{EndQuestFocus: 1, AbortGameFocus: 2}
 
 var secondGameMenu = ui.GameMenuProfile{Session: &sessionMenuConduct, Rows: ui.SecondGameMenuRows, TownRootPanel: image.Rect(100, 100, 540, 440),
-	NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 64}, ShadowInPanel: true,
+	NativeMissionWindows: true, MissionBackdrop: color.RGBA{A: 48}, ShadowInPanel: true,
 	EndQuestFocus: 1, AbortGameFocus: 2,
 	DiplomacyColumns: []ui.DiplomacyColumn{ui.DiplomacyEnemy, ui.DiplomacyAlliance, ui.DiplomacyVisible, ui.DiplomacySilent},
 	// DiplomacyBars: seven other Players and the local row (R2-ENGINE-4487: no row dropped).

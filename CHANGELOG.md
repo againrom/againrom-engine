@@ -152,7 +152,6 @@ modder or developer can notice gets no entry.
 - [BASE] In a network game a hero who uses the Church leaves the session, as in the original: his character is saved, one to two seconds later his units leave the map, and Create or Join Game opens for him; before, the Church did nothing.
 - [BASE] In a network game the host now plays on when the other player leaves or loses the connection; before, the game ended for both. When the host leaves, it still ends for both.
 - [BASE] After a network game ends because the host left, the connection broke or the games differ, Create or Join Game opens instead of the bare character list.
-
 - [ROM1] In the school, Train and Exit now work while the trainers change places after you pick a hero of the other class, as in the original; only the skill pictures wait.
 - [BASE] A menu opened over the town no longer cuts its sounds off: the crowd, the horse and the rooms go on behind it, and only the pictures stand still, as in the original.
 - [ROM1] In the school you can go on stepping through the heroes until the trainers start to change places; each step puts the change off a moment more.
@@ -165,6 +164,25 @@ modder or developer can notice gets no entry.
 - [ROM1] In the inn the chosen figure moves a little slower, and one you leave stops where it is, as in the original; before, it jumped back to its first picture.
 - [ROM1] On the world map any click during the walk, on a mission's scroll too, brings the party to its goal at once, as in the original; before, a click on another scroll sent it elsewhere.
 - [ROM1] Back at the world map, the flag stands at the mission you chose last until you move the mouse, as in the original.
+- [BASE] The Server button of the main menu creates your own network game: choose a character, the connection and the map, as with Multiplayer and Create; before, the button did nothing.
+- [ROM2] The Load window also lists the saves that lie in the folder of the installed game, after the engine's own; the line below names their folder, and Delete never touches them. Load in the main menu opens when either folder holds a save.
+- [ROM2] The lines about a quest on the map now come from the installed game: accepted, completed and return to the inn, failed, or no longer possible, each for 5 seconds; before, a failed quest showed an English line, lines stood for 30 seconds, and an impossible quest vanished without a word.
+- [ROM2] The time given for a delivery between inns runs in real time, as in the original: a pause of the game no longer stops it, and a faster or slower game speed no longer changes it.
+- [BASE] In a network game a fallen hero comes back one or two seconds after his death at the earliest, as in the original; before, Space brought him back at once.
+- [BASE] A fallen hero of a network game who visited no shop or inn comes back at any of the map's start places, not always at the one he entered by.
+- [BASE] What a hero of a network game wore and carried when he died lies in the sack on the ground and no longer in his character file: leave the map without the sack and the things are gone, as in the original.
+- [ROM2] In deathmatch and teamplay under the Russian server's rules a hero comes back with every skill at 70.
+- [ROM2] With several heroes selected, the key that collects bags now sends the hero the original would send.
+- [BASE] After an Inn's intercept or raid quest is taken, the whole group of the named unit comes to the Inn and fights what it meets on the way; before, one unit walked there without a fight.
+- [BASE] A creature made by a spell, a script or an Inn's reward now counts in an Inn's hunt as the kind it is.
+- [ROM2] In deathmatch under the Russian server's rules a player starts hostile to every computer side.
+- [BASE] The `#summon` command places creatures only right beside the hero, as in the original, so a large number does not all appear.
+- [ROM2] The host of a network game can type `#locate name` to see on which cell the other player stands.
+- [ROM2] The travel on the world map is skipped by any key, not by a few; in both games a click there acts when the button goes down, as in the original.
+- [ROM2] The mission behind the menu and its windows is darkened as in the original; before, it was too dark.
+- [ROM2] The victory page and the text of the failure page are written in light grey, as in the original.
+- [ROM2] An ally offered as a reward is named by the installed game's own word.
+- [ROM1] The list of characters leaves out a character that belongs to another server, as in the original.
 
 ### For map makers and modders
 

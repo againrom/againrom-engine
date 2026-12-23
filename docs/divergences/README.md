@@ -140,7 +140,6 @@ and adds the new file to the table below.
 | `docs/divergences/accepted/rom2/audio.md` |
 | `docs/divergences/accepted/rom2/campaign.md` |
 | `docs/divergences/accepted/rom2/characters.md` |
-| `docs/divergences/accepted/rom2/client.md` |
 | `docs/divergences/accepted/rom2/combat.md` |
 | `docs/divergences/accepted/rom2/general.md` |
 | `docs/divergences/accepted/rom2/magic.md` |
