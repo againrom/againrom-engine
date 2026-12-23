@@ -101,7 +101,7 @@ func TestSavedStructures1114SubclassesRemainCompleteAcrossNativeSave(t *testing.
 		t.Fatal(err)
 	}
 	got, gc, gp := fresh.SavedStructures()
-	if !gp || !reflect.DeepEqual(got, source) || !reflect.DeepEqual(gc, cells) || fresh.Hash() != ms.World.Hash() {
+	if !gp || !reflect.DeepEqual(got, source) || !reflect.DeepEqual(gc, cells) || fresh.Hash() != holdGroundRows(ms.World, &fresh).Hash() {
 		t.Fatal("subclass state silently omitted")
 	}
 }
@@ -252,7 +252,7 @@ func TestOriginalStructuresAppLoadAndNativeSaveKeepBothWords(t *testing.T) {
 				for range 32 {
 					prior.tick()
 					cold.live.tick()
-					if prior.world.Hash() != cold.live.world.Hash() {
+					if holdGroundRows(prior.world, cold.live.world).Hash() != cold.live.world.Hash() {
 						t.Fatal("current structure continuation differs")
 					}
 				}

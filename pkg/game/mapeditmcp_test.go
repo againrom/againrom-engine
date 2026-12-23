@@ -151,7 +151,7 @@ func TestMapEditorMCPKeepsRealModelHistoryAndSavedBytes(t *testing.T) {
 	must("key", map[string]string{"name": "escape"})
 	target := filepath.Join(t.TempDir(), "copy.alm")
 	must("save_as", map[string]string{"path": target})
-	if got, err := os.ReadFile(target); err != nil || !bytes.Equal(got, changed) {
+	if got, err := os.ReadFile(target); err != nil || !bytes.Equal(got, savedMap(t, changed)) {
 		t.Fatal("Save As output differs from model", err)
 	}
 	if e.Dirty() {

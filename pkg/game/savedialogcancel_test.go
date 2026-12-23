@@ -80,6 +80,7 @@ func TestSaveDialogPrunesOnlyWhenTheFileIsWritten(t *testing.T) {
 				t.Fatalf("confirmed save wrote %q %v", raw, err)
 			}
 			afterLists, afterHash := groupListsForDialog(f), f.live.world.Hash()
+			saved := f.live.world
 			g := loadedGroupFrontForDialog(t, words...)
 			g.live.world.PruneGroupsForSave()
 			if afterLists != groupListsForDialog(g) || afterHash != g.live.world.Hash() {
@@ -95,7 +96,7 @@ func TestSaveDialogPrunesOnlyWhenTheFileIsWritten(t *testing.T) {
 			if err := f.App("dialog").OpenMission(open); err != nil {
 				t.Fatal(err)
 			}
-			if groupListsForDialog(f) != afterLists || f.live.world.Hash() != afterHash {
+			if groupListsForDialog(f) != afterLists || saved.Hash() != afterHash || f.live.world.Hash() != holdGroundRows(saved, f.live.world).Hash() {
 				t.Fatalf("LOAD of the file %s, World after SAVE %s", groupListsForDialog(f), afterLists)
 			}
 		})

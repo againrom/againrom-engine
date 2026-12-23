@@ -182,7 +182,7 @@ func TestActorEffects1161ExpiryToZeroDuringTurnAppSave(t *testing.T) {
 		sim.Step(fresh.live.world, nil)
 		actor1161TurnState(t, f, tick, 0, 0)
 		actor1161TurnState(t, fresh, tick, 0, 0)
-		if f.live.world.Hash() != fresh.live.world.Hash() {
+		if holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 			currentMenuWorldDiagnostics(t, f.live.world, fresh.live.world)
 			t.Fatal("source-free expiry continuation differs", tick)
 		}

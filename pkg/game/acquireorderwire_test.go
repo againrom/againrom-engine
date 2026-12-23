@@ -53,7 +53,7 @@ func TestSaveWritesAnAcquisitionPursuitAsInnerSix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startFixtureWorld(f, w)
+	startFixtureWorld(t, f, w)
 	sim.Step(w, []sim.Command{sim.GroupDefend(1, 1, 7)})
 	for tick := 0; tick < 16 && !w.Entities()[0].AcquirePursuit; tick++ {
 		sim.Step(w, nil)

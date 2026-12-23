@@ -25,7 +25,7 @@ func mageRefusalFront(t *testing.T, block []byte, rel sim.Relations, place func(
 	if err != nil {
 		t.Fatal(err)
 	}
-	startFixtureWorld(f, w)
+	startFixtureWorld(t, f, w)
 	return f
 }
 

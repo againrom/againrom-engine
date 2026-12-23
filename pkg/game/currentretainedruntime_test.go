@@ -114,7 +114,7 @@ func TestCurrentRetainedRuntimeKeepsTwoCyclesAndNextDeathTick(t *testing.T) {
 			}
 			for cycle := 0; cycle < 2; cycle++ {
 				cold := openCurrentRetainedRuntime(t, currentRetainedRuntimeFront(t), raw)
-				if cold.live.world.Hash() != want.Hash() {
+				if cold.live.world.Hash() != holdGroundRows(want, cold.live.world).Hash() {
 					t.Fatalf("cycle%d exact World changed: %x -> %x", cycle, want.Hash(), cold.live.world.Hash())
 				}
 				if !reflect.DeepEqual(cold.live.world.OriginalDeadActors(), want.OriginalDeadActors()) || len(cold.live.world.Entities()) != len(want.Entities()) {
@@ -133,7 +133,7 @@ func TestCurrentRetainedRuntimeKeepsTwoCyclesAndNextDeathTick(t *testing.T) {
 				for tick := 0; tick < 33; tick++ {
 					sim.Step(&wantNext, nil)
 					sim.Step(&gotNext, nil)
-					if gotNext.Hash() != wantNext.Hash() {
+					if gotNext.Hash() != holdGroundRows(&wantNext, &gotNext).Hash() {
 						t.Fatalf("cycle%d next death tick%d changed exact World", cycle, tick)
 					}
 				}

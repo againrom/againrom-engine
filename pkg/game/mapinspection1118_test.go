@@ -186,11 +186,11 @@ func TestMapEditor1118LosslessMoveUndoSaveAsFreshOpen(t *testing.T) {
 		t.Fatal("Save discarded history or retained wrong source")
 	}
 	got, err := os.ReadFile(target)
-	if err != nil || !bytes.Equal(got, changed) {
+	if err != nil || !bytes.Equal(got, savedMap(t, changed)) {
 		t.Fatalf("saved wrong bytes: %v", err)
 	}
 	fresh := x.Editor()
-	if err := fresh.Open(target); err != nil || fresh.Dirty() || fresh.Document().Edits.CanUndo() || !bytes.Equal(fresh.Document().SourceBytes, changed) || fresh.Document().Records[0].Cell != image.Pt(13, 14) {
+	if err := fresh.Open(target); err != nil || fresh.Dirty() || fresh.Document().Edits.CanUndo() || !bytes.Equal(fresh.Document().SourceBytes, savedMap(t, changed)) || fresh.Document().Records[0].Cell != image.Pt(13, 14) {
 		t.Fatalf("fresh editor reopen failed: %v", err)
 	}
 	_ = e.Key("undo")

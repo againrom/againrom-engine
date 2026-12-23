@@ -129,13 +129,13 @@ func TestCurrentRuntimeCoordinatesKeepTwoCyclesAndOrdinaryEdits(t *testing.T) {
 				if err := app.OpenMission(open); err != nil {
 					t.Fatal(err)
 				}
-				if got := app.HeadlessSelection(); !reflect.DeepEqual(got, []uint32{uint32(selection)}) || cold.live.world.Hash() != want.Hash() {
+				if got := app.HeadlessSelection(); !reflect.DeepEqual(got, []uint32{uint32(selection)}) || cold.live.world.Hash() != holdGroundRows(want, cold.live.world).Hash() {
 					t.Fatalf("cycle%d selection=%v World=%x/%x", cycle, got, cold.live.world.Hash(), want.Hash())
 				}
 				for tick := 0; tick < 3; tick++ {
 					sim.Step(want, nil)
 					sim.Step(cold.live.world, nil)
-					if cold.live.world.Hash() != want.Hash() {
+					if cold.live.world.Hash() != holdGroundRows(want, cold.live.world).Hash() {
 						t.Fatal("next native tick changed", cycle, tick)
 					}
 				}

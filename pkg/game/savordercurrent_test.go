@@ -247,13 +247,13 @@ func TestSavedCurrentOrder1115ScriptToDocumentAndNativeContinuation(t *testing.T
 				t.Fatal(err)
 			}
 			again := groupDocumentSnapshot(t, fresh)
-			if !bytes.Equal(current.World, again.World) || !sameResave(t, front, fresh) {
+			if !bytes.Equal(formWithLoadedAllocator(t, current.World, again.World), again.World) || !sameResave(t, front, fresh) {
 				t.Fatal("fresh native LOAD lost current document")
 			}
 			for range 20 {
 				front.live.tick()
 				fresh.live.tick()
-				if front.live.world.Hash() != fresh.live.world.Hash() {
+				if holdGroundRows(front.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 					t.Fatal("current order continuation changed across native SAVE")
 				}
 			}

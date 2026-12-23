@@ -27,7 +27,7 @@ func mageDefendFront(t *testing.T) *FrontEnd {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startFixtureWorld(f, w)
+	startFixtureWorld(t, f, w)
 	sim.Step(w, []sim.Command{sim.GroupDefend(2, 1, 77)})
 	return f
 }

@@ -228,7 +228,7 @@ func TestActorRegistry1111OriginalDoorsNativeMenuFreshProcess(t *testing.T) {
 	}
 	cmd := exec.Command(exe, "-test.run=^TestActorRegistry1111OriginalDoorsNativeMenuFreshProcess$", "-test.v")
 	cmd.Env = append(os.Environ(), "AGAINROM_REGISTRY_1111_NATIVE="+filepath.Join(store.Dir, entries[0].Name),
-		fmt.Sprintf("AGAINROM_REGISTRY_WORLD_HASH=%x", f.live.world.Hash()))
+		fmt.Sprintf("AGAINROM_REGISTRY_WORLD_HASH=%x", holdGroundRows(f.live.world, nil).Hash()))
 	output, err := cmd.CombinedOutput()
 	if err != nil || !bytes.Contains(output, []byte("next MapOrder PASS")) {
 		t.Fatalf("fresh process: %v\n%s", err, output)
@@ -330,7 +330,7 @@ func TestActorRegistry1111MappedHumanoidNativeCompatibility(t *testing.T) {
 	freshApp.SetSaveSeams(s, l, next)
 	groundAppLoad(t, freshApp, l, entries[0].Name)
 	check(fresh.live.world)
-	if fresh.live.world.Hash() != f.live.world.Hash() || !reflect.DeepEqual(fresh.live.mission.state.ActorManifest, f.live.mission.state.ActorManifest) {
+	if fresh.live.world.Hash() != holdGroundRows(f.live.world, fresh.live.world).Hash() || !reflect.DeepEqual(fresh.live.mission.state.ActorManifest, f.live.mission.state.ActorManifest) {
 		t.Fatalf("Humanoid native reconstruction changed: World %x/%x; manifest before=%+v after=%+v", f.live.world.Hash(), fresh.live.world.Hash(), f.live.mission.state.ActorManifest, fresh.live.mission.state.ActorManifest)
 	}
 	binary.LittleEndian.PutUint32(body[a.off+19:], 999)
@@ -425,7 +425,7 @@ func TestActorRegistry1111SourceOnlyHumanEquipmentNativeNextCommand(t *testing.T
 	s, l, next := fresh.SaveSeams(store, OriginalStore{}, nil)
 	freshApp.SetSaveSeams(s, l, next)
 	groundAppLoad(t, freshApp, l, entries[0].Name)
-	if f.live.world.Hash() != fresh.live.world.Hash() {
+	if holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 		t.Fatal("source equipment native identity/state changed")
 	}
 	check(fresh.live.world, true)

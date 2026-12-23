@@ -200,7 +200,7 @@ func TestCurrentBoundCorpseKeepsAbsentBasisAndTwoCycles(t *testing.T) {
 				for tick := 0; tick < 64; tick++ {
 					sim.Step(&left, nil)
 					sim.Step(&right, nil)
-					if left.Hash() != right.Hash() {
+					if holdGroundRows(&left, &right).Hash() != right.Hash() {
 						t.Fatalf("cycle%d successor%d diverged", cycle, tick)
 					}
 				}

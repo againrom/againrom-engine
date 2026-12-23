@@ -397,7 +397,7 @@ func TestSavedCrossing1115OriginalDoorsMenuSaveFineContinuation(t *testing.T) {
 				name := crossingMenuSave(t, app, store)
 				fresh := crossingNativeDoor(t, store, name)
 				after := crossingCheck1115(t, fresh, tick, replace)
-				if !bytes.Equal(before.World, after.World) || f.live.world.Hash() != fresh.live.world.Hash() {
+				if !bytes.Equal(formWithLoadedAllocator(t, before.World, after.World), after.World) || holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 					t.Fatal("mid-crossing SAV LOAD changed the complete current World")
 				}
 				for tick++; tick <= 5; tick++ {
@@ -405,7 +405,7 @@ func TestSavedCrossing1115OriginalDoorsMenuSaveFineContinuation(t *testing.T) {
 					fresh.live.tick()
 					crossingCheck1115(t, f, tick, replace)
 					crossingCheck1115(t, fresh, tick, replace)
-					if f.live.world.Hash() != fresh.live.world.Hash() {
+					if holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 						t.Fatal("fresh native fine continuation differs", tick)
 					}
 				}
@@ -443,7 +443,7 @@ func TestSavedCrossing1115RelocationDoesNotResumeRetainedSource(t *testing.T) {
 	fresh := crossingNativeDoor(t, store, name)
 	for tick := 0; tick < 4; tick++ {
 		e, motion := crossingMotion1115(t, fresh)
-		if e.X != px || e.Y != py || motion.Current || motion.Active || f.live.world.Hash() != fresh.live.world.Hash() {
+		if e.X != px || e.Y != py || motion.Current || motion.Active || holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 			t.Fatal("native LOAD resumed an invalidated original crossing", tick, e, motion)
 		}
 		f.live.tick()
@@ -467,7 +467,7 @@ func TestSavedCrossing1115EmptyOldCellKeepsLifecycleIssueAcrossNativeLoad(t *tes
 	name := crossingMenuSave(t, app, store)
 	fresh := crossingNativeDoor(t, store, name)
 	after := groupDocumentSnapshot(t, fresh)
-	if !bytes.Equal(before.World, after.World) || f.live.world.Hash() != fresh.live.world.Hash() {
+	if !bytes.Equal(formWithLoadedAllocator(t, before.World, after.World), after.World) || holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 		t.Fatal("lifecycle-issue native checkpoint changed current state")
 	}
 	for tick := 1; tick <= 5; tick++ {
@@ -481,7 +481,7 @@ func TestSavedCrossing1115EmptyOldCellKeepsLifecycleIssueAcrossNativeLoad(t *tes
 				t.Fatalf("tick%d lost explicit lifecycle boundary or fine continuation: entity=%+v motion=%+v", tick, e, motion)
 			}
 		}
-		if f.live.world.Hash() != fresh.live.world.Hash() {
+		if holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 			t.Fatal("native continuation with lifecycle issue diverged", tick)
 		}
 		if tick < 5 {

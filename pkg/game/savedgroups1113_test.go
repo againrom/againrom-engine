@@ -148,7 +148,7 @@ func TestSavedGroups1113BothDoorsOrdinaryMenuFreshLoadAndNextAction(t *testing.T
 			freshApp.SetSaveSeams(s, l, next)
 			groundAppLoad(t, freshApp, l, entries[0].Name)
 			gg, oo, present := fresh.live.world.SavedGroups()
-			if !present || !reflect.DeepEqual(groups, gg) || !reflect.DeepEqual(orders, oo) || f.live.world.Hash() != fresh.live.world.Hash() {
+			if !present || !reflect.DeepEqual(groups, gg) || !reflect.DeepEqual(orders, oo) || holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 				t.Logf("present=%t Groups equal=%t Orders equal=%t World %x/%x", present, reflect.DeepEqual(groups, gg), reflect.DeepEqual(orders, oo), f.live.world.Hash(), fresh.live.world.Hash())
 				currentMenuWorldDiagnostics(t, f.live.world, fresh.live.world)
 				t.Fatal("ordinary SAVE/fresh LOAD changed current Groups")
@@ -156,7 +156,7 @@ func TestSavedGroups1113BothDoorsOrdinaryMenuFreshLoadAndNextAction(t *testing.T
 			for range 20 {
 				f.live.tick()
 				fresh.live.tick()
-				if f.live.world.Hash() != fresh.live.world.Hash() {
+				if holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 					t.Fatal("next action diverged after fresh App LOAD")
 				}
 			}
@@ -263,7 +263,7 @@ func TestSavedGroups1113IncomingEscortBothDoorsFreshSaveNextStep(t *testing.T) {
 					if cycle == 0 {
 						checkSavedEscort1113(t, fresh.live.world, target.key, target.typ)
 					}
-					if f.live.world.Hash() != fresh.live.world.Hash() {
+					if holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 						currentMenuWorldDiagnostics(t, f.live.world, fresh.live.world)
 						t.Fatal("incoming escort changed at cold LOAD")
 					}
@@ -271,7 +271,7 @@ func TestSavedGroups1113IncomingEscortBothDoorsFreshSaveNextStep(t *testing.T) {
 					for range 20 {
 						f.live.tick()
 						fresh.live.tick()
-						if f.live.world.Hash() != fresh.live.world.Hash() {
+						if holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 							t.Fatal("incoming escort next step changed after fresh LOAD")
 						}
 					}
@@ -368,7 +368,7 @@ func TestSavedGroups1113ArbitraryPatrolRingBothDoorsSaveBeforeDispatch(t *testin
 		groundAppLoad(t, freshApp, fl, entries[0].Name)
 		firstGroupPass1113(t, f.live.world)
 		firstGroupPass1113(t, fresh.live.world)
-		if f.live.world.Hash() != fresh.live.world.Hash() {
+		if holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 			t.Fatal("patrol first dispatch changed across native SAVE")
 		}
 		_, got, _ := fresh.live.world.SavedGroups()

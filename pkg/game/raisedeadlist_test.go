@@ -39,7 +39,7 @@ func raiseSAVFront(t *testing.T, extra ...sim.Entity) *FrontEnd {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startFixtureWorld(f, insertFixtureRuntimeIDs(w))
+	startFixtureWorld(t, f, insertFixtureRuntimeIDs(w))
 	return f
 }
 

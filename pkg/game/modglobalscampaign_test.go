@@ -503,7 +503,8 @@ func TestModMarkWithoutGlobalsKeepsItsBytes(t *testing.T) {
 		Domain []modMarkObject `json:"domain,omitempty"`
 		Items  []modMarkItem   `json:"items,omitempty"`
 		Layers []modMarkLayer  `json:"layers,omitempty"`
-	}{mark.Format, mark.SetDigest, mark.SetRecord, mark.Domain, mark.Items, mark.Layers}
+		Coded  *[]modMarkName  `json:"names,omitempty"`
+	}{mark.Format, mark.SetDigest, mark.SetRecord, mark.Domain, mark.Items, mark.Layers, mark.Coded}
 	want, err := json.Marshal(before)
 	if err != nil {
 		t.Fatal(err)

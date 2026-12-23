@@ -326,6 +326,7 @@ func TestPendingCommandsActorZeroThroughOrdinarySAV(t *testing.T) {
 		t.Fatal(err)
 	}
 	withMissionCellPlanes(t, f, source)
+	startFixtureParts(f, source)
 	for owner := uint32(0); owner <= 1; owner++ {
 		source.SetPurse(owner, 0xf1234500+owner)
 	}
@@ -367,7 +368,7 @@ func TestPendingCommandsPotionSlotOrderAndSingleDebit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startFixtureWorld(f, w)
+	startFixtureWorld(t, f, w)
 	f.live.pending = []sim.Command{sim.UsePotion(1, 0), sim.UsePotion(1, 1)}
 	before := marshalWorld(t, w)
 	raw, doc, _ := saveWithQueue(t, f)

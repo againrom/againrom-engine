@@ -2588,7 +2588,7 @@ func (a *App) followShopThing(v ShopScreenView) {
 		return
 	}
 	if now.Index != was.Index {
-		a.shopDragOrigin.Index += now.Index - was.Index
+		a.shopDragOrigin, a.shopDragOriginBase = now, shopDragGridBase(v, now)
 		a.shopPressStale = true
 	}
 }

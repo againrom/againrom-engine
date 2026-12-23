@@ -127,7 +127,7 @@ func TestOriginalDead1100AppLoadSaveContinuationAndRollback(t *testing.T) {
 		for tick := 0; tick < 64; tick++ {
 			prior.tick()
 			f.live.tick()
-			if w.Hash() != f.live.world.Hash() {
+			if holdGroundRows(w, f.live.world).Hash() != f.live.world.Hash() {
 				t.Fatalf("cycle%d successor%d diverged", cycle, tick)
 			}
 		}

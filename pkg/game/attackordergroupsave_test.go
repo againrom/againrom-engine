@@ -49,7 +49,7 @@ func TestAnAttackOrderGroupRoundTripsThroughSAV(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startFixtureWorld(f, insertFixtureRuntimeIDs(w))
+	startFixtureWorld(t, f, insertFixtureRuntimeIDs(w))
 	w = f.live.world
 	sim.Step(w, []sim.Command{sim.Attack(3, 9), sim.Attack(1, 9), sim.Attack(2, 9)})
 	g, members, ok := attackOrderGroupOf(w, 1)

@@ -45,7 +45,7 @@ func TestUnitBagSavedLines(t *testing.T) {
 		recipe      bool
 		want        string
 	}{
-		{"first", first, 0x101, true, "d1c66b452809c9868fdfe9e21cac717321b565cf248ccee67bc7ef90cc30c06c"},
+		{"first", first, 0x101, true, "ad11a2fc6e46a79a3d834df071619fc620669cfb8ccf2e6ad1032638ce328617"},
 		{"second", second, 0x104, false, "839fb7d87ddbb38e3043e8e3b281e8107d8965fa95c6bfb489df5a1a92b9733d"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

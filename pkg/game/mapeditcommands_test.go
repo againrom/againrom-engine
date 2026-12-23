@@ -436,7 +436,7 @@ func TestMapEditorMCPBuildsAPlayableMapFromEmpty(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "built.alm")
 	must("save_as", map[string]any{"path": path})
 	saved, err := os.ReadFile(path)
-	if err != nil || !bytes.Equal(saved, e.Document().SourceBytes) || bytes.Equal(saved, start) {
+	if err != nil || !bytes.Equal(saved, savedMap(t, e.Document().SourceBytes)) || bytes.Equal(saved, start) {
 		t.Fatalf("the saved file is not the built map: %v", err)
 	}
 	m, err := alm.Open(saved)

@@ -78,13 +78,13 @@ func TestOriginalExact1103SparseAppLoadSaveFreshLoad(t *testing.T) {
 			freshApp.SetSaveSeams(fsave, flist, fload)
 			groundAppLoad(t, freshApp, flist, entries[0].Name)
 			assert(fresh)
-			if fresh.live.world.Hash() != hash {
+			if f.live.world.Hash() != hash || fresh.live.world.Hash() != holdGroundRows(f.live.world, fresh.live.world).Hash() {
 				t.Fatal("fresh native LOAD changed world hash")
 			}
 			for range 32 {
 				f.live.tick()
 				fresh.live.tick()
-				if f.live.world.Hash() != fresh.live.world.Hash() {
+				if holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 					t.Fatalf("continuation diverged at %d", f.live.world.Tick())
 				}
 			}

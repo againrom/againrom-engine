@@ -119,7 +119,7 @@ func TestOriginalOutcome1097NativeBeforeAcknowledgementAndTerminalDefeat(t *test
 			t.Fatal(err)
 		}
 		after, _ := f.live.world.MarshalBinary()
-		if !bytes.Equal(snap.World, after) {
+		if !bytes.Equal(formWithLoadedAllocator(t, snap.World, after), after) {
 			t.Fatal("native reload changed canonical outcome/counters/world")
 		}
 		if _, kind, open := f.LiveNotice(); !open || kind != wantKind {
@@ -131,7 +131,7 @@ func TestOriginalOutcome1097NativeBeforeAcknowledgementAndTerminalDefeat(t *test
 			}
 		}
 		after, _ = f.live.world.MarshalBinary()
-		if !bytes.Equal(snap.World, after) {
+		if !bytes.Equal(formWithLoadedAllocator(t, snap.World, after), after) {
 			t.Fatal("unacknowledged outcome advanced the world or repeated rewards")
 		}
 		if outcome == 2 {

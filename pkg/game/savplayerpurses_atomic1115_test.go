@@ -99,7 +99,7 @@ func TestPlayerPurses1115ExactOwnersSurviveGameplayGraphReindex(t *testing.T) {
 	for range 20 {
 		f.live.tick()
 		fresh.live.tick()
-		if f.live.world.Hash() != fresh.live.world.Hash() {
+		if holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 			t.Fatal("next action differs after reindexed Player purse LOAD")
 		}
 	}

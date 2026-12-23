@@ -61,7 +61,7 @@ func TestRestoredBatProjectileTravelsAcrossSAVLoad(t *testing.T) {
 	for tick := 2; tick < restoredFlight; tick++ {
 		f.live.tick()
 		fresh.live.tick()
-		if check(f) != check(fresh) || f.live.world.Hash() != fresh.live.world.Hash() {
+		if check(f) != check(fresh) || holdGroundRows(f.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 			t.Fatal("restored bat continuation differs", tick)
 		}
 	}

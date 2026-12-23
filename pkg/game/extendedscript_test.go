@@ -83,7 +83,7 @@ func extendedScriptMap(t *testing.T, units []synth.ALMUnit, setup ...uint32) []b
 }
 
 // extendedUnits is the one unit the mission fixture places.
-var extendedUnits = []synth.ALMUnit{{X: 15<<8 | 128, Y: 16<<8 | 128, UnitID: 91}}
+var extendedUnits = []synth.ALMUnit{{X: 15<<8 | 128, Y: 16<<8 | 128, UnitID: 91, ClassID: poolFixtureClass}}
 
 // extendedScriptFront is the mission-10 fixture front over map m.
 func extendedScriptFront(t *testing.T, m []byte) *FrontEnd {

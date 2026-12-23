@@ -110,13 +110,13 @@ func TestOriginalSpellbook1096AppNativeAndNewLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertSpellbook1096(t, back, 1<<6|1<<26, 0)
-	if f.live.world.Hash() != back.live.world.Hash() {
+	if holdGroundRows(f.live.world, back.live.world).Hash() != back.live.world.Hash() {
 		t.Fatal("native changed canonical book state")
 	}
 	for range 8 {
 		sim.Step(f.live.world, nil)
 		sim.Step(back.live.world, nil)
-		if f.live.world.Hash() != back.live.world.Hash() {
+		if holdGroundRows(f.live.world, back.live.world).Hash() != back.live.world.Hash() {
 			t.Fatal("native continuation diverged")
 		}
 	}

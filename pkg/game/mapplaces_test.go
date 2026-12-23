@@ -297,6 +297,11 @@ func placesNet(t *testing.T, c sessionCase, first, other uint16, stock ShopItem)
 	gift()
 	purse += 5
 	structure := s.visit.building.Structure
+	// The timer's first refill waits for his leave; without it the goods left
+	// over are the deal's.
+	if goods, ok := mw.world.ShopStock(structure); ok {
+		mw.world.StockShop(structure, goods.Shelves)
+	}
 	s.CloseMissionShop()
 	turns(4)
 	left := uint32(0)

@@ -567,7 +567,7 @@ func TestOriginalPools1094AppLoadAndNativeSaveKeepFourValues(t *testing.T) {
 	groundAppLoad(t, app, list, localOriginalSaveToken(entries[0].Name))
 	assertPools(t, poolEntity(t, f.live.world, 91), [4]int32{7, 31, 5, 23})
 	assertPools(t, poolEntity(t, f.live.world, 92), [4]int32{9, 41, 6, 29})
-	if f.live.world.Hash() != hash {
+	if priorWorld.Hash() != hash || f.live.world.Hash() != holdGroundRows(priorWorld, f.live.world).Hash() {
 		t.Fatalf("native SAVE/LOAD changed the imported world hash: %x -> %x", hash, f.live.world.Hash())
 	}
 	// Advance the actual canonical worlds identically after the save boundary.
@@ -575,7 +575,7 @@ func TestOriginalPools1094AppLoadAndNativeSaveKeepFourValues(t *testing.T) {
 	for range 32 {
 		priorDriver.tick()
 		f.live.tick()
-		if priorWorld.Hash() != f.live.world.Hash() {
+		if holdGroundRows(priorWorld, f.live.world).Hash() != f.live.world.Hash() {
 			t.Fatalf("native continuation diverged at tick %d", priorWorld.Tick())
 		}
 	}

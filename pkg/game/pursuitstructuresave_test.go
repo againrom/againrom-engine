@@ -26,7 +26,7 @@ func TestCurrentSAVAfterAPursuerTurnsToAStructure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startFixtureWorld(f, w)
+	startFixtureWorld(t, f, w)
 	sim.Step(w, []sim.Command{sim.Attack(1, 2)})
 	if !w.Entities()[0].Pursuit.Held {
 		t.Fatal("no held pursuit after the unit order")

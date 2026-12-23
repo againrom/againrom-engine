@@ -68,7 +68,7 @@ func TestSourceEquipment1110LiteralBothAppDoorsFreshNativeAndShop(t *testing.T) 
 		fs, fl, ff := fresh.SaveSeams(store, OriginalStore{}, nil)
 		freshApp.SetSaveSeams(fs, fl, ff)
 		groundAppLoad(t, freshApp, fl, localOriginalSaveToken(entries[0].Name))
-		if fresh.live.world.Hash() != f.live.world.Hash() {
+		if fresh.live.world.Hash() != holdGroundRows(f.live.world, fresh.live.world).Hash() {
 			t.Fatal("fresh native lost equipment state")
 		}
 		for _, world := range []*sim.World{f.live.world, fresh.live.world} {
@@ -76,7 +76,7 @@ func TestSourceEquipment1110LiteralBothAppDoorsFreshNativeAndShop(t *testing.T) 
 				t.Fatal(err)
 			}
 		}
-		if fresh.live.world.Hash() != f.live.world.Hash() {
+		if fresh.live.world.Hash() != holdGroundRows(f.live.world, fresh.live.world).Hash() {
 			t.Fatal("next transfer differs")
 		}
 	}

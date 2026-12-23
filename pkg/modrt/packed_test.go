@@ -40,6 +40,21 @@ func withoutDirs(r Result) Result {
 	for i := range r.Bodies.Bodies {
 		r.Bodies.Bodies[i].Dir = ""
 	}
+	for i := range r.Bodies.Weapons {
+		r.Bodies.Weapons[i].Dir = ""
+	}
+	for i := range r.Dolls.Dolls {
+		r.Dolls.Dolls[i].Dir = ""
+	}
+	for i := range r.Globals.Globals {
+		r.Globals.Globals[i].Dir = ""
+	}
+	for i := range r.Companions.Joins {
+		r.Companions.Joins[i].Dir = ""
+	}
+	for i := range r.Terrain.Groups {
+		r.Terrain.Groups[i].Dir = ""
+	}
 	return r
 }
 

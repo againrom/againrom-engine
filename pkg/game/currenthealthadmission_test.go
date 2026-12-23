@@ -88,7 +88,7 @@ func TestCurrentHealthAdmissionTwoSAVCycles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startFixtureWorld(f, insertFixtureRuntimeIDs(w))
+	startFixtureWorld(t, f, insertFixtureRuntimeIDs(w))
 	for cycle := 0; cycle < 2; cycle++ {
 		raw, _ := saveCurrentProfile(t, f)
 		cold := generatedCurrentCold(t, raw)
@@ -115,7 +115,7 @@ func TestCurrentHealthAdmissionRejectsMalformedSaveAtomically(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			startFixtureWorld(f, w)
+			startFixtureWorld(t, f, w)
 			_, doc := saveCurrentProfile(t, f)
 			a, err := readCurrentActions(&doc)
 			if err != nil || a == nil || len(a.Actions.Actors) != 2 {
@@ -251,7 +251,7 @@ func currentHealthWideFront(t *testing.T, hp, maximum int32, decay sim.DecayStag
 	if err != nil {
 		t.Fatal(err)
 	}
-	startFixtureWorld(f, insertFixtureRuntimeIDs(w))
+	startFixtureWorld(t, f, insertFixtureRuntimeIDs(w))
 	return f
 }
 
@@ -304,6 +304,7 @@ func TestCurrentHealthAdmissionStageAndPosition(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				startFixtureParts(f, want)
 			}
 			after, _, err := sav.NativeActions(doc.State)
 			if err != nil || !bytes.Equal(leaf, after) {
@@ -473,7 +474,7 @@ func TestCurrentUnitCapacityOfZeroRestoresTheDefaultWord(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		startFixtureWorld(f, w)
+		startFixtureWorld(t, f, w)
 		raw, _ := saveCurrentProfile(t, f)
 		for _, e := range generatedCurrentCold(t, raw).live.world.Entities() {
 			if e.Capacity != tc.want {

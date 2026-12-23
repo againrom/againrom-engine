@@ -32,7 +32,7 @@ func nativeTerminalSubjectFixture(t *testing.T) (*FrontEnd, []byte) {
 			t.Fatal(err)
 		}
 	}
-	startFixtureWorld(f, w)
+	startFixtureWorld(t, f, w)
 	// The dead-list ladder removes the body on the first phase-12 sub-tick
 	// (SESS-TICK-006); that full tick is even, so it walks one rung first
 	// (HERO-DEATH-026).

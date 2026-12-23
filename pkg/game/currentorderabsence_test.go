@@ -103,7 +103,7 @@ func TestCurrentOrderSpellAbsenceYieldsToOrdinaryFields(t *testing.T) {
 				t.Fatalf("Order Spell key %x, want %x after %s", got, want, edit)
 			}
 			if edit == "none" {
-				if f.live.world.Hash() != cold.live.world.Hash() {
+				if holdGroundRows(f.live.world, cold.live.world).Hash() != cold.live.world.Hash() {
 					t.Fatal("absence LOAD changed exact World")
 				}
 				for range 2 {

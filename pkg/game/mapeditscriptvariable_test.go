@@ -95,7 +95,11 @@ func TestScriptPackedVariableRefusesANumberBelowZeroWithoutChangingHistory(t *te
 				t.Fatal(err)
 			}
 			saved, err := os.ReadFile(path + ".saved.alm")
-			if err != nil || !bytes.Equal(savedMap(t, authored), saved) {
+			want := authored // an unedited map is saved as it stands
+			if e.Document().Edits.CanUndo() {
+				want = savedMap(t, authored)
+			}
+			if err != nil || !bytes.Equal(want, saved) {
 				t.Fatal("packed parameter bytes changed on save", err)
 			}
 			e, _ = openGoalMap(t, saved)

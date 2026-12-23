@@ -32,7 +32,7 @@ func castMoverFront(t *testing.T, cell bool) *FrontEnd {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startFixtureWorld(f, w)
+	startFixtureWorld(t, f, w)
 	mapload.BindSourceDerive(w)
 	manifest := &SnapshotActorManifest{Version: actorManifestVersion}
 	for _, e := range actors {

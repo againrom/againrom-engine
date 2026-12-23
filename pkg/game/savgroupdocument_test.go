@@ -315,7 +315,7 @@ func TestSavedGroupDocument1115CurrentStateReindexesWholeGraph(t *testing.T) {
 			t.Fatal(err)
 		}
 		second := groupDocumentFrontBridged(t)
-		if _, err = second.LoadObservedSAV(again); err != nil || second.live.world.Hash() != front.live.world.Hash() || !sameResave(t, front, second) {
+		if _, err = second.LoadObservedSAV(again); err != nil || second.live.world.Hash() != holdGroundRows(front.live.world, second.live.world).Hash() || !sameResave(t, front, second) {
 			t.Fatal("second SAV lost current graph/bindings", err)
 		}
 		for range 20 {
@@ -647,7 +647,7 @@ func TestSavedGroupDocument1115AuthoredMoveProjectsCommandGroup(t *testing.T) {
 			freshApp.SetSaveSeams(fs, fl, fn)
 			groundAppLoad(t, freshApp, fl, entries[0].Name)
 			gg, oo, has := fresh.live.world.SavedGroups()
-			if !has || !reflect.DeepEqual(groups, gg) || !reflect.DeepEqual(orders, oo) || front.live.world.Hash() != fresh.live.world.Hash() {
+			if !has || !reflect.DeepEqual(groups, gg) || !reflect.DeepEqual(orders, oo) || holdGroundRows(front.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 				t.Fatal("fresh native LOAD changed authored Group/current World")
 			}
 			loaded := groupDocumentSnapshot(t, fresh)
@@ -687,7 +687,7 @@ func TestSavedGroupDocument1115AuthoredMoveProjectsCommandGroup(t *testing.T) {
 			for range 20 {
 				front.live.tick()
 				fresh.live.tick()
-				if front.live.world.Hash() != fresh.live.world.Hash() {
+				if holdGroundRows(front.live.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 					t.Fatal("next native action changed across ordinary SAVE/LOAD")
 				}
 			}

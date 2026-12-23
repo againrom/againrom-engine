@@ -41,7 +41,7 @@ func castOrderFront(t *testing.T) *FrontEnd {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startFixtureWorld(f, insertFixtureRuntimeIDs(w))
+	startFixtureWorld(t, f, insertFixtureRuntimeIDs(w))
 	return f
 }
 
@@ -67,7 +67,7 @@ func TestCurrentSAVFireBallAimedAtMovingUnit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startFixtureWorld(f, insertFixtureRuntimeIDs(live))
+	startFixtureWorld(t, f, insertFixtureRuntimeIDs(live))
 	sim.Step(live, []sim.Command{sim.MoveTo(2, sim.CellPoint{X: 27, Y: 10})})
 	sim.Step(live, []sim.Command{sim.Cast(1, 2, fireBall)})
 	for step := 0; step < 64 && live.PendingSpellDeliveries() == 0; step++ {

@@ -424,6 +424,10 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 		if id == "characters.new" {
 			continue
 		}
+		// The place windows of the editor take their help word as an argument.
+		if id == "editor.bar.sacks.help" || id == "editor.cast.palette.help" {
+			continue
+		}
 		prefixed := false
 		for _, prefix := range prefixes {
 			prefixed = prefixed || strings.HasPrefix(id, prefix)

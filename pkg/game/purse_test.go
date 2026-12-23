@@ -157,7 +157,7 @@ func purseFixture(t *testing.T) (*FrontEnd, *ui.App) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startFixtureWorld(f, rebuilt)
+	startFixtureWorld(t, f, rebuilt)
 	f.live.world.SetPurse(sim.SelfSlot, 2500)
 	for i := range f.live.fog.visible {
 		f.live.fog.visible[i], f.live.fog.explored[i] = 1, 1

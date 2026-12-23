@@ -96,7 +96,7 @@ func TestInstanceWeightNonpartyBothLoadDoorsAndNewTransfer(t *testing.T) {
 	app2.SetSaveSeams(s2, l2, load2)
 	groundAppLoad(t, app2, l2, entries[0].Name)
 	assert(fresh.live.world, true)
-	if fresh.live.world.Hash() != hash {
+	if f.live.world.Hash() != hash || fresh.live.world.Hash() != holdGroundRows(f.live.world, fresh.live.world).Hash() {
 		t.Fatal("ordinary SAVE/fresh LOAD changed signed holdings")
 	}
 }

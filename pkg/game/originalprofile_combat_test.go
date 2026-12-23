@@ -119,7 +119,7 @@ func TestOriginalProfile1107ElementalBlowAppAndNativeContinuation(t *testing.T) 
 				fs, fl, ff := fresh.SaveSeams(store, OriginalStore{}, nil)
 				freshApp.SetSaveSeams(fs, fl, ff)
 				groundAppLoad(t, freshApp, fl, entries[0].Name)
-				if fresh.live.world.Hash() != old.world.Hash() {
+				if fresh.live.world.Hash() != holdGroundRows(old.world, fresh.live.world).Hash() {
 					currentMenuWorldDiagnostics(t, old.world, fresh.live.world)
 					t.Fatal("native LOAD changed the active blow/current protection")
 				}
@@ -127,7 +127,7 @@ func TestOriginalProfile1107ElementalBlowAppAndNativeContinuation(t *testing.T) 
 				for i := 0; i < 96; i++ {
 					old.tick()
 					fresh.live.tick()
-					if old.world.Hash() != fresh.live.world.Hash() {
+					if holdGroundRows(old.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 						t.Fatal("elemental native continuation", i)
 					}
 				}

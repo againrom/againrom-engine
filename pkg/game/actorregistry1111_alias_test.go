@@ -197,7 +197,7 @@ func TestActorRegistry1111PersistentAliasesBothDoorsNativeNextAction(t *testing.
 					}
 					cmd := exec.Command(exe, "-test.run=^TestActorRegistry1111PersistentAliasesBothDoorsNativeNextAction$", "-test.v")
 					cmd.Env = append(os.Environ(), "AGAINROM_ALIAS1111_NATIVE="+filepath.Join(store.Dir, entries[0].Name),
-						fmt.Sprintf("AGAINROM_ALIAS1111_TWO_GROUPS=%t", twoGroups), fmt.Sprintf("AGAINROM_ALIAS1111_HASH=%x", f.live.world.Hash()))
+						fmt.Sprintf("AGAINROM_ALIAS1111_TWO_GROUPS=%t", twoGroups), fmt.Sprintf("AGAINROM_ALIAS1111_HASH=%x", holdGroundRows(f.live.world, nil).Hash()))
 					output, err := cmd.CombinedOutput()
 					if err != nil || !bytes.Contains(output, []byte("next action PASS")) {
 						t.Fatalf("fresh native process: %v\n%s", err, output)

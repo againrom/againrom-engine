@@ -118,5 +118,12 @@ func (s *mapInspectionEdits) refreshModSelection() {
 	s.inspector.mod.selected = m.RowID()
 	if b, err := os.ReadFile(filepath.Join(s.inspector.mod.dir, filepath.FromSlash(m.Map))); err == nil {
 		s.saved, _ = alm.WithoutTextsRecord(b)
+		// The script count is a word the save alone writes (ALM-TRIGMETA-166), so
+		// the file's count is no change of the open map.
+		if at := alm.FileHeaderSize + alm.RecordHeaderSize + alm.MetaWord28; s.model != nil {
+			if open := s.model.Bytes(); len(open) >= at+4 && len(s.saved) >= at+4 {
+				copy(s.saved[at:at+4], open[at:at+4])
+			}
+		}
 	}
 }

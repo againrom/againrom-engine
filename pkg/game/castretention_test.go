@@ -31,7 +31,7 @@ func TestWalkingManualBookCastSAVRetention(t *testing.T) {
 				// A live Human holds the item part of its speed modifier its
 				// map open stored (DIV-2760); its loadout gives none.
 				w.SeedItemSpeed(1, 0)
-				startFixtureWorld(f, w)
+				startFixtureWorld(t, f, w)
 				command, kind := sim.Cast(1, 2, 6), byte(8)
 				if cell {
 					command, kind = sim.CastAt(1, 3, sim.CellPoint{X: 25, Y: 10}), 9
@@ -134,7 +134,7 @@ func TestRetainedCreatureBookCastSAVRetention(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			startFixtureWorld(f, w)
+			startFixtureWorld(t, f, w)
 			sim.Step(w, []sim.Command{sim.Cast(1, 2, 6)})
 			a := w.Actions()
 			if len(a.Books) != 1 {

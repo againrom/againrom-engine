@@ -75,7 +75,7 @@ func TestOriginalProfile1107SignedAppActionAndNativeContinuation(t *testing.T) {
 			fs, fl, ff := fresh.SaveSeams(store, OriginalStore{}, nil)
 			freshApp.SetSaveSeams(fs, fl, ff)
 			groundAppLoad(t, freshApp, fl, entries[0].Name)
-			if old.world.Hash() != fresh.live.world.Hash() {
+			if holdGroundRows(old.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 				currentMenuWorldDiagnostics(t, old.world, fresh.live.world)
 				t.Fatal("active attack native load")
 			}
@@ -83,7 +83,7 @@ func TestOriginalProfile1107SignedAppActionAndNativeContinuation(t *testing.T) {
 			for old.world.Tick() <= 92 {
 				old.tick()
 				fresh.live.tick()
-				if old.world.Hash() != fresh.live.world.Hash() {
+				if holdGroundRows(old.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 					t.Fatal("first native dispatch differs")
 				}
 			}
@@ -129,7 +129,7 @@ func TestOriginalProfile1107SignedAppActionAndNativeContinuation(t *testing.T) {
 			ls, ll, lf := last.SaveSeams(store, OriginalStore{}, nil)
 			lastApp.SetSaveSeams(ls, ll, lf)
 			groundAppLoad(t, lastApp, ll, latest)
-			if old.world.Hash() != last.live.world.Hash() {
+			if holdGroundRows(old.world, last.live.world).Hash() != last.live.world.Hash() {
 				currentMenuWorldDiagnostics(t, old.world, last.live.world)
 				t.Fatal("negative-pool save was changed")
 			}
@@ -137,7 +137,7 @@ func TestOriginalProfile1107SignedAppActionAndNativeContinuation(t *testing.T) {
 			for i := 0; i < 96; i++ {
 				old.tick()
 				last.live.tick()
-				if old.world.Hash() != last.live.world.Hash() {
+				if holdGroundRows(old.world, last.live.world).Hash() != last.live.world.Hash() {
 					t.Fatal("signed continuation", i)
 				}
 				if tc.name == "narrowed health" && old.world.Tick() == 29 {

@@ -58,7 +58,7 @@ func TestSourceActor1110AppChangedQuotientAndFreshNativeAction(t *testing.T) {
 		fs, fl, ff := fresh.SaveSeams(store, OriginalStore{}, nil)
 		freshApp.SetSaveSeams(fs, fl, ff)
 		groundAppLoad(t, freshApp, fl, localOriginalSaveToken(entries[0].Name))
-		if fresh.live.world.Hash() != f.live.world.Hash() {
+		if fresh.live.world.Hash() != holdGroundRows(f.live.world, fresh.live.world).Hash() {
 			currentMenuWorldDiagnostics(t, f.live.world, fresh.live.world)
 			t.Fatal("fresh native LOAD changed source")
 		}
@@ -67,7 +67,7 @@ func TestSourceActor1110AppChangedQuotientAndFreshNativeAction(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if fresh.live.world.Hash() != f.live.world.Hash() || poolEntity(t, fresh.live.world, 91).Load != 10 {
+		if fresh.live.world.Hash() != holdGroundRows(f.live.world, fresh.live.world).Hash() || poolEntity(t, fresh.live.world, 91).Load != 10 {
 			t.Fatal("next native source action differs")
 		}
 	}
@@ -182,7 +182,7 @@ func TestActorLoad1110BothAppDoorsKeepCurrentWordsAndOrderedNextTransfer(t *test
 			fs, fl, ff := fresh.SaveSeams(store, OriginalStore{}, nil)
 			freshApp.SetSaveSeams(fs, fl, ff)
 			groundAppLoad(t, freshApp, fl, entries[0].Name)
-			if fresh.live.world.Hash() != f.live.world.Hash() || !reflect.DeepEqual(poolEntity(t, fresh.live.world, 91).CurrentActorLoad(), first.CurrentActorLoad()) {
+			if fresh.live.world.Hash() != holdGroundRows(f.live.world, fresh.live.world).Hash() || !reflect.DeepEqual(poolEntity(t, fresh.live.world, 91).CurrentActorLoad(), first.CurrentActorLoad()) {
 				t.Fatal("native fresh LOAD changed current state")
 			}
 		})

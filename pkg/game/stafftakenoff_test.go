@@ -23,7 +23,7 @@ func TestAStaffTakenOffInTheWindUpLeavesABlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startFixtureWorld(f, w)
+	startFixtureWorld(t, f, w)
 	sim.Step(w, []sim.Command{sim.Equip(1, 0, 1)})
 	sim.Step(w, []sim.Command{sim.Attack(1, 3)})
 	for tick := 0; pendingVictimEntity(t, w, 1).AttackPhase != sim.AttackCasting; tick++ {

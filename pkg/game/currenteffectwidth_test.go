@@ -42,7 +42,7 @@ func currentEffectFront(t *testing.T, magnitude int32) *FrontEnd {
 	if err != nil {
 		t.Fatal(err)
 	}
-	startFixtureWorld(f, w)
+	startFixtureWorld(t, f, w)
 	sim.Step(w, []sim.Command{sim.Cast(1, 2, 20)})
 	for tick := 0; tick < 64 && len(w.ActiveEffects()) == 0; tick++ {
 		sim.Step(w, nil)

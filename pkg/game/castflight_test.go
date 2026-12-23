@@ -29,7 +29,7 @@ func TestASAVCarriesTheCastInFlightInTheActorFields(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			startFixtureWorld(f, w)
+			startFixtureWorld(t, f, w)
 			sim.Step(w, []sim.Command{sim.Cast(1, 2, 6)})
 			a := w.Actions()
 			if len(a.Books) != 1 {

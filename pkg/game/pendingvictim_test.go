@@ -95,6 +95,7 @@ func TestPendingAttackCurrentSAVKeepsActiveAndRequestedVictims(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := pendingVictimWorld(t)
+	startFixtureParts(f, w)
 	pendingVictimLoadCycle(t, w)
 	snapshot.World, err = w.MarshalBinary()
 	if err != nil {
@@ -356,7 +357,7 @@ func unitQueuedBehindAStrikeAtABuildingSaves(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		startFixtureWorld(f, w)
+		startFixtureWorld(t, f, w)
 		sim.Step(w, []sim.Command{sim.AttackStructure(1, id)})
 		for n := 0; n < 30 && !pendingVictimEntity(t, w, 1).HasPendingAttackTarget; n++ {
 			var c []sim.Command

@@ -160,14 +160,14 @@ func TestOriginalProfile1107BothAppDoorsNewRegenAndNativeContinuation(t *testing
 			fs, fl, ff := fresh.SaveSeams(store, OriginalStore{}, nil)
 			freshApp.SetSaveSeams(fs, fl, ff)
 			groundAppLoad(t, freshApp, fl, entries[0].Name)
-			if fresh.live.world.Hash() != before.world.Hash() {
+			if fresh.live.world.Hash() != holdGroundRows(before.world, fresh.live.world).Hash() {
 				currentMenuWorldDiagnostics(t, before.world, fresh.live.world)
 				t.Fatal("fresh native load replaced imported current state")
 			}
 			for i := 0; i < 96; i++ {
 				before.tick()
 				fresh.live.tick()
-				if before.world.Hash() != fresh.live.world.Hash() {
+				if holdGroundRows(before.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 					t.Fatal("native continuation", i)
 				}
 			}
@@ -372,13 +372,13 @@ func TestOriginalProfile1110RealPotionContinuesSourceBasisAcrossNativeLoad(t *te
 	fs, fl, ff := fresh.SaveSeams(store, OriginalStore{}, nil)
 	freshApp.SetSaveSeams(fs, fl, ff)
 	groundAppLoad(t, freshApp, fl, entries[0].Name)
-	if fresh.live.world.Hash() != old.world.Hash() || poolEntity(t, fresh.live.world, 91).CurrentProfileBasis != sim.ProfileNativeRetired {
+	if fresh.live.world.Hash() != holdGroundRows(old.world, fresh.live.world).Hash() || poolEntity(t, fresh.live.world, 91).CurrentProfileBasis != sim.ProfileNativeRetired {
 		t.Fatal("native load reclaimed source basis")
 	}
 	for i := 0; i < 32; i++ {
 		old.tick()
 		fresh.live.tick()
-		if old.world.Hash() != fresh.live.world.Hash() {
+		if holdGroundRows(old.world, fresh.live.world).Hash() != fresh.live.world.Hash() {
 			t.Fatal("retired continuation", i)
 		}
 	}

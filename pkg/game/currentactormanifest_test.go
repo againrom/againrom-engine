@@ -105,7 +105,7 @@ func TestCurrentActorManifestKeepsOrdinaryNamesAndNativeOrder(t *testing.T) {
 					if err := cold.App("restored current manifest").OpenMission(open); err != nil {
 						t.Fatal(err)
 					}
-					if cold.live.world.Hash() != hash || !reflect.DeepEqual(cold.live.mission.state.ActorManifest, want) {
+					if f.live.world.Hash() != hash || cold.live.world.Hash() != holdGroundRows(f.live.world, cold.live.world).Hash() || !reflect.DeepEqual(cold.live.mission.state.ActorManifest, want) {
 						t.Fatalf("cycle%d World=%x/%x manifest=%+v want=%+v", cycle, cold.live.world.Hash(), hash, cold.live.mission.state.ActorManifest, want)
 					}
 					for _, row := range want.Actors {
@@ -142,7 +142,7 @@ func TestCurrentActorManifestKeepsAbsenceAndEmptyPresence(t *testing.T) {
 				if err := cold.App("restored native manifest mode").OpenMission(open); err != nil {
 					t.Fatal(err)
 				}
-				if !reflect.DeepEqual(cold.live.mission.state.ActorManifest, want) || cold.live.world.Hash() != hash {
+				if !reflect.DeepEqual(cold.live.mission.state.ActorManifest, want) || f.live.world.Hash() != hash || cold.live.world.Hash() != holdGroundRows(f.live.world, cold.live.world).Hash() {
 					t.Fatal("native manifest acquired constructor rows", cycle, cold.live.mission.state.ActorManifest, want)
 				}
 				f = cold

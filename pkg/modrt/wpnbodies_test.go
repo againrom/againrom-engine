@@ -43,7 +43,7 @@ func TestShortWeaponBodiesNamePacksAndReadsAsItsFolder(t *testing.T) {
 	if len(got.Bodies.Weapons) != 1 || got.Bodies.Weapons[0].File != mod.WeaponBodiesFile || got.Bodies.Weapons[0].Body != "hammer2h" {
 		t.Fatalf("packed rows: %+v", got.Bodies.Weapons)
 	}
-	if !reflect.DeepEqual(want.Bodies.Weapons, got.Bodies.Weapons) {
+	if !reflect.DeepEqual(withoutDirs(want).Bodies.Weapons, withoutDirs(got).Bodies.Weapons) {
 		t.Fatalf("folder %+v, packed %+v", want.Bodies.Weapons, got.Bodies.Weapons)
 	}
 
@@ -65,7 +65,7 @@ func TestShortWeaponBodiesNamePacksAndReadsAsItsFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err = Load(packed, "rom1-en", nil, Options{})
-	if err != nil || !reflect.DeepEqual(res.Bodies.Weapons, got.Bodies.Weapons) || res.Set.Canonical() != got.Set.Canonical() {
+	if err != nil || !reflect.DeepEqual(withoutDirs(res).Bodies.Weapons, withoutDirs(got).Bodies.Weapons) || res.Set.Canonical() != got.Set.Canonical() {
 		t.Fatalf("the packed long name: %v %+v", err, got.Bodies.Weapons)
 	}
 }
