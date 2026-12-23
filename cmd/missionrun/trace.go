@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io"
 
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
 
@@ -135,8 +136,8 @@ func (t *tracer) report(w *sim.World, tr *sim.ScriptTrace) {
 				continue
 			}
 			fmt.Fprintf(t.out, "          pair %d  %s %s %s  ->  %d %s %d  = %v\n",
-				k, t.regText(p.Pair.Left), cmpName(p.Pair.Cmp), t.regText(p.Pair.Right),
-				p.Left, cmpName(p.Pair.Cmp), p.Right, cmpHolds(p.Pair.Cmp, p.Left, p.Right))
+				k, t.regText(p.Pair.Left), mapload.ScriptComparisonName(p.Pair.Cmp), t.regText(p.Pair.Right),
+				p.Left, mapload.ScriptComparisonName(p.Pair.Cmp), p.Right, cmpHolds(p.Pair.Cmp, p.Left, p.Right))
 		}
 		for _, in := range f.Instants {
 			mark := ""
@@ -322,27 +323,6 @@ func instantName(op int32) string {
 		return "structfield"
 	}
 	return fmt.Sprintf("instant op %d", op)
-}
-
-// cmpName is the comparison as it reads. A code outside the six-entry alphabet
-// is named as the permanently-false arm it is rather than as an unknown, because
-// the shipped corpus contains one.
-func cmpName(code int32) string {
-	switch code {
-	case sim.ScriptCmpEQ:
-		return "=="
-	case sim.ScriptCmpNE:
-		return "!="
-	case sim.ScriptCmpGT:
-		return ">"
-	case sim.ScriptCmpLT:
-		return "<"
-	case sim.ScriptCmpGE:
-		return ">="
-	case sim.ScriptCmpLE:
-		return "<="
-	}
-	return fmt.Sprintf("cmp %d (NEVER TRUE)", code)
 }
 
 // cmpHolds re-states the comparison the simulation made, for the line that

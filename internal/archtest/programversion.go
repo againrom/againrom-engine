@@ -4,9 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -56,29 +53,5 @@ func CheckProgramVersion(files map[string]string) []Violation {
 }
 
 func LoadProgramSources(moduleRoot string) (map[string]string, error) {
-	out := make(map[string]string)
-	for _, root := range programSourceRoots {
-		err := filepath.WalkDir(filepath.Join(moduleRoot, filepath.FromSlash(root)), func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() || !strings.HasSuffix(d.Name(), ".go") {
-				return nil
-			}
-			b, rerr := os.ReadFile(path)
-			if rerr != nil {
-				return rerr
-			}
-			rel, rerr := filepath.Rel(moduleRoot, path)
-			if rerr != nil {
-				return rerr
-			}
-			out[filepath.ToSlash(rel)] = string(b)
-			return nil
-		})
-		if err != nil {
-			return out, err
-		}
-	}
-	return out, nil
+	return loadSources(moduleRoot, goFile, programSourceRoots...)
 }

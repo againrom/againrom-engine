@@ -2,9 +2,6 @@ package archtest
 
 import (
 	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 )
@@ -58,26 +55,5 @@ func CheckHeadlessRequest(files map[string]string) []Violation {
 
 // LoadHeadlessRequestSources reads the non-test Go sources under pkg and cmd.
 func LoadHeadlessRequestSources(root string) (map[string]string, error) {
-	files := map[string]string{}
-	for _, top := range []string{"pkg", "cmd"} {
-		err := filepath.WalkDir(filepath.Join(root, top), func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-				return err
-			}
-			b, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			rel, err := filepath.Rel(root, path)
-			if err != nil {
-				return err
-			}
-			files[filepath.ToSlash(rel)] = string(b)
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-	return files, nil
+	return loadSources(root, productionGo, "pkg", "cmd")
 }

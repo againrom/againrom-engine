@@ -4,9 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,28 +19,7 @@ const deviceFakePackage = ModulePath + "/internal/devicefake"
 // LoadDeviceFakeSources reads every Go file under pkg/ and cmd/, tests
 // included, keyed by module-relative slash path.
 func LoadDeviceFakeSources(moduleRoot string) (map[string]string, error) {
-	out := make(map[string]string)
-	for _, top := range []string{"pkg", "cmd"} {
-		err := filepath.WalkDir(filepath.Join(moduleRoot, top), func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || !strings.HasSuffix(d.Name(), ".go") {
-				return err
-			}
-			b, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			rel, err := filepath.Rel(moduleRoot, path)
-			if err != nil {
-				return err
-			}
-			out[filepath.ToSlash(rel)] = string(b)
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
+	return loadSources(moduleRoot, goFile, "pkg", "cmd")
 }
 
 // CheckDeviceFake reports a test type that has both IsPlaying and Seek

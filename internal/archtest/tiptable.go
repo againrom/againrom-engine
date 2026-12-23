@@ -5,9 +5,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -120,27 +117,7 @@ func sortedNames[V any](m map[string]V) []string {
 // LoadDescriptions reads every JSON file under pkg/ outside testdata
 // directories, by slash path from the module root.
 func LoadDescriptions(moduleRoot string) (map[string]string, error) {
-	out := make(map[string]string)
-	err := filepath.WalkDir(filepath.Join(moduleRoot, "pkg"), func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() && d.Name() == "testdata" {
-			return filepath.SkipDir
-		}
-		if d.IsDir() || !strings.HasSuffix(d.Name(), ".json") {
-			return nil
-		}
-		b, rerr := os.ReadFile(path)
-		if rerr != nil {
-			return rerr
-		}
-		rel, rerr := filepath.Rel(moduleRoot, path)
-		if rerr != nil {
-			return rerr
-		}
-		out[filepath.ToSlash(rel)] = string(b)
-		return nil
-	})
-	return out, err
+	return loadSources(moduleRoot, func(rel string) bool {
+		return strings.HasSuffix(rel, ".json") && !inTestdata(rel)
+	}, "pkg")
 }

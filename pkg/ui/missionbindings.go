@@ -361,117 +361,122 @@ func (in *appInput) readMissionKeyRows(p missionKeyAction, pressed, held func(eb
 		if !down(b.key) && !(in.again.key == b.key && in.again.on && b.repeats()) || !b.ctrl.admits(ctrl) || !b.shift.admits(in.Viewer.Shift) || !b.alt.admits(in.Viewer.Alt) {
 			continue
 		}
-		switch b.action {
-		case missionKeyGrab:
-			in.Grab = true
-		case missionKeyPickup:
-			in.Grab, in.GrabReply = true, true
-		case missionKeyGuard:
-			in.Guard = true
-		case missionKeyDefend:
-			in.Defend = true
-		case missionKeyCast:
-			in.Cast = true
-		case missionKeyMarch:
-			in.March = true
-		case missionKeyStandGround:
-			in.StandGround = true
-		case missionKeyRetreat:
-			in.PlayerRetreat = true
-		case missionKeyMove:
-			in.Move = true
-		case missionKeySupport:
-			in.Support = true
-		case missionKeyQuickSave:
-			in.QuickSave = true
-		case missionKeyQuickLoad:
-			in.QuickLoad = true
-		case missionKeyGrid:
-			in.Grid = true
-		case missionKeyReadout:
-			in.Readout = true
-		case missionKeyFPS:
-			in.FPS = true
-		case missionKeyReveal:
-			in.Reveal = true
-		case missionKeyShortcut:
-			in.QuickSpell[b.index] = true
-		case missionKeyBindSpell:
-			in.BindSpell[b.index] = true
-		case missionKeyBindItem:
-			in.BindItem[b.index] = true
-		case missionKeyAttack:
-			in.Attack = true
-		case missionKeyAutocast:
-			in.Autocast = true
-		case missionKeyWeaponSwap:
-			in.WeaponSwap = true
-		case missionKeyQuests:
-			in.Quests = true
-		case missionKeyRetreatSetting:
-			in.Retreat = true
-		case missionKeyFormation:
-			in.Formation = true
-		case missionKeyTimeFlow:
-			in.TimeFlow = true
-		case missionKeySmoothing:
-			in.Smoothing = true
-		case missionKeyAutoHealing:
-			in.AutoHealing = true
-		case missionKeyShowHealth:
-			in.ShowHealth = true
-		case missionKeyNumerals:
-			in.Numerals = true
-		case missionKeyKill:
-			in.Kill = true
-		case missionKeyChip:
-			in.Chip = true
-		case missionKeySelectAll:
-			in.SelectAll = true
-		case missionKeyInventory:
-			in.Inventory = true
-		case missionKeyWorn:
-			in.Worn = true
-		case missionKeyBook:
-			in.Book = true
-		case missionKeyDoll:
-			in.Doll = true
-		case missionKeyPanels:
-			in.Panels = true
-		case missionKeyHighlight:
-			in.HighlightHeld = true
-		case missionKeyHelp:
-			in.Help = true
-		case missionKeySaveGame:
-			in.SaveGame = true
-		case missionKeyLoadGame:
-			in.LoadGame = true
-		case missionKeyPauseText:
-			in.PauseText = true
-		case missionKeyPause:
-			in.Pause = true
-		case missionKeyFaster:
-			in.Faster = true
-		case missionKeySlower:
-			in.Slower = true
-		case missionKeyUnpaced:
-			in.Unpaced = true
-		case missionKeyPaced:
-			in.Paced = true
-		case missionKeyZoomReset:
-			in.ZoomReset = true
-		case missionKeySpeedReset:
-			in.SpeedReset = true
-		case missionKeyClearMessages:
-			in.ClearMessages = true
-		case missionKeyGroup:
-			if !in.GroupKey || b.arg < in.GroupDigit {
-				in.GroupKey, in.GroupDigit = true, b.arg
-			}
-		}
+		in.act(b)
 	}
 	if in.Pause {
 		in.GroupKey = false
+	}
+}
+
+// act sets the field of one binding's action.
+func (in *appInput) act(b missionKeyBinding) {
+	switch b.action {
+	case missionKeyGrab:
+		in.Grab = true
+	case missionKeyPickup:
+		in.Grab, in.GrabReply = true, true
+	case missionKeyGuard:
+		in.Guard = true
+	case missionKeyDefend:
+		in.Defend = true
+	case missionKeyCast:
+		in.Cast = true
+	case missionKeyMarch:
+		in.March = true
+	case missionKeyStandGround:
+		in.StandGround = true
+	case missionKeyRetreat:
+		in.PlayerRetreat = true
+	case missionKeyMove:
+		in.Move = true
+	case missionKeySupport:
+		in.Support = true
+	case missionKeyQuickSave:
+		in.QuickSave = true
+	case missionKeyQuickLoad:
+		in.QuickLoad = true
+	case missionKeyGrid:
+		in.Grid = true
+	case missionKeyReadout:
+		in.Readout = true
+	case missionKeyFPS:
+		in.FPS = true
+	case missionKeyReveal:
+		in.Reveal = true
+	case missionKeyShortcut:
+		in.QuickSpell[b.index] = true
+	case missionKeyBindSpell:
+		in.BindSpell[b.index] = true
+	case missionKeyBindItem:
+		in.BindItem[b.index] = true
+	case missionKeyAttack:
+		in.Attack = true
+	case missionKeyAutocast:
+		in.Autocast = true
+	case missionKeyWeaponSwap:
+		in.WeaponSwap = true
+	case missionKeyQuests:
+		in.Quests = true
+	case missionKeyRetreatSetting:
+		in.Retreat = true
+	case missionKeyFormation:
+		in.Formation = true
+	case missionKeyTimeFlow:
+		in.TimeFlow = true
+	case missionKeySmoothing:
+		in.Smoothing = true
+	case missionKeyAutoHealing:
+		in.AutoHealing = true
+	case missionKeyShowHealth:
+		in.ShowHealth = true
+	case missionKeyNumerals:
+		in.Numerals = true
+	case missionKeyKill:
+		in.Kill = true
+	case missionKeyChip:
+		in.Chip = true
+	case missionKeySelectAll:
+		in.SelectAll = true
+	case missionKeyInventory:
+		in.Inventory = true
+	case missionKeyWorn:
+		in.Worn = true
+	case missionKeyBook:
+		in.Book = true
+	case missionKeyDoll:
+		in.Doll = true
+	case missionKeyPanels:
+		in.Panels = true
+	case missionKeyHighlight:
+		in.HighlightHeld = true
+	case missionKeyHelp:
+		in.Help = true
+	case missionKeySaveGame:
+		in.SaveGame = true
+	case missionKeyLoadGame:
+		in.LoadGame = true
+	case missionKeyPauseText:
+		in.PauseText = true
+	case missionKeyPause:
+		in.Pause = true
+	case missionKeyFaster:
+		in.Faster = true
+	case missionKeySlower:
+		in.Slower = true
+	case missionKeyUnpaced:
+		in.Unpaced = true
+	case missionKeyPaced:
+		in.Paced = true
+	case missionKeyZoomReset:
+		in.ZoomReset = true
+	case missionKeySpeedReset:
+		in.SpeedReset = true
+	case missionKeyClearMessages:
+		in.ClearMessages = true
+	case missionKeyGroup:
+		if !in.GroupKey || b.arg < in.GroupDigit {
+			in.GroupKey, in.GroupDigit = true, b.arg
+		}
 	}
 }
 

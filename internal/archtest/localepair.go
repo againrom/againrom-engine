@@ -4,9 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -87,31 +84,11 @@ func LocalePairSites(root string) ([]string, error) {
 
 // walkProductionGo visits the non-test Go files under root/top.
 func walkProductionGo(root, top string, visit func(rel string, src []byte)) error {
-	return filepath.WalkDir(filepath.Join(root, top), func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if d.Name() == "testdata" {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		rel, rerr := filepath.Rel(root, path)
-		if rerr != nil {
-			return rerr
-		}
-		rel = filepath.ToSlash(rel)
-		if !strings.HasSuffix(rel, ".go") || strings.HasSuffix(rel, "_test.go") {
-			return nil
-		}
-		src, rerr := os.ReadFile(path)
-		if rerr != nil {
-			return rerr
-		}
-		visit(rel, src)
-		return nil
-	})
+	files, err := loadSources(root, productionGo, top)
+	for _, rel := range sortedNames(files) {
+		visit(rel, []byte(files[rel]))
+	}
+	return err
 }
 
 func localePolicyInSource(name string, src []byte, vals LocaleValues) []string {

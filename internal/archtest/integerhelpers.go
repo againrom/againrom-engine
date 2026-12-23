@@ -4,9 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -61,29 +58,5 @@ func oneIntegerInOut(t *ast.FuncType) bool {
 
 // LoadTreeSources reads every .go file, tests included, under the named dirs.
 func LoadTreeSources(moduleRoot string, dirs ...string) (map[string]string, error) {
-	out := make(map[string]string)
-	for _, dir := range dirs {
-		err := filepath.WalkDir(filepath.Join(moduleRoot, dir), func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() || !strings.HasSuffix(d.Name(), ".go") {
-				return nil
-			}
-			b, rerr := os.ReadFile(path)
-			if rerr != nil {
-				return rerr
-			}
-			rel, rerr := filepath.Rel(moduleRoot, path)
-			if rerr != nil {
-				return rerr
-			}
-			out[filepath.ToSlash(rel)] = string(b)
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
+	return loadSources(moduleRoot, goFile, dirs...)
 }

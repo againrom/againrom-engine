@@ -4,11 +4,8 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
-	"strings"
 )
 
 // innKindTable is the one file that names a session Inn quest kind; every
@@ -23,22 +20,7 @@ var innKindNames = map[string]bool{
 
 // LoadInnKindSources returns the non-test sources of pkg/sim by module-relative path.
 func LoadInnKindSources(root string) (map[string]string, error) {
-	paths, err := filepath.Glob(filepath.Join(root, "pkg", "sim", "*.go"))
-	if err != nil {
-		return nil, err
-	}
-	files := map[string]string{}
-	for _, p := range paths {
-		if strings.HasSuffix(p, "_test.go") {
-			continue
-		}
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return nil, err
-		}
-		files[filepath.ToSlash(strings.TrimPrefix(p, root+string(filepath.Separator)))] = string(b)
-	}
-	return files, nil
+	return loadSources(root, productionGo, "pkg/sim")
 }
 
 // CheckInnKinds reports each read of a quest kind constant in a pkg/sim

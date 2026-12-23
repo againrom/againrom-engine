@@ -1,6 +1,8 @@
 package mapload
 
 import (
+	"fmt"
+
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/scriptprofile"
 )
@@ -77,3 +79,12 @@ func ScriptAgainromOnly(sc alm.Script) bool {
 
 var ScriptParameterNames = [...]string{"None", "Int/Enum", "Group", "Player", "Unit", "X", "Y", "Const", "Item", "Structure"}
 var ScriptComparisons = [...]string{"==", "!=", ">", "<", ">=", "<="}
+
+// ScriptComparisonName spells a pair's comparison code for a tool listing. A
+// code outside the six is a pair that is never true, and says so.
+func ScriptComparisonName(code int32) string {
+	if code >= 0 && int(code) < len(ScriptComparisons) {
+		return ScriptComparisons[code]
+	}
+	return fmt.Sprintf("cmp %d (NEVER TRUE)", code)
+}

@@ -7,7 +7,6 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 )
 
@@ -69,20 +68,9 @@ func CheckEngineWords(found []EngineWordsFinding, debt map[string]int) []string 
 		}
 		out = append(out, f.String()+"; put engine words in pkg/words and read them through the install's language")
 	}
-	names := make([]string, 0, len(debt))
-	for name := range debt {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		switch got := held[name]; {
-		case got > debt[name]:
-			out = append(out, fmt.Sprintf("%s holds %d font-selector branches, above its debt of %d", name, got, debt[name]))
-		case got < debt[name]:
-			out = append(out, fmt.Sprintf("%s holds %d font-selector branches, below its debt of %d; lower EngineWordsDebt", name, got, debt[name]))
-		}
-	}
-	return out
+	return appendRatchet(out, ratchetCounts(held, debt, "font-selector branches", "EngineWordsDebt", func(string) string {
+		return "put engine words in pkg/words"
+	}))
 }
 
 const (

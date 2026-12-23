@@ -72,11 +72,11 @@ func clean(f *flow, n int) bool { return n == 1 && f.menuFont != nil }
 		t.Fatalf("a debt file's embed must still fail and its branches pass: %v", v)
 	}
 	debt["pkg/ui/x.go"] = 5
-	if v := CheckEngineWords(found[1:], debt); len(v) != 1 || !strings.Contains(v[0], "below its debt") {
+	if v := CheckEngineWords(found[1:], debt); len(v) != 1 || !strings.Contains(v[0], "below its count") {
 		t.Fatalf("a fallen count must lower the debt: %v", v)
 	}
 	debt["pkg/ui/x.go"] = 3
-	if v := CheckEngineWords(found[1:], debt); len(v) != 1 || !strings.Contains(v[0], "above its debt") {
+	if v := CheckEngineWords(found[1:], debt); len(v) != 1 || !strings.Contains(v[0], "above its count") {
 		t.Fatalf("a risen count must fail: %v", v)
 	}
 	if v := CheckEngineWords([]EngineWordsFinding{{File: "pkg/game/townsquare.go", Line: 1, Shape: shapeEmbed}}, nil); len(v) != 0 {

@@ -4,9 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -33,33 +30,9 @@ var mainMenuRowNames = map[string]bool{
 
 // LoadMainMenuSources reads the module's Go files, keyed by relative path.
 func LoadMainMenuSources(moduleRoot string) (map[string]string, error) {
-	out := make(map[string]string)
-	err := filepath.WalkDir(moduleRoot, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, rerr := filepath.Rel(moduleRoot, path)
-		if rerr != nil {
-			return rerr
-		}
-		rel = filepath.ToSlash(rel)
-		if d.IsDir() {
-			if rel == "knowledge" || rel == ".git" || rel == "internal/archtest" {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(rel, ".go") {
-			return nil
-		}
-		b, rerr := os.ReadFile(path)
-		if rerr != nil {
-			return rerr
-		}
-		out[rel] = string(b)
-		return nil
-	})
-	return out, err
+	return loadSources(moduleRoot, func(rel string) bool {
+		return goFile(rel) && !strings.HasPrefix(rel, "internal/archtest/")
+	}, ".")
 }
 
 func isTestSource(name string) bool { return strings.HasSuffix(name, "_test.go") }

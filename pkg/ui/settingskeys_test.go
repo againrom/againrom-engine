@@ -28,7 +28,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-// bindingSource is the source text of each field of readAppInput's returned
+// bindingSource is the source text of each field readAppInput and readKeys set,
 // composite literal, keyed by field name.
 //
 // IT READS THE SOURCE for TestTheFourKeysAreBoundOnceEach's own reason: the
@@ -50,27 +50,31 @@ func bindingSource(t *testing.T) map[string]string {
 	out := map[string]string{}
 	ast.Inspect(f, func(n ast.Node) bool {
 		fn, ok := n.(*ast.FuncDecl)
-		if !ok || fn.Name.Name != "readAppInput" {
+		if !ok || fn.Name.Name != "readAppInput" && fn.Name.Name != "readKeys" {
 			return true
 		}
+		put := func(field string, value ast.Expr) {
+			out[field] = string(src[fset.Position(value.Pos()).Offset:fset.Position(value.End()).Offset])
+		}
 		ast.Inspect(fn.Body, func(m ast.Node) bool {
-			kv, ok := m.(*ast.KeyValueExpr)
-			if !ok {
-				return true
+			switch m := m.(type) {
+			case *ast.KeyValueExpr:
+				if key, ok := m.Key.(*ast.Ident); ok {
+					put(key.Name, m.Value)
+				}
+			case *ast.AssignStmt:
+				for i, lhs := range m.Lhs {
+					if sel, ok := lhs.(*ast.SelectorExpr); ok && len(m.Lhs) == len(m.Rhs) {
+						put(sel.Sel.Name, m.Rhs[i])
+					}
+				}
 			}
-			key, ok := kv.Key.(*ast.Ident)
-			if !ok {
-				return true
-			}
-			lo := fset.Position(kv.Value.Pos()).Offset
-			hi := fset.Position(kv.Value.End()).Offset
-			out[key.Name] = string(src[lo:hi])
 			return true
 		})
 		return false
 	})
 	if len(out) == 0 {
-		t.Fatal("readAppInput's composite literal has no fields — the scan found nothing to check")
+		t.Fatal("readAppInput sets no field — the scan found nothing to check")
 	}
 	return out
 }

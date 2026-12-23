@@ -29,16 +29,7 @@ var moverBytesAllowed = map[string]string{
 
 // LoadMoverBytesSources reads every production .go file under pkg and cmd.
 func LoadMoverBytesSources(moduleRoot string) (map[string]string, error) {
-	all, err := LoadTreeSources(moduleRoot, "pkg", "cmd")
-	if err != nil {
-		return nil, err
-	}
-	for name := range all {
-		if strings.HasSuffix(name, "_test.go") {
-			delete(all, name)
-		}
-	}
-	return all, nil
+	return loadSources(moduleRoot, productionGo, "pkg", "cmd")
 }
 
 // CheckMoverBytes reports every Mover byte written outside the producer.

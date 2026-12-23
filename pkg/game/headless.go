@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -1383,24 +1384,38 @@ func findHeadlessMember(state HeadlessState, id string) (HeadlessMemberSnapshot,
 	return HeadlessMemberSnapshot{}, fmt.Errorf("member %q is not present", id)
 }
 
+// headlessWant is the one comparison of a value a scenario asks for.
+func headlessWant[T comparable](what string, got T, want *T) error {
+	if want == nil || got == *want {
+		return nil
+	}
+	return fmt.Errorf("%s = %v, want %v", what, got, *want)
+}
+
+// headlessHolds checks every clause against the codes a place holds.
+func headlessHolds[T any, C interface{ holds(T, string) error }](clauses []C, got T, where string) error {
+	for _, c := range clauses {
+		if err := c.holds(got, where); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func assertHeadlessState(got HeadlessState, want HeadlessStateAssertion, captures map[string]HeadlessState) error {
-	if want.QuickSpells != nil && got.QuickSpells != *want.QuickSpells {
-		return fmt.Errorf("quick spells = %v, want %v", got.QuickSpells, *want.QuickSpells)
-	}
-	if want.CurrentSpell != nil && got.CurrentSpell != *want.CurrentSpell {
-		return fmt.Errorf("current spell = %d, want %d", got.CurrentSpell, *want.CurrentSpell)
-	}
-	if want.SpellArmed != nil && got.SpellArmed != *want.SpellArmed {
-		return fmt.Errorf("spell armed = %v, want %v", got.SpellArmed, *want.SpellArmed)
-	}
-	if want.Difficulty != nil && got.Difficulty != *want.Difficulty {
-		return fmt.Errorf("difficulty = %d, want %d", got.Difficulty, *want.Difficulty)
+	if err := cmp.Or(
+		headlessWant("quick spells", got.QuickSpells, want.QuickSpells),
+		headlessWant("current spell", got.CurrentSpell, want.CurrentSpell),
+		headlessWant("spell armed", got.SpellArmed, want.SpellArmed),
+		headlessWant("difficulty", got.Difficulty, want.Difficulty),
+	); err != nil {
+		return err
 	}
 	if want.Screen != "" && !strings.EqualFold(got.Screen, want.Screen) {
 		return fmt.Errorf("screen = %q, want %q", got.Screen, want.Screen)
 	}
-	if want.Mission != nil && got.Mission != *want.Mission {
-		return fmt.Errorf("mission = %d, want %d", got.Mission, *want.Mission)
+	if err := headlessWant("mission", got.Mission, want.Mission); err != nil {
+		return err
 	}
 	if want.Notice != "" && got.Notice != want.Notice {
 		return fmt.Errorf("notice = %q, want %q", got.Notice, want.Notice)
@@ -1408,14 +1423,12 @@ func assertHeadlessState(got HeadlessState, want HeadlessStateAssertion, capture
 	if want.TownPlace != "" && got.TownPlace != want.TownPlace {
 		return fmt.Errorf("town_place = %q, want %q", got.TownPlace, want.TownPlace)
 	}
-	if want.Purse != nil && got.Purse != *want.Purse {
-		return fmt.Errorf("purse = %d, want %d", got.Purse, *want.Purse)
-	}
-	if want.Collected != nil && got.Collected != *want.Collected {
-		return fmt.Errorf("collected_documents = %d, want %d", got.Collected, *want.Collected)
-	}
-	if want.Documents != nil && got.Documents != *want.Documents {
-		return fmt.Errorf("documents = %d, want %d", got.Documents, *want.Documents)
+	if err := cmp.Or(
+		headlessWant("purse", got.Purse, want.Purse),
+		headlessWant("collected_documents", got.Collected, want.Collected),
+		headlessWant("documents", got.Documents, want.Documents),
+	); err != nil {
+		return err
 	}
 	if want.Document != nil {
 		if got.Document == nil {
@@ -1425,8 +1438,8 @@ func assertHeadlessState(got HeadlessState, want HeadlessStateAssertion, capture
 			return err
 		}
 	}
-	if want.MemberCount != nil && len(got.Members) != *want.MemberCount {
-		return fmt.Errorf("member count = %d, want %d", len(got.Members), *want.MemberCount)
+	if err := headlessWant("member count", len(got.Members), want.MemberCount); err != nil {
+		return err
 	}
 	for _, member := range want.Members {
 		if err := assertHeadlessMember(got, member, captures); err != nil {
@@ -1437,20 +1450,14 @@ func assertHeadlessState(got HeadlessState, want HeadlessStateAssertion, capture
 }
 
 func assertHeadlessDocument(got ui.HeadlessDocuments, want HeadlessDocumentAssertion) error {
-	if want.Element != nil && got.Element != *want.Element {
-		return fmt.Errorf("document element = %d, want %d", got.Element, *want.Element)
-	}
-	if want.Elements != nil && got.Elements != *want.Elements {
-		return fmt.Errorf("document elements = %d, want %d", got.Elements, *want.Elements)
-	}
-	if want.Page != nil && got.Page != *want.Page {
-		return fmt.Errorf("document page = %d, want %d", got.Page, *want.Page)
-	}
-	if want.Pages != nil && got.Pages != *want.Pages {
-		return fmt.Errorf("document pages = %d, want %d", got.Pages, *want.Pages)
-	}
-	if want.Picture != nil && got.Picture != *want.Picture {
-		return fmt.Errorf("document picture = %v, want %v", got.Picture, *want.Picture)
+	if err := cmp.Or(
+		headlessWant("document element", got.Element, want.Element),
+		headlessWant("document elements", got.Elements, want.Elements),
+		headlessWant("document page", got.Page, want.Page),
+		headlessWant("document pages", got.Pages, want.Pages),
+		headlessWant("document picture", got.Picture, want.Picture),
+	); err != nil {
+		return err
 	}
 	return nil
 }
@@ -1460,23 +1467,16 @@ func assertHeadlessMember(got HeadlessState, want HeadlessMemberAssertion, captu
 	if err != nil {
 		return err
 	}
-	if want.XP != nil && member.XP != *want.XP {
-		return fmt.Errorf("member %q xp = %d, want %d", want.ID, member.XP, *want.XP)
-	}
-	if want.Defense != nil && member.Defense != *want.Defense {
-		return fmt.Errorf("member %q defense = %d, want %d", want.ID, member.Defense, *want.Defense)
-	}
-	if want.Absorption != nil && member.Absorption != *want.Absorption {
-		return fmt.Errorf("member %q absorption = %d, want %d", want.ID, member.Absorption, *want.Absorption)
-	}
-	if want.Load != nil && member.Load != *want.Load {
-		return fmt.Errorf("member %q load = %d, want %d", want.ID, member.Load, *want.Load)
-	}
-	if want.Capacity != nil && member.Capacity != *want.Capacity {
-		return fmt.Errorf("member %q capacity = %d, want %d", want.ID, member.Capacity, *want.Capacity)
-	}
-	if want.Temporary != nil && member.Temporary != *want.Temporary {
-		return fmt.Errorf("member %q temporary = %v, want %v", want.ID, member.Temporary, *want.Temporary)
+	named := fmt.Sprintf("member %q", want.ID)
+	if err := cmp.Or(
+		headlessWant(named+" xp", member.XP, want.XP),
+		headlessWant(named+" defense", member.Defense, want.Defense),
+		headlessWant(named+" absorption", member.Absorption, want.Absorption),
+		headlessWant(named+" load", member.Load, want.Load),
+		headlessWant(named+" capacity", member.Capacity, want.Capacity),
+		headlessWant(named+" temporary", member.Temporary, want.Temporary),
+	); err != nil {
+		return err
 	}
 	for name, level := range want.Skills {
 		found := false

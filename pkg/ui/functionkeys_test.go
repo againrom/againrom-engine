@@ -61,7 +61,7 @@ func TestFunctionKeysHavePhysicalBindingsAndKeepDiagnostics(t *testing.T) {
 			t.Errorf("first-game key %v Shift %v Ctrl %v changed", tc.key, tc.shift, tc.ctrl)
 		}
 	}
-	if bindings["ShiftHeld"] != "dev.Shift" {
+	if bindings["ShiftHeld"] != "in.Viewer.Shift" {
 		t.Errorf("ShiftHeld = %q, want the shared Shift level", bindings["ShiftHeld"])
 	}
 	if got, want := deviceSampleSource(t, "Shift"), "heldkey.Pressed(ebiten.KeyShiftLeft) || heldkey.Pressed(ebiten.KeyShiftRight)"; got != want {

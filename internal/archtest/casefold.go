@@ -100,7 +100,7 @@ var CaseFoldAllowed = map[string]string{
 	"pkg/ui/gameoptions.go#gameOptionNamed":                       "matches an option name of a scenario script",
 	"pkg/ui/headless.go#App.HeadlessActivate":                     "matches targets and labels of a scenario script",
 	"pkg/ui/headless.go#App.HeadlessGameMenuAction":               "matches an action token of a scenario script",
-	"pkg/ui/headless.go#App.HeadlessKey":                          "matches a key name of a scenario script",
+	"pkg/ui/headless.go#App.headlessKeyInput":                     "matches a key name of a scenario script",
 	"pkg/ui/headless.go#App.headlessActivateTownSurface":          "matches labels of a scenario script",
 	"pkg/ui/headless.go#App.headlessMenuButton":                   "matches labels of a scenario script",
 	"pkg/ui/headless.go#headlessWorldMapMissionNumber":            "matches a target token of a scenario script",

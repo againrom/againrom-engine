@@ -8,7 +8,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 )
 
@@ -59,29 +58,9 @@ func CheckCellProjection(found []CellProjectionFinding, debt map[string]int) []s
 		}
 		held[f.File]++
 	}
-	files := map[string]bool{}
-	for name := range held {
-		files[name] = true
-	}
-	for name := range debt {
-		files[name] = true
-	}
-	names := make([]string, 0, len(files))
-	for name := range files {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	var out []string
-	for _, name := range names {
-		switch got, want := held[name], debt[name]; {
-		case got > want:
-			out = append(out, fmt.Sprintf("%s holds %d cell-geometry sites, above its count of %d (first %s); take a cell corner or centre from cellSpace in pkg/ui/cellprojection.go",
-				name, got, want, first[name]))
-		case got < want:
-			out = append(out, fmt.Sprintf("%s holds %d cell-geometry sites, below its count of %d; lower CellProjectionDebt in this commit", name, got, want))
-		}
-	}
-	return out
+	return appendRatchet(nil, ratchetCounts(held, debt, "cell-geometry sites", "CellProjectionDebt", func(name string) string {
+		return fmt.Sprintf("first %s: take a cell corner or centre from cellSpace in pkg/ui/cellprojection.go", first[name])
+	}))
 }
 
 // LoadCellProjectionFindings reads every production file under pkg/ui and

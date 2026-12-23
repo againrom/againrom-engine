@@ -91,124 +91,10 @@ func (a *App) HeadlessKey(name string) error {
 	if a == nil || a.flow == nil {
 		return fmt.Errorf("headless key: nil application")
 	}
-	in := a.headlessIdleInput()
-	in.AnyKey = true
-	keys := a.activeMissionKeys()
-	switch key := strings.ToLower(strings.TrimSpace(name)); key {
-	case "enter":
-		in.Enter = enterPressed(onlyKey(ebiten.KeyEnter))
-	case "numpad-enter":
-		in.Enter = enterPressed(onlyKey(ebiten.KeyNumpadEnter))
-	case "escape", "esc":
-		in.Escape = true
-	case "load":
-		in.Load = true
-	case "l":
-		in.Load = true
-		in.missionKeyNamed(keys, "l")
-	case "readout":
-		in.Readout = true
-	case "fps":
-		in.FPS = true
-	case "alt-enter":
-		in.Viewer.Alt, in.WindowToggle = true, true
-	case "alt-backspace":
-		in.Viewer.Alt, in.Backspace = true, true
-	case "alt-f12":
-		in.Viewer.Alt = true
-		in.missionKeyNamed(keys, "f12")
-	case "ctrl-numpad-plus", "ctrl-numpad-minus":
-		// The chord without the Ctrl level, as these names always gave it.
-		if pressed, ok := namedMissionKey(keys, strings.TrimPrefix(key, "ctrl-")); ok {
-			in.readMissionKeys(keys, pressed, true)
-		}
-	case "ctrl-n", "ctrl-o", "ctrl-u", "ctrl-h", "ctrl-l", "ctrl-f", "ctrl-w":
-		// The Ctrl level without the attack modifier, as these names always gave it.
-		in.Viewer.Ctrl = true
-		if pressed, ok := namedMissionKey(keys, strings.TrimPrefix(key, "ctrl-")); ok {
-			in.readMissionKeys(keys, pressed, true)
-		}
-	case "help":
-		in.Help = true
-	case "cast":
-		in.Cast = true
-	case "pageup":
-		in.PageUp = true
-	case "pagedown":
-		in.PageDown = true
-	case "up":
-		in.Up = true
-	case "down":
-		in.Down = true
-	case "left":
-		in.Left = true
-	case "right":
-		in.Right = true
-	case "shift-left":
-		in.Left, in.ShiftHeld, in.Viewer.Shift = true, true, true
-	case "shift-right":
-		in.Right, in.ShiftHeld, in.Viewer.Shift = true, true, true
-	case "shift-home":
-		in.Home, in.ShiftHeld, in.Viewer.Shift = true, true, true
-	case "shift-end":
-		in.End, in.ShiftHeld, in.Viewer.Shift = true, true, true
-	case "attack":
-		in.Attack = true
-	case "retreat":
-		in.PlayerRetreat = true
-	case "defend":
-		in.Defend = true
-	case "patrol":
-		in.Patrol = true
-	case "grab":
-		in.Grab = true
-	case "select-all":
-		in.SelectAll = true
-	case "tab":
-		// App dispatches Tab by screen: town pane mode or dialog focus.
-		in.PaneMode = true
-	case "shift-tab":
-		in.PaneMode, in.ShiftHeld = true, true
-	case "backspace":
-		in.Backspace = true
-		in.missionKeyNamed(keys, "backspace")
-	case "delete":
-		in.Delete = true
-	case "home":
-		in.Home = true
-		in.missionKeyNamed(keys, "home")
-	case "end":
-		in.End = true
-	case "ctrl-a":
-		in.SelectText = true
-	case "autocast":
-		in.Autocast, in.SelectText, in.Viewer.Ctrl = true, true, true
-	case "weapon-swap":
-		in.WeaponSwap = true
-	case "zoom-reset":
-		in.ZoomReset = true
-	case "speed-reset":
-		in.SpeedReset = true
-	case "book":
-		in.Book = true
-	case "inventory":
-		in.Inventory = true
-	case "`":
-		in.missionKeyNamed(keys, "backquote")
-	case "doll":
-		in.Doll = true
-	default:
-		if in.missionKeyNamed(keys, key) {
-			break
-		}
-		if len(key) != 5 || key[:4] != "alt-" || key[4] < 'a' || key[4] > 'z' {
-			return fmt.Errorf("headless key: unknown key %q; accepted keys: %s, mission binding names with ctrl- or shift-, and alt- followed by a letter a to z",
-				name, strings.Join(headlessKeyNames, ", "))
-		}
-		// The console letter and the plain letter's rows, as the chord reads.
-		in.Viewer.Alt = true
-		in.AltLetter = readAltLetter(true, onlyKey(altLetterKeys[key[4]-'a']))
-		in.missionKeyNamed(keys, key[4:])
+	in, ok := a.headlessKeyInput(name)
+	if !ok {
+		return fmt.Errorf("headless key: unknown key %q; accepted keys: %s, mission binding names with ctrl- or shift-, and alt- followed by a letter a to z",
+			name, strings.Join(headlessKeyNames, ", "))
 	}
 	if a.step(in, a.headlessAt()) {
 		return fmt.Errorf("headless key %q requested application exit", name)
@@ -216,7 +102,63 @@ func (a *App) HeadlessKey(name string) error {
 	return nil
 }
 
-// headlessKeyNames are the names HeadlessKey's cases accept; the names of
+// headlessKeyInput is the tick a named key gives: its chord goes through the
+// reader a windowed tick uses, and an action's name sets what the action's key
+// row sets.
+func (a *App) headlessKeyInput(name string) (appInput, bool) {
+	in := a.headlessIdleInput()
+	in.AnyKey = true
+	chord := strings.ToLower(strings.TrimSpace(name))
+	if action, ok := headlessKeyActions[chord]; ok {
+		in.act(missionKeyBinding{action: action})
+		return in, true
+	}
+	// The second game's patrol has no key and the first game has no row for it.
+	if chord == "patrol" {
+		in.Patrol = true
+		return in, true
+	}
+	if other, ok := headlessKeyAliases[chord]; ok {
+		chord = other
+	}
+	chord, in.Viewer.Ctrl = strings.CutPrefix(chord, "ctrl-")
+	chord, in.Viewer.Shift = strings.CutPrefix(chord, "shift-")
+	chord, in.Viewer.Alt = strings.CutPrefix(chord, "alt-")
+	keys := a.activeMissionKeys()
+	pressed, ok := namedMissionKey(keys, chord)
+	if key, fixed := headlessKeyCodes[chord]; fixed {
+		pressed, ok = onlyKey(key), true
+	} else if in.Viewer.Alt && len(chord) == 1 && chord[0] >= 'a' && chord[0] <= 'z' {
+		pressed, ok = onlyKey(altLetterKeys[chord[0]-'a']), true
+	}
+	if ok {
+		in.readKeys(keys, pressed, pressed)
+	}
+	return in, ok
+}
+
+// headlessKeyCodes are the keys a chord names outside the mission key table.
+var headlessKeyCodes = map[string]ebiten.Key{
+	"enter": ebiten.KeyEnter, "numpad-enter": ebiten.KeyNumpadEnter, "escape": ebiten.KeyEscape,
+	"up": ebiten.KeyArrowUp, "down": ebiten.KeyArrowDown, "left": ebiten.KeyArrowLeft, "right": ebiten.KeyArrowRight,
+	"pageup": ebiten.KeyPageUp, "pagedown": ebiten.KeyPageDown, "tab": ebiten.KeyTab,
+	"backspace": ebiten.KeyBackspace, "delete": ebiten.KeyDelete, "home": ebiten.KeyHome, "end": ebiten.KeyEnd,
+	"l": ebiten.KeyL,
+}
+
+// headlessKeyAliases are the second names of a chord.
+var headlessKeyAliases = map[string]string{"esc": "escape", "load": "l", "autocast": "ctrl-a", "`": "backquote"}
+
+// headlessKeyActions are the names that ask for an action, not a key.
+var headlessKeyActions = map[string]missionKeyAction{
+	"help": missionKeyHelp, "cast": missionKeyCast, "attack": missionKeyAttack, "retreat": missionKeyRetreat,
+	"defend": missionKeyDefend, "grab": missionKeyGrab, "select-all": missionKeySelectAll,
+	"weapon-swap": missionKeyWeaponSwap, "zoom-reset": missionKeyZoomReset, "speed-reset": missionKeySpeedReset,
+	"book": missionKeyBook, "inventory": missionKeyInventory, "doll": missionKeyDoll,
+	"fps": missionKeyFPS, "readout": missionKeyReadout,
+}
+
+// headlessKeyNames are the listed names HeadlessKey accepts; the names of
 // the mission key table's rows and alt- followed by one letter, a to z, are
 // accepted besides.
 var headlessKeyNames = []string{

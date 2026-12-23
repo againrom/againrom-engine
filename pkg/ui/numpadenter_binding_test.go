@@ -98,7 +98,8 @@ func TestTheEnterBindingReadsBothEnterKeysOnThePressEdge(t *testing.T) {
 	if !ok {
 		t.Fatal("readAppInput names no Enter field, so no key reaches Enter")
 	}
-	const want = "enterPressed(inpututil.IsKeyJustPressed)"
+	// readAppInput gives readKeys the engine's press edge as pressed.
+	const want = "enterPressed(pressed)"
 	if expr != want {
 		t.Errorf("Enter is bound to %q, want %q: the press edge of both Enter keys", expr, want)
 	}

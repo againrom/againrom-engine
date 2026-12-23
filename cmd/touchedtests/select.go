@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"againrom/internal/archtest"
+	"againrom/internal/gatedtests"
 )
 
 // Span is a closed range of lines of the new version of a file.
@@ -143,26 +144,6 @@ func testdataOf(p string) (dir, name string, ok bool) {
 	return "", "", false
 }
 
-// isTestFunc reports a func TestXxx(t *testing.T) declaration.
-func isTestFunc(d *ast.FuncDecl) bool {
-	if !strings.HasPrefix(d.Name.Name, "Test") || d.Type.TypeParams != nil || d.Recv != nil {
-		return false
-	}
-	if rest := strings.TrimPrefix(d.Name.Name, "Test"); rest != "" && rest[0] >= 'a' && rest[0] <= 'z' {
-		return false
-	}
-	ps := d.Type.Params.List
-	if len(ps) != 1 || len(ps[0].Names) > 1 {
-		return false
-	}
-	star, ok := ps[0].Type.(*ast.StarExpr)
-	if !ok {
-		return false
-	}
-	sel, ok := star.X.(*ast.SelectorExpr)
-	return ok && sel.Sel.Name == "T"
-}
-
 // nodesOf turns the declarations of one checked file into nodes.
 func nodesOf(fset *token.FileSet, f *ast.File, rel, pkg string, info *types.Info, defKeys func(types.Object) []string) []*node {
 	dir := path.Dir(rel)
@@ -198,7 +179,7 @@ func nodesOf(fset *token.FileSet, f *ast.File, rel, pkg string, info *types.Info
 				n.pkgwide = true
 			} else {
 				n.defs = defKeys(info.Defs[d.Name])
-				n.test = isTest && isTestFunc(d)
+				n.test = isTest && gatedtests.IsTestFunc(d)
 			}
 			add(n, d, from, d.End())
 		case *ast.GenDecl:

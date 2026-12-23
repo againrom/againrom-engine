@@ -150,14 +150,14 @@ func scanDir(dir, importPath string) (release, audits []Test, err error) {
 		}
 		audit := reaching(bodies, func(name string, _ *ast.BlockStmt) bool { return name == corpusAuditGate })
 		for name, via := range reaching(bodies, func(_ string, body *ast.BlockStmt) bool { return bodyHasGatedSkip(body) }) {
-			if isTestFunc(bodies[name]) {
+			if IsTestFunc(bodies[name]) {
 				if _, found := audit[name]; !found {
 					release = append(release, Test{Package: importPath, Func: name, Via: via})
 				}
 			}
 		}
 		for name, via := range audit {
-			if isTestFunc(bodies[name]) {
+			if IsTestFunc(bodies[name]) {
 				audits = append(audits, Test{Package: importPath, Func: name, Via: via})
 			}
 		}
@@ -165,19 +165,19 @@ func scanDir(dir, importPath string) (release, audits []Test, err error) {
 	return release, audits, nil
 }
 
-// isTestFunc reports whether fn is a top-level Go test function:
-// exported-looking name starting with "Test", one parameter, by convention
-// named t of type *testing.T. The parameter type is checked by its
-// syntactic shape (*testing.T) rather than by full type-checking, matching
-// the lexical-scan style internal/archtest already uses for determinism.
-func isTestFunc(fn *ast.FuncDecl) bool {
-	if !strings.HasPrefix(fn.Name.Name, "Test") || fn.Name.Name == "Test" {
+// IsTestFunc reports a test function as go test reads one: a top-level
+// TestXxx(t *testing.T) without receiver or type parameters, where Xxx does
+// not start with a lower-case letter. The parameter type is read by its shape.
+func IsTestFunc(fn *ast.FuncDecl) bool {
+	rest, ok := strings.CutPrefix(fn.Name.Name, "Test")
+	if !ok || rest != "" && rest[0] >= 'a' && rest[0] <= 'z' || fn.Recv != nil || fn.Type.TypeParams != nil {
 		return false
 	}
-	if fn.Type.Params == nil || len(fn.Type.Params.List) != 1 {
+	ps := fn.Type.Params.List
+	if len(ps) != 1 || len(ps[0].Names) > 1 {
 		return false
 	}
-	star, ok := fn.Type.Params.List[0].Type.(*ast.StarExpr)
+	star, ok := ps[0].Type.(*ast.StarExpr)
 	if !ok {
 		return false
 	}
@@ -185,8 +185,8 @@ func isTestFunc(fn *ast.FuncDecl) bool {
 	if !ok {
 		return false
 	}
-	pkgIdent, ok := sel.X.(*ast.Ident)
-	return ok && pkgIdent.Name == "testing" && sel.Sel.Name == "T"
+	pkg, ok := sel.X.(*ast.Ident)
+	return ok && pkg.Name == "testing" && sel.Sel.Name == "T"
 }
 
 // bodyHasGatedSkip reports whether body contains a call

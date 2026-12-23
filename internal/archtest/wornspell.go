@@ -1,7 +1,6 @@
 package archtest
 
 import (
-	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -85,19 +84,7 @@ func emptySpellLiteral(e ast.Expr) bool {
 
 // CheckSpellDeletionSites reports a count above or below its committed one.
 func CheckSpellDeletionSites(got, committed map[string]int) []Violation {
-	var vs []Violation
-	for _, name := range sortedNames(got) {
-		switch want := committed[name]; {
-		case got[name] > want:
-			vs = append(vs, Violation{From: name, Reason: fmt.Sprintf("%d Spell deletions, committed %d: a worn item's Spell changes through sim.TakeOffWorn in %s", got[name], want, WornChangeFile)})
-		case got[name] < want:
-			vs = append(vs, Violation{From: name, Reason: fmt.Sprintf("%d Spell deletions, committed %d: lower CommittedSpellDeletionSites", got[name], want)})
-		}
-	}
-	for _, name := range sortedNames(committed) {
-		if _, ok := got[name]; !ok {
-			vs = append(vs, Violation{From: name, Reason: fmt.Sprintf("0 Spell deletions, committed %d: drop the row from CommittedSpellDeletionSites", committed[name])})
-		}
-	}
-	return vs
+	return ratchetCounts(got, committed, "Spell deletions", "CommittedSpellDeletionSites", func(string) string {
+		return "a worn item's Spell changes through sim.TakeOffWorn in " + WornChangeFile
+	})
 }

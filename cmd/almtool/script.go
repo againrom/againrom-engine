@@ -355,7 +355,7 @@ func cmdScript(path string) error {
 			if src.Extended {
 				group = fmt.Sprintf(" (group %d)", pr.Group)
 			}
-			fmt.Printf("    pair %d%s: register %d %s register %d\n", p, group, pr.Left, cmpName(pr.Cmp), pr.Right)
+			fmt.Printf("    pair %d%s: register %d %s register %d\n", p, group, pr.Left, mapload.ScriptComparisonName(pr.Cmp), pr.Right)
 			printRegister(pr.Left)
 			printRegister(pr.Right)
 		}
@@ -384,27 +384,6 @@ func cmdScript(path string) error {
 		}
 	}
 	return nil
-}
-
-// cmpName spells one of the six comparison codes. A code outside the alphabet is
-// printed as itself: the engine takes the out-of-range arm every pass, so such a
-// pair is permanently false and the number is what a reader needs to see.
-func cmpName(code int32) string {
-	switch code {
-	case 0:
-		return "=="
-	case 1:
-		return "!="
-	case 2:
-		return ">"
-	case 3:
-		return "<"
-	case 4:
-		return ">="
-	case 5:
-		return "<="
-	}
-	return fmt.Sprintf("(comparison code %d, outside the six-entry table — permanently false)", code)
 }
 
 // instantNote names the four opcodes that end a mission or take a unit off the

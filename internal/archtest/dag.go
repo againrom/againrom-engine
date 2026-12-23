@@ -399,7 +399,7 @@ var allow = map[string][]string{
 	"cmd/divcensus":      {"internal/divledger"},
 	"cmd/divreconstruct": {"internal/divledger"},
 	// touchedtests type-checks the checkout through the architecture tests' loader.
-	"cmd/touchedtests": {"internal/archtest"},
+	"cmd/touchedtests": {"internal/archtest", "internal/gatedtests"},
 	"cmd/plaqueseams":  {"pkg/game", "pkg/formats/bmp", "pkg/vfs", "pkg/intmath", "pkg/namefold", "internal/toolpic"},
 	// plaquescreens is the same hotfix's before/after evidence tool, on
 	// schoolcheck's own pattern: it opens an install through pkg/game

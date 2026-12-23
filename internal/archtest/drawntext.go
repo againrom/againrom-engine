@@ -4,12 +4,8 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
-	"strings"
 )
 
 // The drawn-text scan: no string literal in the library packages may hold a
@@ -90,29 +86,5 @@ func CheckDrawnText(files map[string]string) []Violation {
 // module-relative slash path. Test files are excluded: a fixture states a code
 // page's bytes as hex by golden rule 2 and never draws them.
 func LoadDrawnTextSources(moduleRoot string) (map[string]string, error) {
-	root := filepath.Join(moduleRoot, "pkg")
-	out := make(map[string]string)
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		name := d.Name()
-		if d.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
-			return nil
-		}
-		b, rerr := os.ReadFile(path)
-		if rerr != nil {
-			return rerr
-		}
-		rel, rerr := filepath.Rel(moduleRoot, path)
-		if rerr != nil {
-			return rerr
-		}
-		out[filepath.ToSlash(rel)] = string(b)
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
+	return loadSources(moduleRoot, productionGo, "pkg")
 }

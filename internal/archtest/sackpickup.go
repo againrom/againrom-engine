@@ -4,9 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -52,34 +49,7 @@ var sackPickupEntries = map[string]string{
 // LoadSackPickupSources returns the non-test Go sources under pkg and cmd,
 // keyed by module-relative slash path.
 func LoadSackPickupSources(moduleRoot string) (map[string]string, error) {
-	out := make(map[string]string)
-	for _, top := range []string{"pkg", "cmd"} {
-		err := filepath.WalkDir(filepath.Join(moduleRoot, top), func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() && d.Name() == "testdata" {
-				return filepath.SkipDir
-			}
-			if d.IsDir() || !strings.HasSuffix(d.Name(), ".go") || strings.HasSuffix(d.Name(), "_test.go") {
-				return nil
-			}
-			b, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			rel, err := filepath.Rel(moduleRoot, path)
-			if err != nil {
-				return err
-			}
-			out[filepath.ToSlash(rel)] = string(b)
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
+	return loadSources(moduleRoot, productionGo, "pkg", "cmd")
 }
 
 // CheckSackPickup reports every second builder of a sack pickup in files.

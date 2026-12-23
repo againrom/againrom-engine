@@ -1,6 +1,7 @@
 package game
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 
@@ -568,36 +569,28 @@ func assertHeadlessInventory(got *HeadlessInventoryState, want HeadlessInventory
 	if got == nil {
 		return fmt.Errorf("assert_inventory: no map screen with an inventory subject is open")
 	}
-	if want.Subject != nil && got.Subject != *want.Subject {
-		return fmt.Errorf("inventory subject = %d, want %d", got.Subject, *want.Subject)
+	if err := headlessWant("inventory subject", got.Subject, want.Subject); err != nil {
+		return err
 	}
 	if want.WeaponFallback != nil && got.WeaponFallback != *want.WeaponFallback {
 		return fmt.Errorf("inventory weapon_fallback = %v, want %v (figure %v, equipment %v)",
 			got.WeaponFallback, *want.WeaponFallback, got.Figure, got.Equipment)
 	}
-	for _, c := range want.Figure {
-		if err := c.holds(got.Figure, "figure"); err != nil {
-			return err
-		}
+	if err := headlessHolds(want.Figure, got.Figure, "figure"); err != nil {
+		return err
 	}
-	for _, c := range want.Equipment {
-		if err := c.holds(got.Equipment, "equipment"); err != nil {
-			return err
-		}
+	if err := headlessHolds(want.Equipment, got.Equipment, "equipment"); err != nil {
+		return err
 	}
-	for _, c := range want.Carries {
-		if err := c.holds(got.Carried, "the subject's container"); err != nil {
-			return err
-		}
+	if err := headlessHolds(want.Carries, got.Carried, "the subject's container"); err != nil {
+		return err
 	}
 	var loose []uint16
 	for _, s := range got.Sacks {
 		loose = append(loose, s.Items...)
 	}
-	for _, c := range want.Sacks {
-		if err := c.holds(loose, "the ground"); err != nil {
-			return err
-		}
+	if err := headlessHolds(want.Sacks, loose, "the ground"); err != nil {
+		return err
 	}
 	return nil
 }
@@ -606,26 +599,20 @@ func assertHeadlessShop(got *HeadlessShopState, want HeadlessShopAssertion) erro
 	if got == nil {
 		return fmt.Errorf("assert_shop: no shop room is open")
 	}
-	if want.Member != nil && got.Member != *want.Member {
-		return fmt.Errorf("shop member = %d, want %d", got.Member, *want.Member)
+	if err := cmp.Or(
+		headlessWant("shop member", got.Member, want.Member),
+		headlessWant("shop gold", got.Gold, want.Gold),
+	); err != nil {
+		return err
 	}
-	if want.Gold != nil && got.Gold != *want.Gold {
-		return fmt.Errorf("shop gold = %d, want %d", got.Gold, *want.Gold)
+	if err := headlessHolds(want.Doll, got.Doll, "the shop doll"); err != nil {
+		return err
 	}
-	for _, c := range want.Doll {
-		if err := c.holds(got.Doll, "the shop doll"); err != nil {
-			return err
-		}
+	if err := headlessHolds(want.Worn, got.Worn, "the shown member's worn array"); err != nil {
+		return err
 	}
-	for _, c := range want.Worn {
-		if err := c.holds(got.Worn, "the shown member's worn array"); err != nil {
-			return err
-		}
-	}
-	for _, c := range want.Carries {
-		if err := c.holds(got.Carried, "the shown member's pack"); err != nil {
-			return err
-		}
+	if err := headlessHolds(want.Carries, got.Carried, "the shown member's pack"); err != nil {
+		return err
 	}
 	var staged []uint16
 	for _, place := range got.Table {
@@ -633,10 +620,8 @@ func assertHeadlessShop(got *HeadlessShopState, want HeadlessShopAssertion) erro
 			staged = append(staged, place.Code)
 		}
 	}
-	for _, c := range want.Table {
-		if err := c.holds(staged, "the table"); err != nil {
-			return err
-		}
+	if err := headlessHolds(want.Table, staged, "the table"); err != nil {
+		return err
 	}
 	return nil
 }

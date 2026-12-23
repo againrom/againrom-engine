@@ -4,9 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,32 +28,7 @@ func npcFaceSourceFile(name string) bool {
 // LoadNPCFaceSources reads the non-test Go sources under pkg/ and cmd/, keyed
 // by module-relative slash path.
 func LoadNPCFaceSources(moduleRoot string) (map[string]string, error) {
-	out := make(map[string]string)
-	for _, top := range []string{"pkg", "cmd"} {
-		err := filepath.WalkDir(filepath.Join(moduleRoot, top), func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			name := d.Name()
-			if d.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
-				return nil
-			}
-			b, rerr := os.ReadFile(path)
-			if rerr != nil {
-				return rerr
-			}
-			rel, rerr := filepath.Rel(moduleRoot, path)
-			if rerr != nil {
-				return rerr
-			}
-			out[filepath.ToSlash(rel)] = string(b)
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
+	return loadSources(moduleRoot, productionGo, "pkg", "cmd")
 }
 
 // isCatalogExpr reports whether e is the catalog: a field or name called

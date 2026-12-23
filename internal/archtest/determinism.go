@@ -4,8 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -143,22 +141,5 @@ func bannedSimImport(imp string) (string, bool) {
 // LoadSimSources reads pkg/sim's PRODUCTION sources from the module tree
 // rooted at moduleRoot, keyed by their module-relative slash path.
 func LoadSimSources(moduleRoot string) (map[string]string, error) {
-	dir := filepath.Join(moduleRoot, "pkg", "sim")
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, err
-	}
-	out := make(map[string]string)
-	for _, e := range entries {
-		name := e.Name()
-		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-		b, rerr := os.ReadFile(filepath.Join(dir, name))
-		if rerr != nil {
-			return nil, rerr
-		}
-		out["pkg/sim/"+name] = string(b)
-	}
-	return out, nil
+	return loadSources(moduleRoot, productionGo, "pkg/sim")
 }

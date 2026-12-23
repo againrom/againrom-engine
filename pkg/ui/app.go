@@ -550,47 +550,46 @@ func readAppInput(keys missionKeyAction, player *PlayerMissionKeys, card bool, a
 		PrimaryReleased:   inpututil.IsMouseButtonJustReleased(ebiten.MouseButtonLeft),
 		SecondaryPressed:  inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight),
 		SecondaryReleased: inpututil.IsMouseButtonJustReleased(ebiten.MouseButtonRight),
-		Escape:            inpututil.IsKeyJustPressed(ebiten.KeyEscape),
-		Up:                inpututil.IsKeyJustPressed(ebiten.KeyArrowUp),
-		Down:              inpututil.IsKeyJustPressed(ebiten.KeyArrowDown),
-		Enter:             enterPressed(inpututil.IsKeyJustPressed),
 		Typed:             string(ebiten.AppendInputChars(nil)),
-		AltLetter:         readAltLetter(dev.Alt, inpututil.IsKeyJustPressed),
-		Backspace:         inpututil.IsKeyJustPressed(ebiten.KeyBackspace),
-		Delete:            inpututil.IsKeyJustPressed(ebiten.KeyDelete),
-		Home:              inpututil.IsKeyJustPressed(ebiten.KeyHome),
-		End:               inpututil.IsKeyJustPressed(ebiten.KeyEnd),
-		SelectText:        inpututil.IsKeyJustPressed(ebiten.KeyA) && dev.Ctrl,
-		Left:              inpututil.IsKeyJustPressed(ebiten.KeyArrowLeft),
-		Right:             inpututil.IsKeyJustPressed(ebiten.KeyArrowRight),
-		// Bare L is the main menu's Load; the map's Ctrl+L is a row.
-		Load: inpututil.IsKeyJustPressed(ebiten.KeyL) && !dev.Ctrl,
-		// THE MODIFIER, and Ctrl is a BINDING rather than a reading. What is
-		// decoded is the latch and which of three globals gates the attack cursor;
-		// naming that global's virtual key Ctrl is the Windows platform contract,
-		// which the claim carrying it labels as such and says every clause
-		// survives the withdrawal of. So this line is the replaceable part, and it
-		// is the only line that has to change to move the modifier elsewhere.
-		//
-		// EITHER Ctrl key, the two being one modifier and not two — the same
-		// reading Viewer.Input already gives Shift.
-		AttackHeld: dev.Ctrl,
 		// Negated at the binding, so the field's zero value is a focused tick.
 		// This is the one read of the engine's focus in the front-end.
 		Unfocused: dev.Unfocused,
-		PageUp:    inpututil.IsKeyJustPressed(ebiten.KeyPageUp),
-		PageDown:  inpututil.IsKeyJustPressed(ebiten.KeyPageDown),
-		// Tab, the character pane's own mode key — see the PaneMode field.
-		PaneMode: inpututil.IsKeyJustPressed(ebiten.KeyTab),
-		// EITHER Shift key, the two being one modifier and not two — the same
-		// reading Viewer.Input already gives Shift (readInput, viewer.go).
-		ShiftHeld: dev.Shift,
 	}
 	in.layout, in.questCard, in.again = player, card, again
-	in.repeatOtherKeys()
-	in.readMissionKeyRows(keys, inpututil.IsKeyJustPressed, heldkey.Pressed, dev.Ctrl)
-	in.Enter, in.WindowToggle = splitAltEnter(dev.Alt, in.Enter)
+	in.readKeys(keys, inpututil.IsKeyJustPressed, heldkey.Pressed)
 	return in
+}
+
+// readKeys sets every field a key gives from one key state: the engine's in a
+// windowed tick, the named key's in a headless edge. The modifiers are in
+// Viewer. Every mission key is a row of missionBindings.
+func (in *appInput) readKeys(keys missionKeyAction, pressed, held func(ebiten.Key) bool) {
+	ctrl := in.Viewer.Ctrl
+	in.Escape = pressed(ebiten.KeyEscape)
+	in.Up, in.Down = pressed(ebiten.KeyArrowUp), pressed(ebiten.KeyArrowDown)
+	in.Left, in.Right = pressed(ebiten.KeyArrowLeft), pressed(ebiten.KeyArrowRight)
+	in.PageUp, in.PageDown = pressed(ebiten.KeyPageUp), pressed(ebiten.KeyPageDown)
+	in.Enter = enterPressed(pressed)
+	in.Backspace, in.Delete = pressed(ebiten.KeyBackspace), pressed(ebiten.KeyDelete)
+	in.Home, in.End = pressed(ebiten.KeyHome), pressed(ebiten.KeyEnd)
+	in.AltLetter = readAltLetter(in.Viewer.Alt, pressed)
+	in.SelectText = pressed(ebiten.KeyA) && ctrl
+	// Bare L is the main menu's Load; the map's Ctrl+L is a row.
+	in.Load = pressed(ebiten.KeyL) && !ctrl
+	// Tab, the character pane's own mode key — see the PaneMode field.
+	in.PaneMode = pressed(ebiten.KeyTab)
+	// THE MODIFIER, and Ctrl is a BINDING rather than a reading. What is
+	// decoded is the latch and which of three globals gates the attack cursor;
+	// naming that global's virtual key Ctrl is the Windows platform contract,
+	// which the claim carrying it labels as such and says every clause
+	// survives the withdrawal of. So this line is the replaceable part, and it
+	// is the only line that has to change to move the modifier elsewhere.
+	//
+	// EITHER Ctrl or Shift key, the two of each being one modifier.
+	in.AttackHeld, in.ShiftHeld = ctrl, in.Viewer.Shift
+	in.repeatOtherKeys()
+	in.readMissionKeyRows(keys, pressed, held, ctrl)
+	in.Enter, in.WindowToggle = splitAltEnter(in.Viewer.Alt, in.Enter)
 }
 
 // ctrlHeld is the Ctrl modifier: EITHER Ctrl key, the two being one modifier and

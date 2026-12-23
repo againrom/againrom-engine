@@ -4,9 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -330,36 +327,5 @@ func readsTime(n ast.Node) bool {
 // RandomnessRoots in moduleRoot, keyed by module-relative slash path. A
 // testdata directory is not a package.
 func LoadRandomnessSources(moduleRoot string) (map[string]string, error) {
-	out := map[string]string{}
-	for _, root := range RandomnessRoots {
-		dir := filepath.Join(moduleRoot, filepath.FromSlash(root))
-		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() {
-				if d.Name() == "testdata" {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			if !strings.HasSuffix(d.Name(), ".go") || strings.HasSuffix(d.Name(), "_test.go") {
-				return nil
-			}
-			rel, err := filepath.Rel(moduleRoot, path)
-			if err != nil {
-				return err
-			}
-			b, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			out[filepath.ToSlash(rel)] = string(b)
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
+	return loadSources(moduleRoot, productionGo, RandomnessRoots...)
 }

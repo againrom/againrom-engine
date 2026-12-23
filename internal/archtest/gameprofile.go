@@ -110,20 +110,9 @@ func CheckProfile(found []ProfileFinding, debt map[string]int) []string {
 		}
 		out = append(out, f.String()+"; read the profile's edition or call the campaign service")
 	}
-	names := make([]string, 0, len(debt))
-	for name := range debt {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		switch got := held[name]; {
-		case got > debt[name]:
-			out = append(out, fmt.Sprintf("%s holds %d game-profile findings, above its debt of %d", name, got, debt[name]))
-		case got < debt[name]:
-			out = append(out, fmt.Sprintf("%s holds %d game-profile findings, below its debt of %d; lower ProfileDebt", name, got, debt[name]))
-		}
-	}
-	return out
+	return appendRatchet(out, ratchetCounts(held, debt, "game-profile findings", "ProfileDebt", func(string) string {
+		return "read the profile's edition or call the campaign service"
+	}))
 }
 
 // LoadProfileFindings walks every production file of the module outside

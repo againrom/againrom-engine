@@ -197,6 +197,7 @@ modder or developer can notice gets no entry.
 - [BASE] Registry names, saved preferences, WAV conversion and registry counts are each read in one way; a number in options.txt other than 0 or 1 still leaves a switch at its default.
 - [BASE] An archived hero, a chat line between machines, the join of two items in a pack and the change of clothes in the shop each have one body now instead of two or more.
 - [BASE] The pictures the map screen keeps between frames, the scroll bars over lines of text, the notice layouts, the tip font and the tip delay are each built one way.
+- [BASE] Checks, test listings, script listings and headless scenarios are built one way: a scenario key now sets what the same keys set in a window, and two script tools print an unknown comparison alike.
 
 ## 0.178.0
 

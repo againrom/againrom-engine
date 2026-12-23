@@ -146,21 +146,9 @@ func AreaArmSites(files map[string]string, arms map[int64]bool) (map[string]int,
 
 // CheckAreaArmSites reports a count above or below its committed one.
 func CheckAreaArmSites(got, committed map[string]int) []Violation {
-	var vs []Violation
-	for _, name := range sortedNames(got) {
-		switch want := committed[name]; {
-		case got[name] > want:
-			vs = append(vs, Violation{From: name, Reason: fmt.Sprintf("%d arm sites, committed %d: an area arm's property belongs in a row of %s", got[name], want, AreaArmTableFile)})
-		case got[name] < want:
-			vs = append(vs, Violation{From: name, Reason: fmt.Sprintf("%d arm sites, committed %d: lower CommittedAreaArmSites", got[name], want)})
-		}
-	}
-	for _, name := range sortedNames(committed) {
-		if _, ok := got[name]; !ok {
-			vs = append(vs, Violation{From: name, Reason: fmt.Sprintf("0 arm sites, committed %d: drop the row from CommittedAreaArmSites", committed[name])})
-		}
-	}
-	return vs
+	return ratchetCounts(got, committed, "arm sites", "CommittedAreaArmSites", func(string) string {
+		return "an area arm's property belongs in a row of " + AreaArmTableFile
+	})
 }
 
 // CheckSpellValues reports every range or duration formula outside its file.
