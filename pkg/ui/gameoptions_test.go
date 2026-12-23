@@ -52,6 +52,7 @@ func reopenMenu(a *App) { a.flow.openGameMenu(a.flow.menuBack) }
 func clickRect(t *testing.T, a *App, r image.Rectangle) {
 	t.Helper()
 	p := r.Min.Add(r.Size().Div(2))
+	a.clicks.armed = false // each press is a click of its own
 	if err := a.HeadlessPointer("press", p.X, p.Y); err != nil {
 		t.Fatal(err)
 	}

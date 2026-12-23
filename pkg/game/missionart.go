@@ -19,24 +19,23 @@ import (
 // A nil member is the ordinary case for an install whose art would not read:
 // the viewer then draws its own authored mark, or nothing, exactly as before.
 type viewerArt struct {
-	scope                         artScope
-	words                         ui.Words
-	dialogFrame                   *ui.MenuPanelArt
-	font                          *text.Font
-	cardFont                      *text.Font
-	labelFont                     *text.Font
-	creatureSkillsHeadingHelpKept bool
-	attackPointer                 *image.RGBA
-	commandPanel                  *ui.CommandPanelArt
-	bottomHUD                     *ui.BottomHUDArt
-	paneFigure                    ui.TownPane
-	paneStats                     ui.TownPane
-	paneCorners                   *ui.CharacterPaneCornerArt
-	paneFiller                    ui.TownPane
-	sackFrames                    []*terrain.StaticFrame
-	sackBoundaries                []*terrain.StaticFrame
-	missionTip                    ui.MissionTipDress
-	minimapPaint                  *ui.MinimapPaint
+	scope          artScope
+	words          ui.Words
+	dialogFrame    *ui.MenuPanelArt
+	font           *text.Font
+	cardFont       *text.Font
+	labelFont      *text.Font
+	attackPointer  *image.RGBA
+	commandPanel   *ui.CommandPanelArt
+	bottomHUD      *ui.BottomHUDArt
+	paneFigure     ui.TownPane
+	paneStats      ui.TownPane
+	paneCorners    *ui.CharacterPaneCornerArt
+	paneFiller     ui.TownPane
+	sackFrames     []*terrain.StaticFrame
+	sackBoundaries []*terrain.StaticFrame
+	missionTip     ui.MissionTipDress
+	minimapPaint   *ui.MinimapPaint
 }
 
 // artScope is what differs between viewers; the zero value is a mission
@@ -70,7 +69,6 @@ func (s viewerArtSource) resolve() viewerArt {
 	art.font = s.in.Font.Value()
 	art.cardFont = s.in.pickFont(fontPick{s.scope.cardRole, fontInstall}, nil)
 	art.labelFont = s.in.unitLabelFont()
-	art.creatureSkillsHeadingHelpKept = !s.in.profile().CreatureHeadingResistHelp()
 	art.attackPointer = s.in.AttackPointer.Value()
 	art.commandPanel = s.in.CommandPanelArt.Value()
 	art.bottomHUD = s.in.BottomHUDArt.Value()
@@ -121,7 +119,6 @@ func (a viewerArt) apply(v *ui.Viewer) {
 		v.SetMissionTipDress(a.missionTip)
 	}
 	v.SetMinimapPaint(a.minimapPaint)
-	v.SetCreatureSkillsHeadingHelpKept(a.creatureSkillsHeadingHelpKept)
 }
 
 // minimapShadeEntry is the palette entry of the owner shade word the first

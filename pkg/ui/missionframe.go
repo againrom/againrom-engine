@@ -1,7 +1,10 @@
 package ui
 
 import (
+	"cmp"
 	"image"
+	"math"
+	"slices"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -91,8 +94,9 @@ var missionLayers = []missionLayer{
 	// Boxes pushed over the frame, each with its darkening under it
 	// (MENU-240, MENU-242, R2-ENGINE-4180).
 	{name: "gold", window: (*Viewer).layerGold, cpuSkips: "the drop gold editor"},
-	{name: "tooltip", window: (*Viewer).layerTooltip, cpuSkips: "the hover tooltip"},
 	{name: "popup backdrop", window: (*Viewer).layerPopupBackdrop, cpu: (*Viewer).cpuPopupBackdrop, cpuSkips: "the dialogue backdrop and the notice"},
+	// R2-ENGINE-4181: the pointer's hover help lies over the boxes too.
+	{name: "tooltip", window: (*Viewer).layerTooltip, cpuSkips: "the hover tooltip"},
 	{name: "map to window", placed: true, editor: true, window: (*Viewer).layerMapToWindow, cpu: (*Viewer).cpuMapToWindow},
 	{name: "canvas to window", placed: true, editor: true, window: (*Viewer).layerCanvasToWindow, cpu: (*Viewer).cpuCanvasToWindow},
 	{name: "text overlay", placed: true, editor: true, window: (*Viewer).layerTextOverlay, cpuSkips: "the window-resolution text overlay"},
@@ -105,6 +109,7 @@ var missionLayers = []missionLayer{
 // the chat entry among the map view's children and the game menu window over
 // the frame. A standalone viewer has none and draws neither.
 type frameHost interface {
+	cheatChatOpen() bool
 	cheatChatPicture() (*image.RGBA, image.Point)
 	drawGameMenuOverMap(screen *ebiten.Image)
 	paintGameMenuOverMap(out *image.RGBA)
@@ -122,8 +127,56 @@ type windowPass struct {
 	readoutShown bool
 }
 
-// drawLayers runs the window executor over missionLayers. The map editor's
+const mapChildCount = 5
+
+// mapChildren are the map view's children in missionLayers' order, each with
+// whether it is open.
+var mapChildren = [mapChildCount]struct {
+	layer string
+	open  func(v *Viewer) bool
+}{
+	{"quest card", (*Viewer).questsShown},
+	{"mission tip", func(v *Viewer) bool { return v.MissionTip().Showing() }},
+	{"pack bar", func(v *Viewer) bool { return v.hudShown(hudPanelPack) }},
+	{"spellbook", func(v *Viewer) bool { return v.hudShown(hudPanelBook) }},
+	{"chat entry", func(v *Viewer) bool { return v.host != nil && v.host.cheatChatOpen() }},
+}
+
+// stepMapChildren numbers each child when it opens.
+func (v *Viewer) stepMapChildren() {
+	for i, c := range mapChildren {
+		if !c.open(v) {
+			v.childOpened[i] = 0
+		} else if v.childOpened[i] == 0 {
+			v.childSerial++
+			v.childOpened[i] = v.childSerial
+		}
+	}
+}
+
+// frameLayers is set with the map view's children in the order they were
+// opened: a later one paints over an earlier one (MENU-239, R2-ENGINE-4177).
+// One not numbered yet opened last.
+func (v *Viewer) frameLayers(set []missionLayer) []missionLayer {
+	first := slices.IndexFunc(set, func(l missionLayer) bool { return l.name == mapChildren[0].layer })
+	if first < 0 {
+		return set
+	}
+	at := func(l missionLayer) int {
+		for i, c := range mapChildren {
+			if c.layer == l.name && v.childOpened[i] != 0 {
+				return v.childOpened[i]
+			}
+		}
+		return math.MaxInt
+	}
+	out := slices.Clone(set)
+	slices.SortStableFunc(out[first:first+len(mapChildren)], func(a, b missionLayer) int { return cmp.Compare(at(a), at(b)) })
+	return out
+}
+
+// drawLayers runs the window executor over frameLayers. The map editor's
 // frame runs the editor steps.
 func (v *Viewer) drawLayers(screen *ebiten.Image, f *windowPass, placed bool) {
-	drawLayerSet(missionLayers, v, screen, f, placed, v.editorView)
+	drawLayerSet(v.frameLayers(missionLayers), v, screen, f, placed, v.editorView)
 }

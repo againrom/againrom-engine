@@ -37,15 +37,9 @@ func resistanceLayouts() []resistanceLayoutFixture {
 	}
 }
 
-func TestCreatureResistanceHeadingEditionAndPersonControls(t *testing.T) {
+func TestCreatureResistanceHeadingAndPersonControls(t *testing.T) {
 	for _, layout := range resistanceLayouts() {
-		for _, rule := range []struct {
-			name    string
-			enabled bool
-		}{
-			{"first game", true},
-			{"second game", false},
-		} {
+		{
 			for _, subject := range []struct {
 				name string
 				band CharacterBand
@@ -57,19 +51,15 @@ func TestCreatureResistanceHeadingEditionAndPersonControls(t *testing.T) {
 				{"hero fighter", CharacterBandPerson, true, false},
 				{"hero mage", CharacterBandPerson, true, true},
 			} {
-				t.Run(layout.name+"/"+rule.name+"/"+subject.name, func(t *testing.T) {
+				t.Run(layout.name+"/"+subject.name, func(t *testing.T) {
 					l, font, s := layout.make(), panelFont(), resistanceHeadingSubject()
-					s.CreatureSkillsHeadingHelpKept = !rule.enabled
 					s.Char.Band, s.Char.Mage = subject.band, subject.mage
 					if subject.hero {
 						s.OriginalPanel = OriginalPanelActor{Known: true, Flags: 0x1}
 					}
 					wantLabel, wantSlot, wantHelp := "SLOT27", 168, "SKILL HELP"
 					if subject.band == CharacterBandCreature {
-						wantLabel = "RIGHT28"
-						if rule.enabled {
-							wantSlot, wantHelp = 188, "WEAPON RESISTANCE HELP"
-						}
+						wantLabel, wantSlot, wantHelp = "RIGHT28", 188, "WEAPON RESISTANCE HELP"
 					}
 					found := false
 					lines := panelLines(l, font, s)
@@ -130,19 +120,18 @@ func TestCreatureResistanceHeadingEditionAndPersonControls(t *testing.T) {
 }
 
 func TestCreatureResistanceHeadingPreservesKnowledgeGates(t *testing.T) {
-	for _, enabled := range []bool{false, true} {
+	{
 		for _, band := range []CharacterBand{CharacterBandCreature, CharacterBandPerson} {
 			for _, known := range []bool{false, true} {
 				for level := 0; level <= 7; level++ {
 					s := resistanceHeadingSubject()
-					s.CreatureSkillsHeadingHelpKept = !enabled
 					s.Char.Band, s.Char.Known, s.DetailLevel = band, known, level
 					for _, field := range []PanelField{
 						PanelFieldSkillsHeading, PanelFieldSkillBlade, PanelFieldSkillAxe,
 						PanelFieldSkillBludgeon, PanelFieldSkillPike, PanelFieldSkillShooting,
 					} {
 						if _, got := panelText(s, field); got != (known && level == 7) {
-							t.Errorf("rule %v band %d known %v level %d field %d visibility = %v", enabled, band, known, level, field, got)
+							t.Errorf("band %d known %v level %d field %d visibility = %v", band, known, level, field, got)
 						}
 					}
 					for _, field := range []PanelField{
@@ -150,7 +139,7 @@ func TestCreatureResistanceHeadingPreservesKnowledgeGates(t *testing.T) {
 						PanelFieldProtAir, PanelFieldProtEarth, PanelFieldProtAstral,
 					} {
 						if _, got := panelText(s, field); got != (known && level >= 6) {
-							t.Errorf("rule %v band %d known %v level %d field %d visibility = %v", enabled, band, known, level, field, got)
+							t.Errorf("band %d known %v level %d field %d visibility = %v", band, known, level, field, got)
 						}
 					}
 				}
@@ -164,7 +153,6 @@ func TestCreatureResistanceHeadingUsesRightCaptionPath(t *testing.T) {
 		for _, layout := range resistanceLayouts() {
 			t.Run(layout.name+"/"+caption, func(t *testing.T) {
 				s := resistanceHeadingSubject()
-				s.CreatureSkillsHeadingHelpKept = false
 				s.Words.PanelCaptions[28] = caption
 				want := panelLabel(s, PanelFieldResistHeading, "RESISTANCE")
 				if got := panelLabel(s, PanelFieldSkillsHeading, "SKILLS"); got != want {
@@ -187,24 +175,14 @@ func TestCreatureResistanceHeadingUsesRightCaptionPath(t *testing.T) {
 	}
 }
 
-// The two games draw one card: the help kept on the left heading changes no
-// pixel, and a creature's left heading is the slot-28 caption in the card font.
-func TestCreatureResistanceHeadingIsOneCardInBothGames(t *testing.T) {
+// A creature's left heading is the slot-28 caption in the card font.
+func TestCreatureResistanceHeadingIsTheRightCaption(t *testing.T) {
 	for _, layout := range resistanceLayouts() {
 		t.Run(layout.name, func(t *testing.T) {
 			l, font, s := layout.make(), panelFont(), resistanceHeadingSubject()
-			for _, band := range []CharacterBand{CharacterBandCreature, CharacterBandPerson} {
+			{
 				first := s
-				first.Char.Band, first.CreatureSkillsHeadingHelpKept = band, false
-				second := first
-				second.CreatureSkillsHeadingHelpKept = true
-				a, b := RenderCharacterPanel(l, font, first), RenderCharacterPanel(l, font, second)
-				if a == nil || b == nil || a.Bounds() != b.Bounds() || !bytes.Equal(a.Pix, b.Pix) {
-					t.Fatalf("band %d: the two games' cards differ", band)
-				}
-				if band != CharacterBandCreature {
-					continue
-				}
+				a := RenderCharacterPanel(l, font, first)
 				blank := first
 				blank.Words.PanelCaptions[28] = " "
 				want := RenderCharacterPanel(l, font, blank)
@@ -237,7 +215,6 @@ func TestCreatureResistanceHeadingHoverWithVisibleCombat(t *testing.T) {
 		}
 	}
 	s := resistanceHeadingSubject()
-	s.CreatureSkillsHeadingHelpKept = false
 	s.Combat = UnitCombat{Known: true, DamageBase: 4, DamageSpread: 2, ToHit: 5, Defence: 6, Absorption: 7}
 	s.Words.Hover[162], s.Words.Hover[164] = "ATTACK HELP", "DEFENSE HELP"
 	l := CompactPanelLayout(cardColumnsBackground())
@@ -277,36 +254,18 @@ func TestCreatureResistanceHeadingHoverWithVisibleCombat(t *testing.T) {
 	human := v
 	human.Subject.Char.Band = CharacterBandPerson
 	check("human heading unchanged", human, image.Pt(left, heading.at.Y), 168)
-	second := v
-	second.Subject.CreatureSkillsHeadingHelpKept = true
-	check("second-game heading help unchanged", second, image.Pt(left, heading.at.Y), 168)
-}
-
-func TestCreatureResistanceHeadingRuleReachesSelectedAndInspectedSubjects(t *testing.T) {
-	s := resistanceHeadingSubject()
-	e := MapEntity{ID: s.ID, Name: s.Name, Life: LifeAlive, Char: s.Char, Combat: s.Combat}
-	v := &Viewer{panelLayout: CompactPanelLayout(nil), entities: []MapEntity{e}, sel: selection{e.ID}, words: s.Words}
-	for _, preserve := range []bool{false, true, false} {
-		v.SetCreatureSkillsHeadingHelpKept(preserve)
-		serial := v.panelSerial
-		layout := AuthoredPanelLayout()
-		layout.CreatureSkillsHeadingHelpKept = !preserve
-		v.SetPanelLayout(layout)
-		v.SetCharacterPaneArt(TownPane{}, TownPane{}, nil)
-		if v.panelLayout.CreatureSkillsHeadingHelpKept != preserve || v.panelSerial != serial+2 {
-			t.Fatalf("rule %v did not survive layout/art changes and invalidate the card", preserve)
-		}
-		selected, ok := v.panelSubject()
-		if !ok || selected.CreatureSkillsHeadingHelpKept != preserve {
-			t.Fatalf("selected subject did not receive rule %v: %+v", preserve, selected)
-		}
-		inspected, ok := v.inspectionPanel(InspectionSubject{Kind: InspectionUnit, ID: e.ID})
-		if !ok || inspected.CreatureSkillsHeadingHelpKept != preserve {
-			t.Fatalf("inspected subject did not receive rule %v: %+v", preserve, inspected)
-		}
-		inspected.Selected = selected.Selected
-		if !reflect.DeepEqual(inspected, selected) {
-			t.Fatal("selected and inspected subjects differ outside the selection count")
+	// At level 6 the right heading stands alone and the left place answers.
+	six := v
+	six.Subject.DetailLevel = 6
+	for _, line := range panelLines(six.statsLayout(), font, six.Subject) {
+		if line.right && line.rightLabel == heading.rightLabel {
+			if line.label != "" || line.at.X+line.rightX != right {
+				t.Fatalf("level 6 heading row = %+v, want the right heading alone at %d", line, right)
+			}
+			check("level 6 left place", six, image.Pt(left, line.at.Y), 188)
+			check("level 6 right heading", six, image.Pt(right, line.at.Y), 169)
+			return
 		}
 	}
+	t.Fatal("no resistance heading at level 6")
 }

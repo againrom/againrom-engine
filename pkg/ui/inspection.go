@@ -107,8 +107,16 @@ func (v *Viewer) visiblePanelSelection(present []MapEntity) []MapEntity {
 }
 
 func (v *Viewer) hoverInspection() (InspectionSubject, bool) {
-	if !v.hasCursor || v.popupOpen() || v.primaryDown || v.secondaryDown ||
-		v.dragging || v.rightDragging || v.middleDragging || v.held || v.invGrab || v.dragCandKind != dragNone || v.dragActive ||
+	if v.primaryDown || v.secondaryDown || v.dragging || v.rightDragging || v.middleDragging || v.held {
+		return InspectionSubject{}, false
+	}
+	return v.hoveredObject()
+}
+
+// hoveredObject is the object under the pointer on the open map. Only a held
+// item hides it, not a held button (MENU-207); a popup stands the map view.
+func (v *Viewer) hoveredObject() (InspectionSubject, bool) {
+	if !v.hasCursor || v.popupOpen() || v.invGrab || v.dragCandKind != dragNone || v.dragActive ||
 		!v.mapSurfaceCaptures(v.cursorX, v.cursorY) || v.groundSurfaceCaptures(v.cursorX, v.cursorY) {
 		return InspectionSubject{}, false
 	}

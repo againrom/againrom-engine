@@ -2,6 +2,7 @@ package heldkey
 
 import (
 	"testing"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 )
@@ -22,6 +23,28 @@ func TestHeldEndsAtRelease(t *testing.T) {
 		if got := held(c.pressed, c.justPressed, c.justReleased); got != c.want {
 			t.Errorf("held(%v, %v, %v) = %v, want %v", c.pressed, c.justPressed, c.justReleased, got, c.want)
 		}
+	}
+	// The last pressed key repeats after the delay, at the interval, until it
+	// is released; another key's press takes the repeat over.
+	r := Repeat{Read: func() (time.Duration, time.Duration) { return 100 * time.Millisecond, 20 * time.Millisecond }}
+	down := map[ebiten.Key]bool{}
+	count := map[ebiten.Key]int{}
+	for ms := 0; ms <= 400; ms += 10 {
+		var pressed []ebiten.Key
+		switch ms {
+		case 0:
+			pressed, down[ebiten.KeyA] = []ebiten.Key{ebiten.KeyA}, true
+		case 200:
+			pressed, down[ebiten.KeyB] = []ebiten.Key{ebiten.KeyB}, true
+		case 340:
+			down[ebiten.KeyB] = false
+		}
+		if k, ok := r.advance(pressed, func(k ebiten.Key) bool { return down[k] }, time.UnixMilli(int64(ms))); ok {
+			count[k]++
+		}
+	}
+	if count[ebiten.KeyA] != 5 || count[ebiten.KeyB] != 2 {
+		t.Errorf("repeats A %d, B %d; want 5, 2", count[ebiten.KeyA], count[ebiten.KeyB])
 	}
 }
 

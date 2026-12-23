@@ -118,14 +118,14 @@ func (v *Viewer) shadowDraws() []shadowDraw {
 		if e.Translucent {
 			firstKind = terrain.ShadowUnit
 		}
-		flat := e.DrawCategory == terrain.UnitAir && !e.PlayerCharacter
+		flat := e.airborne()
 		pivot := 0
 		if p.Frame != nil {
 			pivot = terrain.ShadowPivotShift(theta, p.Frame.Height, p.Anchor.Y)
 		}
 		place := func(body terrain.StaticPlacement) (terrain.StaticPlacement, float64) {
 			if flat {
-				body.TopLeft.X += shear16 / 2000
+				body.TopLeft = body.TopLeft.Add(image.Pt(shear16/2000, terrain.AirHeight))
 				return body, 0
 			}
 			body.TopLeft.X -= pivot

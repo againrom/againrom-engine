@@ -16,6 +16,7 @@ func TestEncodeRune(t *testing.T) {
 		{'A', 0, 'A', true}, {'A', 1, 'A', true},
 		{'А', 0, 0xc0, true}, {'А', 1, 0x80, true},
 		{'я', 0, 0xff, true}, {'я', 1, 0xef, true},
+		{'Ё', 0, 0xa8, true}, {'Ё', 1, 0x85, true}, {'ё', 1, 0xb8, true},
 		{'\n', 0, 0, false}, {'😀', 0, 0, false},
 	} {
 		got, ok := EncodeRune(tc.r, tc.selector)
@@ -50,6 +51,10 @@ func TestEncodeRuneCoversEveryRepresentableStoredByte(t *testing.T) {
 		}
 		selected, ok := EncodeRune(runes[0], 1)
 		switch nb := byte(n); {
+		case nb == 0xa8: // Ё is written as Е
+			if !ok || selected != 0x85 {
+				t.Errorf("Ё maps as %#x, %v; want Е's byte 0x85", selected, ok)
+			}
 		case nb >= 0x80 && nb <= 0xaf:
 			if ok {
 				t.Errorf("selector byte %#x decoded as %q re-encodes as %#x, true; want refused, it collides with a shifted letter's own slot", n, runes[0], selected)
@@ -93,12 +98,9 @@ func TestDecodeByteInvertsEncodeRuneAtSelectorZero(t *testing.T) {
 // TestDecodeByteInvertsEncodeRuneAtSelectorOneOverTheShippedAlphabet is the
 // same round trip at selector 1, restricted to ASCII plus the standard
 // Cyrillic letter block (U+0410..U+044F) plus 'ё' (U+0451) — the domain a
-// typed save name actually occupies. Ё (U+0401, uppercase) is deliberately
-// excluded: its own unshifted Windows-1251 byte, 0xA8, is one of the 47
-// EncodeRune now refuses at selector 1 rather than silently storing over a
-// shifted letter's slot (TestEncodeRuneRefusesTheSelectorOneCollisionSet).
-// Lowercase ё (0xB8) sits outside 0x80..0xAF and is not affected, which is
-// why it round-trips here and Ё does not.
+// typed save name actually occupies. Ё (U+0401, uppercase) is excluded: it is
+// written as Е and reads back as Е. Lowercase ё (0xB8) sits outside
+// 0x80..0xAF and round-trips.
 func TestDecodeByteInvertsEncodeRuneAtSelectorOneOverTheShippedAlphabet(t *testing.T) {
 	domain := make([]rune, 0, 160)
 	for r := rune(0x20); r <= 0x7e; r++ {
@@ -122,18 +124,18 @@ func TestDecodeByteInvertsEncodeRuneAtSelectorOneOverTheShippedAlphabet(t *testi
 
 // TestEncodeRuneRefusesTheSelectorOneCollisionSet enumerates the full
 // collision set EncodeRune's own doc names: every Windows-1251 code point in
-// 0x80..0xAF except the one Windows-1251 leaves unassigned (0x98) — 47 code
-// points, among them Cyrillic Ё (0xA8) — is refused at selector 1, because
+// 0x80..0xAF except the one Windows-1251 leaves unassigned (0x98) and Ё
+// (0xA8), written as Е — 46 code points — is refused at selector 1, because
 // that byte range is exactly where render/text.Convert's own shift lands a
 // letter from 0xC0..0xEF (EncodeRune's own first selector-1 shift, above).
-// Storing one of these 47 unshifted would silently take over a real letter's
+// Storing one of these 46 unshifted would silently take over a real letter's
 // slot; every one is still encodable at selector 0, which applies no shift
 // and has no such collision.
 func TestEncodeRuneRefusesTheSelectorOneCollisionSet(t *testing.T) {
 	count := 0
 	for n := 0x80; n <= 0xaf; n++ {
-		if n == 0x98 {
-			continue // unassigned in Windows-1251 itself, not this collision
+		if n == 0x98 || n == 0xa8 {
+			continue // unassigned in Windows-1251 itself; Ё, written as Е
 		}
 		decoded, err := charmap.Windows1251.NewDecoder().Bytes([]byte{byte(n)})
 		if err != nil {
@@ -151,8 +153,8 @@ func TestEncodeRuneRefusesTheSelectorOneCollisionSet(t *testing.T) {
 			t.Errorf("EncodeRune(%q, 0) refused; selector 0 applies no shift and has no collision here", runes[0])
 		}
 	}
-	if count != 47 {
-		t.Fatalf("expected 47 colliding Windows-1251 code points in 0x80..0xaf, counted %d", count)
+	if count != 46 {
+		t.Fatalf("expected 46 colliding Windows-1251 code points in 0x80..0xaf, counted %d", count)
 	}
 }
 

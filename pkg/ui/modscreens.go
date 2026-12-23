@@ -173,7 +173,7 @@ func (f *flow) closeModScreen() {
 
 // The mod screen's page, in the fixed 640x480 frame.
 var (
-	modPanel      = image.Rect(96, 52, 544, 428)
+	modPanel      = image.Rect(80, 32, 560, 448) // whole frame tiles (MENU-077)
 	modTitleBox   = image.Rect(128, 72, 512, 104)
 	modBodyBox    = image.Rect(124, 116, 504, 348)
 	modBackButton = image.Rect(260, 366, 380, 396)
@@ -466,7 +466,7 @@ func (a *App) stepModScreen(in appInput) {
 		}
 	}
 	onBack := inFrame && p.In(modBackButton)
-	if in.PrimaryPressed {
+	if in.buttonPress() {
 		f.modUI.backPress.Press(0, onBack)
 	}
 	if in.PrimaryReleased {
@@ -527,7 +527,7 @@ func (a *App) stepModMenu(in appInput) bool {
 		a.hasMenu = false
 	}
 	switch {
-	case in.PrimaryPressed && hit != 0:
+	case in.buttonPress() && hit != 0:
 		f.modUI.press.Press(hit, true)
 		a.hasMenu = false
 		a.sel.Move(0)

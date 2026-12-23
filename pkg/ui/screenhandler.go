@@ -76,7 +76,10 @@ func init() {
 	}
 	screenHandlers[ScreenTown] = ScreenHandler{
 		Step: func(a *App, in *appInput, now time.Time) bool {
-			a.stepTownAt(*in, now)
+			a.holdMapUnderCover(*in, now)
+			if a.flow.screen == ScreenTown {
+				a.stepTownAt(*in, now)
+			}
 			return false
 		},
 		Compose: (*App).composeTownScreen,

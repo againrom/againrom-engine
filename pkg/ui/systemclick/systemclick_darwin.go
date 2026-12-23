@@ -8,6 +8,8 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
+func keyRepeat() (delay, speed int32) { return 1, 31 }
+
 // read is NSEvent's doubleClickInterval, sent through the Objective-C runtime
 // the game window already loads, without cgo. macOS states no double-click
 // distance, so Fallback's rectangle holds. Before AppKit is loaded the class

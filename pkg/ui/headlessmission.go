@@ -94,7 +94,7 @@ func (v *Viewer) headlessMissionFrame(win image.Point) (*image.RGBA, []string, e
 	draw.Draw(f.out, f.out.Rect, image.NewUniform(color.RGBA{A: 0xff}), image.Point{}, draw.Src)
 	f.s = v.place.Scale()
 	f.ox, f.oy = v.place.Origin()
-	if err := composeLayerSet(missionLayers, v, f); err != nil {
+	if err := composeLayerSet(v.frameLayers(missionLayers), v, f); err != nil {
 		return nil, nil, err
 	}
 	return f.out, f.stages, nil

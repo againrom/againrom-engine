@@ -26,7 +26,7 @@ func (a *App) saveConfirmationLines() []string {
 func (s *savePageState) setFocus(c saveControl)  { s.view().setFocus(c) }
 func (s *savePageState) controls() []saveControl { return s.view().controls() }
 func (s *savePageState) editField() *string      { return s.view().editField() }
-func (s *savePageState) edit(in appInput)        { s.view().typeText(in) }
+func (s *savePageState) edit(in appInput)        { s.view().typeText(in, nil) }
 func (s *savePageState) controlAt(p image.Point) (saveControl, bool) {
 	return s.view().controlAt(p)
 }

@@ -56,6 +56,8 @@ func (u DiaryUnit) countRow() int {
 type diaryRuntime struct {
 	rows  int
 	units map[uint16]DiaryUnit
+	// types is the row of a creature made in play, by its type (UNIT-363).
+	types map[int32]DiaryUnit
 	// first maps each Units row that repeats an earlier row's type and face
 	// to that look's first row.
 	first map[uint16]uint16
@@ -64,8 +66,12 @@ type diaryRuntime struct {
 // SetDiaryUnits installs the Units collection length and the placement rows.
 // A world with no rows records no kill.
 func (w *World) SetDiaryUnits(rows int, units map[uint16]DiaryUnit) {
-	w.diary = diaryRuntime{rows: rows, units: maps.Clone(units), first: w.diary.first}
+	w.diary = diaryRuntime{rows: rows, units: maps.Clone(units), types: w.diary.types, first: w.diary.first}
 }
+
+// SetDiaryTypes installs the row of each creature type for a body no placement
+// names.
+func (w *World) SetDiaryTypes(types map[int32]DiaryUnit) { w.diary.types = maps.Clone(types) }
 
 // SetDiaryFold installs the first row of each repeated look.
 func (w *World) SetDiaryFold(first map[uint16]uint16) {
@@ -132,7 +138,7 @@ func (w *World) DiaryRows() int { return w.diary.rows }
 // CopyDiaryUnits installs src's Diary input on w.
 func (w *World) CopyDiaryUnits(src *World) {
 	if src != nil {
-		w.diary = diaryRuntime{rows: src.diary.rows, units: maps.Clone(src.diary.units), first: maps.Clone(src.diary.first)}
+		w.diary = diaryRuntime{rows: src.diary.rows, units: maps.Clone(src.diary.units), types: maps.Clone(src.diary.types), first: maps.Clone(src.diary.first)}
 	}
 }
 
@@ -147,13 +153,16 @@ func (w *World) playerDiary() (SavedDiary, bool) {
 
 // diaryUnitOf is the row and face an entity's Diary scope names. A source
 // binding states them for a restored actor; a placed creature states them
-// through the installed placement rows.
+// through the installed placement rows, and one made in play through its type.
 func (w *World) diaryUnitOf(e Entity) (DiaryUnit, bool) {
 	if e.SourceBinding.Class != 0 {
 		// A Diary row is one byte; the second game's records hold no Diary.
 		return DiaryUnit{Row: uint16(uint8(e.SourceBinding.TokenRow)), Face: e.SourceBinding.Face}, true
 	}
 	u, ok := w.diary.units[e.MapUnitID]
+	if e.MapUnitID == 0 && !e.Humanoid {
+		u, ok = w.diary.types[e.TypeID]
+	}
 	return u, ok && u.Row <= 255
 }
 

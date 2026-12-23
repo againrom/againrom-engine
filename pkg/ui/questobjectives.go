@@ -292,7 +292,7 @@ func (a *App) stepQuestObjectives(in appInput) {
 		}
 	}
 	hit := valid && p.In(l.Button)
-	if in.PrimaryPressed {
+	if in.buttonPress() {
 		f.questPress.Press(0, hit)
 	}
 	if in.PrimaryReleased {

@@ -24,7 +24,7 @@ func (v *Viewer) deformationPlacement(b SpellBolt) (effectScreenRect, bool) {
 		return effectScreenRect{}, false
 	}
 	point := b.groundPoint()
-	px, py := point.X, point.Y+v.spellBoltLift(b)
+	px, py := point.X, point.Y+v.spellBoltLift(b)-b.Raise
 	x, y := v.cam.WorldToScreen(float64(px), float64(py))
 	center := image.Pt(int(x), int(y))
 	radius := mapping.Size - 1

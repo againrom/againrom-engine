@@ -55,11 +55,14 @@ type FlightRun struct {
 	Elapsed     uint32
 }
 
-// FlightStart is a release driver call's starting point for a cosmetic trail.
+// FlightStart is a release driver call's starting point for a cosmetic trail,
+// and the unit it leaves, when a unit made it.
 type FlightStart struct {
-	ID      uint16
-	Picture int32
-	X, Y    int32
+	ID         uint16
+	Picture    int32
+	X, Y       int32
+	Shooter    EntityID
+	HasShooter bool
 }
 
 // Released is what a release outside the step observed.
@@ -176,9 +179,11 @@ func (p FlightPicture) segments(dx, dy int32) int32 {
 	return p.LifeTicks
 }
 
-func (w *World) flightPreMove(obs *castObs, id uint16, picture int32) func(int32, int32) {
+func (w *World) flightPreMove(obs *castObs, start FlightStart) func(int32, int32) {
+	start.ID = w.savedProjectiles.FreeIndex
 	return func(x, y int32) {
-		obs.flightStarts = append(obs.flightStarts, FlightStart{ID: id, Picture: picture, X: x, Y: y})
+		start.X, start.Y = x, y
+		obs.flightStarts = append(obs.flightStarts, start)
 	}
 }
 
@@ -212,7 +217,7 @@ func (w *World) produceCast(ev *CastEvent, obs *castObs) {
 		rec.Target, rec.HasTarget = ev.Target, true
 	}
 	release := func() {
-		rec.PreMove = w.flightPreMove(obs, w.savedProjectiles.FreeIndex, picture)
+		rec.PreMove = w.flightPreMove(obs, FlightStart{Picture: picture, Shooter: ev.Caster, HasShooter: true})
 		if id, ok := w.ReleaseCast(rec); ok {
 			ev.Records = append(ev.Records, id)
 		}
@@ -245,7 +250,7 @@ func (w *World) produceScriptCast(ev *ScriptCastEvent, obs *castObs) {
 	if target, ok := w.Entity(ev.Target); ok && ev.Building && p.Homes && ProjectileTargetKey(target) != 0 {
 		rec.Target, rec.HasTarget = ev.Target, true
 	}
-	rec.PreMove = w.flightPreMove(obs, w.savedProjectiles.FreeIndex, picture)
+	rec.PreMove = w.flightPreMove(obs, FlightStart{Picture: picture})
 	if id, ok := w.ReleaseCast(rec); ok {
 		ev.Records = append(ev.Records, id)
 	}
@@ -349,7 +354,7 @@ func (w *World) shotInReach(e Entity) bool {
 // releaseShot builds the record of a shot that leaves on this tick.
 func (w *World) releaseShot(e Entity, c FlightClass, obs *castObs) {
 	dx, dy, _ := c.shotOffset(e.Facing)
-	w.ReleaseUnitShot(UnitShot{Shooter: e.ID, Picture: c.Projectile, Phases: w.flightInputs.Pictures[c.Projectile].Phases, OffsetX: dx, OffsetY: dy, PreMove: w.flightPreMove(obs, w.savedProjectiles.FreeIndex, c.Projectile)})
+	w.ReleaseUnitShot(UnitShot{Shooter: e.ID, Picture: c.Projectile, Phases: w.flightInputs.Pictures[c.Projectile].Phases, OffsetX: dx, OffsetY: dy, PreMove: w.flightPreMove(obs, FlightStart{Picture: c.Projectile, Shooter: e.ID, HasShooter: true})})
 }
 
 func (w *World) produceUnitShots(obs *castObs) {

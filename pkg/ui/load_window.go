@@ -495,7 +495,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 			v.ui.rowPressed = false
 		}
 		enabled := rowOK && (v.page.keyboardFocus || !f.controlDisabled(v, c))
-		took := enabled && (c != saveListControl || v.page.activateRows)
+		took := enabled && (c != saveListControl && in.buttonPress() || c == saveListControl && v.page.activateRows)
 		v.ui.press.Press(v.latchID(c, row), took)
 		if took {
 			v.page.pressed(a, c)

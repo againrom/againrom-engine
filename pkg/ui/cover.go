@@ -23,9 +23,9 @@ const (
 // how it is released, and whether the seam, not the player, ends it.
 type coverRow struct {
 	shows Screen
-	// holdsMap says the map is held under the screen like the in-game menu
-	// holds it. A screen that does not stand the map: it takes no tick.
-	holdsMap bool
+	// holdsMap says the map is stepped under the screen like the in-game menu
+	// steps it. Without it the map takes no tick.
+	holdsMap func(f *flow) bool
 	// build prepares the screen and reports whether it may show.
 	build func(f *flow) bool
 	// release drops what build made.
@@ -41,7 +41,7 @@ type coverRow struct {
 var coverRows = [coverKinds]coverRow{
 	CoverDocuments: {
 		shows:    ScreenDocuments,
-		holdsMap: true,
+		holdsMap: func(*flow) bool { return true },
 		build: func(f *flow) bool {
 			f.docRegister = 0
 			if f.viewer != nil {
@@ -69,6 +69,8 @@ var coverRows = [coverKinds]coverRow{
 	},
 	CoverShop: {
 		shows: ScreenTown,
+		// A session's map runs on under the page (SESS-SCREEN-003, TOWN-373).
+		holdsMap: func(f *flow) bool { return f.viewer.readGameMenuContext().Session() },
 		build: func(f *flow) bool {
 			s, ok := f.town.(MissionShopScreen)
 			if f.screen != ScreenMap || !ok || !s.OpenMissionShop() {
@@ -134,14 +136,26 @@ func (f *flow) settleCover() {
 // it, over back.
 func (f *flow) coverHoldsMap(back Screen) bool {
 	row := &coverRows[f.cover.kind]
-	return f.screen == row.shows && row.holdsMap && f.cover.back == back
+	return f.cover.up && f.screen == row.shows && f.cover.back == back && row.holdsMap(f)
 }
 
-// holdMapUnderCover holds the map under the showing screen when its row says so.
+// holdMapUnderCover steps the map under the showing screen when its row says so.
 func (a *App) holdMapUnderCover(in appInput, now time.Time) {
-	c := a.flow.cover
-	if coverRows[c.kind].holdsMap {
-		a.holdMapUnder(c.back, in, now)
+	f := a.flow
+	if !f.coverHoldsMap(ScreenMap) {
+		return
+	}
+	if f.popupOpen() {
+		a.holdMapUnder(f.cover.back, in, now)
+		return
+	}
+	// The page takes the pointer and the keys; the map only runs.
+	f.stepCadence(false, false, false, false, false)
+	if f.tick != nil {
+		f.tick()
+	}
+	if f.viewer != nil {
+		f.viewer.stepUnderPage(now)
 	}
 }
 

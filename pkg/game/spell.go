@@ -209,16 +209,17 @@ func selectedSpellbook(game rules.SpellGame, r sim.Rules, selected []sim.Entity,
 		// the cell's own row is the first knower's. An unavailable cell
 		// states its row for the primary unit and shows no popup.
 		var knowers []spellKnower
-		base := rule
+		base, known := rule, false
 		for _, e := range selected {
 			if resolved, ok := sim.BookRuleFor(e, base); ok {
-				if len(knowers) == 0 {
-					rule = resolved
+				if !known {
+					rule, known = resolved, true
 				}
-				knowers = append(knowers, spellKnower{resolved, sim.SpellCharacteristicsFor(game, r, e, resolved)})
+				if data.SpellPresentationOf(game).CountsFigures(e.Class) {
+					knowers = append(knowers, spellKnower{resolved, sim.SpellCharacteristicsFor(game, r, e, resolved)})
+				}
 			}
 		}
-		known := len(knowers) > 0
 		if !known {
 			knowers = []spellKnower{{rule, sim.SpellCharacteristicsFor(game, r, selected[0], rule)}}
 		}

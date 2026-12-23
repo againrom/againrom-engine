@@ -52,6 +52,17 @@ func TestHoverKindRectangleBoxAndRegistration(t *testing.T) {
 		if got, ok := v.hoverInspection(); !ok || got.ID != 7 {
 			t.Fatalf("last registered unit lost: %v/%v", got, ok)
 		}
+		// Past its fall an air unit still registers, a ground unit does not.
+		v.entities[1].Life, v.entities[1].Untargetable = LifeDead, true
+		for _, category := range []terrain.UnitCategory{terrain.UnitOrdinary, terrain.UnitAir} {
+			v.entities[1].DrawCategory = category
+			if err := a.HeadlessPointer("hover", 270, 212); err != nil {
+				t.Fatal(err)
+			}
+			if got, ok := v.hoverInspection(); (ok && got.ID == 7) != (category == terrain.UnitAir) {
+				t.Errorf("second=%v category %v: a body answers %v/%v", second, category, got, ok)
+			}
+		}
 	}
 }
 

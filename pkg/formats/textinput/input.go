@@ -64,11 +64,13 @@ func codePageByte(r rune) (byte, bool) {
 // over 0xC0..0xEF and t-0x20 over 0xF0..0xFF, the records that hold the typed
 // letter in the 224-record fonts (TEXT-109). Selector 0 stores the typed byte and draws record t-0x20 (TEXT-110).
 //
-// A code point whose own Windows-1251 byte lies in 0x80..0xAF is refused at
-// selector 1: the original stores it unchanged and draws another letter, while
-// here that byte is the shifted form of a letter in 0xC0..0xEF. 47 code points
-// are refused (0x98 is unassigned), Ё among them; DIV-2330.
+// A code point whose own Windows-1251 byte lies in 0x80..0xAF has no byte of
+// its own at selector 1: there it is the shifted form of a letter in
+// 0xC0..0xEF. Ё is written as Е, the other 46 are refused; DIV-2330.
 func EncodeRune(r rune, selector int) (byte, bool) {
+	if r == 'Ё' && locale.FontRemaps(selector) {
+		r = 'Е'
+	}
 	v, ok := codePageByte(r)
 	if !ok {
 		return 0, false

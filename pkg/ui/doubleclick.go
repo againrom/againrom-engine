@@ -35,12 +35,17 @@ type doubleClick struct {
 	target                int
 }
 
+// buttonPress is the left press a push button, an Esc-panel row, a school cell
+// or the main menu takes: the second press of a double click does nothing on
+// one, and neither does its release (MENU-143, MENU-340).
+func (in appInput) buttonPress() bool { return in.PrimaryPressed && !in.PrimaryDouble }
+
 // observe classifies this tick's primary edges at the cursor and reports
 // whether its press is the second press of a double click. A secondary press
-// ends the pair. When one tick carries both edges, a held button's release
+// or a lost focus ends the pair. When one tick carries both edges, a held button's release
 // comes first.
 func (d *doubleClick) observe(in appInput, now time.Time) bool {
-	if in.SecondaryPressed {
+	if in.SecondaryPressed || in.Unfocused {
 		d.armed = false
 	}
 	releaseFirst := in.PrimaryReleased && in.PrimaryPressed && d.down

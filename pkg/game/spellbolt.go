@@ -36,6 +36,9 @@ type spellBolt struct {
 	// launch is the object's start relative to the from cell's centre, in
 	// ShotScale units (castOffset, MAGIC-261).
 	launch image.Point
+
+	// rise and toRise are the heights of the two ends above the ground.
+	rise, toRise int
 }
 
 // healBurst is the client lifetime of one Heal or Drain shower. Its anchor is
@@ -579,32 +582,32 @@ func EffectFacing(dx, dy int) int {
 func (mw *mapWorld) savedProjectileDraws() []ui.SpellBolt { return mw.savedProjectileScene(false) }
 
 // armedRecords is the World's records with a live driver row, in store order,
-// and each one's draw owner.
-func (mw *mapWorld) armedRecords() ([]sim.SavedProjectile, map[uint16]uint32) {
+// and each one's driver row.
+func (mw *mapWorld) armedRecords() ([]sim.SavedProjectile, map[uint16]sim.SavedProjectileDriver) {
 	d := mw.world.SavedWorldEffectDrivers()
 	if d == nil {
 		return nil, nil
 	}
-	owners := map[uint16]uint32{}
+	rows := map[uint16]sim.SavedProjectileDriver{}
 	for _, row := range d.Projectiles {
 		if !row.Retired {
-			owners[row.ID] = row.Owner
+			rows[row.ID] = row
 		}
 	}
 	var out []sim.SavedProjectile
 	for _, p := range mw.world.SavedProjectiles().Items {
-		if _, armed := owners[p.ID]; armed {
+		if _, armed := rows[p.ID]; armed {
 			out = append(out, p)
 		}
 	}
-	return out, owners
+	return out, rows
 }
 
 // savedProjectileScene is the one draw producer of objects in flight: each
 // armed record from its own position, direction and phase, a path record as
 // its figures, each followed by its smoke trail when trails is set.
 func (mw *mapWorld) savedProjectileScene(trails bool) []ui.SpellBolt {
-	records, owners := mw.armedRecords()
+	records, rows := mw.armedRecords()
 	set := mw.spells()
 	overFog := mw.files().flight.overFog
 	var out []ui.SpellBolt
@@ -613,7 +616,7 @@ func (mw *mapWorld) savedProjectileScene(trails bool) []ui.SpellBolt {
 			continue
 		}
 		if set.DrawsPath(p.Picture) {
-			for _, b := range mw.recordPaths(p, owners[p.ID]) {
+			for _, b := range mw.rowPaths(p, rows[p.ID]) {
 				draws := mw.pathDraws(b)
 				for i := range draws {
 					draws[i].InFlight = overFog
@@ -628,7 +631,7 @@ func (mw *mapWorld) savedProjectileScene(trails bool) []ui.SpellBolt {
 				continue
 			}
 			out = append(out, ui.SpellBolt{Cell: cell, To: cell, Pos: image.Pt(int(p.X), int(p.Y)), AbsolutePosition: true,
-				Effect: ui.SpellBackgroundDeformation, Phase: int(p.Phase)})
+				Effect: ui.SpellBackgroundDeformation, Phase: int(p.Phase), Raise: mw.shotHeight(p, rows[p.ID])})
 			continue
 		}
 		sheet := mw.projectiles.Sheet(int(p.Picture))
@@ -637,11 +640,12 @@ func (mw *mapWorld) savedProjectileScene(trails bool) []ui.SpellBolt {
 		if !ok {
 			continue
 		}
+		height := mw.shotHeight(p, rows[p.ID])
 		out = append(out, ui.SpellBolt{Cell: cell, To: cell, Pos: image.Pt(int(p.X), int(p.Y)), AbsolutePosition: true, Lift: uiSpellLifts[set.Lift],
-			Sheet: sheet, Frame: frame, Mirror: mirror, Owner: owners[p.ID], Raise: raise, InFlight: overFog})
+			Sheet: sheet, Frame: frame, Mirror: mirror, Owner: rows[p.ID].Owner, Raise: raise + height, InFlight: overFog})
 		if trails {
 			for _, b := range mw.savedProjectileTrail(p) {
-				b.InFlight = overFog
+				b.InFlight, b.Raise = overFog, height
 				out = append(out, b)
 			}
 		}

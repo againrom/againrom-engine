@@ -169,29 +169,11 @@ func (v *Viewer) armedMissionCursorAt(x, y int) (string, bool) {
 	return missionModeCursor(mode)
 }
 
-// mapCursorName is the mission map's own cursor for this tick, outside
-// attack mode and outside a held item — advanceCursorManager's other two
-// branches, which this function is never reached from. B1 first, since
-// AI-CURSOR-190's and AI-CURSOR-207's own routines test the screen edge
-// before falling to anything else; then B2; then B3; `default` otherwise,
-// the map's own surface-transition cursor (1030 B4) standing until one of
-// the three applies.
-//
-// IT READS THIS TICK'S POSITION. step stores the cursor and calls
-// advanceCursorManager below those two statements, so the name chosen here and
-// the place mapCursorPresent draws the picture at come from one tick. Above
-// them — where the call stood until adversarial pass 1's first finding — every
-// branch here chose a name for where the pointer WAS while the picture went
-// where it IS.
-//
-// A POPUP ANSWERS `default` AND NONE OF THE THREE. step returns above
-// panIntent, above the drag and above the wheel while a popup stands, so an
-// arrow, a minimap mode cursor or a hover cursor named on such a tick
-// describes an interaction the frame will not perform. `default` rather than
-// that routine's no-change exit, because the manager must not be left
-// holding `attack` when a mission-end notice sends the flow to the map list
-// — advanceCursorManager's own reason for running above the popup return
-// at all.
+// mapCursorName is the mission map's own cursor for this tick, outside attack
+// mode and a held item: the edge arrows first (AI-CURSOR-190, AI-CURSOR-207),
+// then the minimap's mode cursor, then the hover cursor, else `default`. It
+// reads this tick's pointer position, the one mapCursorPresent draws at. A
+// popup answers `default`: the map takes no input under it.
 func (v *Viewer) mapCursorName() string {
 	if v.popupOpen() {
 		return "default"

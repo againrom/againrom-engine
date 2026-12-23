@@ -190,6 +190,7 @@ func TestSaveDialogDeleteTracksNewDirectoryAndIgnoresTextDelete(t *testing.T) {
 }
 
 func saveDialogClick(a *App, x, y int) {
+	a.clicks.armed = false
 	a.step(appInput{CursorX: x, CursorY: y, PrimaryPressed: true}, headlessNow)
 	a.step(appInput{CursorX: x, CursorY: y, PrimaryReleased: true}, headlessNow)
 }

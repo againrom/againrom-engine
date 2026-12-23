@@ -14,7 +14,7 @@ const soundTrackRows = 4
 // soundTrackBox is the track list: the shared list at the list box's
 // argument rectangle, with its bar at the right edge (MENU-121).
 func soundTrackBox(f *text.Font) listBox {
-	return newListBox(soundOptionsDialog.Rect(40, 80, soundOptionsDialog.W()-64, 170), soundTrackRows, f)
+	return newListBox(soundOptionsDialog.Rect(40, 80, soundOptionsDialog.W()-64, 170), soundTrackRows, f).framed()
 }
 
 // soundOptionRect is a control's rectangle in frame coordinates, placed from

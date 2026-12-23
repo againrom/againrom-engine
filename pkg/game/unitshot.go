@@ -29,6 +29,8 @@ type unitShots struct {
 	trail map[uint16][]image.Point
 	// premove is each smoke-leaving record's point before this tick's step.
 	premove map[uint16]image.Point
+	// high marks each record a flying unit launched. No record stores it.
+	high map[uint16]bool
 }
 
 // begin records the wind-up phase that opened id's run; end forgets it.
@@ -75,9 +77,49 @@ func (mw *mapWorld) shotClock(id sim.EntityID) (int, bool) {
 	return mw.swing[id], mw.shots.physical(id)
 }
 
+// airborne reports a unit drawn above its ground point.
+func (mw *mapWorld) airborne(id sim.EntityID) bool {
+	return terrain.UnitCategoryFor(mw.casterClass(id), 0) == terrain.UnitAir
+}
+
+// shotEnds is the heights a record flies from and to: the drawn heights of its
+// shooter and of its target (AI-674, AI-675, MAGIC-713).
+func (mw *mapWorld) shotEnds(p sim.SavedProjectile, row sim.SavedProjectileDriver) (from, to int) {
+	if mw.shots.high[p.ID] {
+		from = terrain.AirHeight
+	}
+	if row.HasTarget && !row.TargetDetached && !row.TargetStructure && mw.airborne(row.Target) {
+		to = terrain.AirHeight
+	}
+	return from, to
+}
+
+// shotHeight is a record's own height now, moved as its position is
+// (ANIM-PROJ-025).
+func (mw *mapWorld) shotHeight(p sim.SavedProjectile, row sim.SavedProjectileDriver) int {
+	from, to := mw.shotEnds(p, row)
+	switch rules.EffectDriveOf(mw.spells().Game, p.Picture).Motion {
+	case rules.EffectFollow:
+		if row.HasTarget && p.ActionPhase > 0 {
+			return to
+		}
+	case rules.EffectTravel:
+		if total := int(p.ActionPhase) + int(p.ActionSegments); total > 0 {
+			return from + (to-from)*int(p.ActionPhase)/total
+		}
+	}
+	return from
+}
+
 // keepFlightStarts starts each smoke-leaving record's trail.
 func (mw *mapWorld) keepFlightStarts(starts []sim.FlightStart) {
 	for _, p := range starts {
+		if p.HasShooter && mw.airborne(p.Shooter) {
+			if mw.shots.high == nil {
+				mw.shots.high = make(map[uint16]bool)
+			}
+			mw.shots.high[p.ID] = true
+		}
 		if mw.spells().TrailSlot(p.Picture) >= 0 {
 			mw.shots.appendTrail(p.ID, image.Pt(int(p.X), int(p.Y)))
 		}
@@ -135,6 +177,11 @@ func (mw *mapWorld) advanceShotTrails() {
 	for id := range mw.shots.trail {
 		if !records[id] {
 			delete(mw.shots.trail, id)
+		}
+	}
+	for id := range mw.shots.high {
+		if !records[id] {
+			delete(mw.shots.high, id)
 		}
 	}
 	mw.forgetFlights(records)

@@ -30,6 +30,7 @@ type latchSite struct {
 
 func (s latchSite) pointer(t *testing.T, action string, p image.Point) {
 	t.Helper()
+	s.app.clicks.armed = false // each press is a click of its own
 	if err := s.app.HeadlessPointer(action, p.X, p.Y); err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +124,7 @@ var latchSites = []struct {
 			count: func() int { return boolCount(a.flow.menuPage == gameMenuRoot) },
 			other: midOf(questButtonRect), otherDone: func() bool { return a.flow.menuPage == gameMenuRoot }}
 		s.leave = func(t *testing.T) { s.key(t, "escape") }
-		s.back = func(t *testing.T) { s.action(t, "objectives") }
+		s.back = func(t *testing.T) { s.key(t, "escape"); s.action(t, "objectives") }
 		return s
 	}},
 	{"sound options OK", func(t *testing.T) latchSite {
@@ -136,7 +137,7 @@ var latchSites = []struct {
 			count: func() int { return boolCount(a.flow.menuPage == gameMenuRoot) },
 			other: midOf(ok), otherDone: func() bool { return a.flow.menuPage == gameMenuRoot }}
 		s.leave = func(t *testing.T) { s.key(t, "escape") }
-		s.back = func(t *testing.T) { s.action(t, "sound-options") }
+		s.back = func(t *testing.T) { s.key(t, "escape"); s.action(t, "sound-options") }
 		return s
 	}},
 	{"save dialog cancel", func(t *testing.T) latchSite {
@@ -145,7 +146,7 @@ var latchSites = []struct {
 			count: func() int { return boolCount(a.Screen() != ScreenSave) },
 			other: midOf(saveControlRect(saveCancelControl)), otherDone: func() bool { return a.Screen() != ScreenSave }}
 		s.leave = func(t *testing.T) { s.key(t, "escape") }
-		s.back = func(t *testing.T) { s.action(t, "save") }
+		s.back = func(t *testing.T) { s.key(t, "escape"); s.action(t, "save") }
 		return s
 	}},
 	{"gold editor action", func(t *testing.T) latchSite {

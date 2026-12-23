@@ -238,7 +238,7 @@ func (a *App) stepEnding(in appInput) {
 			}
 		}
 	}
-	if in.PrimaryPressed {
+	if in.buttonPress() {
 		f.endingPress.Press(hit, hit >= 0)
 		if hit >= 0 {
 			f.endingFocus = hit

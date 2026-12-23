@@ -69,9 +69,11 @@ func firstSavePage() SavePage {
 	})
 }
 
-func (a *App) saveTextWidth(value string) int {
-	if font := a.flow.menuFont; font != nil {
-		w, _ := font.Measure(a.flow.menuDisplayText(value))
+func (a *App) saveTextWidth(value string) int { return a.flow.saveTextWidth(value) }
+
+func (f *flow) saveTextWidth(value string) int {
+	if f.menuFont != nil {
+		w, _ := f.menuFont.Measure(f.menuDisplayText(value))
 		return w
 	}
 	return 6 * len([]rune(value))

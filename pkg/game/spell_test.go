@@ -369,6 +369,14 @@ func TestSelectedSpellbookFoldsEveryKnowerAndKeepsPrimaryUnavailableEntries(t *t
 	if fixed || !reflect.DeepEqual(got, want) {
 		t.Fatalf("union book = %+v fixed=%v, want %+v custom", got, fixed, want)
 	}
+	// A knower who is no mage lights the cell and adds nothing to its figures.
+	clad := later
+	clad.Class = 7
+	folded, _ := selectedSpellbook(testFirstGame, sim.Rules{}, []sim.Entity{primary, knower, clad}, table, names, testSpellPopupWords(), nil, originalBookIDs)
+	alone, _ := selectedSpellbook(testFirstGame, sim.Rules{}, []sim.Entity{primary, clad}, table, names, testSpellPopupWords(), nil, originalBookIDs)
+	if !reflect.DeepEqual(folded[0].Info, []string{"Teleport", "Mana cost: 7", "Range: 13"}) || alone[0].Unavailable || !reflect.DeepEqual(alone[0].Info, []string{"Teleport"}) {
+		t.Fatalf("figures with a warrior %v, of a warrior alone %v", folded[0].Info, alone[0].Info)
+	}
 	if !reflect.DeepEqual(icons, []uint16{26, 6, 89, 1}) {
 		t.Fatalf("icon lookups = %v, want one per catalog entry", icons)
 	}

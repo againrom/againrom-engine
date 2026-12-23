@@ -118,7 +118,7 @@ func panelTooltipSlot(field PanelField, s PanelSubject) int {
 	case PanelFieldMoveSpeed:
 		return 167
 	case PanelFieldSkillsHeading:
-		if s.Char.Band == CharacterBandCreature && !s.CreatureSkillsHeadingHelpKept {
+		if s.Char.Band == CharacterBandCreature {
 			return 188
 		}
 		return 168
@@ -162,6 +162,11 @@ func characterStatsTooltip(v TownCharacterView, w Words, p image.Point) tooltipT
 		field, hit := items[i].field, false
 		left := line.at.X + line.leftIndent
 		width := max(font.Advance(line.label), line.valueX+font.Advance(line.value))
+		if field == PanelFieldSkillsHeading && line.right {
+			// The whole left column of the heading row answers, also at the
+			// level that draws the right heading alone (TEXT-209).
+			width = line.rightX - line.leftIndent
+		}
 		if p.X >= left && p.X < left+width {
 			hit = true
 		}

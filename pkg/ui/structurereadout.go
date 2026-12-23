@@ -62,7 +62,7 @@ func (v *Viewer) selectedStructure() (InspectionSubject, bool) {
 // one resolves, else the single selected structure. Only a structure draws a
 // readout; any other hovered class draws nothing here (MENU-070).
 func (v *Viewer) readoutStructure() (InspectionSubject, bool) {
-	if ref, hover := v.hoverInspection(); hover {
+	if ref, hover := v.hoveredObject(); hover {
 		return ref, ref.Kind == InspectionStructure
 	}
 	return v.selectedStructure()

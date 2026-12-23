@@ -790,57 +790,28 @@ func (v *Viewer) EntityOf(id uint32) (MapEntity, bool) {
 // own derivation and returning either would invite a write through it.
 func (v *Viewer) SackMarkers() (sacks, frames int) { return len(v.sacks), len(v.sackFrames) }
 
-// entityShift is ONE entity's world-pixel displacement for THIS frame: its
-// footprint centre's offset from the stored cell (footprintCentre),
-// plus how far back toward the cell it came from it is drawn, given how much
-// of the current tick is still to run.
+// entityShift is one entity's displacement for this frame in world pixels, the
+// same for its sprite and every glyph it draws: its footprint centre's offset
+// from the stored cell, its crossing, and a flying unit's height.
 //
-//	span  = max(TransitSpan, 1)
+// The crossing runs from the cell the entity left to the cell it entered, over
+// the whole crossing and not one tick, in 64 bits:
+//
 //	left  = Transit*period + (period - clamp(elapsed, 0, period))
-//	total = span * period
-//	x = -Step.X * CellSize * left / total
-//	y = -Step.Y * CellSize * left / total, less the relief term below
+//	total = max(TransitSpan, 1) * period
 //
-// So at the CROSSING's start the entity is drawn on the cell it LEFT and at its
-// end on the cell it entered, proportionally between, in whole render pixels —
-// the render's own cell, so the camera's zoom multiplies the result and never
-// the inputs. Every glyph that entity draws adds this same value, which is what
-// makes a unit and everything on it move as one body: there is one function, and
-// a sprite that could drift from its own health bar would have to be two.
-//
-// THE DENOMINATOR IS THE CROSSING AND NOT THE TICK. A mover crosses a cell
-// in a whole number of ticks at its own rate, and over that crossing it
-// stands on one cell while the drawing carries it there; a fraction taken
-// over one tick would slide it home inside the first tick and freeze it for
-// the rest. At a span of zero or one the two are the same arithmetic, which
-// is why every mover with no rate — and every front-end that fills neither
-// field — draws exactly what it drew.
-//
-// The arithmetic is done in 64 bits explicitly. The longest crossing the rate
-// law can produce is 256 ticks and a period may be a whole second, so the
-// numerator passes what a 32-bit int would hold, on a platform whose int is 32
-// bits wide.
-//
-// IN DISPLACED MODE THE RELIEF RIDES THE SAME VECTOR. The shared transform lifts
-// a glyph by the ENTERED cell's own height, so the vertical term carries the
-// difference between the left cell's lift and the entered cell's, scaled by the
-// same fraction: the drawn height then runs between exactly the two values the
-// glyphs on those two cells are lifted by, rather than jumping at the boundary.
-// The left cell is Cell-Step and the lift lookup clamps its own indices, so it
-// is safe at any value; flat mode adds nothing, because the transform lifts by
-// nothing there.
-//
-// THREE CLAMPS, AND EACH IS A CASE RATHER THAN A GUARD. A zero step is an
-// entity that did not move — standing, blocked, downed, dead — and
-// returns before anything is computed. A non-positive period is a viewer
-// that was never told where it stands inside a tick, which is every
-// front-end written before this story and the standalone one still, and
-// draws today's picture. And an elapsed outside its period is the state a
-// re-rate leaves behind when the new period is shorter than the remainder
-// already accumulated; unclamped it would throw an entity past the cell it
-// entered or behind the one it left.
+// In displaced mode the relief of the two cells is crossed the same way.
 func (v *Viewer) entityShift(e MapEntity) image.Point {
-	return footprintCentre(e.TokenSize).Add(v.entityMotion(e))
+	shift := footprintCentre(e.TokenSize).Add(v.entityMotion(e))
+	if e.airborne() {
+		shift.Y -= terrain.AirHeight
+	}
+	return shift
+}
+
+// airborne reports a flying unit; the hero range never flies.
+func (e MapEntity) airborne() bool {
+	return e.DrawCategory == terrain.UnitAir && !e.PlayerCharacter
 }
 
 // entityMotion is entityShift's crossing or fine-position term alone, measured

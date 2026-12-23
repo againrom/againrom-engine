@@ -532,11 +532,10 @@ type PanelSubject struct {
 	// when Name is empty. They never enter simulation or persistence. Current
 	// town, shop and generator panels use full detail (7); the mission panel
 	// states the unit's knowledge level.
-	UnitNameIndex                 int
-	DetailLevel                   int
-	DetailSet                     bool
-	Words                         Words
-	CreatureSkillsHeadingHelpKept bool
+	UnitNameIndex int
+	DetailLevel   int
+	DetailSet     bool
+	Words         Words
 
 	// OriginalPanel carries the three actor values which gate the two final
 	// fixed captions in the original information panel. They stay in their
@@ -722,9 +721,8 @@ type PanelLayout struct {
 	// their content-derived geometry.
 	FixedColumns bool
 	// CompactCard selects the narrow character-card typography and safe inset.
-	CompactCard                   bool
-	RightInset                    int
-	CreatureSkillsHeadingHelpKept bool
+	CompactCard bool
+	RightInset  int
 	// BareLabels are the fields whose caption keeps its room on the card and is
 	// not drawn, because something else draws over it.
 	BareLabels []PanelField
@@ -1559,7 +1557,7 @@ func resolveRows(l PanelLayout, rd rowReader) []panelItem {
 			it.rightCenter = r.Right.Center
 		case ok:
 			it.label, it.value = label, value
-		case rOK && l.CompactCard && (r.Right.Field == PanelFieldAbsorption || r.Right.Field == PanelFieldDefence):
+		case rOK && l.CompactCard && keepsRightColumn(r.Right.Field):
 			it.right, it.rightLabel, it.rightValue = true, rLabel, rValue
 			it.rightPreferValue = rLabel != r.Right.Label
 		case rOK:
@@ -1574,6 +1572,18 @@ func resolveRows(l PanelLayout, rd rowReader) []panelItem {
 		out = append(out, it)
 	}
 	return out
+}
+
+// keepsRightColumn names the right cells that stay in their column while the
+// left cell is not disclosed yet: absorption, defence and the resistances,
+// whose heading stands on the right from level 6 (TEXT-209).
+func keepsRightColumn(f PanelField) bool {
+	switch f {
+	case PanelFieldAbsorption, PanelFieldDefence, PanelFieldResistHeading,
+		PanelFieldProtFire, PanelFieldProtWater, PanelFieldProtAir, PanelFieldProtEarth, PanelFieldProtAstral:
+		return true
+	}
+	return false
 }
 
 // PanelStatement is WHAT THE PANEL SAYS, one string per drawn row, with no
@@ -2210,14 +2220,7 @@ func RenderPanel(l PanelLayout, f *text.Font, s PanelSubject) *image.RGBA {
 // SetPanelLayout replaces what the panel looks like, and nothing else about
 // the viewer is a function of the value.
 func (v *Viewer) SetPanelLayout(l PanelLayout) {
-	l.CreatureSkillsHeadingHelpKept = v.panelLayout.CreatureSkillsHeadingHelpKept
 	v.panelLayout = l
-	v.panelSerial++
-	v.panelPic = nil
-}
-
-func (v *Viewer) SetCreatureSkillsHeadingHelpKept(preserve bool) {
-	v.panelLayout.CreatureSkillsHeadingHelpKept = preserve
 	v.panelSerial++
 	v.panelPic = nil
 }
@@ -2272,7 +2275,7 @@ func (v *Viewer) panelSubjectFromPresent(present []MapEntity) PanelSubject {
 		Selected: len(present), Combat: e.Combat, Char: e.Char, Speed: e.Speed,
 		Weight: e.Load, WeightKnown: true, UnitNameIndex: e.UnitNameIndex,
 		DetailLevel: v.cardLevel(e), DetailSet: true, Words: v.words, OriginalPanel: e.OriginalPanel,
-		KnownSpells: e.KnownSpells, CreatureSkillsHeadingHelpKept: v.panelLayout.CreatureSkillsHeadingHelpKept}
+		KnownSpells: e.KnownSpells}
 }
 
 // panelPresent is the picture to draw this frame and where its top-left corner

@@ -225,6 +225,7 @@ func (v *Viewer) minimapInstalledRules(g minimapGeom) minimapRules {
 		marks: minimapMarkRules{
 			colour: v.minimapOwnerColour,
 			unit: func(e MapEntity) bool {
+
 				return e.CorpseStage <= 1 && v.minimapMarkFog(e.Cell.X, e.Cell.Y) == 0xc000
 			},
 			structure: func(s MapStructure) bool { return v.minimapMarkFog(s.Cell.X, s.Cell.Y) == 0xc000 },

@@ -271,6 +271,7 @@ func TestOriginalMinimapMarkExtentsColoursAndGates(t *testing.T) {
 			plane[y*32+x] = FogVisible
 		}
 	}
+	plane[22*32+22] = FogVisible
 	v.SetFog(plane, 32, 32)
 	shades := originalShades()
 	v.SetStructures([]MapStructure{
@@ -284,6 +285,7 @@ func TestOriginalMinimapMarkExtentsColoursAndGates(t *testing.T) {
 		{ID: 11, Cell: image.Pt(13, 11), Owner: 18, Life: LifeAlive},
 		{ID: 12, Cell: image.Pt(13, 13), Owner: 1, Life: LifeDead, CorpseStage: 2},
 		{ID: 13, Cell: image.Pt(20, 20), Owner: 2, Life: LifeAlive}, // under fog
+		{ID: 14, Cell: image.Pt(21, 22), Owner: 2, Life: LifeAlive}, // one corner seen
 	})
 	px := func(cell image.Point, dx, dy int) image.Point {
 		return cell.Sub(image.Pt(8, 8)).Mul(8).Add(image.Pt(dx, dy))
@@ -298,6 +300,7 @@ func TestOriginalMinimapMarkExtentsColoursAndGates(t *testing.T) {
 		{"bridge far corner", px(image.Pt(10, 17), 7, 7), shades[3]},
 		{"local unit", px(image.Pt(13, 9), 4, 4), shades[1]},
 		{"owner 18 takes table 2", px(image.Pt(13, 11), 0, 7), shades[2]},
+		{"another owner's unit at the edge of sight", px(image.Pt(21, 22), 4, 4), shades[2]},
 	} {
 		if got := originalContent(t, v, tc.p); got != tc.want {
 			t.Errorf("%s at %v: %v, want %v", tc.name, tc.p, got, tc.want)

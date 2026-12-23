@@ -8,9 +8,49 @@
 package heldkey
 
 import (
+	"time"
+
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
+
+// Repeat presses the last pressed key again while it is held, as the system's
+// keyboard does. Read gives the wait before the first repeat and the time
+// between repeats at each press; without it no key repeats.
+type Repeat struct {
+	Read func() (delay, interval time.Duration)
+
+	key      ebiten.Key
+	on       bool
+	next     time.Time
+	interval time.Duration
+}
+
+// Next reports the key that repeats in this tick.
+func (r *Repeat) Next(now time.Time) (ebiten.Key, bool) {
+	return r.advance(inpututil.AppendJustPressedKeys(nil), Pressed, now)
+}
+
+func (r *Repeat) advance(pressed []ebiten.Key, held func(ebiten.Key) bool, now time.Time) (ebiten.Key, bool) {
+	if len(pressed) > 0 {
+		r.on = r.Read != nil
+		if r.on {
+			var delay time.Duration
+			delay, r.interval = r.Read()
+			r.key, r.next = pressed[len(pressed)-1], now.Add(delay)
+		}
+		return 0, false
+	}
+	r.on = r.on && held(r.key)
+	if !r.on || now.Before(r.next) {
+		return 0, false
+	}
+	r.next = r.next.Add(r.interval)
+	if r.next.Before(now) {
+		r.next = now
+	}
+	return r.key, true
+}
 
 // Pressed reports whether key is held. A combined modifier such as
 // ebiten.KeyShift is held when either of its variants is.

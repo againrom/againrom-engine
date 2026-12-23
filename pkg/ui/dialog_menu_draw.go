@@ -17,7 +17,7 @@ func (a *App) GameMenuPanel() (pic *image.RGBA) {
 			a.flow.menuPlacement().tipOnPanel.paint(a, pic)
 		}
 	}()
-	if a == nil || a.flow == nil || a.flow.menuFont == nil {
+	if a == nil || a.flow == nil || a.flow.menuFont == nil && a.flow.screen != ScreenDocuments {
 		return nil
 	}
 	if a.flow.screen != ScreenGameMenu {

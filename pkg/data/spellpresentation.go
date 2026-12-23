@@ -1,6 +1,8 @@
 package data
 
 import (
+	"slices"
+
 	"againrom/pkg/rowtable"
 	"againrom/pkg/rules"
 )
@@ -39,9 +41,20 @@ type SpellPresentation struct {
 	// DrainLifeAliasRow is the row a language's Drain Life alias names
 	// (DIV-2177); zero names none, and every row keeps its `spell.txt` line.
 	DrainLifeAliasRow int
+	// BookFigureClasses are the unit classes whose spells the popup's figures
+	// count, among the install's own classes up to LastInstallClass; none
+	// counts every class (MAGIC-758).
+	BookFigureClasses []int32
+	LastInstallClass  int32
 	// Lift chooses cell-corner or point-blended terrain height.
 	Lift    SpellLift
 	effects []EffectPresentation
+}
+
+// CountsFigures reports a class whose spells the popup's figures count. A mod's
+// own class and an actor without one count too.
+func (s *SpellPresentation) CountsFigures(class int32) bool {
+	return len(s.BookFigureClasses) == 0 || class <= 0 || class > s.LastInstallClass || slices.Contains(s.BookFigureClasses, class)
 }
 
 // LightStep is one light stamp: a radius in cells and a level.
@@ -247,6 +260,7 @@ var firstSpellPresentation = SpellPresentation{
 	Game: rules.SpellGameFirst, LastSoundRow: len(rules.SpellProfile(rules.SpellGameFirst)), SoundBase: 500,
 	BurstLight: burstLightSteps, PathLightStep: 10,
 	NamedRows: len(rules.SpellProfile(rules.SpellGameFirst)), BookRows: rules.SpellBookRows(rules.SpellGameFirst), DrainLifeAliasRow: 11,
+	BookFigureClasses: []int32{23, 24}, LastInstallClass: 80,
 	effects: []EffectPresentation{
 		{ID: 10, LifeDivisor: 200, HasTrail: true, Trail: 0, LightKind: LightPoint, Light: LightStep{0, 16}},
 		{ID: 12, LifeDivisor: 384, HasTrail: true, Trail: 1, LightKind: LightPoint, Light: LightStep{1, 16}},

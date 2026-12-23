@@ -146,7 +146,7 @@ func (w *dialogRun) step(in appInput, p image.Point, ok bool, l dialogLayout, li
 	}
 	at, on := l.answerAt(p)
 	if in.PrimaryPressed {
-		w.took = ok && on && !w.answer(at).Disabled
+		w.took = ok && on && !w.answer(at).Disabled && in.buttonPress()
 		w.press.Press(at, w.took)
 		return 0, false
 	}

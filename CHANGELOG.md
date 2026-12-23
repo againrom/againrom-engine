@@ -191,6 +191,22 @@ modder or developer can notice gets no entry.
 - [ROM1] After loading a save, the party enters the next map in the order the save keeps, as in the original; before, the hero always went first.
 - [ROM1] After loading an original save, a blow already in full swing lands even when its victim fell a moment before the save, as in the original.
 - [ROM1] A group keeps its orders after saving and loading when one of its members or the target it followed is gone for good, as in the original; before, the whole group could forget them.
+- [BASE] The documents sheet opened in a mission now lies over the mission picture, as in the original; before, the rest of the screen was empty.
+- [BASE] On a multiplayer map the game goes on while you trade in a Shop, as in the original; before, the map stood still under the Shop page.
+- [BASE] A building's card stays on the right while you hold a mouse button over the building; before, it vanished until you let the button go.
+- [BASE] A creature whose resistances you already know but not its skills now shows them in the right column, and the hint of their heading answers there too, as in the original.
+- [BASE] The minimap marks an enemy at the very edge of what your party sees, as in the original.
+- [BASE] A shot-down flying creature can still be pointed at while its body is there, as in the original.
+- [BASE] Of the mission hint, the quest list and the panels over the map, the one opened last now lies on top.
+- [BASE] Killing a ghost raised by a spell now adds to what you know of ghosts, as in the original.
+- [BASE] Flying creatures are now drawn above their shadows with their health bars, as in the original, and shots at them or from them fly at that height; before, they were drawn on the ground.
+- [BASE] A held key now repeats as in the original: a held Backspace goes on erasing, held arrows go on through a list, held numpad plus or minus goes on changing the speed.
+- [BASE] A quick second click on a button of a menu, a window or the school no longer presses it twice, as in the original.
+- [BASE] The chosen line of the save, load and music lists is now shown by darkening, as in the original; before, it had a dark green fill and a bright outline.
+- [BASE] The name of a save stops taking letters at the edge of its field, as in the original; before, it scrolled on.
+- [BASE] The frame of a portrait in a notice window is now drawn as in the original; before, its edges were stretched.
+- [ROM1] The list of cutscenes now looks as in the original: each line in its own frame, the chosen one darkened.
+- [BASE] With Russian text, a capital Yo typed in a hero's name or a save's name is now written as a capital Ye; before, the key did nothing.
 
 ### For map makers and modders
 

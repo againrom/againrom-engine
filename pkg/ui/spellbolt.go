@@ -247,15 +247,8 @@ func (v *Viewer) spellBoltCellLift(b SpellBolt) int {
 }
 
 // drawSpellArt paints one pass of this frame's already placed spell objects.
-//
-// drawArt owns its position around shadows and bodies. All three spell passes
-// remain below instruments, health bars, routes and damage numerals.
-//
-// The GeoM is the sprite pass's own, reflection included, so a mirrored facing
-// is reflected inside its own rectangle exactly as a mirrored unit is. Filter is
-// Nearest, for the sprite pass's own reason: art is blocky at high zoom by
-// choice, and smoothing would bleed a transparent edge pixel into its
-// neighbour's colour.
+// drawArt owns its position around shadows and bodies; all three passes stay
+// below instruments, health bars, routes and damage numerals.
 func (v *Viewer) drawSpellArt(target imageTarget, placements []effectScreenRect, pass SpellPass) {
 	for _, s := range placements {
 		if s.Pass != pass {
@@ -271,23 +264,10 @@ func (v *Viewer) drawSpellArt(target imageTarget, placements []effectScreenRect,
 	}
 }
 
-// effectImage is the frame's GPU texture, built on its FIRST draw and cached
-// under the frame's own pointer identity from then on — staticImage's shape, and
-// for its reasons.
-//
-// NO TEXTURE EXISTS UNTIL A DRAW ASKS FOR ONE, and the cache map is nil
-// until this is first called, so a viewer that has been constructed, queried
-// and culled but never drawn holds no map at all.
-//
-// THE KEY IS THE FRAME POINTER. The loader puts one frame slice behind every
-// picture that names one file, so two rows sharing a sheet share its textures,
-// and a bolt drawn on twenty consecutive ticks uploads at most four pictures —
-// one per phase of its sheet.
-//
-// The pixels come through the frame's own RGBA, which is already premultiplied
-// at the coverage the sprite format states, so no blend is performed here and
-// none may be: a second one would be the second, disagreeing walk this tier
-// exists not to have.
+// effectImage is the frame's GPU texture, built on its first draw and cached
+// under the frame's own pointer. The loader puts one frame slice behind every
+// picture that names one file, so rows sharing a sheet share its textures. The
+// pixels come premultiplied from the frame's own RGBA.
 func (v *Viewer) effectImage(f *terrain.EffectFrame) *ebiten.Image {
 	if img, ok := v.effectImages[f]; ok {
 		return img

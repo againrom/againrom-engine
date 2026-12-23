@@ -43,6 +43,15 @@ func TestDiaryCountsAHeroKillWhenTheVictimDies(t *testing.T) {
 	if e := d.Entries[0]; e.Index != 70 || e.Count != 1 || e.Remaining != 1023 {
 		t.Fatalf("entry = %+v, want row 70 count 1 remaining 1023", e)
 	}
+	// A body made in play carries no placement and counts by its type.
+	raised := diaryBody(2, 69, 1)
+	raised.MapUnitID = 0
+	w = diaryWorld(t, nil, diaryHero(1), raised)
+	w.SetDiaryTypes(map[int32]DiaryUnit{69: {Row: 80, Face: 1}})
+	diaryKill(w, 2)
+	if d, _ := w.playerDiary(); len(d.Entries) != 1 || d.Entries[0].Index != 80 {
+		t.Fatalf("a raised body counted %+v, want row 80", d.Entries)
+	}
 }
 
 func TestDiaryIgnoresKillsTheWriterDoesNotAdmit(t *testing.T) {

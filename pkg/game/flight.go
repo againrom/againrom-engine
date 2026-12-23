@@ -114,6 +114,16 @@ func (mw *mapWorld) recordPaths(p sim.SavedProjectile, owner uint32) []spellBolt
 	return out
 }
 
+// rowPaths is recordPaths with the ends at the heights of the row's two units.
+func (mw *mapWorld) rowPaths(p sim.SavedProjectile, row sim.SavedProjectileDriver) []spellBolt {
+	out := mw.recordPaths(p, row.Owner)
+	from, to := mw.shotEnds(p, row)
+	for i := range out {
+		out[i].rise, out[i].toRise = from, to
+	}
+	return out
+}
+
 // forgetFlights drops the looks of records the World no longer holds.
 func (mw *mapWorld) forgetFlights(records map[uint16]bool) {
 	for id := range mw.flights {

@@ -147,8 +147,8 @@ func TestCutsceneLibraryRulesRowsAndButtonsByLayout(t *testing.T) {
 		a.SetCutsceneLibrary([]CutsceneEntry{{"a", "A"}}, []string{"a"}, nil, CutsceneLibraryWords{})
 		a.openCutsceneLibrary()
 		box := a.movieListBox()
-		if box.Rows != rows || !box.Ruled || box.Pitch != 19 {
-			t.Fatalf("%s: list box %d rows ruled %v", game, box.Rows, box.Ruled)
+		if box.Rows != rows || box.Framed != (game == "rom1") || box.Ruled == box.Framed || box.Pitch != 19 {
+			t.Fatalf("%s: list box %d rows ruled %v framed %v", game, box.Rows, box.Ruled, box.Framed)
 		}
 		var pic *image.RGBA
 		calls := recordWidgets(t, func() { pic = a.composeCutsceneLibrary() })
@@ -160,9 +160,15 @@ func TestCutsceneLibraryRulesRowsAndButtonsByLayout(t *testing.T) {
 			r := box.Row(i)
 			light := pic.RGBAAt(x, r.Max.Y-3) == listRuleLight
 			dark := pic.RGBAAt(x, r.Max.Y-1) == listRuleDark
-			want := i < rows-1 || game == "rom2"
-			if light != want || dark != want {
-				t.Errorf("%s: row %d rule light=%v dark=%v, want %v", game, i, light, dark, want)
+			want := true
+			if game == "rom1" {
+				// Each row's own bevel: the selected first row darkens its light
+				// line, and the list ends above the last one (SESS-296).
+				light, dark = pic.RGBAAt(x, r.Max.Y-2) == editLight, pic.RGBAAt(x, r.Min.Y) == editShade
+				want = i > 0 && i < rows-1
+			}
+			if light != want || !dark {
+				t.Errorf("%s: row %d light=%v dark=%v, want %v", game, i, light, dark, want)
 			}
 		}
 		for button, r := range map[int]image.Rectangle{movieOKButton: layout.OK.Rectangle(), movieCancelButton: layout.Cancel.Rectangle()} {
@@ -173,7 +179,7 @@ func TestCutsceneLibraryRulesRowsAndButtonsByLayout(t *testing.T) {
 	}
 	first := screensCutsceneLayout(t, "rom1")
 	if first.Panel.Rectangle() != image.Rect(120, 62, 520, 424) || first.OK.Rectangle() != image.Rect(180, 360, 292, 384) || first.Cancel.Rectangle() != image.Rect(348, 360, 460, 384) ||
-		first.ListAt.Pt() != image.Pt(165, 148) || first.ListHeight != 149 || first.ListWidth != 283 {
+		first.ListAt.Pt() != image.Pt(164, 147) || first.ListHeight != 150 || first.ListWidth != 288 {
 		t.Errorf("first game layout %+v does not match the original's page", first)
 	}
 }

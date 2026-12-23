@@ -271,6 +271,11 @@ func (f *flow) menuPlacement() menuWindowPlacement {
 		return wideFramePlacement
 	}
 	pl := f.pages.menu.placement()
+	if f.screen == ScreenDocuments {
+		// The sheet is a window over the standing map (MENU-DOC-009, MENU-272).
+		pl.menuWindowHost = missionViewHost
+		return pl
+	}
 	if f.menuBack != ScreenMap || !f.menuWindowShown() {
 		pl.menuWindowHost = wideFrameHost
 	}
@@ -307,6 +312,7 @@ const (
 	windowMod
 	windowQuest
 	windowSettings
+	windowDocuments
 )
 
 // windowPanel is the rectangle a page draws its window frame in: its own frame
@@ -321,6 +327,8 @@ func (p SavePage) windowPanel() image.Rectangle {
 // shownWindow is the window the current screen and menu page show.
 func (f *flow) shownWindow() menuWindow {
 	switch {
+	case f.screen == ScreenDocuments:
+		return windowDocuments
 	case f.screen == ScreenSave && f.saveScreen != nil:
 		return windowSave
 	case f.screen == ScreenLoad:
@@ -353,6 +361,8 @@ func (f *flow) windowPanel(w menuWindow) image.Rectangle {
 	case windowSettings:
 		p, _ := f.settingsPage()
 		return p.dialog.Rectangle
+	case windowDocuments:
+		return docSheetRect
 	}
 	return gameMenuPanelRectFor(f.menuPanelSurface(), f.menuRows(), f.menuGeometryProfile())
 }
@@ -450,7 +460,7 @@ func (a *App) paintGameMenuOverMap(out *image.RGBA) {
 func (a *App) missionMenuRect() image.Rectangle {
 	f := a.flow
 	w := f.shownWindow()
-	if w == windowSettings {
+	if w == windowSettings || w == windowDocuments {
 		return f.windowPanel(w)
 	}
 	return windowFrame(f.windowPanel(w), f.menuArt).rect()

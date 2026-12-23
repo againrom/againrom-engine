@@ -372,6 +372,14 @@ func newListBox(r image.Rectangle, rows int, f *text.Font) listBox {
 	return listAtPitch(r, rows, listRowPitch(f))
 }
 
+// framed is the menu list class's look (SESS-296, MENU-121): each row its own
+// bevel, three pixels short of the list's right edge, where the bar stands.
+func (l listBox) framed() listBox {
+	l.Rect.Max.X -= 3
+	l.Framed, l.BarGap = true, 3
+	return l
+}
+
 func listRowPitch(f *text.Font) int {
 	if f != nil && f.Height() > 0 {
 		return f.Height() + listPitchExtra
@@ -507,9 +515,10 @@ func visibleListLines(face *text.Font, r image.Rectangle, full string) ([]string
 func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox, m *Picker, rowText listRowText, pointer image.Point, pointerOK bool) {
 	recordWidget(widgetListBox, l.Rect, l)
 	if l.Framed {
+		rows := dst.SubImage(l.Rect).(*image.RGBA)
 		for i := 0; i < l.Rows; i++ {
 			r := l.Row(i)
-			drawEditField(dst, editField{Rect: image.Rect(r.Min.X, r.Min.Y, r.Max.X, r.Max.Y-1)}, nil)
+			drawEditField(rows, editField{Rect: image.Rect(r.Min.X, r.Min.Y, r.Max.X, r.Max.Y-1)}, nil)
 		}
 	} else if l.Look == nil {
 		drawEditField(dst, listWell(l), nil)

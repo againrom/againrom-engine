@@ -36,7 +36,6 @@ func (art *DialogFrame) DrawPortrait(dst *image.RGBA, r image.Rectangle) {
 	if art == nil || art.Portrait == nil {
 		return
 	}
-	// The installed border is 88x108. Keep the existing 72x96 face crop
-	// and its origin; extend only the border's straight middle for tall panes.
-	drawFrame(dst, frameSpec{Kind: framePortrait, Rect: r, Art: art})
+	// The border is drawn whole at the pane's corner (DLG-PORTRAIT-036).
+	drawFrame(dst, frameSpec{Kind: frameArt, Rect: r, Art: art})
 }

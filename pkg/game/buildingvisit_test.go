@@ -213,8 +213,8 @@ func TestSessionShopEquipsTheVisitingHero(t *testing.T) {
 					if page := s.shopWornSnapshot()[0].Code; page != eqMaceCode || worn[0] != eqMaceCode {
 						t.Fatalf("slot 1 after %s: page %04x, world %04x, want %04x", gesture, page, worn[0], eqMaceCode)
 					}
-					if w.Tick() != tick || len(deal.Table()) != 0 {
-						t.Fatal("wear advanced the clock or left an offer")
+					if (source == "shelf") != (w.Tick() == tick) || len(deal.Table()) != 0 {
+						t.Fatal("the map stood still under a gesture, or wear left an offer")
 					}
 					v.leave(t)
 					worn, _ = w.Equipped(v.hero)

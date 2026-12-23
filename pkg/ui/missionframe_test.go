@@ -25,7 +25,7 @@ func TestMissionLayersNameWhatTheCPUFrameSkips(t *testing.T) {
 		// the filler under the card (DIV-6340).
 		"minimap", "command panel", "panel", "column filler", "mission card", "structure readout", "worn",
 		// MENU-242, R2-ENGINE-4180: boxes over the frame with the darkening under them.
-		"gold", "tooltip", "popup backdrop",
+		"gold", "popup backdrop", "tooltip",
 		"map to window", "canvas to window", "text overlay", "game menu",
 		// AI-CURSOR-219, R2-ENGINE-4181: the pointer at every present.
 		"pointer"}
@@ -97,6 +97,49 @@ func TestBothExecutorsWalkTheMissionLayers(t *testing.T) {
 	}
 	if !slices.Equal(cpu, composed) {
 		t.Errorf("CPU ran %q, want %q", cpu, composed)
+	}
+}
+
+// TestMapChildrenPaintInTheOrderTheyOpened: the mission tip opened before the
+// QUESTS card lies under it, opened after it over it.
+func TestMapChildrenPaintInTheOrderTheyOpened(t *testing.T) {
+	open := [mapChildCount]bool{}
+	saved := mapChildren
+	t.Cleanup(func() { mapChildren = saved })
+	for i := range mapChildren {
+		mapChildren[i].open = func(*Viewer) bool { return open[i] }
+	}
+	v := &Viewer{}
+	order := func() []string {
+		v.stepMapChildren()
+		var out []string
+		for _, l := range v.frameLayers(missionLayers) {
+			for i, c := range mapChildren {
+				if c.layer == l.name && open[i] {
+					out = append(out, l.name)
+				}
+			}
+		}
+		return out
+	}
+	for _, s := range []struct {
+		child int
+		open  bool
+		want  []string
+	}{
+		{1, true, []string{"mission tip"}},
+		{0, true, []string{"mission tip", "quest card"}},
+		{3, true, []string{"mission tip", "quest card", "spellbook"}},
+		{1, false, []string{"quest card", "spellbook"}},
+		{1, true, []string{"quest card", "spellbook", "mission tip"}},
+	} {
+		open[s.child] = s.open
+		if got := order(); !slices.Equal(got, s.want) {
+			t.Fatalf("children paint %q, want %q", got, s.want)
+		}
+	}
+	if got := v.frameLayers(missionLayers); len(got) != len(missionLayers) {
+		t.Fatalf("%d layers, want %d", len(got), len(missionLayers))
 	}
 }
 

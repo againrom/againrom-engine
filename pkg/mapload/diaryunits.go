@@ -68,12 +68,32 @@ func diaryUnits(units []alm.Unit, t *Table) map[uint16]sim.DiaryUnit {
 		if held, taken := out[u.UnitID]; taken && (held.Row <= 255 || r.Index > 255) {
 			continue
 		}
-		first := firstLookRow(t, r.Index)
-		key := r.Index
-		if first != 0 {
-			key = int(first)
+		out[u.UnitID] = diaryUnit(t, r.Index, uint8(u.ClassSubID))
+	}
+	return out
+}
+
+func diaryUnit(t *Table, row int, face uint8) sim.DiaryUnit {
+	first := firstLookRow(t, row)
+	key := row
+	if first != 0 {
+		key = int(first)
+	}
+	return sim.DiaryUnit{Row: uint16(row), Face: face, First: first, NoServerKey: !serverKeyed(t, key)}
+}
+
+// diaryTypes names the Units row of each creature type a body made in play has,
+// the row its SAVE record takes (unplacedUnitRow).
+func diaryTypes(t *Table) map[int32]sim.DiaryUnit {
+	out := map[int32]sim.DiaryUnit{}
+	for i := 1; i < diaryRows(t); i++ {
+		_, d, ok := unitRowDef(t.Units, i)
+		if _, held := out[d.TypeID]; !ok || held {
+			continue
 		}
-		out[u.UnitID] = sim.DiaryUnit{Row: uint16(r.Index), Face: uint8(u.ClassSubID), First: first, NoServerKey: !serverKeyed(t, key)}
+		if row, def, ok := unplacedUnitRow(t.Units, d.TypeID); ok && row <= maxTokenRow {
+			out[d.TypeID] = diaryUnit(t, row, uint8(def.Face))
+		}
 	}
 	return out
 }

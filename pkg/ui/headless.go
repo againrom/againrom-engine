@@ -1221,6 +1221,7 @@ func (a *App) headlessMenuButton(target string) error {
 			if err != nil {
 				return fmt.Errorf("headless activate %q: %w", target, err)
 			}
+			a.clicks.armed = false // a click of its own, whatever the clock
 			a.step(appInput{CursorX: x, CursorY: y, PrimaryPressed: true}, a.headlessAt())
 			a.step(appInput{CursorX: x, CursorY: y, PrimaryReleased: true}, a.headlessAt())
 			return nil
@@ -1257,6 +1258,7 @@ func (a *App) headlessMenuButton(target string) error {
 	if !found {
 		return fmt.Errorf("headless activate %q: this install's brooch has no hit region for it", target)
 	}
+	a.clicks.armed = false
 	a.step(appInput{CursorX: px, CursorY: py, PrimaryPressed: true}, a.headlessAt())
 	if a.step(appInput{CursorX: px, CursorY: py, PrimaryReleased: true}, a.headlessAt()) {
 		return fmt.Errorf("headless activate %q requested application exit", target)

@@ -20,6 +20,8 @@ type TextInputRules struct {
 	Selection                                             TextSelection
 	Accept                                                func(rune) bool
 	AcceptBatch                                           func(string) bool
+	// Fits refuses a character by the text it would make.
+	Fits func(text string) bool
 	// PlainBackspace removes one unit before the caret and leaves the
 	// selection as it is.
 	PlainBackspace bool
@@ -161,7 +163,11 @@ func (m *TextInputState) TypeText(s string) bool {
 		if m.Rules.Limit > 0 && len(m.units()) >= m.Rules.Limit || m.Rules.ByteLimit > 0 && len(m.Text)+len(token) > m.Rules.ByteLimit {
 			continue
 		}
+		before := *m
 		m.Replace(token)
+		if m.Rules.Fits != nil && !m.Rules.Fits(m.Text) {
+			*m = before
+		}
 	}
 	return true
 }

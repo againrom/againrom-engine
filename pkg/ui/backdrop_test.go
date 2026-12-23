@@ -263,9 +263,13 @@ func TestTheDimIsComposedAfterEverythingButThePopup(t *testing.T) {
 		t.Fatalf("paintPopupBackdrop is called at statements %v, want one place", sites)
 	}
 	over := sites[0]
-	// The backdrop darkens every mission layer, the tooltip last.
+	// The backdrop darkens every mission layer but the hover help, which lies
+	// over the boxes with the pointer (R2-ENGINE-4181).
+	if i := at("tooltipPresent"); i <= over {
+		t.Errorf("the hover help at statement %d stands under the backdrop at %d", i, over)
+	}
 	for _, under := range []string{"drawMapMarks", "displayedPathSegments", "panelPresent", "readoutPresent", "columnFillerPresent", "missionCardPresentWith", "wornPresent", "packBarPresent",
-		"commandPanelPresent", "goldModalPresent", "messagePresent", "tooltipPresent"} {
+		"commandPanelPresent", "goldModalPresent", "messagePresent"} {
 		if i := at(under); i >= over {
 			t.Errorf("the whole-frame backdrop at statement %d stands before %q at %d", over, under, i)
 		}

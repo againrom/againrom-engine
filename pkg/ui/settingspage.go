@@ -335,7 +335,7 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 				h.row = i + 1
 			case settingsPush:
 				f.menuList.Select(i)
-				f.menuPress.Press(i, true)
+				f.menuPress.Press(i, in.buttonPress())
 			case settingsList:
 				if n, ok := c.box.RowAt(pt); ok {
 					if top, count := c.list.Visible(); n < count {

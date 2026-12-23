@@ -90,6 +90,14 @@ func TestStructureReadoutIsTheHoveredThenTheSelectedStructure(t *testing.T) {
 		}
 	}
 	check("hovered")
+	// A held button keeps the readout, a held item drops it (MENU-207).
+	v.primaryDown = true
+	check("hovered under a held button")
+	v.primaryDown, v.dragActive = false, true
+	if _, _, ok := v.structureReadoutPresent(); ok {
+		t.Error("a held item left the hovered structure's readout")
+	}
+	v.dragActive = false
 	v.selStructure = ref
 	if err := a.HeadlessPointer("hover", -1, -1); err != nil {
 		t.Fatal(err)

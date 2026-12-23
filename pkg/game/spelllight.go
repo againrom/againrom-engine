@@ -159,14 +159,14 @@ func structureLightLevel(pulse, tick int32) uint8 {
 // savedProjectileLightStamps stamps the armed World projectile records, a
 // path record at each of its figures' points.
 func (mw *mapWorld) savedProjectileLightStamps(out []ui.LightStamp, bounds sim.Bounds) []ui.LightStamp {
-	records, owners := mw.armedRecords()
+	records, rows := mw.armedRecords()
 	set := mw.spells()
 	for _, p := range records {
 		if set.DrawsPath(p.Picture) {
 			if set.Effect(p.Picture).LightKind != data.LightPath {
 				continue
 			}
-			for _, b := range mw.recordPaths(p, owners[p.ID]) {
+			for _, b := range mw.rowPaths(p, rows[p.ID]) {
 				_, _, points := mw.pathFigure(b)
 				out = mw.pathLightStamps(out, points, int(p.Phase), bounds)
 			}

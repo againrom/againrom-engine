@@ -97,6 +97,16 @@ func TestUnitShadowFlatArmForAirUnitsOnly(t *testing.T) {
 	if shift == 0 {
 		t.Error("the sun gives no translation; the fixture does not discriminate")
 	}
+	// The body flies above its ground point and the shadow stays on it.
+	low, _, _ := armsViewer(t, func(*MapEntity) {})
+	high, _, _ := v.entityLayer()
+	ground, _, _ := low.entityLayer()
+	if got := ground[0].TopLeft.Y - high[0].TopLeft.Y; got != terrain.AirHeight {
+		t.Errorf("a flying body stands %d pixels above the ground, want %d", got, terrain.AirHeight)
+	}
+	if got, want := draws[0].Y, low.shadowDraws()[0].Y; got != want {
+		t.Errorf("a flying body's shadow stands at %v, want the ground's %v", got, want)
+	}
 
 	// A hero is always sheared, and an ordinary unit is.
 	for name, mutate := range map[string]func(*MapEntity){

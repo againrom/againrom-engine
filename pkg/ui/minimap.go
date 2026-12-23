@@ -162,7 +162,8 @@ func (v *Viewer) minimapSymbolicRules() minimapRules {
 			colour: func(uint32) (color.RGBA, bool) { return color.RGBA{}, true },
 			unit: func(e MapEntity) bool {
 				inGrid := e.Cell.X >= 0 && e.Cell.Y >= 0 && e.Cell.X < v.grid.Width && e.Cell.Y < v.grid.Height
-				return inGrid && (e.Life == LifeAlive || e.Restorable)
+				return inGrid && (e.Life == LifeAlive || e.Restorable) &&
+					v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y)
 			},
 			structure: func(MapStructure) bool { return false },
 		},
@@ -505,7 +506,7 @@ func (v *Viewer) minimapPlanMarks(r minimapMarkRules) []minimapMark {
 	}
 	for _, e := range v.entities {
 		c, ok := r.colour(e.Owner)
-		if !ok || !r.unit(e) || !v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
+		if !ok || !r.unit(e) {
 			continue
 		}
 		out = append(out, minimapMark{Cell: e.Cell, Size: r.unitSize, Colour: c, Local: e.Owner == v.localOwner})

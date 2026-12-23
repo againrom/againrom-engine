@@ -103,7 +103,7 @@ func (a *App) encounterCutscene(name string) {
 // CutsceneLibraryLayout is a game's View Cutscenes page: the panel and the
 // rectangle its title is centred in, how many row slots the list holds, where
 // the list stands, how wide and how high it is (zero height: whole rows), and
-// the Ok and Cancel rectangles. The ruled rows are the library's own.
+// the Ok and Cancel rectangles.
 type CutsceneLibraryLayout struct {
 	Panel     GeneratorRect  `json:"panel"`
 	Title     GeneratorRect  `json:"title"`
@@ -111,10 +111,12 @@ type CutsceneLibraryLayout struct {
 	ListAt    GeneratorPoint `json:"list-at"`
 	ListWidth int            `json:"list-width"`
 	// ListHeight, when set, cuts the list's last row slot short.
-	ListHeight int           `json:"list-height"`
-	OK         GeneratorRect `json:"ok"`
-	Cancel     GeneratorRect `json:"cancel"`
-	Cite       []string      `json:"cite"`
+	ListHeight int `json:"list-height"`
+	// Framed gives each row the menu list class's bevel, else a rule.
+	Framed bool          `json:"framed"`
+	OK     GeneratorRect `json:"ok"`
+	Cancel GeneratorRect `json:"cancel"`
+	Cite   []string      `json:"cite"`
 }
 
 // defaultCutsceneLibraryLayout stands for an application no game wired.
@@ -151,7 +153,9 @@ func (a *App) movieListBox() listBox {
 	if l.ListHeight > 0 {
 		box.Rect.Max.Y = at.Y + l.ListHeight
 	}
-	box.Ruled = true
+	if box.Ruled = !l.Framed; l.Framed {
+		return box.framed()
+	}
 	return box
 }
 
@@ -285,7 +289,9 @@ func (a *App) stepMedia(in appInput, now time.Time) {
 		return
 	}
 	if in.PrimaryPressed {
-		a.media.press.Press(a.movieButtonAt(p))
+		if in.buttonPress() {
+			a.media.press.Press(a.movieButtonAt(p))
+		}
 		if row, hit := box.RowAt(p); ok && hit {
 			top, _ := list.Visible()
 			a.selectMovie(top + row)

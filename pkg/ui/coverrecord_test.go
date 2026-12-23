@@ -231,6 +231,35 @@ func coverRecord(t *testing.T) []string {
 	return out
 }
 
+// TestASessionMapRunsOnUnderTheShopPage: a session's map takes its ticks while
+// the Shop page shows, a campaign's map none, and the page's pointer at the
+// window's edge scrolls neither (SESS-SCREEN-003, TOWN-373).
+func TestASessionMapRunsOnUnderTheShopPage(t *testing.T) {
+	for _, session := range []bool{false, true} {
+		c := newCoverFix(t, 0)
+		if session {
+			c.v.SetGameMenuContext(func() GameMenuContext { return GameMenuContext{Exit: GameMenuExitLeavesMap} })
+		}
+		c.arm(coverFixShop)
+		if c.a.Screen() != ScreenTown {
+			t.Fatalf("setup: the Shop page did not open, screen %v", c.a.Screen())
+		}
+		x, y := c.v.cam.X, c.v.cam.Y
+		ran := c.run(haltRun, atFrame(0, 200))
+		if want := map[bool]int{true: haltRunTicks}[session]; ran < want || !session && ran != 0 || ran > want+2 {
+			t.Errorf("session %v: %d ticks ran under the page, want %d", session, ran, want)
+		}
+		if c.v.cam.X != x || c.v.cam.Y != y {
+			t.Errorf("session %v: the page's pointer scrolled the map", session)
+		}
+		c.shut(coverFixShop)
+		c.frame(haltNeutral())
+		if got := c.run(1, haltNeutral()); c.a.Screen() != ScreenMap || got > 2 {
+			t.Errorf("session %v: closed to %v with %d ticks in one frame", session, c.a.Screen(), got)
+		}
+	}
+}
+
 // testdata/coverrecord.txt is the record taken at the base, one line per fact.
 func TestCoverScreensRecord(t *testing.T) {
 	got := coverRecord(t)

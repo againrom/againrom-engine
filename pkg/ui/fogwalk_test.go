@@ -47,7 +47,7 @@ var fogWalkTable = map[string]struct {
 	"Inspection":             {fogWalkNotADraw, "tagged subject lookup; hover is gated by the draw list and the selected fallback by visiblePanelSelection"},
 	"statusBars":             {fogWalkGated, "the health and mage mana bars — the health bar was the leak the owner reported"},
 	"groupBadgePlacements":   {fogWalkGated, "the group digit over a bound own unit; it asks the gate before placing"},
-	"minimapPlanMarks":       {fogWalkGated, "the minimap's one mark walk: the dot of a unit on every minimap picture"},
+	"minimapPlanMarks":       {fogWalkNotADraw, "the minimap's one mark walk; it asks the fog of the cell's four corners and not the map's gate (MISSION-085)"},
 	"minimapMarkColours":     {fogWalkNotADraw, "the colour set the headless mark witness compares against; it draws nothing"},
 	"shotScreenRects":        {fogWalkGated, "the shot mark"},
 	"stepSound":              {fogWalkGated, "the blow grunt -- the numeral's other half, and a positional sound carries the direction too"},

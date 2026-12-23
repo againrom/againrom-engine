@@ -568,7 +568,8 @@ func (v *Viewer) popupDimPlanOf() (popupDimPlan, bool) {
 	if v.menuBackdropUp() {
 		c = v.menuBackdrop
 	}
-	if !v.popupOpen() {
+	// The documents sheet darkens nothing (MENU-272).
+	if !v.NoticeOpen() && !v.menuUp {
 		return popupDimPlan{}, false
 	}
 	return popupDim(image.Rect(0, 0, v.frameW, v.frameH), c)

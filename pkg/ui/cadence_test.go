@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hajimehoshi/ebiten/v2"
+
 	"againrom/pkg/render/frame"
 	"againrom/pkg/render/terrain"
 )
@@ -388,10 +390,18 @@ func TestTheCadenceKeysActOnTheMapScreenAlone(t *testing.T) {
 	// is the sequence every "held" run below drives. Headless, with no key down,
 	// the sampler reads all three as not pressed.
 	t.Run("the sampler reads a key nobody is pressing as unpressed", func(t *testing.T) {
-		in := readAppInput(missionKeyPatrol, nil, false)
+		in := readAppInput(missionKeyPatrol, nil, false, keyAgain{})
 		if in.Pause || in.Faster || in.Slower {
 			t.Errorf("readAppInput with no key down returned Pause %v, Faster %v, Slower %v, want all false",
 				in.Pause, in.Faster, in.Slower)
+		}
+		// A held key presses again at the system's rate; a quick save does not.
+		faster := readAppInput(missionKeyPatrol, nil, false, keyAgain{ebiten.KeyNumpadAdd, true})
+		erase := readAppInput(missionKeyPatrol, nil, false, keyAgain{ebiten.KeyBackspace, true})
+		save := readAppInput(missionKeyPatrol, nil, false, keyAgain{ebiten.KeyF2, true})
+		if !faster.Faster || !erase.Backspace || save.QuickSave {
+			t.Errorf("repeats: Faster %v, Backspace %v, QuickSave %v, want true, true, false",
+				faster.Faster, erase.Backspace, save.QuickSave)
 		}
 	})
 

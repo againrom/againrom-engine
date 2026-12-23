@@ -44,8 +44,7 @@ type Edition struct {
 
 	// Screens names the screen art description: the art manifest of every
 	// screen no town or generator description names.
-	Screens                   string
-	CreatureHeadingResistHelp bool
+	Screens string
 
 	// FirstData is set for the edition whose data the first game ships; a
 	// release test of that data skips an install of another edition.
@@ -248,25 +247,25 @@ var firstEdition = Edition{
 		TavernUnits:  []int{1, 2},
 		ComposedNPCs: []int{21, 22, 23, 24},
 	},
-	TextCodePage:              FontText,
-	Game:                      GameROM1,
-	Campaign:                  CampaignChapters,
-	Towns:                     "rom1",
-	Generator:                 "rom1",
-	Music:                     "rom1",
-	Screens:                   "rom1",
-	WorldMap:                  "rom1",
-	CreatureHeadingResistHelp: true,
-	FirstData:                 true,
-	ItemPrices:                "rom1",
-	Tips:                      "rom1",
-	Options:                   "rom1",
-	Spells:                    "rom1",
-	Script:                    "rom1",
-	Save:                      "rom1",
-	MapFormat:                 "rom1",
-	Files:                     "rom1",
-	HeroBand:                  HeroBandRole,
+	TextCodePage: FontText,
+	Game:         GameROM1,
+	Campaign:     CampaignChapters,
+	Towns:        "rom1",
+	Generator:    "rom1",
+	Music:        "rom1",
+	Screens:      "rom1",
+	WorldMap:     "rom1",
+
+	FirstData:  true,
+	ItemPrices: "rom1",
+	Tips:       "rom1",
+	Options:    "rom1",
+	Spells:     "rom1",
+	Script:     "rom1",
+	Save:       "rom1",
+	MapFormat:  "rom1",
+	Files:      "rom1",
+	HeroBand:   HeroBandRole,
 	Cutscenes: map[string]CutsceneArchive{
 		"video4": {Path: "Allods/video4.res", Name: "video4"},
 		"video8": {Path: "Allods/video8.res", Name: "video8", Logos: "video4"},
@@ -369,11 +368,6 @@ func SlotWords() []string {
 
 // Edition is the profile's edition.
 func (p Profile) Edition() Edition { return p.GameOf().Edition() }
-
-// CreatureHeadingResistHelp reports whether a creature card's left heading
-// answers the hover with the resistance help; no second-game claim states that
-// hover. The heading's own caption is the resistance one in both games.
-func (p Profile) CreatureHeadingResistHelp() bool { return p.Edition().CreatureHeadingResistHelp }
 
 // HasFirstData reports whether the profile reads the data the first game ships.
 func (p Profile) HasFirstData() bool { return p.Edition().FirstData }

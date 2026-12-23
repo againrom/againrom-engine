@@ -173,6 +173,8 @@ func (c *cheatInputState) recall(up bool) {
 	}
 }
 
+func (a *App) cheatChatOpen() bool { return a.cheatInput.open }
+
 func (a *App) cheatChatPicture() (*image.RGBA, image.Point) {
 	v := a.flow.viewer
 	if !a.cheatInput.open || a.flow.screen != ScreenMap || v == nil || v.popupOpen() || a.cheatInput.viewer != v || v.font == nil {

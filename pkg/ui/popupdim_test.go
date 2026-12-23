@@ -40,7 +40,6 @@ func popupDimKinds(t *testing.T) []struct {
 		v.menuBackdrop = color.RGBA{A: 64}
 		v.menuUp = true
 	})
-	add("documents window", AuthoredNoticeBackdrop(), func(v *Viewer) { v.docUp = true })
 	return kinds
 }
 

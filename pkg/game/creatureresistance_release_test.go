@@ -164,9 +164,7 @@ func TestReleaseCreatureCardUsesInstalledResistanceHeading(t *testing.T) {
 			if subject.Char.Band != control.band {
 				t.Fatalf("card band %d, want %d", subject.Char.Band, control.band)
 			}
-			if subject.CreatureSkillsHeadingHelpKept == firstGame {
-				t.Fatal("the creature heading help's edition scope differs from the installed game")
-			}
+
 			creature := control.band == ui.CharacterBandCreature
 			expected := subject.Words.PanelCaptions[27]
 			if creature {

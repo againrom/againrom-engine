@@ -83,7 +83,7 @@ func TestShippedStringByteReachesTheDisplayConversionRecord(t *testing.T) {
 	}
 }
 
-// TEXT-COLL-025; the refusal of 0x80..0xAF is DIV-2330.
+// TEXT-COLL-025; the refusal of 0x80..0xAF, and Ё written as Е, is DIV-2330.
 func TestTypedByteBelowTheCyrillicBlockOnTheRussianSelector(t *testing.T) {
 	for b := 0x80; b <= 0xbf; b++ {
 		r := typedRune(t, byte(b))
@@ -91,7 +91,11 @@ func TestTypedByteBelowTheCyrillicBlockOnTheRussianSelector(t *testing.T) {
 			continue
 		}
 		stored, ok := textinput.EncodeRune(r, 1)
-		if b >= 0xb0 {
+		if r == 'Ё' {
+			if !ok || stored != 0x85 {
+				t.Fatalf("typed Ё: stored %#02x ok=%v, want Е's byte 0x85", stored, ok)
+			}
+		} else if b >= 0xb0 {
 			if !ok || int(stored) != b {
 				t.Fatalf("typed %#02x: stored %#02x ok=%v, want unchanged", b, stored, ok)
 			}

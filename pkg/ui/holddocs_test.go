@@ -53,6 +53,9 @@ func TestDocumentsPanelHoldsTheMapLikeTheInGameMenu(t *testing.T) {
 			if !h.v.popupOpen() {
 				t.Fatalf("%s: viewer.popupOpen() = false while it stands over the map", c.name)
 			}
+			if _, dims := h.v.popupDimPlanOf(); dims != h.v.menuUp {
+				t.Errorf("%s: the frame is darkened %v, want only under the menu", c.name, dims)
+			}
 			animBefore := h.v.AnimationCounter()
 
 			// THE HELD SPAN. haltRun frames, exactly cadence_test.go's own

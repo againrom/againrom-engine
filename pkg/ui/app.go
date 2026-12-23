@@ -92,6 +92,7 @@ type appInput struct {
 	Close   bool
 	Viewer  Input // the camera input, used only on the map screen
 	layout  *PlayerMissionKeys
+	again   keyAgain
 	// questCard is whether the open map has the QUESTS card (a multiplayer map).
 	questCard bool
 
@@ -531,7 +532,7 @@ func onlyKey(key ebiten.Key) func(ebiten.Key) bool {
 // the arrow keys, Enter and the wheel. The menu screen deliberately reads no
 // keys but Esc — it is driven by the pointer, and keyboard navigation of the
 // brooch is not part of this front-end.
-func readAppInput(keys missionKeyAction, player *PlayerMissionKeys, card bool) appInput {
+func readAppInput(keys missionKeyAction, player *PlayerMissionKeys, card bool, again keyAgain) appInput {
 	dev := readInput()
 	_, wy := ebiten.Wheel()
 	// The keys of other kinds: text fields, lists, dialogues, the menu and the
@@ -585,7 +586,8 @@ func readAppInput(keys missionKeyAction, player *PlayerMissionKeys, card bool) a
 		// reading Viewer.Input already gives Shift (readInput, viewer.go).
 		ShiftHeld: dev.Shift,
 	}
-	in.layout, in.questCard = player, card
+	in.layout, in.questCard, in.again = player, card, again
+	in.repeatOtherKeys()
 	in.readMissionKeyRows(keys, inpututil.IsKeyJustPressed, heldkey.Pressed, dev.Ctrl)
 	in.Enter, in.WindowToggle = splitAltEnter(dev.Alt, in.Enter)
 	return in
@@ -767,7 +769,13 @@ type App struct {
 	hasTownCursor      bool
 	townSurfacePress   buttonLatch
 	// clicks is the one double-click detector (doubleclick.go).
+	// counted is the map view whose animation count animationCount holds: the
+	// count runs on over a LOAD and a mission start (ANIM-435).
+	counted        *Viewer
+	animationCount uint32
+
 	clicks doubleClick
+	repeat heldkey.Repeat
 	// townSurfacePairKey is the occupant key of the cell the previous town
 	// surface press hit.
 	townSurfacePairKey string
@@ -1137,7 +1145,9 @@ func (a *App) Layout(outsideWidth, outsideHeight int) (int, int) {
 // Update gathers one tick of input and hands it to step. It holds no logic, so
 // nothing the front-end decides is out of a test's reach.
 func (a *App) Update() error {
-	exit := a.step(readAppInput(a.activeMissionKeys(), a.activePlayerKeys(), a.activeQuestCard()), time.Now())
+	now := time.Now()
+	key, held := a.repeat.Next(now)
+	exit := a.step(readAppInput(a.activeMissionKeys(), a.activePlayerKeys(), a.activeQuestCard(), keyAgain{key, held}), now)
 	a.applyPointerMode(false)
 	if exit {
 		return ebiten.Termination
@@ -1335,12 +1345,21 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 	viewerBefore := a.flow.viewer
 	defer func() {
 		if v := a.flow.viewer; v != nil {
+			if v != a.counted && !v.animationRestored {
+				v.anim.Restore(v.anim.Count()+a.animationCount, v.anim.Remainder())
+			}
+			a.counted, a.animationCount = v, v.anim.Count()
 			if v != viewerBefore && v.animationRestored || a.flow.screen != ScreenMap || in.SaveGame || in.LoadGame || in.QuickSave || in.QuickLoad {
 				v.last = now
 			}
 			if v != viewerBefore {
 				v.animationRestored = false
 			}
+		}
+	}()
+	defer func() {
+		if v := a.flow.viewer; v != nil {
+			v.popupCursor = v.popupOpen()
 		}
 	}()
 	defer func() {
@@ -2339,7 +2358,7 @@ func (a *App) stepMenu(in appInput) (exit bool) {
 	}
 
 	switch {
-	case in.PrimaryPressed:
+	case in.buttonPress():
 		// A press on any of the eight buttons requests the menu's own ok.wav
 		// unless it plays (VIDEO-SFX-060).
 		if hit != 0 {
@@ -2884,7 +2903,9 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			// A new press replaces whatever the latch held.
 			a.townSurfacePress.Clear()
 			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
-				if c, hit := TownSurfaceControlAt(surface, p); hit {
+				c, hit := TownSurfaceControlAt(surface, p)
+				tavernCell := c.Kind == TownSurfaceControlCell && surface.Kind == TownSurfaceTavern
+				if hit && (tavernCell || in.buttonPress()) {
 					a.townSurfacePress.Press(townSurfaceLatchID(c), true)
 					if presser, ok := a.flow.town.(TownSurfacePresser); ok {
 						presser.TownSurfacePress(c)
@@ -2893,10 +2914,9 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 						// The roster's double click runs its press again at
 						// the second press's point, then acts on the cell it
 						// hits (MENU-146, TAVERN-CLICK-019), when that cell
-						// holds the first press's occupant (DIV-2870). The
-						// school takes every press as a single one.
+						// holds the first press's occupant.
 						key := surface.Cells[c.Index].Key
-						a.clickTownSurface(c, surface.Kind == TownSurfaceTavern && in.PrimaryDouble && key == a.townSurfacePairKey)
+						a.clickTownSurface(c, tavernCell && in.PrimaryDouble && key == a.townSurfacePairKey)
 						a.townSurfacePairKey = key
 						a.syncViewerLayout()
 					}
@@ -3350,7 +3370,7 @@ func (a *App) stepMenuList(in appInput) bool {
 	if list == nil {
 		return false
 	}
-	if in.PrimaryPressed {
+	if in.buttonPress() {
 		a.flow.menuPress.Press(a.gameMenuButtonAt(in))
 	}
 	if in.PrimaryReleased && (in.Up || in.Down || in.Enter || in.Typed != "") {
@@ -5076,6 +5096,7 @@ func (a *App) Run() error {
 	defer ebiten.SetWindowClosingHandled(false)
 	ebiten.SetWindowTitle(a.title)
 	a.clicks.read = systemclick.Read
+	a.repeat.Read = systemclick.KeyRepeat
 	w, h := monitorSize()
 	configureStartupWindow(w, h, runtime.GOOS, a.windowed)
 	a.PlayStartupCutscenes()

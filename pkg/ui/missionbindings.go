@@ -289,6 +289,50 @@ func (in *appInput) readMissionKeys(p missionKeyAction, pressed func(ebiten.Key)
 	in.readMissionKeyRows(p, pressed, pressed, ctrl)
 }
 
+// keyAgain is the held key that presses again in this tick (AI-KEY-125).
+type keyAgain struct {
+	key ebiten.Key
+	on  bool
+}
+
+// repeats reports a row a held key presses again. The quick save and load and
+// the fixed rows act once.
+func (b missionKeyBinding) repeats() bool {
+	return !b.hold && !b.fixed && b.action != missionKeyQuickSave && b.action != missionKeyQuickLoad
+}
+
+// repeatOtherKeys presses the held key's field again where it belongs to text
+// fields, lists and the character pane.
+func (in *appInput) repeatOtherKeys() {
+	if !in.again.on {
+		return
+	}
+	switch in.again.key {
+	case ebiten.KeyBackspace:
+		in.Backspace = true
+	case ebiten.KeyDelete:
+		in.Delete = true
+	case ebiten.KeyHome:
+		in.Home = true
+	case ebiten.KeyEnd:
+		in.End = true
+	case ebiten.KeyArrowLeft:
+		in.Left = true
+	case ebiten.KeyArrowRight:
+		in.Right = true
+	case ebiten.KeyArrowUp:
+		in.Up = true
+	case ebiten.KeyArrowDown:
+		in.Down = true
+	case ebiten.KeyPageUp:
+		in.PageUp = true
+	case ebiten.KeyPageDown:
+		in.PageDown = true
+	case ebiten.KeyTab:
+		in.PaneMode = true
+	}
+}
+
 // readMissionKeyRows is the one reader of mission keys: every row of p whose
 // key is down and whose modifiers admit Ctrl, Shift and Alt sets its action.
 // Where two rows set one field, the lowest group digit wins, and a bare zero
@@ -307,7 +351,7 @@ func (in *appInput) readMissionKeyRows(p missionKeyAction, pressed, held func(eb
 		if b.hold {
 			down = held
 		}
-		if !down(b.key) || !b.ctrl.admits(ctrl) || !b.shift.admits(in.Viewer.Shift) || !b.alt.admits(in.Viewer.Alt) {
+		if !down(b.key) && !(in.again.key == b.key && in.again.on && b.repeats()) || !b.ctrl.admits(ctrl) || !b.shift.admits(in.Viewer.Shift) || !b.alt.admits(in.Viewer.Alt) {
 			continue
 		}
 		switch b.action {

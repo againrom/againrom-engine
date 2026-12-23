@@ -120,8 +120,9 @@ func (v pageView) pick() {
 	v.edit.caret = len([]rune(value))
 }
 
-// typeText applies the frame's text keys to the edited field.
-func (v pageView) typeText(in appInput) {
+// typeText applies the frame's text keys to the edited field. The name's
+// whole width plus 8 stays below its box's (SAV-1576).
+func (v pageView) typeText(in appInput, width func(string) int) {
 	field := v.editField()
 	if field == nil {
 		return
@@ -131,10 +132,14 @@ func (v pageView) typeText(in appInput) {
 		selection = TextStickyAllSelection
 	}
 	e := v.edit
-	state := widgetkit.EditText(TextInputState{Text: *field, Caret: e.caret, SelectedAll: e.selectedText}, textInputKeys(in),
-		TextInputRules{Limit: v.page.NameLimit, Selection: selection, SplitLineBreaks: true, LiteralArrows: true,
-			// The save name is the generic edit (MENU-369).
-			PlainBackspace: v.page.directories && field == v.nameField()})
+	name := field == v.nameField()
+	rules := TextInputRules{Limit: v.page.NameLimit, Selection: selection, SplitLineBreaks: true, LiteralArrows: true,
+		// The save name is the generic edit (MENU-369).
+		PlainBackspace: v.page.directories && name}
+	if box := v.page.NameBox; name && width != nil && !box.Empty() {
+		rules.Fits = func(text string) bool { return width(text)+8 < box.Dx() }
+	}
+	state := widgetkit.EditText(TextInputState{Text: *field, Caret: e.caret, SelectedAll: e.selectedText}, textInputKeys(in), rules)
 	*field, e.caret, e.selectedText = state.Text, state.Caret, state.SelectedAll
 }
 
@@ -144,7 +149,7 @@ func (f *flow) editText(v pageView, in appInput) {
 	if v.editField() == nil {
 		return
 	}
-	v.typeText(in)
+	v.typeText(in, f.saveTextWidth)
 	if (!v.page.keyboardFocus || !in.SelectText) && (in.Backspace || in.Delete || in.Typed != "") {
 		f.clearMessage()
 	}

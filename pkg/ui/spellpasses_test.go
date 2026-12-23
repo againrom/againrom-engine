@@ -151,9 +151,10 @@ func TestSpellPassesComposeLiteralSameCellAlphaInProductionOrder(t *testing.T) {
 			if !reflect.DeepEqual(target.calls, wantCalls) {
 				t.Fatalf("production calls=%v want=%v", target.calls, wantCalls)
 			}
-			// At (144,144), all eight sources overlap. The literals start at
-			// (16,24,32), apply their stated alpha and round after each submission.
-			if got, want := target.pixels.RGBAAt(144, 144), tc.pixel; got != want {
+			// At (144,143), all eight sources overlap, a flying body's raised
+			// one too. The literals start at (16,24,32), apply their stated
+			// alpha and round after each submission.
+			if got, want := target.pixels.RGBAAt(144, 143), tc.pixel; got != want {
 				t.Fatalf("same-cell composition=%v want literal %v", got, want)
 			}
 		})

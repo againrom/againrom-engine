@@ -895,6 +895,11 @@ type Viewer struct {
 	menuBackdrop color.RGBA
 
 	docUp bool
+	// popupCursor says a popup stood when the last step ended: it was shown.
+	popupCursor bool
+	// childOpened numbers the open map view children, childSerial the last.
+	childOpened [mapChildCount]int
+	childSerial int
 
 	noticeSerial      int
 	noticeKey         noticeKey
@@ -2897,6 +2902,7 @@ func (v *Viewer) step(in Input, now time.Time) {
 
 	// The message line keeps its UI clock through player pause and popups.
 	v.stepMessages(now)
+	v.stepMapChildren()
 
 	// A selected unit replaces a selected structure for good: the selection
 	// holds one object (MISSION-065).
@@ -3084,6 +3090,14 @@ func (v *Viewer) step(in Input, now time.Time) {
 			v.postSettingNotice(noticeSlotZoom, v.cam.ZoomPercent())
 		}
 	}
+	v.stepAmbient(now)
+}
+
+// stepUnderPage runs the map's clocks under a page that takes all input.
+func (v *Viewer) stepUnderPage(now time.Time) {
+	v.advanceAnimation(now)
+	v.stepNumerals(now)
+	v.stepMessages(now)
 	v.stepAmbient(now)
 }
 

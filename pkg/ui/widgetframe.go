@@ -30,15 +30,13 @@ const (
 	framePanel
 	// frameOutline is the panel's one-pixel border alone.
 	frameOutline
-	// framePortrait is the notice portrait's t_border.256 border, its
-	// corners unscaled and its edges tiled (DIV-2723).
-	framePortrait
+
 	// frameTint is a translucent fill over the picture with a one-pixel
 	// border: the choice box drawn where a choice has no sprite art.
 	frameTint
 	// frameFill is the panel's fill alone.
 	frameFill
-	// frameArt is the dialogue portrait's border picture, drawn whole and
+	// frameArt is the portrait's t_border.256 border, drawn whole and
 	// unscaled from the body's corner, its clear pixels left out.
 	frameArt
 	// frameScroll is the world map's scroll card: a cap picture above and
@@ -67,20 +65,18 @@ type frameRow struct {
 	art bool
 	// scroll draws the spec's scroll pictures.
 	scroll bool
-	// corner is the portrait border's unscaled corner.
-	corner image.Point
 }
 
 var frameRows = [...]frameRow{
-	frameWindow:   {tiled: true, cover: true, shadow: 8},
-	frameTip:      {tiled: true, shadow: 8},
-	framePanel:    {fill: true, border: true},
-	frameOutline:  {border: true},
-	framePortrait: {corner: image.Pt(22, 27)},
-	frameTint:     {fill: true, border: true, blend: true},
-	frameFill:     {fill: true},
-	frameArt:      {art: true},
-	frameScroll:   {scroll: true},
+	frameWindow:  {tiled: true, cover: true, shadow: 8},
+	frameTip:     {tiled: true, shadow: 8},
+	framePanel:   {fill: true, border: true},
+	frameOutline: {border: true},
+
+	frameTint:   {fill: true, border: true, blend: true},
+	frameFill:   {fill: true},
+	frameArt:    {art: true},
+	frameScroll: {scroll: true},
 }
 
 // frameShadowTone is the shadow a frame casts where the destination holds
@@ -213,10 +209,7 @@ func drawFrameBody(dst *image.RGBA, s frameSpec) {
 			return
 		}
 		drawPicture(dst, s.Art.Portrait, body.Min, body, pictureKeyAlpha)
-	case row.corner != image.Point{}:
-		if s.Art != nil && s.Art.Portrait != nil {
-			drawFrameCorners(dst, body, s.Art.Portrait, row.corner.X, row.corner.Y)
-		}
+
 	default:
 		widgetkit.DrawFlatFrame(dst, body, widgetkit.FlatFrame{Fill: s.Fill, Border: s.Border, Width: s.Width,
 			Sides: s.Sides, PaintFill: row.fill, PaintBorder: row.border, Blend: row.blend})
@@ -236,7 +229,7 @@ var frameStrokeRect = vector.StrokeRect
 func drawFrameVector(dst *ebiten.Image, s frameSpec, fill func(*ebiten.Image, float32, float32, float32, float32, color.Color, bool), stroke func(*ebiten.Image, float32, float32, float32, float32, float32, color.Color, bool)) {
 	recordWidget(widgetFrame, s.rect(), s)
 	row, r := s.row(), s.body()
-	if dst == nil || row.tiled || row.corner != (image.Point{}) {
+	if dst == nil || row.tiled {
 		return
 	}
 	if row.fill {
@@ -465,36 +458,6 @@ func frameShadowMask(art *DialogFrame, tiles []frameTile, at image.Point, scale 
 		}
 	}
 	return mask
-}
-
-// drawFrameCorners draws border's four cw by ch corners unscaled at the
-// panel's corners and tiles its straight edges between them.
-func drawFrameCorners(dst *image.RGBA, panel image.Rectangle, border image.Image, cw, ch int) {
-	if border == nil {
-		return
-	}
-	b := border.Bounds()
-	if cw <= 0 || ch <= 0 || 2*cw >= b.Dx() || 2*ch >= b.Dy() || panel.Dx() < 2*cw || panel.Dy() < 2*ch {
-		return
-	}
-	tl := image.Rect(b.Min.X, b.Min.Y, b.Min.X+cw, b.Min.Y+ch)
-	tr := image.Rect(b.Max.X-cw, b.Min.Y, b.Max.X, b.Min.Y+ch)
-	bl := image.Rect(b.Min.X, b.Max.Y-ch, b.Min.X+cw, b.Max.Y)
-	br := image.Rect(b.Max.X-cw, b.Max.Y-ch, b.Max.X, b.Max.Y)
-	top := image.Rect(b.Min.X+cw, b.Min.Y, b.Max.X-cw, b.Min.Y+ch)
-	bottom := image.Rect(b.Min.X+cw, b.Max.Y-ch, b.Max.X-cw, b.Max.Y)
-	left := image.Rect(b.Min.X, b.Min.Y+ch, b.Min.X+cw, b.Max.Y-ch)
-	right := image.Rect(b.Max.X-cw, b.Min.Y+ch, b.Max.X, b.Max.Y-ch)
-
-	tileBlitOver(dst, image.Rect(panel.Min.X, panel.Min.Y, panel.Min.X+cw, panel.Min.Y+ch), border, tl)
-	tileBlitOver(dst, image.Rect(panel.Max.X-cw, panel.Min.Y, panel.Max.X, panel.Min.Y+ch), border, tr)
-	tileBlitOver(dst, image.Rect(panel.Min.X, panel.Max.Y-ch, panel.Min.X+cw, panel.Max.Y), border, bl)
-	tileBlitOver(dst, image.Rect(panel.Max.X-cw, panel.Max.Y-ch, panel.Max.X, panel.Max.Y), border, br)
-
-	tileBlitOver(dst, image.Rect(panel.Min.X+cw, panel.Min.Y, panel.Max.X-cw, panel.Min.Y+ch), border, top)
-	tileBlitOver(dst, image.Rect(panel.Min.X+cw, panel.Max.Y-ch, panel.Max.X-cw, panel.Max.Y), border, bottom)
-	tileBlitOver(dst, image.Rect(panel.Min.X, panel.Min.Y+ch, panel.Min.X+cw, panel.Max.Y-ch), border, left)
-	tileBlitOver(dst, image.Rect(panel.Max.X-cw, panel.Min.Y+ch, panel.Max.X, panel.Max.Y-ch), border, right)
 }
 
 // frameScrollEdge is the width of a scroll picture's left and right edge.

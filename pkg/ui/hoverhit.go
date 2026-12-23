@@ -79,7 +79,9 @@ func (v *Viewer) hoverRegistrations() []hoverRegistration {
 	var out []hoverRegistration
 	for i := range v.entities {
 		e := &v.entities[i]
-		if e.Untargetable && !v.hoverAllowsBody() || !v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
+		// An air unit registers at any stage of its fall (ANIM-330).
+		body := e.Untargetable && e.DrawCategory != terrain.UnitAir
+		if body && !v.hoverAllowsBody() || !v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
 			continue
 		}
 		r, ok := v.hoverEntityRect(*e)
