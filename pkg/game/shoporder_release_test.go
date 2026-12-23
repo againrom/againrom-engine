@@ -201,7 +201,7 @@ func shopOrderShelf(t *testing.T, app *ui.App, s *townScreen, room int, stage st
 		if v.ShelfOffset+len(v.Shelf) >= len(items) {
 			break
 		}
-		shopTap(t, app, down, "press", "release")
+		shopArrowTap(t, app, down)
 		if s.ShopScreen().ShelfOffset <= v.ShelfOffset {
 			t.Fatalf("%s: the down arrow left shelf %d at offset %d", stage, room, v.ShelfOffset)
 		}
@@ -302,7 +302,7 @@ func shopOrderShow(t *testing.T, app *ui.App, s *townScreen, room, at int) int {
 	shopPointer(t, app)("shelf_pick", room, "press", "release")
 	down := shopOrderControl(t, ui.ShopControlArrowDown)
 	for n := 0; s.ShopScreen().ShelfOffset+len(ui.ShopScreenView{}.Shelf) <= at && n < 64; n++ {
-		shopTap(t, app, down, "press", "release")
+		shopArrowTap(t, app, down)
 	}
 	v := s.ShopScreen()
 	cell := at - v.ShelfOffset
@@ -389,11 +389,11 @@ func shopOrderSell(t *testing.T, app *ui.App, s *townScreen, k int) ShopItem {
 	strip := len(ui.ShopScreenView{}.Pack)
 	right := shopOrderControl(t, ui.ShopControlPackRight)
 	for n := 0; k-s.packBase >= strip && n < 64; n++ {
-		shopTap(t, app, right, "press", "release")
+		shopArrowTap(t, app, right)
 	}
 	left := shopOrderControl(t, ui.ShopControlPackLeft)
 	for n := 0; k-s.packBase < 0 && n < 64; n++ {
-		shopTap(t, app, left, "press", "release")
+		shopArrowTap(t, app, left)
 	}
 	cell := k - s.packBase
 	if cell < 0 || cell >= strip || s.ShopScreen().Pack[cell].Price != shopHalfUp(item.Price) {

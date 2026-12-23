@@ -92,6 +92,14 @@ func shopDrag(t *testing.T, a *ui.App, from, to image.Point, press, move, releas
 	}
 }
 
+// shopArrowTap is one click on a scroll arrow; the right press before it ends
+// the pair a second quick click would close (SHOP-356).
+func shopArrowTap(t *testing.T, a *ui.App, at image.Point) {
+	t.Helper()
+	shopTap(t, a, at, "right-press", "right-release")
+	shopTap(t, a, at, "press", "release")
+}
+
 func shopTap(t *testing.T, a *ui.App, at image.Point, press, release string) {
 	t.Helper()
 	for _, action := range []string{press, release} {

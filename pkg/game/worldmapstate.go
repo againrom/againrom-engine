@@ -68,11 +68,10 @@ type worldMapState struct {
 	// frame count plus the description's hold, and arrival waits for that as
 	// well as for the reveal (`TOWN-121`, R2-ENGINE-432; DIV-1545).
 	cross int
-	// slot, voices and play are the growing route's alternating sounds: the
-	// slot last started, each slot's retained voice, and the request path
-	// the host gave (nil plays nothing).
+	// slot is the route sound last started, voices the two route and the two
+	// card sounds, play the host's request path (nil plays nothing).
 	slot   int
-	voices [2]town.Voice
+	voices [4]town.Voice
 	play   func(key string) town.Voice
 }
 
@@ -300,7 +299,32 @@ func (s *worldMapState) routeSound() {
 	s.voices[s.slot] = s.play(d.Sounds.Route[s.slot])
 }
 
-// stopSounds silences both route sounds through stop and forgets them.
+// noCard is openCard's answer with every scroll card closed.
+const noCard = -2
+
+// openCard is the card under the pointer: a mission's index or -1, the town.
+func (s *worldMapState) openCard() int {
+	if s.scrollHovered {
+		return s.hovered
+	}
+	return noCard
+}
+
+// cardSounds sounds the card the pointer opened and the card it left since
+// was, each unless it plays; a chosen card ends both (TOWN-815).
+func (s *worldMapState) cardSounds(was int) {
+	d, now := s.desc(), s.openCard()
+	if d == nil || d.Sounds == nil || len(d.Sounds.Cards) != 2 || s.play == nil || now == was || s.travelling() {
+		return
+	}
+	for i, due := range [2]bool{now != noCard, was != noCard} {
+		if v := s.voices[2+i]; due && (v == nil || !v.Playing()) {
+			s.voices[2+i] = s.play(d.Sounds.Cards[i])
+		}
+	}
+}
+
+// stopSounds silences every sound through stop and forgets it.
 func (s *worldMapState) stopSounds(stop func(town.Voice)) {
 	for i, v := range s.voices {
 		if v != nil && stop != nil {

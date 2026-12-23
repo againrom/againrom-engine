@@ -39,6 +39,7 @@ func worldMapHover(c worldMapCampaign, p image.Point, moved bool) {
 		s.task = nil
 	}
 	v := c.WorldMapView()
+	defer s.cardSounds(s.openCard())
 	s.scrollHovered = false
 	if i, ok := ui.WorldMapCardAt(v, p); ok {
 		s.scrollHovered = true

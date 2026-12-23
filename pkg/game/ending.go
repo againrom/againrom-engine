@@ -2,6 +2,7 @@ package game
 
 import (
 	"errors"
+	"image"
 
 	"againrom/pkg/formats/fame"
 	"againrom/pkg/ui"
@@ -52,6 +53,7 @@ func (f *FrontEnd) endingArt() *ui.EndingView {
 			}
 			set, _ := loadScreen(f.Archives.artSource(), ScreensDescription(f.profile()), "hall-of-fame")
 			view.HallBackground = rgbaOf(set.Picture("background"))
+			view.HallOK = [2]*image.RGBA{rgbaOf(set.Picture("ok/0")), rgbaOf(set.Picture("ok/1"))}
 		}
 	}
 	return f.endingAssets

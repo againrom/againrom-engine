@@ -717,10 +717,22 @@ func shopSpellEntryAt(v ShopScreenView, p image.Point) (SpellEntry, int, bool) {
 // shopClickActs reports whether a click on c, the second of a double click or
 // not, crosses the seam. A pack or trade-table cell answers a double click, as
 // the original's grids do (MENU-145, SHOP-226, R2-ENGINE-5012), or a click with
-// Shift held (DIV-047); a single click on one moves nothing. Every other
-// control answers each click.
+// Shift held (DIV-047); a single click on one moves nothing. A scroll arrow
+// passes over the second click (SHOP-356); the rest answer each click.
 func shopClickActs(c ShopControl, double bool) bool {
+	if c.scrolls() {
+		return !double
+	}
 	return c.Kind != ShopControlPackCell && c.Kind != ShopControlTableCell || c.Shift || double
+}
+
+// scrolls reports the shelf's and the pack strip's arrows.
+func (c ShopControl) scrolls() bool {
+	switch c.Kind {
+	case ShopControlArrowUp, ShopControlArrowDown, ShopControlPackLeft, ShopControlPackRight:
+		return true
+	}
+	return false
 }
 
 // shopReleaseIsOrigin answers whether release point p names the exact cell a

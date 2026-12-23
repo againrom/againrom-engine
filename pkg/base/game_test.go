@@ -88,14 +88,14 @@ func TestCorpseRulesBelongToTheSecondGameBuilds(t *testing.T) {
 
 // The second game plays its two logo movies and then its intro, cutpaths
 // row 0, before the menu (R2-ENGINE-338, R2-ENGINE-423, DIV-4098); the first
-// game keeps its logos and intro.
+// game's 1C logo leads (SESS-337).
 func TestStartupCutscenesFollowEdition(t *testing.T) {
 	for _, tc := range []struct {
 		id          string
 		first, last string
 		count       int
 	}{
-		{ROM1EN, "logos/buka.smk", "intro/99.smk", 102},
+		{ROM1EN, "logos/1c.smk", "intro/99.smk", 102},
 		{ROM2EN, "logos/publisher.smk", "intro/99.smk", 101},
 		{ROM2RU, "logos/publisher.smk", "intro/99.smk", 101},
 	} {

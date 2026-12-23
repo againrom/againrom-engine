@@ -361,7 +361,7 @@ func TestReleaseShopPlaqueIsChosenFromTheStoredPrice(t *testing.T) {
 	}
 	shelfPage("shelf, first page")
 	for n := 0; n < len(pop); n++ {
-		shopTap(t, app, down, "press", "release")
+		shopArrowTap(t, app, down)
 	}
 	shelfPage("shelf, last page")
 
@@ -421,7 +421,7 @@ func TestReleaseShopPlaqueIsChosenFromTheStoredPrice(t *testing.T) {
 			if s.packBase > base {
 				p = left
 			}
-			shopTap(t, app, p, "press", "release")
+			shopArrowTap(t, app, p)
 		}
 		if s.packBase != base {
 			t.Fatalf("the pack strip stands at %d, want %d", s.packBase, base)

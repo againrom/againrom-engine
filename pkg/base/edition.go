@@ -270,7 +270,8 @@ var firstEdition = Edition{
 		"video4": {Path: "Allods/video4.res", Name: "video4"},
 		"video8": {Path: "Allods/video8.res", Name: "video8", Logos: "video4"},
 	},
-	StartupCutscenes:  append([]string{"logos/buka.smk", "logos/nival.smk", "logos/1c.smk"}, numberedCutscenes("intro")...),
+	// The order of the logos is SESS-337's.
+	StartupCutscenes:  append([]string{"logos/1c.smk", "logos/buka.smk", "logos/nival.smk"}, numberedCutscenes("intro")...),
 	OriginalGenerator: "msvc",
 }
 

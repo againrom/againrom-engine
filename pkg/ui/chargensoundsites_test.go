@@ -355,6 +355,12 @@ func TestChargenSoundSites(t *testing.T) {
 		soundRelease(a, &now, off)
 		soundPress(a, &now, time.Second, off)
 		check(t, rec, append(want, "chrgen/ok.wav"))
+		x, y = centreOf(1)
+		soundPress(a, &now, time.Second, image.Pt(x, y))
+		soundRelease(a, &now, image.Pt(x, y))
+		if v := rec.voices[len(want)]; v.playing {
+			t.Fatal("ok.wav outlived the menu")
+		}
 	})
 
 	t.Run("Hall of Fame OK requests the hall's ok.wav unless it plays", func(t *testing.T) {
@@ -381,8 +387,8 @@ func TestChargenSoundSites(t *testing.T) {
 		soundPress(a, &now, time.Second, ok)
 		soundRelease(a, &now, ok)
 		check(t, rec, []string{"chrgen/ok.wav", "chrgen/ok.wav"})
-		if a.Screen() != ScreenMenu {
-			t.Fatalf("hall OK release left screen %v, want the menu", a.Screen())
+		if a.Screen() != ScreenMenu || rec.voices[1].playing {
+			t.Fatalf("hall OK release left screen %v, ok.wav playing %v; want the menu, silent", a.Screen(), rec.voices[1].playing)
 		}
 	})
 

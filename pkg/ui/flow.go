@@ -365,6 +365,7 @@ type flow struct {
 	ending                             EndingView
 	endingPage, endingTop, endingFocus int
 	endingPress                        buttonLatch
+	endingOK                           hallOK
 	screen                             Screen
 	picker                             *Picker
 	load                               MapLoader

@@ -2376,16 +2376,16 @@ func (a *App) stepMenu(in appInput) (exit bool) {
 
 	switch {
 	case in.buttonPress():
-		// A press on any of the eight buttons requests the menu's own ok.wav
-		// unless it plays (VIDEO-SFX-060).
-		if hit != 0 {
+		// A press on any button, a locked one too, requests ok.wav unless it
+		// plays; closing the menu stops it (MENU-532, R2-ENGINE-6064).
+		if hover != 0 {
 			a.menuSounds.RequestFor("main-menu", a.soundPlayer, a.namedSounds(), a.interfaceGenerator.OKSound())
 		}
 		a.sel.Press(hit)
 	case in.PrimaryReleased:
 		released := a.sel.Release(hit)
 		if released != 0 {
-			a.playUISound(UISoundCommonControl)
+			a.menuSounds.Stop()
 		}
 		switch a.assets.Binding(released).Action {
 		case menu.ActionNewGame:
@@ -3015,19 +3015,21 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				a.shopButtonPress.Clear()
 				last, lastBase := a.shopDragOrigin, a.shopDragOriginBase
 				a.shopDragOrigin, a.shopDragArmed = shopGridControlAt(shopView, p)
+				again := false
 				if !a.shopDragArmed {
 					c, hit := shopScreenControlAt(shopView, p)
+					again = in.PrimaryDouble && hit && c.scrolls()
 					if hit && c.Kind == ShopControlButton {
 						a.shopButtonPress.Press(c.Index, shopView.Live[c.Index])
 					}
-					if presser, ok := a.flow.town.(ShopPresser); ok && hit {
+					if presser, ok := a.flow.town.(ShopPresser); ok && hit && !again {
 						presser.ShopPress(c)
 					}
 				}
 				a.shopDragOriginBase = shopDragGridBase(shopView, a.shopDragOrigin)
 				// A grid cell takes both presses of its double click; the
 				// figure reads the second press alone (TOWN-349).
-				a.shopPressDouble = in.PrimaryDouble && (a.shopDragOrigin.Kind == ShopControlDoll ||
+				a.shopPressDouble = in.PrimaryDouble && (again || a.shopDragOrigin.Kind == ShopControlDoll ||
 					a.shopDragOrigin == last && a.shopDragOriginBase == lastBase)
 				a.shopDragIcon = shopDragOriginIcon(shopView, a.shopDragOrigin)
 			}
@@ -3036,10 +3038,8 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			armed, moved := a.shopDragArmed, a.shopDragMoved
 			a.shopDragArmed = false
 			a.flow.cursor.SetCursor(a.shopCursorRestore())
-			// The release ends the preview on this frame, even when it cancels
-			// without sending a model action. Leaving the suppressed slot on the
-			// town screen made the next press read yesterday's undressed mask and
-			// miss the item the player had just returned to the doll.
+			// The release ends the preview on this frame, even when it cancels:
+			// the next press reads the doll's own mask.
 			a.flow.suppressShopDoll(0)
 			// No stale icon is held between two gestures.
 			a.shopDragIcon = nil
@@ -3052,10 +3052,8 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 					a.syncViewerLayout()
 				}
 			case armed && moved >= TapSlop:
-				// A drag is judged by where it lands, never by the click
-				// geometry. A release over no known surface sends nothing and
-				// the item stays where the drag began: a town screen has no
-				// ground to drop the item upon (ITEM-DROP-008, DIV-088).
+				// A drag is judged by where it lands. Over no known surface the
+				// item stays where the drag began (ITEM-DROP-008, DIV-088).
 				//
 				// held is the origin with the Shift level of the drag's lift
 				// (SHOP-225, R2-ENGINE-5820; DIV-046, DIV-047).
@@ -3105,25 +3103,16 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 						a.clicks.cancelPair()
 						a.syncViewerLayout()
 					} else if origin.Kind != ShopControlDoll && shopPaneTakesItemAt(shopView, p) {
-						// THE PANE TAKES THE ITEM ANYWHERE IN ITS RECTANGLE, corners and
-						// statistics card included (TOWN-348, DIV-315): shopGridControlAt
-						// answered !ok above because no slot's layer is painted at p, or
-						// because p is under a corner, and neither is a reason to keep the
-						// item. ShopDrag's doll-destination cases match on Kind alone and
-						// never consult Index, so a member wearing nothing can still be
-						// dressed by a drag; Index 0 costs nothing here. Hidden equipment
-						// stays unavailable as a drag origin or a click-to-unequip target.
+						// The whole pane takes the item, its corners and statistics card
+						// too (TOWN-348, DIV-315). ShopDrag reads the doll's Kind alone.
 						a.flow.dragShop(held, ShopControl{Kind: ShopControlDoll})
 						a.clicks.cancelPair()
 						a.syncViewerLayout()
 					}
 				}
 			case armed && origin.Kind == ShopControlDoll && a.shopPressDouble:
-				// A DOLL PRESS THAT NEVER CROSSED TapSlop takes the worn item
-				// off only on the second press of a double click (`TOWN-349`,
-				// `TOWN-350`, `DIV-308`): ShopClick's one ShopControlDoll
-				// arm is the one take-off door. A single click falls through
-				// to the corner release below, or raises nothing off a corner.
+				// A still doll press takes the worn item off only on the second
+				// press of a double click (`TOWN-349`, `TOWN-350`, `DIV-308`).
 				a.clickShop(origin)
 				a.syncViewerLayout()
 			case onFrame:
@@ -3131,11 +3120,9 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 					if c.Kind == ShopControlButton {
 						break
 					}
-					// THE MODIFIER IS FILLED IN HERE, ONE STATEMENT AFTER THE HIT TEST
-					// (owner, DIV-046, DIV-047). ShopControlAt is a pure geometry test with
-					// no notion of a held key; this is the one place a table or pack click
-					// learns whether it moves one unit or the whole stack.
-					double := a.shopPressDouble && armed && c == origin
+					// Shift moves the whole stack (owner, DIV-046, DIV-047); the hit
+					// test knows no held key.
+					double := a.shopPressDouble && (c.scrolls() || armed && c == origin)
 					c.Shift = in.ShiftHeld
 					if shopClickActs(c, double) {
 						a.clickShop(c)

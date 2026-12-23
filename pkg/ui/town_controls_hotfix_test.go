@@ -48,10 +48,12 @@ func TestShopInventoryArrowsDispatchWithoutTouchingThePack(t *testing.T) {
 	shop := &fakeShopTown{}
 	a.SetTown(shop)
 	a.flow.showTown("")
-	for _, r := range []image.Rectangle{shopPackLeftRect, shopPackRightRect} {
+	// The right arrow's second quick click does nothing (SHOP-356).
+	now := time.Unix(1_700_000_000, 0)
+	for _, r := range []image.Rectangle{shopPackLeftRect, shopPackRightRect, shopPackRightRect} {
 		p := r.Min.Add(image.Pt(10, 40))
-		a.step(appInput{CursorX: p.X, CursorY: p.Y, PrimaryPressed: true}, time.Now())
-		a.step(appInput{CursorX: p.X, CursorY: p.Y, PrimaryReleased: true}, time.Now())
+		a.step(appInput{CursorX: p.X, CursorY: p.Y, PrimaryPressed: true}, now)
+		a.step(appInput{CursorX: p.X, CursorY: p.Y, PrimaryReleased: true}, now)
 	}
 	if len(shop.controls) != 2 || shop.controls[0].Kind != ShopControlPackLeft || shop.controls[1].Kind != ShopControlPackRight || len(shop.dragged) != 0 {
 		t.Fatalf("arrows: %+v", shop.controls)

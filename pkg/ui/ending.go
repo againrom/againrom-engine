@@ -24,6 +24,7 @@ type EndingView struct {
 	Hall           []EndingHallRow
 	HallAvailable  bool
 	HallBackground *image.RGBA
+	HallOK         [2]*image.RGBA // under the pointer, pressed
 	HallFont       *text.Font
 }
 
@@ -181,6 +182,9 @@ func (f *flow) endingButtons() []string {
 // ends the hall, whether or not the press began there (FAME-029).
 var hallEndRect = image.Rect(0x230, 0x1a0, 0x25c, 0x1c0)
 
+// hallOK is the picture over hallEndRect: none, HallOK's first or its second.
+type hallOK int
+
 // hallHasArtButton reports the hall layout whose only control is the art's
 // own button.
 func (f *flow) hallHasArtButton() bool {
@@ -196,6 +200,7 @@ func (f *flow) endingButtonRect(index int) image.Rectangle {
 
 func (f *flow) endingActivate(index int) {
 	f.endingPress.Clear()
+	f.endingOK = 0
 	rows, count := f.endingRows()
 	switch index {
 	case 0:
@@ -238,21 +243,27 @@ func (a *App) stepEnding(in appInput) {
 			}
 		}
 	}
+	// The art's button shows only under the pointer, pressed while the left
+	// button is down there (MENU-533, R2-ENGINE-6061).
+	f.endingOK = 0
+	if hit == 0 && f.hallHasArtButton() {
+		f.endingOK = 1
+		if in.PrimaryPressed || in.Viewer.PrimaryDown {
+			f.endingOK = 2
+		}
+	}
 	if in.buttonPress() {
 		f.endingPress.Press(hit, hit >= 0)
 		if hit >= 0 {
 			f.endingFocus = hit
 		}
-		// A press on the Hall of Fame's OK, button 0 of page 2, requests the
-		// hall's own ok.wav unless it plays (VIDEO-SFX-060).
+		// The press on OK sounds unless ok.wav plays (VIDEO-SFX-060).
 		if hit == 0 && f.endingPage == 2 {
 			a.hallSounds.RequestFor("hall-of-fame", a.soundPlayer, a.namedSounds(), a.interfaceGenerator.OKSound())
 		}
 	}
 	if in.PrimaryReleased {
 		if ok && f.hallHasArtButton() && p.In(hallEndRect) {
-			f.endingPress.Clear()
-			a.playUISound(UISoundCommonControl)
 			a.activateEnding(0)
 			return
 		}
@@ -264,7 +275,11 @@ func (a *App) stepEnding(in appInput) {
 	}
 }
 
+// activateEnding runs button index; the hall's close stops ok.wav (MENU-533).
 func (a *App) activateEnding(index int) {
+	if index == 0 {
+		a.hallSounds.Stop()
+	}
 	a.flow.endingActivate(index)
 }
 
@@ -275,6 +290,9 @@ func (a *App) endingPaint() *savePaint {
 	ink := gameMenuText
 	if f.endingPage == 2 && f.ending.HallBackground != nil {
 		draw.Draw(p.pix, p.pix.Bounds(), f.ending.HallBackground, image.Point{}, draw.Src)
+		if f.endingOK > 0 && f.hallHasArtButton() {
+			drawPicture(p.pix, f.ending.HallOK[f.endingOK-1], hallEndRect.Min, hallEndRect, pictureSrc)
+		}
 		ink = color.RGBA{R: 40, G: 22, B: 8, A: 255}
 	} else {
 		drawFrame(p.pix, panelFrame(image.Rect(20, 20, 620, 416), pickerBackground, saveFocusColor))

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"againrom/pkg/town"
+	"againrom/pkg/ui"
 )
 
 type routeVoice struct{ playing bool }
@@ -89,19 +90,58 @@ func TestSecondMapLeaveStopsRouteSounds(t *testing.T) {
 	}
 }
 
-// The second game's description names the two route sounds and the sheets
-// whose frame counts wrap the counters; the first game's names none.
+// Both descriptions name the two route sounds. The first game's alone names
+// card sounds, the second's alone the sheets that wrap the counters.
 func TestMapDescriptionsNameSoundsAndCycles(t *testing.T) {
-	d := worldMapDescriptions["rom2"]
-	if d.Sounds == nil || !slices.Equal(d.Sounds.Route, []string{"point1.wav", "point2.wav"}) {
-		t.Fatalf("second game sounds = %+v", d.Sounds)
+	for game, want := range map[string]struct {
+		cards []string
+		cycle WorldMapCycle
+	}{
+		"rom1": {cards: []string{"scrollup.wav", "scrolldn.wav"}},
+		"rom2": {cycle: WorldMapCycle{Markers: "flag1", Party: "flag"}},
+	} {
+		d := worldMapDescriptions[game]
+		if d.Sounds == nil || !slices.Equal(d.Sounds.Route, []string{"point1.wav", "point2.wav"}) || !slices.Equal(d.Sounds.Cards, want.cards) {
+			t.Fatalf("%s sounds = %+v", game, d.Sounds)
+		}
+		if d.Cycle != want.cycle {
+			t.Fatalf("%s cycle = %+v", game, d.Cycle)
+		}
 	}
-	if d.Cycle != (WorldMapCycle{Markers: "flag1", Party: "flag"}) {
-		t.Fatalf("second game cycle = %+v", d.Cycle)
+}
+
+// A card sounds as it opens and as it closes, never over its own playing
+// sound, and a chosen card is silent (TOWN-815).
+func TestFirstMapCardsSoundOpeningAndClosing(t *testing.T) {
+	s := secondMapState(t, secondMapSelect, image.Pt(200, 300), secondRecord(1, 21, image.Pt(100, 200)))
+	s.assets.desc = worldMapDescriptions["rom1"]
+	var keys []string
+	var voices []*routeVoice
+	s.play = func(key string) town.Voice {
+		v := &routeVoice{playing: true}
+		keys, voices = append(keys, key), append(voices, v)
+		return v
 	}
-	if r := worldMapDescriptions["rom1"]; r.Sounds != nil || r.Cycle != (WorldMapCycle{}) {
-		t.Fatalf("first game names sounds or cycles: %+v %+v", r.Sounds, r.Cycle)
+	card, off := ui.WorldMapCardRect(0).Min.Add(image.Pt(5, 5)), image.Pt(400, 400)
+	step := func(p image.Point, want ...string) {
+		t.Helper()
+		worldMapHover(scrollCampaign{s}, p, true)
+		if !slices.Equal(keys, want) {
+			t.Fatalf("at %v requests %v, want %v", p, keys, want)
+		}
 	}
+	step(off)
+	step(card, "scrollup.wav")
+	step(card.Add(image.Pt(1, 0)), "scrollup.wav")
+	step(off, "scrollup.wav", "scrolldn.wav")
+	step(card, "scrollup.wav", "scrolldn.wav")
+	for _, v := range voices {
+		v.playing = false
+	}
+	step(off, "scrollup.wav", "scrolldn.wav", "scrolldn.wav")
+	step(card, "scrollup.wav", "scrolldn.wav", "scrolldn.wav", "scrollup.wav")
+	s.selected, s.crossOnly = 0, true
+	step(off, "scrollup.wav", "scrolldn.wav", "scrolldn.wav", "scrollup.wav")
 }
 
 // Marker frames follow Flag1's frame count and the party's frames Flag's,

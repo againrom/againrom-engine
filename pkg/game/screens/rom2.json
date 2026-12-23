@@ -169,7 +169,9 @@
      "cite": ["R2-ENGINE-442"]},
     {"screen": "hall-of-fame",
      "art": [
-       {"name": "background", "format": "picture", "key": "main/graphics/famehall/hall.bmp", "cite": ["owner"]}
+       {"name": "background", "format": "picture", "key": "main/graphics/famehall/hall.bmp", "cite": ["owner"]},
+       {"name": "ok/0", "format": "picture", "key": "graphics/interface/docs/ok/ok_l_off.bmp", "size": [44, 32], "cite": ["R2-ENGINE-6061"]},
+       {"name": "ok/1", "format": "picture", "key": "graphics/interface/docs/ok/ok_l_on.bmp", "size": [44, 32], "cite": ["R2-ENGINE-6061"]}
      ],
      "cite": ["owner"]}
   ]

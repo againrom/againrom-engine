@@ -69,7 +69,7 @@ type WorldMapDescription struct {
 	// Cycle names the sheets whose frame counts wrap the marker and party
 	// counters; an empty name wraps a counter by the drawn sheet's own count.
 	Cycle WorldMapCycle `json:"cycle"`
-	// Sounds are the sounds a growing route plays; nil for none.
+	// Sounds are the map's own sounds; nil for none.
 	Sounds *WorldMapSounds `json:"sounds"`
 	// Cursor is the pointer's cursor over the map; empty keeps the town's.
 	Cursor string   `json:"cursor"`
@@ -82,11 +82,12 @@ type WorldMapCycle struct {
 	Party   string `json:"party"`
 }
 
-// WorldMapSounds is the pair of sounds a growing route alternates between.
-// A slot is started when the other slot's sound has no channel; the toggle
-// starts from slot 0, so slot 1 plays first.
+// WorldMapSounds is the pair of sounds a growing route alternates between,
+// slot 1 first, and the sounds of a scroll card's opening and closing; no
+// Cards is silent cards.
 type WorldMapSounds struct {
 	Route []string `json:"route"`
+	Cards []string `json:"cards"`
 	Cite  []string `json:"cite"`
 }
 
@@ -311,6 +312,9 @@ func decodeWorldMap(data []byte) (*WorldMapDescription, error) {
 	}
 	if d.Sounds != nil && len(d.Sounds.Route) != 2 {
 		return fail("sounds need exactly two route sounds")
+	}
+	if d.Sounds != nil && len(d.Sounds.Cards) != 0 && len(d.Sounds.Cards) != 2 {
+		return fail("sounds need two card sounds or none")
 	}
 	for _, r := range d.Markers {
 		if (r.Who != "target" && r.Who != "other") || !art(r.Art) {

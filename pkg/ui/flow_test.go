@@ -605,7 +605,7 @@ func TestFlow(t *testing.T) {
 			// One record: the screen shown over the running mission.
 			"cover":       false,
 			"endingSeams": false, "ending": false,
-			"endingPage": false, "endingTop": false, "endingFocus": false, "endingPress": false,
+			"endingPage": false, "endingTop": false, "endingFocus": false, "endingPress": false, "endingOK": false,
 			"saveGame": false, "saveList": false, "loadGame": false,
 			"saveDialogSeams": false, "saveScreen": false,
 			"menuList": false, "menuBack": false,

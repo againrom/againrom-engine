@@ -207,6 +207,11 @@ modder or developer can notice gets no entry.
 - [BASE] A large creature squeezed onto a partly taken place is now hit and healed only on the cells it really holds.
 - [BASE] After loading, the minimap first shows the known land dimmed and without marks, as the original does.
 - [BASE] A dying unit now stays one step longer before its corpse and sack appear; a scroll whose cast is under way when the mission ends is used up; trees at the edge of explored ground now show their crowns; the second game's Wall of Fire now gives light.
+- [ROM1] The world map is no longer silent: a mission scroll sounds as it opens and closes, and the walk along the road has its two sounds.
+- [ROM1] At the start of the game the 1C logo now comes first, as in the original; it came last.
+- [BASE] In the hall of fame the Ok button lights up under the pointer and goes down when pressed.
+- [BASE] A press on a barred main menu button now sounds, as in the original, and letting a button go no longer adds a second click.
+- [BASE] A quick second click on a scroll arrow in the shop no longer scrolls a second time, as in the original.
 
 ### For map makers and modders
 
