@@ -612,8 +612,10 @@ func (e *Entity) swingBegun() bool {
 func (w *World) advanceAttack(i int, obs *castObs) {
 	e := &w.entities[i]
 
-	// A victim absent from the entity list, taken off the map or, between two
-	// swings, invisible to this actor drops the order. One past -10 does not (standDownFromBodies).
+	// A victim absent from the entity list or, between two swings, taken off the
+	// map or invisible to this actor drops the order. A begun strike at a victim
+	// the script took off the map lands (AI-464). One past -10 does not drop it
+	// (standDownFromBodies).
 	structure := e.AttackTargetKind == AttackTargetStructure
 	ti := -1
 	var position Entity
@@ -631,7 +633,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		ti = indexOfEntity(w.entities, e.AttackTarget)
 		// A loaded order on a vetoed victim ends here, and so does an attack on
 		// a hidden one.
-		if ti >= 0 && !w.entities[ti].OffMap && (e.swingBegun() || !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti)) {
+		if ti >= 0 && (!w.entities[ti].OffMap || e.swingBegun() && e.AttackPhase != AttackCasting) && (e.swingBegun() || !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti)) {
 			position, closed, valid = w.entities[ti], w.closedOn(i, ti), true
 			victimOwner = position.Owner
 			flight = w.rangedExtra(*e, position)
@@ -761,6 +763,11 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 
 	rule, casting := w.targetWeaponSpell(*e)
 	attackerID := w.entities[i].ID
+	// The off-map admission is the strike's alone; a spell is not released there.
+	if casting && !structure && w.entities[ti].OffMap {
+		e.clearActiveAttack()
+		return
+	}
 	switch {
 	case casting && structure:
 		w.releaseStructureSpell(i, rule, obs)

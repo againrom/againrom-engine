@@ -28,6 +28,11 @@ type spellRow struct {
 	// durationWraps: the slow law's duration word keeps the low 16 bits of
 	// its product, with no ceiling (R2-ENGINE-4046).
 	durationWraps bool
+	// potionKeepsLarger: a second timed potion leaves the larger strength and
+	// the larger time (R2-ENGINE-1169); else its own (MAGIC-CONSUME-143).
+	potionKeepsLarger bool
+	// playerHealsFliers: a player mage's automatic Heal may take a flier.
+	playerHealsFliers bool
 }
 
 // spellRows holds each game's spell row; every row names every column.
@@ -40,6 +45,9 @@ var spellRows = [rules.SpellGameSecond + 1]spellRow{
 		poisonDivisor: 30,
 		armRows:       false,
 		durationWraps: false,
+
+		potionKeepsLarger: false,
+		playerHealsFliers: false,
 	},
 	rules.SpellGameSecond: {
 		spanFloor:     1,
@@ -49,6 +57,9 @@ var spellRows = [rules.SpellGameSecond + 1]spellRow{
 		poisonDivisor: 45,
 		armRows:       true,
 		durationWraps: true,
+
+		potionKeepsLarger: true,
+		playerHealsFliers: true,
 	},
 }
 

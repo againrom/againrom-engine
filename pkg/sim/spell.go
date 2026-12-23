@@ -2807,7 +2807,8 @@ func (w *World) computerHealOwnerRule(caster, t Entity) bool {
 // when hurt, else the first hurt non-hostile unit of the block around it,
 // centre first then each ring out to the reach (MENU-221, R2-ENGINE-1793). The
 // candidate side and sight are the support list's (autoCastCandidates); a
-// candidate the spell cannot take is dropped.
+// candidate the spell cannot take is dropped. The first game's block holds no
+// flier (AI-1610); the second builds its list from the world (R2-ENGINE-364).
 func (w *World) listedHealPatient(ci int, rule SpellRule, reach int64) (EntityID, bool) {
 	caster := w.entities[ci]
 	if caster.MaxHP > 0 && caster.HP/caster.MaxHP < 1 {
@@ -2823,7 +2824,7 @@ func (w *World) listedHealPatient(ci int, rule SpellRule, reach int64) (EntityID
 			kept = append(kept, ti)
 		}
 	}
-	ti, ok := w.firstHurt(ci, w.areaListOrder(ci, kept, reach, false), false)
+	ti, ok := w.firstHurt(ci, w.areaListOrder(ci, kept, reach, !w.spellRow().playerHealsFliers), false)
 	if !ok {
 		return 0, false
 	}

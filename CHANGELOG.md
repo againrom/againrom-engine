@@ -173,6 +173,11 @@ modder or developer can notice gets no entry.
 - [BASE] In a mission, a line still goes to its own companion first; without him the game now picks among the others as the original does, and a character who has only just fallen still answers.
 - [BASE] Standing fire, frost, poison and earth cells now change their flames as the map scrolls, as in the original.
 - [ROM2] A mission dialogue that names a tip now opens the tip panel after it.
+- [BASE] A unit guarding a post or walking a patrol no longer leaves it for a flying enemy, and it now sees a large enemy by any square it covers.
+- [BASE] A standing unit or a guard now passes over an invisible enemy that nobody of its group detects and strikes a visible one.
+- [ROM1] Your mage no longer casts Heal on a flying unit by itself.
+- [BASE] A blow already begun at a unit that the mission takes off the map now lands.
+- [ROM2] A second timed potion now keeps the larger strength and the longer time of the two instead of replacing them.
 
 ### For map makers and modders
 

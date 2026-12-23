@@ -348,16 +348,22 @@ func (w *World) withdrawalHostiles(i int, radius int64) []int {
 // square; a flyer is never listed. Both games list this way (AI-697,
 // R2-ENGINE-2871).
 func withdrawListAppend(out []int, ci int, centre cell, c *Entity, radius int64) []int {
+	eachGroundBodyCell(centre, c, radius, func(cell) { out = append(out, ci) })
+	return out
+}
+
+// eachGroundBodyCell yields each cell of c's footprint inside the square about
+// centre; a flier stands in no ground slot (AI-697).
+func eachGroundBodyCell(centre cell, c *Entity, radius int64, yield func(cell)) {
 	if c.Domain == DomainAir {
-		return out
+		return
 	}
 	eachFootprintCell(c.TokenSize, c.X, c.Y, edgeKeepAll, func(cx, cy int32) bool {
-		if centre.chebyshevTo(cell{x: cx, y: cy}) <= radius {
-			out = append(out, ci)
+		if at := (cell{x: cx, y: cy}); centre.chebyshevTo(at) <= radius {
+			yield(at)
 		}
 		return true
 	})
-	return out
 }
 
 // withdrawFrom replaces actor i's prior decision with an ordinary move three

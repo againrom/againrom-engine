@@ -48,19 +48,32 @@ func (w *World) postEngage(i int, post cell) bool {
 	return w.chooseTarget(i, w.postCandidates(i, post), orderNone, targetFirstEngaged) >= 0
 }
 
-// postCandidates is the block's population.
+// postCandidates is the block's population: the ground bodies of the block's
+// cells in ring order, so a flier is never in it and a wide unit is in it by
+// any covered cell (AI-778, AI-525, AI-571). An invisible unit no groupmate
+// detects is dropped (AI-553).
 func (w *World) postCandidates(i int, post cell) []int {
 	radius := w.fleeSearchRadius(i)
-	out, _ := w.foeCandidates(foeSweep{
+	foes, _ := w.foeCandidates(foeSweep{
 		owner: w.entities[i].Owner,
 		skip:  func(ci int, _ *Entity) bool { return ci == i },
-		keep: func(_ int, c *Entity) bool {
-			return post.chebyshevTo(cellOf(c)) <= radius
-		},
+		keep:  func(ci int, _ *Entity) bool { return !w.invisible(ci) || !w.withdrawalHidden(i, ci) },
 	})
-	sort.SliceStable(out, func(a, b int) bool {
-		return postRingRankOf(post, cellOf(&w.entities[out[a]])).before(postRingRankOf(post, cellOf(&w.entities[out[b]])))
-	})
+	var out []int
+	ranks := map[int]postRingRank{}
+	for _, ci := range foes {
+		eachGroundBodyCell(post, &w.entities[ci], radius, func(at cell) {
+			r := postRingRankOf(post, at)
+			best, listed := ranks[ci]
+			if !listed {
+				out = append(out, ci)
+			}
+			if !listed || r.before(best) {
+				ranks[ci] = r
+			}
+		})
+	}
+	sort.SliceStable(out, func(a, b int) bool { return ranks[out[a]].before(ranks[out[b]]) })
 	return out
 }
 

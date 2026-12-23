@@ -19,9 +19,9 @@ package sim
 // WHAT IT DOES NOT TOUCH is the whole of the rest of the entity: group,
 // command group, owner, position, container, equipment, health, order and
 // attack target. A removal that reached into another entity's order — an
-// attacker's victim, say — would be a write the arm does not make; that victim
-// is dropped by the ATTACKER instead, on the tick it next advances
-// (advanceAttack, combat.go), which is where a dead victim is already dropped.
+// attacker's victim, say — would be a write the arm does not make; the
+// ATTACKER drops that victim between strikes (advanceAttack, combat.go), and a
+// strike already begun lands first.
 func (w *World) takeOffMap(i int) bool {
 	if w.entities[i].OffMap {
 		return false

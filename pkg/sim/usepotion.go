@@ -201,7 +201,13 @@ func (w *World) attachPotion(i int, incoming ItemEffect, route potionRoute) bool
 	mode, magnitude, duration := EffectMode(incoming.Mode), int32(int16(shopstock.OperandLow(incoming.Operand))), shopstock.OperandHigh(incoming.Operand)
 	k, exists := effectIndex(w.attached, id, 0)
 	if exists {
+		if w.spellRow().potionKeepsLarger {
+			magnitude, duration = max(magnitude, w.attached[k].Magnitude), max(duration, w.attached[k].Remaining)
+		}
 		if mode == EffectContinuous {
+			if w.spellRow().potionKeepsLarger {
+				w.attached[k].Magnitude = magnitude
+			}
 			w.attached[k].Remaining = duration
 			return true
 		}

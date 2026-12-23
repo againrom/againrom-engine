@@ -290,12 +290,16 @@ func (w *World) idlePick(i int, victim EntityID) {
 // actorCandidates is a standing unit's target scan: its own sight plus the
 // occupants of its remembered attacker cell, which this scan ages by one
 // (AI-983, R2-ENGINE-2190). It adds the cell's units; it never walks there.
+// An invisible unit is dropped before the choice unless a groupmate detects it
+// (AI-553, AI-1177).
 func (w *World) actorCandidates(i int) ([]int, []int) {
 	decider := w.entities[i]
 	stamp := w.membersSight([]int{i}, true)
 	return w.foeCandidates(foeSweep{
 		owner: decider.Owner,
-		keep:  func(_ int, c *Entity) bool { return w.sightShows(stamp, cellOf(c)) },
+		keep: func(ci int, c *Entity) bool {
+			return w.sightShows(stamp, cellOf(c)) && (!w.invisible(ci) || !w.withdrawalHidden(i, ci))
+		},
 		dead: func(_ int, c *Entity) bool {
 			return c.InLife(LifeDecaying) || !c.Living()
 		},
