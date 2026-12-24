@@ -143,6 +143,15 @@
 "autosave.timed_sequence_exhausted" = "timed autosave sequence exhausted"
 "autosave.timed_slots_protected" = "all three timed autosave slots are protected"
 
+# What a won mission cannot bring home, on its success panel.
+"win.loss.changes" = "The mission is won, but the change it makes to your companions cannot be made. Choose Victory again to go on without it."
+"win.loss.party" = "The mission is won, but the party cannot leave it as it stands now. Choose Victory again: the party comes home as it entered the mission or was loaded in it. The gold stays, what it gained there is lost."
+"win.loss.companion" = "The mission is won, but a companion did not come back from it. Choose Victory again to go on: he stays as he was before the mission."
+"win.loss.next" = "The mission is won, but the next part of its story cannot be opened. Choose Victory again to go on without it."
+"win.loss.next.town" = "The next part of this story cannot be opened. Your party is in the town and goes on without it."
+"win.loss.waiting" = "The mission is won, but what changed in it cannot be brought to the party that waits. Choose Victory again: that party goes on as it was."
+"win.loss.all" = "The mission is won, but it cannot be finished from here. Load an earlier game."
+
 # Cutscene library and credits messages.
 "media.empty" = "No cutscenes encountered yet."
 "media.unavailable" = "Movie unavailable."

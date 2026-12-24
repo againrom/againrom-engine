@@ -1,6 +1,9 @@
 package game
 
 import (
+	"fmt"
+	"os"
+
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -115,9 +118,23 @@ func (t frontTransitions) leave(n int, ms *Mission, action ui.NoticeAction) (ui.
 	return t.f.leaveMission(n, ms, action)
 }
 
+// finishWon finishes the win; a refused one puts the live mission's panel
+// back, so Victory stays open to the player whatever the cause.
 func (t frontTransitions) finishWon(n int, ms *Mission) (int, string) {
-	return t.f.finishWin(winInput{n: n, party: ms.Party, w: ms.World, ids: ms.Start.IDs, roster: ms.Start.Roster,
-		seam: true, won: t.won(n, ms)})
+	in := winInput{n: n, party: ms.Party, w: ms.World, ids: ms.Start.IDs, roster: ms.Start.Roster,
+		seam: true, won: t.won(n, ms)}
+	live := t.f.live
+	if live == nil || live.world != ms.World || live.mission == nil {
+		return t.f.finishWin(in)
+	}
+	in.waiver = &live.mission.waiver
+	next, line := t.f.finishWin(in)
+	if next < 0 {
+		fmt.Fprintln(os.Stderr, line)
+		live.refuseWin()
+		return next, ""
+	}
+	return next, line
 }
 
 func (t frontTransitions) route(n, successor int) winRoute {

@@ -995,6 +995,9 @@ type missionNotices struct {
 	// completion boundary one-shot even if a caller repeats the action.
 	delayedVictory bool
 	victoryTaken   bool
+	// waiver is what the player goes on without after a refused win. A LOAD
+	// starts it empty, as delayedVictory.
+	waiver winWaiver
 }
 
 // The words the outcome notice states when the install does not supply them, and
@@ -2038,6 +2041,21 @@ func (mw *mapWorld) showOutcome() {
 	} else {
 		mw.view.PlayUISound(ui.UISoundMissionComplete)
 	}
+}
+
+// refuseWin puts the success panel back after a win that was refused. The
+// panel says what cannot be brought home, and its next Victory goes on
+// without it.
+func (mw *mapWorld) refuseWin() {
+	m := mw.mission
+	if m.waiver.last == "" {
+		m.waiver.last = lossAll
+	}
+	loss := m.waiver.last
+	m.waiver.waived, m.waiver.last = append(m.waiver.waived, loss), ""
+	m.delayedVictory, m.victoryTaken = false, false
+	m.open, m.kind, m.payload, m.part, m.portrait = true, ui.NoticeSuccess, nil, 0, false
+	mw.view.SetEngineNotice(mw.view.Words().Engine.Text(string(loss)), ui.NoticeSuccess)
 }
 
 // openDialogue reads the event text an announcement names and shows its part

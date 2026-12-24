@@ -277,6 +277,29 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 	return ""
 }
 
+// carryEntryHome is the carry of a win whose party cannot leave its map as it
+// stands: the party comes home as the session held it at the mission's entry,
+// or as the loaded mission held it, with the map's purse and the hired pools'
+// tally.
+func (s *CampaignSession) carryEntryHome(n int, party []mapload.PartyMember, w *sim.World, ids []sim.EntityID) {
+	entry := s.Carried
+	if len(entry) == 0 {
+		entry = party
+	}
+	s.Carried = mapload.DropObjectIDs(mapload.DropHired(mapload.CloneParty(entry)))
+	if s.Town == nil {
+		return
+	}
+	s.Town.cityObjects = nil
+	if w != nil {
+		s.Town.mercenaryBoundary(liveMercenaries(party, w, ids))
+		s.Town.gold = purseGold(w.Purse(s.localSlot()))
+	}
+	if address, ok := MissionMap(n); ok {
+		s.Town.lastMap = originalMapName(address)
+	}
+}
+
 // retainReturnCity keeps the city a mission left for the town SAVE after the
 // party is home, when the mission came from a current-source city document.
 func (s *CampaignSession) retainReturnCity(in townInstall, n int, w *sim.World) {

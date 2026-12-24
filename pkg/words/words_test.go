@@ -70,7 +70,8 @@ var laterIDs = map[string]bool{"keys.action.message-colours": true, "options.mes
 	"save.refused.reserved_name": true, "save.refused.choose_dir": true, "save.refused.read_only": true, "save.moved.title": true, "save.moved.line": true,
 	"save.refused.room": true, "save.refused.disk_full": true, "save.refused.dir_gone": true,
 	"sound.fault.title": true, "sound.fault.line": true, "sound.fault.lost": true, "sound.fault.none": true,
-	"crash.title": true, "crash.line": true}
+	"crash.title": true, "crash.line": true,
+	"win.loss.changes": true, "win.loss.party": true, "win.loss.companion": true, "win.loss.next": true, "win.loss.next.town": true, "win.loss.waiting": true, "win.loss.all": true}
 
 func TestTablesEqualTheReplacedWords(t *testing.T) {
 	f, err := os.Open(filepath.Join("testdata", "replaced.tsv"))

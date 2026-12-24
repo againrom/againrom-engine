@@ -121,19 +121,29 @@ func (t *townScreen) questAction(seat *innSeat, verb innVerb) ui.TownAction {
 	return ui.TownAction{}
 }
 
-// TownBox is the About quest box's text over a map Inn's page; About quest
-// on a quest card alone sets it.
+// TownBox is the text of the box over the page: over a map Inn's page the
+// About quest text, which About quest on a quest card alone sets, and in the
+// town what the last win could not bring, once the road home is over.
 func (t *townScreen) TownBox() string {
-	if t == nil || t.visit == nil {
+	switch {
+	case t == nil:
+		return ""
+	case t.visit != nil:
+		return t.visit.about
+	case t.note == "" || t.AtWorldMap():
 		return ""
 	}
-	return t.visit.about
+	return t.in.engineWord(string(t.note))
 }
 
-// CloseTownBox closes the About quest box; the page stays as it was.
+// CloseTownBox closes the open box; the page stays as it was.
 func (t *townScreen) CloseTownBox() {
-	if t != nil && t.visit != nil {
+	switch {
+	case t == nil:
+	case t.visit != nil:
 		t.visit.about = ""
+	default:
+		t.note = ""
 	}
 }
 

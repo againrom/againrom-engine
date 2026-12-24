@@ -50,14 +50,15 @@ func (w *World) NormalizeMissionSurvivors(owner uint32, placed ...EntityID) erro
 	for i := range n.carried {
 		n.carried[i] = cloneStacks(w.carried[i])
 	}
-	for _, id := range fallen {
-		i := indexOfEntity(n.entities, id)
-		e := &n.entities[i]
+	raise := func(e *Entity) {
 		e.setCurrentHealth(e.MaxHP)
 		e.clearDecay()
 		if e.HeldOrder.Kind == HeldOrderFrozen {
 			e.HeldOrder = HeldOrder{}
 		}
+	}
+	for _, id := range fallen {
+		raise(&n.entities[indexOfEntity(n.entities, id)])
 		ids = insertAscending(ids, id)
 	}
 	// A living survivor still under the dying mark poison left loses it with
@@ -82,8 +83,10 @@ func (w *World) NormalizeMissionSurvivors(owner uint32, placed ...EntityID) erro
 	}
 	for _, id := range ids {
 		i := indexOfEntity(n.entities, id)
-		if !n.entities[i].Alive() {
-			return fmt.Errorf("mission return effect removal felled actor %d", id)
+		// The end of a timed health effect can take the last health. The cull
+		// tests no health and resets every kept actor.
+		if e := &n.entities[i]; !e.Alive() {
+			raise(e)
 		}
 		if !n.returnScroll(i) {
 			return fmt.Errorf("mission return cannot cancel actor %d scroll", id)

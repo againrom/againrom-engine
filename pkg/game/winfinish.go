@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"os"
 	"slices"
 
 	"againrom/pkg/mapload"
@@ -29,6 +30,46 @@ type winInput struct {
 	roster map[sim.EntityID]mapload.PartyMember
 	seam   bool
 	won    bool
+	// waiver is what the player goes on without; nil where no panel asks him.
+	waiver *winWaiver
+}
+
+// winLoss is the word that tells what a won mission cannot bring home.
+type winLoss string
+
+const (
+	lossChanges   winLoss = "win.loss.changes"
+	lossParty     winLoss = "win.loss.party"
+	lossCompanion winLoss = "win.loss.companion"
+	lossNext      winLoss = "win.loss.next"
+	lossWaiting   winLoss = "win.loss.waiting"
+	// lossNextTown is lossNext told in the town, where the party stands
+	// already when the next part refuses to open.
+	lossNextTown winLoss = "win.loss.next.town"
+	// lossAll is the one loss no win goes on without.
+	lossAll winLoss = "win.loss.all"
+)
+
+// winWaiver is the losses the player has agreed to at a won mission's panel,
+// and the last one a win met. A win that meets a loss for the first time is
+// refused, the panel says what stays behind (mapWorld.refuseWin), and the
+// next Victory goes on without it: no loss refuses a win twice.
+type winWaiver struct {
+	waived []winLoss
+	last   winLoss
+}
+
+// leaves reports that the win goes on without loss. cause is for the log.
+func (in winInput) leaves(loss winLoss, cause string) bool {
+	if in.waiver == nil {
+		return false
+	}
+	fmt.Fprintln(os.Stderr, cause)
+	if loss != lossAll && slices.Contains(in.waiver.waived, loss) {
+		return true
+	}
+	in.waiver.last = loss
+	return false
 }
 
 // winState is what a row's writes leave for its exits: the identity of the
@@ -118,8 +159,14 @@ func (f *FrontEnd) winRows(seam bool) winRowSet {
 
 // finishWin is the one finisher of a won mission. It answers a positive
 // mission to open, zero beside the sentence that states what follows, or -1
-// beside the refusal.
+// beside the refusal. A refused win leaves the session as it stood, so the
+// next try starts from the same party, purse and pools.
 func (f *FrontEnd) finishWin(in winInput) (int, string) {
+	session := f.CampaignSession
+	var stood Town
+	if f.Town != nil {
+		stood = *f.Town
+	}
 	// The won World's mod globals enter the campaign store before the rows
 	// run, so a waiting party's stash written on the way holds them; a win
 	// the rows refuse puts the store back.
@@ -139,10 +186,18 @@ func (f *FrontEnd) finishWin(in winInput) (int, string) {
 	adjusted, err := f.adjustRegistry(in.n, in.party)
 	if err != nil {
 		line = fmt.Sprintf("mission %d won - adjust: %v", in.n, err)
-	} else {
+	}
+	if err == nil || in.leaves(lossChanges, line) {
+		if err != nil {
+			town.guest = records.clone()
+		}
 		next, line = f.finishWinRows(in)
 	}
+	if next < 0 {
+		f.CampaignSession = session
+	}
 	if next < 0 && town != nil {
+		*town = stood
 		_ = seatTownCarriers(townWinRefused, carrierTown{t: town, s: kept})
 		if adjusted {
 			town.guest = records
@@ -190,10 +245,14 @@ func carryWin(f *FrontEnd, in winInput, s *winState) string {
 		s.moved = keptMotions(in.w, s.source)
 	}
 	refused := f.CampaignSession.carryMissionHome(s.install, in.n, in.party, in.w, in.ids, in.roster, placed...)
-	if refused == "" {
-		f.keepMissionView(in.w)
+	if refused != "" {
+		if !in.leaves(lossParty, refused) {
+			return refused
+		}
+		f.CampaignSession.carryEntryHome(in.n, in.party, in.w, in.ids)
 	}
-	return refused
+	f.keepMissionView(in.w)
+	return ""
 }
 
 // bankWin holds for a win through the mission seam on a town the bank stands
@@ -285,7 +344,8 @@ func bankHome(f *FrontEnd, _ int) { releaseWorldAudio(f.runtimeAudio(), f.endLiv
 // record takes it; one the win did not carry home fell. A companion whom the
 // link's map placed from his record is recorded the same way, and one it
 // placed whom the registry holds dead fell. It refuses a win whose companion
-// did not come home.
+// did not come home, until the player goes on without him: his record then
+// stays as it was.
 func guestJoiner(f *FrontEnd, in winInput, s *winState) string {
 	g := s.id.record
 	s.members, s.fallen = nil, nil
@@ -298,7 +358,9 @@ func guestJoiner(f *FrontEnd, in winInput, s *winState) string {
 			c := mapload.CloneParty([]mapload.PartyMember{f.Carried[i]})[0]
 			s.members = append(s.members, &c)
 		} else if npc := g.mission.Companion(); npc != 0 && key == companionKey(npc) {
-			return fmt.Sprintf("mission %d won - companion %d did not come home", in.n, npc)
+			if refused := fmt.Sprintf("mission %d won - companion %d did not come home", in.n, npc); !in.leaves(lossCompanion, refused) {
+				return refused
+			}
 		} else if key != "" {
 			s.fallen = append(s.fallen, key)
 		}
@@ -318,7 +380,10 @@ func guestJoiner(f *FrontEnd, in winInput, s *winState) string {
 		}
 		placed := []mapload.PartyMember{mapload.CarryPlaced(in.roster[id], in.w, id)}
 		if err := carryKeptActors(in.w, s.source, placed, map[string]sim.EntityID{placed[0].ID: id}, s.moved); err != nil {
-			return fmt.Sprintf("mission %d won - %s did not come home: %v", in.n, key, err)
+			if refused := fmt.Sprintf("mission %d won - %s did not come home: %v", in.n, key, err); !in.leaves(lossCompanion, refused) {
+				return refused
+			}
+			continue
 		}
 		s.members = append(s.members, &placed[0])
 	}
@@ -334,9 +399,19 @@ func guestFollows(f *FrontEnd, in winInput, s *winState) bool {
 	return ok
 }
 
-// guestNext opens the next link with no town between, each member it names
-// again as she ended the won link.
+// guestNext opens the next link; the player may go on home without one that
+// cannot be opened.
 func guestNext(f *FrontEnd, in winInput, s *winState) (int, string) {
+	next, line := guestOnward(f, in, s)
+	if next < 0 && in.leaves(lossNext, line) {
+		return guestHome(f, in, s)
+	}
+	return next, line
+}
+
+// guestOnward opens the next link with no town between, each member it names
+// again as she ended the won link.
+func guestOnward(f *FrontEnd, in winInput, s *winState) (int, string) {
 	g, next := s.id.record, s.next
 	if g.main() || next.MainParty {
 		// The session holds the waiting party again, the link the main party
@@ -347,9 +422,17 @@ func guestNext(f *FrontEnd, in winInput, s *winState) (int, string) {
 		} else if err := guestReturn(f, g, g.withWaiting(g.mission, g.start, s.members...), g.fell(s.members, s.fallen)...); err != nil {
 			return -1, fmt.Sprintf("mission %d won - the waiting party did not come back: %v", in.n, err)
 		}
-		n, refused := f.startGuestMission(in.n, in.w, nil, nil, nil)
+		start := f.startAfterWin
+		if g.main() {
+			start = func(n int, w *sim.World) (int, string) { return f.startGuestMission(n, w, nil, nil, nil) }
+		}
+		n, refused := start(in.n, in.w)
 		if n == 0 {
-			return -1, fmt.Sprintf("mission %d won - %s", in.n, refused)
+			refused = fmt.Sprintf("mission %d won - %s", in.n, refused)
+			if g.main() {
+				return -1, refused
+			}
+			return 0, refused
 		}
 		return n, fmt.Sprintf("mission %d won - the party goes on to mission %d", in.n, n)
 	}
@@ -393,7 +476,20 @@ func guestHome(f *FrontEnd, in winInput, s *winState) (int, string) {
 		back = &guestMission{mission: g.mission, start: g.start}
 	}
 	if err := guestReturn(f, g, back, g.fell(s.members, s.fallen)...); err != nil {
-		return -1, fmt.Sprintf("mission %d won - the waiting party did not come back: %v", in.n, err)
+		refused := fmt.Sprintf("mission %d won - the waiting party did not come back: %v", in.n, err)
+		if !in.leaves(lossWaiting, refused) {
+			return -1, refused
+		}
+		// It comes back as it waited, with nothing of the won chain.
+		s.members = nil
+		if back = g.previous; back == nil && campaign {
+			back = &guestMission{mission: g.mission, start: g.start}
+		}
+		if err := guestReturn(f, g, back); err != nil {
+			refused = fmt.Sprintf("mission %d won - the waiting party cannot be read: %v", in.n, err)
+			in.leaves(lossAll, refused)
+			return -1, refused
+		}
 	}
 	if campaign {
 		if back.member == nil {
@@ -434,7 +530,19 @@ func chapterPlace(f *FrontEnd, in winInput, s *winState) (int, string) {
 	w := in.w
 	return f.CampaignSession.finishMission(s.install, in.n, in.party, w, in.ids, in.roster,
 		townArrival{carried: true, arrive: f.arriveInTown, welcome: f.addChapterCompanions,
-			guest: func(won int) (int, string) { return f.startGuestMission(won, w, nil, nil, nil) }})
+			guest: func(won int) (int, string) { return f.startAfterWin(won, w) }})
+}
+
+// startAfterWin opens the mod mission that follows won mission n once the
+// campaign's party is home. One that cannot open leaves the party in its
+// town, whose box tells the player; the cause goes to the log.
+func (f *FrontEnd) startAfterWin(n int, w *sim.World) (int, string) {
+	next, refused := f.startGuestMission(n, w, nil, nil, nil)
+	if next == 0 && refused != "" {
+		fmt.Fprintln(os.Stderr, refused)
+		f.TownScreen().(*townScreen).note = lossNextTown
+	}
+	return next, refused
 }
 
 func chapterRoute(f *FrontEnd, n, successor int) winRoute {

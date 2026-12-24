@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"againrom/internal/synth"
+	"againrom/pkg/mod"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
@@ -323,6 +324,65 @@ func TestTownRecordCarriesThePartysTownAcrossLoad(t *testing.T) {
 	for _, rec := range []*currentTowns{{Town: 3}, {Town: 2, Others: []currentTownState{{ID: 2}}}, {Town: 2, Others: []currentTownState{{ID: 1}, {ID: 1}}}} {
 		if err := bad.restoreTowns(rec); err == nil {
 			t.Errorf("record %+v restored", rec)
+		}
+	}
+}
+
+// A side mission won from one town leaves the building lists of a save made
+// in the other town, and a save that still names it opens: the offer is gone
+// and the campaign stands where it stood.
+func TestSaveFromTheOtherTownOpensAfterASideMissionIsWon(t *testing.T) {
+	// The second place of a mission offers it until the win and no longer.
+	two := townCampaign(t)
+	ch := two.Chapters[30]
+	ch.School = []int{31}
+	two.Chapters[30] = ch
+	tw := NewTown(two)
+	tw.Arrive()
+	if m, ok := tw.Take(TownShop, 0); !ok || m != 31 || !slices.Equal(offerMissions(tw.Offers(TownSchool)), []int{31}) {
+		t.Fatalf("the shop gave %d %v and the school offers %v, want 31 from both", m, ok, tw.Offers(TownSchool))
+	}
+	if tw.Won(31); len(tw.Offers(TownSchool)) != 0 {
+		t.Fatalf("the school still offers the won mission: %v", tw.Offers(TownSchool))
+	}
+
+	f := winRouteFirstFront(t, mod.MissionData{})
+	c := townCampaign(t)
+	c.Towns = travelBook(t, travelCatalog)
+	f.Campaign, f.Town = resolved(c, nil), NewTown(c)
+	f.Town.Arrive()
+	if !f.Town.travelTo(2) {
+		t.Fatal("the party cannot travel to East")
+	}
+	if m, ok := f.Town.Take(TownShop, 0); !ok || m != 31 {
+		t.Fatalf("East's shop take: %d %v", m, ok)
+	}
+	f.Town.Won(31)
+	if !f.Town.travelTo(1) {
+		t.Fatal("the party cannot travel to West")
+	}
+	s, label, err := f.Snapshot(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := f.ExportCurrentSave(s, label)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := campaignProjectionAt(c, 30)
+	old.InnNPC, old.InnMission, old.ShopMission = []uint16{9, 22, 90}, []uint16{31, 30, 0}, []uint16{31}
+	for name, file := range map[string][]byte{"new save": raw, "old save": originalSaveWithCampaign(t, 0, old)} {
+		g := &FrontEnd{InstallResources: f.InstallResources}
+		if name == "old save" {
+			g = &FrontEnd{InstallResources: InstallResources{Campaign: f.Campaign}}
+		}
+		if _, town, err := g.RestoreOriginal(file); err != nil || !town {
+			t.Fatalf("%s: LOAD %t %v", name, town, err)
+		}
+		if g.Town.townID() != 1 || g.Town.Chapter() != 30 || !slices.Equal(offerMissions(g.Town.chapterOffers(TownTavern)), []int{30, 0}) ||
+			len(g.Town.chapterOffers(TownShop)) != 0 {
+			t.Errorf("%s: town %d chapter %d, tavern %v shop %v; want town 1, chapter 30, tavern [30 0] and an empty shop", name,
+				g.Town.townID(), g.Town.Chapter(), g.Town.chapterOffers(TownTavern), g.Town.chapterOffers(TownShop))
 		}
 	}
 }

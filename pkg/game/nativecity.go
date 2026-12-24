@@ -448,7 +448,7 @@ func nativeCampaignProjectionForChapter(f *FrontEnd, s Snapshot, chapter int) (s
 	filterOffered := func(building TownBuilding, list []int) []int {
 		var out []int
 		for i, mission := range list {
-			if t.taken[offerRef{chapter, building, i}] {
+			if t.takenAnywhere(offerRef{chapter, building, i}) {
 				continue
 			}
 			out = append(out, mission)
@@ -637,7 +637,7 @@ func filterOfferedPaired(t *Town, chapter int, building TownBuilding, mission, n
 	}
 	var out pairedOffers
 	for i := 0; i < n; i++ {
-		if t.taken[offerRef{chapter, building, i}] {
+		if t.takenAnywhere(offerRef{chapter, building, i}) {
 			continue
 		}
 		out.mission = append(out.mission, mission[i])

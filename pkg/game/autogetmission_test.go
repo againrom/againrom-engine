@@ -199,4 +199,36 @@ func TestALoadedAutoGetMissionAtOrBelowTheMainTravelsToTheMain(t *testing.T) {
 	if !s.Town.Done(40) || next == 40 {
 		t.Errorf("terminal 0 at main 40: next %d done %v (%s); want the mission completed and no travel", next, s.Town.Done(40), msg)
 	}
+	// A mod's side missions 36 to 37 to 38 under main mission 40 follow each
+	// other, from a fresh hand-out and from a save that holds link 38, and the
+	// main mission completes after them.
+	chain := townCampaign(t)
+	chain.Side = append(chain.Side, 36, 37, 38)
+	chain.Auto[36], chain.Auto[37] = 37, 38
+	for _, tc := range []struct {
+		first  int
+		stored uint32
+	}{{36, 0xFFFFFFFF}, {37, 38}} {
+		projection := campaignProjectionAt(chain, 40)
+		projection.Children = []sav.CampaignRecord{{Mission: uint32(tc.first), Announced: true}}
+		projection.SelectedMission, projection.AutoGetMission = uint32(tc.first), tc.stored
+		progress, err := campaignProgressFromSAV(chain, projection)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := CampaignSession{Town: newTownFromCampaignProgress(chain, progress)}
+		for _, n := range []int{36, 37, 38, 40} {
+			if n < tc.first {
+				continue
+			}
+			want := 0
+			if n < 38 {
+				want = n + 1
+			}
+			next, msg := s.recordWin(chain, n, nil, nil, nil, nil, townArrival{arrive: func() {}, welcome: func(int) {}})
+			if next != want || !s.Town.Done(n) {
+				t.Errorf("chain from %d with %d stored: mission %d won: next %d done %v (%s), want next %d", tc.first, int32(tc.stored), n, next, s.Town.Done(n), msg, want)
+			}
+		}
+	}
 }

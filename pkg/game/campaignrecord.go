@@ -168,7 +168,11 @@ func (f *FrontEnd) campaignRecord(s Snapshot, kind campaignRecordKind) (sav.Camp
 				return sav.CampaignProjection{}, err
 			}
 		}
-		return f.overlayCampaignRecord(record, s, step.overlays, home), nil
+		record = f.overlayCampaignRecord(record, s, step.overlays, home)
+		if step.source != recordStated {
+			dropSpentOffers(f.Campaign.Value(), &record)
+		}
+		return record, nil
 	}
 	return s.Campaign, nil
 }

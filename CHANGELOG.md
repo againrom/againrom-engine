@@ -133,6 +133,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A companion such as Igles keeps his name after you load a save made inside a mission. Before, his card named only his trade, such as a swordsman.
 - [BASE] A save the original made at the moment your hero was struck down now opens. Before, it was refused.
 - [ROM2] A hired fighter in a mission is shown as a mercenary after a load, as in the original. Before, the card could name a peasant or a crossbowman.
+- [ROM1] With a mod that adds a second town, or gives one side mission out in two places, a save made after that mission is won opens. Saves already made this way open too. Before, they were refused.
+- [ROM1] After a load, the missions of a chain that a mod gives out in a town follow one another, and the main mission of the chapter can be finished. Before, a won mission began again and again; a save that holds this state plays on too.
+- [BASE] A won mission can always be left. When something cannot go home with you, such as a companion the map gave to somebody else, the victory window says so, and Victory chosen again goes on without it. Before, Victory did nothing more.
+- [ROM1] A mission that a mod offers in two places leaves both as soon as it is won. Before, the second place went on showing it until the next load.
+- [ROM1] When the next mission of a mod story cannot open after a win, a window in the town says so.
 - [BASE] In a network game the host can turn to another map and back while a map is being sent: it is sent again. Before, it never came and the host could not start it.
 
 ### For map makers and modders

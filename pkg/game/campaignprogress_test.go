@@ -442,8 +442,6 @@ func TestEveryRestoredPreTownMainStaysClosedUntilTheCampaignBoundary(t *testing.
 
 func TestCampaignProjectionRejectsEveryDeadCandidateAtomically(t *testing.T) {
 	c, base := restoredCampaignFixture()
-	c.Side = append(c.Side, 52)
-	c.Chapters[52] = Chapter{Mission: 52}
 	cases := []struct {
 		name   string
 		mutate func(*sav.CampaignProjection)

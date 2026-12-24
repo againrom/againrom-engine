@@ -79,6 +79,20 @@ func (t *Town) selectTownState(id int) bool {
 	return true
 }
 
+// takenAnywhere reports that a building of any town handed out element r: the
+// campaign's lists, which a SAVE writes, are one for all its towns.
+func (t *Town) takenAnywhere(r offerRef) bool {
+	if t.taken[r] {
+		return true
+	}
+	for _, s := range t.others {
+		if s.taken[r] {
+			return true
+		}
+	}
+	return false
+}
+
 // checkTowns refuses a catalog the campaign cannot play through: a chapter
 // town opening after a mission the campaign does not hold, towns open from
 // the start that offer no mission, or a town that can never open. A town

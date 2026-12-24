@@ -118,21 +118,27 @@ func pruneUndeclaredMissions(c Campaign, in *sav.CampaignProjection) []int {
 	if n := int(in.SelectedMission); n > 0 && n != int(in.Main.Mission) && slices.Contains(dropped, n) {
 		in.SelectedMission = in.Main.Mission
 	}
+	dropCandidates(in, func(n int) bool {
+		if declared(n) {
+			return false
+		}
+		drop(n)
+		return true
+	})
+	return dropped
+}
+
+// dropCandidates drops from the inn, school and shop lists of in each
+// mission gone reports, an inn row together with its NPC.
+func dropCandidates(in *sav.CampaignProjection, gone func(n int) bool) {
 	candidates := func(values []uint16) []uint16 {
-		return slices.DeleteFunc(slices.Clone(values), func(v uint16) bool {
-			if v == 0 || declared(int(v)) {
-				return false
-			}
-			drop(int(v))
-			return true
-		})
+		return slices.DeleteFunc(slices.Clone(values), func(v uint16) bool { return v != 0 && gone(int(v)) })
 	}
 	var npcs, missions []uint16
 	for i := range max(len(in.InnNPC), len(in.InnMission)) {
 		if i < len(in.InnMission) {
 			v := in.InnMission[i]
-			if v != 0 && !declared(int(v)) {
-				drop(int(v))
+			if v != 0 && gone(int(v)) {
 				continue
 			}
 			missions = append(missions, v)
@@ -143,7 +149,25 @@ func pruneUndeclaredMissions(c Campaign, in *sav.CampaignProjection) []int {
 	}
 	in.InnNPC, in.InnMission = npcs, missions
 	in.TCMission, in.ShopMission = candidates(in.TCMission), candidates(in.ShopMission)
-	return dropped
+}
+
+// spentOffer reports that no building can hand out mission n of the campaign
+// any more while it stands on main mission main: n is won or aged out, so it
+// has no live record, and it is no later main mission. A mod's second place
+// for a mission still names it after its win. The town's shelves, the writer
+// and the loader share this one rule.
+func (c Campaign) spentOffer(n, main int, live bool) bool {
+	later := n > main && n%mainMissionStride == 0 && containsMission(c.Main, n)
+	return c.holds(n) && n != main && !later && !live
+}
+
+// dropSpentOffers drops each spent offer from the building lists of in, so a
+// save written with one opens.
+func dropSpentOffers(c Campaign, in *sav.CampaignProjection) {
+	dropCandidates(in, func(n int) bool {
+		return c.spentOffer(n, int(in.Main.Mission),
+			slices.ContainsFunc(in.Children, func(r sav.CampaignRecord) bool { return int(r.Mission) == n }))
+	})
 }
 
 // pruneUndeclaredPlaces is pruneUndeclaredMissions for a bank campaign's

@@ -336,6 +336,30 @@ func autoGetMissionValue(c Campaign, n int) uint32 {
 	return 0xFFFFFFFF
 }
 
+// routedAutoGet is the AutoGetMission a campaign standing on main mission
+// main holds for a value v it is given. A value at or below main sends the
+// party back at every mission's end (missionEndTravel), which only a value of
+// the file's own may do. The link of a side mission is a mod's and is followed
+// at that mission's win, so main's own value stands in its place; a save that
+// holds such a link is routed the same way.
+func (c Campaign) routedAutoGet(main int, v uint32) uint32 {
+	next := int(int32(v))
+	if next == -1 || next > main {
+		return v
+	}
+	for n, to := range c.Auto {
+		if to == next && !containsMission(c.Main, n) {
+			return autoGetMissionValue(c, main)
+		}
+	}
+	for n, links := range c.Links {
+		if !containsMission(c.Main, n) && slices.ContainsFunc(links, func(l mod.AutoLink) bool { return l.Mission == next }) {
+			return autoGetMissionValue(c, main)
+		}
+	}
+	return v
+}
+
 // Offer is the answer to "what follows this mission": the mission number, and
 // whether naming it is this tree's own placeholder or the campaign's own.
 type Offer struct {

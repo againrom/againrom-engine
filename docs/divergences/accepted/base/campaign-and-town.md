@@ -1,0 +1,7 @@
+# Divergences: campaign and town
+
+State: accepted, open to change. Game: both games and the engine's own surfaces. Row format: `docs/divergences/README.md`.
+
+| ID | Subsystem | Owner directive | ROM1 behaviour (claims) | Implemented behaviour | Type | Reason | Revisit condition | Status |
+|---|---|---|---|---|---|---|---|---|
+| DIV-7385 | mission end / a win that cannot carry everything home, both games | - | `PARTY-ENDCULL-026` (High / Medium / Unknown): the mission-end cull keeps an actor by its type and tests nothing that could refuse the win. The original has no mod missions, companion parties or waiting parties | A win that cannot carry something leaves the session as it stood, and the success panel says in plain words what stays behind; Victory chosen again finishes the mission without it, and each cause refuses once. A party that cannot leave as it stands comes home as it entered the mission or was loaded in it, with the map's purse; a companion who did not come back keeps his record from before; a next part that cannot open is passed over, and where the party is home already a box in the town says so. Only a waiting party that cannot be read at all keeps the mission open: the panel says to load an earlier game | DEVIATION | A refused win closed the panel for good and locked the player in a won mission | A cause of a refused win is shown to be impossible, or its loss can be carried home | OPEN |

@@ -63,16 +63,19 @@ type townScreen struct {
 	// hiresPending says a squad was hired in the inn and waits for the party to
 	// leave it.
 	hiresPending bool
-	adapter      townCampaignAdapter
-	defaults     *town.Description
-	composed     *townSceneState
-	mapRoute     *worldMapPage
-	mapArt       func() *worldMapAssets
-	worldMapOf   *secondCampaign
-	worldMapAt   *secondMapOpening
-	start        func() error
-	tags         eventTags
-	tip          roomTip
+	// note is what the last win could not bring here, told in the town's box
+	// until the player closes it.
+	note       winLoss
+	adapter    townCampaignAdapter
+	defaults   *town.Description
+	composed   *townSceneState
+	mapRoute   *worldMapPage
+	mapArt     func() *worldMapAssets
+	worldMapOf *secondCampaign
+	worldMapAt *secondMapOpening
+	start      func() error
+	tags       eventTags
+	tip        roomTip
 
 	// shopController is the shop page; its session and install are the
 	// screen's campaign state and install too.
@@ -222,7 +225,7 @@ func (t *townScreen) resetForNewGame() {
 	if t == nil {
 		return
 	}
-	t.hiresPending = false
+	t.hiresPending, t.note = false, ""
 	t.dropMissionShop()
 	t.packPlaces = nil // after the visit gave back the screen it stood over
 	t.destroyRoomAudio()

@@ -839,8 +839,9 @@ func (t *Town) Offers(b TownBuilding) []TownOffer { return t.offersHeard(b, nil)
 func (t *Town) offersHeard(b TownBuilding, heard []int) []TownOffer {
 	// A campaign of several towns shows each town its own rows, and a row
 	// that waits for a win shows once the campaign holds it.
+	r := t.currentRecords()
 	out := slices.DeleteFunc(t.chapterOffers(b), func(o TownOffer) bool {
-		return !t.handedHere(b, o.NPC, o.Mission) || !t.shows(b, o.NPC, o.Mission)
+		return t.camp.spentOffer(o.Mission, r.main.mission, r.record(o.Mission) != nil) || !t.handedHere(b, o.NPC, o.Mission) || !t.shows(b, o.NPC, o.Mission)
 	})
 	if b != TownTavern || len(out) < 2 {
 		return out
@@ -948,10 +949,8 @@ func (t *Town) chapterOffers(b TownBuilding) []TownOffer {
 // (0, false), and that NPC can be spoken to again. Everything else is
 // consumed and answers its mission.
 //
-// A MISSION ALREADY WON IS STILL CONSUMED and still answers, because the entry
-// is the building's and the win is the player's: leaving it on the shelf would
-// offer him a mission he has finished for the rest of the chapter. It does not
-// reach the available list, which Available's own filter already refuses.
+// A mission won while another row still names it is offered no more
+// (spentOffer), and its row is refused here too.
 //
 // The index is the stable label returned by Offers. Ordinary compacted
 // arrays translate that label to the current row before consumption.

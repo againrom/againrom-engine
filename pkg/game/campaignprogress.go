@@ -130,7 +130,9 @@ func validateCampaignLocation(c Campaign, p *campaignProgress, mission int, sour
 
 // campaignProgressFromSAV validates the complete projection before returning
 // any state. Callers install only the returned value, so a malformed field set
-// cannot partially replace a running campaign. AutoGetMission and
+// cannot partially replace a running campaign. An offer of a mission already
+// spent leaves its list (dropSpentOffers). AutoGetMission (but for a mod's
+// side link, routedAutoGet) and
 // LastMission are carried as loaded: the original's reader stores them raw and
 // only a main record loaded above the current one replaces them (SAV-1330).
 func campaignProgressFromSAV(c Campaign, in sav.CampaignProjection) (*campaignProgress, error) {
@@ -142,6 +144,7 @@ func campaignProgressFromSAV(c Campaign, in sav.CampaignProjection) (*campaignPr
 			len(in.MercenaryWorking), len(in.MercenaryPristine), len(in.MercenaryHired))
 	}
 
+	dropSpentOffers(c, &in)
 	p := &campaignProgress{
 		campaignRecords:  campaignRecords{main: progressRecordFromSAV(in.Main)},
 		mercenaries:      intsFromU16(in.Mercenaries),
@@ -151,7 +154,7 @@ func campaignProgressFromSAV(c Campaign, in sav.CampaignProjection) (*campaignPr
 		tcMission:        intsFromU16(in.TCMission),
 		shopMission:      intsFromU16(in.ShopMission),
 		selected:         int(in.SelectedMission),
-		autoGet:          in.AutoGetMission,
+		autoGet:          c.routedAutoGet(int(in.Main.Mission), in.AutoGetMission),
 		last:             int(in.LastMission),
 		firstMapPoint:    in.FirstMapPoint,
 		missionTime:      in.MissionTime,
@@ -420,7 +423,7 @@ func (p *campaignProgress) follow(c Campaign, mission int) {
 	} else {
 		p.campaignRecords.follow(c, mission)
 		p.selected = mission
-		p.autoGet = autoGetMissionValue(c, mission)
+		p.autoGet = c.routedAutoGet(p.main.mission, autoGetMissionValue(c, mission))
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 // fallenBodyWinMission is mission 20 of the continuity fixture campaign, whose
@@ -202,5 +203,40 @@ func TestAMemberAtMinusTenAtTheWinDoesNotCrossToTheNextMission(t *testing.T) {
 	if owned != 2 || !companion.Alive() || companion.HP != companion.MaxHP || !slices.Contains(companionPack, eqBowCode) {
 		t.Fatalf("mission %d opens %d player actors, companion 3 at health %d/%d carrying %v: want two, her at full health with the bow",
 			f.Town.Chapter(), owned, companion.HP, companion.MaxHP, companionPack)
+	}
+}
+
+// A companion a script gave to another player does not come home from his own
+// mission. The first Victory leaves the session as it stood and the success
+// panel says so; the next one goes on, with no record of him.
+func TestARefusedWinSaysWhatStaysAndTheNextVictoryGoesOn(t *testing.T) {
+	f := campaignFlowFront(t, campaignFlowRows(t, campaignFlowRow(10, "guest = 22\nchapter = 30")))
+	openMissionFlow(t, f, 10)
+	mw, town, carried := f.live, f.Town, winRouteParty(f.Carried)
+	mw.mission.departed = map[sim.EntityID]bool{mw.mission.ids[0]: true}
+	mw.latchOutcome(sim.OutcomeWon, lossCause{})
+	mw.showOutcome()
+	victory := f.continuity(10, mw.mission.state, mw.advanceNotice)
+	dest, _, _ := victory(ui.NoticeVictory)
+	text, kind, up := f.LiveNotice()
+	if dest != ui.NoticeStay || !up || kind != ui.NoticeSuccess || text != (words.Book{}).Text(string(lossCompanion)) {
+		t.Fatalf("the first Victory went to %v with panel %t %v %q, want the panel naming the companion", dest, up, kind, text)
+	}
+	if f.live != mw || f.Town != town || f.Town.Done(10) || winRouteParty(f.Carried) != carried {
+		t.Fatalf("the refused win changed the session: party %s, want %s", winRouteParty(f.Carried), carried)
+	}
+	dest, line, _ := victory(ui.NoticeVictory)
+	if dest == ui.NoticeStay || !f.Town.Done(10) || f.Town.Chapter() != 20 || f.Town.guest != nil {
+		t.Fatalf("the second Victory went to %v (%s): done %t chapter %d waiting %v", dest, line, f.Town.Done(10), f.Town.Chapter(), f.Town.guest)
+	}
+	// What a win could not open is told in the town, once.
+	screen := f.TownScreen().(*townScreen)
+	screen.closeWorldMap()
+	screen.note = lossNextTown
+	if got := screen.TownBox(); got != (words.Book{}).Text(string(lossNextTown)) {
+		t.Fatalf("the town's box says %q", got)
+	}
+	if screen.CloseTownBox(); screen.TownBox() != "" {
+		t.Fatal("the town's box stays after Ok")
 	}
 }
