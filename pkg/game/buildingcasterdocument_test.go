@@ -188,13 +188,13 @@ func TestApplyOriginalBuildingCastersRules(t *testing.T) {
 	}
 	setHealth(50)
 	w.DeclareBuildingCasters(nil)
-	applyOriginalBuildingCasters(&Mission{Map: m, World: w}, nil)
+	applyOriginalBuildingCasters(&Mission{Map: m, World: w}, nil, nil)
 	checkCasterList(t, "standing", w.BuildingCasters(), casterFixtureFromMap())
 	setHealth(0)
-	applyOriginalBuildingCasters(&Mission{Map: m, World: w}, nil)
+	applyOriginalBuildingCasters(&Mission{Map: m, World: w}, nil, nil)
 	checkCasterList(t, "down", w.BuildingCasters())
 	setHealth(50)
-	applyOriginalBuildingCasters(&Mission{Map: m, World: w}, []sav.VirtualCaster{{Reach: 4, Spell: 7, Power: 1, X: 5, Y: 6, Cell: casterFixtureCell}})
+	applyOriginalBuildingCasters(&Mission{Map: m, World: w}, nil, []sav.VirtualCaster{{Reach: 4, Spell: 7, Power: 1, X: 5, Y: 6, Cell: casterFixtureCell}})
 	checkCasterList(t, "file", w.BuildingCasters(), sim.BuildingCaster{X: 5, Y: 6, Spell: 7, Power: 1, Reach: 4, Owner: 1, Cell: casterFixtureCell})
 
 	first, err := sim.NewStockedSpelledWorld(1, sim.Bounds{Width: 20, Height: 20}, sim.ModeCanonical, sim.Terrain{}, nil, nil, sim.Relations{}, nil, nil, nil)
@@ -205,8 +205,8 @@ func TestApplyOriginalBuildingCastersRules(t *testing.T) {
 	// leaf hold, and its SAVE says it carried none (UNIT-615).
 	first.DeclareBuildingCasters([]sim.BuildingCaster{casterFixtureFromMap()})
 	checkCasterList(t, "first game's map start", first.BuildingCasters(), casterFixtureFromMap())
-	applyOriginalBuildingCasters(&Mission{Map: m, World: first}, []sav.VirtualCaster{{Reach: 4, Spell: 7, Cell: casterFixtureCell}})
-	restoreCurrentBuildingCasters(first, &currentActionData{BuildingCastersWritten: true, BuildingCasters: []sim.BuildingCaster{casterFixtureFromMap()}})
+	applyOriginalBuildingCasters(&Mission{Map: m, World: first}, &currentActionData{BuildingCastersWritten: true, BuildingCasters: []sim.BuildingCaster{casterFixtureFromMap()}},
+		[]sav.VirtualCaster{{Reach: 4, Spell: 7, Cell: casterFixtureCell}})
 	checkCasterList(t, "first game's LOAD", first.BuildingCasters())
 	if first.SavesBuildingCasters() {
 		t.Fatal("a first-game world saves its casters")

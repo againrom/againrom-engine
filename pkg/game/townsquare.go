@@ -160,8 +160,8 @@ var townConditions = map[string]func(t *townScreen) bool{
 	"room-speech": func(t *townScreen) bool { return t.speech.voice != nil && t.speech.voice.Playing() },
 	// A session map's Inn shows its quest cards and Get and About quest; a
 	// town's Inn its campaign seats and Sleep, Hire and Talk.
-	"map-quests": func(t *townScreen) bool { return t.questPage() },
-	"town-inn":   func(t *townScreen) bool { return !t.questPage() },
+	"map-quests": func(t *townScreen) bool { return t.pageBoard().plaques == "map-quests" },
+	"town-inn":   func(t *townScreen) bool { return t.pageBoard().plaques == "town-inn" },
 	"shelf-0":    bankCondition(func(c *secondCampaign) bool { return c.shop.category == 0 }),
 	"shelf-1":    bankCondition(func(c *secondCampaign) bool { return c.shop.category == 1 }),
 	"shelf-2":    bankCondition(func(c *secondCampaign) bool { return c.shop.category == 2 }),

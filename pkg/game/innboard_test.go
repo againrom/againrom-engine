@@ -14,7 +14,7 @@ import (
 // one page path; a row without a board does not.
 func TestInnRowAsDataBuildsTheBoardPage(t *testing.T) {
 	const mode town.InnMode = "testboard"
-	hostInnProfiles[mode] = &innProfile{board: innBoard{cards: true, awardCaption: map[int]int{1: 2}, awardColumns: 4}}
+	hostInnProfiles[mode] = &innProfile{board: innBoard{plaques: "map-quests", awardCaption: map[int]int{1: 2}, awardColumns: 4}}
 	defer delete(hostInnProfiles, mode)
 	s := &townScreen{visit: &missionShopVisit{inn: mode}}
 	if !s.questPage() {
@@ -38,8 +38,8 @@ func TestInnRowAsDataBuildsTheBoardPage(t *testing.T) {
 func TestInnRowGivenABoardShowsItsPageCaptionsAndActions(t *testing.T) {
 	const mode town.InnMode = "testboard"
 	row := *hostInnProfiles[innSessionMode]
-	row.board = innBoard{cards: true, visitPage: true, awardColumns: 2,
-		awardCaption: map[int]int{mainSlotGetQuest: mainSlotAboutAward, mainSlotAboutQuest: mainSlotGetAward}}
+	row.board.awardColumns = 2
+	row.board.awardCaption = map[int]int{mainSlotGetQuest: mainSlotAboutAward, mainSlotAboutQuest: mainSlotGetAward}
 	hostInnProfiles[mode] = &row
 	defer delete(hostInnProfiles, mode)
 	c := visitCasesOf(67)[1]

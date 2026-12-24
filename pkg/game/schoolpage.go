@@ -142,9 +142,7 @@ func (t *townScreen) schoolPanelClass() int {
 // Selection, hit-testing, app update ticks, and snapshot reads cannot advance
 // a room page.
 func (t *townScreen) AdvanceTownSurfaceAnimation() {
-	if t.questPage() {
-		t.rewardStars++
-	}
+	t.pageBoard().painted(t)
 	if t.inTavernInterior() {
 		sc := t.roomView("tavern").scene()
 		if t.advanceUnlessTalk(sc) {

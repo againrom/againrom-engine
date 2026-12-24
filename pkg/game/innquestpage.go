@@ -34,11 +34,28 @@ const (
 	questRegionSide     = 5
 )
 
-// questPage reports whether the shown page seats its board's cards.
-func (t *townScreen) questPage() bool { return t.pageBoard().cards }
+// questSeatGrid is the room's quest card grid, laid out as the reward list's
+// cells while the page lists a reward; a room without one keeps its own.
+func questSeatGrid(t *townScreen, r *town.RoomSpec) *town.SeatSpec {
+	if r.QuestSeats == nil {
+		return r.Seats
+	}
+	if !t.rewardPage() {
+		return r.QuestSeats
+	}
+	grid := *r.QuestSeats
+	cols, side := t.pageBoard().awardColumns, ui.ShopCellSide
+	grid.Columns, grid.Rows = cols, (grid.Columns*grid.Rows+cols-1)/cols
+	// A reward cell is the shop's cell: its side, from the grid's corner
+	// nearest the page's foot.
+	first := grid.First
+	grid.First = town.Rect{first[0], first[3] - side, first[0] + side, first[3]}
+	grid.Step, grid.RowStep = town.Point{side, 0}, town.Point{0, -side}
+	return &grid
+}
 
 // pageRoom is room r as the page shows it now: only the buttons whose
-// condition holds, and on a quest card page the quest card grid as its seats.
+// condition holds, and the seat grid of the page's board.
 func (t *townScreen) pageRoom(r *town.RoomSpec) *town.RoomSpec {
 	if r == nil {
 		return nil
@@ -50,20 +67,7 @@ func (t *townScreen) pageRoom(r *town.RoomSpec) *town.RoomSpec {
 			out.Buttons = append(out.Buttons, b)
 		}
 	}
-	if b := t.pageBoard(); b.cards && r.QuestSeats != nil {
-		out.Seats = r.QuestSeats
-		if t.rewardPage() {
-			grid := *r.QuestSeats
-			cols, side := b.awardColumns, ui.ShopCellSide
-			grid.Columns, grid.Rows = cols, (grid.Columns*grid.Rows+cols-1)/cols
-			// A reward cell is the shop's cell: its side, from the grid's
-			// corner nearest the page's foot.
-			first := grid.First
-			grid.First = town.Rect{first[0], first[3] - side, first[0] + side, first[3]}
-			grid.Step, grid.RowStep = town.Point{side, 0}, town.Point{0, -side}
-			out.Seats = &grid
-		}
-	}
+	out.Seats = t.pageBoard().grid(t, r)
 	return &out
 }
 
@@ -682,27 +686,14 @@ func (t *townScreen) questPortrait(w *sim.World, o sim.InnOption) *image.RGBA {
 	return nil
 }
 
-// ActivateTownSquare is a double click on a seat: the Get button's action on a
+// ActivateTownSquare is a double click on a seat: the row's verb on it, Get on a
 // quest card; in a second-game town inn Hire or Fire on a hire seat and Talk on
 // another (R2-ENGINE-5071).
-func (t *townScreen) ActivateTownSquare(i int) ui.TownAction {
-	if !t.questPage() {
-		p := t.innProfile()
-		seats, _ := t.innPageSeats()
-		if k := t.composed.seat; k >= 0 && k < len(seats) {
-			return t.innAction(p, &seats[k], p.seatVerb)
-		}
-		return ui.TownAction{}
-	}
-	d := t.townDescription()
-	r := t.pageRoom(d.Room(t.roomName()))
-	if r == nil {
-		return ui.TownAction{}
-	}
-	for b := range r.Buttons {
-		if verb, ok := innButtonVerb(r.Buttons[b].Name); ok && verb == innGet {
-			return t.TownSquareButton(b)
-		}
+func (t *townScreen) ActivateTownSquare(int) ui.TownAction {
+	p := t.innProfile()
+	seats, _ := t.innPageSeats()
+	if k := t.composed.seat; k >= 0 && k < len(seats) {
+		return t.innAction(p, &seats[k], p.seatVerb)
 	}
 	return ui.TownAction{}
 }

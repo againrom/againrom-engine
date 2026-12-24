@@ -118,7 +118,7 @@ func originalFileSources() []originalFileSource {
 		{
 			name: "building caster list",
 			adoptMission: func(src *originalSource, ms *Mission) {
-				applyOriginalBuildingCasters(ms, src.virtualCasters)
+				applyOriginalBuildingCasters(ms, src.campaign.actions, src.virtualCasters)
 			},
 		},
 		{

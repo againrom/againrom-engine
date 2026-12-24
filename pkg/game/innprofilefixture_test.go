@@ -13,6 +13,9 @@ func secondInnProfile() innProfile {
 	return hostInnProfile(townDescriptions["rom2-town1"].Host.Inn)
 }
 
+// questPage reports whether the shown page shows the quest cards' plaques.
+func (t *townScreen) questPage() bool { return t.pageBoard().plaques == "map-quests" }
+
 // The inn page hire button's Hire and Fire caption slots (R2-ENGINE-246).
 const (
 	secondInnHireCaption = 258

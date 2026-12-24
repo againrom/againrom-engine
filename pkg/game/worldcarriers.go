@@ -455,9 +455,6 @@ func worldCarrierSet() []worldCarrier {
 			decode: map[carrierRecord]func(carrierDecode) error{
 				selectionRecord: func(c carrierDecode) error { return matchCurrentBookSelection(c.state.Document, c.actions) }},
 			writer: func(c carrierSave) error { return finalizeCurrentBookSelection(c.doc) }},
-		{home: "World building casters, carried by the actions leaf of the engine's document",
-			decode: map[carrierRecord]func(carrierDecode) error{
-				actionsRecord: func(c carrierDecode) error { restoreCurrentBuildingCasters(c.ms.World, c.actions); return nil }}},
 		{home: "World carrier absence: cell tails, cell records, motion cells, Sack keys and blocks",
 			decode: map[carrierRecord]func(carrierDecode) error{
 				actionsRecord: func(c carrierDecode) error {

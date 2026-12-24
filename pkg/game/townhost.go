@@ -39,10 +39,9 @@ func (t *townScreen) AtTownShop() bool {
 }
 
 // AtTownSquare reports whether the screen draws its square or a room page. A
-// campaign map's Inn shows its delivery list; an Inn whose board names a
-// visit page, as a session map's does, shows it.
+// campaign map's Inn, whose visit names no inn mode, shows its delivery list.
 func (t *townScreen) AtTownSquare() bool {
-	if t == nil || t.visit != nil && t.visit.building.Class == sim.VisitInn && !t.pageBoard().visitPage {
+	if t == nil || t.visit != nil && t.visit.building.Class == sim.VisitInn && t.visit.inn == "" {
 		return false
 	}
 	d, room, loaded := t.composedRoom()

@@ -117,14 +117,12 @@ func (t *townScreen) roomTipRules() ui.TipRooms {
 	return ui.TipRooms{}
 }
 
-// roomTipRow is room's row of the game's tip table in the current town, nil
-// when the room shows no tip.
-func (t *townScreen) roomTipRow(room string) *ui.TipRow {
-	if t.pageBoard().hidesTip {
-		// A board's cards replace the seats to hire: the town Inn's tip on
-		// them is not shown over the cards.
-		return nil
-	}
+// roomTipRow is the row of room's tip on the shown page, nil when it shows
+// none.
+func (t *townScreen) roomTipRow(room string) *ui.TipRow { return t.pageBoard().tip(t, room) }
+
+// townTipRow is room's row of the game's tip table in the current town.
+func (t *townScreen) townTipRow(room string) *ui.TipRow {
 	town := ""
 	if d := t.townDescription(); d != nil {
 		town = d.Town

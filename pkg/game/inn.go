@@ -13,13 +13,25 @@ import (
 	"againrom/pkg/ui"
 )
 
-// innTalkText is an inn profile's town conversation text source: a path
-// row reads the first game's file the town names; a section row reads a
-// section key of the town text file. Every row names both fields.
-type innTalkText struct {
-	section bool
-	hireKey string
+// innTalkWay is how an Inn row holds a seat's talk. ask is the press of Talk:
+// it fills the request and asks a sound that comes before the talk; heard asks
+// the sound a talk takes once it has opened or failed. text reads the talk's
+// text and turn moves the screen to the talk, answering whether a talk was
+// open before.
+type innTalkWay struct {
+	ask   func(t *townScreen, seat *innSeat, req *innTalkRequest)
+	heard func(t *townScreen)
+	text  func(t *townScreen, req innTalkRequest) ([]byte, error)
+	turn  func(t *townScreen, req innTalkRequest, wasOpen bool) bool
 }
+
+// fileTalk reads the first game's file the town names; sectionTalk reads a
+// section of the town text file.
+var (
+	fileTalk = innTalkWay{ask: (*townScreen).askFileTalk, text: (*townScreen).fileTalkText, turn: (*townScreen).turnToFileTalk,
+		heard: func(t *townScreen) { t.raiseRoomEvent(roomTavern, roomEventTalk) }}
+	sectionTalk = innTalkWay{ask: (*townScreen).askSectionTalk, heard: noTownEffect, text: (*townScreen).sectionTalkText, turn: (*townScreen).turnToSectionTalk}
+)
 
 // innProfile is one Inn row; every row names every field. actors are the
 // ways the row finds the person behind a seat's NPC number, tried in order.
@@ -27,18 +39,19 @@ type innTalkText struct {
 // the visit or of the talk options. pressHire is the press of a hire seat and
 // seatVerb the verb of a double click on any seat. opening and opened run
 // before and after a talk opens; a talk that waits for a reply runs neither,
-// and the reply that takes its mission runs taken's answer.
+// and the reply that takes its mission runs taken's answer. exitPress is the
+// press of the Exit plaque and leave the way out of the page.
 type innProfile struct {
-	talkers                     func(home *Town, options []innOffer, heard []int) []innSeat
-	actors                      []innActorSource
-	pressHire                   func(t *townScreen, npc int) ui.TownAction
-	seatVerb                    innVerb
-	opening, opened             func(t *townScreen, req innTalkRequest)
-	taken                       func(t *townScreen, req innTalkRequest) func()
-	leaveScene, soundBeforeTalk bool
-	hire                        *hireProfile
-	talkText                    innTalkText
-	rows                        innRowProfile
+	talkers          func(home *Town, options []innOffer, heard []int) []innSeat
+	actors           []innActorSource
+	pressHire        func(t *townScreen, npc int) ui.TownAction
+	seatVerb         innVerb
+	opening, opened  func(t *townScreen, req innTalkRequest)
+	taken            func(t *townScreen, req innTalkRequest) func()
+	exitPress, leave func(t *townScreen)
+	hire             *hireProfile
+	talk             innTalkWay
+	rows             innRowProfile
 	// The page: the list of seats and how many are hires, the room page's
 	// seat inputs and selected person, the main-text slot of the mark a
 	// hired or GIVEN seat shows and the caption placement it shows in (nil:
@@ -53,28 +66,42 @@ type innProfile struct {
 	board          innBoard
 }
 
-// innBoard is what a map visit's Inn page shows of its row; the zero board
-// is a page of the room's own seats, captions and tip. cards: the page
-// seats its cards in the room's quest seat grid under the map-quests
-// plaques. visitPage: a map visit shows this page, not the delivery list.
-// hidesTip: the room's tip is not shown. awardCaption: the main text row
-// each caption takes while the page lists a reward; awardColumns: the
-// reward list's cells per row (the list takes the cards' first cell and
-// steps).
+// innBoard is what an Inn row's page shows and answers. plaques is the
+// condition the room's description names on this page's buttons; grid is the
+// room's seat grid the page seats its list in; painted runs at each paint; tip
+// is a room's tip row, nil for none. awardCaption: the main text row each
+// caption takes while the page lists a reward; awardColumns: the reward list's
+// cells per row (the list takes the cards' first cell and steps).
 type innBoard struct {
-	cards, visitPage, hidesTip bool
-	awardCaption               map[int]int
-	awardColumns               int
+	plaques      string
+	grid         func(t *townScreen, r *town.RoomSpec) *town.SeatSpec
+	painted      func(t *townScreen)
+	tip          func(t *townScreen, room string) *ui.TipRow
+	awardCaption map[int]int
+	awardColumns int
 }
 
-// pageBoard is the shown page's board: its row's on a map visit's page, the
-// zero board on any other page.
+// campaignBoard is a page of the room's own seats, captions and tip;
+// questBoard is a page of quest cards, whose seats are none to hire: the town
+// Inn's tip on them is not shown over the cards.
+var (
+	campaignBoard = innBoard{plaques: "town-inn", grid: func(_ *townScreen, r *town.RoomSpec) *town.SeatSpec { return r.Seats },
+		painted: noTownEffect, tip: (*townScreen).townTipRow, awardCaption: nil, awardColumns: 0}
+	questBoard = innBoard{plaques: "map-quests", grid: questSeatGrid, painted: func(t *townScreen) { t.rewardStars++ },
+		tip: func(*townScreen, string) *ui.TipRow { return nil }, awardColumns: 3,
+		awardCaption: map[int]int{mainSlotGetQuest: mainSlotGetAward, mainSlotAboutQuest: mainSlotAboutAward}}
+)
+
+// pageBoard is the shown page's board.
 func (t *townScreen) pageBoard() innBoard {
-	if t == nil || t.visit == nil {
-		return innBoard{}
+	if t == nil {
+		return hostInnProfile(town.InnChapter).board
 	}
 	return t.innProfile().board
 }
+
+// noTownEffect is a row's answer to a moment it takes no part in.
+func noTownEffect(*townScreen) {}
 
 // keepFont is the page font of a page that draws in the page's own font.
 func keepFont(_ *InstallResources, base *text.Font) *text.Font { return base }
@@ -128,8 +155,8 @@ type innRowProfile struct {
 // talk seat, then the exit. The chapter's rows are its talk seats only, one
 // with nothing to say listed and choosable, which is REG-SCN-064's zero arm.
 // The session row is the bank's with the session map Inn's page: its quest
-// cards as seats, the GIVEN mark in the card font, no card selected at entry
-// and the session board.
+// cards as seats, Get on a double click, the GIVEN mark in the card font, no
+// card selected at entry and the quest board.
 var hostInnProfiles map[town.InnMode]*innProfile
 
 // The rows are set in init: their seat functions reach the profile lookup,
@@ -138,27 +165,26 @@ func init() {
 	hostInnProfiles = map[town.InnMode]*innProfile{
 		town.InnChapter: {talkers: offerTalkers, actors: []innActorSource{actorTokens}, pressHire: pressSquadHire, seatVerb: innNoVerb,
 			opening: (*townScreen).joinAtOpen, opened: (*townScreen).queueOffer, taken: (*townScreen).offerTaken,
-			leaveScene: false, soundBeforeTalk: false, hire: &tavernHires, talkText: innTalkText{section: false, hireKey: ""},
+			exitPress: noTownEffect, leave: func(t *townScreen) { t.Back() }, hire: &tavernHires, talk: fileTalk,
 			rows: innRowProfile{sleep: false, hires: false, selects: false, talk: "NPC %-3d  %s", topic: [2]string{"nothing to say", "wants to talk"},
 				hire: "", fire: "", quiet: "the tavern is quiet - nobody here has work in this chapter", exit: ""},
 			seatList: campaignSeatList, pageSeats: campaignPageSeats, mark: secondInnHiredMark, markAppearance: nil,
-			pageFont: keepFont, openSeat: 0, board: innBoard{cards: false, visitPage: false, hidesTip: false, awardCaption: nil, awardColumns: 0}},
+			pageFont: keepFont, openSeat: 0, board: campaignBoard},
 		town.InnBank: {talkers: optionTalkers, actors: []innActorSource{actorIdentity, actorHire, actorKeyed}, pressHire: pressSeatHire, seatVerb: innActivate,
 			opening: noTalkEffect, opened: noTalkEffect, taken: (*townScreen).wordTaken,
-			leaveScene: true, soundBeforeTalk: true, hire: &bankHires, talkText: innTalkText{section: true, hireKey: "npc%dabout"},
+			exitPress: (*townScreen).pressInnExit, leave: (*townScreen).leaveInn, hire: &bankHires, talk: sectionTalk,
 			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", topic: [2]string{"", ""},
 				hire: "HIRE %d", fire: "FIRE %d", quiet: "", exit: secondInnExit},
 			seatList: campaignSeatList, pageSeats: campaignPageSeats, mark: secondInnHiredMark, markAppearance: nil,
-			pageFont: keepFont, openSeat: 0, board: innBoard{cards: false, visitPage: false, hidesTip: false, awardCaption: nil, awardColumns: 0}},
-		innSessionMode: {talkers: optionTalkers, actors: []innActorSource{actorIdentity, actorHire, actorKeyed}, pressHire: pressSeatHire, seatVerb: innActivate,
+			pageFont: keepFont, openSeat: 0, board: campaignBoard},
+		innSessionMode: {talkers: optionTalkers, actors: []innActorSource{actorIdentity, actorHire, actorKeyed}, pressHire: pressSeatHire, seatVerb: innGet,
 			opening: noTalkEffect, opened: noTalkEffect, taken: (*townScreen).wordTaken,
-			leaveScene: true, soundBeforeTalk: true, hire: &bankHires, talkText: innTalkText{section: true, hireKey: "npc%dabout"},
+			exitPress: (*townScreen).pressInnExit, leave: (*townScreen).leaveInn, hire: &bankHires, talk: sectionTalk,
 			rows: innRowProfile{sleep: true, hires: true, selects: true, talk: "TALK %d%s", topic: [2]string{"", ""},
 				hire: "HIRE %d", fire: "FIRE %d", quiet: "", exit: secondInnExit},
 			seatList: questSeatList, pageSeats: questPageSeats, mark: mainSlotQuestGiven,
 			markAppearance: &town.SeatAppearance{Captions: []town.SeatCaption{{Value: "hired", Place: int(ui.RoomCaptionMark)}, {Value: "price", Place: int(ui.RoomCaptionBottomLeft)}}},
-			pageFont:       cardPageFont, openSeat: -1, board: innBoard{cards: true, visitPage: true, hidesTip: true, awardColumns: 3,
-				awardCaption: map[int]int{mainSlotGetQuest: mainSlotGetAward, mainSlotAboutQuest: mainSlotAboutAward}}},
+			pageFont:       cardPageFont, openSeat: -1, board: questBoard},
 	}
 }
 
@@ -207,11 +233,8 @@ func (t *townScreen) questSeats() []innSeat {
 // rewardPage reports whether the page's cards are a reward list: reward
 // entries carry no quest kind.
 func (t *townScreen) rewardPage() bool {
-	if !t.questPage() {
-		return false
-	}
-	seats := t.questSeats()
-	return len(seats) > 0 && seats[0].quest.Kind == 0
+	seats, _ := t.innPageSeats()
+	return len(seats) > 0 && seats[0].quest != nil && seats[0].quest.Kind == 0
 }
 
 // innPage reports whether room r is an inn page. The key is the page and
@@ -591,20 +614,7 @@ func (t *townScreen) innAction(p innProfile, seat *innSeat, verb innVerb) ui.Tow
 	case innSleep:
 		t.sleep()
 	case innExit:
-		// Exit's leave sound is requested at its press (R2-ENGINE-3930); a
-		// row or key reaching it asks here.
-		switch {
-		case !p.leaveScene:
-		case t.composed != nil && t.composed.leaveAsked:
-			t.composed.leaveAsked = false
-		default:
-			t.raiseShownRoomEvent(roomEventLeave)
-		}
-		if p.leaveScene && t.visit == nil {
-			t.squareView().LeaveRoom(t.roomName())
-		} else {
-			t.Back()
-		}
+		p.leave(t)
 	case innHire:
 		if seat == nil || !seat.hire() {
 			return ui.TownAction{}
@@ -614,37 +624,61 @@ func (t *townScreen) innAction(p innProfile, seat *innSeat, verb innVerb) ui.Tow
 		if seat == nil || !innButtons(p, t.sess.Town, seat, false)[innTalk] {
 			return ui.TownAction{}
 		}
-		if p.soundBeforeTalk && !seat.hire() {
-			t.raiseShownRoomEvent(roomEventTalk)
-		}
 		req := innTalkRequest{building: TownTavern, offer: seat.offer(), npc: seat.word.npc}
-		if seat.hire() {
-			if p.talkText.section {
-				req.key = fmt.Sprintf(p.talkText.hireKey, seat.word.npc)
-			} else {
-				req.candidate = seat.word.npc
-			}
-		} else {
-			if p.talkText.section {
-				word := seat.word
-				if c := t.state(); c != nil {
-					if first, ok := c.innWord(seat.word.npc); ok {
-						word = first
-					}
-				}
-				req.key, req.word = secondTalkKey(word.npc, word.topic), &word
-			}
-			if !p.talkText.section {
-				t.composeShopFaces()
-			}
-		}
+		p.talk.ask(t, seat, &req)
 		action, _ := t.startInnTalk(p, req)
-		if !p.soundBeforeTalk {
-			t.raiseRoomEvent(roomTavern, roomEventTalk)
-		}
+		p.talk.heard(t)
 		return action
 	}
 	return ui.TownAction{}
+}
+
+// pressInnExit is the press of a composed town's Exit plaque, which asks the
+// leave sound (R2-ENGINE-3930).
+func (t *townScreen) pressInnExit() {
+	t.raiseShownRoomEvent(roomEventLeave)
+	t.composed.leaveAsked = true
+}
+
+// leaveInn leaves a composed town's inn page or a map visit; a row or key
+// reaching it without the plaque's press asks the leave sound here.
+func (t *townScreen) leaveInn() {
+	if t.composed != nil && t.composed.leaveAsked {
+		t.composed.leaveAsked = false
+	} else {
+		t.raiseShownRoomEvent(roomEventLeave)
+	}
+	if t.visit == nil {
+		t.squareView().LeaveRoom(t.roomName())
+	} else {
+		t.Back()
+	}
+}
+
+// askFileTalk is the first game's Talk press on seat.
+func (t *townScreen) askFileTalk(seat *innSeat, req *innTalkRequest) {
+	if seat.hire() {
+		req.candidate = seat.word.npc
+	} else {
+		t.composeShopFaces()
+	}
+}
+
+// askSectionTalk is the second game's Talk press on seat: a hire's own text
+// without a sound, else the first talk word of the seat's NPC.
+func (t *townScreen) askSectionTalk(seat *innSeat, req *innTalkRequest) {
+	if seat.hire() {
+		req.key = fmt.Sprintf("npc%dabout", seat.word.npc)
+		return
+	}
+	t.raiseShownRoomEvent(roomEventTalk)
+	word := seat.word
+	if c := t.state(); c != nil {
+		if first, ok := c.innWord(seat.word.npc); ok {
+			word = first
+		}
+	}
+	req.key, req.word = secondTalkKey(word.npc, word.topic), &word
 }
 
 // pressSquadHire hires or returns the squad of mercenary type npc.
@@ -836,53 +870,28 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 	}
 	payload := req.payload
 	if !req.loaded {
-		if p.talkText.section {
-			var err error
-			payload, err = townTalkPayload(t.in, townTalkSection(req.key))
-			if err != nil {
-				return ui.TownAction{Msg: err.Error()}, false
-			}
-		} else if req.candidate != 0 {
-			payload = t.townPayload()
-		} else {
-			payload = t.townPayloadFor(req.building, req.offer, req.npc)
+		var err error
+		if payload, err = p.talk.text(t, req); err != nil {
+			return ui.TownAction{Msg: err.Error()}, false
 		}
 	}
 	if req.word != nil && !waits {
 		t.state().talkTo(*req.word)
 	}
-	if payload == nil && p.talkText.section && req.word != nil && req.candidate == 0 && !req.loaded {
+	if payload == nil && req.candidate == 0 && !req.loaded {
+		if req.word == nil {
+			return ui.TownAction{}, false
+		}
 		// R2-ENGINE-5163: a talk without its section says the fixed line.
 		// TalkTo has run, so the page's close owes nothing (R2-ENGINE-343).
 		t.endInnTalk(*req.word)
 		payload = fmt.Appendf(nil, "<NPC=%d,PART=1>\r\nNothing to say", req.word.npc)
 		req.word = nil
 	}
-	if payload == nil && req.candidate == 0 && !req.loaded {
-		if req.word != nil {
-			t.endInnTalk(*req.word)
-		}
-		return ui.TownAction{}, false
-	}
-	if p.talkText.section {
-		if t.adapter == nil {
-			t.adapter = destinationTownCampaign{t}
-			t.defaults = secondDefaultTownDescription()
-		}
-		if req.word != nil && !waits {
-			t.state().talking = req.word
-		}
-		wasOpen = false
-	} else if req.candidate == 0 {
-		t.room, t.dialogueBuilding, t.npc, t.offer = roomTalk, req.building, req.npc, req.offer
-		t.mercenaryTalk, t.talkDiagnostic = 0, ""
-	}
+	wasOpen = p.talk.turn(t, req, wasOpen)
 	t.talkPage().openSection(req.key, payload)
 	if req.candidate == 0 {
 		t.resetTownSpeech()
-	}
-	if p.talkText.section {
-		t.resolver = t.townSpeakers()
 	}
 	t.route, t.standIn = req.route, req.standIn
 	read := t.openTalk(t, payload, wasOpen)
@@ -905,6 +914,43 @@ func (t *townScreen) startInnTalk(p innProfile, req innTalkRequest) (ui.TownActi
 		p.opened(t, req)
 	}
 	return ui.TownAction{}, true
+}
+
+// fileTalkText is the text of the file the town names for req.
+func (t *townScreen) fileTalkText(req innTalkRequest) ([]byte, error) {
+	if req.candidate != 0 {
+		return t.townPayload(), nil
+	}
+	return t.townPayloadFor(req.building, req.offer, req.npc), nil
+}
+
+// sectionTalkText is the text of req's section of the town text file.
+func (t *townScreen) sectionTalkText(req innTalkRequest) ([]byte, error) {
+	return townTalkPayload(t.in, townTalkSection(req.key))
+}
+
+// turnToFileTalk moves the screen to the talk room; a hire's talk stands there
+// already.
+func (t *townScreen) turnToFileTalk(req innTalkRequest, wasOpen bool) bool {
+	if req.candidate == 0 {
+		t.room, t.dialogueBuilding, t.npc, t.offer = roomTalk, req.building, req.npc, req.offer
+		t.mercenaryTalk, t.talkDiagnostic = 0, ""
+	}
+	return wasOpen
+}
+
+// turnToSectionTalk opens the talk over the page, its speakers the carried
+// party's; every such talk is a new one.
+func (t *townScreen) turnToSectionTalk(req innTalkRequest, _ bool) bool {
+	if t.adapter == nil {
+		t.adapter = destinationTownCampaign{t}
+		t.defaults = secondDefaultTownDescription()
+	}
+	if req.word != nil && !req.route.takes() {
+		t.state().talking = req.word
+	}
+	t.resolver = t.townSpeakers()
+	return false
 }
 
 // noTalkEffect is a row's answer to a moment of a talk it takes no part in.

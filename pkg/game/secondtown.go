@@ -361,9 +361,8 @@ func (t *townScreen) TownSquarePress(p image.Point, down bool) {
 	for i, target := range targets {
 		if !target.Disabled && target.Square == c {
 			t.composed.held = i + 1
-			if verb, _ := innButtonVerb(t.pageRoom(r).Buttons[i].Name); verb == innExit && t.innProfile().leaveScene {
-				t.raiseShownRoomEvent(roomEventLeave)
-				t.composed.leaveAsked = true
+			if verb, _ := innButtonVerb(t.pageRoom(r).Buttons[i].Name); verb == innExit {
+				t.innProfile().exitPress(t)
 			}
 			return
 		}
