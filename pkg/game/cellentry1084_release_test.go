@@ -252,16 +252,19 @@ func entryApp1084(t *testing.T, f *FrontEnd, binding sim.CellTail, want []sim.Ce
 		t.Fatalf("no source-to-target Lightning presentation: %+v", flightRecords(live))
 	}
 	checkEntryNative1084(t, f, "in-flight")
+	// The transport of a script cast runs first in the step that lays it, and
+	// the child it appends runs one pass after its count of 10 (MAGIC-939).
+	const carry = 10
 	launchTick := live.world.Tick()
 	for frame := 0; frame < 32 && live.world.PendingSpellDeliveries() != 0; frame++ {
 		if err := entryStep1084(app); err != nil {
 			t.Fatal(err)
 		}
 		e, _ := live.entity(id)
-		if live.world.Tick() < launchTick+11 && e.HP < before.HP {
+		if live.world.Tick() < launchTick+carry && e.HP < before.HP {
 			t.Fatal("Lightning damaged before its transport handed off")
 		}
-		if live.world.Tick() == launchTick+10 {
+		if live.world.Tick() == launchTick+carry-1 {
 			pending := live.world.NativeSpellDeliverySaveStates()
 			if len(pending) != 1 || !pending[0].Released {
 				t.Fatal("Lightning lost its pending Point at handoff")
@@ -269,7 +272,7 @@ func entryApp1084(t *testing.T, f *FrontEnd, binding sim.CellTail, want []sim.Ce
 		}
 	}
 	after, _ := live.entity(id)
-	if live.world.Tick() != launchTick+11 || live.world.PendingSpellDeliveries() != 0 || after.HP >= before.HP || after.SpellFXSpell != 13 {
+	if live.world.Tick() != launchTick+carry || live.world.PendingSpellDeliveries() != 0 || after.HP >= before.HP || after.SpellFXSpell != 13 {
 		t.Fatalf("Lightning delivery: elapsed%d hp%d->%d effect%d", live.world.Tick()-launchTick, before.HP, after.HP, after.SpellFXSpell)
 	}
 	checkEntryNative1084(t, f, "after-effect")

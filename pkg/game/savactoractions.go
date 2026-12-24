@@ -720,7 +720,8 @@ func holdOrderResidues(state *SnapshotSAVDocument, w *sim.World, held map[sim.En
 		if worldOrderComplete(e) == 0 {
 			residue.Complete = complete
 		}
-		if e.AttackCountdown <= 0 {
+		// A raised dying body's word is its dying countdown (UNIT-699).
+		if e.AttackCountdown <= 0 && e.Decay != sim.DecayFallen {
 			residue.Countdown = countdown
 		}
 		if residue.Complete != 0 || residue.Countdown != 0 {

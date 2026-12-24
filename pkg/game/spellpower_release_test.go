@@ -11,8 +11,8 @@ import (
 	"againrom/pkg/ui"
 )
 
-// powerParty is a mage trained to 100 in every school. Skill 100 and the
-// capped Mind put the cast power above 100 with no item bonus.
+// powerParty is a mage trained to 100 in every school. Skill 100 and a Mind
+// of 100, which plays whole (DIV-7019), give the cast power 170.
 func powerParty(f *FrontEnd) []mapload.PartyMember {
 	party := hasteParty()
 	hero := data.Hero{Body: 60, Reaction: 60, Mind: 100, Spirit: 100}
@@ -58,7 +58,7 @@ func TestReleaseSpellPowerAbove100EffectsSaveAndColdLoad(t *testing.T) {
 		t.Fatalf("cast power %d, want above 100", got)
 	}
 	victim := releaseEntity(t, f.live, target)
-	first := map[uint16]uint16{24: 4645, 5: 9291, 18: 4645, 15: 6439}
+	first := map[uint16]uint16{24: 15968, 5: 31937, 18: 15968, 15: 7772}
 	for _, id := range []uint32{24, 5, 18, 15} {
 		at, at2 := target, victim
 		if id == 18 || id == 15 {
@@ -93,8 +93,8 @@ func TestReleaseSpellPowerAbove100EffectsSaveAndColdLoad(t *testing.T) {
 		t.Fatalf("live effects %+v, want spells 24, 5, 18, 15", live)
 	}
 	for _, e := range live {
-		if e.Spell == 24 && e.Magnitude != 9 {
-			t.Errorf("haste magnitude %d, want 9", e.Magnitude)
+		if e.Spell == 24 && e.Magnitude != 12 {
+			t.Errorf("haste magnitude %d, want 12", e.Magnitude)
 		}
 	}
 	store := SaveStore{Dir: t.TempDir()}
@@ -114,8 +114,8 @@ func TestReleaseSpellPowerAbove100EffectsSaveAndColdLoad(t *testing.T) {
 		t.Fatalf("cold speed %d, live %d", got, releaseEntity(t, f.live, target).Speed)
 	}
 	_, resaved := deadPatrolSave(t, cold, SaveStore{Dir: t.TempDir()})
-	if reread := hasteSaveRead(t, resaved, 15); reread.Magnitude != 9 {
-		t.Fatalf("second SAVE haste magnitude %d, want 9", reread.Magnitude)
+	if reread := hasteSaveRead(t, resaved, 15); reread.Magnitude != 12 {
+		t.Fatalf("second SAVE haste magnitude %d, want 12", reread.Magnitude)
 	}
 }
 

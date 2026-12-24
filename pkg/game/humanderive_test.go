@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"slices"
 	"sort"
@@ -442,7 +443,7 @@ func TestReleaseNativeAndOriginalHumanShareOneDerivedBlock(t *testing.T) {
 	if err := f.App("one derive").OpenMission(f.MissionOpenerWith(101, party)); err != nil {
 		t.Fatal(err)
 	}
-	reactions := []int32{50, 15}
+	reactions := []int32{60, 15}
 	native := map[int32]humanBlock{}
 	for _, r := range reactions {
 		native[r] = entityHumanBlock(humanByReaction(t, f, r))
@@ -507,8 +508,12 @@ func TestReleaseNativeAndOriginalHumanShareOneDerivedBlock(t *testing.T) {
 			if e.ActorLoad.Source.Class != 2 {
 				t.Fatalf("Reaction %d loaded as source class %d, want a Human", r, e.ActorLoad.Source.Class)
 			}
-			if got := entityHumanBlock(e); got != native[r] {
-				t.Fatalf("tick %d Reaction %d: original-loaded %+v, native %+v", tick, r, got, native[r])
+			// A record made for the original holds a word; the native
+			// maximum is whole (DIV-7018).
+			want := native[r]
+			want.MaxMana = min(want.MaxMana, math.MaxInt16)
+			if got := entityHumanBlock(e); got != want {
+				t.Fatalf("tick %d Reaction %d: original-loaded %+v, native %+v", tick, r, got, want)
 			}
 			if tick == 0 {
 				h := mapload.SourceHumanState(e.ActorLoad.Source, e.ActorLoad.Accumulator)

@@ -119,9 +119,9 @@ func (s cityHumanSource) state(member mapload.PartyMember, table *mapload.Table,
 		}
 		h.Attack.ToHit, h.Defence.Defence, h.Defence.Absorption = e.ToHit, e.Defence, e.Absorption
 		for i, v := range e.Skill {
-			h.Attack.Skill[i] = uint16(v)
+			h.Attack.Skill[i] = intmath.Word(v)
 		}
-		return h, &sav.CityHumanRuntime{Reach: e.Reach, AttackCharge: uint8(e.AttackCharge), AttackRelax: uint8(e.AttackRelax),
+		return h, &sav.CityHumanRuntime{Reach: e.Reach, AttackCharge: intmath.Byte(e.AttackCharge), AttackRelax: intmath.Byte(e.AttackRelax),
 			HealthHundredths: e.HealthHundredths, ManaHundredths: e.ManaHundredths}, nil
 	case !s.town:
 		d, hp, mp := mapload.PartyDisplayWithTable(member, table)

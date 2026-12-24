@@ -110,13 +110,18 @@ func activePauseCold(t *testing.T, path string) {
 	if err := app.HeadlessActivate("@first"); err != nil || app.Screen() != ui.ScreenMap || !f.live.mission.resumed {
 		t.Fatal("ordinary paused cold LOAD", err, app.Screen())
 	}
+	// SAV-1951, DIV-1290: of the waiting commands a save holds only those that
+	// set a game option.
+	options := slices.DeleteFunc(slices.Clone(proof.Samples[0].Queue), func(c sim.Command) bool { return c.Kind != sim.KindPlayerParameter })
+	if len(options) == 0 || len(options) == len(proof.Samples[0].Queue) || !slices.Equal(f.live.pending, options) {
+		t.Fatalf("the cold LOAD holds orders %+v of the waiting %+v, want %+v", f.live.pending, proof.Samples[0].Queue, options)
+	}
+	// The player gives the others again; without them the first resumed action differs.
+	f.live.pending = slices.Clone(proof.Samples[0].Queue)
+	f.live.pendingIgnored = make([]bool, len(f.live.pending))
+	activePauseCompare(t, activePauseSampleNow(t, f), proof.Samples[0])
 	if proof.QueueLost {
-		got := activePauseSampleNow(t, f)
-		if !bytes.Equal(got.World, proof.Samples[0].World) || got.Hash != proof.Samples[0].Hash || !reflect.DeepEqual(got.View, proof.Samples[0].View) || len(got.Queue) != 0 || len(proof.Samples[0].Queue) == 0 {
-			t.Fatal("queue-only loss changed pre-resume World/View or retained commands")
-		}
-	} else {
-		activePauseCompare(t, activePauseSampleNow(t, f), proof.Samples[0])
+		f.live.pending, f.live.pendingIgnored = nil, nil
 	}
 	paused := activePauseSampleNow(t, f)
 	releasePauseMission(t, f, app)
@@ -352,29 +357,10 @@ func TestReleaseActivePauseOrderedSAVAndResume(t *testing.T) {
 		}
 		runSpellWitnessChild(t, path, "AGAINROM_ACTIVE_PAUSE_INPUT")
 	}
-	lossDoc, err := sav.DecodeDocumentData(saves[0])
-	if err != nil {
-		t.Fatal(err)
-	}
-	lossActions, err := readCurrentActions(&lossDoc)
-	if err != nil || lossActions == nil || lossActions.Pending == nil {
-		t.Fatal(err)
-	}
-	lossActions.Pending.Commands = nil
-	payload, err := json.Marshal(lossActions)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := sav.SetNativeActions(&lossDoc.State, payload); err != nil {
-		t.Fatal(err)
-	}
-	lossRaw, err := sav.EncodeDocumentData(lossDoc)
-	if err != nil {
-		t.Fatal(err)
-	}
+	lossRaw := saves[0]
 	lossPath := filepath.Join(dir, "queue-only-loss.sav")
 	proof := activePauseProof{SHA256: fmt.Sprintf("%x", sha256.Sum256(lossRaw)), Label: labels[0], Samples: []activePauseSample{source, first, last}, QueueLost: true}
-	payload, err = json.MarshalIndent(proof, "", "  ")
+	payload, err := json.MarshalIndent(proof, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}

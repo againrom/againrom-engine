@@ -38,9 +38,9 @@ func targetMarkInstalledFront(t *testing.T) *FrontEnd {
 	if actor == nil {
 		t.Fatal("installed unit art absent")
 	}
-	// The synthetic World uses class zero; the art witness supplies one loaded
-	// actor sheet there without making a claim about installed map reachability.
-	units.Classes[0] = actor
+	// The art witness supplies one loaded actor sheet for the class of the
+	// synthetic World without making a claim about installed map reachability.
+	units.Classes[poolFixtureClass] = actor
 	f := targetMarkFront(t)
 	f.Projectiles, f.Units = pictures, units
 	return f

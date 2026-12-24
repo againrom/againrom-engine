@@ -64,7 +64,7 @@ func TestReleaseDefaultHeroCarriesHisPicturesInstalledName(t *testing.T) {
 		if got := fallenHeroWinSavedHero(t, raw).Name; got != want {
 			t.Fatalf("the F2 SAV names the hero % x, want % x", got, want)
 		}
-		cold, coldApp := fallenHeroWinColdLoad(t, store, label+".sav")
+		cold, coldApp := fallenHeroWinColdLoad(t, store, savedAs(t, store, label))
 		if cold.liveMission != front.liveMission || len(cold.liveParty) == 0 || cold.liveParty[0].Name != want {
 			t.Fatalf("cold LOAD: mission %d (want %d), party %d, hero named % x, want % x",
 				cold.liveMission, front.liveMission, len(cold.liveParty), cold.liveParty[0].Name, want)

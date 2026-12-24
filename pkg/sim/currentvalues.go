@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"againrom/pkg/intmath"
+	"againrom/pkg/rules"
 )
 
 // ActorNumericResidue keeps a number its record field does not give back.
@@ -100,7 +101,10 @@ type ActorValues struct {
 	EffectWidths                                             []EffectNumericResidue `json:"-"`
 	Decay                                                    DecayStage             `json:"-"`
 	CorpseDecayed                                            bool                   `json:",omitempty"`
-	Dwell                                                    uint16                 `json:"-"`
+	// RaisedDying marks a dying body poison raised above 0 health, which
+	// keeps its stage and countdown (UNIT-699).
+	RaisedDying bool   `json:",omitempty"`
+	Dwell       uint16 `json:"-"`
 
 	// VictimKinds is the second game's repeated-victim list (DIV-4840); an
 	// actor with an empty list writes none.
@@ -224,6 +228,7 @@ func (e Entity) Values() ActorValues {
 		AlwaysHits: e.AlwaysHits, Undying: e.Undying, CheatKilled: e.CheatKilled, DyingTime: e.DyingTime, XPValue: e.XPValue, XPValueKept: e.holdsHumanExperienceValue(), GoldChance: e.GoldChance, TreasureMin: e.TreasureMin, TreasureMax: e.TreasureMax,
 		GainsXP: e.GainsXP, LegacyBook: e.Book.State == BookLegacy, ExtraSpells: e.KnownSpells & ^bookIDMask,
 		AttackNoticeCell: e.attackNotice.Cell, AttackNoticeScans: e.attackNotice.Scans, Decay: e.Decay, CorpseDecayed: terminalRegistryActor(&e), Dwell: e.Dwell,
+		RaisedDying: e.Decay == DecayFallen && LifeStanding.Holds(int64(e.HP), 0, false),
 		VictimKinds: e.victimKinds.counts(), KindWord: e.KindWord, MainSkill: e.MainSkill, AreaHitCount: e.AreaHitCount, CellMoveWord: e.CellMoveWord, HandedOver: e.HandedOver, PackIndex: e.ownPackIndex()}
 	if e.Derived.Present {
 		d := e.Derived
@@ -310,6 +315,30 @@ func restoreNumericResidue(value int32, width uint8, signed bool, x ActorNumeric
 	return int32(next), nil
 }
 
+// liftSavedLevels takes back what a SAVE without a mod mark does to the attack
+// block of a Human whose skill lies above the original cap: the level is
+// written at the cap, and the active skill's to-hit and damage base without
+// the terms above it. The residue of the level names the word it had.
+func (e *Entity) liftSavedLevels(widths []ActorNumericResidue) {
+	fields := actorNumericFields(e)
+	for _, x := range widths {
+		if int(x.Field) >= len(fields) {
+			continue
+		}
+		for j := 1; j < skillSlots; j++ {
+			level := int32(fields[x.Field].decode(x.Wire))
+			if fields[x.Field].value != &e.Skill[j] || e.Skill[j] != rules.ROM1SkillCap || level <= rules.ROM1SkillCap {
+				continue
+			}
+			e.Skill[j] = level
+			if int(e.XPSlot) == j {
+				e.ToHit = int32(int16(e.ToHit + skillToHitPerLevel*(level-rules.ROM1SkillCap)))
+				e.DamageBase = int32(uint8(e.DamageBase + level/skillDamageDivisor - rules.ROM1SkillCap/skillDamageDivisor))
+			}
+		}
+	}
+}
+
 func (e *Entity) restoreValues(v ActorValues) error {
 	if v.ClassAbsent != nil {
 		p := v.ClassAbsent
@@ -325,6 +354,7 @@ func (e *Entity) restoreValues(v ActorValues) error {
 	if v.RuntimeID != nil && (!v.SourceBound || e.SourceBinding.Class == 0 || v.RuntimeID.Wire > 65535 || v.RuntimeID.Wire == v.RuntimeID.Value) {
 		return fmt.Errorf("sim: invalid current runtime coordinate")
 	}
+	e.liftSavedLevels(v.Widths)
 	fields := actorNumericFields(e)
 	seen := map[uint8]bool{}
 	for _, x := range v.Widths {

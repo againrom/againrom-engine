@@ -3,7 +3,6 @@ package sav
 import (
 	"encoding/binary"
 	"fmt"
-	"slices"
 )
 
 // ActorSpellbook is the narrow Unit-owned book projection, independent of
@@ -114,10 +113,8 @@ func (f *File) ActorSpellbooks(current ...uint16) ([]ActorSpellbook, error) {
 	seen := make(map[*Record]bool)
 	records := currentActorRecords(doc.players, current, doc.dead)
 	population := len(records)
-	for _, r := range doc.dead {
-		if r != nil && !slices.Contains(records, r) && r.value("Stage") >= 2 && r.value("Stage") <= 4 {
-			records = append(records, r)
-		}
+	if records, err = f.withCorpses(records); err != nil {
+		return nil, err
 	}
 	var out []ActorSpellbook
 	for i, r := range records {

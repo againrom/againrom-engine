@@ -430,6 +430,7 @@ func TestReleaseCreatureSpellSaveColdLoadCastsNext(t *testing.T) {
 	if cold, ok := castOrderBook(g.live.world, caster); !ok || cold != charging {
 		t.Fatalf("cold LOAD cast %+v, saved %+v", cold, charging)
 	}
+	adoptLoadedAllocator(t, f.live.world, g.live.world)
 	castOrderLockstep(t, f, g, 256, func(h *FrontEnd, events []sim.CastEvent) bool {
 		for _, ev := range events {
 			if ev.Caster == caster && ev.Target == hero {

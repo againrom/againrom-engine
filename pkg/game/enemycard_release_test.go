@@ -338,8 +338,8 @@ func TestReleaseEnemyCardKnowledgeSurvivesSaveAndLoad(t *testing.T) {
 		t.Fatalf("after four kills level %d count %d, want 2 and 4", l, enemyCardCount(cold.live.world, enemyCardRow))
 	}
 
-	// Loss control: a SAVE written without the Diary loads with no knowledge.
-	w.SetSavedDiaries(nil)
+	// Loss control: a SAVE written with an empty Diary loads with no knowledge.
+	w.SetSavedDiaries([]sim.SavedDiary{{Owner: sim.SavedDiaryOwner{Player: true}, Length: w.SavedDiaries()[0].Length}})
 	lossStore, _, lossRaw := campaignSave(t, f, true)
 	if got := enemyCardSAVCount(t, lossRaw, enemyCardRow); got != 0 {
 		t.Fatalf("the dropped-Diary SAVE still carries count %d", got)

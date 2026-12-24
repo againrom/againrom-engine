@@ -105,8 +105,9 @@ func tavernReload(t *testing.T, g *FrontEnd, raw []byte) error {
 // registration witness does, keeping the loaded party and purse.
 func tavernChapter(f *FrontEnd, main int) {
 	c := f.Campaign.Value()
-	gold := f.Town.Gold()
+	gold, played := f.Town.Gold(), f.Town.lastMap
 	f.Town = NewTown(c)
+	f.Town.lastMap = played
 	f.Town.main = main
 	f.Town.records = newCampaignRecords(c, main)
 	f.Town.Arrive()

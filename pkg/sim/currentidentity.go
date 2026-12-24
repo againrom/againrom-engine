@@ -36,6 +36,7 @@ func (w *World) RestoreActorIdentities(ids map[EntityID]EntityID, floor *uint64)
 	}
 	n.actorTraversal = append([]EntityID{}, n.actorTraversalIDs()...)
 	n.actorIdentityFields(func(id *EntityID) { *id = ids[*id] })
+	sortSavedDiaries(n.savedDiaries)
 	struck := n.struck
 	n.struck = nil
 	for id, v := range struck {

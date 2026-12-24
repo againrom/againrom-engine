@@ -709,7 +709,7 @@ func currentActorSource(e sim.Entity, source sim.SourceActor) sim.SourceActor {
 		source.ManaFloor = uint16(e.NativeBasis.Scalars[sim.ScalarUA0])
 	}
 	for i, v := range e.Skill {
-		binary.LittleEndian.PutUint16(source.Attack[2+2*i:], uint16(v))
+		binary.LittleEndian.PutUint16(source.Attack[2+2*i:], intmath.Word(v))
 		source.SkillXP[i] = uint32(e.SkillXP[i])
 	}
 	if source.Class == 2 {
@@ -749,7 +749,7 @@ func currentActorSource(e sim.Entity, source sim.SourceActor) sim.SourceActor {
 		source.Defence[17+i] = e.Resistance[i]
 	}
 	source.MoverSpeed, source.Sight = uint8(e.RotationSpeed), e.SightWord(source.Class == 2)
-	source.Reach, source.AttackCharge, source.AttackRelax, source.EquipmentRuntimePresent = e.Reach, uint8(e.AttackCharge), uint8(e.AttackRelax), true
+	source.Reach, source.AttackCharge, source.AttackRelax, source.EquipmentRuntimePresent = e.Reach, intmath.Byte(e.AttackCharge), intmath.Byte(e.AttackRelax), true
 	return source
 }
 

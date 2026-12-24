@@ -96,7 +96,7 @@ func TestReleaseNativeActorRegistryCurrentSAV(t *testing.T) {
 		t.Fatalf("saved party=%d misplaced=%d, want6/0", actors, misplaced)
 	}
 	terminal := requireTerminalWire(t, out)
-	if terminal == 0 || sourceSHA == "1ee3466b514ed90e69e05ad01eeceb49a20f2712cac0b64c7e88d1c06479b400" && terminal != 121 {
+	if terminal == 0 || sourceSHA == "1ee3466b514ed90e69e05ad01eeceb49a20f2712cac0b64c7e88d1c06479b400" && terminal != 142 { // 21 of them finished flyers (UNIT-650)
 		t.Fatal("terminal registry changed")
 	}
 	cold := loadLocalLegacySave(t, store, name)

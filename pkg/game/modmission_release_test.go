@@ -267,8 +267,14 @@ func guestMember(f *FrontEnd) (mapload.PartyMember, bool) {
 	return mapload.PartyMember{}, false
 }
 
+// guestMemberJSON is the member without the two words only a loaded record
+// gives his kept carrier: the terrain key and the bytes without a name.
 func guestMemberJSON(t *testing.T, p mapload.PartyMember) string {
 	t.Helper()
+	if p.Kept != nil {
+		p.Kept = p.Kept.Clone()
+		p.Kept.Position.TerrainKey, p.Kept.Unnamed = 0, nil
+	}
 	b, err := json.Marshal(p)
 	if err != nil {
 		t.Fatal(err)

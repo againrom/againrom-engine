@@ -439,10 +439,12 @@ func area1164SignedCloudApp(t *testing.T, f *FrontEnd, app *ui.App, caster, targ
 		sim.Step(f.live.world, nil)
 		sim.Step(cold.live.world, nil)
 	}
+	// Poison that raises a dying body takes no reset of a heal: the mark, the
+	// countdown and the halved defence stay (UNIT-699).
 	for _, front := range []*FrontEnd{f, cold} {
 		e := releaseEntity(t, front.live, target)
-		if e.HP != -1-int32(damage) || e.Decay != sim.DecayNone || e.Dwell != 0 || e.Defence != 40 || effect(front).Remaining != 119 {
-			t.Fatal("later signed pulse must clear native decay once", e, effect(front), damage)
+		if e.HP != -1-int32(damage) || e.Decay != sim.DecayFallen || e.Dwell != 1 || e.Defence != 20 || effect(front).Remaining != 119 {
+			t.Fatal("a later signed pulse must raise the body and keep its dying mark", e, effect(front), damage)
 		}
 	}
 	if cold.live.world.Hash() != f.live.world.Hash() {

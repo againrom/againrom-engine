@@ -370,6 +370,22 @@ func (w *World) RestoreDeadBodies(rows []DeadBody) error {
 		return err
 	}
 	w.deadBodies = next.deadBodies
+	// A row states the body beside it, which the next SAVE writes: its worn
+	// places, and the maximum when the save named no record.
+	for i := range w.currentTerminalActors {
+		row := &w.currentTerminalActors[i]
+		if at := slices.IndexFunc(w.deadBodies, func(b DeadBody) bool { return b.ID == row.ID && b.Body != nil }); at >= 0 {
+			if !row.MaxHPPresent {
+				row.MaxHP, row.MaxHPPresent = w.deadBodies[at].Body.MaxHP, true
+			}
+			row.Worn = 0
+			for slot, item := range w.deadBodies[at].Worn {
+				if !item.Empty() {
+					row.Worn |= 1 << slot
+				}
+			}
+		}
+	}
 	// A corpse entity holds nothing of its own: the row is its contents.
 	for _, r := range rows {
 		if i := indexOfEntity(w.entities, r.ID); i >= 0 && w.originalCorpseEntity(r.ID) {

@@ -206,8 +206,9 @@ var (
 		Edge: true, SkipHead: true, SkipLead: true}
 	// editorRule: nothing lost, a space may start a line.
 	editorRule = lineRule{Unit: unitRune, Breaks: " ", FoldNewlines: true, Lossless: true, Edge: true, EmptyLine: true, Whole: true}
-	// messageRule: the map message line.
-	messageRule = lineRule{Breaks: " ", Strict: true, Edge: true, Overflow: overflowKeep, NeedWidth: true, Whole: true}
+	// messageRule: the map message line. An empty text is a line of its own
+	// (SESS-236, R2-ENGINE-5260).
+	messageRule = lineRule{Breaks: " ", Strict: true, Edge: true, Overflow: overflowKeep, NeedWidth: true, Whole: true, EmptyLine: true}
 	// modScreenRule: mod screens.
 	modScreenRule = lineRule{Unit: unitRune, Breaks: " ", Collapse: collapseFields, Edge: true, SkipHead: true, SkipLead: true}
 	// noticeRule: notices, a word wider than the line cut.

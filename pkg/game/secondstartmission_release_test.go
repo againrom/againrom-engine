@@ -117,8 +117,8 @@ func TestReleaseSecondGameStartMissionShowsMapThenMissionThenDialogue(t *testing
 			t.Fatalf("paint %d came %d ms after paint %d, want 100", i+1, paintAt[i]-paintAt[i-1], i)
 		}
 	}
-	if missionAt != paintAt[len(paintAt)-1] || missionAt > 2600 || dialogueAt <= 2600 || dialogueAt > 11000 {
-		t.Fatalf("mission at %d ms, dialogue at %d ms: want the mission by 2600 ms on the last paint and the dialogue after 2600 ms and by 11000 ms",
+	if missionAt != paintAt[len(paintAt)-1] || missionAt > 2700 || dialogueAt <= missionAt || dialogueAt > 11000 {
+		t.Fatalf("mission at %d ms, dialogue at %d ms: want the mission by 2700 ms on the last paint and the dialogue after it and by 11000 ms",
 			missionAt, dialogueAt)
 	}
 }

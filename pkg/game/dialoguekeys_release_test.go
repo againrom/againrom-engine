@@ -152,8 +152,8 @@ func TestReleaseAClickOutsideTheEscMenuReachesNothing(t *testing.T) {
 	app, s := roomExitApp(t, f, 0)
 	s.CloseTip()
 
-	// The decoded town panel (MENU-ESC-010).
-	panel := image.Rect(100, 100, 440, 340)
+	// The town panel at 640x480 (MENU-516).
+	panel := image.Rect(172, 124, 172+296, 124+232)
 	mask := f.TownSquareArt.Value().Mask
 	firstDoor := map[int]image.Point{}
 	var controls []image.Point

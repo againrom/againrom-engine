@@ -295,7 +295,8 @@ func TestReleaseQualityOfLifeKeysSaveOnlyOrdinaryOrders(t *testing.T) {
 // subject is still queued reopens to the uninterrupted run: mission 10 with a
 // generated companion that wears the short sword, then the two-handed sword
 // from its pack; the primary hero is the subject, the whole selection takes
-// W, and the SAVE comes before the order applies. After the cold LOAD both
+// W, and the SAVE comes before the order applies. The cold LOAD holds no order
+// (SAV-1951); with the order given again both
 // runs resume through the App for the same ticks and stay World for World
 // equal, the companion's combat sheet included. The loss control steps the
 // reopened World with the same order and no re-derivation.
@@ -351,9 +352,11 @@ func TestReleaseWeaponSwapQueuedBeforeASaveAppliesAfterTheLoad(t *testing.T) {
 	if !bytes.Equal(marshalWorld(t, f.live.world), marshalWorld(t, cold.live.world)) {
 		t.Fatal("the cold LOAD World differs before the resumed tick")
 	}
-	if len(cold.live.pending) != 1 || cold.live.pending[0] != f.live.pending[0] {
-		t.Fatalf("the cold LOAD holds orders %+v, want %+v", cold.live.pending, f.live.pending)
+	if len(cold.live.pending) != 0 {
+		t.Fatalf("the cold LOAD holds orders %+v, want none", cold.live.pending)
 	}
+	// SAV-1951: the save held no waiting order, so it is given again.
+	cold.live.pending = slices.Clone(f.live.pending)
 	control := new(sim.World)
 	if err := control.UnmarshalBinary(marshalWorld(t, cold.live.world)); err != nil {
 		t.Fatal(err)

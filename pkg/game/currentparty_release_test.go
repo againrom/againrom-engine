@@ -218,7 +218,7 @@ func TestReleaseCurrentPartyWeaponWireWins(t *testing.T) {
 			t.Fatalf("cycle %d: ordinary item lost to supplementary operands: %+v", cycle, eq[0])
 		}
 		p := ms.Party[0].Weapon
-		if p == nil || p.Code != party[0].Weapon.Code || p.Row != int32(row) || p.ToHit != 54321 || p.Defence != 12345 ||
+		if p == nil || p.Code != party[0].Weapon.Code || p.Row != int32(row) || p.ToHit != 54321-1<<16 || p.Defence != 12345 ||
 			p.DamageBase != 91 || p.DamageSpread != 17 || p.Range != 7 || p.Weight != -9 ||
 			p.AttackType != definition.AttackType || p.ChargeTime != definition.Charge || p.RelaxTime != definition.Relax {
 			t.Fatalf("cycle %d: member weapon disagrees with current ordinary item: %+v", cycle, p)

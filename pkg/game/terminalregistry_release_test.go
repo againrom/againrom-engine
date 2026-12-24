@@ -73,7 +73,11 @@ func TestReleaseTerminalRegistryCurrentSAV(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if requireTerminalWire(t, out) != 121 || registeredTerminalGround(out, keys) != 0 {
+	// The file keeps 21 rows of torn-down flyers without a record. LOAD
+	// finishes them, so SAVE writes each a record (UNIT-650, R2-ENGINE-4708).
+	const tornFlyers = 21
+	if wire, ground := requireTerminalWire(t, out), len(terminalGroundKeys(out)); wire != 121+tornFlyers || ground != 121 || registeredTerminalGround(out, keys) != 0 {
+		t.Logf("%d terminal records, %d of ground movers", wire, ground)
 		t.Fatal("ordinary save did not release every ground bone")
 	}
 	for _, r := range source.Objects {

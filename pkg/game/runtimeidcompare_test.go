@@ -139,3 +139,23 @@ func startFixtureWorld(t *testing.T, f *FrontEnd, w *sim.World) {
 	startFixtureParts(f, w)
 	f.live.world, f.live.mission.state.World = w, w
 }
+
+// beforeLaterForms peels every wrapper written since the runtime-id one
+// (version 128): each ends with its span, its base version and its tag.
+func beforeLaterForms(t *testing.T, form []byte) []byte {
+	t.Helper()
+	for len(form) > 0 && form[0] > 128 {
+		end := len(form)
+		if end < 47 || form[end-5] >= form[0] {
+			t.Fatal("invalid later wrapper", form[0])
+		}
+		span := uint64(binary.LittleEndian.Uint32(form[end-9:]))
+		if span > uint64(end-9-38) {
+			t.Fatal("invalid later span", form[0], span)
+		}
+		base := form[end-5]
+		form = bytes.Clone(form[:end-9-int(span)])
+		form[0] = base
+	}
+	return form
+}

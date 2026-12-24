@@ -475,7 +475,7 @@ func TestReleasePreCreateNameThroughAppInput(t *testing.T) {
 	if got := fallenHeroWinSavedHero(t, raw).Name; got != names[3] {
 		t.Fatalf("the F2 SAV names the hero % x, want % x", got, names[3])
 	}
-	cold, coldApp := fallenHeroWinColdLoad(t, store, "precreate.sav")
+	cold, coldApp := fallenHeroWinColdLoad(t, store, savedAs(t, store, "precreate"))
 	if cold.liveMission != 10 || len(cold.liveParty) == 0 || cold.liveParty[0].Name != names[3] {
 		t.Fatalf("cold LOAD: mission %d, party %d", cold.liveMission, len(cold.liveParty))
 	}

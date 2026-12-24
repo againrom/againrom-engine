@@ -123,6 +123,7 @@ func returnPlayed1169(t *testing.T, win bool) (*FrontEnd, string, []returnOracle
 	initial := releaseEntity(t, f.live, mage)
 	returnCast1169(t, f, mage, 12)
 	returnCast1169(t, f, mage, 18)
+	sim.Step(f.live.world, nil) // the effect works from the next step (MAGIC-939)
 	active := releaseEntity(t, f.live, mage)
 	if active.SkillXP == initial.SkillXP || active.Skill == initial.Skill || active.Absorption <= initial.Absorption || len(f.live.world.ActiveEffects()) == 0 {
 		t.Fatal("XP/stat/effect controls were not armed")
@@ -466,12 +467,12 @@ func TestReleaseImportedReturn1169LossControls(t *testing.T) {
 			}
 		}},
 		{"historical placement", func() {
-			saved := mapload.CloneParty([]mapload.PartyMember{f.originalCity.bindings[1].baseline})[0].Saved
-			saved.Cell = mapload.Cell{X: 20, Y: 20}
-			f.Carried[0].Saved = saved
+			kept := f.Carried[0].Kept.Clone()
+			kept.Position.Cell, kept.Position.PackedCell = 20<<8|20, 20<<8|20
+			f.Carried[0].Kept = kept
 		}, func(t *testing.T, raw []byte, city *sav.CityProvenance, loaded *FrontEnd) {
-			want := f.Carried[0].Saved
-			if want == nil || trainingPartyMember(t, baseLoaded, hero.ID).Saved != nil {
+			want := f.Carried[0].Kept.Position
+			if got := trainingPartyMember(t, baseLoaded, hero.ID).Kept; got == nil || got.Position.Cell == want.Cell {
 				t.Fatal("placement control not armed")
 			}
 			file, err := sav.Open(raw)
@@ -482,10 +483,10 @@ func TestReleaseImportedReturn1169LossControls(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if c := rawCharacterNamed(t, party, hero.Name); int32(c.Col()) != want.Cell.X || int32(c.Row()) != want.Cell.Y {
-				t.Fatalf("SAV placement %d,%d, live %+v", c.Col(), c.Row(), want.Cell)
+			if c := rawCharacterNamed(t, party, hero.Name); c.Cell != want.Cell {
+				t.Fatalf("SAV placement %d,%d, live %+v", c.Col(), c.Row(), want)
 			}
-			if got := trainingPartyMember(t, loaded, hero.ID).Saved; got == nil || got.Cell != want.Cell {
+			if got := trainingPartyMember(t, loaded, hero.ID).Kept; got == nil || got.Position.Cell != want.Cell {
 				t.Fatalf("loaded placement %+v, live %+v", got, want)
 			}
 		}},
@@ -687,6 +688,7 @@ func TestReleaseImportedReturn1169LossControls(t *testing.T) {
 		}
 		_, mage := returnIDs1169(t, g)
 		returnCast1169(t, g, mage, 18)
+		sim.Step(g.live.world, nil) // the effect works from the next step (MAGIC-939)
 		g.live.world.BindSourceDerive(func(s sim.SourceActor, _ int32, _ sim.Rules) (sim.SourceActor, error) {
 			return s, fmt.Errorf("unsupported inverse")
 		})

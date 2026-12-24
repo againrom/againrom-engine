@@ -50,7 +50,7 @@ func TestReleaseScriptWindowScenarioContinuesFromSAVColdLOAD(t *testing.T) {
 	if err := reopened.Open(newMapModTarget(root)); err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(reopened.Document().SourceBytes, e.Document().SourceBytes) {
+	if !bytes.Equal(reopened.Document().SourceBytes, savedMap(t, e.Document().SourceBytes)) {
 		t.Fatal("saved/reopened ALM changed")
 	}
 	f := guestFront(t, root, newMapModID)

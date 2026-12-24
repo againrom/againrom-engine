@@ -18,26 +18,49 @@ import (
 
 // townKeptFields compares the carried actor fields of two records; the Mover
 // turn rate byte 10 is written from the Human's current basis and is compared
-// apart. A hired member of an earlier engine-written document holds 0 and 0 at
-// bytes 8 and 9; the SAVE writes the hire constructor's 5 and 0xff there, the
-// one change allowed at those bytes.
+// apart.
 func townKeptFields(a, b sav.TownActorState) map[string]bool {
-	constructed := len(a.Mover) > 9 && len(b.Mover) > 9 &&
-		a.Mover[8] == 0 && a.Mover[9] == 0 && b.Mover[8] == 5 && b.Mover[9] == 0xff
+	// A constructor's Mover or Order may stand for another's: an older save
+	// holds an earlier form of the one the writer now gives (SAV-1785, AI-449).
 	mover := func(m []byte) []byte {
 		out := slices.Clone(m)
-		if len(out) > 10 {
-			out[10] = 0
+		if len(out) != sim.MoverLen {
+			return out
 		}
-		if constructed {
-			out[8], out[9] = 0, 0
+		out[10] = 0
+		mask := sim.MoverHeadOf(out).Mask
+		if made := sim.TownConstructorMovers(mask, 0); slices.Contains(made, [sim.MoverLen]byte(out)) {
+			return made[0][:]
 		}
 		return out
+	}
+	order := func(o []byte) []byte {
+		if made := sim.ConstructorOrder(); slices.Equal(o, made[:]) {
+			return make([]byte, len(o))
+		}
+		return o
 	}
 	return map[string]bool{
 		"U50": a.State == b.State, "U136": a.Done == b.Done, "U138": a.Deadline == b.Deadline, "U6C": a.Timer == b.Timer,
 		"U154": slices.Equal(mover(a.Mover), mover(b.Mover)), "U15C": slices.Equal(a.StaticRoute, b.StaticRoute),
-		"U178": slices.Equal(a.DynamicRoute, b.DynamicRoute), "U158": slices.Equal(a.Order, b.Order), "U158_90": slices.Equal(a.OrderRing, b.OrderRing),
+		"U178": slices.Equal(a.DynamicRoute, b.DynamicRoute), "U158": slices.Equal(order(a.Order), order(b.Order)), "U158_90": slices.Equal(a.OrderRing, b.OrderRing),
+	}
+}
+
+// keptOrderMemberKeys puts a member's place in the party for each actor key of
+// order that names his record.
+func keptOrderMemberKeys(party []sav.Character, order []byte) {
+	for _, at := range orderActorKeys {
+		if len(order) < int(at)+4 {
+			continue
+		}
+		key := binary.LittleEndian.Uint32(order[at:])
+		for i, c := range party {
+			if key != 0 && c.Key == key {
+				binary.LittleEndian.PutUint32(order[at:], uint32(i+1))
+				break
+			}
+		}
 	}
 }
 
@@ -120,6 +143,9 @@ func TestReleaseTownLoadSaveKeepsCarriedActorFields(t *testing.T) {
 		}
 		loaded++
 		for i := range before {
+			// A key that names a member names his record in either file (SAV-1991).
+			keptOrderMemberKeys(before, before[i].Town.Order)
+			keptOrderMemberKeys(after, after[i].Town.Order)
 			for name, equal := range townKeptFields(before[i].Town, after[i].Town) {
 				total[name]++
 				if equal {

@@ -94,8 +94,10 @@ func TestReleaseTownSaveKeepsClearedMissionCellAndCampaignObject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := leadCell(written); got != (mapload.Cell{}) {
-		t.Errorf("written lead cell=%v, want (0,0)", got)
+	// The town keeps the last mission cell (SAV-1393); the next mission does
+	// not start there.
+	if got := leadCell(written); got != (mapload.Cell{X: 16, Y: 12}) {
+		t.Errorf("written lead cell=%v, want (16,12)", got)
 	}
 	if got := mainObject(written); got != 0 {
 		t.Errorf("written main map object=%d, want 0", got)

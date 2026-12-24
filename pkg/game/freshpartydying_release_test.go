@@ -61,7 +61,9 @@ func TestReleaseFreshPartyBodyKeepsItsRowDwell(t *testing.T) {
 	}
 
 	victim := ids[len(ids)-1]
-	dwell := int(fresh[len(ids)-1])
+	// The first death pass and the row's count; the next pass tears the body
+	// down (MOVE-133).
+	dwell := int(fresh[len(ids)-1]) + 1
 	f.live.pending = append(f.live.pending, sim.TerminalKill(victim))
 	for tick := 1; ; tick++ {
 		f.live.tick()

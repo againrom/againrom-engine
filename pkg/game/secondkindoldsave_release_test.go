@@ -10,25 +10,23 @@ import (
 )
 
 // withoutKindSection is a World byte form as an older build wrote it: the
-// wrappers that follow the kind section (structure owners, wide registers) and
+// wrappers that follow the kind section and
 // the kind section itself are cut off.
 func withoutKindSection(t *testing.T, world []byte) []byte {
 	t.Helper()
-	cut := func(tag string) bool {
+	cut := func() string {
 		end := len(world)
-		if end < 9 || string(world[end-4:]) != tag {
-			return false
+		if end < 9 || world[end-5] >= world[0] {
+			t.Fatalf("the World form holds no kind section")
 		}
+		tag := string(world[end-4:])
 		span := int(binary.LittleEndian.Uint32(world[end-9:]))
 		out := append([]byte(nil), world[:end-9-span]...)
 		out[0] = world[end-5]
 		world = out
-		return true
+		return tag
 	}
-	for cut("R2M1") || cut("SOW1") || cut("WRG1") {
-	}
-	if !cut("AKW1") {
-		t.Fatalf("the World form does not end in a kind section")
+	for cut() != "AKW1" {
 	}
 	return world
 }

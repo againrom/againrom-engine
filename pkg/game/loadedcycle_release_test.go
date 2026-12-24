@@ -181,6 +181,8 @@ func openLoadedCycleArenaChoices(t *testing.T, heroCount, structure int, choices
 	if err != nil {
 		t.Fatal(err)
 	}
+	arena.ConstructSessionHead()
+	arena.SetSavedDiaries([]sim.SavedDiary{{Owner: sim.SavedDiaryOwner{Player: true}, Length: arena.DiaryRows()}})
 	mapload.DeclareCodeWeights(arena, f.Table, codes)
 	mapload.BindSourceDerive(arena)
 	live.world = arena

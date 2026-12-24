@@ -237,7 +237,19 @@ func TestReleaseCloudDeliverySAVContinuation(t *testing.T) {
 				}
 			}
 			x, y := f.live.world.Bounds().Width-8, f.live.world.Bounds().Height-8
-			castSpellWitness(t, f, sim.ScriptInstant{Op: sim.ScriptInstantCastAtCell, Args: [10]int32{x - 1, y, x, y, 7, 0}}, func() bool { return f.live.world.PendingSpellDeliveries() > 0 })
+			script, err := sim.NewScript(nil, []sim.ScriptInstant{{Op: sim.ScriptInstantCastAtCell, Args: [10]int32{x - 6, y, x, y, 7, 0}}},
+				[]sim.ScriptTrigger{{Instants: [4]int32{0, sim.ScriptNone, sim.ScriptNone, sim.ScriptNone}, Once: true, Latch: 999}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			installTestScript(t, f, script)
+			// The transport of a script counts from its own step (MAGIC-939).
+			for range 256 {
+				f.live.tick()
+				if d := f.live.world.NativeSpellDeliverySaveStates(); len(d) != 0 && d[0].Remaining == 1 {
+					break
+				}
+			}
 			d := f.live.world.NativeSpellDeliverySaveStates()
 			if len(d) != 1 || d[0].Remaining != 1 || d[0].Released {
 				t.Fatal("expected sole native transport with counter1", d)

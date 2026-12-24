@@ -72,6 +72,8 @@ func TestReleaseStructureUse1150(t *testing.T) {
 			if err := world.ImportOriginalCellTails(live.world.CellTails()); err != nil {
 				t.Fatal(err)
 			}
+			world.ConstructSessionHead()
+			world.SetSavedDiaries(live.world.SavedDiaries())
 			witness := *live.mission.state
 			witness.World = world
 			if err = constructCurrentBuildings(&witness, f.Archives.Containers, f.Table.ModTerrain()); err != nil {

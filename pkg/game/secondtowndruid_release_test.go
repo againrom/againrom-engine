@@ -627,8 +627,20 @@ func TestReleaseSecondTownDruidInnTalkStoresBank770(t *testing.T) {
 	}
 	for app.HeadlessActivate("notice") == nil {
 	}
-	if c.bank[770] != 2 || has() {
+	// The page keeps the options of its entry; the next entry lacks the talk
+	// (R2-ENGINE-5838).
+	if c.bank[770] != 2 || !has() {
 		t.Fatalf("after TALK 675: bank770 %d, rows %v", c.bank[770], s.Rows())
+	}
+	if err := app.HeadlessKey("escape"); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.HeadlessActivate("TAVERN"); err != nil {
+		t.Fatal(err)
+	}
+	s.TownSquareActive(true)
+	if has() {
+		t.Fatalf("the inn entered again still offers TALK 675: %v", s.Rows())
 	}
 }
 

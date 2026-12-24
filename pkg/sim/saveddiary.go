@@ -85,6 +85,11 @@ type SavedDiary struct {
 	Entries []SavedDiaryEntry
 }
 
+// sortSavedDiaries puts rows in the World's order of owners.
+func sortSavedDiaries(rows []SavedDiary) {
+	slices.SortStableFunc(rows, func(a, b SavedDiary) int { return CompareSavedDiaryOwners(a.Owner, b.Owner) })
+}
+
 func cloneSavedDiaries(diaries []SavedDiary) []SavedDiary {
 	out := make([]SavedDiary, len(diaries))
 	for i, d := range diaries {

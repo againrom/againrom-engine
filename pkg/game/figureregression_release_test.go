@@ -519,7 +519,7 @@ func placedFacts(r *figureRig) map[uint16]placedFact {
 			fact.doll = sha256.Sum256(pic.Pix)
 		}
 		c := d.Char
-		fact.card = fmt.Sprint(c.Known, c.Band, c.Name, c.Body, c.Reaction, c.Mind, c.Spirit, c.Skills, c.Weapon)
+		fact.card = fmt.Sprint(c.Known, c.Band, mw.shownName(e.ID), c.Body, c.Reaction, c.Mind, c.Spirit, c.Skills, c.Weapon)
 		out[e.MapUnitID] = fact
 	}
 	return out

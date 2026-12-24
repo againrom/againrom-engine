@@ -181,6 +181,8 @@ func (c destinationTownCampaign) setRoom(name string) {
 	if s := c.bank(); s != nil {
 		if r, ok := secondTownRooms[name]; ok {
 			s.room = r
+			// The page copies its options at each entry (R2-ENGINE-5838).
+			s.innBits, s.innPage = nil, nil
 			if c.t.sess != nil && (r == secondTownShop || r == secondTownInn) {
 				c.t.sess.Town.closeSpellBook()
 			}

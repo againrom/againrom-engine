@@ -152,7 +152,7 @@ func TestReleaseSavedTypedLabelKeepsItsBytes(t *testing.T) {
 	if err := app.HeadlessActivate("@first"); err != nil || app.Screen() != ui.ScreenTown {
 		t.Fatal("LOAD to town", err)
 	}
-	for _, block := range [][2]int{{0xc0, 0xdf}, {0xe0, 0xff}} {
+	for _, block := range [][2]int{{0xc0, 0xcf}, {0xd0, 0xdf}, {0xe0, 0xef}, {0xf0, 0xff}} {
 		var label string
 		var wantBytes []byte
 		for b := block[0]; b <= block[1]; b++ {

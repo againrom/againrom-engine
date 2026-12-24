@@ -49,6 +49,8 @@ func TestReleaseSpellDelivery1183InstalledRulesAndNativeSave(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			w.ConstructSessionHead()
+			w.SetSavedDiaries([]sim.SavedDiary{{Owner: sim.SavedDiaryOwner{Player: true}, Length: w.DiaryRows()}})
 			source.live.world, source.live.mission.state.World = w, w
 			cmd := sim.Command{Kind: sim.KindCast, Entity: 1, X: 2, Y: int32(id)}
 			if rule.Area {

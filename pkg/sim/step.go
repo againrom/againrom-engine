@@ -1554,6 +1554,10 @@ func (w *World) remove(gone []EntityID) bool {
 		equipment = append(equipment, w.equipment[i])
 	}
 	w.entities, w.routes, w.carried, w.equipment = keep, routes, carried, equipment
+	// An actor's destruction deletes its Diary (SAV-846).
+	if gonesDiary := func(d SavedDiary) bool { return d.Owner.IsActor() && containsID(gone, d.Owner.Actor) }; slices.ContainsFunc(w.savedDiaries, gonesDiary) {
+		w.savedDiaries = slices.DeleteFunc(cloneSavedDiaries(w.savedDiaries), gonesDiary)
+	}
 	w.dropMovers()
 	for i := range w.entities {
 		if w.entities[i].HasPendingAttackTarget && w.entities[i].PendingAttackTargetKind == AttackTargetUnit && indexOfEntity(w.entities, w.entities[i].PendingAttackTarget) < 0 {

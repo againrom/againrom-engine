@@ -2297,8 +2297,18 @@ func (w *World) setUnitProperty(i int, selector, value int32) {
 		}
 	case propertyDefence:
 		w.entities[i].Defence = value
+		w.setSourceNumber(i, NumberDefence, value)
 	case propertyAbsorption:
 		w.entities[i].Absorption = value
+		w.setSourceNumber(i, NumberAbsorption, value)
+	}
+}
+
+// setSourceNumber writes a current number into the source block of an actor
+// that has one, where a SAVE and a later derive read it.
+func (w *World) setSourceNumber(i int, n SourceNumber, value int32) {
+	if s := &w.entities[i].ActorLoad.Source; s.Class != 0 {
+		s.SetNumber(n, value)
 	}
 }
 

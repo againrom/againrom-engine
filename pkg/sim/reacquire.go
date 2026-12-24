@@ -52,7 +52,7 @@ func (w *World) nearestHostilesWithin(i int, reach int64) []int {
 // send at a victim on their own (AI-GUARD-007).
 func (w *World) suppressedAcquirer(i int) bool {
 	e := w.entities[i]
-	return w.playerControlledUnit(e) && isMage(e) && w.attackRange(i) < 2
+	return w.playerControlledUnit(e) && skillMage(e) && w.attackRange(i) < 2
 }
 
 // engageRefused applies the engage exception, or an acquisition's own.

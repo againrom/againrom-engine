@@ -48,6 +48,7 @@ type originalSource struct {
 	groundUnsupported int
 	pools             []sav.ActorPools
 	profiles          []sav.ActorCurrent
+	corpses           []sav.ActorCurrent
 	holdings          []sav.ActorHoldings
 	books             []sav.ActorSpellbook
 	dead              []sav.DeadActor
@@ -169,6 +170,10 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 			return nil, err
 		}
 		src.profiles, err = sf.ActorCurrentProfiles(current...)
+		if err != nil {
+			return nil, err
+		}
+		src.corpses, err = sf.CorpseProfiles(current...)
 		if err != nil {
 			return nil, err
 		}
@@ -306,6 +311,7 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 		report.Packed = nil
 		restored, cityCharacters = current, currentChars
 		keepLoadedTownActors(restored, currentChars)
+		clearRestoredMissionPosition(restored)
 	} else {
 		mapload.NameParty(restored)
 		clearRestoredMissionPosition(restored)
@@ -669,7 +675,10 @@ func originalLoadSteps() []originalLoadStep {
 		{carrier: archiveDead},
 		{apply: func(l originalLoad) error {
 			corpses := slices.DeleteFunc(slices.Clone(l.src.books), func(b sav.ActorSpellbook) bool { return !b.Corpse })
-			return applyOriginalActorSpellbooks(l.ms, corpses, l.r)
+			if err := applyOriginalActorSpellbooks(l.ms, corpses, l.r); err != nil {
+				return err
+			}
+			return applyOriginalActorProfiles(l.ms, l.src.corpses, l.r)
 		}},
 		{apply: func(l originalLoad) error { return applyOriginalGroups(l.ms, l.src.dead, l.r) }},
 		{apply: func(l originalLoad) error {

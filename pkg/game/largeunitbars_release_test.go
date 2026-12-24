@@ -159,6 +159,15 @@ func TestReleaseStatusBarsSpanALargeUnitsSelectionBox(t *testing.T) {
 		}
 	}
 	lift := func(p image.Point) int { return statusBarAnchorLift(m, minV, p.X, p.Y) }
+	// centreLift is the lift under the centre of a unit's square: the mean of
+	// the middle cell's corners, or the corner itself on an even side (TERR-327).
+	centreLift := func(p image.Point, size int) int {
+		p = p.Add(image.Pt(size/2, size/2))
+		if size%2 == 0 {
+			return -releaseGroundAltitude(m, p.X, p.Y) - minV
+		}
+		return lift(p)
+	}
 	centre := func(x, y float64) {
 		cam.CenterOn(x, y)
 		cam.X, cam.Y = math.Floor(cam.X), math.Floor(cam.Y)
@@ -209,7 +218,7 @@ func TestReleaseStatusBarsSpanALargeUnitsSelectionBox(t *testing.T) {
 				t.Fatalf("the %s has no health pool: %+v", u.name, e)
 			}
 			faded := u.id != units[0].id
-			anchor := image.Pt(u.cell.X*32+16-int(cam.X), u.cell.Y*32+16+lift(u.cell)-int(cam.Y)-u.height)
+			anchor := image.Pt(u.cell.X*32+16-int(cam.X), u.cell.Y*32+16+centreLift(u.cell, int(e.TokenSize))-int(cam.Y)-u.height)
 			if e.TokenSize > 1 {
 				d := (int(e.TokenSize) - 1) * 16
 				anchor = anchor.Add(image.Pt(d, d))

@@ -122,7 +122,7 @@ func TestReleaseSecondShopBookIcons(t *testing.T) {
 		}
 	}
 
-	// Two spells of one school: one picture, two identities.
+	// Two spells of one school: one book row and one picture, two effects.
 	first := books[0]
 	a := secondShopBookInstance(t, f, first.Spell)
 	school := f.Table.Spells.EntryParams(first.Spell)[2]
@@ -138,7 +138,7 @@ func TestReleaseSecondShopBookIcons(t *testing.T) {
 		t.Fatalf("no second spell in school %d", school)
 	}
 	b := secondShopBookInstance(t, f, other)
-	if a.Code == b.Code || slices.Equal(a.Effects, b.Effects) || !sameIcon(s.shopItemIcon(a), s.shopItemIcon(b)) || s.shopItemIcon(a) == nil {
+	if a.Code != b.Code || slices.Equal(a.Effects, b.Effects) || !sameIcon(s.shopItemIcon(a), s.shopItemIcon(b)) || s.shopItemIcon(a) == nil {
 		t.Fatalf("spells %d and %d: codes %04x/%04x effects %v/%v, icons equal %v", first.Spell, other, a.Code, b.Code, a.Effects, b.Effects, sameIcon(s.shopItemIcon(a), s.shopItemIcon(b)))
 	}
 

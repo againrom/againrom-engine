@@ -20,7 +20,8 @@ func scrollDescriptionExpectedDetails(id uint16, power int32, c sim.SpellCharact
 		lines = append(lines, fmt.Sprintf("%s: %d", label(123), c.Range))
 	}
 	if c.Duration != 0 {
-		lines = append(lines, fmt.Sprintf("%s: %5.1f", label(124), float64(c.Duration)/16))
+		// A half of a tenth rounds up (R2-ENGINE-5842).
+		lines = append(lines, fmt.Sprintf("%s: %5.1f", label(124), float64((int64(c.Duration)*10+8)/16)/10))
 	}
 	caption := ""
 	switch id {

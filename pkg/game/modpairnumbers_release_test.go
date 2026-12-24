@@ -90,9 +90,9 @@ func TestReleaseModMaterialPairStatesItsOwnNumbers(t *testing.T) {
 	if _, err := modRowsFrontErr(t, bad, false, "pair-bad"); err == nil || !strings.Contains(err.Error(), "items.toml") || !strings.Contains(err.Error(), "absorption") {
 		t.Fatalf("absorption on a weapon pair: %v", err)
 	}
-	itemRowsMod(t, bad, "pair-big", map[string]string{"data/items.toml": "[[material]]\nitem = \"Pike\"\n" + name(pairs[0]) + "to-hit = 256\n"})
+	itemRowsMod(t, bad, "pair-big", map[string]string{"data/items.toml": "[[material]]\nitem = \"Pike\"\n" + name(pairs[0]) + "to-hit = 1000000001\n"})
 	if _, err := modRowsFrontErr(t, bad, false, "pair-big"); err == nil || !strings.Contains(err.Error(), "items.toml") || !strings.Contains(err.Error(), "to-hit") {
-		t.Fatalf("to-hit 256: %v", err)
+		t.Fatalf("to-hit past its bound: %v", err)
 	}
 }
 

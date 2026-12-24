@@ -40,7 +40,7 @@ func secondTownSampleNow(t *testing.T, f *FrontEnd, app *ui.App) secondTownSampl
 	if err != nil || note.Note != "" {
 		t.Fatal("composed first-town frame", err, note.Note)
 	}
-	sample := secondTownSample{Campaign: captureSecondCampaign(f.Town.second), Gold: f.Town.gold, Offered: f.Offered,
+	sample := secondTownSample{Campaign: sampledSecondCampaign(f), Gold: f.Town.gold, Offered: f.Offered,
 		Difficulty: f.Difficulty, Quick: f.quickSpells, Fame: cloneFame(f.fame), Header: screen.Header(), Rows: slices.Clone(screen.Rows()), Frame: sha256.Sum256(picture.Pix)}
 	// A row's text is in the install's code page; its quoted form survives the
 	// proof's JSON, which replaces every byte that is not UTF-8.

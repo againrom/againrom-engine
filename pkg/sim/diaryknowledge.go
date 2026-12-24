@@ -96,7 +96,7 @@ func (w *World) constructDiary(owner SavedDiaryOwner) {
 		return
 	}
 	rows := append(cloneSavedDiaries(w.savedDiaries), SavedDiary{Owner: owner, Length: w.diary.rows})
-	slices.SortStableFunc(rows, func(a, b SavedDiary) int { return CompareSavedDiaryOwners(a.Owner, b.Owner) })
+	sortSavedDiaries(rows)
 	w.savedDiaries = rows
 }
 

@@ -1,6 +1,9 @@
 package sav
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // ActorCurrent is a narrow current-value view, not a Human rebuild basis.
 // The live attack/defence blocks have the same Unit layout on all three
@@ -20,6 +23,19 @@ type ActorCurrent struct {
 	HealthPeriod, ManaPeriod                      int16
 	HealthRegeneration, ManaRegeneration          int16
 	HealthHundredths, ManaHundredths              uint8
+	Corpse                                        bool // as ActorSpellbook.Corpse
+	Identity                                      uint32
+	Body                                          CorpseWords
+}
+
+// CorpseWords are the words of a corpse's record that a living actor takes
+// with its motion and its equipment: the mover at +0x154 and the reach, charge
+// and relax bytes of the weapon the body no longer holds.
+type CorpseWords struct {
+	Reach, AttackCharge, AttackRelax uint8
+	Mana, MaxMana                    uint16
+	Skill                            [6]int16
+	Mover                            []byte
 }
 
 // ActorCurrentProfiles traverses the complete, exact shared archive, including
@@ -30,6 +46,24 @@ func (f *File) ActorCurrentProfiles(current ...uint16) ([]ActorCurrent, error) {
 	if err != nil {
 		return nil, err
 	}
+	return currentProfiles(actors, false)
+}
+
+// CorpseProfiles are the profiles of the dead list's corpses outside the
+// population of ActorCurrentProfiles, each with its CorpseWords.
+func (f *File) CorpseProfiles(current ...uint16) ([]ActorCurrent, error) {
+	actors, err := f.playerActors(current)
+	if err != nil {
+		return nil, err
+	}
+	all, err := f.withCorpses(actors)
+	if err != nil {
+		return nil, err
+	}
+	return currentProfiles(all[len(actors):], true)
+}
+
+func currentProfiles(actors []*Record, corpses bool) ([]ActorCurrent, error) {
 	var out []ActorCurrent
 	for _, actor := range actors {
 		p, err := actorPool(actor)
@@ -49,6 +83,13 @@ func (f *File) ActorCurrentProfiles(current ...uint16) ([]ActorCurrent, error) {
 			HealthPeriod: int16(actor.value("HealthRegen")), ManaPeriod: int16(actor.value("ManaRegen")),
 			HealthRegeneration: int16(u16(m, 10)), ManaRegeneration: int16(u16(m, 14)),
 			HealthHundredths: uint8(actor.value("UA2")), ManaHundredths: uint8(actor.value("UA3")),
+			Corpse: corpses, Identity: actor.value("Identity"),
+		}
+		if c.Corpse {
+			c.Body = CorpseWords{Reach: uint8(actor.value("U12C")), AttackCharge: uint8(actor.value("U134")),
+				AttackRelax: uint8(actor.value("U135")),
+				Mana:        uint16(actor.value("Mana")), MaxMana: uint16(actor.value("ManaMax")),
+				Skill: attackSkills(a), Mover: slices.Clone(actor.Raw["U154"])}
 		}
 		for i := range c.Protection {
 			c.Protection[i] = int16(u16(d, 6+2*i))
@@ -57,6 +98,30 @@ func (f *File) ActorCurrentProfiles(current ...uint16) ([]ActorCurrent, error) {
 		out = append(out, c)
 	}
 	return out, nil
+}
+
+// attackSkills are the six skill levels of an attack block.
+func attackSkills(a []byte) (out [6]int16) {
+	for i := range out {
+		out[i] = int16(u16(a, 2+2*i))
+	}
+	return out
+}
+
+// withCorpses is population followed by the dead list's corpse records
+// outside it, those of decay stage 2..4. The archive number tells them apart,
+// as each walk of the file makes its own records.
+func (f *File) withCorpses(population []*Record) ([]*Record, error) {
+	doc, _, err := f.exactDocument()
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range doc.dead {
+		if r != nil && !slices.ContainsFunc(population, func(p *Record) bool { return p != nil && p.Index == r.Index }) && r.value("Stage") >= 2 && r.value("Stage") <= 4 {
+			population = append(population, r)
+		}
+	}
+	return population, nil
 }
 
 func (f *File) playerActors(current []uint16) ([]*Record, error) {

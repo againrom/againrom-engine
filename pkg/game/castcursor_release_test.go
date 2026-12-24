@@ -26,10 +26,12 @@ func TestReleaseCastCursorFollowsTheSpellKind(t *testing.T) {
 	hero := data.Hero{Body: 60, Reaction: 60, Mind: 100, Spirit: 100}
 	hero.Skill[5] = 100
 	known := uint32(1<<cursorFireArrow | 1<<cursorFireBall | 1<<cursorShield | 1<<cursorTeleport | 1<<cursorSacrifice)
+	// A mage without a staff strikes nobody back (AI-462), so he must outlive
+	// the foe beside him.
 	mage := func(id string, x, y int, start bool) mapload.PartyMember {
 		return mapload.PartyMember{ID: id, PlayerCharacter: start, StartingHero: start, Mage: true, Class: 0x18,
 			Profile: data.Profile{HealthColumn: true, ManaColumn: true}, Hero: hero, KnownSpells: known,
-			Saved: &mapload.Saved{Cell: mapload.Cell{X: int32(x), Y: int32(y)}, HP: 100, MaxHP: 100, Mana: 1000, MaxMana: 1000}}
+			Saved: &mapload.Saved{Cell: mapload.Cell{X: int32(x), Y: int32(y)}, HP: 30000, MaxHP: 30000, Mana: 1000, MaxMana: 1000}}
 	}
 	party := []mapload.PartyMember{mage("mage", 29, 50, true), mage("friend", 33, 50, false)}
 	a := f.App("cast cursor by kind")

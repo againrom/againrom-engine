@@ -32,12 +32,7 @@ func applyOriginalActorSpellbooks(ms *Mission, source []sav.ActorSpellbook, r *O
 			byMapID[e.MapUnitID] = append(byMapID[e.MapUnitID], e)
 		}
 	}
-	corpses := savedActorNames{}
-	for _, d := range ms.World.OriginalDeadActors() {
-		if _, held := ms.World.Entity(d.ID); held && d.Current.Stage >= 2 && d.Current.Stage <= 4 {
-			corpses.bind(d.Source.Identity, d.ID)
-		}
-	}
+	corpses := loadedCorpses(ms.World)
 	counts := r.Books
 	var batch []sim.OriginalActorSpellbook
 	seen := make(map[uint16]bool)
@@ -95,6 +90,17 @@ func applyOriginalActorSpellbooks(ms *Mission, source []sav.ActorSpellbook, r *O
 	}
 	r.Books = counts
 	return nil
+}
+
+// loadedCorpses are the corpse entities the dead join made, by Identity.
+func loadedCorpses(w *sim.World) savedActorNames {
+	corpses := savedActorNames{}
+	for _, d := range w.OriginalDeadActors() {
+		if _, held := w.Entity(d.ID); held && d.Current.Stage >= 2 && d.Current.Stage <= 4 {
+			corpses.bind(d.Source.Identity, d.ID)
+		}
+	}
+	return corpses
 }
 
 // book is the imported value of one saved book for entity id, counted.

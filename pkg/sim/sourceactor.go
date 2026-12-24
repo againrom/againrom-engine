@@ -73,7 +73,7 @@ func (e Entity) SourceNow() SourceActor {
 		s.SetNumber(v.n, v.v)
 	}
 	if s.EquipmentRuntimePresent {
-		s.Reach, s.AttackCharge, s.AttackRelax = e.Reach, uint8(e.AttackCharge), uint8(e.AttackRelax)
+		s.Reach, s.AttackCharge, s.AttackRelax = e.Reach, intmath.Byte(e.AttackCharge), intmath.Byte(e.AttackRelax)
 	}
 	for i := range s.SkillXP {
 		s.SkillXP[i] = uint32(e.SkillXP[i])

@@ -23,8 +23,23 @@ The newest three releases stand here. Older ones are kept word for word in
 ### For players
 
 - [BASE] In the map editor every map now has one home, a mod or its own file, and a row under the top bar names it, the last save and what is not saved. Ctrl+S saves the map and its texts, Save mod the whole mod, and a save that could not write a part shows which, why and where the copy is.
+- [BASE] The bodies of an older save and the journals of units stay as they were when the game is saved and loaded again.
+- [ROM1] A dying fighter whom poison lifts above zero health stays marked as dying after a load. Before, a load took the mark away.
+- [BASE] A hero whose skill a mod lifts far above what a save can hold keeps his skill, hit chance and damage after a load. Before, a load gave him much lower ones.
 - [BASE] A message of the mission that comes while your hero is in a shop or an inn on the map now shows at once above the page, as in the original. Before, it waited until you left.
 - [BASE] A unit struck down keeps its armour until its own turn comes, so a second blow in the same moment meets the whole of it, as in the original.
+- [BASE] A body on the ground keeps its own fighting values, spells and mana after a save of the original is loaded. Before, some of them came from the kind of unit and not from the body.
+- [BASE] A town save no longer carries the place of a party member from the mission before.
+- [BASE] A unit that leaves the map takes its fighting memory with it. Before, a save could still hold it.
+- [BASE] An empty line in the message console takes its place again.
+- [BASE] A save from an older version with a body on the ground loads again with the right full health of the body.
+- [BASE] A fighter who carries a spell no longer keeps a mage's distance from his enemy.
+- [BASE] A unit with very high values from a mod keeps the highest value a save can hold. Before, the number wrapped round to a small one.
+- [BASE] A map script that changes the defence or absorption of a unit now changes it for good. Before, the next change of its gear or a load took it back.
+- [ROM1] A map cell that a destroyed thing left stays as it was after a load.
+- [BASE] A hero called by a cheat has the right figure, man or woman.
+- [ROM2] The inn of a new town no longer shows rows of the inn before.
+- [BASE] A win that could not carry the party home no longer changes what the town save holds.
 - [ROM2] On a network map the monsters your hero killed in earlier games count from the start, so their cards are open at once. Before, every map began with the cards closed.
 - [ROM2] The damage number over a hit unit rises and drifts to the side, as in the first game. Before, it stood still.
 - [BASE] The shadows of trees, objects and buildings have a soft edge, as the shadows of units do. Before, their edge was hard.

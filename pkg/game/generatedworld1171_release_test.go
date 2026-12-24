@@ -242,16 +242,17 @@ func TestReleaseGeneratedWorldSAV1171(t *testing.T) {
 		victim := entity(t, f, target.ID)
 		liveHero := entity(t, f, hero.ID)
 		dx, dy := victim.X-liveHero.X, victim.Y-liveHero.Y
+		// A save holds no waiting command (SAV-1951), so none waits at the blow.
+		if blow == 0 && victim.HP < target.HP && victim.HasKillCredit && victim.KillCreditSource == hero.ID {
+			blow, due = now, now
+			t.Logf("melee damage at tick %d: %d -> %d", now, target.HP, victim.HP)
+		}
 		if blow == 0 && dx*dx+dy*dy < 8 {
 			for _, fe := range []*FrontEnd{f, native, cold, secondCold, thirdCold} {
 				if fe != nil {
 					fe.live.strike(uint32(entity(t, fe, hero.ID).ID), uint32(entity(t, fe, target.ID).ID))
 				}
 			}
-		}
-		if blow == 0 && victim.HP < target.HP && victim.HasKillCredit && victim.KillCreditSource == hero.ID {
-			blow, due = now, now
-			t.Logf("melee damage at tick %d: %d -> %d", now, target.HP, victim.HP)
 		}
 		if fall == 0 && !victim.Alive() {
 			fall = now

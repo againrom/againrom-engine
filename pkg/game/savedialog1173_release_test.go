@@ -226,10 +226,10 @@ func TestReleaseSaveDialog1173MissionCity(t *testing.T) {
 func saveOriginalMissionReturn(t *testing.T) {
 	for _, tc := range []struct {
 		name, path, hash string
-		travel           int
+		travel           int // the side map that opens again (MISSION-186)
 	}{
 		{"side_mission", "2026-08-15/game0016.sav", "5e67d1282398076498867ac0124046d5c0e7f1acd2d0ffc1e66888c5296e0345", 0},
-		{"mission111", "2026-09-09/game0076.sav", "ca6f2980986859fb19c7b602a00b92b0e3ae95b1d00adc6c757152d596ed556c", 110},
+		{"mission111", "2026-09-09/game0076.sav", "ca6f2980986859fb19c7b602a00b92b0e3ae95b1d00adc6c757152d596ed556c", 111},
 	} {
 		t.Run(tc.name, func(t *testing.T) { saveOriginalMissionReturnFile(t, tc.path, tc.hash, tc.travel) })
 	}
@@ -592,7 +592,7 @@ func TestReleaseSaveDialog1173NewGameTownArrival(t *testing.T) {
 	if err := RunHeadlessScenario(f, app, scenario, io.Discard, io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := ReadSaveFile(filepath.Join(dir, "Expedition checkpoint.sav"))
+	raw, err := ReadSaveFile(filepath.Join(dir, savedAs(t, SaveStore{Dir: dir}, "Expedition checkpoint")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -605,7 +605,7 @@ func TestReleaseSaveDialog1173NewGameTownArrival(t *testing.T) {
 	if err != nil || docErr != nil || len(party) != 1 || checkpointDoc.Head.Mission != 30 {
 		t.Fatal("real New Game checkpoint did not have exactly one hero", err)
 	}
-	raw, err = ReadSaveFile(filepath.Join(dir, "Expedition mission.sav"))
+	raw, err = ReadSaveFile(filepath.Join(dir, savedAs(t, SaveStore{Dir: dir}, "Expedition mission")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -635,8 +635,8 @@ func TestReleaseSaveDialog1173NewGameTownArrival(t *testing.T) {
 	if err := RunHeadlessScenario(f, app, townDialog, io.Discard, io.Discard); err != nil || app.Screen() != ui.ScreenTown {
 		t.Fatal("arrived town SAVE/overwrite/cancel", app.Screen(), err)
 	}
-	for _, name := range []string{"Expedition city.sav", "Town pair.sav"} {
-		raw, err := ReadSaveFile(filepath.Join(dir, name))
+	for _, name := range []string{"Expedition city", "Town pair"} {
+		raw, err := ReadSaveFile(filepath.Join(dir, savedAs(t, SaveStore{Dir: dir}, name)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -696,7 +696,7 @@ func TestReleaseSaveDialog1173NewGameMission30RepairsPermanentMercenaryList(t *t
 		t.Fatal("the implied missions carry no EnableMercenary keys; this witness cannot tell the repair from a no-op")
 	}
 
-	raw, err := ReadSaveFile(filepath.Join(dir, "Expedition mission.sav"))
+	raw, err := ReadSaveFile(filepath.Join(dir, savedAs(t, SaveStore{Dir: dir}, "Expedition mission")))
 	if err != nil {
 		t.Fatal(err)
 	}

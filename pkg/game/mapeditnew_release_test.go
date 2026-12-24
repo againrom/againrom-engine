@@ -152,7 +152,7 @@ func TestReleaseMapEditorNewMapPlaysAsModMission(t *testing.T) {
 		t.Fatalf("Save into the mod: %v", err)
 	}
 	saved, err := os.ReadFile(target)
-	if err != nil || !bytes.Equal(saved, s.model.Bytes()) {
+	if err != nil || !bytes.Equal(saved, savedMap(t, s.model.Bytes())) {
 		t.Fatalf("the mod holds %d bytes, the model %d (%v)", len(saved), len(s.model.Bytes()), err)
 	}
 	m, err := alm.Open(saved)

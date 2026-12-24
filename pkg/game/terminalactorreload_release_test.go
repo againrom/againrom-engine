@@ -62,8 +62,8 @@ func TestReleaseNonGroundTerminalActorReloads(t *testing.T) {
 		w, _ = f.LiveWorld()
 		rows = w.CurrentTerminalActors()
 	}
-	if len(rows) != 1 || rows[0].ID != victim || rows[0].Stage != uint8(sim.DecayFallen) {
-		t.Fatalf("killed non-ground mover %d left terminal rows %+v, want one Stage 1 row", victim, rows)
+	if len(rows) != 1 || rows[0].ID != victim || rows[0].Stage != 5 || rows[0].HP != -10001 {
+		t.Fatalf("killed non-ground mover %d left terminal rows %+v, want one finished row (UNIT-650)", victim, rows)
 	}
 	hop(hop(f, "terminal actor save"), "reloaded terminal actor save")
 }

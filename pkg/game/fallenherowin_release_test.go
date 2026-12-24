@@ -259,9 +259,10 @@ func TestReleaseFallenHeroWinKeepsHisMission(t *testing.T) {
 			raised = e
 		}
 	}
-	if !raised.Alive() || raised.HP != raised.MaxHP || raised.Decay != sim.DecayNone || raised.Defence != fallen.Defence<<1 {
+	// The halved Defence of the fall stays (UNIT-709, PARTY-ENDCULL-026).
+	if !raised.Alive() || raised.HP != raised.MaxHP || raised.Decay != sim.DecayNone || raised.Defence != fallen.Defence {
 		t.Fatalf("finished world hero health %d/%d stage %d defence %d, want him raised at full health with defence %d",
-			raised.HP, raised.MaxHP, raised.Decay, raised.Defence, fallen.Defence<<1)
+			raised.HP, raised.MaxHP, raised.Decay, raised.Defence, fallen.Defence)
 	}
 	if f.originalCity != nil && f.originalCity.unavailable != nil {
 		t.Fatalf("city SAVE state unavailable: %v", f.originalCity.unavailable)

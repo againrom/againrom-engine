@@ -169,7 +169,7 @@ func authoredRecordsMod(t *testing.T, arm string) (string, uint16) {
 	}
 	target := newMapModTarget(root)
 	saved, err := os.ReadFile(target)
-	if err != nil || !bytes.Equal(wantSaved, saved) {
+	if err != nil || !bytes.Equal(savedMap(t, wantSaved), saved) {
 		t.Fatalf("save differs from the accepted ALM save form: %v", err)
 	}
 	e2 := x.Editor()

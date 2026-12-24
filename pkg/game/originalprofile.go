@@ -23,11 +23,21 @@ func applyOriginalActorProfiles(ms *Mission, source []sav.ActorCurrent, report *
 			byID[e.MapUnitID] = append(byID[e.MapUnitID], e)
 		}
 	}
+	corpses := loadedCorpses(ms.World)
 	seen := make(map[uint16]bool)
 	var batch []sim.OriginalActorProfile
 	for _, p := range source {
 		var e sim.Entity
-		if ms.actorRegistry != nil {
+		var basis *sim.CurrentProfileBasis
+		if p.Corpse {
+			id, held := corpses[p.Identity]
+			if !held {
+				continue
+			}
+			// The dead join gave the health remainder (restoreBodyWords).
+			e, _ = ms.World.Entity(id)
+			basis, p.HealthHundredths = &e.CurrentProfileBasis, e.HealthHundredths
+		} else if ms.actorRegistry != nil {
 			bound, err := registryTarget(ms, p.Off)
 			if err != nil {
 				return err
@@ -68,8 +78,7 @@ func applyOriginalActorProfiles(ms *Mission, source []sav.ActorCurrent, report *
 				continue
 			}
 		}
-		var basis *sim.CurrentProfileBasis
-		if ms.actorRegistry != nil {
+		if ms.actorRegistry != nil && !p.Corpse {
 			binding, _ := ms.actorRegistry.actor(p.Off)
 			if current, present := ms.actorRegistry.profiles[binding.Source.Identity]; present {
 				basis = &current
@@ -85,16 +94,20 @@ func applyOriginalActorProfiles(ms *Mission, source []sav.ActorCurrent, report *
 			// conversion, shared with data.HumanState.Derived.
 			secondary.Selector = data.ElementalSelectorOrder[p.ElementalKind-1]
 		}
+		var corpse *sim.OriginalCorpseWords
+		if b := p.Body; len(b.Mover) == sim.MoverLen {
+			corpse = &sim.OriginalCorpseWords{Reach: b.Reach, AttackCharge: b.AttackCharge, AttackRelax: b.AttackRelax, Mana: b.Mana, MaxMana: b.MaxMana, Skill: b.Skill, Mover: [sim.MoverLen]byte(b.Mover)}
+		}
 		batch = append(batch, sim.OriginalActorProfile{ID: e.ID, ProfileBasis: basis, Reaction: p.Reaction, Mind: p.Mind, Spirit: p.Spirit,
 			ToHit: p.ToHit, Defence: p.Defence, Absorption: p.Absorption, DamageBase: p.DamageBase, DamageSpread: p.DamageSpread, XPSlot: p.Active,
 			SecondBase: p.SecondBase, SecondSpread: p.SecondSpread, SecondaryDamage: secondary, Protection: p.Protection, Resistance: p.Resistance,
 			HealthPeriod: p.HealthPeriod, ManaPeriod: p.ManaPeriod, HealthRegeneration: p.HealthRegeneration, ManaRegeneration: p.ManaRegeneration,
-			HealthHundredths: p.HealthHundredths, ManaHundredths: p.ManaHundredths})
+			HealthHundredths: p.HealthHundredths, ManaHundredths: p.ManaHundredths, Corpse: corpse})
 	}
 	if err := ms.World.ImportOriginalActorProfiles(batch); err != nil {
 		return err
 	}
-	report.ProfilesRestored = len(batch)
+	report.ProfilesRestored += len(batch)
 	return nil
 }
 

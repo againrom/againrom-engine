@@ -113,6 +113,13 @@ func alertPixels(pix *image.RGBA, r image.Rectangle) int {
 	return n
 }
 
+// mismatchClosed reports whether the window is closed over the Load page with
+// nothing on its message line.
+func mismatchClosed(app *ui.App) bool {
+	_, open := app.HeadlessModMismatch()
+	return !open && app.Screen() == ui.ScreenLoad && app.HeadlessMessage() == ""
+}
+
 // mismatchWindow chooses the row of app's open Load page that target names
 // and returns the window the refusal opened with its frame.
 func mismatchWindow(t *testing.T, app *ui.App, target string) (ui.HeadlessModMismatch, *image.RGBA) {
@@ -127,8 +134,10 @@ func mismatchWindow(t *testing.T, app *ui.App, target string) (ui.HeadlessModMis
 	if !ok || app.Screen() != ui.ScreenLoad {
 		t.Fatalf("no mismatch window on %v; the message line says %q", app.Screen(), app.HeadlessMessage())
 	}
-	if app.HeadlessMessage() != "" {
-		t.Fatalf("the refusal also reached the message line: %q", app.HeadlessMessage())
+	// Under the window a tool reads the refusal; the message line itself is
+	// read once the window is closed (mismatchClosed).
+	if app.HeadlessMessage() == "" {
+		t.Fatal("the window hides the refusal from a tool")
 	}
 	pix, note, err := app.HeadlessPicture(ui.HeadlessRequest{Part: ui.HeadlessPartFrame})
 	if err != nil || note.Note != "" {
@@ -230,8 +239,8 @@ func TestReleaseLoadPageListsEveryModMismatch(t *testing.T) {
 		if err := app.HeadlessKey("escape"); err != nil {
 			t.Fatal(err)
 		}
-		if _, open := app.HeadlessModMismatch(); open || app.Screen() != ui.ScreenLoad || len(app.HeadlessRows()) != 1 {
-			t.Fatalf("%s: Escape left the window open %v on %v", c.name, open, app.Screen())
+		if !mismatchClosed(app) || len(app.HeadlessRows()) != 1 {
+			t.Fatalf("%s: Escape left %v with the message %q", c.name, app.Screen(), app.HeadlessMessage())
 		}
 	}
 	app := loadPage(withMismatchMods(t, releaseFront(t), v10, []string{"alpha"}), marked)
@@ -262,7 +271,7 @@ func TestReleaseSecondGameLoadPageListsModMismatches(t *testing.T) {
 	if err := cold.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}
-	if _, open := cold.HeadlessModMismatch(); open || cold.Screen() != ui.ScreenLoad {
-		t.Fatalf("Escape left the window open %v on %v", open, cold.Screen())
+	if !mismatchClosed(cold) {
+		t.Fatalf("Escape left %v with the message %q", cold.Screen(), cold.HeadlessMessage())
 	}
 }

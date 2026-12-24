@@ -180,9 +180,10 @@ func TestMessagePostTurnsACarriageReturnIntoASpace(t *testing.T) {
 	if got := messageTexts(v); !slices.Equal(got, []string{"Picked up Sword"}) {
 		t.Fatalf("lines %q, want the carriage return as a space", got)
 	}
+	// SESS-236, R2-ENGINE-5260: the console posts empty lines.
 	v.PostMessage("", MessageWhite, time.Second)
-	if len(v.MessageLines()) != 1 {
-		t.Fatalf("an empty post added %d lines", len(v.MessageLines())-1)
+	if got := messageTexts(v); !slices.Equal(got, []string{"Picked up Sword", ""}) {
+		t.Fatalf("lines %q, want an empty post as an empty line", got)
 	}
 }
 

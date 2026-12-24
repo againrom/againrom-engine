@@ -69,16 +69,18 @@ func TestReleaseTownSAVEWritesCurrentPlacementCell(t *testing.T) {
 	}
 	base, unmutatedLoad := townPlacementRoundTrip(t, f)
 	unmutated := townPlacementCharacter(t, base, hero.Name)
-	if unmutated.Cell != 0 {
-		t.Fatalf("unmutated SAVE cell %d,%d, current 0,0", unmutated.Col(), unmutated.Row())
+	// A kept actor's town Position stays the last mission cell (SAV-1393).
+	if unmutated.Cell != document.Cell {
+		t.Fatalf("unmutated SAVE cell %d,%d, document %d,%d", unmutated.Col(), unmutated.Row(), document.Col(), document.Row())
 	}
 	if got := trainingPartyMember(t, unmutatedLoad, hero.ID).Saved; got == nil || got.Cell != (mapload.Cell{}) {
 		t.Fatalf("unmutated cold LOAD placement %+v, want (0,0)", got)
 	}
 	want := mapload.Cell{X: int32(document.Col()) + 4, Y: int32(document.Row()) + 8}
-	saved := *baseline
-	saved.Cell = want
-	f.Carried[0].Saved = &saved
+	packed := uint16(want.Y)<<8 | uint16(want.X)
+	kept := f.Carried[0].Kept.Clone()
+	kept.Position.Cell, kept.Position.PackedCell = packed, packed
+	f.Carried[0].Kept = kept
 	raw, loaded := townPlacementRoundTrip(t, f)
 	written := townPlacementCharacter(t, raw, hero.Name)
 	if int32(written.Col()) != want.X || int32(written.Row()) != want.Y {
@@ -87,8 +89,12 @@ func TestReleaseTownSAVEWritesCurrentPlacementCell(t *testing.T) {
 	if written.FineX != document.FineX || written.FineY != document.FineY {
 		t.Fatal("fine position left the document's bytes", written.FineX, written.FineY)
 	}
-	if got := trainingPartyMember(t, loaded, hero.ID).Saved; got == nil || got.Cell != want || got.HP != saved.HP || got.MaxHP != saved.MaxHP {
-		t.Fatalf("loaded placement %+v, current %+v", got, saved)
+	member := trainingPartyMember(t, loaded, hero.ID)
+	if got := member.Saved; got == nil || got.Cell != (mapload.Cell{}) || got.HP != baseline.HP || got.MaxHP != baseline.MaxHP {
+		t.Fatalf("loaded pools %+v, current %+v", got, baseline)
 	}
-	t.Logf("%s: document cell %d,%d; cleared current cell 0,0 written and loaded; moved current cell %d,%d written and loaded", hero.Name, document.Col(), document.Row(), want.X, want.Y)
+	if got := member.Kept; got == nil || got.Position.Cell != packed {
+		t.Fatalf("loaded town state %+v, want the cell %+v", got, want)
+	}
+	t.Logf("%s: document cell %d,%d; the same cell written; moved current cell %d,%d written and loaded", hero.Name, document.Col(), document.Row(), want.X, want.Y)
 }

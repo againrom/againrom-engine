@@ -188,24 +188,51 @@ func runPausedPresentationProbe(dir string) error {
 		if exactDim < 50000 || dimmed < 50000 || hudSame < 50000 {
 			return fmt.Errorf("GPU negative control lacks visible world/HUD: dim%d exact%d HUD%d", dimmed, exactDim, hudSame)
 		}
-		for range 150 {
-			if err := app.HeadlessStep(); err != nil {
-				return err
+		pausedSteps := func(n int) error {
+			for range n {
+				if err := app.HeadlessStep(); err != nil {
+					return err
+				}
 			}
+			return nil
 		}
-		held, err := capture("held-three-seconds")
+		if err := pausedSteps(40); err != nil {
+			return err
+		}
+		held, err := capture("held-in-the-figures-second")
 		if err != nil {
 			return err
 		}
-		for y := worldRect.Min.Y; y < worldRect.Max.Y; y++ {
-			for x := worldRect.Min.X; x < worldRect.Max.X; x++ {
-				if held.RGBAAt(x, y) != paused.RGBAAt(x, y) {
-					return fmt.Errorf("paused world/numeral GPU pixel moved at%d,%d", x, y)
+		stands := func(held *image.RGBA) error {
+			for y := worldRect.Min.Y; y < worldRect.Max.Y; y++ {
+				for x := worldRect.Min.X; x < worldRect.Max.X; x++ {
+					if held.RGBAAt(x, y) != paused.RGBAAt(x, y) {
+						return fmt.Errorf("paused world/numeral GPU pixel moved at%d,%d", x, y)
+					}
 				}
 			}
+			return nil
+		}
+		if err := stands(held); err != nil {
+			return err
 		}
 		if _, n := v.DamageNumerals(); n != 1 || v.AnimationCounter() != count {
 			return fmt.Errorf("paused animation/numeral count changed: %d/%d numerals%d", v.AnimationCounter(), count, n)
+		}
+		// The figure's second is real time and runs out under a pause
+		// (SESSION-370). The mission's tip covers the figure, so no pixel moves.
+		if err := pausedSteps(110); err != nil {
+			return err
+		}
+		late, err := capture("held-three-seconds")
+		if err != nil {
+			return err
+		}
+		if err := stands(late); err != nil {
+			return err
+		}
+		if _, n := v.DamageNumerals(); n != 0 || v.AnimationCounter() != count {
+			return fmt.Errorf("three seconds into the pause: animation %d/%d, %d numerals", v.AnimationCounter(), count, n)
 		}
 		x, y, err := app.HeadlessGroundPoint()
 		if err != nil {
@@ -265,7 +292,7 @@ func runPausedPresentationProbe(dir string) error {
 		if err := os.WriteFile(filepath.Join(dir, "proof.json"), raw, 0600); err != nil {
 			return err
 		}
-		fmt.Printf("installed mission20 App/sim/Viewer GPU: dim%d exact%d HUD%d; 150 paused frames, numeral retained; count%d→%d; queue%d; World%s SAV%s\n", dimmed, exactDim, hudSame, count, v.AnimationCounter(), len(queue), proof.WorldSHA256, proof.SAVSHA256)
+		fmt.Printf("installed mission20 App/sim/Viewer GPU: dim%d exact%d HUD%d; 150 paused frames, the numeral held and then gone; count%d→%d; queue%d; World%s SAV%s\n", dimmed, exactDim, hudSame, count, v.AnimationCounter(), len(queue), proof.WorldSHA256, proof.SAVSHA256)
 		return probeInstalledScenery(f, dir, rep)
 	})
 }

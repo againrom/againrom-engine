@@ -96,7 +96,7 @@ func carriedCastSave(t *testing.T) (source, saved []byte, edition string) {
 		t.Fatalf("source LOAD opened mission %d", f.liveMission)
 	}
 	edition = kitOwnerEdition(f)
-	store := SaveStore{Dir: t.TempDir()}
+	store := SaveStore{Dir: t.TempDir(), Selector: f.textSelector()}
 	f.ConfigureSaveSeams(app, store, OriginalStore{}, nil)
 	saved = cityRosterF2Save(t, app, store, carriedCastLabel(edition))
 	return source, saved, edition

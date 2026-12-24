@@ -31,6 +31,16 @@ type OriginalActorProfile struct {
 	HealthPeriod, ManaPeriod             int16
 	HealthRegeneration, ManaRegeneration int16
 	HealthHundredths, ManaHundredths     uint8
+	Corpse                               *OriginalCorpseWords
+}
+
+// OriginalCorpseWords are the words a corpse's own record gives it, as it
+// imports no motion and no equipment.
+type OriginalCorpseWords struct {
+	Reach, AttackCharge, AttackRelax uint8
+	Mana, MaxMana                    uint16
+	Skill                            [skillSlots]int16
+	Mover                            [MoverLen]byte
 }
 
 // ImportOriginalActorProfiles validates the complete batch before its first
@@ -42,8 +52,8 @@ func (w *World) ImportOriginalActorProfiles(batch []OriginalActorProfile) error 
 		return err
 	}
 	for k, p := range batch {
-		if !w.entities[at[k]].livingOrDying() {
-			return fmt.Errorf("original current profile: entity %d is not living or dying", p.ID)
+		if !w.entities[at[k]].livingOrDying() && !w.originalCorpseEntity(p.ID) {
+			return fmt.Errorf("original current profile: entity %d is not living, dying or a corpse", p.ID)
 		}
 		if p.ProfileBasis != nil && *p.ProfileBasis > ProfileNativeRetired {
 			return fmt.Errorf("original current profile: entity %d invalid arithmetic policy %d", p.ID, *p.ProfileBasis)
@@ -73,6 +83,14 @@ func (w *World) ImportOriginalActorProfiles(batch []OriginalActorProfile) error 
 		e.HealthRegeneration, e.ManaRegeneration = int32(p.HealthRegeneration), int32(p.ManaRegeneration)
 		e.HealthHundredths, e.ManaHundredths = p.HealthHundredths, p.ManaHundredths
 		e.liftActiveSkillTerms()
+		if c := p.Corpse; c != nil {
+			e.Reach, e.AttackCharge, e.AttackRelax = c.Reach, int32(c.AttackCharge), int32(c.AttackRelax)
+			e.Mana, e.MaxMana = int32(c.Mana), int32(c.MaxMana)
+			for i, v := range c.Skill {
+				e.Skill[i] = int32(v)
+			}
+			w.adoptMovers(&savedActorMotionState{Motions: []SavedActorMotion{{Entity: p.ID, Mover: c.Mover}}})
+		}
 	}
 	return nil
 }

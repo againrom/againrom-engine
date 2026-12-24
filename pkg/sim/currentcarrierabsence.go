@@ -127,6 +127,13 @@ func (w *World) RestoreCurrentCarrierAbsence(tails, records []uint16, spatialRow
 	}
 	if len(cells) != 0 {
 		w.cellRecords = slices.DeleteFunc(w.cellRecords, func(row SavedActorCell) bool { return !motionKeys[row.Cell] })
+		if w.savedCellPlanes != nil {
+			// The baseline row of a cell without a Building stands on its record.
+			w.savedStructureCells = slices.DeleteFunc(slices.Clone(w.savedStructureCells), func(c SavedStructureCell) bool {
+				return !c.HasStructure && slices.Contains(cells, c.Cell)
+			})
+			w.rebuildStructureSlots()
+		}
 	}
 	return nil
 }

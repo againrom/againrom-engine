@@ -87,7 +87,17 @@ func TestReleaseTimedAutosaveCurrentStateAndOptions(t *testing.T) {
 			action("game-options")
 			rows := app.HeadlessRows()
 			font := f.Font.Value()
-			for _, row := range rows[len(rows)-6 : len(rows)-4] {
+			// The row the toggle changes, with the minutes under it.
+			action("timed-autosave")
+			at := 0
+			for i, row := range app.HeadlessRows() {
+				if row.Text != rows[i].Text {
+					at = i
+					break
+				}
+			}
+			action("timed-autosave")
+			for _, row := range rows[at : at+2] {
 				if font == nil || font.Advance(row.Text) > 180 || strings.Contains(row.Text, "?") {
 					t.Fatal("installed timed caption does not fit", row.Text)
 				}

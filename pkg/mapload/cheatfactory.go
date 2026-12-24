@@ -153,11 +153,16 @@ func SummonedHero(name string, t *Table) (PartyMember, bool) {
 		return PartyMember{}, false
 	}
 	p, ok := rosterTemplate(alm.Unit{}, t, 0, row)
-	if mage := p.Profile.ManaColumn; ok && mage != p.Mage {
-		p.Mage = mage
-		p.FigureDir = string(data.FigureDirFor(mage, data.FigureDir(p.FigureDir).Female()))
+	d, err := data.NewHumanDef(t.Humans.EntryName(row), t.Humans.EntryParams(row))
+	if !ok || err != nil {
+		return PartyMember{}, false
 	}
-	return p, ok
+	// His sex is the number the constructor adds to his class (UNIT-741), not
+	// the bit of the face byte a placed person gets.
+	dir, _ := data.FigureFor(d.TypeID, d.Face, d.Gender)
+	p.Mage = p.Profile.ManaColumn
+	p.FigureDir = string(data.FigureDirFor(p.Mage, dir.Female()))
+	return p, true
 }
 
 // declareSpellCreatures builds, by CheatActor, every actor a second-game

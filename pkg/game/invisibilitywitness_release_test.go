@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -130,10 +131,11 @@ func (tr *invizTrace) castsAt(target sim.EntityID, spell uint16, from uint64) in
 // invisible. Case b: a second book Invisibility at the invisible warrior is
 // cast from where the mage stands, with no walk, and resets the remaining
 // time. Case c: a second Invisibility on the mage itself sets the remaining
-// time back to one fresh duration (MAGIC-400).
+// time back to one fresh duration (MAGIC-400). An effect works from the step
+// after the cast that lays it and spends its first count there (MAGIC-938).
 func TestReleaseAPlayersCastsSeeItsOwnInvisibleUnit(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
-	const loadTick, landTick, fresh = 6646786, 6646804, 6011
+	const loadTick, landTick, fresh = 6646786, 6646805, 6011
 	const notSeen = "target not currently visible"
 
 	f := invisibilityWitnessSAV(t)
@@ -148,11 +150,11 @@ func TestReleaseAPlayersCastsSeeItsOwnInvisibleUnit(t *testing.T) {
 	tr = &invizTrace{t: t, name: "a"}
 	tr.observe(f, nil)
 	f.live.pending = append(f.live.pending, sim.Cast(invizMage, invizWarrior, sim.SpellID(invizSpell)))
-	tr.run(f, 18)
-	if r, ok := invizRemaining(f.live.world, invizWarrior, invizSpell); !ok || r != fresh || f.live.world.Tick() != landTick {
+	tr.run(f, 19)
+	if r, ok := invizRemaining(f.live.world, invizWarrior, invizSpell); !ok || r != fresh-1 || f.live.world.Tick() != landTick {
 		t.Fatalf("a: Invisibility on the warrior at tick %d: %d %v", f.live.world.Tick(), r, ok)
 	}
-	tr.run(f, 382)
+	tr.run(f, 381)
 	w := f.live.world
 	_, bless := invizRemaining(w, invizWarrior, invizBless)
 	_, haste := invizRemaining(w, invizWarrior, invizHaste)
@@ -191,20 +193,21 @@ func TestReleaseAPlayersCastsSeeItsOwnInvisibleUnit(t *testing.T) {
 	t.Logf("c mage power %d, Invisibility MaxRange %d, cast range %d", power, rule.MaxRange, int32(rule.MaxRange)+power/30)
 	f.live.pending = append(f.live.pending, sim.Cast(invizMage, invizMage, sim.SpellID(invizSpell)))
 	var landed []uint16
+	released := false
 	for i := 0; i < 120; i++ {
 		before, _ := invizRemaining(w, invizMage, invizSpell)
-		for _, c := range f.LiveAdvanceCasts(1) {
-			if c.Spell == invizSpell {
-				after, _ := invizRemaining(w, invizMage, invizSpell)
-				landed = append(landed, before, after)
-				t.Logf("c tick %d self Invisibility: remaining before %d after %d", w.Tick(), before, after)
-			}
+		casts := f.LiveAdvanceCasts(1)
+		if released {
+			after, _ := invizRemaining(w, invizMage, invizSpell)
+			landed = append(landed, before, after)
+			t.Logf("c tick %d self Invisibility: remaining before %d after %d", w.Tick(), before, after)
 		}
+		released = slices.ContainsFunc(casts, func(c sim.CastEvent) bool { return c.Spell == invizSpell })
 		if i == 59 {
 			f.live.pending = append(f.live.pending, sim.Cast(invizMage, invizMage, sim.SpellID(invizSpell)))
 		}
 	}
-	if fmt.Sprint(landed) != "[0 6011 5960 6011]" || loadTick+120 != w.Tick() {
+	if fmt.Sprint(landed) != "[0 6010 5960 6010]" || loadTick+120 != w.Tick() {
 		t.Fatalf("c: self Invisibility landings %v at tick %d", landed, w.Tick())
 	}
 }

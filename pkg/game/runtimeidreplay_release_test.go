@@ -148,6 +148,11 @@ func firstMarkDifference(a, b []uint16) string {
 // record for one that leaves no body, so only their LOAD replay is required.
 var runtimeIDOlderEngineFiles = map[string]bool{"2026-10-07/saveorcsdontgo.sav": true}
 
+// runtimeIDBodyRecords are the corpus files whose SAVE holds more records with
+// no id than the file: an earlier engine kept those finished bodies in rows of
+// its own supplement alone, and a SAVE writes each its record (UNIT-650).
+var runtimeIDBodyRecords = map[string]int{"2026-11-05/rom1-effects-casted/game6351.sav": 11}
+
 func mustOpenSAV(t *testing.T, raw []byte) *sav.File {
 	t.Helper()
 	f, err := sav.Open(raw)
@@ -225,6 +230,7 @@ func TestReleaseRuntimeIDsAfterLoadFollowTheCorpusReplay(t *testing.T) {
 		owners, others := runtimeIDOwners(records)
 		gotOwners, gotOthers := runtimeIDOwners(writtenRecords)
 		older := runtimeIDOlderEngineFiles[rel]
+		owners = append(make([]uint32, runtimeIDBodyRecords[rel]), owners...)
 		if !slices.Equal(gotOwners, owners) {
 			report := t.Errorf
 			if older {

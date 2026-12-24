@@ -38,7 +38,7 @@ func humanFromEntity(e sim.Entity, in humanBasis) data.HumanState {
 		Fighter: in.Fighter, HasSpellbook: e.Book.WirePresent(e.KnownSpells), HasOwner: e.Owner != 0, ManaReservePercent: 95, TypeID: uint16(e.TypeID), MoverSpeed: uint8(e.RotationSpeed),
 		Base: in.Base, Modifier: in.Modifier}
 	for i, v := range e.Skill {
-		h.Attack.Skill[i] = uint16(v)
+		h.Attack.Skill[i] = intmath.Word(v)
 		h.SkillXP[i] = uint32(e.SkillXP[i])
 		h.Experience += uint32(e.SkillXP[i])
 	}
@@ -153,7 +153,7 @@ func ConstructActorBasis(e sim.Entity, member PartyMember, placement *alm.Unit, 
 		h.Modifier.HealthRegeneration, h.Modifier.ManaRegeneration = e.HealthRegeneration, e.ManaRegeneration
 	}
 	s := HumanSourceActor(h, binding)
-	s.Reach, s.AttackCharge, s.AttackRelax, s.EquipmentRuntimePresent = e.Reach, uint8(e.AttackCharge), uint8(e.AttackRelax), true
+	s.Reach, s.AttackCharge, s.AttackRelax, s.EquipmentRuntimePresent = e.Reach, intmath.Byte(e.AttackCharge), intmath.Byte(e.AttackRelax), true
 	e.SourceBinding = sim.SourceBinding{Class: class, Identity: key, RuntimeID: runtime, TokenRow: uint16(row), TypeID: uint16(e.TypeID), Face: face}
 	if member.Membership().Is(CampaignMember) {
 		e.SourceBinding.DisplayBacking = uint32(member.CampaignHireID())

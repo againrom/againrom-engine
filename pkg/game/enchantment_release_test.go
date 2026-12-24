@@ -504,8 +504,11 @@ func releaseTerminalDeath(t *testing.T, w *sim.World, id sim.EntityID) {
 		t.Fatal(err)
 	}
 	sim.Step(w, nil)
-	remaining := releaseEntityByID(t, w, id).Dwell
-	for ; remaining > 0; remaining-- {
+	// The teardown comes one pass after the countdown is spent (MOVE-133).
+	for n := 0; releaseEntityByID(t, w, id).Decay == sim.DecayFallen; n++ {
+		if n > 128 {
+			t.Fatalf("body %d is not torn down after %d ticks", id, n)
+		}
 		sim.Step(w, nil)
 	}
 }
@@ -577,6 +580,12 @@ func TestReleaseMBrigand3KeepsOneStaffThroughDeathPickupEquipSaveAndCast(t *test
 		t.Fatalf("reloaded party source/item = %+v / %+v", restoredEntity, restoredWorn[0])
 	}
 
+	// The session's rearm gives the bearer the reach of the staff.
+	staffRow, err := data.WeaponFromCode(data.ItemCode(staff.Code), f.Table.Shapes, f.Table.Materials, f.Table.Weapons)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restoredEntity.Reach = uint8(staffRow.Range)
 	castWorld := releaseStaffCastWorld(t, restoredEntity, wornStaff, mapload.SpellRules(f.Table))
 	var event sim.CastEvent
 	for tick := 0; tick < 512 && event.Spell == 0; tick++ {
@@ -632,7 +641,7 @@ func releaseEntityByID(t *testing.T, w *sim.World, id sim.EntityID) sim.Entity {
 func releaseStaffCastWorld(t *testing.T, loaded sim.Entity, staff sim.ItemInstance, spells []sim.SpellRule) *sim.World {
 	t.Helper()
 	caster := sim.Entity{ID: 1, X: 2, Y: 2, Owner: 1, HP: 100, MaxHP: 100,
-		Mana: 100, MaxMana: 100, Mind: loaded.Mind, Reach: 1, ScanRange: 8,
+		Mana: 100, MaxMana: 100, Mind: loaded.Mind, Reach: loaded.Reach, ScanRange: 8,
 		AttackCharge: 1, AttackRelax: 1, WeaponSpell: loaded.WeaponSpell,
 		WeaponSpellLevel: loaded.WeaponSpellLevel, WeaponSpellSource: sim.WeaponSpellItem}
 	target := sim.Entity{ID: 2, X: 3, Y: 2, Owner: 2, HP: 10000, MaxHP: 10000, DyingTime: 200}
@@ -795,7 +804,7 @@ func TestReleaseGeneratedMagicStaffKeepsItsSpellAndExactPriceThroughTheWholePath
 	}
 
 	caster := sim.Entity{ID: 1, X: 2, Y: 2, Owner: 1, HP: 100, MaxHP: 100,
-		Mana: 100, MaxMana: 100, Mind: 100, Reach: 1, ScanRange: 8,
+		Mana: 100, MaxMana: 100, Mind: 100, Reach: uint8(staffRow.Range), ScanRange: 8,
 		AttackCharge: 1, AttackRelax: 1}
 	target := sim.Entity{ID: 2, X: 3, Y: 2, Owner: 2, HP: 10000, MaxHP: 10000, DyingTime: 200}
 	var relations sim.Relations

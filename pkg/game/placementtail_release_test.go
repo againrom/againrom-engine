@@ -188,6 +188,8 @@ func TestReleaseMapValuesLastUntilTheFirstDerive(t *testing.T) {
 				if tailValues(e) != tailValues(start) || e.Derived != start.Derived {
 					t.Fatalf("after SAVE and LOAD: %s, held %+v; want %s, held %+v", tailValues(e), e.Derived, tailValues(start), start.Derived)
 				}
+				// The curse of one sub-tick is laid in one step and spends its
+				// only count in the next (MAGIC-938), so no step ends with it.
 				curse := uint16(0)
 				for range 11 {
 					sim.Step(w, nil)
@@ -202,8 +204,8 @@ func TestReleaseMapValuesLastUntilTheFirstDerive(t *testing.T) {
 					assertTailApplied(t, "after eleven sub-ticks", rec, e)
 					continue
 				}
-				if e.Derived.Present || e.Defence != 15 || e.Absorption != 0 || e.Protection != [5]int32{8, 8, 8, 8, 8} || curse != 1 {
-					t.Fatalf("after eleven sub-ticks: %s, curse %d; want defence 15, absorption 0, protections 8 and one sub-tick of the curse", tailValues(e), curse)
+				if e.Derived.Present || e.Defence != 15 || e.Absorption != 0 || e.Protection != [5]int32{8, 8, 8, 8, 8} || curse != 0 {
+					t.Fatalf("after eleven sub-ticks: %s, curse %d; want defence 15, absorption 0, protections 8 and the curse spent", tailValues(e), curse)
 				}
 			}
 		})

@@ -19,6 +19,7 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/render/frame"
+	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -218,6 +219,16 @@ func TestReleaseModAbandonReturnsToTheTownAsEntered(t *testing.T) {
 	}
 	panel := a.GameMenuPanel()
 	writeAbandonShot(t, "end-mission-with-abandon", panel)
+	// The town keeps the option, panel and view leaves of the mission left
+	// (SAV-1952).
+	app, err := f.captureApplicationState(driver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaves, err := currentApplicationLeaves(app, rules.SpellBookRows(driver.world.SpellGame()))
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := a.HeadlessActivate(label); err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +276,22 @@ func TestReleaseModAbandonReturnsToTheTownAsEntered(t *testing.T) {
 	if len(doc.Objects) != len(entryDoc.Objects) {
 		t.Fatalf("the town SAV after abandoning holds %d objects, the one before the mission %d", len(doc.Objects), len(entryDoc.Objects))
 	}
-	if !bytes.Equal(entrySav, raw) {
+	moved := 0
+	for i, r := range doc.State.ValueRecords {
+		was := &entryDoc.State.ValueRecords[i]
+		if want, kept := leaves[r.Path]; kept && was.Path == r.Path {
+			if r.Value.Int32 != want {
+				t.Errorf("the town SAV holds %d at %s, the mission left %d", r.Value.Int32, r.Path, want)
+			}
+			if was.Value.Int32 != want {
+				was.Value.Int32, moved = want, moved+1
+			}
+		}
+	}
+	if moved == 0 {
+		t.Error("the mission left the town every leaf it had")
+	}
+	if len(raw) != len(entrySav) || !reflect.DeepEqual(doc, entryDoc) {
 		t.Fatalf("the town SAV after abandoning (%d bytes) differs from the one written before the mission (%d bytes); objects equal %v",
 			len(raw), len(entrySav), reflect.DeepEqual(doc.Objects, entryDoc.Objects))
 	}
