@@ -452,8 +452,6 @@ type appInput struct {
 	// because every bare letter in this build toggles something visible while
 	// this one spends a unit's mana — so an accidental press here costs more
 	// than an accidental press anywhere else on the keyboard.
-	//
-	// DIV-231
 	Autocast bool
 
 	// WeaponSwap, ZoomReset and SpeedReset are the base game's own

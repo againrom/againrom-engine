@@ -85,8 +85,7 @@ Release test, both ROM2 roots: `TestReleaseSecondTownAcceptSpeaksTheClaimedRecor
 - DIV-4453: the bank shop's item speech; the item-to-file numbers are unread.
 - DIV-4454: the hero unit lookup, the silence switch's writer and the archive
   lookup callees.
-- DIV-4455: the second game's `P` key sends pick-up with a reply; the engine's
-  `P` is Patrol.
+- DIV-4455 is closed: `P` picks up with a reply in both games (DIV-6571).
 - DIV-4456: wound senders, the state 2..5 arms, the RU `+0x3f4` test and a
   creature's `+0x1dc`.
 - DIV-4347 and DIV-4348 stay open on their narrowed readings.
