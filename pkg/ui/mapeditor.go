@@ -555,6 +555,9 @@ func (e *MapEditor) request(step leaveStep) error {
 		e.ShowOpenMap(i)
 		return nil
 	}
+	if err := e.applyWindowDraft(); err != nil {
+		return err
+	}
 	if set, ok := e.mapSet(); ok && e.doc != nil && !sameMapSource(e.doc.Source, source) && ParseMapSource(source).Kind != SourceNew && !set.OtherMod(source) {
 		return e.openMap(source)
 	}
@@ -890,7 +893,21 @@ func (e *MapEditor) Pointer(in Input, now time.Time) {
 	}
 }
 
+// Update runs one frame. Only the end of the editor leaves it as an error,
+// because the frame loop ends the program on any: the refusal of a key stays
+// on screen and the open maps stay open.
 func (e *MapEditor) Update() error {
+	err := e.updateFrame()
+	if err == nil || err == ebiten.Termination {
+		return err
+	}
+	if e.obj.note == "" && e.message == "" {
+		e.keptError(err)
+	}
+	return nil
+}
+
+func (e *MapEditor) updateFrame() error {
 	e.mcpWatch()
 	if e.updateMCP() {
 		e.mcpTrackNative()
@@ -961,6 +978,10 @@ func (e *MapEditor) Update() error {
 	if !e.prompt.modal() && native.pressed(ebiten.KeyControl) && native.justPressed(ebiten.KeyF) {
 		_ = e.Key(searchKey)
 	}
+	// Save is heard while a field holds the caret too.
+	if (!e.prompt.modal() || e.prompt.edits()) && native.pressed(ebiten.KeyControl) && native.justPressed(ebiten.KeyS) {
+		_ = e.Key("saveas")
+	}
 	if !e.prompt.modal() && !e.objectTyping() && !e.treeTyping() && !e.searchTyping() {
 		for _, p := range sidePanels {
 			if native.justPressed(p.hotkey) {
@@ -977,9 +998,6 @@ func (e *MapEditor) Update() error {
 			}
 			if native.justPressed(ebiten.KeyY) {
 				_ = e.Key("redo")
-			}
-			if native.justPressed(ebiten.KeyS) {
-				_ = e.Key("saveas")
 			}
 			if native.justPressed(ebiten.KeyC) {
 				_ = e.Key("copy")

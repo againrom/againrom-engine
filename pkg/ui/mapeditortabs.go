@@ -213,6 +213,9 @@ func (e *MapEditor) ShowOpenMap(n int) bool {
 	if n < 0 || n >= len(e.openMaps) || n == e.shownMap {
 		return n == e.shownMap && n < len(e.openMaps)
 	}
+	if e.applyWindowDraft() != nil {
+		return false
+	}
 	left := e.doc
 	e.keepOpenMap()
 	e.shownMap = n
@@ -271,7 +274,7 @@ func (e *MapEditor) closeOpenMapAt(n int) {
 	if len(e.openMaps) < 2 || n < 0 || n >= len(e.openMaps) {
 		return
 	}
-	if mapDirty(e.openDocs()[n]) {
+	if e.docDirty(e.openDocs()[n]) {
 		e.ShowOpenMap(n)
 		e.askLeave(leaveStep{closeMap: true})
 		return
@@ -340,13 +343,19 @@ func mapDirty(d *InspectionDocument) bool {
 	return d.Edits.Dirty()
 }
 
+// docDirty is mapDirty with the typed values of the window open over the map
+// shown.
+func (e *MapEditor) docDirty(d *InspectionDocument) bool {
+	return mapDirty(d) || d == e.doc && e.windowDraft()
+}
+
 // queueLeave lists the open maps the unsaved-changes question asks about
 // before the window or the mod is left: each map with changes of its own,
 // the shown one first; with none, the shown map for the mod's changes.
 func (e *MapEditor) queueLeave() {
 	e.leaveQueue = nil
 	docs := e.openDocs()
-	if e.doc != nil && mapDirty(e.doc) {
+	if e.doc != nil && e.docDirty(e.doc) {
 		e.leaveQueue = append(e.leaveQueue, e.doc)
 	}
 	for _, d := range docs {
@@ -387,7 +396,7 @@ func (e *MapEditor) mapTabCaption(d *InspectionDocument) string {
 			name = fmt.Sprintf("%d. %s", n, name)
 		}
 	}
-	if mapDirty(d) {
+	if e.docDirty(d) {
 		name += " *"
 	}
 	return name

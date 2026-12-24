@@ -450,7 +450,7 @@ func (e *MapEditor) keyRowHeard(row *keyRow) bool {
 	if e.pathDialog.pending != nil {
 		return false
 	}
-	if !e.prompt.modal() && e.objectTyping() && e.unitWindowShown() && row.unitTyping {
+	if row.typing && e.prompt.edits() || !e.prompt.modal() && e.objectTyping() && (row.typing || e.unitWindowShown() && row.unitTyping) {
 		return true
 	}
 	if e.prompt.modal() || e.objectTyping() {

@@ -44,6 +44,14 @@ func (e *MapEditor) askLeave(step leaveStep) {
 func (e *MapEditor) runLeave(step leaveStep) error {
 	e.leave(leavePrompt)
 	e.saveThen = nil
+	if e.windowDraft() {
+		// The answer drops the typed values with the map's other changes.
+		if e.windowRules().scope != nil {
+			e.dropObject()
+		} else {
+			e.leave(leaveObject)
+		}
+	}
 	if step.closeMap {
 		e.dropOpenMapAt(e.shownMap)
 		return nil
@@ -81,9 +89,10 @@ func (e *MapEditor) leaveSaveAs() error {
 	return e.keySaveAs("")
 }
 
-// leaveSaved runs the step a Save As carried, when it had one.
+// leaveSaved runs the step a Save As carried, when it had one. Typed values
+// the open window could not apply keep the map open.
 func (e *MapEditor) leaveSaved(step *leaveStep) error {
-	if step == nil {
+	if step == nil || e.windowDraft() {
 		return nil
 	}
 	return e.runLeave(*step)

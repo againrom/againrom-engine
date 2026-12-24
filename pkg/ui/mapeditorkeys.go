@@ -64,12 +64,14 @@ const (
 // in unlisted.
 type keyRow struct {
 	unitTyping bool
-	key        string
-	label      string // the key as the help writes it
-	live       promptLive
-	act        func(e *MapEditor, key string) error
-	help       []helpEntry
-	unlisted   string
+	// typing rows act while any window's field holds the caret.
+	typing   bool
+	key      string
+	label    string // the key as the help writes it
+	live     promptLive
+	act      func(e *MapEditor, key string) error
+	help     []helpEntry
+	unlisted string
 }
 
 const (
@@ -205,7 +207,7 @@ func init() {
 		{key: "close", live: promptHears, act: (*MapEditor).keyClose, unlisted: unlistedWindow},
 		{key: "open", act: (*MapEditor).keyOpen, unlisted: unlistedRail},
 		{key: "catalog", act: (*MapEditor).keyCatalog, unlisted: unlistedRail},
-		{key: "saveas", act: (*MapEditor).keySaveAs, unlisted: unlistedSaveLine},
+		{key: "saveas", typing: true, act: (*MapEditor).keySaveAs, unlisted: unlistedSaveLine},
 		{key: "undo", label: "Ctrl+Z", act: (*MapEditor).keyHistory, unlisted: unlistedSaveLine},
 		{key: "redo", label: "Ctrl+Y / Ctrl+Shift+Z", act: (*MapEditor).keyHistory, unlisted: unlistedSaveLine},
 		{key: "tab", label: "Tab", live: promptFields, act: (*MapEditor).recordKey, help: []helpEntry{{screenPrompt, linePrompt}}},
@@ -429,6 +431,9 @@ func (e *MapEditor) keyClose(string) error {
 		}
 		return e.runLeave(leaveStep{})
 	}
+	if e.promptDraft() && e.applyWindowDraft() != nil {
+		return nil // the question would take the prompt's place
+	}
 	if e.Dirty() {
 		e.askLeave(leaveStep{})
 		return nil
@@ -618,9 +623,23 @@ func (e *MapEditor) keyStep(key string) error {
 }
 
 func (e *MapEditor) keySaveAs(string) error {
-	if err := e.saveUnitDraft(); err != nil {
+	back := e.draftBeforeSave()
+	err := e.saveShown()
+	if run := e.saveDeferred; run != nil {
+		e.saveDeferred = func() error {
+			err := run()
+			back()
+			return err
+		}
 		return err
 	}
+	back()
+	return err
+}
+
+// saveShown saves the map shown into the open mod, over its own file, or to
+// a path it asks for.
+func (e *MapEditor) saveShown() error {
 	if m, ok := e.modSave(); ok {
 		if e.askNotice(noticeModSave) {
 			return nil

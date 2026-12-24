@@ -662,6 +662,7 @@ func (e *MapEditor) menuAct(key string) {
 		e.enterCatalog()
 	case "saveto":
 		if e.editable() {
+			_ = e.applyWindowDraft()
 			e.askPath(pathdialog.SaveFile)
 		}
 	case "drops":

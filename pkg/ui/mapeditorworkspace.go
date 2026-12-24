@@ -389,6 +389,9 @@ func (e *MapEditor) keyWorkspace(key string) error {
 		e.message = e.plainWord("editor.workspace.nofields")
 		return nil
 	}
+	if e.applyWindowDraft() != nil {
+		return nil // the window stays with the reason
+	}
 	e.leave(leaveDrag | leavePick | leaveReport)
 	if key == "package" {
 		e.message = ""

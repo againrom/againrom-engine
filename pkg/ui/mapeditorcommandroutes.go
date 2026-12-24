@@ -267,7 +267,7 @@ func (e *MapEditor) decodeTestPlay(raw json.RawMessage) (testPlayCall, error) {
 // commandTestPlay is Test play as the window's key, notice and party window
 // run it, with c's choices in place of the person's presses.
 func (e *MapEditor) commandTestPlay(c testPlayCall) (editorChange, error) {
-	if err := e.saveUnitDraft(); err != nil {
+	if err := e.applyWindowDraft(); err != nil {
 		return editorChange{}, err
 	}
 	e.leave(leaveDrag | leavePick | leavePrompt)

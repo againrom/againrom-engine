@@ -212,6 +212,8 @@ func (e *MapEditor) applyModField() error {
 	if o.buf[o.focus] == fieldInput(f) {
 		return nil
 	}
+	e.modApplying = true
+	defer func() { e.modApplying = false }()
 	return e.modAction(f.Key, o.buf[o.focus])
 }
 
@@ -267,6 +269,11 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 			return host.WriteModMission(mission, []ModField{{Key: key, Value: value}})
 		}, mission)
 		return err
+	}
+	if scope == "package" && key == "folder-open" && !e.modDiscarding {
+		if err := e.applyWindowDraft(); err != nil {
+			return err
+		}
 	}
 	if scope == "package" && key == "folder-open" && !e.modDiscarding && e.modDirty() {
 		e.askLeave(leaveStep{open: true, source: strings.TrimSpace(value), workspace: true})

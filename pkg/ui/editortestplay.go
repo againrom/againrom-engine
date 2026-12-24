@@ -25,14 +25,73 @@ func (e *MapEditor) applyUnitDraft() {
 	}
 }
 
-// saveUnitDraft applies the draft before a save or test play; it answers the
-// window's refusal.
-func (e *MapEditor) saveUnitDraft() error {
-	e.applyUnitDraft()
-	if e.unitWindowShown() && e.objectDirty() {
-		return fmt.Errorf("%s", e.obj.note)
+// promptDraft reports a text typed in the prompt of a page, a map property or
+// a field that Enter has not written. The name of a page only chooses one.
+func (e *MapEditor) promptDraft() bool {
+	if !e.prompt.edits() || e.doc == nil {
+		return false
 	}
-	return nil
+	fields := e.promptFields()
+	if e.prompt.field >= len(fields) {
+		return false
+	}
+	f := fields[e.prompt.field]
+	return !(e.prompt.scope == "pages" && f.Key == "page") && e.prompt.path != fieldInput(f)
+}
+
+// windowDraft reports that the open window or prompt holds typed values it
+// has not applied: they are in no map and in no mod yet. A path typed in the
+// mod window is a question, not an edit.
+func (e *MapEditor) windowDraft() bool {
+	if e.promptDraft() {
+		return true
+	}
+	o := &e.obj
+	if e.doc == nil || e.objectHidden || o.doc != e.doc || o.record != e.objectRecord() {
+		return false
+	}
+	if e.windowRules().commitField != nil {
+		f, ok := e.modFocusField()
+		return ok && !e.modApplying && !f.Action && !f.ReadOnly && modPathRows[f.Key] == nil && o.buf[o.focus] != fieldInput(f)
+	}
+	return e.objectDirty()
+}
+
+// applyWindowDraft applies what is typed in the open window or prompt before
+// a save, a test play or a step to another map or window; it answers why the
+// window keeps it.
+func (e *MapEditor) applyWindowDraft() error {
+	if e.promptDraft() {
+		if err := e.setField(e.prompt.path); err != nil {
+			return err
+		}
+	}
+	if !e.windowDraft() {
+		return nil
+	}
+	e.applyObject()
+	if !e.windowDraft() {
+		return nil
+	}
+	if e.obj.note == "" {
+		e.obj.note = e.word("editor.save.draftleft")
+	}
+	return fmt.Errorf("%s", e.obj.note)
+}
+
+// draftBeforeSave applies the open window's draft before a save. What the
+// window refuses, or asks the script's form for, stays typed in it with the
+// reason and does not stop the save, which closes the prompts: the answer
+// shows a prompt with a refused text again after the save.
+func (e *MapEditor) draftBeforeSave() func() {
+	if e.applyWindowDraft() == nil {
+		return func() {}
+	}
+	if e.prompt.kind == promptScriptForm {
+		e.leave(leavePrompt)
+	}
+	prompt, why := e.prompt, e.message
+	return func() { e.restorePrompt(prompt, why) }
 }
 
 // keyTestPlay plays the open map in the game. The editor stays open; the map,
@@ -43,7 +102,7 @@ func (e *MapEditor) keyTestPlay(string) error {
 	if !e.editable() {
 		return nil
 	}
-	if err := e.saveUnitDraft(); err != nil {
+	if err := e.applyWindowDraft(); err != nil {
 		return err
 	}
 	e.leave(leaveDrag | leavePick | leavePrompt)

@@ -12,9 +12,10 @@ import (
 
 func (e *MapEditor) editable() bool { return e.doc != nil && e.doc.Edits != nil }
 
-// Dirty reports unsaved changes in the map shown or in any other open map.
+// Dirty reports unsaved changes in the map shown, in the open window's typed
+// values or in any other open map.
 func (e *MapEditor) Dirty() bool {
-	if e.editable() && e.doc.Edits.Dirty() {
+	if e.editable() && (e.doc.Edits.Dirty() || e.windowDraft()) {
 		return true
 	}
 	for _, m := range e.openMaps {

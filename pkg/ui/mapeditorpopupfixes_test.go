@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 
@@ -162,6 +163,18 @@ func focusedUnit(t *testing.T, apply bool) (*MapEditor, *popupHost, string) {
 	return e, h, saved
 }
 
+// assertTypedValueApplied is the state after a save or a test play: the typed
+// value is written as Apply writes it, then the map.
+func assertTypedValueApplied(t *testing.T, e *MapEditor, h *popupHost, calls int) {
+	t.Helper()
+	if e.objectTyping() {
+		t.Fatal("field typing continued after the click")
+	}
+	if len(h.calls) != calls+1 || h.units[2]["a"] != "77" {
+		t.Fatalf("the typed value was not applied: calls %v unit %v", h.calls, h.units[2])
+	}
+}
+
 func assertTypedValueDropped(t *testing.T, e *MapEditor, h *popupHost, calls int) {
 	t.Helper()
 	if e.objectTyping() {
@@ -202,7 +215,91 @@ func TestEditorBarButtonsActWhileAFieldIsFocused(t *testing.T) {
 		if h.saves != 1 {
 			t.Fatalf("Save did not act: %d saves", h.saves)
 		}
-		assertTypedValueDropped(t, e, h, 1)
+		assertTypedValueApplied(t, e, h, 1)
+	})
+	t.Run("keys", typedWorkStays)
+}
+
+// refusingModSave is a mod whose save and whose title field the host refuses.
+type refusingModSave struct{ *modesWorkspace }
+
+func (p refusingModSave) SetWorkspaceField(scope, key, value string) (*InspectionDocument, error) {
+	if key == "save" || key == "title" {
+		return nil, errors.New("refused " + key)
+	}
+	return p.modesWorkspace.SetWorkspaceField(scope, key, value)
+}
+
+// frameKeys runs one frame of the editor's own loop with keys pressed. The
+// loop ends the program on the error it answers.
+func frameKeys(e *MapEditor, keys ...ebiten.Key) error {
+	down := map[ebiten.Key]bool{}
+	for _, k := range keys {
+		down[k] = true
+	}
+	pressed := func(k ebiten.Key) bool { return down[k] }
+	a := e.mapArea()
+	e.nativeInput = func() editorNativeInput {
+		return editorNativeInput{pressed: pressed, justPressed: pressed, keysDown: len(keys) > 0,
+			canvas: Input{CursorX: a.Min.X + 5, CursorY: a.Max.Y - 5}}
+	}
+	return (&frameGuard{game: e}).Update()
+}
+
+// Nothing typed or edited goes without a word: a refused key of the mod
+// window leaves the editor open with the reason; Ctrl+S is heard while a
+// field holds the caret and writes the typed text first; closing asks about
+// a text still typed.
+func typedWorkStays(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		typ  bool
+		keys []ebiten.Key
+	}{
+		{"a refused save", false, []ebiten.Key{ebiten.KeyControl, ebiten.KeyS}},
+		{"Save with a refused value", true, []ebiten.Key{ebiten.KeyControl, ebiten.KeyS}},
+		{"Tab with a refused value", true, []ebiten.Key{ebiten.KeyTab}},
+		{"Ctrl+O with a refused value", true, []ebiten.Key{ebiten.KeyControl, ebiten.KeyO}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e, _ := newModesEditor(t, "workspace")
+			e.doc.Edits = refusingModSave{e.doc.Edits.(*modesWorkspace)}
+			if err := e.Key("package"); err != nil {
+				t.Fatal(err)
+			}
+			e.objectSpec()
+			if c.typ {
+				if !e.FocusModField("title") {
+					t.Fatal("the title takes no focus")
+				}
+				e.TextInput("x")
+			}
+			if err := frameKeys(e, c.keys...); err != nil {
+				t.Fatalf("the program ends with %v", err)
+			}
+			if !e.ModWindowOpen() || e.obj.note == "" || e.Dirty() != c.typ {
+				t.Fatalf("window %v, reason %q, unsaved %v", e.ModWindowOpen(), e.obj.note, e.Dirty())
+			}
+		})
+	}
+	t.Run("a message", func(t *testing.T) {
+		e, host := speakerPickEditor(t, "ru")
+		e.obj.focus = 0
+		e.TextInput("typed")
+		if !e.objectTyping() || !e.Dirty() {
+			t.Fatal("the typed text is not unsaved work")
+		}
+		if err := e.Key("close"); err != nil || e.prompt.kind != promptLeave {
+			t.Fatalf("closing answers %v with prompt %v", err, e.prompt.kind)
+		}
+		_ = e.Key("escape")
+		e.obj.focus = 0
+		if err := frameKeys(e, ebiten.KeyControl, ebiten.KeyS); err != nil {
+			t.Fatal(err)
+		}
+		if len(host.writes) != 1 || host.writes[0][0].Body != "Firsttyped" || e.prompt.kind != promptSave {
+			t.Fatalf("Ctrl+S wrote %v and left prompt %v", host.writes, e.prompt.kind)
+		}
 	})
 }
 
@@ -243,8 +340,12 @@ func TestEditorMapMenuRowsActWhileAFieldIsFocused(t *testing.T) {
 			}
 		}},
 		{"close", false, func(t *testing.T, e *MapEditor, h *popupHost) {
-			if !e.ExitAsked() || e.Update() != ebiten.Termination {
-				t.Fatal("Exit did not ask to close the editor")
+			// The typed value is unsaved work: the question comes first.
+			if e.ExitAsked() || e.prompt.kind != promptLeave {
+				t.Fatal("Exit did not ask about the typed value")
+			}
+			if err := e.runLeave(e.prompt.then); err != ebiten.Termination || !e.ExitAsked() || e.Update() != ebiten.Termination {
+				t.Fatal("the answer did not close the editor")
 			}
 		}},
 	}
@@ -264,7 +365,11 @@ func TestEditorMapMenuRowsActWhileAFieldIsFocused(t *testing.T) {
 				t.Fatalf("no menu row %q", row.key)
 			}
 			chromeClick(e, menuPoint(t, e, n))
-			assertTypedValueDropped(t, e, h, calls)
+			if row.key == "saveas" || row.key == "saveto" || row.key == "testplay" {
+				assertTypedValueApplied(t, e, h, calls)
+			} else {
+				assertTypedValueDropped(t, e, h, calls)
+			}
 			row.done(t, e, h)
 		})
 	}

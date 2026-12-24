@@ -152,6 +152,9 @@ func (p editorPrompt) open() bool { return p.kind != promptNone }
 func (p editorPrompt) modal() bool  { return p.open() && p.kind != promptPlace }
 func (p editorPrompt) fields() bool { return promptTable[p.kind].fields }
 
+// edits reports a prompt whose typed text is an edit of the map or the mod.
+func (p editorPrompt) edits() bool { return p.kind == promptWorkspace || p.kind == promptField }
+
 // types reports a prompt with a text the keyboard types.
 func (p editorPrompt) types() bool {
 	return p.typed != nil || p.modal() && promptTable[p.kind].spec == nil
@@ -195,14 +198,17 @@ type editorMode struct {
 	modConfirmMission string // the mission row a pending question of the mission tools is about
 	modStatus         string
 	modDiscarding     bool // the leave question's discard is opening the folder
-	catalog           bool
-	prompt            editorPrompt
-	pick              pickKind
-	pickNote          string // what the last click of the armed pick found
-	pickWhy           string // why that click found no speaker, whole, for the message popup
-	brush             brushState
-	report            reportState
-	panel             bool // the Map panel stands in the list popup under any list
+	// modApplying is set while the mod window's focused field is applied:
+	// its text is no draft then.
+	modApplying bool
+	catalog     bool
+	prompt      editorPrompt
+	pick        pickKind
+	pickNote    string // what the last click of the armed pick found
+	pickWhy     string // why that click found no speaker, whole, for the message popup
+	brush       brushState
+	report      reportState
+	panel       bool // the Map panel stands in the list popup under any list
 }
 
 // keptMode is the part of the mode an open map keeps while another map is
@@ -394,6 +400,14 @@ func (e *MapEditor) openPrompt(p editorPrompt) {
 	e.prompt, e.message = p, ""
 	if p.kind != promptPlace {
 		e.popupOpened(popPrompt)
+	}
+}
+
+// restorePrompt shows prompt p again with why its text was refused, when it
+// types an edit and no other prompt stands.
+func (e *MapEditor) restorePrompt(p editorPrompt, why string) {
+	if p.edits() && !e.prompt.open() {
+		e.prompt, e.message = p, why
 	}
 }
 
