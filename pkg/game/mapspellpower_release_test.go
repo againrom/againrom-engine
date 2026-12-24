@@ -30,6 +30,16 @@ func scrollCode(t *testing.T, table *mapload.Table) int64 {
 	return 0
 }
 
+// powerTraps are the cells of the two Shield traps. A trap takes any walker
+// (UNIT-M10ENTRY-055), and the enemy follows the hero from the east. Both lie
+// west of the way, so the enemy cuts the corner between them: one that crossed
+// the first would carry its Shield, and the sword could not wound him.
+var powerTraps = [2]image.Point{{X: 9, Y: 17}, {X: 9, Y: 21}}
+
+func trapPoint(i int) sim.CellPoint {
+	return sim.CellPoint{X: int32(powerTraps[i].X), Y: int32(powerTraps[i].Y)}
+}
+
 // powerMod makes, with the calls of the editor's windows, a mod whose map has
 // two Shield traps, of powers 255 and 170, and lays a sword and a scroll with
 // a Fire Arrow of power 255 beside an enemy. The second trap then loses its
@@ -67,7 +77,7 @@ func powerMod(t *testing.T) string {
 		}
 	}
 	for i, power := range []int64{255, 170} {
-		do(s.AddRecord(ui.InspectionNewRecord{Kind: ui.KindEnchantment, HasCell: true, Cell: image.Pt(12, 20+2*i), Values: []ui.InspectionFieldValue{
+		do(s.AddRecord(ui.InspectionNewRecord{Kind: ui.KindEnchantment, HasCell: true, Cell: powerTraps[i], Values: []ui.InspectionFieldValue{
 			{Key: "template", Value: int64(mapedit.SpellConstructor(0))}, {Key: "spell", Value: 18}, {Key: "power", Value: power}}}))
 		refused(ui.KindEnchantment, i, "power")
 	}
@@ -177,12 +187,12 @@ func TestReleaseSpellPower255OfAModPlaysSavesAndLoads(t *testing.T) {
 		}
 		armour := func() int32 { e, _ := w.Entity(hero); return e.Absorption }
 		bare := armour()
-		until(w, game.name+" trap 255", func() bool { return armour() != bare }, sim.MoveTo(hero, sim.CellPoint{X: 12, Y: 20}))
+		until(w, game.name+" trap 255", func() bool { return armour() != bare }, sim.MoveTo(hero, trapPoint(0)))
 		if got := armour() - bare; got != 255/10+3 {
 			t.Fatalf("%s: the trap of 255 gives a Shield of %d", game.name, got)
 		}
 		whole := armour()
-		until(w, game.name+" trap 170", func() bool { return armour() != whole }, sim.MoveTo(hero, sim.CellPoint{X: 12, Y: 22}))
+		until(w, game.name+" trap 170", func() bool { return armour() != whole }, sim.MoveTo(hero, trapPoint(1)))
 		if got := armour() - bare; got != 100/10+3 {
 			t.Fatalf("%s: the trap with no mark gives a Shield of %d", game.name, got)
 		}

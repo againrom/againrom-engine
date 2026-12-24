@@ -2509,7 +2509,7 @@ func (w *World) autoCastOrder(ci int) []SpellRule {
 	}
 	// A computer mage's unbidden heal is supportCast's (AI-963, R2-ENGINE-2041).
 	_, computer := w.computerSupport(w.entities[ci])
-	if heal, ok := w.unarmedHeal(ci); ok && healArmIdles[w.game.healArm] && !computer && !underCommand(w.entities[ci]) && !w.inCombat(ci) {
+	if heal, ok := w.unarmedHeal(ci); ok && healArmIdles[w.game.healArm] && !computer && !underCommand(w.entities[ci]) && !w.shortOfMove(ci) && !w.inCombat(ci) {
 		order = append(order, heal)
 	}
 	if hasArmed && !armedFirst {

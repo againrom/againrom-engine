@@ -552,7 +552,11 @@ func (e *Editor) AddDropZone(x, y uint32) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	trigger, err := e.NewTrigger(alm.ScriptTrigger{Name: dropTrigger, Acts: []uint32{id}, Once: 1})
+	t := alm.ScriptTrigger{Name: dropTrigger, Acts: []uint32{id}, Once: 1}
+	if !e.Extended() {
+		t = scriptForms{dropOnly: map[uint32]bool{id: true}}.original(t)
+	}
+	trigger, err := e.NewTrigger(t)
 	if err != nil {
 		return 0, err
 	}

@@ -40,6 +40,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A hero called by a cheat has the right figure, man or woman.
 - [ROM2] The inn of a new town no longer shows rows of the inn before.
 - [BASE] A win that could not carry the party home no longer changes what the town save holds.
+- [ROM1] A mage sent to a place who has not reached it yet no longer stops to heal a friend by himself. Before, after a load he could heal first and walk later.
 - [ROM2] On a network map the monsters your hero killed in earlier games count from the start, so their cards are open at once. Before, every map began with the cards closed.
 - [ROM2] The damage number over a hit unit rises and drifts to the side, as in the first game. Before, it stood still.
 - [BASE] The shadows of trees, objects and buildings have a soft edge, as the shadows of units do. Before, their edge was hard.
@@ -370,6 +371,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The map editor now has two modes, Map and Mod, with one switch under the top bar (also W and F7). The Mod mode fills the window with everything the mod holds; the map comes back as you left it. On a map of a mod every palette opens with the mod's own things, a button leads to the chosen one, and a mod's creature has its own page, where you may rename it without losing it from the brush. On a map of no mod the switch asks which mod to add the map to, or makes a new one of it. Before, the mod stood in a window over the map.
 - [BASE] The map editor asks about the unsaved changes of a mod also when no map is open, and Save there writes the mod. Before, opening a map or closing the program dropped them without a question.
 - [BASE] The map editor opens on a start page: New and Open for a map and for a mod, and the last maps and mods with where each belongs, one press to open. A map or mod that was deleted or moved stays grey, says why it does not open and can be taken off the list. File has a row that shows the page again. Before, the editor opened on the list of built-in maps, which is now the button "Maps of the game..." there.
+- [BASE] A drop zone added with the tool of the map editor no longer makes the first action of the map run at once, also after an extended map is saved back as `.alm`. Before, a new map with a win action was won as it started. A map made before needs its drop zone deleted and added again.
 - [BASE] In the map editor, saving a map of a mod now always writes that map and its texts, whatever is wrong with the other missions, items or texts of the mod, and says only that it is saved. Before, one map was not saved because the briefing of another, deleted mission was missing.
 - [BASE] A Shooting skill set on a unit in the map now works when it is the only skill set there. Before, the game ignored it.
 - [BASE] In the map editor, choosing another record, a list row or a panel button now applies what is typed in the open window. Before, it was dropped without a word; a value the window refuses now stays there with the reason.

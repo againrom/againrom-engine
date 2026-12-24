@@ -269,6 +269,18 @@ func (w *World) walkLatched(i int) bool {
 	return o != nil && (o.Raw[0x50]|o.Raw[0x51]|o.Raw[0x52]|o.Raw[0x53]) != 0
 }
 
+// shortOfMove reports a member of a Move Group short of its order's cell and
+// not latched: the arm sends it on and never reaches the heal (AI-519, AI-1294).
+func (w *World) shortOfMove(i int) bool {
+	e := &w.entities[i]
+	g, o := w.savedGroupFor(e.ID), w.savedOrder(e.ID)
+	if g == nil || o == nil || w.savedRoute(g) != orderMove || w.walkLatched(i) {
+		return false
+	}
+	to := o.walkCell()
+	return to != (cell{}) && cellOf(e) != to
+}
+
 // fleeRefused reports whether the far search that serves actor i's destination
 // comes back with no route to walk, by the same search the movement pass runs.
 func (w *World) fleeRefused(i int) bool {

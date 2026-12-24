@@ -364,18 +364,48 @@ func startEditedParty(t *testing.T, b []byte, party []mapload.PartyMember) *Miss
 // A map the wizard wrote starts through the game's reader: the party drops
 // on the tool's zone and the box check is bound to the hero. The walk itself
 // needs the installed unit table (TestReleaseTriggerWizardMapPlaysTheTrigger).
+// The map saved as an .almx, opened and folded to an .alm starts the same: the
+// zone's own trigger is dropped and runs no action.
 func TestTriggerWizardMapStartsInTheGame(t *testing.T) {
 	e, _ := heroAreaMap(t, [4]int{10, 4, 12, 6})
-	m := startEdited(t, e.Document().SourceBytes)
-	if m.Start.Cells[0] != (mapload.Cell{X: 12, Y: 12}) {
-		t.Fatalf("the hero starts at %v, the drop zone is 12,12", m.Start.Cells[0])
+	drawn := e.Document().SourceBytes
+	folded := formHost(e)
+	if _, err := folded.ExtendScript(); err != nil {
+		t.Fatal(err)
 	}
-	c := m.World.Script().Checks()
-	if len(c) != 2 || c[0].Op != 2 || !c[0].HasUnit || c[0].Unit != m.Start.IDs[0] || [4]int32(c[0].Args[:4]) != [4]int32{10, 4, 12, 6} {
-		t.Fatalf("the compiled checks %+v", c)
+	almx := filepath.Join(t.TempDir(), "zone.almx")
+	if _, err := folded.SaveAs(almx); err != nil {
+		t.Fatal(err)
 	}
-	if got := wizSteps(m.World, 3); got != sim.OutcomeUndecided {
-		t.Fatalf("the trigger fired with the hero outside the area: %d", got)
+	d, err := folded.inspector.Open(almx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	folded = d.Edits.(*mapInspectionEdits)
+	if _, err := folded.FoldScript(); err != nil {
+		t.Fatal(err)
+	}
+	plain := strings.TrimSuffix(almx, "x")
+	if _, err := folded.SaveAs(plain); err != nil {
+		t.Fatal(err)
+	}
+	back, err := os.ReadFile(plain)
+	if err != nil || wizScript(t, back).Extended {
+		t.Fatalf("the folded map is no .alm: %v", err)
+	}
+	for name, b := range map[string][]byte{"drawn": drawn, "folded": back} {
+		m := startEdited(t, b)
+		if m.Start.Cells[0] != (mapload.Cell{X: 12, Y: 12}) {
+			t.Fatalf("%s: the hero starts at %v, the drop zone is 12,12", name, m.Start.Cells[0])
+		}
+		c := m.World.Script().Checks()
+		if len(c) != 2 || c[0].Op != 2 || !c[0].HasUnit || c[0].Unit != m.Start.IDs[0] || [4]int32(c[0].Args[:4]) != [4]int32{10, 4, 12, 6} {
+			t.Fatalf("%s: the compiled checks %+v", name, c)
+		}
+		purse := m.World.Purse(sim.SelfSlot)
+		if got := wizSteps(m.World, 3); got != sim.OutcomeUndecided || m.World.Purse(sim.SelfSlot) != purse || len(m.World.Script().Triggers()) != 1 {
+			t.Fatalf("%s: an action ran with the hero outside the area: outcome %d, gold %d of %d, triggers %+v", name, got, m.World.Purse(sim.SelfSlot), purse, m.World.Script().Triggers())
+		}
 	}
 }
 

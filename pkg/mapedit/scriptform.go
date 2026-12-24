@@ -192,6 +192,16 @@ func (f scriptForms) runs(acts []uint32) bool {
 	return slices.ContainsFunc(acts, func(id uint32) bool { return id != 0 && !f.dropOnly[id] })
 }
 
+// original is pairless trigger t as the type-7 record holds it: with no action
+// that runs it is spelled with first left ID 0, so the game drops it. Bound, it
+// would hold always and run the first built action (TRIG-BINDORDER-101).
+func (f scriptForms) original(t alm.ScriptTrigger) alm.ScriptTrigger {
+	if t.Pairs() == 0 && !f.runs(t.Acts) {
+		t.Left = []uint32{0}
+	}
+	return t
+}
+
 // extended is type-7 trigger t as the record holds it, firing as the
 // original fires it: a pair with an empty side and an empty action slot
 // go; a trigger the original never fires (first left id 0, or a used pair
@@ -357,8 +367,10 @@ func (e *Editor) FoldScript() error {
 	if n := e.Count(KindCondition); n > first.Checks() {
 		return &ScriptLimitError{Limit: LimitChecks, Max: int64(first.Checks()), Got: int64(n)}
 	}
+	var forms scriptForms
 	if m, err := e.Map(); err == nil {
 		if sc, err := m.Script(); err == nil {
+			forms = scriptFormsOf(sc)
 			if limit := ExtendedOnly(first, alm.Script{}, sc); limit != nil {
 				return limit
 			}
@@ -374,7 +386,7 @@ func (e *Editor) FoldScript() error {
 	}
 	var recs []byte
 	for _, t := range r.Triggers {
-		b, err := e.triggerBytes(false, 0, first, t, nil)
+		b, err := e.triggerBytes(false, 0, first, forms.original(t), nil)
 		if err != nil {
 			return err
 		}

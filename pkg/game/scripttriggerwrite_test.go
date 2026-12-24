@@ -93,14 +93,13 @@ var triggerWriteCases = []struct {
 const outsideCode = 0xffffffff
 
 // triggerWriteGolden is each case's map digest and last trigger record digest
-// as the engine's trigger writers produced them before they became one,
-// with the drop trigger's nonzero first left ID for conditionless actions.
+// as the engine's trigger writers produced them before they became one.
 var triggerWriteGolden = map[string][2]string{
 	"arm win unit":                             {"8e39b199f1475c3804e30eb4", "ad26e809c19c3930e31e7d1d"},
 	"arm win group":                            {"c9962afd317046f08b6c9974", "ad26e809c19c3930e31e7d1d"},
 	"arm win structure":                        {"cc9b12b50d3cac265737b934", "0e09eac9366f705be99c0301"},
 	"arm lose unit":                            {"c3fba8f3bb875c7755c0f284", "604df6f8f31d956f15845abb"},
-	"drop zone":                                {"ea8c04799c136bb54a2dee6e", "751776b1d66252b3aded8745"},
+	"drop zone":                                {"55d5624c81d08be0c4002638", "d171bd56047b7c29683ea0d6"},
 	"new trigger":                              {"e4f3e6d5c55015078be55236", "53c85ee5597fdb373e3ccd71"},
 	"box area on trigger":                      {"00a4d38e92862a85595b29ce", "e8cb45d6973c3687be8e18e2"},
 	"box area new trigger":                     {"b9b458477d6f62c94f7e79db", "ab8a267af44da1e0ff8aac3d"},

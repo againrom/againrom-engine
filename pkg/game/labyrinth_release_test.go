@@ -136,7 +136,10 @@ func labyrinthStriker(f *FrontEnd, mercs []sim.EntityID, lead sim.Entity) (sim.E
 	return striker, distance >= 0
 }
 
-// Each visible creature fall requests Sound[4] on its fall frame.
+// Each visible creature fall requests Sound[4] on its fall frame; a blow to
+// below -10 skips the fallen stage and its cue (R2-ENGINE-5832, ANIM-095). The
+// mace-bearers are healed after every frame: which of them a fight leaves
+// standing is not asked here.
 func TestReleaseClassVoicedFallsPlaySoundFourInTheLabyrinth(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f, app := labyrinthFront(t)
@@ -200,6 +203,13 @@ func TestReleaseClassVoicedFallsPlaySoundFourInTheLabyrinth(t *testing.T) {
 		if err := labyrinthFrame(f, app); err != nil {
 			t.Fatalf("frame %d: %v", heard.frame, err)
 		}
+		for _, id := range mercs {
+			if m, ok := f.live.entity(id); ok && m.Alive() && m.HP < m.MaxHP {
+				if err := f.live.world.HeadlessHeal(id); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
 		for _, e := range f.live.world.Entities() {
 			if alive[e.ID] && !e.Alive() && e.Owner != sim.SelfSlot {
 				class := f.live.spellClientClass(e.ID, e.Class)
@@ -207,7 +217,7 @@ func TestReleaseClassVoicedFallsPlaySoundFourInTheLabyrinth(t *testing.T) {
 				if len(slots) < 5 || slots[4] == 0 {
 					t.Fatalf("entity %d, drawn as class %d, has no Sound[4]: %v", e.ID, class, slots)
 				}
-				falls = append(falls, fall{heard.frame, class, slots[4], hurtVoiceRequestEligible(f, e)})
+				falls = append(falls, fall{heard.frame, class, slots[4], hurtVoiceRequestEligible(f, e) && e.HP >= ui.GruntFloor})
 				eligibleClass[class] = eligibleClass[class] || falls[len(falls)-1].eligible
 			}
 			alive[e.ID] = e.Alive()
