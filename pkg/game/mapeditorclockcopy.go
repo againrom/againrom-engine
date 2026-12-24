@@ -147,17 +147,14 @@ func (s *mapInspectionEdits) ClockCopy() {
 }
 
 // ClockCopyError answers, once, why a clock copy was not written.
-func (s *mapInspectionEdits) ClockCopyError() error {
+func (s *mapInspectionEdits) ClockCopyError() (said error) {
+	defer s.worded(&said)
 	x := s.inspector
 	if c := &x.copies; c.done != nil && len(c.done) > 0 {
 		x.awaitCopy()
 	}
-	err := x.copies.failed
-	x.copies.failed = nil
-	if err == nil {
-		return nil
-	}
-	return x.inLanguage(err)
+	said, x.copies.failed = x.copies.failed, nil
+	return said
 }
 
 // DropClockCopy removes the copy of work that is no longer unsaved.

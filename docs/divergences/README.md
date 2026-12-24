@@ -130,6 +130,7 @@ and adds the new file to the table below.
 | `docs/divergences/accepted/rom2/saves.md` |
 | `docs/divergences/closed.md` |
 | `docs/divergences/owner-accepted/base/campaign-and-town.md` |
+| `docs/divergences/owner-accepted/base/client-mission-screen.md` |
 | `docs/divergences/owner-accepted/base/client.md` |
 | `docs/divergences/owner-accepted/base/combat.md` |
 | `docs/divergences/owner-accepted/base/dialogue.md` |
