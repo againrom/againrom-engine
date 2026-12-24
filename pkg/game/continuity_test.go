@@ -474,9 +474,8 @@ func TestAWinAtTheTownsBoundaryOpensTheTown(t *testing.T) {
 	if open != nil {
 		t.Error("an opener crossed with NoticeToTown — the town is a screen the front end already holds")
 	}
-	want := "mission 20 won - your party carries over; the town takes it from here"
-	if msg != want {
-		t.Errorf("message %q,\n           want %q", msg, want)
+	if msg != "" {
+		t.Errorf("message %q; no page of the town posts a line", msg)
 	}
 	if !f.Town.Open() {
 		t.Error("the town did not open at the campaign's own town boundary")

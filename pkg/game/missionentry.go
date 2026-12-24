@@ -135,10 +135,11 @@ func (noGuests) party(*missionRequest) error                        { return nil
 type localRule uint8
 
 const (
-	// localAuthored keeps the control word the map authored.
-	localAuthored localRule = iota
-	// localHuman makes the Player a human participant, whatever control word
-	// the map authored for it.
+	// localAlone gives the Player the human control word, whatever word the
+	// map authored for it, and changes nothing else: a mod may play a network
+	// map, which marks every Player as the computer's.
+	localAlone localRule = iota
+	// localHuman seats the Player, and a session's others, as human owners too.
 	localHuman
 )
 
@@ -222,7 +223,7 @@ func (e mapEntry) localRosterSlot() uint32 {
 // keeps a score.
 func (e mapEntry) seatLocalHuman(ms *Mission) error {
 	if e.local != localHuman {
-		return nil
+		return humanWords(ms.World, e.localRosterSlot())
 	}
 	return seatHumans(ms, nil, e.seats...)
 }
@@ -248,6 +249,12 @@ func seatHumans(ms *Mission, present []uint32, seats ...seatRecord) error {
 		sides[i] = sim.HumanSeat{Slot: slot, Blue: sim.TeamOf(slot, seated) == 1}
 	}
 	w.AdmitHumans(mapload.RosterMarks(ms.Map), sides[:len(slots)], sides[len(slots):]...)
+	return humanWords(w, slots...)
+}
+
+// humanWords gives the Players of slots the human control word; a world with
+// no Player table has none to give.
+func humanWords(w *sim.World, slots ...uint32) error {
 	players, ok := w.CurrentPlayers()
 	if !ok {
 		return nil
@@ -332,7 +339,7 @@ func campaignEntry(guests guestSeats) mapEntry {
 		buildings: buildingRule{visits: false, dealt: dealNothing, awarded: dealNothing, saved: dealNothing},
 		exit:      ui.GameMenuExitToMain,
 		outposts:  nil,
-		local:     localAuthored,
+		local:     localAlone,
 		localSlot: 0,
 		bank:      bankOwn,
 		advance:   campaignAdvance,

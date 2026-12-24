@@ -219,6 +219,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A picture of a mod whose file is too small to hold the size it states is refused. Before, one small broken file with a huge size could take all memory.
 - [BASE] The check of a mod warns of a talk that never ends because every answer leads back to more answers.
 - [BASE] The dialogues of a multiplayer map are now read from the folder beside the map, where the map editor saves them. Before, the map showed that the dialogue was not found.
+- [ROM1] A mission of a mod played on a network map can be saved. Before, every save in it was refused.
 - [BASE] A save in the map editor is not stopped when the copy of the earlier files cannot be made: the editor saves and says that there is no copy, or which file it lacks, and why.
 
 ### For developers

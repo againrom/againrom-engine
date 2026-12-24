@@ -68,7 +68,7 @@ func continueMission(t missionTransitions, n int, ms *Mission, advance ui.MapAdv
 				return ui.NoticeToEnding, "", nil
 			case winTravel:
 				if t.travelOn(n, successor) {
-					return ui.NoticeToTown, line, nil
+					return ui.NoticeToTown, townBound(line), nil
 				}
 				fallthrough
 			case winMission:
@@ -77,7 +77,7 @@ func continueMission(t missionTransitions, n int, ms *Mission, advance ui.MapAdv
 				// Rebuild the reused gates screen after completion, then travel
 				// home. This is not another economic arrival (DIV-137).
 				t.returnToTown(n)
-				return ui.NoticeToTown, line, nil
+				return ui.NoticeToTown, townBound(line), nil
 			}
 			return dest, line, open
 		}
@@ -112,6 +112,15 @@ func (t frontTransitions) won(n int, ms *Mission) bool {
 
 func (t frontTransitions) beforeAdvance(n int, ms *Mission, action ui.NoticeAction) string {
 	return t.f.campaign().beforeAdvance(t.f, n, ms, action)
+}
+
+// townBound is the line a win into the town leaves for the player: none, as no
+// page of the town posts one. The sentence of the win goes to the log.
+func townBound(line string) string {
+	if line != "" {
+		fmt.Fprintln(os.Stderr, line)
+	}
+	return ""
 }
 
 func (t frontTransitions) leave(n int, ms *Mission, action ui.NoticeAction) (ui.NoticeDest, string, ui.MapOpener) {
