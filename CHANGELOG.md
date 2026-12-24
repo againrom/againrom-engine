@@ -125,6 +125,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A weapon that changes the figure of your hero can be put on or taken off in the Shop of a map without breaking off the network game. Alone, the hero has the new figure at once there too. Both players need this version.
 - [BASE] In a network game with a mod, putting on, taking off, dropping or selling a cloak or another clothing layer no longer breaks the game off. Both players need this version.
 - [BASE] A network game started with the option for the random numbers of the original no longer breaks off when the music of one player changes. Both players need this version.
+- [BASE] When a save fails because the disk is full, the folder is closed to writing or its disk is gone, the game now says so in its own language. Before, it showed a long English line of the system.
+- [Starter] The starter no longer loses its settings when it is stopped in the middle of saving them.
 
 ### For map makers and modders
 

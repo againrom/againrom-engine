@@ -261,7 +261,7 @@ func (s SaveStore) write(data []byte, tempBase, ext string, validate func(saveDi
 		return "", fmt.Errorf("save is %d bytes; safe maximum is %d", len(data), maxSaveBytes)
 	}
 	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
-		return "", err
+		return "", saveDiskError(err)
 	}
 	dir, err := resolveSaveDirectory(s.Dir)
 	if err != nil {
@@ -291,7 +291,7 @@ func (s SaveStore) write(data []byte, tempBase, ext string, validate func(saveDi
 		words: claimedSaveWords,
 	})
 	if err != nil {
-		return "", err
+		return "", saveDiskError(err)
 	}
 	return result.Name, nil
 }

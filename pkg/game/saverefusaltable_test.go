@@ -2,9 +2,12 @@ package game
 
 import (
 	"errors"
+	"io/fs"
+	"os"
 	"testing"
 
 	"againrom/pkg/base"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
@@ -73,6 +76,51 @@ func TestSaveRefusalTablesGiveTodaysAnswers(t *testing.T) {
 			if !held[c] && tc.table[c] != (saveRefusal{}) {
 				t.Errorf("%s holds a row for condition %d it does not refuse", tc.name, c)
 			}
+		}
+	}
+}
+
+// refusingDisk takes no new file and answers with err.
+type refusingDisk struct {
+	hostfile.OS
+	err error
+}
+
+func (d refusingDisk) CreateTemp(dir, _ string) (hostfile.TempFile, error) {
+	return nil, &fs.PathError{Op: "open", Path: dir, Err: d.err}
+}
+
+// A save the disk does not take leaves the older save whole and no other
+// file, and the player reads why in the language of the game.
+func TestSaveTheDiskRefusesIsToldInTheGamesLanguage(t *testing.T) {
+	ru := words.For("russian")
+	f := &FrontEnd{}
+	f.Words.Engine = ru
+	for _, tc := range []struct {
+		err  error
+		word string
+	}{
+		{diskFull[0], "save.refused.disk_full"},
+		{fs.ErrPermission, "save.refused.read_only"},
+		{fs.ErrNotExist, "save.refused.dir_gone"},
+	} {
+		dir := t.TempDir()
+		older := dir + "/battle.sav"
+		if err := os.WriteFile(older, []byte("older"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		prepared, err := prepareNamedSave(dir, "battle", []namedSavePayload{{".sav", []byte("newer")}}, nil, refusingDisk{err: tc.err})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = prepared.Commit(true)
+		if got, want := f.playerSaveError(err).Error(), ru.Text(tc.word); err == nil || got != want || got == words.For("").Text(tc.word) {
+			t.Errorf("%s: the player reads %q, want %q", tc.word, got, want)
+		}
+		kept, err := os.ReadFile(older)
+		entries, _ := os.ReadDir(dir)
+		if err != nil || string(kept) != "older" || len(entries) != 1 {
+			t.Errorf("%s: older save %q %v beside %d files", tc.word, kept, err, len(entries)-1)
 		}
 	}
 }

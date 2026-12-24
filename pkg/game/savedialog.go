@@ -185,7 +185,7 @@ func (f *FrontEnd) SaveDialogSeams(store SaveStore, original OriginalStore, obse
 			payloads := []namedSavePayload{{ext, raw}}
 			prepared, err := prepareNamedSave(request.Directory, name, payloads, fences, nil, store.profile)
 			if err != nil {
-				return prepared, err
+				return prepared, f.playerSaveError(err)
 			}
 			prepared.Notice = notice
 			if removeOld != nil {

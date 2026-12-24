@@ -202,6 +202,8 @@
 "save.refused.read_only" = "The saves folder does not allow writing. Choose another one in the starter."
 "save.moved.title" = "Your saves are in another folder"
 "save.moved.line" = "The game now keeps your saves in the folder %s"
+"save.refused.disk_full" = "Not saved: the disk is full. Free some space and save again."
+"save.refused.dir_gone" = "The folder of saves is not there. Is its disk connected?"
 
 # Save and load pages: the answers of the second game's delete question.
 "load.delete.yes" = "Yes"

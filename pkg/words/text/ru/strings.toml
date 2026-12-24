@@ -200,6 +200,8 @@
 "save.refused.read_only" = "В папку сохранений нельзя писать. Выберите другую в стартере."
 "save.moved.title" = "Сохранения теперь в другой папке"
 "save.moved.line" = "Теперь игра хранит ваши сохранения в папке %s"
+"save.refused.disk_full" = "Не сохранено: на диске нет места. Освободите место и сохранитесь снова."
+"save.refused.dir_gone" = "Папки сохранений нет. Подключен ли ее диск?"
 
 # Save and load pages: the answers of the second game's delete question.
 "load.delete.yes" = "Да"

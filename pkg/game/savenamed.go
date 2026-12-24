@@ -149,7 +149,7 @@ func prepareOwnedNamedSave(directory string, base validatedSaveName, payloads []
 			break
 		}
 		if !os.IsNotExist(err) || filepath.Dir(ancestor) == ancestor {
-			return out, err
+			return out, saveDiskError(err)
 		}
 		ancestor = filepath.Dir(ancestor)
 	}
@@ -218,14 +218,14 @@ func prepareOwnedNamedSave(directory string, base validatedSaveName, payloads []
 			}
 		}
 		if err := os.MkdirAll(dir, 0755); err != nil {
-			return nil, err
+			return nil, saveDiskError(err)
 		}
 		actual, err := resolveSaveDirectory(dir)
 		if err != nil {
 			return nil, err
 		}
 		if err := commitNamedSaveSet(actual, targets, fences, files, profiles...); err != nil {
-			return nil, err
+			return nil, saveDiskError(err)
 		}
 		used = true
 		paths := make([]string, len(targets))

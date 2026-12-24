@@ -24,8 +24,21 @@ func TestHostFileRecordStarterIni(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		// A second name of the old file still reads the old text after the
+		// save: the save never writes into the file the player has.
+		old := filepath.Join(t.TempDir(), "old.ini")
+		if i == 1 {
+			if err := os.Link(path, old); err != nil {
+				t.Fatal(err)
+			}
+		}
 		a := newApp(path, "starter.exe", "windows", "0.0.0", deps{})
 		a.save()
+		if i == 1 {
+			if kept, err := os.ReadFile(old); err != nil || string(kept) != "; old\nold = 1\n" {
+				t.Fatalf("the save wrote into the old file: %q %v", kept, err)
+			}
+		}
 		got, err := os.ReadFile(path)
 		info, _ := os.Stat(path)
 		b.WriteString(norm(a.status) + "\n" + string(got) + "\n")

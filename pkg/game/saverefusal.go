@@ -5,7 +5,10 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"runtime"
+	"slices"
 	"strconv"
+	"syscall"
 
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -220,6 +223,32 @@ func (f *FrontEnd) playerSaveError(err error) error {
 		return errors.New(f.Words.Engine.Text("save.refused.read_only"))
 	}
 	return err
+}
+
+// diskFull are the system's numbers for a disk with no room. Windows answers
+// with its own two, not with the POSIX name its syscall package also declares.
+var diskFull = map[bool][]syscall.Errno{
+	false: {syscall.ENOSPC, syscall.EDQUOT},
+	true:  {39, 112},
+}[runtime.GOOS == "windows"]
+
+// saveDiskError is a failed write into the folder of saves with the words the
+// player reads for a full disk, a closed folder and a folder that is gone. The
+// system's own error stays in the chain; any other failure is itself.
+func saveDiskError(err error) error {
+	var number syscall.Errno
+	var word string
+	switch {
+	case errors.As(err, &number) && slices.Contains(diskFull, number):
+		word = "save.refused.disk_full"
+	case errors.Is(err, fs.ErrPermission):
+		word = "save.refused.read_only"
+	case errors.Is(err, fs.ErrNotExist):
+		word = "save.refused.dir_gone"
+	default:
+		return err
+	}
+	return fmt.Errorf("%w: %w", words.Refuse(word), err)
 }
 
 // admitSave is the admission ExportCurrentSave applies before it builds a
