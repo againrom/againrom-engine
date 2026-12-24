@@ -114,7 +114,6 @@ and adds the new file to the table below.
 | `docs/divergences/accepted/base/inventory.md` |
 | `docs/divergences/accepted/base/map-editor-maps-and-units.md` |
 | `docs/divergences/accepted/base/menus.md` |
-| `docs/divergences/accepted/base/mods.md` |
 | `docs/divergences/accepted/base/saves.md` |
 | `docs/divergences/accepted/base/simulation.md` |
 | `docs/divergences/accepted/rom1/audio.md` |
@@ -166,11 +165,11 @@ and adds the new file to the table below.
 | `docs/divergences/owner-accepted/rom1/menus.md` |
 | `docs/divergences/owner-accepted/rom1/mods.md` |
 | `docs/divergences/owner-accepted/rom1/presentation.md` |
-| `docs/divergences/owner-accepted/rom1/saves.md` |
 | `docs/divergences/owner-accepted/rom1/saves-actions.md` |
 | `docs/divergences/owner-accepted/rom1/saves-city.md` |
 | `docs/divergences/owner-accepted/rom1/saves-entities.md` |
 | `docs/divergences/owner-accepted/rom1/saves-original.md` |
+| `docs/divergences/owner-accepted/rom1/saves.md` |
 | `docs/divergences/owner-accepted/rom1/simulation.md` |
 | `docs/divergences/owner-accepted/rom1/town.md` |
 | `docs/divergences/owner-accepted/rom2/audio.md` |

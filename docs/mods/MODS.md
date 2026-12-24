@@ -1143,8 +1143,9 @@ when the mod loads, naming the row, both values and the pair. Parameters 0, 1,
 4, 10 and 16 have no known reader (`ITEM-219`) and stay the base row's.
 A gear list names the new weapon by a material word and the `key`, as
 `Iron war_glaive`; the `key` alone is the material `None` (see "Item names with
-magic and bonuses"). The second game's shop puts no added weapon row on a shelf
-(`DIV-7158`).
+magic and bonuses"). Both games' shops draw an added weapon row as they draw a
+shipped one, by its material masks, `price` and `for`; in the second game a
+death's item list and a random sack draw it too.
 `[[material]]` tables name the new row by its `key`. A
 `data/wpnbodies.toml` record names it by its `key` as `weapon` to draw it with
 another body; the hero's class key stays the base row's.

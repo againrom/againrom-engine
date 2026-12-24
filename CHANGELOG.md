@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM2] A weapon a mod adds is now sold in the shop, as in the first game, and can turn up as loot. Before, the shop never had it.
 - [ROM2] Saving a mission or entering a running network map no longer crashes the game while a computer unit has an order waiting.
 - [ROM2] A save now keeps the spell chosen in the spell book as the original reads it. Before, the original could open our save with another spell chosen.
 - [ROM2] A mission save is no longer refused when the map lists another player before yours.

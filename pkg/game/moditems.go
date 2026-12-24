@@ -242,7 +242,7 @@ type modStockPolicy struct {
 
 // secondModStock is the second game's profile: its shop carries the mods'
 // stocked armour and shields at every fill, each filed by its record's
-// placement. Mod weapons stay out (owner decision).
+// placement. A mod's weapon row is rolled with the shipped rows instead.
 var secondModStock = modStockPolicy{carries: []secondshop.Kind{secondshop.Armor, secondshop.Shield}}
 
 // firstModStock is the first game's profile at one stocking: every stocked
