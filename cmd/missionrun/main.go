@@ -485,7 +485,7 @@ func run(args []string, out io.Writer) error {
 		if defs.StartWeapon == nil {
 			fmt.Fprintln(out, "hero is BARE:", defs.StartWeaponErr)
 		}
-		party := game.MissionPartyAs(*mage, defs.StartWeapon, defs.Bodies, table)
+		party := game.MissionPartyAt(defs, *mage, *mission)
 		ms, err = game.StartMission(archives.Containers, *mission, table, mapload.DifficultyNormal, party)
 		if err != nil {
 			return err

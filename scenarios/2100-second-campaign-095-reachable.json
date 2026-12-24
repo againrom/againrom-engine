@@ -1,0 +1,11 @@
+{
+  "version": 6, "stage": "mission", "assets": "install", "mission": 95,
+  "steps": [
+    {"command": "kill", "unit": "u35"},
+    {"command": "place", "unit": "p0", "x": 13, "y": 13},
+    {"command": "wait_ticks", "ticks": 32},
+    {"command": "place", "unit": "p0", "x": 10, "y": 135},
+    {"command": "wait_until", "ticks": 96, "until": {"outcome": "won"}},
+    {"command": "assert_world", "world": {"outcome": "won", "reached_unsupported_at_most": 0}}
+  ]
+}

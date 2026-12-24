@@ -1,0 +1,16 @@
+{
+  "version": 6, "stage": "mission", "assets": "install", "mission": 60,
+  "steps": [
+    {"command": "kill", "unit": "u41"},
+    {"command": "kill", "unit": "u42"},
+    {"command": "kill", "unit": "u44"},
+    {"command": "kill", "unit": "u45"},
+    {"command": "kill", "unit": "u46"},
+    {"command": "kill", "unit": "u48"},
+    {"command": "kill", "unit": "u49"},
+    {"command": "wait_ticks", "ticks": 32},
+    {"command": "place", "unit": "p2", "x": 122, "y": 19},
+    {"command": "wait_until", "ticks": 96, "until": {"outcome": "won"}},
+    {"command": "assert_world", "world": {"outcome": "won", "reached_unsupported_at_most": 0}}
+  ]
+}

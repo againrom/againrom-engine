@@ -87,6 +87,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A side mission of an earlier chapter gives its documents when the mission begins, in a new game as after a load.
 - [BASE] A document folder that a script left with a dead body is not given a second time.
 
+### For developers
+
+- [ROM2] Every map of the second game's campaign has a headless scenario that ends it with a victory, and a headless mission or `missionrun` of that campaign starts with the companions who have joined by then. Before, the hero stood there alone, and some maps could not be won so.
+
 ## 0.179.0
 
 ### For players

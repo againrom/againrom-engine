@@ -1,0 +1,27 @@
+{
+  "version": 6, "stage": "mission", "assets": "install", "mission": 63,
+  "steps": [
+    {"command": "place", "unit": "p0", "x": 104, "y": 124},
+    {"command": "pick_item", "unit": "p0", "x": 104, "y": 124},
+    {"command": "kill", "unit": "u107"},
+    {"command": "kill", "unit": "u108"},
+    {"command": "kill", "unit": "u109"},
+    {"command": "kill", "unit": "u110"},
+    {"command": "kill", "unit": "u111"},
+    {"command": "kill", "unit": "u112"},
+    {"command": "kill", "unit": "u131"},
+    {"command": "kill", "unit": "u132"},
+    {"command": "kill", "unit": "u133"},
+    {"command": "kill", "unit": "u134"},
+    {"command": "kill", "unit": "u135"},
+    {"command": "kill", "unit": "u136"},
+    {"command": "kill", "unit": "u137"},
+    {"command": "place", "unit": "p0", "x": 39, "y": 82},
+    {"command": "wait_ticks", "ticks": 48},
+    {"command": "place", "unit": "u40", "x": 40, "y": 18},
+    {"command": "wait_ticks", "ticks": 32},
+    {"command": "place", "unit": "p0", "x": 40, "y": 18},
+    {"command": "wait_until", "ticks": 96, "until": {"outcome": "won"}},
+    {"command": "assert_world", "world": {"outcome": "won", "reached_unsupported_at_most": 0}}
+  ]
+}

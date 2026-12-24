@@ -395,7 +395,8 @@ the census and whether 28 campaign maps run without failing.
 ## Version 2 commands — stage `mission`
 
 Top-level `mission` is required. `difficulty` is `easy`, `normal` (the default)
-or `hard`. `mage` starts the party's hero as a caster.
+or `hard`. `mage` starts the party's hero as a caster. A mission of the second
+game's campaign also starts with the companions who have joined by then.
 
 | Command | Parameters | Effect |
 |---|---|---|
@@ -518,6 +519,15 @@ mission: 10, 20, 30/31, 40/41, 50/51, 60/61, 70/71, 80/81, 90/91, 100/101,
 state changes needed to walk authored trigger prerequisites, then wait for and
 assert actual `won`. The suite proves script reachability, not combat balance,
 terrain traversal or a human-speed playthrough.
+
+The 46 `2100-second-campaign-*-reachable.json` scenarios do the same for every
+map of the second game's campaign and run on an install of that game. A mission
+starts with the party the campaign has by then: the hero, companion 22 from
+mission 30 on and companion 23 after mission 40 (`p0`, `p1`, `p2`). Companion 22
+wins maps 30 and 75, companion 23 maps 60 and 72. The scenarios of maps 74, 86
+and 87 do not win with the hero alone: a check that names an absent companion
+reads the script's first check instead, and the count they wait for runs past
+its value.
 
 ## Strictness
 

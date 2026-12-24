@@ -1,0 +1,9 @@
+{
+  "version": 6, "stage": "mission", "assets": "install", "mission": 85,
+  "steps": [
+    {"command": "kill_player", "player": 5},
+    {"command": "place", "unit": "p0", "x": 37, "y": 23},
+    {"command": "wait_until", "ticks": 96, "until": {"outcome": "won"}},
+    {"command": "assert_world", "world": {"outcome": "won", "reached_unsupported_at_most": 0}}
+  ]
+}

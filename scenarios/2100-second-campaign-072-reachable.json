@@ -1,0 +1,21 @@
+{
+  "version": 6, "stage": "mission", "assets": "install", "mission": 72,
+  "steps": [
+    {"command": "kill_player", "player": 2},
+    {"command": "kill_player", "player": 7},
+    {"command": "wait_ticks", "ticks": 64},
+    {"command": "place", "unit": "p2", "x": 59, "y": 120},
+    {"command": "pick_item", "unit": "p2", "x": 59, "y": 120},
+    {"command": "place", "unit": "p2", "x": 119, "y": 126},
+    {"command": "pick_item", "unit": "p2", "x": 119, "y": 126},
+    {"command": "place", "unit": "p2", "x": 41, "y": 28},
+    {"command": "pick_item", "unit": "p2", "x": 41, "y": 28},
+    {"command": "place", "unit": "p2", "x": 129, "y": 20},
+    {"command": "pick_item", "unit": "p2", "x": 129, "y": 20},
+    {"command": "place", "unit": "p2", "x": 102, "y": 78},
+    {"command": "wait_ticks", "ticks": 48},
+    {"command": "place", "unit": "p2", "x": 20, "y": 47},
+    {"command": "wait_until", "ticks": 96, "until": {"outcome": "won"}},
+    {"command": "assert_world", "world": {"outcome": "won", "reached_unsupported_at_most": 0}}
+  ]
+}

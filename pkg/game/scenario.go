@@ -579,8 +579,12 @@ func (p *PlayWorld) pickUp(id sim.EntityID, x, y int32) error {
 	p.step([]sim.Command{sim.GroupMoveTo(id, sim.CellPoint{X: x, Y: y}, 1)})
 	for n := 0; ; n++ {
 		e, ok := p.World.Entity(id)
-		if !ok || !e.Alive() || e.OffMap {
-			return fmt.Errorf("pick_item: entity %d stopped before (%d,%d)", id, x, y)
+		if !ok || e.OffMap {
+			return fmt.Errorf("pick_item: entity %d left the map before it reached (%d,%d)", id, x, y)
+		}
+		if !e.Alive() {
+			return fmt.Errorf("pick_item: entity %d fell at (%d,%d) with health %d before it took the sack at (%d,%d)",
+				id, e.X, e.Y, e.HP, x, y)
 		}
 		if !sackThere() {
 			return fmt.Errorf("pick_item: the sack at (%d,%d) went before entity %d arrived", x, y, id)
@@ -1430,8 +1434,8 @@ func waitUntil(p *PlayWorld, step HeadlessStep) (string, error) {
 // IT OPENS NOTHING AND SPELLS NO PATH (golden rule 3). The archives come from
 // the asset root the command line or the environment resolved, exactly as
 // cmd/missionrun's do, and the party is built through the same MissionPartyAs
-// the front end uses — so a scenario, a missionrun invocation and the game start
-// the identical party or none of them does.
+// and joinedBy the front end uses — so a scenario, a missionrun invocation and
+// the game start the identical party or none of them does.
 func StartScenarioMission(a *Archives, s HeadlessScenario) (*PlayWorld, *Mission, error) {
 	if a == nil {
 		return nil, nil, errors.New("mission stage: no archives")
@@ -1447,7 +1451,7 @@ func StartScenarioMission(a *Archives, s HeadlessScenario) (*PlayWorld, *Mission
 	if err != nil {
 		return nil, nil, err
 	}
-	party := MissionPartyAs(s.Mage, defs.StartWeapon, defs.Bodies, defs.Table)
+	party := MissionPartyAt(defs, s.Mage, s.Mission)
 	ms, err := StartMission(a.Containers, s.Mission, defs.Table, diff, party)
 	if err != nil {
 		return nil, nil, err

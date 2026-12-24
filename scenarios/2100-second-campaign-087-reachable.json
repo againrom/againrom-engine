@@ -1,0 +1,22 @@
+{
+  "version": 6, "stage": "mission", "assets": "install", "mission": 87,
+  "steps": [
+    {"command": "place", "unit": "p0", "x": 21, "y": 19},
+    {"command": "wait_ticks", "ticks": 32},
+    {"command": "kill", "unit": "u43"},
+    {"command": "kill", "unit": "u44"},
+    {"command": "kill", "unit": "u45"},
+    {"command": "kill", "unit": "u46"},
+    {"command": "kill", "unit": "u47"},
+    {"command": "kill", "unit": "u48"},
+    {"command": "kill", "unit": "u49"},
+    {"command": "kill", "unit": "u50"},
+    {"command": "kill", "unit": "u51"},
+    {"command": "kill", "unit": "u52"},
+    {"command": "place", "unit": "p0", "x": 54, "y": 13},
+    {"command": "wait_ticks", "ticks": 32},
+    {"command": "place", "unit": "p0", "x": 28, "y": 57},
+    {"command": "wait_until", "ticks": 96, "until": {"outcome": "won"}},
+    {"command": "assert_world", "world": {"outcome": "won", "reached_unsupported_at_most": 0}}
+  ]
+}

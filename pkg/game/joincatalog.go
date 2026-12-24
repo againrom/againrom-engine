@@ -148,6 +148,15 @@ func (s *CampaignSession) addJoinedBy(in townInstall, n int) {
 	}
 }
 
+// MissionPartyAt is the party a campaign mission started on its own is played
+// with: the default hero, or the caster, and the companions the campaign has
+// joined to him by then (joinedBy). The first game's is the hero alone.
+func MissionPartyAt(defs *Definitions, mage bool, mission int) []mapload.PartyMember {
+	s := &CampaignSession{Carried: MissionPartyAs(mage, defs.StartWeapon, defs.Bodies, defs.Table)}
+	s.addJoinedBy(newTownInstall(defs.Table, defs.Bodies, Campaign{}, nil), mission)
+	return s.Carried
+}
+
 // holds reports that the catalog names companion npc anywhere.
 func (c joinCatalog) holds(npc int) bool {
 	return slices.ContainsFunc(c, func(r base.PartyIdentity) bool { return r.Identity == npc })

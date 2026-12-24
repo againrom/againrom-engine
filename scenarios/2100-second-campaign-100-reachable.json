@@ -1,0 +1,16 @@
+{
+  "version": 6, "stage": "mission", "assets": "install", "mission": 100,
+  "steps": [
+    {"command": "kill", "unit": "u277"},
+    {"command": "kill", "unit": "u280"},
+    {"command": "kill", "unit": "u282"},
+    {"command": "kill", "unit": "u284"},
+    {"command": "kill", "unit": "u286"},
+    {"command": "kill", "unit": "u289"},
+    {"command": "kill", "unit": "u290"},
+    {"command": "kill", "unit": "u292"},
+    {"command": "kill", "unit": "u306"},
+    {"command": "wait_until", "ticks": 96, "until": {"outcome": "won"}},
+    {"command": "assert_world", "world": {"outcome": "won", "reached_unsupported_at_most": 0}}
+  ]
+}

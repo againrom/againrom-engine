@@ -2,6 +2,7 @@ package game
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"againrom/pkg/sim"
@@ -33,5 +34,21 @@ func TestScenarioFixtureActorCarriesItsCensusFields(t *testing.T) {
 				t.Errorf("%s = %+v, want %+v", name, f.Interface(), in.Field(i).Interface())
 			}
 		}
+	}
+}
+
+// A scenario's mission starts with the companions the second campaign has
+// joined by then: 22 from stage 30 on, 23 after mission 40. The first game's
+// party is the hero alone on every map.
+func TestScenarioPartyHoldsTheCompanionsJoinedByItsMission(t *testing.T) {
+	defs := &Definitions{Table: identityTable()}
+	for mission, want := range map[int][]int{21: {21}, 30: {21, 22}, 40: {21, 22}, 50: {21, 22, 23}, 110: {21, 22, 23}} {
+		if got := carriedIdentities(MissionPartyAt(defs, false, mission), defs.Table); !slices.Equal(got, want) {
+			t.Errorf("mission %d starts with identities %v, want %v", mission, got, want)
+		}
+	}
+	defs.Table.Edition = nil
+	if n := len(MissionPartyAt(defs, false, 50)); n != 1 {
+		t.Errorf("the first game's mission 50 starts with %d members, want the hero alone", n)
 	}
 }
