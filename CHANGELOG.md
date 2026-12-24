@@ -302,9 +302,12 @@ modder or developer can notice gets no entry.
 - [BASE] The experience and the count for a kill now come when the fallen unit dies for good and drops its things, as in the original, not when it first falls.
 - [ROM2] In a team game the carrier of a rune now loses it when he dies, not while he lies fallen; a hero lying fallen when an arena round ends now dies with the round.
 - [BASE] A protection, haste, slow or curse spell now takes hold one moment after the cast, before anyone moves, as in the original; a unit about to strike no longer meets it early.
+- [BASE] The host of a running network map now sees "New player ... has joined the game" when someone comes in.
+- [BASE] After loading a save made in the middle of a step, the unit stands where that step ends until it gets there, as in the original. An order to move it in that time is answered by its voice again.
 
 ### For map makers and modders
 
+- [BASE] A Shooting skill set on a unit in the map now works when it is the only skill set there. Before, the game ignored it.
 - [BASE] In the map editor, choosing another record, a list row or a panel button now applies what is typed in the open window. Before, it was dropped without a word; a value the window refuses now stays there with the reason.
 - [BASE] The map editor no longer closes with all unsaved work when Ctrl+S, Tab or Ctrl+O is refused in the mod window. Ctrl+S also works while a text field is being typed in, a save takes in the text typed in the open window, and closing asks about such text.
 - [BASE] The modding guide now lists every field of a map file and the numbers of the checks and actions, for both games. It also says what a second-game mod can do, how to sell a set magic item and how long a mission title may be.

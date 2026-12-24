@@ -1062,9 +1062,8 @@ type decayLadder struct {
 	// finishedHP: the health stage 5 stores in a finished body, 0 where the row
 	// keeps the body's own (UNIT-650).
 	finishedHP int32
-	// keepsEnded: the death pass leaves an ended effect in the body's list
-	// (bodyEffect).
-	keepsEnded bool
+	// endsEvery: the death pass ends the untimed effects too (ends).
+	endsEvery bool
 }
 
 // stage is the stage a torn-down body's health puts it at — the whole of the

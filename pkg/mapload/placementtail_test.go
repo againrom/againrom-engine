@@ -79,20 +79,22 @@ func TestPlacementTailOverridesTheCreaturesDifficultyBlock(t *testing.T) {
 	}
 }
 
-// TestPlacementTailLoneShootingByteKeepsTheDerivedShooting: a Shooting byte
-// that is the record's only skill override leaves the derived Shooting on a
-// Human and a creature; beside another skill byte it is stored (DIV-3581).
-func TestPlacementTailLoneShootingByteKeepsTheDerivedShooting(t *testing.T) {
+// TestPlacementTailStoresALoneShootingByte: a Shooting byte is stored on a
+// Human and a creature, alone or beside another skill byte (UNIT-787).
+func TestPlacementTailStoresALoneShootingByte(t *testing.T) {
 	for _, i := range []int{0, 2} {
-		base, lone := tailWorld(t, mapload.DifficultyHard, i, alm.UnitTail{Mana: -1, Skill: [5]uint8{0, 0, 0, 0, 3}})
-		if tailFields(lone) != tailFields(base) || base.Skill[5] == 3 {
-			t.Fatalf("placement %d, lone Shooting 3: %+v, template %+v", i, tailFields(lone), tailFields(base))
-		}
-		_, pair := tailWorld(t, mapload.DifficultyHard, i, alm.UnitTail{Mana: -1, Skill: [5]uint8{0, 0, 0, 9, 3}})
-		want := base
-		want.Skill[4], want.Skill[5] = 9, 3
-		if tailFields(pair) != tailFields(want) {
-			t.Fatalf("placement %d, Pike 9 and Shooting 3: %+v, want %+v", i, tailFields(pair), tailFields(want))
+		for _, pike := range []uint8{0, 9} {
+			want, got := tailWorld(t, mapload.DifficultyHard, i, alm.UnitTail{Mana: -1, Skill: [5]uint8{0, 0, 0, pike, 3}})
+			if want.Skill[5] == 3 {
+				t.Fatalf("placement %d: the template already holds 3", i)
+			}
+			want.Skill[5] = 3
+			if pike != 0 {
+				want.Skill[4] = int32(pike)
+			}
+			if tailFields(got) != tailFields(want) {
+				t.Fatalf("placement %d, Pike %d and Shooting 3: %+v, want %+v", i, pike, tailFields(got), tailFields(want))
+			}
 		}
 	}
 }

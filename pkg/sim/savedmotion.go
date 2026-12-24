@@ -116,6 +116,15 @@ func (w *World) savedStepActive(id EntityID) bool {
 	return m != nil && m.Current && m.Active
 }
 
+// LoadedStepEnd is the cell a loaded step ends in, while its rest runs.
+func (w *World) LoadedStepEnd(id EntityID) (x, y int, ok bool) {
+	if !w.savedStepActive(id) {
+		return 0, 0, false
+	}
+	m := w.motionFor(id)
+	return int(m.Mover[6]), int(m.Mover[7]), true
+}
+
 func (w *World) ActorFinePosition(id EntityID) (uint8, uint8, bool) {
 	m := w.motionFor(id)
 	if m == nil || !m.Current {

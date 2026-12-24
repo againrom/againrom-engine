@@ -37,6 +37,9 @@ const (
 	// netSeatWait bounds the wait for a seat whose player is not off the map
 	// yet: the host's connection tells a lost link within 25 seconds.
 	netSeatWait = 30 * time.Second
+	// newPlayerLine is the main.txt line before the name of a player who joins;
+	// the line after it follows the name (SESSION-364).
+	newPlayerLine = 204
 )
 
 // netGuestWait bounds the silence of a player at the door before he has the map.
@@ -185,6 +188,7 @@ func (n *netSeat) takeGuest(mw *mapWorld, g *netGuest) error {
 	}
 	n.transport, n.peerName, n.entrant = g.t, g.start.Name, g.start
 	m.Turn = mw.lockstep.admit(n.seats[1], g.t)
+	mw.postNameLine(newPlayerLine, n.seats[1], sessionNoticeLife)
 	go func() {
 		b, err := m.pack()
 		if err != nil {

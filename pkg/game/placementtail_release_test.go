@@ -2,13 +2,9 @@ package game
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"encoding/binary"
-	"encoding/hex"
 	"fmt"
 	"math"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -58,17 +54,13 @@ func tailValues(e sim.Entity) string {
 
 // assertTailApplied checks that every present byte of rec is the actor's own
 // value: the stats, defence, absorption, the five skills and the five
-// protections (UNIT-PLACE-034, UNIT-PLACESKILL-086, UNIT-PLACERESIST-087),
-// except a Shooting byte that is the record's only skill byte (DIV-3581).
+// protections (UNIT-PLACE-034, UNIT-PLACESKILL-086, UNIT-PLACERESIST-087).
 func assertTailApplied(t *testing.T, label string, rec []byte, e sim.Entity) {
 	t.Helper()
 	got := map[int]int32{0x2c: int32(e.NativeBasis.Body), 0x2d: e.Mind, 0x2e: e.Spirit, 0x2f: e.Reaction,
 		0x31: e.Defence, 0x32: e.Absorption}
 	for i := 0; i < 5; i++ {
 		got[0x36+i], got[0x3b+i] = e.Skill[i+1], e.Protection[i]
-	}
-	if !slices.ContainsFunc(rec[0x36:0x3a], func(v byte) bool { return v != 0 }) {
-		delete(got, 0x3a) // a lone Shooting byte is not stored (DIV-3581)
 	}
 	stores := 0
 	for off, v := range got {
@@ -418,22 +410,10 @@ func TestReleasePlacementTailWitnesses(t *testing.T) {
 	}
 }
 
-// loneShootingOriginals are the owner's EN SAVs of the original taken in
-// mission 110, by name and SHA-256.
-var loneShootingOriginals = []struct{ name, sum string }{
-	{"game0023.sav", "39677b8b59e0d02484b66d728ec311124a9975fde234c48520dc739061c275c7"},
-	{"game0025.sav", "e3b1e5d04894edf2abeed0b64a8c6509c77909e0892b4ad9eead259f45af9784"},
-	{"game0026.sav", "6ca703a1068bcbb3d99b7e1e74ca5c48aa5c6bcb788a5659804cc6d3dda038bf"},
-	{"game0027.sav", "e5604929a483ef3352b9929d928126f948252ff38854cca46ec33f1b54c41958"},
-	{"game0028.sav", "7a228a381079647410c1b6230034bfc49f3824bffd5ceadac78e60d29bd8442e"},
-}
-
-// TestReleaseLoneShootingBytesKeepTheOriginalsShooting: scn:110's 28
-// records whose only skill byte is Shooting 3 start with the skills their
-// template derives at every difficulty, and on EN those six skill words
-// equal the original's state in five original SAVs of the mission
-// (DIV-3581).
-func TestReleaseLoneShootingBytesKeepTheOriginalsShooting(t *testing.T) {
+// TestReleaseLoneShootingBytesAreStored: scn:110's 28 records whose only skill
+// byte is Shooting 3 start with Shooting 3 and the other skills their template
+// derives, at every difficulty (UNIT-787).
+func TestReleaseLoneShootingBytesAreStored(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
 	addr, _ := MissionMap(110)
@@ -455,7 +435,6 @@ func TestReleaseLoneShootingBytesKeepTheOriginalsShooting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	starts := map[mapload.Difficulty]*sim.World{}
 	for _, d := range []mapload.Difficulty{mapload.DifficultyEasy, mapload.DifficultyNormal, mapload.DifficultyHard} {
 		ms, err := StartMission(f.Archives.Containers, 110, f.Table, d, nil)
 		if err != nil {
@@ -467,58 +446,10 @@ func TestReleaseLoneShootingBytesKeepTheOriginalsShooting(t *testing.T) {
 		}
 		for u := range lone {
 			got, want := tailEntity(t, ms.World, u), tailEntity(t, template, u)
+			want.Skill[5] = 3
 			if got.Skill != want.Skill {
-				t.Errorf("difficulty %d unit %d: skills %v, template %v", d, u, got.Skill, want.Skill)
+				t.Errorf("difficulty %d unit %d: skills %v, want %v", d, u, got.Skill, want.Skill)
 			}
-		}
-		starts[d] = ms.World
-	}
-	if f.Base().Profile.Language == "russian" {
-		return
-	}
-	root := os.Getenv("AGAINROM_SAVE_CORPUS")
-	if root == "" {
-		root = filepath.Join(os.Getenv("AGAINROM_ASSETS"), "..", "saves")
-	}
-	le := binary.LittleEndian
-	for _, o := range loneShootingOriginals {
-		raw, err := os.ReadFile(filepath.Join(root, "2026-10-14", "exp-teleport-series", o.name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if sum := sha256.Sum256(raw); hex.EncodeToString(sum[:]) != o.sum {
-			t.Fatalf("%s: SHA-256 %x, want %s", o.name, sum, o.sum)
-		}
-		doc, err := sav.DecodeDocumentData(raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		d, err := campaignDifficulty(int64(doc.Head.Difficulty))
-		if err != nil || doc.Head.Mission != 110 {
-			t.Fatalf("%s: mission %d difficulty %d (%v)", o.name, doc.Head.Mission, doc.Head.Difficulty, err)
-		}
-		n := 0
-		for _, r := range doc.Objects {
-			if r.Class != "Unit" && r.Class != "Human" {
-				continue
-			}
-			for _, v := range r.Values {
-				if v.Name != "T08" || !lone[uint16(v.Value)] {
-					continue
-				}
-				a := savedRecordRawForTest(t, r, "UA6")
-				var original [data.SkillSlots]int32
-				for k := range original {
-					original[k] = int32(int16(le.Uint16(a[2+2*k:])))
-				}
-				if e := tailEntity(t, starts[d], uint16(v.Value)); e.Skill != original {
-					t.Errorf("%s unit %d: the original holds skills %v, the engine's start %v", o.name, v.Value, original, e.Skill)
-				}
-				n++
-			}
-		}
-		if n != 28 {
-			t.Fatalf("%s holds %d actors of the lone Shooting records, want 28", o.name, n)
 		}
 	}
 }

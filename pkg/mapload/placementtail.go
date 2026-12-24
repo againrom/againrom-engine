@@ -98,7 +98,7 @@ func withTailWords(d sim.ActorDefinition, u alm.Unit, r *CreatureDifficulty) sim
 		d.Absorption = int32(t.Absorption)
 	}
 	for i, v := range t.Skill {
-		if v != 0 && (i < len(t.Skill)-1 || storesShooting(t)) {
+		if v != 0 { // no byte tests another (UNIT-352, UNIT-787)
 			d.Skill[i+1] = int32(v)
 		}
 	}
@@ -111,14 +111,6 @@ func withTailWords(d sim.ActorDefinition, u alm.Unit, r *CreatureDifficulty) sim
 		d.Derived = derived
 	}
 	return d
-}
-
-// storesShooting reports that the record's Shooting byte (file +0x3a)
-// reaches the actor: it is present and another of the four applied skill
-// bytes is too. The original's state keeps the derived Shooting where the
-// byte is the record's only skill override (DIV-3581); the cause is Unknown.
-func storesShooting(t alm.UnitTail) bool {
-	return t.Skill[4] != 0 && (t.Skill[0] != 0 || t.Skill[1] != 0 || t.Skill[2] != 0 || t.Skill[3] != 0)
 }
 
 // skipsGear reports that the Human constructor builds u's row without its

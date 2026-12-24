@@ -61,9 +61,9 @@ func deadBodySave(t *testing.T, f *FrontEnd) ([]byte, sav.DocumentData) {
 }
 
 // A person, a summoned creature and a Unit with one held weapon die in play
-// with a running effect. SAVE writes the record of each with his state, his
-// ended effect and the items on the body; LOAD gives the same World and the
-// next SAVE the same records and bytes.
+// with a running effect, which the death ends (MAGIC-942). SAVE writes the
+// record of each with his state, no effect and the items on the body; LOAD
+// gives the same World and the next SAVE the same records and bytes.
 func TestDeadActorsCrossSAVEWhole(t *testing.T) {
 	f := raiseSAVFront(t)
 	w := f.live.world
@@ -118,7 +118,7 @@ func TestDeadActorsCrossSAVEWhole(t *testing.T) {
 		r := &doc.Objects[object-1]
 		stage, _ := savedStructureValue(r, "Stage")
 		body := deadRecordReader{doc: &doc}.body(id, object, everyBodyEffect)
-		if stage != 5 || len(body.Effects) != 1 || body.Effects[0].Value.Mode != uint8(sim.EffectDuration)|sim.EffectEnded || body.Effects[0].Value.Operand>>16 != 0 {
+		if stage != 5 || len(body.Effects) != 0 {
 			t.Fatalf("dead actor %d: stage %d, effects %+v", id, stage, body.Effects)
 		}
 		if held, packed := body.Worn[0].Code == 0x0101, len(body.Carried) == 1 && body.Carried[0].Count == 3; held != (i == 2) || packed != (i == 0) {

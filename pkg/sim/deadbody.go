@@ -231,9 +231,9 @@ func (w *World) keepDeadBody(i int, held DeadBody) {
 		}
 	}
 	for _, effect := range w.attached {
-		if effect.Target == e.ID {
-			if row, ok := w.game.decay.bodyEffect(effect, effectIsTimed(effect.Mode)); ok {
-				held.Effects = append(held.Effects, row)
+		if effect.Target == e.ID && !w.game.decay.ends(effect) {
+			if row, ok := AttachmentEffect(effect); ok {
+				held.Effects = append(held.Effects, BodyEffect{Token: row.Token, Value: row.Value, Spell: row.E0C})
 			}
 		}
 	}
@@ -242,29 +242,10 @@ func (w *World) keepDeadBody(i int, held DeadBody) {
 	w.storeDeadBody(held)
 }
 
-// bodyEffect is an attachment as its dead record holds it. The death pass
-// gives a timed effect its last timer call, which ends it. The first game
-// writes duration 1 into every effect and keeps the ended ones in the list
-// (SAV-1787, MAGIC-399); the second game takes an ended effect out and leaves
-// the others as they stand (R2-ENGINE-786, R2-ENGINE-1790).
-func (l decayLadder) bodyEffect(e ActiveEffect, ended bool) (BodyEffect, bool) {
-	if ended && !l.keepsEnded {
-		return BodyEffect{}, false
-	}
-	row, ok := AttachmentEffect(e)
-	if !ok {
-		return BodyEffect{}, false
-	}
-	if l.keepsEnded {
-		left := uint16(1)
-		if ended {
-			left = 0
-			row.Value.Mode |= EffectEnded
-		}
-		row.Value.Operand = shopstock.PackOperand(shopstock.OperandLow(row.Value.Operand), left)
-	}
-	return BodyEffect{Token: row.Token, Value: row.Value, Spell: row.E0C}, true
-}
+// ends reports whether the death pass ends e and takes it out of the body's
+// list: every effect in the first game (MAGIC-942), a timed one in the second,
+// which leaves the others as they stand (R2-ENGINE-786, R2-ENGINE-1790).
+func (l decayLadder) ends(e ActiveEffect) bool { return l.endsEvery || effectIsTimed(e.Mode) }
 
 // BlankEffectKinds are the spells whose saved Effect holds kind 0 (MAGIC-899).
 var BlankEffectKinds = map[uint16]EffectKind{15: EffectInvisible, 23: EffectBless, 27: EffectCurse}
@@ -290,16 +271,6 @@ func AttachmentEffect(e ActiveEffect) (SavedEffectObject, bool) {
 		row.Value.Kind = 0
 	}
 	return row, true
-}
-
-// addBodyEffect joins an effect the teardown ended to the body's row.
-func (w *World) addBodyEffect(id EntityID, effect BodyEffect) {
-	b := DeadBody{ID: id}
-	if at, ok := w.deadBodyAt(id); ok {
-		b = w.deadBodies[at]
-	}
-	b.Effects = append(slices.Clone(b.Effects), effect)
-	w.storeDeadBody(b)
 }
 
 func (w *World) deadBodyAt(id EntityID) (int, bool) {

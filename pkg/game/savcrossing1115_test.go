@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -234,8 +235,9 @@ func crossingCheck1115(t *testing.T, f *FrontEnd, tick int, replaced bool) Snaps
 			continue
 		}
 		drawn = true
-		if !draw.FinePosition || draw.FineX != wantFine || draw.FineY != 128 || draw.Cell.X != int(wantCell&255) || draw.Cell.Y != 16 || draw.Transit != 0 || draw.TransitSpan != 0 {
-			t.Fatalf("tick%d first/current draw does not carry literal fine position: %+v", tick, draw)
+		// The figure stands where the step ends from the first frame (ANIM-601).
+		if !draw.FinePosition || draw.FineX != 128 || draw.FineY != 128 || draw.Cell != image.Pt(16, 16) || draw.Step != (image.Point{}) || f.live.drawnMoving[e.ID] || draw.Transit != 0 || draw.TransitSpan != 0 {
+			t.Fatalf("tick%d the drawn figure is not at the end of its loaded step: %+v", tick, draw)
 		}
 	}
 	if !drawn {

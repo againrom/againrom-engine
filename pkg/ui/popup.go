@@ -62,8 +62,8 @@ type mapHold struct{ window, pause, shop bool }
 // The one table of holds. The original's idle gate tests the open panels only
 // in a campaign's mode, where the branch runs no pacer arm at all (DLG-STOP-012,
 // SESS-IDLE-019, R2-ENGINE-5011), and the pause key arms only there (TEXT-094,
-// R2-ENGINE-1181). A session map one player opened for himself keeps the
-// window and the pause.
+// R2-ENGINE-1181), whatever the number of players (SESSION-363). A session map
+// one player opened for himself keeps the window and the pause here (DIV-7232).
 var (
 	campaignHold = mapHold{window: true, pause: true, shop: true}
 	aloneHold    = mapHold{window: true, pause: true}

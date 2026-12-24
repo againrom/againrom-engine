@@ -4685,8 +4685,9 @@ func (mw *mapWorld) advanceOdometers() {
 		}
 
 		step, _ := mw.cellStep(e.ID, drawnCell(e))
+		_, _, loaded := mw.world.LoadedStepEnd(e.ID)
 
-		if step == (image.Point{}) {
+		if loaded || step == (image.Point{}) {
 			// Standing still — blocked, waiting, ordered nowhere, downed or
 			// dead. A class that fidgets keeps its place in the walk; one that
 			// does not restarts from the cycle's first step.
@@ -5300,6 +5301,10 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 			if e.Transit > 0 && e.Stride.Present {
 				step = cell.Sub(image.Pt(int(e.Stride.FromX), int(e.Stride.FromY)))
 			}
+		} else if x, y, ok := mw.world.LoadedStepEnd(e.ID); ok {
+			// The unit stands where its loaded step ends (ANIM-601).
+			cell, step, jump = image.Pt(x, y), image.Point{}, false
+			fineX, fineY, finePosition = 128, 128, true
 		} else if jump {
 			finePosition = false
 		}
@@ -5309,7 +5314,8 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 			step, jump, finePosition = slide.step, false, false
 			transit, span = slide.owed, slide.span
 		}
-		moving := !jump && (step != image.Point{} || mw.world.ActorMotionActive(e.ID))
+		// The rest of a loaded step or turn is drawn at rest (ANIM-601, ANIM-480).
+		moving := !jump && step != image.Point{}
 		if mw.drawnMoving == nil {
 			mw.drawnMoving = make(map[sim.EntityID]bool)
 		}

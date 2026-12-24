@@ -267,8 +267,8 @@ func (u *unitTemplateView) meaning(key string, value int64) string {
 		return ""
 	}
 	// A set value carries a line only where the game does not show it as
-	// typed: the derivation or a lone Shooting byte (DIV-3581) can leave
-	// another value, and a person holds some values only until a derive.
+	// typed: the derivation can leave another value, and a person holds some
+	// values only until a derive.
 	actual, _ := overrideTemplate(u.actual, key)
 	if actual != value {
 		return fmt.Sprintf(x.word("editor.unit.meaning.result"), actual)

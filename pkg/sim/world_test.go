@@ -96,7 +96,7 @@ func init() {
 	worldWriters = append(worldWriters, "RestoreStructureUseMetadata", "RestoreStructureBlocking")
 	// SavedStructures is a detached reader. ImportOriginalStructures is an
 	// atomic construction-time writer, never an advancing simulation API.
-	worldMethods = append(worldMethods, "ReleaseUnitShot", "SavedStructures", "ImportOriginalStructures", "SavedGroupPlayers", "ImportSavedGroupPlayers", "ActorFinePosition", "ActorMotionActive", "ImportOriginalActorMotions", "SavedActorMotionIssues", "SavedActorMotions", "HoldsSlotTable", "SavedCellPlanes", "CellPlanes", "ImportOriginalCellPlanes", "SavedObjects", "SavedSackCellKey", "ImportSavedObjects", "ScriptRegisters", "RawSessionHead", "RawSessionMid", "SetRawSessionHead", "SetRawSessionMid", "SavedCellRecords", "ImportOriginalCellRecords", "SetSavedCellRecords", "SavedSpellEffects", "SetSavedSpellEffects", "SetSkillLevels", "SavedProjectiles", "ImportOriginalProjectiles", "SetSavedProjectiles", "SavedDiaries", "ImportOriginalDiaries", "SetSavedDiaries", "ConditionHolds")
+	worldMethods = append(worldMethods, "ReleaseUnitShot", "SavedStructures", "ImportOriginalStructures", "SavedGroupPlayers", "ImportSavedGroupPlayers", "ActorFinePosition", "LoadedStepEnd", "ActorMotionActive", "ImportOriginalActorMotions", "SavedActorMotionIssues", "SavedActorMotions", "HoldsSlotTable", "SavedCellPlanes", "CellPlanes", "ImportOriginalCellPlanes", "SavedObjects", "SavedSackCellKey", "ImportSavedObjects", "ScriptRegisters", "RawSessionHead", "RawSessionMid", "SetRawSessionHead", "SetRawSessionMid", "SavedCellRecords", "ImportOriginalCellRecords", "SetSavedCellRecords", "SavedSpellEffects", "SetSavedSpellEffects", "SetSkillLevels", "SavedProjectiles", "ImportOriginalProjectiles", "SetSavedProjectiles", "SavedDiaries", "ImportOriginalDiaries", "SetSavedDiaries", "ConditionHolds")
 	// The burst picture's phase count is install-derived input, set once per world.
 	worldMethods = append(worldMethods, "SetBurstPhases", "WindUpElapsed", "CastWindUp")
 	// The dead list order: the SAV writer reads it and the SAV import loads it.
@@ -258,6 +258,7 @@ var worldArgReaders = map[string][]reflect.Value{
 	"ProjectRecordedWalk": {reflect.ValueOf(Entity{ID: 7}), reflect.ValueOf(SavedActorMotion{Entity: 7}),
 		reflect.ValueOf(func(EntityID) uint32 { return 0 }), reflect.ValueOf(func(uint32) bool { return false })},
 	"ActorMotionActive": {reflect.ValueOf(EntityID(7))},
+	"LoadedStepEnd":     {reflect.ValueOf(EntityID(7))},
 	"WindUpElapsed":     {reflect.ValueOf(EntityID(7))},
 	"CastWindUp":        {reflect.ValueOf(EntityID(7))},
 	"WornWeight":        {reflect.ValueOf(EntityID(7))},
