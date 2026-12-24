@@ -127,6 +127,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A network game started with the option for the random numbers of the original no longer breaks off when the music of one player changes. Both players need this version.
 - [BASE] When a save fails because the disk is full, the folder is closed to writing or its disk is gone, the game now says so in its own language. Before, it showed a long English line of the system.
 - [Starter] The starter no longer loses its settings when it is stopped in the middle of saving them.
+- [BASE] In a network game your units now answer an order as fast as the connection allows: in about a sixth of a second over a good one. Before, every order took about 0.6 seconds; over a bad connection it still does. The game adapts by itself.
+- [BASE] A fallen hero in a network game can no longer be lost when his return fails: his body stays and you can ask again.
+- [BASE] In a network game the host can turn to another map and back while a map is being sent: it is sent again. Before, it never came and the host could not start it.
 
 ### For map makers and modders
 

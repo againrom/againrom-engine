@@ -11,15 +11,16 @@ import (
 )
 
 const (
-	// LockstepTurnTicks is the fixed number of world ticks in one lockstep turn.
+	// LockstepTurnTicks is the number of world ticks in one lockstep turn of the
+	// longest wait (turnPaces).
 	LockstepTurnTicks = 4
 
-	// LockstepCommandDelay is the turn offset at which commands issued during
-	// turn N are stamped to apply: the start of turn N + LockstepCommandDelay.
+	// LockstepCommandDelay is the turn offset of the longest wait: commands issued
+	// during turn N apply at the start of turn N + LockstepCommandDelay.
 	LockstepCommandDelay = 2
 
-	// LockstepHashInterval is the turn boundary interval at which each peer
-	// records World.Hash() for lockstep agreement checking.
+	// LockstepHashInterval is the interval, in turns of the longest wait, at which
+	// each peer records World.Hash() for lockstep agreement checking.
 	LockstepHashInterval = 8
 
 	// netWaitLine is how long the turns stand before the player is told.
@@ -29,14 +30,20 @@ const (
 // TurnPacket is the one packet type exchanged between lockstep peers: one
 // human player's commands stamped for Turn, plus an optional boundary digest.
 type TurnPacket struct {
-	Turn      uint64
-	Player    uint32
-	Commands  []sim.Command
-	Trades    map[uint32]sim.TradeDeal
-	Wears     map[uint32]sim.WearDeal
-	HasHash   bool
-	HashTurn  uint64
-	WorldHash uint64
+	Turn      uint64                   `json:",omitempty"`
+	Player    uint32                   `json:",omitempty"`
+	Commands  []sim.Command            `json:",omitempty"`
+	Trades    map[uint32]sim.TradeDeal `json:",omitempty"`
+	Wears     map[uint32]sim.WearDeal  `json:",omitempty"`
+	HasHash   bool                     `json:",omitempty"`
+	HashTurn  uint64                   `json:",omitempty"`
+	WorldHash uint64                   `json:",omitempty"`
+	// Pace, from the host, is one more than the index in turnPaces that holds
+	// from Turn on; Stood is how many milliseconds a guest's turns stood.
+	Pace  uint8  `json:",omitempty"`
+	Stood uint32 `json:",omitempty"`
+	// Ping, of a beat, is the sender's clock, and Pong the answer to it.
+	Ping, Pong int64 `json:",omitempty"`
 	// Gen names the map generation on a reused network connection.
 	Gen uint32 `json:",omitempty"`
 	// Start, when set, makes the packet a session start a network peer
@@ -350,6 +357,9 @@ func (e *loopbackEndpoint) Drain() []TurnPacket {
 // Err is nil: the loopback never loses a packet.
 func (e *loopbackEndpoint) Err() error { return nil }
 
+// answerTime is unknown: nothing measures a loopback of several players.
+func (e *loopbackEndpoint) answerTime() (time.Duration, bool) { return 0, false }
+
 // Close ends nothing: the loopback lives as long as its bus.
 func (e *loopbackEndpoint) Close() error { return nil }
 
@@ -380,12 +390,19 @@ type turnSchedule struct {
 	diplomacy map[uint32]byte
 	// entering is the player who comes into the running map, 0 for none; level
 	// is his word that he has run every turn sent. No turn waits for him before
-	// enterTurn, 0 until the host's packet names it. unsent are the commands he
-	// gave before.
+	// enterTurn, 0 until the host's packet names it.
 	entering  uint32
 	enterTurn uint64
 	level     bool
-	unsent    []sim.Command
+	// unsent is what the next local packet carries, sent the last turn that has
+	// one, and paceAt the pace of the turn that runs.
+	unsent TurnPacket
+	sent   uint64
+	paceAt uint8
+	choice paceChoice
+	// stands is since when the turns stand, stood the longest stand not yet told.
+	stands time.Time
+	stood  time.Duration
 	// waitLine is when the player is told next that the turns stand.
 	waitLine time.Time
 }
@@ -395,7 +412,8 @@ func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport
 	if err != nil {
 		return nil, err
 	}
-	for turn := uint64(0); turn < LockstepCommandDelay; turn++ {
+	s.sent = LockstepCommandDelay - 1
+	for turn := uint64(0); turn <= s.sent; turn++ {
 		if err := s.transport.Send(TurnPacket{Gen: s.gen, Turn: turn, Player: localSlot}); err != nil {
 			// A peer gone before the map opened has said why in his last packet.
 			if s.receive(); s.end != SessionPlaying {
@@ -432,6 +450,8 @@ func emptyTurnSchedule(localSlot uint32, players []uint32, transport TurnTranspo
 		gen:       g,
 		packets:   make(map[uint64]map[uint32]TurnPacket),
 		hashes:    newTurnHashLedger(norm),
+		paceAt:    slowestPace,
+		choice:    paceChoice{named: slowestPace, wanted: slowestPace},
 	}, nil
 }
 
@@ -487,7 +507,7 @@ func (s *turnSchedule) take(pkts []TurnPacket) {
 			s.level = true
 			continue
 		}
-		if pkt.Player != s.host && pkt.Turn > s.nextTurn+2*LockstepCommandDelay {
+		if pkt.Player != s.host && pkt.Turn > s.nextTurn+2*maxTurnDelay {
 			continue // no guest is so far ahead: his turns wait for the host's
 		}
 		// A command for another player's slot is no one's to author.
@@ -497,6 +517,9 @@ func (s *turnSchedule) take(pkts []TurnPacket) {
 		}
 		if pkt.HasHash {
 			s.hashes.record(pkt.HashTurn, pkt.Player, pkt.WorldHash)
+		}
+		if pkt.Player != s.localSlot {
+			s.stood = max(s.stood, time.Duration(pkt.Stood)*time.Millisecond)
 		}
 		if pkt.Turn < s.nextTurn {
 			continue
@@ -567,6 +590,9 @@ func (s *turnSchedule) takeReadyTurn() (turn uint64, cmds []sim.Command, trades 
 			cmds = append(cmds, sim.LeaveSession(slot))
 			s.drop(slot)
 			continue
+		}
+		if slot == s.host {
+			s.takePace(pkt.Pace)
 		}
 		if pkt.Enter {
 			s.takeIn(turn)
@@ -658,9 +684,9 @@ func (mw *mapWorld) drainLocalPending() []sim.Command {
 	return out
 }
 
-// tryLockstepTurn advances one ready turn (LockstepTurnTicks world ticks)
-// through mapWorld's one pending queue and tickStep path, and publishes the
-// local commands issued during turn N for turn N + LockstepCommandDelay.
+// tryLockstepTurn advances one ready turn, of its pace's world ticks, through
+// mapWorld's one pending queue and tickStep path, and publishes the local
+// commands issued during turn N for the turn its pace's delay names.
 func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 	s := mw.lockstep
 	if s == nil {
@@ -670,8 +696,8 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 	if !ready {
 		return 0, 0
 	}
-	localCmds := append(s.unsent, mw.drainLocalPending()...)
-	s.unsent = nil
+	localCmds := append(s.unsent.Commands, mw.drainLocalPending()...)
+	turnTicks := s.pace().ticks
 	mw.mergeDealLists(trades, wears)
 	mw.pending = append(mw.pending[:0], turnCmds...)
 	mw.pendingIgnored = mw.pendingIgnored[:0]
@@ -681,8 +707,8 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 		}
 	}
 	var deferred []sim.Command
-	for i := 0; i < LockstepTurnTicks; i++ {
-		applied += mw.tickStep(nil, i == LockstepTurnTicks-1)
+	for i := range turnTicks {
+		applied += mw.tickStep(nil, i == turnTicks-1)
 		if mw.world.PlayerLeft(s.localSlot) {
 			s.stepOut()
 			return i + 1, applied
@@ -698,38 +724,21 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 	if s.follows() {
 		// The player who enters sends nothing yet: he runs the turns already
 		// played and compares his worlds with the host's.
-		s.unsent = localCmds
-		if s.nextTurn%LockstepHashInterval == 0 {
+		s.unsent.Commands = localCmds
+		if s.hashesNow() {
 			s.hashes.record(s.nextTurn, s.localSlot, mw.world.Hash())
 		}
-		mw.passMapTime()
-		s.receive()
-		return LockstepTurnTicks, applied
+	} else {
+		mw.sendTurns(turn, localCmds)
 	}
-	localTrades, localWears := mw.takeDealLists(localCmds)
-	pkt := TurnPacket{
-		Gen:      s.gen,
-		Turn:     turn + LockstepCommandDelay,
-		Player:   s.localSlot,
-		Commands: localCmds,
-		Trades:   localTrades,
-		Wears:    localWears,
-		Enter:    s.callsIn(),
-	}
-	if s.nextTurn%LockstepHashInterval == 0 {
-		pkt.HasHash = true
-		pkt.HashTurn = s.nextTurn
-		pkt.WorldHash = mw.world.Hash()
-	}
-	_ = s.transport.Send(pkt)
 	mw.passMapTime()
 	s.receive()
-	return LockstepTurnTicks, applied
+	return turnTicks, applied
 }
 
 // paceLockstepTo uses the wall clock only to decide when to try the next turn;
-// the ticks run come from the turn schedule (LockstepTurnTicks if ready, 0 if
-// waiting for a human player's packet), never from wall-clock elapsed ticks.
+// the ticks run come from the turn schedule (its pace's if ready, 0 if waiting
+// for a human player's packet), never from wall-clock elapsed ticks.
 func (mw *mapWorld) paceLockstepTo(now time.Time) (ticks, applied int) {
 	defer mw.tellSessionEnd()
 	if mw.last.IsZero() {
@@ -748,10 +757,7 @@ func (mw *mapWorld) paceLockstepTo(now time.Time) (ticks, applied int) {
 	// delivery limits: the turns it waits for. Nothing its player opens stops
 	// the turns.
 	counts := mw.lockstep.localSlot == mw.lockstep.players[0]
-	turnPeriodUS := LockstepTurnTicks * mw.clock.Period()
-	if turnPeriodUS <= 0 {
-		turnPeriodUS = LockstepTurnTicks
-	}
+	turnPeriodUS := mw.lockstep.pace().ticks * max(1, mw.clock.Period())
 	mw.lockstep.elapsedUS += int(elapsed / time.Microsecond)
 	if mw.lockstep.elapsedUS < turnPeriodUS {
 		mw.lockstep.receive()
@@ -759,8 +765,12 @@ func (mw *mapWorld) paceLockstepTo(now time.Time) (ticks, applied int) {
 		return 0, 0
 	}
 	ticks, applied = mw.tryLockstepTurn()
+	mw.lockstep.noteStand(now, ticks > 0)
+	if ticks > 0 {
+		mw.lockstep.choosePace(now, time.Duration(max(1, mw.clock.Period()))*time.Microsecond)
+	}
 	if waited := mw.lockstep.elapsedUS - turnPeriodUS; counts && ticks > 0 {
-		mw.passInnTime(ticks, turnPeriodUS)
+		mw.passInnTime(ticks, ticks*mw.clock.Period())
 	} else if counts {
 		mw.innTimeUS += min(waited, turnPeriodUS)
 	}

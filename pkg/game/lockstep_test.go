@@ -372,7 +372,7 @@ func lockstepFixtureNetPair(t *testing.T) (mw1, mw2 *mapWorld, t1, t2 *netTransp
 func lockstepTurnWithin(t *testing.T, mw *mapWorld, turn int) {
 	t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
-		if ticks, _ := mw.tryLockstepTurn(); ticks == LockstepTurnTicks {
+		if ticks, _ := mw.tryLockstepTurn(); ticks != 0 {
 			return
 		}
 	}

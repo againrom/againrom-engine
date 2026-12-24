@@ -105,10 +105,13 @@ func (s *rulesSession) play(t *testing.T, ticks [2]uint64) (told [2][]string) {
 		f.live.view.SetWords(words)
 	}
 	for turn := 0; s.f[0].live.world.Tick() < ticks[0] || s.f[1].live.world.Tick() < ticks[1]; turn++ {
+		// The engine behind goes first: the one ahead may have run all it was sent.
+		next := 0
+		if at := s.f[1].live.world.Tick(); at < ticks[1] && (at < s.f[0].live.world.Tick() || s.f[0].live.world.Tick() >= ticks[0]) {
+			next = 1
+		}
+		lockstepTurnWithin(t, s.f[next].live, turn)
 		for i, f := range s.f {
-			if f.live.world.Tick() < ticks[i] {
-				lockstepTurnWithin(t, f.live, turn)
-			}
 			for _, l := range f.live.view.MessageLines() {
 				if !slices.Contains(told[i], l.Text) {
 					told[i] = append(told[i], l.Text)
@@ -318,8 +321,8 @@ func TestNetworkSessionPlaysTheFoundersMapTimes(t *testing.T) {
 				t.Fatalf("%s: peer %d shows %v, not his page: %s", names, i, s.app[i].Screen(), s.app[i].HeadlessMessage())
 			}
 		}
-		ticks := [2]uint64{end + 4, end + 4}
-		ticks[late] = end - 4
+		ticks := [2]uint64{end + 1, end + 1} // within the shortest wait of the turns
+		ticks[late] = end - 1
 		s.play(t, ticks)
 		if s.f[late].live.lockstep.end != SessionPlaying || s.f[1-late].live.lockstep.end != SessionChangeMap {
 			t.Fatalf("%s: sessions %d and %d before the frames", names, s.f[0].live.lockstep.end, s.f[1].live.lockstep.end)

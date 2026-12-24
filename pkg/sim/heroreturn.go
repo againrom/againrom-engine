@@ -1,5 +1,7 @@
 package sim
 
+import "slices"
+
 const KindReturnHero uint8 = 0x49
 
 const KindLeaveBuilding uint8 = 0x4a
@@ -55,14 +57,32 @@ func (w *World) returnCell(i int, at CellPoint) (int32, int32, bool) {
 	return nearestFreeCell(at.X, at.Y)(w, i)
 }
 
+// returnHero brings a fallen hero back near at. He is built on a copy, so a
+// return that fails leaves his body, and he can ask again.
 func (w *World) returnHero(i int, at CellPoint) {
 	body := w.entities[i]
 	if body.Alive() || !body.CorpseDecayed || body.ActorLoad.Source.Class != 0 {
 		return
 	}
+	n := w.sourceMutationCopy(i)
+	// The removal of a body writes these in place too.
+	n.originalDead = slices.Clone(w.originalDead)
+	n.removedNativeBases = slices.Clone(w.removedNativeBases)
+	n.savedCellRecords = slices.Clone(w.savedCellRecords)
+	n.savedProjectiles = cloneSavedProjectiles(w.savedProjectiles)
+	n.savedWorldEffects = cloneSavedWorldEffects(w.savedWorldEffects)
+	if n.rebuildHero(i, at) {
+		*w = n
+	}
+}
+
+// rebuildHero puts the hero in his body's place and reports whether he stands;
+// w is the caller's copy.
+func (w *World) rebuildHero(i int, at CellPoint) bool {
+	body := w.entities[i]
 	x, y, ok := w.returnCell(i, at)
 	if !ok {
-		return
+		return false
 	}
 	hero := body
 	hero.clearDecay()
@@ -100,8 +120,9 @@ func (w *World) returnHero(i int, at CellPoint) {
 		worn[k].ObjectID = 0
 	}
 	if !w.remove([]EntityID{body.ID}) {
-		return
+		return false
 	}
 	w.takePooledDead(body.ID)
-	w.createActor(hero, pack, worn, x, y, nearestFreeCell(x, y), false, actorCreationProfile{reuse: body.ID, keepsID: true})
+	_, err := w.createActor(hero, pack, worn, x, y, nearestFreeCell(x, y), false, actorCreationProfile{reuse: body.ID, keepsID: true})
+	return err == nil
 }

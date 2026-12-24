@@ -48,9 +48,16 @@ const (
 )
 
 // netSilence bounds the time a peer sends nothing or takes nothing of a write:
-// then the line is lost. A line with nothing to say sends a beat each netBeat,
-// so a player who only stands or loads is not silent (DIV-7358).
-var netSilence, netBeat = 25 * time.Second, 5 * time.Second
+// then the line is lost. Each netBeat a line sends a beat, which the other
+// answers, so a player who only stands or loads is not silent and the answer
+// time is known (DIV-7358).
+var netSilence, netBeat = 25 * time.Second, 500 * time.Millisecond
+
+// netAnswer is the time one beat's answer took, and when it came.
+type netAnswer struct {
+	at   time.Time
+	took time.Duration
+}
 
 // netQueue are packets that wait to be taken and their bytes on the wire.
 type netQueue struct {
@@ -84,6 +91,12 @@ type netTransport struct {
 	err  error
 	// silence and beat are netSilence and netBeat as the line was opened.
 	silence, beat time.Duration
+	// born starts the clock of the beats; heard is that of the last one answered,
+	// answers the times of the last paceMemory, and pong the beat to answer.
+	born    time.Time
+	heard   time.Duration
+	answers []netAnswer
+	pong    int64
 	// asked is the map file the peer is sent, up to its Offset.
 	asked NetMapFile
 }
@@ -101,7 +114,7 @@ func newNetTransport(conn net.Conn) *netTransport {
 		_ = tcp.SetKeepAliveConfig(net.KeepAliveConfig{Enable: true, Idle: 10 * time.Second, Interval: 5 * time.Second, Count: 3})
 		_ = tcp.SetNoDelay(true)
 	}
-	t := &netTransport{conn: conn, wake: make(chan struct{}, 1), written: make(chan struct{}), silence: netSilence, beat: netBeat}
+	t := &netTransport{conn: conn, wake: make(chan struct{}, 1), written: make(chan struct{}), silence: netSilence, beat: netBeat, born: time.Now()}
 	t.room = sync.NewCond(&t.mu)
 	go t.read()
 	go t.write()
@@ -113,6 +126,7 @@ func (t *netTransport) write() {
 	defer close(t.written)
 	beat := time.NewTicker(t.beat)
 	defer beat.Stop()
+	var beaten time.Time
 	for {
 		t.mu.Lock()
 		var frame []byte
@@ -123,6 +137,12 @@ func (t *netTransport) write() {
 			t.out, t.parts = nil, nil
 			t.mu.Unlock()
 			return
+		case t.pong != 0:
+			frame, _ = encodeNetFrame(TurnPacket{Pong: t.pong})
+			t.pong = 0
+		case time.Since(beaten) >= t.beat*9/10:
+			beaten = time.Now()
+			frame, _ = encodeNetFrame(TurnPacket{Ping: max(1, int64(time.Since(t.born)))})
 		case len(t.parts) != 0:
 			frame, t.parts = t.parts[0], t.parts[1:]
 		}
@@ -130,10 +150,9 @@ func (t *netTransport) write() {
 		if frame == nil {
 			select {
 			case <-t.wake:
-				continue
 			case <-beat.C:
-				frame, _ = encodeNetFrame(TurnPacket{})
 			}
+			continue
 		}
 		// Each part has its own time, so a slow line may take long for a frame.
 		for part := range slices.Chunk(frame, netWritePart) {
@@ -174,11 +193,43 @@ func (t *netTransport) read() {
 		for t.turns.size+t.starts.size+t.files.size >= netQueueLimit && !t.closing {
 			t.room.Wait()
 		}
+		t.hearBeat(pkt)
 		if !t.closing && (pkt.Player != 0 || pkt.Start != nil || pkt.Chat != nil || pkt.File != nil) {
 			t.queue(pkt, size)
 		}
 		t.mu.Unlock()
 	}
+}
+
+// hearBeat has a beat answered and keeps the time of an answer; the caller holds
+// mu.
+func (t *netTransport) hearBeat(pkt TurnPacket) {
+	now := time.Now()
+	if pkt.Ping != 0 {
+		t.pong = pkt.Ping
+		t.signal()
+	}
+	if sent := time.Duration(pkt.Pong); sent > t.heard && sent <= now.Sub(t.born) {
+		t.heard = sent
+		t.answers = append(t.answers, netAnswer{now, now.Sub(t.born) - sent})
+	}
+}
+
+// answerTime is the worst answer time of the last paceMemory, and at least how
+// long the beat after the last one answered waits.
+func (t *netTransport) answerTime() (time.Duration, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	now := time.Now()
+	t.answers = slices.DeleteFunc(t.answers, func(a netAnswer) bool { return now.Sub(a.at) > paceMemory })
+	if len(t.answers) == 0 {
+		return 0, false
+	}
+	worst := now.Sub(t.born) - t.heard - 2*t.beat
+	for _, a := range t.answers {
+		worst = max(worst, a.took)
+	}
+	return worst, true
 }
 
 // netLine reads the connection and gives a silent peer netSilence; a closed one

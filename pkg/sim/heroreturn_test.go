@@ -52,3 +52,26 @@ func TestVersusReturnSetsEverySkillToSeventy(t *testing.T) {
 		}
 	}
 }
+
+// A return that cannot be built, here in the one step where another caster's
+// cast names an actor who is gone, changes nothing: the body stays, and the
+// next return brings the hero back.
+func TestARefusedReturnKeepsTheHero(t *testing.T) {
+	w := mustWorld(t, 7, Bounds{Width: 16, Height: 16}, []Entity{
+		{ID: 1, X: 5, Y: 5, HP: 60, MaxHP: 100, Speed: 1},
+		{ID: 2, X: 9, Y: 9, HP: 60, MaxHP: 100, Mana: 20, MaxMana: 80, Speed: 1},
+	})
+	w.entities[0].setCurrentHealth(-50)
+	w.entities[0].CorpseDecayed = true
+	w.bookCasts = []bookCast{{Caster: 2, Target: 99, Spell: 1, Paid: true}}
+	before := w.Hash()
+	w.returnHero(0, CellPoint{X: 5, Y: 5})
+	if e, ok := w.Entity(1); !ok || e.Alive() || w.Hash() != before {
+		t.Fatalf("a refused return left the hero there %v, alive %v, the World changed %v", ok, e.Alive(), w.Hash() != before)
+	}
+	w.bookCasts = nil
+	w.returnHero(0, CellPoint{X: 5, Y: 5})
+	if e, ok := w.Entity(1); !ok || !e.Alive() || e.HP != e.MaxHP {
+		t.Fatalf("the hero is there %v with %d/%d health, want him whole", ok, e.HP, e.MaxHP)
+	}
+}

@@ -23,7 +23,7 @@ import (
 // the host puts his hero on the map and sends the World with its next turn's
 // number. The host plays on; the player opens the map over that World and runs
 // the turns he was sent. Once he is level, the host's packet of one turn takes
-// him in, and from LockstepCommandDelay turns later every turn waits for him.
+// him in, and from the delay of its pace later every turn waits for him.
 
 const (
 	// netWorldFile is the file name a running map's state travels under; no map
@@ -31,9 +31,9 @@ const (
 	netWorldFile = "/world"
 	// netWorldLimit bounds the state's size unpacked.
 	netWorldLimit = 1 << 27
-	// followTurnsPerFrame bounds how many turns one frame of an entering player
+	// followTicksPerFrame bounds how many ticks one frame of an entering player
 	// runs.
-	followTurnsPerFrame = 8
+	followTicksPerFrame = 8 * LockstepTurnTicks
 	// netSeatWait bounds the wait for a seat whose player is not off the map
 	// yet: the host's connection tells a lost link within 25 seconds.
 	netSeatWait = 30 * time.Second
@@ -193,7 +193,7 @@ func (n *netSeat) takeGuest(mw *mapWorld, g *netGuest) error {
 		return err
 	}
 	n.transport, n.peerName, n.entrant = g.t, g.start.Name, g.start
-	m.Turn = mw.lockstep.admit(n.seats[1], g.t)
+	m.Turn, m.Pace = mw.lockstep.admit(n.seats[1], g.t), mw.lockstep.paceAt
 	mw.postNameLine(newPlayerLine, n.seats[1], sessionNoticeLife)
 	go func() {
 		b, err := m.pack()
@@ -273,9 +273,10 @@ func (mw *mapWorld) enterMember(member mapload.PartyMember, id sim.EntityID) {
 
 // runningMap is a running map as its host hands it to the player who enters:
 // the World's byte form and digest, the session words beside it, the party with
-// its entities, the actors made in play, and the first turn he runs.
+// its entities, the actors made in play, the first turn he runs and the pace.
 type runningMap struct {
 	Turn   uint64
+	Pace   uint8
 	Hash   uint64
 	Words  sim.SessionWords
 	Party  []mapload.PartyMember
@@ -360,6 +361,7 @@ func (n *netSeat) follow(mw *mapWorld) error {
 		return err
 	}
 	mw.lockstep.nextTurn = n.joined.Turn
+	mw.lockstep.takePace(n.joined.Pace + 1)
 	mw.lockstep.receive()
 	if mw.view == nil {
 		return nil
@@ -382,6 +384,7 @@ func (s *turnSchedule) admit(player uint32, t TurnTransport) uint64 {
 	s.receive()
 	s.players = normalizeLockstepPlayers(append(s.players, player))
 	s.transport, s.entering, s.enterTurn, s.level = t, player, 0, false
+	s.slowPace()
 	for turn := s.nextTurn; ; turn++ {
 		pkt, ok := s.packets[turn][s.localSlot]
 		if !ok {
@@ -411,7 +414,10 @@ func (s *turnSchedule) callsIn() bool {
 // takeIn is the turn of the host's word.
 func (s *turnSchedule) takeIn(turn uint64) {
 	if s.entering != 0 && s.enterTurn == 0 {
-		s.enterTurn = turn + LockstepCommandDelay
+		s.enterTurn = turn + uint64(s.pace().delay)
+		if s.localSlot == s.entering {
+			s.sent = s.enterTurn - 1
+		}
 		s.hashes.add(s.entering)
 	}
 }
@@ -425,7 +431,7 @@ func (l *turnHashLedger) add(player uint32) {
 // and tells the host once none is left.
 func (mw *mapWorld) followTurns() (ticks, applied int) {
 	s := mw.lockstep
-	for range followTurnsPerFrame {
+	for ticks < followTicksPerFrame {
 		n, a := mw.tryLockstepTurn()
 		ticks, applied = ticks+n, applied+a
 		if n != 0 && s.follows() {
