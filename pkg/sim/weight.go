@@ -326,9 +326,13 @@ func (w *World) settleCurrentBodyLoad(i int) {
 
 // recomputeLoads writes every entity's load. It is what a whole-world act calls
 // — construction, a weight-table declaration — where a per-entity producer calls
-// recomputeLoad instead.
+// recomputeLoad instead. An actor whose load stays keeps his speed word: a Shop
+// declares its goods while the mission runs.
 func (w *World) recomputeLoads() {
-	for i := range w.entities {
+	for i, e := range w.entities {
+		if _, kept := e.RetainedHumanSpeed(); kept && e.Load == w.loadOf(i) {
+			continue
+		}
 		w.recomputeLoad(i)
 	}
 }

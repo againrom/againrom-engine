@@ -4028,13 +4028,24 @@ func (mw *mapWorld) tookSack(taken sim.SackPickup) {
 
 // announcePickup posts the ordinary pickup lines of one take: the purse gain,
 // then each stack it reached in each holder's pack (SAV-1114, reachedStacks).
+// Only the player who owns the unit reads them (SAV-1390).
 func (mw *mapWorld) announcePickup(taken sim.SackPickup) {
+	own := func(id sim.EntityID) bool {
+		e, ok := mw.world.Entity(id)
+		return ok && e.Owner == mw.localSlot
+	}
 	var reached []namedStack
 	for _, h := range taken.Holders {
-		reached = append(reached, mw.named(reachedStacks(h.Before, h.After), h.Holder)...)
+		if own(h.Holder) {
+			reached = append(reached, mw.named(reachedStacks(h.Before, h.After), h.Holder)...)
+		}
+	}
+	var gain int32
+	if own(taken.Taker) {
+		gain = purseGain(taken.Purse.Before, taken.Purse.After)
 	}
 	words := mw.view.Words()
-	announce(mw.view, pickupLinesForTake(reached, purseGain(taken.Purse.Before, taken.Purse.After), mw.shownName(taken.Taker), mw.invParty.table, &words))
+	announce(mw.view, pickupLinesForTake(reached, gain, mw.shownName(taken.Taker), mw.invParty.table, &words))
 }
 
 // cheatPickupAll is #pickup all over the World's pickup, with each sack's

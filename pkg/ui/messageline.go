@@ -219,19 +219,21 @@ func messageTextLines(f *text.Font, s string, width int) []string {
 // errors): it crosses the flow's menuText once on the way in. PostMessage takes
 // install bytes and leaves them as they are.
 func (v *Viewer) PostEngineMessage(s string, ink MessageInk, life time.Duration) {
+	v.PostMessage(v.EngineBytes(s), ink, life)
+}
+
+// EngineBytes is engine text in the bytes a posted line holds.
+func (v *Viewer) EngineBytes(s string) string {
 	if v.engineText != nil {
-		s = v.engineText(s)
+		return v.engineText(s)
 	}
-	v.PostMessage(s, ink, life)
+	return s
 }
 
 // SetEngineNotice opens a notice of kind holding the engine's word s,
 // turned into the font's bytes as PostEngineMessage turns it.
 func (v *Viewer) SetEngineNotice(s string, kind NoticeKind) {
-	if v.engineText != nil {
-		s = v.engineText(s)
-	}
-	v.SetNotice(s, kind)
+	v.SetNotice(v.EngineBytes(s), kind)
 }
 
 // PostMessage puts text on the map message line in ink for life. The text

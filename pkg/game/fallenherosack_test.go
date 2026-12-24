@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"againrom/pkg/base"
-	"againrom/pkg/data"
 	"againrom/pkg/sim"
 )
 
@@ -80,9 +79,6 @@ func networkDeaths(t *testing.T, c sessionCase, raised bool) {
 			commands = nil
 		}
 	}
-	// A pickup sends the quest document of the first game's hero to the
-	// starting hero (questDocuments), so the document is not compared.
-	document := func(code uint16) bool { return code == uint16(data.QuestDocumentCode) }
 	holds := func(id sim.EntityID) []uint16 {
 		var codes []uint16
 		stacks, _ := w.CarriedStacks(id)
@@ -98,7 +94,7 @@ func networkDeaths(t *testing.T, c sessionCase, raised bool) {
 			}
 		}
 		slices.Sort(codes)
-		return slices.DeleteFunc(codes, document)
+		return codes
 	}
 	for i, seat := range seats {
 		if !w.CheatAddGold(seat, uint32(100+i)) {
@@ -135,7 +131,6 @@ func networkDeaths(t *testing.T, c sessionCase, raised bool) {
 				}
 				s := sacks[at]
 				slices.Sort(s.Items)
-				s.Items = slices.DeleteFunc(s.Items, document)
 				return s, true
 			}
 			requireSack := func(when string) {
@@ -199,7 +194,7 @@ func networkDeaths(t *testing.T, c sessionCase, raised bool) {
 				t.Fatalf("seat %d death %d: hero %d holds %v after the pickup, want %v", seats[i], death, taker, got, want)
 			}
 		}
-		// The pickup sent the document to the body; he returns with it.
+		// He returns with what his body held.
 		sent, _ := w.CarriedStacks(id)
 		step(1, sim.ReturnHero(id, sim.CellPoint{X: 20, Y: 20}))
 		back, _ := w.CarriedStacks(id)

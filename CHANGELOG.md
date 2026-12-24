@@ -153,6 +153,12 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In the Russian games the description of a potion or a thing whose effect does not last says so in Russian. Before, the length, the charges and the single use stood there in English.
 - [ROM1] Restart in a mission loaded from a save begins it with your hired squads, the men who fell in it included. Before, every hired man was gone, and so was the gold paid for him.
 - [BASE] A hired man of a mod whose class has no line in the unit names is called by the name of his class. Before, his card had no name.
+- [ROM1] In a network game the quest papers of a sack stay with the hero who picks it up. Before, they went to the hero of the player who made the game.
+- [BASE] In a network game only the player whose hero picks things up reads the lines about them. Before, every player read that he had picked them up himself.
+- [BASE] Each line that offers the return of a fallen hero stands ten seconds, as in the original, and is written again only while he waits. Before, the lines could stand for up to a minute after his return.
+- [BASE] A thing bought in a shop on the map weighs from the moment you buy it. Before, it weighed nothing until the next map.
+- [ROM1] In a Russian game the line that offers the return of a fallen hero stands once. Before, it was written again and again and covered the map.
+- [BASE] On a network map a fallen hero comes back only when you press Space. Before, in the first game he also came back by himself after some minutes, with a second set of his starting things, while his own lay in the sack.
 - [BASE] In a network game the host can turn to another map and back while a map is being sent: it is sent again. Before, it never came and the host could not start it.
 
 ### For map makers and modders

@@ -9,7 +9,7 @@ import "fmt"
 // order's own arm, stepSackPickup. TakeSack, MoveCarried, CompleteSackPickup
 // and cancelSackPickup are reached in production only from here.
 
-// SackDocuments is where a pickup sends the quest documents a sack holds: Code
+// SackDocuments is where a campaign's pickup sends the quest documents a sack holds: Code
 // is the quest document's item code and Holder the starting hero. With Held
 // false there is no starting hero, and a sack holding a document is refused.
 type SackDocuments struct {
@@ -352,6 +352,10 @@ func (w *World) pickUpSack(taker EntityID, sack Sack, docs SackDocuments) (SackP
 	owner := uint32(0)
 	if i := indexOfEntity(w.entities, taker); i >= 0 {
 		owner = w.entities[i].Owner
+	}
+	// On a network map the sack goes whole into the taker's pack (SAV-1390).
+	if w.visits {
+		docs.Holder, docs.Held = taker, true
 	}
 	taken := SackPickup{Taker: taker, Sack: sack, Purse: PurseCredit{Player: owner, Before: w.Purse(owner)}}
 	holders := []EntityID{taker}

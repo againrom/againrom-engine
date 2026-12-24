@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -76,7 +77,20 @@ func (mw *mapWorld) drawMapShop(s sim.ShopStock) {
 	seed := shopExtraRollSeed(int64(mw.world.RandomState()) ^ int64(s.Structure)<<32 ^ int64(mw.world.Tick()))
 	shop.drawSeed = seed
 	shop.refill(shopArrival{tables: shop.tables, table: shop.tbl, multiplier: shop.stockMultiplier, location: shop.location, draw: seededShopDraw(seed)})
-	mw.world.StockShop(s.Structure, shop.worldShelves())
+	mw.stockMapShop(s.Structure, shop.tbl, shop.worldShelves())
+}
+
+// stockMapShop puts shelves in the World's Shop and tells the World what each
+// thing on them weighs: a drawn thing may be none the map holds.
+func (mw *mapWorld) stockMapShop(id sim.StructureID, t *mapload.Table, shelves [sim.ShopShelves][]sim.ItemStack) {
+	var codes []uint16
+	for _, shelf := range shelves {
+		for _, cell := range shelf {
+			codes = append(codes, cell.Code)
+		}
+	}
+	mapload.DeclareCodeWeights(mw.world, t, codes)
+	mw.world.StockShop(id, shelves)
 }
 
 // enterMapShop draws the goods for v's unit when it is the only one inside and

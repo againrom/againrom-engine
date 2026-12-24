@@ -10,7 +10,12 @@ import (
 	"againrom/pkg/ui"
 )
 
-const returnLineLife = 30 * time.Second
+const (
+	returnLineLife = 30 * time.Second
+	// offerLineLife is how long one line of the return offer stands, the
+	// hero's return or not (R2-ENGINE-5484).
+	offerLineLife = 10 * time.Second
+)
 
 // sessionHeroFallHealth is the negative health a fallen session hero is taken
 // to at once (DIV-6228).
@@ -89,9 +94,9 @@ func (mw *mapWorld) settleHeroReturn() {
 // engine's line (DIV-6347).
 func (mw *mapWorld) offerReturn() {
 	words := mw.view.Words()
-	lines, post := []string{words.Engine.Text("session.return")}, mw.view.PostEngineMessage
+	lines := []string{mw.view.EngineBytes(words.Engine.Text("session.return"))}
 	if mw.mission.messagePolicy().deathLines {
-		lines, post = words.CharacterDead[:], mw.view.PostMessage
+		lines = words.CharacterDead[:]
 	}
 	for _, l := range mw.view.MessageLines() {
 		if l.Text != "" && slices.ContainsFunc(lines, func(line string) bool { return strings.HasPrefix(line, l.Text) }) {
@@ -100,7 +105,7 @@ func (mw *mapWorld) offerReturn() {
 	}
 	for _, line := range lines {
 		if line != "" {
-			post(line, ui.MessageWhite, returnLineLife)
+			mw.view.PostMessage(line, ui.MessageWhite, offerLineLife)
 		}
 	}
 }

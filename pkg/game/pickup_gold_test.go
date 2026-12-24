@@ -96,4 +96,11 @@ func TestGoldPickupPostsOnlyAfterSuccessfulTransfer(t *testing.T) {
 	if len(mw.view.MessageLines()) != 2 || w.Purse(sim.SelfSlot) != before+500 {
 		t.Fatal("empty ground repeated the gold line or the transfer")
 	}
+	// Another player's take posts nothing here (SAV-1390).
+	mw.localSlot = sim.SelfSlot + 1
+	mw.announcePickup(sim.SackPickup{Taker: 7, Purse: sim.PurseCredit{Player: sim.SelfSlot, After: 9},
+		Holders: []sim.ItemGrant{{Holder: 7, After: []sim.ItemStack{{ItemInstance: sim.PlainItem(eqSwordCode), Count: 1}}}}})
+	if rows := mw.view.MessageLines(); len(rows) != 2 {
+		t.Fatal("another player's take posted a line", rows)
+	}
 }
