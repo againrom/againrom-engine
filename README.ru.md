@@ -269,6 +269,7 @@ AppImage, сказано в разделах [Установка на macOS](#у
 Linux `./againrom --editor`. Редактор и создание модов описаны в
 [MODS.md](https://github.com/againrom/againrom-engine/blob/main/docs/mods/MODS.md)
 (на английском).
+Начните с уроков [Первая карта](https://github.com/againrom/againrom-engine/blob/main/docs/mods/FIRST-MAP.ru.md) и [Первый мод](https://github.com/againrom/againrom-engine/blob/main/docs/mods/FIRST-MOD.ru.md); главы справочника перечисляет [путеводитель](https://github.com/againrom/againrom-engine/blob/main/docs/mods/MODS.ru.md).
 
 ## Отличия от оригинала
 

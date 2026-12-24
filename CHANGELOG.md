@@ -150,6 +150,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Trees and objects of the other game can be painted on the map from the palettes, as its buildings are placed. Before, they had to be imported on the Objects page first.
 - [BASE] A creature, building or object of the other game becomes one row of the mod, whether it is placed, imported on a page or taken by the MCP server, and the editor says if it made the row or used the one there. Before, each import on a page made another copy.
 - [BASE] A creature or building of the other game that the mod does not hold yet now shows its preview under the pointer, and the MCP server can place it. Before, both were refused until the mod had it.
+- [BASE] Two lessons, in English and Russian, lead from an empty editor to a map you can win and to a mod you can send to a friend. A Russian guide to the modding reference stands beside them.
 
 ### For developers
 

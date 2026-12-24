@@ -264,6 +264,7 @@ F1 lists the keys. Without the starter, run `againrom.exe --editor`, or
 `./againrom --editor` on macOS and Linux.
 [MODS.md](https://github.com/againrom/againrom-engine/blob/main/docs/mods/MODS.md)
 describes the editor and how a mod is made.
+New to it? Start with [your first map](https://github.com/againrom/againrom-engine/blob/main/docs/mods/FIRST-MAP.md) and [your first mod](https://github.com/againrom/againrom-engine/blob/main/docs/mods/FIRST-MOD.md).
 
 ## Differences from the original
 

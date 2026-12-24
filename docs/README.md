@@ -4,7 +4,7 @@
 |---|---|
 | `story/<range>/<NNNN>/` | one folder per story, a hundred to a range: `1_100` (0000 included), `101_200`, ..., `1001_1100` |
 | `divergences/` | the divergence ledger: `README.md` is its index and row format, `<state>/<game>/` holds the live rows, `closed.md` the closed ones |
-| `mods/` | what a modder reads: `MODS.md`, `MAPEDIT-MCP.md` |
+| `mods/` | what a modder reads: the lessons `FIRST-MAP.md` and `FIRST-MOD.md`, the reference `MODS.md`, `MAPEDIT-MCP.md`; in Russian the lessons as `.ru.md` and `MODS.ru.md`, a guide to the reference |
 | `engine/` | what a contributor reads: architecture, domains, provenance, quality-of-life additions, the SAV supplement, the story format, the harness casebook, the Windows release |
 | `archive/` | closed records: `HOTFIXES.md`, `hotfix/`, `proposals/`, the test audit; `changelog/`, the releases older than the newest three |
 
