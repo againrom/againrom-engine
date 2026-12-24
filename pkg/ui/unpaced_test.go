@@ -68,12 +68,12 @@ func TestUnpacedMapFramesAdvanceOnceWithoutADeadlineAndRestoreCleanly(t *testing
 		t.Fatalf("held/idempotent unpaced frames made %d cadence writes, want the selecting write alone", got)
 	}
 
-	// A bare + still walks the stored ordinary ladder while the separate arm is
-	// selected. That period is what the existing readout and later restore keep.
+	// A bare + leaves the separate arm for the ordinary ladder. That period is
+	// what the readout and a later restore keep.
 	oldPeriod := seam.clock.Period()
 	a.step(cadenceInput(false, true, false), base.Add(24*time.Hour+time.Millisecond))
-	if call := mustLast(t, seam); !call.unpaced || call.periodUS >= oldPeriod {
-		t.Fatalf("bare + under unpaced crossed as %+v from %d us, want a faster stored rung and unpaced still set", call, oldPeriod)
+	if call := mustLast(t, seam); call.unpaced || !call.reset || call.periodUS >= oldPeriod {
+		t.Fatalf("bare + under unpaced crossed as %+v from %d us, want a faster stored rung and the paced loop", call, oldPeriod)
 	}
 	storedPeriod := seam.clock.Period()
 
@@ -213,7 +213,7 @@ func TestNormalCadencePreferenceRestoresPersistsAndNeverRestoresUnpaced(t *testi
 	}
 
 	// The unpaced selector remains session-only. A bare + while that arm is
-	// selected still changes and persists the normal rung waiting underneath.
+	// selected leaves it, and changes and persists the normal rung.
 	a.step(ownerCadenceInput(true, false), cadenceAt(1))
 	if !a.flow.unpaced || len(persisted) != 0 {
 		t.Fatalf("selecting unpaced left mode=%v persisted=%v, want true and no write", a.flow.unpaced, persisted)
@@ -226,8 +226,8 @@ func TestNormalCadencePreferenceRestoresPersistsAndNeverRestoresUnpaced(t *testi
 	if len(persisted) != 1 || persisted[0] != want {
 		t.Fatalf("bare + persistence = %v, want [%d]", persisted, want)
 	}
-	if call := mustLast(t, seam); call.periodUS != terrain.CadencePeriod(want) || !call.unpaced {
-		t.Fatalf("bare + under unpaced crossed as %+v, want stored rung %d with arm retained", call, want)
+	if call := mustLast(t, seam); call.periodUS != terrain.CadencePeriod(want) || call.unpaced {
+		t.Fatalf("bare + under unpaced crossed as %+v, want stored rung %d in the paced loop", call, want)
 	}
 
 	// A new map in the same App restores the updated normal rung but starts in

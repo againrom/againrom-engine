@@ -4166,6 +4166,9 @@ func (mw *mapWorld) paceTo(now time.Time) (ticks, applied int) {
 	// report. It runs AFTER this call's ticks, so it pushes the state the next
 	// frame is drawn from.
 	defer mw.pushReadout()
+	if from := mw.last; !mw.stopped && !from.IsZero() {
+		defer func() { mw.view.NotePace(ticks, now.Sub(from)) }()
+	}
 
 	if mw.lockstep != nil {
 		return mw.paceLockstepTo(now)

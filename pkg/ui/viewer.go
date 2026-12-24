@@ -835,6 +835,7 @@ type Viewer struct {
 	// has not acted on.
 	netChangeMap func(initiate bool) (NetGame, string)
 	netPoll      func()
+	pace         runningPace
 	netEnd       NetEnd
 	roundResult  *RoundResult
 	// unstored says why the last write of a session's character fell short.
@@ -2289,6 +2290,9 @@ func (v *Viewer) SetPeriod(periodUS int) int {
 // phase/epoch reset: the next paced frame establishes a baseline and cannot pay
 // back the unpaced span as a catch-up burst.
 func (v *Viewer) SetCadenceMode(periodUS int, unpaced, reset bool) int {
+	if periodUS != v.anim.Period() || unpaced != v.unpaced {
+		v.pace = runningPace{said: v.pace.said}
+	}
 	v.anim.SetPeriod(periodUS)
 	if reset || v.unpaced && !unpaced {
 		v.anim.ResetPhase()

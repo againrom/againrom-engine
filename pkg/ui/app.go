@@ -1720,7 +1720,7 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 	// It moves no camera and changes no selection: those are v.step's and
 	// v.command's below, and this call touches neither.
 	stepped := !a.flow.popupOpen()
-	a.flow.stepCadence(in.Pause && !quickBlocked, in.Faster, in.Slower, in.Unpaced, in.Paced)
+	a.stepSpeedKeys(in, in.Pause && !quickBlocked)
 	if stepped && in.Faster != in.Slower && !in.AttackHeld && a.flow.viewer != nil {
 		a.flow.viewer.postSpeedNotice(a.flow.rung)
 	}

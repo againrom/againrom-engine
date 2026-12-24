@@ -1423,15 +1423,10 @@ func (f *flow) leaveMap() {
 // exists to decide. SetPeriod takes the period, adopts it, and REPORTS what
 // it adopted; the seam is handed that reported value. So there is one period
 // value and two readers of it, and no path through this package re-rates the
-// water without re-rating the world in the same expression. Two independent
-// tickers drifting apart is not something a later story has to remember not
-// to do — there is nowhere to write one of them alone.
+// water without re-rating the world in the same expression.
 //
-// The period is computed HERE and only here. Before this story each consumer
-// was handed a rate and divided it for itself, so one number became two
-// quotients — and where the game's own arithmetic truncates, the quotient
-// the far sides computed was not the one the world's clock had opened
-// holding.
+// The period is computed HERE and only here. A speed key steps from
+// speedKeyRung and leaves the unlimited loop (DIV-7280).
 //
 // The stop reaches the seam and NOT the viewer: the viewer is the standalone
 // viewer's type too, and the player's own pause still leaves the map's
@@ -1441,30 +1436,20 @@ func (f *flow) leaveMap() {
 // A map screen the loader put nothing under holds neither consumer, and then
 // neither is written — the front-end's own rate still moves, so the ladder
 // is where the player left it, and there is simply nothing on the far side
-// of it. THE THREE KEYS ARE INERT WHILE A POPUP IS OPEN. The gate stands
-// HERE, beside the state it protects, rather than in the input snapshot: the
-// snapshot is a record of what the player pressed and stays true, and the
-// popup's own three inputs keep the single interception point they already
-// have.
+// of it.
 //
-// THIS IS NO LONGER THE ONLY GATE ON THE MAP ARM. Until 0077 the camera, the
-// selection, the orders, the blows and the two diagnostics were exactly what
-// 0066 left them; a popup now takes all of them, at one early return on that
-// arm. This gate stays here rather than folding into that one, because the
-// arm's gate stands AFTER the advance and this must stand before it: a frame
-// that pressed pause under a popup must not write the setting the dismissal
-// will restore.
-//
-// The pause key is the case that decides it. Pressed under a notice the world
-// is already stopped, so a toggle has no effect anyone can see — and it would
-// then take effect on DISMISSAL, unannounced, leaving a player who tapped Space
-// during a cutscene on a paused world with nothing to connect the two. A key
-// that does nothing is better than a key that arms something.
+// THE KEYS ARE INERT WHILE A POPUP IS OPEN. The map arm's own popup gate stands
+// after the advance and this one before it: a pause pressed under a notice
+// shows nothing, and would take effect unannounced on its dismissal.
 func (f *flow) stepCadence(pause, faster, slower, unpaced, paced bool) {
 	reset := false
 	if !f.popupOpen() {
 		oldRung := f.rung
 		rung, stopped, ownerUnpaced := oldRung, f.stopped, f.unpaced
+		if faster != slower {
+			rung = f.speedKeyRung(slower)
+			ownerUnpaced, reset = false, f.unpaced
+		}
 		if faster {
 			rung++
 		}
@@ -1483,9 +1468,8 @@ func (f *flow) stepCadence(pause, faster, slower, unpaced, paced bool) {
 		}
 		f.rung, f.stopped, f.unpaced = terrain.ClampCadenceRung(rung), stopped, ownerUnpaced
 		if f.rung != oldRung {
-			// The stored preference is the normal rung even while the separate
-			// unpaced arm is selected. Ctrl+plus/minus themselves never reach
-			// this write because neither moves rung.
+			// The stored preference is the normal rung. Ctrl+plus/minus never
+			// reach this write because neither moves rung.
 			f.rememberCadenceRung(f.rung)
 		}
 	}
