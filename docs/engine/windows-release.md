@@ -14,7 +14,7 @@ version tag. It builds that tagged commit, not the current branch. The three EXE
 the tagged source revision and their tracked Windows version resources.
 
 The package contains the game, starter, map editor, the map tool `almtool`
-(stamped with the revision, without a version of its own), README, license texts, third-party notices
+(stamped with the revision, without a version of its own), README in English and Russian, license texts, third-party notices
 and `BUILD-INFO.json`. No game data, saves, mods or local settings are copied.
 Missing settings files use first-run defaults. The manifest records both program
 versions (the map editor's is the game's), the complete source revision, tag, target and Go toolchain.

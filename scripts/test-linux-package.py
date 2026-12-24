@@ -23,7 +23,7 @@ SPEC.loader.exec_module(PACKAGE)
 EXPECTED = (
     "BUILD-INFO.json", "LICENSE", "LICENSES/Apache-2.0.txt", "LICENSES/BSD-3-Clause.txt",
     "LICENSES/LGPL-2.1.txt", "LICENSES/ebiten-NOTICE.md", "LICENSES/lz4-BSD-3-Clause.txt",
-    "LICENSES/starlark-BSD-3-Clause.txt", "README.md", "THIRD_PARTY_NOTICES.md", "againrom", "almtool", "starter",
+    "LICENSES/starlark-BSD-3-Clause.txt", "README.md", "README.ru.md", "THIRD_PARTY_NOTICES.md", "againrom", "almtool", "starter",
 )
 IMAGE_EXTRA = (".DirIcon", "AppRun", "LICENSES/AppImage-runtime.txt", "againrom.desktop", "againrom.png")
 

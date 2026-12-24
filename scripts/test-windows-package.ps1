@@ -32,7 +32,7 @@ $archive = [IO.Compression.ZipFile]::OpenRead($package.Zip)
 try {
     $actual = @($archive.Entries.FullName | Sort-Object)
     $expected = @('againrom/againrom.exe', 'againrom/starter.exe', 'againrom/almtool.exe', 'againrom/BUILD-INFO.json',
-        'againrom/README.md', 'againrom/LICENSE', 'againrom/THIRD_PARTY_NOTICES.md',
+        'againrom/README.md', 'againrom/README.ru.md', 'againrom/LICENSE', 'againrom/THIRD_PARTY_NOTICES.md',
         'againrom/LICENSES/Apache-2.0.txt', 'againrom/LICENSES/BSD-3-Clause.txt',
         'againrom/LICENSES/LGPL-2.1.txt', 'againrom/LICENSES/lz4-BSD-3-Clause.txt',
         'againrom/LICENSES/starlark-BSD-3-Clause.txt', 'againrom/LICENSES/ebiten-NOTICE.md' | Sort-Object)

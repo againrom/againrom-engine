@@ -1,131 +1,44 @@
+**English** | [Русский](README.ru.md)
+
 # AgainROM
 
 AgainROM is a new engine for **Rage of Mages** (Allods, 1998) and **Rage of
-Mages II: Necromancer**. You play the original campaign with your own copy of
-the game, on Windows, macOS or Linux.
+Mages II: Necromancer**. You play the original games with your own copy, on
+Windows, macOS or Linux.
 
 It ships no game files. It reads the maps, graphics, sounds, music and movies
-from the files of a copy that you already own. The English and the Russian
-releases of both games work.
+from a copy that you already own, and never changes them. The English and the
+Russian releases of both games work.
 
-The campaign, towns, shops, the tavern, battles, spells, movies and saving all
-run, but the game is a work in progress. Each known difference from the
-original is listed in `docs/divergences/`.
+The campaigns with their towns, shops, taverns, battles, spells and movies run
+in both games, and so do saving and the multiplayer maps, alone or for two
+players over the network. Each release brings more details in line with the
+original; the
+[release pages](https://github.com/againrom/againrom-engine/releases) say what
+changed.
 
 ## What you need
 
 - 64-bit Windows, macOS on Intel or Apple Silicon, or Linux x86_64. See
   [Install on Linux](#install-on-linux) for its system libraries.
-- The game files of Rage of Mages, English or Russian, from a Windows install
-  or the CD, or of Rage of Mages II (see [Rage of Mages II](#rage-of-mages-ii)).
-  Each game needs its own lawful copy. They are sold digitally, for example on
-  GOG.
-
-AgainROM only reads the game files. It never changes them.
-
-## Game files of Rage of Mages
-
-AgainROM reads these files from one game folder:
-
-| file | what it gives |
-|---|---|
-| `main.res`, `graphics.res`, `scenario.res`, `world.res`, `movies.res` | the game itself; without any one of them AgainROM does not start |
-| `sfx.res` | sounds |
-| `speech.res` | voiced lines in towns |
-| `patch.res` | the captions of three graphics options |
-| `Allods/MUSIC.RES` | music |
-| `Allods/VIDEO4.RES`, `Allods/VIDEO8.RES` | the intro and the mission movies |
-
-A missing optional file only turns its part off: no sound, no voices, no
-music or no movies. `rom.exe` and the other files of the folder are not
-needed. Saves the original game made in that folder (`game*.sav`) appear in
-LOAD.
-
-### An install from the CD
-
-The CD installer leaves the music and the movies on the disc, and the original
-game reads them from there. AgainROM reads only the game folder. Copy
-`MUSIC.RES`, `VIDEO4.RES` and `VIDEO8.RES` from the `Allods` folder on the disc
-into a folder named `Allods` inside the game folder. A digital copy, for
-example from GOG, already holds that folder.
-
-### The GOG installer on macOS or Linux
-
-This route was checked only for the first game's installer, not for Rage of
-Mages II's. The GOG installer is a Windows program.
-[innoextract](https://constexpr.org/innoextract/) unpacks it without Windows
-and without running it:
-
-```sh
-innoextract --include app -d rom setup_rage_of_mages_2.1.0.3.exe
-```
-
-The folder `rom/app` is then the game folder: it holds every file listed above,
-`Allods` included. With innoextract 1.9 on that installer, the 11 files equal
-those of the same release installed on Windows.
-
-## Rage of Mages II
-
-Rage of Mages II was released for Windows only. Point the starter at its whole
-install folder, copied from a Windows install if you use macOS or Linux.
-
-The folder must hold `main.res`, `graphics.res`, `scenario.res`, `world.res`
-and `movies.res`, and also `allods2.exe` and `scenario.dll`. AgainROM never
-runs those two, but with the archives alone it takes the folder for the first
-game. `sfx.res`, `speech.res`, `patch.res`, `music.res` and `video.res` lie in
-the same folder, with no `Allods` folder, and a missing one only turns its
-part off.
-
-In the starter the folder shows as `rom2-en` or `rom2-ru`, with the game and
-the language. One starter holds bases of both games; select one and press
-**Play**. New Game opens hero creation, then the first town. The campaign, the
-shops, the inn and saving run.
-
-LOAD lists the saves in the saves folder (see [Saves](#saves)), not those in
-the install folder. To load a save the original made, copy its `game*.sav`
-file into the saves folder.
-
-## Multiplayer
-
-Multiplayer runs in both games. Press **multi player** in the main menu and
-choose a character, or New Character. Accept it, then press OK in Select
-Connection. TCP/IP Settings asks for an address. Leave it blank to play the map
-alone.
-
-For two players, one player hosts and the other joins. The host types a
-listening address (`0.0.0.0` takes every interface), presses Create and
-chooses a map. He can start it at once and play alone, or wait until the other
-player is listed in the lobby. The other player types the host's address and
-presses Join, before the map or while it runs. An address without a port uses
-port 7410, so the host must allow TCP on that port. The engine runs no separate
-server: the host's own game listens, and the two games run the map in step.
-Each player commands his own hero.
-
-A player who leaves or loses the connection can join again with his character;
-the host plays on. When the host leaves, the game ends for both. Both players
-need the same version of AgainROM and the same mods. The original games cannot
-join.
-
-Not done yet: more than two players, a dedicated server, and a list of games
-(the Server button does nothing). Outside team play both heroes start on the
-map's one drop cell.
+- Your own lawful copy of each game you want to play. Both are sold digitally,
+  for example on GOG. An install from the CD of Rage of Mages works too (see
+  [An install from the CD](#an-install-from-the-cd)).
 
 ## Install on Windows
 
 1. Download the Windows AMD64 ZIP from
    [GitHub Releases](https://github.com/againrom/againrom-engine/releases/latest).
-   Unpack it into its own folder, for example
-   `C:\Games\againrom`. Do not unpack it into the original game's folder.
+   Unpack it into its own folder, for example `C:\Games\againrom`, not into the
+   folder of the original game.
 2. Run `starter.exe`.
-3. Under **Base game**, paste the folder of your Rage of Mages or Rage of
-   Mages II install into **Add path** and press **Add**. The starter checks the
-   folder and shows which game and which language (English or Russian) it is.
+3. Under **Base game**, press **Browse** and choose the folder of your Rage of
+   Mages or Rage of Mages II install, or paste it into **Add path** and press
+   **Add**. The starter shows which game and which language it found.
 4. Press **Play**.
 
-The starter remembers your choices in `starter.ini` beside it. You can add
-installs of both games and both languages and switch between them.
-The package starts with default settings. It includes no saves, mods or personal
-configuration files.
+You can add installs of both games and both languages and switch between them.
+The starter keeps your choices in `starter.ini` beside it.
 
 ## Install on macOS
 
@@ -195,61 +108,162 @@ the system; install their distribution packages:
 - Sound: PulseAudio or PipeWire's PulseAudio service. Without a
   reachable server, sound falls back to `libasound.so.2` (ALSA).
 
-## Map editor
+## Game files of Rage of Mages
 
-The map editor is part of the game program: `againrom.exe --editor`
-(`./againrom --editor` on macOS and Linux). Select a base in the starter and press **Map editor** (**Редактор карт** on a Russian install). See
-`docs/mods/MODS.md` in the source repository for its keys. It opens the maps of a
-Rage of Mages II base too, and F5 test play runs on its maps as it does on the
-first game's.
+AgainROM reads these files from one game folder:
+
+| file | what it gives |
+|---|---|
+| `main.res`, `graphics.res`, `scenario.res`, `world.res`, `movies.res` | the game itself; without any one of them AgainROM does not start |
+| `sfx.res` | sounds |
+| `speech.res` | voiced lines |
+| `patch.res` | a few menu captions |
+| `Allods/MUSIC.RES` | music |
+| `Allods/VIDEO4.RES`, `Allods/VIDEO8.RES` | the intro and the mission movies |
+
+A missing optional file only turns its part off. `rom.exe` and the other files
+of the folder are not needed.
+
+### An install from the CD
+
+The CD installer leaves the music and the movies on the disc, and AgainROM reads
+only the game folder. Copy `MUSIC.RES`, `VIDEO4.RES` and `VIDEO8.RES` from the
+`Allods` folder on the disc into a folder named `Allods` inside the game folder.
+A digital copy, for example from GOG, already holds that folder.
+
+### The GOG installer on macOS or Linux
+
+The GOG installer is a Windows program.
+[innoextract](https://constexpr.org/innoextract/) unpacks it on macOS and Linux
+without running it:
+
+```sh
+innoextract --include app -d rom setup_rage_of_mages_2.1.0.3.exe
+```
+
+The folder `rom/app` is then the game folder, `Allods` included. This was checked
+with innoextract 1.9 and the installer of the first game only: the 11 files equal
+those of the same release installed on Windows.
+
+## Rage of Mages II
+
+Give the starter the whole install folder of the game. On macOS and Linux, copy
+that folder from a Windows install; the game was released for Windows only.
+
+The folder must hold `main.res`, `graphics.res`, `scenario.res`, `world.res`
+and `movies.res`, and also `allods2.exe` and `scenario.dll`. AgainROM never
+runs those two, but without them it takes the folder for the first game.
+`sfx.res`, `speech.res`, `patch.res`, `music.res` and `video.res` lie in the same
+folder, and a missing one only turns its part off.
 
 ## Starter settings
 
+**Settings** in the starter opens the list. The ones a player needs most:
+
 | setting | what it does |
 |---|---|
-| Sound, volume | sound on or off, and its loudness |
-| Movies | play the intro and the mission movies |
-| Saves folder | where saves go; empty means the default below |
-| Mods | which mods to load, in order |
+| Sound, Volume 0-100 | sound on or off, and its loudness |
+| Movies, Mission movies | play the intro, and the movies of the missions |
+| Saves folder | where saves go; empty means the default (see [Saves](#saves)) |
+| In a window | start in a window; Alt+Enter switches in the game |
 | Load unmarked saves | with mods on, also load saves made without them |
 | Close after Play | close the starter when the game starts |
 
 ## Saves
 
-AgainROM saves in the original game's save format. In Rage of Mages, LOAD also
-lists the saves the original game made in its own install folder, and they load
-in AgainROM. In Rage of Mages II, LOAD lists only the saves folder: copy an
-original `game*.sav` into it.
+AgainROM writes saves in the original game's format. A save with numbers or mod
+items that this format cannot hold is written in an extended form, usually with
+the ending `.savx`, which the original does not read.
 
-By default, saves go to the `saves` folder beside `againrom.exe`. If the game
-runs from inside an install folder, they go to `Againrom\saves` there instead,
-or to the user configuration directory's `Againrom` when that folder is
-read-only (`%APPDATA%\Againrom` on Windows,
-`~/Library/Application Support/Againrom` on macOS, `~/.config/Againrom` on
-Linux unless `XDG_CONFIG_HOME` names another folder). The Mac and Linux
-executable is named `againrom`; its install-local profile is `Againrom/saves`
-beside it.
+**Load Game** lists your AgainROM saves first, then the saves the original game
+made in its own install folder. AgainROM loads those and never changes or
+deletes them.
+
+The game also saves by itself: when a mission starts, and every five minutes in
+three slots that take turns. **Timed autosave** in Game Options changes this.
+F2 makes a quick save and F3 loads it.
+
+Your saves lie in the `saves` folder beside the program. If you unpacked
+AgainROM inside a game's install folder, they lie in `Againrom/saves` there, or,
+when that folder is read-only, in `Againrom/saves` of the user configuration
+directory: `%APPDATA%` on Windows, `~/Library/Application Support` on macOS,
+`$XDG_CONFIG_HOME` or `~/.config` on Linux. The Linux AppImage keeps them as
+[Install on Linux](#install-on-linux) says.
+
+## Multiplayer
+
+Both games have multiplayer maps, for you alone or for two players over the
+network, each with his own hero. One player hosts and the other joins:
+
+1. Press **Multiplayer** in the main menu, choose a character or **New
+   Character**, and press **Accept**, then **Ok** in Select Connection.
+2. TCP/IP Settings asks for an address.
+   - To play alone, leave it blank and press **Ok**, then **Create**, and choose
+     a map.
+   - To host, type `0.0.0.0` and press **Ok**, then **Create**, and choose a map.
+     The next window lists the map and the players. **Create** there starts the
+     map, also when nobody has joined yet.
+   - To join, type the host's address and press **Ok**, then **Join**. The button
+     looks dark but works. You can join before the map starts or while it runs.
+
+**Server** in the main menu is a shorter way to host: after the address it goes
+straight to the choice of the map.
+
+The host needs no separate server program: his own game takes the other player.
+He must allow TCP port 7410 in his firewall. When the other player is not in the
+same local network, the host's router must also pass that port on to his
+computer. For another port, both type it after the address, for example
+`0.0.0.0:7500`.
+
+Both players need the same game in the same language, the same version of
+AgainROM, and the same mods in the same versions, order and settings. If
+something differs, the connection window says what. If the other player lacks the
+host's map, he receives it from the host.
+
+A player who leaves or loses the connection can join again with his character,
+and the host plays on meanwhile. When the host leaves, the game ends for both.
+The host removes a player with the chat line `#kick` and his name. A multiplayer
+game has no saves; each player's character is stored on his own computer.
+
+The original games cannot join a game of AgainROM, and AgainROM cannot join
+theirs. There are no games for more than two players, no dedicated server and no
+list of open games.
 
 ## Mods
 
-Mods live in the `mods` folder beside the starter. Each mod is one folder.
-Tick a mod in the starter, set its options under **Mod settings**, and press
-**Play**. **Rescan** picks up a mod folder you added while the starter was
-open. A mod runs on Rage of Mages II only when its `applies-to` names `common`,
-`rom2-en` or `rom2-ru`; `rom1` does not.
+Mods live in the `mods` folder beside the starter; each mod is one folder or one
+`.res` file. Tick a mod in the starter, set its options under **Mod settings**,
+and press **Play**. **Rescan** finds a mod you added while the starter was open.
+A mod that does not fit the selected game or another mod says so in red.
 
-A save made with mods remembers which mods were on. The game refuses to load
-it without the same mods, so the save stays consistent. A save made without
-mods loads with mods on only when **Load unmarked saves** is ticked.
+A save made with mods remembers them, and loads only with the same mods and
+settings. A save made in a town also loads after a mod was updated or its
+settings changed. A save made without mods loads with mods on only when **Load
+unmarked saves** is ticked.
+
+## Map editor
+
+Select a game in the starter and press **Map editor** (**Редактор карт** with a
+Russian game). It opens and makes maps of both games, F5 plays the open map, and
+F1 lists the keys. Without the starter, run `againrom.exe --editor`, or
+`./againrom --editor` on macOS and Linux.
+[MODS.md](https://github.com/againrom/againrom-engine/blob/main/docs/mods/MODS.md)
+describes the editor and how a mod is made.
 
 ## Differences from the original
 
-- Item bonuses can raise a skill above 100. Training still stops at 100, or
-  at the Skill cap mod's limit. The save still records the trained level and
-  the bonus separately, as the original does.
-- The game window can be resized.
+AgainROM aims to play as the original does. A player notices these differences:
 
-The full list of known differences is in `docs/divergences/`.
+- The bare 0 key pauses a mission, not Space. You can give orders while it stands.
+- F2 and F3 are quick save and quick load.
+- **Keys** in the menu of a mission lets you choose your own keys.
+- The mouse wheel zooms the mission map, and Home returns to the usual size.
+- Holding Z outlines the sacks on the ground.
+- A mission entered from a town can be abandoned: **Abandon mission** under End
+  Quest returns the party to the town as it was when it left.
+- The game window can be resized.
+- Item bonuses can raise a skill or a characteristic above 100. Training still
+  stops at 100, or at the limit a mod sets.
 
 ## Problems
 
@@ -260,10 +274,9 @@ Requests about pirated copies of the game are closed without reply.
 
 ## Building from source
 
-You need Go, at the version named in `go.mod`.
-macOS builds also require Xcode Command Line Tools and `CGO_ENABLED=1`.
-Linux builds use `CGO_ENABLED=0` and need no C compiler; see
-[Install on Linux](#install-on-linux).
+You need Go, at the version named in `go.mod`. macOS builds also need Xcode
+Command Line Tools and `CGO_ENABLED=1`. Linux builds use `CGO_ENABLED=0` and need
+no C compiler, only the libraries of [Install on Linux](#install-on-linux).
 
 ```
 go build ./...
@@ -271,11 +284,14 @@ go run ./cmd/againrom -assets "C:\path\to\Rage of Mages"
 go test ./...
 ```
 
-The tests need no game install. `docs/engine/ARCHITECTURE.md` describes the code,
-and `docs/engine/PROVENANCE.md` describes how the original game's behaviour was
-established without copying its code or data.
-The release packaging is described in
-[`docs/engine/windows-release.md`](docs/engine/windows-release.md).
+The tests need no game install.
+
+- `docs/engine/ARCHITECTURE.md` describes the code.
+- `docs/engine/PROVENANCE.md` describes how the original game's behaviour was
+  established without copying its code or data.
+- `docs/divergences/` is the ledger of every known difference from the original.
+- [`docs/engine/windows-release.md`](docs/engine/windows-release.md) describes
+  the release packaging.
 
 ## Legal
 
