@@ -239,3 +239,47 @@ func TestMapsFolderIsTheFolderTheEditorSavesInto(t *testing.T) {
 		t.Errorf("an inspector with no profile names %q", got)
 	}
 }
+
+// A save that takes an extended .alm into an .almx that is there already
+// writes it and keeps the earlier file, in a mod and outside one.
+func TestAnExtendedSaveKeepsTheAlmxItWritesOver(t *testing.T) {
+	f, e := workspaceFixture(t)
+	s := e.Document().Edits.(*mapInspectionEdits)
+	b := mustSaveBytes(t, s)
+	dir := writeEditorMod(t, t.TempDir(), "")
+	for _, tc := range []struct {
+		name, own string
+		save      func(*mapInspectionEdits) (string, error)
+	}{
+		{"no mod", filepath.Join(t.TempDir(), "hill.alm"), (*mapInspectionEdits).SaveInPlace},
+		{"mod", filepath.Join(dir, "maps", "hill.alm"), (*mapInspectionEdits).SaveMapInMod},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			writeTestPlayInput(t, tc.own, b)
+			writeTestPlayInput(t, tc.own+"x", []byte("a week of work"))
+			if tc.name == "mod" {
+				if err := f.x.SetMod(dir); err != nil {
+					t.Fatal(err)
+				}
+			}
+			d, err := f.x.Open(tc.own)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := d.Edits.(*mapInspectionEdits)
+			if _, err := s.ExtendScript(); err != nil {
+				t.Fatal(err)
+			}
+			at, err := tc.save(s)
+			if err != nil || !sameSaveName(at, tc.own+"x") {
+				t.Fatalf("saved %q, %v", at, err)
+			}
+			if got, err := os.ReadFile(at); err != nil || len(got) < len(b) {
+				t.Fatalf("the .almx holds %d bytes, %v; want the saved map", len(got), err)
+			}
+			if kept := s.ReplacedCopy(); kept == "" || tree(t, kept)["hill.almx"] != "a week of work" || !strings.Contains(s.SaveNote(), kept) {
+				t.Fatalf("the copy at %q, note %q", kept, s.SaveNote())
+			}
+		})
+	}
+}

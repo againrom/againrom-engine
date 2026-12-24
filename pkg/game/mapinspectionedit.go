@@ -62,6 +62,7 @@ type mapInspectionEdits struct {
 	worldMission                 int            // the World map page's chosen mission, 0 for its first
 	worldPlay                    *worldMapState // the World map page's path preview while it runs, nil for none
 	undoWorkspace, redoWorkspace []editorWorkspaceSnapshot
+	undoDropped                  int // the oldest undo steps that went for their memory
 
 	importNote    string                 // what the last edit took from the other game
 	saveNote      string                 // what the last save did not write
@@ -72,6 +73,8 @@ type mapInspectionEdits struct {
 	copied        string                 // the copy outside the mod the last save wrote
 	over          string                 // the other map's file the running Save As writes over
 	replaced      string                 // the folder that keeps the one the last save wrote over
+	folderKept    string                 // the copy of a mod folder a packed mod is saved over, until a save told of it
+	folderNote    string                 // what that save says of the folder
 	others        []string               // the other open maps the last save wrote
 	savedWhole    bool                   // the last save was of the whole mod
 	savedParts    []ui.SavedPart         // what the last save wrote and read back
@@ -1437,7 +1440,8 @@ func (s *mapInspectionEdits) OwnFile() (string, bool) {
 
 // SaveInPlace writes the model over the map's own file; OwnFile says whether
 // there is one. An extended map whose own file is an .alm is written beside
-// it as a new .almx of the same name (save). A map of a mod goes into the mod.
+// it as an .almx of the same name (save); an earlier file of that name is kept
+// (saveOver). A map of a mod goes into the mod.
 func (s *mapInspectionEdits) SaveInPlace() (_ string, said error) {
 	defer s.worded(&said)
 	return s.settleSave(s.saveInPlace())
@@ -1451,7 +1455,18 @@ func (s *mapInspectionEdits) saveInPlace() (string, error) {
 	if !ok {
 		return "", wordErr("editor.err.nofile")
 	}
-	return s.save(path, true)
+	if s.savePath(path) == path {
+		return s.save(path, true)
+	}
+	at := s.freeForm(path)
+	if at == "" {
+		return s.saveOver(path)
+	}
+	target, err := s.saveOver(at)
+	if err == nil {
+		s.addSaveNote(fmt.Sprintf(s.inspector.word("editor.save.almx"), filepath.Base(at)))
+	}
+	return target, err
 }
 
 // savePath is the path a save of the map to path writes: an extended map
@@ -1558,7 +1573,7 @@ func (s *mapInspectionEdits) writeEdited(path string, b []byte, c *mapCompanions
 	var copies map[string]string
 	drop := func() {}
 	switch {
-	case s.over != "": // keepReplaced has kept the file
+	case s.over != "": // keepReplaced has seen to the file
 	case overwrite:
 		var err error
 		if copies, drop, err = x.keepLooseFile(path, b); err != nil {

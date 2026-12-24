@@ -93,6 +93,11 @@ func TestUnsavedWorkReachesTheDiskByTheClock(t *testing.T) {
 	next := func() *MapInspector {
 		return &MapInspector{archives: f.x.archives, tiles: f.x.tiles, font: f.x.font, testPlay: f.x.testPlay}
 	}
+	if left := next().leftWork(); left != nil {
+		t.Fatalf("a second editor is offered the work of the first, which runs: %+v", left)
+	}
+	_ = x.copies.hold.Close() // as the end of the process does
+	x.copies.hold = nil
 	later := next().Editor()
 	left := next().leftWork()
 	if left == nil || !strings.HasPrefix(left.Open, x.recovery) {

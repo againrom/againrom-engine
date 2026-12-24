@@ -114,6 +114,54 @@ type editorWorkspaceSnapshot struct {
 	source    string
 	// carried is the edits' carry count the step was recorded under.
 	carried int
+	// own is about how many bytes the step holds that the state after it does
+	// not share; 0 for the newest step, whose next state may still change.
+	own int
+}
+
+// undoMemory is how many bytes of its own the undo history of an open map
+// holds at most: past it the oldest steps go first, and the newest stays.
+const undoMemory = 256 << 20
+
+// apart counts own for the step before the state of workspace w and model m.
+func (h editorWorkspaceSnapshot) apart(w *editorWorkspaceState, m *mapedit.Editor) (n int) {
+	if h.model != nil && h.model != m {
+		h.model.Rest()
+		n += h.model.Held()
+	}
+	if h.workspace == nil || h.workspace == w {
+		return n
+	}
+	if w == nil {
+		w = &editorWorkspaceState{}
+	}
+	count := func(files, next map[string][]byte) {
+		for name, b := range files {
+			if o := next[name]; len(b) > 0 && (len(o) != len(b) || &o[0] != &b[0]) {
+				n += len(b)
+			}
+		}
+	}
+	count(h.workspace.Pages, w.Pages)
+	count(h.workspace.Dialogues, w.Dialogues)
+	if p := h.workspace.Project; p != nil {
+		next := w.Project
+		if next == nil {
+			next = &editorModDocument{}
+		}
+		count(p.Files, next.Files)
+	}
+	return n
+}
+
+// sharedFiles is a map of its own over the same bytes. A draft is replaced
+// whole and never written into; an append to one makes its own copy.
+func sharedFiles(files map[string][]byte) map[string][]byte {
+	out := make(map[string][]byte, len(files))
+	for name, b := range files {
+		out[name] = slices.Clip(b)
+	}
+	return out
 }
 
 func cloneWorkspace(w *editorWorkspaceState) *editorWorkspaceState {
@@ -131,16 +179,10 @@ func cloneWorkspace(w *editorWorkspaceState) *editorWorkspaceState {
 		next.Package.AutoGetMission = &v
 	}
 	next.Package.Manifest = mod.CloneManifest(w.Package.Manifest)
-	next.Pages = make(map[string][]byte, len(w.Pages))
-	for name, b := range w.Pages {
-		next.Pages[name] = bytes.Clone(b)
-	}
+	next.Pages = sharedFiles(w.Pages)
 	next.Variables = maps.Clone(w.Variables)
 	if w.Dialogues != nil {
-		next.Dialogues = make(map[string][]byte, len(w.Dialogues))
-		for name, b := range w.Dialogues {
-			next.Dialogues[name] = bytes.Clone(b)
-		}
+		next.Dialogues = sharedFiles(w.Dialogues)
 	}
 	return &next
 }
@@ -309,10 +351,31 @@ func (s *mapInspectionEdits) labelsForSave() []byte {
 }
 
 func (s *mapInspectionEdits) rememberWorkspace(mapEdit bool) {
-	s.undoWorkspace = append(s.undoWorkspace, editorWorkspaceSnapshot{workspace: s.workspace, model: s.model, source: s.source, carried: s.carried})
+	s.pushStep(&s.undoWorkspace)
 	s.redoWorkspace = nil
 	s.workspaceHistory = true
+	held := 0
+	for i := len(s.undoWorkspace) - 1; i >= 0; i-- {
+		if held += s.undoWorkspace[i].own; held > undoMemory {
+			s.undoDropped += i + 1
+			s.undoWorkspace = slices.Clone(s.undoWorkspace[i+1:])
+			break
+		}
+	}
 }
+
+// pushStep adds the state these edits hold to the history steps.
+func (s *mapInspectionEdits) pushStep(steps *[]editorWorkspaceSnapshot) {
+	if n := len(*steps); n > 0 {
+		last := &(*steps)[n-1]
+		last.own = last.apart(s.workspace, s.model)
+	}
+	*steps = append(*steps, editorWorkspaceSnapshot{workspace: s.workspace, model: s.model, source: s.source, carried: s.carried})
+}
+
+// undoMark is the place in the undo history a later joinUndo joins to. It
+// counts the steps that went for their memory, so it holds while they go.
+func (s *mapInspectionEdits) undoMark() int { return s.undoDropped + len(s.undoWorkspace) }
 
 // StepOnMap reports that the next undo, or redo, changes the open map: its
 // cells and records, or its texts with nothing of the mod beside them.
@@ -340,7 +403,7 @@ func (s *mapInspectionEdits) StepOnMap(redo bool) bool {
 // taken after mark are kept as steps up to keep in all. A step holds the map
 // and the workspace both, so the step that stays takes both back and forward.
 func (s *mapInspectionEdits) joinUndo(mark, keep int) {
-	keep = max(keep, mark)
+	keep = max(keep-s.undoDropped, mark-s.undoDropped, 0)
 	if len(s.undoWorkspace) > keep {
 		s.undoWorkspace = s.undoWorkspace[:keep]
 	}
@@ -374,7 +437,7 @@ func (s *mapInspectionEdits) travelWorkspace(undo bool) (*ui.InspectionDocument,
 		s.inspector.setEditorMod(oldMod)
 		return nil, err
 	}
-	*to = append(*to, editorWorkspaceSnapshot{workspace: s.workspace, model: s.model, source: s.source, carried: s.carried})
+	s.pushStep(to)
 	*from = (*from)[:len(*from)-1]
 	s.model, s.workspace, s.source, s.built = last.model, last.workspace, last.source, trial.built
 	if d != nil {

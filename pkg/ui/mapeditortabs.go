@@ -356,7 +356,7 @@ func (e *MapEditor) docDirty(d *InspectionDocument) bool {
 // before the window or the mod is left: each map with changes of its own,
 // the shown one first; with none, the shown map for the mod's changes.
 func (e *MapEditor) queueLeave() {
-	e.leaveQueue = nil
+	e.leaveQueue, e.leaveDeclined = nil, nil
 	docs := e.openDocs()
 	if e.doc != nil && e.docDirty(e.doc) {
 		e.leaveQueue = append(e.leaveQueue, e.doc)

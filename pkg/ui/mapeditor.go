@@ -505,6 +505,7 @@ type MapEditor struct {
 	openMaps                    []*openMap            // the open maps in tab order, while a second one was opened; the shown one's entry is filled when it is left
 	shownMap                    int                   // the place of the map shown in openMaps
 	leaveQueue                  []*InspectionDocument // the maps the unsaved-changes question still asks about
+	leaveDeclined               []InspectionEdits     // the maps it was answered to leave unsaved
 	clock                       clockState
 	editorChrome
 }

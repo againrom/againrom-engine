@@ -49,6 +49,11 @@ func (s *mapInspectionEdits) settleSave(target string, err error) (string, error
 	if err == nil && left == nil {
 		if !s.anyDirty() {
 			x.dropRecovery()
+		} else if x.recovery != "" {
+			// What this save wrote is newer than the copy of the rest, and
+			// the next start passes over such a copy: it is written again.
+			x.awaitCopy()
+			s.ClockCopy()
 		}
 		return target, nil
 	}
@@ -141,6 +146,7 @@ func (s *mapInspectionEdits) writeRecovery() (string, error) {
 	x.awaitCopy()
 	j, err := s.stageRecovery()
 	if err == nil {
+		x.holdRecovery()
 		err = j.write()
 	}
 	if err != nil {
@@ -153,9 +159,9 @@ func (s *mapInspectionEdits) writeRecovery() (string, error) {
 // dropRecovery removes this editor's recovery copy.
 func (x *MapInspector) dropRecovery() {
 	x.awaitCopy()
-	if x.recovery != "" {
-		_ = os.RemoveAll(x.recovery)
-		x.recovery, x.copies = "", recoveryState{}
+	if at := x.recovery; at != "" {
+		x.leaveRecovery()
+		_ = os.RemoveAll(at)
 	}
 }
 

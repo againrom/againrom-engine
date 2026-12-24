@@ -3,7 +3,9 @@ package game
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -11,6 +13,7 @@ import (
 	"slices"
 	"time"
 
+	"againrom/pkg/hostfile"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
@@ -19,6 +22,10 @@ import (
 // recoveryRecordName is the file of a recovery folder that says whose work the
 // copy holds, for the next start.
 const recoveryRecordName = "copy.json"
+
+// recoveryHoldName is the file of a recovery folder its editor holds while it
+// runs: the work of an editor that still runs is not left work.
+const recoveryHoldName = "open.lock"
 
 // recoveryRecord names the file or mod folder a copy holds newer work of,
 // empty for work that never had one, and the path that opens the copy.
@@ -37,6 +44,31 @@ type recoveryState struct {
 	done     chan error
 	failed   error
 	promised bool
+	hold     io.Closer // of recoveryHoldName
+}
+
+// holdRecovery holds the recovery folder of this editor. A folder that cannot
+// be held is written all the same.
+func (x *MapInspector) holdRecovery() {
+	if x.copies.hold != nil || os.MkdirAll(x.recovery, 0o755) != nil {
+		return
+	}
+	name := filepath.Join(x.recovery, recoveryHoldName)
+	if replaceMapFile(x.recovery, name, []byte("\n")) != nil {
+		return
+	}
+	if hold, err := hostfile.Hold(name); err == nil {
+		x.copies.hold = hold
+	}
+}
+
+// leaveRecovery ends this editor's work on its recovery folder; the copy stays.
+func (x *MapInspector) leaveRecovery() {
+	x.awaitCopy()
+	if x.copies.hold != nil {
+		_ = x.copies.hold.Close()
+	}
+	x.recovery, x.copies = "", recoveryState{}
 }
 
 // recoveryJob is one recovery copy made in memory and not yet written.
@@ -134,6 +166,7 @@ func (s *mapInspectionEdits) ClockCopy() {
 		!newestChange(j.record.Target).After(x.copies.written) {
 		return
 	}
+	x.holdRecovery()
 	done := make(chan error, 1)
 	x.copies.sum, x.copies.written, x.copies.done = sum, j.record.Written, done
 	go func() {
@@ -180,7 +213,8 @@ func newestChange(path string) (at time.Time) {
 }
 
 // leftWork is the newest recovery copy that an earlier run left and that is
-// newer than its file, nil when there is none.
+// newer than its file, nil when there is none. The copy of an editor that still
+// runs is passed over: that editor writes and removes it.
 func (x *MapInspector) leftWork() *ui.LeftWork {
 	folder, _ := x.mapsFolder()
 	if folder == "" {
@@ -199,6 +233,13 @@ func (x *MapInspector) leftWork() *ui.LeftWork {
 		b, err := os.ReadFile(name)
 		if err != nil || json.Unmarshal(b, &r) != nil || sameSaveName(filepath.Dir(name), x.recovery) {
 			continue
+		}
+		held, err := hostfile.Hold(filepath.Join(filepath.Dir(name), recoveryHoldName))
+		if errors.Is(err, hostfile.ErrHeld) {
+			continue
+		}
+		if err == nil {
+			_ = held.Close()
 		}
 		if _, err := os.Stat(r.Open); err != nil || r.Target != "" && newestChange(r.Target).After(r.Written) {
 			continue

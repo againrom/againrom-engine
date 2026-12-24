@@ -826,7 +826,7 @@ func (s *mapInspectionEdits) editObjective(n int, text string, order int) (*ui.I
 	moves, lost := s.objectiveNodes(count, from)
 	saved := *s
 	saved.undoWorkspace = slices.Clone(s.undoWorkspace)
-	steps := len(s.undoWorkspace)
+	steps := s.undoMark()
 	if len(moves) > 0 {
 		if _, err := s.change(func(m *mapedit.Editor) (bool, error) {
 			mark := m.Mark()

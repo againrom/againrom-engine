@@ -205,6 +205,37 @@ func TestPackedModUnpacksAndAsksBeforeReplacingExistingFolder(t *testing.T) {
 	}
 }
 
+// A packed mod whose unpacking was declined is saved into the folder of that mod
+// beside it only with the folder's earlier files kept and named.
+func TestSavingAPackedModKeepsTheFolderBesideIt(t *testing.T) {
+	x, s := contextEditor(t)
+	from := snowFieldMod(t, nil)
+	_, raw, err := mod.Pack(from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := t.TempDir()
+	packed, target := filepath.Join(parent, mod.PackedName("snow-field")), filepath.Join(parent, "snow-field")
+	writeTestPlayInput(t, packed, raw)
+	if err := os.CopyFS(target, os.DirFS(from)); err != nil {
+		t.Fatal(err)
+	}
+	writeTestPlayInput(t, filepath.Join(target, "main.star"), []byte("# a week of work\ndef init(game, settings):\n    pass\n"))
+	before := tree(t, target)
+	d, err := s.SetWorkspaceField("package", "folder-open", packed)
+	if d == nil || !errors.As(err, new(*ui.WorkspaceConfirmation)) {
+		t.Fatalf("open packed: %v", err)
+	}
+	n := d.Edits.(*mapInspectionEdits)
+	if _, err := n.SaveIntoMod(); err != nil || x.mod.packed || !sameSaveName(x.mod.dir, target) {
+		t.Fatalf("the save into %s: %v", x.mod.dir, err)
+	}
+	kept := n.ReplacedCopy()
+	if kept == "" || !strings.Contains(n.SaveNote(), kept) || !reflect.DeepEqual(tree(t, filepath.Join(kept, "snow-field")), before) {
+		t.Fatalf("the copy at %q, note %q", kept, n.SaveNote())
+	}
+}
+
 func TestStartScreenFormTypingIsNotUnsavedAndOpeningAModAsksNothing(t *testing.T) {
 	x, e := noMapEditor(t)
 	dir := snowFieldMod(t, nil)

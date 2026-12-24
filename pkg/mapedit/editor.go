@@ -218,11 +218,22 @@ func (e *Editor) Redo() bool {
 	return true
 }
 
+// Rest forgets what is read again on demand: a model kept only for a later
+// undo holds its bytes and its history alone.
+func (e *Editor) Rest() { e.view, e.walks, e.located = nil, nil, nil }
+
+// Held is about how many bytes a resting model holds that a clone of it, once
+// edited, does not share: the stream and the lists of the history.
+func (e *Editor) Held() int {
+	return len(e.data) + 24*(len(e.log)+len(e.setsAt)) + 8*len(e.keysAt) + 48*len(e.keysAt[e.cursor])
+}
+
 // Mark is the history position a later Squash folds back to.
 func (e *Editor) Mark() int { return e.cursor }
 
 // Squash folds the edits accepted since mark into one history entry: a single
-// part that replaces the bytes as they stood at mark with the current bytes.
+// part that replaces the bytes as they stood at mark with the current bytes,
+// from the first that differs to the last.
 // One Undo then reverts all of them and one Redo re-applies them. Zero or one
 // edit since mark is left as it is.
 func (e *Editor) Squash(mark int) {
@@ -233,7 +244,15 @@ func (e *Editor) Squash(mark int) {
 	for before.cursor > mark {
 		before.Undo()
 	}
-	e.log = append(e.log[:mark], edit{replace(0, before.data, e.data)})
+	was, now := before.data, e.data
+	short, head, tail := min(len(was), len(now)), 0, 0
+	for head < short && was[head] == now[head] {
+		head++
+	}
+	for tail < short-head && was[len(was)-1-tail] == now[len(now)-1-tail] {
+		tail++
+	}
+	e.log = append(e.log[:mark], edit{replace(head, was[head:len(was)-tail], now[head:len(now)-tail])})
 	e.setsAt = append(e.setsAt[:mark+1], e.setsAt[e.cursor])
 	e.keysAt = append(e.keysAt[:mark+1], e.keysAt[e.cursor])
 	e.cursor = len(e.log)

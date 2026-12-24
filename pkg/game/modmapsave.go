@@ -245,12 +245,27 @@ func (s *mapInspectionEdits) saveIntoMod(alone bool) (string, error) {
 	if err != nil {
 		target, err = s.saveMapAlone(err)
 	}
+	if err == nil && s.folderNote != "" {
+		s.replaced = s.folderKept
+		s.addSaveNote(s.folderNote)
+		s.folderKept, s.folderNote = "", ""
+	}
 	return target, err
 }
 
 // saveOverMission is saveIntoMod that keeps the file a map of the game is
 // written over (DIV-7331). shown is the map the window shows.
 func (s *mapInspectionEdits) saveOverMission(alone, shown bool) (string, error) {
+	if at := s.freeFormInMod(); at != "" {
+		target, err := s.saveAsInMod(at)
+		if err == nil && !alone {
+			target, err = s.saveOverMission(false, shown)
+		}
+		if err == nil {
+			s.addSaveNote(fmt.Sprintf(s.inspector.word("editor.save.almx"), filepath.Base(at)))
+		}
+		return target, err
+	}
 	s.startSave()
 	s.savedWhole = !alone
 	over, err := s.keepModMission(shown)
@@ -266,18 +281,55 @@ func (s *mapInspectionEdits) saveOverMission(alone, shown bool) (string, error) 
 	return target, err
 }
 
-// keepModMission is the copy of the mod's own map of the mission this map of
-// the game becomes; nil when the save writes over none. A tab of that map with
-// nothing unsaved does not stop the map shown: the window closes it after.
+// formFile is the file of the open mod a save takes the open map into because
+// its form needs another extension. It is empty when the map keeps its file,
+// and for a row of the table: the layout that moves its map takes no name in use.
+func (s *mapInspectionEdits) formFile() string {
+	d, own := s.project0(), s.inspector.mod.pathIn(s.source)
+	if d == nil || own == "" || d.Selected >= len(d.Missions) || d.Selected >= 0 && !d.Missions[d.Selected].ByFileName() {
+		return ""
+	}
+	if to := s.savePath(own); to != own {
+		return to
+	}
+	return ""
+}
+
+// freeFormInMod is freeForm for a map of the open mod.
+func (s *mapInspectionEdits) freeFormInMod() string {
+	if m := s.inspector.mod; s.model == nil || m == nil || m.packed {
+		return ""
+	}
+	at := s.freeForm(s.source)
+	if at == "" || s.prepareWorkspace() != nil || s.formFile() == "" {
+		return ""
+	}
+	return at
+}
+
+// keepModMission is the copy of the mod's file the save writes over that is not
+// the map's own: the mod's map of the mission this map of the game becomes, or
+// the .almx an extended .alm goes into. It is nil when the save writes over
+// none. A tab of the mission's map with nothing unsaved does not stop the map
+// shown: the window closes it after.
 func (s *mapInspectionEdits) keepModMission(shown bool) (*replacedMap, error) {
 	x := s.inspector
-	if s.model == nil || x.mod == nil || x.mod.packed || ui.ParseMapSource(s.source).Kind != ui.SourceScenario {
+	if s.model == nil || x.mod == nil || x.mod.packed {
+		return nil, nil
+	}
+	mission := ui.ParseMapSource(s.source).Kind == ui.SourceScenario
+	if !mission && s.savePath(s.source) == s.source {
 		return nil, nil
 	}
 	if err := s.prepareWorkspace(); err != nil {
 		return nil, err
 	}
-	rel := s.placeInMod()
+	rel := ""
+	if mission {
+		rel = s.placeInMod()
+	} else {
+		rel = s.formFile()
+	}
 	if rel == "" {
 		return nil, nil
 	}

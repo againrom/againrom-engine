@@ -740,7 +740,7 @@ func (s *mapInspectionEdits) PointMessageParts(owner ui.InspectionMessageOwner, 
 func (s *mapInspectionEdits) pointMessageParts(owner ui.InspectionMessageOwner, n uint32, fresh bool, parts []ui.InspectionMessagePart) (*ui.InspectionDocument, uint32, error) {
 	saved := *s
 	saved.undoWorkspace = slices.Clone(s.undoWorkspace)
-	before := len(s.undoWorkspace)
+	before := s.undoMark()
 	d, n, err := s.pointMessage(owner, n, fresh)
 	if err != nil {
 		return nil, 0, err

@@ -260,13 +260,19 @@ func (e *MapEditor) keepOneHome(was string) {
 }
 
 // saveMod writes the whole mod, whichever map or page is shown.
-func (e *MapEditor) saveMod() error {
+func (e *MapEditor) saveMod() error { return e.saveModWithout(nil) }
+
+// saveModWithout is saveMod but for the open maps of left.
+func (e *MapEditor) saveModWithout(left []InspectionEdits) error {
 	host, ok := Seam[InspectionModSave](e.modEdits())
 	if !ok || host.ModTarget() == "" {
 		e.message = e.word("editor.home.nomod")
 		return words.Refuse("editor.home.nomod")
 	}
 	if e.doc != nil {
+		if h, ok := Seam[InspectionModSaveWithout](e.modEdits()); ok && len(left) > 0 {
+			return e.saveWith(func() (string, error) { return h.SaveIntoModWithout(left) })
+		}
 		return e.saveWith(host.SaveIntoMod)
 	}
 	at, err := host.SaveIntoMod()

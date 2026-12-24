@@ -666,9 +666,11 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	}
 	whole = nil
 	x.mod.selected = m.RowID()
+	before := s.workspace.Project
 	if s.workspace.Project, err = x.mod.document(); err != nil {
 		return "", err
 	}
+	s.workspace.Project.shareWith(before)
 	// The files imported under assets and files stay in the project, so an
 	// undo past this save takes them out of the folder at the next one.
 	for name, b := range files {

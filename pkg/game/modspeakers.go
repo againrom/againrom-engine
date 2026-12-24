@@ -358,9 +358,9 @@ func (s *mapInspectionEdits) freeMapSpeaker(rows []alm.MapSpeaker) (int32, error
 // speakers go with it. A write that fails leaves none of its steps.
 func (s *mapInspectionEdits) OneStep(write func() error) (said error) {
 	defer s.worded(&said)
-	mark, redo := len(s.undoWorkspace), s.redoWorkspace
+	mark, redo := s.undoMark(), s.redoWorkspace
 	if err := write(); err != nil {
-		for len(s.undoWorkspace) > mark {
+		for s.undoMark() > mark && len(s.undoWorkspace) > 0 {
 			if _, undoErr := s.travelWorkspace(true); undoErr != nil {
 				break
 			}

@@ -27,19 +27,23 @@ func (s *mapInspectionEdits) SaveMapInMod() (_ string, said error) {
 
 // SaveIntoMod saves the whole mod: its pages, the open map and every other
 // open map with unsaved changes.
-func (s *mapInspectionEdits) SaveIntoMod() (_ string, said error) {
+func (s *mapInspectionEdits) SaveIntoMod() (string, error) { return s.SaveIntoModWithout(nil) }
+
+// SaveIntoModWithout is SaveIntoMod but for the open maps of left, whose
+// changes the author chose not to save.
+func (s *mapInspectionEdits) SaveIntoModWithout(left []ui.InspectionEdits) (_ string, said error) {
 	defer s.worded(&said)
 	target, err := s.saveOverMission(false, true)
 	if err == nil {
-		s.saveOtherMaps()
+		s.saveOtherMaps(left)
 	}
 	return s.settleSave(target, err)
 }
 
-// saveOtherMaps saves each other open map with unsaved changes as a save of
-// that map alone does, the project carried to it and back. A map that does
-// not write is a part the save left out.
-func (s *mapInspectionEdits) saveOtherMaps() {
+// saveOtherMaps saves each other open map with unsaved changes, but those of
+// left, as a save of that map alone does, the project carried to it and back. A
+// map that does not write is a part the save left out.
+func (s *mapInspectionEdits) saveOtherMaps(left []ui.InspectionEdits) {
 	var open []ui.InspectionEdits
 	for _, t := range s.openEdits() {
 		open = append(open, t)
@@ -47,7 +51,7 @@ func (s *mapInspectionEdits) saveOtherMaps() {
 	last := s
 	for _, o := range open {
 		t := o.(*mapInspectionEdits)
-		if t == s || t.model == nil || !t.MapDirty() {
+		if t == s || t.model == nil || !t.MapDirty() || slices.Contains(left, o) {
 			continue
 		}
 		err := t.Shown(last, open)
@@ -228,8 +232,7 @@ func (x *MapInspector) openHome(source string) (*ui.InspectionDocument, error) {
 	if err != nil && leaves {
 		x.setEditorMod(old)
 	} else if leaves {
-		x.awaitCopy()
-		x.recovery, x.copies = "", recoveryState{}
+		x.leaveRecovery()
 	}
 	return d, err
 }

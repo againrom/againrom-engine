@@ -160,13 +160,23 @@ func (d *editorModDocument) clone() *editorModDocument {
 	for _, m := range d.Missions {
 		n.Missions = append(n.Missions, mod.CloneMission(m))
 	}
-	n.Files = map[string][]byte{}
-	for k, v := range d.Files {
-		n.Files[k] = bytes.Clone(v)
-	}
+	n.Files = sharedFiles(d.Files)
 	n.TownsSource, n.TownsOriginal, n.Towns = bytes.Clone(d.TownsSource), cloneOffers(d.TownsOriginal), cloneOffers(d.Towns)
 	n.TownRecordsOriginal, n.TownRecords = cloneTownRecords(d.TownRecordsOriginal), cloneTownRecords(d.TownRecords)
 	return &n
+}
+
+// shareWith takes the bytes of old for each file that holds the same: a save
+// reads the project from the disk again, and the undo steps hold the old ones.
+func (d *editorModDocument) shareWith(old *editorModDocument) {
+	if old == nil {
+		return
+	}
+	for name, b := range d.Files {
+		if o := old.Files[name]; len(b) > 0 && bytes.Equal(o, b) {
+			d.Files[name] = slices.Clip(o)
+		}
+	}
 }
 
 // data is the draft's records and the ones it was opened with, as the

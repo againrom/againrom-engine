@@ -151,6 +151,15 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A creature, building or object of the other game becomes one row of the mod, whether it is placed, imported on a page or taken by the MCP server, and the editor says if it made the row or used the one there. Before, each import on a page made another copy.
 - [BASE] A creature or building of the other game that the mod does not hold yet now shows its preview under the pointer, and the MCP server can place it. Before, both were refused until the mod had it.
 - [BASE] Two lessons, in English and Russian, lead from an empty editor to a map you can win and to a mod you can send to a friend. A Russian guide to the modding reference stands beside them.
+- [BASE] A full disk or a power cut while the map editor saves a map of no mod leaves its earlier dialogues whole. Before, a dialogue file could end up empty.
+- [BASE] Ctrl+S in the map editor saves an extended `.alm` map also when an `.almx` of the same name lies beside it, and keeps that file in a folder it names. Before, it refused each time.
+- [BASE] The map editor no longer fills the memory while you edit a mod with many pictures and sounds: undo steps share the files that did not change, and past 256 MB the oldest steps go first.
+- [BASE] A second map editor no longer offers the unsaved work of the first one, which is still running. Before, work saved into that copy was deleted when the first editor saved or closed.
+- [BASE] When you close the map editor and answer "Close without saving" for one map and "Save mod" for the next, the first map stays unsaved on the disk. Before, it was saved too.
+- [BASE] After a power cut the map editor offers your unsaved work also when you had just saved another map of the same mod. Before, it said nothing of the copy for up to five minutes after such a save.
+- [BASE] When you save a packed mod in the editor and a folder of that mod lies beside it, the folder's files are first copied into a folder that the editor names; if that folder is a link, the editor names where the mod is saved. Before, a save after you had declined to unpack wrote over your work in that folder.
+- [BASE] When the map editor must save an `.alm` map as `.almx` and a file of that name is already there, the earlier file is kept in a folder and named. If that file is open in another tab, the map is saved under a free name. Before, in a mod the earlier file was lost.
+- [BASE] A save in the map editor is not stopped when the copy of the earlier files cannot be made: the editor saves and says that there is no copy, or which file it lacks, and why.
 
 ### For developers
 

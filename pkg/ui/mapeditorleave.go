@@ -29,7 +29,7 @@ const (
 // A step that leaves every open map asks about each one with unsaved
 // changes of its own, one after another, showing the map it asks about.
 func (e *MapEditor) askLeave(step leaveStep) {
-	e.leaveQueue = nil
+	e.leaveQueue, e.leaveDeclined = nil, nil
 	if !step.closeMap {
 		e.queueLeave()
 		if e.askNextLeave(step) {
@@ -57,6 +57,9 @@ func (e *MapEditor) runLeave(step leaveStep) error {
 		e.dropOpenMapAt(e.shownMap)
 		return nil
 	}
+	if e.doc != nil && mapDirty(e.doc) {
+		e.leaveDeclined = append(e.leaveDeclined, e.doc.Edits)
+	}
 	if e.askNextLeave(step) {
 		return nil
 	}
@@ -82,13 +85,15 @@ func (e *MapEditor) discardLeave() error {
 }
 
 // leaveSaveAs saves what the step leaves, the whole mod or the map, and runs
-// the step once that is saved.
+// the step once that is saved. A map the question was answered to leave unsaved
+// is not saved with the mod.
 func (e *MapEditor) leaveSaveAs() error {
 	step := e.prompt.then
 	e.leave(leavePrompt)
 	e.saveThen = &step
 	if _, ok := e.modSave(); ok && !step.closeMap {
-		return e.keySaveMod("")
+		declined := e.leaveDeclined
+		return e.saveFromDraft(func() error { return e.saveModWithout(declined) })
 	}
 	return e.keySaveAs("")
 }

@@ -23,7 +23,7 @@ import (
 // register reads in the editor's words.
 func (s *mapInspectionEdits) WriteTrigger(t ui.WizardTrigger) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
-	steps := len(s.undoWorkspace)
+	steps := s.undoMark()
 	d, err := s.change(func(m *mapedit.Editor) (bool, error) {
 		mark := m.Mark()
 		if err := writeWizardTrigger(m, s.stage.variables, t); err != nil {

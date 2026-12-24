@@ -12,6 +12,12 @@ type InspectionModSave interface {
 	SaveIntoMod() (string, error)
 }
 
+// InspectionModSaveWithout is implemented by edits whose host saves the whole
+// mod but the open maps of left, which stay unsaved.
+type InspectionModSaveWithout interface {
+	SaveIntoModWithout(left []InspectionEdits) (string, error)
+}
+
 // modSave is the mod save of the open document, when its host names a mod.
 func (e *MapEditor) modSave() (InspectionModSave, bool) {
 	if !e.editable() {

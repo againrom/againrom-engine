@@ -810,13 +810,12 @@ func placeMapDialogues(target string, dialogues map[string][]byte, overwrite boo
 			}
 		case err == nil && bytes.Equal(have, b):
 		default:
-			if _, err := hostfile.Commit(hostfile.Set{
-				Files: []hostfile.File{{
-					Path: file, Data: b, Perm: 0600,
-					Staging: hostfile.Direct, Overwrite: hostfile.Replace,
-				}},
-				Dirs: hostfile.Parents, DirPerm: 0700,
-			}); err != nil {
+			// Swapped in whole: a write that breaks leaves the earlier file.
+			dir := filepath.Dir(file)
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				return err
+			}
+			if err := replaceMapFile(dir, file, b); err != nil {
 				return err
 			}
 		}

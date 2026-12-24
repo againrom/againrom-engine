@@ -97,7 +97,7 @@ func (s *mapInspectionEdits) RenumberModGlobal(from, to int, dry bool) (_ ui.Glo
 	}
 	saved := *s
 	saved.undoWorkspace = slices.Clone(s.undoWorkspace)
-	steps := len(s.undoWorkspace)
+	steps := s.undoMark()
 	for _, p := range plans {
 		if p.one.open {
 			if _, err := s.change(func(m *mapedit.Editor) (bool, error) { return s.moveGlobalNodes(m, p.nodes, to) }); err != nil {
