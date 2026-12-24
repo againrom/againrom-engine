@@ -121,6 +121,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A talk of a mod whose answers only lead back to more answers can be left with Escape; it then counts as not answered. Before, only closing the game helped.
 - [BASE] A very dear item of a mod in a good material keeps the highest price there is. Before, its price fell below zero, and the shop paid you to take it. A sale that brings more gold than the purse can count fills the purse; before, it could take gold from you.
 - [BASE] A save made while more than 64 characters of a mod wait to join again opens. Before, it was refused.
+- [ROM1] A network game no longer breaks off at the start of a map because one of the players had played alone before, or because a shot was in the air at Change Map. Both players need this version.
+- [BASE] A weapon that changes the figure of your hero can be put on or taken off in the Shop of a map without breaking off the network game. Alone, the hero has the new figure at once there too. Both players need this version.
+- [BASE] In a network game with a mod, putting on, taking off, dropping or selling a cloak or another clothing layer no longer breaks the game off. Both players need this version.
+- [BASE] A network game started with the option for the random numbers of the original no longer breaks off when the music of one player changes. Both players need this version.
 
 ### For map makers and modders
 

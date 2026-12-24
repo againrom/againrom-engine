@@ -2752,7 +2752,7 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 		return
 	}
 	if layer, isLayer := mapload.LayerItem(mw.invParty.table, uint16(code)); isLayer {
-		mw.toggleLayer(id, layer)
+		mw.orderLayer(id, layer)
 		return
 	}
 	slot, ok := EquipTarget(code, mw.invParty.table)
@@ -2796,11 +2796,15 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 // this go", and without an answer there is no slot to name in a command; this is
 // asked "may he", and without an answer the rule simply does not apply.
 func (mw *mapWorld) wearAllows(code data.ItemCode) bool {
-	t := mw.invParty.table
+	return wearAdmits(mw.invParty.table, mw.invParty.mage, code)
+}
+
+// wearAdmits is the wear rule asked of a mage or a fighter.
+func wearAdmits(t *mapload.Table, mage bool, code data.ItemCode) bool {
 	if t == nil {
 		return true
 	}
-	allowed, _ := data.AllowsItem(code, mw.invParty.mage, t.Weapons, t.Shields, t.Armors)
+	allowed, _ := data.AllowsItem(code, mage, t.Weapons, t.Shields, t.Armors)
 	return allowed
 }
 
@@ -4444,6 +4448,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	equipped := mw.queuedEquipActors()
 	heroes := mw.sessionWorn()
 	lives := mw.heroLives()
+	mw.applyLayerOrders()
 	applied := len(mw.pending)
 	queued := slices.Clone(mw.pending)
 	mw.pending = mw.pending[:0]

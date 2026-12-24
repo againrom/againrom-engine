@@ -240,6 +240,10 @@ const (
 	// milliseconds of real time the ticks did not count pass on the time limit
 	// of every open delivery. It is applied before entity lookup.
 	KindPassInnTime uint8 = 0x52
+	// KindWearLayer is an Againrom command with no original opcode: Entity puts
+	// on or takes off the clothing layer whose item code Spell holds. The driver
+	// keeps the layers and applies it before the step; the World passes it by.
+	KindWearLayer uint8 = 0x55
 )
 
 // OrderGuard, OrderStandGround and OrderSupport are the values KindGroupStance's

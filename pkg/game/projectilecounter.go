@@ -30,6 +30,16 @@ func (c *projectileCounter) detach() {
 	}
 }
 
+// openingProjectiles is the count the fresh map r asks for starts its shots at:
+// the one the program keeps, and 0 on a network game's map, whose machines have
+// each run maps of their own before.
+func (r missionRequest) openingProjectiles(kept *projectileCounter) uint16 {
+	if r.fill.random != nil {
+		return 0
+	}
+	return kept.value()
+}
+
 func seedProjectileCounter(w *sim.World, f *gameFiles, counter uint16) {
 	if w == nil || !f.projectileCounter {
 		return

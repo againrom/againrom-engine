@@ -528,7 +528,7 @@ func startSeated(r *missionRequest, mv *MapView, addr string, diff mapload.Diffi
 // resume restores, commit, and install the seams.
 func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	if r.fresh() {
-		r.projectileCounter = ports.projectiles.value()
+		r.projectileCounter = r.openingProjectiles(ports.projectiles)
 	}
 	addr, diff, err := r.fill.admit(ports.rules(), r)
 	if err != nil {
@@ -638,7 +638,7 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	// Commit fresh selection with the driver; LOAD keeps its validated campaign.
 	commitDriver := func() {
 		if r.fresh() {
-			seedProjectileCounter(ms.World, mw.files(), ports.projectiles.value())
+			seedProjectileCounter(ms.World, mw.files(), r.openingProjectiles(ports.projectiles))
 		}
 		if r.fresh() && r.town != nil && r.town.progress != nil && !r.town.missionIdentity(r.n, tableMissions(ports.install.missionTable())).guest {
 			r.town.selectMission(r.n)

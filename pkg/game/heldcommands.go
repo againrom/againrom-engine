@@ -153,6 +153,7 @@ func (mw *mapWorld) applyHeld() sim.Report {
 	if mw.lockstep != nil {
 		return sim.Report{}
 	}
+	equipped := mw.queuedEquipActors()
 	var held []sim.Command
 	kept := make([]sim.Command, 0, len(mw.pending))
 	ignored := make([]bool, 0, len(mw.pending))
@@ -165,7 +166,11 @@ func (mw *mapWorld) applyHeld() sim.Report {
 		ignored = append(ignored, i < len(mw.pendingIgnored) && mw.pendingIgnored[i])
 	}
 	mw.pending, mw.pendingIgnored = kept, ignored
-	return sim.StepHeld(mw.world, held, &mw.deals)
+	mw.world.SetEquipmentClassRule(mw.equipmentClassRule(equipped))
+	report := sim.StepHeld(mw.world, held, &mw.deals)
+	mw.world.SetEquipmentClassRule(nil)
+	mw.redressEquipped(equipped)
+	return report
 }
 
 // pageFlight is one command of the local page in flight: its ticket, and the

@@ -56,6 +56,30 @@ func (mw *mapWorld) activeLayers(id sim.EntityID) []uint16 {
 	return mapload.ActiveLayers(member.Layers, carried)
 }
 
+// orderLayer is the inventory's gesture on a layer item. In a network game it
+// is an order of the turn, so every machine changes the hero in the same tick.
+func (mw *mapWorld) orderLayer(id sim.EntityID, layer mapload.ModItem) {
+	if mw.lockstep != nil {
+		mw.pending = append(mw.pending, sim.WearLayer(id, layer.Code))
+		return
+	}
+	mw.toggleLayer(id, layer)
+}
+
+// applyLayerOrders toggles, before the step, the layers the queued orders name
+// whose unit is still in the pack; settleWorn derives the numbers after it.
+func (mw *mapWorld) applyLayerOrders() {
+	for i, c := range mw.pending {
+		if c.Kind != sim.KindWearLayer || i < len(mw.pendingIgnored) && mw.pendingIgnored[i] || mw.mission == nil {
+			continue
+		}
+		carried, _ := mw.world.Carried(c.Entity)
+		if layer, ok := mapload.LayerItem(mw.mission.table, c.Spell); ok && slices.Contains(carried, c.Spell) {
+			mw.toggleLayer(c.Entity, layer)
+		}
+	}
+}
+
 // toggleLayer wears the layer item, or takes it off when it is already worn. A
 // layer is one unit of the pack item that stays in the pack, so its weight is
 // the pack's. Wearing replaces the layer already worn at the same anchor and
@@ -69,10 +93,10 @@ func (mw *mapWorld) toggleLayer(id sim.EntityID, layer mapload.ModItem) {
 	}
 	worn := slices.Clone(mw.activeLayers(id))
 	e, ok := mw.entity(id)
-	mayWear := ok && e.ActorLoad.Source.Class == 0 && mw.wearAllows(data.ItemCode(layer.Code))
-	next, refusal := toggleWornLayer(worn, layer, mw.invParty.table, mayWear)
+	mayWear := ok && e.ActorLoad.Source.Class == 0 && wearAdmits(mw.mission.table, member.Mage, data.ItemCode(layer.Code))
+	next, refusal := toggleWornLayer(worn, layer, mw.mission.table, mayWear)
 	member.Layers = next
-	if refusal != "" {
+	if refusal != "" && mw.playerMayManage(id, false) {
 		mw.refuseLayer()
 	}
 }

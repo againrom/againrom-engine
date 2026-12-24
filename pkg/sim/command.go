@@ -317,6 +317,11 @@ func WearCarried(hero EntityID, ticket uint32) Command {
 // PassInnTime is ms milliseconds of real time on the open deliveries' limits.
 func PassInnTime(ms int32) Command { return Command{Kind: KindPassInnTime, X: ms} }
 
+// WearLayer has actor put on the clothing layer of item code, or take it off.
+func WearLayer(actor EntityID, code uint16) Command {
+	return Command{Kind: KindWearLayer, Entity: actor, Spell: code}
+}
+
 // OpenInn is the Inn's entry for visit at the given privilege.
 func OpenInn(v BuildingVisit, privilege byte) Command {
 	return Command{Kind: KindOpenInn, Entity: v.Entity, X: int32(uint32(v.Structure)), Y: int32(v.Town), Spell: uint16(v.Class), Group: uint32(privilege)}

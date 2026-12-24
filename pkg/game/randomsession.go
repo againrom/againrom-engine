@@ -94,9 +94,11 @@ func (f *FrontEnd) randomSessionNow() random.Session {
 }
 
 // liveRandom answers the live mission's World while it runs on the
-// original's generator: the holder of the shared stream.
+// original's generator: the holder of the shared stream. A network game's World
+// holds none: what one machine draws for its own music and pages must not move
+// the World's generator on that machine alone.
 func (f *FrontEnd) liveRandom() random.Shared {
-	if f.live == nil || f.live.world == nil || f.live.world.RandomMode() != random.Original {
+	if f.live == nil || f.live.world == nil || f.live.lockstep != nil || f.live.world.RandomMode() != random.Original {
 		return nil
 	}
 	return f.live.world

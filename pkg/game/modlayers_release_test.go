@@ -395,10 +395,10 @@ func TestReleaseModLayersInTheMissionInventory(t *testing.T) {
 		return out
 	}
 	posted := len(messages())
-	mw.invParty.mage = true
+	mw.missionPartyMember(id).Mage = true
 	mw.enqueueEquip(cell(cloak))
 	mw.tick()
-	mw.invParty.mage = false
+	mw.missionPartyMember(id).Mage = false
 	if got := releaseEntity(t, mw, id).Defence - baseline.Defence; got != 7 || len(mw.activeLayers(id)) != 2 {
 		t.Fatalf("a refused cloak changed defence to +%d, layers %v", got, mw.activeLayers(id))
 	}
