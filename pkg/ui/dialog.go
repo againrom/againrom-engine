@@ -128,7 +128,7 @@ type Dialog struct {
 	// is empty.
 	ButtonLabel, SecondaryButtonLabel string
 	SecondaryDisabled                 bool
-	// Focus is the button under the keyboard focus: 1 Button, 2
+	// Focus is the button or the answer under the keyboard focus: 1 Button, 2
 	// SecondaryButton, 0 neither.
 	Focus int
 	// FirstLine is the first wrapped line drawn, Scrollbar the scroll bar
@@ -322,7 +322,8 @@ func drawDialogParts(dst *image.RGBA, f *text.Font, frames []*image.RGBA, s Dial
 	for i, r := range l.Answers {
 		answer := s.answer(i)
 		inside := pointerOK && pointer.In(r)
-		b := pushButton{Rect: r, Label: answer.Label, Hover: inside, Inside: inside, Disabled: answer.Disabled || answer.DisabledLook}
+		b := pushButton{Rect: r, Label: answer.Label, Hover: inside, Inside: inside, Focus: s.Focus == i+1,
+			Disabled: answer.Disabled || answer.DisabledLook}
 		if s.Latch != nil {
 			b.Pressed = s.Latch.Pressed(i)
 		}

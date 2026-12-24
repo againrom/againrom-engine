@@ -377,10 +377,10 @@ type ShopHolder interface {
 	ShopThingAt(at ShopControl, thing any) (ShopControl, bool)
 }
 
-// TownClickSounds reports whether the town follows the first game's click
-// model: the tip Close and dialogue page presses request click01 and the
-// tavern and school button releases request none. A town that does not
-// implement it clicks on those releases only.
+// TownClickSounds reports whether the town's tavern and school buttons request
+// only their rooms' own sounds, as the first game's do (TOWN-548, TAVERN-028,
+// TOWN-551). The buttons of another town click; the second game's inn is no
+// such room, it stands in the square (R2-ENGINE-3930).
 type TownClickSounds interface {
 	TownClickSounds() bool
 }

@@ -96,7 +96,7 @@ func (f *flow) showHallOfFame() {
 	}
 	f.ending = f.endingSeams.hallSource()
 	f.hallFromMenu = true
-	f.endingPage, f.endingTop, f.endingFocus, f.endingPress = 2, 0, 0, buttonLatch{}
+	f.endingPage, f.endingTop, f.endingPress = 2, 0, windowRun{}
 	f.clearMessage()
 	f.setScreen(ScreenEnding)
 }
@@ -111,7 +111,7 @@ func (f *flow) showCampaignEnding() bool {
 	}
 	f.ending = view
 	f.hallFromMenu = false
-	f.endingPage, f.endingTop, f.endingFocus, f.endingPress = 2, 0, 0, buttonLatch{}
+	f.endingPage, f.endingTop, f.endingPress = 2, 0, windowRun{}
 	f.clearMessage()
 	// The ending runs the credits and then the hall (FAME-029). Without a
 	// credits roll the ending's own text page stands in for it.
@@ -146,7 +146,7 @@ func (f *flow) endingToHall() {
 			f.ending = view
 		}
 	}
-	f.endingPage, f.endingTop, f.endingFocus, f.endingPress = 2, 0, 0, buttonLatch{}
+	f.endingPage, f.endingTop, f.endingPress = 2, 0, windowRun{}
 }
 
 // endingLeave ends the campaign: the terminal route resets it and returns to
@@ -218,61 +218,55 @@ func (a *App) stepEnding(in appInput) {
 		f.endingPress.Clear()
 		return
 	}
-	buttons := f.endingButtons()
-	if in.Down || in.PaneMode {
-		f.endingFocus = (f.endingFocus + 1) % len(buttons)
-	}
-	if in.Up {
-		f.endingFocus = (f.endingFocus + len(buttons) - 1) % len(buttons)
-	}
+	window := f.endingWindow()
+	window.Sound = a.endingClick
+	f.endingPress.keys(window, in)
 	rows, count := f.endingRows()
 	keys := in
 	keys.Up, keys.Down = false, false // the arrows move the button focus
 	f.endingTop = textTop(endingList, keys, f.endingTop, count, max(0, len(rows)-count))
-	if in.Enter {
-		f.endingActivate(f.endingFocus)
+	if id, enter := f.endingPress.enter(window, in); enter {
+		f.endingActivate(id)
 		return
 	}
 	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
-	hit := -1
-	if ok {
-		for i := range buttons {
-			if p.In(f.endingButtonRect(i)) {
-				hit = i
-				break
-			}
-		}
-	}
+	hit, over := window.at(p, ok)
 	// The art's button shows only under the pointer, pressed while the left
 	// button is down there (MENU-533, R2-ENGINE-6061).
 	f.endingOK = 0
-	if hit == 0 && f.hallHasArtButton() {
+	if over && f.hallHasArtButton() {
 		f.endingOK = 1
 		if in.PrimaryPressed || in.Viewer.PrimaryDown {
 			f.endingOK = 2
 		}
 	}
-	if in.buttonPress() {
-		f.endingPress.Press(hit, hit >= 0)
-		if hit >= 0 {
-			f.endingFocus = hit
-		}
-		// The press on OK sounds unless ok.wav plays (VIDEO-SFX-060).
-		if hit == 0 && f.endingPage == 2 {
-			a.hallSounds.RequestFor("hall-of-fame", a.soundPlayer, a.namedSounds(), a.interfaceGenerator.OKSound())
-		}
+	if id, activate := f.endingPress.point(window, in, hit, over); activate {
+		f.endingActivate(id)
 	}
-	if in.PrimaryReleased {
-		if ok && f.hallHasArtButton() && p.In(hallEndRect) {
-			f.endingActivate(0)
-			return
-		}
-		_, activate := f.endingPress.Release(hit, hit >= 0)
-		if activate {
-			a.playUISound(UISoundCommonControl)
-			f.endingActivate(hit)
-		}
+}
+
+// endingWindow is the ending page's buttons; the arrows walk them too. The
+// hall with its art ends on any release over its button (FAME-029, FAME-031,
+// MENU-533, R2-ENGINE-6061).
+func (f *flow) endingWindow() windowSpec {
+	s := windowSpec{Arrows: true}
+	if f.hallHasArtButton() {
+		s.Release = releaseAlone
 	}
+	for i := range f.endingButtons() {
+		s.Controls = append(s.Controls, controlSpec{ID: i, Rect: f.endingButtonRect(i)})
+	}
+	return s
+}
+
+// endingClick is the sound of a press on an ending button. The hall's Ok asks
+// for ok.wav, unless it plays (VIDEO-SFX-060, MENU-533).
+func (a *App) endingClick(id int) {
+	if id == 0 && a.flow.endingPage == 2 {
+		a.hallSounds.RequestFor("hall-of-fame", a.soundPlayer, a.namedSounds(), a.interfaceGenerator.OKSound())
+		return
+	}
+	a.controlClick(id)
 }
 
 func (a *App) endingPaint() *savePaint {
@@ -335,13 +329,14 @@ func (a *App) endingPaint() *savePaint {
 	if f.endingPage == 2 && !f.hallFromMenu && f.ending.HasScore && !f.ending.Recorded {
 		label(w.PendingHall, 145, 380, 342)
 	}
+	focus := f.endingPress.focused(f.endingWindow())
 	for i, name := range f.endingButtons() {
 		if f.endingPage == 2 && len(f.ending.Hall) <= 10 && f.ending.HallBackground != nil {
 			continue
 		}
 		r := f.endingButtonRect(i)
 		border := gameMenuText
-		if i == f.endingFocus {
+		if i == focus {
 			border = saveFocusColor
 		}
 		drawFrame(p.pix, panelFrame(r, pickerBackground, border))
@@ -410,7 +405,7 @@ func (a *App) headlessEnding(target string) error {
 	if index < 0 {
 		return fmt.Errorf("ending has no control %q", target)
 	}
-	for i := 0; i < len(labels) && a.flow.endingFocus != index; i++ {
+	for i := 0; i < len(labels) && a.flow.endingPress.focused(a.flow.endingWindow()) != index; i++ {
 		if err := a.HeadlessKey("down"); err != nil {
 			return err
 		}

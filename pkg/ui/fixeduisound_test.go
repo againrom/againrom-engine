@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"image"
 	"reflect"
 	"testing"
 
@@ -72,7 +73,10 @@ func TestCommonActivationPrecedesActionAndOptionsActionSevenTestsSword(t *testin
 	a.SetAudio(rec, fixedUISoundBank())
 
 	calledAfter := -1
-	a.activatePicker(a.flow.picker, func() { calledAfter = len(rec.plays) })
+	row := func(image.Point) (int, bool) { return 0, true }
+	for _, in := range []appInput{{PrimaryPressed: true}, {PrimaryReleased: true}} {
+		a.stepList(in, a.flow.picker, row, func() { calledAfter = len(rec.plays) })
+	}
 	if calledAfter != 1 || !reflect.DeepEqual(playedUISlots(rec), []int{2}) {
 		t.Fatalf("common activation: plays=%v, action observed %d prior plays", playedUISlots(rec), calledAfter)
 	}
@@ -87,7 +91,7 @@ func TestCommonActivationPrecedesActionAndOptionsActionSevenTestsSword(t *testin
 		t.Fatal("sound-options page has no action 7 test row")
 	}
 	a.chooseGameMenu()
-	if got, want := playedUISlots(rec), []int{2, 100}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("options test played %v, want common click then slot 100: %v", got, want)
+	if got, want := playedUISlots(rec), []int{100}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("options test played %v, want slot 100 alone, the press having clicked: %v", got, want)
 	}
 }

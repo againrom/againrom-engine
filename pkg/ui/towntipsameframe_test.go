@@ -86,11 +86,7 @@ func TestTownTipSameFrameClickActsOnItsControl(t *testing.T) {
 			if r.closed(town) != 1 || a.townTipPress.Holds() {
 				t.Errorf("%s clicks=%v: a same-frame Close click closed %d time(s), latch held %v; want 1 and clear", r.name, clicks, r.closed(town), a.townTipPress.Holds())
 			}
-			want := 0
-			if clicks {
-				want = 1
-			}
-			wantClicks(t, rec, want, r.name+" same-frame Close click")
+			wantClicks(t, rec, 1, r.name+" same-frame Close click")
 
 			toggleAt, ok := sampleInside(TipPanelToggleRect(r.rect))
 			if !ok {

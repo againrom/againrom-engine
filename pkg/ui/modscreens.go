@@ -21,9 +21,9 @@ type modScreenState struct {
 	back      Screen
 	returnRow int
 	top       int
-	backPress buttonLatch
+	backPress windowRun
 	hover     int
-	press     buttonLatch
+	press     windowRun
 	bar       scrollBarInput
 	// pending is the 1-based index of the action entry whose confirming page is
 	// open, zero for none.
@@ -151,7 +151,7 @@ func (f *flow) openModScreen(i int, back Screen, row int) {
 		return
 	}
 	f.modUI.open, f.modUI.back, f.modUI.returnRow = i, back, row
-	f.modUI.top, f.modUI.backPress, f.modUI.bar = 0, buttonLatch{}, scrollBarInput{}
+	f.modUI.top, f.modUI.backPress, f.modUI.bar = 0, windowRun{}, scrollBarInput{}
 	f.clearMessage()
 	f.setScreen(ScreenMod)
 }
@@ -159,8 +159,8 @@ func (f *flow) openModScreen(i int, back Screen, row int) {
 // closeModScreen returns to the screen the mod screen was opened from.
 func (f *flow) closeModScreen() {
 	back := f.modUI.back
-	f.modUI.open, f.modUI.top, f.modUI.backPress = -1, 0, buttonLatch{}
-	f.modUI.hover, f.modUI.press = 0, buttonLatch{}
+	f.modUI.open, f.modUI.top, f.modUI.backPress = -1, 0, windowRun{}
+	f.modUI.hover, f.modUI.press = 0, windowRun{}
 	f.clearMessage()
 	if back == ScreenGameMenu {
 		f.setScreen(ScreenGameMenu)
@@ -440,8 +440,8 @@ func (a *App) stepModScreen(in appInput) {
 		return
 	}
 	f.modUI.top = textTop(modScreenList, in, f.modUI.top, a.modVisibleLines(), a.modMaxTop())
-	if in.Enter {
-		a.playUISound(UISoundCommonControl)
+	window := windowSpec{Controls: []controlSpec{{Rect: modBackButton}}, Sound: a.controlClick}
+	if _, enter := f.modUI.backPress.enter(window, in); enter {
 		f.closeModScreen()
 		a.syncViewerLayout()
 		return
@@ -455,16 +455,10 @@ func (a *App) stepModScreen(in appInput) {
 			return
 		}
 	}
-	onBack := inFrame && p.In(modBackButton)
-	if in.buttonPress() {
-		f.modUI.backPress.Press(0, onBack)
-	}
-	if in.PrimaryReleased {
-		if _, activated := f.modUI.backPress.Release(0, onBack); activated {
-			a.playUISound(UISoundCommonControl)
-			f.closeModScreen()
-			a.syncViewerLayout()
-		}
+	id, onBack := window.at(p, inFrame)
+	if _, activated := f.modUI.backPress.point(window, in, id, onBack); activated {
+		f.closeModScreen()
+		a.syncViewerLayout()
 	}
 }
 
@@ -504,21 +498,18 @@ func (a *App) stepModMenu(in appInput) bool {
 	if len(idx) == 0 {
 		return false
 	}
-	hit := 0
-	if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
-		for k, r := range modMenuEntryRects(len(idx)) {
-			if p.In(r) {
-				hit = k + 1
-			}
-		}
+	window := windowSpec{Sound: a.controlClick}
+	for k, r := range modMenuEntryRects(len(idx)) {
+		window.Controls = append(window.Controls, controlSpec{ID: k + 1, Rect: r})
 	}
+	hit, _ := window.at(a.windowToNativeFrame(in.CursorX, in.CursorY))
 	if hit != f.modUI.hover {
 		f.modUI.hover = hit
 		a.hasMenu = false
 	}
 	switch {
 	case in.buttonPress() && hit != 0:
-		f.modUI.press.Press(hit, true)
+		f.modUI.press.press(window, in, hit, true)
 		a.hasMenu = false
 		a.sel.Move(0)
 		return true
@@ -526,7 +517,6 @@ func (a *App) stepModMenu(in appInput) bool {
 		_, activated := f.modUI.press.Release(hit, hit != 0)
 		a.hasMenu = false
 		if activated {
-			a.playUISound(UISoundCommonControl)
 			f.openModScreen(idx[hit-1], ScreenMenu, 0)
 		}
 		return true

@@ -9,6 +9,7 @@ import (
 
 	"againrom/internal/synth"
 	"againrom/pkg/base"
+	"againrom/pkg/render/latch"
 	"againrom/pkg/render/menu"
 )
 
@@ -181,9 +182,32 @@ func stState(sel int, pressed bool) menu.State {
 	return menu.State{Selected: sel, Pressed: pressed}
 }
 
-func stFresh() *menu.Selection { return &menu.Selection{} }
+// stMenu is the button under the cursor and the held press, as the menu's
+// window keeps them.
+type stMenu struct {
+	hit   int
+	press latch.Latch
+}
 
-func stWantState(t *testing.T, ctx string, s *menu.Selection, wantSel int, wantPressed bool) {
+func (s *stMenu) Move(hit int)      { s.hit = hit }
+func (s *stMenu) Press(hit int)     { s.hit = hit; s.press.Press(hit, hit != 0) }
+func (s *stMenu) State() menu.State { return menu.StateOf(s.hit, s.press) }
+func (s *stMenu) Release(hit int) int {
+	s.hit = hit
+	if at, ok := s.press.Release(hit, true); ok {
+		return at
+	}
+	return 0
+}
+
+func (s *stMenu) Latched() int {
+	b, _ := s.press.Latched()
+	return b
+}
+
+func stFresh() *stMenu { return &stMenu{} }
+
+func stWantState(t *testing.T, ctx string, s *stMenu, wantSel int, wantPressed bool) {
 	t.Helper()
 	got := s.State()
 	if got.Selected != wantSel || got.Pressed != wantPressed {
@@ -208,7 +232,7 @@ func TestSelectionAndCompose(t *testing.T) {
 	// -----------------------------------------------------------------------
 
 	t.Run("zero value selects nothing", func(t *testing.T) {
-		var s menu.Selection
+		var s stMenu
 		stWantState(t, "zero value", &s, 0, false)
 		if got := s.Latched(); got != 0 {
 			t.Errorf("zero value: Latched() = %d, want 0", got)

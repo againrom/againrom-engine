@@ -181,7 +181,7 @@ func NewSavePage(row SavePageProfile, page SavePage) SavePage {
 // FileBrowserPageProfile is the file browser row.
 func FileBrowserPageProfile() SavePageProfile {
 	return SavePageProfile{rule: &fileRules, overwriteQuestion: true,
-		pageSounds: pageSounds{controlSound: true}, wheel: saveListFocused, hoverWheel: saveListHover}
+		wheel: saveListFocused, hoverWheel: saveListHover}
 }
 
 // SlotListPageProfile is the slot list row: a list of saves and label-and-slot
@@ -192,10 +192,10 @@ func SlotListPageProfile() SavePageProfile {
 }
 
 // AskingSlotListPageProfile is the slot list row whose Ok asks before it
-// overwrites a file. Its controls sound.
+// overwrites a file.
 func AskingSlotListPageProfile() SavePageProfile {
 	row := SlotListPageProfile()
-	row.overwriteQuestion, row.controlSound = true, true
+	row.overwriteQuestion = true
 	return row
 }
 
@@ -295,10 +295,9 @@ type SavePage struct {
 
 // pageSounds are the sounds a page's controls request: pressSounds and
 // releaseSounds name the bank member a control requests at its taken press
-// and at its activating release; controlSound adds the common control sound
-// at every activating release.
+// and at its activating release (MENU-554, R2-ENGINE-3932). A page that names none
+// clicks at every press, as the buttons of every window.
 type pageSounds struct {
-	controlSound               bool
 	pressSounds, releaseSounds map[saveControl]string
 }
 
@@ -306,6 +305,8 @@ type pageSounds struct {
 func (s pageSounds) pressed(a *App, c saveControl) {
 	if member := s.pressSounds[c]; member != "" {
 		a.requestInterfaceSound(member)
+	} else if len(s.pressSounds) == 0 {
+		a.controlClick(int(c))
 	}
 }
 
@@ -313,9 +314,6 @@ func (s pageSounds) pressed(a *App, c saveControl) {
 func (s pageSounds) released(a *App, c saveControl) {
 	if member := s.releaseSounds[c]; member != "" {
 		a.requestInterfaceSound(member)
-	}
-	if s.controlSound {
-		a.playUISound(UISoundCommonControl)
 	}
 }
 

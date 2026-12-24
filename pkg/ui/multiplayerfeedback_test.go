@@ -57,8 +57,8 @@ func TestMultiplayerPageControlsShowTheirStatesAndSounds(t *testing.T) {
 				}
 				return image.Pt(x, y)
 			}
-			if v := a.flow.loadView(); v.page.controlSound {
-				t.Error("the character page's controls request the common control sound; the second game's Load page requests none")
+			if v := a.flow.loadView(); len(v.page.pressSounds) == 0 {
+				t.Error("the character page names no press sounds of its own, so its controls would click")
 			}
 			plaque := func(i int) image.Rectangle { return l.Detail.Commands[i].Rect.Rectangle() }
 			for _, row := range []struct {

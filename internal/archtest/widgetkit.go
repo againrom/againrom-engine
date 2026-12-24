@@ -31,7 +31,7 @@ import (
 
 // A PRESS LATCH is a struct field in pkg/ui or pkg/render named press or
 // ending in Press. Outside the kit and the latch package its type is the kit
-// latch (buttonLatch or latch.Latch) unless widgetLatchDebt or
+// latch (buttonLatch, windowRun or latch.Latch) unless widgetLatchDebt or
 // widgetNotALatch names it.
 
 // A list entry that no longer matches is a violation, so each list only
@@ -318,7 +318,7 @@ func checkPressField(name string, field *ast.Field, at func(ast.Node) string, se
 func kitLatchType(e ast.Expr) bool {
 	switch t := e.(type) {
 	case *ast.Ident:
-		return t.Name == "buttonLatch"
+		return t.Name == "buttonLatch" || t.Name == "windowRun"
 	case *ast.SelectorExpr:
 		x, ok := t.X.(*ast.Ident)
 		return ok && x.Name == "latch" && t.Sel.Name == "Latch"

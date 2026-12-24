@@ -273,7 +273,7 @@ func (a *App) stepModMismatch(v pageView, in appInput) {
 	}
 	l := w.layout(font, v.page.Panel)
 	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
-	if _, closed := w.step(in, p, ok, l, len(w.noticeLines(font, l, a.modMismatchDisplay))); closed {
+	if _, closed := a.stepDialog(w, in, p, ok, l, len(w.noticeLines(font, l, a.modMismatchDisplay))); closed {
 		a.flow.closeModMismatch()
 	}
 }

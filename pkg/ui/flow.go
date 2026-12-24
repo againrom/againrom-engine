@@ -355,23 +355,23 @@ type flow struct {
 	fpsShown bool
 	// openingStart marks a New Game whose first mission waits behind a
 	// world-map passage; the viewer that arrival enters starts the campaign.
-	openingStart                       bool
-	ambientDue                         time.Time // next bird or animal call of the program's run
-	endingSeams                        endingSeams
-	hallFromMenu                       bool
-	menuArt                            *MenuPanelArt
-	helpScroll                         *helpScrollArt
-	questPress                         buttonLatch
-	questTop                           int
-	questBar                           scrollBarInput
-	ending                             EndingView
-	endingPage, endingTop, endingFocus int
-	endingPress                        buttonLatch
-	endingOK                           hallOK
-	screen                             Screen
-	picker                             *Picker
-	load                               MapLoader
-	viewer                             *Viewer
+	openingStart          bool
+	ambientDue            time.Time // next bird or animal call of the program's run
+	endingSeams           endingSeams
+	hallFromMenu          bool
+	menuArt               *MenuPanelArt
+	helpScroll            *helpScrollArt
+	questPress            windowRun
+	questTop              int
+	questBar              scrollBarInput
+	ending                EndingView
+	endingPage, endingTop int
+	endingPress           windowRun
+	endingOK              hallOK
+	screen                Screen
+	picker                *Picker
+	load                  MapLoader
+	viewer                *Viewer
 	// kept goes from a dropped viewer into the next map's viewer.
 	kept missionCarry
 
@@ -661,7 +661,7 @@ type flow struct {
 	menuSurface gameMenuSurface
 	menuPage    gameMenuPage
 	// menuPress is the menu buttons' press latch (MENU-116).
-	menuPress   buttonLatch
+	menuPress   windowRun
 	menuContext GameMenuContext
 	// diplomacy is the Diplomacy Settings window's local copy of the
 	// context's relations while the window is open; OK keeps it.
@@ -884,7 +884,7 @@ func (f *flow) setScreen(s Screen) {
 	f.dropCarry(s)
 	if s == ScreenMap {
 		f.ending = EndingView{}
-		f.endingPage, f.endingTop, f.endingFocus, f.endingPress = 0, 0, 0, buttonLatch{}
+		f.endingPage, f.endingTop, f.endingPress = 0, 0, windowRun{}
 	}
 	if exit := screenHandlers[s].Cursor; exit != "" {
 		f.surfaceTransition(exit)

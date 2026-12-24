@@ -149,9 +149,11 @@ func (c *connection) edit(keys TextInputKeys) {
 }
 
 // field is the open box's field as drawn: the text's end that fits, the
-// caret after the typed text; display turns the text into the font's bytes.
+// caret after the typed text while the field has the focus; display turns the
+// text into the font's bytes.
 func (c *connection) field(font *text.Font, phase bool, display func(string) string) *dialogEdit {
-	e := editField{Rect: connectFieldRect, TextH: listFallbackPitch - listPitchExtra, Focus: true, Phase: phase}
+	focus := c.run.press.focused(c.run.window()) == dialogField
+	e := editField{Rect: connectFieldRect, TextH: listFallbackPitch - listPitchExtra, Focus: focus, Phase: phase}
 	value := display(c.address)
 	shown, caret := value, min(c.caret, len(value))
 	if font != nil {
@@ -232,12 +234,12 @@ func (f *flow) openConnection(character string) {
 // showConnection shows the box of stage, connectClosed none.
 func (f *flow) showConnection(stage connectStage) {
 	c := &f.loadUI.connect
-	c.stage, c.run = stage, dialogRun{Dialog: f.connectionDialog(stage)}
+	c.stage, c.run = stage, dialogRun{Dialog: f.connectionDialog(stage), fielded: stage == connectSettings}
 	c.selectRun = dialogRun{}
 	if stage == connectSettings {
 		// TCP/IP Settings stands over Select Connection, which stays
 		// visible behind it (DIV-6200).
-		c.selectRun = dialogRun{Dialog: f.connectionDialog(connectSelect)}
+		c.selectRun = dialogRun{Dialog: f.connectionDialog(connectSelect), under: true}
 	}
 	c.caret = utf8.RuneCountInString(c.address)
 	if stage == connectClosed {
@@ -367,6 +369,13 @@ func (f *flow) cancelConnection() {
 	f.answerConnection(len(f.loadUI.connect.run.Answers) - 1)
 }
 
+// textKeyed reports a tick's key for a line of text.
+func textKeyed(in appInput) bool {
+	keys := textInputKeys(in)
+	keys.Ctrl = false
+	return keys != (TextInputKeys{})
+}
+
 // stepConnection drives the open box: TCP/IP Settings' field takes the
 // typed and editing keys, and an answer moves along the boxes.
 func (a *App) stepConnection(v pageView, in appInput) {
@@ -375,8 +384,8 @@ func (a *App) stepConnection(v pageView, in appInput) {
 	if !c.open() {
 		return
 	}
-	if keys := textInputKeys(in); c.fielded() && !in.Unfocused && keys != (TextInputKeys{}) {
-		c.edit(keys)
+	if c.fielded() && !in.Unfocused && textKeyed(in) {
+		c.edit(textInputKeys(in))
 	}
 	font := a.flow.menuFont
 	l := c.run.layout(font, v.page.Panel)
@@ -385,13 +394,7 @@ func (a *App) stepConnection(v pageView, in appInput) {
 		lines = len(c.run.noticeLines(font, l, connectDisplay))
 	}
 	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
-	c.run.took = false
-	answer, done := c.run.step(in, p, ok, l, lines)
-	// An answer that can act requests the common control sound at its mouse
-	// press (R2-ENGINE-3933); one that cannot takes no press.
-	if c.run.took {
-		a.playUISound(UISoundCommonControl)
-	}
+	answer, done := a.stepDialog(&c.run, in, p, ok, l, lines)
 	if done {
 		a.flow.answerConnection(answer)
 	}

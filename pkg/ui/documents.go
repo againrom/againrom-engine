@@ -182,13 +182,25 @@ type documentPanel struct {
 	// hover is the control under the pointer, or docNoControl; press holds
 	// while the button pressed on this panel is down, wherever it went down.
 	hover int
-	press buttonLatch
+	press windowRun
+}
+
+// documentWindow is the panel's three controls. An arrow or Ok acts on the
+// release over it, wherever on the panel the press was, and on both presses of
+// a double click (R2-ENGINE-6354). Enter is Ok (MENU-434, R2-ENGINE-5744). No
+// control sounds (MENU-594, R2-ENGINE-6444).
+func documentWindow() windowSpec {
+	s := windowSpec{First: docControlOK, Enter: docControlOK, Release: releaseAfterPress}
+	for _, r := range docControls {
+		s.Controls = append(s.Controls, controlSpec{ID: r.id, Rect: r.rect, PointerOnly: true})
+	}
+	return s
 }
 
 // pressed is the control drawn pressed: the one under the pointer while the
 // button is down (R2-ENGINE-6354), or docNoControl.
 func (p *documentPanel) pressed() int {
-	if p.press.Holds() {
+	if p.press.held() {
 		return p.hover
 	}
 	return docNoControl

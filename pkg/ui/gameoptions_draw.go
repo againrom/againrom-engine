@@ -134,7 +134,6 @@ func (a *App) gameOptionsControl(row gameMenuRow, c *settingsControl) {
 				} else {
 					minutes(1)
 				}
-				a.playUISound(UISoundCommonControl)
 			}
 		}
 	default:

@@ -27,7 +27,7 @@ func TestCheckWidgetKitNamesEachViolation(t *testing.T) {
 		{"an int press latch in render", "pkg/render/x/a.go",
 			"package x\ntype s struct{ press int }\n", "press is a press latch outside the kit"},
 		{"the kit latch", "pkg/ui/a.go",
-			"package ui\ntype s struct{ okPress buttonLatch; press latch.Latch }\n", ""},
+			"package ui\ntype s struct{ okPress buttonLatch; menuPress windowRun; press latch.Latch }\n", ""},
 		{"a field that is not a latch by name", "pkg/ui/a.go",
 			"package ui\ntype s struct{ PrimaryPressed, pressX bool }\n", ""},
 		{"a canvas button painter named as one", "pkg/ui/a.go",

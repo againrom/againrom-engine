@@ -172,7 +172,7 @@ func TestCutsceneLibraryRulesRowsAndButtonsByLayout(t *testing.T) {
 			}
 		}
 		for button, r := range map[int]image.Rectangle{movieOKButton: layout.OK.Rectangle(), movieCancelButton: layout.Cancel.Rectangle()} {
-			if got, ok := a.movieButtonAt(r.Min); !ok || got != button {
+			if got, ok := a.movieWindow().at(r.Min, true); !ok || got != button {
 				t.Errorf("%s: button %d not at its rectangle %v", game, button, r)
 			}
 		}

@@ -33,12 +33,13 @@ type listRole struct {
 	deletes func(f *flow) (func(string) bool, func(string) (func() error, error))
 	// named: the page has a name field the player edits and a row picks.
 	named bool
-	// chooses: Ok chooses the selected row, which sounds the common control
-	// and lays the viewer out again before the row's accept runs.
+	// chooses: Ok chooses the selected row and lays the viewer out again.
 	chooses bool
 	// pressOnly: a double click on a row is one more press and accepts
 	// nothing (MENU-551, R2-ENGINE-6058).
 	pressOnly bool
+	// noTab: Tab moves no focus on the role's page (MENU-550).
+	noTab bool
 	// side is what the role adds beside the list; nil adds nothing. The page
 	// reads it through the side's methods and never asks which role is open.
 	side *listSide
@@ -89,6 +90,7 @@ func characterListRole() *listRole {
 		deletes:   (*flow).characterDeletes,
 		chooses:   true,
 		pressOnly: true,
+		noTab:     true,
 	}
 }
 

@@ -72,12 +72,6 @@ func TestMissionTipClosePressRequestsClick01(t *testing.T) {
 	v.ShowMissionTip("a mission tip")
 	r := TipPanelCloseRect(v.MissionTip().Rect)
 	p := r.Min.Add(r.Max).Div(2)
-	// A dress without CloseClick, the second game's, requests nothing.
-	v.missionTipGesture(p, true, false)
-	wantClicks(t, rec, 0, "a Close press without CloseClick")
-	dress.CloseClick = true
-	v.SetMissionTipDress(dress)
-	v.ShowMissionTip("a mission tip")
 	v.missionTipGesture(image.Pt(5, 5), true, false)
 	v.missionTipGesture(image.Pt(5, 5), false, true)
 	wantClicks(t, rec, 0, "a press outside the mission tip")
@@ -200,15 +194,15 @@ func TestMissionTipOutlivesMission(t *testing.T) {
 	}
 }
 
-// TestTownDialoguePagePressRequestsClick01: a town dialogue's page button
-// press requests click01; a mission dialogue's requests nothing here
+// TestTownDialoguePagePressRequestsClick01: a dialogue's page button press
+// requests click01 in a town and in a mission, and its release nothing
 // (DIALOGUE-080 reads the town's panel).
 func TestTownDialoguePagePressRequestsClick01(t *testing.T) {
 	for _, tc := range []struct {
 		surface string
 		want    int
 		clicks  bool
-	}{{"town", 1, true}, {"town", 0, false}, {"mission", 0, true}} {
+	}{{"town", 1, true}, {"town", 1, false}, {"mission", 1, true}} {
 		f := newDialoguePointerFixture(t, tc.surface)
 		if town, ok := f.app.flow.town.(*pointerDialogueTown); ok {
 			town.clicks = tc.clicks

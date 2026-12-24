@@ -416,6 +416,7 @@ func TestAppDispatch(t *testing.T) {
 		if _, ok := a.flow.picker.RowAt(image.Pt(pickerLeft, y)); !ok {
 			t.Fatalf("fixture: no row at y=%d", y)
 		}
+		a.step(appInput{CursorX: pickerLeft, CursorY: y, PrimaryPressed: true}, now)
 		a.step(appInput{CursorX: pickerLeft, CursorY: y, PrimaryReleased: true}, now)
 
 		if got := a.flow.picker.Selection(); got != wantRow {

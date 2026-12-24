@@ -35,10 +35,9 @@ type loadWindow struct {
 	rowPressed bool
 	// doubled: a double click's second press; its release loads.
 	doubled bool
-	// pointer is where the open page last saw the pointer, once pointed: only
-	// a move gives a control the focus (pointFocus).
-	pointer image.Point
-	pointed bool
+	// place is where the open page last saw the pointer: only a move gives a
+	// control the focus (pointFocus).
+	place pointerPlace
 	// completed counts the loads that replaced the session, so presentation can
 	// tell a fresh load from an unchanged screen. It is never reset.
 	completed uint32
@@ -194,7 +193,7 @@ func (a *App) enterPage(v pageView) {
 func (a *App) submitPage(v pageView) {
 	role := v.role()
 	if role.chooses {
-		a.activatePicker(v.list, a.flow.chooseLoad)
+		a.flow.chooseLoad()
 		a.syncViewerLayout()
 		return
 	}
@@ -337,7 +336,7 @@ func (a *App) stepPageQuestion(v pageView, in appInput) {
 		l = w.layout(font, v.page.Panel)
 	}
 	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
-	answer, done := w.step(in, p, ok, l, 0)
+	answer, done := a.stepDialog(w, in, p, ok, l, 0)
 	switch {
 	case !done:
 	case answer == 0:
@@ -425,12 +424,8 @@ func (a *App) stepPage(v pageView, in appInput) {
 	if role.side.takes(a, v, in, p, ok) {
 		return
 	}
-	if in.PaneMode && len(v.page.focusOrder) != 0 {
-		delta := 1
-		if in.ShiftHeld {
-			delta = -1
-		}
-		v.moveFocus(delta)
+	if by := windowWalk(in); by != 0 && !role.noTab {
+		a.walkPage(v, by)
 		return
 	}
 	before := l.Selection()
@@ -539,7 +534,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 		}
 		v.ui.press.Press(v.latchID(c, row), took)
 		if took {
-			v.page.pressed(a, c)
+			a.pageWindow(v).ask(int(c))
 		}
 	}
 	if in.PrimaryReleased {

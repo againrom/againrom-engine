@@ -279,15 +279,16 @@ func (a *App) paintCurrentGameMenu(dst *ebiten.Image) {
 func (a *App) stepQuestObjectives(in appInput) {
 	f := a.flow
 	if in.Unfocused {
-		f.questPress, f.questBar = buttonLatch{}, scrollBarInput{}
+		f.questPress, f.questBar = windowRun{}, scrollBarInput{}
 		return
 	}
-	if in.Enter {
+	l := f.questLayout()
+	window := windowSpec{Controls: []controlSpec{{Rect: l.Button}}, Sound: a.controlClick}
+	if _, enter := f.questPress.enter(window, in); enter {
 		f.closeGameMenu()
 		f.questPress.Clear()
 		return
 	}
-	l := f.questLayout()
 	most := max(0, len(l.Lines)-l.Visible)
 	f.questTop = textTop(questList, in, f.questTop, l.Visible, most)
 	p, valid := a.windowToNativeFrame(in.CursorX, in.CursorY)
@@ -299,15 +300,8 @@ func (a *App) stepQuestObjectives(in appInput) {
 			return
 		}
 	}
-	hit := valid && p.In(l.Button)
-	if in.buttonPress() {
-		f.questPress.Press(0, hit)
-	}
-	if in.PrimaryReleased {
-		_, activate := f.questPress.Release(0, hit)
-		if activate {
-			a.playUISound(UISoundCommonControl)
-			f.closeGameMenu()
-		}
+	id, hit := window.at(p, valid)
+	if _, activate := f.questPress.point(window, in, id, hit); activate {
+		f.closeGameMenu()
 	}
 }

@@ -15,12 +15,8 @@ func (c ShopControl) isArrow() bool {
 	return false
 }
 
-// pressShopArrow scrolls on the press of arrow c and starts its repeat. The
-// second press of a double click does nothing (SHOP-356, R2-ENGINE-6081).
+// pressShopArrow scrolls on the press of arrow c and starts its repeat.
 func (a *App) pressShopArrow(c ShopControl, in appInput) {
-	if !in.buttonPress() {
-		return
-	}
 	a.shopArrow = shopArrowHold{c: c}
 	a.shopArrow.repeat.tick(in)
 	a.scrollShopArrow(c)

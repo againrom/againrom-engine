@@ -93,8 +93,8 @@ func (t townReplyPage) at(x, y int) int {
 }
 
 // stepDialogueReplies drives page v, which shows replies, and answers
-// the reply chosen this tick, or 0. Keys 1 to N choose; Up and Down move the
-// light and Enter chooses the lit reply; a primary press and release on the
+// the reply chosen this tick, or 0. Keys 1 to N choose; Tab and the arrows
+// move the light and Enter chooses the lit reply; a primary press and release on the
 // same row chooses it. Escape is not read here: it does nothing while the
 // rows stand. Every pointer edge is consumed, as the one button's are.
 func (a *App) stepDialogueReplies(v replyPage, in *appInput) int {
@@ -111,6 +111,11 @@ func (a *App) stepDialogueReplies(v replyPage, in *appInput) int {
 			lit = row
 		}
 	}
+	window := windowSpec{Arrows: true}
+	for i := range rows {
+		window.Controls = append(window.Controls, controlSpec{ID: i + 1, Disabled: v.off(i + 1)})
+	}
+	by := window.step(*in, lit)
 	chosen := 0
 	switch {
 	case in.Close || in.Unfocused:
@@ -119,22 +124,8 @@ func (a *App) stepDialogueReplies(v replyPage, in *appInput) int {
 		if d := replyDigit(*in, rows); !v.off(d) {
 			chosen = d
 		}
-	case in.Up != in.Down:
-		for range rows {
-			switch {
-			case lit == 0 && in.Up:
-				lit = rows
-			case lit == 0:
-				lit = 1
-			case in.Up:
-				lit = (lit-2+rows)%rows + 1
-			default:
-				lit = lit%rows + 1
-			}
-			if !v.off(lit) {
-				break
-			}
-		}
+	case by != 0:
+		lit = window.walk(lit, by)
 	case in.Enter && lit > 0:
 		chosen = lit
 	}

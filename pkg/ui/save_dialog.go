@@ -106,11 +106,7 @@ func (v pageView) takeFocus(c saveControl) {
 // moved over, on a page without a focus order. Leaving one changes nothing,
 // and a scroll bar never takes it (R2-ENGINE-5966, MENU-588).
 func (a *App) pointFocus(v pageView, p image.Point, ok bool, in appInput) {
-	w := v.ui
-	moved := ok && w.pointed && p != w.pointer
-	if ok {
-		w.pointer, w.pointed = p, true
-	}
+	moved := v.ui.place.moved(in, p) && ok
 	if !moved || in.Viewer.PrimaryDown || len(v.page.focusOrder) != 0 || v.confirming() {
 		return
 	}
@@ -141,15 +137,30 @@ func (v pageView) controls() []saveControl {
 	return controls
 }
 
-func (v pageView) moveFocus(delta int) {
-	controls := v.controls()
-	for i, c := range controls {
-		if c == v.edit.focus {
-			v.setFocus(controls[(i+delta+len(controls))%len(controls)])
-			return
-		}
+// pageWindow is the open page's controls. A page without a name box has no name
+// to reach, and a list that moves for nobody is passed over. The list and the
+// two lines are fields: a press on them is silent.
+func (a *App) pageWindow(v pageView) windowSpec {
+	free := len(v.page.focusOrder) == 0
+	s := windowSpec{Sound: func(id int) { v.page.pressed(a, saveControl(id)) }}
+	for _, c := range v.controls() {
+		off := a.flow.controlState(v, c).disabled ||
+			free && c == saveNameControl && v.page.NameBox.Empty() ||
+			c == saveListControl && !v.role().side.moves(a.flow)
+		s.Controls = append(s.Controls, controlSpec{ID: int(c), Disabled: off,
+			Field: c == saveListControl || c == saveNameControl || c == saveDirectoryControl})
 	}
-	v.setFocus(controls[0])
+	return s
+}
+
+// walkPage moves the focus of the open page by Tab.
+func (a *App) walkPage(v pageView, by int) {
+	c := saveControl(a.pageWindow(v).walk(int(v.edit.focus), by))
+	if len(v.page.focusOrder) == 0 {
+		v.takeFocus(c)
+		return
+	}
+	v.setFocus(c)
 }
 
 // pick fills the name field from the selected row.

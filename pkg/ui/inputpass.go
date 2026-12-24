@@ -22,7 +22,7 @@ const (
 
 // passing keeps the named groups of in and drops the rest.
 func (in appInput) passing(groups inputGroup) appInput {
-	var out appInput
+	out := appInput{tick: in.tick}
 	if groups&passCursor != 0 {
 		out.CursorX, out.CursorY = in.CursorX, in.CursorY
 		out.Viewer.CursorX, out.Viewer.CursorY = in.Viewer.CursorX, in.Viewer.CursorY

@@ -65,7 +65,7 @@ func TestReplyDownThenEnterChoosesTheLitReply(t *testing.T) {
 	for _, step := range []struct {
 		key string
 		lit int
-	}{{"down", 1}, {"down", 2}, {"down", 3}, {"down", 1}, {"up", 3}, {"up", 2}} {
+	}{{"down", 1}, {"down", 2}, {"down", 3}, {"down", 1}, {"up", 3}, {"tab", 1}, {"tab", 2}} {
 		if err := a.HeadlessKey(step.key); err != nil {
 			t.Fatal(err)
 		}

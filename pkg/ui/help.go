@@ -210,9 +210,7 @@ func (v *Viewer) helpKeys(up, down, pageUp, pageDown bool) {
 		return
 	}
 	if h.okFocus {
-		if up {
-			h.okFocus = false
-		}
+		v.helpTab(up)
 		return
 	}
 	v.helpStep(up, down, pageUp, pageDown)
@@ -245,6 +243,7 @@ func (v *Viewer) helpStep(up, down, pageUp, pageDown bool) {
 func (v *Viewer) helpTab(tab bool) {
 	if tab && v.help != nil {
 		v.help.okFocus = !v.help.okFocus
+		v.noticeHUD.pic = nil
 	}
 }
 

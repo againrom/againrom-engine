@@ -35,6 +35,15 @@ const (
 	goldFocusCount
 )
 
+// goldWindow is the editor's controls. Enter over the line is Ok
+// (R2-ENGINE-6358, MENU-093). Typing gives the line the focus (R2-ENGINE-5742).
+var goldWindow = windowSpec{First: int(goldFocusEdit), Enter: int(goldFocusAction), Arrows: true, Controls: []controlSpec{
+	{ID: int(goldFocusEdit), Field: true, Keys: func(in appInput) bool { return in.Typed != "" }}, {ID: int(goldFocusAction)}, {ID: int(goldFocusCancel)},
+}}
+
+// focused is the editor's control with the focus.
+func (g *goldState) focused() goldFocus { return goldFocus(g.press.focused(goldWindow)) }
+
 // GoldDrop is one purse request. When AtSubject is set the cell is the
 // selected inventory owner's own cell, which the tier above reads. A drag that
 // names a Primary, the one selected unit, goes to that unit's cell or to the
@@ -52,14 +61,11 @@ type goldState struct {
 	caret    int
 	selStart int
 	selEnd   int
-	focus    goldFocus
 	// used is set by the first open: a later one starts from the caret, the
 	// selection and the focus the last use left.
 	used bool
-	// pointer is the pointer's last place over the open dialog.
-	pointer      image.Point
-	pointerKnown bool
-	press        buttonLatch
+	// press is the focus, the held press and the pointer's last place.
+	press windowRun
 	// textHeld is a press on the edit line still held: a move selects.
 	textHeld  bool
 	held      uint32
@@ -208,11 +214,12 @@ func (v *Viewer) openGoldModal() {
 		return
 	}
 	g := &v.gold
-	g.open, g.text, g.press, g.pointerKnown = true, "0", buttonLatch{}, false
+	last := g.press.focused(goldWindow)
+	g.open, g.text, g.press = true, "0", windowRun{}
 	if g.used {
-		g.focus = (g.focus + 1) % goldFocusCount
+		g.press.take(goldWindow.walk(last, 1))
 	} else {
-		g.caret, g.selStart, g.selEnd, g.focus = 0, 0, 0, goldFocusEdit
+		g.caret, g.selStart, g.selEnd = 0, 0, 0
 	}
 	g.used = true
 }
@@ -221,7 +228,8 @@ func (v *Viewer) openGoldModal() {
 // open starts from.
 func (g goldState) closed() goldState {
 	return goldState{request: g.request, requested: g.requested, used: g.used,
-		caret: g.caret, selStart: g.selStart, selEnd: g.selEnd, focus: g.focus}
+		caret: g.caret, selStart: g.selStart, selEnd: g.selEnd,
+		press: windowRun{focus: g.press.focus, taken: g.press.taken}}
 }
 
 // goldInHand reports a purse drag that holds a share.
@@ -377,18 +385,18 @@ func (v *Viewer) goldControlAt(p image.Point) (goldFocus, bool) {
 
 // goldKeys are the keyboard edges the editor reads.
 type goldKeys struct {
-	Typed                                  string
-	Backspace, Delete, Home, End           bool
-	Left, Right, Tab, Enter, Escape, Shift bool
+	Typed                        string
+	Backspace, Delete, Home, End bool
+	Left, Right, Escape, Shift   bool
 }
 
-// stepGold applies one frame of editor input. A typed character gives the edit
-// the focus (R2-ENGINE-5742; MENU-433 saw the same); every other key reaches
-// it only while it holds focus, and a focused button answers Enter alone.
+// stepGold applies one frame of editor input. A typed character reaches the
+// edit from every control; every other key only while the edit holds the focus,
+// not the key that brings it there, and a focused button answers Enter alone.
 // Escape is the cancel
 // alias, Enter the action alias except on a focused cancel button.
-func (v *Viewer) stepGold(k goldKeys, unfocused bool) {
-	if !v.gold.open || unfocused {
+func (v *Viewer) stepGold(k goldKeys, in appInput) {
+	if !v.gold.open || in.Unfocused {
 		return
 	}
 	g := &v.gold
@@ -396,17 +404,9 @@ func (v *Viewer) stepGold(k goldKeys, unfocused bool) {
 		v.cancelGold()
 		return
 	}
-	if k.Tab {
-		step := goldFocus(1)
-		if k.Shift {
-			step = goldFocusCount - 1
-		}
-		g.focus = (g.focus + step) % goldFocusCount
-	}
-	if k.Typed != "" {
-		g.focus = goldFocusEdit
-	}
-	if g.focus == goldFocusEdit {
+	before := g.focused()
+	g.press.keys(goldWindow, in)
+	if g.focused() == goldFocusEdit && (before == goldFocusEdit || k.Typed != "") {
 		switch {
 		case k.Home:
 			g.move(0, k.Shift)
@@ -427,35 +427,34 @@ func (v *Viewer) stepGold(k goldKeys, unfocused bool) {
 			g.insert(k.Typed)
 		}
 	}
-	if k.Enter {
-		if g.focus == goldFocusCancel {
-			v.cancelGold()
-		} else {
-			v.submitGold()
-		}
+	if c, enter := g.press.enter(goldWindow, in); enter {
+		v.chooseGold(goldFocus(c))
 	}
 }
 
-// stepGoldPointer applies the pointer to the editor. A press focuses a control
-// and a release on the same control activates a button; a pointer move over a
-// control focuses it too.
-func (v *Viewer) stepGoldPointer(x, y int, pressed, released bool) {
+// chooseGold runs a button of the editor.
+func (v *Viewer) chooseGold(c goldFocus) {
+	if c == goldFocusCancel {
+		v.cancelGold()
+		return
+	}
+	v.submitGold()
+}
+
+// stepGoldPointer applies the pointer to the editor. A press or a move over
+// the line places its caret.
+func (v *Viewer) stepGoldPointer(in appInput) {
 	if !v.gold.open {
 		return
 	}
+	x, y, pressed, released := in.CursorX, in.CursorY, in.PrimaryPressed, in.PrimaryReleased
 	fx, fy := v.windowToFrame(x, y)
 	c, hit := v.goldControlAt(image.Pt(fx, fy))
-	at := image.Pt(x, y)
-	moved := v.gold.pointer != at
-	if hit && v.gold.pointerKnown && v.gold.pointer != at {
-		v.gold.focus = c
-	}
-	v.gold.pointer, v.gold.pointerKnown = at, true
+	moved := v.gold.press.place.at != image.Pt(x, y)
+	window := goldWindow
+	window.Sound = func(int) { v.PlayUISound(UISoundCommonControl) }
+	id, activated := v.gold.press.point(window, in, int(c), hit)
 	if pressed {
-		if hit {
-			v.gold.focus = c
-		}
-		v.gold.press.Press(int(c), hit)
 		v.gold.textHeld = hit && c == goldFocusEdit
 	}
 	if onText := hit && c == goldFocusEdit && v.font != nil; onText && (pressed || moved && v.gold.textHeld) {
@@ -466,15 +465,8 @@ func (v *Viewer) stepGoldPointer(x, y int, pressed, released bool) {
 		}), !pressed)
 	}
 	v.gold.textHeld = v.gold.textHeld && !released
-	if released {
-		if _, activated := v.gold.press.Release(int(c), hit); activated {
-			switch c {
-			case goldFocusAction:
-				v.submitGold()
-			case goldFocusCancel:
-				v.cancelGold()
-			}
-		}
+	if activated {
+		v.chooseGold(goldFocus(id))
 	}
 }
 
@@ -486,7 +478,7 @@ func (a *App) HeadlessGold() (HeadlessGoldState, bool) {
 	}
 	g := a.flow.viewer.gold
 	return HeadlessGoldState{Open: g.open, Text: g.text, Caret: g.caret, SelStart: g.selStart, SelEnd: g.selEnd,
-		Focus: goldFocusNames[g.focus%goldFocusCount], Held: g.held}, g.open || g.held != 0
+		Focus: goldFocusNames[g.focused()], Held: g.held}, g.open || g.held != 0
 }
 
 // HeadlessGoldControlPoint is a window pixel inside one editor control
@@ -533,7 +525,7 @@ func (v *Viewer) goldModalPresent() (*image.RGBA, image.Point, bool) {
 	row := v.goldBox()
 	g := v.gold
 	g.clampEdit()
-	e := editField{Rect: edit, Focus: g.focus == goldFocusEdit, Phase: v.blink.on()}
+	e := editField{Rect: edit, Focus: g.focused() == goldFocusEdit, Phase: v.blink.on()}
 	spec.Edit = &dialogEdit{Field: e}
 	if f != nil {
 		_, e.TextH = f.Measure("0")
@@ -572,7 +564,7 @@ func (v *Viewer) goldModalPresent() (*image.RGBA, image.Point, bool) {
 	}{{action, ok}, {cancel, no}} {
 		inside := pointerOK && pointer.In(b.r)
 		spec.Pushes = append(spec.Pushes, pushButton{Rect: b.r, Label: b.s, Literal: true, Hover: inside, Inside: inside,
-			Focus: g.focus == goldFocusAction+goldFocus(i), Pressed: g.press.Pressed(int(goldFocusAction) + i)})
+			Focus: g.focused() == goldFocusAction+goldFocus(i), Pressed: g.press.Pressed(int(goldFocusAction) + i)})
 	}
 	drawDialog(img, f, spec)
 	return img, box.Min, true
@@ -632,10 +624,10 @@ func (v *Viewer) packCellTap(idx int) {
 func (a *App) stepGoldModal(v *Viewer, in appInput) appInput {
 	v.stepGold(goldKeys{
 		Typed: in.Typed, Backspace: in.Backspace && !in.Viewer.Alt, Delete: in.Delete, Home: in.Home, End: in.End,
-		Left: in.Left, Right: in.Right, Tab: in.PaneMode, Enter: in.Enter, Shift: in.ShiftHeld || in.Viewer.Shift,
-	}, in.Unfocused)
+		Left: in.Left, Right: in.Right, Shift: in.ShiftHeld || in.Viewer.Shift,
+	}, in)
 	if !in.Unfocused {
-		v.stepGoldPointer(in.CursorX, in.CursorY, in.PrimaryPressed, in.PrimaryReleased)
+		v.stepGoldPointer(in)
 	}
 	return in.passing(passGoldModal)
 }

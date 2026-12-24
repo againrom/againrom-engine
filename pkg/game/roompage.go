@@ -22,9 +22,10 @@ func (v roomPageView) scene() *town.Scene {
 	return v.t.viewScene(v.d, v.room)
 }
 
-// TownClickSounds: the first game's tip Close and dialogue page presses
-// request click01 and its tavern and school buttons request none (TOWN-547,
-// TOWN-548, DIALOGUE-080); no second-game claim names these.
+// TownClickSounds: the first game's tavern and school buttons request their
+// rooms' own sounds alone (TOWN-548). The second game's inn stands in the
+// square, not here: its Exit asks for Out at the press, Get and About for
+// nothing there (R2-ENGINE-3930).
 func (t *townScreen) TownClickSounds() bool { return t.hostRules().ClickSounds }
 
 // roomEvent is an event a town host or a room page raises on a room: the

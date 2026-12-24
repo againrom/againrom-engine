@@ -74,6 +74,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] Delete on a save in the installed game's folder now says why the file stays. Before, the button was dark.
 - [ROM1] A save without a game speed loads, also one made in town, and keeps the speed you play at. Before, a town save was refused and a mission lost its view and selection.
 - [ROM2] A save without a description stands in the lists as "(no label)", as in the first game. Before, its row was empty.
+- [BASE] Tab and Shift+Tab now walk the working buttons of nearly every window, the pointer marks the button it moves over, Enter presses the marked one, and a button clicks when you press it, not when you let go. Before, each window did this in its own way. In the second game the Close button of a tip clicks too.
 
 ### For map makers and modders
 

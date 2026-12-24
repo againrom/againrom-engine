@@ -13,8 +13,8 @@ type townTipOwner struct {
 
 // townRoomPointerState is the press state a room composes with.
 type townRoomPointerState struct {
-	shopPress buttonLatch
-	tipPress  buttonLatch
+	shopPress windowRun
+	tipPress  windowRun
 	tipOwner  townTipOwner
 }
 
@@ -46,6 +46,62 @@ func shopLatchID(c ShopControl) int {
 	return int(c.Kind)<<16 | c.Index&0xffff
 }
 
+// A room of the town states the one control its picture names under the
+// pointer. No key walks a room: Tab is the mode key of its pane (TOWN-355).
+
+// townSurfaceWindow is the control of a room with a list. A cell acts at the
+// press. The school's cells and buttons alone refuse a double click's second
+// press (MENU-340, TAVERN-BUTTON-020, TOWN-344). A press asks the room for its
+// own sound; a button of a town that names none clicks.
+func (a *App) townSurfaceWindow(v TownSurfaceView, c TownSurfaceControl) windowSpec {
+	cell, button := c.Kind == TownSurfaceControlCell, c.Kind == TownSurfaceControlButton
+	return windowSpec{Controls: []controlSpec{{ID: townSurfaceLatchID(c), PointerOnly: true, AtPress: cell,
+		Double: v.Kind != TownSurfaceSchool || !cell && !button}}, Sound: func(id int) {
+		if presser, ok := a.flow.town.(TownSurfacePresser); ok {
+			presser.TownSurfacePress(c)
+		}
+		if button && !townClicks(a.flow.town) {
+			a.controlClick(id)
+		}
+	}}
+}
+
+// townSquareWindow is the square's control c: a corner of the hero's pane or a
+// door. It takes both presses of a double click. The square sounds by the
+// pointer, not by a press (TOWN-549), and a corner by its act.
+func townSquareWindow(c RoomControl) windowSpec {
+	return windowSpec{Controls: []controlSpec{{ID: townSquareLatchID(c), PointerOnly: true, Double: true}}}
+}
+
+// shopWindow is the shop's control c that is no cell. An arrow acts at the
+// press and not at the second one of a double click (SHOP-356, R2-ENGINE-6081).
+// A press asks the shop for its own sound, over a button that cannot act too
+// (SHOP-SOUND-136, R2-ENGINE-6089); an arrow asks at every scroll.
+func (a *App) shopWindow(v ShopScreenView, c ShopControl) windowSpec {
+	arrow := c.isArrow()
+	return windowSpec{DisabledSound: true, Controls: []controlSpec{{ID: shopLatchID(c), PointerOnly: true, AtPress: arrow,
+		Double: !arrow, Disabled: c.Kind == ShopControlButton && !v.Live[c.Index]}}, Sound: func(int) {
+		if presser, ok := a.flow.town.(ShopPresser); ok && !arrow {
+			presser.ShopPress(c)
+		}
+	}}
+}
+
+// stepShopControl runs an edge over the shop's control at p that is no cell.
+func (a *App) stepShopControl(v ShopScreenView, in appInput, p image.Point, inside bool) {
+	c, hit := shopScreenControlAt(v, p)
+	_, activated := a.shopButtonPress.point(a.shopWindow(v, c), in, shopLatchID(c), inside && hit)
+	switch {
+	case !activated:
+	case c.isArrow():
+		a.pressShopArrow(c, in)
+	default:
+		c.Shift = in.ShiftHeld && c.Kind != ShopControlButton
+		a.clickShop(c)
+		a.syncViewerLayout()
+	}
+}
+
 // townSurfacePressed is the control the surface latch holds.
 func (a *App) townSurfacePressed() TownSurfaceControl {
 	id, held := a.townSurfacePress.Latched()
@@ -58,7 +114,7 @@ func (a *App) townSurfacePressed() TownSurfaceControl {
 // latchTownTip latches owner's tip close button; clearTownTip drops it.
 func (a *App) latchTownTip(owner townTipOwner) {
 	a.townTipPress.Clear()
-	a.townTipPress.Press(0, true)
+	a.townTipPress.Press(int(TipControlClose), true)
 	a.townTipPressOwner = owner
 }
 
@@ -71,7 +127,7 @@ func tipPanelOwner(v TipPanelView) townTipOwner {
 	return townTipOwner{revision: v.Revision, row: v.Owner, rect: v.Rect, text: v.Text}
 }
 
-func tipPanelWithPointer(v TipPanelView, p image.Point, inside bool, press buttonLatch, owner townTipOwner) TipPanelView {
+func tipPanelWithPointer(v TipPanelView, p image.Point, inside bool, press windowRun, owner townTipOwner) TipPanelView {
 	v.Pointer, v.PointerOK = p, inside
 	v.CloseHover = inside && p.In(TipPanelCloseRect(v.Rect))
 	v.ClosePressed = press.Holds() && owner == tipPanelOwner(v)
@@ -141,49 +197,38 @@ func (a *App) stepTownTipPointer(in appInput, v TipPanelView, p image.Point, ins
 		return false
 	}
 	_, owner := a.currentTownTip()
-	pressed := false
-	if in.PrimaryPressed {
+	if in.PrimaryPressed || a.townTipPressOwner != owner {
 		a.clearTownTip()
-		if inside {
-			kind, consumed := TipPanelEventAt(v, p, true)
-			switch kind {
-			case TipControlToggle:
-				a.flow.toggleTips()
-			case TipControlClose:
-				// The Close press requests click01 with no playing test
-				// (TOWN-547).
-				if townClicks(a.flow.town) {
-					a.playUISound(UISoundCommonControl)
-				}
-				a.latchTownTip(owner)
-			}
-			// A click whose press and release arrive in one frame goes on to
-			// the release below, so its Close still acts.
-			if !in.PrimaryReleased {
-				return consumed
-			}
-			pressed = consumed
-		}
 	}
-	if in.PrimaryReleased {
-		_, armed := a.townTipPress.Release(0, a.townTipPressOwner == owner)
+	armed := a.townTipPress.Holds()
+	kind, consumed := TipControlNone, false
+	if inside {
+		kind, consumed = TipPanelEventAt(v, p, in.PrimaryPressed)
+	}
+	// A click whose press and release arrive in one frame still acts.
+	id, activated := a.townTipPress.stepTip(a.controlClick, in, kind)
+	if a.townTipPress.Holds() {
+		a.townTipPressOwner = owner
+	} else {
 		a.townTipPressOwner = townTipOwner{}
-		if inside {
-			kind, consumed := TipPanelEventAt(v, p, false)
-			if kind == TipControlClose {
-				if armed {
-					a.flow.closeTip()
-				}
-				return armed || pressed
-			}
-			// A held item let go over the text drops through to the shop
-			// (R2-ENGINE-5968).
-			held := a.shopDragArmed && a.shopDragMoved >= itemLift
-			return consumed && !held || armed || pressed
-		}
-		return armed
 	}
-	return false
+	switch {
+	case activated && id == TipControlClose:
+		a.flow.closeTip()
+	case activated:
+		a.flow.toggleTips()
+	}
+	if !in.PrimaryReleased {
+		return consumed
+	}
+	pressed := in.PrimaryPressed && consumed
+	if in.PrimaryPressed && inside {
+		kind, consumed = TipPanelEventAt(v, p, false)
+	}
+	// A held item let go over the text drops through to the shop
+	// (R2-ENGINE-5968). A Close released without its press is the room's.
+	held := a.shopDragArmed && a.shopDragMoved >= itemLift
+	return pressed || armed || consumed && kind != TipControlClose && !held
 }
 
 func (a *App) townPaintAllowed() bool {

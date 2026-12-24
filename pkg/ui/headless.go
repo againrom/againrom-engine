@@ -1004,6 +1004,12 @@ func (a *App) headlessChooseRow(p *Picker, target int) error {
 		}
 	}
 	bound := len(p.Rows()) + 1
+	if down == "tab" {
+		page, _ := a.flow.settingsPage()
+		if c, _ := a.settingsWindow(page).control(target); c.Disabled {
+			p.Select(target) // no key reaches a disabled or hidden row
+		}
+	}
 	for i := 0; i < bound && p.Selection() < target; i++ {
 		if err := a.HeadlessKey(down); err != nil {
 			return err

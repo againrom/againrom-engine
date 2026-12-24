@@ -33,7 +33,7 @@ type mediaUI struct {
 	record  func(string) error
 	words   CutsceneLibraryWords
 	list    *Picker
-	press   buttonLatch
+	press   windowRun
 	bar     scrollBarInput
 	rowHeld bool // the held button began on the list
 	message string
@@ -140,11 +140,33 @@ func (a *App) cutsceneLayout() CutsceneLibraryLayout {
 
 func (a *App) movieVisibleRows() int { return a.cutsceneLayout().Rows }
 
-// The library's two buttons, as button latch ids.
+// The library's controls: its two buttons and its list.
 const (
 	movieOKButton = iota
 	movieCancelButton
+	movieListControl
 )
+
+// movieWindow is the library's controls, the list focused first. Enter over
+// the list is Ok. The keys that choose a film give the list the focus, as on
+// the pages with a list of files.
+func (a *App) movieWindow() windowSpec {
+	l := a.cutsceneLayout()
+	return windowSpec{First: movieListControl, Enter: movieOKButton, Sound: a.controlClick, Controls: []controlSpec{
+		{ID: movieListControl, Rect: a.movieListBox().Rect, Field: true, Keys: pageListKeyed},
+		{ID: movieOKButton, Rect: l.OK.Rectangle()},
+		{ID: movieCancelButton, Rect: l.Cancel.Rectangle()},
+	}}
+}
+
+// chooseMovieButton runs one of the library's buttons.
+func (a *App) chooseMovieButton(id int) {
+	if id == movieCancelButton {
+		a.flow.toMenu()
+		return
+	}
+	a.replayMovie()
+}
 
 // movieListBox is the library's shared list.
 func (a *App) movieListBox() listBox {
@@ -180,7 +202,7 @@ func (a *App) movieList() *Picker {
 }
 
 func (a *App) openCutsceneLibrary() {
-	a.media.list, a.media.press, a.media.bar = nil, buttonLatch{}, scrollBarInput{}
+	a.media.list, a.media.press, a.media.bar = nil, windowRun{}, scrollBarInput{}
 	a.flow.setScreen(ScreenCutsceneLibrary)
 	if a.media.words.Title == "" {
 		a.media.words.Title = "View Cutscenes"
@@ -208,18 +230,6 @@ func (a *App) replayMovie() {
 	if !a.PlayCutsceneSequence(NumberedCutscenes(entries[max(a.movieList().Selection(), 0)].Directory)) {
 		a.media.message = a.mediaMessages().Unavailable
 	}
-}
-
-// movieButtonAt is the library button under p.
-func (a *App) movieButtonAt(p image.Point) (int, bool) {
-	l := a.cutsceneLayout()
-	switch {
-	case p.In(l.OK.Rectangle()):
-		return movieOKButton, true
-	case p.In(l.Cancel.Rectangle()):
-		return movieCancelButton, true
-	}
-	return 0, false
 }
 
 func (a *App) stepMedia(in appInput, now time.Time) {
@@ -276,8 +286,10 @@ func (a *App) stepMedia(in appInput, now time.Time) {
 	if wheel := pickerList.WheelStep(in); wheel != 0 {
 		list.Move(wheel)
 	}
-	if in.Enter {
-		a.replayMovie()
+	window := a.movieWindow()
+	a.media.press.keys(window, in)
+	if id, enter := a.media.press.enter(window, in); enter {
+		a.chooseMovieButton(id)
 		return
 	}
 	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
@@ -290,9 +302,6 @@ func (a *App) stepMedia(in appInput, now time.Time) {
 		return
 	}
 	if in.PrimaryPressed {
-		if in.buttonPress() {
-			a.media.press.Press(a.movieButtonAt(p))
-		}
 		a.media.rowHeld = ok && box.holds(p)
 	}
 	if !in.PrimaryPressed && !in.Viewer.PrimaryDown {
@@ -304,19 +313,9 @@ func (a *App) stepMedia(in appInput, now time.Time) {
 			a.selectMovie(n)
 		}
 	}
-	if in.PrimaryReleased {
-		at, inside := a.movieButtonAt(p)
-		button, activated := a.media.press.Release(at, ok && inside)
-		if !activated {
-			return
-		}
-		a.playUISound(UISoundCommonControl)
-		switch button {
-		case movieOKButton:
-			a.replayMovie()
-		case movieCancelButton:
-			a.flow.toMenu()
-		}
+	at, inside := window.at(p, ok)
+	if id, activated := a.media.press.point(window, in, at, inside); activated {
+		a.chooseMovieButton(id)
 	}
 }
 
@@ -347,10 +346,11 @@ func (a *App) composeCutsceneLibrary() *image.RGBA {
 		message(a.mediaMessages().Empty, box.Rect.Min.X+4)
 	}
 	pointer, pointerOK := a.pointerFrame()
+	window := a.movieWindow()
 	for i, r := range []image.Rectangle{layout.OK.Rectangle(), layout.Cancel.Rectangle()} {
 		inside := pointerOK && pointer.In(r)
 		spec.Pushes = append(spec.Pushes, pushButton{Rect: r, Label: []string{a.media.words.OK, a.media.words.Cancel}[i],
-			Hover: inside, Pressed: a.media.press.Pressed(i), Inside: inside})
+			Hover: inside, Focus: a.media.press.focused(window) == i, Pressed: a.media.press.Pressed(i), Inside: inside})
 	}
 	if a.media.message != "" {
 		message(a.media.message, box.Rect.Min.X)

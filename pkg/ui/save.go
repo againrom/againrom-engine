@@ -593,7 +593,7 @@ func (f *flow) openListPage(back Screen, role *listRole) {
 	v.ui.connect.stage, v.ui.renaming = connectClosed, false
 	v.ui.sheet = characterSheetCache{}
 	v.edit.prepared, v.edit.removePath = nil, ""
-	v.ui.pointed = false
+	v.ui.place = pointerPlace{}
 	if !role.named {
 		v.takeFocus(saveListControl)
 	}

@@ -1061,6 +1061,9 @@ func (v *Viewer) noticeLayout() Dialog {
 		l = l.WithDialogueButtonState(state).WithDialogueBackdrop(v.dialogueBackdrop.policy)
 		if v.help != nil {
 			l = v.helpApply(l)
+			if v.help.okFocus {
+				l.Focus = 1
+			}
 		} else {
 			l = l.WithReplies(v.font, v.notice, v.noticeReplies, v.noticeReplyOff, v.noticeReplyLit)
 			l.ReplyHeld = v.noticeReplyHeld
@@ -1177,14 +1180,22 @@ func (v *Viewer) noticeDefaultAction() NoticeAction {
 	return v.noticeKind.row().enter
 }
 
-// stepNoticeFocus moves the focus to the other button of a two-button page. A
-// disabled button takes no focus.
-func (v *Viewer) stepNoticeFocus() {
-	if !v.noticeKind.row().choices || v.noticeLayout().SecondaryDisabled {
-		return
+// noticeWindow is an outcome page's two buttons. The keys walk them on a page
+// that offers a choice (R2-ENGINE-1305).
+func (v *Viewer) noticeWindow() windowSpec {
+	l, choices := v.noticeLayout(), v.noticeKind.row().choices
+	return windowSpec{First: noticePrimaryButton, Enter: noticePrimaryButton, Arrows: true, Controls: []controlSpec{
+		{ID: noticePrimaryButton},
+		{ID: noticeSecondButton, Disabled: l.SecondaryDisabled, PointerOnly: !choices},
+	}}
+}
+
+// setNoticeFocus gives button n of a two-button page the focus.
+func (v *Viewer) setNoticeFocus(n int) {
+	if v.noticeKind.row().choices && v.noticeFocus != n {
+		v.noticeFocus = n
+		v.noticeHUD.pic = nil
 	}
-	v.noticeFocus = 1 - v.noticeFocus
-	v.noticeHUD.pic = nil
 }
 
 // noticeLetterAction is the action of the enabled button that answers the

@@ -334,7 +334,7 @@ func (f *flow) keepDiplomacyPage(_ int) bool {
 func (f *flow) dropDiplomacy() { f.diplomacy = diplomacyWindow{} }
 
 func (f *flow) resetQuestObjectives() {
-	f.questTop, f.questPress, f.questBar = 0, buttonLatch{}, scrollBarInput{}
+	f.questTop, f.questPress, f.questBar = 0, windowRun{}, scrollBarInput{}
 }
 
 func (a *App) stepQuestObjectivesPage(in appInput) bool {

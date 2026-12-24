@@ -103,6 +103,8 @@ type appInput struct {
 	// click. App.step sets it from the one detector (doubleclick.go).
 	PrimaryDouble bool
 	primaryTarget int
+	// tick counts the application's steps (pointerPlace).
+	tick uint64
 
 	// SecondaryPressed is the secondary mouse button's PRESS EDGE. Its zero
 	// value is "not pressed", so every existing literal that does not name it
@@ -659,7 +661,8 @@ type App struct {
 	// thread, such as an automatic save being written.
 	backgroundFlush func()
 	mapEntryViewer  *Viewer
-	sel             menu.Selection
+	sel             menuSelection
+	ticks           uint64
 	menuLabel       string
 	// menuAway is set by a step on another screen. menuHeld keeps the menu's
 	// buttons unselected after a return to the menu while the pointer stays
@@ -769,7 +772,7 @@ type App struct {
 	hasHeadlessPointer bool
 	headlessUnfocused  bool
 	hasTownCursor      bool
-	townSurfacePress   buttonLatch
+	townSurfacePress   windowRun
 	// clicks is the one double-click detector (doubleclick.go).
 	// counted is the map view whose animation count animationCount holds: the
 	// count runs on over a LOAD and a mission start (ANIM-435).
@@ -786,14 +789,16 @@ type App struct {
 	townSquarePair        TownSquareControl
 	dialoguePress         dialoguePointerPress
 	// noticePress is an outcome panel's button press latch (MENU-116).
-	noticePress buttonLatch
+	noticePress windowRun
+	// listPress is the held row of a list screen.
+	listPress windowRun
 	// reply is the reply rows' press and pointer memory.
 	reply replyPress
 	// noticePressSerial is the notice serial the outcome latch was taken on.
 	noticePressSerial int
 	// blink is the edit fields' caret phase (MENU-126).
 	blink              caretBlink
-	townTipPress       buttonLatch
+	townTipPress       windowRun
 	townTipPressOwner  townTipOwner
 	townPaintAdmission func() bool
 
@@ -823,7 +828,7 @@ type App struct {
 	// frame-pixel span through the window placement.
 	shopDragArmed bool
 	// shopButtonPress latches the shop's command buttons by index.
-	shopButtonPress buttonLatch
+	shopButtonPress windowRun
 	shopArrow       shopArrowHold
 	// shopPressDouble is whether the shop's held press was the second press
 	// of a double click on one grid cell or on the figure; its release reads it.
@@ -1210,6 +1215,7 @@ func (a *App) validateWidgetLatches(in appInput) {
 func (a *App) dropWidgetLatches() {
 	f := a.flow
 	a.noticePress.Clear()
+	a.listPress.Clear()
 	f.menuPress.Clear()
 	f.loadUI.press.Clear()
 	a.media.press.Clear()
@@ -1231,28 +1237,29 @@ func (a *App) dropWidgetLatches() {
 	f.settingsHold = settingsHold{}
 }
 
-// stepNoticeButtons drives an outcome panel's buttons through the shared
-// latch: a press latches, a release inside the latched button activates it
-// (MENU-116), and the pointer writes each button's hover and pressed look.
+// stepNoticeButtons drives an outcome panel's buttons as a window's: the
+// focus, the held press, and each button's hover and pressed look.
 func (a *App) stepNoticeButtons(in *appInput) bool {
-	v := a.flow.viewer
+	v, r := a.flow.viewer, &a.noticePress
+	s := v.noticeWindow()
+	s.Sound = a.controlClick
+	r.take(noticePrimaryButton + v.noticeFocus)
+	r.keys(s, *in)
 	id, over := v.noticeButtonIDAt(in.CursorX, in.CursorY)
 	if in.PrimaryPressed {
-		a.noticePress.Press(id, over)
 		a.noticePressSerial = v.noticeSerial
-		if over {
-			in.PrimaryPressed = false
-		}
 	}
-	activated := false
-	if in.PrimaryReleased {
-		if _, activated = a.noticePress.Release(id, over); activated {
-			in.PrimaryReleased = false
-		}
+	_, activated := r.point(s, *in, id, over)
+	v.setNoticeFocus(r.focused(s) - noticePrimaryButton)
+	if over {
+		in.PrimaryPressed = false
+	}
+	if activated {
+		in.PrimaryReleased = false
 	}
 	state := func(b int) DialogueButtonState {
 		inside := over && id == b
-		return DialogueButtonState{Hover: inside, Pressed: a.noticePress.Pressed(b), Inside: inside}
+		return DialogueButtonState{Hover: inside, Pressed: r.Pressed(b), Inside: inside}
 	}
 	v.setNoticeButtonStates(state(noticePrimaryButton), state(noticeSecondButton))
 	return activated
@@ -1323,9 +1330,8 @@ func (a *App) stepDialoguePointer(in appInput, owner dialoguePointerOwner, insid
 			a.dialoguePress = dialoguePointerPress{owner: owner, captured: true}
 		}
 		enabled := inside && !a.dialogueButtonDisabled(owner)
-		if enabled && owner.surface == ScreenTown && townClicks(a.flow.town) && !a.dialoguePress.press.Holds() {
-			// A town dialogue's page button press requests click01 (DIALOGUE-080).
-			a.playUISound(UISoundCommonControl)
+		if enabled && !a.dialoguePress.press.Holds() {
+			a.controlClick(0) // DIALOGUE-080
 		}
 		a.dialoguePress.press.Press(0, enabled)
 	}
@@ -1349,6 +1355,8 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 	if a.flow.screen == ScreenGameMenu && a.player.capture != "" {
 		in = in.passing(passKeysCapture)
 	}
+	a.ticks++
+	in.tick = a.ticks
 	if a.flow.screen != ScreenMenu {
 		a.menuAway = true
 	}
@@ -1643,7 +1651,7 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		}
 	} else if a.flow.noticeOpen() {
 		if hv := a.flow.viewer; hv.help != nil {
-			hv.helpTab(in.PaneMode)
+			hv.helpTab(windowWalk(in) != 0)
 			hv.helpKeys(in.Up, in.Down, in.PageUp, in.PageDown)
 			if hv.helpPointer(in) {
 				in.PrimaryPressed = false
@@ -1657,9 +1665,6 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 			in.PrimaryPressed, in.PrimaryReleased = false, false
 		} else {
 			mouseAdvance = a.stepNoticeButtons(&in)
-		}
-		if in.PaneMode || in.Up || in.Down || in.Left || in.Right {
-			a.flow.viewer.stepNoticeFocus()
 		}
 		letter, lettered := a.noticeLetter(in.Typed)
 		if in.Enter || mouseAdvance || lettered {
@@ -2347,6 +2352,34 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 	return false
 }
 
+// menuSelection is the main menu's held press and the button under the pointer.
+type menuSelection struct {
+	windowRun
+	hit int
+}
+
+// Move records the button under the pointer.
+func (m *menuSelection) Move(hit int) { m.hit = hit }
+
+// State is what the menu shows.
+func (m *menuSelection) State() menu.State { return menu.StateOf(m.hit, m.buttonLatch) }
+
+// menuWindow is the main menu's buttons, which no key walks. A press on one, a
+// locked one too, requests ok.wav unless it plays; closing the menu stops it
+// (MENU-532). With Shift or Ctrl it is silent (R2-ENGINE-6064).
+func (a *App) menuWindow(in appInput) windowSpec {
+	s := windowSpec{DisabledSound: true, Drag: a.assets.Bindings().DragLatches}
+	if !in.Viewer.Shift && !in.Viewer.Ctrl {
+		s.Sound = func(int) {
+			a.menuSounds.RequestFor("main-menu", a.soundPlayer, a.namedSounds(), a.interfaceGenerator.OKSound())
+		}
+	}
+	for b := 1; b <= menu.ButtonCount; b++ {
+		s.Controls = append(s.Controls, controlSpec{ID: b, Disabled: a.assets.Locked(b, !a.flow.pages.noSave), PointerOnly: true})
+	}
+	return s
+}
+
 // stepMenu drives the brooch: the cursor selects at most one button through the
 // hit mask, and a press-and-release on the same button activates it. It reports
 // whether the activated button ends the program.
@@ -2357,8 +2390,8 @@ func (a *App) stepMenu(in appInput) (exit bool) {
 	if a.stepMenuBox(in) || a.stepModMenu(in) {
 		return false
 	}
-	hit := a.buttonAt(in.CursorX, in.CursorY)
-	hover := a.hoverButtonAt(in.CursorX, in.CursorY)
+	hit, at := a.buttonAt(in.CursorX, in.CursorY), a.hoverButtonAt(in.CursorX, in.CursorY)
+	hover := at
 	if a.holdMenuCaption(in) {
 		hover = 0
 	}
@@ -2375,41 +2408,32 @@ func (a *App) stepMenu(in appInput) (exit bool) {
 		return false
 	}
 
-	switch {
-	case in.buttonPress():
-		// A press on any button, a locked one too, requests ok.wav unless it
-		// plays; closing the menu stops it (MENU-532). With Shift or Ctrl the
-		// press is silent (R2-ENGINE-6064).
-		if hover != 0 && !in.Viewer.Shift && !in.Viewer.Ctrl {
-			a.menuSounds.RequestFor("main-menu", a.soundPlayer, a.namedSounds(), a.interfaceGenerator.OKSound())
-		}
-		a.sel.Press(hit)
-	case in.PrimaryReleased:
-		released := a.sel.Release(hit)
-		switch a.assets.Binding(released).Action {
-		case menu.ActionNewGame:
-			a.activateNewGame()
-			a.PlayCutsceneSequence(NumberedCutscenes("newgame"))
-		case menu.ActionLoad:
-			a.flow.openLoad(ScreenMenu)
-		case menu.ActionHallOfFame:
-			a.flow.showHallOfFame()
-		case menu.ActionCutscenes:
-			a.openCutsceneLibrary()
-		case menu.ActionCredits:
-			a.openCredits(ScreenMenu)
-		case menu.ActionMultiplayer, menu.ActionServer:
-			a.flow.openCharacters(a.assets.Binding(released).Action == menu.ActionServer)
-		case menu.ActionExit:
-			return true
-		}
-	case in.Viewer.PrimaryDown && a.assets.Bindings().DragLatches:
-		a.sel.Drag(hit)
-	default:
-		// Off the page the last hovered button keeps its glow (MENU-ROUTE-162).
-		if _, on := a.windowToNativeFrame(in.CursorX, in.CursorY); on || a.sel.Latched() != 0 {
-			a.sel.Move(hit)
-		}
+	window := a.menuWindow(in)
+	released, activated := a.sel.point(window, in, at, at != 0)
+	// Off the page the last hovered button keeps its glow (MENU-ROUTE-162).
+	_, on := a.windowToNativeFrame(in.CursorX, in.CursorY)
+	if on || a.sel.Holds() || in.buttonPress() || in.PrimaryReleased || in.Viewer.PrimaryDown && window.Drag {
+		a.sel.Move(hit)
+	}
+	if !activated {
+		return false
+	}
+	switch a.assets.Binding(released).Action {
+	case menu.ActionNewGame:
+		a.activateNewGame()
+		a.PlayCutsceneSequence(NumberedCutscenes("newgame"))
+	case menu.ActionLoad:
+		a.flow.openLoad(ScreenMenu)
+	case menu.ActionHallOfFame:
+		a.flow.showHallOfFame()
+	case menu.ActionCutscenes:
+		a.openCutsceneLibrary()
+	case menu.ActionCredits:
+		a.openCredits(ScreenMenu)
+	case menu.ActionMultiplayer, menu.ActionServer:
+		a.flow.openCharacters(a.assets.Binding(released).Action == menu.ActionServer)
+	case menu.ActionExit:
+		return true
 	}
 	return false
 }
@@ -2494,19 +2518,6 @@ func (a *App) SetSaveFiles(exists func() bool) {
 // would be a step nobody could state.
 func (a *App) stepPicker(in appInput) {
 	a.stepList(in, a.flow.picker, a.flow.picker.RowAt, a.flow.choose)
-}
-
-// activatePicker is the clean-room common-control boundary. Picker.Choose is
-// pure and answers whether the non-zero activation will run; click01 therefore
-// plays after the disabled-row gate and before the supplied action, for Enter
-// and pointer routes alike (VIDEO-SFX-016).
-func (a *App) activatePicker(list *Picker, choose func()) {
-	if list != nil {
-		if _, ok := list.Choose(); ok {
-			a.playUISound(UISoundCommonControl)
-		}
-	}
-	choose()
 }
 
 // stepTown drives the town.
@@ -2688,15 +2699,9 @@ func (a *App) stepTown(in appInput) { a.stepTownAt(in, time.Now()) }
 func (a *App) clickTownSurface(c TownSurfaceControl, double bool) bool {
 	switch c.Kind {
 	case TownSurfaceControlPrevious, TownSurfaceControlNext, TownSurfaceControlMode, TownSurfaceControlBook:
-		// Campaign-pane controls D/E/C play click00 before their transition.
+		// Campaign-pane controls D/E/C play click00 before their transition:
+		// the sound belongs to the act, the key's too (SHOP-SOUND-139).
 		a.playUISound(UISoundCampaignPanel)
-	case TownSurfaceControlButton:
-		// The first game's tavern and school buttons are not click01
-		// buttons; their rooms request their own sounds (TOWN-548,
-		// TAVERN-028, TOWN-551).
-		if !townClicks(a.flow.town) {
-			a.playUISound(UISoundCommonControl)
-		}
 	}
 	return a.flow.clickTownSurface(c, double)
 }
@@ -2915,45 +2920,28 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 		}
 	}
 	if inSurface {
+		c, hit := TownSurfaceControl{}, false
+		if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
+			c, hit = TownSurfaceControlAt(surface, p)
+		}
 		if in.PrimaryPressed {
 			// A new press replaces whatever the latch held.
 			a.townSurfacePress.Clear()
-			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
-				c, hit := TownSurfaceControlAt(surface, p)
-				tavernCell := c.Kind == TownSurfaceControlCell && surface.Kind == TownSurfaceTavern
-				// The school's cells and buttons alone refuse a double click's
-				// second press (MENU-340, TAVERN-BUTTON-020, TOWN-344).
-				refuses := surface.Kind == TownSurfaceSchool && (c.Kind == TownSurfaceControlCell || c.Kind == TownSurfaceControlButton)
-				if hit && (!refuses || in.buttonPress()) {
-					a.townSurfacePress.Press(townSurfaceLatchID(c), true)
-					if presser, ok := a.flow.town.(TownSurfacePresser); ok {
-						presser.TownSurfacePress(c)
-					}
-					if c.Kind == TownSurfaceControlCell {
-						// The roster's double click selects again, then acts on
-						// the cell it hits (MENU-146, TAVERN-CLICK-019) if it
-						// holds the first press's occupant.
-						key := surface.Cells[c.Index].Key
-						a.clickTownSurface(c, tavernCell && in.PrimaryDouble && key == a.townSurfacePairKey)
-						a.townSurfacePairKey = key
-						a.syncViewerLayout()
-					}
-				}
-			}
 		}
-		if in.PrimaryReleased {
-			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
-				c, hit := TownSurfaceControlAt(surface, p)
-				_, fire := a.townSurfacePress.Release(townSurfaceLatchID(c), hit)
-				if fire && c.Kind != TownSurfaceControlCell {
-					a.clickTownSurface(c, false)
-					a.syncViewerLayout()
-				}
-			} else {
-				a.resetTownSurfacePair()
-			}
-			a.townSurfacePress.Clear()
+		if _, activated := a.townSurfacePress.point(a.townSurfaceWindow(surface, c), in, townSurfaceLatchID(c), hit); !activated {
+			return
 		}
+		if c.Kind == TownSurfaceControlCell {
+			// The roster's double click selects again, then acts on the cell it
+			// hits (MENU-146, TAVERN-CLICK-019) if it holds the first press's
+			// occupant.
+			key := surface.Cells[c.Index].Key
+			a.clickTownSurface(c, surface.Kind == TownSurfaceTavern && in.PrimaryDouble && key == a.townSurfacePairKey)
+			a.townSurfacePairKey = key
+		} else {
+			a.clickTownSurface(c, false)
+		}
+		a.syncViewerLayout()
 		return
 	}
 	// Mouse gestures retain the shelf, pack and trade-table routes. Panel
@@ -3008,18 +2996,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				last, lastBase := a.shopDragOrigin, a.shopDragOriginBase
 				a.shopDragOrigin, a.shopDragArmed = shopGridControlAt(shopView, p)
 				if !a.shopDragArmed {
-					c, hit := shopScreenControlAt(shopView, p)
-					// Every control that is no cell acts on a release over
-					// itself after its own press (R2-ENGINE-6089); an arrow
-					// acts at the press.
-					if hit && !c.isArrow() {
-						a.shopButtonPress.Press(shopLatchID(c), c.Kind != ShopControlButton || shopView.Live[c.Index])
-					}
-					if hit && c.isArrow() {
-						a.pressShopArrow(c, in)
-					} else if presser, ok := a.flow.town.(ShopPresser); ok && hit {
-						presser.ShopPress(c)
-					}
+					a.stepShopControl(shopView, in, p, true)
 				}
 				a.shopDragOriginBase = shopDragGridBase(shopView, a.shopDragOrigin)
 				// A grid cell takes both presses of its double click; the
@@ -3045,12 +3022,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			p, onFrame := a.windowToNativeFrame(in.CursorX, in.CursorY)
 			switch {
 			case a.shopButtonPress.Holds():
-				c, hit := shopScreenControlAt(shopView, p)
-				if _, fire := a.shopButtonPress.Release(shopLatchID(c), onFrame && hit); fire {
-					c.Shift = in.ShiftHeld && c.Kind != ShopControlButton
-					a.clickShop(c)
-					a.syncViewerLayout()
-				}
+				a.stepShopControl(shopView, in, p, onFrame)
 			case armed && moved >= itemLift:
 				// A drag is judged by where it lands. Over no known surface the
 				// item stays where the drag began (ITEM-DROP-008, DIV-088).
@@ -3159,58 +3131,51 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 		if in.PrimaryPressed {
 			a.townSquarePressDouble = in.PrimaryDouble
 			a.townSurfacePress.Clear()
-			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
-				c, hit := v.ControlAt(p)
-				a.townSurfacePress.Press(townSquareLatchID(c), hit)
-			}
 		}
-		if in.PrimaryReleased {
-			p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
-			control, hit := RoomControl{}, false
-			if ok {
-				control, hit = v.ControlAt(p)
-			}
-			if _, fire := a.townSurfacePress.Release(townSquareLatchID(control), hit); fire {
-				// The room's character pane precedes its scene.
-				if control.Pane {
-					if s, ok := a.flow.town.(TownSquarePaneScreen); ok {
-						a.clickRoomPane(s, control.Corner)
-						a.syncViewerLayout()
-					}
-					return
-				}
-				// THE SQUARE'S OWN PICTURE IS HIT-TESTED BY ITS SCENE, which reads
-				// the install's own mask rather than a rectangle this build authored.
-				c := control.Square
-				switch c.Kind {
-				case TownSquareControlDoor:
-					// The door index feeds the row buttons' own seam.
-					a.flow.townList.Select(c.Door)
-					a.flow.chooseTown()
+		control, hit := RoomControl{}, false
+		if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
+			control, hit = v.ControlAt(p)
+		}
+		if _, fire := a.townSurfacePress.point(townSquareWindow(control), in, townSquareLatchID(control), hit); fire {
+			// The room's character pane precedes its scene.
+			if control.Pane {
+				if s, ok := a.flow.town.(TownSquarePaneScreen); ok {
+					a.clickRoomPane(s, control.Corner)
 					a.syncViewerLayout()
-				case TownSquareControlSelect:
-					a.flow.townList.Select(c.Door)
-					if s, ok := a.flow.town.(TownSquareSelector); ok {
-						s.SelectTownSquare(c.Door)
-					}
-					// A double click on the same seat runs its button.
-					if s, ok := a.flow.town.(TownSquareActivator); ok && a.townSquarePressDouble && c == a.townSquarePair {
-						a.flow.applyTownAction(s.ActivateTownSquare(c.Door))
-						a.syncViewerLayout()
-					}
-					a.townSquarePair = c
-				case TownSquareControlButton:
-					if s, ok := a.flow.town.(TownSquareButtonScreen); ok {
-						a.flow.applyTownAction(s.TownSquareButton(c.Door))
-						a.syncViewerLayout()
-					}
-				case TownSquareControlMenu:
-					// THE STATUE OPENS THE SAME MINI-MENU ESCAPE ALREADY DOES AT THE
-					// SQUARE (flow.go's escape, ScreenTown arm). No new save/load
-					// plumbing: 0143's seam already carries SAVE and LOAD once the menu is
-					// up.
-					a.flow.openGameMenu(ScreenTown)
 				}
+				return
+			}
+			// THE SQUARE'S OWN PICTURE IS HIT-TESTED BY ITS SCENE, which reads
+			// the install's own mask rather than a rectangle this build authored.
+			c := control.Square
+			switch c.Kind {
+			case TownSquareControlDoor:
+				// The door index feeds the row buttons' own seam.
+				a.flow.townList.Select(c.Door)
+				a.flow.chooseTown()
+				a.syncViewerLayout()
+			case TownSquareControlSelect:
+				a.flow.townList.Select(c.Door)
+				if s, ok := a.flow.town.(TownSquareSelector); ok {
+					s.SelectTownSquare(c.Door)
+				}
+				// A double click on the same seat runs its button.
+				if s, ok := a.flow.town.(TownSquareActivator); ok && a.townSquarePressDouble && c == a.townSquarePair {
+					a.flow.applyTownAction(s.ActivateTownSquare(c.Door))
+					a.syncViewerLayout()
+				}
+				a.townSquarePair = c
+			case TownSquareControlButton:
+				if s, ok := a.flow.town.(TownSquareButtonScreen); ok {
+					a.flow.applyTownAction(s.TownSquareButton(c.Door))
+					a.syncViewerLayout()
+				}
+			case TownSquareControlMenu:
+				// THE STATUE OPENS THE SAME MINI-MENU ESCAPE ALREADY DOES AT THE
+				// SQUARE (flow.go's escape, ScreenTown arm). No new save/load
+				// plumbing: 0143's seam already carries SAVE and LOAD once the menu is
+				// up.
+				a.flow.openGameMenu(ScreenTown)
 			}
 		}
 		return
@@ -3230,8 +3195,8 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 
 // stepList is the one dispatch of a list-and-choose screen, the map list and
 // the town's: the wheel, the arrows and the page keys move the selection
-// (listKey), Enter chooses it, and a primary release chooses the row rowAt
-// names under the cursor.
+// (listKey), Enter chooses it, and a click chooses the row rowAt names under
+// the cursor. A row that cannot be chosen takes the click with no sound.
 //
 // syncViewerLayout RIDES BOTH CHOICES: either screen can enter a map, and a
 // viewer adopted this frame has not been told the window size yet.
@@ -3239,22 +3204,32 @@ func (a *App) stepList(in appInput, list *Picker, rowAt func(image.Point) (int, 
 	if list == nil {
 		return
 	}
+	rows := list.Rows()
+	window := windowSpec{Sound: func(row int) {
+		if rows[row].Choosable {
+			a.controlClick(row)
+		}
+	}}
+	for i := range rows {
+		window.Controls = append(window.Controls, controlSpec{ID: i})
+	}
+	row, over := 0, false
+	if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
+		row, over = rowAt(p)
+	}
+	row, clicked := a.listPress.point(window, in, row, over)
 	wheel := pickerList.WheelStep(in)
 	switch {
 	case wheel != 0:
 		list.Move(wheel)
 	case listKey(list, in.Up, in.Down, in.PageUp, in.PageDown):
 	case in.Enter:
-		a.activatePicker(list, choose)
+		choose()
 		a.syncViewerLayout()
-	case in.PrimaryReleased:
-		if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
-			if row, ok := rowAt(p); ok {
-				list.Select(row)
-				a.activatePicker(list, choose)
-				a.syncViewerLayout()
-			}
-		}
+	case clicked:
+		list.Select(row)
+		choose()
+		a.syncViewerLayout()
 	}
 }
 
@@ -3301,7 +3276,6 @@ func (a *App) holdMapUnder(back Screen, in appInput, now time.Time) {
 }
 
 func (a *App) beforeGameMenuAction(action gameMenuAction) {
-	a.playUISound(UISoundCommonControl)
 	switch action {
 	case gameMenuTestSound:
 		// Options action 7 is itself the fixed sword-sample request.
@@ -3347,15 +3321,23 @@ func (a *App) stepMenuList(in appInput) bool {
 	if list == nil {
 		return false
 	}
-	if in.buttonPress() {
-		a.flow.menuPress.Press(a.gameMenuButtonAt(in))
+	f := a.flow
+	window := windowSpec{Sound: a.controlClick}
+	for i, row := range f.menuRows() {
+		window.Controls = append(window.Controls, controlSpec{ID: i, Disabled: row.Status || !row.Enabled})
 	}
 	if in.PrimaryReleased && (in.Up || in.Down || in.Enter || in.Typed != "") {
 		// A key in the release's tick takes the tick; the release
 		// activates nothing and drops the latch.
-		a.flow.menuPress.Clear()
+		f.menuPress.Clear()
 	}
+	at, inside := a.gameMenuButtonAt(in)
+	f.menuPress.take(list.Selection())
+	row, activated := f.menuPress.point(window, in, at, inside)
+	list.Select(f.menuPress.focused(window))
 	switch key := pickerList.KeyStep(in.Up, in.Down); {
+	case windowWalk(in) != 0:
+		list.Select(window.walk(list.Selection(), windowWalk(in)))
 	case key != 0:
 		list.Move(key)
 	case in.Enter:
@@ -3373,12 +3355,7 @@ func (a *App) stepMenuList(in appInput) bool {
 				break
 			}
 		}
-	case in.PrimaryReleased:
-		at, inside := a.gameMenuButtonAt(in)
-		row, activated := a.flow.menuPress.Release(at, inside)
-		if !activated {
-			return false
-		}
+	case activated:
 		list.Select(row)
 		a.chooseGameMenu()
 		a.syncViewerLayout()
@@ -3407,10 +3384,7 @@ func (a *App) gameMenuButtonAt(in appInput) (int, bool) {
 // stepDocuments drives the campaign documents panel: hover, press and the
 // three controls (MENU-DOC-009).
 //
-// A control acts on the RELEASE over it, wherever on the panel the press was
-// (R2-ENGINE-6354). The latch keeps the press alone, so the release of a
-// press made before the panel opened does nothing. No control sounds
-// (MENU-594, R2-ENGINE-6444).
+// The release of a press made before the panel opened does nothing.
 //
 // A POINTER OUTSIDE THE FRAME clears the hover and keeps the press: the
 // letterbox is no control, and a pointer over it has released nothing.
@@ -3419,8 +3393,8 @@ func (a *App) stepDocuments(in appInput) {
 	if p == nil {
 		return
 	}
-	// Enter is the panel's OK (MENU-434, R2-ENGINE-5744).
-	if in.Enter && a.flow.viewer != nil {
+	window := documentWindow()
+	if _, enter := p.press.enter(window, in); enter && a.flow.viewer != nil {
 		a.flow.closeCover()
 		a.syncViewerLayout()
 		return
@@ -3431,16 +3405,11 @@ func (a *App) stepDocuments(in appInput) {
 		control, _ = documentControlAt(pt.X, pt.Y)
 	}
 	p.hover = control
-	if in.PrimaryPressed {
-		p.press.Press(1, true)
-	}
-	if !in.PrimaryReleased {
+	id, activated := p.press.point(window, in, control, control != docNoControl)
+	if !activated {
 		return
 	}
-	if _, held := p.press.Release(1, true); !held || control == docNoControl {
-		return
-	}
-	switch control {
+	switch id {
 	case docControlLeft:
 		p.step(-1)
 	case docControlRight:
@@ -3748,11 +3717,9 @@ func (a *App) stepChargenDetailed(c *Chargen, in appInput, hit chargenControl, i
 		}
 		return
 	}
-	if keys.FocusKeys && in.Up {
+	if by := windowWalk(in); keys.FocusKeys && (in.Up || by < 0) {
 		c.Move(-1)
-		return
-	}
-	if keys.FocusKeys && in.Down {
+	} else if keys.FocusKeys && (in.Down || by > 0) {
 		c.Move(1)
 	}
 }
@@ -3928,15 +3895,20 @@ func (a *App) stepPreCreate(c *Chargen, in appInput, hit chargenControl, _, _ bo
 		}
 		return
 	}
-	if c.hasClan() && !c.clanFocused && focus == chargenName && (in.Down || in.PaneMode) {
+	by := windowWalk(in)
+	if c.hasClan() && !c.clanFocused && focus == chargenName && (in.Down || by > 0) {
 		c.focusClan()
 		return
 	}
-	if keys.FocusKeys && in.Up {
+	if c.clanFieldFocused() && by < 0 {
+		c.focusName()
+		return
+	}
+	if keys.FocusKeys && (in.Up || by < 0) {
 		c.Move(-1)
 		return
 	}
-	if keys.FocusKeys && in.Down {
+	if keys.FocusKeys && (in.Down || by > 0) {
 		c.Move(1)
 		return
 	}

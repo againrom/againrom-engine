@@ -89,9 +89,7 @@ type settingsHold struct {
 	value  int
 	slider sliderInput
 	bar    scrollBarInput
-	// at is the pointer of the last tick, seen whether there was one.
-	at   image.Point
-	seen bool
+	place  pointerPlace
 }
 
 func (c settingsControl) hit() image.Rectangle {
@@ -252,13 +250,8 @@ func (a *App) settingsKey(p settingsPage, in appInput) bool {
 		c.adjust(delta)
 		return true
 	}
-	if in.PaneMode {
-		// Tab and Shift+Tab move the focus; a focused control keeps its arrows.
-		delta := 1
-		if in.ShiftHeld {
-			delta = -1
-		}
-		f.menuList.Move(delta)
+	if by := windowWalk(in); by != 0 {
+		f.menuList.Select(a.settingsWindow(p).walk(at, by))
 		return true
 	}
 	if c.kind == settingsList && c.list != nil && (in.Up || in.Down || in.PageUp || in.PageDown || in.Home || in.End) {
@@ -324,8 +317,7 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 	for i, row := range rows {
 		controls[i] = p.at(a, row)
 	}
-	moved := h.seen && h.at != pt
-	h.at, h.seen = pt, true
+	moved := h.place.moved(in, pt)
 	if moved && inFrame && !in.PrimaryPressed && !in.PrimaryReleased && !in.Viewer.PrimaryDown {
 		if i, ok := settingsControlAt(controls, pt); ok {
 			f.menuList.Select(i)
@@ -363,11 +355,13 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 		}
 	}
 	if in.PrimaryPressed && !f.menuPress.Holds() {
-		*h = settingsHold{bar: h.bar, at: pt, seen: true}
+		*h = settingsHold{bar: h.bar, place: h.place}
+		window := a.settingsWindow(p)
 		if i, ok := settingsControlAt(controls, pt); ok && inFrame {
 			switch c := controls[i]; c.kind {
 			case settingsCheck:
 				f.menuList.Select(i)
+				window.ask(i)
 				a.chooseGameMenu()
 				a.syncViewerLayout()
 				return
@@ -377,9 +371,10 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 				a.settingsRadioAt(c, pt)
 			case settingsSlider:
 				h.row = i + 1
+				window.ask(i)
 			case settingsPush:
 				f.menuList.Select(i)
-				f.menuPress.Press(i, in.buttonPress())
+				f.menuPress.press(window, in, i, true)
 			case settingsList:
 				if n, ok := c.box.EntryAt(c.list, pt); ok {
 					h.row = i + 1
@@ -400,12 +395,8 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 		}
 		if was && !h.slider.active() {
 			h.row = 0
-			switch {
-			case !c.focusing:
-				a.playUISound(UISoundCommonControl)
-			case inFrame:
+			if c.focusing && inFrame {
 				f.menuList.Select(held)
-				a.playUISound(UISoundCommonControl)
 				if c.released != nil {
 					c.released()
 				}
@@ -430,6 +421,19 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 	a.syncViewerLayout()
 }
 
+// settingsWindow is a settings page's controls in the order Tab walks them: a
+// caption and a hidden row take no focus. A slider clicks at its press as a
+// button does; no claim names another sound for it (MENU-149). A group clicks
+// when its row changes.
+func (a *App) settingsWindow(p settingsPage) windowSpec {
+	s := windowSpec{Sound: a.controlClick}
+	for i, row := range a.flow.menuRows() {
+		c := p.at(a, row)
+		s.Controls = append(s.Controls, controlSpec{ID: i, Field: c.kind == settingsList, Disabled: c.kind < settingsCheck || c.disabled})
+	}
+	return s
+}
+
 // settingsControlAt is the first enabled control a press at p reaches.
 func settingsControlAt(controls []settingsControl, p image.Point) (int, bool) {
 	rows := make(controlLayout, 0, len(controls))
@@ -450,6 +454,6 @@ func (a *App) settingsRadioAt(c settingsControl, p image.Point) {
 	if !ok || n == c.group.Selected {
 		return
 	}
-	a.playUISound(UISoundCommonControl)
+	a.controlClick(n)
 	c.set(n)
 }

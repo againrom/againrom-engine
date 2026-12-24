@@ -61,7 +61,7 @@ type gameMenuPointer struct {
 // menuPointer is the pointer state the menu panel is drawn with.
 func (a *App) menuPointer() gameMenuPointer {
 	p, ok := a.pointerFrame()
-	return gameMenuPointer{at: p, ok: ok, press: a.flow.menuPress}
+	return gameMenuPointer{at: p, ok: ok, press: a.flow.menuPress.buttonLatch}
 }
 
 // composeGameMenuPanel draws the frame and one push button per row

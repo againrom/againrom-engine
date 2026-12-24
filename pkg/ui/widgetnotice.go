@@ -27,8 +27,12 @@ type noticeRow []inkRun
 type dialogRun struct {
 	Dialog
 	top   int
-	press buttonLatch
+	press windowRun
 	bar   scrollBarInput
+	// under is a window another one stands over: no answer has the focus.
+	under bool
+	// fielded: the window's edit line is its first control.
+	fielded bool
 	// took is set by a step in which a mouse press took an answer that can
 	// act; the caller reads it and clears it.
 	took bool
@@ -56,7 +60,27 @@ var noticeAlertInk = color.RGBA{236, 76, 60, 255}
 // display and the first line the state holds.
 func (w *dialogRun) spec(panel image.Rectangle, art *DialogFrame, display func(string) string) Dialog {
 	s := w.Dialog
-	s.Panel, s.Frame, s.Display, s.Top, s.Latch = panel, art, display, w.top, &w.press
+	s.Panel, s.Frame, s.Display, s.Top, s.Latch = panel, art, display, w.top, &w.press.buttonLatch
+	if len(s.Answers) > 1 && !w.under {
+		s.Focus = w.press.focused(w.window()) + 1
+	}
+	return s
+}
+
+// dialogField is the edit line among a window's controls.
+const dialogField = -1
+
+// window is the window's answers as controls, the Default focused first. An
+// edit line stands before them with the focus, and its keys give it back.
+func (w *dialogRun) window() windowSpec {
+	s := windowSpec{First: w.Default, Enter: w.Default, Sound: func(int) { w.took = true }}
+	if w.fielded {
+		s.First = dialogField
+		s.Controls = append(s.Controls, controlSpec{ID: dialogField, Field: true, Keys: textKeyed})
+	}
+	for i := range max(len(w.Answers), 1) {
+		s.Controls = append(s.Controls, controlSpec{ID: i, Disabled: w.answer(i).Disabled})
+	}
 	return s
 }
 
@@ -118,8 +142,8 @@ func noticeRowLines(f *text.Font, row noticeRow, width, indent int, display func
 func noticeMaxTop(lines, rows int) int { return max(lines-rows, 0) }
 
 // step runs one tick of the window's input and reports the answer that
-// closes it: Enter takes the Default, a released press the answer it began
-// on. In a list window the arrow, page, Home and End keys, the wheel and the
+// closes it: Enter takes the focused one, a released press the answer it
+// began on. In a list window the arrow, page, Home and End keys, the wheel and the
 // bar scroll the list. Escape is the caller's.
 func (w *dialogRun) step(in appInput, p image.Point, ok bool, l dialogLayout, lines int) (int, bool) {
 	if in.Unfocused {
@@ -127,22 +151,32 @@ func (w *dialogRun) step(in appInput, p image.Point, ok bool, l dialogLayout, li
 		w.bar.reset()
 		return 0, false
 	}
-	if in.Enter {
-		return w.Default, true
+	s := w.window()
+	if in.PrimaryPressed {
+		w.took = false
+	}
+	w.press.keys(s, in)
+	if answer, ok := w.press.enter(s, in); ok {
+		return answer, true
 	}
 	if l.LinePitch == 0 && w.scrollStep(in, p, ok, l, lines) {
 		return 0, false
 	}
 	at, on := l.answerAt(p)
-	if in.PrimaryPressed {
-		w.took = ok && on && !w.answer(at).Disabled && in.buttonPress()
-		w.press.Press(at, w.took)
-		return 0, false
+	if w.fielded && l.Edit != nil && p.In(l.Edit.Field.Rect) {
+		at, on = dialogField, true
 	}
-	if in.PrimaryReleased {
-		return w.press.Release(at, ok && on)
+	return w.press.point(s, in, at, ok && on)
+}
+
+// stepDialog is step with the sound of a press an answer took.
+func (a *App) stepDialog(w *dialogRun, in appInput, p image.Point, ok bool, l dialogLayout, lines int) (int, bool) {
+	w.took = false
+	answer, done := w.step(in, p, ok, l, lines)
+	if w.took {
+		a.controlClick(answer)
 	}
-	return 0, false
+	return answer, done
 }
 
 // scrollStep scrolls a list window by keys, wheel and bar and reports whether

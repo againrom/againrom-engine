@@ -3,7 +3,6 @@ package ui
 import (
 	"image"
 
-	"againrom/pkg/render/latch"
 	"againrom/pkg/render/text"
 )
 
@@ -14,7 +13,7 @@ import (
 type missionTip struct {
 	text       string
 	dress      MissionTipDress
-	closePress latch.Latch
+	closePress windowRun
 	card       hudPicture[TipPanelView]
 	// open is set while the popup stands, which may be with no text.
 	open bool
@@ -32,8 +31,29 @@ type MissionTipDress struct {
 	CloseLabel, ToggleLabel string
 	TipsOn                  func() bool
 	SetTipsOn               func(bool)
-	// CloseClick requests click01 on the Close press (TOWN-547).
-	CloseClick bool
+}
+
+// tipControls is a tip's two controls: the check box acts at the press and is
+// silent, Close clicks at the press and acts on its release (TOWN-480,
+// TOWN-547). No key walks them.
+func tipControls(click func(int)) windowSpec {
+	return windowSpec{Controls: []controlSpec{
+		{ID: int(TipControlClose), PointerOnly: true, Double: true},
+		{ID: int(TipControlToggle), PointerOnly: true, Double: true, AtPress: true},
+	}, Sound: func(id int) {
+		if id == int(TipControlClose) {
+			click(id)
+		}
+	}}
+}
+
+// stepTip runs one tick of the edges over control kind of a tip.
+func (r *windowRun) stepTip(click func(int), in appInput, kind TipControlKind) (TipControlKind, bool) {
+	id, activated := r.point(tipControls(click), in, int(kind), kind != TipControlNone)
+	if r.Pressed(int(TipControlToggle)) {
+		r.Clear() // the check box has acted
+	}
+	return TipControlKind(id), activated
 }
 
 // SetMissionTipDress dresses the mission popup.
@@ -101,33 +121,25 @@ func (v *Viewer) missionTipGesture(p image.Point, pressed, released bool) bool {
 		v.mtip.closePress.Clear()
 		return false
 	}
+	if !pressed && !released {
+		return false
+	}
 	if pressed {
 		v.mtip.closePress.Clear()
-		kind, consumed := TipPanelEventAt(view, p, true)
-		switch kind {
-		case TipControlToggle:
-			if v.mtip.dress.SetTipsOn != nil {
-				v.mtip.dress.SetTipsOn(!view.ToggleOn)
-			}
-		case TipControlClose:
-			if v.mtip.dress.CloseClick {
-				v.PlayUISound(UISoundCommonControl)
-			}
-			v.mtip.closePress.Press(int(TipControlClose), true)
-		}
-		return consumed
 	}
-	if released {
-		armed := v.mtip.closePress.Holds()
-		kind, consumed := TipPanelEventAt(view, p, false)
-		if _, activate := v.mtip.closePress.Release(int(TipControlClose), kind == TipControlClose); activate {
-			v.ClearMissionTip()
-			return true
-		}
-		// A held item let go over the text drops through (R2-ENGINE-5968).
-		return consumed && !v.dragActive || armed
+	armed := v.mtip.closePress.Holds()
+	kind, consumed := TipPanelEventAt(view, p, pressed)
+	in := appInput{CursorX: p.X, CursorY: p.Y, PrimaryPressed: pressed, PrimaryReleased: released && !pressed}
+	id, activated := v.mtip.closePress.stepTip(func(int) { v.PlayUISound(UISoundCommonControl) }, in, kind)
+	switch {
+	case activated && id == TipControlClose:
+		v.ClearMissionTip()
+		return true
+	case activated && v.mtip.dress.SetTipsOn != nil:
+		v.mtip.dress.SetTipsOn(!view.ToggleOn)
 	}
-	return false
+	// A held item let go over the text drops through (R2-ENGINE-5968).
+	return consumed && (pressed || !v.dragActive) || armed
 }
 
 // missionTipPresent is the popup's picture and its place on the frame.

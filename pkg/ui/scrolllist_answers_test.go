@@ -138,9 +138,11 @@ func scrollScenarios() []scrollScenario {
 			a, _ := rollTestApp(t, 60)
 			a.flow.endingPage = 1
 			a.flow.ending.Credits = make([]string, 60)
-			return func(start int) { a.flow.endingTop, a.flow.endingFocus = start, 0 },
+			return func(start int) { a.flow.endingTop, a.flow.endingPress = start, windowRun{} },
 				func(in appInput) { a.stepEnding(in) },
-				func() string { return fmt.Sprintf("top=%d focus=%d", a.flow.endingTop, a.flow.endingFocus) }
+				func() string {
+					return fmt.Sprintf("top=%d focus=%d", a.flow.endingTop, a.flow.endingPress.focused(a.flow.endingWindow()))
+				}
 		}},
 		{"save list focused", []int{0, 1, 20, 39}, func(t *testing.T) (func(int), func(appInput), func() string) {
 			a, _, _ := saveChooserStyleApp(t, 40)
