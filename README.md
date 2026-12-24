@@ -94,16 +94,21 @@ alone.
 
 For two players, one player hosts and the other joins. The host types a
 listening address (`0.0.0.0` takes every interface), presses Create and
-chooses a map. When the other player is listed in the lobby, the host presses
-Create again to start. The other player types the host's address
-and presses Join. An address without a port uses port 7410, so the host must
-allow TCP on that port. The engine runs no separate server: the host's own
-game listens, and the two games run the map in step. Each player commands his
-own hero. A difference between the two worlds, a lost connection or a player
-who leaves ends the game for both.
+chooses a map. He can start it at once and play alone, or wait until the other
+player is listed in the lobby. The other player types the host's address and
+presses Join, before the map or while it runs. An address without a port uses
+port 7410, so the host must allow TCP on that port. The engine runs no separate
+server: the host's own game listens, and the two games run the map in step.
+Each player commands his own hero.
+
+A player who leaves or loses the connection can join again with his character;
+the host plays on. When the host leaves, the game ends for both. Both players
+need the same version of AgainROM and the same mods. The original games cannot
+join.
 
 Not done yet: more than two players, a dedicated server, and a list of games
-(the Server button does nothing). Both heroes start on the map's one drop cell.
+(the Server button does nothing). Outside team play both heroes start on the
+map's one drop cell.
 
 ## Install on Windows
 

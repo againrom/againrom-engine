@@ -151,10 +151,10 @@ func crossingCellLiteral(t *testing.T, f *FrontEnd, keepSack bool) []byte {
 
 func crossingOriginalDoor1115(t *testing.T, fromMap bool) (*FrontEnd, *ui.App, SaveStore) {
 	t.Helper()
-	return crossingCellOriginalDoor1115(t, fromMap, true)
+	return crossingCellOriginalDoor(t, fromMap, true)
 }
 
-func crossingCellOriginalDoor1115(t *testing.T, fromMap, keepSack bool) (*FrontEnd, *ui.App, SaveStore) {
+func crossingCellOriginalDoor(t *testing.T, fromMap, keepSack bool) (*FrontEnd, *ui.App, SaveStore) {
 	t.Helper()
 	f := newGroupFront(t, -1)
 	app := f.App("literal active original crossing")
@@ -458,7 +458,7 @@ func TestSavedCrossing1115RelocationDoesNotResumeRetainedSource(t *testing.T) {
 // nonzero residue is not a retainer. Native continuation must state the missing
 // lifecycle operation, not claim that retaining this record matches ROM1.
 func TestSavedCrossing1115EmptyOldCellKeepsLifecycleIssueAcrossNativeLoad(t *testing.T) {
-	f, app, store := crossingCellOriginalDoor1115(t, false, false)
+	f, app, store := crossingCellOriginalDoor(t, false, false)
 	e, motion := crossingMotion1115(t, f)
 	if !motion.Active || motion.Issue != "" || motion.Position.Cell != 0x100f || motion.Position.FineX != 224 || len(f.live.world.Sacks()) != 0 {
 		t.Fatal("empty-old-cell literal did not enter the active subset", e, motion)

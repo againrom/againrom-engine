@@ -509,6 +509,7 @@ func (w *World) stepScrollCasts(id EntityID, obs *castObs) (released bool) {
 			e = &w.entities[ci]
 			c.Started, c.Remaining = true, castWindupTicks(*e)
 			w.holdSpell(e.ID, 0)
+			w.noteCastAt(e.ID, c.Target, c.AtCell)
 			if c.AtCell && w.presentedAtAdmission(rule) {
 				obs.recordAdmission(w, ci, 0, true, rule, c.X, c.Y)
 			}

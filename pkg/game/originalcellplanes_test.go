@@ -26,7 +26,7 @@ func (s *cellPlaneSource) ReadFile(address string) ([]byte, error) {
 func TestOriginalCellPlanes1115ParameterFailuresDoNotPartlyAdopt(t *testing.T) {
 	for _, name := range []string{"missing", "read-error", "malformed", "uninitialized-pair", "missing-map"} {
 		t.Run(name, func(t *testing.T) {
-			f, _, _ := crossingCellOriginalDoor1115(t, false, false)
+			f, _, _ := crossingCellOriginalDoor(t, false, false)
 			ms := *f.live.mission.state
 			source := &cellPlaneSource{raw: synth.Reg(0x11, nil)}
 			wantError := true
@@ -67,7 +67,7 @@ func TestOriginalCellPlanes1115ParameterFailuresDoNotPartlyAdopt(t *testing.T) {
 // without keys does (R2-ENGINE-6002).
 func adoptsDefaultCellPlanes(t *testing.T) {
 	adopted := func(raw []byte) *sim.SavedCellPlanes {
-		f, _, _ := crossingCellOriginalDoor1115(t, false, false)
+		f, _, _ := crossingCellOriginalDoor(t, false, false)
 		ms := *f.live.mission.state
 		if err := importOriginalCellPlanes(&ms, &cellPlaneSource{raw: raw}, nil, nil); err != nil {
 			t.Fatal(err)
@@ -87,7 +87,7 @@ func adoptsDefaultCellPlanes(t *testing.T) {
 // it carries saved area effects (R2-ENGINE-759).
 func TestOriginalCellPlanesHeldDocumentFollowsItsAreaEffects(t *testing.T) {
 	for _, effects := range []int{0, 1} {
-		f, _, _ := crossingCellOriginalDoor1115(t, false, false)
+		f, _, _ := crossingCellOriginalDoor(t, false, false)
 		ms := *f.live.mission.state
 		ms.savedDocument = &SnapshotSAVDocument{}
 		held := &heldDocument{doc: &sav.DocumentData{World: &sav.DocumentWorldData{}}}

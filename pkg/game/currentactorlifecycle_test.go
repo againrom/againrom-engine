@@ -145,8 +145,11 @@ func TestCurrentActorPopulationIncludesBoundLateRoots(t *testing.T) {
 	if plain, err := file.ActorPools(); err != nil || len(plain) != 0 {
 		t.Fatal("ordinary pools admitted a late corpse", plain, err)
 	}
-	if plain, err := file.ActorCurrentProfiles(); err != nil || len(plain) != 1 || !plain[0].Corpse {
+	if plain, err := file.ActorCurrentProfiles(); err != nil || len(plain) != 0 {
 		t.Fatal("ordinary profiles admitted a late corpse as an actor", plain, err)
+	}
+	if late, err := file.CorpseProfiles(); err != nil || len(late) != 1 || !late[0].Corpse {
+		t.Fatal("the dead list lost a late corpse", late, err)
 	}
 	if plain, err := file.ActorHoldings(); err != nil || len(plain) != 0 {
 		t.Fatal("ordinary holdings admitted a late corpse", plain, err)

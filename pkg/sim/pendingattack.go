@@ -28,6 +28,14 @@ func (w *World) noteStruck(id EntityID, v StruckVictim) {
 	w.struck = next
 }
 
+// noteCastAt is the install of a cast, of a book or a scroll: the unit it aims
+// at becomes the active victim, a cell leaves the word (MAGIC-377, R2-ENGINE-5580).
+func (w *World) noteCastAt(id, target EntityID, atCell bool) {
+	if !atCell {
+		w.noteStruck(id, StruckVictim{Target: target})
+	}
+}
+
 // StruckVictims is each actor's last struck victim; it is read, not changed.
 func (w *World) StruckVictims() map[EntityID]StruckVictim { return w.struck }
 
