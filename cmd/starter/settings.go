@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -135,6 +136,45 @@ func (s settings) store(f *ini.File) {
 	}
 	for _, st := range launch.Settings {
 		f.Set(secOptions, st.Key, s.option(st))
+	}
+}
+
+// file is s alone as a settings file.
+func (s settings) file() *ini.File {
+	f, _ := ini.Parse(nil)
+	s.store(f)
+	return f
+}
+
+// storeChanges writes into f, the settings file as it is now, what s changed
+// since was, the settings as this window last read or wrote them. What another
+// window or an editor wrote meanwhile stays; a plain key f lacks is added.
+func (s settings) storeChanges(f, was *ini.File) {
+	enabled, before := settings{Enabled: launch.EnabledMods(f)}, settings{Enabled: launch.EnabledMods(was)}
+	for _, id := range slices.Concat(before.Enabled, s.Enabled) {
+		if on := s.modEnabled(id); on != before.modEnabled(id) && on != enabled.modEnabled(id) {
+			enabled.toggleMod(id)
+		}
+	}
+	s.Enabled = enabled.Enabled
+	now := s.file()
+	for _, sec := range now.Sections() {
+		list := sec == secBases || strings.HasPrefix(sec, secModPrefix)
+		for _, k := range now.Keys(sec) {
+			v, _ := now.Get(sec, k)
+			old, had := was.Get(sec, k)
+			_, there := f.Get(sec, k)
+			if !had || old != v || !there && !list {
+				f.Set(sec, k, v)
+			}
+		}
+	}
+	for _, sec := range was.Sections() {
+		for _, k := range was.Keys(sec) {
+			if _, ok := now.Get(sec, k); !ok {
+				f.Delete(sec, k)
+			}
+		}
 	}
 }
 

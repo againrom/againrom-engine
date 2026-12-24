@@ -59,7 +59,6 @@ const (
 	fVolume
 	fSaves
 	fMission
-	fSkill
 	fShopStockMultiplier
 	fExtra
 	fAgainrom
@@ -87,6 +86,7 @@ const (
 	aMarkers
 	aChicken
 	aSmoothRegen
+	aSkill
 	aPicker
 	aCloseOnPlay
 	aAcceptUnmarked
@@ -193,7 +193,8 @@ type app struct {
 	goos     string
 	iniPath  string
 
-	file     *ini.File
+	file     *ini.File // the settings as this window last read or wrote them
+	unread   bool      // the settings file could not be read yet
 	problems []ini.Problem
 	s        settings
 
@@ -240,10 +241,13 @@ type result struct {
 	launch []string // "editor": the program and arguments to start once the check passed
 }
 
+// settingsReadFile is the read seam of readSettings.
+var settingsReadFile = os.ReadFile
+
 // readSettings reads the settings file at path. A missing file is the
 // defaults, and so is one that cannot be read, with the error.
 func readSettings(path string) (*ini.File, []ini.Problem, settings, error) {
-	data, err := os.ReadFile(path)
+	data, err := settingsReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		err = nil
 	}
@@ -265,8 +269,10 @@ func newApp(iniPath, selfPath, goos, starterVersion string, d deps) *app {
 	// The first problem is reported once the bases are inspected, so it is
 	// worded in the language of the selected base.
 	var early func()
-	var err error
-	if a.file, a.problems, a.s, err = readSettings(iniPath); err != nil {
+	_, problems, s, err := readSettings(iniPath)
+	a.problems = problems
+	if err != nil {
+		a.unread = true
 		early = func() { a.fail(cReadSettingsFailed, iniPath, err) }
 	}
 	if len(a.problems) > 0 {
@@ -278,10 +284,7 @@ func newApp(iniPath, selfPath, goos, starterVersion string, d deps) *app {
 			early = func() { a.fail(cFolderNotWritable, err) }
 		}
 	}
-	for _, b := range a.s.Bases {
-		a.inspectBase(b.Path)
-	}
-	a.s.LastBase = launch.SelectedKey(a.s.Bases, a.s.LastBase)
+	a.take(s)
 	if early != nil {
 		early()
 	}
@@ -289,6 +292,15 @@ func newApp(iniPath, selfPath, goos, starterVersion string, d deps) *app {
 	a.rescan()
 	a.probeVersion()
 	return a
+}
+
+// take makes s, as the settings file holds it, the window's settings.
+func (a *app) take(s settings) {
+	a.s, a.file = s, s.file()
+	for _, b := range s.Bases {
+		a.inspectBase(b.Path)
+	}
+	a.s.LastBase = launch.SelectedKey(s.Bases, s.LastBase)
 }
 
 func probeWritable(dir string) error {
@@ -1374,17 +1386,55 @@ func (a *app) save() {
 
 // writeSettings stores the settings in starter.ini, the one writer of that
 // file: Save settings calls it, and so does a start of the game, so the game
-// and the next starter read the list of mods the player just played with.
+// and the next starter read the list of mods the player just played with. It
+// reads the file again and stores only what this window changed. A file that
+// cannot be read is left as it is, and a new one takes its place whole.
 func (a *app) writeSettings() error {
-	a.s.store(a.file)
-	// starter.ini is written in place, its folders made and kept.
-	_, err := hostfile.Commit(hostfile.Set{
-		Files: []hostfile.File{{
-			Path: a.iniPath, Data: a.file.Bytes(), Perm: 0o644, Staging: hostfile.Direct, Overwrite: hostfile.Replace,
-		}},
-		Dirs: hostfile.Parents, DirPerm: 0o755,
-	})
-	return err
+	f, _, now, err := readSettings(a.iniPath)
+	if err != nil {
+		return err
+	}
+	// A folder added here takes a key no other folder has in the file.
+	last := a.s.LastBase
+	for i, b := range a.s.Bases {
+		if _, old := a.file.Get(secBases, b.Key); old {
+			continue
+		}
+		a.s.Bases[i].Key = now.addBase(b.Path)
+		if last == b.Key {
+			a.s.LastBase = a.s.Bases[i].Key
+		}
+	}
+	was := a.file
+	if len(f.Sections()) == 0 {
+		was, _ = ini.Parse(nil) // the file is gone or empty: it gets every setting
+	}
+	a.s.storeChanges(f, was)
+	path, perm := a.iniPath, os.FileMode(0o644)
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
+	if info, err := os.Stat(path); err == nil {
+		perm = info.Mode().Perm()
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	if _, err := hostfile.Commit(hostfile.Set{
+		Files: []hostfile.File{{Path: path, Data: f.Bytes(), Perm: perm, Overwrite: hostfile.Replace}},
+		Temp:  ".starter-ini-*", Sync: true,
+	}); err != nil {
+		return err
+	}
+	if !a.unread {
+		a.file = a.s.file()
+		return nil
+	}
+	// The games, mods and folders the first read could not give come back.
+	a.unread = false
+	a.take(loadSettings(f))
+	a.rescan()
+	return nil
 }
 
 // launchPlan resolves the executable and arguments for a launch or a check and
@@ -1440,9 +1490,15 @@ func (a *app) play() { a.start("") }
 
 // start starts the game: on the mission when one is named, else as the
 // settings say. The settings are written first, so the enabled list the game
-// was started with is the one starter.ini holds; a failed write is reported
+// was started with is the one starter.ini holds, unless another window
+// changed that list meanwhile; a failed write is reported
 // and does not hold the game back.
 func (a *app) start(mission string) {
+	if a.unread {
+		// Try the file once more, so the game starts with what it holds; a
+		// second failure is reported by the write below.
+		_ = a.writeSettings()
+	}
 	exe, args, err := a.launchPlan(false, mission)
 	if err != nil {
 		a.fail(cCannotPlay, a.errText(err))

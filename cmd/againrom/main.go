@@ -718,11 +718,17 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	return runWithProfilePaths(args, getenv, stdout, stderr, executable, userConfigDir)
 }
 
+// refuseUsage prints the usage and, last, the reason: the starter shows the
+// last line of a program that ended with an error.
+func refuseUsage(stderr io.Writer, reason string) int {
+	fmt.Fprintf(stderr, "%s\nagainrom: %s\n", usage, reason)
+	return 2
+}
+
 func runWithProfilePaths(args []string, getenv func(string) string, stdout, stderr io.Writer, executable, userConfigDir string) int {
 	o, err := parse(args)
 	if err != nil {
-		fmt.Fprintf(stderr, "againrom: %v\n%s\n", err, usage)
-		return 2
+		return refuseUsage(stderr, err.Error())
 	}
 	if o.editor {
 		return editorapp.Run(program.Source, o.editorArgs, stdout, stderr)
@@ -790,8 +796,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		fmt.Fprintf(stderr, "againrom: no -assets and no AGAINROM_ASSETS; using the install found at %s\n", root)
 	}
 	if root == "" {
-		fmt.Fprintf(stderr, "againrom: no asset root configured; pass -assets or set AGAINROM_ASSETS, or run this binary from inside the game folder\n%s\n", usage)
-		return 2
+		return refuseUsage(stderr, "no asset root configured; pass -assets or set AGAINROM_ASSETS, or run this binary from inside the game folder")
 	}
 
 	// THE BASE IS DETECTED BEFORE ANYTHING IS BUILT FROM THE INSTALL. -base is a
@@ -852,6 +857,12 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		profile, orig, err = loadSources(root, profileOptions, executable, userConfigDir)
 		if err != nil {
 			fmt.Fprintln(stderr, "againrom: profile unavailable:", err)
+		}
+	}
+	brought := 0
+	if o.headless == "" {
+		if brought, err = profile.BringPlayerFiles(root); err != nil {
+			fmt.Fprintln(stderr, "againrom: player files left behind:", err)
 		}
 	}
 	front, err := modFrontEnd(root, o, profile.Options, modRun.Files)
@@ -1000,6 +1011,9 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 	if profile.Saves.Dir != "" {
 		fmt.Fprintln(stderr, "againrom: saves in", profile.Saves.Dir)
 	}
+	if profile.WriteFault != nil {
+		fmt.Fprintln(stderr, "againrom: the profile folder beside the game took no test write:", profile.WriteFault)
+	}
 	front.ConfigureSaveSeams(app, profile.Saves, orig, nil)
 	front.ConfigureCharacters(app, profile.Characters)
 	// NEW GAME IS THE GENERATION DOOR FOR MISSION N, NOT NORMAL STARTUP (owner
@@ -1046,8 +1060,7 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		app.SetNewGameDirect(nil)
 	} else {
 		if _, ok := game.MissionMap(o.startMission(front)); !ok {
-			fmt.Fprintf(stderr, "againrom: %d names no mission\n%s\n", o.startMission(front), usage)
-			return 2
+			return refuseUsage(stderr, fmt.Sprintf("%d names no mission", o.startMission(front)))
 		}
 		if err := armNewGameDoor(app, front, o); err != nil {
 			fmt.Fprintln(stderr, "againrom:", err)
@@ -1059,6 +1072,10 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		if path := crashreport.Untold(filepath.Join(profile.Directory, crashreport.Folder), crashDirs(profile.Directory, root)...); path != "" {
 			app.SetCrashNotice(path)
 		}
+	}
+	if brought > 0 {
+		fmt.Fprintf(stderr, "againrom: %d saves and characters brought into %s\n", brought, profile.Directory)
+		app.SetSavesNotice(profile.Saves.Dir)
 	}
 	gameWindowIcon()
 	if err := desktop.run(app); err != nil {

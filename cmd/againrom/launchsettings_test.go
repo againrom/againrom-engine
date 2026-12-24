@@ -10,7 +10,6 @@ import (
 
 	"againrom/pkg/audio"
 	"againrom/pkg/base"
-	"againrom/pkg/data"
 	"againrom/pkg/game"
 	launchset "againrom/pkg/launch"
 	"againrom/pkg/mod"
@@ -64,7 +63,6 @@ func TestLaunchSettingsTableReachesTheGame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	skillName := strings.ToLower(data.SkillName(data.SkillGeneral + 1))
 	for _, st := range launchset.Settings {
 		check := func(args []string, flagName, want string) {
 			t.Helper()
@@ -103,10 +101,25 @@ func TestLaunchSettingsTableReachesTheGame(t *testing.T) {
 				check(args, st.Flag, want)
 			}
 		case launchset.Choice:
+			if st.Key == launchset.Skill.Key && len(st.Options) != len(skillNames())+1 {
+				t.Errorf("%s: %d options for %d skills", st.Key, len(st.Options), len(skillNames()))
+			}
 			for i, c := range st.Options {
 				args, err := st.Args(c.Value)
 				if err != nil {
 					t.Fatal(err)
+				}
+				if st.Flag != "" {
+					want := strconv.Itoa(int(skillNone))
+					if i > 0 {
+						slot, ok := skillSlot(c.Value)
+						if !ok {
+							t.Errorf("%s: the game knows no %q", st.Key, c.Value)
+						}
+						want = strconv.Itoa(int(slot))
+					}
+					check(args, st.Flag, want)
+					continue
 				}
 				for j, other := range st.Options[1:] {
 					check(args, other.Flag, strconv.FormatBool(i == j+1))
@@ -147,16 +160,11 @@ func TestLaunchSettingsTableReachesTheGame(t *testing.T) {
 				}
 			}
 		case launchset.Text:
-			value, want := "some-dir", "some-dir"
-			if st.Flag == launchset.Skill.Flag {
-				slot, _ := skillSlot(skillName)
-				value, want = skillName, strconv.Itoa(int(slot))
-			}
-			args, err := st.Args(value)
+			args, err := st.Args("some-dir")
 			if err != nil {
 				t.Fatal(err)
 			}
-			check(args, st.Flag, want)
+			check(args, st.Flag, "some-dir")
 		}
 		if st.Excludes != "" {
 			x, _ := launchset.ByKey(st.Excludes)
@@ -193,6 +201,9 @@ func TestLaunchTableFlagsCarryTheRows(t *testing.T) {
 		case launchset.Arguments:
 			continue
 		case launchset.Choice:
+			if st.Flag != "" {
+				break
+			}
 			usage = map[string]string{}
 			for _, c := range st.Options[1:] {
 				usage[c.Flag] = c.Usage

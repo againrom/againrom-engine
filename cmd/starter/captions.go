@@ -81,6 +81,11 @@ const (
 	cWindowFilter           captionID = "window-filter"
 	cValueCatmullRom        captionID = "value-catmull-rom"
 	cValueMitchell          captionID = "value-mitchell"
+	cValueBlade             captionID = "value-blade"
+	cValueAxe               captionID = "value-axe"
+	cValueBludgeon          captionID = "value-bludgeon"
+	cValuePike              captionID = "value-pike"
+	cValueShooting          captionID = "value-shooting"
 
 	cSelectMod      captionID = "select-mod"
 	cModState       captionID = "mod-state"
@@ -275,6 +280,11 @@ var captionRows = []captionRow{
 	row(cWindowFilter, "Window picture filter", "Фильтр картинки в окне", ""),
 	row(cValueCatmullRom, "Catmull-Rom (sharper)", "Catmull-Rom (резче)", ""),
 	row(cValueMitchell, "Mitchell-Netravali (softer)", "Mitchell-Netravali (мягче)", ""),
+	row(cValueBlade, "blades", "мечи", ""),
+	row(cValueAxe, "axes", "топоры", ""),
+	row(cValueBludgeon, "bludgeons", "дубины", ""),
+	row(cValuePike, "pikes", "копья", ""),
+	row(cValueShooting, "shooting", "стрельба", ""),
 
 	row(cSelectMod, "Select a mod in the list to edit its settings.", "Выберите мод в списке, чтобы изменить его установки.", ""),
 	row(cModState, "%s (%s)", "%s (%s)", ""),

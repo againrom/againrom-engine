@@ -20,7 +20,8 @@ const (
 	// the game's bool flag to its On.
 	Override
 	// Choice is one of Options. The first passes nothing; every other passes
-	// its own bool flag.
+	// its own bool flag, or its value under the setting's Flag when that is
+	// set.
 	Choice
 	// Number is a decimal whole number from Min to Max, or from Min up when Max
 	// is 0. A blank value means Default; the Default value passes nothing.
@@ -71,7 +72,7 @@ type Setting struct {
 	// GameDefault is the game flag's value when the flag is not given; empty
 	// means Default.
 	GameDefault string
-	Flag        string // the game flag; a Choice's options name their own
+	Flag        string // the game flag; empty for a Choice whose options name their own
 	// Excludes is the key of a Switch that may not be on while this setting
 	// is not blank.
 	Excludes string
@@ -150,8 +151,9 @@ var (
 	// launch never reaches the picker.
 	Picker = Setting{Key: "picker", Kind: Switch, Default: "false", Flag: "picker",
 		Usage: "debug: make NEW GAME open the former map picker (campaign and loose maps) instead of character generation"}
-	Skill = Setting{Key: "skill", Kind: Text, Flag: "skill",
-		Usage: "train the party's hero in this skill instead of the shipped default (one of: %s)"}
+	Skill = Setting{Key: "skill", Kind: Choice, Flag: "skill",
+		Usage:   "train the party's hero in this skill instead of the shipped default (one of: %s)",
+		Options: []Option{{Value: ""}, {Value: "blade"}, {Value: "axe"}, {Value: "bludgen"}, {Value: "pike"}, {Value: "shooting"}}}
 	ShopStockMultiplier = Setting{Key: "shop-stock-multiplier", Kind: Number, Default: "1", Min: 1, Max: MaxShopStockMultiplier,
 		Read: ReadWhole, Flag: "shop-stock-multiplier",
 		Usage: fmt.Sprintf("roll every shop shelf a whole number of times from %d to %d", 1, MaxShopStockMultiplier)}
@@ -315,6 +317,9 @@ func (s Setting) Args(v string) ([]string, error) {
 		}
 	case Choice:
 		if i, ok := s.Index(v); ok && i > 0 {
+			if s.Flag != "" {
+				return []string{"-" + s.Flag, v}, nil
+			}
 			return []string{"-" + s.Options[i].Flag}, nil
 		}
 	case Number:

@@ -23,6 +23,7 @@ var notCaption = map[string]string{
 	"editor":                "background result kind",
 	"failed":                "background result kind",
 	"unknown":               "game version sentinel compared against, shown through a caption",
+	".starter-ini-*":        "temporary file pattern",
 	".starter-write-test-*": "temporary file pattern",
 	" \t\"":                 "characters that need quoting",
 	"\r\n":                  "line break set",

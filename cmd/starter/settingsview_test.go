@@ -39,8 +39,8 @@ func TestCursorInWindowSettingRoundTrips(t *testing.T) {
 
 // settingsFields are the fields and actions the settings view owns.
 var (
-	settingsFieldIDs = []fieldID{fVolume, fSaves, fMission, fSkill, fShopStockMultiplier, fExtra, fAgainrom}
-	settingsActions  = []actionKind{aSound, aMovies, aVideo, aMarkers, aPicker, aChicken, aSmoothRegen, aWindowFilter, aCloseOnPlay, aAcceptUnmarked, aCursorInWindow}
+	settingsFieldIDs = []fieldID{fVolume, fSaves, fMission, fShopStockMultiplier, fExtra, fAgainrom}
+	settingsActions  = []actionKind{aSound, aMovies, aVideo, aMarkers, aPicker, aChicken, aSmoothRegen, aSkill, aWindowFilter, aCloseOnPlay, aAcceptUnmarked, aCursorInWindow}
 )
 
 func TestMainViewDrawsNoSettingsControl(t *testing.T) {
@@ -98,7 +98,7 @@ func TestSettingsViewShowsEveryFieldAndClosesWithoutChangingAValue(t *testing.T)
 				t.Errorf("settings view still shows the %q list", it.text)
 			}
 		}
-		a.focus = fSkill
+		a.focus = fMission
 		if closeBy == "button" {
 			do(t, a, action{kind: aSettingsClose})
 		} else {
@@ -129,7 +129,8 @@ func TestEditsThroughTheSettingsViewSaveTheSameFile(t *testing.T) {
 	typeInto(t, a, fMission, "7")
 	do(t, a, action{kind: aPicker})
 	do(t, a, action{kind: aChicken})
-	typeInto(t, a, fSkill, "axe")
+	do(t, a, action{kind: aSkill})
+	do(t, a, action{kind: aSkill})
 	typeInto(t, a, fExtra, "-x")
 	do(t, a, action{kind: aCloseOnPlay})
 	typeInto(t, a, fAgainrom, "g.exe")
@@ -160,7 +161,7 @@ func TestTabSkipsFieldsTheViewDoesNotShow(t *testing.T) {
 	a.focus = fAddBase
 	for i := 0; i < int(fieldCount); i++ {
 		a.tab()
-		if a.focus == fVolume || a.focus == fSaves || a.focus == fMission || a.focus == fSkill || a.focus == fExtra || a.focus == fAgainrom {
+		if a.focus == fVolume || a.focus == fSaves || a.focus == fMission || a.focus == fExtra || a.focus == fAgainrom {
 			t.Fatalf("main view tabbed to the settings field %d", a.focus)
 		}
 	}

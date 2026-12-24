@@ -627,6 +627,11 @@ func TestCheck(t *testing.T) {
 		if !strings.Contains(errOut.String(), usage) {
 			t.Errorf("stderr = %q, want the usage line", errOut.String())
 		}
+		// The starter shows the last line: it names the refused flag.
+		lines := strings.Split(strings.TrimSpace(errOut.String()), "\n")
+		if last := lines[len(lines)-1]; !strings.Contains(last, "-nosuchflag") {
+			t.Errorf("last line = %q, want the reason", last)
+		}
 	})
 }
 

@@ -199,6 +199,9 @@
 "save.refused.control_char" = "save name contains a control character"
 "save.refused.reserved_name" = "save name is reserved by the operating system"
 "save.refused.choose_dir" = "choose a save directory"
+"save.refused.read_only" = "The saves folder does not allow writing. Choose another one in the starter."
+"save.moved.title" = "Your saves are in another folder"
+"save.moved.line" = "The game now keeps your saves in the folder %s"
 
 # Save and load pages: the answers of the second game's delete question.
 "load.delete.yes" = "Yes"

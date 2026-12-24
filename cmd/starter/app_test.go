@@ -12,6 +12,7 @@ import (
 
 	"againrom/internal/witness"
 	basepkg "againrom/pkg/base"
+	"againrom/pkg/ini"
 	"againrom/pkg/installinfo"
 )
 
@@ -87,6 +88,53 @@ func (r *rig) app() *app {
 	a := newApp(r.ini, r.self, "windows", "0.1.0", r.fakes.deps())
 	a.poll()
 	return a
+}
+
+// A settings file that could not be read at the start, and one another window
+// wrote meanwhile, keep every entry this window did not change.
+func TestSavingKeepsWhatThisWindowDidNotChange(t *testing.T) {
+	r := newRig(t, "[starter]\nlast-base = old\n[bases]\nold = D:\\old\n[mods]\nenabled = alpha\n[mod.alpha]\nmood = grim\n[options]\nsaves = D:\\saves\n")
+	before, _ := os.ReadFile(r.ini)
+	read := settingsReadFile
+	defer func() { settingsReadFile = read }()
+	settingsReadFile = func(string) ([]byte, error) { return nil, os.ErrPermission }
+	a := r.app()
+	a.addText = r.root
+	a.addBase()
+	a.save()
+	if now, _ := os.ReadFile(r.ini); !a.statusBad || string(now) != string(before) {
+		t.Fatalf("status %q, an unreadable file became\n%s", a.status, now)
+	}
+	settingsReadFile = read
+	a.save()
+	if a.statusBad || a.s.Saves != `D:\saves` || len(a.s.Bases) != 2 || !a.s.modEnabled("alpha") {
+		t.Fatalf("status %q, settings %+v", a.status, a.s)
+	}
+
+	other := r.app()
+	other.s.toggleMod("beta")
+	other.s.Volume = "40"
+	other.save()
+	a.s.toggleMod("alpha")
+	a.s.Markers = true
+	a.save()
+	f, _ := ini.Parse(mustRead(t, r.ini))
+	got := loadSettings(f)
+	if len(got.Bases) != 2 || !slices.Equal(got.Enabled, []string{"beta"}) || got.Volume != "40" || !got.Markers || got.Saves != `D:\saves` {
+		t.Fatalf("after two windows %+v", got)
+	}
+	if v, _ := got.modValue("alpha", "mood"); v != "grim" {
+		t.Fatalf("mod setting %q", v)
+	}
+}
+
+func mustRead(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }
 
 func writeModFolder(t *testing.T, dir, id, manifest string) {

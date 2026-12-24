@@ -15,6 +15,13 @@ type RuntimeProfile struct {
 	Saves      SaveStore
 	Options    OptionsStore
 	Characters CharacterStore
+	// WriteFault is why the private profile beside the game took no test
+	// write at the launch, nil when it did.
+	WriteFault error
+	// other is the profile folder whose newer files BringPlayerFiles takes:
+	// the private one this one serves in place of, or the one that served in
+	// place of this one. Empty when there is none.
+	other string
 }
 
 func (p RuntimeProfile) PrepareDirectory(originalDir string) (string, error) {
@@ -24,6 +31,8 @@ func (p RuntimeProfile) PrepareDirectory(originalDir string) (string, error) {
 
 // ResolveRuntimeProfile grants only an implicit install-contained executable
 // its own private profile. Explicit output paths retain the ordinary fences.
+// While the private profile takes no write, the user configuration
+// directory's profile serves in its place.
 func ResolveRuntimeProfile(saveOverride, executable, userConfigDir, originalDir string) (RuntimeProfile, error) {
 	directory := os.Getenv(launch.ProfileEnv)
 	if saveOverride == "" && directory != "" && !filepath.IsAbs(directory) {
@@ -56,13 +65,21 @@ func ResolveRuntimeProfile(saveOverride, executable, userConfigDir, originalDir 
 	}
 	root := launch.ProfileFolder("", "", exeDir, install)
 	access, privateErr := prepareRuntimeProfile(root, originalDir, true)
+	fallback := ""
+	if userConfigDir != "" {
+		fallback = filepath.Join(userConfigDir, launch.PrivateProfile)
+	}
 	if privateErr == nil {
-		return runtimeProfileStores(access.directory.path, originalDir, access), nil
+		profile := runtimeProfileStores(access.directory.path, originalDir, access)
+		if fallback != "" && servedInPlaceOf(fallback, access.root.path) {
+			profile.other = fallback
+		}
+		return profile, nil
 	}
 	if userConfigDir == "" {
 		return RuntimeProfile{}, fmt.Errorf("private profile unavailable and user configuration directory is absent: %w", privateErr)
 	}
-	root = filepath.Join(userConfigDir, launch.PrivateProfile)
+	root = fallback
 	if err := refuseOriginalWriteTarget(root, originalDir); err != nil {
 		return RuntimeProfile{}, fmt.Errorf("fallback profile: %w", err)
 	}
@@ -72,7 +89,12 @@ func ResolveRuntimeProfile(saveOverride, executable, userConfigDir, originalDir 
 	if _, err := prepareRuntimeProfile(root, originalDir, false); err != nil {
 		return RuntimeProfile{}, fmt.Errorf("private profile: %v; fallback profile: %w", privateErr, err)
 	}
-	return runtimeProfileStores(filepath.Join(root, launch.SavesFolder), originalDir, nil), nil
+	profile := runtimeProfileStores(filepath.Join(root, launch.SavesFolder), originalDir, nil)
+	profile.WriteFault = privateErr
+	if access != nil {
+		profile.other = access.root.path
+	}
+	return profile, nil
 }
 
 // folder creates, when absent, the profile's subfolder name and answers its
@@ -140,6 +162,9 @@ func (p *runtimeProfileAccess) rootAccess() *runtimeProfileAccess {
 	return &runtimeProfileAccess{root: p.root, directory: p.root}
 }
 
+// prepareRuntimeProfile makes the profile folder root with its saves folder and
+// answers the access to them. When only the test write fails, it answers the
+// access together with the error.
 func prepareRuntimeProfile(root, originalDir string, allowInstall bool) (*runtimeProfileAccess, error) {
 	if !allowInstall {
 		if err := refuseOriginalWriteTarget(root, originalDir); err != nil {
@@ -176,18 +201,24 @@ func prepareRuntimeProfile(root, originalDir string, allowInstall bool) (*runtim
 		if _, err := grant.allows(directory.path); err != nil {
 			return nil, err
 		}
-		probe, err := os.CreateTemp(directory.path, ".againrom-write-probe-*")
-		if err != nil {
-			return nil, err
-		}
-		_, writeErr := probe.Write([]byte{0})
-		syncErr, closeErr := probe.Sync(), probe.Close()
-		removeErr := os.Remove(probe.Name())
-		if err := errors.Join(writeErr, syncErr, closeErr, removeErr); err != nil {
-			return nil, err
+	}
+	for _, directory := range []saveDirectoryIdentity{anchor, dir} {
+		if err := probeProfileWrite(directory.path); err != nil {
+			return access, err
 		}
 	}
 	return access, nil
+}
+
+// probeProfileWrite is the test write of a profile folder; tests replace it.
+var probeProfileWrite = func(dir string) error {
+	probe, err := os.CreateTemp(dir, ".againrom-write-probe-*")
+	if err != nil {
+		return err
+	}
+	_, writeErr := probe.Write([]byte{0})
+	syncErr, closeErr := probe.Sync(), probe.Close()
+	return errors.Join(writeErr, syncErr, closeErr, os.Remove(probe.Name()))
 }
 
 func createProfileDirectory(path string) (saveDirectoryIdentity, error) {

@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
+	"time"
 
 	"againrom/pkg/formats/fame"
 	"againrom/pkg/ui"
@@ -192,6 +194,139 @@ func TestRuntimeProfileFallsBackWhenPrivateDirectoryCannotBeCreated(t *testing.T
 	if got, _ := os.ReadFile(filepath.Join(install, "Againrom")); string(got) != "occupied" {
 		t.Fatal("replaced blocker")
 	}
+}
+
+// The player's files follow the profile to the folder that takes writes and
+// back once: the list stays whole, the folder they come from keeps its files,
+// and what another install writes into the shared folder later stays there.
+func TestRuntimeProfileKeepsTheFolderWithTheNewestSaves(t *testing.T) {
+	install, config := profileInstall(t), t.TempDir()
+	t.Setenv("AGAINROM_PROFILE", "")
+	resolve := func(root string) RuntimeProfile {
+		t.Helper()
+		p, err := ResolveRuntimeProfile("", filepath.Join(root, "againrom.exe"), config, root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	bring := func(p RuntimeProfile, root string, want int) {
+		t.Helper()
+		if n, err := p.BringPlayerFiles(root); err != nil || n != want {
+			t.Fatalf("brought %d, %v; want %d", n, err, want)
+		}
+	}
+	day := time.Date(2020, 1, 1, 12, 0, 0, 0, time.UTC)
+	put := func(text string, age int, path ...string) {
+		t.Helper()
+		file := filepath.Join(path...)
+		if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(text), 0600); err != nil {
+			t.Fatal(err)
+		}
+		mod := day.AddDate(0, 0, age)
+		if err := os.Chtimes(file, mod, mod); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// saves is the text and the age in days of every save in p.
+	saves := func(p RuntimeProfile) map[string]int {
+		t.Helper()
+		entries, err := os.ReadDir(p.Saves.Dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]int{}
+		for _, e := range entries {
+			b, err := p.Saves.Read(e.Name())
+			info, infoErr := e.Info()
+			if err != nil || infoErr != nil {
+				t.Fatal(err, infoErr)
+			}
+			out[string(b)] = int(info.ModTime().Sub(day) / (24 * time.Hour))
+		}
+		return out
+	}
+
+	private := resolve(install)
+	put("alone", 1, private.Saves.Dir, "game0000.sav")
+	put("newer here", 5, private.Saves.Dir, "game0001.sav")
+	put("older here", 2, private.Saves.Dir, "game0002.sav")
+	put("hero", 1, private.Directory, "characters", "rom1", "hero.chr")
+	put("TipsMode=0\n", 3, private.Directory, optionsFileName)
+	away := filepath.Join(config, "Againrom", "saves")
+	put("older there", 4, away, "game0001.sav")
+	put("newer there", 6, away, "game0002.sav")
+	before := treeState(t, private.Directory)
+
+	probe := probeProfileWrite
+	defer func() { probeProfileWrite = probe }()
+	probeProfileWrite = func(dir string) error {
+		if insideDir(private.Directory, dir) {
+			return os.ErrPermission
+		}
+		return probe(dir)
+	}
+	held := resolve(install)
+	if held.Saves.Dir != away || held.WriteFault == nil {
+		t.Fatalf("saves in %s, fault %v", held.Saves.Dir, held.WriteFault)
+	}
+	bring(held, install, 4)
+	want := map[string]int{"alone": 1, "newer here": 5, "older here": 2, "older there": 4, "newer there": 6}
+	if got := saves(held); !reflect.DeepEqual(got, want) {
+		t.Fatalf("saves %v, want %v", got, want)
+	}
+	for file, text := range map[string]string{"game0001.sav": "newer here", "game0002.sav": "newer there"} {
+		if got, err := held.Saves.Read(file); err != nil || string(got) != text {
+			t.Fatalf("%s = %q, %v", file, got, err)
+		}
+	}
+	if got, err := os.ReadFile(filepath.Join(held.Directory, "characters", "rom1", "hero.chr")); err != nil || string(got) != "hero" {
+		t.Fatalf("character %q, %v", got, err)
+	}
+	if on, err := held.Options.TipsMode(); err != nil || on {
+		t.Fatal("settings stayed behind", on, err)
+	}
+	if after := treeState(t, private.Directory); !reflect.DeepEqual(after, before) {
+		t.Fatalf("the old folder changed: %v, was %v", after, before)
+	}
+	// A deleted save stays deleted, and a new one is written.
+	if err := os.Remove(filepath.Join(away, "game0000.sav")); err != nil {
+		t.Fatal(err)
+	}
+	bring(resolve(install), install, 0)
+	if _, err := held.Saves.WriteOriginal(install, []byte("new")); err != nil {
+		t.Fatal(err)
+	}
+
+	// The settings of another install, newer than those of this one.
+	put("TipsMode=1\n", 9, held.Directory, optionsFileName)
+
+	probeProfileWrite = probe
+	back := resolve(install)
+	if back.Directory != private.Directory || back.WriteFault != nil {
+		t.Fatalf("profile %s, fault %v", back.Directory, back.WriteFault)
+	}
+	bring(back, install, 4)
+	got := saves(back)
+	for _, text := range []string{"alone", "newer here", "older here", "older there", "newer there", "new"} {
+		if _, ok := got[text]; !ok {
+			t.Errorf("%q is not in the list %v", text, got)
+		}
+	}
+	if on, err := back.Options.TipsMode(); err != nil || on {
+		t.Fatal("the settings of another install replaced the own ones", on, err)
+	}
+	put("another install", 10, away, "game0009.sav")
+	bring(resolve(install), install, 0)
+	if _, ok := saves(back)["another install"]; ok {
+		t.Fatal("a later start took the save of another install")
+	}
+	// An install that never left its folder takes nothing from the shared one.
+	other := profileInstall(t)
+	bring(resolve(other), other, 0)
 }
 
 func TestRuntimeProfileExplicitInstallTargetsKeepAllWriteFences(t *testing.T) {

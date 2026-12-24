@@ -59,6 +59,9 @@ func launchSamples(st launch.Setting) (accepted map[string][]string, refused []s
 			var want []string
 			if i > 0 {
 				want = []string{"-" + o.Flag}
+				if st.Flag != "" {
+					want = []string{"-" + st.Flag, o.Value}
+				}
 			}
 			accepted[o.Value] = want
 		}

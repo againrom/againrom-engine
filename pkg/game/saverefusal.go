@@ -2,6 +2,9 @@ package game
 
 import (
 	"errors"
+	"fmt"
+	"io/fs"
+	"os"
 	"strconv"
 
 	"againrom/pkg/sim"
@@ -198,7 +201,8 @@ func refusalReason(err error) (saveRefusal, bool) {
 }
 
 // playerSaveError is err as the save dialog shows it: a refusal's reason in
-// the install's language, in UTF-8; any other error is itself.
+// the install's language, in UTF-8; any other error is itself. A folder that
+// takes no write is said in plain words, and the system's text goes to the log.
 func (f *FrontEnd) playerSaveError(err error) error {
 	if err == nil {
 		return nil
@@ -210,6 +214,10 @@ func (f *FrontEnd) playerSaveError(err error) error {
 	var wr *words.Refusal
 	if errors.As(err, &wr) {
 		return errors.New(words.Said(f.Words.Engine, wr))
+	}
+	if errors.Is(err, fs.ErrPermission) {
+		fmt.Fprintln(os.Stderr, "againrom: save:", err)
+		return errors.New(f.Words.Engine.Text("save.refused.read_only"))
 	}
 	return err
 }

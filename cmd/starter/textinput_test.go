@@ -9,7 +9,7 @@ func TestStarterFieldsUseSharedTextModel(t *testing.T) {
 	}{
 		{"add-base", fAddBase}, {"mods", fModsDir}, {"executable", fAgainrom},
 		{"volume", fVolume}, {"saves", fSaves}, {"mission", fMission},
-		{"skill", fSkill}, {"stock", fShopStockMultiplier}, {"arguments", fExtra},
+		{"stock", fShopStockMultiplier}, {"arguments", fExtra},
 	} {
 		t.Run(field.name, func(t *testing.T) {
 			a := app{focus: field.id}

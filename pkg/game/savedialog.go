@@ -205,7 +205,7 @@ func (f *FrontEnd) SaveDialogSeams(store SaveStore, original OriginalStore, obse
 							_ = removeOld()
 						}
 					}
-					return paths, err
+					return paths, f.playerSaveError(err)
 				}
 			}
 			return prepared, nil

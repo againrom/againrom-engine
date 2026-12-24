@@ -105,6 +105,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The game window has a smallest size, and a very flat one gets bands at its sides. Before, squeezing it to a strip closed the game in a mission.
 - [BASE] A message or the end of the mission that comes in a network game while the help is open now closes and goes on as usual. Before, no later page of the mission opened.
 - [BASE] Orders on things in the pack given one after another, as in the pause, act on the things you chose, and a thing in your hand stays the same when the pack changes. Before, drinking two potions in a row could drink the neighbour of the second.
+- [BASE] When the game's folder does not allow writing, your saves and characters now come along to the folder the game uses instead, and a message names it; your settings come too, unless that folder has some already. At the first start after the game's folder allows writing again, the new saves and characters come back, once, and the settings there stay as they were. Before, the list of Load Game looked empty.
+- [BASE] A save into a folder closed for writing now says so in plain words.
+- [Starter] The starter no longer forgets your games, mods and folders when its settings file could not be read at the start, when the power fails during Play, or when two starters are open.
+- [Starter] Skill in the settings is now a choice, so a wrong word can no longer keep the game from starting. When the game refuses an extra argument, the starter shows which one.
 
 ### For map makers and modders
 

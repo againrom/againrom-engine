@@ -43,8 +43,9 @@
 // last-base the key of the selected base, dir the mods folder (empty: mods
 // beside the starter) and enabled the mod ids in load order. sound is default,
 // on or off; volume is empty (the game's saved preference) or 0-100; video is
-// normal, 4x or 8x; picker opens the map picker for New Game; extra is a free
-// argument line split on blanks, double quotes grouping.
+// normal, 4x or 8x; picker opens the map picker for New Game; skill is empty,
+// blade, axe, bludgen, pike or shooting; extra is a free argument line split on
+// blanks, double quotes grouping.
 //
 // Values are the text after the first '=' without surrounding blanks; a
 // comment is a whole line starting with ';' or '#'. Keys the starter does not

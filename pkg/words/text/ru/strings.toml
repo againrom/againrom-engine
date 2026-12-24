@@ -197,6 +197,9 @@
 "save.refused.control_char" = "имя сохранения содержит управляющий символ"
 "save.refused.reserved_name" = "имя сохранения зарезервировано операционной системой"
 "save.refused.choose_dir" = "выберите папку для сохранения"
+"save.refused.read_only" = "В папку сохранений нельзя писать. Выберите другую в стартере."
+"save.moved.title" = "Сохранения теперь в другой папке"
+"save.moved.line" = "Теперь игра хранит ваши сохранения в папке %s"
 
 # Save and load pages: the answers of the second game's delete question.
 "load.delete.yes" = "Да"

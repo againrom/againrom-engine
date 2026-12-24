@@ -67,7 +67,7 @@ var laterIDs = map[string]bool{"keys.action.message-colours": true, "options.mes
 	"save.refused.no_game": true, "save.refused.completed": true, "save.refused.world_map_return": true,
 	"save.refused.list_map": true, "save.refused.passage": true,
 	"save.refused.label_rune": true, "save.refused.bad_name": true, "save.refused.control_char": true,
-	"save.refused.reserved_name": true, "save.refused.choose_dir": true,
+	"save.refused.reserved_name": true, "save.refused.choose_dir": true, "save.refused.read_only": true, "save.moved.title": true, "save.moved.line": true,
 	"save.refused.room": true,
 	"sound.fault.title": true, "sound.fault.line": true, "sound.fault.lost": true, "sound.fault.none": true,
 	"crash.title": true, "crash.line": true}

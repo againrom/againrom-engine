@@ -69,6 +69,23 @@ func (a *App) SetCrashNotice(path string) {
 	a.hasMenu = false
 }
 
+// SetSavesNotice says over the main menu which folder holds the saves now. It
+// is said once, so it joins a notice that is open already.
+func (a *App) SetSavesNotice(dir string) {
+	f := a.flow
+	text := f.menuWord("save.moved.title") + "\n\n" + f.menuText(fmt.Sprintf(f.word("save.moved.line"), dir))
+	if f.menuFont == nil {
+		f.sayInstall(text)
+		return
+	}
+	if f.menuBox != nil {
+		f.menuBox.Runs = append(f.menuBox.Runs, f.textBox("\n"+text).Runs...)
+		return
+	}
+	f.menuBox = f.textBox(text)
+	a.hasMenu = false
+}
+
 // stepMenuBox drives the main menu's open notice and reports whether one was
 // open.
 func (a *App) stepMenuBox(in appInput) bool {

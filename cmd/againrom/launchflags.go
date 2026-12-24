@@ -76,6 +76,11 @@ func registerLaunchFlags(fs *flag.FlagSet, o *options, skill, mods *string) map[
 			f := bind(st.Flag)
 			fs.BoolVar(f.target.(*bool), st.Flag, st.GameBool(), st.Help(f.list...))
 		case launchset.Choice:
+			if st.Flag != "" {
+				f := bind(st.Flag)
+				fs.StringVar(f.target.(*string), st.Flag, st.Default, st.Help(f.list...))
+				continue
+			}
 			for _, c := range st.Options[1:] {
 				f := bind(c.Flag)
 				fs.BoolVar(f.target.(*bool), c.Flag, false, c.Usage)
