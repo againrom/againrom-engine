@@ -117,13 +117,16 @@ func TestCorpseLootSuppressionDeletesAnNPCTemplateLoadoutButKeepsOrdinaryDrops(t
 		[]Entity{
 			{ID: 1, X: 3, Y: 3, SuppressCorpseLoot: true},
 			{ID: 2, X: 6, Y: 6},
+			{ID: 3, X: 9, Y: 9, Owner: 4},
 		},
 		[]Stock{
 			{ID: 1, Items: []uint16{0x110, 0x111}, Equipped: loadout},
 			{ID: 2, Items: []uint16{0x210, 0x211}, Equipped: loadout},
+			{ID: 3, Items: []uint16{0x110, 0x111}, Equipped: loadout},
 		})
+	w.unpaidOwners[4] = true
 
-	Step(w, []Command{{Kind: KindTerminalKill, Entity: 1}, {Kind: KindTerminalKill, Entity: 2}})
+	Step(w, []Command{{Kind: KindTerminalKill, Entity: 1}, {Kind: KindTerminalKill, Entity: 2}, {Kind: KindTerminalKill, Entity: 3}})
 
 	got := w.Sacks()
 	if len(got) != 1 || got[0].X != 6 || got[0].Y != 6 {
@@ -133,7 +136,7 @@ func TestCorpseLootSuppressionDeletesAnNPCTemplateLoadoutButKeepsOrdinaryDrops(t
 	if !equalCodes(got[0].Items, want) {
 		t.Fatalf("ordinary actor drop = %v, want %v", got[0].Items, want)
 	}
-	for _, id := range []EntityID{1, 2} {
+	for _, id := range []EntityID{1, 2, 3} {
 		if carried, ok := w.Carried(id); !ok || len(carried) != 0 {
 			t.Errorf("Carried(%d) = %v, ok=%v; want an empty container", id, carried, ok)
 		}

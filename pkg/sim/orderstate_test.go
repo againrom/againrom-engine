@@ -116,7 +116,7 @@ func TestOrderStateAgreesWithEveryFormerPredicate(t *testing.T) {
 			return []Command{UseScroll(osMage, 0, osEnemy)}
 		}},
 		{"strike", orderPhaseStriking, func(w *World) []Command {
-			w.entities[0].DamageBase, w.entities[0].AlwaysHits, w.entities[0].Reach = 10, true, 1
+			w.entities[0].DamageBase, w.entities[0].AlwaysHits, w.entities[0].Reach = 10, true, 2
 			return []Command{Attack(osMage, osEnemy)}
 		}},
 		{"cast during a step", orderPhaseQueued, func(w *World) []Command {

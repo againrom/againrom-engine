@@ -302,7 +302,7 @@ func TestWeaponSpellDivertReleasesAtWindupZero(t *testing.T) {
 					}
 					caster := wpnCaster(1, 0, 0, 0, 0, 4, 6)
 					caster.Owner = SelfSlot
-					caster.DamageBase, caster.AlwaysHits, caster.Reach = 40, true, uint8(tc.distance)
+					caster.DamageBase, caster.AlwaysHits, caster.Reach = 40, true, uint8(max(tc.distance, 2))
 					caster.Mana, caster.KnownSpells = 0, 0
 					victim := spEnt(2, tc.distance, 0)
 					// A victim with no owner adds no flight term.

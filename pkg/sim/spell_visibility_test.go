@@ -157,7 +157,7 @@ func TestAWeaponSpellWindsUpAndLandsOnAHiddenTarget(t *testing.T) {
 	for _, second := range []bool{false, true} {
 		rule := wpnRule(6, 6, 5)
 		caster := wpnCaster(1, 10, 10, 1, 30, 2, 1)
-		caster.Owner, caster.ScanRange, caster.Facing = 1, 1, 64
+		caster.Owner, caster.ScanRange, caster.Facing, caster.Reach = 1, 1, 64, 2
 		caster.HealthRegenPeriod = 25
 		target := spEnt(2, 11, 10)
 		target.Owner = 2

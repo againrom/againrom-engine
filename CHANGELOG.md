@@ -26,6 +26,8 @@ modder or developer can notice gets no entry.
 - [ROM2] A mission save is no longer refused when the map lists another player before yours.
 - [BASE] A save made just after a heavy blow or spell on a body loads again.
 - [BASE] After a load, a thing laid on a sack takes the same place in it as before the save.
+- [ROM1] A mage without a staff, or with a weapon that reaches one cell, no longer walks up and hits when ordered to attack. He keeps the order and begins once he wears a staff, as in the original.
+- [ROM1] On a network map a computer unit whose side is friendly to the map's own side leaves no things when it dies, as in the original. Before, its pack fell to the ground.
 - [ROM1] An old town save that holds a history of sales loads again.
 - [BASE] A burning tree now lights the ground around it, and the light of a Wall of Fire flickers in the original's order.
 - [ROM2] A blow already begun at a unit that the mission takes off the map no longer takes health from it.

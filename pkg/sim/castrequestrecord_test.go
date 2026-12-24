@@ -204,7 +204,11 @@ var castRequestCases = []castRequestCase{
 		then: crAt(1, Cast(1, 2, 3))},
 	{name: "manual-repeat", caster: 1, ticks: 60, world: replacementManaWorld, start: crCast,
 		then: crAt(1, Cast(1, 2, 1))},
-	{name: "manual-attack-during-paid-wind-up", caster: 1, ticks: 60, world: replacementManaWorld, start: crCast,
+	{name: "manual-attack-during-paid-wind-up", caster: 1, ticks: 60, world: func(t *testing.T) *World {
+		w := replacementManaWorld(t)
+		w.entities[indexOfEntity(w.entities, 1)].Reach = 2
+		return w
+	}, start: crCast,
 		then: crAt(1, Attack(1, 2))},
 	{name: "manual-approach", caster: 1, ticks: 160, world: func(t *testing.T) *World { return approachWorld(t) },
 		start: crCast},

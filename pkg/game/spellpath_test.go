@@ -451,7 +451,7 @@ func TestAStaffSprayDrawsItsVictimsOnceEachAcrossTheRelease(t *testing.T) {
 	rule := sim.SpellRule{ID: spPrismatic, ManaCost: 4, School: 1, MaxRange: 15, TargetsUnit: true,
 		Damaging: true, DamageMin: 5, DamageMax: 5, Delivery: 2, EffectSpeed: 128}
 	mage := sim.Entity{ID: 1, X: 1, Y: 1, HP: 100, MaxHP: 100, Owner: 1, MaxMana: 100, Mana: 100,
-		WeaponSpell: spPrismatic, WeaponSpellLevel: 40, AttackCharge: 3, Reach: 1,
+		WeaponSpell: spPrismatic, WeaponSpellLevel: 40, AttackCharge: 3, Reach: 2,
 		DamageBase: 5, AlwaysHits: true, ScanRange: 10, TokenSize: 1}
 	foe := func(id sim.EntityID, x, y int32) sim.Entity {
 		return sim.Entity{ID: id, X: x, Y: y, HP: 100, MaxHP: 100, Owner: 2, TokenSize: 1}

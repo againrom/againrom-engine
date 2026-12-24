@@ -229,15 +229,20 @@ func TestAVictimNoTerrainRouteServesRefusesThePursuit(t *testing.T) {
 	}
 }
 
-func TestARefusedPursuitOfAShortReachHumanMageIdlesThePick(t *testing.T) {
+func TestAShortReachHumanMageHoldsAnOrderNoRouteServes(t *testing.T) {
 	t.Parallel()
 	_, e := stepsUntilRefused(t, islandWorld(t, true, 1, false), []Command{Attack(1, 2)})
 	if !e.AcquirePursuit || e.AttackTarget != 11 {
 		t.Fatalf("fighter of reach 1: acquisition %v victim %d; want the adjacent hostile taken", e.AcquirePursuit, e.AttackTarget)
 	}
-	_, e = stepsUntilRefused(t, islandWorld(t, true, 1, true), []Command{Attack(1, 2)})
-	// The pick is written and the order idles (AI-542).
-	if !e.PursuitIdle || e.AcquirePursuit || e.AttackTarget != 11 {
-		t.Fatalf("mage of reach 1: idle %v acquisition %v victim %d; want the idle order on the pick 11", e.PursuitIdle, e.AcquirePursuit, e.AttackTarget)
+	// The mage starts no pursuit, so none is refused (AI-462, AI-678).
+	w := islandWorld(t, true, 1, true)
+	at := cellOf(&w.entities[0])
+	Step(w, []Command{Attack(1, 2)})
+	for range 200 {
+		Step(w, nil)
+	}
+	if e = w.entities[0]; !e.HasAttackTarget || e.AttackTarget != 2 || e.AcquirePursuit || cellOf(&e) != at {
+		t.Fatalf("mage of reach 1: victim %d acquisition %v at %v; want the order held on 2 at %v", e.AttackTarget, e.AcquirePursuit, cellOf(&e), at)
 	}
 }

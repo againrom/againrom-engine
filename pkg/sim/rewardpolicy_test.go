@@ -19,6 +19,7 @@ func TestRewardOutputsAreRecorded(t *testing.T) {
 		want   output
 	}{
 		{"first/unpaid owner/human", ScriptROM1, false, true, true, output{8, true, false, 0}},
+		{"first/unpaid owner/creature", ScriptROM1, false, false, true, output{8, true, false, 0}},
 		{"first/plain/creature", ScriptROM1, false, false, false, output{8, true, true, 100}},
 		{"first/plain/human", ScriptROM1, false, true, false, output{8, true, true, 100}},
 		{"first/marked/creature", ScriptROM1, true, false, false, output{8, true, true, 100}},

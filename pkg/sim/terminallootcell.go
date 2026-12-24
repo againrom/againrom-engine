@@ -69,8 +69,10 @@ func (w *World) terminalLootFree(self int, x, y int32) bool {
 	return true
 }
 
-func (e Entity) discardsCorpseLoot() bool {
-	return e.SuppressCorpseLoot || e.SuppressRewards
+// discardsCorpseLoot reports a body that leaves nothing of its pack; the gold
+// roll is apart (ITEM-DEATH-012, UNIT-675).
+func (w *World) discardsCorpseLoot(e Entity) bool {
+	return e.SuppressCorpseLoot || e.SuppressRewards || w.ownerPaysNothing(e)
 }
 
 // spentTreasureMax is the treasure maximum a first terminal drop leaves on a body
@@ -119,7 +121,7 @@ func (w *World) hasTerminalLoot(i int) bool {
 	if w.rollsAtDeath(e) && (e.GoldChance > 0 && (e.TreasureMin != 0 || e.TreasureMax != 0) || w.rollsDeathItem(e)) {
 		return true
 	}
-	if e.discardsCorpseLoot() {
+	if w.discardsCorpseLoot(e) {
 		return false
 	}
 	if w.deathPurse(i) != 0 || len(w.carried[i]) != 0 {

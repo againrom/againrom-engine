@@ -524,7 +524,7 @@ func (w *World) sourceTerminalLoot(i int, x, y int32, validCell bool) bool {
 		return false
 	}
 	e := &w.entities[i]
-	if !validCell && !e.discardsCorpseLoot() {
+	if !validCell && !w.discardsCorpseLoot(*e) {
 		return true
 	}
 	// The death gives the actor a new bag, also one that had none
@@ -551,7 +551,7 @@ func (w *World) sourceTerminalLoot(i int, x, y int32, validCell bool) bool {
 			return false
 		}
 	}
-	if e.discardsCorpseLoot() {
+	if w.discardsCorpseLoot(*e) {
 		if w.savedObjects != nil && !w.disposeSavedPack(i) {
 			return false
 		}

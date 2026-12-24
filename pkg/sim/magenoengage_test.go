@@ -132,16 +132,27 @@ func TestAStafflessPlayerMageUnderStandGroundDoesNotStrikeAnAdjacentHostile(t *t
 	}
 }
 
-func TestAPlayersAttackCommandStillSendsAStafflessMage(t *testing.T) {
+func TestAStafflessMageHoldsAnAttackOrderUntilAStaffIsWorn(t *testing.T) {
 	t.Parallel()
 
 	w := mnStand(t, 1)
 	Step(w, []Command{Attack(2, 3)})
+	for k := 0; k < 200; k++ {
+		Step(w, nil)
+	}
+	m := spAt(t, w, 2)
+	if spAt(t, w, 3).HP != 30000 || m.X != 16 || m.Y != 18 {
+		t.Fatalf("the ordered staff-less mage at (%d, %d) acted on the order", m.X, m.Y)
+	}
+	if !m.HasAttackTarget || m.AttackTarget != 3 {
+		t.Fatal("the staff-less mage lost the order")
+	}
+	w.entities[indexOfEntity(w.entities, 2)].Reach = 2
 	for k := 0; k < 200 && spAt(t, w, 3).HP == 30000; k++ {
 		Step(w, nil)
 	}
 	if spAt(t, w, 3).HP == 30000 {
-		t.Fatal("the player's attack command did not send the staff-less mage at the hostile")
+		t.Fatal("the held order did not begin with the longer reach")
 	}
 }
 

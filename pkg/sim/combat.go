@@ -314,7 +314,7 @@ func (w *World) approach(s *routeScratch, i int) int {
 		w.restAt(s, i)
 		return -1
 	}
-	if w.entities[i].PursuitIdle {
+	if w.entities[i].PursuitIdle || w.strikeWithheld(i) && !w.armsDamage(w.entities[i]) {
 		return -1
 	}
 	latched := w.entities[i].AttackPhase != AttackReady
@@ -708,7 +708,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		if w.suppressAcquisition(i) {
 			return
 		}
-		if e.HasTarget || !closed || e.Turning() || e.PursuitIdle {
+		if e.HasTarget || !closed || e.Turning() || e.PursuitIdle || w.strikeWithheld(i) {
 			return
 		}
 		if structure {

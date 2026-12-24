@@ -14,7 +14,7 @@ func moWorld(t *testing.T, auto uint16) *World {
 	mage.Mind, mage.MaxMana, mage.Mana = 30, 500, 500
 	mage.KnownSpells = 1<<1 | 1<<18 | 1<<26
 	mage.AutoSpell = auto
-	mage.AttackCharge, mage.AttackRelax = 8, 12
+	mage.AttackCharge, mage.AttackRelax, mage.Reach = 8, 12, 2
 	near := spEnt(2, 7, 8)
 	near.Owner = 2
 	near.HP, near.MaxHP = 5000, 5000

@@ -14,14 +14,14 @@ open question.
 - Claim MAGIC-464: poison keeps lowering a fallen unit's health; the terminal action follows the death countdown.
 - Claim MAGIC-539: Control Spirit matches a corpse by the packed cell word only, with no health test.
 - Claims AI-462 and AI-673: a player mage of reach below 2 starts no attack from the executor's row 6.
-- DIV-3722 keeps the engine's attack for an ordered mage: its own tests state it, and no shipped weapon is that short.
+- Claim AI-678: such a mage's engage loads no attack, so an attack order waits for a longer weapon (DIV-3722).
 - Claims AI-1310 and AI-1311: no divergence row names them, no engine change.
 
 ## Rules
 
 1. A body's footprint is recomputed at teardown by position, unchanged by shield or weapon removal.
 2. A script-created actor has no cell-word state the engine could differ on; nothing is added.
-3. A player's attack command still sends a staffless mage at the hostile.
+3. A first-game staffless mage holds a player's attack order and begins it once a staff is worn.
 
 ## Code
 
@@ -36,7 +36,7 @@ open question.
 |---|---|
 | `TestTeardownRecomputesTheFootprintOfAMoverAtRest` | 1 |
 | `TestReleaseTeardownRecomputesTheLayeredCellUnderABody` | 1, 2 |
-| `TestAPlayersAttackCommandStillSendsAStafflessMage` | 3 |
+| `TestAStafflessMageHoldsAnAttackOrderUntilAStaffIsWorn` | 3 |
 
 Release tests at the release: none.
 

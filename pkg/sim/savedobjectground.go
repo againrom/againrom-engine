@@ -258,7 +258,7 @@ func (w *World) dropDeathPackAt(i int, gold uint32, x, y int32) bool {
 
 func (w *World) terminalSavedNative(i int, x, y int32, validCell bool) bool {
 	e := &w.entities[i]
-	if !validCell && !e.discardsCorpseLoot() {
+	if !validCell && !w.discardsCorpseLoot(*e) {
 		return true
 	}
 	before := w.beginLoadMutation(i)
@@ -279,7 +279,7 @@ func (w *World) terminalSavedNative(i int, x, y int32, validCell bool) bool {
 		}
 	}
 	syncWeaponItem(e, ItemInstance{})
-	if e.discardsCorpseLoot() && !w.disposeSavedPack(i) {
+	if w.discardsCorpseLoot(*e) && !w.disposeSavedPack(i) {
 		return false
 	}
 	if validCell {

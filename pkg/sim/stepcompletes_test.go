@@ -256,6 +256,7 @@ func stcCopy(t *testing.T, w *World) *World {
 func TestCastMidStepOfAPursuitCompletesTheStep(t *testing.T) {
 	for _, c := range []Command{Cast(stcMage, stcMage, 18), Cast(stcMage, stcEnemy, 1)} {
 		w := stcWorld(t)
+		w.entities[0].Reach = 2
 		Step(w, []Command{Attack(stcMage, stcEnemy)})
 		for range 2 {
 			Step(w, nil)

@@ -76,6 +76,15 @@ func (w *World) engageSuppressed(i int) bool {
 	return !w.game.keepsSuppressedAcquirer && w.suppressedAcquirer(w.entities[i])
 }
 
+// strikeWithheld reports an attack order at a unit that a player's mage of
+// reach below 2 holds without acting on it: the engage loads no attack and no
+// walk, and the order begins once a longer weapon is worn (AI-462, AI-678). A
+// weapon a mod gives a mage to strike with is no such case.
+func (w *World) strikeWithheld(i int) bool {
+	e := w.entities[i]
+	return e.HasAttackTarget && e.AttackTargetKind == AttackTargetUnit && w.engageSuppressed(i) && !w.mageStrikes(e)
+}
+
 // AI-673: row 6 rechecks suppression before a progress-zero gate or turn.
 func (w *World) suppressAcquisition(i int) bool {
 	e := &w.entities[i]

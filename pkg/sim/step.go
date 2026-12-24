@@ -1241,7 +1241,7 @@ func (w *World) dropTerminalLoot(i int) bool {
 	before := w.beginLoadMutation(i)
 	purse := w.deathPurse(i)
 	w.entities[i].Purse -= purse
-	if w.entities[i].discardsCorpseLoot() {
+	if w.discardsCorpseLoot(w.entities[i]) {
 		w.carried[i] = nil
 		w.equipment[i] = [EquipSlots]ItemInstance{}
 		syncWeaponItem(&w.entities[i], ItemInstance{})

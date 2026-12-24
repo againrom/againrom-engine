@@ -182,16 +182,20 @@ var attackLeftOutRows = [...]func(w *World, i int) bool{
 // spell, no armed damaging cast and a restorative spell.
 func (w *World) staffHealer(i int) bool {
 	e := w.entities[i]
-	if !w.HumanOwner(e.Owner) || !isMage(e) || e.WeaponSpell != 0 {
+	if !w.HumanOwner(e.Owner) || !isMage(e) || e.WeaponSpell != 0 || w.armsDamage(e) {
 		return false
-	}
-	if e.AutoSpell != 0 {
-		if armed, ok := w.bookSpell(e, uint32(e.AutoSpell)); ok && armed.Damaging {
-			return false
-		}
 	}
 	_, heals := w.knownRestorative(i)
 	return heals
+}
+
+// armsDamage reports a damaging book spell armed for automatic casting.
+func (w *World) armsDamage(e Entity) bool {
+	if e.AutoSpell == 0 {
+		return false
+	}
+	armed, ok := w.bookSpell(e, uint32(e.AutoSpell))
+	return ok && armed.Damaging
 }
 
 // attackedTogether reports whether the command at index k is one of several
