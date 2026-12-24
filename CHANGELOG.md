@@ -38,6 +38,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A petrified unit keeps a spell, a scroll or a building order you give it and carries it out when the stone ends. Before, the order was lost.
 - [BASE] A save made while such an order waits keeps it, and the unit carries it out after the load.
 - [BASE] In a network game all players need this version.
+- [BASE] The host of a network game can disconnect a player: with the X before his name in the Diplomacy window, or by typing #disconnect and his name in the chat. That player reads why, and the others get a line.
 
 ### For map makers and modders
 

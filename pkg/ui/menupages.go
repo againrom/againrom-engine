@@ -164,6 +164,11 @@ func init() {
 			listWindow: menuWindowAll,
 			settings:   roundPage,
 		},
+		gameMenuDisconnectConfirmation: {
+			rows:  (*flow).disconnectRows,
+			drop:  func(f *flow) { f.disconnecting = disconnectQuestion{} },
+			panel: menuPanelTown,
+		},
 	}
 }
 

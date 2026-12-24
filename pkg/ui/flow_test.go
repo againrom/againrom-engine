@@ -649,6 +649,7 @@ func TestFlow(t *testing.T) {
 			"fps": false, "fpsShown": false,
 			// The open multiplayer result window's round and its list.
 			"round": false, "roundList": false,
+			"disconnecting": false,
 		}
 		if ft.NumField() != len(wantFields) {
 			names := make([]string, ft.NumField())

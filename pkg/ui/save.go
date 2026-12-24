@@ -26,25 +26,13 @@ type SaveEntry struct {
 	Detail string `json:",omitempty"`
 }
 
-// SaveList is what is on disk, newest first.
-//
-// IT ANSWERS A SLICE AND NOT A SLICE AND AN ERROR. A store that cannot be read
-// is an empty list here, and the load window says so with its own header — a
-// second failure channel would give this screen two ways to show nothing and
-// nothing to distinguish them by.
+// SaveList is what is on disk, newest first; a store that cannot be read is an
+// empty list, which the load window's header tells.
 type SaveList func() []SaveEntry
 
-// LoadGame loads the named save into whatever is behind the seam and reports
-// where the player lands: a map opener when the save was taken in a mission,
-// or town when it was taken between missions.
-//
-// THREE RETURNS, ALL IN THIS PACKAGE'S OWN VOCABULARY. A MapOpener is the shape
-// four doors here already accept, a bool is a bool, and an error is a sentence.
-// Nothing that crosses names a world, a mission, a party or a town model.
-//
-// town IS AN EXPLICIT BOOL AND NOT A NIL OPENER. "The save was taken in the
-// town" and "the save could not produce an opener" are two different answers
-// and a caller that had to tell them apart by a nil would get it wrong once.
+// LoadGame loads the named save and reports where the player lands: a map
+// opener when the save was taken in a mission, or town when it was taken
+// between missions. A nil opener without town is a save that gives no map.
 type LoadGame func(name string) (open MapOpener, town bool, err error)
 
 // menuRows is the open surface's row list, with every disable already
@@ -244,16 +232,8 @@ func (f *flow) setMenuUp(up bool) {
 	}
 }
 
-// chooseGameMenu acts on the selected row.
-//
-// A DISABLED ROW NEVER REACHES THE SWITCH: Choose refuses an unchoosable
-// row, which is the one gate for Enter, for the accelerator and for a
-// pointer release alike.
-//
-// END QUEST AND ABORT GAME DO NOT LEAVE HERE. They raise their decoded,
-// different confirmation pages; only a destination row runs an exit.
-// Cancellation therefore changes no session state and returns through the same
-// root rebuild as every nested page.
+// chooseGameMenu acts on the selected row. Choose refuses a disabled one for
+// Enter, the accelerator and a pointer release alike.
 func (f *flow) chooseGameMenu() {
 	if f.screen != ScreenGameMenu || f.menuList == nil {
 		return
@@ -348,6 +328,14 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 			f.toggleDiplomacyMark(rows[selection].Mark)
 		}
 		f.rebuildGameMenu(gameMenuDiplomacyPage, selection)
+	case gameMenuDisconnect:
+		if rows := f.menuRows(); selection >= 0 && selection < len(rows) {
+			f.askDisconnect(rows[selection].Mark)
+		}
+	case gameMenuDisconnectConfirm:
+		f.confirmDisconnect()
+	case gameMenuDisconnectBack:
+		f.dropDisconnect()
 	case gameMenuToggleTips:
 		if f.gameOptions.draft != nil {
 			f.toggleDraftTips()
@@ -577,12 +565,8 @@ func (f *flow) takeMenuExit() bool {
 	return exit
 }
 
-// openLoad shows the LOAD GAME window over the screen that armed it.
-//
-// THE LIST IS READ HERE AND NOT PER FRAME. A save written while the window is
-// open is a state this story does not produce — the only writer is the mini-menu
-// behind it — and a list rebuilt every frame would move the selection under the
-// player's hand.
+// openLoad shows the LOAD GAME window over the screen that armed it. The list is
+// read once: one rebuilt each frame would move the selection.
 func (f *flow) openLoad(back Screen) { f.openListPage(back, loadListRole()) }
 
 // openCharacters shows the list page's character role over the menu; creates

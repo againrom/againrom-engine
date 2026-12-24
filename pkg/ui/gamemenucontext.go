@@ -3,12 +3,14 @@ package ui
 // GameMenuRelation is one live roster slot as the Diplomacy Settings window
 // presents it: the Player's name and the local Player's mark of each column
 // kind toward it. The Client does not duplicate the simulation relation bit
-// masks. Score is his points as text, empty when the session keeps none.
+// masks. Score is his points as text, empty when the session keeps none;
+// Removable says that the local Player may put him out of the session.
 type GameMenuRelation struct {
-	Slot  uint32
-	Name  string
-	Score string
-	Marks [DiplomacyColumnKinds]bool
+	Slot      uint32
+	Name      string
+	Score     string
+	Marks     [DiplomacyColumnKinds]bool
+	Removable bool
 }
 
 // DiplomacyColumn is what one column of the Diplomacy Settings window marks.
@@ -81,6 +83,8 @@ type GameMenuContext struct {
 	Teams []string
 	// Diplomacy keeps the window's relations; nil shows them unchangeable.
 	Diplomacy GameMenuDiplomacy
+	// Disconnect puts a Removable player's slot out of the session.
+	Disconnect func(slot uint32)
 }
 
 // Session says the map is a multiplayer session: no save, no load.

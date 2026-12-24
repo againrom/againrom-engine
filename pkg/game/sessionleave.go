@@ -1,16 +1,18 @@
 package game
 
 import (
+	"fmt"
 	"slices"
 
 	"againrom/pkg/sim"
+	"againrom/pkg/ui"
 )
 
 // A player leaves a running session one way, whatever the cause: the world
 // takes his units off the map at the same tick on every engine (sim's leave
 // pass), and his slot leaves the turn schedule. The Church marks him in the
-// world; the menu's leave and a lost link reach the world as the command
-// takeReadyTurn puts in place of his first missing packet.
+// world; the menu's leave, a lost link and the host's word reach the world as
+// the command takeReadyTurn puts in place of his first missing packet.
 
 // depart takes the end one player sent. The host's own, and an end that no
 // single player's leave gives, end the session; another player's leave does
@@ -35,6 +37,51 @@ func (s *turnSchedule) lose() {
 			s.gone[slot] = true
 		}
 	}
+}
+
+// putOut is the host's word that player is out: what he sent before it still
+// runs, and he goes as one whose link is lost.
+func (s *turnSchedule) putOut(player uint32) {
+	switch {
+	case player == s.host || !slices.Contains(s.players, player) || s.gone[player]:
+	case player == s.localSlot:
+		s.end = SessionKicked
+	default:
+		s.gone[player] = true
+		s.out = append(s.out, player)
+	}
+}
+
+// removable reports a player the local one may put out: the host any other.
+func (s *turnSchedule) removable(player uint32) bool {
+	return s != nil && s.end == SessionPlaying && s.localSlot == s.host && player != s.host &&
+		slices.Contains(s.players, player) && !s.gone[player]
+}
+
+// disconnect puts player out of the running session on every engine.
+func (mw *mapWorld) disconnect(player uint32) {
+	s := mw.lockstep
+	if !s.removable(player) {
+		return
+	}
+	// A link lost before ends him too.
+	_ = s.transport.Send(TurnPacket{Gen: s.gen, Turn: s.nextTurn, Player: s.localSlot, End: SessionKicked, Out: player})
+	s.receive()
+	if s.alone() {
+		_ = s.transport.Close()
+	}
+}
+
+// namePutOut posts one line for each player the host put out.
+func (mw *mapWorld) namePutOut() {
+	s := mw.lockstep
+	if mw.view != nil {
+		for _, player := range s.out {
+			line := EncodeInstallText(mw.view.Words().Engine.Text("session.net.removed"), mw.view.TextSelector())
+			mw.view.PostMessage(fmt.Sprintf(line, mw.cheatDisplayPlayerName(player)), ui.MessageWhite, sessionNoticeLife)
+		}
+	}
+	s.out = nil
 }
 
 // alone reports that no other player sends packets any more.

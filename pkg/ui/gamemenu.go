@@ -101,6 +101,11 @@ const (
 	// gameMenuDiplomacyMark toggles the Diplomacy Settings checkbox its row's
 	// Mark names.
 	gameMenuDiplomacyMark
+	// gameMenuDisconnect asks whether to put out the player its row's Mark
+	// names; gameMenuDisconnectConfirm does it, gameMenuDisconnectBack does not.
+	gameMenuDisconnect
+	gameMenuDisconnectConfirm
+	gameMenuDisconnectBack
 )
 
 // gameMenuPage is the state within ScreenGameMenu. Keeping every destination
@@ -119,16 +124,13 @@ const (
 	gameMenuModActionConfirmation
 	gameMenuKeysPage
 	gameMenuRoundPage
+	gameMenuDisconnectConfirmation
 )
 
 // gameMenuRow is one entry: the label as authored, the accelerator to use when
 // the label marks none, and what the row does.
 //
-// THE ACCELERATOR IS NOT A FIELD. MENU-KEY-013's whole content is that the
-// letter after the label's `~` wins over the constructor's immediate, and a
-// resolved letter stored beside the label is exactly the pair that can come
-// to disagree. Fallback is stored because a label with no `~` has nowhere
-// else to take one from.
+// The letter after the label's `~` wins over Fallback (MENU-KEY-013).
 type gameMenuRow struct {
 	Label    string
 	Fallback byte
@@ -147,7 +149,8 @@ type gameMenuRow struct {
 	// Width is a mod row's label width in pixels.
 	Width int
 	// Mark is a gameMenuDiplomacyMark row's checkbox: its player row times
-	// the column count, plus its column.
+	// the column count, plus its column. A gameMenuDisconnect row's is its
+	// player row.
 	Mark int
 }
 
@@ -457,13 +460,8 @@ var (
 	drawGameMenuLabel  = drawMenuLabel
 )
 
-// drawMenuLabel draws one row's text with the install font.
-//
-// IT COMPOSES INTO AN RGBA AND UPLOADS IT, because text.Font paints pixels and
-// an ebiten.Image is not one. The image is the string's own measured box and no
-// larger, and at most seven are made per painted frame — the viewer already
-// uploads a whole 640x480 frame every frame, so this is small beside what the
-// same frame already costs.
+// drawMenuLabel draws one row's text with the install font, which paints an RGBA
+// of the text's own size; that image is uploaded.
 func drawMenuLabel(dst *ebiten.Image, f *text.Font, s string, x, y int, c color.RGBA) {
 	w, h := f.Measure(s)
 	if w <= 0 || h <= 0 {
@@ -533,11 +531,8 @@ func paintGameMenu(dst *ebiten.Image, f *text.Font, s gameMenuSurface, rows []ga
 			// (TEXT-DOM-010).
 			ty = r.Min.Y + (gameMenuRowPitch-f.Height())/2
 			drawGameMenuLabel(dst, f, label, tx, ty, gameMenuText)
-			// The underline moves with the font: the mark's column is a BYTE
-			// index into the drawn label, and this font is byte-indexed too, so
-			// the pen offset of that byte is the advance of everything before
-			// it. A column past the label's end marks nothing and is dropped
-			// below with every other unmarked row.
+			// The mark's column is a byte index into the label, and so is the
+			// font's advance. A column past the label's end marks nothing.
 			if col >= 0 && col < len(label) {
 				ux, uw = tx+f.Advance(label[:col]), f.Advance(label[col:col+1])
 			} else {

@@ -50,6 +50,8 @@ type TurnPacket struct {
 	// Enter, from a player who enters a running map, tells the host that he has
 	// run every turn sent; in the host's turn it takes the player in.
 	Enter bool `json:",omitempty"`
+	// Out, with the host's SessionKicked, is the slot of the player put out.
+	Out uint32 `json:",omitempty"`
 }
 
 // NetChat is one chat line carried over the turn transport outside the
@@ -84,6 +86,8 @@ const (
 	SessionOver
 	// SessionRefused: the host's game could not put the player on its map.
 	SessionRefused
+	// SessionKicked: the host put a player out; it ends that one's session.
+	SessionKicked
 )
 
 // SessionStart is what a network peer tells the other before turn zero: its
@@ -367,6 +371,8 @@ type turnSchedule struct {
 	// and timeOver names it as why the session went back to the map choice.
 	mapTicks            uint64
 	countdown, timeOver bool
+	// out are the players put out whom no line has named yet.
+	out []uint32
 	// diplomacy is the local player's row after the last turn.
 	diplomacy map[uint32]byte
 	// entering is the player who comes into the running map, 0 for none; level
@@ -457,7 +463,13 @@ func (s *turnSchedule) ended() (SessionEnd, HashMismatch) {
 
 func (s *turnSchedule) take(pkts []TurnPacket) {
 	for _, pkt := range pkts {
-		if !slices.Contains(s.players, pkt.Player) || pkt.Start != nil || pkt.Chat != nil || pkt.Gen != s.gen {
+		if !slices.Contains(s.players, pkt.Player) || s.gone[pkt.Player] || pkt.Start != nil || pkt.Chat != nil || pkt.Gen != s.gen {
+			continue
+		}
+		if pkt.End == SessionKicked {
+			if pkt.Player == s.host {
+				s.putOut(pkt.Out)
+			}
 			continue
 		}
 		if pkt.End != SessionPlaying {
@@ -470,11 +482,8 @@ func (s *turnSchedule) take(pkts []TurnPacket) {
 			s.level = true
 			continue
 		}
-		// A command for another player's slot is no one's to author, but the
-		// host may take a player out.
-		if slices.ContainsFunc(pkt.Commands, func(c sim.Command) bool {
-			return namesPlayer(c) && c.Player != pkt.Player && (c.Kind != sim.KindLeaveSession || pkt.Player != s.host)
-		}) {
+		// A command for another player's slot is no one's to author.
+		if slices.ContainsFunc(pkt.Commands, func(c sim.Command) bool { return namesPlayer(c) && c.Player != pkt.Player }) {
 			s.finish(SessionDesync)
 			return
 		}
@@ -785,7 +794,11 @@ func (mw *mapWorld) pollSession(peerAhead func(gen uint32) bool) {
 // closes, so the other peer's turn waits no longer either.
 func (mw *mapWorld) tellSessionEnd() {
 	s := mw.lockstep
-	if s == nil || s.end == SessionPlaying || s.told {
+	if s == nil {
+		return
+	}
+	mw.namePutOut()
+	if s.end == SessionPlaying || s.told {
 		return
 	}
 	s.told = true
@@ -850,6 +863,8 @@ func sessionEndLine(words interface{ Text(string) string }, s *turnSchedule) str
 		return words.Text("connect.over")
 	case SessionRefused:
 		return words.Text("connect.refused")
+	case SessionKicked:
+		return words.Text("session.net.kicked")
 	}
 	return ""
 }

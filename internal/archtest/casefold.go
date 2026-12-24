@@ -38,6 +38,7 @@ var CaseFoldAllowed = map[string]string{
 	"pkg/data/npcface.go#npcTokens":                               "matches a data token of the NPC face table",
 	"pkg/data/spell.go#parseSpellEffect":                          "matches data tokens of the spell table",
 	"pkg/game/chatcommands.go#mapWorld.runChatCommand":            "matches the typed name of a party value",
+	"pkg/game/chatcommands.go#chatCommandRow.starts":              "matches the typed word of a chat command",
 	"pkg/game/headless.go#HeadlessScenario.StageName":             "reads a stage token of a scenario script",
 	"pkg/game/headless.go#HeadlessStep.validate":                  "reads command tokens of a scenario script; the frame file extension folds through namefold",
 	"pkg/game/headless.go#HeadlessUntil.frontEndHolds":            "reads screen and command tokens of a scenario script",

@@ -38,7 +38,7 @@ const (
 	settingsHidden settingsKind = iota
 	settingsCaption
 	settingsText
-	// settingsBar is a framed bar with its label at its left.
+	// settingsBar is a framed bar; labelAt moves its label from the left end.
 	settingsBar
 	settingsCheck
 	settingsRadio
@@ -159,7 +159,7 @@ func (a *App) drawSettingsControl(dst *image.RGBA, c settingsControl, row int, f
 		font.Draw(dst, c.label, r.Min.X+r.Dx()/2-font.Advance(c.label)/2, r.Min.Y+(r.Dy()-font.Height())/2, gameMenuText)
 	case settingsBar:
 		drawPushButton(dst, font, pushButton{Rect: r})
-		font.Draw(dst.SubImage(r).(*image.RGBA), c.label, r.Min.X+settingsBarInset, r.Min.Y+(r.Dy()-font.Height())/2, gameMenuText)
+		font.Draw(dst.SubImage(r).(*image.RGBA), c.label, r.Min.X+settingsBarInset+c.labelAt.X, r.Min.Y+(r.Dy()-font.Height())/2, gameMenuText)
 	case settingsCheck:
 		g := choiceGroup{Kind: choiceCheck, Rect: r, Labels: []string{c.label}, Focus: focused, Disabled: c.disabled,
 			Off: f.gameOptions.Checks[0], On: f.gameOptions.Checks[1]}

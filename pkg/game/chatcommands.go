@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"againrom/pkg/mapload"
@@ -19,6 +20,8 @@ const (
 	chatNoFacility chatEffect = iota
 	chatLocate
 	chatKick
+	// chatDisconnect is chatKick by a player's number or name.
+	chatDisconnect
 	chatCreate
 	chatModify
 	chatSummon
@@ -63,8 +66,9 @@ type chatCommandRow struct {
 	// line is a console line the effect posts beside its reply, formatted with
 	// the Player's name where it holds %s.
 	line string
-	// foldGold compares the create argument with the gold word ignoring case.
-	foldGold bool
+	// foldGold compares the create argument with the gold word ignoring case;
+	// fold compares the row's own text so (MENU-112, R2-ENGINE-6114).
+	foldGold, fold bool
 	// countFirst reads a summon count before the hero token.
 	countFirst bool
 
@@ -119,7 +123,7 @@ func (mw *mapWorld) chatCommand(line string) {
 		return
 	}
 	for _, row := range g.commands {
-		if (row.gate == chatHost) != (admission == chatHostCommands) || !strings.HasPrefix(line, row.text) {
+		if (row.gate == chatHost) != (admission == chatHostCommands) || !row.starts(line) {
 			continue
 		}
 		mw.cheats.failure = nil
@@ -133,6 +137,12 @@ func (mw *mapWorld) chatCommand(line string) {
 		}
 		return
 	}
+}
+
+// starts reports that line is the row's command.
+func (row chatCommandRow) starts(line string) bool {
+	n := len(row.text)
+	return strings.HasPrefix(line, row.text) || row.fold && len(line) >= n && strings.EqualFold(line[:n], row.text)
 }
 
 // runChatCommand runs row's effect on the argument after its text and reports
@@ -170,7 +180,14 @@ func (mw *mapWorld) runChatCommand(row chatCommandRow, arg string) bool {
 		mw.chatLocate(EncodeInstallText(arg, mw.view.TextSelector()))
 		return false
 	case chatKick:
-		mw.chatKick(EncodeInstallText(arg, mw.view.TextSelector()))
+		mw.disconnect(mw.otherNamed(arg))
+		return false
+	case chatDisconnect:
+		player := mw.otherNamed(arg)
+		if n, err := strconv.ParseUint(strings.TrimSpace(arg), 10, 32); err == nil && player == 0 {
+			player = uint32(n)
+		}
+		mw.disconnect(player)
 		return false
 	case chatReady:
 		mw.pending = append(mw.pending, sim.SessionReady(mw.localSlot))
@@ -282,12 +299,18 @@ func (mw *mapWorld) chatLocate(name string) {
 	}
 }
 
-// chatKick takes the named other player out of the session, as the Church
-// does: his hero is written, then his units go.
-func (mw *mapWorld) chatKick(name string) {
-	if slot, ok := mw.hostNamed(name); ok && mw.lockstep != nil && slot != mw.localSlot {
-		mw.pending = append(mw.pending, sim.LeaveSession(slot))
+// otherNamed is the player so named whom the local one may put out, 0 for none.
+func (mw *mapWorld) otherNamed(name string) uint32 {
+	if mw.lockstep == nil {
+		return 0
 	}
+	name = EncodeInstallText(name, mw.view.TextSelector())
+	for _, slot := range mw.lockstep.players {
+		if mw.lockstep.removable(slot) && mw.cheatDisplayPlayerName(slot) == name {
+			return slot
+		}
+	}
+	return 0
 }
 
 func (mw *mapWorld) chatSummon(row chatCommandRow, arg string, hero sim.Entity) bool {

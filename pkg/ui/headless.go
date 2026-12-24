@@ -603,6 +603,7 @@ func (a *App) headlessDrawnMissionCard() (*image.RGBA, image.Point, error) {
 // option's row answers to the option's own name.
 var headlessMenuActions = map[string]gameMenuAction{
 	"save": gameMenuSave, "load": gameMenuLoad, "return": gameMenuReturn, "page-return": gameMenuPageReturn,
+	"disconnect": gameMenuDisconnect, "disconnect-confirm": gameMenuDisconnectConfirm, "disconnect-back": gameMenuDisconnectBack,
 	"diplomacy": gameMenuDiplomacy, "objectives": gameMenuQuestObjectives, "round-list": gameMenuShowRoundList, "end": gameMenuEndQuest, "abort": gameMenuAbortGame,
 	"confirm-end": gameMenuConfirmEndQuest, "confirm-abort": gameMenuExitMain, "victory": gameMenuVictory,
 	"exit-main": gameMenuExitMain, "exit-windows": gameMenuExitWindows,

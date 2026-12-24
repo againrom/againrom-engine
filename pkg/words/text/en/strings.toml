@@ -127,6 +127,8 @@
 "options.autocast_average" = "Average"
 "options.autocast_maximum" = "Maximum"
 "diplomacy.visible" = "VISIBLE"
+"diplomacy.disconnect.ask" = "Disconnect this player?"
+"diplomacy.disconnect" = "~Disconnect"
 
 # Timed autosave rows; %d is the minute count.
 "autosave.toggle" = "Timed autosave"
@@ -240,6 +242,9 @@
 # the two games' worlds differ at a turn (%d); a join's refusals.
 "session.net.left" = "The other player has left the game."
 "session.net.lost" = "The connection to the other player was lost."
+# The host put a player out: what that player reads, and the others (%s is his name).
+"session.net.kicked" = "The host has disconnected you from the game."
+"session.net.removed" = "%s was disconnected by the host."
 "session.net.desync" = "The two games differ at turn %d. The game is over."
 "connect.unreachable" = "No game answers there: %v"
 "connect.othergame" = "The other player runs another game or language."

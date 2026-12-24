@@ -125,6 +125,8 @@
 "options.autocast_average" = "Средний"
 "options.autocast_maximum" = "Максимальный"
 "diplomacy.visible" = "ОБЗОР"
+"diplomacy.disconnect.ask" = "Отключить игрока?"
+"diplomacy.disconnect" = "От~ключить"
 
 # Timed autosave rows; %d is the minute count.
 "autosave.toggle" = "Автосохранение"
@@ -239,6 +241,9 @@
 # the two games' worlds differ at a turn (%d); a join's refusals.
 "session.net.left" = "Другой игрок покинул игру."
 "session.net.lost" = "Связь с другим игроком потеряна."
+# The host put a player out: what that player reads, and the others (%s is his name).
+"session.net.kicked" = "Хозяин игры отключил вас."
+"session.net.removed" = "Хозяин отключил игрока %s."
 "session.net.desync" = "Миры двух игр разошлись на ходу %d. Игра окончена."
 "connect.unreachable" = "По этому адресу нет игры: %v"
 "connect.othergame" = "У другого игрока другая игра или язык."

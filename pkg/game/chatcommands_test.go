@@ -18,15 +18,16 @@ func chatTexts(g *chatAdapter) (commands, modifiers []string) {
 }
 
 // TestChatCommandTablesKeepTheirOrder pins both games' tables: the first
-// game's thirteen texts in its chain order, and the second game's seventeen
-// command texts in R2-ENGINE-295's test order with its four modifiers.
+// game's thirteen texts in its chain order, and the second game's
+// command texts in R2-ENGINE-295's test order, with the server page's
+// #disconnect after #kick, and its four modifiers.
 func TestChatCommandTablesKeepTheirOrder(t *testing.T) {
 	first, firstMods := chatTexts(&firstChat)
 	if want := []string{"#create ", "#modify ", "#summon ", "#killall", "#kill all", "#kill cheaters", "#kill ", "#pickup all", "#show map", "#hide map", "#victory", "#event ", "#Chicken"}; !reflect.DeepEqual(first, want) {
 		t.Fatalf("first table %q", first)
 	}
 	second, secondMods := chatTexts(&secondChat)
-	if want := []string{"#kick ", "#locate ", "#set latency ", "#show latency", "#ready", "#create ", "#modify ", "#summon ", "#killall", "#kill all", "#kill cheaters", "#kill ", "#pickup all", "#show map", "#hide map", "#victory", "#event "}; !reflect.DeepEqual(second, want) {
+	if want := []string{"#kick ", "#disconnect ", "#locate ", "#set latency ", "#show latency", "#ready", "#create ", "#modify ", "#summon ", "#killall", "#kill all", "#kill cheaters", "#kill ", "#pickup all", "#show map", "#hide map", "#victory", "#event "}; !reflect.DeepEqual(second, want) {
 		t.Fatalf("second table %q", second)
 	}
 	mods := []string{"+god", "+spell ", "+spells", "+knowledge"}
@@ -34,7 +35,7 @@ func TestChatCommandTablesKeepTheirOrder(t *testing.T) {
 		t.Fatalf("modifiers %q / %q", firstMods, secondMods)
 	}
 	for _, row := range secondChat.commands {
-		if (row.gate == chatHost) != (row.effect == chatNoFacility || row.effect == chatLocate || row.effect == chatKick || row.effect == chatReady) || row.gate == chatUnlocked {
+		if (row.gate == chatHost) != (row.effect == chatNoFacility || row.effect == chatLocate || row.effect == chatKick || row.effect == chatDisconnect || row.effect == chatReady) || row.gate == chatUnlocked {
 			t.Fatalf("second row %q gate %d effect %d", row.text, row.gate, row.effect)
 		}
 	}

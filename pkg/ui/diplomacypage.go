@@ -30,7 +30,7 @@ func (f *flow) pollDiplomacy() {
 	ctx, held := f.viewer.readGameMenuContext(), f.diplomacy.held
 	f.diplomacy.held = ctx.Relations
 	if held == nil || slices.EqualFunc(held, ctx.Relations, func(a, b GameMenuRelation) bool {
-		return a.Slot == b.Slot && a.Name == b.Name && a.Marks == b.Marks
+		return a.Slot == b.Slot && a.Name == b.Name && a.Marks == b.Marks && a.Removable == b.Removable
 	}) {
 		return
 	}
@@ -101,8 +101,8 @@ func diplomacyPage(f *flow) settingsPage {
 		rect: diplomacyButtonRect, control: (*App).diplomacyControl, extras: (*App).diplomacyExtras, scroll: (*App).diplomacyScroll}
 }
 
-// diplomacyRows are a checkbox row per shown player and column, then OK and
-// Cancel.
+// diplomacyRows are a checkbox row per shown player and column with the
+// button that puts him out, then OK and Cancel.
 func (f *flow) diplomacyRows() []gameMenuRow {
 	n := len(diplomacyColumns)
 	var rows []gameMenuRow
@@ -111,11 +111,58 @@ func (f *flow) diplomacyRows() []gameMenuRow {
 			rows = append(rows, gameMenuRow{Action: gameMenuDiplomacyMark, Literal: true, Mark: i*n + c,
 				Enabled: f.menuContext.Diplomacy != nil})
 		}
+		if f.diplomacy.relations[i].Removable {
+			rows = append(rows, gameMenuRow{Label: "X", Literal: true, Action: gameMenuDisconnect, Mark: i, Enabled: true})
+		}
 	}
 	a := AuthoredWords()
 	return append(rows,
 		gameMenuRow{Label: cmp.Or(f.words.MenuOK, a.MenuOK), Fallback: 'O', Action: gameMenuPageReturn, Enabled: true},
 		gameMenuRow{Label: cmp.Or(f.words.MenuCancel, a.MenuCancel), Fallback: 'C', Action: gameMenuOptionsCancel, Enabled: true})
+}
+
+// disconnectQuestion asks whether to put the player in slot out; window is the
+// Diplomacy window it was asked from.
+type disconnectQuestion struct {
+	slot   uint32
+	name   string
+	window diplomacyWindow
+}
+
+func (f *flow) askDisconnect(i int) {
+	if i < 0 || i >= len(f.diplomacy.relations) {
+		return
+	}
+	r := f.diplomacy.relations[i]
+	f.disconnecting = disconnectQuestion{slot: r.Slot, name: r.Name, window: f.diplomacy}
+	f.rebuildGameMenu(gameMenuDisconnectConfirmation, 3)
+}
+
+func (f *flow) disconnectRows() []gameMenuRow {
+	ask, _ := f.fitMenuRowLabel(f.menuWord("diplomacy.disconnect.ask"))
+	name, _ := f.fitMenuRowLabel(f.disconnecting.name)
+	return []gameMenuRow{
+		{Label: ask, Literal: true, Status: true},
+		{Label: name, Literal: true, Status: true},
+		{Label: f.menuWord("diplomacy.disconnect"), Fallback: 'D', Action: gameMenuDisconnectConfirm, Enabled: true},
+		{Label: cmp.Or(f.words.MenuCancel, AuthoredWords().MenuCancel), Fallback: 'C', Action: gameMenuDisconnectBack, Enabled: true},
+	}
+}
+
+func (f *flow) confirmDisconnect() {
+	slot, disconnect := f.disconnecting.slot, f.menuContext.Disconnect
+	f.closeGameMenu()
+	if disconnect != nil {
+		disconnect(slot)
+	}
+}
+
+// dropDisconnect goes back to the window with its marks as they were.
+func (f *flow) dropDisconnect() {
+	window := f.disconnecting.window
+	f.rebuildGameMenu(gameMenuDiplomacyPage, 0)
+	f.diplomacy = window
+	f.rebuildGameMenu(gameMenuDiplomacyPage, 0)
 }
 
 // diplomacyMark is a mark's player row and column kind.
@@ -242,8 +289,14 @@ func diplomacyButtonRect(action gameMenuAction) image.Rectangle {
 	return g.Rect(mid-150, diplomacyButtonTop+top, mid-10, diplomacyButtonTop+top+24)
 }
 
-// diplomacyControl makes a mark's row a checkbox in its bar and column.
+// diplomacyControl makes a mark's row a checkbox in its bar and column, and
+// puts the button that puts a player out at the bar's left end.
 func (a *App) diplomacyControl(row gameMenuRow, c *settingsControl) {
+	if row.Action == gameMenuDisconnect {
+		at := a.flow.diplomacyRowRect(row.Mark - a.flow.diplomacy.first).Min.Add(image.Pt(diplomacyButtonInset, diplomacyButtonInset))
+		c.rect = image.Rectangle{Min: at, Max: at.Add(image.Pt(diplomacyCheck, diplomacyCheck))}
+		return
+	}
 	if row.Action != gameMenuDiplomacyMark {
 		return
 	}
@@ -259,12 +312,22 @@ func (a *App) diplomacyControl(row gameMenuRow, c *settingsControl) {
 // column's checkbox.
 const diplomacyScoreGap = 6
 
-// diplomacyLabel is row i's text.A player's points end before the first
+const diplomacyButtonInset = (diplomacyBarH - diplomacyCheck) / 2
+
+// diplomacyLabelShift is how far the names move right for the buttons.
+func (f *flow) diplomacyLabelShift() int {
+	if slices.ContainsFunc(f.diplomacy.relations, func(r GameMenuRelation) bool { return r.Removable }) {
+		return diplomacyCheck
+	}
+	return 0
+}
+
+// diplomacyLabel is row i's text. A player's points end before the first
 // checkbox whatever the font, and his name is cut to the room they leave. The
 // bars after the players hold the teams, which have no checkbox.
 func (f *flow) diplomacyLabel(i int) string {
 	bar := f.diplomacyRowRect(0)
-	left := bar.Min.X + settingsBarInset
+	left := bar.Min.X + settingsBarInset + f.diplomacyLabelShift()
 	if i < len(f.diplomacy.relations) {
 		r := f.diplomacy.relations[i]
 		if r.Score == "" {
@@ -291,7 +354,8 @@ func (a *App) diplomacyExtras() []settingsControl {
 	out := []settingsControl{{kind: settingsCaption, gold: true, label: f.diplomacyHeader(),
 		rect: image.Rect(at.X, at.Y, diplomacyBarRect(bars, 0).Max.X, diplomacyBarRect(bars, 0).Min.Y)}}
 	for i := range bars {
-		out = append(out, settingsControl{kind: settingsBar, rect: f.diplomacyRowRect(i), label: f.diplomacyLabel(f.diplomacy.first + i)})
+		out = append(out, settingsControl{kind: settingsBar, rect: f.diplomacyRowRect(i), label: f.diplomacyLabel(f.diplomacy.first + i),
+			labelAt: image.Pt(f.diplomacyLabelShift(), 0)})
 	}
 	return out
 }

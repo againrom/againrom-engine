@@ -664,6 +664,8 @@ type flow struct {
 	// diplomacy is the Diplomacy Settings window's local copy of the
 	// context's relations while the window is open; OK keeps it.
 	diplomacy diplomacyWindow
+	// disconnecting is the open question whether to put a player out.
+	disconnecting disconnectQuestion
 	// round is the open result window's round and roundList its list.
 	round               RoundResult
 	roundList           *Picker

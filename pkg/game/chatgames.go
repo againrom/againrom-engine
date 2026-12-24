@@ -99,6 +99,7 @@ const secondUnlock = "##Cowar"
 var secondChat = chatAdapter{
 	commands: []chatCommandRow{
 		{text: "#kick ", effect: chatKick, gate: chatHost},
+		{text: "#disconnect ", effect: chatDisconnect, gate: chatHost, fold: true},
 		{text: "#locate ", effect: chatLocate, gate: chatHost},
 		{text: "#set latency ", gate: chatHost},
 		{text: "#show latency", gate: chatHost},
