@@ -483,6 +483,9 @@ func speakerBefore(a, b uint32) bool {
 // joins at its tail as it enters the map and a LOAD builds from the file.
 func (mw *mapWorld) entryPlaces() map[sim.EntityID]int {
 	at := make(map[sim.EntityID]int)
+	if mw.world == nil {
+		return at
+	}
 	for i, id := range mw.world.ActorTraversal() {
 		at[id] = i + 1
 	}

@@ -111,6 +111,11 @@ func TestCadence1045DeathAfterBookAdvanceRemovesTheRecordBeforeSave(t *testing.T
 			withCast, clean := build(true, tc.laterCombat), build(false, tc.laterCombat)
 			Step(withCast, tc.commands)
 			Step(clean, tc.commands)
+			if tc.laterCombat {
+				// Another unit struck it: it falls in its own next step (DIV-7265).
+				Step(withCast, nil)
+				Step(clean, nil)
+			}
 			assertDeadActionCanonical1045(t, withCast, 1)
 			if withCast.Hash() != clean.Hash() || !bytes.Equal(mustMarshal(t, withCast), mustMarshal(t, clean)) {
 				t.Fatal("cancelled book record remains in the immediate hash or save")

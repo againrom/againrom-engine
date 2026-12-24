@@ -207,6 +207,9 @@ func init() {
 	worldArgReaders["TakesDiary"] = []reflect.Value{reflect.ValueOf(Entity{ID: 7})}
 	worldArgReaders["UnitsRow"] = []reflect.Value{reflect.ValueOf(Entity{ID: 7})}
 	worldArgReaders["SackRecordIndex"] = []reflect.Value{reflect.ValueOf(Sack{X: 2, Y: 2})}
+	worldMethods = append(worldMethods, "RunesIn", "CarriesRune")
+	worldArgReaders["RunesIn"] = []reflect.Value{reflect.ValueOf(Sack{X: 2, Y: 2})}
+	worldArgReaders["CarriesRune"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot)), reflect.ValueOf(1)}
 	slices.Sort(worldMethods)
 	worldWriters = append(worldWriters, "ImportOriginalStructures", "ImportSavedGroupPlayers", "ImportOriginalActorMotions", "ImportOriginalCellPlanes", "ImportSavedObjects", "SetRawSessionHead", "SetRawSessionMid", "ImportOriginalCellRecords", "SetSavedCellRecords", "SetSavedSpellEffects", "SetSkillLevels", "ImportOriginalProjectiles", "SetSavedProjectiles", "ImportOriginalDiaries", "SetSavedDiaries")
 }

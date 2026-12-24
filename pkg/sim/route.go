@@ -281,7 +281,8 @@ func (s *routeScratch) settle(w *World, i int) {
 // counted reports whether e stands in its layer's plane at all.
 //
 // A BODY IS COUNTED WHILE IT DWELLS OR REMAINS RESTORATIVE-TARGETABLE. Dwell is
-// the minimum: even a terminal corpse blocks through its fall. The restorative
+// the minimum: even a terminal corpse blocks through its fall, and so does a
+// unit whose fall waits for its own step (AI-1658). The restorative
 // population is the longer-lived half: HP 0 through -9 with a positive maximum
 // can become living through Heal and therefore keeps its cell until revival or
 // until damage/decay reaches the -10 finished-body floor. At that floor a body
@@ -310,7 +311,7 @@ func counted(e *Entity) bool {
 		return false
 	}
 	if !e.Alive() {
-		return e.Dying() || e.Downed() || e.restorativeTargetable()
+		return e.Dying() || e.HealthOnly() || e.Downed() || e.restorativeTargetable()
 	}
 	return true
 }
