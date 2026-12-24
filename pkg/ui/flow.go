@@ -1295,9 +1295,8 @@ func (f *flow) goNoticeDest(dest NoticeDest, msg string, open MapOpener) {
 		}
 	case NoticeToTown:
 		// The map screen is torn down through the SAME leaveMap the other three
-		// arms use, and then the town is shown — with the seam's own sentence
-		// written after the teardown, because leaveMap clears the message field
-		// the town draws.
+		// arms use, and then the town is shown. The seam's own sentence is a
+		// status echo there, which the player's view does not show (DIV-2468).
 		//
 		// A FRONT END WITH NO TOWN LANDS ON THE MAP LIST holding the same
 		// sentence, rather than on a torn-down map screen. That is the arm
@@ -1306,7 +1305,7 @@ func (f *flow) goNoticeDest(dest NoticeDest, msg string, open MapOpener) {
 		// a town before it can ever produce this destination — so it is
 		// written rather than assumed.
 		f.leaveMap()
-		if !f.showTown(msg) {
+		if !f.showTown("") {
 			f.setScreen(ScreenPicker)
 			f.sayEngine(msg)
 		}

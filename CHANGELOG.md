@@ -148,6 +148,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A hero who carries several hundred different things can now play in a network game. Before, his character file was too long: the start was refused, and at a change of map the line closed without a word.
 - [BASE] In a network game a deal in a shop with a very full pack no longer stops the game: a deal too large for the line is refused and the things go back. Before, neither player's map moved again, and no reason was shown. Both players need this version.
 - [BASE] The host of a network game now sends the dialogues of his map with the map, so both players read the same words, and a map received from the host opens. Before, the other player read that the dialogue was not found. Both players need this version.
+- [BASE] After a won mission the world map no longer shows an English service line along its lower edge.
+- [BASE] When a save without a record of its mods is refused, the message names the line of the starter that allows it, "Load unmarked saves". Before, it named only a command line option.
 - [ROM1] Restart in a mission loaded from a save begins it with your hired squads, the men who fell in it included. Before, every hired man was gone, and so was the gold paid for him.
 - [BASE] A hired man of a mod whose class has no line in the unit names is called by the name of his class. Before, his card had no name.
 - [BASE] In a network game the host can turn to another map and back while a map is being sent: it is sent again. Before, it never came and the host could not start it.
@@ -220,11 +222,14 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The check of a mod warns of a talk that never ends because every answer leads back to more answers.
 - [BASE] The dialogues of a multiplayer map are now read from the folder beside the map, where the map editor saves them. Before, the map showed that the dialogue was not found.
 - [ROM1] A mission of a mod played on a network map can be saved. Before, every save in it was refused.
+- [BASE] A thing of a mod whose base, tier and material the game has no doll picture for is now drawn on the doll with a picture of its base, so it can be seen and taken off there. Before, the hand stayed empty.
+- [ROM2] In a town the game now saves as `.savx` also when a thing of a mod, or one that casts its spell by a chance, lies in the pack. Before, it wrote a `.sav` the original cannot read right.
 - [BASE] A save in the map editor is not stopped when the copy of the earlier files cannot be made: the editor saves and says that there is no copy, or which file it lacks, and why.
 
 ### For developers
 
 - [ROM2] Every map of the second game's campaign has a headless scenario that ends it with a victory, and a headless mission or `missionrun` of that campaign starts with the companions who have joined by then. Before, the hero stood there alone, and some maps could not be won so.
+- [BASE] A headless run with mods now has their menu entries and pages too, so a scenario can open them.
 
 ## 0.179.0
 

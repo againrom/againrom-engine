@@ -977,6 +977,10 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		}
 		front.ConfigureSaveSeams(app, profile.Saves, orig, nil)
 		front.ConfigureCharacters(app, profile.Characters)
+		if err := app.SetModScreens(game.ModScreens(modRun.Screens, modRun.Rules, front.Words.Engine)); err != nil {
+			fmt.Fprintln(stderr, "againrom:", err)
+			return 2
+		}
 		if err := game.RunHeadlessScenario(front, app, scenario, stdout, stderr); err != nil {
 			fmt.Fprintln(stderr, "againrom: headless:", err)
 			return 1

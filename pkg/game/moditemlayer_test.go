@@ -372,3 +372,21 @@ func TestSetModItemsWeaponRowRefusesDamageTheByteWouldWrap(t *testing.T) {
 		}
 	}
 }
+
+// A thing whose pair the install has no figure layer for is worn with the
+// layer of its row's own pair, so that it is seen on the doll and can be taken
+// off there.
+func TestSetModItemsAThingIsWornWithAPictureOfItsRow(t *testing.T) {
+	tab := fixtureItemTable(10, 5, 5)
+	base, thing := data.ComposeItemCode(0, 1, 0, 1), data.ComposeItemCode(1, 1, 1, 1)
+	f := itemFrontWithIcons(t, tab, base, thing)
+	f.Archives.Containers.Overlay(graphicsPrefix+data.ItemFigureLayerPath(data.FigureDirManFighter, base), func() ([]byte, error) { return []byte{7}, nil })
+	if err := f.SetModItems(mod.ItemData{Rows: []mod.ItemRow{{Kind: mod.ItemThing, Mod: "m", File: "data/items.toml", Line: 7,
+		Key: "fang", Name: "Fang", Base: "Dagger", Tier: "Rare", Material: "Leather", Place: 1}}}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := f.Archives.Containers.ReadFile(graphicsPrefix + data.ItemFigureLayerPath(data.FigureDirManFighter, thing.Unused(0)))
+	if err != nil || !slices.Equal(b, []byte{7}) {
+		t.Fatalf("the thing is worn with %v (%v), want the layer of its row", b, err)
+	}
+}

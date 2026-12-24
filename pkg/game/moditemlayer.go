@@ -459,6 +459,21 @@ type pairPicture struct {
 	doll [4][]byte
 }
 
+// pairCodes are the codes of the pairs the table allows its row, by tier and
+// then by material.
+func (c *itemClass) pairCodes(row int) []data.ItemCode {
+	var out []data.ItemCode
+	masks := data.ItemMasks(maskTable(c.base), row)
+	for shape := 0; shape < data.ShopShapes; shape++ {
+		for material := 0; material < data.ShopMaterials; material++ {
+			if masks[shape]&(1<<uint(material)) != 0 {
+				out = append(out, data.ComposeItemCode(material, c.shop(c.base.EntryParams(row)), shape, row))
+			}
+		}
+	}
+	return out
+}
+
 // pairPicturesOf names the pairs of rec a mod allows and lists their
 // pictures: every pair of bits, and every pair whose [[material]] gives a
 // sprite. rowSprite is the sprite of every pair of an added weapon row.
@@ -467,14 +482,7 @@ func pairPicturesOf(rec itemRecord, bits [data.ShopShapes]uint16, t *mapload.Tab
 	var out []pairPicture
 	var siblings []data.ItemCode
 	if rec.added == nil {
-		shipped := data.ItemMasks(maskTable(rec.class.base), rec.row)
-		for shape := 0; shape < data.ShopShapes; shape++ {
-			for material := 0; material < data.ShopMaterials; material++ {
-				if shipped[shape]&(1<<uint(material)) != 0 {
-					siblings = append(siblings, data.ComposeItemCode(material, rec.class.shop(rec.params), shape, rec.row))
-				}
-			}
-		}
+		siblings = rec.class.pairCodes(rec.row)
 	}
 	for shape := 0; shape < data.ShopShapes; shape++ {
 		for material := 0; material < data.ShopMaterials; material++ {

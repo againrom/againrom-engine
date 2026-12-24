@@ -126,7 +126,7 @@ func buildThings(rows []mod.ItemRow, t *mapload.Table, names data.ItemNames, pic
 			*table = data.WithPairPrice(*table, code.D(), data.PairKey{Shape: code.C(), Material: code.A()}, r.Price)
 		}
 		p := pairPicture{src: mod.Source{Mod: r.Mod, File: r.File, Line: r.Line}, what: fmt.Sprintf("thing %q", r.Key),
-			code: x.Face, from: code, sheets: []data.ItemCode{code}}
+			code: x.Face, from: code, sheets: append([]data.ItemCode{code}, class.pairCodes(code.D())...)}
 		if r.Sprite != "" {
 			if p.icon, err = modItemSprite(r.Mod, r.File, r.SpriteLine, r.Dir, r.Sprite, pictures); err != nil {
 				return nil, nil, err

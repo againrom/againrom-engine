@@ -293,7 +293,7 @@
 "load.mods.title" = "The save does not match the active mods"
 "load.mods.ok" = "OK"
 "load.mods.hint" = "To load this save, start the game with the mods and settings it was made with."
-"load.mods.hint_unmarked" = "To load it anyway, start the game with -mods-accept-unmarked, or start it without mods."
+"load.mods.hint_unmarked" = "To load it anyway, turn on 'Load unmarked saves' in the starter, or start the game without mods. (No starter: use -mods-accept-unmarked.)"
 "load.mods.unmarked" = "[The save records no mods,] but these mods are active:"
 "load.mods.unreadable" = "[The save's record of its mods cannot be read or does not fit the save.]"
 "load.mods.keyless" = "[The save was written before saves stored the names of mod items,] so they cannot be matched under the changed mods:"

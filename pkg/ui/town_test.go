@@ -489,8 +489,8 @@ func TestANoticeCanSendTheFrontEndToTheTown(t *testing.T) {
 	if f.screen != ScreenTown {
 		t.Fatalf("screen %v, want ScreenTown", f.screen)
 	}
-	if f.msg != "you are home" {
-		t.Errorf("message %q, want the seam's own sentence", f.msg)
+	if f.msg != "" {
+		t.Errorf("the town shows %q, a status echo of the mission's end", f.msg)
 	}
 	if f.viewer != nil || f.tick != nil || f.advance != nil {
 		t.Error("the map screen was not torn down on the way to the town")

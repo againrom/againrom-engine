@@ -444,13 +444,14 @@ text  = ["about.p1", "about.p2"]
 
 An `[[action]]` table adds an entry to the game menu over a mission, with no
 page: `key`, `action` (`abandon` or `restart`), `menu` (a text key, 1 to 40
-characters) and optionally `confirm` (a text key of the confirming row). It
-takes no `place`, and each action is added by one mod only.
+characters) and optionally `confirm` (a text key of the confirming row, shown
+for `restart` only; `abandon` acts at once). It takes no `place`, and each
+action is added by one mod only.
 
 ## Mission abandon
 
 Both base games offer Abandon mission over an undecided mission entered from
-a town. Confirming returns the party, money and items held at entry; it records
+a town. Choosing it returns the party, money and items held at entry; it records
 no victory or payment, and the mission stays offered. The first game's loaded
 mission uses its current party as DIV-1907 states. A loaded second-game mission
 has no retained entry town and shows no abandon entry.
@@ -1218,7 +1219,7 @@ unit's dress and an item of a script. Both games.
 | `chance` | optional: how many of 100 wounding blows or shots cast the spell, 1 to 100; without it every one does, as in the game |
 | `price` | optional, 1 to 100000000; without it the game counts the price |
 | `number` | optional, 1 to 48: the number maps hold the thing by, instead of the one its key gives |
-| `sprite`, `doll_mfighter`, `doll_mmage`, `doll_ffighter`, `doll_fmage` | optional pictures, as in `[[material]]`; without them the base's pictures |
+| `sprite`, `doll_mfighter`, `doll_mmage`, `doll_ffighter`, `doll_fmage` | optional pictures, as in `[[material]]`; without them the base's pictures: the figure layers of its own pair, or, where the install has none, those of the row's first pair that has them |
 
 The bonus names are those of a braced item name. A bonus is a whole number,
 not 0, and each has a bound; a value past it is refused naming the file, the

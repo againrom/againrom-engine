@@ -38,7 +38,25 @@ func exceedsSAV(saved []byte) bool {
 		return false
 	}
 	profile, _ := sav.ProfileOf(saved)
-	return a.exceeds(&doc, profile.DamageFifteens())
+	return a.exceeds(&doc, profile.DamageFifteens()) || a.Session != nil && a.Session.Second.bagHoldsOwnItems(doc)
+}
+
+// bagHoldsOwnItems reports a bag that holds an item of a mod's own code or a
+// marked cast. The second game keeps the bag beside the item objects, where
+// neither markHoldsOwnItems nor saveHoldsStruckCast looks.
+func (c *currentSecondCampaign) bagHoldsOwnItems(doc sav.DocumentData) bool {
+	if c == nil {
+		return false
+	}
+	own := map[uint16]bool{}
+	if mark, ok, err := readModMark(doc); err == nil && ok && mark.Coded != nil {
+		for _, name := range *mark.Coded {
+			own[name.Code] = true
+		}
+	}
+	return slices.ContainsFunc(c.Party, func(p currentPartyMember) bool {
+		return p.Member != nil && slices.ContainsFunc(p.Member.CarriedItems, func(i sim.ItemInstance) bool { return own[i.Code] || i.CastMarked() })
+	})
 }
 
 // creatureDamage is the whole damage pair of Unit record r: its two bytes

@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"os"
 
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
@@ -271,6 +272,7 @@ func (s *CampaignSession) recordWin(campaign Campaign, n int, party []mapload.Pa
 				return next, completed(fmt.Sprintf("the party waits; guest mission %d opens now", campaign.shown(next)))
 			}
 			if refused != "" {
+				fmt.Fprintf(os.Stderr, "mission %d won: the guest mission did not start: %s\n", campaign.shown(n), refused)
 				skipped = " (the guest mission did not start: " + refused + ")"
 			}
 		}

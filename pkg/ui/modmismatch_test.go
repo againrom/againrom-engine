@@ -117,8 +117,8 @@ func TestALoadRefusedOverTheModsOpensTheWindowNotTheMessageLine(t *testing.T) {
 }
 
 // TestTheWindowNamesTheRefusalsWithoutADifferenceList: a save without a
-// record lists the active mods under a lead row and names the unmarked flag;
-// an unreadable record is its own row.
+// record lists the active mods under a lead row and names the starter's row and
+// the flag; an unreadable record is its own row.
 func TestTheWindowNamesTheRefusalsWithoutADifferenceList(t *testing.T) {
 	unmarked := ModMismatch{Reason: ModMismatchUnmarked, Rows: []ModMismatchRow{{Kind: ModMismatchAdded, Mod: "alpha", Current: "1.0"}}}
 	a := mismatchApp(t, fixtureMismatch{unmarked})
@@ -127,7 +127,7 @@ func TestTheWindowNamesTheRefusalsWithoutADifferenceList(t *testing.T) {
 	if want := []string{"[The save records no mods,] but these mods are active:", "Mod alpha 1.0: [active, the save did not use it]"}; !reflect.DeepEqual(got.Rows, want) {
 		t.Fatalf("unmarked rows %q", got.Rows)
 	}
-	if !strings.Contains(got.Hint, "-mods-accept-unmarked") {
+	if !strings.Contains(got.Hint, "'Load unmarked saves' in the starter") || !strings.Contains(got.Hint, "-mods-accept-unmarked") {
 		t.Fatalf("unmarked hint %q", got.Hint)
 	}
 	b := mismatchApp(t, fixtureMismatch{ModMismatch{Reason: ModMismatchMark}})
