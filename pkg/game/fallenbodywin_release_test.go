@@ -125,7 +125,9 @@ func bodyWinAttempt(t *testing.T, raw []byte, wait int) (f *FrontEnd, app *ui.Ap
 	}
 	f.live.strike(uint32(hero), uint32(companion))
 	for i := 0; i < 512; i++ {
-		if e, _ := f.live.entity(companion); !e.Alive() {
+		// The blow lowers her health; her fall begins in her own turn, which is
+		// past in the step of the blow (AI-1658).
+		if e, _ := f.live.entity(companion); !e.Alive() && e.Decay != sim.DecayNone {
 			t.Logf("attempt after %d frames: the companion fell at health %d, dying %v", wait, e.HP, e.Dying())
 			return f, app, companion, e.HP <= -10 && e.Dying()
 		}

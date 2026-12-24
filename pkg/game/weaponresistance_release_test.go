@@ -38,7 +38,9 @@ func TestReleaseMission90BladeResistanceChangesOnePhysicalBlow(t *testing.T) {
 		attacker.AlwaysHits || attacker.WeaponSpell != 0 || attacker.XPSlot != uint8(data.SkillBlade) {
 		t.Fatalf("mission-90 u42 attacker = %+v; want F_KnightLeader2 at 106,14 with the loaded Blade combat row", attacker)
 	}
-	if target.ID != 151 || target.X != 102 || target.Y != 14 || target.Class != 26 ||
+	// One placement before the Catapult stands in the border ring; it takes an
+	// id, as a unit seated on the nearest inner cell does (MISSION-115).
+	if target.ID != 152 || target.X != 102 || target.Y != 14 || target.Class != 26 ||
 		target.HP != 250 || target.MaxHP != 250 || target.Defence != 150 || target.Absorption != 7 ||
 		target.Resistance != ([5]uint8{40, 0, 20, 60, 80}) {
 		t.Fatalf("mission-90 u290 target = %+v; want Catapult at 102,14 with the shipped resistance row", target)

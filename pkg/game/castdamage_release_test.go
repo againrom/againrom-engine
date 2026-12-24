@@ -211,8 +211,9 @@ func TestReleaseCastDamageFollowsTheSpellRecord(t *testing.T) {
 		}
 	}
 	d := uint16(int64(math.Pow(1.025, power) * float64(stone.SpellDuration) * 16))
-	want := uint16(int32(d) * (100 + 40) / 100)
-	t.Logf("Stone Curse at power %d: column %d, word %d, Earth resistance -40 gives %d; first observed %d", power, stone.SpellDuration, d, want, first)
+	// The step that attaches the curse takes its first count too (MAGIC-938).
+	want := uint16(int32(d)*(100+40)/100) - 1
+	t.Logf("Stone Curse at power %d: column %d, word %d, Earth resistance -40 gives %d after the first count; first observed %d", power, stone.SpellDuration, d, want, first)
 	if first != want {
 		t.Fatalf("Stone Curse lifetime %d, want %d", first, want)
 	}

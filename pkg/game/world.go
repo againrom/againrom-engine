@@ -1901,7 +1901,8 @@ func (mw *mapWorld) startingHeroDowned(id sim.EntityID, e sim.Entity) bool {
 
 // guardedCharacterLost reports the first guarded character the mission has
 // lost, by entity. In both games a character Heal can still raise is not lost
-// (DIV-219).
+// (DIV-219), nor one whose fall waits for his own step or whose body still
+// counts down: the loss goes out at the teardown (MISSION-184, AI-1658).
 func (mw *mapWorld) guardedCharacterLost() (sim.EntityID, bool) {
 	var fallen []sim.EntityID
 	if mw.mission != nil {
@@ -1923,7 +1924,7 @@ func (mw *mapWorld) guardedCharacterLost() (sim.EntityID, bool) {
 			if mw.mission.departed[id] {
 				continue
 			}
-			if !ok || mw.mission.fall == fallDefeats && !e.Alive() && (!e.Dying() || mw.startingHeroDowned(id, e)) && !e.Restorable() {
+			if !ok || mw.mission.fall == fallDefeats && !e.Alive() && (!e.Dying() && !e.HealthOnly() || mw.startingHeroDowned(id, e)) && !e.Restorable() {
 				if !mw.mission.messagePolicy().deathOrder {
 					return id, true
 				}

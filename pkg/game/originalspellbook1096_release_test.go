@@ -71,6 +71,8 @@ func TestReleaseOriginalSpellbook1096SourceMembershipAppAndNative(t *testing.T) 
 	if !cast {
 		t.Fatalf("restored non-template spell did not cast; actor=%+v events=%+v", e, events)
 	}
+	// A laid effect attaches in the step after its cast (MAGIC-938).
+	sim.StepObserved(f.live.world, nil)
 	wantEffects := areaAttachments(f.live.world)
 	found := false
 	for _, effect := range wantEffects {

@@ -214,9 +214,11 @@ func TestReleaseStoneCurseStaysStillThroughSAVColdLoadAndExpiry(t *testing.T) {
 					}
 				}
 			}
+			// The curse of 160 ticks attaches before the units of the step, and
+			// the target's own turn in it takes the first count (MAGIC-938).
 			remaining := stoneStillRemaining(w, target)
-			if remaining != 160 {
-				t.Fatal("controlled installed Stone Curse must attach with 160 ticks remaining", remaining, w.BookSpellRefusal(caster, target, 20))
+			if remaining != 160-1 {
+				t.Fatal("controlled installed Stone Curse of 160 ticks must end its first step with 159 remaining", remaining, w.BookSpellRefusal(caster, target, 20))
 			}
 			attachedAt := w.Tick()
 			caught := releaseEntity(t, f.live, target)

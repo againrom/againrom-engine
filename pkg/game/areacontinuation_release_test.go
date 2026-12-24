@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -209,6 +210,21 @@ func nativeAreaSAVWitness(t *testing.T, spell uint16, actorCast bool) {
 		t.Fatal("starting area has not expired")
 	}
 	if actorCast {
+		// The save holds a Shield on the mage without its caster, and a second
+		// one would renew that record and keep it so (MAGIC-940): it runs out
+		// before he casts his own.
+		shielded := func() bool {
+			return slices.ContainsFunc(f.live.world.ActiveEffects(), func(e sim.ActiveEffect) bool { return e.Spell == 18 && e.Target == caster })
+		}
+		if !shielded() {
+			t.Fatal("the save holds no Shield on its mage")
+		}
+		for tick := 0; shielded(); tick++ {
+			if tick > 1024 {
+				t.Fatal("the Shield of the save does not run out")
+			}
+			f.live.tick()
+		}
 		if err := f.live.world.HeadlessPlace(caster, 19, 40); err != nil {
 			t.Fatal(err)
 		}

@@ -379,7 +379,9 @@ func originalSpellSAVContinuation(t *testing.T) {
 		if len(got.Items) != 1 || got.Items[0] != want.Projectile || graph == nil || graph.Nodes[graph.Roots[0]-1].Value.ST4C != want.Counter {
 			t.Fatal("original current graphics/counter lost")
 		}
-		if got := originalSpellDeadHP(t, f, 157); got != -71 {
+		// The save leaves the body at -57; a party member's blow of the first
+		// tick, 12 to 22 less its absorption of 2, takes 10 more (AI-636).
+		if got := originalSpellDeadHP(t, f, 157); got != -67 {
 			t.Fatal("dead-target fixture changed", got)
 		}
 		for range 4 {
@@ -391,10 +393,10 @@ func originalSpellSAVContinuation(t *testing.T) {
 		second := saveCorpseMission(t, f, t.TempDir())
 		f = loadAreaContinuation(t, second)
 		f.live.tick()
-		if got := originalSpellDeadHP(t, f, 157); got != -71 {
+		if got := originalSpellDeadHP(t, f, 157); got != -67 {
 			t.Fatal("dead target received replay", got)
 		}
-		t.Log("original0018: current counter2 and projectile segment1, cold completion, dead HP-71 unchanged, second SAV")
+		t.Log("original0018: current counter2 and projectile segment1, cold completion, dead HP-67 unchanged, second SAV")
 		return
 	}
 	f := releaseFront(t)

@@ -57,9 +57,28 @@ func reachGap(a sim.Entity, as int32, b sim.Entity, bs int32) int32 {
 	return best
 }
 
+// ogreReaches reports whether the Ogre o may strike the warrior u, who came to
+// his cell from the cell of from. Bodies whose cells touch are in reach. A
+// walker takes his next cell in the middle of the step, and a blow measures him
+// where he is between the two. Reach 1 holds while the centres lie at most 447
+// parts of 256 to a cell apart, past half a cell for the Ogre's width (AI-997).
+func ogreReaches(o, u, from sim.Entity) bool {
+	if reachGap(o, 2, u, 1) == 1 {
+		return true
+	}
+	if u.Transit == 0 {
+		return false
+	}
+	axis := func(ogre, cell, left int32) int32 {
+		d := cell*256 - (cell-left)*256*int32(u.Transit)/int32(u.TransitTotal) - (ogre*256 + 128)
+		return max(d, -d)
+	}
+	return max(axis(o.X, u.X, from.X), axis(o.Y, u.Y, from.Y))-128 <= 447
+}
+
 // An Ogre (a body of 2 cells) of mission 60 meets the party's warrior, who walks
 // to a cell six from the Ogre on one of its four sides. Every blow the Ogre lands
-// on him lands with the two bodies touching, and a warrior who stands when it
+// on him lands within the reach of one cell, and a warrior who stands when it
 // lands answers it. The Ogre used to strike a unit one cell past the edge of its
 // body on its west and north sides.
 //
@@ -98,18 +117,24 @@ func TestReleaseOgreStrikesOnlyWhatItsBodyTouches(t *testing.T) {
 			}
 			f.live.enqueue(uint32(reachWarrior), int(ogre.X+side.dx), int(ogre.Y+side.dy))
 			warriorHP := int32(0)
+			from, _ := w.Entity(reachWarrior)
 			struck, standing := 0, false
 			for tick := range 3000 {
+				at, _ := w.Entity(reachWarrior)
 				reachStep(t, f, app)
 				o, _ := w.Entity(reachOgre)
 				u, _ := w.Entity(reachWarrior)
+				if u.X != at.X || u.Y != at.Y {
+					from = at
+				}
 				if warriorHP == 0 {
 					warriorHP = u.HP
 				}
 				if u.HP < warriorHP {
 					warriorHP = u.HP
-					if gap := reachGap(o, 2, u, 1); gap != 1 {
-						t.Fatalf("the Ogre at (%d,%d) struck the warrior at (%d,%d), %d cells from its body", o.X, o.Y, u.X, u.Y, gap)
+					if !ogreReaches(o, u, from) {
+						t.Fatalf("the Ogre at (%d,%d) struck the warrior at (%d,%d), %d cells from its body, who came from (%d,%d) with %d of %d left",
+							o.X, o.Y, u.X, u.Y, reachGap(o, 2, u, 1), from.X, from.Y, u.Transit, u.TransitTotal)
 					}
 					if struck == 0 {
 						struck, standing = tick, !u.HasTarget

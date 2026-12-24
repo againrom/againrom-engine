@@ -414,7 +414,9 @@ func TestReleasePlacementTailWitnesses(t *testing.T) {
 
 // TestReleaseLoneShootingBytesAreStored: scn:110's 28 records whose only skill
 // byte is Shooting 3 start with Shooting 3 and the other skills their template
-// derives, at every difficulty (UNIT-787).
+// derives, at every difficulty (UNIT-787). The one person among them whose own
+// loot record puts a weapon in his hand is derived by it before play and keeps
+// no byte (UNIT-764).
 func TestReleaseLoneShootingBytesAreStored(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
@@ -437,6 +439,26 @@ func TestReleaseLoneShootingBytesAreStored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	loot, err := m.LinkedLoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	armed := map[uint16]bool{}
+	for _, u := range m.Units {
+		if !lone[u.UnitID] || mapload.Resolve(u, f.Table).Arm == mapload.ArmUnits {
+			continue
+		}
+		for _, r := range loot.Records {
+			for _, e := range r.Elements {
+				if _, weapon := data.AttackTypeFromCode(data.ItemCode(uint16(e.Code)), f.Table.Weapons); weapon && e.Field04 != 0 && r.Owner == uint32(u.UnitID) {
+					armed[u.UnitID] = true
+				}
+			}
+		}
+	}
+	if len(armed) != 1 {
+		t.Fatalf("scn:110 arms the persons %v of the lone Shooting records from their loot, want one", armed)
+	}
 	for _, d := range []mapload.Difficulty{mapload.DifficultyEasy, mapload.DifficultyNormal, mapload.DifficultyHard} {
 		ms, err := StartMission(f.Archives.Containers, 110, f.Table, d, nil)
 		if err != nil {
@@ -448,7 +470,9 @@ func TestReleaseLoneShootingBytesAreStored(t *testing.T) {
 		}
 		for u := range lone {
 			got, want := tailEntity(t, ms.World, u), tailEntity(t, template, u)
-			want.Skill[5] = 3
+			if !armed[u] {
+				want.Skill[5] = 3
+			}
 			if got.Skill != want.Skill {
 				t.Errorf("difficulty %d unit %d: skills %v, want %v", d, u, got.Skill, want.Skill)
 			}

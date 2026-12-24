@@ -28,6 +28,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A hero whose skill a mod lifts far above what a save can hold keeps his skill, hit chance and damage after a load. Before, a load gave him much lower ones.
 - [BASE] A message of the mission that comes while your hero is in a shop or an inn on the map now shows at once above the page, as in the original. Before, it waited until you left.
 - [BASE] A unit struck down keeps its armour until its own turn comes, so a second blow in the same moment meets the whole of it, as in the original.
+- [BASE] When a companion is killed, the mission is lost once the body has finished falling, as in the original. Before, some blows lost it at once.
 - [BASE] A body on the ground keeps its own fighting values, spells and mana after a save of the original is loaded. Before, some of them came from the kind of unit and not from the body.
 - [BASE] A town save no longer carries the place of a party member from the mission before.
 - [BASE] A unit that leaves the map takes its fighting memory with it. Before, a save could still hold it.

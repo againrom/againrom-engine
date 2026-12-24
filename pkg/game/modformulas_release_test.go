@@ -155,6 +155,8 @@ func blessOf(mw *mapWorld, allyID sim.EntityID) (sim.ActiveEffect, bool) {
 	return sim.ActiveEffect{}, false
 }
 
+// castBless casts Bless and returns it as the step it attached in leaves it:
+// the ally's own turn has taken the first count (MAGIC-938).
 func castBless(t *testing.T, mw *mapWorld, casterID, allyID sim.EntityID) sim.ActiveEffect {
 	t.Helper()
 	mw.castAt(uint32(casterID), uint32(allyID), blessSpellID)
@@ -212,8 +214,8 @@ func TestReleaseModFormulaTablesReachTheCastTheBookAndTheSave(t *testing.T) {
 		t.Errorf("the Heal restored %d health, want the table's %d plus one (installed pair %d-%d)", gain, healAmount, r.healLow, r.healHigh)
 	}
 	live := castBless(t, mw, casterID, allyID)
-	if live.Magnitude != formulaBlessMagnit || int32(live.Remaining) != blessTicks {
-		t.Errorf("Bless attached %+v, want magnitude %d for %d ticks", live, formulaBlessMagnit, blessTicks)
+	if live.Magnitude != formulaBlessMagnit || int32(live.Remaining) != blessTicks-1 {
+		t.Errorf("Bless attached %+v, want magnitude %d for %d ticks less the first", live, formulaBlessMagnit, blessTicks)
 	}
 	if stated, booked := arrowReach(t, mw, casterID); stated != reach || booked != reach {
 		t.Errorf("the Fire Arrow reach is %d (book %d), want the row's %d plus the table's %d", stated, booked, r.arrow.MaxRange, formulaArrowRange)
@@ -277,8 +279,8 @@ func TestReleaseWithoutFormulaTablesTheCastKeepsTheOriginalNumbers(t *testing.T)
 		t.Errorf("the installed Heal restored %d health, want %d to %d", gain, r.healLow, r.healHigh)
 	}
 	bless := castBless(t, mw, casterID, allyID)
-	if want := r.bless.SpellDuration * 16; bless.Magnitude != 20 || int32(bless.Remaining) != want {
-		t.Errorf("the installed Bless attached %+v, want magnitude 20 for %d ticks at power 0", bless, want)
+	if want := r.bless.SpellDuration * 16; bless.Magnitude != 20 || int32(bless.Remaining) != want-1 {
+		t.Errorf("the installed Bless attached %+v, want magnitude 20 for %d ticks less the first at power 0", bless, want)
 	}
 	if stated, booked := arrowReach(t, mw, casterID); stated != r.arrow.MaxRange || booked != r.arrow.MaxRange {
 		t.Errorf("the installed Fire Arrow reach is %d (book %d), want %d", stated, booked, r.arrow.MaxRange)
