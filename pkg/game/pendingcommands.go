@@ -29,7 +29,7 @@ type currentPendingQueue struct {
 func pendingPlayerScoped(c sim.Command) bool {
 	return c.Kind == sim.KindPlayerParameter || c.Kind == sim.KindPlayerDropGold || c.Kind == sim.KindSetVariable || c.Kind == sim.KindRunInstant ||
 		c.Kind == sim.KindSetRelation || c.Kind == sim.KindDocumentRead || c.Kind == sim.KindPassInnTime || c.Kind == sim.KindLeaveSession ||
-		c.Kind == sim.KindSessionReady
+		c.Kind == sim.KindSessionReady || c.Kind == sim.KindAnswerDialogue
 }
 
 func pendingKindValid(c sim.Command) bool {

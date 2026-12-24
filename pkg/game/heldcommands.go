@@ -193,10 +193,11 @@ func (mw *mapWorld) pageWorld() *sim.World {
 
 // sendPage queues one page command for the turn schedule behind those in
 // flight. It reports false, with nothing queued, when the world they lead to
-// refuses the command or when one of them was refused already.
+// refuses the command, when one of them was refused already, or when its lists
+// no longer fit the packet of the next turn.
 func (mw *mapWorld) sendPage(c sim.Command) bool {
 	p := mw.pageFor(mw.localSlot)
-	if p.pagePending > 0 && p.ahead == nil {
+	if p.pagePending > 0 && p.ahead == nil || !mw.dealsFit(c) {
 		return false
 	}
 	ahead, ok := mw.pageWorld().AfterPage([]sim.Command{c}, &mw.deals)
@@ -211,6 +212,19 @@ func (mw *mapWorld) sendPage(c sim.Command) bool {
 	p.flights, p.ahead = append(p.flights, f), ahead
 	mw.pending = append(mw.pending, c)
 	return true
+}
+
+// dealRoom is what a turn's packet keeps free for the orders of that turn.
+const dealRoom = 1 << 18
+
+// dealsFit reports that the commands that wait for the next turn and c go into
+// one packet with their lists. A packet that does not fit is never sent, and no
+// turn runs after it.
+func (mw *mapWorld) dealsFit(c sim.Command) bool {
+	cmds := append(slices.Clone(mw.pending), c)
+	trades, wears := mw.takeDealLists(cmds)
+	frame, err := encodeNetFrame(TurnPacket{Commands: cmds, Trades: trades, Wears: wears})
+	return err == nil && len(frame) <= netFrameLimit-dealRoom
 }
 
 // recallPage takes back the page commands queued since the page stood as was

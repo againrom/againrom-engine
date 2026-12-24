@@ -245,6 +245,7 @@ func (n *netSeat) enterGuest(mw *mapWorld) (runningMap, error) {
 	}
 	m.Words, m.Hash = w.SessionWords(), w.Hash()
 	m.Party = mapload.CloneParty(m.Party)
+	m.Clocks = mw.strikeClocks()
 	return m, m.restore(w, mw.mission.table)
 }
 
@@ -284,6 +285,7 @@ type runningMap struct {
 	Actors *SnapshotActorManifest `json:",omitempty"`
 	Random random.Session
 	world  []byte
+	Clocks strikeClocks
 }
 
 // pack is m for the wire: the length of its JSON, the JSON and the byte form,
@@ -322,6 +324,9 @@ func unpackRunningMap(b []byte) (*runningMap, error) {
 	}
 	if len(m.Party) == 0 || len(m.Party) != len(m.IDs) {
 		return nil, fmt.Errorf("a running map with %d members and %d entities", len(m.Party), len(m.IDs))
+	}
+	if err := m.Clocks.check(); err != nil {
+		return nil, err
 	}
 	return m, nil
 }
@@ -363,6 +368,8 @@ func (n *netSeat) follow(mw *mapWorld) error {
 	mw.lockstep.nextTurn = n.joined.Turn
 	mw.lockstep.takePace(n.joined.Pace + 1)
 	mw.lockstep.receive()
+	n.joined.Clocks.restore(mw)
+	mw.askAgain()
 	if mw.view == nil {
 		return nil
 	}

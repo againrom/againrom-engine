@@ -69,6 +69,7 @@ func (w *World) leavePass() {
 		}
 		w.removePlayerUnits(player)
 		w.leaves[slot] = playerLeft
+		w.freeDialogues(player)
 	}
 }
 

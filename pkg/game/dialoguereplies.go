@@ -6,6 +6,7 @@ import (
 
 	"againrom/pkg/herokind"
 	"againrom/pkg/locale"
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -57,6 +58,10 @@ type talkWalk struct {
 	choice bool
 	seen   map[int]bool
 	done   map[[2]int]bool
+
+	// watch is a talk another player answers: a page that offers replies shows
+	// none, and its button ends the talk. answered is that a reply was sent.
+	watch, answered bool
 }
 
 // newTalkWalk is the walk of nodes in the language of src, before its place
@@ -97,6 +102,9 @@ func (w *talkWalk) show(n int) {
 		if node.Next > 0 {
 			w.rows = []dialogueReply{{next: node.Next, index: -1}}
 		}
+		return
+	}
+	if w.watch {
 		return
 	}
 	enabled := false
@@ -191,24 +199,41 @@ func (w *talkWalk) follow(k int) int {
 // not served or does not parse shows nothing, as an event text that does not
 // ship does.
 func (mw *mapWorld) openInteractive(idx int) bool {
-	m := mw.mission
-	name := strconv.Itoa(idx)
-	if m.state != nil && idx >= 0 && idx < len(m.state.Dialogues) {
-		name = m.state.Dialogues[idx]
+	if !mw.takeRaise(mapload.InteractiveEvent(idx)) {
+		return false
 	}
-	if m.state == nil || idx < 0 || idx >= len(m.state.Dialogues) || !mod.ValidDialogueName(m.state.Dialogues[idx]) {
-		return mw.openNotFound(idx, name)
-	}
-	path := dialogueFilePath(m.number, name)
-	data, err := m.src.ReadFile(path)
-	if err != nil {
-		return mw.openNotFound(idx, name)
-	}
-	file, err := mod.ParseDialogue(path, data)
-	if err != nil {
+	file, name, ok := mw.readInteractive(idx)
+	if !ok {
+		if d := mw.mission.turn.open; d.Event != 0 && d.Who == mw.localSlot {
+			mw.pending = append(mw.pending, sim.PassDialogue(mw.localSlot, d))
+		}
 		return mw.openNotFound(idx, name)
 	}
 	return mw.openDialogueFile(file, idx)
+}
+
+// readInteractive reads dialogue idx of the mission's compiled list and its
+// name. A multiplayer map is no mission: its dialogues lie beside it, where the
+// editor saves them (mod.MissionPlace).
+func (mw *mapWorld) readInteractive(idx int) (file mod.Dialogue, name string, ok bool) {
+	m := mw.mission
+	name = strconv.Itoa(idx)
+	if m.state == nil || idx < 0 || idx >= len(m.state.Dialogues) {
+		return file, name, false
+	}
+	if name = m.state.Dialogues[idx]; !mod.ValidDialogueName(name) {
+		return file, name, false
+	}
+	src, path := m.src, dialogueFilePath(m.number, name)
+	if m.session() && m.loose != nil {
+		src, path = m.loose, mod.MissionPlace{Map: m.state.Address}.Dialogs()+"/"+name+".toml"
+	}
+	data, err := src.ReadFile(path)
+	if err != nil {
+		return file, name, false
+	}
+	file, err = mod.ParseDialogue(path, data)
+	return file, name, err == nil
 }
 
 // notFoundLine is the words of the window a missing dialogue or text opens.
@@ -239,6 +264,7 @@ func (mw *mapWorld) openDialogueFile(file mod.Dialogue, idx int) bool {
 	m := mw.mission
 	m.open, m.kind, m.payload, m.part = true, ui.NoticeDialogue, nil, 0
 	m.dialogue = mw.mapWalk(file.Nodes)
+	m.dialogue.watch = mw.watches()
 	m.dialogueAudience = mw.eventAudience(idx)
 	m.tips, m.portrait = 0, false
 	mw.view.SetDialogue(mw.nodePage(1))
@@ -272,13 +298,19 @@ func (mw *mapWorld) mapWalk(nodes []mod.DialogueNode) *talkWalk {
 	}
 	w.spent = func(r mod.DialogueReply) bool { return mw.world.ScriptRegister(int32(r.Mark)) != 0 }
 	w.chosen = func(r mod.DialogueReply) {
+		send := func(c sim.Command) { mw.pending = append(mw.pending, c) }
+		if d := m.turn.open; d.Event != 0 {
+			w.answered = true
+			send(sim.AnswerDialogue(mw.localSlot, d))
+			send = func(c sim.Command) { mw.pending = append(mw.pending, sim.OfAnswer(c, mw.localSlot, d)) }
+		}
 		for _, id := range r.Do {
 			if in, ok := m.state.ActionOf[uint32(id)]; ok {
-				mw.pending = append(mw.pending, sim.RunInstant(in))
+				send(sim.RunInstant(in))
 			}
 		}
 		if r.Once {
-			mw.pending = append(mw.pending, sim.SetVariable(int32(r.Mark), 1))
+			send(sim.SetVariable(int32(r.Mark), 1))
 		}
 	}
 	return w
@@ -296,6 +328,9 @@ func (mw *mapWorld) nodePage(n int) ui.Dialogue {
 		shown.Face, shown.FaceWindow = m.speakerFace(node.Speaker)
 	}
 	shown.Replies, shown.RepliesOff = w.words()
+	if w.watch && len(node.Replies) != 0 {
+		shown.Text += "\n\n" + mw.answererLine("dialogue.answers", m.turn.open.Who, w.selector)
+	}
 	return shown
 }
 
@@ -311,6 +346,7 @@ func (mw *mapWorld) followReply(k int) {
 
 // endDialogue closes the open dialogue.
 func (mw *mapWorld) endDialogue() {
+	mw.endTalk()
 	mw.raiseMissionTip()
 	mw.settleNotices(messageAcknowledge)
 }

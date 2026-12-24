@@ -25,6 +25,7 @@ type NetMapFile struct {
 	Name          string
 	Sum           uint32
 	Held          bool   `json:",omitempty"`
+	Map           int    `json:",omitempty"` // how much of Total is the map, its dialogues after it
 	Offset, Total int    `json:",omitempty"`
 	Data          []byte `json:",omitempty"`
 }
@@ -34,6 +35,7 @@ type mapFetch struct {
 	name  string
 	sum   uint32
 	total int
+	size  int // NetMapFile.Map
 	data  []byte
 }
 
@@ -49,20 +51,21 @@ func mapFileSum(b []byte) uint32 {
 	return sum
 }
 
-// receivedMap is a map file another player's game sent: held in data for a
+// receivedMap is a map another player's game sent: held in files for a
 // session, or read from the profile's kept file at path (DIV-7208). The
 // install is never written.
 type receivedMap struct {
-	data       []byte
+	files      netMapFiles
 	path, mark string
 	sum        uint32
 }
 
 func (m *receivedMap) Read(string) ([]byte, error) {
 	if m.path != "" {
-		return readKeptMap(m.path, m.sum)
+		files, err := readKeptMap(m.path, m.sum)
+		return files.data, err
 	}
-	return bytes.Clone(m.data), nil
+	return bytes.Clone(m.files.data), nil
 }
 
 // receivedName lists a received map under its name.
@@ -83,21 +86,23 @@ func (in *InstallResources) looseMap(source string) ([]byte, error) {
 }
 
 // receivedEntry is the list row of a received map under name.
-func receivedEntry(name string, data []byte) (MapEntry, error) {
+func receivedEntry(name string, files netMapFiles, sum uint32) (MapEntry, error) {
 	if !namefold.Component(name) {
 		return MapEntry{}, fmt.Errorf("%q names no map file", name)
 	}
-	m := &receivedMap{data: data}
+	m := &receivedMap{files: files, sum: sum}
 	e := BuildMapList(receivedName{m, name}, nil)[0]
 	e.received = m
 	return e, e.Err
 }
 
-// setMap makes source the host's map with the sum of its file.
+// setMap makes source the host's map with the sum of its files.
 func (g *netGame) setMap(source string) {
 	g.self.Map, g.self.MapSum = source, 0
-	if b, err := g.f.looseMap(source); err == nil {
-		g.self.MapSum = mapFileSum(b)
+	if files, err := g.f.looseFiles(source); err == nil {
+		whole := files.whole()
+		g.self.MapSum = mapFileSum(whole)
+		g.f.sent = sentMap{source: source, sum: g.self.MapSum, whole: whole, size: len(files.data)}
 	}
 }
 
@@ -119,19 +124,19 @@ func (g *netGame) wantMap(name string, sum uint32) {
 		return
 	}
 	g.fetch = nil
-	if l := g.file.lent; l != nil && l.Source == name && mapFileSum(l.received.data) == sum {
+	if l := g.file.lent; l != nil && l.Source == name && l.received.sum == sum {
 		g.holdMap(name, sum)
 		return
 	}
 	g.file.lent = nil
-	if b, err := g.f.looseMap(name); err == nil && mapFileSum(b) == sum {
+	if files, err := g.f.looseFiles(name); err == nil && mapFileSum(files.whole()) == sum {
 		g.holdMap(name, sum)
 		return
 	}
 	if dir := keptMapDir(g.file.store); dir != "" {
 		path := filepath.Join(dir, keptMapName(name, sum))
-		if b, err := readKeptMap(path, sum); err == nil {
-			if e, err := receivedEntry(name, b); err == nil {
+		if files, err := readKeptMap(path, sum); err == nil {
+			if e, err := receivedEntry(name, files, sum); err == nil {
 				useKeptMap(path)
 				g.file.lent = &e
 				g.holdMap(name, sum)
@@ -188,14 +193,19 @@ func (g *netGame) takeFile(m NetMapFile) {
 		g.sendFile(NetMapFile{Name: f.name, Sum: f.sum, Offset: len(f.data)})
 	case fetchWhole:
 		g.fetch = nil
-		e, err := receivedEntry(f.name, f.data)
+		files, broken := splitMapFiles(f.data, f.size)
+		e, err := receivedEntry(f.name, files, f.sum)
 		if err != nil {
 			g.refuseMap(f.name, errNoSessionMap)
 			return
 		}
 		g.file.lent = &e
 		// A map the profile cannot keep is played from memory.
-		_ = g.f.keepMap(g.file.store, f.name, f.data)
+		if broken == nil {
+			_ = g.f.keepMap(g.file.store, f.name, files)
+		} else {
+			tellNoDialogues(f.name, broken)
+		}
 		g.holdMap(f.name, f.sum)
 	case fetchFails:
 		g.refuseMap(f.name, errNoSessionMap)
@@ -228,13 +238,13 @@ func (g *netGame) takeWorld(m NetMapFile) {
 	g.begin(world.Random, world)
 }
 
-// mapPart is the part of the host's map file the packet m asks for.
+// mapPart is the part of the host's map and its dialogues the packet m asks for.
 func (in *InstallResources) mapPart(m NetMapFile, host SessionStart) (NetMapFile, bool) {
-	b, err := in.looseMap(m.Name)
-	if err != nil || m.Name != host.Map || m.Sum != host.MapSum || m.Offset < 0 || m.Offset >= len(b) {
+	b := in.sent.whole
+	if m.Name != host.Map || m.Sum != host.MapSum || in.sent.source != m.Name || in.sent.sum != m.Sum || m.Offset < 0 || m.Offset >= len(b) {
 		return NetMapFile{}, false
 	}
-	m.Total = len(b)
+	m.Total, m.Map = len(b), in.sent.size
 	m.Data = b[m.Offset:min(m.Offset+netMapPart, len(b))]
 	return m, true
 }
@@ -250,10 +260,10 @@ const (
 
 // take adds the packet m, which must follow the last one.
 func (f *mapFetch) take(m NetMapFile) fetchState {
-	if m.Offset != len(f.data) || len(m.Data) == 0 || m.Total > netMapLimit || m.Offset+len(m.Data) > m.Total {
+	if m.Offset != len(f.data) || len(m.Data) == 0 || m.Total > netMapLimit+2*netDialoguesLimit || m.Offset+len(m.Data) > m.Total {
 		return fetchFails
 	}
-	f.total, f.data = m.Total, append(f.data, m.Data...)
+	f.total, f.size, f.data = m.Total, m.Map, append(f.data, m.Data...)
 	switch {
 	case len(f.data) < f.total:
 		return fetchWaits

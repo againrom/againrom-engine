@@ -1098,6 +1098,7 @@ func (w *World) scriptPassObserved(tr *ScriptTrace, obs *castObs) {
 		}
 		w.setLatch(t.Latch, 1)
 		w.noteTriggerTrace(obs, int32(i), t)
+		w.raiseDialogues(t)
 		decision := ScriptTriggerFired
 		if latchBefore != 0 {
 			decision = ScriptTriggerHeld

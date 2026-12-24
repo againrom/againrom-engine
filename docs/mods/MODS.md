@@ -3302,6 +3302,31 @@ en = "Thank you."
 ru = "Спасибо."
 ```
 
+In a network game one player answers a dialogue: the one whose unit set its
+trigger off. The game reads him from the condition group that held, row by row
+and left side first: the first human player whose unit a check names (a unit in
+a box or near a point, another unit or an item, its health, an item it holds,
+and every other check of a unit), or whose units a check counts or finds the
+nearest of. The others read the same words, with a line that says who answers,
+and their page closes when his answer is applied. A dialogue that names no human
+player's unit (time, a variable, a counter, a building, a group, a computer's or
+the map's own unit) is open to all, and the first answer applied counts. The
+same holds once the player who answers has left or his line is lost, or when his
+game has no such dialogue file. A dialogue is not raised again while it waits
+for its answer. A network game has no save. A player who enters a running map is
+shown each dialogue with replies that still waits, with the same player to
+answer it. With one player nothing changes.
+
+The dialogues of a multiplayer map lie beside it, in `<map>.dialogs/`, where the
+map editor saves them. The host's game sends the files the map's messages name
+together with the map, to a player who lacks the map, or has it with other
+dialogues or none, so both read the same words. One file may hold 256 KiB and
+all of them 1 MiB, and a name Windows keeps for a device (`con`, `nul`, `com1`)
+does not travel. When a file breaks this, the map goes without its dialogues, a
+line in the log says why, and the host answers them. The player's own files stay
+as they are: a received map and its dialogues lie in `received-maps` in his
+profile.
+
 ### Saves of an extended map
 
 A SAV of an extended map holds the first 100 variables and the first 1000

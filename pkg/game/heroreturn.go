@@ -136,7 +136,7 @@ func (mw *mapWorld) settleHeroFall(leaving bool) {
 			continue
 		}
 		if !e.InLife(sim.LifeBones) {
-			mw.pending = append(mw.pending, sim.Damage(id, e.HP+sessionHeroFallHealth))
+			mw.pending = append(mw.pending, sim.Finish(id, e.HP+sessionHeroFallHealth))
 		}
 	}
 	switch pass := mw.world.Tick()%16 == 14; {

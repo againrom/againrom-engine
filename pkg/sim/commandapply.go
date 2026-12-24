@@ -40,12 +40,20 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			w.markReady(c.Player)
 			continue
 		}
+		if c.Kind == KindAnswerDialogue {
+			w.answerDialogue(c)
+			continue
+		}
 		if c.Kind == KindSetVariable {
-			w.setRegisterAt(c.X, c.Y)
+			if w.answerCounts(c) {
+				w.setRegisterAt(c.X, c.Y)
+			}
 			continue
 		}
 		if c.Kind == KindRunInstant {
-			w.runScriptInstant(c.X)
+			if w.answerCounts(c) {
+				w.runScriptInstant(c.X)
+			}
 			continue
 		}
 		if c.Kind == KindSetRelation {
@@ -168,7 +176,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			// system, which damage does not reach at all. Neither is an error: an
 			// amount of zero is a resolved outcome and so is a blow on a unit
 			// nothing can wound.
-			if !e.OrdinaryTargetable() || c.X <= 0 || e.MaxHP <= 0 {
+			if !e.OrdinaryTargetable() || c.X <= 0 || e.MaxHP <= 0 || c.Y != 0 && e.Alive() {
 				continue
 			}
 			before := *e

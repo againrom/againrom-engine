@@ -918,6 +918,10 @@ type missionNotices struct {
 	part            int
 	tips            int
 	pendingMessages []int32
+	// turn is who answers the dialogues of a network game; loose is where a
+	// multiplayer map lies, its dialogues beside it.
+	turn            dialogueTurn
+	loose           entrySource
 	objectiveLabels []string
 	npcKeys         map[sim.EntityID]uint16
 	// drawnHeroes is the hero type each placed person is drawn with whose
@@ -2071,6 +2075,7 @@ func (mw *mapWorld) refuseWin() {
 // reads any event text when a map is loaded.
 func (mw *mapWorld) openDialogue(event int) bool {
 	m := mw.mission
+	m.turn.open = sim.RaisedDialogue{}
 	if idx, ok := mapload.InteractiveIndex(int32(event)); ok {
 		return mw.openInteractive(idx)
 	}
@@ -2256,6 +2261,7 @@ func (mw *mapWorld) closeNotice() {
 	m.pages = nil
 	m.dialogue = nil
 	m.dialogueAudience = EventAudience{}
+	m.turn.open = sim.RaisedDialogue{}
 	mw.view.ClearNotice()
 }
 
@@ -4567,6 +4573,7 @@ func (mw *mapWorld) tickStep(sink func([]sim.CastEvent), project bool, reportSin
 	// reads the world and writes nothing to it, so a run that shows notices and
 	// a run that does not are the same run, tick for tick and digest for
 	// digest.
+	mw.settleAnswers()
 	mw.settleNotices(messageStep)
 	mw.observePickups(report.SackPickups)
 	// The odometers advance for the tick that just ran, AFTER the step and

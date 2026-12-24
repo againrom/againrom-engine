@@ -54,6 +54,8 @@ type InstallResources struct {
 	Assets       *menu.Assets
 	Tiles        *terrain.Tileset
 	Maps         []MapEntry
+	// sent is the map this player's game last hosted, as it goes to another.
+	sent sentMap
 
 	// Faces is where the picture of a speaker named in a mission's event text
 	// comes from, and it is NIL — there is nothing in this tree that can
@@ -1562,7 +1564,11 @@ func (f *FrontEnd) requestOpener(req missionRequest) ui.MapOpener {
 		if err := request.fill.seatParty(&request); err != nil {
 			return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, err
 		}
-		p, err := enterMission(request, f.missionPorts())
+		ports := f.missionPorts()
+		if r := request.fill.received; r != nil {
+			ports.install = installMission{in: &f.InstallResources, markers: f.Markers, received: r}
+		}
+		p, err := enterMission(request, ports)
 		if err != nil {
 			if f.Town != nil {
 				f.Town.guest = previousGuest

@@ -16,6 +16,9 @@ import (
 type installMission struct {
 	in      *InstallResources
 	markers Markers
+	// received, when set, is the map the mission opens in place of the
+	// player's own file of that name.
+	received *receivedMap
 }
 
 func (s installMission) missionTable() *mapload.Table { return s.in.Table }
@@ -28,7 +31,7 @@ func (s installMission) decodeMission(addr string, loose bool) (*MapView, error)
 	var mapBytes []byte
 	var err error
 	if loose {
-		mapBytes, err = s.in.mapBytes(MapEntry{Source: addr})
+		mapBytes, err = s.in.mapBytes(MapEntry{Source: addr, received: s.received})
 	} else {
 		mapBytes, err = s.in.Archives.Containers.ReadFile(addr)
 	}
@@ -61,6 +64,12 @@ func (s installMission) loadPartyBodies(ms *Mission, units *terrain.UnitSet) {
 func (s installMission) openMissionDriver(ms *Mission, units *terrain.UnitSet, v *ui.Viewer) *mapWorld {
 	npcFaces := missionSpeakerFaces(s.in.Table, mapSpeakerRows(ms.Map), s.in.textSelector(), s.in.NPCFaces)
 	mw := openMission(ms, s.in.Table, units, v, s.in.Archives.Containers, s.in.Faces, npcFaces)
+	if s.in.Archives.Loose != nil {
+		mw.mission.loose = s.in.Archives.Loose
+	}
+	if s.received != nil {
+		mw.mission.loose = s.received
+	}
 	mw.usePlayerColours(ms.Map, missionColourSource(newMissionIdentity(ms.Number, nil, tableMissions(s.in.Table)), tableFiles(s.in.Table)))
 	return mw
 }

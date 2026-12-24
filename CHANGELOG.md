@@ -142,6 +142,12 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A save is no longer refused because it has grown large, in a mission or in town. Before, the game would not write one above 16 MB, nor one whose record of things passed 8 MB, nor a town save of a party with some thousands of separate things or some tens of thousands of potions
 - [ROM1] The panel of a hired soldier or siege engine in a mission, and the messages about him, name him in the language of the game. Before, they showed an internal key such as NPC14_1.
 - [ROM2] A mercenary who died in a mission stays dead when you load a save of that mission and then leave it for the town. Before, the inn still had him as hired and he marched again. A mission you restart still begins with him.
+- [ROM2] A player can now enter a network game while a bow is drawn or a spell is on its way. Before, the shot came late or twice on his machine, and the game ended for both with a message that the worlds differ.
+- [BASE] In a network game a dialogue with replies is answered by the player whose hero started it. The other reads the same words and who answers, and his page closes with the answer. Before, both could answer and both answers counted.
+- [BASE] In a network game a fallen hero whom a friend heals back to his feet keeps that health. Before, over the delay of the line he could be struck down again by the end of his fall.
+- [ROM1] A hero who carries several hundred different things can now play in a network game. Before, his character file was too long: the start was refused, and at a change of map the line closed without a word.
+- [BASE] In a network game a deal in a shop with a very full pack no longer stops the game: a deal too large for the line is refused and the things go back. Before, neither player's map moved again, and no reason was shown. Both players need this version.
+- [BASE] The host of a network game now sends the dialogues of his map with the map, so both players read the same words, and a map received from the host opens. Before, the other player read that the dialogue was not found. Both players need this version.
 - [ROM1] Restart in a mission loaded from a save begins it with your hired squads, the men who fell in it included. Before, every hired man was gone, and so was the gold paid for him.
 - [BASE] A hired man of a mod whose class has no line in the unit names is called by the name of his class. Before, his card had no name.
 - [BASE] In a network game the host can turn to another map and back while a map is being sent: it is sent again. Before, it never came and the host could not start it.
@@ -212,6 +218,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] An animation of a mod creature or body is cut at 1048576 ticks, and the check of a mod warns of it with the file and the line. Before, one wrong number could take all memory.
 - [BASE] A picture of a mod whose file is too small to hold the size it states is refused. Before, one small broken file with a huge size could take all memory.
 - [BASE] The check of a mod warns of a talk that never ends because every answer leads back to more answers.
+- [BASE] The dialogues of a multiplayer map are now read from the folder beside the map, where the map editor saves them. Before, the map showed that the dialogue was not found.
 - [BASE] A save in the map editor is not stopped when the copy of the earlier files cannot be made: the editor saves and says that there is no copy, or which file it lacks, and why.
 
 ### For developers

@@ -45,6 +45,9 @@ type missionRequest struct {
 type mapEntry struct {
 	// source is the map's file; empty, the campaign's mission number names it.
 	source string
+	// received is the map another player's game sent, nil for a file of the
+	// player's own.
+	received *receivedMap
 	// party says what a fresh entry does with the party it was given.
 	party     partyRule
 	mapFile   mapFileRule
@@ -352,6 +355,7 @@ func sessionEntry(s *mapSession) mapEntry {
 	}
 	return mapEntry{
 		source:    s.entry.Source,
+		received:  s.entry.received,
 		party:     partyKept,
 		mapFile:   mapLooseFile,
 		rules:     s.rules,

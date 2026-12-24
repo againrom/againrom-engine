@@ -18,11 +18,13 @@ type SessionWords struct {
 	Levels []uint8
 	// SmoothRegen is the host's setting (DIV-4943).
 	SmoothRegen bool
+	// Dialogues are the raised dialogues, with who answers each.
+	Dialogues []RaisedDialogue
 }
 
 // SessionWords are w's.
 func (w *World) SessionWords() SessionWords {
-	return SessionWords{Leaves: w.leaves, Seats: w.humanSlots, Levels: slices.Clone(w.innMap.Levels), SmoothRegen: w.smoothRegen}
+	return SessionWords{Leaves: w.leaves, Seats: w.humanSlots, Levels: slices.Clone(w.innMap.Levels), SmoothRegen: w.smoothRegen, Dialogues: w.RaisedDialogues()}
 }
 
 // RestoreSession makes w the World form and words were taken from. The host's
@@ -40,6 +42,7 @@ func (w *World) RestoreSession(form []byte, words SessionWords) error {
 	}
 	n.leaves, n.humanSlots, n.smoothRegen = words.Leaves, words.Seats, words.SmoothRegen
 	n.networkSession, n.leaveWriter = w.networkSession, w.leaveWriter
+	n.dialogues = slices.Clone(words.Dialogues)
 	n.innMap = w.innMap // the map's own, but for the levels
 	n.innMap.Levels = slices.Clone(words.Levels)
 	n.ResetLoadedAreaCosts()

@@ -188,6 +188,7 @@ var nstPinned = []struct {
 		{"networkSession", "bool"},
 		{"leaves", "[70]uint32"},
 		{"leaveWriter", "sim.LeaveWriter"},
+		{"dialogues", "[]sim.RaisedDialogue"},
 		{"score", "sim.sessionScore"},
 		{"sackDocuments", "sim.SackDocuments"},
 		{"startingHero", "sim.StartingHero"},

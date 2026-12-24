@@ -1,0 +1,157 @@
+package sim
+
+import (
+	"slices"
+
+	"againrom/pkg/scriptprofile"
+)
+
+// KindAnswerDialogue is Player's reply in the interactive dialogue X that a
+// trigger raised on tick Group of a network session. Y not zero says that he
+// cannot show it. It is an Againrom command with no original opcode, applied
+// before entity lookup.
+const KindAnswerDialogue uint8 = 0x54
+
+// maxRaisedDialogues is how many raised dialogues a session keeps. The oldest
+// answered one goes first, else the oldest; no reply in it is taken any more.
+const maxRaisedDialogues = 64
+
+// RaisedDialogue is one interactive dialogue a trigger raised in a network
+// session. Who is the player whose unit set the trigger off and who answers it,
+// 0 where any player may; Taken is the player whose reply was applied first, 0
+// while it is unanswered. It is in no byte form and no digest, as the leave
+// marks are; SessionWords carry it to a player who enters.
+type RaisedDialogue struct {
+	Event  int32
+	Raised uint32
+	Who    uint32
+	Taken  uint32
+}
+
+// RaisedDialogues are the raised dialogues the session keeps, oldest first.
+func (w *World) RaisedDialogues() []RaisedDialogue { return slices.Clone(w.dialogues) }
+
+// RaisedDialogue is the dialogue event raised on tick raised as it stands now.
+func (w *World) RaisedDialogue(event int32, raised uint32) (RaisedDialogue, bool) {
+	if i := w.raisedAt(event, raised); i >= 0 {
+		return w.dialogues[i], true
+	}
+	return RaisedDialogue{}, false
+}
+
+func (w *World) raisedAt(event int32, raised uint32) int {
+	return slices.IndexFunc(w.dialogues, func(d RaisedDialogue) bool { return d.Event == event && d.Raised == raised })
+}
+
+// raiseDialogues keeps the interactive dialogues among the actions of t, which
+// holds now, with the player who answers them. One still unanswered is not
+// raised again: a repeating trigger holds on every pass while its page is open.
+func (w *World) raiseDialogues(t ScriptTrigger) {
+	if !w.networkSession || !w.script.Extended() {
+		return
+	}
+	for _, k := range t.actions() {
+		if k == ScriptNone {
+			continue
+		}
+		in := w.script.instants[k]
+		if in.Op != ScriptInstantMessage || !scriptprofile.InteractiveDialogue(uint32(in.Op), in.Args[1]) ||
+			slices.ContainsFunc(w.dialogues, func(d RaisedDialogue) bool {
+				return d.Event == in.Args[0] && (d.Taken == 0 || d.Raised == uint32(w.tick))
+			}) {
+			continue
+		}
+		kept := slices.Clone(w.dialogues)
+		if len(kept) >= maxRaisedDialogues {
+			oldest := max(0, slices.IndexFunc(kept, func(d RaisedDialogue) bool { return d.Taken != 0 }))
+			kept = slices.Delete(kept, oldest, oldest+1)
+		}
+		w.dialogues = append(kept, RaisedDialogue{Event: in.Args[0], Raised: uint32(w.tick), Who: w.triggerPlayer(t)})
+	}
+}
+
+// triggerPlayer is the player whose unit set t off: the first that a condition
+// of the group that holds names, 0 for none.
+func (w *World) triggerPlayer(t ScriptTrigger) uint32 {
+	pairs := t.conditions()
+	for i := 0; i < len(pairs); {
+		group, holds, who := pairs[i].Group, true, uint32(0)
+		for ; i < len(pairs) && pairs[i].Group == group; i++ {
+			p := pairs[i]
+			if !p.Used {
+				continue
+			}
+			_, _, ok := w.pairHolds(p)
+			holds = holds && ok
+			for _, k := range [2]int32{p.Left, p.Right} {
+				if who == 0 {
+					who = w.checkPlayer(k)
+				}
+			}
+		}
+		if holds {
+			return who
+		}
+	}
+	return 0
+}
+
+// checkPlayer is the human player check k measures: the owner of a unit it
+// names, or the player whose units it counts or whose nearest unit it finds.
+func (w *World) checkPlayer(k int32) uint32 {
+	if k < 0 || int(k) >= len(w.script.checks) {
+		return 0
+	}
+	c := w.script.checks[k]
+	seated := func(slot uint32) bool { return w.HumanOwner(slot) && !w.PlayerLeft(slot) }
+	if c.HasPlayer && (c.Op == ScriptCheckNearest || c.Op == ScriptCheckPopulation) && seated(c.Player) {
+		return c.Player
+	}
+	if e, ok := w.scriptEntity(c.Unit, c.HasUnit); ok && seated(e.Owner) {
+		return e.Owner
+	}
+	if e, ok := w.scriptEntity(c.Unit2, c.HasUnit2); ok && seated(e.Owner) {
+		return e.Owner
+	}
+	return 0
+}
+
+// answerDialogue applies KindAnswerDialogue: the first reply of a player who
+// may answer takes the dialogue, and the replies that follow in it are his
+// alone. A player who cannot show it leaves it to the others.
+func (w *World) answerDialogue(c Command) {
+	i := w.raisedAt(c.X, c.Group)
+	if i < 0 {
+		return
+	}
+	d := w.dialogues[i]
+	if d.Taken != 0 || d.Who != 0 && d.Who != c.Player {
+		return
+	}
+	if c.Y != 0 {
+		d.Who = 0
+	} else {
+		d.Taken = c.Player
+	}
+	w.dialogues = slices.Clone(w.dialogues)
+	w.dialogues[i] = d
+}
+
+// answerCounts reports whether c, which a reply gave (OfAnswer), comes from the
+// player who took its dialogue. A command of no reply always counts.
+func (w *World) answerCounts(c Command) bool {
+	return c.Player == 0 || slices.ContainsFunc(w.dialogues, func(d RaisedDialogue) bool {
+		return d.Raised == c.Group && uint16(d.Event) == c.Spell && d.Taken == c.Player
+	})
+}
+
+// freeDialogues leaves the unanswered dialogues of player, who left, to the
+// others.
+func (w *World) freeDialogues(player uint32) {
+	w.dialogues = slices.Clone(w.dialogues)
+	for i := range w.dialogues {
+		if d := &w.dialogues[i]; d.Who == player && d.Taken == 0 {
+			d.Who = 0
+		}
+	}
+}

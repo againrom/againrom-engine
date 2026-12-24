@@ -272,6 +272,10 @@
 "session.net.kicked" = "The host has disconnected you from the game."
 "session.net.removed" = "%s was disconnected by the host."
 "session.net.desync" = "The two games differ at turn %d. The game is over."
+# An interactive dialogue of a network game (%s is a player's name): the line under
+# its words for the player who only reads it, and the message once it is answered.
+"dialogue.answers" = "%s answers here."
+"dialogue.answered" = "%s has answered."
 "connect.unreachable" = "No game answers there: %v"
 "connect.othergame" = "The other player runs another game or language."
 "connect.otherbuild" = "The program versions differ: yours is %s, the other player's is %s."

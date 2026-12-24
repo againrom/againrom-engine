@@ -66,7 +66,8 @@ const (
 	// KindKill sets the entity's health to killHP whatever its maximum, so a
 	// unit with no health system is killable like any other. X and Y are unread.
 	KindKill uint8 = 1
-	// KindDamage subtracts X from the entity's health. Y is unread.
+	// KindDamage subtracts X from the entity's health. Y not zero leaves a
+	// living entity alone (Finish).
 	KindDamage uint8 = 2
 	// KindGroupMoveTo orders every entity named by a command of this kind
 	// carrying the same Group tag, inside this one advance, to walk as one

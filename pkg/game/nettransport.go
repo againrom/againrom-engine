@@ -24,7 +24,7 @@ const NetPort = "7410"
 const (
 	// netFrameLimit bounds one frame a peer reads: a turn's commands and
 	// deals, or a session start with its character file.
-	netFrameLimit = 1 << 20
+	netFrameLimit = 1 << 22
 	// netCharacterLimit is the largest character file a session start
 	// carries, both sent and read (the Russian server's refusal above
 	// 65,535 bytes).
@@ -468,10 +468,11 @@ func (t *netTransport) Close() error {
 }
 
 // checkNetCharacter refuses a character file longer than a session start
-// carries of its form.
+// carries of its form. A first-game file with the archived hero is held to the
+// extended file's bound, as its writer holds it.
 func checkNetCharacter(doc []byte) error {
 	limit := netCharacterLimit
-	if isExtendedCharacter(doc) {
+	if len(doc) > limit && holdsGraph(doc) {
 		limit = netExtendedLimit
 	}
 	if len(doc) > limit {

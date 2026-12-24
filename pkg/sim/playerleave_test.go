@@ -6,9 +6,10 @@ import (
 )
 
 func init() {
-	worldMethods = append(worldMethods, "SetNetworkSession", "SetLeaveWriter", "PlayerLeft", "PlayerLeaving", "SessionWords", "RestoreSession", "ClearSeat", "EnterMember")
+	worldMethods = append(worldMethods, "SetNetworkSession", "SetLeaveWriter", "PlayerLeft", "PlayerLeaving", "SessionWords", "RestoreSession", "ClearSeat", "EnterMember", "RaisedDialogue", "RaisedDialogues")
 	slices.Sort(worldMethods)
 	worldWriters = append(worldWriters, "SetNetworkSession", "SetLeaveWriter", "RestoreSession", "ClearSeat", "EnterMember")
 	worldArgReaders["PlayerLeft"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot))}
+	worldArgReaders["RaisedDialogue"] = []reflect.Value{reflect.ValueOf(int32(0)), reflect.ValueOf(uint32(0))}
 	worldArgReaders["PlayerLeaving"] = []reflect.Value{reflect.ValueOf(uint32(SelfSlot))}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"unicode"
 
 	"againrom/pkg/hostfile"
+	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 )
 
@@ -65,25 +67,33 @@ func keptMapSum(file string) (uint32, bool) {
 	return uint32(sum), err == nil
 }
 
-// readKeptMap is the kept file at path, when it still has the sum.
-func readKeptMap(path string, sum uint32) ([]byte, error) {
+// readKeptMap is the kept file at path with the dialogues beside it, when they
+// still have the sum.
+func readKeptMap(path string, sum uint32) (netMapFiles, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
-		return nil, err
+		return netMapFiles{}, err
 	}
 	if !hostfile.IsFile(info) || info.Size() > netMapLimit {
-		return nil, fmt.Errorf("%s is no kept map", path)
+		return netMapFiles{}, fmt.Errorf("%s is no kept map", path)
 	}
 	file, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return netMapFiles{}, err
 	}
 	defer file.Close()
 	b, err := io.ReadAll(io.LimitReader(file, netMapLimit+1))
-	if err == nil && (len(b) > netMapLimit || mapFileSum(b) != sum) {
-		err = fmt.Errorf("%s is damaged", path)
+	if err != nil {
+		return netMapFiles{}, err
 	}
-	return b, err
+	files := netMapFiles{data: b}
+	if _, found := keptDialogueFolder(path); found && mapFileSum(b) != sum {
+		files = withDialogues(b, path, keptDialogues{})
+	}
+	if len(b) > netMapLimit || mapFileSum(files.whole()) != sum {
+		return netMapFiles{}, fmt.Errorf("%s is damaged", path)
+	}
+	return files, nil
 }
 
 // useKeptMap marks the kept file at path as used now.
@@ -92,9 +102,10 @@ func useKeptMap(path string) {
 	_ = os.Chtimes(path, now, now)
 }
 
-// keepMap writes the received map into the profile's folder and lists it. A
-// refused write leaves the map in memory only.
-func (f *FrontEnd) keepMap(store CharacterStore, name string, data []byte) error {
+// keepMap writes the received map into the profile's folder, its dialogues into
+// a folder beside it, and lists it. A refused write leaves the map in memory
+// only.
+func (f *FrontEnd) keepMap(store CharacterStore, name string, files netMapFiles) error {
 	if keptMapDir(store) == "" {
 		return errors.New("no profile folder for received maps")
 	}
@@ -107,9 +118,20 @@ func (f *FrontEnd) keepMap(store CharacterStore, name string, data []byte) error
 	if err != nil {
 		return err
 	}
-	file := keptMapName(name, mapFileSum(data))
+	file := keptMapName(name, mapFileSum(files.whole()))
+	made, err := newDialogueFolder(filepath.Join(identity.path, file), files)
+	if err != nil {
+		return err
+	}
+	folder := mod.MissionPlace{Map: filepath.Join(identity.path, file)}.Dialogs()
+	var set []hostfile.File
+	if made {
+		for _, at := range slices.Sorted(maps.Keys(files.dialogs)) {
+			set = append(set, hostfile.File{Path: filepath.Join(folder, at+".toml"), Data: files.dialogs[at]})
+		}
+	}
 	_, err = hostfile.Commit(hostfile.Set{
-		Files: []hostfile.File{{Path: filepath.Join(identity.path, file), Data: data, Overwrite: hostfile.Replace}},
+		Files: append(set, hostfile.File{Path: filepath.Join(identity.path, file), Data: files.data, Overwrite: hostfile.Replace}),
 		Dir:   identity.path, Temp: ".againrom-map-*.tmp", Sync: true, Ops: osNamedSaveFiles{},
 		Check: func(step hostfile.Step, _ int) error {
 			if step != hostfile.StepPublish {
@@ -137,6 +159,9 @@ func (f *FrontEnd) keepMap(store CharacterStore, name string, data []byte) error
 		},
 	})
 	if err != nil {
+		if made {
+			_ = os.Remove(folder)
+		}
 		return err
 	}
 	trimKeptMaps(identity.path, file)
@@ -171,9 +196,10 @@ func trimKeptMaps(dir, fresh string) {
 	})
 	var total int64
 	for i, info := range kept {
-		total += info.Size()
+		path := filepath.Join(dir, info.Name())
+		total += info.Size() + keptDialogueBytes(path)
 		if i >= keptMapCount || total > keptMapBytes {
-			_ = os.Remove(filepath.Join(dir, info.Name()))
+			removeKeptMap(path)
 		}
 	}
 }
@@ -197,11 +223,11 @@ func (f *FrontEnd) listKeptMaps(store CharacterStore) {
 			continue
 		}
 		path := filepath.Join(dir, file.Name())
-		data, err := readKeptMap(path, sum)
+		files, err := readKeptMap(path, sum)
 		if err != nil {
 			continue
 		}
-		if e, err := receivedEntry(file.Name(), data); err == nil {
+		if e, err := receivedEntry(file.Name(), files, sum); err == nil {
 			e.received = &receivedMap{path: path, sum: sum, mark: mark}
 			f.Maps = append(f.Maps, e)
 		}

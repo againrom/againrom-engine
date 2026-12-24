@@ -2166,6 +2166,7 @@ type World struct {
 	networkSession bool
 	leaves         [scriptprofile.MaxPlayers]uint32
 	leaveWriter    LeaveWriter
+	dialogues      []RaisedDialogue // dialogueanswer.go
 	score          sessionScore
 	// sackDocuments is where the pickup order's take sends quest documents,
 	// set by the session beside mainHeroes and never saved.

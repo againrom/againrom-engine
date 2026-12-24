@@ -85,6 +85,12 @@ func Damage(entity EntityID, amount int32) Command {
 	return Command{Kind: KindDamage, Entity: entity, X: amount}
 }
 
+// Finish is Damage that passes by an entity healed back to life before the
+// command is applied.
+func Finish(entity EntityID, amount int32) Command {
+	return Command{Kind: KindDamage, Entity: entity, X: amount, Y: 1}
+}
+
 // Attack sets the attacker's victim. The victim rides in X as the same 32 bits
 // under another name, which is what the arm converts back.
 func Attack(attacker, victim EntityID) Command {
@@ -286,6 +292,25 @@ func DocumentRead(register, entry int32) Command {
 // an instant the program does not have is ignored by the arm.
 func RunInstant(k int32) Command {
 	return Command{Kind: KindRunInstant, X: k}
+}
+
+// AnswerDialogue is player's reply in the interactive dialogue d, which the
+// commands of the reply (OfAnswer) follow.
+func AnswerDialogue(player uint32, d RaisedDialogue) Command {
+	return Command{Kind: KindAnswerDialogue, Player: player, X: d.Event, Group: d.Raised}
+}
+
+// PassDialogue says that player cannot show the interactive dialogue d.
+func PassDialogue(player uint32, d RaisedDialogue) Command {
+	return Command{Kind: KindAnswerDialogue, Player: player, X: d.Event, Y: 1, Group: d.Raised}
+}
+
+// OfAnswer is c, a RunInstant or a SetVariable, as a command of player's reply
+// in d: it counts only where his answer does. Spell carries the low half of the
+// event.
+func OfAnswer(c Command, player uint32, d RaisedDialogue) Command {
+	c.Player, c.Group, c.Spell = player, d.Raised, uint16(d.Event)
+	return c
 }
 
 // SetRelation asks the world to write the bits mask names in the relation of
