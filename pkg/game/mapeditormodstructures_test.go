@@ -328,7 +328,7 @@ func TestOtherGameClassBringsItsInfoPicture(t *testing.T) {
 	n := len(structuresDraft(t, s).Structures) - 1
 	pageStep(t, s, ui.ModStructuresScope, fmt.Sprintf("structure.%d.info", n), "")
 	place(image.Pt(29, 17))
-	pageStep(t, s, ui.ModStructuresScope, structureImportKey, strconv.Itoa(otherStructureID))
+	pageKept(t, s, ui.ModStructuresScope, structureImportKey, strconv.Itoa(otherStructureID))
 	rows := structuresDraft(t, s).Structures
 	if len(rows) != n+1 || rows[n].InfoPicture != "" {
 		t.Fatalf("after a cleared picture %+v", rows[n:])

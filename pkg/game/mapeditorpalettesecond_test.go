@@ -288,7 +288,7 @@ func TestAnOtherGamesObjectIsOneRowWhicheverWayItComes(t *testing.T) {
 	}
 	paint(image.Pt(20, 20))
 	one("editor.other.made")
-	pageStep(t, s, ui.ModObjectsScope, objectImportKey, strconv.Itoa(oak))
+	pageKept(t, s, ui.ModObjectsScope, objectImportKey, strconv.Itoa(oak))
 	one("editor.other.used")
 	paint(image.Pt(22, 20))
 	one("editor.other.used")

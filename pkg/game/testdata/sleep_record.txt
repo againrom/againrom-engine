@@ -10,7 +10,7 @@ first sleeps 0 shelf 2 #1 of 5: code 0x1101 price 140 units 6 kind 2
 first sleeps 0 shelf 2 #2 of 5: code 0x4201 price 115 units 4 kind 1
 first sleeps 0 shelf 2 #3 of 5: code 0x2601 price 125 units 4 kind 1
 first sleeps 0 shelf 2 #4 of 5: code 0x3601 price 125 units 2 kind 1
-first sleeps 0: gold 1000 room 4 sav 3048 bytes 2e28b76890a14cea886de865ee42359d39820db0a51b580d7104ba1017bd52ab
+first sleeps 0: gold 1000 room 4 sav 3048 bytes 7d7261111b2a6b084688f35ef36e54f7a1064a90a20e4e15e947cf6060a2c422
 first sleeps 0: next stock draw 26277
 first sleeps 1: button "Sleep" enabled true rect (494,15)-(614,67)
 first sleeps 1: restocks 1 seed 4717937455284327493 table 0
@@ -24,7 +24,7 @@ first sleeps 1 shelf 2 #1 of 5: code 0x0101 price 140 units 5 kind 2
 first sleeps 1 shelf 2 #2 of 5: code 0x4201 price 115 units 7 kind 1
 first sleeps 1 shelf 2 #3 of 5: code 0x3601 price 125 units 1 kind 1
 first sleeps 1 shelf 2 #4 of 5: code 0x2601 price 125 units 3 kind 1
-first sleeps 1: gold 1000 room 4 sav 3048 bytes 2e28b76890a14cea886de865ee42359d39820db0a51b580d7104ba1017bd52ab
+first sleeps 1: gold 1000 room 4 sav 3048 bytes 7d7261111b2a6b084688f35ef36e54f7a1064a90a20e4e15e947cf6060a2c422
 first sleeps 1: next stock draw 26277
 first sleeps 2: button "Sleep" enabled true rect (494,15)-(614,67)
 first sleeps 2: restocks 2 seed 3601779751800532788 table 0
@@ -38,7 +38,7 @@ first sleeps 2 shelf 2 #1 of 5: code 0x1101 price 140 units 4 kind 2
 first sleeps 2 shelf 2 #2 of 5: code 0x4201 price 115 units 3 kind 1
 first sleeps 2 shelf 2 #3 of 5: code 0x3601 price 125 units 5 kind 1
 first sleeps 2 shelf 2 #4 of 5: code 0x2601 price 125 units 2 kind 1
-first sleeps 2: gold 1000 room 4 sav 3048 bytes 2e28b76890a14cea886de865ee42359d39820db0a51b580d7104ba1017bd52ab
+first sleeps 2: gold 1000 room 4 sav 3048 bytes 7d7261111b2a6b084688f35ef36e54f7a1064a90a20e4e15e947cf6060a2c422
 first sleeps 2: next stock draw 26277
 first sleeps 3: button "Sleep" enabled true rect (494,15)-(614,67)
 first sleeps 3: restocks 3 seed 2485622048316738084 table 0
@@ -52,11 +52,11 @@ first sleeps 3 shelf 2 #1 of 5: code 0x1101 price 140 units 5 kind 2
 first sleeps 3 shelf 2 #2 of 5: code 0x4201 price 115 units 3 kind 1
 first sleeps 3 shelf 2 #3 of 5: code 0x3601 price 125 units 5 kind 1
 first sleeps 3 shelf 2 #4 of 5: code 0x2601 price 125 units 5 kind 1
-first sleeps 3: gold 1000 room 4 sav 3048 bytes 2e28b76890a14cea886de865ee42359d39820db0a51b580d7104ba1017bd52ab
+first sleeps 3: gold 1000 room 4 sav 3048 bytes 7d7261111b2a6b084688f35ef36e54f7a1064a90a20e4e15e947cf6060a2c422
 first sleeps 3: next stock draw 26277
 first no shop: button "Sleep" enabled false rect (494,15)-(614,67)
 first no shop: shop absent
-first no shop: gold 1000 room 4 sav 3048 bytes 2e28b76890a14cea886de865ee42359d39820db0a51b580d7104ba1017bd52ab
+first no shop: gold 1000 room 4 sav 3048 bytes 7d7261111b2a6b084688f35ef36e54f7a1064a90a20e4e15e947cf6060a2c422
 first no shop: next stock draw 26277
 second town 1 sleeps 0: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 1 sleeps 0: row 0 "Sleep" choosable true of 5
@@ -68,7 +68,7 @@ second town 1 sleeps 0 shelf 3 #3 of 7: code 0x0e48 price 10 units 67 kind 3
 second town 1 sleeps 0 shelf 3 #4 of 7: code 0x0e49 price 10 units 88 kind 3
 second town 1 sleeps 0 shelf 3 #5 of 7: code 0x0e4a price 10 units 55 kind 3
 second town 1 sleeps 0 shelf 3 #6 of 7: code 0x0e23 price 10 units 56 kind 3
-second town 1 sleeps 0: gold 1234 room 1 sav 11856 bytes 23b3cbd895b79c12308ccc85f303bf73a5dc383f14164bcfefc6f81d3921b6ae
+second town 1 sleeps 0: gold 1234 room 1 sav 11856 bytes cc0b6f025d253eef55a6d2dda2be6bd7ed6215c0da9af44dcc99d6638b5eacd5
 second town 1 sleeps 0: next stock draw 18844
 second town 1 sleeps 1: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 1 sleeps 1: row 0 "Sleep" choosable true of 5
@@ -80,7 +80,7 @@ second town 1 sleeps 1 shelf 3 #3 of 7: code 0x0e48 price 10 units 65 kind 3
 second town 1 sleeps 1 shelf 3 #4 of 7: code 0x0e49 price 10 units 77 kind 3
 second town 1 sleeps 1 shelf 3 #5 of 7: code 0x0e4a price 10 units 53 kind 3
 second town 1 sleeps 1 shelf 3 #6 of 7: code 0x0e23 price 10 units 100 kind 3
-second town 1 sleeps 1: gold 1234 room 1 sav 11856 bytes 23b3cbd895b79c12308ccc85f303bf73a5dc383f14164bcfefc6f81d3921b6ae
+second town 1 sleeps 1: gold 1234 room 1 sav 11856 bytes cc0b6f025d253eef55a6d2dda2be6bd7ed6215c0da9af44dcc99d6638b5eacd5
 second town 1 sleeps 1: next stock draw 19725
 second town 1 sleeps 2: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 1 sleeps 2: row 0 "Sleep" choosable true of 5
@@ -92,7 +92,7 @@ second town 1 sleeps 2 shelf 3 #3 of 7: code 0x0e48 price 10 units 96 kind 3
 second town 1 sleeps 2 shelf 3 #4 of 7: code 0x0e49 price 10 units 88 kind 3
 second town 1 sleeps 2 shelf 3 #5 of 7: code 0x0e4a price 10 units 58 kind 3
 second town 1 sleeps 2 shelf 3 #6 of 7: code 0x0e23 price 10 units 72 kind 3
-second town 1 sleeps 2: gold 1234 room 1 sav 11856 bytes 23b3cbd895b79c12308ccc85f303bf73a5dc383f14164bcfefc6f81d3921b6ae
+second town 1 sleeps 2: gold 1234 room 1 sav 11856 bytes cc0b6f025d253eef55a6d2dda2be6bd7ed6215c0da9af44dcc99d6638b5eacd5
 second town 1 sleeps 2: next stock draw 11731
 second town 1 sleeps 3: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 1 sleeps 3: row 0 "Sleep" choosable true of 5
@@ -104,7 +104,7 @@ second town 1 sleeps 3 shelf 3 #3 of 7: code 0x0e48 price 10 units 76 kind 3
 second town 1 sleeps 3 shelf 3 #4 of 7: code 0x0e49 price 10 units 71 kind 3
 second town 1 sleeps 3 shelf 3 #5 of 7: code 0x0e4a price 10 units 91 kind 3
 second town 1 sleeps 3 shelf 3 #6 of 7: code 0x0e06 price 10 units 85 kind 3
-second town 1 sleeps 3: gold 1234 room 1 sav 11856 bytes 23b3cbd895b79c12308ccc85f303bf73a5dc383f14164bcfefc6f81d3921b6ae
+second town 1 sleeps 3: gold 1234 room 1 sav 11856 bytes cc0b6f025d253eef55a6d2dda2be6bd7ed6215c0da9af44dcc99d6638b5eacd5
 second town 1 sleeps 3: next stock draw 5866
 second town 1 no shop: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 1 no shop: row 0 "Sleep" choosable true of 5
@@ -116,7 +116,7 @@ second town 1 no shop shelf 3 #3 of 7: code 0x0e48 price 10 units 67 kind 3
 second town 1 no shop shelf 3 #4 of 7: code 0x0e49 price 10 units 88 kind 3
 second town 1 no shop shelf 3 #5 of 7: code 0x0e4a price 10 units 55 kind 3
 second town 1 no shop shelf 3 #6 of 7: code 0x0e23 price 10 units 56 kind 3
-second town 1 no shop: gold 1234 room 1 sav 11856 bytes 23b3cbd895b79c12308ccc85f303bf73a5dc383f14164bcfefc6f81d3921b6ae
+second town 1 no shop: gold 1234 room 1 sav 11856 bytes cc0b6f025d253eef55a6d2dda2be6bd7ed6215c0da9af44dcc99d6638b5eacd5
 second town 1 no shop: next stock draw 18844
 second town 2 sleeps 0: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 2 sleeps 0: row 0 "Sleep" choosable true of 5
@@ -128,7 +128,7 @@ second town 2 sleeps 0 shelf 3 #3 of 7: code 0x0e48 price 10 units 67 kind 3
 second town 2 sleeps 0 shelf 3 #4 of 7: code 0x0e49 price 10 units 88 kind 3
 second town 2 sleeps 0 shelf 3 #5 of 7: code 0x0e4a price 10 units 55 kind 3
 second town 2 sleeps 0 shelf 3 #6 of 7: code 0x0e23 price 10 units 56 kind 3
-second town 2 sleeps 0: gold 1234 room 1 sav 11856 bytes 6ee79a3be8f96560109961af872e28005206a57b8995555fc1ea3cb256e142c5
+second town 2 sleeps 0: gold 1234 room 1 sav 11856 bytes dbdc150fbcd6886d9d1b4bd628f05181cd2fddf57f5be8162c7f6c9ff6a638d9
 second town 2 sleeps 0: next stock draw 18844
 second town 2 sleeps 1: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 2 sleeps 1: row 0 "Sleep" choosable true of 5
@@ -140,7 +140,7 @@ second town 2 sleeps 1 shelf 3 #3 of 7: code 0x0e48 price 10 units 65 kind 3
 second town 2 sleeps 1 shelf 3 #4 of 7: code 0x0e49 price 10 units 77 kind 3
 second town 2 sleeps 1 shelf 3 #5 of 7: code 0x0e4a price 10 units 53 kind 3
 second town 2 sleeps 1 shelf 3 #6 of 7: code 0x0e23 price 10 units 100 kind 3
-second town 2 sleeps 1: gold 1234 room 1 sav 11856 bytes 6ee79a3be8f96560109961af872e28005206a57b8995555fc1ea3cb256e142c5
+second town 2 sleeps 1: gold 1234 room 1 sav 11856 bytes dbdc150fbcd6886d9d1b4bd628f05181cd2fddf57f5be8162c7f6c9ff6a638d9
 second town 2 sleeps 1: next stock draw 19725
 second town 2 sleeps 2: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 2 sleeps 2: row 0 "Sleep" choosable true of 5
@@ -152,7 +152,7 @@ second town 2 sleeps 2 shelf 3 #3 of 7: code 0x0e48 price 10 units 96 kind 3
 second town 2 sleeps 2 shelf 3 #4 of 7: code 0x0e49 price 10 units 88 kind 3
 second town 2 sleeps 2 shelf 3 #5 of 7: code 0x0e4a price 10 units 58 kind 3
 second town 2 sleeps 2 shelf 3 #6 of 7: code 0x0e23 price 10 units 72 kind 3
-second town 2 sleeps 2: gold 1234 room 1 sav 11856 bytes 6ee79a3be8f96560109961af872e28005206a57b8995555fc1ea3cb256e142c5
+second town 2 sleeps 2: gold 1234 room 1 sav 11856 bytes dbdc150fbcd6886d9d1b4bd628f05181cd2fddf57f5be8162c7f6c9ff6a638d9
 second town 2 sleeps 2: next stock draw 11731
 second town 2 sleeps 3: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 2 sleeps 3: row 0 "Sleep" choosable true of 5
@@ -164,7 +164,7 @@ second town 2 sleeps 3 shelf 3 #3 of 7: code 0x0e48 price 10 units 76 kind 3
 second town 2 sleeps 3 shelf 3 #4 of 7: code 0x0e49 price 10 units 71 kind 3
 second town 2 sleeps 3 shelf 3 #5 of 7: code 0x0e4a price 10 units 91 kind 3
 second town 2 sleeps 3 shelf 3 #6 of 7: code 0x0e06 price 10 units 85 kind 3
-second town 2 sleeps 3: gold 1234 room 1 sav 11856 bytes 6ee79a3be8f96560109961af872e28005206a57b8995555fc1ea3cb256e142c5
+second town 2 sleeps 3: gold 1234 room 1 sav 11856 bytes dbdc150fbcd6886d9d1b4bd628f05181cd2fddf57f5be8162c7f6c9ff6a638d9
 second town 2 sleeps 3: next stock draw 5866
 second town 2 no shop: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 2 no shop: row 0 "Sleep" choosable true of 5
@@ -176,7 +176,7 @@ second town 2 no shop shelf 3 #3 of 7: code 0x0e48 price 10 units 67 kind 3
 second town 2 no shop shelf 3 #4 of 7: code 0x0e49 price 10 units 88 kind 3
 second town 2 no shop shelf 3 #5 of 7: code 0x0e4a price 10 units 55 kind 3
 second town 2 no shop shelf 3 #6 of 7: code 0x0e23 price 10 units 56 kind 3
-second town 2 no shop: gold 1234 room 1 sav 11856 bytes 6ee79a3be8f96560109961af872e28005206a57b8995555fc1ea3cb256e142c5
+second town 2 no shop: gold 1234 room 1 sav 11856 bytes dbdc150fbcd6886d9d1b4bd628f05181cd2fddf57f5be8162c7f6c9ff6a638d9
 second town 2 no shop: next stock draw 18844
 second town 3 sleeps 0: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 3 sleeps 0: row 0 "Sleep" choosable true of 5
@@ -188,7 +188,7 @@ second town 3 sleeps 0 shelf 3 #3 of 7: code 0x0e48 price 10 units 67 kind 3
 second town 3 sleeps 0 shelf 3 #4 of 7: code 0x0e49 price 10 units 88 kind 3
 second town 3 sleeps 0 shelf 3 #5 of 7: code 0x0e4a price 10 units 55 kind 3
 second town 3 sleeps 0 shelf 3 #6 of 7: code 0x0e23 price 10 units 56 kind 3
-second town 3 sleeps 0: gold 1234 room 1 sav 11908 bytes 4ea54493c60abd371c8ba2915dc3f6bfcbac4f1f0f2504ba73bc88fed40ed200
+second town 3 sleeps 0: gold 1234 room 1 sav 11908 bytes e4c9825b763fdd1e625a04ad0b01104a4039e5a82188bcbc95b99e4505e31097
 second town 3 sleeps 0: next stock draw 18844
 second town 3 sleeps 1: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 3 sleeps 1: row 0 "Sleep" choosable true of 5
@@ -200,7 +200,7 @@ second town 3 sleeps 1 shelf 3 #3 of 7: code 0x0e48 price 10 units 65 kind 3
 second town 3 sleeps 1 shelf 3 #4 of 7: code 0x0e49 price 10 units 77 kind 3
 second town 3 sleeps 1 shelf 3 #5 of 7: code 0x0e4a price 10 units 53 kind 3
 second town 3 sleeps 1 shelf 3 #6 of 7: code 0x0e23 price 10 units 100 kind 3
-second town 3 sleeps 1: gold 1234 room 1 sav 11908 bytes 4ea54493c60abd371c8ba2915dc3f6bfcbac4f1f0f2504ba73bc88fed40ed200
+second town 3 sleeps 1: gold 1234 room 1 sav 11908 bytes e4c9825b763fdd1e625a04ad0b01104a4039e5a82188bcbc95b99e4505e31097
 second town 3 sleeps 1: next stock draw 19725
 second town 3 sleeps 2: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 3 sleeps 2: row 0 "Sleep" choosable true of 5
@@ -212,7 +212,7 @@ second town 3 sleeps 2 shelf 3 #3 of 7: code 0x0e48 price 10 units 96 kind 3
 second town 3 sleeps 2 shelf 3 #4 of 7: code 0x0e49 price 10 units 88 kind 3
 second town 3 sleeps 2 shelf 3 #5 of 7: code 0x0e4a price 10 units 58 kind 3
 second town 3 sleeps 2 shelf 3 #6 of 7: code 0x0e23 price 10 units 72 kind 3
-second town 3 sleeps 2: gold 1234 room 1 sav 11908 bytes 4ea54493c60abd371c8ba2915dc3f6bfcbac4f1f0f2504ba73bc88fed40ed200
+second town 3 sleeps 2: gold 1234 room 1 sav 11908 bytes e4c9825b763fdd1e625a04ad0b01104a4039e5a82188bcbc95b99e4505e31097
 second town 3 sleeps 2: next stock draw 11731
 second town 3 sleeps 3: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 3 sleeps 3: row 0 "Sleep" choosable true of 5
@@ -224,7 +224,7 @@ second town 3 sleeps 3 shelf 3 #3 of 7: code 0x0e48 price 10 units 76 kind 3
 second town 3 sleeps 3 shelf 3 #4 of 7: code 0x0e49 price 10 units 71 kind 3
 second town 3 sleeps 3 shelf 3 #5 of 7: code 0x0e4a price 10 units 91 kind 3
 second town 3 sleeps 3 shelf 3 #6 of 7: code 0x0e06 price 10 units 85 kind 3
-second town 3 sleeps 3: gold 1234 room 1 sav 11908 bytes 4ea54493c60abd371c8ba2915dc3f6bfcbac4f1f0f2504ba73bc88fed40ed200
+second town 3 sleeps 3: gold 1234 room 1 sav 11908 bytes e4c9825b763fdd1e625a04ad0b01104a4039e5a82188bcbc95b99e4505e31097
 second town 3 sleeps 3: next stock draw 5866
 second town 3 no shop: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 3 no shop: row 0 "Sleep" choosable true of 5
@@ -236,5 +236,5 @@ second town 3 no shop shelf 3 #3 of 7: code 0x0e48 price 10 units 67 kind 3
 second town 3 no shop shelf 3 #4 of 7: code 0x0e49 price 10 units 88 kind 3
 second town 3 no shop shelf 3 #5 of 7: code 0x0e4a price 10 units 55 kind 3
 second town 3 no shop shelf 3 #6 of 7: code 0x0e23 price 10 units 56 kind 3
-second town 3 no shop: gold 1234 room 1 sav 11908 bytes 4ea54493c60abd371c8ba2915dc3f6bfcbac4f1f0f2504ba73bc88fed40ed200
+second town 3 no shop: gold 1234 room 1 sav 11908 bytes e4c9825b763fdd1e625a04ad0b01104a4039e5a82188bcbc95b99e4505e31097
 second town 3 no shop: next stock draw 18844

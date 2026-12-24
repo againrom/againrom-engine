@@ -432,7 +432,9 @@ func TestApplicationLegacyCapturesCurrentViewWithoutRestoringHistoricalOptions(t
 	}
 }
 
-func TestApplication1170OriginalReferenceAndFogRefusalsKeepActiveSession(t *testing.T) {
+// An original with a repeated selection is refused and leaves the active session;
+// one whose explored map has another cell count opens in its place.
+func TestApplication1170RefusesReferencesAndOpensAnyFogCount(t *testing.T) {
 	f, before, _ := applicationSnapshotFixture(t)
 	live := f.live
 	valid, err := sav.EncodeDocumentData(*before.SavedDocument.Document)
@@ -442,10 +444,11 @@ func TestApplication1170OriginalReferenceAndFogRefusalsKeepActiveSession(t *test
 	for _, tc := range []struct {
 		name, section, key string
 		values             []int32
+		opens              bool
 	}{
-		{"repeated selection", "Objects", "Selection", []int32{1234007, 1234007}},
-		{"short Fog", "Fog", "Data", []int32{1599}},
-		{"over-bound Fog", "Fog", "Data", []int32{1 << 30}},
+		{"repeated selection", "Objects", "Selection", []int32{1234007, 1234007}, false},
+		{"short Fog", "Fog", "Data", []int32{1599}, true},
+		{"over-bound Fog", "Fog", "Data", []int32{1 << 30}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			file, err := sav.Open(valid)
@@ -459,8 +462,14 @@ func TestApplication1170OriginalReferenceAndFogRefusalsKeepActiveSession(t *test
 			if err == nil && !town && open != nil {
 				_, _, _, _, _, _, _, _, _, _, err = open()
 			}
-			if err == nil {
-				t.Fatal("invalid application was admitted")
+			if (err == nil) != tc.opens {
+				t.Fatalf("opens %t, want %t: %v", err == nil, tc.opens, err)
+			}
+			if tc.opens {
+				if f.live == live {
+					t.Fatal("the opened original is not the active session")
+				}
+				return
 			}
 			after, _, err := f.Snapshot(true)
 			if err != nil || f.live != live || !reflect.DeepEqual(before, after) {

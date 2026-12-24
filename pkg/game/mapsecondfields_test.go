@@ -197,7 +197,7 @@ func TestSecondEditorFieldsAndCardsForUnitStructureAndSack(t *testing.T) {
 	host := d.Edits.(*mapInspectionEdits)
 
 	// Record cards come from the field list and carry no technical raw lines.
-	forbidden := []string{"X/Y raw", "Flags +10", "Definition unresolved", "Class/sub", "HP raw", "Raw 0C/0E/12", "Extension:", "art key", "raw04", "enchantment"}
+	forbidden := []string{"X/Y raw", "Flags +10", "Definition unresolved", "Class/sub", "HP raw", "Raw 0C/0E/12", "Extension:", "art key", "raw04"}
 	checkCard := func(r ui.InspectionRecord, mustContain ...string) {
 		t.Helper()
 		joined := strings.Join(r.Details, "\n")
@@ -221,7 +221,7 @@ func TestSecondEditorFieldsAndCardsForUnitStructureAndSack(t *testing.T) {
 		"Hit points: 0 clears the building's word +0x42; any other value leaves the row's parameter 3 there (Medium: its health maximum); the original editor accepts at most 3000: 100",
 		"Size X: cells from the record's cell toward larger x (replaces the building row's; only a kind 0x21 record carries it; Medium for the Russian server): 4", "Size Y: cells from the record's cell toward larger y (replaces the building row's; only a kind 0x21 record carries it; Medium for the Russian server): 5")
 	checkCard(recordByKind(t, d, ui.KindSack, 0), "Gold: 100", "Item 1: 258: Dagger",
-		"Item 1: word 0x04 (no game reader found for a ground sack): 0")
+		"Item 1: word 0x04 (no game reader found for a ground sack): 0", "Item 1 recipe and enchantment: No recipe (plain item)")
 
 	// Unit fields list no level/experience and offer catalogue definition choices per arm.
 	u0Fields := host.Fields(ui.KindUnit, 0)

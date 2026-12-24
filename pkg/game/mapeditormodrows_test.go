@@ -27,6 +27,19 @@ func pageStep(t *testing.T, s *mapInspectionEdits, scope, key, value string) {
 	}
 }
 
+// pageKept makes one edit that leaves the mod as it is and checks it is no
+// undo step.
+func pageKept(t *testing.T, s *mapInspectionEdits, scope, key, value string) {
+	t.Helper()
+	steps := len(s.undoWorkspace)
+	if _, err := s.SetWorkspaceField(scope, key, value); err != nil {
+		t.Fatalf("%s %s = %q: %v", scope, key, value, err)
+	}
+	if len(s.undoWorkspace) != steps {
+		t.Fatalf("%s made %d undo steps, want none", key, len(s.undoWorkspace)-steps)
+	}
+}
+
 // pageRefused checks the edit is refused with text and made no undo step.
 func pageRefused(t *testing.T, s *mapInspectionEdits, scope, key, value, text string) {
 	t.Helper()

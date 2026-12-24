@@ -288,8 +288,10 @@ func TestTownAmbientStarS00ThroughHideTenTerminalAndStatueRoute(t *testing.T) {
 	if sampleStarts(voices, 103) != 2 {
 		t.Fatalf("Stars request count %d, want only the two current-zero steps", sampleStarts(voices, 103))
 	}
-	if err := app.HeadlessPointer("release", p.X, p.Y); err != nil {
-		t.Fatal(err)
+	for _, step := range []string{"press", "release"} {
+		if err := app.HeadlessPointer(step, p.X, p.Y); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if app.Screen() != ui.ScreenGameMenu {
 		t.Fatal("statue animation changed click-to-menu routing")

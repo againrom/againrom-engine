@@ -395,8 +395,10 @@ func TestTownExteriorAppMenuFocusRoomReentryAndLoadReset(t *testing.T) {
 		t.Fatal("focus resume lost pointer/cycle")
 	}
 	for _, x := range []int{10, 20, 30, 40} {
-		if err := a.HeadlessPointer("release", x, 100); err != nil {
-			t.Fatal(err)
+		for _, step := range []string{"press", "release"} {
+			if err := a.HeadlessPointer(step, x, 100); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if s.room == roomSquare {
 			t.Fatalf("door at%d did not enter", x)
