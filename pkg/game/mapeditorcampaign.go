@@ -162,7 +162,12 @@ func (s *mapInspectionEdits) editCampaignField(w *editorWorkspaceState, n int, k
 	if err != nil {
 		return err
 	}
+	// The held dialogues belong to the open map, not to row i: the edit's end
+	// files them at that map's own place.
+	held := w.Dialogues
+	w.Dialogues = nil
 	trial.syncModDocument(w, w.Pages, w.Variables, false)
+	w.Dialogues = held
 	edited := w.Package
 	w.Project.Selected, w.Package = selected, pack
 	if selected == i {

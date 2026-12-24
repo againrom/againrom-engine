@@ -63,7 +63,7 @@ func SaveForm(data []byte, formats ...Format) ([]byte, error) {
 
 	var heads []int
 	if lootBytes != nil {
-		heads, err = lootHeads(m, lootBytes)
+		heads, _, err = lootHeads(m, lootBytes)
 		if err != nil {
 			return nil, err
 		}
@@ -111,9 +111,45 @@ func SaveForm(data []byte, formats ...Format) ([]byte, error) {
 	return out, nil
 }
 
+// ReadableLoot returns the map in data with its type-8 section cut to the
+// records that read whole, in the save form, and whether it was cut. It cuts
+// only a section the save form refuses; any other map comes back as it is.
+func ReadableLoot(data []byte, formats ...Format) ([]byte, bool) {
+	doc, m, err := OpenDocumentMap(data, formats...)
+	if err != nil || !saveFormFixes[doc.format] || doc.Version() < saveFormVersion {
+		return data, false
+	}
+	meta, loot := -1, -1
+	for i, tid := range doc.RecordTypeIDs() {
+		switch tid {
+		case TypeMeta:
+			meta = i
+		case 8:
+			loot = i
+		}
+	}
+	if meta < 0 || loot < 0 {
+		return data, false
+	}
+	heads, end, err := lootHeads(m, doc.RecordPayload(loot))
+	if err == nil {
+		return data, false
+	}
+	out, le := doc.Write(), binary.LittleEndian
+	le.PutUint32(out[doc.spans[meta].headerOff+RecordHeaderSize+MetaLootCount:], uint32(len(heads)))
+	sp := doc.spans[loot]
+	le.PutUint32(out[sp.headerOff+RecordPayloadSize:], uint32(end))
+	start := sp.headerOff + RecordHeaderSize
+	out = append(out[:start+end], out[start+sp.payloadSize:]...)
+	if out, err = SaveForm(out, doc.format); err != nil {
+		return data, false
+	}
+	return out, true
+}
+
 // lootHeads returns the payload offset of each type-8 record's head, walked
-// as Loot walks them.
-func lootHeads(m *Map, b []byte) ([]int, error) {
+// as Loot walks them, and the end of the last one that reads whole.
+func lootHeads(m *Map, b []byte) ([]int, int, error) {
 	head := LootHeadShort
 	if m.FormatVersion >= LootWideHeadVersion {
 		head = LootHeadWide
@@ -122,16 +158,16 @@ func lootHeads(m *Map, b []byte) ([]int, error) {
 	off := 0
 	for i := int64(0); i < int64(m.Meta.Word2C); i++ {
 		if len(b)-off < head {
-			return nil, errLootWalk
+			return heads, off, errLootWalk
 		}
 		n := int64(binary.LittleEndian.Uint32(b[off:]))
 		if n*LootElementSize > int64(len(b)-off-head) {
-			return nil, errLootWalk
+			return heads, off, errLootWalk
 		}
 		heads = append(heads, off)
 		off += head + int(n)*LootElementSize
 	}
-	return heads, nil
+	return heads, off, nil
 }
 
 type saveFormError string

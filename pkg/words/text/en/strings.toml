@@ -1352,6 +1352,8 @@
 "editor.recovery.later" = "Later"
 "editor.recovery.failed" = "The recovery copy was not written: %v"
 "editor.save.diskcopy" = "%s was changed on the disk by another program. Yours is written; the other version is kept as %s"
+"editor.save.sackscopy" = "%s held damaged sacks and is written without them. The earlier file is kept as %s"
+"editor.open.sacks" = "Some sacks of this map are damaged and cannot be read. The map opens and is saved without them; the first save over this file keeps a copy of it"
 "editor.save.replaced" = "%s was another map. It is written over, and the earlier files are kept in %s"
 "editor.save.replacedpart" = "%s was another map. It is written over. Not all of the earlier files could be copied: %s. The others are kept in %s"
 "editor.save.replacednocopy" = "%s was another map. It is written over. No copy of the earlier files was made: %s"

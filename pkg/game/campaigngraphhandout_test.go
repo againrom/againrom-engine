@@ -414,3 +414,29 @@ func TestCampaignGraphHandoutEditKeepsTheModsSource(t *testing.T) {
 		})
 	}
 }
+
+// A graph edit of another mission leaves that mission's dialogue as it is,
+// also when the open map holds one of the same name.
+func TestGraphEditOfAnotherMissionKeepsItsDialogue(t *testing.T) {
+	talk := func(words string) string { return "[[node]]\nid = 1\nen = \"" + words + "\"\n" }
+	_, s, dir := handoutEditFixture(t, "english", "",
+		[2]string{mod.MissionsFile, graphEditableRows + "[[mission]]\nkind = \"campaign\"\nkey = \"second\"\nnumber = 20\nmap = \"maps/second.alm\"\n"},
+		[2]string{"maps/second.alm", string(synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: "second"}))},
+		[2]string{"maps/first.dialogs/dialogue.toml", talk("First")},
+		[2]string{"maps/first.dialogs/guard.toml", talk("Guard")},
+		[2]string{"maps/second.dialogs/dialogue.toml", talk("Second")})
+	if err := s.prepareWorkspace(); err != nil || len(s.workspace.Dialogues) != 2 {
+		t.Fatalf("the open map holds dialogues %v, %v", s.workspace.Dialogues, err)
+	}
+	if _, err := s.SetWorkspaceField("campaign.20", "AutoGetMission", "-1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatal(err)
+	}
+	files := tree(t, dir)
+	if _, added := files["maps/second.dialogs/guard.toml"]; added || files["maps/second.dialogs/dialogue.toml"] != talk("Second") ||
+		files["maps/first.dialogs/dialogue.toml"] != talk("First") || !strings.Contains(files[mod.MissionsFile], "AutoGetMission = -1") {
+		t.Fatalf("the save left %q", files)
+	}
+}

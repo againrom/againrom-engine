@@ -276,12 +276,22 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte, left ...func(d *edit
 		} else if len(data) != 0 || len(d.Source) != 0 {
 			// A mod with no missions file and no row to write keeps none.
 			d.Files[mod.MissionsFile] = data
+		} else if saved.Project != nil && len(saved.Project.Source) != 0 {
+			d.Files[mod.MissionsFile] = nil // an undo took out all the last save wrote
 		}
 		towns, changed, err := d.townsDraft()
 		if err != nil && len(left) != 0 {
 			left[0](d, mod.TownsFile, err)
 		} else if err != nil {
 			return nil, nil, m, none, err
+		}
+		// After an undo past a save the file on the disk is the saved one, not
+		// the one the draft was opened from.
+		if disk := saved.Project; err == nil && disk != nil && !bytes.Equal(towns, disk.TownsSource) {
+			changed = true
+			if len(towns) == 0 {
+				towns = nil // the last save made the file
+			}
 		}
 		if changed {
 			d.Files[mod.TownsFile] = towns
@@ -311,12 +321,15 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte, left ...func(d *edit
 	if m.Off {
 		return nil, nil, m, none, wordErr("editor.mod.err.disabledmap")
 	}
-	if m.Map == "" {
-		if s.model == nil || bytes.Equal(b, s.saved) {
-			d.Missions[d.Selected] = m
-			return finish(m, none)
+	if m.Map == "" && s.model != nil {
+		to := s.place().Free(s.projectFiles(d)).Map
+		if d.placeDrafts(to) || !bytes.Equal(b, s.saved) {
+			m.Map = to
 		}
-		m.Map = s.place().Free(s.projectFiles(d)).Map
+	}
+	if m.Map == "" {
+		d.Missions[d.Selected] = m
+		return finish(m, none)
 	}
 	if m.ByFileName() {
 		// The layout does not rename a map file that is its own declaration:
@@ -346,9 +359,33 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte, left ...func(d *edit
 	return finish(m, layout)
 }
 
+// placeDrafts moves the texts, labels and dialogues drafted for a mission row
+// that had no map beside its map at rel, and reports whether it held any:
+// without a stem their names begin with a dot, and the mod reader passes such
+// names by.
+func (d *editorModDocument) placeDrafts(rel string) bool {
+	from, to := mod.MissionPlace{}, mod.MissionPlace{Map: rel}
+	moved := false
+	for _, name := range slices.Collect(maps.Keys(d.Files)) {
+		at := ""
+		if rest, ok := strings.CutPrefix(name, from.Pages("")+"/"); ok {
+			at = to.Pages("") + "/" + rest
+		} else if rest, ok := strings.CutPrefix(name, from.Dialogs()+"/"); ok {
+			at = to.Dialogs() + "/" + rest
+		} else if name == from.Labels() {
+			at = to.Labels()
+		} else {
+			continue
+		}
+		d.Files[at], moved = d.Files[name], true
+		delete(d.Files, name)
+	}
+	return moved
+}
+
 // takeBackPages puts into d what an Undo since the last save, saved, changed
-// in the open map's texts: a page it took away leaves the folder, and one it
-// changed back is written again.
+// in the open map's texts: a page or dialogue it took away leaves the folder,
+// and one it changed back is written again.
 func (s *mapInspectionEdits) takeBackPages(d *editorModDocument, saved *editorWorkspaceState) {
 	if s.inspector.mod == nil || saved.Pages == nil || s.model == nil {
 		return
@@ -360,6 +397,13 @@ func (s *mapInspectionEdits) takeBackPages(d *editorModDocument, saved *editorWo
 	if labels := mod.MapLabelFile(m.Map); d.Files[labels] == nil && !maps.Equal(s.workspace.Variables, saved.Variables) {
 		d.Files[labels] = encodeMapLabels(s.workspace.Variables)
 	}
+	talks := map[string][]byte{}
+	for name := range saved.Dialogues {
+		talks[name] = nil
+	}
+	maps.Copy(talks, s.workspace.Dialogues)
+	maps.DeleteFunc(talks, func(name string, b []byte) bool { return bytes.Equal(b, saved.Dialogues[name]) })
+	s.syncDialogueDrafts(d, mod.MissionPlace{Map: m.Map}.Dialogs(), talks)
 	lang := s.inspector.pageLanguage()
 	for name, was := range saved.Pages {
 		b, ok := s.workspace.Pages[name]

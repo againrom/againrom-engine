@@ -316,6 +316,7 @@ func mapHostPath(src ui.MapSource, a *Archives) (string, bool) {
 
 func (x *MapInspector) inspect(b []byte, source string) (*ui.InspectionDocument, error) {
 	b, inside := alm.WithoutTextsRecord(b)
+	b, cut := alm.ReadableLoot(b, alm.FormatOf(b))
 	model, err := x.openModel(b)
 	if err != nil {
 		return nil, err
@@ -325,6 +326,9 @@ func (x *MapInspector) inspect(b []byte, source string) (*ui.InspectionDocument,
 	d, err := s.project(model)
 	if err == nil && d.OpenNote == "" {
 		d.OpenNote = s.openNote
+	}
+	if err == nil && cut {
+		d.OpenNote = joinInspectionWarning(d.OpenNote, x.word("editor.open.sacks"))
 	}
 	return d, err
 }

@@ -164,6 +164,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] After a power cut the map editor offers your unsaved work also when you had just saved another map of the same mod. Before, it said nothing of the copy for up to five minutes after such a save.
 - [BASE] When you save a packed mod in the editor and a folder of that mod lies beside it, the folder's files are first copied into a folder that the editor names; if that folder is a link, the editor names where the mod is saved. Before, a save after you had declined to unpack wrote over your work in that folder.
 - [BASE] When the map editor must save an `.alm` map as `.almx` and a file of that name is already there, the earlier file is kept in a folder and named. If that file is open in another tab, the map is saved under a free name. Before, in a mod the earlier file was lost.
+- [BASE] A change of another mission on the campaign graph leaves the dialogues of that mission alone. Before, the dialogues of the open map replaced them at the next save.
+- [ROM1] A map with a damaged part of its sacks opens in the editor with a note and can be saved: the sacks that read are kept, and the earlier file stays beside the map as a copy. Before, every save of such a map was refused.
+- [BASE] Undo after a save of the mod also takes back a town, a tavern offer, a mission or a dialogue at the next save. Before, the page showed the old value and the files kept the new one.
+- [BASE] Dialogues and texts written for a map of the game lie beside that map when it first goes into the mod. Before, they could go to a folder the game does not read.
 - [BASE] A save in the map editor is not stopped when the copy of the earlier files cannot be made: the editor saves and says that there is no copy, or which file it lacks, and why.
 
 ### For developers

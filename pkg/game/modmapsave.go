@@ -451,16 +451,16 @@ func (s *mapInspectionEdits) placeInMod() string {
 			w.Project.Loose = rel
 		} else {
 			w.Project.Missions[d.Selected].Map = rel
+			w.Project.placeDrafts(rel)
 		}
 		s.workspace, s.workspaceImage = w, workspaceBytes(w)
 	}
 	return rel
 }
 
-// noteDiskCopy says that the version another program left of the file rel is
-// kept as copy.
+// noteDiskCopy says that the earlier version of the file rel is kept as copy.
 func (s *mapInspectionEdits) noteDiskCopy(rel, copy string) ui.InspectionFinding {
-	note := fmt.Sprintf(s.inspector.word("editor.save.diskcopy"), rel, copy)
+	note := s.inspector.diskCopyNote(rel, copy)
 	s.addSaveNote(note)
 	return ui.InspectionFinding{Rule: "disk-copy", Text: note}
 }

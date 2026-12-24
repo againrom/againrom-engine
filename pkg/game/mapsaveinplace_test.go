@@ -1,9 +1,15 @@
 package game
 
 import (
+	"bytes"
+	"encoding/binary"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"againrom/internal/synth"
+	"againrom/pkg/formats/alm"
 )
 
 func inPlaceEdits(t *testing.T, source string) *mapInspectionEdits {
@@ -176,5 +182,62 @@ func detachSource(t *testing.T, path string) {
 	t.Helper()
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// damagedSacksMap is a map whose header counts two sacks and whose sack
+// section holds one, with 50 gold.
+func damagedSacksMap() []byte {
+	b, le := synth.ALM(synth.ALMOptions{Width: 24, Height: 24}), binary.LittleEndian
+	at := alm.FileHeaderSize
+	le.PutUint32(b[at+alm.RecordHeaderSize+alm.MetaLootCount:], 2)
+	for le.Uint32(b[at+alm.RecordTypeID:]) != 8 {
+		at += alm.RecordHeaderSize + int(le.Uint32(b[at+alm.RecordPayloadSize:]))
+	}
+	sack := make([]byte, alm.LootHeadWide)
+	le.PutUint32(sack[alm.LootGold:], 50)
+	le.PutUint32(b[at+alm.RecordPayloadSize:], uint32(len(sack)))
+	at += alm.RecordHeaderSize
+	return append(append(bytes.Clone(b[:at]), sack...), b[at:]...)
+}
+
+// A map with a damaged sack section opens with a note and is saved with the
+// sacks that read; the file it was opened from stays as a copy, once.
+func TestSaveOfAMapWithDamagedSacksKeepsTheEditAndTheOldFile(t *testing.T) {
+	f, e := workspaceFixture(t)
+	path, damaged := filepath.Join(t.TempDir(), "old.alm"), damagedSacksMap()
+	writeFileAll(t, path, damaged)
+	if err := e.Open(path); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(e.Message(), f.x.word("editor.open.sacks")) {
+		t.Fatalf("the open says %q", e.Message())
+	}
+	s := formHost(e)
+	for _, name := range []string{"First", "Second"} {
+		if _, err := s.SetWorkspaceField("metadata", "name", name); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.SaveInPlace(); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m, err := alm.Open(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if loot, err := m.Loot(); err != nil || len(loot.Records) != 1 || loot.Records[0].Gold != 50 || !bytes.Contains(b, []byte(name)) {
+			t.Fatalf("%s: the saved map holds sacks %+v, %v", name, loot, err)
+		}
+		copies, _ := filepath.Glob(path + ".disk-*")
+		if len(copies) != 1 {
+			t.Fatalf("%s: copies %v", name, copies)
+		}
+		if b, err := os.ReadFile(copies[0]); err != nil || !bytes.Equal(b, damaged) {
+			t.Fatalf("%s: the copy is not the old file: %v", name, err)
+		}
 	}
 }

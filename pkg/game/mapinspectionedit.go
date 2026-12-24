@@ -1599,7 +1599,7 @@ func (s *mapInspectionEdits) writeEdited(path string, b []byte, c *mapCompanions
 	}
 	x.noteDisk(target, b)
 	for name, copy := range copies {
-		s.diskKept = fmt.Sprintf(x.word("editor.save.diskcopy"), name, copy)
+		s.diskKept = x.diskCopyNote(name, copy)
 	}
 	return target, err
 }

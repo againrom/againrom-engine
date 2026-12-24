@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
@@ -314,7 +315,9 @@ func checkWritten(path string, b []byte) error {
 // keepDiskFiles looks at the files a save is about to write for ones another
 // program changed since the mod was opened: each is kept beside its place as
 // a copy with a name no reader takes, and the save writes over it. The answer
-// is each copy by its file; drop takes them back when the save then fails.
+// is each copy by its file; drop takes them back when the save then fails. A
+// map file with sacks that do not read is kept too: the save writes it
+// without them.
 func (m *editorMod) keepDiskFiles(files map[string][]byte) (copies map[string]string, drop func(), err error) {
 	copies = map[string]string{}
 	was, record := maps.Clone(m.snapshot), m.ownershipRecord
@@ -342,7 +345,7 @@ func (m *editorMod) keepDiskFiles(files map[string][]byte) (copies map[string]st
 		if err != nil {
 			return copies, drop, err
 		}
-		if known && sha256.Sum256(disk) == prior {
+		if known && sha256.Sum256(disk) == prior && !damagedSacks(disk) {
 			continue
 		}
 		if !bytes.Equal(disk, data) {
@@ -358,6 +361,21 @@ func (m *editorMod) keepDiskFiles(files map[string][]byte) (copies map[string]st
 		m.snapshot[key] = sha256.Sum256(disk)
 	}
 	return copies, drop, m.takeRecord()
+}
+
+// damagedSacks reports that b is a map file with sacks that do not read.
+func damagedSacks(b []byte) bool {
+	b, _ = alm.WithoutTextsRecord(b)
+	_, cut := alm.ReadableLoot(b, alm.FormatOf(b))
+	return cut
+}
+
+// diskCopyNote says why the earlier file name lies kept as copy.
+func (x *MapInspector) diskCopyNote(name, copy string) string {
+	if b, err := os.ReadFile(copy); err == nil && damagedSacks(b) {
+		return fmt.Sprintf(x.word("editor.save.sackscopy"), name, copy)
+	}
+	return fmt.Sprintf(x.word("editor.save.diskcopy"), name, copy)
 }
 
 // takeRecord reads the mod's ownership record again. A mod whose record is
