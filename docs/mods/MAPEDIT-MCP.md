@@ -138,7 +138,7 @@ remain in the state and require the same confirmation as local input.
 | `open_maps` | `{}` | The open maps in tab order: `caption` (the tab's, with the star of unsaved changes), `path`, `mission` (the mod's mission number, 0 for none), `dirty` (the map's own unsaved changes) and `shown`. With a mod open several maps stay open; the document every other tool reads and edits is the map shown. |
 | `show_map` | `{"map":0}`; optional `verbose` | Shows the open map at that place of `open_maps`, as a click on its tab does. The map left stays open with its view, selection, changes and history. |
 | `open` | `{"path":"C:\\Maps\\map.alm"}`; optional `discard`, `verbose` | Uses the window's typed Open prompt. With a mod open the map opens beside the open maps, and a map already open is shown. Otherwise unsaved changes still ask before replacing the document; with `"discard":true` the question is answered as its Open button does and the changes are dropped. |
-| `save` | `{}`; optional `verbose` | Uses the window's Save key route, including in-place and mod destinations. It asks nothing: errors are reported after the save, and work that cannot be written in place goes into a recovery copy the refusal names. A map with no file of its own yet is refused, naming `save_as`; the Save prompt the route opened is closed again. |
+| `save` | `{}`; optional `verbose` | Uses the window's Save key route, including in-place and mod destinations. It asks nothing: errors of the open map are reported after the save, those of the rest of the mod are not, and work that cannot be written in place goes into a recovery copy the refusal names. A map with no file of its own yet is refused, naming `save_as`; the Save prompt the route opened is closed again. |
 | `save_as` | `{"path":"C:\\Maps\\copy.alm"}`; optional `verbose` | Uses the window's typed Save As prompt. Install fences and overwrite checks remain active; a refused save names the recovery copy it wrote. The map's own file is refused: `save` writes it. A folder that does not exist is named as missing; a save creates no folder. |
 
 ### Short results
@@ -153,8 +153,9 @@ wrote none), `path`, `dirty`, `status`, `message`, `prompt`, `prompt_open`,
 answers the whole window state; `state` always does.
 
 A save writes whatever the check finds in the map or the mod and asks
-nothing: the result has `saved`, `report_open` true and the count of errors
-in `report_note`, and no `isError`.
+nothing: the result has `saved` and no `isError`. Errors of the open map set
+`report_open` and their count in `report_note`; errors of the rest of the mod are
+not named.
 
 The place that chooses this is `everyToolOwnResult` in
 `pkg/ui/mapeditormcp.go`.

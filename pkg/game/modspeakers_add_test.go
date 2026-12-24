@@ -46,7 +46,8 @@ func checkAddWroteNothing(t *testing.T, s *mapInspectionEdits, dir string, befor
 		}
 	}
 	for p := range after {
-		if _, ok := before[p]; !ok {
+		// The open map and its texts are saved without the speakers.
+		if _, ok := before[p]; !ok && !strings.HasPrefix(p, mapTextFolder(s.source)) {
 			t.Errorf("%s appeared", p)
 		}
 	}
@@ -134,8 +135,8 @@ func TestModSpeakerFailedFileWriteLeavesNothing(t *testing.T) {
 	}
 	before := modFolderBytes(t, dir)
 	if _, err := s.AddSpeaker(speakerLady, "Lady", facePNG(t)); err == nil {
-		if _, err := s.SaveIntoMod(); err == nil {
-			t.Fatal("save went through a speakers file that cannot be written")
+		if _, err := s.SaveIntoMod(); err != nil || !s.Dirty() || !strings.Contains(s.SaveNote(), mod.SpeakersFile) {
+			t.Fatalf("a speakers file that cannot be written: %v, dirty %v, note %q", err, s.Dirty(), s.SaveNote())
 		}
 		if _, err := s.Undo(); err != nil {
 			t.Fatal(err)
@@ -164,8 +165,8 @@ func TestModSpeakerFailedFileWriteRestoresAnOldPicture(t *testing.T) {
 	}
 	before := modFolderBytes(t, dir)
 	if _, err := s.AddSpeaker(speakerLady, "Lady", facePNG(t)); err == nil {
-		if _, err := s.SaveIntoMod(); err == nil {
-			t.Fatal("save went through a speakers file that cannot be written")
+		if _, err := s.SaveIntoMod(); err != nil || !s.Dirty() || !strings.Contains(s.SaveNote(), mod.SpeakersFile) {
+			t.Fatalf("a speakers file that cannot be written: %v, dirty %v, note %q", err, s.Dirty(), s.SaveNote())
 		}
 		if _, err := s.Undo(); err != nil {
 			t.Fatal(err)

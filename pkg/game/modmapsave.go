@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -239,7 +240,108 @@ func (m *editorMod) entryFor(source string) (mod.Mission, bool) {
 // the open map at the place openMapPlace names.
 func (s *mapInspectionEdits) SaveIntoMod() (_ string, said error) {
 	defer s.worded(&said)
-	return s.settleSave(s.saveIntoMod())
+	target, err := s.saveIntoMod()
+	if err != nil {
+		target, err = s.saveMapAlone(err)
+	}
+	return s.settleSave(target, err)
+}
+
+// saveMapAlone ends a save of the open mod that cause stopped: the open map and
+// its texts go into their place by themselves, whatever another part of the mod
+// lacks. What else the editor holds stays unsaved, and cause is its reason. The
+// answer is cause when the map has no place in the mod, and the file's own
+// refusal when the place does not take it.
+func (s *mapInspectionEdits) saveMapAlone(cause error) (_ string, said error) {
+	x, m := s.inspector, s.inspector.mod
+	if s.model == nil || s.workspace == nil || m == nil || m.packed {
+		return "", cause
+	}
+	var problems []ui.InspectionFinding
+	s.saveNote, s.unwritten = "", nil
+	if rel, _ := s.openMapPlace(); rel == "" {
+		if _, own := s.OwnFile(); own {
+			return "", cause // placeOpenMap wrote it to its own file
+		}
+		place, err := s.placeOpenMap()
+		if err != nil {
+			return "", cause
+		}
+		defer func() { said = place.done(said) }()
+	}
+	rel, _ := s.openMapPlace()
+	b, err := s.encodeForSave()
+	if err != nil {
+		return "", err
+	}
+	if rel == "" || len(b) > mod.MaxFileBytes || extendedName(b, rel) != nil {
+		return "", cause
+	}
+	var saved editorWorkspaceState
+	decodeWorkspace(s.savedWorkspace, &saved)
+	files := map[string][]byte{}
+	d := s.project0()
+	if d != nil {
+		d = d.clone()
+		s.takeBackPages(d, &saved)
+		for _, name := range s.ownDraftNames(d) {
+			files[name] = d.Files[name]
+		}
+	} else if !s.TextsInside() {
+		files = s.recoveryCompanions(rel)
+	}
+	files[rel] = b
+	root := ""
+	if x.archives != nil {
+		root = x.archives.Root
+	}
+	grants := x.modWriteGrants()
+	for name := range files {
+		if err := checkModMapDirectory(root, m.dir, filepath.Dir(filepath.Join(m.dir, filepath.FromSlash(name))), name, grants...); err != nil {
+			return "", err
+		}
+	}
+	copies, drop, err := m.keepDiskFiles(files)
+	if err == nil {
+		err = writeProjectCopy(m.dir, files, grants...)
+	}
+	if err == nil {
+		err = checkWritten(filepath.Join(m.dir, filepath.FromSlash(rel)), b)
+	}
+	if err != nil {
+		drop()
+		return "", err
+	}
+	for _, name := range slices.Sorted(maps.Keys(copies)) {
+		problems = append(problems, s.noteDiskCopy(name, copies[name]))
+	}
+	x.noteWrote(m.dir, files)
+	s.source = filepath.Join(m.dir, filepath.FromSlash(rel))
+	s.saved, s.savedInside = s.model.Bytes(), s.TextsInside()
+	saved.Pages, saved.Variables, saved.Dialogues = s.workspace.Pages, s.workspace.Variables, s.workspace.Dialogues
+	if own := s.project0(); own != nil && saved.Project != nil {
+		for name := range files {
+			if draft, held := own.Files[name]; held {
+				saved.Project.Files[name] = draft
+			} else {
+				delete(saved.Project.Files, name)
+			}
+		}
+	}
+	s.savedWorkspace, s.saveProblems = workspaceBytes(&saved), problems
+	if s.Dirty() {
+		s.unwritten = cause
+		s.addSaveNote(x.inLanguage(wordErr("editor.mod.err.mapsaved", s.source, cause)).Error())
+	}
+	return s.source, nil
+}
+
+// noteDiskCopy says that the version another program left of the file rel is
+// kept as copy.
+func (s *mapInspectionEdits) noteDiskCopy(rel, copy string) ui.InspectionFinding {
+	note := fmt.Sprintf(s.inspector.word("editor.save.diskcopy"), rel, copy)
+	s.addSaveNote(note)
+	return ui.InspectionFinding{Rule: "disk-copy", Text: note}
 }
 
 func (s *mapInspectionEdits) saveIntoMod() (_ string, said error) {
@@ -309,10 +411,7 @@ func (s *mapInspectionEdits) saveIntoMod() (_ string, said error) {
 			return "", err
 		}
 	}
-	plan := missionPackagePlan{Source: m.dir, Owned: true, Refused: func(err error) error {
-		problems = s.noteProblem(problems, err)
-		return nil
-	}}
+	plan := missionPackagePlan{Source: m.dir, Owned: true, Unchecked: true}
 	if err := x.writeEditorProject(m.dir, m.id, old, map[string][]byte{e.Map: b}, plan, true); err != nil {
 		return "", fmt.Errorf("%s: %w", fmt.Sprintf(x.word("editor.mod.err.mod"), m.id), err)
 	}

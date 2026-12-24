@@ -3135,9 +3135,9 @@ still supplies a page the record lacks. The record is the switch's state: a map
 that holds it opens with the switch on. Saved with the switch off, the map and
 its folder are written as before, and the pages a record held go into the
 folder. A map whose file holds the record is saved with its pages or not at
-all: when the switch is off and the pages cannot be read or the folder cannot
-be written, neither the map nor the folder changes and the work goes into a
-recovery copy (Saving in the map editor). In
+all: when the switch is off and the folder cannot be written, neither the map
+nor the folder changes and the work goes into a recovery copy (Saving in the map
+editor). In
 a mod's mission list the same holds for a map that is not the one shown: its
 draft keeps the record when the record cannot be made, and with the switch off
 the record's pages go into the map's folder with it.
@@ -5369,16 +5369,22 @@ drafts, writes the working folder, and lists in the report what the normal
 loader refuses of its missions and parties.
 
 **Saving in the map editor.** Save writes what the editor holds and asks
-nothing, with errors or without: the report names after the save what the game
-would refuse. Test play and Publish still refuse those errors. New files are
+nothing, with errors or without. The open map and its texts always go into their
+place, whatever another mission, item or text of the mod lacks: a save does not
+check the rest of the mod and does not name its errors. Check, test play and
+Publish do. The report opens after a save only for errors of the open map
+itself. When the rest of the mod cannot be written, the map is written alone and
+the rest stays unsaved. A map saved under a new name beside a texts folder
+another map left takes none of its pages: the folder is kept as
+`<name>.text.disk-<date>-<time>`, and the status line names it. New files are
 swapped in and read back, so a write that breaks leaves the old files whole. A
 file of the mod that another program changed is kept beside as
 `<file>.disk-<date>-<time>`, and yours is written. Rows of `data/missions.toml`
 or `data/towns.toml` the game's reader refuses are not written there: the map,
 the pages and the other files are, the rows stay in the window as unsaved
 changes, and the recovery copy holds them as `<file>.unfinished`. Work that
-cannot be written in its place at all (a full disk, a folder that is gone, a
-refused mod ID, the installed game's folder) goes whole into a recovery copy
+cannot be written in its place at all (a full disk, a file another program
+holds, a folder that is gone, the installed game's folder) goes whole into a recovery copy
 under the editor's maps folder, `recovery/<date>-<time>-<number>/<mod id>`, a mod
 folder that opens like any other. The message names it and the work still counts
 as unsaved. The right end of the top bar always shows the state: saved with its

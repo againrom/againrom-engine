@@ -37,17 +37,14 @@ func recordMapWithStray(t *testing.T) (string, []byte) {
 }
 
 // A map that holds its pages inside is never saved without them. With the
-// switch off and a texts folder the editor cannot read, the save in place is
-// refused in the editor's language and writes nothing: the map keeps its
-// record, the folder is as it was, and the game still reads every page. A
-// save under a new name whose texts folder is taken is refused the same way
-// and leaves no new map.
+// switch off and a file in its texts folder that is no page, the save writes
+// every page beside that file, and the game reads them. A save under a new
+// name whose texts folder is another map's sets that folder aside.
 func TestSwitchOffSaveNeverLosesTheMapsTexts(t *testing.T) {
-	leads := map[string]string{}
 	for lang, profile := range keptLanguages {
 		x := insideInspector(t)
 		x.archives.Base.Profile.Language = profile
-		source, original := recordMapWithStray(t)
+		source, _ := recordMapWithStray(t)
 		dir := filepath.Dir(source)
 		s := insideHost(t, x, source)
 		if !s.TextsInside() || s.Dirty() {
@@ -56,19 +53,17 @@ func TestSwitchOffSaveNeverLosesTheMapsTexts(t *testing.T) {
 		if err := s.SetTextsInside(false); err != nil || !s.Dirty() {
 			t.Fatalf("%s: switching off: %v, changed %v", lang, err, s.Dirty())
 		}
-		lead := refusalLead(x, "editor.save.textsinside.kept")
-		leads[lang] = lead
-		for range 2 {
-			target, err := s.SaveInPlace()
-			if err == nil || target != "" || !strings.Contains(err.Error(), lead) || !strings.Contains(err.Error(), "readme.txt") {
-				t.Fatalf("%s: the save answered %q, %v; want the refusal %q", lang, target, err, lead)
-			}
-			if b, _ := os.ReadFile(source); !bytes.Equal(b, original) {
-				t.Fatalf("%s: the refused save changed the map", lang)
-			}
-			if got := tree(t, filepath.Join(dir, "bridge.text")); len(got) != 1 || got["readme.txt"] != "notes" {
-				t.Fatalf("%s: the refused save changed the folder: %v", lang, got)
-			}
+		if target, err := s.SaveInPlace(); err != nil || target != source || s.Dirty() || s.SaveNote() != "" {
+			t.Fatalf("%s: the save answered %q, %v, dirty %v, note %q", lang, target, err, s.Dirty(), s.SaveNote())
+		}
+		b, _ := os.ReadFile(source)
+		if _, held, _ := alm.TextsOf(b); held {
+			t.Fatalf("%s: the switch-off save kept the record", lang)
+		}
+		want := insidePages()
+		want["readme.txt"] = []byte("notes")
+		if got := treeBytes(t, filepath.Join(dir, "bridge.text")); !maps.EqualFunc(got, want, bytes.Equal) {
+			t.Fatalf("%s: the folder holds %q", lang, got)
 		}
 		for _, play := range []string{"en", "ru"} {
 			files, _, err := mod.Mission{Map: "bridge.almx"}.ReadTexts(dir, play)
@@ -76,54 +71,45 @@ func TestSwitchOffSaveNeverLosesTheMapsTexts(t *testing.T) {
 				t.Fatalf("%s: the game reads %q in %s: %v", lang, files, play, err)
 			}
 		}
-		if !s.Dirty() {
-			t.Fatalf("%s: a refused save left the map unchanged", lang)
-		}
 
-		// The folder of the new name is taken: the folder writer refuses, and
-		// the map is not written alone.
-		out := t.TempDir()
-		if err := os.Remove(filepath.Join(dir, "bridge.text", "readme.txt")); err != nil {
+		source, _ = recordMapWithStray(t)
+		if err := os.Remove(filepath.Join(filepath.Dir(source), "bridge.text", "readme.txt")); err != nil {
 			t.Fatal(err)
 		}
+		s = insideHost(t, x, source)
+		if err := s.SetTextsInside(false); err != nil {
+			t.Fatal(err)
+		}
+		out := t.TempDir()
 		writeTestPlayInput(t, filepath.Join(out, "copy.text", "en", "briefing.txt"), []byte("another map's"))
-		target, err := s.SaveAs(filepath.Join(out, "copy.almx"))
-		if err == nil || target != "" || !strings.Contains(err.Error(), lead) {
-			t.Fatalf("%s: the save under a taken folder answered %q, %v", lang, target, err)
+		if _, err := s.SaveAs(filepath.Join(out, "copy.almx")); err != nil || s.Dirty() {
+			t.Fatalf("%s: the save beside another map's folder: %v, dirty %v", lang, err, s.Dirty())
 		}
-		if got := tree(t, out); len(got) != 1 || got["copy.text/en/briefing.txt"] != "another map's" {
-			t.Fatalf("%s: the refused save wrote %v", lang, got)
+		if got := treeBytes(t, filepath.Join(out, "copy.text")); !maps.EqualFunc(got, insidePages(), bytes.Equal) {
+			t.Fatalf("%s: the new map's folder holds %q", lang, got)
 		}
-
-		// With the cause gone the same save writes the map without the record
-		// and every page into its folder.
-		if _, err := s.SaveInPlace(); err != nil || s.Dirty() {
-			t.Fatalf("%s: the save after the fix: %v, changed %v", lang, err, s.Dirty())
+		kept, _ := filepath.Glob(filepath.Join(out, "copy.text.disk-*"))
+		if len(kept) != 1 || tree(t, kept[0])["en/briefing.txt"] != "another map's" || !strings.Contains(s.SaveNote(), kept[0]) {
+			t.Fatalf("%s: the other map's folder is kept as %q, note %q", lang, kept, s.SaveNote())
 		}
-		b, _ := os.ReadFile(source)
-		if _, held, _ := alm.TextsOf(b); held {
-			t.Fatalf("%s: the switch-off save kept the record", lang)
-		}
-		if got := treeBytes(t, filepath.Join(dir, "bridge.text")); !maps.EqualFunc(got, insidePages(), bytes.Equal) {
-			t.Fatalf("%s: the folder holds %q", lang, got)
-		}
-	}
-	if leads["en"] == leads["ru"] || leads["en"] == "" || leads["ru"] == "" {
-		t.Fatalf("the refusal reads %q in EN and %q in RU", leads["en"], leads["ru"])
 	}
 }
 
-// A map without the record keeps the save it had: an unreadable texts folder
-// is a note, and the map is written.
-func TestSwitchOffSaveOfAMapWithoutTheRecordStillNotes(t *testing.T) {
+// A map without the record is saved the same way beside a file that is no
+// page: nothing is said, and the file stays.
+func TestSwitchOffSaveOfAMapWithoutTheRecordKeepsAStrayFile(t *testing.T) {
 	x := insideInspector(t)
 	dir := t.TempDir()
 	source := filepath.Join(dir, "bridge.almx")
+	stray := filepath.Join(dir, "bridge.text", "readme.txt")
 	writeTestPlayInput(t, source, insideMap(t, true))
-	writeTestPlayInput(t, filepath.Join(dir, "bridge.text", "readme.txt"), []byte("notes"))
+	writeTestPlayInput(t, stray, []byte("notes"))
 	s := insideHost(t, x, source)
-	if target, err := s.SaveInPlace(); err != nil || target != source || s.saveNote == "" {
+	if target, err := s.SaveInPlace(); err != nil || target != source || s.saveNote != "" {
 		t.Fatalf("the save answered %q, %v, note %q", target, err, s.saveNote)
+	}
+	if b, err := os.ReadFile(stray); err != nil || string(b) != "notes" {
+		t.Fatalf("the stray file reads %q, %v", b, err)
 	}
 }
 

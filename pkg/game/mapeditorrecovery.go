@@ -212,7 +212,8 @@ func (s *mapInspectionEdits) recoveryFiles() (string, map[string][]byte) {
 	case d == nil && s.model != nil:
 		m := w.Package.mission(b, w.ownPages(), s.place())
 		m.DialogueFiles = w.dialogueFiles()
-		lay(missionPackageFiles(w.Package.Title, w.Package.Manifest.Description, m, x.installGame(), x.pageLanguage(), s.labelsForSave(), s.recoveryPages()))
+		pages, _ := s.pagesForSave()
+		lay(missionPackageFiles(w.Package.Title, w.Package.Manifest.Description, m, x.installGame(), x.pageLanguage(), s.labelsForSave(), pages))
 		if rel, text, edited := s.editedSection(w); edited {
 			lay(map[string][]byte{rel: text})
 		}
@@ -281,31 +282,13 @@ func (s *mapInspectionEdits) recoveryMap() []byte {
 	return s.model.Bytes()
 }
 
-// recoveryPages is the open map's page tree, or, when its folder cannot be
-// read, the pages the editor holds over those its own file holds inside.
-func (s *mapInspectionEdits) recoveryPages() map[string][]byte {
-	if pages, err := s.exportPageTree("", nil); err == nil {
-		return pages
-	}
-	pages, _, _ := s.sourceTexts()
-	out := map[string][]byte{}
-	for name, b := range pages {
-		out[name] = b
-	}
-	if s.workspace != nil {
-		for name, b := range s.workspace.ownPages() {
-			out[s.inspector.pageLanguage()+"/"+name] = b
-		}
-	}
-	return out
-}
-
 // recoveryCompanions is the open map's pages, labels and dialogues beside its
 // path rel in a mod.
 func (s *mapInspectionEdits) recoveryCompanions(rel string) map[string][]byte {
 	place := mod.MissionPlace{Map: rel}
 	out := map[string][]byte{}
-	for name, b := range s.recoveryPages() {
+	pages, _ := s.pagesForSave()
+	for name, b := range pages {
 		out[place.Pages("")+"/"+name] = b
 	}
 	if labels := s.labelsForSave(); len(labels) > 0 {
@@ -377,12 +360,18 @@ func (m *editorMod) keepDiskFiles(files map[string][]byte) (copies map[string]st
 	return copies, drop, m.takeRecord()
 }
 
-// takeRecord reads the mod's ownership record again.
+// takeRecord reads the mod's ownership record again. A mod whose record is
+// gone from the disk is one the editor has no record of.
 func (m *editorMod) takeRecord() error {
 	if !m.owned {
 		return nil
 	}
 	b, err := os.ReadFile(filepath.Join(m.dir, editorPackageRecord))
+	if errors.Is(err, os.ErrNotExist) {
+		m.owned, m.ownershipRecord = false, nil
+		delete(m.snapshot, editorPackageRecord)
+		return nil
+	}
 	if err == nil {
 		m.ownershipRecord, m.snapshot[editorPackageRecord] = b, sha256.Sum256(b)
 	}

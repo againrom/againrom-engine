@@ -1474,30 +1474,33 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	// that can do neither writes nothing. A map whose row keeps no page files
 	// has only its names pages beside it; its edited text file goes into the
 	// mod holding the map.
-	c := mapCompanions{texts: s.sectionsForSave(), own: true, wrote: s.inspector.noteWrote, refused: func(err error) error {
-		s.saveProblems = s.noteProblem(s.saveProblems, err)
-		return nil
-	}}
+	c := mapCompanions{texts: s.sectionsForSave(), own: true, wrote: s.inspector.noteWrote}
 	kept := false
 	if (pageFiles || s.holdsNames()) && !s.TextsInside() {
 		_, kept, _ = s.sourceTexts()
-		if c.pages, err = s.pagesForSave(); err != nil {
-			if kept {
+		var unread error
+		c.pages, unread = s.pagesForSave()
+		ownFolder := sameSaveName(mapTextFolder(path), mapTextFolder(s.source))
+		if unread != nil || !overwrite && ownFolder {
+			if err := s.pagesOverFolder(path, &c, overwrite); err != nil && kept {
 				return "", s.textsKept(err)
+			} else if err != nil {
+				s.noteUnwritten(err)
+			} else if unread != nil && (s.workspace == nil || !ownFolder) {
+				s.noteUnwritten(unread) // the pages it could not read stay behind
 			}
-			s.noteUnwritten(err)
 		}
 	}
 	maps, grant := s.inspector.mapsFolder()
 	c.labels, c.dialogues = s.labelsForSave(), s.dialogueHeld()
-	labels, pages := c.labels, c.pages
+	labels := c.labels
 	target, err := s.writeEdited(path, b, &c, overwrite, grant)
 	if errors.As(err, new(textUnwritten)) && target != "" {
 		s.saveNote, s.unwritten, err = s.inspector.word("editor.save.eventtext"), err, nil
 	} else if errors.As(err, new(labelsUnwritten)) && target != "" {
 		s.noteUnwritten(err)
 		err = nil
-	} else if err != nil && len(pages) > 0 {
+	} else if err != nil {
 		if kept {
 			return "", s.textsKept(s.inspector.fenceRefusal(err, maps))
 		}
@@ -1505,6 +1508,7 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 		target, err = s.writeEdited(path, b, nil, overwrite, grant)
 	}
 	if err != nil {
+		s.saveNote, s.unwritten = "", nil
 		return "", s.inspector.fenceRefusal(err, maps)
 	}
 	if err := checkWritten(target, b); err != nil {
@@ -1541,6 +1545,11 @@ func (s *mapInspectionEdits) writeEdited(path string, b []byte, c *mapCompanions
 			drop()
 			return "", err
 		}
+	} else {
+		var err error
+		if drop, err = s.setTextsAside(path, grants...); err != nil {
+			return "", err
+		}
 	}
 	var target string
 	var err error
@@ -1572,13 +1581,85 @@ func (s *mapInspectionEdits) encodeForSave() ([]byte, error) {
 	return b, nil
 }
 
-// pagesForSave is the page tree the save writes beside the map. It answers
-// no pages and the reason when the texts folder cannot be read.
+// pagesForSave is the page tree a save writes with the map. When a folder of
+// it cannot be read it is the pages the editor holds over those the map's own
+// file holds inside, with the reason: that folder must keep its other files.
 func (s *mapInspectionEdits) pagesForSave() (map[string][]byte, error) {
-	if err := s.prepareWorkspace(); err != nil {
-		return nil, err
+	unread := s.prepareWorkspace()
+	if unread == nil && s.workspace != nil {
+		var tree map[string][]byte
+		if tree, unread = s.exportPageTree("", nil); unread == nil {
+			return tree, nil
+		}
 	}
-	return s.exportPageTree("", nil)
+	pages, _, _ := s.sourceTexts()
+	out := maps.Clone(pages)
+	if out == nil {
+		out = map[string][]byte{}
+	}
+	if s.workspace != nil {
+		for name, b := range s.workspace.ownPages() {
+			out[s.inspector.pageLanguage()+"/"+name] = b
+		}
+	}
+	return out, unread
+}
+
+// pagesOverFolder writes the pages of c one by one over the texts folder of
+// the map at path, outside a mod, and leaves none in c: writeEditedMapPages
+// swaps that folder whole, which would drop the files pagesForSave could not
+// read. A folder that is not there, or lies in a mod, stays with that writer.
+func (s *mapInspectionEdits) pagesOverFolder(path string, c *mapCompanions, overwrite bool) error {
+	root := ""
+	if s.inspector.archives != nil {
+		root = s.inspector.archives.Root
+	}
+	_, grant := s.inspector.mapsFolder()
+	_, target, err := editedMapTarget(root, s.source, path, overwrite, grant)
+	if err != nil {
+		return nil // the map's own write names it
+	}
+	folder := mapTextFolder(target)
+	if _, inMod := modFolderOf(target); inMod || !isDirectory(folder) {
+		return nil
+	}
+	pages := c.pages
+	c.pages = nil
+	return writeProjectCopy(folder, pages, grant)
+}
+
+// setTextsAside renames a texts folder that lies where a map new at path keeps
+// its own and belongs to another map: its pages neither become the new map's
+// nor are lost, and the save's note names the folder's new name. drop puts it
+// back when the save then fails.
+func (s *mapInspectionEdits) setTextsAside(path string, grants ...*runtimeProfileAccess) (drop func(), err error) {
+	drop = func() {}
+	root := ""
+	if s.inspector.archives != nil {
+		root = s.inspector.archives.Root
+	}
+	_, target, err := editedMapTarget(root, s.source, path, false, grants...)
+	if err != nil {
+		return drop, nil // the map's own write names it
+	}
+	folder := mapTextFolder(target)
+	if _, err := os.Lstat(folder); err != nil || sameSaveName(folder, mapTextFolder(s.source)) {
+		return drop, nil
+	}
+	aside := folder + ".disk-" + time.Now().Format("20060102-150405")
+	if err := os.Rename(folder, aside); err != nil {
+		return drop, err
+	}
+	s.diskKept = fmt.Sprintf(s.inspector.word("editor.save.textsaside"), folder, aside)
+	return func() {
+		_ = os.Rename(aside, folder)
+		s.diskKept = ""
+	}, nil
+}
+
+func isDirectory(path string) bool {
+	st, err := os.Stat(path)
+	return err == nil && st.IsDir()
 }
 
 // noteUnwritten records that the pages were not written, and why.

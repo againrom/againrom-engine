@@ -57,10 +57,7 @@ func (s *mapInspectionEdits) draftOpenMap(d *editorModDocument) (mod.MissionPlac
 	if err != nil {
 		return place, err
 	}
-	pages, err := s.exportPageTree("", nil)
-	if err != nil {
-		return place, err
-	}
+	pages, _ := s.pagesForSave()
 	for name, b := range pages {
 		d.Files[place.Pages("")+"/"+name] = bytes.Clone(b)
 	}

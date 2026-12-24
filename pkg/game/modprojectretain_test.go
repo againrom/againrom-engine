@@ -343,7 +343,7 @@ func TestProjectFilesShareSiblingStagingAndRollback(t *testing.T) {
 	}
 }
 
-func TestMapSaveAsIntoAModWritesAndReportsWhatTheGameRefuses(t *testing.T) {
+func TestMapSaveAsIntoAModWritesWhateverTheGameRefusesOfTheMod(t *testing.T) {
 	for _, broken := range []bool{false, true} {
 		t.Run(strconv.FormatBool(broken), func(t *testing.T) {
 			s, dir := modSpeakerProject(t)
@@ -356,8 +356,8 @@ func TestMapSaveAsIntoAModWritesAndReportsWhatTheGameRefuses(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if p := s.SaveProblems(); broken != (len(p) == 1 && strings.Contains(p[0].Text, "synthetic refusal")) {
-				t.Fatalf("problems of the save: %v", p)
+			if p := s.SaveProblems(); len(p) != 0 {
+				t.Fatalf("the save names another part of the mod: %v", p)
 			}
 			data, err := os.ReadFile(target)
 			if err != nil || !bytes.Equal(data, s.model.Bytes()) {

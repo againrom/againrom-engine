@@ -213,7 +213,7 @@ func TestEditorStructureNameInBothViewsAndGames(t *testing.T) {
 				if _, err := s.SaveInPlace(); err != nil {
 					t.Fatal(err)
 				}
-				if s.SaveNote() != "" && names == "" || s.SaveNote() == "" && names != "" {
+				if s.SaveNote() != "" {
 					t.Fatalf("the save notes %q", s.SaveNote())
 				}
 				if b, err := os.ReadFile(filepath.Join(mapTextFolder(file), foreign)); err != nil || string(b) != "mine" {

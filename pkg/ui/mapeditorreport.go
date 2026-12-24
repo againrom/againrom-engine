@@ -217,7 +217,7 @@ func (e *MapEditor) refreshBarReport() {
 
 // afterSave shows the findings of the map or the mod just saved and answers
 // how many are errors.
-func (e *MapEditor) afterSave() (errs int) {
+func (e *MapEditor) afterSave() int {
 	var rows []InspectionFinding
 	if c, ok := e.checker(); ok {
 		rows = c.Report()
@@ -230,15 +230,12 @@ func (e *MapEditor) afterSave() (errs int) {
 			}
 		}
 	}
-	if len(rows) > 0 {
-		var warnings int
-		errs, warnings = CountFindings(rows)
-		note := fmt.Sprintf(e.word("editor.report.saved.warnings"), warnings)
-		if errs > 0 {
-			note = fmt.Sprintf(e.word("editor.report.saved.errors"), errs, warnings)
-		}
-		e.openReport(rows, note, nil)
+	errs, warnings := CountFindings(rows)
+	if errs > 0 {
+		e.openReport(rows, fmt.Sprintf(e.word("editor.report.saved.errors"), errs, warnings), nil)
 		e.report.outcome = e.word("editor.report.saved")
+	} else if e.report.outcome == e.word("editor.report.saved") {
+		e.closeReport() // the errors of an earlier save are gone
 	}
 	return errs
 }

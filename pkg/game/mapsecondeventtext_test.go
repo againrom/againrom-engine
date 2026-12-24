@@ -222,8 +222,8 @@ func TestSecondMapEditedMissionTextSavesIntoTheMod(t *testing.T) {
 	if err := os.WriteFile(other, []byte("#event7\r\nTheirs.\r\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := host.SaveAs(filepath.Join(held, "maps", "m10.alm")); err == nil || !strings.Contains(err.Error(), "files/en/main/text/mission10.txt") {
-		t.Fatalf("a save over another file of the mod is not refused: %v", err)
+	if _, err := host.SaveAs(filepath.Join(held, "maps", "m10.alm")); err != nil || !host.Dirty() || !strings.Contains(host.SaveNote(), "files/en/main/text/mission10.txt") {
+		t.Fatalf("a map whose text file the mod holds: %v, dirty %v, note %q", err, host.Dirty(), host.SaveNote())
 	}
 	if b, _ := os.ReadFile(other); string(b) != "#event7\r\nTheirs.\r\n" {
 		t.Fatalf("the mod's own file became %q", b)

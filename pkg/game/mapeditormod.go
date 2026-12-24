@@ -321,6 +321,7 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte, left ...func(d *edit
 	extended := map[string]bool{m.Key: s.model != nil && s.model.Profile().Extended}
 	if len(left) != 0 {
 		if _, err := writeHeld(mod.MissionsFile, d.Source, d.data()); err != nil {
+			m.MapBytes, m.TextFiles = bytes.Clone(b), s.workspace.ownPages()
 			return finish(m, none) // the rows on the disk keep naming their files
 		}
 	}

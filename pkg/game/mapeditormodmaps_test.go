@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -154,13 +153,13 @@ func TestEditorListsAndOpensEveryMapOfTheMod(t *testing.T) {
 			}
 
 			// Save writes the unused map at its own path and adds no row.
-			// A row with no file is written too, and the report names it.
+			// Another row with no file is nothing to it and is not named.
 			before := tree(t, dir)
 			if err := pastNotice(e, "saveas"); err != nil {
 				t.Fatal("a save with a row's map missing:", err)
 			}
-			if !slices.ContainsFunc(spare.SaveProblems(), func(f ui.InspectionFinding) bool { return strings.Contains(f.Text, "m3:") }) {
-				t.Fatalf("the saved mod's problems do not name m3: %v", spare.SaveProblems())
+			if p := spare.SaveProblems(); hasError(p) {
+				t.Fatalf("the save names another part of the mod: %v", p)
 			}
 			after := tree(t, dir)
 			if after["maps/spare.alm"] == before["maps/spare.alm"] || after["data/missions.toml"] != before["data/missions.toml"] {

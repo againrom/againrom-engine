@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 )
@@ -88,8 +89,9 @@ func TestSaveKeepsTheWorkWhateverRefusesIt(t *testing.T) {
 		save  func(*mapInspectionEdits, string) (string, error)
 		copy  bool // the work goes into a recovery copy and stays unsaved
 		part  bool // the map is written and the rows stay unsaved, with a copy
+		own   bool // the save reports it: an error of the open map itself
 	}{
-		{name: "error of the map", plant: func(t *testing.T, f *testPlayFixture, s *mapInspectionEdits, folder string) {
+		{name: "error of the map", own: true, plant: func(t *testing.T, f *testPlayFixture, s *mapInspectionEdits, folder string) {
 			f.x.rules = []mapRule{{ID: "always", Error: true, run: func(*mapCheck) []mapHit { return []mapHit{{Text: "an error"}} }}}
 			s.reported = nil
 		}},
@@ -113,9 +115,10 @@ func TestSaveKeepsTheWorkWhateverRefusesIt(t *testing.T) {
 			d.Missions = append(d.Missions, row)
 			s.workspaceImage = workspaceBytes(s.workspace)
 		}},
-		{name: "refused id", copy: true, plant: func(t *testing.T, f *testPlayFixture, s *mapInspectionEdits, folder string) {
+		{name: "refused id", part: true, plant: func(t *testing.T, f *testPlayFixture, s *mapInspectionEdits, folder string) {
 			s.workspace = cloneWorkspace(s.workspace)
 			s.workspace.Package.ID = "BAD ID"
+			s.workspaceImage = workspaceBytes(s.workspace)
 		}},
 		{name: "folder of another name", copy: true, save: func(s *mapInspectionEdits, folder string) (string, error) {
 			return s.settleSave(s.saveWorkspacePackage(filepath.Join(filepath.Dir(folder), "other"), packageSaveOptions{save: true}))
@@ -153,7 +156,7 @@ func TestSaveKeepsTheWorkWhateverRefusesIt(t *testing.T) {
 				if err != nil {
 					t.Fatalf("the save is refused: %v", err)
 				}
-				if e.Dirty() != tc.part || len(s.SaveProblems())+len(s.Report()) == 0 {
+				if e.Dirty() != tc.part || hasError(s.SaveProblems()) != tc.own {
 					t.Fatalf("dirty %v, note %q, problems %v", e.Dirty(), s.SaveNote(), s.SaveProblems())
 				}
 				if b, err := os.ReadFile(target); err != nil || !bytes.Equal(b, want) {
@@ -168,6 +171,12 @@ func TestSaveKeepsTheWorkWhateverRefusesIt(t *testing.T) {
 					if len(kept) != 1 || !strings.Contains(s.SaveNote(), kept[0]) {
 						t.Fatalf("the other program's file is kept as %q, note %q", kept, s.SaveNote())
 					}
+				}
+				if tc.name == "refused id" {
+					if s.MapDirty() || !strings.Contains(s.SaveNote(), f.x.recovery) {
+						t.Fatalf("map dirty %v, note %q", s.MapDirty(), s.SaveNote())
+					}
+					return
 				}
 				if tc.part {
 					rows := tree(t, f.x.recovery)["workspace/"+mod.MissionsFile+".unfinished"]
@@ -352,5 +361,107 @@ func TestSaveAsIntoTheOpenModIsNoLastSave(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(kept[0]); string(b) != "another program's map" {
 		t.Fatalf("the kept copy reads %q", b)
+	}
+}
+
+// A save of one map writes that map and answers nothing else, whatever another
+// mission of the mod lacks: the record still names the files of a map deleted
+// from the disk, and another mission has no map. The pages of another mission do
+// not enter the map that holds its texts inside, and a second save changes no
+// byte.
+func TestSaveOfOneMapDoesNotDependOnTheRestOfTheMod(t *testing.T) {
+	f, e, s, folder := savedWork(t)
+	if _, err := s.ExtendScript(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetTextsInside(true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveIntoMod(); err != nil || e.Dirty() {
+		t.Fatalf("the first save: %v, note %q", err, s.SaveNote())
+	}
+	record := filepath.Join(folder, editorPackageRecord)
+	old, err := missionPackageOwnership(folder, editorPackageRecord, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lang := s.inspector.pageLanguage()
+	other := "maps/124.text/" + lang + "/tips01.txt"
+	writeTestPlayInput(t, filepath.Join(folder, filepath.FromSlash(other)), []byte("another mission"))
+	old = append(old, other, "maps/125.alm", "maps/125.text/"+lang+"/briefing.txt")
+	writeTestPlayInput(t, record, testPlayRecordBytes(old))
+	rows, err := os.ReadFile(filepath.Join(folder, filepath.FromSlash(mod.MissionsFile)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows = append(rows, "\n[[mission]]\nkind = \"campaign\"\nkey = \"gone\"\nnumber = 125\nmap = \"maps/125.alm\"\n"...)
+	writeTestPlayInput(t, filepath.Join(folder, filepath.FromSlash(mod.MissionsFile)), rows)
+	source := s.source
+	for _, first := range []bool{true, false} { // the mod is opened before the map, or follows it
+		x := &MapInspector{archives: f.x.archives, tiles: f.x.tiles, font: f.x.font, testPlay: f.x.testPlay}
+		if first {
+			if err := x.SetMod(folder); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e := x.Editor()
+		if err := e.Open(source); err != nil {
+			t.Fatal(err)
+		}
+		s := e.Document().Edits.(*mapInspectionEdits)
+		before := tree(t, folder)
+		if target, err := s.SaveIntoMod(); err != nil || !sameSaveName(target, source) || s.SaveNote() != "" || len(s.SaveProblems()) != 0 {
+			t.Fatalf("a save with nothing changed: %q, %v, note %q, problems %v", target, err, s.SaveNote(), s.SaveProblems())
+		}
+		for name, b := range tree(t, folder) {
+			if before[name] != b {
+				t.Fatalf("a save with nothing changed wrote %s", name)
+			}
+		}
+		page := "Changed page"
+		if first {
+			page = "Changed first"
+		}
+		if _, err := s.SetWorkspaceField("pages", "page", "event01.txt"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.SetWorkspaceField("pages", "body", page); err != nil {
+			t.Fatal(err)
+		}
+		if target, err := s.SaveIntoMod(); err != nil || !sameSaveName(target, source) || e.Dirty() || s.SaveNote() != "" || len(s.SaveProblems()) != 0 {
+			t.Fatalf("the save: %q, %v, dirty %v, note %q, problems %v", target, err, e.Dirty(), s.SaveNote(), s.SaveProblems())
+		}
+		b, err := os.ReadFile(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pages, inside, err := alm.TextsOf(b)
+		if err != nil || !inside || string(pages[lang+"/event01.txt"]) != page || pages[lang+"/tips01.txt"] != nil {
+			t.Fatalf("the texts inside the map: %v %v %q", inside, err, pages)
+		}
+		if left, _ := os.ReadDir(filepath.Join(x.MapsFolder(), editorRecoveryFolder)); len(left) != 0 {
+			t.Fatal("a whole save left a recovery copy")
+		}
+	}
+	// A mod that does not open at all takes the map just the same.
+	writeTestPlayInput(t, filepath.Join(folder, filepath.FromSlash(mod.ManifestName)), []byte("id = \n"))
+	x := &MapInspector{archives: f.x.archives, tiles: f.x.tiles, font: f.x.font, testPlay: f.x.testPlay}
+	e = x.Editor()
+	if err := e.Open(source); err != nil {
+		t.Fatal(err)
+	}
+	s = e.Document().Edits.(*mapInspectionEdits)
+	if _, err := s.SetWorkspaceField("metadata", "name", "Alone"); err != nil {
+		t.Fatal(err)
+	}
+	if target, err := s.SaveInPlace(); err != nil || x.mod != nil || !sameSaveName(target, source) || e.Dirty() || s.SaveNote() != "" {
+		t.Fatalf("a map of a mod that does not open: %q, %v, note %q", target, err, s.SaveNote())
+	}
+	want, err := s.mapBytes(mapSave)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(source); err != nil || !bytes.Equal(b, want) {
+		t.Fatalf("the saved map: %v", err)
 	}
 }

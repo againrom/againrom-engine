@@ -23,16 +23,16 @@ import (
 	"againrom/pkg/words"
 )
 
+// exportPageTree is the page tree of the open map: the pages recorded in
+// folder, those of its place in the open mod, of the folder beside its file and
+// of the file itself, under the pages the editor holds.
 func (s *mapInspectionEdits) exportPageTree(folder string, recorded []string) (map[string][]byte, error) {
 	files := map[string][]byte{}
-	// Recorded pages lie under the old test play root or beside a recorded map.
-	readRecorded := func(dir string, names []string) error {
-		roots := []string{testPlayTexts + "/"}
-		for _, name := range names {
-			if ext := filepath.Ext(name); mod.IsMissionFile(name) && (ext == mod.MapExt || ext == mod.ExtendedMapExt) {
-				roots = append(roots, mod.MissionPlace{Map: name}.Pages("")+"/")
-			}
-		}
+	// The record names the pages of every map of the mod. This map's lie under
+	// the old test play root or beside the map own; a recorded file that is
+	// gone from the disk has no page to give.
+	readRecorded := func(dir, own string, names []string) error {
+		roots := []string{testPlayTexts + "/", mod.MissionPlace{Map: own}.Pages("") + "/"}
 		for _, name := range names {
 			i := slices.IndexFunc(roots, func(root string) bool { return strings.HasPrefix(name, root) })
 			if i < 0 {
@@ -40,6 +40,9 @@ func (s *mapInspectionEdits) exportPageTree(folder string, recorded []string) (m
 			}
 			rel := strings.TrimPrefix(name, roots[i])
 			if !pageTreeName(rel) {
+				continue
+			}
+			if _, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(name))); errors.Is(err, os.ErrNotExist) {
 				continue
 			}
 			b, _, err := mod.ReadInside(dir, name)
@@ -50,7 +53,7 @@ func (s *mapInspectionEdits) exportPageTree(folder string, recorded []string) (m
 		}
 		return nil
 	}
-	if err := readRecorded(folder, recorded); err != nil {
+	if err := readRecorded(folder, s.place().Map, recorded); err != nil {
 		return nil, err
 	}
 	x := s.inspector
@@ -61,7 +64,7 @@ func (s *mapInspectionEdits) exportPageTree(folder string, recorded []string) (m
 				if err != nil {
 					return nil, err
 				}
-				if err := readRecorded(x.mod.dir, names); err != nil {
+				if err := readRecorded(x.mod.dir, entry.Map, names); err != nil {
 					return nil, err
 				}
 			} else if entry.Texts != "" {
@@ -76,7 +79,11 @@ func (s *mapInspectionEdits) exportPageTree(folder string, recorded []string) (m
 		}
 	}
 	if source, ok := mapHostPath(ui.ParseMapSource(s.source), x.archives); ok {
-		if err := readPageTree(filepath.Dir(source), filepath.Base(mapTextFolder(source)), files, true, x.pageLanguage()); err != nil {
+		// Outside a mod the save swaps the folder whole, so a file it cannot
+		// carry is named; in a mod, and with the pages inside the map, that file
+		// stays where it is.
+		_, inMod := modFolderOf(source)
+		if err := readPageTree(filepath.Dir(source), filepath.Base(mapTextFolder(source)), files, !inMod && !s.TextsInside(), x.pageLanguage()); err != nil {
 			return nil, err
 		}
 	}

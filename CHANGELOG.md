@@ -316,6 +316,7 @@ modder or developer can notice gets no entry.
 
 ### For map makers and modders
 
+- [BASE] In the map editor, saving a map of a mod now always writes that map and its texts, whatever is wrong with the other missions, items or texts of the mod, and says only that it is saved. Before, one map was not saved because the briefing of another, deleted mission was missing.
 - [BASE] A Shooting skill set on a unit in the map now works when it is the only skill set there. Before, the game ignored it.
 - [BASE] In the map editor, choosing another record, a list row or a panel button now applies what is typed in the open window. Before, it was dropped without a word; a value the window refuses now stays there with the reason.
 - [BASE] The map editor no longer closes with all unsaved work when Ctrl+S, Tab or Ctrl+O is refused in the mod window. Ctrl+S also works while a text field is being typed in, a save takes in the text typed in the open window, and closing asks about such text.
@@ -432,6 +433,7 @@ modder or developer can notice gets no entry.
 - [BASE] The file update.lst in the game folder now also makes sounds and speech be read from the folder.
 - [BASE] The map editor always saves: it asks nothing, lists the errors after the save, and work that cannot be written in its place goes into a recovery copy it names. The top bar always shows whether the work is saved. Before, one error, a file changed on the disk or a Save as into the open mod refused every later save.
 - [BASE] The map editor now keeps a recovery copy of unsaved work every five minutes, and after a crash or a power cut the next start offers to open it. Before, the work since the last save was lost.
+- [BASE] In the map editor, saving a map of a mod now always writes that map and its texts, whatever is wrong with the other missions, items or texts of the mod, and says only that it is saved. Before, one map was not saved because the briefing of another, deleted mission was missing.
 
 ### For developers
 

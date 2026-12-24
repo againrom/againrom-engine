@@ -366,7 +366,7 @@ func TestMapEditorWorkspaceSavesWhatTheLoaderRefuses(t *testing.T) {
 	if _, err := s.SaveIntoMod(); err != nil {
 		t.Fatalf("a package the loader refuses is not saved: %v", err)
 	}
-	if !hasError(s.SaveProblems()) || e.Dirty() || reflect.DeepEqual(before, tree(t, folder)) {
+	if e.Dirty() || reflect.DeepEqual(before, tree(t, folder)) {
 		t.Fatalf("dirty %v problems %v", e.Dirty(), s.SaveProblems())
 	}
 	if entries, _ := os.ReadDir(filepath.Dir(folder)); len(entries) != 1 {

@@ -103,16 +103,14 @@ func TestMapPagesWriteFenceAndCollisions(t *testing.T) {
 	}
 	dir := t.TempDir()
 	writeTestPlayInput(t, filepath.Join(dir, "taken.text", "en", "event01.txt"), []byte("Keep"))
-	before = tree(t, dir)
-	// The map file is written; the folder beside it that is not ours is left
-	// as it was, and the save names the pages it did not write.
-	if _, err := s.SaveAs(filepath.Join(dir, "taken.alm")); err != nil || s.SaveNote() == "" || !s.Dirty() {
+	// The map and its pages are written; the folder that is not ours is kept
+	// whole under the name the note gives.
+	if _, err := s.SaveAs(filepath.Join(dir, "taken.alm")); err != nil || s.Dirty() {
 		t.Fatalf("page collision lost the map: %v note %q", err, s.SaveNote())
 	}
-	after := tree(t, dir)
-	delete(after, "taken.alm")
-	if !reflect.DeepEqual(before, after) {
-		t.Fatalf("page collision changed the existing folder: %v", after)
+	kept, _ := filepath.Glob(filepath.Join(dir, "taken.text.disk-*"))
+	if len(kept) != 1 || !strings.Contains(s.SaveNote(), kept[0]) || tree(t, kept[0])["en/event01.txt"] != "Keep" || tree(t, filepath.Join(dir, "taken.text"))["en/event01.txt"] != "Page" {
+		t.Fatalf("page collision: the folder is kept as %q, note %q", kept, s.SaveNote())
 	}
 	if _, err := s.SaveAs(filepath.Join(dir, "free.alm")); err != nil {
 		t.Fatalf("outside-install loss control: %v", err)
@@ -219,13 +217,22 @@ func TestMapPagesOtherLanguageFillsAndSaveAsKeepsTree(t *testing.T) {
 	}
 }
 
-func TestMapPagesEmptySaveAsRefusesStaleTree(t *testing.T) {
+// A new map saved beside the texts folder another map left is written, takes
+// none of its pages, and the folder is kept whole under another name.
+func TestMapPagesSaveAsSetsAStaleTreeAside(t *testing.T) {
 	_, e := workspaceFixture(t)
 	dir := t.TempDir()
 	writeTestPlayInput(t, filepath.Join(dir, "stale.text", "en", "event01.txt"), []byte("Another map"))
-	before := tree(t, dir)
-	if _, err := e.Document().Edits.(*mapInspectionEdits).SaveAs(filepath.Join(dir, "stale.alm")); err == nil || !reflect.DeepEqual(before, tree(t, dir)) {
-		t.Fatalf("empty SaveAs adopted or changed stale tree: %v", err)
+	s := e.Document().Edits.(*mapInspectionEdits)
+	if _, err := s.SaveAs(filepath.Join(dir, "stale.alm")); err != nil || s.Dirty() {
+		t.Fatalf("the save beside a stale tree: %v, dirty %v", err, s.Dirty())
+	}
+	kept, _ := filepath.Glob(filepath.Join(dir, "stale.text.disk-*"))
+	if len(kept) != 1 || !strings.Contains(s.SaveNote(), kept[0]) || !reflect.DeepEqual(tree(t, kept[0]), map[string]string{"en/event01.txt": "Another map"}) {
+		t.Fatalf("the stale tree is kept as %q, note %q", kept, s.SaveNote())
+	}
+	if got := tree(t, filepath.Join(dir, "stale.text")); len(got) != 0 {
+		t.Fatalf("the new map took the pages %q", got)
 	}
 }
 

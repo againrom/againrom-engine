@@ -15,7 +15,7 @@ func TestRefusedModSaveKeepsEditsAndSaveAsWritesThem(t *testing.T) {
 	if _, err := s.AddRecord(ui.InspectionNewRecord{Kind: "Message"}); err != nil {
 		t.Fatal(err)
 	}
-	s.inspector.mod = &editorMod{dir: t.TempDir(), id: "x"}
+	s.inspector.mod = &editorMod{dir: filepath.Join(t.TempDir(), "gone"), id: "x"}
 	model, pages := bytes.Clone(s.model.Bytes()), len(s.workspace.Pages)
 	if !s.Dirty() || pages != 1 {
 		t.Fatal("setup", s.Dirty(), pages)

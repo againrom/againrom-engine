@@ -155,15 +155,15 @@ func TestSaveAsWithAnErrorShowsTheReportAndKeepsItOnScreen(t *testing.T) {
 	if _, open := e.ReportOpen(); !open {
 		t.Fatal("scrolling closed the report")
 	}
-	// The same save of a map without errors goes ahead and lists the warnings.
+	// The same save of a map without errors says it is saved and nothing else.
 	edits.rows, edits.dirty = reportRows[3:], true
 	_ = e.Key("saveas")
 	e.TextInput("out.alm")
 	if err := e.Key("enter"); err != nil || e.Dirty() || e.doc.Source != "out.alm" {
 		t.Fatalf("Save As: %v dirty %v source %q", err, e.Dirty(), e.doc.Source)
 	}
-	if rows, open := e.ReportOpen(); !open || len(rows) != 1 || !strings.HasPrefix(e.report.note, "Saved with 1 warnings") {
-		t.Fatalf("open %v rows %d note %q", open, len(rows), e.report.note)
+	if rows, open := e.ReportOpen(); open || e.saveNote != "" {
+		t.Fatalf("open %v rows %d note %q", open, len(rows), e.saveNote)
 	}
 	// A map with no finding saves and shows no report.
 	edits.rows = nil
@@ -202,7 +202,7 @@ func TestSaveIntoAModWithAnErrorShowsTheReport(t *testing.T) {
 	if err := e.Key("saveas"); err != nil || e.doc.Source != "mods/x/map.alm" {
 		t.Fatalf("Save: %v source %q", err, e.doc.Source)
 	}
-	if rows, open := e.ReportOpen(); !open || len(rows) != 1 {
+	if rows, open := e.ReportOpen(); open {
 		t.Fatalf("warnings after the save: open %v rows %d", open, len(rows))
 	}
 }

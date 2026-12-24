@@ -367,8 +367,9 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 type packageSaveOptions struct {
 	manifestOnly bool
 	placed       bool // the caller gave the open map its place (placeOpenMap)
-	// save is a Save of the user's: what the game would refuse is written and
-	// reported (SaveProblems). Without it the package is refused.
+	// save is a Save of the user's: no check of the mod is asked, and what the
+	// game would refuse of the open map is written and reported
+	// (SaveProblems). Without it the package is refused.
 	save bool
 }
 
@@ -465,10 +466,10 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	// The texts of a map outside the mod are saved with its own file alone.
 	outside, texts := !opts.manifestOnly && s.unplacedMap(), s.savedWorkspace
 	for _, page := range workspaceScopes {
-		if page.rows == nil {
+		if page.rows == nil || opts.save {
 			continue
 		}
-		if err := refuse(s.modRowsGate(*page.rows)); err != nil {
+		if err := s.modRowsGate(*page.rows); err != nil {
 			return "", err
 		}
 	}
@@ -508,12 +509,9 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	}
 	// A save with a map writes the guest mission test play makes of it; a
 	// mod with no map open writes its pages alone.
-	if len(b) > 0 {
-		if err := s.TestPlayRefusal(); err != nil && !opts.save {
+	if len(b) > 0 && !opts.save {
+		if err := s.TestPlayRefusal(); err != nil {
 			return "", err
-		} else if err != nil {
-			// The mod is whole; it only has no test play.
-			problems = append(problems, ui.InspectionFinding{Rule: "mission-build", Text: err.Error()})
 		}
 	}
 	p := s.workspace.Package
@@ -545,7 +543,6 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		if opts.save {
 			files, missions, m, layout, err = s.retainedPackageFiles(b, func(d *editorModDocument, rel string, err error) {
 				rowsLeft, s.unwritten = cloneWorkspace(s.workspace), err
-				_ = refuse(err)
 				s.addSaveNote(fmt.Sprintf(x.word("editor.save.rowsleft"), rel, x.inLanguage(err), rel+".unfinished"))
 			})
 		} else {
@@ -567,8 +564,8 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 			files[rel] = text
 		}
 	}
-	if len(missions) > 0 {
-		if err := refuse(x.checkMissionSet(missions, projectView(nil, files))); err != nil {
+	if len(missions) > 0 && !opts.save {
+		if err := x.checkMissionSet(missions, projectView(nil, files)); err != nil {
 			return "", err
 		}
 	}
@@ -583,8 +580,10 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	pagesRoot := mod.MissionPlace{Map: m.Map}.Pages("") + "/"
 	if !opts.manifestOnly && s.workspace.Project == nil && m.Map != "" {
 		pages, err := s.exportPageTree(folder, old)
-		if err != nil {
+		if err != nil && !opts.save {
 			return "", err
+		} else if err != nil {
+			pages, _ = s.pagesForSave()
 		}
 		for name := range files {
 			if strings.HasPrefix(name, pagesRoot) {
@@ -612,11 +611,9 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	wrote := map[string][]byte{}
 	plan := missionPackagePlan{Check: x.admitMissionPackage, Expected: missions, Word: x.word, Owned: true, Wrote: func(files map[string][]byte) { wrote = files }}
 	if opts.save {
-		plan.Refused = refuse
+		plan.Unchecked = true
 		plan.Kept = func(rel, copy string) {
-			note := fmt.Sprintf(x.word("editor.save.diskcopy"), rel, copy)
-			problems = append(problems, ui.InspectionFinding{Rule: "disk-copy", Text: note})
-			s.addSaveNote(note)
+			problems = append(problems, s.noteDiskCopy(rel, copy))
 		}
 	}
 	if s.workspace.Project != nil {

@@ -38,17 +38,14 @@ func (s *mapInspectionEdits) SetTextsInside(on bool) (said error) {
 }
 
 // withTexts is b with the map's pages in its texts record when the switch is
-// on, else b: the page tree pagesForSave gives the folder writer. A map that
+// on, else b: the page tree of pagesForSave. A map that
 // with the record is over the size mod.Mission.ReadTexts reads is refused:
 // the game would read no page from it.
 func (s *mapInspectionEdits) withTexts(b []byte) ([]byte, error) {
 	if !s.TextsInside() {
 		return b, nil
 	}
-	pages, err := s.pagesForSave()
-	if err != nil {
-		return nil, err
-	}
+	pages, _ := s.pagesForSave()
 	out, err := alm.AppendTextsRecord(b, pages)
 	if err == nil && len(out) > mod.MaxFileBytes {
 		return nil, fmt.Errorf(words.For(s.inspector.pageLanguage()).Text("editor.save.textsinside.size"), len(out), mod.MaxFileBytes)

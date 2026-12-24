@@ -146,7 +146,7 @@ new with pages $T/p.alm: ok
   p.text/en/briefing.txt 5 -rw------- "brief"
   p.text/title.txt 4 -rw------- "name"
   p.variables 10 -rw------- "labels-one"
-new over existing pages: error fence=false Page output needs a new folder: $T/p.text
+new over existing pages: error fence=false create new map: open $T/p.alm: The file exists.
 save over with pages $T/p.alm: ok
   p.alm 5 -rw------- "pmap3"
   p.text/
