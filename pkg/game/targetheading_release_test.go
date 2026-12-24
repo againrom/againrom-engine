@@ -35,6 +35,9 @@ func TestReleaseAttackersTurnToTheOriginalsHeading(t *testing.T) {
 			attacker := cleanResistanceWitnessEntity(tc.attacker, 0, arena.cx-4, arena.cy-2)
 			attacker.PostX, attacker.PostY = attacker.X, attacker.Y
 			attacker.Owner = 2
+			// The pass that reads the order steps a creature at its authored
+			// thresholds back from an enemy two cells away. This one stands.
+			attacker.Withdraw, attacker.Wimpy = 0, 0
 			targetHeadingBind(&attacker)
 			hero.HP, hero.MaxHP = 1_000_000, 1_000_000
 			victim := &hero

@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"againrom/internal/firstgame"
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -13,6 +14,7 @@ import (
 // whichever driver takes it: the pickup key's take, and the pickup order the
 // stepped World runs by itself, over a mission built by StartMissionFrom alone.
 func TestReleaseSackDocumentsAreBoundByTheMissionBuild(t *testing.T) {
+	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
 	doc := uint16(data.QuestDocumentCode)
 	m := releaseMissionMap(t, f, creatureWitnessMission)

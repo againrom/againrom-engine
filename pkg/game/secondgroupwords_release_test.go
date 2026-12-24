@@ -47,7 +47,7 @@ func (g secondEntryGroup) words() (ai [0x4c]uint8) {
 // the second game anew and compares each Group's words with the original's
 // save of the same entry. The gate +0x45 is compared after the first group
 // turn: the original recounts it as the units are admitted, this engine at
-// that turn, and holds two sleeping Groups awake there (DIV-4471).
+// that turn. The Groups that still differ are in DIV-4471.
 func TestReleaseSecondMissionTenGroupWordsAreTheOriginals(t *testing.T) {
 	f := secondGameFront(t)
 	app := f.App("mission 10 groups")
@@ -84,7 +84,7 @@ func TestReleaseSecondMissionTenGroupWordsAreTheOriginals(t *testing.T) {
 		sim.Step(f.live.world, nil)
 	}
 	for i, g := range read() {
-		if want := secondEntryGroups[i].gate; g.AI[0x45] != want && i != 9 && i != 10 {
+		if want := secondEntryGroups[i].gate; g.AI[0x45] != want {
 			t.Errorf("Group %d of owner %d: +0x45 = %d after the first group turn, want %d", i, g.Owner.Owner, g.AI[0x45], want)
 		}
 	}

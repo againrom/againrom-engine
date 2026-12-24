@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"maps"
 	"testing"
 
 	"againrom/internal/firstgame"
@@ -275,6 +276,10 @@ func cityMageBookWitness(t *testing.T, f *FrontEnd, app *ui.App, store SaveStore
 		f, app, store = cold, coldApp, coldStore
 	}
 
+	// A LOAD builds the ids from the file, an uninterrupted town keeps the marks
+	// the last mission left (TAVERN-153). From one set the worlds are the same.
+	loaded, loadedIDs := f.Town.tavernIDs, maps.Clone(f.Town.partyIDs)
+	live.Town.tavernIDs, live.Town.partyIDs = loaded.Clone(), loadedIDs
 	for i, target := range []*FrontEnd{live, f} {
 		if err := []*ui.App{liveApp, app}[i].OpenMission(target.MissionOpener(target.Town.Chapter())); err != nil {
 			t.Fatal(err)

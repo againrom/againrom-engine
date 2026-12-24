@@ -113,6 +113,9 @@ func TestReleaseSecondCampaignStoneCurseAndSummonSurviveSAVEAndColdLOAD(t *testi
 	// cold LOAD equals the saved World in every actor field and holds the
 	// creature outside the summoned cap (R2-ENGINE-776); the two streams
 	// part at the next world pass, which draws for the saved World's key.
+	// The LOAD gives the party's units, the creature too, the thresholds of the
+	// program's Retreat setting (R2-ENGINE-613, R2-ENGINE-1499).
+	mw.world.SetRetreatMode(mw.localSlot, int32(f.labels.retreat))
 	assertCurrentActorsEqual(t, mw.world, cold.live.world, "cold LOAD")
 	// Beyond the actors, the saved World and its cold LOAD hold the same
 	// effect records (the curse's remaining time, caster, kind and magnitude

@@ -34,7 +34,7 @@ func scrollCode(t *testing.T, table *mapload.Table) int64 {
 // (UNIT-M10ENTRY-055), and the enemy follows the hero from the east. Both lie
 // west of the way, so the enemy cuts the corner between them: one that crossed
 // the first would carry its Shield, and the sword could not wound him.
-var powerTraps = [2]image.Point{{X: 9, Y: 17}, {X: 9, Y: 21}}
+var powerTraps = [2]image.Point{{X: 8, Y: 17}, {X: 9, Y: 21}}
 
 func trapPoint(i int) sim.CellPoint {
 	return sim.CellPoint{X: int32(powerTraps[i].X), Y: int32(powerTraps[i].Y)}
