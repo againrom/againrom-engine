@@ -67,9 +67,12 @@ func (a *App) diplomacyScroll() (scrollOwner, bool) {
 }
 
 // diplomacyFrame is the window's frame for a bar count: the first game's seven bars make
-// it 360 tall and each bar more adds one pitch.
+// it 360 tall and more bars add the whole frame tiles that hold them, for the
+// dialog base cuts a part of a tile off.
 func diplomacyFrame(bars int) dialogGeometry {
-	return newDialogGeometry(584, 360+(bars-diplomacyBaseBars)*diplomacyBarPitch)
+	const h = 360
+	more := (bars - diplomacyBaseBars) * diplomacyBarPitch
+	return newDialogGeometry(584, h+(more+dialogSnapTileH-1)/dialogSnapTileH*dialogSnapTileH)
 }
 
 // diplomacyBars is how many player bars the window shows, seven others and
@@ -86,7 +89,7 @@ const (
 	diplomacyBarPitch  = 30
 	diplomacyBarH      = 28
 	diplomacyBarLeft   = 28
-	diplomacyButtonTop = 292
+	diplomacyButtonUp  = 60 // the buttons' top above the frame body's bottom
 	diplomacyCheck     = 24
 )
 
@@ -211,7 +214,7 @@ func (f *flow) diplomacyHeader() string {
 	if len(spaceWords(header)) != len(diplomacyColumns) {
 		return header
 	}
-	visible := f.words.Engine.Text("diplomacy.visible")
+	visible := f.menuWord("diplomacy.visible")
 	word := 0
 	for i := 0; i < len(header); {
 		if header[i] == ' ' {
@@ -282,11 +285,11 @@ func (f *flow) diplomacyColumnCentres(n int) []int {
 func diplomacyButtonRect(action gameMenuAction) image.Rectangle {
 	g := diplomacyFrame(diplomacyBars)
 	mid := g.Body().Dx() / 2
-	top := (diplomacyBars - diplomacyBaseBars) * diplomacyBarPitch
+	top := g.Body().Dy() - diplomacyButtonUp
 	if action == gameMenuOptionsCancel {
-		return g.Rect(mid+10, diplomacyButtonTop+top, mid+150, diplomacyButtonTop+top+24)
+		return g.Rect(mid+10, top, mid+150, top+24)
 	}
-	return g.Rect(mid-150, diplomacyButtonTop+top, mid-10, diplomacyButtonTop+top+24)
+	return g.Rect(mid-150, top, mid-10, top+24)
 }
 
 // diplomacyControl makes a mark's row a checkbox in its bar and column, and

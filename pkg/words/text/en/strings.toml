@@ -129,7 +129,7 @@
 "options.autocast_minimum" = "Minimum"
 "options.autocast_average" = "Average"
 "options.autocast_maximum" = "Maximum"
-"diplomacy.visible" = "VISIBLE"
+"diplomacy.visible" = "visible"
 "diplomacy.disconnect.ask" = "Disconnect this player?"
 "diplomacy.disconnect" = "~Disconnect"
 

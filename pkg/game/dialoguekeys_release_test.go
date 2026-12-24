@@ -152,8 +152,8 @@ func TestReleaseAClickOutsideTheEscMenuReachesNothing(t *testing.T) {
 	app, s := roomExitApp(t, f, 0)
 	s.CloseTip()
 
-	// The town panel at 640x480 (MENU-516).
-	panel := image.Rect(172, 124, 172+296, 124+232)
+	// The town panel at 640x480 (MENU-516), 16 taller for its Game Options row.
+	panel := image.Rect(172, 116, 172+296, 116+248)
 	mask := f.TownSquareArt.Value().Mask
 	firstDoor := map[int]image.Point{}
 	var controls []image.Point

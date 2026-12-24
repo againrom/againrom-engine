@@ -189,7 +189,7 @@ func TestSecondGameTownPopupPanelAndRows(t *testing.T) {
 		}
 	}
 	first := openTownMenu(t)
-	if got := gameMenuPanelRectFor(gameMenuTown, first.menuRows(), first.menuGeometryProfile()); got != image.Rect(172, 124, 460, 348) {
+	if got := gameMenuPanelRectFor(gameMenuTown, first.menuRows(), first.menuGeometryProfile()); got != image.Rect(172, 116, 460, 356) {
 		t.Fatalf("first game town panel %v", got)
 	}
 	mission := openMissionMenu(t)

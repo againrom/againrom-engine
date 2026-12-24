@@ -109,6 +109,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A save into a folder closed for writing now says so in plain words.
 - [Starter] The starter no longer forgets your games, mods and folders when its settings file could not be read at the start, when the power fails during Play, or when two starters are open.
 - [Starter] Skill in the settings is now a choice, so a wrong word can no longer keep the game from starting. When the game refuses an extra argument, the starter shows which one.
+- [ROM2] The Level column of the network game's map list is readable in a Russian game. Before, it showed question marks.
+- [BASE] The OK and Cancel buttons of the Diplomacy window stand inside its frame. Before, they lay on the bottom edge.
+- [ROM1] The heading of the sight column in the Diplomacy window is readable in a Russian game. Before, it was a row of wrong letters and pushed the last column off the window.
+- [BASE] A player who hosts a network map alone sees his hero's name in the Diplomacy window. Before, it said Self.
+- [ROM1] The last button of the town's Esc menu stands inside the frame. Before, it lay on the bottom edge.
 
 ### For map makers and modders
 

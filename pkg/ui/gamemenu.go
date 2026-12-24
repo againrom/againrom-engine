@@ -199,8 +199,8 @@ const (
 	gameMenuRowInsetR = 40
 )
 
-// gameMenuBottomMargin is the room kept under the last row when mod rows make
-// the panel taller than the decoded one.
+// gameMenuBottomMargin is the room kept under the last row when the engine's
+// own rows make the panel taller than the decoded one.
 const gameMenuBottomMargin = 20
 
 // gameMenuModRows counts the mod screen rows of a list.
@@ -219,7 +219,8 @@ func gameMenuHasRow(rows []gameMenuRow, action gameMenuAction) bool {
 }
 
 // gameMenuPanelRectFor is the panel's rectangle for a row list: the decoded one,
-// grown for mod rows and centred with its shadow in the native canvas.
+// grown for mod rows and for the town's Game Options row, which the original's
+// list lacks (DIV-2126), and centred with its shadow in the native canvas.
 func gameMenuPanelRectFor(s gameMenuSurface, rows []gameMenuRow, at ...menuPlacer) image.Rectangle {
 	pl := placementOf(at)
 	p := pl.panel(s)
@@ -228,11 +229,14 @@ func gameMenuPanelRectFor(s gameMenuSurface, rows []gameMenuRow, at ...menuPlace
 		// under the last row as over the first.
 		p = pl.grow(p, 2*gameMenuRowTop+gameMenuRowPitch*len(rows))
 	}
-	if mods := gameMenuModRows(rows); mods > 0 {
+	mods := gameMenuModRows(rows)
+	if mods > 0 || s == gameMenuTown && gameMenuHasRow(rows, gameMenuGameOptions) {
 		need := gameMenuRowTop + gameMenuRowPitch*len(rows) + gameMenuBottomMargin
 		if need > p.Dy() {
 			p = pl.grow(p, need)
 		}
+	}
+	if mods > 0 {
 		width := 0
 		for _, r := range rows {
 			width = max(width, r.Width)

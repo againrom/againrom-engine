@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
@@ -71,5 +72,16 @@ func TestTheJoinedMachineReadsItsOwnHero(t *testing.T) {
 		if got := mw.cheatPlayerName(c.slot); got != c.name {
 			t.Errorf("slot %d: the name is %q, want %q", c.slot, got, c.name)
 		}
+	}
+	// A lone host plays the map's Self entry under his hero's name; in a
+	// mission the entry's own name stays.
+	mw.localSlot = 1
+	mw.mission.state = &Mission{Map: &alm.Map{Groups: []alm.Group{{Name: "Self"}, {Name: "Monsters"}}}}
+	if got := mw.cheatPlayerName(1); got != "Self" {
+		t.Errorf("in a mission the name is %q, want Self", got)
+	}
+	mw.mission.buildings.visits = true
+	if own, other := mw.cheatPlayerName(1), mw.cheatPlayerName(2); own != "Host" || other != "Monsters" {
+		t.Errorf("on a session map the names are %q and %q, want Host and Monsters", own, other)
 	}
 }

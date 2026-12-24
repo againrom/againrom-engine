@@ -321,6 +321,13 @@ func TestMultiplayerMapChoiceWordsFollowInstallLanguage(t *testing.T) {
 		if got := f.mapChoiceLevelWords(); got != tc.levels {
 			t.Errorf("%s: levels = %+v, want %+v", tc.id, got, tc.levels)
 		}
+		// The install's own words are in its font's bytes, the rows in UTF-8.
+		for i, w := range tc.levels {
+			f.Words.MapLevels[i] = encodeEngineWord(w, 0)
+		}
+		if got := f.mapChoiceLevelWords(); got != tc.levels {
+			t.Errorf("%s: the install's levels = %+v, want %+v", tc.id, got, tc.levels)
+		}
 		if level := f.Words.Engine.Text("mapchoice.level"); !strings.Contains(level, "%d") {
 			t.Errorf("%s: mapchoice.level = %q, want %%d placeholder", tc.id, level)
 		}

@@ -92,6 +92,9 @@ func (mw *mapWorld) cheatHero() (sim.Entity, bool) {
 }
 
 func (mw *mapWorld) cheatPlayerName(owner uint32) string {
+	if party, _ := mw.localParty(); mw.mission.session() && owner == mw.localSlot && len(party) != 0 && party[0].Name != "" {
+		return party[0].Name
+	}
 	if mw.mission != nil && mw.mission.state != nil && mw.mission.state.Map != nil {
 		groups := mw.mission.state.Map.Groups
 		if owner > 0 && int(owner) <= len(groups) && groups[owner-1].Name != "" {

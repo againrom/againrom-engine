@@ -47,8 +47,9 @@ func (f *FrontEnd) mapChoiceMark() *image.RGBA {
 	return rgbaOf(set.Picture("mark"))
 }
 
-// mapChoiceLevelWords are the words of levels 1 to 4: the install's where it
-// has them (R2-ENGINE-5859), else the engine's.
+// mapChoiceLevelWords are the words of levels 1 to 4 in UTF-8, as the map
+// list's rows are: the install's where it has them (R2-ENGINE-5859), read from
+// the bytes its font draws, else the engine's.
 func (f *FrontEnd) mapChoiceLevelWords() [4]string {
 	words := [4]string{
 		f.Words.Engine.Text("mapchoice.level.1"),
@@ -58,7 +59,7 @@ func (f *FrontEnd) mapChoiceLevelWords() [4]string {
 	}
 	for i := range words {
 		if s := f.Words.MapLevels[i]; s != "" {
-			words[i] = s
+			words[i] = fontTextCodec{f.textSelector()}.Decode([]byte(s))
 		}
 	}
 	return words

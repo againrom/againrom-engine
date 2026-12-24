@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"againrom/pkg/render/frame"
 	"againrom/pkg/render/text"
 	"againrom/pkg/words"
 )
@@ -225,6 +226,23 @@ func TestDiplomacyWindowScrollsPastItsBars(t *testing.T) {
 	}
 }
 
+// The eighth bar makes the frame taller, and the buttons stand under the bars
+// and clear of the frame's bottom edge.
+func TestDiplomacyButtonsStandInsideTheFrame(t *testing.T) {
+	if h := diplomacyFrame(diplomacyBaseBars).Dy(); h != 360 {
+		t.Fatalf("the frame of %d bars is %d tall, want 360", diplomacyBaseBars, h)
+	}
+	body, last := diplomacyFrame(diplomacyBars).Body(), diplomacyBarRect(diplomacyBars, diplomacyBars-1)
+	if !body.In(image.Rect(0, 0, frame.W, frame.H)) {
+		t.Fatalf("the frame %v leaves the screen", body)
+	}
+	for _, action := range []gameMenuAction{gameMenuPageReturn, gameMenuOptionsCancel} {
+		if r := diplomacyButtonRect(action); r.Min.Y < last.Max.Y || r.Max.Y > body.Max.Y-gameMenuBottomMargin {
+			t.Errorf("button %v: %v, want under the bar %v and inside the frame %v", action, r, last, body)
+		}
+	}
+}
+
 func TestFirstGameDiplomacyWindowAddsVisibleColumn(t *testing.T) {
 	for _, h := range []struct{ header, next string }{
 		{AuthoredWords().DiplomacyHeader, "SILENT"},
@@ -241,7 +259,17 @@ func TestFirstGameDiplomacyWindowAddsVisibleColumn(t *testing.T) {
 			}
 			f.words = w
 			f.pages.menu = gameMenuProfiles[0].profile
-			visible := words.For(lang).Text("diplomacy.visible")
+			// The word stands in the header in the bytes the font draws.
+			visible := map[string]string{"english": "visible", "russian": "\xa2\xa8\xa4\xa8\xe2"}[lang]
+			f.encodeMenuKey = func(r rune) (byte, bool) {
+				if r >= 'а' && r <= 'п' {
+					return byte(0xa0 + r - 'а'), true
+				}
+				if r >= 'р' && r <= 'я' {
+					return byte(0xe0 + r - 'р'), true
+				}
+				return defaultMenuKeyEncode(r)
+			}
 			wantHeader := strings.Replace(h.header, h.next, visible+"  "+h.next, 1)
 			state := []GameMenuRelation{{Slot: 2, Name: "Hi"}}
 			kept := 0
