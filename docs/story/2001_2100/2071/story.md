@@ -59,3 +59,4 @@ Release tests at the release: none of its own; the mission pins move with rules 
 - DIV-2028 needs a saved state of its own.
 - DIV-3097: no shipped start holds a cell that two writers meet.
 - DIV-5585: the owner keeps it.
+- Owner-accepted, no debt: DIV-2028.

@@ -51,7 +51,7 @@ Release tests at the release: none.
 
 ## Open debt
 
-- DIV-333 keeps the hidden-unit bit and the meaning of `+0x78` open.
+- DIV-333 is owner-accepted; the meaning of `+0x78` stays open.
 - DIV-6640: the second game draws Show Health bars by the first game's rule (UNIT-248), by the
   owner standing ruling; no second-game claim reads its bar pass.
 - DIV-1728 (narrowed): the kind-9 step cell wraps in 8 bits; whether a cast on cell 0 stands,

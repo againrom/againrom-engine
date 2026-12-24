@@ -16,7 +16,8 @@ orders data it held. First-game saves are unchanged.
 - Own name: `R2-ENGINE-209`, `R2-SESSION-101`, `R2-SESSION-352`, `R2-ENGINE-908`, `R2-ENGINE-910`.
 - Corpse command: `R2-ENGINE-209`, `R2-ENGINE-541`, `R2-ENGINE-937`, `R2-ENGINE-1106`, `R2-ENGINE-777`,
   `R2-ENGINE-1795`.
-- Divergences: `DIV-4498`, `DIV-5385`, `DIV-4479`, `DIV-4172`, `DIV-4337`, `DIV-5185` narrowed; `DIV-5713` open;
+- Divergences: `DIV-4498`, `DIV-5385`, `DIV-4479`, `DIV-4172`, `DIV-4337`, `DIV-5185` narrowed;
+  `DIV-5713` owner-accepted;
   `DIV-5714`..`DIV-5718` unused and returned.
 
 ## Rules
@@ -64,3 +65,4 @@ Release tests at the release: the second-game mission release save witnesses.
 - What an Outpost saves past its Building body (`R2-SESSION-503`): DIV-5185.
 - A loaded corpse's literal own name equal to his line is emptied: DIV-4337.
 - A Pointer word that differs from its map's count is written as the count: DIV-4498.
+- Owner-accepted, no debt: DIV-5713.

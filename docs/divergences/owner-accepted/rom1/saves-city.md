@@ -1,0 +1,7 @@
+# Divergences: saves city
+
+State: owner accepted. Game: first game. Row format: `docs/divergences/README.md`.
+
+| ID | Subsystem | Owner directive | ROM1 behaviour (claims) | Implemented behaviour | Type | Reason | Revisit condition | Status |
+|---|---|---|---|---|---|---|---|---|
+| DIV-1719 | native city SAV / uninitialised Unit bytes | Owner ruling: a field without evidence is named debt. Owner (board): keep; no player sees it | The two original Ballista witnesses disagree on the map unit id, the dying timer, four bytes of the token block, two of the mover, two of the attack block, the tail of the order block and the weapon's runtime id and type word. `SAV-1785` (High / Medium) finds the matching bytes of a hired Human unwritten by any constructor (allocator content, Medium). `SAV-1954` (High / Medium): hiring a Unit writes Token `+0x04`, `+0x14`, stage, facing, order; the order's `+0x71` is 1. Token `+0x08`, Position `+6/7`, `+0x6c`, `+0xbc`, `+0x12a`, Weapon Token `+0x0e` are not written and are read as allocator residue (Medium) | The facing of a hire is 0x40 plus one keyed draw below 0x80, in both bytes, the same for every hire, and the order's byte at 0x71 is 1. The bytes that no constructor sets are written 0, where the original holds leftover memory. The held weapon and its effect and spell objects carry the engine's runtime ids and token type word | FIDELITY-DEBT | Leftover memory has no value to copy. The town has no random stream, and a stream would be new saved state for a facing nobody sees in the town | None | ACCEPTED |

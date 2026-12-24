@@ -183,3 +183,4 @@ path starts a mission without a party.
 - The cell planes carrier, the cost table into `newWorld` and the projectile
   record producers are the next stories; the Mover bit of `WriterCarriers`
   waits for the cell planes.
+- Owner-accepted, no debt: DIV-3034.

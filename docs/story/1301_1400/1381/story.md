@@ -150,3 +150,4 @@ second-game claim covers these frames. DIV-2726 records the difference.
 - DIV-2724 and DIV-2725 (window cover and shadow tone) wait for a claim or an
   owner ruling.
 - DIV-2726: the second game's own window frame and list well are unread.
+- Owner-accepted, no debt: DIV-2724.

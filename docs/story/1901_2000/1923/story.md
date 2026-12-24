@@ -54,6 +54,7 @@ type-10 entries or a Player named Self reaches them.
 
 ## Open debt
 
-- DIV-5847, DIV-037, DIV-5126: a carrier or reading each row names, or the runs the claims name.
+- DIV-037, DIV-5126: a carrier or reading each row names, or the runs the claims name.
 - DIV-4426, DIV-5510, DIV-4765: the carriers each row names; DIV-4765 waits for its row's consolidation.
 - DIV-5103: the operations shipped maps attach to flag-1 entries are unread; DIV-4446: the hosted-map run.
+- Owner-accepted, no debt: DIV-5847.

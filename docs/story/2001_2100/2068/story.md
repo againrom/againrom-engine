@@ -64,3 +64,4 @@ Release tests at the release: none.
 - DIV-1813: a map that gives two units one number is still refused.
 - DIV-938: whether the caster learns from damage on a torn down body is not read.
 - DIV-6677: a loaded effect that the writer cannot bind keeps its old record.
+- Owner-accepted, no debt: DIV-1719, DIV-6677.

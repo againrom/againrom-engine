@@ -65,3 +65,4 @@ Release tests at the release: `TestReleasePlayerCastApproachSaveColdLoad`,
 
 - DIV-2033, DIV-3681: the callees `R0053`, `R0055`, `R0039`, `R0040`, `R0056` and the register-sourced store values.
 - DIV-5846: the width, writers and readers of `mover+0x6c`; DIV-5847: a caster's order fields during the approach.
+- Owner-accepted, no debt: DIV-5847.

@@ -49,3 +49,4 @@ Release tests at the release: `TestReleasePlayerCastApproachSaveColdLoad`.
 
 - DIV-5847: what the original keeps at `ord+0xc` and in the parent state during the approach.
 - DIV-6078: no second-game claim on the refused approach route.
+- Owner-accepted, no debt: DIV-5847.

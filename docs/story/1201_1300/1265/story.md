@@ -88,3 +88,4 @@ SAVE, and the blow lands after the record is collected.
   against the claims only. DIV-1721 stays open for an owner resave of an
   original SAV taken with an arrow in flight toward a living target.
 - The in-reach release gate is unchanged and still authored (DIV-1453).
+- Owner-accepted, no debt: DIV-1784.

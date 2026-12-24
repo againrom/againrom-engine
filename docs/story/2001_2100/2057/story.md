@@ -55,3 +55,4 @@ Release tests at the release: `TestReleasePlayerCastApproachSaveColdLoad`,
 - A save the original second game made during such an order loses it at LOAD, as every cast of such a file.
 - The new test saves and loads in the first game only.
 - DIV-5847: a SAVE during the approach itself writes the state of the walk.
+- Owner-accepted, no debt: DIV-5847.

@@ -95,3 +95,4 @@ The second game's profile witnesses (`rom2-en.txt`, `rom2-ru.txt`, read by
 - Bits 0..9 stay clear (DIV-2885). Most share two causes: a mission-start World's actors carry no
   source archive binding, and LOAD of an Againrom-written SAV drops or rebinds the carriers the
   supplement marks absent. Closing them moves World or SAV bytes and needs its own story.
+- Owner-accepted, no debt: DIV-2885.

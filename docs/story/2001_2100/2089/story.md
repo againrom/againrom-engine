@@ -54,3 +54,4 @@ Release tests at the release: none of its own.
 - DIV-7166: the Russian Inn's count is not stored in the worn pieces it passes over.
 - DIV-7167: a save an older engine wrote holds a new item's word for a shop's enchanted piece, and it is read as it
   stands. In a mission it saved, the piece holds no word of its own.
+- Owner-accepted, no debt: DIV-7167.

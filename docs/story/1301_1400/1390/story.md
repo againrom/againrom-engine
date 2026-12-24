@@ -149,3 +149,4 @@ written by the original or by an older build is not established.
   and 589) and so builds a node the engine leaves unbuilt is Unknown.
 - Unknown: whether the original's group lookup ever fails at binding
   (`TRIG-M100-096` Medium); the corpus holds no group miss.
+- Owner-accepted, no debt: DIV-1657.

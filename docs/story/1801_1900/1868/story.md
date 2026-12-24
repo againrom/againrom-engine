@@ -48,3 +48,4 @@ Release tests at the release: `TestReleasePlayerCastApproachSaveColdLoad`, `Test
 ## Open debt
 
 - DIV-5847: the creature cast approach as a pending kind, out of scope here.
+- Owner-accepted, no debt: DIV-5847.

@@ -66,3 +66,4 @@ release tests in `spelldelivery1183_release_test.go`.
 - The second game's town test has no hire: the companion fixture is first-game data.
 - The player's town SAVE never used the city record builder; rules 2, 3 and 5 reach players only
   through the mission-to-town record.
+- Owner-accepted, no debt: DIV-6677.

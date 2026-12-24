@@ -82,3 +82,4 @@ ratios between 0.414 and 0.5 or wide or off-centre actors.
   clear need the original's slot table.
 - `DIV-1631`: the strictness of the 2:1 comparison comes from the published
   deltas.
+- Owner-accepted, no debt: DIV-2028.

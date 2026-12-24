@@ -60,3 +60,4 @@ Release tests at the release: the save round-trip gate, the loaded-cycle, mid-st
 - DIV-1607: a weapon caster that would hit its own side changes the active victim at once.
 - DIV-6843: a loaded pending order 2 walks to a victim out of reach.
 - DIV-6842: the second game's two words at LOAD and SAVE have no claim.
+- Owner-accepted, no debt: DIV-6843.

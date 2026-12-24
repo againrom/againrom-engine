@@ -112,3 +112,4 @@ No golden, trace or witness hash moved.
   `m2-corpus3-stripped.txt` (with the supplement stripped the original path
   refuses the file: late-dead stage 4 HP -601, a dead actor with contents).
 - Unknown: where a keyless Sack comes from in the original (`DIV-2506`).
+- Owner-accepted, no debt: DIV-2885.

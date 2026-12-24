@@ -56,3 +56,4 @@ Release tests: `TestReleaseSecondMission*`, `TestReleaseSecondNewGame*`, `TestRe
 
 - `DIV-5713`: the fields of a map-built Outpost. `DIV-4305`: the +0x47 a new piece's factory leaves.
 - A research question: the order and kind bytes of town store sections against the originals.
+- Owner-accepted, no debt: DIV-5713.

@@ -167,6 +167,10 @@ and adds the new file to the table below.
 | `docs/divergences/owner-accepted/rom1/mods.md` |
 | `docs/divergences/owner-accepted/rom1/presentation.md` |
 | `docs/divergences/owner-accepted/rom1/saves.md` |
+| `docs/divergences/owner-accepted/rom1/saves-actions.md` |
+| `docs/divergences/owner-accepted/rom1/saves-city.md` |
+| `docs/divergences/owner-accepted/rom1/saves-entities.md` |
+| `docs/divergences/owner-accepted/rom1/saves-original.md` |
 | `docs/divergences/owner-accepted/rom1/simulation.md` |
 | `docs/divergences/owner-accepted/rom1/town.md` |
 | `docs/divergences/owner-accepted/rom2/audio.md` |

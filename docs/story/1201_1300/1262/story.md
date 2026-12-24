@@ -39,3 +39,4 @@ Field table of the Ballista Unit (witness: original resave `game0009` object 18 
 ## Open debt
 
 DIV-1717 (Human hire constructor values), DIV-1718 (Catapult witness), DIV-1719 (uninitialised bytes), DIV-1720 (mission writer and restored engine state). DIV-1710 is closed.
+- Owner-accepted, no debt: DIV-1719.

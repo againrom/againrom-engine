@@ -123,3 +123,4 @@ Gates on the merged head:
   reset in one process.
 - DIV-1786: which trail frame each point draws.
 - DIV-1783 (admission) is not answered by the pin.
+- Owner-accepted, no debt: DIV-1784.
