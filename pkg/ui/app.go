@@ -3412,7 +3412,7 @@ func (a *App) gameMenuButtonAt(in appInput) (int, bool) {
 // A control acts on the RELEASE over it, wherever on the panel the press was
 // (R2-ENGINE-6354). The latch keeps the press alone, so the release of a
 // press made before the panel opened does nothing. No control sounds
-// (MENU-594).
+// (MENU-594, R2-ENGINE-6444).
 //
 // A POINTER OUTSIDE THE FRAME clears the hover and keeps the press: the
 // letterbox is no control, and a pointer over it has released nothing.
@@ -3442,7 +3442,6 @@ func (a *App) stepDocuments(in appInput) {
 	if _, held := p.press.Release(1, true); !held || control == docNoControl {
 		return
 	}
-	// The page asks for no sound (R2-ENGINE-6444).
 	switch control {
 	case docControlLeft:
 		p.step(-1)

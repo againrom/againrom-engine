@@ -240,8 +240,19 @@ type result struct {
 	launch []string // "editor": the program and arguments to start once the check passed
 }
 
-// newApp reads the settings file at iniPath (a missing file is the defaults)
-// and looks at every base and the mods directory.
+// readSettings reads the settings file at path. A missing file is the
+// defaults, and so is one that cannot be read, with the error.
+func readSettings(path string) (*ini.File, []ini.Problem, settings, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		err = nil
+	}
+	f, problems := ini.Parse(data)
+	return f, problems, loadSettings(f), err
+}
+
+// newApp reads the settings file at iniPath and looks at every base and the
+// mods directory.
 func newApp(iniPath, selfPath, goos, starterVersion string, d deps) *app {
 	a := &app{
 		deps: d, selfPath: selfPath, goos: goos, iniPath: iniPath,
@@ -254,16 +265,10 @@ func newApp(iniPath, selfPath, goos, starterVersion string, d deps) *app {
 	// The first problem is reported once the bases are inspected, so it is
 	// worded in the language of the selected base.
 	var early func()
-	data, err := os.ReadFile(iniPath)
-	switch {
-	case err == nil:
-	case errors.Is(err, os.ErrNotExist):
-		data = nil
-	default:
+	var err error
+	if a.file, a.problems, a.s, err = readSettings(iniPath); err != nil {
 		early = func() { a.fail(cReadSettingsFailed, iniPath, err) }
 	}
-	a.file, a.problems = ini.Parse(data)
-	a.s = loadSettings(a.file)
 	if len(a.problems) > 0 {
 		p := a.problems[0]
 		early = func() { a.fail(cSettingsLine, iniPath, p, len(a.problems)) }
@@ -938,7 +943,8 @@ func (a *app) layout() []item {
 	}
 	box, lines := a.outputBox()
 	if a.report != "" && len(a.output) != 0 {
-		button(rect(box.Max.X-150, box.Min.Y, 146, 22), a.t(cOpenFolder), action{kind: aOpenReport})
+		// One line high: the folder's own line runs below it.
+		button(rect(box.Max.X-150, box.Min.Y+1, 146, 18), a.t(cOpenFolder), action{kind: aOpenReport})
 	}
 	for k, line := range a.output {
 		if k == lines {

@@ -24,6 +24,9 @@ PUBLIC_FILES = (
     "LICENSES/starlark-BSD-3-Clause.txt", "LICENSES/ebiten-NOTICE.md",
 )
 BUNDLE = "AgainROM.app/Contents"
+# The bundle carries its own notices: the player may move it away from the rest,
+# and the starter's About page reads them there.
+BUNDLE_NOTICES = tuple(name for name in PUBLIC_FILES if not name.startswith("README"))
 # A signing identity turns on the Developer ID signature; the three notary
 # values beside it turn on notarization. Without them the bundle is signed ad hoc.
 IDENTITY = "MACOS_SIGNING_IDENTITY"
@@ -164,7 +167,9 @@ def package(arguments):
         (stage / name).chmod(0o644)
     app = stage / "AgainROM.app"
     (stage / BUNDLE / "MacOS").mkdir(parents=True)
-    (stage / BUNDLE / "Resources").mkdir()
+    (stage / BUNDLE / "Resources/LICENSES").mkdir(parents=True)
+    for name in BUNDLE_NOTICES:
+        shutil.copyfile(repository / name, stage / BUNDLE / "Resources" / name)
     for name in versions:
         shutil.copyfile(binaries / name, stage / BUNDLE / "MacOS" / name)
         (stage / BUNDLE / "MacOS" / name).chmod(0o755)

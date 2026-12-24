@@ -193,8 +193,9 @@ Your saves lie in the `saves` folder beside the program. If you unpacked
 AgainROM inside a game's install folder, they lie in `Againrom/saves` there, or,
 when that folder is read-only, in `Againrom/saves` of the user configuration
 directory: `%APPDATA%` on Windows, `~/Library/Application Support` on macOS,
-`$XDG_CONFIG_HOME` or `~/.config` on Linux. The Linux AppImage keeps them as
-[Install on Linux](#install-on-linux) says.
+`$XDG_CONFIG_HOME` or `~/.config` on Linux. `AgainROM.app` and the Linux AppImage
+keep them as [Install on macOS](#install-on-macos) and
+[Install on Linux](#install-on-linux) say.
 
 ## Multiplayer
 
@@ -228,7 +229,9 @@ host's map, he receives it from the host.
 
 A player who leaves or loses the connection can join again with his character,
 and the host plays on meanwhile. When the host leaves, the game ends for both.
-The host removes a player with the chat line `#kick` and his name. A multiplayer
+The host disconnects a player with the X before his name in the **Diplomacy**
+window of the game menu, or with the chat line `#disconnect` and his name
+(`#kick` does the same). That player reads why, and may join again. A multiplayer
 game has no saves; each player's character is stored on his own computer.
 
 The original games cannot join a game of AgainROM, and AgainROM cannot join

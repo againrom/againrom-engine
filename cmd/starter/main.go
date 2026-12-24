@@ -103,15 +103,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "starter:", err)
 		return 1
 	}
-	if *iniPath == "" {
-		*iniPath = defaultINIPath(filepath.Dir(self))
-		configDir, _ := os.UserConfigDir()
-		if profile := bundleProfile(self, runtime.GOOS, configDir); profile != "" {
-			if *iniPath, err = prepareBundleProfile(profile); err != nil {
-				fmt.Fprintln(stderr, "starter:", err)
-				return 1
-			}
+	settingsFile := defaultINIPath(filepath.Dir(self))
+	configDir, _ := os.UserConfigDir()
+	if profile := bundleProfile(self, runtime.GOOS, configDir); profile != "" {
+		if settingsFile, err = prepareBundleProfile(profile); err != nil {
+			fmt.Fprintln(stderr, "starter:", err)
+			return 1
 		}
+	}
+	if *iniPath == "" {
+		*iniPath = settingsFile
 	}
 	d := realDeps()
 	if *shot != "" {
@@ -119,7 +120,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	var report *crashreport.Report
 	if *shot == "" {
-		report = openCrashReport(self)
+		_, _, s, _ := readSettings(*iniPath)
+		report = openCrashReport(self, s.profileFolder(self, runtime.GOOS))
 	}
 	a := newApp(*iniPath, self, runtime.GOOS, program.Version(), d)
 	if *shot != "" {
@@ -135,26 +137,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// openCrashReport starts the starter's crash report beside the profile's
-// saves: in the folder AGAINROM_PROFILE names, else beside this program, and
-// in its Againrom folder when the program stands inside an install. A folder
-// that cannot be written gives way to the user configuration directory's.
-func openCrashReport(self string) *crashreport.Report {
-	selfDir := filepath.Dir(self)
-	profile := os.Getenv("AGAINROM_PROFILE")
-	if profile == "" {
-		profile = selfDir
-		if installinfo.Inspect(selfDir).Valid() {
-			profile = filepath.Join(selfDir, "Againrom")
-		}
-	}
+// openCrashReport starts the starter's crash report in profile, where the game
+// looks for it at its next start. A folder that cannot be written gives way to
+// the user configuration directory's.
+func openCrashReport(self, profile string) *crashreport.Report {
 	profiles := []string{profile}
 	if config, err := os.UserConfigDir(); err == nil {
-		profiles = append(profiles, filepath.Join(config, "Againrom"))
+		profiles = append(profiles, filepath.Join(config, launch.PrivateProfile))
 	}
 	for _, dir := range profiles {
 		report, err := crashreport.Open(filepath.Join(dir, crashreport.Folder), "starter", versionLine(),
-			crashreport.Dir{Name: "<profile>", Path: dir}, crashreport.Dir{Name: "<program>", Path: selfDir})
+			crashreport.Dir{Name: "<profile>", Path: dir}, crashreport.Dir{Name: "<program>", Path: filepath.Dir(self)})
 		if err == nil {
 			return report
 		}

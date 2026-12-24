@@ -33,6 +33,9 @@ beside it, which carries the tool's code.
 
 A Mac ZIP holds `againrom/AgainROM.app`, whose executable is the starter, with
 the three programs in `Contents/MacOS` and links to them beside the bundle.
+`Contents/Resources` holds `LICENSE`, `THIRD_PARTY_NOTICES.md` and `LICENSES/`,
+which the starter's About page reads there; in the other packages it reads them
+beside the starter.
 `scripts/package-macos.py` signs the bundle ad hoc. With the repository secrets
 `MACOS_CERTIFICATE_P12` (base64 of a Developer ID Application certificate and
 its key), `MACOS_CERTIFICATE_PASSWORD` and `MACOS_SIGNING_IDENTITY` it signs

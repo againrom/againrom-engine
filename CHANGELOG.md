@@ -40,7 +40,6 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In a network game all players need this version.
 - [BASE] The host of a network game can disconnect a player: with the X before his name in the Diplomacy window, or by typing #disconnect and his name in the chat. That player reads why, and the others get a line.
 - [BASE] On the card of a unit the help text of a resistance shows over its whole row, not over its letters alone. Where the two columns meet, the left one answers, as in the original.
-- [BASE] The pages of the quest documents turn and close without a click, as in the original.
 - [ROM2] In a network game a thing you drop on the ground, a flag at its base and what your fallen hero left are no longer cleared away when too many sacks lie on the map. A flag dropped by another of your units can be cleared and then comes back to its base.
 - [BASE] Cancel in the connection windows of a network game, and a refused join, now stop the menu music until you are back in the main menu, as in the original.
 - [BASE] The documents page turns and closes without a click sound, as in the original.

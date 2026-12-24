@@ -25,16 +25,12 @@ func (p RuntimeProfile) PrepareDirectory(originalDir string) (string, error) {
 // ResolveRuntimeProfile grants only an implicit install-contained executable
 // its own private profile. Explicit output paths retain the ordinary fences.
 func ResolveRuntimeProfile(saveOverride, executable, userConfigDir, originalDir string) (RuntimeProfile, error) {
-	if saveOverride == "" {
-		if directory := os.Getenv(launch.ProfileEnv); directory != "" {
-			if !filepath.IsAbs(directory) {
-				return RuntimeProfile{}, errors.New("AGAINROM_PROFILE must be an absolute directory")
-			}
-			saveOverride = filepath.Join(directory, launch.SavesFolder)
-		}
+	directory := os.Getenv(launch.ProfileEnv)
+	if saveOverride == "" && directory != "" && !filepath.IsAbs(directory) {
+		return RuntimeProfile{}, errors.New("AGAINROM_PROFILE must be an absolute directory")
 	}
-	if saveOverride != "" {
-		return runtimeProfileStores(saveOverride, originalDir, nil), nil
+	if saves := launch.NamedSaves(saveOverride, directory); saves != "" {
+		return runtimeProfileStores(saves, originalDir, nil), nil
 	}
 	if executable == "" {
 		return RuntimeProfile{}, fmt.Errorf("cannot locate the executable for the player profile")
@@ -58,7 +54,7 @@ func ResolveRuntimeProfile(saveOverride, executable, userConfigDir, originalDir 
 		}
 		return runtimeProfileStores(saveDirFor(executable, wd, roots...), originalDir, nil), nil
 	}
-	root := filepath.Join(exeDir, launch.PrivateProfile)
+	root := launch.ProfileFolder("", "", exeDir, install)
 	access, privateErr := prepareRuntimeProfile(root, originalDir, true)
 	if privateErr == nil {
 		return runtimeProfileStores(access.directory.path, originalDir, access), nil

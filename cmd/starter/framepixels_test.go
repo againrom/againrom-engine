@@ -45,10 +45,74 @@ func frameRingHash(a *app) string {
 	return fmt.Sprintf("%x", h.Sum(nil))[:16]
 }
 
+// itemInk is where an item draws.
+func itemInk(it item) image.Rectangle {
+	if it.kind == iText || it.kind == iHeading {
+		w := textWidth(it.text)
+		if it.kind == iText {
+			w = min(w, it.rect.Dx())
+		}
+		return image.Rect(it.rect.Min.X, it.rect.Min.Y, it.rect.Min.X+w, it.rect.Min.Y+16)
+	}
+	return it.rect
+}
+
+// checkReportFrames holds the rows of a crash report clear of every other item
+// in each view, the About view with the notices the packages ship. With
+// AGAINROM_STARTER_MOD_FRAMES set each frame is written there as a PNG.
+func checkReportFrames(t *testing.T, language, lang string) {
+	r := rigWithLanguage(t, language)
+	notices, err := os.ReadFile(filepath.Join("..", "..", noticesFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(r.dir, noticesFile), notices, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	writeModFolder(t, filepath.Join(r.dir, "mods"), "b-core", manifest("b-core"))
+	for _, view := range []string{"main", "missions", "settings", "about"} {
+		a := r.app()
+		switch view {
+		case "missions":
+			do(t, a, action{aToggleMod, 0})
+		case "settings":
+			do(t, a, action{kind: aSettingsOpen})
+		case "about":
+			do(t, a, action{kind: aAbout})
+			if len(a.components) == 0 {
+				t.Fatal("the About view lists no component")
+			}
+		}
+		folder := `C:\Games\Rage of Mages II Necromancer\` + strings.Repeat(`a long folder name\`, 5) + "crashes"
+		a.showFailure("exit status 2\n" + filepath.Join(folder, "crash-starter-2026-01-02-030405.txt"))
+		items, box := a.layout(), image.Rectangle{}
+		box, _ = a.outputBox()
+		if !hasAction(a, aOpenReport) || !containsText(a, a.output[0]) || !containsText(a, a.output[1]) {
+			t.Errorf("%s/%s: the crash report is not shown", lang, view)
+		}
+		for i, one := range items {
+			for _, two := range items[i+1:] {
+				p, q := itemInk(one), itemInk(two)
+				if (p.Overlaps(box) || q.Overlaps(box)) && p.Overlaps(q) {
+					t.Errorf("%s/%s: %q %v lies on %q %v", lang, view, one.text, p, two.text, q)
+				}
+			}
+			if p := itemInk(one); p.Overlaps(box) && !p.In(box) {
+				t.Errorf("%s/%s: %q %v leaves the output box %v", lang, view, one.text, p, box)
+			}
+		}
+		if dir := os.Getenv("AGAINROM_STARTER_MOD_FRAMES"); dir != "" {
+			witness.PNG(t, filepath.Join(dir, fmt.Sprintf("starter-crash-%s-%s.png", view, lang)), a.render())
+		}
+	}
+}
+
 // TestStarterFramesKeepTheirPixels pins the border and fill pixels of every
-// framed control in both languages, both views and with a field focused.
+// framed control in both languages, both views and with a field focused, and
+// holds the rows of a crash report clear of the rest.
 func TestStarterFramesKeepTheirPixels(t *testing.T) {
 	for _, tc := range []struct{ language, lang string }{{"english", "en"}, {"russian", "ru"}} {
+		checkReportFrames(t, tc.language, tc.lang)
 		for _, view := range []viewKind{viewMain, viewSettings} {
 			for _, focus := range []fieldID{fNone, fAddBase, fVolume, fSaves} {
 				a := rigWithLanguage(t, tc.language).app()

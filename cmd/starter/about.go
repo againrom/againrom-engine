@@ -17,14 +17,15 @@ const (
 )
 
 // readNotices reads the component rows of the notices file the packages ship
-// beside the starter, the one list of what the programs are built from.
+// with the starter, the one list of what the programs are built from.
 func (a *app) readNotices() {
 	a.components, a.notices = nil, ""
-	data, err := os.ReadFile(filepath.Join(a.selfDir(), noticesFile))
+	dir := noticesFolder(a.selfPath, a.goos)
+	data, err := os.ReadFile(filepath.Join(dir, noticesFile))
 	if err != nil {
 		return
 	}
-	a.components, a.notices = componentRows(string(data)), a.selfDir()
+	a.components, a.notices = componentRows(string(data)), dir
 }
 
 // componentRows is the name, version and licence of each table row of the
@@ -50,13 +51,24 @@ func componentRows(text string) []string {
 	return out
 }
 
-// profileFolders are where the game this starter runs keeps the player's files
-// and saves. A read-only look: it creates nothing.
-func (a *app) profileFolders() (profile, saves string) {
-	dir := filepath.Dir(a.s.gameExecutable(a.selfPath, a.goos))
+// profileFolder is where the game the starter self runs keeps the player's
+// files, for the About view and for the starter's crash report; a starter in a
+// macOS bundle has named the folder in launch.ProfileEnv. A read-only look: it
+// creates nothing.
+func (s settings) profileFolder(self, goos string) string {
+	dir := filepath.Dir(s.gameExecutable(self, goos))
+	if abs, err := filepath.Abs(dir); err == nil {
+		dir = abs
+	}
 	fence := hostfile.Fence{Archives: basepkg.RequiredArchives()}
 	_, inInstall, err := fence.InstallAncestor(dir)
-	profile = launch.ProfileFolder(os.Getenv(launch.ProfileEnv), dir, err == nil && inInstall)
+	return launch.ProfileFolder(strings.TrimSpace(s.Saves), os.Getenv(launch.ProfileEnv), dir, err == nil && inInstall)
+}
+
+// profileFolders are the profile and the saves folder of the game this starter
+// runs.
+func (a *app) profileFolders() (profile, saves string) {
+	profile = a.s.profileFolder(a.selfPath, a.goos)
 	if saves = a.s.Saves; saves == "" {
 		saves = filepath.Join(profile, launch.SavesFolder)
 	}

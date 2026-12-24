@@ -93,15 +93,17 @@ def verify(arguments):
     package = invoke(evidence / "package")
     assert_true(inventory(inputs) == input_before, "Package version inspection wrote into the input directory.")
     assert_true(inventory(Path(environment["HOME"])) == home_before, "Package version inspection wrote into the user profile.")
+    notices = ("LICENSE", "THIRD_PARTY_NOTICES.md", "LICENSES/Apache-2.0.txt", "LICENSES/BSD-3-Clause.txt",
+               "LICENSES/LGPL-2.1.txt", "LICENSES/lz4-BSD-3-Clause.txt",
+               "LICENSES/starlark-BSD-3-Clause.txt", "LICENSES/ebiten-NOTICE.md")
     expected = sorted((
         "againrom/againrom", "againrom/starter", "againrom/almtool", "againrom/BUILD-INFO.json",
         *(f"againrom/{BUNDLE}/{name}" for name in (
             "Info.plist", "MacOS/againrom", "MacOS/almtool", "MacOS/starter", "Resources/AgainROM.icns",
             "_CodeSignature/CodeResources")),
-        "againrom/README.md", "againrom/README.ru.md", "againrom/LICENSE", "againrom/THIRD_PARTY_NOTICES.md",
-        "againrom/LICENSES/Apache-2.0.txt", "againrom/LICENSES/BSD-3-Clause.txt",
-        "againrom/LICENSES/LGPL-2.1.txt", "againrom/LICENSES/lz4-BSD-3-Clause.txt",
-        "againrom/LICENSES/starlark-BSD-3-Clause.txt", "againrom/LICENSES/ebiten-NOTICE.md",
+        "againrom/README.md", "againrom/README.ru.md",
+        *(f"againrom/{name}" for name in notices),
+        *(f"againrom/{BUNDLE}/Resources/{name}" for name in notices),
     ))
     with zipfile.ZipFile(package["zip"]) as archive:
         assert_true(archive.namelist() == expected, "ZIP contents differ from the exact public allowlist.")

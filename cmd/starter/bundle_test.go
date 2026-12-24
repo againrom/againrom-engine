@@ -44,6 +44,26 @@ func TestStarterInAMacBundleKeepsItsProfileOutsideIt(t *testing.T) {
 		os.Getenv("AGAINROM_PROFILE") != profile {
 		t.Fatalf("first settings: mods %q, saves %q, profile %q", s.ModsDir, s.Saves, os.Getenv("AGAINROM_PROFILE"))
 	}
+	// The crash file and the About page name the folder the game keeps: the one
+	// that holds the saves folder of the settings, a relative one read in the
+	// game's own folder, else the profile the bundle names.
+	program := filepath.Join(config, "programs", "againrom")
+	other := filepath.Join(config, "elsewhere")
+	for saves, want := range map[string]string{
+		s.Saves: profile, "": profile, filepath.Join(other, "mine"): other, "mine": filepath.Dir(program),
+	} {
+		c := settings{Againrom: program, Saves: saves}
+		if got := c.profileFolder(inside, "darwin"); got != want {
+			t.Fatalf("saves %q: the starter's crash file goes to %q, want %q", saves, got, want)
+		}
+		if got, _ := (&app{s: c, selfPath: inside, goos: "darwin"}).profileFolders(); got != want {
+			t.Fatalf("saves %q: the About page names %q, want %q", saves, got, want)
+		}
+	}
+	resources := filepath.Join("Applications", "AgainROM.app", "Contents", "Resources")
+	if got := noticesFolder(inside, "darwin"); got != resources {
+		t.Fatalf("notices of the bundle in %q, want %q", got, resources)
+	}
 	if err := os.WriteFile(path, []byte("[mods]\ndir = kept\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

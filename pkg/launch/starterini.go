@@ -89,13 +89,25 @@ const (
 	SavesFolder    = "saves" // in the profile folder
 )
 
-// ProfileFolder is where the game in programDir keeps the player's files: env,
-// else the private folder when programDir is inside an install, else
-// programDir itself.
-func ProfileFolder(env, programDir string, inInstall bool) string {
+// NamedSaves is the saves folder a launch names: saves, the game's own saves
+// setting, else the one in the profile folder env, else none.
+func NamedSaves(saves, env string) string {
+	if saves == "" && env != "" {
+		return filepath.Join(env, SavesFolder)
+	}
+	return saves
+}
+
+// ProfileFolder is where the game in programDir, which it runs in, keeps the
+// player's files: the folder that holds the saves the launch names, else the
+// private folder when programDir is inside an install, else programDir itself.
+func ProfileFolder(saves, env, programDir string, inInstall bool) string {
+	named := NamedSaves(saves, env)
 	switch {
-	case env != "":
-		return env
+	case named != "" && !filepath.IsAbs(named):
+		return filepath.Dir(filepath.Join(programDir, named))
+	case named != "":
+		return filepath.Dir(named)
 	case inInstall:
 		return filepath.Join(programDir, PrivateProfile)
 	}

@@ -10,15 +10,30 @@ import (
 	"againrom/pkg/launch"
 )
 
+// inBundle reports whether the program self runs inside a macOS application
+// bundle.
+func inBundle(self, goos string) bool {
+	return goos == "darwin" && strings.HasSuffix(filepath.ToSlash(filepath.Dir(self)), ".app/Contents/MacOS")
+}
+
 // bundleProfile is the player's folder of a starter that runs inside a macOS
 // application bundle, empty elsewhere. A bundle takes no writes: its signature
 // covers its files, and macOS may run a downloaded one from a read-only copy.
 func bundleProfile(self, goos, userConfigDir string) string {
-	if goos != "darwin" || userConfigDir == "" ||
-		!strings.HasSuffix(filepath.ToSlash(filepath.Dir(self)), ".app/Contents/MacOS") {
+	if userConfigDir == "" || !inBundle(self, goos) {
 		return ""
 	}
-	return filepath.Join(userConfigDir, "Againrom")
+	return filepath.Join(userConfigDir, launch.PrivateProfile)
+}
+
+// noticesFolder is where the packages put the notices and licence texts: beside
+// the starter, in a bundle among its resources.
+func noticesFolder(self, goos string) string {
+	dir := filepath.Dir(self)
+	if inBundle(self, goos) {
+		return filepath.Join(filepath.Dir(dir), "Resources")
+	}
+	return dir
 }
 
 // prepareBundleProfile makes the profile as the Linux AppImage does: its mods
@@ -31,7 +46,7 @@ func prepareBundleProfile(profile string) (string, error) {
 			return "", err
 		}
 	}
-	if err := os.Setenv("AGAINROM_PROFILE", profile); err != nil {
+	if err := os.Setenv(launch.ProfileEnv, profile); err != nil {
 		return "", err
 	}
 	path := launch.StarterINI(profile)
