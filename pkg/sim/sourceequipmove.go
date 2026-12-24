@@ -527,10 +527,11 @@ func (w *World) sourceTerminalLoot(i int, x, y int32, validCell bool) bool {
 	if !validCell && !w.discardsCorpseLoot(*e) {
 		return true
 	}
+	purse := w.takeDeathPurse(i)
 	// The death gives the actor a new bag, also one that had none
 	// (ITEM-DEATH-012, R2-ENGINE-2910).
 	if !w.hasActorContainer(i) {
-		e.ActorLoad.ContainerPresent, e.ActorLoad.InsertIndex = true, FreshPackIndex(w.SpellGame())
+		w.newPack(i)
 		w.syncSavedPack(i)
 	}
 	for _, slot := range []int{2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12} {
@@ -556,10 +557,12 @@ func (w *World) sourceTerminalLoot(i int, x, y int32, validCell bool) bool {
 			return false
 		}
 		w.carried[i] = nil
-		e.ActorLoad.Accumulator, e.ActorLoad.InsertIndex = 0, 10000
+		e.ActorLoad.Accumulator = 0
+		w.newPack(i)
 	}
 	if validCell {
 		gold, item, rolled := w.deathRoll(i)
+		gold += purse
 		if rolled && !w.sourcePutCarried(i, item) {
 			return false
 		}
@@ -578,8 +581,8 @@ func (w *World) sourceTerminalLoot(i int, x, y int32, validCell bool) bool {
 		}
 	}
 	w.carried[i] = nil
-	e.ActorLoad.ContainerPresent = true
-	e.ActorLoad.Accumulator, e.ActorLoad.InsertIndex = 0, 10000
+	e.ActorLoad.Accumulator = 0
+	w.newPack(i)
 	e.ActorLoad.Source = e.SourceNow()
 	w.syncSavedPack(i)
 	if e.CurrentProfileBasis == ProfileNative {

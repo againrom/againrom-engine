@@ -12,9 +12,13 @@ import "slices"
 // MISSION-SCATTER-053 supplies radius, candidate order, retries and fallback.
 // Admission uses our existing full-footprint rules. In a teamplay session each
 // member is seated from his team's start cell instead (R2-ENGINE-5863).
-func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, order []int, preserved []bool, x, y int32, draws *Draws) int {
+// second names the second game, which base does not know yet.
+func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, order []int, preserved []bool, x, y int32, draws *Draws, second bool) int {
 	view := World{bounds: base.bounds, grid: grid, entities: entities}
-	keep := base.seatClamp
+	keep, low := base.seatClamp, base.seatLow
+	if second {
+		low = func(y int32) bool { return secondGameSearch.skips(base, y) }
+	}
 	population := 0
 	for i := range entities {
 		if view.HumanOwner(entities[i].Owner) {
@@ -44,10 +48,10 @@ func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, o
 		}
 		cx, cy, ok := x, y, false
 		if i == first {
-			cx, cy, ok = missionPlacementCell(x, y, 0, draws.Upto, keep, admit)
+			cx, cy, ok = missionPlacementCell(x, y, 0, draws.Upto, keep, low, admit)
 		}
 		if !ok {
-			cx, cy, ok = missionPlacementCell(x, y, radius, draws.Upto, keep, admit)
+			cx, cy, ok = missionPlacementCell(x, y, radius, draws.Upto, keep, low, admit)
 		}
 		entities[i].X, entities[i].Y, entities[i].OffMap = cx, cy, !ok
 		if !ok {
@@ -76,6 +80,10 @@ func (w *World) seatClamp(x, y int32) (int32, int32) {
 	return clamp(x, int32(w.bounds.Width)), clamp(y, int32(w.bounds.Height))
 }
 
+// seatLow reports a row no one is seated on: the second game's session map
+// skips the rows below its bound (R2-ENGINE-530, R2-ENGINE-531).
+func (w *World) seatLow(y int32) bool { return w.game.sessionLeave.skips(w, y) }
+
 func missionPlacementRadius(population int) int32 {
 	// floor(sqrt(n)+4) = floor(sqrt(n))+4. Integer arithmetic keeps
 	// this constructor inside the simulation's deterministic numeric boundary.
@@ -89,7 +97,7 @@ func missionPlacementRadius(population int) int32 {
 	return int32(uint8(max(5, root+4)))
 }
 
-func missionPlacementCell(x, y, radius int32, draw func(int32) int32, keep func(x, y int32) (int32, int32), admit func(int32, int32) bool) (int32, int32, bool) {
+func missionPlacementCell(x, y, radius int32, draw func(int32) int32, keep func(x, y int32) (int32, int32), low func(y int32) bool, admit func(int32, int32) bool) (int32, int32, bool) {
 	half := radius / 2
 	axis := func() int32 {
 		if radius == 0 {
@@ -101,14 +109,14 @@ func missionPlacementCell(x, y, radius int32, draw func(int32) int32, keep func(
 	for attempt := int32(0); attempt < radius*radius/2+2; attempt++ {
 		dy := axis()
 		cx, cy := keep(x+axis(), y+dy)
-		if admit(cx, cy) {
+		if !low(cy) && admit(cx, cy) {
 			return cx, cy, true
 		}
 	}
 	if radius != 0 {
 		for cx := x - half; cx <= x+half; cx++ {
 			for cy := y - half; cy <= y+half; cy++ {
-				if kx, ky := keep(cx, cy); admit(kx, ky) {
+				if kx, ky := keep(cx, cy); !low(cy) && admit(kx, ky) {
 					return kx, ky, true
 				}
 			}

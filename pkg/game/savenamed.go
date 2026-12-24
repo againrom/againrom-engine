@@ -40,13 +40,20 @@ var namedSaveMu sync.Mutex
 // removed. Keeping it distinct prevents a later layer from stripping again.
 type validatedSaveName string
 
+// saveNameLimit is the longest base name of a save in bytes: a cleaned label
+// and the number of a taken one (saveFileBase, secondSaveSlot).
+const saveNameLimit = saveFileBaseLimit + len(" 9999")
+
+// saveNameForbidden are the characters no host admits in a file name.
+const saveNameForbidden = `<>:"/\|?*`
+
 func namedSaveBase(name string) (validatedSaveName, error) {
 	ext := filepath.Ext(name)
 	if namefold.HostEqual(ext, ".ags") || savename.Is(name) {
 		name = name[:len(name)-len(ext)]
 	}
-	if name == "" || name != strings.TrimSpace(name) || strings.HasSuffix(name, ".") || len(name) > 120 ||
-		strings.ContainsAny(name, "<>:\"/\\|?*") || name == "." || name == ".." {
+	if name == "" || name != strings.TrimSpace(name) || strings.HasSuffix(name, ".") || len(name) > saveNameLimit ||
+		strings.ContainsAny(name, saveNameForbidden) || name == "." || name == ".." {
 		return "", words.Refuse("save.refused.bad_name")
 	}
 	for _, r := range name {

@@ -82,6 +82,21 @@ func TestSecondSaveSlotNamesTheFileByTheTypedLabel(t *testing.T) {
 	}
 }
 
+// The writer takes every name the Empty Slot gives, for any label the name box
+// admits.
+func TestSecondSaveSlotNameIsTakenByTheWriter(t *testing.T) {
+	dir := t.TempDir()
+	for _, label := range []string{strings.Repeat("ж", 60), strings.Repeat("ж", 61), strings.Repeat("ж", 127), " Привал", "\u00a0Привал.\u00a0", "x.sav", "con"} {
+		first := secondSaveSlot(dir, label, nil)
+		for _, slot := range []string{first, secondSaveSlot(dir, label, []string{first})} {
+			base, err := namedSaveBase(slot)
+			if err != nil || string(base)+savename.Original != slot {
+				t.Errorf("label %q: slot %q is taken as %q, %v", label, slot, base, err)
+			}
+		}
+	}
+}
+
 func TestSecondSaveSlotNeverTakesAnExistingOrHiddenName(t *testing.T) {
 	dir := t.TempDir()
 	for _, name := range []string{"Camp.sav", "camp 2.SAV", "Camp 3.txt", "game9998.sav", "Quick save"} {

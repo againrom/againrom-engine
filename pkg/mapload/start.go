@@ -706,7 +706,7 @@ func StartCampaignMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMe
 // startMission places the party with draws, or with a sequence at StartSeed
 // when draws is nil. Draws on the original's generator continue into the
 // World, which then starts from their state instead of Seed. second marks a
-// second-game map, whose actors hold no Mover record.
+// second-game map: no Mover record, and its own session row bound.
 func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 	mission int, draws *sim.Draws, second bool) (*sim.World, Start, error) {
 	// The loader owns the roster it is about to mint. In particular, no Carry
@@ -901,7 +901,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 	//
 	// The spell table is read back off base too.
 	st.Crowded = sim.PlaceMissionParty(base, planes.Block, ents, len(ents)-len(party), entryOrder(party), preserved,
-		st.Drop.X, st.Drop.Y, draws)
+		st.Drop.X, st.Drop.Y, draws, second)
 	for i, id := range st.IDs {
 		st.Cells[i] = Cell{X: ents[id].X, Y: ents[id].Y}
 		if !preserved[i] {

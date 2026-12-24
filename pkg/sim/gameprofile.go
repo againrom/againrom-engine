@@ -109,8 +109,8 @@ type gameProfile struct {
 	// normalisation (DIV-3310) and no stop when the victim leaves.
 	nativeTargetOrders bool
 	buildings          buildingKinds
-	// sessionLeave: the positioning row a Shop or Inn leave runs on a
-	// session map; the zero row is the return's search.
+	// sessionLeave: the positioning row of a session map, for a Shop or Inn
+	// leave and the row bound of a seat; the zero row is the return's search.
 	sessionLeave placeSearch
 
 	// blowRelation: reverse-hostility gate on area blows (blowRelationRules).

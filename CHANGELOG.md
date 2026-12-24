@@ -52,6 +52,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Gold you carry on the pointer and let go over the command panel or a mission tip goes back to the purse at once. Before, the purse showed too little until the next drag from the pack.
 - [BASE] In a shop a thing comes off its place with the first movement of the mouse, as on the map and in the original. Before, the mouse had to travel four pixels.
 - [BASE] Page Up and Page Down move through the list of maps and the text list of the town, as they do in the other lists.
+- [ROM2] A new save with a long name is written, also one of more than 60 Russian letters or one that begins with a space. Before, the page refused such a name.
+- [ROM1] A unit to which the map gives gold leaves it in his sack at death after a LOAD too, like the one with 10000 in mission 111. Before, the gold could stay with the body.
+- [ROM1] After a LOAD of an original save, your patrolling mage with a short weapon walks on along his way while an enemy is near. Before, he stopped or turned back.
+- [ROM2] In a network game nobody starts, joins or returns on the topmost rows of the map, as in the original.
 
 ### For map makers and modders
 

@@ -52,6 +52,26 @@ func TestTerminalLootRelocatesBlockedOriginAcrossProducers(t *testing.T) {
 	}
 }
 
+// A dying unit's own gold joins the rolled gold in its sack whatever form a
+// LOAD gave the unit, and the pack it leaves is a new one of its game.
+func TestDeathPurseDropsInEveryForm(t *testing.T) {
+	for _, route := range []string{"native", "source", "native objects", "source objects"} {
+		w := terminalLootFixture(t, route)
+		w.entities[0].Purse = 250
+		if !w.dropTerminalLoot(0) {
+			t.Fatalf("%s: terminal transfer refused", route)
+		}
+		if len(w.sacks) != 1 || w.sacks[0].Gold != 273 || w.entities[0].Purse != 0 {
+			t.Errorf("%s: sacks %+v, purse %d; want 273 gold and an empty purse", route, w.sacks, w.entities[0].Purse)
+		}
+	}
+	w := terminalLootFixture(t, "source")
+	w.game = newGameProfile(secondGameScript(t, nil, nil, nil).Dialect())
+	if !w.dropTerminalLoot(0) || w.entities[0].ActorLoad.InsertIndex != SecondNewPackIndex {
+		t.Errorf("second game: emptied pack's index %d, want %d", w.entities[0].ActorLoad.InsertIndex, SecondNewPackIndex)
+	}
+}
+
 func TestTerminalLootSearchReadsSavedMasksAndFreeFootprints(t *testing.T) {
 	w, err := NewStockedWorld(1, Bounds{8, 8}, ModeCanonical, Terrain{}, []Entity{
 		{ID: 1, X: 3, Y: 3, HP: 50, MaxHP: 100, TypeID: 0x41, GoldChance: 101, TreasureMin: 23},

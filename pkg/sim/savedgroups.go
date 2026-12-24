@@ -493,12 +493,15 @@ func (w *World) patrolCursorLost(o *SavedActorOrder) bool {
 }
 
 // savedPatrol walks to a cursor that is no node of its ring too, and stands on
-// that cell, where the original reads address 0 (SAV-1858).
+// that cell, where the original reads address 0 (SAV-1858). The order is clear
+// before the guard, whose hold lets the patrol go on (AI-POST-042,
+// R2-ENGINE-1624).
 func (w *World) savedPatrol(i int, o *SavedActorOrder) {
 	if w.patrolCursorLost(o) {
 		return
 	}
 	e := &w.entities[i]
+	o.Raw[8] = 0
 	if binary.LittleEndian.Uint32(o.Raw[4:]) != 0 {
 		binary.LittleEndian.PutUint16(o.Raw[:], uint16(e.X)|uint16(e.Y)<<8)
 		binary.LittleEndian.PutUint32(o.Raw[4:], 0)

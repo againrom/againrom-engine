@@ -135,7 +135,7 @@ func (w *World) newPack(i int) {
 	e := &w.entities[i]
 	e.PackIndex = 0
 	if e.ActorLoad.Present {
-		e.ActorLoad.ContainerPresent, e.ActorLoad.InsertIndex = true, NewPackIndex
+		e.ActorLoad.ContainerPresent, e.ActorLoad.InsertIndex = true, FreshPackIndex(w.SpellGame())
 	}
 }
 

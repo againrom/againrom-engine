@@ -75,9 +75,10 @@ func (s placeSearch) clamp(w *World, x, y int32) (int32, int32) {
 }
 
 // skips reports a candidate row the search may not stand on: the row bound
-// holds only while the world is a session map, as the original reads it from
-// its session.
-func (s placeSearch) skips(w *World, y int32) bool { return s.minRow > 0 && w.visits && y < s.minRow }
+// holds only on a session map, also before its session runs.
+func (s placeSearch) skips(w *World, y int32) bool {
+	return s.minRow > 0 && (w.visits || w.build.SessionMap) && y < s.minRow
+}
 
 // returnToMap is instant 17's arm: it puts the entity at index i back on the
 // map at the cell it retained, through the bounded search.

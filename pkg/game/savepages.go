@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"againrom/pkg/base"
@@ -299,19 +300,19 @@ func numberedSaveSlot(dir, _ string, listed []string) string {
 // of a name, and the number and extension follow it.
 const saveFileBaseLimit = 200
 
-// saveFileBase is label as the base of a file name every host admits: a
-// character no host admits or a control character becomes "_", trailing dots
-// and spaces go, a Windows device name gets a "_" suffix and the result is cut
-// on a character boundary. It is empty when nothing is left.
+// saveFileBase is label as a base name namedSaveBase takes: a character no
+// host admits or a control character becomes "_", outer spaces and trailing
+// dots go, a Windows device name gets a "_" suffix and the result is cut on a
+// character boundary. It is empty when nothing is left.
 func saveFileBase(label string) string {
 	var b strings.Builder
 	for _, r := range label {
-		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) || r == utf8.RuneError || strings.ContainsRune(`<>:"/\|?*`, r) {
+		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) || r == utf8.RuneError || strings.ContainsRune(saveNameForbidden, r) {
 			r = '_'
 		}
 		b.WriteRune(r)
 	}
-	s := b.String()
+	s := strings.TrimLeftFunc(b.String(), unicode.IsSpace)
 	if len(s) > saveFileBaseLimit {
 		cut := saveFileBaseLimit
 		for cut > 0 && !utf8.RuneStart(s[cut]) {
@@ -319,7 +320,7 @@ func saveFileBase(label string) string {
 		}
 		s = s[:cut]
 	}
-	s = strings.TrimRight(s, ". ")
+	s = strings.TrimRightFunc(s, func(r rune) bool { return r == '.' || unicode.IsSpace(r) })
 	if s == "" {
 		return ""
 	}

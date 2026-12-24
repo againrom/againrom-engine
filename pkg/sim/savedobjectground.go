@@ -263,6 +263,7 @@ func (w *World) terminalSavedNative(i int, x, y int32, validCell bool) bool {
 		return true
 	}
 	before := w.beginLoadMutation(i)
+	purse := w.takeDeathPurse(i)
 	for _, slot := range []int{2, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12} {
 		item := w.equipment[i][slot-1].Clone()
 		if item.Empty() {
@@ -285,7 +286,7 @@ func (w *World) terminalSavedNative(i int, x, y int32, validCell bool) bool {
 	}
 	if validCell {
 		gold, item, rolled := w.deathRoll(i)
-		if rolled && !w.addCarried(i, StackItem(item, 1)) || !w.dropDeathPackAt(i, gold, x, y) {
+		if rolled && !w.addCarried(i, StackItem(item, 1)) || !w.dropDeathPackAt(i, gold+purse, x, y) {
 			return false
 		}
 	}

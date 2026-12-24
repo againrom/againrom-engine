@@ -91,7 +91,7 @@ func (w *World) EnterMember(member Entity, stock Stock, x, y int32, draws *Draws
 				population++
 			}
 		}
-		return missionPlacementCell(x, y, missionPlacementRadius(population), draws.Upto, n.seatClamp,
+		return missionPlacementCell(x, y, missionPlacementRadius(population), draws.Upto, n.seatClamp, n.seatLow,
 			func(cx, cy int32) bool { return n.placeFree(i, cx, cy) })
 	}
 	id, err := w.createActor(member, held[0], worn[0], x, y, search, false)

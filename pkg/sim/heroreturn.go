@@ -48,7 +48,7 @@ func (w *World) returnCell(i int, at CellPoint) (int32, int32, bool) {
 	draw := func(top int32) int32 { return w.uniform(top + 1) }
 	admit := func(x, y int32) bool { return w.placeFree(i, x, y) }
 	for _, radius := range [...]int32{0, missionPlacementRadius(population)} {
-		if x, y, ok := missionPlacementCell(at.X, at.Y, radius, draw, w.seatClamp, admit); ok {
+		if x, y, ok := missionPlacementCell(at.X, at.Y, radius, draw, w.seatClamp, w.seatLow, admit); ok {
 			return x, y, true
 		}
 	}
