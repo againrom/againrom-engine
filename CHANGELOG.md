@@ -305,6 +305,7 @@ modder or developer can notice gets no entry.
 - [BASE] A protection, haste, slow or curse spell now takes hold one moment after the cast, before anyone moves, as in the original; a unit about to strike no longer meets it early.
 - [BASE] The host of a running network map now sees "New player ... has joined the game" when someone comes in.
 - [BASE] After loading a save made in the middle of a step, the unit stands where that step ends until it gets there, as in the original. An order to move it in that time is answered by its voice again.
+- [BASE] The map editor now keeps its MCP port: when the port is busy it uses another one for that run only and says so. Before, one such start moved the port for good.
 
 ### For map makers and modders
 

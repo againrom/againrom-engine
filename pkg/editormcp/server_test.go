@@ -287,7 +287,7 @@ func TestLoopbackListenerWritesTokenAndStops(t *testing.T) {
 	if _, err := s.Listen("0.0.0.0:0", t.TempDir(), false); err == nil {
 		t.Fatal("public bind allowed")
 	}
-	l, err := s.Listen("127.0.0.1:0", t.TempDir(), false)
+	l, err := s.Listen(freeAddress(t), t.TempDir(), false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,9 +361,20 @@ func listenOnce(t *testing.T, address, profile string, newToken bool) *Listener 
 	return l
 }
 
+// freeAddress is a loopback address whose port the test opened and released.
+func freeAddress(t *testing.T) string {
+	t.Helper()
+	probe, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer probe.Close()
+	return probe.Addr().String()
+}
+
 func TestListenerKeepsTokenAndPortAcrossStarts(t *testing.T) {
 	profile := t.TempDir()
-	first := listenOnce(t, "127.0.0.1:0", profile, false)
+	first := listenOnce(t, freeAddress(t), profile, false)
 	if len(first.Notes) != 1 {
 		t.Fatal("first start should say it made a record", first.Notes)
 	}
@@ -389,7 +400,7 @@ func TestListenerKeepsTokenAndPortAcrossStarts(t *testing.T) {
 
 func TestListenerNewTokenOptionReplacesTheRecord(t *testing.T) {
 	profile := t.TempDir()
-	first := listenOnce(t, "127.0.0.1:0", profile, false)
+	first := listenOnce(t, freeAddress(t), profile, false)
 	first.Close()
 	second := listenOnce(t, "127.0.0.1:0", profile, true)
 	second.Close()
@@ -418,7 +429,7 @@ func TestListenerReplacesAnUnusableRecord(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(profile, RecordName), []byte(content), 0600); err != nil {
 				t.Fatal(err)
 			}
-			l := listenOnce(t, "127.0.0.1:0", profile, false)
+			l := listenOnce(t, freeAddress(t), profile, false)
 			defer l.Close()
 			if len(l.Notes) != 1 || !strings.Contains(l.Notes[0], "unusable") || len(l.Token) != 64 {
 				t.Fatal("record not replaced with a note", l.Notes, l.Token)
@@ -433,7 +444,7 @@ func TestListenerReplacesAnUnusableRecord(t *testing.T) {
 
 func TestListenerTakenRecordedPortFallsBackWithTheSameToken(t *testing.T) {
 	profile := t.TempDir()
-	first := listenOnce(t, "127.0.0.1:0", profile, false)
+	first := listenOnce(t, freeAddress(t), profile, false)
 	first.Close()
 	r, err := readRecord(first.TokenFile)
 	if err != nil {
@@ -445,21 +456,58 @@ func TestListenerTakenRecordedPortFallsBackWithTheSameToken(t *testing.T) {
 	}
 	defer holder.Close()
 	second := listenOnce(t, "127.0.0.1:0", profile, false)
-	defer second.Close()
 	if second.Token != first.Token || second.URL == first.URL {
 		t.Fatal("fallback should keep the token and change the port", first.URL, second.URL)
 	}
 	if len(second.Notes) != 1 || !strings.Contains(second.Notes[0], "taken") {
 		t.Fatal("fallback not reported", second.Notes)
 	}
-	if again, err := readRecord(second.TokenFile); err != nil || again.URL != second.URL {
-		t.Fatal("record keeps the last port", again, err)
+	if again, err := readRecord(second.TokenFile); err != nil || again != r {
+		t.Fatal("a fallback run changed the record", again.URL, again.Port, err)
+	}
+	second.Close()
+	holder.Close()
+	third := listenOnce(t, "127.0.0.1:0", profile, false)
+	defer third.Close()
+	if third.URL != first.URL || len(third.Notes) != 0 {
+		t.Fatal("the next start did not return to the wanted port", third.URL, third.Notes)
+	}
+}
+
+func TestListenerNewRecordWantsTheDefaultPort(t *testing.T) {
+	if defaultPort != 8765 {
+		t.Fatal("default port", defaultPort)
+	}
+	holder, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Close()
+	port := holder.Addr().(*net.TCPAddr).Port
+	defer func(old int) { defaultPort = old }(defaultPort)
+	defaultPort = port
+	wanted := "http://" + holder.Addr().String() + "/mcp"
+	profile := t.TempDir()
+	busy := listenOnce(t, "127.0.0.1:0", profile, false)
+	busy.Close()
+	if r, err := readRecord(busy.TokenFile); err != nil || r.Port != port || r.URL != wanted || busy.URL == wanted {
+		t.Fatal("a busy first start did not keep the default port", r.URL, r.Port, busy.URL, err)
+	}
+	holder.Close()
+	// A record that names no port wants the default one too.
+	if err := writeRecord(busy.TokenFile, record{Token: busy.Token}); err != nil {
+		t.Fatal(err)
+	}
+	free := listenOnce(t, "127.0.0.1:0", profile, false)
+	defer free.Close()
+	if free.URL != wanted || free.Token != busy.Token {
+		t.Fatal("the default port was not used", free.URL)
 	}
 }
 
 func TestListenerExplicitPortIsUsedAsGiven(t *testing.T) {
 	profile := t.TempDir()
-	first := listenOnce(t, "127.0.0.1:0", profile, false)
+	first := listenOnce(t, freeAddress(t), profile, false)
 	first.Close()
 	r, _ := readRecord(first.TokenFile)
 	probe, err := net.Listen("tcp4", "127.0.0.1:0")

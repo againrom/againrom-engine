@@ -90,8 +90,11 @@ func (s *Server) Handler(token, authority string) http.Handler {
 }
 
 // RecordName is the one file in the profile that keeps the MCP bearer token
-// and the last port across editor starts.
+// and the wanted port across editor starts.
 const RecordName = "mapedit-mcp.json"
+
+// defaultPort is the port a record without one wants: the one the guide names.
+var defaultPort = 8765
 
 // Listener is a running loopback endpoint. Notes lists what a start decided
 // that the player should know: a new or replaced record, or a port that was
@@ -103,8 +106,10 @@ type Listener struct {
 	done                  chan error
 }
 
-// record is the stored form of RecordName. URL repeats the last address so a
-// client reads one file; Port is what the next start tries first.
+// record is the stored form of RecordName. Port is the port every start tries
+// first; URL is the address on that port, so a client reads one file. A run that
+// falls back to a free port writes neither: the record is shared by every editor
+// of the profile.
 type record struct {
 	URL   string `json:"url"`
 	Token string `json:"token"`
@@ -180,7 +185,8 @@ func writeRecord(file string, r record) error {
 // Listen opens the loopback endpoint and records its token and port in
 // profile. The token comes from the record of an earlier start unless newToken
 // asks for a new one or the record cannot be used. An address with port 0 first
-// tries the recorded port and takes a free one when that port is busy.
+// tries the wanted port, the recorded one or defaultPort, and takes a free one
+// for this run when that port is busy. An address with a port records it.
 func (s *Server) Listen(address, profile string, newToken bool) (*Listener, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil || host != "127.0.0.1" {
@@ -210,11 +216,16 @@ func (s *Server) Listen(address, profile string, newToken bool) (*Listener, erro
 		token = hex.EncodeToString(secret)
 	}
 	var l net.Listener
-	if port == "0" && readErr == nil && stored.Port > 0 {
-		l, err = net.Listen("tcp4", net.JoinHostPort(host, strconv.Itoa(stored.Port)))
+	wanted := 0
+	if port == "0" {
+		wanted = defaultPort
+		if readErr == nil && stored.Port > 0 {
+			wanted = stored.Port
+		}
+		l, err = net.Listen("tcp4", net.JoinHostPort(host, strconv.Itoa(wanted)))
 		if err != nil {
 			l = nil
-			notes = append(notes, fmt.Sprintf("recorded port %d is taken; using a free port", stored.Port))
+			notes = append(notes, fmt.Sprintf("port %d is taken; using a free port for this run only, the next start tries %d again", wanted, wanted))
 		}
 	}
 	if l == nil {
@@ -224,7 +235,11 @@ func (s *Server) Listen(address, profile string, newToken bool) (*Listener, erro
 	}
 	authority := l.Addr().String()
 	endpoint := "http://" + authority + "/mcp"
-	if err := writeRecord(file, record{URL: endpoint, Token: token, Port: l.Addr().(*net.TCPAddr).Port, Enabled: storedEnabled(file)}); err != nil {
+	if wanted == 0 {
+		wanted = l.Addr().(*net.TCPAddr).Port
+	}
+	kept := "http://" + net.JoinHostPort(host, strconv.Itoa(wanted)) + "/mcp"
+	if err := writeRecord(file, record{URL: kept, Token: token, Port: wanted, Enabled: storedEnabled(file)}); err != nil {
 		_ = l.Close()
 		return nil, err
 	}

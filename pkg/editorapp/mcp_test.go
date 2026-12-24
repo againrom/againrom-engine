@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"net"
 	"strings"
 	"testing"
 
@@ -21,9 +22,15 @@ func TestMCPFlagValidationIsHeadless(t *testing.T) {
 
 func TestMCPHTTPKeepsItsTokenAcrossStartsUnlessAskedToRotate(t *testing.T) {
 	t.Setenv("AGAINROM_PROFILE", t.TempDir())
+	probe, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := probe.Addr().String()
+	_ = probe.Close()
 	start := func(newToken bool) (string, func()) {
 		var diagnostic bytes.Buffer
-		stop, err := startMCP(ui.NewMapEditor(nil, nil, nil), "http", "127.0.0.1:0", newToken, 0, "", "", t.TempDir(), nil, io.Discard, &diagnostic)
+		stop, err := startMCP(ui.NewMapEditor(nil, nil, nil), "http", address, newToken, 0, "", "", t.TempDir(), nil, io.Discard, &diagnostic)
 		if err != nil {
 			t.Fatal(err)
 		}

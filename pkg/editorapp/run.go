@@ -115,7 +115,7 @@ func runAs(self string, args []string, out io.Writer) error {
 	out2 := flags.String("out", "", "with -new: the new .alm file to write the blank map to; the report is printed and the program exits")
 	modDir := flags.String("mod", "", "mod folder Save writes into: Ctrl+S writes the map to the path its data/missions.toml entry names, and refuses a map no entry names")
 	mcp := flags.String("mcp", "", "optional editor MCP transport: stdio or http")
-	mcpAddress := flags.String("mcp-address", "127.0.0.1:0", "MCP HTTP loopback address; port 0 reuses the recorded port when it is free, else chooses a free port")
+	mcpAddress := flags.String("mcp-address", "127.0.0.1:0", "MCP HTTP loopback address; port 0 tries the recorded port (8765 in a new record) and, when it is busy, takes a free one for that run")
 	mcpNewToken := flags.Bool("mcp-new-token", false, "make a new MCP bearer token and record it; without this the token in the profile's mapedit-mcp.json is reused")
 	mcpPace := flags.Duration("mcp-pace", 0, "pause between MCP tool calls (0..1m)")
 	debugLog := flags.String("debug-log", "", "file the frame log appends to: one line a second, one line per editor action, one line per slow frame; the environment variable AGAINROM_FRAMELOG names it too")

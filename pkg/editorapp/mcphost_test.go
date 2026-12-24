@@ -29,6 +29,17 @@ func newTestHost(t *testing.T) (*mcpHost, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The record wants a port the test opened, so no start reaches the default.
+	probe, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := probe.Addr().(*net.TCPAddr).Port
+	_ = probe.Close()
+	seed := `{"token":"` + strings.Repeat("ab", 32) + `","port":` + strconv.Itoa(port) + `}`
+	if err := os.WriteFile(filepath.Join(directory, "mapedit-mcp.json"), []byte(seed), 0600); err != nil {
+		t.Fatal(err)
+	}
 	return h, directory
 }
 

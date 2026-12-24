@@ -18,7 +18,7 @@ root from a lawful installation. These commands are for the owner to run:
 
 The status strip shows the URL. A connection report in the window shows that
 URL, the bearer token and the path of the MCP record, with a note row when the
-start made a new token or could not reuse the port. The selected player
+start made a new token or could not use the wanted port. The selected player
 profile contains one record, `mapedit-mcp.json`, with `url`, `token` and `port`
 fields. The profile is resolved by the game's existing profile rules, including
 `AGAINROM_PROFILE`. An executable inside an installation uses its selected
@@ -33,11 +33,19 @@ claude mcp add --transport http againrom-editor http://127.0.0.1:8765/mcp --head
 
 The token and the port persist. Every start reads `mapedit-mcp.json` and reuses
 its token, so a client configured once keeps working after the editor restarts.
-The default address is `127.0.0.1:0`: the editor first tries the port the record
-holds and takes a free port only when that port is busy, for example because a
-second editor is running. The note row and the diagnostic line then say so, and
-the record keeps the new port. An address with a port, such as
-`127.0.0.1:8765`, is used as given and fails when the port is busy.
+The record's `port` is the wanted port, 8765 in a new record, and `url` is the
+address on that port. The default address is `127.0.0.1:0`: the editor tries the
+wanted port and, when it is busy, for example because a second editor is
+running, takes a free port for that run only. The window and the diagnostic line
+then give the run's address and say that the port is taken. The record does not
+change, so a second editor does not write its address over the first one's and
+the next start tries the wanted port again. A client set to the wanted port does
+not reach such a run.
+
+An address with a port, such as `127.0.0.1:8765`, is used as given, fails when
+the port is busy and becomes the wanted port. A record that holds another port
+than the one the clients use is corrected by one start with
+`-mcp http -mcp-address 127.0.0.1:8765`; the token stays.
 
 To rotate the token, start the editor once with `-mcp-new-token`. It makes a new
 token, records it and reports it; later starts reuse the new one. A record that
@@ -529,7 +537,7 @@ above.
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `-mcp` | empty | `stdio` or `http`; empty disables MCP. |
-| `-mcp-address` | `127.0.0.1:0` | HTTP bind address; any other host is refused. Port 0 tries the recorded port first. |
+| `-mcp-address` | `127.0.0.1:0` | HTTP bind address; any other host is refused. Port 0 tries the wanted port of the record and takes a free one when it is busy. |
 | `-mcp-new-token` | off | Make a new bearer token and record it in `mapedit-mcp.json`. |
 | `-mcp-pace` | `0` | Pause between tool calls, from zero to one minute. |
 
