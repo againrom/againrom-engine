@@ -202,6 +202,39 @@ func (f scriptForms) original(t alm.ScriptTrigger) alm.ScriptTrigger {
 	return t
 }
 
+// originals is ts as the type-7 record holds them, each through original. A
+// pairless trigger that runs gives its drop zones up, each to a trigger of
+// its own at the end as the game's maps have them: beside an action that runs
+// the zone's slot would run the first built action (TRIG-BINDORDER-101). A
+// zone another trigger names stays with that one (TRIG-DROP-013). Past most
+// triggers no trigger is added and the zones stay where they are.
+func (f scriptForms) originals(ts []alm.ScriptTrigger, most int) []alm.ScriptTrigger {
+	mixed := func(t alm.ScriptTrigger) bool { return t.Pairs() == 0 && f.runs(t.Acts) }
+	placed := map[uint32]bool{}
+	for _, t := range ts {
+		for _, id := range t.Acts {
+			placed[id] = placed[id] || !mixed(t)
+		}
+	}
+	var out, zones []alm.ScriptTrigger
+	for _, t := range ts {
+		if mixed(t) {
+			var acts []uint32
+			for _, id := range t.Acts {
+				if f.dropOnly[id] && !placed[id] && len(ts)+len(zones) < most {
+					zones, placed[id] = append(zones, f.original(dropZoneTrigger(id))), true
+				}
+				if !f.dropOnly[id] || !placed[id] {
+					acts = append(acts, id)
+				}
+			}
+			t.Acts = acts
+		}
+		out = append(out, f.original(t))
+	}
+	return append(out, zones...)
+}
+
 // extended is type-7 trigger t as the record holds it, firing as the
 // original fires it: a pair with an empty side and an empty action slot
 // go; a trigger the original never fires (first left id 0, or a used pair
@@ -385,16 +418,17 @@ func (e *Editor) FoldScript() error {
 		return err
 	}
 	var recs []byte
-	for _, t := range r.Triggers {
-		b, err := e.triggerBytes(false, 0, first, forms.original(t), nil)
+	triggers := forms.originals(r.Triggers, first.Triggers)
+	for _, t := range triggers {
+		b, err := e.triggerBytes(false, 0, first, t, nil)
 		if err != nil {
 			return err
 		}
 		recs = append(recs, b...)
 	}
 	at, frameEnd := w.span.abs(w.starts[w.n()]), sp.payloadOff+sp.payloadSize
-	ed := edit{e.wordPart(w.countAt, len(r.Triggers)), e.sizeWordPart(w.span, len(recs)), e.wordPart(alm.FileRecordCount, -1)}
-	ed = append(ed, e.tallyParts(w, len(r.Triggers))...)
+	ed := edit{e.wordPart(w.countAt, len(triggers)), e.sizeWordPart(w.span, len(recs)), e.wordPart(alm.FileRecordCount, -1)}
+	ed = append(ed, e.tallyParts(w, len(triggers))...)
 	if at == sp.headerOff {
 		ed = append(ed, replace(at, e.data[at:frameEnd], recs))
 	} else {

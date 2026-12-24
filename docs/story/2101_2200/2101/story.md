@@ -55,6 +55,4 @@ The map comes back as it was left: place, palette, armed thing, selection and un
 
 ## Open debt
 
-- A brush armed on one map is let go when another map is shown from the Mod mode.
-- The mod's character adjustments of a mission start are on their page and not in the list.
-- A creature cannot be taken out of a mod on its page.
+- none

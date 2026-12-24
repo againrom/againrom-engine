@@ -52,6 +52,22 @@ func (s *mapInspectionEdits) HomeMod() string {
 	return s.inspector.mod.shownTitle()
 }
 
+// BecomesMission is the number of the mod's mission a save makes of the open
+// map of the game; 0 for a map with a home of its own.
+func (s *mapInspectionEdits) BecomesMission() int {
+	if s.inspector == nil || s.model == nil || ui.ParseMapSource(s.source).Kind != ui.SourceScenario || !s.inModHome() {
+		return 0
+	}
+	m, ok := s.ownMission(s.project0())
+	if !ok && s.project0() == nil {
+		m, ok = s.inspector.mod.entryFor(s.source)
+	}
+	if !ok {
+		return 0
+	}
+	return m.Number
+}
+
 // unsavedKeep is the last UnsavedParts answer, for the workspace, the saved
 // state and the open maps it was made of.
 type unsavedKeep struct {

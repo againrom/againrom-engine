@@ -22,14 +22,14 @@ import (
 // unsaved work stays unsaved.
 func (s *mapInspectionEdits) SaveMapInMod() (_ string, said error) {
 	defer s.worded(&said)
-	return s.settleSave(s.saveIntoMod(true))
+	return s.settleSave(s.saveOverMission(true, true))
 }
 
 // SaveIntoMod saves the whole mod: its pages, the open map and every other
 // open map with unsaved changes.
 func (s *mapInspectionEdits) SaveIntoMod() (_ string, said error) {
 	defer s.worded(&said)
-	target, err := s.saveIntoMod(false)
+	target, err := s.saveOverMission(false, true)
 	if err == nil {
 		s.saveOtherMaps()
 	}
@@ -53,10 +53,13 @@ func (s *mapInspectionEdits) saveOtherMaps() {
 		err := t.Shown(last, open)
 		if err == nil {
 			last = t
-			_, err = t.saveIntoMod(true)
+			_, err = t.saveOverMission(true, false)
 			s.addSaveNote(t.saveNote)
 			s.saveProblems = append(s.saveProblems, t.saveProblems...)
 			s.left = append(s.left, t.left...)
+			if t.replaced != "" {
+				s.replaced = t.replaced
+			}
 			if t.unwritten != nil {
 				s.unwritten, t.unwritten = t.unwritten, nil
 			}

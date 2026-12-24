@@ -248,6 +248,46 @@ func (s *mapInspectionEdits) saveIntoMod(alone bool) (string, error) {
 	return target, err
 }
 
+// saveOverMission is saveIntoMod that keeps the file a map of the game is
+// written over (DIV-7331). shown is the map the window shows.
+func (s *mapInspectionEdits) saveOverMission(alone, shown bool) (string, error) {
+	s.startSave()
+	s.savedWhole = !alone
+	over, err := s.keepModMission(shown)
+	if err != nil {
+		return "", err
+	}
+	target, err := s.saveIntoMod(alone)
+	if over != nil && err != nil {
+		over.putBack()
+	} else {
+		s.noteReplaced(over)
+	}
+	return target, err
+}
+
+// keepModMission is the copy of the mod's own map of the mission this map of
+// the game becomes; nil when the save writes over none. A tab of that map with
+// nothing unsaved does not stop the map shown: the window closes it after.
+func (s *mapInspectionEdits) keepModMission(shown bool) (*replacedMap, error) {
+	x := s.inspector
+	if s.model == nil || x.mod == nil || x.mod.packed || ui.ParseMapSource(s.source).Kind != ui.SourceScenario {
+		return nil, nil
+	}
+	if err := s.prepareWorkspace(); err != nil {
+		return nil, err
+	}
+	rel := s.placeInMod()
+	if rel == "" {
+		return nil, nil
+	}
+	if open := x.openMaps; shown {
+		defer func() { x.openMaps = open }()
+		x.openMaps = slices.DeleteFunc(slices.Clone(open), func(t *mapInspectionEdits) bool { return t != s && !t.MapDirty() })
+	}
+	return s.keepReplaced(filepath.Join(x.mod.dir, filepath.FromSlash(rel)), x.modWriteGrants()...)
+}
+
 // saveMapAlone ends a save into the open mod that cause stopped: the open map
 // and its texts go into their place by themselves, whatever another part of the
 // mod lacks. A save of the whole mod names every other unsaved part as left out

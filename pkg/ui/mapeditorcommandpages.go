@@ -215,7 +215,7 @@ var modRowPages = []ModRowPage{
 		[]ModRowAdd{{Key: DocumentNewKey, Help: "a register of the first free number; no value"}}, ""},
 	{ModStructuresScope, "structure.N: name, height, health, hover (1 or 0), picture, destroyed, info (png paths), key and file lines, remove (a placed class asks)",
 		[]ModRowAdd{{Key: "newstructure", Help: "a class made from a png of the computer; value is its path"}}, ""},
-	{ModCreaturesScope, "creature.N: name, body, reaction, mind, spirit, health, mana, speed, sight, damagemin, damagemax, tohit, defence and the other figures of a units row (empty: the game's starting value), key line",
+	{ModCreaturesScope, "creature.N: name, body, reaction, mind, spirit, health, mana, speed, sight, damagemin, damagemax, tohit, defence and the other figures of a units row (empty: the game's starting value), key line, remove (a placed creature asks)",
 		nil, ""},
 	{ModObjectsScope, "object.N: name, tree (1 lists it under Trees, 0 under Objects), picture (a png path), key and file lines, remove (a placed class asks)",
 		[]ModRowAdd{{Key: "newobject", Help: "a class made from a png of the computer; value is its path"}}, ""},

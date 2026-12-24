@@ -4356,8 +4356,10 @@ list at once and can be placed before the mod is saved. A save writes the rows a
 
 ## Creatures
 
-The mod window's Creatures page shows each creature with its pictures and edits
-its name and its figures.
+The mod window's Creatures page shows each creature with its pictures, edits
+its name and its figures, and removes it with its files. If a map of the mod
+places the creature, or one after it whose number the removal changes, the page
+asks first and names the maps.
 
 `data/creatures.toml` holds a mod's own creatures: a unit class and its Units row
 under one id. A map places a creature by that id as its unit class and by `face`
@@ -4825,7 +4827,10 @@ sack (click a cell; Esc cancels), Del deletes it, E edits its fields (Tab:
 next field, Enter: set), and S adds a sack on the next clicked cell. F1 opens
 the scrollable key reference. Ctrl+Z undoes, Ctrl+Y redoes and Ctrl+S saves
 the open map and its texts, in its mod or over its own file; a map with no
-file yet asks for a path. Ctrl+Shift+S is Save as and Ctrl+Alt+S saves the
+file yet asks for a path. A map of the game opened beside a mod that holds the
+mission of its number is saved as that mission: the row under the top bar says
+so before the save, and names the folder that keeps the mod's earlier map after
+it. Ctrl+Shift+S is Save as and Ctrl+Alt+S saves the
 whole mod. All three are heard while a field is being typed in. A save, a test play
 and a step to another map, record, list row or bar entry first apply what is
 typed in the open window; a value the window refuses stays typed there with the

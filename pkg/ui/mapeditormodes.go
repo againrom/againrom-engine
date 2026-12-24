@@ -82,6 +82,103 @@ type mapModeKept struct {
 	owner   string
 	pick    pickKind
 	note    string
+	// player is the owner the armed palette places for, as its list names it.
+	player string
+	sack   []int64
+	cast   castPalette
+}
+
+// mapModeNow is the Map mode as it stands.
+func (e *MapEditor) mapModeNow() *mapModeKept {
+	k := &mapModeKept{windows: e.barWindowSet(), owner: e.barOwner, pick: e.pick, note: e.pickNote}
+	if k.windows.armed() {
+		k.player = e.placeOwnerName()
+	}
+	return k
+}
+
+// armed reports that s holds a brush or a palette's placing.
+func (s *barWindowSet) armed() bool { return s.brush.mode != brushOff || s.placing != "" }
+
+// inHand is the brush, or the palette with its choice and owner, the Mod mode
+// keeps, for the map shown next; nil when it keeps none.
+func (e *MapEditor) inHand() *mapModeKept {
+	k := e.mapKept
+	if k == nil || !k.windows.armed() {
+		return nil
+	}
+	w := k.windows
+	h := &mapModeKept{owner: k.owner, player: k.player, sack: e.place.sack, cast: e.place.cast}
+	h.cast.doc = nil
+	h.windows = barWindowSet{list: w.list, panel: w.panel, filter: w.filter, brush: w.brush, placing: w.placing,
+		choice: w.choice, chosen: w.chosen, gridTop: w.gridTop, brushTop: w.brushTop, places: w.places}
+	h.windows.brush.variantIcons = nil
+	return h
+}
+
+// takeHand puts h in hand on the map now shown; what that map does not offer
+// is dropped.
+func (e *MapEditor) takeHand(h *mapModeKept) {
+	if h == nil || !e.editable() {
+		return
+	}
+	note := e.message
+	e.place.sack, e.place.cast = h.sack, h.cast
+	e.restoreBarList(h.windows)
+	e.restoreBarWindows(h.windows)
+	e.barOwner = h.owner
+	if !e.brushOffered() {
+		e.leave(leaveBrush)
+	}
+	e.placeOwnerNamed(h.player)
+	e.message = note
+}
+
+// brushOffered reports that the shown map offers what the brush paints with.
+func (e *MapEditor) brushOffered() bool {
+	mode := e.brush.mode
+	if mode == brushOff || e.brushHost() == nil {
+		return mode == brushOff
+	}
+	was, rows := e.brush.kept[mode], 0
+	was.set = was.set && was.sel == e.brush.sel[mode]
+	switch list := e.shownBrush().list; {
+	case e.forestOn():
+		return len(e.brush.forest.ticks) == 0 || len(e.forestTicked()) > 0
+	case list == brushListTerrain:
+		rows = len(e.brushTerrains())
+	case list == brushListObjects:
+		rows = len(e.brushObjectRows())
+	default:
+		return true
+	}
+	now := e.brush.kept[mode]
+	switch {
+	case e.brush.sel[mode] < 0 || e.brush.sel[mode] >= rows:
+		return false
+	case !was.set:
+		return true
+	case was.own != (OwnPlace{}):
+		return now.own.same(was.own)
+	}
+	return now.value == was.value
+}
+
+// backToModWindow shows the mod window after an act that may have shown
+// another map: the Mod mode then keeps what is in hand there.
+func (e *MapEditor) backToModWindow() {
+	if e.doc != nil && !e.modMode() && e.inOpenMod() {
+		if k := e.mapModeNow(); k.windows.armed() {
+			x := leaveDrag | leavePick | leaveReport | leaveBrush | leavePanel | leaveRecords
+			if k.windows.placing != "" {
+				x |= leavePrompt
+			}
+			e.leave(x)
+			e.mapKept = k
+		}
+	}
+	e.selectWindow(&modWindowRow)
+	e.objectHidden = false
 }
 
 // openModMode shows the mod window. An open mod keeps the page it was left on
@@ -91,7 +188,7 @@ func (e *MapEditor) openModMode() {
 	was := e.modMode()
 	var kept *mapModeKept
 	if e.doc != nil && !was {
-		kept = &mapModeKept{windows: e.barWindowSet(), owner: e.barOwner, pick: e.pick, note: e.pickNote}
+		kept = e.mapModeNow()
 	}
 	e.leave(leaveDrag | leavePick | leaveReport)
 	e.message, e.modConfirm = "", ""
@@ -200,10 +297,18 @@ func (e *MapEditor) commandMode(name string) (editorChange, error) {
 	return editorChange{detail: map[string]any{"mode": name}}, nil
 }
 
-// showMap shows open map n in the Map mode.
+// showMap shows open map n in the Map mode. Another map than the one the Mod
+// mode left takes over what was in hand there.
 func (e *MapEditor) showMap(n int) {
-	if e.modMode() && e.showMapMode() != nil {
+	if !e.modMode() {
+		e.ShowOpenMap(n)
 		return
 	}
-	e.ShowOpenMap(n)
+	if n == e.shownMap {
+		_ = e.showMapMode()
+		return
+	}
+	if top := e.objectTop; e.ShowOpenMap(n) {
+		e.modTopKept = top
+	}
 }

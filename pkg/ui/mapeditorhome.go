@@ -27,6 +27,11 @@ type InspectionHome interface {
 	LeavesMod(source string) bool
 }
 
+// InspectionBecomesMission is implemented by edits whose host saves a map of
+// the game into the open mod: the number of the mod's mission a save makes of
+// the open map, 0 for none.
+type InspectionBecomesMission interface{ BecomesMission() int }
+
 // InspectionMapToMod is implemented by edits whose host can make the open map
 // of no mod a map of one.
 type InspectionMapToMod interface {
@@ -152,6 +157,11 @@ func (e *MapEditor) homeNow() homeState {
 	default:
 		h.name = e.word("editor.home.nothing")
 		return h
+	}
+	if e.doc != nil && h.mod != "" {
+		if b, ok := Seam[InspectionBecomesMission](e.doc.Edits); ok && b.BecomesMission() != 0 {
+			h.name = fmt.Sprintf(e.word("editor.home.becomes"), e.homeMapName(e.doc), b.BecomesMission(), h.mod)
+		}
 	}
 	h.marks = e.homeMarks()
 	n := e.saveStatus

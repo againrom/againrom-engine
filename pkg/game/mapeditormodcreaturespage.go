@@ -3,9 +3,13 @@ package game
 import (
 	"fmt"
 	"math"
+	"path"
 	"slices"
 	"strconv"
 
+	"againrom/pkg/data"
+	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 )
@@ -68,8 +72,82 @@ var creaturesRows = pageRows{files: heldFiles(mod.CreaturesFile), save: "editor.
 				}
 				return at.look(pic)
 			}},
-		}, creatureFigureRows())},
+		}, creatureFigureRows(), []fieldRow[mod.Creature]{{key: "remove", off: true, show: (*creatureRowAt).action, set: removeCreature}})},
 }}
+
+// removeCreature takes the creature out with its files. A removal of a
+// creature a map places, or of one that moves the number of a creature a map
+// places, is asked first.
+func removeCreature(at *creatureRowAt) error {
+	if !at.k.replace {
+		if ask := at.s.creatureRemoveAsk(at.d.Creatures, at.i); ask != nil {
+			return ask
+		}
+	}
+	files := creatureFiles(*at.r)
+	err := removeRecord(at)
+	var named []string
+	for _, r := range *at.list {
+		for _, name := range creatureFiles(r) {
+			named = append(named, mod.FoldAddress(name))
+		}
+	}
+	for _, name := range files {
+		if err == nil && mod.HeldDraft(name) && !slices.Contains(named, mod.FoldAddress(name)) {
+			err = at.k.drop(name)
+		}
+	}
+	return err
+}
+
+// creatureFiles are the mod's files creature r is made of: its sheet with the
+// outline and the colour tables beside it, its portrait and its sounds.
+func creatureFiles(r mod.Creature) []string {
+	var out []string
+	if r.Sheet != "" {
+		dir := path.Dir(r.Sheet)
+		out = append(out, r.Sheet, path.Join(dir, mod.CreatureOverlay))
+		for t := range r.PaletteBytes {
+			out = append(out, path.Join(dir, mod.CreaturePaletteName(t+1)))
+		}
+	}
+	for _, name := range append([]string{r.InfoPicture}, r.Sounds...) {
+		if name != "" {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// creatureRemoveAsk is the question a removal of creature i of d puts: the
+// maps that place it, or a creature after it whose number the removal moves.
+// Nil when no map does or when the editor holds no install to number them by.
+func (s *mapInspectionEdits) creatureRemoveAsk(d mod.CreatureData, i int) *ui.WorkspaceConfirmation {
+	x := s.inspector
+	base := x.contextBase()
+	if base.units == nil || base.table == nil || base.table.Units == nil {
+		return nil
+	}
+	return s.classRemoveAsk(classRemoval{name: creatureHead(d.Creatures[i]), ordinals: mod.CreatureIDs(d), noun: "creatures",
+		keys:  rowKeys(d.Creatures[i:], func(c mod.Creature) string { return c.Key }),
+		first: firstFreeCreatureID(base.units, base.table.Units),
+		places: func(m *alm.Map, moved map[int]bool) bool {
+			return slices.ContainsFunc(m.Units, func(u alm.Unit) bool { return moved[x.creatureClass(u)] })
+		}})
+}
+
+// creatureClass is the type id of the units row placement u resolves to, else
+// the class it names.
+func (x *MapInspector) creatureClass(u alm.Unit) int {
+	if x.table != nil && x.table.Units != nil {
+		if id, ok := mapload.Identify(u, x.table); ok && id.Kind == mapload.UnitCreature {
+			if typeID, _, ok := data.UnitKeyPair(x.table.Units.EntryParams(id.Row)); ok {
+				return int(typeID)
+			}
+		}
+	}
+	return int(u.ClassID)
+}
 
 // showCreature is the creature as the map draws it, or why the game cannot
 // build its class.

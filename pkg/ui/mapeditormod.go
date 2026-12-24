@@ -372,8 +372,7 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 	e.modStatus = ""
 	e.modRefusal = ""
 	e.message = ""
-	e.selectWindow(&modWindowRow)
-	e.objectHidden = false
+	e.backToModWindow()
 	e.dropObject()
 	e.loadObject()
 	e.obj.detail = detail

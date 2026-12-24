@@ -206,6 +206,9 @@ func (e *MapEditor) keepOpenMap() {
 	m.doc, m.selected, m.filter, m.listShown = e.doc, e.selected, e.filter, e.listShown
 	m.refs = append([]RecordRef(nil), e.selection.refs...)
 	m.mode = e.keepMode()
+	if k := e.mapKept; k != nil { // the Mod mode took them off the window
+		m.filter, m.listShown, m.mode.brush = k.windows.filter, k.windows.list, k.windows.brush
+	}
 }
 
 // ShowOpenMap shows open map n as it was left; the map shown stays open.
@@ -246,8 +249,8 @@ func (e *MapEditor) keyMapStep(key string) error {
 	}
 	e.ShowOpenMap((e.shownMap + step) % n)
 	if window.keepOnSwitch {
-		e.selectWindow(&modWindowRow)
-		e.objectHidden, e.obj.doc = false, nil
+		e.backToModWindow()
+		e.obj.doc = nil
 		e.loadObject()
 		e.objectSpec()
 	}

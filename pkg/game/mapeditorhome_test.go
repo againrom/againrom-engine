@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -227,6 +228,51 @@ func TestAMapIsSavedInItsOneHome(t *testing.T) {
 			t.Fatalf("the new mod's map lies at %s, unsaved %v", s.source, s.Dirty())
 		}
 		undone(s, s.source)
+	}
+}
+
+// A map of the game opened beside a mod that holds its mission says before the
+// save what it becomes. Save writes it as that mission, keeps the mod's own
+// map in a folder the home row names, and leaves one tab of the file.
+func TestAMapOfTheGameKeepsTheMissionItIsSavedOver(t *testing.T) {
+	f, e := workspaceFixture(t)
+	raw := bytes.Clone(e.Document().SourceBytes)
+	f.x.archives.Containers.Overlay("scenario/20.alm", func() ([]byte, error) { return bytes.Clone(raw), nil })
+	dir := writeEditorMod(t, t.TempDir(), treeModMissions)
+	mission := filepath.Join(dir, "maps", "en", "map.alm")
+	writeTestPlayInput(t, mission, raw)
+	if err := workspaceField(e, "package", 0, dir); err != nil {
+		t.Fatal(err)
+	}
+	_ = e.Key("escape")
+	if err := e.Open("scenario/20.alm"); err != nil {
+		t.Fatal(err)
+	}
+	call := homeCall(t, e)
+	row := func() string {
+		_, _, home := call("state", map[string]any{})
+		return fmt.Sprint(home["text"], home["state"])
+	}
+	if got := row(); !strings.Contains(got, "a save makes it mission 20 of the mod") {
+		t.Fatalf("before the save the row says %q", got)
+	}
+	if err := workspaceField(e, "metadata", 0, "Of the game"); err != nil {
+		t.Fatal(err)
+	}
+	_ = e.Key("escape")
+	if err := pastNotice(e, "saveas"); err != nil {
+		t.Fatal(err)
+	}
+	s := e.Document().Edits.(*mapInspectionEdits)
+	if b, err := os.ReadFile(mission); err != nil || !bytes.Equal(b, mustSaveBytes(t, s)) || bytes.Equal(b, raw) {
+		t.Fatalf("the mod's mission holds %d bytes, %v; want the saved map", len(b), err)
+	}
+	at := s.ReplacedCopy()
+	if at == "" || tree(t, at)["map.alm"] != string(raw) {
+		t.Fatalf("the copy at %q holds %d files, not the mod's map", at, len(tree(t, at)))
+	}
+	if got := row(); !strings.Contains(got, at) || strings.Contains(got, "a save makes it") || e.OpenMapCount() != 1 {
+		t.Fatalf("after the save the row says %q over %d maps; the copy is %s", got, e.OpenMapCount(), at)
 	}
 }
 

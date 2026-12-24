@@ -68,6 +68,8 @@ func (e *MapEditor) saveWith(write func() (string, error)) error {
 		return err
 	}
 	e.doc.Source = source
+	e.followMapSources()
+	e.mergeOpenMaps() // a map of the game saved over the mod's map of a tab
 	e.fresh = freshTrigger{}
 	if e.mcp.call != nil {
 		e.mcp.saved = source

@@ -668,8 +668,10 @@ func (e *MapEditor) showOpened(next *InspectionDocument) {
 // showDoc makes the document next the map the window shows, the catalogue
 // and every popup left. kept is the open map it was left as, which comes
 // back with its view, its selection, its list and its brush; nil: the map
-// is newly opened and is fitted to the window.
+// is newly opened and is fitted to the window. From the Mod mode the map takes
+// over what was in hand on the one left.
 func (e *MapEditor) showDoc(next *InspectionDocument, kept *openMap) {
+	hand := e.inHand()
 	next.Viewer.editorView = true
 	next.Viewer.wheelZoomPercent = 0
 	e.doc = next
@@ -699,6 +701,7 @@ func (e *MapEditor) showDoc(next *InspectionDocument, kept *openMap) {
 		e.message = ""
 		e.returnMode(kept.mode)
 		e.filter, e.listShown = kept.filter, kept.listShown
+		e.takeHand(hand)
 		if len(kept.refs) > 1 {
 			e.setSelection(kept.refs)
 		} else if kept.selected >= 0 {
@@ -708,7 +711,9 @@ func (e *MapEditor) showDoc(next *InspectionDocument, kept *openMap) {
 	}
 	e.message = next.OpenNote
 	e.Fit()
-	if _, ok := e.mapPanel(); ok {
+	if hand != nil {
+		e.takeHand(hand)
+	} else if _, ok := e.mapPanel(); ok {
 		e.openPanel()
 	}
 }

@@ -1432,7 +1432,7 @@ func (s *mapInspectionEdits) SaveInPlace() (_ string, said error) {
 
 func (s *mapInspectionEdits) saveInPlace() (string, error) {
 	if s.inModHome() {
-		return s.saveIntoMod(true)
+		return s.saveOverMission(true, true)
 	}
 	path, ok := s.OwnFile()
 	if !ok {

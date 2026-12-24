@@ -62,6 +62,9 @@ func TestAdjustmentsPageRoundTripsAMissionsFileUnchanged(t *testing.T) {
 		shown["adjust.second.0.character"] != "-1" || shown["adjust.second.0.spirit"] != "+3" {
 		t.Fatalf("the page shows %v", shown)
 	}
+	if things := n.ModContents()[ui.ModPageName(ui.ModAdjustmentsScope)]; len(things) != 2 || things[0].Key != "adjust.monk.0" || things[1].Key != "adjust.second.0" {
+		t.Fatalf("the left list shows %+v", things)
+	}
 	var rows []ui.ModPageRow
 	at := map[string]int{}
 	for _, f := range fields {

@@ -44,6 +44,10 @@ The newest three releases stand here. Older ones are kept word for word in
 
 - [BASE] Save As in the map editor writes over another map that exists. The earlier map and its texts are kept in a folder beside the recovery copies, and the row under the top bar names it.
 - [ROM1] The map properties in the editor name the recommended players, from 1 to 50, and the minimum level, from 1 to 9999. Before, the level was a raw number and the players a choice of two modes. A value a map already holds stays.
+- [BASE] In the map editor, a map of the game opened beside a mod that holds the mission of its number says under the top bar, before the save, that it becomes that mission. Ctrl+S then keeps the mod's earlier map in a folder and names it there. Before, the mod's map was written over without a word.
+- [BASE] When the map editor saves an extended map back as `.alm`, a drop zone that shares a trigger with other actions gets a trigger of its own, as in the maps of the game. Before, an action of another trigger could run at the start of the map.
+- [BASE] In the map editor, the brush, the chosen unit or building and its owner stay in hand when another map is shown from the Mod mode, if that map has them.
+- [BASE] A creature can be removed from a mod on its page. If a map places it, the editor asks first and names the maps.
 
 ## 0.179.0
 

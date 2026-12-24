@@ -546,6 +546,36 @@ func (e *MapEditor) placeOwnerPressOff(p image.Point) {
 	}
 }
 
+// placeOwnerName is the player the Units tab places for as the list names it.
+func (e *MapEditor) placeOwnerName() string {
+	choices, _ := e.placeOwners()
+	v, _ := e.placeOwner()
+	for _, c := range choices {
+		if c.Value == v {
+			return c.Label
+		}
+	}
+	return ""
+}
+
+// placeOwnerNamed chooses the player of the shown map the list of another map
+// named label: the same number and name, else the same name.
+func (e *MapEditor) placeOwnerNamed(label string) {
+	choices, _ := e.placeOwners()
+	_, name, _ := strings.Cut(label, ": ")
+	at := -1
+	for i, c := range choices {
+		if c.Label == label {
+			at = i
+			break
+		}
+		if _, n, _ := strings.Cut(c.Label, ": "); at < 0 && name != "" && n == name {
+			at = i
+		}
+	}
+	e.placeOwnerTo(at)
+}
+
 // placeOwnerTo chooses player k of the player list: the Units tab places
 // for that player from then on.
 func (e *MapEditor) placeOwnerTo(k int) {

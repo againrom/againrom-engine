@@ -531,6 +531,11 @@ const (
 	dropTrigger = "Deploy Location"
 )
 
+// dropZoneTrigger is the trigger of drop action id alone.
+func dropZoneTrigger(id uint32) alm.ScriptTrigger {
+	return alm.ScriptTrigger{Name: dropTrigger, Acts: []uint32{id}, Once: 1}
+}
+
 // AddDropZone appends a drop action at x, y and its trigger as one edit, and
 // returns the new zone's index among the drop actions.
 func (e *Editor) AddDropZone(x, y uint32) (int, error) {
@@ -552,7 +557,7 @@ func (e *Editor) AddDropZone(x, y uint32) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	t := alm.ScriptTrigger{Name: dropTrigger, Acts: []uint32{id}, Once: 1}
+	t := dropZoneTrigger(id)
 	if !e.Extended() {
 		t = scriptForms{dropOnly: map[uint32]bool{id: true}}.original(t)
 	}
