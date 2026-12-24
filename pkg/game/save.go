@@ -446,7 +446,11 @@ func restoreTown(c Campaign, s Snapshot) (*Town, error) {
 				}
 			}
 		}
-		t.activateMission(s.Mission)
+		// A guest's mission is no mission of the waiting town's campaign, as at
+		// its start (activateLive).
+		if !s.guest.playing(s.Mission) {
+			t.activateMission(s.Mission)
+		}
 		t.selectMission(s.SelectedMission)
 		if s.Open {
 			t.Arrive()

@@ -50,19 +50,33 @@ func TestAnImportedStrikeKeepsItsQueuedStructure(t *testing.T) {
 }
 
 func TestStructurePhysicalDamageAndDrawBoundaries(t *testing.T) {
-	a := structureCombatActor()
-	a.WeaponSpell, a.MaxMana, a.Mana = 1, 100, 1
-	w := structureCombatWorld(t, 0, a, structureCombatTarget())
-	w.game = newGameProfile(ScriptROM2)
-	w.spells = []SpellRule{secondRow(SpellRule{ID: 1, TargetsUnit: true, Damaging: true, DamageMin: 40, DamageMax: 41})}
-	w.orderAttack(0, 0, AttackTargetStructure)
-	for cast := false; w.structures[0].Field42 == 100; cast = cast || w.entities[0].AttackPhase == AttackCasting {
-		if w.advanceAttack(0, nil); w.structures[0].Field42 != 100 && !cast {
-			t.Fatal("the weapon Spell landed without its wind-up")
+	point := SpellRule{ID: 1, TargetsUnit: true, Damaging: true, DamageMin: 40, DamageMax: 41}
+	area := SpellRule{ID: 2, Area: true, Radius: 1, School: 1, Damaging: true, DamageMin: 40, DamageMax: 41}
+	for _, tc := range []struct {
+		name string
+		game ScriptDialect
+		row  SpellRule
+	}{
+		{"second game, one target", ScriptROM2, secondRow(point)},
+		{"second game, area", ScriptROM2, secondRow(area)},
+		{"first game, area", ScriptROM1, area},
+	} {
+		a := structureCombatActor()
+		a.WeaponSpell, a.MaxMana, a.Mana = tc.row.ID, 100, 1
+		w := structureCombatWorld(t, 0, a, structureCombatTarget())
+		w.game = newGameProfile(tc.game)
+		w.spells = []SpellRule{tc.row}
+		w.orderAttack(0, 0, AttackTargetStructure)
+		cast := false
+		for n := 0; n < 100 && w.structures[0].Field42 == 100; n++ {
+			if w.advanceAttack(0, nil); w.structures[0].Field42 != 100 && !cast {
+				t.Fatalf("%s: the weapon Spell landed without its wind-up", tc.name)
+			}
+			cast = cast || w.entities[0].AttackPhase == AttackCasting
 		}
-	}
-	if w.structures[0].Field42 != 64 || w.entities[0].Mana != 1 {
-		t.Fatalf("weapon spell HP=%d mana=%d", w.structures[0].Field42, w.entities[0].Mana)
+		if hp := w.structures[0].Field42; hp != 64 && (hp != 65 || !tc.row.Area) || w.entities[0].Mana != 1 {
+			t.Fatalf("%s: weapon spell HP=%d mana=%d", tc.name, hp, w.entities[0].Mana)
+		}
 	}
 	// Seed zero's first SplitMix word is e220a8397b1dcdaf. Multiplication
 	// reduction gives 1 at bound 1 and 226 at bound 255. Expected values below

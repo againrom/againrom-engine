@@ -646,6 +646,7 @@ func (w *InstallWords) Words() ui.Words {
 		encode := func(s string) string { return EncodeInstallText(s, w.Selector) }
 		out.ItemMagic = encode(book.Text("item.magic"))
 		out.DurationUnit = encode(book.Text("item.duration_unit"))
+		out.ItemModes = ui.ItemModeNotes(func(id string) string { return encode(book.Text(id)) })
 		out.ItemSpellOf = encode(book.Text("item.spell_of"))
 		out.ItemRays = encode(book.Text("item.rays"))
 		out.ItemOnKill = encode(book.Text("item.on_kill"))

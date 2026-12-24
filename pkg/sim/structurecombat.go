@@ -100,17 +100,10 @@ func structureStrikeDistance(a Entity, s Structure) int32 {
 	return strikeDistanceFrom(structureReachSource, nil, a, structurePosition(s))
 }
 
-// targetWeaponSpell is the Spell a mage's worn weapon casts in place of the blow at
-// its target, a unit or a Building (MAGIC-516, MAGIC-617, R2-ENGINE-2591). An
-// area row, which only a mod's weapon carries, strikes a Building instead.
-func (w *World) targetWeaponSpell(e Entity) (SpellRule, bool) {
-	rule, ok := w.weaponSpell(e)
-	return rule, ok && (e.AttackTargetKind != AttackTargetStructure || !rule.Area)
-}
-
 // releaseStructureSpell ends a weapon cast at a Building: a damaging Spell
 // takes the Building rule's damage and no mana is paid (MAGIC-516, MAGIC-531,
-// R2-ENGINE-5642); another Spell leaves the Building as it is.
+// R2-ENGINE-5642); another Spell leaves the Building as it is. An area Spell
+// falls on the Building's cell as it falls on a unit's (MAGIC-571).
 func (w *World) releaseStructureSpell(ai int, rule SpellRule, obs *castObs) {
 	a := w.entities[ai]
 	si := indexOfStructure(w.structures, StructureID(a.AttackTarget))
@@ -118,7 +111,19 @@ func (w *World) releaseStructureSpell(ai int, rule SpellRule, obs *castObs) {
 		return
 	}
 	s := &w.structures[si]
-	if rule.Damaging && rule.TargetsUnit && int16(s.Field42) > 0 {
+	if rule.Area {
+		rule.itemCast = true
+		if !spellApplicable(rule) {
+			return
+		}
+		if _, landed := w.landCast(castSource{ci: ai, caster: a.ID, hasCaster: true, fromX: a.X, fromY: a.Y},
+			rule, a.WeaponSpellLevel, -1, s.Col, s.Row, obs); !landed {
+			return
+		}
+		if ai = indexOfEntity(w.entities, a.ID); ai < 0 {
+			return
+		}
+	} else if rule.Damaging && rule.TargetsUnit && int16(s.Field42) > 0 {
 		w.applyStructureSpell(s, rule, min(max(a.WeaponSpellLevel, 0), spellPowerMax))
 	}
 	w.markSpellEffect(ai, rule.ID)

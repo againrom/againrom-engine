@@ -7,6 +7,7 @@ import (
 
 	"againrom/internal/synth"
 	"againrom/pkg/data"
+	"againrom/pkg/formats/sav"
 	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -153,6 +154,78 @@ func TestMissionStartedByNumberPlaysItsDeclaredParty(t *testing.T) {
 	}
 	if _, ok := g.Town.guest.joining(22); ok {
 		t.Fatal("the mod character's record does not wait alone")
+	}
+}
+
+// campaignPartyFront is a front end whose mod gives campaign mission 20 its own
+// party, with that mission started by its number.
+func campaignPartyFront(t *testing.T, start bool) *FrontEnd {
+	t.Helper()
+	f := grantedPartyFront(t, `[{ hero = true }]`)
+	src := "[[mission]]\nkind = \"campaign\"\nkey = \"second\"\nnumber = 20\nparty = [{ hero = true }]\n"
+	d, err := mod.ParseMissions("flow", mod.MissionsFile, []byte(src), func(string) (string, bool) { return "", false }, "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.SetModMissions(d); err != nil {
+		t.Fatal(err)
+	}
+	if !start {
+		return f
+	}
+	open, err := f.prepareNewGameWith(20, 0, f.Carried)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, _, _, _, _, _, _, _, err := open(); err != nil {
+		t.Fatal(err)
+	}
+	if !f.Town.guest.playing(20) {
+		t.Fatal("the mission is not its own party's")
+	}
+	return f
+}
+
+// A campaign mission with its own party, started by its number, is a guest's:
+// the waiting campaign stays on its chapter, and the mission's SAVE opens.
+func TestCampaignMissionWithItsPartyStartedByNumberSavesAndLoads(t *testing.T) {
+	f, g := campaignPartyFront(t, true), campaignPartyFront(t, false)
+	open, town, err := g.RestoreOriginal(guestMissionSave(t, f))
+	if err != nil || town {
+		t.Fatalf("LOAD: %t %v", town, err)
+	}
+	if _, _, _, _, _, _, _, _, _, _, err := open(); err != nil {
+		t.Fatal(err)
+	}
+	if g.liveMission != 20 || g.Town.currentMain() != f.Town.currentMain() {
+		t.Fatalf("after LOAD plays %d in chapter %d, want 20 in %d", g.liveMission, g.Town.currentMain(), f.Town.currentMain())
+	}
+}
+
+// An older save of such a mission names the mission as the campaign's main one
+// beside the selected mission of the waiting chapter. LOAD takes the chapter
+// from the waiting town's SAV in the guest record.
+func TestOlderSaveOfAGuestCampaignMissionLoadsOnTheWaitingChapter(t *testing.T) {
+	f := campaignPartyFront(t, true)
+	sf, err := sav.Open(guestMissionSave(t, f))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, ok, err := sf.Campaign()
+	if err != nil || !ok {
+		t.Fatalf("campaign record: %t %v", ok, err)
+	}
+	c, want := f.Campaign.Value(), p.Main.Mission
+	p.Main = progressRecordFromCampaign(c, 20).savRecord(false)
+	if _, err := campaignProgressFromSAV(c, p); err == nil {
+		t.Fatal("the older record is no longer refused by itself")
+	}
+	healGuestChapter(&p, &currentSessionData{Guest: f.Town.guest.record()}, 20)
+	if p.Main.Mission != want || p.SelectedMission != want {
+		t.Fatalf("healed to main %d, selected %d; want %d", p.Main.Mission, p.SelectedMission, want)
+	}
+	if _, err := campaignProgressFromSAV(c, p); err != nil {
+		t.Fatal(err)
 	}
 }
 

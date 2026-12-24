@@ -150,6 +150,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The host of a network game now sends the dialogues of his map with the map, so both players read the same words, and a map received from the host opens. Before, the other player read that the dialogue was not found. Both players need this version.
 - [BASE] After a won mission the world map no longer shows an English service line along its lower edge.
 - [BASE] When a save without a record of its mods is refused, the message names the line of the starter that allows it, "Load unmarked saves". Before, it named only a command line option.
+- [BASE] In the Russian games the description of a potion or a thing whose effect does not last says so in Russian. Before, the length, the charges and the single use stood there in English.
 - [ROM1] Restart in a mission loaded from a save begins it with your hired squads, the men who fell in it included. Before, every hired man was gone, and so was the gold paid for him.
 - [BASE] A hired man of a mod whose class has no line in the unit names is called by the name of his class. Before, his card had no name.
 - [BASE] In a network game the host can turn to another map and back while a map is being sent: it is sent again. Before, it never came and the host could not start it.
@@ -224,6 +225,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A mission of a mod played on a network map can be saved. Before, every save in it was refused.
 - [BASE] A thing of a mod whose base, tier and material the game has no doll picture for is now drawn on the doll with a picture of its base, so it can be seen and taken off there. Before, the hand stayed empty.
 - [ROM2] In a town the game now saves as `.savx` also when a thing of a mod, or one that casts its spell by a chance, lies in the pack. Before, it wrote a `.sav` the original cannot read right.
+- [BASE] A staff of a mod with an area spell, such as Fire Ball or Meteor Storm, casts it at a building the mage attacks. Before, the building took a plain blow, often with no damage.
+- [ROM1] A save made in a campaign mission of a mod that has its own party opens again when the mission was started by its number. Before, such a save and its automatic save were refused; those already written open too.
 - [BASE] A save in the map editor is not stopped when the copy of the earlier files cannot be made: the editor saves and says that there is no copy, or which file it lacks, and why.
 
 ### For developers

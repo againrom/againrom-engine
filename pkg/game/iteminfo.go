@@ -323,6 +323,11 @@ func itemWords(installed []ui.Words) ui.Words {
 	if words.DurationUnit == "" {
 		words.DurationUnit = authored.DurationUnit
 	}
+	for i, note := range authored.ItemModes {
+		if words.ItemModes[i] == "" {
+			words.ItemModes[i] = note
+		}
+	}
 	for _, f := range []struct{ dst, src *string }{
 		{&words.ItemCasts, &authored.ItemCasts}, {&words.ItemDamage, &authored.ItemDamage},
 		{&words.ItemRange, &authored.ItemRange}, {&words.ItemRays, &authored.ItemRays},
@@ -347,7 +352,7 @@ func itemEffectInfoLine(effect sim.ItemEffect, table *mapload.Table, installed .
 	if int(effect.Kind) < len(words.ItemStats) && words.ItemStats[effect.Kind] != "" {
 		name = words.ItemStats[effect.Kind]
 	}
-	suffix := itemEffectModeInfo(effect)
+	suffix := itemEffectModeInfo(effect, &words)
 	switch {
 	case effect.Kind == 41:
 		spell, _ := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))
@@ -397,18 +402,17 @@ func itemEffectInfoLine(effect sim.ItemEffect, table *mapload.Table, installed .
 	}
 }
 
-func itemEffectModeInfo(effect sim.ItemEffect) string {
-	switch effect.Mode {
-	case 0:
+// itemEffectModeInfo is the note of an effect that does not last, which the
+// original's formatter does not have (ITEM-154), in the player's language.
+func itemEffectModeInfo(effect sim.ItemEffect, words *ui.Words) string {
+	if int(effect.Mode) >= len(words.ItemModes) || words.ItemModes[effect.Mode] == "" {
 		return ""
-	case 8:
-		return " (single use)"
-	case 1, 2, 4:
-		name := map[uint8]string{1: "duration", 2: "continuous", 4: "charges"}[effect.Mode]
-		return fmt.Sprintf(" (%s %d)", name, shopstock.OperandHigh(effect.Operand)>>4)
-	default:
-		return fmt.Sprintf(" (mode %d)", effect.Mode)
 	}
+	note := words.ItemModes[effect.Mode]
+	if effect.Mode != 8 {
+		note = fmt.Sprintf(note, shopstock.OperandHigh(effect.Operand)>>4)
+	}
+	return " (" + note + ")"
 }
 
 // slotInfoLines is itemInfoLines run over every OCCUPIED slot of eq, in

@@ -920,6 +920,7 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 		if changed && n == 0 {
 			dropped = pruneUndeclaredMissions(campaign, &projection)
 		}
+		healGuestChapter(&projection, currentSession, n)
 		liftSideAges(campaign, &projection, currentSession)
 		progress, err := campaignProgressFromSAV(campaign, projection)
 		if err != nil {
@@ -981,6 +982,32 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 	return &originalCampaignDecode{difficulty: difficulty, mission: n, town: restoredTown, progress: restoredProgress,
 		session: currentSession, actions: currentActions, document: currentDocument, quickSpells: quickSpells,
 		fileSession: stated.session, randomSession: savedRandom, dropped: dropped}, nil
+}
+
+// healGuestChapter puts the campaign record of a save inside a guest's mission
+// back on the chapter the campaign waits in, as restoreTown writes it now. An
+// older save moved the record to the guest's mission when that is a main one;
+// the waiting town's own SAV, which the guest record holds, states the chapter.
+func healGuestChapter(p *sav.CampaignProjection, s *currentSessionData, n int) {
+	if n == 0 || int(p.Main.Mission) != n || s == nil || s.Guest == nil || s.Guest.Number != n ||
+		len(s.Guest.Stash) == 0 || len(s.Guest.Stash) > sav.MaxNativeActions {
+		return
+	}
+	raw, err := sav.EngineDocument(s.Guest.Stash)
+	if err != nil {
+		return
+	}
+	sf, err := sav.Open(raw)
+	if err != nil {
+		return
+	}
+	w, ok, err := sf.Campaign()
+	if err != nil || !ok || w.Main.Mission == p.Main.Mission {
+		return
+	}
+	p.Main, p.Children, p.Mercenaries = w.Main, w.Children, w.Mercenaries
+	p.InnNPC, p.InnMission, p.TCMission, p.ShopMission = w.InnNPC, w.InnMission, w.TCMission, w.ShopMission
+	p.SelectedMission, p.AutoGetMission, p.LastMission = w.SelectedMission, w.AutoGetMission, w.LastMission
 }
 
 // restoreOriginalTown installs the between-mission game an original SAV

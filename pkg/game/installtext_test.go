@@ -137,6 +137,8 @@ func TestInstallWordsWithoutTablesAreAuthored(t *testing.T) {
 				want.Engine = words.For("russian")
 				want.ItemMagic, want.ItemSpellOf = "\x8c\x80\x83\x88\x9f:", "\xe1 \xa7\xa0\xaa\xab\xa8\xad\xa0\xad\xa8\xa5\xac"
 				want.DurationUnit = "\xe1\xa5\xaa"
+				want.ItemModes[1], want.ItemModes[2] = EncodeInstallText("длительность %d", 1), EncodeInstallText("непрерывно %d", 1)
+				want.ItemModes[4], want.ItemModes[8] = EncodeInstallText("зарядов %d", 1), EncodeInstallText("одноразовое", 1)
 				want.ItemOnKill = EncodeInstallText(words.For("russian").Text("item.on_kill"), 1)
 				want.ItemOnStruck = EncodeInstallText(words.For("russian").Text("item.on_struck"), 1)
 				want.ItemChance = EncodeInstallText(words.For("russian").Text("item.chance"), 1)

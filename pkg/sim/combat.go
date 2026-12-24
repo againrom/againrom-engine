@@ -716,7 +716,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 				return
 			}
 		}
-		weaponRule, weaponSpellEligible := w.targetWeaponSpell(*e)
+		weaponRule, weaponSpellEligible := w.weaponSpell(*e)
 		e.startAction(w.tick, w.swingStampRun(*e, weaponSpellEligible))
 		if e.Owner != 0 && victimOwner != 0 {
 			// The swing start at an owned unit or structure ends the
@@ -756,7 +756,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		return
 	}
 
-	rule, casting := w.targetWeaponSpell(*e)
+	rule, casting := w.weaponSpell(*e)
 	attackerID := w.entities[i].ID
 	switch {
 	case casting && !structure && w.entities[ti].OffMap:

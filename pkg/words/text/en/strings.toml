@@ -411,6 +411,11 @@
 # Item card and tavern words standing in where the install states none.
 "item.magic" = "MAGIC:"
 "item.duration_unit" = "sec"
+# The note after an effect of an item: how long it works in seconds, or its charges.
+"item.mode.duration" = "duration %d"
+"item.mode.continuous" = "continuous %d"
+"item.mode.charges" = "charges %d"
+"item.mode.single" = "single use"
 "item.rays" = "Rays"
 "item.on_kill" = "Cast on the one this weapon kills"
 "item.on_struck" = "Poisons the one it wounds, with no cloud; the damage comes every half second"
