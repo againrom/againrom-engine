@@ -180,3 +180,28 @@ func TestSelectUnitTakesOneOwnedUnit(t *testing.T) {
 		t.Fatalf("the hero was not selected: %v", v.sel)
 	}
 }
+
+// The unit a map Shop's page shows is selected alone. An order armed as the page
+// opens is cancelled instead and he joins the units selected before; the next
+// step of the picker leaves the one it shows alone. Closing the page adds none
+// (R2-ENGINE-6442, TOWN-827).
+func TestTheUnitAShopPageShowsIsSelected(t *testing.T) {
+	v := &Viewer{sel: selection{7, 8}}
+	v.armed = true
+	v.SelectShown(1)
+	if v.AttackArmed() || !slices.Equal(v.sel, selection{7, 8, 1}) {
+		t.Fatalf("over an armed attack: armed %v, selected %v, want 7, 8 and 1", v.AttackArmed(), v.sel)
+	}
+	v.KeepSelected(1)
+	if !slices.Equal(v.sel, selection{7, 8, 1}) {
+		t.Fatalf("the close left %v", v.sel)
+	}
+	for _, id := range []uint32{2, 1} {
+		if v.SelectShown(id); !slices.Equal(v.sel, selection{id}) {
+			t.Fatalf("shown %d: selected %v, want him alone", id, v.sel)
+		}
+	}
+	if v.KeepSelected(3); !slices.Equal(v.sel, selection{3}) {
+		t.Fatalf("in a fallen unit's place: selected %v, want 3", v.sel)
+	}
+}

@@ -55,7 +55,7 @@ func TestSessionHeroSackLandsOnHisCellOrTheNearestFree(t *testing.T) {
 			if len(w.sacks) != 1 {
 				t.Fatalf("%s %s: sacks %+v", route, c.name, w.sacks)
 			}
-			if s := w.sacks[0]; s.X != c.at || s.Y != c.at || s.Gold != gold || !slices.Equal(s.Items, items) || s.heroes != c.carrying {
+			if s := w.sacks[0]; s.X != c.at || s.Y != c.at || s.Gold != gold || !slices.Equal(s.Items, items) || s.kept != c.carrying {
 				t.Errorf("%s %s: sack %+v", route, c.name, s)
 			}
 		}

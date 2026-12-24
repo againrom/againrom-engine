@@ -172,6 +172,7 @@ func (w *World) dropSavedCarried(i, index int, x, y int32, whole bool) bool {
 	if !ok || !w.putGroundObjectAt(i, x, y, 0, item) || !w.finishLoadMutation(i, before) {
 		return false
 	}
+	w.keepSack(x, y)
 	return w.savedMutationValid()
 }
 

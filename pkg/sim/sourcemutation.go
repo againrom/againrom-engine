@@ -23,7 +23,7 @@ func (w *World) sourceMutationCopy(i int) World {
 	for j, sack := range w.sacks {
 		n.sacks[j] = makeSack(sack.X, sack.Y, sack.Gold, sack.ItemInstances)
 		n.sacks[j].ObjectID = sack.ObjectID
-		n.sacks[j].runtimeID, n.sacks[j].heroes, n.sacks[j].Index, n.sacks[j].laid = sack.runtimeID, sack.heroes, sack.Index, sack.laid
+		n.sacks[j].runtimeID, n.sacks[j].kept, n.sacks[j].Index, n.sacks[j].laid = sack.runtimeID, sack.kept, sack.Index, sack.laid
 	}
 	n.grid = append([]byte(nil), w.grid...)
 	n.cost = append([]byte(nil), w.cost...)

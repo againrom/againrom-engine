@@ -32,9 +32,8 @@ type Sack struct {
 	// runtimeID is the Sack's runtime id while it has no object row; the row's
 	// Token carries it after.
 	runtimeID uint32
-	// heroes: a session hero's death added to the sack, the original's +0x44,
-	// so the session pass keeps it (R2-ENGINE-5559, R2-ENGINE-2508).
-	heroes bool
+	// kept: the session pass leaves the sack, the original's +0x44 (keepSack).
+	kept bool
 	// laid is the sack's place in the order the session pass walks, later
 	// sacks higher; 0 is a sack of the map's own (R2-ENGINE-5773).
 	laid uint32
@@ -324,14 +323,24 @@ func (w *World) playersOwnHero(e Entity) bool {
 	return ok && hero.ID == e.ID
 }
 
-// markHeroSack marks the sack at (x, y), which entity i's death just added to,
-// when i is a session hero on a map whose pass reads the mark.
-func (w *World) markHeroSack(i int, x, y int32) {
-	if !w.runsSackPass() || !w.playersOwnHero(w.entities[i]) {
+// keepSack marks the sack at (x, y) as one the session pass leaves, on a map
+// that has the pass: what a player's hand dropped, what his own hero's death
+// left and a rune at its start. Nothing takes the mark off, and what joins a
+// marked sack is kept with it (R2-ENGINE-6438, R2-ENGINE-2981).
+func (w *World) keepSack(x, y int32) {
+	if !w.runsSackPass() {
 		return
 	}
 	if j := w.savedGroundIndex(x, y); j >= 0 {
-		w.sacks[j].heroes = true
+		w.sacks[j].kept = true
+	}
+}
+
+// markHeroSack keeps the sack at (x, y), which entity i's death just added to,
+// when i is a session hero.
+func (w *World) markHeroSack(i int, x, y int32) {
+	if w.playersOwnHero(w.entities[i]) {
+		w.keepSack(x, y)
 	}
 }
 
@@ -390,8 +399,8 @@ func (w *World) discardSackAt(at int) bool {
 
 // sessionSackPass is the second game's multiplayer ground-sack pass
 // (R2-ENGINE-4446): above sackCullLimit it removes the unmarked sacks, the
-// oldest first (R2-ENGINE-5773), a rune's sack excepted (DIV-7061); then at
-// 1/21 below it adds one sack: a SuperScroll under sessionSackScroll, else 0..3
+// oldest first (R2-ENGINE-5773), and looks at no item: a rune in one is gone
+// until its count sends it home (R2-ENGINE-6438); then at 1/21 below it adds one sack: a SuperScroll under sessionSackScroll, else 0..3
 // items in [10, 500], or 100..500 gold when none came.
 func (w *World) sessionSackPass() {
 	if !w.runsSackPass() {
@@ -401,10 +410,7 @@ func (w *World) sessionSackPass() {
 		oldest := slices.Clone(w.sacks)
 		slices.SortStableFunc(oldest, func(a, b Sack) int { return cmp.Compare(a.laid, b.laid) })
 		for _, s := range oldest {
-			if _, rune := w.sackRune(s); rune {
-				continue
-			}
-			if at := w.savedGroundIndex(s.X, s.Y); len(w.sacks) > limit && !s.heroes && at >= 0 {
+			if at := w.savedGroundIndex(s.X, s.Y); len(w.sacks) > limit && !s.kept && at >= 0 {
 				w.discardSackAt(at)
 			}
 		}

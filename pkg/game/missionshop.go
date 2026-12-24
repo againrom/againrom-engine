@@ -313,6 +313,13 @@ func (t *townScreen) OpenMissionShop() bool {
 	row.wornFixed = mw.shop.class != sim.VisitShop
 	row.doll = func() int32 { return mw.missionDoll(v.shown()) }
 	row.host.leave = t.Back
+	stepped := row.host.stepped
+	row.host.stepped = func(from, to mapload.PartyMember) {
+		if stepped != nil {
+			stepped(from, to)
+		}
+		v.selectShown()
+	}
 	t.bindShop(row)
 	// A Shop shows the player's own hero first, whoever came in (TOWN-827); an
 	// Inn's one member is his who did.
@@ -328,7 +335,16 @@ func (t *townScreen) OpenMissionShop() bool {
 	p := mw.pageFor(owner)
 	p.shop.open = true
 	p.visit = v
+	v.selectShown()
 	return true
+}
+
+// selectShown selects the unit the Shop page shows, as its opening and each
+// step to another unit do; closing it selects none (R2-ENGINE-6442, TOWN-827).
+func (v *missionShopVisit) selectShown() {
+	if v.building.Class == sim.VisitShop && v.live.view != nil {
+		v.live.view.SelectShown(uint32(v.shown()))
+	}
 }
 
 // MissionShopOpen reports whether the Shop page shows over a mission.
@@ -422,8 +438,7 @@ func (mw *mapWorld) refreshShopVisit(p *playerPage) {
 func (t *townScreen) closeMissionShop() bool {
 	v := t.visit
 	if shown := v.shown(); v.building.Class == sim.VisitShop && v.live.view != nil && v.alive(shown) {
-		// The unit shown last is alone selected on the map (TOWN-827).
-		v.live.view.SelectAlone(uint32(shown))
+		v.live.view.KeepSelected(uint32(shown))
 	}
 	if at := slices.Index(v.members, v.customer); at >= 0 && !v.trades(v.shown()) {
 		// The table goes back to the last unit that traded.

@@ -7,7 +7,9 @@ import (
 // testRuneCarrier has a hero take the enemy's rune with a scroll beside it:
 // neither the scroll nor his three refused spells act, others still do. The
 // return counts at the hero's cell alone, the rune falls with any unit of his
-// player and goes home by itself once it lay too long.
+// player and goes home by itself once it lay too long. The session pass over
+// its limit leaves a rune at its start and takes the one a hired unit dropped,
+// which then comes home the same way (R2-ENGINE-6438).
 func testRuneCarrier(t *testing.T, carrier, other uint32) {
 	t.Helper()
 	haste := secondRow(SpellRule{ID: 21, TargetsUnit: true, SpellDuration: 5, EffectKind: EffectSpeed, EffectMode: EffectDuration})
@@ -67,6 +69,14 @@ func testRuneCarrier(t *testing.T, carrier, other uint32) {
 	}
 	if cell, _ := at(); cell != (CellPoint{X: 8, Y: 8}) {
 		t.Errorf("the fallen carrier's rune lies at %v, want his cell", cell)
+	}
+	for x := int32(0); len(w.sacks) <= w.sackCullLimit(); x++ {
+		w.pourSack(x, 0, 1, nil)
+		w.keepSack(x, 0)
+	}
+	w.sessionSackPass()
+	if _, lies := at(); lies || !w.sackAt(w.build.StartCells[0].X, w.build.StartCells[0].Y) {
+		t.Errorf("over the limit the hired unit's rune lies %v, the one at its start %v", lies, w.sackAt(w.build.StartCells[0].X, w.build.StartCells[0].Y))
 	}
 	w.runePass()
 	if cell, _ := at(); cell != w.build.StartCells[1] || w.score.Teams != [2]int32{} {

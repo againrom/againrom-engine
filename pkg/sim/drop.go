@@ -11,6 +11,7 @@ func (w *World) dropToGround(i int, item ItemInstance, destX, destY int32) {
 		return
 	}
 	w.pourSack(x, y, 0, []ItemInstance{item.Clone()})
+	w.keepSack(x, y)
 }
 
 // dropWindowCell is the cell entity i's drop lands on and whether a Sack may
@@ -139,6 +140,7 @@ func (w *World) dropFromContainer(i, cindex int, destX, destY int32, whole bool)
 			items[j] = item.Instance()
 		}
 		n.pourSack(x, y, 0, items)
+		n.keepSack(x, y)
 		*w = n
 		return
 	}
@@ -185,6 +187,7 @@ func (w *World) dropFromEquipment(i, slot int, destX, destY int32) {
 		if !ok || !n.putGroundObjectAt(i, x, y, 0, StackItem(item, 1)) || !source && !n.finishLoadMutation(i, before) || !n.savedMutationValid() {
 			return
 		}
+		n.keepSack(x, y)
 		*w = n
 		w.clearFelled(i)
 		return

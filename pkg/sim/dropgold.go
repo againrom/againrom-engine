@@ -90,9 +90,11 @@ func (w *World) applyPlayerDropGold(player, amount uint32, at CellPoint) {
 		if !n.putGroundObjectAt(i, x, y, amount, ItemStack{}) || !n.savedMutationValid() {
 			return
 		}
+		n.keepSack(x, y)
 		*w = n
 		return
 	}
 	w.purses[player] -= amount
 	w.pourSack(x, y, amount, nil)
+	w.keepSack(x, y)
 }

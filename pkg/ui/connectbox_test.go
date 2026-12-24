@@ -7,6 +7,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"againrom/pkg/random"
 )
 
 // noticeCornerClear is the side of a window's corner ornament an answer
@@ -200,6 +202,58 @@ func TestConnectionBoxesLeadFromAcceptToTheMapChoice(t *testing.T) {
 			if !slices.Equal(asked, []string{"b.chr", "a.chr"}) {
 				t.Fatalf("the new character's Create asked %q", asked)
 			}
+		})
+	}
+}
+
+// The menu's track plays on under the character list and the connection boxes.
+// Cancel in a box and a refused join stop it once, the list and the boxes ask
+// for none, and the main menu takes it up again, in both games (R2-ENGINE-6440,
+// MENU-475).
+func TestCancelInAConnectionBoxSilencesTheWayToANetworkGame(t *testing.T) {
+	for name, a := range multiplayerApps(t) {
+		t.Run(name, func(t *testing.T) {
+			files := fakeCharacterFiles(&characterStoreCalls{rows: []SaveEntry{{Name: "b.chr", Label: "Beta"}}})
+			files.Maps = func(string) []MapChoiceItem { return nil }
+			files.Enter = func(string, string) (MapOpener, error) { return nil, fmt.Errorf("no map") }
+			files.Join = func(string, string) (NetGame, error) { return nil, fmt.Errorf("refused") }
+			a.SetCharacterFiles(files)
+			device := &recordingMusicDevice{}
+			a.SetMusic(map[string]*MusicDescription{"first": firstMusic, "second": secondMusic}[name], &recordingMusicSource{}, device, random.NewStream(3))
+			keys := func(keys ...string) {
+				t.Helper()
+				for _, k := range keys {
+					if err := a.HeadlessKey(k); err != nil {
+						t.Fatal(err)
+					}
+					a.syncMusic()
+				}
+			}
+			heard := func(when string, want ...string) {
+				t.Helper()
+				if !slices.Equal(device.events, want) {
+					t.Fatalf("%s: the music did %v, want %v", when, device.events, want)
+				}
+			}
+			if err := a.HeadlessActivate("multi player"); err != nil {
+				t.Fatal(err)
+			}
+			keys("enter", "enter")
+			heard("two boxes on", "start:menu.wav")
+			keys("escape")
+			heard("after Cancel", "start:menu.wav", "stop")
+			keys("enter", "escape", "escape")
+			heard("on the character list", "start:menu.wav", "stop")
+			keys("escape")
+			if a.Screen() != ScreenMenu {
+				t.Fatalf("the list leads to screen %v, want the main menu", a.Screen())
+			}
+			heard("in the main menu", "start:menu.wav", "stop", "start:menu.wav")
+			a.flow.loadUI.connect.address = "host1"
+			a.flow.joinGame()
+			a.flow.setScreen(ScreenLoad)
+			a.syncMusic()
+			heard("after a refused join", "start:menu.wav", "stop", "start:menu.wav", "stop")
 		})
 	}
 }

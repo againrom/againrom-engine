@@ -15,13 +15,13 @@ func TestSessionPassKeepsAFallenHeroesSack(t *testing.T) {
 				w.SetMainHeroes([]EntityID{w.entities[0].ID})
 				w.SetBuildingVisits(true, []EntityID{w.entities[0].ID})
 			}
-			if !w.dropTerminalLoot(0) || len(w.sacks) != 1 || w.sacks[0].heroes != hero {
+			if !w.dropTerminalLoot(0) || len(w.sacks) != 1 || w.sacks[0].kept != hero {
 				t.Fatalf("%s hero %v: sacks %+v", route, hero, w.sacks)
 			}
 			x, y := w.sacks[0].X, w.sacks[0].Y
 			if route == "native" {
 				back := *w
-				if err := back.UnmarshalBinary(mustMarshal(t, w)); err != nil || back.Hash() != w.Hash() || back.sacks[0].heroes != hero {
+				if err := back.UnmarshalBinary(mustMarshal(t, w)); err != nil || back.Hash() != w.Hash() || back.sacks[0].kept != hero {
 					t.Fatalf("hero %v: the byte form lost the sack's mark: %v", hero, err)
 				}
 			}

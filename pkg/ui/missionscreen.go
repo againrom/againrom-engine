@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"slices"
 )
 
 // MissionScreen is one game's mission screen layout data, read by the one
@@ -97,6 +98,24 @@ func (v *Viewer) SelectUnit(id uint32) bool {
 // SelectAlone makes id the whole selection, a unit still inside a building too:
 // he is marked as soon as he stands on the map.
 func (v *Viewer) SelectAlone(id uint32) { v.sel, v.loadedStructures = selection{id}, nil }
+
+// SelectShown selects the unit a map Shop's page shows: alone, or, with an
+// order armed, beside the units selected before, and the order is cancelled
+// (R2-ENGINE-6442, TOWN-827).
+func (v *Viewer) SelectShown(id uint32) {
+	v.cancelMapCommand()
+	if !slices.Contains(v.sel, id) {
+		v.sel = append(slices.Clone(v.sel), id)
+	}
+}
+
+// KeepSelected leaves a selection that holds id as it stands and else makes id
+// the whole of it: he took the place of a unit that fell under the page.
+func (v *Viewer) KeepSelected(id uint32) {
+	if !slices.Contains(v.sel, id) {
+		v.SelectAlone(id)
+	}
+}
 
 // HoldMinimapContent keeps a newly opened mission's minimap to its
 // background and view outline until the open notice closes, or until

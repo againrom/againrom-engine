@@ -177,12 +177,14 @@ func (w *World) sendRuneHome(team int) {
 		}
 		if s.Gold != 0 || len(rest) != 0 {
 			w.pourSack(s.X, s.Y, s.Gold, rest)
-			w.sacks[w.savedGroundIndex(s.X, s.Y)].heroes = s.heroes
+			w.sacks[w.savedGroundIndex(s.X, s.Y)].kept = s.kept
 		}
 		break
 	}
 	w.score.Runes[team] = runeState{Laid: true}
-	w.pourRune(team, w.build.StartCells[team])
+	start := w.build.StartCells[team]
+	w.pourRune(team, start)
+	w.keepSack(start.X, start.Y)
 }
 
 // pourRune adds team's rune to the sack at the cell.
@@ -241,6 +243,7 @@ func (w *World) dropRune(i int) {
 		}
 		w.score.Runes[t] = runeState{Laid: true, Loose: 1}
 		w.pourRune(t, CellPoint{X: x, Y: y})
+		w.markHeroSack(i, x, y)
 	}
 }
 

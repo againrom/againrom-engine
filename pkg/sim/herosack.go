@@ -6,14 +6,14 @@ import (
 	"slices"
 )
 
-// heroSackFormVersion carries the ground sacks a session hero's death added
-// to. A World with none writes no form, so older bytes keep their hash.
+// heroSackFormVersion carries the ground sacks the session pass leaves
+// (keepSack). A World with none writes no form, so older bytes keep their hash.
 const heroSackFormVersion byte = 159
 
 func (w *World) appendHeroSacks(b []byte) []byte {
 	ws := beginWrapper(b)
 	for i, s := range w.sacks {
-		if s.heroes {
+		if s.kept {
 			b = binary.LittleEndian.AppendUint32(b, uint32(i))
 		}
 	}
@@ -43,7 +43,7 @@ func (w *World) unmarshalHeroSacks(data []byte, proof formProof) error {
 		if uint64(i) >= uint64(len(next.sacks)) {
 			return fail()
 		}
-		next.sacks[i].heroes = true
+		next.sacks[i].kept = true
 	}
 	if !next.marshalsTo(data, proof) {
 		return fail()

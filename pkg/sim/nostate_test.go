@@ -457,7 +457,7 @@ var nstPinned = []struct {
 		{"ItemInstances", "[]sim.ItemInstance"},
 		{"Index", "sim.PackIndex"},
 		{"runtimeID", "uint32"},
-		{"heroes", "bool"},
+		{"kept", "bool"},
 		{"laid", "uint32"},
 	}},
 }

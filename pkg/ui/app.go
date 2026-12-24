@@ -3493,6 +3493,7 @@ func (a *App) stepDocuments(in appInput) {
 	if _, held := p.press.Release(1, true); !held || control == docNoControl {
 		return
 	}
+	// The page asks for no sound (R2-ENGINE-6444).
 	switch control {
 	case docControlLeft:
 		p.step(-1)

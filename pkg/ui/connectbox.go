@@ -123,6 +123,8 @@ type connection struct {
 	game    NetGame
 	hosting bool
 	lobby   NetLobby
+	// silences: a Cancel or a refused join asks the music to stop (syncMusic).
+	silences bool
 }
 
 func (c *connection) open() bool { return c.stage != connectClosed }
@@ -256,6 +258,9 @@ func (f *flow) answerConnection(answer int) {
 			f.sayEngine(err.Error())
 		}
 	}
+	if answer == len(c.run.Answers)-1 {
+		c.silences = true
+	}
 	switch {
 	case c.stage == connectSelect && answer == 0:
 		f.showConnection(connectSettings)
@@ -293,6 +298,7 @@ func (f *flow) joinGame() {
 	c := &f.loadUI.connect
 	g, err := f.pages.characterFiles.Join(c.character, c.address)
 	if err != nil {
+		c.silences = true
 		f.sayEngine(err.Error())
 		return
 	}
@@ -339,6 +345,7 @@ func (f *flow) pollGame() {
 	l := c.game.Lobby()
 	switch {
 	case l.Refused != "":
+		c.silences = true
 		f.closeGame()
 		f.showConnection(connectGames)
 		f.sayEngine(l.Refused)
