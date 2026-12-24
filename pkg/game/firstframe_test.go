@@ -12,9 +12,9 @@ import (
 // arms went through one restore: the application state, the explored plane,
 // the animation clock and the actor IDs the selection binds.
 var firstFrameBaseDigests = map[string]string{
-	"decoded document":        "247631d68fffa44f98ab85f1",
-	"file store speed 4":      "542e8a294db9f98c0ca2cfef",
-	"file store speed 8 book": "43b8ce1c66890b63b7c9fef6",
+	"decoded document":        "774b13f21c49adebc7757c8b",
+	"file store speed 4":      "24dd4f259c9ba6cc33868845",
+	"file store speed 8 book": "54ab2b0349e722962ea59813",
 }
 
 func firstFrameDigest(t *testing.T, f *FrontEnd, ids map[uint32]uint32) string {

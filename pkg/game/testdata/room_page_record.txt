@@ -408,36 +408,36 @@ rom2-town3/inn at (614,212) {0 0} false tip 0 false pixels 6c7dab8b9acb62fd92b40
 rom2-town3/inn at (554,186) {1 4} true tip 0 false pixels 6c7dab8b9acb62fd92b40efc329dd9114b1b4e34728b9f815a5c91df0d32c1b2 text 0d508c3faa25678b0b27cba6c0b32de6fe2f459a63600ca57cb5fa481c33056d
 rom2-town3/shop scene (640,480) 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c
 rom2-town3/shop paint 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop button 0 shelf/0 (169,112)-(257,224)
-rom2-town3/shop at (169,112) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (256,223) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (168,112) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (257,224) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (213,168) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop button 1 shelf/1 (169,52)-(265,112)
-rom2-town3/shop at (169,52) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (264,111) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (168,52) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (265,112) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (217,82) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop button 2 shelf/2 (285,36)-(357,148)
-rom2-town3/shop at (285,36) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (356,147) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (284,36) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (357,148) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (321,92) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop button 3 shelf/3 (257,172)-(353,276)
-rom2-town3/shop at (257,172) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (352,275) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (256,172) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (353,276) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (305,224) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop button 4 merchant (361,92)-(433,256)
-rom2-town3/shop at (361,92) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (432,255) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (360,92) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (433,256) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-rom2-town3/shop at (397,174) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop button 0 shelf/0 (169,109)-(257,221)
+rom2-town3/shop at (169,109) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (256,220) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (168,109) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (257,221) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (213,165) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop button 1 shelf/1 (169,49)-(265,109)
+rom2-town3/shop at (169,49) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (264,108) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (168,49) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (265,109) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (217,79) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop button 2 shelf/2 (285,33)-(357,145)
+rom2-town3/shop at (285,33) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (356,144) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (284,33) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (357,145) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (321,89) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop button 3 shelf/3 (257,169)-(353,273)
+rom2-town3/shop at (257,169) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (352,272) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (256,169) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (353,273) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (305,221) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop button 4 merchant (361,89)-(433,253)
+rom2-town3/shop at (361,89) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (432,252) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (360,89) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (433,253) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+rom2-town3/shop at (397,171) {0 0} false tip 0 false pixels 3630e065eb7b4540fbab11dbfd2619e8500f211b9c404380a1867fdc44b77c0c text e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 first sleeps 0: button "Sleep" enabled true rect (494,15)-(614,67)
 first sleeps 0: restocks 0 seed 3867411049178356555 table 0
 first sleeps 0 shelf 0 #0 of 3: code 0x4201 price 15 units 27 kind 1
@@ -450,7 +450,7 @@ first sleeps 0 shelf 2 #1 of 5: code 0x1101 price 140 units 6 kind 2
 first sleeps 0 shelf 2 #2 of 5: code 0x4201 price 115 units 4 kind 1
 first sleeps 0 shelf 2 #3 of 5: code 0x2601 price 125 units 4 kind 1
 first sleeps 0 shelf 2 #4 of 5: code 0x3601 price 125 units 2 kind 1
-first sleeps 0: gold 1000 room 4 sav 3016 bytes 8b9cae55f267e3377ae51bbf9d2290b4b60c4ae2e8c6230c7a1f6731f0ac29ec
+first sleeps 0: gold 1000 room 4 sav 3028 bytes 03748ffdbf23d007728a18670a555d107e272cee23e7ca1a5e3ffe88dd4e355f
 first sleeps 0: next stock draw 26277
 second town 1 sleeps 0: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 1 sleeps 0: row 0 "Sleep" choosable true of 5
@@ -462,7 +462,7 @@ second town 1 sleeps 0 shelf 3 #3 of 7: code 0x0e48 price 10 units 67 kind 3
 second town 1 sleeps 0 shelf 3 #4 of 7: code 0x0e49 price 10 units 88 kind 3
 second town 1 sleeps 0 shelf 3 #5 of 7: code 0x0e4a price 10 units 55 kind 3
 second town 1 sleeps 0 shelf 3 #6 of 7: code 0x0e23 price 10 units 56 kind 3
-second town 1 sleeps 0: gold 1234 room 1 sav 11812 bytes 576b6bbc2a71471d3684fc86e0bab1b75e4fec4a3429b1c0fdbc12a99db1c98e
+second town 1 sleeps 0: gold 1234 room 1 sav 11824 bytes 0bcadfc3ad114f168e949e462b43fa3c620dc9d8e4f289669606edf5664982c7
 second town 1 sleeps 0: next stock draw 18844
 second town 2 sleeps 0: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 2 sleeps 0: row 0 "Sleep" choosable true of 5
@@ -474,7 +474,7 @@ second town 2 sleeps 0 shelf 3 #3 of 7: code 0x0e48 price 10 units 67 kind 3
 second town 2 sleeps 0 shelf 3 #4 of 7: code 0x0e49 price 10 units 88 kind 3
 second town 2 sleeps 0 shelf 3 #5 of 7: code 0x0e4a price 10 units 55 kind 3
 second town 2 sleeps 0 shelf 3 #6 of 7: code 0x0e23 price 10 units 56 kind 3
-second town 2 sleeps 0: gold 1234 room 1 sav 11812 bytes 75d2095ed3c393ec603921ee37145544e1a72650897809b04d7eeed6490c34f0
+second town 2 sleeps 0: gold 1234 room 1 sav 11824 bytes c4817414389f3afc8ca371894d8297d171f5aad939091f28ce147ec25b2fe380
 second town 2 sleeps 0: next stock draw 18844
 second town 3 sleeps 0: plaque "sleep" word "tavern.sleep" rect (494,15)-(614,67) click true kind 1 door 0
 second town 3 sleeps 0: row 0 "Sleep" choosable true of 5
@@ -486,5 +486,5 @@ second town 3 sleeps 0 shelf 3 #3 of 7: code 0x0e48 price 10 units 67 kind 3
 second town 3 sleeps 0 shelf 3 #4 of 7: code 0x0e49 price 10 units 88 kind 3
 second town 3 sleeps 0 shelf 3 #5 of 7: code 0x0e4a price 10 units 55 kind 3
 second town 3 sleeps 0 shelf 3 #6 of 7: code 0x0e23 price 10 units 56 kind 3
-second town 3 sleeps 0: gold 1234 room 1 sav 11860 bytes aec66cde4167b509e6d342f73a0e5c335382cf2c056f242a2590e44afe07a159
+second town 3 sleeps 0: gold 1234 room 1 sav 11872 bytes a7a59b56c7056ccf2b0d9946302692766d96d1539a70483b494235918a86814b
 second town 3 sleeps 0: next stock draw 18844

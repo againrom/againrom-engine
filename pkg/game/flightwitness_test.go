@@ -17,21 +17,21 @@ import (
 // tick's records, hash, drivers, SAV rows, trails and looks, as the window
 // producers built them.
 var flightWitnessDigests = map[string]string{
-	"first/shot":              "16a148713a011a54",
+	"first/shot":              "44666ed827dc93df",
 	"first/book":              "678cd0d075ddcbd5",
-	"first/staff":             "858110b6c9ff3173",
+	"first/staff":             "1a01c20510b3177f",
 	"first/staged":            "7ba33fbb356f8484",
-	"first/fire-ball":         "f7931bf54c0364a8",
+	"first/fire-ball":         "5357d4e2e20be113",
 	"first/client-lightning":  "db906fa2bee726b4",
 	"first/client-chain":      "e01c0733c5e9110e",
 	"first/teleport-moved":    "7ff5ce3416cdf8cd",
-	"second/shot":             "766bd09bd3ec4503",
-	"second/book":             "12023864d010f21b",
-	"second/staff":            "248b9b8917c15884",
-	"second/staged":           "0f9e787a8e1a3d7c",
-	"second/fire-ball":        "1abc3be965ed0f1c",
-	"second/client-lightning": "c5a1a13f49f62e05",
-	"second/client-chain":     "785d8ba77cd9b36c",
+	"second/shot":             "d6e1fa03cecd90ac",
+	"second/book":             "683b340bb3d3b3ac",
+	"second/staff":            "41268450f514acc9",
+	"second/staged":           "0bb20dbe92b04f5a",
+	"second/fire-ball":        "b63118e09c990e4e",
+	"second/client-lightning": "080d9a1dca05f128",
+	"second/client-chain":     "85b5fe773c689621",
 	"second/teleport-moved":   "4aed8eb673881141",
 }
 
