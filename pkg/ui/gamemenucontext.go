@@ -253,9 +253,10 @@ func (v *Viewer) readGameMenuContext() GameMenuContext {
 }
 
 // leaveSessionMap ends a multiplayer session's map through the exit the game
-// menu takes, so closing the program writes the character as leaving does.
+// menu takes, so closing the program writes the character as leaving does,
+// whatever page stands over the map.
 func (f *flow) leaveSessionMap() {
-	if f == nil || f.viewer == nil || f.advance == nil || (f.screen != ScreenMap && f.screen != ScreenGameMenu) {
+	if f == nil || f.viewer == nil || f.advance == nil {
 		return
 	}
 	if f.viewer.readGameMenuContext().Exit == GameMenuExitLeavesMap {

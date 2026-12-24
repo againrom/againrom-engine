@@ -55,4 +55,3 @@ Release tests at the release: `TestReleaseWeaponSpellsOfAModPlaySaveAndLoad`.
 - Rule 13 of story 2064 (no poison in a character file) ends here.
 - Two machines with different versions of a mod start a network game when both add the hero's items; no session
   compares the two mod sets.
-- A second-game hero's learned spells are in neither form of his file, as before.

@@ -125,6 +125,7 @@ func (f *FrontEnd) characterDocument(row characterStoreRow, c storedCharacter, a
 		}
 		return joinCharacter(b, records), true, nil
 	}
+	c.spells = c.hero.KnownSpells
 	filed := c
 	member := mapload.MapCarriedItems(mapload.CloneParty([]mapload.PartyMember{*c.hero}), func(item sim.ItemInstance) sim.ItemInstance {
 		return withoutStruckCast(item, f.Table)
@@ -218,10 +219,10 @@ func nearestEffects(item sim.ItemInstance) sim.ItemInstance {
 }
 
 // readsBack is whether the extended file b gives c whole: his statistics,
-// money, skills, things and layers.
+// money, skills, spells, things and layers.
 func (c storedCharacter) readsBack(row characterStoreRow, f *FrontEnd, b []byte) bool {
 	got, err := f.decodeCharacter(row, b)
-	if err != nil || got.purse != c.purse || !slices.Equal(got.layers, mapload.MemberLayers(*c.hero, f.Table)) ||
+	if err != nil || got.purse != c.purse || got.spells != c.spells || !slices.Equal(got.layers, mapload.MemberLayers(*c.hero, f.Table)) ||
 		!slices.Equal(got.skillXP[data.SkillBlade:], c.skillXP[data.SkillBlade:]) {
 		return false
 	}
@@ -249,11 +250,11 @@ func (c storedCharacter) readsBack(row characterStoreRow, f *FrontEnd, b []byte)
 }
 
 // givenBack is whether the original's file b holds what c is: his statistics,
-// money, skills and things, none of them a mod's own, which another mod set
+// money, skills, spells and things, none of them a mod's own, which another mod set
 // would read as a different thing.
 func (c storedCharacter) givenBack(row characterStoreRow, f *FrontEnd, b []byte) bool {
 	got, err := row.read(f, b)
-	if err != nil || got.filed == nil || got.purse != c.purse || len(mapload.MemberLayers(*c.hero, f.Table)) != 0 ||
+	if err != nil || got.filed == nil || got.purse != c.purse || got.spells != c.spells || len(mapload.MemberLayers(*c.hero, f.Table)) != 0 ||
 		!slices.Equal(got.skillXP[data.SkillBlade:], c.skillXP[data.SkillBlade:]) {
 		return false
 	}
@@ -390,7 +391,7 @@ func (c *storedCharacter) lift(row characterStoreRow, records []byte, t *mapload
 		c.result.Stats[characterStats[i]] = int(v)
 	}
 	c.items = &storedItems{worn: member.WornItems, carried: sim.FoldItems(member.CarriedItems), at: pack}
-	c.layers = member.Layers
+	c.layers, c.spells = member.Layers, member.KnownSpells
 	copy(c.skillXP[data.SkillBlade:], member.Carry.SkillXP[data.SkillBlade:])
 	if row.graph {
 		c.archived, c.skillXP = &member, member.Carry.SkillXP

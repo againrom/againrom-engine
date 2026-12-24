@@ -185,8 +185,8 @@ func renameNumber(digits string) uint8 {
 	return uint8(n)
 }
 
-// secondCharacterRecord is the .a2c file's E statistics, counts, money and skill
-// experience over the loaded document; with items, D and F are the worn and
+// secondCharacterRecord is the .a2c file's E statistics, counts, money, spells and
+// skill experience over the loaded document; with items, D and F are the worn and
 // carried records and A +0x2f is the server's 4; every other section and
 // field is kept, but B takes the session's kill grades and E +8 the points of
 // a session that keeps a score (R2-SESSION-416, R2-SESSION-517,
@@ -232,6 +232,9 @@ func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, erro
 		}
 		if c.kills != nil {
 			file.Kills = c.kills(file.Kills)
+		}
+		if c.hero != nil {
+			file.E.Spells = c.spells & storedSpells
 		}
 		for i := range file.E.SkillXP {
 			xp := c.skillXP[data.SkillBlade+int32(i)]

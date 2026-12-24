@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The record below states what the two screens shown over a running mission
@@ -233,7 +234,8 @@ func coverRecord(t *testing.T) []string {
 
 // TestASessionMapRunsOnUnderTheShopPage: a session's map takes its ticks while
 // the Shop page shows, a campaign's map none, and the page's pointer at the
-// window's edge scrolls neither (SESS-SCREEN-003, TOWN-373).
+// window's edge scrolls neither (SESS-SCREEN-003, TOWN-373). Closing the program
+// under the page leaves the session's map, which writes the character.
 func TestASessionMapRunsOnUnderTheShopPage(t *testing.T) {
 	for _, session := range []bool{false, true} {
 		c := newCoverFix(t, 0)
@@ -256,6 +258,17 @@ func TestASessionMapRunsOnUnderTheShopPage(t *testing.T) {
 		c.frame(haltNeutral())
 		if got := c.run(1, haltNeutral()); c.a.Screen() != ScreenMap || got > 2 {
 			t.Errorf("session %v: closed to %v with %d ticks in one frame", session, c.a.Screen(), got)
+		}
+		c.arm(coverFixShop)
+		left := 0
+		c.a.flow.advance = func(actions ...NoticeAction) (NoticeDest, string, MapOpener) {
+			if len(actions) == 1 && actions[0] == NoticeLeave {
+				left++
+			}
+			return NoticeToMenu, "", nil
+		}
+		if c.a.step(appInput{Close: true}, time.Now()); (left == 1) != session {
+			t.Errorf("session %v: closing the program under the Shop page left the map %d times", session, left)
 		}
 	}
 }

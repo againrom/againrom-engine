@@ -63,7 +63,7 @@ func (s *storedCharacter) readArchive(blob []byte, t *mapload.Table) error {
 	c.Hero = true
 	member := restoredMember(c, data.BodyList{}, t, &RestoredParty{})
 	member.FigureFace = ordinaryPartyFace(hero)
-	s.archived, s.skillXP = &member, member.Carry.SkillXP
+	s.archived, s.skillXP, s.spells = &member, member.Carry.SkillXP, member.KnownSpells
 	s.hasXP = s.hasXP || s.skillXP != [data.SkillSlots]int32{}
 	if len(s.result.Stats) != 0 {
 		for i, row := range characterStats {

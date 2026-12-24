@@ -28,6 +28,9 @@ type storedCharacter struct {
 	// hasXP is a record that states experience; a record of zeros keeps the
 	// generator's start skills.
 	hasXP bool
+	// spells are the spells the hero knows, a bit by its number. A record of
+	// none keeps the generator's start book.
+	spells uint32
 	// items are the hero's items a file holds for the join, or nil where the
 	// join takes the generator's stock; a write with items stores them.
 	items *storedItems
@@ -118,8 +121,9 @@ func firstStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 }
 
 // secondStoredCharacter reads an .a2c file: the start unit row of A picks the
-// sex and class, A +0x2e the skill, E gives the statistics, the money and
-// the experience of skills one to five (R2-SESSION-514, R2-SESSION-517).
+// sex and class, A +0x2e the skill, E gives the statistics, the money, the
+// spells and the experience of skills one to five (R2-SESSION-514,
+// R2-SESSION-517).
 // With A +0x2f bit 0 clear, D and F are the hero's items (R2-ENGINE-2630).
 func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	c, err := a2c.Read(b)
@@ -154,6 +158,7 @@ func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	s.asked = c.A.Rest[3]
 	s.tally = sim.PlayerTally{Monsters: c.E.Player[0], Players: c.E.Player[1], Deaths: c.E.Player[3]}
 	s.filePoints = int32(c.E.Player[2])
+	s.spells = c.E.Spells & storedSpells
 	s.grades = killGradeEntries(c.Kills, f.Table)
 	for i, xp := range c.E.SkillXP {
 		if xp > math.MaxInt32 {
@@ -317,10 +322,17 @@ func (s *mapSession) releaseLock() {
 // record holds items, they replace the generator's worn set and pack and the
 // figure follows them; where it states experience, skills one to five hold
 // it and the levels it gives, and the carry keeps both whole into the map.
+// A mage's recorded spells are his book.
 // An archived hero is the member his archive holds (archivedOver).
 func (f *FrontEnd) storedParty(c storedCharacter) []mapload.PartyMember {
 	party := f.generatorParty(c.result)
-	if len(party) == 0 || !c.hasXP && c.items == nil {
+	if len(party) == 0 {
+		return party
+	}
+	if c.spells != 0 && party[0].Mage {
+		party[0].KnownSpells = c.spells
+	}
+	if !c.hasXP && c.items == nil {
 		return party
 	}
 	p := party[0]

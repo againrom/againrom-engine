@@ -309,6 +309,8 @@ modder or developer can notice gets no entry.
 - [BASE] Plus and minus now also work after Ctrl and numpad plus has set the game to run without a speed limit, and minus works at once when another player or a slow computer holds the game below the chosen speed. Before, the keys seemed dead, the first until the map was left or the game restarted.
 - [BASE] A mage ordered to attack with a spell chosen for automatic casting now casts as soon as the spell reaches the enemy, even if he does not see that far himself. Before, he stopped at the range of the spell and stood there until you moved him a step closer.
 - [BASE] A map you receive when you join a game is kept in your profile: the next join needs no transfer, and you can host it yourself from the map list, marked as received. Your own map files stay as they were.
+- [ROM2] A hero of a network game keeps every spell he learned when the game is started again, when he hosts or joins and on the next map. Before, he came back with the two starting spells.
+- [BASE] Closing the game window while the shop or another page is open over a network map now saves the hero. Before, what he had gained since the last save was lost.
 
 ### For map makers and modders
 
