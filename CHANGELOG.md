@@ -140,6 +140,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] When the next mission of a mod story cannot open after a win, a window in the town says so.
 - [BASE] A long mission no longer slows down each time you pick up a big stack of potions or scrolls, and its saves stay small. Before, every potion or scroll taken off a stack stayed in the save for good, and after some thousands of them the mission could no longer be saved.
 - [BASE] A save is no longer refused because it has grown large, in a mission or in town. Before, the game would not write one above 16 MB, nor one whose record of things passed 8 MB, nor a town save of a party with some thousands of separate things or some tens of thousands of potions
+- [ROM1] The panel of a hired soldier or siege engine in a mission, and the messages about him, name him in the language of the game. Before, they showed an internal key such as NPC14_1.
+- [ROM2] A mercenary who died in a mission stays dead when you load a save of that mission and then leave it for the town. Before, the inn still had him as hired and he marched again. A mission you restart still begins with him.
+- [ROM1] Restart in a mission loaded from a save begins it with your hired squads, the men who fell in it included. Before, every hired man was gone, and so was the gold paid for him.
+- [BASE] A hired man of a mod whose class has no line in the unit names is called by the name of his class. Before, his card had no name.
 - [BASE] In a network game the host can turn to another map and back while a map is being sent: it is sent again. Before, it never came and the host could not start it.
 
 ### For map makers and modders

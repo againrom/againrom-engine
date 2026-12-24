@@ -1,8 +1,11 @@
 package game
 
 import (
+	"fmt"
 	"strings"
 	"testing"
+
+	"againrom/pkg/mapload"
 )
 
 // twoTownBoundaryFront is mercenaryBoundaryFront over the travel fixture's
@@ -62,6 +65,51 @@ func TestHireEndsInItsTownWhereverTheMissionEnds(t *testing.T) {
 	if tw = f.Town; tw.MercenaryHired(boundaryHiredType) || tw.MercenaryPool(boundaryHiredType) != 2 {
 		t.Fatalf("West after a second mission from West: hired %v pool %d, want not hired and pool 2",
 			tw.MercenaryHired(boundaryHiredType), tw.MercenaryPool(boundaryHiredType))
+	}
+}
+
+// A loaded mission begins again with the squads it began with, the man who fell
+// in it included, though West holds the hires and the party left from East. Left
+// for the town, it ends the hires and the pool loses the dead man.
+func TestRestartOfALoadedMissionKeepsItsSquads(t *testing.T) {
+	for _, restart := range []bool{true, false} {
+		t.Run(fmt.Sprintf("restart=%t", restart), func(t *testing.T) {
+			f := twoTownBoundaryFront(t)
+			if !f.Town.travelTo(2) {
+				t.Fatal("the party cannot travel to East")
+			}
+			humans := dbCollection{{}}
+			for _, typ := range []int{boundaryHiredType, boundarySecondType} {
+				humans = append(humans, dbEntry{name: fmt.Sprintf("NPC%02d_%d", typ, mercenaryLevel(f.Town.Chapter())), params: humansParams(30, 0, 1)})
+			}
+			f.Table = &mapload.Table{Humans: humans}
+			f.Shop = NewShop(0)
+			ms, _ := mercenaryBoundaryMission(t, 10)
+			f.live = &mapWorld{mission: &missionNotices{resumed: true}}
+			if refused := f.CampaignSession.leaveLive(f.townInstall(), 10, ms, restart); refused != "" {
+				t.Fatal(refused)
+			}
+			men := map[int]int{}
+			for _, p := range f.Carried {
+				if p.Hired() {
+					men[int(p.TavernType())]++
+				}
+			}
+			west, fell := f.Town.others[1], 0
+			if !restart {
+				fell = 1
+			}
+			for typ, pool := range map[int]int{boundaryHiredType: 2 - fell, boundarySecondType: 1} {
+				marching := 0
+				if restart {
+					marching = pool
+				}
+				if men[typ] != marching || west.mercHired[typ] != restart || west.mercPool[typ] != pool {
+					t.Errorf("type %d: %d men march, hired %v, pool %d; want %d, %v, %d",
+						typ, men[typ], west.mercHired[typ], west.mercPool[typ], marching, restart, pool)
+				}
+			}
+		})
 	}
 }
 

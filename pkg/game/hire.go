@@ -316,15 +316,23 @@ func fallenHires(party []mapload.PartyMember, ids []sim.EntityID, w *sim.World) 
 	return out
 }
 
-// departHires is the hire part of a won mission's ordinary departure over
-// the hire bank: a fallen hire's availability clears first (DIV-4645), then
-// a hire left available becomes 1, a selected one 2, and every selection
-// clears.
-func departHires(bank *[innBankSlots]int32, fallen []int) {
+// loseHires clears the fallen hires' availability and selection in the hire
+// bank: a dead man is neither offered nor hired (DIV-4645).
+func loseHires(bank *[innBankSlots]int32, fallen []int) {
 	for _, r := range bankHires.rows {
 		if slices.Contains(fallen, r.identity) {
 			sim.SetScenario(bank, int64(r.availability), 0)
+			sim.SetScenario(bank, int64(r.selection), 0)
 		}
+	}
+}
+
+// departHires is the hire part of a won mission's ordinary departure over
+// the hire bank: the fallen hires are lost first, then a hire left available
+// becomes 1, a selected one 2, and every selection clears.
+func departHires(bank *[innBankSlots]int32, fallen []int) {
+	loseHires(bank, fallen)
+	for _, r := range bankHires.rows {
 		if bank[r.availability] != 0 {
 			sim.SetScenario(bank, int64(r.availability), 1)
 			if bank[r.selection] != 0 {

@@ -685,6 +685,20 @@ func (t *Town) mercenaryHiredElsewhere(typ int) bool {
 	return false
 }
 
+// hiredSquad is how many men of type typ march with the party: the pool of the
+// town that holds the type hired, 0 when none does.
+func (t *Town) hiredSquad(typ int) int {
+	if t.mercHired[typ] {
+		return t.mercPool[typ]
+	}
+	for _, s := range t.others {
+		if s.mercHired[typ] {
+			return s.mercPool[typ]
+		}
+	}
+	return 0
+}
+
 // mercenaryBoundary is MERC-DEATH-006's end-of-mission merge: the half of the
 // tavern economy that runs when a mission ends rather than when a man is hired.
 //

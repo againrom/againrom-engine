@@ -103,10 +103,17 @@ func (mw *mapWorld) drawnName(e *sim.Entity, c *terrain.UnitClass, words *ui.Wor
 			name = className
 		}
 	}
-	if member := mw.missionPartyMember(e.ID); member != nil && member.Membership().Is(mapload.CampaignMember) &&
+	// A hire of either game holds no name of its own (PARTY-060): its member
+	// name is the key of its table row, which no player reads. A class with no
+	// line in the unit names shows the class's own name.
+	if member := mw.missionPartyMember(e.ID); member != nil && member.Membership().Hired() &&
 		(char.Name == "" || char.Name == member.Name) && (saved == "" || saved == member.Name) {
 		in := InstallResources{Table: mw.mission.table}
-		name = in.definitionName(*member, nameIndex, words, "")
+		className := ""
+		if c != nil {
+			className = c.Name
+		}
+		name = in.definitionName(*member, nameIndex, words, className)
 		definitionCharName = char.Name == member.Name
 	}
 	// A placed unit holding no own name, only its type label, takes the line

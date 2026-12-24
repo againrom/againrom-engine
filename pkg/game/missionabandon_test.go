@@ -467,9 +467,27 @@ func TestLoadedSecondMissionAbandonUsesOrdinaryArrival(t *testing.T) {
 			if err := control.partyItems(control.Table).arriveTown(); err != nil {
 				t.Fatal(err)
 			}
-			ms = f.live.mission.state
-			if dest, line, _ := f.continuity(10, ms, f.live.advanceNotice)(ui.NoticeAbandon); dest != ui.NoticeToTown {
+			// Hire 1 died in the loaded mission, hire 2 did not march.
+			loseHire := func(g *FrontEnd) *Mission {
+				ms, bank := g.live.mission.state, &g.Town.second.bank
+				bank[512], bank[513], bank[532], bank[533] = 1, 1, 1, 1
+				ms.Party = append(ms.Party, mapload.PartyMember{ID: "hire:1", Temporary: true, CampaignHire: 1})
+				ms.Start.IDs = append(ms.Start.IDs, 60000)
+				return ms
+			}
+			again := secondMissionFrontOf(t, secondMissionContent{side: 128})
+			load(again, again.App("restart"))
+			if dest, line, open := again.continuity(10, loseHire(again), again.live.advanceNotice)(ui.NoticeRestart); dest != ui.NoticeToMission || open == nil {
+				t.Fatalf("restart: destination=%v message=%q", dest, line)
+			}
+			if b := again.Town.second.bank; b[512] != 1 || b[532] != 1 {
+				t.Fatalf("hire 1 does not begin the mission again, selection %d, availability %d", b[512], b[532])
+			}
+			if dest, line, _ := f.continuity(10, loseHire(f), f.live.advanceNotice)(ui.NoticeAbandon); dest != ui.NoticeToTown {
 				t.Fatalf("abandon: destination=%v message=%q", dest, line)
+			}
+			if b := f.Town.second.bank; b[512] != 0 || b[532] != 0 || b[513] != 1 || b[533] != 1 {
+				t.Fatalf("hire 1 is dead and hire 2 is hired, selection %v, availability %v", b[512:514], b[532:534])
 			}
 			requireAbandonItems(t, f, control.Carried, *control.Town.second.heroBag())
 			if got := inventory(f); !slices.Equal(got, before) {

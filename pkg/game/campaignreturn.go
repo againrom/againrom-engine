@@ -356,14 +356,32 @@ func (s *CampaignSession) routeAfterWin(campaign Campaign, n, successor int, unm
 // leaveLive is what leaving the live mission n without completing it does to
 // the campaign. A mission restored from a SAV has no town to leave: its party,
 // as it stands, goes home through the carry a won mission uses, with no win,
-// payment or fame recorded, and a refusal of that carry is returned. The
-// quick-spell bindings go back to those the mission was opened with.
+// payment or fame recorded, and a refusal of that carry is returned. A restart
+// keeps every hire: the mission begins again with the men it began with, those
+// who fell in it included. The quick-spell bindings go back to those the
+// mission was opened with.
 func (s *CampaignSession) leaveLive(in townInstall, n int, ms *Mission, restart bool) (refused string) {
 	if s.live != nil && s.live.mission != nil && s.live.mission.resumed {
+		// Read before the carry, which resets the fallen bodies and sends the
+		// living hires of the tavern home.
+		fallen := fallenHires(ms.Party, ms.Start.IDs, ms.World)
+		var entry Town
+		if s.Town != nil {
+			entry.townState, entry.others = s.Town.townState, s.Town.others
+		}
 		if refused := s.carryMissionHome(in, n, ms.Party, ms.World, ms.Start.IDs, ms.Start.Roster); refused != "" {
 			return refused
 		}
 		s.retainReturnCity(in, n, ms.World)
+		if restart && s.Town != nil {
+			s.Town.mercPool, s.Town.mercHired, s.Town.others = entry.mercPool, entry.mercHired, entry.others
+			if err := s.rebuildHired(in.table, restartHireRebuildCap); err != nil {
+				return err.Error()
+			}
+			s.Town.settleCityGroups(s.Carried)
+		} else if c := secondOf(s); c != nil {
+			loseHires(&c.bank, fallen)
+		}
 		// A mission SAV's session holds no merchant stock; the town's one stock
 		// builder stocks it. A game with a departure record keeps none here.
 		if s.Shop == nil && s.partyItems(in.table).departure() == nil {

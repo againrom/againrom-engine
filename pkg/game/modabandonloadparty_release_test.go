@@ -125,7 +125,8 @@ func TestReleaseModAbandonOfALoadedMissionBringsTheSavedPartyHome(t *testing.T) 
 }
 
 // A restart from a loaded mission reopens it with the party its SAV carried, and
-// the restarted mission can be left, bringing that party home.
+// the restarted mission can be left, bringing the party it began with home, the
+// squads still hired.
 func TestReleaseModRestartOfALoadedMissionKeepsTheSavedParty(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	dir := writeLeaveMod(t)
@@ -141,6 +142,7 @@ func TestReleaseModRestartOfALoadedMissionKeepsTheSavedParty(t *testing.T) {
 	if got := loadedParty(g); !slices.Equal(partyIDs(homeParty(got)), partyIDs(want)) {
 		t.Fatalf("the restarted mission opens with %v, want %v", partyIDs(got), partyIDs(want))
 	}
+	want = loadedParty(g)
 	abandonThroughMenu(t, g, a, screens.Screens[0])
 	abandonWalkHome(t, g, a)
 	requireTownParty(t, "restarted then abandoned", g, want, dir, "mission-leave")
@@ -213,6 +215,7 @@ func TestReleaseModAbandonOfAnOriginalMissionSAV(t *testing.T) {
 				if got := loadedParty(g); !slices.Equal(partyIDs(homeParty(got)), partyIDs(want)) {
 					t.Fatalf("%s: restarted with %v, want %v", name, partyIDs(got), partyIDs(want))
 				}
+				want = loadedParty(g)
 			}
 			abandonThroughMenu(t, g, a, screens.Screens[0])
 			abandonWalkHome(t, g, a)

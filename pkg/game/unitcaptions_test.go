@@ -161,8 +161,15 @@ func TestCampaignHireNamesUseTheTypeWithoutChangingState(t *testing.T) {
 	words := mw.view.Words()
 	words.UnitNames[15] = ""
 	mw.view.SetWords(words)
+	actor, _ := mw.world.Entity(id)
+	class := worldFixtureArt(16, 16, 8, 16, 3, 3, 1)
+	mw.units, mw.art = &terrain.UnitSet{Classes: map[int32]*terrain.UnitClass{actor.Class: class}}, nil
 	if got := mw.shownName(id); got != "" {
 		t.Errorf("missing type exposed an internal key %q", got)
+	}
+	class.Name = "Fixture mod class"
+	if got := mw.shownName(id); got != class.Name {
+		t.Errorf("a type without a line shows %q, want its class name", got)
 	}
 	f.Table.Mods.Characters = []mapload.ModCharacter{{Mod: "fixture", Rows: []string{keys[0]}, Name: "Mod hire name"}}
 	if got := mw.shownName(id); got != "Mod hire name" {
@@ -172,8 +179,16 @@ func TestCampaignHireNamesUseTheTypeWithoutChangingState(t *testing.T) {
 
 func TestFirstPartyOwnNameKeepsItsDisplay(t *testing.T) {
 	f := cellStateFront(t)
-	f.Words = LoadInstallWords(installFixture{UnitNameTextPath: textFile(81, map[int]string{33: "Fixture first type"})}, TextCode{}).Words()
-	party := []mapload.PartyMember{{Name: "Authored first hero", Class: 33, PlayerCharacter: true}}
+	f.Words = LoadInstallWords(installFixture{UnitNameTextPath: textFile(81, map[int]string{10: "Fixture clubman", 33: "Fixture first type"})}, TextCode{}).Words()
+	town := &Town{}
+	key := fmt.Sprintf("NPC14_%d", mercenaryLevel(town.Chapter()))
+	f.Table.Humans = append(f.Table.Humans.(dbCollection), dbEntry{name: key, params: mercenaryHumanRow(10, 1, 0, 10)})
+	f.Units.Classes[10] = worldFixtureArt(16, 16, 8, 16, 3, 3, 1)
+	hires, ok := hireMembers(&tavernHires, hireState{town: town, table: f.Table}, 14, 1)
+	if !ok || hires[0].Name != key {
+		t.Fatal("first game hire", hires, ok)
+	}
+	party := append([]mapload.PartyMember{{Name: "Authored first hero", Class: 33, PlayerCharacter: true}}, hires...)
 	party, err := enterHires(firstCampaignRules, &firstGameFiles, party, nil, f.Table)
 	if err != nil {
 		t.Fatal(err)
@@ -183,5 +198,9 @@ func TestFirstPartyOwnNameKeepsItsDisplay(t *testing.T) {
 	}
 	if got := f.live.shownName(f.live.mission.ids[0]); got != "Authored first hero" {
 		t.Fatalf("first party shown name %q", got)
+	}
+	// The key of a hire's table row is not his name.
+	if got := f.live.shownName(f.live.mission.ids[1]); got != "Fixture clubman" {
+		t.Fatalf("first game hire shown name %q", got)
 	}
 }

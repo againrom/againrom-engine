@@ -15,6 +15,16 @@ const legacyCityHireRebuildCap = 12
 // through hireMembers, the live hire's producer, from the saved working-pool
 // count, which stays authoritative while hired (MERC-POOL-012, SAV-1085).
 func (s *CampaignSession) restoreHiredMercenaries(table *mapload.Table) error {
+	return s.rebuildHired(table, legacyCityHireRebuildCap)
+}
+
+// restartHireRebuildCap bounds a restarted mission's squad, whose pool a LOAD
+// may have read from a file.
+const restartHireRebuildCap = 255
+
+// rebuildHired gives the party the squad of each hired type it holds no man
+// of, and refuses a pool over limit.
+func (s *CampaignSession) rebuildHired(table *mapload.Table, limit int) error {
 	if s == nil || s.Town == nil {
 		return nil
 	}
@@ -33,18 +43,12 @@ func (s *CampaignSession) restoreHiredMercenaries(table *mapload.Table) error {
 		}
 	}
 	for typ := 1; typ < len(t.mercHired); typ++ {
-		if !t.mercHired[typ] {
+		count := t.hiredSquad(typ)
+		if present[typ] || count <= 0 {
 			continue
 		}
-		count := t.mercPool[typ]
-		if present[typ] {
-			continue
-		}
-		if count <= 0 {
-			continue
-		}
-		if count > legacyCityHireRebuildCap {
-			return fmt.Errorf("original city save: hired type %d's own MercenaryWorking cell is %d, over the %d-member roster cap", typ, count, legacyCityHireRebuildCap)
+		if count > limit {
+			return fmt.Errorf("original city save: hired type %d's own MercenaryWorking cell is %d, over the %d-member roster cap", typ, count, limit)
 		}
 		members, ok := hireMembers(&tavernHires, hireState{town: t, table: table}, typ, count)
 		if !ok {
