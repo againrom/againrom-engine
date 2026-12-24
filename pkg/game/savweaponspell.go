@@ -63,8 +63,8 @@ func (h townWornHolder) BuildWeaponSpell(_ int, item *sim.ItemInstance) bool {
 	if built.SourceEquipment.Class != sim.SourceWeapon {
 		return false
 	}
-	spell, err := nativeCityWeaponSpell(built, true, h.table)
-	if err != nil || !spell.Present {
+	spell := nativeCityWeaponSpell(built, true, h.table)
+	if !spell.Present {
 		return false
 	}
 	built.SourceEquipment.Spell = spell

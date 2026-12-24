@@ -547,12 +547,9 @@ func restoredMember(c sav.Character, bodies data.BodyList, t *mapload.Table,
 			// Current item effects precede the code-only legacy staff template.
 			withoutCode := wornItems[0]
 			withoutCode.Code = 0
-			if spell, power, present := wornItems[0].CastSpell(); present {
+			if name, power, present := mapload.ItemWeaponSpell(wornItems[0], t); present {
 				if weapon != nil {
-					weapon.SpellPower = power
-					if t.Spells != nil && spell != 0 && int(spell) < t.Spells.Len() {
-						weapon.SpellName = strings.ReplaceAll(t.Spells.EntryName(int(spell)), " ", "_")
-					}
+					weapon.SpellName, weapon.SpellPower = name, power
 				}
 			} else if mage && withoutCode.Empty() {
 				if staff, ok := matchMageStaff(code, t); ok {

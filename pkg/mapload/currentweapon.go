@@ -84,12 +84,19 @@ func CurrentItemWeapon(item sim.ItemInstance, t *Table) *data.Weapon {
 	return &out
 }
 
+// ItemWeaponSpell is the spell token and power of the item's first kind-41
+// effect, and whether it has one. An id that names no installed spell has an
+// empty token.
+func ItemWeaponSpell(item sim.ItemInstance, t *Table) (name string, power int32, present bool) {
+	id, power, present := item.CastSpell()
+	if present && t != nil && t.Spells != nil && id != 0 && int(id) < t.Spells.Len() {
+		name = strings.ReplaceAll(t.Spells.EntryName(int(id)), " ", "_")
+	}
+	return name, power, present
+}
+
 func currentItemWeaponSpell(item sim.ItemInstance, fallback *data.Weapon, t *Table) (string, int32) {
-	if id, power, present := item.CastSpell(); present {
-		name := ""
-		if t != nil && t.Spells != nil && id != 0 && int(id) < t.Spells.Len() {
-			name = strings.ReplaceAll(t.Spells.EntryName(int(id)), " ", "_")
-		}
+	if name, power, present := ItemWeaponSpell(item, t); present {
 		return name, power
 	}
 	code := item.Code

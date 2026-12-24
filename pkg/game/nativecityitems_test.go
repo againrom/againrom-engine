@@ -3,7 +3,6 @@ package game
 import (
 	"bytes"
 	"encoding/binary"
-	"strings"
 	"testing"
 
 	"againrom/pkg/formats/sav"
@@ -204,30 +203,33 @@ func TestNativeCityWeaponSpellOwnsDistinctCurrentFields(t *testing.T) {
 	}
 }
 
-func TestNativeCityItemsRefuseMissingAndRetainedOperands(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		table *mapload.Table
-		edit  func(*sim.ItemInstance)
-		want  string
-	}{
-		{"first spell", nativeItemTestTable(), func(i *sim.ItemInstance) {
-			i.Effects = []sim.ItemEffect{{Kind: 41, Operand: 29}, {Kind: 41, Operand: 1}}
-		}, "first kind41 id 29"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			item := nativeItemTestWeapon()
-			tc.edit(&item)
-			member := mapload.PartyMember{}
-			member.WornItems[0] = item
-			var unit sav.CityUnitData
-			seq := 0
-			_, err := nativeCityAttachItems(nil, &unit, member, tc.table, 123, &seq)
-			if err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("error=%v, want %q", err, tc.want)
-			}
-		})
+// The first kind-41 effect of a worn weapon names no installed spell: the
+// weapon is written without a Spell, with both effects, and the later effect
+// does not take the place of the first.
+func TestNativeCityWeaponWithAnUnknownSpellIsWritten(t *testing.T) {
+	item := nativeItemTestWeapon()
+	item.Effects = []sim.ItemEffect{{Kind: 41, Operand: 29}, {Kind: 41, Operand: 1}}
+	member := mapload.PartyMember{}
+	member.WornItems[0] = item
+	var unit sav.CityUnitData
+	seq := 0
+	objects, err := nativeCityAttachItems(nil, &unit, member, nativeItemTestTable(), 123, &seq)
+	if err != nil {
+		t.Fatal(err)
 	}
+	weapon := objects[unit.Reference74-1].Item
+	if weapon.WeaponExtra != 0 || len(weapon.Effects) != 2 {
+		t.Fatalf("Spell reference %d, effects %v; want none and two", weapon.WeaponExtra, weapon.Effects)
+	}
+	for i, want := range []uint32{29, 1} {
+		fields := objects[weapon.Effects[i]-1].Effect.Fields
+		if got := binary.LittleEndian.Uint32(fields[2:6]); fields[0] != 41 || got != want {
+			t.Fatalf("effect %d is kind %d operand %d, want 41 and %d", i, fields[0], got, want)
+		}
+	}
+}
+
+func TestNativeCityItemsRefuseMissingAndRetainedOperands(t *testing.T) {
 	// ObjectID belongs to the current in-memory graph. A newly constructed SAV
 	// receives its own file-local identity instead of refusing the checkpoint.
 	identityItem := nativeItemTestWeapon()

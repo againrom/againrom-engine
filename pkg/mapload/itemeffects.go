@@ -480,17 +480,8 @@ func resolveWeaponCell(cell string, table *Table) (data.Weapon, sim.ItemInstance
 	if err != nil {
 		return data.Weapon{}, sim.ItemInstance{}, err
 	}
-	for _, effect := range effects {
-		if effect.Kind != 41 {
-			continue
-		}
-		id, _ := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))
-		spellID := int(id)
-		if table.Spells != nil && spellID > 0 && spellID < table.Spells.Len() {
-			w.SpellName = strings.ReplaceAll(table.Spells.EntryName(spellID), " ", "_")
-			w.SpellPower = shopstock.OperandPower(effect.Operand)
-		}
-		break
+	if name, power, _ := ItemWeaponSpell(sim.ItemInstance{Effects: effects}, table); name != "" {
+		w.SpellName, w.SpellPower = name, power
 	}
 	return w, sourceWeaponItem(equipmentInstance(w.Code, effects, table.Weapons, table), w, table), nil
 }

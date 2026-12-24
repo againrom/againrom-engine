@@ -8,7 +8,6 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
-	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
 
@@ -99,42 +98,19 @@ func nativeCityItemObjects(base int, item sim.ItemInstance, count uint32, owner 
 	return out, nil
 }
 
-// A saved owned Spell is current state. Only a freshly equipped weapon needs
-// ITEM-SPELLMOVE-132's first-kind41 constructor; a carried weapon is unequipped.
-// No matching Effect leaves an existing Spell intact, as sourcePrepareWeapon
-// does. This edge is distinct from every Effect and spellbook object.
-func nativeCityWeaponSpell(item sim.ItemInstance, equipped bool, table *mapload.Table) (sim.SourceItemSpell, error) {
-	if item.SourceEquipment.Class != sim.SourceWeapon {
-		return sim.SourceItemSpell{}, nil
+// A saved owned Spell is current state and stays as it is. A freshly equipped
+// weapon without one takes mapload.EquippedWeaponSpell; a carried weapon is
+// unequipped. This edge is distinct from every Effect and spellbook object.
+func nativeCityWeaponSpell(item sim.ItemInstance, equipped bool, table *mapload.Table) sim.SourceItemSpell {
+	switch {
+	case item.SourceEquipment.Class != sim.SourceWeapon:
+		return sim.SourceItemSpell{}
+	case item.SourceEquipment.Spell.Present:
+		return item.SourceEquipment.Spell
+	case !equipped:
+		return sim.SourceItemSpell{}
 	}
-	if item.SourceEquipment.Spell.Present {
-		return item.SourceEquipment.Spell, nil
-	}
-	if !equipped {
-		return sim.SourceItemSpell{}, nil
-	}
-	for _, effect := range item.Effects {
-		if effect.Kind != 41 {
-			continue
-		}
-		spell, _ := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))
-		id := uint8(spell)
-		// A first kind-41 effect with ID zero is an explicit empty
-		// attachment. It is preserved as an Effect but creates no owned Spell,
-		// matching SourceEquippedItem and the ordinary item reader.
-		if id == 0 {
-			return sim.SourceItemSpell{}, nil
-		}
-		rules := mapload.SpellRules(table)
-		if int(id) > len(rules) || rules[id-1].ID != uint16(id) {
-			return sim.SourceItemSpell{}, originalCityUnsupportedf(
-				"native city weapon code %d has no installed Spells row for first kind41 id %d", item.Code, id)
-		}
-		fields := nativeCitySpellFields(rules[id-1], 0)
-		return sim.SourceItemSpell{Present: true, ID: fields[0], Range: fields[1], Defensive: fields[2],
-			ManaCost: binary.LittleEndian.Uint16(fields[3:5])}, nil
-	}
-	return sim.SourceItemSpell{}, nil
+	return mapload.EquippedWeaponSpell(item, table)
 }
 
 // nativeCitySpellFields builds the 9-byte Spell fields block, the same shape
@@ -237,10 +213,7 @@ func nativeCityAttachItemsConstruct(objects []sav.CityObjectData, unit *sav.City
 		// runtime handle as an imported object.
 		item = item.Clone()
 		item.ObjectID = 0
-		spell, err := nativeCityWeaponSpell(item, equipped, table)
-		if err != nil {
-			return 0, err
-		}
+		spell := nativeCityWeaponSpell(item, equipped, table)
 		extra := 1
 		if spell.Present {
 			extra++

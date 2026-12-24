@@ -2,7 +2,6 @@ package mapload
 
 import (
 	"againrom/pkg/data"
-	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
 )
 
@@ -87,31 +86,34 @@ func sourceDefenceItem(item sim.ItemInstance, class, slot uint8, defence, absorp
 }
 
 // SourceEquippedItem materialises the owned Spell child of a freshly
-// equipped weapon from the same first kind-41 effect used by combat.
+// equipped weapon.
 func SourceEquippedItem(item sim.ItemInstance, t *Table) sim.ItemInstance {
 	item = SourceConstructedItem(item, t)
-	if item.SourceEquipment.Class != sim.SourceWeapon || item.SourceEquipment.Spell.Present || t == nil {
-		return item
-	}
-	for _, effect := range item.Effects {
-		if effect.Kind != 41 {
-			continue
-		}
-		spell, _ := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))
-		id := uint8(spell)
-		rules := SpellRules(t)
-		if id == 0 || int(id) > len(rules) || rules[id-1].ID != uint16(id) {
-			return item
-		}
-		rule := rules[id-1]
-		mana := max(int32(0), min(rule.ManaCost, int32(0xffff)))
-		item.SourceEquipment.Spell = sim.SourceItemSpell{Present: true, ID: id, Range: rule.MaxRange, ManaCost: uint16(mana)}
-		if rule.Defensive {
-			item.SourceEquipment.Spell.Defensive = 1
-		}
-		return item
+	if item.SourceEquipment.Class == sim.SourceWeapon && !item.SourceEquipment.Spell.Present {
+		item.SourceEquipment.Spell = EquippedWeaponSpell(item, t)
 	}
 	return item
+}
+
+// EquippedWeaponSpell is the Spell equipping builds from the weapon's first
+// kind-41 effect (ITEM-SPELLMOVE-132). An id that names no installed spell
+// builds none, and the effect stays (DIV-7365).
+func EquippedWeaponSpell(item sim.ItemInstance, t *Table) sim.SourceItemSpell {
+	id, _, ok := item.CastSpell()
+	if !ok || id == 0 {
+		return sim.SourceItemSpell{}
+	}
+	rules := SpellRules(t)
+	if int(id) > len(rules) || rules[id-1].ID != id {
+		return sim.SourceItemSpell{}
+	}
+	rule := rules[id-1]
+	mana := max(int32(0), min(rule.ManaCost, int32(0xffff)))
+	spell := sim.SourceItemSpell{Present: true, ID: uint8(id), Range: rule.MaxRange, ManaCost: uint16(mana)}
+	if rule.Defensive {
+		spell.Defensive = 1
+	}
+	return spell
 }
 
 // DeclareSourceConstructors adds integer constructor operands to the world's

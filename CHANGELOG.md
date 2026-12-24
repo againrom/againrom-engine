@@ -62,6 +62,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The macOS download holds AgainROM.app, which opens the starter by a double click and keeps settings, mods and saves in Library/Application Support/Againrom.
 - [BASE] The downloads are much smaller: almtool no longer carries its own copy of the game program.
 - [BASE] The health of a hero, the prices of a shop and every other number of the rules are now computed alike on Windows, Linux and macOS, on Intel and on Apple processors, so that a network game between them stays one game. Before, a Mac with an Apple processor could differ in the last digit.
+- [BASE] A game is saved also when a hero wears a staff or another weapon whose spell the game does not know, as one from a mod or a map can be. The weapon stays, without a spell. Before, the save was refused.
 
 ### For map makers and modders
 

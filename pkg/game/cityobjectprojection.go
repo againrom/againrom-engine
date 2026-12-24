@@ -227,11 +227,7 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 			}
 		}
 		value := currentCityItem(native.Instance(), table)
-		ownedSpell, err := nativeCityWeaponSpell(value, equipped && native.SourceEquipment.Class == 0, table)
-		if err != nil {
-			return 0, err
-		}
-		value.SourceEquipment.Spell = ownedSpell
+		value.SourceEquipment.Spell = nativeCityWeaponSpell(value, equipped && native.SourceEquipment.Class == 0, table)
 		index, exists := nodes[id]
 		if !exists {
 			row := cityItemTopology{ID: id}
@@ -277,6 +273,7 @@ func newCityObjectProjection(source *cityObjectTopology, party []mapload.PartyMe
 		} else if !value.SourceEquipment.Spell.Present {
 			row.Spell = 0
 		}
+		var err error
 		for i, child := range row.Effects {
 			if child == 0 {
 				return 0, fmt.Errorf("city current Effect has no identity")
