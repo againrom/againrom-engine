@@ -218,22 +218,23 @@ func TestSecondGameCollectKeyOffersOnlyTheFirstAdmittedMember(t *testing.T) {
 	}
 	before := w.Hash()
 	pressCollect(f.live, other, hero)
-	if q := f.live.pending; len(q) != 0 || w.Hash() != before {
-		t.Fatalf("P with the first member's search empty queued %+v, want nothing", q)
+	if q := f.live.pending; len(q) != 1 || q[0].Entity != other.ID || q[0].Kind != sim.KindGroupStance || w.Hash() != before {
+		t.Fatalf("P with the first member's search empty queued %+v, want his Stand Ground alone", q)
 	}
+	f.live.pending = f.live.pending[:0]
 	pressCollect(f.live, hero)
 	if q := f.live.pending; len(q) != 1 || q[0].Entity != hero.ID || q[0].X != keep.X || q[0].Y != keep.Y {
 		t.Fatalf("P queued %+v, want the hero %d's pickup at %+v", q, hero.ID, keep)
 	}
 	f.live.pending = f.live.pending[:0]
-	// Nobody's search finds a sack: nobody's order changes.
+	// Nobody's search finds a sack: the key's one member stands.
 	if err := w.TakeSack(other.ID, keep.X, keep.Y); err != nil {
 		t.Fatal(err)
 	}
 	before = w.Hash()
 	pressCollect(f.live, hero, other)
-	if q := f.live.pending; len(q) != 0 || w.Hash() != before {
-		t.Fatalf("P with no sack in reach queued %+v", q)
+	if q := f.live.pending; len(q) != 1 || q[0].Entity != other.ID || q[0].Kind != sim.KindGroupStance || w.Hash() != before {
+		t.Fatalf("P with no sack in reach queued %+v, want the later hero's Stand Ground alone", q)
 	}
 }
 
@@ -326,22 +327,25 @@ func TestSecondGameCollectContinuesAfterSAVLoad(t *testing.T) {
 	}
 }
 
-func TestSecondGameCollectWithAnEmptySearchKeepsTheMemberOrder(t *testing.T) {
+func TestSecondGameCollectWithAnEmptySearchStopsTheMember(t *testing.T) {
 	f, app, screen, _ := secondBagFront(t, nil)
 	secondBagEnter(t, f, app, screen)
 	hero := f.live.world.EntityView()[0]
 	if err := app.HeadlessSelectEntity(uint32(hero.ID)); err != nil {
 		t.Fatal(err)
 	}
-	f.live.grab(uint32(hero.ID), 0, 0, ui.GrabCollect)
 	f.live.enqueue(uint32(hero.ID), int(hero.X+2), int(hero.Y))
-	f.live.grab(uint32(hero.ID), 0, 0, ui.GrabCollect)
-	queue := f.live.pending
-	if len(queue) != 1 || queue[0].Kind == sim.KindPickUp || queue[0].Kind == sim.KindGroupStance {
-		t.Fatalf("empty collect presses queued %+v, want only the Move", queue)
-	}
 	f.live.tick()
 	if e, _ := f.live.world.Entity(hero.ID); !e.HasTarget {
-		t.Fatalf("an empty collect replaced the Move: %+v", e)
+		t.Fatalf("fixture: the hero does not walk: %+v", e)
+	}
+	f.live.grab(uint32(hero.ID), 0, 0, ui.GrabCollect)
+	queue := f.live.pending
+	if len(queue) != 1 || queue[0].Kind != sim.KindGroupStance || queue[0].X != sim.OrderStandGround {
+		t.Fatalf("an empty collect press queued %+v, want Stand Ground", queue)
+	}
+	f.live.tick()
+	if e, _ := f.live.world.Entity(hero.ID); e.HasTarget {
+		t.Fatalf("an empty collect left the walk on: %+v", e)
 	}
 }

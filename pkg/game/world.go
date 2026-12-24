@@ -3876,7 +3876,7 @@ func (mw *mapWorld) grab(entity uint32, col, row int, action ui.GrabAction) {
 		if !ok {
 			return
 		}
-		if order, ok := mw.world.OrderSackCollect(taker); ok {
+		if order, ok := mw.world.CollectOrder(taker); ok {
 			mw.queueGroup(func(tag uint32) sim.Command {
 				order.Group = tag
 				return order

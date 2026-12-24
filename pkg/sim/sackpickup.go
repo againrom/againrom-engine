@@ -275,14 +275,19 @@ func (w *World) collectAgain(i int, done PendingOrder, taken SackPickup) SackPic
 }
 
 // collectNext answers a collect order's next search from the taker's cell;
-// a failed search ends the collecting at Stand Ground (R2-ENGINE-4952).
+// CollectOrder states what a failed search does.
 func (w *World) collectNext(taken SackPickup) SackPickup {
-	if taken.Order, taken.Next = w.OrderSackCollect(taken.Taker); !taken.Next {
-		if _, ok := w.collectTaker(taken.Taker); ok {
-			taken.Order, taken.Next = GroupStance(taken.Taker, OrderStandGround, 0), true
-		}
-	}
+	taken.Order, taken.Next = w.CollectOrder(taken.Taker)
 	return taken
+}
+
+// CollectOrder is a collect search's order: the found sack's pickup, else
+// Stand Ground (R2-ENGINE-4397, R2-ENGINE-4952); false for no collector.
+func (w *World) CollectOrder(taker EntityID) (Command, bool) {
+	if order, ok := w.OrderSackCollect(taker); ok {
+		return order, true
+	}
+	return GroupStance(taker, OrderStandGround, 0), w.SackCollector(taker)
 }
 
 // CheatPickupAll is #pickup all: every ground sack, first to last, is the
