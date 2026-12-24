@@ -82,7 +82,7 @@ var allow = map[string][]string{
 	"pkg/graphcopy":  {},
 	"pkg/savedclass": {},
 	"pkg/itemvalue":  {},
-	"pkg/vfs":        {"pkg/formats/res", "pkg/installpath", "pkg/namefold"},
+	"pkg/vfs":        {"pkg/formats/res", "pkg/hostfile", "pkg/installpath", "pkg/namefold"},
 	// The data tier classifies a spell row's damage pair by asking the
 	// simulation's spell-arm table, the one owner of which arm heals or drains.
 	"pkg/data": {"pkg/vfs", "pkg/formats/reg", "pkg/rules", "pkg/intmath", "pkg/namefold", "pkg/sim", "pkg/herokind", "pkg/rowtable", "pkg/shopstock"},
@@ -173,7 +173,7 @@ var allow = map[string][]string{
 	"pkg/screenart": {},
 	// Video is a presentation/transport leaf; it cannot import game or sim.
 	// It reads a movie's sidecar registry through the reg format leaf.
-	"pkg/video": {"pkg/video/smacker", "pkg/formats/reg"},
+	"pkg/video": {"pkg/video/smacker", "pkg/hostfile", "pkg/formats/reg"},
 	// The Smacker decoder is a third-party-derived codec leaf: pure
 	// bitstream/Huffman/DPCM decode, no knowledge of a player, a stream
 	// protocol or a game. It cannot import pkg/video, which is the eventual
@@ -471,7 +471,7 @@ var allow = map[string][]string{
 	// condition and action bounds and a mod global's id are the script limits
 	// of pkg/scriptprofile.
 	"pkg/ini": {},
-	"pkg/mod": {"pkg/ini", "pkg/rules", "pkg/locale", "pkg/base", "pkg/town", "pkg/formats/res", "pkg/formats/alm", "pkg/namefold", "pkg/herokind", "pkg/scriptprofile"},
+	"pkg/mod": {"pkg/ini", "pkg/hostfile", "pkg/rules", "pkg/locale", "pkg/base", "pkg/town", "pkg/formats/res", "pkg/formats/alm", "pkg/namefold", "pkg/herokind", "pkg/scriptprofile"},
 	// The install languages: one record per language, read by every surface
 	// that depends on the install's language. A stdlib-only leaf.
 	"pkg/locale": {},

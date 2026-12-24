@@ -12,7 +12,7 @@ import (
 	"againrom/pkg/base"
 )
 
-// Each kind's files and error texts, pinned as literals.
+// Each kind's files, error text and kept copies, pinned as literals.
 func TestOwnedSlotWriterBytesPerKind(t *testing.T) {
 	raw := quickFixtureRaw(t)
 	sum := fmt.Sprintf("%x", sha256.Sum256(raw))
@@ -62,14 +62,19 @@ func TestOwnedSlotWriterBytesPerKind(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(store.Dir, kind.base+"-3.sav"), []byte("foreign"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			if err := kind.write(store, 2, 10); err == nil || err.Error() != kind.name+" slot 3 is occupied by an unowned file" {
+			if err := kind.write(store, 2, 10); err != nil {
 				t.Fatalf("unowned slot: %v", err)
 			}
 			if err := os.WriteFile(filepath.Join(store.Dir, kind.base+"-3"+kind.ext), []byte("{}"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			if err := kind.write(store, 2, 10); err == nil || err.Error() != kind.name+" slot 3 has no matching ownership record" {
+			if err := kind.write(store, 2, 11); err != nil {
 				t.Fatalf("foreign owner: %v", err)
+			}
+			for name, want := range map[string]string{"-3 2.sav": "foreign", "-3 3.sav": string(raw), "-3 3" + kind.ext: "{}"} {
+				if got, err := os.ReadFile(filepath.Join(store.Dir, kind.base+name)); err != nil || string(got) != want {
+					t.Fatalf("copy %s: %v", name, err)
+				}
 			}
 		})
 	}

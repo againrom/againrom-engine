@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/hostfile"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
@@ -252,12 +253,12 @@ func folderNames(dir string) ([]string, error) {
 	var names []string
 	for _, e := range entries {
 		switch {
-		case e.Type().IsRegular():
+		case hostfile.IsFileEntry(e):
 			names = append(names, e.Name())
 		case e.IsDir() && mod.IsSideFolder(e.Name()):
 			root := filepath.Join(dir, e.Name())
 			err := filepath.WalkDir(root, func(p string, de fs.DirEntry, err error) error {
-				if err != nil || !de.Type().IsRegular() || strings.HasPrefix(de.Name(), ".") {
+				if err != nil || !hostfile.IsFileEntry(de) || strings.HasPrefix(de.Name(), ".") {
 					return err
 				}
 				rel, err := filepath.Rel(dir, p)
@@ -282,7 +283,7 @@ func (s *mapInspectionEdits) addFolderMaps(w *editorWorkspaceState, folder strin
 	folder = strings.TrimSpace(folder)
 	// A map file adds that map alone, with its pages and labels.
 	only := ""
-	if st, err := os.Stat(folder); err == nil && st.Mode().IsRegular() {
+	if st, err := os.Stat(folder); err == nil && hostfile.IsFile(st) {
 		folder, only = filepath.Dir(folder), filepath.Base(folder)
 	}
 	names, err := folderNames(folder)

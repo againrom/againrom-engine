@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"againrom/pkg/hostfile"
 	"againrom/pkg/namefold"
 )
 
@@ -16,7 +17,7 @@ type profileListing[T any] struct {
 	dir string
 	// exts are the extensions listed, in any letter case.
 	exts []string
-	// regular lists regular files only; otherwise every non-directory.
+	// regular lists ordinary files only (hostfile.IsFile); otherwise every non-directory.
 	regular bool
 	// read answers a file's row. False with no error passes over a file the
 	// listing does not keep; an error counts a file that will not read.
@@ -50,7 +51,7 @@ func listProfileFiles[T any](l profileListing[T]) ([]T, int, error) {
 	var out []T
 	left := 0
 	for _, e := range entries {
-		if e.IsDir() || l.regular && !e.Type().IsRegular() || !l.matches(e.Name()) {
+		if e.IsDir() || l.regular && !hostfile.IsFileEntry(e) || !l.matches(e.Name()) {
 			continue
 		}
 		row, ok, err := l.read(l.dir, e)

@@ -166,7 +166,7 @@ func prepareOwnedNamedSave(directory string, base validatedSaveName, payloads []
 		target := namedSaveTarget{path: filepath.Join(dir, string(base)+payload.ext), data: bytes.Clone(payload.data)}
 		target.before, err = os.Lstat(target.path)
 		if err == nil {
-			if !target.before.Mode().IsRegular() {
+			if !hostfile.IsFile(target.before) {
 				return out, fmt.Errorf("save target is not a regular file: %s", target.path)
 			}
 			target.old, err = ReadSaveFile(target.path)
@@ -245,7 +245,7 @@ func checkNamedSaveTarget(target namedSaveTarget) error {
 		}
 		return fmt.Errorf("target appeared after preparation: %s", target.path)
 	}
-	if err != nil || !now.Mode().IsRegular() || !os.SameFile(target.before, now) {
+	if err != nil || !hostfile.IsFile(now) || !os.SameFile(target.before, now) {
 		return fmt.Errorf("target changed after confirmation: %s", target.path)
 	}
 	raw, err := ReadSaveFile(target.path)

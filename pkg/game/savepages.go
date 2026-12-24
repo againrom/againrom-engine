@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -215,13 +216,16 @@ func secondSavePages(f *FrontEnd) *ui.SavePages {
 // secondSaveHidden are the second game's: it has two restore points (R2-SESSION-179).
 func secondSaveHidden() []string { return saveHidden(townLeaveSlot, missionStartSlot) }
 
-// saveHidden are the names a save page does not list: the game's restore
-// points (MENU-472 for the first game's one) and the engine's quick and timed
-// slots, which only their own keys write (DIV-3080, DIV-7176).
+// saveHidden are the names, as savename.Match reads them, that a save page
+// does not list: the game's restore points (MENU-472 for the first game's one)
+// under every name of restartSlotName, and the engine's quick and timed slots,
+// which only their own keys write (DIV-3080, DIV-7176).
 func saveHidden(restore ...string) []string {
 	var out []string
 	for _, slot := range restore {
-		out = append(out, slot+savename.Original, slot+savename.Extended)
+		for _, ext := range savename.Extensions() {
+			out = append(out, slot+ext, slot+"-*"+ext)
+		}
 	}
 	for _, k := range allOwnedSlotKinds() {
 		for slot := range 3 {
@@ -238,38 +242,57 @@ func listing(t ui.PageText) ui.PageText {
 
 // secondSaveSlot names the Empty Slot's file: the typed label made a valid
 // host file name plus .sav, or gameNNNN.sav (R2-SESSION-179) when the label
-// leaves nothing. A name that any file of dir or any hidden name already
-// carries, compared as the host compares names, takes the smallest free
-// number " 2", " 3" and so on, so the slot never overwrites a file (DIV-4708).
+// leaves nothing. A name that is taken gets a number (freeSaveBase), so the
+// slot never overwrites a file (DIV-4708).
 func secondSaveSlot(dir, label string, listed []string) string {
 	if base := saveFileBase(label); base != "" {
-		taken := map[string]bool{}
-		for _, h := range secondSaveHidden() {
-			taken[namefold.Host(h)] = true
-		}
-		if entries, err := os.ReadDir(dir); err == nil {
-			for _, e := range entries {
-				taken[namefold.Host(e.Name())] = true
-			}
-		}
-		for _, name := range listed {
-			taken[namefold.Host(name)] = true
-		}
-		for n := 1; n < 10000; n++ {
-			name := base + savename.Original
-			if n > 1 {
-				name = fmt.Sprintf("%s %d%s", base, n, savename.Original)
-			}
-			if taken[namefold.Host(name)] {
-				continue
-			}
-			if _, err := os.Lstat(filepath.Join(dir, name)); err == nil {
-				continue
-			}
-			return name
+		if base = freeSaveBase(dir, base, listed); base != "" {
+			return base + savename.Original
 		}
 	}
 	return numberedSaveSlot(dir, label, listed)
+}
+
+// freeSaveBase is base, or base with the smallest number " 2", " 3" and so on,
+// that no save or slot record of dir, no name of listed and no hidden name
+// carries under any extension, compared as the host compares names. It is
+// empty when every number is taken.
+func freeSaveBase(dir, base string, listed []string) string {
+	taken := map[string]bool{}
+	take := func(name string) {
+		ext := filepath.Ext(name)
+		if savename.Is(name) || namefold.HostEqual(ext, quickSlots.ownerExt) || namefold.HostEqual(ext, timedSlots.ownerExt) {
+			taken[namefold.Host(strings.TrimSuffix(name, ext))] = true
+		}
+	}
+	if entries, err := os.ReadDir(dir); err == nil {
+		for _, e := range entries {
+			take(e.Name())
+		}
+	}
+	for _, name := range listed {
+		take(name)
+	}
+	hidden := secondSaveHidden()
+	for n := 1; n < 10000; n++ {
+		name := base
+		if n > 1 {
+			name = fmt.Sprintf("%s %d", base, n)
+		}
+		if !taken[namefold.Host(name)] && !saveFileAt(dir, name, savename.Extensions()...) &&
+			!slices.ContainsFunc(hidden, func(h string) bool { return savename.Match(h, name+savename.Original) }) {
+			return name
+		}
+	}
+	return ""
+}
+
+// saveFileAt reports whether dir holds anything named base with one of exts.
+func saveFileAt(dir, base string, exts ...string) bool {
+	return slices.ContainsFunc(exts, func(ext string) bool {
+		_, err := os.Lstat(filepath.Join(dir, base+ext))
+		return err == nil
+	})
 }
 
 // newSaveNumbers is the count of numbers a new save may take, from 0: the two

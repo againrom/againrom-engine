@@ -18,6 +18,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/locale"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
@@ -1428,7 +1429,7 @@ func (s *mapInspectionEdits) OwnFile() (string, bool) {
 	if err != nil || fenceEditorWrite(root, parent, "Save", grant) != nil {
 		return "", false
 	}
-	if fi, err := os.Lstat(filepath.Join(parent, filepath.Base(abs))); err != nil || !fi.Mode().IsRegular() {
+	if fi, err := os.Lstat(filepath.Join(parent, filepath.Base(abs))); err != nil || !hostfile.IsFile(fi) {
 		return "", false
 	}
 	return abs, true

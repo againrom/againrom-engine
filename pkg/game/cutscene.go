@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"againrom/pkg/base"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/installpath"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
@@ -105,7 +106,7 @@ func (b *CutsceneBank) open() error {
 				address := mod.FoldAddress(line)
 				delete(b.sizes, address)
 				if file, err := InstallFile(b.root, address); err == nil {
-					if info, err := os.Stat(file); err == nil && info.Mode().IsRegular() {
+					if info, err := os.Stat(file); err == nil && hostfile.IsFile(info) {
 						b.sizes[address] = info.Size()
 					}
 				}

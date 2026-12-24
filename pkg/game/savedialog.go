@@ -162,9 +162,25 @@ func (f *FrontEnd) SaveDialogSeams(store SaveStore, original OriginalStore, obse
 				return ui.PreparedSave{}, f.playerSaveError(err)
 			}
 			// A state that does not fit SAV is SAVX whatever the name says.
-			ext := saveExtOf(raw)
-			if own, ok := savename.Of(request.Name); ok && ext == savename.Original {
+			ext, own := saveExtOf(raw), savename.Original
+			if named, ok := savename.Of(request.Name); ok {
+				own = named
+			}
+			// The file of the chosen save changes its extension with the
+			// state. The old one goes once the new one stands, and a file that
+			// has the new name already is another save and stays.
+			var removeOld func() error
+			var replaced string
+			if ext == savename.Original {
 				ext = own
+			} else if own != ext && saveFileAt(request.Directory, string(name), own) {
+				old := string(name) + own
+				if remove, err := prepareLoadDelete(request.Directory, saveDialogDeleteToken(old), fences, store.profile); err == nil {
+					removeOld, replaced = remove, filepath.Join(request.Directory, old)
+				}
+				if saveFileAt(request.Directory, string(name), ext) {
+					name = validatedSaveName(freeSaveBase(request.Directory, string(name), nil))
+				}
 			}
 			payloads := []namedSavePayload{{ext, raw}}
 			prepared, err := prepareNamedSave(request.Directory, name, payloads, fences, nil, store.profile)
@@ -172,11 +188,22 @@ func (f *FrontEnd) SaveDialogSeams(store SaveStore, original OriginalStore, obse
 				return prepared, err
 			}
 			prepared.Notice = notice
+			if removeOld != nil {
+				prepared.Existing = append(prepared.Existing, replaced)
+			}
 			if commit := prepared.Commit; commit != nil {
 				prepared.Commit = func(overwrite bool) ([]string, error) {
+					if removeOld != nil && !overwrite {
+						return nil, fmt.Errorf("confirm replacement of %s", replaced)
+					}
 					paths, err := commit(overwrite)
 					if err == nil {
 						_ = f.captureSave(captureCommitted, request.OnMap, nil)
+						if removeOld != nil {
+							// The save is written; an old file that will not
+							// go is one more row.
+							_ = removeOld()
+						}
 					}
 					return paths, err
 				}

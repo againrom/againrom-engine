@@ -111,7 +111,7 @@ func missionPackageOwnership(folder, recordName string, protected []packageGuard
 	}
 	name := filepath.Join(folder, recordName)
 	st, err = os.Lstat(name)
-	if err != nil || !st.Mode().IsRegular() || st.Size() > 65536 {
+	if err != nil || !hostfile.IsFile(st) || st.Size() > 65536 {
 		return nil, wordErr("editor.err.tp.notwritten", folder)
 	}
 	b, err := os.ReadFile(name)
@@ -168,7 +168,7 @@ func testPlayTargets(folder string, old []string, files map[string][]byte) error
 		if err != nil {
 			return err
 		}
-		if !st.Mode().IsRegular() || !slices.Contains(old, rel) {
+		if !hostfile.IsFile(st) || !slices.Contains(old, rel) {
 			return wordErr("editor.err.tp.notrecorded", full)
 		}
 	}
@@ -400,7 +400,7 @@ func walkRetainedTestMod(folder string, old []string, record string, guard func(
 		if rel == record || slices.Contains(old, filepath.ToSlash(rel)) {
 			return nil
 		}
-		if !d.Type().IsRegular() {
+		if !hostfile.IsFileEntry(d) {
 			return wordErr("editor.err.tp.notmodfile", path)
 		}
 		data, err := os.ReadFile(path)
@@ -573,7 +573,7 @@ func changedProjectFiles(folder string, files map[string][]byte, baseline map[st
 			continue
 		}
 		path := filepath.Join(folder, filepath.FromSlash(rel))
-		if st, err := os.Lstat(path); err == nil && !st.Mode().IsRegular() {
+		if st, err := os.Lstat(path); err == nil && !hostfile.IsFile(st) {
 			return nil, wordErr("editor.err.notfile", rel)
 		}
 		current, err := os.ReadFile(path)
@@ -714,7 +714,7 @@ func editedMapSet(parent, target string, data []byte, overwrite bool) (hostfile.
 	}
 	perm := os.FileMode(0600)
 	if fi, err := os.Lstat(target); err == nil {
-		if !fi.Mode().IsRegular() {
+		if !hostfile.IsFile(fi) {
 			return hostfile.Set{}, wordErr("editor.err.saveplain", filepath.Base(target))
 		}
 		perm = fi.Mode().Perm()
@@ -759,9 +759,9 @@ func placeMapLabels(target string, labels []byte, overwrite bool, lang string) e
 	switch {
 	case err != nil && !errors.Is(err, os.ErrNotExist):
 		return labelsUnwritten{err}
-	case labels == nil && (err != nil || !overwrite || !fi.Mode().IsRegular()):
+	case labels == nil && (err != nil || !overwrite || !hostfile.IsFile(fi)):
 		return nil // nothing to write and no own file to remove
-	case err == nil && (!overwrite || !fi.Mode().IsRegular()):
+	case err == nil && (!overwrite || !hostfile.IsFile(fi)):
 		return labelsUnwritten{fmt.Errorf(words.For(lang).Text("editor.labels.inway"), path)}
 	case labels == nil:
 		if err := os.Remove(path); err != nil {
@@ -993,7 +993,7 @@ func writeTestModFile(guard func(string) error, top, folder, rel string, data []
 		}
 	}
 	target := filepath.Join(dir, filepath.Base(full))
-	if st, err := os.Lstat(target); err == nil && !st.Mode().IsRegular() {
+	if st, err := os.Lstat(target); err == nil && !hostfile.IsFile(st) {
 		return wordErr("editor.err.notfile", target)
 	}
 	_, err = hostfile.Commit(hostfile.Set{

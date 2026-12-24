@@ -145,15 +145,22 @@ func (id missionIdentity) refuseUnmarked(saved []byte) error {
 
 // carriesModMark reports that saved holds a readable mod mark.
 func carriesModMark(saved []byte) bool {
-	if !sav.MayCarryNativeMods(saved) {
-		return false
+	_, ok, err := savedModMark(saved)
+	return ok && err == nil
+}
+
+// savedModMark reads the mod mark of a save file of either game. A second-game
+// file holds it in its engine document, not in its own.
+func savedModMark(saved []byte) (modMark, bool, error) {
+	saved, err := sav.EngineDocument(saved)
+	if err != nil || !sav.MayCarryNativeMods(saved) {
+		return modMark{}, false, err
 	}
 	doc, err := sav.DecodeDocumentData(saved)
 	if err != nil {
-		return false
+		return modMark{}, false, err
 	}
-	_, ok, err := readModMark(doc)
-	return ok && err == nil
+	return readModMark(doc)
 }
 
 // guestMission returns the town's guest; nil for a nil town.

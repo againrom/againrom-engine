@@ -180,7 +180,7 @@ func listedFilePath(dir, name string, fences []string, profiles ...*runtimeProfi
 	if err != nil {
 		return "", err
 	}
-	if !info.Mode().IsRegular() {
+	if !hostfile.IsFile(info) {
 		return "", fmt.Errorf("save is not a regular file")
 	}
 	return path, nil

@@ -36,7 +36,7 @@ func readFameFile(path string) ([]fame.Record, []byte, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if !info.Mode().IsRegular() || info.Size() > 5<<20 {
+	if !hostfile.IsFile(info) || info.Size() > 5<<20 {
 		return nil, nil, fmt.Errorf("invalid hall file")
 	}
 	b, err := io.ReadAll(io.LimitReader(f, (5<<20)+1))
@@ -83,7 +83,7 @@ func (s fameStore) fallsBack() bool {
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		return err != nil || !info.Mode().IsRegular() || info.Size() == 0
+		return err != nil || !hostfile.IsFile(info) || info.Size() == 0
 	}
 	return true
 }
@@ -123,7 +123,7 @@ func (s fameStore) add(row fame.Record) ([]fame.Record, error) {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	if before != nil && !before.Mode().IsRegular() {
+	if before != nil && !hostfile.IsFile(before) {
 		return nil, fmt.Errorf("hall target is not a regular file")
 	}
 	err = nil
@@ -190,7 +190,7 @@ func (s fameStore) add(row fame.Record) ([]fame.Record, error) {
 			if err != nil {
 				return err
 			}
-			if !now.Mode().IsRegular() || !os.SameFile(before, now) {
+			if !hostfile.IsFile(now) || !os.SameFile(before, now) {
 				return fmt.Errorf("hall table changed")
 			}
 			_, actual, err := readFameFile(path)

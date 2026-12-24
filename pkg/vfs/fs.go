@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"againrom/pkg/formats/res"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/installpath"
 	"againrom/pkg/namefold"
 )
@@ -438,7 +439,7 @@ func (f *FS) findDir(folded string, from int) (int, *installpath.Resolver, strin
 			continue
 		}
 		info, serr := files.Stat(name)
-		if serr != nil || !info.Mode().IsRegular() {
+		if serr != nil || !hostfile.IsFile(info) {
 			continue
 		}
 		return i, files, name, true, nil

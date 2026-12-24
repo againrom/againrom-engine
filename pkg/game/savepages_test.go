@@ -120,7 +120,7 @@ func TestSecondSaveSlotNameIsTakenByTheWriter(t *testing.T) {
 
 func TestSecondSaveSlotNeverTakesAnExistingOrHiddenName(t *testing.T) {
 	dir := t.TempDir()
-	for _, name := range []string{"Camp.sav", "camp 2.SAV", "Camp 3.txt", "game9998.sav", "Quick save"} {
+	for _, name := range []string{"Camp.sav", "camp 2.SAV", "Camp 3.txt", "game9998.sav", "Quick save", "Boss.savx"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -130,6 +130,12 @@ func TestSecondSaveSlotNeverTakesAnExistingOrHiddenName(t *testing.T) {
 	}
 	if got := secondSaveSlot(dir, "game9998", nil); got != "game9998 2.sav" {
 		t.Fatalf("hidden name gave %q", got)
+	}
+	if got := secondSaveSlot(dir, "boss", nil); got != "boss 2.sav" {
+		t.Fatalf("the name of a .savx save gave %q", got)
+	}
+	if got := secondSaveSlot(dir, "game9999-rom1", nil); got != "game0000.sav" {
+		t.Fatalf("a restore point's name gave %q", got)
 	}
 	hidden := secondSaveHidden()
 	for _, h := range hidden {

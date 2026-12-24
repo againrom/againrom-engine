@@ -3,6 +3,8 @@ package game
 import (
 	"fmt"
 	"os"
+
+	"againrom/pkg/hostfile"
 )
 
 // ReadSaveFile bounds explicit-path reads with the same ceiling as SaveStore.
@@ -16,7 +18,7 @@ func ReadSaveFile(path string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() {
+	if !hostfile.IsFile(info) {
 		return nil, fmt.Errorf("save input is not a regular file")
 	}
 	return readBoundedSave(f, info.Size())

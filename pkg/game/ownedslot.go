@@ -11,6 +11,7 @@ import (
 
 	"againrom/pkg/base"
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/savename"
 	"againrom/pkg/words"
 )
@@ -36,7 +37,9 @@ var (
 )
 
 type ownedSlot struct {
-	free     bool
+	free bool
+	// left: the slot holds a half of a pair, or two files that are no pair.
+	left     bool
 	sequence uint64
 	raw      []byte
 }
@@ -51,23 +54,35 @@ func (k ownedSlotKind) scan(dir string) [3]ownedSlot {
 			slots[slot].free = true
 			continue
 		}
-		if err != nil || ownerErr != nil || !info.Mode().IsRegular() || !ownerInfo.Mode().IsRegular() {
+		if err == nil && !hostfile.IsFile(info) || ownerErr == nil && !hostfile.IsFile(ownerInfo) {
 			continue
 		}
 		raw, err := ReadSaveFile(base + savename.Original)
 		owner, ownerErr := ReadSaveFile(base + k.ownerExt)
-		if err != nil || ownerErr != nil {
+		if err != nil && !os.IsNotExist(err) || ownerErr != nil && !os.IsNotExist(ownerErr) {
 			continue
 		}
-		if sequence, err := k.validatePair(slot, raw, owner); err == nil {
+		slots[slot].left = true
+		if sequence, pairErr := k.validatePair(slot, raw, owner); err == nil && ownerErr == nil && pairErr == nil {
 			slots[slot] = ownedSlot{sequence: sequence, raw: raw}
 		}
 	}
 	return slots
 }
 
-// position is the slot the next save takes and its sequence: the first free
-// slot, else the oldest pair's.
+// before reports whether the next save takes slot s rather than o: a free one,
+// then one with a rest of a pair, then the older pair.
+func (s ownedSlot) before(o ownedSlot) bool {
+	if s.free != o.free {
+		return s.free
+	}
+	if s.left != o.left {
+		return s.left
+	}
+	return s.sequence < o.sequence
+}
+
+// position is the slot the next save takes and its sequence.
 func (k ownedSlotKind) position(slots [3]ownedSlot) (int, uint64, error) {
 	chosen := -1
 	var newest uint64
@@ -75,7 +90,7 @@ func (k ownedSlotKind) position(slots [3]ownedSlot) (int, uint64, error) {
 		if value.sequence > newest {
 			newest = value.sequence
 		}
-		if value.free && (chosen < 0 || !slots[chosen].free) || value.sequence != 0 && (chosen < 0 || !slots[chosen].free && value.sequence < slots[chosen].sequence) {
+		if (value.free || value.left || value.sequence != 0) && (chosen < 0 || value.before(slots[chosen])) {
 			chosen = slot
 		}
 	}
@@ -157,7 +172,7 @@ func (k ownedSlotKind) deleteCompanion(path string, raw []byte) (namedSaveTarget
 		target := namedSaveTarget{path: base + k.ownerExt}
 		var err error
 		target.before, err = os.Lstat(target.path)
-		if err != nil || !target.before.Mode().IsRegular() {
+		if err != nil || !hostfile.IsFile(target.before) {
 			return namedSaveTarget{}, false
 		}
 		target.old, err = ReadSaveFile(target.path)
@@ -173,31 +188,43 @@ func (k ownedSlotKind) deleteCompanion(path string, raw []byte) (namedSaveTarget
 	return namedSaveTarget{}, false
 }
 
-// write replaces a free slot or this kind's older pair.
+// write replaces a free slot, this kind's older pair or the rest of a pair. The
+// rest is kept first as a copy under a free name (DIV-2173).
 func (k ownedSlotKind) write(store SaveStore, fences []string, slot int, sequence uint64, raw []byte, files namedSaveFileOps) error {
 	owner, err := json.Marshal(ownedSlotRecord{k.tag, slot, sequence, fmt.Sprintf("%x", sha256.Sum256(raw))})
 	if err != nil {
 		return err
 	}
+	var rest []namedSavePayload
 	prepared, err := prepareOwnedNamedSave(store.Dir, k.slotBase(slot), []namedSavePayload{{savename.Original, raw}, {k.ownerExt, owner}}, fences, files,
 		func(targets []namedSaveTarget) error {
-			if targets[0].before == nil && targets[1].before == nil {
-				return nil
+			if targets[0].before != nil && targets[1].before != nil {
+				if previous, err := k.validatePair(slot, targets[0].old, targets[1].old); err == nil {
+					if previous >= sequence {
+						return fmt.Errorf("%s slot changed after rotation selection", k.word)
+					}
+					return nil
+				}
 			}
-			if targets[0].before == nil || targets[1].before == nil {
-				return fmt.Errorf("%s slot %d is occupied by an unowned file", k.word, slot+1)
-			}
-			previous, err := k.validatePair(slot, targets[0].old, targets[1].old)
-			if err != nil {
-				return err
-			}
-			if previous >= sequence {
-				return fmt.Errorf("%s slot changed after rotation selection", k.word)
+			for _, target := range targets {
+				if len(target.old) != 0 {
+					rest = append(rest, namedSavePayload{filepath.Ext(target.path), target.old})
+				}
 			}
 			return nil
 		}, store.profile)
 	if err != nil {
 		return err
+	}
+	if len(rest) != 0 {
+		kept := validatedSaveName(freeSaveBase(store.Dir, string(k.slotBase(slot)), nil))
+		keep, err := prepareNamedSave(store.Dir, kept, rest, fences, files, store.profile)
+		if err != nil {
+			return err
+		}
+		if _, err := keep.Commit(false); err != nil {
+			return err
+		}
 	}
 	_, err = prepared.Commit(true)
 	return err

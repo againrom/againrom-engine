@@ -6,8 +6,8 @@ import (
 	"image/color"
 	"strings"
 
-	"againrom/pkg/namefold"
 	"againrom/pkg/render/text"
+	"againrom/pkg/savename"
 )
 
 // SavePageProfile is the rule set of a save, load or map choice page. Each
@@ -608,7 +608,7 @@ func (f *flow) installedLoadPage() SavePage {
 // hidden reports whether a save page leaves name out of its list.
 func (p SavePage) hidden(name string) bool {
 	for _, h := range p.Hidden {
-		if namefold.HostEqual(h, name) {
+		if savename.Match(h, name) {
 			return true
 		}
 	}

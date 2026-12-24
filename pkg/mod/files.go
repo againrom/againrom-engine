@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"againrom/pkg/hostfile"
 	"againrom/pkg/locale"
 	"againrom/pkg/namefold"
 )
@@ -260,7 +261,7 @@ func readInstallFiles(id string, fsys fs.FS, langs []string, lang string) ([]Ins
 			return refuseSource(Source{Mod: id, File: rel}, why, format, args...)
 		}
 		parts := strings.Split(strings.TrimPrefix(rel, FilesDir+"/"), "/")
-		if d.Type()&fs.ModeSymlink != 0 || !d.IsDir() && !d.Type().IsRegular() {
+		if d.Type()&fs.ModeSymlink != 0 || !d.IsDir() && !hostfile.IsFileEntry(d) {
 			return bad("file.notregular", "is not a regular file or folder")
 		}
 		if len(parts) == 1 && d.IsDir() {

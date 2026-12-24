@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"againrom/pkg/hostfile"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/ui"
 )
@@ -203,7 +204,7 @@ func (s OptionsStore) writeAll(m map[string]string) error {
 	target := namedSaveTarget{path: path, data: []byte(b.String())}
 	target.before, err = os.Lstat(path)
 	if err == nil {
-		if !target.before.Mode().IsRegular() {
+		if !hostfile.IsFile(target.before) {
 			return fmt.Errorf("options target is not a regular file")
 		}
 		target.old, err = os.ReadFile(path)

@@ -15,6 +15,7 @@ import (
 	"againrom/pkg/base"
 	"againrom/pkg/data"
 	"againrom/pkg/herokind"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/launch"
 	"againrom/pkg/locale"
 	"againrom/pkg/mapload"
@@ -115,7 +116,7 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 	} else if m, err = s.testPlayAlone(b, party, hero); err != nil {
 		return "", err
 	}
-	if st, err := os.Stat(h.Game); err != nil || !st.Mode().IsRegular() {
+	if st, err := os.Stat(h.Game); err != nil || !hostfile.IsFile(st) {
 		return "", wordErr("editor.err.tp.gamemissing", h.Game)
 	}
 	profile, err := h.Profile()

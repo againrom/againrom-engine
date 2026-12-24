@@ -78,7 +78,7 @@ func AssembleModMission(root, lang string, mission int, out string) ([]string, e
 	if inside {
 		return nil, fmt.Errorf("-out %s is inside the install %s; the tool never writes into an install", out, root)
 	}
-	if st, err := os.Stat(filepath.Join(out, "mod.toml")); err != nil || !st.Mode().IsRegular() {
+	if st, err := os.Stat(filepath.Join(out, "mod.toml")); err != nil || !hostfile.IsFile(st) {
 		return nil, fmt.Errorf("-out %s is not a mod folder: it holds no mod.toml", out)
 	}
 	a, err := OpenArchives(root)

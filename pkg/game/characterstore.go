@@ -327,7 +327,7 @@ func readCharacterBytes(path string, limit int64, whole bool) ([]byte, os.FileIn
 	if err != nil {
 		return nil, nil, err
 	}
-	if !info.Mode().IsRegular() {
+	if !hostfile.IsFile(info) {
 		return nil, nil, fmt.Errorf("character file is not a regular file")
 	}
 	if whole && info.Size() > limit {

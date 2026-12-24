@@ -47,7 +47,7 @@ func PackMod(folder, outDir string, replace bool, grants ...*runtimeProfileAcces
 		if !replace {
 			return "", fmt.Errorf("%s exists: %w", target, ErrPackExists)
 		}
-		if !st.Mode().IsRegular() {
+		if !hostfile.IsFile(st) {
 			return "", fmt.Errorf("%s is not a file", target)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {

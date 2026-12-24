@@ -16,6 +16,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"againrom/pkg/hostfile"
 	"againrom/pkg/locale"
 	"againrom/pkg/mod"
 	"againrom/pkg/scriptprofile"
@@ -286,7 +287,7 @@ func (x *MapInspector) mapLabels(source string) (mapVariables, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !fi.Mode().IsRegular() || fi.Size() > maxLabelFileBytes {
+	if !hostfile.IsFile(fi) || fi.Size() > maxLabelFileBytes {
 		return nil, wordErr("editor.err.labels.file", name, maxLabelFileBytes)
 	}
 	b, err := os.ReadFile(name)

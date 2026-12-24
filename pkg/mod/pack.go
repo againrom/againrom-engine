@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"againrom/pkg/formats/res"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/namefold"
 )
 
@@ -50,7 +51,7 @@ func Pack(dir string) (Manifest, []byte, error) {
 		case d.IsDir():
 			entries = append(entries, res.WriteEntry{Path: rel, Dir: true})
 			return nil
-		case !d.Type().IsRegular():
+		case !hostfile.IsFileEntry(d):
 			return bad("packlink", "is a link or another non-regular file; a packed mod holds folders and files")
 		}
 		if !description.Admits(rel) {

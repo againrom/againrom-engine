@@ -184,10 +184,7 @@ func TestTimedAutosaveProtectedSlotRecovery(t *testing.T) {
 				if err := app.HeadlessStep(); err != nil {
 					t.Fatal(err)
 				}
-				slot := 0
-				if sequence%2 == 0 {
-					slot = 2
-				}
+				slot := []int{0, 2, 1}[(sequence-1)%3]
 				path := filepath.Join(store.Dir, string(timedSaveBase(slot)))
 				data, err := os.ReadFile(path + ".sav")
 				if err != nil {
@@ -198,17 +195,17 @@ func TestTimedAutosaveProtectedSlotRecovery(t *testing.T) {
 					t.Fatal(err)
 				}
 				if got, err := validateTimedSavePair(slot, data, marker); err != nil || got != sequence {
-					t.Fatal("rotation did not alternate slots 1 and 3", got, sequence, err)
+					t.Fatal("rotation did not take the free slots, then the broken pair", got, sequence, err)
 				}
 			}
 			if kind != "orphan" {
-				if got, err := os.ReadFile(base + ".sav"); err != nil || !bytes.Equal(got, raw) {
-					t.Fatal("protected SAV changed", err)
+				if got, err := os.ReadFile(base + " 2.sav"); err != nil || !bytes.Equal(got, raw) {
+					t.Fatal("the old SAV is not kept as a copy", err)
 				}
 			}
 			if kind != "foreign" {
-				if got, err := os.ReadFile(base + timedSlots.ownerExt); err != nil || !bytes.Equal(got, owner) {
-					t.Fatal("protected companion changed", err)
+				if got, err := os.ReadFile(base + " 2" + timedSlots.ownerExt); err != nil || !bytes.Equal(got, owner) {
+					t.Fatal("the old companion is not kept as a copy", err)
 				}
 			}
 		})
@@ -398,11 +395,14 @@ func TestTimedAutosaveOwnedRotationAndRollback(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if err := writeTimedSave(store, nil, 0, 2, raw, nil); err == nil {
-				t.Fatal("replaced protected slot")
+			if err := writeTimedSave(store, nil, 0, 2, raw, nil); err != nil {
+				t.Fatal("a broken pair refused a save", err)
 			}
-			if got, err := os.ReadFile(path + ".sav"); err != nil || !bytes.Equal(data, got) {
-				t.Fatal("protected SAV changed", err)
+			if got, err := os.ReadFile(path + " 2.sav"); err != nil || !bytes.Equal(data, got) {
+				t.Fatal("the old SAV is not kept as a copy", err)
+			}
+			if slots := testTimedKind.scan(store.Dir); slots[0].sequence != 2 {
+				t.Fatal("the slot is not written again", slots[0].sequence)
 			}
 		})
 	}
@@ -519,7 +519,7 @@ func TestTimedAutosaveVisibleFailureRetryAndLoadReset(t *testing.T) {
 	}
 	path := filepath.Join(store.Dir, "rom1-timed-autosave-1.sav")
 	for slot := range 3 {
-		if err := os.WriteFile(filepath.Join(store.Dir, string(timedSaveBase(slot))+".sav"), []byte("keep"), 0600); err != nil {
+		if err := os.Mkdir(filepath.Join(store.Dir, string(timedSaveBase(slot))+".sav"), 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -532,8 +532,8 @@ func TestTimedAutosaveVisibleFailureRetryAndLoadReset(t *testing.T) {
 	}
 	for slot := range 3 {
 		blocked := filepath.Join(store.Dir, string(timedSaveBase(slot))+".sav")
-		if got, err := os.ReadFile(blocked); err != nil || string(got) != "keep" {
-			t.Fatal("all-blocked failure changed protected bytes", err)
+		if at, err := os.Stat(blocked); err != nil || !at.IsDir() {
+			t.Fatal("all-blocked failure changed the folders in the slots' place", err)
 		}
 		if err := os.Remove(blocked); err != nil {
 			t.Fatal(err)

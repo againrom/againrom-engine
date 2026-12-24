@@ -2,6 +2,7 @@
 package savename
 
 import (
+	"path"
 	"path/filepath"
 
 	"againrom/pkg/namefold"
@@ -34,6 +35,13 @@ func Of(name string) (string, bool) {
 func Is(name string) bool {
 	_, ok := Of(name)
 	return ok
+}
+
+// Match reports whether name is pattern as the host compares names; a "*" in
+// pattern stands for any characters.
+func Match(pattern, name string) bool {
+	ok, err := path.Match(namefold.Host(pattern), namefold.Host(name))
+	return ok && err == nil
 }
 
 func IsOriginal(name string) bool {

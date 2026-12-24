@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 
+	"againrom/pkg/hostfile"
 	"againrom/pkg/installpath"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
@@ -60,7 +61,7 @@ func installShareKey(root string) (string, bool) {
 	files := installpath.New(abs)
 	for _, name := range RequiredArchives() {
 		st, err := files.Stat(name)
-		if err != nil || !st.Mode().IsRegular() {
+		if err != nil || !hostfile.IsFile(st) {
 			return "", false
 		}
 		key += fmt.Sprintf("|%s %d %d", name, st.Size(), st.ModTime().UnixNano())

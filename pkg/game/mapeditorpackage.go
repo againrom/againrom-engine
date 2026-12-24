@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"againrom/pkg/base"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
@@ -103,7 +104,7 @@ func (s *mapInspectionEdits) openOrCreateWorkspace(dir string) (*ui.InspectionDo
 // manifestFolder is the mod folder a chosen mod.toml lies in; any other path
 // is answered as it is.
 func manifestFolder(path string) string {
-	if fi, err := os.Lstat(path); err == nil && fi.Mode().IsRegular() && namefold.HostEqual(filepath.Base(path), mod.ManifestName) {
+	if fi, err := os.Lstat(path); err == nil && hostfile.IsFile(fi) && namefold.HostEqual(filepath.Base(path), mod.ManifestName) {
 		return filepath.Dir(path)
 	}
 	return path

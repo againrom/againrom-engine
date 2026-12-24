@@ -104,34 +104,38 @@ func TestQuickSaveProtectedSlotsAndBoundedRecovery(t *testing.T) {
 			}
 			for seq := uint64(1); seq <= 7; seq++ {
 				slot, next, err := testQuickKind.position(testQuickKind.scan(store.Dir))
-				want := 0
-				if seq%2 == 0 {
-					want = 2
-				}
+				want := []int{0, 2, 1}[(seq-1)%3]
 				if err != nil || slot != want || next != seq {
-					t.Fatal("healthy rotation", slot, next, seq, err)
+					t.Fatal("rotation", slot, next, seq, err)
 				}
 				if err := writeQuickSave(store, nil, slot, next, raw, nil); err != nil {
 					t.Fatal(err)
 				}
 			}
 			if kind != "orphan" {
-				if got, err := os.ReadFile(base + ".sav"); err != nil || !bytes.Equal(got, data) {
-					t.Fatal("protected SAV changed", err)
+				if got, err := os.ReadFile(base + " 2.sav"); err != nil || !bytes.Equal(got, data) {
+					t.Fatal("the old SAV is not kept as a copy", err)
 				}
 			}
 			if kind != "foreign" {
-				if got, err := os.ReadFile(base + quickSlots.ownerExt); err != nil || !bytes.Equal(got, owner) {
-					t.Fatal("protected owner changed", err)
+				if got, err := os.ReadFile(base + " 2" + quickSlots.ownerExt); err != nil || !bytes.Equal(got, owner) {
+					t.Fatal("the old owner record is not kept as a copy", err)
 				}
 			}
-			for _, slot := range []int{0, 2} {
+			for slot := range 3 {
 				if err := os.WriteFile(filepath.Join(store.Dir, string(quickSaveBase(slot)))+quickSlots.ownerExt, []byte("invalid"), 0600); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if _, _, err := testQuickKind.position(testQuickKind.scan(store.Dir)); err == nil {
-				t.Fatal("all blocked accepted")
+			slot, next, err := testQuickKind.position(testQuickKind.scan(store.Dir))
+			if err != nil || slot != 0 || next != 1 {
+				t.Fatal("three broken pairs refuse a save", slot, next, err)
+			}
+			if err := writeQuickSave(store, nil, slot, next, raw, nil); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := newestQuickSave(testQuickKind.scan(store.Dir)); err != nil || !bytes.Equal(got, raw) {
+				t.Fatal("the save over a broken pair does not load", err)
 			}
 		})
 	}
@@ -290,7 +294,7 @@ func TestQuickSaveAppFailureRecoveryAndManualDestination(t *testing.T) {
 	}
 	hash := f.live.world.Hash()
 	for slot := range 3 {
-		if err := os.WriteFile(filepath.Join(store.Dir, string(quickSaveBase(slot)))+".sav", []byte("foreign"), 0600); err != nil {
+		if err := os.Mkdir(filepath.Join(store.Dir, string(quickSaveBase(slot)))+".sav", 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -358,7 +362,7 @@ func TestQuickSaveRefusalOnRussianProfilePostsRussianText(t *testing.T) {
 	f.Words.Engine = ru
 	store := SaveStore{Dir: t.TempDir()}
 	for slot := range 3 {
-		if err := os.WriteFile(filepath.Join(store.Dir, string(quickSaveBase(slot)))+".sav", []byte("foreign"), 0600); err != nil {
+		if err := os.Mkdir(filepath.Join(store.Dir, string(quickSaveBase(slot)))+".sav", 0700); err != nil {
 			t.Fatal(err)
 		}
 	}

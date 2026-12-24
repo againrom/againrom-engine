@@ -137,6 +137,16 @@ func TestQuickAndTimedSlotsAreEachGamesOwn(t *testing.T) {
 		t.Error("the two games' first quick saves are one file")
 	}
 
+	for name, game := range map[string]base.Game{"game9999": base.GameROM1, "game9999-rom2": base.GameROM2} {
+		raw, ok := files[name+".sav"]
+		if !ok {
+			raw = files[name+".savx"]
+		}
+		if err := validateOriginalGame(raw, game); err != nil {
+			t.Errorf("%s is not the restart save of its game: %v", name, err)
+		}
+	}
+
 	rom1Slots := quickSlots.forGame(base.GameROM1).scan(dir)
 	raw, _, err := newestQuickSave(rom1Slots)
 	if err != nil || !bytes.Equal(raw, files["rom1-quick-save-3.sav"]) {

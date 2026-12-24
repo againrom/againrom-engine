@@ -71,7 +71,7 @@ func readKeptMap(path string, sum uint32) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() || info.Size() > netMapLimit {
+	if !hostfile.IsFile(info) || info.Size() > netMapLimit {
 		return nil, fmt.Errorf("%s is no kept map", path)
 	}
 	file, err := os.Open(path)
@@ -153,7 +153,7 @@ func trimKeptMaps(dir, fresh string) {
 	}
 	var kept []os.FileInfo
 	for _, e := range entries {
-		if _, ok := keptMapSum(e.Name()); !ok || !e.Type().IsRegular() {
+		if _, ok := keptMapSum(e.Name()); !ok || !hostfile.IsFileEntry(e) {
 			continue
 		}
 		if info, err := e.Info(); err == nil {

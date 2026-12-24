@@ -10,6 +10,7 @@ import (
 	"slices"
 	"time"
 
+	"againrom/pkg/hostfile"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 )
@@ -43,7 +44,7 @@ func (s *mapInspectionEdits) keepReplaced(to string, grants ...*runtimeProfileAc
 		return nil, nil
 	case err != nil:
 		return nil, err
-	case !st.Mode().IsRegular():
+	case !hostfile.IsFile(st):
 		return nil, wordErr("editor.err.saveplain", filepath.Base(target))
 	}
 	for _, t := range s.openEdits() {

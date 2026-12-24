@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"againrom/pkg/formats/res"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/namefold"
 )
 
@@ -66,7 +67,7 @@ type Tree struct {
 // fails where it is read, as before.
 func OpenTree(path string) (Tree, error) {
 	st, err := os.Stat(path)
-	if err != nil || !st.Mode().IsRegular() {
+	if err != nil || !hostfile.IsFile(st) {
 		return Tree{path: path}, nil
 	}
 	a, err := res.OpenFileIndex(path)
@@ -311,7 +312,7 @@ func (t Tree) ReadInside(name string) ([]byte, string, error) {
 		return nil, "", Refuse("editor.mod.why.tree.outside", fmt.Errorf("%q leads outside the mod folder", name), name)
 	}
 	st, err := os.Stat(real)
-	if err != nil || !st.Mode().IsRegular() {
+	if err != nil || !hostfile.IsFile(st) {
 		return nil, "", Refuse("editor.mod.why.tree.notfile", fmt.Errorf("%s is not a file", rel), rel)
 	}
 	if st.Size() > MaxFileBytes {
@@ -347,7 +348,7 @@ func (t Tree) ReadListed(folder string) func(e fs.DirEntry) ([]byte, string, err
 		return slow
 	}
 	return func(e fs.DirEntry) ([]byte, string, error) {
-		if !e.Type().IsRegular() || strings.HasPrefix(e.Name(), ".") {
+		if !hostfile.IsFileEntry(e) || strings.HasPrefix(e.Name(), ".") {
 			return slow(e)
 		}
 		if info, err := e.Info(); err != nil || info.Size() > MaxFileBytes {
@@ -664,7 +665,7 @@ func (t Tree) Files() ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if st.Mode().IsRegular() {
+		if hostfile.IsFile(st) {
 			paths = append(paths, f.Path)
 		}
 	}

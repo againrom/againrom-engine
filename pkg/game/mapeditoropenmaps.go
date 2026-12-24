@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"againrom/pkg/hostfile"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
@@ -452,7 +453,7 @@ func modOfMap(file string) string {
 		return ""
 	}
 	for d := filepath.Dir(abs); ; {
-		if fi, err := os.Lstat(filepath.Join(d, mod.ManifestName)); err == nil && fi.Mode().IsRegular() {
+		if fi, err := os.Lstat(filepath.Join(d, mod.ManifestName)); err == nil && hostfile.IsFile(fi) {
 			return d
 		}
 		up := filepath.Dir(d)

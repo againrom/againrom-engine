@@ -34,6 +34,7 @@ import (
 	"unicode/utf8"
 
 	"againrom/pkg/base"
+	"againrom/pkg/hostfile"
 )
 
 // utf8BOM is the byte order mark some editors put at the start of a file.
@@ -429,7 +430,7 @@ func Scan(modsDir string) ([]Entry, error) {
 				continue
 			}
 			out = append(out, Load(p))
-		case d.Type().IsRegular() && looksPacked(d.Name()):
+		case hostfile.IsFileEntry(d) && looksPacked(d.Name()):
 			packed = append(packed, Load(p))
 		}
 	}
@@ -472,7 +473,7 @@ func Resolve(modsDir string, ids []string) ([]Entry, error) {
 		st, err := os.Stat(dir)
 		isDir := err == nil && st.IsDir()
 		st, err = os.Stat(packed)
-		isPacked := err == nil && st.Mode().IsRegular()
+		isPacked := err == nil && hostfile.IsFile(st)
 		switch {
 		case isDir && isPacked:
 			return nil, twoForms(id, dir, packed)

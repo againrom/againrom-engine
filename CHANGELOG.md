@@ -94,6 +94,12 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A player on a slow line, even one of 3 KB a second, can now enter a large running map. Before, the line was dropped while the map was sent.
 - [BASE] The host's connection window now stays open when the other player leaves it, when his version or mods differ, or when something that is no game calls the port; the host reads why a player went. Before, the window closed and the game had to be made anew.
 - [ROM2] A hired orc no longer runs from a fight at half health while Retreat Mode is Never, and potions raise the statistics of a woman who joins you up to a woman's limits from the start. Before, both came right only after a load.
+- [BASE] Saves, options, heroes and the hall of fame stay in reach when the game lies in a folder OneDrive or another cloud service keeps. Before, the lists could lose a file once it was uploaded, and the game could stop saving.
+- [BASE] A mod, a map, a picture or a film in such a cloud folder is taken by the game and the map editor like any other. Before, a mod could be refused there once its files were uploaded.
+- [ROM2] A save under a new name never takes the place of an older one whose name differs only in letter case or in a sign a file name cannot hold. Before, this could happen without a question when a mod's items were in the save.
+- [BASE] A save over a chosen save replaces that one and no other. Before, when the game came to need the larger save file, it could replace another save with the same number or name.
+- [BASE] The save at the start of a mission stays when you play the other game, or the same game with other mods, from the same folder. Before, the next mission start there replaced it.
+- [BASE] A quick save or an automatic save is written also when one of its files was deleted or damaged. What is left of the old one stays beside it as a copy. Before, that place stayed closed, and with three such places nothing was saved.
 
 ### For map makers and modders
 

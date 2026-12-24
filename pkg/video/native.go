@@ -6,6 +6,8 @@ import (
 	"io"
 	"os"
 	"time"
+
+	"againrom/pkg/hostfile"
 )
 
 // nativeAudioRate is the sole sample rate decodeNative's audio pull accepts.
@@ -38,7 +40,7 @@ func InspectNativeInput(f *os.File) (NativeInput, error) {
 	if err != nil {
 		return NativeInput{}, err
 	}
-	if !st.Mode().IsRegular() || st.Size() < 104 || st.Size() > MaxMediaBytes {
+	if !hostfile.IsFile(st) || st.Size() < 104 || st.Size() > MaxMediaBytes {
 		return NativeInput{}, fmt.Errorf("video: invalid compressed input size")
 	}
 	var h [104]byte
