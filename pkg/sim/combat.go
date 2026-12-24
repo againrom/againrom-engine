@@ -536,12 +536,14 @@ func (w *World) stopWalkOrder(i int, latch bool) {
 // the mage walks until the target is within the spell's cast reach, not
 // until the nearest body cell is at the edge distance. A carried
 // weapon spell and a striker are closed on at withinAttackRange, the
-// distance the attack is admitted at. Sight is no term: the unit stops there
-// whether or not it sees the victim (R2-ENGINE-1136, R2-ENGINE-1139).
+// distance the attack is admitted at, seen or not (R2-ENGINE-1136,
+// R2-ENGINE-1139). The mage also asks the sight his choice asks: he walks on
+// to a victim he picked himself until his side sees it (DIV-7279).
 func (w *World) closedOn(i, ti int) bool {
 	a, t := w.entities[i], w.entities[ti]
 	if _, ok := w.attackSpell(a); ok {
-		return w.withinCastReach(&a, &t, w.attackRange(i), reachChoice)
+		var sight autoChoiceSight
+		return w.withinCastReach(&a, &t, w.attackRange(i), reachChoice) && w.autoChoiceSees(i, ti, &sight)
 	}
 	return w.withinAttackRange(i, ti)
 }

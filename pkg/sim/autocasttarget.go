@@ -11,8 +11,12 @@ func autoCastTargetAdmitted(target Entity) bool { return !target.OffMap }
 type autoChoiceSight struct{ set *observerSet }
 
 // autoChoiceSees reports whether the automatic choice of caster ci may take
-// the actor at ti by sight.
+// the actor at ti by sight. The victim a player ordered him onto is the
+// player's choice, so only its Invisibility hides it (DIV-7279).
 func (w *World) autoChoiceSees(ci, ti int, s *autoChoiceSight) bool {
+	if c := w.entities[ci]; w.holdsOrderedVictim(c) && c.AttackTargetKind == AttackTargetUnit && c.AttackTarget == w.entities[ti].ID && !w.invisibleToActor(ci, ti) {
+		return true
+	}
 	if s.set == nil {
 		set := w.autoCastObservers(ci)
 		s.set = &set
