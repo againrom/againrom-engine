@@ -14,9 +14,15 @@ import (
 
 // A joined player whose file of the host's map is another one plays the host's
 // map, and his own file stays as it was (R2-ENGINE-5995, DIV-7208).
+//
+// The host turns twice to a map both have and back while the file is on its way:
+// at once, so both choices meet a later part of the first, and again after the joined
+// player answered. Each choice has the file sent from its beginning.
 func TestAJoinedPlayerIsSentTheHostsMap(t *testing.T) {
-	for _, c := range sessionEndCases() {
+	const both = "both.alm"
+	for k, c := range sessionEndCases() {
 		t.Run(c.name, func(t *testing.T) {
+			c.others = map[string][]byte{both: sessionCases()[k].mapB(t)}
 			host, _, hostDir := sessionApp(t, c)
 			own := c
 			own.mapB = func(t *testing.T) []byte { return append(c.mapB(t), 1, 0, 0, 0) }
@@ -39,13 +45,25 @@ func TestAJoinedPlayerIsSentTheHostsMap(t *testing.T) {
 			}
 			var l ui.NetLobby
 			waited, fetched := false, false
-			for end := time.Now().Add(10 * time.Second); !l.Ready || len(l.Players) < 2; time.Sleep(time.Millisecond) {
+			turned := 0
+			for end := time.Now().Add(10 * time.Second); turned < 3 || !l.Ready || len(l.Players) < 2; time.Sleep(time.Millisecond) {
 				guest := j.Lobby()
 				fetched = fetched || guest.Fetch != ""
 				l = h.Lobby()
+				switch g := h.(*netGame); {
+				case turned < 2 && g.t != nil && g.t.sent > netMapPart:
+					h.SelectMap(both)
+					l.Ready = false
+					if turned++; turned == 1 {
+						h.SelectMap(c.mapAt)
+					}
+				case turned == 2 && g.held.Name == both:
+					h.SelectMap(c.mapAt)
+					turned, l.Ready = 3, false
+				}
 				waited = waited || l.Waiting
 				if guest.Refused != "" || l.Refused != "" || time.Now().After(end) {
-					t.Fatalf("the map did not come: host %q, joined player %q", l.Refused, guest.Refused)
+					t.Fatalf("the map did not come after %d turns: host %q, joined player %q", turned, l.Refused, guest.Refused)
 				}
 			}
 			if !waited || !fetched {

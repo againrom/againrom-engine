@@ -29,6 +29,9 @@ type latchSite struct {
 	// anyPress is a control that acts on the release over it, wherever on its
 	// panel the press was (R2-ENGINE-6354).
 	anyPress bool
+	// offPanel is that elsewhere lies off the button's panel, where a held press
+	// is forgotten (R2-ENGINE-6353).
+	offPanel bool
 }
 
 func (s latchSite) pointer(t *testing.T, action string, p image.Point) {
@@ -251,7 +254,7 @@ var latchSites = []struct {
 		if err := a.OpenChargen(c, func(ChargenResult) (MapOpener, error) { return okOpener(t), nil }); err != nil {
 			t.Fatal(err)
 		}
-		s := latchSite{app: a, inside: midOf(detailedControlRect(c, chargenPlay)), elsewhere: image.Pt(10, 10),
+		s := latchSite{app: a, inside: midOf(detailedControlRect(c, chargenPlay)), elsewhere: image.Pt(10, 10), offPanel: true,
 			count: func() int { return boolCount(a.flow.msg == "EMPTY") },
 			other: midOf(detailedControlRect(c, chargenPlay)), otherDone: func() bool { return a.flow.msg == "EMPTY" }}
 		s.leave = func(t *testing.T) { s.key(t, "escape") }
@@ -310,7 +313,7 @@ func TestEveryFormerLocalLatchRunsTheKitCases(t *testing.T) {
 			s.pointer(t, "press", s.elsewhere)
 			s.pointer(t, "release", s.inside)
 			s.pointer(t, "release", s.inside)
-			return s.count(), 1
+			return s.count(), boolCount(!s.offPanel)
 		}},
 		{"press held while a key leaves the screen", func(t *testing.T, s latchSite) (int, int) {
 			if s.leave == nil {

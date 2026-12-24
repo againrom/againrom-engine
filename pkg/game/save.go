@@ -8,6 +8,7 @@ import (
 	"againrom/pkg/base"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/random"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -448,7 +449,7 @@ func restoreTown(c Campaign, s Snapshot) (*Town, error) {
 		}
 		// A guest's mission is no mission of the waiting town's campaign, as at
 		// its start (activateLive).
-		if !s.guest.playing(s.Mission) {
+		if !newMissionIdentity(s.Mission, s.guest, mod.MissionData{}).guest {
 			t.activateMission(s.Mission)
 		}
 		t.selectMission(s.SelectedMission)

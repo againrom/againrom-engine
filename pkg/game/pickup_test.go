@@ -176,7 +176,7 @@ func TestMapWorldGrabLeavesTheWorldUntouchedWhenTakeSackRefuses(t *testing.T) {
 // are those stacks' own lines, one per Item at its own count.
 func TestMapWorldGrabsLinesMatchWhatTheContainerReceived(t *testing.T) {
 	w, err := sim.NewLootWorld(1, sim.Bounds{Width: worldFixtureW, Height: worldFixtureH}, sim.ModeCanonical, sim.Terrain{},
-		[]sim.Entity{{ID: 7, X: 3, Y: 3}}, nil, sim.Relations{},
+		[]sim.Entity{{ID: 7, X: 3, Y: 3, Owner: sim.SelfSlot}}, nil, sim.Relations{},
 		[]sim.Sack{{X: 3, Y: 3, Items: []uint16{eqSwordCode, eqNoSlotCode}}})
 	if err != nil {
 		t.Fatalf("NewLootWorld: %v", err)

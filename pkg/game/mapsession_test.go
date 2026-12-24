@@ -26,6 +26,7 @@ type sessionCase struct {
 	front  func(t *testing.T) *FrontEnd
 	mapAt  string
 	mapB   func(t *testing.T) []byte
+	others map[string][]byte // maps beside it
 	dir    string
 	file   string
 	record func(t *testing.T) []byte
@@ -96,6 +97,11 @@ func sessionApp(t *testing.T, c sessionCase) (*FrontEnd, *ui.App, string) {
 	maps := t.TempDir()
 	if err := os.WriteFile(filepath.Join(maps, c.mapAt), c.mapB(t), 0o600); err != nil {
 		t.Fatal(err)
+	}
+	for name, b := range c.others {
+		if err := os.WriteFile(filepath.Join(maps, name), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	loose, err := vfs.Open(nil, []string{maps})
 	if err != nil {
@@ -220,8 +226,9 @@ func TestMultiplayerSessionGameType(t *testing.T) {
 					t.Fatal(app.HeadlessMessage())
 				}
 				// Both entries hold the session timer (SAV-1868), the second
-				// game's also the two Diaries (SAV-667).
-				want, hash := tc.mode, uint64(0x66c69586fbc1db43)
+				// game's also the two Diaries (SAV-667) and the Groups' activity
+				// counted at the entry (R2-ENGINE-5851).
+				want, hash := tc.mode, uint64(0x5f34845d8f34acf4)
 				if c.name == base.ROM1EN {
 					want, hash = sim.GameCooperative, 0x76ccf98ac86a5500
 				}

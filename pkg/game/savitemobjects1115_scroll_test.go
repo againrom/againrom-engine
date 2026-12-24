@@ -282,8 +282,12 @@ func TestItemObjects1115ScrollSessionNativeContinuation(t *testing.T) {
 						t.Fatal("scroll did not consume/refund exactly one unit", quantity, wantCount)
 					}
 					after := snapshotCurrentObjects(t, fresh)
-					b := itemScrollBinding1115(t, after.SavedDocument.Objects.Items, reserved)
-					if cancel && count == 1 {
+					if count == 2 {
+						// The unit split off for the cast was made here: its row goes.
+						if slices.ContainsFunc(after.SavedDocument.Objects.Items, func(b SnapshotSAVObjectBinding) bool { return b.ID == reserved }) {
+							t.Fatal("a spent unit of the scroll left its row")
+						}
+					} else if b := itemScrollBinding1115(t, after.SavedDocument.Objects.Items, reserved); cancel {
 						if b.ObjectIndex == 0 || b.Unavailable != "" || len(stock) != 1 || stock[0].ObjectID != original.ID {
 							t.Fatal("refund did not reproject the same source identity", b, stock)
 						}

@@ -2,6 +2,7 @@ package game
 
 import (
 	"image"
+	"slices"
 	"strings"
 	"testing"
 
@@ -67,16 +68,17 @@ func TestTavernTalkPreservesLiveSentinelAndMercenaryControls(t *testing.T) {
 		t.Run(control, func(t *testing.T) {
 			f := tavernAvailabilityFrontEnd(t, false)
 			s := f.townUI
-			cell, wantPath, wantText, wantQueue := 1, "main/text/inn/npc/npc22m31.txt", "Quest request.", 0
+			cell, wantPath, wantText := 1, "main/text/inn/npc/npc90m30.txt", "Town greeting."
 			switch control {
 			case "live_without_record":
 				f.Town.progress.innNPC, f.Town.progress.innMission = []int{22, 90}, []int{31, 0}
-				if offer := f.Town.TavernRoster()[0]; offer.Index < 0 || f.Town.progress.record(31) != nil {
-					t.Fatalf("live missing-record control = %+v", offer)
+				// A mission without a live record is won or aged out: its giver
+				// leaves, and the greeting beside him stays.
+				if roster := f.Town.TavernRoster(); f.Town.progress.record(31) != nil ||
+					slices.ContainsFunc(roster, func(o TownOffer) bool { return o.NPC == 22 }) {
+					t.Fatalf("roster %+v holds an offer without a live record", roster)
 				}
-				wantQueue = 1
-			case "zero_sentinel":
-				cell, wantPath, wantText = 1, "main/text/inn/npc/npc90m30.txt", "Town greeting."
+				return
 			case "mercenary":
 				cell, wantPath, wantText = 0, "main/text/inn/mercenary/npc03.txt", "Mercenary dialogue unavailable: npc03"
 				f.Town.gold = 0
@@ -86,8 +88,8 @@ func TestTavernTalkPreservesLiveSentinelAndMercenaryControls(t *testing.T) {
 				t.Fatal("Talk is disabled for a preserved control")
 			}
 			s.TownSurfaceClick(ui.TownSurfaceControl{Kind: ui.TownSurfaceControlButton, Index: tavernButtonTalk}, false)
-			if path, ok := s.townTextPath(); s.room != roomTalk || !ok || path != wantPath || len(s.innQueue) != wantQueue {
-				t.Fatalf("control room/path/queue = %v/%q/%d, want talk/%q/%d", s.room, path, len(s.innQueue), wantPath, wantQueue)
+			if path, ok := s.townTextPath(); s.room != roomTalk || !ok || path != wantPath || len(s.innQueue) != 0 {
+				t.Fatalf("control room/path/queue = %v/%q/%d, want talk/%q/0", s.room, path, len(s.innQueue), wantPath)
 			}
 			text := s.dialogue.text
 			if control == "mercenary" {

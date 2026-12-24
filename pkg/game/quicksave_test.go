@@ -134,7 +134,7 @@ func TestQuickSaveProtectedSlotsAndBoundedRecovery(t *testing.T) {
 			if err := writeQuickSave(store, nil, slot, next, raw, nil); err != nil {
 				t.Fatal(err)
 			}
-			if got, err := newestQuickSave(testQuickKind.scan(store.Dir)); err != nil || !bytes.Equal(got, raw) {
+			if got, _, err := newestQuickSave(testQuickKind.scan(store.Dir)); err != nil || !bytes.Equal(got, raw) {
 				t.Fatal("the save over a broken pair does not load", err)
 			}
 		})

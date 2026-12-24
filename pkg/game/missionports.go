@@ -85,11 +85,12 @@ func (s installMission) missionBriefing(n int) string {
 
 // missionPorts is the production wiring of a mission entry over this front
 // end's components. It is the one place the entry's services meet the
-// FrontEnd; the sequence in enterMission sees only the ports.
-func (f *FrontEnd) missionPorts() missionPorts {
+// FrontEnd; the sequence in enterMission sees only the ports. received is the
+// map another player's game sent, nil for the player's own.
+func (f *FrontEnd) missionPorts(received *receivedMap) missionPorts {
 	return missionPorts{
 		audio:   f.runtimeAudio(),
-		install: installMission{in: &f.InstallResources, markers: f.Markers},
+		install: installMission{in: &f.InstallResources, markers: f.Markers, received: received},
 		profile: &f.PersistenceContext,
 		session: &f.CampaignSession,
 		display: missionDisplay{

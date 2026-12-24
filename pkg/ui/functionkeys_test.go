@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
+
+	"againrom/pkg/words"
 )
 
 type spySaveSeams struct {
@@ -359,7 +361,7 @@ func TestFunctionKeyLoadFailureAndSuccessKeepExistingLoadRoute(t *testing.T) {
 	spy.install(h.a)
 	h.frame(appInput{LoadGame: true})
 	h.frame(appInput{Enter: true})
-	if h.a.Screen() != ScreenLoad || h.a.flow.msg != "named.ags: bad save" {
+	if h.a.Screen() != ScreenLoad || h.a.flow.msg != "named.ags: "+words.For("").Text("load.failure.refused") || h.a.HeadlessLoadRefusal() != "bad save" {
 		t.Fatalf("load refusal lost its file and retry surface: %v %q", h.a.Screen(), h.a.flow.msg)
 	}
 	spy.failure, spy.toTown = nil, true

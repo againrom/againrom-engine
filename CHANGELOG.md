@@ -60,7 +60,6 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A unit to which the map gives gold leaves it in his sack at death after a LOAD too, like the one with 10000 in mission 111. Before, the gold could stay with the body.
 - [ROM1] After a LOAD of an original save, your patrolling mage with a short weapon walks on along his way while an enemy is near. Before, he stopped or turned back.
 - [ROM2] In a network game nobody starts, joins or returns on the topmost rows of the map, as in the original.
-- [BASE] The README now comes in Russian too, beside the English one in every package. Both say how to play for two over the network, what the host needs, and where the saves lie.
 - [BASE] The README now comes in Russian too, beside the English one in every package. Both say how to play for two over the network, what the host needs, where the saves lie, what Windows and macOS ask at the first start, and which saves later versions will open.
 - [BASE] The starter has an About page, and says in plain words what is wrong with a game folder, which files are missing and what to do; an untested edition or language is named as such.
 - [BASE] When the game, the map editor or the starter stops because of an internal fault, a text report stays in the crashes folder beside your saves. The starter names it and opens the folder; started without it, the game says where it is at its next start.
@@ -114,6 +113,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] The heading of the sight column in the Diplomacy window is readable in a Russian game. Before, it was a row of wrong letters and pushed the last column off the window.
 - [BASE] A player who hosts a network map alone sees his hero's name in the Diplomacy window. Before, it said Self.
 - [ROM1] The last button of the town's Esc menu stands inside the frame. Before, it lay on the bottom edge.
+- [BASE] In a Russian game the captions of the two switches of Game Options for the shown path and for things on the minimap fit their places. Before, their last letters were cut off.
+- [BASE] In a Russian game the button of Game Options for how soon a hint appears is called "delay" in Russian. Before, it stood in capitals under the name of the hints switch.
 - [ROM2] A save the original game made while a mage was casting, or about to cast, a spell of the book now goes on with that spell after a load. Before, the mage stood idle.
 - [BASE] The experience for killing a hero no longer grows from the lessons he took in the town before his first mission, as in the original.
 - [BASE] Computer units that a map's script names only as the second unit of a check now rest until your party comes near, as in the original. Before, they were awake from the start. Players of a network game all need this version.

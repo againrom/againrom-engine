@@ -204,8 +204,8 @@ func refusalReason(err error) (saveRefusal, bool) {
 }
 
 // playerSaveError is err as the save dialog shows it: a refusal's reason in
-// the install's language, in UTF-8; any other error is itself. A folder that
-// takes no write is said in plain words, and the system's text goes to the log.
+// the install's language, in UTF-8; any other error is itself. What the disk
+// refused is said in plain words, and the system's text goes to the log.
 func (f *FrontEnd) playerSaveError(err error) error {
 	if err == nil {
 		return nil
@@ -215,14 +215,13 @@ func (f *FrontEnd) playerSaveError(err error) error {
 		return errors.New(f.Words.Engine.Text(r.playerWord()))
 	}
 	var wr *words.Refusal
-	if errors.As(err, &wr) {
-		return errors.New(words.Said(f.Words.Engine, wr))
+	if !errors.As(err, &wr) && !errors.As(saveDiskError(err), &wr) {
+		return err
 	}
-	if errors.Is(err, fs.ErrPermission) {
+	if errors.As(err, new(syscall.Errno)) {
 		fmt.Fprintln(os.Stderr, "againrom: save:", err)
-		return errors.New(f.Words.Engine.Text("save.refused.read_only"))
 	}
-	return err
+	return errors.New(words.Said(f.Words.Engine, wr))
 }
 
 // diskFull are the system's numbers for a disk with no room. Windows answers

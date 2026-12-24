@@ -225,9 +225,9 @@ func (t *townScreen) resetForNewGame() {
 	if t == nil {
 		return
 	}
-	t.hiresPending, t.note = false, ""
+	t.hiresPending = false
 	t.dropMissionShop()
-	t.packPlaces = nil // after the visit gave back the screen it stood over
+	t.packPlaces, t.note = nil, "" // after the visit gave back the screen it stood over
 	t.destroyRoomAudio()
 	t.atSquare()
 	t.dialogueBuilding, t.mercenaryTalk, t.talkDiagnostic = TownTavern, 0, ""

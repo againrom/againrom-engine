@@ -41,7 +41,7 @@ func TestAWeaponWornInAMapShopGivesOneFigureOnBothMachines(t *testing.T) {
 			front := c.front
 			c.front = func(t *testing.T) *FrontEnd {
 				f := front(t)
-				f.Bodies = equipClassList(t)
+				f.Archives.Containers.Overlay(HeroPictureAddress, func() ([]byte, error) { return equipClassBodyList(), nil })
 				return f
 			}
 			s := newRulesSession(t, c, [2]string{})
@@ -50,7 +50,7 @@ func TestAWeaponWornInAMapShopGivesOneFigureOnBothMachines(t *testing.T) {
 			hero := netPlayHero(t, buyer, buyer.localSlot)
 			for _, row := range []int{equipRowSword2H, equipRowSword} {
 				was := netPlayHero(t, buyer, buyer.localSlot).Class
-				weapon := sim.ItemInstance{Code: appearanceCode(row), Kind: 2, Price: 40}
+				weapon := sim.ItemInstance{Code: appearanceCode(row), Kind: 2, Price: 40, WeightPresent: true}
 				if !buyer.wearCarried(hero.ID, []sim.ItemStack{sim.StackItem(weapon, 1)}, []sim.WearStep{{Item: weapon, Slot: 1}}, nil, nil) {
 					t.Fatal("the page's weapon was refused")
 				}

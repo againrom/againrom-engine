@@ -207,7 +207,7 @@ func TestTownStateAndArtRecord(t *testing.T) {
 		"chapters/entry":          "a31c10aa2138e0b7d4537f982fc090d2bd891a77c1c152264a37ed704276b3f9",
 		"chapters/entry/sav":      "c5524cedc6636e42c31c8fbbb9b3cf11d661e2d8709b1a61df7760de89968d73",
 		"chapters/return":         "327a582ec435d0e91cdb95ce17911943f5c89b2ad064fb0d7b1b33ee5c697d2e",
-		"chapters/return/sav":     "28a72500124773c0feb1b11ca01c20d118a937bdd52eb077f1427ffff08b8b5e",
+		"chapters/return/sav":     "ad3479a2162d78e7a18de83d8f3aaba5b92a217f6d379f4c73d1b5422a9980e5",
 		"rom1/school":             "9cd8dd1e9a9a8857aa098315d1feff346035b665f87b5504333117bf4e8e1857",
 		"rom1/shop":               "7af2ee37b03decfc94738582cbb1b2b73a01c698147e409803e6e1b2f01a5dee",
 		"rom1/square":             "2749ec00a87468c412f3aaa9c117b2317d13f3b6b1a4b2c4b7016a86f4de5655",

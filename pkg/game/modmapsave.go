@@ -286,7 +286,7 @@ func (s *mapInspectionEdits) saveOverMission(alone, shown bool) (string, error) 
 // and for a row of the table: the layout that moves its map takes no name in use.
 func (s *mapInspectionEdits) formFile() string {
 	d, own := s.project0(), s.inspector.mod.pathIn(s.source)
-	if d == nil || own == "" || d.Selected >= len(d.Missions) || d.Selected >= 0 && !d.Missions[d.Selected].ByFileName() {
+	if d == nil || own == "" || d.Selected >= len(d.Missions) || d.chosen() != nil && s.fileMissionFixed(s.workspace) == nil {
 		return ""
 	}
 	if to := s.savePath(own); to != own {

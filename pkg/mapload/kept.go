@@ -70,7 +70,7 @@ type KeptActor struct {
 	HandedOver bool
 	// Command is the second game's command block the mission left, of which
 	// the Order holds the action alone (R2-ENGINE-6253); nil for none.
-	Command []byte
+	Command []byte `json:",omitempty"`
 }
 
 // changeKept replaces p's carrier, if he has one, by a changed copy.

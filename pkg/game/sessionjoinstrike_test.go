@@ -36,7 +36,7 @@ func TestAPlayerEntersWhileABowmanDraws(t *testing.T) {
 		return id
 	}
 	bowman := summon(sim.Entity{Owner: host.localSlot, Class: shotClassArcher, HP: 200, MaxHP: 200, Reach: 8, DyingTime: 8,
-		AttackCharge: charge, AttackRelax: 8}, 1)
+		AttackCharge: charge, AttackRelax: 8, HealthRegenPeriod: 100}, 1)
 	victim := summon(sim.Entity{Owner: 3, Class: shotClassPlain, HP: 30000, MaxHP: 30000, Reach: 1, DyingTime: 8}, 5)
 	host.strike(uint32(bowman), uint32(victim))
 	s.step(t, "the draw", func() bool { n, ok := host.world.WindUpElapsed(bowman); return ok && n > 0 })

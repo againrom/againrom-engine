@@ -20,14 +20,15 @@ import (
 // label, the snapshot's carried record and its offer labels. The second
 // game's mission file SAVE also holds the loaded tail's words a town SAVE
 // writes back (DIV-4306). An actor whose row states no detector, and any
-// person, is written with detector 1 (DIV-7011), and the SAV says it holds them.
+// person, is written with detector 1 (DIV-7011), and the SAV says it holds
+// them and the Spells of the second game's worn Weapons (DIV-7349).
 var campaignRecordBaseDigests = map[string]string{
 	// The loaded computer Player's zero-length Diary is kept, not rebuilt
 	// at the Units length.
 	"mission progress/sav":               "40ae6b66bf821c260a4e2e67",
 	"mission progress/snapshot campaign": "d1b0dad36e60fe233e101fa6",
-	"second mission file/resave":         "772bf5cdd8d0d6b66ddab198",
-	"second mission file/sav":            "772bf5cdd8d0d6b66ddab198",
+	"second mission file/resave":         "3e7673d0ee72ebd47ea3c433",
+	"second mission file/sav":            "3e7673d0ee72ebd47ea3c433",
 	"town chapter/sav":                   "99de5de550152c1efc02acfd",
 	"town chapter/snapshot campaign":     "be2e971a485a96bdb461ac08",
 	"town chapter/snapshot labels":       "0ca964b9fe0dc5fa909b358c",

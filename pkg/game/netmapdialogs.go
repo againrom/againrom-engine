@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 )
@@ -167,7 +168,7 @@ func (keptDialogues) ReadFile(name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() || info.Size() > netDialogueLimit {
+	if !hostfile.IsFile(info) || info.Size() > netDialogueLimit {
 		return nil, fmt.Errorf("%s is no kept dialogue", name)
 	}
 	return os.ReadFile(name)
@@ -227,7 +228,7 @@ func keptDialogueBytes(file string) (total int64) {
 	}
 	entries, _ := os.ReadDir(dir)
 	for _, e := range entries {
-		if info, err := e.Info(); err == nil && info.Mode().IsRegular() {
+		if info, err := e.Info(); err == nil && hostfile.IsFile(info) {
 			total += info.Size()
 		}
 	}

@@ -332,6 +332,7 @@ func dealNothing(*mapWorld) {}
 func campaignEntry(guests guestSeats) mapEntry {
 	return mapEntry{
 		source:    "",
+		received:  nil,
 		party:     partyHired,
 		mapFile:   mapInContainer,
 		rules:     startRules{GameType: sim.GameCooperative},

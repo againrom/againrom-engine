@@ -5,7 +5,6 @@ import (
 	"slices"
 
 	"againrom/pkg/mapload"
-	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
@@ -61,11 +60,6 @@ func (mw *mapWorld) watches() bool {
 	return d.Event != 0 && d.Who != 0 && d.Who != mw.localSlot
 }
 
-// asks reports that some page of the talk offers replies.
-func (w *talkWalk) asks() bool {
-	return w != nil && slices.ContainsFunc(w.nodes, func(n mod.DialogueNode) bool { return len(n.Replies) != 0 })
-}
-
 // answererLine says under a page's words who answers it, in the install's
 // alphabet.
 func (mw *mapWorld) answererLine(id string, who uint32, selector int) string {
@@ -117,7 +111,7 @@ func (mw *mapWorld) settleAnswers() {
 		}
 		if ok && now.Taken == 0 {
 			delete(m.turn.shown, raiseKey{d.Event, d.Raised})
-			m.pendingMessages = append(m.pendingMessages, d.Event)
+			m.queueMessage(d.Event)
 		}
 		return true
 	})
@@ -131,8 +125,8 @@ func (mw *mapWorld) askAgain() {
 		if !ok || d.Taken != 0 {
 			continue
 		}
-		if file, _, ok := mw.readInteractive(idx); ok && (&talkWalk{nodes: file.Nodes}).asks() {
-			mw.mission.pendingMessages = append(mw.mission.pendingMessages, d.Event)
+		if file, _, ok := mw.readInteractive(idx); ok && nodesAsk(file.Nodes) {
+			mw.mission.queueMessage(d.Event)
 		}
 	}
 }

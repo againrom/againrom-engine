@@ -990,7 +990,7 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 // the waiting town's own SAV, which the guest record holds, states the chapter.
 func healGuestChapter(p *sav.CampaignProjection, s *currentSessionData, n int) {
 	if n == 0 || int(p.Main.Mission) != n || s == nil || s.Guest == nil || s.Guest.Number != n ||
-		len(s.Guest.Stash) == 0 || len(s.Guest.Stash) > sav.MaxNativeActions {
+		len(s.Guest.Stash) == 0 {
 		return
 	}
 	raw, err := sav.EngineDocument(s.Guest.Stash)

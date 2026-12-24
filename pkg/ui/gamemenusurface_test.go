@@ -550,7 +550,7 @@ func TestCompleteGameMenuPaintFrames(t *testing.T) {
 	cases := []frameCase{
 		{name: "campaign root", surface: gameMenuMission, page: gameMenuRoot, campaign: true, save: true, load: true, sound: true, want: "03ee572cf34f91968901740079f53f073d738c2e61f13f291fd7c5d04b794064"},
 		{name: "standalone root", surface: gameMenuMission, page: gameMenuRoot, save: true, load: true, sound: true, want: "7ba2d895543f418174693e2052b4b2084739741b96ff9ad9fd9fc60a45b1aa14"},
-		{name: "town root", surface: gameMenuTown, page: gameMenuRoot, save: true, load: true, sound: true, want: "db23dde7b0d493fcee6a3c9e03159f92cd2e6d9ce89e41200ae8696a9432b32f"},
+		{name: "town root", surface: gameMenuTown, page: gameMenuRoot, save: true, load: true, sound: true, want: "232f2c057996deb8b0b02893e4699158be093afdfc6ca8cf3c2a07e295104e30"},
 		{name: "game options", surface: gameMenuMission, page: gameMenuGameOptionsPage, campaign: true, want: "9d56f3f6e54498ad88e2c0dfffc9c58c9908066875859dd06c0c496e4bfdfd21"},
 		{name: "sound options", surface: gameMenuMission, page: gameMenuSoundOptionsPage, campaign: true, sound: true, want: "6955a9584043787656f8751639e71f3c5372baa25e3be76dabc420d616ca18b6"},
 		{name: "end confirmation", surface: gameMenuMission, page: gameMenuEndQuestConfirmation, campaign: true, want: "e539f8873407c58880de80b4774f0a261dff89b8bfb6b08c3c5b2696ecdbcd8b"},

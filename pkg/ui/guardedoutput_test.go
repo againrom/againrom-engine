@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"againrom/internal/devicefake"
 	"againrom/pkg/audio"
 )
 
@@ -18,7 +19,7 @@ type lossyDevice struct {
 }
 
 func (d *lossyDevice) NewPlayer(src io.Reader) soundPlayer {
-	p := &lossyPlayer{src: src}
+	p := &lossyPlayer{devicefake.Player{Reader: src.(io.ReadSeeker)}}
 	d.players = append(d.players, p)
 	return p
 }
@@ -26,23 +27,15 @@ func (d *lossyDevice) Suspend() error { d.suspended = true; return nil }
 func (d *lossyDevice) Resume() error  { d.suspended = false; return nil }
 func (d *lossyDevice) Err() error     { return d.err }
 
-// lossyPlayer reads nothing by itself, as the player of a device that is gone.
-type lossyPlayer struct {
-	src     io.Reader
-	playing bool
-	volume  float64
-}
+// lossyPlayer reads nothing by itself, as the player of a device that is gone,
+// and seeks in bytes, as the library does.
+type lossyPlayer struct{ devicefake.Player }
 
-func (p *lossyPlayer) Play()                { p.playing = true }
-func (p *lossyPlayer) Pause()               { p.playing = false }
-func (p *lossyPlayer) PauseAndStopReading() { p.playing = false }
-func (p *lossyPlayer) IsPlaying() bool      { return p.playing }
-func (p *lossyPlayer) Volume() float64      { return p.volume }
-func (p *lossyPlayer) SetVolume(v float64)  { p.volume = v }
+func (p *lossyPlayer) PauseAndStopReading() { p.Pause() }
 func (p *lossyPlayer) SetBufferSize(int)    {}
 func (p *lossyPlayer) BufferedSize() int    { return 0 }
 func (p *lossyPlayer) Seek(offset int64, whence int) (int64, error) {
-	return p.src.(io.Seeker).Seek(offset, whence)
+	return p.Reader.Seek(offset, whence)
 }
 
 // The sound device goes away while the game runs. The game goes on: a stream
@@ -60,7 +53,7 @@ func TestALostSoundDeviceLeavesTheGameRunning(t *testing.T) {
 	s.Play()
 	now := time.Now()
 	o.watch(now)
-	if len(device.players) != 1 || !device.players[0].playing || !s.IsPlaying() {
+	if len(device.players) != 1 || !device.players[0].Playing || !s.IsPlaying() {
 		t.Fatal("the stream does not play on the device")
 	}
 
@@ -71,8 +64,8 @@ func TestALostSoundDeviceLeavesTheGameRunning(t *testing.T) {
 	there = false
 	now = now.Add(soundLookEvery)
 	o.watch(now)
-	if !device.suspended || device.players[1].playing || !long.IsPlaying() {
-		t.Fatalf("no device: suspended %v, on the device %v, playing %v", device.suspended, device.players[1].playing, long.IsPlaying())
+	if !device.suspended || device.players[1].Playing || !long.IsPlaying() {
+		t.Fatalf("no device: suspended %v, on the device %v, playing %v", device.suspended, device.players[1].Playing, long.IsPlaying())
 	}
 	deadline := time.Now().Add(5 * time.Second)
 	for s.IsPlaying() && time.Now().Before(deadline) {
@@ -86,7 +79,7 @@ func TestALostSoundDeviceLeavesTheGameRunning(t *testing.T) {
 	o.watch(now)
 	heard := 0
 	for _, p := range device.players[2:] {
-		if p.playing && p.volume == 0.5 {
+		if p.Playing && p.Gain == 0.5 {
 			heard++
 		}
 	}

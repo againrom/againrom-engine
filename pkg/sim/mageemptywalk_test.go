@@ -69,6 +69,7 @@ func emptyWalkEngage(w *World, n int) (int, bool) {
 func TestASecondGameMageOutOfManaStrikesWithItsStaff(t *testing.T) {
 	for _, staff := range []bool{true, false} {
 		w := emptyWalkMage(t, true, staff)
+		w.equipment[0][slotWeapon].SourceEquipment.Spell = SourceItemSpell{Present: staff, ID: 26}
 		emptyWalkCast(t, w)
 		k, ok := emptyWalkEngage(w, 4*scriptCycle)
 		if !ok {

@@ -46,7 +46,7 @@ func pixHash(p *image.RGBA) string {
 
 // placementAnswersDigest pins both window sizes; the default frame also has
 // its own control so a change at the wide window cannot hide one there.
-const placementAnswersDigest = "e81c43e452ce1b3e6363e3df88d57cbfc8af3262c94210fb7e041d749c02b981"
+const placementAnswersDigest = "9028a53daed57d3daddbdf92cb53b9d05ff7b26b7b05f52fc7ec22bdbec6124e"
 
 // TestPlacementOperationsAnswerAsTheBaseBranches asks each operation of both
 // games' placements, at two window sizes and five menu states, and compares
@@ -119,7 +119,7 @@ func TestPlacementOperationsAnswerAsTheBaseBranches(t *testing.T) {
 		}
 		digest := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(out[start:], "\n"))))
 		t.Logf("window %v: %d answers, digest %s", size, len(out)-start, digest)
-		if size == image.Pt(1024, 768) && digest != "303c61c0755b40cee309526c8b016cef07960aa1c92eca63eddfa00a831f8b70" {
+		if size == image.Pt(1024, 768) && digest != "c50400d872265cb8d1bedf577e19cab57c2a54065281744fd6764b894a0385cd" {
 			t.Error("default-frame placement answers changed")
 		}
 	}

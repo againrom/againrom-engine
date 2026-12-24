@@ -15,11 +15,11 @@ import (
 const withdrawalFixtureWithdraw, withdrawalFixtureWimpy = 30, 8
 
 // withdrawalFixtureFront opens the fixture mission whose creature (map unit
-// 91) is placed from a Units row carrying both thresholds; the row of 92 has
+// 91), not the player's, whose Retreat setting writes both, is placed from a Units row carrying both thresholds; the row of 92 has
 // neither.
 func withdrawalFixtureFront(t *testing.T) *FrontEnd {
 	t.Helper()
-	mapBytes := poolFixtureMap(91, 92)
+	mapBytes := poolFixtureMapOwned(2, 91, 92)
 	for off := 20; off+20 <= len(mapBytes); {
 		size := int(binary.LittleEndian.Uint32(mapBytes[off+8:]))
 		if binary.LittleEndian.Uint32(mapBytes[off+12:]) == 6 {

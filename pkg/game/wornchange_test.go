@@ -34,8 +34,8 @@ func TestTownWearConstructsUnboundSpellWeapon(t *testing.T) {
 	}
 	second := base.GameROM2.Edition()
 	table.Edition = &second
-	if kept := wearTown(table, 1, item.Clone()); !sim.ItemEqual(kept, item) {
-		t.Fatalf("second-game equip changed the item: %+v", kept)
+	if worn := wearTown(table, 1, item.Clone()); !sim.ItemEqual(worn, got) {
+		t.Fatalf("second-game equip %+v, want the first game's %+v", worn, got)
 	}
 }
 
@@ -82,9 +82,8 @@ func worldTakeOffAndWear(t *testing.T, w *sim.World) (off, on sim.ItemInstance) 
 
 // TestWorldAndTownTakeOffLeaveTheSameStaff: a staff holding its Spell, taken
 // off through the World holder (the unequip command) and through the town
-// holder, is one item state in the first game and holds no Spell (ITEM-187).
-// Controls: the staff held its Spell before; the town's second-game row keeps
-// it.
+// holder, is one item state and holds no Spell, in the first game (ITEM-187)
+// and in the second (R2-ENGINE-906). Control: the staff held its Spell before.
 func TestWorldAndTownTakeOffLeaveTheSameStaff(t *testing.T) {
 	staff := wornStaff(true)
 	worldOff, _ := worldTakeOffAndWear(t, worldWearing(t, staff.Clone(), nil))
@@ -96,14 +95,14 @@ func TestWorldAndTownTakeOffLeaveTheSameStaff(t *testing.T) {
 		t.Fatalf("World take-off %+v, town take-off %+v", worldOff.SourceEquipment, townOff.SourceEquipment)
 	}
 	second := base.GameROM2.Edition()
-	if kept := takeOffTown(townWornHolder{table: &mapload.Table{Edition: &second}}, 1, staff.Clone()); kept.SourceEquipment.Spell != wornStaffSpell {
-		t.Fatalf("control: the second game's town take-off left %+v", kept.SourceEquipment.Spell)
+	if kept := takeOffTown(townWornHolder{table: &mapload.Table{Edition: &second}}, 1, staff.Clone()); !sim.ItemEqual(kept, townOff) {
+		t.Fatalf("the second game's town take-off left %+v", kept.SourceEquipment.Spell)
 	}
 }
 
 // TestTownTakeOffDropsOnlyItsCityNodeSpellEdge: with the city topology, the
-// town take-off drops the Spell edge of the item's own node and no other.
-// Control: the second game's row keeps the edge.
+// town take-off drops the Spell edge of the item's own node and no other, in
+// both games.
 func TestTownTakeOffDropsOnlyItsCityNodeSpellEdge(t *testing.T) {
 	graph := func() *cityObjectTopology {
 		return &cityObjectTopology{Items: []cityItemTopology{{ID: 5, Spell: 9}, {ID: 6, Spell: 10}}}
@@ -116,8 +115,8 @@ func TestTownTakeOffDropsOnlyItsCityNodeSpellEdge(t *testing.T) {
 	second := base.GameROM2.Edition()
 	g = graph()
 	takeOffTown(townWornHolder{table: &mapload.Table{Edition: &second}, g: g, id: 5}, 1, wornStaff(true))
-	if g.Items[0].Spell != 9 {
-		t.Fatal("control: the second game's take-off dropped the edge")
+	if g.Items[0].Spell != 0 || g.Items[1].Spell != 10 {
+		t.Fatalf("the second game's take-off left edges %d and %d", g.Items[0].Spell, g.Items[1].Spell)
 	}
 }
 
@@ -131,7 +130,7 @@ func TestTownTakeOffClearsTheEdgeOfAValueWithoutASpell(t *testing.T) {
 	second := base.GameROM2.Edition()
 	g = &cityObjectTopology{Items: []cityItemTopology{{ID: 5, Spell: 9}}}
 	takeOffTown(townWornHolder{table: &mapload.Table{Edition: &second}, g: g, id: 5}, 1, sim.ItemInstance{Code: 0x3142})
-	if g.Items[0].Spell != 9 {
-		t.Fatal("control: the second game's take-off dropped the edge")
+	if g.Items[0].Spell != 0 {
+		t.Fatal("the second game's take-off kept the edge")
 	}
 }

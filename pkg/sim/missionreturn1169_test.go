@@ -61,7 +61,9 @@ func TestMissionReturn1169FailedInverseIsAtomic(t *testing.T) {
 	}
 }
 
-func TestMissionReturn1169FelledInverseDoesNotMutateSharedActions(t *testing.T) {
+// A survivor whom the end of a timed health effect fells is raised to his full
+// health with the rest, and no action of either stays (PARTY-ENDCULL-026).
+func TestASurvivorFelledByTheEndOfAnEffectIsRaised(t *testing.T) {
 	w := mustWorld(t, 1, Bounds{Width: 32, Height: 32}, []Entity{
 		{ID: 1, Owner: SelfSlot, TypeID: HumanTypeID, HP: 5, MaxHP: 100},
 		{ID: 2, Owner: SelfSlot, TypeID: HumanTypeID, HP: 80, MaxHP: 100},
@@ -70,8 +72,10 @@ func TestMissionReturn1169FelledInverseDoesNotMutateSharedActions(t *testing.T) 
 	w.bookCasts = []bookCast{{Caster: 1, Target: 2, Spell: 1}, {Caster: 2, Target: 1, Spell: 18}}
 	w.casts = []scriptCast{{Target: 1, AtUnit: true, Spell: 18}}
 	w.structureUses = []StructureUse{{Entity: 1, Structure: 1}, {Entity: 2, Structure: 1}}
-	before := w.Hash()
-	if err := w.NormalizeMissionSurvivors(SelfSlot); err == nil || w.Hash() != before {
-		t.Fatal("felled inverse mutated shared action state", err)
+	if err := w.NormalizeMissionSurvivors(SelfSlot); err != nil {
+		t.Fatal(err)
+	}
+	if w.entities[0].HP != 100 || w.entities[1].HP != 100 || len(w.attached) != 0 || len(w.bookCasts) != 0 || len(w.structureUses) != 0 {
+		t.Fatalf("health %d and %d, effects %v, casts %v, uses %v", w.entities[0].HP, w.entities[1].HP, w.attached, w.bookCasts, w.structureUses)
 	}
 }

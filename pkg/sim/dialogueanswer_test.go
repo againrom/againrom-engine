@@ -1,17 +1,13 @@
 package sim
 
-import (
-	"testing"
-
-	"againrom/pkg/scriptprofile"
-)
+import "testing"
 
 // TestADialogueIsAnsweredByThePlayerWhoseUnitRaisedIt sends the replies of both
 // players in one turn, player 1's first. Player 2 answers what his unit raised,
 // the first reply counts where no unit did, and player 1 answers once player 2
 // has left.
 func TestADialogueIsAnsweredByThePlayerWhoseUnitRaisedIt(t *testing.T) {
-	const event, other = 5000, uint32(2)
+	const event, other, interactive = 5000, uint32(2), 1 // interactive is a message's second parameter
 	for _, c := range []struct {
 		name  string
 		left  int32 // the check the trigger tests against 1
@@ -27,7 +23,7 @@ func TestADialogueIsAnsweredByThePlayerWhoseUnitRaisedIt(t *testing.T) {
 			constCheck(0, 1),
 			{Op: ScriptCheckAlive, Register: 1, Unit: 2, HasUnit: true},
 		}, []ScriptInstant{
-			{Op: ScriptInstantMessage, Args: [scriptParams]int32{event, scriptprofile.InteractiveParam}},
+			{Op: ScriptInstantMessage, Args: [scriptParams]int32{event, interactive}},
 		}, []ScriptTrigger{
 			{Instants: acts(), Once: true, Latch: 0, Actions: []int32{0}, Conditions: []ScriptPair{pair(c.left, 0, ScriptCmpEQ)}},
 		})

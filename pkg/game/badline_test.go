@@ -67,7 +67,7 @@ func TestAHostGoesOnPastABadLine(t *testing.T) {
 
 	// Turns from far ahead are not kept.
 	host, joined := s.f[0].live, s.f[1].live
-	_, slot := s.f[0].netSeatSlots()
+	slot := sessionSeats()[1]
 	for i := range uint64(2000) {
 		_ = joined.lockstep.transport.Send(TurnPacket{Gen: joined.lockstep.gen, Turn: 1000 + i, Player: slot, HasHash: true, HashTurn: 1000 + i})
 	}

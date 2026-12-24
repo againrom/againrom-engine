@@ -176,8 +176,8 @@ func removedStaff(t *testing.T, w *World) ItemInstance {
 
 // TestEveryRemovalDeletesTheWeaponSpell: on each route an actor without
 // source operands has, the Staff taken off holds no Spell, its saved row
-// holds none, and the native continuation keeps that (ITEM-187). Control: the
-// worn Staff held the Spell before the removal; the second game keeps it.
+// holds none, in either game, and the native continuation keeps that
+// (ITEM-187). Control: the worn Staff held the Spell before the removal.
 func TestEveryRemovalDeletesTheWeaponSpell(t *testing.T) {
 	for _, route := range spelllessRemovals() {
 		for _, second := range []bool{false, true} {
@@ -200,11 +200,11 @@ func TestEveryRemovalDeletesTheWeaponSpell(t *testing.T) {
 				t.Fatalf("%s: the Staff is still worn", route.name)
 			}
 			staff := removedStaff(t, w)
-			if staff.SourceEquipment.Spell.Present != second {
+			if staff.SourceEquipment.Spell.Present {
 				t.Fatalf("%s, second game %v: the removed Staff holds Spell %+v", route.name, second, staff.SourceEquipment.Spell)
 			}
 			if route.saved {
-				if row := w.savedObjects.item(staff.ObjectID); row == nil || (row.Spell != 0) != second {
+				if row := w.savedObjects.item(staff.ObjectID); row == nil || row.Spell != 0 {
 					t.Fatalf("%s, second game %v: the saved row is %+v", route.name, second, row)
 				}
 			}
@@ -212,7 +212,7 @@ func TestEveryRemovalDeletesTheWeaponSpell(t *testing.T) {
 				continue
 			}
 			cold := reloadOperations(t, w)
-			if again := removedStaff(t, cold); again.SourceEquipment.Spell.Present != second {
+			if again := removedStaff(t, cold); again.SourceEquipment.Spell.Present {
 				t.Fatalf("%s, second game %v: the continuation holds Spell %+v", route.name, second, again.SourceEquipment.Spell)
 			}
 		}

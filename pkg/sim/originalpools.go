@@ -37,7 +37,7 @@ func (w *World) ImportOriginalActorPools(pools []OriginalActorPools, current ...
 			}
 		} else {
 			validHP := LifeStanding.Holds(int64(pool.HP), 0, false)
-			if originalDyingEntity(e) {
+			if originalDyingEntity(e) || e.HealthOnly() {
 				validHP = LifeDecaying.Holds(int64(pool.HP), 0, false) && pool.MaxHP >= 0
 			}
 			// A current word above its maximum loads as saved (SAV-UNITFLD-049).

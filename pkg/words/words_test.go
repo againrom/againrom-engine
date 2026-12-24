@@ -31,8 +31,10 @@ var sameWord = map[string]string{
 const editorPrefix = "editor."
 
 // recaptioned holds ids whose words were changed on purpose after the dump:
-// the shortcut slots now serve books and inventory, not spells only.
-var recaptioned = map[string]bool{"keys.action.spell": true}
+// the shortcut slots now serve books and inventory, not spells only. A row led
+// by a language holds for that language alone.
+var recaptioned = map[string]bool{"keys.action.spell": true,
+	"ru options.loot_dots": true, "ru options.pathfinding": true, "ru tooltip.delay": true, "ru tooltip.delay_options": true}
 
 // laterIDs are ids authored after the dump, like the editor words.
 var laterIDs = map[string]bool{"keys.action.message-colours": true, "options.message_colours": true, "keys.action.unit-names": true, "options.unit_names": true, "keys.action.bind-item": true, "keys.action.bind-spell": true,
@@ -61,6 +63,7 @@ var laterIDs = map[string]bool{"keys.action.message-colours": true, "options.mes
 	"chargen.refuse.hero": true, "chargen.refuse.spread": true, "chargen.refuse.begin": true, "chargen.refuse.name": true,
 	"chargen.refuse.reserved": true, "chargen.refuse.row": true, "load.failure.damaged": true, "load.failure.other_game": true, "load.failure.newer": true, "load.failure.refused": true,
 	"town.book.page": true, "item.on_kill": true, "item.on_struck": true, "item.chance": true,
+	"item.mode.duration": true, "item.mode.continuous": true, "item.mode.charges": true, "item.mode.single": true,
 	"autosave.timed_failed": true, "autosave.mission_start_failed": true, "autosave.town_leave_failed": true, "autosave.stopped": true,
 	"autosave.timed_sequence_exhausted": true, "autosave.timed_slots_protected": true,
 	"quick.save_no_dir": true, "quick.save_sequence_exhausted": true, "quick.save_slots_protected": true, "quick.load_none": true,
@@ -101,7 +104,7 @@ func TestTablesEqualTheReplacedWords(t *testing.T) {
 			id = to
 		}
 		entry := map[string]string{"en": "english", "ru": "russian"}[cols[0]]
-		if recaptioned[id] {
+		if recaptioned[id] || recaptioned[cols[0]+" "+id] {
 			// The caption was changed on purpose after the dump.
 		} else if got := For(entry).Text(id); got != want {
 			t.Errorf("%s %s = %q, the replaced code drew %q", cols[0], id, got, want)
@@ -274,7 +277,7 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 					if fn, ok := n.Fun.(*ast.Ident); ok && fn.Name == "pageOwn" {
 						args = append(args, &ast.BinaryExpr{X: n.Args[0], Op: token.ADD})
 					}
-					if fn, ok := n.Fun.(*ast.Ident); ok && fn.Name == "word" && len(n.Args) == 1 {
+					if fn, ok := n.Fun.(*ast.Ident); ok && (fn.Name == "word" || fn.Name == "text") && len(n.Args) == 1 {
 						args = append(args, n.Args[0])
 					}
 					if ok && (sel.Sel.Name == "wordChoices" || sel.Sel.Name == "num" || sel.Sel.Name == "choice") {
@@ -306,6 +309,10 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 								args = append(args, &ast.BasicLit{Kind: token.STRING, Value: strconv.Quote("editor.second." + kind + "." + num.Value)})
 							}
 						}
+					}
+					// answererLine(id, who, selector) holds the id of its line.
+					if ok && sel.Sel.Name == "answererLine" && len(n.Args) == 3 {
+						args = append(args, n.Args[0])
 					}
 					// words.Refuse(id, figures...) holds a refusal's id.
 					if ok && sel.Sel.Name == "Refuse" && len(n.Args) >= 1 {
@@ -345,7 +352,7 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 					}
 				case *ast.ValueSpec:
 					for i, v := range n.Values {
-						if editorID(v) {
+						if typ, ok := n.Type.(*ast.Ident); editorID(v) || ok && typ.Name == "winLoss" {
 							args = append(args, v)
 						}
 						list, ok := v.(*ast.CompositeLit)

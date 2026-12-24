@@ -66,7 +66,7 @@ func TestQuickLoadAndSaveLinesComeFromTheWordsTable(t *testing.T) {
 		}
 		a.flow.loadUI.quick.Load = func() (MapOpener, bool, error) { return nil, false, fmt.Errorf("boom") }
 		a.stepQuickSave(false)
-		if want := enc(book.Text("quick.load_failed")) + ": boom"; a.flow.msg != want {
+		if want := enc(book.Text("quick.load_failed") + ": " + book.Text("load.failure.refused")); a.flow.msg != want {
 			t.Errorf("%s load failed %q want %q", lang, a.flow.msg, want)
 		}
 		a.flow.loadUI.quick.Save = func(bool) error { return fmt.Errorf("boom") }

@@ -81,7 +81,7 @@ func TestSharedItemMergeIntoPackPreservesWornAliases(t *testing.T) {
 	if err != nil {
 		t.Fatal("normal merge into a Pack node shared with worn roots", err)
 	}
-	if id != 20 || r.item(20).Value.Count != 2 || !reflect.DeepEqual(r.Locations(20), before) || !r.item(40).Retired || r.effect(30).Retired {
+	if id != 20 || r.item(20).Value.Count != 2 || !reflect.DeepEqual(r.Locations(20), before) || r.item(40) != nil || r.effect(30).Retired {
 		t.Fatal("merge changed surviving identity, roots or child lifetime")
 	}
 }
@@ -157,7 +157,7 @@ func TestSharedItemRootsMoveSplitRetireAndBinary(t *testing.T) {
 			w = roundTripSharedItems(t, &n)
 		}
 	}
-	if !w.savedObjects.effect(30).Retired || w.savedObjects.item(split.ObjectID).Retired || w.equipment[0][2].ObjectID != split.ObjectID {
+	if w.savedObjects.effect(30) != nil || w.savedObjects.item(split.ObjectID).Retired || w.equipment[0][2].ObjectID != split.ObjectID {
 		t.Fatal("last-reference retirement affected independent split")
 	}
 }
@@ -225,7 +225,7 @@ func TestSharedItemSackDrainAndGroundMerge(t *testing.T) {
 		if err := w.TakeSack(7, 3, 3); err != nil {
 			t.Fatal(err)
 		}
-		if len(w.sacks) != 0 || w.savedObjects.item(10).Value.Count != 1 || len(w.savedObjects.Locations(10)) != 3 || !w.savedObjects.sack(40).Retired {
+		if len(w.sacks) != 0 || w.savedObjects.item(10).Value.Count != 1 || len(w.savedObjects.Locations(10)) != 3 || w.savedObjects.sack(40) != nil {
 			t.Fatal("Sack drain lost surviving roots or failed to remove the Sack", w.savedObjects.Locations(10))
 		}
 		for _, pack := range w.carried {
@@ -246,7 +246,7 @@ func TestSharedItemSackDrainAndGroundMerge(t *testing.T) {
 		if !w.putGroundObject(3, 3, 0, row.Value) {
 			t.Fatal("ground merge failed")
 		}
-		if !w.savedObjects.item(50).Retired || w.savedObjects.item(10).Value.Count != 4 || len(w.sacks[0].ItemInstances) != 8 || len(w.savedObjects.Containers[2].Items) != 2 {
+		if w.savedObjects.item(50) != nil || w.savedObjects.item(10).Value.Count != 4 || len(w.sacks[0].ItemInstances) != 8 || len(w.savedObjects.Containers[2].Items) != 2 {
 			t.Fatal("ground merge collapsed roots or lost node count")
 		}
 		for _, pack := range w.carried {

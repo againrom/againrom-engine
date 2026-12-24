@@ -27,12 +27,20 @@ func (s *mapInspectionEdits) SaveMapInMod() (_ string, said error) {
 
 // SaveIntoMod saves the whole mod: its pages, the open map and every other
 // open map with unsaved changes.
-func (s *mapInspectionEdits) SaveIntoMod() (string, error) { return s.SaveIntoModWithout(nil) }
+func (s *mapInspectionEdits) SaveIntoMod() (_ string, said error) {
+	defer s.worded(&said)
+	return s.saveWholeMod(nil)
+}
 
 // SaveIntoModWithout is SaveIntoMod but for the open maps of left, whose
 // changes the author chose not to save.
 func (s *mapInspectionEdits) SaveIntoModWithout(left []ui.InspectionEdits) (_ string, said error) {
 	defer s.worded(&said)
+	return s.saveWholeMod(left)
+}
+
+// saveWholeMod is SaveIntoModWithout before its refusal is worded.
+func (s *mapInspectionEdits) saveWholeMod(left []ui.InspectionEdits) (string, error) {
 	target, err := s.saveOverMission(false, true)
 	if err == nil {
 		s.saveOtherMaps(left)

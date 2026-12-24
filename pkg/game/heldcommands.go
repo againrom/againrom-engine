@@ -217,11 +217,15 @@ func (mw *mapWorld) sendPage(c sim.Command) bool {
 // dealRoom is what a turn's packet keeps free for the orders of that turn.
 const dealRoom = 1 << 18
 
-// dealsFit reports that the commands that wait for the next turn and c go into
-// one packet with their lists. A packet that does not fit is never sent, and no
-// turn runs after it.
+// dealsFit reports that the commands that wait for the next turn, those the
+// schedule put off among them, and c go into one packet with their lists. A
+// packet that does not fit is never sent, and no turn runs after it.
 func (mw *mapWorld) dealsFit(c sim.Command) bool {
-	cmds := append(slices.Clone(mw.pending), c)
+	var off []sim.Command
+	if mw.lockstep != nil {
+		off = mw.lockstep.unsent.Commands
+	}
+	cmds := append(slices.Concat(off, mw.pending), c)
 	trades, wears := mw.takeDealLists(cmds)
 	frame, err := encodeNetFrame(TurnPacket{Commands: cmds, Trades: trades, Wears: wears})
 	return err == nil && len(frame) <= netFrameLimit-dealRoom

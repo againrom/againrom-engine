@@ -115,6 +115,8 @@ type SessionStart struct {
 	Map       string
 	// MapSum is mapFileSum of the host's map.
 	MapSum uint32 `json:",omitempty"`
+	// Choice numbers the starts that offer a map over one connection.
+	Choice uint32 `json:",omitempty"`
 	Random random.Session
 	Begin  bool
 	// Running, from the host, says that the map is being played: its World

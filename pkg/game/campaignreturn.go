@@ -379,7 +379,7 @@ func (s *CampaignSession) leaveLive(in townInstall, n int, ms *Mission, restart 
 				return err.Error()
 			}
 			s.Town.settleCityGroups(s.Carried)
-		} else if c := secondOf(s); c != nil {
+		} else if c := s.partyItems(in.table).departure(); c != nil {
 			loseHires(&c.bank, fallen)
 		}
 		// A mission SAV's session holds no merchant stock; the town's one stock

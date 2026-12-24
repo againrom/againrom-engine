@@ -54,17 +54,19 @@ func factsOfBytes(b []byte, size int64, mod time.Time) *saveFacts {
 	return f
 }
 
-// listedSave reports whether game's list holds file b. The original lists a
-// file by its game's magic and its label (R2-ENGINE-438, SAV-ORIGCHOOSER-333),
-// so a damaged save has a row and choosing it says what is wrong. A readable
+// listedSave refuses file b a row in game's list. The original lists a file by
+// its game's magic and its label (R2-ENGINE-438, SAV-ORIGCHOOSER-333), so a
+// damaged save has a row and choosing it says what is wrong. A readable
 // document of the other game has none.
-func listedSave(b []byte, game base.Game) bool {
+func listedSave(b []byte, game base.Game) error {
 	p, ok := sav.ProfileOf(b)
 	if !ok {
-		return false
+		return errSaveWillNotOpen
 	}
-	err := validateOriginalGame(b, game)
-	return err == nil || !errors.Is(err, errOtherGame) && base.SameGame(base.Game(p.Game), game)
+	if err := validateOriginalGame(b, game); err == nil || errors.Is(err, errOtherGame) {
+		return err
+	}
+	return campaignOf(game).ownsGame(base.Game(p.Game))
 }
 
 // readSaveFacts answers the facts of dir/name from the cache while the file's
@@ -95,7 +97,7 @@ func readSaveFacts(dir, name string, fi os.FileInfo, bounded bool, game base.Gam
 		return saveFacts{}, false
 	}
 	fresh := factsOfBytes(b, fi.Size(), fi.ModTime())
-	fresh.ofGame = withGame && listedSave(b, game)
+	fresh.ofGame = withGame && listedSave(b, game) == nil
 	saveFactsCache.Lock()
 	saveFactsCache.reads++
 	saveFactsCache.byKey[key] = fresh

@@ -135,8 +135,7 @@ func (o *guardedOutput) watch(now time.Time) {
 		if err := o.device.Err(); err != nil {
 			o.dead = true
 			o.lose(now, err)
-		} else if now.Sub(o.looked) >= soundLookEvery {
-			o.looked = now
+		} else if cadence(soundLookEvery).step(&o.looked, now) {
 			switch there := o.present(); {
 			case !there && !o.silent.Load():
 				_ = o.device.Suspend()
@@ -171,7 +170,7 @@ func (o *guardedOutput) lose(now time.Time, err error) {
 // lost reports a silence long enough to tell the player of, and whether the
 // device had been open before it.
 func (o *guardedOutput) lost(now time.Time) (lost, opened bool) {
-	if o == nil || !o.gone.Load() || now.UnixNano()-o.lostAt.Load() < int64(soundLossWait) {
+	if o == nil || !o.gone.Load() || !cadence(soundLossWait).due(time.Unix(0, o.lostAt.Load()), now) {
 		return false, false
 	}
 	return true, o.opened.Load()

@@ -223,7 +223,8 @@ func TestItemObjects1115StackPickupMergeCurrentGraphAndFreshLoad(t *testing.T) {
 	if retained.ID != dst.ID || retained.Value.Count != 9 || retained.Token.T08 != 0 || other.Value.Count != 5 {
 		t.Fatal("literal merge destination/count/flags differ", retained, other)
 	}
-	if len(r.Items) != 8 || len(after.SavedDocument.Objects.Items) != 8 || len(after.SavedDocument.Document.Objects) != len(before.SavedDocument.Document.Objects)-3 {
+	// The three units split off and merged were made here: their rows go.
+	if len(r.Items) != 5 || len(after.SavedDocument.Objects.Items) != 5 || len(after.SavedDocument.Document.Objects) != len(before.SavedDocument.Document.Objects)-3 {
 		t.Fatalf("split/retired graph: native items=%d bound items=%d doc objects=%d before=%d", len(r.Items), len(after.SavedDocument.Objects.Items), len(after.SavedDocument.Document.Objects), len(before.SavedDocument.Document.Objects))
 	}
 	for _, key := range []uint32{0x410001, 0x410002} {
@@ -426,7 +427,7 @@ func TestItemObjects1115GeneratedSackKeepsExplicitConstructorDebt(t *testing.T) 
 	}
 	itemMutationSame1115(t, snapshotCurrentObjects(t, f), snapshotCurrentObjects(t, fresh))
 	final := snapshotCurrentObjects(t, f)
-	if final.SavedDocument.Objects.Sacks[1].ObjectIndex != 0 || len(final.SavedDocument.Document.World.Sacks) != 1 {
-		t.Fatal("generated Sack retirement retained stale graph")
+	if len(final.SavedDocument.Objects.Sacks) != 1 || len(final.SavedDocument.Document.World.Sacks) != 1 {
+		t.Fatal("a generated Sack left a row or a record after its pickup")
 	}
 }

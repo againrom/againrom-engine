@@ -56,7 +56,7 @@ func nonZeroTownScreen() *townScreen {
 	ts.packPlaces = map[string]int{"previous hero": 5}
 	ts.worldTask = &image.Point{X: 30, Y: 40}
 	ts.detachedHolder = true
-	ts.hiresPending = true
+	ts.hiresPending, ts.note = true, lossWaiting
 	ts.adapter = chapterTownCampaign{ts}
 	ts.defaults = ROM1TownDescription()
 	ts.composed = newTownSceneState(nil)

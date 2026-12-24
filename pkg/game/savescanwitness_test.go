@@ -92,7 +92,7 @@ func refOwnGameSaves(dir string, selector int, g base.Game) []SaveEntry {
 		if err != nil {
 			continue
 		}
-		if !listedSave(b, g) {
+		if listedSave(b, g) != nil {
 			continue
 		}
 		label := e.Name()

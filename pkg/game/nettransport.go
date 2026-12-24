@@ -97,8 +97,10 @@ type netTransport struct {
 	heard   time.Duration
 	answers []netAnswer
 	pong    int64
-	// asked is the map file the peer is sent, up to its Offset.
-	asked NetMapFile
+	// choice numbers the last start that offered the peer a map, and sent is how
+	// much of that map's file he was sent.
+	choice uint32
+	sent   int
 }
 
 // netFrame is a packet on the wire: the item marks JSON cannot see in a
@@ -327,16 +329,26 @@ func (t *netTransport) takeFiles() []TurnPacket {
 	return t.takeAll(&t.files)
 }
 
-// asks reports a request m that goes on where the peer's last answer ended or
-// names another file. Each part is sent once, so no peer has a file read and
+// offer sends pkt, a start that names a map, as a new choice: the peer may ask
+// for that map's file from its beginning, and nothing of an earlier choice
+// still on the way counts.
+func (t *netTransport) offer(pkt TurnPacket) error {
+	st := *pkt.Start
+	t.choice, t.sent = t.choice+1, 0
+	st.Choice, pkt.Start = t.choice, &st
+	return t.Send(pkt)
+}
+
+// asks reports a request m of the last choice that goes on where the peer's last
+// answer ended. Each part is sent once a choice, so no peer has a file read and
 // sent without an end.
 func (t *netTransport) asks(m NetMapFile) bool {
-	return m.Name != t.asked.Name || m.Sum != t.asked.Sum || m.Offset >= t.asked.Offset
+	return m.Choice == t.choice && m.Offset >= t.sent
 }
 
 // answer sends the peer the part he asked for.
 func (t *netTransport) answer(pkt TurnPacket) error {
-	t.asked = NetMapFile{Name: pkt.File.Name, Sum: pkt.File.Sum, Offset: pkt.File.Offset + len(pkt.File.Data)}
+	t.sent = pkt.File.Offset + len(pkt.File.Data)
 	return t.Send(pkt)
 }
 
@@ -357,10 +369,11 @@ type chatCarrier interface {
 }
 
 // chatLine is one chat line and the slot of the player who sent it. Where the
-// line is shown the slot gives his name.
+// line is shown the slot gives his name, or name does, his who has gone.
 type chatLine struct {
 	from uint32
 	text string
+	name string
 }
 
 // sendChat sends line to the other players over t. sender is the name a packet

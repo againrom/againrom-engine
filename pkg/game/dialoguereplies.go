@@ -79,6 +79,14 @@ func talkLanguage(src entrySource) (selector int, lang string) {
 	return selector, l.Code
 }
 
+// asks reports that some page of the talk offers replies.
+func (w *talkWalk) asks() bool { return w != nil && nodesAsk(w.nodes) }
+
+// nodesAsk is asks of a talk not opened yet.
+func nodesAsk(nodes []mod.DialogueNode) bool {
+	return slices.ContainsFunc(nodes, func(n mod.DialogueNode) bool { return len(n.Replies) != 0 })
+}
+
 // takes reports that a reply of the talk takes the mission of its row.
 func (w *talkWalk) takes() bool {
 	return w != nil && slices.ContainsFunc(w.nodes, mod.DialogueNode.Takes)

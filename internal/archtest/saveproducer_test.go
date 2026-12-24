@@ -154,6 +154,9 @@ func NativeMods(DocumentStateData) ([]byte, bool, error) { return nil, false, ni
 func EngineDocument([]byte) ([]byte, error) { return nil, nil }
 func ReserveDocumentKeys(DocumentData, int) ([]uint32, error) { return nil, nil }
 func CommandOfOrder([]byte) []byte { return nil }
+func CommandWithOrder(_, _ []byte) []byte { return nil }
+func CommandLeft([]byte) []byte { return nil }
+func LabelAt([]byte) []byte { return nil }
 func (DocumentFragment) MarshalJSON() ([]byte, error) { return nil, nil }
 func EncodeActorArchive(DocumentFragment) ([]byte, error) { return nil, nil }
 func EncodeSupplement(DocumentStateData) ([]byte, error) { return nil, nil }

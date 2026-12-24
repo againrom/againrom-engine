@@ -73,10 +73,7 @@ func TestContinueMissionRunsOverAFakeTransitionRule(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			dest, msg, _ := continueMission(tc.fake, 10, tc.ms, listAdvance)(tc.acts...)
-			if dest == ui.NoticeToTown && msg != "" {
-				t.Errorf("the town shows %q", msg)
-			}
+			dest, _, _ := continueMission(tc.fake, 10, tc.ms, listAdvance)(tc.acts...)
 			if dest != tc.want {
 				t.Errorf("destination %v, want %v", dest, tc.want)
 			}

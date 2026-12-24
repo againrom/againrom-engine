@@ -108,9 +108,14 @@ func (mw *mapWorld) acceptMissionMessages(messages []int32, source missionMessag
 			continue
 		}
 		if !dropped && !mw.openAbovePage(event) {
-			m.pendingMessages = append(m.pendingMessages, event)
+			m.queueMessage(event)
 		}
 	}
+}
+
+// queueMessage puts event behind the messages that wait for the screen.
+func (m *missionNotices) queueMessage(event int32) {
+	m.pendingMessages = append(m.pendingMessages, event)
 }
 
 func (mw *mapWorld) applyMissionMessage(event int32) bool {

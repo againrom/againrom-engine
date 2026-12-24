@@ -2,6 +2,7 @@ package game
 
 import (
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -68,32 +69,38 @@ func restartSlotName(dir, slot string, g base.Game, mods mod.Set) validatedSaveN
 	}
 	for _, ext := range savename.Extensions() {
 		raw, err := ReadSaveFile(filepath.Join(dir, slot+ext))
-		if err == nil && !restorePointOf(raw, g, ids) || err != nil && saveFileAt(dir, slot, ext) {
+		if err == nil && restorePointOf(raw, g, ids) != nil || err != nil && saveFileAt(dir, slot, ext) {
 			return validatedSaveName(own)
 		}
 	}
 	return validatedSaveName(slot)
 }
 
-// restorePointOf reports whether raw is a save of game g under the mods named
+// errOtherMods is the refusal of a restore point other mods made.
+var errOtherMods = errors.New("the save is of other mods")
+
+// restorePointOf refuses raw unless it is a save of game g under the mods named
 // ids. A file that opens as no save is nobody's and is written over.
-func restorePointOf(raw []byte, g base.Game, ids []string) bool {
+func restorePointOf(raw []byte, g base.Game, ids []string) error {
 	if _, err := sav.Open(raw); err != nil {
-		return true
+		return nil
 	}
-	if validateOriginalGame(raw, g) != nil {
-		return false
+	if err := validateOriginalGame(raw, g); err != nil {
+		return err
 	}
 	mark, _, err := savedModMark(raw)
 	if err != nil {
-		return false
+		return err
 	}
 	var saw []string
 	for _, m := range mark.Mods {
 		saw = append(saw, m.ID)
 	}
 	slices.Sort(saw)
-	return slices.Equal(saw, ids)
+	if !slices.Equal(saw, ids) {
+		return errOtherMods
+	}
+	return nil
 }
 
 // missionStartTick is the tick a mission is entered at: the first game's

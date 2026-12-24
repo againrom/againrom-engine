@@ -104,7 +104,7 @@ func (p RuntimeProfile) BringPlayerFiles(originalDir string) (int, error) {
 			failures = append(failures, err)
 		}
 		for _, e := range entries {
-			if !e.Type().IsRegular() || !part.holds(e.Name()) {
+			if !hostfile.IsFileEntry(e) || !part.holds(e.Name()) {
 				continue
 			}
 			info, err := e.Info()
@@ -261,7 +261,7 @@ func (t bringTarget) read(name string) ([]byte, os.FileInfo, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if !info.Mode().IsRegular() {
+	if !hostfile.IsFile(info) {
 		return nil, nil, fmt.Errorf("%s is not a regular file", name)
 	}
 	data, err := (SaveStore{Dir: t.dir.path}).Read(name)

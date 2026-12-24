@@ -25,7 +25,7 @@ func TestAJoinedPlayerAnswersADialogueOfTheHostsMap(t *testing.T) {
 				{label: "elder", opcode: 2, id: 20, values: []uint32{1, 1}, tags: []uint32{1, 1}},
 				{label: "Set141", opcode: 3, id: 12, values: []uint32{141, 3}, tags: []uint32{1, 1}},
 			}, []scriptNode{
-				{label: "near", opcode: 15, id: 1, values: []uint32{netSecondSlot, 16, 16}, tags: []uint32{3, 5, 6}},
+				{label: "near", opcode: 15, id: 1, values: []uint32{sessionSeats()[1], 16, 16}, tags: []uint32{3, 5, 6}},
 				{label: "Twenty", opcode: 0x10002, id: 2, values: []uint32{20}, tags: []uint32{1}},
 			})})
 		binary.LittleEndian.PutUint32(b[alm.FileHeaderSize+alm.RecordHeaderSize+alm.MetaWord70:], 2)

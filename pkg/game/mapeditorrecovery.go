@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/hostfile"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
@@ -334,7 +335,7 @@ func (m *editorMod) keepDiskFiles(files map[string][]byte) (copies map[string]st
 			continue // the save leaves this file alone
 		}
 		name := filepath.Join(m.dir, filepath.FromSlash(rel))
-		if st, err := os.Lstat(name); err == nil && !st.Mode().IsRegular() {
+		if st, err := os.Lstat(name); err == nil && !hostfile.IsFile(st) {
 			continue
 		}
 		disk, err := os.ReadFile(name)

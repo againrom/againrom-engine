@@ -133,18 +133,26 @@ func (v *Viewer) RestoreSaveApplication(s SaveApplicationState) error {
 	if v == nil || v.cam == nil {
 		return fmt.Errorf("saved application needs a mission viewer")
 	}
+	var selection []uint32
 	for _, id := range s.Selection {
-		found := 0
+		bound, found := false, 0
 		for _, entity := range v.entities {
-			if entity.ID == id && selectableEntity(entity) {
-				found++
+			if entity.ID == id {
+				bound = true
+				if selectableEntity(entity) {
+					found++
+				}
 			}
 		}
-		if found != 1 {
+		if !bound || found > 1 {
 			return fmt.Errorf("saved application actor %d has %d selectable viewer bindings", id, found)
 		}
+		// A unit too far gone to be selected leaves the selection.
+		if found == 1 {
+			selection = append(selection, id)
+		}
 	}
-	v.sel = slices.Clone(s.Selection)
+	v.sel = selection
 	v.SetGroups(s.Groups)
 	// Every listed structure stays selected (MISSION-169). One alone, that a
 	// plain click could select, is also the one the panel reads.

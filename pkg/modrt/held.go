@@ -16,6 +16,12 @@ import (
 // MaxSteps bounds its work.
 const MaxHeld = 128 << 20
 
+// heldLook is the heap at which the garbage is collected to see what the values
+// hold. It is no whole multiple of the bound: a value that doubles leaves as
+// much garbage as it holds, so the heap then stands at such a multiple and a
+// later statement's few bytes would pass it.
+const heldLook = MaxHeld + MaxHeld/4
+
 // valueBytes is what one value of a list costs: its place and a number.
 const valueBytes = 32
 
@@ -59,7 +65,7 @@ func (w *heldWatch) aside(do func() error) error {
 }
 
 // step stops t at either bound, or lets it run to the next look. The heap
-// counts what is dropped too, so past twice the bound it is collected first.
+// counts what is dropped too, so past heldLook it is collected first.
 // A value takes two steps or more to double, which gives the distance; near
 // the bound every step is looked at, so that the refusal names the line.
 func (w *heldWatch) step(t *starlark.Thread) {
@@ -68,7 +74,7 @@ func (w *heldWatch) step(t *starlark.Thread) {
 		return
 	}
 	held := w.held()
-	if held > 2*MaxHeld {
+	if held > heldLook {
 		runtime.GC()
 		if held = w.held(); held > MaxHeld {
 			t.Cancel(heldText)
@@ -77,7 +83,7 @@ func (w *heldWatch) step(t *starlark.Thread) {
 	}
 	next := t.Steps + 1
 	if held < MaxHeld/2 {
-		next = t.Steps + 2*uint64(bits.Len64(2*MaxHeld/max(held, 1<<20)))
+		next = t.Steps + 2*uint64(bits.Len64(heldLook/max(held, 1<<20)))
 	}
 	t.SetMaxExecutionSteps(min(MaxSteps, next))
 }

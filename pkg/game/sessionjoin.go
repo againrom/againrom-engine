@@ -131,7 +131,7 @@ func (n *netSeat) pollDoor(mw *mapWorld) {
 			turnAway(t, n.gen, n.local, SessionFull)
 		} else {
 			n.guest = &netGuest{t: t, by: time.Now().Add(netGuestWait)}
-			_ = t.Send(TurnPacket{Gen: n.gen, Player: n.local, Start: &n.self})
+			_ = t.offer(TurnPacket{Gen: n.gen, Player: n.local, Start: &n.self})
 		}
 	}
 	g := n.guest
@@ -151,7 +151,7 @@ func (n *netSeat) pollDoor(mw *mapWorld) {
 			}
 		} else if !g.t.asks(*p.File) {
 			continue
-		} else if part, ok := n.f.mapPart(*p.File, n.self); ok {
+		} else if part, ok := n.sent.part(*p.File, n.self); ok {
 			g.by = time.Now().Add(netGuestWait)
 			_ = g.t.answer(TurnPacket{Gen: n.gen, Player: n.local, File: &part})
 		} else {

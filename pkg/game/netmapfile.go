@@ -20,10 +20,12 @@ const (
 
 // NetMapFile is one step of the host's map reaching the joined player
 // (R2-ENGINE-5995): he asks for the file from Offset on, the host answers with
-// Data of Total bytes, and Held tells the host that he has the file.
+// Data of Total bytes, and Held tells the host that he has the file. Choice is
+// the start's that named the map.
 type NetMapFile struct {
 	Name          string
 	Sum           uint32
+	Choice        uint32 `json:",omitempty"`
 	Held          bool   `json:",omitempty"`
 	Map           int    `json:",omitempty"` // how much of Total is the map, its dialogues after it
 	Offset, Total int    `json:",omitempty"`
@@ -32,11 +34,12 @@ type NetMapFile struct {
 
 // mapFetch is the map the joined player is being sent.
 type mapFetch struct {
-	name  string
-	sum   uint32
-	total int
-	size  int // NetMapFile.Map
-	data  []byte
+	name   string
+	sum    uint32
+	choice uint32
+	total  int
+	size   int // NetMapFile.Map
+	data   []byte
 }
 
 // mapFileSum is the 32-bit sum of a map file's dwords.
@@ -102,13 +105,13 @@ func (g *netGame) setMap(source string) {
 	if files, err := g.f.looseFiles(source); err == nil {
 		whole := files.whole()
 		g.self.MapSum = mapFileSum(whole)
-		g.f.sent = sentMap{source: source, sum: g.self.MapSum, whole: whole, size: len(files.data)}
+		g.sent = sentMap{source: source, sum: g.self.MapSum, whole: whole, size: len(files.data)}
 	}
 }
 
 // peerHolds reports that the joined player has the host's map.
 func (g *netGame) peerHolds() bool {
-	return g.held.Held && g.held.Name == g.self.Map && g.held.Sum == g.self.MapSum
+	return g.held.Held && g.held.Choice == g.t.choice && g.held.Name == g.self.Map && g.held.Sum == g.self.MapSum
 }
 
 func (g *netGame) sendFile(m NetMapFile) {
@@ -119,18 +122,15 @@ func (g *netGame) sendFile(m NetMapFile) {
 
 // wantMap has the joined player's own file of the host's map answer, or the
 // kept copy of it, or asks for the host's.
-func (g *netGame) wantMap(name string, sum uint32) {
-	if g.fetch != nil && g.fetch.name == name && g.fetch.sum == sum {
-		return
-	}
+func (g *netGame) wantMap(name string, sum, choice uint32) {
 	g.fetch = nil
 	if l := g.file.lent; l != nil && l.Source == name && l.received.sum == sum {
-		g.holdMap(name, sum)
+		g.holdMap(name, sum, choice)
 		return
 	}
 	g.file.lent = nil
 	if files, err := g.f.looseFiles(name); err == nil && mapFileSum(files.whole()) == sum {
-		g.holdMap(name, sum)
+		g.holdMap(name, sum, choice)
 		return
 	}
 	if dir := keptMapDir(g.file.store); dir != "" {
@@ -139,18 +139,18 @@ func (g *netGame) wantMap(name string, sum uint32) {
 			if e, err := receivedEntry(name, files, sum); err == nil {
 				useKeptMap(path)
 				g.file.lent = &e
-				g.holdMap(name, sum)
+				g.holdMap(name, sum, choice)
 				return
 			}
 		}
 	}
-	g.fetch = &mapFetch{name: name, sum: sum}
-	g.sendFile(NetMapFile{Name: name, Sum: sum})
+	g.fetch = &mapFetch{name: name, sum: sum, choice: choice}
+	g.sendFile(NetMapFile{Name: name, Sum: sum, Choice: choice})
 }
 
 // holdMap tells the host that the map is here, once the joined character may
 // enter it.
-func (g *netGame) holdMap(name string, sum uint32) {
+func (g *netGame) holdMap(name string, sum, choice uint32) {
 	if !g.kept {
 		s, err := g.f.newMapSession(g.file, name)
 		if err != nil {
@@ -159,7 +159,7 @@ func (g *netGame) holdMap(name string, sum uint32) {
 		}
 		s.releaseLock()
 	}
-	g.sendFile(NetMapFile{Name: name, Sum: sum, Held: true})
+	g.sendFile(NetMapFile{Name: name, Sum: sum, Choice: choice, Held: true})
 }
 
 // takeFile is one packet of the map's way: the host's side answers, the joined
@@ -170,7 +170,7 @@ func (g *netGame) takeFile(m NetMapFile) {
 		case m.Held:
 			g.held = m
 		case m.Name == g.self.Map && m.Sum == g.self.MapSum && g.t.asks(m):
-			part, ok := g.f.mapPart(m, g.self)
+			part, ok := g.sent.part(m, g.self)
 			if !ok {
 				_ = g.t.Send(TurnPacket{Gen: g.gen, Player: g.slot(), End: SessionNoMap})
 				g.part(fmt.Sprintf(g.f.Words.Engine.Text("connect.nomap"), m.Name))
@@ -185,12 +185,12 @@ func (g *netGame) takeFile(m NetMapFile) {
 		return
 	}
 	f := g.fetch
-	if f == nil || m.Name != f.name || m.Sum != f.sum {
+	if f == nil || m.Choice != f.choice || m.Name != f.name || m.Sum != f.sum {
 		return
 	}
 	switch f.take(m) {
 	case fetchWaits:
-		g.sendFile(NetMapFile{Name: f.name, Sum: f.sum, Offset: len(f.data)})
+		g.sendFile(NetMapFile{Name: f.name, Sum: f.sum, Choice: f.choice, Offset: len(f.data)})
 	case fetchWhole:
 		g.fetch = nil
 		files, broken := splitMapFiles(f.data, f.size)
@@ -206,7 +206,7 @@ func (g *netGame) takeFile(m NetMapFile) {
 		} else {
 			tellNoDialogues(f.name, broken)
 		}
-		g.holdMap(f.name, f.sum)
+		g.holdMap(f.name, f.sum, f.choice)
 	case fetchFails:
 		g.refuseMap(f.name, errNoSessionMap)
 	}
@@ -238,13 +238,13 @@ func (g *netGame) takeWorld(m NetMapFile) {
 	g.begin(world.Random, world)
 }
 
-// mapPart is the part of the host's map and its dialogues the packet m asks for.
-func (in *InstallResources) mapPart(m NetMapFile, host SessionStart) (NetMapFile, bool) {
-	b := in.sent.whole
-	if m.Name != host.Map || m.Sum != host.MapSum || in.sent.source != m.Name || in.sent.sum != m.Sum || m.Offset < 0 || m.Offset >= len(b) {
+// part is the part of the host's map and its dialogues the packet m asks for.
+func (s sentMap) part(m NetMapFile, host SessionStart) (NetMapFile, bool) {
+	b := s.whole
+	if m.Name != host.Map || m.Sum != host.MapSum || s.source != m.Name || s.sum != m.Sum || m.Offset < 0 || m.Offset >= len(b) {
 		return NetMapFile{}, false
 	}
-	m.Total, m.Map = len(b), in.sent.size
+	m.Total, m.Map = len(b), s.size
 	m.Data = b[m.Offset:min(m.Offset+netMapPart, len(b))]
 	return m, true
 }

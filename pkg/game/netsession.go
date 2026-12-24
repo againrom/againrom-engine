@@ -61,6 +61,8 @@ type netSeat struct {
 	guest   *netGuest
 	self    SessionStart
 	entrant *SessionStart
+	// sent is the host's running map as it goes to another player.
+	sent sentMap
 	// joined is the running map the local player enters, nil at a map's start.
 	joined *runningMap
 }
@@ -273,6 +275,7 @@ type netGame struct {
 	f          *FrontEnd
 	file       sessionFile
 	self       SessionStart
+	sent       sentMap // the host's map as it goes to the other player
 	host       bool
 	gen        uint32
 	currentMap string
@@ -417,7 +420,7 @@ func (g *netGame) otherName() string {
 func (g *netGame) chatText() []string {
 	var out []string
 	for _, line := range g.chat {
-		name := g.otherName()
+		name := cmp.Or(line.name, g.otherName())
 		if line.from == g.slot() {
 			name = g.self.Name
 		}
@@ -503,7 +506,7 @@ func (g *netGame) poll() {
 			return
 		}
 		if !g.host && st.Map != "" {
-			if g.wantMap(st.Map, st.MapSum); g.refused != "" {
+			if g.wantMap(st.Map, st.MapSum, st.Choice); g.refused != "" {
 				return
 			}
 		}
@@ -556,7 +559,7 @@ func (g *netGame) connected(t *netTransport) {
 			g.answerBy = time.Now().Add(netGuestWait)
 		}
 	}
-	if err := t.Send(TurnPacket{Player: g.slot(), Start: &g.self}); err != nil {
+	if err := t.offer(TurnPacket{Player: g.slot(), Start: &g.self}); err != nil {
 		t.fail(err) // the poll reads a waiting refusal first
 	}
 }
@@ -607,6 +610,11 @@ func (g *netGame) part(line string) {
 	if g.t != nil {
 		_ = g.t.Close()
 	}
+	for i := range g.chat {
+		if l := &g.chat[i]; l.from != g.slot() {
+			l.name = cmp.Or(l.name, g.otherName())
+		}
+	}
 	g.said, g.t, g.peer, g.peerName, g.held, g.kept = line, nil, nil, "", NetMapFile{}, false
 }
 
@@ -624,7 +632,7 @@ func (g *netGame) SelectMap(source string) {
 	if g.t != nil {
 		st := g.self
 		st.Gen, st.Begin = g.gen, false
-		if err := g.t.Send(TurnPacket{Player: g.slot(), Start: &st}); err != nil {
+		if err := g.t.offer(TurnPacket{Player: g.slot(), Start: &st}); err != nil {
 			g.part(g.endLine(SessionLost))
 		}
 	}
@@ -777,7 +785,7 @@ func (g *netGame) sessionOpener(source string, rs random.Session, m *runningMap)
 	}
 	s.rules, n.launch, n.mapTicks = starts[0].Rules, starts[0].Launch, starts[0].Rules.MapTicks
 	if g.host {
-		n.door, n.self = g.netDoor, g.self
+		n.door, n.self, n.sent = g.netDoor, g.self, g.sent
 		n.self.Gen, n.self.Running = g.gen, true
 	}
 	s.net = n
