@@ -63,8 +63,9 @@ const (
 	MaxMissionNumber = maxMissionNumber
 	// MaxMissionPayment is the highest Payment a mission row may state.
 	MaxMissionPayment = maxMissionGold
-	// MaxMissionTexts bounds the files a mission's text directory may hold.
-	MaxMissionTexts = 64
+	// MaxMissionTexts bounds the files a mission's text directory may hold,
+	// dialogs, tips and briefing together, against a folder named by mistake.
+	MaxMissionTexts = 4096
 	// MaxGuestParty bounds the members of a guest party.
 	MaxGuestParty = 8
 	// MaxGuestLevel is the highest level a guest party member may take: the

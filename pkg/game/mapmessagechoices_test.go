@@ -12,6 +12,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 )
 
@@ -146,10 +147,17 @@ func TestMessageWizardAndRefusal(t *testing.T) {
 	if _, err := s.Undo(); err != nil || !bytes.Equal(before, s.model.Bytes()) || len(s.workspace.Pages) != 0 {
 		t.Fatal("wizard Undo", err)
 	}
-	for i := 1; i <= 64; i++ {
+	for i := 1; i < mod.MaxMissionTexts; i++ {
 		s.workspace.Pages[messageFilename(uint32(i))] = []byte("<part=1>\n")
 	}
-	if _, err := s.NewMessage(ui.InspectionMessageOwner{Kind: "Message"}); err == nil || len(s.workspace.Pages) != 64 || !bytes.Equal(before, s.model.Bytes()) {
+	if _, err := s.NewMessage(ui.InspectionMessageOwner{Kind: "Message"}); err != nil || len(s.workspace.Pages) != mod.MaxMissionTexts {
+		t.Fatal("the last page of the limit was refused", err)
+	}
+	if _, err := s.Undo(); err != nil {
+		t.Fatal(err)
+	}
+	s.workspace.Pages[messageFilename(mod.MaxMissionTexts)] = []byte("<part=1>\n")
+	if _, err := s.NewMessage(ui.InspectionMessageOwner{Kind: "Message"}); err == nil || len(s.workspace.Pages) != mod.MaxMissionTexts || !bytes.Equal(before, s.model.Bytes()) {
 		t.Fatal("page-limit refusal changed map/pages", err)
 	}
 }

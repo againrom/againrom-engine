@@ -1,6 +1,7 @@
 package mod
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -111,6 +112,12 @@ func TestMissionReadsItsFilesFromTheModFolder(t *testing.T) {
 	}
 	if string(m.MapBytes) != "MAP" || len(m.TextFiles) != 2 || string(m.TextFiles["event01.txt"]) != "E1" {
 		t.Fatalf("%q %v", m.MapBytes, m.TextFiles)
+	}
+	for n := 3; n <= 150; n++ {
+		write(fmt.Sprintf("mission/en/text/event%02d.txt", n), fmt.Sprint(n))
+	}
+	if err := m.ReadFiles(dir); err != nil || len(m.TextFiles) != 150 || string(m.TextFiles["event150.txt"]) != "150" {
+		t.Fatalf("149 dialogs: %d files, %v", len(m.TextFiles), err)
 	}
 	write("mission/en/text/Event02.TXT", "x")
 	if err := m.ReadFiles(dir); err == nil || !strings.Contains(err.Error(), "is not a mission text file name") {

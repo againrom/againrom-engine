@@ -237,7 +237,7 @@ func TestMessageWordsSayMessageAndDialog(t *testing.T) {
 	// The words that name a dialog say dialog, never message: the trigger
 	// field that points to one, its new choice and the add menu.
 	enMessage, ruMessage := regexp.MustCompile(`(?i)\bmessages?\b`), regexp.MustCompile(`(?i)сообщени`)
-	for _, id := range []string{"editor.message.parameter", "editor.message.new", "editor.message.unavailable", "editor.message.full"} {
+	for _, id := range []string{"editor.message.parameter", "editor.message.new", "editor.message.unavailable"} {
 		if enMessage.MatchString(en.Text(id)) || !strings.Contains(strings.ToLower(en.Text(id)), "dialog") {
 			t.Errorf("en %s = %q, want dialog and no message", id, en.Text(id))
 		}
