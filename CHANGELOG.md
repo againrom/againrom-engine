@@ -61,6 +61,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] After a LOAD of an original save, your patrolling mage with a short weapon walks on along his way while an enemy is near. Before, he stopped or turned back.
 - [ROM2] In a network game nobody starts, joins or returns on the topmost rows of the map, as in the original.
 - [BASE] The README now comes in Russian too, beside the English one in every package. Both say how to play for two over the network, what the host needs, and where the saves lie.
+- [BASE] The README now comes in Russian too, beside the English one in every package. Both say how to play for two over the network, what the host needs, where the saves lie, what Windows and macOS ask at the first start, and which saves later versions will open.
 - [BASE] The starter has an About page, and says in plain words what is wrong with a game folder, which files are missing and what to do; an untested edition or language is named as such.
 - [BASE] When the game, the map editor or the starter stops because of an internal fault, a text report stays in the crashes folder beside your saves. The starter names it and opens the folder; started without it, the game says where it is at its next start.
 - [Starter] Command+V on macOS and Ctrl+V on Linux now paste a folder path, as Ctrl+V does on Windows. The map editor on Linux pastes text copied in another program.

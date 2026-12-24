@@ -31,7 +31,9 @@ changed.
    [GitHub Releases](https://github.com/againrom/againrom-engine/releases/latest).
    Unpack it into its own folder, for example `C:\Games\againrom`, not into the
    folder of the original game.
-2. Run `starter.exe`.
+2. Run `starter.exe`. The programs carry no signature, so Windows may say that
+   it protected your PC. For a download you trust, press **More info**, then
+   **Run anyway**.
 3. Under **Base game**, press **Browse** and choose the folder of your Rage of
    Mages or Rage of Mages II install, or paste it into **Add path** and press
    **Add**. The starter shows which game and which language it found.
@@ -188,6 +190,10 @@ deletes them.
 The game also saves by itself: when a mission starts, and every five minutes in
 three slots that take turns. **Timed autosave** in Game Options changes this.
 F2 makes a quick save and F3 loads it.
+
+From version 1.0.0 on, a save made without mods opens in every later 1.x
+version. Older saves and saves made with mods are not part of this promise. A
+save made with a mod does not open once that mod has changed.
 
 Your saves lie in the `saves` folder beside the program. If you unpacked
 AgainROM inside a game's install folder, they lie in `Againrom/saves` there, or,
