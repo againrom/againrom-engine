@@ -316,6 +316,12 @@ modder or developer can notice gets no entry.
 - [BASE] An attacking spell put on automatic casting is now the mage's weapon: while he has the mana he fights from the range of that spell, with a staff or without, also when sent to walk ready for battle. Before, in the first game a mage without a staff walked right up to the enemy. Shield, Heal and the other help spells no longer change how near he comes.
 - [BASE] A right click on a spell and Ctrl+A now do the same for all selected mages, and a spell on automatic casting carries the letter A beside its moving frame.
 - [BASE] A save in which a worn thing has no place on the body now opens: the thing goes into the pack of the one who wore it, and a message names your characters and things. Before, the save did not load.
+- [ROM2] In a team game the units of a player who carries a flag now show it over their heads, and a flag on the ground lies there as a flag. Before, only a line told who had it, and the flag lay as a plain bag.
+- [ROM2] In a team game any of your units can bring the flag for your hero to hand in at the base, and the flag falls when any of your units dies. Before, only the unit that picked it up counted.
+- [ROM2] In an arena the game menu has the list of players, with the key C, in the place of the quest objectives.
+- [ROM2] The alternative message colours now tell apart the lines to all, to the allies, to one player and the shouts, as in the original. Before, every line took one colour.
+- [ROM2] A save and a character file now hold the kills of look-alike monsters each under its own kind, where the original looks for them. Before, all stood under one of the kinds. Your card still counts them together.
+- [ROM2] A save now keeps the name of a creature that died after a load and whose body is gone. Before, its name was lost from the file.
 
 ### For map makers and modders
 

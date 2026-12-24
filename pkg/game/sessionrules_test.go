@@ -244,7 +244,14 @@ func TestNetworkSessionPlaysTheFoundersMapTimes(t *testing.T) {
 	}
 	for i, app := range s.app {
 		s.f[i].live.refreshScoreCard()
-		sessionKey(t, app, "f2")
+		if i == 0 {
+			sessionKey(t, app, "f2")
+		} else { // the game menu's row in the place of the objectives
+			sessionKey(t, app, "escape")
+			if err := app.HeadlessGameMenuAction("round-list"); err != nil {
+				t.Fatal(err)
+			}
+		}
 		if err := app.HeadlessStep(); err != nil {
 			t.Fatal(err)
 		}

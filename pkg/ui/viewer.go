@@ -1157,6 +1157,8 @@ type Viewer struct {
 	questTargets []uint32
 	// unitLabels are the labels over units SetUnitLabels sets.
 	unitLabels []unitLabel
+	unitFlags  []UnitFlag
+	flagPics   map[*terrain.EffectFrame]*image.RGBA
 	// engineText turns engine text (UTF-8) into install bytes; the flow that
 	// opens the map sets it to its menuText.
 	engineText func(string) string

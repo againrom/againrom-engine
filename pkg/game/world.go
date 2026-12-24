@@ -5001,6 +5001,7 @@ func (mw *mapWorld) push() {
 	// frame with no tick behind it draws the same picture.
 	ents := mw.world.EntityView()
 	mw.view.SetSpellBolts(mw.boltDraws(ents))
+	mw.view.SetUnitFlags(mw.unitFlags(ents))
 	mw.view.SetLightSources(mw.lightSources(ents))
 	mw.view.SetHealSprites(mw.healSpriteDraws())
 }
@@ -5777,12 +5778,15 @@ func (mw *mapWorld) sackFrame(s sim.Sack) int {
 
 func (mw *mapWorld) sackDraws() []ui.MapSack {
 	sacks := mw.world.Sacks()
-	draws := make([]ui.MapSack, len(sacks))
-	for i, s := range sacks {
-		draws[i] = ui.MapSack{
+	draws := make([]ui.MapSack, 0, len(sacks))
+	for _, s := range sacks {
+		if mw.drawnAsFlag(s) {
+			continue
+		}
+		draws = append(draws, ui.MapSack{
 			Cell:       image.Point{X: int(s.X), Y: int(s.Y)},
 			FrameIndex: mw.sackFrame(s),
-		}
+		})
 	}
 	return draws
 }

@@ -20,13 +20,13 @@ const (
 	runeLooseLimit = 0x140
 )
 
-// runeState is one team's rune. Laid says it is in play, Held that the enemy
-// unit Carrier took it; Loose counts the passes since its carrier fell, from
-// 1, and is 0 otherwise.
+// runeState is one team's rune. Laid says it is in play, Held that a unit of
+// the enemy player Carrier took it (R2-ENGINE-6260); Loose counts the passes
+// since it fell, from 1, and is 0 otherwise.
 type runeState struct {
 	Laid    bool
 	Held    bool
-	Carrier EntityID
+	Carrier uint32
 	Loose   uint32
 }
 
@@ -134,6 +134,16 @@ func (w *World) sackRune(s Sack) (int, bool) {
 	return 0, false
 }
 
+// RunesIn reports which team's runes lie in s, one of Sacks.
+func (w *World) RunesIn(s Sack) (runes [2]bool) {
+	for _, code := range s.Items {
+		if t, ok := w.runeTeam(code); ok {
+			runes[t] = true
+		}
+	}
+	return runes
+}
+
 // restingRune reports a sack at the cell that holds nothing but the rune of
 // player's own team at its start. A collect order passes it by, for each take
 // would only lay it there again.
@@ -183,7 +193,7 @@ func (w *World) pourRune(team int, at CellPoint) {
 }
 
 // takeRune is the pickup of team's rune by entity i: his own goes home, the
-// enemy's makes him its carrier and ends his timed effects (R2-ENGINE-5615).
+// enemy's is his player's from now and ends his timed effects (R2-ENGINE-6260).
 func (w *World) takeRune(i, team int) {
 	e := w.entities[i]
 	if w.team(e.Owner) == team {
@@ -191,17 +201,19 @@ func (w *World) takeRune(i, team int) {
 		w.noteRune(RuneAtStart, team, e.Owner)
 		return
 	}
-	w.score.Runes[team] = runeState{Laid: true, Held: true, Carrier: e.ID}
+	w.score.Runes[team] = runeState{Laid: true, Held: true, Carrier: e.Owner}
 	w.noteRune(RuneTaken, team, e.Owner)
 	w.expireBodyAttachments(e.ID)
 }
 
-// carriesRune reports whether a unit of player carries a rune.
+// CarriesRune reports whether player carries the rune of team.
+func (w *World) CarriesRune(player uint32, team int) bool {
+	r := w.score.Runes[team]
+	return r.Held && r.Carrier == player
+}
+
 func (w *World) carriesRune(player uint32) bool {
-	return slices.ContainsFunc(w.score.Runes[:], func(r runeState) bool {
-		i := indexOfEntity(w.entities, r.Carrier)
-		return r.Held && i >= 0 && w.entities[i].Owner == player
-	})
+	return w.CarriesRune(player, 0) || w.CarriesRune(player, 1)
 }
 
 // runeStopsCast reports a Teleport, a Stone Curse or an Invisibility cast by
@@ -213,10 +225,11 @@ func (w *World) runeStopsCast(ci int, rule SpellRule) bool {
 		w.hasRunes() && w.carriesRune(w.entities[ci].Owner)
 }
 
-// dropRune puts the rune fallen entity i carried where his bag falls.
+// dropRune puts the rune the player of fallen entity i carries where its bag
+// falls, whichever of his units took it (R2-ENGINE-6260).
 func (w *World) dropRune(i int) {
-	for t, r := range w.score.Runes {
-		if !r.Held || r.Carrier != w.entities[i].ID {
+	for t := range w.score.Runes {
+		if !w.CarriesRune(w.entities[i].Owner, t) {
 			continue
 		}
 		w.noteRune(RuneLost, t, w.entities[i].Owner)
@@ -231,10 +244,10 @@ func (w *World) dropRune(i int) {
 	}
 }
 
-// runePass is the runes' step of the world pass, each 16 ticks: a carrier at
-// his own team's start cell brings the rune home for the setting's points to
-// each player of his team and to the team, and a rune whose carrier is gone,
-// or that lay too long, goes home (R2-ENGINE-5863).
+// runePass is the runes' step of the world pass, each 16 ticks: the hero of a
+// carrier at his own team's start cell brings the rune home for the setting's
+// points to each player of his team and to the team, and a rune whose carrier
+// has no unit left, or that lay too long, goes home (R2-ENGINE-5863).
 func (w *World) runePass() {
 	if !w.hasRunes() {
 		return
@@ -250,26 +263,22 @@ func (w *World) runePass() {
 		if !r.Held {
 			continue
 		}
-		i := indexOfEntity(w.entities, r.Carrier)
-		if i < 0 {
+		if !slices.ContainsFunc(w.entities, func(e Entity) bool { return e.Owner == r.Carrier && !terminalRegistryActor(&e) }) {
 			w.sendRuneHome(t)
 			w.noteRune(RuneAtStart, t, 0)
 			continue
 		}
-		e, side := w.entities[i], 1-t
-		if !e.Alive() {
-			// A falling carrier keeps the rune until his teardown.
-			if terminalRegistryActor(&e) {
-				w.dropRune(i)
-			}
+		side := 1 - t
+		heroes, start := w.BoundarySurvivors(r.Carrier), w.build.StartCells[side]
+		if len(heroes) == 0 {
 			continue
 		}
-		start := w.build.StartCells[side]
+		e := w.entities[indexOfEntity(w.entities, heroes[0])]
 		if max(e.X-start.X, start.X-e.X, e.Y-start.Y, start.Y-e.Y) >= runeReach {
 			continue
 		}
 		w.sendRuneHome(t)
-		w.noteRune(RuneScored, t, e.Owner)
+		w.noteRune(RuneScored, t, r.Carrier)
 		w.score.Teams[side] += w.build.FlagScore
 		for _, player := range w.HumanOwners() {
 			if w.team(player) == side {

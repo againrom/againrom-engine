@@ -841,7 +841,8 @@ func newInstallResources(in installInputs) (InstallResources, error) {
 		// ground; a projectile sheet is what a cast looks like, and the font's
 		// rule applies — a mission does not fail to open over a cosmetic asset.
 		// An install with no projectile registry draws no spell art and starts.
-		Projectiles: loadProjectilesOrNil(archives.Containers, data.SpellPresentationNamed(archives.Game().Edition().Spells).Game),
+		Projectiles: withRuneFlags(loadProjectilesOrNil(archives.Containers, data.SpellPresentationNamed(archives.Game().Edition().Spells).Game),
+			archives.artSource(), screens),
 		// Off the CONTAINER FILESYSTEM's enumeration, filtered to the scenario
 		// identity, rather than off a scan of the scenario handle: the campaign
 		// maps are addressed like every other entry in the set. Every container

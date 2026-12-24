@@ -224,7 +224,7 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 		captions: gameOptionCaptions{label: "Loot dots on minimap"}},
 	ui.GameOptionMessageColours: {initial: fixedValue(0),
 		graphics: &graphicsFlag{field: func(g *ui.GraphicsOptions) *bool { return &g.PlayerColourLines }},
-		captions: gameOptionCaptions{label: "Alt. message colors"}},
+		captions: gameOptionCaptions{patch: patchSlotMessageColours + 2}},
 	ui.GameOptionNames: {initial: fixedValue(1),
 		graphics: &graphicsFlag{field: func(g *ui.GraphicsOptions) *bool { return &g.HideNames }, hides: true},
 		captions: gameOptionCaptions{label: "Names over units"}},

@@ -364,6 +364,7 @@ func (mw *mapWorld) healSpriteDraws() []ui.HealSprite {
 func (mw *mapWorld) boltDraws(ents []sim.Entity) []ui.SpellBolt {
 	out := mw.savedProjectileScene(true)
 	out = append(out, mw.burningSceneryDraws()...)
+	out = append(out, mw.sackFlags()...)
 	return append(out, mw.areaEffectDraws(mw.world.CellEffects(), ents)...)
 }
 

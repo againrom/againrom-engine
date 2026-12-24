@@ -137,18 +137,8 @@ func (v *Viewer) unitLabelPlacements() []numeralPlacement {
 			break
 		}
 		l := &v.unitLabels[i]
-		e, ok := v.entityByID(l.ID)
-		if !ok || e.Life == LifeDead || !v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
-			continue
-		}
-		bar, ok := terrain.StatusBarRect(terrain.HealthBar, e.Cell.X, e.Cell.Y, v.grid.Width, v.grid.Height, e.Art)
+		r, ok := v.overUnit(l.ID, 1, 2)
 		if !ok {
-			continue
-		}
-		bar = bar.Add(v.entityShift(e))
-		top := image.Pt(bar.Min.X+bar.Dx()/2, bar.Min.Y)
-		r, vis := v.placeArm(e.Cell, image.Rectangle{Min: top, Max: top.Add(image.Pt(1, 1))})
-		if !vis {
 			continue
 		}
 		lf := v.unitLabelFont()
@@ -166,7 +156,57 @@ func (v *Viewer) unitLabelPlacements() []numeralPlacement {
 		at := image.Pt(int(r.X)-l.pic.Bounds().Dx()/2, int(r.Y)-above)
 		out = append(out, numeralPlacement{Pic: l.pic, At: at, Blit: l.blit, Calls: l.calls})
 	}
-	return append(out, v.groupBadgePlacements()...)
+	return append(append(out, v.unitFlagPlacements()...), v.groupBadgePlacements()...)
+}
+
+// overUnit is the screen point num/den along the top line of a living, visible
+// unit's health bar.
+func (v *Viewer) overUnit(id uint32, num, den int) (screenRect, bool) {
+	e, ok := v.entityByID(id)
+	if !ok || e.Life == LifeDead || !v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
+		return screenRect{}, false
+	}
+	bar, ok := terrain.StatusBarRect(terrain.HealthBar, e.Cell.X, e.Cell.Y, v.grid.Width, v.grid.Height, e.Art)
+	if !ok {
+		return screenRect{}, false
+	}
+	bar = bar.Add(v.entityShift(e))
+	top := image.Pt(bar.Min.X+bar.Dx()*num/den, bar.Min.Y)
+	return v.placeArm(e.Cell, image.Rectangle{Min: top, Max: top.Add(image.Pt(1, 1))})
+}
+
+// UnitFlag is a picture over one unit, its corner At from the right end of the
+// unit's top line.
+type UnitFlag struct {
+	ID    uint32
+	Frame *terrain.EffectFrame
+	At    image.Point
+}
+
+// SetUnitFlags sets the pictures over the map's units, in drawing order.
+func (v *Viewer) SetUnitFlags(flags []UnitFlag) { v.unitFlags = flags }
+
+// UnitFlags are the pictures the view holds over units.
+func (v *Viewer) UnitFlags() []UnitFlag { return v.unitFlags }
+
+func (v *Viewer) unitFlagPlacements() []numeralPlacement {
+	var out []numeralPlacement
+	for _, f := range v.unitFlags {
+		r, ok := v.overUnit(f.ID, 1, 1)
+		if !ok {
+			continue
+		}
+		pic := v.flagPics[f.Frame]
+		if pic == nil {
+			if v.flagPics == nil {
+				v.flagPics = map[*terrain.EffectFrame]*image.RGBA{}
+			}
+			pic = f.Frame.RGBA()
+			v.flagPics[f.Frame] = pic
+		}
+		out = append(out, numeralPlacement{Pic: pic, At: image.Pt(int(r.X), int(r.Y)).Add(f.At)})
+	}
+	return out
 }
 
 // groupDigit is the lowest group that holds unit id, "" for none.

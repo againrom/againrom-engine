@@ -9,6 +9,7 @@ import (
 
 	"againrom/pkg/formats/a2c"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/render/terrain"
 	"againrom/pkg/sim"
 )
 
@@ -61,8 +62,8 @@ func runeCell(mw *mapWorld, team int) (sim.CellPoint, bool) {
 
 // Two engines play teamplay by the founder's points for a rune: each hero
 // starts at his team's cell, the runes appear when both players are ready, the
-// host carries the other team's rune home for his and his team's points, and a
-// carrier who falls leaves the rune in his bag. The points begin at the
+// host carries the other team's rune home for his and his team's points under
+// its picture, and a carrier who falls leaves the rune in his bag. The points begin at the
 // character file's and are written to it. Both machines hold one World.
 func TestNetworkSessionCarriesARuneHome(t *testing.T) {
 	starts := [2]sim.CellPoint{{X: 16, Y: 16}, {X: 34, Y: 16}}
@@ -107,7 +108,20 @@ func TestNetworkSessionCarriesARuneHome(t *testing.T) {
 		host.pending = append(host.pending, sim.PickUp(hero, starts[1]))
 		until("the taking", func(mw *mapWorld) bool { _, ok := runeCell(mw, 1); return !ok })
 	}
+	flags := func(what string, ground, over int) {
+		t.Helper()
+		for i, f := range s.f {
+			f.live.projectiles = &terrain.EffectSet{Flags: [2]*terrain.EffectSheet{{Frames: []*terrain.EffectFrame{{}}}, {Frames: []*terrain.EffectFrame{{}}}}}
+			f.live.push()
+			carried := f.live.view.UnitFlags()
+			if lying := f.live.sackFlags(); len(lying) != ground || len(carried) != over || over != 0 && carried[0].ID != uint32(hero) {
+				t.Errorf("%s: peer %d draws %d runes on the ground and %+v over units", what, i, len(lying), carried)
+			}
+		}
+	}
+	flags("the start", 2, 0)
 	take()
+	flags("the taking", 1, 1)
 	host.pending = append(host.pending, sim.MoveTo(hero, starts[0]))
 	until("the rune's way home", func(mw *mapWorld) bool { return mw.world.TeamScore(0) != 0 })
 	for i, f := range s.f {

@@ -335,7 +335,7 @@ type numeralPlacement struct {
 // not two, and it is also what the original does with the record it declines to
 // draw.
 func (v *Viewer) numeralPlacements() []numeralPlacement {
-	if len(v.numerals) == 0 && len(v.unitLabels) == 0 && !v.hasGroupBadges() {
+	if len(v.numerals) == 0 && len(v.unitLabels) == 0 && len(v.unitFlags) == 0 && !v.hasGroupBadges() {
 		return nil
 	}
 	// The unit labels go first, so a figure rises over them.

@@ -24,6 +24,21 @@ type SnapshotActorManifest struct {
 	Version         uint32
 	Actors          []SnapshotActor
 	NativeNamesOnly bool
+	// Departed are the loaded actors whose kept bodies left the field: their
+	// records keep the loaded name (SAV-DEADLOAD-125).
+	Departed []SnapshotActor `json:",omitempty"`
+}
+
+// departedName is the loaded name of an actor that left the field.
+func (m *SnapshotActorManifest) departedName(id sim.EntityID) (string, bool) {
+	if m == nil {
+		return "", false
+	}
+	i := slices.IndexFunc(m.Departed, func(a SnapshotActor) bool { return a.ID == id })
+	if i < 0 {
+		return "", false
+	}
+	return m.Departed[i].Name, true
 }
 
 func cloneActorManifest(in *SnapshotActorManifest) *SnapshotActorManifest {
@@ -32,6 +47,7 @@ func cloneActorManifest(in *SnapshotActorManifest) *SnapshotActorManifest {
 	}
 	out := *in
 	out.Actors = append([]SnapshotActor(nil), in.Actors...)
+	out.Departed = slices.Clone(in.Departed)
 	return &out
 }
 
@@ -83,6 +99,12 @@ func validateActorManifest(in *SnapshotActorManifest, world *sim.World) error {
 			return fmt.Errorf("saved actor manifest omits entity %d", e.ID)
 		}
 	}
+	for _, actor := range in.Departed {
+		if seen[actor.ID] || strings.ContainsRune(actor.Name, '\x00') || len(actor.Name) > 4096 {
+			return fmt.Errorf("saved actor manifest has an unsupported departed entity %d", actor.ID)
+		}
+		seen[actor.ID] = true
+	}
 	return nil
 }
 
@@ -126,6 +148,14 @@ func snapshotActorManifest(in *SnapshotActorManifest, world *sim.World) (*Snapsh
 	}
 	out := cloneActorManifest(in)
 	out.Actors = slices.DeleteFunc(out.Actors, func(actor SnapshotActor) bool { return !live[actor.ID] })
+	if out.Departed = nil; len(out.Actors) != len(in.Actors) || len(in.Departed) != 0 {
+		bodies := departedActors(world)
+		for _, actor := range slices.Concat(in.Departed, in.Actors) {
+			if body, held := bodies[actor.ID]; held && !live[actor.ID] && body.Body.SourceBinding.Class != 0 {
+				out.Departed = append(out.Departed, actor)
+			}
+		}
+	}
 	if err := validateActorManifest(out, world); err != nil {
 		return nil, err
 	}

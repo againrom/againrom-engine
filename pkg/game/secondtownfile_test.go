@@ -405,17 +405,56 @@ func TestSecondMissionFileLoadKeepsTheJoinedCompanion(t *testing.T) {
 	}
 }
 
-// The victory of that mission carries the companion home as identity 22.
+// The victory of that mission carries the companion home as identity 22. A
+// timed effect, which the first game check of a return refuses, sets nobody
+// aside here: the town SAVE holds the bytes of his record that no rule sets,
+// and so does the resave of its LOAD (R2-ENGINE-6253).
 func TestSecondMissionFileVictoryCarriesTheCompanionHome(t *testing.T) {
-	f, app := identityMissionLoad(t)
+	record := identityMissionRecord()
+	record.unnamed = [2]byte{0x5a, 0xa5}
+	f, app := identityMissionLoadOf(t, secondMissionContent{font: true, mission: 30}, identityMissionFile(record))
 	secondContinuedWin(t, f, app)
+	id := f.live.mission.ids[slices.IndexFunc(f.live.mission.party, func(m mapload.PartyMember) bool { return m.ID == "npc:22" })]
+	if !f.live.world.RestorePotionEffect(id, sim.ActiveEffect{Target: id, Kind: sim.EffectHealthRegeneration, Mode: sim.EffectDuration, Magnitude: 5, Remaining: 40}) {
+		t.Fatal("the fixture effect was refused")
+	}
 	if err := app.HeadlessActivate("notice"); err != nil {
 		t.Fatal(err)
 	}
 	if f.live != nil {
 		t.Fatal("the victory left the party in the mission")
 	}
-	if got := carriedIdentities(f.Carried, f.Table); !slices.Equal(got, []int{21, 22}) {
-		t.Fatalf("the party home carries identities %v, want 21 and 22", got)
+	if got := carriedIdentities(f.Carried, f.Table); !slices.Equal(got, []int{21, 22}) || f.originalCity != nil {
+		t.Fatalf("the party home carries identities %v, want 21 and 22 and no return check (%v)", got, f.originalCity)
+	}
+	screen := f.TownScreen().(*townScreen)
+	secondMapFixturePoints(screen)
+	if !slices.Contains(f.Town.second.available, partyPlace{2, 2}) {
+		f.Town.second.available = append(f.Town.second.available, partyPlace{2, 2})
+	}
+	if err := secondMapTravel(app, screen, partyPlace{2, 2}); err != nil {
+		t.Fatal(err, app.HeadlessMessage(), f.Town.second.available, f.Town.second.current)
+	}
+	raw := exportTown(t, f)
+	cold := secondMissionFrontOf(t, secondMissionContent{font: true, mission: 30})
+	cold.Table = f.Table
+	if _, town, err := cold.RestoreOriginal(raw); err != nil || !town {
+		t.Fatal("cold town LOAD", town, err)
+	}
+	for name, file := range map[string][]byte{"the town SAVE": raw, "the resave": exportTown(t, cold)} {
+		doc, err := sav.DecodeDocumentData(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		held := map[uint32][2]byte{}
+		for i := range doc.Objects {
+			if r := &doc.Objects[i]; r.Class == "Human" {
+				who, _ := savedStructureValue(r, "U148")
+				held[who] = [2]byte(documentRawBytes(t, r, "UD4")[40:])
+			}
+		}
+		if len(held) != 2 || held[21] != [2]byte{} || held[22] != record.unnamed {
+			t.Fatalf("%s: the records hold %#x by identity, want %#x for the companion alone", name, held, record.unnamed)
+		}
 	}
 }

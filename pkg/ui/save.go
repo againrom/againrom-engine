@@ -286,6 +286,9 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 	switch action {
 	case gameMenuReturn:
 		f.closeGameMenu()
+	case gameMenuShowRoundList:
+		f.closeGameMenu()
+		f.viewer.RequestRoundResult(f.viewer.score.List)
 	case gameMenuOptionsCancel:
 		f.closeGameMenu()
 	case gameMenuTimedAutosave:

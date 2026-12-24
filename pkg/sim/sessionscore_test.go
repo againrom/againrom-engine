@@ -6,14 +6,16 @@ import (
 
 // testRuneCarrier has a hero take the enemy's rune with a scroll beside it:
 // neither the scroll nor his three refused spells act, others still do. The
-// rune falls with him and goes home by itself once it lay too long.
+// return counts at the hero's cell alone, the rune falls with any unit of his
+// player and goes home by itself once it lay too long.
 func testRuneCarrier(t *testing.T, carrier, other uint32) {
 	t.Helper()
 	haste := secondRow(SpellRule{ID: 21, TargetsUnit: true, SpellDuration: 5, EffectKind: EffectSpeed, EffectMode: EffectDuration})
 	haste.Arm = 24
-	a, b := spEnt(1, 12, 12), spEnt(2, 6, 6)
-	a.Owner, b.Owner = carrier, other
-	w := spSecondWorld(t, 1, []SpellRule{haste}, a, b)
+	a, b, hired := spEnt(1, 12, 12), spEnt(2, 6, 6), spEnt(3, 2, 3)
+	a.Owner, b.Owner, hired.Owner = carrier, other, carrier
+	a.TypeID, b.TypeID, hired.TypeID = HumanTypeID, HumanTypeID, PersistHigh
+	w := spSecondWorld(t, 1, []SpellRule{haste}, a, b, hired)
 	w.SeatHuman(carrier)
 	w.SeatHuman(other)
 	w.build = BuildRules{SessionRounds: true, SessionMap: true, SessionPickupActs: true, GameType: GameTeamplay, FlagScore: 5,
@@ -31,7 +33,7 @@ func testRuneCarrier(t *testing.T, carrier, other uint32) {
 	w.markReady(carrier)
 	w.markReady(other)
 	w.pourSack(12, 12, 0, []ItemInstance{{Code: 0x0e01, Kind: 4, Effects: []ItemEffect{{Kind: 41, Operand: 21 | 50<<16}}}})
-	if _, outcome := w.PickUpSackUnderfoot(1); outcome != SackPickupTaken || w.score.Runes[1] != (runeState{Laid: true, Held: true, Carrier: 1}) {
+	if _, outcome := w.PickUpSackUnderfoot(1); outcome != SackPickupTaken || w.score.Runes[1] != (runeState{Laid: true, Held: true, Carrier: carrier}) {
 		t.Fatalf("the taking: outcome %v, runes %+v", outcome, w.score.Runes)
 	}
 	if bag, _ := w.Carried(1); len(bag) != 0 || len(w.attached) != 0 {
@@ -54,8 +56,12 @@ func testRuneCarrier(t *testing.T, carrier, other uint32) {
 		}
 		return CellPoint{}, false
 	}
-	w.entities[0].X, w.entities[0].Y, w.entities[0].HP = 8, 8, -50
-	awardKills(w, 1)
+	w.runePass()
+	if w.score.Teams != [2]int32{} || !w.score.Runes[1].Held {
+		t.Errorf("the hired unit at the start cell scored %v", w.score.Teams)
+	}
+	w.entities[2].X, w.entities[2].Y, w.entities[2].HP = 8, 8, -50
+	awardKills(w, 3)
 	for range runeLooseLimit {
 		w.runePass()
 	}

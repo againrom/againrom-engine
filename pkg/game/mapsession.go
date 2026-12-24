@@ -571,7 +571,7 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 		}
 	}
 	gains.kills = func(block []byte) []byte {
-		return raisedKillGrades(ms.World, ms.World.PlayerDiaryEntries(slot), block, f.Table)
+		return raisedKillGrades(ms.World.PlayerDiaryEntries(slot), block, f.Table)
 	}
 	gains.items, gains.hero = partyItems(party[0], f.Table), &party[0]
 	// Every character write sets the time of the last write first, and a write

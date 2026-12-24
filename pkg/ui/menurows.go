@@ -34,6 +34,7 @@ const (
 	menuWordAbort
 	menuWordReturn
 	menuWordKeys
+	menuWordRoundList
 )
 
 func (w Words) menuWord(k menuWord) string {
@@ -54,6 +55,8 @@ func (w Words) menuWord(k menuWord) string {
 		return w.MenuEndQuest
 	case menuWordAbort:
 		return w.MenuAbort
+	case menuWordRoundList:
+		return w.RoundList
 	case menuWordKeys:
 		return w.Engine.Text("menu.keys") // UTF-8; the flow converts it
 	}
@@ -74,6 +77,8 @@ const (
 	menuRowTownSave
 	menuRowSaves
 	menuRowCampaignSaves
+	menuRowArena
+	menuRowNoArena
 )
 
 type gameMenuRowState struct {
@@ -81,6 +86,8 @@ type gameMenuRowState struct {
 	// townSaveClosed is the town Save row's save point closed.
 	townSaveClosed bool
 	session        bool
+	// arena is a session with a list of players by score.
+	arena bool
 }
 
 func (s gameMenuRowState) holds(c menuRowCondition) bool {
@@ -101,6 +108,10 @@ func (s gameMenuRowState) holds(c menuRowCondition) bool {
 		return !s.session
 	case menuRowCampaignSaves:
 		return s.campaign && !s.session
+	case menuRowArena:
+		return s.arena
+	case menuRowNoArena:
+		return !s.arena
 	}
 	return true
 }
@@ -109,7 +120,8 @@ func (s gameMenuRowState) holds(c menuRowCondition) bool {
 // the campaign boolean (the pair is exclusive, R2-ENGINE-2712), and a
 // multiplayer session Diplomacy, as the second game's session menu shows it;
 // quest objectives keeps the inert immediate M
-// behind its `~Q`, and the town's Abort Game the immediate E (MENU-KEY-013).
+// behind its `~Q` and gives its place to the arena's list with the key C
+// (R2-ENGINE-6259), and the town's Abort Game the immediate E (MENU-KEY-013).
 // The town (MENU-ITEM-012) puts Save before Load. Keys is the engine's row
 // (DIV-4939); the second game's mission shares these rows.
 var firstGameMenuRows = GameMenuRows{
@@ -120,7 +132,8 @@ var firstGameMenuRows = GameMenuRows{
 		{menuWordGameOptions, 'O', gameMenuGameOptions, menuRowAlways, menuRowAlways},
 		{menuWordSoundOptions, 'N', gameMenuSoundOptions, menuRowAlways, menuRowCanSound},
 		{menuWordKeys, 'K', gameMenuKeys, menuRowAlways, menuRowAlways},
-		{menuWordQuestObjectives, 'M', gameMenuQuestObjectives, menuRowAlways, menuRowCampaign},
+		{menuWordQuestObjectives, 'M', gameMenuQuestObjectives, menuRowNoArena, menuRowCampaign},
+		{menuWordRoundList, menuKeyFixed | 'C', gameMenuShowRoundList, menuRowArena, menuRowAlways},
 		{menuWordEndQuest, 'E', gameMenuEndQuest, menuRowAlways, menuRowAlways},
 		{menuWordReturn, 'R', gameMenuReturn, menuRowAlways, menuRowAlways},
 	},

@@ -384,6 +384,20 @@ func TestMessageLogDrawsTextAndShadowAtTheOriginalGeometry(t *testing.T) {
 	if painted != 2*2*(15+15) {
 		t.Errorf("%d painted pixels, want %d: nothing beyond faces and shadows", painted, 2*2*(15+15))
 	}
+	// The alternative colours: a chat line by its kind, the sides' inks kept.
+	v = originalViewer(t, 32, 32)
+	v.SetGraphicsOptions(GraphicsOptions{PlayerColourLines: true})
+	shades := originalShades()
+	for l, want := range map[MessageLine]color.RGBA{
+		{Ink: MessageWhite}: v.lit(shades[2]), {Ink: MessageGrey}: v.lit(shades[7]),
+		{Ink: MessageRed}: v.lit(shades[2]), {Ink: MessageBlue}: v.lit(shades[0]),
+		{Ink: PlayerInk(3), Chat: ChatPlain}: {R: 255, G: 255, B: 64, A: 255}, {Ink: PlayerInk(3), Chat: ChatAllies}: v.lit(shades[4]),
+		{Ink: PlayerInk(3), Chat: ChatOne}: v.lit(shades[1]), {Ink: PlayerInk(3), Chat: ChatShout}: v.lit(shades[0]),
+	} {
+		if got, ok := v.lineShade(l); !ok || got != want {
+			t.Errorf("the line %+v draws in %v, want %v", l, got, want)
+		}
+	}
 }
 
 // The picture is composed again when the lines or the font change, and only

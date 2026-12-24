@@ -51,16 +51,3 @@ func TestSecondGameKillCountCapsAtFourteenAndGradesSeven(t *testing.T) {
 		}
 	}
 }
-
-// A second-game decode folds a look's counts to the second game's cap.
-func TestSecondGameFoldCapsAtFourteen(t *testing.T) {
-	w := diaryWorld(t, nil, diaryHero(1))
-	w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
-	w.SetDiaryFold(map[uint16]uint16{70: 68})
-	got := w.FoldDiaryLooks([]SavedDiary{{Owner: SavedDiaryOwner{Player: true}, Length: 119, Entries: []SavedDiaryEntry{
-		{Index: 68, Count: 9, Remaining: 1015}, {Index: 70, Count: 9, Remaining: 1015},
-	}}})
-	if e := got[0].Entries; len(e) != 1 || e[0].Index != 68 || e[0].Count != 14 {
-		t.Fatalf("folded entries %+v, want one entry at row 68 with count 14", e)
-	}
-}

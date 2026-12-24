@@ -94,8 +94,10 @@ const (
 	gameMenuKeys
 	gameMenuKeyList
 	gameMenuKeyDefaults
-	// gameMenuRoundList is the result window's list of players.
+	// gameMenuRoundList is the result window's list of players;
+	// gameMenuShowRoundList opens that window.
 	gameMenuRoundList
+	gameMenuShowRoundList
 	// gameMenuDiplomacyMark toggles the Diplomacy Settings checkbox its row's
 	// Mark names.
 	gameMenuDiplomacyMark

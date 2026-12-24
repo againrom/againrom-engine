@@ -15,8 +15,7 @@ func diaryRows(t *Table) int {
 	return t.Units.Len()
 }
 
-// firstLookRow is the first Units row that shares row's type and face, the row
-// one look is counted under; zero when row is its own first or the table
+// firstLookRow is the first Units row that shares row's type and face; zero when row is its own first or the table
 // holds no pair for it. Rows of one look repeat only where a table lists a look
 // twice.
 func firstLookRow(t *Table, row int) uint16 {
@@ -54,6 +53,46 @@ func DiaryFold(t *Table) map[uint16]uint16 {
 	return out
 }
 
+// diaryCounted maps every named Units row whose kills are counted under another
+// row to that one: the first row of its server id, or of its look's when the
+// row has none (R2-ENGINE-772, DIV-4990). The first game counts by look.
+func diaryCounted(t *Table) map[uint16]uint16 {
+	if t == nil || t.Units == nil {
+		return nil
+	}
+	byID := map[int32]uint16{}
+	keyed := func(row int) (int32, bool) {
+		if t.ClassPlacementFields() || !serverKeyed(t, row) {
+			return 0, false
+		}
+		return data.UnitServerID(t.Units.EntryParams(row))
+	}
+	var out map[uint16]uint16
+	for row := 1; row < t.Units.Len() && row <= maxTokenRow; row++ {
+		if t.Units.EntryName(row) == "" {
+			continue
+		}
+		to := uint16(row)
+		id, ok := keyed(row)
+		if first := firstLookRow(t, row); !ok && first != 0 {
+			to = first
+			id, ok = keyed(int(first))
+		}
+		if held, taken := byID[id]; ok && taken {
+			to = held
+		} else if ok {
+			byID[id] = to
+		}
+		if to != uint16(row) {
+			if out == nil {
+				out = map[uint16]uint16{}
+			}
+			out[uint16(row)] = to
+		}
+	}
+	return out
+}
+
 // diaryUnits names the definition row and face each placement resolved to, keyed
 // by the map unit id the placement carries.
 func diaryUnits(units []alm.Unit, t *Table) map[uint16]sim.DiaryUnit {
@@ -74,12 +113,11 @@ func diaryUnits(units []alm.Unit, t *Table) map[uint16]sim.DiaryUnit {
 }
 
 func diaryUnit(t *Table, row int, face uint8) sim.DiaryUnit {
-	first := firstLookRow(t, row)
 	key := row
-	if first != 0 {
+	if first := firstLookRow(t, row); first != 0 {
 		key = int(first)
 	}
-	return sim.DiaryUnit{Row: uint16(row), Face: face, First: first, NoServerKey: !serverKeyed(t, key)}
+	return sim.DiaryUnit{Row: uint16(row), Face: face, NoServerKey: !serverKeyed(t, key)}
 }
 
 // diaryTypes names the Units row of each creature type a body made in play has,

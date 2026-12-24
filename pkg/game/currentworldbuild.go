@@ -240,6 +240,9 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 		if _, isParty := party[e.ID]; !isParty && e.SourceBinding.Class == 0 && !keepsRecordName(e, placement, t) {
 			name = ""
 		}
+		if loaded, held := s.ActorManifest.departedName(e.ID); held {
+			name = loaded
+		}
 		if retained != nil {
 			basis.SourceBinding.Identity, basis.SourceBinding.Class = retained.Source.Identity, retained.Source.Class
 		}

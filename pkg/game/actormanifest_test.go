@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"testing"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/terrain"
@@ -143,12 +144,36 @@ func TestActorManifestLateRefusalDoesNotPublishMetadata(t *testing.T) {
 	}
 }
 
+// An actor gone without a body leaves no row; one whose kept body left the
+// field keeps his loaded name for his record, through a second snapshot too.
 func TestActorManifestOmitsRemovedActorsWithoutAliasing(t *testing.T) {
-	w := actorManifestWorld1111(t, []sim.Entity{{ID: 4, HP: 9, MaxHP: 31}})
-	in := &SnapshotActorManifest{Version: 1, Actors: []SnapshotActor{{ID: 4}, {ID: 17}}}
+	entities := []sim.Entity{{ID: 4, HP: 9, MaxHP: 31},
+		{ID: 9, Class: 35, TypeID: 35, X: 4, Y: 4, Owner: 3, HP: 30, MaxHP: 50, Speed: 10, TokenSize: 1, DyingTime: 4, Capacity: data.UnitCapacity()}}
+	for i := range entities {
+		entities[i].SourceBinding = sim.SourceBinding{Class: 1, Identity: uint32(0x100 + i), ArchiveIndex: uint16(i + 1), TypeID: 35, TokenRow: 4, Face: 3}
+		entities[i].ActorLoad = sim.ActorLoad{Present: true, Source: sim.SourceActor{Class: 1, TypeID: 35}}
+	}
+	w, err := sim.NewWorld(17, sim.Bounds{Width: 8, Height: 8}, sim.ModeCanonical, make([]byte, 64), entities)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := &SnapshotActorManifest{Version: 1, Actors: []SnapshotActor{{ID: 4}, {ID: 9, Name: "Snoot"}, {ID: 17}}}
+	if err := w.HeadlessKill(9); err != nil {
+		t.Fatal(err)
+	}
+	for n := 0; len(w.Entities()) != 1; n++ {
+		if n > 60000 {
+			t.Fatal("the body did not leave the field")
+		}
+		sim.Step(w, nil)
+	}
 	got, err := snapshotActorManifest(in, w)
-	if err != nil || len(got.Actors) != 1 || len(in.Actors) != 2 {
+	if err != nil || len(got.Actors) != 1 || len(in.Actors) != 3 {
 		t.Fatalf("snapshot: %+v %v", got, err)
+	}
+	again, err := snapshotActorManifest(got, w)
+	if name, held := again.departedName(9); err != nil || !held || name != "Snoot" || len(again.Departed) != 1 {
+		t.Fatalf("a second snapshot names the departed %+v: %v", again.Departed, err)
 	}
 	got.Actors[0].Name = "changed"
 	if in.Actors[0].Name != "" {

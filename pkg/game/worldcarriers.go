@@ -599,7 +599,7 @@ func seatTownDiaries(c carrierSeat) error {
 		}
 	}
 	slices.SortFunc(rows, func(a, b sim.SavedDiary) int { return sim.CompareSavedDiaryOwners(a.Owner, b.Owner) })
-	c.ms.World.SetSavedDiaries(c.ms.World.FoldDiaryLooks(rows))
+	c.ms.World.SetSavedDiaries(rows)
 	return nil
 }
 

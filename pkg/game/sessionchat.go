@@ -47,33 +47,41 @@ func (mw *mapWorld) takeSessionChat() {
 // showChat posts the line of the player in slot from when the local player
 // hears it.
 func (mw *mapWorld) showChat(from uint32, line string) bool {
-	text, heard := mw.heardChat(from, EncodeInstallText(line, mw.view.TextSelector()))
-	if heard {
-		mw.view.PostPlayerMessage(mw.cheatDisplayPlayerName(from)+": "+text, from, consoleLineLife)
+	text, kind := mw.heardChat(from, EncodeInstallText(line, mw.view.TextSelector()))
+	if kind == 0 {
+		return false
 	}
-	return heard
+	mw.view.PostPlayerMessage(mw.cheatDisplayPlayerName(from)+": "+text, from, kind, consoleLineLife)
+	return true
 }
 
-// heardChat is what the local player reads of a session line: all hear a plain
-// one and =text, -text the speaker's allies, -nametext the first player so
-// named; the speaker hears each (R2-ENGINE-6053). No server setting shortens
-// the reach of a plain line or spaces the shouts.
-func (mw *mapWorld) heardChat(from uint32, line string) (string, bool) {
+// heardChat is what the local player reads of a session line and its kind, zero
+// for a line he does not hear: all hear a plain one and =text, -text the
+// speaker's allies, -nametext the first player so named; the speaker hears
+// each (R2-ENGINE-6053). No server setting shortens the reach of a plain line
+// or spaces the shouts.
+func (mw *mapWorld) heardChat(from uint32, line string) (string, ui.ChatKind) {
+	heardAs := func(kind ui.ChatKind, text string, heard bool) (string, ui.ChatKind) {
+		if text == "" || !heard {
+			kind = 0
+		}
+		return text, kind
+	}
 	if mw.lockstep == nil || line == "" {
-		return line, line != ""
+		return heardAs(ui.ChatPlain, line, true)
 	}
 	switch line[0] {
 	case '=':
-		return line[1:], len(line) > 1
+		return heardAs(ui.ChatShout, line[1:], true)
 	case '-':
 		text, own := line[1:], from == mw.localSlot
 		for _, slot := range mw.lockstep.players {
 			name := mw.cheatDisplayPlayerName(slot)
 			if rest, named := strings.CutPrefix(text, name); named && name != "" {
-				return rest, rest != "" && (own || slot == mw.localSlot)
+				return heardAs(ui.ChatOne, rest, own || slot == mw.localSlot)
 			}
 		}
-		return text, text != "" && (own || mw.world.Relations().Byte(from, mw.localSlot)&alliedRelation != 0)
+		return heardAs(ui.ChatAllies, text, own || mw.world.Relations().Byte(from, mw.localSlot)&alliedRelation != 0)
 	}
-	return line, true
+	return heardAs(ui.ChatPlain, line, true)
 }

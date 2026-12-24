@@ -27,6 +27,25 @@ const (
 	messagePlayerInk
 )
 
+// ChatKind is whom a chat line speaks to; zero is no chat line.
+type ChatKind uint8
+
+const (
+	ChatPlain ChatKind = iota + 1
+	ChatAllies
+	ChatOne
+	ChatShout
+)
+
+// The alternative message colours (R2-ENGINE-6258): the player colour rows of
+// a chat line by its kind and of any other line by its ink, and the yellow of
+// a plain chat line. The two sides' inks stay.
+var (
+	alternativeChatRows = map[ChatKind]int{ChatAllies: 4, ChatOne: 1, ChatShout: 0}
+	alternativeInkRows  = map[MessageInk]int{MessageWhite: 2, MessageGrey: 7}
+	alternativePlain    = color.RGBA{R: 255, G: 255, B: 64, A: 255}
+)
+
 // messageInkColor is the colour whose text.Shade ramp is ink's: level k of
 // white is 17k in every channel and of grey 14k (MISSION-MSGLINE-056).
 func messageInkColor(ink MessageInk) color.RGBA {
@@ -46,9 +65,6 @@ const (
 	// lines, and messageShadow is the offset of the shadow behind a line.
 	messageLinePad = 2
 	messageShadow  = 1
-	// messageAlternativeRow is the player colour row of the alternative
-	// message colours.
-	messageAlternativeRow = 2
 	// messageViewSnap is the row height the view's bottom snaps down to
 	// before the capacity is taken from it (MISSION-MSGLINE-057).
 	messageViewSnap = 32
@@ -65,6 +81,7 @@ type MessageLine struct {
 	Text string
 	Ink  MessageInk
 	Life time.Duration
+	Chat ChatKind
 	// slot is the setting notice slot whose later post replaces this line,
 	// zero for a line nothing replaces.
 	slot int
@@ -88,17 +105,17 @@ type messageList struct {
 // line restarts its clock.
 func (v *Viewer) SetMessageRestart(any bool) { v.messages.anyRestarts = any }
 
-// post appends pieces, each with the post's ink and life. When the list then
+// post appends pieces, each a line like the given one. When the list then
 // holds one line, the clock restarts at the latest reading. While the list
 // holds more than capacity it drops its oldest line and leaves the time
 // counted unchanged (MISSION-MSGLINE-057). A non-zero slot first removes the
 // lines that slot posted before; when that removes the oldest line, the time
 // counted against it restarts with the new oldest.
-func (m *messageList) post(pieces []string, ink MessageInk, life time.Duration, capacity, slot int) {
+func (m *messageList) post(pieces []string, like MessageLine, capacity int) {
 	if len(pieces) == 0 {
 		return
 	}
-	if slot != 0 {
+	if slot := like.slot; slot != 0 {
 		oldest := len(m.lines) > 0 && m.lines[0].slot == slot
 		m.lines = slices.DeleteFunc(m.lines, func(l MessageLine) bool { return l.slot == slot })
 		if oldest {
@@ -107,7 +124,8 @@ func (m *messageList) post(pieces []string, ink MessageInk, life time.Duration, 
 	}
 	empty := len(m.lines) == 0
 	for _, p := range pieces {
-		m.lines = append(m.lines, MessageLine{Text: p, Ink: ink, Life: life, slot: slot})
+		like.Text = p
+		m.lines = append(m.lines, like)
 	}
 	if len(m.lines) == 1 || empty && m.anyRestarts {
 		m.stamp, m.elapsed = m.clock, 0
@@ -139,13 +157,22 @@ func (v *Viewer) postMessageColourNotice() {
 	}
 }
 
-// alternativeMessageColour is row 2 of the player colours, as lit as a
-// player's own line.
-func (v *Viewer) alternativeMessageColour() (color.RGBA, bool) {
+// lineShade is the colour l draws in: its ink's, or the alternative one, a
+// player colour as lit as a player's own line.
+func (v *Viewer) lineShade(l MessageLine) (color.RGBA, bool) {
 	if !v.graphics.PlayerColourLines || v.minimapOriginal.paint == nil {
-		return color.RGBA{}, false
+		return v.inkShade(l.Ink)
 	}
-	return v.lit(v.minimapOriginal.paint.OwnerShades[messageAlternativeRow]), true
+	if l.Chat == ChatPlain {
+		return alternativePlain, true
+	}
+	row, ok := alternativeChatRows[l.Chat]
+	if !ok {
+		if row, ok = alternativeInkRows[l.Ink]; !ok {
+			return v.inkShade(l.Ink)
+		}
+	}
+	return v.lit(v.minimapOriginal.paint.OwnerShades[row]), true
 }
 
 // ClearMessages empties the map message line.
@@ -251,25 +278,30 @@ func drawInked(dst *image.RGBA, f *text.Font, s string, x, y int, ink MessageInk
 }
 
 // PostPlayerMessage is PostMessage in the colour ramp of player owner
-// (MISSION-MSGPOST-058); an owner without a colour takes white.
-func (v *Viewer) PostPlayerMessage(s string, owner uint32, life time.Duration) {
+// (MISSION-MSGPOST-058), of a chat line of kind; an owner without a colour
+// takes white.
+func (v *Viewer) PostPlayerMessage(s string, owner uint32, kind ChatKind, life time.Duration) {
 	ink := MessageWhite
 	if _, ok := v.minimapOwnerColour(owner); ok {
 		ink = PlayerInk(owner)
 	}
-	v.postMessageSlot(s, ink, life, 0, false)
+	v.postLine(s, MessageLine{Ink: ink, Life: life, Chat: kind}, false)
 }
 
 // postMessageSlot is PostMessage whose lines a later post of the same
 // non-zero slot replaces. With unlessNewest it drops a one-piece post equal to
 // the newest line standing. It reports whether it posted.
 func (v *Viewer) postMessageSlot(s string, ink MessageInk, life time.Duration, slot int, unlessNewest bool) bool {
+	return v.postLine(s, MessageLine{Ink: ink, Life: life, slot: slot}, unlessNewest)
+}
+
+func (v *Viewer) postLine(s string, like MessageLine, unlessNewest bool) bool {
 	view := v.viewportSize()
 	pieces := messageTextLines(v.font, strings.ReplaceAll(s, "\r", " "), view.X)
 	if n := len(v.messages.lines); unlessNewest && len(pieces) == 1 && n > 0 && v.messages.lines[n-1].Text == pieces[0] {
 		return false
 	}
-	v.messages.post(pieces, ink, life, messageCapacity(v.font, view.Y), slot)
+	v.messages.post(pieces, like, messageCapacity(v.font, view.Y))
 	return len(pieces) > 0
 }
 
@@ -318,7 +350,7 @@ func (v *Viewer) stepMessages(now time.Time) {
 // shadow one pixel down and right of its text in the line's ink. It is nil for
 // no font, no lines or lines that measure to no width. The text starts at the
 // picture's left edge.
-func composeMessages(lines []MessageLine, f *text.Font, shade func(MessageInk) (color.RGBA, bool)) *image.RGBA {
+func composeMessages(lines []MessageLine, f *text.Font, shade func(MessageLine) (color.RGBA, bool)) *image.RGBA {
 	if f == nil || f.Height() <= 0 || len(lines) == 0 {
 		return nil
 	}
@@ -333,7 +365,7 @@ func composeMessages(lines []MessageLine, f *text.Font, shade func(MessageInk) (
 	pitch := f.Height() + messageLinePad
 	img := image.NewRGBA(image.Rect(0, 0, width+messageShadow, (len(lines)-1)*pitch+f.Height()+messageShadow))
 	for i, ln := range lines {
-		drawInked(img, f, ln.Text, 0, i*pitch, ln.Ink, shade)
+		drawInked(img, f, ln.Text, 0, i*pitch, ln.Ink, func(MessageInk) (color.RGBA, bool) { return shade(ln) })
 	}
 	return img
 }
@@ -348,11 +380,7 @@ func (v *Viewer) messagePresent() (*image.RGBA, image.Point, bool) {
 	}
 	pic := v.messageHUD.present(messageKey{v.messages.serial, v.textSmoothingEnabled}, func() (pic, blit *image.RGBA, calls []text.DrawCall) {
 		return glyphPicture(v.textSmoothingEnabled, func() *image.RGBA {
-			lines, colour := v.MessageLines(), v.inkShade
-			if c, ok := v.alternativeMessageColour(); ok {
-				colour = func(MessageInk) (color.RGBA, bool) { return c, true }
-			}
-			return composeMessages(lines, v.font, colour)
+			return composeMessages(v.MessageLines(), v.font, v.lineShade)
 		})
 	})
 	return pic, image.Pt(messageOriginX, messageOriginY), pic != nil

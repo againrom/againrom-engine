@@ -351,7 +351,7 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 	}
 	w.SetDiaryUnits(diaryRows(t), diaryUnits(authored, t))
 	w.SetDiaryTypes(diaryTypes(t))
-	w.SetDiaryFold(DiaryFold(t))
+	w.SetDiaryFold(DiaryFold(t), diaryCounted(t))
 	if err := bindCellTails(w, m); err != nil {
 		return nil, nil, err
 	}

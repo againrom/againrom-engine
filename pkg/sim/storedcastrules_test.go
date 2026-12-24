@@ -35,8 +35,9 @@ func TestStoredScrollAndWeaponCastsKeepTheRulesOfADirectCast(t *testing.T) {
 				return // the first game has no rune
 			}
 			teleport := SpellRule{ID: 26, Arm: 26, MaxRange: 8}
-			for _, carrier := range []EntityID{1, 2} {
+			for _, unit := range []int{0, 1} {
 				w := world(t, second, teleport)
+				carrier := w.entities[unit].Owner
 				w.build = BuildRules{SessionRounds: true, SessionMap: true, GameType: GameTeamplay, FlagScore: 5,
 					StartCells: [2]CellPoint{{X: 2, Y: 2}, {X: 12, Y: 12}}}
 				w.score.Runes[1] = runeState{Laid: true, Held: true, Carrier: carrier}
@@ -44,8 +45,8 @@ func TestStoredScrollAndWeaponCastsKeepTheRulesOfADirectCast(t *testing.T) {
 					t.Fatal("fixture: no runes")
 				}
 				w.releaseScroll(0, ScrollCast{Caster: 1, AtCell: true, X: 9, Y: 9}, teleport, 30, nil)
-				if moved := w.entities[0].X == 9; moved != (carrier != 1) {
-					t.Errorf("rune at unit %d: the reader moved %v", carrier, moved)
+				if moved := w.entities[0].X == 9; moved != (unit != 0) {
+					t.Errorf("rune with the player of unit %d: the reader moved %v", unit+1, moved)
 				}
 			}
 		}},

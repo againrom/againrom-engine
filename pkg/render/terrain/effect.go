@@ -142,6 +142,17 @@ type EffectSet struct {
 	// its own (`REG-PROJ-086`, `ANIM-PROJ-026`). Slot 0 is the trail behind
 	// picture 10 and slot 1 the trail behind picture 12.
 	Smoke [2]*EffectSheet
+
+	// Flags are the pictures of the two teams' runes (R2-ENGINE-6259).
+	Flags [2]*EffectSheet
+}
+
+// Flag is the picture of team's rune, or nil for an install without it.
+func (s *EffectSet) Flag(team int) *EffectSheet {
+	if s == nil {
+		return nil
+	}
+	return s.Flags[team]
 }
 
 // SmokeSheet is one trail sheet, or nil for an install whose entry was absent

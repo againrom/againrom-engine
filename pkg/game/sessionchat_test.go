@@ -45,16 +45,16 @@ func TestSessionChatLineReachesTheOtherPlayerUnlessHeSilencesTheSender(t *testin
 	name := mw2.cheatDisplayPlayerName(mw2.localSlot)
 	for _, c := range []struct {
 		line, text string
-		heard      bool
-	}{{"=all", "all", true}, {"-" + name + " you", " you", true}, {"-" + mw2.cheatDisplayPlayerName(mw1.localSlot) + " me", " me", false}, {"=", "", false}} {
+		heard      ui.ChatKind
+	}{{"all", "all", ui.ChatPlain}, {"=all", "all", ui.ChatShout}, {"-" + name + " you", " you", ui.ChatOne}, {"-" + mw2.cheatDisplayPlayerName(mw1.localSlot) + " me", " me", 0}, {"=", "", 0}} {
 		if text, heard := mw2.heardChat(mw1.localSlot, c.line); text != c.text || heard != c.heard {
-			t.Errorf("%q reads %q, heard %v; want %q, %v", c.line, text, heard, c.text, c.heard)
+			t.Errorf("%q reads %q of kind %v; want %q, %v", c.line, text, heard, c.text, c.heard)
 		}
 	}
 	for _, allied := range []byte{0, alliedRelation} {
 		sim.Step(mw2.world, []sim.Command{sim.SetRelation(mw1.localSlot, mw2.localSlot, alliedRelation, allied)})
-		if _, heard := mw2.heardChat(mw1.localSlot, "-~friends"); heard != (allied != 0) {
-			t.Errorf("allied %d: the line to the allies is heard %v", allied, heard)
+		if _, heard := mw2.heardChat(mw1.localSlot, "-~friends"); heard != map[byte]ui.ChatKind{alliedRelation: ui.ChatAllies}[allied] {
+			t.Errorf("allied %d: the line to the allies is heard as %v", allied, heard)
 		}
 	}
 	sim.Step(mw2.world, []sim.Command{sim.SetRelation(mw2.localSlot, mw1.localSlot, silentRelation, silentRelation)})

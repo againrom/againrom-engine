@@ -202,6 +202,7 @@ func (f *flow) rootMenuRows() []gameMenuRow {
 		canSound:       f.menuCanSound,
 		townSaveClosed: !f.savePoint(saveMenuRow).open(),
 		session:        f.menuContext.Session(),
+		arena:          f.viewer != nil && f.viewer.score.List.Title != "",
 	}
 	rows := gameMenuRootRows(f.pages.menu.rowsAt(f.menuSurface), f.words, state)
 	for i := range rows {

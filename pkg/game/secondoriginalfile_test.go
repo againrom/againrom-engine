@@ -133,6 +133,7 @@ type secondOriginalHero struct {
 	townState       uint32
 	townDone, timer uint8
 	identity        uint32
+	unnamed         [2]byte // UD4 40 and 41, which no rule sets
 }
 
 // human writes the second game's Human: Unit with its 184-byte sixth raw
@@ -154,6 +155,7 @@ func (s *secondStream) human(h secondOriginalHero) {
 	}
 	s.raw(10)
 	s.raw(22 + 24 + 64 + 180 + 184)
+	copy(s.b[len(s.b)-184-180-64+40:], h.unnamed[:])
 	s.u16(0)
 	s.u8(1) // one cell wide
 	s.u8(1) // the ground movement domain

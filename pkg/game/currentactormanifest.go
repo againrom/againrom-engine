@@ -157,12 +157,32 @@ func restoreCurrentActorManifest(ms *Mission, a *currentActionData, table *maplo
 			}
 			manifest.Actors = append(manifest.Actors, SnapshotActor{ID: actor.Entity, Name: name, Constructed: actor.Constructed})
 		}
+		manifest.Departed = loadedDepartedNames(ms)
 	}
 	if err := validateActorManifest(manifest, ms.World); err != nil {
 		return err
 	}
 	ms.ActorManifest = manifest
 	return nil
+}
+
+// loadedDepartedNames are the names in the records of the loaded actors that
+// died and left the field.
+func loadedDepartedNames(ms *Mission) []SnapshotActor {
+	var out []SnapshotActor
+	doc := ms.savedDocument.Document
+	for _, dead := range ms.World.OriginalDeadActors() {
+		object := deadRootOf(doc, dead.Source)
+		if _, field := ms.World.Entity(dead.ID); field || object == 0 {
+			continue
+		}
+		for _, text := range doc.Objects[object-1].Texts {
+			if text.Name == "Name" {
+				out = append(out, SnapshotActor{ID: dead.ID, Name: text.Value})
+			}
+		}
+	}
+	return out
 }
 
 func projectCurrentHiredNames(doc *sav.DocumentData, a *currentActionData, table *mapload.Table) {

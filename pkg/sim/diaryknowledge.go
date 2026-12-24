@@ -31,22 +31,10 @@ const (
 type DiaryUnit struct {
 	Row  uint16
 	Face uint8
-	// First is the first Units row sharing the placement row's type and face
-	// when that is an earlier row; zero when the row is its own first. One
-	// look is one count, so the Diary reads and writes First, not Row.
-	First uint16
-	// NoServerKey is set when the look's counted row has no server id in
-	// 1..0x9ff. A game that keys its Diary by server id neither counts nor
-	// grades such a unit.
+	// NoServerKey is set when the first row of the unit's look has no server
+	// id in 1..0x9ff. A game that keys its Diary by server id neither counts
+	// nor grades such a unit.
 	NoServerKey bool
-}
-
-// countRow is the Units row the Diary counts the unit's look under.
-func (u DiaryUnit) countRow() int {
-	if u.First != 0 {
-		return int(u.First)
-	}
-	return int(u.Row)
 }
 
 // diaryRuntime is install-derived input to the Diary rules, carried across a
@@ -59,15 +47,25 @@ type diaryRuntime struct {
 	units map[uint16]DiaryUnit
 	// types is the row of a creature made in play, by its type (UNIT-363).
 	types map[int32]DiaryUnit
-	// first maps each Units row that repeats an earlier row's type and face
-	// to that look's first row.
-	first map[uint16]uint16
+	// counted is the row a kill of a row is counted under, where another, and
+	// cards the counted rows of a row's look, where not the row alone.
+	counted map[uint16]uint16
+	cards   map[uint16][]uint16
+}
+
+// countedRow is the Units row the Diary counts a kill of u under.
+func (d *diaryRuntime) countedRow(u DiaryUnit) int {
+	if row, ok := d.counted[u.Row]; ok {
+		return int(row)
+	}
+	return int(u.Row)
 }
 
 // SetDiaryUnits installs the Units collection length and the placement rows.
 // A world with no rows records no kill.
 func (w *World) SetDiaryUnits(rows int, units map[uint16]DiaryUnit) {
-	w.diary = diaryRuntime{rows: rows, units: maps.Clone(units), types: w.diary.types, first: w.diary.first}
+	w.diary = diaryRuntime{rows: rows, units: maps.Clone(units), types: w.diary.types,
+		counted: w.diary.counted, cards: w.diary.cards}
 	w.constructPlayerDiary()
 }
 
@@ -119,13 +117,12 @@ func (w *World) StartDiary(player uint32, counts []SavedDiaryEntry) {
 	w.savedDiaries = rows
 }
 
-// DiaryCounts is entries as this World's Diary holds them: one count a look,
-// none past the cap and none outside the Units rows.
+// DiaryCounts is entries as this World's Diary holds them: none past the cap
+// and none outside the Units rows.
 func (w *World) DiaryCounts(entries []SavedDiaryEntry) []SavedDiaryEntry {
 	out := slices.DeleteFunc(slices.Clone(entries), func(e SavedDiaryEntry) bool {
 		return e.Index < 0 || e.Index >= w.diary.rows || e.Count == 0
 	})
-	out = w.foldDiaryEntries(out)
 	for i := range out {
 		out[i].Count = min(out[i].Count, w.game.diaryCap())
 	}
@@ -155,62 +152,34 @@ func (w *World) diaryOf(player uint32) int {
 // names.
 func (w *World) SetDiaryTypes(types map[int32]DiaryUnit) { w.diary.types = maps.Clone(types) }
 
-// SetDiaryFold installs the first row of each repeated look.
-func (w *World) SetDiaryFold(first map[uint16]uint16) {
-	w.diary.first = maps.Clone(first)
-}
-
-// FoldDiaryLooks moves every count held on a repeated row of a look onto that
-// look's first row, so a Diary written before one look was one count reads and
-// records as one. Counts add to the cap and the spent remainders add. A table
-// with no repeated row, the first game's, answers diaries unchanged.
-func (w *World) FoldDiaryLooks(diaries []SavedDiary) []SavedDiary {
-	if len(w.diary.first) == 0 {
-		return diaries
+// SetDiaryFold installs the first row of each repeated look and the row a kill
+// of a row is counted under, where another. The card of a look reads the sum
+// over its rows (DIV-4990).
+func (w *World) SetDiaryFold(first, counted map[uint16]uint16) {
+	looks := map[uint16][]uint16{}
+	for row, to := range first {
+		if looks[to] == nil {
+			looks[to] = []uint16{to}
+		}
+		looks[to] = append(looks[to], row)
 	}
-	out := cloneSavedDiaries(diaries)
-	for i := range out {
-		out[i].Entries = w.foldDiaryEntries(out[i].Entries)
-	}
-	return out
-}
-
-func (w *World) foldDiaryEntries(entries []SavedDiaryEntry) []SavedDiaryEntry {
-	type tally struct{ count, spent int }
-	targets := map[int]bool{}
-	for _, e := range entries {
-		if first, ok := w.diary.first[uint16(e.Index)]; ok && e.Index >= 0 && e.Index <= 0xffff {
-			targets[int(first)] = true
+	for row := range counted {
+		if _, repeats := first[row]; !repeats && looks[row] == nil {
+			looks[row] = []uint16{row}
 		}
 	}
-	if len(targets) == 0 {
-		return entries
-	}
-	var kept []SavedDiaryEntry
-	sums := map[int]tally{}
-	for _, e := range entries {
-		to := e.Index
-		if first, ok := w.diary.first[uint16(e.Index)]; ok && e.Index >= 0 && e.Index <= 0xffff {
-			to = int(first)
+	w.diary.counted, w.diary.cards = maps.Clone(counted), map[uint16][]uint16{}
+	for _, rows := range looks {
+		var under []uint16
+		for _, row := range rows {
+			under = append(under, uint16(w.diary.countedRow(DiaryUnit{Row: row})))
 		}
-		if !targets[to] {
-			kept = append(kept, e)
-			continue
+		slices.Sort(under)
+		under = slices.Compact(under)
+		for _, row := range rows {
+			w.diary.cards[row] = under
 		}
-		t := sums[to]
-		t.count += int(e.Count)
-		t.spent += max(0, diaryDefaultRemaining-int(e.Remaining))
-		sums[to] = t
 	}
-	for to, t := range sums {
-		kept = append(kept, SavedDiaryEntry{
-			Index:     to,
-			Count:     uint32(min(uint32(t.count), w.game.diaryCap())),
-			Remaining: uint16(max(0, diaryDefaultRemaining-t.spent)),
-		})
-	}
-	slices.SortFunc(kept, func(a, b SavedDiaryEntry) int { return a.Index - b.Index })
-	return kept
 }
 
 // DiaryRows is the installed Units collection length: a constructed Diary's
@@ -220,7 +189,8 @@ func (w *World) DiaryRows() int { return w.diary.rows }
 // CopyDiaryUnits installs src's Diary input on w.
 func (w *World) CopyDiaryUnits(src *World) {
 	if src != nil {
-		w.diary = diaryRuntime{rows: src.diary.rows, units: maps.Clone(src.diary.units), types: maps.Clone(src.diary.types), first: maps.Clone(src.diary.first)}
+		w.diary = diaryRuntime{rows: src.diary.rows, units: maps.Clone(src.diary.units), types: maps.Clone(src.diary.types),
+			counted: maps.Clone(src.diary.counted), cards: maps.Clone(src.diary.cards)}
 		w.constructPlayerDiary()
 	}
 }
@@ -270,8 +240,8 @@ func diaryCount(d SavedDiary, row int) uint32 {
 func (w *World) KnowledgeLevel(e Entity) int { return w.KnowledgeLevelFor(SelfSlot, e) }
 
 // KnowledgeLevelFor is the card level player holds for e: full for a human
-// player's units, otherwise the Diary nibble of a creature's row and face, and
-// zero for every other unit (UNIT-146).
+// player's units, otherwise half the kills of a creature's look, and zero for
+// every other unit (UNIT-146, DIV-4990).
 func (w *World) KnowledgeLevelFor(player uint32, e Entity) int {
 	if w.HumanOwner(e.Owner) {
 		return KnowledgeFull
@@ -284,7 +254,15 @@ func (w *World) KnowledgeLevelFor(player uint32, e Entity) int {
 	if at < 0 {
 		return 0
 	}
-	return min(int(diaryCount(w.savedDiaries[at], u.countRow())>>1), KnowledgeFull)
+	rows, ok := w.diary.cards[u.Row]
+	if !ok {
+		rows = []uint16{u.Row}
+	}
+	kills := 0
+	for _, row := range rows {
+		kills += int(diaryCount(w.savedDiaries[at], int(row)))
+	}
+	return min(kills>>1, KnowledgeFull)
 }
 
 func (w *World) knowledgeLevelOf(id EntityID) int {
@@ -315,7 +293,7 @@ func (w *World) recordDiaryKill(ti int) {
 		return
 	}
 	u, ok := w.diaryUnitOf(victim)
-	row := u.countRow()
+	row := w.diary.countedRow(u)
 	if !ok || row >= w.diary.rows {
 		return
 	}
@@ -354,7 +332,7 @@ var diaryBodies = [...]diaryRuleBody{
 				return DiaryUnit{}, false
 			}
 			u, ok := w.diaryUnitOf(e)
-			if !ok || u.Face < 1 || int32(u.Face) > diaryMaxFace || u.countRow() < diaryFirstCreatureRow {
+			if !ok || u.Face < 1 || int32(u.Face) > diaryMaxFace || w.diary.countedRow(u) < diaryFirstCreatureRow {
 				return DiaryUnit{}, false
 			}
 			return u, true

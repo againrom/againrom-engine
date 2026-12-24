@@ -92,6 +92,12 @@
        {"name": "seam", "format": "picture", "key": "graphics/interface/crystall.bmp", "cite": ["owner"]}
      ],
      "cite": ["owner"]},
+    {"screen": "rune-flags",
+     "art": [
+       {"name": "yourflag", "format": "frame", "key": "graphics/global.map/yourflag/sprites.16a", "cite": ["R2-ENGINE-6259"]},
+       {"name": "missionflag", "format": "frame", "key": "graphics/global.map/missionflag/sprites.16a", "cite": ["R2-ENGINE-6259"]}
+     ],
+     "cite": ["R2-ENGINE-6259"]},
     {"screen": "map-choice",
      "art": [
        {"name": "mark", "format": "picture", "key": "graphics/interface/server.bmp", "transparent": "black", "cite": ["R2-ENGINE-5862"]}

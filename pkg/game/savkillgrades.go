@@ -196,23 +196,17 @@ func killGradeEntries(block []byte, table *mapload.Table) []sim.SavedDiaryEntry 
 	return entries
 }
 
-// raisedKillGrades is a character file's kill-grade block raised to counts,
-// one a look. A count above what the block gives the look goes to the byte of
-// the look's first row; no other byte moves (DIV-7188).
-func raisedKillGrades(w *sim.World, counts []sim.SavedDiaryEntry, block []byte, table *mapload.Table) []byte {
+// raisedKillGrades is a character file's kill-grade block with each byte raised
+// to the count of its own server id (R2-ENGINE-772, R2-SESSION-416).
+func raisedKillGrades(counts []sim.SavedDiaryEntry, block []byte, table *mapload.Table) []byte {
 	if table == nil || table.Units == nil || len(block) != 0 && len(block) != killGradeLen {
 		return block
-	}
-	held := map[int]uint32{}
-	for _, e := range w.DiaryCounts(killGradeEntries(block, table)) {
-		held[e.Index] = e.Count
 	}
 	out := make([]byte, killGradeLen)
 	copy(out, block)
 	for _, e := range counts {
-		id, ok := data.UnitServerID(table.Units.EntryParams(e.Index))
-		if ok && id >= 1 && id <= killGradeLastID && e.Count > held[e.Index] {
-			out[id] = byte(min(uint32(out[id])+e.Count-held[e.Index], e.Count))
+		if id, ok := data.UnitServerID(table.Units.EntryParams(e.Index)); ok && id >= 1 && id <= killGradeLastID {
+			out[id] = max(out[id], byte(min(e.Count, 0xff)))
 		}
 	}
 	return out
