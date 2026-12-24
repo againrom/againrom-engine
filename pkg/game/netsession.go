@@ -796,15 +796,29 @@ func (f *FrontEnd) netMapTitle(source string, lent *MapEntry) string {
 // partyOf is the members of the session's party the slot owns, with their
 // entities; a party no second player shares is the slot's whole.
 func partyOf(ms *Mission, slot uint32) ([]mapload.PartyMember, []sim.EntityID) {
-	if !slices.ContainsFunc(ms.Party, func(p mapload.PartyMember) bool { return p.Owner != 0 }) {
-		return ms.Party, ms.Start.IDs
+	return ownedParty(ms.Party, ms.Start.IDs, slot)
+}
+
+// ownedParty is partyOf over a party and its entities.
+func ownedParty(all []mapload.PartyMember, allIDs []sim.EntityID, slot uint32) ([]mapload.PartyMember, []sim.EntityID) {
+	if !slices.ContainsFunc(all, func(p mapload.PartyMember) bool { return p.Owner != 0 }) {
+		return all, allIDs
 	}
 	var party []mapload.PartyMember
 	var ids []sim.EntityID
-	for i, p := range ms.Party {
-		if i < len(ms.Start.IDs) && mapload.MemberOwner(p) == slot {
-			party, ids = append(party, p), append(ids, ms.Start.IDs[i])
+	for i, p := range all {
+		if i < len(allIDs) && mapload.MemberOwner(p) == slot {
+			party, ids = append(party, p), append(ids, allIDs[i])
 		}
 	}
 	return party, ids
+}
+
+// localParty is the members of the mission's party this window's player owns,
+// with their entities.
+func (mw *mapWorld) localParty() ([]mapload.PartyMember, []sim.EntityID) {
+	if mw == nil || mw.mission == nil {
+		return nil, nil
+	}
+	return ownedParty(mw.mission.party, mw.mission.ids, mw.localSlot)
 }

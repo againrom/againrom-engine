@@ -372,7 +372,7 @@ type ShopScreenView struct {
 	// SlotIcon[n] is slot n+1's own item picture, the doll's own counterpart of
 	// ShopCell.Icon (round-2 adversarial review, item 2): the shop's own drag
 	// machine reads this once, at the moment a doll-origin drag first crosses
-	// TapSlop, exactly as command.go's own dragIcon reads invSubject.Slots[idx]
+	// itemLift, exactly as command.go's own dragIcon reads invSubject.Slots[idx]
 	// — the icon a released gesture carries on the cursor is the SAME picture
 	// the worn box already draws for that slot, never a second load of its own.
 	SlotIcon [12]*image.RGBA
@@ -736,7 +736,7 @@ func shopClickActs(c ShopControl, double bool) bool {
 // adversarial review, tenth pass, counterexample 1).
 //
 // A DOLL ORIGIN IS READ AGAINST OrdinaryDollMask, NEVER SlotMask. Once this
-// drag has crossed TapSlop, `ShopSuppressDoll` (this member's own per-frame
+// drag has crossed itemLift, `ShopSuppressDoll` (this member's own per-frame
 // push) has already recomposed SlotMask with the origin's own slot cleared,
 // so `shopGridControlAt`'s own `shopDollHover(v, v.SlotMask)` can never
 // answer the origin's own index again for as long as the drag stays armed —

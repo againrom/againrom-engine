@@ -244,9 +244,17 @@ func (v *Viewer) cancelGold() {
 	}
 	v.gold = v.gold.closed()
 	if v.dragCandKind == dragFromPack {
-		v.dragActive, v.dragCandKind, v.dragIcon = false, dragNone, nil
-		v.invEquipTap = false
+		v.endDrag()
 	}
+}
+
+// endDrag drops the item in the hand and its candidate: gold held goes back
+// to the shown purse. Every end of a mission drag comes here; the press latch
+// (invGrab) is the caller's.
+func (v *Viewer) endDrag() {
+	v.dragActive, v.dragCandKind, v.dragIcon = false, dragNone, nil
+	v.invEquipTap = false
+	v.gold.held = 0
 }
 
 func (g *goldState) clampEdit() {

@@ -149,7 +149,7 @@ func (a *App) stepTownTipPointer(in appInput, v TipPanelView, p image.Point, ins
 			}
 			// A held item let go over the text drops through to the shop
 			// (R2-ENGINE-5968).
-			held := a.shopDragArmed && a.shopDragMoved >= TapSlop
+			held := a.shopDragArmed && a.shopDragMoved >= itemLift
 			return consumed && !held || armed || pressed
 		}
 		return armed

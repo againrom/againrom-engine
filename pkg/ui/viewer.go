@@ -619,7 +619,7 @@ type Viewer struct {
 	//
 	// held is whether a primary PRESS edge has been seen and not yet released.
 	// Together with the accumulator it is the whole of the tap/drag question:
-	// a release with no press is nothing at all, and a release under TapSlop
+	// a release with no press is nothing at all, and a release under itemLift
 	// is a tap at that release's own position (0028 AC-2).
 	//
 	// Both are zeroed wherever a gesture begins — dragIntent's anchor branch
@@ -1031,7 +1031,7 @@ type Viewer struct {
 	// a doll slot is a CANDIDATE origin from the moment it lands, captured by
 	// command.go alongside that press's own double-click bookkeeping; it
 	// becomes an ACTIVE drag — dragIcon holding the picture carried on the
-	// cursor from then on — only once the SAME accumulator TapSlop already
+	// cursor from then on — only once the SAME accumulator itemLift already
 	// judges a map gesture by (v.dragMoved) crosses that one threshold. A
 	// drag is view state and issues no command of its own: command.go reads
 	// the release point against the doll box and the pack bar and raises the

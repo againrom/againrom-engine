@@ -68,7 +68,7 @@ func scrollScenarios() []scrollScenario {
 			return func(start int) {
 					list = NewPicker(appRows(40))
 					list.Select(start)
-				}, func(in appInput) { a.stepList(in, list, func() {}) },
+				}, func(in appInput) { a.stepList(in, list, list.RowAt, func() {}) },
 				func() string { return pickerState(list)() }
 		}},
 		{"list keys", []int{0, 1, 20, 39}, func(t *testing.T) (func(int), func(appInput), func() string) {

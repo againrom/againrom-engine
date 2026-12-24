@@ -16,6 +16,10 @@ import (
 // mask so this file addresses the doll box by the SAME geometry
 // dollFigureSlotAt itself reads, never a second guess at it.
 
+// TapSlop is a travel of these fixtures well past the lift of an item
+// (itemLift).
+const TapSlop = 4
+
 // dollMaskClearY is how far down the figure crop this file's masks start. 36
 // clears it with two rows to spare, so every case below presses on a pixel
 // the corners do not share.

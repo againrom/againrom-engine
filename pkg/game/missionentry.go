@@ -876,12 +876,8 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 	// mission is where the append belongs.
 	//
 	// IT IS HERE, AFTER THE MISSION HAS STARTED, so a mission that failed
-	// to load grants nothing. The append is idempotent twice over: it
-	// refuses a mission number no higher than the last one it ran for
-	// (REG-SCN-097's own "only grows" guard, Medium — Town.CollectDocuments
-	// states the grade), and it deduplicates on the (value, kind) pair.
-	// A resumed save carries its own mission number, so re-entering the
-	// mission a save was taken in re-grants nothing.
+	// to load grants nothing. The append deduplicates on the (value, kind)
+	// pair, so re-entering the mission a save was taken in re-grants nothing.
 	r.town.CollectDocuments(r.n)
 	// The original session lands as soon as the map has become a world, before
 	// openMission below constructs NewAnnouncer and before a gameplay tick can

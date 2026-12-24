@@ -370,8 +370,8 @@ func TestShopStatisticsLeftControlsStayLiveAtAppBoundary(t *testing.T) {
 }
 
 // TestTheApplicationATremorWithinOneShelfCellIsATapNotADrag is
-// counterexample 4 (round-2 adversarial review, second pass): TapSlop is 4
-// Manhattan pixels, high-water, and a shelf cell (ShopShelfCellRect) is 80
+// counterexample 4 (round-2 adversarial review, second pass): the first
+// pixel of travel lifts the item, and a shelf cell (ShopShelfCellRect) is 80
 // pixels square — a hand's own tremor crosses TapSlop while the cursor
 // never leaves the cell it pressed. ShopDrag's own switch
 // (pkg/game/shopview.go) has no ShelfCell -> ShelfCell case, because

@@ -113,12 +113,8 @@ func TestCollectDocumentsGrowsOnceAndOnlyForward(t *testing.T) {
 		t.Fatalf("after mission 50 the collection is %v, want %v", got, full)
 	}
 
-	// A mission BELOW the guard is refused outright, so re-entering an earlier
-	// mission from a save grants nothing and does not wind the guard back.
-	// The guard is read on the next statement rather than after another
-	// forward call: a later CollectDocuments(50) would restore the guard's
-	// value whether or not the guard exists, and the assertion would pass
-	// against a town that has no guard at all.
+	// Re-entering an earlier mission grants no pair a second time and does not
+	// wind the highest collected mission back.
 	town.CollectDocuments(10)
 	if got := town.DocumentMission(); got != 50 {
 		t.Errorf("going back moved the guard to %d, want 50", got)

@@ -25,7 +25,7 @@ func (v *Viewer) cancelPointerGesture() {
 	v.invGrab, v.invEquipTap = hand, false
 	v.invClickCell, v.invWornClickCell = 0, 0
 	if !hand {
-		v.dragActive, v.dragCandKind, v.dragIcon = false, dragNone, nil
+		v.endDrag()
 	}
 	v.cancelGold()
 	v.SetDollSuppressedFigure(0, 0, nil, nil)

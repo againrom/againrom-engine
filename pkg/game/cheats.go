@@ -84,10 +84,11 @@ func (f *FrontEnd) debugLetter(letter byte) {
 }
 
 func (mw *mapWorld) cheatHero() (sim.Entity, bool) {
-	if mw == nil || mw.mission == nil || len(mw.mission.ids) == 0 {
+	_, ids := mw.localParty()
+	if len(ids) == 0 {
 		return sim.Entity{}, false
 	}
-	return mw.world.Entity(mw.mission.ids[0])
+	return mw.world.Entity(ids[0])
 }
 
 func (mw *mapWorld) cheatPlayerName(owner uint32) string {
@@ -97,8 +98,8 @@ func (mw *mapWorld) cheatPlayerName(owner uint32) string {
 			return alm.PlayerNameText.Decode([]byte(groups[owner-1].Name))
 		}
 	}
-	if owner == mw.localSlot && mw.mission != nil && len(mw.mission.party) != 0 {
-		return mw.mission.party[0].Name
+	if party, _ := mw.localParty(); owner == mw.localSlot && len(party) != 0 {
+		return party[0].Name
 	}
 	if mw.lockstep != nil && mw.mission != nil && mw.mission.state != nil && mw.world.HumanOwner(owner) {
 		if party, _ := partyOf(mw.mission.state, owner); len(party) != 0 && party[0].Name != "" {

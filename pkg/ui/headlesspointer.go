@@ -26,7 +26,7 @@ import (
 // THE THREE EDGES ARE SEPARATE STEPS rather than one drag call, because the
 // gesture this story is about is decided by what happens BETWEEN them:
 // v.dragMoved accumulates over every frame the button is down (dragIntent,
-// viewer.go), and TapSlop is what tells a tap from a drag. A scenario that could
+// viewer.go), and itemLift is what tells a tap from a drag. A scenario that could
 // only say "drag" could not express a press that never moved, which is half the
 // behaviour under test.
 

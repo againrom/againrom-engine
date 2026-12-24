@@ -16,30 +16,19 @@ func (v *Viewer) spellNamesBody(id uint32) bool {
 	return v.spellTakesBody != nil && v.spellTakesBody(id)
 }
 
-// TapSlop is how far the cursor may travel while the primary button is held,
-// in screen pixels, for the press and its release to still be a TAP rather
-// than a DRAG.
+// itemLift is how far the cursor travels with the primary button held, in
+// frame pixels, before the pressed item is lifted. The mission's pack and
+// figure and the shop's grids and figure read the one value: the first move
+// lifts, and neither original compares a distance (MENU-460, TOWN-774,
+// SHOP-204, R2-ENGINE-5671).
 //
 // It is measured as a PATH LENGTH, not as the distance from the press to the
-// release: the accumulator behind it is raised on every held tick by |dx| +
-// |dy|, the very delta that tick panned the view by, so "the view moved" and
-// "this was a drag" are one number that cannot disagree. A press that
-// wanders out and back panned that far and is a drag, which is the disclosed
-// cost of measuring it this way; four pixels is an eighth of a cell at
-// native zoom.
-//
-// THE TWO SCREENS STILL READ THE CONSTANT AGAINST DIFFERENT FRAMES (round-2
-// adversarial review, eleventh pass, judged and left open —
-// docs/story/1001_1100/1005-*/closure.md, TapSlop asymmetry). The mission composes at
-// 1024x768 and the shop at 640x480, both 4:3, so a mission frame pixel is
-// always 640/1024 = 0.625 of a shop frame pixel on screen: the shop reads a
-// tremor as a drag 1.6 times later than the map does, at every window size.
-// No claim states a real distance for either screen's own drag tolerance in
-// ROM1, so this is not a divergence row. It is an unmatched choice inside
-// this implementation's own two drag machines, disclosed here rather than
-// fixed, because fixing it changes felt drag behaviour on two screens at
-// once and no brief has named which of the two should move.
-const TapSlop = 4
+// release: a press that wanders out and back is a drag.
+const itemLift = 1
+
+// shiftClickTravel is the travel under which a Shift click on a shop pack cell
+// (DIV-047) stays a click, though the first pixel lifted the item.
+const shiftClickTravel = 4
 
 // marqueeSlop is the mission map's own marquee threshold, which `AI-INPUT-121`
 // gives as `screenW*10/640` -- 10, 12 and 16 pixels at the three shipped screen
@@ -53,17 +42,10 @@ const TapSlop = 4
 // and a marquee at another, which is the failure `DIV-249` records for the
 // cursor picture and story `1031` for the edge band.
 //
-// IT REPLACES TapSlop FOR THE BOX/MARQUEE GESTURE ON THIS SCREEN, at every site
+// IT REPLACES itemLift FOR THE BOX/MARQUEE GESTURE ON THIS SCREEN, at every site
 // that decides it: the release (below). The outline and the cursor do not read
 // it: they answer the first pixel of travel on both axes (marqueeLive,
-// ANIM-388). TapSlop still governs two things on this same screen that
-// are not the box gesture: the mission map's own inventory-drag pickup
-// (command.go:1163, the doll and pack) and the shop's whole drag, where no
-// claim gives a distance. TapSlop's own doc carries the two screens'
-// asymmetry, which this narrows to one screen's inventory drag rather than
-// closing.
-//
-// The floor of 1 keeps a degenerate frame from making every release a marquee.
+// ANIM-388). itemLift governs the lift of an item alone.
 func (v *Viewer) marqueeSlop() int {
 	if s := v.frameW * 10 / 640; s > 1 {
 		return s
@@ -965,12 +947,8 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	// release over its list (MENU-137); the rest of its body passes through.
 	if v.missionTipGesture(image.Pt(in.CursorX, in.CursorY), in.PrimaryPressed, in.PrimaryReleased) {
 		if in.PrimaryReleased {
-			v.held = false
-			v.dragActive = false
-			v.dragCandKind = dragNone
-			v.dragIcon = nil
-			v.invEquipTap = false
-			v.invGrab = false
+			v.held, v.invGrab = false, false
+			v.endDrag()
 		}
 		return nil, false
 	}
@@ -999,8 +977,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 			// AN ARMED INVENTORY DRAG IS CANCELLED HERE TOO, not only v.held
 			// (counterexample 5, round-2 adversarial review, carried over unchanged
 			// by this story): this branch RETURNS before the inventory's own
-			// swallowed block below, which is the ONE place dragActive, dragCandKind,
-			// dragIcon and invGrab are otherwise reset on release. Left standing, a
+			// swallowed block below, which otherwise ends the drag. Left standing, a
 			// release inside this slot left the state exactly as armed as it was
 			// mid-press — invGrab true, dragActive true — so swallowed :=
 			// v.invGrab || ... stayed true on every later frame regardless of where
@@ -1012,10 +989,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 			// request... the item returns to its origin": this slot is exactly such
 			// an "anywhere else", a HUD surface the inventory's own boxes do not
 			// claim.
-			v.dragActive = false
-			v.dragCandKind = dragNone
-			v.dragIcon = nil
-			v.invEquipTap = false
+			v.endDrag()
 			v.invGrab = false
 		}
 		return nil, false
@@ -1038,10 +1012,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		if slot, ok := dollSlotAt(v.dollHover(), image.Pt(in.CursorX, in.CursorY)); ok {
 			v.invDollUnequipRequest = slot + 1
 			v.paneCornerGrab = false
-			v.dragCandKind = dragNone
-			v.dragActive = false
-			v.dragIcon = nil
-			v.invEquipTap = false
+			v.endDrag()
 			return nil, false
 		}
 	}
@@ -1061,10 +1032,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 				v.paneCornerGrab = false
 				v.held = false
 				v.invGrab = false
-				v.dragActive = false
-				v.dragCandKind = dragNone
-				v.dragIcon = nil
-				v.invEquipTap = false
+				v.endDrag()
 				return nil, false
 			}
 			if in.PrimaryReleased {
@@ -1101,7 +1069,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 				// 1: a pack-bar cell, and a slot on the doll"): every press on a
 				// pack cell is a candidate drag origin, ALONGSIDE the double-
 				// click bookkeeping above and not instead of it — a press that
-				// never crosses TapSlop stays that bookkeeping's own tap, and
+				// never crosses itemLift stays that bookkeeping's own tap, and
 				// one that does is armed below into a drag, which a released
 				// double-click has already finished being.
 				v.dragCandKind, v.dragCandIdx = dragFromPack, cell
@@ -1127,7 +1095,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		// THE DRAG ARM: the first move with the button held takes the item, for the
 		// pressed cell (MENU-460, TOWN-774); a weapon may refuse (TOWN-350).
 		striking := v.dragCandKind == dragFromDoll && v.dragCandIdx < 2 && v.weaponsHeld != nil && v.weaponsHeld()
-		if v.dragCandKind != dragNone && !v.dragActive && v.dragMoved > 0 && !v.candidateFixed() && !striking {
+		if v.dragCandKind != dragNone && !v.dragActive && v.dragMoved >= itemLift && !v.candidateFixed() && !striking {
 			v.dragActive = true
 			v.dragWhole = in.ShiftHeld || in.Viewer.Shift
 			switch v.dragCandKind {
@@ -1250,7 +1218,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 				// fourth adversarial review). App's map arm advances the world
 				// before command every frame. Raising invEquipRequest on the
 				// press let that advance remove and reindex the pack before a
-				// held second press crossed TapSlop; the active drag then kept
+				// held second press crossed itemLift; the active drag then kept
 				// the old integer and acted again on its new occupant. The
 				// release is still required to land on the same pack element,
 				// on the doll tap's own match-at-release rule.
@@ -1258,11 +1226,7 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 					v.packCellTap(cell)
 				}
 			}
-			v.dragActive = false
-			v.dragCandKind = dragNone
-			v.dragIcon = nil
-			v.invEquipTap = false
-			v.gold.held = 0
+			v.endDrag()
 			v.held = false
 		}
 		return nil, false

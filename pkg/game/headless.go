@@ -520,7 +520,7 @@ var headlessCommands = map[string]headlessCommandSpec{
 
 	// pointer dispatches one edge of a mouse gesture at a surface the
 	// production hit test resolves (1005 round 2). Three of them make a drag
-	// and two make a tap, which is the distinction TapSlop decides and a
+	// and two make a tap, which is the distinction the lift decides and a
 	// single "drag" command could not express.
 	"pointer":          {stages: frontEndAt(4), params: []string{"action", "at"}, required: []string{"action", "at"}},
 	"assert_inventory": {stages: frontEndAt(4), params: []string{"inventory"}, required: []string{"inventory"}},

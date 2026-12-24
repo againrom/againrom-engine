@@ -424,7 +424,8 @@ func (mw *mapWorld) cheatHeroBook(hero sim.Entity) bool {
 	if hero.Book.WirePresent(hero.KnownSpells) {
 		return true
 	}
-	return len(mw.mission.party) != 0 && mw.mission.ids[0] == hero.ID && mw.mission.party[0].Mage
+	party, ids := mw.localParty()
+	return len(party) != 0 && len(ids) != 0 && ids[0] == hero.ID && party[0].Mage
 }
 
 // launchUnlock is the starter checkbox and -chicken: it submits the

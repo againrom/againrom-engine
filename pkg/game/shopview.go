@@ -899,7 +899,7 @@ func (t *shopController) shopClick(c ui.ShopControl) ui.TownAction {
 		}
 		return ui.TownAction{}
 	case ui.ShopControlDoll:
-		// A PRESS THAT NEVER CROSSED TapSlop is round 1's own tap-to-unequip
+		// A PRESS THAT NEVER LIFTED THE ITEM is round 1's own tap-to-unequip
 		// (1005 round 2, spec bullet 2), reached through the one mutation
 		// door ShopClick already is rather than a second one for the doll.
 		return t.shopUnequipDoll(c.Index + 1)

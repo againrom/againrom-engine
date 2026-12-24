@@ -846,12 +846,12 @@ type App struct {
 	shopPressY int
 
 	// shopDragIcon is the item carried on the cursor while a shop drag is past
-	// TapSlop (round-2 adversarial review, item 2, `DIV-090` retired):
+	// itemLift (round-2 adversarial review, item 2, `DIV-090` retired):
 	// command.go's own dragIcon, restated here since the shop's own drag state
 	// lives on App rather than on a Viewer. It is read once at the press from
 	// the SAME ShopScreenView cell the grid draws — never a second icon load
-	// of its own — while shopDragItemPresent keeps it hidden until TapSlop.
-	// Capturing the alias at the press means scrolling before TapSlop cannot
+	// of its own — while shopDragItemPresent keeps it hidden until itemLift.
+	// Capturing the alias at the press means scrolling before itemLift cannot
 	// substitute a newly visible cell's picture. It is cleared with the rest of
 	// the drag state on every release and Escape.
 	shopDragIcon *image.RGBA
@@ -2479,9 +2479,7 @@ func (a *App) SetSaveFiles(exists func() bool) {
 	a.flow.refreshMenuSave()
 }
 
-// stepPicker drives the map list: arrows move the selection, the wheel moves it
-// in larger steps, Enter chooses it, and a primary release inside the list
-// chooses the row under the cursor.
+// stepPicker drives the map list through the one list dispatch (stepList).
 //
 // The wheel moves the SELECTION rather than an independent view offset. The
 // picker keeps one invariant the whole screen rests on — top is whatever keeps
@@ -2495,29 +2493,7 @@ func (a *App) SetSaveFiles(exists func() bool) {
 // notch on a Windows mouse, fractional on some trackpads — so a step scaled by it
 // would be a step nobody could state.
 func (a *App) stepPicker(in appInput) {
-	wheel, key := pickerList.WheelStep(in), pickerList.KeyStep(in.Up, in.Down)
-	switch {
-	case wheel != 0:
-		a.flow.picker.Move(wheel)
-	case key != 0:
-		a.flow.picker.Move(key)
-	case in.Enter:
-		a.activatePicker(a.flow.picker, a.flow.choose)
-		a.syncViewerLayout()
-		// See OpenMission's own comment: a successful choose() hands the
-		// screen a BRAND NEW *Viewer, closed and holding no subject by
-		// construction, and a failed one leaves a.flow.viewer nil — either
-		// way there is no inventory state reachable here for a statement of
-		// this file's own to reset.
-	case in.PrimaryReleased:
-		if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
-			if row, ok := a.flow.picker.RowAt(p); ok {
-				a.flow.picker.Select(row)
-				a.activatePicker(a.flow.picker, a.flow.choose)
-				a.syncViewerLayout()
-			}
-		}
-	}
+	a.stepList(in, a.flow.picker, a.flow.picker.RowAt, a.flow.choose)
 }
 
 // activatePicker is the clean-room common-control boundary. Picker.Choose is
@@ -2535,12 +2511,8 @@ func (a *App) activatePicker(list *Picker, choose func()) {
 
 // stepTown drives the town.
 //
-// IT IS stepPicker'S OWN DISPATCH over the town's list, and that is deliberate
-// down to the wheel: this screen is a text list drawn through the map list's
-// own model, so the presses that move it are the same presses, and a player who
-// has learned one list has learned both. Writing a second dispatch would be a
-// second chance for the two to differ in a way nobody could see until they
-// pressed a key.
+// Its text list moves by the one list dispatch (stepList), as the map list
+// does, so a player who has learned one list has learned both.
 //
 // ESCAPE IS NOT HERE. It is read above, before any per-screen dispatch,
 // exactly as it is for every other screen, and flow.escape's own ScreenTown
@@ -2635,7 +2607,7 @@ func shopDragOriginIcon(v ShopScreenView, origin ShopControl) *image.RGBA {
 // shopDragCursorName is `cantput` while the held object cannot go where the
 // pointer is (DIV-1667).
 func (a *App) shopDragCursorName(v ShopScreenView, in appInput) string {
-	if !a.shopDragArmed || a.shopDragMoved < TapSlop {
+	if !a.shopDragArmed || a.shopDragMoved < itemLift {
 		return a.shopCursorRestore()
 	}
 	if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok && a.shopHeldCursorIsCross(v, p) {
@@ -2695,10 +2667,10 @@ func (a *App) shopDragHoldsShelfStamp(v ShopScreenView) bool {
 // shopDragItemPresent is Viewer.dragItemPresent's own contract (pkg/ui/
 // inventory.go), restated for the App-level shop drag machine: the carried
 // item's own picture for this frame, or false for a frame carrying nothing —
-// a drag not yet past TapSlop, one whose origin resolved to no icon, or one
+// a drag not yet past itemLift, one whose origin resolved to no icon, or one
 // with no cursor position to carry it to.
 func (a *App) shopDragItemPresent() (*image.RGBA, bool) {
-	if !a.shopDragArmed || a.shopDragMoved < TapSlop || a.shopDragIcon == nil {
+	if !a.shopDragArmed || a.shopDragMoved < itemLift || a.shopDragIcon == nil {
 		return nil, false
 	}
 	return a.shopDragIcon, true
@@ -2991,7 +2963,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 		// An armed press keeps its greatest distance and the doll's
 		// suppression current each frame, the release's too.
 		if a.shopDragArmed {
-			held := a.shopDragMoved < TapSlop
+			held := a.shopDragMoved < itemLift
 			// The window-pixel path converts through the placement's scale.
 			a.shopDragPath.advance(in.CursorX, in.CursorY)
 			if a.place.Valid() {
@@ -3003,13 +2975,13 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 					a.shopDragMoved = d
 				}
 			}
-			if held && a.shopDragMoved >= TapSlop {
+			if held && a.shopDragMoved >= itemLift {
 				a.shopDragLiftShift = in.ShiftHeld
 			}
 		}
 		a.flow.cursor.SetCursor(a.shopDragCursorName(shopView, in))
 		suppressSlot := 0
-		if a.shopDragArmed && a.shopDragOrigin.Kind == ShopControlDoll && a.shopDragMoved >= TapSlop {
+		if a.shopDragArmed && a.shopDragOrigin.Kind == ShopControlDoll && a.shopDragMoved >= itemLift {
 			suppressSlot = a.shopDragOrigin.Index + 1
 		}
 		a.flow.suppressShopDoll(suppressSlot)
@@ -3026,7 +2998,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			a.flow.scrollShop(wheelAt, shopRows)
 		case in.PrimaryPressed:
 			// A press over the doll, the shelf or the pack strip may start a
-			// drag; one that never crosses TapSlop is a tap at its release.
+			// drag; one that never crosses itemLift is a tap at its release.
 			a.shopPressDouble, a.shopArrow = false, shopArrowHold{}
 			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
 				a.shopPressX, a.shopPressY = p.X, p.Y
@@ -3075,7 +3047,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 					a.clickShop(c)
 					a.syncViewerLayout()
 				}
-			case armed && moved >= TapSlop:
+			case armed && moved >= itemLift:
 				// A drag is judged by where it lands. Over no known surface the
 				// item stays where the drag began (ITEM-DROP-008, DIV-088).
 				//
@@ -3086,7 +3058,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				if onFrame {
 					// THE ORIGIN'S OWN IDENTITY IS ASKED FIRST, AND SEPARATELY FROM
 					// shopGridControlAt (round-2 adversarial review, tenth pass,
-					// counterexample 1): a doll origin whose drag has crossed TapSlop
+					// counterexample 1): a doll origin whose drag has crossed itemLift
 					// already carries a suppressed SlotMask (ShopSuppressDoll's own
 					// per-frame push, above), with the origin's own slot cleared —
 					// shopGridControlAt, reading that mask, can never answer the origin's
@@ -3101,7 +3073,8 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 						// Returning a held pack or worn item cancels the move; a
 						// tremor in its double click does not. Shelf and
 						// trade-table tremors retain their click action.
-						returned := origin.Kind == ShopControlDoll || origin.Kind == ShopControlPackCell
+						returned := origin.Kind == ShopControlDoll ||
+							origin.Kind == ShopControlPackCell && moved >= shiftClickTravel
 						if a.shopPressDouble || !returned && shopClickActs(held, false) {
 							a.clickShop(held)
 							a.syncViewerLayout()
@@ -3245,64 +3218,40 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 		return
 	}
 
-	wheel, key := pickerList.WheelStep(in), pickerList.KeyStep(in.Up, in.Down)
-	switch {
-	case wheel != 0:
-		a.flow.townList.Move(wheel)
-	case key != 0:
-		a.flow.townList.Move(key)
-	case in.Enter:
-		a.activatePicker(a.flow.townList, a.flow.chooseTown)
-		a.syncViewerLayout()
-	case in.PrimaryReleased:
-		if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
-			if button, shown := townDialogueButton(a.flow.town); shown && p.In(button) {
-				a.activatePicker(a.flow.townList, a.flow.chooseTown)
-				a.syncViewerLayout()
-				return
-			}
-			row, hit := a.flow.townList.RowAt(p)
-			if atTownSquare(a.flow.town) {
-				row, hit = townSquareRowAt(p.X, p.Y)
-			}
-			if hit {
-				a.flow.townList.Select(row)
-				a.activatePicker(a.flow.townList, a.flow.chooseTown)
-				a.syncViewerLayout()
-			}
+	list := a.flow.townList
+	a.stepList(in, list, func(p image.Point) (int, bool) {
+		if button, shown := townDialogueButton(a.flow.town); shown && p.In(button) {
+			return list.Selection(), true
 		}
-	}
+		if atTownSquare(a.flow.town) {
+			return townSquareRowAt(p.X, p.Y)
+		}
+		return list.RowAt(p)
+	}, a.flow.chooseTown)
 }
 
-// stepList is stepTown's own dispatch over any list-and-choose screen: the
-// wheel and the arrows move the selection, Enter chooses it, and a primary
-// release inside the list chooses the row under the cursor.
+// stepList is the one dispatch of a list-and-choose screen, the map list and
+// the town's: the wheel, the arrows and the page keys move the selection
+// (listKey), Enter chooses it, and a primary release chooses the row rowAt
+// names under the cursor.
 //
-// IT IS FACTORED OUT RATHER THAN COPIED A THIRD AND FOURTH TIME. The mini-menu
-// and the load window are two more lists over the same *Picker the map list and
-// the town already use, and a copy of this dispatch per screen is four chances
-// for one of them to differ from the others in a way nobody can see until they
-// press a key.
-//
-// syncViewerLayout RIDES BOTH CHOICES for stepTown's own reason: either screen
-// can enter a map, and a viewer adopted this frame has not been told the window
-// size yet.
-func (a *App) stepList(in appInput, list *Picker, choose func()) {
+// syncViewerLayout RIDES BOTH CHOICES: either screen can enter a map, and a
+// viewer adopted this frame has not been told the window size yet.
+func (a *App) stepList(in appInput, list *Picker, rowAt func(image.Point) (int, bool), choose func()) {
 	if list == nil {
 		return
 	}
-	wheel, key := pickerList.WheelStep(in), pickerList.KeyStep(in.Up, in.Down)
+	wheel := pickerList.WheelStep(in)
 	switch {
 	case wheel != 0:
 		list.Move(wheel)
-	case key != 0:
-		list.Move(key)
+	case listKey(list, in.Up, in.Down, in.PageUp, in.PageDown):
 	case in.Enter:
 		a.activatePicker(list, choose)
 		a.syncViewerLayout()
 	case in.PrimaryReleased:
 		if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
-			if row, ok := list.RowAt(p); ok {
+			if row, ok := rowAt(p); ok {
 				list.Select(row)
 				a.activatePicker(list, choose)
 				a.syncViewerLayout()

@@ -4014,10 +4014,7 @@ func (mw *mapWorld) cancelQueuedPickupPredecessors(id sim.EntityID) {
 
 // primaryPartyID is this window's starting hero.
 func (mw *mapWorld) primaryPartyID() (sim.EntityID, bool) {
-	if mw == nil || mw.mission == nil {
-		return 0, false
-	}
-	return startingHero(mw.mission.party, mw.mission.ids)
+	return startingHero(mw.localParty())
 }
 
 // questDocuments is where a sack pickup sends the quest documents it takes:

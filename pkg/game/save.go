@@ -93,8 +93,11 @@ type Snapshot struct {
 	trace       traceFlags
 	// tavernIDs, partyIDs and tavernStockIDs are the town's id allocator, its
 	// members' ids and its stock unit ids at capture.
-	tavernIDs      *sim.RuntimeIDSet
-	partyIDs       map[string]uint32
+	tavernIDs *sim.RuntimeIDSet
+	partyIDs  map[string]uint32
+	// heroGrants are the companions handed out one by one; a file holds them
+	// as what is left of the chapter's AddHero array.
+	heroGrants     map[heroGrant]bool
 	tavernStockIDs []uint32
 	// NativeMissionTerrain requests the original writer's own scoped
 	// block-plane row set (a delta inside its own sweep window, only where
@@ -162,7 +165,7 @@ type Snapshot struct {
 	MercenaryHired     [16]bool
 
 	// Documents is the campaign document collection. DocumentMission is the
-	// monotonic guard that prevents collecting it twice on mission entry.
+	// highest mission whose documents were collected.
 	Documents       []SnapshotDocument
 	DocumentMission int
 
@@ -331,12 +334,7 @@ func snapshotTown(t *Town, s *Snapshot, rules *campaignService) {
 	s.tavernIDs, s.tavernStockIDs = t.tavernIDs.Clone(), slices.Clone(t.tavernStockIDs)
 	s.partyIDs = maps.Clone(t.partyIDs)
 	s.HeroGrantState = true
-	for chapter, consumed := range t.heroGrants {
-		if consumed {
-			s.ConsumedHeroGrants = append(s.ConsumedHeroGrants, chapter)
-		}
-	}
-	sortInts(s.ConsumedHeroGrants)
+	s.ConsumedHeroGrants, s.heroGrants = t.consumedHeroChapters(), maps.Clone(t.heroGrants)
 	s.MercenaryState = true
 	s.MercenaryPool, s.MercenaryPermanent, s.MercenaryHired = t.mercPool, slices.Clone(t.permanentMercenaries()), t.mercHired
 	for n := range t.won {

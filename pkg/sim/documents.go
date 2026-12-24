@@ -188,27 +188,24 @@ func (w *World) documentOpened(register int32) int32 {
 	return 0
 }
 
-// itemInWorld reports an item of code in any unit's bag or worn places or in
-// any sack on the ground.
+// itemInWorld reports an item of code in any container of the World
+// (eachOwnedItem) or with a body that left the field, whose bag a script
+// still reaches (scriptBag).
 func (w *World) itemInWorld(code uint16) bool {
-	var groups [][]ItemInstance
-	for _, c := range w.carried {
-		for _, s := range c {
-			groups = append(groups, []ItemInstance{{Code: s.Code}})
-		}
-	}
-	for i := range w.entities {
-		if worn, ok := w.EquippedItems(w.entities[i].ID); ok {
-			groups = append(groups, worn[:])
-		}
-	}
+	var held []ItemInstance
+	w.eachOwnedItem(func(_ uint32, _ itemPlace, item *ItemInstance) { held = append(held, *item) })
 	for _, s := range w.sacks {
 		for _, c := range s.Items {
-			groups = append(groups, []ItemInstance{{Code: c}})
+			held = append(held, ItemInstance{Code: c})
 		}
-		groups = append(groups, s.ItemInstances)
 	}
-	return ItemAmong(code, groups...)
+	for _, b := range w.deadBodies {
+		held = append(held, b.Worn[:]...)
+		for _, s := range b.Carried {
+			held = append(held, s.ItemInstance)
+		}
+	}
+	return ItemAmong(code, held)
 }
 
 // ItemAmong reports an item of code in any of the groups. It is the one test

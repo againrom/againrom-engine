@@ -955,10 +955,7 @@ func decodeOriginalCampaign(sf *sav.File, saved []byte, campaign Campaign, state
 			return nil, err
 		}
 		for _, chapter := range currentSession.ConsumedHeroGrants {
-			if restoredTown.heroGrants == nil {
-				restoredTown.heroGrants = map[int]bool{}
-			}
-			restoredTown.heroGrants[chapter] = true
+			restoredTown.consumeHeroGrants(chapter, campaign.Chapters[chapter].AddHero)
 		}
 	}
 	// A guest's mission is no record of the waiting campaign; the guest record

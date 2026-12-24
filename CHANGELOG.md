@@ -46,6 +46,12 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The documents page turns and closes without a click sound, as in the original.
 - [BASE] If you had just armed an order when the shop on the map opened, the order is cancelled and the units you had selected stay selected beside your hero.
 - [ROM2] A save whose skill level had fallen behind its experience now loads with the level the experience gives. Before, it came back one level too high.
+- [ROM2] In a network game the music of the player who joined follows the place of his own hero. Before, it followed the host's hero.
+- [BASE] In a network game on a map that names no players, the player who joined sees his own name beside his chat lines and scores. Before, he saw the host's.
+- [ROM1] The document of a main mission is in your folder when you enter it, also when you played a side mission of that chapter first. Before, in a game not loaded from a save, it came only after the mission was won.
+- [BASE] Gold you carry on the pointer and let go over the command panel or a mission tip goes back to the purse at once. Before, the purse showed too little until the next drag from the pack.
+- [BASE] In a shop a thing comes off its place with the first movement of the mouse, as on the map and in the original. Before, the mouse had to travel four pixels.
+- [BASE] Page Up and Page Down move through the list of maps and the text list of the town, as they do in the other lists.
 
 ### For map makers and modders
 
@@ -68,6 +74,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The script action that hands an item from one unit to another, or takes it off a body, now finds a thing a mod made. Before, it did nothing for such a thing.
 - [BASE] A sight above 255 cells that a mod gives now stops at 255, when the unit enters the map and after a change of dress. Before, a unit that entered with 300 saw only 44 cells.
 - [BASE] `off = false` is now read in the mission and character files too: it brings back a mission or a character an earlier mod switched off. Before, the mod was refused.
+- [BASE] Two companions a mod gives in one chapter, each at a talk of his own, now both join in a new game too. Before, the second joined only after a save was loaded.
+- [BASE] A side mission of an earlier chapter gives its documents when the mission begins, in a new game as after a load.
+- [BASE] A document folder that a script left with a dead body is not given a second time.
 
 ## 0.179.0
 

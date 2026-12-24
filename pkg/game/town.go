@@ -182,7 +182,7 @@ type Town struct {
 
 	// Consumed native campaign grants, separate from the immutable registry.
 	// Original campaigns keep their current AddHero array in progress.
-	heroGrants map[int]bool
+	heroGrants map[heroGrant]bool
 
 	// cityGroups is the Player's group membership, replaced and never edited
 	// in place so a copied Town shares it.
@@ -203,18 +203,9 @@ type Town struct {
 	// build already keeps what survives a mission.
 	documents []Document
 
-	// docMission is the highest mission whose grants have been collected, and
-	// it is the whole of REG-SCN-097's monotonic guard: the original's loader
-	// runs only for a mission STRICTLY HIGHER than the current one and
-	// returns 0 for a lower one, so replaying an earlier mission grants
-	// nothing a second time.
-	//
-	// THAT CLAUSE IS MEDIUM (REG-SCN-097's own confidence line: one compare
-	// read in a decompiled caller, with the campaign's mission sequence never
-	// driven), so this field reproduces a guard research states rather than a
-	// guard research proved. The append is deduplicated on the pair as well,
-	// which is High, so the guard's failure mode here is a missing grant
-	// rather than a duplicated one.
+	// docMission is the highest mission whose grants have been collected. The
+	// save carries it and nothing reads it as a guard: the append is
+	// deduplicated on the pair (REG-SCN-097, High).
 	docMission int
 
 	// docPayload is the Againrom-only payload read from the carrier pairs of
@@ -389,10 +380,11 @@ func newTownFromCampaignProgress(c Campaign, p *campaignProgress) *Town {
 // grants to the campaign document collection (REG-SCN-097).
 //
 // IT IS CALLED WHEN A MISSION IS ENTERED and it is idempotent for a mission
-// already collected, twice over: the monotonic guard refuses a mission at or
-// below the highest one collected, and the append itself is deduplicated on
-// the (value, kind) pair. Re-entering mission 10 from a save therefore grants
-// nothing, and so does replaying it.
+// already collected: the append is deduplicated on the (value, kind) pair, so
+// re-entering a mission or replaying it grants nothing. A main mission below
+// the current one grants nothing, as the original's loader refuses it. The
+// highest mission collected bars no other: side missions 51 and up are played
+// before main mission 50, whose document must still come.
 //
 // TEXT IS APPENDED BEFORE PICTURE within one section. No shipped section
 // carries both keys, so the order is unobservable on stock content and is
@@ -405,25 +397,10 @@ func (t *Town) CollectDocuments(n int) {
 	if t == nil {
 		return
 	}
-	if t.progress != nil {
-		// The original persists only the pair-deduplicated collection, not
-		// againrom's authored monotone guard. A restored side mission can be
-		// numerically below the main record and still grant a new pair.
-		ch := t.camp.Chapters[n]
-		for _, v := range ch.TextDocuments {
-			t.addDocument(Document{Value: v, Kind: DocumentText})
-		}
-		for _, v := range ch.PictureDocuments {
-			t.addDocument(Document{Value: v, Kind: DocumentPicture})
-		}
-		t.progress.documents = append(t.progress.documents[:0], t.documents...)
+	if containsMission(t.camp.Main, n) && n < t.currentMain() {
 		return
 	}
-	if n <= t.docMission {
-		return
-	}
-	t.docMission = n
-	t.appendGrants(n)
+	t.collectWonDocuments(n)
 }
 
 func (t *Town) appendGrants(n int) {
@@ -476,8 +453,8 @@ func (t *Town) Documents() []Document {
 	return out
 }
 
-// DocumentMission is the highest mission whose grants have been collected —
-// the monotonic guard's own value, read by the save and by nothing else.
+// DocumentMission is the highest mission whose grants have been collected,
+// read by the save and by nothing else.
 func (t *Town) DocumentMission() int {
 	if t == nil {
 		return 0
@@ -1102,22 +1079,11 @@ func (t *Town) takeAddHeroesExcept(chapter int, keep func(npc int) bool) []int {
 	if t.progress != nil {
 		return t.progress.takeAddHeroesExcept(chapter, keep)
 	}
-	pending := t.pendingNativeHeroGrants(chapter)
-	var out []int
-	kept := false
-	for _, npc := range pending {
-		if keep != nil && keep(npc) {
-			kept = true
-			continue
-		}
-		out = append(out, npc)
+	out := t.pendingNativeHeroGrants(chapter)
+	if keep != nil {
+		out = slices.DeleteFunc(out, keep)
 	}
-	if len(pending) != 0 && !kept {
-		if t.heroGrants == nil {
-			t.heroGrants = make(map[int]bool)
-		}
-		t.heroGrants[chapter] = true
-	}
+	t.consumeHeroGrants(chapter, out)
 	return out
 }
 
@@ -1133,10 +1099,7 @@ func (t *Town) takeAddHero(chapter, npc int) bool {
 	if !slices.Contains(t.pendingNativeHeroGrants(chapter), npc) {
 		return false
 	}
-	if t.heroGrants == nil {
-		t.heroGrants = make(map[int]bool)
-	}
-	t.heroGrants[chapter] = true
+	t.consumeHeroGrants(chapter, []int{npc})
 	return true
 }
 
