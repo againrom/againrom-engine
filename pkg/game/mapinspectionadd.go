@@ -58,7 +58,7 @@ var newRecordKinds = map[ui.RecordKind]newRecordKind{
 	}},
 	ui.KindUnit: {edit: ui.KindUnit, required: []string{"identity"}, spatial: true,
 		add: func(s *mapInspectionEdits, r ui.InspectionNewRecord) (int, error) {
-			identity, err := s.resolveOtherCreature(recordValue(r, "identity"))
+			identity, err := s.resolveOther(otherCreatureKind, recordValue(r, "identity"))
 			if err != nil {
 				return -1, err
 			}
@@ -67,7 +67,7 @@ var newRecordKinds = map[ui.RecordKind]newRecordKind{
 		}},
 	ui.KindStructure: {edit: ui.KindStructure, required: []string{"kind"}, spatial: true,
 		add: func(s *mapInspectionEdits, r ui.InspectionNewRecord) (int, error) {
-			kind, err := s.resolveOtherStructure(recordValue(r, "kind"))
+			kind, err := s.resolveOther(otherStructureKind, recordValue(r, "kind"))
 			if err != nil {
 				return -1, err
 			}
@@ -212,10 +212,6 @@ func (s *mapInspectionEdits) AddRecord(r ui.InspectionNewRecord) (_ *ui.Inspecti
 		}
 	}
 	index := -1
-	// An other game's structure class writes its mod row into the draft as
-	// the map edit is made; a refused edit leaves the mod's context as it was.
-	_, other := otherStructureIDOf(recordValue(r, "kind"))
-	oldMod := s.inspector.mod
 	next, err := s.change(func(m *mapedit.Editor) (bool, error) {
 		if !r.Area.Empty() {
 			if k.area == nil {
@@ -227,9 +223,6 @@ func (s *mapInspectionEdits) AddRecord(r ui.InspectionNewRecord) (_ *ui.Inspecti
 		index, err = s.addOn(m, k, r)
 		return err == nil, err
 	})
-	if err != nil && other {
-		s.inspector.setEditorMod(oldMod)
-	}
 	if next != nil {
 		next.AddedRecord = ui.RecordRef{Kind: k.edit, Index: index}
 	}
@@ -329,6 +322,7 @@ func (s *mapInspectionEdits) CheckNewRecord(r ui.InspectionNewRecord, key string
 		}
 		return k.area.check(s, r)
 	}
+	defer s.keepMod()()
 	_, _, err = s.trialAdd(k, r)
 	return err
 }
@@ -348,8 +342,8 @@ func (s *mapInspectionEdits) checkNewValue(r ui.InspectionNewRecord, key string)
 	for _, v := range recordValues(r, key) {
 		switch key {
 		case "identity":
-			if _, other := otherCreatureRowOf(v); other {
-				if err := s.checkOtherCreature(v); err != nil {
+			if _, other := otherCreatureKind.class(v); other {
+				if err := otherCreatureKind.check(s, v); err != nil {
 					return err
 				}
 				break
@@ -365,8 +359,8 @@ func (s *mapInspectionEdits) checkNewValue(r ui.InspectionNewRecord, key string)
 				return err
 			}
 		case "kind":
-			if _, other := otherStructureIDOf(v); other {
-				if err := s.checkOtherStructure(v); err != nil {
+			if _, other := otherStructureKind.class(v); other {
+				if err := otherStructureKind.check(s, v); err != nil {
 					return err
 				}
 				break
@@ -454,7 +448,7 @@ func (s *mapInspectionEdits) NewRecordStep(r ui.InspectionNewRecord, key string)
 		x := s.inspector
 		out.Palettes, _ = structurePalettes(x.structures, x.table, x.editorTables())
 		other := s.otherStructureChoices()
-		written := s.otherStructureRowValues(other)
+		written := s.otherWritten(otherStructureKind)
 		var installed, added []int64
 		for _, c := range s.RecordChoices(ui.KindStructure, -1, "kind") {
 			if out.Palettes[c.Value] == ui.PaletteNone {
@@ -473,7 +467,7 @@ func (s *mapInspectionEdits) NewRecordStep(r ui.InspectionNewRecord, key string)
 			installed = append(installed, c.Value)
 		}
 		for _, o := range other {
-			v := otherStructureValue(o.id)
+			v := otherStructureKind.value(o.id)
 			name := x.word("editor.structures.add.name")
 			if set, ok := s.otherGameStructures(); ok {
 				if c := set.Classes[o.id]; c != nil && strings.TrimSpace(c.Name) != "" {
@@ -519,6 +513,11 @@ func (s *mapInspectionEdits) NewRecordStep(r ui.InspectionNewRecord, key string)
 // from its bare add call, made with r's values for that call, on the first
 // playable cell before a cell is chosen.
 func (s *mapInspectionEdits) newFieldDefault(r ui.InspectionNewRecord, key string) (int64, string) {
+	return s.otherDefault(r, key, func() (int64, string) { return s.readFieldDefault(r, key) })
+}
+
+func (s *mapInspectionEdits) readFieldDefault(r ui.InspectionNewRecord, key string) (int64, string) {
+	defer s.keepMod()()
 	k, err := newRecordKindOf(r.Kind)
 	if err != nil || k.edit == "" {
 		return 0, ""
@@ -616,9 +615,6 @@ func (s *mapInspectionEdits) NewRecordPreview(kind ui.RecordKind, key string, va
 	x := s.inspector
 	switch key {
 	case "object":
-		if value <= 0 || value > 0xff {
-			return nil
-		}
 		return s.BrushObjectIcon(int(value))
 	case "identity":
 		return s.identityPicture(value)
@@ -630,7 +626,7 @@ func (s *mapInspectionEdits) NewRecordPreview(kind ui.RecordKind, key string, va
 		}
 		return s.unitPreview(x.unitClass(int16(value)), 0)
 	case "kind", "kind-grid":
-		if id, ok := otherStructureIDOf(value); ok {
+		if id, ok := otherStructureKind.class(value); ok {
 			set, ok := s.otherGameStructures()
 			if !ok {
 				return nil

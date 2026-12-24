@@ -4316,7 +4316,9 @@ The other game's classes list in the bar's Structures and Objects palettes, and 
 (see Creatures), in a group of their own and with the picture the class draws; choosing one arms the cell pick, and a click on the map places it, writing the mod's row
 and its pictures the first time and reusing the row after. The editor marks the row it writes with `origin`, the
 text `second-game:` and the class's id; only a row so marked is hidden from the main palette and reused for that
-class, so a row written by hand with the same name stays listed and the class gets a row of its own. A class imported through the Structures page draws its
+class, so a row written by hand with the same name stays listed and the class gets a row of its own. Structures, objects and creatures follow this one rule,
+and so do the pages' imports and MCP: the first way a class comes in writes its row, every later one uses that row, and the editor says which of the two it did.
+A row given another `name`, or switched off, is no longer the class's row, and the class gets a new one. A class imported through the Structures page draws its
 picture in the palette at once, before and after Save mod.
 
 ## Objects
@@ -4334,6 +4336,7 @@ naming both counts. Unlike structures there are no reserved bytes to skip.
 key = "pine"                         # a-z, 0-9, _; 1 to 32 characters
 name = "Pine"                        # a text key of text/<lang>/strings.toml, else shown as written
 picture = "assets/objects/pine.png"  # a PNG, 1 to 256 pixels on each side
+origin = "second-game:12"            # optional, written by the editor: the other game's placement byte
 tree = true                          # true: editor Trees list; false: Objects; default false
 off = false                          # switches a row off and keeps its placement byte
 ```
@@ -4353,7 +4356,9 @@ its list and its picture (`object.<n>.name`, `object.<n>.tree`, `object.<n>.pict
 (`object.<n>.remove`); removing a class a map places, or one whose removal moves a placed class's byte, asks first.
 The maps are not changed: a placed object keeps its old byte, so it draws as another class or draws nothing and still
 closes its cell. `off = true` in the file takes a class out and keeps the other bytes.
-With the other game's install named, `objectimport` copies one of its classes. The class stands in the editor's
+With the other game's install named, the Trees and Objects palettes list its named classes after the game's own, marked
+`(other game)`, and painting with one writes its row the first time. `objectimport` copies one of its classes from the page.
+A row without `origin`, such as one an earlier import wrote, is the mod's own class. The class stands in the editor's
 list at once and can be placed before the mod is saved. A save writes the rows and their pictures into the mod.
 
 ## Creatures

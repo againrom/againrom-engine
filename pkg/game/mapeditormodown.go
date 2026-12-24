@@ -44,12 +44,12 @@ func (s *mapInspectionEdits) modOwn() map[string]map[int64]ui.OwnPlace {
 		values      func(s *mapInspectionEdits, d mod.Data, own func(v int64, key, id string))
 	}{
 		// A creature of the mod opens on its own page before a change of it.
-		{"identity", ui.ModCreaturesScope, &creaturesRows, (*mapInspectionEdits).ownCreatures},
+		{"identity", ui.ModCreaturesScope, &creaturesRows, otherCreatureKind.ownRows},
 		{"identity", ui.ModCharactersScope, &charactersRows, (*mapInspectionEdits).ownPeople},
-		{"kind", ui.ModStructuresScope, &structuresRows, (*mapInspectionEdits).ownStructures},
+		{"kind", ui.ModStructuresScope, &structuresRows, otherStructureKind.ownRows},
 		{"item", ui.ModItemsScope, &itemsRows, (*mapInspectionEdits).ownItems},
 		{ui.OwnTerrain, ui.ModTerrainScope, &terrainRows, (*mapInspectionEdits).ownTerrain},
-		{ui.OwnObject, ui.ModObjectsScope, &objectsRows, (*mapInspectionEdits).ownObjects},
+		{ui.OwnObject, ui.ModObjectsScope, &objectsRows, otherObjectKind.ownRows},
 	} {
 		page, err := s.pageOver(o.page, d)
 		if err != nil {
@@ -65,23 +65,6 @@ func (s *mapInspectionEdits) modOwn() map[string]map[int64]ui.OwnPlace {
 		})
 	}
 	return out
-}
-
-// ownCreatures are the mod's creatures, one copied from the other game under
-// the value its palette cell has.
-func (s *mapInspectionEdits) ownCreatures(d mod.Data, own func(v int64, key, id string)) {
-	rows := d.Creatures.Creatures
-	written := s.otherCreatureWritten(s.otherCreatures())
-	for i, r := range rows {
-		v, ok := s.modCreatureIdentity(rows, r.Key)
-		if !ok || r.Off {
-			continue
-		}
-		if other, copied := written[v]; copied {
-			v = other
-		}
-		own(v, fmt.Sprintf("creature.%d", i), r.Key)
-	}
 }
 
 // ownPeople are the people and the creatures the mod's character records
@@ -100,43 +83,6 @@ func (s *mapInspectionEdits) ownPeople(d mod.Data, own func(v int64, key, id str
 			if tier := slices.Index(rows, id.Row); tier >= 0 && (id.Kind == mapload.UnitCreature) == tg.creature {
 				own(v, fmt.Sprintf("character.%d", i), fmt.Sprintf("%s/%d", r.Target, tier))
 			}
-		}
-	}
-}
-
-// ownStructures are the mod's structure classes, one copied from the other
-// game under the value its palette cell has.
-func (s *mapInspectionEdits) ownStructures(d mod.Data, own func(v int64, key, id string)) {
-	rows, other := d.Structures.Structures, s.otherStructureRowValues(s.otherStructureChoices())
-	ordinals := mod.StructureIDs(d.Structures)
-	for i, r := range rows {
-		if _, held := ordinals[r.Key]; !held || r.Off {
-			continue
-		}
-		v, err := s.inspector.otherStructureRowID(rows, r.Key)
-		if err != nil {
-			continue
-		}
-		if id, copied := other[v]; copied {
-			v = otherStructureValue(id)
-		}
-		own(v, fmt.Sprintf("structure.%d", i), r.Key)
-	}
-}
-
-// ownObjects are the mod's object classes by the code a cell takes.
-func (s *mapInspectionEdits) ownObjects(d mod.Data, own func(v int64, key, id string)) {
-	base, ordinals := s.inspector.contextBase(), mod.ObjectIDs(d.Objects)
-	if base.statics == nil {
-		return
-	}
-	ids, err := modClassIDs(firstFreeObjectID(base.statics), len(ordinals), "objects", false)
-	if err != nil {
-		return
-	}
-	for i, r := range d.Objects.Objects {
-		if ord, held := ordinals[r.Key]; held && !r.Off {
-			own(int64(ids[ord]), fmt.Sprintf("object.%d", i), r.Key)
 		}
 	}
 }

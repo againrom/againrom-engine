@@ -62,6 +62,7 @@ type mapInspectionEdits struct {
 	worldPlay                    *worldMapState // the World map page's path preview while it runs, nil for none
 	undoWorkspace, redoWorkspace []editorWorkspaceSnapshot
 
+	importNote    string                 // what the last edit took from the other game
 	saveNote      string                 // what the last save did not write
 	diskKept      string                 // the copy the last save kept of another program's version
 	unwritten     error                  // the part the save could not write beside what it wrote (settleSave)
@@ -112,6 +113,8 @@ type mapInspectionEdits struct {
 	contentsKeep contentsKeep
 	// ownKeep holds the last answer of which palette choices are the mod's.
 	ownKeep    ownKeep
+	otherKeep  otherKeep
+	otherTrial *otherTrial // the mod the last preview of a class of the other game read by
 	sameKeep   workspaceSameKeep
 	statusKeep modStatusKeep
 	// modDir is the folder of the mod these edits belong to: the mod open
@@ -326,8 +329,16 @@ func (s *mapInspectionEdits) change(apply func(*mapedit.Editor) (bool, error)) (
 		return nil, err
 	}
 	stage := &workspaceStage{root: s}
-	s.stage = stage
-	defer func() { s.stage = nil }()
+	s.stage, s.importNote = stage, ""
+	// A class of the other game changes the mod's context as the edit is made;
+	// an edit that does not stand leaves the context as it was.
+	oldMod, stands := s.inspector.mod, false
+	defer func() {
+		s.stage = nil
+		if !stands && s.inspector.mod != oldMod {
+			s.inspector.setEditorMod(oldMod)
+		}
+	}()
 	next := s.model.Clone()
 	mark := next.Mark()
 	changed, err := false, stage.begin(next)
@@ -363,6 +374,7 @@ func (s *mapInspectionEdits) change(apply func(*mapedit.Editor) (bool, error)) (
 	d, err := s.project(next)
 	s.workspace = old
 	if err == nil {
+		stands = true
 		s.rememberWorkspace(true)
 		s.model = next
 		if named {

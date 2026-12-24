@@ -349,7 +349,7 @@ func (s *mapInspectionEdits) identityPicturesOf(choices []ui.InspectionChoice, s
 		if _, done := pictures[c.Value]; done {
 			continue
 		}
-		if row, other := otherCreatureRowOf(c.Value); other {
+		if row, other := otherCreatureKind.class(c.Value); other {
 			pictures[c.Value] = s.otherCreaturePicture(row)
 			continue
 		}

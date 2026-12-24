@@ -398,6 +398,9 @@ func (e *MapEditor) addPicked(p, cell image.Point) {
 	}
 	if ch.doc != nil {
 		e.placedNote(r)
+		if note, ok := ch.detail[importNoteKey].(string); ok {
+			r.note += ". " + note
+		}
 		e.keepPick(pickPlace)
 	}
 }

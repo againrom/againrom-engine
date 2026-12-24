@@ -121,6 +121,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] Test play works in a mod that has a mission switched off. Before, it could take that mission's number, and the test was refused.
 - [BASE] A building can be added ruined through the editor's MCP server too: add_record takes placement 0.
 - [BASE] Every key the editor makes from a name follows one rule: a second wall is wall_2 on every page, and a name that starts with a digit gets an m in front. Keys already in a mod stay as they are.
+- [BASE] Trees and objects of the other game can be painted on the map from the palettes, as its buildings are placed. Before, they had to be imported on the Objects page first.
+- [BASE] A creature, building or object of the other game becomes one row of the mod, whether it is placed, imported on a page or taken by the MCP server, and the editor says if it made the row or used the one there. Before, each import on a page made another copy.
+- [BASE] A creature or building of the other game that the mod does not hold yet now shows its preview under the pointer, and the MCP server can place it. Before, both were refused until the mod had it.
 
 ### For developers
 

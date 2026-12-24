@@ -204,6 +204,9 @@ answers it, `key escape` closes it), or the popup field being typed. A
 `save_as` or `open` call that is refused closes the path prompt it opened, so
 the next call is not refused by it.
 
+An edit that takes a creature, building or object of the other game into the mod says
+in `import` whether it made the mod's row or used the one there.
+
 An edit answers a JSON report: `changed`, `record` (the record the call
 names, as `{"Kind","Index"}`), `script_id` (when that record is a unit or
 structure: the number a script parameter names it by), `dirty`, `can_undo`,

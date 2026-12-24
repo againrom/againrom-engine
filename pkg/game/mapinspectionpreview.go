@@ -14,6 +14,7 @@ import (
 // the refusal; a paste answers the records it refuses in Refused.
 func (s *mapInspectionEdits) PreviewPlacement(r ui.InspectionNewRecord) (_ *ui.InspectionDocument, said error) {
 	defer s.worded(&said)
+	defer s.keepMod()()
 	var m *mapedit.Editor
 	var refused []ui.SelectionRefusal
 	var placement error

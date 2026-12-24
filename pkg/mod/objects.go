@@ -12,6 +12,9 @@ type Object struct {
 
 	Key  string
 	Name string
+	// Origin marks a row the editor wrote for a class of the other game, as a
+	// structure's does.
+	Origin string
 	// Picture is the class's PNG, Width x Height pixels within the mod;
 	// PictureBytes is its content when the mod loaded.
 	Picture      string
@@ -39,6 +42,7 @@ var objectKind = rowKind[string, Object]{
 	fields: []kindField[Object]{
 		keyField(func(o *Object) *string { return &o.Key }),
 		textField("name", func(o *Object) *string { return &o.Name }),
+		textField("origin", func(o *Object) *string { return &o.Origin }),
 		fileField("picture", ObjectPicture, func(o *Object) (*string, *[]byte) { return &o.Picture, &o.PictureBytes }),
 		flagField("tree", func(o *Object) *bool { return &o.Tree }),
 		flagField(OffField, func(o *Object) *bool { return &o.Off }),

@@ -399,26 +399,6 @@ func otherObjectClass(set *terrain.StaticSet, b int) (*terrain.StaticClass, bool
 	return set.Classes[b], true
 }
 
-// otherStructureValue is the palette choice value of the other game's
-// structure class id: a negative value no installed kind takes.
-// otherStructureOrigin is the origin key the editor writes in the mod row it
-// makes for the other game's structure class id; a row written by hand does
-// not carry it.
-func otherStructureOrigin(id int) string { return otherStructureOriginPrefix + strconv.Itoa(id) }
-
-const otherStructureOriginPrefix = "second-game:"
-
-func otherStructureValue(id int) int64 { return -1 - int64(id) }
-
-// otherStructureID is the other game's structure class id a palette choice
-// value names; false for an installed kind.
-func otherStructureIDOf(v int64) (int, bool) {
-	if v <= -2 && v >= -256 {
-		return int(-1 - v), true
-	}
-	return 0, false
-}
-
 // otherStructure is the mod row an import writes for one of the other game's
 // structure classes: its name, the file its key comes from, the class picture
 // and, when the class has them, its ruin and its info picture as PNG, its
@@ -438,11 +418,11 @@ func (s *mapInspectionEdits) otherStructureRow(id int) (otherStructure, error) {
 	x := s.inspector
 	set, ok := s.otherGameStructures()
 	if !ok {
-		return otherStructure{}, wordErr("editor.structures.import.none")
+		return otherStructure{}, wordErr("editor.other.none")
 	}
 	c, ok := otherStructureClass(set, id)
 	if !ok {
-		return otherStructure{}, wordErr("editor.structures.err.gone", strconv.Itoa(id))
+		return otherStructure{}, wordErr("editor.other.gone", strconv.Itoa(id))
 	}
 	name, source := x.otherStructureName(c)
 	n := c.TileWidth * c.FullHeight
@@ -479,7 +459,7 @@ func (s *mapInspectionEdits) otherStructureRow(id int) (otherStructure, error) {
 	if c.Indestructible {
 		health = 0
 	}
-	return otherStructure{name: name, source: source, origin: otherStructureOrigin(id), picture: picture, ruin: ruin, info: info,
+	return otherStructure{name: name, source: source, origin: otherOrigin(id), picture: picture, ruin: ruin, info: info,
 		cells: image.Pt(c.TileWidth, c.FullHeight), height: c.TileHeight, health: health}, nil
 }
 
@@ -509,25 +489,8 @@ func showStructureImport(at *pageAt) shown {
 	return f
 }
 
-// importStructure is the add of the other game's structure class value into
-// the structures file: its sheet composed into the class picture and, when the
-// class has twice the frames, the ruined picture; its name, footprint and
-// health taken from the class and the mod's own key made free among its rows.
-func importStructure(at *pageAt) (pageImport, error) {
-	if _, ok := at.s.otherGameStructures(); !ok {
-		return pageImport{}, wordErr("editor.structures.import.none")
-	}
-	id, err := strconv.Atoi(at.value)
-	if err != nil || id < 1 {
-		return pageImport{}, wordErr("editor.structures.err.gone", at.value)
-	}
-	row, err := at.s.otherStructureRow(id)
-	if err != nil {
-		return pageImport{}, err
-	}
-	rows := at.d.Structures.Structures
-	return at.s.otherStructureImport(rows, row, classKeyOf(row.source, structureKeys(rows)), true)
-}
+// importStructure is the page's import of a structure class of the other game.
+func importStructure(at *pageAt) (pageImport, error) { return importOtherOn(at, otherStructureKind) }
 
 // otherStructureImport is the import of the second game's building row: with
 // add, a class of key with its pictures, and in both cases the info picture
@@ -582,7 +545,7 @@ func setStructurePicture(at *structureRowAt, p structurePicture, rel string) err
 	r := at.r
 	old := *p.of(r)
 	*p.of(r) = rel
-	if p.page == "info" && rel == "" && strings.HasPrefix(r.Origin, otherStructureOriginPrefix) {
+	if p.page == "info" && rel == "" && strings.HasPrefix(r.Origin, otherOriginPrefix) {
 		r.Origin = structureRowOrigin(*r) + structureInfoRemoved
 		r.SetField("origin")
 	}
@@ -755,148 +718,4 @@ func (x *MapInspector) otherStructureName(c *terrain.StructureClass) (name, sour
 		return x.word("editor.structures.add.name"), c.Picture
 	}
 	return name, name
-}
-
-// otherStructureKey is the mod row key the other game's structure class
-// takes among the rows held: the key of the row the editor wrote for it (the
-// row's origin and name are the class's), and whether that row exists; else a
-// new key made free among them. A row written by hand is never that row.
-func otherStructureKey(source, origin, name string, rows []mod.Structure) (string, bool) {
-	for _, r := range rows {
-		if structureRowOrigin(r) == origin && r.Name == name {
-			return r.Key, true
-		}
-	}
-	return classKeyOf(source, structureKeys(rows)), false
-}
-
-// otherStructureRowValues are the class ids of the mod rows the editor wrote
-// for the other game's classes in other, each with the other class's id: of
-// each the row otherStructureKey names. A row written by hand, a renamed one
-// and a second one are the mod's own classes.
-func (s *mapInspectionEdits) otherStructureRowValues(other []otherStructureChoice) map[int64]int {
-	out := map[int64]int{}
-	if len(other) == 0 || s.workspace == nil || s.workspace.Project == nil {
-		return out
-	}
-	held, err := s.heldRows(s.workspace.Project, nil, mod.StructuresFile)
-	if err != nil {
-		return out
-	}
-	set, ok := s.otherGameStructures()
-	if !ok {
-		return out
-	}
-	rows := held.Structures.Structures
-	for _, o := range other {
-		name, _ := s.inspector.otherStructureName(set.Classes[o.id])
-		key, found := otherStructureKey("", otherStructureOrigin(o.id), name, rows)
-		if !found {
-			continue
-		}
-		if id, err := s.inspector.otherStructureRowID(rows, key); err == nil {
-			out[id] = o.id
-		}
-	}
-	return out
-}
-
-// otherStructureRowID is the runtime class id of the mod row key among the
-// rows held: the id the row holds when it exists, else the id a row appended
-// after the held rows takes.
-func (x *MapInspector) otherStructureRowID(rows []mod.Structure, key string) (int64, error) {
-	base := x.contextBase()
-	if base.structures == nil || base.table == nil {
-		return 0, wordErr("editor.structures.import.none")
-	}
-	ordinals := mod.StructureIDs(mod.StructureData{Structures: rows})
-	ord, held := ordinals[key]
-	n := len(ordinals)
-	if !held {
-		ord, n = n, n+1
-	}
-	ids, err := modClassIDs(firstFreeStructureID(base.structures, base.table.Buildings), n, "structures", true)
-	if err != nil {
-		return 0, err
-	}
-	return int64(ids[ord]), nil
-}
-
-// checkOtherStructure refuses a structure kind step value that names the
-// other game's class the install does not offer: the other game's folder is
-// not a valid install or its class is not importable.
-func (s *mapInspectionEdits) checkOtherStructure(v int64) error {
-	id, ok := otherStructureIDOf(v)
-	if !ok {
-		return nil
-	}
-	set, ok := s.otherGameStructures()
-	if !ok {
-		return wordErr("editor.structures.import.none")
-	}
-	if _, ok := otherStructureClass(set, id); !ok {
-		return wordErr("editor.structures.err.gone", strconv.Itoa(id))
-	}
-	return nil
-}
-
-// resolveOtherStructure is the class id a structure kind step value v places:
-// an installed kind answers v, and the other game's class value writes its
-// mod row and pictures when the mod holds none for it, gives an earlier row
-// the info picture it lacks, and answers the row's runtime class id. In a draft step the row is staged into the step's
-// workspace and the mod context is built again; a preview writes nothing and
-// answers the id a row appended to the mod's rows takes.
-func (s *mapInspectionEdits) resolveOtherStructure(v int64) (int64, error) {
-	id, other := otherStructureIDOf(v)
-	if !other {
-		return v, nil
-	}
-	x := s.inspector
-	if err := s.checkOtherStructure(v); err != nil {
-		return 0, err
-	}
-	w := s.workspace
-	var staged *editorWorkspaceState
-	if s.stage != nil {
-		var err error
-		if staged, err = s.stage.workspace(); err != nil {
-			return 0, err
-		}
-		w = staged
-	}
-	if w == nil || w.Project == nil {
-		return 0, wordErr("editor.structures.import.none")
-	}
-	held, err := s.heldRows(w.Project, nil, mod.StructuresFile)
-	if err != nil {
-		return 0, err
-	}
-	row, err := s.otherStructureRow(id)
-	if err != nil {
-		return 0, err
-	}
-	key, found := otherStructureKey(row.source, row.origin, row.name, held.Structures.Structures)
-	if staged != nil {
-		im, err := s.otherStructureImport(held.Structures.Structures, row, key, !found)
-		if err != nil {
-			return 0, err
-		}
-		if len(im.files) > 0 {
-			rels := make([]string, len(im.files))
-			for i, f := range im.files {
-				rels[i] = f.rel
-			}
-			putDraftFiles(staged, im.files, rels)
-			if err := im.edit(staged, rels); err != nil {
-				return 0, err
-			}
-			if err := s.draftModContext(staged); err != nil {
-				return 0, err
-			}
-			if held, err = s.heldRows(staged.Project, nil, mod.StructuresFile); err != nil {
-				return 0, err
-			}
-		}
-	}
-	return x.otherStructureRowID(held.Structures.Structures, key)
 }

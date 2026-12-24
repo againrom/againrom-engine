@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"image/png"
 	"slices"
-	"strconv"
 	"strings"
 
 	"againrom/pkg/formats/alm"
@@ -139,16 +138,24 @@ func objectKeys(rows []mod.Object) []string {
 }
 
 // objectRowImport is a class of name and key added to the objects file, its
-// picture written into the mod's assets/objects as key.png.
-func objectRowImport(at *pageAt, name, key string, picture []byte, tree bool) (pageImport, error) {
+// picture written into the mod's assets/objects as key.png. origin marks a
+// class of the other game.
+func (s *mapInspectionEdits) objectRowImport(name, key string, picture []byte, tree bool, origin string) (pageImport, error) {
 	if _, err := decodeModPicture(picture, objectEditorPictureRule); err != nil {
-		return pageImport{}, at.x.inLanguage(err)
+		return pageImport{}, s.inspector.inLanguage(err)
 	}
-	rel, err := at.s.modAssetBytes(mod.ObjectPicture.Kind, key+".png", picture)
-	return at.brings([]modDraftFile{{rel, picture}}, false, func(at *pageAt, rels []string) error {
-		at.d.Objects.Objects = append(at.d.Objects.Objects, mod.NewObject(key, name, rels[0], tree))
-		return nil
-	}), err
+	rel, err := s.modAssetBytes(mod.ObjectPicture.Kind, key+".png", picture)
+	return pageImport{files: []modDraftFile{{rel, picture}}, edit: func(w *editorWorkspaceState, rels []string) error {
+		return kindFiles{s: s, w: w}.editRows(nil, []string{mod.ObjectsFile}, func(d *mod.Data) error {
+			o := mod.NewObject(key, name, rels[0], tree)
+			if origin != "" {
+				o.Origin = origin
+				o.SetField("origin")
+			}
+			d.Objects.Objects = append(d.Objects.Objects, o)
+			return nil
+		})
+	}}, err
 }
 
 // addObject is the add of a class made from the host file value: its key
@@ -162,7 +169,7 @@ func addObject(at *pageAt) (pageImport, error) {
 	if err != nil {
 		return pageImport{}, err
 	}
-	return objectRowImport(at, at.x.word("editor.objects.add.name"), key, data, false)
+	return at.s.objectRowImport(at.x.word("editor.objects.add.name"), key, data, false, "")
 }
 
 // importObjectPicture is the host file value as the class's picture. The file
@@ -216,23 +223,22 @@ func otherObjectName(catalog *ObjectCatalog, b int) string {
 	return "object"
 }
 
-// importObject is the add of the other game's object class value into the
-// objects file: its frame as the mod's PNG, its name and tree flag from the
-// catalog and its key made free among the mod's rows.
-func importObject(at *pageAt) (pageImport, error) {
-	set, catalog, ok := at.s.otherGameObjects()
-	b, err := strconv.Atoi(at.value)
-	if _, frame := otherObjectClass(set, b); !ok || err != nil || !frame {
-		return pageImport{}, wordErr("editor.objects.err.gone", at.value)
-	}
-	name := otherObjectName(catalog, b)
+// importObject is the page's import of an object class of the other game.
+func importObject(at *pageAt) (pageImport, error) { return importOtherOn(at, otherObjectKind) }
+
+// otherObjectImport is the other game's object class b as the row key: its
+// frame as the mod's PNG, its name and tree flag from the catalog.
+func (s *mapInspectionEdits) otherObjectImport(b int, key string) (pageImport, error) {
+	set, catalog, _ := s.otherGameObjects()
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, set.Classes[b].Frame.RGBA()); err != nil {
 		return pageImport{}, err
 	}
 	tree := false
-	if oc, ok := catalog.ByCode(byte(b)); ok {
-		tree = objectPaletteInput(oc).Tree
+	if catalog != nil {
+		if oc, ok := catalog.ByCode(byte(b)); ok {
+			tree = objectPaletteInput(oc).Tree
+		}
 	}
-	return objectRowImport(at, name, classKeyOf(name, objectKeys(at.d.Objects.Objects)), buf.Bytes(), tree)
+	return s.objectRowImport(otherObjectName(catalog, b), key, buf.Bytes(), tree, otherOrigin(b))
 }

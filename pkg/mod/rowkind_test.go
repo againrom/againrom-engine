@@ -99,7 +99,7 @@ func TestRowKindsWriteTheirKeysInOrder(t *testing.T) {
 	for file, src := range map[string]string{
 		StructuresFile: "[[structure]]\nkey = \"a\"\nname = \"A\"\norigin = \"o\"\npicture = \"a.png\"\ndestroyed = \"b.png\"\ninfo_picture = \"c.png\"\n" +
 			"width = 2\nheight = 2\nfull_height = 3\nhealth = 0\nhover = false\noff = true\n",
-		ObjectsFile: "[[object]]\nkey = \"a\"\nname = \"A\"\npicture = \"a.png\"\ntree = true\noff = false\n",
+		ObjectsFile: "[[object]]\nkey = \"a\"\nname = \"A\"\norigin = \"o\"\npicture = \"a.png\"\ntree = true\noff = false\n",
 		CreaturesFile: "[[creature]]\nkey = \"a\"\nname = \"A\"\norigin = \"o\"\nsheet = \"s.256\"\ninfo_picture = \"i.bmp\"\nsounds = [\"x.wav\", \"\"]\n" +
 			"face = 2\nclass = { Width = 16, MoveAnimTime = [2, 3] }\nstats = [1, -2]\noff = false\n",
 		SpeakersFile: "[[speaker]]\nid = 20001\nname = \"A\"\npicture = \"a.png\"\nmap = \"maps/a.alm\"\nunit = 5\nfigure = \"Unit3\"\noff = false\n",

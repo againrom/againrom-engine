@@ -287,7 +287,8 @@ func TestStructuresPageImportsTheOtherGamesClass(t *testing.T) {
 var otherStructureInfoInk = color.RGBA{R: 200, G: 150, B: 40, A: 255}
 
 // An imported class brings its info picture, a row without one gets it at the
-// next placement or import, and a row the page cleared stays without.
+// next placement or import, and a row the page cleared stays without; the page's
+// import uses the row a placement made.
 func TestOtherGameClassBringsItsInfoPicture(t *testing.T) {
 	x, s, _ := structuresPage(t)
 	x.statics = &terrain.StaticSet{}
@@ -297,7 +298,7 @@ func TestOtherGameClassBringsItsInfoPicture(t *testing.T) {
 	place := func(cell image.Point) {
 		t.Helper()
 		if _, err := s.AddRecord(ui.InspectionNewRecord{Kind: ui.KindStructure, HasCell: true, Cell: cell,
-			Values: []ui.InspectionFieldValue{{Key: "kind", Value: otherStructureValue(otherStructureID)}, {Key: "owner", Value: 1}}}); err != nil {
+			Values: []ui.InspectionFieldValue{{Key: "kind", Value: otherStructureKind.value(otherStructureID)}, {Key: "owner", Value: 1}}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -329,7 +330,7 @@ func TestOtherGameClassBringsItsInfoPicture(t *testing.T) {
 	place(image.Pt(29, 17))
 	pageStep(t, s, ui.ModStructuresScope, structureImportKey, strconv.Itoa(otherStructureID))
 	rows := structuresDraft(t, s).Structures
-	if len(rows) != n+2 || rows[n].InfoPicture != "" || rows[n+1].InfoPicture == "" {
+	if len(rows) != n+1 || rows[n].InfoPicture != "" {
 		t.Fatalf("after a cleared picture %+v", rows[n:])
 	}
 	if ownStructurePortrait(&terrain.StructureClass{Picture: sharedStructurePicture, Portrait: image.NewRGBA(image.Rect(0, 0, 1, 1))}) != nil {
@@ -367,7 +368,7 @@ func TestOtherGameClassTakesAModdersRuin(t *testing.T) {
 	ruinSource, _ := assetFile(t, "ruin.png", assetPNG(t, 64, 64, color.RGBA{R: 200, G: 70, B: 40, A: 255}))
 	pageStep(t, s, ui.ModStructuresScope, "structure.3.destroyed", ruinSource)
 	r := structuresDraft(t, s).Structures[3]
-	if r.Origin != otherStructureOrigin(otherStructureID) || r.Health != otherStructureHealth || r.Destroyed != "assets/structures/windmill-ruin.png" {
+	if r.Origin != otherOrigin(otherStructureID) || r.Health != otherStructureHealth || r.Destroyed != "assets/structures/windmill-ruin.png" {
 		t.Fatalf("the row %+v", r)
 	}
 	r.PictureBytes, r.DestroyedBytes = s.workspace.Project.Files[r.Picture], s.workspace.Project.Files[r.Destroyed]

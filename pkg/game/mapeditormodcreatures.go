@@ -13,24 +13,6 @@ import (
 	"againrom/pkg/ui"
 )
 
-// otherCreatureFloor is the highest palette value of the other game's
-// creatures: the value of its Units row 0, each row one below. No identity,
-// heading or structure value reaches it.
-const otherCreatureFloor int64 = -1 << 40
-
-// otherCreatureValue is the identity choice value of the other game's Units
-// row.
-func otherCreatureValue(row int) int64 { return otherCreatureFloor - int64(row) }
-
-// otherCreatureRowOf is the other game's Units row a choice value names;
-// false for any other value.
-func otherCreatureRowOf(v int64) (int, bool) {
-	if v <= otherCreatureFloor && v > otherCreatureFloor-0x10000 {
-		return int(otherCreatureFloor - v), true
-	}
-	return 0, false
-}
-
 // otherCreature is one Units row of the other game the Units palette lists:
 // its row, its name, its class (registry and drawn) and its face.
 type otherCreature struct {
@@ -108,19 +90,6 @@ func (s *mapInspectionEdits) otherCreaturePicture(row int) *image.RGBA {
 	return s.unitPreview(c.drawn, c.face)
 }
 
-// otherCreatureKey is the mod row key the other game's row takes among the
-// rows held: the key of the row the editor wrote for it (the row's origin
-// and name are the other row's), and whether that row exists; else a new
-// key made free among them. A row written by hand is never that row.
-func otherCreatureKey(origin, name string, rows []mod.Creature) (string, bool) {
-	for _, r := range rows {
-		if r.Origin == origin && r.Name == name {
-			return r.Key, true
-		}
-	}
-	return classKeyOf(strings.ReplaceAll(name, ".", "_"), rowKeys(rows, func(r mod.Creature) string { return r.Key })), false
-}
-
 // otherCreatureImport is the mod row and the files the other game's row
 // writes as the creature key: its class's sheet and outline sheet, the
 // colour table of its face as the row's one tier, its portrait at that
@@ -129,7 +98,7 @@ func otherCreatureKey(origin, name string, rows []mod.Creature) (string, bool) {
 func (s *mapInspectionEdits) otherCreatureImport(c otherCreature, key string) (pageImport, error) {
 	art, ok := s.otherGameArt()
 	if !ok || art.src == nil {
-		return pageImport{}, wordErr("editor.structures.import.none")
+		return pageImport{}, wordErr("editor.other.none")
 	}
 	kind := mod.CreatureSheet.Kind
 	var files []modDraftFile
@@ -151,7 +120,7 @@ func (s *mapInspectionEdits) otherCreatureImport(c otherCreature, key string) (p
 	}
 	sheet := read(graphicsPrefix + c.reg.SpritePath())
 	if sheet == nil {
-		return pageImport{}, wordErr("editor.structures.err.gone", c.name)
+		return pageImport{}, wordErr("editor.other.gone", c.name)
 	}
 	if err := add(mod.CreatureSheetName, sheet); err != nil {
 		return pageImport{}, err
@@ -167,7 +136,7 @@ func (s *mapInspectionEdits) otherCreatureImport(c otherCreature, key string) (p
 			return pageImport{}, err
 		}
 	} else if tier > 0 {
-		return pageImport{}, wordErr("editor.structures.err.gone", c.name)
+		return pageImport{}, wordErr("editor.other.gone", c.name)
 	}
 	picture := read(c.portraitAt)
 	if picture == nil && c.reg.InfoPicture != "" {
@@ -208,7 +177,7 @@ func (s *mapInspectionEdits) otherCreatureImport(c otherCreature, key string) (p
 		}
 		stats = stats[:width]
 	}
-	origin, name := otherStructureOrigin(c.row), c.name
+	origin, name := otherOrigin(c.row), c.name
 	return pageImport{files: files, edit: func(w *editorWorkspaceState, rels []string) error {
 		at := map[string]string{}
 		for i, n := range names {
@@ -253,31 +222,6 @@ func (s *mapInspectionEdits) unitRowWidth() int {
 	return 0
 }
 
-// otherCreatureWritten are the identity values of the mod rows the editor
-// wrote for the other game's rows in other, by the value of the other row:
-// of each the one otherCreatureKey names. A row written by hand, a renamed
-// one and a second one are the mod's own creatures.
-func (s *mapInspectionEdits) otherCreatureWritten(other []otherCreature) map[int64]int64 {
-	out := map[int64]int64{}
-	if len(other) == 0 || s.workspace == nil || s.workspace.Project == nil {
-		return out
-	}
-	held, err := s.heldRows(s.workspace.Project, nil, mod.CreaturesFile)
-	if err != nil {
-		return out
-	}
-	for _, o := range other {
-		key, found := otherCreatureKey(otherStructureOrigin(o.row), o.name, held.Creatures.Creatures)
-		if !found {
-			continue
-		}
-		if v, ok := s.modCreatureIdentity(held.Creatures.Creatures, key); ok {
-			out[v] = otherCreatureValue(o.row)
-		}
-	}
-	return out
-}
-
 // modCreatureIdentity is the identity value of the mod creature key among
 // the rows held, in the context the editor reads now: the Units row whose
 // type id is the class id the key takes.
@@ -304,81 +248,6 @@ func (s *mapInspectionEdits) modCreatureIdentity(rows []mod.Creature, key string
 	return 0, false
 }
 
-// checkOtherCreature refuses an identity value that names a row of the
-// other game the install does not offer.
-func (s *mapInspectionEdits) checkOtherCreature(v int64) error {
-	row, ok := otherCreatureRowOf(v)
-	if !ok {
-		return nil
-	}
-	art, ok := s.otherGameArt()
-	if !ok {
-		return wordErr("editor.structures.import.none")
-	}
-	if _, ok := otherCreatureOf(art, row); !ok {
-		return wordErr("editor.structures.err.gone", strconv.Itoa(row))
-	}
-	return nil
-}
-
-// resolveOtherCreature is the identity value a unit's identity value v
-// places: an identity of the context answers v, and a row of the other game
-// writes its mod row and files when the mod holds none for it and answers
-// the identity of that row. In a draft step the row is staged into the
-// step's workspace and the mod context is built again; a preview writes
-// nothing and answers v.
-func (s *mapInspectionEdits) resolveOtherCreature(v int64) (int64, error) {
-	row, other := otherCreatureRowOf(v)
-	if !other {
-		return v, nil
-	}
-	if err := s.checkOtherCreature(v); err != nil {
-		return 0, err
-	}
-	if s.stage == nil {
-		return v, nil
-	}
-	staged, err := s.stage.workspace()
-	if err != nil {
-		return 0, err
-	}
-	if staged == nil || staged.Project == nil {
-		return 0, wordErr("editor.structures.import.none")
-	}
-	held, err := s.heldRows(staged.Project, nil, mod.CreaturesFile)
-	if err != nil {
-		return 0, err
-	}
-	art, _ := s.otherGameArt()
-	c, _ := otherCreatureOf(art, row)
-	key, found := otherCreatureKey(otherStructureOrigin(row), c.name, held.Creatures.Creatures)
-	if !found {
-		im, err := s.otherCreatureImport(c, key)
-		if err != nil {
-			return 0, err
-		}
-		rels := make([]string, len(im.files))
-		for i, f := range im.files {
-			rels[i] = f.rel
-		}
-		putDraftFiles(staged, im.files, rels)
-		if err := im.edit(staged, rels); err != nil {
-			return 0, err
-		}
-		if err := s.draftModContext(staged); err != nil {
-			return 0, err
-		}
-		if held, err = s.heldRows(staged.Project, nil, mod.CreaturesFile); err != nil {
-			return 0, err
-		}
-	}
-	id, ok := s.modCreatureIdentity(held.Creatures.Creatures, key)
-	if !ok {
-		return 0, wordErr("editor.structures.err.gone", c.name)
-	}
-	return id, nil
-}
-
 // otherCreatureGroup adds the other game's creatures to the identity step
 // out: one group of their own under the creatures' block, each with the
 // picture its class draws, and the mod rows written for them left out of
@@ -389,7 +258,7 @@ func (s *mapInspectionEdits) otherCreatureGroup(out *ui.InspectionNewStep) {
 		return
 	}
 	x := s.inspector
-	written := s.otherCreatureWritten(other)
+	written := s.otherWritten(otherCreatureKind)
 	kept := out.Choices[:0:0]
 	for _, c := range out.Choices {
 		if _, w := written[c.Value]; !w {
@@ -408,7 +277,7 @@ func (s *mapInspectionEdits) otherCreatureGroup(out *ui.InspectionNewStep) {
 	}
 	group := ui.InspectionChoiceGroup{Block: plainText(x.word("editor.unit.groups.creatures")), Head: plainText(x.word("editor.unit.groups.othergame"))}
 	for _, c := range other {
-		v := otherCreatureValue(c.row)
+		v := otherCreatureKind.value(c.row)
 		out.Choices = append(out.Choices, x.textChoice(v, c.name))
 		group.Values = append(group.Values, v)
 	}

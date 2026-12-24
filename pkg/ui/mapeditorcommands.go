@@ -453,6 +453,29 @@ func (e *MapEditor) commandNewMap(source string, discard bool) (editorChange, er
 	return ch, err
 }
 
+// InspectionImportNote is implemented by edits whose host can take a class of
+// the other game into the mod. ImportNote answers once what the last edit
+// took: the row it made, or the row it used.
+type InspectionImportNote interface {
+	ImportNote() string
+}
+
+// saysImport puts what the edit of ch took from the other game on the status
+// line and into the command's result.
+func (e *MapEditor) saysImport(ch *editorChange) {
+	host, ok := Seam[InspectionImportNote](e.modEdits())
+	if !ok {
+		return
+	}
+	if note := host.ImportNote(); note != "" {
+		ch.detail = map[string]any{importNoteKey: note}
+		e.message = note
+	}
+}
+
+// importNoteKey is the result's key of what an edit took from the other game.
+const importNoteKey = "import"
+
 func (e *MapEditor) commandPaint(op BrushStroke) (editorChange, error) {
 	host := e.brushHost()
 	if host == nil {
@@ -468,6 +491,7 @@ func (e *MapEditor) commandPaint(op BrushStroke) (editorChange, error) {
 	}
 	ch, err := e.adoptedTerrain(next)
 	ch.touched = touched
+	e.saysImport(&ch)
 	return ch, err
 }
 
@@ -484,7 +508,9 @@ func (e *MapEditor) commandAddRecord(rec InspectionNewRecord) (editorChange, err
 	if next != nil {
 		ref = &next.AddedRecord
 	}
-	return e.adopted(next, ref)
+	ch, err := e.adopted(next, ref)
+	e.saysImport(&ch)
+	return ch, err
 }
 
 // fieldEdit is one field of a record: a number, or a text when Text.
@@ -784,6 +810,14 @@ func (e *MapEditor) commandAddGlobal() (*InspectionDocument, error) {
 }
 
 func (e *MapEditor) commandSetMapField(f mapField) (editorChange, error) {
+	ch, err := e.setMapField(f)
+	if err == nil {
+		e.saysImport(&ch)
+	}
+	return ch, err
+}
+
+func (e *MapEditor) setMapField(f mapField) (editorChange, error) {
 	host, ok := e.workspace()
 	if !ok {
 		return editorChange{}, errNoEditHost

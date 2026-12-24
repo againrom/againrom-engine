@@ -126,7 +126,7 @@ func TestPalettesListTheOtherGamesClassesAndTheMainPageChecksItsFolder(t *testin
 		t.Fatalf("a refused folder changed the stored folder to %q", got)
 	}
 
-	other := otherStructureValue(otherStructureID)
+	other := otherStructureKind.value(otherStructureID)
 	head := plainText(x.word("editor.structures.othergame"))
 	step := s.NewRecordStep(ui.InspectionNewRecord{Kind: ui.KindStructure}, "kind")
 	if len(step.Groups) != 2 || step.Groups[0].Head != "" || step.Groups[1].Head != head ||
@@ -154,7 +154,7 @@ func TestPalettesListTheOtherGamesClassesAndTheMainPageChecksItsFolder(t *testin
 // to the mod folder and test play plays the mod with its placed classes.
 func TestPlacingAnOtherGamesClassWritesItsModRowOnceAndTestPlayPlaysIt(t *testing.T) {
 	x, s, dir, _ := editorWithOtherGame(t)
-	other := otherStructureValue(otherStructureID)
+	other := otherStructureKind.value(otherStructureID)
 	// A row written by hand with the other game's class name and key stem
 	// stays in the palette and is not the class's row.
 	source, _ := assetFile(t, "windmill.png", assetPNG(t, 32, 64, color.RGBA{R: 60, G: 120, B: 180, A: 255}))
@@ -186,7 +186,7 @@ func TestPlacingAnOtherGamesClassWritesItsModRowOnceAndTestPlayPlaysIt(t *testin
 		t.Fatalf("the placement left %d rows", len(after))
 	}
 	r := after[len(after)-1]
-	if h := after[hand]; h.Origin != "" || h.Picture != "assets/structures/windmill.png" || r.Origin != otherStructureOrigin(otherStructureID) {
+	if h := after[hand]; h.Origin != "" || h.Picture != "assets/structures/windmill.png" || r.Origin != otherOrigin(otherStructureID) {
 		t.Fatalf("the hand-written row %+v and the placed class's row %+v", h, r)
 	}
 	if listed := s.NewRecordStep(ui.InspectionNewRecord{Kind: ui.KindStructure}, "kind"); !slices.ContainsFunc(listed.Choices, func(c ui.InspectionChoice) bool { return c.Value == handID }) ||
@@ -257,4 +257,55 @@ func TestPlacingAnOtherGamesClassWritesItsModRowOnceAndTestPlayPlaysIt(t *testin
 		t.Fatalf("Save mod wrote structures %q and pictures %d/%d bytes", onDisk[row], len(onDisk[pic]), len(onDisk[ruin]))
 	}
 	otherTile(t, s.NewRecordPreview(ui.KindStructure, "kind-grid", other), image.Pt(2, 2))
+}
+
+// An object of the other game is painted as one of the game's own: the first
+// stroke writes its marked row, and the page's import and the next stroke use
+// that row and say so. The preview of a building the mod does not hold yet is
+// taken and leaves the mod as it was.
+func TestAnOtherGamesObjectIsOneRowWhicheverWayItComes(t *testing.T) {
+	x, s, _, _ := editorWithOtherGame(t)
+	const oak = 1
+	code := int(otherObjectKind.value(oak))
+	paint := func(cell image.Point) {
+		t.Helper()
+		if !slices.ContainsFunc(s.BrushObjects(), func(o ui.BrushObject) bool { return o.Code == code }) || s.BrushObjectIcon(code) == nil {
+			t.Fatalf("the brush lists %+v", s.BrushObjects())
+		}
+		if _, err := s.Paint(ui.BrushStroke{Plane: ui.BrushPlaneObjects, Value: code, Cells: []image.Point{cell}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	one := func(word string) {
+		t.Helper()
+		rows := objectsDraft(t, s)
+		if len(rows) != 1 || rows[0].Key != "oak" || rows[0].Origin != otherOrigin(oak) {
+			t.Fatalf("the object rows %+v", rows)
+		}
+		if note, want := s.ImportNote(), fmt.Sprintf(x.word(word), "Oak", "oak"); note != want {
+			t.Fatalf("the edit said %q, want %q", note, want)
+		}
+	}
+	paint(image.Pt(20, 20))
+	one("editor.other.made")
+	pageStep(t, s, ui.ModObjectsScope, objectImportKey, strconv.Itoa(oak))
+	one("editor.other.used")
+	paint(image.Pt(22, 20))
+	one("editor.other.used")
+	m, err := s.model.Map()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, b := m.Overlay[20*m.Width+20], m.Overlay[20*m.Width+22]; a == 0 || a != b {
+		t.Fatalf("the cells hold objects %d and %d", a, b)
+	}
+
+	open := x.mod
+	if err := s.CheckNewRecord(ui.InspectionNewRecord{Kind: ui.KindStructure, HasCell: true, Cell: image.Pt(24, 24),
+		Values: []ui.InspectionFieldValue{{Key: "kind", Value: otherStructureKind.value(otherStructureID)}, {Key: "owner", Value: 1}}}, "kind"); err != nil {
+		t.Fatal(err)
+	}
+	if _, held := s.workspace.Project.Files[mod.StructuresFile]; held || x.mod != open || s.ImportNote() != "" {
+		t.Fatal("the preview changed the mod")
+	}
 }

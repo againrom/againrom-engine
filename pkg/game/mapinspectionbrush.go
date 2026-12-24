@@ -78,10 +78,11 @@ func (row *editRow) inspectPassability(d *ui.InspectionDocument, m *alm.Map, t *
 // class the installed registry names and the game can draw, by placement
 // byte. A row with a scenery word returns a new list of the rows whose code
 // is 0 or whose name is not "": a class with no name is a burning picture,
-// and the second game's list shows no raw number.
+// and the second game's list shows no raw number. The other game's classes the
+// open mod can take follow them.
 func (s *mapInspectionEdits) BrushObjects() []ui.BrushObject {
 	if s.row().sceneryLabel == "" {
-		return s.inspector.objectRows
+		return s.withOtherObjects(s.inspector.objectRows)
 	}
 	rows := make([]ui.BrushObject, 0, len(s.inspector.objectRows))
 	for _, r := range s.inspector.objectRows {
@@ -89,7 +90,7 @@ func (s *mapInspectionEdits) BrushObjects() []ui.BrushObject {
 			rows = append(rows, r)
 		}
 	}
-	return rows
+	return s.withOtherObjects(rows)
 }
 
 // Paint applies one stroke to the model as one edit.
@@ -110,6 +111,14 @@ func (s *mapInspectionEdits) Paint(op ui.BrushStroke) (_ *ui.InspectionDocument,
 		}
 	}
 	return s.change(func(m *mapedit.Editor) (bool, error) {
+		op := op
+		if op.Plane == ui.BrushPlaneObjects {
+			var ok bool
+			var err error
+			if op, ok, err = s.placedObjects(op); err != nil || !ok {
+				return false, err
+			}
+		}
 		changed, err := paintStroke(m, op, s.inspector.table)
 		if band := (*mapedit.BandError)(nil); errors.As(err, &band) {
 			return false, wordErr("editor.err.brushband", band.Band)
@@ -119,9 +128,15 @@ func (s *mapInspectionEdits) Paint(op ui.BrushStroke) (_ *ui.InspectionDocument,
 }
 
 // BrushObjectIcon is the picture of an object class the forest grid shows:
-// its frame from the installed sprites, nil where the install has none.
+// its frame from the installed sprites, or the other game's for a class of
+// it, nil where the install has none.
 func (s *mapInspectionEdits) BrushObjectIcon(code int) *image.RGBA {
-	if set := s.inspector.statics; set != nil && code > 0 && code < len(set.Classes) && set.Classes[code] != nil && set.Classes[code].Frame != nil {
+	set := s.inspector.statics
+	if b, other := otherObjectKind.class(int64(code)); other {
+		set, _, _ = s.otherGameObjects()
+		code = b
+	}
+	if set != nil && code > 0 && code < len(set.Classes) && set.Classes[code] != nil && set.Classes[code].Frame != nil {
 		return set.Classes[code].Frame.RGBA()
 	}
 	return nil
