@@ -95,8 +95,9 @@ func modPageProperties(t *testing.T, e *MapEditor, screen image.Rectangle, tag s
 				t.Errorf("%s top %d: tab %d hit %v %d", tag, top, n, p, at)
 			}
 		}
-		if p, _ := l.hit(boxMidpoint(l.Close)); p != popupClose {
-			t.Errorf("%s top %d: close hit %v", tag, top, p)
+		// A page of an open mod is a mode, not a window: it has no cross.
+		if p, _ := l.hit(boxMidpoint(l.Close)); l.Close.Empty() != e.modMode() || !l.Close.Empty() && p != popupClose {
+			t.Errorf("%s top %d: close %v hit %v", tag, top, l.Close, p)
 		}
 		page := popupPage(popupDesc{Window: "mod"}, specWindow(s), l, image.Rectangle{}, nil, "en", screen.Max)
 		var got []pagePart
@@ -126,7 +127,7 @@ func TestModWindowGraphPageLabelsKeepTheirLetters(t *testing.T) {
 			ws.graph = modesHandoutGraph()
 			ws.graphFields = modesCampaignFields()
 			_ = e.Key("package")
-			_ = e.Key("package")
+			e.turnModPage(1)
 			if e.modPage != modPageGraph {
 				t.Fatalf("W shows page %d", e.modPage)
 			}

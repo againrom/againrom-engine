@@ -314,6 +314,28 @@ func (s *mapInspectionEdits) rememberWorkspace(mapEdit bool) {
 	s.workspaceHistory = true
 }
 
+// StepOnMap reports that the next undo, or redo, changes the open map: its
+// cells and records, or its texts with nothing of the mod beside them.
+func (s *mapInspectionEdits) StepOnMap(redo bool) bool {
+	steps := s.undoWorkspace
+	if redo {
+		steps = s.redoWorkspace
+	}
+	if s.model == nil {
+		return false
+	}
+	if len(steps) == 0 {
+		return !s.workspaceHistory
+	}
+	last := steps[len(steps)-1]
+	if last.model != s.model || last.workspace == nil || s.workspace == nil {
+		return last.model != s.model
+	}
+	texts, rest := s.mapTexts(last.workspace)
+	now, restNow := s.mapTexts(s.workspace)
+	return !bytes.Equal(texts, now) && bytes.Equal(rest, restNow)
+}
+
 // joinUndo is the one joiner of a map edit and a workspace edit: the steps
 // taken after mark are kept as steps up to keep in all. A step holds the map
 // and the workspace both, so the step that stays takes both back and forward.
@@ -561,6 +583,7 @@ func workspaceScopeRows() []workspaceScope {
 		modPage(ui.ModScreensScope, &screensRows),
 		modPage(ui.ModSettingsScope, &settingsRows),
 		modPage(ui.ModSpeakersScope, &speakersRows),
+		modPage(ui.ModCreaturesScope, &creaturesRows),
 		modPage(ui.ModStructuresScope, &structuresRows),
 		modPage(ui.ModObjectsScope, &objectsRows),
 		modPage(ui.ModGlobalsScope, &globalsRows),

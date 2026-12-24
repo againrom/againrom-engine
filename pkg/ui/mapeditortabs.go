@@ -475,7 +475,7 @@ func (e *MapEditor) mapTabsLayout() popupLayout {
 func (e *MapEditor) mapTabsActs() popupActs {
 	return popupActs{Parts: popupParts{
 		popupClose:   func(c popupPress) { e.closeOpenMapAt(c.l.TabControls.first + c.n) },
-		popupTab:     func(c popupPress) { e.ShowOpenMap(c.l.TabControls.first + c.n) },
-		popupTabPage: func(c popupPress) { e.ShowOpenMap(c.l.TabControls.pageTarget(c.n)) },
+		popupTab:     func(c popupPress) { e.showMap(c.l.TabControls.first + c.n) },
+		popupTabPage: func(c popupPress) { e.showMap(c.l.TabControls.pageTarget(c.n)) },
 	}}
 }

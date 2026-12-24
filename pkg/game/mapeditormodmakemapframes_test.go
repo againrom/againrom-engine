@@ -43,7 +43,7 @@ func TestMissionsPageShowsTheUnusedMapActionsInEachLanguage(t *testing.T) {
 				_, e, spare, _ := makeMapEditor(t, lang.book)
 				e.Layout(size.X, size.Y)
 				for i := 0; i < 6; i++ {
-					if err := e.Key("package"); err != nil {
+					if err := e.NextModPage(); err != nil {
 						t.Fatal(err)
 					}
 					if _, open := spare.ModMapActions(); open && e.ModWindowOpen() {

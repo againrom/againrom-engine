@@ -36,7 +36,7 @@ func (o BrushObject) tree() bool {
 // then the tree classes in the Trees palette's window (Forest mode, or its
 // one-kind mode) and every other class in the Objects palette's one-kind mode.
 func (e *MapEditor) brushObjectRows() []BrushObject {
-	return e.objectRowsIn(e.brush.forest.on || e.brush.forest.trees)
+	return ownRows(e, brushObjects, OwnObject, 1, e.objectRowsIn(e.brush.forest.on || e.brush.forest.trees), func(o BrushObject) int { return o.Code })
 }
 
 // objectRowsIn are the clear row and the object classes of the Trees

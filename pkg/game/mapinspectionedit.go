@@ -106,8 +106,12 @@ type mapInspectionEdits struct {
 	// homeKeep and unsavedKeep hold the last answers of the home row.
 	homeKeep    homeKeep
 	unsavedKeep unsavedKeep
-	sameKeep    workspaceSameKeep
-	statusKeep  modStatusKeep
+	// contentsKeep holds the last list of what the mod holds.
+	contentsKeep contentsKeep
+	// ownKeep holds the last answer of which palette choices are the mod's.
+	ownKeep    ownKeep
+	sameKeep   workspaceSameKeep
+	statusKeep modStatusKeep
 	// modDir is the folder of the mod these edits belong to: the mod open
 	// when the map was opened or last saved into, empty for none.
 	modDir string

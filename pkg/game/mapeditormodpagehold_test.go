@@ -15,7 +15,7 @@ func TestModWindowFrameBuildsNoOtherPageToShowItsTabs(t *testing.T) {
 	t.Cleanup(func() { workspaceScopes = saved })
 	_, e, spare, _ := makeMapEditor(t, "")
 	if !e.ModWindowOpen() {
-		if err := e.Key("package"); err != nil {
+		if err := e.NextModPage(); err != nil {
 			t.Fatal(err)
 		}
 	}

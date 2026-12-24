@@ -466,7 +466,7 @@ func (s *mapInspectionEdits) NewRecordStep(r ui.InspectionNewRecord, key string)
 			}
 			// A mod row copied from the other game's class lists under that
 			// class alone, in the group the other game's classes make.
-			if written[c.Value] {
+			if _, copied := written[c.Value]; copied {
 				continue
 			}
 			out.Choices = append(out.Choices, c)

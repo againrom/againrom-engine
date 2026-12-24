@@ -69,14 +69,17 @@ func (f *fieldRow[R]) takes(field string) (rest string, ok bool) {
 // lacks and lacks that of a field ("": gone).
 type recordKind[R any] struct {
 	pageKind
-	words       string
-	writes      []string
-	list        func(at *fieldAt) *[]R
-	place       func(at *fieldAt) int
-	find        func(at *fieldAt) *R
-	one         func(at *fieldAt) (id, prefix string)
-	shows       func(at *fieldAt) []string
-	head        func(at *recordAt[R]) string
+	words  string
+	writes []string
+	list   func(at *fieldAt) *[]R
+	place  func(at *fieldAt) int
+	find   func(at *fieldAt) *R
+	one    func(at *fieldAt) (id, prefix string)
+	shows  func(at *fieldAt) []string
+	head   func(at *recordAt[R]) string
+	// own tells a record the mod holds from one only the page shows, by the
+	// value a change of it is told by (nil: every record is the mod's).
+	own         func(at *recordAt[R]) (any, bool)
 	isOff       func(r *R) bool
 	gone        func(key string) error
 	none, lacks string
@@ -89,6 +92,7 @@ type pageRecords interface {
 	show(page fieldAt) shown
 	step(page fieldAt, key string) (recordStep, bool)
 	goneOf(key string) error
+	names(page fieldAt) []heldRow
 }
 
 // recordStep is the edit a key of a page names: set in a draft step over the

@@ -25,7 +25,7 @@ func TestWorldMapPageClickPlacesTheChosenMission(t *testing.T) {
 		if e.FocusModField(worldMapKey) {
 			break
 		}
-		if err := e.Key("package"); err != nil {
+		if err := e.NextModPage(); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -117,7 +117,7 @@ func TestWorldMapPageTestPathStartsTheTravel(t *testing.T) {
 		if e.FocusModField(ui.WorldMapPlayKey) {
 			break
 		}
-		if err := e.Key("package"); err != nil {
+		if err := e.NextModPage(); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -213,7 +213,7 @@ func TestWorldMapPageOpensTheFirstMissionByScrollAndCross(t *testing.T) {
 		markers: map[string]*image.RGBA{}, markerTried: map[string]bool{}, texts: map[int]worldMapText{}, reads: map[string]int{},
 	}
 	for i := 0; i < 20 && !e.FocusModField(ui.WorldMapPlayKey); i++ {
-		if err := e.Key("package"); err != nil {
+		if err := e.NextModPage(); err != nil {
 			t.Fatal(err)
 		}
 	}

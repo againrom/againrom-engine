@@ -73,6 +73,7 @@ type homeMark struct {
 // homeState is all the row shows.
 type homeState struct {
 	open     bool // a map or a mod is open
+	modMode  bool // the Mod mode shows
 	name     string
 	mod      string
 	state    string
@@ -136,9 +137,11 @@ func (e *MapEditor) homeMarks() []homeMark {
 
 // homeNow is what the row shows now.
 func (e *MapEditor) homeNow() homeState {
-	h := homeState{open: e.doc != nil, mod: e.homeMod()}
+	h := homeState{open: e.doc != nil, modMode: e.modMode(), mod: e.homeMod()}
 	h.open = h.open || h.mod != ""
 	switch {
+	case h.modMode && e.doc != nil && h.mod != "":
+		h.name = fmt.Sprintf(e.word("editor.home.mod"), h.mod, e.homeMapName(e.doc))
 	case e.doc != nil && h.mod != "":
 		h.name = fmt.Sprintf(e.word("editor.home.inmod"), e.homeMapName(e.doc), h.mod)
 	case e.doc != nil:
@@ -226,10 +229,12 @@ func (m homeMark) caption() string {
 func (e *MapEditor) homeBar(h homeState, width int) popupBar {
 	const pad = 3
 	bar := popupBar{Strip: true, Height: e.barRowHeight() - 2*pad, Inset: homeInset, Pad: pad, GroupGap: homeGroupGap, Gap: homeEntryGap, MaxRows: 1}
-	switchTo := func(i int, caption string) popupBarEntry {
-		return popupBarEntry{Index: i, Caption: caption, Body: true, Disabled: true}
+	switchTo := func(i int, caption, tip string, on bool) popupBarEntry {
+		return popupBarEntry{Index: i, Caption: caption, Tip: tip, Body: true, On: on && h.open, Disabled: !h.open}
 	}
-	modes := popupBarGroup{Entries: []popupBarEntry{switchTo(homeMapMode, e.word("editor.mode.map")), switchTo(homeModMode, e.word("editor.mode.mod"))}}
+	modes := popupBarGroup{Entries: []popupBarEntry{
+		switchTo(homeMapMode, e.word("editor.mode.map"), e.word("editor.mode.map.tip"), !h.modMode),
+		switchTo(homeModMode, e.word("editor.mode.mod"), e.word("editor.mode.mod.tip"), h.modMode)}}
 	free := width - 2*homeInset - homeGroupGap
 	for _, b := range modes.Entries {
 		free -= e.homeWidth(b.Caption) + homeEntryGap
@@ -296,7 +301,7 @@ func (e *MapEditor) homeBar(h homeState, width int) popupBar {
 func (e *MapEditor) homeRowLayout() popupLayout {
 	bounds, h := e.homeRowRect(), e.homeNow()
 	var key strings.Builder
-	fmt.Fprint(&key, h.open, h.toMod, h.name, "\x00", h.state, h.stateInk)
+	fmt.Fprint(&key, h.open, h.modMode, h.toMod, h.name, "\x00", h.state, h.stateInk)
 	for _, m := range h.marks {
 		fmt.Fprint(&key, "\x00", m.name, m.refused)
 	}
@@ -309,9 +314,16 @@ func (e *MapEditor) homeRowActs() popupActs {
 	return popupActs{Parts: popupParts{popupBarCellPart: func(c popupPress) { e.homeAct(c.n) }}}
 }
 
-// homeAct is a press on the row's entry n: a mark shows the thing it names,
-// a refused one and the state of a failed save the window that says why.
+// homeAct is a press on the row's entry n: the switch shows its mode, a mark
+// shows the thing it names, a refused one and the state of a failed save the
+// window that says why.
 func (e *MapEditor) homeAct(n int) {
+	if n == homeMapMode || n == homeModMode {
+		if e.homeNow().open {
+			_ = e.showMode(n == homeModMode)
+		}
+		return
+	}
 	marks := e.homeMarks()
 	switch n {
 	case homeAddMod:
@@ -330,7 +342,7 @@ func (e *MapEditor) homeAct(n int) {
 		return
 	}
 	if m.doc != nil {
-		e.ShowOpenMap(max(0, slices.Index(e.openDocs(), m.doc)))
+		e.showMap(max(0, slices.Index(e.openDocs(), m.doc)))
 		return
 	}
 	if e.openModWindow() != nil {
@@ -363,7 +375,7 @@ func (e *MapEditor) leftReport(n saveNotice) []map[string]string {
 // homeReport is the row as a driver reads it.
 func (e *MapEditor) homeReport() map[string]any {
 	h := e.homeNow()
-	out := map[string]any{"text": h.name, "mod": h.mod, "state": h.state}
+	out := map[string]any{"text": h.name, "mod": h.mod, "state": h.state, "mode": e.modeName()}
 	unsaved := []string{}
 	for _, m := range h.marks {
 		unsaved = append(unsaved, m.name)

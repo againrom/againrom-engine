@@ -174,7 +174,7 @@ func TestEditorModMissionOrderAndHistorySurviveMapSwitches(t *testing.T) {
 	if _, err := e.Document().Edits.(*mapInspectionEdits).AddToMod(folder); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	if !e.FocusModField("add") {

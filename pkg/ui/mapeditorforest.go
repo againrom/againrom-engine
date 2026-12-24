@@ -44,6 +44,7 @@ type forestState struct {
 	icons map[int]*image.RGBA
 	thin  bool
 	right bool // the right button was held at the last pointer event
+	last  int  // the class ticked last
 }
 
 // forestOn reports whether the object brush is in its Forest mode.
@@ -64,8 +65,8 @@ func (e *MapEditor) forestShare() int {
 }
 
 // forestKinds are the forest grid's classes: every offered class of the
-// Trees palette, in the list's order. A host that has pictures offers only
-// the classes whose picture shows something.
+// Trees palette, in the list's order, the open mod's first. A host that has
+// pictures offers only the classes whose picture shows something.
 func (e *MapEditor) forestKinds() []BrushObject {
 	h := e.brushHost()
 	if h == nil {
@@ -77,6 +78,7 @@ func (e *MapEditor) forestKinds() []BrushObject {
 			out = append(out, o)
 		}
 	}
+	out, _ = ownFirst(e.modOwn(OwnObject), out, func(o BrushObject) int { return o.Code })
 	return out
 }
 
@@ -117,6 +119,8 @@ func (e *MapEditor) forestTick(code int) {
 	e.brush.forest.ticks[code] = !e.brush.forest.ticks[code]
 	if !e.brush.forest.ticks[code] {
 		delete(e.brush.forest.ticks, code)
+	} else {
+		e.brush.forest.last = code
 	}
 	e.message = ""
 }
@@ -153,6 +157,19 @@ func (e *MapEditor) forestGridSpec() (*popupGrid, bool) {
 	g.Act, g.TopAt = e.forestGridPress, &e.brush.forest.top
 	for _, o := range kinds {
 		g.Cells = append(g.Cells, popupGridCell{Icon: e.forestIcon(o.Code), Ticked: e.brush.forest.ticks[o.Code], Tip: e.objectWord(o)})
+	}
+	if own := e.modOwn(OwnObject); len(own) > 0 {
+		mine, rest := popupGridGroup{Head: e.ownHead()}, popupGridGroup{}
+		for i, o := range kinds {
+			if _, ok := own[int64(o.Code)]; ok {
+				mine.Cells = append(mine.Cells, i)
+			} else {
+				rest.Cells = append(rest.Cells, i)
+			}
+		}
+		if len(mine.Cells) > 0 {
+			g.Groups = []popupGridGroup{mine, rest}
+		}
 	}
 	return g, true
 }

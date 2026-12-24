@@ -58,7 +58,18 @@ var sidePanels = [...]sidePanel{
 const (
 	mapLeastWidth  = 480
 	mapLeastHeight = 160
+	// modLeastWidth is the least width a page of the mod keeps, where its
+	// labels and buttons still show whole.
+	modLeastWidth = 600
 )
+
+// areaLeast is the least width the work area keeps in the mode that shows.
+func (e *MapEditor) areaLeast() int {
+	if e.modMode() {
+		return modLeastWidth
+	}
+	return mapLeastWidth
+}
 
 // PanelStateFile is the editor profile file that keeps the panels' state.
 const PanelStateFile = "mapedit-panels.json"
@@ -95,6 +106,40 @@ type editorPanels struct {
 	pull pullState
 	// dockRows is the list rows the docked list fits in the bottom panel.
 	dockRows int
+	// modShut minimizes the Mod mode's list and modWide is its width, zero
+	// for its own; the map's panel keeps its state beside them.
+	modShut bool
+	modWide int
+}
+
+// The width of the Mod mode's list: its own, and in a small window.
+const (
+	modSideWidth = 340
+	modSideSmall = 240
+)
+
+// sideState is panel i's state in the mode shown.
+func (e *MapEditor) sideState(i int) panelState {
+	if i != panelLeft || !e.modMode() {
+		return e.panels.state[i]
+	}
+	s := panelState{Restored: !e.panels.modShut, Width: e.panels.modWide}
+	if s.Width == 0 {
+		s.Width = modSideWidth
+		if e.window.X < 1600 {
+			s.Width = modSideSmall
+		}
+	}
+	return s
+}
+
+// setSideState keeps s as panel i's state in the mode shown.
+func (e *MapEditor) setSideState(i int, s panelState) {
+	if i == panelLeft && e.modMode() {
+		e.panels.modShut, e.panels.modWide = !s.Restored, s.Width
+		return
+	}
+	e.panels.state[i] = s
 }
 
 // pullState is a press held on a docked side panel's title row or on the
@@ -123,7 +168,9 @@ func clampPanel(i, width int) int {
 }
 
 // panelFloats reports that side panel i stands as a floating window.
-func (e *MapEditor) panelFloats(i int) bool { return e.panels.floats[panelStoreRow(i)] }
+func (e *MapEditor) panelFloats(i int) bool {
+	return e.panels.floats[panelStoreRow(i)] && !(i == panelLeft && e.modMode())
+}
 
 // panelOn reports that panel i shows, docked or floating.
 func (e *MapEditor) panelOn(i int) bool { return e.panelOpen(i) || e.panelFloats(i) }
@@ -147,7 +194,7 @@ func (e *MapEditor) panelStrip(i int) int {
 }
 
 func (e *MapEditor) panelSize(i, least int) int {
-	if width := e.panels.state[i].Width; width > 0 {
+	if width := e.sideState(i).Width; width > 0 {
 		return max(least, clampPanel(i, width))
 	}
 	if e.window.X < 1920 || e.window.Y < 1080 {
@@ -172,6 +219,7 @@ type edgesKey struct {
 	searchText   string
 	state        [len(sidePanels)]panelState
 	floats       [len(sidePanels)]bool
+	mod          bool
 	docks, check bool
 	rows         int
 	note         string
@@ -190,7 +238,8 @@ type edgesKeep struct {
 }
 
 func (e *MapEditor) edgesOf() *edgesKeep {
-	key := edgesKey{bars: e.barRectsNow(), encoder: e.hostTextSets, search: e.searchRowShown(), state: e.panels.state}
+	key := edgesKey{bars: e.barRectsNow(), encoder: e.hostTextSets, search: e.searchRowShown(), state: e.panels.state, mod: e.modMode()}
+	key.state[panelLeft] = e.sideState(panelLeft)
 	if key.search {
 		key.searchText = e.search.text
 	}
@@ -225,14 +274,14 @@ func (e *MapEditor) panelsLaid(top int) (w [len(sidePanels)]int, open [len(sideP
 			w[i] = 0
 			continue
 		}
-		if s := e.panels.state[i]; s.Restored {
+		if e.sideState(i).Restored {
 			open[i] = true
 			if i != panelBottom {
 				w[i] = e.panelSize(i, sidePanels[i].least)
 			}
 		}
 	}
-	room := e.window.X - mapLeastWidth
+	room := e.window.X - e.areaLeast()
 	if open[panelLeft] && w[panelLeft] > room {
 		w[panelLeft] = max(sidePanels[panelLeft].least, room)
 		if w[panelLeft] > room {
@@ -372,22 +421,26 @@ func (e *MapEditor) showPanel(i int, show bool) bool {
 	if e.panelOn(i) == show {
 		return true
 	}
-	s := &e.panels.state[i]
+	s := e.sideState(i)
 	if !show {
-		e.panels.floats[panelStoreRow(i)] = false
+		if e.panelFloats(i) {
+			e.panels.floats[panelStoreRow(i)] = false
+		}
 		// The report minimized with its panel closes rather than float.
 		if i == panelBottom && e.listDocked() {
 			e.leave(leaveReport)
 		}
 		s.Restored = false
+		e.setSideState(i, s)
 		if i == panelLeft {
 			e.tree.typing = false
 		}
 	} else {
-		was := s.Restored
+		was := s
 		s.Restored = true
+		e.setSideState(i, s)
 		if !e.panelOpen(i) {
-			s.Restored = was
+			e.setSideState(i, was)
 			return false
 		}
 	}
@@ -908,13 +961,15 @@ func (e *MapEditor) resizePanel(i int, d image.Point) {
 		top := e.chromeContentTop()
 		room = e.mapBottom(top) - top - mapLeastHeight
 	} else {
-		room = e.window.X - mapLeastWidth
+		room = e.window.X - e.areaLeast()
 	}
 	w = min(room, w)
 	if m := sidePanels[i].most; m > 0 {
 		w = min(m, w)
 	}
-	e.panels.state[i].Width = max(least, w)
+	s := e.sideState(i)
+	s.Width = max(least, w)
+	e.setSideState(i, s)
 	e.relayout()
 }
 
@@ -935,7 +990,7 @@ func (e *MapEditor) panelTitlePress(id editorPopupID, p image.Point) bool {
 	if part, _ := layoutPopup(e.panelSpecOf(id), e.font, e.bodyFont()).hit(p); part != popupTitle {
 		return false
 	}
-	if i == panelLeft && e.panelOpen(i) {
+	if i == panelLeft && e.panelOpen(i) && !e.modMode() {
 		e.drag, e.dragFrom, e.dragEdge = id, p, 0
 		e.panels.pull = pullState{on: true, row: panelStoreRow(i)}
 	}
@@ -1098,6 +1153,9 @@ type treeRow struct {
 	member bool
 	record int
 	group  editorGroup
+	// thing is a row of the Mod mode's list: a thing of the page branch, or
+	// with no key the page itself.
+	thing *ModThing
 }
 
 // treeMember is one member row: its text, the name and ID a search reads,
@@ -1281,6 +1339,7 @@ func (e *MapEditor) selectUnfollowed(id int) {
 
 // treeTyping reports that the search field takes the typed text.
 func (e *MapEditor) treeTyping() bool {
+	e.turnTree()
 	return e.tree.typing && e.panelOn(panelLeft) && !e.prompt.open() && !e.objectTyping() && e.pathDialog.pending == nil
 }
 
@@ -1294,6 +1353,7 @@ func (e *MapEditor) treeSearchSpec() popupSpec {
 
 // treeSpec is the restored left panel: the search field over the tree list.
 func (e *MapEditor) treeSpec() (popupSpec, bool) {
+	e.turnTree()
 	s, _, ok := e.keptSpec(popTree, func() (popupSpec, []int, bool) {
 		s, ok := e.treeSpecBuilt()
 		return s, nil, ok
@@ -1305,8 +1365,15 @@ func (e *MapEditor) treeSpecBuilt() (popupSpec, bool) {
 	if !e.panelOn(panelLeft) {
 		return popupSpec{}, false
 	}
-	e.treeFollow()
-	rows, kinds, sel := e.treeRows()
+	var rows []PickerRow
+	var kinds []treeRow
+	sel := -1
+	if e.modMode() {
+		rows, kinds, sel = e.modListTree()
+	} else {
+		e.treeFollow()
+		rows, kinds, sel = e.treeRows()
+	}
 	if e.tree.model == nil {
 		e.tree.model, e.tree.sync, e.tree.window = NewPicker(rows), -2, 0
 	} else {
@@ -1322,6 +1389,9 @@ func (e *MapEditor) treeSpecBuilt() (popupSpec, bool) {
 		search.Edit = e.inputView(editorTextSpan{0, len([]rune(e.tree.search))}, false)
 	}
 	s.List, s.ListRows, s.Acts.List = m, 1, func(n int, _ bool) { e.treeChoose(n) }
+	if e.modMode() {
+		s.Title = fmt.Sprintf(e.word("editor.modlist.title"), e.homeMod())
+	}
 	s = e.inPanel(s, panelLeft)
 	if n := layoutPopup(s, e.font, e.bodyFont()).ListRows; n != e.tree.window {
 		e.tree.window = n
@@ -1441,6 +1511,10 @@ func (e *MapEditor) controlGroupDeleteRect() (image.Rectangle, bool) {
 // member of another branch than the last one chosen shows its branch's
 // palette.
 func (e *MapEditor) treeChoose(n int) {
+	if e.modMode() {
+		e.modListChoose(n)
+		return
+	}
 	if n < 0 || n >= len(e.tree.rows) || e.doc == nil {
 		return
 	}

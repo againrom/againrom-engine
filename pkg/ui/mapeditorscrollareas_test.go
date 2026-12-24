@@ -147,7 +147,7 @@ func TestEveryEditorScrollAreaAnswersWheelTrackAndThumb(t *testing.T) {
 		}},
 		{"campaign graph", popObject, func(t *testing.T) *MapEditor {
 			e, _ := graphEditor(t, modesGraph())
-			e.Layout(1920, 1080)
+			e.Layout(1024, 640)
 			return e
 		}},
 	}

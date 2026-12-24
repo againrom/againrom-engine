@@ -71,7 +71,7 @@ func (e *MapEditor) keyPlayerTint(string) error {
 
 func (e *MapEditor) legendSpec() (popupSpec, bool) {
 	s, _, ok := e.keptSpec(popLegend, func() (popupSpec, []int, bool) {
-		if !e.view.playerColours || e.doc == nil {
+		if !e.view.playerColours || e.doc == nil || e.modMode() {
 			return popupSpec{}, nil, false
 		}
 		var labels [len(editorPlayerTints)]string

@@ -183,7 +183,8 @@ func init() {
 		{key: "scripts", label: "F2", act: (*MapEditor).keyScripts, help: keys(lineHelp)},
 		{key: "metadata", label: "M", act: (*MapEditor).keyWorkspace, help: keys(lineMap)},
 		{key: "pages", label: "X", live: promptHears, act: (*MapEditor).keyWorkspace, help: keys(lineMap)},
-		{key: "package", label: "W", act: (*MapEditor).keyWorkspace, help: keys(lineMap)},
+		{key: "package", label: "W", act: (*MapEditor).keyMode, help: keys(lineMap)},
+		{key: modeKey, label: "F7", typing: true, act: (*MapEditor).keyMode, unlisted: "the switch in the home row names it"},
 		{key: "nextmap", label: "Ctrl+Tab", act: (*MapEditor).keyMapStep, help: keys(lineMapTabs)},
 		{key: "prevmap", label: "Ctrl+Shift+Tab", act: (*MapEditor).keyMapStep, help: keys(lineMapTabsBack)},
 		{key: "help", label: "F1", act: (*MapEditor).keyHelp, help: keys(lineHelp)},
@@ -397,7 +398,7 @@ func (e *MapEditor) Key(key string) error {
 		}
 	}
 	row := editorKeyByName[key]
-	if row == nil {
+	if row == nil || !e.modeHears(row) {
 		return nil
 	}
 	if !e.keyRowHeard(row) {
@@ -503,12 +504,23 @@ func (e *MapEditor) keyOpen(string) error {
 }
 
 func (e *MapEditor) keyCatalog(string) error {
-	e.leave(leaveDrag | leaveReport)
-	if e.catalog && !e.startShown {
-		e.leave(leaveCatalog)
-	} else {
-		e.enterCatalog()
+	if e.catalog && !e.startShown && !e.modMode() {
+		e.leave(leaveDrag | leaveReport | leaveCatalog)
+		e.message = ""
+		return nil
 	}
+	return e.showCatalog()
+}
+
+// showCatalog shows the list of maps, which stands in the Map mode.
+func (e *MapEditor) showCatalog() error {
+	if e.modMode() {
+		if err := e.showMapMode(); err != nil {
+			return err
+		}
+	}
+	e.leave(leaveDrag | leaveReport)
+	e.enterCatalog()
 	e.message = ""
 	return nil
 }
@@ -669,6 +681,11 @@ func (e *MapEditor) saveShown() error {
 }
 
 func (e *MapEditor) keyNew(string) error {
+	if e.modMode() {
+		if err := e.showMapMode(); err != nil {
+			return err
+		}
+	}
 	e.leave(leaveDrag | leaveReport | leavePick)
 	if !e.startShown {
 		e.enterCatalog()
@@ -687,6 +704,10 @@ func (e *MapEditor) keyUnit(string) error {
 
 // keyHistory is undo and redo: each is one history entry.
 func (e *MapEditor) keyHistory(key string) error {
+	if e.historyOnMap(key == "redo") {
+		e.modRefusal = e.word("editor.mode.undo.onmap")
+		return nil
+	}
 	if _, err := e.commandHistory(key == "redo"); err != nil {
 		e.message = err.Error()
 		return err

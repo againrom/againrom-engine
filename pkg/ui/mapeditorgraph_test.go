@@ -62,7 +62,7 @@ func graphEditor(t *testing.T, page CampaignGraphPage) (*MapEditor, *modesCalls)
 	e.places[popObject].placed = false
 	e.doc.Edits.(*modesWorkspace).graph = page
 	_ = e.Key("package")
-	_ = e.Key("package")
+	e.turnModPage(1)
 	if !e.ModWindowOpen() || e.modPage != modPageGraph {
 		t.Fatalf("W shows page %d, open %v", e.modPage, e.ModWindowOpen())
 	}
@@ -180,11 +180,6 @@ func TestModWindowTurnsToTheCampaignGraph(t *testing.T) {
 	s, _, _ := e.modSpec()
 	if e.modPage != modPageFields || len(s.Tabs) != 2 || s.Tabs[1] != "Campaign graph" {
 		t.Fatalf("page %d tabs %q", e.modPage, s.Tabs)
-	}
-	for _, want := range []int{modPageGraph, modPageFields} {
-		if _ = e.Key("package"); e.modPage != want || !e.ModWindowOpen() {
-			t.Fatalf("the window's key shows page %d, want %d", e.modPage, want)
-		}
 	}
 	l := layoutPopup(s, e.font, e.bodyFont())
 	modesClick(e, center(l.Tabs[1]))

@@ -53,7 +53,7 @@ func TestModDocumentHoldsAnUnreadableFileAsItIs(t *testing.T) {
 // Publish packs a missionless mod opened with no map.
 func TestPublishPacksAModOpenedWithNoMapOpen(t *testing.T) {
 	x, e := noMapEditor(t)
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	s := x.modHost()

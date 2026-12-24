@@ -32,7 +32,7 @@ func openModByButton(t *testing.T, path string) (*ui.MapEditor, *MapInspector, p
 	t.Helper()
 	f, e := workspaceFixture(t)
 	called := installInspectionDialog(e, t.TempDir(), pathdialog.Result{Path: path})
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	if !e.FocusModField("open") {

@@ -274,7 +274,8 @@ func (e *MapEditor) selectFinding(i int) {
 		return
 	}
 	f := e.report.rows[i]
-	if !e.draftMayLeave() {
+	// What a finding is about lies on the map, which the Mod mode covers.
+	if !e.draftMayLeave() || e.modMode() && e.showMapMode() != nil {
 		return
 	}
 	e.selected, e.focusedReference = -1, 0

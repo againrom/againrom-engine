@@ -104,7 +104,7 @@ func TestEditorFrameTiming(t *testing.T) {
 			e.Pointer(ui.Input{CursorX: 300 + (i%50)*17, CursorY: 300 + (i%30)*11}, time.Now())
 		})
 		for page := 0; page < 8; page++ {
-			if err := e.Key("package"); err != nil {
+			if err := e.NextModPage(); err != nil {
 				t.Fatal(err)
 			}
 			if !e.ModWindowOpen() {

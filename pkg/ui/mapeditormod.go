@@ -29,7 +29,6 @@ var modButtons = []modButtonRow{
 	{action: "publish", word: "editor.mod.publish"},
 	{action: "moveold", word: "editor.mod.moveold"},
 	{action: "closemod", word: "editor.mod.closemod"},
-	{action: "close", word: "editor.mod.close"},
 }
 
 // activeModButtons is W's button row for its current state.
@@ -51,10 +50,8 @@ func (e *MapEditor) modButtonIndex(action string) int {
 	return -1
 }
 
-// The mod window's own size before the modder drags one: the same on every
-// page, so the tabs and the buttons never move under the pointer. The tab row
-// wraps to the width, a long list scrolls inside its column, and the editor's
-// own room limits both.
+// The start window's own size before the modder drags one: the editor's own
+// room limits it. An open mod fills the work area instead.
 const (
 	// modNotesShown is the most lines the window's notes take.
 	modNotesShown   = 4
@@ -64,11 +61,11 @@ const (
 	modWindowFallback = 1160
 )
 
-// modWindowSize is the mod window's size for a page of any rows: its own size
-// or what the editor's room holds of it.
+// modWindowSize is the mod window's size for a page of any rows: the work
+// area of the Mod mode, else its own size or what the editor's room holds.
 func (e *MapEditor) modWindowSize() image.Point {
-	if e.modFull {
-		return image.Pt(e.window.X-16, e.popupRoom().Dy()-8)
+	if e.modMode() {
+		return e.mapArea().Size()
 	}
 	return image.Pt(min(modWindowWidth, e.window.X-16), min(modWindowHeight, e.popupRoom().Dy()-8))
 }
@@ -657,10 +654,8 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 	o := &e.obj
 	if e.modConfirm != "" {
 		switch key {
-		case "package":
-			if e.turnModPage(-1) {
-				return true, nil
-			}
+		case "package", modeKey:
+			return true, e.keyMode(key)
 		case "tab", "backtab":
 			o.focus = len(o.fields) + (o.focus-len(o.fields)+1)%2
 		case "enter":
@@ -689,27 +684,27 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 		if e.doc == nil {
 			// The question counts what is typed; a refused value is no work.
 			_ = e.applyModField()
+			e.closeObject()
+		} else if err := e.showMapMode(); err != nil {
+			return true, err
 		}
-		e.closeObject()
 		return true, e.keyClose(key)
-	case "package":
-		// With more pages than one, the window's key turns its page.
-		if e.turnModPage(-1) {
-			return true, nil
-		}
-		return true, e.keyWorkspace(key)
+	case "package", modeKey:
+		return true, e.keyMode(key)
 	case "saveas":
 		if n := e.modButtonIndex("save"); n >= 0 {
 			return true, e.modButton(n)
 		}
 		return true, nil
 	case "testplay":
-		if err := e.applyModField(); err != nil {
+		if err := e.showMapMode(); err != nil {
 			return true, err
 		}
-		e.closeObject()
 		return true, e.keyTestPlay(key)
 	case "undo", "redo":
+		if e.modRefusal = ""; e.historyOnMap(key == "redo") {
+			return true, e.keyHistory(key)
+		}
 		err := e.keyHistory(key)
 		e.selectWindow(&modWindowRow)
 		e.objectHidden = false
@@ -794,6 +789,10 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 		}
 		return true, e.applyModField()
 	case "escape":
+		if e.treeTyping() {
+			e.tree.search, e.tree.typing = "", false
+			return true, nil
+		}
 		if e.modConfirm != "" {
 			e.modConfirm = ""
 			e.modStatus = ""
@@ -811,8 +810,7 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 			o.buf[o.focus] = fieldInput(o.fields[o.focus])
 			return true, nil
 		}
-		e.closeObject()
-		return true, nil
+		return true, e.showMapMode()
 	case "cardup", "carddown":
 		action := "up"
 		if key == "carddown" {
@@ -915,14 +913,18 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 	e.loadObject()
 	o := &e.obj
 	o.rowActs, o.modKeys, o.modPicks = map[int][]string{}, map[int][]string{}, map[int][]*InspectionField{}
-	s := popupSpec{Title: e.word("editor.mod.window"), Stretch: e.word("editor.mod.stretch"), StretchOn: e.modFull, At: e.keptCorner(popObject), Bounds: e.popupBounds(), Columns: 2, NoteInk: editorPaper, LabelWidth: 80}
+	s := popupSpec{Title: e.word("editor.mod.window"), At: e.keptCorner(popObject), Bounds: e.popupBounds(), Columns: 2, NoteInk: editorPaper, LabelWidth: 80}
 	var links []int
 	if s.Tabs, s.ActiveTab = e.modTabs(); len(s.Tabs) > 0 {
 		s.TabSwitch = true
 	}
 	size := e.modWindowSize()
 	s.Width = e.popupWide(popObject, min(modWindowFallback, e.window.X-16))
-	if e.modFull || size.X == modWindowWidth && size.Y == modWindowHeight {
+	docked := e.modMode()
+	if docked {
+		dockSpec(&s, e.mapArea(), 0)
+		s.Width, s.NoClose = size.X, true
+	} else if size.X == modWindowWidth && size.Y == modWindowHeight {
 		// A room that holds the whole window gives every page this one size;
 		// a smaller room fits each page to what it holds.
 		e.presetSize(popObject, &s, size)
@@ -1188,7 +1190,9 @@ func (e *MapEditor) modSpec() (popupSpec, []int, bool) {
 		}
 	}
 	s.Acts = e.modActs()
-	e.keepInRoom(popObject, &s)
+	if !docked {
+		e.keepInRoom(popObject, &s)
+	}
 	return s, links, true
 }
 
@@ -1477,13 +1481,12 @@ func (e *MapEditor) modActs() popupActs {
 		Button: func(n int) { _ = e.modButton(n) },
 		First: func(c popupPress) bool {
 			switch c.part {
-			case popupClose, popupButton, popupStretch, popupTab:
+			case popupClose, popupButton, popupTab:
 				return false
 			}
 			return e.modConfirm != "" || e.carryPress(c.s, c.part, c.n, c.at)
 		},
 		Parts: popupParts{
-			popupStretch: func(popupPress) { e.stretchPopup(popObject, &e.modFull) },
 			popupNote: func(c popupPress) {
 				if page, ok := e.modStatusLinks[c.n]; ok {
 					if k := slices.Index(e.modPages(), page); k >= 0 {

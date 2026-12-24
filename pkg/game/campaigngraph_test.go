@@ -357,7 +357,7 @@ func showGraph(t *testing.T, e *ui.MapEditor) {
 		if texts, _ := e.PopupCanvasBoxes(); e.ModWindowOpen() && len(texts) > 0 {
 			return
 		}
-		if err := e.Key("package"); err != nil {
+		if err := e.NextModPage(); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -426,7 +426,7 @@ func TestEditorGraphOfTheInstallIsTheHostsCampaignWithNoMod(t *testing.T) {
 	if got, want := graphLines(page), graphLines(campaignGraphOf(c, c, mod.MissionData{}, nil)); !slices.Equal(got, want) {
 		t.Fatalf("graph:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	if texts, _ := e.PopupCanvasBoxes(); len(texts) != 0 {
@@ -574,7 +574,7 @@ func TestEditorGraphPageChangesNothing(t *testing.T) {
 		t.Fatal("the keys left the graph page")
 	}
 	e.ChromeImage()
-	if err := e.Key("package"); err != nil { // on to the fields page
+	if err := e.NextModPage(); err != nil { // on to the fields page
 		t.Fatal(err)
 	}
 	if err := e.Key("escape"); err != nil {

@@ -174,7 +174,7 @@ func (a ModRowAdd) Name() string {
 // modPagesWithoutTools are the scopes of the pages with no read_ and write_
 // tool of their own (they would pass the tool list's size bound): mod_page
 // and set_mod_field with the scope reach them.
-var modPagesWithoutTools = []string{ModAdjustmentsScope, ModObjectsScope}
+var modPagesWithoutTools = []string{ModAdjustmentsScope, ModObjectsScope, ModCreaturesScope}
 
 // modRowPages are the pages of rows, in tab order.
 var modRowPages = []ModRowPage{
@@ -215,6 +215,8 @@ var modRowPages = []ModRowPage{
 		[]ModRowAdd{{Key: DocumentNewKey, Help: "a register of the first free number; no value"}}, ""},
 	{ModStructuresScope, "structure.N: name, height, health, hover (1 or 0), picture, destroyed, info (png paths), key and file lines, remove (a placed class asks)",
 		[]ModRowAdd{{Key: "newstructure", Help: "a class made from a png of the computer; value is its path"}}, ""},
+	{ModCreaturesScope, "creature.N: name, body, reaction, mind, spirit, health, mana, speed, sight, damagemin, damagemax, tohit, defence and the other figures of a units row (empty: the game's starting value), key line",
+		nil, ""},
 	{ModObjectsScope, "object.N: name, tree (1 lists it under Trees, 0 under Objects), picture (a png path), key and file lines, remove (a placed class asks)",
 		[]ModRowAdd{{Key: "newobject", Help: "a class made from a png of the computer; value is its path"}}, ""},
 	{ModFilesScope, "install.PATH (each install file the page lists by its filter, at most 40, PATH as the install names it): a field for each language folder, common, en and ru, each a file of the computer imported into the mod as the replacement of PATH in that folder (its help names the file the mod holds there); held.FILE (each file the mod holds under files/, FILE its path in the mod): drop (an action that takes the file out of the mod; remove true presses it). A file the mod holds already is replaced only through set_mod_field, which asks first",

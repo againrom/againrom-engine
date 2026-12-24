@@ -72,11 +72,11 @@ func TestModWindowMissionsPageOffersEveryMissionOfTheMod(t *testing.T) {
 			// Each is a row of the page, whichever the selected one is.
 			e.Layout(1280, 800)
 			if !e.ModWindowOpen() {
-				_ = e.Key("package")
+				_ = e.NextModPage()
 			}
 			// Turn to the page whose rows read "<file> / <mode>".
 			for turn := 0; turn < 5 && !strings.Contains(strings.Join(e.PopupLines(), "\n"), maps[0]+" /"); turn++ {
-				_ = e.Key("package")
+				_ = e.NextModPage()
 			}
 			lines := strings.Join(e.PopupLines(), "\n")
 			for _, name := range maps {

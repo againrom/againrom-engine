@@ -34,7 +34,7 @@ func newStampedEditor(t *testing.T) *MapEditor {
 // An idle frame and a pointer move build no description and no layout of
 // the mod window and never compose the whole chrome, the windows drawn again
 // alone are the ones a whole composition draws, and an edit has the window
-// built once.
+// and the list of the mod beside it built once each.
 func TestKeptWindowIsBuiltOnceUntilAnEdit(t *testing.T) {
 	e := newStampedEditor(t)
 	if err := e.Key("package"); err != nil {
@@ -54,10 +54,12 @@ func TestKeptWindowIsBuiltOnceUntilAnEdit(t *testing.T) {
 	frame(r.Min)
 	kept, builds := frame(r.Min), e.windows.builds
 	composed, parts := e.chromeComposes, e.chromePartFrames
+	s, _, _ := e.objectSpec()
+	buttons := center(layoutPopup(s, e.font, e.bodyFont()).Buttons[0]).Y
 	for i := range 60 {
 		p := r.Min
 		if i >= 30 {
-			p = p.Add(image.Pt(r.Dx()*(i-30)/30, r.Dy()*(i-30)/30))
+			p = image.Pt(r.Min.X+r.Dx()*(i-30)/30, buttons)
 		}
 		if got := frame(p); got != kept || e.windows.builds != builds {
 			t.Fatalf("frame %d at %v built %d descriptions", i, p, e.windows.builds-builds)
@@ -73,8 +75,8 @@ func TestKeptWindowIsBuiltOnceUntilAnEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.refreshModFields()
-	if got := frame(r.Min); got == kept || e.windows.builds != builds+1 {
-		t.Fatalf("an edit had the windows built %d times, want 1", e.windows.builds-builds)
+	if got := frame(r.Min); got == kept || e.windows.builds != builds+2 {
+		t.Fatalf("an edit had the two windows built %d times, want 2", e.windows.builds-builds)
 	}
 }
 
@@ -178,7 +180,7 @@ func TestKeptWindowEqualsAFreshOne(t *testing.T) {
 	check("a value typed in place", true)
 	e.obj.fields[1].Label = "Renamed"
 	check("a field written in place", true)
-	must(e.Key("package"))
+	e.turnModPage(-1)
 	check("a page turn", true)
 	h := e.doc.Edits.(*stampedHost)
 	h.dirty = !h.dirty

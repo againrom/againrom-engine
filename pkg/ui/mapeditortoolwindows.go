@@ -19,6 +19,7 @@ type barWindowSet struct {
 	// placing is the kind a palette was placing, choice its grid's value.
 	placing           RecordKind
 	choice            int64
+	chosen            OwnPlace // the mod's record choice stands for
 	gridTop, brushTop int
 	places            [popCount]popupStanding
 }
@@ -49,6 +50,7 @@ func (e *MapEditor) barWindowSet() barWindowSet {
 	if run, ok := e.addRunning(); ok {
 		s.placing = run.kind
 		_, s.choice, _ = e.placing(recordKinds[run.kind].grid.step)
+		s.chosen = e.place.ownOf[run.kind][s.choice]
 	}
 	return s
 }
@@ -125,12 +127,13 @@ func (e *MapEditor) restoreBarWindows(s barWindowSet) {
 		}
 		e.setSelection(refs)
 	}
+	shown := e.placeShown()
 	switch kind := s.placing; {
 	case kind == KindSack && len(e.place.sack) > 0:
 		e.placeStart(kind, nil)
 	case kind != "":
-		if slices.ContainsFunc(e.placeShown(), func(c InspectionChoice) bool { return c.Value == s.choice }) {
-			e.placeStart(kind, map[string]int64{recordKinds[kind].grid.step: s.choice})
+		if v, ok := ownChoice(e.place.own, shown, s.choice, s.chosen); ok {
+			e.placeStart(kind, map[string]int64{recordKinds[kind].grid.step: v})
 		}
 	}
 	if s.metadata != "" {

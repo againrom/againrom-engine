@@ -40,7 +40,6 @@ func TestWorldMapPageFillsItsView(t *testing.T) {
 		{Number: 20, Label: "20", At: image.Pt(320, 240), Placed: true},
 	}}
 	e.doc.Edits = &worldMapFillHost{modesWorkspace: e.doc.Edits.(*modesWorkspace), world: world}
-	e.modFull = true
 	if err := e.Key("package"); err != nil {
 		t.Fatal(err)
 	}

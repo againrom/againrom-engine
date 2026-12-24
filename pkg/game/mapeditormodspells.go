@@ -191,6 +191,7 @@ var spellsRows = pageRows{noted: true, files: heldFiles(mod.SpellsFile), after: 
 				}
 				return at.x.spellHead(at.id, at.spellNumber(at.id))
 			},
+			own: ownSpell,
 			// The row of the spell, made when a step sets one the mod lacks.
 			find: func(at *fieldAt) *mod.SpellRow {
 				i := spellRowIndex(at.d.Spells, at.id)
@@ -226,6 +227,7 @@ var spellsRows = pageRows{noted: true, files: heldFiles(mod.SpellsFile), after: 
 				}
 				return at.x.word("editor.spells.all")
 			},
+			own: ownSpellRules,
 			find: func(at *fieldAt) *mod.SpellGlobal {
 				if at.id != spellsGlobalRow {
 					return nil

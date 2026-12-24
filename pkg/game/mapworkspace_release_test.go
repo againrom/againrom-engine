@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"againrom/internal/firstgame"
@@ -55,6 +56,10 @@ func TestReleaseMapEditorWorkspaceRoutesAndTexts(t *testing.T) {
 		t.Fatal("map name did not reach the document as UTF-8")
 	}
 	pages := map[string]string{"title.txt": "Карта", "briefing.txt": "Задание\nПродолжение", "briefmap.txt": "Дорога\nДом", "event01.txt": "<part=1>\nПривет\nВторая строка", "tips01.txt": "Совет\nДальше", "event100.txt": "<part=1>\nСотое сообщение", "tips100.txt": "Сотый совет"}
+	// The game reads a mod's page with every line ended by CR LF.
+	served := func(name string) []byte {
+		return EncodeInstallTextFile([]byte(strings.ReplaceAll(pages[name], "\n", "\r\n")), x.font.Selector)
+	}
 	for _, name := range []string{"title.txt", "briefing.txt", "briefmap.txt", "event01.txt", "tips01.txt", "event100.txt", "tips100.txt"} {
 		workspacePage(t, e, name, pages[name])
 	}
@@ -80,23 +85,23 @@ func TestReleaseMapEditorWorkspaceRoutesAndTexts(t *testing.T) {
 		if got, err := f.Archives.Containers.ReadFile(address); err != nil || !bytes.Equal(got, mission.MapBytes) {
 			t.Fatalf("runtime map: %v", err)
 		}
-		for name, value := range pages {
+		for name := range pages {
 			path := "main/text/battle/m" + strconv.Itoa(mission.Number) + "/" + name
 			got, err := f.Archives.Containers.ReadFile(path)
-			want := EncodeInstallTextFile([]byte(value), x.font.Selector)
+			want := served(name)
 			if err != nil || !bytes.Equal(got, want) {
 				t.Fatalf("%s: %x want %x: %v", name, got, want, err)
 			}
 		}
-		if f.live == nil || !f.live.openDialogue(1) || !bytes.Equal(f.live.mission.payload, EncodeInstallTextFile([]byte(pages["event01.txt"]), x.font.Selector)) {
+		if f.live == nil || !f.live.openDialogue(1) || !bytes.Equal(f.live.mission.payload, served("event01.txt")) {
 			t.Fatal("live authored event page differs")
 		}
 		body, ok := dialoguePart(f.live.mission.payload, 1, f.live.mission.dialogueAudience)
-		if !ok || !bytes.Equal([]byte(body), EncodeInstallTextFile([]byte("Привет\nВторая строка"), x.font.Selector)) {
+		if !ok || !bytes.Equal([]byte(body), EncodeInstallTextFile([]byte("Привет\r\nВторая строка"), x.font.Selector)) {
 			t.Fatalf("authored dialogue part %q (%v)", body, ok)
 		}
 		f.live.advanceNotice()
-		if !f.live.openDialogue(100) || !bytes.Equal(f.live.mission.payload, EncodeInstallTextFile([]byte(pages["event100.txt"]), x.font.Selector)) {
+		if !f.live.openDialogue(100) || !bytes.Equal(f.live.mission.payload, served("event100.txt")) {
 			t.Fatal("event100 authored in the window did not reach live dialogue")
 		}
 	}
@@ -123,7 +128,7 @@ func TestReleaseMapEditorWorkspaceRoutesAndTexts(t *testing.T) {
 	replaceRoute(t, replacement)
 	check(replacement, m)
 	title, brief := worldMapMissionText(t, replacement, 20)
-	if title != string(EncodeInstallTextFile([]byte(pages["title.txt"]), x.font.Selector)) || brief != string(EncodeInstallTextFile([]byte(pages["briefmap.txt"]), x.font.Selector)) {
+	if title != string(served("title.txt")) || brief != string(served("briefmap.txt")) {
 		t.Fatal("world map lost authored title or briefmap")
 	}
 	fresh := x.Editor()

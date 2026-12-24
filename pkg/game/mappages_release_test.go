@@ -143,7 +143,7 @@ func TestReleaseMapEditorLooseMapPages(t *testing.T) {
 			t.Fatal("announcement changed hashed state")
 		}
 	}
-	if len(p.announced) != 1 || !p.announced[0].Shown || !reflect.DeepEqual(p.announced[0].Parts, []string{"\n" + body}) {
+	if len(p.announced) != 1 || !p.announced[0].Shown || !reflect.DeepEqual(p.announced[0].Parts, []string{"\r\n" + body}) {
 		t.Fatalf("map message announcement: %+v", p.announced)
 	}
 	absent := *x.archives
@@ -183,7 +183,9 @@ func TestReleaseMapEditorLooseMapPages(t *testing.T) {
 	if err := cold.App("Map pages").OpenMission(open); err != nil {
 		t.Fatal(err)
 	}
-	if !cold.live.openDialogue(1) || !bytes.Equal(cold.live.mission.payload, EncodeInstallTextFile(page, x.font.Selector)) {
+	// The game reads a mod's page with every line ended by CR LF.
+	served := EncodeInstallTextFile(bytes.ReplaceAll(page, []byte("\n"), []byte("\r\n")), x.font.Selector)
+	if !cold.live.openDialogue(1) || !bytes.Equal(cold.live.mission.payload, served) {
 		t.Fatal("cold LOAD lost the map page overlay")
 	}
 	export := filepath.Join(root, "export")

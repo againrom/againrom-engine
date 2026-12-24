@@ -45,7 +45,7 @@ func spellsPage(t *testing.T) (*MapInspector, *ui.MapEditor, string) {
 		if _, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupGridCell, N: 0}); ok && len(boxes) >= rules.GameProfile(rules.SpellGameFirst).BookSize {
 			return f.x, e, dir
 		}
-		if err := e.Key("package"); err != nil {
+		if err := e.NextModPage(); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -276,8 +276,8 @@ func TestSpellsPageRemoveButtonTakesTheChosenSpellOut(t *testing.T) {
 	if s := e.Document().Edits.(*mapInspectionEdits).spell; s != c {
 		t.Fatalf("the click chose %q, want %s", s, c)
 	}
-	if buttons := e.PopupButtons(); len(buttons) != 5 {
-		t.Fatalf("window buttons %q, want Save, Publish, Move old paths, Close mod and Close", buttons)
+	if buttons := e.PopupButtons(); len(buttons) != 4 {
+		t.Fatalf("window buttons %q, want Save, Publish, Move old paths and Close mod", buttons)
 	}
 	spellsPointer(e, spellsBookCell(t, e, 5), catalogCell(t, e, "Curse"))
 	if src := spellsSource(e); !strings.Contains(src, "target = \""+c+"\"\noff = true\n") {

@@ -255,8 +255,8 @@ func (s *mapInspectionEdits) unitRowWidth() int {
 
 // otherCreatureWritten are the identity values of the mod rows the editor
 // wrote for the other game's rows in other, by the value of the other row:
-// the rows whose origin names one of them. A row written by hand is not
-// among them.
+// of each the one otherCreatureKey names. A row written by hand, a renamed
+// one and a second one are the mod's own creatures.
 func (s *mapInspectionEdits) otherCreatureWritten(other []otherCreature) map[int64]int64 {
 	out := map[int64]int64{}
 	if len(other) == 0 || s.workspace == nil || s.workspace.Project == nil {
@@ -267,13 +267,12 @@ func (s *mapInspectionEdits) otherCreatureWritten(other []otherCreature) map[int
 		return out
 	}
 	for _, o := range other {
-		for _, r := range held.Creatures.Creatures {
-			if r.Origin != otherStructureOrigin(o.row) || r.Name != o.name {
-				continue
-			}
-			if v, ok := s.modCreatureIdentity(held.Creatures.Creatures, r.Key); ok {
-				out[v] = otherCreatureValue(o.row)
-			}
+		key, found := otherCreatureKey(otherStructureOrigin(o.row), o.name, held.Creatures.Creatures)
+		if !found {
+			continue
+		}
+		if v, ok := s.modCreatureIdentity(held.Creatures.Creatures, key); ok {
+			out[v] = otherCreatureValue(o.row)
 		}
 	}
 	return out

@@ -269,7 +269,7 @@ func TestEditorKeepsSeveralMapsOfOneModOpen(t *testing.T) {
 			// Leaving the mod asks about each changed map, showing it.
 			other := writeNamedEditorMod(t, t.TempDir(), "other", "[[mission]]\nkey='solo'\nnumber=31\nmap='solo.alm'\nafter=20\nparty=[{character='npc22'}]\n")
 			writeTestPlayInput(t, filepath.Join(other, "solo.alm"), bytes.Clone(e.Document().SourceBytes))
-			if err := e.Key("package"); err != nil {
+			if err := e.NextModPage(); err != nil {
 				t.Fatal(err)
 			}
 			if err := workspaceField(e, "package", 0, other); err != nil {

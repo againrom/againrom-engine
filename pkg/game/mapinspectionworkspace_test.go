@@ -19,10 +19,15 @@ import (
 )
 
 func workspaceField(e *ui.MapEditor, scope string, index int, value string) error {
-	if scope != "package" && e.ModWindowOpen() {
+	// The first Escape may close a question over the mod's page.
+	for n := 0; n < 3 && scope != "package" && e.ModWindowOpen(); n++ {
 		_ = e.Key("escape")
 	}
-	if err := e.Key(scope); err != nil {
+	open := e.Key
+	if scope == "package" {
+		open = func(string) error { return e.NextModPage() }
+	}
+	if err := open(scope); err != nil {
 		return err
 	}
 	if scope == "package" {

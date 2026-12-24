@@ -4356,6 +4356,9 @@ list at once and can be placed before the mod is saved. A save writes the rows a
 
 ## Creatures
 
+The mod window's Creatures page shows each creature with its pictures and edits
+its name and its figures.
+
 `data/creatures.toml` holds a mod's own creatures: a unit class and its Units row
 under one id. A map places a creature by that id as its unit class and by `face`
 as its tier. The install's classes and Units rows keep their ids; each row takes

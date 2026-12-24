@@ -462,11 +462,7 @@ func (s *mapInspectionEdits) otherStructureRow(id int) (otherStructure, error) {
 	if !ok {
 		return otherStructure{}, wordErr("editor.structures.err.gone", strconv.Itoa(id))
 	}
-	name := strings.TrimSpace(c.Name)
-	source := name
-	if name == "" {
-		name, source = x.word("editor.structures.add.name"), c.Picture
-	}
+	name, source := x.otherStructureName(c)
 	n := c.TileWidth * c.FullHeight
 	encode := func(img image.Image) ([]byte, error) {
 		var buf bytes.Buffer
@@ -770,6 +766,15 @@ func (s *mapInspectionEdits) otherGameCounts() (structures, objects int) {
 	return structures, objects
 }
 
+// otherStructureName is the name an import gives the row of class c, and what
+// its key is made of.
+func (x *MapInspector) otherStructureName(c *terrain.StructureClass) (name, source string) {
+	if name = strings.TrimSpace(c.Name); name == "" {
+		return x.word("editor.structures.add.name"), c.Picture
+	}
+	return name, name
+}
+
 // otherStructureKey is the mod row key the other game's structure class
 // takes among the rows held: the key of the row the editor wrote for it (the
 // row's origin and name are the class's), and whether that row exists; else a
@@ -784,10 +789,11 @@ func otherStructureKey(source, origin, name string, rows []mod.Structure) (strin
 }
 
 // otherStructureRowValues are the class ids of the mod rows the editor wrote
-// for the other game's classes in other: a row carrying the origin of one of
-// them. A row written by hand is not among them.
-func (s *mapInspectionEdits) otherStructureRowValues(other []otherStructureChoice) map[int64]bool {
-	out := map[int64]bool{}
+// for the other game's classes in other, each with the other class's id: of
+// each the row otherStructureKey names. A row written by hand, a renamed one
+// and a second one are the mod's own classes.
+func (s *mapInspectionEdits) otherStructureRowValues(other []otherStructureChoice) map[int64]int {
+	out := map[int64]int{}
 	if len(other) == 0 || s.workspace == nil || s.workspace.Project == nil {
 		return out
 	}
@@ -795,14 +801,19 @@ func (s *mapInspectionEdits) otherStructureRowValues(other []otherStructureChoic
 	if err != nil {
 		return out
 	}
+	set, ok := s.otherGameStructures()
+	if !ok {
+		return out
+	}
 	rows := held.Structures.Structures
 	for _, o := range other {
-		for _, r := range rows {
-			if structureRowOrigin(r) == otherStructureOrigin(o.id) {
-				if id, err := s.inspector.otherStructureRowID(rows, r.Key); err == nil {
-					out[id] = true
-				}
-			}
+		name, _ := s.inspector.otherStructureName(set.Classes[o.id])
+		key, found := otherStructureKey("", otherStructureOrigin(o.id), name, rows)
+		if !found {
+			continue
+		}
+		if id, err := s.inspector.otherStructureRowID(rows, key); err == nil {
+			out[id] = o.id
 		}
 	}
 	return out

@@ -578,8 +578,6 @@ func writePopupParts(write pagePartWriter, w uiWindow, l popupLayout, figure ima
 		closeLabel = "x"
 	}
 	part("button", "close", -1, l.Close, none, closeLabel)
-	tip = w.Title.Stretch
-	part("button", "title-stretch", -1, l.Stretch, none, "[]")
 	tip = w.Title.Help
 	part("button", "title-help", -1, l.TitleHelp, none, "?")
 	tip = ""

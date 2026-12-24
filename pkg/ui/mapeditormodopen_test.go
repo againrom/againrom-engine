@@ -288,8 +288,9 @@ func TestModWindowLabelsAreWholeInBothLanguages(t *testing.T) {
 	}
 }
 
-// W moves by its title bar, keeps its place while open and stays inside the
-// window past an edge; a left border drag keeps its right edge.
+// The start window moves by its title bar, keeps its place while open and
+// stays inside the window past an edge; a left border drag keeps its right
+// edge. A page of an open mod fills the work area and does not move.
 func TestModWindowMovesByItsTitleAndStaysInside(t *testing.T) {
 	for _, lang := range []string{"en", "ru"} {
 		e := modesWordsEditor(t, "workspace", lang, image.Pt(1024, 768))
@@ -297,6 +298,11 @@ func TestModWindowMovesByItsTitleAndStaysInside(t *testing.T) {
 			t.Fatal(err)
 		}
 		d := image.Pt(200, 150)
+		if before, after := dragTitle(t, e, d); after != before {
+			t.Fatalf("%s: a page of the mod moved from %v to %v", lang, before, after)
+		}
+		e.doc.Edits.(*modesWorkspace).status = ModStatus{}
+		e.loadObject()
 		before, after := dragTitle(t, e, d)
 		if after.Min != before.Min.Add(d) {
 			t.Fatalf("%s: title %v moved to %v, not by %v", lang, before, after, d)

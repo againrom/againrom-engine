@@ -90,7 +90,7 @@ func TestRussianModWindowMissionRowsKeepTheirWords(t *testing.T) {
 				t.Errorf("page %d: a line lost its letters: %q", page, line)
 			}
 		}
-		_ = e.Key("package")
+		_ = e.NextModPage()
 	}
 }
 
@@ -190,11 +190,10 @@ func (m *mapProbe) hears() mapHearing {
 	return h
 }
 
-// The mod window floats over the map: outside its rectangle the wheel, the
-// arrows, a drag and a click reach the map; on it they stay with the window.
-// A selection made on the map leaves the window as it was, and a value typed
-// into a field and not yet entered keeps the keyboard. The window closes by
-// its cross and by Esc, and a mission row's Open loads that mission.
+// The open mod covers the map: the wheel, the arrows, a drag and a click over
+// it move no camera and select no record, and the window stays as it was. Esc
+// and W lead back to the map, which then hears them all, and a mission row's
+// Open loads that mission and stays with the mod.
 func TestRussianModWindowLeavesTheMapItsInput(t *testing.T) {
 	all := mapHearing{true, true, true, true}
 	t.Run("open", func(t *testing.T) {
@@ -203,56 +202,31 @@ func TestRussianModWindowLeavesTheMapItsInput(t *testing.T) {
 			t.Fatalf("the opening window focused field %d", field)
 		}
 		m := &mapProbe{t: t, e: e, now: time.Unix(100, 0)}
-		before := e.PopupLines()
-		if got := m.hears(); got != all {
-			t.Fatalf("with the mod window open the map hears %+v", got)
-		}
-		if !e.ModWindowOpen() || !slices.Equal(before, e.PopupLines()) {
-			t.Fatalf("the map's input changed the window:\n%q\n%q", before, e.PopupLines())
-		}
-	})
-	t.Run("on the window", func(t *testing.T) {
-		_, e := russianModWindow(t)
-		m := &mapProbe{t: t, e: e, now: time.Unix(100, 0)}
-		want, _ := m.aim()
+		e.ShowCell(modWindowRecord)
 		pop, _ := e.PopupRect()
-		cam := e.Document().Viewer.Camera()
-		cam.X += float64(e.CellPoint(modWindowRecord).X - (pop.Min.X + pop.Dx()/2))
-		cam.Y += float64(e.CellPoint(modWindowRecord).Y - (pop.Max.Y - 6))
-		p := e.CellPoint(modWindowRecord)
-		if !p.In(pop) {
-			t.Fatalf("the record at %v is not under the window %v", p, pop)
+		area := e.MapRect()
+		if pop != area {
+			t.Fatalf("the mod at %v does not cover the map %v", pop, area)
 		}
-		zoom, x, y := cam.Zoom, cam.X, cam.Y
+		cam := e.Document().Viewer.Camera()
+		p := image.Pt(area.Min.X+area.Dx()/2, area.Max.Y-area.Dy()/4)
+		cam.X += float64(e.CellPoint(modWindowRecord).X - p.X)
+		cam.Y += float64(e.CellPoint(modWindowRecord).Y - p.Y)
+		before, zoom, x, y, chosen := e.PopupLines(), cam.Zoom, cam.X, cam.Y, e.Selected()
 		m.tick(ui.Input{WheelY: -1}, p)
 		m.tick(ui.Input{WheelY: 1}, p)
+		for range 5 {
+			m.tick(ui.Input{PanRight: true, PanDown: true}, p)
+		}
+		m.tick(ui.Input{MiddleDown: true}, p)
+		m.tick(ui.Input{MiddleDown: true, CursorX: 20, CursorY: 20}, p)
+		m.tick(ui.Input{}, p)
 		m.click(p)
-		if cam.Zoom != zoom || cam.X != x || cam.Y != y || e.Selected() == want || !e.ModWindowOpen() {
-			t.Fatalf("input on the window reached the map: zoom %v, selected %d", cam.Zoom, e.Selected())
+		if cam.Zoom != zoom || cam.X != x || cam.Y != y || e.Selected() != chosen {
+			t.Fatalf("the unseen map took the input: zoom %v, selected %d", cam.Zoom, e.Selected())
 		}
-	})
-	t.Run("typed value", func(t *testing.T) {
-		_, e := russianModWindow(t)
-		m := &mapProbe{t: t, e: e, now: time.Unix(100, 0)}
-		if !e.FocusModField("title") {
-			t.Fatal("no title field")
-		}
-		want, p := m.aim()
-		m.click(p)
-		if field, _, _ := e.FieldFocus(); field >= 0 || e.Selected() != want {
-			t.Fatalf("a press on the map left the keyboard on field %d, selected %d", field, e.Selected())
-		}
-		if !e.FocusModField("title") {
-			t.Fatal("no title field")
-		}
-		e.TextInput("Z")
-		m.click(image.Pt(p.X, p.Y+60))
-		field, _, _ := e.FieldFocus()
-		if field < 0 || e.Selected() == want {
-			t.Fatalf("a press on the map took the keyboard from a typed value: field %d, selected %d", field, e.Selected())
-		}
-		if !slices.ContainsFunc(e.PopupLines(), func(line string) bool { return strings.HasSuffix(line, "Z") }) {
-			t.Fatalf("the typed value is gone:\n%q", e.PopupLines())
+		if !e.ModWindowOpen() || !slices.Equal(before, e.PopupLines()) {
+			t.Fatalf("the input changed the window:\n%q\n%q", before, e.PopupLines())
 		}
 	})
 	t.Run("escape", func(t *testing.T) {
@@ -264,19 +238,13 @@ func TestRussianModWindowLeavesTheMapItsInput(t *testing.T) {
 			t.Fatalf("after Esc the map hears %+v", got)
 		}
 	})
-	t.Run("cross", func(t *testing.T) {
+	t.Run("W", func(t *testing.T) {
 		_, e := russianModWindow(t)
-		m := &mapProbe{t: t, e: e, now: time.Unix(100, 0)}
-		r, ok := e.PopupRect()
-		if !ok {
-			t.Fatal("no window")
+		if err := e.Key("package"); err != nil || e.ModWindowOpen() {
+			t.Fatalf("W left the mod shown: %v", err)
 		}
-		m.click(image.Pt(r.Max.X-8, r.Min.Y+8))
-		if e.ModWindowOpen() {
-			t.Fatal("the cross left the window open")
-		}
-		if got := m.hears(); got != all {
-			t.Fatalf("after the cross the map hears %+v", got)
+		if got := (&mapProbe{t: t, e: e, now: time.Unix(100, 0)}).hears(); got != all {
+			t.Fatalf("after W the map hears %+v", got)
 		}
 	})
 	t.Run("open row", func(t *testing.T) {
@@ -303,6 +271,7 @@ func TestRussianModWindowLeavesTheMapItsInput(t *testing.T) {
 		if selected() != 1 || !e.ModWindowOpen() {
 			t.Fatalf("Open left mission %d open, window %v", selected(), e.ModWindowOpen())
 		}
+		_ = e.Key("package")
 		e.Layout(1280, 800)
 		if got := m.hears(); got != all {
 			t.Fatalf("after Open the map hears %+v", got)

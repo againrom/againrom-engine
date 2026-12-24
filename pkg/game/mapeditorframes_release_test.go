@@ -227,7 +227,7 @@ func TestReleaseMapEditorOwnerFrames(t *testing.T) {
 		_ = e.Key("escape")
 	}
 	closeMapPanel(t, e)
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	shot(e, "mod-window-small", image.Rectangle{})

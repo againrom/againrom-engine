@@ -75,7 +75,7 @@ func TestModWindowMoveOldPathsButton(t *testing.T) {
 	}
 	e, s, dir, _ := moveOldEditor(t, "assembled")
 	e.Layout(1920, 1080)
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	if !e.FocusModField(modMoveOldKey) {

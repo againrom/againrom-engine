@@ -27,7 +27,7 @@ func noMapEditor(t *testing.T) (*MapInspector, *ui.MapEditor) {
 // folder writable in place, and writes .editor-files.json on save.
 func TestEditorOpensAModWithNoMapOpen(t *testing.T) {
 	x, e := noMapEditor(t)
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	if !e.ModWindowOpen() {
@@ -80,7 +80,7 @@ func TestEditorOpensAMissionModWithNoMapOpen(t *testing.T) {
 	x, e := noMapEditor(t)
 	dir := writeEditorMod(t, t.TempDir(), editorModMissions)
 	writeMissionMap(t, dir)
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	if err := workspaceField(e, "package", 0, dir); err != nil {

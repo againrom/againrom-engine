@@ -222,7 +222,7 @@ func releaseMissionChainSAV(t *testing.T, dir string) {
 	if got := guestDigest(t, h); got != want {
 		t.Fatalf("the town after a LOAD inside the second link differs:\n got %s\nwant %s", got, want)
 	}
-	if reloaded, ok := guestMember(h); !ok || guestMemberJSON(t, reloaded) != guestMemberJSON(t, joined) {
+	if reloaded, ok := guestMember(h); !ok || guestMemberJSON(t, playedGuest(t, reloaded, saved)) != guestMemberJSON(t, joined) {
 		t.Fatal("the guest joined differently after the LOAD")
 	}
 	if w := h.Town.guest.waiting(); len(w) != 1 || w[0].ID != "char:sellsword" {

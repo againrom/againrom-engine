@@ -202,16 +202,14 @@ type editorMode struct {
 	// asks the next layout to scroll the list to that line, and modRefusal
 	// is the one line W shows for the field its last edit refused.
 	modFieldsTop, modListLine int
-	// modFull is that the mod window stands stretched over the editor room.
-	modFull           bool
-	modFieldsKey      [2]int // the page and chosen thing modFieldsTop belongs to
-	modReveal         bool
-	modRefusal        string
-	modConfirm        string
-	modConfirmLabel   string
-	modConfirmMission string // the mission row a pending question of the mission tools is about
-	modStatus         string
-	modDiscarding     bool // the leave question's discard is opening the folder
+	modFieldsKey              [2]int // the page and chosen thing modFieldsTop belongs to
+	modReveal                 bool
+	modRefusal                string
+	modConfirm                string
+	modConfirmLabel           string
+	modConfirmMission         string // the mission row a pending question of the mission tools is about
+	modStatus                 string
+	modDiscarding             bool // the leave question's discard is opening the folder
 	// modApplying is set while the mod window's focused field is applied:
 	// its text is no draft then.
 	modApplying bool
@@ -369,6 +367,11 @@ func (e *MapEditor) restoreMode(mode editorMode) { e.editorMode = mode }
 
 func (e *MapEditor) restoreBarBrush(brush brushState) { e.brush = brush }
 
+// restoreBarList shows the list or the Map panel of s again.
+func (e *MapEditor) restoreBarList(s barWindowSet) {
+	e.listShown, e.filter, e.panel = s.list, s.filter, s.panel
+}
+
 func (e *MapEditor) barReportCopy() reportState {
 	r := e.report
 	r.goals = slices.Clone(r.goals)
@@ -395,6 +398,9 @@ func (e *MapEditor) openPanel() {
 func (e *MapEditor) resetList(int) {
 	e.model, e.modelKey, e.listWheel = nil, "", 0
 }
+
+// modWindowSelected reports that the object popup is the mod window.
+func (e *MapEditor) modWindowSelected() bool { return e.windowRow == &modWindowRow }
 
 // enterCatalog shows the catalogue at its first row, and reads the mods the
 // Mods block lists again.

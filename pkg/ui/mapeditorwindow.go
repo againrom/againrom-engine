@@ -215,7 +215,7 @@ type barRectsKeep struct {
 
 func (e *MapEditor) barRectsNow() barRectsKey {
 	return barRectsKey{window: e.window, font: e.font, body: e.bodyFont(), book: e.book, hasBook: e.hasBook,
-		tabs: len(e.openMaps) >= 2, floats: e.toolbarFloats(), hidden: !e.toolbarOn(), tools: len(toolButtons)}
+		tabs: len(e.openMaps) >= 2, floats: e.toolbarFloats(), hidden: !e.toolbarUp(), tools: len(toolButtons)}
 }
 
 func (e *MapEditor) barRectsOf() *barRectsKeep {
@@ -273,6 +273,9 @@ func (e *MapEditor) topBarEntries(l popupLayout) []barEntry {
 func (e *MapEditor) barDisabled(k barKey) bool {
 	if k.menu {
 		return false
+	}
+	if e.modMode() {
+		return true
 	}
 	switch k.key {
 	case "objects", "trees":
@@ -661,8 +664,7 @@ func (e *MapEditor) menuAct(key string) {
 			e.openPanel()
 		}
 	case "catalog":
-		e.leave(leaveDrag | leaveReport)
-		e.enterCatalog()
+		_ = e.showCatalog()
 	case startPageKey:
 		e.ShowStartPage()
 	case "tomod":
@@ -937,6 +939,12 @@ func (e *MapEditor) closeList() {
 // script panel, the brush palette, the variables table, a records list,
 // or nothing.
 func (e *MapEditor) listKind() string {
+	if e.modMode() {
+		if e.report.open && !e.report.corner {
+			return "report"
+		}
+		return ""
+	}
 	switch {
 	case e.catalog && e.startShown:
 		return "start"
@@ -1052,8 +1060,8 @@ func (e *MapEditor) reportListRows() (rows []PickerRow, sel int) {
 
 func (e *MapEditor) brushListRows() (rows []PickerRow, sel int) {
 	var terrains []BrushTerrain
-	if h := e.brushHost(); h != nil && e.shownBrush().list == brushListTerrain {
-		terrains = h.BrushTerrains()
+	if e.shownBrush().list == brushListTerrain {
+		terrains = e.brushTerrains()
 	}
 	for n, s := range e.brushRows() {
 		row := PickerRow{Text: s, Choosable: true}
@@ -1435,6 +1443,9 @@ func (e *MapEditor) listButtons() []menuItem {
 	}
 	if w := e.shownList(); w.buttons != nil {
 		w.buttons(e, add)
+	}
+	if _, ok := e.armedOwn(); ok {
+		add("openinmod", e.word("editor.place.openinmod"), false, e.openInMod)
 	}
 	if row, ok := e.listAdd(); ok {
 		add("add", e.word("editor.button.add"), false, func() { e.addNow(row.Kind) })
@@ -1992,7 +2003,7 @@ func (e *MapEditor) titlePress(id editorPopupID, p image.Point) bool {
 		return false
 	}
 	s, ok := e.movableSpec(id)
-	if !ok {
+	if !ok || s.Docked {
 		return false
 	}
 	if part, _ := layoutPopup(s, e.font, e.bodyFont()).hit(p); part != popupTitle {

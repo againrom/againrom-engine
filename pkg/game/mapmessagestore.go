@@ -886,3 +886,17 @@ func (s *mapInspectionEdits) objectiveNodes(count int, from []int) (moves []obje
 	}
 	return moves, lost
 }
+
+// mapTexts is the state w as its bytes in two parts: the texts of the open
+// map, and all else, which is the mod's.
+func (s *mapInspectionEdits) mapTexts(w *editorWorkspaceState) (texts, rest []byte) {
+	texts = workspaceBytes(&editorWorkspaceState{Pages: w.Pages, Sections: w.Sections, Variables: w.Variables, Dialogues: w.Dialogues})
+	w = cloneWorkspace(w)
+	w.Pages, w.Sections, w.Variables, w.Dialogues = nil, "", nil, nil
+	if w.Project != nil {
+		for _, name := range s.ownDraftNames(w.Project) {
+			delete(w.Project.Files, name)
+		}
+	}
+	return texts, workspaceBytes(w)
+}

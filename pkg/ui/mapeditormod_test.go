@@ -33,7 +33,10 @@ type modesWorkspace struct {
 	inMod       bool
 	actions     []ModMapAction
 	actionsOpen bool
+	stepOnMap   bool // the next undo is a change of the map
 }
+
+func (p *modesWorkspace) StepOnMap(bool) bool { return p.stepOnMap }
 
 func (p *modesWorkspace) InMod() bool                                    { return p.inMod }
 func (p *modesWorkspace) OtherMod(string) bool                           { return false }
@@ -207,14 +210,16 @@ func TestModWindowTabAnswersAWaitingConfirmationAsCancel(t *testing.T) {
 			t.Fatal("no confirmation waits")
 		}
 		before := len(calls.lines)
+		want := modPageGraph
 		if byKey {
 			_ = e.Key("package")
+			want = modPageFields
 		} else {
 			s, _, _ := e.modSpec()
 			r := layoutPopup(s, e.font, e.bodyFont()).Tabs[1]
 			e.windowPress(popObject, r.Min.Add(r.Size().Div(2)), false)
 		}
-		if e.modPage != modPageGraph || e.modConfirm != "" || len(calls.lines) != before {
+		if e.modPage != want || e.modMode() == byKey || e.modConfirm != "" || len(calls.lines) != before {
 			t.Fatalf("byKey %v: page %d confirm %q calls %v", byKey, e.modPage, e.modConfirm, calls.lines[before:])
 		}
 	}
@@ -321,7 +326,7 @@ func TestModWindowUsesSharedRowsAndFocusedFieldsBlockCanvasInBothLanguages(t *te
 		for _, key := range []string{"unit", "clone", "delete", "drop", "field", "new"} {
 			_ = e.Key(key)
 		}
-		modesClick(e, image.Pt(400, 400))
+		modesClick(e, l.Rect.Max.Sub(image.Pt(4, l.Rect.Dy()/3)))
 		if len(calls.lines) != before {
 			t.Fatal("mod window leaked a canvas command", calls.lines)
 		}
@@ -430,10 +435,6 @@ func TestModWindowOpensOnMissionsWithStatusLineAndStartScreen(t *testing.T) {
 	if !clicked || e.modPage != modPageFields {
 		t.Fatalf("warning note click: clicked %v page %d", clicked, e.modPage)
 	}
-	_ = e.Key("package")
-	if e.modPage != modPageGraph || !e.ModWindowOpen() {
-		t.Fatalf("the window's key left page %d, open %v", e.modPage, e.ModWindowOpen())
-	}
 	// Wrapped warnings scroll by records, each shown whole.
 	var texts []string
 	we := modesWordsEditor(t, "workspace", "en", image.Pt(1280, 1080))
@@ -470,6 +471,15 @@ func TestModWindowOpensOnMissionsWithStatusLineAndStartScreen(t *testing.T) {
 	host.status = ModStatus{Open: false}
 	if s, _, _ := e.modSpec(); len(s.Tabs) != 0 || len(s.Buttons) != len(modStartButtons) {
 		t.Fatalf("start screen: tabs %v buttons %v", s.Tabs, s.Buttons)
+	}
+	// It floats over the map: a press on the map gives the map the keys back.
+	e.loadObject()
+	e.obj.focus = 0
+	pop, _ := e.PopupRect()
+	if out := e.mapArea().Min.Add(image.Pt(3, 3)); out.In(pop) {
+		t.Fatalf("the start window at %v covers the map", pop)
+	} else if modesClick(e, out); e.obj.focus != -1 {
+		t.Fatalf("a press on the map left the keys with field %d", e.obj.focus)
 	}
 }
 
@@ -539,33 +549,3 @@ func TestModWindowOpensWithNoMapOpen(t *testing.T) {
 }
 
 func (p *modesWorkspace) ModMapActions() ([]ModMapAction, bool) { return p.actions, p.actionsOpen }
-
-func TestModWindowStretchButtonResizesTheWindow(t *testing.T) {
-	for _, sized := range []bool{false, true} {
-		e, _ := newModesEditor(t, "workspace")
-		e.window = image.Pt(1920, 1080)
-		_ = e.Key("package")
-		rect := func() image.Rectangle {
-			s, _, _ := e.objectSpec()
-			return layoutPopup(s, e.font, e.bodyFont()).Rect
-		}
-		if sized {
-			e.drag, e.dragEdge = popObject, edgeRight|edgeBottom
-			e.resizePopup(image.Pt(-200, -100))
-			e.drag, e.dragEdge = popNone, 0
-		}
-		press := func() {
-			s, _, _ := e.objectSpec()
-			r := layoutPopup(s, e.font, e.bodyFont()).Stretch
-			e.chromePress(popObject, r.Min.Add(r.Size().Div(2)), false)
-		}
-		before := rect()
-		press()
-		full := rect()
-		press()
-		t.Logf("sized %v: before %v stretched %v again %v modFull %v", sized, before, full, rect(), e.modFull)
-		if full == before || full.Dx() < 1900 || rect() == full || rect().Dx() >= full.Dx() {
-			t.Errorf("sized %v: stretch %v -> %v -> %v", sized, before, full, rect())
-		}
-	}
-}

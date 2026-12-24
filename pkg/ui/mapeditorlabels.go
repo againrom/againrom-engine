@@ -202,6 +202,9 @@ func (g *labelGrid) near(r image.Rectangle) iter.Seq[int32] {
 // mapLabels places source rows in dependency order. Painting uses each
 // row's layer instead: heights, records, triggers, then group badges.
 func (e *MapEditor) mapLabels(popups []image.Rectangle) []mapLabel {
+	if e.modMode() {
+		return nil
+	}
 	rows := e.triggerLabelRows()
 	rows = append(rows, e.markerLabelRows()...)
 	rows = append(rows, e.groupLabelRows()...)

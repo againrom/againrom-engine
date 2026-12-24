@@ -30,7 +30,8 @@ func (h *worldMapPageHost) WorkspaceFields(scope string) []InspectionField {
 // composing it twice with no change composes it once, a change composes it
 // again with the pixels a fresh composition draws, and a step of the World
 // map page's path preview redraws the canvas view alone. The map layer
-// behind a window of the chrome is drawn again only when the map changes.
+// behind a window of the chrome is drawn again only when the map changes; the
+// Mod mode draws no map.
 func TestEditorChromeComposesOnlyWhenItsInputsChange(t *testing.T) {
 	e, _ := newModesEditor(t, "workspace")
 	picture := image.NewRGBA(image.Rect(0, 0, 640, 480))
@@ -98,11 +99,16 @@ func TestEditorChromeComposesOnlyWhenItsInputsChange(t *testing.T) {
 
 	screen := ebiten.NewImage(1280, 800)
 	defer screen.Dispose()
-	e.drawPoints(screen)
-	e.drawPoints(screen)
 	v := e.doc.Viewer
+	if e.drawPoints(screen); v.mapDraws != 0 {
+		t.Fatalf("the Mod mode drew the unseen map %d times", v.mapDraws)
+	}
+	e.doc.Edits.(*worldMapPageHost).status = ModStatus{}
+	e.loadObject()
+	e.drawPoints(screen)
+	e.drawPoints(screen)
 	if v.mapKeep.marked.img == nil {
-		t.Fatal("the mod window over the map kept no map frame")
+		t.Fatal("the start window over the map kept no map frame")
 	}
 	draws, reuses := v.mapDraws, v.mapReuses
 	for range 3 {

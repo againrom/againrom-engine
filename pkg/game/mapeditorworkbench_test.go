@@ -21,7 +21,7 @@ func workbenchFixture(t *testing.T, lang, modsFolder string) (*testPlayFixture, 
 	f, e := workspaceFixture(t)
 	f.x.archives.Base.Profile.Language = map[string]string{"en": "english", "ru": "russian"}[lang]
 	f.x.testPlay.ModsFolder = modsFolder
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	return f, e, e.Document().Edits.(*mapInspectionEdits)

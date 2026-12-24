@@ -35,7 +35,10 @@ type placeGrid struct {
 	kind          RecordKind
 	choices       []InspectionChoice
 	groups        []InspectionChoiceGroup
-	palettes      map[int64]Palette
+	own           map[int64]OwnPlace // the choices that are the open mod's
+	// ownOf is own as each kind's grid had it last.
+	ownOf    map[RecordKind]map[int64]OwnPlace
+	palettes map[int64]Palette
 	// owners is the player the Units tab places for, by map source.
 	owners map[string]placeOwnerPick
 	// ownerList is the player row's open list of players, nil while closed.
@@ -122,12 +125,13 @@ func (e *MapEditor) placeChoices(kind RecordKind, key string) []InspectionChoice
 		step := host.NewRecordStep(InspectionNewRecord{Kind: kind}, key)
 		e.place.doc, e.place.kind = e.doc, kind
 		e.place.choices, e.place.palettes = nil, step.Palettes
-		e.place.groups, e.place.pictures = step.Groups, step.Pictures
+		e.place.groups, e.place.pictures, e.place.own = step.Groups, step.Pictures, e.modOwn(key)
 		for _, c := range step.Choices {
 			if !slices.Contains(step.Shut, c.Value) {
 				e.place.choices = append(e.place.choices, c)
 			}
 		}
+		e.followOwn(kind, key)
 	}
 	return e.place.choices
 }
@@ -305,7 +309,8 @@ func (e *MapEditor) placeGridSpec() (*popupGrid, string, bool) {
 // placeGroups are the grid's groups over choices, each with a cell, and the
 // blocks they fall in, in their order.
 func (e *MapEditor) placeGroups(choices []InspectionChoice) ([]popupGridGroup, []string) {
-	if len(e.place.groups) == 0 {
+	from := e.ownGroups(choices)
+	if len(from) == 0 {
 		return nil, nil
 	}
 	indices := make(map[int64]int, len(choices))
@@ -314,7 +319,7 @@ func (e *MapEditor) placeGroups(choices []InspectionChoice) ([]popupGridGroup, [
 	}
 	var groups []popupGridGroup
 	var blocks []string
-	for _, group := range e.place.groups {
+	for _, group := range from {
 		row := popupGridGroup{Block: group.Block, Head: group.Head}
 		for _, value := range group.Values {
 			if n, ok := indices[value]; ok {

@@ -33,7 +33,7 @@ func modInstallFixture(t *testing.T, modsFolder string) (install string, e *ui.M
 	exe := filepath.Join(install, "mapedit.exe")
 	f.x.testPlay.Profile = func() (RuntimeProfile, error) { return ResolveRuntimeProfile("", exe, t.TempDir(), install) }
 	f.x.testPlay.ModsFolder = modsFolder
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	return install, e, e.Document().Edits.(*mapInspectionEdits)

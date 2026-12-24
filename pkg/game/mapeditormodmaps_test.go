@@ -67,7 +67,7 @@ func modMapsRows(t *testing.T, e *ui.MapEditor) string {
 func modMapsOpen(t *testing.T, e *ui.MapEditor, n int) error {
 	t.Helper()
 	if !e.ModWindowOpen() {
-		if err := e.Key("package"); err != nil {
+		if err := e.NextModPage(); err != nil {
 			t.Fatal(err)
 		}
 	}

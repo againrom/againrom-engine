@@ -188,7 +188,7 @@ func (q *recentReads) ask(host InspectionRecent, r RecentEntry) (RecentState, bo
 }
 
 // ShowStartPage shows the start page. What is open stays open under it, with
-// its unsaved work, and Esc returns to an open map.
+// its unsaved work, and Esc returns to an open map, in the Map mode.
 func (e *MapEditor) ShowStartPage() {
 	if e.applyWindowDraft() != nil {
 		return // the window stays with the reason
@@ -196,6 +196,8 @@ func (e *MapEditor) ShowStartPage() {
 	e.noteRecent()
 	if e.modOverCatalog() {
 		e.leave(leaveObject)
+	} else if e.modMode() && e.showMapMode() != nil {
+		return
 	}
 	e.leave(leaveDrag | leavePick | leaveReport)
 	e.message = ""

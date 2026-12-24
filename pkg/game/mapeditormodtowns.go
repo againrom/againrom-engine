@@ -740,6 +740,7 @@ var townRecords = &recordKind[townRow]{words: "editor.towns.", gone: townsGone, 
 		return r
 	},
 	head: func(at *townAt) string { return at.townLabel(at.r.id) },
+	own:  ownTown,
 	rows: townFieldRows()}
 
 func numberKeys(ids []int) []string {
@@ -1052,6 +1053,7 @@ func townOfferRecords(t offerTableRow) *recordKind[townOffer] {
 		},
 		isOff: func(o *townOffer) bool { return o.off },
 		head:  func(at *offerAt) string { return at.townLabel(at.r.Town) },
+		own:   notListed[townOffer],
 		rows:  townOfferRows()}
 }
 

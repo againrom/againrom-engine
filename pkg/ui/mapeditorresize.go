@@ -241,7 +241,7 @@ func (e *MapEditor) resizeEdgeAt(id editorPopupID, p image.Point) popupEdge {
 		return 0
 	}
 	s, ok := e.movableSpec(id)
-	if !ok {
+	if !ok || s.Docked {
 		return 0
 	}
 	return layoutPopup(s, e.font, e.bodyFont()).edgeAt(p)

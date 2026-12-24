@@ -450,6 +450,16 @@ func (e *MapEditor) openModWindow() error {
 	return nil
 }
 
+// NextModPage opens W, and turns an open one to its next page: how a driver
+// walks the pages, which the person shows by their tabs.
+func (e *MapEditor) NextModPage() error {
+	if !e.ModWindowOpen() {
+		return e.openModWindow()
+	}
+	e.turnModPage(-1)
+	return nil
+}
+
 func (e *MapEditor) decodeModPage(raw json.RawMessage) (string, error) {
 	a, err := decodeArgs[struct{ Name string }](raw, editorCommandArgs("mod_page"))
 	return a.Name, err

@@ -21,7 +21,7 @@ func TestDocumentsAddPictureButtonAsksTheHostForAPNG(t *testing.T) {
 		if e.FocusModField(ui.DocumentNewKey) {
 			break
 		}
-		if err := e.Key("package"); err != nil {
+		if err := e.NextModPage(); err != nil {
 			t.Fatal(err)
 		}
 	}

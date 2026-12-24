@@ -102,6 +102,18 @@ func TestEverySpeakerPlaceOffersTheOnePick(t *testing.T) {
 					p := e.CellPoint(c)
 					messageClick(t, e, image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))}, true)
 				}
+				// The window may cover the unit, so it is dragged by its title
+				// below the map's middle first.
+				uncover := func(c image.Point) {
+					if tr, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlTitle}); ok && e.CellPoint(c).In(tr.Inset(-60)) {
+						from := image.Pt((tr.Min.X+tr.Max.X)/2, (tr.Min.Y+tr.Max.Y)/2)
+						to := from.Add(image.Pt(0, 300))
+						e.Pointer(ui.Input{CursorX: from.X, CursorY: from.Y, PrimaryDown: true}, time.Unix(100, 0))
+						e.Pointer(ui.Input{CursorX: to.X, CursorY: to.Y, PrimaryDown: true}, time.Unix(101, 0))
+						e.Pointer(ui.Input{CursorX: to.X, CursorY: to.Y}, time.Unix(102, 0))
+					}
+				}
+				uncover(pickLadyCell)
 				click(pickLadyCell)
 				// Record 3 fits her, but a dialogue shows the paladin first;
 				// the click makes her her own speaker, a row of the map.
@@ -110,15 +122,7 @@ func TestEverySpeakerPlaceOffersTheOnePick(t *testing.T) {
 				}
 				r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlRowButton, N: 1, K: 0, Flag: false})
 				messageClick(t, e, r, ok)
-				// The window may cover the unit, so it is dragged by its title
-				// below the map's middle first.
-				if tr, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlTitle}); ok && e.CellPoint(pickFighterCell).In(tr.Inset(-60)) {
-					from := image.Pt((tr.Min.X+tr.Max.X)/2, (tr.Min.Y+tr.Max.Y)/2)
-					to := from.Add(image.Pt(0, 300))
-					e.Pointer(ui.Input{CursorX: from.X, CursorY: from.Y, PrimaryDown: true}, time.Unix(100, 0))
-					e.Pointer(ui.Input{CursorX: to.X, CursorY: to.Y, PrimaryDown: true}, time.Unix(101, 0))
-					e.Pointer(ui.Input{CursorX: to.X, CursorY: to.Y}, time.Unix(102, 0))
-				}
+				uncover(pickFighterCell)
 				click(pickFighterCell)
 				messageButton(t, e, 0)
 				written := ""

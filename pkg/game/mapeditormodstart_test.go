@@ -26,7 +26,7 @@ func TestStartScreenNewModCreatesInModsFolderWithNoMapOpen(t *testing.T) {
 	x, e := noMapEditor(t)
 	mods := filepath.Join(t.TempDir(), "mods")
 	x.testPlay.ModsFolder = mods
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	host := x.modHost().(*mapInspectionEdits)
@@ -209,7 +209,7 @@ func TestStartScreenFormTypingIsNotUnsavedAndOpeningAModAsksNothing(t *testing.T
 	x, e := noMapEditor(t)
 	dir := snowFieldMod(t, nil)
 	x.testPlay.ModsFolder = filepath.Dir(dir)
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	host := x.modHost()
@@ -389,7 +389,7 @@ func TestStartScreenChooseFolderIsRememberedInTheProfile(t *testing.T) {
 	x.testPlay.ModsFolder = def
 	chosen := filepath.Join(t.TempDir(), "chosen-mods")
 	writeNamedEditorMod(t, chosen, "picked-mod", "")
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	var called <-chan pathdialog.Request

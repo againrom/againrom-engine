@@ -145,7 +145,7 @@ func init() {
 		promptScriptForm: {spec: (*MapEditor).scriptFormSpec, accept: done((*MapEditor).scriptFormGo)},
 		promptDelete:     {spec: (*MapEditor).playerDeleteSpec, accept: done((*MapEditor).playerDeleteGo)},
 		promptToMod: {spec: (*MapEditor).toModSpec, accept: (*MapEditor).toModGo,
-			buttons: map[int]func(*MapEditor){1: (*MapEditor).toModOther}},
+			buttons: map[int]func(*MapEditor){1: (*MapEditor).toModOther, 2: (*MapEditor).toModMake}},
 		promptModFolder: {title: "editor.addmod.title", accept: pathAccept(func(e *MapEditor, path string) error {
 			e.dropPrompt()
 			return e.askToMod(path)

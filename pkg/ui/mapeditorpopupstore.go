@@ -554,14 +554,3 @@ func unsizedSpec(s popupSpec) popupSpec {
 	s.Size, s.MinWidth = image.Point{}, 0
 	return s
 }
-
-// stretchPopup is a press on the stretch button of popup id's title row: it
-// flips *on and drops what a drag or a resize kept of the window (its size,
-// corner and slack), so the window stands at the size the new state gives it.
-// A kept size otherwise wins over the stretched one and the button does
-// nothing.
-func (e *MapEditor) stretchPopup(id editorPopupID, on *bool) {
-	*on = !*on
-	p := &e.places[id]
-	p.size, p.placed, p.slack, p.short, p.open, p.shift, p.fit, p.page = image.Point{}, false, false, false, false, image.Point{}, 0, 0
-}

@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"againrom/pkg/intmath"
+	"againrom/pkg/render/camera"
 )
 
 // BrushTerrain is one terrain the host lets the window paint. Swatch is a
@@ -304,8 +305,9 @@ func (e *MapEditor) objectWord(o BrushObject) string {
 
 type brushState struct {
 	mode    brushMode
-	sel     [brushModeCount]int // selected row per mode
-	radius  int                 // meaningful once radiusSet
+	sel     [brushModeCount]int     // selected row per mode
+	kept    [brushModeCount]keptRow // what each mode's selected row stood for last
+	radius  int                     // meaningful once radiusSet
 	shape   BrushShape
 	fill    BrushFill // the terrain brush's centre fill, kept for the session
 	fillSet bool      // the fill was chosen; until then the brush fills at random
@@ -403,10 +405,8 @@ func (e *MapEditor) brushRows() []string {
 	switch e.shownBrush().list {
 	case brushListTerrain:
 		var rows []string
-		if h := e.brushHost(); h != nil {
-			for _, t := range h.BrushTerrains() {
-				rows = append(rows, e.terrainWord(t.Name))
-			}
+		for _, t := range e.brushTerrains() {
+			rows = append(rows, e.ownWord(OwnTerrain, t.Class, e.terrainWord(t.Name)))
 		}
 		return rows
 	case brushListHeight:
@@ -423,7 +423,7 @@ func (e *MapEditor) brushRows() []string {
 		var rows []string
 		if h := e.brushHost(); h != nil {
 			for _, o := range e.brushObjectRows() {
-				rows = append(rows, e.objectWord(o))
+				rows = append(rows, e.ownWord(OwnObject, o.Code, e.objectWord(o)))
 			}
 		}
 		return rows
@@ -445,9 +445,10 @@ func (e *MapEditor) brushPicture() (pic *image.RGBA, ok bool) {
 	if h == nil || !e.brushWindowOf().picture {
 		return nil, false
 	}
+	terrains := e.brushTerrains()
 	sel := e.brush.sel[e.brush.mode]
 	if e.shownBrush().list == brushListTerrain {
-		if terrains := h.BrushTerrains(); sel >= 0 && sel < len(terrains) {
+		if sel >= 0 && sel < len(terrains) {
 			if f, ok := Seam[InspectionBrushFill](h); ok {
 				if fill := e.brushFill(); fill.Mode == BrushFillVariant {
 					if pic := f.BrushVariantSwatch(terrains[sel].Class, fill); pic != nil {
@@ -644,10 +645,7 @@ func (e *MapEditor) brushVariants() int {
 // brushTerrainClass is the selected terrain's class; false when the host
 // lists no terrain at the selection.
 func (e *MapEditor) brushTerrainClass() (int, bool) {
-	terrains := []BrushTerrain(nil)
-	if b := e.brushHost(); b != nil {
-		terrains = b.BrushTerrains()
-	}
+	terrains := e.brushTerrains()
 	if sel := e.brush.sel[brushTerrain]; sel >= 0 && sel < len(terrains) {
 		return terrains[sel].Class, true
 	}
@@ -949,7 +947,7 @@ func (e *MapEditor) brushCommit() {
 		}
 		op.Value = rows[sel].Value
 	default:
-		terrains := host.BrushTerrains()
+		terrains := e.brushTerrains()
 		if sel >= len(terrains) {
 			return
 		}
@@ -984,7 +982,8 @@ func equalSlice[T comparable](a, b []T) bool {
 
 // adoptTerrainEdit takes a document whose terrain changed. The viewer is the
 // new document's own, since a viewer cannot replace its grid; the camera and
-// the display switches carry over from the old one.
+// the display switches carry over from the old one. Another map, which opening
+// a mod or a map of one shows, is fitted to the window.
 func (e *MapEditor) adoptTerrainEdit(next *InspectionDocument, err error) error {
 	if err != nil {
 		e.message = err.Error()
@@ -993,7 +992,7 @@ func (e *MapEditor) adoptTerrainEdit(next *InspectionDocument, err error) error 
 	if next == nil {
 		return nil
 	}
-	old := e.doc.Viewer
+	old, another := e.doc.Viewer, next.Source != e.doc.Source
 	var key uint64
 	if e.selected >= 0 && e.selected < len(e.doc.Records) {
 		key = e.doc.Records[e.selected].Key
@@ -1005,10 +1004,19 @@ func (e *MapEditor) adoptTerrainEdit(next *InspectionDocument, err error) error 
 	e.doc = next
 	e.cancelRestore, e.listRestore = nil, nil
 	e.clearSelection()
+	if e.modMode() {
+		// The Layout below leaves the unseen map alone: it keeps its size.
+		nv.frameW, nv.frameH, nv.place = old.frameW, old.frameH, old.place
+		nv.syncMapViewport()
+		nv.cam.SetMinimumZoom(math.Min(camera.ZoomMin, e.fitZoom()))
+	}
 	e.Layout(e.window.X, e.window.Y)
 	nv.syncWorld()
 	nv.cam.Zoom, nv.cam.X, nv.cam.Y = old.cam.Zoom, old.cam.X, old.cam.Y
 	nv.cam.Clamp()
+	if another {
+		e.Fit()
+	}
 	e.refreshBarReport()
 	e.selected = e.linkedRecord(RecordRef{}, key)
 	e.refreshGroup()

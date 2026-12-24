@@ -79,7 +79,7 @@ func TestEditorUndoOfARemovedMissionAfterATabSwitch(t *testing.T) {
 			openMapsTab(t, e, 1)
 			e.CloseOpenMap()
 			openMapsTab(t, e, tc.tab)
-			if err := e.Key("package"); err != nil {
+			if err := e.NextModPage(); err != nil {
 				t.Fatal(err)
 			}
 			if !e.FocusModField("remove") {

@@ -11,7 +11,7 @@ func TestModFolderRoutesRefuseTheSameIDAndFolderAlike(t *testing.T) {
 	x, e := noMapEditor(t)
 	mods := filepath.Join(t.TempDir(), "mods")
 	x.testPlay.ModsFolder = mods
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	host := x.modHost().(*mapInspectionEdits)

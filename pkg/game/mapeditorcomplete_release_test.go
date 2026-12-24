@@ -2,11 +2,13 @@ package game
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"image"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"againrom/internal/firstgame"
@@ -112,6 +114,14 @@ func TestReleaseMapEditorCompleteScenarioPackageSAV(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A save writes the number of checks, actions and triggers (ALM-TRIGMETA-166).
+	nodes := uint32(0)
+	for _, r := range e.Document().Records {
+		if kind := r.Kind.String(); kind == "Condition" || kind == "Action" || kind == "Trigger" {
+			nodes++
+		}
+	}
+	binary.LittleEndian.PutUint32(wantMap[alm.FileHeaderSize+alm.RecordHeaderSize+alm.MetaWord28:], nodes)
 	parent := t.TempDir()
 	const id = "complete-map"
 	folder := filepath.Join(parent, id)
@@ -173,12 +183,16 @@ func TestReleaseMapEditorCompleteScenarioPackageSAV(t *testing.T) {
 		return fmt.Sprintf("%s structures %v/%v", items, ss[0].ID, ss[1].ID)
 	}
 	wantRecords := check(f)
-	wantBody := string(EncodeInstallTextFile([]byte(body), x.font.Selector))
+	// The game reads a mod's page with every line ended by CR LF.
+	served := func(s string) []byte {
+		return EncodeInstallTextFile([]byte(strings.ReplaceAll(s, "\n", "\r\n")), x.font.Selector)
+	}
+	wantBody := string(served(body))
 	sawPage := false
 	for frame := 0; frame < 1000; frame++ {
 		text, kind, up := f.LiveNotice()
 		if up && kind == ui.NoticeDialogue && text == wantBody && f.live.mission.part == 1 {
-			sawPage = bytes.Equal(f.live.mission.payload, EncodeInstallTextFile([]byte(page), x.font.Selector))
+			sawPage = bytes.Equal(f.live.mission.payload, served(page))
 			break
 		}
 		if up {

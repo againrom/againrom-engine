@@ -496,6 +496,10 @@ type MapEditor struct {
 	recentReads                 recentReads            // what the disk answered of the last maps and mods
 	props                       propertyView           // the object window's plain or technical view
 	tree                        editorTree
+	treeApart                   editorTree // the other mode's list while e.tree is this one's
+	treeOfMod                   bool       // e.tree is the Mod mode's list
+	mapKept                     *mapModeKept
+	modTopKept                  int // the first row of the mod page the Mod mode was left on
 	search                      barSearch
 	openMaps                    []*openMap            // the open maps in tab order, while a second one was opened; the shown one's entry is filled when it is left
 	shownMap                    int                   // the place of the map shown in openMaps
@@ -671,11 +675,10 @@ func (e *MapEditor) showDoc(next *InspectionDocument, kept *openMap) {
 	e.doc = next
 	e.place.icons, e.brush.variantIcons = nil, nil
 	e.place.sack, e.place.cast = nil, castPalette{}
-	e.barSets, e.barOwner = nil, ""
+	e.barSets, e.barOwner, e.mapKept = nil, "", nil
 	e.formAgreed = false
 	e.cancelRestore = nil
 	e.listRestore = nil
-	e.Layout(e.window.X, e.window.Y)
 	x := leaveDrag | leavePick | leaveReport | leaveCatalog | leavePrompt | leavePanel | leaveObject
 	if e.shownBrush().list == brushListObjects {
 		x |= leaveBrush
@@ -690,6 +693,8 @@ func (e *MapEditor) showDoc(next *InspectionDocument, kept *openMap) {
 	e.dragCheckKey, e.dragCheckDoc, e.dragCheck = "", nil, nil
 	e.brush.endStroke()
 	e.clearSelection()
+	// The Mod mode is left by now, so the map takes the size it shows at.
+	e.Layout(e.window.X, e.window.Y)
 	if kept != nil {
 		e.message = ""
 		e.returnMode(kept.mode)
@@ -864,7 +869,7 @@ func (e *MapEditor) Pointer(in Input, now time.Time) {
 		}
 		return
 	}
-	if e.doc == nil {
+	if e.doc == nil || e.modMode() {
 		e.down = in.PrimaryDown
 		return
 	}
@@ -1011,6 +1016,9 @@ func (e *MapEditor) updateFrame() error {
 	if (!e.prompt.modal() || e.prompt.edits()) && native.pressed(ebiten.KeyControl) && native.justPressed(ebiten.KeyS) {
 		_ = e.Key(editorSaveKey(native))
 	}
+	if !e.prompt.modal() && native.justPressed(ebiten.KeyF7) {
+		_ = e.Key(modeKey)
+	}
 	if !e.prompt.modal() && !e.objectTyping() && !e.treeTyping() && !e.searchTyping() {
 		for _, p := range sidePanels {
 			if native.justPressed(p.hotkey) {
@@ -1071,7 +1079,7 @@ func (e *MapEditor) updateFrame() error {
 			_ = e.Key("newtrigger")
 		}
 		if native.justPressed(ebiten.KeyF) && !native.pressed(ebiten.KeyControl) {
-			e.Fit()
+			_ = e.Key("fit")
 		}
 		if native.justPressed(ebiten.KeyR) && !native.pressed(ebiten.KeyControl) {
 			_ = e.Key("report")
@@ -1081,7 +1089,7 @@ func (e *MapEditor) updateFrame() error {
 		_ = e.Key("tab")
 	}
 	canvas := e.mcpCanvas(native.canvas)
-	if typing {
+	if typing || e.modMode() {
 		canvas.PanLeft, canvas.PanRight, canvas.PanUp, canvas.PanDown = false, false, false, false
 	}
 	e.Pointer(canvas, time.Now())
@@ -1091,7 +1099,8 @@ func (e *MapEditor) updateFrame() error {
 
 func (e *MapEditor) Layout(w, h int) (int, int) {
 	e.window = image.Pt(w, h)
-	if e.doc != nil && w > 0 && h > 0 {
+	// The Mod mode covers the map: its camera waits as it was left.
+	if e.doc != nil && w > 0 && h > 0 && !e.modMode() {
 		v := e.doc.Viewer
 		area := e.mapArea()
 		fw, fh := area.Dx(), area.Dy()
@@ -1116,7 +1125,7 @@ func (e *MapEditor) drawPoints(screen *ebiten.Image) {
 	if e.textSmoothingEnabled {
 		text.ResetCapture()
 	}
-	if e.doc != nil {
+	if e.doc != nil && !e.modMode() {
 		v := e.doc.Viewer
 		v.syncMapViewport()
 		ensureLayerImage(&v.canvas, image.Pt(v.frameW, v.frameH))

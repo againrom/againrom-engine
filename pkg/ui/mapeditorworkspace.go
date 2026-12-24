@@ -137,6 +137,7 @@ const (
 	modPageDolls       // the mod's paper dolls
 	modPageStructures  // the mod's structure classes
 	modPageObjects     // the mod's map object classes
+	modPageCreatures   // the mod's creatures
 )
 
 type modPageRule struct {
@@ -188,6 +189,7 @@ var modPageWords = []modPageRule{
 	{name: "dolls", tabWord: "editor.mod.dolls", helpWord: "editor.dolls.help", emptyWord: "editor.dolls.empty"},
 	{name: "structures", tabWord: "editor.mod.structures", helpWord: "editor.structures.help", emptyWord: "editor.structures.empty"},
 	{name: "objects", tabWord: "editor.bar.objects", helpWord: "editor.objects.help", emptyWord: "editor.objects.empty"},
+	{name: "creatures", tabWord: "editor.mod.creatures", helpWord: "editor.creatures.help", emptyWord: "editor.creatures.empty"},
 }
 
 // The workspace scopes of W's pages of a scope of their own.
@@ -228,6 +230,8 @@ const (
 	ModDollsScope = "dolls"
 	// ModStructuresScope is the mod's structure classes.
 	ModStructuresScope = "structures"
+	// ModCreaturesScope is the mod's creatures.
+	ModCreaturesScope = "creatures"
 	// ModObjectsScope is the mod's map object classes.
 	ModObjectsScope = "objects"
 )
@@ -257,7 +261,7 @@ const (
 var modScopePages = []struct {
 	page  int
 	scope string
-}{{modPageWorldMap, ModWorldMapScope}, {modPageTerrain, ModTerrainScope}, {modPageCharacters, ModCharactersScope}, {modPageAdjustments, ModAdjustmentsScope}, {modPageItems, ModItemsScope}, {modPageSpells, ModSpellsScope}, {modPageDialogues, ModDialoguesScope}, {modPageTowns, ModTownsScope}, {modPageBodies, ModBodiesScope}, {modPageCompanions, ModCompanionsScope}, {modPageScreens, ModScreensScope}, {modPageSettings, ModSettingsScope}, {modPageSpeakers, ModSpeakersScope}, {modPageStructures, ModStructuresScope}, {modPageObjects, ModObjectsScope}, {modPageGlobals, ModGlobalsScope}, {modPageDocuments, ModDocumentsScope}, {modPageDolls, ModDollsScope}, {modPageFiles, ModFilesScope}}
+}{{modPageWorldMap, ModWorldMapScope}, {modPageTerrain, ModTerrainScope}, {modPageCharacters, ModCharactersScope}, {modPageAdjustments, ModAdjustmentsScope}, {modPageItems, ModItemsScope}, {modPageSpells, ModSpellsScope}, {modPageDialogues, ModDialoguesScope}, {modPageTowns, ModTownsScope}, {modPageBodies, ModBodiesScope}, {modPageCompanions, ModCompanionsScope}, {modPageScreens, ModScreensScope}, {modPageSettings, ModSettingsScope}, {modPageSpeakers, ModSpeakersScope}, {modPageCreatures, ModCreaturesScope}, {modPageStructures, ModStructuresScope}, {modPageObjects, ModObjectsScope}, {modPageGlobals, ModGlobalsScope}, {modPageDocuments, ModDocumentsScope}, {modPageDolls, ModDollsScope}, {modPageFiles, ModFilesScope}}
 
 // modHeldPages are the pages of modScopePages kept out of W: no tab or key
 // reaches them.
@@ -307,8 +311,17 @@ func (e *MapEditor) modTabs() ([]string, int) {
 		return nil, 0
 	}
 	tabs := make([]string, len(pages))
+	unsaved := map[string]bool{}
+	if h, ok := Seam[InspectionHome](e.modEdits()); ok {
+		for _, p := range h.UnsavedParts() {
+			unsaved[p.Page] = true
+		}
+	}
 	for i, page := range pages {
 		tabs[i] = e.word(modPageWords[page].tabWord)
+		if unsaved[modPageWords[page].name] {
+			tabs[i] += " *"
+		}
 	}
 	return tabs, slices.Index(pages, e.modPage)
 }
@@ -389,6 +402,9 @@ func (e *MapEditor) keyWorkspace(key string) error {
 	if key == "package" {
 		host, ok = Seam[InspectionWorkspace](e.modEdits())
 	}
+	if key == "package" && ok && e.doc != nil {
+		e.leave(leaveCatalog)
+	}
 	if !ok || e.catalog && !noMap {
 		e.message = e.plainWord("editor.workspace.openfirst")
 		return nil
@@ -401,19 +417,11 @@ func (e *MapEditor) keyWorkspace(key string) error {
 	if e.applyWindowDraft() != nil {
 		return nil // the window stays with the reason
 	}
-	e.leave(leaveDrag | leavePick | leaveReport)
 	if key == "package" {
-		e.message = ""
-		e.selectWindow(&modWindowRow)
-		e.modConfirm = ""
-		e.objectHidden = false
-		e.modPage = modPageFields
-		e.dropObject()
-		e.loadObject()
-		e.objectSpec()
-		e.openModPage()
+		e.openModMode()
 		return nil
 	}
+	e.leave(leaveDrag | leavePick | leaveReport)
 	e.openWorkspacePrompt(host, key, fields, 0)
 	return nil
 }

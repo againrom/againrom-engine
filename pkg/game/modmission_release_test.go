@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -275,6 +276,33 @@ func guestMemberJSON(t *testing.T, p mapload.PartyMember) string {
 	return string(b)
 }
 
+// playedGuest is the member p a mission loaded from saved gave back, as play
+// without the LOAD gives her: a LOAD hands her that save's terrain word and
+// the words of her record whose meaning no evidence names. Both must be the
+// save's own.
+func playedGuest(t *testing.T, p mapload.PartyMember, saved []byte) mapload.PartyMember {
+	t.Helper()
+	doc, err := sav.DecodeDocumentData(saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Kept == nil || p.Kept.Position.TerrainKey != doc.World.TerrainIdentity {
+		t.Fatalf("the loaded guest does not stand on the terrain of the save: %+v", p.Kept)
+	}
+	kept := p.Kept.Clone()
+	for _, f := range kept.Unnamed {
+		if len(f.Bytes) != 4 || !slices.ContainsFunc(doc.Objects, func(r sav.DocumentRecordData) bool {
+			v, err := savedStructureValue(&r, f.Name)
+			return err == nil && r.Class == "Human" && v == binary.LittleEndian.Uint32(f.Bytes)
+		}) {
+			t.Fatalf("no record of the save holds the guest's %s %x", f.Name, f.Bytes)
+		}
+	}
+	kept.Position.TerrainKey, kept.Unnamed = 0, nil
+	p.Kept = kept
+	return p
+}
+
 // guestMissionSave is a SAVE taken on the map of the running mission.
 func guestMissionSave(t *testing.T, f *FrontEnd) []byte {
 	t.Helper()
@@ -375,7 +403,7 @@ func TestReleaseModMissionGuestPlaysAndJoins(t *testing.T) {
 		t.Fatalf("the town after a LOAD inside the guest mission differs:\n got %s\nwant %s", got, want)
 	}
 	reloaded, ok := guestMember(h)
-	if !ok || guestMemberJSON(t, reloaded) != guestMemberJSON(t, joined) {
+	if !ok || guestMemberJSON(t, playedGuest(t, reloaded, saved)) != guestMemberJSON(t, joined) {
 		t.Fatalf("the guest joined differently after the LOAD")
 	}
 

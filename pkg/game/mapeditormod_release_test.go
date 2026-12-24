@@ -49,7 +49,7 @@ func TestReleaseEditorPublishedModChainSAV(t *testing.T) {
 			return ResolveRuntimeProfile(filepath.Join(profile, "saves"), "", "", root)
 		},
 	})
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	if !e.FocusModField("publish") {

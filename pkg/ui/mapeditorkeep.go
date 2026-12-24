@@ -67,6 +67,8 @@ var stateOutside = map[string]bool{
 	"dragCheckKey": true, "dragCheckDoc": true, "dragCheck": true,
 	// Read in part by windowState.
 	"brush": true, "tree": true, "openMaps": true, "mcp": true,
+	// The other mode, waiting unseen.
+	"treeApart": true, "treeOfMod": true, "mapKept": true, "modTopKept": true,
 }
 
 // listOutside are the fields a list's digest leaves out beside stateOutside.
@@ -162,7 +164,7 @@ func (e *MapEditor) windowState(list bool) uint64 {
 	}
 	if list {
 		report, place, relations, selection := e.places[popReport], e.place, e.relations, e.selection
-		place.top, place.brushTop, place.icons = 0, 0, nil
+		place.top, place.brushTop, place.icons, place.ownOf = 0, 0, nil, nil
 		relations.top = 0
 		selection.marquee = nil
 		d.value(reflect.ValueOf(&report).Elem(), 0)

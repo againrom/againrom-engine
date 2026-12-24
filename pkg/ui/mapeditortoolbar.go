@@ -141,6 +141,10 @@ func (e *MapEditor) toolbarFloats() bool { return e.panels.floats[popToolbar] }
 // toolbarOn reports that the toolbar shows, docked or floating.
 func (e *MapEditor) toolbarOn() bool { return !e.panels.toolbarHidden }
 
+// toolbarUp reports that the toolbar stands on the window now: the Mod mode
+// has none.
+func (e *MapEditor) toolbarUp() bool { return e.toolbarOn() && !e.modMode() }
+
 // toggleToolbar hides the toolbar, or shows it again where it stood: in its
 // row or as its floating window at the placement store's corner.
 func (e *MapEditor) toggleToolbar() {
@@ -169,7 +173,7 @@ func (e *MapEditor) toolbarBar() popupBar {
 func (e *MapEditor) dockedToolbarLayout() popupLayout {
 	top := e.mapTabsRect().Max.Y
 	bounds := image.Rect(0, top, e.window.X, top)
-	if !e.toolbarFloats() && e.toolbarOn() {
+	if !e.toolbarFloats() && e.toolbarUp() {
 		bounds.Max.Y = max(top, e.mapBottom(top)-mapLeastHeight)
 		return barLayoutOf(e.stripSpecOf(&e.strips[stripToolbar], bounds, "", "", func() popupSpec {
 			bar := e.toolbarBar()
@@ -182,7 +186,7 @@ func (e *MapEditor) dockedToolbarLayout() popupLayout {
 func (e *MapEditor) toolbarRect() image.Rectangle { return e.barRectsOf().docked }
 
 func (e *MapEditor) toolbarSpec() (popupSpec, bool) {
-	if !e.toolbarFloats() || !e.toolbarOn() {
+	if !e.toolbarFloats() || !e.toolbarUp() {
 		return popupSpec{}, false
 	}
 	bar := e.toolbarBar()
@@ -252,7 +256,7 @@ func (e *MapEditor) toolStates() []toolEntry {
 	for i, b := range toolButtons {
 		t := &out[i]
 		t.toolButton = b
-		t.closed = b.off != nil && b.off(e)
+		t.closed = b.off != nil && b.off(e) || e.modMode() && !modModeKeys[b.key]
 		switch b.kind {
 		case toolPick:
 			t.shown = !t.closed && tool == b.key
@@ -313,7 +317,7 @@ func (e *MapEditor) toolWord(b toolButton) string {
 // state, for the docked or the floating toolbar; false when that toolbar is
 // not shown.
 func (e *MapEditor) toolbarShown(floating bool) (popupLayout, bool) {
-	if floating != e.toolbarFloats() || !e.toolbarOn() {
+	if floating != e.toolbarFloats() || !e.toolbarUp() {
 		return popupLayout{}, false
 	}
 	l := e.toolbarLayout()

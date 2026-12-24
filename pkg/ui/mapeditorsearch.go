@@ -76,7 +76,7 @@ func (e *MapEditor) searchRowShown() bool {
 }
 
 func (e *MapEditor) searchTyping() bool {
-	return e.search.typing && !e.search.closeOnRelease && e.doc != nil && !e.prompt.open() && !e.objectTyping() && e.pathDialog.pending == nil
+	return e.search.typing && !e.search.closeOnRelease && e.doc != nil && !e.modMode() && !e.prompt.open() && !e.objectTyping() && e.pathDialog.pending == nil
 }
 
 // searchHits are the members the search text finds, category by category in

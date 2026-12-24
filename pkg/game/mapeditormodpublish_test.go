@@ -16,7 +16,7 @@ import (
 
 func publishEditorFixture(t *testing.T, e *ui.MapEditor, out string) string {
 	t.Helper()
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	if !e.FocusModField("output") {

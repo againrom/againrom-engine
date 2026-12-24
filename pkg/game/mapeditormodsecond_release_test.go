@@ -42,7 +42,7 @@ func openInstallMod(t *testing.T, x *MapInspector, dir string) *ui.MapEditor {
 	t.Helper()
 	e := x.Editor()
 	e.Layout(1920, 1080)
-	if err := e.Key("package"); err != nil {
+	if err := e.NextModPage(); err != nil {
 		t.Fatal(err)
 	}
 	if err := workspaceField(e, "package", 0, dir); err != nil {

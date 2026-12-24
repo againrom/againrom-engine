@@ -299,6 +299,7 @@ func asJSONBytes(t *testing.T, v any) []byte {
 // with the record or group choosing it selects.
 func TestSearchToolReadsTheSearchFieldsHits(t *testing.T) {
 	_, e, _ := millMod(t, "")
+	_ = e.Key("escape") // the search field is the map's
 	if err := e.Key("search"); err != nil {
 		t.Fatal(err)
 	}

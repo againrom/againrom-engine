@@ -168,6 +168,12 @@ func (e *MapEditor) askMakeMod() error {
 	return nil
 }
 
+// toModMake is the window's other way: a mod made of the map.
+func (e *MapEditor) toModMake() {
+	e.dropPrompt()
+	_ = e.askMakeMod()
+}
+
 func (e *MapEditor) makeModSpec() popupSpec {
 	dir := ""
 	if h, ok := e.toModHost(); ok {

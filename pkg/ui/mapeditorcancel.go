@@ -21,7 +21,7 @@ func (e *MapEditor) cancelCheckpoint() func() {
 			e.Layout(e.window.X, e.window.Y)
 		}
 	}
-	selected, filter, focused := e.selected, e.filter, e.focusedReference
+	selected, filter, focused, mapKept := e.selected, e.filter, e.focusedReference, e.mapKept
 	message := e.message
 	if chrome.model != nil {
 		model := *chrome.model
@@ -43,7 +43,7 @@ func (e *MapEditor) cancelCheckpoint() func() {
 		e.chromeImage, e.passInk = chromeImage, passInk
 		e.saveStatus, e.saveNote, e.saveNoteFor = saved, note, noteFor // a save is not taken back
 		e.cancelRestore, e.listRestore = previousCancel, previousList
-		e.selected, e.filter, e.focusedReference = selected, filter, focused
+		e.selected, e.filter, e.focusedReference, e.mapKept = selected, filter, focused, mapKept
 		e.message = message
 		if restoreCamera != nil {
 			restoreCamera()
