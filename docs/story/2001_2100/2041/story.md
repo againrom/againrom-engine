@@ -16,12 +16,12 @@ Existing mods and the installed campaign play as before.
 ## Rules
 
 1. A row for the first mission with passage map shows the cross at its point, then opens it.
-2. briefing-screen scroll shows the map, the mission flag, the mission's own card open at the top with the briefing, and the card Continue.
+2. briefing-screen scroll shows the map, its flag, the mission's own card open at the top, and the card Continue.
 3. Continue, or Enter, removes the scroll; the road, else the cross, plays; the mission opens.
 4. passage none with scroll: the mission opens at once after Continue.
 5. briefing-screen defaults to none; another value is refused when the mod loads.
 6. passage brief is unchanged and ignores briefing-screen; on New Game it shows nothing.
-7. On New Game the opening movie plays first, then the passage, which ends in the one mission built for the generated hero.
+7. On New Game the opening movie plays first, then the passage; it ends in the one mission built for the new hero.
 8. The first mission without passage opens at once, after Continue when its row asks for the scroll.
 9. The editor's World map page offers both keys on a mission a win or New Game opens, each choice one undo step.
 10. Test path plays the game's own scroll, Continue, then the road or the cross.

@@ -359,7 +359,7 @@ func TestSelectedSpellbookFoldsEveryKnowerAndKeepsPrimaryUnavailableEntries(t *t
 		return pic
 	}
 	want := []ui.SpellEntry{
-		{ID: 26, Name: "Teleport", PointTarget: true, Autocast: true, Icon: pic,
+		{ID: 26, Name: "Teleport", PointTarget: true, Autocast: true, Icon: pic, ManualOnly: true,
 			Info: []string{"Teleport", "Mana cost: 90", "Range: 13-90"}},
 		{ID: 6, Name: "Heal", Autocast: true, BookUnitTarget: true, SelfCastable: true, Icon: pic, Info: []string{"Heal", "Mana cost: 91", "Range: 8-91"}},
 		{ID: 89, Name: "Custom", Unavailable: true, Icon: pic, Info: []string{"Custom", "Mana cost: 2", "Range: 3"}},
@@ -381,7 +381,7 @@ func TestSelectedSpellbookFoldsEveryKnowerAndKeepsPrimaryUnavailableEntries(t *t
 		t.Fatalf("icon lookups = %v, want one per catalog entry", icons)
 	}
 	got, fixed = selectedSpellbook(testFirstGame, sim.Rules{}, selected[:1], table, names, testSpellPopupWords(), nil, originalBookIDs)
-	want[0] = ui.SpellEntry{ID: 26, Name: "Teleport", Unavailable: true,
+	want[0] = ui.SpellEntry{ID: 26, Name: "Teleport", Unavailable: true, ManualOnly: true,
 		Info: []string{"Teleport", "Mana cost: 30", "Range: 9"}}
 	want[1] = ui.SpellEntry{ID: 6, Name: "Heal", Unavailable: true,
 		Info: []string{"Heal", "Mana cost: 10", "Range: 6"}}
@@ -392,7 +392,7 @@ func TestSelectedSpellbookFoldsEveryKnowerAndKeepsPrimaryUnavailableEntries(t *t
 	selected[0].AutoSpell = 6
 	selected[1].Book.Slots[5] = sim.BookSpell{Range: 11, ManaCost: 5}
 	got, _ = selectedSpellbook(testFirstGame, sim.Rules{}, selected, table, names, testSpellPopupWords(), nil, originalBookIDs)
-	want[0] = ui.SpellEntry{ID: 26, Name: "Teleport", PointTarget: true,
+	want[0] = ui.SpellEntry{ID: 26, Name: "Teleport", PointTarget: true, ManualOnly: true,
 		Info: []string{"Teleport", "Mana cost: 90", "Range: 13-90"}}
 	want[1] = ui.SpellEntry{ID: 6, Name: "Heal", Autocast: true, BookUnitTarget: true, SelfCastable: true,
 		Info: []string{"Heal", "Mana cost: 91", "Range: 11-91"}}
