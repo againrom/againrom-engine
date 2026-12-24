@@ -57,7 +57,9 @@ func stockPage(s *townScreen, goods [shopShelfCount][]ShopItem, others ...*sim.W
 	for _, w := range append(others, s.visit.live.world) {
 		w.StockShop(s.visit.building.Structure, shelves)
 	}
-	s.shop.shown = nil
+	if !s.shownRoom() {
+		s.shop.shown = nil
+	}
 	s.deal().shelveWorld(shelves)
 	s.openStockedShopShelf()
 }

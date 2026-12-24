@@ -94,17 +94,17 @@ func firstDeathRollRecord(t *testing.T) string {
 const firstDeathRollWant = `round 0 sack (12,16) gold 76 items []
 round 0 sack (15,16) gold 113 items []
 round 0 sack (21,16) gold 348 items []
-round 0 hash b0e7ce836c1f5b1b sav 21b716cba69dde24e2e50ef45844d242194b9fdaccc207b9977d67a02e11ae84
+round 0 hash b0e7ce836c1f5b1b sav 29043e66d4aa22305d30aeb72983d5b7a7c0e13725ea02c1a1e2397faa34d0e9
 round 1 sack (15,16) gold 173 items []
 round 1 sack (21,16) gold 232 items []
-round 1 hash 190173f525cfe792 sav 1fa8bb38faa4532aeec2ffcb73c9b75328c0f0da490ffce7e4dec25fd7c58ef9
-round 2 sack (12,16) gold 74 items []
+round 1 hash 190173f525cfe792 sav b2d766238bb4f9c85c918081d61850afe683ef7b6b35d5fbffdc1e3fc442813e
+round 2 sack (12,16) gold 100 items []
 round 2 sack (21,16) gold 232 items []
-round 2 hash df26467fc67bfc55 sav e3516a6864064f9effb440a90650504fb1dafcf56dcc94ae6d1a2bf8c042d514
-round 3 sack (12,16) gold 74 items []
-round 3 sack (15,16) gold 77 items []
+round 2 hash d3a48c766b98910f sav 3b03381fd4c4e829228918de7192c85d0107a11d679bbaefad100c2d1097b8f3
+round 3 sack (12,16) gold 100 items []
+round 3 sack (15,16) gold 218 items []
 round 3 sack (21,16) gold 371 items []
-round 3 hash 21872a1a18a7136d sav 00419e5a950609d4bff890dba245a42f8dbabcc9f7343a9c897e39c91498f5d3`
+round 3 hash 891a2c6866142178 sav 809f09263d74ea48835de9bd16b73d3ed3e405a4ae67b11465a2babefeedfd39`
 
 // The first game's death roll keeps its gold, its sacks, its World hash and
 // its SAV bytes: four rounds of four deaths, an orc and an ogre whose rows

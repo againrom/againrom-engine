@@ -221,8 +221,11 @@ func TestScriptUsedByBackPreservesDraft(t *testing.T) {
 	if e.Document().Records[e.Selected()].Kind != "Unit" || !strings.Contains(trigLines(e), draft) {
 		t.Fatal("draft lost", draft, e.PopupLines())
 	}
-	if !bytes.Equal(before, e.Document().SourceBytes) || e.Dirty() {
-		t.Fatal("draft wrote ALM")
+	if got := e.Document().Edits.Fields("Unit", 0)[field].Value; got != 17 || bytes.Equal(before, e.Document().SourceBytes) || !e.Dirty() {
+		t.Fatalf("the typed value is not applied: field %d, unsaved %v", got, e.Dirty())
+	}
+	if err := e.Key("undo"); err != nil || !bytes.Equal(before, e.Document().SourceBytes) {
+		t.Fatal("one Undo does not take the typed value back", err)
 	}
 }
 
