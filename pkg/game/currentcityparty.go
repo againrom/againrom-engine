@@ -24,6 +24,8 @@ type currentCityPartyPolicy struct {
 	// KillValueKept says the record's T1C is the member's kill value. An
 	// older SAVE wrote other bytes there, and his experience gives the value.
 	KillValueKept bool `json:",omitempty"`
+	// Command is the second game's command block the member's mission left.
+	Command []byte `json:",omitempty"`
 }
 
 type currentCityLoadPolicy struct {
@@ -70,6 +72,9 @@ func captureOrdinaryPartyMember(id sim.EntityID, member mapload.PartyMember, c s
 	p.City = &currentCityPartyPolicy{ClassWire: c.Character.Basis.Human.TypeID, Class: member.Class,
 		SuppressCorpseLoot: member.SuppressCorpseLoot, BookMode: uint8(member.Book.State),
 		ExtraSpells: member.KnownSpells & ^uint32(0x1ffffffe), Potion: member.PotionEffect, KillValueKept: true}
+	if member.Kept != nil {
+		p.City.Command = member.Kept.Command
+	}
 	if member.Book.State == sim.BookLegacy {
 		anchor := sim.BookValueAnchor(importedSpellbook(c.Character.HasSpellbook, c.Character.Spells), c.Character.KnownSpells())
 		p.City.LegacyBookWire = &anchor
@@ -168,6 +173,9 @@ func restoreCurrentCityParty(doc *sav.DocumentData, a *currentActionData, table 
 		seen[member.ID] = true
 		if !p.City.KillValueKept {
 			delete(p.ordinary.Character.Town.Fields, "T1C")
+		}
+		if len(p.City.Command) != 0 {
+			p.ordinary.Character.Town.Command = p.City.Command
 		}
 		party, chars = append(party, member), append(chars, p.ordinary.Character)
 	}

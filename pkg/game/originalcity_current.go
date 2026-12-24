@@ -99,5 +99,6 @@ func (b originalCityBinding) replayedMember(member mapload.PartyMember, c Campai
 	}
 	// The numbered groups stand outside the member's record.
 	member.Digits, expected.Digits = 0, 0
+	member.Kept, expected.Kept = withoutKillValue(member.Kept), withoutKillValue(expected.Kept)
 	return reflect.DeepEqual(member, expected), nil
 }

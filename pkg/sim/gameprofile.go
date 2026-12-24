@@ -106,8 +106,6 @@ type gameProfile struct {
 	// nativeObjects: a World without the saved-object registry needs no
 	// training producer.
 	nativeObjects bool
-	// nativePointCasts: no stored Teleport in flight is admitted on LOAD.
-	nativePointCasts bool
 	// nativeTargetOrders: target orders are kept as held: no LOAD
 	// normalisation (DIV-3310) and no stop when the victim leaves.
 	nativeTargetOrders bool
@@ -162,9 +160,6 @@ type gameProfile struct {
 	// choiceReach is how the automatic cast measures its candidate
 	// (choiceReaches).
 	choiceReach uint8
-	// weaponSpell: a worn Weapon always holds its spell, and an
-	// unequip keeps it (MAGIC-379).
-	weaponSpell weaponSpellRule
 	// autoCastDefault: a Player without a stored setting reads
 	// DefaultAutoCast (DIV-3007); the first game reads Off (DIV-3006).
 	autoCastDefault autoCastDefaultRule
@@ -344,7 +339,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				movers:                     moversBuilt,
 				cellPlanes:                 cellPlanesKeptWhenHeld,
 				nativeObjects:              false,
-				nativePointCasts:           false,
 				nativeTargetOrders:         false,
 				buildings:                  firstGameBuildings,
 				sessionLeave:               placeSearch{},
@@ -363,7 +357,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				healArm:                    healArmHumanUnits,
 				castSight:                  castSightAsked,
 				choiceReach:                choiceByFootprint,
-				weaponSpell:                weaponSpellBuiltAtEquip,
 				autoCastDefault:            autoCastDefaultTargets,
 				computerShield:             shieldNone,
 				bareFloorIsMaximum:         true,
@@ -423,7 +416,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				movers:                     moversNative,
 				cellPlanes:                 cellPlanesNative,
 				nativeObjects:              true,
-				nativePointCasts:           true,
 				nativeTargetOrders:         true,
 				buildings:                  secondGameBuildings,
 				sessionLeave:               secondGameSearch,
@@ -442,7 +434,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				healArm:                    healArmNoUnit,
 				castSight:                  castSightUnasked,
 				choiceReach:                choiceByAnchor,
-				weaponSpell:                weaponSpellKept,
 				autoCastDefault:            autoCastDefaultFull,
 				computerShield:             shieldAfterCandidateHeal,
 				bareFloorIsMaximum:         false,

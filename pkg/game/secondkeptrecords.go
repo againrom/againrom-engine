@@ -370,7 +370,7 @@ func secondUnitManaReserve(h *formHolding, i int) (uint32, bool) {
 // (R2-ENGINE-5853). A change of gear counts it anew, to the owned share
 // (R2-ENGINE-6146), and a hero a file or a mission gave keeps his own.
 func secondNewHeroManaReserve(h *formHolding, i int) (uint32, bool) {
-	if h.s.Mission != 0 || uint16(i+1) != h.hero || len(h.s.Party) == 0 || h.s.Party[0].Kept != nil || h.s.Party[0].Regeared {
+	if h.s.Mission != 0 || uint16(i+1) != h.hero || len(h.s.Party) == 0 || (h.s.Party[0].Kept != nil && !h.s.Party[0].Kept.Built) || h.s.Party[0].Regeared {
 		return 0, false
 	}
 	maximum, err := savedStructureValue(&h.doc.Objects[i], "ManaMax")

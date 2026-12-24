@@ -114,6 +114,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] The heading of the sight column in the Diplomacy window is readable in a Russian game. Before, it was a row of wrong letters and pushed the last column off the window.
 - [BASE] A player who hosts a network map alone sees his hero's name in the Diplomacy window. Before, it said Self.
 - [ROM1] The last button of the town's Esc menu stands inside the frame. Before, it lay on the bottom edge.
+- [ROM2] A save the original game made while a mage was casting, or about to cast, a spell of the book now goes on with that spell after a load. Before, the mage stood idle.
+- [BASE] The experience for killing a hero no longer grows from the lessons he took in the town before his first mission, as in the original.
+- [BASE] Computer units that a map's script names only as the second unit of a check now rest until your party comes near, as in the original. Before, they were awake from the start. Players of a network game all need this version.
+- [ROM2] A person placed on a map sees as far as his mind and reaction give, as in the original. Before, some saw one cell too far or too short. Players of a network game all need this version.
 
 ### For map makers and modders
 

@@ -14,7 +14,7 @@ import (
 // each step: no Spell in the pack, the built Spell when worn (ITEM-187).
 // Control: the staff holds its Spell before, and the take-off changes it.
 func TestReleaseWorldAndTownWornChangesGiveTheSameStaff(t *testing.T) {
-	f, i := townCompanionStaff(t, false)
+	f, i := townCompanionStaff(t)
 	staff := f.Carried[i].WornItems[0].Clone()
 	if !staff.SourceEquipment.Spell.Present {
 		t.Fatalf("control: the companion's staff holds %+v", staff.SourceEquipment.Spell)

@@ -240,6 +240,7 @@ func (w *World) nativeGroupRecord(owner, group uint32) *groupAI {
 // record pass and the checks its second; a group-count check (opcode 1)
 // leaves the wake mark of its group alone. A record left out for one name
 // marks the Groups its other names reach (TRIG-277).
+// A check that names two units marks the Group of the first (activityNames).
 func (w *World) scriptNamedGroups() func(selector uint32, members []int) bool {
 	groups, units := map[uint32]bool{}, map[EntityID]bool{}
 	note := func(group uint32, hasGroup bool, u, u2 EntityID, has, has2 bool) {
@@ -255,8 +256,8 @@ func (w *World) scriptNamedGroups() func(selector uint32, members []int) bool {
 	}
 	if w.script != nil {
 		for _, c := range w.script.checks {
-			if c.Op != ScriptCheckGroupCount {
-				note(c.Group, c.HasGroup, c.Unit, c.Unit2, c.HasUnit, c.HasUnit2)
+			if n, marks := c.activityNames(); marks {
+				note(n.Group, n.HasGroup, n.Unit, n.Unit2, n.HasUnit, n.HasUnit2)
 			}
 		}
 		for _, in := range w.script.instants {
@@ -277,6 +278,17 @@ func (w *World) scriptNamedGroups() func(selector uint32, members []int) bool {
 		}
 		return false
 	}
+}
+
+// activityNames is the names of c whose Groups the binder's second pass marks,
+// and false for a group-count check, which marks none. The mark goes to the
+// first unit that resolved, to the second only where the first did not
+// (TRIG-277): the original's save of the entry into mission 10 of the second
+// game leaves both units a distance check names after the hero unmarked
+// (R2-SESSION-916).
+func (c ScriptCheck) activityNames() (ScriptNames, bool) {
+	n := ScriptNames{Unit: c.Unit, Unit2: c.Unit2, HasUnit: c.HasUnit, HasUnit2: c.HasUnit2 && !c.HasUnit, Group: c.Group, HasGroup: c.HasGroup}
+	return n, c.Op != ScriptCheckGroupCount
 }
 
 // constructGroupPlayers attaches the Group Players sub-carrier: the World's

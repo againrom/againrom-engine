@@ -334,6 +334,30 @@ func CommandOfOrder(order []byte) []byte {
 	return out
 }
 
+// CommandWithOrder is command with the words order holds of the action: the
+// post, the goal, the pending kind and progress and the reference slots.
+func CommandWithOrder(command, order []byte) []byte {
+	out := slices.Clone(command)
+	copy(out[:2], order)
+	copy(out[commandGoal:commandGoal+2], order[commandGoal:])
+	copyOrderAction(out, order)
+	return out
+}
+
+// CommandLeft is the command block a mission leaves an actor: k over the
+// engine's order.
+func CommandLeft(order []byte, k CommandKeep) []byte { return k.write(CommandOfOrder(order)) }
+
+// CommandCurrent is the automatic spell and the blow record of command, which
+// a SAVE writes from the current state.
+func CommandCurrent(command []byte) (uint8, CommandStrike) {
+	k, ok := readCommandStrike(command)
+	if !ok {
+		return 0, k
+	}
+	return command[commandAutoSpell], k
+}
+
 // OrderOfCommand puts a second game's command block into the engine Order; it
 // reports whether command is one.
 func OrderOfCommand(order, command []byte) bool {

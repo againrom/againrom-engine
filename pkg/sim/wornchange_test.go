@@ -5,15 +5,12 @@ import "testing"
 // recordingHolder is a WornHolder that counts the writes the transaction asks
 // of it.
 type recordingHolder struct {
-	keeps         bool
 	drops, builds int
 	refuse        bool
 	builtSpell    SourceItemSpell
 	lastDropSlot  int
 	lastBuildSlot int
 }
-
-func (h *recordingHolder) KeepsWeaponSpell() bool { return h.keeps }
 
 func (h *recordingHolder) DropWeaponSpell(slot int, item *ItemInstance) bool {
 	h.drops++
@@ -33,8 +30,8 @@ func (h *recordingHolder) BuildWeaponSpell(slot int, item *ItemInstance) bool {
 }
 
 // TestWornChangeAsksTheHolderOnlyUnderTheRule: the take-off asks its holder to
-// drop a Spell only for a classed Weapon that holds one, outside the second
-// game's row, and the wear asks for a build only for an item that holds none.
+// drop a Spell only for a classed Weapon that holds one, and the wear asks for
+// a build only for an item that holds none.
 // The controls are the cases that do ask: a transaction that never asked, or
 // always asked, fails one of them.
 func TestWornChangeAsksTheHolderOnlyUnderTheRule(t *testing.T) {
@@ -44,21 +41,19 @@ func TestWornChangeAsksTheHolderOnlyUnderTheRule(t *testing.T) {
 	plain.SourceEquipment.Spell = spell
 	for _, tc := range []struct {
 		name  string
-		keeps bool
 		slot  int
 		item  ItemInstance
 		ok    bool
 		drops int
 	}{
-		{"a held Spell", false, 1, held, true, 1},
-		{"a Weapon in another slot", false, 2, held, true, 1},
-		{"no Spell", false, 1, gap, true, 0},
-		{"no Weapon", false, 3, plain, true, 0},
-		{"the second game", true, 1, held, true, 0},
-		{"slot 0", false, 0, held, false, 0},
-		{"slot 13", false, EquipSlots + 1, held, false, 0},
+		{"a held Spell", 1, held, true, 1},
+		{"a Weapon in another slot", 2, held, true, 1},
+		{"no Spell", 1, gap, true, 0},
+		{"no Weapon", 3, plain, true, 0},
+		{"slot 0", 0, held, false, 0},
+		{"slot 13", EquipSlots + 1, held, false, 0},
 	} {
-		h := &recordingHolder{keeps: tc.keeps}
+		h := &recordingHolder{}
 		got, ok := TakeOffWorn(h, tc.slot, tc.item.Clone())
 		if ok != tc.ok || h.drops != tc.drops || h.builds != 0 {
 			t.Fatalf("take-off, %s: ok %v, %d drops, %d builds; want ok %v, %d drops", tc.name, ok, h.drops, h.builds, tc.ok, tc.drops)
@@ -75,18 +70,16 @@ func TestWornChangeAsksTheHolderOnlyUnderTheRule(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name   string
-		keeps  bool
 		slot   int
 		item   ItemInstance
 		builds int
 	}{
-		{"no Spell", false, 1, gap, 1},
-		{"a held Spell", false, 1, held, 0},
-		{"an empty slot", false, 1, ItemInstance{}, 0},
-		{"the second game", true, 1, gap, 0},
-		{"slot 0", false, 0, gap, 0},
+		{"no Spell", 1, gap, 1},
+		{"a held Spell", 1, held, 0},
+		{"an empty slot", 1, ItemInstance{}, 0},
+		{"slot 0", 0, gap, 0},
 	} {
-		h := &recordingHolder{keeps: tc.keeps, builtSpell: spell}
+		h := &recordingHolder{builtSpell: spell}
 		got, built := WearWorn(h, tc.slot, tc.item.Clone())
 		if built != (tc.builds != 0) || h.builds != tc.builds || h.drops != 0 {
 			t.Fatalf("wear, %s: built %v, %d builds, %d drops; want %d builds", tc.name, built, h.builds, h.drops, tc.builds)

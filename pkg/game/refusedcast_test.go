@@ -78,9 +78,9 @@ func TestACastBehindAClosedPassageIsCastOnceItOpens(t *testing.T) {
 					w.SetDiaryUnits(f.Table.Units.Len(), nil)
 				}
 				f.live.world, f.live.mission.state.World = w, w
-				command, state := sim.Cast(1, 2, 6), uint32(0xd)
+				command, state, spell := sim.Cast(1, 2, 6), uint32(0xd), uint16(6)
 				if cell {
-					command, state = sim.CastAt(1, 3, sim.CellPoint{X: 25, Y: 10}), 0xe
+					command, state, spell = sim.CastAt(1, 3, sim.CellPoint{X: 25, Y: 10}), 0xe, 3
 				}
 				worlds := []*sim.World{w}
 				struck := false
@@ -133,6 +133,11 @@ func TestACastBehindAClosedPassageIsCastOnceItOpens(t *testing.T) {
 						t.Fatal(err)
 					}
 					c, ok := refusedCastBook(fresh)
+					if order[8] == 0 {
+						// A pending kind 0 is an order the next group pass reads.
+						p := castOrderEntity(fresh, 1).PendingOrder
+						ok, c = p.Stored && p.IsCastRow() && p.Spell == spell, sim.BookContinuation{Phase: sim.BookPhaseRefused, AtCell: p.Kind == sim.PendingCellCast, X: p.X, Target: p.Target}
+					}
 					if !ok || c.Phase != sim.BookPhaseRefused || c.AtCell != cell || cell && c.X != 25 || !cell && c.Target != 2 {
 						t.Fatalf("the saved words alone gave the cast %+v, %v", c, ok)
 					}

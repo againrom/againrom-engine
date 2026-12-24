@@ -1013,6 +1013,10 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 				mana = 0
 			}
 		}
+		sight := h.ScanRange + der.Sight - template.Sight
+		if t.DerivedPersonSight {
+			sight = der.Sight
+		}
 		_, _, taught := EquippedPoolEffects(hworn)
 		kind, main := RowActorKind(true, Resolve(u, t).Index, t)
 		return spawnBlock{class: class, health: der.HealthMax, hp: hp, hpSet: true, domain: domainForCode(h.MovementType),
@@ -1025,7 +1029,7 @@ func blockFor(u alm.Unit, t *Table, diff Difficulty, equipment ...[sim.EquipSlot
 			// an authored value replaces that base and equipment adds to it.
 			speed:    storedStat(h.Speed+riderBonus(typeID)+der.Speed-template.Speed, u.Tail.Speed) + loadout.Mod.Speed,
 			speedMod: loadout.Mod.Speed,
-			sight:    sightOf(storedStat(h.ScanRange+der.Sight-template.Sight, u.Tail.Sight) + loadout.Mod.Sight), seeInvisible: t.detector(reg), dying: h.DyingTime,
+			sight:    sightOf(storedStat(sight, u.Tail.Sight) + loadout.Mod.Sight), seeInvisible: t.detector(reg), dying: h.DyingTime,
 			combat: der.Combat, protection: der.Protection,
 			resistance: data.DamageKindResistance(der.Resistance), tokenSize: uint8(h.TokenSize), skill: der.Skill, skillXP: skillXP,
 			capacity: der.Capacity,

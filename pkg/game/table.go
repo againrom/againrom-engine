@@ -232,11 +232,12 @@ func readUnder(g base.Game, t *mapload.Table) *mapload.Table {
 	t.StockUse = files.stockUse
 	t.CreatureBooks = files.creatureBooks
 	t.CreatureDifficulty = files.creatureDifficulty
-	t.CarriedWornSpellBuild = files.storedWeaponSpell
+	t.CarriedWornSpellBuild = files.mintsWornSpell
 	t.LastWeaponReach = files.lastWeaponReach
 	t.SchoolPoolExperience = files.schoolPoolExperience
 	t.ClassStatCaps, t.ActorKindWords = files.classStatCaps, files.actorKindWords
 	t.KeepsOnZeroWord = files.structureKeepsZeroWord
+	t.DerivedPersonSight = files.derivedPersonSight
 	t.DeathItems = nil
 	if files.deathItems != nil {
 		t.DeathItems = files.deathItems(t)

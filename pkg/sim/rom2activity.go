@@ -24,6 +24,16 @@ func (w *World) recountROM2Activity() {
 	w.refreshROM2SavedGroupActivity(w.activityCache)
 }
 
+// StoreGroupActivity stores in each Group the activity byte the admission of a
+// mission's units counts in the second game (R2-ENGINE-5851): a SAVE made
+// before the first group turn holds it. The mask is counted anew by the first
+// Step. The first game's admission stores none.
+func (w *World) StoreGroupActivity() {
+	if w.game.activity == activityByMask {
+		w.refreshROM2SavedGroupActivity(w.countROM2Activity())
+	}
+}
+
 // countROM2Activity builds a new mask; a World copy may hold the old one.
 func (w *World) countROM2Activity() *rom2Activity {
 	// Every actor of a human player covers, living or dead, on the map or not

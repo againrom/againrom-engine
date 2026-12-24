@@ -5,12 +5,12 @@ import (
 	"againrom/pkg/sim"
 )
 
-// joinedWornSpells gives a first-game member constructed from his definition
+// joinedWornSpells gives a member constructed from his definition
 // row, a tavern hire or a town companion who was not a guest, each worn
 // Weapon's Spell as the Human constructor's template equip builds it
-// (ITEM-203, ITEM-212). A member who already exists keeps his Weapons as held.
+// (ITEM-203, ITEM-212, R2-ENGINE-5709). A member who already exists keeps his Weapons as held.
 func joinedWornSpells(worn []sim.ItemInstance, table *mapload.Table) {
-	if table == nil || tableFiles(table).storedWeaponSpell {
+	if table == nil {
 		return
 	}
 	for slot := range worn {
@@ -22,16 +22,11 @@ func joinedWornSpells(worn []sim.ItemInstance, table *mapload.Table) {
 
 // townWornHolder is a town member's worn slot as a sim.WornHolder. Its Spell
 // store is the item value; g and id name the item's city node when the town
-// keeps its city topology, whose Spell edge then goes with the value. A
-// table that keeps a stored Spell, or none, is the second game's row.
+// keeps its city topology, whose Spell edge then goes with the value.
 type townWornHolder struct {
 	table *mapload.Table
 	g     *cityObjectTopology
 	id    sim.SavedObjectID
-}
-
-func (h townWornHolder) KeepsWeaponSpell() bool {
-	return h.table == nil || tableFiles(h.table).storedWeaponSpell
 }
 
 func (h townWornHolder) DropWeaponSpell(_ int, item *sim.ItemInstance) bool {
@@ -72,11 +67,11 @@ func (h townWornHolder) BuildWeaponSpell(_ int, item *sim.ItemInstance) bool {
 	return true
 }
 
-// takeOffTown is sim.TakeOffWorn for a town member's item leaving slot; in the
-// first game a node edge whose value holds no Spell is cleared, for any class.
+// takeOffTown is sim.TakeOffWorn for a town member's item leaving slot; a
+// node edge whose value holds no Spell is cleared, for any class.
 func takeOffTown(h townWornHolder, slot int, item sim.ItemInstance) sim.ItemInstance {
 	item, _ = sim.TakeOffWorn(h, slot, item)
-	if !h.KeepsWeaponSpell() && !item.SourceEquipment.Spell.Present {
+	if !item.SourceEquipment.Spell.Present {
 		h.dropNodeSpell()
 	}
 	return item

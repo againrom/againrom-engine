@@ -67,11 +67,8 @@ type gameFiles struct {
 	// deathItems builds a table's death item draw; nil, the first game's,
 	// draws no death item.
 	deathItems func(*mapload.Table) sim.DeathItemDraw
-	// storedWeaponSpell writes a worn Weapon's Spell as the World holds it,
-	// without building a missing one. The original's hire equip builds it and
-	// its LOAD does not, as in the first game (R2-ENGINE-5709, R2-ENGINE-5714,
-	// R2-ENGINE-5715); the town's equip is not moved to that rule yet.
-	storedWeaponSpell bool
+	// mintsWornSpell is mapload.Table.CarriedWornSpellBuild.
+	mintsWornSpell bool
 	// shippedOwnerColours is the column a shipped mission's owners take their
 	// colour from: the map player row's, or the owner ordinal (R2-ENGINE-963).
 	shippedOwnerColours ownerColourSource
@@ -141,6 +138,8 @@ type gameFiles struct {
 	schoolPoolExperience bool
 	// classStatCaps caps each statistic at its class-and-sex base.
 	classStatCaps bool
+	// derivedPersonSight is mapload.Table.DerivedPersonSight.
+	derivedPersonSight bool
 	// lastWeaponReach takes a creature's reach from its last weapon alone.
 	lastWeaponReach bool
 	// actorKindWords gives every actor a kind word and a main skill.
@@ -277,7 +276,7 @@ var firstGameFiles = gameFiles{
 	spellArms:              nil,
 	creatureDifficulty:     nil,
 	deathItems:             nil,
-	storedWeaponSpell:      false,
+	mintsWornSpell:         false,
 	shippedOwnerColours:    ownerOrdinalColours,
 	itemPacket:             "",
 	itemRows:               nil,
@@ -298,6 +297,7 @@ var firstGameFiles = gameFiles{
 	heroSpeaker:            0,
 	schoolPoolExperience:   false,
 	classStatCaps:          false,
+	derivedPersonSight:     false,
 	lastWeaponReach:        false,
 	actorKindWords:         false,
 	structureKeepsZeroWord: nil,
@@ -401,7 +401,7 @@ var secondGameFiles = gameFiles{
 	creatureBooks:       mapload.ClassCellBooks,
 	creatureDifficulty:  mapload.SecondGameCreatureDifficulty,
 	deathItems:          secondDeathItems,
-	storedWeaponSpell:   true,
+	mintsWornSpell:      true,
 	itemNameKeys:        worldPrefix + "data/itemname.bin",
 	itemPacket:          worldPrefix + "data/itemname.pkt",
 	itemRows:            bagItemRows,
@@ -425,7 +425,7 @@ var secondGameFiles = gameFiles{
 	// R2-ENGINE-579.
 	schoolPoolExperience: true,
 	// R2-ENGINE-290.
-	classStatCaps: true,
+	classStatCaps: true, derivedPersonSight: true,
 	// R2-ENGINE-5400.
 	lastWeaponReach: true,
 	// R2-ENGINE-319, R2-ENGINE-320, R2-ENGINE-525.

@@ -68,6 +68,9 @@ type KeptActor struct {
 	// HandedOver is the second game's mark of a unit a script or the Inn
 	// gave; nothing clears it (R2-ENGINE-6289).
 	HandedOver bool
+	// Command is the second game's command block the mission left, of which
+	// the Order holds the action alone (R2-ENGINE-6253); nil for none.
+	Command []byte
 }
 
 // changeKept replaces p's carrier, if he has one, by a changed copy.
@@ -140,7 +143,7 @@ func (k *KeptActor) Clone() *KeptActor {
 	out := *k
 	out.StaticRoute = slices.Clone(k.StaticRoute)
 	out.DynamicRoute = slices.Clone(k.DynamicRoute)
-	out.OrderRing = slices.Clone(k.OrderRing)
+	out.OrderRing, out.Command = slices.Clone(k.OrderRing), slices.Clone(k.Command)
 	out.OrderMembers = slices.Clone(k.OrderMembers)
 	if k.Diary != nil {
 		diary := *k.Diary

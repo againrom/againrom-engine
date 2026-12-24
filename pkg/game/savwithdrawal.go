@@ -63,6 +63,15 @@ func matchCurrentWithdrawalThresholds(ms *Mission, a *currentActionData) {
 	}
 }
 
+// matchCurrentWornSpells builds the Spell of each worn Weapon that holds none
+// in a SAVE of the second game this project wrote before its equips and
+// builders gave one: such a Weapon cast without it, and casts with it alone.
+func matchCurrentWornSpells(ms *Mission, a *currentActionData) {
+	if !a.WornSpellsWritten && ms.World.NativeMovers() {
+		ms.World.BuildWornWeaponSpells()
+	}
+}
+
 // matchCurrentDetectors keeps the constructor's See invisible radius on an
 // actor whose current values hold 0: a SAVE this project wrote before a
 // person and a row of -1 took that radius.

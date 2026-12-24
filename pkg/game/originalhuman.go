@@ -16,6 +16,7 @@ func equalTrainingMember(a, b mapload.PartyMember) bool {
 	bv := reflect.ValueOf(&b).Elem().FieldByName("Weapon" + "Materialized")
 	av.SetBool(false)
 	bv.SetBool(false)
+	a.Kept, b.Kept = withoutKillValue(a.Kept), withoutKillValue(b.Kept)
 	return reflect.DeepEqual(a, b)
 }
 

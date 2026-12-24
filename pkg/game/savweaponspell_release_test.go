@@ -306,21 +306,15 @@ func TestReleaseOriginalCarriedSpellWeaponSavesItsSpell(t *testing.T) {
 
 // townCompanionStaff arrives in the first town with a generated fighter, takes
 // the chapter's companions, and returns the first companion who wears a spell
-// weapon. stored selects the second game's rule for the join.
-func townCompanionStaff(t *testing.T, stored bool) (*FrontEnd, int) {
+// weapon.
+func townCompanionStaff(t *testing.T) (*FrontEnd, int) {
 	t.Helper()
 	f := releaseFront(t)
 	if f.Archives.Game() != base.GameROM1 {
-		t.Skip("the first game's town join builds the Spell; the second game keeps the row's")
+		t.Skip("the companions this test reads are the first town's of the first game")
 	}
 	reachabilityWalkArrive(t, f, "Staff companion")
-	func() {
-		// The second game's rule keeps the row's Weapon at the template equip
-		// and at the join.
-		firstGameFiles.storedWeaponSpell, f.Table.CarriedWornSpellBuild = stored, stored
-		defer func() { firstGameFiles.storedWeaponSpell, f.Table.CarriedWornSpellBuild = false, false }()
-		f.addChapterCompanions(f.Town.Chapter())
-	}()
+	f.addChapterCompanions(f.Town.Chapter())
 	for i, p := range f.Carried {
 		if _, _, ok := p.WornItems[0].CastSpell(); ok && p.CompanionNPC != 0 {
 			return f, i
@@ -333,15 +327,15 @@ func townCompanionStaff(t *testing.T, stored bool) (*FrontEnd, int) {
 // TestReleaseTownCompanionWearsItsStaffSpell: a companion the town constructs
 // from his row wears his staff with the Spell the template equip builds from
 // its castSpell Effect and the Spells row (ITEM-203), and the town's SAVE and
-// cold LOAD keep that Weapon as held (ITEM-212). With the build switched off
-// the joined staff holds none.
+// cold LOAD keep that Weapon as held (ITEM-212). Control: taken off it holds
+// none, and put on again it holds the same.
 func TestReleaseTownCompanionWearsItsStaffSpell(t *testing.T) {
-	control, i := townCompanionStaff(t, true)
-	if control.Carried[i].WornItems[0].SourceEquipment.Spell.Present {
-		t.Fatal("control: without the join build the companion's staff still holds a Spell")
-	}
-	f, i := townCompanionStaff(t, false)
+	f, i := townCompanionStaff(t)
 	staff := f.Carried[i].WornItems[0]
+	off := takeOffTown(townWornHolder{table: f.Table}, 1, staff)
+	if off.SourceEquipment.Spell.Present || wearTown(f.Table, 1, off).SourceEquipment != staff.SourceEquipment {
+		t.Fatal("control: the staff taken off and put on does not lose and regain its Spell")
+	}
 	id, _, _ := staff.CastSpell()
 	rule := mapload.SpellRules(f.Table)[uint8(id)-1]
 	spell := staff.SourceEquipment.Spell
@@ -373,7 +367,7 @@ func TestReleaseTownCompanionWearsItsStaffSpell(t *testing.T) {
 func TestPlacedPersonWornStaffSavesItsSpell(t *testing.T) {
 	f := releaseFront(t)
 	if f.Archives.Game() != base.GameROM1 {
-		t.Skip("the first game's placement builds the Spell; the second game keeps the row's")
+		t.Skip("the placed person this test reads is the first game's")
 	}
 	f.Options = OptionsStore{}
 	f.SetDeterministicFrames(true)

@@ -753,35 +753,16 @@ func (w *World) weaponStrikesAlone(e Entity) bool {
 }
 
 // wornWeaponHoldsSpell reports whether e's worn Weapon, the source of its
-// weapon spell, holds the Spell an equip builds. In the first game a Weapon
-// without it, classed or plain, neither replaces the attack with a cast nor
-// rides the strike (MAGIC-379, MAGIC-AUTOCAST-020) until an equip builds it;
-// an innate spell has no Weapon to hold one.
+// weapon spell, holds the Spell an equip builds. A Weapon without it, classed
+// or plain, neither replaces the attack with a cast nor rides the strike
+// (MAGIC-379, MAGIC-AUTOCAST-020, R2-ENGINE-900) until an equip builds it; an
+// innate spell has no Weapon to hold one.
 func (w *World) wornWeaponHoldsSpell(e Entity) bool {
-	return weaponSpellBodies[w.game.weaponSpell](w, e)
-}
-
-// weaponSpellRule selects whether a worn Weapon always holds its spell.
-type weaponSpellRule uint8
-
-const (
-	weaponSpellBuiltAtEquip weaponSpellRule = iota
-	weaponSpellKept
-)
-
-// weaponSpellBodies holds how each weaponSpellRule answers wornWeaponHoldsSpell.
-var weaponSpellBodies = [...]func(w *World, e Entity) bool{
-	weaponSpellBuiltAtEquip: func(w *World, e Entity) bool {
-		if e.WeaponSpellSource != WeaponSpellItem {
-			return true
-		}
-		i := indexOfEntity(w.entities, e.ID)
-		if i < 0 {
-			return true
-		}
-		return w.equipment[i][slotWeapon].SourceEquipment.Spell.Present
-	},
-	weaponSpellKept: func(*World, Entity) bool { return true },
+	if e.WeaponSpellSource != WeaponSpellItem {
+		return true
+	}
+	i := indexOfEntity(w.entities, e.ID)
+	return i < 0 || w.equipment[i][slotWeapon].SourceEquipment.Spell.Present
 }
 
 // weaponRiderSpellFor answers the rider arm of a weapon-borne spell

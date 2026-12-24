@@ -1312,5 +1312,6 @@ func startMissionScripted(m *alm.Map, t *Table, diff Difficulty, party []PartyMe
 	// The type-10 pass reads the Groups and Players restored above.
 	out.DeclareOutposts(Outposts(m, t))
 	out.EnterMissionCells(st.seated)
+	out.StoreGroupActivity()
 	return out, st, nil
 }

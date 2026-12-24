@@ -181,10 +181,9 @@ func (w *World) initializeROM2Script() {
 		w.rom2.Groups = append(w.rom2.Groups, CurrentROM2GroupActivity{Owner: g.owner, Group: g.group})
 	}
 	for _, c := range w.script.checks {
-		if c.Op == ScriptCheckGroupCount {
-			continue
+		if n, marks := c.activityNames(); marks {
+			w.forceROM2References(n.Group, n.HasGroup, n.Unit, n.HasUnit, n.Unit2, n.HasUnit2)
 		}
-		w.forceROM2References(c.Group, c.HasGroup, c.Unit, c.HasUnit, c.Unit2, c.HasUnit2)
 	}
 	for _, in := range w.script.instants {
 		w.forceROM2References(in.Group, in.HasGroup, in.Unit, in.HasUnit, in.Unit2, in.HasUnit2)

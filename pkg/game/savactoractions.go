@@ -3,7 +3,6 @@ package game
 import (
 	"encoding/binary"
 	"fmt"
-	"slices"
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
@@ -344,20 +343,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		complete, _ := savedStructureValue(r, "U136")
 		freeze(body, binary.LittleEndian.Uint32(phase), complete)
 	}
-	// A book cast in its wind-up names its Spell object by key (U64); the
-	// Spell's S08 is the spell id.
-	spellIDs := map[uint32]uint32{}
-	for i := range state.Document.Objects {
-		r := &state.Document.Objects[i]
-		if r.Class != "Spell" {
-			continue
-		}
-		key, err := savedStructureValue(r, "This")
-		id, idErr := savedStructureValue(r, "S08")
-		if err == nil && idErr == nil && key != 0 {
-			spellIDs[key] = id
-		}
-	}
+	spells := savedSpellIDs(state.Document)
 	var bookCasts []sim.OriginalBookCast
 	took := map[sim.EntityID]bool{}
 	for _, b := range state.Actors {
@@ -411,48 +397,9 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		}
 		action, phase := binary.LittleEndian.Uint32(actionRaw), binary.LittleEndian.Uint32(phaseRaw)
 		freeze(b.EntityID, phase, value("U136"))
-		// A book cast in recovery keeps its countdown; the caster starts no
-		// cast before it ends (MAGIC-CADENCE-126, DIV-3357).
-		if (action == 0xd || action == 0xe) && phase == 7 && value("U6C") <= 255 {
-			a.CastWait = sim.RecoverySteps(uint8(value("U6C")))
-		}
-		// State 13 or 14 in sub-phase 5 with no item in U68 is a book cast
-		// counting down to its release at a unit or a cell (SAV-1807).
-		borrow, _ := savedObjectRefs(r, "U68")
-		if id, known := spellIDs[value("U64")]; (action == 0xd || action == 0xe) && phase == 5 && known && id <= 0xffff &&
-			value("U6C") <= 255 && !slices.ContainsFunc(borrow, func(ref uint16) bool { return ref != 0 }) {
-			c := sim.OriginalBookCast{Entity: b.EntityID, Spell: uint16(id), AtCell: action == 0xe,
-				Retained: (order[8] == 8 || order[8] == 9) && binary.LittleEndian.Uint32(order[0x60:]) != 0, Countdown: uint8(value("U6C"))}
-			aimed := c.AtCell
-			if c.AtCell {
-				c.X, c.Y = int32(value("U60")), int32(value("U61"))
-			} else {
-				c.Target, aimed = keys.Resolve(value("U5C"))
-			}
-			if aimed {
-				bookCasts = append(bookCasts, c)
-			}
-		}
-		// A cast not yet begun starts from the order's own operands
-		// (SAV-1807), and so does one whose way was refused, by its command
-		// state. A scroll's order names no Spell.
 		command := binary.LittleEndian.Uint32(stateRaw)
-		refused := savedCastRefused(command, action, order) && !slices.ContainsFunc(borrow, func(ref uint16) bool { return ref != 0 })
-		if id, known := spellIDs[binary.LittleEndian.Uint32(order[0x30:])]; (savedCastWaits(order) || refused) && known && id <= 0xffff {
-			c := sim.OriginalBookCast{Entity: b.EntityID, Spell: uint16(id), AtCell: order[8] == 9, Ordered: true, Refused: refused}
-			if refused {
-				c.AtCell = command == 0xe
-			}
-			aimed := c.AtCell
-			if c.AtCell {
-				c.X, c.Y = int32(order[0x3c]), int32(order[0x3d])
-			} else {
-				c.Target, aimed = keys.Resolve(binary.LittleEndian.Uint32(order[0x28:]))
-			}
-			if aimed {
-				bookCasts = append(bookCasts, c)
-			}
-		}
+		casts, wait := savedCastsOf(r, b.EntityID, command, action, phase, order, keys, spells)
+		bookCasts, a.CastWait = append(bookCasts, casts...), wait
 		// A move order (state 1, order+8 1) carries the key of the last victim in
 		// its order+0c, and the saved step goes on as saved: no attack is
 		// restored from it (AI-1252, SAV-1638).
@@ -660,20 +607,6 @@ func originalAttackCycle(phase, complete, action uint32, progress byte, countdow
 		return sim.AttackReady, int32(countdown), true
 	}
 	return sim.AttackReady, int32(countdown), false
-}
-
-// savedCastWaits reports an order of kind 8 or 9 at progress 0 or 3: a cast not
-// yet begun (SAV-1807).
-func savedCastWaits(order []byte) bool {
-	return (order[8] == 8 || order[8] == 9) && (order[9] == 0 || order[9] == 3)
-}
-
-// savedCastRefused reports a cast order between a refused way and the pass
-// that asks for it again: command state 13 or 14 with no cast pending and none
-// running (AI-1296).
-func savedCastRefused(command, action uint32, order []byte) bool {
-	return (command == 0xd || command == 0xe) && action != 0xd && action != 0xe &&
-		(order[8] == 0 || order[8] == 6) && order[9] <= 1
 }
 
 // holdOrderResidues keeps the completion and countdown bytes of a living

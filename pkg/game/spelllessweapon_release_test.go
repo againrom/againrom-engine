@@ -154,7 +154,7 @@ func TestReleaseALoadedSpelllessStaffAttacksWithoutACast(t *testing.T) {
 // and the town SAVE writes it without one (ITEM-187). Worn again, the town
 // SAVE writes it with the Spell, the control.
 func TestReleaseTownStaffTakenOffHoldsNoSpell(t *testing.T) {
-	f, i := townCompanionStaff(t, false)
+	f, i := townCompanionStaff(t)
 	staff := f.Carried[i].WornItems[0]
 	if !staff.SourceEquipment.Spell.Present || mapload.HasSourceActor(f.Carried[i]) {
 		t.Fatalf("control: the companion's staff holds %+v", staff.SourceEquipment.Spell)

@@ -94,8 +94,10 @@ type Table struct {
 	CreatureDifficulty *CreatureDifficulty
 
 	// CarriedWornSpellBuild builds a missing worn Weapon Spell at mission
-	// start for a member who arrives with carried state too; false is the
-	// first game's, which keeps his Weapons as held (ITEM-212).
+	// start for a member who arrives with carried state too, and for a Hero
+	// placement; false is the first game's, which keeps both as they are
+	// (ITEM-212). The second game's older SAVE holds a member's Weapon
+	// without its Spell.
 	CarriedWornSpellBuild bool
 
 	// SchoolPoolExperience grows the pools by the five school skills'
@@ -110,6 +112,11 @@ type Table struct {
 	// ClassStatCaps caps each statistic at its class-and-sex base
 	// (R2-ENGINE-290); false is the first game's 50.
 	ClassStatCaps bool
+
+	// DerivedPersonSight gives a placed person the sight his statistics
+	// derive, in place of his row's (R2-ENGINE-321, R2-SESSION-916); false,
+	// the first game's, keeps the row's.
+	DerivedPersonSight bool
 
 	// LastWeaponReach takes a creature row's reach from its last resolving
 	// weapon alone (R2-ENGINE-5400); false is the first game's sum, whose
@@ -1091,9 +1098,9 @@ func definitionForHuman(u alm.Unit, t *Table, resolved ...Resolution) (def data.
 
 // placedPersonWorn is a placed person's row worn set as his template equip
 // gives it: the equip builds the worn Weapon's Spell. A Hero placement is
-// built without the equip, and the second game keeps the row's.
+// built without the equip in the first game.
 func placedPersonWorn(worn [sim.EquipSlots]sim.ItemInstance, hero bool, t *Table) [sim.EquipSlots]sim.ItemInstance {
-	if _, _, spell := worn[cellWeapon].CastSpell(); spell && !hero && !t.CarriedWornSpellBuild {
+	if _, _, spell := worn[cellWeapon].CastSpell(); spell && (!hero || t.CarriedWornSpellBuild) {
 		worn[cellWeapon] = SourceEquippedItem(worn[cellWeapon], t)
 	}
 	return worn

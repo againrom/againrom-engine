@@ -9,7 +9,7 @@ import (
 // the mover block and both route lists of Motion, the order code, the first 16
 // bytes of its command, the patrol ring, and the actors the pursuit key +0x7c
 // and the command's target +0x0c name, 0 for none. Collects marks the collect
-// order, Sack its cell.
+// order, Sack its cell. CastWait is the recovery left of a cast, in steps.
 type RecordedWalk struct {
 	Motion         SavedActorMotion
 	Order          uint32
@@ -18,6 +18,7 @@ type RecordedWalk struct {
 	Victim, Target EntityID
 	Sack           CellPoint
 	Collects       bool
+	CastWait       uint16
 }
 
 // ImportRecordedWalks gives each actor the order, the step, the walk and the
@@ -28,6 +29,9 @@ func (w *World) ImportRecordedWalks(rows []RecordedWalk) {
 	for _, r := range rows {
 		i := indexOfEntity(w.entities, r.Motion.Entity)
 		if i >= 0 && w.motionFor(r.Motion.Entity) == nil {
+			if e := &w.entities[i]; e.Alive() || e.HealthOnly() {
+				e.CastWait = max(e.CastWait, r.CastWait)
+			}
 			w.adoptRecordedOrder(i, r)
 			w.importRecordedWalk(i, r)
 		}

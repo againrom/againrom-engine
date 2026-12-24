@@ -89,7 +89,10 @@ type currentActionData struct {
 	BuildingCasters        []sim.BuildingCaster `json:",omitempty"`
 	// DetectorsWritten says a held 0 is the actor's own See invisible radius;
 	// an older save omits it (matchCurrentDetectors).
-	DetectorsWritten     bool `json:",omitempty"`
+	DetectorsWritten bool `json:",omitempty"`
+	// WornSpellsWritten says a worn Weapon of the second game holds its Spell
+	// as its equip built it; an older save omits it (matchCurrentWornSpells).
+	WornSpellsWritten    bool `json:",omitempty"`
 	Version              uint32
 	WriterCarriers       uint32
 	NativeHistoryVersion uint8              `json:",omitempty"`
@@ -406,6 +409,7 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 		return err
 	}
 	a.DetectorsWritten = table != nil
+	a.WornSpellsWritten = w.NativeMovers()
 	a.BuildingCastersWritten = w.SavesBuildingCasters()
 	if a.BuildingCastersWritten {
 		a.BuildingCasters = w.BuildingCasters()
@@ -1288,6 +1292,7 @@ func restoreOriginalActions(ms *Mission, table *mapload.Table) error {
 	}
 	matchCurrentManaReserves(ms, a)
 	matchCurrentDetectors(ms, a)
+	matchCurrentWornSpells(ms, a)
 	matchCurrentWithdrawalThresholds(ms, a)
 	if err := decodeWorldCarriersFrom(selectionRecord, carrierDecode{w: ms.World, ms: ms, state: ms.savedDocument, actions: a}); err != nil {
 		return err

@@ -150,13 +150,11 @@ func (w *qolWitness) holds(t *testing.T, label string, weapon, packed sim.ItemIn
 	return e
 }
 
-// chargedOff is the Fire Arrow staff taken off: in the first game it holds
-// no Spell (ITEM-187), and worn again it builds one.
+// chargedOff is the Fire Arrow staff taken off: it holds no Spell (ITEM-187,
+// R2-ENGINE-906), and worn again it builds one.
 func (w *qolWitness) chargedOff() sim.ItemInstance {
 	off := w.charged.Clone()
-	if !tableFiles(w.f.Table).storedWeaponSpell {
-		off.SourceEquipment.Spell = sim.SourceItemSpell{}
-	}
+	off.SourceEquipment.Spell = sim.SourceItemSpell{}
 	return off
 }
 

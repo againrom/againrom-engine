@@ -14,8 +14,8 @@ import (
 // maintained base level by each of the school's three routes: a member with a
 // source actor, a member restored from an original city save, and a plain
 // member. Each charges rules.SchoolPrice of that base, displays the same price
-// before the step, and leaves rules.SchoolTrainedXP of the next level in the
-// slot.
+// before the step, leaves rules.SchoolTrainedXP of the next level in the slot
+// and the member's kill value as it was.
 func TestSchoolTrainingRoutesShareOneRule(t *testing.T) {
 	const slot, base = 1, int32(9)
 	price, err := rules.SchoolPrice(base)
@@ -86,6 +86,9 @@ func TestSchoolTrainingRoutesShareOneRule(t *testing.T) {
 			}
 			if got := after.Hero.Skill[slot] - before.Hero.Skill[slot]; got != 1 {
 				t.Fatalf("level moved by %d, want 1", got)
+			}
+			if got, want := after.KillValue(), before.KillValue(); got != want {
+				t.Fatalf("the lesson moved the kill value to %d, want %d", got, want)
 			}
 		})
 	}

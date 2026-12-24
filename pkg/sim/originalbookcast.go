@@ -16,29 +16,30 @@ type OriginalBookCast struct {
 	Retained  bool // the order's repeat flag (SAV-1786)
 	Countdown uint8
 	Ordered   bool
-	// Refused marks an ordered cast at pending kind 0: its way was refused and
-	// the order state asks for it again (AI-1296).
+	// Stored marks an order whose pending kind is still 0: the next group pass
+	// reads it (AI-356, R2-ENGINE-6445).
+	Stored bool
+	// Refused marks an ordered cast whose way was refused while its caster took
+	// a victim in reach: the order state asks for it again (AI-1296).
 	Refused bool
 }
 
-// ImportOriginalBookCasts admits each stored first-game wind-up as the
+// ImportOriginalBookCasts admits each stored wind-up of either game as the
 // charging book cast an engine admission leaves: paid, aimed at its unit or
 // cell, with the stored countdown, so it releases on the tick the original
-// does (SAV-1807). An ordered cast is armed as an approach, which turns, pays
-// and winds up in full once in reach. A row this build cannot run is left out
+// does (SAV-1807, R2-ENGINE-1401). An ordered cast is armed as an approach,
+// which turns, pays and winds up in full once in reach, and a stored one waits
+// as the player's own order does (storeOrder). A row this build cannot run is left out
 // and not counted: a
 // caster without a living body or that Spell in its book, an absent target, a
 // cell off the map, or a caster already holding a book cast (DIV-3328). It
 // answers how many it admitted.
 func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
-	if w.game.nativePointCasts {
-		return 0
-	}
 	w.bookCasts = slices.Clone(w.bookCasts)
 	admitted := 0
 	for _, p := range casts {
 		i := indexOfEntity(w.entities, p.Entity)
-		if i < 0 || p.Countdown == 0 && !p.Ordered {
+		if i < 0 || p.Countdown == 0 && !p.Ordered && !p.Stored {
 			continue
 		}
 		e := w.entities[i]
@@ -55,6 +56,13 @@ func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
 			c.Target, c.X, c.Y = p.Target, w.entities[t].X, w.entities[t].Y
 		}
 		if _, inside := cellIndexIn(w.bounds, c.X, c.Y); !inside {
+			continue
+		}
+		if p.Stored {
+			if w.walksToCast(e) {
+				w.storeLoadedCast(i, c.command())
+				admitted++
+			}
 			continue
 		}
 		k := 0
@@ -103,4 +111,18 @@ func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
 	}
 	w.RestoreOneShotPlayerCasts()
 	return admitted
+}
+
+// storeLoadedCast gives unit i the stored book cast order c of a LOAD: what
+// runs ends first, and the next group pass reads the order.
+func (w *World) storeLoadedCast(i int, c Command) {
+	e := &w.entities[i]
+	if e.HasTarget {
+		w.routes = slices.Clone(w.routes)
+		w.routes[i] = nil
+		e.clearTarget()
+	}
+	e.clearPendingAttack()
+	e.PendingOrder = pendingCast(c)
+	w.storeOrder(i, c)
 }

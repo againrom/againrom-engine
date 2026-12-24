@@ -210,10 +210,14 @@ func secondFormKeeps(w *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, err
 	return keeps, err
 }
 
-// secondTownKeeps is each town actor's command block from the Order his
-// record holds (R2-ENGINE-6253, R2-ENGINE-6254).
+// secondTownKeeps is each town actor's command block: the one his mission
+// left, with the Order his record holds (R2-ENGINE-6253, R2-ENGINE-6254).
 func secondTownKeeps(_ *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, error) {
 	keeps := sav.ProfileKeeps{Commands: map[uint32]sav.CommandKeep{}}
+	left, err := townCommands(doc)
+	if err != nil {
+		return keeps, err
+	}
 	for i := range doc.Objects {
 		r := &doc.Objects[i]
 		if r.Class != "Human" && r.Class != "Unit" {
@@ -227,9 +231,36 @@ func secondTownKeeps(_ *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, err
 		if err != nil {
 			return keeps, err
 		}
-		keeps.Commands[identity] = sav.CommandKeep{Loaded: sav.CommandOfOrder(order), Post: binary.LittleEndian.Uint16(order)}
+		k := sav.CommandKeep{Loaded: sav.CommandOfOrder(order), Post: binary.LittleEndian.Uint16(order)}
+		if command := left[uint16(i+1)]; len(command) == len(k.Loaded) {
+			k.Loaded = sav.CommandWithOrder(command, order)
+			k.AutoSpell, k.CommandStrike = sav.CommandCurrent(command)
+		}
+		keeps.Commands[identity] = k
 	}
 	return keeps, nil
+}
+
+// townCommands is the command block a mission left each member of a town
+// document, by his record.
+func townCommands(doc *sav.DocumentData) (map[uint16][]byte, error) {
+	a, err := readCurrentActions(doc)
+	if err != nil || a == nil {
+		return nil, err
+	}
+	objects := map[sim.EntityID]uint16{}
+	for _, b := range a.Bindings {
+		if !b.Structure && !b.Missing {
+			objects[b.ID] = b.Object
+		}
+	}
+	out := map[uint16][]byte{}
+	for _, p := range a.Party {
+		if p.City != nil && len(p.City.Command) != 0 {
+			out[objects[p.Entity]] = p.City.Command
+		}
+	}
+	return out, nil
 }
 
 // secondActorRecords is each actor's record in doc by the current action
@@ -307,80 +338,106 @@ func secondCommands(w *sim.World, doc *sav.DocumentData) (map[uint32]sav.Command
 		return nil, err
 	}
 	key := func(id sim.EntityID) uint32 { return secondActorKey(records, id) }
-	prepared := map[sim.EntityID]sim.PreparedCast{}
-	for _, c := range w.PreparedCasts() {
-		if prepared[c.Target].Clock <= c.Clock {
-			prepared[c.Target] = c
-		}
-	}
-	_, orders, _ := w.SavedGroups()
-	byActor := map[sim.EntityID]sim.SavedActorOrder{}
-	for _, o := range orders {
-		byActor[o.Entity] = o
-	}
-	loaded := map[sim.EntityID]sim.SavedCommand{}
-	for _, row := range w.SavedCommands() {
-		loaded[row.Entity] = row
-	}
-	held := func(id sim.EntityID, row sim.SavedCommand) {
-		for _, ref := range row.Refs {
-			var to uint32
-			if ref.Spell == 0 {
-				to = key(ref.Entity)
-			} else if spells, ok := savedObjectRefs(records[id], "Spells"); ok {
-				if at := int(ref.Spell); at <= len(spells) && spells[at-1] != 0 && int(spells[at-1]) <= len(doc.Objects) {
-					to, _ = savedStructureValue(&doc.Objects[spells[at-1]-1], "This")
-				}
-			}
-			if to != 0 {
-				sav.PutCommandRef(row.Bytes, int(ref.Slot), to)
+	source := newSecondCommandSource(w, key, func(id sim.EntityID, slot uint16) (to uint32) {
+		if spells, ok := savedObjectRefs(records[id], "Spells"); ok {
+			if at := int(slot); at <= len(spells) && spells[at-1] != 0 && int(spells[at-1]) <= len(doc.Objects) {
+				to, _ = savedStructureValue(&doc.Objects[spells[at-1]-1], "This")
 			}
 		}
-	}
+		return to
+	})
 	out := map[uint32]sav.CommandKeep{}
 	// A body in the dead list keeps what the LOAD held.
-	for id, row := range loaded {
+	for id, row := range source.loaded {
 		e, entity := w.Entity(id)
 		if identity := key(id); identity != 0 && (!entity || row.Body && !e.Alive()) {
-			held(id, row)
+			source.resolve(id, row)
 			out[identity] = sav.CommandKeep{Loaded: row.Bytes, Ordered: row.Ordered, Body: true}
 		}
 	}
 	for _, e := range w.EntityView() {
-		identity := key(e.ID)
-		if identity == 0 || out[identity].Body {
-			continue
+		if identity := key(e.ID); identity != 0 && !out[identity].Body {
+			out[identity] = source.keep(e)
 		}
-		c := sav.CommandKeep{Reach: e.Reach, Post: uint16(uint8(e.PostX)) | uint16(uint8(e.PostY))<<8}
-		c.AutoSpell = uint8(e.AutoSpell)
-		c.AreaHits, c.CellMove = e.AreaHitCount, e.CellMoveWord
-		c.Range, _ = w.CommandRange(e.ID)
-		c.Detector = &e.SeeInvisible
-		c.Pickup = secondCollectOrder(e.PendingOrder)
-		c.PreparedSpell, c.PreparedAt = uint8(prepared[e.ID].Spell), prepared[e.ID].Clock
-		o, ordered := byActor[e.ID]
-		c.Order = ordered
-		if k := o.Strike; k != (sim.SavedStrike{}) {
-			c.Struck, c.Stamp, c.Clock, c.Away = true, k.CommandStamp(), k.Clock, k.Away
-			if k.Attacker != 0 {
-				c.Striker = key(k.Attacker)
-			}
-		}
-		if row, ok := loaded[e.ID]; ok {
-			c.Loaded, c.Ordered, c.Posted = row.Bytes, row.Ordered, row.Posted
-			if k := o.Strike; c.Struck {
-				if !k.Stamped {
-					c.Stamp = binary.LittleEndian.Uint16(row.Bytes[0x16:])
-				}
-				if k.Held && k.Attacker == 0 && k.Clock == binary.LittleEndian.Uint32(row.Bytes[0x98:]) {
-					c.Striker = binary.LittleEndian.Uint32(row.Bytes[0x94:])
-				}
-			}
-			held(e.ID, row)
-		}
-		out[identity] = c
 	}
 	return out, nil
+}
+
+// secondCommandSource is what w holds of its actors' command blocks: the last
+// cast prepared at each, its order and the block a LOAD held. key and spell
+// are the record keys of an actor and of a Spell in an actor's own book.
+type secondCommandSource struct {
+	w        *sim.World
+	key      func(sim.EntityID) uint32
+	spell    func(id sim.EntityID, slot uint16) uint32
+	prepared map[sim.EntityID]sim.PreparedCast
+	orders   map[sim.EntityID]sim.SavedActorOrder
+	loaded   map[sim.EntityID]sim.SavedCommand
+}
+
+func newSecondCommandSource(w *sim.World, key func(sim.EntityID) uint32, spell func(sim.EntityID, uint16) uint32) secondCommandSource {
+	s := secondCommandSource{w: w, key: key, spell: spell, prepared: map[sim.EntityID]sim.PreparedCast{},
+		orders: map[sim.EntityID]sim.SavedActorOrder{}, loaded: map[sim.EntityID]sim.SavedCommand{}}
+	for _, c := range w.PreparedCasts() {
+		if s.prepared[c.Target].Clock <= c.Clock {
+			s.prepared[c.Target] = c
+		}
+	}
+	_, orders, _ := w.SavedGroups()
+	for _, o := range orders {
+		s.orders[o.Entity] = o
+	}
+	for _, row := range w.SavedCommands() {
+		s.loaded[row.Entity] = row
+	}
+	return s
+}
+
+// resolve writes the key each reference slot of actor id's loaded block names.
+func (s secondCommandSource) resolve(id sim.EntityID, row sim.SavedCommand) {
+	for _, ref := range row.Refs {
+		to := uint32(0)
+		if ref.Spell == 0 {
+			to = s.key(ref.Entity)
+		} else {
+			to = s.spell(id, ref.Spell)
+		}
+		if to != 0 {
+			sav.PutCommandRef(row.Bytes, int(ref.Slot), to)
+		}
+	}
+}
+
+// keep is the command of the living actor e.
+func (s secondCommandSource) keep(e sim.Entity) sav.CommandKeep {
+	c := sav.CommandKeep{Reach: e.Reach, Post: uint16(uint8(e.PostX)) | uint16(uint8(e.PostY))<<8}
+	c.AutoSpell = uint8(e.AutoSpell)
+	c.AreaHits, c.CellMove = e.AreaHitCount, e.CellMoveWord
+	c.Range, _ = s.w.CommandRange(e.ID)
+	c.Detector = &e.SeeInvisible
+	c.Pickup = secondCollectOrder(e.PendingOrder)
+	c.PreparedSpell, c.PreparedAt = uint8(s.prepared[e.ID].Spell), s.prepared[e.ID].Clock
+	o, ordered := s.orders[e.ID]
+	c.Order = ordered
+	if k := o.Strike; k != (sim.SavedStrike{}) {
+		c.Struck, c.Stamp, c.Clock, c.Away = true, k.CommandStamp(), k.Clock, k.Away
+		if k.Attacker != 0 {
+			c.Striker = s.key(k.Attacker)
+		}
+	}
+	if row, ok := s.loaded[e.ID]; ok {
+		c.Loaded, c.Ordered, c.Posted = row.Bytes, row.Ordered, row.Posted
+		if k := o.Strike; c.Struck {
+			if !k.Stamped {
+				c.Stamp = binary.LittleEndian.Uint16(row.Bytes[0x16:])
+			}
+			if k.Held && k.Attacker == 0 && k.Clock == binary.LittleEndian.Uint32(row.Bytes[0x98:]) {
+				c.Striker = binary.LittleEndian.Uint32(row.Bytes[0x94:])
+			}
+		}
+		s.resolve(e.ID, row)
+	}
+	return c
 }
 
 // secondCollectOrder is the collect order p in the second game's command, nil

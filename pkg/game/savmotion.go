@@ -119,7 +119,7 @@ func collectOrderCell(record *sav.DocumentRecordData, command []byte) (sim.CellP
 }
 
 // importRecordedWalks hands the World the order code, patrol ring, step, walk,
-// pursuit and collect order of each actor in a held document's records (R2-ENGINE-3080). A held
+// pursuit, collect order and book casts of each actor in a held document's records (R2-ENGINE-3080). A held
 // document gives the actors no motion of their own: they go on as native
 // movers from these words.
 func importRecordedWalks(ms *Mission, held *heldDocument) error {
@@ -135,6 +135,8 @@ func importRecordedWalks(ms *Mission, held *heldDocument) error {
 		return nil // Ambiguous keys name no target; the actors stand.
 	}
 	var rows []sim.RecordedWalk
+	var casts []sim.OriginalBookCast
+	spells := savedSpellIDs(held.doc)
 	for _, binding := range view.Actors {
 		record := &held.doc.Objects[binding.ObjectIndex-1]
 		command, commandErr := savedMotionRaw(record, "URaw184", 184)
@@ -150,9 +152,15 @@ func importRecordedWalks(ms *Mission, held *heldDocument) error {
 		}
 		row.Target, _ = keys.Resolve(binary.LittleEndian.Uint32(command[0xc:]))
 		row.Sack, row.Collects = collectOrderCell(record, command)
+		if phase, err := savedMotionRaw(record, "U58", 4); err == nil {
+			var own []sim.OriginalBookCast
+			own, row.CastWait = savedCastsOf(record, binding.EntityID, row.Order, motion.ActorAction, binary.LittleEndian.Uint32(phase), command, keys, spells)
+			casts = append(casts, own...)
+		}
 		rows = append(rows, row)
 	}
 	ms.World.ImportRecordedWalks(rows)
+	ms.World.ImportOriginalBookCasts(casts)
 	return nil
 }
 

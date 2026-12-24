@@ -64,12 +64,12 @@ func spelllessAttackRun(w *World) spelllessAttack {
 	return got
 }
 
-// TestASpelllessSpellWeaponMageAttacksWithoutACast: a first-game mage whose
+// TestASpelllessSpellWeaponMageAttacksWithoutACast: a mage of either game whose
 // worn Staff holds no Spell attacks without a cast: the wind-up is a
 // physical one, no mana is spent and no spell reaches the victim, whose
 // fixture blow does no damage (MAGIC-379, MAGIC-AUTOCAST-020). Controls: the
-// same Staff holding its Spell casts and hurts; in the second game the
-// Spell-less Staff casts as before.
+// same Staff holding its Spell casts and hurts, and in the second game the
+// Spell-less Staff of an older SAVE does once BuildWornWeaponSpells gave it one.
 func TestASpelllessSpellWeaponMageAttacksWithoutACast(t *testing.T) {
 	got := spelllessAttackRun(spelllessWorld(t, spelllessStaff(false), false))
 	if got.casting || !got.charging || got.mana != 100 || got.hurt {
@@ -79,18 +79,29 @@ func TestASpelllessSpellWeaponMageAttacksWithoutACast(t *testing.T) {
 	if !held.casting || held.charging || !held.hurt {
 		t.Fatalf("control, Staff holding its Spell: %+v, want a cast that hurts", held)
 	}
-	second := spelllessAttackRun(spelllessWorld(t, spelllessStaff(false), true))
-	if !second.casting || !second.hurt {
+	if second := spelllessAttackRun(spelllessWorld(t, spelllessStaff(false), true)); second.casting || second.hurt {
+		t.Fatalf("second game, Spell-less Staff: %+v, want no cast", second)
+	}
+	older := spelllessWorld(t, spelllessStaff(false), true)
+	older.BuildWornWeaponSpells()
+	if second := spelllessAttackRun(older); !second.casting || !second.hurt {
 		t.Fatalf("control, second game: %+v, want a cast that hurts", second)
 	}
 }
 
 // TestASpelllessSpellWeaponWornAgainCasts: the Staff taken off holds no Spell
 // in the pack; worn again it holds a new Spell built from its Effect and the
-// mage's attack is the cast (ITEM-187). Control: before the re-equip the
-// same mage does not cast.
+// mage's attack is the cast (ITEM-187, R2-ENGINE-5709), in both games.
+// Control: before the re-equip the same mage does not cast.
 func TestASpelllessSpellWeaponWornAgainCasts(t *testing.T) {
-	w := spelllessWorld(t, spelllessStaff(false), false)
+	for _, second := range []bool{false, true} {
+		spelllessWornAgain(t, second)
+	}
+}
+
+func spelllessWornAgain(t *testing.T, second bool) {
+	t.Helper()
+	w := spelllessWorld(t, spelllessStaff(true), second)
 	w.unequip(0, 1)
 	stacks := w.carried[0]
 	staff := stacks[len(stacks)-1]
@@ -105,7 +116,7 @@ func TestASpelllessSpellWeaponWornAgainCasts(t *testing.T) {
 	if got := spelllessAttackRun(w); !got.casting || !got.hurt {
 		t.Fatalf("worn again: %+v, want a cast that hurts", got)
 	}
-	if control := spelllessAttackRun(spelllessWorld(t, spelllessStaff(false), false)); control.casting {
+	if control := spelllessAttackRun(spelllessWorld(t, spelllessStaff(false), second)); control.casting {
 		t.Fatal("control: the Spell-less Staff cast before the re-equip")
 	}
 }

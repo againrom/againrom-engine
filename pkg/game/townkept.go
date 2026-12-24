@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -32,6 +33,37 @@ const (
 	townBuiltDone     = siegeHireU136
 	townBuiltDeadline = 0
 )
+
+// townBuiltActor is the carrier of an actor the town built.
+func townBuiltActor() *mapload.KeptActor {
+	return &mapload.KeptActor{State: townBuiltState, Done: townBuiltDone, Deadline: townBuiltDeadline, Built: true}
+}
+
+// holdKillValue makes m hold value, the kill value he had before a lesson
+// changed his experience: no lesson computes it (HERO-216, R2-ENGINE-4957). A
+// member the town built has his constructor's until then.
+func holdKillValue(m *mapload.PartyMember, value int32) {
+	k := m.Kept.Clone()
+	if k == nil {
+		k = townBuiltActor()
+	}
+	k.KillValue, k.KillValueHeld = value, true
+	m.Kept = k
+}
+
+// withoutKillValue is k without the value a lesson made it hold, which a
+// replay of the lessons does not hold; nil for an actor the town built.
+func withoutKillValue(k *mapload.KeptActor) *mapload.KeptActor {
+	if k == nil {
+		return nil
+	}
+	out := *k
+	out.KillValue, out.KillValueHeld = 0, false
+	if reflect.DeepEqual(&out, townBuiltActor()) {
+		return nil
+	}
+	return &out
+}
 
 // currentActionRunEnd is the actor's +0x138 now: its current run end, else the
 // end an original LOAD read for an actor that has not started a run since.
@@ -125,6 +157,8 @@ type missionLeavings struct {
 	spells map[sim.EntityID]map[uint8]uint32
 	// affected are the actors an effect stands on.
 	affected map[sim.EntityID]bool
+	// commands are the second game's command blocks.
+	commands secondCommandSource
 }
 
 func newMissionLeavings(world *sim.World, state *SnapshotSAVDocument) missionLeavings {
@@ -150,6 +184,12 @@ func newMissionLeavings(world *sim.World, state *SnapshotSAVDocument) missionLea
 			}
 			left.spells[book.Entity] = slots
 		}
+	}
+	if world.NativeMovers() {
+		left.commands = newSecondCommandSource(world, func(id sim.EntityID) uint32 {
+			e, _ := world.Entity(id)
+			return e.SourceBinding.Identity
+		}, func(id sim.EntityID, slot uint16) uint32 { return left.spells[id][uint8(slot)] })
 	}
 	motions, _, _, present := world.SavedActorMotions()
 	left.present = present
@@ -178,7 +218,8 @@ func newMissionLeavings(world *sim.World, state *SnapshotSAVDocument) missionLea
 	return left
 }
 
-// motion is the carrier with the actor's Position, Mover and Order. An actor
+// motion is the carrier with the actor's Position, Mover, Order and the second
+// game's command block. An actor
 // no import gave a Position stands on the loaded terrain.
 func (l missionLeavings) motion(e sim.Entity) (*mapload.KeptActor, error) {
 	kept, err := keptFromMission(l.world, e, l.motions, l.present)
@@ -190,6 +231,13 @@ func (l missionLeavings) motion(e sim.Entity) (*mapload.KeptActor, error) {
 	}
 	l.order(kept, e)
 	l.numbers(kept, e)
+	if l.world.NativeMovers() {
+		order := kept.Order
+		if !kept.OrderPresent {
+			order = sim.ConstructorOrder()
+		}
+		kept.Command = sav.CommandLeft(order[:], l.commands.keep(e))
+	}
 	return kept, nil
 }
 
@@ -580,6 +628,9 @@ func keptFromCharacter(c sav.Character) *mapload.KeptActor {
 	keepUnnamed(k, func(field string, _ bool) []byte { return t.Fields[field] })
 	k.Built = k.State == townBuiltState && k.Done == townBuiltDone && k.Deadline == townBuiltDeadline && k.Timer == 0 &&
 		!k.MoverPresent && !k.OrderPresent && k.StaticRoute == nil && k.DynamicRoute == nil
+	if !k.Built && len(t.Command) != 0 {
+		k.Command = slices.Clone(t.Command)
+	}
 	keepLoadedNumbers(k, c)
 	if k.Built && !k.PositionPresent && k.Diary == nil && k.Unnamed == nil && !k.KillValueHeld {
 		return nil
@@ -675,7 +726,7 @@ func keepLoadedTownActors(party []mapload.PartyMember, chars []sav.Character, ta
 		}
 		if table != nil && table.ActorKindWords && chars[i].DisplayBacking&handOverBand != 0 {
 			if k == nil {
-				k = &mapload.KeptActor{State: townBuiltState, Done: townBuiltDone, Deadline: townBuiltDeadline, Built: true}
+				k = townBuiltActor()
 			}
 			k.HandedOver = true
 		}

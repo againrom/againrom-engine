@@ -3,14 +3,11 @@ package sim
 import "fmt"
 
 // WornHolder is the holder of a worn-equipment change: a World actor or a town
-// city object. It answers the profile row and stores an item's Spell where it
-// keeps it; when a change touches the Spell is the transaction's rule. The
-// slot is the one-based equipment slot the item leaves or enters. The slot
-// and container writes stay with the caller.
+// city object. It stores an item's Spell where it keeps it; when a change
+// touches the Spell is the transaction's rule, one for both games. The slot is
+// the one-based equipment slot the item leaves or enters. The slot and
+// container writes stay with the caller.
 type WornHolder interface {
-	// KeepsWeaponSpell is the second game's row: a Weapon keeps its Spell
-	// when taken off, and an equip builds none.
-	KeepsWeaponSpell() bool
 	// DropWeaponSpell stores item as holding no Spell.
 	DropWeaponSpell(slot int, item *ItemInstance) bool
 	// BuildWeaponSpell gives item the Spell an equip builds from its
@@ -18,28 +15,28 @@ type WornHolder interface {
 	BuildWeaponSpell(slot int, item *ItemInstance) bool
 }
 
-// TakeOffWorn is item leaving equipment slot slot of h. In the first game
-// removal deletes a classed Weapon's Spell (ITEM-187, ITEM-DEATH-012), and the
-// next equip builds a new one. It returns the item to place and false when
+// TakeOffWorn is item leaving equipment slot slot of h. The
+// removal deletes a classed Weapon's Spell (ITEM-187, ITEM-DEATH-012,
+// R2-ENGINE-906), and the next equip builds a new one. It returns the item to place and false when
 // the slot is no equipment slot or h refuses the Spell write; item then keeps
 // whatever h already wrote.
 func TakeOffWorn(h WornHolder, slot int, item ItemInstance) (ItemInstance, bool) {
 	if slot < 1 || slot > EquipSlots {
 		return item, false
 	}
-	if h.KeepsWeaponSpell() || item.SourceEquipment.Class != SourceWeapon || !item.SourceEquipment.Spell.Present {
+	if item.SourceEquipment.Class != SourceWeapon || !item.SourceEquipment.Spell.Present {
 		return item, true
 	}
 	ok := h.DropWeaponSpell(slot, &item)
 	return item, ok
 }
 
-// WearWorn is item entering equipment slot slot of h. In the first game an
-// equip builds a Weapon's Spell when it holds none, for any owner (ITEM-187);
-// a script hand-over, a join and a SAVE build nothing (ITEM-212). It returns
+// WearWorn is item entering equipment slot slot of h. An equip
+// builds a Weapon's Spell when it holds none, for any owner (ITEM-187,
+// R2-ENGINE-5709); a script hand-over, a join and a SAVE build nothing (ITEM-212). It returns
 // the item to place and whether a Spell was built.
 func WearWorn(h WornHolder, slot int, item ItemInstance) (ItemInstance, bool) {
-	if slot < 1 || slot > EquipSlots || h.KeepsWeaponSpell() || item.Empty() || item.SourceEquipment.Spell.Present {
+	if slot < 1 || slot > EquipSlots || item.Empty() || item.SourceEquipment.Spell.Present {
 		return item, false
 	}
 	built := h.BuildWeaponSpell(slot, &item)
@@ -52,8 +49,6 @@ type worldWornHolder struct {
 	w *World
 	i int
 }
-
-func (h worldWornHolder) KeepsWeaponSpell() bool { return h.w.game.weaponSpell == weaponSpellKept }
 
 func (h worldWornHolder) DropWeaponSpell(_ int, item *ItemInstance) bool {
 	return h.w.replaceObjectSpell(item, SourceItemSpell{})
@@ -105,6 +100,15 @@ func (w *World) takeOffWorn(i, slot int, item *ItemInstance) bool {
 	var ok bool
 	*item, ok = TakeOffWorn(worldWornHolder{w, i}, slot, *item)
 	return ok
+}
+
+// BuildWornWeaponSpells gives every worn Weapon that holds no Spell the one
+// its equip builds: a SAVE of the second game this engine wrote before it built
+// that Spell holds such Weapons.
+func (w *World) BuildWornWeaponSpells() {
+	for i := range w.entities {
+		w.wearWorn(i, slotWeapon+1)
+	}
 }
 
 // wearWorn is WearWorn for the item actor i wears in slot, after the route

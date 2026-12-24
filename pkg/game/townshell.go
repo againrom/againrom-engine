@@ -521,7 +521,9 @@ func (t *townScreen) trainHeroSkillValues(slot int) string {
 	if !t.sess.Town.spend(lesson.price) {
 		return fmt.Sprintf("training costs %d", lesson.price)
 	}
+	value := m.KillValue()
 	lesson.learn()
+	holdKillValue(m, value)
 	if t.room == roomSchool {
 		// TOWN-379: an admitted purchase arms the animation; a refusal
 		// leaves any running animation alone.
