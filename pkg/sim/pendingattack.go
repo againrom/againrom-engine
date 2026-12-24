@@ -158,21 +158,19 @@ func (w *World) pendingAttackValid(i int) bool {
 	return at >= 0 && at != i && w.entities[at].OrdinaryTargetable() && !w.entities[at].OffMap && !w.invisibleToActor(i, at) && !w.targetVetoed(i, at)
 }
 
-func (w *World) takePendingAttacks() {
-	for i := range w.entities {
-		e := &w.entities[i]
-		if !e.HasPendingAttackTarget || !e.Alive() || e.OffMap {
-			continue
-		}
-		if !w.pendingAttackValid(i) {
-			e.clearPendingAttack()
-			continue
-		}
-		if !e.atLoadTurn() {
-			continue
-		}
-		w.copyQueuedVictim(i, e.PendingAttackTarget, e.PendingAttackTargetKind)
+func (w *World) takePendingAttack(i int) {
+	e := &w.entities[i]
+	if !e.HasPendingAttackTarget || !e.Alive() || e.OffMap {
+		return
 	}
+	if !w.pendingAttackValid(i) {
+		e.clearPendingAttack()
+		return
+	}
+	if !e.atLoadTurn() {
+		return
+	}
+	w.copyQueuedVictim(i, e.PendingAttackTarget, e.PendingAttackTargetKind)
 }
 
 func (w *World) pendingAttackFault() error {

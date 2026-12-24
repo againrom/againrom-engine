@@ -444,7 +444,7 @@ func humanProtection(spirit, word int32) int32 {
 }
 
 // clearMoved is clearFelled after an effect moved body i. A body whose fall
-// had run out before (waits) is left to the decay pass, whose teardown also
+// had run out before (waits) is left to its own step, whose teardown also
 // frees its cells and ends its effects (MOVE-133, R2-ENGINE-1790).
 func (w *World) clearMoved(i int, waits bool) {
 	if !waits {
@@ -564,6 +564,13 @@ func (w *World) effectDelta(target EntityID, kind EffectKind) int32 {
 // attachEffect applies, refreshes, or replaces one effect using the decoded
 // same-id and Bless/Curse annihilation rules.
 func (w *World) attachEffect(target, caster EntityID, rule SpellRule, kind EffectKind, magnitude int32, duration uint16, mode EffectMode) bool {
+	if w.walk.on {
+		defer func() {
+			if at, held := effectIndex(w.attached, target, rule.ID); held && w.attached[at].Remaining == duration {
+				w.walk.attached = append(w.walk.attached, attachedKey{target, rule.ID})
+			}
+		}()
+	}
 	ti := indexOfEntity(w.entities, target)
 	if ti < 0 || kind == EffectNone && !secondBlankCurse(w.spellRow(), rule) {
 		return false
@@ -735,18 +742,21 @@ func (w *World) expireBodyAttachments(id EntityID) {
 	}
 }
 
-// stepAttachedEffects is the timer pass, on a fallen unit as on a living one.
+// stepAttachedEffects is unit id's timer pass, fallen or living.
 // A continuous effect pulses while its counter divides by 8, above 9600 too,
 // where the counter then stands still; a counter of 0 wraps to 65535
 // (MAGIC-304, MAGIC-464, R2-ENGINE-1165, R2-ENGINE-1534, R2-ENGINE-4700).
-func (w *World) stepAttachedEffects() {
-	for i := 0; i < len(w.attached); {
+func (w *World) stepAttachedEffects(id EntityID) {
+	first, _ := effectIndex(w.attached, id, 0)
+	for i := first; i < len(w.attached) && w.attached[i].Target == id; {
 		e := &w.attached[i]
 		if m := w.motionFor(e.Target); m != nil && m.Current && m.ActorAction == 0x10 {
 			i++
 			continue
 		}
-		if !effectIsTimed(e.Mode) {
+		// Only the record just laid waits, the first of its spell; another
+		// copy a load brought runs on.
+		if !effectIsTimed(e.Mode) || w.walk.waits(*e) && i == attachedIndex(w.attached, e.Target, e.Spell, 0) {
 			i++
 			continue
 		}

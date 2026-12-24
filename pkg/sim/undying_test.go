@@ -146,8 +146,8 @@ func TestHealthBelowIsStrict(t *testing.T) {
 }
 
 // Setting the state on a unit that has already taken the death transition
-// changes nothing; clearing it on a living unit at negative health runs that
-// transition in the same pass, to the stage the same blow gives a plain unit.
+// changes nothing; clearing it on a living unit at negative health fells it, to
+// the stage the same blow gives a plain unit once each has made its own step.
 func TestSetUndyingOnTheDeadAndClearingAtNegativeHealth(t *testing.T) {
 	w := undyingWorld(t)
 	Step(w, []Command{Damage(1, 40)})
@@ -168,6 +168,7 @@ func TestSetUndyingOnTheDeadAndClearingAtNegativeHealth(t *testing.T) {
 		t.Fatalf("undying unit at %d: alive %v decay %d", e.HP, e.Alive(), e.Decay)
 	}
 	w.setUndying(i, false)
+	Step(w, nil)
 	if e := w.entities[i]; e.Alive() || e.Decay != plain {
 		t.Fatalf("cleared at %d: alive %v decay %d, the plain unit's %d", e.HP, e.Alive(), e.Decay, plain)
 	}

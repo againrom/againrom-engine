@@ -80,6 +80,8 @@ func TestTheDamageLadderIsWalkedRungByRung(t *testing.T) {
 	}
 
 	w := dmgCorridor(t, 100, 100)
+	// The teardown takes one health on an even whole tick alone.
+	w.fullTick = 1
 	for k, rung := range rungs {
 		Step(w, []Command{{Kind: KindDamage, Entity: 1, X: 10}})
 		e := occEntity(t, w, 1)

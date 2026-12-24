@@ -152,7 +152,7 @@ func TestComputerSupportVictimHold(t *testing.T) {
 // first game that sleeps casts nothing (AI-WITHDRAW-026).
 func TestTheCommandsMeetTheSupportCastAndTheRefill(t *testing.T) {
 	before := func(w *World) {
-		r := &stepRun{phase: tickClocks[w.game.tickClock].phase(w), standing: map[EntityID]bool{}}
+		r := &stepRun{phase: tickClocks[w.game.tickClock].phase(w)}
 		for _, p := range stepOrder {
 			if p == passCommands {
 				return

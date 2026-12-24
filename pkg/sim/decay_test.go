@@ -223,9 +223,8 @@ func TestTheStageIsTheLadderOfHealthAndNeverFalls(t *testing.T) {
 	}{
 		// The four rungs are asked AT their thresholds and one short of each, so
 		// a threshold moved by one is a case here rather than a number nothing
-		// measures. Damage d leaves health 100-d, and the walk takes one more on
-		// the tick of the fall only when that tick is a walk tick — it is not
-		// here, the kill landing on tick 0.
+		// measures. Damage d leaves health 100-d; the teardown takes one more on
+		// an even whole tick, which this one is not.
 		{"felled shallow, still at the first stage", 101, DecayFallen},
 		{"one short of the first threshold", 109, DecayFallen},
 		{"at the first threshold exactly", 110, DecayFallen},
@@ -238,6 +237,7 @@ func TestTheStageIsTheLadderOfHealthAndNeverFalls(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := dcWorld(t, dcEnt(1, 1, 1, 0))
+			w.fullTick = 1
 			Step(w, []Command{{Kind: KindDamage, Entity: 1, X: tc.dmg}})
 			if got := occEntity(t, w, 1); got.Decay != tc.stage {
 				t.Errorf("health %d puts the body at stage %d, want %d", got.HP, got.Decay, tc.stage)

@@ -16,7 +16,6 @@ const (
 	passRecount
 	// passWorld is the world phase of the World's clock.
 	passWorld
-	passStanding
 	passMarks
 	// passStarted notes the casts that stood before the group pass and the
 	// commands; passHeld finds the ones begun since.
@@ -26,30 +25,19 @@ const (
 	passScriptCasts
 	passBuildingCasts
 	passWorldEffects
-	passActorEffects
-	passPickups
-	passPendingOrders
-	passTurns
-	passCasts
-	passAutoCasts
-	passOrders
-	passWalk
-	passStrikes
+	// passUnits is the walk of the units, each whole (unitOrder).
+	passUnits
 	passClose
 )
 
 // stepOrder is the step of both games (AI-371, SESS-283, R2-ENGINE-4980,
 // R2-ENGINE-5136): the group turn or the world phase, the commands, the bodies
-// that cast for a script or a building, the areas, then the actors, whose
-// effects precede their orders.
+// that cast for a script or a building, the areas (MOVE-473), then the units.
 var stepOrder = []stepPass{
-	passRecount, passStanding, passMarks, passStarted,
+	passRecount, passMarks, passStarted,
 	passScript, passGroups, passCellMoves, passBuildings, passWorld,
 	passCommands, passHeld,
-	passScriptCasts, passBuildingCasts, passWorldEffects, passActorEffects,
-	passPickups, passPendingOrders,
-	passTurns, passCasts, passAutoCasts,
-	passOrders, passWalk, passStrikes, passClose,
+	passScriptCasts, passBuildingCasts, passWorldEffects, passUnits, passClose,
 }
 
 // stepRun is what the passes of one step hand to each other. None of it
@@ -60,10 +48,7 @@ type stepRun struct {
 	obs         *castObs
 	withdrawals *withdrawalObs
 	// phase is the place in the cycle the step began at.
-	phase int32
-	// standing names the actors whose death this step still has to award.
-	standing      map[EntityID]bool
-	pickedUp      []EntityID
+	phase         int32
 	buildingCasts []scriptCast
 	// started holds the book casts that stood at passStarted, and dueMarked
 	// tells that the pass marked the pending script casts it found. deliveries
@@ -72,11 +57,9 @@ type stepRun struct {
 	dueMarked  bool
 	deliveries int
 	// held names the casters whose cast does not advance in this step.
-	held         map[EntityID]bool
-	released     map[EntityID]bool
-	claimed      map[EntityID]bool
-	retreatHolds []bool
-	cellHeld     []bool
+	held map[EntityID]bool
+	// claimed names the units a command of the step owns.
+	claimed map[EntityID]bool
 }
 
 func (w *World) runStepPass(p stepPass, r *stepRun) {
@@ -113,20 +96,12 @@ func (w *World) runStepPass(p stepPass, r *stepRun) {
 		}
 	case passWorld:
 		tickClocks[w.game.tickClock].worldPhase(w)
-	case passStanding:
-		// It stands before the script, so a health the script clears below zero
-		// starts a death this step awards.
+	case passMarks:
 		// A world with no layer here has nothing to recompute for one first
 		// present later in the step.
 		if len(w.effects) == 0 && len(w.areaCosts) == 0 {
 			w.areaCostLive = true
 		}
-		for i := range w.entities {
-			if !w.entities[i].Dead() {
-				r.standing[w.entities[i].ID] = true
-			}
-		}
-	case passMarks:
 		// The marks age before any pass sets one, so a mark stands its full
 		// life in steps.
 		w.decaySpellEffects()
@@ -153,44 +128,11 @@ func (w *World) runStepPass(p stepPass, r *stepRun) {
 		// (MAGIC-POISONPHASE-159). Root and append order determine whether a
 		// released child runs this pass.
 		w.stepSavedWorldEffects(r.obs)
-	case passActorEffects:
-		w.stepAttachedEffects()
-	case passPickups:
-		r.pickedUp = w.stepSackPickups(r.obs)
-	case passPendingOrders:
-		// A cast begun from the queue counts its wind-up from the next step, as
-		// one begun by a command does (R2-ENGINE-1262, MAGIC-CASTTICK-030).
-		before := slices.Clone(w.bookCasts)
-		w.takePendingOrders(r.pickedUp)
-		r.held = unionOfClaims(r.held, w.castsBegunSince(before))
-	case passTurns:
-		// An active turn takes the actor's one advance of the step before any
-		// cast winds up.
-		w.advanceTurns()
-	case passCasts:
-		// released names the casts that ended in this step: it keeps the
-		// automatic cast away and holds recovery still for the release step.
-		// A command's claim keeps only the automatic cast away.
-		r.released = w.stepBookCasts(r.obs, r.held)
-		r.released = unionOfClaims(r.released, w.stepScrollCasts(r.obs, r.held))
-		r.claimed = unionOfClaims(r.released, r.claimed)
-	case passAutoCasts:
-		// An explicit attack or cast owns the actor and makes every automatic
-		// candidate lose without cost or queueing (autoCastMoment).
-		w.stepAutoCasts(r.claimed)
-	case passOrders:
+	case passUnits:
 		if r.tr != nil {
 			r.tr.Won, r.tr.Lost, r.tr.Outcome = w.won, w.lost, w.outcome
 		}
-		w.stepPickupCompletions(r.pickedUp)
-		r.retreatHolds = w.stepRetreatExecutors()
-		w.pruneStructureUses()
-		w.takePendingAttacks()
-		w.syncFootprints()
-	case passWalk:
-		w.walkPass(r)
-	case passStrikes:
-		w.strikePass(r)
+		w.walkUnits(r)
 	case passClose:
 		w.closeStep(r)
 	}

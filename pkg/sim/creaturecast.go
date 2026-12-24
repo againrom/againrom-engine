@@ -285,7 +285,7 @@ func (w *World) crossingDefersCast(i int) bool {
 
 // startEngageCast begins an engage-drawn cast that admission accepts. A caster
 // whose crossing defers the cast arms it instead and walks the crossing out;
-// stepBookCasts starts the armed cast at the cell centre.
+// stepBookCast starts the armed cast at the cell centre.
 func (w *World) startEngageCast(r castRequest) bool {
 	if w.crossingDefersCast(r.caster) {
 		return w.armCreatureCast(r)

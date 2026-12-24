@@ -112,6 +112,10 @@ type routeScratch struct {
 	cells    int
 	// claims is each entity's counted step claim (syncClaim).
 	claims []stepClaim
+	// bodies is each entity's counted cells (syncBody). stale tells that
+	// other units may have moved, fallen or joined since they were read.
+	bodies []planeBody
+	stale  bool
 	// missed is set when the last search's goal stayed unlabelled, and sub
 	// is the substitute it settled for then, the zero cell when it took
 	// none; the next search's reset clears both.
@@ -193,22 +197,85 @@ func (s *routeScratch) occupy(w *World) {
 		s.occ[i] = 0
 	}
 	s.claims = append(s.claims[:0], make([]stepClaim, len(w.entities))...)
+	s.bodies = append(s.bodies[:0], make([]planeBody, len(w.entities))...)
 	for j := range w.entities {
-		e := &w.entities[j]
 		s.syncClaim(w, j)
-		if m := w.motionFor(e.ID); m != nil && m.Current {
-			continue
-		}
-		if !counted(e) {
-			continue
-		}
-		s.addFootprint(w, e.Domain.layer(), e.TokenSize, e.X, e.Y, 1)
-		// A stepping mover holds both cells of its step (heldCell).
-		if c, held := e.heldCell(); held {
-			s.addFootprint(w, e.Domain.layer(), e.TokenSize, c.x, c.y, 1)
-		}
+		s.syncBody(w, j)
 	}
 	w.occupySavedMotions(s)
+	s.stale = false
+}
+
+// planeBody is what the plane counts of one entity: its cell and, while it
+// steps, the other cell of its step (heldCell). A loaded mover counts by its
+// own words (occupySavedMotions).
+type planeBody struct {
+	id     EntityID
+	loaded bool
+	n      uint8
+	at     [2]cell
+	layer  int
+	side   uint8
+}
+
+func (w *World) planeBodyOf(i int) planeBody {
+	e := &w.entities[i]
+	if m := w.motionFor(e.ID); m != nil && m.Current {
+		return planeBody{id: e.ID, loaded: true}
+	}
+	if !counted(e) {
+		return planeBody{id: e.ID}
+	}
+	b := planeBody{id: e.ID, n: 1, layer: e.Domain.layer(), side: e.TokenSize}
+	b.at[0] = cell{e.X, e.Y}
+	if c, held := e.heldCell(); held {
+		b.n, b.at[1] = 2, c
+	}
+	return b
+}
+
+// syncBody brings the counts to entity i's cells as they stand.
+func (s *routeScratch) syncBody(w *World, i int) {
+	was, now := s.bodies[i], w.planeBodyOf(i)
+	if was == now {
+		return
+	}
+	for _, c := range was.at[:was.n] {
+		s.addFootprint(w, was.layer, was.side, c.x, c.y, -1)
+	}
+	for _, c := range now.at[:now.n] {
+		s.addFootprint(w, now.layer, now.side, c.x, c.y, 1)
+	}
+	s.bodies[i] = now
+}
+
+// syncUnit brings the counts to entity i. It reports false when i is another
+// entity than the plane read there, or one whose loaded motion began or ended.
+func (s *routeScratch) syncUnit(w *World, i int) bool {
+	if i >= len(s.bodies) || len(s.bodies) != len(w.entities) {
+		return false
+	}
+	m := w.motionFor(w.entities[i].ID)
+	if b := &s.bodies[i]; b.id != w.entities[i].ID || b.loaded != (m != nil && m.Current) {
+		return false
+	}
+	s.syncClaim(w, i)
+	s.syncBody(w, i)
+	return true
+}
+
+// settle brings the plane to the World before unit i moves over it.
+func (s *routeScratch) settle(w *World, i int) {
+	if s.syncUnit(w, i) && (!s.stale || w.entities[i].Transit != 0) {
+		return
+	}
+	s.stale = w.savedMotion != nil
+	for k := 0; !s.stale && k < len(w.entities); k++ {
+		s.stale = !s.syncUnit(w, k)
+	}
+	if s.stale {
+		s.occupy(w)
+	}
 }
 
 // counted reports whether e stands in its layer's plane at all.
@@ -347,22 +414,6 @@ func (c stepClaim) covers(id EntityID, x, y int32) bool {
 		}
 	}
 	return false
-}
-
-// moved keeps the counts answering what a walk of the entity slice would answer:
-// an entity that has just advanced is taken off every cell of the footprint it
-// left and put on every cell of the footprint it entered.
-//
-// It is called in the same statement that moves an entity, and that is the whole
-// of the rule. The predicate answers over the entities AS THEY STAND when it is
-// asked, and Step rests on that — at index i the entities before i hold their
-// post-move cells and those after it their pre-move ones — so an index built once
-// and read all tick would answer for the top of the tick and quietly change which
-// unit wins a contended cell, and with it the digest.
-func (s *routeScratch) moved(w *World, e Entity, from, to cell) {
-	layer := e.Domain.layer()
-	s.addFootprint(w, layer, e.TokenSize, from.x, from.y, -1)
-	s.addFootprint(w, layer, e.TokenSize, to.x, to.y, 1)
 }
 
 // reset returns the plane to unlabelled by walking the touch list, so the cost

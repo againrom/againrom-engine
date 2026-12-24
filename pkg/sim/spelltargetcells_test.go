@@ -104,7 +104,7 @@ func TestStoneCurseBlankTagRecomputesUnitOnStartRenewalAndEnd(t *testing.T) {
 		e.ActorLoad.Source.ManaFloor = 1
 		if phase == "end" {
 			w.attached[0].Remaining = 1
-			w.stepAttachedEffects()
+			stepEffects(w)
 		} else if !w.attachEffect(2, 1, w.spells[0], EffectNone, 0, 3, EffectDuration) {
 			t.Fatalf("%s: no attachment", phase)
 		}
@@ -126,7 +126,7 @@ func TestStoneCurseBlankTagCallsTheSharedSourceDeriveAtBothRenewalEnds(t *testin
 		}
 	}
 	w.attached[0].Remaining = 1
-	w.stepAttachedEffects()
+	stepEffects(w)
 	if calls != 6 || len(w.attached) != 0 {
 		t.Fatalf("end calls %d, effects %v", calls, w.attached)
 	}

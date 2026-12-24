@@ -24,9 +24,10 @@ func (w *World) arenaRoundPass() {
 }
 
 // endArenaRound ends the round for reason: each human player's points are 0,
-// every living unit of his takes the health word -50, and the next round's
-// time starts (R2-ENGINE-4583, R2-ENGINE-5760). A body keeps its own health.
-// The round's own kill has no killer, so it moves no point of the next round.
+// every unit still on his list, living or falling, takes the health word -50,
+// and the next round's time starts (R2-ENGINE-4583, R2-ENGINE-5761). A living
+// one loses its killer, so the round's own kill moves no point. A falling one
+// keeps its killer, and its teardown counts in the next round.
 func (w *World) endArenaRound(reason RoundEndReason) {
 	end := RoundEnd{Reason: reason, Scores: w.PlayerScores()}
 	for _, player := range w.HumanOwners() {
@@ -34,9 +35,14 @@ func (w *World) endArenaRound(reason RoundEndReason) {
 	}
 	w.score.RoundStart = w.tick
 	for i := range w.entities {
-		if e := &w.entities[i]; e.Alive() && w.HumanOwner(e.Owner) {
+		e := &w.entities[i]
+		switch {
+		case !scriptListed(*e) || !w.HumanOwner(e.Owner):
+		case e.Alive():
 			e.clearKillCredit()
 			w.cheatKillIndex(i)
+		default:
+			w.storeUnitHealthWord(i, -50)
 		}
 	}
 	if w.castObservation != nil {

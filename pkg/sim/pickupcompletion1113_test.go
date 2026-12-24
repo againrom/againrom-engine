@@ -65,7 +65,7 @@ func TestPickup1113SavedGroupCompletionRoundTrips(t *testing.T) {
 	}
 }
 
-// TestPickup1113SavedGroupCompletionAdvancesToAcquire is stepPickupCompletions'
+// TestPickup1113SavedGroupCompletionAdvancesToAcquire is stepPickupCompletion's
 // own half of the same defect (pickupcompletion.go): it read groupState,
 // which -- like pickupCompletionGroupsFault -- only ever scans w.groups, so
 // every saved-Group world answered "no record names this pair" and forced
@@ -75,7 +75,7 @@ func TestPickup1113SavedGroupCompletionRoundTrips(t *testing.T) {
 func TestPickup1113SavedGroupCompletionAdvancesToAcquire(t *testing.T) {
 	w := pickupWorld1113(t)
 	pickupTransfer1113(t, w)
-	w.stepPickupCompletions(nil)
+	w.eachUnit(w.stepPickupCompletion)
 	if e := w.entities[0]; e.ActorState != actorStateAcquire {
 		t.Fatalf("saved Group completion did not advance to acquire: %+v", e)
 	}

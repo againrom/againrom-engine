@@ -296,6 +296,9 @@ modder or developer can notice gets no entry.
 - [BASE] When two units can speak the same dialogue page, the one that speaks is now chosen by the original's own numbers of the units.
 - [ROM2] A town save of the original now keeps the numbered groups of your party when it is loaded.
 - [BASE] A save now keeps the spells of a dead unit whose body is gone from the map.
+- [BASE] In a fight each unit now finishes its whole action before the next one starts, in the original's order: of two units about to strike at once, the first can fell the other before its blow.
+- [BASE] The experience and the count for a kill now come when the fallen unit dies for good and drops its things, as in the original, not when it first falls.
+- [ROM2] In a team game the carrier of a rune now loses it when he dies, not while he lies fallen; a hero lying fallen when an arena round ends now dies with the round.
 
 ### For map makers and modders
 

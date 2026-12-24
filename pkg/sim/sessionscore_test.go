@@ -55,7 +55,7 @@ func testRuneCarrier(t *testing.T, carrier, other uint32) {
 		return CellPoint{}, false
 	}
 	w.entities[0].X, w.entities[0].Y, w.entities[0].HP = 8, 8, -50
-	w.processNewKillCredits(map[EntityID]bool{1: true})
+	awardKills(w, 1)
 	for range runeLooseLimit {
 		w.runePass()
 	}
@@ -81,9 +81,8 @@ func TestSessionScoreByGameType(t *testing.T) {
 	heroes := []uint32{host, ally, foe}
 	kill := func(w *World, dead, killer EntityID) {
 		i := indexOfEntity(w.entities, dead)
-		standing := map[EntityID]bool{dead: true}
 		w.entities[i].HP, w.entities[i].KillCreditSource, w.entities[i].HasKillCredit = -50, killer, true
-		w.processNewKillCredits(standing)
+		awardKills(w, dead)
 	}
 	// Hero n is unit n+1; the guard is a person of the map's own Player 2, the
 	// hired man the host's.

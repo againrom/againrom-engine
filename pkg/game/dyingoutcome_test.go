@@ -8,7 +8,7 @@ import (
 
 // dyingCompanionWorld puts entity 100 inside its dying window: at hp, at the
 // stage a death starts at, with dwell ticks still owed. dwell is the number of
-// decayPass calls the window survives.
+// steps of its own the window survives.
 func dyingCompanionWorld(t *testing.T, hp int32, dwell uint16) *sim.World {
 	t.Helper()
 	return heroWorld(t, nil, nil, []sim.Entity{

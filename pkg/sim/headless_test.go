@@ -29,6 +29,15 @@ func TestHeadlessMutationSeamKeepsCanonicalLifecycleAndPlacement(t *testing.T) {
 	if err := w.HeadlessKill(2); err != nil {
 		t.Fatalf("HeadlessKill: %v", err)
 	}
+	// A kill from outside the walk is the fall; the body is torn down in its
+	// own step.
+	if fallen := w.Entities()[1]; fallen.HP != decayBonesHP || fallen.OrdinaryTargetable() || fallen.Alive() ||
+		fallen.Decay != DecayFallen || fallen.CorpseDecayed || fallen.Dwell != 0 {
+		t.Fatalf("fallen entity = HP %d alive=%v decay=%d decayed=%v dwell=%d",
+			fallen.HP, fallen.Alive(), fallen.Decay, fallen.CorpseDecayed, fallen.Dwell)
+	}
+	w.fullTick = 1
+	Step(w, nil)
 	killed := w.Entities()[1]
 	if killed.HP != decayBonesHP || killed.OrdinaryTargetable() || killed.Alive() ||
 		killed.Dying() || killed.Decay != DecayFallen || !killed.CorpseDecayed || killed.Dwell != 0 {
@@ -116,6 +125,7 @@ func TestHeadlessKillTerminalizesCanonicalFallenBodyExactlyOnce(t *testing.T) {
 				t.Fatalf("NewStockedWorld: %v", err)
 			}
 
+			w.fullTick = 1
 			before := w.Hash()
 			count, err := tc.act(w)
 			if err != nil {
@@ -124,6 +134,7 @@ func TestHeadlessKillTerminalizesCanonicalFallenBodyExactlyOnce(t *testing.T) {
 			if tc.name == "kill_player" && count != 1 {
 				t.Fatalf("first kill_player count = %d, want 1", count)
 			}
+			Step(w, nil) // the body's own step tears it down
 			got := w.Entities()[0]
 			if got.HP != decayBonesHP || got.Decay != DecayFallen || !got.CorpseDecayed || got.Dwell != 0 ||
 				got.OrdinaryTargetable() {

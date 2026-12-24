@@ -215,7 +215,7 @@ func TestATurningCastShortOfManaEndsAtTheThirdPass(t *testing.T) {
 		if !w.faceCastAim(0, w.bookCasts[0].flight()) || !w.castHeldNextTick(0, w.bookCasts[0]) {
 			t.Fatalf("second %v: a loaded step does not hold the cast", second)
 		}
-		w.stepBookCasts(nil, nil)
+		stepBooks(w, nil)
 		if len(w.bookCasts) != 1 || w.bookCasts[0].Phase != bookCharging || w.bookCasts[0].Paid || w.entities[0].Mana != full {
 			t.Fatalf("second %v: loaded step: casts %+v mana %d, want held unpaid charging", second, w.bookCasts, w.entities[0].Mana)
 		}
@@ -291,7 +291,7 @@ func TestACastReportsItsStartOnce(t *testing.T) {
 		w.castObservation = obs
 		for k := range 5 {
 			obs.held = nil
-			w.stepBookCasts(obs, nil)
+			stepBooks(w, obs)
 			if k == 2 {
 				w.savedMotion = nil
 			}

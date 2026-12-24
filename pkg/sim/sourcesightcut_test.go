@@ -51,7 +51,7 @@ func TestSightCutOnASourceBasisStopsAtZeroAndReturns(t *testing.T) {
 				t.Errorf("second %v class %d: sight under the renewed cut %d, want 0", second, class, got)
 			}
 			for k := 0; k < 8 && len(w.attached) != 0; k++ {
-				w.stepAttachedEffects()
+				stepEffects(w)
 			}
 			if len(w.attached) != 0 {
 				t.Fatalf("second %v class %d: the effect did not end", second, class)

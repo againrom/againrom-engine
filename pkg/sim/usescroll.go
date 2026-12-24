@@ -386,11 +386,11 @@ func (w *World) refundScroll(ci, k int) bool {
 	return true
 }
 
-func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map[EntityID]bool {
-	var released map[EntityID]bool
+// stepScrollCasts advances each scroll cast of unit id and reports a release.
+func (w *World) stepScrollCasts(id EntityID, obs *castObs) (released bool) {
 	for k := 0; k < len(w.scrollCasts); {
 		c := &w.scrollCasts[k]
-		if interrupted[c.Caster] {
+		if c.Caster != id {
 			k++
 			continue
 		}
@@ -547,10 +547,7 @@ func (w *World) stepScrollCasts(obs *castObs, interrupted map[EntityID]bool) map
 		if ci >= 0 && w.entities[ci].Alive() {
 			w.entities[ci].CastWait = uint16(w.castRecoveryTicks(ci, originScroll, rule))
 		}
-		if released == nil {
-			released = make(map[EntityID]bool)
-		}
-		released[state.Caster] = true
+		released = true
 	}
 	return released
 }

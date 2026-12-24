@@ -33,11 +33,11 @@ func TestOriginalEffects1161ImportNoReplayAndExpiry(t *testing.T) {
 		t.Fatal("LOAD changed saved actor")
 	}
 	w.BindSourceDerive(func(s SourceActor, _ int32, _ Rules) (SourceActor, error) { return s, nil })
-	w.stepAttachedEffects()
+	stepEffects(w)
 	if len(w.attached) != 1 || w.attached[0].Remaining != 1 || w.entities[0].HealthRegeneration != 100 || w.entities[0].SpellFX != 1 {
 		t.Fatal("timer/marker did not continue")
 	}
-	w.stepAttachedEffects()
+	stepEffects(w)
 	if len(w.attached) != 0 || w.entities[0].HealthRegeneration != 0 || binary.LittleEndian.Uint16(w.entities[0].ActorLoad.Source.Modifier[10:]) != 0 {
 		t.Fatal("nominal expiry did not reverse saved modifier")
 	}
@@ -50,7 +50,7 @@ func TestOriginalEffects1161ContinuousFrozenAndActionMask(t *testing.T) {
 		if err := w.ImportOriginalAttachedEffects([]ActiveEffect{e}); err != nil {
 			t.Fatal(err)
 		}
-		w.stepAttachedEffects()
+		stepEffects(w)
 		if remaining == 9601 {
 			if w.attached[0].Remaining != 9601 || w.entities[0].HP != 50 {
 				t.Fatal("frozen counter advanced")
@@ -61,7 +61,7 @@ func TestOriginalEffects1161ContinuousFrozenAndActionMask(t *testing.T) {
 			t.Fatal("old9 counter must not pulse before reaching8")
 		}
 		for range 8 {
-			w.stepAttachedEffects()
+			stepEffects(w)
 		}
 		if len(w.attached) != 0 || w.entities[0].HP != 49 {
 			t.Fatal("continuous expiry incorrectly unapplied")
@@ -74,7 +74,7 @@ func TestOriginalEffects1161ContinuousFrozenAndActionMask(t *testing.T) {
 	if !w.HasEffectSpell(1, 20) || !w.stoneCursed(0) {
 		t.Fatal("restored effect did not engage existing action blocker")
 	}
-	w.stepAttachedEffects()
+	stepEffects(w)
 	if w.HasEffectSpell(1, 20) || w.stoneCursed(0) {
 		t.Fatal("expired blocker remains")
 	}
@@ -87,11 +87,11 @@ func TestFirstGameContinuousPulsesAboveCeiling(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := w.entities[0].HP
-	w.stepAttachedEffects()
+	stepEffects(w)
 	if w.attached[0].Remaining != 9608 || w.entities[0].HP != before-1 {
 		t.Fatal("first pulse above ceiling did not apply once")
 	}
-	w.stepAttachedEffects()
+	stepEffects(w)
 	if w.attached[0].Remaining != 9608 || w.entities[0].HP != before-2 {
 		t.Fatal("second pulse above ceiling did not apply again")
 	}
@@ -100,7 +100,7 @@ func TestFirstGameContinuousPulsesAboveCeiling(t *testing.T) {
 	if err := w.ImportOriginalAttachedEffects([]ActiveEffect{{Target: 1, Spell: 8, Kind: EffectHealth, Mode: EffectContinuous, Magnitude: -1, Remaining: 9601}}); err != nil {
 		t.Fatal(err)
 	}
-	w.stepAttachedEffects()
+	stepEffects(w)
 	if w.attached[0].Remaining != 9601 || w.entities[0].HP != 50 {
 		t.Fatal("non-multiple above ceiling changed")
 	}
@@ -109,7 +109,7 @@ func TestFirstGameContinuousPulsesAboveCeiling(t *testing.T) {
 	if err := w.ImportOriginalAttachedEffects([]ActiveEffect{{Target: 1, Spell: 8, Kind: EffectHealth, Mode: EffectContinuous, Magnitude: -1}}); err != nil {
 		t.Fatal(err)
 	}
-	w.stepAttachedEffects()
+	stepEffects(w)
 	if len(w.attached) != 1 || w.attached[0].Remaining != 65535 || w.entities[0].HP != 49 {
 		t.Fatal("zero counter did not wrap and pulse once")
 	}
@@ -156,7 +156,7 @@ func TestOriginalEffects1161ExpiryPublishesCurrentTurnRate(t *testing.T) {
 	if w.entities[0].RotationSpeed != 25 {
 		t.Fatal("LOAD derived instead of restoring current turn rate")
 	}
-	w.stepAttachedEffects()
+	stepEffects(w)
 	if w.entities[0].ActorLoad.Source.MoverSpeed != 18 || w.entities[0].RotationSpeed != 18 {
 		t.Fatal("effect expiry left live turn rate stale", w.entities[0].ActorLoad.Source.MoverSpeed, w.entities[0].RotationSpeed)
 	}

@@ -22,8 +22,8 @@ func TestExecutorGatesReadTheAdmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	gates := map[string]bool{"stepBookCasts": true, "stepScrollCasts": true, "takePendingOrders": true, "executorProgress": true, "pendingLogicalProgress": true, "walkPass": true, "strikePass": true}
-	actorPasses := map[string]string{"walkPass": "executeMove", "strikePass": "executeStrike"}
+	gates := map[string]bool{"stepBookCast": true, "stepScrollCasts": true, "takePendingOrder": true, "executorProgress": true, "pendingLogicalProgress": true, "walkUnit": true, "strikeUnit": true}
+	actorPasses := map[string]string{"walkUnit": "executeMove", "strikeUnit": "executeStrike"}
 	stepBodies := map[string]bool{"stepWorld": true, "runStepPass": true, "closeStep": true}
 	views := map[string]bool{"executorProgress": true, "pendingLogicalProgress": true}
 	seen := map[string]bool{}

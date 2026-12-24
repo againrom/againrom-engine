@@ -1,9 +1,6 @@
 package sim
 
-import (
-	"fmt"
-	"slices"
-)
+import "fmt"
 
 const (
 	PendingNone uint8 = iota
@@ -14,7 +11,7 @@ const (
 	PendingCellCast
 	PendingScroll
 	// PendingCollect is the collect order between two takes: the taker stands
-	// until the group pass searches again (stepSackPickups), X and Y the cell
+	// until the group pass searches again (stepSackPickup), X and Y the cell
 	// of its last sack (R2-ENGINE-3745).
 	PendingCollect
 )
@@ -125,47 +122,41 @@ func (w *World) pendingOrderReady(i int) bool {
 	return w.pendingLogicalProgress(i) == 0
 }
 
-// takePendingOrders reads each actor's pending row; a pickup the order's arm
-// completed on this Step keeps its completion row for the next.
-func (w *World) takePendingOrders(pickedUp []EntityID) {
-	for i := range w.entities {
-		e := &w.entities[i]
-		if slices.Contains(pickedUp, e.ID) {
-			continue
-		}
-		p := e.PendingOrder
-		// A pickup's sack is not tested here: one taken before arrival still
-		// ends in the pickup's completion (AI-645).
-		if p.Kind == PendingPickup && !p.RowAdmitted && w.pendingOrderReady(i) {
-			e.PendingOrder.RowAdmitted = true
-		}
-		if p.Kind == PendingNone || p.Kind == PendingPickup || p.Kind == PendingScroll || p.Kind == PendingCollect || !e.Alive() || e.OffMap || !w.pendingOrderReady(i) {
-			continue
-		}
-		if p.IsCastRow() && w.orderState(e).charging() {
-			continue
-		}
-		if p.IsCastRow() && !p.RowAdmitted {
-			e.PendingOrder.RowAdmitted = true
-			e.AdmittedBookSpell = p.Spell
-			continue
-		}
-		if p.RowAdmitted && w.admission(i).waits(executePending) {
-			continue
-		}
-		if p.Kind != PendingActorCast || !w.holdsOrderedVictim(*e) {
-			e.clearActiveAttack()
-		} else {
-			e.AttackPhase, e.AttackCountdown = AttackReady, 0
-		}
-		e.PendingOrder = PendingOrder{}
-		e.Retreat = RetreatContinuation{}
-		switch p.Kind {
-		case PendingActorCast:
-			w.beginManualCast(i, Cast(e.ID, p.Target, SpellID(p.Spell)))
-		case PendingCellCast:
-			w.beginManualCast(i, CastAt(e.ID, SpellID(p.Spell), CellPoint{X: p.X, Y: p.Y}))
-		}
+// takePendingOrder reads unit i's pending row.
+func (w *World) takePendingOrder(i int) {
+	e := &w.entities[i]
+	p := e.PendingOrder
+	// A pickup's sack is not tested here: one taken before arrival still
+	// ends in the pickup's completion (AI-645).
+	if p.Kind == PendingPickup && !p.RowAdmitted && w.pendingOrderReady(i) {
+		e.PendingOrder.RowAdmitted = true
+	}
+	if p.Kind == PendingNone || p.Kind == PendingPickup || p.Kind == PendingScroll || p.Kind == PendingCollect || !e.Alive() || e.OffMap || !w.pendingOrderReady(i) {
+		return
+	}
+	if p.IsCastRow() && w.orderState(e).charging() {
+		return
+	}
+	if p.IsCastRow() && !p.RowAdmitted {
+		e.PendingOrder.RowAdmitted = true
+		e.AdmittedBookSpell = p.Spell
+		return
+	}
+	if p.RowAdmitted && w.admission(i).waits(executePending) {
+		return
+	}
+	if p.Kind != PendingActorCast || !w.holdsOrderedVictim(*e) {
+		e.clearActiveAttack()
+	} else {
+		e.AttackPhase, e.AttackCountdown = AttackReady, 0
+	}
+	e.PendingOrder = PendingOrder{}
+	e.Retreat = RetreatContinuation{}
+	switch p.Kind {
+	case PendingActorCast:
+		w.beginManualCast(i, Cast(e.ID, p.Target, SpellID(p.Spell)))
+	case PendingCellCast:
+		w.beginManualCast(i, CastAt(e.ID, SpellID(p.Spell), CellPoint{X: p.X, Y: p.Y}))
 	}
 }
 
@@ -210,7 +201,7 @@ func (w *World) pendingOrderFault() error {
 			return fmt.Errorf("sim: pending order carries a slot")
 		}
 		// A manual cast queued behind a paid wind-up stands beside it, and beside
-		// the recovery of its release tick, until takePendingOrders runs it.
+		// the recovery of its release tick, until takePendingOrder runs it.
 		castRow := p.IsCastRow()
 		s := w.orderState(&e)
 		if p.Kind != PendingScroll && (s.wait && !(castRow && !s.booked()) || s.scrollPending()) {

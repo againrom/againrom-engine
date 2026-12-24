@@ -77,7 +77,7 @@ func TestInnQuestDeadEscortOfferLapses(t *testing.T) {
 	w.leaveBuilding(0)
 	w.placeAt(1, 13, 14)
 	w.entities[1].setCurrentHealth(-1)
-	w.processNewKillCredits(map[EntityID]bool{2: true})
+	awardKills(w, 2)
 	enterQuestInn(t, w, v, 0)
 	accepted := chooseInn(v, w, 0)
 	w.checkInnArrivalsAt(w.innTime())
@@ -110,7 +110,7 @@ func TestInnQuestSourceKillGuard(t *testing.T) {
 	}
 	w.placeAt(1, 13, 14)
 	e.setCurrentHealth(-1)
-	w.processNewKillCredits(map[EntityID]bool{e.ID: true})
+	awardKills(w, e.ID)
 	if got := w.inn.InnQuests[0].State; got != innActive {
 		t.Fatalf("source U148=1 reached state %d on kill", got)
 	}
@@ -253,7 +253,7 @@ func TestInnQuestEscortPositionAndConditionalDeath(t *testing.T) {
 	}
 	dead := cheatCold(t, w)
 	dead.entities[1].setCurrentHealth(-1)
-	dead.processNewKillCredits(map[EntityID]bool{2: true})
+	awardKills(dead, 2)
 	if dead.inn.InnQuests[0].State != innFailed {
 		t.Fatal("matching death did not fail escort")
 	}
@@ -625,8 +625,9 @@ func TestSkillGainCapCarryAndRaise(t *testing.T) {
 func killInnUnit(w *World, id, killer EntityID) {
 	i := indexOfEntity(w.entities, id)
 	w.entities[i].HasKillCredit, w.entities[i].KillCreditSource = true, killer
-	w.entities[i].setCurrentHealth(-1)
-	w.processNewKillCredits(map[EntityID]bool{id: true})
+	w.entities[i].setCurrentHealth(-11)
+	w.entities[i].CorpseDecayed = true
+	awardKills(w, id)
 }
 
 func TestSessionInnKillQuestFinishesAndPaysOnce(t *testing.T) {
@@ -800,9 +801,11 @@ func TestSessionInnBlocksOfferAndSettleEveryKind(t *testing.T) {
 	find := func(kind uint8) InnQuest {
 		return w.inn.InnQuests[slices.IndexFunc(w.inn.InnQuests, func(q InnQuest) bool { return q.Kind == kind })]
 	}
+	// Unit 6 lies fallen, not torn down: it is a member still.
+	w.entities[indexOfEntity(w.entities, 6)].setCurrentHealth(-1)
 	killInnUnit(w, 5, 1)
 	if find(innGroupKill).State != innActive {
-		t.Fatal("a group kill finished with a member living")
+		t.Fatal("a group kill finished with a member still listed")
 	}
 	killInnUnit(w, 6, 1)
 	if find(innGroupKill).State != innFinished || find(innRival).State != innActive {

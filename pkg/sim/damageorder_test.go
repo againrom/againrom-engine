@@ -182,12 +182,12 @@ func TestDamageMessagesCoverHealthApplicationsAndExcludeRestoration(t *testing.T
 	w.applyEffectDelta(0, EffectHealth, -7)
 	w.applyEffectDelta(0, EffectHealth, 4)
 	w.attachEffect(1, 1, SpellRule{ID: 13}, EffectHealth, 3, 1, EffectDuration)
-	w.stepAttachedEffects()
+	stepEffects(w)
 	w.setUnitProperty(0, propertyHealth, 90)
 	w.setUnitProperty(0, propertyHealth, 100)
 	w.attached = []ActiveEffect{{Target: 1, Spell: 8, Kind: EffectHealth, Mode: EffectContinuous, Magnitude: -2, Remaining: 8}}
 	w.applyPoisonAttachment(0, 0)
-	w.stepAttachedEffects()
+	stepEffects(w)
 	applyEquipmentItemState(&w.entities[0], ItemInstance{Effects: []ItemEffect{{Kind: 6, Operand: 3}}}, ItemInstance{}, nil, w.damageObservation)
 	want := []DamageEvent{{Target: 1, BeforeHP: 100, AfterHP: 93}, {Target: 1, BeforeHP: 100, AfterHP: 97}, {Target: 1, BeforeHP: 97, AfterHP: 90}, {Target: 1, BeforeHP: 100, AfterHP: 98}, {Target: 1, BeforeHP: 98, AfterHP: 96}, {Target: 1, BeforeHP: 96, AfterHP: 93}}
 	if !slices.Equal(w.damageObservation.events, want) {

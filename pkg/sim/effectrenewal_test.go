@@ -31,7 +31,7 @@ func expireAll(w *World) int32 {
 	for i := range w.attached {
 		w.attached[i].Remaining = 1
 	}
-	w.stepAttachedEffects()
+	stepEffects(w)
 	return w.entities[1].Speed
 }
 
@@ -105,7 +105,7 @@ func TestSecondGameRenewalUnderAClampReturnsToTheBase(t *testing.T) {
 		t.Fatalf("protection %d, records %+v; want 100 and one record of remainder 300", got, w.ActiveEffects())
 	}
 	w.attached[0].Remaining = 1
-	w.stepAttachedEffects()
+	stepEffects(w)
 	if got := w.entities[1].Protection[0]; got != 90 {
 		t.Fatalf("after expiry protection %d, want base 90", got)
 	}
@@ -124,8 +124,8 @@ func TestSecondGamePoisonCloudRenewalAppliesNothing(t *testing.T) {
 		if !w.attachEffect(2, 1, poison, EffectHealth, -4, tc.start, EffectContinuous) {
 			t.Fatalf("timer %d refused", tc.start)
 		}
-		w.stepAttachedEffects()
-		w.stepAttachedEffects()
+		stepEffects(w)
+		stepEffects(w)
 		if w.entities[1].HP != tc.hp || (tc.after == 0) != (len(w.attached) == 0) || tc.after != 0 && w.attached[0].Remaining != tc.after {
 			t.Errorf("timer %d: hp %d, records %+v", tc.start, w.entities[1].HP, w.attached)
 		}
@@ -172,8 +172,8 @@ func TestSecondGameSourceRenewalKeepsTheLargerMagnitudeAndDuration(t *testing.T)
 				t.Fatalf("source speed %d, records %+v; want %d (one attach of 5) and one record 5 for 300", speed(w), got, speed(control))
 			}
 			w.attached[0].Remaining, control.attached[0].Remaining = 1, 1
-			w.stepAttachedEffects()
-			control.stepAttachedEffects()
+			stepEffects(w)
+			stepEffects(control)
 			if speed(w) != speed(control) || len(w.attached) != 0 {
 				t.Fatalf("after expiry source speed %d with %d records, want %d and none", speed(w), len(w.attached), speed(control))
 			}

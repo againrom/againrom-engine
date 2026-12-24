@@ -23,9 +23,9 @@ func decayBodyAt(t *testing.T, second bool, typeID, hp int32, ticks uint64) (int
 	return got.HP, got.Decay
 }
 
-// decayDamagedAt fells a living unit of class typeID to exact health hp and
-// returns the resulting entity after that tick.
-func decayDamagedAt(t *testing.T, second bool, typeID, hp int32) (Entity, bool) {
+// decayDamagedAt fells a living unit of class typeID to exact health hp on the
+// whole tick full and returns the resulting entity after that step.
+func decayDamagedAt(t *testing.T, second bool, typeID, hp int32, full uint32) (Entity, bool) {
 	t.Helper()
 	e := Entity{ID: 1, X: 3, Y: 3, HP: 50, MaxHP: 50, TypeID: typeID}
 	e.SourceBinding.RuntimeID = 5
@@ -37,6 +37,7 @@ func decayDamagedAt(t *testing.T, second bool, typeID, hp int32) (Entity, bool) 
 	if err != nil {
 		t.Fatal(err)
 	}
+	w.fullTick = full
 	Step(w, []Command{Damage(1, 50-hp)})
 	if len(w.Entities()) == 0 {
 		return Entity{}, false
@@ -45,6 +46,13 @@ func decayDamagedAt(t *testing.T, second bool, typeID, hp int32) (Entity, bool) 
 }
 
 func TestBothGamesCorpseStagesBeginBelowTheirThresholds(t *testing.T) {
+	// The teardown's own call of the ladder takes one health on an even whole
+	// tick (HERO-207, R2-ENGINE-4708).
+	for _, second := range []bool{false, true} {
+		if got, ok := decayDamagedAt(t, second, 10, -10, 0); !ok || got.HP != -11 || got.Decay != 2 {
+			t.Errorf("second=%v even whole tick: ok=%v hp=%d stage=%d, want hp=-11 stage=2", second, ok, got.HP, got.Decay)
+		}
+	}
 	for _, c := range []struct {
 		hp   int32
 		want DecayStage
@@ -52,7 +60,7 @@ func TestBothGamesCorpseStagesBeginBelowTheirThresholds(t *testing.T) {
 		{-10, 1}, {-11, 2}, {-20, 2}, {-21, 3}, {-40, 3}, {-41, 4},
 	} {
 		for _, second := range []bool{false, true} {
-			got, ok := decayDamagedAt(t, second, 10, c.hp)
+			got, ok := decayDamagedAt(t, second, 10, c.hp, 1)
 			if !ok || got.HP != c.hp || got.Decay != c.want || !got.CorpseDecayed {
 				t.Errorf("second=%v health %d: ok=%v hp=%d stage=%d decayed=%v, want hp=%d stage=%d decayed=true",
 					second, c.hp, ok, got.HP, got.Decay, got.CorpseDecayed, c.hp, c.want)
@@ -60,10 +68,10 @@ func TestBothGamesCorpseStagesBeginBelowTheirThresholds(t *testing.T) {
 		}
 	}
 	for _, second := range []bool{false, true} {
-		if got, ok := decayDamagedAt(t, second, 10, -600); !ok || got.Decay != decayLast || !got.CorpseDecayed {
+		if got, ok := decayDamagedAt(t, second, 10, -600, 1); !ok || got.Decay != decayLast || !got.CorpseDecayed {
 			t.Errorf("second=%v health -600: ok=%v stage=%d decayed=%v, want stage 4 decayed=true", second, ok, got.Decay, got.CorpseDecayed)
 		}
-		if _, ok := decayDamagedAt(t, second, 10, -601); ok {
+		if _, ok := decayDamagedAt(t, second, 10, -601, 1); ok {
 			t.Errorf("second=%v health -601: body still present, want removed", second)
 		}
 	}
@@ -139,6 +147,8 @@ func TestCorpseDecayedByteFormRoundTripAndRefusal(t *testing.T) {
 	if plain[0] == corpseDecayedFormVersion {
 		t.Fatalf("living world used wrapper %d", plain[0])
 	}
+	// The teardown takes one health on an even whole tick alone.
+	live.fullTick = 1
 	Step(live, []Command{Damage(1, 20)})
 	if e := live.Entities()[0]; e.HP != -10 || e.Decay != DecayFallen || !e.CorpseDecayed {
 		t.Fatalf("felled at -10: %+v", e)

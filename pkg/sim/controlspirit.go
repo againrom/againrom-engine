@@ -166,10 +166,10 @@ type weaponKill struct {
 	rule           SpellRule
 }
 
-// fellWeaponKills ends the fall of each body this step's killing blows left
-// for their weapon's spell, and returns those it can raise. The teardown drops
-// the loot, and the kill scan after it pays the death once. Each fall is
-// reported: the body is gone before the step ends.
+// fellWeaponKills ends the fall of each body a killing blow just left for its
+// weapon's spell, and returns those it can raise. The teardown drops the loot
+// and pays the death. Each fall is reported: the body is gone before the step
+// ends.
 func (w *World) fellWeaponKills(obs *castObs) []weaponKill {
 	kills := w.burst.kills
 	w.burst.kills = nil
@@ -206,7 +206,7 @@ func (w *World) endKilledFall(i int) bool {
 	w.entities[i].setCurrentHealth(freshBodyHP)
 	w.entities[i].Dwell = 0
 	if w.entities[i].readyForTeardown() {
-		w.clearFelled(i)
+		w.stepFallenBody(i)
 	} else {
 		w.entities[i].Decay = e.Decay
 	}

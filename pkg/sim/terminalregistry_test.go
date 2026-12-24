@@ -32,19 +32,24 @@ func terminalRegistryWorld(t *testing.T) *World {
 	return w
 }
 
-func requireTerminalRegistry(t *testing.T, w *World) {
+// requireTerminalRegistry checks the cells of a torn-down body: low holds the
+// terrain bits its own four cells keep, 0 once the body left them itself.
+func requireTerminalRegistry(t *testing.T, w *World, low byte) {
 	t.Helper()
 	for _, c := range w.cellRecords {
 		want := uint32(0)
-		mask := byte(0xa5)
-		if c.Cell == 0x1011 {
-			want, mask = 0x2000, 0xe5
+		mask, static := 0xa0|low, 0x20|low
+		switch c.Cell {
+		case 0x1011:
+			want, mask, static = 0x2000, 0xe5, 0x25
+		case 0x180a:
+			mask, static = 0xa5, 0x25
 		}
 		if c.Ground.Key != want || binary.LittleEndian.Uint32(c.Payload[4:]) != want || c.Air.Key != 0x3000 {
 			t.Fatalf("terminal actor cell %04x retained an edge or lost another occupant: %+v", c.Cell, c)
 		}
-		if w.savedCellPlanes.Dynamic[c.Cell] != mask || w.savedCellPlanes.Static[c.Cell] != 0x25 {
-			t.Fatalf("terminal cell %04x flags=%02x/%02x, want %02x/25", c.Cell, w.savedCellPlanes.Dynamic[c.Cell], w.savedCellPlanes.Static[c.Cell], mask)
+		if w.savedCellPlanes.Dynamic[c.Cell] != mask || w.savedCellPlanes.Static[c.Cell] != static {
+			t.Fatalf("terminal cell %04x flags=%02x/%02x, want %02x/%02x", c.Cell, w.savedCellPlanes.Dynamic[c.Cell], w.savedCellPlanes.Static[c.Cell], mask, static)
 		}
 	}
 	for _, c := range w.savedCellRecords {
@@ -63,7 +68,7 @@ func TestTerminalRegistryNativeTeardownClearsExactStaleFootprint(t *testing.T) {
 	if w.entities[0].Decay < DecayBones {
 		t.Fatal("terminal command did not reach teardown")
 	}
-	requireTerminalRegistry(t, w)
+	requireTerminalRegistry(t, w, 0)
 }
 
 func TestTerminalRegistryRestorePreservesHealableAndRecoveredActors(t *testing.T) {
@@ -93,7 +98,7 @@ func TestTerminalRegistryRestorePreservesHealableAndRecoveredActors(t *testing.T
 	w := terminalRegistryWorld(t)
 	w.entities[0].HP, w.entities[0].Decay = -76, DecayStage(4)
 	w.ReconcileTerminalActorRegistry(map[EntityID]uint32{1: 0x1000, 2: 0x2000})
-	requireTerminalRegistry(t, w)
+	requireTerminalRegistry(t, w, 5)
 	before := w.Hash()
 	w.ReconcileTerminalActorRegistry(map[EntityID]uint32{1: 0x1000, 2: 0x2000})
 	if w.Hash() != before {
@@ -137,7 +142,7 @@ func TestTerminalRegistryNativeBoundSlotWithoutSourceIdentity(t *testing.T) {
 	for range 64 {
 		Step(w, nil)
 	}
-	requireTerminalRegistry(t, w)
+	requireTerminalRegistry(t, w, 0)
 	if w.savedMotion.Motions[0].ActorAction != 16 {
 		t.Fatal("terminal bound motion retained an ordinary actor action")
 	}

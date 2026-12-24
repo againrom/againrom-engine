@@ -104,25 +104,15 @@ func (w *World) tailSpell(target *Entity, rule SpellRule) {
 	target.KillCreditSpell = int8(rule.ID)
 }
 
-// processNewKillCredits is the delayed death processor. standing holds the
-// actors not dead at the head of the tick. A scan before decay catches direct
-// deaths before a zero-dwell flying body can disappear; one after decay
-// catches a downed actor's 0 -> -1 crossing. Deleting a consumed id makes the
-// pair one logical pass, after every point/area tail and the fighter's
-// physical award.
-func (w *World) processNewKillCredits(standing map[EntityID]bool) {
-	reached := false
-	for i := range w.entities {
-		if standing[w.entities[i].ID] && w.entities[i].Dead() {
-			w.innEscortDeath(w.entities[i])
-			w.innKillDeath(w.entities[i])
-			w.recordDiaryKill(i, false)
-			w.processKillCredit(i)
-			reached = w.scoreKill(i) || reached
-			w.dropRune(i)
-			delete(standing, w.entities[i].ID)
-		}
-	}
+// awardKill pays and counts the death of torn-down body i, once, after every
+// award for a blow.
+func (w *World) awardKill(i int) {
+	w.innEscortDeath(w.entities[i])
+	w.innKillDeath(w.entities[i])
+	w.recordDiaryKill(i)
+	w.processKillCredit(i)
+	reached := w.scoreKill(i)
+	w.dropRune(i)
 	if reached {
 		w.endArenaRound(RoundScoreReached)
 	}

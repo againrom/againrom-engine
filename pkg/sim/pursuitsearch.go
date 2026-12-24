@@ -23,7 +23,7 @@ type PursuitSearch struct {
 // target, the attack's victim or, with cast, the target of an armed cast
 // order at a unit. The actor approach passes the order's target and reach to
 // the pursuit step (MAGIC-538); the cast starts once in reach, so a cast
-// entry never strikes (stepBookCasts).
+// entry never strikes (stepBookCast).
 type pursuitEntry struct {
 	target int
 	cast   bool

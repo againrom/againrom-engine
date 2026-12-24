@@ -1958,289 +1958,253 @@ var castSightBodies = [...]castSightBody{
 	},
 }
 
-// stepBookCasts advances each admitted cast once. The returned set names casts
-// that released this tick so the later autocast sweep does not consume one
-// recovery tick immediately or begin another cast when recovery is zero.
-func (w *World) stepBookCasts(obs *castObs, interrupted map[EntityID]bool) map[EntityID]bool {
-	var released map[EntityID]bool
-	for i := 0; i < len(w.bookCasts); {
-		c := &w.bookCasts[i]
-		if interrupted[c.Caster] {
-			i++
-			continue
+// stepBookCast advances unit id's admitted cast once. It reports a release:
+// the unit then begins no automatic cast in this step and its recovery stands.
+func (w *World) stepBookCast(id EntityID, obs *castObs) (released bool) {
+	i, found := w.bookCastIndex(id)
+	if !found {
+		return false
+	}
+	c := &w.bookCasts[i]
+	ci := indexOfEntity(w.entities, c.Caster)
+	if ci < 0 || !w.entities[ci].Alive() {
+		w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
+		return false
+	}
+	if c.Phase == bookCharging || c.Phase == bookRelaxing {
+		w.holdSpell(c.Caster, c.flight().Spell)
+	}
+	// A petrified caster that finishes its cast starts no other one.
+	gate := executeCast
+	if c.Phase == bookPending || c.Phase == bookBoundaryTwo || c.Phase == bookApproach {
+		gate = executeCastStart
+	}
+	if w.admission(ci).waits(gate) {
+		if c.Phase == bookCharging {
+			w.holdWaitingStart(obs, c.Caster)
 		}
-		ci := indexOfEntity(w.entities, c.Caster)
-		if ci < 0 || !w.entities[ci].Alive() {
+		return false
+	}
+	switch c.Phase {
+	case bookBoundaryOne:
+		c.Phase = bookBoundaryTwo
+		return false
+	case bookBoundaryTwo:
+		c.Phase = bookPending
+		fallthrough
+	case bookPending:
+		if w.flightHoldsCast(ci, *c) {
+			return false
+		}
+		byHand := w.walksToCast(w.entities[ci])
+		if e := w.entities[ci]; byHand && c.Complete && (e.HasTarget || e.HasAttackTarget) {
+			// Another order replaced the cast.
 			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
-			continue
+			return false
 		}
-		if c.Phase == bookCharging || c.Phase == bookRelaxing {
-			w.holdSpell(c.Caster, c.flight().Spell)
-		}
-		// A petrified caster that finishes its cast starts no other one.
-		gate := executeCast
-		if c.Phase == bookPending || c.Phase == bookBoundaryTwo || c.Phase == bookApproach {
-			gate = executeCastStart
-		}
-		if w.admission(ci).waits(gate) {
-			if c.Phase == bookCharging {
-				w.holdWaitingStart(obs, c.Caster)
-			}
-			i++
-			continue
-		}
-		switch c.Phase {
-		case bookBoundaryOne:
-			c.Phase = bookBoundaryTwo
-			i++
-			continue
-		case bookBoundaryTwo:
-			c.Phase = bookPending
-			fallthrough
-		case bookPending:
-			if w.flightHoldsCast(ci, *c) {
-				i++
-				continue
-			}
-			byHand := w.walksToCast(w.entities[ci])
-			if e := w.entities[ci]; byHand && c.Complete && (e.HasTarget || e.HasAttackTarget) {
-				// Another order replaced the cast.
-				w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
-				continue
-			}
-			if c.Complete && c.Progress == 3 {
-				// The third refused pass clears the progress: a creature's order
-				// is installed again, a player's ends (MAGIC-340, MAGIC-541).
-				if byHand {
-					gone := *c
-					w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
-					// The player's order stood its caster in a Group of order 0;
-					// an automatic cast leaves its Group's order (MAGIC-340).
-					if g := w.savedGroupFor(gone.Caster); g == nil || g.AI[0x20] == orderNone {
-						w.standCaster(ci, gone)
-					}
-					continue
-				}
-				c.Progress = 0
-				i++
-				continue
-			}
-			refusal := w.retainedBookRefusal(ci, *c)
-			if isManaRefusal(refusal) {
-				if !c.Retained {
-					w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
-					continue
-				}
-				if c.Complete {
-					c.Progress++
-				}
-				i++
-				continue
-			}
-			if w.rearmCastApproach(ci, c, refusal) {
-				i++
-				continue
-			}
-			if refusal != "" {
-				w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
-				continue
-			}
-			if w.crossingDefersCast(ci) {
-				// A repeat does not cut a step: it begins at the cell centre
-				// (MAGIC-429).
-				i++
-				continue
-			}
-			c.Phase, c.Remaining, c.Progress, c.Complete = bookCharging,
-				castWindupTicks(w.entities[ci]), 0, false
-			c.Retained = c.Retained && !byHand
-			c.installFlight()
-			rule, _ := w.bookSpell(w.entities[ci], uint32(c.Spell))
-			// A retained order re-entering faces its aim again, as each
-			// install passes the facing gate.
-			w.turnToCastAim(ci, c.Target, c.AtCell, c.X, c.Y)
-			w.chargeBookCast(ci, rule)
-			i++
-			continue
-		case bookRelaxing:
-			// The byte decrements before its zero test, so a relaxing byte of
-			// 0 lasts wrappedRecovery steps (R2-ENGINE-3040).
-			c.Remaining--
-			if c.Remaining == 0 {
-				c.Phase = bookBoundaryOne
-			}
-			i++
-			continue
-		case bookRefused:
-			if w.refusedCastEnded(ci, *c) {
-				w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
-				continue
-			}
-			i++
-			continue
-		case bookApproach:
-			refusal := w.approachRefusal(ci, *c)
-			held := w.approachHeld(ci, *c)
-			if !held && w.walkEndedShort(ci, *c) && w.approachWalksOn(ci, refusal) && w.refuseCastApproach(ci) {
-				// The walk ended on the nearest cell its search could reach.
-				if i < len(w.bookCasts) && w.bookCasts[i].Caster == w.entities[ci].ID {
-					i++
-				}
-				continue
-			}
-			switch {
-			case w.approachTargetGone(*c):
+		if c.Complete && c.Progress == 3 {
+			// The third refused pass clears the progress: a creature's order
+			// is installed again, a player's ends (MAGIC-340, MAGIC-541).
+			if byHand {
 				gone := *c
 				w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
-				if held && !w.castApproachPursues(w.entities[ci]) {
+				// The player's order stood its caster in a Group of order 0;
+				// an automatic cast leaves its Group's order (MAGIC-340).
+				if g := w.savedGroupFor(gone.Caster); g == nil || g.AI[0x20] == orderNone {
 					w.standCaster(ci, gone)
 				}
-				continue
-			case refusal == "":
-				// A caster still crossing into a cell starts at its centre
-				// (AI-350, MAGIC-239, R2-ENGINE-546).
-				if !w.crossingDefersCast(ci) {
-					w.startApproachedCast(ci, c)
-				}
-			case isManaRefusal(refusal) && held && c.Retained && (w.castApproachPursues(w.entities[ci]) || w.walksToCast(w.entities[ci])):
-				// In reach without the mana, a retained order waits for it as
-				// the admission retries (MAGIC-340, AI-554); a player's waits
-				// three passes.
-				w.standForCreatureCast(ci)
-				c.Phase, c.Progress, c.Complete = bookPending, 0, false
-				if w.walksToCast(w.entities[ci]) {
-					w.waitForMana(ci, c)
-				}
-			case held && c.Retained && w.castStrikeWaits(retainedRequest(ci, *c), refusal):
-				// The order waits for the loaded strike to end.
-			case !held || !w.approachWalksOn(ci, refusal):
-				gone := *c
-				w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
-				if held && !w.castApproachPursues(w.entities[ci]) {
-					w.standCaster(ci, gone)
-				}
-				continue
+				return false
 			}
-			i++
-			continue
-		case bookCharging:
-		default:
-			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
-			continue
+			c.Progress = 0
+			return false
 		}
-		// The wind-up runs on the actor's own operands (AI-1093).
-		f := c.flight()
-		aimed := f.AtCell || f.Target != c.Caster
-		held := aimed && w.entities[ci].Turning()
-		if aimed && !c.Paid && c.Remaining == castWindupTicks(w.entities[ci]) && w.faceCastAim(ci, f) {
-			held = true
-		}
-		if held {
-			// The admission pays on the tick the turn ends the hold
-			// (paymentWaits).
-			if !c.Paid {
-				if !w.admitFacingPayment(ci, c, f) {
-					w.retryShortCast(ci, c, f)
-				}
-				obs.holdStart(c.Caster)
-			}
-			i++
-			continue
-		}
-		unpaid := !c.Paid && c.Remaining == castWindupTicks(w.entities[ci])
-		if unpaid && !w.admitFacingPayment(ci, c, f) {
-			w.retryShortCast(ci, c, f)
-			obs.holdStart(c.Caster)
-			i++
-			continue
-		}
-		if unpaid && c.Paid {
-			// A step held the cast until now, so this step admits it.
-			w.presentCastStart(c.Caster)
-		}
-		if c.Remaining > 0 {
-			c.Remaining--
-		}
-		if c.Remaining > 0 {
-			i++
-			continue
-		}
-		state := *c
-		refusal := w.releaseBookRefusal(ci, state)
-		f = state.flight()
+		refusal := w.retainedBookRefusal(ci, *c)
 		if isManaRefusal(refusal) {
-			if w.refuseCastMana(i) {
-				continue
+			if !c.Retained {
+				w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
+				return false
 			}
-			i++
-			continue
+			if c.Complete {
+				c.Progress++
+			}
+			return false
 		}
 		if w.rearmCastApproach(ci, c, refusal) {
-			i++
-			continue
+			return false
 		}
-		if refusal != "" && (!state.Paid || isBusyRefusal(refusal)) {
+		if refusal != "" {
 			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
-			continue
+			return false
 		}
-		// The release reads no result of the application: a paid cast that
-		// does nothing recovers as one that lands (MAGIC-540, MAGIC-406).
-		switch {
-		case refusal != "":
-		case f.AtCell:
-			w.castBookAt(ci, f.X, f.Y, uint32(f.Spell), obs)
-		default:
-			w.castSpell(ci, f.Target, uint32(f.Spell), obs)
+		if w.crossingDefersCast(ci) {
+			// A repeat does not cut a step: it begins at the cell centre
+			// (MAGIC-429).
+			return false
 		}
-		castIndex, castExists := w.bookCastIndex(state.Caster)
-		ci = indexOfEntity(w.entities, state.Caster)
-		if ci < 0 {
-			i = castIndex
-			continue
-		}
-		rule, _ := w.findSpell(uint32(f.Spell))
-		recovery := uint16(w.castRecoveryTicks(ci, originBook, rule))
-		// Application can fell any set of book casters in an area. clearFelled
-		// removes their records at the damage site, so the releasing record can
-		// move to another index or be removed. Rebind it by caster id before any
-		// later mutation. The recovery draw above remains part of every
-		// released book action.
-		if !w.entities[ci].Alive() {
-			w.clearFelled(ci)
-			i, _ = w.bookCastIndex(state.Caster)
-			continue
-		}
-		if !castExists {
-			i = castIndex
-			continue
-		}
-		if !state.Retained || w.entities[ci].HasTarget {
-			w.entities[ci].CastWait = recovery
-			w.bookCasts = append(w.bookCasts[:castIndex], w.bookCasts[castIndex+1:]...)
-			if released == nil {
-				released = make(map[EntityID]bool)
-			}
-			released[state.Caster] = true
-			i = castIndex
-			continue
-		}
-		w.entities[ci].CastWait = 0
-		c = &w.bookCasts[castIndex]
-		c.Paid = false
-		// The record holds the byte; a relaxing byte of 0 is wrappedRecovery.
-		c.Remaining, c.Progress, c.Complete = uint8(recovery), 0, true
-		if recovery == 0 {
+		c.Phase, c.Remaining, c.Progress, c.Complete = bookCharging,
+			castWindupTicks(w.entities[ci]), 0, false
+		c.Retained = c.Retained && !byHand
+		c.installFlight()
+		rule, _ := w.bookSpell(w.entities[ci], uint32(c.Spell))
+		// A retained order re-entering faces its aim again, as each
+		// install passes the facing gate.
+		w.turnToCastAim(ci, c.Target, c.AtCell, c.X, c.Y)
+		w.chargeBookCast(ci, rule)
+		return false
+	case bookRelaxing:
+		// The byte decrements before its zero test, so a relaxing byte of
+		// 0 lasts wrappedRecovery steps (R2-ENGINE-3040).
+		c.Remaining--
+		if c.Remaining == 0 {
 			c.Phase = bookBoundaryOne
-		} else {
-			c.Phase = bookRelaxing
 		}
-		if released == nil {
-			released = make(map[EntityID]bool)
+		return false
+	case bookRefused:
+		if w.refusedCastEnded(ci, *c) {
+			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
+			return false
 		}
-		released[state.Caster] = true
-		i = castIndex + 1
+		return false
+	case bookApproach:
+		refusal := w.approachRefusal(ci, *c)
+		held := w.approachHeld(ci, *c)
+		if !held && w.walkEndedShort(ci, *c) && w.approachWalksOn(ci, refusal) && w.refuseCastApproach(ci) {
+			// The walk ended on the nearest cell its search could reach.
+			return false
+		}
+		switch {
+		case w.approachTargetGone(*c):
+			gone := *c
+			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
+			if held && !w.castApproachPursues(w.entities[ci]) {
+				w.standCaster(ci, gone)
+			}
+			return false
+		case refusal == "":
+			// A caster still crossing into a cell starts at its centre
+			// (AI-350, MAGIC-239, R2-ENGINE-546).
+			if !w.crossingDefersCast(ci) {
+				w.startApproachedCast(ci, c)
+			}
+		case isManaRefusal(refusal) && held && c.Retained && (w.castApproachPursues(w.entities[ci]) || w.walksToCast(w.entities[ci])):
+			// In reach without the mana, a retained order waits for it as
+			// the admission retries (MAGIC-340, AI-554); a player's waits
+			// three passes.
+			w.standForCreatureCast(ci)
+			c.Phase, c.Progress, c.Complete = bookPending, 0, false
+			if w.walksToCast(w.entities[ci]) {
+				w.waitForMana(ci, c)
+			}
+		case held && c.Retained && w.castStrikeWaits(retainedRequest(ci, *c), refusal):
+			// The order waits for the loaded strike to end.
+		case !held || !w.approachWalksOn(ci, refusal):
+			gone := *c
+			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
+			if held && !w.castApproachPursues(w.entities[ci]) {
+				w.standCaster(ci, gone)
+			}
+			return false
+		}
+		return false
+	case bookCharging:
+	default:
+		w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
+		return false
 	}
-	return released
+	// The wind-up runs on the actor's own operands (AI-1093).
+	f := c.flight()
+	aimed := f.AtCell || f.Target != c.Caster
+	held := aimed && w.entities[ci].Turning()
+	if aimed && !c.Paid && c.Remaining == castWindupTicks(w.entities[ci]) && w.faceCastAim(ci, f) {
+		held = true
+	}
+	if held {
+		// The admission pays on the tick the turn ends the hold
+		// (paymentWaits).
+		if !c.Paid {
+			if !w.admitFacingPayment(ci, c, f) {
+				w.retryShortCast(ci, c, f)
+			}
+			obs.holdStart(c.Caster)
+		}
+		return false
+	}
+	unpaid := !c.Paid && c.Remaining == castWindupTicks(w.entities[ci])
+	if unpaid && !w.admitFacingPayment(ci, c, f) {
+		w.retryShortCast(ci, c, f)
+		obs.holdStart(c.Caster)
+		return false
+	}
+	if unpaid && c.Paid {
+		// A step held the cast until now, so this step admits it.
+		w.presentCastStart(c.Caster)
+	}
+	if c.Remaining > 0 {
+		c.Remaining--
+	}
+	if c.Remaining > 0 {
+		return false
+	}
+	state := *c
+	refusal := w.releaseBookRefusal(ci, state)
+	f = state.flight()
+	if isManaRefusal(refusal) {
+		if w.refuseCastMana(i) {
+			return false
+		}
+		return false
+	}
+	if w.rearmCastApproach(ci, c, refusal) {
+		return false
+	}
+	if refusal != "" && (!state.Paid || isBusyRefusal(refusal)) {
+		w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
+		return false
+	}
+	// The release reads no result of the application: a paid cast that
+	// does nothing recovers as one that lands (MAGIC-540, MAGIC-406).
+	switch {
+	case refusal != "":
+	case f.AtCell:
+		w.castBookAt(ci, f.X, f.Y, uint32(f.Spell), obs)
+	default:
+		w.castSpell(ci, f.Target, uint32(f.Spell), obs)
+	}
+	castIndex, castExists := w.bookCastIndex(state.Caster)
+	ci = indexOfEntity(w.entities, state.Caster)
+	if ci < 0 {
+		return false
+	}
+	rule, _ := w.findSpell(uint32(f.Spell))
+	recovery := uint16(w.castRecoveryTicks(ci, originBook, rule))
+	// Application can fell any set of book casters in an area. clearFelled
+	// removes their records at the damage site, so the releasing record can
+	// move to another index or be removed. Rebind it by caster id before any
+	// later mutation. The recovery draw above remains part of every
+	// released book action.
+	if !w.entities[ci].Alive() {
+		w.clearFelled(ci)
+		return false
+	}
+	if !castExists {
+		return false
+	}
+	if !state.Retained || w.entities[ci].HasTarget {
+		w.entities[ci].CastWait = recovery
+		w.bookCasts = append(w.bookCasts[:castIndex], w.bookCasts[castIndex+1:]...)
+		return true
+	}
+	w.entities[ci].CastWait = 0
+	c = &w.bookCasts[castIndex]
+	c.Paid = false
+	// The record holds the byte; a relaxing byte of 0 is wrappedRecovery.
+	c.Remaining, c.Progress, c.Complete = uint8(recovery), 0, true
+	if recovery == 0 {
+		c.Phase = bookBoundaryOne
+	} else {
+		c.Phase = bookRelaxing
+	}
+	return true
 }
 
 // releaseBookRefusal is what the end of a wind-up asks before application.
@@ -2307,28 +2271,25 @@ func (w *World) decaySpellEffects() {
 	}
 }
 
-func (w *World) stepAutoCasts(released map[EntityID]bool) {
-	activity := w.rom2ActivityMask()
-	for i := range w.entities {
-		if !activity.actorActive(&w.entities[i]) {
-			continue
+func (w *World) stepAutoCast(i int, claimed bool) {
+	if !w.rom2ActivityMask().actorActive(&w.entities[i]) {
+		return
+	}
+	// An armed row that may not run is cleared, so the front end's dashed
+	// border, drawn from AutoSpell, stands on no cell that never fires. An
+	// older save and a script can store one.
+	if id := w.entities[i].AutoSpell; id != 0 {
+		if rule, ok := w.findSpell(uint32(id)); ok && !autoCastable(rule) {
+			w.entities[i].AutoSpell = 0
 		}
-		// An armed row that may not run is cleared, so the front end's dashed
-		// border, drawn from AutoSpell, stands on no cell that never fires. An
-		// older save and a script can store one.
-		if id := w.entities[i].AutoSpell; id != 0 {
-			if rule, ok := w.findSpell(uint32(id)); ok && !autoCastable(rule) {
-				w.entities[i].AutoSpell = 0
-			}
-		}
-		if released[w.entities[i].ID] || !w.autoCastMoment(i) || w.autoCastOrdered(i) {
-			continue
-		}
-		// An idle mage asks for support once a group pass; an attacking one
-		// asks from its attack (R2-ENGINE-5790, R2-ENGINE-397).
-		if w.entities[i].HasAttackTarget || tickClocks[w.game.tickClock].scriptPassStep(w) {
-			w.autoCastSupport(i)
-		}
+	}
+	if claimed || !w.autoCastMoment(i) || w.autoCastOrdered(i) {
+		return
+	}
+	// An idle mage asks for support once a group pass; an attacking one
+	// asks from its attack (R2-ENGINE-5790, R2-ENGINE-397).
+	if w.entities[i].HasAttackTarget || tickClocks[w.game.tickClock].scriptPassStep(w) {
+		w.autoCastSupport(i)
 	}
 }
 
@@ -2358,12 +2319,10 @@ func (w *World) autoCastMoment(i int) bool {
 // built here.
 func autoCastable(rule SpellRule) bool { return !spellArmOf(rule.arm()).manualOnly }
 
-func (w *World) ageCastRecovery(released map[EntityID]bool) {
-	for i := range w.entities {
-		if !w.entities[i].Alive() || released[w.entities[i].ID] || w.entities[i].CastWait == 0 {
-			continue
-		}
-		w.entities[i].CastWait--
+// ageCastRecovery counts one step off unit i's recovery.
+func (w *World) ageCastRecovery(i int) {
+	if e := &w.entities[i]; e.Alive() && e.CastWait != 0 {
+		e.CastWait--
 	}
 }
 
@@ -2520,7 +2479,7 @@ func (w *World) autoCastOrder(ci int) []SpellRule {
 	if id := w.entities[ci].AutoSpell; id != 0 {
 		armed, hasArmed = w.bookSpell(w.entities[ci], uint32(id))
 		// A row automatic selection may not pick is not armed as far as this
-		// order is concerned (autoCastable, stepAutoCasts above).
+		// order is concerned (autoCastable, stepAutoCast above).
 		if hasArmed && !autoCastable(armed) {
 			hasArmed = false
 		}

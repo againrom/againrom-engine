@@ -22,8 +22,21 @@ func killCreditFighter(id EntityID, slot uint8) Entity {
 
 func killCreditVictim(id EntityID, hp int32) Entity {
 	e := spEnt(id, 1, 0)
-	e.Owner, e.TypeID, e.HP, e.XPValue = 3, 10, hp, 100
+	e.Owner, e.TypeID, e.HP, e.XPValue, e.DyingTime = 3, 10, hp, 100, 0
 	return e
+}
+
+// untilTorn steps w until the death teardown of unit id, behind which its kill
+// pays: a body above -10 waits until its health has aged there (AI-1658).
+func untilTorn(t *testing.T, w *World, id EntityID) {
+	t.Helper()
+	for range 4096 {
+		if i := indexOfEntity(w.entities, id); i < 0 || w.entities[i].CorpseDecayed {
+			return
+		}
+		Step(w, nil)
+	}
+	t.Fatalf("unit %d was not torn down: %+v", id, spAt(t, w, id))
 }
 
 // The damaging resolver first records the damage kind, then the admitted
@@ -45,8 +58,19 @@ func TestDirectItemSpellKillUsesActualSpellForDelayedCredit(t *testing.T) {
 		t.Fatalf("lethal PointEffect attribution = dead %v, source %d/%v, spell %d", v.Dead(), v.KillCreditSource, v.HasKillCredit, v.KillCreditSpell)
 	}
 	// Power 30 turns the fixed one damage into two: four scaled XP for the
-	// damage event, then 112 for XPValue/2 at Mind 60.
-	if want := before + int32(xpGain(xpRaw(100, 2, 100), 60)+xpGain(50, 60)); got.SkillXP[1] != want {
+	// damage event, then 112 for XPValue/2 at Mind 60 behind the teardown.
+	if want := before + int32(xpGain(xpRaw(100, 2, 100), 60)); got.SkillXP[1] != want {
+		t.Fatalf("the blow banked %d before the teardown, want %d", got.SkillXP[1], want)
+	}
+	// The caster strikes the falling body on; the kill itself pays once.
+	paid := got.SkillXP[1]
+	for !spAt(t, w, 2).CorpseDecayed {
+		paid = spAt(t, w, 1).SkillXP[1]
+		Step(w, nil)
+	}
+	got = spAt(t, w, 1)
+	blow := int32(xpGain(xpRaw(100, 2, 100), 60))
+	if want := paid + blow + int32(xpGain(50, 60)); got.SkillXP[1] != want {
 		t.Fatalf("direct lethal item spell banked %d, want %d", got.SkillXP[1], want)
 	}
 }
@@ -60,6 +84,7 @@ func TestDelayedDeathConsumesSurvivingAttributionOnce(t *testing.T) {
 	before := spAt(t, w, 1).SkillXP[4]
 
 	Step(w, []Command{{Kind: KindKill, Entity: 2}})
+	untilTorn(t, w, 2)
 	if got, want := spAt(t, w, 1).SkillXP[4], before+int32(xpGain(50, 60)); got != want {
 		t.Fatalf("delayed death banked %d, want %d", got, want)
 	}
@@ -69,7 +94,7 @@ func TestDelayedDeathConsumesSurvivingAttributionOnce(t *testing.T) {
 	}
 }
 
-func TestZeroDwellFlyingDeathPaysBeforeTheBodyIsRemoved(t *testing.T) {
+func TestAFlyingDeathPaysAsItsBodyIsRemoved(t *testing.T) {
 	rule := SpellRule{ID: 20, School: 4}
 	caster := killCreditMage(1, rule.School)
 	victim := killCreditVictim(2, 10)
@@ -79,8 +104,8 @@ func TestZeroDwellFlyingDeathPaysBeforeTheBodyIsRemoved(t *testing.T) {
 	before := spAt(t, w, 1).SkillXP[4]
 
 	Step(w, []Command{{Kind: KindKill, Entity: 2}})
-	if got, want := spAt(t, w, 1).SkillXP[4], before+int32(xpGain(50, 60)); got != want || indexOfEntity(w.entities, 2) < 0 {
-		t.Fatalf("the kill paid %d with the body gone, want %d paid while it stands", got, want)
+	if got := spAt(t, w, 1).SkillXP[4]; got != before || indexOfEntity(w.entities, 2) < 0 {
+		t.Fatalf("the kill paid %d while the body falls, want %d until its teardown", got, before)
 	}
 	Step(w, nil)
 	if indexOfEntity(w.entities, 2) >= 0 {
@@ -103,6 +128,7 @@ func TestLaterPointAttributionRedirectsKillAndFighterUsesCurrentWeaponSkill(t *t
 	laterBefore := spAt(t, w, 3).SkillXP[5]
 
 	Step(w, []Command{{Kind: KindKill, Entity: 2}})
+	untilTorn(t, w, 2)
 	if got := spAt(t, w, 1).SkillXP[1]; got != firstBefore {
 		t.Fatalf("overwritten mage received kill credit: %d -> %d", firstBefore, got)
 	}
@@ -210,6 +236,7 @@ func TestPoisonTickDoesNotRefreshOverwrittenAreaAttribution(t *testing.T) {
 	if got, want := spAt(t, w, 1).SkillXP[2], poisonBefore+int32(xpGain(1, 60)); got != want {
 		t.Fatalf("Poison tick damage award = %d, want %d", got, want)
 	}
+	untilTorn(t, w, 2)
 	if got, want := spAt(t, w, 3).SkillXP[4], laterBefore+int32(xpGain(50, 60)); got != want {
 		t.Fatalf("stale Poison death credit = %d, want redirected %d", got, want)
 	}

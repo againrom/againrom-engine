@@ -304,7 +304,7 @@ func (w *World) knowledgeLevelOf(id EntityID) int {
 // A victim whose credited killer is a living hero-typed unit of a human player
 // adds one to that player's count for its row. A Humanoid victim is
 // admitted only for rows up to 63 (UNIT-147). It takes no victim-owner gate.
-func (w *World) recordDiaryKill(ti int, torn bool) {
+func (w *World) recordDiaryKill(ti int) {
 	victim := w.entities[ti]
 	if !victim.HasKillCredit {
 		return
@@ -314,9 +314,7 @@ func (w *World) recordDiaryKill(ti int, torn bool) {
 		return
 	}
 	killer := w.entities[ci]
-	if diaryBodies[w.game.diary].tallied(torn) {
-		w.tallyKill(victim, killer)
-	}
+	w.tallyKill(victim, killer)
 	if w.diary.rows <= 0 || !InPersistBand(killer.TypeID) || killer.Dead() || !w.HumanOwner(killer.Owner) {
 		return
 	}
@@ -325,7 +323,7 @@ func (w *World) recordDiaryKill(ti int, torn bool) {
 	if !ok || row >= w.diary.rows {
 		return
 	}
-	if !diaryBodies[w.game.diary].counts(victim, u, row, torn) {
+	if !diaryBodies[w.game.diary].counts(victim, u, row) {
 		return
 	}
 	w.addDiaryKill(killer.Owner, row)
@@ -341,14 +339,11 @@ const (
 
 // diaryRuleBody holds how a diaryRule grades a card and admits a kill, and
 // whether a player character has a Diary of its own.
-// The first game counts at the death teardown (UNIT-147, MISSION-185).
+// Both games count at the death teardown (UNIT-147, R2-ENGINE-772).
 type diaryRuleBody struct {
 	graded func(w *World, e Entity) (DiaryUnit, bool)
-	counts func(victim Entity, u DiaryUnit, row int, torn bool) bool
+	counts func(victim Entity, u DiaryUnit, row int) bool
 	takes  func(e Entity) bool
-	// tallied reports which of a victim's two calls, the one at its teardown
-	// (torn) or the earlier one, counts the kill in the Player tally.
-	tallied func(torn bool) bool
 	// monstersMost is the largest monster count of the Player tally: 0 where
 	// the Diary states it.
 	monstersMost uint32
@@ -357,7 +352,6 @@ type diaryRuleBody struct {
 // diaryBodies holds the body each diaryRule runs.
 var diaryBodies = [...]diaryRuleBody{
 	diaryWindowed: {
-		tallied:      func(torn bool) bool { return torn },
 		monstersMost: math.MaxUint32,
 		graded: func(w *World, e Entity) (DiaryUnit, bool) {
 			if e.TypeID < diaryFirstCreatureTID || e.TypeID > diaryLastCreatureTID {
@@ -369,21 +363,20 @@ var diaryBodies = [...]diaryRuleBody{
 			}
 			return u, true
 		},
-		counts: func(victim Entity, _ DiaryUnit, row int, torn bool) bool {
-			return torn && !(victim.Humanoid && row > diaryHumanRowLimit)
+		counts: func(victim Entity, _ DiaryUnit, row int) bool {
+			return !(victim.Humanoid && row > diaryHumanRowLimit)
 		},
 		takes: func(e Entity) bool {
 			return e.Humanoid && e.TypeID >= HeroTypeID(false, false) && e.TypeID <= HeroTypeID(true, true)
 		},
 	},
 	diaryServerKeyed: {
-		takes:   func(Entity) bool { return false },
-		tallied: func(torn bool) bool { return !torn },
+		takes: func(Entity) bool { return false },
 		graded: func(w *World, e Entity) (DiaryUnit, bool) {
 			u, ok := w.diaryUnitOf(e)
 			return u, ok && !u.NoServerKey
 		},
-		counts: func(_ Entity, u DiaryUnit, _ int, torn bool) bool { return !torn && !u.NoServerKey },
+		counts: func(_ Entity, u DiaryUnit, _ int) bool { return !u.NoServerKey },
 	},
 }
 

@@ -111,7 +111,7 @@ func pendingCast(c Command) PendingOrder {
 
 // castAfterStrike keeps a manual cast as the caster's next order while a
 // strike or a step between two cells ends; the pending row runs the click again
-// then (takePendingOrders), in reach or as an approach.
+// then (takePendingOrder), in reach or as an approach.
 func (w *World) castAfterStrike(i int, c Command) bool {
 	e := &w.entities[i]
 	resumes := c.Kind == KindCast && w.holdsOrderedVictim(*e)
@@ -142,7 +142,7 @@ func (w *World) castOrder(i int, c Command) bool {
 
 // castAfterWindUp keeps a manual cast as the caster's next order while a paid
 // wind-up runs (AI-356, AI-354). The pending row runs after the release
-// (takePendingOrders).
+// (takePendingOrder).
 func (w *World) castAfterWindUp(i int, c Command) bool {
 	w.entities[i].PendingOrder = pendingCast(c)
 	return true
@@ -190,7 +190,7 @@ func (w *World) ownerSees(owner uint32, id EntityID) bool {
 }
 
 // beginCastApproach replaces the caster's order with a walk into reach and
-// arms the cast; stepBookCasts starts it when the target is in reach.
+// arms the cast; stepBookCast starts it when the target is in reach.
 func (w *World) beginCastApproach(i int, c Command) bool {
 	if !w.cancelScroll(i) || w.castStrikeWaits(manualRequestOf(i, c), "") || w.stoneCursed(i) {
 		return false

@@ -46,6 +46,7 @@ func TestNativeTerminalTransitionSynchronizesSavedMotionCellAndAction(t *testing
 			if err := w.HeadlessKill(actor.ID); err != nil {
 				t.Fatal(err)
 			}
+			Step(w, nil) // the body's own step tears it down
 			after := *w.motionFor(actor.ID)
 			current, ok = w.Entity(actor.ID)
 			if !ok || current.Alive() || !current.CorpseDecayed {

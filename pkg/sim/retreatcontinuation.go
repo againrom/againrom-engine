@@ -153,16 +153,12 @@ func (w *World) consumeRetreatProgress(i int) bool {
 	return complete
 }
 
-func (w *World) stepRetreatExecutors() []bool {
-	holds := make([]bool, len(w.entities))
-	for i := range w.entities {
-		holds[i] = w.stepRetreatExecutor(i)
-		e := &w.entities[i]
-		if e.PendingOrder.Kind == PendingNone && e.ActorState == actorStateRetreat && e.Retreat.Known && e.Retreat.Progress == 0 && e.HasAttackTarget && (e.Retreat.Pending || w.orderRow(*e) != QueuedTurns) {
-			holds[i] = true
-		}
-	}
-	return holds
+// stepRetreat runs unit i's retreat executor and reports that the retreat
+// holds it from its walk and its strike in this step.
+func (w *World) stepRetreat(i int) bool {
+	hold := w.stepRetreatExecutor(i)
+	e := &w.entities[i]
+	return hold || e.PendingOrder.Kind == PendingNone && e.ActorState == actorStateRetreat && e.Retreat.Known && e.Retreat.Progress == 0 && e.HasAttackTarget && (e.Retreat.Pending || w.orderRow(*e) != QueuedTurns)
 }
 
 func (w *World) observeRetreatCompletion(i int) {

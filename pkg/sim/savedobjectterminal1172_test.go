@@ -44,7 +44,7 @@ func TestAcquiredSavedItem1172TerminalMixedHoldings(t *testing.T) {
 				t.Fatal(err)
 			} else {
 				// The teardown comes on the pass after a dwell ends.
-				for n := int32(0); tc.dwell > 0 && n <= tc.dwell; n++ {
+				for n := int32(0); n <= tc.dwell; n++ {
 					Step(w, nil)
 				}
 			}

@@ -63,13 +63,13 @@ func TestAttachedContinuousModeBitsResume(t *testing.T) {
 				t.Fatal(err)
 			}
 			before := w.entities[0].HP
-			w.stepAttachedEffects()
+			stepEffects(w)
 			if w.entities[0].HP != before-4 {
 				t.Errorf("continuous bit set: HP after pulse=%d want=%d, remaining=%d", w.entities[0].HP, before-4, w.attached[0].Remaining)
 			}
 			w.attached[0].Remaining = 1
 			before = w.entities[0].HP
-			w.stepAttachedEffects()
+			stepEffects(w)
 			if w.entities[0].HP != before {
 				t.Errorf("continuous expiry reversed damage: HP=%d want=%d", w.entities[0].HP, before)
 			}

@@ -28,10 +28,8 @@ func TestHeldMarkIsNotDrawnOverADeadUnit(t *testing.T) {
 		if len(mw.markDraws(2, 1)) == 0 {
 			t.Fatalf("%s: a living unit draws no held mark", name)
 		}
-		if err := mw.world.HeadlessKill(2); err != nil {
-			t.Fatalf("%s: kill: %v", name, err)
-		}
-		sim.Step(mw.world, nil)
+		// A body above -10 keeps its timed effects (MAGIC-399).
+		sim.Step(mw.world, []sim.Command{sim.Kill(2)})
 		mw.advanceEffectMarks()
 		if mw.world.EntityAlive(2) {
 			t.Fatalf("%s: the unit is still alive", name)

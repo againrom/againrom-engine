@@ -12,6 +12,8 @@ func refusedMove(t *testing.T, reach uint8) *World {
 	i, hi := indexOfEntity(w.entities, 1), indexOfEntity(w.entities, 3)
 	w.entities[hi].HP, w.entities[hi].MaxHP = 2000, 2000
 	w.entities[i].HP, w.entities[i].MaxHP = 2000, 2000
+	// A relax byte of 0 with a jitter of 0 lasts 256 steps, past the run.
+	w.entities[hi].AttackRelax = 1
 	w.commandGroup([]int{i}, orderMove, cell{x: 20, y: 4})
 	w.walkAtStateOne([]int{i})
 	w.issueGroupDestination([]int{i}, cell{x: 20, y: 4})

@@ -52,7 +52,7 @@ func TestCurrentPoolsFollowRuntimeMutations(t *testing.T) {
 					t.Fatal("poison attachment")
 				}
 				check(51, 18)
-				w.stepAttachedEffects()
+				stepEffects(w)
 				check(44, 18)
 				if err := w.HeadlessHeal(1); err != nil {
 					t.Fatal(err)

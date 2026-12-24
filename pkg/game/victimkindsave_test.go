@@ -66,6 +66,35 @@ func victimKindKillActor(t *testing.T, f *FrontEnd, hero, victim sim.EntityID) {
 	t.Fatalf("the hero did not kill actor %d", victim)
 }
 
+// untilTorn ticks until the teardown of the three creatures, which counts a
+// kill (R2-ENGINE-772).
+func untilTorn(t *testing.T, f *FrontEnd) {
+	t.Helper()
+	for range 6000 {
+		if !slices.ContainsFunc(f.live.world.Entities(), func(e sim.Entity) bool {
+			return e.MapUnitID >= 11 && e.MapUnitID <= 13 && !e.CorpseDecayed
+		}) {
+			return
+		}
+		f.live.tick()
+	}
+	t.Fatal("the bodies were not torn down")
+}
+
+// strikeStandingBody has the hero strike a body that still answers an attack
+// when he strikes none.
+func strikeStandingBody(f *FrontEnd, hero sim.EntityID) {
+	if h, _ := f.live.world.Entity(hero); h.HasAttackTarget {
+		return
+	}
+	for _, e := range f.live.world.Entities() {
+		if e.MapUnitID >= 11 && e.MapUnitID <= 13 && e.Dead() && e.OrdinaryTargetable() {
+			f.live.strike(uint32(hero), uint32(e.ID))
+			return
+		}
+	}
+}
+
 // attackedBodies lists the fallen bodies, still targetable, that an actor's
 // attack order names.
 func attackedBodies(w *sim.World) []sim.EntityID {
@@ -121,6 +150,10 @@ func TestSaveOnTheTickATargetedCorpseDecays(t *testing.T) {
 	var seen []string
 	var following []follower
 	for range 600 {
+		// A loaded copy follows without orders, so none is given beside it.
+		if len(following) == 0 {
+			strikeStandingBody(f, hero)
+		}
 		before := attackedBodies(f.live.world)
 		f.live.tick()
 		kept := following[:0]
@@ -167,9 +200,7 @@ func TestSecondGameVictimListCrossesSaveAndColdLoad(t *testing.T) {
 	victimKindKill(t, f, hero, 11)
 	victimKindKill(t, f, hero, 12)
 	victimKindKill(t, f, hero, 13)
-	for range 60 {
-		f.live.tick()
-	}
+	untilTorn(t, f)
 	h, _ := f.live.world.Entity(hero)
 	list := h.Values().VictimKinds
 	if want := []sim.VictimKindCount{{Kind: 9201, Count: 1}, {Kind: 9202}}; !slices.Equal(list, want) {

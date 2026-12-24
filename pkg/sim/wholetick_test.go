@@ -85,7 +85,7 @@ func recoveryByteZero(t *testing.T, w *World) {
 		t.Fatalf("decoded wait %d, want 256", got)
 	}
 	for k := 1; k <= 256; k++ {
-		back.ageCastRecovery(nil)
+		back.eachUnit(back.ageCastRecovery)
 		if got, want := back.entities[1].CastWait, uint16(256-k); got != want {
 			t.Fatalf("step %d: wait %d, want %d", k, got, want)
 		}

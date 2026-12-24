@@ -89,6 +89,9 @@ func (w *World) appendActorTraversal(id EntityID) {
 	ids := append([]EntityID{}, w.actorTraversalIDs()...)
 	if !slices.Contains(ids, id) {
 		ids = append(ids, id)
+		if w.walk.on {
+			w.walk.linked = append(slices.Clone(w.walk.linked), id)
+		}
 	}
 	w.actorTraversal = ids
 }

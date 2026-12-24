@@ -99,8 +99,9 @@ func TestFinishingBlowStillPlaysTheFallenBodysLastJolt(t *testing.T) {
 	mw.observeDamage(report.Damages)
 	mw.scene++
 	draw := mw.entityDraws()[0]
-	if draw.HP != -10 || draw.Selectable {
-		t.Fatalf("finishing blow left HP/selectable at %d/%v, want -10/false", draw.HP, draw.Selectable)
+	// The teardown takes one health more on an even whole tick.
+	if draw.HP != -11 || draw.Selectable {
+		t.Fatalf("finishing blow left HP/selectable at %d/%v, want -11/false", draw.HP, draw.Selectable)
 	}
 	if draw.DamageJolt != fallenDamageJolt[0] {
 		t.Fatalf("finishing blow jolt = %v, want %v", draw.DamageJolt, fallenDamageJolt[0])

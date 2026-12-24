@@ -41,7 +41,7 @@ func TestTurnReadsTheNewRateWithoutChangingTheClientCount(t *testing.T) {
 	w := &World{entities: []Entity{turnActor(1, 3, 3, 0, 16)}}
 	w.entities[0].requestFacing(128)
 	w.entities[0].RotationSpeed = 32
-	w.advanceTurns()
+	w.eachUnit(w.advanceTurn)
 	e := w.entities[0]
 	if e.Facing != 48 || e.TurnRemaining != 4 || e.TurnTotal != 8 || e.DrawnFacing() != 32 {
 		t.Fatalf("server/client state after rate change: %+v", e)
@@ -151,12 +151,12 @@ func TestClientTurnKeepsItsLastFrameAfterTheServerFinishes(t *testing.T) {
 	w.entities[0].requestFacing(128)
 	w.entities[0].RotationSpeed = 128
 	for call := 2; call <= 8; call++ {
-		w.advanceTurns()
+		w.eachUnit(w.advanceTurn)
 		if !w.entities[0].DrawingTurn() || w.entities[0].DrawnFacing() != uint8(call*16) {
 			t.Fatalf("client call %d did not keep its standing frame", call)
 		}
 	}
-	w.advanceTurns()
+	w.eachUnit(w.advanceTurn)
 	if w.entities[0].DrawingTurn() {
 		t.Fatal("completed client run remained active")
 	}
@@ -167,12 +167,12 @@ func TestClientTurnExpiresAtItsCountWhenTheServerSlowsDown(t *testing.T) {
 	w.entities[0].requestFacing(128)
 	w.entities[0].RotationSpeed = 4
 	for call := 2; call <= 8; call++ {
-		w.advanceTurns()
+		w.eachUnit(w.advanceTurn)
 	}
 	if !w.entities[0].DrawingTurn() || w.entities[0].DrawnFacing() != 128 {
 		t.Fatal("last client call lost its target frame")
 	}
-	w.advanceTurns()
+	w.eachUnit(w.advanceTurn)
 	if !w.entities[0].Turning() || w.entities[0].DrawingTurn() || w.entities[0].DrawnFacing() != 128 {
 		t.Fatal("client count followed the slower server instead of expiring")
 	}

@@ -542,7 +542,7 @@ func TestAHealthEffectThatFellsItsTargetOnExpiryClearsTheOrder(t *testing.T) {
 // THIS IS NOT THE CAUSE OF THE STANDING-STILL SYMPTOM the owner reported
 // beside it. That was measured by the orders lane and is general to every
 // armed offensive row: the mover stood down for CastWait as well as for the
-// wind-up, and stepAutoCasts runs before the mover in the tick. This removal
+// wind-up, and stepAutoCast runs before the mover in the tick. This removal
 // does not fix it and must not be read as fixing it.
 //
 // TO CONFIRM IT WITNESSES THE FIX, make autoCastable return true for every row

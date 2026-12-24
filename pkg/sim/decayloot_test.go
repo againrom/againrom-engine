@@ -25,6 +25,8 @@ func TestSecondGameBodyAtTheBonesThresholdRollsItsLootOnce(t *testing.T) {
 	}{{"exactly -10", -10}, {"below -10", -15}} {
 		t.Run(tc.name, func(t *testing.T) {
 			w, d := drWorld(t, false, []Entity{drDragon(1, 4)}, nil)
+			// The teardown takes one health on an even whole tick alone.
+			w.fullTick = 1
 			Step(w, []Command{Damage(1, 10-tc.hp)})
 			if got := w.Entities()[0].HP; got != tc.hp {
 				t.Fatalf("killing blow left HP %d, want %d", got, tc.hp)
@@ -127,6 +129,7 @@ func TestBothGamesBodyAtMinusTenDropsLootOnceAcrossLoad(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			w.fullTick = 1
 			Step(w, []Command{Damage(1, 20)})
 			got := w.Entities()[0]
 			if got.HP != -10 || got.Decay != DecayFallen || !got.CorpseDecayed {
@@ -186,6 +189,7 @@ func TestLegacyMinusTenBodyLoadExpiresItsAttachments(t *testing.T) {
 		w.rng = rng{state: 0x2468ace1}
 		d := &drDraws{}
 		w.SetDeathItemDraw(d.draw)
+		w.fullTick = 1
 		Step(w, []Command{Damage(1, 20)})
 		if legacy {
 			e := &w.entities[0]

@@ -6,8 +6,8 @@ import (
 	"againrom/pkg/sim"
 )
 
-// A decaying corpse that still carries poison draws no held mark: the poison
-// keeps ticking on the body, the picture does not.
+// A fallen body above -10 that still carries poison draws no held mark: the
+// poison keeps ticking on the body, the picture does not.
 func TestPoisonMarkIsNotDrawnOverADecayingCorpse(t *testing.T) {
 	mw := secondHeldMarkWorld(t, 6, sim.EffectHealth)
 	mw.projectiles = emSheets(20, 24, 62, 64)
@@ -15,10 +15,7 @@ func TestPoisonMarkIsNotDrawnOverADecayingCorpse(t *testing.T) {
 	if len(mw.markDraws(2, 1)) == 0 {
 		t.Fatal("a living poisoned unit draws no held mark")
 	}
-	if err := mw.world.HeadlessKill(2); err != nil {
-		t.Fatalf("kill: %v", err)
-	}
-	sim.Step(mw.world, nil)
+	sim.Step(mw.world, []sim.Command{sim.Kill(2)})
 	mw.advanceEffectMarks()
 	if mw.world.EntityAlive(2) {
 		t.Fatal("the unit is still alive")

@@ -258,7 +258,10 @@ func (w *World) runePass() {
 		}
 		e, side := w.entities[i], 1-t
 		if !e.Alive() {
-			w.dropRune(i)
+			// A falling carrier keeps the rune until his teardown.
+			if terminalRegistryActor(&e) {
+				w.dropRune(i)
+			}
 			continue
 		}
 		start := w.build.StartCells[side]

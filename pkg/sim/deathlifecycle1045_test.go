@@ -219,7 +219,7 @@ func TestCadence1045AreaReleaseRebindsTheBookSweepAfterEveryRemovalShape(t *test
 				w.bookCasts = append(w.bookCasts, cast)
 			}
 
-			released := w.stepBookCasts(nil, nil)
+			released := stepBooks(w, nil)
 
 			for id := EntityID(1); id <= 7; id++ {
 				i, ok := w.bookCastIndex(id)

@@ -193,16 +193,15 @@ func stoneOwnerEntity(t *testing.T, w *sim.World) sim.Entity {
 // TestStoneOwnerClassesFollowTheResearchedDecayGate closes the repeated
 // Stone+owner P class over its whole production population. MAGIC-STONEDRAW-084
 // gives both Stone draw overrides the <=2 gate; REG-UNITS-050 identifies that
-// field as the corpse stage. Live, attack, fallen and first-bone frames must
-// therefore reach one neutral base path. The two later bone frames must leave
-// Stone presentation and resume the ordinary owner path even though the effect
-// itself is still attached.
+// field as the corpse stage. Live, attack and fallen frames must therefore
+// reach one neutral base path. The teardown ends the effect (MAGIC-399), so
+// every bone frame resumes the ordinary owner path.
 //
 // Every state starts with a real spell-20 cast and reaches death through the
 // canonical damage command. Owners 1 and 2 have deliberately different
 // luminance, so a broad Stone guard cannot accidentally pass on equal colours.
-// The late-bone assertions cover both canonical pixel walks and the stable
-// frame cache; reverting to the old effect-only guard fails before those reads.
+// The bone assertions cover both canonical pixel walks and the stable frame
+// cache.
 func TestStoneOwnerClassesFollowTheResearchedDecayGate(t *testing.T) {
 	class := stoneOwnerClass()
 	set := stoneOwnerSet(class)
@@ -218,7 +217,7 @@ func TestStoneOwnerClassesFollowTheResearchedDecayGate(t *testing.T) {
 		{name: "live", stage: sim.DecayNone, frame: 0, stone: true},
 		{name: "attack", attacking: true, stage: sim.DecayNone, frame: 0, stone: true},
 		{name: "fallen", damage: 101, stage: sim.DecayFallen, frame: 0, stone: true},
-		{name: "first bone", damage: 111, stage: sim.DecayBones, frame: 0, stone: true},
+		{name: "first bone", damage: 111, stage: sim.DecayBones, frame: 0},
 		{name: "second bone", damage: 121, stage: 3, frame: 4},
 		{name: "third bone", damage: 141, stage: 4, frame: 5},
 	}
@@ -241,8 +240,8 @@ func TestStoneOwnerClassesFollowTheResearchedDecayGate(t *testing.T) {
 				if entity.Decay != tc.stage {
 					t.Fatalf("canonical damage put target at stage %d, want %d", entity.Decay, tc.stage)
 				}
-				if !w.HasEffectSpell(2, 20) {
-					t.Fatal("spell-20 effect expired or was removed before the draw")
+				if w.HasEffectSpell(2, 20) != tc.stone {
+					t.Fatalf("spell-20 effect held %t at stage %d, want %t", !tc.stone, tc.stage, tc.stone)
 				}
 				if tc.attacking && !entity.HasAttackTarget {
 					t.Fatal("Stone attachment cleared the fixture's admitted attack order")
@@ -302,9 +301,7 @@ func TestStoneOwnerClassesFollowTheResearchedDecayGate(t *testing.T) {
 
 // TestStoneDecayGateUsesTheSelectedBodyClass covers the class-choice delta the
 // central gate must not disturb. A hero body's selected corpse remains owner
-// eligible; a non-owner corpse and a tier-palette corpse remain excluded. The
-// stage-3 cases all keep an attached Stone effect, so an effect-only bypass
-// would make every expected ordinary path fail.
+// eligible; a non-owner corpse and a tier-palette corpse remain excluded.
 func TestStoneDecayGateUsesTheSelectedBodyClass(t *testing.T) {
 	t.Run("hero live and owner-shaded corpse", func(t *testing.T) {
 		record := stoneOwnerClass()
@@ -322,8 +319,8 @@ func TestStoneDecayGateUsesTheSelectedBodyClass(t *testing.T) {
 		}
 
 		sim.Step(w, []sim.Command{{Kind: sim.KindDamage, Entity: 2, X: 121}})
-		if !w.HasEffectSpell(2, 20) {
-			t.Fatal("hero corpse lost the attached Stone effect before stage 3")
+		if w.HasEffectSpell(2, 20) {
+			t.Fatal("hero corpse kept the attached Stone effect past its teardown")
 		}
 		late := stoneOwnerTarget(t, mw)
 		if late.Art != heroCorpse || late.Stone {
@@ -342,8 +339,8 @@ func TestStoneDecayGateUsesTheSelectedBodyClass(t *testing.T) {
 		set := stoneOwnerSet(live)
 		w, mw := stoneOwnerWorld(t, set, 2, false)
 		sim.Step(w, []sim.Command{{Kind: sim.KindDamage, Entity: 2, X: 121}})
-		if !w.HasEffectSpell(2, 20) {
-			t.Fatal("non-owner corpse lost the attached Stone effect before stage 3")
+		if w.HasEffectSpell(2, 20) {
+			t.Fatal("non-owner corpse kept the attached Stone effect past its teardown")
 		}
 
 		draw := stoneOwnerTarget(t, mw)
@@ -369,8 +366,8 @@ func TestStoneDecayGateUsesTheSelectedBodyClass(t *testing.T) {
 		w, mw := stoneOwnerWorld(t, set, 2, false)
 		mw.tiers = map[sim.EntityID]int{2: 1}
 		sim.Step(w, []sim.Command{{Kind: sim.KindDamage, Entity: 2, X: 121}})
-		if !w.HasEffectSpell(2, 20) {
-			t.Fatal("tier-palette corpse lost the attached Stone effect before stage 3")
+		if w.HasEffectSpell(2, 20) {
+			t.Fatal("tier-palette corpse kept the attached Stone effect past its teardown")
 		}
 
 		draw := stoneOwnerTarget(t, mw)

@@ -30,7 +30,7 @@ func TestPoison1164SignedResistanceAndDirectHealth(t *testing.T) {
 				if e = &w.entities[0]; e.HP != 100-tc.damage || w.attached[0].Magnitude != tc.magnitude || w.attached[0].Remaining != 128 {
 					t.Fatal("computed direct HP/magnitude/counter", e.HP, w.attached)
 				}
-				w.stepAttachedEffects()
+				stepEffects(w)
 				if w.entities[0].HP != 100-2*tc.damage || w.attached[0].Remaining != 127 {
 					t.Fatal("old128 actor phase", w.entities[0].HP, w.attached)
 				}
@@ -52,7 +52,7 @@ func TestPoison1164RefreshPreservesSourceMagnitudeAndPhase(t *testing.T) {
 	if e := w.attached[0]; w.entities[0].HP != 96 || e.Caster != 2 || !e.HasCaster || e.Magnitude != -4 || e.Remaining != 9 {
 		t.Fatal("refresh overwrote payload/source or applied", e)
 	}
-	w.stepAttachedEffects()
+	stepEffects(w)
 	if w.entities[0].HP != 96 || w.attached[0].Remaining != 8 {
 		t.Fatal("old9 must not pulse")
 	}
@@ -61,12 +61,12 @@ func TestPoison1164RefreshPreservesSourceMagnitudeAndPhase(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, current := range []*World{w, &cold} {
-		current.stepAttachedEffects()
+		stepEffects(current)
 		if current.entities[0].HP != 92 || current.attached[0].Remaining != 7 {
 			t.Fatal("old8 must pulse after SAVE/LOAD")
 		}
 		current.attached[0].Remaining = 1
-		current.stepAttachedEffects()
+		stepEffects(current)
 		if current.entities[0].HP != 92 || len(current.attached) != 0 {
 			t.Fatal("old1 must remove without zero pulse")
 		}
@@ -91,7 +91,7 @@ func TestPoison1164FrozenCounterAndNonzeroSourceGate(t *testing.T) {
 				t.Fatal("source negative/zero or computed-zero gate", hp, protection, w.attached)
 			}
 			before := w.Hash()
-			w.stepAttachedEffects()
+			stepEffects(w)
 			if w.Hash() != before {
 				t.Fatal("counter above9600 must freeze")
 			}
@@ -128,7 +128,7 @@ func TestPoison1164CurrentRetainedTerminalActionSkipsActorPhase(t *testing.T) {
 		w.attachEffect(1, ^EntityID(0), SpellRule{ID: 8}, EffectHealth, -4, 8, EffectContinuous)
 		// A controlled phase-gate input; no claim of a complete saved mover.
 		w.savedMotion = &savedActorMotionState{Motions: []SavedActorMotion{{Entity: 1, Current: tc.current, ActorAction: tc.action}}}
-		w.stepAttachedEffects()
+		stepEffects(w)
 		wantHP, wantRemaining := int32(92), uint16(7)
 		if tc.skip {
 			wantHP, wantRemaining = 96, 8

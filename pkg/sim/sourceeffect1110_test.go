@@ -23,7 +23,7 @@ func TestSourceEffect1110ExpiryAndContinuousFaultKeepTimerAndActor(t *testing.T)
 			return s, nil
 		})
 		before := w.Hash()
-		w.stepAttachedEffects()
+		stepEffects(w)
 		if w.Hash() != before || len(w.attached) != 1 || w.attached[0].Remaining != duration {
 			t.Fatal("failed callback spent timer or state")
 		}

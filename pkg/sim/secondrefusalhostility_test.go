@@ -106,7 +106,7 @@ func TestSecondGamePointEffectRefusalChargesMana(t *testing.T) {
 		if len(w.attached) != 1 || w.attached[0].Remaining != 0 {
 			t.Fatalf("want zero timer before the actor step, got %+v", w.attached)
 		}
-		w.stepAttachedEffects()
+		stepEffects(w)
 		if got := spAt(t, w, 1).Mana; got != 88 || len(w.attached) != 1 || w.attached[0].Remaining != 65535 {
 			t.Fatalf("mana = %d attached = %+v, want 88 and one wrapped timer", got, w.attached)
 		}

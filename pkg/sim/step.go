@@ -256,23 +256,15 @@ const killHP = -1
 // Step advances w one tick against cmds, mutating w in place. It is the only
 // exported call in this package that advances a world.
 //
-// The passes around them are the one list of both games (stepOrder). These four
-// run in this order:
-//
-//  1. every command in cmds, in slice order, is applied to its entity — so a
-//     later command for one entity overwrites an earlier one, and "later" means
-//     later in the slice, never later in entity order;
-//  2. every ALIVE entity holding a target is resolved, in ascending id, by the
-//     five steps below — a downed unit and a corpse are advanced by nothing;
-//  3. every ALIVE entity holding a VICTIM takes one turn, in ascending id, and
-//     every one of them takes it after the whole of phase 2 — so a blow is
-//     resolved against the cells this tick left units on;
-//  4. the tick is incremented, exactly once.
+// Its passes are the one list of both games (stepOrder). One of them walks the
+// units in the order of the world list, each unit whole before the next
+// (unitOrder, MOVE-471, AI-1658). Commands apply before it in slice order, so a
+// later command for one entity overwrites an earlier one.
 //
 // Commands apply before the move, so an order given at tick t is walked at tick
 // t and not at t+1.
 //
-// At an entity's turn:
+// At the movement of an entity's step:
 //
 //   - an entity that OWES TRANSIT TICKS pays one and does nothing else: it has
 //     already taken the cell it is crossing to, and the ticks are what that cell
@@ -322,9 +314,8 @@ const killHP = -1
 // and its target whole — an obstacle is not an arrival, so HasTarget still tells
 // a caller the difference.
 //
-// An entity holding a target has exactly FIVE outcomes IN PHASE 2 and there is
-// no sixth — phase 3 can still fell it, and a felled unit's order goes with the
-// rest of its residue: it owes transit ticks, and pays one; or it advances one cell, takes on
+// An entity holding a target has exactly FIVE outcomes of its movement and there
+// is no sixth: it owes transit ticks, and pays one; or it advances one cell, takes on
 // that cell's transit and its stall count returns to zero; or its NEAR search
 // finds nothing, it keeps everything, and its stall count rises by one; or that
 // rise reaches the limit, and the target is cleared with no residue inside the
@@ -343,11 +334,11 @@ const killHP = -1
 // so a stored count is always below the limit and the byte form's refusal of one
 // at or above it can never fire on a world this package produced.
 //
-// Ascending id is the whole of the priority, and resolution is incremental: an
-// entity resolved at its turn searches against the cells the lower ids have
-// already taken this tick and the cells the higher ids have not yet left. So two
-// entities converging on one cell leave it to the lower id, and a cell a lower id
-// vacates within a tick is free to a higher id behind it. Only the NEAR search
+// The world list is the whole of the priority, and resolution is incremental: an
+// entity searches against the cells the units before it have already taken this
+// tick and the cells the units behind it have not yet left. So two entities
+// converging on one cell leave it to the first in the list, and a cell it
+// vacates is free to those behind it. Only the NEAR search
 // sees any of that; the far search is blind to it by construction.
 //
 // A world whose entities already share a cell is advanced, not repaired. A near
@@ -373,7 +364,7 @@ const killHP = -1
 // reads a clock or touches a file, and the ONE thing that draws is the attack
 // cycle, from the world's own generator, whose state the byte form carries — so
 // the same prior state and the same commands yield the same next state, always.
-// A BLOW IS APPLIED IN PHASE 1 LIKE ANY OTHER COMMAND, which is what makes a
+// A DEBUG BLOW IS APPLIED LIKE ANY OTHER COMMAND, which is what makes a
 // kill and a move-to reach a world by the one path. The two arms are no-ops
 // rather than errors wherever they cannot do their work — an entity the world no
 // longer holds, one already dead, a damage of nothing or a damage to a unit with
@@ -529,13 +520,9 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	}
 	w.initializeActionClocks()
 	w.prepareFlightRuns()
-	// The death award consumes attribution only after the tick's spell envelopes
-	// and physical awards have all run. Remember actors that have not yet died;
-	// the tail scan then catches each death once without adding a transient
-	// queue to canonical World state.
 	clock := &tickClocks[w.game.tickClock]
 	r := &stepRun{cmds: cmds, tr: tr, obs: obs, withdrawals: withdrawals,
-		phase: clock.phase(w), standing: make(map[EntityID]bool)}
+		phase: clock.phase(w)}
 	if tr != nil {
 		tr.Tick = w.tick
 	}
@@ -545,461 +532,390 @@ func stepWorld(w *World, cmds []Command, tr *ScriptTrace, obs *castObs, withdraw
 	}
 }
 
-// walkPass advances every actor's movement, in ascending id.
-func (w *World) walkPass(r *stepRun) {
-	// One scratch for the whole tick, holding both planes. Per-unit scratch would
-	// allocate the map's size once per moving unit; planes on the world would be
-	// state beside the digest that UnmarshalBinary would have to rebuild.
-	scratch := tickRouteScratch(w)
-	defer releaseRouteScratch(scratch)
-
-	// The slice is sorted by id, and the occupancy plane keeps level with the
-	// walk: at index i the entities before i hold their post-move cells and those
-	// after it their pre-move cells. Walked backwards, a convoy stops advancing
-	// as a body.
-	for i := range w.entities {
-		if i > 0 {
-			scratch.syncClaim(w, i-1)
-			w.syncFootprint(i - 1)
+// walkUnit advances unit i's movement over scratch, whose planes stand as the
+// units do. It reports a unit held on its cell, which does not strike either.
+func (w *World) walkUnit(scratch *routeScratch, i int, retreatHold bool) (cellHeld bool) {
+	e := &w.entities[i]
+	if e.Alive() && !e.OffMap && w.runPrimaryCell(i) {
+		return true
+	}
+	heldFirstCall := false
+	// A downed unit and a corpse keep their cells; every setter refuses them
+	// a target, and this loop tests it again.
+	if !e.Alive() {
+		return false
+	}
+	// An off-map unit holds no cell to step from. Its coordinates stand as
+	// they were, which is where instant 17 returns it to.
+	if e.OffMap {
+		return false
+	}
+	if retreatHold && e.HasAttackTarget {
+		return false
+	}
+	// The imported progress3 arm owns its physical step independently of
+	// coarse transit, body facing and replacement native orders.
+	adm := w.admission(i)
+	if adm.motion {
+		if !adm.waits(executeMove) {
+			w.advanceSavedMotion(i, scratch)
 		}
-		e := &w.entities[i]
-		if e.Alive() && !e.OffMap && w.runPrimaryCell(i) {
-			if r.cellHeld == nil {
-				r.cellHeld = make([]bool, len(w.entities))
+		return false
+	}
+	// Stone Curse freezes the body in the exact movement state it held:
+	// transit, destination, route and attack approach all resume only after
+	// the canonical attached effect expires. A unit of a sleeping Group
+	// waits here too; its begun turn ends in the head pass.
+	if adm.waits(executeMove) {
+		return false
+	}
+	if e.Transit == 0 && !w.castHolds(i, waitCastAction) && e.atLoadTurn() && w.stepEscortOrder(scratch, i) {
+		return false
+	}
+	// The head pass above is the turn's only advance. A remainder still held
+	// here withholds every body/action producer for this actor on this tick.
+	if e.Turning() {
+		return false
+	}
+	// A CAST OWNS THE BODY THROUGH ITS WIND-UP AND ITS RECOVERY. The
+	// original keeps a cast's progress until its recovery ends, and a move
+	// order given meanwhile walks after that exit (MAGIC-311, AI-491). The
+	// move order stays attached and resumes afterward. The automatic cast
+	// cannot re-arm in front of it: it never acts while a move order is in
+	// force (autoCastMoment), so the walk always gets its tick.
+	if w.orderState(e).ownsBody() {
+		return false
+	}
+	// A MOVER THAT OWES TRANSIT TICKS IS PAYING FOR THE CELL IT HAS ALREADY
+	// TAKEN, and nothing else about it happens: no search, no step, no
+	// route, no stall count. The count falls by one and the tick is over for
+	// it.
+	//
+	// The test stands BEFORE the target test and not after it, and that is
+	// the placement rather than an ordering: a mover that reaches its target
+	// mid-stride clears its order on the tick it lands, and it must still
+	// finish the crossing it began — otherwise the drawn body freezes
+	// between two cells and the pair stays on the entity for good, which is
+	// residue the byte form would carry forever.
+	//
+	// It also means a mover under a crossing takes no stall count, because a
+	// stall counts consecutive ticks on which a NEAR SEARCH found nothing,
+	// and a mover that made no attempt has not been held up by anything.
+	if e.Transit > 0 {
+		// A step whose stride is zero leaves the unit at its centre, which
+		// is standing (MOVE-282, R2-ENGINE-1967).
+		if e.Stride.Present && e.Stride.StepX == 0 && e.Stride.StepY == 0 {
+			e.clearTransit()
+			scratch.occupy(w)
+			return false
+		}
+		e.Transit--
+		if e.Stride.Present {
+			w.payStride(scratch, i)
+		}
+		// The crossing recomputes every cell of the footprint left and of
+		// the footprint entered, later than the transit start that read them.
+		if e.Stride.Present {
+			if from, to, crossed := strideCrossing(e.Stride, int32(e.TransitTotal)-1-int32(e.Transit), int32(e.TransitTotal)); crossed {
+				w.recomputeCrossing(*e, from, to, strideEntersStep(e.Stride, from, to))
+				w.moverCrossed(e.ID)
 			}
-			r.cellHeld[i] = true
-			continue
 		}
-		heldFirstCall := false
-		// A downed unit and a corpse keep their cells; every setter refuses them
-		// a target, and this loop tests it again.
-		if !e.Alive() {
-			continue
-		}
-		// An off-map unit holds no cell to step from. Its coordinates stand as
-		// they were, which is where instant 17 returns it to.
-		if e.OffMap {
-			continue
-		}
-		if i < len(r.retreatHolds) && r.retreatHolds[i] && e.HasAttackTarget {
-			continue
-		}
-		// The imported progress3 arm owns its physical step independently of
-		// coarse transit, body facing and replacement native orders.
-		adm := w.admission(i)
-		if adm.motion {
-			if !adm.waits(executeMove) {
-				w.advanceSavedMotion(i, scratch)
+		w.syncFootprint(i)
+		return false
+	}
+	// AN ATTACKER IS AIMED BEFORE IT IS ADVANCED. An attack order carries a
+	// destination as well as a victim — the pursuit that lets an order name
+	// something out of reach — and this is where the two are kept agreeing.
+	//
+	// AFTER the crossing above, by that test's own rule: a mover that
+	// arrived mid-stride finishes the crossing it began whatever it has
+	// been told to do next. BEFORE the target is read, so the destination
+	// the rest of this body walks toward is the one this tick's victim
+	// position implies rather than the previous tick's.
+	//
+	// It may CLEAR the target as well as set one — an attacker in reach
+	// stands still — so it stands above the test below rather than beside
+	// it, and an attacker that has arrived falls through that test in the
+	// same tick it arrives.
+	if e.HasAttackTarget && !e.PendingOrder.RowAdmitted {
+		// A DESTINATION HELD BEHIND A LOADED CYCLE IS NOT WALKED, and nor is
+		// a structure use pending behind one. The cycle owns the body until
+		// it returns to ready; a withdrawal move written meanwhile waits in
+		// the destination fields, and neither the approach nor a step may
+		// clear it, aim it at the victim or spend the cycle (advanceAttack
+		// cancels a cycle for a moving actor). DIV-1509, DIV-1577.
+		if (e.HasTarget || w.usingStructure(e.ID)) && e.AttackPhase != AttackReady {
+			if !w.endHeldCycleForWalk(i) {
+				return false
 			}
-			continue
+			heldFirstCall = true
 		}
-		// Stone Curse freezes the body in the exact movement state it held:
-		// transit, destination, route and attack approach all resume only after
-		// the canonical attached effect expires. A unit of a sleeping Group
-		// waits here too; its begun turn ends in the head pass.
-		if adm.waits(executeMove) {
-			continue
-		}
-		if e.Transit == 0 && !w.castHolds(i, waitCastAction) && e.atLoadTurn() && w.stepEscortOrder(scratch, i) {
-			continue
-		}
-		// The head pass above is the turn's only advance. A remainder still held
-		// here withholds every body/action producer for this actor on this tick.
-		if e.Turning() {
-			continue
-		}
-		// A CAST OWNS THE BODY THROUGH ITS WIND-UP AND ITS RECOVERY. The
-		// original keeps a cast's progress until its recovery ends, and a move
-		// order given meanwhile walks after that exit (MAGIC-311, AI-491). The
-		// move order stays attached and resumes afterward. The automatic cast
-		// cannot re-arm in front of it: it never acts while a move order is in
-		// force (autoCastMoment), so the walk always gets its tick.
-		if w.orderState(e).ownsBody() {
-			continue
-		}
-		// A MOVER THAT OWES TRANSIT TICKS IS PAYING FOR THE CELL IT HAS ALREADY
-		// TAKEN, and nothing else about it happens: no search, no step, no
-		// route, no stall count. The count falls by one and the tick is over for
-		// it.
-		//
-		// The test stands BEFORE the target test and not after it, and that is
-		// the placement rather than an ordering: a mover that reaches its target
-		// mid-stride clears its order on the tick it lands, and it must still
-		// finish the crossing it began — otherwise the drawn body freezes
-		// between two cells and the pair stays on the entity for good, which is
-		// residue the byte form would carry forever.
-		//
-		// It also means a mover under a crossing takes no stall count, because a
-		// stall counts consecutive ticks on which a NEAR SEARCH found nothing,
-		// and a mover that made no attempt has not been held up by anything.
-		if e.Transit > 0 {
-			// A step whose stride is zero leaves the unit at its centre, which
-			// is standing (MOVE-282, R2-ENGINE-1967).
-			if e.Stride.Present && e.Stride.StepX == 0 && e.Stride.StepY == 0 {
-				e.clearTransit()
-				scratch.occupy(w)
-				continue
-			}
-			e.Transit--
-			if e.Stride.Present {
-				w.payStride(scratch, i)
-			}
-			// The crossing recomputes every cell of the footprint left and of
-			// the footprint entered, later than the transit start that read them.
-			if e.Stride.Present {
-				if from, to, crossed := strideCrossing(e.Stride, int32(e.TransitTotal)-1-int32(e.Transit), int32(e.TransitTotal)); crossed {
-					w.recomputeCrossing(*e, from, to, strideEntersStep(e.Stride, from, to))
-					w.moverCrossed(e.ID)
+		if e.HasAttackTarget {
+			way, cast := w.castApproachEntry(e)
+			if ti := w.approach(scratch, i); ti >= 0 && !w.usingStructure(e.ID) {
+				if !cast {
+					way.entry = pursuitEntry{target: ti}
 				}
-			}
-			w.syncFootprint(i)
-			continue
-		}
-		// AN ATTACKER IS AIMED BEFORE IT IS ADVANCED. An attack order carries a
-		// destination as well as a victim — the pursuit that lets an order name
-		// something out of reach — and this is where the two are kept agreeing.
-		//
-		// AFTER the crossing above, by that test's own rule: a mover that
-		// arrived mid-stride finishes the crossing it began whatever it has
-		// been told to do next. BEFORE the target is read, so the destination
-		// the rest of this body walks toward is the one this tick's victim
-		// position implies rather than the previous tick's.
-		//
-		// It may CLEAR the target as well as set one — an attacker in reach
-		// stands still — so it stands above the test below rather than beside
-		// it, and an attacker that has arrived falls through that test in the
-		// same tick it arrives.
-		if e.HasAttackTarget && !e.PendingOrder.RowAdmitted {
-			// A DESTINATION HELD BEHIND A LOADED CYCLE IS NOT WALKED, and nor is
-			// a structure use pending behind one. The cycle owns the body until
-			// it returns to ready; a withdrawal move written meanwhile waits in
-			// the destination fields, and neither the approach nor a step may
-			// clear it, aim it at the victim or spend the cycle (advanceAttack
-			// cancels a cycle for a moving actor). DIV-1509, DIV-1577.
-			if (e.HasTarget || w.usingStructure(e.ID)) && e.AttackPhase != AttackReady {
-				if !w.endHeldCycleForWalk(i) {
-					continue
+				if !way.atCell {
+					w.pursue(scratch, i, way.entry, heldFirstCall)
+					return false
 				}
-				heldFirstCall = true
-			}
-			if e.HasAttackTarget {
-				way, cast := w.castApproachEntry(e)
-				if ti := w.approach(scratch, i); ti >= 0 && !w.usingStructure(e.ID) {
-					if !cast {
-						way.entry = pursuitEntry{target: ti}
-					}
-					if !way.atCell {
-						w.pursue(scratch, i, way.entry, heldFirstCall)
-						continue
-					}
-					// A cast at a cell walks to its cell below.
-					if !e.HasTarget {
-						w.walkTo(scratch, i, way.cell.x, way.cell.y)
-					}
-				} else if cast && way.atCell {
-					// An approach that does not pursue does not walk either.
-					continue
+				// A cast at a cell walks to its cell below.
+				if !e.HasTarget {
+					w.walkTo(scratch, i, way.cell.x, way.cell.y)
 				}
+			} else if cast && way.atCell {
+				// An approach that does not pursue does not walk either.
+				return false
 			}
 		}
-		// A caster holding no attack enters the pursuit for its cast at a unit,
-		// unless it stands in range of it.
-		if !e.HasAttackTarget && !w.castStands(i) {
-			if way, cast := w.castApproachEntry(e); cast && !way.atCell {
-				w.pursue(scratch, i, way.entry, false)
-				continue
-			}
+	}
+	// A caster holding no attack enters the pursuit for its cast at a unit,
+	// unless it stands in range of it.
+	if !e.HasAttackTarget && !w.castStands(i) {
+		if way, cast := w.castApproachEntry(e); cast && !way.atCell {
+			w.pursue(scratch, i, way.entry, false)
+			return false
 		}
-		if w.advanceStructureUse(scratch, i) {
-			continue
-		}
-		if !e.HasTarget {
-			continue
-		}
-		if e.X == e.TargetX && e.Y == e.TargetY {
-			// Already there: cleared without a search, by the same rule that
-			// clears an arrival. A cleared order leaves no residue — target,
-			// stall count and route together — so that two worlds alike in
-			// everything logical are alike in every field too.
-			w.restAt(scratch, i)
-			continue
-		}
+	}
+	if w.advanceStructureUse(scratch, i) {
+		return false
+	}
+	if !e.HasTarget {
+		return false
+	}
+	if e.X == e.TargetX && e.Y == e.TargetY {
+		// Already there: cleared without a search, by the same rule that
+		// clears an arrival. A cleared order leaves no residue — target,
+		// stall count and route together — so that two worlds alike in
+		// everything logical are alike in every field too.
+		w.restAt(scratch, i)
+		return false
+	}
 
-		if e.Walk.Waited {
-			continue // Until the Group pass sends the walk again (endBlockedWaits).
-		}
+	if e.Walk.Waited {
+		return false // Until the Group pass sends the walk again (endBlockedWaits).
+	}
 
-		// A centred walk pass counts one on the dynamic refresh counter
-		// (MOVE-130); a stored route that has served more than sixteen near
-		// searches is searched again (MOVE-REFRESH-012).
-		w.countWalkPass(i)
-		sub, serves := w.subGoal(scratch, i)
-		if !serves && w.heldClaim(i) {
-			// The walk stands on the cell its claim was refused for: it ends
-			// with no search, its arrival flag raised (walkClaim).
-			w.restAt(scratch, i)
-			continue
-		}
-		if serves && int32(e.Walk.Searches) > w.pathFinding().StaticRefreshRate {
-			serves = false
-		}
-		if !serves {
-			// A far search frees the dynamic list and restarts its count. The
-			// step it listed stays the walker's claim for a refusal's answer.
-			step := w.claimOf(i)
-			e.Walk = WalkRefresh{Age: e.Walk.Age}
-			w.clearClaimArrival(i)
-			// The stored route does not serve, so one far search: terrain alone,
-			// the whole map, the order's real destination, the budget of the
-			// mover's owner, and leave to SETTLE for a cell near the goal if it
-			// cannot reach it.
+	// A centred walk pass counts one on the dynamic refresh counter
+	// (MOVE-130); a stored route that has served more than sixteen near
+	// searches is searched again (MOVE-REFRESH-012).
+	w.countWalkPass(i)
+	sub, serves := w.subGoal(scratch, i)
+	if !serves && w.heldClaim(i) {
+		// The walk stands on the cell its claim was refused for: it ends
+		// with no search, its arrival flag raised (walkClaim).
+		w.restAt(scratch, i)
+		return false
+	}
+	if serves && int32(e.Walk.Searches) > w.pathFinding().StaticRefreshRate {
+		serves = false
+	}
+	if !serves {
+		// A far search frees the dynamic list and restarts its count. The
+		// step it listed stays the walker's claim for a refusal's answer.
+		step := w.claimOf(i)
+		e.Walk = WalkRefresh{Age: e.Walk.Age}
+		w.clearClaimArrival(i)
+		// The stored route does not serve, so one far search: terrain alone,
+		// the whole map, the order's real destination, the budget of the
+		// mover's owner, and leave to SETTLE for a cell near the goal if it
+		// cannot reach it.
+		//
+		// The decoded override gates the flat budget on two things. One is the
+		// goal's own footprint being free on the static plane, and that gate
+		// is LIVE rather than discharged: the refusal before any sweep used to
+		// establish it, because a target not open under the relation returned
+		// without a budget ever being read, and a search that may settle has to
+		// sweep exactly that target to leave the labels a substitute is chosen
+		// from. So the openness reaches the budget itself, where the decoded
+		// store puts it, and a settling search runs the computed form rather
+		// than the thousand. That is also what keeps the sweep bounded by the
+		// distance ordered.
+		//
+		// The other is the mover's footprint and owner: a unit larger than one
+		// cell takes 5 + D whoever owns it, D being the Chebyshev distance to
+		// the goal. A one-cell unit of a HUMAN PARTICIPANT takes the flat form
+		// and every other owner's one-cell unit max(5, D>>2) + D, so an AI
+		// creature whose goal lies behind a longer detour settles for a nearer
+		// cell where a participant's one-cell unit walks the detour.
+		// farBudgetFor reads it. DIV-1569, DIV-1570.
+		route, ok := w.searchRoute(scratch, i, terrainRelation, noWindow, w.farBudgetFor(i), settleOrdered, e.TargetX, e.TargetY)
+		if !ok || len(route) == 0 {
+			// The order ends here, in the tick that found it unservable, with
+			// no residue and no stall. The far relation is the bounds and the
+			// grid, both immutable while a world is advanced, and a unit whose
+			// far search fails does not move — so a second far search from the
+			// same cell is the same search, and sixteen of them are sixteen
+			// identical answers bought at a whole-map sweep each.
 			//
-			// The decoded override gates the flat budget on two things. One is the
-			// goal's own footprint being free on the static plane, and that gate
-			// is LIVE rather than discharged: the refusal before any sweep used to
-			// establish it, because a target not open under the relation returned
-			// without a budget ever being read, and a search that may settle has to
-			// sweep exactly that target to leave the labels a substitute is chosen
-			// from. So the openness reaches the budget itself, where the decoded
-			// store puts it, and a settling search runs the computed form rather
-			// than the thousand. That is also what keeps the sweep bounded by the
-			// distance ordered.
-			//
-			// The other is the mover's footprint and owner: a unit larger than one
-			// cell takes 5 + D whoever owns it, D being the Chebyshev distance to
-			// the goal. A one-cell unit of a HUMAN PARTICIPANT takes the flat form
-			// and every other owner's one-cell unit max(5, D>>2) + D, so an AI
-			// creature whose goal lies behind a longer detour settles for a nearer
-			// cell where a participant's one-cell unit walks the detour.
-			// farBudgetFor reads it. DIV-1569, DIV-1570.
-			route, ok := w.searchRoute(scratch, i, terrainRelation, noWindow, w.farBudgetFor(i), settleOrdered, e.TargetX, e.TargetY)
-			if !ok || len(route) == 0 {
-				// The order ends here, in the tick that found it unservable, with
-				// no residue and no stall. The far relation is the bounds and the
-				// grid, both immutable while a world is advanced, and a unit whose
-				// far search fails does not move — so a second far search from the
-				// same cell is the same search, and sixteen of them are sixteen
-				// identical answers bought at a whole-map sweep each.
-				//
-				// An attacker's pursuit is refused by it, which is the original's
-				// raised route-failure flag: the order is idled or handed to the
-				// victim nearest within reach.
-				if w.restAt(scratch, i) {
-					w.answerRefusedPursuit(i, searchStatic.holding(step))
-				}
-				continue
+			// An attacker's pursuit is refused by it, which is the original's
+			// raised route-failure flag: the order is idled or handed to the
+			// victim nearest within reach.
+			if w.restAt(scratch, i) {
+				w.answerRefusedPursuit(i, searchStatic.holding(step))
 			}
-			w.routes[i] = route
-			// THE WALK TAKES THE CELL THE SEARCH SETTLED ON. For a goal the
-			// search reached this is the goal and the write changes nothing; for
-			// one it could not, it is the substitute, and from here the walk is
-			// one to that cell like any other — the route serves, the arrival
-			// clears it, and the sweep that found it runs once. The saved order
-			// keeps the cell that was asked for.
-			//
-			// It is a DIVERGENCE and it is here rather than in the search
-			// because of what this tree does not have. The engine leaves the
-			// order pointing at the cell that was asked for and re-substitutes
-			// from wherever the unit then stands, which it can afford because it
-			// re-runs that search only every sixteenth dynamic one; the three
-			// staleness tests above have no period in them, so an order left
-			// pointing at an unreachable cell would buy a whole-map sweep every
-			// tick for as long as the walk lasts. The cost of taking it here is
-			// that the mover settles for the FIRST substitute rather than the
-			// one its later position would have chosen.
-			last := route[len(route)-1]
-			// The walk's claim takes the route's tail for the target asked
-			// (AI-1112).
-			w.claimRoute(i, last)
-			w.settleSavedDestination(e.ID, cell{x: e.TargetX, y: e.TargetY}, last)
-			e.TargetX, e.TargetY = last.x, last.y
-			// Every cell of a fresh route is at most its own index of steps from
-			// the mover, so this sub-goal is at most four cells off and cannot be
-			// outside the window that has just been tested against.
-			sub = route[w.walkGoalIndex(e, route)]
+			return false
 		}
+		w.routes[i] = route
+		// THE WALK TAKES THE CELL THE SEARCH SETTLED ON. For a goal the
+		// search reached this is the goal and the write changes nothing; for
+		// one it could not, it is the substitute, and from here the walk is
+		// one to that cell like any other — the route serves, the arrival
+		// clears it, and the sweep that found it runs once. The saved order
+		// keeps the cell that was asked for.
+		//
+		// It is a DIVERGENCE and it is here rather than in the search
+		// because of what this tree does not have. The engine leaves the
+		// order pointing at the cell that was asked for and re-substitutes
+		// from wherever the unit then stands, which it can afford because it
+		// re-runs that search only every sixteenth dynamic one; the three
+		// staleness tests above have no period in them, so an order left
+		// pointing at an unreachable cell would buy a whole-map sweep every
+		// tick for as long as the walk lasts. The cost of taking it here is
+		// that the mover settles for the FIRST substitute rather than the
+		// one its later position would have chosen.
+		last := route[len(route)-1]
+		// The walk's claim takes the route's tail for the target asked
+		// (AI-1112).
+		w.claimRoute(i, last)
+		w.settleSavedDestination(e.ID, cell{x: e.TargetX, y: e.TargetY}, last)
+		e.TargetX, e.TargetY = last.x, last.y
+		// Every cell of a fresh route is at most its own index of steps from
+		// the mover, so this sub-goal is at most four cells off and cannot be
+		// outside the window that has just been tested against.
+		sub = route[w.walkGoalIndex(e, route)]
+	}
 
-		// The near search keeps the scaled rule, and keeps its relation and its
-		// window with it. It is aimed at a sub-goal at most four cells off, so a
-		// bound shaped like the straight line is the right shape here — and it
-		// is the tighter of the two bounds close in, which is the reach the
-		// budget stops the flood at before the window does.
-		//
-		// AND IT MAY SETTLE, which is the one thing here the far search does not
-		// do differently: both searches substitute, and they differ in the ring
-		// bound alone. It matters because the far search reads TERRAIN and this
-		// one reads BODIES — so the sub-goal handed down is routinely a cell the
-		// far search could not see was occupied, and a near search that could
-		// only answer "no route" to that would count a tick, sixteen times, and
-		// drop an order a step aside would have served. What it settles for is
-		// the cheapest cell its own wave reached in the first ring around the
-		// sub-goal holding one, and the mover walks toward that instead. The
-		// substitute is NOT written back anywhere: a sub-goal is derived afresh
-		// from the stored route every tick, so nothing carries it and the mover
-		// makes its way back to the route by the rule that already returns any
-		// off-route step to it.
-		//
-		// A FLYER'S NEAR SEARCH READS TERRAIN ALONE. It flies through moving and
-		// resting units alike, routing only around what its own domain's terrain
-		// closes to it, so its step is a straight line and never a detour. Where
-		// it may come to REST is the one place occupancy reaches it, and that is
-		// asked of the order and not of the step.
-		//
-		// THE NEAR ROUTE IS LISTED, and its head is stepped to without a new
-		// search until the step takes it or the dynamic counter passes 32
-		// (MOVE-REFRESH-012). Admission without one first asks the wait gate.
-		next, listed := w.walkNext(i)
+	// The near search keeps the scaled rule, and keeps its relation and its
+	// window with it. It is aimed at a sub-goal at most four cells off, so a
+	// bound shaped like the straight line is the right shape here — and it
+	// is the tighter of the two bounds close in, which is the reach the
+	// budget stops the flood at before the window does.
+	//
+	// AND IT MAY SETTLE, which is the one thing here the far search does not
+	// do differently: both searches substitute, and they differ in the ring
+	// bound alone. It matters because the far search reads TERRAIN and this
+	// one reads BODIES — so the sub-goal handed down is routinely a cell the
+	// far search could not see was occupied, and a near search that could
+	// only answer "no route" to that would count a tick, sixteen times, and
+	// drop an order a step aside would have served. What it settles for is
+	// the cheapest cell its own wave reached in the first ring around the
+	// sub-goal holding one, and the mover walks toward that instead. The
+	// substitute is NOT written back anywhere: a sub-goal is derived afresh
+	// from the stored route every tick, so nothing carries it and the mover
+	// makes its way back to the route by the rule that already returns any
+	// off-route step to it.
+	//
+	// A FLYER'S NEAR SEARCH READS TERRAIN ALONE. It flies through moving and
+	// resting units alike, routing only around what its own domain's terrain
+	// closes to it, so its step is a straight line and never a detour. Where
+	// it may come to REST is the one place occupancy reaches it, and that is
+	// asked of the order and not of the step.
+	//
+	// THE NEAR ROUTE IS LISTED, and its head is stepped to without a new
+	// search until the step takes it or the dynamic counter passes 32
+	// (MOVE-REFRESH-012). Admission without one first asks the wait gate.
+	next, listed := w.walkNext(i)
+	if !listed {
+		if w.waitsBehind(scratch, i) {
+			return false
+		}
+		_, atEnd := routeEndGoal(w.pathFinding(), w.routes[i], cell{e.X, e.Y})
+		next, listed = w.nearStep(scratch, i, sub, settleStep)
+		e.Walk.Searches++
 		if !listed {
-			if w.waitsBehind(scratch, i) {
-				continue
+			// A player's walk to a cell an enemy has taken ends beside it in
+			// the stand order, which strikes what is in reach.
+			if w.walkGoalHeldByEnemy(i) {
+				w.commandStance([]int{i}, OrderStandGround)
+				return false
 			}
-			_, atEnd := routeEndGoal(w.pathFinding(), w.routes[i], cell{e.X, e.Y})
-			next, listed = w.nearStep(scratch, i, sub, settleStep)
-			e.Walk.Searches++
-			if !listed {
-				// A player's walk to a cell an enemy has taken ends beside it in
-				// the stand order, which strikes what is in reach.
-				if w.walkGoalHeldByEnemy(i) {
-					w.commandStance([]int{i}, OrderStandGround)
-					continue
+			refusable := !w.HumanOwner(e.Owner) && w.attackerRefusable(i) || !e.HasAttackTarget && w.computerControlledUnit(*e)
+			if atEnd && refusable {
+				if w.restAt(scratch, i) {
+					w.answerRefusedPursuit(i, searchNear)
 				}
-				refusable := !w.HumanOwner(e.Owner) && w.attackerRefusable(i) || !e.HasAttackTarget && w.computerControlledUnit(*e)
-				if atEnd && refusable {
-					if w.restAt(scratch, i) {
-						w.answerRefusedPursuit(i, searchNear)
-					}
-					continue
-				}
-				// Any other walk with no victim ends refused at the sixteenth
-				// stalled pass (answerRefusedWalk).
-				e.Stall++
-				if e.Stall >= stallLimit {
-					walk := !e.HasAttackTarget
-					refused := w.pursuitRefused(scratch, i)
-					if w.restAt(scratch, i) && (refused || walk) {
-						w.answerRefusedPursuit(i, searchNear)
-					}
-				}
-				continue
+				return false
 			}
-		}
-		if w.advanceStep(scratch, i, next, heldFirstCall) != stepTaken {
-			continue
-		}
-		e.Walk.Age, e.Walk.Listed, e.Walk.NextX, e.Walk.NextY = 0, false, 0, 0
-
-		if next.x == e.TargetX && next.y == e.TargetY {
-			w.restAt(scratch, i)
-			continue
+			// Any other walk with no victim ends refused at the sixteenth
+			// stalled pass (answerRefusedWalk).
+			e.Stall++
+			if e.Stall >= stallLimit {
+				walk := !e.HasAttackTarget
+				refused := w.pursuitRefused(scratch, i)
+				if w.restAt(scratch, i) && (refused || walk) {
+					w.answerRefusedPursuit(i, searchNear)
+				}
+			}
+			return false
 		}
 	}
+	if w.advanceStep(scratch, i, next, heldFirstCall) != stepTaken {
+		return false
+	}
+	e.Walk.Age, e.Walk.Listed, e.Walk.NextX, e.Walk.NextY = 0, false, 0, 0
+
+	if next.x == e.TargetX && next.y == e.TargetY {
+		w.restAt(scratch, i)
+		return false
+	}
+	return false
 }
 
-// strikePass advances every actor's attack cycle, in ascending id.
-func (w *World) strikePass(r *stepRun) {
-	// PHASE 3, and the reason it is its own loop and not part of walkPass:
-	// the move loop resolves entities against an occupancy plane it keeps level
-	// with its own walk, and a kill inside that walk would free the victim's
-	// cell mid-tick and change what every later id routes through — giving the
-	// five-outcome contract above a sixth cause. Here nothing routes and nothing
-	// reads the plane, so the two phases share only the entity slice.
-	//
-	// It reads POST-MOVE positions, which is what makes a victim that stepped
-	// away this tick out of reach on it. Ascending id again, and that order is
-	// what decides which of two attackers on one victim gets the killing blow —
-	// and so which of them draws at all on the tick it dies.
-	//
-	// A unit that is not alive is not advanced here either, and the test stands
-	// before the order is read for the reason it does above: a downed unit and
-	// a corpse strike nothing whatever they were told. An OFF-MAP attacker
-	// strikes nothing either, on the same line's own ground: it is not on the
-	// list this loop reproduces. It keeps its victim while it is away — the
-	// removal writes one bit and no order — and resumes the fight if it is
-	// returned, unless the victim has itself left the map or become invisible
-	// to it, which advanceAttack answers for.
-	ids := make([]EntityID, len(w.entities))
-	for i := range w.entities {
-		ids[i] = w.entities[i].ID
+// strikeUnit advances unit i's attack cycle. held is a retreat or a held cell,
+// which keeps the unit from its strike.
+func (w *World) strikeUnit(i int, held bool, obs *castObs) {
+	// The strike reads the victim where it stands now: a unit earlier in the
+	// list has made its step, a later one has not. An off-map attacker is not
+	// in the walk; it keeps its victim and resumes the fight if it is returned.
+	e, id := &w.entities[i], w.entities[i].ID
+	w.settleIdleOrderProgress(i)
+	if !e.Alive() || e.OffMap || !e.HasAttackTarget || e.PendingOrder.RowAdmitted || held {
+		return
 	}
-	for pos, id := range ids {
-		i := indexOfEntity(w.entities, id)
-		if i < 0 {
-			continue
-		}
-		e := &w.entities[i]
-		w.settleIdleOrderProgress(i)
-		if !e.Alive() {
-			// A health word a script left at or below zero falls here.
-			w.fallScriptHealth(i)
-			e = &w.entities[i]
-			// A dying unit's order stays frozen (HERO-DYINGTICK-145); the
-			// decay pass ends it with the dying window.
-			if e.HasAttackTarget && !e.Dying() {
-				e.clearAttack()
-			}
-			continue
-		}
-		if e.OffMap || !e.HasAttackTarget || e.PendingOrder.RowAdmitted || pos < len(r.retreatHolds) && r.retreatHolds[pos] || pos < len(r.cellHeld) && r.cellHeld[pos] {
-			continue
-		}
-		if adm := w.admission(i); adm.waits(executeStrike) || e.PendingOrder.Kind != PendingNone && adm.progress == 0 {
-			continue
-		}
-		// A loaded strike runs on under an armed cast order (AI-356).
-		if w.castHolds(i, waitStrikeAdvance) {
-			continue
-		}
-		loaded := e.AttackPhase != AttackReady
-		weaponRelease := e.AttackPhase == AttackCasting
-		w.advanceAttack(i, r.obs)
-		i = indexOfEntity(w.entities, id)
-		if i < 0 {
-			continue
-		}
+	if adm := w.admission(i); adm.waits(executeStrike) || e.PendingOrder.Kind != PendingNone && adm.progress == 0 {
+		return
+	}
+	// A loaded strike runs on under an armed cast order (AI-356).
+	if w.castHolds(i, waitStrikeAdvance) {
+		return
+	}
+	loaded := e.AttackPhase != AttackReady
+	weaponRelease := e.AttackPhase == AttackCasting
+	w.advanceAttack(i, obs)
+	i = indexOfEntity(w.entities, id)
+	if i < 0 {
+		return
+	}
+	e = &w.entities[i]
+	if weaponRelease && e.AttackPhase != AttackCasting && e.PendingOrder.Kind == PendingScroll {
+		w.loseScroll(i)
 		e = &w.entities[i]
-		if weaponRelease && e.AttackPhase != AttackCasting && e.PendingOrder.Kind == PendingScroll {
-			w.loseScroll(i)
-			e = &w.entities[i]
+	}
+	// Completion is observed separately from the next executor invocation.
+	w.observeRetreatCompletion(i)
+	w.observePendingOrderCompletion(i)
+	// A move held behind the cycle replaces the retained attack order when
+	// the cycle ends, so no new cycle loads and the walk starts on the next
+	// movement pass. A structure use pending behind it does the same.
+	// DIV-1509, DIV-1577.
+	if loaded && e.AttackPhase == AttackReady && e.HasAttackTarget && (e.HasTarget || w.usingStructure(e.ID) || e.PendingOrder.Kind != PendingNone) &&
+		(e.PendingOrder.Kind == PendingNone || w.pendingLogicalProgress(i) == 0) {
+		if e.PendingOrder.Kind != PendingActorCast || !w.holdsOrderedVictim(*e) {
+			e.clearActiveAttack()
 		}
-		// Completion is observed separately from the next executor invocation.
-		w.observeRetreatCompletion(i)
-		w.observePendingOrderCompletion(i)
-		// A move held behind the cycle replaces the retained attack order when
-		// the cycle ends, so no new cycle loads and the walk starts on the next
-		// movement pass. A structure use pending behind it does the same.
-		// DIV-1509, DIV-1577.
-		if loaded && e.AttackPhase == AttackReady && e.HasAttackTarget && (e.HasTarget || w.usingStructure(e.ID) || e.PendingOrder.Kind != PendingNone) &&
-			(e.PendingOrder.Kind == PendingNone || w.pendingLogicalProgress(i) == 0) {
-			if e.PendingOrder.Kind != PendingActorCast || !w.holdsOrderedVictim(*e) {
-				e.clearActiveAttack()
-			}
-		}
-		// A member that stood down behind the cycle waits at its own cell, and
-		// the end of the cycle ends that wait (standDown).
-		if loaded && !e.HasAttackTarget && e.HasTarget && e.X == e.TargetX && e.Y == e.TargetY {
-			w.clearOrder(i)
-		}
+	}
+	// A member that stood down behind the cycle waits at its own cell, and
+	// the end of the cycle ends that wait (standDown).
+	if loaded && !e.HasAttackTarget && e.HasTarget && e.X == e.TargetX && e.Y == e.TargetY {
+		w.clearOrder(i)
 	}
 }
 
-// closeStep runs what reads the state the actors have left: the decay ladder
-// with its awards, and the clock.
+// closeStep runs what reads the state the actors have left, and the clock.
 func (w *World) closeStep(r *stepRun) {
-	// PHASE 4: the decay ladder. It stands last because it reads what the whole
-	// tick has left, and because removing an entity changes who the world holds.
-	// Consume deaths caused by commands, attacks and effects before a zero-dwell
-	// flying body can be removed by the ladder. Run the same scan again after
-	// the ladder for a downed actor whose decay walk itself crossed below zero;
-	// processNewKillCredits deletes each consumed id from this tick's set.
-	kills := w.fellWeaponKills(r.obs)
-	w.processNewKillCredits(r.standing)
-	w.raiseWeaponKills(kills, r.obs)
-	w.decayPass()
-	w.processNewKillCredits(r.standing)
-
-	// Recovery ages after every possible action producer. A count that reaches
-	// zero here admits a fresh action on the next tick, never later in this one.
-	w.ageCastRecovery(r.released)
 	w.observeAdmissionFans(r.obs)
 
 	// A World without cell planes recomputes its layered cells here (DIV-3095);
@@ -1122,8 +1038,7 @@ func (w *World) restAt(s *routeScratch, i int) bool {
 	if before || !counted(&w.entities[i]) {
 		return true
 	}
-	e := w.entities[i]
-	s.addFootprint(w, e.Domain.layer(), e.TokenSize, e.X, e.Y, 1)
+	s.syncBody(w, i)
 	return true
 }
 
@@ -1148,7 +1063,7 @@ func (w *World) clearFelledActions(i int) {
 	// clearing for the same reason the crossing does: the three are one
 	// statement about leaving the living, made once.
 	w.entities[i].clearAttack()
-	// And the book action itself. stepBookCasts runs before commands and
+	// And the book action itself. stepBookCast runs before commands and
 	// physical attacks, so either can fell a caster after its record has
 	// already advanced for this tick. Leaving the record until the next tick
 	// makes the dead actor's action part of the intervening hash and save.
@@ -1182,9 +1097,8 @@ func (w *World) clearFelled(i int) {
 	if !w.entities[i].Alive() {
 		w.clearFelledActions(i)
 		// The death itself: the stage, its dwell and the halved defence. It is
-		// here and not at the end of the tick because the occupancy plane is
-		// seeded between this function's callers, and a body with no stage would
-		// read as free ground. The stage guard fires it once.
+		// here and not in the body's own step because the occupancy plane is read
+		// before that, and a body with no stage would read as free ground.
 		if w.entities[i].Decay == DecayNone {
 			if m := w.motionFor(w.entities[i].ID); m != nil {
 				cell := uint16(uint8(w.entities[i].X)) | uint16(uint8(w.entities[i].Y))<<8
@@ -1198,18 +1112,6 @@ func (w *World) clearFelled(i int) {
 		// The marker is reset after the stage write: hasHealth reads it while the
 		// stage is not yet Fallen (DIV-2077, DIV-037).
 		w.entities[i].CheatKilled = false
-		// A zero-dwell body that crosses the boundary in a command or blow
-		// transfers immediately, preserving resolution order when several die
-		// in one tick. A body still playing its fall waits for decayPass.
-		if e := &w.entities[i]; e.readyForTeardown() {
-			if stage := w.game.decay.stage(w.corpseHealth(*e)); stage <= decayLast && w.dropTerminalLoot(i) {
-				w.writeMainCorpseHealth(i)
-				w.markCorpseDecayed(i)
-				w.entities[i].Decay = stage
-				w.detachSavedMember(w.entities[i].ID)
-				w.joinDeadList(i)
-			}
-		}
 		w.syncFootprint(i)
 		w.clearInvalidTargetReferences(w.entities[i].ID)
 	}
@@ -1567,7 +1469,6 @@ func (e *Entity) ReachedTeardown() bool {
 // markCorpseDecayed ends the death teardown of body i. It keeps the existing
 // spent-loot columns for a body that remains fallen.
 func (w *World) markCorpseDecayed(i int) {
-	w.recordDiaryKill(i, true)
 	w.tallyDeath(w.entities[i])
 	e := &w.entities[i]
 	e.CorpseDecayed = true
@@ -1575,30 +1476,6 @@ func (w *World) markCorpseDecayed(i int) {
 		e.SuppressCorpseLoot = true
 		e.GoldChance, e.TreasureMin, e.TreasureMax, e.DeathItem = 0, 0, spentTreasureMax, DeathItemRoll{}
 	}
-}
-
-// decayPass advances every body on the ladder by one tick, and removes the ones
-// that have reached the bottom of it.
-//
-// It runs at the end of an advance, after the cycle, so a unit felled anywhere
-// in this tick is already at its first stage.
-//
-// Per body, in ascending id:
-//
-//   - a DWELL still owed falls by one, and nothing else happens. The body holds
-//     its cells for exactly as long as this lasts;
-//   - the pass after the dwell reaches zero is the TEARDOWN. A mover of a
-//     non-ground domain is pinned below the ladder's last rung, so a flying
-//     class plays its fall and leaves no body;
-//   - from then on the world phase takes the health, and the STAGE is read off
-//     health on every tick — so a body overshot by its killing blow lands on
-//     the rung its health names rather than climbing to it.
-//
-// Ascending id costs nothing here, no body's decay reading another's, and it is
-// kept anyway so that the one walk order in this file is the walk order in every
-// other.
-func (w *World) decayPass() {
-	w.runDecayPass(w.game.decayWalk, decayClock{})
 }
 
 // remove takes the named entities out of the world: their records, their
@@ -1731,8 +1608,8 @@ func (w *World) payStride(s *routeScratch, i int) {
 	}
 	if w.savedMotion != nil {
 		s.occupy(w)
-	} else if counted(e) {
-		s.addFootprint(w, e.Domain.layer(), e.TokenSize, st.FromX, st.FromY, -1)
+	} else {
+		s.syncBody(w, i)
 	}
 	w.syncFootprint(i)
 	w.stepCentred(i)
@@ -1798,14 +1675,10 @@ func (w *World) advanceStep(scratch *routeScratch, i int, next cell, heldFirstCa
 		w.stepCentred(i)
 	}
 	e.startAction(w.tick, max(1, int64(e.TransitTotal)))
-	// Only a mover the plane counts tells it anything; a flyer is counted like
-	// a ground mover, so its step moves its count too.
 	if w.savedMotion != nil {
 		scratch.occupy(w)
-	} else if counted(e) && e.stepping() {
-		scratch.addFootprint(w, e.Domain.layer(), e.TokenSize, next.x, next.y, 1)
-	} else if counted(e) {
-		scratch.moved(w, *e, from, next)
+	} else {
+		scratch.syncBody(w, i)
 	}
 	// Any advance ends the stall, so the count measures CONSECUTIVE ticks
 	// held up and not ticks held up in total.

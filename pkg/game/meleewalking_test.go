@@ -91,11 +91,17 @@ func meleeWalkRun(mw *mapWorld, ticks int, order func(n int)) []meleeBlow {
 	prev, _ := mw.entity(1)
 	for n := 0; n < ticks; n++ {
 		order(n)
+		// The victim acts behind the attacker, so the load faces where it
+		// stood when the step began.
+		stood, _ := mw.entity(2)
 		mw.tick()
 		e, _ := mw.entity(1)
 		if e.AttackPhase == sim.AttackCharging && prev.AttackPhase != sim.AttackCharging {
 			bearing := -1
 			if v, ok := mw.entity(e.AttackTarget); ok {
+				if v.ID == stood.ID {
+					v = stood
+				}
 				bearing = EffectFacing(int(v.X-e.X)*256, int(v.Y-e.Y)*256)
 			}
 			out = append(out, meleeBlow{tick: n, body: (sim.FacingDir(e.Facing)*2 + 8) & 15, bearing: bearing, turning: e.Turning()})

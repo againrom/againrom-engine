@@ -264,43 +264,41 @@ func (w *World) clearTurnUnlessCasting(i int) {
 	}
 }
 
-// advanceTurns takes one rate step per eligible actor. The per-update guard
+// advanceTurn takes unit i's one rate step. The per-update guard
 // shares this budget with later producers. Stone Curse, off-map presence and
 // a sleeping Group (turnSleeps) freeze both the mover and the client run.
-func (w *World) advanceTurns() {
-	for i := range w.entities {
-		e := &w.entities[i]
-		if !e.Alive() || e.OffMap || w.stoneHeld(i) || w.motionActive(e.ID) {
-			continue
-		}
-		if !e.Turning() {
-			e.advanceDrawnTurn()
-			continue
-		}
-		if w.turnAlreadyStepped(e.ID) || w.turnSleeps(i) {
-			continue
-		}
-		if e.Facing == e.DesiredFacing {
-			e.TurnState.Active = false
-			e.advanceDrawnTurn()
-			e.clearTurn()
-			continue
-		}
-		if !e.TurnState.Present {
-			drawn := e.DrawnFacing() & 0xf0
-			counter := e.TurnTotal - e.TurnRemaining
-			_, count := turnStep(e.Facing, e.DesiredFacing, uint8(e.RotationSpeed), true)
-			e.TurnTotal = count
-			e.TurnState = TurnState{Present: true, Active: true, Counter: counter,
-				Drawn: drawn, DrawTarget: uint8((int(e.DesiredFacing)+8)>>4) & 15,
-				DrawRemaining: count}
-		}
-		e.Facing, e.TurnRemaining = turnStep(e.Facing, e.DesiredFacing, uint8(e.RotationSpeed), e.TurnState.Active)
-		w.markTurnStepped(e.ID)
-		e.TurnState.Active = e.Facing != e.DesiredFacing
-		e.TurnState.Counter++
-		e.advanceDrawnTurn()
+func (w *World) advanceTurn(i int) {
+	e := &w.entities[i]
+	if !e.Alive() || e.OffMap || w.stoneHeld(i) || w.motionActive(e.ID) {
+		return
 	}
+	if !e.Turning() {
+		e.advanceDrawnTurn()
+		return
+	}
+	if w.turnAlreadyStepped(e.ID) || w.turnSleeps(i) {
+		return
+	}
+	if e.Facing == e.DesiredFacing {
+		e.TurnState.Active = false
+		e.advanceDrawnTurn()
+		e.clearTurn()
+		return
+	}
+	if !e.TurnState.Present {
+		drawn := e.DrawnFacing() & 0xf0
+		counter := e.TurnTotal - e.TurnRemaining
+		_, count := turnStep(e.Facing, e.DesiredFacing, uint8(e.RotationSpeed), true)
+		e.TurnTotal = count
+		e.TurnState = TurnState{Present: true, Active: true, Counter: counter,
+			Drawn: drawn, DrawTarget: uint8((int(e.DesiredFacing)+8)>>4) & 15,
+			DrawRemaining: count}
+	}
+	e.Facing, e.TurnRemaining = turnStep(e.Facing, e.DesiredFacing, uint8(e.RotationSpeed), e.TurnState.Active)
+	w.markTurnStepped(e.ID)
+	e.TurnState.Active = e.Facing != e.DesiredFacing
+	e.TurnState.Counter++
+	e.advanceDrawnTurn()
 }
 
 // turnSleeps reports a turn in place that waits for its Group: a standing unit

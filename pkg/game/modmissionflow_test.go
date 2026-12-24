@@ -186,8 +186,8 @@ func missionFlowExperience(t *testing.T, f *FrontEnd) [6]int32 {
 	f.live.mission.state.Start.Roster[enemy] = member
 	for i := 0; i < 2000; i++ {
 		sim.Step(w, []sim.Command{sim.Attack(hero, enemy)})
-		e, _ := w.Entity(enemy)
-		if e.HP < 0 {
+		// The experience comes when the body is torn down.
+		if h, _ = w.Entity(hero); h.SkillXP != before {
 			break
 		}
 	}

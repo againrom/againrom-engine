@@ -32,7 +32,7 @@ var decayPassRows = [...]decayPassRow{
 		Body:     sessionDecayBodyStep,
 		Fresh:    decayNotRegistered,
 		Untarget: (*World).clearInvalidTargetReferences,
-		OnGone:   decayTeardown{Kill: true, Release: true, Expire: true},
+		OnGone:   decayTeardown{Release: true, Expire: true},
 		OnLeft:   decayTeardown{Release: true, Detach: true, Rank: true, Expire: true},
 	},
 	nativeDecayWalk: {
@@ -43,7 +43,7 @@ var decayPassRows = [...]decayPassRow{
 		Body:     nativeDecayBodyStep,
 		Fresh:    decayNotRegistered,
 		Untarget: (*World).clearInvalidTargetReferences,
-		OnGone:   decayTeardown{Kill: true, Release: true, Expire: true},
+		OnGone:   decayTeardown{Release: true, Expire: true},
 		OnLeft:   decayTeardown{Release: true, Detach: true, Rank: true, Expire: true},
 	},
 	sessionActorsWalk: {
@@ -225,45 +225,50 @@ func (w *World) runDecayPass(kind decayWalkRule, clk decayClock) {
 func decayEntities(w *World, row *decayPassRow, clk decayClock) {
 	var gone, expiring []EntityID
 	for i := range w.entities {
-		e := &w.entities[i]
-		beforeHP, beforeStage := e.HP, e.Decay
-		if !row.Takes(e) {
+		if !row.Takes(&w.entities[i]) {
 			if row.Other != nil {
 				row.Other(w, i, clk)
 			}
 			continue
 		}
-		wasTargetable := e.OrdinaryTargetable()
-		fresh := row.Fresh != nil && row.Fresh(e)
-		untorn := untornActor(e)
-		body := row.Body(w, i, clk)
-		if row.Untarget != nil && untorn && !untornActor(&w.entities[i]) {
-			row.Untarget(w, w.entities[i].ID)
-		}
-		if !body {
-			continue
-		}
-		e = &w.entities[i]
-		// A downed body whose walk crosses below zero and leaves in the same
-		// pass is never seen by the kill scan after the ladder.
-		out := w.settleDecay(decayCall{
-			Index: i, HP: e.HP, Stage: e.Decay, BeforeHP: beforeHP,
-			Fresh:  fresh,
-			OnGone: row.OnGone,
-			OnLeft: row.OnLeft,
-		})
+		out := w.decayEntity(row, i, clk)
 		if out.Gone {
-			gone = append(gone, e.ID)
+			gone = append(gone, w.entities[i].ID)
 		}
 		if out.Expire {
-			expiring = append(expiring, e.ID)
+			expiring = append(expiring, w.entities[i].ID)
 		}
-		if row.Untarget != nil && wasTargetable && !e.OrdinaryTargetable() {
-			row.Untarget(w, e.ID)
-		}
-		w.syncOriginalDeadState(*e, beforeHP, beforeStage)
 	}
 	w.closeDecay(gone, expiring)
+}
+
+// decayEntity advances body i, which the row takes, by one call and settles its
+// rung. The caller removes a body that is gone.
+func (w *World) decayEntity(row *decayPassRow, i int, clk decayClock) decayOutcome {
+	e := &w.entities[i]
+	beforeHP, beforeStage := e.HP, e.Decay
+	wasTargetable := e.OrdinaryTargetable()
+	fresh := row.Fresh != nil && row.Fresh(e)
+	untorn := untornActor(e)
+	body := row.Body(w, i, clk)
+	if row.Untarget != nil && untorn && !untornActor(&w.entities[i]) {
+		row.Untarget(w, w.entities[i].ID)
+	}
+	if !body {
+		return decayOutcome{}
+	}
+	e = &w.entities[i]
+	out := w.settleDecay(decayCall{
+		Index: i, HP: e.HP, Stage: e.Decay,
+		Fresh:  fresh,
+		OnGone: row.OnGone,
+		OnLeft: row.OnLeft,
+	})
+	if row.Untarget != nil && wasTargetable && !e.OrdinaryTargetable() {
+		row.Untarget(w, e.ID)
+	}
+	w.syncOriginalDeadState(*e, beforeHP, beforeStage)
+	return out
 }
 
 // decayHeldRecords applies the dead-list ladder to records without an authored

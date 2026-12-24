@@ -49,7 +49,7 @@ func TestCastAtAnotherTargetLeavesInvisibilityOneTick(t *testing.T) {
 			if r, ok := remaining(w); !ok || r != 1 {
 				t.Fatalf("remaining=%d present=%v, want 1", r, ok)
 			}
-			w.stepAttachedEffects()
+			stepEffects(w)
 			if _, ok := remaining(w); ok {
 				t.Fatal("invisibility survived the next tick")
 			}
@@ -67,7 +67,7 @@ func TestCastAtAnotherTargetLeavesInvisibilityOneTick(t *testing.T) {
 			if r, ok := remaining(w); !ok || r != 1 {
 				t.Fatalf("remaining=%d present=%v, want 1", r, ok)
 			}
-			w.stepAttachedEffects()
+			stepEffects(w)
 			if _, ok := remaining(w); ok {
 				t.Fatal("invisibility survived the next tick")
 			}

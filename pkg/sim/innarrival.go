@@ -277,9 +277,10 @@ func (w *World) innPlayerOrder() []uint32 {
 
 // innKillDeath is the kill tail's three events for the open quests
 // (R2-ENGINE-3786, R2-ENGINE-3853). The unit's death finishes a kill or an
-// intercept of it and counts toward a hunt of its key; the death of its
-// group's last living member finishes a group kill or raid of that group; the
-// death of its owner's last living unit finishes a rival quest on that owner.
+// intercept of it and counts toward a hunt of its key; the death of the last
+// unit on its group's list finishes a group kill or raid of that group, of the
+// last on its owner's list a rival quest. A fallen body is listed until its
+// teardown.
 // Each finishes only when the killer's player holds the quest; an intercept or
 // raid credited to anyone else is withdrawn.
 func (w *World) innKillDeath(e Entity) {
@@ -291,8 +292,9 @@ func (w *World) innKillDeath(e Entity) {
 		killer = w.entities[k].Owner
 	}
 	group := e.Group
-	lastOfGroup := w.groupFlagged(group) && len(w.innMembers(e.Owner, group)) == 0
-	lastOfOwner := !slices.ContainsFunc(w.entities, func(o Entity) bool { return o.Owner == e.Owner && o.Alive() })
+	listed := func(o Entity) bool { return o.ID != e.ID && o.Owner == e.Owner && scriptListed(o) }
+	lastOfGroup := w.groupFlagged(group) && !slices.ContainsFunc(w.entities, func(o Entity) bool { return o.Group == group && listed(o) })
+	lastOfOwner := !slices.ContainsFunc(w.entities, listed)
 	unitEvent := e.RetainedU148() == 0
 	keep := w.inn.InnQuests[:0]
 	for _, q := range w.inn.InnQuests {

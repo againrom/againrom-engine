@@ -39,10 +39,8 @@ func TestFootprintMoveReplacesTheWholeOccupancyAtomically(t *testing.T) {
 		ID: 1, X: 1, Y: 1, HP: 100, MaxHP: 100, TokenSize: 2,
 	}})
 	s := newRouteScratch(w)
-	e := w.entities[0]
-	from, to := cell{x: 1, y: 1}, cell{x: 2, y: 1}
-	s.moved(w, e, from, to)
-	w.entities[0].X, w.entities[0].Y = to.x, to.y
+	w.entities[0].X, w.entities[0].Y = 2, 1
+	s.syncBody(w, 0)
 
 	for y := int32(0); y < b.Height; y++ {
 		for x := int32(0); x < b.Width; x++ {

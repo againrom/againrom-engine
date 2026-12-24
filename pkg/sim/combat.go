@@ -567,15 +567,7 @@ func (w *World) withinAttackRange(i, ti int) bool {
 // walkTo gives entity i a destination and takes it out of its layer's plane if
 // gaining one is what took it out.
 //
-// IT IS restAt'S EXACT INVERSE and exists for the same reason: a flyer is
-// counted only while it holds no target, so the tick it gains one is the tick it
-// stops being an obstacle to its peers, and it must stop before the next entity
-// is resolved or a peer would refuse a cell nothing is standing on.
-//
-// It has one caller. Every other destination in this package is written in the
-// command phase, BEFORE the scratch is built, so the seed already accounts for
-// it; the approach is the one writer that runs with a live plane, which is the
-// whole of why this function exists and why it did not before.
+// It is restAt's inverse for a mover the plane counts only at rest.
 func (w *World) walkTo(s *routeScratch, i int, x, y int32) {
 	before := counted(&w.entities[i])
 	w.cancelTurnForTargetChange(i, x, y)
@@ -584,7 +576,7 @@ func (w *World) walkTo(s *routeScratch, i int, x, y int32) {
 	if !before || counted(&w.entities[i]) {
 		return
 	}
-	s.addFootprint(w, e.Domain.layer(), e.TokenSize, e.X, e.Y, -1)
+	s.syncBody(w, i)
 }
 
 // minHP is the least health an entity can carry, and the floor a blow's

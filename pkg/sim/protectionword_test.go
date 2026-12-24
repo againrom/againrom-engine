@@ -22,7 +22,7 @@ func TestEndOfOneProtectionLeavesTheOtherWhole(t *testing.T) {
 			t.Fatalf("both protections give %d with %d records, want 90 with 2", got, len(w.attached))
 		}
 		w.attached[0].Remaining, w.attached[1].Remaining = tc.first, tc.second
-		w.stepAttachedEffects()
+		stepEffects(w)
 		if got := w.entities[1].Protection[0]; got != tc.want || len(w.attached) != 1 {
 			t.Fatalf("after the end of one the protection is %d with %d records, want %d with 1", got, len(w.attached), tc.want)
 		}

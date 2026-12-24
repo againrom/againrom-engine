@@ -59,7 +59,7 @@ func TestTurnHeadPassDoesNotRepeatAnEarlierProducerStep(t *testing.T) {
 	w.beginTurnSubTick()
 	defer w.endTurnSubTick()
 	w.turnTo(0, 128)
-	w.advanceTurns()
+	w.eachUnit(w.advanceTurn)
 	if got := w.entities[0].Facing; got != 16 {
 		t.Fatalf("producer and head pass advanced facing to %d, want one rate step 16", got)
 	}

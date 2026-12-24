@@ -13,7 +13,7 @@ const (
 	PartActivating
 	// PartAI is the pass of every Player's Groups.
 	PartAI
-	// PartOrders is the order pass of the actors.
+	// PartOrders is the walk of the actors.
 	PartOrders
 )
 
@@ -21,7 +21,7 @@ const (
 // outside the turn's tick.
 func partOfPass(p stepPass, turn bool) StepPart {
 	switch {
-	case p == passOrders:
+	case p == passUnits:
 		return PartOrders
 	case !turn:
 		return PartOther

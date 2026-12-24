@@ -2,7 +2,6 @@ package sim
 
 import (
 	"fmt"
-	"slices"
 	"sort"
 
 	"againrom/pkg/scriptprofile"
@@ -57,36 +56,33 @@ func (w *World) cancelSackPickup(id EntityID) {
 	}
 }
 
-// stepPickupCompletions is actor order progress, not the phase-6 AI decision.
+// stepPickupCompletion is actor order progress, not the phase-6 AI decision.
 // It runs after that decision: completing on phase 6 cannot acquire a target
 // retroactively on the same pass. An off-map actor keeps its pending order,
-// just as takeOffMap preserves movement, attack and escort orders. An actor
-// whose pickup the order's arm completed on this Step completes on the next.
-func (w *World) stepPickupCompletions(pickedUp []EntityID) {
-	for i := range w.entities {
-		e := &w.entities[i]
-		if e.ActorState != actorStatePickupComplete || !e.Alive() || slices.Contains(pickedUp, e.ID) {
-			continue
-		}
-		if e.PendingOrder.Kind == PendingPickupComplete {
-			continue
-		}
-		// Script orders can change an existing command group without going
-		// through commandGroup. That replacement wins as player orders do.
-		if e.Owner != 0 {
-			g := w.savedGroupFor(e.ID)
-			if g == nil || g.AI[0x20] != orderNone {
-				e.ActorState = actorStateGuard
-				w.syncSavedOrderState(i)
-				continue
-			}
-		}
-		if e.OffMap {
-			continue
-		}
-		e.ActorState = actorStateAcquire
-		w.syncSavedOrderState(i)
+// just as takeOffMap preserves movement, attack and escort orders.
+func (w *World) stepPickupCompletion(i int) {
+	e := &w.entities[i]
+	if e.ActorState != actorStatePickupComplete || !e.Alive() {
+		return
 	}
+	if e.PendingOrder.Kind == PendingPickupComplete {
+		return
+	}
+	// Script orders can change an existing command group without going
+	// through commandGroup. That replacement wins as player orders do.
+	if e.Owner != 0 {
+		g := w.savedGroupFor(e.ID)
+		if g == nil || g.AI[0x20] != orderNone {
+			e.ActorState = actorStateGuard
+			w.syncSavedOrderState(i)
+			return
+		}
+	}
+	if e.OffMap {
+		return
+	}
+	e.ActorState = actorStateAcquire
+	w.syncSavedOrderState(i)
 }
 
 // syncSavedOrderState writes the actor's state into its registry order, the

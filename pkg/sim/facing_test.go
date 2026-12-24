@@ -231,11 +231,11 @@ func TestTheConstructorKeepsEveryFacingItIsHanded(t *testing.T) {
 // TestDrawnFacingAdvancesAcrossAMultiTickTurnWithoutMovingFacing is story
 // 1047 round 3's P3 witness (adversarial return, section 2). Facing itself
 // (the hashed field) stays at its pre-turn value for the whole interval by
-// design (advanceTurns above); DrawnFacing is the presentation-only value
+// design (advanceTurn above); DrawnFacing is the presentation-only value
 // that must visibly progress instead of standing still until the snap.
 func TestDrawnFacingAdvancesAcrossAMultiTickTurnWithoutMovingFacing(t *testing.T) {
 	// Clockwise, tie-broken: Facing 0 -> DesiredFacing 128, RotationSpeed 32,
-	// arc 128, total = ceil(128/32) = 4 ticks. advanceTurns' own doc: "Turns
+	// arc 128, total = ceil(128/32) = 4 ticks. advanceTurn's own doc: "Turns
 	// begun by later producers therefore stand for their whole first tick" —
 	// so TurnRemaining==total (elapsed 0) draws unchanged.
 	cw := []struct {

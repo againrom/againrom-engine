@@ -5,7 +5,6 @@ package sim
 
 // decayTeardown names the steps a body makes when it leaves the ladder.
 type decayTeardown struct {
-	Kill    bool // record the kill a downed body leaves unseen
 	Release bool // free the footprint of a body not yet torn down
 	Detach  bool // leave the saved group
 	Rank    bool // join the dead list
@@ -15,14 +14,13 @@ type decayTeardown struct {
 
 // decayCall is one body's place on the ladder and what its caller differs in.
 type decayCall struct {
-	Index    int // entity index, or -1 for a held record
-	HP       int32
-	Stage    DecayStage
-	BeforeHP int32
-	Settled  bool // the rung is read already; only the teardown remains
-	Fresh    bool // the body has not made its teardown yet
-	OnGone   decayTeardown
-	OnLeft   decayTeardown // a body whose corpse is finished
+	Index   int // entity index, or -1 for a held record
+	HP      int32
+	Stage   DecayStage
+	Settled bool // the rung is read already; only the teardown remains
+	Fresh   bool // the body has not made its teardown yet
+	OnGone  decayTeardown
+	OnLeft  decayTeardown // a body whose corpse is finished
 }
 
 type decayOutcome struct {
@@ -62,9 +60,6 @@ func (w *World) decayTeardown(c decayCall, t decayTeardown) {
 	i := c.Index
 	if i < 0 {
 		return
-	}
-	if t.Kill && LifeNonNegative.Holds(int64(c.BeforeHP), 0, false) {
-		w.recordDiaryKill(i, false)
 	}
 	if t.Release && c.Fresh {
 		w.releaseAtTeardown(i)

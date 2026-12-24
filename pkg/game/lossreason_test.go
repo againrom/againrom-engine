@@ -142,7 +142,8 @@ func TestMissionLossReasonKeepsTheFirstLoss(t *testing.T) {
 	}{
 		{"death before report", 14, []sim.EntityID{2}, 3, "Iglez is dead.\r\n"},
 		{"death after report", 15, []sim.EntityID{1}, 5, "The caravan is lost.\r\n"},
-		{"two deaths before report", 14, []sim.EntityID{3, 1}, 4, "Dina is dead.\r\n"},
+		// Both bodies are torn down in the order of the unit list.
+		{"two deaths before report", 14, []sim.EntityID{3, 1}, 2, "The hero is dead.\r\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mw, v := lossReasonMission(t, nil, nil,

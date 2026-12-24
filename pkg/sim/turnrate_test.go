@@ -26,7 +26,7 @@ func TestTurnCallsStepTheCurrentByteAtTheActorsRate(t *testing.T) {
 						t.Fatalf("call %d: facing %d, want %d", call, got, want)
 					}
 					if call < wantCalls {
-						w.advanceTurns()
+						w.eachUnit(w.advanceTurn)
 					}
 				}
 			})
@@ -68,7 +68,7 @@ func TestTurnDrawnFacingUsesTheClientAccumulator(t *testing.T) {
 			var got []uint8
 			for call := range tc.want {
 				if call > 0 {
-					w.advanceTurns()
+					w.eachUnit(w.advanceTurn)
 				}
 				got = append(got, w.entities[0].DrawnFacing())
 			}

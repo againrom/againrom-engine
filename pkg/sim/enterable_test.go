@@ -161,13 +161,12 @@ func TestTheIndexedPredicateAnswersWhatTheWalkAnswered(t *testing.T) {
 		// the counts moved with it, exactly as Step does it.
 		for i := range w.entities {
 			e := &w.entities[i]
-			from := cell{x: e.X, y: e.Y}
 			to := cell{
 				x: int32(r.next()%uint64(w.bounds.Width+2*entMargin)) - entMargin,
 				y: int32(r.next()%uint64(w.bounds.Height+2*entMargin)) - entMargin,
 			}
 			e.X, e.Y = to.x, to.y
-			s.moved(w, *e, from, to)
+			s.syncBody(w, i)
 			sh.note(w)
 			entAgree(t, "mid-tick", w, s)
 		}

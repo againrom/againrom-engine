@@ -6,7 +6,7 @@ import "fmt"
 // builder: the order's admission, the arrival test, the take, the quest
 // documents moved to the starting hero and the completion. Drivers call
 // OrderSackPickup, PickUpSackUnderfoot and CheatPickupAll; Step runs the
-// order's own arm, stepSackPickups. TakeSack, MoveCarried, CompleteSackPickup
+// order's own arm, stepSackPickup. TakeSack, MoveCarried, CompleteSackPickup
 // and cancelSackPickup are reached in production only from here.
 
 // SackDocuments is where a pickup sends the quest documents a sack holds: Code
@@ -181,53 +181,48 @@ type SackPickupSettled struct {
 // (UnmarshalBinary decodes into a copy of the World).
 func (w *World) SetSackDocuments(docs SackDocuments) { w.sackDocuments = docs }
 
-// stepSackPickups is the pickup order's own arm, run by Step at its game's
-// place over every actor holding one, in entity order. The Step that left
+// stepSackPickup is the pickup order's own arm for unit i. The Step that left
 // the taker at rest on the cell was his arrival; this one takes and the next
 // completes (AI-STATE-011 arm 2, ITEM-PICK-016). A dead or off-map taker's
 // order is cancelled. A sack gone completes without a transfer (AI-645) once
 // the taker's walk has ended. A refused take ends the order. A collect order
-// answers its next search in Order (afterCollect). It answers the actors it
-// completed.
-func (w *World) stepSackPickups(obs *castObs) []EntityID {
-	docs := w.sackDocuments
-	var completed []EntityID
-	for i := range w.entities {
-		e := w.entities[i]
-		if e.PendingOrder.Kind != PendingPickup && e.PendingOrder.Kind != PendingCollect {
-			continue
-		}
-		if !e.Alive() || e.OffMap {
-			w.cancelSackPickup(e.ID)
-			continue
-		}
-		if e.PendingOrder.Kind == PendingCollect {
-			if tickClocks[w.game.tickClock].scriptPassStep(w) {
-				w.cancelSackPickup(e.ID)
-				obs.recordSackPickup(SackPickupSettled{w.collectNext(SackPickup{Taker: e.ID}), SackPickupNone})
-			}
-			continue
-		}
-		sack, ok := w.groundSackAt(e.PendingOrder.X, e.PendingOrder.Y)
-		there := e.X == e.PendingOrder.X && e.Y == e.PendingOrder.Y
-		if !w.sackPickupArrived(i) || !there && (ok || e.HasTarget) {
-			continue
-		}
-		if !ok {
-			if w.CompleteSackPickup(e.ID) {
-				completed = append(completed, e.ID)
-			}
-			obs.recordSackPickup(SackPickupSettled{w.afterCollect(i, e.PendingOrder, SackPickup{Taker: e.ID}), SackPickupNone})
-			continue
-		}
-		taken, outcome := w.pickUpSack(e.ID, sack, docs)
-		w.cancelSackPickup(e.ID)
-		if outcome == SackPickupTaken {
-			completed = append(completed, e.ID)
-			taken = w.afterCollect(i, e.PendingOrder, taken)
-		}
-		obs.recordSackPickup(SackPickupSettled{taken, outcome})
+// answers its next search in Order (afterCollect). It reports a completed
+// pickup.
+func (w *World) stepSackPickup(i int, obs *castObs) (completed bool) {
+	e := w.entities[i]
+	if e.PendingOrder.Kind != PendingPickup && e.PendingOrder.Kind != PendingCollect {
+		return completed
 	}
+	if !e.Alive() || e.OffMap {
+		w.cancelSackPickup(e.ID)
+		return completed
+	}
+	if e.PendingOrder.Kind == PendingCollect {
+		if tickClocks[w.game.tickClock].scriptPassStep(w) {
+			w.cancelSackPickup(e.ID)
+			obs.recordSackPickup(SackPickupSettled{w.collectNext(SackPickup{Taker: e.ID}), SackPickupNone})
+		}
+		return completed
+	}
+	sack, ok := w.groundSackAt(e.PendingOrder.X, e.PendingOrder.Y)
+	there := e.X == e.PendingOrder.X && e.Y == e.PendingOrder.Y
+	if !w.sackPickupArrived(i) || !there && (ok || e.HasTarget) {
+		return completed
+	}
+	if !ok {
+		if w.CompleteSackPickup(e.ID) {
+			completed = true
+		}
+		obs.recordSackPickup(SackPickupSettled{w.afterCollect(i, e.PendingOrder, SackPickup{Taker: e.ID}), SackPickupNone})
+		return completed
+	}
+	taken, outcome := w.pickUpSack(e.ID, sack, w.sackDocuments)
+	w.cancelSackPickup(e.ID)
+	if outcome == SackPickupTaken {
+		completed = true
+		taken = w.afterCollect(i, e.PendingOrder, taken)
+	}
+	obs.recordSackPickup(SackPickupSettled{taken, outcome})
 	return completed
 }
 

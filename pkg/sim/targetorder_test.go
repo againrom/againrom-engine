@@ -268,7 +268,7 @@ func TestTargetDeathPreservesAnIndependentPendingVictim(t *testing.T) {
 		t.Fatal("the AI slot dropped the queued victim")
 	}
 	e.AttackPhase, e.AttackCountdown = AttackReady, 0
-	w.takePendingAttacks()
+	w.eachUnit(w.takePendingAttack)
 	if !e.HasAttackTarget || e.AttackTarget != 3 || e.HasPendingAttackTarget || e.ActorState != actorStateEngage || o.State != uint32(actorStateEngage) || o.Raw[8] != 5 {
 		t.Fatalf("death of the active victim discarded the independent replacement: entity=%+v order=%+v", e, o)
 	}

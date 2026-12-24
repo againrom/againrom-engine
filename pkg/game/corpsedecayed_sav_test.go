@@ -156,6 +156,10 @@ func TestSAVCorpseDecayedAtMinusTenDropsLootOnce(t *testing.T) {
 			}
 			f := corpseDecayedFixtureFront(t, second, creature)
 			id := creature.ID
+			// The teardown takes one health more on an even whole tick alone.
+			for f.live.world.SavedClock().FullTick&1 == 0 {
+				sim.Step(f.live.world, nil)
+			}
 			sim.Step(f.live.world, []sim.Command{sim.Damage(id, 20)})
 			body, ok := f.live.world.Entity(id)
 			if !ok || body.HP != -10 || body.Decay != sim.DecayFallen || !body.CorpseDecayed {

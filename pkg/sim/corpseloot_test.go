@@ -2,13 +2,13 @@ package sim
 
 // The corpse drop (0123 T2, widened by 0132 T2): the container, and now
 // every equipment slot too, becomes a ground sack when a body reaches the
-// terminal -10 boundary, in decayPass, through the pourSack primitive
+// terminal -10 boundary, in its own step, through the pourSack primitive
 // (sack.go).
 //
 // Every fixture here dies through Step's KindTerminalKill arm, which is the debug
 // tool this package uses for putting a unit at the terminal boundary without a
 // combat roll (step.go) — nothing here exercises resolveBlow, because what
-// is under test is the drop decayPass performs once a unit is terminally dead by
+// is under test is the drop the teardown performs once a unit is terminally dead by
 // whatever arm, not the arm itself.
 
 import (
@@ -47,6 +47,8 @@ func TestFallenUnitKeepsItsLoadUntilTerminalDeath(t *testing.T) {
 		t.Fatalf("HP -9 body lost worn item: %v", worn)
 	}
 
+	// The teardown takes one health on an even whole tick alone.
+	w.fullTick = 1
 	Step(w, []Command{{Kind: KindDamage, Entity: 1, X: 1}})
 	if got := w.Entities()[0]; got.HP > decayBonesHP || !got.CorpseDecayed || got.Decay != DecayFallen {
 		t.Fatalf("terminal body = HP %d decay %d decayed=%v, want <=%d, fallen and decayed", got.HP, got.Decay, got.CorpseDecayed, decayBonesHP)
@@ -238,6 +240,8 @@ func TestTwoEntitiesFellingOnOneCellInOneAdvanceLeaveOneSackInDeathOrder(t *test
 
 // ---------------------------------------------------------------- 0132 AC-11
 
+// Two units killed in one step drop in the order of the world list, whichever
+// was killed first: each is torn down in its own step (AI-1658).
 func TestTwoFullLoadoutsFellingOnOneCellConcatenateEachInFR2Order(t *testing.T) {
 	build := func(t *testing.T) *World {
 		t.Helper()
@@ -269,11 +273,8 @@ func TestTwoFullLoadoutsFellingOnOneCellConcatenateEachInFR2Order(t *testing.T) 
 	if len(gotReverse) != 1 {
 		t.Fatalf("AC-11, entity 2 killed first: got %d sack(s), want 1: %+v", len(gotReverse), gotReverse)
 	}
-	wantReverse := append(append([]uint16{}, block2...), block1...)
-	if gotReverse[0].X != 5 || gotReverse[0].Y != 5 || !equalCodes(gotReverse[0].Items, wantReverse) {
-		t.Errorf("AC-11, entity 2 killed first: the sack is %+v, want (5,5) holding %v — "+
-			"the same two blocks as above, swapped, neither block itself changed",
-			gotReverse[0], wantReverse)
+	if gotReverse[0].X != 5 || gotReverse[0].Y != 5 || !equalCodes(gotReverse[0].Items, wantForward) {
+		t.Errorf("entity 2 killed first: the sack is %+v, want (5,5) holding %v", gotReverse[0], wantForward)
 	}
 }
 
@@ -550,6 +551,8 @@ func TestAWorldWithADeathRoundTripsAndKeepsTheFormVersion(t *testing.T) {
 			{ID: 1, Items: []uint16{0x301, 0x302}, Equipped: [EquipSlots]uint16{0x0111, 0x0222, 0x0333}},
 			{ID: 2, Items: []uint16{0x040}},
 		})
+	// The teardown takes one health on an even whole tick alone.
+	w.fullTick = 1
 
 	Step(w, []Command{{Kind: KindTerminalKill, Entity: 1}})
 

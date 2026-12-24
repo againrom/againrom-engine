@@ -68,8 +68,8 @@ func TestAnOrderRunsOnAsTheOriginalsRecordSays(t *testing.T) {
 		}
 		w.entities[0].Mana, w.entities[0].ManaRegenPeriod = 1, 0
 		for k := 0; k < 60 && len(w.bookCasts) != 0; k++ {
-			w.advanceTurns()
-			w.stepBookCasts(nil, nil)
+			w.eachUnit(w.advanceTurn)
+			stepBooks(w, nil)
 		}
 		if g := w.savedGroupFor(1); len(w.bookCasts) != 0 || g.AI[0x20] != orderStandGround {
 			t.Errorf("second %v: the short automatic cast leaves %+v and Group order %d", second, w.bookCasts, g.AI[0x20])

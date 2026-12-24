@@ -2047,6 +2047,8 @@ type World struct {
 	// saved: the count is install-derived input like ghost, carried across a
 	// decode, and the queue is empty between ticks (burst.go).
 	burst burstState
+	// walk is set while the units of a step run (walkUnits).
+	walk unitWalk
 
 	// rowArms gives a decoded spell table its arms before the decode checks
 	// the retained effects against them. A wrapper form sets it on the
