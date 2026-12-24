@@ -292,21 +292,25 @@ func TestACastAtAnUnseenUnitStopsAtTheSpellsRange(t *testing.T) {
 	}
 }
 
-func TestATargetTakenOffTheMapEndsTheApproachUnpaid(t *testing.T) {
+// A hand cast at a unit that left the map goes on to his last cell (MAGIC-949).
+func TestATargetTakenOffTheMapIsCastAtWhereItLastStood(t *testing.T) {
 	w := approachWorld(t)
 	armApproach(t, w, Cast(1, 2, 1))
 	Step(w, nil)
 	if !w.takeOffMap(indexOfEntity(w.entities, 2)) {
 		t.Fatal("fixture: the target did not leave the map")
 	}
-	if ev, ok := runCast(w, 300); ok {
-		t.Fatalf("the approach cast at a target off the map: %+v", ev)
+	if ev, ok := runCast(w, 300); !ok || ev.Target != 2 {
+		t.Fatalf("the cast at a target off the map never came: %+v", ev)
+	}
+	for range 40 {
+		Step(w, nil)
 	}
 	if _, ok := w.bookCastIndex(1); ok {
-		t.Fatal("the approach outlived its target leaving the map")
+		t.Fatal("the order outlived its cast")
 	}
-	if c := spAt(t, w, 1); c.HasTarget || c.Mana != 100 || spAt(t, w, 2).HP != 500 {
-		t.Fatalf("walking %v, mana %d, target health %d: want standing, unpaid, unhurt", c.HasTarget, c.Mana, spAt(t, w, 2).HP)
+	if c := spAt(t, w, 1); c.X <= 1 || c.HasTarget || c.Mana >= 100 {
+		t.Fatalf("at %d, walking %v, mana %d: want him near the last cell, standing, paid", c.X, c.HasTarget, c.Mana)
 	}
 }
 

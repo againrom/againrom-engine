@@ -125,6 +125,8 @@ type castAim struct {
 	x, y   int32
 	atCell bool
 	victim EntityID
+	// anyState drops the test of the target's state (handCast).
+	anyState bool
 }
 
 // castRequest is one issue of a cast. caster is the caster's entity index;
@@ -238,7 +240,7 @@ func (w *World) castAdmission(ci int, spell uint32, aim castAim, allowInsufficie
 			return "target absent"
 		}
 		target := w.entities[vi]
-		if !rule.Restorative && !w.spellOrderable(target, rule) {
+		if !rule.Restorative && !aim.anyState && !w.spellOrderable(target, rule) {
 			return "target state refuses spell"
 		}
 		if aim.target == caster.ID && rule.Damaging && !rule.SelfCast {

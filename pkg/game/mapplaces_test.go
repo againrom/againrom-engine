@@ -159,6 +159,18 @@ func TestMapShopTradesForTheUnitThePageShows(t *testing.T) {
 				if endA, endB := slices.Sorted(slices.Values(placesPack(t, f, a))), placesPack(t, f, b); !slices.Equal(endA, gotA) || !slices.Equal(endB, gotB) || mw.world.Purse(sim.SelfSlot) != left {
 					t.Fatalf("after the page %x and %x, purse %d; want %x and %x, %d", endA, endB, mw.world.Purse(sim.SelfSlot), gotA, gotB, left)
 				}
+				// The unit shown last is selected, and the page the other opens
+				// shows the first again (TOWN-827).
+				if got := mw.view.SelectedUnits(); !slices.Equal(got, []uint32{uint32(b)}) {
+					t.Fatalf("after the page %v are selected, want %d", got, b)
+				}
+				if near {
+					mw.useStructure(uint32(b), uint32(mw.world.Structures()[0].ID))
+					placesStep(t, app, "Shop page of the other", s.MissionShopOpen)
+					if s.visit.hero != b || s.visit.shown() != a {
+						t.Fatalf("%d came in and the page shows %d, want %d", s.visit.hero, s.visit.shown(), a)
+					}
+				}
 			})
 		}
 		t.Run(c.name+"/net", func(t *testing.T) {

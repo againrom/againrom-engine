@@ -116,6 +116,36 @@ func scrollUseMission(t *testing.T, second bool, items ...sim.ItemInstance) *map
 	return openMission(ms, nil, nil, worldFixtureViewer(t, m), missionSource{}, nil, nil)
 }
 
+// A scroll without a spell is used up from the pack, its other effects on the
+// user, and one with several spells arms the last (ITEM-394, MAGIC-917).
+func TestAScrollWithoutASpellIsUsedUpFromThePack(t *testing.T) {
+	cast := scrollUseCast(0x0e10, 300, 50).Effects[0]
+	first, heals := sim.ItemEffect{Kind: 41, Operand: 2 | 50<<16}, sim.ItemEffect{Kind: 6, Operand: 30}
+	for _, second := range []bool{false, true} {
+		for _, tc := range []struct {
+			effects []sim.ItemEffect
+			hp      int32
+			arms    bool
+		}{{nil, 40, false}, {[]sim.ItemEffect{heals}, 70, false}, {[]sim.ItemEffect{heals, first, cast}, 40, true}} {
+			mw := scrollUseMission(t, second, sim.ItemInstance{Code: 0x0e10, Kind: 4, Price: 300, Effects: tc.effects})
+			if !mw.view.SelectUnit(7) {
+				t.Fatal("the fighter cannot be selected")
+			}
+			mw.pending = append(mw.pending, sim.Damage(7, 60))
+			mw.tick()
+			mw.enqueueEquip(0)
+			if spell, _ := sim.ScrollAim(sim.ItemInstance{Code: 0x0e10, Kind: 4, Effects: tc.effects}); tc.arms != (len(mw.pending) == 0) || tc.arms != (spell == 1) {
+				t.Fatalf("second %v, %v: queued %+v, aims spell %d", second, tc.effects, mw.pending, spell)
+			}
+			mw.tick()
+			items, _ := mw.world.CarriedItems(7)
+			if e := releaseEntity(t, mw, 7); e.HP != tc.hp || (len(items) != 0) != tc.arms {
+				t.Fatalf("second %v, %v: health %d, want %d, pack %+v", second, tc.effects, e.HP, tc.hp, items)
+			}
+		}
+	}
+}
+
 // A fighter reads a scroll by the mage's own action in both games: the pack
 // use arms the item cast and the map release (the viewer's item-cast sink)
 // orders it; the fighter pays no mana and the scroll's own spell and power

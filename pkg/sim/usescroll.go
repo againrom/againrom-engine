@@ -135,9 +135,21 @@ func ScrollSpell(item ItemInstance) (uint16, ScrollPower, bool) {
 	return itemCastSpell(item)
 }
 
+// ScrollAim is the spell the pack window arms for a scroll: its last one, where
+// the cast reads the first effect alone (ITEM-394, R2-ENGINE-4707).
+func ScrollAim(item ItemInstance) (uint16, bool) {
+	for i := len(item.Effects) - 1; i >= 0 && scrollKind(item); i-- {
+		if e := item.Effects[i]; e.Kind == 41 {
+			id := uint16(uint8(shopstock.OperandLow(e.Operand)))
+			return id, id != 0
+		}
+	}
+	return 0, false
+}
+
 // itemCastAdmits is the item-cast arm's test before the first effect is read:
 // a well-formed item of any class (AI-617, ITEM-259, R2-ENGINE-4318). The
-// pack window offers scrolls alone (ScrollSpell).
+// pack window offers scrolls alone (ScrollAim).
 func itemCastAdmits(item ItemInstance) bool { return item.Price >= 0 && len(item.Effects) <= 64 }
 
 func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell bool) bool {
@@ -411,11 +423,8 @@ func (w *World) stepScrollCasts(id EntityID, obs *castObs) (released bool) {
 		}
 		if !c.AtCell && !c.FanPrepared {
 			ti := indexOfEntity(w.entities, c.Target)
-			takes := w.spellOrderable
-			if c.Started {
-				takes = w.spellActsOn
-			}
-			if ti < 0 || !takes(w.entities[ti], rule) || w.entities[ti].OffMap {
+			// A scroll read by hand goes on as a book cast does (MAGIC-949).
+			if ti < 0 || !w.walksToCast(w.entities[ci]) && (!w.spellActsOn(w.entities[ti], rule) || w.entities[ti].OffMap) {
 				if !w.cancelScrollAt(ci, k) {
 					k++
 				}
@@ -596,6 +605,8 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 		// The arm finds its corpse by the target's cell and never reads the
 		// target object (MAGIC-251).
 		vi = w.controlSpiritCorpseAt(x, y)
+	} else if !w.spellActsOn(w.entities[ti], rule) && !strikesTorn(rule) {
+		return
 	}
 	if vi < 0 || w.pointEffectRefusal(ci, vi, rule, power) != "" {
 		return

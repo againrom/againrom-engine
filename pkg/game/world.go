@@ -365,8 +365,8 @@ type mapWorld struct {
 	// healBursts retains fixed-anchor legacy and targetless shower inputs.
 	healBursts []healBurst
 
-	// burnt is the bursts' blackened cells (burntground.go), not saved.
-	burnt []uint16
+	// burnt is the client's fires (burntground.go), not saved.
+	burnt burntGround
 
 	// projectiles is the projectile art bundle, keyed by picture id. It is
 	// FIXED, not a memory: loaded once with the archives and assigned when the
@@ -2695,23 +2695,12 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 	code := data.ItemCode(stacks[idx].Code)
 	item := stacks[idx].Instance()
 	// A scroll arms its cast before the documents gate reads its code.
-	if spell, _, scroll := sim.ScrollSpell(item); scroll {
+	if spell, scroll := sim.ScrollAim(item); scroll {
 		mw.view.ArmItemCast(uint32(id), idx, uint32(spell), itemCastKey(item))
 		return
 	}
-	// THE CAMPAIGN DOCUMENTS ITEM OPENS THE PANEL INSTEAD OF EQUIPPING
-	// (ITEM-DOC-053, MENU-DOC-009).
-	//
-	// IT DOES NOT ALSO EQUIP, and the original's routine does: its other
-	// work is a store into the actor's own slot array. DAT-DOC-021
-	// establishes that the Humans equipment grammar has no MagicItems arm,
-	// so this build has no slot to store it in, and EquipTarget below would
-	// refuse the code anyway (data.EquipSlotFor refuses class 14). Inventing
-	// a slot for it is the one thing that would make the item worn, which is
-	// what the contract's B5 forbids. DIV-297.
-	//
-	// The early return is what stops the drained request from also reaching
-	// the equip questions below with a code none of them can answer for.
+	// The campaign documents item opens its panel (ITEM-DOC-053,
+	// MENU-DOC-009) and is not worn: no slot takes it (DAT-DOC-021, DIV-297).
 	// A mod register's folder opens the same panel on its register.
 	register, folder := mw.world.DocumentRegisterOf(uint16(code))
 	if mw.files().documents.names(mw.mission.table, code, false) || folder {
@@ -2719,7 +2708,7 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 		mw.view.RaiseCover(ui.CoverDocuments)
 		return
 	}
-	if item.Kind == 3 {
+	if item.Kind == 3 || sim.UsableScroll(item) {
 		mw.pending = append(mw.pending, sim.UsePotion(id, sim.ItemSlot(idx)))
 		return
 	}

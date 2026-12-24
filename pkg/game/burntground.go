@@ -6,34 +6,76 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/rules"
+	"againrom/pkg/sim"
 )
 
-// A Fire Ball's burst blackens the 3 by 3 block around its cell on the call its
-// picture's row names, whatever the blast's spread, but for water that no
-// object covers (ANIM-103).
+// A Fire Ball's burst sets fire to the 3 by 3 block around its cell on one
+// call of its driver and blackens it on a later one, whatever the blast's
+// spread, but for water that no object covers (MAGIC-948, ANIM-103).
 const burstBurnRadius = 1
 
-// noteBurntGround adds the blocks the bursts blacken in this tick. The marks
-// are the client's own: no SAVE holds one, so a LOAD shows the World's
-// scorched cells alone (MAGIC-629).
+// burntGround is the client's own memory of the fires (MAGIC-629): no SAVE
+// holds it, so a LOAD shows the World's scorched cells alone.
+type burntGround struct {
+	// marks is the cells the bursts blackened, held the World's new cells whose
+	// burst has not blackened them yet, seen the World's cells at the last tick.
+	marks, held, seen []uint16
+	// noted is false until the first tick.
+	noted bool
+}
+
+// noteBurntGround marks what the bursts light and blacken in this tick.
 func (mw *mapWorld) noteBurntGround() {
-	size := mw.world.Bounds()
 	var m *alm.Map
 	if mw.mission != nil && mw.mission.state != nil {
 		m = mw.mission.state.Map
 	}
+	b, scorched := &mw.burnt, mw.world.ScorchedCells()
+	var waits []uint16
 	for _, p := range mw.world.SavedProjectiles().Items {
-		if phase := rules.PictureCapabilityOf(mw.world.SpellGame(), p.Picture).BurnPhase; phase != 0 && p.ActionPhase == phase {
-			cx, cy := p.X/256, p.Y/256
-			for y := max(cy-burstBurnRadius, 0); y <= min(cy+burstBurnRadius, size.Height-1, 255); y++ {
-				for x := max(cx-burstBurnRadius, 0); x <= min(cx+burstBurnRadius, size.Width-1, 255); x++ {
-					if !bareWater(m, int(x), int(y)) {
-						mw.burnt = insertCell(mw.burnt, uint16(y<<8|x))
-					}
+		row := rules.PictureCapabilityOf(mw.world.SpellGame(), p.Picture)
+		if row.BurnPhase == 0 || p.ActionPhase > row.BurnPhase {
+			continue
+		}
+		block := burstBlock(p.X/256, p.Y/256, mw.world.Bounds())
+		if !b.noted {
+			// The first call after a LOAD works at cell (0,0) (SAV-1857).
+			block = burstBlock(0, 0, mw.world.Bounds())
+		}
+		switch {
+		case p.ActionPhase == row.BurnPhase:
+			for _, key := range block {
+				if !bareWater(m, int(key&255), int(key>>8)) {
+					b.marks = insertCell(b.marks, key)
 				}
 			}
+			continue
+		case p.ActionPhase == row.FirePhase && mw.view != nil:
+			mw.view.BurnCellsAt(block, uint64(mw.world.Tick()))
+		}
+		for _, key := range block {
+			waits = insertCell(waits, key)
 		}
 	}
+	var held []uint16
+	for _, key := range waits {
+		_, was := slices.BinarySearch(b.seen, key)
+		if _, is := slices.BinarySearch(scorched, key); is && (slices.Contains(b.held, key) || b.noted && !was) {
+			held = append(held, key)
+		}
+	}
+	b.held, b.seen, b.noted = held, scorched, true
+}
+
+// burstBlock is the cells of the map a burst at cell (cx, cy) covers.
+func burstBlock(cx, cy int32, size sim.Bounds) []uint16 {
+	var out []uint16
+	for y := max(cy-burstBurnRadius, 0); y <= min(cy+burstBurnRadius, size.Height-1, 255); y++ {
+		for x := max(cx-burstBurnRadius, 0); x <= min(cx+burstBurnRadius, size.Width-1, 255); x++ {
+			out = append(out, uint16(y<<8|x))
+		}
+	}
+	return out
 }
 
 // bareWater reports a water cell of m without an object.
@@ -53,10 +95,13 @@ func insertCell(cells []uint16, key uint16) []uint16 {
 }
 
 // blackenedCells is every cell drawn burnt, in packed-cell order: the World's
-// scorched cells and the bursts' marks.
+// scorched cells, but for those a burst has yet to blacken, and its marks.
 func (mw *mapWorld) blackenedCells() []uint16 {
-	cells := mw.world.ScorchedCells()
-	for _, key := range mw.burnt {
+	cells := slices.DeleteFunc(mw.world.ScorchedCells(), func(key uint16) bool {
+		_, held := slices.BinarySearch(mw.burnt.held, key)
+		return held
+	})
+	for _, key := range mw.burnt.marks {
 		cells = insertCell(cells, key)
 	}
 	return cells

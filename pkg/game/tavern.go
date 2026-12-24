@@ -37,9 +37,8 @@ func (t *townScreen) tavernMercenaries() []TavernOffer {
 // Its stock-id-phase is the stock unit id of type 1 when no LOAD gave the
 // allocator's state: the original builds one stock unit per type 1..15 in
 // type order at tavern entry and lists them in the walk of its actor map
-// (TAVERN-ORDER-015). The phase is fitted to one original screenshot, where
-// types 1..10 share one sixteen-id block and 11..15 the next (DIV-1410).
-// Its stock-types is the number of stock units command 0x37 builds.
+// (TAVERN-ORDER-015). It is 2, the lowest id a hero alone leaves clear, for a
+// mission's end frees its Buildings' ids (TAVERN-153, DIV-1410). Its stock-types is the number of stock units command 0x37 builds.
 var tavernRule *town.MercenaryRule
 
 // actorMapBuckets is the bucket count of the client's actor map (ANIM-281).
@@ -49,7 +48,7 @@ const actorMapBuckets = 17
 // visits their stock units, given the ids of types 1..15: bucket
 // `(id >> 4) % size` from 0, each bucket's chain from its head, and the client
 // inserts at the head, so units of one bucket come out newest first
-// (TAVERN-ORDER-038). Without ids it takes the fitted phase.
+// (TAVERN-ORDER-038). Without ids it takes the rule's phase.
 func tavernStockWalk(ids []uint32) []int {
 	types := tavernRule.StockTypes
 	if len(ids) != types {
@@ -75,7 +74,7 @@ func tavernStockWalk(ids []uint32) []int {
 // lowest clear bits in type order (SAV-926, SAV-927, MOVE-ID-016). Leaving the
 // tavern frees none, so each entry goes on from the last (TAVERN-077); the ids
 // of hired men are given at the exit and freed at the next entry. A town with
-// no LOAD behind it starts at the fitted phase.
+// no LOAD behind it starts at the rule's phase.
 func (t *Town) enterTavern() {
 	if t == nil {
 		return

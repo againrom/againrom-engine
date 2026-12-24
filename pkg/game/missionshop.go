@@ -227,10 +227,9 @@ var chapterVisits = visitRule{
 
 // OpenMissionShop shows the town's Shop room for the waiting customer. The
 // room runs over a session of its own: the town's state with the customer's
-// purse as its gold and the player's units as its party, the customer shown
-// first, and the World's goods of the building as its deal. The town is not open
-// in it, so no offer speaks and no save is
-// admitted while the page shows. A Shop opens on a session map alone: both
+// purse as its gold and the player's units as its party, and the World's goods
+// of the building as its deal. The town is not open in it, so no offer speaks
+// and no save is admitted while the page shows. A Shop opens on a session map alone: both
 // games refuse its page over a campaign mission (SHOP-203, R2-ENGINE-1910).
 func (t *townScreen) OpenMissionShop() bool {
 	if t == nil || t.visit != nil || t.sess == nil || t.sess.live == nil {
@@ -315,7 +314,9 @@ func (t *townScreen) OpenMissionShop() bool {
 	row.doll = func() int32 { return mw.missionDoll(v.shown()) }
 	row.host.leave = t.Back
 	t.bindShop(row)
-	t.shopMember = slices.Index(v.members, hero)
+	// A Shop shows the player's own hero first, whoever came in (TOWN-827); an
+	// Inn's one member is his who did.
+	t.shopMember = 0
 	if sv := t.squareView(); sv != nil {
 		sv.EnterRoom(room)
 	}
@@ -420,6 +421,10 @@ func (mw *mapWorld) refreshShopVisit(p *playerPage) {
 // before. The mission's pace restarts from the frame it resumes on.
 func (t *townScreen) closeMissionShop() bool {
 	v := t.visit
+	if shown := v.shown(); v.building.Class == sim.VisitShop && v.live.view != nil && v.alive(shown) {
+		// The unit shown last is alone selected on the map (TOWN-827).
+		v.live.view.SelectAlone(uint32(shown))
+	}
 	if at := slices.Index(v.members, v.customer); at >= 0 && !v.trades(v.shown()) {
 		// The table goes back to the last unit that traded.
 		t.shopMember = at

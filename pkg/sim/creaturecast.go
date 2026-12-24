@@ -412,12 +412,11 @@ func (w *World) startApproachedCast(i int, c *bookCast) {
 	w.chargeBookCast(i, rule)
 }
 
-// approachTargetGone reports an armed unit cast whose target left the map
-// (script removal keeps the body off map): the approach ends unpaid
-// (DIV-3682).
-func (w *World) approachTargetGone(c bookCast) bool {
+// approachTargetGone reports that caster ci's armed cast ends unpaid: its
+// target left the map, and it is no player's order (handCast).
+func (w *World) approachTargetGone(ci int, c bookCast) bool {
 	ti := indexOfEntity(w.entities, c.Target)
-	return !c.AtCell && ti >= 0 && w.entities[ti].OffMap
+	return !c.AtCell && ti >= 0 && w.entities[ti].OffMap && !w.handCast(ci, c)
 }
 
 // castApproachWay is how an armed cast approach walks: a cast at a unit
@@ -444,7 +443,7 @@ func (w *World) castApproachEntry(e *Entity) (castApproachWay, bool) {
 		return castApproachWay{atCell: true, cell: cell{x: c.X, y: c.Y}}, true
 	}
 	ti := indexOfEntity(w.entities, c.Target)
-	if ti < 0 || c.Target == e.ID || w.entities[ti].OffMap {
+	if ti < 0 || c.Target == e.ID || w.approachTargetGone(indexOfEntity(w.entities, e.ID), c) {
 		return castApproachWay{}, false
 	}
 	return castApproachWay{entry: pursuitEntry{target: ti, cast: true}}, true

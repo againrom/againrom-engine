@@ -1049,7 +1049,7 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 		return false
 	}
 	vi := indexOfEntity(w.entities, victim)
-	if vi < 0 || !rule.Restorative && !w.spellActsOn(w.entities[vi], rule) {
+	if vi < 0 || !rule.Restorative && !w.spellActsOn(w.entities[vi], rule) && !strikesTorn(rule) {
 		return false
 	}
 	if victim == caster.ID && rule.Damaging && !rule.SelfCast {
@@ -2082,7 +2082,7 @@ func (w *World) stepBookCast(id EntityID, obs *castObs) (released bool) {
 			return false
 		}
 		switch {
-		case w.approachTargetGone(*c):
+		case w.approachTargetGone(ci, *c):
 			gone := *c
 			w.bookCasts = append(w.bookCasts[:i], w.bookCasts[i+1:]...)
 			if held && !w.castApproachPursues(w.entities[ci]) {
@@ -2223,11 +2223,15 @@ func (w *World) stepBookCast(id EntityID, obs *castObs) (released bool) {
 // lands on a target that has since left the range, and a creature arms no
 // approach at release. This holds for both games.
 func (w *World) releaseBookRefusal(ci int, c bookCast) string {
-	return w.castRefusal(c.flightRequest(ci), true)
+	r := c.flightRequest(ci)
+	r.aim.anyState = w.handCast(ci, c)
+	return w.castRefusal(r, true)
 }
 
 func (w *World) retainedBookRefusal(ci int, c bookCast) string {
-	return w.castRefusal(retainedRequest(ci, c), false)
+	r := retainedRequest(ci, c)
+	r.aim.anyState = w.handCast(ci, c)
+	return w.castRefusal(r, false)
 }
 
 // approachRefusal is the admission an armed approach asks on each step. A
@@ -2238,6 +2242,7 @@ func (w *World) retainedBookRefusal(ci int, c bookCast) string {
 func (w *World) approachRefusal(ci int, c bookCast) string {
 	r := retainedRequest(ci, c)
 	r.sightUnasked = !w.castApproachPursues(w.entities[ci])
+	r.aim.anyState = w.handCast(ci, c)
 	return w.castRefusal(r, false)
 }
 

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"maps"
 	"slices"
 
 	"againrom/pkg/render/terrain"
@@ -38,16 +39,42 @@ func (v *Viewer) SetScorchedCellsAt(cells []uint16, tick uint64) {
 	}
 	burning := make(map[uint16]uint64)
 	for _, cell := range cells {
-		born, active := v.burningScenery[cell]
 		if !old[cell] && v.destructibleScenery(cell) {
-			born, active = tick, true
+			burning[cell] = tick
 		}
-		if active && tick-born < sceneryBurnTicks {
+	}
+	// A cell a burst lit burns on as the ground under it turns black.
+	for cell, born := range v.burningScenery {
+		if delete(burning, cell); tick-born < sceneryBurnTicks {
 			burning[cell] = born
 		}
 	}
 	v.scorchTick, v.scorchHistory, v.burningScenery = tick, slices.Clone(cells), burning
 	v.SetScorchedCells(cells)
+}
+
+// BurnCellsAt lights the cells a burst marks: a tree that is not burnt yet,
+// and water (MAGIC-948). A cell that burns already starts again.
+func (v *Viewer) BurnCellsAt(cells []uint16, tick uint64) {
+	for _, cell := range cells {
+		at := int(cell>>8)*v.grid.Width + int(cell&255)
+		if int(cell&255) >= v.grid.Width || at >= len(v.baseTileWords) || at >= len(v.grid.Tiles) || terrain.IsImpassable(v.baseTileWords[at]) {
+			continue
+		}
+		object := at < len(v.grid.Overlay) && v.grid.Overlay[at] != 0
+		if object && terrain.IsImpassable(v.grid.Tiles[at]) || !v.movingGround(at) && !v.destructibleScenery(cell) {
+			continue
+		}
+		if v.burningScenery == nil {
+			v.burningScenery = make(map[uint16]uint64)
+		}
+		v.burningScenery[cell] = tick
+	}
+}
+
+// movingGround reports water at the tile index at.
+func (v *Viewer) movingGround(at int) bool {
+	return terrain.IsWaterGroup(int(v.baseTileWords[at]&0x1fff) >> 6)
 }
 
 func (v *Viewer) destructibleScenery(cell uint16) bool {
@@ -63,26 +90,24 @@ func (v *Viewer) destructibleScenery(cell uint16) bool {
 	return c != nil && c.Dead != nil
 }
 
-// BurningTree is one cell whose tree still burns.
+// BurningTree is one cell that still burns.
 type BurningTree struct {
 	Cell image.Point
 	// Age is the ticks since the fire came.
 	Age int
-	// Steams says steam rises there too: moving ground early in the fire.
-	Steams bool
+	// Flames says a flame stands there, over an object, and Steams that steam
+	// rises there: moving ground early in the fire.
+	Flames, Steams bool
 }
 
-// BurningScenery is ordered by the fire history, not by a presentation map.
+// BurningScenery is the burning cells in packed-cell order.
 func (v *Viewer) BurningScenery() []BurningTree {
 	var out []BurningTree
-	for _, cell := range v.scorchHistory {
-		born, ok := v.burningScenery[cell]
-		if !ok {
-			continue
-		}
-		at, age := image.Pt(int(cell&255), int(cell>>8)), int(v.scorchTick-born)
-		moving := terrain.IsWaterGroup(int(v.baseTileWords[at.Y*v.grid.Width+at.X]&0x1fff) >> 6)
-		out = append(out, BurningTree{Cell: at, Age: age, Steams: moving && age < scenerySteamTicks})
+	for _, cell := range slices.Sorted(maps.Keys(v.burningScenery)) {
+		at := image.Pt(int(cell&255), int(cell>>8))
+		i, age := at.Y*v.grid.Width+at.X, int(v.scorchTick)-int(v.burningScenery[cell])
+		out = append(out, BurningTree{Cell: at, Age: max(age, 0), Flames: i < len(v.grid.Overlay) && v.grid.Overlay[i] != 0,
+			Steams: v.movingGround(i) && age < scenerySteamTicks})
 	}
 	return out
 }

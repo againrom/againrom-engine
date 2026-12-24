@@ -64,7 +64,7 @@ func TestTavernRosterIsTheStockWalkThenTheTalkCells(t *testing.T) {
 		got[i] = c.Semantic
 	}
 	want := []string{}
-	for _, typ := range []int{10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 14, 13, 12} {
+	for _, typ := range []int{14, 13, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1} {
 		want = append(want, fmt.Sprintf("Mercenary %d", typ))
 	}
 	want = append(want, "NPC 25")
@@ -113,8 +113,9 @@ func TestTavernRosterFollowsTheLoadedStockIDs(t *testing.T) {
 			t.Fatalf("entry %d selects %+v, want %s", entry+1, v.Cells[0], want[0])
 		}
 	}
-	if fitted := tavernStockWalk(nil); fitted[0] != 10 {
-		t.Fatalf("without loaded ids the walk starts at type %d, want the fitted 10", fitted[0])
+	// Without a LOAD the first stock has the ids 2 to 16 (TAVERN-153).
+	if first := tavernStockWalk(nil); first[0] != 14 || first[14] != 15 {
+		t.Fatalf("without loaded ids the walk is %v, want 14 to 1 and then 15", first)
 	}
 }
 

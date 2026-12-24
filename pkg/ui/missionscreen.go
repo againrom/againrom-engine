@@ -91,11 +91,15 @@ func (v *Viewer) SelectUnit(id uint32) bool {
 		if e.ID != id || !selectableEntity(e) || v.localOwner != 0 && e.Owner != v.localOwner {
 			continue
 		}
-		v.sel, v.loadedStructures = selection{id}, nil
+		v.SelectAlone(id)
 		return true
 	}
 	return false
 }
+
+// SelectAlone makes id the whole selection, a unit still inside a building too:
+// he is marked as soon as he stands on the map.
+func (v *Viewer) SelectAlone(id uint32) { v.sel, v.loadedStructures = selection{id}, nil }
 
 // HoldMinimapContent keeps a newly opened mission's minimap to its
 // background and view outline until the open notice closes, or until

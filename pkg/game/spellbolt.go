@@ -392,7 +392,9 @@ func (mw *mapWorld) burningSceneryDraws() []ui.SpellBolt {
 		if tree.Steams {
 			add(tree, steamPicture, ui.SpellUnderlay)
 		}
-		add(tree, firewallPicture, ui.SpellOverlayA)
+		if tree.Flames {
+			add(tree, firewallPicture, ui.SpellOverlayA)
+		}
 	}
 	return out
 }

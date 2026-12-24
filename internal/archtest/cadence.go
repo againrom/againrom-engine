@@ -32,7 +32,6 @@ var cadenceMeasurements = map[string]string{
 	"pkg/ui/doubleclick.go:doubleClick.inside":              "the pair's time window is a measurement of one press against the last",
 	"pkg/ui/heldkey/heldkey.go:Repeat.advance":              "the system's wait and rate of a held key, an input measurement",
 	"pkg/ui/messageline.go:messageList.tick":                "accumulates the elapsed span a line has lived",
-	"pkg/ui/numeral.go:Viewer.stepNumerals":                 "shifts birth stamps by the paused span",
 	"pkg/ui/numeral.go:Viewer.expireNumerals":               "a numeral's age against its life",
 	"pkg/ui/chargen_sparkle.go:Chargen.advancePresentation": "sums the clamped elapsed span since the last paint",
 	"pkg/ui/tooltip.go:tooltipController.observe":           "a clock that stepped back restamps the hover",

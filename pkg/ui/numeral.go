@@ -189,16 +189,8 @@ func numeralRamp(c color.RGBA) text.Ramp {
 }
 
 // stepNumerals advances flight and lifetime before consuming the client stream.
+// A pause holds the flight alone: the life is real time (SESSION-370).
 func (v *Viewer) stepNumerals(now time.Time) {
-	// Include the first resumed span: its previous sample was still paused.
-	if !v.numeralLast.IsZero() && (v.playerPaused || v.numeralPaused) {
-		if elapsed := now.Sub(v.numeralLast); elapsed > 0 {
-			for i := range v.numerals {
-				v.numerals[i].born = v.numerals[i].born.Add(elapsed)
-			}
-		}
-	}
-	v.numeralLast, v.numeralPaused = now, v.playerPaused
 	v.driftNumerals()
 	v.expireNumerals(now)
 	v.stepSound(now)
@@ -207,23 +199,12 @@ func (v *Viewer) stepNumerals(now time.Time) {
 // driftNumerals moves every live figure by however many ANIMATION TICKS have
 // passed since the last call.
 //
-// IT IS DRIVEN BY THE COUNTER'S DELTA AND NOT BY THE FRAME. The original steps
-// its records once per paced logic tick, and this tree already has that clock:
-// the ambient counter the water phase, the animated objects and the animated
-// structures are all selected from, whose period the cadence seam sets from the
-// speed setting. So the numeral needs no clock of its own and cannot come to
-// disagree with the rest of the ambient picture. Driven by the frame instead,
-// the drift would be a function of the frame rate; driven by the world's tick,
-// it would need a value this package may not name.
+// The original steps its records once per paced logic tick, so the delta of the
+// ambient counter drives them and not the frame: several ticks inside one frame
+// move a record several times. The unsigned subtraction carries over the wrap.
 //
-// A delta rather than a per-frame step is what makes several ticks inside one
-// frame move a record several times, which is what the original does — and the
-// subtraction is over the counter's own unsigned width, so its wrap is a delta
-// like any other rather than an enormous jump.
-//
-// The horizontal sign is the record's OWN, fixed at its birth by ownership. It
-// is not recomputed from the current local participant, so a figure already in
-// flight keeps travelling the way it set off.
+// The horizontal sign is the record's own, fixed at its birth by ownership, so
+// a figure in flight keeps travelling the way it set off.
 func (v *Viewer) driftNumerals() {
 	count := v.anim.Count()
 	steps := int(count - v.numeralTick)

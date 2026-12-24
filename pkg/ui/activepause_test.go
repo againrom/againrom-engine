@@ -38,35 +38,23 @@ func TestActivePauseRetainsAnimationPhaseAcrossIdleAndResume(t *testing.T) {
 	}
 }
 
-func TestActivePauseRetainsNumeralFlightAndRemainingLife(t *testing.T) {
+// A pause stops a damage number where it is, and its second of life runs out
+// (SESSION-370).
+func TestActivePauseStopsANumeralWhoseLifeRunsOut(t *testing.T) {
 	for _, owner := range []uint32{1, 2} {
 		v, now := clockViewer(t, 1, owner)
 		push(v, now.Add(250*time.Millisecond), numeralUnit(1, owner, 33))
-		wantOff, wantAge := v.numerals[0].off, 250*time.Millisecond
+		wantOff := v.numerals[0].off
 		v.setPlayerPaused(true)
-		for _, elapsed := range []time.Duration{time.Second, time.Minute, time.Hour} {
-			now = at0.Add(elapsed)
-			push(v, now, numeralUnit(1, owner, 33))
-			if len(v.numerals) != 1 {
-				t.Fatalf("owner%d: numeral expired during pause at %v", owner, elapsed)
-			}
-			if v.numerals[0].off != wantOff || now.Sub(v.numerals[0].born) != wantAge {
-				t.Fatal("paused numeral moved or spent remaining life", v.numerals[0].off, now.Sub(v.numerals[0].born))
+		for _, elapsed := range []time.Duration{500 * time.Millisecond, time.Second} {
+			push(v, now.Add(elapsed), numeralUnit(1, owner, 33))
+			if len(v.numerals) != 1 || v.numerals[0].off != wantOff {
+				t.Fatalf("owner%d: %v into its life under a pause: %+v, want it standing at %v", owner, elapsed, v.numerals, wantOff)
 			}
 		}
-		v.setPlayerPaused(false)
-		now = now.Add(time.Minute)
-		push(v, now, numeralUnit(1, owner, 33))
-		if len(v.numerals) != 1 || v.numerals[0].off != wantOff || now.Sub(v.numerals[0].born) != wantAge {
-			t.Fatal("resume repaid an unobserved paused interval")
-		}
-		push(v, now.Add(750*time.Millisecond), numeralUnit(1, owner, 33))
-		if len(v.numerals) != 1 {
-			t.Fatal("remaining lifetime lost its inclusive boundary")
-		}
-		push(v, now.Add(750*time.Millisecond+time.Microsecond), numeralUnit(1, owner, 33))
+		push(v, now.Add(time.Second+time.Microsecond), numeralUnit(1, owner, 33))
 		if len(v.numerals) != 0 {
-			t.Fatal("resumed numeral lifetime never expires")
+			t.Fatalf("owner%d: the number outlived its second under a pause", owner)
 		}
 	}
 }

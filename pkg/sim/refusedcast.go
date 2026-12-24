@@ -10,6 +10,20 @@ func (w *World) walkingCast(i int, c bookCast) bool {
 		(c.Phase == bookRefused || !w.castApproachPursues(e))
 }
 
+// handCast reports a player's cast at a unit in force, which asks nothing of
+// its target's life or place: the caster walks to the target's last cell and
+// casts there once (MAGIC-949, AI-1599).
+func (w *World) handCast(i int, c bookCast) bool {
+	return i >= 0 && !c.Complete && (w.walkingCast(i, c) || c.Phase == bookCharging && w.walksToCast(w.entities[i]))
+}
+
+// strikesTorn reports a spell that still acts where a torn-down body lies: an
+// area on its cell, or a shot whose damage the body takes (damageTornBody).
+func strikesTorn(rule SpellRule) bool {
+	arm := spellArmOf(rule.arm())
+	return rule.Area || rule.Damaging && rule.Delivery == 2 && !arm.drain && !arm.prismatic
+}
+
 // refuseCastApproach answers a refused way of a player's armed cast in both
 // games: the pending kind becomes 0, the order stays, and the caster picks a
 // victim within its reach (AI-1296, R2-ENGINE-3687). It reports whether actor
@@ -48,7 +62,7 @@ func (w *World) walkEndedShort(i int, c bookCast) bool {
 // flight is no order.
 func (w *World) refusedCastEnded(i int, c bookCast) bool {
 	e := &w.entities[i]
-	if !w.walkingCast(i, c) || w.approachTargetGone(c) || !c.AtCell && indexOfEntity(w.entities, c.Target) < 0 {
+	if !w.walkingCast(i, c) || !c.AtCell && indexOfEntity(w.entities, c.Target) < 0 {
 		return true
 	}
 	g := w.savedGroupFor(e.ID)

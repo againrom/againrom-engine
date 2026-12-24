@@ -17,7 +17,7 @@ func (w *World) usePotion(i, index int) bool {
 		return false
 	}
 	item := w.carried[i][index].Instance()
-	if !UsablePotion(item) {
+	if !UsablePotion(item) && !UsableScroll(item) {
 		return false
 	}
 	if !w.sourceMutationReady(i) {
@@ -122,8 +122,15 @@ const potionGainFloor = math.MinInt16
 // UsablePotion bounds the implemented general-item vocabulary before mutation.
 // All thirteen shipped Potion rows are covered. Unknown custom effects refuse
 // the whole item instead of consuming a partially applied payload (DIV-582).
-func UsablePotion(item ItemInstance) bool {
-	if item.Kind != 3 || item.Price < 0 || len(item.Effects) > 64 {
+func UsablePotion(item ItemInstance) bool { return item.Kind == 3 && usableEffects(item) }
+
+// UsableScroll reports a scroll without a spell: any unit uses it up as it does
+// a potion, and its other effects work on the user (ITEM-394, MAGIC-917).
+func UsableScroll(item ItemInstance) bool { return scrollKind(item) && usableEffects(item) }
+
+// usableEffects refuses a spell too: it is outside the vocabulary.
+func usableEffects(item ItemInstance) bool {
+	if item.Price < 0 || len(item.Effects) > 64 {
 		return false
 	}
 	for _, e := range item.Effects {

@@ -1472,8 +1472,6 @@ type Viewer struct {
 	// Floating damage figures and their presentation clocks.
 	numerals       []damageNumeral
 	numeralTick    uint32
-	numeralLast    time.Time
-	numeralPaused  bool
 	numeralsHidden bool
 	numeralImgs    []*ebiten.Image
 

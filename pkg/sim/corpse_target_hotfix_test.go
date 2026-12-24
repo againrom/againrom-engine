@@ -223,7 +223,8 @@ func TestFirstAttackerCrossingMinusTenLeavesTheOtherSwingItsBlow(t *testing.T) {
 	}
 }
 
-func TestDecayFromMinusNineClearsRoutesAndOrdinaryCastsButKeepsControlSpirit(t *testing.T) {
+// A player's hand cast keeps the body it was given (MAGIC-949); a script's does not.
+func TestDecayFromMinusNineClearsRoutesAndScriptCastsButKeepsHandCasts(t *testing.T) {
 	attacker := cbFighter(1, 0, 0, 10, 0)
 	attacker.AttackTarget, attacker.HasAttackTarget = 2, true
 	attacker.TargetX, attacker.TargetY, attacker.HasTarget = 3, 0, true
@@ -255,7 +256,7 @@ func TestDecayFromMinusNineClearsRoutesAndOrdinaryCastsButKeepsControlSpirit(t *
 	if e := cbAt(t, w, 1); e.HasAttackTarget || e.HasTarget || len(w.routes[0]) != 0 {
 		t.Fatalf("the AI slot left attack=%v target=%v route=%v", e.HasAttackTarget, e.HasTarget, w.routes[0])
 	}
-	if len(w.bookCasts) != 1 || w.bookCasts[0].Spell != controlSpiritSpellID {
+	if len(w.bookCasts) != 2 {
 		t.Fatalf("pending book casts after cleanup: %+v", w.bookCasts)
 	}
 	if len(w.casts) != 1 || w.casts[0].Spell != controlSpiritSpellID {
@@ -327,7 +328,7 @@ func TestLoadNormalisesStaleCorpseReferencesAndRoundTrips(t *testing.T) {
 	if e := cbAt(t, &loaded, 1); !e.HasAttackTarget || e.AttackTarget != 2 {
 		t.Fatalf("loaded attacker lost the body before his AI slot: attack=%v", e.HasAttackTarget)
 	}
-	if len(loaded.bookCasts) != 1 || loaded.bookCasts[0].Spell != controlSpiritSpellID ||
+	if len(loaded.bookCasts) != 2 ||
 		len(loaded.casts) != 1 || loaded.casts[0].Spell != controlSpiritSpellID {
 		t.Fatalf("loaded casts were not normalised: books=%+v scripts=%+v", loaded.bookCasts, loaded.casts)
 	}

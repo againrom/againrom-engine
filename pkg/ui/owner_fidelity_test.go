@@ -186,6 +186,23 @@ func TestBurningSceneryPrecedesDeadArtWithoutColdReplay(t *testing.T) {
 	if len(v.BurningScenery()) != 0 || v.staticsFlat[0].Class != dead {
 		t.Fatal("fire did not become a dead tree")
 	}
+	// A burst lights the tree and blackens it later: one fire, over the living
+	// tree first (MAGIC-948).
+	lit := makeViewer()
+	lit.SetScorchedCellsAt(nil, 0)
+	for tick := uint64(10); tick <= 14; tick++ {
+		var burnt []uint16
+		if tick == 10 {
+			lit.BurnCellsAt([]uint16{0x1010, 0x1011}, tick)
+		} else if tick == 14 {
+			burnt = []uint16{0x1010}
+		}
+		lit.SetScorchedCellsAt(burnt, tick)
+		b := lit.BurningScenery()
+		if len(b) != 1 || b[0].Age != int(tick-10) || !b[0].Flames || (lit.staticsFlat[0].Class == dead) != (tick == 14) {
+			t.Fatalf("tick %d: fires %+v, dead tree %v", tick, b, lit.staticsFlat[0].Class == dead)
+		}
+	}
 	cold := makeViewer()
 	cold.SetScorchedCellsAt([]uint16{0x1010}, 11)
 	if len(cold.BurningScenery()) != 0 || cold.staticsFlat[0].Class != dead {
