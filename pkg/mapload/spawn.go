@@ -1464,10 +1464,17 @@ func rosterTemplate(u alm.Unit, t *Table, id sim.EntityID, rows ...int) (PartyMe
 		SuppressCorpseLoot: SuppressesCorpseLoot(name),
 	}
 	_, p.MainSkill = RowActorKind(true, r.Index, t)
+	p.Profile.Female = femaleCaps(p, t)
 	if r.Arm == ArmNPC {
 		p.CompanionNPC = int(u.ClassSubID)
 	}
 	return p, true
+}
+
+// femaleCaps reports whether p's statistics are capped as a woman's: by the
+// type a SAVE writes for p, as a LOAD reads it (R2-ENGINE-290).
+func femaleCaps(p PartyMember, t *Table) bool {
+	return t.ClassStatCaps && data.FemaleTypeID(p.ServerTypeID())
 }
 
 // personRowName is the name of the row a person placement resolved to — the

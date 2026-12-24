@@ -94,6 +94,26 @@ func TestRetreatCycleRunsOffLowHighOffAndLeavesForeignActorsUntouched(t *testing
 	}
 }
 
+// A profile that holds no retreat choice opens a map at Never: the player's
+// creature drops its own threshold, another player's keeps it.
+func TestFreshMapWithoutARetreatChoiceOpensAtNever(t *testing.T) {
+	m := worldFixtureMap()
+	local := mapload.FromALM(m).Entities()[0]
+	local.Owner = sim.SelfSlot
+	local.MaxHP, local.HP, local.Withdraw, local.Wimpy = 200, 200, 100, 7
+	foreign := local
+	foreign.ID, foreign.Owner = local.ID+100, sim.SelfSlot+1
+	mw := retreatTestMapWorld(t, m, local, foreign)
+	p := &PersistenceContext{Options: OptionsStore{Path: filepath.Join(t.TempDir(), "options.txt")}}
+	if err := p.applyFreshGameOptions(mw, nil); err != nil {
+		t.Fatal(err)
+	}
+	got := mw.world.Entities()
+	if got[0].Withdraw != 0 || got[0].Wimpy != 0 || got[1].Withdraw != 100 || got[1].Wimpy != 7 {
+		t.Fatalf("thresholds %d/%d and %d/%d, want 0/0 and 100/7", got[0].Withdraw, got[0].Wimpy, got[1].Withdraw, got[1].Wimpy)
+	}
+}
+
 func retreatTestMapWorld(t *testing.T, m *alm.Map, entities ...sim.Entity) *mapWorld {
 	t.Helper()
 	b := mapload.FromALM(m).Bounds()

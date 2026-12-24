@@ -129,6 +129,9 @@ func CampaignActor(t *Table, s CampaignActorSpec, party []PartyMember) (PartyMem
 		p.ID = (Membership{Kind: CampaignMember, Identity: s.Identity}).ID(0)
 		p.CampaignHire, p.CampaignUnit = uint8(s.Identity), unit
 	}
+	if !unit {
+		p.Profile.Female = femaleCaps(p, t)
+	}
 	return p, true
 }
 

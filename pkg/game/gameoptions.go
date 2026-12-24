@@ -61,6 +61,8 @@ type gameOptionRow struct {
 	// enter runs at a fresh map door before the application record exists,
 	// with the stored value and whether the profile holds one.
 	enter func(p *PersistenceContext, value int, present bool)
+	// unset gives a fresh map the option of a profile that holds no choice.
+	unset func(mw *mapWorld, slot uint32)
 	// held is the value the program holds over the profile's at a map entry.
 	held func(p *PersistenceContext) (int, bool)
 	// open replaces apply at a fresh map door.
@@ -174,6 +176,9 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 		session:  func(f *FrontEnd) int { return f.labels.retreat },
 		remember: func(f *FrontEnd, v int) { f.labels.retreat = v },
 		apply:    func(mw *mapWorld, v int) { mw.enqueueRetreat(v) },
+		// Every mission start sends the setting, Never by default (AI-720,
+		// R2-ENGINE-5618): it clears a hired creature's own threshold.
+		unset: func(mw *mapWorld, slot uint32) { mw.world.SetRetreatMode(slot, wimpyModeOff) },
 		// LOAD can have restored a different session label. The fresh
 		// profile's label is resolved before the application record exists:
 		// NewGameOpener adopts that record at commit, so a stale Wimpy value
@@ -503,6 +508,8 @@ func (p *PersistenceContext) openGameOptions(mw *mapWorld, slot uint32, incoming
 	for o, r := range gameOptionRows {
 		if local && present[o] && r.open == nil && r.apply != nil {
 			r.apply(mw, values[o])
+		} else if !present[o] && r.unset != nil {
+			r.unset(mw, slot)
 		}
 	}
 	return nil
