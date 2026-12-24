@@ -26,7 +26,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A weak Heal that leaves a fallen man still down now makes him groan. Before, he was silent.
 - [ROM2] A computer unit beside the taken cell its group marches to now fights without a break, and steps onto the cell once it is free. Before, it kept dropping its fight to try the cell again.
 - [ROM2] In mission 96 two units no longer stand turned to stone for many minutes: a script spell whose power is written past the limit now has no force.
-- [BASE] The full health and mana of a hero stay in the town and at the start of the next mission what they were at the end of the last one, as in the original: experience raises them at the next change of gear, skill or load. Before, they rose on the way to the town.
+- [BASE] The full health and mana of a hero stay in the town and at the start of the next mission what they were at the end of the last one, as in the original: experience raises them at the next change of weapon, enchanted gear, skill or load. Before, they rose on the way to the town.
 - [BASE] A town save holds what a kill of each party member is worth now. Before, after a load inside a mission it held the worth of that older save.
 - [BASE] A save in which a dead body still carries spell effects opens. The body stays, and a message says when something on it could not be read. Before, such a save was refused.
 - [ROM1] The mercenaries of an inn stand in the original's order after a mission too, also with a companion in the party.

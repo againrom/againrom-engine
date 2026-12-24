@@ -74,19 +74,29 @@ func UpdatePartyLoadOrdered(before PartyMember, p *PartyMember, t *Table, refres
 	return nil
 }
 
-// loadStepMoved is whether what p holds moves the whole quotient of the load
-// by the capacity from before's, the one load change that derives (UNIT-351).
-func loadStepMoved(before, p PartyMember, t *Table) bool {
+// endsKeptPools is whether the change from before to p derives him: the whole
+// quotient of the load by the capacity moves (UNIT-351), or derive is set and
+// more than plain armour changed (HERO-251). The pieces of plain armour are
+// asked on both sides of the load, as sim.World.LoadStepsWith asks them.
+func endsKeptPools(before, p PartyMember, t *Table, derive bool) bool {
 	if p.Kept == nil || p.Kept.HealthMax == 0 {
 		return false
 	}
+	pieces, plain := plainArmourChange(MemberItemEquipment(before, t), MemberItemEquipment(p, t))
+	if derive && (!plain || before.Hero != p.Hero || !slices.Equal(before.Layers, p.Layers)) {
+		return true
+	}
+	var moved int32
+	for _, piece := range pieces {
+		moved += partyItemWeight(piece, t)
+	}
 	d, _, _ := PartyDisplayWithTable(p, t)
-	load := func(m PartyMember) int32 { return sim.CarriedLoad(partyWeightSums(m, t)) }
-	return d.Capacity > 0 && load(before)/d.Capacity != load(p)/d.Capacity
+	was, is := sim.CarriedLoad(partyWeightSums(before, t)), sim.CarriedLoad(partyWeightSums(p, t))
+	return d.Capacity <= 0 || (min(was, is)-moved)/d.Capacity != (max(was, is)+moved)/d.Capacity
 }
 
 func updatePartyLoad(before PartyMember, p *PartyMember, t *Table, refresh, derive, reconcile bool) error {
-	if derive || refresh && loadStepMoved(before, *p, t) {
+	if (derive || refresh) && endsKeptPools(before, *p, t, derive) {
 		p.dropKeptPools()
 	}
 	updateNativePartyHistory(before, p, t, derive)

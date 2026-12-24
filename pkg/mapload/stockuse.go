@@ -49,8 +49,24 @@ func (u StockUse) admits(e sim.Entity, mage bool, item sim.ItemInstance, slot in
 func WearArmour(w *sim.World, id sim.EntityID, previous, items [sim.EquipSlots]sim.ItemInstance, t *Table) bool {
 	e, ok := w.Entity(id)
 	if !ok || t == nil || !e.Humanoid || !e.Alive() || e.ActorLoad.Source.Class != 0 ||
-		e.CurrentProfileBasis != sim.ProfileNative || !ItemRecipeEqual(previous[cellWeapon], items[cellWeapon]) {
+		e.CurrentProfileBasis != sim.ProfileNative {
 		return false
+	}
+	changed, plain := plainArmourChange(previous, items)
+	if !plain || w.LoadStepsWith(id, changed...) {
+		return false
+	}
+	before, after := wornArmour(previous, t), wornArmour(items, t)
+	w.AddArmourBlock(id, after.Defence-before.Defence, after.Absorption-before.Absorption)
+	return true
+}
+
+// plainArmourChange is the pieces a change of worn armour or shield takes off
+// and puts on. It is false when the weapon or a piece with an effect changes,
+// which derives (HERO-251), and when nothing does.
+func plainArmourChange(previous, items [sim.EquipSlots]sim.ItemInstance) ([]sim.ItemInstance, bool) {
+	if !ItemRecipeEqual(previous[cellWeapon], items[cellWeapon]) {
+		return nil, false
 	}
 	var changed []sim.ItemInstance
 	for slot := range items {
@@ -58,16 +74,11 @@ func WearArmour(w *sim.World, id sim.EntityID, previous, items [sim.EquipSlots]s
 			continue
 		}
 		if len(previous[slot].Effects)+len(items[slot].Effects) != 0 {
-			return false
+			return nil, false
 		}
 		changed = append(changed, previous[slot], items[slot])
 	}
-	if len(changed) == 0 || w.LoadStepsWith(id, changed...) {
-		return false
-	}
-	before, after := wornArmour(previous, t), wornArmour(items, t)
-	w.AddArmourBlock(id, after.Defence-before.Defence, after.Absorption-before.Absorption)
-	return true
+	return changed, len(changed) != 0
 }
 
 // wornArmour is the defence and absorption worn pieces add to the unit that

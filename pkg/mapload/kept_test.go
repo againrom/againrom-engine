@@ -66,6 +66,32 @@ func TestAKeptMemberHoldsHisNumbersUntilADerive(t *testing.T) {
 			t.Fatalf("%s: health maximum %d, kill value %d, mark %v, want %d, 777, true", name, e.MaxHP, e.XPValue, e.HandedOver, health)
 		}
 	}
+	// Plain armour derives nobody unless the load crosses a step (HERO-251).
+	bare := mapload.MaterializePartyCarry(kept, table)
+	for _, tc := range []struct {
+		name  string
+		cell  int
+		piece sim.ItemInstance
+		holds bool
+	}{
+		{"light shield", 1, sim.ItemInstance{Code: 0x0201, Weight: 1, WeightPresent: true}, true},
+		{"heavy shield", 1, sim.ItemInstance{Code: 0x0201, Weight: 32000, WeightPresent: true}, false},
+		{"shield with an effect", 1, sim.ItemInstance{Code: 0x0201, Weight: 1, WeightPresent: true, Effects: make([]sim.ItemEffect, 1)}, false},
+		{"weapon", 0, sim.ItemInstance{Code: 0x0101, Weight: 1, WeightPresent: true}, false},
+	} {
+		on := mapload.CloneParty([]mapload.PartyMember{bare})[0]
+		on.Carry.EquippedItems[tc.cell], on.Carry.Equipped[tc.cell] = tc.piece, tc.piece.Code
+		off := mapload.CloneParty([]mapload.PartyMember{bare})[0]
+		for way, change := range map[string][2]*mapload.PartyMember{"put on": {&bare, &on}, "taken off": {&on, &off}} {
+			before, after := mapload.CloneParty([]mapload.PartyMember{*change[0]})[0], change[1]
+			if err := mapload.UpdatePartyLoad(before, after, table, true, true); err != nil {
+				t.Fatal(err)
+			}
+			if got := after.Kept.HealthMax != 0; got != tc.holds {
+				t.Errorf("%s %s: holds his maximum %v, want %v", tc.name, way, got, tc.holds)
+			}
+		}
+	}
 	if kept.Kept.HealthMax != derived.MaxHP+7 {
 		t.Fatal("the derive wrote through the carrier")
 	}
