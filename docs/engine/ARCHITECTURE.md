@@ -45,7 +45,7 @@ Go module `againrom`. Library packages live under `pkg/`, executables under
 | ui | `pkg/ui` | user interface |
 | game | `pkg/game` | wire the engine together; top-level config |
 | cmd | `cmd/againrom` | the game entry point |
-| cmd | `cmd/restool`, `cmd/regtool`, `cmd/almtool`, `cmd/sprtool` | per-format developer dump/view tools |
+| cmd | `cmd/restool`, `cmd/regtool`, `pkg/maptool`, `cmd/sprtool` | per-format developer dump/view tools |
 | cmd | `cmd/classdump` | dump the graphics registries' typed classes; sweep the classes maps place |
 | cmd | `cmd/terraintool` | headless terrain render harness (archive + map wiring) |
 | cmd | `cmd/mapview` | windowed developer map viewer |
@@ -101,7 +101,8 @@ allow-map; the two must stay identical.
 | `cmd/againrom` | any `pkg/*` | the game |
 | `cmd/restool` | `pkg/formats/res`, `pkg/vfs` | |
 | `cmd/regtool` | `pkg/formats/reg`, `pkg/formats/res` | `.reg` registries live as entries inside `.res` archives, so the tool reads both |
-| `cmd/almtool` | `pkg/formats/alm`, `pkg/mapload` | its `pass` verb censuses the passability plane a map describes, counting through the derivation's own classifier rather than a copy of it, so the tool reaches the tier that owns it |
+| `pkg/maptool` | `pkg/formats/alm`, `pkg/mapload`, `pkg/game`, `pkg/ui` | its `pass` verb censuses the passability plane a map describes, counting through the derivation's own classifier rather than a copy of it, so the tool reaches the tier that owns it |
+| `cmd/almtool` | `pkg/launch` | `almtool` starts the game program beside it with `--maptool`, so a package holds the map tool's code once |
 | `cmd/classdump` | `pkg/data`, `pkg/formats/reg`, `pkg/formats/res`, `pkg/formats/alm`, `pkg/formats/databin`, `pkg/vfs`, `pkg/mapload` | the registries live as entries inside `graphics.res` and the placements it resolves them against live in `.alm` maps, so the tool reads both containers itself — addressing each directly, the per-format developer tools' exemption 0027 leaves out of scope. Its `-databin` verb reaches the definition table through the vfs tier, walks it with the table's own parser, and resolves a map's placements through the map-loading tier so the health it reports is the one a world carries rather than a second application of the arithmetic |
 | `cmd/sprtool` | `pkg/formats/res`, `pkg/formats/spr256`, `pkg/formats/spr16` | |
 | `cmd/png2spr256` | `pkg/formats/spr256`, `pkg/namefold` | packs PNG drawings into a `.256` sheet through the format's one writer |

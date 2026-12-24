@@ -51,21 +51,28 @@ Rage of Mages II, copy its whole install folder from Windows
 
 1. Download the macOS AMD64 ZIP for an Intel Mac, or the macOS ARM64 ZIP for
    Apple Silicon. Unpack it into a separate folder, not into the game folder.
-2. These builds have no Developer ID signature or notarization. For a download
-   you trust, open Terminal in the unpacked `againrom` folder and remove its
-   quarantine attributes:
+2. The ZIP holds `AgainROM.app`. You may move it to Applications; it is
+   complete on its own. These builds have no Developer ID signature or
+   notarization, so macOS stops the first start. For a download you trust,
+   open Terminal in the unpacked `againrom` folder and remove the quarantine
+   attributes:
 
    ```sh
-   xattr -d com.apple.quarantine againrom starter
+   xattr -dr com.apple.quarantine .
    ```
 
-   An attribute-not-found message means that executable is already unquarantined.
-3. Run `./starter` from that Terminal. Under **Base game**, type the absolute
-   path of the game folder, press **Add**, then **Play**. The Mac starter
-   currently requires typed paths; clipboard paste and Command+V are pending.
+3. Double-click `AgainROM.app`; it opens the starter. Under **Base game**,
+   paste (Command+V) or type the absolute path of the game folder, press
+   **Add**, then **Play**. In Finder, Option+Command+C copies a folder's path.
 
-The ZIP holds three command-line executables, without an `.app` bundle, and no
-game assets or player profiles. Alternatively, run `./againrom -assets "/path/to/game folder"`.
+The starter started from the application keeps `starter.ini`, `mods/`, game
+preferences and `saves/` in `~/Library/Application Support/Againrom`.
+
+`starter`, `againrom` and `almtool` beside the application are links to the
+programs inside it, for Terminal. `./starter` and
+`./againrom -assets "/path/to/game folder"` keep their settings and saves in
+that folder, not in the application's. The ZIP holds no game assets or player
+profiles.
 
 ## Install on Linux
 
@@ -90,8 +97,7 @@ File names are found in any letter case, so nothing needs renaming.
    its `againrom` folder. The archive preserves executable permissions.
 3. Under **Base game**, browse to the game folder, press **Add**, then **Play**.
    Install `zenity` or `kdialog` for the folder browser; zenity takes priority.
-   Without either, type the absolute path in **Add path**. Clipboard paste
-   remains pending on Linux.
+   Without either, type or paste (Ctrl+V) the absolute path in **Add path**.
 
 The AppImage keeps `starter.ini`, `mods/`, game preferences and `saves/` in
 `$XDG_CONFIG_HOME/Againrom`, or `~/.config/Againrom` when that variable is

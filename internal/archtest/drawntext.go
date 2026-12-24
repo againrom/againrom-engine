@@ -5,6 +5,7 @@ import (
 	"go/token"
 	"sort"
 	"strconv"
+	"strings"
 )
 
 // The drawn-text scan: no string literal in the library packages may hold a
@@ -23,11 +24,12 @@ import (
 //
 // SCOPE AND BLIND SPOTS. It reads parsed syntax, so a non-ASCII rune in a
 // comment is not a finding. It covers `pkg/...` production sources: that is
-// where every drawn string is composed. It does NOT cover `cmd/...`, whose
-// output goes to a console that reads UTF-8, and it cannot see a non-ASCII
-// string arriving from anywhere other than a literal — an install's own bytes,
-// which are the code page's already and are correct. It is lexical: it proves
-// no such literal occurs, not that no mojibake can reach a font another way.
+// where every drawn string is composed. It does NOT cover `cmd/...` and
+// `pkg/maptool`, whose output goes to a console that reads UTF-8, and it cannot
+// see a non-ASCII string arriving from anywhere other than a literal — an
+// install's own bytes, which are the code page's already and are correct. It is
+// lexical: it proves no such literal occurs, not that no mojibake can reach a
+// font another way.
 
 // CheckDrawnText reports every string literal holding a byte above 0x7f. Files
 // are keyed by module-relative slash path, and an empty file set is itself a
@@ -42,7 +44,9 @@ func CheckDrawnText(files map[string]string) []Violation {
 	}
 	names := make([]string, 0, len(files))
 	for name := range files {
-		names = append(names, name)
+		if !strings.HasPrefix(name, "pkg/maptool/") {
+			names = append(names, name)
+		}
 	}
 	sort.Strings(names)
 

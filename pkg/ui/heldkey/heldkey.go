@@ -105,6 +105,16 @@ func isModifier(key ebiten.Key) bool {
 	return false
 }
 
+// Command reads the command modifier, the original's Ctrl: either Control key on
+// every platform and, on macOS, either Command key as well (DIV-4686). goos and
+// pressed are the seam a test sets.
+func Command(goos string, pressed func(ebiten.Key) bool) bool {
+	if pressed(ebiten.KeyControlLeft) || pressed(ebiten.KeyControlRight) {
+		return true
+	}
+	return goos == "darwin" && (pressed(ebiten.KeyMetaLeft) || pressed(ebiten.KeyMetaRight))
+}
+
 func isCombined(key ebiten.Key) bool {
 	_, _, ok := variants(key)
 	return ok

@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import plistlib
 import re
 import shutil
 import stat
@@ -18,6 +19,9 @@ import zipfile
 def assert_true(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+BUNDLE = "AgainROM.app/Contents"
 
 
 def run(command, cwd, environment):
@@ -62,6 +66,8 @@ def verify(arguments):
         sentinel.parent.mkdir(parents=True, exist_ok=True)
         sentinel.write_text("private sentinel", encoding="utf-8")
     environment = os.environ.copy()
+    # The witness repeats the package byte for byte, which only the ad hoc signature does.
+    environment.pop("MACOS_SIGNING_IDENTITY", None)
     environment["HOME"] = str(evidence / "home")
     environment["XDG_CONFIG_HOME"] = str(evidence / "home/config")
     Path(environment["HOME"]).mkdir()
@@ -89,6 +95,9 @@ def verify(arguments):
     assert_true(inventory(Path(environment["HOME"])) == home_before, "Package version inspection wrote into the user profile.")
     expected = sorted((
         "againrom/againrom", "againrom/starter", "againrom/almtool", "againrom/BUILD-INFO.json",
+        *(f"againrom/{BUNDLE}/{name}" for name in (
+            "Info.plist", "MacOS/againrom", "MacOS/almtool", "MacOS/starter", "Resources/AgainROM.icns",
+            "_CodeSignature/CodeResources")),
         "againrom/README.md", "againrom/README.ru.md", "againrom/LICENSE", "againrom/THIRD_PARTY_NOTICES.md",
         "againrom/LICENSES/Apache-2.0.txt", "againrom/LICENSES/BSD-3-Clause.txt",
         "againrom/LICENSES/LGPL-2.1.txt", "againrom/LICENSES/lz4-BSD-3-Clause.txt",
@@ -98,9 +107,14 @@ def verify(arguments):
         assert_true(archive.namelist() == expected, "ZIP contents differ from the exact public allowlist.")
         for entry in archive.infolist():
             mode = entry.external_attr >> 16
-            executable = entry.filename in ("againrom/againrom", "againrom/starter", "againrom/almtool")
-            assert_true(entry.create_system == 3 and stat.S_ISREG(mode), "ZIP entry is not a regular Unix file.")
-            assert_true(stat.S_IMODE(mode) == (0o755 if executable else 0o644), "ZIP entry permissions differ.")
+            name = entry.filename.removeprefix("againrom/")
+            if name in ("againrom", "starter", "almtool"):
+                assert_true(entry.create_system == 3 and stat.S_ISLNK(mode), "A command name is not a link.")
+                assert_true(archive.read(entry) == f"{BUNDLE}/MacOS/{name}".encode(), "A command link leaves the bundle.")
+            else:
+                executable = name.startswith(f"{BUNDLE}/MacOS/")
+                assert_true(entry.create_system == 3 and stat.S_ISREG(mode), "ZIP entry is not a regular Unix file.")
+                assert_true(stat.S_IMODE(mode) == (0o755 if executable else 0o644), "ZIP entry permissions differ.")
             assert_true(entry.date_time == (1980, 1, 1, 0, 0, 0), "ZIP timestamps are not fixed.")
         manifest = json.loads(archive.read("againrom/BUILD-INFO.json"))
     assert_true(manifest["revision"] == revision and manifest["tag"] == f"v{version}" and
@@ -110,6 +124,17 @@ def verify(arguments):
     run(["/usr/bin/ditto", "-x", "-k", package["zip"], str(extracted)], repository, environment)
     runtime = extracted / "againrom"
     runtime_before = inventory(runtime)
+    app = runtime / "AgainROM.app"
+    run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app)], runtime, environment)
+    with (app / "Contents/Info.plist").open("rb") as source:
+        properties = plistlib.load(source)
+    assert_true(properties["CFBundleExecutable"] == "starter" and properties["CFBundleShortVersionString"] == version,
+                "The bundle does not start the starter of this version.")
+    assert_true((app / "Contents/Resources/AgainROM.icns").read_bytes()[:4] == b"icns", "The bundle has no icon.")
+    assert_true((runtime / "almtool").resolve() == (app / "Contents/MacOS/almtool").resolve(), "Extraction lost a link.")
+    reached = subprocess.run([str(runtime / "almtool"), "info", str(evidence / "no-such.alm")], cwd=runtime,
+                             env=environment, text=True, capture_output=True, check=False)
+    assert_true(reached.returncode == 1 and "no-such.alm" in reached.stderr, "almtool did not reach the game program.")
     for name, program_version in (("againrom", version), ("starter", starter_version), ("almtool", "")):
         executable = runtime / name
         assert_true(stat.S_IMODE(executable.stat().st_mode) == 0o755, "Extraction lost executable permissions.")
@@ -172,7 +197,7 @@ def verify(arguments):
     dangling.symlink_to(evidence / "missing-target", target_is_directory=True)
     invoke(dangling, refused=True)
     assert_true(not (evidence / "missing-target").exists(), "Dangling output symbolic link was followed.")
-    print(f"macos-package {arguments.arch}: 12 entries; private sentinels excluded; native versions, stamps, manifest, "
+    print(f"macos-package {arguments.arch}: bundle, links and signature; private sentinels excluded; native versions, stamps, manifest, "
           f"Unix extraction permissions, no profile writes, returned digest, no checksum file and repeated ZIP bytes verified; "
           f"existing output, missing starter, four invalid tags, two invalid revisions, missing parent, two install-contained outputs "
           f"and three symbolic-link outputs refused. SHA256={digest}")

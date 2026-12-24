@@ -222,6 +222,8 @@ def check_runtime(runtime, manifest, environment):
         check(output == " ".join(filter(None, (name, version, manifest['revision'][:12]))), "No-display version differs.")
         check_unchanged(profile_before, inventory(Path(environment["HOME"]), include_directories=True),
                         f"{runtime.name}/{name} -version wrote a user profile.")
+    tool = subprocess.run([str(runtime / "almtool")], cwd=runtime, env=environment, capture_output=True, check=False)
+    check(tool.returncode == 2, "almtool did not reach the game program beside it.")
     check_unchanged(before, inventory(runtime, include_directories=True), "Version inspection wrote into runtime.")
 
 

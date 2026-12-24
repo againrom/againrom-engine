@@ -1,4 +1,4 @@
-package main
+package maptool
 
 // The `script` verb: what a map's authored mission script decodes to, what it
 // compiles to, and — the part a consumer most needs — every arm of it this build

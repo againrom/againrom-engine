@@ -29,6 +29,10 @@ func For(path string, args []string) Program {
 	return Program{Path: path, Args: append([]string(nil), args...), Dir: filepath.Dir(path)}
 }
 
+// MapToolFlag is the game program's first argument that runs the map tool over
+// the rest (pkg/maptool); almtool passes it.
+const MapToolFlag = "--maptool"
+
 // Beside is the program name in the folder of the program self: name with
 // ".exe" on Windows.
 func Beside(self, name, goos string) string {

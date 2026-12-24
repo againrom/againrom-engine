@@ -105,6 +105,7 @@ import (
 	"againrom/pkg/game"
 	"againrom/pkg/herokind"
 	launchset "againrom/pkg/launch"
+	"againrom/pkg/maptool"
 	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/namefold"
@@ -227,6 +228,10 @@ func skillSlot(name string) (int32, bool) {
 }
 
 func main() {
+	// almtool is this program under its own name (cmd/almtool).
+	if len(os.Args) > 1 && os.Args[1] == launchset.MapToolFlag {
+		os.Exit(maptool.Main(os.Args[2:]))
+	}
 	report := openCrashReport(os.Args[1:], os.Stderr)
 	code := run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr)
 	report.Close()

@@ -3100,7 +3100,8 @@ trigger's conditions with their groups.
 
 `almtool` prints what a map file of either game holds. It reads the format the
 file's header declares. The release packages of every system carry it beside
-the game and the starter; run it from a terminal.
+the game and the starter; run it from a terminal. It runs inside the game
+program, so keep the two in one folder.
 
     almtool content <map> [game folder]   players, structures, units
     almtool loot    <map> [game folder]   sacks and shop stock

@@ -90,7 +90,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	iniPath := fs.String("ini", "", "settings file (default: starter.ini beside this program)")
 	shot := fs.String("screenshot", "", "draw the window into this PNG file and exit, opening no window")
 	version := fs.Bool("version", false, "print the program name, version and source revision, and exit")
-	if err := fs.Parse(args); err != nil {
+	if err := fs.Parse(withoutProcessSerial(args)); err != nil {
 		fmt.Fprintf(stderr, "starter: %v\nusage: starter [-ini <path>] [-screenshot <png>] [-version]\n", err)
 		return 2
 	}
@@ -105,6 +105,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if *iniPath == "" {
 		*iniPath = defaultINIPath(filepath.Dir(self))
+		configDir, _ := os.UserConfigDir()
+		if profile := bundleProfile(self, runtime.GOOS, configDir); profile != "" {
+			if *iniPath, err = prepareBundleProfile(profile); err != nil {
+				fmt.Fprintln(stderr, "starter:", err)
+				return 1
+			}
+		}
 	}
 	d := realDeps()
 	if *shot != "" {

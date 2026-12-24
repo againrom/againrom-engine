@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"runtime"
 	"time"
 
 	"againrom/internal/appicon"
@@ -74,7 +75,7 @@ func (w *window) Update() error {
 	if _, dy := ebiten.Wheel(); dy != 0 {
 		a.wheel(w.cursor(), widgetkit.LauncherList.WheelStep(widgetkit.Notches(dy)))
 	}
-	ctrl := heldkey.Pressed(ebiten.KeyControl)
+	ctrl := heldkey.Command(runtime.GOOS, heldkey.Pressed)
 	switch {
 	case ctrl && inpututil.IsKeyJustPressed(ebiten.KeyV):
 		a.pasteText()

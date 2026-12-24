@@ -233,8 +233,8 @@ func TestCheckNamesOffendingEdge(t *testing.T) {
 			wantEdge: "",
 		},
 		{
-			name:     "allowed edges: almtool -> formats/alm, mapload",
-			imports:  map[string][]string{"cmd/almtool": {"againrom/pkg/formats/alm", "againrom/pkg/mapload"}},
+			name:     "allowed edges: maptool -> formats/alm, mapload",
+			imports:  map[string][]string{"pkg/maptool": {"againrom/pkg/formats/alm", "againrom/pkg/mapload"}},
 			wantEdge: "",
 		},
 		{
@@ -242,8 +242,8 @@ func TestCheckNamesOffendingEdge(t *testing.T) {
 			// verb reaches the tier that owns the classifier and nothing else,
 			// so a tool that reached for the world beside it fails here.
 			name:       "almtool may not reach past the tier its census counts through",
-			imports:    map[string][]string{"cmd/almtool": {"againrom/pkg/sim"}},
-			wantEdge:   "cmd/almtool -> pkg/sim",
+			imports:    map[string][]string{"pkg/maptool": {"againrom/pkg/sim"}},
+			wantEdge:   "pkg/maptool -> pkg/sim",
 			wantReason: "dependency DAG",
 		},
 		{

@@ -228,7 +228,9 @@ var allow = map[string][]string{
 	// it, so the tool reaches the tier that owns that classifier.
 	// Its content and loot verbs name records through the map editor's reader
 	// in pkg/game, which answers a pkg/ui document.
-	"cmd/almtool": {"pkg/formats/alm", "pkg/mapload", "pkg/game", "pkg/ui", "internal/toolbytes", "internal/buildinfo"},
+	"pkg/maptool": {"pkg/formats/alm", "pkg/mapload", "pkg/game", "pkg/ui", "internal/toolbytes"},
+	// almtool itself only starts the game program, which carries pkg/maptool.
+	"cmd/almtool": {"pkg/launch", "internal/buildinfo"},
 	"cmd/sprtool": {"pkg/formats/res", "pkg/formats/spr256", "pkg/formats/spr16", "internal/toolpic"},
 	// png2spr256 packs PNG drawings into a .256 sheet through the one writer
 	// in pkg/formats/spr256; it reads no archive and names no other tier.
@@ -584,6 +586,11 @@ func externalAllowed(pkg, imp string) bool {
 	}
 	if pkg == "pkg/ui/soundoutput" {
 		return imp == "github.com/ebitengine/purego"
+	}
+	// The clipboard of a Linux desktop is read from the system's X11 library
+	// without cgo.
+	if pkg == "pkg/ui/widgetkit" && imp == "github.com/ebitengine/purego" {
+		return true
 	}
 	if pkg == "pkg/pathdialog" {
 		return imp == "golang.org/x/sys/windows"

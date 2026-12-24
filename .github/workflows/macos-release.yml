@@ -12,6 +12,19 @@ on:
       tag:
         required: true
         type: string
+    secrets:
+      MACOS_CERTIFICATE_P12:
+        required: false
+      MACOS_CERTIFICATE_PASSWORD:
+        required: false
+      MACOS_SIGNING_IDENTITY:
+        required: false
+      APPLE_ID:
+        required: false
+      APPLE_TEAM_ID:
+        required: false
+      APPLE_APP_PASSWORD:
+        required: false
 
 permissions:
   contents: read
@@ -88,11 +101,33 @@ jobs:
       - name: Check the public package boundary
         shell: bash
         run: python3 scripts/test-macos-package.py --binaries-directory "$RUNNER_TEMP/againrom-binaries" --evidence-directory "$RUNNER_TEMP/package-check" --arch "$GOARCH"
+      - name: Import the signing certificate, when there is one
+        shell: bash
+        env:
+          CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$CERTIFICATE" ]]; then echo 'No certificate: the bundle is signed ad hoc.'; exit 0; fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(uuidgen)
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/certificate.p12"
       - name: Package macOS release
         shell: bash
         env:
           RELEASE_TAG: ${{ steps.identity.outputs.tag }}
           SOURCE_REVISION: ${{ steps.identity.outputs.revision }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: python3 scripts/package-macos.py --binaries-directory "$RUNNER_TEMP/againrom-binaries" --output-directory "$RUNNER_TEMP/againrom-package" --revision "$SOURCE_REVISION" --tag "$RELEASE_TAG" --arch "$GOARCH"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

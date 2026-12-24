@@ -8,16 +8,10 @@ import (
 	"againrom/pkg/ui/heldkey"
 )
 
-// commandModifierHeld is the one reader of the mission command modifier, the
-// original's Ctrl. Either Control key holds it on every platform. On macOS
-// either Command key holds it as well, so a Mac player presses Command where a
-// Windows player presses Control (DIV-4686); elsewhere Command is the Windows
-// key and does nothing here. goos and pressed are the seam a test sets.
+// commandModifierHeld is the mission command modifier, read by the one reader
+// the launcher's paste shares; elsewhere than macOS the Windows key does nothing.
 func commandModifierHeld(goos string, pressed func(ebiten.Key) bool) bool {
-	if pressed(ebiten.KeyControlLeft) || pressed(ebiten.KeyControlRight) {
-		return true
-	}
-	return goos == "darwin" && (pressed(ebiten.KeyMetaLeft) || pressed(ebiten.KeyMetaRight))
+	return heldkey.Command(goos, pressed)
 }
 
 // platformCommandModifier reads the command modifier on the running platform.

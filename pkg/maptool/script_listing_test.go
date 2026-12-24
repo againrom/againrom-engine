@@ -1,4 +1,4 @@
-package main
+package maptool
 
 // The `script` verb's trigger listing: the band note it prints for a failed
 // Target_Unit reference.

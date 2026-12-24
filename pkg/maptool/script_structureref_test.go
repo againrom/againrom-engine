@@ -1,4 +1,4 @@
-package main
+package maptool
 
 // The `script` verb's rendering of a Target_Structure reference, both halves
 // (1033 follow-up W-1).

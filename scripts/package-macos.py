@@ -7,8 +7,10 @@ import json
 import os
 from pathlib import Path
 import platform
+import plistlib
 import re
 import shutil
+import struct
 import stat
 import subprocess
 import sys
@@ -21,6 +23,11 @@ PUBLIC_FILES = (
     "LICENSES/LGPL-2.1.txt", "LICENSES/lz4-BSD-3-Clause.txt",
     "LICENSES/starlark-BSD-3-Clause.txt", "LICENSES/ebiten-NOTICE.md",
 )
+BUNDLE = "AgainROM.app/Contents"
+# A signing identity turns on the Developer ID signature; the three notary
+# values beside it turn on notarization. Without them the bundle is signed ad hoc.
+IDENTITY = "MACOS_SIGNING_IDENTITY"
+NOTARY = ("APPLE_ID", "APPLE_TEAM_ID", "APPLE_APP_PASSWORD")
 INSTALL_ARCHIVES = {"main.res", "graphics.res", "scenario.res", "world.res", "movies.res"}
 
 
@@ -44,6 +51,52 @@ def fresh_output(value):
         if INSTALL_ARCHIVES <= names:
             raise ValueError("Output cannot be inside a game install.")
     return output
+
+
+def icns(png):
+    """An Apple icon file holding one 256 by 256 PNG, the project's own icon."""
+    if png[:8] != b"\x89PNG\r\n\x1a\n" or png[16:24] != struct.pack(">II", 256, 256):
+        raise ValueError("The application icon must be a 256 by 256 PNG.")
+    element = b"ic08" + struct.pack(">I", len(png) + 8) + png
+    return b"icns" + struct.pack(">I", len(element) + 8) + element
+
+
+def info_plist(version):
+    return plistlib.dumps({
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleExecutable": "starter",
+        "CFBundleIconFile": "AgainROM",
+        "CFBundleIdentifier": "com.github.againrom.engine",
+        "CFBundleInfoDictionaryVersion": "6.0",
+        "CFBundleName": "AgainROM",
+        "CFBundlePackageType": "APPL",
+        "CFBundleShortVersionString": version,
+        "CFBundleVersion": version,
+        "NSHighResolutionCapable": True,
+    })
+
+
+def sign(app, programs, environment):
+    """Sign the nested programs, then the bundle; notarize when the notary values are there."""
+    identity = environment.get(IDENTITY, "")
+    options = ["--force", "--sign", identity or "-"]
+    if identity:
+        options += ["--options", "runtime", "--timestamp"]
+    for name in programs:
+        if name != "starter":
+            run(["/usr/bin/codesign", *options, str(app / "Contents/MacOS" / name)], app.parent)
+    run(["/usr/bin/codesign", *options, str(app)], app.parent)
+    if not identity or not all(environment.get(name) for name in NOTARY):
+        return "developer-id" if identity else "ad-hoc"
+    upload = app.parent.parent / "notarize.zip"
+    run(["/usr/bin/ditto", "-c", "-k", "--keepParent", str(app), str(upload)], app.parent)
+    answer = run(["xcrun", "notarytool", "submit", str(upload), "--wait", "--apple-id", environment["APPLE_ID"],
+                  "--team-id", environment["APPLE_TEAM_ID"], "--password", environment["APPLE_APP_PASSWORD"]], app.parent)
+    upload.unlink()
+    if "status: Accepted" not in answer:
+        raise ValueError("Apple did not accept the application for notarization.")
+    run(["xcrun", "stapler", "staple", str(app)], app.parent)
+    return "notarized"
 
 
 def binary_identity(binary, name, version, revision, arch):
@@ -109,25 +162,43 @@ def package(arguments):
     for name in PUBLIC_FILES:
         shutil.copyfile(repository / name, stage / name)
         (stage / name).chmod(0o644)
+    app = stage / "AgainROM.app"
+    (stage / BUNDLE / "MacOS").mkdir(parents=True)
+    (stage / BUNDLE / "Resources").mkdir()
     for name in versions:
-        shutil.copyfile(binaries / name, stage / name)
-        (stage / name).chmod(0o755)
+        shutil.copyfile(binaries / name, stage / BUNDLE / "MacOS" / name)
+        (stage / BUNDLE / "MacOS" / name).chmod(0o755)
+        # The command-line names stay where they were, without a second copy.
+        (stage / name).symlink_to(f"{BUNDLE}/MacOS/{name}")
+    (stage / BUNDLE / "Info.plist").write_bytes(info_plist(version))
+    icon = (repository / "internal/appicon/againrom.png").read_bytes()
+    (stage / BUNDLE / "Resources/AgainROM.icns").write_bytes(icns(icon))
+    signature = sign(app, versions, os.environ)
+    for path in app.rglob("*"):
+        if path.is_file():
+            path.chmod(0o755 if path.parent.name == "MacOS" else 0o644)
     manifest_path = stage / "BUILD-INFO.json"
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     manifest_path.chmod(0o644)
     archive_name = f"againrom-{version}-macos-{arguments.arch}.zip"
     archive_path = output / archive_name
-    entries = sorted((*PUBLIC_FILES, *versions, "BUILD-INFO.json"))
+    entries = sorted(path.relative_to(stage).as_posix() for path in stage.rglob("*")
+                     if path.is_symlink() or path.is_file())
     with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for name in entries:
             entry = zipfile.ZipInfo(f"againrom/{name}", (1980, 1, 1, 0, 0, 0))
             entry.create_system = 3
-            mode = 0o755 if name in versions else 0o644
-            entry.external_attr = (stat.S_IFREG | mode) << 16
+            source = stage / name
+            if source.is_symlink():
+                entry.external_attr = (stat.S_IFLNK | 0o755) << 16
+                data = os.readlink(source).encode("utf-8")
+            else:
+                entry.external_attr = (stat.S_IFREG | stat.S_IMODE(source.stat().st_mode)) << 16
+                data = source.read_bytes()
             entry.compress_type = zipfile.ZIP_DEFLATED
-            archive.writestr(entry, (stage / name).read_bytes(), compresslevel=9)
+            archive.writestr(entry, data, compresslevel=9)
     digest = hashlib.sha256(archive_path.read_bytes()).hexdigest()
-    return {"zip": str(archive_path), "manifest": str(manifest_path), "sha256": digest}
+    return {"zip": str(archive_path), "manifest": str(manifest_path), "sha256": digest, "signature": signature}
 
 
 def main():

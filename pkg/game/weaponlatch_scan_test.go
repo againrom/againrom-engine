@@ -22,7 +22,7 @@ const weaponLatchWriter = "game.materializeStartingWeapon"
 var weaponLatchDirs = map[string]string{
 	".":                          "game",
 	"../mapload":                 "mapload",
-	"../../cmd/almtool":          "main",
+	"../../pkg/maptool":          "maptool",
 	"../../cmd/appearcheck":      "main",
 	"../../cmd/areaoverlaycheck": "main",
 	"../../cmd/classdump":        "main",
