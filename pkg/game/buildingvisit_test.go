@@ -495,6 +495,30 @@ func TestSessionInnRewardGridPaysTheMarkedCellOrKeepsTheList(t *testing.T) {
 	if !s.MissionShopOpen() || len(seats) != 2 || seats[0].quest.Key != "treasuremoney" {
 		t.Fatalf("the next visit shows %d cells, open %v; want the same reward list", len(seats), s.MissionShopOpen())
 	}
+	// A prize Item is stated as picked up, with its new count (R2-ENGINE-5972).
+	prize := sim.ItemInstance{Code: 3661, Price: 20}
+	kept, prized := w.CurrentPolicy(), w.CurrentPolicy()
+	prized.ROM2.InnQuests = []sim.InnQuest{{Kind: 1, State: 1, Owner: owner, Giver: 7, Subject: uint32(v.hero), Count: 1, Progress: 1,
+		Reward: 1249, Ready: true, Prizes: []sim.ItemInstance{prize}, PrizeCounts: []uint16{2}}}
+	if err := w.RestoreCurrentContinuation(&prized, nil, w.Actions(), nil); err != nil {
+		t.Fatal(err)
+	}
+	options := s.visit.building.InnOptions(w)
+	item := slices.IndexFunc(options, func(o sim.InnOption) bool { return o.Key == "treasureitem" })
+	if item < 0 {
+		t.Fatalf("the quest offers %+v, want its prize", options)
+	}
+	if _, ok := v.f.live.chooseInn(s.visit.building, options[item].Request); !ok {
+		t.Fatal("the world refused the prize")
+	}
+	words := v.f.live.view.Words()
+	want := strings.TrimSuffix(pickupItemLine(&words, itemLineName(prize, v.f.live.invParty.table, &words), 2, ""), ")")
+	if !slices.ContainsFunc(v.f.live.view.MessageLines(), func(m ui.MessageLine) bool { return strings.HasPrefix(m.Text, want) }) {
+		t.Fatalf("no line %q among %v", want, v.f.live.view.MessageLines())
+	}
+	if err := w.RestoreCurrentContinuation(&kept, nil, w.Actions(), nil); err != nil {
+		t.Fatal(err)
+	}
 	s.in.Words.QuestReward = ui.AuthoredWords().QuestReward
 	s.questAction(&seats[0], innGet)
 	s.Back()

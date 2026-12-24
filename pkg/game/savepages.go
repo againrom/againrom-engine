@@ -17,16 +17,14 @@ import (
 	"againrom/pkg/ui"
 )
 
-// The second game's page geometry, in the 640x480 frame: the box is the
-// original's 476 by 344 pixels at 1024x768, its title centred, the name box,
-// heading, list and buttons placed as the EN original draws them. The page
-// constructor's own numbers (100, 30, 600, 450) are not read as a rectangle
-// (DIV-3078).
+// The second game's page geometry, in the 640x480 frame: the 488 by 360 window
+// less its shadow, and the texts, name box and lists at their own places in
+// it (R2-ENGINE-2804); the buttons as the EN original draws them (DIV-3078).
 var (
-	secondPagePanel   = image.Rect(82, 48, 558, 392)
-	secondPageTitle   = image.Rect(102, 56, 538, 84)
-	secondPageMessage = image.Rect(120, 372, 527, 396)
-	secondPageName    = image.Rect(120, 98, 527, 122)
+	secondPagePanel   = image.Rect(80, 44, 560, 396)
+	secondPageTitle   = image.Rect(102, 70, 538, 98)
+	secondPageMessage = image.Rect(120, 375, 527, 395)
+	secondPageName    = image.Rect(120, 112, 527, 136)
 	// savePageQuestion is the delete question's window as the second game's
 	// EN original draws it at 1024x768 (DIV-4176).
 	savePageQuestion = ui.Dialog{ShapeSize: image.Pt(288, 224), TextTop: 57, TextWidth: 208, LinePitch: 17,
@@ -36,8 +34,8 @@ var (
 		AnswerSize: image.Pt(84, 24), AnswerLeft: 42, AnswerGap: 43, AnswerBottom: 28}
 	// secondSaveList and secondLoadList are the list arguments: 383 wide,
 	// the 24-pixel bar after them reaches the name box's right edge.
-	secondSaveList = image.Rect(120, 160, 503, 160)
-	secondLoadList = image.Rect(120, 120, 503, 120)
+	secondSaveList = image.Rect(120, 172, 503, 172)
+	secondLoadList = image.Rect(120, 136, 503, 136)
 )
 
 const (
@@ -195,22 +193,22 @@ func secondSavePages(f *FrontEnd) *ui.SavePages {
 		Panel: secondPagePanel,
 		Texts: []ui.PageText{
 			w.title(151, "Load Saved Game", secondPageTitle),
-			w.caption(24, "Load Game", image.Pt(120, 98)),
+			w.caption(24, "Load Game", image.Pt(120, 112)),
 		},
 		List: secondLoadList, Rows: secondLoadRows, Ruled: true, RowHint: true,
-		Message: secondPageMessage, Buttons: secondPageButtons(338),
+		Message: secondPageMessage, Buttons: secondPageButtons(351),
 		OKNeedsSave: true,
 	}))
 	return &ui.SavePages{Load: load, Save: w.savePage(ui.SlotListPageProfile(), ui.SavePage{
 		Panel: secondPagePanel,
 		List:  secondSaveList, Rows: secondSaveRows, Ruled: true,
-		Message: secondPageMessage, Buttons: secondPageButtons(318),
+		Message: secondPageMessage, Buttons: secondPageButtons(331),
 		// The name box limit is the install language's record (R2-ENGINE-443).
 		NameBox: secondPageName, NameLimit: locale.OfEntry(f.Base().Profile.Language).SecondSaveNameLimit,
 		EmptyInk: secondEmptyInk,
 		Hidden:   secondSaveHidden(),
 		Slot:     secondSaveSlot,
-	}, secondPageTitle, image.Pt(120, 134))}
+	}, secondPageTitle, image.Pt(120, 148))}
 }
 
 // secondSaveHidden are the second game's: it has two restore points (R2-SESSION-179).

@@ -111,7 +111,8 @@ func rewardEnchant(q InnQuest) []InnOption {
 	return []InnOption{{Item: q.Prizes[items].Code, prize: items}}
 }
 
-// payRewardPrize puts the chosen prize item into the pack at its count.
+// payRewardPrize puts the chosen prize item into the pack at its count and
+// reports it as just picked up (R2-ENGINE-5972).
 func payRewardPrize(w *World, e Entity, q InnQuest, o InnOption) bool {
 	if o.prize >= len(q.Prizes) {
 		return false
@@ -120,5 +121,11 @@ func payRewardPrize(w *World, e Entity, q InnQuest, o InnOption) bool {
 	if len(q.PrizeCounts) == len(q.Prizes) && q.PrizeCounts[o.prize] != 0 {
 		count = uint32(q.PrizeCounts[o.prize])
 	}
-	return w.TradeCarried(e.ID, nil, []ItemStack{StackItem(q.Prizes[o.prize], count)}, w.Purse(e.Owner))
+	before, _ := w.CarriedStacks(e.ID)
+	if !w.TradeCarried(e.ID, nil, []ItemStack{StackItem(q.Prizes[o.prize], count)}, w.Purse(e.Owner)) {
+		return false
+	}
+	after, _ := w.CarriedStacks(e.ID)
+	w.castObservation.recordItemGrant(ItemGrant{Holder: e.ID, Before: before, After: after, Reward: true})
+	return true
 }

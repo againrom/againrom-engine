@@ -366,5 +366,6 @@ func (mw *mapWorld) chooseInn(v sim.BuildingVisit, request uint32) ([]sim.Create
 	}
 	mw.pending = append(mw.pending, sim.ChooseInn(v, request))
 	rep := mw.applyHeld()
+	mw.observeGrants(nil, rep.ItemGrants)
 	return rep.CreatedActors, settledOK(rep, sim.KindChooseInn, request)
 }

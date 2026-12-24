@@ -172,17 +172,18 @@ func (o *castObs) recordPurseCredit(player, before, after uint32) {
 	}
 }
 
-// ItemGrant is one Item a mission script gave a unit: the unit and its carried
-// stacks before and after the grant. The client states each stack the grant
-// reached, named for the unit (DIV-3766).
+// ItemGrant is one Item a mission script or, with Reward, an Inn's reward gave
+// a unit: the unit and its carried stacks before and after the grant. The
+// client states each stack the grant reached, named for the unit (DIV-3766).
 type ItemGrant struct {
 	Holder        EntityID
 	Before, After []ItemStack
+	Reward        bool
 }
 
-func (o *castObs) recordItemGrant(holder EntityID, before, after []ItemStack) {
+func (o *castObs) recordItemGrant(g ItemGrant) {
 	if o != nil {
-		o.itemGrants = append(o.itemGrants, ItemGrant{Holder: holder, Before: before, After: after})
+		o.itemGrants = append(o.itemGrants, g)
 	}
 }
 

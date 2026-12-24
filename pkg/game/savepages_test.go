@@ -144,6 +144,10 @@ func TestSecondGamePagesAskDeleteInTheQuestionWindow(t *testing.T) {
 	if p.Save == nil {
 		t.Fatal("no save page")
 	}
+	// The window is 488 by 360 with its 8-pixel shadow (R2-ENGINE-2804).
+	if want := image.Rect(80, 44, 560, 396); p.Load.Panel != want || p.Save.Panel != want {
+		t.Fatalf("the pages' windows are %v and %v, want %v", p.Load.Panel, p.Save.Panel, want)
+	}
 	for name, c := range map[string]ui.PageConfirm{"load": p.Load.Confirm, "save": p.Save.Confirm} {
 		if !reflect.DeepEqual(c.Window, savePageQuestion) || c.Window.ShapeSize != image.Pt(288, 224) || c.Yes != "Yes" || c.No != "No" {
 			t.Fatalf("%s page: window %+v, answers %q %q", name, c.Window, c.Yes, c.No)

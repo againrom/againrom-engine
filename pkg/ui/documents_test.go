@@ -99,25 +99,22 @@ func TestDocumentsPanelDrawsItsThreeControlsAtTheirOwnRects(t *testing.T) {
 // geometry witness for the text page: the first line's origin, the pitch
 // between lines, and that a page holds at most 21 of them.
 //
-// THE EXPECTATION IS DRAWN HERE with direct font.Draw calls at hand-written
-// literals — (92+docParagraphIndent, 72) and a pitch of the font's own height
-// plus two — and compared over the whole frame. It is not a second call to
-// composeDocumentsPanel and it does not scan for a matching pixel.
-//
-// EVERY FIXTURE LINE IS ITS OWN ONE-WORD PARAGRAPH (documentsTestBody has no
-// space on any of its 25 source lines), so every wrapped line opens a
-// paragraph — drawn docParagraphIndent right of the margin — and closes one —
-// never justified, since a one-word line has no gap to stretch. That is why a
-// plain font.Draw at a fixed x witnesses this fixture; a fixture with a
-// justified line needs the dedicated wrap/justify tests instead.
-//
-// Mutation-proved at the USE site: changing the page loop's own y in
-// composeDocumentsPanel to docContentAt.Y+i*pitch+1 fails this test, and so
-// does changing the pitch term to p.font.Height()+3; each reverted
-// byte-identical.
+// The expectation is drawn here with direct font.Draw calls from
+// (92+docParagraphIndent, 72) at the font's height and each game's gap, and
+// compared over the whole frame. Every fixture line is a paragraph of one
+// word, so it is set in and never justified.
 func TestDocumentsPanelDrawsTheTextPageAtItsOwnOriginAndPitch(t *testing.T) {
+	for _, gap := range []int{2, 0} {
+		documentsPageAtGap(t, gap)
+	}
+}
+
+func documentsPageAtGap(t *testing.T, gap int) {
+	t.Helper()
 	font := documentsTestFont()
-	p := newDocumentPanel(documentsTestArt(), font, []DocumentPage{{Text: documentsTestBody()}})
+	art := documentsTestArt()
+	art.LineGap = gap
+	p := newDocumentPanel(art, font, []DocumentPage{{Text: documentsTestBody()}})
 	lines := p.lines[0]
 	if len(lines) <= docPageLines {
 		t.Fatalf("the fixture wrapped to %d lines, want more than one page of %d — "+
@@ -131,13 +128,12 @@ func TestDocumentsPanelDrawsTheTextPageAtItsOwnOriginAndPitch(t *testing.T) {
 
 	want := composeDocumentsPanel(newDocumentPanel(documentsTestArt(), nil, nil))
 	for i := 0; i < docPageLines; i++ {
-		font.Draw(want, lines[i].text, 92+docParagraphIndent, 72+i*(font.Height()+2), docTextColor)
+		font.Draw(want, lines[i].text, 92+docParagraphIndent, 72+i*(font.Height()+gap), docTextColor)
 	}
 
 	got := composeDocumentsPanel(p)
 	if !bytes.Equal(got.Pix, want.Pix) {
-		t.Fatal("the composed text page does not match 21 lines drawn from (92+docParagraphIndent,72) " +
-			"at a pitch of the font's own height plus two")
+		t.Fatalf("gap %d: the composed text page does not match 21 lines drawn from (92+docParagraphIndent,72)", gap)
 	}
 
 	// The second page starts at line 21 and holds what is left, which is what
@@ -147,7 +143,7 @@ func TestDocumentsPanelDrawsTheTextPageAtItsOwnOriginAndPitch(t *testing.T) {
 	}
 	want2 := composeDocumentsPanel(newDocumentPanel(documentsTestArt(), nil, nil))
 	for i := docPageLines; i < len(lines); i++ {
-		font.Draw(want2, lines[i].text, 92+docParagraphIndent, 72+(i-docPageLines)*(font.Height()+2), docTextColor)
+		font.Draw(want2, lines[i].text, 92+docParagraphIndent, 72+(i-docPageLines)*(font.Height()+gap), docTextColor)
 	}
 	if !bytes.Equal(composeDocumentsPanel(p).Pix, want2.Pix) {
 		t.Fatal("the second page does not match the lines from 21 on, drawn from (92+docParagraphIndent,72)")

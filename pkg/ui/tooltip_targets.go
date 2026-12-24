@@ -129,9 +129,10 @@ func panelTooltipSlot(field PanelField, s PanelSubject) int {
 			return 188
 		}
 		return 169
-	case PanelFieldProtection, PanelFieldResistHeading,
-		PanelFieldProtFire, PanelFieldProtWater, PanelFieldProtAir, PanelFieldProtEarth, PanelFieldProtAstral:
+	case PanelFieldProtection, PanelFieldResistHeading:
 		return 169
+	case PanelFieldProtFire, PanelFieldProtWater, PanelFieldProtAir, PanelFieldProtEarth, PanelFieldProtAstral:
+		return 176 + int(field-PanelFieldProtFire) // R2-ENGINE-6056
 	case PanelFieldExperience:
 		return 170
 	}

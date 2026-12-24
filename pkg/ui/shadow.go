@@ -101,6 +101,23 @@ func (v *Viewer) shadowDraws() []shadowDraw {
 		}
 	}
 
+	// A sack's shadow is both its sheets, whatever Smoothing says
+	// (R2-ENGINE-6023, ANIM-575), each at its unit counterpart's level.
+	for i, p := range v.sackLayer() {
+		sheets := [...]*terrain.StaticFrame{terrain.ShadowObject: p.Frame, terrain.ShadowUnit: v.sackBoundaries[p.Frame]}
+		for _, kind := range [...]terrain.ShadowKind{terrain.ShadowObject, terrain.ShadowUnit} {
+			f := sheets[kind]
+			if f == nil || f.Width <= 0 || f.Height <= 0 {
+				continue
+			}
+			shadow := terrain.UnitShadowPlace(p, theta, 0)
+			shadow.TopLeft = shadow.TopLeft.Add(image.Pt(p.Frame.Width/2-f.Width/2, p.Frame.Height/2-f.Height/2))
+			shadow.Frame = f
+			submit(shadow.Rect(), f, float32(terrain.ShadowLevel(sun, kind))/16, false, slope,
+				artOrder{phase: artMainCell, cell: p.Cell, rank: 2, index: i})
+		}
+	}
+
 	// A unit's shadow is up to two silhouettes (TERR-191): the drawn sheet's
 	// frame at the object-path level, then the paired spritesb frame at the
 	// unit-path level when Smoothing is on. An invisible unit casts a shadow
@@ -202,45 +219,14 @@ func (v *Viewer) shadowMask(f *terrain.StaticFrame) *ebiten.Image {
 	return img
 }
 
-// drawShadows paints shadowDraws' own list: the mask keyed on the frame
-// alone, shadowBlend and the entry's own alpha as a colour scale — the
-// level rides the draw and never the mask's pixels (0101) — and the shear
-// and the mirror composed in one local matrix, before the camera's own zoom
-// and position, rather than a second texture.
+// drawShadows paints shadowDraws' list: the mask of the frame alone, the
+// entry's level as a colour scale, the shear and the mirror in one local
+// matrix before the camera's zoom and position.
 //
-// THE SHEAR RIDES THE TRANSFORM ALONE.
-//
-// THE MIRROR COMPOSES INSIDE THAT SAME LOCAL MATRIX, NOT AROUND IT. A mirror
-// alone would be Scale(-1,1) then Translate(width,0) — flip the local
-// frame about its own origin, then slide it back over its own rectangle —
-// but since a later Scale multiplies the ROW the shear element sits in,
-// applying that flip as a separate ebiten Scale call after the shear was set
-// would negate the shear's own sign along with the frame's, leaning a
-// mirrored shadow the wrong way. Setting both elements directly instead —
-// SetElement(0,0,-1) and SetElement(0,2, frame width) alongside the
-// untouched SetElement(0,1,-slope) — composes to x -> (w-x) - slope*y in
-// one matrix, so the mirror flips the silhouette and the shear leans it,
-// independently: a mirrored shadow leans the same way as an unmirrored one
-// at the same instant, matching the software walk's own w-1-col reflection
-// on the source (spec D-2 owns the resulting one-pixel difference between
-// the two).
-//
-// ebiten's GeoM composes each later call OVER what came before (Scale
-// multiplies the existing rows, Translate adds to the existing translation
-// untouched by any scale — geom.go's own arithmetic), so the SetElement calls
-// before Scale(zoom,zoom) before Translate(d.X, d.Y) apply the local matrix to
-// the LOCAL frame first and the camera's zoom and position to the whole
-// sheared (and possibly mirrored) shape after, exactly as a plain sprite's
-// Scale-then-Translate already does. shadowDraws' own X,Y is therefore the
-// screen position of local (0,0) — the frame's row-0 left edge, already
-// carrying row 0's own shear offset — and not the placement's unsheared
-// TopLeft.
-//
-// d.W — the already-zoomed screenRect field — plays no part in the mirror
-// branch any more; the local matrix's own width term is read straight off
-// d.Frame.Width, unscaled, since Scale(zoom,zoom) scales it a moment later
-// exactly as it scales the shear term. d.W remains only the plain rectangle a
-// caller might read off the entry.
+// The mirror is set in that matrix and not by a separate Scale, which would
+// negate the shear too: x -> (w-x) - slope*y flips the silhouette and leans it
+// as an unmirrored one. An entry's X,Y is the screen position of the frame's
+// local (0,0), row 0's shear included, and not the placement's TopLeft.
 func (v *Viewer) drawShadows(target imageTarget) {
 	for _, d := range v.shadowDraws() {
 		v.drawShadow(target, d)

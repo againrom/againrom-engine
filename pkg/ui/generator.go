@@ -407,7 +407,7 @@ type GeneratorStats struct {
 // GeneratorCommand is one of Accept, Reset, Back and Restore: a plaque of
 // the command panel. With Off and On it is an off/on pair; with On alone
 // the picture draws over the panel body only while pressed. Keyed makes
-// pure black transparent in both pictures.
+// pure black transparent in both pictures. A press on it requests Sound.
 type GeneratorCommand struct {
 	Role  string         `json:"role"`
 	Slot  int            `json:"slot"` // the main.txt line of the label; Restore names none
@@ -416,6 +416,7 @@ type GeneratorCommand struct {
 	On    string         `json:"on"`
 	Size  GeneratorPoint `json:"size"`
 	Keyed bool           `json:"keyed"`
+	Sound string         `json:"sound"`
 	Cite  []string       `json:"cite"`
 }
 

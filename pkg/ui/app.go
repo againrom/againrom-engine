@@ -3788,6 +3788,9 @@ func (a *App) stepChargenDetailed(c *Chargen, in appInput, hit chargenControl, i
 		a.chargenPress.Press(int(hit), hit != chargenNone)
 		double := in.PrimaryDouble && hit == a.chargenPairControl
 		a.chargenPairControl = hit
+		if hit != chargenNone { // a command sounds on its press and acts on the release (R2-ENGINE-6055)
+			a.detailedSounds.RequestFor("character-detail", a.soundPlayer, a.namedSounds(), c.commandSound(hit))
+		}
 		if chargenStatControl(hit) || hit >= chargenSkill0 && hit <= chargenSkill4 && !double {
 			a.activateChargenDetailed(c, hit, true)
 		}

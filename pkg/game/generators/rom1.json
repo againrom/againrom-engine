@@ -151,9 +151,9 @@
       "cite": ["MENU-138", "HERO-BUY-003", "TEXT-082", "TOWN-469", "TOWN-235", "TOWN-534", "TOWN-535", "TOWN-536", "DIV-2854", "VIDEO-SFX-059"]
     },
     "commands": [
-      {"role": "play", "slot": 238, "rect": [494, 15, 614, 67], "on": "graphics/interface/shopbutton1.bmp", "size": [120, 52], "keyed": true, "cite": ["MENU-139", "SHOP-SCREEN-035", "DIV-2868"]},
-      {"role": "reset", "slot": 239, "rect": [483, 114, 623, 160], "on": "graphics/interface/shopbutton3.bmp", "size": [140, 46], "keyed": true, "cite": ["MENU-139", "SHOP-SCREEN-035", "DIV-2868"]},
-      {"role": "back", "slot": 260, "rect": [494, 160, 614, 212], "on": "graphics/interface/shopbutton4.bmp", "size": [120, 52], "keyed": true, "cite": ["MENU-139", "SHOP-SCREEN-035", "DIV-2868"]},
+      {"role": "play", "slot": 238, "rect": [494, 15, 614, 67], "on": "graphics/interface/shopbutton1.bmp", "size": [120, 52], "keyed": true, "sound": "click_ok.wav", "cite": ["MENU-139", "SHOP-SCREEN-035", "DIV-7297","DIV-2868"]},
+      {"role": "reset", "slot": 239, "rect": [483, 114, 623, 160], "on": "graphics/interface/shopbutton3.bmp", "size": [140, 46], "keyed": true, "sound": "sbros.wav", "cite": ["MENU-139", "SHOP-SCREEN-035", "DIV-7297","DIV-2868"]},
+      {"role": "back", "slot": 260, "rect": [494, 160, 614, 212], "on": "graphics/interface/shopbutton4.bmp", "size": [120, 52], "keyed": true, "sound": "back.wav", "cite": ["MENU-139", "SHOP-SCREEN-035", "DIV-7297","DIV-2868"]},
       {"role": "restore", "rect": [483, 67, 623, 113], "on": "graphics/interface/shopbutton2.bmp", "size": [140, 46], "keyed": true, "cite": ["SHOP-SCREEN-035", "DIV-2868"]}
     ],
     "command-ink": [189, 158, 74],

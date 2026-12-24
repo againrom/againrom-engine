@@ -328,6 +328,13 @@ modder or developer can notice gets no entry.
 - [Starter] A game or map editor that ends with an error now leaves its last error line in the starter window. Before, it closed without a word.
 - [BASE] When the sound device does not open, the main menu now says so and names the reason. Before, the game was silent without a word.
 - [BASE] An enemy or a sack at the left or upper edge of your sight now shows as soon as any corner of its square is lit, as in the originals. Before, only the upper left corner counted, so it stayed hidden in a lit place.
+- [ROM2] Quest Documents opens its sheet, as in the original. Before, nothing opened.
+- [BASE] A sack on the ground now casts a shadow and lies a little higher in its cell, as in the original second game. Before, it had no shadow.
+- [BASE] Accept, Reset and Back on the character creation page now sound when pressed, as in the original second game. Before, they were silent.
+- [BASE] Each of the five protections on the hero sheet has its own hint. Before, all five showed the same one.
+- [ROM2] An item taken as the reward of an inn on a map is now announced as picked up, with its name and count. Before, nothing was said.
+- [ROM2] The Save and Load windows have the original's size, and their name box, list and buttons stand where the original has them. Before, they stood a little too high.
+- [ROM2] The list of characters for a network game shows 14 rows, as in the original.
 
 ### For map makers and modders
 

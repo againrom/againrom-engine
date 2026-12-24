@@ -300,7 +300,7 @@ func TestChargenSoundSites(t *testing.T) {
 		check(t, rec, []string{"chrgen/skill/fpike.wav", "chrgen/skill/fpike.wav"})
 	})
 
-	t.Run("detailed open, motion, release, right button, keyboard and navigation request nothing", func(t *testing.T) {
+	t.Run("detailed open, motion, release, right button and keyboard request nothing; a command sounds on its press", func(t *testing.T) {
 		a, c, rec, now := start(t)
 		toDetailed(t, a, c, rec, now, chargenChoice1)
 		ids := []chargenControl{chargenSkill0, chargenSkill4, chargenStatMinus2, chargenStatPlus3}
@@ -319,12 +319,25 @@ func TestChargenSoundSites(t *testing.T) {
 		if c.statValue[2] != before+1 || c.choiceIndex[2] != 3 {
 			t.Fatalf("keyboard: statistic %d -> %d, skill %d", before, c.statValue[2], c.choiceIndex[2])
 		}
-		soundClick(a, now, detailedControlRect(c, chargenReset).Min)
+		check(t, rec, []string{})
+		reset := detailedControlRect(c, chargenReset).Min
+		soundPress(a, now, time.Second, reset)
+		check(t, rec, []string{"sbros.wav"})
+		if c.statValue[2] != before+1 {
+			t.Fatal("Reset acted on its press")
+		}
+		soundRelease(a, now, reset)
+		if c.statValue[2] != before {
+			t.Fatal("Reset did not act on its release")
+		}
+		// A release elsewhere drops the act.
+		soundPress(a, now, time.Second, detailedControlRect(c, chargenPlay).Min)
+		soundRelease(a, now, reset)
 		soundClick(a, now, detailedControlRect(c, chargenBack).Min)
 		if c.Stage() != PreCreateStage {
 			t.Fatalf("detailed Back left stage %v", c.Stage())
 		}
-		check(t, rec, []string{})
+		check(t, rec, []string{"sbros.wav", "click_ok.wav", "back.wav"})
 	})
 
 	t.Run("main menu buttons request the menu's ok.wav unless it plays", func(t *testing.T) {

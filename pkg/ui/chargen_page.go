@@ -1125,6 +1125,19 @@ func (c *Chargen) statSound() string {
 	return ""
 }
 
+// commandSound is the member a press on the detailed page's command id
+// requests, empty for any other control.
+func (c *Chargen) commandSound(id chargenControl) string {
+	if l := c.layout(); l != nil {
+		for _, cmd := range l.Detail.Commands {
+			if role, _ := generatorControlNamed(cmd.Role); role == id {
+				return cmd.Sound
+			}
+		}
+	}
+	return ""
+}
+
 // reservedNames are the names Accept refuses.
 func (c *Chargen) reservedNames() []string {
 	if l := c.layout(); l != nil {

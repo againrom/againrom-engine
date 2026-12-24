@@ -455,9 +455,16 @@ func (t *Town) addDocument(d Document) {
 
 // Documents is the campaign document collection as it stands, in the order it
 // was granted. The slice is a fresh copy: a caller that held the field could
-// otherwise write into campaign state through a reader.
+// otherwise write into campaign state through a reader. A town of a bank
+// campaign shows the campaign's own pair list.
 func (t *Town) Documents() []Document {
-	if t == nil || len(t.documents) == 0 {
+	if t == nil {
+		return nil
+	}
+	if out, ok := t.second.documents(); ok {
+		return out
+	}
+	if len(t.documents) == 0 {
 		return nil
 	}
 	out := make([]Document, len(t.documents))

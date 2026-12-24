@@ -1,8 +1,10 @@
 package game
 
 import (
+	"slices"
 	"testing"
 
+	"againrom/internal/synth"
 	"againrom/pkg/data"
 	"againrom/pkg/secondshop"
 	"againrom/pkg/sim"
@@ -47,6 +49,53 @@ func TestSecondQuestItemsStayInTheStripAndDocumentsOpenThePanel(t *testing.T) {
 	}
 	if secondOpensDocuments(0x0e5c) || secondOpensDocuments(data.QuestDocumentCode) {
 		t.Fatal("another code opens the second game's documents")
+	}
+}
+
+// Quest Documents show the campaign's document list: a new game's text 1
+// (R2-ENGINE-2567), or the pairs of a loaded save, which a SAVE and a LOAD
+// keep.
+func TestSecondQuestDocumentsShowTheirSheet(t *testing.T) {
+	content := secondMissionContent{side: 128, main: []synth.File{{Path: "text/docs/1.txt", Data: []byte("the scroll")}, {Path: "text/docs/2.txt", Data: []byte("a letter")}}}
+	pages := func(f *FrontEnd, want ...string) {
+		t.Helper()
+		var got []string
+		for _, p := range (documentSource{f}).Documents() {
+			got = append(got, p.Text)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("the sheet shows %q, want %q", got, want)
+		}
+	}
+	for _, pairs := range [][][2]uint32{nil, {{2, 1}, {1, 1}}} {
+		want := []string{"the scroll"}
+		f, app, screen, dir := secondBagFrontOf(t, []sim.ItemInstance{{Code: 0x0e4d, Price: -1}}, content)
+		if pairs != nil {
+			f.Town.second.kept, want = &secondTailKept{Pairs: pairs}, []string{"a letter", "the scroll"}
+		}
+		secondBagEnter(t, f, app, screen)
+		pages(f, want...)
+		if err := app.HeadlessKey("escape"); err != nil {
+			t.Fatal(err)
+		}
+		if err := app.HeadlessGameMenuAction("save"); err != nil {
+			t.Fatal(err)
+		}
+		entries, err := secondSaveFiles(dir)
+		if err != nil || len(entries) != 1 {
+			t.Fatalf("mission SAVE: %+v %v: %s", entries, err, app.HeadlessMessage())
+		}
+		cold := secondMissionFrontOf(t, content)
+		capp := cold.App("second-mission")
+		capp.Layout(1024, 768)
+		save, list, load := cold.SaveSeams(SaveStore{Dir: dir}, OriginalStore{}, nil)
+		capp.SetSaveSeams(save, list, load)
+		groundAppLoad(t, capp, list, entries[0].Name)
+		pages(cold, want...)
+		// 21 lines of 16 pixels stay inside the parchment (R2-ENGINE-6059).
+		if gap := cold.files().documentLineGap; gap != 0 {
+			t.Errorf("the lines of the sheet stand %d pixels apart, want none", gap)
+		}
 	}
 }
 

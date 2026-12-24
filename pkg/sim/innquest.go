@@ -800,6 +800,7 @@ func (v BuildingVisit) ChooseInn(w *World, request uint32) ([]CreatedActor, bool
 		w.castObservation = prev
 		if prev != nil {
 			prev.createdActors = append(prev.createdActors, obs.createdActors...)
+			prev.itemGrants = append(prev.itemGrants, obs.itemGrants...)
 		}
 	}()
 	if !w.payInnOption(e, q, o) {

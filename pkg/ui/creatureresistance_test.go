@@ -84,6 +84,11 @@ func TestCreatureResistanceHeadingAndPersonControls(t *testing.T) {
 					if got := panelTooltipSlot(PanelFieldResistHeading, s); got != 169 {
 						t.Errorf("right heading hover slot = %d, want 169", got)
 					}
+					for i, field := range []PanelField{PanelFieldProtFire, PanelFieldProtWater, PanelFieldProtAir, PanelFieldProtEarth, PanelFieldProtAstral} {
+						if got := panelTooltipSlot(field, s); got != 176+i {
+							t.Errorf("protection %d hover slot = %d, want %d", i, got, 176+i)
+						}
+					}
 					v := TownCharacterView{Subject: s, HasSubject: true, Statistics: true,
 						Font: font, CardLayout: &l, PaneRect: image.Rect(0, 0, 400, 400)}
 					for _, line := range panelLines(v.statsLayout(), font, s) {

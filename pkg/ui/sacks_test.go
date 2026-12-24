@@ -341,25 +341,37 @@ func TestSackAndSiblingSpriteShareLightRowAndTint(t *testing.T) {
 	}
 }
 
-func TestSacksAddNoShadowEntry(t *testing.T) {
+// A sack casts the shadow of both its sheets, Smoothing or not, leaning from
+// the middle of the picture, and none with Shadows off (R2-ENGINE-6023,
+// ANIM-575).
+func TestSackCastsTheShadowOfBothItsSheets(t *testing.T) {
 	v, sack, _ := sackLightViewer(t)
-	withSack := v.shadowDraws()
-
-	v.SetSacks(nil)
-	withoutSack := v.shadowDraws()
-
-	if len(withSack) != len(withoutSack) {
-		t.Fatalf("shadowDraws() length changed when a sack was added: %d -> %d — DD-8 adds no shadow entry",
-			len(withoutSack), len(withSack))
-	}
-	for i := range withSack {
-		if withSack[i] != withoutSack[i] {
-			t.Fatalf("shadowDraws()[%d] changed when a sack was added: %+v -> %+v", i, withoutSack[i], withSack[i])
+	edge := spriteLightFrame(sack.Width, sack.Height)
+	v.SetSackBoundaries([]*terrain.StaticFrame{edge})
+	of := func(frame *terrain.StaticFrame) (out []shadowDraw) {
+		for _, d := range v.shadowDraws() {
+			if d.Frame == frame {
+				out = append(out, d)
+			}
 		}
+		return out
 	}
-	for _, d := range withSack {
-		if d.Frame == sack {
-			t.Fatalf("the sack's own frame appeared among the shadow casters")
-		}
+	v.graphics.Smoothing = false
+	first, second := of(sack), of(edge)
+	if len(first) != 1 || len(second) != 1 {
+		t.Fatalf("the sack casts %d and its edge sheet %d shadows, want 1 and 1", len(first), len(second))
+	}
+	body := v.sackLayer()[0]
+	slope := terrain.ShadowSlope(v.Sun().Theta)
+	top := body.TopLeft.X - int(slope*float64(sack.Height/2)) + int(slope*float64(sack.Height))
+	if x := first[0].World.Min.X; x != min(top, body.TopLeft.X-int(slope*float64(sack.Height/2))+int(slope)) || first[0].World.Min.Y != body.TopLeft.Y {
+		t.Errorf("the shadow lies at %v, the sack at %v, slope %v", first[0].World, body.TopLeft, slope)
+	}
+	if first[0].X != second[0].X || first[0].Alpha != float32(v.Sun().ShroudObject)/16 || second[0].Alpha != float32(v.Sun().ShroudUnit)/16 {
+		t.Errorf("shadows %+v and %+v", first[0], second[0])
+	}
+	v.graphics.HideShadows = true
+	if len(of(sack)) != 0 {
+		t.Error("the sack casts a shadow with Shadows off")
 	}
 }

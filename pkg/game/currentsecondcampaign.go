@@ -60,6 +60,27 @@ func (k *secondTailKept) clone() *secondTailKept {
 // tail was loaded.
 var secondNewPairs = [][2]uint32{{1, 1}}
 
+// documents is the campaign's document list: the pairs of the loaded tail, or
+// a new game's one text, each a number and its kind (R2-ENGINE-2567). It is
+// false for a town without such a campaign.
+func (c *secondCampaign) documents() ([]Document, bool) {
+	if c == nil {
+		return nil, false
+	}
+	pairs := secondNewPairs
+	if c.kept != nil {
+		pairs = c.kept.Pairs
+	}
+	out := make([]Document, len(pairs))
+	for i, p := range pairs {
+		out[i] = Document{Value: int(p[0]), Kind: DocumentPicture}
+		if p[1] != 0 {
+			out[i].Kind = DocumentText
+		}
+	}
+	return out, true
+}
+
 // hall is the Hall's two words (R2-SESSION-384): the mission-time and event
 // counters, zero when no tail was loaded.
 func (k *secondTailKept) hall() [2]uint32 {

@@ -159,9 +159,9 @@
       "cite": ["R2-ENGINE-286", "R2-ENGINE-287", "R2-ENGINE-289", "R2-ENGINE-387", "DIV-2770"]
     },
     "commands": [
-      {"role": "play", "slot": 238, "rect": [494, 15, 614, 67], "on": "graphics/interface/shop_druid/shopbutton1.bmp", "size": [120, 52], "keyed": true, "cite": ["R2-ENGINE-286", "R2-ASSET-090", "DIV-3014"]},
-      {"role": "reset", "slot": 239, "rect": [483, 67, 623, 113], "on": "graphics/interface/shop_druid/shopbutton2.bmp", "size": [140, 46], "keyed": true, "cite": ["R2-ENGINE-286", "R2-ASSET-090", "DIV-3014"]},
-      {"role": "back", "slot": 260, "rect": [483, 114, 623, 160], "on": "graphics/interface/shop_druid/shopbutton3.bmp", "size": [140, 46], "keyed": true, "cite": ["R2-ENGINE-286", "R2-ASSET-090", "DIV-3014"]},
+      {"role": "play", "slot": 238, "rect": [494, 15, 614, 67], "on": "graphics/interface/shop_druid/shopbutton1.bmp", "size": [120, 52], "keyed": true, "sound": "click_ok.wav", "cite": ["R2-ENGINE-286", "R2-ENGINE-6055","R2-ASSET-090", "DIV-3014"]},
+      {"role": "reset", "slot": 239, "rect": [483, 67, 623, 113], "on": "graphics/interface/shop_druid/shopbutton2.bmp", "size": [140, 46], "keyed": true, "sound": "sbros.wav", "cite": ["R2-ENGINE-286", "R2-ENGINE-6055","R2-ASSET-090", "DIV-3014"]},
+      {"role": "back", "slot": 260, "rect": [483, 114, 623, 160], "on": "graphics/interface/shop_druid/shopbutton3.bmp", "size": [140, 46], "keyed": true, "sound": "back.wav", "cite": ["R2-ENGINE-286", "R2-ENGINE-6055","R2-ASSET-090", "DIV-3014"]},
       {"role": "restore", "rect": [494, 160, 614, 212], "on": "graphics/interface/shop_druid/shopbutton4.bmp", "size": [120, 52], "keyed": true, "cite": ["R2-ASSET-090", "DIV-3014"]}
     ],
     "command-ink": [185, 159, 73],
@@ -182,13 +182,13 @@
   "loader": {
     "plate": {"key": "graphics/interface/chrgen/loader/leftup.bmp", "size": [160, 238], "rect": [0, 0, 160, 238], "cite": ["R2-ENGINE-1844", "owner"]},
     "column": {"key": "graphics/interface/chrgen/loader/centerarea.bmp", "size": [320, 480], "rect": [160, 0, 480, 480], "cite": ["R2-ENGINE-1844", "owner"]},
-    "list": [216, 69, 424, 277],
-    "rows": 13,
+    "list": [216, 69, 424, 293],
+    "rows": 14,
     "pitch": 16,
     "row-ink": [232, 200, 96],
     "selected-ink": [232, 200, 96],
     "selected-fill": [44, 44, 44],
-    "message": [184, 284, 456, 316],
+    "message": [184, 296, 456, 328],
     "counts": [
       {"label": [0, 47, 160, 59], "value": [0, 60, 160, 76], "cite": ["owner"]},
       {"label": [0, 82, 160, 94], "value": [0, 95, 160, 111], "cite": ["owner"]},

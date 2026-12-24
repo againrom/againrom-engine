@@ -158,7 +158,7 @@ func (mw *mapWorld) runChatCommand(row chatCommandRow, arg string) bool {
 			ok = mw.world.CheatAddItem(hero.ID, sim.StackItem(item, count))
 			if ok {
 				after, _ := mw.world.CarriedStacks(hero.ID)
-				mw.announceItemGrant(hero.ID, before, after)
+				mw.announceItemGrant(sim.ItemGrant{Holder: hero.ID, Before: before, After: after})
 			}
 		}
 		if !ok {

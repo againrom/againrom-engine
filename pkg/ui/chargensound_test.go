@@ -10,14 +10,15 @@ import (
 	"againrom/pkg/audio"
 )
 
-// chrgenMembers are the sixteen chrgen members of sfx.res, spelled as their
-// archive paths. The list is written out here, not read from production, so
+// chrgenMembers are the generator's members of sfx.res, the sixteen of chrgen
+// and those of Accept, Reset and Back, spelled as their archive paths. The list is written out here, not read from production, so
 // a wrong production path cannot agree with itself.
 var chrgenMembers = []string{
 	"chrgen/level1.wav", "chrgen/level2.wav", "chrgen/level3.wav",
 	"chrgen/char.wav", "chrgen/ok.wav", "chrgen/+_-.wav",
 	"chrgen/skill/fsword.wav", "chrgen/skill/faxe.wav", "chrgen/skill/fclub.wav", "chrgen/skill/fpike.wav", "chrgen/skill/fbow.wav",
 	"chrgen/skill/mfire.wav", "chrgen/skill/mwater.wav", "chrgen/skill/mair.wav", "chrgen/skill/mearth.wav", "chrgen/skill/mastral.wav",
+	"click_ok.wav", "sbros.wav", "back.wav",
 }
 
 // memberTag is the one PCM value memberBank gives member i.

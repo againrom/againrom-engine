@@ -221,8 +221,8 @@ func (w *World) AfterPage(cmds []Command, deals DealSource) (*World, bool) {
 
 // StepHeld applies the page commands in cmds, in slice order, to a world a page
 // holds: the same arms phase 1 of Step runs, and no tick. A command of any
-// other kind is ignored. The report names the created actors, the pickups and
-// the refusals of the commands it applied.
+// other kind is ignored. The report names the created actors, the pickups, the
+// items given and the refusals of the commands it applied.
 func StepHeld(w *World, cmds []Command, deals DealSource) Report {
 	obs := castObs{deals: deals}
 	var held []Command
@@ -234,5 +234,5 @@ func StepHeld(w *World, cmds []Command, deals DealSource) Report {
 	w.castObservation = &obs
 	defer func() { w.castObservation = nil }()
 	w.applyCommands(held, &obs)
-	return Report{Tick: w.Tick(), CreatedActors: obs.createdActors, SackPickups: obs.sackPickups, Settled: obs.settled}
+	return Report{Tick: w.Tick(), CreatedActors: obs.createdActors, SackPickups: obs.sackPickups, ItemGrants: obs.itemGrants, Settled: obs.settled}
 }

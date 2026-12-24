@@ -15,11 +15,10 @@ func sackFrame(w, h int) *terrain.StaticFrame {
 	return &terrain.StaticFrame{Width: w, Height: h}
 }
 
-// AC-5: the placed frame's OWN centre pixel — not merely what Ground() sums —
-// lands on the cell's ground point in the flat geometry. The frame is given
-// odd extents so the /2 truncation the ground point shares with every other
-// cell-anchored placement is exercised rather than sidestepped.
-func TestSackPlaceCentrePixelAtGroundPoint(t *testing.T) {
+// The placed frame's own centre pixel, not merely what Ground() sums, lands 4
+// pixels above the cell's ground point in the flat geometry (R2-ENGINE-6023).
+// The frame is given odd extents so the /2 truncation is exercised.
+func TestSackPlaceCentrePixelAboveGroundPoint(t *testing.T) {
 	f := sackFrame(41, 17)
 	const col, row = 3, 5
 	p, ok := terrain.SackPlace(col, row, f, 0, 0)
@@ -33,16 +32,16 @@ func TestSackPlaceCentrePixelAtGroundPoint(t *testing.T) {
 		t.Errorf("Frame is not the pointer SackPlace was handed")
 	}
 
-	want := image.Point{X: col*structCellSize + structCellSize/2, Y: row*structCellSize + structCellSize/2}
+	want := image.Point{X: col*structCellSize + structCellSize/2, Y: row*structCellSize + structCellSize/2 - 4}
 	if g := p.Ground(); g != want {
-		t.Errorf("Ground() = %v, want %v — the cell's ground point (AC-5)", g, want)
+		t.Errorf("Ground() = %v, want %v", g, want)
 	}
 	// The frame's own centre pixel, computed independently of Ground()'s own
 	// TopLeft+Anchor sum, so a wrong Anchor that happened to still satisfy
 	// Ground() could not hide behind that accessor alone.
 	centre := p.TopLeft.Add(image.Point{X: f.Width / 2, Y: f.Height / 2})
 	if centre != want {
-		t.Errorf("frame centre = %v, want %v — the frame's centre pixel must BE the ground point (AC-5)", centre, want)
+		t.Errorf("frame centre = %v, want %v", centre, want)
 	}
 }
 

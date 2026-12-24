@@ -2013,7 +2013,7 @@ var sharedInstantOps = map[int32]instantArm{
 			*live = *w
 		}
 		if obs != nil && i < len(live.carried) {
-			obs.recordItemGrant(live.entities[i].ID, held, cloneStacks(live.carried[i]))
+			obs.recordItemGrant(ItemGrant{Holder: live.entities[i].ID, Before: held, After: cloneStacks(live.carried[i])})
 		}
 	},
 

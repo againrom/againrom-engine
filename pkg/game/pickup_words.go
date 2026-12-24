@@ -156,20 +156,25 @@ func (mw *mapWorld) announcePurseGrant(before, after uint32) {
 	}
 }
 
-// announceItemGrant posts a received line for each stack of holder's pack a
-// mission script or the cheat reached, from before to after, when holder is
-// one of this player's characters (DIV-3766).
-func (mw *mapWorld) announceItemGrant(holder sim.EntityID, before, after []sim.ItemStack) {
-	e, ok := mw.world.Entity(holder)
+// announceItemGrant posts a line for each stack of the holder's pack g reached
+// when he is one of this player's characters: the received line for a mission
+// script's or the cheat's Item (DIV-3766), the pickup line for an Inn's reward
+// (R2-ENGINE-5972).
+func (mw *mapWorld) announceItemGrant(g sim.ItemGrant) {
+	e, ok := mw.world.Entity(g.Holder)
 	if !ok || e.Owner != mw.localSlot {
 		return
 	}
+	lines := grantLinesForItems
+	if g.Reward {
+		lines = pickupLinesForItems
+	}
 	words := mw.view.Words()
-	announce(mw.view, grantLinesForItems(mw.named(reachedStacks(before, after), holder), mw.invParty.table, &words))
+	announce(mw.view, lines(mw.named(reachedStacks(g.Before, g.After), g.Holder), mw.invParty.table, &words))
 }
 
 // observeGrants states each script money grant to the local player and each
-// Item a script gave one of the local player's characters.
+// Item a script or an Inn gave one of the local player's characters.
 func (mw *mapWorld) observeGrants(credits []sim.PurseCredit, items []sim.ItemGrant) {
 	for _, c := range credits {
 		if c.Player == mw.localSlot {
@@ -177,7 +182,7 @@ func (mw *mapWorld) observeGrants(credits []sim.PurseCredit, items []sim.ItemGra
 		}
 	}
 	for _, g := range items {
-		mw.announceItemGrant(g.Holder, g.Before, g.After)
+		mw.announceItemGrant(g)
 	}
 }
 

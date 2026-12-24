@@ -55,15 +55,14 @@ const docContentWidth = 456
 // docPageLines is the page step: 0x15 = 21 lines (MENU-DOC-009).
 const docPageLines = 21
 
-// docLinePitch is how far apart two drawn lines sit, in pixels: the font's own
-// height plus two.
-//
-// IT IS DLG-WRAP-009's DEFAULT AND NOT A NUMBER CHOSEN HERE. That row reads
-// the pitch field's own default as `font height + 2` for a caller that passes
-// zero, and MENU-DOC-009 records that this panel's caller passes zero, so the
-// pitch is taken from the glyph sprite. font4's records are 16 px tall on both
-// shipped roots, which makes the shipped pitch 18; nothing here spells 18.
-const docLinePitchPad = 2
+// linePitch is how far apart two drawn lines sit: the font's height and the
+// game's own gap.
+func (p *documentPanel) linePitch() int {
+	if p.art == nil {
+		return p.font.Height()
+	}
+	return p.font.Height() + p.art.LineGap
+}
 
 // docTextColor is what a page's lines are drawn in. font4's own records carry
 // a per-pixel level and no usable colour of its own (DIV-303: every painted
@@ -99,6 +98,9 @@ type DocumentPanelArt struct {
 	// SpreadFullFirstLine spreads a paragraph's first line, its last too, when
 	// one space more would pass the text width (R2-ENGINE-6059).
 	SpreadFullFirstLine bool
+	// LineGap is the pixels between two lines of a text page: 2 in the first
+	// game (DLG-WRAP-009), 0 in the second (R2-ENGINE-6059).
+	LineGap int
 }
 
 // DocumentPage is one element of the campaign document collection, already
@@ -460,7 +462,7 @@ func composeDocumentsPanel(p *documentPanel) *image.RGBA {
 	if p.font == nil {
 		return dst
 	}
-	pitch := p.font.Height() + docLinePitchPad
+	pitch := p.linePitch()
 	for i, line := range p.page() {
 		x, width := docContentAt.X, docContentWidth
 		if line.indent {
