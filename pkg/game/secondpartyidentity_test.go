@@ -292,8 +292,8 @@ func TestSecondInnTalkWithoutSectionAddsAtOnce(t *testing.T) {
 	}
 }
 
-// A member saved and loaded through the party policy keeps identity 22, and
-// the producer reuses him: a talk after the LOAD adds nobody.
+// A member saved and loaded through the party policy keeps identity 22 and
+// the automatic spell, and the producer reuses him: a talk after the LOAD adds nobody.
 func TestSecondIdentityKeepsThroughPolicyAndIsReused(t *testing.T) {
 	table := identityTable()
 	s := &CampaignSession{Town: NewTown(Campaign{}), Carried: []mapload.PartyMember{identityHero()}}
@@ -301,6 +301,7 @@ func TestSecondIdentityKeepsThroughPolicyAndIsReused(t *testing.T) {
 	if !s.addPartyIdentity(in, 22) {
 		t.Fatal("identity 22 not added")
 	}
+	s.Carried[0].AutoSpell = 3
 	loaded := make([]mapload.PartyMember, len(s.Carried))
 	for i, p := range s.Carried {
 		record := sav.DocumentCharacter{Character: sav.Character{Basis: &sav.ActorBasis{}}}
@@ -309,6 +310,9 @@ func TestSecondIdentityKeepsThroughPolicyAndIsReused(t *testing.T) {
 	}
 	if got := carriedIdentities(loaded, table); len(got) != 2 || got[1] != 22 {
 		t.Fatalf("loaded identities %v, want 21 and 22", got)
+	}
+	if loaded[0].AutoSpell != 3 {
+		t.Fatalf("loaded automatic spell %d, want 3", loaded[0].AutoSpell)
 	}
 	s.Carried = loaded
 	s.addTalkIdentities(in, 22, 30)

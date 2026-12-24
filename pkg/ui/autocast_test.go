@@ -156,13 +156,34 @@ func TestCtrlAWithAUnitAndASpellSelectedSetsClearsAndReplacesTheAutocast(t *test
 		}
 	})
 
-	t.Run("with no spell selected it changes nothing", func(t *testing.T) {
+	t.Run("with no spell selected it changes nothing and says why", func(t *testing.T) {
 		a, sent := acApp(t, acBook(0))
+		ents := sbEntities()
+		ents[0].CastCapable = true
+		a.flow.viewer.SetEntities(ents)
 
 		a.step(appInput{Autocast: true}, now)
 
 		if len(*sent) != 0 {
 			t.Errorf("the sink received %v with no spell selected, want nothing", *sent)
+		}
+		if got := len(a.flow.viewer.messages.lines); got != 1 {
+			t.Errorf("%d message lines, want the one that says to select a spell", got)
+		}
+	})
+
+	t.Run("a spell no unit casts by itself is refused with a message", func(t *testing.T) {
+		book := acBook(0)
+		book[0].ManualOnly = true
+		a, sent := acApp(t, book)
+		v := a.flow.viewer
+		x, y := sbEntryPoint(t, v, v.spellbook, 0)
+		sbClick(v, x, y)
+
+		a.step(appInput{Autocast: true}, now)
+
+		if len(*sent) != 0 || len(v.messages.lines) != 1 {
+			t.Errorf("the sink received %v and %d message lines, want nothing and one", *sent, len(v.messages.lines))
 		}
 	})
 

@@ -169,7 +169,7 @@ func spellbookOf(game rules.SpellGame, r sim.Rules, e sim.Entity, table []sim.Sp
 		auto := e.AutoSpell != 0 && uint32(e.AutoSpell) == uint32(rule.ID)
 		characteristics := sim.SpellCharacteristicsFor(game, r, e, rule)
 		pointTarget, bookUnit, hostileOnly := spellBookTarget(game, rule)
-		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], PointTarget: pointTarget, BookUnitTarget: bookUnit, BookHostileOnly: hostileOnly, SelfOnly: spellSelfKind(rule), SelfCastable: spellBookSelfCastable(rule),
+		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], PointTarget: pointTarget, BookUnitTarget: bookUnit, BookHostileOnly: hostileOnly, SelfOnly: spellSelfKind(rule), SelfCastable: spellBookSelfCastable(rule), ManualOnly: !sim.CastsUnbidden(rule),
 			Autocast: auto, Info: spellPopupLines([]spellKnower{{rule: rule, c: characteristics, set: data.SpellPresentationOf(game)}}, names[rule.ID], &w, rows)}
 		// THE ICON IS OPTIONAL AND ITS ABSENCE IS ORDINARY (0141;
 		// `MAGIC-ICON-024`). Four shipped spells are in no slot of the icon
@@ -226,7 +226,7 @@ func selectedSpellbook(game rules.SpellGame, r sim.Rules, selected []sim.Entity,
 		}
 		pointTarget, bookUnit, hostileOnly := spellBookTarget(game, rule)
 		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], Unavailable: !known,
-			PointTarget: known && pointTarget, BookUnitTarget: known && bookUnit, BookHostileOnly: known && hostileOnly, SelfOnly: known && spellSelfKind(rule), SelfCastable: known && spellBookSelfCastable(rule),
+			PointTarget: known && pointTarget, BookUnitTarget: known && bookUnit, BookHostileOnly: known && hostileOnly, SelfOnly: known && spellSelfKind(rule), SelfCastable: known && spellBookSelfCastable(rule), ManualOnly: !sim.CastsUnbidden(rule),
 			Info: spellPopupLines(knowers, names[rule.ID], &w, rows)}
 		// Any selected unit's assignment marks the cell (R2-ENGINE-4706).
 		entry.Autocast = known && slices.ContainsFunc(selected, func(e sim.Entity) bool { return e.AutoSpell == rule.ID })

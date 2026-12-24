@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"image"
 	"image/color"
+	"slices"
 	"strings"
 
 	"againrom/pkg/render/text"
@@ -47,6 +48,9 @@ type SpellEntry struct {
 	// SelfCastable marks a spell whose unit-target cast may name its own
 	// caster: a double-click on its row casts it on each selected holder.
 	SelfCastable bool
+	// ManualOnly marks a spell no unit ever casts by itself: the autocast
+	// gestures refuse it and say so.
+	ManualOnly bool
 	// Scrolls are the selected units' carried scrolls of the cell's spell: a
 	// double-click on a self-castable row reads them in place of the book's
 	// cast (R2-ENGINE-4860, R2-ENGINE-5803).
@@ -731,6 +735,11 @@ func (v *Viewer) toggleAutocast(spell uint32) {
 		}
 	}
 	if turnOn && spell == 0 {
+		v.refuseAutocast(v.words.Engine.Text("autocast.choose"))
+		return
+	}
+	if turnOn && v.bookManualOnly(spell) {
+		v.refuseAutocast(v.words.Engine.Text("autocast.manual"))
 		return
 	}
 	next := spell
@@ -740,6 +749,16 @@ func (v *Viewer) toggleAutocast(spell uint32) {
 	for _, e := range casters {
 		v.autocastSink(e.ID, next)
 	}
+}
+
+// refuseAutocast says on the message line why the gesture set nothing.
+func (v *Viewer) refuseAutocast(why string) {
+	v.PostEngineMessage(why, MessageWhite, 2*settingNoticeLife)
+}
+
+// bookManualOnly reports a book cell whose spell no unit casts by itself.
+func (v *Viewer) bookManualOnly(spell uint32) bool {
+	return slices.ContainsFunc(v.spellbook, func(e SpellEntry) bool { return e.ID == spell && e.ManualOnly })
 }
 
 // bookHolds reports whether the book has a cell for spell, and whether that

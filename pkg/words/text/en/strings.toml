@@ -240,6 +240,10 @@
 # Team play: a player's team and its points; a rune lies at its team's start,
 # a player of the other team took it, or brought it home.
 "session.score.team" = "team %d: %d"
+# The autocast gestures: no spell is selected; the spell waits for a cast by
+# hand.
+"autocast.choose" = "Autocast: first select a spell in the book, or right-click it."
+"autocast.manual" = "This spell is never cast by itself: cast it by hand."
 # A network game's end: the other player left, the connection was lost, or
 # the two games' worlds differ at a turn (%d); a join's refusals.
 "session.net.left" = "The other player has left the game."

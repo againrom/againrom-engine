@@ -80,6 +80,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A save without a game speed loads, also one made in town, and keeps the speed you play at. Before, a town save was refused and a mission lost its view and selection.
 - [ROM2] A save without a description stands in the lists as "(no label)", as in the first game. Before, its row was empty.
 - [BASE] Tab and Shift+Tab now walk the working buttons of nearly every window, the pointer marks the button it moves over, Enter presses the marked one, and a button clicks when you press it, not when you let go. Before, each window did this in its own way. In the second game the Close button of a tip clicks too.
+- [BASE] A spell you set for automatic casting stays set in the next mission, through the town and a town save. Before, every mage came to the next mission with none.
+- [BASE] Light, Teleport and Summon, which no unit casts by itself, can no longer be set for automatic casting, and a message says so. Before, the mark stood in the book and nothing was cast. Ctrl+A with no spell selected also says what to do.
 
 ### For map makers and modders
 

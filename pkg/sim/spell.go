@@ -2821,6 +2821,14 @@ func goesAtFoes(rule SpellRule) bool {
 	return !spellArmOf(rule.arm()).controlSpirit && (rule.Damaging || !rule.Defensive && !rule.Restorative)
 }
 
+// CastsUnbidden reports a row an automatic cast can ever choose: one aimed at
+// foes, bones or the hurt, or an effect laid on a unit. Light, Teleport and
+// Summon wait for the player's own cast.
+func CastsUnbidden(rule SpellRule) bool {
+	arm := spellArmOf(rule.arm())
+	return autoCastable(rule) && !arm.summon && (goesAtFoes(rule) || rule.Restorative || arm.controlSpirit || !rule.Area)
+}
+
 // attacksFoes reports a row a mage may fight with from its range: not one the
 // caster lays on himself.
 func attacksFoes(rule SpellRule) bool {
