@@ -32,6 +32,45 @@ func TestAKeptMemberStartsWithItsCarriedActionRunEnd(t *testing.T) {
 	}
 }
 
+// A kept member starts with the maxima, the kill value and the hand-over mark
+// he holds; a change that derives him ends the maxima and nothing else
+// (UNIT-351, HERO-216, R2-ENGINE-6289).
+func TestAKeptMemberHoldsHisNumbersUntilADerive(t *testing.T) {
+	t.Parallel()
+
+	table := joinTable()
+	start := func(p mapload.PartyMember) sim.Entity {
+		t.Helper()
+		w, st, err := mapload.StartMission(joinMap(), table, mapload.DifficultyNormal, []mapload.PartyMember{p})
+		if err != nil {
+			t.Fatalf("StartMission: %v", err)
+		}
+		return joinEntity(t, w, st.IDs[0])
+	}
+	derived := start(joinParty()[0])
+	kept := joinParty()[0]
+	kept.Kept = &mapload.KeptActor{Done: 1, Deadline: 577, HealthMax: derived.MaxHP + 7, ManaMax: derived.MaxMana + 3,
+		KillValue: 777, KillValueHeld: true, HandedOver: true}
+	if e := start(kept); e.MaxHP != derived.MaxHP+7 || e.HP != e.MaxHP || e.MaxMana != derived.MaxMana+3 || e.XPValue != 777 || !e.HandedOver {
+		t.Fatalf("kept member starts with health %d/%d, mana %d, kill value %d, mark %v", e.HP, e.MaxHP, e.MaxMana, e.XPValue, e.HandedOver)
+	}
+	for name, derive := range map[string]bool{"no derive": false, "derive": true} {
+		p, health := mapload.CloneParty([]mapload.PartyMember{kept})[0], derived.MaxHP+7
+		if derive {
+			health = derived.MaxHP
+		}
+		if err := mapload.UpdatePartyLoad(kept, &p, table, true, derive); err != nil {
+			t.Fatal(err)
+		}
+		if e := start(p); e.MaxHP != health || e.XPValue != 777 || !e.HandedOver {
+			t.Fatalf("%s: health maximum %d, kill value %d, mark %v, want %d, 777, true", name, e.MaxHP, e.XPValue, e.HandedOver, health)
+		}
+	}
+	if kept.Kept.HealthMax != derived.MaxHP+7 {
+		t.Fatal("the derive wrote through the carrier")
+	}
+}
+
 // The carrier is copied whole with the member, so a later write to one copy's
 // lists does not reach the other.
 func TestKeptActorClonesItsLists(t *testing.T) {

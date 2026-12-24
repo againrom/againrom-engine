@@ -28,10 +28,10 @@ var campaignRecordBaseDigests = map[string]string{
 	"mission progress/snapshot campaign": "d1b0dad36e60fe233e101fa6",
 	"second mission file/resave":         "772bf5cdd8d0d6b66ddab198",
 	"second mission file/sav":            "772bf5cdd8d0d6b66ddab198",
-	"town chapter/sav":                   "16ab6a17ecb8ea537257b90a",
+	"town chapter/sav":                   "99de5de550152c1efc02acfd",
 	"town chapter/snapshot campaign":     "be2e971a485a96bdb461ac08",
 	"town chapter/snapshot labels":       "0ca964b9fe0dc5fa909b358c",
-	"town progress/sav":                  "b48e72071e181ba3437e6a4a",
+	"town progress/sav":                  "866a55935ccb090415acf18f",
 	"town progress/snapshot campaign":    "787aea6f045c8cdcc9fcfa3c",
 	"town progress/snapshot labels":      "355f8819b278efec7b034c20",
 }

@@ -49,6 +49,14 @@ func TownPotionMember(p PartyMember, item sim.ItemInstance, t *Table) (PartyMemb
 	got := CarryParty([]PartyMember{next}, w, st.IDs)[0]
 	out := clonePartyMember(p)
 	out.Hero = got.Hero
+	// The use derives him and computes his kill value.
+	user, _ := w.Entity(st.IDs[0])
+	out.changeKept(func(k *KeptActor) {
+		k.HealthMax, k.ManaMax = 0, 0
+		if user.Humanoid {
+			k.KillValue, k.KillValueHeld = user.XPValue, true
+		}
+	})
 	if out.Carry != nil && got.Carry != nil {
 		if out.Carry.NativeHistory != nil {
 			out.Carry.NativeHistory = got.Carry.NativeHistory

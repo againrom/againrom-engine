@@ -284,6 +284,8 @@
 "load.worn.title" = "Not every worn thing stayed on"
 "load.worn.hint" = "Nothing is lost: each is in the pack of the one who wore it."
 "load.worn.pack" = "{who}: {what} [found no place and is in the pack]"
+"load.bodies.title" = "Not everything on the fallen was read"
+"load.bodies.row" = "Bodies [that lost some of their effects or things]: {saved}"
 "load.mods.item_pack" = "{who}: {what} of mod {mod} [is no longer defined and was removed from the pack]"
 "load.mods.item_worn" = "{who}: {what} of mod {mod} [is no longer defined and was taken off and removed]"
 "load.mods.layer" = "{who}: clothing layer {what} of mod {mod} [is no longer defined and was taken off]"

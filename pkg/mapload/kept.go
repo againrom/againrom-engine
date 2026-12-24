@@ -56,6 +56,44 @@ type KeptActor struct {
 	// Striking says the mission's last tick drew him in his blow, shot or
 	// cast (SHOP-345). No SAVE holds it, so a LOAD clears it.
 	Striking bool
+	// HealthMax and ManaMax are the maxima a member of the ordinary
+	// arithmetic holds until his next derive: experience earned after the
+	// last one does not move them (UNIT-351, PARTY-ENDCULL-026). A zero
+	// HealthMax holds none, and both are derived.
+	HealthMax, ManaMax int32
+	// KillValue is a Human's +0x1c, what a kill of him pays by; only an item
+	// use or his constructor computes it (HERO-216, R2-ENGINE-4957).
+	KillValue     int32
+	KillValueHeld bool
+	// HandedOver is the second game's mark of a unit a script or the Inn
+	// gave; nothing clears it (R2-ENGINE-6289).
+	HandedOver bool
+}
+
+// changeKept replaces p's carrier, if he has one, by a changed copy.
+func (p *PartyMember) changeKept(change func(*KeptActor)) {
+	if p.Kept != nil {
+		next := *p.Kept
+		change(&next)
+		p.Kept = &next
+	}
+}
+
+// dropKeptPools ends p's held maxima, as a derive does.
+func (p *PartyMember) dropKeptPools() {
+	p.changeKept(func(k *KeptActor) { k.HealthMax, k.ManaMax = 0, 0 })
+}
+
+// KillValue is the member's +0x1c now: the one he holds, else the one his
+// constructor computes from his experience.
+func (p PartyMember) KillValue() int32 {
+	switch {
+	case p.Kept != nil && p.Kept.KillValueHeld:
+		return p.Kept.KillValue
+	case p.Carry != nil:
+		return sim.HumanExperienceValue(p.Carry.SkillXP)
+	}
+	return sim.HumanExperienceValue(p.Hero.Reward().SkillXP)
 }
 
 // KeptOrderMember is a party member a key of the kept Order names, and the
@@ -71,18 +109,26 @@ type KeptField struct {
 	Bytes []byte
 }
 
-// keptDeadline starts a kept actor with the action-run end it carried, which
+// startKept starts a kept actor with the action-run end it carried, which
 // no STORE, cull or LOAD rewrites; against the restarted sub-tick it keeps
 // the regeneration rate at 1 until the clock passes it by 80 (SAV-1355). An
 // actor built in the town starts with an unknown run end instead. Either
-// keeps the pack insert index the member holds.
-func keptDeadline(e *sim.Entity, p PartyMember) {
+// keeps the pack insert index, the kill value and the hand-over mark the
+// member holds.
+func startKept(e *sim.Entity, p PartyMember) {
 	if p.Carry == nil || p.Carry.LiveLoad == nil {
 		e.PackIndex = p.PackIndex
 	}
-	if p.Kept != nil && !p.Kept.Built {
+	if p.Kept == nil {
+		return
+	}
+	if !p.Kept.Built {
 		e.ActionClock = sim.ActionClock{Known: true, End: p.Kept.Deadline}
 	}
+	if p.Kept.KillValueHeld {
+		e.XPValue = p.Kept.KillValue
+	}
+	e.HandedOver = p.Kept.HandedOver
 }
 
 // Clone copies every list.

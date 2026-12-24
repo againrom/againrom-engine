@@ -40,6 +40,7 @@ var laterIDs = map[string]bool{"keys.action.message-colours": true, "options.mes
 	"characters.full": true, "characters.unstored": true, "characters.unheld": true, "characters.unwritten": true, "connect.protocol": true,
 	"gold.title": true, "quick.save_unavailable": true, "quick.load_unavailable": true, "save.nowhere": true, "save.installed": true, "save.installed_kept": true,
 	"save.overwrite.ask": true, "load.worn.title": true, "load.worn.hint": true, "load.worn.pack": true,
+	"load.bodies.title": true, "load.bodies.row": true,
 	"load.err.notown": true, "load.err.nogame": true, "options.not_saved": true, "load.header": true,
 	"load.window.title": true, "load.window.subtitle": true, "load.window.confirm": true,
 	"mapchoice.title": true, "mapchoice.title.play": true, "mapchoice.ok": true, "mapchoice.cancel": true,

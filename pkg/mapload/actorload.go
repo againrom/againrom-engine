@@ -74,7 +74,21 @@ func UpdatePartyLoadOrdered(before PartyMember, p *PartyMember, t *Table, refres
 	return nil
 }
 
+// loadStepMoved is whether what p holds moves the whole quotient of the load
+// by the capacity from before's, the one load change that derives (UNIT-351).
+func loadStepMoved(before, p PartyMember, t *Table) bool {
+	if p.Kept == nil || p.Kept.HealthMax == 0 {
+		return false
+	}
+	d, _, _ := PartyDisplayWithTable(p, t)
+	load := func(m PartyMember) int32 { return sim.CarriedLoad(partyWeightSums(m, t)) }
+	return d.Capacity > 0 && load(before)/d.Capacity != load(p)/d.Capacity
+}
+
 func updatePartyLoad(before PartyMember, p *PartyMember, t *Table, refresh, derive, reconcile bool) error {
+	if derive || refresh && loadStepMoved(before, *p, t) {
+		p.dropKeptPools()
+	}
 	updateNativePartyHistory(before, p, t, derive)
 	if before.Carry == nil || before.Carry.LiveLoad == nil || p.Carry == nil {
 		if reconcile && before.Carry != nil && before.Carry.OrderedStacks != nil && p.Carry != nil {

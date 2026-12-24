@@ -102,7 +102,7 @@ func TestTownActorLoadKeepsTheCarrierShape(t *testing.T) {
 func TestTownLoadKeepsTheMissionsRunEnd(t *testing.T) {
 	chars := []sav.Character{{Town: sav.TownActorState{State: cullActorState, Done: cullActorDone, Deadline: 623}}}
 	party := []mapload.PartyMember{{ID: "hero"}}
-	keepLoadedTownActors(party, chars)
+	keepLoadedTownActors(party, chars, nil)
 	if party[0].Kept == nil || party[0].Kept.Deadline != 623 {
 		t.Fatalf("LOAD carrier = %+v, want deadline 623", party[0].Kept)
 	}

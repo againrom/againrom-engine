@@ -345,6 +345,9 @@ type OriginalSaveResume struct {
 	UnsupportedItemEffects int
 	// Packed lists the worn records of living actors put in their packs.
 	Packed []packedWorn
+	// BodiesPartlyRead counts the dead bodies LOAD keeps without some of the
+	// effects or things their records hold.
+	BodiesPartlyRead int
 
 	// FogCells is how many cells the save's explored-terrain record covers and
 	// FogSet how many of them it records as explored. FogApplied says the plane

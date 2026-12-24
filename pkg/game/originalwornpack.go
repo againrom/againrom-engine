@@ -104,14 +104,25 @@ func missionPackedRows(mw *mapWorld, selector int) []ui.ModMismatchRow {
 		}
 		rows = addPackedRow(rows, who, p, mw.mission.table, words, selector)
 	}
+	if n := report.BodiesPartlyRead; n != 0 {
+		rows = append(rows, ui.ModMismatchRow{Kind: ui.ModMismatchBody, Saved: strconv.Itoa(n)})
+	}
 	return rows
 }
 
 // loadNoticeReason is the window a completed load's rows open: the changed
-// mods' list when any row is theirs, else the packed things' own.
+// mods' list when any row is theirs, the bodies' when any row is one, else the
+// packed things' own.
 func loadNoticeReason(rows []ui.ModMismatchRow) ui.ModMismatchReason {
-	if slices.ContainsFunc(rows, func(r ui.ModMismatchRow) bool { return r.Kind != ui.ModMismatchWornPacked }) {
-		return ui.ModMismatchChanged
+	reason := ui.ModMismatchPacked
+	for _, r := range rows {
+		switch r.Kind {
+		case ui.ModMismatchWornPacked:
+		case ui.ModMismatchBody:
+			reason = ui.ModMismatchBodies
+		default:
+			return ui.ModMismatchChanged
+		}
 	}
-	return ui.ModMismatchPacked
+	return reason
 }

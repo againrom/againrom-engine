@@ -4,9 +4,11 @@ import (
 	"encoding/binary"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
@@ -121,12 +123,17 @@ type missionLeavings struct {
 	scrolls []sim.ScrollCast
 	// spells are the keys of each actor's book, by slot from 1.
 	spells map[sim.EntityID]map[uint8]uint32
+	// affected are the actors an effect stands on.
+	affected map[sim.EntityID]bool
 }
 
 func newMissionLeavings(world *sim.World, state *SnapshotSAVDocument) missionLeavings {
 	left := missionLeavings{world: world, motions: map[sim.EntityID]sim.SavedActorMotion{}, records: map[sim.EntityID]*sav.DocumentRecordData{},
 		orders: map[sim.EntityID]sim.SavedActorOrder{}, diaries: map[sim.EntityID]sim.SavedDiary{},
-		spells: map[sim.EntityID]map[uint8]uint32{}}
+		spells: map[sim.EntityID]map[uint8]uint32{}, affected: map[sim.EntityID]bool{}}
+	for _, effect := range world.ActiveEffects() {
+		left.affected[effect.Target] = true
+	}
 	actions := world.Actions()
 	left.books, left.scrolls = actions.Books, actions.Scrolls
 	if objects := world.SavedObjects(); objects != nil {
@@ -182,7 +189,24 @@ func (l missionLeavings) motion(e sim.Entity) (*mapload.KeptActor, error) {
 		kept.Position.TerrainKey = l.terrain
 	}
 	l.order(kept, e)
+	l.numbers(kept, e)
 	return kept, nil
+}
+
+// numbers keeps what the cull leaves of the actor's own numbers: his kill
+// value, the hand-over mark and, for a Human of the ordinary arithmetic, the
+// maxima, which no step of the mission's end derives (PARTY-ENDCULL-026,
+// UNIT-351). The end of a standing effect does derive, so its bearer keeps
+// none.
+func (l missionLeavings) numbers(k *mapload.KeptActor, e sim.Entity) {
+	k.HandedOver = e.HandedOver
+	source := e.ActorLoad.Source.Class
+	if e.Humanoid || source == 2 {
+		k.KillValue, k.KillValueHeld = e.XPValue, true
+	}
+	if e.Humanoid && source == 0 && !l.affected[e.ID] {
+		k.HealthMax, k.ManaMax = e.MaxHP, e.MaxMana
+	}
 }
 
 // order keeps the actor's Order and its word ring (SAV-1353), with the action
@@ -556,10 +580,35 @@ func keptFromCharacter(c sav.Character) *mapload.KeptActor {
 	keepUnnamed(k, func(field string, _ bool) []byte { return t.Fields[field] })
 	k.Built = k.State == townBuiltState && k.Done == townBuiltDone && k.Deadline == townBuiltDeadline && k.Timer == 0 &&
 		!k.MoverPresent && !k.OrderPresent && k.StaticRoute == nil && k.DynamicRoute == nil
-	if k.Built && !k.PositionPresent && k.Diary == nil && k.Unnamed == nil {
+	keepLoadedNumbers(k, c)
+	if k.Built && !k.PositionPresent && k.Diary == nil && k.Unnamed == nil && !k.KillValueHeld {
 		return nil
 	}
 	return k
+}
+
+// keepLoadedNumbers puts a Human record's maxima and kill value in the
+// carrier. An actor the town built holds no maxima of his own and only a kill
+// value his experience does not give. A pool at the word's end was wider when
+// it was written, so it is derived.
+func keepLoadedNumbers(k *mapload.KeptActor, c sav.Character) {
+	if c.Class == "Unit" {
+		return
+	}
+	maxHealth, maxMana := int32(int16(c.Stat(sav.StatHealthMax))), int32(int16(c.Stat(sav.StatManaMax)))
+	if !k.Built && maxHealth > 0 && maxHealth < math.MaxInt16 && maxMana >= 0 && maxMana < math.MaxInt16 {
+		k.HealthMax, k.ManaMax = maxHealth, maxMana
+	}
+	if raw := c.Town.Fields["T1C"]; len(raw) == 4 {
+		k.KillValue, k.KillValueHeld = int32(binary.LittleEndian.Uint32(raw)), true
+	}
+	var xp [data.SkillSlots]int32
+	for i := range xp {
+		xp[i] = int32(c.SkillXP[i])
+	}
+	if k.Built && k.KillValue == sim.HumanExperienceValue(xp) {
+		k.KillValue, k.KillValueHeld = 0, false
+	}
 }
 
 // keepOrder puts an Order and its ring in the carrier, unless the ring is
@@ -612,13 +661,25 @@ func cloneWords(w []uint16) []uint16 {
 }
 
 // keepLoadedTownActors fills the carrier of each restored member from the
-// actor record it was restored from; the two lists are parallel.
-func keepLoadedTownActors(party []mapload.PartyMember, chars []sav.Character) {
+// actor record it was restored from; the two lists are parallel. A member with
+// pools of his own, from the file or a source actor, holds no maxima here. A
+// packed word's middle byte above 0 is the hand-over mark (R2-ENGINE-5223).
+func keepLoadedTownActors(party []mapload.PartyMember, chars []sav.Character, table *mapload.Table) {
 	if len(party) != len(chars) {
 		return
 	}
 	for i := range party {
-		party[i].Kept = keptFromCharacter(chars[i])
+		k := keptFromCharacter(chars[i])
+		if k != nil && (party[i].Saved != nil || mapload.HasSourceActor(party[i])) {
+			k.HealthMax, k.ManaMax = 0, 0
+		}
+		if table != nil && table.ActorKindWords && chars[i].DisplayBacking&handOverBand != 0 {
+			if k == nil {
+				k = &mapload.KeptActor{State: townBuiltState, Done: townBuiltDone, Deadline: townBuiltDeadline, Built: true}
+			}
+			k.HandedOver = true
+		}
+		party[i].Kept = k
 	}
 	for i := range party {
 		if party[i].Kept != nil {
@@ -664,6 +725,10 @@ func writeTownActor(u *sav.CityUnitData, k *mapload.KeptActor) error {
 	u.Scalar1[18] = k.Timer
 	u.Scalar2[41] = k.Done
 	binary.LittleEndian.PutUint32(u.Scalar2[42:46], k.Deadline)
+	if k.HandedOver {
+		// The packed kind word stands at 47; its third byte is the mark.
+		u.Scalar2[47+2] = handOverBit >> 16
+	}
 	if k.MoverPresent {
 		// The turn rate is the one the Human's current basis supplies.
 		sim.CopyMover(u.Raw154, k.Mover, sim.KeepRate)

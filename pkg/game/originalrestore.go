@@ -310,7 +310,7 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 		// The current party replaces the reconstructed one and what it packed.
 		report.Packed = nil
 		restored, cityCharacters = current, currentChars
-		keepLoadedTownActors(restored, currentChars)
+		keepLoadedTownActors(restored, currentChars, in.table)
 		clearRestoredMissionPosition(restored)
 	} else {
 		mapload.NameParty(restored)
@@ -329,7 +329,7 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 					bag[i] = mapload.SettleCapacity(bag[i], in.table)
 				}
 			}
-			keepLoadedTownActors(restored, cityCharacters)
+			keepLoadedTownActors(restored, cityCharacters, in.table)
 		} else if !report.Fallback {
 			doc, err := sav.DecodeDocumentData(saved)
 			if err != nil {
@@ -339,7 +339,7 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 			if err != nil {
 				return report, modTownLoss{}, err
 			}
-			keepLoadedTownActors(restored, cityCharacters)
+			keepLoadedTownActors(restored, cityCharacters, in.table)
 		}
 	}
 	cityObjects.publishSessionEntry()

@@ -730,7 +730,7 @@ func (f *flow) requestLoad(row loadRow, load func() (MapOpener, bool, error)) {
 		row.say(f, loadFailure(f.words.Engine, row.name, err))
 	case notice != nil:
 		lead := row.modded
-		if notice.Reason == ModMismatchPacked {
+		if notice.Reason == ModMismatchPacked || notice.Reason == ModMismatchBodies {
 			lead = ""
 			if row.done != "" {
 				lead = row.done + ": "

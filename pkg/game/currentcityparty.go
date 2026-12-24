@@ -21,6 +21,9 @@ type currentCityPartyPolicy struct {
 	Potion             *sim.ActiveEffect          `json:",omitempty"`
 	NativeHistory      *currentPartyNativeHistory `json:",omitempty"`
 	Numbers            []sim.ActorNumericResidue  `json:",omitempty"`
+	// KillValueKept says the record's T1C is the member's kill value. An
+	// older SAVE wrote other bytes there, and his experience gives the value.
+	KillValueKept bool `json:",omitempty"`
 }
 
 type currentCityLoadPolicy struct {
@@ -66,7 +69,7 @@ func captureOrdinaryPartyMember(id sim.EntityID, member mapload.PartyMember, c s
 	p.Policy = capturePartyPolicy(member, c, table)
 	p.City = &currentCityPartyPolicy{ClassWire: c.Character.Basis.Human.TypeID, Class: member.Class,
 		SuppressCorpseLoot: member.SuppressCorpseLoot, BookMode: uint8(member.Book.State),
-		ExtraSpells: member.KnownSpells & ^uint32(0x1ffffffe), Potion: member.PotionEffect}
+		ExtraSpells: member.KnownSpells & ^uint32(0x1ffffffe), Potion: member.PotionEffect, KillValueKept: true}
 	if member.Book.State == sim.BookLegacy {
 		anchor := sim.BookValueAnchor(importedSpellbook(c.Character.HasSpellbook, c.Character.Spells), c.Character.KnownSpells())
 		p.City.LegacyBookWire = &anchor
@@ -163,6 +166,9 @@ func restoreCurrentCityParty(doc *sav.DocumentData, a *currentActionData, table 
 			return nil, nil, false, fmt.Errorf("current city member has absent or repeated identity")
 		}
 		seen[member.ID] = true
+		if !p.City.KillValueKept {
+			delete(p.ordinary.Character.Town.Fields, "T1C")
+		}
 		party, chars = append(party, member), append(chars, p.ordinary.Character)
 	}
 	if len(topology) != 0 && topology[0] != nil {

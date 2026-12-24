@@ -180,7 +180,7 @@ func metPlacements(m *alm.Map, t *Table, hero PartyMember, regen data.UnitDef, e
 		ents[i] = sim.NewActor(def, sim.ActorPlacement{ID: id, X: e.X, Y: e.Y, Facing: e.Facing,
 			Owner: e.Owner, Group: e.Group, MapUnitID: e.MapUnitID, ClientClassFixed: e.ClientClassFixed,
 			SuppressRewards: e.SuppressRewards, Purse: e.Purse})
-		keptDeadline(&ents[i], p)
+		startKept(&ents[i], p)
 		if s, ok := memberStock(id, p, equipped, carried); ok {
 			stock = append(stock, s)
 		}

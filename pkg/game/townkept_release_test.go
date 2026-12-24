@@ -444,6 +444,7 @@ func TestReleaseTownSAVKeepsWhatTheMissionLeftOfAMember(t *testing.T) {
 		if a.EntityID == hero {
 			r := &saved.Document.Objects[a.ObjectIndex-1]
 			mustSetValue(r, "T08", 0xbeef0000)
+			mustSetValue(r, "T1C", 0x7777)
 			raw, err := savedObjectRaw(r, "UBE", 22)
 			if err != nil {
 				t.Fatal(err)
@@ -514,6 +515,10 @@ func TestReleaseTownSAVKeepsWhatTheMissionLeftOfAMember(t *testing.T) {
 	}
 	if got := kept.Fields["T08"]; got[2] != 0xef || got[3] != 0xbe || kept.Fields["UBE"][4] != 0x12 || kept.Fields["UBE"][5] != 0x34 {
 		t.Errorf("unnamed bytes % x and % x", got, kept.Fields["UBE"])
+	}
+	// The kill value is the living actor's, not the loaded record's.
+	if h, _ = w.Entity(hero); binary.LittleEndian.Uint32(kept.Fields["T1C"]) != uint32(h.ExperienceValue()) {
+		t.Errorf("kill value % x, the mission left %d", kept.Fields["T1C"], h.ExperienceValue())
 	}
 	if leaves["/View/X"] != 21 || leaves["/View/Y"] != 34 || leaves["/SpellBook/IsOpen"] != 0 || leaves["/Inventory/IsOpen"] != view["/Inventory/IsOpen"] ||
 		leaves["/GameOptions/Speed"] != view["/GameOptions/Speed"] || leaves["/GameOptions/FlyingHP"] != view["/GameOptions/FlyingHP"] ||

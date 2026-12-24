@@ -500,6 +500,11 @@ func PartySpawnWithTable(p PartyMember, t *Table) (d data.Derived, health, mana 
 	ApplyItemEffects(&loadout, equipped, p.Profile.Fighter)
 	d, health, mana = partySpawn(p, loadout)
 	d.RotationSpeed = HumanTurnRate(spawnSpeedWord(d, PartyLoad(p, t)))
+	if k := p.Kept; k != nil && k.HealthMax > 0 {
+		// A kept actor holds his maxima until his next derive.
+		d.HealthMax, d.ManaMax = k.HealthMax, k.ManaMax
+		return d, k.HealthMax, k.ManaMax
+	}
 	directHealth, directMana, _ := EquippedPoolEffects(equipped)
 	return d, adjustedSpawnPool(health, directHealth, p.Profile.HealthColumn, d.HealthMax),
 		adjustedSpawnPool(mana, directMana, p.Profile.ManaColumn, d.ManaMax)
@@ -832,7 +837,7 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 			st.IDs[i] = id
 			ents = append(ents, sim.NewActor(def, sim.ActorPlacement{ID: id, X: st.Cells[i].X, Y: st.Cells[i].Y,
 				Owner: MemberOwner(p), MapUnitID: savedMapUnitID(p)}))
-			keptDeadline(&ents[len(ents)-1], p)
+			startKept(&ents[len(ents)-1], p)
 			if !itemEquipmentEmpty(b.worn) || len(b.carried) > 0 {
 				worn = append(worn, sim.Stock{ID: id, ItemInstances: cloneItemInstances(b.carried), EquippedItems: cloneItemEquipment(b.worn)})
 			}
@@ -984,7 +989,7 @@ func mintMember(p, hero PartyMember, t *Table, regen data.UnitDef, id sim.Entity
 	}
 	e := sim.NewActor(def, sim.ActorPlacement{ID: id, X: at.X, Y: at.Y,
 		Owner: MemberOwner(p), MapUnitID: savedMapUnitID(p), ClientClassFixed: p.Hired()})
-	keptDeadline(&e, p)
+	startKept(&e, p)
 	stock, holds := memberStock(id, p, equippedItems, carriedItems)
 	return e, stock, holds, nil
 }

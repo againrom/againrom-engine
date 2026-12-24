@@ -44,6 +44,15 @@ func (s cityHumanSource) write(unit *sav.CityUnitData, member mapload.PartyMembe
 	if err := nativeCityApplyHumanState(unit, member, h); err != nil {
 		return err
 	}
+	// A creature's value is its row's; the formula is a Human's alone.
+	creature := member.Carry != nil && member.Carry.LiveLoad != nil && member.Carry.LiveLoad.Inventory.Source.Class == 1
+	if len(unit.Token) >= 29 && (s.live != nil || !creature) {
+		value := member.KillValue()
+		if s.live != nil {
+			value = s.live.ExperienceValue()
+		}
+		binary.LittleEndian.PutUint32(unit.Token[25:], uint32(value))
+	}
 	if runtime == nil {
 		d, _, _ := mapload.PartyDisplayWithTable(member, table)
 		unit.Scalar2[34], unit.Scalar2[39], unit.Scalar2[40] = byte(d.Combat.Reach), byte(d.Combat.AttackChargeTime), byte(d.Combat.AttackRelaxTime)

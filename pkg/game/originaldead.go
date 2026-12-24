@@ -97,6 +97,8 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 		object uint16
 	}
 	var bodies []keptBody
+	// unread counts the things and effects of a body no exact record holds.
+	unread := map[sim.EntityID]int{}
 	unbound := make(map[uint32]bool)
 	var bodyWords []sim.BodyReferenceRecord
 	for _, d := range source {
@@ -148,12 +150,15 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 			id = ids[0]
 		}
 		terminalWeapon := d.Class == "Unit" && d.Stage == 5 && d.Worn == 1 && d.HeldWeapon.Present
-		effectsOnly := d.Carried == 0 && (d.Worn == 0 || terminalWeapon) && retainedDeadEffectsCount(state, origins, d) == d.Effects
-		if !currentBody && (d.Effects != 0 || d.Carried != 0 || (d.Worn != 0 && !terminalWeapon)) && !effectsOnly && !retainedDeadContents(state, origins, d) && !heldDeadItems(state, items, itemOrigins, d) {
-			return fmt.Errorf("original dead actor %#x: unsupported effects/carried/worn contents", d.Identity)
-		}
 		// The kept body holds the weapon wherever a document gives its record.
 		object := deadRecordObject(items, itemOrigins, d)
+		if holds := d.Effects + d.Carried + d.Worn; !currentBody && holds != 0 && !retainedDeadContents(state, origins, d) {
+			// What the reader below does not take is lost, and the LOAD says so.
+			if terminalWeapon && object == 0 {
+				holds--
+			}
+			unread[id] = holds
+		}
 		var heldWeapon sim.OriginalDeadWeapon
 		if terminalWeapon && object == 0 {
 			heldWeapon = sim.OriginalDeadWeapon(d.HeldWeapon)
@@ -208,6 +213,15 @@ func applyOriginalDeadWithOrigins(ms *Mission, source []sav.DeadActor, report *O
 			if row.HoldsItems() || len(row.Effects) != 0 {
 				kept = append(kept, row)
 			}
+			if _, counted := unread[body.id]; counted {
+				unread[body.id] -= len(row.Effects)
+				eachBodyItem(row, func(uint32, sim.ItemInstance) { unread[body.id]-- })
+			}
+		}
+	}
+	for _, lost := range unread {
+		if lost > 0 {
+			report.BodiesPartlyRead++
 		}
 	}
 	if len(kept) != 0 {
@@ -247,12 +261,6 @@ func deadContentsSource(state *SnapshotSAVDocument, origins []sav.DocumentObject
 		return &SnapshotSAVDocument{Version: snapshotSAVDocumentVersion, Document: held.doc}, held.origins
 	}
 	return state, origins
-}
-
-// heldDeadItems is a body of a partial state whose items alone need its
-// record. Its Effects have no writer there.
-func heldDeadItems(state, items *SnapshotSAVDocument, origins []sav.DocumentObjectOrigin, dead sav.DeadActor) bool {
-	return dead.Effects == 0 && items != state && deadRecordObject(items, origins, dead) != 0
 }
 
 // deadRecordObject is the one loaded object a dead record names: its archive
