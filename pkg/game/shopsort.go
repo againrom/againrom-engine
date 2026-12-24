@@ -78,29 +78,8 @@ func shopFlagRank(s data.Suitability, known bool) int {
 	return shopFlagNone
 }
 
-// shopLastWeaponRow is the last row of the shipped EN and RU weapon tables.
-const shopLastWeaponRow = 27
-
-// shopWeaponGroup is a weapon code's group: swords, axes, pikes, clubs, bows,
-// then every other shipped row, the staves among them (SHOP-260). A row a mod
-// adds stands with its AttackType's kind (DIV-4164).
+// shopWeaponGroup is a weapon code's group (data.WeaponShelfGroup).
 func shopWeaponGroup(c data.ItemCode, t *mapload.Table) int {
-	row := c.D()
 	kind, _ := data.AttackTypeFromCode(c, t.Weapons)
-	if row <= shopLastWeaponRow {
-		kind = 0
-	}
-	switch {
-	case row >= 1 && row <= 6 || kind == data.SkillBlade:
-		return 1
-	case row >= 18 && row <= 19 || kind == data.SkillAxe:
-		return 2
-	case row >= 15 && row <= 17 || kind == data.SkillPike:
-		return 3
-	case row >= 7 && row <= 12 || kind == data.SkillBludgen:
-		return 5
-	case row >= 20 && row <= 22 || kind == data.SkillShoot:
-		return 6
-	}
-	return 7
+	return data.WeaponShelfGroup(c.D(), kind)
 }

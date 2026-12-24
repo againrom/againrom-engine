@@ -114,6 +114,9 @@ type skillAwardProfile struct {
 	// on attachment (MAGIC-ITEMTRAIN-116). The second game's point apply calls
 	// no award slot for those arms (R2-ENGINE-2257).
 	attachAward bool
+	// loadLag is how many raises a loaded level may stand behind its
+	// experience and stay: the next award catches it up (DIV-2473).
+	loadLag int32
 }
 
 // sessionAwardDivisor divides the cap of one award on a session map
@@ -128,7 +131,7 @@ func binaryMindGain(amount int64, mind int32) int64 {
 }
 
 // firstGameSkillAward is the first game's award.
-var firstGameSkillAward = skillAwardProfile{attachAward: true}
+var firstGameSkillAward = skillAwardProfile{attachAward: true, loadLag: 1}
 
 // secondGameSkillAward is the second game's award (R2-ENGINE-480,
 // R2-ENGINE-486, R2-ENGINE-488, R2-ENGINE-1156, R2-ENGINE-1157,
@@ -174,6 +177,18 @@ func (p skillAwardProfile) heldLevel(r Rules, xp int32) int32 {
 		level++
 	}
 	return level
+}
+
+// RepairedSkillLevel is the level a load gives a slot stored at level with
+// experience xp in the game of dialect d. A level the experience has left
+// behind by more than the game's lag takes the level the experience holds; a
+// level of zero or at the cap stays (DIV-2473).
+func RepairedSkillLevel(d ScriptDialect, r Rules, level, xp int32) int32 {
+	p := newGameProfile(d).skillAward
+	if level <= 0 || level >= r.SkillCap() || !p.raises(r, xp, level+p.loadLag) {
+		return level
+	}
+	return p.heldLevel(r, xp)
 }
 
 func (w *World) writeTrainedSkill(i int, e *Entity, slot, level int32) {

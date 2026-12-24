@@ -4459,7 +4459,6 @@
 "editor.mod.why.nopartykey" = "%v belongs to a guest party; a row without party plays the main party with its own purse"
 "editor.mod.why.notpng" = "picture %v is not a PNG (%v)"
 "editor.mod.why.offalone" = "[[%v]] %v is switched off and sets other keys; off = true stands alone"
-"editor.mod.why.offfalse" = "off = false switches nothing; leave the key out"
 "editor.mod.why.oneof" = "%v must be one of %v"
 "editor.mod.why.outside" = "%v is outside a table; this file holds %v"
 "editor.mod.why.packedalready" = "%v is a packed mod already; pack takes a mod folder"

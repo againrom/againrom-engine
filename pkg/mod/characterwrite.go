@@ -1,5 +1,7 @@
 package mod
 
+import "strconv"
+
 func writeCharacters(rel string, source []byte, d Data) ([]byte, error) {
 	look := func(string) (string, bool) { return "-", true }
 	return writeRowFile(source, d.Characters, rowFile[CharacterData]{
@@ -42,8 +44,8 @@ func characterSourceRows(d CharacterData) ([]sourceRow, error) {
 		if c.Gold != 0 {
 			p.number("gold", int(c.Gold))
 		}
-		if c.Off {
-			p.raw(OffField, "true")
+		if c.Off || c.OffLine != 0 {
+			p.raw(OffField, strconv.FormatBool(c.Off))
 		}
 		return sourceRow{table: "character", identity: c.Target + "\x00" + c.Key}
 	})

@@ -154,7 +154,7 @@ func restoreCurrentCityParty(doc *sav.DocumentData, a *currentActionData, table 
 		if p.Member != nil || p.Policy == nil || p.Base == nil || p.City == nil || p.ordinary == nil || p.City.BookMode > uint8(sim.BookNativeAbsent) {
 			return nil, nil, false, fmt.Errorf("incomplete current city member policy")
 		}
-		state, err := currentCityPartyState(doc, a, p, items)
+		state, err := currentCityPartyState(doc, a, p, items, table)
 		if err != nil {
 			return nil, nil, false, err
 		}
@@ -177,17 +177,17 @@ func restoreCurrentCityParty(doc *sav.DocumentData, a *currentActionData, table 
 	return party, chars, true, nil
 }
 
-func currentCityPartyState(doc *sav.DocumentData, a *currentActionData, p currentPartyMember, items map[uint16]sim.ItemStack) (*currentPartyState, error) {
+func currentCityPartyState(doc *sav.DocumentData, a *currentActionData, p currentPartyMember, items map[uint16]sim.ItemStack, table *mapload.Table) (*currentPartyState, error) {
 	var actor uint16
 	for _, binding := range a.Bindings {
 		if !binding.Structure && binding.ID == p.Entity && !binding.Missing {
 			actor = binding.Object
 		}
 	}
-	return currentOrdinaryPartyState(doc, actor, p, p.City, items)
+	return currentOrdinaryPartyState(doc, actor, p, p.City, items, table)
 }
 
-func currentOrdinaryPartyState(doc *sav.DocumentData, actor uint16, p currentPartyMember, policy *currentCityPartyPolicy, items map[uint16]sim.ItemStack, locations ...[]currentPartyHoldingLocation) (*currentPartyState, error) {
+func currentOrdinaryPartyState(doc *sav.DocumentData, actor uint16, p currentPartyMember, policy *currentCityPartyPolicy, items map[uint16]sim.ItemStack, table *mapload.Table, locations ...[]currentPartyHoldingLocation) (*currentPartyState, error) {
 	if p.ordinary == nil || p.Base == nil || policy == nil || policy.BookMode > uint8(sim.BookNativeAbsent) {
 		return nil, fmt.Errorf("incomplete ordinary party state")
 	}
@@ -212,7 +212,7 @@ func currentOrdinaryPartyState(doc *sav.DocumentData, actor uint16, p currentPar
 			return nil, fmt.Errorf("invalid current city load policy")
 		}
 		if policy.Load.SourceClass != 0 {
-			state.Load.Inventory.Source = originalActorBasis(c.Basis)
+			state.Load.Inventory.Source = originalActorBasis(c.Basis, table)
 			for _, x := range policy.Numbers {
 				if err := state.Load.Inventory.Source.RestoreNumber(x); err != nil {
 					return nil, err
@@ -237,7 +237,7 @@ func currentOrdinaryPartyState(doc *sav.DocumentData, actor uint16, p currentPar
 		}
 	}
 	if len(policy.Numbers) != 0 {
-		basis := originalActorBasis(c.Basis)
+		basis := originalActorBasis(c.Basis, table)
 		for _, x := range policy.Numbers {
 			if err := basis.RestoreNumber(x); err != nil {
 				return nil, err

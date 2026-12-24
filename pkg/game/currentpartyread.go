@@ -282,7 +282,7 @@ func (p currentPartyMember) restoreFromState(state *currentPartyState, t *maploa
 			return mapload.PartyMember{}, err
 		}
 		if !state.Native || c.Class == "Unit" {
-			repairHeroSkills(&out.Hero.Skill, c.SkillLevels, c.SkillXP)
+			repairHeroSkills(&out.Hero.Skill, c.SkillLevels, c.SkillXP, t)
 		}
 	}
 	if state.Native && c.Class != "Unit" {

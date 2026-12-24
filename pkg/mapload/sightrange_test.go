@@ -107,12 +107,9 @@ func TestAPlacementsRangeIsItsOwnBandsColumn(t *testing.T) {
 	}
 }
 
-// TestAColumnOutsideAByteIsTruncated is AC-8.
-//
-// The narrowing is the streamer's own — its store is a byte store after the
-// empty-cell compare — so a column outside a byte loses its high bytes rather
-// than being clamped or refused. No shipped row exercises it; these two do.
-func TestAColumnOutsideAByteIsTruncated(t *testing.T) {
+// TestAColumnAboveAByteStopsAtItsTop: a sight past the actor's byte takes 255
+// and loses no bits (DIV-7346). No shipped row holds one; a mod's may.
+func TestAColumnAboveAByteStopsAtItsTop(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
@@ -120,10 +117,10 @@ func TestAColumnOutsideAByteIsTruncated(t *testing.T) {
 		col  int32
 		want uint8
 	}{
-		{"a column of 300", 300, 44},
+		{"a column of 300", 300, 255},
 		{"a column of -2", -2, 254},
 		{"a column at the top of a byte", 255, 255},
-		{"a column of exactly 256", 256, 0},
+		{"a column of exactly 256", 256, 255},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tbl := &mapload.Table{

@@ -11,7 +11,7 @@ func DerivedBlock(d data.Derived, spellID uint16, source sim.WeaponSpellSource) 
 		source = sim.WeaponSpellNone
 	}
 	return sim.DerivedBlock{
-		MaxHP: d.HealthMax, MaxMana: d.ManaMax, Speed: d.Speed, SpeedModifier: d.SpeedModifier, ScanRange: derivedByte(d.Sight),
+		MaxHP: d.HealthMax, MaxMana: d.ManaMax, Speed: d.Speed, SpeedModifier: d.SpeedModifier, ScanRange: sightOf(d.Sight),
 		Reaction: d.Reaction, Mind: d.Mind, Spirit: d.Spirit, Capacity: d.Capacity,
 		Skill: d.Skill, SkillSet: true,
 		Body: d.Body, BodyPresent: true,
@@ -22,7 +22,7 @@ func DerivedBlock(d data.Derived, spellID uint16, source sim.WeaponSpellSource) 
 			SecondBase: d.Combat.SecondBase, SecondSpread: d.Combat.SecondSpread,
 			ToHit: d.Combat.ToHit, Defence: d.Combat.Defence, Absorption: d.Combat.Absorption,
 			AttackCharge: d.Combat.AttackChargeTime, AttackRelax: d.Combat.AttackRelaxTime,
-			AlwaysHits: d.Combat.AlwaysHits, Reach: derivedByte(d.Combat.Reach),
+			AlwaysHits: d.Combat.AlwaysHits, Reach: reachOf(d.Combat.Reach),
 			XPSlot: uint8(CreditedSlot(d.Combat.SkillSlot)), WeaponSpell: spellID,
 			WeaponSpellLevel: d.Combat.SpellPower, WeaponSpellSource: source, Protection: d.Protection,
 			Resistance: data.DamageKindResistance(d.Resistance),
@@ -30,16 +30,6 @@ func DerivedBlock(d data.Derived, spellID uint16, source sim.WeaponSpellSource) 
 				Spread: d.SecondaryDamage.Spread, Selector: d.SecondaryDamage.Selector},
 		},
 	}
-}
-
-func derivedByte(v int32) uint8 {
-	if v <= 0 {
-		return 0
-	}
-	if v >= 255 {
-		return 255
-	}
-	return uint8(v)
 }
 
 func EquipTarget(c data.ItemCode, t *Table) (int, bool) {

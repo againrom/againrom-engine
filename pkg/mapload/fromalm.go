@@ -6,6 +6,7 @@ import (
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/intmath"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/shopstock"
 	"againrom/pkg/sim"
@@ -903,32 +904,13 @@ func weaponCode(w *data.Weapon) uint16 {
 	return uint16(w.Code)
 }
 
-// sightOf narrows a definition's scan-range column to the byte the actor
-// field it fills actually is.
-//
-// THE NARROWING IS THE ENGINE'S OWN and not a guard of ours, exactly as the
-// relation's low-byte conversion above is. Both spawn streamers put this column
-// through a helper whose store is a one-byte store after the empty-cell
-// compare, so a column value outside a byte loses its high bytes there — it is
-// not clamped, not refused, and not the reason a row fails.
-//
-// IT IS NOT LOSSY ON ANY SHIPPED ROW: over both lawful roots the creature band's
-// 56 rows carry 4 to 12 and the person band's 210 rows carry 4 to 7. That is a
-// corpus census and not a bound the format states, so a row carrying 300 loses
-// its high byte here exactly as it would in the original, and the definition tier
-// keeps the full width so the loss happens once, here, and is visible as a
-// conversion rather than as a decode.
-func sightOf(scanRange int32) uint8 { return uint8(scanRange) }
+// sightOf is the byte an actor's sight radius takes, on entry and after a
+// change of equipment alike. A value above the byte stops at 255 and loses no
+// bits (DIV-7346); no shipped row holds one.
+func sightOf(scanRange int32) uint8 { return intmath.Byte(scanRange) }
 
-// reachOf narrows a combat block's reach to the byte the actor field it
-// fills actually is — sightOf's own move, over a value the resolution
-// DERIVED from a weapon's range column rather than one read off a row's own
-// cell. Whether a shipped row can drive this narrowing lossy is AC-1's own
-// census and not asserted here; the byte's legal range is 1 to 255,
-// sim.Entity.Reach's own, and this function performs no check against it —
-// a decode refuses a reach outside that range, the way reachFault already
-// does, and a loader is not that decoder.
-func reachOf(reach int32) uint8 { return uint8(reach) }
+// reachOf is sightOf's rule for a combat block's reach.
+func reachOf(reach int32) uint8 { return intmath.Byte(reach) }
 
 // blockFor resolves one placement all the way to what it is worth, down exactly
 // one of three arms.

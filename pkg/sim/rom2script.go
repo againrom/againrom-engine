@@ -265,7 +265,7 @@ func (w *World) moveScriptItem(in ScriptInstant) {
 		return
 	}
 	ri := indexOfEntity(w.entities, in.Unit2)
-	k := slices.IndexFunc(w.carried[gi], func(st ItemStack) bool { return st.Code == in.Item })
+	k := slices.IndexFunc(w.carried[gi], func(st ItemStack) bool { return w.isScriptItem(st.ItemInstance, in.Item) })
 	if ri < 0 || ri == gi || k < 0 || !w.hasActorContainer(ri) {
 		return
 	}

@@ -84,7 +84,7 @@ type CharacterRow struct {
 	Strip     []string
 	StripLine int
 
-	// Off switches the character Key off, with the line that does.
+	// Off switches the character Key off, and false with a line back on.
 	Off     bool
 	OffLine int
 
@@ -227,14 +227,10 @@ func characterRowFrom(id, file string, t tomlTable, text func(string) (string, b
 			}
 		case OffField:
 			r.OffLine = p.line
-			switch {
-			case p.val.kind != tomlBool:
+			if p.val.kind != tomlBool {
 				err = bad(p.line, "bod.offmustbetrue", "off must be true or false, not %s", p.val.kind)
-			case !p.val.flag:
-				err = bad(p.line, "offfalse", "off = false switches nothing; leave the key out")
-			default:
-				r.Off = true
 			}
+			r.Off = p.val.flag
 		default:
 			err = bad(p.line, "chr.unknownkeyincharacter", "unknown key %q in [[character]]", p.key)
 		}
@@ -267,7 +263,7 @@ func characterRowFrom(id, file string, t tomlTable, text func(string) (string, b
 		if r.Off && len(t.pairs) != 2 {
 			return CharacterRow{}, bad(t.line, "chr.characterswitchesthecharacter", "[[character]] %q switches the character off and sets other keys", r.Key)
 		}
-		if !r.Off && r.Row == "" && r.NameKey == "" && r.Face == 0 {
+		if r.OffLine == 0 && r.Row == "" && r.NameKey == "" && r.Face == 0 {
 			return CharacterRow{}, bad(t.line, "chr.charactersetsnothing", "[[character]] %q sets nothing", r.Key)
 		}
 	}

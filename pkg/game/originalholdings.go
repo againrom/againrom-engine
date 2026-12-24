@@ -30,7 +30,7 @@ func originalActorLoad(source sav.ActorLoadState, nativeSpeed int32) *sim.ActorL
 	}
 }
 
-func originalActorBasis(b *sav.ActorBasis) sim.SourceActor {
+func originalActorBasis(b *sav.ActorBasis, t *mapload.Table) sim.SourceActor {
 	if b == nil {
 		return sim.SourceActor{}
 	}
@@ -46,7 +46,7 @@ func originalActorBasis(b *sav.ActorBasis) sim.SourceActor {
 		s.SetNumber(sim.NumberDamageBase, b.Damage[0])
 		s.SetNumber(sim.NumberDamageSpread, b.Damage[1])
 	}
-	repairSourceSkills(&s)
+	repairSourceSkills(&s, t)
 	s.Reach, s.AttackCharge, s.AttackRelax, s.EquipmentRuntimePresent = b.Reach, b.AttackCharge, b.AttackRelax, true
 	return s
 }
@@ -131,9 +131,9 @@ func restoreOriginalActorStock(ms *Mission, source []sav.ActorHoldings, table *m
 		}
 		stock := sim.OriginalActorStock{ID: target.ID, LoadState: originalActorLoad(actor.LoadState, target.Speed)}
 		if stock.LoadState != nil {
-			stock.LoadState.Inventory.Source = originalActorBasis(actor.Basis)
+			stock.LoadState.Inventory.Source = originalActorBasis(actor.Basis, table)
 			if binding, ok := ms.actorRegistry.actor(actor.Off); ok {
-				stock.LoadState.Inventory.Source = originalActorBasis(binding.Source.Character.Basis)
+				stock.LoadState.Inventory.Source = originalActorBasis(binding.Source.Character.Basis, table)
 			}
 			if target.SourceBinding.ActorClass() == 2 {
 				stock.LoadState.Inventory.Source.TypeID = reconciledRoodTypeID(stock.LoadState.Inventory.Source.TypeID, target.SourceBinding.ClassFlags, ms.Number, target.MapUnitID)

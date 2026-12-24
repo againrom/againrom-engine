@@ -159,7 +159,7 @@ type Mission struct {
 	Adjust     []Adjustment `json:",omitempty"`
 	AdjustLine int          `json:",omitempty"`
 
-	// Off switches the mission of Number off, with the line that does.
+	// Off switches the mission of Number off, and false with a line back on.
 	Off     bool
 	OffLine int
 
@@ -506,9 +506,10 @@ const missionField = "mission"
 // MergeMissions merges the mods' mission records, in load order, over layer
 // 0, which holds no mod mission: a record adds the mission its number names,
 // a later mod's record of that number replaces the whole mission when
-// load-after orders it after the earlier one, and off = true switches the
-// mission off. The merged catalog is refused when two guest missions play
-// after one mission, or when guest missions follow each other in a cycle.
+// load-after orders it after the earlier one, off = true switches the
+// mission off and off = false in a whole row switches it back on. The merged
+// catalog is refused when two guest missions play after one mission, or when
+// guest missions follow each other in a cycle.
 // It answers the missions in the order they were first supplied and the
 // missions a later mod replaced.
 func MergeMissions(d MissionData) (MissionData, []Override, error) {
@@ -774,10 +775,8 @@ func ParseMissions(id, file string, data []byte, look func(string) (string, bool
 			case OffField:
 				if p.val.kind != tomlBool {
 					err = bad(p.line, "mustbool", "%s must be true or false, not %s", "off", p.val.kind)
-				} else if !p.val.flag {
-					err = bad(p.line, "offfalse", "off = false switches nothing; leave the key out")
 				}
-				m.Off, m.OffLine = true, p.line
+				m.Off, m.OffLine = p.val.flag, p.line
 			default:
 				err = bad(p.line, "unknownkey", "unknown key %q in [[%s]]", p.key, "mission")
 			}
@@ -954,7 +953,7 @@ func parseAutoLinks(file string, p tomlPair) ([]AutoLink, error) {
 
 // heroReplaceKeys are the keys a replacing mission for some starting heroes
 // holds: its map is the one thing the hero chooses.
-var heroReplaceKeys = []string{"kind", "key", "number", "map", "class", "sex"}
+var heroReplaceKeys = []string{"kind", "key", "number", "map", "class", "sex", OffField}
 
 // guestFormOnly are the keys of the guest form a mission with a party does
 // not take.

@@ -231,7 +231,7 @@ func (p currentPartyMember) templateState(table *mapload.Table) (*currentPartySt
 			}
 		}
 	}
-	state, err := currentOrdinaryPartyState(&doc, p.Template.Records.Actor, p, p.Template.Policy, items, p.Template.Equipment)
+	state, err := currentOrdinaryPartyState(&doc, p.Template.Records.Actor, p, p.Template.Policy, items, table, p.Template.Equipment)
 	if err != nil {
 		return nil, err
 	}

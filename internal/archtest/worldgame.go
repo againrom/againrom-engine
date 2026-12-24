@@ -84,6 +84,7 @@ var WorldGameAllowed = map[string]map[string]string{
 		"pkg/sim/gameprofile.go#MapRuntimeIDs":                "a LOAD renames an older file's ids by the dialect's own profile field before it builds a World",
 		"pkg/sim/spellrow.go#formSpellRow":                    "a wrapper decodes its spell rows before the World it builds has its game",
 		"pkg/sim/skill.go#HeldSkillLevel":                     "a party load outside a World reads the skill award of the chooser's profile",
+		"pkg/sim/skill.go#RepairedSkillLevel":                 "a load repairs a slot outside a World by the skill award of the chooser's profile",
 	},
 }
 

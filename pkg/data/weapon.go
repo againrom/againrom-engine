@@ -435,6 +435,33 @@ func AttackTypeFromCode(c ItemCode, weapons Collection) (int32, bool) {
 	return p[weaponAttackTypeSlot], true
 }
 
+// lastWeaponRow is the last row of the shipped weapon tables of both games
+// (R2-ASSET-320).
+const lastWeaponRow = 27
+
+// WeaponShelfGroup is a weapon row's group on a shop shelf of both games:
+// swords, axes, pikes, clubs, bows, then every other shipped row, the staves
+// among them (SHOP-260, R2-ENGINE-798). A row a mod adds stands with its
+// attack type's kind (DIV-4164, DIV-7345).
+func WeaponShelfGroup(row int, attackType int32) int {
+	if row <= lastWeaponRow {
+		attackType = 0
+	}
+	switch {
+	case row >= 1 && row <= 6 || attackType == SkillBlade:
+		return 1
+	case row >= 18 && row <= 19 || attackType == SkillAxe:
+		return 2
+	case row >= 15 && row <= 17 || attackType == SkillPike:
+		return 3
+	case row >= 7 && row <= 12 || attackType == SkillBludgen:
+		return 5
+	case row >= 20 && row <= 22 || attackType == SkillShoot:
+		return 6
+	}
+	return 7
+}
+
 // WeaponDamageScaled is ResolveWeapon's base and spread before the byte cut.
 func WeaponDamageScaled(shapes, materials ScaleTable, shape, material int, min, max int32) (base, spread int32) {
 	dmg := scale(shapes, shape, scaleDamageSlot) * scale(materials, material, scaleDamageSlot)

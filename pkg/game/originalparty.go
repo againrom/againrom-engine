@@ -512,7 +512,7 @@ func restoredMember(c sav.Character, bodies data.BodyList, t *mapload.Table,
 	for i := range hero.Skill {
 		hero.Skill[i] = int32(c.SkillLevels[i])
 	}
-	repairHeroSkills(&hero.Skill, c.SkillLevels, c.SkillXP)
+	repairHeroSkills(&hero.Skill, c.SkillLevels, c.SkillXP, t)
 	r.Statistics++
 	r.Skills++
 	r.Capacity++
@@ -661,7 +661,7 @@ func heroKeepsRecordRow(member mapload.PartyMember, t *mapload.Table) bool {
 // character. Unit+0x130 is the separately serialized aggregate and equals the
 // sum of these fields on the measured corpus (SAV-HEROXP-063); it does not
 // select a slot.
-func restoredCarry(c sav.Character, worn [sim.EquipSlots]sim.ItemInstance, items []sim.ItemInstance, packed []packedWorn, hired bool, tables ...*mapload.Table) mapload.Carry {
+func restoredCarry(c sav.Character, worn [sim.EquipSlots]sim.ItemInstance, items []sim.ItemInstance, packed []packedWorn, hired bool, table *mapload.Table) mapload.Carry {
 	var xp [data.SkillSlots]int32
 	for i := range xp {
 		xp[i] = int32(c.SkillXP[i])
@@ -671,9 +671,9 @@ func restoredCarry(c sav.Character, worn [sim.EquipSlots]sim.ItemInstance, items
 		EquippedItems: cloneOriginalEquipment(worn), ItemInstances: cloneOriginalItems(items)}
 	if c.LoadState.Present && !hired {
 		carry.LiveLoad = originalActorLoad(c.LoadState, int32(c.LoadState.Speed))
-		carry.LiveLoad.Inventory.Source = originalActorBasis(c.Basis)
+		carry.LiveLoad.Inventory.Source = originalActorBasis(c.Basis, table)
 		for _, piece := range c.Items {
-			carry.OrderedStacks = append(carry.OrderedStacks, sim.StackItem(originalItemInstance(piece, nil, tables...), uint32(piece.Stack)))
+			carry.OrderedStacks = append(carry.OrderedStacks, sim.StackItem(originalItemInstance(piece, nil, table), uint32(piece.Stack)))
 		}
 		for _, p := range packed {
 			carry.OrderedStacks = append(carry.OrderedStacks, sim.StackItem(p.item, uint32(p.count)))

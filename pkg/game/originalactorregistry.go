@@ -349,7 +349,7 @@ func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, ta
 		if a.Character.Basis == nil {
 			return fmt.Errorf("original actor %d lacks saved basis", a.ArchiveIndex)
 		}
-		basis := originalActorBasis(a.Character.Basis)
+		basis := originalActorBasis(a.Character.Basis, table)
 		basis.TypeID = typeID
 		load := originalActorLoad(a.Character.LoadState, int32(int16(basis.Stats[4])))
 		if load == nil {

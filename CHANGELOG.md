@@ -45,6 +45,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Cancel in the connection windows of a network game, and a refused join, now stop the menu music until you are back in the main menu, as in the original.
 - [BASE] The documents page turns and closes without a click sound, as in the original.
 - [BASE] If you had just armed an order when the shop on the map opened, the order is cancelled and the units you had selected stay selected beside your hero.
+- [ROM2] A save whose skill level had fallen behind its experience now loads with the level the experience gives. Before, it came back one level too high.
 
 ### For map makers and modders
 
@@ -62,6 +63,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A picture of a building, hero body, doll or speaker stays in the mod while another entry names it in other letter case. Before, removing or replacing one entry's picture deleted the file of both.
 - [BASE] Undo and Redo in the File menu of the map editor work in the mod window with no map open, as Ctrl+Z and Ctrl+Y do. Before, the rows were grey.
 - [BASE] When the first save of a new mod fails with no map open, the map editor now says that the save failed and keeps your work in a recovery copy.
+- [ROM2] The price a mod gives an item now holds in the shops: the item is offered, shown and sold at it. Before, the shop took the price the game works out from the item's kind and material.
+- [ROM2] A weapon a mod adds now stands on the shelf with the weapons of its kind. Before, it stood last, among the staves.
+- [BASE] The script action that hands an item from one unit to another, or takes it off a body, now finds a thing a mod made. Before, it did nothing for such a thing.
+- [BASE] A sight above 255 cells that a mod gives now stops at 255, when the unit enters the map and after a change of dress. Before, a unit that entered with 300 saw only 44 cells.
+- [BASE] `off = false` is now read in the mission and character files too: it brings back a mission or a character an earlier mod switched off. Before, the mod was refused.
 
 ## 0.179.0
 

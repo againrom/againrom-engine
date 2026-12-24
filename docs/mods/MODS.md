@@ -1776,7 +1776,7 @@ add a mission; see Campaign flow below.
 | `road-from` | optional, first game; a mission number, positive and other than the row's own: forces the road origin of the mission to that mission's point for the whole party, whatever the party members' locations say (see The road to a mission) |
 | `route_color` | optional, both games; a palette name, `"road"`, `"red"`, `"blue"`, `"green"`, `"cyan"`, `"violet"`, `"orange"`, `"white"` or `"magenta"`: the colour of the road to the mission on the world map. No RGB value is read (see Road colours) |
 | `map-point` | optional; the mission's world-map point, written as a town's `map-point` (see Towns): `{ object = n }`, `{ record = true }` or `{ point = [x, y], rect = [x, y, w, h] }`. A mission the install's registry places keeps the registry's point |
-| `off` | `true` switches off the mission of `number` another mod declares; the table holds only `number`, `off` and `kind` |
+| `off` | `true` switches off the mission of `number` another mod declares; the table then holds only `number`, `off` and `kind`. `false` in a whole mission row brings back the number an earlier mod switched off |
 
 `{lang}` in `map` or `texts` becomes the language the game runs in (`en`,
 `ru`). Missions merge by `number`: a mod that loads after another (its
@@ -2442,7 +2442,8 @@ The mod window's Characters page writes `data/characters.toml`.
 A `[[character]]` table with `key` adds a character to the catalog. Its keys
 are `key` (1 to 32 of a-z, 0-9 and `_`, starting with a letter; not `npc<n>`), `row` (a definition
 row, or a family of tier rows), `name` (a text key of the mod) and `face`.
-`off = true`, alone with `key`, switches a mod's character off. Characters
+`off = true`, alone with `key`, switches a mod's character off; `off = false`, alone or with
+other keys, brings back one an earlier mod switched off. Characters
 merge by `key` the way missions merge by `number`. A `[[character]]` table
 with `target` edits definition rows as before. Every operation applies in
 load order, including family and individual-row edits that overlap. No

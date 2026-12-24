@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/itempkt"
 	"againrom/pkg/sim"
 )
@@ -96,6 +97,53 @@ func TestShownPriceKeepsTheServerPriceWithEffects(t *testing.T) {
 	it.Effects = []sim.ItemEffect{{Kind: 5, Operand: 1}}
 	if got := tb.ShownPrice(it); got != 50 {
 		t.Fatalf("effect price %d", got)
+	}
+}
+
+// pricedRows are rows a mod prices one pair of.
+type pricedRows struct {
+	fixtureRows
+	row, price int
+}
+
+func (c pricedRows) PairNumbers(row, shape, material int) data.PairNumbers {
+	if row != c.row || shape != 0 || material != 1 {
+		return data.PairNumbers{}
+	}
+	p := int32(c.price)
+	return data.PairNumbers{Price: &p}
+}
+
+// TestAModsWeaponKeepsItsPriceAndItsPlace: a pair a mod prices is admitted,
+// sold and shown at that price, and a weapon row past the shipped ones stands
+// with its attack type's kind.
+func TestAModsWeaponKeepsItsPriceAndItsPlace(t *testing.T) {
+	tb := sortTables()
+	axe := equipmentRow(100, 1, 1)
+	axe[colAttack] = data.SkillAxe
+	word := []byte{1 << 1, 0}
+	tb.Weapons = pricedRows{row: 28, price: 700, fixtureRows: fixtureRows{n: 29,
+		params: map[int][]int32{1: equipmentRow(100, 1, 1), 7: equipmentRow(100, 1, 1), 28: axe},
+		raw:    map[int][]byte{1: word, 7: word, 28: word}}}
+	added := Item{Table: Weapon, Row: 28, Material: 1}
+	if got := tb.Price(added); got != 700 {
+		t.Fatalf("price %d, want the mod's 700", got)
+	}
+	admitted := func(low, high int32) bool {
+		c := Category{Min: low, Max: high, Mask: kindWeapon | 1<<classShift | 1<<1}
+		return slices.ContainsFunc(tb.Candidates(c, nil), func(it Item) bool { return it.Row == added.Row })
+	}
+	if admitted(0, 500) || !admitted(600, 800) {
+		t.Fatal("the shop admits the pair by the derived price, not by the mod's")
+	}
+	added.Price = 700
+	if got := tb.ShownPrice(added); got != 700 {
+		t.Fatalf("shown price %d, want 700", got)
+	}
+	shelf := []Item{{Table: Weapon, Row: 7, Material: 1, Price: 100}, added, {Table: Weapon, Row: 1, Material: 1, Price: 100}}
+	tb.Sort(shelf)
+	if shelf[0].Row != 1 || shelf[1].Row != 28 || shelf[2].Row != 7 {
+		t.Fatalf("shelf rows %d %d %d, want the sword, the added axe, the club", shelf[0].Row, shelf[1].Row, shelf[2].Row)
 	}
 }
 

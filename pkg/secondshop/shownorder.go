@@ -43,21 +43,9 @@ func (t Tables) ShownKind(it Item) int {
 	return int(key>>8) & 0xf
 }
 
-func shownGroup(it Item) int {
-	switch r := it.Row & 0x1f; {
-	case r >= 1 && r <= 6:
-		return 1
-	case r >= 18 && r <= 19:
-		return 2
-	case r >= 15 && r <= 17:
-		return 3
-	case r >= 7 && r <= 12:
-		return 5
-	case r >= 20 && r <= 22:
-		return 6
-	default:
-		return 7
-	}
+// shownGroup is a weapon's group; ShelfOrder asks it for no other kind.
+func (t Tables) shownGroup(it Item) int {
+	return data.WeaponShelfGroup(it.Row, param(t.Weapons, it.Row, colAttack))
 }
 
 // Sort orders a received shelf. Magic lists keep equal items in their input
@@ -76,6 +64,6 @@ func (t Tables) shownOrder(list []Item) shopstock.ShelfOrder[Item] {
 			break
 		}
 	}
-	return shopstock.ShelfOrder[Item]{Flag: t.ShownFlag, Kind: t.ShownKind, Group: shownGroup,
+	return shopstock.ShelfOrder[Item]{Flag: t.ShownFlag, Kind: t.ShownKind, Group: t.shownGroup,
 		Price: func(it Item) int64 { return int64(t.ShownPrice(it)) }, CRT: known}
 }

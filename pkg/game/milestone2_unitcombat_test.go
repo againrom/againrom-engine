@@ -7,7 +7,6 @@ import (
 	"slices"
 	"sort"
 
-	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
 )
@@ -241,7 +240,7 @@ func (want unit1158Set) entityDifferences(entities []sim.Entity, state *Snapshot
 			attack, base := bytes.Clone(r.raw["UA6"]), bytes.Clone(r.raw["U114"])
 			for i := 1; i <= 5; i++ {
 				stored := int32(int16(binary.LittleEndian.Uint16(attack[2+2*i:])))
-				fixed := data.RepairSkillLevel(stored, int32(binary.LittleEndian.Uint32(xp[4*i:])))
+				fixed := sim.RepairedSkillLevel(sim.ScriptROM1, sim.Rules{}, stored, int32(binary.LittleEndian.Uint32(xp[4*i:])))
 				if fixed != stored {
 					wasBase := int32(int16(binary.LittleEndian.Uint16(base[2+2*i:])))
 					binary.LittleEndian.PutUint16(attack[2+2*i:], uint16(fixed))

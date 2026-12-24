@@ -34,7 +34,7 @@ func TestSkillRuleThresholds(t *testing.T) {
 // A slot is settled when its level is the one its experience implies: the raise
 // fires only for experience strictly above S(level), one level per award, so a
 // settled slot holds S(level-1) < xp <= S(level) once it has been raised and
-// xp <= S(level) at creation.
+// xp <= S(level) at creation. The second game raises at the next threshold.
 func TestRepairSkillLevelBoundaries(t *testing.T) {
 	cases := []struct{ level, xp, want int32 }{
 		{22, 171859, 55},
@@ -50,8 +50,13 @@ func TestRepairSkillLevelBoundaries(t *testing.T) {
 		{1, 0, 1},
 	}
 	for _, c := range cases {
-		if got := data.RepairSkillLevel(c.level, c.xp); got != c.want {
-			t.Errorf("RepairSkillLevel(%d, %d) = %d, want %d", c.level, c.xp, got, c.want)
+		if got := sim.RepairedSkillLevel(sim.ScriptROM1, sim.Rules{}, c.level, c.xp); got != c.want {
+			t.Errorf("RepairedSkillLevel(%d, %d) = %d, want %d", c.level, c.xp, got, c.want)
+		}
+	}
+	for xp, want := range map[int32]int32{skillRuleS(23) - 1: 22, skillRuleS(23): 23, skillRuleS(54) + 1: 54} {
+		if got := sim.RepairedSkillLevel(sim.ScriptROM2, sim.Rules{}, 22, xp); got != want {
+			t.Errorf("second game: level 22 at %d experience loads as %d, want %d", xp, got, want)
 		}
 	}
 }

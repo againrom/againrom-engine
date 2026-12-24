@@ -4456,7 +4456,6 @@
 "editor.mod.why.nopartykey" = "%v относится к гостевой партии; строка без party играет основной партией со своим кошельком"
 "editor.mod.why.notpng" = "картинка %v не PNG (%v)"
 "editor.mod.why.offalone" = "таблица [[%v]] %v выключена и задает другие ключи; off = true пишется один"
-"editor.mod.why.offfalse" = "off = false ничего не выключает; уберите ключ"
 "editor.mod.why.oneof" = "%v должно быть одним из: %v"
 "editor.mod.why.outside" = "%v стоит вне таблицы; в этом файле бывают таблицы %v"
 "editor.mod.why.packedalready" = "%v уже упакованный мод; упаковать можно папку мода"

@@ -126,7 +126,7 @@ func (w *World) moveBodyGoods(in ScriptInstant, all bool) bool {
 	lost := all && bound > 0 && room >= bound // R2-ENGINE-2344
 	for k := 0; len(stock()) > 0; {
 		if !all {
-			if k = slices.IndexFunc(stock(), func(st ItemStack) bool { return st.Code == in.Item }); k < 0 {
+			if k = slices.IndexFunc(stock(), func(st ItemStack) bool { return w.isScriptItem(st.ItemInstance, in.Item) }); k < 0 {
 				return true
 			}
 		}

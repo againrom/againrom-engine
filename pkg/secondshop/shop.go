@@ -80,13 +80,14 @@ const (
 )
 
 // The data.bin columns the rules read, as parameter-array slots: the price of
-// an equipment row, its body part, its use word, whose bit 0 is the fighter's,
-// a magic item's price, a spell's enchant base and its book price, and an
-// effect's point cost (R2-ENGINE-264, R2-ENGINE-265, R2-ENGINE-267,
+// an equipment row, its body part, a weapon's attack type and its use word,
+// whose bit 0 is the fighter's, a magic item's price, a spell's enchant base
+// and its book price, and an effect's point cost (R2-ENGINE-264, R2-ENGINE-265, R2-ENGINE-267,
 // R2-ENGINE-327, R2-ENGINE-710, R2-ENGINE-711).
 const (
 	colPrice     = 2
 	colPart      = 4
+	colAttack    = 5
 	colWeaponUse = 15
 	colMagic     = 0
 	colEnchant   = 20
@@ -189,10 +190,12 @@ func (t Tables) equipment(k Kind) Collection {
 }
 
 // basePrice is column2 x material factor x class factor through the shared
-// item price formula: the product truncated, and rounded to the unit price.
+// item price formula: the product truncated, and rounded to the unit price. A
+// price a mod gives the pair stands for both, as in the first game's pool.
 func (t Tables) basePrice(it Item) (value, price int32) {
 	p, shape, material := param(t.equipment(it.Table), it.Row, colPrice), factor(t.Shapes, it.Class, factorPrice), factor(t.Materials, it.Material, factorPrice)
-	return shopstock.ScaledValue(p, shape, material), shopstock.ScaledPrice(p, shape, material)
+	own := data.PairOf(t.equipment(it.Table), it.Row, it.Class, it.Material)
+	return own.PriceOr(shopstock.ScaledValue(p, shape, material)), own.PriceOr(shopstock.ScaledPrice(p, shape, material))
 }
 
 // Part is an equipment row's body part, the item code's slot field.

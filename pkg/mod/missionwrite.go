@@ -159,6 +159,9 @@ func missionPairs(m Mission) ([]missionPair, error) {
 		}
 		p = append(p, missionPair{"adjust", v})
 	}
+	if m.OffLine != 0 {
+		p = append(p, missionPair{OffField, "false"})
+	}
 	return p, firstErr
 }
 
