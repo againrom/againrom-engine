@@ -250,6 +250,8 @@
 # the two games' worlds differ at a turn (%d); a join's refusals.
 "session.net.left" = "Другой игрок покинул игру."
 "session.net.lost" = "Связь с другим игроком потеряна."
+# No turn comes from the other player.
+"session.net.waits" = "Ждём другого игрока..."
 # The host put a player out: what that player reads, and the others (%s is his name).
 "session.net.kicked" = "Хозяин игры отключил вас."
 "session.net.removed" = "Хозяин отключил игрока %s."

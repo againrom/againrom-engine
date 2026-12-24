@@ -90,6 +90,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A save made while a unit still fights and its next victim has already fallen opens again. Before, it was written and then would not load.
 - [ROM1] A town save that names no map, as some saves of the original do, can be saved again.
 - [BASE] The Load window lists a damaged save too, and choosing it says what is wrong. Before, it was left out without a word. A save that lost its end still opens where it can, and the game says that the progress of the campaign is not restored. The reason a save does not open is now told in plain words, in the language of the game.
+- [BASE] When the line to the other player stands still, both players now read that the game waits, and after 25 seconds of silence the line counts as lost: the host plays on alone. Before, the map could stand without a word and without an end.
+- [BASE] A player on a slow line, even one of 3 KB a second, can now enter a large running map. Before, the line was dropped while the map was sent.
+- [BASE] The host's connection window now stays open when the other player leaves it, when his version or mods differ, or when something that is no game calls the port; the host reads why a player went. Before, the window closed and the game had to be made anew.
 
 ### For map makers and modders
 

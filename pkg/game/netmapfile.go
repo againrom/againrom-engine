@@ -107,8 +107,8 @@ func (g *netGame) peerHolds() bool {
 }
 
 func (g *netGame) sendFile(m NetMapFile) {
-	if err := g.t.Send(TurnPacket{Gen: g.gen, Player: g.slot(), File: &m}); err != nil {
-		g.refuse(g.f.Words.Engine.Text("session.net.lost"))
+	if err := g.t.answer(TurnPacket{Gen: g.gen, Player: g.slot(), File: &m}); err != nil {
+		g.part(g.endLine(SessionLost))
 	}
 }
 
@@ -164,10 +164,11 @@ func (g *netGame) takeFile(m NetMapFile) {
 		switch {
 		case m.Held:
 			g.held = m
-		case m.Name == g.self.Map && m.Sum == g.self.MapSum:
+		case m.Name == g.self.Map && m.Sum == g.self.MapSum && g.t.asks(m):
 			part, ok := g.f.mapPart(m, g.self)
 			if !ok {
-				g.refuseMap(m.Name, errNoSessionMap)
+				_ = g.t.Send(TurnPacket{Gen: g.gen, Player: g.slot(), End: SessionNoMap})
+				g.part(fmt.Sprintf(g.f.Words.Engine.Text("connect.nomap"), m.Name))
 				return
 			}
 			g.sendFile(part)
@@ -220,7 +221,7 @@ func (g *netGame) takeWorld(m NetMapFile) {
 		}
 	}
 	if world == nil {
-		g.refuse(g.f.Words.Engine.Text("session.net.lost"))
+		g.refuse(g.endLine(SessionLost))
 		return
 	}
 	g.world = nil

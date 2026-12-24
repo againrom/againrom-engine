@@ -431,20 +431,20 @@ func TestLockstepReportsFirstDivergedTurn(t *testing.T) {
 		if err != nil {
 			t.Fatalf("a character file of %d bytes: %v", netCharacterLimit, err)
 		}
-		if pkt, err := readNetFrame(bytes.NewReader(frame)); err != nil || len(pkt.Start.Character) != netCharacterLimit {
+		if pkt, _, err := readNetFrame(bytes.NewReader(frame)); err != nil || len(pkt.Start.Character) != netCharacterLimit {
 			t.Fatalf("read back: %v", err)
 		}
 		deal := TurnPacket{Trades: map[uint32]sim.TradeDeal{1: {Learned: []uint16{26}, Drunk: []sim.ItemStack{sim.StackItem(sim.PlainItem(0x0e04), 1)}}}}
 		if dealFrame, err := encodeNetFrame(deal); err != nil {
 			t.Fatal(err)
-		} else if got, err := readNetFrame(bytes.NewReader(dealFrame)); err != nil || !reflect.DeepEqual(got.Trades[1].Learned, []uint16{26}) || len(got.Trades[1].Drunk) != 1 {
+		} else if got, _, err := readNetFrame(bytes.NewReader(dealFrame)); err != nil || !reflect.DeepEqual(got.Trades[1].Learned, []uint16{26}) || len(got.Trades[1].Drunk) != 1 {
 			t.Fatalf("a deal's learned spells and drunk potions over the wire: %+v / %v", got.Trades, err)
 		}
 		tampered := strings.Replace(string(frame[4:]), `"Character":"`, `"Character":"AAAA`, 1)
 		if _, err := decodeNetFrame([]byte(tampered)); err == nil {
 			t.Fatal("a session start with an oversized character file was read")
 		}
-		if _, err := readNetFrame(bytes.NewReader([]byte{0x7f, 0xff, 0xff, 0xff})); err == nil {
+		if _, _, err := readNetFrame(bytes.NewReader([]byte{0x7f, 0xff, 0xff, 0xff})); err == nil {
 			t.Fatal("a frame over its bound was read")
 		}
 
@@ -474,7 +474,7 @@ func TestLockstepReportsFirstDivergedTurn(t *testing.T) {
 			t.Fatal("oversized chat sender was encoded")
 		}
 		for i := range netChatHistoryLimit + 5 {
-			t1.queue(TurnPacket{Chat: &NetChat{Sender: "G", Text: strconv.Itoa(i)}})
+			t1.queue(TurnPacket{Chat: &NetChat{Sender: "G", Text: strconv.Itoa(i)}}, 0)
 		}
 		if queued := t1.takeChats(); len(queued) != netChatHistoryLimit {
 			t.Fatalf("queued chat count = %d, want %d", len(queued), netChatHistoryLimit)

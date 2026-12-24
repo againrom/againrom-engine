@@ -42,7 +42,8 @@ const (
 	newPlayerLine = 204
 )
 
-// netGuestWait bounds the silence of a player at the door before he has the map.
+// netGuestWait bounds the silence of a player at the door before he has the map,
+// and in the host's window before he says who he is.
 var netGuestWait = netJoinWait
 
 // netDoor is where a host takes players, from Create to his leave.
@@ -144,13 +145,18 @@ func (n *netSeat) pollDoor(mw *mapWorld) {
 		if g.held {
 			break
 		}
-		g.by = time.Now().Add(netGuestWait)
 		if p.File.Held {
 			if g.held = p.File.Name == n.self.Map && p.File.Sum == n.self.MapSum; g.held {
 				g.by = time.Now().Add(netSeatWait)
 			}
+		} else if !g.t.asks(*p.File) {
+			continue
 		} else if part, ok := n.f.mapPart(*p.File, n.self); ok {
-			_ = g.t.Send(TurnPacket{Gen: n.gen, Player: n.local, File: &part})
+			g.by = time.Now().Add(netGuestWait)
+			_ = g.t.answer(TurnPacket{Gen: n.gen, Player: n.local, File: &part})
+		} else {
+			g.by = time.Time{} // no player asks for that
+			break
 		}
 	}
 	late := time.Now().After(g.by)

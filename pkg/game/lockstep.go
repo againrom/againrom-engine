@@ -21,6 +21,9 @@ const (
 	// LockstepHashInterval is the turn boundary interval at which each peer
 	// records World.Hash() for lockstep agreement checking.
 	LockstepHashInterval = 8
+
+	// netWaitLine is how long the turns stand before the player is told.
+	netWaitLine = 2 * time.Second
 )
 
 // TurnPacket is the one packet type exchanged between lockstep peers: one
@@ -383,6 +386,8 @@ type turnSchedule struct {
 	enterTurn uint64
 	level     bool
 	unsent    []sim.Command
+	// waitLine is when the player is told next that the turns stand.
+	waitLine time.Time
 }
 
 func newTurnSchedule(localSlot uint32, players []uint32, transport TurnTransport, gen ...uint32) (*turnSchedule, error) {
@@ -481,6 +486,9 @@ func (s *turnSchedule) take(pkts []TurnPacket) {
 		if pkt.Enter && pkt.Player != s.host {
 			s.level = true
 			continue
+		}
+		if pkt.Player != s.host && pkt.Turn > s.nextTurn+2*LockstepCommandDelay {
+			continue // no guest is so far ahead: his turns wait for the host's
 		}
 		// A command for another player's slot is no one's to author.
 		if slices.ContainsFunc(pkt.Commands, func(c sim.Command) bool { return namesPlayer(c) && c.Player != pkt.Player }) {
@@ -764,8 +772,24 @@ func (mw *mapWorld) paceLockstepTo(now time.Time) (ticks, applied int) {
 	} else {
 		mw.lockstep.elapsedUS = turnPeriodUS
 	}
+	mw.tellWait(now, ticks > 0)
 	mw.view.SetPhase(0, mw.clock.Period())
 	return ticks, applied
+}
+
+// tellWait keeps a line on the map while no turn comes from the other player,
+// from netWaitLine on (DIV-7358).
+func (mw *mapWorld) tellWait(now time.Time, ran bool) {
+	s := mw.lockstep
+	switch {
+	case ran || s.end != SessionPlaying || mw.view == nil:
+		s.waitLine = time.Time{}
+	case s.waitLine.IsZero():
+		s.waitLine = now.Add(netWaitLine)
+	case !now.Before(s.waitLine):
+		s.waitLine = now.Add(sessionNoticeLife)
+		mw.view.PostEngineMessage(mw.view.Words().Engine.Text("session.net.waits"), ui.MessageGrey, sessionNoticeLife)
+	}
 }
 
 // pollSession takes the waiting packets and tells why the session ended. It

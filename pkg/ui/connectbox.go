@@ -357,6 +357,10 @@ func (f *flow) pollGame() {
 		f.showConnection(connectClosed)
 		f.enterCharacterOpener(character, l.Open)
 	default:
+		if l.Said != c.lobby.Said {
+			f.sayEngine(l.Said)
+			c.lobby.Said = l.Said
+		}
 		if !slices.Equal(l.Players, c.lobby.Players) || l.Map != c.lobby.Map || l.Ready != c.lobby.Ready || l.Waiting != c.lobby.Waiting || l.Fetch != c.lobby.Fetch {
 			c.lobby = l
 			c.run.Dialog = f.connectionDialog(connectLobby)

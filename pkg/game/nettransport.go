@@ -32,9 +32,11 @@ const (
 	// netExtendedLimit is the same bound of an extended character file; its
 	// text form, four bytes for three, fits netFrameLimit.
 	netExtendedLimit = 1 << 19
-	// netWriteWait bounds one write, so a peer that stopped reading ends
-	// the session rather than holding the game.
-	netWriteWait = 10 * time.Second
+	// netQueueLimit bounds the frames that wait to be taken, in wire bytes: past
+	// it the line is not read, and the peer's own system holds him back.
+	netQueueLimit = 1 << 20
+	// netWritePart is how much of a frame one write takes.
+	netWritePart = 1 << 12
 	// netCloseDrain bounds how long a closed connection keeps reading.
 	netCloseDrain = 2 * time.Second
 	// netChatTextLimit, 255 characters of any width (R2-ENGINE-6121), and
@@ -44,6 +46,21 @@ const (
 	netChatSenderLimit  = 64
 	netChatHistoryLimit = 64
 )
+
+// netSilence bounds the time a peer sends nothing or takes nothing of a write:
+// then the line is lost. A line with nothing to say sends a beat each netBeat,
+// so a player who only stands or loads is not silent (DIV-7358).
+var netSilence, netBeat = 25 * time.Second, 5 * time.Second
+
+// netQueue are packets that wait to be taken and their bytes on the wire.
+type netQueue struct {
+	pkts []TurnPacket
+	size int
+}
+
+func (q *netQueue) add(pkt TurnPacket, size int) {
+	q.pkts, q.size = append(q.pkts, pkt), q.size+size
+}
 
 // netTransport is the TurnTransport over one TCP connection between the
 // host and the joined peer. Each packet is one frame: a four-byte
@@ -60,11 +77,15 @@ type netTransport struct {
 	closing       bool
 	wake, written chan struct{}
 
-	turns  []TurnPacket
-	starts []TurnPacket
-	chats  []TurnPacket
-	files  []TurnPacket
-	err    error
+	turns, starts, files netQueue
+	chats                []TurnPacket
+	// room tells the reader that packets were taken.
+	room *sync.Cond
+	err  error
+	// silence and beat are netSilence and netBeat as the line was opened.
+	silence, beat time.Duration
+	// asked is the map file the peer is sent, up to its Offset.
+	asked NetMapFile
 }
 
 // netFrame is a packet on the wire: the item marks JSON cannot see in a
@@ -80,7 +101,8 @@ func newNetTransport(conn net.Conn) *netTransport {
 		_ = tcp.SetKeepAliveConfig(net.KeepAliveConfig{Enable: true, Idle: 10 * time.Second, Interval: 5 * time.Second, Count: 3})
 		_ = tcp.SetNoDelay(true)
 	}
-	t := &netTransport{conn: conn, wake: make(chan struct{}, 1), written: make(chan struct{})}
+	t := &netTransport{conn: conn, wake: make(chan struct{}, 1), written: make(chan struct{}), silence: netSilence, beat: netBeat}
+	t.room = sync.NewCond(&t.mu)
 	go t.read()
 	go t.write()
 	return t
@@ -89,6 +111,8 @@ func newNetTransport(conn net.Conn) *netTransport {
 // write writes the waiting frames until the connection fails or is closed.
 func (t *netTransport) write() {
 	defer close(t.written)
+	beat := time.NewTicker(t.beat)
+	defer beat.Stop()
 	for {
 		t.mu.Lock()
 		var frame []byte
@@ -104,13 +128,20 @@ func (t *netTransport) write() {
 		}
 		t.mu.Unlock()
 		if frame == nil {
-			<-t.wake
-			continue
+			select {
+			case <-t.wake:
+				continue
+			case <-beat.C:
+				frame, _ = encodeNetFrame(TurnPacket{})
+			}
 		}
-		_ = t.conn.SetWriteDeadline(time.Now().Add(netWriteWait))
-		if _, err := t.conn.Write(frame); err != nil {
-			t.fail(err)
-			return
+		// Each part has its own time, so a slow line may take long for a frame.
+		for part := range slices.Chunk(frame, netWritePart) {
+			_ = t.conn.SetWriteDeadline(time.Now().Add(t.silence))
+			if _, err := t.conn.Write(part); err != nil {
+				t.fail(err)
+				return
+			}
 		}
 	}
 }
@@ -131,21 +162,40 @@ func (t *netTransport) dropParts() {
 }
 
 func (t *netTransport) read() {
-	r := bufio.NewReader(t.conn)
+	r := bufio.NewReader(netLine{t})
 	for {
-		pkt, err := readNetFrame(r)
+		pkt, size, err := readNetFrame(r)
 		if err != nil {
 			t.fail(err)
 			_ = t.conn.Close()
 			return
 		}
-		t.queue(pkt)
+		t.mu.Lock()
+		for t.turns.size+t.starts.size+t.files.size >= netQueueLimit && !t.closing {
+			t.room.Wait()
+		}
+		if !t.closing && (pkt.Player != 0 || pkt.Start != nil || pkt.Chat != nil || pkt.File != nil) {
+			t.queue(pkt, size)
+		}
+		t.mu.Unlock()
 	}
 }
 
-func (t *netTransport) queue(pkt TurnPacket) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
+// netLine reads the connection and gives a silent peer netSilence; a closed one
+// keeps the deadline Close set.
+type netLine struct{ t *netTransport }
+
+func (l netLine) Read(b []byte) (int, error) {
+	l.t.mu.Lock()
+	if !l.t.closing {
+		_ = l.t.conn.SetReadDeadline(time.Now().Add(l.t.silence))
+	}
+	l.t.mu.Unlock()
+	return l.t.conn.Read(b)
+}
+
+// queue puts pkt of size bytes with its kind; the caller holds mu.
+func (t *netTransport) queue(pkt TurnPacket, size int) {
 	switch {
 	case pkt.Chat != nil:
 		if len(t.chats) >= netChatHistoryLimit {
@@ -154,11 +204,11 @@ func (t *netTransport) queue(pkt TurnPacket) {
 			t.chats = append(t.chats, pkt)
 		}
 	case pkt.File != nil:
-		t.files = append(t.files, pkt)
+		t.files.add(pkt, size)
 	case pkt.Start != nil:
-		t.starts = append(t.starts, pkt)
+		t.starts.add(pkt, size)
 	default:
-		t.turns = append(t.turns, pkt)
+		t.turns.add(pkt, size)
 	}
 }
 
@@ -183,7 +233,9 @@ func (t *netTransport) Send(pkt TurnPacket) error {
 		if err != nil {
 			return err
 		}
-		t.queue(own)
+		t.mu.Lock()
+		t.queue(own, 0)
+		t.mu.Unlock()
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -201,29 +253,40 @@ func (t *netTransport) Send(pkt TurnPacket) error {
 
 // Drain returns the waiting turn packets in arrival order.
 func (t *netTransport) Drain() []TurnPacket {
+	return t.takeAll(&t.turns)
+}
+
+// takeAll empties q and lets the reader go on.
+func (t *netTransport) takeAll(q *netQueue) []TurnPacket {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	out := t.turns
-	t.turns = nil
+	out := q.pkts
+	*q = netQueue{}
+	t.room.Signal()
 	return out
 }
 
 // takeStarts returns the waiting session starts in arrival order.
 func (t *netTransport) takeStarts() []TurnPacket {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	out := t.starts
-	t.starts = nil
-	return out
+	return t.takeAll(&t.starts)
 }
 
 // takeFiles returns the waiting map file packets in arrival order.
 func (t *netTransport) takeFiles() []TurnPacket {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	out := t.files
-	t.files = nil
-	return out
+	return t.takeAll(&t.files)
+}
+
+// asks reports a request m that goes on where the peer's last answer ended or
+// names another file. Each part is sent once, so no peer has a file read and
+// sent without an end.
+func (t *netTransport) asks(m NetMapFile) bool {
+	return m.Name != t.asked.Name || m.Sum != t.asked.Sum || m.Offset >= t.asked.Offset
+}
+
+// answer sends the peer the part he asked for.
+func (t *netTransport) answer(pkt TurnPacket) error {
+	t.asked = NetMapFile{Name: pkt.File.Name, Sum: pkt.File.Sum, Offset: pkt.File.Offset + len(pkt.File.Data)}
+	return t.Send(pkt)
 }
 
 // takeChats returns the waiting chat packets in arrival order.
@@ -275,7 +338,7 @@ func drainChats(t chatCarrier, self uint32) []chatLine {
 func (t *netTransport) startAfter(gen uint32) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return slices.ContainsFunc(t.starts, func(p TurnPacket) bool { return p.Start.Gen > gen })
+	return slices.ContainsFunc(t.starts.pkts, func(p TurnPacket) bool { return p.Start.Gen > gen })
 }
 
 // takePeerEnd drops turn packets from older generations and answers why the
@@ -286,9 +349,9 @@ func (t *netTransport) startAfter(gen uint32) bool {
 func (t *netTransport) takePeerEnd(gen, self uint32) SessionEnd {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	kept := t.turns[:0]
+	kept := t.turns.pkts[:0]
 	end := SessionPlaying
-	for _, p := range t.turns {
+	for _, p := range t.turns.pkts {
 		if p.Gen < gen {
 			continue
 		}
@@ -301,7 +364,10 @@ func (t *netTransport) takePeerEnd(gen, self uint32) SessionEnd {
 		}
 		kept = append(kept, p)
 	}
-	t.turns = kept
+	if t.turns.pkts = kept; len(kept) == 0 {
+		t.turns.size = 0
+		t.room.Signal()
+	}
 	return end
 }
 
@@ -335,6 +401,7 @@ func (t *netTransport) Err() error {
 func (t *netTransport) Close() error {
 	t.mu.Lock()
 	t.closing = true
+	t.room.Signal()
 	t.mu.Unlock()
 	t.fail(net.ErrClosed)
 	select {
@@ -390,20 +457,22 @@ func encodeNetFrame(pkt TurnPacket) ([]byte, error) {
 	return append(binary.BigEndian.AppendUint32(make([]byte, 0, 4+len(body)), uint32(len(body))), body...), nil
 }
 
-func readNetFrame(r io.Reader) (TurnPacket, error) {
+// readNetFrame is the next packet on r and its bytes on the wire.
+func readNetFrame(r io.Reader) (TurnPacket, int, error) {
 	var head [4]byte
 	if _, err := io.ReadFull(r, head[:]); err != nil {
-		return TurnPacket{}, err
+		return TurnPacket{}, 0, err
 	}
 	n := binary.BigEndian.Uint32(head[:])
 	if n > netFrameLimit {
-		return TurnPacket{}, fmt.Errorf("a packet of %d bytes is larger than %d", n, netFrameLimit)
+		return TurnPacket{}, 0, fmt.Errorf("a packet of %d bytes is larger than %d", n, netFrameLimit)
 	}
 	body := make([]byte, n)
 	if _, err := io.ReadFull(r, body); err != nil {
-		return TurnPacket{}, err
+		return TurnPacket{}, 0, err
 	}
-	return decodeNetFrame(body)
+	pkt, err := decodeNetFrame(body)
+	return pkt, len(head) + len(body), err
 }
 
 func decodeNetFrame(body []byte) (TurnPacket, error) {

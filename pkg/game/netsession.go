@@ -283,6 +283,8 @@ type netGame struct {
 	peer       *SessionStart
 	open       ui.MapOpener
 	refused    string
+	// said is why the last player at the host's window went.
+	said string
 	// rules are the host's session rules; next is the map the host's game
 	// starts by itself once the other player answers.
 	rules sessionRules
@@ -290,8 +292,8 @@ type netGame struct {
 	// kept is a connection that played a map before.
 	kept bool
 	// held is the map the joined player told the host he has, fetch the one he
-	// is being sent, world a running map's state; answerBy is when a silent
-	// host is given up.
+	// is being sent, world a running map's state; answerBy is when who says
+	// nothing is given up.
 	held         NetMapFile
 	fetch, world *mapFetch
 	answerBy     time.Time
@@ -370,6 +372,7 @@ func (g *netGame) Lobby() ui.NetLobby {
 	l := ui.NetLobby{
 		Open:       g.open,
 		Refused:    g.refused,
+		Said:       g.said,
 		CurrentMap: g.currentMap,
 		Chat:       g.chatText(),
 		Host:       g.host,
@@ -465,7 +468,7 @@ func (g *netGame) poll() {
 		g.appendChat(line)
 	}
 	if end := g.t.takePeerEnd(g.gen, g.slot()); end != SessionPlaying {
-		g.refuse(sessionEndLine(g.f.Words.Engine, &turnSchedule{end: end}))
+		g.part(g.endLine(end))
 		return
 	}
 	for _, p := range g.t.takeStarts() {
@@ -478,16 +481,16 @@ func (g *netGame) poll() {
 			g.gen, g.self.Gen = st.Gen, st.Gen
 		}
 		if st.Game != g.self.Game {
-			g.refuse(g.f.Words.Engine.Text("connect.othergame"))
+			g.part(g.f.Words.Engine.Text("connect.othergame"))
 			return
 		}
 		if line := g.unlike(st); line != "" {
-			g.refuse(line)
+			g.part(line)
 			return
 		}
 		// The records of an extended character are the mod set's own.
 		if _, err := g.f.decodeCharacter(g.file.row, st.Character); errors.Is(err, ErrModMark) {
-			g.refuse(err.Error())
+			g.part(err.Error())
 			return
 		}
 		g.peer = &st
@@ -506,16 +509,23 @@ func (g *netGame) poll() {
 		}
 	}
 	for _, p := range g.t.takeFiles() {
-		if g.takeFile(*p.File); g.refused != "" || g.open != nil {
+		if g.takeFile(*p.File); g.t == nil || g.refused != "" || g.open != nil {
 			return
 		}
 	}
 	if g.peer == nil && !g.answerBy.IsZero() && time.Now().After(g.answerBy) {
-		g.refuse(fmt.Sprintf(g.f.Words.Engine.Text("connect.unreachable"), netJoinWait))
-		return
+		if !g.host {
+			g.refuse(fmt.Sprintf(g.f.Words.Engine.Text("connect.unreachable"), netJoinWait))
+			return
+		}
+		lost = true
 	}
 	if lost {
-		g.refuse(g.f.Words.Engine.Text("session.net.lost"))
+		line := g.endLine(SessionLost)
+		if g.host && g.peer == nil && !g.kept {
+			line = "" // he never said who he is
+		}
+		g.part(line)
 		return
 	}
 	g.startNext()
@@ -539,9 +549,12 @@ func (g *netGame) startNext() {
 }
 
 func (g *netGame) connected(t *netTransport) {
-	g.t = t
-	if !g.host && !g.kept {
+	g.t, g.said, g.answerBy = t, "", time.Time{}
+	if !g.kept {
 		g.answerBy = time.Now().Add(netJoinWait)
+		if g.host {
+			g.answerBy = time.Now().Add(netGuestWait)
+		}
 	}
 	if err := t.Send(TurnPacket{Player: g.slot(), Start: &g.self}); err != nil {
 		t.fail(err) // the poll reads a waiting refusal first
@@ -578,6 +591,25 @@ func (f *FrontEnd) modDigest() string {
 	return f.Table.Mods.Set.Marked().Digest()
 }
 
+// endLine is why the other player ended the game, in the words of a running map.
+func (g *netGame) endLine(end SessionEnd) string {
+	return sessionEndLine(g.f.Words.Engine, &turnSchedule{end: end})
+}
+
+// part ends the game with the other player for the reason line. The host's own
+// goes on with a free place, and his window shows the line; the joined player's
+// is over (DIV-7357).
+func (g *netGame) part(line string) {
+	if !g.host {
+		g.refuse(line)
+		return
+	}
+	if g.t != nil {
+		_ = g.t.Close()
+	}
+	g.said, g.t, g.peer, g.peerName, g.held, g.kept = line, nil, nil, "", NetMapFile{}, false
+}
+
 func (g *netGame) refuse(line string) {
 	g.refused = line
 	g.Close()
@@ -593,7 +625,7 @@ func (g *netGame) SelectMap(source string) {
 		st := g.self
 		st.Gen, st.Begin = g.gen, false
 		if err := g.t.Send(TurnPacket{Player: g.slot(), Start: &st}); err != nil {
-			g.refuse(g.f.Words.Engine.Text("session.net.lost"))
+			g.part(g.endLine(SessionLost))
 		}
 	}
 }
@@ -623,7 +655,7 @@ func (g *netGame) SendChat(text string) {
 	g.appendChat(line)
 	if g.t != nil {
 		if err := sendChat(g.t, line, g.self.Name); err != nil {
-			g.refuse(g.f.Words.Engine.Text("session.net.lost"))
+			g.part(g.endLine(SessionLost))
 		}
 	}
 }
@@ -656,7 +688,7 @@ func (g *netGame) Start() {
 		st := g.self
 		st.Gen, st.Begin, st.Random = g.gen, true, rs
 		if err := g.t.Send(TurnPacket{Player: g.slot(), Start: &st}); err != nil {
-			g.refuse(g.f.Words.Engine.Text("session.net.lost"))
+			g.part(g.endLine(SessionLost))
 			return
 		}
 	}

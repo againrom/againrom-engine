@@ -469,7 +469,8 @@ type NetGame interface {
 // in slot order with LocalSlot the local index; Chat are the chat lines;
 // Host says whether this player chooses; Ready when the host may start, and
 // Waiting while the joined player lacks the map; Fetch tells him it comes;
-// Open, when set, the map both enter; Refused, when set, why the game ended.
+// Open, when set, the map both enter; Refused, when set, why the game ended;
+// Said, on the host, why the last player who came is gone.
 type NetLobby struct {
 	Map        string
 	Selected   string
@@ -483,6 +484,7 @@ type NetLobby struct {
 	Fetch      string
 	Open       MapOpener
 	Refused    string
+	Said       string
 }
 
 // SetCharacterPage installs a game's character role data.

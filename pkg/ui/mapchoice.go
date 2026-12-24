@@ -432,11 +432,15 @@ func (f *flow) pollMapChoice() bool {
 	if l.Fetch != m.lobby.Fetch {
 		f.sayEngine(l.Fetch)
 	}
+	if l.Said != m.lobby.Said {
+		f.sayEngine(l.Said)
+	}
+	left := len(l.Players) < len(m.lobby.Players)
 	m.lobby = l
 	m.currentMap = l.CurrentMap
 	m.setPlayers(l.Players, l.LocalSlot)
 	m.setChat(l.Chat)
-	if changedCurrent || fetched || peerNow && !m.hadPeer {
+	if changedCurrent || fetched || left || peerNow && !m.hadPeer {
 		m.hadPeer = peerNow
 		sel := l.Selected
 		if l.Host && f.loadList != nil {
