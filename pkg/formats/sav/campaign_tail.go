@@ -264,7 +264,6 @@ type tailVoice interface {
 	markerLength(i int, n uint32, remaining int) error
 	markerText(i int, text []byte) error
 	markerTail(c *bytecursor.Cursor, i int, tail *[8]byte) error
-	consumed(at, total int) error
 }
 
 type cityTailVoice struct{}
@@ -361,10 +360,6 @@ func (cityTailVoice) markerTail(c *bytecursor.Cursor, i int, tail *[8]byte) erro
 	}
 	copy(tail[:], b)
 	return nil
-}
-
-func (cityTailVoice) consumed(at, total int) error {
-	return fmt.Errorf("sav: city campaign consumed %d of %d bytes", at, total)
 }
 
 func tailCeiling(site tailSite) uint32 {
@@ -483,8 +478,4 @@ func (campaignTailVoice) markerTail(c *bytecursor.Cursor, _ int, tail *[8]byte) 
 		binary.LittleEndian.PutUint32(tail[4*field:], v)
 	}
 	return nil
-}
-
-func (campaignTailVoice) consumed(at, total int) error {
-	return fmt.Errorf("sav: campaign record consumed %d of %d bytes", at, total)
 }

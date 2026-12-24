@@ -123,7 +123,7 @@ Paths are relative to the repository root. A `*` stands for the rest of a file n
 | Mission view | `pkg/ui/viewer.go`, `overlay.go`, `fog.go`, `shadow.go`, `minimap*.go`, `pkg/render/terrain`, `pkg/render/camera` |
 | Playable map assembly | `pkg/mapload` |
 | Mission panels and HUD | `pkg/ui/panel.go`, `command*.go`, `inventory.go`, `spellbook.go`, `hud.go`, `characterpane.go`, `readout.go` |
-| Input and cursors | `pkg/ui/missioninput.go`, `pkg/ui/cursor*.go`, `pkg/ui/heldkey`, `pkg/ui/systemclick`, `pkg/game/cursorregistry.go` |
+| Input and cursors | `pkg/ui/missioninput.go`, `pkg/ui/cursor*.go`, `pkg/ui/heldkey`, `pkg/ui/systemclick`, `pkg/ui/soundoutput`, `pkg/game/cursorregistry.go` |
 | Widgets | `pkg/ui/widget*.go`, `pkg/ui/widgetkit`, `pkg/render/latch` |
 | Text and fonts | `pkg/render/text`, `pkg/render/textfit`, `pkg/render/textsmooth`, `pkg/ui/linebreak.go`, `pkg/words` |
 | Frame and window scale | `pkg/render/frame`, `pkg/render/catmullrom`, `pkg/ui/windowmode.go` |

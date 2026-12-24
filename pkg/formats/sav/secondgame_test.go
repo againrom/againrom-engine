@@ -133,12 +133,13 @@ func TestSecondTailReadsEachPartToTheEnd(t *testing.T) {
 
 func TestSecondTailRefusesATailThatDoesNotTile(t *testing.T) {
 	good := secondTownTail().bytes()
-	if _, err := parseSecondTail(good); err != nil {
+	want, err := parseSecondTail(good)
+	if err != nil {
 		t.Fatalf("control: %v", err)
 	}
 	long := append(append([]byte(nil), good...), 0)
-	if _, err := parseSecondTail(long); err == nil || !strings.Contains(err.Error(), "ends at") {
-		t.Fatalf("one byte past the buffers: %v", err)
+	if got, err := parseSecondTail(long); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("one byte past the buffers changed the tail: %v", err)
 	}
 	if _, err := parseSecondTail(good[:len(good)-1]); err == nil || !strings.Contains(err.Error(), "overruns") {
 		t.Fatalf("one byte short: %v", err)

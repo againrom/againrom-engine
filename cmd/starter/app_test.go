@@ -18,6 +18,7 @@ import (
 type fakes struct {
 	started    [][]string // exe followed by args
 	startErr   error
+	failLine   string // the last error line of a game that ends at once
 	ran        [][]string
 	runOut     map[string]string // by first argument
 	runErr     error
@@ -31,7 +32,10 @@ func (f *fakes) deps() deps {
 			f.ran = append(f.ran, append([]string{exe}, args...))
 			return f.runOut[args[len(args)-1]], f.runErr
 		},
-		start: func(exe string, args []string) error {
+		start: func(exe string, args []string, failed func(line string)) error {
+			if f.failLine != "" {
+				failed(f.failLine)
+			}
 			f.started = append(f.started, append([]string{exe}, args...))
 			return f.startErr
 		},
@@ -303,6 +307,14 @@ func TestPlayStartsTheGameWithTheExactArgumentList(t *testing.T) {
 	if a.closing || a.statusBad {
 		t.Fatalf("closing=%v status %q", a.closing, a.status)
 	}
+	// A game that ends with an error says so in the status line.
+	r.fakes.failLine = "againrom: no picture"
+	do(t, a, action{kind: aPlay})
+	a.poll()
+	if !a.statusBad || a.status != "the program ended with an error: againrom: no picture" {
+		t.Fatalf("status %q bad=%v", a.status, a.statusBad)
+	}
+	r.fakes.failLine = ""
 	a.s.CloseOnPlay = true
 	do(t, a, action{kind: aPlay})
 	if !a.closing {

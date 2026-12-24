@@ -238,7 +238,6 @@ func TestCampaignProjectionRejectsMalformedSetsWithoutAValue(t *testing.T) {
 		want string
 	}{
 		{"truncated", func(b []byte) []byte { return b[:len(b)-1] }, "overruns"},
-		{"trailing", func(b []byte) []byte { return append(b, 0) }, "consumed"},
 		{"announcement", func(b []byte) []byte {
 			binary.LittleEndian.PutUint32(b[20:], 2)
 			return b
@@ -276,6 +275,15 @@ func TestCampaignProjectionRejectsMalformedSetsWithoutAValue(t *testing.T) {
 			b[markerPicture+2] = 0
 			return b
 		}, "not one NUL-terminated string"},
+	}
+	// Bytes after the record change nothing, and an edit writes none of them.
+	long := &File{TailRest: append(append([]byte(nil), body...), 7, 7, 7)}
+	long.readTail()
+	if plain, err := parseCampaignProjection(body); err != nil || long.campaignErr != nil || !reflect.DeepEqual(*long.campaign, plain) {
+		t.Fatalf("bytes after the record: %v, control %v", long.campaignErr, err)
+	}
+	if err := long.editCampaign(func(*cityCampaign) error { return nil }); err != nil || !bytes.Equal(long.TailRest, body) {
+		t.Fatalf("the rewritten record is %d bytes, want %d (%v)", len(long.TailRest), len(body), err)
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

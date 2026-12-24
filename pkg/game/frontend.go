@@ -1086,6 +1086,7 @@ func (f *FrontEnd) App(title string) *ui.App {
 	// the player there is the campaign reaching its own town boundary, and
 	// nothing else.
 	a.SetTown(f.TownScreen())
+	a.SetSoundFault(ui.SoundFault())
 	// THE DOCUMENTS PANEL'S SEAM. The source is a value over this front end and
 	// not over the collection, so the panel reads the collection as it stands
 	// when it opens rather than as it stood here; the art and the font are

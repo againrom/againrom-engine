@@ -531,7 +531,7 @@ func sacksFrom(m *alm.Map, t *Table) ([]sim.Sack, error) {
 	if m == nil {
 		return nil, nil
 	}
-	loot, err := m.Loot()
+	loot, err := m.LinkedLoot()
 	if err != nil {
 		return nil, nil
 	}
@@ -577,7 +577,7 @@ func stockFrom(m *alm.Map, t *Table) ([]ownedStock, error) {
 	if m == nil {
 		return nil, nil
 	}
-	loot, err := m.Loot()
+	loot, err := m.LinkedLoot()
 	if err != nil {
 		return nil, nil
 	}

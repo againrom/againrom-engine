@@ -31,6 +31,24 @@ func TestMenuEscapeFollowsTheMenuTable(t *testing.T) {
 		a := NewApp("t", c.assets, appRows(1), okLoader(t))
 		a.Layout(640, 480)
 		a.SetHallOfFame(hall)
+		// The notice of a missing sound device takes Escape and Enter first,
+		// and the menu behind it opens nothing.
+		a.flow.menuFont = gameMenuTestFont()
+		plain, _, err := a.HeadlessPicture(HeadlessRequest{Part: HeadlessPartFrame})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, in := range []appInput{{Escape: true, AnyKey: true}, {Enter: true, AnyKey: true}} {
+			a.SetSoundFault(errNoSoundDevice)
+			clickButton(a, buttonOf(t, c.assets, menu.ActionHallOfFame), now)
+			noticed, _, err := a.HeadlessPicture(HeadlessRequest{Part: HeadlessPartFrame})
+			if err != nil || a.Screen() != ScreenMenu || a.flow.menuBox == nil || string(noticed.Pix) == string(plain.Pix) {
+				t.Fatalf("%s: the notice is not over the menu (%v, %v)", c.name, a.Screen(), err)
+			}
+			if a.step(in, now) || a.Screen() != ScreenMenu || a.flow.menuBox != nil {
+				t.Errorf("%s: %+v did not close the notice alone", c.name, in)
+			}
+		}
 		if exit := a.step(appInput{Escape: true, AnyKey: true}, now); exit != c.menuExits || a.Screen() != ScreenMenu {
 			t.Errorf("%s: Escape on the menu exits %v on %v, want exit %v", c.name, exit, a.Screen(), c.menuExits)
 		}

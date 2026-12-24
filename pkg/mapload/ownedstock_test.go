@@ -106,6 +106,44 @@ func TestOwnedStockOfARepeatedUnitNumberGoesToTheLaterUnit(t *testing.T) {
 	}
 }
 
+// A unit's own loot link takes the record whatever owner its head names, a
+// ground record's 0 too; of two units naming one record the later has it, and
+// a link past the records names none (ALM-LINK-321, R2-ASSET-119).
+func TestAUnitsLootLinkOutranksTheRecordsOwner(t *testing.T) {
+	for _, g := range []base.Game{base.GameROM1, base.GameROM2} {
+		edition := g.Edition()
+		table := wearTable([]string{"Sword"}, wearWeapons(), wearShields(), wearArmors())
+		table.Edition = &edition
+		for _, c := range []struct {
+			links  [2]uint32
+			owner  uint32
+			gold   [2]uint32
+			ground int
+		}{
+			{links: [2]uint32{0, 0}, owner: 7, gold: [2]uint32{250, 0}},
+			{links: [2]uint32{0, 1}, owner: 7, gold: [2]uint32{0, 250}},
+			{links: [2]uint32{1, 1}, owner: 7, gold: [2]uint32{0, 250}},
+			{links: [2]uint32{1, 0}, owner: 0, gold: [2]uint32{250, 0}},
+			{links: [2]uint32{2, 0xffffffff}, owner: 0, ground: 1},
+		} {
+			m := humanMap()
+			m.Units[0].UnitID, m.Units[0].LootLink = 7, c.links[0]
+			m.Units = append(m.Units, m.Units[0])
+			m.Units[1].UnitID, m.Units[1].LootLink = 8, c.links[1]
+			m.FormatVersion, m.Meta.Word2C = 990, 1
+			m.LootSection = alm.LootSection{Body: llHead(0, c.owner, 0, 0, 250)}
+			w, err := mapload.FromALMWith(m, table, mapload.DifficultyNormal)
+			if err != nil {
+				t.Fatal(err)
+			}
+			e := w.Entities()
+			if got := [2]uint32{e[0].Purse, e[1].Purse}; got != c.gold || len(w.Sacks()) != c.ground {
+				t.Errorf("%s: links %v, owner %d: purses %v and %d sacks, want %v and %d", g, c.links, c.owner, got, len(w.Sacks()), c.gold, c.ground)
+			}
+		}
+	}
+}
+
 func TestOwnedStockUsesEquipmentDispatchAfterTheRow(t *testing.T) {
 	table := wearTable([]string{"Sword", "Buckler"}, wearWeapons(), wearShields(), wearArmors())
 	pike, err := data.ResolveWeapon("Pike", table.Shapes, table.Materials, table.Weapons)

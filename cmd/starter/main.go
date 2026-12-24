@@ -74,8 +74,8 @@ func realDeps() deps {
 		run: func(exe string, args []string) (string, error) {
 			return launch.For(exe, args).Run(2 * time.Minute)
 		},
-		start: func(exe string, args []string) error {
-			return launch.For(exe, args).Start()
+		start: func(exe string, args []string, failed func(line string)) error {
+			return launch.For(exe, args).StartWatched(failed)
 		},
 		paste:   clipboardText,
 		inspect: installinfo.Inspect,

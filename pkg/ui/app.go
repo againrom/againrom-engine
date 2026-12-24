@@ -1592,7 +1592,7 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		if preCreate {
 			a.preCreateSounds.RequestFor("character-precreate", a.soundPlayer, a.namedSounds(), a.flow.chargen.page().keys.EscapeSound)
 		}
-		if a.escapeStays() {
+		if a.closeMenuBox() || a.escapeStays() {
 			return false
 		}
 		exit := a.leavingShop(a.flow.escape)
@@ -2356,7 +2356,7 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 // Each button does what the menu assets' binding table says; a locked button
 // selects nothing.
 func (a *App) stepMenu(in appInput) (exit bool) {
-	if a.stepModMenu(in) {
+	if a.stepMenuBox(in) || a.stepModMenu(in) {
 		return false
 	}
 	hit := a.buttonAt(in.CursorX, in.CursorY)

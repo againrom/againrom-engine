@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
@@ -8,6 +9,7 @@ import (
 	ebitenaudio "github.com/hajimehoshi/ebiten/v2/audio"
 
 	"againrom/pkg/audio"
+	"againrom/pkg/ui/soundoutput"
 )
 
 // Ebitengine permits one context per process. All independently adjustable
@@ -83,6 +85,12 @@ func openAudioContext() (deviceOutput, error) {
 				audioContextErr = fmt.Errorf("audio: opening the device: %v", r)
 			}
 		}()
+		// The library plays into nothing on a system without a device and
+		// says no word of it, or ends the program at its first update.
+		if !soundoutput.Present() {
+			audioContextErr = errNoSoundDevice
+			return
+		}
 		audioContext = ebitenOutput{ctx: ebitenaudio.NewContext(audio.DeviceRate)}
 	})
 	if audioContextErr != nil {
@@ -92,6 +100,15 @@ func openAudioContext() (deviceOutput, error) {
 		return nil, fmt.Errorf("audio: opening the device returned no context")
 	}
 	return audioContext, nil
+}
+
+// errNoSoundDevice is a system that lists no output device.
+var errNoSoundDevice = errors.New("audio: the system has no output device")
+
+// SoundFault is why this process has no sound device, nil when it has one.
+func SoundFault() error {
+	_, err := openAudioContext()
+	return err
 }
 
 // SoundDeviceState reads actual retained player gains for executable witnesses.

@@ -36,6 +36,7 @@ var HostFileEntries = map[string]string{
 	"pkg/game/routewitness.go os.MkdirTemp":            "developer output: the route witness's scratch folder, removed when it ends",
 	"pkg/game/routewitness.go os.WriteFile":            "developer output: the route witness's route.tsv in the folder the developer names",
 	"pkg/ui/framelog.go os.OpenFile":                   "developer output: the frame timing log appended where the developer's flag names",
+	"pkg/launch/errorline.go os.CreateTemp":            "scratch: the error output of a program the starter started, removed when that program ends or at the next start",
 	"pkg/video/audioprobe_windows_386.go os.WriteFile": "developer output: the audio probe's decoded samples at the path the developer names",
 	"pkg/editorapp/run.go os.WriteFile":                "failure report: the editor's last error line in the profile folder when it has no console, overwritten on each failure",
 }

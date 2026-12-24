@@ -151,16 +151,24 @@ func (v *Viewer) seesOwner(owner uint32) bool {
 // fogGateEntity reports whether a unit at (col,row) owned by owner may be
 // drawn now: one the local participant sees as his own is drawn whatever its
 // cell answers — command reads the same comparison for the arming gate
-// (command.go's canArmAttack) — and every other only while its cell is FogVisible.
+// (command.go's canArmAttack) — and every other only while its cell is in sight.
 func (v *Viewer) fogGateEntity(owner uint32, col, row int) bool {
-	return v.seesOwner(owner) || v.fogAt(col, row) == FogVisible
+	return v.seesOwner(owner) || v.cellInSight(col, row)
 }
 
-// fogGateSack reports whether a ground sack at (col,row) may be drawn now:
-// only while its cell is FogVisible, with no owner to except it — a sack
-// belongs to nobody the way a unit belongs to its owner.
+// fogGateSack reports whether a ground sack at (col,row) may be drawn now: it
+// belongs to nobody, so only its cell answers.
 func (v *Viewer) fogGateSack(col, row int) bool {
-	return v.fogAt(col, row) == FogVisible
+	return v.cellInSight(col, row)
+}
+
+// cellInSight is the one test of a cell in current sight, for what stands on
+// it and for a cast (TERR-DRAWGATE-171, R2-ENGINE-5376, TERR-CLICK-262). The
+// plane holds one state per lattice vertex. The raw pairs of the cell's four
+// corners are ORed and only 0xc000 passes, so an explored corner beside a lit
+// one passes without any corner holding both bits. DIV-3324.
+func (v *Viewer) cellInSight(col, row int) bool {
+	return v.fogQuadBits(col, row) == fogPairBits(FogVisible)
 }
 
 // fogGateGround reports whether a structure or a static object at (col,row)

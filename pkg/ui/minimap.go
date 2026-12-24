@@ -481,7 +481,7 @@ func (v *Viewer) minimapPlanMarks(r minimapMarkRules) []minimapMark {
 }
 
 // minimapLootMarks is one loot mark per ground sack the mission map draws now:
-// the cell is inside the grid, FogVisible (fogGateSack) and the sack's frame
+// the cell is inside the grid, in sight (fogGateSack) and the sack's frame
 // resolves, the three tests sackLayer applies. It is empty when the option is
 // off. Unlike a unit, a sack under fog the map hides is never marked.
 func (v *Viewer) minimapLootMarks() []minimapMark {

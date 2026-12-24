@@ -170,8 +170,9 @@ type modRow struct {
 type deps struct {
 	// run starts exe with args, waits for it and returns its combined output.
 	run func(exe string, args []string) (string, error)
-	// start launches exe with args and returns without waiting.
-	start func(exe string, args []string) error
+	// start launches exe with args and returns without waiting; failed gets
+	// the last error line of a program that ends with an error.
+	start func(exe string, args []string, failed func(line string)) error
 	paste func() string
 	// inspect looks at a base root.
 	inspect func(root string) installinfo.Info
@@ -224,7 +225,7 @@ type app struct {
 }
 
 type result struct {
-	kind   string // "check", "version" or "editor"
+	kind   string // "check", "version", "editor" or "failed"
 	output string
 	err    error
 	launch []string // "editor": the program and arguments to start once the check passed
@@ -1403,7 +1404,7 @@ func (a *app) start(mission string) {
 		return
 	}
 	written := a.writeSettings()
-	if err := a.deps.start(exe, args); err != nil {
+	if err := a.deps.start(exe, args, a.gameFailed); err != nil {
 		a.fail(cCannotStart, exe, err)
 		return
 	}
@@ -1415,6 +1416,10 @@ func (a *app) start(mission string) {
 		a.closing = true
 	}
 }
+
+// gameFailed takes, off the interface thread, the last error line of a program
+// the starter started.
+func (a *app) gameFailed(line string) { a.results <- result{kind: "failed", output: line} }
 
 func (a *app) check() {
 	exe, args, err := a.launchPlan(true, "")
@@ -1500,7 +1505,7 @@ func (a *app) startMapEditor(r result) {
 		a.fail(cEditorCannotOpen, r.err)
 		return
 	}
-	if err := a.deps.start(exe, r.launch[1:]); err != nil {
+	if err := a.deps.start(exe, r.launch[1:], a.gameFailed); err != nil {
 		a.fail(cCannotStart, exe, err)
 		return
 	}
@@ -1552,6 +1557,8 @@ func (a *app) poll() {
 				a.dirty = true
 			case "editor":
 				a.startMapEditor(r)
+			case "failed":
+				a.fail(cGameFailed, r.output)
 			}
 		default:
 			return

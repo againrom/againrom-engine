@@ -3,10 +3,12 @@ package launch
 import (
 	"context"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 )
 
 // mainRecipe is the process the starter built before its launches went
@@ -69,6 +71,52 @@ func TestTheStarterLaunchesBuildTheRecordedProcess(t *testing.T) {
 	}
 	if reflect.DeepEqual(process(For(game, []string{"-check=false"}).Command(context.Background())), want) {
 		t.Fatal("a launch with another argument matched the recorded process")
+	}
+}
+
+// TestAFailedProgramLeavesItsLastErrorLine: a watched program that ends with an
+// error gives the head of its crash or its last line, one that ends well gives
+// nothing, and no error file stays behind.
+func TestAFailedProgramLeavesItsLastErrorLine(t *testing.T) {
+	if said := os.Getenv("AGAINROM_LAUNCH_SAYS"); said != "" {
+		fmt.Fprint(os.Stderr, said)
+		if said != "fine\n" {
+			os.Exit(3)
+		}
+		return
+	}
+	dir := t.TempDir()
+	for _, name := range []string{"TMP", "TEMP", "TMPDIR"} {
+		t.Setenv(name, dir)
+	}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make(chan string, 1)
+	for _, c := range []struct{ said, want string }{
+		{"assets\nno picture\n\n", "no picture"},
+		{"assets\npanic: boom\n\ngoroutine 1\n", "panic: boom"},
+		{"fine\n", ""},
+	} {
+		t.Setenv("AGAINROM_LAUNCH_SAYS", c.said)
+		p := For(self, []string{"-test.run=^TestAFailedProgramLeavesItsLastErrorLine$"})
+		if err := p.StartWatched(func(line string) { got <- line }); err != nil {
+			t.Fatal(err)
+		}
+		line := ""
+		for n := 0; n < 1000; n++ {
+			if left, _ := filepath.Glob(filepath.Join(dir, errorFileName)); len(left) == 0 {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		if c.want != "" {
+			line = <-got
+		}
+		if left, _ := filepath.Glob(filepath.Join(dir, errorFileName)); line != c.want || len(left) != 0 || len(got) != 0 {
+			t.Errorf("%q: line %q, want %q; files left %v", c.said, line, c.want, left)
+		}
 	}
 }
 

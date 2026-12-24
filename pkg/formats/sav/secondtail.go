@@ -95,7 +95,8 @@ func (t SecondTail) CurrentLocation() (SecondLocation, bool) {
 	return t.Locations[t.Current], true
 }
 
-// parseSecondTail reads b to its end and refuses a tail that does not tile.
+// parseSecondTail refuses a tail that ends inside a record. Bytes after the
+// last record are ignored, as in the first game (SAV-PHYSUFFIX-237).
 func parseSecondTail(b []byte) (*SecondTail, error) {
 	r := bytecursor.Cursor{B: b, Fail: secondTailOverrun}
 	out := &SecondTail{}
@@ -140,9 +141,6 @@ func parseSecondTail(b []byte) (*SecondTail, error) {
 	}
 	if r.Err != nil {
 		return nil, r.Err
-	}
-	if r.Off != len(b) {
-		return nil, fmt.Errorf("sav: second-game tail ends at %d of %d bytes", r.Off, len(b))
 	}
 	return out, nil
 }

@@ -189,7 +189,7 @@ var allow = map[string][]string{
 	// a viewer, a camera or an entity is.
 	"pkg/ui": {"pkg/render", "pkg/render/", "pkg/audio", "pkg/video", "pkg/random", "pkg/words", "pkg/locale",
 		"pkg/ui/cursorclip",
-		"pkg/ui/systemclick", "pkg/ui/heldkey", "pkg/ui/widgetkit", "pkg/pathdialog", "pkg/editormcp", "pkg/intmath", "pkg/namefold", "pkg/herokind",
+		"pkg/ui/systemclick", "pkg/ui/soundoutput", "pkg/ui/heldkey", "pkg/ui/widgetkit", "pkg/pathdialog", "pkg/editormcp", "pkg/intmath", "pkg/namefold", "pkg/herokind",
 		"pkg/scriptprofile", "pkg/savename", "pkg/strictjson"},
 	"pkg/savename":   {"pkg/namefold"},
 	"pkg/pathdialog": {},
@@ -197,6 +197,8 @@ var allow = map[string][]string{
 	// operating system and knows no screen.
 	"pkg/ui/systemclick": {},
 	"pkg/ui/cursorclip":  {},
+	// soundoutput asks the system for an output device; it knows no screen.
+	"pkg/ui/soundoutput": {},
 	// widgetkit is the widgets the game and the launcher share; it knows no screen.
 	"pkg/ui/widgetkit": {},
 	// installinfo is the cheap look at a directory as an install.
@@ -576,6 +578,9 @@ var noExternalFormats = map[string]bool{
 func externalAllowed(pkg, imp string) bool {
 	if pkg == "pkg/ui/cursorclip" {
 		return imp == "github.com/ebitengine/purego" || imp == "github.com/ebitengine/purego/objc" || imp == "golang.org/x/sys/windows"
+	}
+	if pkg == "pkg/ui/soundoutput" {
+		return imp == "github.com/ebitengine/purego"
 	}
 	if pkg == "pkg/pathdialog" {
 		return imp == "golang.org/x/sys/windows"

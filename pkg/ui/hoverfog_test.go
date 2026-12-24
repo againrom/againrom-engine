@@ -134,6 +134,14 @@ func TestHoverFogAndSnapshotRefreshBetweenReaders(t *testing.T) {
 			plane[6*32+8] = FogExplored
 			v.SetFog(plane, 32, 32)
 			checkFogHoverReaders(t, v, false)
+			// Any corner of the unit's cell shows it; the cell beside does not.
+			for _, c := range []image.Point{{X: 9, Y: 6}, {X: 8, Y: 7}, {X: 9, Y: 7}, {X: 7, Y: 6}, {X: 8, Y: 5}} {
+				plane[c.Y*32+c.X] = FogVisible
+				v.SetFog(plane, 32, 32)
+				checkFogHoverReaders(t, v, c.X >= 8 && c.Y >= 6)
+				plane[c.Y*32+c.X] = FogUnseen
+				v.SetFog(plane, 32, 32)
+			}
 			v.SetCheatMapReveal(true)
 			checkFogHoverReaders(t, v, true)
 			v.SetCheatMapReveal(false)

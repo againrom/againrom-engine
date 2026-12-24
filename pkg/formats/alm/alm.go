@@ -187,6 +187,7 @@ type Unit struct {
 	Flags        uint32 // +0x0c bit 0 selects the NPC path (raw)
 	DefID        uint32 // +0x10 definition id; overrides the class key when != 0 and != 0xcdcdcdcd (raw)
 	Owner        uint32 // +0x14 1-based slot in the map's type-5 roster; 0 names none (raw)
+	LootLink     uint32 // +0x18 (ROM2 +0x1c) 1-based loot record of the unit, 0 for none (raw)
 	CurrentHP    int16  // +0x20 signed current health, or -1 sentinel (raw)
 	HasCurrentHP bool   // true when CurrentHP is authored rather than the -1 sentinel
 	UnitID       uint16 // +0x40 the id a script's Target_Unit names (raw)
@@ -931,6 +932,7 @@ func (m *Map) decodeUnits(p []byte) error {
 			Flags:        binary.LittleEndian.Uint32(rec[UnitFlags:]),
 			DefID:        binary.LittleEndian.Uint32(rec[UnitDefinition:]),
 			Owner:        binary.LittleEndian.Uint32(rec[UnitOwner:]),
+			LootLink:     binary.LittleEndian.Uint32(rec[UnitLoot:]),
 			CurrentHP:    currentHP,
 			HasCurrentHP: currentHP != -1,
 			UnitID:       binary.LittleEndian.Uint16(rec[UnitID:]),

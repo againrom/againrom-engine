@@ -140,6 +140,7 @@ func init() {
 			pix := a.assets.Compose(a.sel.State())
 			a.drawMenuLabel(pix)
 			a.drawModMenuEntries(pix)
+			a.composeMenuBox(pix)
 			return pix, nil
 		},
 		Draw:  (*App).drawMenu,

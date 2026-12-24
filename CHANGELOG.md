@@ -324,6 +324,10 @@ modder or developer can notice gets no entry.
 - [ROM2] A save now keeps the name of a creature that died after a load and whose body is gone. Before, its name was lost from the file.
 - [BASE] A unit that has not turned yet, at the start of a mission or after a load, is now drawn facing the nearest direction, as in the original. Before, it could be drawn turned a little to one side and jerk when it began to turn.
 - [BASE] The game now starts with a damaged `map.reg` or `ai.reg` and uses the usual values, as the original does. Before, it refused to start.
+- [BASE] A save with extra bytes after its campaign part now loads, as in the original. Before, it was refused.
+- [Starter] A game or map editor that ends with an error now leaves its last error line in the starter window. Before, it closed without a word.
+- [BASE] When the sound device does not open, the main menu now says so and names the reason. Before, the game was silent without a word.
+- [BASE] An enemy or a sack at the left or upper edge of your sight now shows as soon as any corner of its square is lit, as in the originals. Before, only the upper left corner counted, so it stayed hidden in a lit place.
 
 ### For map makers and modders
 
@@ -457,6 +461,7 @@ modder or developer can notice gets no entry.
 - [BASE] The network address you typed is now still there when you start the game again.
 - [BASE] A petrified unit now remembers an order to walk or to pick something up and carries it out when the stone wears off. Before, such an order was lost.
 - [BASE] A file inside an archive is now found by the first 15 letters of its name, as in the original, so a sound or picture whose long name was cut when the archive was packed plays and shows. Before, it was missing.
+- [BASE] The loot a unit of a map points at is now his, even when the loot itself names another unit; the maps of both games play as before.
 
 ### For developers
 

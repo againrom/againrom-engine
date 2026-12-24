@@ -216,6 +216,7 @@ func (m *Map) decodeUnitsROM2(p []byte) error {
 			DefID:        le.Uint32(rec[0x10:]),
 			ServerID:     le.Uint32(rec[0x14:]),
 			Owner:        le.Uint32(rec[0x18:]),
+			LootLink:     le.Uint32(rec[0x1c:]),
 			CurrentHP:    hp,
 			HasCurrentHP: hp != -1,
 			UnitID:       le.Uint16(rec[0x28:]),

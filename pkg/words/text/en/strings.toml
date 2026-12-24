@@ -143,6 +143,11 @@
 "media.unavailable" = "Movie unavailable."
 "media.history_failed" = "Could not save viewed movies."
 
+# Main menu notice of a sound device that did not open; %s is the reason.
+"sound.fault.title" = "No sound"
+"sound.fault.line" = "The sound device did not open: %s. The game goes on without sound."
+"sound.fault.none" = "no sound device was found"
+
 # Quest Objectives page of a mission without an objective.
 "quest.empty" = "No quest objective is recorded for this mission."
 

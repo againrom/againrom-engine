@@ -7,6 +7,7 @@ package launch
 import (
 	"bytes"
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"time"
@@ -45,12 +46,35 @@ func (p Program) Command(ctx context.Context) *exec.Cmd {
 }
 
 // Start launches p and returns without waiting for it to end.
-func (p Program) Start() error {
+func (p Program) Start() error { return p.StartWatched(nil) }
+
+// StartWatched is Start; failed, when given, gets the last error line of a
+// program that ends with an error while this one still runs.
+func (p Program) StartWatched(failed func(line string)) error {
 	cmd := p.Command(context.Background())
+	var said *os.File
+	if failed != nil {
+		said = errorFile()
+	}
+	if said != nil {
+		cmd.Stderr = said
+	}
 	if err := cmd.Start(); err != nil {
+		dropErrorFile(said)
 		return err
 	}
-	go cmd.Wait()
+	go func() {
+		err := cmd.Wait()
+		line := lastErrorLine(said)
+		dropErrorFile(said)
+		if err == nil || failed == nil {
+			return
+		}
+		if line == "" {
+			line = err.Error()
+		}
+		failed(line)
+	}()
 	return nil
 }
 

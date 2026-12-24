@@ -147,7 +147,7 @@ func (v *Viewer) releaseItemCast(x, y int) {
 	if !inside {
 		return
 	}
-	if !v.castSightCell(col, row) {
+	if !v.cellInSight(col, row) {
 		return
 	}
 	_, hit, hasHit := v.hoverMask(x, y)

@@ -141,6 +141,11 @@
 "media.unavailable" = "Ролик недоступен."
 "media.history_failed" = "Не удалось сохранить список роликов."
 
+# Main menu notice of a sound device that did not open; %s is the reason.
+"sound.fault.title" = "Нет звука"
+"sound.fault.line" = "Звуковое устройство не открылось: %s. Игра идет без звука."
+"sound.fault.none" = "звуковое устройство не найдено"
+
 # Quest Objectives page of a mission without an objective.
 "quest.empty" = "Задание на эту миссию отсутствует."
 

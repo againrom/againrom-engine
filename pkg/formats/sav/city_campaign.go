@@ -47,7 +47,8 @@ func parseCityCampaign(raw []byte) (*cityCampaign, error) {
 }
 
 // parseCampaignTail is the one parser of the campaign tail. The voice only
-// words the failures; it never changes what is accepted.
+// words the failures; it never changes what is accepted. Bytes after the
+// record are read by nobody and written by no SAVE (SAV-PHYSUFFIX-237).
 func parseCampaignTail(raw []byte, v tailVoice) (*cityCampaign, error) {
 	c := &bytecursor.Cursor{B: raw, Fail: v.overrun}
 	count := func(site tailSite, child, i int, min int) (int, error) {
@@ -193,9 +194,6 @@ func parseCampaignTail(raw []byte, v tailVoice) (*cityCampaign, error) {
 		if err := v.markerTail(c, i, &m.tail); err != nil {
 			return nil, err
 		}
-	}
-	if c.Off != len(raw) {
-		return nil, v.consumed(c.Off, len(raw))
 	}
 	return p, nil
 }

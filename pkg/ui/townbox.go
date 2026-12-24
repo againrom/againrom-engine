@@ -42,14 +42,33 @@ func (f *flow) townBoxRun() *dialogRun {
 		return nil
 	}
 	if f.townBox.run == nil || f.townBox.text != body {
-		d := townBoxShape
-		for _, line := range strings.Split(body, "\n") {
-			d.Runs = append(d.Runs, noticeRow{{Text: strings.TrimRight(line, "\r")}})
-		}
-		d.Answers = dialogAnswers(f.connectionWords().OK)
-		f.townBox = townBox{run: &dialogRun{Dialog: d}, text: body}
+		f.townBox = townBox{run: f.textBox(body), text: body}
 	}
 	return f.townBox.run
+}
+
+// textBox is the text window of body, in the menu font's own bytes, with one
+// Ok: the box over a town page and over the main menu.
+func (f *flow) textBox(body string) *dialogRun {
+	d := townBoxShape
+	for _, line := range strings.Split(body, "\n") {
+		d.Runs = append(d.Runs, noticeRow{{Text: strings.TrimRight(line, "\r")}})
+	}
+	d.Answers = dialogAnswers(f.connectionWords().OK)
+	return &dialogRun{Dialog: d}
+}
+
+// stepTextBox drives b and reports whether Enter or a released Ok closed it.
+func (a *App) stepTextBox(b *dialogRun, in appInput) bool {
+	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
+	a.townCursor, a.hasTownCursor = p, ok
+	_, done := b.step(in, p, ok, b.layout(a.flow.menuFont, townBoxPanel), len(b.Runs))
+	return done
+}
+
+// composeTextBox draws b over the composed screen.
+func (a *App) composeTextBox(dst *image.RGBA, font *text.Font, b *dialogRun) {
+	b.compose(dst, font, townBoxPanel, a.flow.menuArt, a.media.scroll, connectDisplay, a.townCursor, a.hasTownCursor)
 }
 
 // closeTownBox closes the open box and reports whether one was open.
@@ -69,8 +88,7 @@ func (a *App) stepTownBox(in appInput) bool {
 	if b == nil {
 		return false
 	}
-	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
-	if _, done := b.step(in, p, ok, b.layout(a.flow.menuFont, townBoxPanel), len(b.Runs)); done {
+	if a.stepTextBox(b, in) {
 		a.flow.closeTownBox()
 	}
 	return true
@@ -79,7 +97,7 @@ func (a *App) stepTownBox(in appInput) bool {
 // composeTownBox draws the open box over the composed town page.
 func (a *App) composeTownBox(dst *image.RGBA, font *text.Font) {
 	if b := a.flow.townBoxRun(); b != nil {
-		b.compose(dst, font, townBoxPanel, a.flow.menuArt, a.media.scroll, connectDisplay, a.townCursor, a.hasTownCursor)
+		a.composeTextBox(dst, font, b)
 	}
 }
 

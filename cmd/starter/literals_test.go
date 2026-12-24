@@ -21,6 +21,7 @@ var notCaption = map[string]string{
 	"check":                 "background result kind",
 	"version":               "background result kind",
 	"editor":                "background result kind",
+	"failed":                "background result kind",
 	"unknown":               "game version sentinel compared against, shown through a caption",
 	".starter-write-test-*": "temporary file pattern",
 	" \t\"":                 "characters that need quoting",

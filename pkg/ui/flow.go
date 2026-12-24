@@ -605,6 +605,8 @@ type flow struct {
 	townList *Picker
 	// townBox is the notice box open over the town page (townbox.go).
 	townBox townBox
+	// menuBox is the notice box open over the main menu (menubox.go).
+	menuBox *dialogRun
 	// cover is the screen shown over the running mission, if any (cover.go).
 	cover coverShown
 

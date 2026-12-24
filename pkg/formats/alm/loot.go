@@ -83,6 +83,23 @@ func ItemIndex(code uint16) uint8 {
 	return uint8(code & lootIndexMask)
 }
 
+// LinkedLoot is Loot as both games hold it once the units are read: a record a
+// unit's own link names takes that unit's id as owner, whatever its head says,
+// a later unit's over an earlier one's (ALM-LINK-321, R2-ASSET-119). A link
+// past the records, which the original reads outside them, joins nothing.
+func (m *Map) LinkedLoot() (Loot, error) {
+	loot, err := m.Loot()
+	if err != nil {
+		return loot, err
+	}
+	for _, u := range m.Units {
+		if u.LootLink != 0 && uint64(u.LootLink) <= uint64(len(loot.Records)) {
+			loot.Records[u.LootLink-1].Owner = uint32(u.UnitID)
+		}
+	}
+	return loot, nil
+}
+
 // Loot decodes the type-8 payload into its records.
 //
 // It is a METHOD ON THE DECODED MAP and not a second entry point, exactly as

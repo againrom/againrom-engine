@@ -320,7 +320,7 @@ func secondStructureRows(c *SecondMapCensus, m *alm.Map, t *mapload.Table) {
 }
 
 func secondLootRows(c *SecondMapCensus, m *alm.Map, t *mapload.Table) {
-	loot, err := m.Loot()
+	loot, err := m.LinkedLoot()
 	if err != nil {
 		return
 	}

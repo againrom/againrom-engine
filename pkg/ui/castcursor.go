@@ -128,17 +128,7 @@ func (v *Viewer) castKeyCursor(x, y int) (string, bool) {
 // cast. A point that names no cell is not gated.
 func (v *Viewer) castSightAt(x, y int) bool {
 	col, row, inside := v.groundCellAt(float64(x), float64(y))
-	return !inside || v.castSightCell(col, row)
-}
-
-// castSightCell is TERR-CLICK-262's hover predicate on the client fog plane.
-// The plane holds one state per lattice vertex, as the shroud reads it: cell
-// (col,row) has the corners (col,row), (col+1,row), (col+1,row+1) and
-// (col,row+1). The test ORs the corners' raw high pairs and passes only on
-// 0xc000, so an explored corner beside a lit corner passes without any
-// corner holding both bits. DIV-3324.
-func (v *Viewer) castSightCell(col, row int) bool {
-	return v.fogQuadBits(col, row) == fogPairBits(FogVisible)
+	return !inside || v.cellInSight(col, row)
 }
 
 // castVictimAt is the unit decide would name for a cast click, less a unit the

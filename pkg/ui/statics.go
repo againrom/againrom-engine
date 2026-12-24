@@ -156,7 +156,7 @@ func (v *Viewer) sackLayer() []terrain.StaticPlacement {
 		if s.Cell.X < 0 || s.Cell.Y < 0 || s.Cell.X >= v.grid.Width || s.Cell.Y >= v.grid.Height {
 			continue
 		}
-		// THE FOG GATE: a sack is drawn only while its own cell is FogVisible
+		// THE FOG GATE: a sack is drawn only while its own cell is in sight
 		// right now, with no owner to except it the way an entity's own owner
 		// does. Gated here, at the one place a sack becomes a placement, so
 		// nothing downstream of sackLayer can draw one this check has already
