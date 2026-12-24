@@ -843,6 +843,12 @@ func editedMapSet(parent, target string, data []byte, overwrite bool) (hostfile.
 }
 
 // replaceMapFile writes data over target through its replacing Set.
+// moveTextsFolder gives a texts folder another name beside itself.
+func moveTextsFolder(from, to string) error {
+	_, err := hostfile.Commit(hostfile.Set{Files: []hostfile.File{{Path: to, Folder: from}}})
+	return err
+}
+
 func replaceMapFile(parent, target string, data []byte) error {
 	set, err := editedMapSet(parent, target, data, true)
 	if err != nil {

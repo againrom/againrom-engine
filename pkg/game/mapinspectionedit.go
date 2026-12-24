@@ -1647,12 +1647,12 @@ func (s *mapInspectionEdits) setTextsAside(path string, grants ...*runtimeProfil
 		return drop, nil
 	}
 	aside := folder + ".disk-" + time.Now().Format("20060102-150405")
-	if err := os.Rename(folder, aside); err != nil {
+	if err := moveTextsFolder(folder, aside); err != nil {
 		return drop, err
 	}
 	s.diskKept = fmt.Sprintf(s.inspector.word("editor.save.textsaside"), folder, aside)
 	return func() {
-		_ = os.Rename(aside, folder)
+		_ = moveTextsFolder(aside, folder)
 		s.diskKept = ""
 	}, nil
 }
