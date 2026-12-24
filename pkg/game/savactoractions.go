@@ -604,7 +604,7 @@ func savedVictimsOf(w *sim.World, keys *savedActorKeys, bodies savedActorNames, 
 		v.struck, v.hasStruck = bodies[active]
 	}
 	_, held := byID[v.struck]
-	v.hasStruck = v.hasStruck && held && v.struck != id
+	v.hasStruck = v.hasStruck && held
 	v.strikes, v.stands = order[9] == 1, order[8] == 6
 	// A retreat's strike runs on past its order's progress (AI-365).
 	v.between = !v.strikes && state != 0x16

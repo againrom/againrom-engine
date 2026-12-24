@@ -9,8 +9,8 @@ import (
 // An actor holds two victims (UNIT-625, R2-ENGINE-5580). The queued one is the order's, word
 // ord+0x0c: PendingAttackTarget behind a running strike, else AttackTarget.
 // The active one is the running strike's, word actor+0x5c: AttackTarget from
-// the charge load to the end of recovery, else the last one struck. No tick
-// reads the last one struck, so the byte form does not carry it.
+// the charge load to the end of recovery, else the last one struck or cast at.
+// No tick reads that last one, so the byte form does not carry it.
 type StruckVictim struct {
 	Target EntityID
 	Kind   AttackTargetKind

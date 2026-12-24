@@ -290,6 +290,11 @@ func (w *World) admitBookPayment(ci int, rule SpellRule) {
 	w.bookCasts[i].Paid = true
 	w.startSpellAction(ci)
 	f := w.bookCasts[i].flight()
+	if !f.AtCell {
+		// The install of a cast at a unit stores its target as the active
+		// victim; a cast at a cell leaves the word (MAGIC-377, R2-ENGINE-5580).
+		w.noteStruck(w.entities[ci].ID, StruckVictim{Target: f.Target})
+	}
 	w.castStartHiding(w.entities[ci].ID, f.Target, f.AtCell)
 	if spellArmOf(rule.arm()).prismatic && rule.Delivery == 2 && !f.AtCell {
 		ti := indexOfEntity(w.entities, f.Target)

@@ -361,6 +361,20 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 	for range at {
 		sessionKey(t, host, "down")
 	}
+	// Ok answers once the joined player holds the chosen map (R2-ENGINE-5995).
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(2 * time.Millisecond) {
+		for _, a := range []*ui.App{host, join} {
+			if err := a.HeadlessStep(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if hostMC, _ = host.HeadlessMapChoice(); hostMC.Ready && join.HeadlessListSelection() == at {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the joined player is on row %d, the host ready %v; want row %d and ready", join.HeadlessListSelection(), hostMC.Ready, at)
+		}
+	}
 	sessionKey(t, host, "enter")
 	for deadline := time.Now().Add(20 * time.Second); (host.Screen() != ui.ScreenMap || join.Screen() != ui.ScreenMap) && time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
 		for _, a := range []*ui.App{host, join} {
@@ -376,6 +390,11 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 	if mwH.world.Hash() != mwJ.world.Hash() {
 		t.Fatalf("second map started with different hashes: %#x vs %#x", mwH.world.Hash(), mwJ.world.Hash())
 	}
+	// Both heroes stand idle here. Where the map sets monsters beside the start,
+	// an idle hero strikes the nearest and may fall to the rest; both engines
+	// hold one world through that fight.
+	netPlayHero(t, mwH, hostSlot)
+	joinHero = netPlayHero(t, mwJ, joinSlot)
 	for turn := range turns {
 		lockstepTurnWithin(t, mwH, turn)
 		lockstepTurnWithin(t, mwJ, turn)
@@ -384,7 +403,6 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 		t.Fatalf("second map after %d turns: hashes %#x and %#x, verified %d and %d", turns,
 			mwH.world.Hash(), mwJ.world.Hash(), mwH.lockstep.hashes.verifiedTurns, mwJ.lockstep.hashes.verifiedTurns)
 	}
-	joinHero = netPlayHero(t, mwJ, joinSlot)
 
 	// A forced divergence of the joined world ends the session on both at the
 	// next digest boundary, with the line naming the turn; the notice's

@@ -167,7 +167,7 @@ func castTargetEntity(t *testing.T, f *FrontEnd, col, row int) sim.EntityID {
 // game0018 the caster keeps its target, sub-phase and countdown; the SAVE
 // loaded cold runs in lockstep with the session that loaded the original, and
 // the caster's next cast is the same in both. A SAVE after that cast writes
-// the caster's live target.
+// the caster's live target, which after the cast is the target of the cast.
 func TestReleaseSAVKeepsCastingActorFields(t *testing.T) {
 	c := castTargetCaseFor(t)
 	in, err := os.ReadFile(filepath.Join(os.Getenv("AGAINROM_ASSETS"), c.file))
@@ -230,9 +230,10 @@ func TestReleaseSAVKeepsCastingActorFields(t *testing.T) {
 	target, _ := g.live.world.Entity(cast.Target)
 	named, _ := castTargetAt(now, int(target.X), int(target.Y))
 	// After the cast the World writes the caster's own state: the target of a
-	// cast it holds, else none. The loaded order it held is gone.
+	// cast it holds, else that of the cast it made, which stays the active
+	// victim (MAGIC-377). The loaded order it held is gone.
 	e, _ := g.live.world.Entity(id)
-	want := uint32(0)
+	want := uint32(named.Archive)
 	if book, casting := castOrderBook(g.live.world, id); casting && !book.AtCell {
 		held, _ := g.live.world.Entity(book.Target)
 		current, _ := castTargetAt(now, int(held.X), int(held.Y))

@@ -36,7 +36,8 @@ func routeExperience(e sim.Entity) int64 {
 // are tried by health times defence times the blows of itself and the monsters within twenty cells, least first, until one takes the order;
 // the order is repeated until the monster falls or the budget ends. The hero
 // takes the chat cheat's god mode, which writes no monster's health. It answers
-// whether a monster fell and whether the hero did.
+// whether a monster fell and whether the hero did; one burst can fell both,
+// and that entry has no hero to go on with.
 func routeKill(t *testing.T, f *FrontEnd, from int) (killed, fell bool) {
 	t.Helper()
 	w, mw := f.live.world, f.live
@@ -68,6 +69,7 @@ func routeKill(t *testing.T, f *FrontEnd, from int) (killed, fell bool) {
 	if !w.CheatGod(hero.ID) {
 		t.Log("god mode was refused for the hero")
 	}
+	mw.recomputeDerived(hero.ID) // as the chat command does
 	for n, victim := range cands[min(from, len(cands)):min(len(cands), from+40)] {
 		if err := w.HeadlessPlace(hero.ID, victim.X+1, victim.Y); err != nil {
 			continue
@@ -78,12 +80,12 @@ func routeKill(t *testing.T, f *FrontEnd, from int) (killed, fell bool) {
 			continue
 		}
 		for i := range 1500 {
-			if v, ok := w.Entity(victim.ID); !ok || !v.Alive() {
-				return true, false
-			}
 			if h, ok := w.Entity(hero.ID); !ok || !h.Alive() {
 				t.Logf("the hero fell to monster %d (health %d) after %d ticks", victim.ID, victim.MaxHP, i)
 				return false, true
+			}
+			if v, ok := w.Entity(victim.ID); !ok || !v.Alive() {
+				return true, false
 			}
 			if i%25 == 0 {
 				mw.strike(uint32(hero.ID), uint32(victim.ID))
