@@ -158,9 +158,6 @@ func secondTailSize(t *SecondTail) (uint64, error) {
 	for _, b := range t.Buffers {
 		n += secondBufferHdr + uint64(len(b.Data))
 	}
-	if n > maxArchiveOutput {
-		return 0, fmt.Errorf("sav: second-game tail exceeds %d bytes", maxArchiveOutput)
-	}
 	return n, nil
 }
 

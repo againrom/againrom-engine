@@ -26,7 +26,7 @@ func (w *World) unmarshalCurrentTerminalActors(data []byte, proof formProof) err
 	fail := func() error { return fmt.Errorf("malformed current terminal actor section") }
 	env, ok := readWrapper(data, currentTerminalFormVersion)
 	size := uint64(len(env.section()))
-	if !ok || size == 0 || size > maxCarriedResumeBytes {
+	if !ok || size == 0 {
 		return fail()
 	}
 	var continuation currentTerminalContinuation

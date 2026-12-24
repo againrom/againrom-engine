@@ -183,25 +183,31 @@ func TestCityHoldings1172RefusesOutputBeyondColdImportBounds(t *testing.T) {
 			for _, c := range p.Roster() {
 				u.Characters = append(u.Characters, CityCharacterUpdate{Identity: c.Identity, Name: c.Name, Stats: c.Stats, SkillLevels: c.SkillLevels, SkillXP: c.SkillXP, Experience: c.Experience})
 			}
+			// The largest graph that fits alone leaves no index for the city.
+			classes := map[string]bool{}
+			for _, r := range g.Objects {
+				classes[r.Class] = true
+			}
+			objects := maxCityDataObjects - len(classes) - 1
 			if extent == "expanded source loadout" {
 				*documentValue1115(t, &g.Objects[g.Inventory[0]-1], "F42") = 65535
-			} else {
-				item := &g.Objects[g.Inventory[0]-1]
-				refs := append([]uint16(nil), (*documentRefsForField(t, item, "Effects"))...)
-				prototype := g.Objects[refs[0]-1]
-				for len(g.Objects) < maxCityDataObjects {
-					effect := prototype
-					effect.Values = append([]DocumentValueData(nil), prototype.Values...)
-					*documentValue1115(t, &effect, "Identity") = 0x72000000 + uint32(len(g.Objects))*16
-					g.Objects = append(g.Objects, effect)
-					refs = append(refs, uint16(len(g.Objects)))
-				}
-				item = &g.Objects[g.Inventory[0]-1]
-				*documentRefsForField(t, item, "Effects") = refs
-				for i := range item.Counts {
-					if item.Counts[i].Name == "Effects" {
-						item.Counts[i].Count = uint32(len(refs))
-					}
+				objects = len(g.Objects) + MaxSaveUnits/65535
+			}
+			item := &g.Objects[g.Inventory[0]-1]
+			refs := append([]uint16(nil), (*documentRefsForField(t, item, "Effects"))...)
+			prototype := g.Objects[refs[0]-1]
+			for len(g.Objects) < objects {
+				effect := prototype
+				effect.Values = append([]DocumentValueData(nil), prototype.Values...)
+				*documentValue1115(t, &effect, "Identity") = 0x72000000 + uint32(len(g.Objects))*16
+				g.Objects = append(g.Objects, effect)
+				refs = append(refs, uint16(len(g.Objects)))
+			}
+			item = &g.Objects[g.Inventory[0]-1]
+			*documentRefsForField(t, item, "Effects") = refs
+			for i := range item.Counts {
+				if item.Counts[i].Name == "Effects" {
+					item.Counts[i].Count = uint32(len(refs))
 				}
 			}
 			if err := ValidateCityItemGraph(g); err != nil {

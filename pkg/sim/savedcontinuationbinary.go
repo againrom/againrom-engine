@@ -59,7 +59,7 @@ func splitSavedWorldEffects(data []byte) ([]byte, *SavedWorldEffects, error) {
 	if span == 0 {
 		return data[:end], nil, nil
 	}
-	if span < 8 || span > maxCarriedResumeBytes || span > uint64(end-headerLen) {
+	if span < 8 || span > uint64(end-headerLen) {
 		return fail()
 	}
 	start := end - int(span)

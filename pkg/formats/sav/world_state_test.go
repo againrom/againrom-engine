@@ -332,18 +332,15 @@ func TestWorldStateDoesNotRelaxCityShape(t *testing.T) {
 	}
 }
 
-func TestWorldStateBoundsPoolBeforeSerialization(t *testing.T) {
+func TestWorldStateSizeCountsEveryLeafAndRefusesNone(t *testing.T) {
 	state := worldState1115Fixture(t)
-	// Both typed leaves share one allocation here; the serializer would have to
-	// copy each into its own pool run. Their combined extent exceeds the budget.
-	large := make([]byte, maxWorldStateBytes/2)
+	// Both typed leaves share one allocation here; the serializer copies each
+	// into its own pool run.
+	large := make([]byte, 40<<20)
 	state.values["/Objects/Selection"] = cityStateValue{kind: 6, bytes: large}
 	state.values["/Fog/Data"] = cityStateValue{kind: 6, bytes: large}
-	if _, err := worldStateSerializedSize(state); err == nil {
-		t.Fatal("combined leaf budget was not checked")
-	}
-	if out, err := serializeWorldState(state); err == nil || out != nil {
-		t.Fatalf("oversized state returned %d bytes error=%v", len(out), err)
+	if n, err := worldStateSerializedSize(state); err != nil || n < 2*uint64(len(large)) {
+		t.Fatalf("a large state has %d bytes, error %v", n, err)
 	}
 	if _, err := worldStateSerializedSize(nil); err == nil {
 		t.Fatal("nil state accepted by size preflight")
@@ -371,11 +368,11 @@ func TestStateStoreRepeatedPoolAliasesAreBoundedBeforeDetachment(t *testing.T) {
 			roots := int(binary.LittleEndian.Uint32(literal[8:]))
 			n := int(binary.LittleEndian.Uint32(literal[16:]))
 			tableEnd := 24 + 32*n
-			const poolBytes = 8 << 20
+			const poolBytes = MaxSaveData / 8
 			raw := make([]byte, tableEnd+4+poolBytes)
 			copy(raw, literal[:tableEnd])
 			binary.LittleEndian.PutUint32(raw[tableEnd:], poolBytes)
-			// All 15/19 leaves reference the same valid, aligned eight-MiB
+			// All 15/19 leaves reference the same valid, aligned
 			// span. No source bound is violated, but copying each alias would
 			// retain 120/152 MiB from an input smaller than nine MiB.
 			for i := roots; i < n; i++ {

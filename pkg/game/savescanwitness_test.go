@@ -29,7 +29,7 @@ func refSaveStoreList(s SaveStore) []SaveEntry {
 			continue
 		}
 		fi, err := e.Info()
-		if err != nil || fi.Size() < 0 || fi.Size() > maxSaveBytes {
+		if err != nil || fi.Size() < 0 || fi.Size() > sav.MaxSaveFile {
 			continue
 		}
 		b, err := s.Read(e.Name())
@@ -85,7 +85,7 @@ func refOwnGameSaves(dir string, selector int, g base.Game) []SaveEntry {
 			continue
 		}
 		fi, err := e.Info()
-		if err != nil || !fi.Mode().IsRegular() || fi.Size() > maxSaveBytes {
+		if err != nil || !fi.Mode().IsRegular() || fi.Size() > sav.MaxSaveFile {
 			continue
 		}
 		b, err := (SaveStore{Dir: dir}).Read(e.Name())

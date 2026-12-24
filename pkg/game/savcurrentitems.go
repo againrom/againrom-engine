@@ -250,6 +250,11 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 			knownItems[object] = item.ID
 		}
 	}
+	for _, binding := range state.Objects.Items {
+		if _, held := r.Item(binding.ID); !held && binding.ObjectIndex != 0 {
+			knownItems[binding.ObjectIndex] = binding.ID
+		}
+	}
 	bodies := deadContentHolders(world)
 	for _, a := range state.Actors {
 		if a.Retired {
@@ -363,7 +368,9 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 			indices[row.ID] = refs[0]
 		}
 	}
+	current := make(map[sim.SavedObjectID]bool)
 	bind := func(rows *[]SnapshotSAVObjectBinding, id sim.SavedObjectID, retired bool) {
+		current[id] = true
 		index := indices[id]
 		if retired {
 			index = 0
@@ -386,8 +393,10 @@ func projectCurrentItemGraphMode(state *SnapshotSAVDocument, world *sim.World, f
 	for _, row := range r.Spells {
 		bind(&state.Objects.Spells, row.ID, row.Retired)
 	}
-	for _, rows := range [][]SnapshotSAVObjectBinding{state.Objects.Items, state.Objects.Effects, state.Objects.Spells} {
-		slices.SortFunc(rows, func(a, b SnapshotSAVObjectBinding) int { return cmp.Compare(a.ID, b.ID) })
+	for _, rows := range []*[]SnapshotSAVObjectBinding{&state.Objects.Items, &state.Objects.Effects, &state.Objects.Spells} {
+		// The registry drops a spent row; its object has no root left.
+		*rows = slices.DeleteFunc(*rows, func(b SnapshotSAVObjectBinding) bool { return !current[b.ID] })
+		slices.SortFunc(*rows, func(a, b SnapshotSAVObjectBinding) int { return cmp.Compare(a.ID, b.ID) })
 	}
 	state.Objects.Containers = nil
 	for _, container := range nativeContainers {
@@ -427,11 +436,9 @@ func rejectRetiringSackAliases(state *SnapshotSAVDocument, world *sim.World) err
 		if binding.ObjectIndex == 0 {
 			continue
 		}
-		for _, row := range registry.Sacks {
-			if row.ID == binding.ID && row.Retired {
-				retiring[binding.ObjectIndex] = true
-				boundRetiring[binding.ObjectIndex] = true
-			}
+		if !slices.ContainsFunc(registry.Sacks, func(row sim.SavedSackObject) bool { return row.ID == binding.ID && !row.Retired }) {
+			retiring[binding.ObjectIndex] = true
+			boundRetiring[binding.ObjectIndex] = true
 		}
 	}
 	if len(retiring) == 0 {
@@ -805,8 +812,11 @@ func projectCurrentSackRoots(b *generatedDocumentBuilder, bindings *SnapshotSAVO
 		coverage := oldCoverage[sack.ID]
 		rows = append(rows, SnapshotSAVObjectBinding{ID: sack.ID, ObjectIndex: indices[sack.ID], Unavailable: coverage})
 	}
-	if len(oldIDs) != 0 {
-		return nil, fmt.Errorf("current Sack bindings name missing native objects")
+	// The registry dropped these spent Sacks; their objects go with them.
+	for id := range oldIDs {
+		if index := indices[id]; index != 0 {
+			retired[index] = true
+		}
 	}
 	// Preserve unbound ordinary roots in place, and project the exact current
 	// registered root sequence, including repeated references to one Sack.

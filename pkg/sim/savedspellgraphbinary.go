@@ -48,7 +48,7 @@ func (w *World) unmarshalSavedSpellGraph(data []byte, proof formProof) error {
 	fail := func() error { return fmt.Errorf("malformed saved spell graph section") }
 	env, ok := readWrapper(data, spellGraphFormVersion)
 	size := uint64(len(env.section()))
-	if !ok || size == 0 || size > maxCarriedResumeBytes {
+	if !ok || size == 0 {
 		return fail()
 	}
 	var continuation spellContinuation

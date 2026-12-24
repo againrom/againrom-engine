@@ -11,10 +11,8 @@ import (
 const CityDataVersion = 2
 
 const (
-	maxCityDataObjects  = 4096
-	maxCityDataElements = 1 << 16
-	maxCityDataBytes    = 4 << 20
-	maxCityDataDepth    = 64
+	maxCityDataObjects = maxDocumentDataObjects
+	maxCityDataDepth   = 64
 )
 
 // SourceParty decodes the existing character projection from rebuilt semantic
@@ -40,7 +38,7 @@ func (p *CityProvenance) SourceParty() ([]Character, error) {
 			item := object.item
 			stack := max(uint64(1), uint64(binary.LittleEndian.Uint16(item.fields[2:4])))
 			expanded += stack * (1 + uint64(len(item.effects)))
-			if expanded > maxCityDataElements {
+			if expanded > MaxSaveUnits {
 				return nil, fmt.Errorf("sav: city source loadout expansion exceeds element budget")
 			}
 		}
@@ -251,7 +249,7 @@ func cityStateFromData(data CityStateData, version uint32) (*cityState, error) {
 
 // This walk only receives CityData, whose type graph cannot contain pointer
 // cycles. Object graph edges are integers and are checked separately below.
-type cityDataBudget struct{ elements, bytes uint64 }
+type cityDataBudget struct{ elements uint64 }
 
 func (b *cityDataBudget) check(v reflect.Value) error {
 	switch v.Kind() {
@@ -259,14 +257,10 @@ func (b *cityDataBudget) check(v reflect.Value) error {
 		if !v.IsNil() {
 			return b.check(v.Elem())
 		}
-	case reflect.String:
-		b.bytes += uint64(v.Len())
 	case reflect.Slice, reflect.Array:
-		if v.Type().Elem().Kind() == reflect.Uint8 {
-			b.bytes += uint64(v.Len())
-		} else {
+		if v.Type().Elem().Kind() != reflect.Uint8 {
 			b.elements += uint64(v.Len())
-			if b.elements > maxCityDataElements {
+			if b.elements > MaxSaveUnits {
 				return fmt.Errorf("sav: city data element budget exceeded")
 			}
 			for i := 0; i < v.Len(); i++ {
@@ -277,7 +271,7 @@ func (b *cityDataBudget) check(v reflect.Value) error {
 		}
 	case reflect.Map:
 		b.elements += uint64(v.Len())
-		if b.elements > maxCityDataElements {
+		if b.elements > MaxSaveUnits {
 			return fmt.Errorf("sav: city data element budget exceeded")
 		}
 		iter := v.MapRange()
@@ -295,9 +289,6 @@ func (b *cityDataBudget) check(v reflect.Value) error {
 				return err
 			}
 		}
-	}
-	if b.bytes > maxCityDataBytes {
-		return fmt.Errorf("sav: city data byte budget exceeded")
 	}
 	return nil
 }

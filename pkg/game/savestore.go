@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"againrom/pkg/formats/sav"
 	"againrom/pkg/hostfile"
 	"againrom/pkg/savename"
 )
@@ -212,21 +213,21 @@ func (s SaveStore) Read(name string) ([]byte, error) {
 }
 
 // readBoundedSave checks the same-handle Stat before reading and also limits
-// the stream to maxSaveBytes+1. The latter is the TOCTOU guard: a file that
+// the stream to sav.MaxSaveFile+1. The latter is the TOCTOU guard: a file that
 // grows after Stat cannot make io.ReadAll continue allocating without bound.
 func readBoundedSave(r io.Reader, reportedSize int64) ([]byte, error) {
 	if reportedSize < 0 {
 		return nil, fmt.Errorf("save reports an invalid size %d", reportedSize)
 	}
-	if reportedSize > maxSaveBytes {
-		return nil, fmt.Errorf("save is %d bytes; safe maximum is %d", reportedSize, maxSaveBytes)
+	if reportedSize > sav.MaxSaveFile {
+		return nil, fmt.Errorf("save is %d bytes; safe maximum is %d", reportedSize, sav.MaxSaveFile)
 	}
-	b, err := io.ReadAll(io.LimitReader(r, maxSaveBytes+1))
+	b, err := io.ReadAll(io.LimitReader(r, sav.MaxSaveFile+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(b) > maxSaveBytes {
-		return nil, fmt.Errorf("save grew beyond the safe maximum of %d bytes while it was read", maxSaveBytes)
+	if len(b) > sav.MaxSaveFile {
+		return nil, fmt.Errorf("save grew beyond the safe maximum of %d bytes while it was read", sav.MaxSaveFile)
 	}
 	return b, nil
 }
@@ -256,9 +257,6 @@ func (s SaveStore) write(data []byte, tempBase, ext string, validate func(saveDi
 	nameAt saveNameAt) (string, error) {
 	if s.Dir == "" {
 		return "", errors.New("no save directory configured")
-	}
-	if len(data) > maxSaveBytes {
-		return "", fmt.Errorf("save is %d bytes; safe maximum is %d", len(data), maxSaveBytes)
 	}
 	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
 		return "", saveDiskError(err)

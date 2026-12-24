@@ -19,7 +19,6 @@ const DocumentDataVersion uint32 = 1
 const (
 	maxDocumentDataObjects  = int(instanceTagBit) - 1
 	maxDocumentDataElements = 1 << 20
-	maxDocumentDataBytes    = 64 << 20
 	maxDocumentDataDepth    = 64
 	maxDocumentRecordFields = 128
 )
@@ -459,78 +458,49 @@ func shapeDocumentRecord(r *Record, group bool) (*documentRecordShape, error) {
 	return s, nil
 }
 
-// This preflight counts repeated slice aliases once PER OCCURRENCE, before any
-// conversion copies them. Its finite depth also catches adversarial recursive
-// inline slice values even though the ordinary contract is an acyclic tree.
-type documentDataBudget struct{ bytes, elements uint64 }
-
-func (b *documentDataBudget) add(n, elements uint64) error {
-	if n > maxDocumentDataBytes-b.bytes || elements > maxDocumentDataElements-b.elements {
-		return fmt.Errorf("sav: document data byte/element budget exceeded")
-	}
-	b.bytes += n
-	b.elements += elements
-	return nil
-}
-
-func (b *documentDataBudget) check(v reflect.Value, depth int) error {
+// checkDocumentShape admits only what a conversion copies in finite depth: no
+// maps or interfaces, and no nesting beyond the bound, as of a slice that
+// holds itself. It does not ask how much data there is.
+func checkDocumentShape(v reflect.Value, depth int) error {
 	if depth > maxDocumentDataDepth {
 		return fmt.Errorf("sav: document data depth bound exceeded")
 	}
 	switch v.Kind() {
 	case reflect.Pointer:
 		if !v.IsNil() {
-			if err := b.add(uint64(v.Type().Elem().Size()), 1); err != nil {
-				return err
-			}
-			return b.check(v.Elem(), depth+1)
+			return checkDocumentShape(v.Elem(), depth+1)
 		}
-	case reflect.String:
-		return b.add(uint64(v.Len()), 0)
 	case reflect.Slice, reflect.Array:
-		if v.Kind() == reflect.Slice {
-			count := uint64(v.Len())
-			elements := count
-			if v.Type().Elem().Kind() == reflect.Uint8 {
-				elements = 0
-			}
-			if count > maxDocumentDataBytes/uint64(max(1, v.Type().Elem().Size())) {
-				return fmt.Errorf("sav: document data slice byte bound exceeded")
-			}
-			if err := b.add(count*uint64(v.Type().Elem().Size()), elements); err != nil {
-				return err
-			}
-		}
 		switch v.Type().Elem().Kind() {
 		case reflect.Struct:
 			// One field plan serves every element.
 			if depth+1 > maxDocumentDataDepth && v.Len() > 0 {
 				return fmt.Errorf("sav: document data depth bound exceeded")
 			}
-			plan := budgetedFields(v.Type().Elem())
+			plan := shapedFields(v.Type().Elem())
 			for i := 0; i < v.Len(); i++ {
-				if err := b.checkStruct(v.Index(i), depth+1, plan); err != nil {
+				if err := checkStructShape(v.Index(i), depth+1, plan); err != nil {
 					return err
 				}
 			}
 		case reflect.Array, reflect.Slice, reflect.Pointer, reflect.String:
 			for i := 0; i < v.Len(); i++ {
-				if err := b.check(v.Index(i), depth+1); err != nil {
+				if err := checkDocumentShape(v.Index(i), depth+1); err != nil {
 					return err
 				}
 			}
 		}
 	case reflect.Struct:
-		return b.checkStruct(v, depth, budgetedFields(v.Type()))
+		return checkStructShape(v, depth, shapedFields(v.Type()))
 	case reflect.Map, reflect.Interface:
 		return fmt.Errorf("sav: document data cannot contain maps or interfaces")
 	}
 	return nil
 }
 
-// checkStruct is check's struct case at depth, which check's own depth test
-// has admitted, with budgetedFields of v's type in plan.
-func (b *documentDataBudget) checkStruct(v reflect.Value, depth int, plan []int) error {
+// checkStructShape is checkDocumentShape's struct case at depth, which its own
+// depth test has admitted, with shapedFields of v's type in plan.
+func checkStructShape(v reflect.Value, depth int, plan []int) error {
 	if depth+1 > maxDocumentDataDepth {
 		if v.NumField() > 0 {
 			return fmt.Errorf("sav: document data depth bound exceeded")
@@ -540,35 +510,34 @@ func (b *documentDataBudget) checkStruct(v reflect.Value, depth int, plan []int)
 	// A field whose check only tests the depth is skipped: depth+1 is
 	// within the bound here.
 	for _, i := range plan {
-		if err := b.check(v.Field(i), depth+1); err != nil {
+		if err := checkDocumentShape(v.Field(i), depth+1); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-var budgetFieldPlans sync.Map // reflect.Type -> []int
+var shapeFieldPlans sync.Map // reflect.Type -> []int
 
-// budgetedFields lists the fields of struct type t whose check can add to the
-// budget or fail beyond the depth test: every field but a scalar or an array
-// of scalars.
-func budgetedFields(t reflect.Type) []int {
-	if plan, ok := budgetFieldPlans.Load(t); ok {
+// shapedFields lists the fields of struct type t whose check can fail beyond
+// the depth test: every field but a scalar, a text or an array of scalars.
+func shapedFields(t reflect.Type) []int {
+	if plan, ok := shapeFieldPlans.Load(t); ok {
 		return plan.([]int)
 	}
 	var plan []int
 	for i := 0; i < t.NumField(); i++ {
-		if budgetVisits(t.Field(i).Type) {
+		if shapeVisits(t.Field(i).Type) {
 			plan = append(plan, i)
 		}
 	}
-	budgetFieldPlans.Store(t, plan)
+	shapeFieldPlans.Store(t, plan)
 	return plan
 }
 
-func budgetVisits(t reflect.Type) bool {
+func shapeVisits(t reflect.Type) bool {
 	switch t.Kind() {
-	case reflect.Pointer, reflect.String, reflect.Slice, reflect.Struct, reflect.Map, reflect.Interface:
+	case reflect.Pointer, reflect.Slice, reflect.Struct, reflect.Map, reflect.Interface:
 		return true
 	case reflect.Array:
 		switch t.Elem().Kind() {
@@ -583,7 +552,6 @@ type documentDataBuilder struct {
 	objects []DocumentRecordData
 	ids     map[*Record]uint16
 	inline  map[*Record]bool
-	budget  documentDataBudget
 }
 
 func (b *documentDataBuilder) ref(r *Record, depth int) (uint16, error) {
@@ -613,9 +581,6 @@ func (b *documentDataBuilder) ref(r *Record, depth int) (uint16, error) {
 func (b *documentDataBuilder) refs(records []*Record, depth int) ([]uint16, error) {
 	if len(records) > maxListElements {
 		return nil, fmt.Errorf("sav: document reference count exceeds bound")
-	}
-	if err := b.budget.add(uint64(2*len(records)), uint64(len(records))); err != nil {
-		return nil, err
 	}
 	var out []uint16
 	if len(records) != 0 {
@@ -660,10 +625,6 @@ func (b *documentDataBuilder) record(r *Record, group bool, depth int) (Document
 	for _, k := range documentSortedKeys(s.counts) {
 		out.Counts = append(out.Counts, DocumentCountData{k, uint32(s.counts[k])})
 	}
-	// Account all raw aliases before copying the first byte of this record.
-	if err := b.budget.check(reflect.ValueOf(out), 0); err != nil {
-		return DocumentRecordData{}, err
-	}
 	for i := range out.Raw {
 		out.Raw[i].Bytes = cityDataCopy(out.Raw[i].Bytes)
 	}
@@ -680,9 +641,6 @@ func (b *documentDataBuilder) record(r *Record, group bool, depth int) (Document
 			return DocumentRecordData{}, err
 		}
 		out.Inline = append(out.Inline, DocumentInlineData{k, v})
-	}
-	if err := b.budget.add(uint64(len(r.Groups))*uint64(reflect.TypeFor[DocumentRecordData]().Size()), uint64(len(r.Groups))); err != nil {
-		return DocumentRecordData{}, err
 	}
 	for _, g := range r.Groups {
 		v, err := b.embedded(g, true, depth+1)
@@ -720,8 +678,6 @@ func documentDataFromDocument(d *saveDocument, origins *[]DocumentObjectOrigin) 
 		if _, err := secondTailSize(d.second); err != nil {
 			return DocumentData{}, err
 		}
-	} else if _, err := archiveCampaignSize(d.campaign); err != nil {
-		return DocumentData{}, err
 	}
 	a := d.archive
 	h := a.head
@@ -771,7 +727,7 @@ func documentDataFromDocument(d *saveDocument, origins *[]DocumentObjectOrigin) 
 	if len(out.Campaign.Markers) == 0 {
 		out.Campaign.Markers = nil
 	}
-	if err := (&documentDataBudget{}).check(reflect.ValueOf(out), 0); err != nil {
+	if err := checkDocumentShape(reflect.ValueOf(out), 0); err != nil {
 		return DocumentData{}, err
 	}
 	if origins != nil {
@@ -992,7 +948,7 @@ func saveDocumentFromDataIndexedMode(data DocumentData, permutation []uint16, bo
 	if err := documentDataEnvelope(data.FileVersion, data.Label, data.Head.MapName, data.Marker, data.GlobalDWord, prof.markerPair); err != nil {
 		return nil, err
 	}
-	if err := (&documentDataBudget{}).check(reflect.ValueOf(data), 0); err != nil {
+	if err := checkDocumentShape(reflect.ValueOf(data), 0); err != nil {
 		return nil, err
 	}
 	if permutation != nil && len(permutation) != len(data.Objects)+1 {
@@ -1066,11 +1022,6 @@ func saveDocumentFromDataIndexedMode(data DocumentData, permutation []uint16, bo
 		return nil, err
 	}
 	campaign := cityFromDataCampaign(data.Campaign, nil)
-	if !prof.scenarioTail {
-		if _, err := archiveCampaignSize(&campaign); err != nil {
-			return nil, err
-		}
-	}
 	if err := validateDocumentArchive(a); err != nil {
 		return nil, err
 	}
@@ -1187,19 +1138,11 @@ func validateDocumentCampaign(c CityCampaignData) error {
 	return nil
 }
 
-// Validate original archive nesting/index/decoded-size limits without making
-// an output buffer. Clone must not admit a graph which only fails when a later
+// Validate original archive nesting and index limits without making an
+// output buffer. Clone must not admit a graph which only fails when a later
 // SAVE discovers an over-deep archive or an exhausted shared tag namespace.
 func validateDocumentArchive(a *archiveDocument) error {
 	table, groupSteps := a.profile().programmes, a.profile().group
-	var size uint64
-	add := func(n uint64) error {
-		if n > maxArchiveOutput-size {
-			return fmt.Errorf("sav: document decoded archive byte bound exceeded")
-		}
-		size += n
-		return nil
-	}
 	seen := map[*Record]bool{}
 	classes := map[string]bool{}
 	var ref func(*Record, int) error
@@ -1212,28 +1155,14 @@ func validateDocumentArchive(a *archiveDocument) error {
 		}
 		return nil
 	}
-	countWidth := func(n int) uint64 {
-		if n >= 0xffff {
-			return 6
-		}
-		return 2
-	}
 	ref = func(r *Record, depth int) error {
 		if depth > maxWalkDepth {
 			return fmt.Errorf("sav: document archive nesting exceeds bound %d", maxWalkDepth)
 		}
-		if err := add(2); err != nil {
-			return err
-		}
 		if r == nil || seen[r] {
 			return nil
 		}
-		if !classes[r.Class] {
-			classes[r.Class] = true
-			if err := add(uint64(4 + len(r.Class))); err != nil {
-				return err
-			}
-		}
+		classes[r.Class] = true
 		seen[r] = true
 		if len(seen)+len(classes) > maxDocumentDataObjects {
 			return fmt.Errorf("sav: document archive index bound exceeded")
@@ -1242,16 +1171,8 @@ func validateDocumentArchive(a *archiveDocument) error {
 	}
 	run = func(r *Record, prog []step, depth int) error {
 		for _, s := range prog {
-			var n uint64
 			switch s.op {
-			case stpRun:
-				for _, m := range s.members {
-					width, _ := m.Kind.width(m.Len)
-					if m.Kind == KindCString {
-						width = 1 + len(r.Text[m.Name])
-					}
-					n += uint64(width)
-				}
+			case stpRun, stpU16List, stpDWordArray, stpWordArray, stpRawArray:
 			case stpClass:
 				if err := run(r, table[s.class], depth); err != nil {
 					return err
@@ -1264,24 +1185,13 @@ func validateDocumentArchive(a *archiveDocument) error {
 				if err := refs(r.RefSlots[s.name], depth+1); err != nil {
 					return err
 				}
-				if s.op == stpList {
-					n = 4
-				} else if s.op == stpContainer {
-					n = 12
-				} else if s.op == stpSpellbook {
-					n = 8
-				}
-			case stpU16List, stpDWordArray, stpWordArray, stpRawArray:
-				n = countWidth(r.Counts[s.name]) + uint64(len(r.Raw[s.name]))
 			case stpFlagged:
-				n = 1
 				if r.Value[s.name] == 1 {
 					if err := run(r, s.sub, depth); err != nil {
 						return err
 					}
 				}
 			case stpGroups:
-				n = 4
 				for _, g := range r.Groups {
 					if err := run(g, groupSteps, depth); err != nil {
 						return err
@@ -1290,33 +1200,16 @@ func validateDocumentArchive(a *archiveDocument) error {
 			default:
 				return fmt.Errorf("sav: unsupported document archive operation %d", s.op)
 			}
-			if err := add(n); err != nil {
-				return err
-			}
 		}
 		return nil
 	}
-	if err := add(uint64(8 + 1 + len(a.head.MapName) + 44 + 12 + 1 + 4 + 400)); err != nil {
-		return err
-	}
-	if a.marker == 0xbadface1 || a.profile().markerPair {
-		if err := add(4); err != nil {
-			return err
-		}
-	}
 	for _, list := range a.rootLists() {
-		if err := add(4); err != nil {
-			return err
-		}
 		if err := refs(*list, 0); err != nil {
 			return err
 		}
 	}
 	if w := a.world; w != nil {
 		p := a.profile()
-		if err := add(countWidth(len(w.blocks)) + uint64(len(w.blocks))*4 + countWidth(len(w.cells)) + uint64(len(w.cells))*uint64(p.cellLen) + 4 + uint64(p.sessionLen)); err != nil {
-			return err
-		}
 		if len(w.cellRest) != len(w.cells)*p.cellRest() || len(w.wideResults) != p.wideResults() || len(w.wideDiplomacy) != p.wideDiplomacy() {
 			return fmt.Errorf("sav: document terrain or session widths do not match the %s profile", p.Magic)
 		}
@@ -1324,5 +1217,5 @@ func validateDocumentArchive(a *archiveDocument) error {
 			return fmt.Errorf("sav: a %s document has no Token list after the Sacks", p.Magic)
 		}
 	}
-	return add(size & 1)
+	return nil
 }

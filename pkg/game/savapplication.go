@@ -700,7 +700,7 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 		return worldSaveUnsupportedf("quick spells: %v", err)
 	}
 	r := s.Residue
-	if r.FogCols <= 0 || r.FogRows <= 0 || uint64(r.FogCols) > uint64(maxSaveBytes)/uint64(r.FogRows) || len(r.FogExplored) != r.FogCols*r.FogRows {
+	if r.FogCols <= 0 || r.FogRows <= 0 || uint64(r.FogCols) > uint64(maxFogCells)/uint64(r.FogRows) || len(r.FogExplored) != r.FogCols*r.FogRows {
 		return worldSaveUnsupportedf("current Fog exploration has invalid dimensions or count")
 	}
 	if b := world.Bounds(); int64(r.FogCols) != int64(b.Width) || int64(r.FogRows) != int64(b.Height) {

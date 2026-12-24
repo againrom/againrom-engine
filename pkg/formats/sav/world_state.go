@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
+	"math"
 	"sort"
 	"strconv"
 )
 
 const (
-	maxWorldStateBytes       = 64 << 20
 	maxWorldStateProjectiles = 1 << 16
 	maxWorldStateRecords     = 29 + 17*maxWorldStateProjectiles
 )
@@ -33,8 +33,8 @@ func (f *File) StateData() (DocumentStateData, bool, error) {
 	var state *cityState
 	var err error
 	if f.profile().leafState {
-		if len(f.Store) > maxWorldStateBytes {
-			return DocumentStateData{}, true, fmt.Errorf("sav: world state store has %d bytes, exceeds %d", len(f.Store), maxWorldStateBytes)
+		if len(f.Store) > MaxSaveData {
+			return DocumentStateData{}, true, fmt.Errorf("sav: world state store has %d bytes, exceeds %d", len(f.Store), MaxSaveData)
 		}
 		state, err = parseStateStore(f.Store, f.profile().readsMarked, -1, -1, func(*cityState) error { return nil })
 	} else {
@@ -66,8 +66,8 @@ func parseWorldState(raw []byte) (*cityState, error) { return parseWorldStateFor
 
 // parseWorldStateFor reads a mission store with the profile's shortcut width.
 func parseWorldStateFor(raw []byte, p *Profile) (*cityState, error) {
-	if len(raw) > maxWorldStateBytes {
-		return nil, fmt.Errorf("sav: world state store has %d bytes, exceeds %d", len(raw), maxWorldStateBytes)
+	if len(raw) > MaxSaveData {
+		return nil, fmt.Errorf("sav: world state store has %d bytes, exceeds %d", len(raw), MaxSaveData)
 	}
 	state, err := parseStateStore(raw, p.readsMarked, -1, -1, func(s *cityState) error { return validateWorldStateFor(s, p) })
 	if err != nil {
@@ -152,10 +152,9 @@ func narrowWorldProjectiles(state *cityState) (*cityState, error) {
 	return out, nil
 }
 
-// worldStateSerializedSize bounds the record table and all retained leaf bytes
-// without constructing a pool or output buffer. The envelope may impose a
-// smaller combined-file budget. The result is exact for a valid typed shape;
-// shape validation remains the serializer's responsibility.
+// worldStateSerializedSize is the bytes of the record table and all retained
+// leaves, exact for a valid typed shape; the serializer validates the shape.
+// Only a store past the 32 bits of its own offsets is refused.
 func worldStateSerializedSize(state *cityState) (uint64, error) {
 	if state == nil {
 		return 0, fmt.Errorf("sav: world state is nil")
@@ -169,13 +168,10 @@ func worldStateSerializedSize(state *cityState) (uint64, error) {
 		if value.kind == 2 && len(value.bytes) != 0 {
 			return 0, fmt.Errorf("sav: world state integer %s carries inactive bytes", path)
 		}
-		if uint64(len(value.bytes)) > maxWorldStateBytes || total > maxWorldStateBytes-uint64(len(value.bytes)) {
-			return 0, fmt.Errorf("sav: world state exceeds %d serialized bytes", maxWorldStateBytes)
-		}
 		total += uint64(len(value.bytes))
 	}
-	if total > maxWorldStateBytes {
-		return 0, fmt.Errorf("sav: world state exceeds %d serialized bytes", maxWorldStateBytes)
+	if total > math.MaxUint32 {
+		return 0, fmt.Errorf("sav: world state of %d bytes passes its 32-bit offsets", total)
 	}
 	return total, nil
 }

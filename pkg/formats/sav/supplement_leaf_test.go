@@ -14,11 +14,11 @@ import (
 // in a fixed world list.
 
 func frozenValidateMods(kind uint32, b []byte) error {
-	if kind != 6 || len(b) < 8 || len(b) > MaxNativeMods+12 || len(b)%4 != 0 || binary.LittleEndian.Uint32(b) != 1 {
+	if kind != 6 || len(b) < 8 || len(b)%4 != 0 || binary.LittleEndian.Uint32(b) != 1 {
 		return fmt.Errorf("sav: invalid mod mark framing")
 	}
 	n := uint64(binary.LittleEndian.Uint32(b[4:]))
-	if n == 0 || n > MaxNativeMods || n > uint64(len(b)-8) || uint64(len(b)) != (n+11)&^3 {
+	if n == 0 || n > uint64(len(b)-8) || uint64(len(b)) != (n+11)&^3 {
 		return fmt.Errorf("sav: invalid mod mark length")
 	}
 	for _, pad := range b[8+n:] {
@@ -279,8 +279,8 @@ func TestSupplementLeafPlacementLossControl(t *testing.T) {
 
 func TestSupplementLeafFifthDescriptor(t *testing.T) {
 	fifth := &supplementLeaf{directory: supplementDirectory, name: "AgainromNext", path: "/CurrentState/AgainromNext",
-		kind: 6, framing: framedPayload, bound: 64, forms: cityForm | worldForm,
-		refusals: leafRefusals{ambiguous: "ambiguous", kind: "kind", framing: "framing", length: "length", padding: "padding", bound: "bound"}}
+		kind: 6, framing: framedPayload, forms: cityForm | worldForm,
+		refusals: leafRefusals{ambiguous: "ambiguous", kind: "kind", framing: "framing", length: "length", padding: "padding", empty: "empty"}}
 	saved := supplementLeaves
 	supplementLeaves = append(slices.Clone(saved), fifth)
 	t.Cleanup(func() { supplementLeaves = saved })
@@ -295,8 +295,8 @@ func TestSupplementLeafFifthDescriptor(t *testing.T) {
 	if got, ok, err := fifth.lookupPayload(doc); err != nil || !ok || string(got) != "next" {
 		t.Fatal("fifth leaf payload", string(got), ok, err)
 	}
-	if err := fifth.storePayload(&doc, bytes.Repeat([]byte{'x'}, 65)); err == nil || err.Error() != "bound" {
-		t.Fatal("fifth leaf bound", err)
+	if err := fifth.storePayload(&doc, nil); err == nil || err.Error() != "empty" {
+		t.Fatal("fifth leaf without a payload", err)
 	}
 	for _, form := range []string{"city", "world"} {
 		state := cityTestState("Next")

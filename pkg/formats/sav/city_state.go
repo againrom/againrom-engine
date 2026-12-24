@@ -86,8 +86,8 @@ func parseStateRecords(raw []byte, readsMarked bool, expectedRoots, expectedReco
 	if recordEnd64+4 > uint64(len(raw)) {
 		return nil, fmt.Errorf("sav: city state record table overruns %d bytes", len(raw))
 	}
-	if recordEnd64+4 > maxWorldStateBytes {
-		return nil, fmt.Errorf("sav: state store record table exceeds %d detached bytes", maxWorldStateBytes)
+	if recordEnd64+4 > MaxSaveData {
+		return nil, fmt.Errorf("sav: state store record table exceeds %d detached bytes", MaxSaveData)
 	}
 	recordEnd := int(recordEnd64)
 	// Pool spans may alias. Bound the sum of every declared leaf copy, not
@@ -102,8 +102,8 @@ func parseStateRecords(raw []byte, readsMarked bool, expectedRoots, expectedReco
 			continue
 		}
 		size := uint64(binary.LittleEndian.Uint32(raw[off+8 : off+12]))
-		if size > maxWorldStateBytes-declaredBytes {
-			return nil, fmt.Errorf("sav: state store declared detached state bytes exceed %d at record %d", maxWorldStateBytes, i)
+		if size > MaxSaveData-declaredBytes {
+			return nil, fmt.Errorf("sav: state store declared detached state bytes exceed %d at record %d", MaxSaveData, i)
 		}
 		declaredBytes += size
 	}
@@ -173,8 +173,8 @@ func parseStateRecords(raw []byte, readsMarked bool, expectedRoots, expectedReco
 				if r.kind == 6 && r.size%4 != 0 {
 					return fmt.Errorf("sav: city state int array %s has %d bytes", path, r.size)
 				}
-				if uint64(r.size) > maxWorldStateBytes-detachedBytes {
-					return fmt.Errorf("sav: state store detached state bytes exceed %d before copying %s", maxWorldStateBytes, path)
+				if uint64(r.size) > MaxSaveData-detachedBytes {
+					return fmt.Errorf("sav: state store detached state bytes exceed %d before copying %s", MaxSaveData, path)
 				}
 				detachedBytes += uint64(r.size)
 				v.bytes = append([]byte(nil), pool[r.value:r.value+r.size]...)

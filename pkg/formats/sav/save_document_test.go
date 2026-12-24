@@ -112,12 +112,6 @@ func TestSaveDocument1115RejectsIncompleteAndOversizedContainers(t *testing.T) {
 		"state":      func(d *saveDocument) { delete(d.state.values, "/Fog/Data") },
 		"projectile": func(d *saveDocument) { delete(d.state.values, "/Prj266/actionphase") },
 		"campaign":   func(d *saveDocument) { d.campaign = nil },
-		"marker budget": func(d *saveDocument) {
-			text := make([]byte, 1<<20)
-			for range 33 {
-				d.campaign.markers = append(d.campaign.markers, cityCampaignMarker{text: text})
-			}
-		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d, err := parseSaveDocument(b)
@@ -131,13 +125,13 @@ func TestSaveDocument1115RejectsIncompleteAndOversizedContainers(t *testing.T) {
 		})
 	}
 	bad := append([]byte(nil), b...)
-	binary.LittleEndian.PutUint32(bad[16:], maxArchiveOutput)
+	binary.LittleEndian.PutUint32(bad[16:], MaxSaveData)
 	if d, err := parseSaveDocument(bad); err == nil || d != nil {
 		t.Fatal("accepted unbounded declared expansion")
 	}
 	// Actual run expansion must be checked even when its declaration is tiny.
 	bad = make([]byte, 20)
-	for range maxArchiveOutput/254 + 1 {
+	for range MaxSaveData/254 + 1 {
 		bad = append(bad, 0xff, 1, 2)
 	}
 	binary.LittleEndian.PutUint32(bad[4:], uint32(len(bad)))

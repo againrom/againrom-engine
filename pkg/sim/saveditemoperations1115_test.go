@@ -36,8 +36,8 @@ func TestSavedItemOperations1115PickupSplitsMergesMixedAndReloads(t *testing.T) 
 	if len(w.carried[0]) != 1 || w.carried[0][0].ObjectID != 0 || w.carried[0][0].Count != 5 {
 		t.Fatalf("mixed pickup into the unbound equal element: %+v", w.carried[0])
 	}
-	if w.savedObjects.NextID != beforeID+2 || !w.savedObjects.item(10).Retired || !w.savedObjects.item(beforeID).Retired || w.savedObjects.item(beforeID).Token.T08 != 1 {
-		t.Fatal("pickup did not perform ordered one-unit split/stamp/retire")
+	if w.savedObjects.NextID != beforeID+2 || !w.savedObjects.item(10).Retired || w.savedObjects.item(10).Token.T08 != 1 || len(w.savedObjects.Items) != 1 {
+		t.Fatal("pickup did not perform ordered one-unit split/stamp and drop its spent units")
 	}
 	form := mustMarshal(t, w)
 	var cold World
@@ -179,7 +179,7 @@ func TestSavedItemOperations1115ScrollReserveRefundRelease(t *testing.T) {
 		t.Fatal("reserved scroll reused pack identity")
 	}
 	w = reloadOperations1115(t, w)
-	if !w.cancelScroll(0) || len(w.scrollCasts) != 0 || w.carried[0][0].Count != 3 || !w.savedObjects.item(id).Retired {
+	if !w.cancelScroll(0) || len(w.scrollCasts) != 0 || w.carried[0][0].Count != 3 || w.savedObjects.item(id) != nil {
 		t.Fatal("refund did not retain destination and retire detached object")
 	}
 	w = reloadOperations1115(t, w)
@@ -190,7 +190,7 @@ func TestSavedItemOperations1115ScrollReserveRefundRelease(t *testing.T) {
 	for n := 0; n < 100 && len(w.scrollCasts) != 0; n++ {
 		Step(w, nil)
 	}
-	if len(w.scrollCasts) != 0 || w.carried[0][0].Count != 2 || !w.savedObjects.item(id).Retired {
+	if len(w.scrollCasts) != 0 || w.carried[0][0].Count != 2 || w.savedObjects.item(id) != nil {
 		t.Fatal("release did not retire its detached scroll")
 	}
 	reloadOperations1115(t, w)
@@ -238,7 +238,7 @@ func TestSavedItemOperations1115WeaponSpellExternalAndLateFailure(t *testing.T) 
 	w.BindSourceDerive(func(s SourceActor, _ int32, _ Rules) (SourceActor, error) { return s, nil })
 	var receipt SourceEquipmentReceipt
 	item, ok := w.UnequipSource(1, 1, false, SourceEquipmentOperation{Receipt: &receipt})
-	if !ok || item.ObjectID != 10 || item.SourceEquipment.Spell.Present || !w.savedObjects.spell(first).Retired || receipt.Reservation == 0 || w.savedObjects.sessionHandle(10, receipt.Reservation) != receipt.Reservation {
+	if !ok || item.ObjectID != 10 || item.SourceEquipment.Spell.Present || w.savedObjects.spell(first) != nil || receipt.Reservation == 0 || w.savedObjects.sessionHandle(10, receipt.Reservation) != receipt.Reservation {
 		t.Fatal("external unequip lost owner or retained disposed nested Spell")
 	}
 	before := mustMarshal(t, w)
@@ -292,7 +292,7 @@ func TestSavedItemOperations1115DropAllAdoptsOrDrains(t *testing.T) {
 			if len(c.Items) != 1 || c.Items[0] != 10 || w.savedObjects.item(10).Value.Count != 3 || len(w.savedObjects.Items) != 1 {
 				t.Fatal("new Sack did not adopt exact stack identity")
 			}
-		} else if len(c.Items) != 2 || c.Items[0] != 0 || c.Items[1] == 10 || !w.savedObjects.item(10).Retired || len(w.savedObjects.Items) != 3 || w.sacks[0].Gold != 19 {
+		} else if len(c.Items) != 2 || c.Items[0] != 0 || c.Items[1] == 10 || !w.savedObjects.item(10).Retired || len(w.savedObjects.Items) != 2 || w.sacks[0].Gold != 19 {
 			t.Fatal("existing Sack did not run repeated one-unit drain", c.Items)
 		}
 		w = reloadOperations1115(t, w)

@@ -8,7 +8,6 @@ import (
 	"io"
 	"slices"
 
-	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
@@ -132,9 +131,6 @@ func currentScriptRows[T any](raw []byte, limit int) ([]T, error) {
 }
 
 func (p *currentScriptProgram) UnmarshalJSON(raw []byte) error {
-	if len(raw) > sav.MaxNativeActions {
-		return fmt.Errorf("current script program exceeds native leaf bound")
-	}
 	var fields struct {
 		Dialect                    sim.ScriptDialect
 		Checks, Instants, Triggers json.RawMessage

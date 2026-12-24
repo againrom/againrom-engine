@@ -5,8 +5,6 @@ import (
 	"fmt"
 )
 
-const maxSavedMotionBytes = 64 << 20
-
 // cellRecordsOnly in the motion count marks a section that holds the per-cell
 // records of a World without imported motion: at least one record, no block.
 const cellRecordsOnly = ^uint32(0)
@@ -79,7 +77,7 @@ func splitSavedMotions(data []byte) ([]byte, *savedActorMotionState, []SavedActo
 	}
 	end := len(data) - 4
 	span := uint64(binary.LittleEndian.Uint32(data[end:]))
-	if span > maxSavedMotionBytes || span > uint64(end-headerLen) {
+	if span > uint64(end-headerLen) {
 		return nil, nil, nil, fmt.Errorf("invalid saved motion span")
 	}
 	if span == 0 {

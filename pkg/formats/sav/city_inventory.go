@@ -152,7 +152,7 @@ func applyCityItemSales(d *cityDocument, actor *cityObject, sales []CityItemSale
 	if len(sales) == 0 {
 		return nil
 	}
-	if len(sales) > maxCityDataElements || actor.unit.containerFlag != 1 {
+	if len(sales) > MaxSaveUnits || actor.unit.containerFlag != 1 {
 		return fmt.Errorf("sav: city sales require a bounded original container")
 	}
 	u := actor.unit

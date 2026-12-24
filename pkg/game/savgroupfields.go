@@ -133,20 +133,10 @@ func cloneSavedGroupFieldRecord(record *sav.DocumentRecordData) (sav.DocumentRec
 	if sites.refs, err = savedGroupFieldNames(record.RefSlots, func(v sav.DocumentRefsData) string { return v.Name }); err != nil {
 		return next, sites, err
 	}
-	// Preflight aggregate storage before copying any potentially shared slices.
-	// Repeating one large input block must not amplify into an unbounded clone.
-	rawBytes, references := 0, 0
-	for _, field := range record.Raw {
-		if len(field.Bytes) > 64<<20-rawBytes {
-			return next, sites, fmt.Errorf("saved SAV record exceeds document byte bound")
-		}
-		rawBytes += len(field.Bytes)
-	}
 	for _, field := range record.RefSlots {
-		if len(field.Objects) > savedGroupFieldListLimit || len(field.Objects) > 1<<20-references {
+		if len(field.Objects) > savedGroupFieldListLimit {
 			return next, sites, fmt.Errorf("saved SAV reference lists exceed count bound")
 		}
-		references += len(field.Objects)
 	}
 	next.Values, next.Raw = slices.Clone(record.Values), slices.Clone(record.Raw)
 	next.Counts, next.RefSlots = slices.Clone(record.Counts), slices.Clone(record.RefSlots)

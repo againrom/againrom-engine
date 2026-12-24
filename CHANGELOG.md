@@ -138,6 +138,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A won mission can always be left. When something cannot go home with you, such as a companion the map gave to somebody else, the victory window says so, and Victory chosen again goes on without it. Before, Victory did nothing more.
 - [ROM1] A mission that a mod offers in two places leaves both as soon as it is won. Before, the second place went on showing it until the next load.
 - [ROM1] When the next mission of a mod story cannot open after a win, a window in the town says so.
+- [BASE] A long mission no longer slows down each time you pick up a big stack of potions or scrolls, and its saves stay small. Before, every potion or scroll taken off a stack stayed in the save for good, and after some thousands of them the mission could no longer be saved.
+- [BASE] A save is no longer refused because it has grown large, in a mission or in town. Before, the game would not write one above 16 MB, nor one whose record of things passed 8 MB, nor a town save of a party with some thousands of separate things or some tens of thousands of potions
 - [BASE] In a network game the host can turn to another map and back while a map is being sent: it is sent again. Before, it never came and the host could not start it.
 
 ### For map makers and modders

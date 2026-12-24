@@ -2,13 +2,16 @@ package game
 
 import "fmt"
 
+// maxFogCells bounds the cells of a kept fog plane.
+const maxFogCells = 16 << 20
+
 // Only the additive visibility sample enables the strict current contract.
 // Older explored-only envelopes retain their previous dimension/length admission.
 func validateNativeFogResidue(r SnapshotResidue) error {
 	if r.FogVisible == nil {
 		return nil
 	}
-	if r.FogCols <= 0 || r.FogRows <= 0 || uint64(r.FogCols) > uint64(maxSaveBytes)/uint64(r.FogRows) {
+	if r.FogCols <= 0 || r.FogRows <= 0 || uint64(r.FogCols) > uint64(maxFogCells)/uint64(r.FogRows) {
 		return fmt.Errorf("saved visibility has invalid dimensions")
 	}
 	n := r.FogCols * r.FogRows

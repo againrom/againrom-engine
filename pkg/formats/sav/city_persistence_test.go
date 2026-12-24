@@ -3,6 +3,7 @@ package sav_test
 import (
 	"bytes"
 	"encoding/binary"
+	"slices"
 	"strings"
 	"testing"
 
@@ -91,9 +92,8 @@ func TestCityDataRejectsMalformedWholeModels(t *testing.T) {
 		"state alignment": func(d *sav.CityData) {
 			d.State.Values["/Objects/Selection"] = sav.CityStateValueData{Kind: 6, Bytes: []byte{1}}
 		},
-		"objects bound":  func(d *sav.CityData) { d.Objects = make([]sav.CityObjectData, 4097) },
-		"elements bound": func(d *sav.CityData) { d.Objects[1].Unit.Words15c = make([]uint16, 1<<16) },
-		"bytes bound":    func(d *sav.CityData) { d.MapName = strings.Repeat("x", (4<<20)+1) },
+		"objects bound": func(d *sav.CityData) { d.Objects = make([]sav.CityObjectData, 1<<15) },
+		"bytes bound":   func(d *sav.CityData) { d.MapName = strings.Repeat("x", (4<<20)+1) },
 		"depth": func(d *sav.CityData) {
 			for i := 0; i < 70; i++ {
 				d.Objects = append(d.Objects, sav.CityObjectData{Class: "Weapon", Item: &sav.CityItemData{WeaponExtra: uint16(len(d.Objects) + 2)}})
@@ -153,10 +153,10 @@ func TestCityDataOrderedStateRejectsAmbiguityAndBounds(t *testing.T) {
 
 func TestCityDataSourcePartyBoundsExpandedAliases(t *testing.T) {
 	d := cityfixture.City(true)
-	// Reuse the single item twice as a full stack. The compact graph is small,
-	// but importing both into independent loadouts must be rejected up front.
+	// Reuse the single item many times as a full stack. The compact graph is small,
+	// but importing each into independent loadouts must be rejected up front.
 	d.Objects[1].Unit.Reference74, d.Objects[2].Unit.Reference78 = 0, 0
-	d.Objects[1].Unit.Container = []uint16{4, 4}
+	d.Objects[1].Unit.Container = slices.Repeat([]uint16{4}, sav.MaxSaveUnits/65535+1)
 	binary.LittleEndian.PutUint16(d.Objects[3].Item.Fields[2:], 65535)
 	p, err := sav.CityFromData(d)
 	if err != nil {

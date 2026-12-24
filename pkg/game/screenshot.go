@@ -12,10 +12,13 @@ import (
 	"againrom/pkg/ui"
 )
 
+// maxScreenshotBytes bounds one encoded picture.
+const maxScreenshotBytes = 16 << 20
+
 type screenshotBuffer struct{ bytes.Buffer }
 
 func (b *screenshotBuffer) Write(data []byte) (int, error) {
-	if len(data) > maxSaveBytes-b.Len() {
+	if len(data) > maxScreenshotBytes-b.Len() {
 		return 0, errors.New("screenshot PNG exceeds the safe byte limit")
 	}
 	return b.Buffer.Write(data)

@@ -304,12 +304,6 @@ func TestRetireDocument1115BudgetsAndRetiredWireDepth(t *testing.T) {
 		"object count":  func(d *DocumentData) { d.Objects = make([]DocumentRecordData, maxDocumentDataObjects+1) },
 		"root count":    func(d *DocumentData) { d.Players = make([]uint16, maxListElements+1) },
 		"terrain count": func(d *DocumentData) { d.World.Cells = make([]DocumentCellData, maxListElements+1) },
-		"retired shared byte budget": func(d *DocumentData) {
-			span := make([]byte, 4<<20)
-			for range 17 {
-				d.Objects[2].Raw = append(d.Objects[2].Raw, DocumentRawData{Name: "large", Bytes: span})
-			}
-		},
 		"recursive retired inline": func(d *DocumentData) {
 			cycle := make([]DocumentInlineData, 1)
 			cycle[0] = DocumentInlineData{Name: "Diary", Record: DocumentRecordData{Class: "Diary", Inline: cycle}}

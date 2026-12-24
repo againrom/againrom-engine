@@ -33,11 +33,14 @@ func EncodeActorArchive(data DocumentFragment) ([]byte, error) {
 	return Compress(w.b), nil
 }
 
+// maxActorArchive bounds the unpacked bytes of one actor of a character file.
+const maxActorArchive = 32 << 20
+
 // DecodeActorArchive reads the one actor of such an archive. The file counts
 // its bytes in words, so one byte may follow the codec's last opcode and one
 // may pad the archive.
 func DecodeActorArchive(blob []byte) (DocumentCharacter, error) {
-	if len(blob) < 4 || binary.LittleEndian.Uint32(blob) > maxArchiveOutput/2 {
+	if len(blob) < 4 || binary.LittleEndian.Uint32(blob) > maxActorArchive/2 {
 		return DocumentCharacter{}, fmt.Errorf("sav: actor archive of %d bytes declares no valid size", len(blob))
 	}
 	body, err := Decompress(blob)

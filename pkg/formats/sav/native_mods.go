@@ -2,9 +2,6 @@ package sav
 
 import "bytes"
 
-// MaxNativeMods bounds the payload of the mod mark.
-const MaxNativeMods = 1 << 20
-
 // NativeMods reads the optional mod mark payload.
 func NativeMods(state DocumentStateData) ([]byte, bool, error) {
 	value, found, err := nativeModsLeaf.lookupPayload(state)

@@ -153,10 +153,10 @@ func TestCurrentBlockAbsenceFitsCombinedFullCellKeyspace(t *testing.T) {
 	}
 	a.AbsentCellTails, a.AbsentCellRecords, a.AbsentBlocks = rows, rows, blocks
 	raw, err := json.Marshal(a)
-	if err != nil || len(raw) > sav.MaxNativeActions {
-		t.Fatal("combined actual current action leaf exceeds its framing", len(raw), sav.MaxNativeActions, err)
+	if err != nil {
+		t.Fatal(err)
 	}
-	t.Logf("combined current action leaf=%d limit=%d", len(raw), sav.MaxNativeActions)
+	t.Logf("combined current action leaf=%d", len(raw))
 	if err := sav.SetNativeActions(&doc.State, raw); err != nil {
 		t.Fatal(err)
 	}

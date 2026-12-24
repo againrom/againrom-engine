@@ -5,8 +5,6 @@ import (
 	"fmt"
 )
 
-const maxArchiveOutput = 32 << 20
-
 // archiveWriter runs the inverse of programmes. It emits object tags from its
 // own traversal; Record.Off, End and Index are never inputs. RefSlots must be
 // complete: the compact Refs projection cannot recover nullable list order.
@@ -52,10 +50,6 @@ func serializeArchiveReferences(roots []*Record) ([]byte, error) {
 
 func (w *archiveWriter) put(b []byte) {
 	if w.err != nil {
-		return
-	}
-	if len(b) > maxArchiveOutput-len(w.b) {
-		w.err = fmt.Errorf("sav: archive output exceeds %d bytes", maxArchiveOutput)
 		return
 	}
 	w.b = append(w.b, b...)

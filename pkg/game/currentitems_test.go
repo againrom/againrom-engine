@@ -3,6 +3,7 @@ package game
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -279,6 +280,50 @@ func TestCurrentItemGraphWideStackKeepsCountsAndNextTransfer(t *testing.T) {
 	}
 	if total != 65541 {
 		t.Fatal("wide total lost after cold transfer and second SAV", total)
+	}
+}
+
+func TestDroppedStackPickedUpAgainLeavesNoSpentRows(t *testing.T) {
+	f := itemObjectsOpen(t, false, func(doc *sav.DocumentData) {
+		for i := range doc.Objects {
+			if r := &doc.Objects[i]; savedItemClass(r.Class) && actorProjectionValue(t, *r, "Identity") == 0x420001 {
+				newGroupSetValue1115(t, r, "F42", 100)
+			}
+		}
+	})
+	held := itemObjectByKey(t, f.live.world.SavedObjects(), 0x420001)
+	id := held.Owner.Entity
+	if err := f.live.world.TakeSack(id, 15, 16); err != nil {
+		t.Fatal(err)
+	}
+	var want [4]int
+	for round := range 50 {
+		w := f.live.world
+		actor, _ := w.Entity(id)
+		pack, _ := w.CarriedStacks(id)
+		slot := slices.IndexFunc(pack, func(v sim.ItemStack) bool { return v.Code == held.Value.Code && v.Count >= 100 })
+		if slot < 0 {
+			t.Fatal("round", round, "lost the stack", pack)
+		}
+		f.live.pending = append(f.live.pending, sim.DropCarried(id, sim.ItemSlot(slot), sim.CellPoint{X: actor.X, Y: actor.Y}))
+		f.live.tick()
+		w = f.live.world
+		if len(w.Sacks()) != 1 {
+			t.Fatal("round", round, "dropped no stack", w.Sacks())
+		}
+		if err := w.TakeSack(id, actor.X, actor.Y); err != nil {
+			t.Fatal(round, err)
+		}
+		r := w.SavedObjects()
+		rows := [4]int{len(r.Items), len(r.Effects), len(r.Spells), len(r.Sacks)}
+		if round == 1 {
+			want = rows
+		} else if round > 1 && rows != want {
+			t.Fatalf("round %d holds %v rows, round 1 held %v", round, rows, want)
+		}
+		if round == 1 || round == 49 {
+			f = currentCursorRoundTrip(t, currentCursorRoundTrip(t, f))
+		}
 	}
 }
 

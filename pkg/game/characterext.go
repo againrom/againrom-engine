@@ -31,7 +31,7 @@ const (
 	extendedCharacterVersion = 1
 	extendedCharacterHead    = 16
 	// maxCharacterRecords bounds the inflated records.
-	maxCharacterRecords = sav.MaxNativeActions + sav.MaxNativeMods + 1<<12
+	maxCharacterRecords = 9<<20 + 1<<12
 	// maxHeroElements bounds the elements of all lists of the hero's records.
 	maxHeroElements = 1 << 18
 	// maxIdleMember bounds the text of a supplement's member that is not the

@@ -577,6 +577,7 @@ func (r *SavedObjects) mutate(fn func(*SavedObjects) error) error {
 	if err := fn(n); err != nil {
 		return err
 	}
+	n.dropSpent()
 	if len(n.ItemRoots) == 0 {
 		n.ItemRoots = nil
 	}
@@ -588,6 +589,63 @@ func (r *SavedObjects) mutate(fn func(*SavedObjects) error) error {
 	}
 	*r = *n
 	return nil
+}
+
+// dropSpent removes the retired rows this program made. The original deletes a
+// merged Item (ITEM-MERGE-129) and its archive writes only reachable objects,
+// so nothing may name such a row. An Original row stays with the children it
+// names: the loaded document binds it, and the file bounds their number. A row
+// split off a dropped one has no parent any more.
+func (r *SavedObjects) dropSpent() {
+	gone, named := map[SavedObjectID]bool{}, map[SavedObjectID]bool{}
+	spent := func(id SavedObjectID, retired bool, origin SavedObjectOrigin) bool {
+		drop := retired && origin.Kind != SavedObjectOriginal && !named[id]
+		if drop {
+			gone[id] = true
+		}
+		return drop
+	}
+	r.Items = dropRows(r.Items, func(v SavedItemObject) bool { return spent(v.ID, v.Retired, v.Origin) })
+	for i := range r.Items {
+		if row := &r.Items[i]; row.Retired {
+			named[row.Spell] = true
+			for _, id := range row.Effects {
+				named[id] = true
+			}
+		}
+	}
+	r.Effects = dropRows(r.Effects, func(v SavedEffectObject) bool { return spent(v.ID, v.Retired, v.Origin) })
+	r.Spells = dropRows(r.Spells, func(v SavedSpellObject) bool { return spent(v.ID, v.Retired, v.Origin) })
+	r.Sacks = dropRows(r.Sacks, func(v SavedSackObject) bool { return spent(v.ID, v.Retired, v.Origin) })
+	if len(gone) == 0 {
+		return
+	}
+	orphan := func(origin *SavedObjectOrigin) {
+		if gone[origin.Parent] {
+			*origin = SavedObjectOrigin{Kind: SavedObjectGenerated}
+		}
+	}
+	for i := range r.Items {
+		orphan(&r.Items[i].Origin)
+	}
+	for i := range r.Effects {
+		orphan(&r.Effects[i].Origin)
+	}
+	for i := range r.Spells {
+		orphan(&r.Spells[i].Origin)
+	}
+	for i := range r.Sacks {
+		orphan(&r.Sacks[i].Origin)
+	}
+}
+
+// dropRows leaves an emptied list absent, as a decoded registry holds it.
+func dropRows[E any](rows []E, drop func(E) bool) []E {
+	kept := slices.DeleteFunc(rows, drop)
+	if len(kept) == 0 && len(rows) != 0 {
+		return nil
+	}
+	return kept
 }
 
 func (r *SavedObjects) mint() (SavedObjectID, error) {

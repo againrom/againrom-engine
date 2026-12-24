@@ -2,8 +2,10 @@
 
 `/CurrentState/AgainromActions` is the Againrom continuation supplement in the
 ordinary application registry. `pkg/formats/sav/native_actions.go` checks its
-exact path, unique kind-6 leaf, framing version 1, byte count, 8 MiB limit and
-zero padding. The payload is JSON. `pkg/game/savactioncurrent.go` checks payload
+exact path, unique kind-6 leaf, framing version 1, byte count and zero
+padding. A save has no size limit of its own when it is written. Reading
+refuses a file above `MaxSaveFile` and one that unpacks to more than
+`MaxSaveData` (`pkg/formats/sav/bounds.go`). The payload is JSON. `pkg/game/savactioncurrent.go` checks payload
 `Version` 1 and the document-dependent continuation fields. The reader rejects
 unknown JSON fields and trailing values.
 

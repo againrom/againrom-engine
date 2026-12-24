@@ -215,7 +215,7 @@ func (w *World) takeCarriedObject(i, index int, whole bool, otherActive ...int) 
 
 func (w *World) fillSplitObjectSpell(id SavedObjectID) bool {
 	row := w.savedObjects.item(id)
-	if row.Spell == 0 || row.Origin.Kind != SavedObjectSplit || row.Coverage.Unknown&SavedUnknownSpellInitialization == 0 {
+	if row.Spell == 0 || row.Coverage.Unknown&SavedUnknownSpellInitialization == 0 {
 		return true
 	}
 	child := w.savedObjects.spell(row.Spell)

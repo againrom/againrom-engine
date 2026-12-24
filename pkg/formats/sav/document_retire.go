@@ -29,7 +29,7 @@ func RetireDocumentData(data DocumentData, retired []uint16) (DocumentData, []ui
 	}
 	// Check the entire supplied ownership budget and every record, including
 	// retired records, before copying. Retirement cannot hide malformed state.
-	if err := (&documentDataBudget{}).check(reflect.ValueOf(data), 0); err != nil {
+	if err := checkDocumentShape(reflect.ValueOf(data), 0); err != nil {
 		return DocumentData{}, nil, err
 	}
 	objects := make([]*Record, len(data.Objects))

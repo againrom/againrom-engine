@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
-	"againrom/pkg/formats/sav"
 	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -1273,9 +1272,6 @@ func restoreGuest(s *currentSessionData, mods mapload.ModContext) (*guestMission
 		r.Stash == nil && !main && (len(r.Party) != 0 || r.Hero != nil),
 		len(r.Party) >= mod.MaxGuestParty:
 		return nil, fmt.Errorf("invalid current guest record of mod %q", r.Mod)
-	}
-	if len(r.Stash) > sav.MaxNativeActions {
-		return nil, fmt.Errorf("current guest record of mod %q is too large", r.Mod)
 	}
 	g.stash, g.start = slices.Clone(r.Stash), r.Start.restore()
 	for _, p := range r.Party {

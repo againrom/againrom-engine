@@ -154,12 +154,10 @@ func cityTopologyCount(total *int, count int) error {
 	return nil
 }
 
-func cityTopologyPartyBytes(total *int, id []byte) error {
-	const limit = 64 << 20
-	if len(id) == 0 || len(id) > limit-*total {
-		return fmt.Errorf("city object topology has absent/oversized party identity")
+func cityTopologyParty(id []byte) error {
+	if len(id) == 0 {
+		return fmt.Errorf("city object topology has an absent party identity")
 	}
-	*total += len(id)
 	return nil
 }
 
@@ -183,12 +181,11 @@ func (g *cityObjectTopology) Validate() error {
 			return err
 		}
 	}
-	partyBytes := 0
 	for _, row := range g.Roots {
 		if err := cityTopologyCount(&count, len(row.Pack)+len(row.Worn)); err != nil {
 			return err
 		}
-		if err := cityTopologyPartyBytes(&partyBytes, row.PartyID); err != nil {
+		if err := cityTopologyParty(row.PartyID); err != nil {
 			return err
 		}
 	}
@@ -196,7 +193,7 @@ func (g *cityObjectTopology) Validate() error {
 		if err := cityTopologyCount(&count, len(row.Slots)); err != nil {
 			return err
 		}
-		if err := cityTopologyPartyBytes(&partyBytes, row.PartyID); err != nil {
+		if err := cityTopologyParty(row.PartyID); err != nil {
 			return err
 		}
 	}
@@ -268,7 +265,7 @@ func (g *cityObjectTopology) Validate() error {
 	}
 	tails := make(map[string]bool)
 	for _, row := range g.HumanTails {
-		if err := cityTopologyPartyBytes(&partyBytes, row.PartyID); err != nil {
+		if err := cityTopologyParty(row.PartyID); err != nil {
 			return err
 		}
 		id := string(row.PartyID)
@@ -413,9 +410,8 @@ func captureCityObjectTopology(doc *sav.DocumentData, actors []cityActorObjectBi
 	}
 	var roots []wireRoots
 	parties, objects := make(map[string]bool), make(map[uint16]bool)
-	partyBytes := 0
 	for _, actor := range actors {
-		if err := cityTopologyPartyBytes(&partyBytes, []byte(actor.PartyID)); err != nil {
+		if err := cityTopologyParty([]byte(actor.PartyID)); err != nil {
 			return nil, nil, err
 		}
 		if parties[actor.PartyID] || actor.Object == 0 || int(actor.Object) > len(doc.Objects) || objects[actor.Object] {
@@ -608,9 +604,8 @@ func captureCityObjectTopologyFromSaved(objects *sim.SavedObjects, actors []city
 	}
 	g := &cityObjectTopology{Version: cityObjectTopologyVersion, NextID: objects.NextID}
 	byEntity, parties := make(map[sim.EntityID]int), make(map[string]bool)
-	partyBytes := 0
 	for _, actor := range actors {
-		if err := cityTopologyPartyBytes(&partyBytes, []byte(actor.PartyID)); err != nil {
+		if err := cityTopologyParty([]byte(actor.PartyID)); err != nil {
 			return nil, err
 		}
 		if _, duplicate := byEntity[actor.Entity]; duplicate || parties[actor.PartyID] {

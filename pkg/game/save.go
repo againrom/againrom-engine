@@ -18,18 +18,6 @@ import (
 // allocated for it.
 const maxLabel = 4096
 
-// maxSaveBytes is the largest complete save file this build will read or
-// publish. It bounds raw-byte allocation; maxSaveGobElements separately bounds
-// the container counts a persisted snapshot may carry.
-const maxSaveBytes = 16 << 20
-
-// maxSaveGobElements is the aggregate container-count budget for a persisted
-// snapshot record.
-const maxSaveGobElements uint64 = 1 << 16
-
-// maxSaveGobDepth bounds how deep a persisted snapshot record may nest.
-const maxSaveGobDepth = 128
-
 // Snapshot is everything a saved game holds.
 //
 // Exported fields retain the legacy checkpoint shape. Private fields are

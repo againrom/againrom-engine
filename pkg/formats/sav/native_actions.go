@@ -8,8 +8,6 @@ import (
 	"sync"
 )
 
-const MaxNativeActions = 8 << 20
-
 func NativeActions(state DocumentStateData) ([]byte, bool, error) {
 	value, found, err := nativeActionsView(state)
 	return bytes.Clone(value), found, err

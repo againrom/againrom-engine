@@ -366,7 +366,7 @@ func TestMissingScrollTargetRefundsReservationAcrossStartedStates(t *testing.T) 
 				o.State, o.Raw[8], o.Raw[0x68] = uint32(actorStateEngage), row, 0x7d
 				w.normaliseSavedTargetOrders()
 				w.syncCurrentActionCarriers()
-				if len(w.ScrollCasts()) != 0 || !w.savedObjects.item(reserved).Retired || len(w.savedObjects.Locations(reserved)) != 0 {
+				if len(w.ScrollCasts()) != 0 || w.savedObjects.item(reserved) != nil || len(w.savedObjects.Locations(reserved)) != 0 {
 					t.Fatal("missing-target cleanup retained the detached scroll or its session root")
 				}
 				stock, _ := w.CarriedStacks(1)

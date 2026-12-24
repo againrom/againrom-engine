@@ -94,10 +94,6 @@ import (
 // A zero span means every field below is absent or empty.
 const carriedResumeSpanLen = 4
 
-// maxCarriedResumeBytes bounds a hostile or corrupt span before it is
-// trusted, on savedObjectsbinary.go's maxSavedObjectsBytes' own precedent.
-const maxCarriedResumeBytes = 64 << 20
-
 // minCarriedResumePayload is the smallest a present (nonzero-span) payload
 // can be: both raw spans plus every count field at zero.
 const minCarriedResumePayload = sessionRawHeadLen + sessionRawMidLen + 4 + 4 + 2 + 4 + 4 + 4
@@ -181,7 +177,7 @@ func splitCarriedResumeState(data []byte) ([]byte, *carriedResumeSection, error)
 	if n == 0 {
 		return data[:end], &carriedResumeSection{}, nil
 	}
-	if n > maxCarriedResumeBytes || n > uint64(end-headerLen) || n < minCarriedResumePayload {
+	if n > uint64(end-headerLen) || n < minCarriedResumePayload {
 		return nil, nil, fmt.Errorf("sim: invalid carried resume-state span")
 	}
 	start := end - int(n)

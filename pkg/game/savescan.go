@@ -190,7 +190,7 @@ func (s saveScan) read(dir string, e os.DirEntry) (scannedSave, bool, error) {
 		}
 		return scannedSave{Name: e.Name(), Label: f.label}, s.ownsEnvelope(f), nil
 	}
-	if s.Bounded && (fi.Size() < 0 || fi.Size() > maxSaveBytes) {
+	if s.Bounded && (fi.Size() < 0 || fi.Size() > sav.MaxSaveFile) {
 		return scannedSave{}, false, errSaveTooLarge
 	}
 	f, ok := readSaveFacts(dir, e.Name(), fi, s.Bounded, s.Game, s.OfGame)

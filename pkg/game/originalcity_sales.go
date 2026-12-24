@@ -91,7 +91,7 @@ func citySaleRemainders(b originalCityBinding, sales []SnapshotCitySale) ([]uint
 	counts := make([]uint16, len(b.inventory))
 	for i, source := range b.inventory {
 		elements += uint64(source.Piece.Stack) * (1 + uint64(len(source.Piece.Effects)))
-		if elements > 1<<16 {
+		if elements > sav.MaxSaveUnits {
 			return nil, fmt.Errorf("original city sale source expansion exceeds bound")
 		}
 		counts[i] = source.Piece.Stack

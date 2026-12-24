@@ -186,7 +186,7 @@ func TestSavedObjectsBinary1115CorruptSuffixRefusesAtomically(t *testing.T) {
 		{"schema", func(b []byte) []byte { b[start] = 3; return b }},
 		{"presence", func(b []byte) []byte { b[start+4] = 2; return b }},
 		{"span-too-large", func(b []byte) []byte {
-			binary.LittleEndian.PutUint32(b[len(b)-entityIDFloorLen-spellDeliverySpanLen-36:], maxSavedObjectsBytes+1)
+			binary.LittleEndian.PutUint32(b[len(b)-entityIDFloorLen-spellDeliverySpanLen-36:], uint32(len(b)))
 			return b
 		}},
 		{"handle-count", func(b []byte) []byte { binary.LittleEndian.PutUint32(b[start+5:], 0xffffffff); return b }},

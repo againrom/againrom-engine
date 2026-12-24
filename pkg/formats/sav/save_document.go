@@ -80,7 +80,7 @@ func (d *saveDocument) profile() *Profile { return d.archive.profile() }
 // declared count and the actual opcode expansion are bounded; trusting only
 // the declared count would permit a small declared span with oversized runs.
 func checkArchiveContainerSpan(b []byte) error {
-	if len(b) < headerLen+4 || len(b) > maxArchiveOutput {
+	if len(b) < headerLen+4 || len(b) > MaxSaveFile {
 		return fmt.Errorf("sav: container size %d outside archive bounds", len(b))
 	}
 	end := uint64(binary.LittleEndian.Uint32(b[4:]))
@@ -91,7 +91,7 @@ func checkArchiveContainerSpan(b []byte) error {
 		return fmt.Errorf("sav: invalid archive blob extent %d", end)
 	}
 	declared := uint64(binary.LittleEndian.Uint32(b[headerLen:]))
-	if declared > maxArchiveOutput/2 {
+	if declared > MaxSaveData/2 {
 		return fmt.Errorf("sav: declared archive body exceeds output bound")
 	}
 	var words uint64
@@ -107,7 +107,7 @@ func checkArchiveContainerSpan(b []byte) error {
 		}
 		at += span
 		words += uint64(n)
-		if words > maxArchiveOutput/2 {
+		if words > MaxSaveData/2 {
 			return fmt.Errorf("sav: expanded archive body exceeds output bound")
 		}
 	}
@@ -136,23 +136,7 @@ func serializeSaveDocument(d *saveDocument) ([]byte, error) {
 		return nil, err
 	}
 	blob := Compress(body)
-	stateSize, err := worldStateSerializedSize(stateStore)
-	if err != nil {
-		return nil, err
-	}
 	prof := d.profile()
-	var campaignSize uint64
-	if prof.scenarioTail {
-		campaignSize, err = secondTailSize(d.second)
-	} else {
-		campaignSize, err = archiveCampaignSize(d.campaign)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if uint64(headerLen)+uint64(len(blob))+labelLen+stateSize+campaignSize > maxArchiveOutput {
-		return nil, fmt.Errorf("sav: complete output exceeds %d bytes", maxArchiveOutput)
-	}
 	var state []byte
 	if d.archive.world != nil {
 		state, err = serializeWorldStateFor(stateStore, prof)
@@ -171,40 +155,7 @@ func serializeSaveDocument(d *saveDocument) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if uint64(headerLen)+uint64(len(blob))+labelLen+uint64(len(state))+uint64(len(campaign)) > maxArchiveOutput {
-		return nil, fmt.Errorf("sav: complete output exceeds %d bytes", maxArchiveOutput)
-	}
 	// SAV-LABELTAIL-236: only the NUL-terminated name has source provenance.
 	// A new output buffer is allowed; source label debris is not game state.
 	return assembleFile(prof.Magic, d.version, blob, d.label, state, campaign), nil
-}
-
-func archiveCampaignSize(c *cityCampaign) (uint64, error) {
-	if c == nil {
-		return 0, fmt.Errorf("sav: missing campaign")
-	}
-	// The fixed grammar is104 bytes. Every variable element is included before
-	// the existing campaign encoder can append it; its semantic checks follow.
-	n := uint64(104) + 36*uint64(len(c.children)) + 4*uint64(len(c.dwords)) + 8*uint64(len(c.documents)+len(c.carriers))
-	for _, a := range c.base.arrays {
-		n += 2 * uint64(len(a))
-	}
-	for _, child := range c.children {
-		for _, a := range child.base.arrays {
-			n += 2 * uint64(len(a))
-		}
-	}
-	for _, a := range c.parallel {
-		n += 2 * uint64(len(a))
-	}
-	for _, a := range c.arrays {
-		n += 2 * uint64(len(a))
-	}
-	for _, marker := range c.markers {
-		n += 16 + uint64(len(marker.text))
-	}
-	if n > maxArchiveOutput {
-		return 0, fmt.Errorf("sav: campaign output exceeds %d bytes", maxArchiveOutput)
-	}
-	return n, nil
 }

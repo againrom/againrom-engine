@@ -65,7 +65,7 @@ func (v fragmentRecord) record() DocumentRecordData {
 }
 
 func (f DocumentFragment) MarshalJSON() ([]byte, error) {
-	if err := (&documentDataBudget{}).check(reflect.ValueOf(f), 0); err != nil {
+	if err := checkDocumentShape(reflect.ValueOf(f), 0); err != nil {
 		return nil, err
 	}
 	v := struct {
@@ -79,9 +79,6 @@ func (f DocumentFragment) MarshalJSON() ([]byte, error) {
 }
 
 func (f *DocumentFragment) UnmarshalJSON(raw []byte) error {
-	if len(raw) > MaxNativeActions {
-		return fmt.Errorf("sav: fragment JSON exceeds bound")
-	}
 	var v struct {
 		Actor   uint16
 		Objects []fragmentRecord
@@ -95,7 +92,7 @@ func (f *DocumentFragment) UnmarshalJSON(raw []byte) error {
 	if err := decoder.Decode(&trailing); err != io.EOF {
 		return fmt.Errorf("sav: fragment JSON has trailing data")
 	}
-	if err := (&documentDataBudget{}).check(reflect.ValueOf(v), 0); err != nil {
+	if err := checkDocumentShape(reflect.ValueOf(v), 0); err != nil {
 		return err
 	}
 	next := DocumentFragment{Actor: v.Actor}
@@ -112,7 +109,7 @@ func fragmentObjects(data DocumentFragment) ([]*Record, error) {
 	if data.Actor == 0 || int(data.Actor) > len(data.Objects) || len(data.Objects) > maxDocumentDataObjects {
 		return nil, fmt.Errorf("sav: invalid fragment actor or object count")
 	}
-	if err := (&documentDataBudget{}).check(reflect.ValueOf(data), 0); err != nil {
+	if err := checkDocumentShape(reflect.ValueOf(data), 0); err != nil {
 		return nil, err
 	}
 	objects := make([]*Record, len(data.Objects))
@@ -191,7 +188,7 @@ func DocumentActorFromCityUnit(class string, data CityUnitData) (DocumentRecordD
 	if class != "Unit" && class != "Human" && class != "Humanoid" {
 		return DocumentRecordData{}, fmt.Errorf("sav: invalid standalone actor class")
 	}
-	if err := (&documentDataBudget{}).check(reflect.ValueOf(data), 0); err != nil {
+	if err := checkDocumentShape(reflect.ValueOf(data), 0); err != nil {
 		return DocumentRecordData{}, err
 	}
 	bound := false

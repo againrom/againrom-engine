@@ -327,9 +327,6 @@ func (w *World) savedMotionFault() error {
 			return fmt.Errorf("invalid saved motion identity/count/issue")
 		}
 		span += 211 + uint64(len(m.Issue)) + 2*uint64(len(m.StaticRoute)+len(m.DynamicRoute))
-		if span > maxSavedMotionBytes {
-			return fmt.Errorf("saved motion byte population exceeds bounds")
-		}
 		at := indexOfEntity(w.entities, m.Entity)
 		if !m.Current {
 			if m.Active || m.Issue == "" {

@@ -80,7 +80,7 @@ func copyValidatedDocumentData(data DocumentData, validated *saveDocument, permu
 	for _, marker := range c.Markers {
 		out.Campaign.Markers = append(out.Campaign.Markers, CityCampaignMarkerData{Value: marker.Value, Text: cityDataCopy(marker.Text), Tail: marker.Tail})
 	}
-	if err := (&documentDataBudget{}).check(reflect.ValueOf(out), 0); err != nil {
+	if err := checkDocumentShape(reflect.ValueOf(out), 0); err != nil {
 		return DocumentData{}, err
 	}
 	return out, nil

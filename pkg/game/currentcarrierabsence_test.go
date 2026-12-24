@@ -351,8 +351,8 @@ func TestCurrentCellAbsenceFitsFullWireKeyspace(t *testing.T) {
 	}
 	a := currentActionData{Version: 1, AbsentCellTails: rows, AbsentCellRecords: rows}
 	raw, err := json.Marshal(a)
-	if err != nil || len(raw) > sav.MaxNativeActions {
-		t.Fatal("full cell keyspace exceeds native absence framing", len(raw), err)
+	if err != nil {
+		t.Fatal(err)
 	}
 	doc := sav.DocumentData{World: &sav.DocumentWorldData{}}
 	if err := sav.SetNativeActions(&doc.State, raw); err != nil {

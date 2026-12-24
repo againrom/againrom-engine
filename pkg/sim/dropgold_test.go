@@ -244,8 +244,8 @@ func TestPlayerDropGoldOverSavedObjectsKeepsRootValueAndRetirement(t *testing.T)
 		t.Fatal(err)
 	}
 	reg = cold.SavedObjects()
-	if cold.Purse(1) != 2500 || !reg.Sacks[len(reg.Sacks)-1].Retired {
-		t.Fatalf("pickup left purse %d, row %+v", cold.Purse(1), reg.Sacks[len(reg.Sacks)-1])
+	if cold.Purse(1) != 2500 || len(reg.Sacks) != roots {
+		t.Fatalf("pickup left purse %d and %d Sack rows, want %d", cold.Purse(1), len(reg.Sacks), roots)
 	}
 	if err := cold.TakeSack(7, 2, 2); err == nil || cold.Purse(1) != 2500 {
 		t.Fatal("repeated pickup changed the purse")

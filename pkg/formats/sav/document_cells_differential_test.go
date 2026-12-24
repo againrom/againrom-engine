@@ -26,9 +26,6 @@ func documentDataFromDocumentCellsOracle(d *saveDocument, origins *[]DocumentObj
 	} else if err := validateWorldState(d.state); err != nil {
 		return DocumentData{}, err
 	}
-	if _, err := archiveCampaignSize(d.campaign); err != nil {
-		return DocumentData{}, err
-	}
 	a := d.archive
 	h := a.head
 	out := DocumentData{Version: DocumentDataVersion, FileVersion: d.version, Label: cityDataCopy(d.label), Head: DocumentHeadData{h.CounterA, h.CounterB, h.MapName, h.Reserved, h.Mission, h.Difficulty, h.PlayerListField}, Marker: a.marker, GlobalDWord: a.global, Trailer: trailerBodyToArray(a.trailer)}
@@ -76,7 +73,7 @@ func documentDataFromDocumentCellsOracle(d *saveDocument, origins *[]DocumentObj
 	if len(out.Campaign.Markers) == 0 {
 		out.Campaign.Markers = nil
 	}
-	if err := (&documentDataBudget{}).check(reflect.ValueOf(out), 0); err != nil {
+	if err := checkDocumentShape(reflect.ValueOf(out), 0); err != nil {
 		return DocumentData{}, err
 	}
 	if origins != nil {
@@ -100,7 +97,7 @@ func saveDocumentFromDataCellsOracle(data DocumentData, permutation []uint16, bo
 	if err := documentDataEnvelope(data.FileVersion, data.Label, data.Head.MapName, data.Marker, data.GlobalDWord, false); err != nil {
 		return nil, err
 	}
-	if err := (&documentDataBudget{}).check(reflect.ValueOf(data), 0); err != nil {
+	if err := checkDocumentShape(reflect.ValueOf(data), 0); err != nil {
 		return nil, err
 	}
 	if permutation != nil && len(permutation) != len(data.Objects)+1 {
@@ -160,9 +157,6 @@ func saveDocumentFromDataCellsOracle(data DocumentData, permutation []uint16, bo
 		return nil, err
 	}
 	campaign := cityFromDataCampaign(data.Campaign, nil)
-	if _, err := archiveCampaignSize(&campaign); err != nil {
-		return nil, err
-	}
 	if err := validateDocumentArchive(a); err != nil {
 		return nil, err
 	}

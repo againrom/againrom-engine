@@ -134,7 +134,7 @@ func TestAcquiredSavedItem1172EqualCodeOwnersAndSingleCauseLosses(t *testing.T) 
 	if err := w.MoveCarried(7, 8, 0x0e11, 1); err != nil {
 		t.Fatal(err)
 	}
-	if len(w.carried[0]) != 0 || len(w.carried[1]) != 1 || w.carried[1][0].Count != 2 || !w.savedObjects.item(originalID).Retired {
+	if len(w.carried[0]) != 0 || len(w.carried[1]) != 1 || w.carried[1][0].Count != 2 || w.savedObjects.item(originalID) != nil {
 		t.Fatal("next production transfer did not merge/retire the exact acquired item")
 	}
 	_ = reloadOperations1115(t, w)

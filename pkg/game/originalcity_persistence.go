@@ -82,7 +82,7 @@ func (state *originalCitySaveState) snapshot() *SnapshotOriginalCity {
 	return out
 }
 
-// originalCityFromSnapshot prepares bounded structural provenance for current
+// originalCityFromSnapshot prepares structural provenance for current
 // city capture and SAVE. Source bindings and return history are checked before
 // the detached city state is used.
 func originalCityFromSnapshot(s Snapshot, campaign *campaignService) (*originalCitySaveState, error) {
@@ -92,9 +92,6 @@ func originalCityFromSnapshot(s Snapshot, campaign *campaignService) (*originalC
 	}
 	if dto.Version < 1 || dto.Version > currentCityPartyImportVersion {
 		return nil, fmt.Errorf("original city snapshot version %d, want 1 or %d", dto.Version, currentCityPartyImportVersion)
-	}
-	if err := boundCitySnapshot(reflect.ValueOf(*dto), new(citySnapshotBudget), 0); err != nil {
-		return nil, err
 	}
 	// A mission snapshot keeps the immutable city source and previous return
 	// graph. The World carries current mission item identities independently.
@@ -230,63 +227,6 @@ func validateCityPartyIDs(dto *SnapshotOriginalCity, document *sav.CityProvenanc
 		if byKey[c.Key].PartyID != party[i].ID {
 			return fmt.Errorf("original city binding has foreign source party identity; want %q", party[i].ID)
 		}
-	}
-	return nil
-}
-
-type citySnapshotBudget struct{ elements, bytes uint64 }
-
-// The persisted DTO has no recursive pointers; still bound every nested slice
-// before cloning a baseline. SAV decoding separately bounds untrusted input
-// before constructing this DTO.
-func boundCitySnapshot(v reflect.Value, budget *citySnapshotBudget, depth int) error {
-	if depth > maxSaveGobDepth {
-		return fmt.Errorf("original city snapshot nesting exceeds bound")
-	}
-	switch v.Kind() {
-	case reflect.Pointer:
-		if !v.IsNil() {
-			return boundCitySnapshot(v.Elem(), budget, depth+1)
-		}
-	case reflect.String:
-		budget.bytes += uint64(v.Len())
-	case reflect.Slice, reflect.Array:
-		if v.Type().Elem().Kind() == reflect.Uint8 {
-			budget.bytes += uint64(v.Len())
-		} else {
-			budget.elements += uint64(v.Len())
-			if budget.elements > maxSaveGobElements {
-				return fmt.Errorf("original city snapshot element budget exceeded")
-			}
-			for i := 0; i < v.Len(); i++ {
-				if err := boundCitySnapshot(v.Index(i), budget, depth+1); err != nil {
-					return err
-				}
-			}
-		}
-	case reflect.Map:
-		budget.elements += uint64(v.Len())
-		if budget.elements > maxSaveGobElements {
-			return fmt.Errorf("original city snapshot element budget exceeded")
-		}
-		iter := v.MapRange()
-		for iter.Next() {
-			if err := boundCitySnapshot(iter.Key(), budget, depth+1); err != nil {
-				return err
-			}
-			if err := boundCitySnapshot(iter.Value(), budget, depth+1); err != nil {
-				return err
-			}
-		}
-	case reflect.Struct:
-		for i := 0; i < v.NumField(); i++ {
-			if err := boundCitySnapshot(v.Field(i), budget, depth+1); err != nil {
-				return err
-			}
-		}
-	}
-	if budget.bytes > maxSaveBytes {
-		return fmt.Errorf("original city snapshot byte budget exceeded")
 	}
 	return nil
 }

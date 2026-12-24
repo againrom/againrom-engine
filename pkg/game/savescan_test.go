@@ -51,7 +51,7 @@ func referenceLocalRows(dir string, selector int) []ui.SaveEntry {
 			continue
 		}
 		fi, err := e.Info()
-		if err != nil || fi.Size() > maxSaveBytes {
+		if err != nil || fi.Size() > sav.MaxSaveFile {
 			continue
 		}
 		b, err := os.ReadFile(filepath.Join(dir, e.Name()))

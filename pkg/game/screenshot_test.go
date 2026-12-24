@@ -104,7 +104,7 @@ func TestScreenshotInvalidFrameCreatesNoOutput(t *testing.T) {
 		t.Fatal("invalid frame created output directory", err)
 	}
 	buf := screenshotBuffer{}
-	if _, err := buf.Write(make([]byte, maxSaveBytes+1)); err == nil || buf.Len() != 0 {
+	if _, err := buf.Write(make([]byte, maxScreenshotBytes+1)); err == nil || buf.Len() != 0 {
 		t.Fatal("PNG output exceeded bounded allocation", err)
 	}
 }

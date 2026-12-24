@@ -199,9 +199,9 @@ func TestNativeActionIdentityFramingDifferential(t *testing.T) {
 			case "padding":
 				r.Value.Bytes[len(r.Value.Bytes)-1] = 1
 			case "oversize":
-				r.Value.Bytes = make([]byte, MaxNativeActions+16)
+				r.Value.Bytes = make([]byte, 64)
 				binary.LittleEndian.PutUint32(r.Value.Bytes, 1)
-				binary.LittleEndian.PutUint32(r.Value.Bytes[4:], MaxNativeActions+8)
+				binary.LittleEndian.PutUint32(r.Value.Bytes[4:], 64)
 			}
 			nativeRemapDifferential(t, state, []uint16{0, 1}, false, true)
 		})
@@ -223,14 +223,14 @@ func TestNativeActionIdentitySizeDepthDifferential(t *testing.T) {
 		payload := `{"Version":1,"EffectWidths":[{"Object":65535,"Actor":65534}],"ActorGroups":[{"Object":65534,"Player":65535}],"SpellCasters":[{"Object":65535,"Caster":65534}]}`
 		nativeRemapDifferential(t, nativeRemapState(t, payload), permutation, false, false)
 	})
-	t.Run("maximum_input", func(t *testing.T) {
+	t.Run("large_input", func(t *testing.T) {
 		prefix, suffix := `{"Version":1,"Opaque":"`, `"}`
-		payload := prefix + strings.Repeat("x", MaxNativeActions-len(prefix)-len(suffix)) + suffix
+		payload := prefix + strings.Repeat("x", largeNativeActions-len(prefix)-len(suffix)) + suffix
 		nativeRemapDifferential(t, nativeRemapState(t, payload), []uint16{0, 1}, false, false)
 	})
 	t.Run("output_expansion", func(t *testing.T) {
-		payload := `{"Version":1,"Ownership":[{"Object":0,"Opaque":"` + strings.Repeat("<", MaxNativeActions/6+1) + `"}]}`
-		nativeRemapDifferential(t, nativeRemapState(t, payload), []uint16{0, 1}, false, true)
+		payload := `{"Version":1,"Ownership":[{"Object":0,"Opaque":"` + strings.Repeat("<", largeNativeActions/6+1) + `"}]}`
+		nativeRemapDifferential(t, nativeRemapState(t, payload), []uint16{0, 1}, false, false)
 	})
 	for _, depth := range []int{32, 9997, 10001} {
 		t.Run(fmt.Sprint(depth), func(t *testing.T) {

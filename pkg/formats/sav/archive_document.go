@@ -248,9 +248,6 @@ func parseArchiveDocument(body []byte) (*archiveDocument, error) {
 
 // parseArchiveDocumentFor reads body with the profile's programmes and widths.
 func parseArchiveDocumentFor(body []byte, prof *Profile) (*archiveDocument, error) {
-	if len(body) > maxArchiveOutput {
-		return nil, fmt.Errorf("sav: decoded archive exceeds %d bytes", maxArchiveOutput)
-	}
 	if prof == nil {
 		prof = FirstGame
 	}

@@ -6,7 +6,6 @@ import (
 )
 
 const savedObjectsSpanLen = 4
-const maxSavedObjectsBytes = 64 << 20
 const savedObjectsWireVersion = 2
 
 // Form84 is the outermost suffix after form83 planes. A zero span means no
@@ -83,9 +82,6 @@ func (w *World) savedObjectsBinarySize() (uint64, error) {
 	n += uint64(len(r.SackRoots)) * 8
 	for _, v := range r.Containers {
 		n += 48 + uint64(len(v.Items))*8 + uint64(len(v.Coverage.Unsupported))
-	}
-	if n > maxSavedObjectsBytes {
-		return 0, fmt.Errorf("sim: saved object suffix exceeds byte bound")
 	}
 	return n, nil
 }
@@ -346,7 +342,7 @@ func splitSavedObjects(data []byte) ([]byte, *savedObjectsSection, error) {
 	if n == 0 {
 		return data[:end], nil, nil
 	}
-	if n > maxSavedObjectsBytes || n > uint64(end-headerLen) || n < 49 {
+	if n > uint64(end-headerLen) || n < 49 {
 		return nil, nil, fmt.Errorf("sim: invalid saved object suffix span")
 	}
 	start := end - int(n)

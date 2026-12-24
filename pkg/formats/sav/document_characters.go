@@ -18,7 +18,7 @@ func ReadDocumentCharacters(data DocumentData, indices []uint16) ([]DocumentChar
 	if len(data.Objects) > maxDocumentDataObjects || len(indices) > maxDocumentDataElements {
 		return nil, fmt.Errorf("sav: current character population exceeds bound")
 	}
-	if err := (&documentDataBudget{}).check(reflect.ValueOf(data), 0); err != nil {
+	if err := checkDocumentShape(reflect.ValueOf(data), 0); err != nil {
 		return nil, err
 	}
 	objects := make([]*Record, len(data.Objects))

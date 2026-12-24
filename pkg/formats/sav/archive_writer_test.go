@@ -197,11 +197,6 @@ func TestArchive1115RefusesInvalidGraphsWithoutOutput(t *testing.T) {
 	if err := w.reference(original[0], 0); err == nil || !strings.Contains(err.Error(), "index") {
 		t.Fatal("unbounded archive index")
 	}
-	w = newArchiveWriter()
-	w.b = make([]byte, maxArchiveOutput-1)
-	if err := w.reference(nil, 0); err == nil || len(w.b) != maxArchiveOutput-1 {
-		t.Fatal("output budget not enforced before append")
-	}
 	if binary.LittleEndian.Uint16(s.b) != classIntro {
 		t.Fatal("source mutated")
 	}

@@ -210,10 +210,6 @@ func TestCityObjectTopologyRejectsMalformedDetachedGraph(t *testing.T) {
 			}
 		})
 	}
-	partyBytes := (64 << 20) - 1
-	if err := cityTopologyPartyBytes(&partyBytes, []byte("ab")); err == nil {
-		t.Fatal("party byte budget was not bounded")
-	}
 }
 
 func TestCityObjectTopologyAllocatorRejectsFailureWithoutMutation(t *testing.T) {

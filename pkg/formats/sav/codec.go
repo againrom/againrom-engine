@@ -40,6 +40,9 @@ func Decompress(blob []byte) ([]byte, error) {
 		return nil, fmt.Errorf("sav: blob declares %d words, more than %d bytes of opcodes can emit",
 			words, len(blob))
 	}
+	if uint64(words) > MaxSaveData/2 {
+		return nil, fmt.Errorf("sav: blob declares %d words, more than a save unpacks to", words)
+	}
 	out := make([]byte, 0, int(words)*2)
 	for p := 4; p < len(blob); {
 		n := blob[p]

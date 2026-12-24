@@ -23,7 +23,7 @@ func cityItemGraphRoots(g *CityItemGraph) ([]*cityObject, map[uint16]*cityObject
 		!g.Present && (len(g.Inventory) != 0 || g.InsertIndex != 0 || g.Accumulator != 0) {
 		return nil, nil, fmt.Errorf("sav: invalid current city pack extent/presence")
 	}
-	if err := (&documentDataBudget{}).check(reflect.ValueOf(*g), 0); err != nil {
+	if err := checkDocumentShape(reflect.ValueOf(*g), 0); err != nil {
 		return nil, nil, err
 	}
 	objects := make([]*Record, len(g.Objects))
@@ -110,7 +110,7 @@ func cityEquipmentGraphRoots(g *CityEquipmentGraph) ([12]*cityObject, map[uint16
 	if g == nil || len(g.Objects) > maxCityDataObjects {
 		return empty, nil, fmt.Errorf("sav: invalid current city worn extent")
 	}
-	if err := (&documentDataBudget{}).check(reflect.ValueOf(*g), 0); err != nil {
+	if err := checkDocumentShape(reflect.ValueOf(*g), 0); err != nil {
 		return empty, nil, err
 	}
 	objects := make([]*Record, len(g.Objects))

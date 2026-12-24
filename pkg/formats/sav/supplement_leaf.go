@@ -21,9 +21,6 @@ const (
 	NativeFormPath = "/" + supplementDirectory + "/" + nativeFormName
 )
 
-// MaxNativeForm bounds the engine document a profile file carries.
-const MaxNativeForm = 16 << 20
-
 const (
 	supplementDirectory = "CurrentState"
 	nativeActionsName   = "AgainromActions"
@@ -51,7 +48,7 @@ const (
 
 // leafRefusals keep each leaf's own error texts.
 type leafRefusals struct {
-	ambiguous, kind, framing, length, padding, bound string
+	ambiguous, kind, framing, length, padding, empty string
 }
 
 type supplementLeaf struct {
@@ -60,7 +57,6 @@ type supplementLeaf struct {
 	path      string
 	kind      uint32
 	framing   leafFraming
-	bound     int
 	validate  func([]byte) error // fixedDwords layout
 	forms     leafForms
 	refusals  leafRefusals
@@ -68,17 +64,17 @@ type supplementLeaf struct {
 
 var (
 	nativeActionsLeaf = &supplementLeaf{directory: supplementDirectory, name: nativeActionsName, path: NativeActionsPath,
-		kind: 6, framing: framedPayload, bound: MaxNativeActions, forms: cityForm | worldForm,
+		kind: 6, framing: framedPayload, forms: cityForm | worldForm,
 		refusals: leafRefusals{
 			ambiguous: "sav: ambiguous native action leaf", kind: "sav: ambiguous native action leaf",
 			framing: "sav: invalid native action framing", length: "sav: invalid native action length",
-			padding: "sav: nonzero native action padding", bound: "sav: native actions require a bounded application leaf"}}
+			padding: "sav: nonzero native action padding", empty: "sav: native actions require a payload"}}
 	nativeModsLeaf = &supplementLeaf{directory: supplementDirectory, name: nativeModsName, path: NativeModsPath,
-		kind: 6, framing: framedPayload, bound: MaxNativeMods, forms: cityForm | worldForm,
+		kind: 6, framing: framedPayload, forms: cityForm | worldForm,
 		refusals: leafRefusals{
 			ambiguous: "sav: ambiguous mod mark leaf", kind: "sav: invalid mod mark framing",
 			framing: "sav: invalid mod mark framing", length: "sav: invalid mod mark length",
-			padding: "sav: nonzero mod mark padding", bound: "sav: the mod mark requires a bounded application leaf"}}
+			padding: "sav: nonzero mod mark padding", empty: "sav: the mod mark requires a payload"}}
 	nativeRandomLeaf = &supplementLeaf{directory: supplementDirectory, name: nativeRandomName, path: NativeRandomPath,
 		kind: 6, framing: fixedDwords, validate: validateNativeRandom, forms: worldForm,
 		refusals: leafRefusals{ambiguous: "sav: ambiguous or invalid AgainromRng leaf", kind: nativeRandomRefusal}}
@@ -86,11 +82,11 @@ var (
 		kind: 6, framing: fixedDwords, validate: validateNativeSession, forms: cityForm | worldForm,
 		refusals: leafRefusals{ambiguous: "sav: ambiguous or invalid AgainromSeed leaf", kind: nativeSessionRefusal}}
 	nativeFormLeaf = &supplementLeaf{directory: supplementDirectory, name: nativeFormName, path: NativeFormPath,
-		kind: 6, framing: framedPayload, bound: MaxNativeForm, forms: cityForm | worldForm,
+		kind: 6, framing: framedPayload, forms: cityForm | worldForm,
 		refusals: leafRefusals{
 			ambiguous: "sav: ambiguous engine document leaf", kind: "sav: invalid engine document framing",
 			framing: "sav: invalid engine document framing", length: "sav: invalid engine document length",
-			padding: "sav: nonzero engine document padding", bound: "sav: the engine document requires a bounded application leaf"}}
+			padding: "sav: nonzero engine document padding", empty: "sav: the engine document requires a payload"}}
 	nativeRowsLeaf = &supplementLeaf{directory: supplementDirectory, name: nativeRowsName, path: "/" + supplementDirectory + "/" + nativeRowsName,
 		kind: 6, framing: fixedDwords, validate: validateTokenRows, forms: cityForm | worldForm,
 		refusals: leafRefusals{ambiguous: "sav: ambiguous or invalid AgainromRows leaf", kind: tokenRowsRefusal}}
@@ -106,11 +102,11 @@ func (d *supplementLeaf) check(kind uint32, b []byte) error {
 	if d.framing != framedPayload {
 		return d.validate(b)
 	}
-	if len(b) < 8 || len(b) > d.bound+12 || len(b)%4 != 0 || binary.LittleEndian.Uint32(b) != 1 {
+	if len(b) < 8 || len(b)%4 != 0 || binary.LittleEndian.Uint32(b) != 1 {
 		return errors.New(d.refusals.framing)
 	}
 	n := uint64(binary.LittleEndian.Uint32(b[4:]))
-	if n == 0 || n > uint64(d.bound) || n > uint64(len(b)-8) || uint64(len(b)) != (n+11)&^3 {
+	if n == 0 || n > uint64(len(b)-8) || uint64(len(b)) != (n+11)&^3 {
 		return errors.New(d.refusals.length)
 	}
 	for _, pad := range b[8+n:] {
@@ -160,8 +156,8 @@ func (d *supplementLeaf) store(state *DocumentStateData, b []byte) error {
 }
 
 func (d *supplementLeaf) storePayload(state *DocumentStateData, value []byte) error {
-	if state == nil || len(value) == 0 || len(value) > d.bound {
-		return errors.New(d.refusals.bound)
+	if state == nil || len(value) == 0 {
+		return errors.New(d.refusals.empty)
 	}
 	b := make([]byte, (len(value)+11)&^3)
 	binary.LittleEndian.PutUint32(b, 1)

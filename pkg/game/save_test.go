@@ -1175,7 +1175,7 @@ func TestOversizedSaveRefusalKeepsTheRunningGame(t *testing.T) {
 	}
 	oldTown, oldLive, oldWorld := f.Town, f.live, f.live.world
 	oldHash := oldWorld.Hash()
-	if err := os.Truncate(filepath.Join(store.Dir, name), 64<<20); err != nil {
+	if err := os.Truncate(filepath.Join(store.Dir, name), sav.MaxSaveFile+1); err != nil {
 		t.Fatal(err)
 	}
 	if err := app.HeadlessActivate("oversized on disk"); err != nil {

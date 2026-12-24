@@ -528,13 +528,6 @@ func TestDocumentData1115BoundsBeforeCopies(t *testing.T) {
 		"objects":       func(d *DocumentData) { d.Objects = make([]DocumentRecordData, maxDocumentDataObjects+1) },
 		"root count":    func(d *DocumentData) { d.Players = make([]uint16, maxListElements+1) },
 		"terrain count": func(d *DocumentData) { d.World.Cells = make([]DocumentCellData, maxListElements+1) },
-		"elements":      func(d *DocumentData) { d.Campaign.DWords = make([]uint32, maxDocumentDataElements+1) },
-		"shared large byte aliases": func(d *DocumentData) {
-			span := make([]byte, 4<<20)
-			for i := range d.State.ValueRecords {
-				d.State.ValueRecords[i].Value.Bytes = span
-			}
-		},
 		"recursive inline slices": func(d *DocumentData) {
 			cycle := make([]DocumentInlineData, 1)
 			cycle[0] = DocumentInlineData{Name: "Diary", Record: DocumentRecordData{Class: "Diary", Inline: cycle}}
@@ -982,7 +975,7 @@ func TestDocumentData1115ExactOriginsExcludeInlineAndIgnoreKeys(t *testing.T) {
 	}
 }
 
-func TestDocumentData1115CloneChecksWireNestingAndDecodedSize(t *testing.T) {
+func TestDocumentData1115CloneChecksWireNestingAndNoSize(t *testing.T) {
 	for _, n := range []int{maxWalkDepth, maxWalkDepth + 1} {
 		d, err := DecodeDocumentData(documentCycleLiteral(t, true))
 		if err != nil {
@@ -1011,9 +1004,8 @@ func TestDocumentData1115CloneChecksWireNestingAndDecodedSize(t *testing.T) {
 		}
 	}
 
-	// The DTO fits its bounded ownership budget, but these separately owned
-	// Diary arrays exceed the decoded archive cap. Clone refuses without ever
-	// constructing a SAV byte array, even though the source slices alias.
+	// These separately owned Diary arrays decode to more than 32 MiB. A document
+	// is never refused for its size.
 	source, _ := rootSackDocumentLiteral(t, func(s *stream) { archiveClassLiteral(s, "Diary") })
 	d, err := DecodeDocumentData(source)
 	if err != nil {
@@ -1038,8 +1030,8 @@ func TestDocumentData1115CloneChecksWireNestingAndDecodedSize(t *testing.T) {
 	}
 	*documentRefsForField(t, &d.Objects[0], "Contents") = ids
 	*documentCountForField(t, &d.Objects[0], "Contents") = uint32(len(ids))
-	if out, err := CloneDocumentData(d); err == nil || !reflect.DeepEqual(out, DocumentData{}) || !strings.Contains(err.Error(), "decoded archive byte bound") {
-		t.Fatalf("native adoption accepted overlarge decoded document: %v", err)
+	if out, err := CloneDocumentData(d); err != nil || len(out.Objects) != len(d.Objects) {
+		t.Fatalf("a large document was refused: %v", err)
 	}
 }
 

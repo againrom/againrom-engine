@@ -11,6 +11,9 @@ import (
 	"testing"
 )
 
+// largeNativeActions is a payload no leaf refuses for its size.
+const largeNativeActions = 9 << 20
+
 func nativeActionsOwnedOracle(state DocumentStateData) ([]byte, bool, error) {
 	var value []byte
 	found := false
@@ -22,11 +25,11 @@ func nativeActionsOwnedOracle(state DocumentStateData) ([]byte, bool, error) {
 			return nil, false, fmt.Errorf("sav: ambiguous native action leaf")
 		}
 		b := r.Value.Bytes
-		if len(b) < 8 || len(b) > MaxNativeActions+12 || len(b)%4 != 0 || binary.LittleEndian.Uint32(b) != 1 {
+		if len(b) < 8 || len(b)%4 != 0 || binary.LittleEndian.Uint32(b) != 1 {
 			return nil, false, fmt.Errorf("sav: invalid native action framing")
 		}
 		n := uint64(binary.LittleEndian.Uint32(b[4:]))
-		if n == 0 || n > MaxNativeActions || n > uint64(len(b)-8) || uint64(len(b)) != (n+11)&^3 {
+		if n == 0 || n > uint64(len(b)-8) || uint64(len(b)) != (n+11)&^3 {
 			return nil, false, fmt.Errorf("sav: invalid native action length")
 		}
 		for _, pad := range b[8+n:] {
@@ -40,8 +43,8 @@ func nativeActionsOwnedOracle(state DocumentStateData) ([]byte, bool, error) {
 }
 
 func setNativeActionsOwnedOracle(state *DocumentStateData, value []byte) error {
-	if state == nil || len(value) == 0 || len(value) > MaxNativeActions {
-		return fmt.Errorf("sav: native actions require a bounded application leaf")
+	if state == nil || len(value) == 0 {
+		return fmt.Errorf("sav: native actions require a payload")
 	}
 	if _, _, err := nativeActionsOwnedOracle(*state); err != nil {
 		return err
@@ -341,8 +344,6 @@ func nativeActionsViewFixtures(t *testing.T) []nativeActionsViewFixture {
 			r.Value.Bytes = append(r.Value.Bytes, 0, 0, 0, 0)
 		case "padding":
 			r.Value.Bytes[len(r.Value.Bytes)-1] = 1
-		case "frame-oversize":
-			r.Value.Bytes = make([]byte, MaxNativeActions+16)
 		}
 		fixtures = append(fixtures, nativeActionsViewFixture{name, state})
 	}
@@ -351,7 +352,7 @@ func nativeActionsViewFixtures(t *testing.T) []nativeActionsViewFixture {
 
 func TestNativeActionPrivateViewFramingMatchesOwnedReader(t *testing.T) {
 	fixtures := nativeActionsViewFixtures(t)
-	fixtures = append(fixtures, nativeActionsViewFixture{"maximum", nativeActionsOwnedState(t, bytes.Repeat([]byte{'x'}, MaxNativeActions))})
+	fixtures = append(fixtures, nativeActionsViewFixture{"large", nativeActionsOwnedState(t, bytes.Repeat([]byte{'x'}, largeNativeActions))})
 	for _, fixture := range fixtures {
 		t.Run(fixture.name, func(t *testing.T) {
 			before := nativeRemapCopyState(fixture.state)
@@ -409,11 +410,11 @@ func TestNativeActionPrivateViewSetterMatchesOwnedSetter(t *testing.T) {
 			}
 		})
 	}
-	for _, value := range [][]byte{nil, {'x'}, bytes.Repeat([]byte{'x'}, MaxNativeActions+1)} {
+	for _, value := range [][]byte{nil, {'x'}, bytes.Repeat([]byte{'x'}, largeNativeActions)} {
 		nativeActionsSetterDifferential(t, nil, value)
 	}
 	state := nativeActionsOwnedState(t, []byte(`{"Version":1}`))
-	for _, n := range []int{MaxNativeActions, MaxNativeActions + 1} {
+	for _, n := range []int{largeNativeActions, largeNativeActions + 1} {
 		nativeActionsSetterDifferential(t, &state, bytes.Repeat([]byte{'x'}, n))
 	}
 	alias := nativeActionsOwnedState(t, []byte(`{"Version":1,"Opaque":"held"}`))

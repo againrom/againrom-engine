@@ -485,7 +485,7 @@ func (w *World) unmarshalOutposts(data []byte, proof formProof) error {
 	fail := func() error { return fmt.Errorf("malformed outpost section") }
 	env, ok := readWrapper(data, outpostFormVersion)
 	size := uint64(len(env.section()))
-	if !ok || size == 0 || size > maxCarriedResumeBytes {
+	if !ok || size == 0 {
 		return fail()
 	}
 	var c outpostContinuation
