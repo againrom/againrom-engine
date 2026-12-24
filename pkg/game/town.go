@@ -142,9 +142,12 @@ type Town struct {
 	// the session, new missions included (R2-ENGINE-5673). A SAVE holds none.
 	loadedMark bool
 
-	// tavernStockIDs are the ids of the tavern's stock units of types 1..15
-	// that the last town LOAD gives (loadedTavernStockIDs); nil before any,
-	// when the walk takes the fitted phase. Replaced whole, never edited.
+	// tavernIDs is the id allocator the next tavern entry meets: a LOAD sets
+	// it (loadedTavernIDs), each entry goes on from it (enterTavern); nil
+	// before either. tavernStockIDs are the ids the last entry gave the stock
+	// units of types 1..15, nil before it, when the walk takes the fitted
+	// phase; replaced whole, never edited.
+	tavernIDs      *sim.RuntimeIDSet
 	tavernStockIDs []uint32
 
 	// A mission is marked once and paid on that same transition.

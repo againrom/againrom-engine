@@ -1,6 +1,7 @@
 package game
 
 import (
+	"slices"
 	"time"
 
 	"againrom/pkg/sim"
@@ -96,14 +97,19 @@ func (mw *mapWorld) acceptMissionMessages(messages []int32, source missionMessag
 		}
 		return
 	}
-	if p.source != source || !p.retain && m.open {
+	if p.source != source {
 		return
 	}
+	dropped := !p.retain && m.open
 	for _, event := range messages {
-		if p.immediate && mw.applyMissionMessage(event) {
+		// The lost-mission number is read before the test of an open dialogue
+		// (DLG-MSGNUM-025).
+		if (p.immediate || event == ReservedMessageNumber) && mw.applyMissionMessage(event) {
 			continue
 		}
-		m.pendingMessages = append(m.pendingMessages, event)
+		if !dropped {
+			m.pendingMessages = append(m.pendingMessages, event)
+		}
 	}
 }
 
@@ -160,6 +166,12 @@ func (mw *mapWorld) settleNotices(stage missionMessageStage) {
 		return
 	}
 	p := m.messagePolicy()
+	if !p.retain {
+		defer func() {
+			clear(m.pendingMessages)
+			m.pendingMessages = nil
+		}()
+	}
 	if stage == messageStep {
 		if !m.announced || m.outcome == sim.OutcomeWon {
 			// A guarded death takes precedence over this step's script report.
@@ -184,7 +196,8 @@ func (mw *mapWorld) settleNotices(stage missionMessageStage) {
 
 		raised := m.ann.Sample(mw.world)
 		mw.acceptMissionMessages(raised, messageLatches)
-		if p.defeatAtOnce && m.announced && m.outcome == sim.OutcomeLost && !m.outcomeShown {
+		atOnce := p.defeatAtOnce || p.source == messageLatches && slices.Contains(raised, ReservedMessageNumber)
+		if atOnce && m.announced && m.outcome == sim.OutcomeLost && !m.outcomeShown {
 			if m.open {
 				mw.closeNotice()
 			}
@@ -200,12 +213,6 @@ func (mw *mapWorld) settleNotices(stage missionMessageStage) {
 			mw.closeNotice()
 		}
 		return
-	}
-	if !p.retain {
-		defer func() {
-			clear(m.pendingMessages)
-			m.pendingMessages = nil
-		}()
 	}
 	if m.open {
 		return

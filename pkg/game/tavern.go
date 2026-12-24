@@ -42,12 +42,14 @@ func (t *townScreen) tavernMercenaries() []TavernOffer {
 // Its stock-types is the number of stock units command 0x37 builds.
 var tavernRule *town.MercenaryRule
 
+// actorMapBuckets is the bucket count of the client's actor map (ANIM-281).
+const actorMapBuckets = 17
+
 // tavernStockWalk is the mercenary types 1..15 in the order the actor-map walk
 // visits their stock units, given the ids of types 1..15: bucket
 // `(id >> 4) % size` from 0, each bucket's chain from its head, and the client
-// inserts at the head, so units of one sixteen-id block come out newest first.
-// Without ids it takes the fitted phase. It assumes the blocks land in
-// ascending buckets, which holds unless an id passes the table's last bucket.
+// inserts at the head, so units of one bucket come out newest first
+// (TAVERN-ORDER-038). Without ids it takes the fitted phase.
 func tavernStockWalk(ids []uint32) []int {
 	types := tavernRule.StockTypes
 	if len(ids) != types {
@@ -61,7 +63,7 @@ func tavernStockWalk(ids []uint32) []int {
 		out = append(out, typ)
 	}
 	slices.SortStableFunc(out, func(a, b int) int {
-		if c := cmp.Compare(ids[a-1]&0xffff>>4, ids[b-1]&0xffff>>4); c != 0 {
+		if c := cmp.Compare(ids[a-1]&0xffff>>4%actorMapBuckets, ids[b-1]&0xffff>>4%actorMapBuckets); c != 0 {
 			return c
 		}
 		return cmp.Compare(b, a)
@@ -69,14 +71,28 @@ func tavernStockWalk(ids []uint32) []int {
 	return out
 }
 
-// loadedTavernStockIDs is the ids command 0x37 gives the stock units of types
-// 1..15 at the first tavern entry after a LOAD of saved. The bitmap is the one
-// LOAD leaves (SAV-1372); the command first removes each party actor whose
-// type byte is non-zero and frees its id (SAV-1136), and only a loaded Human
-// mercenary of an NPC row keeps that byte (SAV-1137); the units then take the
-// lowest clear bits in type order (SAV-926, SAV-927, MOVE-ID-016). Nil when
-// the document does not decode.
-func loadedTavernStockIDs(saved []byte, chars []sav.Character, table *mapload.Table) []uint32 {
+// enterTavern gives the stock units of types 1..15 the ids of this entry: the
+// lowest clear bits in type order (SAV-926, SAV-927, MOVE-ID-016). Leaving the
+// tavern frees none, so each entry goes on from the last (TAVERN-077); the ids
+// of hired men are given at the exit and freed at the next entry. A town with
+// no LOAD behind it starts at the fitted phase.
+func (t *Town) enterTavern() {
+	if t == nil {
+		return
+	}
+	if t.tavernIDs == nil {
+		t.tavernIDs = sim.NewRuntimeIDSet()
+		t.tavernIDs.Take(tavernRule.StockIDPhase - 1)
+	}
+	t.tavernStockIDs = t.tavernIDs.Take(tavernRule.StockTypes)
+}
+
+// loadedTavernIDs is the allocator the first tavern entry after a LOAD of
+// saved meets. The bitmap is the one LOAD leaves (SAV-1372); command 0x37
+// first removes each party actor whose type byte is non-zero and frees its id
+// (SAV-1136), and only a loaded Human mercenary of an NPC row keeps that byte
+// (SAV-1137). Nil when the document does not decode.
+func loadedTavernIDs(saved []byte, chars []sav.Character, table *mapload.Table) *sim.RuntimeIDSet {
 	doc, origins := decodeSavedDocument(saved)
 	if doc.Document == nil {
 		return nil
@@ -87,11 +103,7 @@ func loadedTavernStockIDs(saved []byte, chars []sav.Character, table *mapload.Ta
 			released = append(released, c.RuntimeID)
 		}
 	}
-	ids := sim.RuntimeIDsAfterLoad(runtimeIDLoads(doc.Document, origins), released, tavernRule.StockTypes)
-	if len(ids) != tavernRule.StockTypes {
-		return nil
-	}
-	return ids
+	return sim.RuntimeIDsAfterLoad(runtimeIDLoads(doc.Document, origins), released)
 }
 
 func (t *townScreen) mercenaryPrice(typ, count int) (int, bool) {

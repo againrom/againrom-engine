@@ -290,6 +290,8 @@ modder or developer can notice gets no entry.
 - [BASE] A player can now join your network game while its map runs, and one who left, lost the connection or went out through the Church can come back the same way. Create starts the map without waiting for the second player; alone on a network map the host also plays with a running clock: menus do not stop it, and in the second game the map has its time limit. A full game, or one whose map has just ended, says so in the connection window.
 - [BASE] A save of a map that gives two units one number now loads. Before, the load was refused.
 - [BASE] A stronger creature that the map places without a number is now saved as itself, not as the weakest of its kind, for the original game to load.
+- [ROM1] In the town, a mouse pointer left still on a building or on the statue no longer sets its picture going again and again, as in the original.
+- [ROM1] In the tavern, the mercenaries can stand in another order at the next visit, as in the original. Before, the order never changed.
 
 ### For map makers and modders
 
@@ -399,6 +401,8 @@ modder or developer can notice gets no entry.
 - [BASE] A mod with errors is saved whole from the map editor: the map, its texts and its pages are written, and the report lists what the game refuses. A mod saved with errors opens again.
 - [BASE] A save now leaves creatures and common people without a name of their own and fighters without a spell book, as the original's saves do. Before, the original read a name and an empty book for each of them.
 - [ROM2] A mission save now tells the original how far the computer's units look for enemies. Before, it told that they do not look at all.
+- [BASE] A map's script can raise message 0, which reads the page `event00.txt`. Before, that number showed nothing.
+- [ROM1] A script that raises message 255 shows the lost mission at once, also while a message box is open. Before, it was lost there.
 
 ### For developers
 

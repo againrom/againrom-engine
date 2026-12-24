@@ -90,7 +90,9 @@ type Snapshot struct {
 	// playerColor is the town's carried local Player +0x44 at capture.
 	playerColor uint8
 	trace       traceFlags
-	// tavernStockIDs are the town's tavern stock unit ids at capture.
+	// tavernIDs and tavernStockIDs are the town's tavern allocator and its
+	// stock unit ids at capture.
+	tavernIDs      *sim.RuntimeIDSet
 	tavernStockIDs []uint32
 	// NativeMissionTerrain requests the original writer's own scoped
 	// block-plane row set (a delta inside its own sweep window, only where
@@ -324,7 +326,7 @@ func snapshotTown(t *Town, s *Snapshot, rules *campaignService) {
 	s.cityGroups, s.cityGroupsLoaded = slices.Clone(t.cityGroups), t.cityGroupsLoaded
 	_ = seatTownCarriers(townCapture, carrierTown{t: t, s: s})
 	s.playerColor = t.playerColor
-	s.tavernStockIDs = slices.Clone(t.tavernStockIDs)
+	s.tavernIDs, s.tavernStockIDs = t.tavernIDs.Clone(), slices.Clone(t.tavernStockIDs)
 	s.HeroGrantState = true
 	for chapter, consumed := range t.heroGrants {
 		if consumed {
@@ -433,7 +435,7 @@ func restoreTown(c Campaign, s Snapshot) (*Town, error) {
 	t.leaves = s.townOptions
 	t.playerColor = s.playerColor
 	t.loadedMark = t.playerColor > 1
-	t.tavernStockIDs = slices.Clone(s.tavernStockIDs)
+	t.tavernIDs, t.tavernStockIDs = s.tavernIDs.Clone(), slices.Clone(s.tavernStockIDs)
 	t.gold = s.Gold
 	if s.MercenaryState && !restoredCampaign {
 		t.mercPool, t.mercPermanent, t.mercHired = s.MercenaryPool, slices.Clone(s.MercenaryPermanent), s.MercenaryHired

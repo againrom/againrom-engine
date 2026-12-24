@@ -52,7 +52,7 @@ var (
 	}
 	recordedMissionText = []string{
 		"EventTextPath(10,2)=\"main/text/battle/m10/event02.txt\"/true",
-		"EventTextPath(10,0)=\"\"/false",
+		"EventTextPath(10,0)=\"main/text/battle/m10/event00.txt\"/true",
 		"rom1 objectives 10 -> \"First brief\" [main/text/battle/m10/briefing.txt]",
 		"rom1 objectives 0 -> \"\" []",
 		"rom1 event 10,2 true -> \"First event two\" [main/text/battle/m10/event02.txt]",

@@ -228,15 +228,27 @@ func loadedRuntimeIDMarks(m *RuntimeIDSet, records []RuntimeIDLoad) *RuntimeIDSe
 	return m
 }
 
-// RuntimeIDsAfterLoad is the n ids the allocator gives after a LOAD of
-// records once the released ids are cleared (SAV-1370): each the lowest clear
-// bit, marked before the next is given. It is shorter than n only when the
-// id space is full.
-func RuntimeIDsAfterLoad(records []RuntimeIDLoad, released []uint32, n int) []uint32 {
+// RuntimeIDsAfterLoad is the allocator after a LOAD of records once the
+// released ids are cleared (SAV-1370).
+func RuntimeIDsAfterLoad(records []RuntimeIDLoad, released []uint32) *RuntimeIDSet {
 	m := loadedRuntimeIDMarks(NewRuntimeIDSet(), records)
 	for _, id := range released {
 		m.Release(id)
 	}
+	return m
+}
+
+// Clone is a copy of the set, nil for nil.
+func (m *RuntimeIDSet) Clone() *RuntimeIDSet {
+	if m == nil {
+		return nil
+	}
+	return &RuntimeIDSet{bits: slices.Clone(m.bits)}
+}
+
+// Take gives the next n ids: each the lowest clear bit, marked before the next
+// is given. It gives fewer than n only when the id space is full.
+func (m *RuntimeIDSet) Take(n int) []uint32 {
 	out := make([]uint32, 0, n)
 	for range n {
 		id := m.LowestClear()

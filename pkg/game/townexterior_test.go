@@ -196,8 +196,8 @@ func TestTownExteriorAppDeliveredCyclesStrictPaintAndStationaryPointer(t *testin
 		}
 		exteriorPaint(t, a, now, 68*time.Millisecond)
 	}
-	if s.sqEpisode("tavern").Frame != 1 {
-		t.Fatal("stationary delivered updates did not rearm completed cycle")
+	if s.sqEpisode("tavern").Frame != 0 || s.sqEpisode("tavern").Enabled {
+		t.Fatal("a pointer at rest rearmed the completed cycle")
 	}
 	*roll = 95
 	exteriorPointer(t, a, 20)
@@ -208,8 +208,13 @@ func TestTownExteriorAppDeliveredCyclesStrictPaintAndStationaryPointer(t *testin
 	if err := a.HeadlessStep(); err != nil {
 		t.Fatal(err)
 	}
+	if s.sqEpisode("shop").Enabled {
+		t.Fatal("a pointer at rest armed the shop")
+	}
+	exteriorPointer(t, a, 0)
+	exteriorPointer(t, a, 20)
 	if !s.sqEpisode("shop").Enabled {
-		t.Fatal("stationary shop update did not retry at96")
+		t.Fatal("a pointer back on the shop did not arm it at96")
 	}
 	*roll = 0
 	exteriorPointer(t, a, 0)
@@ -327,6 +332,7 @@ func TestTownExteriorAppGateReverseGuardUnavailableAndSoundCancel(t *testing.T) 
 		t.Fatal("endpoints/overshoot release")
 	}
 	clearTownTestGateLatches(f.Town)
+	exteriorPointer(t, a, 0)
 	exteriorPointer(t, a, 40)
 	exteriorPaint(t, a, now, 68*time.Millisecond)
 	if s.sqDoor().Frame != 8 || !s.sqDoor().TowardFirst || s.sqGuard().Frame != 6 {

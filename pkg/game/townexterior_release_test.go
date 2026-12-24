@@ -271,6 +271,8 @@ func TestReleaseTownExterior1120AppFramesSoundsAndNativeLoad(t *testing.T) {
 	// All nine selected sounds must be the actual installed decoded waveforms.
 	// Guard1 needs the separately tested unavailable-gate boundary below.
 	clearTownTestGateLatches(f.Town)
+	// Only a pointer that moved brings a reaction.
+	pointer(0, 0)
 	pointer(0xa0, 8)
 	w.Door, w.Guard = 8, 6
 	check("guard-blocked", w, 68*time.Millisecond)

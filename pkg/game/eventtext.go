@@ -23,10 +23,9 @@ import (
 // than to the loose tree, and it is composed from the prefix this package spells
 // once beside that archive's name.
 //
-// A number that is not positive names nothing on either axis and is refused
-// HERE, before anything is opened, for the reason a mission number is: it is a
-// caller's arithmetic reaching an archive as a lookup that merely happens to
-// miss.
+// A mission number that is not positive and a negative event number name
+// nothing and are refused HERE, before anything is opened. Event 0 is
+// `event00` (TRIG-MSGLIMIT-050).
 func EventTextPath(mission, event int) (string, bool) {
 	a := eventTextSource.at(mission, event)
 	return a.path, a.ok

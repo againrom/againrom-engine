@@ -353,6 +353,27 @@ func TestTheReservedMessageNumberOpensTheLostNotice(t *testing.T) {
 	}
 }
 
+// A script's number 0 reads event00, and the reserved number shows the lost
+// notice over that open dialogue, where any other number is dropped
+// (TRIG-MSGLIMIT-050, DLG-MSGNUM-025).
+func TestTheReservedMessageNumberPassesAnOpenDialogue(t *testing.T) {
+	mw, v := missionAudienceDriver(t, 0, "<part=1>\r\nzero\r\n", womanMage())
+	if got, _, open := v.NoticeState(); !open || got != "zero\r\n" {
+		t.Fatalf("notice = %q, open=%v; want the text of event00", got, open)
+	}
+	for _, tc := range []struct {
+		event int32
+		kind  ui.NoticeKind
+	}{{1, ui.NoticeDialogue}, {ReservedMessageNumber, ui.NoticeFailure}} {
+		mw.mission.ann = NewAnnouncer(mw.world, []mapload.ScriptRaise{{Latch: 3, Event: tc.event}})
+		clear(mw.mission.ann.prev)
+		mw.settleNotices(messageStep)
+		if got, kind, open := v.NoticeState(); !open || kind != tc.kind {
+			t.Fatalf("raise %d over the dialogue: notice = %q/%v/%v, want kind %v", tc.event, got, kind, open, tc.kind)
+		}
+	}
+}
+
 func TestTheReservedNumberChangesNoSimulationState(t *testing.T) {
 	mw, _ := missionAudienceDriver(t, ReservedMessageNumber, "", nil)
 	if got := mw.world.Outcome(); got != sim.OutcomeUndecided {

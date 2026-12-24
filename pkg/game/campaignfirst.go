@@ -63,6 +63,9 @@ func (c chapterTownCampaign) setRoom(name string) {
 		if c.t.sess != nil && (r == roomShop || r == roomTavern) {
 			c.t.sess.Town.closeSpellBook()
 		}
+		if c.t.sess != nil && r == roomTavern {
+			c.t.sess.Town.enterTavern()
+		}
 	}
 }
 func (c chapterTownCampaign) townID() int {

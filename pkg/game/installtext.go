@@ -924,11 +924,12 @@ const (
 // numbered (address is a pattern of positive numbers), named by the caller
 // (no address) or held (the caller already holds the bytes). A file over limit
 // bytes is absent; maxLines cuts a line list. A numbered row takes its first
-// number from zero when zeroFirst is set.
+// number from zero when zeroFirst is set, its last when zeroLast is.
 type textSource struct {
 	address   string
 	numbered  bool
 	zeroFirst bool
+	zeroLast  bool
 	held      bool
 	codec     textCodec
 	absence   textAbsence
@@ -946,7 +947,7 @@ var (
 	tipTextSource         = &textSource{codec: fontBytes}
 	tipSectionSource      = &textSource{codec: fontBytes, form: keySections}
 	briefingSource        = &textSource{address: mainPrefix + "text/battle/m%d/briefing.txt", numbered: true, codec: storedUTF8, edge: edgeTrimSpace}
-	eventTextSource       = &textSource{address: mainPrefix + "text/battle/m%d/event%02d.txt", numbered: true}
+	eventTextSource       = &textSource{address: mainPrefix + "text/battle/m%d/event%02d.txt", numbered: true, zeroLast: true}
 	missionTextSource     = &textSource{address: mainPrefix + "text/mission%d.txt", numbered: true, codec: fontBytes, form: keySections}
 	questTextSource       = &textSource{address: mainPrefix + "text/quest.txt", codec: fontBytes, form: keySections}
 	townTextSource        = &textSource{address: secondTownText, codec: fontBytes, form: keySections}
@@ -1012,7 +1013,7 @@ func (s *textSource) at(n ...int) textAddress {
 	}
 	args := make([]any, len(n))
 	for i, v := range n {
-		if v < 0 || v == 0 && !(i == 0 && s.zeroFirst) {
+		if v < 0 || v == 0 && !(i == 0 && s.zeroFirst) && !(i == len(n)-1 && s.zeroLast) {
 			return textAddress{row: s}
 		}
 		args[i] = v

@@ -66,7 +66,7 @@ func retain(*int) {}
 		{"a nil test of the loaded record through a local of another name", "pkg/game/game.go", "func probe(s Snapshot) bool { loaded := s.loadedDocument; return loaded == nil }",
 			game + "probe tests loaded against nil outside the carrier set"},
 		{"a step tests the loaded record (graftUnknownObjects above)", "pkg/game/game.go", "", ""},
-		{"a reader the allow list names with a reason", "pkg/game/game.go", "func loadedTavernStockIDs(s *Snapshot) bool { return s.SavedDocument == nil }", ""},
+		{"a reader the allow list names with a reason", "pkg/game/game.go", "func loadedTavernIDs(s *Snapshot) bool { return s.SavedDocument == nil }", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fset := sourceFiles

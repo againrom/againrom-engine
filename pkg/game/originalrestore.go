@@ -281,7 +281,7 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 	s.bindAudience()
 	if s.Town != nil && tableFiles(in.table).loadedTavernStock {
 		chars, _ := sf.Party()
-		s.Town.tavernStockIDs = loadedTavernStockIDs(saved, chars, in.table)
+		s.Town.tavernIDs, s.Town.tavernStockIDs = loadedTavernIDs(saved, chars, in.table), nil
 	}
 	s.fame = fameFromCurrentTown(restoredTown, currentSession)
 	restored, report := RestoreParty(sf, s.nextParty(func() []mapload.PartyMember {

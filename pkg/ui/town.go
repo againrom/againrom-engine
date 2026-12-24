@@ -147,8 +147,8 @@ type TownSquareArtScreen interface {
 }
 
 // TownSquareAnimator separates pointer delivery, lifecycle and paint. Client
-// updates deliver stationary pointers too; original physical message delivery
-// remains Unknown (TOWN-399, DIV-834).
+// updates deliver stationary pointers too; the square's scene drops them where
+// its game reacts to a movement only (TOWN-750, DIV-834).
 type TownSquareAnimator interface {
 	TownSquarePointer(image.Point)
 	TownSquareActive(bool)

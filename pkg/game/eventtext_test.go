@@ -31,7 +31,7 @@ func TestEventTextPathPadsTheEventNumberAndNotTheMission(t *testing.T) {
 }
 
 func TestEventTextPathRefusesANumberThatNamesNothing(t *testing.T) {
-	for _, tc := range [][2]int{{0, 1}, {-1, 1}, {10, 0}, {10, -3}} {
+	for _, tc := range [][2]int{{0, 1}, {-1, 1}, {0, 0}, {10, -3}} {
 		if got, ok := game.EventTextPath(tc[0], tc[1]); ok {
 			t.Fatalf("EventTextPath(%d, %d) = %q, true; want it refused", tc[0], tc[1], got)
 		}

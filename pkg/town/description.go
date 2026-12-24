@@ -143,8 +143,8 @@ type HotspotSpec struct {
 func (h *HotspotSpec) TipSlot() (int, bool) { return h.Tip, !h.NoTip }
 
 // PointerSpec holds the reactions to every pointer update and to an update
-// over no hotspot. With WaitsForMove an entry's pointer reacts from its first
-// movement on (TOWN-750).
+// over no hotspot. With WaitsForMove only a movement brings a reaction, not a
+// pointer at rest (TOWN-750).
 type PointerSpec struct {
 	Every        []Op     `json:"every"`
 	Off          []Op     `json:"off"`

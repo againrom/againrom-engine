@@ -10,6 +10,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/reg"
 	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 )
 
@@ -85,24 +86,32 @@ func TestTavernRosterIsTheStockWalkThenTheTalkCells(t *testing.T) {
 // first, and the entry selects the first cell of that walk.
 func TestTavernRosterFollowsTheLoadedStockIDs(t *testing.T) {
 	f := ownerTavernFront(t, []mapload.PartyMember{{Name: "Player", PlayerCharacter: true, StartingHero: true}})
-	f.Town.tavernStockIDs = []uint32{3, 4, 5, 22, 23, 29, 32, 34, 41, 44, 46, 53, 56, 58, 63}
-	f.townUI.atSquare()
-	f.townUI.Choose(0)
-	v := f.townUI.TownSurface()
-	var got []string
-	for _, c := range v.Cells {
-		got = append(got, c.Semantic)
+	f.Town.tavernIDs = sim.NewRuntimeIDSet()
+	f.Town.tavernIDs.Take(63)
+	for _, id := range []uint32{3, 4, 5, 22, 23, 29, 32, 34, 41, 44, 46, 53, 56, 58, 63} {
+		f.Town.tavernIDs.Release(id)
 	}
-	var want []string
-	for _, typ := range []int{3, 2, 1, 6, 5, 4, 10, 9, 8, 7, 14, 13, 12} {
-		want = append(want, fmt.Sprintf("Mercenary %d", typ))
-	}
-	want = append(want, "NPC 25")
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("roster = %v\nwant     %v", got, want)
-	}
-	if !v.Cells[0].Selected || v.Cells[0].Semantic != "Mercenary 3" {
-		t.Fatalf("entry selects %+v, want the type-3 cell", v.Cells[0])
+	// The second entry goes on from the first: ids 64 to 78, one bucket
+	// (TAVERN-077).
+	for entry, types := range [][]int{{3, 2, 1, 6, 5, 4, 10, 9, 8, 7, 14, 13, 12}, {14, 13, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1}} {
+		f.townUI.atSquare()
+		f.townUI.Choose(0)
+		v := f.townUI.TownSurface()
+		var got []string
+		for _, c := range v.Cells {
+			got = append(got, c.Semantic)
+		}
+		var want []string
+		for _, typ := range types {
+			want = append(want, fmt.Sprintf("Mercenary %d", typ))
+		}
+		want = append(want, "NPC 25")
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("entry %d: roster = %v\nwant     %v", entry+1, got, want)
+		}
+		if !v.Cells[0].Selected || v.Cells[0].Semantic != want[0] {
+			t.Fatalf("entry %d selects %+v, want %s", entry+1, v.Cells[0], want[0])
+		}
 	}
 	if fitted := tavernStockWalk(nil); fitted[0] != 10 {
 		t.Fatalf("without loaded ids the walk starts at type %d, want the fitted 10", fitted[0])

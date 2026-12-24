@@ -267,9 +267,8 @@ func TestTownAmbientStarS00ThroughHideTenTerminalAndStatueRoute(t *testing.T) {
 		t.Fatalf("first terminal = %+v active%v count%d", got, screen.sqEpisode("star").Enabled, screen.squareView().EndCount("star"))
 	}
 	for i := 0; i < 9; i++ {
-		if err := app.HeadlessStep(); err != nil {
-			t.Fatal(err)
-		}
+		exteriorPointer(t, app, 0)
+		exteriorPointer(t, app, p.X)
 		exteriorPaint(t, app, now, 68*time.Millisecond)
 	}
 	if screen.sqEpisode("star").Frame != 0 || screen.sqEpisode("star").Visible || screen.squareView().EndCount("star") != 0 {
@@ -280,9 +279,8 @@ func TestTownAmbientStarS00ThroughHideTenTerminalAndStatueRoute(t *testing.T) {
 	if voice, ok := screen.sqVoice("star").(*exteriorVoice); ok {
 		voice.playing = false
 	}
-	if err := app.HeadlessStep(); err != nil {
-		t.Fatal(err)
-	}
+	exteriorPointer(t, app, 0)
+	exteriorPointer(t, app, p.X)
 	exteriorPaint(t, app, now, 68*time.Millisecond)
 	if got := screen.sqExteriorFrame().Star; !got.Visible || got.Frame != 1 {
 		t.Fatalf("post-reset rearm = %+v", got)
