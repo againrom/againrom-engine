@@ -154,10 +154,18 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 		} else if v.IsDirectDamage() {
 			d.Rule.Damaging, d.Rule.Restorative, d.Rule.School = true, false, v.DirectDamage[21]
 		} else if kind, mode, ok := savedAreaPayload(&v); ok {
-			d.Rule.Damaging, d.Rule.EffectKind, d.Rule.EffectMode = false, kind, mode
-			d.Rule.EffectMagnitude = int32(v.E40)
-			if mode != 0 {
-				d.Rule.EffectMagnitude = int32(int16(v.E40))
+			d.Rule.Damaging = false
+			// The magnitude of a payload is at its power already. One the row
+			// gives at this power keeps the row, which takes the power as it lands.
+			row := deliveryPayloadSource(baseRule, d.Power, indexOfEntity(n.entities, d.Target))
+			if d.AtCell {
+				row = n.areaPayloadSource(cellEffect{Spell: child.Spell, Power: uint16(d.Power)}, baseRule)
+			}
+			if given := n.writeSavedPayload(row); mode == 0 || given.E3C != v.E3C || given.E3D != v.E3D || uint16(given.E40) != uint16(v.E40) {
+				d.Rule.EffectKind, d.Rule.EffectMode, d.Rule.EffectMagnitude = kind, mode, int32(v.E40)
+				if mode != 0 {
+					d.Rule.EffectMagnitude = int32(int16(v.E40))
+				}
 			}
 		}
 		if d.AtCell && p.DerivedArea && d.Current != nil && !areaRow(w.spellArm(child.Spell)).sacrifice {

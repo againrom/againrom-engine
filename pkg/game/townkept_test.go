@@ -99,10 +99,7 @@ func TestTownActorLoadKeepsTheCarrierShape(t *testing.T) {
 
 // Only the first game carries the cull's actor state to town; a town LOAD
 // fills the carrier from the actor record in both games.
-func TestOnlyTheFirstGameKeepsTownActorState(t *testing.T) {
-	if !firstCampaignRules.keepsTownActorState || secondCampaignRules.keepsTownActorState {
-		t.Fatal("town actor state switch: want first game true, second game false")
-	}
+func TestTownLoadKeepsTheMissionsRunEnd(t *testing.T) {
 	chars := []sav.Character{{Town: sav.TownActorState{State: cullActorState, Done: cullActorDone, Deadline: 623}}}
 	party := []mapload.PartyMember{{ID: "hero"}}
 	keepLoadedTownActors(party, chars)
@@ -112,6 +109,35 @@ func TestOnlyTheFirstGameKeepsTownActorState(t *testing.T) {
 }
 
 func TestTownActorsFollowPartyOrder(t *testing.T) {
+	// The kept Order points at the town's records of a member and of his
+	// Spell; the key of an object that is gone stays (SAV-1991). The second
+	// game's command block holds the same words (R2-ENGINE-6254).
+	order := sim.ConstructorOrder()
+	order[8], order[9] = 8, 2
+	for at, key := range map[int]uint32{0x0c: 0xdead, 0x28: 2, 0x30: 3} {
+		binary.LittleEndian.PutUint32(order[at:], key)
+	}
+	mage := mapload.PartyMember{ID: "a", Kept: &mapload.KeptActor{Order: order, OrderPresent: true, OrderSpell: 1}}
+	keepOrderMembers(mage.Kept, []mapload.PartyMember{{ID: "b"}}, func(int) uint32 { return 2 })
+	record := func(key uint32) sav.DocumentRecordData {
+		return sav.DocumentRecordData{Class: "Human", Values: []sav.DocumentValueData{{Name: "Identity", Value: key}},
+			Raw: []sav.DocumentRawData{{Name: "U158", Bytes: slices.Clone(order[:])}}, RefSlots: []sav.DocumentRefsData{{Name: "Spells", Objects: []uint16{3}}}}
+	}
+	doc := sav.DocumentData{Objects: []sav.DocumentRecordData{record(0x20), record(0x30),
+		{Class: "Spell", Values: []sav.DocumentValueData{{Name: "This", Value: 0x40}}}}}
+	if err := writeKeptOrderKeys(&doc, []mapload.PartyMember{mage, {ID: "b"}}, []uint16{1, 2}); err != nil {
+		t.Fatal(err)
+	}
+	keeps, err := secondTownKeeps(nil, &doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, block := range map[string][]byte{"Order": doc.Objects[0].Raw[0].Bytes, "command": keeps.Commands[0x20].Loaded} {
+		le := binary.LittleEndian
+		if block[8] != 8 || block[9] != 2 || le.Uint32(block[0x0c:]) != 0xdead || le.Uint32(block[0x28:]) != 0x30 || le.Uint32(block[0x30:]) != 0x40 {
+			t.Fatalf("kept %s = % x", name, block[:0x34])
+		}
+	}
 	city := sav.CityData{Objects: []sav.CityObjectData{{Class: "Player", Player: &sav.CityPlayerData{Fixed: make([]byte, 51)}},
 		{Class: "Human", Unit: townActorFixture()}, {Class: "Unit", Unit: townActorFixture()}}}
 	party := []mapload.PartyMember{{ID: "a", Kept: &mapload.KeptActor{Done: 1, Deadline: 40}}, {ID: "b"}}

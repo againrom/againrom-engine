@@ -375,29 +375,31 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32) b
 		return ci >= 0 && w.castSummon(ci)
 	}
 	kind, mag, duration, mode := w.pointEffect(ti, rule, power)
-	if w.spellRow().second(rule).drawnDuration {
-		// The second game's Stone Curse keeps the low word of its draw over
-		// the signed ceiling; 0 attaches nothing and a word above 9600 never
-		// counts down (R2-ENGINE-025, R2-ENGINE-4702).
-		n := secondCurseCeiling(power, w.curseEarth(ti, rule), rule.itemCast)
-		if duration = uint16(w.uniform(n)); duration == 0 {
-			return false
-		}
-	}
 	if kind == EffectNone && !secondBlankCurse(w.spellRow(), rule) {
 		return false
 	}
-	applied := w.applyPointEffect(ci, ti, rule, kind, mag, duration, mode)
-	if applied && effectIsTimed(mode) && arm.attachAward && w.game.skillAward.attachAward {
-		w.awardSpellDamage(ci, ti, rule, int64(w.entities[ti].MaxHP)*3/100)
+	duration, lasts := w.drawnEffectDuration(ti, rule, power, duration)
+	return lasts && w.applyPointEffect(ci, ti, rule, kind, mag, duration, mode)
+}
+
+// drawnEffectDuration is the time a built effect takes: duration itself, or the
+// second game's Stone Curse draw. That keeps the low word of the draw over the
+// signed ceiling; 0 builds nothing and a word above 9600 never counts down
+// (R2-ENGINE-025, R2-ENGINE-4702).
+func (w *World) drawnEffectDuration(ti int, rule SpellRule, power int32, duration uint16) (uint16, bool) {
+	if !w.spellRow().second(rule).drawnDuration {
+		return duration, true
 	}
-	return applied
+	drawn := uint16(w.uniform(secondCurseCeiling(power, w.curseEarth(ti, rule), rule.itemCast)))
+	return drawn, drawn != 0
 }
 
 const effectTimedModes = EffectDuration | EffectContinuous
 
 func effectIsTimed(mode EffectMode) bool { return mode&effectTimedModes != 0 }
 
+// applyPointEffect puts a built effect on entity ti and pays the caster what
+// its attachment is worth.
 func (w *World) applyPointEffect(ci, ti int, rule SpellRule, kind EffectKind, mag int32, duration uint16, mode EffectMode) bool {
 	if !effectIsTimed(mode) {
 		if !w.landEffectDeltaMode(ti, rule, kind, mag, mode) {
@@ -410,7 +412,13 @@ func (w *World) applyPointEffect(ci, ti int, rule SpellRule, kind EffectKind, ma
 	if ci >= 0 && ci < len(w.entities) {
 		casterID = w.entities[ci].ID
 	}
-	return w.attachEffect(w.entities[ti].ID, casterID, rule, kind, mag, duration, mode)
+	if !w.attachEffect(w.entities[ti].ID, casterID, rule, kind, mag, duration, mode) {
+		return false
+	}
+	if spellArmOf(rule.arm()).attachAward && w.game.skillAward.attachAward {
+		w.awardSpellDamage(ci, ti, rule, int64(w.entities[ti].MaxHP)*3/100)
+	}
+	return true
 }
 
 // curseEarth is the Earth protection of entity ti that Stone Curse reads.
@@ -1014,13 +1022,13 @@ type castSource struct {
 	fanPrepared bool
 }
 
-// landCast is the one landing of an admitted cast: an area row at (x, y), a
+// landCast is the one release of an admitted cast: an area row at (x, y), a
 // point row on entity vi. It returns the prismatic victims and whether
-// anything landed. Admission, cost, marks and awards stay with the source.
+// anything was built. Admission, cost, marks and awards stay with the source.
 func (w *World) landCast(src castSource, rule SpellRule, power int32, vi int, x, y int32, obs *castObs) ([]CellPoint, bool) {
 	switch {
 	case rule.Area:
-		return nil, w.landAreaAimed(src.aim, rule, uint16(power), src.caster, src.hasCaster, src.fromX, src.fromY, x, y, obs)
+		return nil, w.layArea(src.aim, rule, uint16(power), src.caster, src.hasCaster, src.fromX, src.fromY, x, y, obs)
 	case src.fanPrepared:
 		return nil, true
 	case spellArmOf(rule.arm()).prismatic:
@@ -1029,7 +1037,7 @@ func (w *World) landCast(src castSource, rule SpellRule, power int32, vi int, x,
 		w.queueSpellDelivery(spellDelivery{Target: w.entities[vi].ID, X: x, Y: y, FromX: src.fromX, FromY: src.fromY, Rule: rule, Power: power})
 		return nil, true
 	}
-	return nil, w.ordinaryEffect(src.ci, vi, rule, power)
+	return nil, w.layPoint(src.ci, vi, rule, power)
 }
 
 func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs) bool {
@@ -1175,7 +1183,7 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 		w.finishControlSpiritCast(casterID, rule, castFromX, castFromY, obs)
 		return true
 	} else {
-		if !w.landArea(rule, uint16(power), caster.ID, true, caster.X, caster.Y, x, y, obs) {
+		if !w.layArea(areaAim{}, rule, uint16(power), caster.ID, true, caster.X, caster.Y, x, y, obs) {
 			return false
 		}
 		obs.recordAt(w, ci, rule, x, y)
@@ -1311,11 +1319,12 @@ func (w *World) releaseWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
 
 // landWeaponSpell applies the weapon spell of ai to ti and marks and reports
 // what landed, for a mage's release and a blow's rider alike. An effect put on
-// the struck unit alone lands as a pulse of the spell's area lands it, with no
-// cast to draw or hear.
+// the struck unit alone is laid without the spell's area, with no cast to draw
+// or hear.
 func (w *World) landWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
 	if rule.struckAlone {
-		if w.ordinaryAreaEffect(ai, ti, rule, w.entities[ai].WeaponSpellLevel) {
+		rule.Area = false
+		if w.layPoint(ai, ti, rule, w.entities[ai].WeaponSpellLevel) {
 			w.markSpellEffect(ti, rule.ID)
 		}
 		return

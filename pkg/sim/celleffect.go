@@ -417,6 +417,7 @@ func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster 
 		}
 		return w.addAreaEffect(e)
 	}
+	// This paint is the cloud's first run; its count begins in the next one.
 	// A cloud stores the raw counter V0, while areaLife reports the V0+1
 	// ticks over which the record is observed and removed. areaLandingRefusal
 	// has already rejected a wrapped zero life, so the subtraction is defined.
@@ -1054,7 +1055,7 @@ func (w *World) applyPrismaticItem(ci, ti int, rule SpellRule, power int32, item
 			continue
 		}
 		victims = append(victims, CellPoint{X: w.entities[i].X, Y: w.entities[i].Y})
-		if w.ordinaryEffect(ci, i, rule, power) {
+		if w.layPoint(ci, i, rule, power) {
 			w.markSpellEffect(i, rule.ID)
 			if ci >= 0 && !itemCast {
 				w.awardBookCast(ci, rule.ID)

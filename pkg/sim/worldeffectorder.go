@@ -178,8 +178,13 @@ func (w *World) stepWorldSpellEffects(obs *castObs) {
 				for i := before; i < len(w.effects); i++ {
 					added := WorldEffectRef{EffectNativeArea, uint32(i)}
 					// Landing ran the first paint; a staged area's stage zero
-					// waits for the next pass (MAGIC-463).
+					// waits for the next pass (MAGIC-463). The area keeps the
+					// place of the delivery it came from.
 					seen[added] = true
+					if i == before {
+						walk[at] = added
+						continue
+					}
 					appendRef(added)
 				}
 			}

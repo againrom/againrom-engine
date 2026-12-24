@@ -40,22 +40,10 @@ type unitRun struct {
 }
 
 // unitWalk is the World's transient note of a running walk: the units linked
-// to the list and the effects attached since the current unit began.
+// to the list since the current unit began.
 type unitWalk struct {
-	on       bool
-	linked   []EntityID
-	attached []attachedKey
-}
-
-type attachedKey struct {
-	target EntityID
-	spell  uint16
-}
-
-// waits reports an effect a unit attached in this walk: its count starts in the
-// next step (R2-ENGINE-6235). The change itself lands at once (DIV-7266).
-func (u *unitWalk) waits(e ActiveEffect) bool {
-	return slices.Contains(u.attached, attachedKey{e.Target, e.Spell})
+	on     bool
+	linked []EntityID
 }
 
 // walkUnits runs every unit of the world list whole before the next, in the

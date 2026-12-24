@@ -34,6 +34,11 @@ type KeptActor struct {
 	Order        [148]byte
 	OrderRing    []uint16
 	OrderPresent bool
+	// OrderSpell is the slot of the member's own book whose Spell the Order
+	// names, 0 for none, and OrderMembers are the party members it names. The
+	// Order's other keys name nobody in the town.
+	OrderSpell   uint8
+	OrderMembers []KeptOrderMember
 	// Position is the cell, sub-cell and terrain word the actor left the
 	// mission with (SAV-1393). It places nobody: the next mission's join walk
 	// gives a start cell.
@@ -51,6 +56,13 @@ type KeptActor struct {
 	// Striking says the mission's last tick drew him in his blow, shot or
 	// cast (SHOP-345). No SAVE holds it, so a LOAD clears it.
 	Striking bool
+}
+
+// KeptOrderMember is a party member a key of the kept Order names, and the
+// key's place in it.
+type KeptOrderMember struct {
+	At uint8
+	ID string
 }
 
 // KeptField is one field of an actor record.
@@ -82,6 +94,7 @@ func (k *KeptActor) Clone() *KeptActor {
 	out.StaticRoute = slices.Clone(k.StaticRoute)
 	out.DynamicRoute = slices.Clone(k.DynamicRoute)
 	out.OrderRing = slices.Clone(k.OrderRing)
+	out.OrderMembers = slices.Clone(k.OrderMembers)
 	if k.Diary != nil {
 		diary := *k.Diary
 		diary.Entries = slices.Clone(k.Diary.Entries)

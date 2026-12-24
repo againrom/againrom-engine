@@ -561,16 +561,9 @@ func (w *World) effectDelta(target EntityID, kind EffectKind) int32 {
 	return out
 }
 
-// attachEffect applies, refreshes, or replaces one effect using the decoded
-// same-id and Bless/Curse annihilation rules.
+// attachEffect applies or renews one effect; Bless and Curse take each other
+// off, and neither remains (MAGIC-940, R2-ENGINE-6252).
 func (w *World) attachEffect(target, caster EntityID, rule SpellRule, kind EffectKind, magnitude int32, duration uint16, mode EffectMode) bool {
-	if w.walk.on {
-		defer func() {
-			if at, held := effectIndex(w.attached, target, rule.ID); held && w.attached[at].Remaining == duration {
-				w.walk.attached = append(w.walk.attached, attachedKey{target, rule.ID})
-			}
-		}()
-	}
 	ti := indexOfEntity(w.entities, target)
 	if ti < 0 || kind == EffectNone && !secondBlankCurse(w.spellRow(), rule) {
 		return false
@@ -627,36 +620,22 @@ func (w *World) attachEffectTransaction(ti int, caster EntityID, rule SpellRule,
 		}
 	}
 	i, exists := effectIndex(w.attached, target, rule.ID)
-	if exists && keepsLargerOnRepeat(w.spellRow(), rule) && mode&(EffectDuration|EffectContinuous) != 0 {
-		// The standing record is kept: its delta comes off, it takes the
-		// larger signed magnitude and the larger duration, and the kept
-		// magnitude goes on again, except for Poison Cloud (R2-ENGINE-986).
-		if !backing.unapply(i) {
-			return false
-		}
-		e := &w.attached[i]
-		e.Magnitude = renewedMagnitude(w.spellRow(), rule, e.Magnitude, magnitude)
-		e.Remaining = max(e.Remaining, duration)
-		if !areaRow(rule.arm()).poison {
-			if !backing.apply(i) {
-				return false
-			}
-		}
-		backing.commit(true)
-		return true
-	}
 	if exists {
-		if mode&EffectContinuous != 0 {
-			w.attached[i].Remaining = duration
-			if backing.setPresent != nil {
-				backing.setPresent()
-			}
-			backing.commit(false)
-			return true
-		}
-		if !backing.remove(i) {
+		// The standing record stays: its delta comes off, it takes what its
+		// game's renewal keeps, and goes on again unless that restarts nothing.
+		kept := w.spellRow().renewal(rule, w.attached[i], magnitude, duration, mode)
+		if kept.restarts && !backing.unapply(i) {
 			return false
 		}
+		w.attached[i].Magnitude, w.attached[i].Remaining = kept.magnitude, kept.duration
+		if kept.restarts && !backing.apply(i) {
+			return false
+		}
+		if backing.setPresent != nil {
+			backing.setPresent()
+		}
+		backing.commit(kept.restarts)
+		return true
 	}
 	if backing.applyBeforeInsert != nil && !backing.applyBeforeInsert(kind, magnitude) {
 		return false
@@ -754,9 +733,7 @@ func (w *World) stepAttachedEffects(id EntityID) {
 			i++
 			continue
 		}
-		// Only the record just laid waits, the first of its spell; another
-		// copy a load brought runs on.
-		if !effectIsTimed(e.Mode) || w.walk.waits(*e) && i == attachedIndex(w.attached, e.Target, e.Spell, 0) {
+		if !effectIsTimed(e.Mode) {
 			i++
 			continue
 		}

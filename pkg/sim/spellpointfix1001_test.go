@@ -340,13 +340,13 @@ func TestStoneCursesDurationIsShortenedByEarthProtection(t *testing.T) {
 		target.TokenSize, target.Protection[3] = 1, earth
 		rule := SpellRule{ID: 20, ManaCost: 1, School: 4, MaxRange: 8, TargetsUnit: true,
 			SpellDuration: 20, EffectKind: EffectAbsorption, EffectMode: EffectDuration,
-			EffectMagnitude: 5}
+			EffectMagnitude: 5, Delivery: 1}
 		w := hlWorld(t, 0x100a, Relations{}, []SpellRule{rule}, caster, target)
 		spRunCast(w, Command{Kind: KindCast, Entity: 1, X: 2, Y: 20})
-		if len(w.attached) != 1 {
-			t.Fatalf("earth %d: %d effect(s) attached, want 1", earth, len(w.attached))
+		if len(w.deliveries) != 1 || len(w.attached) != 0 {
+			t.Fatalf("earth %d: %d effect(s) wait and %d are attached, want 1 and 0", earth, len(w.deliveries), len(w.attached))
 		}
-		return w.attached[0].Remaining
+		return uint16(w.deliveries[0].Payload.E40 >> 16)
 	}
 	bare, half, full := cast(0), cast(50), cast(100)
 	if half >= bare || half == 0 {

@@ -1,7 +1,8 @@
 package sim
 
 // A prepared effect keeps its power, rule and destination while its own clock
-// runs. It owns no renderer object (MAGIC-DELIVERY-170). Target/source lifetime
+// runs, or, released, until the next effect pass. It owns no renderer object
+// (MAGIC-DELIVERY-170). Target/source lifetime
 // and the cell-centre metric are the bounded native policy in DIV-1271.
 type spellDelivery struct {
 	ConstructSacrifice bool `json:",omitempty"`
@@ -82,7 +83,9 @@ func flightWithoutSpeedRefusal(rule SpellRule) string {
 
 func (w *World) queueSpellDelivery(d spellDelivery) {
 	d.BirthTick = w.tick
-	d.Remaining = w.spellDeliveryRemaining(d)
+	if !d.Released {
+		d.Remaining = w.spellDeliveryRemaining(d)
+	}
 	d.aim = areaAim{}
 	// Resolve the transient book flag into the immutable payload before SAVE.
 	if d.Rule.bookInstance {
@@ -90,7 +93,7 @@ func (w *World) queueSpellDelivery(d spellDelivery) {
 	}
 	d.Rule.bookInstance, d.Rule.bookDefensive, d.Rule.itemCast = false, 0, false
 	d.Rule.Delivery = 1 // the child is already delivered when consumed
-	if !spellDamageExceedsPayload(w.spellRow(), w.rules, d.Rule, d.Power) {
+	if d.Payload == nil && !spellDamageExceedsPayload(w.spellRow(), w.rules, d.Rule, d.Power) {
 		payload := w.writeSavedPayload(deliveryPayloadSource(d.Rule, d.Power, indexOfEntity(w.entities, d.Target)))
 		d.Payload = &payload
 	}
@@ -103,13 +106,68 @@ func (w *World) queuePointDelivery(ci, ti int, rule SpellRule, power int32) bool
 	if ti < 0 || ti >= len(w.entities) || !w.spellActsOn(w.entities[ti], rule) {
 		return false
 	}
+	w.queueSpellDelivery(w.pointDelivery(ci, ti, rule, power))
+	return true
+}
+
+func (w *World) pointDelivery(ci, ti int, rule SpellRule, power int32) spellDelivery {
 	target := w.entities[ti]
 	d := spellDelivery{Target: target.ID, X: target.X, Y: target.Y, Rule: rule, Power: power}
 	if ci >= 0 && ci < len(w.entities) {
 		caster := w.entities[ci]
 		d.Caster, d.HasCaster, d.FromX, d.FromY = caster.ID, true, caster.X, caster.Y
 	}
+	return d
+}
+
+// layPoint is the one release of a point spell, whatever its source. A flight
+// takes a carrier, and an arm that builds no effect acts at once. Every other
+// effect is built here and waits in the world's list for the next effect pass,
+// which gives it to the target before any unit acts (MAGIC-938, MAGIC-939,
+// R2-ENGINE-6250, R2-ENGINE-6251). Every installed row has Delivery 1 or 2; a
+// row without the column keeps the timing SpellRule states for it.
+func (w *World) layPoint(ci, ti int, rule SpellRule, power int32) bool {
+	if rule.Delivery != 1 || !pointEffectNeedsOwner(rule) {
+		return w.ordinaryEffect(ci, ti, rule, power)
+	}
+	if ti < 0 || ti >= len(w.entities) || !w.spellActsOn(w.entities[ti], rule) || w.runeStopsCast(ci, rule) {
+		return false
+	}
+	d := w.pointDelivery(ci, ti, rule, power)
+	d.Released = true
+	if !rule.Damaging {
+		kind, _, duration, mode := w.pointEffect(ti, rule, power)
+		if kind == EffectNone && !secondBlankCurse(w.spellRow(), rule) {
+			return false
+		}
+		payload := w.writeSavedPayload(deliveryPayloadSource(rule, power, ti))
+		// A row no original payload holds is built, and draws, where it lands.
+		if SavedAreaPayloadSupported(&payload) && effectIsTimed(mode) {
+			drawn, lasts := w.drawnEffectDuration(ti, rule, power, duration)
+			if !lasts {
+				return false
+			}
+			payload.E40 = payload.E40&0xffff | uint32(drawn)<<16
+		}
+		d.Payload = &payload
+	}
 	w.queueSpellDelivery(d)
+	return true
+}
+
+// layArea is the one release of an area spell. A staged area builds its object
+// at once and runs its first stage in the next effect pass; any other waits as
+// a whole, so a blow falls there and a cloud is painted there and counts from
+// the pass behind (MAGIC-939, R2-ENGINE-6251).
+func (w *World) layArea(aim areaAim, rule SpellRule, power uint16, caster EntityID, hasCaster bool, fromX, fromY, x, y int32, obs *castObs) bool {
+	if rule.Delivery != 1 || areaModeFor(rule) == areaModeRing {
+		return w.landAreaAimed(aim, rule, power, caster, hasCaster, fromX, fromY, x, y, obs)
+	}
+	if w.areaLandingRefusal(rule, power, x, y) != "" {
+		return false
+	}
+	w.queueSpellDelivery(spellDelivery{Caster: caster, HasCaster: hasCaster, FromX: fromX, FromY: fromY, X: x, Y: y,
+		Rule: rule, Power: areaPowerWord(power), AtCell: true, Released: true})
 	return true
 }
 

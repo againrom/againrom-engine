@@ -187,8 +187,56 @@ func spPowerCaster(spell uint16) Entity {
 	return caster
 }
 
+// A protection cast in the walk of units waits in the world's list to the end
+// of its step. The next step runs it before any unit, so it protects from
+// there, and that visit takes its first count.
+func TestAProtectionCastInTheWalkProtectsFromTheNextStep(t *testing.T) {
+	runBothSpellGames(t, func(t *testing.T, second bool) {
+		// The second game numbers its fire protection 4.
+		rows, spell := spLaidPowerRows(), uint16(5)
+		if second {
+			spell = 4
+		}
+		rows[0].ID = spell
+		ally := spEnt(2, 3, 2)
+		ally.Owner, ally.TokenSize, ally.Humanoid, ally.Speed, ally.Spirit = 2, 1, true, 30, 60
+		mage := spPowerCaster(spell)
+		mage.Mind = 40
+		w := spellPowerGameWorld(t, second, 0x1323, rows, Relations{}, nil, mage, ally)
+		cmds := []Command{Cast(1, 2, SpellID(spell))}
+		for n := 0; w.PendingSpellDeliveries() == 0; n++ {
+			if n == 255 {
+				t.Fatal("the cast never released its effect")
+			}
+			Step(w, cmds)
+			cmds = nil
+		}
+		if got := spAt(t, w, 2).Protection[0]; got != 0 {
+			t.Fatalf("protection in the step of the cast = %d, want 0", got)
+		}
+		laid := uint16(w.deliveries[0].Payload.E40 >> 16)
+		Step(w, nil)
+		if got := spAt(t, w, 2).Protection[0]; got <= 0 || w.PendingSpellDeliveries() != 0 {
+			t.Fatalf("protection in the next step = %d with %d effects waiting", got, w.PendingSpellDeliveries())
+		}
+		if got := attachedRemaining(t, w, 2, spell); got != laid-1 {
+			t.Fatalf("remaining after the first visit = %d, want %d", got, laid-1)
+		}
+	})
+}
+
+// spLaidPowerRows is spPowerRows with every spell laid in the world's list.
+func spLaidPowerRows() []SpellRule {
+	rows := spPowerRows()
+	for i := range rows {
+		rows[i].Delivery = 1
+	}
+	return rows
+}
+
 // A cast through the book route at skill+Mind of 285 lands the effect at power
-// 255, and the stored word is the segmented or saturated duration.
+// 255, and the stored word is the segmented or saturated duration. The step that
+// gives the effect takes the first count of a word up to 9600.
 func TestCastAtPower255AttachesTheSegmentedAndSaturatedDurations(t *testing.T) {
 	for _, tc := range []struct {
 		spell uint16
@@ -197,15 +245,16 @@ func TestCastAtPower255AttachesTheSegmentedAndSaturatedDurations(t *testing.T) {
 	}{
 		{5, 65535, 100},
 		{15, 13326, 1},
-		{20, 4402, -5},
+		{20, 4402 - 1, -5},
 		{24, 65535, 18},
 		{28, 65535, -18},
 	} {
 		victim := spEnt(2, 3, 2)
-		victim.Humanoid, victim.Spirit = true, 60
+		victim.Owner, victim.Humanoid, victim.Spirit = 2, true, 60
 		victim.Speed, victim.TokenSize = 30, 1
-		w := hlWorld(t, 0x1323, Relations{}, spPowerRows(), spPowerCaster(tc.spell), victim)
+		w := hlWorld(t, 0x1323, Relations{}, spLaidPowerRows(), spPowerCaster(tc.spell), victim)
 		spRunCast(w, Cast(1, 2, SpellID(tc.spell)))
+		Step(w, nil)
 		if got := attachedRemaining(t, w, 2, tc.spell); got != tc.want {
 			t.Errorf("spell %d at power 255: remaining %d, want %d", tc.spell, got, tc.want)
 		}
@@ -225,11 +274,12 @@ func TestCastAtPower255AttachesTheSegmentedAndSaturatedDurations(t *testing.T) {
 // segments are summed.
 func TestStoneCurseCutByEarthProtectionAfterTheSegments(t *testing.T) {
 	victim := spEnt(2, 3, 2)
-	victim.TokenSize = 1
+	victim.Owner, victim.TokenSize = 2, 1
 	victim.Protection[3] = 50
-	w := hlWorld(t, 0x1323, Relations{}, spPowerRows(), spPowerCaster(20), victim)
+	w := hlWorld(t, 0x1323, Relations{}, spLaidPowerRows(), spPowerCaster(20), victim)
 	spRunCast(w, Cast(1, 2, 20))
-	if got, want := attachedRemaining(t, w, 2, 20), uint16(4402*50/100); got != want {
+	Step(w, nil)
+	if got, want := attachedRemaining(t, w, 2, 20), uint16(4402*50/100-1); got != want {
 		t.Fatalf("stone curse through 50 earth protection = %d, want %d", got, want)
 	}
 }

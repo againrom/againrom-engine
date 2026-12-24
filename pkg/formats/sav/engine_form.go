@@ -325,6 +325,41 @@ func commandFill(engine []byte) []byte {
 	return out
 }
 
+// CommandOfOrder is the second game's command block with the action an engine
+// Order holds: the pending kind +8, the progress +9, the reference slots and
+// the cast's cell, at the same places in both blocks.
+func CommandOfOrder(order []byte) []byte {
+	out := commandFill(order)
+	copyOrderAction(out, order)
+	return out
+}
+
+// OrderOfCommand puts a second game's command block into the engine Order; it
+// reports whether command is one.
+func OrderOfCommand(order, command []byte) bool {
+	if len(command) != secondCreatureSpells.width || len(order) != firstCreatureSpells.width {
+		return false
+	}
+	copy(order[:2], command)
+	copy(order[commandGoal:commandGoal+2], command[commandGoal:])
+	copy(order[OrderWithdrawOffset:OrderWimpyOffset+4], command[OrderWithdrawOffset:])
+	order[commandRange] = command[commandRange]
+	copy(order[commandAlarm:commandNoticeEnd], command[commandAlarm:commandNoticeEnd])
+	if slots, ok := secondCreatureSpells.slots(command); ok {
+		firstCreatureSpells.put(order, slots)
+	}
+	copyOrderAction(order, command)
+	return true
+}
+
+func copyOrderAction(to, from []byte) {
+	copy(to[8:commandGoal], from[8:commandGoal])
+	copy(to[commandCell:commandCell+2], from[commandCell:])
+	for _, at := range commandSlots {
+		copy(to[at:at+4], from[at:])
+	}
+}
+
 const (
 	// commandCursor is the patrol's point word, the latch dword after it.
 	commandCursor = 2

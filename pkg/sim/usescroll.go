@@ -572,7 +572,7 @@ func (w *World) releaseScroll(ci int, c ScrollCast, rule SpellRule, power int32,
 				obs.recordRelocation(w.entities[ci], a.X, a.Y)
 			}
 		} else if rule.Area {
-			applied = w.landArea(rule, uint16(power), a.ID, true, a.X, a.Y, c.X, c.Y, obs)
+			applied = w.layArea(areaAim{}, rule, uint16(power), a.ID, true, a.X, a.Y, c.X, c.Y, obs)
 		}
 		if applied {
 			w.markSpellEffect(ci, rule.ID)

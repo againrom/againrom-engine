@@ -95,18 +95,19 @@ func TestSecondGamePointEffectRefusalChargesMana(t *testing.T) {
 
 	t.Run("zero duration buff", func(t *testing.T) {
 		rule := secondRow(SpellRule{
-			ID: 4, School: 1, ManaCost: 12, MaxRange: 8, TargetsUnit: true, Defensive: true,
+			ID: 4, School: 1, ManaCost: 12, MaxRange: 8, TargetsUnit: true, Defensive: true, Delivery: 1,
 			SpellDuration: 0, EffectKind: EffectProtectionFire, EffectMode: EffectDuration,
 		})
 		caster := effectMage(1, 2, 2, 1<<4)
 		caster.Mana, caster.MaxMana = 100, 200
 		target := spEnt(2, 4, 2)
+		target.Owner = 2
 		w := secondWorld(t, 11, Bounds{Width: 16, Height: 16}, []SpellRule{rule}, caster, target)
 		spRunCast(w, Cast(1, 2, 4))
-		if len(w.attached) != 1 || w.attached[0].Remaining != 0 {
-			t.Fatalf("want zero timer before the actor step, got %+v", w.attached)
+		if len(w.deliveries) != 1 || w.deliveries[0].Payload.E40>>16 != 0 {
+			t.Fatalf("want one waiting effect of zero duration, got %+v", w.deliveries)
 		}
-		stepEffects(w)
+		Step(w, nil)
 		if got := spAt(t, w, 1).Mana; got != 88 || len(w.attached) != 1 || w.attached[0].Remaining != 65535 {
 			t.Fatalf("mana = %d attached = %+v, want 88 and one wrapped timer", got, w.attached)
 		}

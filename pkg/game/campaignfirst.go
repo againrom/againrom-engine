@@ -17,19 +17,18 @@ import (
 // no session, and its missions are the registry's.
 func firstCampaignRow() *campaignService {
 	return &campaignService{
-		game:                base.GameROM1,
-		refusals:            firstRefusals,
-		record:              campaignRecordProfile{offerLabels: offerLabelsOfChapter},
-		continuations:       &firstContinuations,
-		headerDifficulty:    func(word uint32) (mapload.Difficulty, error) { return campaignDifficulty(int64(word)) },
-		recordsDifficulty:   true,
-		shortcutLayout:      ui.FirstShortcutLayout,
-		keepsTownActorState: true,
-		townAdapter:         func(t *townScreen) townCampaignAdapter { return chapterTownCampaign{t} },
-		chat:                &firstChat,
-		routeStages:         firstRouteStages,
-		eventTags:           firstEventTags,
-		loadCampaign:        func(fsys *vfs.FS) (Campaign, error) { return LoadCampaign(fsys) },
+		game:              base.GameROM1,
+		refusals:          firstRefusals,
+		record:            campaignRecordProfile{offerLabels: offerLabelsOfChapter},
+		continuations:     &firstContinuations,
+		headerDifficulty:  func(word uint32) (mapload.Difficulty, error) { return campaignDifficulty(int64(word)) },
+		recordsDifficulty: true,
+		shortcutLayout:    ui.FirstShortcutLayout,
+		townAdapter:       func(t *townScreen) townCampaignAdapter { return chapterTownCampaign{t} },
+		chat:              &firstChat,
+		routeStages:       firstRouteStages,
+		eventTags:         firstEventTags,
+		loadCampaign:      func(fsys *vfs.FS) (Campaign, error) { return LoadCampaign(fsys) },
 		// The campaign's companions in the order they join: the three the
 		// towns grant, each at the level of the town that grants him and
 		// composed by the hero's class and sex, then the two the last

@@ -117,6 +117,34 @@ func writeCrossingProgress(order []byte, e sim.Entity) {
 	}
 }
 
+// castOrderWords are the words a cast that runs or is armed keeps in its caster's
+// Order: the pending kind +8, the progress +9, the wind-up step +0x15, the
+// operands and the retain byte +0x60.
+type castOrderWords struct {
+	kind, step            uint8
+	armed, retain, atCell bool
+	target, spell         uint32
+	x, y                  int32
+	reach                 uint8
+}
+
+func (c castOrderWords) put(w *sim.World, caster sim.Entity, raw [144]byte) [144]byte {
+	raw[8], raw[9], raw[0x15] = c.kind, 2, c.step
+	// An armed cast is an order that has not installed its cast.
+	if c.armed {
+		raw[9] = 0
+	}
+	raw = sim.ProjectCastOrderOperands(raw, c.target, c.spell, c.x, c.y, c.reach, c.atCell)
+	if c.retain {
+		// MAGIC-253: manual walks clear the flag; selectors keep 1.
+		raw[0x60] = 1
+		if !w.KeepsCastRetain() && c.armed && !caster.HasAttackTarget {
+			raw[0x60] = 0
+		}
+	}
+	return raw
+}
+
 // AI-ORDER-039/MAGIC-221 own the live order-8/9 endpoints and Spell range.
 // MAGIC-CADENCE-126/127 own cast state d/e, phase5/7 and completion. The
 // native one-shot/payment/retry scheduler is separately typed, not inferred
@@ -245,8 +273,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 		if phase == 2 {
 			wirePhase = 7
 		}
-		// An armed cast is an order that has not installed its cast:
-		// the actor stays in its walking state and the order sits at progress 0.
+		// The caster of an armed cast stays in its walking state.
 		armed := book && phase == sim.BookPhaseApproach
 		if !armed {
 			mustSetRaw(r, "U54", binary.LittleEndian.AppendUint32(nil, stateCode))
@@ -269,21 +296,9 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 		if err != nil {
 			return err
 		}
-		order[8], order[9], order[0x15] = inner, 2, progress
-		if armed {
-			order[9] = 0
-		}
-		var raw [144]byte
-		copy(raw[:], order)
-		raw = sim.ProjectCastOrderOperands(raw, key, spellKey, x, y, rangeByte, atCell)
-		if retain {
-			// MAGIC-253: manual walks clear the flag; selectors keep 1.
-			e, _ := w.Entity(caster)
-			raw[0x60] = 1
-			if !w.KeepsCastRetain() && armed && !e.HasAttackTarget {
-				raw[0x60] = 0
-			}
-		}
+		e, _ := w.Entity(caster)
+		raw := castOrderWords{kind: inner, step: progress, armed: armed, retain: retain, atCell: atCell,
+			target: key, spell: spellKey, x: x, y: y, reach: rangeByte}.put(w, e, [144]byte(order))
 		copy(order, raw[:])
 		for _, e := range w.Entities() {
 			if e.ID == caster && e.Retreat.Known {

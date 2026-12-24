@@ -33,14 +33,12 @@ func currentMissionCityParty(world *sim.World, state *SnapshotSAVDocument, party
 		}
 		byParty[liveParty[i].ID] = id
 	}
-	if tableCampaign(table).keepsTownActorState {
-		var before map[sim.EntityID]*mapload.KeptActor
-		if len(moved) != 0 {
-			before = moved[0]
-		}
-		if err := carryKeptActors(world, state, carried, byParty, before); err != nil {
-			return nil, nil, err
-		}
+	var before map[sim.EntityID]*mapload.KeptActor
+	if len(moved) != 0 {
+		before = moved[0]
+	}
+	if err := carryKeptActors(world, state, carried, byParty, before); err != nil {
+		return nil, nil, err
 	}
 	registry := world.SavedObjects()
 	if registry == nil {

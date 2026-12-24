@@ -22,6 +22,7 @@ func TestBookCastManaFollowsMageBitNotManaPoolInBothGames(t *testing.T) {
 		rel := engRel(t, [3]uint32{SelfSlot, 2, relationHostile}, [3]uint32{2, SelfSlot, relationHostile})
 		w := spellPowerGameWorld(t, second, 11, []SpellRule{arrow}, rel, nil, fighter, victim)
 		spRunCast(w, Cast(1, 2, 1))
+		w.stepSavedWorldEffects(nil)
 		if got := spAt(t, w, 2).HP; got >= 100 {
 			t.Fatalf("fighter book cast did not land: victim HP %d", got)
 		}
@@ -38,6 +39,7 @@ func TestBookCastManaFollowsMageBitNotManaPoolInBothGames(t *testing.T) {
 		mage.Book.Slots[0] = BookSpell{Range: 8, ManaCost: 7}
 		w2 := spellPowerGameWorld(t, second, 12, []SpellRule{arrow}, rel, nil, mage, victim)
 		spRunCast(w2, Cast(1, 2, 1))
+		w2.stepSavedWorldEffects(nil)
 		if got := spAt(t, w2, 2).HP; got >= 100 {
 			t.Fatalf("zero-max-mana mage book cast did not land: victim HP %d", got)
 		}
@@ -313,27 +315,31 @@ func TestChargesOnlyStatSpellRepeatsUnrecordedAndRecomputeBoundsInBothGames(t *t
 		target.NativeClass = NativeClass{Present: true, Fighter: true}
 		w := spellPowerGameWorld(t, second, 41, []SpellRule{buff}, Relations{}, nil, caster, target)
 
-		spRunCast(w, Cast(1, 2, 5))
+		cast := func() {
+			spRunCast(w, Cast(1, 2, 5))
+			w.stepSavedWorldEffects(nil) // the pass that gives the effect
+		}
+		cast()
 		got := spAt(t, w, 2)
 		if got.Mind != 45 || got.NativeBasis.Modifier[2] != 15 || len(w.ActiveEffects()) != 0 {
 			t.Fatalf("after 1st cast: Mind=%d mod=%d attached=%d, want 45/15/0", got.Mind, got.NativeBasis.Modifier[2], len(w.ActiveEffects()))
 		}
 
-		spRunCast(w, Cast(1, 2, 5))
+		cast()
 		got = spAt(t, w, 2)
 		if got.Mind != 60 || got.NativeBasis.Modifier[2] != 30 || len(w.ActiveEffects()) != 0 {
 			t.Fatalf("after 2nd cast: Mind=%d mod=%d attached=%d, want 60/30/0", got.Mind, got.NativeBasis.Modifier[2], len(w.ActiveEffects()))
 		}
 
 		for range 3 {
-			spRunCast(w, Cast(1, 2, 5))
+			cast()
 		}
 		got = spAt(t, w, 2)
 		if got.Mind != 105 || got.NativeBasis.Modifier[2] != 75 {
 			t.Fatalf("at 5th cast: Mind=%d mod=%d, want 105/75", got.Mind, got.NativeBasis.Modifier[2])
 		}
 		for range 4 {
-			spRunCast(w, Cast(1, 2, 5))
+			cast()
 		}
 		got = spAt(t, w, 2)
 		if got.Mind != 165 {

@@ -58,11 +58,6 @@ type campaignService struct {
 	// mission left them (R2-ENGINE-5406). The first game's town files hold
 	// Groups with a new Group's bytes.
 	carriesMissionGroups bool
-	// keepsTownActorState is that a member the mission's cull kept brings
-	// that actor's state to town. The second game's claims do not state the
-	// cull; in both games a town SAVE writes the actor state and Player
-	// colour a LOAD read, else the town constructor's.
-	keepsTownActorState bool
 	// departureMovie is that the departure output selects a mission's
 	// completion movie at acknowledgement, so an open mission holds none.
 	departureMovie bool

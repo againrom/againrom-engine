@@ -61,10 +61,30 @@ func curseCeilingWord(n int32) uint16 {
 	return uint16(min(max(n, 0), durationTickCeiling))
 }
 
-// keepsLargerOnRepeat is a row whose repeat cast keeps the effect already on
-// its target and takes the larger signed magnitude and the larger duration:
-// every second-game arm (R2-ENGINE-986). A first-game row replaces the
-// record (MAGIC-ATTACH-016).
+// effectRenewal is what the record of an effect holds after its spell landed on
+// its target again. restarts: the magnitude comes off and goes on anew.
+type effectRenewal struct {
+	magnitude int32
+	duration  uint16
+	restarts  bool
+}
+
+// renewal is the meeting of two effects of one spell on one target. The first
+// game's record takes the second's time and, unless the second is continuous,
+// its magnitude, smaller ones too (MAGIC-940). The second game's keeps the
+// larger of each and starts again, but for Poison Cloud (R2-ENGINE-6252).
+func (s *spellRow) renewal(rule SpellRule, held ActiveEffect, magnitude int32, duration uint16, mode EffectMode) effectRenewal {
+	switch {
+	case keepsLargerOnRepeat(s, rule):
+		return effectRenewal{renewedMagnitude(s, rule, held.Magnitude, magnitude), max(held.Remaining, duration), !areaRow(rule.arm()).poison}
+	case mode&EffectContinuous != 0:
+		return effectRenewal{held.Magnitude, duration, false}
+	}
+	return effectRenewal{magnitude, duration, true}
+}
+
+// keepsLargerOnRepeat is a row whose repeat cast keeps the larger signed
+// magnitude and the larger duration: every second-game arm (R2-ENGINE-986).
 func keepsLargerOnRepeat(s *spellRow, rule SpellRule) bool {
 	return s.second(rule).keepsLarger
 }

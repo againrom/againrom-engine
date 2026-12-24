@@ -8,6 +8,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
+	"againrom/pkg/savedclass"
 	"againrom/pkg/sim"
 )
 
@@ -159,6 +160,55 @@ func TestASaveCarriesAWalkingVictimsSubCellPosition(t *testing.T) {
 	}
 }
 
+// An effect laid in the walk that has not run yet is a PointEffect with its
+// first run ahead (SAV-1989). A SAVE and a LOAD keep it, and both worlds run
+// it in the same next step.
+func TestASaveCarriesALaidEffectThatHasNotRun(t *testing.T) {
+	const haste = 5
+	f := castOrderFront(t)
+	rows := f.Table.Spells.(dbCollection)
+	p := rows[haste].params
+	p[1], p[2], p[4], p[5], p[6], p[8], p[14], p[18] = 1, 1, 1, 1, 8, 1, 10, 1
+	rows[haste].strings = []string{"speed=8:duration 0"}
+	actors := f.live.world.Entities()
+	actors[0].KnownSpells = 1 << haste
+	live, err := sim.NewSpelledWorld(1, f.live.world.Bounds(), sim.ModeCanonical, nil, actors, nil, mapload.SpellRules(f.Table))
+	if err != nil {
+		t.Fatal(err)
+	}
+	startFixtureWorld(t, f, insertFixtureRuntimeIDs(live))
+	w := f.live.world
+	sim.Step(w, []sim.Command{sim.Cast(1, 2, haste)})
+	for step := 0; step < 64 && w.PendingSpellDeliveries() == 0; step++ {
+		sim.Step(w, nil)
+	}
+	speed := func(w *sim.World) int32 {
+		e, _ := w.Entity(2)
+		return e.Speed
+	}
+	plain := speed(w)
+	if w.PendingSpellDeliveries() != 1 || actors[1].Speed != plain {
+		t.Fatalf("%d effects wait, speed %d: want one and %d", w.PendingSpellDeliveries(), plain, actors[1].Speed)
+	}
+	raw, doc, _ := saveCurrentEffect(t, f)
+	laid := 0
+	for _, r := range doc.Objects {
+		if r.Class == savedclass.PointEffectName {
+			laid++
+		}
+	}
+	if laid != 1 {
+		t.Fatalf("the SAVE holds %d laid effects, want 1", laid)
+	}
+	cold := openCurrentEffectSave(t, f, raw)
+	assertCurrentWorldEqual(t, w, cold.live.world, "laid effect cold LOAD")
+	sim.Step(w, nil)
+	sim.Step(cold.live.world, nil)
+	if speed(w) <= plain || speed(cold.live.world) != speed(w) || w.Hash() != cold.live.world.Hash() {
+		t.Fatalf("speed after the next step = %d live, %d loaded", speed(w), speed(cold.live.world))
+	}
+}
+
 func castOrderRecord(t *testing.T, doc sav.DocumentData, a *currentActionData, id sim.EntityID) sav.DocumentRecordData {
 	t.Helper()
 	for _, b := range a.Bindings {
@@ -224,6 +274,16 @@ func TestCurrentCastOrderCarriesItsUnitCastFlag(t *testing.T) {
 			}
 			if order[0x5c] != tc.flag {
 				t.Fatalf("order +0x5c = %d, want %d: the original restores the wrong cast action", order[0x5c], tc.flag)
+			}
+			// A mission that ends here leaves the same Order in the town (SAV-1990).
+			kept := keptMotions(w, nil)[1]
+			for at := range order[:144] {
+				if key := at >= 0x28 && at < 0x2c || at >= orderSpellAt && at < orderSpellAt+4; !key && kept.Order[at] != order[at] {
+					t.Fatalf("kept order +%#x = %#x, a mission SAVE writes %#x", at, kept.Order[at], order[at])
+				}
+			}
+			if uint32(kept.Timer) != savedRecordValueForTest(t, r, "U6C") || uint16(kept.OrderSpell) != spell {
+				t.Fatalf("kept countdown %d and Spell slot %d", kept.Timer, kept.OrderSpell)
 			}
 			cold := openCurrentEffectSave(t, f, raw)
 			assertCurrentWorldEqual(t, w, cold.live.world, "mid-cast cold LOAD")

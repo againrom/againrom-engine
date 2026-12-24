@@ -318,7 +318,10 @@ func savedAreaPayload(e *SavedEffect) (EffectKind, EffectMode, bool) {
 	if e.E3D == 2 {
 		mode = EffectContinuous
 	}
-	return kind, mode, kind != EffectNone && e.E0C > 0 && e.E0C <= BookIDs
+	// The second game's Stone Curse is a timed effect with no kind
+	// (R2-ENGINE-453); attachEffect refuses one under any other row.
+	named := kind != EffectNone || e.E3C == 0 && effectIsTimed(mode)
+	return kind, mode, named && e.E0C > 0 && e.E0C <= BookIDs
 }
 
 // savedPayload is one saved effect payload decoded from its wire layout: the

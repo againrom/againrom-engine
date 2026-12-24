@@ -63,6 +63,7 @@ func carryKeptActors(world *sim.World, state *SnapshotSAVDocument, carried []map
 				return err
 			}
 		}
+		left.members(kept, carried, byParty, entities)
 		left.diary(kept, e)
 		left.unnamed(kept, e, carried[i])
 		carried[i].Kept = kept
@@ -106,7 +107,8 @@ func (mw *mapWorld) striking(w *sim.World) map[sim.EntityID]bool {
 }
 
 // missionLeavings is what an ended mission holds of its actors: the imported
-// motions, the loaded records, the Orders and the actor Diaries.
+// motions, the loaded records, the Orders, the casts, the books' Spells and
+// the actor Diaries.
 type missionLeavings struct {
 	world   *sim.World
 	motions map[sim.EntityID]sim.SavedActorMotion
@@ -115,11 +117,33 @@ type missionLeavings struct {
 	records map[sim.EntityID]*sav.DocumentRecordData
 	orders  map[sim.EntityID]sim.SavedActorOrder
 	diaries map[sim.EntityID]sim.SavedDiary
+	books   []sim.BookContinuation
+	scrolls []sim.ScrollCast
+	// spells are the keys of each actor's book, by slot from 1.
+	spells map[sim.EntityID]map[uint8]uint32
 }
 
 func newMissionLeavings(world *sim.World, state *SnapshotSAVDocument) missionLeavings {
 	left := missionLeavings{world: world, motions: map[sim.EntityID]sim.SavedActorMotion{}, records: map[sim.EntityID]*sav.DocumentRecordData{},
-		orders: map[sim.EntityID]sim.SavedActorOrder{}, diaries: map[sim.EntityID]sim.SavedDiary{}}
+		orders: map[sim.EntityID]sim.SavedActorOrder{}, diaries: map[sim.EntityID]sim.SavedDiary{},
+		spells: map[sim.EntityID]map[uint8]uint32{}}
+	actions := world.Actions()
+	left.books, left.scrolls = actions.Books, actions.Scrolls
+	if objects := world.SavedObjects(); objects != nil {
+		keys := map[sim.SavedObjectID]uint32{}
+		for _, spell := range objects.Spells {
+			keys[spell.ID] = spell.This
+		}
+		for _, book := range objects.BookRoots {
+			slots := map[uint8]uint32{}
+			for at, id := range book.Slots {
+				if key := keys[id]; id != 0 && key != 0 {
+					slots[uint8(at+1)] = key
+				}
+			}
+			left.spells[book.Entity] = slots
+		}
+	}
 	motions, _, _, present := world.SavedActorMotions()
 	left.present = present
 	for _, m := range motions {
@@ -161,9 +185,9 @@ func (l missionLeavings) motion(e sim.Entity) (*mapload.KeptActor, error) {
 	return kept, nil
 }
 
-// order keeps the actor's Order and its word ring (SAV-1353). The keys of
-// actors that went with the mission stay in it as numbers, as the original's
-// stay as pointers.
+// order keeps the actor's Order and its word ring (SAV-1353), with the action
+// that runs (SAV-1990). The keys of actors that went with the mission stay in
+// it as numbers, as the original's stay as pointers (SAV-1991).
 func (l missionLeavings) order(k *mapload.KeptActor, e sim.Entity) {
 	order := sim.ConstructorOrder()
 	raw := [144]byte(order[:144])
@@ -171,12 +195,141 @@ func (l missionLeavings) order(k *mapload.KeptActor, e sim.Entity) {
 	if o, held := l.orders[e.ID]; held {
 		o = sim.ProjectActorRetreatOrder(e, l.world.ProjectActorAcquireOrder(e, o))
 		raw, ring = o.Raw, o.Patrol
-		writeCrossingProgress(raw[:], e)
 	} else {
 		raw = sim.ProjectMotionOrder(raw, e)
 	}
+	raw = l.action(k, e, raw)
+	writeCrossingProgress(raw[:], e)
 	copy(order[:], raw[:])
 	keepOrder(k, order, ring)
+	for slot, key := range l.spells[e.ID] {
+		if k.OrderSpell == 0 && key == binary.LittleEndian.Uint32(raw[orderSpellAt:]) {
+			k.OrderSpell = slot
+		}
+	}
+}
+
+// orderSpellAt is the Order's Spell key, orderActorKeys its actor keys.
+const orderSpellAt = 0x30
+
+var orderActorKeys = [5]uint8{0x0c, 0x10, 0x18, 0x20, 0x28}
+
+// action puts the strike, the pending order or the cast that runs into the
+// actor's Order raw and its countdown into k, by the words of a mission SAVE.
+func (l missionLeavings) action(k *mapload.KeptActor, e sim.Entity, raw [144]byte) [144]byte {
+	le := binary.LittleEndian
+	if countdown := worldOrderCountdown(e); e.HasAttackTarget && countdown != 0 {
+		k.Timer = uint8(countdown)
+	}
+	if e.HasAttackTarget && e.Transit == 0 && !e.Turning() && !l.world.ActorMotionActive(e.ID) {
+		m, between := l.motions[e.ID], l.world.BetweenStrikes(e)
+		if _, progress := strikeWords(e, between, m.Current && m.ActorAction == 0 && raw[9] == 0); !between || raw[9] == 1 {
+			raw[9] = progress
+		}
+	}
+	if e.PendingOrder.Kind != sim.PendingNone {
+		writePendingWords(raw[:], l.world, e)
+	}
+	target := func(id sim.EntityID, atCell bool) uint32 {
+		if t, held := l.world.Entity(id); atCell {
+			return 0
+		} else if held && t.SourceBinding.Identity != 0 {
+			return t.SourceBinding.Identity
+		}
+		return le.Uint32(raw[0x28:])
+	}
+	cast := func(c castOrderWords, spell uint16, remaining uint8) {
+		if c.reach = raw[0x14]; c.reach == 0 {
+			rule, _ := l.world.Spell(uint32(spell))
+			c.reach = rule.MaxRange
+		}
+		raw = sim.ProjectActorRetreatOrder(e, sim.SavedActorOrder{Raw: c.put(l.world, e, raw)}).Raw
+		if !c.armed {
+			k.Timer = remaining
+		}
+	}
+	for _, c := range l.books {
+		if c.Caster != e.ID {
+			continue
+		}
+		if c.Spell <= sim.BookWireSlots {
+			k.OrderSpell = uint8(c.Spell)
+		}
+		// A refused cast leaves its operands beside the order that runs.
+		if c.Phase != sim.BookPhaseRefused {
+			cast(castOrderWords{kind: l.world.PendingCastKind(e.ID), step: c.Progress, armed: c.Phase == sim.BookPhaseApproach,
+				retain: c.Retained && creatureHoldsSlots(e), atCell: c.AtCell, target: target(c.Target, c.AtCell),
+				spell: l.spells[e.ID][k.OrderSpell], x: c.X, y: c.Y}, c.Spell, c.Remaining)
+		}
+	}
+	for _, c := range l.scrolls {
+		id, _, known := sim.ScrollSpell(c.Item)
+		if c.Caster != e.ID || c.Queued || !known {
+			continue
+		}
+		if e.PendingOrder.Kind == sim.PendingScroll && !e.PendingOrder.RowAdmitted {
+			continue
+		}
+		// The Spell of a begun scroll has no key here.
+		cast(castOrderWords{kind: sim.CastOrderKind(c.AtCell), atCell: c.AtCell, target: target(c.Target, c.AtCell), x: c.X, y: c.Y}, id, c.Remaining)
+	}
+	return raw
+}
+
+// members names the carried members the kept Order's keys point at, so that
+// the town SAVE points at their records there.
+func (l missionLeavings) members(k *mapload.KeptActor, carried []mapload.PartyMember, byParty map[string]sim.EntityID, entities map[sim.EntityID]sim.Entity) {
+	keepOrderMembers(k, carried, func(i int) uint32 { return entities[byParty[carried[i].ID]].SourceBinding.Identity })
+}
+
+func keepOrderMembers(k *mapload.KeptActor, party []mapload.PartyMember, key func(i int) uint32) {
+	k.OrderMembers = nil
+	if !k.OrderPresent {
+		return
+	}
+	for _, at := range orderActorKeys {
+		held := binary.LittleEndian.Uint32(k.Order[at:])
+		for i := range party {
+			if held != 0 && key(i) == held {
+				k.OrderMembers = append(k.OrderMembers, mapload.KeptOrderMember{At: at, ID: party[i].ID})
+				break
+			}
+		}
+	}
+}
+
+// writeKeptOrderKeys points each kept Order at the records the document holds
+// of the members and of the book's Spell it names; every other key stays the
+// number it was (SAV-1991).
+func writeKeptOrderKeys(doc *sav.DocumentData, party []mapload.PartyMember, actors []uint16) error {
+	for i, p := range party {
+		if p.Kept == nil || !p.Kept.OrderPresent {
+			continue
+		}
+		r := &doc.Objects[actors[i]-1]
+		order, err := savedMotionRaw(r, "U158", 148)
+		if err != nil {
+			return err
+		}
+		for _, m := range p.Kept.OrderMembers {
+			if at := slices.IndexFunc(party, func(o mapload.PartyMember) bool { return o.ID == m.ID }); at >= 0 {
+				key, err := savedStructureValue(&doc.Objects[actors[at]-1], "Identity")
+				if err != nil {
+					return err
+				}
+				binary.LittleEndian.PutUint32(order[m.At:], key)
+			}
+		}
+		refs, _ := savedObjectRefs(r, "Spells")
+		if slot := int(p.Kept.OrderSpell); slot != 0 && slot <= len(refs) && refs[slot-1] != 0 {
+			key, err := savedStructureValue(&doc.Objects[refs[slot-1]-1], "This")
+			if err != nil {
+				return err
+			}
+			binary.LittleEndian.PutUint32(order[orderSpellAt:], key)
+		}
+	}
+	return nil
 }
 
 // diary keeps the actor's own Diary, when the World holds one for him.
@@ -388,6 +541,13 @@ func keptFromCharacter(c sav.Character) *mapload.KeptActor {
 	}
 	if len(t.Order) == len(k.Order) {
 		keepOrder(k, [148]byte(t.Order), t.OrderRing)
+	} else if order := sim.ConstructorOrder(); sav.OrderOfCommand(order[:], t.Command) {
+		keepOrder(k, order, t.OrderRing)
+	}
+	for _, spell := range c.Spells {
+		if k.OrderPresent && spell.Key != 0 && spell.Key == binary.LittleEndian.Uint32(k.Order[orderSpellAt:]) {
+			k.OrderSpell = uint8(spell.Slot)
+		}
 	}
 	keepPosition(k, t.Position)
 	if c.HasDiary {
@@ -459,6 +619,11 @@ func keepLoadedTownActors(party []mapload.PartyMember, chars []sav.Character) {
 	}
 	for i := range party {
 		party[i].Kept = keptFromCharacter(chars[i])
+	}
+	for i := range party {
+		if party[i].Kept != nil {
+			keepOrderMembers(party[i].Kept, party, func(j int) uint32 { return chars[j].Key })
+		}
 	}
 }
 

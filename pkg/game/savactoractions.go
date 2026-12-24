@@ -127,12 +127,7 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 			// one the alive arm below writes; the motion producer already holds
 			// that field for a dying actor, and this write must not override it.
 			if (e.Alive() || e.HealthOnly()) && e.Transit == 0 && !e.Turning() && !world.ActorMotionActive(e.ID) {
-				action := uint32(3)
-				progress := byte(1)
-				if between || e.AttackPhase == sim.AttackBoundaryTwo ||
-					e.AttackPhase == sim.AttackBoundaryOne && boundaryIdleMotion[e.ID] && boundaryIdleOrder[e.ID] {
-					action, progress = 0, 0
-				}
+				action, progress := strikeWords(e, between, boundaryIdleMotion[e.ID] && boundaryIdleOrder[e.ID])
 				// Between strikes only the last strike's own words are over:
 				// a step or a parked actor keeps its action and progress.
 				held, err := savedMotionRaw(r, "U54", 4)
@@ -235,25 +230,20 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 			if err != nil {
 				return err
 			}
-			order[8] = 0
+			writePendingWords(order, world, e)
 			switch p.Kind {
 			case sim.PendingPickup:
 				mustSetRaw(r, "U50", binary.LittleEndian.AppendUint32(nil, 2))
-				binary.LittleEndian.PutUint16(order[0xa:], uint16(uint8(p.X))|uint16(uint8(p.Y))<<8)
 				if p.RowAdmitted {
-					order[8] = 7
 					action := uint32(2)
-					order[9] = 0
-					if e.Transit != 0 || world.ActorMotionActive(e.ID) {
-						action, order[9] = 1, 3
+					if order[9] == 3 {
+						action = 1
 					}
 					mustSetRaw(r, "U54", binary.LittleEndian.AppendUint32(nil, action))
 				}
 			case sim.PendingPickupComplete:
 				mustSetRaw(r, "U50", binary.LittleEndian.AppendUint32(nil, 0xc))
-				binary.LittleEndian.PutUint32(order[0x50:], 1)
 				if p.RowAdmitted {
-					order[9] = 0
 					mustSetRaw(r, "U54", binary.LittleEndian.AppendUint32(nil, 0))
 				}
 			case sim.PendingActorCast, sim.PendingCellCast:
@@ -291,7 +281,6 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 					if spellKey != 0 {
 						savedObjectSetValue(r, "U44", spellKey)
 					}
-					order[8], order[9] = sim.CastOrderKind(p.Kind == sim.PendingCellCast), 2
 					x, y := p.X, p.Y
 					if p.Kind == sim.PendingActorCast {
 						x, y = byID[p.Target].X, byID[p.Target].Y
@@ -756,6 +745,41 @@ func worldOrderCountdown(e sim.Entity) uint32 {
 		return 0
 	}
 	return uint32(min(max(e.AttackCountdown, 0), 255))
+}
+
+// strikeWords are the action and the order's progress +9 of an actor with an
+// attack target that stands: 3 and 1 while a strike runs, 0 and 0 between two.
+func strikeWords(e sim.Entity, between, idle bool) (action uint32, progress byte) {
+	if between || e.AttackPhase == sim.AttackBoundaryTwo || e.AttackPhase == sim.AttackBoundaryOne && idle {
+		return 0, 0
+	}
+	return 3, 1
+}
+
+// writePendingWords writes the pending order's kind +8, progress +9 and own
+// words. A cast's operands are its writer's.
+func writePendingWords(order []byte, w *sim.World, e sim.Entity) {
+	p := e.PendingOrder
+	order[8] = 0
+	switch p.Kind {
+	case sim.PendingPickup:
+		binary.LittleEndian.PutUint16(order[0xa:], uint16(uint8(p.X))|uint16(uint8(p.Y))<<8)
+		if p.RowAdmitted {
+			order[8], order[9] = 7, 0
+			if e.Transit != 0 || w.ActorMotionActive(e.ID) {
+				order[9] = 3
+			}
+		}
+	case sim.PendingPickupComplete:
+		binary.LittleEndian.PutUint32(order[0x50:], 1)
+		if p.RowAdmitted {
+			order[9] = 0
+		}
+	case sim.PendingActorCast, sim.PendingCellCast:
+		if p.RowAdmitted {
+			order[8], order[9] = sim.CastOrderKind(p.Kind == sim.PendingCellCast), 2
+		}
+	}
 }
 
 // holdBodyOrder keeps a live actor's order on a body the World does not

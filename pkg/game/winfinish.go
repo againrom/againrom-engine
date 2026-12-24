@@ -314,10 +314,8 @@ func guestJoiner(f *FrontEnd, in winInput, s *winState) string {
 			continue
 		}
 		placed := []mapload.PartyMember{mapload.CarryPlaced(in.roster[id], in.w, id)}
-		if tableCampaign(f.Table).keepsTownActorState {
-			if err := carryKeptActors(in.w, s.source, placed, map[string]sim.EntityID{placed[0].ID: id}, s.moved); err != nil {
-				return fmt.Sprintf("mission %d won - %s did not come home: %v", in.n, key, err)
-			}
+		if err := carryKeptActors(in.w, s.source, placed, map[string]sim.EntityID{placed[0].ID: id}, s.moved); err != nil {
+			return fmt.Sprintf("mission %d won - %s did not come home: %v", in.n, key, err)
 		}
 		s.members = append(s.members, &placed[0])
 	}

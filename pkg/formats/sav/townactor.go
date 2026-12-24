@@ -21,6 +21,8 @@ type TownActorState struct {
 	// Order is the 148-byte Order record, nil when the record holds none.
 	Order     []byte
 	OrderRing []uint16
+	// Command is the second game's 184-byte command, nil in the first game's.
+	Command []byte
 	// Position is the 12-byte Token Position (SAV-1393).
 	Position []byte
 	// Fields are the record's fields that hold bytes no evidence names, each
@@ -52,6 +54,7 @@ func townActorState(r *Record) (TownActorState, error) {
 	} else if len(raw) != 0 {
 		return TownActorState{}, fmt.Errorf("sav: the %s at %d has a %d-byte Order", r.Class, r.Off, len(raw))
 	}
+	s.Command = append([]byte(nil), r.Raw[secondCreatureSpells.block]...)
 	for _, list := range []struct {
 		name   string
 		target *[]uint16

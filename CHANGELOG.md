@@ -299,6 +299,7 @@ modder or developer can notice gets no entry.
 - [BASE] In a fight each unit now finishes its whole action before the next one starts, in the original's order: of two units about to strike at once, the first can fell the other before its blow.
 - [BASE] The experience and the count for a kill now come when the fallen unit dies for good and drops its things, as in the original, not when it first falls.
 - [ROM2] In a team game the carrier of a rune now loses it when he dies, not while he lies fallen; a hero lying fallen when an arena round ends now dies with the round.
+- [BASE] A protection, haste, slow or curse spell now takes hold one moment after the cast, before anyone moves, as in the original; a unit about to strike no longer meets it early.
 
 ### For map makers and modders
 

@@ -29,8 +29,8 @@ type savedForm struct {
 	// records keep elsewhere, each with its source, written in this order
 	// before the form rows.
 	holders []savedFormHolder
-	// keeps is what the profile's records hold that the World keeps; nil
-	// for a document with no World.
+	// keeps is what the profile's records hold that the engine's do not; a
+	// town's w is nil.
 	keeps func(w *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, error)
 	// tail writes the campaign tail after the state store; nil writes none.
 	tail func(s Snapshot) (*sav.SecondTail, error)
@@ -54,11 +54,11 @@ var firstSavedForms = savedForms{
 
 // secondSavedForms: the second game's original reads its own records, and
 // the engine's own document travels beside them (DIV-4304, DIV-4350). A town
-// SAVE has no World (exportable refuses one), so its records keep nothing
-// from it.
+// SAVE has no World (exportable refuses one); its records keep the members'
+// orders.
 var secondSavedForms = savedForms{
 	missionRecord: {records: sav.SecondGame, holders: secondFormHolders, keeps: secondFormKeeps, tail: secondCampaignTail, players: secondPlayerTables, leaf: true},
-	townRecord:    {records: sav.SecondGame, holders: secondFormHolders, tail: secondCampaignTail, players: secondPlayerTables, leaf: true},
+	townRecord:    {records: sav.SecondGame, holders: secondFormHolders, keeps: secondTownKeeps, tail: secondCampaignTail, players: secondPlayerTables, leaf: true},
 }
 
 // savedFormRows are the games' saved forms by the name an edition's Save
@@ -98,7 +98,7 @@ func (form savedForm) write(f *FrontEnd, s Snapshot, doc sav.DocumentData) (sav.
 			return sav.DocumentData{}, false, err
 		}
 	}
-	if w != nil {
+	if form.keeps != nil && (w != nil || s.Mission == 0) {
 		var err error
 		if keeps, err = form.keeps(w, &doc); err != nil {
 			return sav.DocumentData{}, false, err
@@ -208,6 +208,28 @@ func secondFormKeeps(w *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, err
 	}
 	keeps.Movers, err = secondMovers(w, doc)
 	return keeps, err
+}
+
+// secondTownKeeps is each town actor's command block from the Order his
+// record holds (R2-ENGINE-6253, R2-ENGINE-6254).
+func secondTownKeeps(_ *sim.World, doc *sav.DocumentData) (sav.ProfileKeeps, error) {
+	keeps := sav.ProfileKeeps{Commands: map[uint32]sav.CommandKeep{}}
+	for i := range doc.Objects {
+		r := &doc.Objects[i]
+		if r.Class != "Human" && r.Class != "Unit" {
+			continue
+		}
+		order, err := savedMotionRaw(r, "U158", 148)
+		if err != nil {
+			return keeps, err
+		}
+		identity, err := savedStructureValue(r, "Identity")
+		if err != nil {
+			return keeps, err
+		}
+		keeps.Commands[identity] = sav.CommandKeep{Loaded: sav.CommandOfOrder(order), Post: binary.LittleEndian.Uint16(order)}
+	}
+	return keeps, nil
 }
 
 // secondActorRecords is each actor's record in doc by the current action

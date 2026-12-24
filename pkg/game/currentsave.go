@@ -289,6 +289,9 @@ func (f *FrontEnd) currentCityDocument(s Snapshot) (sav.DocumentData, error) {
 	if err := projectCurrentCityParty(&b.doc, s.Party, actors, &a, f.Table); err != nil {
 		return sav.DocumentData{}, err
 	}
+	if err := writeKeptOrderKeys(&b.doc, s.Party, actors); err != nil {
+		return sav.DocumentData{}, err
+	}
 	campaign, err := f.campaignRecord(s, townRecord)
 	if err != nil {
 		return sav.DocumentData{}, err
