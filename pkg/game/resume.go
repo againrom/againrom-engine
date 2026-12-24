@@ -462,50 +462,34 @@ func (f *FrontEnd) SaveSeams(store SaveStore, orig OriginalStore, now func() tim
 	return save, list, load
 }
 
-// saveRows is the load window's list. A local row's label is made drawable
-// unless raw is set; the install's rows are never altered.
+// saveRows is the load window's list: the saves of the game in the engine's
+// folder, then those in the installed game's by bare name, whose hint, in a
+// game that has one, names that folder (DIV-3077). drawable makes the engine's
+// labels plain ASCII where the row has no hint.
 func (f *FrontEnd) saveRows(store SaveStore, orig OriginalStore, drawable bool) []ui.SaveEntry {
-	if g := f.savedGame(); filesOf(g).ownSaves {
-		// The install's saves of the game stand after the engine's own, by
-		// bare name as the first game's do; their hint names their folder
-		// (DIV-3077).
-		out := ownSaveRows(ownGameSaves(store.Dir, store.Selector, g), localOriginalSaveToken)
-		installed := ownSaveRows(gameSaves(saveScan{Dir: orig.Dir, Regular: true, OfGame: true, Game: g}, orig.Selector), filepath.Base)
-		for i := range installed {
+	g := f.savedGame()
+	out := ownSaveRows(g, ownGameSaves(store.Dir, store.Selector, g), localOriginalSaveToken)
+	for i := range out {
+		if drawable && out[i].Detail == "" {
+			out[i].Label = drawableLabel(out[i].Label)
+		}
+	}
+	installed := ownSaveRows(g, gameSaves(gameScan(orig.Dir, g, false), orig.Selector), filepath.Base)
+	for i := range installed {
+		if installed[i].Detail != "" {
 			installed[i].Detail += "  " + f.Words.Engine.Text("save.installed")
 		}
-		return append(out, installed...)
 	}
-	var out []ui.SaveEntry
-	// Decode stored labels at the seam; SaveStore.List retains header bytes.
-	if ents, err := store.List(); err == nil {
-		for _, e := range ents {
-			name := e.Name
-			if IsOriginal(name) {
-				name = localOriginalSaveToken(name)
-			}
-			label := e.Label
-			if drawable {
-				label = drawableLabel(label)
-			}
-			out = append(out, ui.SaveEntry{Name: name, Label: label})
-		}
-	}
-	for _, e := range orig.List() {
-		out = append(out, ui.SaveEntry{Name: e.Name, Label: e.Label})
-	}
-	return out
+	return append(out, installed...)
 }
 
 // anyLoadableSaveRow reports whether saveRows would list a row, without
 // reading more than the first save that opens.
 func (f *FrontEnd) anyLoadableSaveRow(store SaveStore, orig OriginalStore) bool {
-	if g := f.savedGame(); filesOf(g).ownSaves {
-		return len(scanSaves(saveScan{Dir: store.Dir, Bounded: true, Regular: true, OfGame: true, Game: g, First: true})) != 0 ||
-			len(scanSaves(saveScan{Dir: orig.Dir, Regular: true, OfGame: true, Game: g, First: true})) != 0
-	}
-	return len(scanSaves(saveScan{Dir: store.Dir, Bounded: true, First: true})) != 0 ||
-		len(scanSaves(saveScan{Dir: orig.Dir, First: true})) != 0
+	g := f.savedGame()
+	own, installed := gameScan(store.Dir, g, true), gameScan(orig.Dir, g, false)
+	own.First, installed.First = true, true
+	return len(scanSaves(own)) != 0 || len(scanSaves(installed)) != 0
 }
 
 // A local authored .sav and a read-only install .sav may lawfully share the

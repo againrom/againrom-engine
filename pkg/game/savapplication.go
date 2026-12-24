@@ -6,6 +6,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"strings"
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/random"
@@ -133,8 +134,8 @@ type fileApplication struct {
 	rows       []uint16
 	ids        map[uint32]uint32
 	structures map[uint32]uint32
-	// noSpeed is a second-game store that states no speed: the first frame
-	// keeps the running map's (R2-ENGINE-4602).
+	// noSpeed is a store that states no speed: the first frame keeps the
+	// running map's (SAV-1485, R2-ENGINE-4602).
 	noSpeed bool
 }
 
@@ -171,8 +172,8 @@ func (a *fileApplication) view(view ui.SaveApplicationState) (*SnapshotApplicati
 	return &SnapshotApplicationState{Version: applicationStateVersion, View: view, Baseline: view, Original: raw, WimpyBaseline: normalizedWimpy(raw.Wimpy)}, nil
 }
 
-// Decode runs only after proving their total, so malformed counts cannot ask
-// sav.File.Fog's legacy convenience reader to allocate an unchecked plane.
+// originalFogPlane is the explored plane of a document on a map of that many
+// cells (sav.Fog.Plane). It refuses only a leaf that is absent or ill-typed.
 func originalFogPlane(doc *sav.DocumentData, cells int) ([]byte, error) {
 	if doc == nil {
 		return nil, fmt.Errorf("original application document is absent")
@@ -192,39 +193,11 @@ func originalFogPlane(doc *sav.DocumentData, cells int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if first.Int32 != 0 && first.Int32 != 0x8000 {
-		return nil, fmt.Errorf("original Fog/FirstState is not bit 15")
+	runs := make([]int32, len(data.Bytes)/4)
+	for i := range runs {
+		runs[i] = int32(binary.LittleEndian.Uint32(data.Bytes[4*i:]))
 	}
-	if len(data.Bytes) > maxSaveBytes {
-		return nil, fmt.Errorf("original Fog runs exceed native save bound")
-	}
-	total := 0
-	for i := 0; i < len(data.Bytes); i += 4 {
-		run := int32(binary.LittleEndian.Uint32(data.Bytes[i:]))
-		if run < 0 || int64(total)+int64(run) > maxSaveBytes {
-			return nil, fmt.Errorf("original Fog run %d is negative or exceeds the plane bound", i/4)
-		}
-		total += int(run)
-	}
-	if total == 0 || cells >= 0 && total != cells {
-		return nil, fmt.Errorf("original Fog covers %d cells, want %d", total, cells)
-	}
-	// A negative cell count requests validation without allocating the plane.
-	if cells < 0 {
-		return nil, nil
-	}
-	plane := make([]byte, total)
-	at, explored := 0, first.Int32 != 0
-	for i := 0; i < len(data.Bytes); i += 4 {
-		n := int(binary.LittleEndian.Uint32(data.Bytes[i:]))
-		if explored {
-			for j := at; j < at+n; j++ {
-				plane[j] = 1
-			}
-		}
-		at, explored = at+n, !explored
-	}
-	return plane, nil
+	return sav.DecodeFog(first.Int32, runs).Plane(cells), nil
 }
 
 func validateOriginalApplicationSource(doc *sav.DocumentData) error {
@@ -237,7 +210,7 @@ func validateOriginalApplicationSource(doc *sav.DocumentData) error {
 	if _, err := documentApplicationOrigin(doc).state(); err != nil {
 		return err
 	}
-	_, err := originalFogPlane(doc, -1)
+	_, err := originalFogPlane(doc, 0)
 	return err
 }
 
@@ -765,7 +738,14 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 			return err
 		}
 	}
+	_, stated, err := doc.State.ReadLeaf(sav.SpeedPath)
+	if err != nil {
+		return err
+	}
 	for path := range ints {
+		if path == sav.SpeedPath && !stated {
+			continue
+		}
 		if _, err := readOriginalStateLeaf(doc, path, 2); err != nil {
 			return err
 		}
@@ -788,6 +768,11 @@ func projectApplicationState(doc *sav.DocumentData, s Snapshot, world *sim.World
 		}
 	}
 	records := slices.Clone(doc.State.ValueRecords)
+	if !stated {
+		// A SAVE states the current speed also where the loaded file had none.
+		records = append(records, sav.CityStateRecordData{Path: sav.SpeedPath})
+		slices.SortFunc(records, func(a, b sav.CityStateRecordData) int { return strings.Compare(a.Path, b.Path) })
+	}
 	set := func(path string, value sav.CityStateValueData) {
 		_, _ = patchStateLeaf(doc.State.RootKind, doc.State.DirectoryRecords, records, path, func(v *sav.CityStateValueData) error {
 			*v = value

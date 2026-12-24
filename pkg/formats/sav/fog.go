@@ -35,7 +35,7 @@ const (
 type Fog struct {
 	// FirstState is the leaf's own value, verbatim. The original writes the
 	// masked bit rather than 0/1, so this is not a boolean and is not
-	// narrowed to one; Explored below is what it means.
+	// narrowed to one.
 	FirstState int32
 
 	// Runs is the run-length encoding, verbatim and in order.
@@ -43,7 +43,7 @@ type Fog struct {
 
 	// Cells is one byte per cell, 1 where the cell is explored and 0 where
 	// it is not, in the linear order idx = col + row*width. Its length is
-	// the sum of Runs.
+	// the sum of Runs, bounded by maxFogCells.
 	Cells []byte
 
 	// Set is how many of Cells are explored, counted during the decode so a
@@ -59,9 +59,7 @@ type Fog struct {
 // shape of the file and a caller distinguishes it from a malformed one by the
 // error being nil.
 //
-// A NEGATIVE RUN IS REFUSED, naming the element. The leaf is a signed int32
-// array and nothing in the format forbids one; a decoder that treated it as a
-// length would size a plane from it.
+// No list of runs is an error: DecodeFog reads each as an unsigned count.
 func (f *File) Fog() (*Fog, bool, error) {
 	r := f.StateLeaves()
 	dataValue, ok, err := r.ReadLeaf("/Fog/Data")
@@ -88,30 +86,42 @@ func (f *File) Fog() (*Fog, bool, error) {
 		}
 		first = firstValue.Int
 	}
-	g := &Fog{FirstState: first, Runs: append([]int32(nil), data...)}
-	total := 0
-	for i, n := range data {
-		if n < 0 {
-			return nil, false, fmt.Errorf("sav: %s/%s element %d is %d, a negative run length",
-				fogSection, fogData, i, n)
-		}
-		total += int(n)
-	}
-	g.Cells = make([]byte, total)
-	// The state starts at FirstState and flips at every run boundary, which
-	// is the load arm's own XOR. Non-zero is explored.
-	at, state := 0, first
-	for _, n := range data {
+	return DecodeFog(first, data), true, nil
+}
+
+// maxFogCells bounds the plane a record may ask for, far above any map.
+const maxFogCells = 16 << 20
+
+// DecodeFog is the one decoder of the record's two leaves. Both games OR the
+// state into the tile word, so bit 15 of FirstState alone says whether the
+// first run is explored (SAV-FOG-061, R2-ENGINE-4601); its other bits explore
+// nothing. A run is an unsigned count, and one past the bound ends there.
+func DecodeFog(first int32, runs []int32) *Fog {
+	g := &Fog{FirstState: first, Runs: append([]int32(nil), runs...)}
+	// The state flips at every run boundary, which is the load arm's own XOR.
+	state := first & exploredBit
+	for _, n := range runs {
+		at := len(g.Cells)
+		run := int(min(uint64(uint32(n)), uint64(maxFogCells-at)))
+		g.Cells = append(g.Cells, make([]byte, run)...)
 		if state != 0 {
-			for i := 0; i < int(n); i++ {
+			for i := range run {
 				g.Cells[at+i] = 1
 			}
-			g.Set += int(n)
+			g.Set += run
 		}
-		at += int(n)
 		state ^= exploredBit
 	}
-	return g, true, nil
+	return g
+}
+
+// Plane is the explored plane of a map of that many cells, the one rule of
+// every LOAD: the runs fill it from cell 0, the cells past the last run stay
+// unexplored and a surplus is dropped.
+func (g *Fog) Plane(cells int) []byte {
+	plane := make([]byte, max(cells, 0))
+	copy(plane, g.Cells)
+	return plane
 }
 
 // exploredBit is the tile-plane bit the record encodes, and the value the

@@ -32,8 +32,12 @@ func SetObjectGroup(state *DocumentStateData, n int, ids []uint32) {
 	storeStateRecord(state, CityStateRecordData{Path: ObjectGroupPath(n), Value: CityStateValueData{Kind: 6, Bytes: data}})
 }
 
+// SpeedPath is the one leaf of the common shape a store may lack: a LOAD of
+// either game then keeps the speed held before it (SAV-1485, R2-ENGINE-4602).
+const SpeedPath = "/GameOptions/Speed"
+
 // commonStateShape is the shape a town and a mission store share, with the
-// numbered groups state holds, in name order.
+// numbered groups state holds, in name order, and without a speed state lacks.
 func commonStateShape(state *cityState) ([]stateDirectory, error) {
 	shape := slices.Clone(cityStateShape)
 	if state == nil {
@@ -50,5 +54,12 @@ func commonStateShape(state *cityState) ([]stateDirectory, error) {
 		}
 	}
 	shape[at].children = append(children, shape[at].children...)
+	if _, present, err := lookup.read(SpeedPath); err != nil {
+		return nil, err
+	} else if !present {
+		root, name := splitStatePath(SpeedPath)
+		at := slices.IndexFunc(shape, func(d stateDirectory) bool { return d.directory == root })
+		shape[at].children = slices.DeleteFunc(slices.Clone(shape[at].children), func(l stateLeaf) bool { return l.name == name })
+	}
 	return shape, nil
 }

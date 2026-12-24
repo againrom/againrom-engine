@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"againrom/pkg/base"
 	"againrom/pkg/hostfile"
 	"againrom/pkg/namefold"
 	"againrom/pkg/savename"
@@ -93,7 +94,9 @@ func namedSaveDirectory(path string, fences []string, profiles ...*runtimeProfil
 	return filepath.Clean(abs), nil
 }
 
-func listSaveDirectory(path string, fences []string, selector int, profiles ...*runtimeProfileAccess) (ui.SaveDirectory, error) {
+// listSaveDirectory is the save page's list: game g's saves in path by bare
+// file name, and the folders in it.
+func listSaveDirectory(path string, fences []string, selector int, g base.Game, profiles ...*runtimeProfileAccess) (ui.SaveDirectory, error) {
 	dir, err := namedSaveDirectory(path, fences, profiles...)
 	if err != nil {
 		return ui.SaveDirectory{}, err
@@ -111,13 +114,7 @@ func listSaveDirectory(path string, fences []string, selector int, profiles ...*
 			out.Directories = append(out.Directories, entry.Name())
 		}
 	}
-	saves, err := (SaveStore{Dir: dir, Selector: selector}).List()
-	if err != nil {
-		return out, err
-	}
-	for _, save := range saves {
-		out.Entries = append(out.Entries, ui.SaveEntry{Name: save.Name, Label: save.Label})
-	}
+	out.Entries = ownSaveRows(g, ownGameSaves(dir, selector, g), func(name string) string { return name })
 	return out, nil
 }
 

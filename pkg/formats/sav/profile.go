@@ -37,6 +37,10 @@ type Profile struct {
 	// it: the second game's store holds an empty shortcut array (DIV-4154)
 	// where the first game's exact shape wants four cells.
 	leafState bool
+	// readsMarked is that the game's lookup reads a state store record with
+	// the deleted mark: the first game's does not test it (REG-101), the
+	// second's does not find it (R2-ASSET-556).
+	readsMarked bool
 	// session is where the session block's fields lie.
 	session sessionLayout
 	// extraList is the counted Token list after the Sacks that only the
@@ -111,7 +115,7 @@ func BuiltPlayerPreference(tail []byte) [PlayerPreferenceLen]byte {
 // Both profiles name every field, so each flag is a value read of its row.
 var FirstGame = &Profile{Game: "", Magic: Magic, programmes: programmes, group: groupProgramme,
 	cellLen: cellRecLen, sessionLen: sessionLen, cellTail: true, cellTriggerAt: 0x2c, cellFootprintAt: 0, cellEmbeddedKeyAt: 0,
-	leafState: false, session: firstSessionLayout, extraList: false, maxSpellID: bookIDCeiling, mainSkill: false, packedActorState: false,
+	leafState: false, readsMarked: true, session: firstSessionLayout, extraList: false, maxSpellID: bookIDCeiling, mainSkill: false, packedActorState: false,
 	shortcutBytes: 16, scenarioTail: false, localHeader: false, markerPair: false, wordSelection: false, itemWord: false, damageFifteens: false, form: nil,
 	playerFormation: PlayerTailName, creatureSpells: firstCreatureSpells}
 
@@ -125,7 +129,7 @@ var FirstGame = &Profile{Game: "", Magic: Magic, programmes: programmes, group: 
 // 24 holds the main skill and the five school experiences (R2-ENGINE-320).
 var SecondGame = &Profile{Game: "rom2", Magic: "Bsg&", programmes: secondProgrammes(), group: groupProgramme,
 	cellLen: secondCellLen, sessionLen: secondSessionLen, cellTail: false, cellTriggerAt: 0x34, cellFootprintAt: 0x2c, cellEmbeddedKeyAt: 0x3a,
-	leafState: true, session: secondSessionLayout, extraList: true, maxSpellID: bookIDCeiling, mainSkill: true, packedActorState: true,
+	leafState: true, readsMarked: false, session: secondSessionLayout, extraList: true, maxSpellID: bookIDCeiling, mainSkill: true, packedActorState: true,
 	shortcutBytes: -1, scenarioTail: true, localHeader: true, markerPair: true, wordSelection: true, itemWord: true, damageFifteens: true, form: secondForm,
 	playerFormation: "", creatureSpells: secondCreatureSpells}
 

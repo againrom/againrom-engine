@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"maps"
+	"time"
 
 	"againrom/pkg/base"
 	"againrom/pkg/data"
@@ -85,10 +86,11 @@ type gameFiles struct {
 	// row: its label and the three levels, or none.
 	autoCastCaptions []int
 	// savePages are the game's own load and save pages; the first game's
-	// name no load page and keep its LOAD window. ownSaves makes both pages
-	// list only this game's game*.sav files by their label.
-	savePages func(*FrontEnd) *ui.SavePages
-	ownSaves  bool
+	// name no load page and keep its LOAD window. saveDetail is the hover
+	// hint of a save's row, the label and the time of the last write
+	// (R2-ENGINE-438); the first game's hint names no save (MENU-ROUTE-165).
+	savePages  func(*FrontEnd) *ui.SavePages
+	saveDetail func(label string, mod time.Time) string
 	// missionAutosaveLabel is the label a mission-start autosave of the
 	// given mission carries. Both originals take row 55 of patch.txt
 	// (TEXT-314, R2-ENGINE-271); the first game names the mission by the
@@ -286,7 +288,7 @@ var firstGameFiles = gameFiles{
 	itemRows:               nil,
 	autoCastCaptions:       nil,
 	savePages:              firstSavePages,
-	ownSaves:               false,
+	saveDetail:             nil,
 	sessionConfig:          "",
 	updateListSkips:        true,
 	sessionHeroLabels:      false,
@@ -411,7 +413,7 @@ var secondGameFiles = gameFiles{
 	// R2-ASSET-085.
 	autoCastCaptions: []int{170, 171, 172, 173},
 	savePages:        secondSavePages,
-	ownSaves:         true,
+	saveDetail:       saveRowDetail,
 	// R2-ENGINE-271, R2-ENGINE-571: a mission-start save carries the
 	// patch.txt row 55 label.
 	missionAutosaveLabel: func(w ui.Words, _ int) string { return w.RestartLastMission },

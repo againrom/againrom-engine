@@ -241,22 +241,7 @@ func (s SaveStore) WriteOriginal(originalDir string, data []byte) (string, error
 	validate := func(dir saveDirectoryIdentity) error {
 		return refuseProfileWriteTarget(dir.path, originalDir, s.profile)
 	}
-	ext := saveExtOf(data)
-	// A number held under either extension is not offered again.
-	var free []int
-	taken := map[int]bool{}
-	if entries, err := os.ReadDir(s.Dir); err == nil {
-		for _, e := range entries {
-			if n, ok := saveSlotNumber(e.Name()); ok && isGameSaveName(e.Name()) {
-				taken[n] = true
-			}
-		}
-	}
-	for n := range 10000 {
-		if !taken[n] {
-			free = append(free, n)
-		}
-	}
+	ext, free := saveExtOf(data), freeSaveNumbers(s.Dir, nil)
 	return s.write(data, "save-original", ext, validate, func(at int) (string, bool) {
 		if at >= len(free) {
 			return "", false
@@ -320,7 +305,7 @@ var claimedSaveWords = hostfile.Words{
 	Close:        "close temporary save: %w",
 	Publish:      "publish save %s: %w",
 	NoCommit:     "publish save %s returned without committing a final path",
-	NoName:       "no free original save name in game0000 through game9999 (" + savename.Original + " or " + savename.Extended + ")",
+	NoName:       "no free original save name in game0000 through game9997 (" + savename.Original + " or " + savename.Extended + ")",
 	Cleanup:      "remove failed temporary save %s; it remains hidden and the next save will retry cleanup: %w",
 	CloseCleanup: "close failed temporary save during cleanup: %w",
 }

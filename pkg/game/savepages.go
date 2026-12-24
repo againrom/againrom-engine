@@ -272,28 +272,45 @@ func secondSaveSlot(dir, label string, listed []string) string {
 	return numberedSaveSlot(dir, label, listed)
 }
 
-// numberedSaveSlot is the Empty Slot's gameNNNN.sav, whatever the label: the
-// smallest number from 0 that no listed save carries (MENU-472,
-// R2-SESSION-179) and whose file does not exist; 9998 and 9999 are never
-// chosen.
-func numberedSaveSlot(dir, _ string, listed []string) string {
-	used := map[int]bool{}
+// newSaveNumbers is the count of numbers a new save may take, from 0: the two
+// above them are the restore points' files, townLeaveSlot and
+// missionStartSlot, which a mission start or a way out of town writes over.
+const newSaveNumbers = 9998
+
+// freeSaveNumbers are the numbers of gameNNNN open to a new save, lowest
+// first: those no name of listed carries (MENU-472, R2-SESSION-179) and no
+// game* save in dir holds under either extension, whatever its content.
+func freeSaveNumbers(dir string, listed []string) []int {
+	taken := map[int]bool{}
 	for _, name := range listed {
 		if n, ok := saveSlotNumber(name); ok {
-			used[n] = true
+			taken[n] = true
 		}
 	}
-	for n := 0; n < 9998; n++ {
-		if used[n] {
-			continue
+	if entries, err := os.ReadDir(dir); err == nil {
+		for _, e := range entries {
+			if n, ok := saveSlotNumber(e.Name()); ok && isGameSaveName(e.Name()) {
+				taken[n] = true
+			}
 		}
-		name := fmt.Sprintf("game%04d%s", n, savename.Original)
-		if _, err := os.Lstat(filepath.Join(dir, name)); err == nil {
-			continue
-		}
-		return name
 	}
-	return ""
+	var free []int
+	for n := range newSaveNumbers {
+		if !taken[n] {
+			free = append(free, n)
+		}
+	}
+	return free
+}
+
+// numberedSaveSlot is the Empty Slot's gameNNNN.sav, whatever the label: the
+// first of freeSaveNumbers, or nothing when all are taken.
+func numberedSaveSlot(dir, _ string, listed []string) string {
+	free := freeSaveNumbers(dir, listed)
+	if len(free) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("game%04d%s", free[0], savename.Original)
 }
 
 // saveFileBaseLimit is the longest base name in bytes: hosts admit 255 bytes
@@ -369,22 +386,27 @@ func anyGameSave(dir string) bool {
 	return false
 }
 
-// ownGameSaves lists the .sav files in dir that are saves of game g, newest
-// last write first, by their label. Detail is the label and the last write
-// time as the original's row hint formats it (R2-ENGINE-438). The engine's
-// second-game saves are Bsg& files; an older one carries the first game's
-// Asg& envelope with the game named in its current-session leaf. Its quick
-// and timed saves are listed beside game*.sav (DIV-2404, DIV-3079).
+// ownGameSaves lists the saves of game g in dir, newest last write first, by
+// their label: the regular save files whose document validateOriginalGame, the
+// first check of a LOAD, admits. An older second-game save of the engine
+// carries the first game's Asg& envelope with the game named in its
+// current-session leaf. Quick and timed saves are listed beside game*.sav
+// (DIV-2404, DIV-3079).
 func ownGameSaves(dir string, selector int, g base.Game) []SaveEntry {
-	return gameSaves(saveScan{Dir: dir, Bounded: true, Regular: true, OfGame: true, Game: g}, selector)
+	return gameSaves(gameScan(dir, g, true), selector)
 }
 
-// gameSaves are the entries of scan, labelled as the second game's pages draw
-// them.
+// gameScan is the scan every list of saves makes of a folder of game g;
+// bounded is false for the installed game's folder (saveScan.Bounded).
+func gameScan(dir string, g base.Game, bounded bool) saveScan {
+	return saveScan{Dir: dir, Bounded: bounded, Regular: true, OfGame: true, Game: g}
+}
+
+// gameSaves are the entries of scan by their row label.
 func gameSaves(scan saveScan, selector int) []SaveEntry {
 	var out []SaveEntry
 	for _, e := range scanSaves(scan) {
-		out = append(out, SaveEntry{Name: e.Name, Label: asciiLabel(e.Label, selector), Mod: e.Mod})
+		out = append(out, SaveEntry{Name: e.Name, Label: e.rowLabel(selector), Mod: e.Mod})
 	}
 	return out
 }
@@ -396,12 +418,16 @@ func saveRowDetail(label string, mod time.Time) string {
 	return fmt.Sprintf("%s  %02d.%02d.%d  %02d:%02d:%02d", label, t.Day(), int(t.Month()), t.Year(), t.Hour(), t.Minute(), t.Second())
 }
 
-// ownSaveRows are the page rows for ownGameSaves; token maps a file name to
-// the name the page passes back.
-func ownSaveRows(saves []SaveEntry, token func(string) string) []ui.SaveEntry {
+// ownSaveRows are game g's page rows for saves; token maps a file name to the
+// name the page passes back.
+func ownSaveRows(g base.Game, saves []SaveEntry, token func(string) string) []ui.SaveEntry {
+	detail := filesOf(g).saveDetail
 	out := make([]ui.SaveEntry, len(saves))
 	for i, e := range saves {
-		out[i] = ui.SaveEntry{Name: token(e.Name), Label: e.Label, Detail: saveRowDetail(e.Label, e.Mod)}
+		out[i] = ui.SaveEntry{Name: token(e.Name), Label: e.Label}
+		if detail != nil {
+			out[i].Detail = detail(e.Label, e.Mod)
+		}
 	}
 	return out
 }
@@ -412,16 +438,6 @@ func (f *FrontEnd) savedGame() base.Game {
 		return base.Game("")
 	}
 	return f.Archives.Game()
-}
-
-// listOwnSaveDirectory is the save page's list: game g's saves in path by
-// bare file name.
-func listOwnSaveDirectory(path string, fences []string, selector int, g base.Game, profiles ...*runtimeProfileAccess) (ui.SaveDirectory, error) {
-	dir, err := namedSaveDirectory(path, fences, profiles...)
-	if err != nil {
-		return ui.SaveDirectory{}, err
-	}
-	return ui.SaveDirectory{Path: dir, Entries: ownSaveRows(ownGameSaves(dir, selector, g), func(name string) string { return name })}, nil
 }
 
 // fontText is font-encoded text as the runes a list row and the name box hold,

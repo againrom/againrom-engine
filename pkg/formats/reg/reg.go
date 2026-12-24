@@ -61,7 +61,7 @@ const (
 // UTF-8; whatever displays one chooses and states its own convention.
 type Node struct {
 	Name string // raw bytes, cut at the first NUL of the 16-byte name field
-	Kind uint32 // the raw kind word, verbatim, flag bits included
+	Kind uint32 // the kind word with its flag bits; verbatim but for ParseStore's mark
 	Dir  bool   // Kind&0x01: this node is a directory
 	Type ValueType
 
@@ -97,6 +97,20 @@ type Node struct {
 	rawD, rawSz uint32
 }
 
+// Deleted reports the bit of a kind word that marks a deleted record, which a
+// reader passes over with what lies under it.
+func Deleted(kind uint32) bool { return kind&flagDeleted != 0 }
+
+// ReadKind is a kind word as a game's lookup takes it, the one rule of the
+// deleted mark for every reader of a save's store: a game that reads marked
+// records does not see the mark.
+func ReadKind(kind uint32, readsMarked bool) uint32 {
+	if readsMarked {
+		return kind &^ flagDeleted
+	}
+	return kind
+}
+
 // Sorted reports the kind word's bit 4: this node's child list is name-sorted.
 func (n *Node) Sorted() bool { return n.Kind&flagSorted != 0 }
 
@@ -127,7 +141,24 @@ type Reg struct {
 // are copied out during the parse, so a caller may reuse or modify the slice
 // afterwards. A malformed stream yields a nil *Reg and a non-nil error — never a
 // partial tree and never a panic.
-func Parse(data []byte) (*Reg, error) {
+//
+// Parse does not know the game, so it passes deleted records over; ParseStore
+// takes that from the game.
+func Parse(data []byte) (*Reg, error) { return parse(data, false) }
+
+// ParseStore is Parse of a save's store under its game's rule for deleted
+// records. The original checks no record it does not look up, so a store that
+// its marked records make malformed is read without them.
+func ParseStore(data []byte, readsMarked bool) (*Reg, error) {
+	if readsMarked {
+		if r, err := parse(data, true); err == nil {
+			return r, nil
+		}
+	}
+	return parse(data, false)
+}
+
+func parse(data []byte, readsMarked bool) (*Reg, error) {
 	// --- Framing -----------------------------------------------------------
 	if len(data) < headerSize {
 		return nil, fmt.Errorf("reg: stream too small: %d bytes", len(data))
@@ -189,7 +220,7 @@ func Parse(data []byte) (*Reg, error) {
 		// rec[0x00:0x04], the node's reserved word, is read and ignored.
 		d := binary.LittleEndian.Uint32(rec[0x04:0x08])
 		sz := binary.LittleEndian.Uint32(rec[0x08:0x0c])
-		kind := binary.LittleEndian.Uint32(rec[0x0c:0x10])
+		kind := ReadKind(binary.LittleEndian.Uint32(rec[0x0c:0x10]), readsMarked)
 
 		n := &nodes[i]
 		n.Name = cutNUL(rec[0x10 : 0x10+nameLen])
@@ -200,7 +231,7 @@ func Parse(data []byte) (*Reg, error) {
 
 		// A deleted record is never looked up, so its value words are not
 		// checked. A deleted directory keeps a child range that fits.
-		if kind&flagDeleted != 0 {
+		if Deleted(kind) {
 			if n.Dir && uint64(d)+uint64(sz) <= uint64(nodeCount) {
 				first[i], span[i] = d, sz
 			}
@@ -291,7 +322,7 @@ func Parse(data []byte) (*Reg, error) {
 			if err := visit(c, depth+1); err != nil {
 				return err
 			}
-			if nodes[c].Kind&flagDeleted == 0 {
+			if !Deleted(nodes[c].Kind) {
 				n.Children = append(n.Children, &nodes[c])
 			}
 		}
@@ -303,7 +334,7 @@ func Parse(data []byte) (*Reg, error) {
 		if err := visit(c, 1); err != nil {
 			return nil, err
 		}
-		if nodes[c].Kind&flagDeleted == 0 {
+		if !Deleted(nodes[c].Kind) {
 			root.Children = append(root.Children, &nodes[c])
 		}
 	}

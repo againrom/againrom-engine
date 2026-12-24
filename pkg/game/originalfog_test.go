@@ -38,14 +38,19 @@ func TestFogForMapSizesTheRecordAgainstTheMap(t *testing.T) {
 		t.Fatalf("%d cells explored, want 2", n)
 	}
 
-	// A record for another map is refused, and the counts are still reported
-	// so the divergence is visible rather than silent.
-	var r2 OriginalSaveResume
-	if fogForMap(&alm.Map{Width: 8, Height: 8}, g, &r2) != nil {
-		t.Fatal("an 8-cell record was carried for a 64-cell map")
-	}
-	if r2.FogCells != 8 {
-		t.Fatalf("a refused record reported %d cells, want it still counted", r2.FogCells)
+	// A record of another count fills the map from cell 0: the cells past it
+	// stay unexplored, a surplus is dropped, and its own count is reported.
+	for _, c := range []struct {
+		cols, rows, set int
+	}{{8, 8, 2}, {2, 2, 1}} {
+		var r2 OriginalSaveResume
+		got := fogForMap(&alm.Map{Width: c.cols, Height: c.rows}, g, &r2)
+		if got == nil || len(got.cells) != c.cols*c.rows || countState(got.cells, 1) != c.set || got.cells[3] != 1 {
+			t.Fatalf("an 8-cell record on a %dx%d map: %+v", c.cols, c.rows, got)
+		}
+		if r2.FogCells != 8 {
+			t.Fatalf("the record reported %d cells, want its own 8", r2.FogCells)
+		}
 	}
 }
 

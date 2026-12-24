@@ -352,7 +352,7 @@ type OriginalSaveResume struct {
 	// FogCells is how many cells the save's explored-terrain record covers and
 	// FogSet how many of them it records as explored. FogApplied says the plane
 	// reached the running map screen; it is false on a path that builds no map
-	// screen at all, and on a save whose cell count disagrees with the map's.
+	// screen at all.
 	//
 	// FogCells is the record's own total and not the map's, so the two being
 	// unequal is visible rather than folded away.
@@ -448,11 +448,10 @@ func applyOriginalSession(ms *Mission, state sim.OriginalSession, present bool,
 // readOriginalFog decodes the save's explored-terrain record against a
 // decoded map, and reports nil where the save carries none.
 //
-// THE CELL COUNT IS CHECKED AGAINST THE MAP HERE, not at the apply. The record
-// carries a count and no width — the linear order idx = col + row*width is only
-// meaningful against the map's own width — so a record whose count is not
-// width*height is a record for another map and is not carried. That check is
-// this function's whole reason for taking a map at all.
+// THE RECORD IS SIZED TO THE MAP HERE, not at the apply. The record carries a
+// count and no width — the linear order idx = col + row*width is only
+// meaningful against the map's own width — which is this function's whole
+// reason for taking a map at all.
 //
 // A DECODE ERROR IS SWALLOWED INTO "NO RECORD". This runs inside a mission
 // opener whose failure is a mission that does not open, and a malformed Fog
@@ -466,18 +465,16 @@ func readOriginalFog(m *alm.Map, f *sav.File, r *OriginalSaveResume) *originalFo
 	return fogForMap(m, g, r)
 }
 
-// fogForMap sizes a decoded record against a decoded map, and is where the
-// count check lives. It is separate from readOriginalFog so that the sizing
-// rule can be exercised over a hand-built record: the decode itself is
-// pkg/formats/sav's to witness, and this is the step that turns a count into a
-// plane for a particular map.
+// fogForMap sizes a decoded record to a decoded map (sav.Fog.Plane). It is
+// separate from readOriginalFog so that the step can be exercised over a
+// hand-built record: the decode itself is pkg/formats/sav's to witness.
 func fogForMap(m *alm.Map, g *sav.Fog, r *OriginalSaveResume) *originalFog {
 	r.FogCells, r.FogSet = len(g.Cells), g.Set
 	cols, rows := int(m.Width), int(m.Height)
-	if cols <= 0 || rows <= 0 || cols*rows != len(g.Cells) {
+	if cols <= 0 || rows <= 0 {
 		return nil
 	}
-	return &originalFog{cols: cols, rows: rows, cells: g.Cells}
+	return &originalFog{cols: cols, rows: rows, cells: g.Plane(cols * rows)}
 }
 
 // originalOccupancyBits are bits 6 and 7 of a block record's runtime byte.
@@ -665,9 +662,8 @@ func (r OriginalSaveResume) String() string {
 // IT STATES WHETHER THE PLANE REACHED THE SCREEN and not merely whether a
 // record was read. The three cases are distinct and a reader has to be able to
 // tell them apart: no record at all, which is what a between-mission save has;
-// a record whose cell count disagrees with the map, which is refused; and a
-// record that went in, whose cell count is printed so it can be checked against
-// the file with savtool.
+// a record read on a path with no map screen; and a record that went in, whose
+// cell count is printed so it can be checked against the file with savtool.
 //
 // THE PERCENTAGE IS OF THE RECORDED GRID and nothing else. How much of that the
 // original DREW is not decoded — its render gate ORs neighbouring corner words,
@@ -680,7 +676,7 @@ func (r OriginalSaveResume) fogLine() string {
 	pct := 100 * float64(r.FogSet) / float64(r.FogCells)
 	if !r.FogApplied {
 		return fmt.Sprintf("explored map: %d of %d cells (%.1f%%) read and NOT APPLIED "+
-			"- no map screen on this path, or the count disagrees with the map",
+			"- no map screen on this path",
 			r.FogSet, r.FogCells, pct)
 	}
 	return fmt.Sprintf("explored map: %d of %d cells (%.1f%%) RESTORED",

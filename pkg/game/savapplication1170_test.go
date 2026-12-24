@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 
 	"againrom/pkg/data"
@@ -228,19 +227,24 @@ func TestApplication1170ProjectionRefusalsAreAtomic(t *testing.T) {
 	}
 }
 
-func TestApplication1170RejectsMalformedOriginalRunsBeforeAllocation(t *testing.T) {
+// The runs fill the map from cell 0 whatever count they cover, and no list of
+// them refuses the LOAD.
+func TestApplication1170FillsTheMapFromRunsOfAnyCount(t *testing.T) {
 	_, source, _ := applicationSnapshotFixture(t)
 	for _, tc := range []struct {
-		name  string
-		runs  []uint32
-		cells int
+		name     string
+		runs     []uint32
+		explored int
 	}{
 		{"negative", []uint32{0xffffffff}, 1600}, {"over-bound", []uint32{1 << 30}, 1600},
-		{"empty", nil, 1600}, {"short", []uint32{1599}, 1600},
+		{"empty", nil, 0}, {"short", []uint32{1599}, 1599},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			doc, _ := sav.CloneDocumentData(*source.SavedDocument.Document)
 			for i := range doc.State.ValueRecords {
+				if doc.State.ValueRecords[i].Path == "/Fog/FirstState" {
+					doc.State.ValueRecords[i].Value.Int32 = 0x8000
+				}
 				if doc.State.ValueRecords[i].Path == "/Fog/Data" {
 					data := make([]byte, 4*len(tc.runs))
 					for j, run := range tc.runs {
@@ -249,8 +253,9 @@ func TestApplication1170RejectsMalformedOriginalRunsBeforeAllocation(t *testing.
 					doc.State.ValueRecords[i].Value.Bytes = data
 				}
 			}
-			if _, err := originalFogPlane(&doc, tc.cells); err == nil || !strings.Contains(err.Error(), "Fog") {
-				t.Fatalf("bad Fog admitted: %v", err)
+			plane, err := originalFogPlane(&doc, 1600)
+			if err != nil || len(plane) != 1600 || countState(plane, 1) != tc.explored || countState(plane[:tc.explored], 1) != tc.explored {
+				t.Fatalf("plane of %d cells, %d explored, %v; want %d", len(plane), countState(plane, 1), err, tc.explored)
 			}
 		})
 	}
@@ -301,7 +306,7 @@ func TestApplicationOriginalFogDefaultsMissingFirstState(t *testing.T) {
 	}
 }
 
-func TestApplicationOriginalSecondGameSpeedDefaultsToTheHeldSpeed(t *testing.T) {
+func TestApplicationOriginalSpeedDefaultsToTheHeldSpeed(t *testing.T) {
 	_, source, world := applicationSnapshotFixture(t)
 	doc, err := sav.CloneDocumentData(*source.SavedDocument.Document)
 	if err != nil {
@@ -332,8 +337,8 @@ func TestApplicationOriginalSecondGameSpeedDefaultsToTheHeldSpeed(t *testing.T) 
 	if app, err := (&firstFrameSource{loaded: file}).application(running); err != nil || app.raw.Speed != 3 {
 		t.Fatalf("a file's own state store gives speed %d, want the running map's 3: %v", app.raw.Speed, err)
 	}
-	if _, err := (applicationOrigin{store: doc.State, rows: originalBookIDs}).withHeldSpeed(3).state(); err == nil {
-		t.Fatal("a first-game document without the Speed leaf was accepted")
+	if raw, err := (applicationOrigin{store: doc.State, rows: originalBookIDs}).withHeldSpeed(3).state(); err != nil || raw.Speed != 3 {
+		t.Fatalf("a first-game document without the Speed leaf reads speed %d, want the held 3: %v", raw.Speed, err)
 	}
 }
 

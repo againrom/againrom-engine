@@ -36,7 +36,7 @@ func (f *File) StateData() (DocumentStateData, bool, error) {
 		if len(f.Store) > maxWorldStateBytes {
 			return DocumentStateData{}, true, fmt.Errorf("sav: world state store has %d bytes, exceeds %d", len(f.Store), maxWorldStateBytes)
 		}
-		state, err = parseStateStore(f.Store, -1, -1, func(*cityState) error { return nil })
+		state, err = parseStateStore(f.Store, f.profile().readsMarked, -1, -1, func(*cityState) error { return nil })
 	} else {
 		state, err = parseWorldState(f.Store)
 	}
@@ -69,7 +69,7 @@ func parseWorldStateFor(raw []byte, p *Profile) (*cityState, error) {
 	if len(raw) > maxWorldStateBytes {
 		return nil, fmt.Errorf("sav: world state store has %d bytes, exceeds %d", len(raw), maxWorldStateBytes)
 	}
-	state, err := parseStateStore(raw, -1, -1, func(s *cityState) error { return validateWorldStateFor(s, p) })
+	state, err := parseStateStore(raw, p.readsMarked, -1, -1, func(s *cityState) error { return validateWorldStateFor(s, p) })
 	if err != nil {
 		return nil, err
 	}

@@ -96,7 +96,7 @@ func refOwnGameSaves(dir string, selector int, g base.Game) []SaveEntry {
 		if err != nil || validateOriginalGame(b, g) != nil {
 			continue
 		}
-		out = append(out, SaveEntry{Name: e.Name(), Label: asciiLabel(sf.Label, selector), Mod: fi.ModTime()})
+		out = append(out, SaveEntry{Name: e.Name(), Label: originalSaveLabelOf(sf.Label, selector), Mod: fi.ModTime()})
 	}
 	refSort(out)
 	return out
@@ -141,11 +141,9 @@ func scanCallers(dir string, selector int) map[string]any {
 	out["OriginalStore.List"] = (OriginalStore{Dir: dir, Selector: selector}).List()
 	for _, g := range []base.Game{base.GameROM1, base.GameROM2} {
 		out["ownGameSaves "+string(g)] = ownGameSaves(dir, selector, g)
-		listed, err := listOwnSaveDirectory(dir, nil, selector, g)
-		out["listOwnSaveDirectory "+string(g)] = fmt.Sprint(listed, err)
+		listed, err := listSaveDirectory(dir, nil, selector, g)
+		out["listSaveDirectory "+string(g)] = fmt.Sprint(listed, err)
 	}
-	listed, err := listSaveDirectory(dir, nil, selector)
-	out["listSaveDirectory"] = fmt.Sprint(listed, err)
 	return out
 }
 
@@ -158,32 +156,31 @@ func refCallers(dir string, selector int) map[string]any {
 		// The named-directory refusal (an install directory) is the caller's
 		// answer on main, before any file is listed.
 		for _, g := range []base.Game{base.GameROM1, base.GameROM2} {
-			out["listOwnSaveDirectory "+string(g)] = fmt.Sprint(ui.SaveDirectory{}, refusal)
+			out["listSaveDirectory "+string(g)] = fmt.Sprint(ui.SaveDirectory{}, refusal)
 		}
-		out["listSaveDirectory"] = fmt.Sprint(ui.SaveDirectory{}, refusal)
 		return out
+	}
+	var folders []string
+	if ents, err := os.ReadDir(dir); err == nil {
+		for _, e := range ents {
+			if e.IsDir() {
+				folders = append(folders, e.Name())
+			}
+		}
 	}
 	for _, g := range []base.Game{base.GameROM1, base.GameROM2} {
 		own := refOwnGameSaves(dir, selector, g)
 		out["ownGameSaves "+string(g)] = own
 		var entries []ui.SaveEntry
 		for _, e := range own {
-			entries = append(entries, ui.SaveEntry{Name: e.Name, Label: e.Label, Detail: saveRowDetail(e.Label, e.Mod)})
-		}
-		out["listOwnSaveDirectory "+string(g)] = fmt.Sprint(ui.SaveDirectory{Path: resolved, Entries: entries}, error(nil))
-	}
-	browser := ui.SaveDirectory{Path: resolved}
-	if ents, err := os.ReadDir(dir); err == nil {
-		for _, e := range ents {
-			if e.IsDir() {
-				browser.Directories = append(browser.Directories, e.Name())
+			row := ui.SaveEntry{Name: e.Name, Label: e.Label}
+			if g == base.GameROM2 {
+				row.Detail = saveRowDetail(e.Label, e.Mod)
 			}
+			entries = append(entries, row)
 		}
+		out["listSaveDirectory "+string(g)] = fmt.Sprint(ui.SaveDirectory{Path: resolved, Directories: folders, Entries: entries}, error(nil))
 	}
-	for _, e := range refSaveStoreList(SaveStore{Dir: dir, Selector: selector}) {
-		browser.Entries = append(browser.Entries, ui.SaveEntry{Name: e.Name, Label: e.Label})
-	}
-	out["listSaveDirectory"] = fmt.Sprint(browser, error(nil))
 	return out
 }
 

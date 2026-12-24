@@ -50,6 +50,27 @@ func TestSecondSaveSlotTakesTheSmallestUnusedNumber(t *testing.T) {
 	}
 }
 
+// Every new save takes its number from one list, which ends below the restore
+// points' game9998 and game9999.
+func TestNewSaveNumbersEndBelowTheRestorePoints(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"game0000.savx", "Game0002.SAV", "game0003.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	free := freeSaveNumbers(dir, []string{"game0004.sav"})
+	if len(free) != 9998-3 || !reflect.DeepEqual(free[:3], []int{1, 3, 5}) || free[len(free)-1] != 9997 {
+		t.Fatalf("%d free numbers, from %v to %d", len(free), free[:3], free[len(free)-1])
+	}
+	if got := numberedSaveSlot(dir, "", nil); got != "game0001.sav" {
+		t.Fatalf("the save page takes %q", got)
+	}
+	if name, err := (SaveStore{Dir: dir}).WriteOriginal("", labelledSave(3, "x")); err != nil || name != "game0001.sav" {
+		t.Fatalf("the store takes %q, %v", name, err)
+	}
+}
+
 func TestSecondSaveSlotNamesTheFileByTheTypedLabel(t *testing.T) {
 	dir := t.TempDir()
 	if got := secondSaveSlot(dir, "Camp fire", nil); got != "Camp fire.sav" {

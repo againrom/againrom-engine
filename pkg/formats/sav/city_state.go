@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"strings"
+
+	"againrom/pkg/formats/reg"
 )
 
 type cityStateValue struct {
@@ -49,12 +51,24 @@ func parseCityState(raw []byte) (*cityState, error) { return parseCityStateFor(r
 
 // parseCityStateFor reads a town store with the profile's shortcut width.
 func parseCityStateFor(raw []byte, p *Profile) (*cityState, error) {
-	return parseStateStore(raw, len(cityStateShape), -1, func(s *cityState) error { return validateCityStateFor(s, p) })
+	return parseStateStore(raw, p.readsMarked, len(cityStateShape), -1, func(s *cityState) error { return validateCityStateFor(s, p) })
 }
 
 // parseStateStore detaches typed values from YA1 transport. A negative expected
-// count selects the bounded variable world shape; city counts remain exact.
-func parseStateStore(raw []byte, expectedRoots, expectedRecords int, validate func(*cityState) error) (*cityState, error) {
+// count selects the bounded variable world shape; city counts remain exact. A
+// record no directory reaches is passed over, and deleted records follow the
+// game's rule, both as reg.ParseStore does, so a store the saves list opens
+// also loads.
+func parseStateStore(raw []byte, readsMarked bool, expectedRoots, expectedRecords int, validate func(*cityState) error) (*cityState, error) {
+	if readsMarked {
+		if s, err := parseStateRecords(raw, true, expectedRoots, expectedRecords, validate); err == nil {
+			return s, nil
+		}
+	}
+	return parseStateRecords(raw, false, expectedRoots, expectedRecords, validate)
+}
+
+func parseStateRecords(raw []byte, readsMarked bool, expectedRoots, expectedRecords int, validate func(*cityState) error) (*cityState, error) {
 	if len(raw) < 28 || string(raw[:4]) != "&YA1" {
 		return nil, fmt.Errorf("sav: state store has no &YA1 header")
 	}
@@ -62,7 +76,7 @@ func parseStateStore(raw []byte, expectedRoots, expectedRecords int, validate fu
 	rootCount := binary.LittleEndian.Uint32(raw[8:12])
 	rootKind := binary.LittleEndian.Uint32(raw[12:16])
 	n := binary.LittleEndian.Uint32(raw[16:20])
-	if rootKind != 17 || rootStart != 0 || rootCount > n || (expectedRoots >= 0 && rootCount != uint32(expectedRoots)) {
+	if rootKind != 17 || rootStart != 0 || rootCount > n {
 		return nil, fmt.Errorf("sav: state store root is start=%d count=%d kind=%d", rootStart, rootCount, rootKind)
 	}
 	if (expectedRecords >= 0 && n != uint32(expectedRecords)) || n > maxWorldStateRecords {
@@ -78,12 +92,12 @@ func parseStateStore(raw []byte, expectedRoots, expectedRecords int, validate fu
 	recordEnd := int(recordEnd64)
 	// Pool spans may alias. Bound the sum of every declared leaf copy, not
 	// just the input pool, before allocating records, maps or detached values.
-	// Unreachable/ill-typed records are still rejected by the ordinary walk;
-	// none may cause an earlier allocation amplification.
+	// Ill-typed records are still rejected by the ordinary walk; none may
+	// cause an earlier allocation amplification.
 	declaredBytes := recordEnd64 + 4
 	for i := uint32(0); i < n; i++ {
 		off := 24 + 32*int(i)
-		kind := binary.LittleEndian.Uint32(raw[off+12 : off+16])
+		kind := reg.ReadKind(binary.LittleEndian.Uint32(raw[off+12:off+16]), readsMarked)
 		if kind != 0 && kind != 6 {
 			continue
 		}
@@ -103,7 +117,7 @@ func parseStateStore(raw []byte, expectedRoots, expectedRecords int, validate fu
 		records[i] = cityStateRecord{
 			value: binary.LittleEndian.Uint32(raw[off+4 : off+8]),
 			size:  binary.LittleEndian.Uint32(raw[off+8 : off+12]),
-			kind:  binary.LittleEndian.Uint32(raw[off+12 : off+16]),
+			kind:  reg.ReadKind(binary.LittleEndian.Uint32(raw[off+12:off+16]), readsMarked),
 			name:  name,
 		}
 	}
@@ -127,6 +141,9 @@ func parseStateStore(raw []byte, expectedRoots, expectedRecords int, validate fu
 			}
 			used[i] = true
 			r := records[i]
+			if reg.Deleted(r.kind) {
+				continue
+			}
 			path := prefix + "/" + r.name
 			if _, exists := state.directoryKinds[path]; exists {
 				return fmt.Errorf("sav: state store repeats path %s", path)
@@ -172,13 +189,17 @@ func parseStateStore(raw []byte, expectedRoots, expectedRecords int, validate fu
 	if err := walk(rootStart, rootCount, ""); err != nil {
 		return nil, err
 	}
-	for i, ok := range used {
-		if !ok {
-			return nil, fmt.Errorf("sav: city state record %d (%s) is unreachable", i, records[i].name)
+	roots := 0
+	for _, r := range records[:rootCount] {
+		if !reg.Deleted(r.kind) {
+			roots++
 		}
 	}
-	if int(rootCount) != len(state.directoryKinds) {
+	if roots != len(state.directoryKinds) {
 		return nil, fmt.Errorf("sav: state store has nested or non-directory roots")
+	}
+	if expectedRoots >= 0 && roots != expectedRoots {
+		return nil, fmt.Errorf("sav: state store has %d roots, want %d", roots, expectedRoots)
 	}
 	if err := validate(state); err != nil {
 		return nil, err

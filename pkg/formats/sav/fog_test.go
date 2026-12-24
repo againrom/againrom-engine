@@ -101,11 +101,32 @@ func TestFogDecodesRunsIntoCells(t *testing.T) {
 	}
 }
 
-func TestFogRefusesANegativeRun(t *testing.T) {
+// Bit 15 of FirstState alone explores the first run, and no list of runs asks
+// for a plane past the bound.
+func TestFogReadsBitFifteenAndBoundsThePlane(t *testing.T) {
+	for first, want := range map[int32][]byte{1: {0, 0, 1}, 0x7fff: {0, 0, 1}, 0x8001: {1, 1, 0}} {
+		g := DecodeFog(first, []int32{2, 1})
+		if g.FirstState != first || !bytes.Equal(g.Cells, want) {
+			t.Fatalf("FirstState %#x: %+v; want cells %v", first, g, want)
+		}
+	}
+	for _, runs := range [][]int32{{0x7fffffff}, {maxFogCells, 1}} {
+		if g := DecodeFog(0, runs); len(g.Cells) != maxFogCells || g.Set != 0 {
+			t.Fatalf("runs %v gave %d cells, %d explored", runs, len(g.Cells), g.Set)
+		}
+	}
+}
+
+// A run is an unsigned count, so a negative one covers the rest of any map.
+func TestFogReadsANegativeRunAsASurplus(t *testing.T) {
 	f := &File{}
 	f.splitTail(fogStore(0, []int32{3, -1, 2}, nil))
-	if _, _, err := f.Fog(); err == nil {
-		t.Fatal("a negative run decoded")
+	g, ok, err := f.Fog()
+	if err != nil || !ok {
+		t.Fatalf("Fog() = %v, %v", ok, err)
+	}
+	if got := g.Plane(6); !bytes.Equal(got, []byte{0, 0, 0, 1, 1, 1}) {
+		t.Fatalf("plane %v", got)
 	}
 }
 

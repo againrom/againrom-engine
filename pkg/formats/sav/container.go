@@ -181,7 +181,7 @@ func (f *File) splitTail(tail []byte) {
 		f.Store, f.TailRest = nil, append([]byte(nil), tail...)
 		return
 	}
-	parsed, err := reg.Parse(tail[:n])
+	parsed, err := reg.ParseStore(tail[:n], f.profile().readsMarked)
 	if err != nil {
 		f.Store, f.TailRest = nil, append([]byte(nil), tail...)
 		return

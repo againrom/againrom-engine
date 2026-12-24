@@ -40,6 +40,7 @@ var savByteProducers = map[string]savByteProducer{
 	"CommandOfOrder":               {savReader, "reads the action a town actor's loaded Order holds as the keep the one producer takes; writes nothing"},
 	"Decompress":                   {savReader, "decodes a stored body"},
 	"File.CellRecord":              {savReader, "returns a view of one record in an opened body"},
+	"Fog.Plane":                    {savReader, "sizes a loaded explored-ground record to its map; writes nothing"},
 	"NativeActions":                {savReader, "reads the native action supplement from a loaded document"},
 	"NativeMods":                   {savReader, "reads the mod mark payload from a loaded document"},
 	"EngineDocument":               {savReader, "reads the engine document a loaded second-game town file carries, or answers the input"},

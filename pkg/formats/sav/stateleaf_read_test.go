@@ -237,7 +237,7 @@ func TestStateLeafReadCodec(t *testing.T) {
 						state.values[path] = value
 					}
 					err = validateCityState(state)
-					if (err != nil) != (variant == "missing" || variant == "duplicate") {
+					if (err != nil) != (variant == "missing" && path != SpeedPath || variant == "duplicate") {
 						t.Fatal(err)
 					}
 					if err != nil {
@@ -250,6 +250,12 @@ func TestStateLeafReadCodec(t *testing.T) {
 					decoded, err := parseCityState(raw)
 					if err != nil {
 						t.Fatal(err)
+					}
+					if variant == "missing" {
+						if _, held := decoded.values[path]; held {
+							t.Fatal("codec made up the missing leaf")
+						}
+						return
 					}
 					if !reflect.DeepEqual(state, decoded) {
 						got := decoded.values[replacement]

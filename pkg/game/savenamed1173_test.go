@@ -100,7 +100,7 @@ func TestNamedSave1173PairRollbackAndExactConfirmation(t *testing.T) {
 
 func TestNamedSave1173CancelChangedTargetAndNames(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "new", "nested")
-	list, err := listSaveDirectory(dir, nil, 0)
+	list, err := listSaveDirectory(dir, nil, 0, "")
 	if err != nil || list.Path != dir {
 		t.Fatal(list, err)
 	}

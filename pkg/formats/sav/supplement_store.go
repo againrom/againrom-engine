@@ -23,9 +23,10 @@ func EncodeSupplement(state DocumentStateData) ([]byte, error) {
 }
 
 // DecodeSupplement reads EncodeSupplement's store and refuses any record but
-// the engine's leaves.
+// the engine's leaves. No game writes that store, so a deleted record is
+// passed over.
 func DecodeSupplement(raw []byte) (DocumentStateData, error) {
-	s, err := parseStateStore(raw, 1, -1, func(s *cityState) error { _, err := supplementShape(s); return err })
+	s, err := parseStateStore(raw, false, 1, -1, func(s *cityState) error { _, err := supplementShape(s); return err })
 	if err != nil {
 		return DocumentStateData{}, err
 	}

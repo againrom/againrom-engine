@@ -69,6 +69,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A Close button of a mission tip that you were holding down is let go when the game loses focus or you press Escape. Before, it stayed pressed and the next release closed the tip.
 - [BASE] When you choose a scroll in the pack, the command panel always lights Cast. Before, it could stay dark after a press beside its buttons.
 - [ROM2] The cheat `#summon` now also calls the people who stand late in the game's table. Before, it answered to their names as to unknown ones.
+- [BASE] A new save never takes the file of a restore point, which the start of the next mission would write over. Before, this could happen in a folder with thousands of saves.
+- [ROM1] The Load and Save lists leave out a file the game would refuse at once, such as an old save of the second game in the same folder.
+- [ROM1] Delete on a save in the installed game's folder now says why the file stays. Before, the button was dark.
+- [ROM1] A save without a game speed loads, also one made in town, and keeps the speed you play at. Before, a town save was refused and a mission lost its view and selection.
+- [ROM2] A save without a description stands in the lists as "(no label)", as in the first game. Before, its row was empty.
 
 ### For map makers and modders
 
@@ -101,6 +106,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A flag in a mod's `npc.reg` counts only in the letter case the game itself writes, as `Mage`, for the picture and the talk as for the hero test. Before, `mage` drew a mage whom the map scripts did not take for one.
 - [ROM2] In the map editor the ground marks of a second-game map follow the terrain groups of a mod: its water is marked as water and its land is not, as the game plays them.
 - [BASE] When two units of a map carry one number, the map editor shows the area and the goal of a script at the unit the script takes. Before, the area was missing and the goal named the other unit.
+- [BASE] A save edited by another tool so that its settings hold a deleted or unused entry now loads. Before, it stood in the list and a town save did not open.
+- [BASE] In an edited save only the original's own mark opens the first stretch of the explored map. Before, another number there opened the whole map or stopped the load.
+- [BASE] An edited save whose explored map covers fewer or more cells than its map loads with the cells it covers. Before, it did not load or opened with nothing explored.
+- [ROM1] An entry marked as deleted in the settings of an edited save keeps its value, as in the original. Before, the value was ignored or the save did not load.
 
 ### For developers
 

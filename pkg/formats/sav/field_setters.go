@@ -54,7 +54,7 @@ func (f *File) SetStoreIntArray(section, key string, values []int32) error {
 // commitStore re-parses an edited store before adopting it, so a File never
 // holds Store bytes its own f.store view disagrees with.
 func (f *File) commitStore(out []byte) error {
-	parsed, err := reg.Parse(out)
+	parsed, err := reg.ParseStore(out, f.profile().readsMarked)
 	if err != nil {
 		return fmt.Errorf("sav: state store edit produced an unparseable store: %w", err)
 	}

@@ -201,7 +201,8 @@ type applicationOrigin struct {
 }
 
 // withHeldSpeed names the speed index a running map held before the load: a
-// second-game store without /GameOptions/Speed keeps it (R2-ENGINE-4602).
+// store of either game without sav.SpeedPath keeps it (SAV-1485,
+// R2-ENGINE-4602).
 func (o applicationOrigin) withHeldSpeed(speed int) applicationOrigin {
 	o.heldSpeed, o.speedHeld = int32(speed), true
 	return o
@@ -232,7 +233,7 @@ func (o applicationOrigin) read(w *sim.World, ids func() (map[uint32]uint32, err
 	if err != nil {
 		return nil, err
 	}
-	_, stated, err := o.store.ReadLeaf("/GameOptions/Speed")
+	_, stated, err := o.store.ReadLeaf(sav.SpeedPath)
 	if err != nil {
 		return nil, err
 	}
@@ -252,11 +253,11 @@ func (o applicationOrigin) state() (OriginalStateData, error) {
 	}{
 		{"/GameOptions/Wimpy", &state.Wimpy}, {"/GameOptions/ShowHP", &state.ShowHP},
 		{"/GameOptions/FlyingHP", &state.FlyingHP}, {"/GameOptions/Formation", &state.Formation},
-		{"/GameOptions/Speed", &state.Speed}, {"/GameOptions/ShowTimeFlow", &state.ShowTimeFlow},
+		{sav.SpeedPath, &state.Speed}, {"/GameOptions/ShowTimeFlow", &state.ShowTimeFlow},
 		{"/Inventory/IsOpen", &state.InventoryOpen}, {"/SpellBook/IsOpen", &state.BookOpen},
 		{"/SpellBook/Pressed", &state.Pressed}, {"/View/X", &state.ViewX}, {"/View/Y", &state.ViewY},
 	} {
-		if leaf.path == "/GameOptions/Speed" && wordSelection {
+		if leaf.path == sav.SpeedPath {
 			_, present, err := store.ReadLeaf(leaf.path)
 			if err != nil {
 				return state, err

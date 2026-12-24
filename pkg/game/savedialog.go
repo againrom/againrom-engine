@@ -52,16 +52,15 @@ func (f *FrontEnd) ConfigureSaveSeams(app *ui.App, store SaveStore, original Ori
 	f.configureScreenshot(app, store, fences)
 	f.configureTimedAutosave(app, &current, fences, now, queue, observers...)
 	f.configureQuickSave(app, &current, fences, queue, observers...)
-	game := f.savedGame()
 	app.SetSaveFiles(func() bool {
 		return anyGameSave(current.Dir) || f.anyLoadableSaveRow(SaveStore{Dir: current.Dir}, original)
 	})
 	app.SetSaveAny(func() bool { return f.anyLoadableSaveRow(current, original) })
-	// Delete on an installed second-game save answers with the reason; the
-	// first game's page draws it disabled there.
+	// The original's Delete answers on every row (MENU-472); on an installed
+	// save it gives the reason why the file stays.
 	installed := func(token string) bool {
 		_, local := localOriginalSaveName(token)
-		return filesOf(game).ownSaves && !local && IsOriginal(token)
+		return !local && IsOriginal(token)
 	}
 	app.SetSaveDelete(func(token string) bool {
 		_, err := loadDeletePath(current.Dir, token, fences, current.profile)
@@ -121,10 +120,7 @@ func (f *FrontEnd) SaveDialogSeams(store SaveStore, original OriginalStore, obse
 	}
 	return ui.SaveDialogSeams{Directory: store.Dir,
 		List: func(dir string) (ui.SaveDirectory, error) {
-			if game := f.savedGame(); filesOf(game).ownSaves {
-				return listOwnSaveDirectory(dir, fences, store.Selector, game, store.profile)
-			}
-			return listSaveDirectory(dir, fences, store.Selector, store.profile)
+			return listSaveDirectory(dir, fences, store.Selector, f.savedGame(), store.profile)
 		},
 		CanDelete: func(dir, name string) bool {
 			_, err := loadDeletePath(dir, saveDialogDeleteToken(name), fences, store.profile)

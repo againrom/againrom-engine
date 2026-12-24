@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/render/terrain"
 	"againrom/pkg/rules"
 	"againrom/pkg/sim"
 )
@@ -94,7 +95,8 @@ func withLeaf(leaves []sav.CityStateRecordData, path string, change func(int32) 
 // zeros (DIV-878): current application state when the session has one, else
 // the leaves the town keeps, of the last mission or of the loaded file. A
 // town that met neither keeps the constructor value. Speed 0 is the slowest
-// rate (SESS-CLOCK-005), so a zero written over a loaded 8 slows the game.
+// rate (SESS-CLOCK-005), so a zero written over a loaded 8 slows the game; a
+// loaded file without a speed gives the default one.
 func projectCityApplication(data *sav.CityData, app *SnapshotApplicationState, rows []uint16, loaded []sav.CityStateRecordData) error {
 	state := &data.State
 	values := map[string]int32{}
@@ -113,6 +115,9 @@ func projectCityApplication(data *sav.CityData, app *SnapshotApplicationState, r
 			if present && value.Kind == 2 {
 				values[path] = value.Int32
 			}
+		}
+		if _, ok := values[sav.SpeedPath]; !ok {
+			values[sav.SpeedPath] = int32(terrain.DefaultSpeedIndex)
 		}
 	default:
 		return nil
