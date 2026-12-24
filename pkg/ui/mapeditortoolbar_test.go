@@ -462,7 +462,7 @@ func TestMapEditorLayerIconsDifferAndTipsNameKeys(t *testing.T) {
 func dragBottomEdge(t *testing.T, e *MapEditor, dy int) {
 	t.Helper()
 	id := popReport
-	if e.reportDocked() {
+	if e.listDocked() {
 		id = popList
 	}
 	r := e.sidePanelRect(panelBottom)
@@ -537,7 +537,7 @@ func TestMapEditorBottomPanelOpensResizesAndKeepsItsState(t *testing.T) {
 	}
 	modesClick(e, toolPoint(t, e, "report"))
 	check("the Report button", true, 180)
-	if on, _, _ := e.ToolbarState("report"); !on || !e.reportDocked() {
+	if on, _, _ := e.ToolbarState("report"); !on || !e.listDocked() {
 		t.Fatal("the Report button did not dock the report in the bottom panel")
 	}
 	modesClick(e, toolPoint(t, e, "report"))
@@ -575,7 +575,7 @@ func TestMapEditorBottomPanelOpensResizesAndKeepsItsState(t *testing.T) {
 	check("a drag to the least height", true, 96)
 	_ = e.Key("report")
 	s, ok := e.listSpec()
-	if !ok || !e.reportDocked() {
+	if !ok || !e.listDocked() {
 		t.Fatal("R did not dock the report")
 	}
 	if l := layoutPopup(s, e.font, e.bodyFont()).Rect; !l.In(e.sidePanelRect(panelBottom)) {

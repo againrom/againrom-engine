@@ -275,7 +275,7 @@ func doSave(front *game.FrontEnd, store game.SaveStore, mission, ticks int,
 }
 
 func doTownSave(front *game.FrontEnd, store game.SaveStore, stdout, stderr io.Writer) int {
-	if _, err := toolwalk.OpenTown(front, toolwalk.TownWalk{Fresh: true}); err != nil {
+	if err := toolwalk.ArriveTown(front); err != nil {
 		fmt.Fprintln(stderr, "savecheck:", err)
 		return 1
 	}

@@ -261,7 +261,7 @@ func driveRooms(root string, w io.Writer) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if _, err := toolwalk.OpenTown(f, toolwalk.TownWalk{Fresh: true}); err != nil {
+	if err := toolwalk.ArriveTown(f); err != nil {
 		return false, fmt.Errorf("drive: %w", err)
 	}
 	bad := false

@@ -466,7 +466,7 @@ func openSquare(root string) (ui.TownScreen, ui.TownSquareScene, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	if _, err := toolwalk.OpenTown(f, toolwalk.TownWalk{Fresh: true}); err != nil {
+	if err := toolwalk.ArriveTown(f); err != nil {
 		return nil, nil, err
 	}
 	screen := f.TownScreen()

@@ -20,8 +20,7 @@ func networkPair(t *testing.T, c sessionCase) (*FrontEnd, [2]uint32) {
 	}
 	seats := f.files().netSeats
 	s.net = &netSeat{local: seats[1], seats: seats, parties: [2][]mapload.PartyMember{s.party, s.party}, random: random.Session{Seed: 7}}
-	party, purse := s.net.startParty()
-	open, err := f.prepareFreshGame(missionRequest{party: party, initialPurse: &purse, fill: sessionEntry(s)}, 0)
+	open, err := f.prepareFreshGame(missionRequest{party: s.net.startParty(), fill: sessionEntry(s)}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

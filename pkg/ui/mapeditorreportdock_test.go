@@ -50,7 +50,7 @@ func TestMapEditorDockedReportStaysInsideTheBottomPanel(t *testing.T) {
 						e.panels.state[panelBottom] = panelState{Restored: true, Width: height}
 						e.relayout()
 						panel := e.sidePanelRect(panelBottom)
-						if want := max(height, e.reportDockMinHeight(panel.Dx())); panel.Dy() != want {
+						if want := max(height, e.dockMinHeight(panel.Dx())); panel.Dy() != want {
 							t.Fatalf("the panel is %v, want %d high", panel, want)
 						}
 						quiet := statusPixels(e)
@@ -60,7 +60,7 @@ func TestMapEditorDockedReportStaysInsideTheBottomPanel(t *testing.T) {
 							{Error: true, Rule: "script-reference", Kind: "Unit", Index: 0, Cell: image.Pt(10, 10), HasCell: true, Text: text},
 							{Rule: "unit-terrain", Kind: "Unit", Index: 1, Cell: image.Pt(12, 10), HasCell: true, Text: "Unit 1 stands on water."},
 						}, "Report: 1 errors, 1 warnings", nil)
-						if !e.reportDocked() {
+						if !e.listDocked() {
 							t.Fatal("the report does not stand in the bottom panel")
 						}
 						panel = e.sidePanelRect(panelBottom)
@@ -148,8 +148,8 @@ func TestMapEditorReportButtonTellsTheCheckReportFromOtherLists(t *testing.T) {
 									t.Fatal("the press left the bottom panel restored")
 								}
 							} else {
-								if !checkReportShown(e) || !e.reportDocked() {
-									t.Fatalf("the press did not show the check report in the bottom panel: open=%v note=%q docked=%v", e.report.open, e.report.note, e.reportDocked())
+								if !checkReportShown(e) || !e.listDocked() {
+									t.Fatalf("the press did not show the check report in the bottom panel: open=%v note=%q docked=%v", e.report.open, e.report.note, e.listDocked())
 								}
 							}
 							if on, _, _ := e.ToolbarState("report"); on != checkReportShown(e) {

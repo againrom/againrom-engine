@@ -39,7 +39,14 @@ type ScoreRow struct {
 	Ink         MessageInk
 }
 
-func (c ScoreCard) shown() bool { return c.Title != "" }
+// texts are the panel's title and its lines.
+func (c ScoreCard) texts() []string {
+	out := []string{c.Title}
+	for _, r := range slices.Concat(c.Teams, c.Rows) {
+		out = append(out, r.Text+" "+r.Value)
+	}
+	return out
+}
 
 // SetScoreCard sets the score panel.
 func (v *Viewer) SetScoreCard(c ScoreCard) {

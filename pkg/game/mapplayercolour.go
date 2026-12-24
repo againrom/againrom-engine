@@ -55,10 +55,11 @@ func playerNumbers(asked []uint8) []uint8 {
 	return out
 }
 
-// useSeatNumbers gives each numbered seat the colour row under its number. An
-// owner between the map's roster and a seat keeps the shade of his slot.
-func (mw *mapWorld) useSeatNumbers(seats []seatRecord) {
-	for _, s := range seats {
+// seatPlayerNumbers gives each numbered seat the colour row under its number.
+// An owner between the map's roster and a seat keeps the shade of his slot.
+func seatPlayerNumbers(c carrierSeat) error {
+	mw := c.mw
+	for _, s := range c.r.fill.seats {
 		if s.number == 0 || s.slot == 0 {
 			continue
 		}
@@ -71,6 +72,7 @@ func (mw *mapWorld) useSeatNumbers(seats []seatRecord) {
 			mw.view.UseOwnerMinimapMark()
 		}
 	}
+	return nil
 }
 
 func (mw *mapWorld) ownerShade(owner uint32) uint32 {

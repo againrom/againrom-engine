@@ -174,7 +174,7 @@ func TestReportDockDragKeepsThreeFindings(t *testing.T) {
 				t.Fatal("the saved report strip did not open")
 			}
 			modesClick(e, center(layoutPopup(strip, e.font, e.bodyFont()).Close))
-			minimum := e.reportDockMinHeight(e.mapArea().Dx())
+			minimum := e.dockMinHeight(e.mapArea().Dx())
 			if got := e.sidePanelRect(panelBottom).Dy(); got != minimum || e.panels.state[panelBottom].Width != 96 {
 				t.Fatalf("restored height = %d, saved height = %d, minimum = %d", got, e.panels.state[panelBottom].Width, minimum)
 			}
@@ -188,7 +188,7 @@ func TestReportDockDragKeepsThreeFindings(t *testing.T) {
 				rows[i] = InspectionFinding{Kind: "Unit", Index: 1, Text: strings.Repeat("bridge guard ", 25)}
 			}
 			e.openReport(rows, e.checkReportTitle(rows), nil)
-			minimum = e.reportDockMinHeight(e.mapArea().Dx())
+			minimum = e.dockMinHeight(e.mapArea().Dx())
 			read := func() (popupSpec, popupLayout) {
 				s, ok := e.listSpec()
 				if !ok {

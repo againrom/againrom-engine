@@ -36,23 +36,15 @@ func (f *FrontEnd) netSeatSlots() (host, join uint32) {
 }
 
 // netSeat is a network map session's part of the session start: the local
-// slot, both players' seats, parties and purses (the host's first), the
-// random session both worlds start from, the transport, and the live map once
-// the schedule is attached.
+// slot, both players' seats, parties and what they bring (the host's first),
+// the random session both worlds start from, the transport, and the live map
+// once the schedule is attached.
 type netSeat struct {
 	local   uint32
 	seats   [2]uint32 // the host's and joined player's roster numbers
 	parties [2][]mapload.PartyMember
-	purses  [2]uint32
-	// points are the score each character file holds, the host's first.
-	points [2]int32
-	// tallies are the counts each file holds and asked the numbers the files
-	// ask for, the host's first.
-	tallies [2]sim.PlayerTally
-	asked   [2]uint8
-	// options are the players' stored game options, the local player's
-	// first; launch are the host's launch options, both worlds' own.
-	options   [2]netOptions
+	brought [2]seatRecord
+	// launch are the host's launch options, both worlds' own.
 	launch    launchOptions
 	random    random.Session
 	transport *netTransport
@@ -96,52 +88,13 @@ func (n *netSeat) runningMap() *runningMap {
 	return n.joined
 }
 
-// otherSlot is the other human player's roster slot.
-func (n *netSeat) otherSlot() uint32 {
-	if n.local == n.seats[0] {
-		return n.seats[1]
+// seatRecords are the players of the map with what they bring, the host first.
+func (n *netSeat) seatRecords() []seatRecord {
+	seats := slices.Clone(n.brought[:n.players()])
+	for i := range seats {
+		seats[i].slot = n.seats[i]
 	}
-	return n.seats[0]
-}
-
-// localPurse is the local player's purse; the purses are host first.
-func (n *netSeat) localPurse() uint32 {
-	if n.local == n.seats[0] {
-		return n.purses[0]
-	}
-	return n.purses[1]
-}
-
-// otherPurse is the other human player's purse; the purses are host first.
-func (n *netSeat) otherPurse() uint32 {
-	if n.local == n.seats[0] {
-		return n.purses[1]
-	}
-	return n.purses[0]
-}
-
-// localPoints is the score the local player's character file holds.
-func (n *netSeat) localPoints() int32 {
-	if n.local == n.seats[0] {
-		return n.points[0]
-	}
-	return n.points[1]
-}
-
-// otherPoints is the score the other player's character file holds.
-func (n *netSeat) otherPoints() int32 {
-	if n.local == n.seats[0] {
-		return n.points[1]
-	}
-	return n.points[0]
-}
-
-// others is the other human player's seat; none for a player alone.
-func (n *netSeat) others() []otherSeat {
-	if n == nil || n.players() == 1 {
-		return nil
-	}
-	return []otherSeat{{slot: n.otherSlot(), purse: n.otherPurse(), points: n.otherPoints()}}
+	return seats
 }
 
 // randomSession is the session both peers start from; nil for a
@@ -164,9 +117,8 @@ func (n *netSeat) hostLaunch() *launchOptions {
 }
 
 // startParty is the party both worlds are built with, the host's members
-// first under the host's seat and the second player's under the joined seat,
-// and the local player's purse.
-func (n *netSeat) startParty() ([]mapload.PartyMember, uint32) {
+// first under the host's seat and the second player's under the joined seat.
+func (n *netSeat) startParty() []mapload.PartyMember {
 	party := mapload.CloneParty(n.parties[0])
 	for i := range party {
 		party[i].Owner = n.seats[0]
@@ -175,7 +127,7 @@ func (n *netSeat) startParty() ([]mapload.PartyMember, uint32) {
 		p.Owner = n.seats[1]
 		party = append(party, p)
 	}
-	return party, n.localPurse()
+	return party
 }
 
 // attach binds the opened map to the turn schedule over the transport and
@@ -199,12 +151,8 @@ func (n *netSeat) attach(mw *mapWorld, profile *PersistenceContext) error {
 			mw.pollSession(func(gen uint32) bool { return n.transport != nil && n.transport.startAfter(gen) })
 		})
 	}
-	other := n.otherSlot()
-	var party []mapload.PartyMember
-	if mw.mission != nil && mw.mission.state != nil {
-		party = mw.mission.state.Party
-	}
-	if err := profile.applyNetGameOptions(mw, party, n.options[0], n.options[1], other); err != nil {
+	if err := seatWorldCarriers(turnSeat, carrierSeat{r: missionRequest{fill: mapEntry{seats: n.seatRecords()}},
+		ms: mw.mission.state, mw: mw, profile: profile}); err != nil {
 		return err
 	}
 	if n.joined != nil {
@@ -790,9 +738,8 @@ func (g *netGame) sessionOpener(source string, rs random.Session, m *runningMap)
 		f: f, file: g.file, source: source, host: g.host, gen: g.gen, rules: g.rules, joined: m,
 	}
 	starts := []SessionStart{g.self}
-	n.options[0] = g.self.Options
 	if g.peer != nil {
-		n.options[1], n.peerName = g.peer.Options, g.peer.Name
+		n.peerName = g.peer.Name
 		if starts = append(starts, *g.peer); !g.host {
 			slices.Reverse(starts)
 		}
@@ -813,7 +760,7 @@ func (g *netGame) sessionOpener(source string, rs random.Session, m *runningMap)
 }
 
 // seatPlayer gives seat i, the host's or the second, to the player of st with
-// his character's party and counts.
+// his character's party and what he brings.
 func (n *netSeat) seatPlayer(i int, st SessionStart) error {
 	c, err := n.f.decodeCharacter(n.file.row, st.Character)
 	if err != nil {
@@ -826,7 +773,8 @@ func (n *netSeat) seatPlayer(i int, st SessionStart) error {
 	if len(party) == 0 {
 		return fmt.Errorf("no party for the stored character")
 	}
-	n.parties[i], n.purses[i], n.points[i], n.tallies[i], n.asked[i] = party, c.purse, c.filePoints, c.tally, c.asked
+	n.parties[i], n.brought[i] = party, c.brings()
+	n.brought[i].options = st.Options
 	return nil
 }
 

@@ -178,7 +178,7 @@ func (n *netSeat) takeGuest(mw *mapWorld, g *netGuest) error {
 		return err
 	}
 	world, mission, state := *mw.world, *mw.mission, *mw.mission.state
-	m, err := n.enterGuest(mw, *g.start)
+	m, err := n.enterGuest(mw)
 	if err != nil {
 		*mw.world, *mw.mission, *mission.state = world, mission, state
 		return err
@@ -202,32 +202,29 @@ func (n *netSeat) takeGuest(mw *mapWorld, g *netGuest) error {
 	return nil
 }
 
-// enterGuest gives the second seat to the player of st, who enters as at a
-// first join (R2-ENGINE-5992), and answers the map as he takes it over.
-func (n *netSeat) enterGuest(mw *mapWorld, st SessionStart) (runningMap, error) {
+// enterGuest gives the second seat to its player, who enters as at a first
+// join (R2-ENGINE-5992), and answers the map as he takes it over.
+func (n *netSeat) enterGuest(mw *mapWorld) (runningMap, error) {
 	w, ms, slot := mw.world, mw.mission.state, n.seats[1]
+	seats := n.seatRecords()
+	if n.f.files().numberedPlayers {
+		seats = numberSeats(seats)
+	}
 	w.ClearSeat(slot)
-	if err := seatHumans(ms, n.seats[:1], otherSeat{slot: slot, points: n.points[1]}); err != nil {
+	if err := seatHumans(ms, n.seats[:1], seats[1]); err != nil {
 		return runningMap{}, err
 	}
-	w.SetPurse(slot, n.purses[1])
-	w.SetPlayerTally(slot, n.tallies[1])
 	member := entryMember(n.parties[1][0], mw.mission.table)
 	member.Owner = slot
 	id, err := mapload.EnterMember(w, member, mw.mission.table, ms.Start.Drops, sim.NewDraws(w.Tick()))
 	if err != nil {
 		return runningMap{}, err
 	}
-	if e, ok := w.Entity(id); ok {
-		member.Carry.NativeHistory = mapload.CaptureNativeCarryHistory(e)
-	}
+	captureNativeHistories(w, []mapload.PartyMember{member}, []sim.EntityID{id})
 	mw.enterMember(member, id)
-	party, _ := partyOf(ms, slot)
-	if err := n.f.openGameOptions(mw, slot, party, st.Options.Values, st.Options.Present, false); err != nil {
+	if err := seatEntrant(carrierSeat{r: missionRequest{fill: mapEntry{seats: seats[1:]}}, ms: ms, mw: mw,
+		profile: &n.f.PersistenceContext}); err != nil {
 		return runningMap{}, err
-	}
-	if n.f.files().numberedPlayers {
-		mw.useSeatNumbers([]seatRecord{{slot: slot, number: playerNumbers(n.asked[:])[1]}})
 	}
 	m := runningMap{Party: ms.Party, IDs: ms.Start.IDs, Random: n.f.randomService().Session()}
 	if m.Actors, err = snapshotActorManifest(ms.ActorManifest, w); err != nil {
@@ -327,10 +324,7 @@ func (m *runningMap) restore(w *sim.World, t *mapload.Table) error {
 		return fmt.Errorf("the host's world has the digest %#x, this one %#x", m.Hash, h)
 	}
 	mapload.BindMergeOperands(w, t)
-	w.SetBuildingVisits(true, m.IDs)
-	w.SetMainHeroes(mapload.MainHeroIDs(m.Party, m.IDs))
-	w.SetStartingHero(heroClassSubject(m.Party, m.IDs, w))
-	w.SetSackDocuments(questDocuments(m.Party, m.IDs))
+	setPartyWords(partyEntered, w, m.Party, m.IDs, true)
 	return nil
 }
 

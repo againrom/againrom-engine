@@ -125,9 +125,9 @@ func (e *MapEditor) listSpecBuilt(s popupSpec, ok bool) popupSpec {
 		return s
 	}
 	s = e.listViewport(s)
-	if e.reportDocked() {
+	if e.listDocked() {
 		e.popupHidden(popList)
-		return e.dockReport(s)
+		return e.dockList(s)
 	}
 	e.adoptKept(popList, &s)
 	e.placeSpec(popList, &s)

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image"
 	"math"
-	"slices"
 	"strings"
 )
 
@@ -141,19 +140,9 @@ func (a *App) HeadlessTextLines() []HeadlessTextLine {
 		for _, m := range v.MessageLines() {
 			add("message", m.Text, false)
 		}
-		if v.questsShown() && v.score.shown() {
-			add("score", v.score.Title, false)
-			for _, r := range slices.Concat(v.score.Teams, v.score.Rows) {
-				add("score", r.Text+" "+r.Value, false)
-			}
-		} else if v.questsShown() {
-			title, lines := v.Quests()
-			add("quest", title, false)
-			if len(lines) == 0 {
-				lines = []string{v.quests.none}
-			}
-			for _, s := range lines {
-				add("quest", s, false)
+		if c, shown := v.shownKeyCard(); shown {
+			for _, s := range c.texts(v) {
+				add(c.place, s, false)
 			}
 		}
 		if tip := v.MissionTip(); tip.Showing() {

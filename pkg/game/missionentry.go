@@ -57,8 +57,6 @@ type mapEntry struct {
 	local localRule
 	// localSlot is the local human player's roster number; zero is SelfSlot.
 	localSlot uint32
-	// localPoints is the score of the local player's character file.
-	localPoints int32
 	// bank says whether a new game's candidate is seated with the bank.
 	bank bankRule
 	// advance is the filler's end for the map's notices over the driver's.
@@ -66,15 +64,13 @@ type mapEntry struct {
 	// guests are the guest starts of the filler; a filler with none supplies
 	// noGuests.
 	guests guestSeats
-	// others are the human seats a network session starts beside the
-	// single-player slot, each with its purse; random is the session both
-	// peers start from. A single-player entry has neither.
-	others []otherSeat
+	// random is the session both peers of a network session start from.
 	random *random.Session
 	// launch, when set, are the launch options both peers of a network session
 	// use, in place of the local ones.
 	launch *launchOptions
-	// seats are what each human player's character file brings to a session.
+	// seats are the session's human players with what each brings; the
+	// campaign has none, its player bringing what the town holds.
 	seats []seatRecord
 	// heroLabels says every human player's hero carries its name label.
 	heroLabels bool
@@ -83,20 +79,36 @@ type mapEntry struct {
 	running *runningMap
 }
 
-// otherSeat is a second human player's slot, purse and the points of his
-// character file at a network start.
-type otherSeat struct {
-	slot   uint32
-	purse  uint32
-	points int32
+// seatRecord is a session player's slot and what he brings to a map: his
+// character file's purse, score and counts, the number it asks for and the one
+// he takes, 0 in a game whose players have none, and in a network session his
+// stored options. The seats of the World carriers give it to the map.
+type seatRecord struct {
+	slot    uint32
+	purse   uint32
+	points  int32
+	tally   sim.PlayerTally
+	asked   uint8
+	number  uint8
+	options netOptions
 }
 
-// seatRecord is a session player's slot, his character file's counts and his
-// number, 0 in a game whose players have none.
-type seatRecord struct {
-	slot   uint32
-	tally  sim.PlayerTally
-	number uint8
+// brings is what the player of c brings, but for his slot and options.
+func (c storedCharacter) brings() seatRecord {
+	return seatRecord{purse: c.purse, points: c.filePoints, tally: c.tally, asked: c.asked}
+}
+
+// numberSeats gives the players of seats, in the order they joined, their
+// numbers.
+func numberSeats(seats []seatRecord) []seatRecord {
+	asked := make([]uint8, len(seats))
+	for i, s := range seats {
+		asked[i] = s.asked
+	}
+	for i, number := range playerNumbers(asked) {
+		seats[i].number = number
+	}
+	return seats
 }
 
 // guestSeats are the guest starts an entry asks of its filler.
@@ -206,13 +218,12 @@ func (e mapEntry) seatLocalHuman(ms *Mission) error {
 	if e.local != localHuman {
 		return nil
 	}
-	local := otherSeat{slot: e.localRosterSlot(), points: e.localPoints}
-	return seatHumans(ms, nil, append([]otherSeat{local}, e.others...)...)
+	return seatHumans(ms, nil, e.seats...)
 }
 
 // seatHumans makes seats human players of ms beside the players of present,
 // who are in the session already.
-func seatHumans(ms *Mission, present []uint32, seats ...otherSeat) error {
+func seatHumans(ms *Mission, present []uint32, seats ...seatRecord) error {
 	w := ms.World
 	var slots []uint32
 	for _, s := range seats {
@@ -322,14 +333,12 @@ func campaignEntry(guests guestSeats) mapEntry {
 		bank:      bankOwn,
 		advance:   campaignAdvance,
 		guests:    guests,
-		others:    nil,
 		random:    nil,
 		seats:     nil,
 
-		running:     nil,
-		localPoints: 0,
-		launch:      nil,
-		heroLabels:  false,
+		running:    nil,
+		launch:     nil,
+		heroLabels: false,
 	}
 }
 
@@ -340,9 +349,9 @@ func sessionEntry(s *mapSession) mapEntry {
 	if s.bank {
 		bank = bankSeated
 	}
-	localSlot, localPoints := uint32(0), s.character.filePoints
+	localSlot := uint32(0)
 	if s.net != nil {
-		localSlot, localPoints = s.net.local, s.net.localPoints()
+		localSlot = s.net.local
 	}
 	return mapEntry{
 		source:    s.entry.Source,
@@ -360,29 +369,26 @@ func sessionEntry(s *mapSession) mapEntry {
 			return s.advance(ms, driver)
 		},
 		guests: noGuests{},
-		others: s.net.others(),
 		random: s.net.randomSession(),
 		seats:  s.seatRecords(),
 
-		running:     s.net.runningMap(),
-		localPoints: localPoints,
-		launch:      s.net.hostLaunch(),
-		heroLabels:  s.heroLabels,
+		running:    s.net.runningMap(),
+		launch:     s.net.hostLaunch(),
+		heroLabels: s.heroLabels,
 	}
 }
 
 // seatRecords are the session's human players in the order they join, the host
 // first.
 func (s *mapSession) seatRecords() []seatRecord {
-	seats, asked := []seatRecord{{slot: sim.SelfSlot, tally: s.character.tally}}, []uint8{s.character.asked}
-	if n := s.net; n != nil {
-		seats = []seatRecord{{slot: n.seats[0], tally: n.tallies[0]}, {slot: n.seats[1], tally: n.tallies[1]}}[:n.players()]
-		asked = n.asked[:n.players()]
+	seat := s.character.brings()
+	seat.slot, seat.purse = sim.SelfSlot, s.purse
+	seats := []seatRecord{seat}
+	if s.net != nil {
+		seats = s.net.seatRecords()
 	}
 	if s.numbered {
-		for i, number := range playerNumbers(asked) {
-			seats[i].number = number
-		}
+		return numberSeats(seats)
 	}
 	return seats
 }
@@ -509,7 +515,7 @@ func startSeated(r *missionRequest, mv *MapView, addr string, diff mapload.Diffi
 	if err := seatWorld(*r, ports.rules(), table, ms, mv.Viewer); err != nil {
 		return nil, nil, err
 	}
-	ms.World.SetBuildingVisits(r.fill.buildings.visits, ms.Start.IDs)
+	setPartyWords(partySeated, ms.World, ms.Party, ms.Start.IDs, r.fill.buildings.visits)
 	if r.fill.running != nil {
 		return ms, fog, r.fill.running.seat(ms, table)
 	}
@@ -598,7 +604,9 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 		mw.carryUnlock(ports.session.live)
 	}
 	mw.mission.heroLabels = r.fill.heroLabels
-	mw.useSeatNumbers(r.fill.seats)
+	if err := seatWorldCarriers(driverSeat, carrierSeat{r: r, ms: ms, mw: mw}); err != nil {
+		return preparedMap{}, err
+	}
 	mv.Viewer.SetGameMenuContext(func() ui.GameMenuContext {
 		ctx := gameMenuContext(mw, true, ports.install.missionBriefing(r.n))
 		ctx.Exit = r.fill.exit
@@ -851,14 +859,7 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		ms.World.InsertSackRuntimeIDs(ms.Start.SackCells...)
 	}
 	if r.fresh() {
-		for i, id := range ms.Start.IDs {
-			if i >= len(ms.Party) || ms.Party[i].Carry == nil {
-				continue
-			}
-			if e, ok := ms.World.Entity(id); ok {
-				ms.Party[i].Carry.NativeHistory = mapload.CaptureNativeCarryHistory(e)
-			}
-		}
+		captureNativeHistories(ms.World, ms.Party, ms.Start.IDs)
 	}
 	// THE CAMPAIGN GRANTS ITS DOCUMENTS AT MISSION ENTRY (REG-SCN-097,
 	// MISSION-DOC-021). The registry's AddTextDocument and AddPictureDocument

@@ -144,7 +144,7 @@ func (e *MapEditor) chromeLayers(fade, labels bool) (layers []chromeLayer, objec
 		p.nothing()
 	}
 	// The docked report's list.
-	if e.reportDocked() {
+	if e.listDocked() {
 		if s, ok := e.listSpec(); ok {
 			l := layoutPopup(s, e.font, e.bodyFont())
 			p.windows = append(p.windows, tipWindow{s, l})
@@ -246,7 +246,7 @@ func (e *MapEditor) floatingLayers(p *chromeParts) {
 		switch id {
 		case popList:
 			s, ok := e.listSpec()
-			if !ok || e.reportDocked() {
+			if !ok || e.listDocked() {
 				p.nothing()
 				p.layers[len(p.layers)-1].over = func() image.Rectangle { return image.Rectangle{} }
 				continue
@@ -257,7 +257,7 @@ func (e *MapEditor) floatingLayers(p *chromeParts) {
 				e.drawPlacedWindow(pic, s, l)
 				e.drawGoalLinks(pic, s)
 			}, func() image.Rectangle {
-				if _, ok := e.listSpec(); ok && !e.reportDocked() {
+				if _, ok := e.listSpec(); ok && !e.listDocked() {
 					return image.Rectangle{Max: e.window}
 				}
 				return image.Rectangle{}

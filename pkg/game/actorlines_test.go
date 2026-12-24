@@ -248,5 +248,5 @@ func TestSackTakeNamesEachLinesOwnHolder(t *testing.T) {
 // bindFixtureDocuments is the quest documents binding of a fixture mission put
 // together by hand: a started mission's build binds them (mission.go).
 func bindFixtureDocuments(ms *Mission) {
-	ms.bindSackDocuments()
+	setPartyWords(partyBuilt, ms.World, ms.Party, ms.Start.IDs, false)
 }

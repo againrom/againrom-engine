@@ -27,8 +27,11 @@ type worldCarrier struct {
 	absence   func(w *sim.World) bool
 	transform func(c carrierLoad)
 	seat      map[carrierSeatPoint]func(c carrierSeat) error
-	writer    func(c carrierSave) error
-	stage     carrierStage
+	// brings says the seat gives what a player of a session brings: an entry
+	// into a running map runs it for the one who enters.
+	brings bool
+	writer func(c carrierSave) error
+	stage  carrierStage
 	// build runs inside the generated document builder, keyed by its point.
 	build map[carrierBuildPoint]func(c carrierBuild) error
 	// town moves the family between the town and its saved forms, keyed by
@@ -139,6 +142,11 @@ const (
 	// settleSeat is a mission door's settle, once the driver is open: the
 	// state a resume restores on top of it.
 	settleSeat
+	// driverSeat is a mission door's driver, just opened and before settleSeat.
+	driverSeat
+	// turnSeat is a network session's map once its turn schedule is bound.
+	turnSeat
+	carrierSeatPoints
 )
 
 // carrierBuildPoint is the point of the generated document builder a build
@@ -244,8 +252,10 @@ type carrierSeat struct {
 	// the mod that plays the mission.
 	table *mapload.Table
 	ms    *Mission
-	// mw is the opened driver of settleSeat.
+	// mw is the opened driver, from driverSeat on.
 	mw *mapWorld
+	// profile sets the options of turnSeat.
+	profile *PersistenceContext
 }
 
 // carrierSave is one SAVE's document under construction and its snapshot.
@@ -356,9 +366,9 @@ func worldCarrierSet() []worldCarrier {
 				townGuestReturn: restoreCharacterLocations,
 				townWinRefused:  restoreCharacterLocations,
 				townWin:         carryCharacterLocations}},
-		{home: "World purse of the local Player, unless the loaded record binds the Player purses",
+		{home: "World purse of the local Player, unless the loaded record binds the Player purses", brings: true,
 			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatTownPurse, lineSeat: seatTownPurse}},
-		{home: "World Player tallies; a loaded record's rows are read and written with its purses",
+		{home: "World Player tallies; a loaded record's rows are read and written with its purses", brings: true,
 			seat: map[carrierSeatPoint]func(carrierSeat) error{entrySeat: seatTownTally, lineSeat: seatTownTally},
 			town: map[carrierTownPoint]func(carrierTown) error{
 				townCapture: func(c carrierTown) error { c.s.tally = c.t.tally; return nil },
@@ -366,6 +376,10 @@ func worldCarrierSet() []worldCarrier {
 				townArchive: func(c carrierTown) error { c.t.tally = archivedPlayerTally(c.player); return nil },
 				townCarry:   carryTownTally,
 				townWrite:   func(c carrierTown) error { return projectTownTally(c.doc, c.s.tally) }}},
+		{home: "a network player's stored game options, on the World by his slot", brings: true,
+			seat: map[carrierSeatPoint]func(carrierSeat) error{turnSeat: seatPlayerOptions}},
+		{home: "a session player's number, as his colour (Presentation)", brings: true,
+			seat: map[carrierSeatPoint]func(carrierSeat) error{driverSeat: seatPlayerNumbers}},
 		{home: "World saved Diaries, by owner (sim.CompareSavedDiaryOwners)",
 			decode: map[carrierRecord]func(carrierDecode) error{
 				archiveLiving: func(c carrierDecode) error {
@@ -466,21 +480,24 @@ func worldCarrierSet() []worldCarrier {
 }
 
 // seatTownPurse seeds a mission that does not resume a saved World with the
-// between-mission purse. Exact Player bindings have already restored the
-// current Money; a participant shortcut must not overwrite it or invent a
-// SelfSlot.
+// between-mission purse, a session with its players' own. Exact Player
+// bindings have already restored the current Money; a participant shortcut
+// must not overwrite it or invent a SelfSlot.
 func seatTownPurse(c carrierSeat) error {
 	r, ms := c.r, c.ms
 	if r.snap != nil || ms.savedDocument != nil && ms.savedDocument.PlayerPurses != nil {
 		return nil
 	}
-	gold := uint32(r.town.Gold())
-	if r.initialPurse != nil {
-		gold = *r.initialPurse
+	seats := r.fill.seats
+	if len(seats) == 0 {
+		gold := uint32(r.town.Gold())
+		if r.initialPurse != nil {
+			gold = *r.initialPurse
+		}
+		seats = []seatRecord{{slot: r.fill.localRosterSlot(), purse: gold}}
 	}
-	ms.World.SetPurse(r.fill.localRosterSlot(), gold)
-	for _, o := range r.fill.others {
-		ms.World.SetPurse(o.slot, o.purse)
+	for _, s := range seats {
+		ms.World.SetPurse(s.slot, s.purse)
 	}
 	return nil
 }
@@ -911,6 +928,22 @@ func seatWorldCarriers(at carrierSeatPoint, c carrierSeat) error {
 		if seat := carrier.seat[at]; seat != nil {
 			if err := seat(c); err != nil {
 				return err
+			}
+		}
+	}
+	return nil
+}
+
+// seatEntrant gives a running map what the player who enters it brings, the
+// one seat of c: every seat a start gives its players, in row order.
+func seatEntrant(c carrierSeat) error {
+	for _, carrier := range worldCarrierSet() {
+		for at := entrySeat; carrier.brings && at < carrierSeatPoints; at++ {
+			if seat := carrier.seat[at]; seat != nil {
+				if err := seat(c); err != nil {
+					return err
+				}
+				break // a seat run at two starts is one step
 			}
 		}
 	}

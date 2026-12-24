@@ -924,19 +924,13 @@ func startMission(m *alm.Map, t *Table, diff Difficulty, party []PartyMember,
 		return nil, Start{}, err
 	}
 	out.DeclareBuildingCasters(BuildingCasters(m, out))
-	// THE WEIGHT TABLE IS REBUILT HERE TOO, on the containers' own reason
-	// below: a rebuild carries only what it names, and the party's own worn and
-	// carried codes are codes no world base ever held. It is not read back off
-	// base for that reason -- base's table names the map's codes alone.
-	declareItemWeights(out, t)
-	if err := initializeCurrentPlayers(out, m, t); err != nil {
-		return nil, Start{}, err
-	}
+	// The weight table is declared anew, not read back off base: a rebuild
+	// carries only what it names, and base's table names the map's codes alone.
 	// No item moves between party members here: each member keeps the
 	// container it arrived with, Quest Documents included (PARTY-037,
 	// PARTY-038).
-	initializePotions(out, party, st, t)
-	if err := initializeOriginalHumanMovement(out, party, st); err != nil {
+	if err := walkMemberSteps(membersPlaced, memberWalk{w: out, party: party, st: st, t: t,
+		players: func() error { return initializeCurrentPlayers(out, m, t) }}); err != nil {
 		return nil, Start{}, err
 	}
 	DeclareSourceConstructors(out, t)
@@ -1008,14 +1002,7 @@ func EnterMember(w *sim.World, p PartyMember, t *Table, drops []Cell, draws *sim
 	if err != nil {
 		return 0, err
 	}
-	st := Start{IDs: []sim.EntityID{id}}
-	initializePotions(w, party, st, t)
-	if err := initializeOriginalHumanMovement(w, party, st); err != nil {
-		return 0, err
-	}
-	dropTownPotionRecords(w, party, st)
-	declareItemWeights(w, t) // the codes he brings, as at a map's start
-	return id, nil
+	return id, walkMemberSteps(memberEnters, memberWalk{w: w, party: party, st: Start{IDs: []sim.EntityID{id}}, t: t})
 }
 
 // memberActor is the one derivation of what a human member is minted with:
@@ -1294,21 +1281,19 @@ func startMissionScripted(m *alm.Map, t *Table, diff Difficulty, party []PartyMe
 	}
 	// The map's casters: this rebuild carries only what it names.
 	out.DeclareBuildingCasters(BuildingCasters(m, out))
-	// AND THE WEIGHT TABLE. This entry point is the one EVERY MISSION comes
-	// through and it is the one that carries the compiled script, so it is also
-	// the only place the script's own item literals reach the pass at all.
-	declareItemWeights(out, t)
-	out.CopyPotionEffects(base)
-	if players, present := base.CurrentPlayers(); present {
-		rows, participants := base.PlayerParticipants()
-		if err := out.RestoreCurrentPlayers(players, rows, participants); err != nil {
-			return nil, Start{}, err
-		}
-	}
-	if err := initializeOriginalHumanMovement(out, party, st); err != nil {
+	// The weight table too: this is the one entry that carries the compiled
+	// script, so only here do the script's own item literals reach the pass.
+	if err := walkMemberSteps(membersRebuilt, memberWalk{w: out, party: party, st: st, t: t, base: base,
+		players: func() error {
+			players, present := base.CurrentPlayers()
+			if !present {
+				return nil
+			}
+			rows, participants := base.PlayerParticipants()
+			return out.RestoreCurrentPlayers(players, rows, participants)
+		}}); err != nil {
 		return nil, Start{}, err
 	}
-	dropTownPotionRecords(out, party, st)
 	DeclareSourceConstructors(out, t)
 	declareSpellCreatures(out, t, diff)
 	declareScriptThings(out, t)

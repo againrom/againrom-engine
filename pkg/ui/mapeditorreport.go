@@ -152,7 +152,7 @@ func (e *MapEditor) checkShown() bool {
 // they already show.
 func (e *MapEditor) reportKey() {
 	if e.checkShown() {
-		docked := e.reportDocked()
+		docked := e.listDocked()
 		e.leave(leaveReport)
 		if docked {
 			e.showPanel(panelBottom, false)
@@ -171,7 +171,7 @@ func (e *MapEditor) reportKey() {
 }
 
 func (e *MapEditor) windowedResult() bool {
-	return e.listKind() == "report" && e.report.outcome != "" && !e.reportDocked()
+	return e.listKind() == "report" && e.report.outcome != "" && !e.listDocked()
 }
 
 func (e *MapEditor) checkReportTitle(rows []InspectionFinding) string {
@@ -275,7 +275,7 @@ func (e *MapEditor) askSaveWithErrors(r *ReportRefusal, again func() error) {
 func (e *MapEditor) openReportAtFirstFinding(rows []InspectionFinding, note string) {
 	e.openReport(rows, note, nil)
 	e.selectFinding(0)
-	if !e.reportDocked() {
+	if !e.listDocked() {
 		e.raisePopup(popList)
 	}
 }

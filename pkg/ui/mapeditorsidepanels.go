@@ -93,8 +93,8 @@ type editorPanels struct {
 	// store row it floats in, the pointer's travel and whether a pull is in
 	// progress.
 	pull pullState
-	// reportRows is the list rows the report fits in the bottom panel.
-	reportRows int
+	// dockRows is the list rows the docked list fits in the bottom panel.
+	dockRows int
 }
 
 // pullState is a press held on a docked side panel's title row or on the
@@ -197,8 +197,9 @@ func (e *MapEditor) edgesOf() *edgesKeep {
 	for i := range sidePanels {
 		key.floats[i] = e.panelFloats(i)
 	}
-	if key.docks, key.check = e.reportCanDock(), e.checkShown(); key.docks {
-		key.rows, key.note = len(e.report.rows), e.report.note
+	d := e.listDock()
+	if key.docks, key.check = d != nil, e.checkShown(); key.docks {
+		key.rows, key.note = d.rows(e), d.note(e)
 	}
 	k := &e.edges
 	if !k.held || k.key != key {
@@ -240,7 +241,7 @@ func (e *MapEditor) panelsLaid(top int) (w [len(sidePanels)]int, open [len(sideP
 	}
 	if open[panelBottom] {
 		high := e.mapBottom(top) - top - mapLeastHeight
-		least := e.reportDockMinHeight(e.window.X - w[panelLeft])
+		least := e.dockMinHeight(e.window.X - w[panelLeft])
 		w[panelBottom] = min(e.panelSize(panelBottom, least), high)
 		if w[panelBottom] < least {
 			w[panelBottom], open[panelBottom] = e.panelStrip(panelBottom), false
@@ -321,7 +322,7 @@ func (e *MapEditor) controlPanelButtonRect(i int) (image.Rectangle, bool) {
 		s, ok = e.treeSpec()
 	case i == panelBottom:
 		s, ok = e.listSpec()
-		if !ok || !e.reportDocked() {
+		if !ok || !e.listDocked() {
 			s, ok = e.reportHintSpec()
 		}
 	}
@@ -375,7 +376,7 @@ func (e *MapEditor) showPanel(i int, show bool) bool {
 	if !show {
 		e.panels.floats[panelStoreRow(i)] = false
 		// The report minimized with its panel closes rather than float.
-		if i == panelBottom && e.reportDocked() {
+		if i == panelBottom && e.listDocked() {
 			e.leave(leaveReport)
 		}
 		s.Restored = false
@@ -733,24 +734,49 @@ func (e *MapEditor) panelOf(id editorPopupID) (int, bool) {
 	case popReport:
 		return panelBottom, e.window.X > 0
 	case popList:
-		return panelBottom, e.reportDocked()
+		return panelBottom, e.listDocked()
 	}
 	return 0, false
 }
 
-// reportDocked reports that the list popup shows the report in the restored
-// bottom panel. The script panel's arms keep their floating window.
-func (e *MapEditor) reportDocked() bool {
-	return e.reportCanDock() && e.panelOpen(panelBottom)
+// listDock is how a list window stands in the restored bottom panel in place
+// of its floating window.
+type listDock struct {
+	// now reports that what the list shows now docks; rows is how many rows it
+	// has.
+	now  func(e *MapEditor) bool
+	rows func(e *MapEditor) int
+	// titled reports that the list takes the panel's title, with note above
+	// its own notes, "" for none.
+	titled func(e *MapEditor) bool
+	note   func(e *MapEditor) string
 }
 
-func (e *MapEditor) reportCanDock() bool {
-	return e.listKind() == "report" && len(e.report.goals) == 0
+// reportDock docks the report; the script panel's arms keep their floating
+// window.
+var reportDock = listDock{
+	now:    func(e *MapEditor) bool { return len(e.report.goals) == 0 },
+	rows:   func(e *MapEditor) int { return len(e.report.rows) },
+	titled: (*MapEditor).checkShown,
+	note:   func(e *MapEditor) string { return e.report.note },
+}
+
+// listDock is the shown list's dock, nil for a list that keeps its window.
+func (e *MapEditor) listDock() *listDock {
+	if d := e.shownList().dock; d != nil && d.now(e) {
+		return d
+	}
+	return nil
+}
+
+// listDocked reports that the shown list stands in the restored bottom panel.
+func (e *MapEditor) listDocked() bool {
+	return e.listDock() != nil && e.panelOpen(panelBottom)
 }
 
 // reportHintSpec is the restored bottom panel's title and help without findings.
 func (e *MapEditor) reportHintSpec() (popupSpec, bool) {
-	if !e.panelOpen(panelBottom) || e.reportDocked() {
+	if !e.panelOpen(panelBottom) || e.listDocked() {
 		return popupSpec{}, false
 	}
 	return e.stripSpecOf(&e.strips[stripPanels+panelBottom], e.sidePanelRect(panelBottom), "hint", "", func() popupSpec {
@@ -759,10 +785,10 @@ func (e *MapEditor) reportHintSpec() (popupSpec, bool) {
 	}), true
 }
 
-func (e *MapEditor) reportDockMinHeight(width int) int {
+func (e *MapEditor) dockMinHeight(width int) int {
 	rows := popupMinRows
-	if e.reportCanDock() {
-		rows = min(rows, len(e.report.rows))
+	if d := e.listDock(); d != nil {
+		rows = min(rows, d.rows(e))
 	}
 	s := popupSpec{Width: width, ListRows: rows}
 	if rows > 0 {
@@ -772,11 +798,11 @@ func (e *MapEditor) reportDockMinHeight(width int) int {
 			s.Buttons = append(s.Buttons, b.label)
 		}
 	}
-	s = e.dockReportContent(s, width)
+	s = e.dockContent(s, width)
 	return max(sidePanels[panelBottom].least, layoutPopup(s, e.font, e.bodyFont()).Rect.Dy())
 }
 
-func (e *MapEditor) dockReportContent(s popupSpec, width int) popupSpec {
+func (e *MapEditor) dockContent(s popupSpec, width int) popupSpec {
 	if s.List != nil && s.List.Len() > 0 {
 		n := s.List.Len()
 		s.ListRows = min(s.ListRows, n)
@@ -785,28 +811,28 @@ func (e *MapEditor) dockReportContent(s popupSpec, width int) popupSpec {
 	} else {
 		s.List, s.ListRows = nil, 0
 	}
-	if e.reportCanDock() && e.checkShown() {
+	if d := e.listDock(); d != nil && d.titled(e) {
 		s.Title = e.word(sidePanels[panelBottom].titleWord)
-		outcome := editorTextLines(e.bodyFont(), e.report.note, e.noteTextWidth(width-2*popupPad))
-		if e.report.note == "" {
-			outcome = nil
+		var lines []string
+		if note := d.note(e); note != "" {
+			lines = editorTextLines(e.bodyFont(), note, e.noteTextWidth(width-2*popupPad))
 		}
-		e.insertNoteLines(&s, len(s.Notes)-s.NotesKeep, NoteInfo, e.word("editor.notes.report"), outcome)
-		s.NotesKeep += len(outcome)
+		e.insertNoteLines(&s, len(s.Notes)-s.NotesKeep, NoteInfo, e.word("editor.notes.report"), lines)
+		s.NotesKeep += len(lines)
 	}
 	return s
 }
 
-// dockReport is the report's list popup s in the bottom panel, its list
-// fitted to the panel's height.
-func (e *MapEditor) dockReport(s popupSpec) popupSpec {
+// dockList is the shown list's popup s in the bottom panel, its list fitted
+// to the panel's height.
+func (e *MapEditor) dockList(s popupSpec) popupSpec {
 	place := func(s popupSpec) popupSpec {
-		s = e.dockReportContent(s, e.sidePanelRect(panelBottom).Dx())
+		s = e.dockContent(s, e.sidePanelRect(panelBottom).Dx())
 		return e.inPanel(s, panelBottom)
 	}
 	s = place(s)
-	if n := layoutPopup(s, e.font, e.bodyFont()).ListRows; n != e.panels.reportRows {
-		e.panels.reportRows = n
+	if n := layoutPopup(s, e.font, e.bodyFont()).ListRows; n != e.panels.dockRows {
+		e.panels.dockRows = n
 		s = e.listViewport(e.listKeep.base)
 		s = place(s)
 	}
@@ -872,7 +898,7 @@ func (e *MapEditor) resizePanel(i int, d image.Point) {
 		w -= d.Y
 	}
 	if sidePanels[i].place == placeBottom {
-		least = e.reportDockMinHeight(e.window.X - shown[panelLeft])
+		least = e.dockMinHeight(e.window.X - shown[panelLeft])
 		top := e.chromeContentTop()
 		room = e.mapBottom(top) - top - mapLeastHeight
 	} else {

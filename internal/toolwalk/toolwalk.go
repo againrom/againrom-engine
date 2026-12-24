@@ -49,21 +49,21 @@ type TownWalk struct {
 	Mercenary bool
 	// Shop makes a town without a shop an error.
 	Shop bool
-	// Fresh opens the started campaign's town with no mission finished.
-	Fresh bool
+}
+
+// ArriveTown opens the town the campaign started in, with no mission finished.
+func ArriveTown(f *game.FrontEnd) error {
+	if f.Town == nil {
+		return fmt.Errorf("the front end started with no town")
+	}
+	f.Town.Arrive()
+	return nil
 }
 
 // OpenTown finishes the first campaign mission whose successor the registry
 // marks as offering the town. It never plays the mission: FinishMission
 // applies its declared outcome.
 func OpenTown(f *game.FrontEnd, walk TownWalk) (int, error) {
-	if walk.Fresh {
-		if f.Town == nil {
-			return 0, fmt.Errorf("the front end started with no town")
-		}
-		f.Town.Arrive()
-		return 0, nil
-	}
 	party := f.NextParty()
 	if walk.Mercenary {
 		if target, ok := mercenaryTownTarget(f.Campaign.Value()); ok {

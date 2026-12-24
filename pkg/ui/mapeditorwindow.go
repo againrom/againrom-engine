@@ -794,7 +794,9 @@ type listWindow struct {
 	body    func(e *MapEditor, s *popupSpec, m *Picker)
 	buttons func(e *MapEditor, add buttonAdder)
 	natural bool
-	spec    func(e *MapEditor) popupSpec
+	// dock, when set, stands the list in the restored bottom panel.
+	dock *listDock
+	spec func(e *MapEditor) popupSpec
 	// title stands for word, bar is the window's bar entry and empty the
 	// notes of a palette that holds nothing.
 	title, bar func(e *MapEditor) string
@@ -869,7 +871,7 @@ func init() {
 			add("open", e.word("editor.button.open"), false, e.catalogOpen)
 			add("file", e.word("editor.button.file"), false, e.askOpenAny)
 		}},
-		"report": {word: "editor.side.report", leave: leaveReport, natural: true, rows: (*MapEditor).reportListRows,
+		"report": {word: "editor.side.report", leave: leaveReport, natural: true, dock: &reportDock, rows: (*MapEditor).reportListRows,
 			choose: func(e *MapEditor, n int, _ bool) { e.selectFinding(n) },
 			body:   (*MapEditor).reportBody, buttons: (*MapEditor).reportButtons, foot: (*MapEditor).reportFoot,
 			title: (*MapEditor).reportTitle, bar: (*MapEditor).reportBar},
@@ -1128,8 +1130,8 @@ func (e *MapEditor) syncList(kind string, window int) *Picker {
 
 // listWindow is how many rows the list popup shows at this window size.
 func (e *MapEditor) listWindow() int {
-	if e.reportDocked() && e.panels.reportRows > 0 {
-		return e.panels.reportRows
+	if e.listDocked() && e.panels.dockRows > 0 {
+		return e.panels.dockRows
 	}
 	if p := e.places[popList]; p.size != (image.Point{}) && p.fit > 0 {
 		return p.fit
@@ -1175,7 +1177,7 @@ func (e *MapEditor) listSpecBase() (popupSpec, bool) {
 	if w.rows != nil && (w.listed == nil || w.listed(e)) {
 		m = e.syncList(kind, e.listWindow())
 	}
-	natural := w.natural && !e.reportDocked()
+	natural := w.natural && !e.listDocked()
 	s := popupSpec{Title: e.listTitle(kind), At: e.keptCorner(popList), Bounds: e.popupBounds(), Room: e.mapArea(), List: m, ListRows: e.listWindow(), NoteInk: editorPaper}
 	if !natural {
 		s.Width = e.popupWide(popList, 400)
@@ -1209,7 +1211,7 @@ func (e *MapEditor) reportBody(s *popupSpec, m *Picker) {
 		s.ListAside = 84
 		s.Acts.First = func(c popupPress) bool { return e.goalPress(c.at) }
 		s.TitleHelp = e.word("editor.arms.hint")
-	case e.reportDocked():
+	case e.listDocked():
 		e.addFindingNotes(s)
 		if e.report.hint != "" {
 			e.addNote(s, NoteHint, e.word("editor.notes.report"), e.report.hint, 0)
@@ -1335,7 +1337,7 @@ func (e *MapEditor) listViewport(s popupSpec) popupSpec {
 		g.Top = *g.TopAt
 		s.Grid = &g
 	}
-	if m != nil && (e.places[popList].size != (image.Point{}) || e.reportDocked()) {
+	if m != nil && (e.places[popList].size != (image.Point{}) || e.listDocked()) {
 		s.ListRows = e.listWindow()
 		m.SetRowLimit(max(s.ListRows, pickerVisible)).SetWindow(s.ListRows)
 	}
@@ -1350,7 +1352,7 @@ func (e *MapEditor) listViewport(s popupSpec) popupSpec {
 		top, n := m.Visible()
 		s.Notes[len(s.Notes)-1] = fmt.Sprintf(e.word("editor.list.counter"), top+1, top+n, m.Len())
 	}
-	if w.natural && !e.reportDocked() {
+	if w.natural && !e.listDocked() {
 		e.fitListPopupWidth(popList, &s)
 		if w.foot != nil {
 			w.foot(e, &s)
@@ -1398,9 +1400,9 @@ func (e *MapEditor) continuedLine(line string, width int) string {
 }
 
 // noteWidth is the width the list popup's note lines wrap at: the popup's,
-// or while the report stands in the bottom panel the panel's width.
+// or while the list stands in the bottom panel the panel's width.
 func (e *MapEditor) noteWidth(popupWidth int) int {
-	if e.reportDocked() {
+	if e.listDocked() {
 		popupWidth = e.sidePanelRect(panelBottom).Dx()
 	}
 	return reportNoteWidth(popupWidth)
@@ -2601,7 +2603,7 @@ func (e *MapEditor) chromeHitBuilt(p image.Point) editorPopupID {
 	for _, id := range slices.Backward(stack[:]) {
 		switch id {
 		case popList:
-			if listOK && !e.reportDocked() && p.In(layoutPopup(list, e.font, e.bodyFont()).Rect) {
+			if listOK && !e.listDocked() && p.In(layoutPopup(list, e.font, e.bodyFont()).Rect) {
 				return popList
 			}
 		case popObject:
@@ -2630,7 +2632,7 @@ func (e *MapEditor) chromeHitBuilt(p image.Point) editorPopupID {
 		return popTree
 	}
 	if p.In(e.sidePanelRect(panelBottom)) {
-		if listOK && e.reportDocked() {
+		if listOK && e.listDocked() {
 			return popList
 		}
 		return popReport

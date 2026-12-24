@@ -332,7 +332,7 @@ func startMissionFromWith(m *alm.Map, addr string, n int, t *mapload.Table, diff
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", addr, err)
 	}
-	ms.bindSackDocuments()
+	setPartyWords(partyBuilt, ms.World, ms.Party, ms.Start.IDs, false)
 	return ms, nil
 }
 
@@ -346,13 +346,6 @@ func (ms *Mission) bindScript(t *mapload.Table, refs mapload.ScriptRefs) (*sim.S
 	ms.secondGroups = rep.SecondGroups
 	ms.OmittedActions, ms.OmittedChecks = rep.OmittedActions, rep.OmittedChecks
 	return s, nil
-}
-
-// bindSackDocuments names the starting hero of the mission's party as the
-// holder of the quest documents a sack pick-up takes. The build calls it, and
-// so does a load that replaces the party.
-func (ms *Mission) bindSackDocuments() {
-	ms.World.SetSackDocuments(questDocuments(ms.Party, ms.Start.IDs))
 }
 
 // scriptRecordSource supplies the four record tables of a script reference

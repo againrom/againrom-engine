@@ -412,29 +412,68 @@ type questCardKey struct {
 	smooth     bool
 }
 
-// questCardPresent is the QUESTS card and its top-left corner in frame
-// pixels, or false while no quest is open or the viewer has no font. It is
-// one popup kind with the mission tip, composed by the tip panel's builder
-// and painted among the map view's children over the message lines
-// (R2-ENGINE-4179, MENU-241).
+// keyCard is one card the QUESTS key hides and shows on the map: its corner in
+// frame pixels, whether it holds anything, its picture and its texts, which
+// the headless list gives under place.
+type keyCard struct {
+	place string
+	at    image.Point
+	holds func(v *Viewer) bool
+	// plaque reports a line the key shows where no card holds anything.
+	plaque  func(v *Viewer) bool
+	picture func(v *Viewer, key questCardKey) *image.RGBA
+	texts   func(v *Viewer) []string
+}
+
+// keyCards are the cards; the first that holds something stands on the map.
+var keyCards = []keyCard{
+	{place: "score", at: scorePanel.Min,
+		holds:  func(v *Viewer) bool { return v.score.Title != "" },
+		plaque: func(*Viewer) bool { return false },
+		picture: func(v *Viewer, key questCardKey) *image.RGBA {
+			return v.score.card(key.card, key.art, v.inkShade)
+		},
+		texts: func(v *Viewer) []string { return v.score.texts() }},
+	{place: "quest", at: image.Pt(messageOriginX, questPanelTop),
+		holds:  func(v *Viewer) bool { return len(v.quests.lines) != 0 },
+		plaque: func(v *Viewer) bool { return v.quests.none != "" },
+		picture: func(v *Viewer, key questCardKey) *image.RGBA {
+			return v.quests.card(key.card, key.art, v.questMark, v.questTick, v.questCross)
+		},
+		texts: func(v *Viewer) []string { return v.quests.texts() }},
+}
+
+// shownKeyCard is the card this frame draws, if any. A card that holds
+// something shows until the key hides it, a plaque only once the key asks.
+func (v *Viewer) shownKeyCard() (keyCard, bool) {
+	for _, c := range keyCards {
+		if c.holds(v) {
+			return c, !v.questsFlip
+		}
+	}
+	for _, c := range keyCards {
+		if c.plaque(v) {
+			return c, v.questsFlip
+		}
+	}
+	return keyCard{}, false
+}
+
+// questCardPresent is the QUESTS key's card and its top-left corner in frame
+// pixels, or false while none shows or the viewer has no font. It is one popup
+// kind with the mission tip, composed by the tip panel's builder and painted
+// among the map view's children over the message lines (R2-ENGINE-4179,
+// MENU-241).
 func (v *Viewer) questCardPresent() (*image.RGBA, image.Point, bool) {
-	if v.font == nil || !v.questsShown() {
+	c, shown := v.shownKeyCard()
+	if v.font == nil || !shown {
 		return nil, image.Point{}, false
 	}
 	key := questCardKey{v.questSerial, v.questsFlip, v.font, v.cardFont(), v.mtip.dress.Art, v.textSmoothingEnabled}
 	pic := v.questCard.present(key, func() (pic, blit *image.RGBA, calls []text.DrawCall) {
-		return glyphPicture(key.smooth, func() *image.RGBA {
-			if v.score.shown() {
-				return v.score.card(key.card, key.art, v.inkShade)
-			}
-			return v.quests.card(key.card, key.art, v.questMark, v.questTick, v.questCross)
-		})
+		return glyphPicture(key.smooth, func() *image.RGBA { return c.picture(v, key) })
 	})
-	at := image.Pt(messageOriginX, questPanelTop)
-	if v.score.shown() {
-		at = scorePanel.Min
-	}
-	return pic, at, pic != nil
+	return pic, c.at, pic != nil
 }
 
 // QuestCard is the QUESTS card as this frame draws it and its top-left corner
@@ -495,24 +534,29 @@ func (v *Viewer) SetQuestsNone(s string) {
 	}
 }
 
-// ToggleQuests shows the QUESTS card, or hides it while it shows. A card with
-// quests shows by default; with none it shows only once toggled.
 // SetQuestCardMode says whether the map has the QUESTS card; it decides what
 // the W key does (the mission key table, rows asking for a card).
 func (v *Viewer) SetQuestCardMode(on bool) { v.questCardMode = on }
 
+// ToggleQuests shows the QUESTS key's card, or hides it while it shows.
 func (v *Viewer) ToggleQuests() { v.questsFlip = !v.questsFlip }
 
-// questsShown reports whether the QUESTS card draws this frame.
+// questsShown reports whether the QUESTS key's card draws this frame.
 func (v *Viewer) questsShown() bool {
-	if len(v.quests.lines) == 0 && !v.score.shown() {
-		return v.questsFlip && v.quests.none != ""
-	}
-	return !v.questsFlip
+	_, shown := v.shownKeyCard()
+	return shown
 }
 
 // Quests is the QUESTS panel's title and texts; no texts while none shows.
 func (v *Viewer) Quests() (string, []string) { return v.quests.title, slices.Clone(v.quests.lines) }
+
+// texts are the card's title and its quests, or the plaque's line.
+func (q questPanel) texts() []string {
+	if len(q.lines) == 0 {
+		return []string{q.title, q.none}
+	}
+	return append([]string{q.title}, q.lines...)
+}
 
 // questLines are texts wrapped to width and each line spread over it, the last included, from
 // at, one line every pitch, as a quest's line draws on the QUESTS panel and

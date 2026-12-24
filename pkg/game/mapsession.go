@@ -352,11 +352,11 @@ func (f *FrontEnd) storedParty(c storedCharacter) []mapload.PartyMember {
 // places the party at its drop list (DIV-5246); the map is no campaign
 // mission, so it advances, hires and saves nothing (DIV-5249).
 func (f *FrontEnd) sessionOpener(s *mapSession) (ui.MapOpener, error) {
-	party, purse := s.party, s.purse
+	party := s.party
 	if s.net != nil {
-		party, purse = s.net.startParty()
+		party = s.net.startParty()
 	}
-	open, err := f.prepareFreshGame(missionRequest{party: party, initialPurse: &purse, fill: sessionEntry(s)}, 0)
+	open, err := f.prepareFreshGame(missionRequest{party: party, fill: sessionEntry(s)}, 0)
 	if err != nil || open == nil {
 		return open, err
 	}

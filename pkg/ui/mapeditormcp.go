@@ -377,7 +377,7 @@ func (e *MapEditor) serverShown() bool { return e.report.open && e.report.corner
 // drawn over the MCP server connection window: Esc closes that window first.
 func (e *MapEditor) serverCovered() bool {
 	for _, id := range e.popupStack() {
-		if id == popList && e.reportDocked() {
+		if id == popList && e.listDocked() {
 			continue
 		}
 		if _, ok := e.popupLayoutOf(id); ok {

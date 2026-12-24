@@ -508,24 +508,24 @@ func (p *PersistenceContext) openGameOptions(mw *mapWorld, slot uint32, incoming
 	return nil
 }
 
-// applyNetGameOptions sets each player's stored options on a network
-// session's world once its local slot is known: the local player's as at a
-// fresh door, the other's through the world alone.
-func (p *PersistenceContext) applyNetGameOptions(mw *mapWorld, party []mapload.PartyMember, own, other netOptions, otherSlot uint32) error {
-	owned := func(slot uint32) (members []mapload.PartyMember) {
-		for _, m := range party {
-			if mapload.MemberOwner(m) == slot {
-				members = append(members, m)
-			}
+// seatPlayerOptions sets each player's stored options on a network session's
+// world, whose local slot is known: the local player's as at a fresh door,
+// another's through the world alone and only where he has a party.
+func seatPlayerOptions(c carrierSeat) error {
+	for _, s := range c.r.fill.seats {
+		var party []mapload.PartyMember
+		if c.ms != nil {
+			party, _ = partyOf(c.ms, s.slot)
 		}
-		return members
-	}
-	if len(owned(otherSlot)) != 0 {
-		if err := p.openGameOptions(mw, otherSlot, owned(otherSlot), other.Values, other.Present, false); err != nil {
+		local := s.slot == c.mw.localSlot
+		if !local && len(party) == 0 {
+			continue
+		}
+		if err := c.profile.openGameOptions(c.mw, s.slot, party, s.options.Values, s.options.Present, local); err != nil {
 			return err
 		}
 	}
-	return p.openGameOptions(mw, mw.localSlot, owned(mw.localSlot), own.Values, own.Present, true)
+	return nil
 }
 
 func (p *PersistenceContext) ensureGameOptionApplication(mw *mapWorld) {
