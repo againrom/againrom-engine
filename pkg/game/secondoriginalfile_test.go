@@ -134,6 +134,7 @@ type secondOriginalHero struct {
 	townDone, timer uint8
 	identity        uint32
 	unnamed         [2]byte // UD4 40 and 41, which no rule sets
+	typeID          uint16  // zero is the fighter hero's
 }
 
 // human writes the second game's Human: Unit with its 184-byte sixth raw
@@ -144,6 +145,9 @@ func (s *secondStream) human(h secondOriginalHero) {
 	at := len(s.b)
 	s.token(1, h.defRow, h.mapUnitID, 0, h.key)
 	binary.LittleEndian.PutUint16(s.b[at+18:], uint16(sim.HeroTypeID(false, false)))
+	if h.typeID != 0 {
+		binary.LittleEndian.PutUint16(s.b[at+18:], h.typeID)
+	}
 	// The cell, then the previous cell.
 	copy(s.b[at:], []byte{h.cell[0], h.cell[1], h.cell[0], h.cell[1]})
 	s.u32(0) // no effects

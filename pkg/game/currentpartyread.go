@@ -221,6 +221,9 @@ func (p currentPartyMember) restoreFromState(state *currentPartyState, t *maploa
 	}
 	if c.Class != "Unit" {
 		out.Name = c.Name
+		if out.Name == "" {
+			out.Name = companionLine(out.CompanionNPC, t)
+		}
 		out.Profile.Fighter = c.Basis.Human.Fighter
 		out.Profile.Rider = data.RiderTypeID(int32(c.Basis.Human.TypeID))
 		out.Profile.Female = t != nil && t.ClassStatCaps && data.FemaleTypeID(int32(c.Basis.Human.TypeID))

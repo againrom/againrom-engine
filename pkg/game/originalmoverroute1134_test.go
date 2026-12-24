@@ -73,7 +73,8 @@ func archiveMotionsForAudit(w *sim.World) map[uint16]sim.SavedActorMotion {
 
 // archiveActorsForAudit keys a file's own decoded actor graph by archive
 // index, restricted to the actors LOAD constructs as entities
-// (ownsOriginalEntity): living, stage-1 dying and current, never terminal.
+// (ownsOriginalEntity): living, struck, stage-1 dying and current, never
+// terminal.
 // Each gets a source binding and a saved motion, so this is the population
 // exportOriginalMoverRoutes writes back. A stage-1 dying actor keeps its
 // stored state and binds at LOAD (DIV-1003, SAV-DEADLOAD-126).
@@ -126,15 +127,18 @@ func TestArchiveActorsForAuditKeepsTheEntitiesLoadBuilds(t *testing.T) {
 		{Actor: sav.Actor{RuntimeID: 5, Stage: 1, HP: 0}, TerminalActor: true, ArchiveIndex: 5},
 		{Actor: sav.Actor{RuntimeID: 6, Stage: 4, HP: -30}, CurrentEntity: true, ArchiveIndex: 6},
 		{Actor: sav.Actor{HP: 10}, ArchiveIndex: 7},
+		{Actor: sav.Actor{RuntimeID: 8, HP: -10}, ArchiveIndex: 8},
+		{Actor: sav.Actor{RuntimeID: 9, HP: -10}, DeadList: true, ArchiveIndex: 9},
 	}}
 	var got []uint16
 	for archiveIndex := range archiveActorsForAudit(graph) {
 		got = append(got, archiveIndex)
 	}
 	slices.Sort(got)
-	// Living, both stage-1 dying records and the current one; the stage-3
-	// corpse, the terminal record and the record without a runtime ID stay out.
-	if want := []uint16{1, 2, 3, 6}; !slices.Equal(got, want) {
+	// Living, both stage-1 dying records, the current one and the one struck
+	// before his fall; the stage-3 corpse, the terminal record, the record
+	// without a runtime ID and the dead list's own stay out.
+	if want := []uint16{1, 2, 3, 6, 8}; !slices.Equal(got, want) {
 		t.Fatalf("archiveActorsForAudit kept %v, want %v", got, want)
 	}
 }

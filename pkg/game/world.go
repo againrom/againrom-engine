@@ -229,6 +229,11 @@ type mapWorld struct {
 	// world resumed from its bytes needs nothing of it.
 	groupTag uint32
 
+	// pressEnded reports that a frame has begun since the last queued order, so
+	// the next one is another press even while a paused queue still holds the
+	// last (SESS-PAUSE-020). Nothing saved or hashed reads it.
+	pressEnded bool
+
 	// collectPress is the members of the collect key press being dispatched
 	// (grab). The press's calls are one synchronous walk, so nothing saved or
 	// hashed reads it.
@@ -2496,6 +2501,7 @@ func (mw *mapWorld) deterministicFrame() {
 }
 
 func (mw *mapWorld) frameAdvance(advance func()) {
+	mw.pressEnded = true
 	mw.refreshInventorySelection()
 	mw.observeWeapons()
 	mw.advanceWeaponSwaps()
@@ -3692,8 +3698,8 @@ func (mw *mapWorld) march(entity uint32, patrol bool, x, y int) {
 // own rule, now asked of the kind as well as of the cell. A key press emits one
 // command per selected unit, all of the same kind and all naming the same two
 // numbers, so a command joins the group being assembled exactly when that group
-// already has a member OF THIS KIND, names the same pair, and does not already
-// name this entity. Anything else is a second press, and a second press is a
+// already has a member OF THIS KIND, names the same pair, does not already name
+// this entity, and no frame began in between. Anything else is a second press, and a second press is a
 // second order.
 //
 // Asking the kind is what keeps a stance press and a move press in one frame
@@ -3709,9 +3715,10 @@ func (mw *mapWorld) march(entity uint32, patrol bool, x, y int) {
 func (mw *mapWorld) queueGroup(build func(tag uint32) sim.Command) {
 	probe := build(0)
 	id := probe.Entity
-	if !mw.joinsGroup(probe.Kind, mw.groupTag, id, probe.X, probe.Y) {
+	if mw.pressEnded || !mw.joinsGroup(probe.Kind, mw.groupTag, id, probe.X, probe.Y) {
 		mw.groupTag++
 	}
+	mw.pressEnded = false
 	mw.pending, mw.commanded[id] = append(mw.pending, build(mw.groupTag)), true
 }
 

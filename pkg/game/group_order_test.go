@@ -441,6 +441,34 @@ func grouped(cmds []sim.Command) []sim.Command {
 	return out
 }
 
+// Two units sent one after another to one cell while the game is paused are two
+// orders, each to the cell itself, not one group order round it
+// (SESS-PAUSE-020). A selection sent by one press stays one order.
+func TestPausedPressesOnOneCellAreSeparateOrders(t *testing.T) {
+	mw := groupDriver(t)
+	mw.stopped = true
+	press := func(ids ...uint32) uint32 {
+		mw.deterministicFrame()
+		n := len(mw.pending)
+		for _, id := range ids {
+			mw.enqueue(id, groupTargetX, groupTargetY)
+		}
+		if len(mw.pending) != n+len(ids) {
+			t.Fatalf("the queue holds %d orders after a press of %d, want %d", len(mw.pending), len(ids), n+len(ids))
+		}
+		for _, c := range mw.pending[n:] {
+			if c.Group != mw.pending[n].Group {
+				t.Errorf("one press opened the orders %d and %d", mw.pending[n].Group, c.Group)
+			}
+		}
+		return mw.pending[n].Group
+	}
+	first, second, third := press(groupIDs[0]), press(groupIDs[1]), press(groupIDs[2:]...)
+	if first == second || second == third || first == third {
+		t.Errorf("three paused presses carry the orders %d, %d and %d, want three", first, second, third)
+	}
+}
+
 // TestOnePressIsOneGroupOrderAndTwoPressesAreTwo pins the click boundary the
 // queue derives, which is the one piece of this seam that is not a single
 // statement.

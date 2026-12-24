@@ -348,7 +348,7 @@ func currentActorGraph(players []*Record, current []uint16, dead ...[]*Record) (
 		if err != nil {
 			return SavedActorGraph{}, err
 		}
-		if !actor.Dead() || actor.Dying() || entry.CurrentEntity {
+		if !actor.Dead() || actor.Dying() || actor.Struck() && !entry.DeadList || entry.CurrentEntity {
 			entry.Character, err = actorCharacter(record)
 			if err != nil {
 				return SavedActorGraph{}, err

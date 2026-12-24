@@ -335,6 +335,43 @@ func identityMissionRecord() secondOriginalHero {
 	return h
 }
 
+// An original mission file saved between the killing blow and the hero's next
+// step opens, and so does its SAVE: he falls and the mission is lost
+// (HERO-DEATH-026, R2-ENGINE-6233). A hire of that file is named by the word
+// of its own record, not by its map unit number (R2-ENGINE-915).
+func TestSecondMissionFileWithStruckHeroAndHireLoads(t *testing.T) {
+	hero, hire := secondMissionFixtureHero(), identityMissionRecord()
+	hero.stats[sav.StatHealth] = 0xfff6
+	hire.identity, hire.typeID, hire.mapUnitID = 1, 15, 126
+	raw := labelledContainer(sav.SecondGame.Magic, "mission", secondSavedPartyOf(30, 44, []secondOriginalHero{hero, hire}, true, 0, nil),
+		append(secondMissionStore(4, 0, -1), secondSavedTail(0, [2]uint32{30, placeMission})...))
+	for _, name := range []string{"the original file", "the SAVE"} {
+		f, app := identityMissionLoadOf(t, secondMissionContent{font: true, mission: 30}, raw)
+		mw := f.live
+		if mw == nil || len(mw.mission.ids) == 0 {
+			t.Fatalf("%s: no mission opened", name)
+		}
+		if e, ok := mw.world.Entity(mw.mission.ids[0]); !ok || e.Alive() || e.HP > -10 {
+			t.Fatalf("%s: the hero stands at health %d, want fallen at -10", name, e.HP)
+		}
+		k := slices.IndexFunc(mw.world.Entities(), func(e sim.Entity) bool { return e.MapUnitID == 126 })
+		if k < 0 {
+			t.Fatalf("%s: the hire is gone", name)
+		}
+		if word, ok := mw.npcWord(mw.world.Entities()[k].ID); !ok || word != 1 {
+			t.Fatalf("%s: the hire's word is %d (%t), want 1", name, word, ok)
+		}
+		if name == "the original file" {
+			raw = secondPageSave(t, f, app)
+			continue
+		}
+		missionSteps(mw, 4)
+		if mw.mission.outcome != sim.OutcomeLost {
+			t.Fatalf("the fall of the hero left outcome %v, want lost", mw.mission.outcome)
+		}
+	}
+}
+
 // identityMissionLoad LOADs an original mission 30 file holding the hero
 // and identity 22 into a second-game front whose Humans hold the identity
 // rows.

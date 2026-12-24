@@ -56,9 +56,10 @@ func (r *originalActorRegistry) numbered() map[uint16]sim.EntityID {
 }
 
 // ownsOriginalEntity reports whether a source actor is constructed as an
-// Entity: living, dying, or explicitly current, and never a current terminal.
+// Entity: living, struck in a Player's list, dying, or explicitly current, and
+// never a current terminal.
 func ownsOriginalEntity(actor sav.ActorRecord) bool {
-	return !actor.TerminalActor && (!actor.Dead() || actor.Dying() || actor.CurrentEntity)
+	return !actor.TerminalActor && (!actor.Dead() || actor.Struck() && !actor.DeadList || actor.Dying() || actor.CurrentEntity)
 }
 
 // planOriginalActors is a detached admission plan. Existing ALM IDs retain the
@@ -438,7 +439,8 @@ func admitOriginalActorRegistry(ms *Mission, registry *originalActorRegistry, ta
 		if a.CurrentEntity && !a.Dying() && !e.Alive() && !healthOnly[binding.ID] {
 			e.Decay, e.Dwell = sim.DecayFallen, 0
 		}
-		if healthOnly[binding.ID] {
+		// A struck actor of the original falls in his own first step.
+		if healthOnly[binding.ID] || !a.CurrentEntity && a.Struck() {
 			e.CheatKilled, e.Decay, e.Dwell = true, sim.DecayNone, 0
 		}
 		e.Reach, e.AttackCharge, e.AttackRelax = basis.Reach, int32(basis.AttackCharge), int32(basis.AttackRelax)

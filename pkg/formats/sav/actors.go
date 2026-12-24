@@ -33,7 +33,13 @@ func (a Actor) Dead() bool { return a.RuntimeID == 0 || a.Stage != 0 || a.HP <= 
 // Dying names the first dying stage while the actor still belongs to a
 // Player list. This is distinct from the top-level dead manager. The stage
 // and health remain independent stored values (SAV-DEADLOAD-126/128).
-func (a Actor) Dying() bool  { return a.RuntimeID != 0 && a.Stage == 1 && a.HP <= 0 }
+func (a Actor) Dying() bool { return a.RuntimeID != 0 && a.Stage == 1 && a.HP <= 0 }
+
+// Struck names an actor at health 0 or below that no step of his has made fall
+// yet: a SAVE between the blow and that step keeps stage 0 (HERO-DEATH-026,
+// R2-ENGINE-6233).
+func (a Actor) Struck() bool { return a.RuntimeID != 0 && a.Stage == 0 && a.HP <= 0 }
+
 func (a Actor) Row() int     { return int(a.Cell >> 8) }
 func (a Actor) Col() int     { return int(a.Cell & 0xff) }
 func (a Actor) AtRest() bool { return a.FineX == restFine && a.FineY == restFine }

@@ -1,6 +1,8 @@
 package game
 
 import (
+	"slices"
+
 	"againrom/pkg/data"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -38,6 +40,15 @@ func secondGameNPCKeys(ms *Mission, table *mapload.Table) map[sim.EntityID]uint1
 			key = mapload.PersonNPCWord(params[slot])
 		}
 		keys[placed.id] = key
+	}
+	// A loaded person's own record holds his word. The number of a map unit he
+	// carries may be another person's: a hire keeps a stale one
+	// (R2-SESSION-352, R2-ENGINE-915). The party answers by its own identities.
+	for _, e := range ms.World.Entities() {
+		word := mapload.RecordKindWord(e.SourceBinding.DisplayBacking)
+		if e.SourceBinding.ActorClass() == 2 && word != 0 && !slices.Contains(ms.Start.IDs, e.ID) {
+			keys[e.ID] = word
+		}
 	}
 	return keys
 }

@@ -241,8 +241,8 @@ func restorePartyCharacters(chars []sav.Character, err error, fresh []mapload.Pa
 		if id, ok := originalPartyIdentity(c, t); ok {
 			out[i].CompanionNPC, out[i].ID = id, (mapload.Membership{Kind: mapload.CompanionMember, Identity: id}).ID(0)
 			out[i].OwnName = out[i].Name != ""
-			if !out[i].OwnName && id-1 < len(t.NPCNames) {
-				out[i].Name = t.NPCNames[id-1]
+			if !out[i].OwnName {
+				out[i].Name = companionLine(id, t)
 			}
 		}
 	}
@@ -289,6 +289,15 @@ func persistentOriginalCharacter(c sav.Character, t *mapload.Table) bool {
 	}
 	_, ok := originalMercenaryType(c, t)
 	return ok
+}
+
+// companionLine is the npcnames line of companion identity id, the name shown
+// for one whose record stores none, and "" for no such line.
+func companionLine(id int, t *mapload.Table) string {
+	if t == nil || id < 1 || id > len(t.NPCNames) {
+		return ""
+	}
+	return t.NPCNames[id-1]
 }
 
 // originalPartyIdentity is the party identity a saved companion carries in

@@ -64,6 +64,11 @@ func TestSecondCompanionKeepsTheStoredOwnName(t *testing.T) {
 					raw = withoutEngineDocument(t, raw)
 				}
 				f, app := identityMissionLoadOf(t, c, raw)
+				party := f.live.mission.party
+				k := slices.IndexFunc(party, func(m mapload.PartyMember) bool { return m.CompanionNPC == 22 })
+				if k < 0 || party[k].Name != "Igles" || f.live.shownName(f.live.mission.ids[k]) != "Igles" {
+					t.Fatalf("%s: the mission's party %v does not show Igles", name, party)
+				}
 				raw = secondPageSave(t, f, app)
 				checkCompanionName(t, name, f, raw, own)
 			}

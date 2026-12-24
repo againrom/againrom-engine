@@ -129,6 +129,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [Starter] The starter no longer loses its settings when it is stopped in the middle of saving them.
 - [BASE] In a network game your units now answer an order as fast as the connection allows: in about a sixth of a second over a good one. Before, every order took about 0.6 seconds; over a bad connection it still does. The game adapts by itself.
 - [BASE] A fallen hero in a network game can no longer be lost when his return fails: his body stays and you can ask again.
+- [BASE] Units you send one after another to the same place while the game is paused now each go to that place. Before, they went as one group and stopped beside it.
+- [ROM2] A companion such as Igles keeps his name after you load a save made inside a mission. Before, his card named only his trade, such as a swordsman.
+- [BASE] A save the original made at the moment your hero was struck down now opens. Before, it was refused.
+- [ROM2] A hired fighter in a mission is shown as a mercenary after a load, as in the original. Before, the card could name a peasant or a crossbowman.
 - [BASE] In a network game the host can turn to another map and back while a map is being sent: it is sent again. Before, it never came and the host could not start it.
 
 ### For map makers and modders
