@@ -425,6 +425,7 @@ modder or developer can notice gets no entry.
 - [BASE] A map script can now give an item to a unit whose body is long gone, find it there and take it back, as in the original.
 - [BASE] The file update.lst in the game folder now also makes sounds and speech be read from the folder.
 - [BASE] The map editor always saves: it asks nothing, lists the errors after the save, and work that cannot be written in its place goes into a recovery copy it names. The top bar always shows whether the work is saved. Before, one error, a file changed on the disk or a Save as into the open mod refused every later save.
+- [BASE] The map editor now keeps a recovery copy of unsaved work every five minutes, and after a crash or a power cut the next start offers to open it. Before, the work since the last save was lost.
 
 ### For developers
 

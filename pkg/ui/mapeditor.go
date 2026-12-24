@@ -496,6 +496,7 @@ type MapEditor struct {
 	openMaps                    []*openMap            // the open maps in tab order, while a second one was opened; the shown one's entry is filled when it is left
 	shownMap                    int                   // the place of the map shown in openMaps
 	leaveQueue                  []*InspectionDocument // the maps the unsaved-changes question still asks about
+	clock                       clockState
 	editorChrome
 }
 
@@ -905,6 +906,9 @@ func (e *MapEditor) Pointer(in Input, now time.Time) {
 // on screen and the open maps stay open.
 func (e *MapEditor) Update() error {
 	err := e.updateFrame()
+	if err == ebiten.Termination {
+		e.clockEnd()
+	}
 	if err == nil || err == ebiten.Termination {
 		return err
 	}
@@ -923,6 +927,7 @@ func (e *MapEditor) updateFrame() error {
 	if e.exitAsked {
 		return ebiten.Termination
 	}
+	e.clockTick()
 	e.deferSaves = true
 	defer func() { e.deferSaves = false }()
 	if ran, err := e.runDeferredSave(); ran {
@@ -1532,7 +1537,7 @@ func (e *MapEditor) Run() error {
 	ebiten.SetWindowClosingHandled(true)
 	ebiten.SetWindowTitle("Againrom Map Editor")
 	widgetkit.ApplyWindowRow(EditorWindow)
-	g, closeLog := editorGameFor(&frameGuard{game: e, rescue: e.rescueWork}, e.frameLog)
+	g, closeLog := editorGameFor(e.Guarded(), e.frameLog)
 	defer closeLog()
 	return ebiten.RunGame(g)
 }
@@ -1571,18 +1576,7 @@ func (g *frameGuard) catch(r any) {
 // rescueWork writes the recovery copy of the unsaved work and answers a line
 // that names it; empty with nothing unsaved.
 func (e *MapEditor) rescueWork() string {
-	var edits InspectionEdits
-	dirty := false
-	for _, d := range e.openDocs() {
-		dirty = dirty || mapDirty(d) || d.Edits != nil && d.Edits.Dirty()
-	}
-	if e.doc != nil {
-		edits = e.doc.Edits
-	} else if e.modHost != nil {
-		if h, ok := e.modHost().(InspectionEdits); ok {
-			edits, dirty = h, h.Dirty()
-		}
-	}
+	edits, dirty := e.recoveryEdits()
 	h, ok := Seam[InspectionRecovery](edits)
 	if !ok || !dirty {
 		return ""

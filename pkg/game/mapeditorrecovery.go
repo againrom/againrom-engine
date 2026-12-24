@@ -62,16 +62,17 @@ func (s *mapInspectionEdits) settleSave(target string, err error) (string, error
 	return "", &ui.RecoveredSave{Cause: err, Copy: at, Text: fmt.Sprintf(x.word("editor.save.recovered"), why, at)}
 }
 
-// followSaveAs makes the project hold the open map at target, a new file in
-// the open mod's folder: the next save writes there, and the file the map
-// was opened from keeps what the disk has.
+// followSaveAs makes the project hold the open map at target, a new file: in
+// the open mod's folder, or outside it, where the mod no longer holds the
+// map. The next save writes there, and the file the map was opened from keeps
+// what the disk has.
 func (s *mapInspectionEdits) followSaveAs(target string) {
 	m := s.inspector.mod
 	if m == nil || s.workspace == nil || s.workspace.Project == nil {
 		return
 	}
 	rel, own := m.pathIn(target), s.workspace.Project.ownMap()
-	if rel == "" || own == "" || namefold.ModTree(rel) == namefold.ModTree(own) {
+	if own == "" || rel != "" && namefold.ModTree(rel) == namefold.ModTree(own) {
 		return
 	}
 	place := mod.MissionPlace{Map: own}
@@ -143,29 +144,24 @@ func (s *mapInspectionEdits) WriteRecovery() (_ string, said error) {
 // that breaks leaves the older copy whole.
 func (s *mapInspectionEdits) writeRecovery() (string, error) {
 	x := s.inspector
-	maps, grant := x.mapsFolder()
-	if maps == "" {
-		return "", wordErr("editor.save.nomapsfolder")
+	x.awaitCopy()
+	j, err := s.stageRecovery()
+	if err == nil {
+		err = j.write()
 	}
-	if x.recovery == "" {
-		x.recovery = filepath.Join(maps, editorRecoveryFolder, fmt.Sprintf("%s-%d", time.Now().Format("20060102-150405"), os.Getpid()))
-	}
-	id, files := s.recoveryFiles()
-	folder := filepath.Join(x.recovery, id)
-	if err := os.MkdirAll(folder, 0o755); err != nil {
+	if err != nil {
 		return "", err
 	}
-	if err := writeProjectCopy(folder, files, grant); err != nil {
-		return "", err
-	}
-	return folder, nil
+	x.copies.sum, x.copies.written, x.copies.promised = j.sum(), j.record.Written, true
+	return j.folder, nil
 }
 
 // dropRecovery removes this editor's recovery copy.
 func (x *MapInspector) dropRecovery() {
+	x.awaitCopy()
 	if x.recovery != "" {
 		_ = os.RemoveAll(x.recovery)
-		x.recovery = ""
+		x.recovery, x.copies = "", recoveryState{}
 	}
 }
 

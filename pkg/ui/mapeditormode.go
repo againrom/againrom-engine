@@ -94,6 +94,8 @@ const (
 	// promptOpenAny takes the path of a map or a mod, the typed fallback of
 	// the Map window's File... button.
 	promptOpenAny
+	// promptRecovery names a recovery copy an earlier run left.
+	promptRecovery
 )
 
 // modPick is what a promptModChoice holds: the one field whose choices are
@@ -126,6 +128,8 @@ type editorPrompt struct {
 	party *testPartyPrompt
 	// del is the record a promptDelete deletes.
 	del RecordRef
+	// left is the copy a promptRecovery names.
+	left *LeftWork
 	// variable is what a promptVariableLabel holds.
 	variable *variablePrompt
 	// list is the open list of a field prompt's choice row, nil while it is

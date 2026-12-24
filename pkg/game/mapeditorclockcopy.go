@@ -1,0 +1,273 @@
+package game
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"againrom/pkg/mod"
+	"againrom/pkg/namefold"
+	"againrom/pkg/ui"
+)
+
+// recoveryRecordName is the file of a recovery folder that says whose work the
+// copy holds, for the next start.
+const recoveryRecordName = "copy.json"
+
+// recoveryRecord names the file or mod folder a copy holds newer work of,
+// empty for work that never had one, and the path that opens the copy.
+type recoveryRecord struct {
+	Target  string    `json:"target"`
+	Open    string    `json:"open"`
+	Written time.Time `json:"written"`
+}
+
+// recoveryState is the state of this editor's recovery copy. done answers the
+// write under way, promised holds a copy the author was told of, which the
+// clock does not remove.
+type recoveryState struct {
+	sum      [sha256.Size]byte
+	written  time.Time // of the copy sum names
+	done     chan error
+	failed   error
+	promised bool
+}
+
+// recoveryJob is one recovery copy made in memory and not yet written.
+type recoveryJob struct {
+	run, folder string
+	files       map[string][]byte
+	record      recoveryRecord
+	grant       *runtimeProfileAccess
+}
+
+func (j recoveryJob) write() error {
+	if err := os.MkdirAll(j.folder, 0o755); err != nil {
+		return err
+	}
+	if err := writeProjectCopy(j.folder, j.files, j.grant); err != nil {
+		return err
+	}
+	b, err := json.Marshal(j.record)
+	if err != nil {
+		return err
+	}
+	return replaceMapFile(j.run, filepath.Join(j.run, recoveryRecordName), b)
+}
+
+// sum tells one copy's content from another's; the time is not content.
+func (j recoveryJob) sum() (out [sha256.Size]byte) {
+	h := sha256.New()
+	fmt.Fprintf(h, "%q%q", j.record.Target, j.record.Open)
+	for _, name := range slices.Sorted(maps.Keys(j.files)) {
+		fmt.Fprintf(h, "%q%d:", name, len(j.files[name]))
+		h.Write(j.files[name])
+	}
+	h.Sum(out[:0])
+	return out
+}
+
+// stageRecovery makes the recovery copy of the open work in memory.
+func (s *mapInspectionEdits) stageRecovery() (recoveryJob, error) {
+	x := s.inspector
+	folder, grant := x.mapsFolder()
+	if folder == "" {
+		return recoveryJob{}, wordErr("editor.save.nomapsfolder")
+	}
+	if x.recovery == "" {
+		x.recovery = filepath.Join(folder, editorRecoveryFolder, fmt.Sprintf("%s-%d", time.Now().Format("20060102-150405"), os.Getpid()))
+	}
+	id, files := s.recoveryFiles()
+	j := recoveryJob{run: x.recovery, folder: filepath.Join(x.recovery, id), files: files, grant: grant}
+	j.record = recoveryRecord{Open: j.folder, Written: time.Now()}
+	if x.mod != nil {
+		j.record.Target = x.mod.dir
+	} else if path, ok := mapHostPath(ui.ParseMapSource(s.source), x.archives); ok {
+		j.record.Target = path
+	}
+	if held := s.recoveryMap(); len(held) > 0 {
+		for _, name := range slices.Sorted(maps.Keys(files)) {
+			if isMapExt(filepath.Ext(name), namefold.HostEqual) && string(files[name]) == string(held) {
+				j.record.Open = filepath.Join(j.folder, filepath.FromSlash(name))
+				break
+			}
+		}
+	}
+	return j, nil
+}
+
+// awaitCopy waits for the write under way and keeps its failure.
+func (x *MapInspector) awaitCopy() {
+	c := &x.copies
+	if c.done == nil {
+		return
+	}
+	if err := <-c.done; err != nil {
+		c.failed, c.sum = err, [sha256.Size]byte{}
+	}
+	c.done = nil
+}
+
+// ClockCopy starts the recovery copy of the unsaved work. The work is read
+// here and written beside the frames; unchanged work writes nothing.
+func (s *mapInspectionEdits) ClockCopy() {
+	x := s.inspector
+	if c := &x.copies; c.done != nil && len(c.done) == 0 {
+		return
+	}
+	x.awaitCopy()
+	j, err := s.stageRecovery()
+	if err != nil {
+		x.copies.failed = err
+		return
+	}
+	sum := j.sum()
+	// Unchanged work is written again only when its file is newer than the
+	// copy, which the next start would pass over.
+	if _, err := os.Stat(filepath.Join(j.run, recoveryRecordName)); err == nil && sum == x.copies.sum &&
+		!newestChange(j.record.Target).After(x.copies.written) {
+		return
+	}
+	done := make(chan error, 1)
+	x.copies.sum, x.copies.written, x.copies.done = sum, j.record.Written, done
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				done <- fmt.Errorf("%v", r)
+			}
+		}()
+		done <- j.write()
+	}()
+}
+
+// ClockCopyError answers, once, why a clock copy was not written.
+func (s *mapInspectionEdits) ClockCopyError() error {
+	x := s.inspector
+	if c := &x.copies; c.done != nil && len(c.done) > 0 {
+		x.awaitCopy()
+	}
+	err := x.copies.failed
+	x.copies.failed = nil
+	if err == nil {
+		return nil
+	}
+	return x.inLanguage(err)
+}
+
+// DropClockCopy removes the copy of work that is no longer unsaved.
+func (s *mapInspectionEdits) DropClockCopy() {
+	if x := s.inspector; !x.copies.promised {
+		x.dropRecovery()
+	}
+}
+
+// newestChange is the latest change of the file at path, or of any file under
+// the folder there; zero when there is none.
+func newestChange(path string) (at time.Time) {
+	_ = filepath.WalkDir(path, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		if info, err := d.Info(); err == nil && info.ModTime().After(at) {
+			at = info.ModTime()
+		}
+		return nil
+	})
+	return at
+}
+
+// leftWork is the newest recovery copy that an earlier run left and that is
+// newer than its file, nil when there is none.
+func (x *MapInspector) leftWork() *ui.LeftWork {
+	folder, _ := x.mapsFolder()
+	if folder == "" {
+		return nil
+	}
+	root := filepath.Join(folder, editorRecoveryFolder)
+	runs, err := os.ReadDir(root)
+	if err != nil {
+		return nil
+	}
+	var found []recoveryRecord
+	var records []string
+	for _, run := range runs {
+		name := filepath.Join(root, run.Name(), recoveryRecordName)
+		var r recoveryRecord
+		b, err := os.ReadFile(name)
+		if err != nil || json.Unmarshal(b, &r) != nil || sameSaveName(filepath.Dir(name), x.recovery) {
+			continue
+		}
+		if _, err := os.Stat(r.Open); err != nil || r.Target != "" && newestChange(r.Target).After(r.Written) {
+			continue
+		}
+		found, records = append(found, r), append(records, name)
+	}
+	if len(found) == 0 {
+		return nil
+	}
+	r := slices.MaxFunc(found, func(a, b recoveryRecord) int { return a.Written.Compare(b.Written) })
+	title := filepath.Base(r.Target)
+	if r.Target == "" {
+		title = filepath.Base(r.Open)
+	}
+	if title == mod.ManifestName {
+		title = filepath.Base(filepath.Dir(r.Target))
+	}
+	return &ui.LeftWork{Name: title, At: r.Written, Open: r.Open, More: len(found) - 1, Forget: func() {
+		for _, name := range records {
+			_ = os.Remove(name)
+		}
+	}}
+}
+
+// diskKey is the name a map file's last seen content is kept under.
+func diskKey(path string) (abs, key string, ok bool) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", "", false
+	}
+	dir, err := editorPhysicalDirectory(filepath.Dir(abs))
+	if err != nil {
+		return "", "", false
+	}
+	abs = filepath.Join(dir, filepath.Base(abs))
+	return abs, namefold.ModTree(filepath.ToSlash(abs)), true
+}
+
+// noteDisk takes b as what the editor last read or wrote at path.
+func (x *MapInspector) noteDisk(path string, b []byte) {
+	if _, key, ok := diskKey(path); ok {
+		if x.disk == nil {
+			x.disk = map[string][sha256.Size]byte{}
+		}
+		x.disk[key] = sha256.Sum256(b)
+	}
+}
+
+// keepLooseFile is keepDiskFiles for a map file outside the open mod that is
+// about to take b.
+func (x *MapInspector) keepLooseFile(path string, b []byte) (map[string]string, func(), error) {
+	none := func() {}
+	abs, key, ok := diskKey(path)
+	if !ok || x.mod != nil && x.mod.pathIn(abs) != "" {
+		return nil, none, nil
+	}
+	prior, known := x.disk[key]
+	if !known {
+		return nil, none, nil
+	}
+	name := filepath.Base(abs)
+	m := &editorMod{dir: filepath.Dir(abs), snapshot: map[string][sha256.Size]byte{}}
+	// With b equal to what was last seen keepDiskFiles would leave the file
+	// alone, but this write replaces it.
+	if sha256.Sum256(b) != prior {
+		m.snapshot[namefold.ModTree(name)] = prior
+	}
+	return m.keepDiskFiles(map[string][]byte{name: b})
+}

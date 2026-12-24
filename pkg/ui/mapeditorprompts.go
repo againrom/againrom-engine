@@ -129,6 +129,8 @@ func init() {
 		promptLeave: {spec: (*MapEditor).leaveSpec, accept: (*MapEditor).leaveSaveAs,
 			buttons: map[int]func(*MapEditor){leaveGo: func(e *MapEditor) { _ = e.runLeave(e.prompt.then) }}},
 		promptNotice: {spec: (*MapEditor).noticeSpec, accept: (*MapEditor).noticeContinue},
+		promptRecovery: {spec: (*MapEditor).recoverySpec, accept: (*MapEditor).recoveryOpen,
+			buttons: map[int]func(*MapEditor){recoveryForget: (*MapEditor).recoveryNoMore}},
 		promptTestParty: {spec: (*MapEditor).testPartySpec, accept: (*MapEditor).testPartyGo,
 			buttons: map[int]func(*MapEditor){testPartyKind: (*MapEditor).testPartyNextHero, testPartyMode: (*MapEditor).testPartySwitchMode},
 			parts:   grid((*MapEditor).testPartySwitch), list: (*MapEditor).testPartyList},

@@ -1,0 +1,27 @@
+{
+  "window": "recovery",
+  "title": "editor.recovery.title",
+  "labelWidth": 1,
+  "rows": [
+    {
+      "each": "lines",
+      "rows": [
+        {
+          "kind": "text",
+          "value": "line"
+        }
+      ]
+    }
+  ],
+  "buttons": [
+    {
+      "word": "editor.recovery.open"
+    },
+    {
+      "word": "editor.recovery.forget"
+    },
+    {
+      "word": "editor.recovery.later"
+    }
+  ]
+}

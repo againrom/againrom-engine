@@ -64,6 +64,7 @@ type mapInspectionEdits struct {
 	undoWorkspace, redoWorkspace []editorWorkspaceSnapshot
 
 	saveNote      string                 // what the last save did not write
+	diskKept      string                 // the copy the last save kept of another program's version
 	unwritten     error                  // the part the save could not write beside what it wrote (settleSave)
 	savedParts    []ui.SavedPart         // what the last save wrote and read back
 	saveProblems  []ui.InspectionFinding // what the game would refuse of the files the last save wrote
@@ -1452,7 +1453,7 @@ func (s *mapInspectionEdits) savePath(path string) string {
 }
 
 func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
-	s.saveNote, s.saveProblems, s.unwritten = "", nil, nil
+	s.saveNote, s.saveProblems, s.unwritten, s.diskKept = "", nil, nil, ""
 	formNote := ""
 	if to := s.savePath(path); to != path {
 		path, overwrite = to, false
@@ -1519,6 +1520,7 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	}
 	s.followSaveAs(target)
 	s.addSaveNote(formNote)
+	s.addSaveNote(s.diskKept)
 	return target, nil
 }
 
@@ -1530,10 +1532,32 @@ func (s *mapInspectionEdits) writeEdited(path string, b []byte, c *mapCompanions
 	if s.inspector.archives != nil {
 		root = s.inspector.archives.Root
 	}
-	if c != nil {
-		return writeEditedMapPages(root, s.source, path, b, *c, s.inspector.pageLanguage(), overwrite, grants...)
+	x := s.inspector
+	var copies map[string]string
+	drop := func() {}
+	if overwrite {
+		var err error
+		if copies, drop, err = x.keepLooseFile(path, b); err != nil {
+			drop()
+			return "", err
+		}
 	}
-	return writeEditedMap(root, s.source, path, b, overwrite, grants...)
+	var target string
+	var err error
+	if c != nil {
+		target, err = writeEditedMapPages(root, s.source, path, b, *c, x.pageLanguage(), overwrite, grants...)
+	} else {
+		target, err = writeEditedMap(root, s.source, path, b, overwrite, grants...)
+	}
+	if target == "" {
+		drop()
+		return "", err
+	}
+	x.noteDisk(target, b)
+	for name, copy := range copies {
+		s.diskKept = fmt.Sprintf(x.word("editor.save.diskcopy"), name, copy)
+	}
+	return target, err
 }
 
 // encodeForSave is the model's map bytes, with the pages in the texts record

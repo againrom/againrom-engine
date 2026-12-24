@@ -324,4 +324,33 @@ func TestSaveAsIntoTheOpenModIsNoLastSave(t *testing.T) {
 	if _, err := os.Stat(page); !os.IsNotExist(err) {
 		t.Fatalf("the page taken back is still in the folder: %v", err)
 	}
+	// Save As out of the mod: Save then writes the file the tab names, and a
+	// version another program left there is kept beside it.
+	out := filepath.Join(t.TempDir(), "out.alm")
+	before := tree(t, dir)
+	if _, err := s.SaveAs(out); err != nil {
+		t.Fatal(err)
+	}
+	e.Document().Source = out
+	writeTestPlayInput(t, out, []byte("another program's map"))
+	if err := workspaceField(e, "metadata", 0, "Outside"); err != nil {
+		t.Fatal(err)
+	}
+	_ = e.Key("escape")
+	if _, err := s.SaveIntoMod(); err != nil || s.source != out {
+		t.Fatalf("the save after Save As out of the mod wrote %s: %v", s.source, err)
+	}
+	if b, _ := os.ReadFile(out); !bytes.Equal(b, mustSaveBytes(t, s)) {
+		t.Fatal("the file the tab names does not hold the work")
+	}
+	if name := "maps/99999.alm"; tree(t, dir)[name] != before[name] {
+		t.Fatal("Save wrote the map the mod keeps")
+	}
+	kept, _ := filepath.Glob(out + ".disk-*")
+	if len(kept) != 1 {
+		t.Fatalf("copies of the other version: %v", kept)
+	}
+	if b, _ := os.ReadFile(kept[0]); string(b) != "another program's map" {
+		t.Fatalf("the kept copy reads %q", b)
+	}
 }

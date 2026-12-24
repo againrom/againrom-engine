@@ -29,6 +29,8 @@ type MapInspector struct {
 	cropped        *croppedPicture // the crop the modder saved, read in place of its host file once
 	modOutput      string
 	recovery       string // the folder of this editor's recovery copy, empty while there is none
+	copies         recoveryState
+	disk           map[string][32]byte // each map file's content as last read or written
 	archives       *Archives
 	tiles          *terrain.Tileset
 	statics        *terrain.StaticSet
@@ -210,6 +212,9 @@ func (x *MapInspector) Editor() *ui.MapEditor {
 		e.SetCommandWords(command)
 	}
 	e.SetHostTextEncoder(x.faceEncode, func(value string) string { return x.messageUTF8([]byte(value)) })
+	if left := x.leftWork(); left != nil {
+		e.ShowLeftWork(*left)
+	}
 	return e
 }
 
@@ -285,6 +290,7 @@ func (x *MapInspector) Open(source string) (*ui.InspectionDocument, error) {
 	if src.Kind == ui.SourceHost {
 		// A map of a mod folder is opened as the mod's.
 		note = x.joinMapMod(source)
+		x.noteDisk(source, b)
 	}
 	d, err := x.inspect(b, source)
 	if err == nil && note != "" && d.OpenNote == "" {
