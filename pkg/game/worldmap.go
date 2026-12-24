@@ -1313,7 +1313,7 @@ func (b worldMapEntryBuilder) rowWords(n int, title, brief string) (string, stri
 			title = EncodeModText(row.Title, sel)
 		}
 		if row.Brief != "" {
-			brief = EncodeModText(row.Brief, sel)
+			brief = EncodeModLines(row.Brief, sel)
 		}
 	}
 	return title, brief

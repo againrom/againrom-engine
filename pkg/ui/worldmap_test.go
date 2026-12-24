@@ -1,9 +1,11 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -50,6 +52,65 @@ func TestWorldMapScrollsCollapseAndExpandOnlyUnderThePointer(t *testing.T) {
 	v.ScrollHovered = false
 	if _, ok := WorldMapCardAt(v, p); ok {
 		t.Fatal("collapsed scroll retained its old hit area")
+	}
+}
+
+// A briefing's card is the task card, opened, with no other task's card beside
+// it, and every line of a text longer than the map can be brought into view.
+func TestWorldMapBriefingStandsInItsOwnTaskCard(t *testing.T) {
+	font := panelFont()
+	mission := func(brief string) WorldMapMission {
+		return WorldMapMission{Title: "MISSION", Briefing: brief, Enabled: true, Anchor: image.Pt(300, 400)}
+	}
+	v := WorldMapView{Font: font, DetailFont: font, Words: AuthoredWords(), Selected: -1, Hovered: 1, ScrollHovered: true,
+		Missions: []WorldMapMission{mission("a"), mission("Hold the bridge"), mission("c")}}
+	open := worldMapCardRect(v, 1, 1)
+	task := ComposeWorldMap(v)
+	v.CardOnly = true
+	alone := ComposeWorldMap(v)
+	for y := open.Min.Y; y < open.Max.Y; y++ {
+		for x := open.Min.X; x < open.Max.X; x++ {
+			if task.RGBAAt(x, y) != alone.RGBAAt(x, y) {
+				t.Fatalf("the briefing's card differs from the open task card at %d,%d", x, y)
+			}
+		}
+	}
+	for _, slot := range []int{0, 2} {
+		p := WorldMapCardRect(slot).Min.Add(image.Pt(20, 20))
+		if _, ok := WorldMapCardAt(v, p); ok || alone.RGBAAt(p.X, p.Y) != worldMapFallback {
+			t.Fatalf("another task's card stands in slot %d", slot)
+		}
+	}
+	if worldMapTaskFlag(v) != 1 {
+		t.Fatal("the mission's point has no flag away from home")
+	}
+
+	var words []string
+	for i := range 200 {
+		words = append(words, fmt.Sprintf("line%d", i))
+	}
+	v.Missions[1].Briefing = strings.Join(words, "\n")
+	seen := map[string]bool{}
+	for step := 0; ; step++ {
+		if r := worldMapCardRect(v, 1, 1); r.Max.Y > 480 || r.Max.Y <= 480-2*worldMapPieceH {
+			t.Fatalf("the long card %v does not reach down the map", r)
+		}
+		for _, line := range worldMapCardDetail(v, 1) {
+			seen[line] = true
+		}
+		next := WorldMapCardScroll(v, 1)
+		if next == v.CardLine {
+			break
+		}
+		v.CardLine = next
+	}
+	for _, w := range words {
+		if !seen[w] {
+			t.Fatalf("%q is never shown", w)
+		}
+	}
+	if v.CardLine = WorldMapCardScroll(v, -1000); v.CardLine != 0 {
+		t.Fatalf("the text does not go back to its start: line %d", v.CardLine)
 	}
 }
 

@@ -107,7 +107,7 @@ func (w *talkWalk) show(n int) {
 		holds := !slices.ContainsFunc(r.When, func(c mod.DialogueCondition) bool { return !w.holds(c) })
 		if holds || r.Disabled {
 			enabled = enabled || holds
-			w.rows = append(w.rows, dialogueReply{text: EncodeModText(r.Text.Words(w.lang), w.selector), next: r.Next, disabled: !holds, index: i})
+			w.rows = append(w.rows, dialogueReply{text: EncodeModLines(r.Text.Words(w.lang), w.selector), next: r.Next, disabled: !holds, index: i})
 		}
 	}
 	if !enabled {
@@ -259,7 +259,7 @@ func (mw *mapWorld) nodePage(n int) ui.Dialogue {
 	w, aud := m.dialogue, m.dialogueAudience
 	w.show(n)
 	node := w.nodes[w.at]
-	shown := ui.Dialogue{Text: EncodeModText(node.TextFor(w.lang, aud.HeroFemale, aud.HeroMage), w.selector), Portrait: dialogueNodePortrait(node.Speaks), Speaks: node.Speaks}
+	shown := ui.Dialogue{Text: EncodeModLines(node.TextFor(w.lang, aud.HeroFemale, aud.HeroMage), w.selector), Portrait: dialogueNodePortrait(node.Speaks), Speaks: node.Speaks}
 	if node.Speaks {
 		shown.Face, shown.FaceWindow = m.speakerFace(node.Speaker)
 	}

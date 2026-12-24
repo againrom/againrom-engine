@@ -376,7 +376,7 @@ func (s *mapInspectionEdits) worldMapView(b worldMapEntryBuilder, numbers []int,
 		st = worldMapPreview(b, numbers, chosen, trip, trip.play && !trip.cross && trip.passage.kind == passageMap)
 	}
 	v := st.view(s.inspector.worldMapViewInput(st))
-	v.HideScrolls = true
+	v.HideScrolls = !v.CardOnly
 	if s.worldPlay == nil {
 		// Every road is drawn whole, a longer one past the first one's end too.
 		v.RouteShown = len(v.Route)
@@ -447,7 +447,7 @@ func (s *mapInspectionEdits) pressWorldPath(p image.Point) {
 	}
 	if !st.scroll {
 		st.skipTravel()
-	} else if _, ok := ui.WorldMapCardAt(st.view(s.inspector.worldMapViewInput(st)), p); ok {
+	} else if i, ok := ui.WorldMapCardAt(st.view(s.inspector.worldMapViewInput(st)), p); ok && i < 0 {
 		s.continueWorldPath()
 	}
 }

@@ -103,10 +103,11 @@ type WorldMapView struct {
 	// Brief shows Missions[0]'s title and text centred on a black screen in
 	// place of the map: a passage's text, which any press or Enter ends.
 	Brief bool
-	// ScrollOpen shows the mission's briefing scroll over the map, with the
-	// mission's point drawn as the task flag; ScrollMission is that record.
-	ScrollOpen    bool
-	ScrollMission int
+	// CardOnly leaves the hovered mission's card alone beside the town card,
+	// its point under the task flag; CardLine is the first text line shown
+	// of a text longer than the map is high.
+	CardOnly bool
+	CardLine int
 	// Text is drawn last, over every sprite, when present.
 	Text *WorldMapTextBlock
 	// Cursor names the pointer's cursor while the map is up; empty keeps the
@@ -191,6 +192,7 @@ const (
 	// piece (TOWN-607).
 	worldMapTextDrop   = 2
 	worldMapCardPage   = 3
+	worldMapCardStep   = 3
 	worldMapBallStride = 8
 )
 
@@ -248,7 +250,48 @@ func worldMapCardDetail(v WorldMapView, index int) []string {
 	if payment > 0 {
 		lines = append(lines, tooltipFlowLines(PaymentLine(v.Words, payment), font, width)...)
 	}
+	if v.CardOnly {
+		return worldMapCardWindow(lines, worldMapCardFit(font), v.CardLine)
+	}
 	return lines
+}
+
+// worldMapCardFit is how many lines of font a card holds before its whole
+// middle pieces pass the map's lower edge.
+func worldMapCardFit(font *rendertext.Font) int {
+	return max(1, (480-worldMapCardH)/worldMapPieceH*worldMapPieceH/max(1, font.Height()))
+}
+
+// worldMapCardWindow is the fit lines from line from on, with "..." for the
+// first or the last of them where more text stands beyond it.
+func worldMapCardWindow(lines []string, fit, from int) []string {
+	if len(lines) <= fit {
+		return lines
+	}
+	from = min(max(from, 0), len(lines)-fit)
+	shown := append([]string(nil), lines[from:from+fit]...)
+	if from > 0 {
+		shown[0] = "..."
+	}
+	if from+fit < len(lines) {
+		shown[fit-1] = "..."
+	}
+	return shown
+}
+
+// WorldMapCardScroll is the CardLine that delta steps through the open card's
+// text lead to, held within the text.
+func WorldMapCardScroll(v WorldMapView, delta int) int {
+	font := v.DetailFont
+	if font == nil {
+		font = v.Font
+	}
+	if font == nil {
+		return 0
+	}
+	v.CardOnly = false
+	last := max(0, len(worldMapCardDetail(v, v.Hovered))-worldMapCardFit(font))
+	return min(max(v.CardLine+delta*worldMapCardStep, 0), last)
 }
 
 // PaymentLine is the line that shows a mission's reward, the world map's
@@ -284,26 +327,31 @@ func WorldMapCardPageBase(index int) int {
 	return (index / worldMapCardPage) * worldMapCardPage
 }
 
+// worldMapCards is the mission cards that stand: missions from up to to, the
+// card of mission i in slot i-base.
+func worldMapCards(v WorldMapView) (base, from, to int) {
+	if v.HideScrolls {
+		return 0, 0, 0
+	}
+	base = max(0, min(v.CardBase, len(v.Missions)))
+	to = min(len(v.Missions), base+worldMapCardPage)
+	if v.CardOnly {
+		return base, max(base, v.Hovered), min(to, v.Hovered+1)
+	}
+	return base, base, to
+}
+
 // WorldMapCardAt gives cards priority over map regions. The separate town card
 // is reported as -1; false means the pointer belongs to the map below them.
-// While the briefing scroll is open the only hit is the Continue card.
 func WorldMapCardAt(v WorldMapView, p image.Point) (int, bool) {
-	if v.ScrollOpen {
-		// Only the town card, titled Continue, answers over the scroll.
-		return -1, p.In(worldMapCardRect(v, -1, -1))
-	}
 	if v.HideScrolls {
 		return 0, false
 	}
 	if p.In(worldMapCardRect(v, -1, -1)) {
 		return -1, true
 	}
-	base := min(v.CardBase, len(v.Missions))
-	if base < 0 {
-		base = 0
-	}
-	end := min(len(v.Missions), base+worldMapCardPage)
-	for i := base; i < end; i++ {
+	base, from, to := worldMapCards(v)
+	for i := from; i < to; i++ {
 		if p.In(worldMapCardRect(v, i, i-base)) {
 			return i, true
 		}
@@ -343,19 +391,13 @@ var (
 // The flag is drawn only while the party stands on the first MapObject
 // (`TOWN-528`). Before a choice it follows the hovered task; a chosen task
 // keeps it from the choice through the route until arrival, whatever the
-// pointer does.
+// pointer does. A card that stands alone has it wherever the party is.
 func worldMapTaskFlag(v WorldMapView) int {
-	if v.ScrollOpen {
-		if i := v.ScrollMission; i >= 0 && i < len(v.Missions) && v.Missions[i].Enabled {
-			return i
-		}
-		return -1
-	}
-	if !v.AtHome || v.Returning {
+	if (!v.AtHome || v.Returning) && !v.CardOnly {
 		return -1
 	}
 	i := v.Hovered
-	if v.Selected >= 0 {
+	if v.Selected >= 0 && !v.CardOnly {
 		i = v.Selected
 	}
 	if i < 0 || i >= len(v.Missions) || !v.Missions[i].Enabled {
@@ -419,7 +461,7 @@ func ComposeWorldMap(v WorldMapView) *image.RGBA {
 	if i := worldMapTaskFlag(v); i >= 0 {
 		placeSprite(dst, v.Available, v.Missions[i].Anchor, v.AvailableAt, color.RGBA{R: 220, G: 210, B: 175, A: 255}, 3)
 	}
-	if v.Task != nil && v.Hovered < 0 && v.Selected < 0 && v.AtHome && !v.Returning && !v.ScrollOpen {
+	if v.Task != nil && v.Hovered < 0 && v.Selected < 0 && v.AtHome && !v.Returning {
 		placeSprite(dst, v.Available, *v.Task, v.AvailableAt, color.RGBA{R: 220, G: 210, B: 175, A: 255}, 3)
 	}
 	placeSprite(dst, v.Flag, v.Position, v.FlagAt, color.RGBA{R: 242, G: 235, B: 211, A: 255}, 4)
@@ -435,21 +477,11 @@ func ComposeWorldMap(v WorldMapView) *image.RGBA {
 	if words.WorldPayment == "" {
 		words.WorldPayment = authored.WorldPayment
 	}
-	if v.ScrollOpen && v.ScrollMission >= 0 && v.ScrollMission < len(v.Missions) {
-		m := v.Missions[v.ScrollMission]
-		r := worldMapScrollRect()
-		drawWorldMapScrollFrame(dst, r, v.Scroll[0], v.Scroll[1], v.Scroll[2], true)
-		drawWorldMapBriefIn(dst.SubImage(r.Inset(10)).(*image.RGBA), v, m, worldMapInk, r.Dx()-24)
-	}
-	if !v.HideScrolls || v.ScrollOpen {
+	if !v.HideScrolls {
 		drawWorldMapCard(dst, v, -1, -1, words.WorldHomeTitle, words.WorldHomeDetail, 0)
 	}
-	base := min(v.CardBase, len(v.Missions))
-	if base < 0 {
-		base = 0
-	}
-	end := min(len(v.Missions), base+worldMapCardPage)
-	for i := base; !v.HideScrolls && i < end; i++ {
+	base, from, to := worldMapCards(v)
+	for i := from; i < to; i++ {
 		m := v.Missions[i]
 		detail := m.Briefing
 		if m.Problem != "" {
@@ -464,31 +496,6 @@ func ComposeWorldMap(v WorldMapView) *image.RGBA {
 		drawWorldMapLine(dst, v.Font, v.Message, 12, 454, color.RGBA{R: 255, G: 245, B: 210, A: 255}, 102)
 	}
 	return dst
-}
-
-const (
-	worldMapScrollW   = 360
-	worldMapScrollH   = 236
-	worldMapScrollTop = 104
-)
-
-// worldMapScrollRect is the briefing scroll's rectangle over the map.
-func worldMapScrollRect() image.Rectangle {
-	x := (640 - worldMapScrollW) / 2
-	return image.Rect(x, worldMapScrollTop, x+worldMapScrollW, worldMapScrollTop+worldMapScrollH)
-}
-
-// drawWorldMapScrollFrame draws a scroll in its three pieces, or the flat
-// paper panel where a piece is absent: the card's frame and the briefing
-// scroll's.
-func drawWorldMapScrollFrame(dst *image.RGBA, r image.Rectangle, top, paper, bottom image.Image, widen bool) {
-	if worldMapImagePresent(top) && worldMapImagePresent(paper) && worldMapImagePresent(bottom) {
-		drawFrame(dst, frameSpec{Kind: frameScroll, Rect: r, Scroll: [3]image.Image{top, paper, bottom}, Widen: widen})
-		return
-	}
-	s := panelFrame(r, worldMapPaper, worldMapBorder)
-	s.Width = 2
-	drawFrame(dst, s)
 }
 
 // WorldMapTitleFits reports whether a mission card shows the whole of title,
@@ -508,7 +515,13 @@ func drawWorldMapCard(dst *image.RGBA, v WorldMapView, index, slot int, title, _
 	if index < 0 {
 		top, paper, bottom = v.Pressed[0], v.Pressed[2], v.Pressed[1]
 	}
-	drawWorldMapScrollFrame(dst, r, top, paper, bottom, false)
+	if worldMapImagePresent(top) && worldMapImagePresent(paper) && worldMapImagePresent(bottom) {
+		drawFrame(dst, frameSpec{Kind: frameScroll, Rect: r, Scroll: [3]image.Image{top, paper, bottom}})
+	} else {
+		s := panelFrame(r, worldMapPaper, worldMapBorder)
+		s.Width = 2
+		drawFrame(dst, s)
+	}
 	clipped := dst.SubImage(r).(*image.RGBA)
 	if v.Font != nil {
 		// The mission title files end in a line break; measuring it would put
@@ -698,12 +711,6 @@ func worldMapImagePresent(pic image.Image) bool {
 // drawWorldMapBrief draws the record's title and its text, wrapped, each line
 // centred on the screen as a block.
 func drawWorldMapBrief(dst *image.RGBA, v WorldMapView, m WorldMapMission) {
-	drawWorldMapBriefIn(dst, v, m, color.RGBA{R: 255, G: 245, B: 210, A: 255}, 480)
-}
-
-// drawWorldMapBriefIn is drawWorldMapBrief over dst's own bounds, in ink and
-// wrapped to width: the black screen's text and the briefing scroll's.
-func drawWorldMapBriefIn(dst *image.RGBA, v WorldMapView, m WorldMapMission, ink color.RGBA, width int) {
 	font := v.DetailFont
 	if font == nil {
 		font = v.Font
@@ -715,10 +722,11 @@ func drawWorldMapBriefIn(dst *image.RGBA, v WorldMapView, m WorldMapMission, ink
 	if title == nil {
 		title = font
 	}
+	ink := color.RGBA{R: 255, G: 245, B: 210, A: 255}
 	var lines []string
 	for _, line := range strings.Split(strings.ReplaceAll(m.Briefing, "\r", ""), "\n") {
 		if strings.TrimSpace(line) != "" {
-			lines = append(lines, tooltipFlowLines(line, font, width)...)
+			lines = append(lines, tooltipFlowLines(line, font, 480)...)
 		}
 	}
 	b := dst.Bounds()

@@ -236,6 +236,12 @@ func EncodeModText(s string, selector int) string {
 	return string(encodeInstallRunes(s, selector, true))
 }
 
+// EncodeModLines is EncodeModText for a text of several lines, a briefing's
+// or a dialogue's: it is encoded as a mod's text file is, so its breaks stay.
+func EncodeModLines(s string, selector int) string {
+	return string(EncodeInstallTextFile(modLineEnds([]byte(s)), selector))
+}
+
 // plainForm replaces each rune of s that textFallback names by its plain form.
 func plainForm(s string) string {
 	var plain strings.Builder

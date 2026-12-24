@@ -626,9 +626,9 @@ func TestFlow(t *testing.T) {
 			"docPanel":   false,
 			"selfNotice": false,
 			// One pending movie family survives the completed viewer's teardown.
-			"completedCutscene": false,
-			"hallFromMenu":      false,
-			"modUI":             false, "menuArt": false, "helpScroll": false, "questPress": false, "questTop": false, "loadUI": false,
+			"pendingCutscene": false,
+			"hallFromMenu":    false,
+			"modUI":           false, "menuArt": false, "helpScroll": false, "questPress": false, "questTop": false, "loadUI": false,
 			// The menu buttons' one press latch, not a command table.
 			"menuPress": false, "questBar": false,
 			// A game's load and save pages as data.
@@ -639,8 +639,6 @@ func TestFlow(t *testing.T) {
 			"diplomacy": false,
 			// The notice box open over the main menu.
 			"menuBox": false,
-			// A New Game whose first mission waits behind a world-map passage.
-			"openingStart": false,
 			// The mission screen's carry on its way to the next map's viewer.
 			"kept": false,
 			// The next bird or animal call, which runs on over a LOAD.

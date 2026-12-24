@@ -115,6 +115,53 @@ func TestCutsceneCampaignStartAndLaterMissionAreDistinct(t *testing.T) {
 	}
 }
 
+// A new game whose first mission waits behind the world map plays its opening
+// movie once, before the map, whether it ends, is skipped or is not there.
+func TestCutsceneOfANewGamePrecedesItsWorldMap(t *testing.T) {
+	for _, how := range []string{"ends", "skipped", "absent"} {
+		t.Run(how, func(t *testing.T) {
+			a := newTestApp(t, appRows(1), okLoader(t))
+			source := &eventMovies{present: map[string]bool{"start/01.smk": how != "absent", "m10/01.smk": true}}
+			a.SetCutscenes(source)
+			town := &fakeWorldMapTown{}
+			a.flow.town = town
+			a.flow.setScreen(ScreenChargen)
+			if err := a.OpenMission(func() (*Viewer, MapTick, MapOrder, MapCadence, MapAffect, MapAdvance, MapAttack, MapGrab, MapStance, MapMarch, error) {
+				return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			want := []string{"start/01.smk"}
+			if how == "absent" {
+				want = nil
+			} else {
+				if a.CutsceneName() != want[0] || town.ticks != 0 {
+					t.Fatalf("movie %q after %d map ticks, want the opening movie first", a.CutsceneName(), town.ticks)
+				}
+				if next, _ := a.musicRequest(); next.scene != MusicSilent {
+					t.Fatal("the map's music plays under the movie")
+				}
+			}
+			if how == "skipped" {
+				a.step(appInput{Escape: true}, time.Now())
+			}
+			completeEventMovies(t, a)
+			if a.Screen() != ScreenTown || town.backed || town.chooses != 0 {
+				t.Fatalf("after the movie: screen %v, left %t, continued %d", a.Screen(), town.backed, town.chooses)
+			}
+			a.flow.applyTownAction(TownAction{Open: func() (*Viewer, MapTick, MapOrder, MapCadence, MapAffect, MapAdvance, MapAttack, MapGrab, MapStance, MapMarch, error) {
+				v, tick, order, cadence, affect, advance, attack, grab, stance, march, err := okOpener(t)()
+				v.SetMissionCutscene(10)
+				return v, tick, order, cadence, affect, advance, attack, grab, stance, march, err
+			}})
+			a.startPendingCutscene()
+			if a.Screen() != ScreenMap || !reflect.DeepEqual(source.played, want) {
+				t.Fatalf("the mission opened on %v after movies %v, want %v", a.Screen(), source.played, want)
+			}
+		})
+	}
+}
+
 func TestCutsceneCompletionSurvivesTownAndEndingViewerTeardown(t *testing.T) {
 	for _, dest := range []NoticeDest{NoticeToTown, NoticeToEnding, NoticeToMapList} {
 		t.Run(fmt.Sprint(dest), func(t *testing.T) {

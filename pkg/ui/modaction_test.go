@@ -158,8 +158,8 @@ func TestModActionAbandonLeavesTheMapForTheTown(t *testing.T) {
 	}
 	// This front end has no town, so the answer lands on the map list with the
 	// seam's own sentence, as the completion route does.
-	if a.Screen() != ScreenPicker || a.flow.viewer != nil || a.flow.msg != "back in town" || a.flow.completedCutscene != "" {
-		t.Fatalf("screen %v viewer %v msg %q cutscene %q", a.Screen(), a.flow.viewer, a.flow.msg, a.flow.completedCutscene)
+	if a.Screen() != ScreenPicker || a.flow.viewer != nil || a.flow.msg != "back in town" || a.flow.pendingCutscene != "" {
+		t.Fatalf("screen %v viewer %v msg %q cutscene %q", a.Screen(), a.flow.viewer, a.flow.msg, a.flow.pendingCutscene)
 	}
 	if a.flow.menuPage != gameMenuRoot || a.flow.menuList != nil || a.flow.modUI.pending != 0 {
 		t.Fatalf("the menu was left open: page %v pending %d", a.flow.menuPage, a.flow.modUI.pending)

@@ -506,7 +506,7 @@ func (t *townScreen) townPictures(v *ui.WorldMapView) {
 			continue
 		}
 		if e.Brief != "" {
-			m.Briefing = EncodeModText(e.Brief, t.in.textSelector())
+			m.Briefing = EncodeModLines(e.Brief, t.in.textSelector())
 		}
 		if pic := book.pictures[e.Picture]; pic != nil {
 			m.Marker = pic

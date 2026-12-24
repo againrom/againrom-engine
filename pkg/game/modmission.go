@@ -442,7 +442,7 @@ func (f *FrontEnd) setModMissions(declared mod.MissionData, handed []int) (missi
 			}
 		}
 		if m.Brief != "" {
-			if err := serve(dir+briefingPage, []byte(EncodeModText(m.Brief, selector))); err != nil {
+			if err := serve(dir+briefingPage, []byte(EncodeModLines(m.Brief, selector))); err != nil {
 				return missionSet{}, err
 			}
 		}

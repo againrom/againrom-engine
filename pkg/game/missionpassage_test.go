@@ -113,7 +113,7 @@ func passageFront(t *testing.T, src string) *FrontEnd {
 		return f
 	}
 	f.Table.Mods.Set = mod.Set{Base: "rom1-en", Mods: []mod.SetEntry{{ID: "flow", Version: "1", Digest: "synthetic"}}}
-	words := map[string]string{"west.title": "WEST ROW", "west.brief": "The west row's briefing.", "west.ru": "Прямая дорога", "west.rub": "Ёлка у ворот: «ключ» — под камнем"}
+	words := map[string]string{"west.title": "WEST ROW", "west.brief": "The west row's briefing.", "west.ru": "Прямая дорога", "west.rub": "Ёлка у ворот: «ключ» —\nпод камнем"}
 	look := func(k string) (string, bool) { v, ok := words[k]; return v, ok }
 	d, err := mod.ParseMissions("flow", mod.MissionsFile, []byte(src), look, "en")
 	if err != nil {
@@ -395,7 +395,9 @@ func TestPassageBriefIsABlackTextScreen(t *testing.T) {
 }
 
 // A row's own Russian title and briefing reach the world map in the install's
-// byte alphabet, so the font draws the same letters the author wrote.
+// byte alphabet, so the font draws the same letters the author wrote, each
+// line of the briefing a line of its own; so are the lines of a dialogue's
+// page and of its replies.
 func TestWorldMapCaptionOfARowReadsBackAsItsRussianText(t *testing.T) {
 	f := passageFront(t, passageRows("", "party = \"npc23\"\ntitle = \"west.ru\"\nbriefing = \"west.rub\"\npassage = \"brief\"\n"))
 	m := worldMapEntryBuilder{assets: f.worldMapAssets(), in: &f.InstallResources}.record(worldMapEntry{place: partyPlace{id: 12}, text: "mission-files", point: "registry"})
@@ -413,8 +415,16 @@ func TestWorldMapCaptionOfARowReadsBackAsItsRussianText(t *testing.T) {
 	if got := read(m.Title); got != "Прямая дорога" {
 		t.Fatalf("title reads %q", got)
 	}
-	if got := read(m.Briefing); got != "Елка у ворот: \"ключ\" - под камнем" {
-		t.Fatalf("briefing reads %q", got)
+	lines := strings.Split(m.Briefing, "\r\n")
+	if len(lines) != 2 || read(lines[0]) != "Елка у ворот: \"ключ\" -" || read(lines[1]) != "под камнем" {
+		t.Fatalf("briefing reads %q", m.Briefing)
+	}
+	mw, v := interactiveMissionFile(t, "[[node]]\nid = 1\nen = \"Find him.\\nHe lives.\"\n\n[[reply]]\nen = \"Yes.\\nNow.\"\n\n[[reply]]\nen = \"No.\"\n")
+	if text, _, _ := v.NoticeState(); text != "Find him.\r\nHe lives." {
+		t.Fatalf("the dialogue's page reads %q", text)
+	}
+	if rows := mw.mission.dialogue.rows; len(rows) != 2 || rows[0].text != "Yes.\r\nNow." || rows[1].text != "No." {
+		t.Fatalf("the replies read %+v", rows)
 	}
 }
 

@@ -36,7 +36,7 @@ func (v *Viewer) SetMissionCutscene(mission int) {
 }
 
 // StartCutscenes is the movie directory that plays when a new campaign's
-// first map is entered from character creation.
+// first map, or the world map before it, is entered from character creation.
 const StartCutscenes = "start"
 
 // MissionCutscenes is the movie directory that plays on mission n's victory.
@@ -67,8 +67,8 @@ func (a *App) PlayStartupCutscenes() bool {
 }
 
 func (a *App) startPendingCutscene() {
-	if directory := a.flow.completedCutscene; directory != "" {
-		a.flow.completedCutscene = ""
+	if directory := a.flow.pendingCutscene; directory != "" {
+		a.flow.pendingCutscene = ""
 		a.PlayCutsceneSequence(NumberedCutscenes(directory))
 		return
 	}

@@ -38,9 +38,11 @@ type worldMapState struct {
 	// brief is a passage that shows its one record's text with the town
 	// card as the continue button instead of a road (missionPassage).
 	brief bool
-	// scroll is a passage's briefing scroll phase: the map shows the
-	// mission's point with its flag and the scroll over it, and no travel runs.
+	// scroll is a passage's briefing phase: the map shows the mission's point
+	// with its flag and the mission's card open, and no travel runs.
 	scroll bool
+	// scrollLine is the first line shown of a text longer than the map.
+	scrollLine int
 	// scrollIndex is the mission whose scroll is up; -1 for none.
 	scrollIndex int
 	// scrollMap is a map passage held behind the scroll: Continue starts
@@ -197,7 +199,7 @@ func (s *worldMapState) holdPassage(b worldMapEntryBuilder, p passage, i int) bo
 		}
 	}
 	if p.scroll {
-		s.scroll, s.scrollIndex, s.scrollMap = true, i, p.kind == passageMap
+		s.scroll, s.scrollIndex, s.scrollMap, s.scrollLine = true, i, p.kind == passageMap, 0
 	}
 	return p.scroll
 }
@@ -265,7 +267,7 @@ func (s *worldMapState) tick() bool {
 	s.frame++
 	s.marks++
 	if s.scroll {
-		// The scroll freezes travel and route reveal while flags keep ticking.
+		// The briefing holds travel and route reveal while flags keep ticking.
 		return false
 	}
 	if !s.travelling() {
@@ -403,20 +405,18 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 	if d != nil {
 		v.Cursor = d.Cursor
 	}
-	if s.scroll {
-		// The mission cards hide; the town card, titled Continue, is the button.
-		v.HideScrolls, v.ScrollHovered, v.Hovered = true, false, -1
-		v.ScrollOpen, v.ScrollMission = true, s.scrollIndex
-		v.Words.WorldHomeTitle = in.words.OutcomeContinue
-		if v.Words.WorldHomeTitle == "" {
-			v.Words.WorldHomeTitle = ui.AuthoredWords().OutcomeContinue
-		}
+	open := -1
+	switch {
+	case s.scroll:
+		open, v.CardOnly, v.CardLine = s.scrollIndex, true, s.scrollLine
+	case s.brief:
+		open, v.Brief = 0, len(v.Missions) > 0
 	}
-	if s.brief && len(v.Missions) > 0 {
-		// The record's scroll stands open with its text, the town card
-		// titled as the continue button.
-		v.Brief, v.HideScrolls, v.ScrollHovered, v.Hovered, v.CardBase = true, false, true, 0, 0
-		v.Missions[0].Problem = ""
+	if open >= 0 && open < len(v.Missions) {
+		// The record's card stands open with its text, the town card titled
+		// as the continue button.
+		v.HideScrolls, v.ScrollHovered, v.Hovered, v.CardBase = false, true, open, ui.WorldMapCardPageBase(open)
+		v.Missions[open].Problem = ""
 		v.Words.WorldHomeTitle = in.words.OutcomeContinue
 		if v.Words.WorldHomeTitle == "" {
 			v.Words.WorldHomeTitle = ui.AuthoredWords().OutcomeContinue

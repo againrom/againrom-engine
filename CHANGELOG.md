@@ -22,6 +22,9 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [ROM1] The briefing a mod shows on the world map before a mission is now the mission's own scroll at the top, open like a task's, with Continue beside it. The map waits until you press Continue. Before, one big scroll covered the middle of the map.
+- [ROM1] In a mod whose first mission opens by the world map or with a briefing there, a new game now plays the opening film first, then shows the map. Before, the film came after the map.
+- [BASE] The line breaks a mod writes in a briefing, in a dialogue on a map and in a reply are kept on the screen. Before, the last word of a line ran into the first word of the next.
 - [BASE] A unit whose blow brings a building down now recovers from that blow like from any other. Before, it was free to act at once.
 - [BASE] A weak Heal that leaves a fallen man still down now makes him groan. Before, he was silent.
 - [ROM2] A computer unit beside the taken cell its group marches to now fights without a break, and steps onto the cell once it is free. Before, it kept dropping its fight to try the cell again.

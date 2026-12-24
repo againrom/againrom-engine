@@ -99,8 +99,6 @@ type frameSpec struct {
 	Width int
 	// Scroll is a scroll card's top cap, paper and bottom cap.
 	Scroll [3]image.Image
-	// Widen repeats the scroll pictures' middle over a wider Rect.
-	Widen bool
 	// Sides names the edges the border has; zero is all four.
 	Sides frameSides
 	// Policy is the dialogue backdrop's pixel format and clip.
@@ -200,10 +198,10 @@ func drawFrameBody(dst *image.RGBA, s frameSpec) {
 		mid := image.Rect(body.Min.X, body.Min.Y+frameScrollCap, body.Max.X, body.Max.Y-frameScrollCap)
 		for y := mid.Min.Y; y < mid.Max.Y; y += paper.Bounds().Dy() {
 			part := image.Rect(mid.Min.X, y, mid.Max.X, min(y+paper.Bounds().Dy(), mid.Max.Y))
-			drawScrollRow(dst, paper, part, s.Widen)
+			drawPicture(dst, paper, part.Min, part, pictureOver)
 		}
-		drawScrollRow(dst, top, image.Rect(body.Min.X, body.Min.Y, body.Max.X, body.Min.Y+frameScrollCap), s.Widen)
-		drawScrollRow(dst, bottom, image.Rect(body.Min.X, body.Max.Y-frameScrollCap, body.Max.X, body.Max.Y), s.Widen)
+		drawPicture(dst, top, body.Min, image.Rect(body.Min.X, body.Min.Y, body.Max.X, body.Min.Y+frameScrollCap), pictureOver)
+		drawPicture(dst, bottom, image.Pt(body.Min.X, body.Max.Y-frameScrollCap), image.Rect(body.Min.X, body.Max.Y-frameScrollCap, body.Max.X, body.Max.Y), pictureOver)
 	case row.art:
 		if s.Art == nil || s.Art.Portrait == nil {
 			return
@@ -458,25 +456,4 @@ func frameShadowMask(art *DialogFrame, tiles []frameTile, at image.Point, scale 
 		}
 	}
 	return mask
-}
-
-// frameScrollEdge is the width of a scroll picture's left and right edge.
-const frameScrollEdge = 16
-
-// drawScrollRow fills r with pic from r's top left corner. With widen, where r
-// is wider than pic, the columns between pic's edges repeat and its right edge ends r.
-func drawScrollRow(dst *image.RGBA, pic image.Image, r image.Rectangle, widen bool) {
-	w := pic.Bounds().Dx()
-	run := w - 2*frameScrollEdge
-	if !widen || r.Dx() <= w || run <= 0 {
-		drawPicture(dst, pic, r.Min, r, pictureOver)
-		return
-	}
-	right := r.Max.X - frameScrollEdge
-	drawPicture(dst, pic, r.Min, image.Rect(r.Min.X, r.Min.Y, r.Min.X+frameScrollEdge, r.Max.Y), pictureOver)
-	for x := r.Min.X + frameScrollEdge; x < right; x += run {
-		part := image.Rect(x, r.Min.Y, min(x+run, right), r.Max.Y)
-		drawPicture(dst, pic, image.Pt(x-frameScrollEdge, r.Min.Y), part, pictureOver)
-	}
-	drawPicture(dst, pic, image.Pt(r.Max.X-w, r.Min.Y), image.Rect(right, r.Min.Y, r.Max.X, r.Max.Y), pictureOver)
 }

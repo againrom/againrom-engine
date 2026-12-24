@@ -58,10 +58,15 @@ func worldMapHover(c worldMapCampaign, p image.Point, moved bool) {
 // mission before the selected one for delta -1 (Up, the wheel away from the
 // user) and after it for +1 (Down, the wheel toward the user). Reaching the
 // mission the party is already travelling to chooses nothing, so its route and
-// reveal keep running (DIV-1515).
+// reveal keep running (DIV-1515). On a briefing's card it moves a text longer
+// than the map.
 func worldMapMove(c worldMapCampaign, delta int) {
 	s := c.worldMapNow()
-	if s == nil || len(s.missions) == 0 || delta == 0 || s.brief || s.scroll {
+	if s == nil || len(s.missions) == 0 || delta == 0 || s.brief {
+		return
+	}
+	if s.scroll {
+		s.scrollLine = ui.WorldMapCardScroll(c.WorldMapView(), delta)
 		return
 	}
 	if s.pickNearest() {
@@ -149,7 +154,7 @@ func worldMapClick(c worldMapCampaign, p image.Point) ui.TownAction {
 		return ui.TownAction{}
 	}
 	if s.scroll {
-		if _, ok := ui.WorldMapCardAt(c.WorldMapView(), p); ok {
+		if i, ok := ui.WorldMapCardAt(c.WorldMapView(), p); ok && i < 0 {
 			return endWorldMapScroll(c)
 		}
 		return ui.TownAction{}

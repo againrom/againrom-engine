@@ -351,11 +351,8 @@ type MapAdvance func(action ...NoticeAction) (NoticeDest, string, MapOpener)
 type flow struct {
 	// The frame-rate meter and its switch outlive a mission's viewer
 	// (MENU-316, ANIM-435).
-	fps      fpsMeter
-	fpsShown bool
-	// openingStart marks a New Game whose first mission waits behind a
-	// world-map passage; the viewer that arrival enters starts the campaign.
-	openingStart          bool
+	fps                   fpsMeter
+	fpsShown              bool
 	ambientDue            time.Time // next bird or animal call of the program's run
 	endingSeams           endingSeams
 	hallFromMenu          bool
@@ -724,8 +721,8 @@ type flow struct {
 	//
 	// Its zero value is "the far side's", which is what every notice in this
 	// build was before this story.
-	selfNotice        bool
-	completedCutscene string // presentation request retained across leaveMap
+	selfNotice      bool
+	pendingCutscene string // movie directory asked before the shown screen, retained across leaveMap
 }
 
 // showTextNotice opens a notice over the map carrying s, owned by this tier
@@ -965,7 +962,6 @@ func (f *flow) cursorPresent(tip image.Point) (*image.RGBA, image.Point, bool) {
 // `default`, the one member of TOWN-372's eleven-routine family that differs
 // (MENU-CURSOR-046).
 func (f *flow) toMenu() {
-	f.openingStart = false
 	f.setScreen(ScreenMenu)
 }
 
@@ -1109,16 +1105,14 @@ func (f *flow) enter(v *Viewer, tick MapTick, order MapOrder, cadence MapCadence
 	affect MapAffect, advance MapAdvance, attack MapAttack, grab MapGrab,
 	stance MapStance, march MapMarch) {
 	if v == nil {
-		// The town screen already holds the world map: show it. The mission
-		// it leads into is the first one of the game, so its entry keeps the
-		// campaign start.
-		f.openingStart = true
+		// The town screen already holds the world map a new game's first
+		// mission waits behind: the opening movie plays, then the map shows.
+		f.pendingCutscene = StartCutscenes
 		f.showTown("")
 		return
 	}
 	f.resetTimedAutosave()
-	v.entryCampaignStart = (f.screen == ScreenChargen || f.openingStart) && v.missionCutscene > 0
-	f.openingStart = false
+	v.entryCampaignStart = f.screen == ScreenChargen && v.missionCutscene > 0
 	f.viewer = v
 	v.fps = &f.fps
 	v.fpsShown = f.fpsShown
@@ -1251,7 +1245,7 @@ func (f *flow) takeNoticeAction(action NoticeAction) {
 	switch dest {
 	case NoticeToEnding, NoticeToMission, NoticeToTown, NoticeToMapList:
 		if f.viewer != nil {
-			f.completedCutscene = f.viewer.completionCutscene
+			f.pendingCutscene = f.viewer.completionCutscene
 		}
 	}
 	f.kept.next = dest == NoticeToMission || dest == NoticeToTown
