@@ -49,16 +49,15 @@ func connectionWordsOf(t *TextTable, protocol string) ui.ConnectionWords {
 
 // characterPage is the character list page's data: the engine's title, Ok
 // caption and last row, as the original's texts are not read (DIV-5193), and
-// the game's Delete.
+// the buttons' sfx.res members, one set in both games (MENU-554).
 func (f *FrontEnd) characterPage() ui.CharacterPage {
 	selector := f.textSelector()
-	files := filesOf(f.Archives.Game())
 	page := ui.CharacterPage{
 		Title:  encodeEngineWord(f.Words.Engine.Text("characters.title"), selector),
 		OK:     encodeEngineWord(f.Words.Engine.Text("characters.ok"), selector),
 		Delete: true,
 		New:    f.Words.Engine.Text("characters.new"),
-		Sounds: files.characterSounds,
+		Sounds: ui.CharacterSounds{Accept: "Click_Ok.wav", Delete: "Delete.wav", Cancel: "Undo.wav", Rename: "Rename.wav"},
 	}
 	// A generator with a loader shows the list on the full-screen character
 	// page; the portrait of no character says no unit is selected.

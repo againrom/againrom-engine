@@ -54,6 +54,8 @@ func TestConnectionBoxesLeadFromAcceptToTheMapChoice(t *testing.T) {
 					return nil, nil
 				}}
 			}
+			var kept []string
+			files.KeepAddress = func(address string) error { kept = append(kept, address); return nil }
 			a.SetCharacterFiles(files)
 			a.SetConnectionWords(ConnectionWords{Protocol: "TCP/IP", Prompt: "Enter#name"})
 			key := func(k string) {
@@ -116,6 +118,10 @@ func TestConnectionBoxesLeadFromAcceptToTheMapChoice(t *testing.T) {
 			key("enter")
 			clickConnectionAnswer(t, a, 0, now)
 			games := box("Create or Join Game")
+			// Ok alone keeps the address (MENU-558).
+			if !slices.Equal(kept, []string{"host1"}) {
+				t.Fatalf("addresses kept %q, want host1 once", kept)
+			}
 			if !slices.Equal(games.Heads, []string{"Games", "Players"}) || len(games.Rows) != 0 ||
 				!slices.Equal(games.Answers, []string{"Games", "Join", "Create", "Cancel"}) {
 				t.Fatalf("Create or Join Game %+v", games)

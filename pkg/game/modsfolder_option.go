@@ -11,25 +11,10 @@ import (
 const modsFolderOption = "ModsFolder"
 
 // ModsFolder is the mods folder remembered in the profile, empty when none.
-func (s OptionsStore) ModsFolder() (string, error) {
-	values, err := s.readAll()
-	if err != nil {
-		return "", err
-	}
-	return strings.TrimSpace(values[modsFolderOption]), nil
-}
+func (s OptionsStore) ModsFolder() (string, error) { return s.readText(modsFolderOption) }
 
 // SetModsFolder remembers dir as the mods folder; an empty dir forgets it.
-func (s OptionsStore) SetModsFolder(dir string) error {
-	return s.update(func(values map[string]string) error {
-		if dir == "" {
-			delete(values, modsFolderOption)
-		} else {
-			values[modsFolderOption] = dir
-		}
-		return nil
-	})
-}
+func (s OptionsStore) SetModsFolder(dir string) error { return s.setText(modsFolderOption, dir) }
 
 // modsFolderChoice is the mods folder the window reads and writes: the one
 // remembered in the profile while it exists, else the host's resolved one.

@@ -448,6 +448,12 @@ modder or developer can notice gets no entry.
 - [BASE] A shop on a session map now opens on your own hero, whichever of your units came in, and the unit shown last is the one selected on the map afterwards. Before, the page opened on the unit that came in, and the selection stayed as it was.
 - [BASE] A damage number no longer stays on the screen for the length of a pause: it stands still and goes out after its second.
 - [ROM1] On the first visit to an inn without a load the mercenaries stand in the order the original's own numbering gives: from the last kinds to the first. Before, the order was a guess.
+- [BASE] A right click on the command panel now cancels the chosen command and, with none chosen, clears the selection, as in the original.
+- [BASE] In the list of characters a double click now only chooses the character; Accept takes him. The buttons of that list now sound as in the original.
+- [BASE] Holding the mouse button on the text of the help window now scrolls it: down in the lower half, up in the upper half.
+- [BASE] In the settings you can now press the button beside a group of choices and drag onto the one you want.
+- [BASE] The network address you typed is now still there when you start the game again.
+- [BASE] A petrified unit now remembers an order to walk or to pick something up and carries it out when the stone wears off. Before, such an order was lost.
 
 ### For developers
 

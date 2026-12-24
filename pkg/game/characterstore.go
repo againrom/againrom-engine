@@ -586,6 +586,11 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 			return open, nil
 		},
 	}
+	// An options file that cannot be read gives an empty field.
+	out.Address, _ = f.Options.NetAddress()
+	if f.Options.Path != "" {
+		out.KeepAddress = f.Options.SetNetAddress
+	}
 	// Create hosts a network game the second player joins over TCP; Join
 	// joins one. Both enter the map with their own character file.
 	out.Host = func(character, source, address string) (ui.NetGame, error) {

@@ -65,6 +65,36 @@ func TestAPetrifiedMemberTakesTheGroupMove(t *testing.T) {
 	})
 }
 
+// A petrified unit keeps an order given to it alone and carries it out when
+// the stone ends: a walk, and a pickup of the sack under it, by the click or
+// by the key (AI-513, R2-ENGINE-2310).
+func TestAPetrifiedUnitKeepsItsOwnOrder(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		w := gmWorld(t, second, gmUnit(1, 20, 20), gmUnit(2, 26, 20))
+		w.sacks = []Sack{makeSack(26, 20, 5, nil)}
+		for _, id := range []EntityID{1, 2} {
+			w.attached = append(w.attached, ActiveEffect{Target: id, Spell: w.stoneCurseSpell(), Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 200})
+		}
+		if _, outcome := w.PickUpSackUnderfoot(2); outcome != SackPickupOrder {
+			t.Fatalf("the pickup key under stone: outcome %d, want the order", outcome)
+		}
+		Step(w, []Command{MoveTo(1, CellPoint{X: 24, Y: 20}), PickUp(2, CellPoint{X: 26, Y: 20})})
+		for range 20 {
+			Step(w, nil)
+		}
+		if a := entityAt(t, w, 1); a.X != 20 || !a.HasTarget || a.TargetX != 24 || len(w.sacks) != 1 {
+			t.Fatalf("under stone: unit 1 at %d target %v %d, %d sacks; want it standing with its order and the sack", a.X, a.HasTarget, a.TargetX, len(w.sacks))
+		}
+		w.attached = nil
+		for range 200 {
+			Step(w, nil)
+		}
+		if a := entityAt(t, w, 1); a.X != 24 || len(w.sacks) != 0 {
+			t.Fatalf("freed: unit 1 at %d, %d sacks; want 24 and none", a.X, len(w.sacks))
+		}
+	})
+}
+
 // The place is one byte per axis and then clamped into the playable cells 8 to
 // 55 of a 64 cell map (MOVE-216, R2-ENGINE-2311).
 func TestAFormationPlacePastTheEdge(t *testing.T) {

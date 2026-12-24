@@ -68,6 +68,8 @@ type helpState struct {
 	// bar is the scroll bar's held gesture; hot its endcap states.
 	bar               scrollBarInput
 	topHot, bottomHot bool
+	// hold repeats a button held over the text.
+	hold chargenRepeat
 }
 
 type helpScrollArt struct{ frames []*image.RGBA }
@@ -274,7 +276,7 @@ func (v *Viewer) helpPanelPoint(x, y int) (image.Point, bool) {
 
 // helpPointer drives the open help panel's scroll bar and wheel for one tick
 // through the shared bar input. It reports whether the tick's press landed
-// on the bar.
+// on the bar or the text.
 func (v *Viewer) helpPointer(in appInput) bool {
 	h := v.help
 	if h == nil || !v.NoticeOpen() {
@@ -298,7 +300,15 @@ func (v *Viewer) helpPointer(in appInput) bool {
 	}
 	owner := v.helpOwner(bar)
 	h.bar.drive(&owner, p, ok, in)
-	return in.PrimaryPressed && h.bar.active()
+	_, onText := controlLayout{{rect: g.body}}.hit(p)
+	onText = onText && ok
+	if repeats := h.hold.tick(in); repeats && onText && !h.bar.active() {
+		// A button held over the text moves it a line at each repeat, down
+		// in the lower half (MENU-545).
+		down := p.Y > (g.body.Min.Y+g.body.Max.Y)/2
+		v.helpStep(!down, down, false, false)
+	}
+	return in.PrimaryPressed && (h.bar.active() || onText)
 }
 
 var (

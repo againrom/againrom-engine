@@ -24,6 +24,13 @@ func TestTooltipPreferencesColdStartAndOtherKeys(t *testing.T) {
 			t.Fatalf("cold app got %d, want %d", got, ms)
 		}
 	}
+	// The network address outlives the run beside them (MENU-558).
+	if err := (OptionsStore{Path: path}).SetNetAddress("192.168.1.7:9"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := (OptionsStore{Path: path}).NetAddress(); err != nil || got != "192.168.1.7:9" {
+		t.Fatalf("address %q, %v", got, err)
+	}
 	b, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

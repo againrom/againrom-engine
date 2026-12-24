@@ -149,6 +149,38 @@ func (s OptionsStore) setInts(values ...optionValue) error {
 	})
 }
 
+// readText is the stored text option, empty when none.
+func (s OptionsStore) readText(key string) (string, error) {
+	m, err := s.readAll()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(m[key]), nil
+}
+
+// setText stores a one-line text option; an empty value forgets it.
+func (s OptionsStore) setText(key, value string) error {
+	return s.update(func(m map[string]string) error {
+		if m[key] == value {
+			return errOptionsUnchanged
+		}
+		if value == "" {
+			delete(m, key)
+		} else {
+			m[key] = value
+		}
+		return nil
+	})
+}
+
+// netAddressOption is the TCP/IP Settings address last confirmed (MENU-558).
+const netAddressOption = "NetAddress"
+
+func (s OptionsStore) NetAddress() (string, error) { return s.readText(netAddressOption) }
+func (s OptionsStore) SetNetAddress(address string) error {
+	return s.setText(netAddressOption, address)
+}
+
 func (s OptionsStore) writeAll(m map[string]string) error {
 	if s.Path == "" {
 		return errors.New("no options path configured")

@@ -401,13 +401,12 @@ type CharacterPage struct {
 	// Frame, when it holds a loader, shows the list on the full-screen
 	// character page (R2-ENGINE-1844) instead of the window.
 	Frame *CharacterFrame
-	// Sounds are the sound members the frame's plaques request: Accept,
-	// Delete and Cancel at their press, Rename at its release; an empty
-	// member requests nothing.
+	// Sounds are the sound members the buttons request: Accept, Delete and
+	// Cancel at their press, Rename at its release; an empty one is silent.
 	Sounds CharacterSounds
 }
 
-// CharacterSounds names the sound member of each character page plaque.
+// CharacterSounds names the sound member of each character page button.
 type CharacterSounds struct{ Accept, Delete, Cancel, Rename string }
 
 func defaultCharacterPage() CharacterPage {
@@ -439,6 +438,10 @@ type CharacterFiles struct {
 	// Create entering the map alone.
 	Host func(character, mapSource, address string) (NetGame, error)
 	Join func(character, address string) (NetGame, error)
+	// Address is the network address the player last confirmed, and
+	// KeepAddress stores a new one (MENU-558); nil keeps it for the session.
+	Address     string
+	KeepAddress func(address string) error
 }
 
 // NetGame is a two-player network game the connection boxes or Select map
@@ -487,7 +490,10 @@ type NetLobby struct {
 func (a *App) SetCharacterPage(p CharacterPage) { a.flow.pages.characterSet = &p }
 
 // SetCharacterFiles installs the character role's store.
-func (a *App) SetCharacterFiles(c CharacterFiles) { a.flow.pages.characterFiles = c }
+func (a *App) SetCharacterFiles(c CharacterFiles) {
+	a.flow.pages.characterFiles = c
+	a.flow.loadUI.connect.address = c.Address
+}
 
 // characterPage is the installed character role data, or the defaults.
 func (f *flow) characterPage() CharacterPage {
@@ -523,11 +529,11 @@ func (p SavePage) asCharacterList(c CharacterPage) SavePage {
 		p.Buttons[loadDeleteButton] = PageButton{}
 	}
 	p.OKNeedsSave = false
+	p.pressSounds = map[saveControl]string{saveWriteControl: c.Sounds.Accept, saveDeleteControl: c.Sounds.Delete, saveCancelControl: c.Sounds.Cancel}
+	p.releaseSounds = map[saveControl]string{saveRenameControl: c.Sounds.Rename}
 	if c.Frame.usable() {
 		c.Frame.place(&p, c.Delete)
 		p.blocked = blockedLive
-		p.pressSounds = map[saveControl]string{saveWriteControl: c.Sounds.Accept, saveDeleteControl: c.Sounds.Delete, saveCancelControl: c.Sounds.Cancel}
-		p.releaseSounds = map[saveControl]string{saveRenameControl: c.Sounds.Rename}
 	}
 	return p
 }

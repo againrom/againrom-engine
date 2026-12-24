@@ -34,12 +34,9 @@ var missionDollSounds = dollSoundProfile{
 type gameFiles struct {
 	heroLabelSpeakers   []int64
 	testMissionRefusals map[string]error
-	// characterSounds are the sfx.res members the character page's plaques
-	// request; empty members stay silent.
-	characterSounds ui.CharacterSounds
-	cursorHotspots  [28]image.Point
-	table           databin.Layout
-	mapFormat       alm.Format
+	cursorHotspots      [28]image.Point
+	table               databin.Layout
+	mapFormat           alm.Format
 	// objectMargins are the edge cells that draw no object: the second game's
 	// copy of the plane is empty there (R2-ENGINE-5732); the first game's
 	// painter tests no map edge (ANIM-549).
@@ -273,7 +270,6 @@ var firstGameFiles = gameFiles{
 	// The second game's columns, which the first game leaves at their zero.
 	testMissionRefusals:    nil,
 	objectMargins:          objectMargins{},
-	characterSounds:        ui.CharacterSounds{},
 	editorCatalog:          firstEditorCatalog,
 	task:                   missionTextPages{},
 	stockUse:               mapload.StockUse{},
@@ -324,7 +320,6 @@ var secondGameFiles = gameFiles{
 	choiceCatalogs:      secondChoiceCatalogs,
 	shippedOwnerColours: playerRowColours,
 	hire:                &bankHires,
-	characterSounds:     ui.CharacterSounds{Accept: "Click_Ok.wav", Delete: "Delete.wav", Cancel: "Undo.wav", Rename: "Rename.wav"},
 	cursorHotspots:      secondCursorHotspots,
 	portraitByType: map[int32]image.Point{
 		64:  {X: 30, Y: 72},

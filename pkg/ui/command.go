@@ -989,11 +989,10 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 		if !in.Viewer.PrimaryDown {
 			v.cmdDragCell = -1
 		}
-		if in.SecondaryReleased {
-			// A MARGIN OR DISABLED LEFT-DOWN'S OWN EFFECT (pressCommandPanelCell's
-			// doc), reached here instead because this is a RIGHT release: it
-			// clears only the drawn overlay and leaves any armed mode intact.
-			v.cmdOverlayHidden = true
+		if in.SecondaryReleased && !v.rightPanned {
+			// The panel sends the map its cancel (MENU-543). A drag begun on
+			// the map belongs to the map, which marks it and cancels nothing.
+			v.cancelMapCommand()
 		}
 		if in.PrimaryReleased {
 			v.held = false

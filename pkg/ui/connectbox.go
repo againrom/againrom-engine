@@ -250,6 +250,12 @@ func (f *flow) showConnection(stage connectStage) {
 // in TCP/IP Settings does; Games and Join do nothing.
 func (f *flow) answerConnection(answer int) {
 	c := &f.loadUI.connect
+	if keep := f.pages.characterFiles.KeepAddress; keep != nil && c.stage == connectSettings && answer == 0 {
+		// Kept at Ok, before any connection is tried (MENU-558).
+		if err := keep(c.address); err != nil {
+			f.sayEngine(err.Error())
+		}
+	}
 	switch {
 	case c.stage == connectSelect && answer == 0:
 		f.showConnection(connectSettings)

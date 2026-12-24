@@ -519,7 +519,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 		took := rowOK && c != saveListControl && in.buttonPress() && f.controlState(v, c).takesPress()
 		if !v.confirming() && hit && c == saveListControl && role.side.moves(f) {
 			second := false
-			if took, second = rules.pick(v.ui, l, onRow, rowOK, row, in.PrimaryDouble); second {
+			if took, second = rules.pick(v.ui, l, onRow, rowOK, row, in.PrimaryDouble && !role.pressOnly); second {
 				return
 			}
 		} else {

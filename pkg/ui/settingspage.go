@@ -348,19 +348,22 @@ func (a *App) settingsPointer(p settingsPage, in appInput) {
 		}
 	}
 	held := h.row - 1
-	if held >= 0 && held < len(controls) && !in.PrimaryPressed && in.Viewer.PrimaryDown && inFrame {
-		switch c := controls[held]; c.kind {
-		case settingsRadio:
-			// A held button moved over the group selects again (MENU-123).
-			a.settingsRadioAt(c, pt)
-		case settingsList:
-			if n, ok := c.box.EntryAt(c.list, pt); ok && moved {
-				c.list.Select(n)
+	if moved && !in.PrimaryPressed && in.Viewer.PrimaryDown && inFrame && !f.menuPress.Holds() {
+		if held >= 0 && held < len(controls) && controls[held].kind != settingsRadio {
+			if c := controls[held]; c.kind == settingsList {
+				if n, ok := c.box.EntryAt(c.list, pt); ok {
+					c.list.Select(n)
+				}
 			}
+		} else if i, ok := settingsControlAt(controls, pt); ok && controls[i].kind == settingsRadio {
+			// A button moved over a group selects its row, wherever the
+			// press was (MENU-123, MENU-534).
+			f.menuList.Select(i)
+			a.settingsRadioAt(controls[i], pt)
 		}
 	}
 	if in.PrimaryPressed && !f.menuPress.Holds() {
-		*h = settingsHold{bar: h.bar}
+		*h = settingsHold{bar: h.bar, at: pt, seen: true}
 		if i, ok := settingsControlAt(controls, pt); ok && inFrame {
 			switch c := controls[i]; c.kind {
 			case settingsCheck:

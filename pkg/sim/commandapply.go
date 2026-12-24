@@ -115,7 +115,8 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			// A unit whose book cast is winding up does not advance its body until
 			// that cast releases (the mover stands down for it, below), so the
 			// order is attached now and walked afterwards rather than dropped.
-			if !e.Alive() || w.stoneCursed(i) {
+			// Stone holds it the same way (AI-513, R2-ENGINE-2310).
+			if !e.Alive() {
 				continue
 			}
 			w.cancelScroll(i)

@@ -36,6 +36,9 @@ type listRole struct {
 	// chooses: Ok chooses the selected row, which sounds the common control
 	// and lays the viewer out again before the row's accept runs.
 	chooses bool
+	// pressOnly: a double click on a row is one more press and accepts
+	// nothing (MENU-551, R2-ENGINE-6058).
+	pressOnly bool
 	// side is what the role adds beside the list; nil adds nothing. The page
 	// reads it through the side's methods and never asks which role is open.
 	side *listSide
@@ -78,13 +81,14 @@ func loadListRole() *listRole {
 // (DIV-2369, DIV-5196).
 func characterListRole() *listRole {
 	return &listRole{
-		roleName: characterRoleName,
-		shownOn:  ScreenLoad,
-		page:     (*flow).characterListPage,
-		list:     (*flow).characterRows,
-		accept:   (*flow).acceptCharacter,
-		deletes:  (*flow).characterDeletes,
-		chooses:  true,
+		roleName:  characterRoleName,
+		shownOn:   ScreenLoad,
+		page:      (*flow).characterListPage,
+		list:      (*flow).characterRows,
+		accept:    (*flow).acceptCharacter,
+		deletes:   (*flow).characterDeletes,
+		chooses:   true,
+		pressOnly: true,
 	}
 }
 

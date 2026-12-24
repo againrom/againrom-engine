@@ -142,15 +142,15 @@ func (w *World) collectTaker(taker EntityID) (Entity, bool) {
 }
 
 // PickUpSackUnderfoot is the pickup key and the headless take: the taker takes
-// the sack on its own cell once it has arrived there. A taker mid-strike gets
-// the pickup order for its cell instead, so the take waits for the strike.
+// the sack on its own cell once it has arrived there. A taker mid-strike or
+// held in stone gets the pickup order for its cell instead, so the take waits.
 func (w *World) PickUpSackUnderfoot(taker EntityID) (SackPickup, SackPickupOutcome) {
 	i := indexOfEntity(w.entities, taker)
 	if i < 0 {
 		return SackPickup{}, SackPickupNone
 	}
 	e := &w.entities[i]
-	if e.HasAttackTarget && e.AttackPhase != AttackReady && !(e.PendingOrder.Kind == PendingPickup && e.PendingOrder.RowAdmitted) {
+	if w.stoneHeld(i) || e.HasAttackTarget && e.AttackPhase != AttackReady && !(e.PendingOrder.Kind == PendingPickup && e.PendingOrder.RowAdmitted) {
 		order, ok := w.OrderSackPickup(taker, CellPoint{X: e.X, Y: e.Y})
 		if !ok {
 			return SackPickup{}, SackPickupNone
@@ -186,8 +186,8 @@ func (w *World) SetSackDocuments(docs SackDocuments) { w.sackDocuments = docs }
 // completes (AI-STATE-011 arm 2, ITEM-PICK-016). A dead or off-map taker's
 // order is cancelled. A sack gone completes without a transfer (AI-645) once
 // the taker's walk has ended. A refused take ends the order. A collect order
-// answers its next search in Order (afterCollect). It reports a completed
-// pickup.
+// answers its next search in Order (afterCollect). Stone holds the order
+// (AI-513). It reports a completed pickup.
 func (w *World) stepSackPickup(i int, obs *castObs) (completed bool) {
 	e := w.entities[i]
 	if e.PendingOrder.Kind != PendingPickup && e.PendingOrder.Kind != PendingCollect {
@@ -195,6 +195,9 @@ func (w *World) stepSackPickup(i int, obs *castObs) (completed bool) {
 	}
 	if !e.Alive() || e.OffMap {
 		w.cancelSackPickup(e.ID)
+		return completed
+	}
+	if w.stoneHeld(i) {
 		return completed
 	}
 	if e.PendingOrder.Kind == PendingCollect {
