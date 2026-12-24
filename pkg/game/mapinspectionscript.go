@@ -244,7 +244,7 @@ func describeTarget(m *alm.Map, heroes ui.HeroLabels, param, value uint32) (stri
 		}
 		return fmt.Sprintf("unit %d (not on the map)", value), image.Point{}, false
 	case scriptStructParam:
-		for _, o := range m.Objects {
+		for _, o := range slices.Backward(m.Objects) {
 			if uint32(o.Field12) == value {
 				c := image.Pt(int(o.X>>8), int(o.Y>>8))
 				return fmt.Sprintf("structure %d at %d,%d", value, c.X, c.Y), c, true

@@ -146,8 +146,20 @@ func panelTooltipSlot(field PanelField, s PanelSubject) int {
 	return -1
 }
 
-// Hit the same laid-out, disclosure-filtered rows the card actually paints.
-// A hidden field or blank space between its cells does not acquire a hint.
+// protectionRowField is the field under column x of a card row that shows a
+// protection, by the original's columns: the left one, once disclosed, wins
+// where the two overlap (MENU-593). row is false for any other row.
+func protectionRowField(l PanelLayout, it panelItem, x int) (field PanelField, hit, row bool) {
+	if !l.CompactCard || l.Background == nil || !it.right || it.rightField < PanelFieldProtFire || it.rightField > PanelFieldProtAstral {
+		return 0, false, false
+	}
+	if (it.label != "" || it.value != "") && x < cardLeftHintEnd {
+		return it.field, true, true
+	}
+	return it.rightField, x >= cardRightLabelPen && x < cardRightHintEnd, true
+}
+
+// Hit the rows the card paints; a hidden field has no hint.
 func characterStatsTooltip(v TownCharacterView, w Words, p image.Point) tooltipTarget {
 	if !v.HasSubject || !v.Statistics || !p.In(v.paneRect()) && !p.In(v.cardRect()) || v.cardFont() == nil {
 		return tooltipTarget{}
@@ -177,6 +189,9 @@ func characterStatsTooltip(v TownCharacterView, w Words, p image.Point) tooltipT
 			if p.X >= right && p.X < right+rw {
 				field, hit = items[i].rightField, true
 			}
+		}
+		if f, in, row := protectionRowField(l, items[i], p.X); row {
+			field, hit = f, in
 		}
 		if hit {
 			if field == PanelFieldSpellcaster && v.Subject.Char.Band == CharacterBandCreature {

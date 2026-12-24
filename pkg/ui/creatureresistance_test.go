@@ -256,6 +256,17 @@ func TestCreatureResistanceHeadingHoverWithVisibleCombat(t *testing.T) {
 	right := heading.at.X + heading.rightX
 	check("right heading top unchanged", v, image.Pt(right, heading.at.Y), 169)
 	check("right heading last-row unchanged", v, image.Pt(right, heading.at.Y+font.Height()-1), 169)
+	// The five rows answer by column: the left one to x 79 while it is shown,
+	// the right one from there, or from its caption when it stands alone.
+	s.Words.Hover[172], s.Words.Hover[177] = "AXE HELP", "WATER HELP"
+	v.Subject.Words = s.Words
+	row := heading.at.Y + 20
+	check("left column wins the overlap", v, image.Pt(79, row), 172)
+	check("right column after it", v, image.Pt(80, row), 177)
+	check("right column to its edge", v, image.Pt(158, row), 177)
+	alone := v
+	alone.Subject.DetailLevel = 6
+	check("right column alone", alone, image.Pt(74, row), 177)
 	human := v
 	human.Subject.Char.Band = CharacterBandPerson
 	check("human heading unchanged", human, image.Pt(left, heading.at.Y), 168)

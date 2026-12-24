@@ -39,6 +39,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A save made while such an order waits keeps it, and the unit carries it out after the load.
 - [BASE] In a network game all players need this version.
 - [BASE] The host of a network game can disconnect a player: with the X before his name in the Diplomacy window, or by typing #disconnect and his name in the chat. That player reads why, and the others get a line.
+- [BASE] On the card of a unit the help text of a resistance shows over its whole row, not over its letters alone. Where the two columns meet, the left one answers, as in the original.
+- [BASE] The pages of the quest documents turn and close without a click, as in the original.
 
 ### For map makers and modders
 
@@ -48,6 +50,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] When the map editor saves an extended map back as `.alm`, a drop zone that shares a trigger with other actions gets a trigger of its own, as in the maps of the game. Before, an action of another trigger could run at the start of the map.
 - [BASE] In the map editor, the brush, the chosen unit or building and its owner stay in hand when another map is shown from the Mod mode, if that map has them.
 - [BASE] A creature can be removed from a mod on its page. If a map places it, the editor asks first and names the maps.
+- [BASE] When two buildings of one map have the same number, a script now means the last one in the map, as in the original. Before, it meant the first.
 
 ## 0.179.0
 

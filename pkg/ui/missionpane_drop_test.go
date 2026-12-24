@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"slices"
 	"testing"
 )
 
@@ -36,6 +37,37 @@ func armPackDrag(t *testing.T, v *Viewer, cell int) {
 	dollMove(v, cx+3*TapSlop, cy)
 	if !v.dragActive || v.dragCandKind != dragFromPack {
 		t.Fatalf("setup: dragActive=%v dragCandKind=%v, want an armed pack drag", v.dragActive, v.dragCandKind)
+	}
+}
+
+// An item dragged off the pack strip and let go over another own unit drops
+// and selects nobody; a frame over that unit, begun on the map, selects him
+// (MENU-592).
+func TestAnItemReleasedOverAUnitKeepsTheSelection(t *testing.T) {
+	v, _ := openDollAt(t)
+	other, ok := v.entityByID(6)
+	if !ok {
+		t.Fatal("setup: no second unit")
+	}
+	r, ok := v.entityPickRect(other)
+	if !ok {
+		t.Fatal("setup: the second unit has no place on the screen")
+	}
+	x, y := int(r.X+r.W/2), int(r.Y+r.H/2)
+	if !v.mapSurfaceCaptures(x, y) || v.groundSurfaceCaptures(x, y) {
+		t.Fatalf("setup: the second unit at %d,%d is not on the open map", x, y)
+	}
+	armPackDrag(t, v, 1)
+	dollRelease(v, x, y)
+	if _, idx, _, _, ok := v.TakeInventoryDrop(); !ok || idx != 1 {
+		t.Errorf("the release dropped element %d (%v), want 1", idx, ok)
+	}
+	if want := (selection{5}); !slices.Equal(v.sel, want) {
+		t.Errorf("the release left %v selected, want %v", v.sel, want)
+	}
+	dragTo(v, int(r.X)-1, int(r.Y)-1, int(r.X+r.W)+1, int(r.Y+r.H)+1)
+	if want := (selection{6}); !slices.Equal(v.sel, want) {
+		t.Errorf("the frame left %v selected, want %v", v.sel, want)
 	}
 }
 

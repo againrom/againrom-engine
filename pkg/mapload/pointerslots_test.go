@@ -41,6 +41,16 @@ func TestPointerSlotsCountTheNodesBeforeThePosition(t *testing.T) {
 	}
 }
 
+// Of two structures with one number a script means the last record of the file
+// (TRIG-315).
+func TestAScriptMeansTheLastStructureOfARepeatedNumber(t *testing.T) {
+	m := &alm.Map{Objects: []alm.Object{{Field12: 42}, {Field12: 43}, {Field12: 42}}}
+	want := map[uint16]sim.StructureID{42: 2, 43: 1}
+	if got := ScriptStructures(m); !reflect.DeepEqual(got, want) {
+		t.Fatalf("structures by number %v, want %v", got, want)
+	}
+}
+
 // An omitted node before the Pointer's node (unit 7 resolves to nothing) and
 // a high-bit node: the Pointer's slot is the source slot the compiler stamps
 // on the instant it built from the Pointer's node, while that instant sits at

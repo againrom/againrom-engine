@@ -189,18 +189,13 @@ func ScriptUnits(m *alm.Map, party []PartyMember) map[uint16]sim.EntityID {
 // (Structures, fromalm.go), so this pairs each record's own +0x12 word
 // with that index, on ScriptUnits' own terms.
 //
-// A repeated word keeps the first record. The original keeps the last one
-// entered, in an order that is not known; no shipped map repeats a word
-// (TRIG-309, DIV-7311).
+// A repeated word keeps the last record of the file (TRIG-315, DIV-7311).
 func ScriptStructures(m *alm.Map) map[uint16]sim.StructureID {
 	if m == nil || len(m.Objects) == 0 {
 		return nil
 	}
 	out := make(map[uint16]sim.StructureID, len(m.Objects))
 	for i, o := range m.Objects {
-		if _, seen := out[o.Field12]; seen {
-			continue
-		}
 		out[o.Field12] = sim.StructureID(i)
 	}
 	return out
