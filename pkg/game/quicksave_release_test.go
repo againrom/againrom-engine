@@ -218,7 +218,7 @@ func quickLoadCold(t *testing.T, path string) {
 			}
 		}
 	}
-	raw, err := newestQuickSave(testQuickKind.scan(store.Dir))
+	raw, _, err := newestQuickSave(testQuickKind.scan(store.Dir))
 	if err != nil || fmt.Sprintf("%x", sha256.Sum256(raw)) != proof.SHA256 {
 		t.Fatal("cold newest ownership", err)
 	}

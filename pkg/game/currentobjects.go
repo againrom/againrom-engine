@@ -348,6 +348,9 @@ func restoreCurrentObjects(ms *Mission, g *currentObjectGraph, rows []currentOwn
 	}
 	doc, old := ms.savedDocument.Document, ms.World.SavedObjects()
 	legacy := g.Version == 0 || g.Version == 1
+	if g.Version > sim.SavedObjectsVersion {
+		return nil, newerSave(fmt.Errorf("current object graph version %d is newer than this build", g.Version))
+	}
 	if !legacy && g.Version != sim.SavedObjectsVersion {
 		return nil, fmt.Errorf("invalid current object graph version")
 	}

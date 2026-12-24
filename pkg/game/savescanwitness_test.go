@@ -92,11 +92,16 @@ func refOwnGameSaves(dir string, selector int, g base.Game) []SaveEntry {
 		if err != nil {
 			continue
 		}
-		sf, err := sav.Open(b)
-		if err != nil || validateOriginalGame(b, g) != nil {
+		if !listedSave(b, g) {
 			continue
 		}
-		out = append(out, SaveEntry{Name: e.Name(), Label: originalSaveLabelOf(sf.Label, selector), Mod: fi.ModTime()})
+		label := e.Name()
+		if sf, err := sav.Open(b); err == nil {
+			label = originalSaveLabelOf(sf.Label, selector)
+		} else if raw := sav.LabelAt(b); raw != nil {
+			label = originalSaveLabelOf(raw, selector)
+		}
+		out = append(out, SaveEntry{Name: e.Name(), Label: label, Mod: fi.ModTime()})
 	}
 	refSort(out)
 	return out

@@ -775,9 +775,18 @@ func (f *FrontEnd) restoreOriginal(saved []byte, guest *guestMission) (open ui.M
 	defer cancel()
 	if src.campaign.mission == 0 {
 		lost, err = f.restoreOriginalTown(src, in, selectedMarkers)
-		return nil, err == nil, lost, err
+		town = err == nil
+	} else {
+		open, town, lost, err = f.restoreOriginalMission(src, in, selectedMarkers)
 	}
-	open, town, lost, err = f.restoreOriginalMission(src, in, selectedMarkers)
+	// A file that lost its end loads without the campaign record and says so;
+	// one that needs what was lost is a damaged save (DIV-7379).
+	if src.sf.LostEnd() {
+		if err != nil {
+			return open, town, lost, damagedSave(err)
+		}
+		lost = append([]ui.ModMismatchRow{{Kind: ui.ModMismatchCampaignLost}}, lost...)
+	}
 	return open, town, lost, err
 }
 
@@ -787,7 +796,7 @@ func (f *FrontEnd) originalSourceOf(saved []byte) (*originalSource, error) {
 	// document, which the LOAD reads (DIV-4304).
 	saved, err := sav.EngineDocument(saved)
 	if err != nil {
-		return nil, err
+		return nil, damagedSave(err)
 	}
 	if saved, err = repairLoadedEquipmentRows(saved, editionDialect(f.Base().Profile.Edition()).MapRuntimeIDs()); err != nil {
 		return nil, err

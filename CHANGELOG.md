@@ -86,6 +86,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A button of a town room or a character page that you press and then leave together with its whole panel stays up when you come back, and nothing happens when you let go. Before, it went down again and worked.
 - [ROM1] The documents of a new chapter lie in the folder as soon as the chapter begins. Before, they came only when you set out on its main mission.
 - [BASE] In a network game a thing one player lays on his table in a shop is gone from the other's shelf at once, and comes back when he takes it off or leaves. Before, both could lay out the last piece, and one of them was refused at the purchase. Both players need this version.
+- [BASE] A mission can be saved while a unit recovers from a spell with its next order already given. Before, such a save was refused.
+- [BASE] A save made while a unit still fights and its next victim has already fallen opens again. Before, it was written and then would not load.
+- [ROM1] A town save that names no map, as some saves of the original do, can be saved again.
+- [BASE] The Load window lists a damaged save too, and choosing it says what is wrong. Before, it was left out without a word. A save that lost its end still opens where it can, and the game says that the progress of the campaign is not restored. The reason a save does not open is now told in plain words, in the language of the game.
 
 ### For map makers and modders
 

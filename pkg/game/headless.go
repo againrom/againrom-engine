@@ -1325,7 +1325,7 @@ func runHeadlessStep(front *FrontEnd, app *ui.App, step HeadlessStep, captures m
 		}
 		if app.Screen() != ui.ScreenMap && app.Screen() != ui.ScreenTown && app.Screen() != ui.ScreenEnding {
 			return fmt.Errorf("load %q did not enter a game; screen is %s: %s", step.Target, app.Screen(),
-				cmp.Or(app.HeadlessMessageText(), "no refusal status"))
+				cmp.Or(app.HeadlessLoadRefusal(), app.HeadlessMessageText(), "no refusal status"))
 		}
 		return nil
 	case "create_character":

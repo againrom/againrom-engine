@@ -3,6 +3,7 @@ package sav
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 
 	"againrom/pkg/formats/reg"
@@ -86,6 +87,8 @@ type File struct {
 	// secondTail is a second-game file's campaign tail after the store.
 	secondTail    *SecondTail
 	secondTailErr error
+
+	lostEnd bool
 
 	// Head is the campaign half's fixed head.
 	Head Head
@@ -174,11 +177,15 @@ func Open(b []byte) (*File, error) {
 // A save is evidence, and a file this package opened before the tail was split
 // must still open after it: refusing one here would trade a section that file
 // does not have for the whole of the file that it does.
+//
+// A store whose own header declares more bytes than the file holds says the
+// file was cut: it is carried the same way, and LostEnd reports it.
 func (f *File) splitTail(tail []byte) {
-	f.tail = nil
+	f.tail, f.lostEnd = nil, false
 	n, err := reg.Size(tail)
 	if err != nil {
 		f.Store, f.TailRest = nil, append([]byte(nil), tail...)
+		f.lostEnd = errors.Is(err, reg.ErrCut)
 		return
 	}
 	parsed, err := reg.ParseStore(tail[:n], f.profile().readsMarked)
@@ -194,6 +201,10 @@ func (f *File) splitTail(tail []byte) {
 	}
 }
 
+// LostEnd reports a file that was cut inside its state store: the store and
+// the campaign record behind it are lost.
+func (f *File) LostEnd() bool { return f.lostEnd }
+
 // Store reports the parsed state store, and false where the tail did not frame
 // as one. The tree is the parser's own and a caller must not mutate it.
 func (f *File) StateStore() (*reg.Reg, bool) { return f.store, f.store != nil }
@@ -205,6 +216,19 @@ func labelOf(region []byte) []byte {
 		return append([]byte(nil), region[:i]...)
 	}
 	return append([]byte(nil), region...)
+}
+
+// LabelAt is the label of a save whose body need not open, or nil where the
+// file ends before the label its header places.
+func LabelAt(b []byte) []byte {
+	if len(b) < headerLen {
+		return nil
+	}
+	end := int64(binary.LittleEndian.Uint32(b[4:]))
+	if end < headerLen || end+labelLen > int64(len(b)) {
+		return nil
+	}
+	return labelOf(b[end : end+labelLen])
 }
 
 // index builds every offset the rest of the package edits through.

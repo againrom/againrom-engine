@@ -2,8 +2,10 @@ package ui
 
 import (
 	"errors"
+	"fmt"
 	"image"
 	"image/color"
+	"os"
 	"strings"
 
 	"againrom/pkg/render/frame"
@@ -34,6 +36,35 @@ type SaveList func() []SaveEntry
 // opener when the save was taken in a mission, or town when it was taken
 // between missions. A nil opener without town is a save that gives no map.
 type LoadGame func(name string) (open MapOpener, town bool, err error)
+
+// SaveFileReason is why a save file did not open.
+type SaveFileReason uint8
+
+const (
+	SaveFileRefused SaveFileReason = iota
+	SaveFileDamaged
+	SaveFileOtherGame
+	SaveFileNewer
+)
+
+// saveFileWords is what the player reads for each reason.
+var saveFileWords = [...]string{
+	SaveFileRefused:   "load.failure.refused",
+	SaveFileDamaged:   "load.failure.damaged",
+	SaveFileOtherGame: "load.failure.other_game",
+	SaveFileNewer:     "load.failure.newer",
+}
+
+// SaveFileError is a LOAD seam's refusal of the save in File. Its text is
+// Err's, for the log; the player reads the words of Reason.
+type SaveFileError struct {
+	File   string
+	Reason SaveFileReason
+	Err    error
+}
+
+func (e *SaveFileError) Error() string { return e.Err.Error() }
+func (e *SaveFileError) Unwrap() error { return e.Err }
 
 // menuRows is the open surface's row list, with every disable already
 // resolved.
@@ -689,11 +720,27 @@ func (f *flow) loadChosen() {
 }
 
 // loadRow is one load trigger as data: how it says a line of engine text, what
-// a failure line opens with, and the words of a finished load, none for a
-// trigger that says only what the mods changed.
+// a failure line opens with before the save's name, and the words of a finished
+// load, none for a trigger that says only what the mods changed.
 type loadRow struct {
-	say                func(f *flow, engine string)
-	name, done, modded string
+	say                      func(f *flow, engine string)
+	lead, name, done, modded string
+}
+
+// refused writes err to the log and returns the name the failure line opens
+// with: the file the seam states, else the row's own name.
+func (r loadRow) refused(f *flow, err error) string {
+	name := r.name
+	var file *SaveFileError
+	if errors.As(err, &file) {
+		name = file.File
+	}
+	if r.lead != "" {
+		name = strings.TrimSuffix(r.lead+": "+name, ": ")
+	}
+	f.loadUI.refusal = err.Error()
+	fmt.Fprintf(os.Stderr, "load: %s: %v\n", name, err)
+	return name
 }
 
 // requestLoad is every load trigger: it opens the save, lets a town load under
@@ -701,6 +748,7 @@ type loadRow struct {
 // load refused for the mods open that window. Without a window the row says
 // the result.
 func (f *flow) requestLoad(row loadRow, load func() (MapOpener, bool, error)) {
+	f.loadUI.refusal = ""
 	open, town, err := load()
 	notice, err := loadNoticeOf(err)
 	if err == nil && f.openLoadNotice(notice, open, town) {
@@ -709,10 +757,14 @@ func (f *flow) requestLoad(row loadRow, load func() (MapOpener, bool, error)) {
 	if err == nil {
 		err = f.loadPrepared(open, town)
 	}
+	name := ""
+	if err != nil {
+		name = row.refused(f, err)
+	}
 	switch {
 	case f.openLoadRefusal(err):
 	case err != nil:
-		row.say(f, loadFailure(f.words.Engine, row.name, err))
+		row.say(f, loadFailure(f.words.Engine, name, err))
 	case notice != nil:
 		lead := row.modded
 		if notice.Reason == ModMismatchPacked || notice.Reason == ModMismatchBodies {
@@ -839,7 +891,7 @@ func (f *flow) loadPrepared(open MapOpener, town bool) error {
 	// old session, including a terminal failure panel, to return to.
 	if town {
 		if f.town == nil {
-			return errors.New(f.word("load.err.notown"))
+			return words.Refuse("load.err.notown")
 		}
 		f.leaveMap()
 		f.showTown("")
@@ -848,7 +900,7 @@ func (f *flow) loadPrepared(open MapOpener, town bool) error {
 		return nil
 	}
 	if open == nil {
-		return errors.New(f.word("load.err.nogame"))
+		return words.Refuse("load.err.nogame")
 	}
 	if err := f.enterOpened(open); err != nil {
 		return err
@@ -859,6 +911,7 @@ func (f *flow) loadPrepared(open MapOpener, town bool) error {
 
 // loadFailure is what a load's message line says when a save will not open:
 // WHICH save, or which key asked, then why in the engine's words (1032 return 1).
+// A refusal without words of its own is told by its reason alone.
 //
 // The name is the row the player just chose. It was absent before, and the
 // reason alone is not enough on a list of thirty rows named by date: a player
@@ -866,10 +919,16 @@ func (f *flow) loadPrepared(open MapOpener, town bool) error {
 // one it is about. The line is clipped to pickerCols by the draw, which now
 // marks the cut.
 func loadFailure(book words.Book, name string, err error) string {
-	reason := words.Said(book, err)
-	switch reason {
-	case "sim: malformed flight release run span", "sim: invalid flight release run":
-		reason = book.Text("load.failure.flight")
+	if _, ok := err.(*words.Refusal); ok {
+		return name + ": " + words.Said(book, err)
 	}
-	return name + ": " + reason
+	if _, ok := modMismatchOf(err); ok {
+		return name + ": " + book.Text("load.mods.title")
+	}
+	reason := SaveFileRefused
+	var file *SaveFileError
+	if errors.As(err, &file) {
+		reason = file.Reason
+	}
+	return name + ": " + book.Text(saveFileWords[reason])
 }

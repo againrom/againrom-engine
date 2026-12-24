@@ -40,14 +40,14 @@ func TestMalformedFlightContinuationFitsTheLoadFailureLine(t *testing.T) {
 	}
 	name := strings.Repeat("s", refusalNameWidth)
 	for _, err := range reasons {
-		line := loadFailure(words.Book{}, name, err)
-		if line != name+": malformed flight continuation" || len([]rune(line)) > pickerCols || clipRunes(line, pickerCols) != line || strings.Contains(line, "sim:") {
+		line := loadFailure(words.Book{}, name, &SaveFileError{Reason: SaveFileDamaged, Err: err})
+		if line != name+": "+words.For("").Text("load.failure.damaged") || len([]rune(line)) > pickerCols || clipRunes(line, pickerCols) != line || strings.Contains(line, "sim:") {
 			t.Fatal("flight LOAD reason leaked a prefix or was clipped", line)
 		}
 	}
 	unknown := errors.New("sim: unrelated decoder error")
-	if line := loadFailure(words.Book{}, name, unknown); line != name+": "+unknown.Error() {
-		t.Fatal("unrelated LOAD reason changed", line)
+	if line := loadFailure(words.Book{}, name, unknown); line != name+": "+words.For("").Text("load.failure.refused") {
+		t.Fatal("an unknown LOAD reason was not told in plain words", line)
 	}
 }
 
@@ -84,8 +84,8 @@ func TestMalformedTacticalContinuationFitsTheLoadFailureLine(t *testing.T) {
 		if err == nil {
 			t.Fatal("corrupt tactical form was accepted")
 		}
-		line := loadFailure(words.Book{}, name, err)
-		if line != name+": malformed tactical continuation" || len([]rune(line)) > pickerCols || clipRunes(line, pickerCols) != line || strings.Contains(line, "sim:") {
+		line := loadFailure(words.Book{}, name, &SaveFileError{Reason: SaveFileDamaged, Err: err})
+		if line != name+": "+words.For("").Text("load.failure.damaged") || len([]rune(line)) > pickerCols || clipRunes(line, pickerCols) != line || strings.Contains(line, "sim:") {
 			t.Fatal("tactical LOAD reason leaked a prefix or was clipped", line)
 		}
 	}
@@ -93,13 +93,8 @@ func TestMalformedTacticalContinuationFitsTheLoadFailureLine(t *testing.T) {
 
 // The load window's refusal line (1032 return 1).
 //
-// THE DEFECT THIS WITNESSES. sim.CheckSaveForm's refusal is what the player
-// reads when a save will not open: pkg/game returns it unwrapped, chooseLoad
-// puts it on the flow message line, and app.go draws that line through
-// clipRunes(msg, pickerCols). The sentence returned before this return was 126
-// runes of byte-form vocabulary and did not name the save, so the player read
-// half a clause about a format number and the rest was cut with nothing on
-// screen marking the cut.
+// The line names the save and says why in plain words, whatever the refusal's
+// own text is, and app.go draws it through clipRunes(msg, pickerCols).
 //
 // WHAT THIS TEST CANNOT SEE is how long a real save name is. Names are made by
 // pkg/game's SaveStore, a tier above this one, so the width below is stated
@@ -153,7 +148,7 @@ func TestEveryRefusedVersionsMessageFitsTheLineTheWindowDraws(t *testing.T) {
 // being the only thing standing between the player and a silent cut: if a
 // future refusal does not fit, the draw still says so.
 func TestARefusalTooLongForTheLineIsMarkedWhereItIsCut(t *testing.T) {
-	line := loadFailure(words.Book{}, strings.Repeat("s", refusalNameWidth), errTooLongForTheLine)
+	line := loadFailure(words.Book{}, strings.Repeat("s", pickerCols), errors.New("refused"))
 	if len([]rune(line)) <= pickerCols {
 		t.Fatal("the fixture fits the line; it cannot show a cut")
 	}
@@ -165,9 +160,3 @@ func TestARefusalTooLongForTheLineIsMarkedWhereItIsCut(t *testing.T) {
 		t.Errorf("the cut is not marked: %q", drawn)
 	}
 }
-
-type longError struct{}
-
-func (longError) Error() string { return strings.Repeat("word ", 60) }
-
-var errTooLongForTheLine error = longError{}

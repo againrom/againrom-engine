@@ -3,6 +3,7 @@ package reg
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"math"
 )
@@ -383,13 +384,13 @@ func Size(data []byte) (int, error) {
 	total := uint64(len(data))
 	heapOrigin := uint64(headerSize) + uint64(nodeSize)*nodeCount
 	if heapOrigin+4 > total {
-		return 0, fmt.Errorf("reg: node table of %d nodes plus the heap-length word needs %d bytes, stream has %d",
-			nodeCount, heapOrigin+4, total)
+		return 0, fmt.Errorf("%w: node table of %d nodes plus the heap-length word needs %d bytes, stream has %d",
+			ErrCut, nodeCount, heapOrigin+4, total)
 	}
 	heapSize := uint64(binary.LittleEndian.Uint32(data[int(heapOrigin) : int(heapOrigin)+4]))
 	end := heapOrigin + 4 + heapSize
 	if end > total {
-		return 0, fmt.Errorf("reg: framing declares %d bytes, stream has %d", end, total)
+		return 0, fmt.Errorf("%w: framing declares %d bytes, stream has %d", ErrCut, end, total)
 	}
 	return int(end), nil
 }
@@ -399,6 +400,9 @@ func heapErr(i int, off, size uint32, heapSize uint64) error {
 	return fmt.Errorf("reg: node %d heap reference [%d, %d) outside a %d-byte heap",
 		i, off, uint64(off)+uint64(size), heapSize)
 }
+
+// ErrCut is Size's refusal of a stream shorter than its own header declares.
+var ErrCut = errors.New("reg: the stream is cut")
 
 // cutNUL returns the bytes before the first NUL as a string, or all of them if
 // there is none — the cutting rule both a name and a string value follow.

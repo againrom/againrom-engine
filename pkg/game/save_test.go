@@ -1113,8 +1113,8 @@ func TestFailedCandidateLoadKeepsTheRunningGame(t *testing.T) {
 			if app.Screen() != ui.ScreenLoad || app.HeadlessGameplayScreen() != ui.ScreenMap {
 				t.Fatalf("refusal left screen %v over %v, want load over map", app.Screen(), app.HeadlessGameplayScreen())
 			}
-			if !strings.Contains(strings.ToLower(app.HeadlessMessage()), strings.ToLower(tc.want)) {
-				t.Fatalf("refusal = %q, want %q", app.HeadlessMessage(), tc.want)
+			if !strings.Contains(strings.ToLower(app.HeadlessLoadRefusal()), strings.ToLower(tc.want)) {
+				t.Fatalf("refusal = %q, want %q", app.HeadlessLoadRefusal(), tc.want)
 			}
 			if f.Town != oldTown || f.live != oldLive || f.live.world != oldWorld {
 				t.Fatal("failed load replaced Town, live driver or world pointer")
@@ -1183,8 +1183,8 @@ func TestOversizedSaveRefusalKeepsTheRunningGame(t *testing.T) {
 	if app.Screen() != ui.ScreenLoad || app.HeadlessGameplayScreen() != ui.ScreenMap {
 		t.Fatalf("refusal left screen %v over %v, want load over map", app.Screen(), app.HeadlessGameplayScreen())
 	}
-	if !strings.Contains(app.HeadlessMessage(), "safe maximum") {
-		t.Fatalf("oversized refusal = %q, want safe maximum", app.HeadlessMessage())
+	if !strings.Contains(app.HeadlessLoadRefusal(), "safe maximum") {
+		t.Fatalf("oversized refusal = %q, want safe maximum", app.HeadlessLoadRefusal())
 	}
 	if f.Town != oldTown || f.live != oldLive || f.live.world != oldWorld || f.live.world.Hash() != oldHash {
 		t.Fatal("oversized load refusal changed the running game")

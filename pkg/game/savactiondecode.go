@@ -93,6 +93,9 @@ func decodeCurrentActions(b []byte) (*currentActionData, error) {
 	d := json.NewDecoder(bytes.NewReader(b))
 	d.DisallowUnknownFields()
 	if err := d.Decode(&a); err != nil {
+		if strings.HasPrefix(err.Error(), "json: unknown field ") {
+			err = newerSave(err)
+		}
 		return nil, fmt.Errorf("current actions: %w", err)
 	}
 	var tail any

@@ -46,8 +46,8 @@ type loadWindow struct {
 	// closes; closed, when set, then goes on, to a completed load's town say.
 	mismatch *dialogRun
 	closed   func()
-	// refusal is the prose of the refusal the window lists, for a run that
-	// draws no window.
+	// refusal is the log text of the last load's refusal, empty for a load
+	// that opened, for a run that draws no window.
 	refusal string
 	// question is the delete or overwrite question of a page that asks in a
 	// window; it owns the page's input until its answer.

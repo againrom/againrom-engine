@@ -15,8 +15,8 @@ import (
 )
 
 // saveFacts is what a directory scan needs from one file: whether it opens as a
-// SAV, its label bytes, and per game asked whether the document belongs to
-// that game. sav.Open decompresses and indexes the whole body, so the label
+// SAV, its label bytes, and per game asked whether its list holds it
+// (listedSave). sav.Open decompresses and indexes the whole body, so the label
 // cannot come from a shorter read without changing which files count as
 // corrupt. The facts are computed once per file version and kept for the
 // process.
@@ -46,10 +46,25 @@ func factsOfBytes(b []byte, size int64, mod time.Time) *saveFacts {
 	f := &saveFacts{size: size, mod: mod}
 	if sf, err := sav.Open(b); err == nil {
 		f.opens = true
-		f.label = append([]byte(nil), sf.Label...)
+		f.label = append([]byte{}, sf.Label...)
 		f.envelope = sf.EnvelopeGame()
+	} else {
+		f.label = sav.LabelAt(b)
 	}
 	return f
+}
+
+// listedSave reports whether game's list holds file b. The original lists a
+// file by its game's magic and its label (R2-ENGINE-438, SAV-ORIGCHOOSER-333),
+// so a damaged save has a row and choosing it says what is wrong. A readable
+// document of the other game has none.
+func listedSave(b []byte, game base.Game) bool {
+	p, ok := sav.ProfileOf(b)
+	if !ok {
+		return false
+	}
+	err := validateOriginalGame(b, game)
+	return err == nil || !errors.Is(err, errOtherGame) && base.SameGame(base.Game(p.Game), game)
 }
 
 // readSaveFacts answers the facts of dir/name from the cache while the file's
@@ -80,7 +95,7 @@ func readSaveFacts(dir, name string, fi os.FileInfo, bounded bool, game base.Gam
 		return saveFacts{}, false
 	}
 	fresh := factsOfBytes(b, fi.Size(), fi.ModTime())
-	fresh.ofGame = fresh.opens && withGame && validateOriginalGame(b, game) == nil
+	fresh.ofGame = withGame && listedSave(b, game)
 	saveFactsCache.Lock()
 	saveFactsCache.reads++
 	saveFactsCache.byKey[key] = fresh
@@ -102,7 +117,7 @@ func originalSaveLabelOf(raw []byte, selector int) string {
 // saveScan is a save directory's row of listProfileFiles. Filters: the save
 // extension and non-directories always; Bounded applies the save reader's size
 // limit and bounded read (the install reader has neither); Regular admits
-// regular files only; OfGame keeps the saves whose document belongs to Game;
+// regular files only; OfGame keeps the saves of Game, damaged ones too;
 // First stops at the first save that passes. A file whose envelope names a
 // game other than Game, the zero Game being the first game's, never passes.
 type saveScan struct {
@@ -127,8 +142,12 @@ type scannedSave struct {
 	Mod   time.Time
 }
 
-// rowLabel is the list row text OriginalSaveLabel gives the same file.
+// rowLabel is the list row text OriginalSaveLabel gives the same file, or the
+// name of a file that ends before its label.
 func (s scannedSave) rowLabel(selector int) string {
+	if s.Label == nil {
+		return s.Name
+	}
 	return originalSaveLabelOf(s.Label, selector)
 }
 
@@ -175,7 +194,7 @@ func (s saveScan) read(dir string, e os.DirEntry) (scannedSave, bool, error) {
 		return scannedSave{}, false, errSaveTooLarge
 	}
 	f, ok := readSaveFacts(dir, e.Name(), fi, s.Bounded, s.Game, s.OfGame)
-	if !ok || !f.opens {
+	if !ok || !f.opens && !f.ofGame {
 		return scannedSave{}, false, errSaveWillNotOpen
 	}
 	if (s.OfGame && !f.ofGame) || !s.ownsEnvelope(&f) {

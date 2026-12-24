@@ -216,16 +216,9 @@ func (w *World) pendingOrderFault() error {
 		if p.Kind != PendingPickup && (p.Slotted || p.Slot != 0) || p.Slot != 0 && !p.Slotted {
 			return fmt.Errorf("sim: pending order carries a slot")
 		}
-		// A manual cast queued behind a paid wind-up stands beside it, and beside
-		// the recovery of its release tick, until takePendingOrder runs it.
-		castRow := p.IsCastRow()
-		s := w.orderState(&e)
-		if p.Kind != PendingScroll && (s.wait && !(castRow && !s.booked()) || s.scrollPending()) {
-			return fmt.Errorf("sim: pending order conflicts with admitted cast")
-		}
-		if s.booked() && !(castRow && !p.RowAdmitted && s.paidWindUp()) {
-			return fmt.Errorf("sim: pending order conflicts with book cast")
-		}
+		// An order of any kind stands beside a running cast or scroll and waits
+		// for its end: no setter reads or stores the cast's progress (MAGIC-311,
+		// AI-356, AI-666).
 		switch p.Kind {
 		case PendingRelease, PendingPickupComplete, PendingScroll:
 			if p.Target != 0 || p.Spell != 0 || p.X != 0 || p.Y != 0 {
@@ -257,7 +250,7 @@ func (w *World) pendingOrderFault() error {
 			}
 		}
 		if p.Kind == PendingScroll {
-			if !s.scrollPending() || s.scrollBegun() {
+			if s := w.orderState(&e); !s.scrollPending() || s.scrollBegun() {
 				return fmt.Errorf("sim: pending scroll has no waiting pointer")
 			}
 		}

@@ -86,32 +86,32 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 	saved = marked.saved
 	sf, err := sav.Open(saved)
 	if err != nil {
-		return nil, err
+		return nil, damagedSave(err)
 	}
 	stated, err := fileStateOf(fileCampaign(sf), sf)
 	if err != nil {
-		return nil, err
+		return nil, damagedSave(err)
 	}
 	tails, hasTails, err := originalCellTails(sf)
 	if err != nil {
-		return nil, err
+		return nil, damagedSave(err)
 	}
 	cellRecords, hasCellRecords, err := originalCellRecords(sf)
 	if err != nil {
-		return nil, err
+		return nil, damagedSave(err)
 	}
 	spellEffects, hasSpellEffects, err := originalSpellEffects(sf)
 	if err != nil {
-		return nil, err
+		return nil, damagedSave(err)
 	}
 	projectiles, hasProjectiles, err := originalProjectiles(sf)
 	if err != nil {
-		return nil, err
+		return nil, damagedSave(err)
 	}
 	// A malformed book must never remove a character or publish the old
 	// template fallback. Validate before either town or mission changes state.
 	if _, err := sf.Party(); errors.Is(err, sav.ErrSpellbook) {
-		return nil, err
+		return nil, damagedSave(err)
 	}
 	// Diary owners require the raw PartyWalk records. Ordinary walk failures
 	// remain tolerated; malformed books have already been refused.
@@ -167,35 +167,35 @@ func decodeOriginalSource(saved []byte, mods mapload.ModContext, skills sim.Rule
 		current := currentActorArchives(src.graph)
 		src.pools, err = sf.ActorPools(current...)
 		if err != nil {
-			return nil, err
+			return nil, damagedSave(err)
 		}
 		src.profiles, err = sf.ActorCurrentProfiles(current...)
 		if err != nil {
-			return nil, err
+			return nil, damagedSave(err)
 		}
 		src.corpses, err = sf.CorpseProfiles(current...)
 		if err != nil {
-			return nil, err
+			return nil, damagedSave(err)
 		}
 		src.holdings, err = sf.ActorHoldings(current...)
 		if err != nil {
-			return nil, err
+			return nil, damagedSave(err)
 		}
 		src.books, err = sf.ActorSpellbooks(current...)
 		if err != nil {
-			return nil, err
+			return nil, damagedSave(err)
 		}
 		src.dead, err = sf.DeadActors()
 		if err != nil {
-			return nil, err
+			return nil, damagedSave(err)
 		}
 		src.buildings, src.hasBuildings, err = sf.Buildings()
 		if err != nil {
-			return nil, err
+			return nil, damagedSave(err)
 		}
 		src.virtualCasters, err = sf.VirtualCasters()
 		if err != nil {
-			return nil, err
+			return nil, damagedSave(err)
 		}
 	}
 	return src, nil

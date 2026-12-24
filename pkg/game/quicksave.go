@@ -1,11 +1,12 @@
 package game
 
 import (
+	"againrom/pkg/savename"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
 
-func newestQuickSave(slots [3]ownedSlot) ([]byte, error) {
+func newestQuickSave(slots [3]ownedSlot) (raw []byte, slot int, err error) {
 	chosen := -1
 	for slot, value := range slots {
 		if value.sequence != 0 && (chosen < 0 || value.sequence > slots[chosen].sequence) {
@@ -13,9 +14,9 @@ func newestQuickSave(slots [3]ownedSlot) ([]byte, error) {
 		}
 	}
 	if chosen < 0 {
-		return nil, words.Refuse("quick.load_none")
+		return nil, 0, words.Refuse("quick.load_none")
 	}
-	return slots[chosen].raw, nil
+	return slots[chosen].raw, chosen, nil
 }
 
 func (f *FrontEnd) configureQuickSave(app *ui.App, current *SaveStore, fences []string, queue *autosaveQueue, observers ...func(string, Snapshot)) {
@@ -38,11 +39,12 @@ func (f *FrontEnd) configureQuickSave(app *ui.App, current *SaveStore, fences []
 		},
 		Load: func() (ui.MapOpener, bool, error) {
 			queue.wait()
-			raw, err := newestQuickSave(quickSlots.forGame(f.savedGame()).scan(current.Dir))
+			kind := quickSlots.forGame(f.savedGame())
+			raw, slot, err := newestQuickSave(kind.scan(current.Dir))
 			if err != nil {
-				return nil, false, f.playerSaveError(err)
+				return nil, false, err
 			}
-			return f.RestoreOriginal(raw)
+			return f.loadSaveFile(string(kind.slotBase(slot))+savename.Original, func(string) ([]byte, error) { return raw, nil })
 		},
 	})
 }

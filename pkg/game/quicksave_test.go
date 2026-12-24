@@ -63,7 +63,7 @@ func TestQuickSaveOldestNewestAndStableTies(t *testing.T) {
 			if sequences[0] == sequences[1] {
 				wantNewest = 0
 			}
-			if got, err := newestQuickSave(slots); err != nil || !bytes.Equal(got, []byte{byte(wantNewest)}) {
+			if got, _, err := newestQuickSave(slots); err != nil || !bytes.Equal(got, []byte{byte(wantNewest)}) {
 				t.Fatal("newest/tie", got, err)
 			}
 		})
@@ -76,7 +76,7 @@ func TestQuickSaveOldestNewestAndStableTies(t *testing.T) {
 	if _, _, err := testQuickKind.position(slots); err == nil {
 		t.Fatal("sequence wrapped")
 	}
-	if _, err := newestQuickSave([3]ownedSlot{}); err == nil {
+	if _, _, err := newestQuickSave([3]ownedSlot{}); err == nil {
 		t.Fatal("unverified filename fallback")
 	}
 }
@@ -237,10 +237,10 @@ func TestQuickSavePublicationDeleteAndCapturedBytes(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(store.Dir, string(quickSaveBase(0)))+".sav", []byte("replaced path"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := newestQuickSave(captured); err != nil || !bytes.Equal(got, raw) {
+	if got, _, err := newestQuickSave(captured); err != nil || !bytes.Equal(got, raw) {
 		t.Fatal("selection reread path", err)
 	}
-	if _, err := newestQuickSave(testQuickKind.scan(store.Dir)); err == nil {
+	if _, _, err := newestQuickSave(testQuickKind.scan(store.Dir)); err == nil {
 		t.Fatal("new selection admitted changed pair")
 	}
 }

@@ -5,8 +5,9 @@ import (
 	"testing"
 )
 
-// A computer unit holding each kind of pending order is read back from the
-// byte form in both games, and a damaged form never panics.
+// A computer unit holding each kind of pending order, alone and beside a
+// cast's recovery, is read back from the byte form in both games, and a
+// damaged form never panics.
 func TestPendingOrderFormReadsBackInBothGames(t *testing.T) {
 	rows := []struct {
 		name  string
@@ -21,7 +22,8 @@ func TestPendingOrderFormReadsBackInBothGames(t *testing.T) {
 		{"collect", PendingOrder{Kind: PendingCollect, X: 7, Y: 5}},
 	}
 	for _, dialect := range []ScriptDialect{ScriptROM1, ScriptROM2} {
-		for _, row := range rows {
+		for n := range 2 * len(rows) {
+			row, recovery := rows[n%len(rows)], uint16(n/len(rows)*3)
 			s, err := newScript(dialect, nil, nil, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -45,6 +47,7 @@ func TestPendingOrderFormReadsBackInBothGames(t *testing.T) {
 			default:
 				w.entities[0].PendingOrder = row.order
 			}
+			w.entities[0].CastWait = recovery
 			raw, err := w.MarshalBinary()
 			if err != nil {
 				t.Fatalf("%d %s: write: %v", dialect, row.name, err)
@@ -58,7 +61,7 @@ func TestPendingOrderFormReadsBackInBothGames(t *testing.T) {
 				t.Fatalf("%d %s: read back differs (%v)", dialect, row.name, err)
 			}
 			// Every damaged byte of one World per game: an error, or a World.
-			for i := 0; i < len(raw) && row.order.Kind == PendingRelease; i++ {
+			for i := 0; i < len(raw) && row.order.Kind == PendingRelease && recovery == 0; i++ {
 				bad := bytes.Clone(raw)
 				bad[i] ^= 0xff
 				var broken World

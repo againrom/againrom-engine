@@ -73,7 +73,10 @@
 "chargen.refuse.reserved" = "cannot confirm: reserved name"
 "chargen.refuse.row" = "cannot generate a character for this row"
 "picker.refuse.loader" = "cannot load maps: no loader configured"
-"load.failure.flight" = "malformed flight continuation"
+"load.failure.damaged" = "The file is damaged: its end is missing or its contents cannot be read"
+"load.failure.other_game" = "This save belongs to the other game"
+"load.failure.newer" = "This save was made by a newer version of the game"
+"load.failure.refused" = "This save cannot be opened"
 
 # Campaign ending, Hall of Fame and credits.
 "mission.abandon" = "Abandon mission"
@@ -297,6 +300,8 @@
 "load.worn.pack" = "{who}: {what} [found no place and is in the pack]"
 "load.bodies.title" = "Not everything on the fallen was read"
 "load.bodies.row" = "Bodies [that lost some of their effects or things]: {saved}"
+"load.lost.title" = "The end of the save is lost"
+"load.lost.row" = "[The end of the file is lost.] The progress of the campaign is not restored: the towns and what was done in them start anew."
 "load.mods.item_pack" = "{who}: {what} of mod {mod} [is no longer defined and was removed from the pack]"
 "load.mods.item_worn" = "{who}: {what} of mod {mod} [is no longer defined and was taken off and removed]"
 "load.mods.layer" = "{who}: clothing layer {what} of mod {mod} [is no longer defined and was taken off]"

@@ -10,8 +10,7 @@ const oldestReadableVersion byte = 94
 // forms it reads are formatVersion, its immediate predecessor and the optional
 // continuation forms; an optional form is also decoded once so that a malformed
 // continuation is refused here rather than at the later restore. Anything else
-// is refused with a sentence written for the player: the load window puts the
-// error's own text on its message line.
+// is refused with a sentence for the log.
 func CheckSaveForm(data []byte) error {
 	if len(data) < 1 {
 		return fmt.Errorf("sim: byte form is empty")

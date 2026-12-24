@@ -576,13 +576,15 @@ func (f *FrontEnd) clampOriginalView(doc *sav.DocumentData) error {
 		m := f.live.mission.state.Map
 		width, height = m.Width, m.Height
 	} else {
+		// A town's head can name no map, or one the install does not hold. The
+		// view then has no bound and stays as it was.
 		b, err := f.Archives.Containers.ReadFile(scenarioPrefix + originalMapName(doc.Head.MapName))
 		if err != nil {
-			return err
+			return nil
 		}
 		m, err := tableFiles(f.Table).openMap(b)
 		if err != nil {
-			return err
+			return nil
 		}
 		width, height = m.Width, m.Height
 	}

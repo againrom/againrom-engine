@@ -2,6 +2,8 @@ package ui
 
 import (
 	"errors"
+
+	"againrom/pkg/words"
 )
 
 type QuickSaveControls struct {
@@ -45,9 +47,9 @@ func (a *App) stepQuickSave(save bool) {
 	}
 	load := f.loadUI.quick.Load
 	if load == nil {
-		load = func() (MapOpener, bool, error) { return nil, false, errors.New(f.word("quick.load_unavailable")) }
+		load = func() (MapOpener, bool, error) { return nil, false, words.Refuse("quick.load_unavailable") }
 	}
 	f.requestLoad(loadRow{say: func(f *flow, engine string) { f.postLine(f.menuText(engine)) },
-		name: f.word("quick.load_failed"), done: f.word("quick.load_done"), modded: f.word("load.mods.quick_done") + ": "}, load)
+		lead: f.word("quick.load_failed"), done: f.word("quick.load_done"), modded: f.word("load.mods.quick_done") + ": "}, load)
 	a.syncViewerLayout()
 }

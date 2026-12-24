@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"againrom/pkg/base"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/savename"
 	"againrom/pkg/ui"
@@ -161,6 +162,39 @@ func TestLoadPageKeepsStoredLabelsWithoutAMangleSecondListing(t *testing.T) {
 	}
 	if len(raw) != 1 || raw[0].Label != "Plain" {
 		t.Fatalf("rows = %v", raw)
+	}
+}
+
+// A save that lost its end has a row in the list of the game its first bytes
+// name, by its label or, cut before the label, by its file name. One whose
+// state store declares more bytes than the file holds does not open.
+func TestDamagedSaveHasARow(t *testing.T) {
+	// A store header of five nodes with none behind it.
+	cut := append(labelledSave(3, "Cut"), make([]byte, 20)...)
+	cut[len(cut)-8] = 5
+	if sf, err := sav.Open(cut); err != nil || !sf.LostEnd() {
+		t.Fatalf("the cut store gave %v, want an open file with a lost end", err)
+	}
+	short := labelledSave(3, "Short")
+	short = short[:len(short)-100]
+	second := append([]byte(sav.SecondGame.Magic), cut[4:]...)
+	for _, tc := range []struct {
+		name, label string
+		data        []byte
+		game, other base.Game
+	}{
+		{"cut.sav", "Cut", cut, base.GameROM1, base.GameROM2},
+		{"short.sav", "short.sav", short, base.GameROM1, base.GameROM2},
+		{"second.sav", "Cut", second, base.GameROM2, base.GameROM1},
+	} {
+		dir := t.TempDir()
+		writeScanSave(t, dir, tc.name, tc.data, time.Hour)
+		if rows := ownGameSaves(dir, 0, tc.game); len(rows) != 1 || rows[0].Label != tc.label {
+			t.Errorf("%s: rows %+v, want %q", tc.name, rows, tc.label)
+		}
+		if rows := ownGameSaves(dir, 0, tc.other); len(rows) != 0 {
+			t.Errorf("%s: the other game lists %+v", tc.name, rows)
+		}
 	}
 }
 

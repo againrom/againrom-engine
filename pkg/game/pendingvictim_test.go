@@ -11,7 +11,7 @@ import (
 	"againrom/pkg/sim"
 )
 
-func pendingVictimWorld(t *testing.T) *sim.World {
+func pendingVictimWorld(t *testing.T, change ...func([]sim.Entity)) *sim.World {
 	t.Helper()
 	var relations sim.Relations
 	relations.Set(sim.SelfSlot, 2, 1)
@@ -20,6 +20,9 @@ func pendingVictimWorld(t *testing.T) *sim.World {
 		{ID: 1, Owner: sim.SelfSlot, TypeID: 1, Group: 1, X: 20, Y: 20, HP: 100, MaxHP: 100, Capacity: 300, TokenSize: 1, ScanRange: 6, Reach: 4, DamageBase: 5, AlwaysHits: true, AttackCharge: 40, AttackRelax: 30},
 		{ID: 2, Owner: 2, TypeID: 1, Group: 1, X: 24, Y: 20, HP: 200, MaxHP: 200, Capacity: 300, TokenSize: 1},
 		{ID: 3, Owner: 2, TypeID: 1, Group: 1, X: 20, Y: 24, HP: 200, MaxHP: 200, Capacity: 300, TokenSize: 1},
+	}
+	for _, c := range change {
+		c(actors)
 	}
 	w, err := sim.NewRelatedWorld(17, sim.Bounds{Width: 40, Height: 40}, sim.ModeCanonical, sim.Terrain{}, actors, nil, relations)
 	if err != nil {
@@ -291,7 +294,7 @@ func TestPendingAttackOriginalImportKeepsDistinctVictimWords(t *testing.T) {
 }
 
 func TestPendingAttackOriginalImportBoundsAdmission(t *testing.T) {
-	for _, control := range []string{"corpse stage", "zero progress", "unknown key", "same victim", "self victim", "no active cycle"} {
+	for _, control := range []string{"corpse stage", "zero progress", "unknown key", "same victim", "self victim", "no active cycle", "fallen victim"} {
 		t.Run(control, func(t *testing.T) {
 			state := pendingVictimOriginalDocument()
 			record := &state.Document.Objects[0]
@@ -309,7 +312,13 @@ func TestPendingAttackOriginalImportBoundsAdmission(t *testing.T) {
 			case "no active cycle":
 				binary.LittleEndian.PutUint32(record.Raw[1].Bytes, 0)
 			}
-			w := pendingVictimWorld(t)
+			// The word of a victim that fell behind the strike stays in the
+			// file, and the file opens (AI-636, SAV-1867).
+			w := pendingVictimWorld(t, func(a []sim.Entity) {
+				if control == "fallen victim" {
+					a[2].HP = -50
+				}
+			})
 			if err := importSavedActorActions(&Mission{World: w}, state); err != nil {
 				t.Fatal(err)
 			}

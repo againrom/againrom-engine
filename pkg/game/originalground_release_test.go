@@ -174,7 +174,7 @@ func TestReleaseOriginalGround1076RejectedLoadPreservesLiveGame(t *testing.T) {
 	if err := app.HeadlessActivate(rows[0].Label); err != nil {
 		t.Fatal(err)
 	}
-	if app.Screen() != ui.ScreenLoad || !strings.Contains(app.HeadlessMessage(), "outside 80x80") {
+	if app.Screen() != ui.ScreenLoad || !strings.Contains(app.HeadlessLoadRefusal(), "outside 80x80") {
 		t.Fatalf("refused LOAD = %s %q", app.Screen(), app.HeadlessMessage())
 	}
 	after, _, err := f.Snapshot(true)

@@ -117,6 +117,8 @@ func loadNoticeReason(rows []ui.ModMismatchRow) ui.ModMismatchReason {
 	reason := ui.ModMismatchPacked
 	for _, r := range rows {
 		switch r.Kind {
+		case ui.ModMismatchCampaignLost:
+			return ui.ModMismatchLostEnd
 		case ui.ModMismatchWornPacked:
 		case ui.ModMismatchBody:
 			reason = ui.ModMismatchBodies

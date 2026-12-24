@@ -342,7 +342,7 @@ func validateAuthoredGame(doc *sav.DocumentData, a *currentActionData, game base
 		authored = a.Session.Game
 	}
 	if campaignOf(game).ownsGame(authored) != nil {
-		return fmt.Errorf("save game %s does not match installed game %s", authored.Normal(), game.Normal())
+		return otherGame(fmt.Sprintf("save game %s does not match installed game %s", authored.Normal(), game.Normal()))
 	}
 	return validateAuthoredRecord(campaignOf(authored).continuations, doc, a)
 }
@@ -354,6 +354,9 @@ func validateAuthoredGame(doc *sav.DocumentData, a *currentActionData, game base
 // mission, the Player-1 hero's bag (R2-SESSION-236). The tail stores no
 // town room; a town opens at its square (DIV-4153).
 func secondFileSession(sf *sav.File) (*currentSessionData, error) {
+	if sf.LostEnd() {
+		return secondLostSession(sf)
+	}
 	tail, err := sf.SecondTail()
 	if err != nil {
 		return nil, err
@@ -400,6 +403,24 @@ func secondFileSession(sf *sav.File) (*currentSessionData, error) {
 	return &currentSessionData{Second: c}, nil
 }
 
+// secondLostSession is the session of a mission file whose campaign tail is
+// lost: a new campaign standing in the saved mission, which returns to town 1
+// (DIV-7379). A town file states no place outside the tail and does not open.
+func secondLostSession(sf *sav.File) (*currentSessionData, error) {
+	town := currentSecondLocation{placeTown, 1}
+	at := currentSecondLocation{placeMission, int(sf.Head.Mission)}
+	c := &currentSecondCampaign{Bank: sim.NewGameScenarioBank(), Current: at, EntryTown: &town,
+		Available: []currentSecondLocation{town, at}, Shop: captureSecondShop(newSecondShop(), nil), Kept: &secondTailKept{}}
+	var err error
+	if c.Kept.Records, err = secondLoadedRecords(sf, false); err != nil {
+		return nil, err
+	}
+	if err := c.validate(); err != nil {
+		return nil, fmt.Errorf("second-game save: the end of the file is missing: %w", err)
+	}
+	return &currentSessionData{Second: c}, nil
+}
+
 // secondFileBag is the Player-1 hero's bag as the second campaign's bag
 // units: one unit per stacked piece, each the bag's item form.
 func secondFileBag(sf *sav.File) ([]sim.ItemInstance, error) {
@@ -438,21 +459,25 @@ func validateOriginalGame(saved []byte, game base.Game) error {
 	}
 	doc, err := sav.DecodeDocumentData(saved)
 	if err != nil {
-		if refusal := campaignOf(game).undecodedSave; refusal != "" {
-			return fmt.Errorf("%s: %w", refusal, err)
-		}
 		sf, parseErr := sav.Open(saved)
+		if refusal := campaignOf(game).undecodedSave; refusal != "" {
+			err = fmt.Errorf("%s: %w", refusal, err)
+			if parseErr == nil && !sf.HasNativeActionsLeaf() {
+				return &saveFault{errOtherGame, err}
+			}
+			return damagedSave(err)
+		}
 		if parseErr != nil {
-			return parseErr
+			return damagedSave(parseErr)
 		}
 		if sf.HasNativeActionsLeaf() {
-			return fmt.Errorf("authored current SAV document is malformed: %w", err)
+			return damagedSave(fmt.Errorf("authored current SAV document is malformed: %w", err))
 		}
 		return nil
 	}
 	a, err := readCurrentActions(&doc)
 	if err != nil {
-		return err
+		return damagedSave(err)
 	}
 	return validateAuthoredGame(&doc, a, game)
 }

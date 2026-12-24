@@ -122,6 +122,12 @@ func fileCampaign(sf *sav.File) *campaignService {
 // errOtherGame is a campaign service's refusal of a game not its own.
 var errOtherGame = errors.New("the game is not the campaign's")
 
+// otherGame is errOtherGame in words that name the two games.
+type otherGame string
+
+func (e otherGame) Error() string { return string(e) }
+func (otherGame) Unwrap() error   { return errOtherGame }
+
 // campaignOf is the campaign service of game g. It is the one place a row is
 // picked.
 func campaignOf(g base.Game) *campaignService {

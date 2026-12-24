@@ -31,8 +31,8 @@ func TestChargenRefusalsAndPickerHeaderReadInTheInstallLanguage(t *testing.T) {
 			if !strings.Contains(header, words.For("").Text("picker.title")) || cyrillicRune.MatchString(header) {
 				t.Fatalf("the map list header reads %q in %s", header, lang)
 			}
-			failure := loadFailure(book, "s", errors.New("sim: invalid flight release run"))
-			if want := "s: " + book.Text("load.failure.flight"); failure != want {
+			failure := loadFailure(book, "s", &SaveFileError{Reason: SaveFileDamaged, Err: errors.New("sim: invalid flight release run")})
+			if want := "s: " + book.Text("load.failure.damaged"); failure != want {
 				t.Fatalf("the load failure reads %q, want %q", failure, want)
 			}
 		})

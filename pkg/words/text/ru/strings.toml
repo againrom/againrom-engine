@@ -73,7 +73,10 @@
 "chargen.refuse.reserved" = "нельзя подтвердить: имя занято"
 "chargen.refuse.row" = "для этой строки нельзя создать персонажа"
 "picker.refuse.loader" = "нельзя загрузить карты: загрузчик не настроен"
-"load.failure.flight" = "повреждено продолжение полета"
+"load.failure.damaged" = "Файл поврежден: у него нет конца или его содержимое не читается"
+"load.failure.other_game" = "Это сохранение от другой игры"
+"load.failure.newer" = "Это сохранение сделано более новой версией игры"
+"load.failure.refused" = "Это сохранение нельзя открыть"
 
 # Campaign ending, Hall of Fame and credits.
 "editor.person.identity" = "Персонаж и облик"
@@ -295,6 +298,8 @@
 "load.worn.pack" = "{who}: {what} [не нашлось места, лежит в сумке]"
 "load.bodies.title" = "С погибших прочитано не все"
 "load.bodies.row" = "Тела, [потерявшие часть эффектов или вещей]: {saved}"
+"load.lost.title" = "Конец сохранения потерян"
+"load.lost.row" = "[Конец файла потерян.] Ход кампании не восстановлен: города и все, что в них сделано, начинаются заново."
 "load.mods.item_pack" = "{who}: {what} из мода {mod} [больше не определен и убран из рюкзака]"
 "load.mods.item_worn" = "{who}: {what} из мода {mod} [больше не определен, снят и убран]"
 "load.mods.layer" = "{who}: слой одежды {what} из мода {mod} [больше не определен и снят]"

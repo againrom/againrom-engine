@@ -444,18 +444,10 @@ func (f *FrontEnd) SaveSeams(store SaveStore, orig OriginalStore, now func() tim
 	// opaque token pkg/ui passed back unread.
 	load := func(name string) (ui.MapOpener, bool, error) {
 		if localName, ok := localOriginalSaveName(name); ok {
-			b, err := store.Read(localName)
-			if err != nil {
-				return nil, false, err
-			}
-			return f.RestoreOriginal(b)
+			return f.loadSaveFile(localName, store.Read)
 		}
 		if IsOriginal(name) {
-			b, err := orig.Read(name)
-			if err != nil {
-				return nil, false, err
-			}
-			return f.RestoreOriginal(b)
+			return f.loadSaveFile(name, orig.Read)
 		}
 		return nil, false, fmt.Errorf("%q is not a SAV file", name)
 	}
@@ -563,9 +555,7 @@ func drawableLabel(s string) string {
 // beside it, so every pointer the mission already handed out still names the
 // world the driver will run.
 //
-// sim.CheckSaveForm REFUSES EVERY BYTE FORM THIS BUILD DOES NOT READ, with a
-// sentence written for the player. It is not wrapped, so the load window shows
-// it unedited.
+// sim.CheckSaveForm REFUSES EVERY BYTE FORM THIS BUILD DOES NOT READ.
 func resumeWorld(ms *Mission, s *Snapshot, table *mapload.Table) error {
 	if ms.World == nil {
 		return errors.New("mission started with no world")

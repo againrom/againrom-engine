@@ -139,7 +139,7 @@ func TestTheWindowNamesTheRefusalsWithoutADifferenceList(t *testing.T) {
 	// Any other refusal keeps the message line.
 	c := mismatchApp(t, errors.New("disk on fire"))
 	mismatchKey(t, c, "enter")
-	if _, open := c.HeadlessModMismatch(); open || !strings.Contains(c.HeadlessMessage(), "disk on fire") {
+	if _, open := c.HeadlessModMismatch(); open || !strings.Contains(c.HeadlessMessage(), "This save cannot be opened") || c.HeadlessLoadRefusal() != "disk on fire" {
 		t.Fatalf("an ordinary refusal: window %v, message %q", open, c.HeadlessMessage())
 	}
 }

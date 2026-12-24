@@ -253,7 +253,7 @@ func deliveryScopeControlled(w *deliveryWitness) {
 	f.ConfigureSaveSeams(app, badStore, OriginalStore{}, nil)
 	prior := w.owner.Service.Snapshot()
 	deliveryScopeChoose(w, "Late city")
-	if app.Screen() != ui.ScreenLoad || !strings.Contains(app.HeadlessMessage(), "over the 12-member roster cap") || f.live != oldLive {
+	if app.Screen() != ui.ScreenLoad || !strings.Contains(app.HeadlessLoadRefusal(), "over the 12-member roster cap") || f.live != oldLive {
 		w.t.Fatal("late CITY draft failure did not preserve live session", app.Screen(), app.HeadlessMessage())
 	}
 	created, destroyed := map[audio.ScopeID]bool{}, map[audio.ScopeID]bool{}

@@ -1262,8 +1262,8 @@ func TestReleaseLoadCandidateKeepsTheLiveMissionUntilCommit(t *testing.T) {
 		t.Fatalf("invalid refusal = screen %v over %v live %v town %v hash %016x",
 			app.Screen(), app.HeadlessGameplayScreen(), f.live == oldLive, f.Town == oldTown, f.live.world.Hash())
 	}
-	if !strings.Contains(strings.ToLower(app.HeadlessMessage()), "magic") {
-		t.Fatalf("invalid refusal = %q", app.HeadlessMessage())
+	if !strings.Contains(strings.ToLower(app.HeadlessLoadRefusal()), "magic") {
+		t.Fatalf("invalid refusal = %q", app.HeadlessLoadRefusal())
 	}
 
 	validBytes, err := f.ExportCurrentSave(snap, "valid candidate")

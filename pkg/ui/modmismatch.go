@@ -32,6 +32,7 @@ const (
 	// ModMismatchBodies: a completed load could not read all a dead body
 	// holds; packed things may stand beside that row.
 	ModMismatchBodies
+	ModMismatchLostEnd
 )
 
 // ModMismatchKind is one way the active mods differ from the save's.
@@ -80,6 +81,7 @@ const (
 	// ModMismatchBody: Saved dead bodies stay without some of the effects or
 	// things the save holds for them.
 	ModMismatchBody
+	ModMismatchCampaignLost
 )
 
 // ModMismatchRow is one difference: its kind, the mod's id, the setting's key
@@ -176,6 +178,8 @@ func (f *flow) modMismatchWord(k ModMismatchKind) string {
 		return f.word("load.worn.pack")
 	case ModMismatchBody:
 		return f.word("load.bodies.row")
+	case ModMismatchCampaignLost:
+		return f.word("load.lost.row")
 	}
 	return ""
 }
@@ -223,7 +227,7 @@ func (f *flow) modMismatchWindow(m ModMismatch) *dialogRun {
 		w.Title, w.Hint = f.word("load.mods.changed_title"), f.word("load.mods.changed_hint")
 		// The mods' hint does not hold for a packed thing or a body.
 		if slices.ContainsFunc(m.Rows, func(r ModMismatchRow) bool {
-			return r.Kind == ModMismatchWornPacked || r.Kind == ModMismatchBody
+			return r.Kind == ModMismatchWornPacked || r.Kind == ModMismatchBody || r.Kind == ModMismatchCampaignLost
 		}) {
 			w.Hint = ""
 		}
@@ -231,6 +235,8 @@ func (f *flow) modMismatchWindow(m ModMismatch) *dialogRun {
 		w.Title, w.Hint = f.word("load.worn.title"), f.word("load.worn.hint")
 	case ModMismatchBodies:
 		w.Title, w.Hint = f.word("load.bodies.title"), ""
+	case ModMismatchLostEnd:
+		w.Title, w.Hint = f.word("load.lost.title"), ""
 	}
 	for _, r := range m.Rows {
 		if r.Kind == ModMismatchSkill {

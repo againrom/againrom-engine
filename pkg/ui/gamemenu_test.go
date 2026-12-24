@@ -10,6 +10,7 @@ import (
 
 	"againrom/pkg/render/frame"
 	"againrom/pkg/render/text"
+	"againrom/pkg/words"
 )
 
 // A page with a line under the list draws the selected save's label there.
@@ -202,7 +203,7 @@ func TestTheLoadWindowListsSavesAndReportsARefusal(t *testing.T) {
 	// THE LINE NAMES THE SAVE AND THEN THE REASON (1032 return 1). The reason
 	// alone was ambiguous on a list of rows named by date: a player who chose
 	// the wrong row read a sentence about a save and could not tell which.
-	if want := "b.ags: " + errNotASave.Error(); f.msg != want {
+	if want := "b.ags: " + words.For("").Text("load.failure.refused"); f.msg != want {
 		t.Errorf("message = %q, want %q", f.msg, want)
 	}
 	if !f.loadList.rows[1].Choosable {

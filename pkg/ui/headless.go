@@ -269,6 +269,10 @@ func (a *App) HeadlessMessage() string {
 	return a.flow.msg
 }
 
+// HeadlessLoadRefusal is the log text of the last load, empty for one that
+// opened.
+func (a *App) HeadlessLoadRefusal() string { return a.flow.loadUI.refusal }
+
 // HeadlessMessageText is HeadlessMessage in UTF-8.
 func (a *App) HeadlessMessageText() string {
 	msg := a.HeadlessMessage()

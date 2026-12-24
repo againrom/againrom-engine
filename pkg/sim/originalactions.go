@@ -117,6 +117,11 @@ func (w *World) ImportOriginalActorActions(actions []OriginalActorAction) error 
 			at := indexOfStructure(staged.structures, StructureID(a.PendingAttackTarget))
 			a.HasPendingAttackTarget = at >= 0 && staged.structures[at].physicalTarget()
 		}
+		if at := indexOfEntity(staged.entities, a.PendingAttackTarget); a.HasPendingAttackTarget && a.PendingAttackTargetKind == AttackTargetUnit && at >= 0 && !staged.entities[at].OrdinaryTargetable() {
+			// The order's word keeps the number of a victim that fell behind
+			// the strike (AI-636, SAV-1867); the World queues no body.
+			a.HasPendingAttackTarget = false
+		}
 		if a.HasPendingAttackTarget && !staged.usingStructure(a.Entity) {
 			// The pending order is an attack, so no walk is pending beside it.
 			if e.HasTarget {
