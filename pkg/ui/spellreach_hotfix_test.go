@@ -200,4 +200,16 @@ func TestHostileOnlyBookSpellMovesOverANonHostileUnit(t *testing.T) {
 	if ords, ok := tapAt(v, gx, gy); !ok || len(ords) != 1 || ords[0].kind != orderKindMove {
 		t.Fatalf("hostile-only spell click on bare ground: ok=%v orders=%+v, want move", ok, ords)
 	}
+
+	// The second game: the hand over him, and the click selects him (R2-ENGINE-5941).
+	v.missionScreen.Pointer.BookCastSelects = true
+	if hostile, ground := v.gestureCursorAt(hx, hy), v.gestureCursorAt(gx, gy); hostile != "cast" || ground != "move" {
+		t.Fatalf("second game: cursor %q over a hostile unit and %q over ground, want cast and move", hostile, ground)
+	}
+	if got := v.gestureCursorAt(ox, oy); got != "select" {
+		t.Fatalf("second game, over own unit: cursor %q, want select", got)
+	}
+	if ords, _ := tapAt(v, ox, oy); len(ords) != 0 || len(v.sel) != 1 || v.sel[0] != 6 {
+		t.Fatalf("second game, click on own unit: orders %+v, selection %v, want unit 6 selected", ords, v.sel)
+	}
 }

@@ -1,0 +1,79 @@
+package game
+
+import (
+	"encoding/binary"
+	"slices"
+	"testing"
+
+	"againrom/pkg/formats/sav"
+	"againrom/pkg/sim"
+)
+
+// R2-ENGINE-5934: a SAVE holds progress 1 in a blow and 2 in a cast, 0 when
+// the unit stands, and drops a loaded progress whose blow is over.
+func TestSecondMissionSaveHoldsTheBlowAndTheCastThatRun(t *testing.T) {
+	hero := secondMissionFixtureHero()
+	hero.spells, hero.bookSlots = []uint8{24}, 30
+	f, app, _ := secondMissionLoadFile(t, secondMissionFile(hero, secondMissionStore(4, 0, -1)))
+	w := f.live.world
+	caster := secondMissionActor(t, w)
+	f.live.pending = append(f.live.pending, sim.Cast(caster.ID, caster.ID, 24))
+	charging := func() bool {
+		books := w.Actions().Books
+		return len(books) == 1 && books[0].Phase == 1
+	}
+	tickUntil(f.live, 40, charging)
+	if !charging() {
+		t.Fatalf("set-up: no cast runs: %+v", w.Actions().Books)
+	}
+	command := func(raw []byte) (secondActorRecord, uint32) {
+		doc, err := sav.DecodeDocumentData(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := secondActorRecordAt(t, &doc, "Human", caster.X, caster.Y)
+		return r, binary.LittleEndian.Uint32(secondRecordRaw(r.r, "U54"))
+	}
+	r, state := command(secondPageSave(t, f, app))
+	if spell, _ := savedStructureValue(r.r, "U64"); r.command[9] != 2 || state != 0xd || spell == 0 || r.code != 0xc {
+		t.Fatalf("cast: progress %d state %#x spell %#x order %#x, want 2, 0xd, a key and 0xc", r.command[9], state, spell, r.code)
+	}
+	tickUntil(f.live, 200, func() bool { return len(w.Actions().Books) == 0 })
+	idle := secondPageSave(t, f, app)
+	if r, _ := command(idle); r.command[9] != 0 {
+		t.Fatalf("standing: progress %d, want 0", r.command[9])
+	}
+	stale := editSecondRecordsOnly(t, idle, func(doc *sav.DocumentData) {
+		secondActorRecordAt(t, doc, "Human", caster.X, caster.Y).command[9] = 1
+	})
+	cold, coldApp, _ := secondMissionLoadFile(t, stale)
+	if r, _ := command(secondPageSave(t, cold, coldApp)); r.command[9] != 0 {
+		t.Fatalf("a loaded blow that is over: progress %d, want 0", r.command[9])
+	}
+
+	c := secondGuardMission()
+	f, app, screen, _ := secondBagFrontOf(t, secondBagSample(), c)
+	secondBagEnter(t, f, app, screen)
+	w = f.live.world
+	all := w.Entities()
+	at := slices.IndexFunc(all, func(e sim.Entity) bool { return e.Owner == sim.SelfSlot })
+	knight := slices.IndexFunc(all, func(e sim.Entity) bool { return e.MapUnitID == 7 })
+	if at < 0 || knight < 0 {
+		t.Fatal("the mission holds no hero or no knight 7")
+	}
+	id := all[at].ID
+	f.live.pending = append(f.live.pending, sim.Attack(id, all[knight].ID))
+	strikes := func() bool {
+		e, _ := w.Entity(id)
+		return e.AttackPhase == sim.AttackCharging && e.Transit == 0 && !e.Turning() && !w.ActorMotionActive(id)
+	}
+	tickUntil(f.live, 1500, strikes)
+	if !strikes() {
+		t.Fatal("set-up: the hero loads no blow")
+	}
+	caster, _ = w.Entity(id)
+	r, state = command(secondPageSave(t, f, app))
+	if victim, _ := savedStructureValue(r.r, "U5C"); r.command[9] != 1 || state != 3 || victim == 0 {
+		t.Fatalf("blow: progress %d state %#x victim %#x, want 1, 3 and a key", r.command[9], state, victim)
+	}
+}

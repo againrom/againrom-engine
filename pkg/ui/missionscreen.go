@@ -48,6 +48,9 @@ type PointerKeys struct {
 	// BookCastTakesSack: an armed book spell shows pickup over a sack in reach
 	// where it shows move elsewhere (R2-ENGINE-5908).
 	BookCastTakesSack bool
+	// BookCastSelects: a hostile-only book spell leaves the ordinary pointer
+	// over another unit (R2-ENGINE-5941); off, it shows move (AI-1411).
+	BookCastSelects bool
 }
 
 // AmbientDelay is the wait after a bird or crow: Base ms plus a raw draw of

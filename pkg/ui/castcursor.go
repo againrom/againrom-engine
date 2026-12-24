@@ -38,7 +38,7 @@ func (v *Viewer) spellAim(id uint32) spellAim {
 // alone (AI-1625), and an area spell answers everywhere; a target spell
 // over a unit the party sees; a self spell over a selected unit that holds it.
 // The click is made under the answer, so elsewhere it is the ordinary click.
-// A hostile-only book spell answers move over a unit that is not hostile (AI-1411).
+// A hostile-only book spell answers PointerKeys.BookCastSelects elsewhere.
 // Where a book cast of the second game answers move, a sack in the caster's
 // reach answers pickup (R2-ENGINE-5908).
 func (v *Viewer) castCursorAt(x, y int) (string, bool) {
@@ -91,7 +91,7 @@ func (v *Viewer) castArmCursor(x, y int) (string, bool) {
 				return "move", true
 			}
 			if v.bookTargetsHostileOnly(v.selectedSpell) && mask&hoverMaskHostile == 0 {
-				return "move", true
+				return "move", !v.missionScreen.Pointer.BookCastSelects
 			}
 			return "cast", true
 		}

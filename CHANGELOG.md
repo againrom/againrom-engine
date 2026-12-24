@@ -20,6 +20,8 @@ modder or developer can notice gets no entry.
 ### For players
 
 - [BASE] P with no sack in reach now stops the hero where he is, as in the original second game. Before, he walked on.
+- [ROM2] With an attack spell chosen in the book, a click on a companion or a neutral unit now selects him, as in the original. Before, the mage walked up to him.
+- [ROM2] A mission saved in the middle of a blow or a spell now tells the original so. Before, our save said the unit was doing neither.
 - [ROM2] A weapon a mod adds is now sold in the shop, as in the first game, and can turn up as loot. Before, the shop never had it.
 - [ROM2] Saving a mission or entering a running network map no longer crashes the game while a computer unit has an order waiting.
 - [ROM2] A save now keeps the spell chosen in the spell book as the original reads it. Before, the original could open our save with another spell chosen.

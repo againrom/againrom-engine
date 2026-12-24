@@ -455,7 +455,43 @@ const (
 	// cellCentre the fine point of one that is not.
 	stepProgress = 3
 	cellCentre   = 128
+	// blowProgress and castProgress are +9 of a blow and a cast that run,
+	// commandPasses the passes since their start and endPasses the first
+	// count at which the executor ends one that is over (R2-ENGINE-553).
+	blowProgress  = 1
+	castProgress  = 2
+	commandPasses = 0x15
+	endPasses     = 3
 )
+
+// runs writes the progress and passes of the blow or cast r is in, from the
+// engine's command (R2-ENGINE-5934). One without its victim or Spell key is
+// left out: the original's executor would act on none.
+func (o *formOrder) runs(r DocumentRecordData, engine []byte) {
+	b, phase := o.raw(r, o.into, secondCreatureSpells.width), o.raw(r, o.phase, 4)
+	if b == nil || phase == nil || len(engine) <= commandPasses {
+		return
+	}
+	operand := map[byte]string{blowProgress: "U5C", castProgress: "U64"}[engine[9]]
+	if operand == "" || valueOf(r, operand) == 0 || u32(phase, 0) == 0 && valueOf(r, "U136") == 0 {
+		return
+	}
+	b[9], b[commandPasses] = engine[9], engine[commandPasses]
+	if u32(phase, 0) != chargePhase {
+		b[commandPasses] = max(b[commandPasses], endPasses)
+	}
+}
+
+// chargePhase is a blow's or a cast's sub-phase before its release.
+const chargePhase = 5
+
+// valueOf is r's value name, 0 where it holds none.
+func valueOf(r DocumentRecordData, name string) uint32 {
+	if at := slices.IndexFunc(r.Values, func(v DocumentValueData) bool { return v.Name == name }); at >= 0 {
+		return r.Values[at].Value
+	}
+	return 0
+}
 
 // MoverKeep is the movement a SAVE writes over a Unit record's: the position,
 // whose first positionCell bytes are the cell and the fine point, the mover
@@ -610,6 +646,9 @@ func (k CommandKeep) write(fresh []byte) []byte {
 		if fresh[8] != 0 {
 			out[8] = fresh[8]
 		}
+		if fresh[9] != 0 {
+			out[9], out[commandPasses] = fresh[9], fresh[commandPasses]
+		}
 		copy(out[OrderWithdrawOffset:OrderWimpyOffset+4], fresh[OrderWithdrawOffset:])
 		if k.Order {
 			copy(out[commandAlarm:commandNoticeEnd], fresh[commandAlarm:])
@@ -668,6 +707,11 @@ func (o *formOrder) writeCommands(out *DocumentData, keeps ProfileKeeps) {
 		for j := range r.Raw {
 			if b := r.Raw[j].Bytes; r.Raw[j].Name == secondCreatureSpells.block && len(b) == secondCreatureSpells.width {
 				b = k.write(b)
+				// A loaded blow or cast that is over leaves no progress.
+				if p := o.raw(*r, o.phase, 4); !k.Body && (b[9] == blowProgress || b[9] == castProgress) &&
+					p != nil && u32(p, 0) == 0 && valueOf(*r, "U136") == 0 {
+					b[9] = 0
+				}
 				if code != nil {
 					o.moves(b, u32(code, 0), keeps.Movers[r.Values[at].Value])
 				}
@@ -1009,6 +1053,9 @@ func (f *documentForm) record(r DocumentRecordData, held map[uint32]bool) Docume
 		}
 	}
 	f.order.write(&r, engine, attack, key, held)
+	if f.order != nil {
+		f.order.runs(r, engine)
+	}
 	return r
 }
 
