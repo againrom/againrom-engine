@@ -314,9 +314,15 @@ func TestScriptParameterPickCancelAndDirtyNavigation(t *testing.T) {
 			break
 		}
 	}
-	if e.Document().Records[e.Selected()].Kind != "Action" || !strings.Contains(trigLines(e), "Apply") {
-		t.Fatal("dirty navigation lost node", trigLines(e))
+	// Following the link applies the pick first, and Undo takes it back.
+	if e.Document().Records[e.Selected()].Kind == "Action" || !e.Dirty() {
+		t.Fatal("the link did not open with the pick applied", trigLines(e))
 	}
+	if err := e.Key("undo"); err != nil || !bytes.Equal(before, e.Document().SourceBytes) {
+		t.Fatal("Undo kept the pick", err)
+	}
+	e.Select(trigRecord(t, e, "Action", 0), false)
+	trigChoose(t, e, 2, "unit 11 at")
 	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPopupButton, N: 1})
 	trigClick(t, e, r, ok, "Cancel")
 	if !bytes.Equal(before, e.Document().SourceBytes) || e.Dirty() {

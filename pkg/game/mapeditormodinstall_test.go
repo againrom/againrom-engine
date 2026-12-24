@@ -129,20 +129,20 @@ func TestModPublishRefusesAModsFolderAtTheInstallRoot(t *testing.T) {
 	}
 }
 
-// The other writers refuse the two admitted folders.
+// The other writers refuse the three admitted folders.
 func TestOtherWritersRefuseTheAdmittedFolders(t *testing.T) {
 	install, e, s := modInstallFixture(t, "")
 	if _, err := s.SetWorkspaceField("package", "save", ""); err != nil {
 		t.Fatal(err)
 	}
 	s = e.Document().Edits.(*mapInspectionEdits)
-	if len(s.inspector.modWriteGrants()) != 2 {
-		t.Fatal("the editor's mod writers hold no grant for both folders")
+	if len(s.inspector.modWriteGrants()) != 3 {
+		t.Fatal("the editor's mod writers hold no grant for each folder")
 	}
 	working := filepath.Join(install, "mods", "authored-map")
 	mods := filepath.Join(install, "mods")
 	fe := &FrontEnd{InstallResources: InstallResources{Archives: &Archives{Root: install}}}
-	for _, dir := range []string{filepath.Join(install, "Againrom", "workbench"), mods} {
+	for _, dir := range []string{filepath.Join(install, "Againrom", "workbench"), s.inspector.MapsFolder(), mods} {
 		if err := refuseBaseDumpInInstall(install, filepath.Join(dir, "base")); !errors.Is(err, ErrBaseDumpInstall) {
 			t.Errorf("base dump into %s answered %v", dir, err)
 		}

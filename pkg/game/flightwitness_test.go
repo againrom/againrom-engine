@@ -25,7 +25,7 @@ var flightWitnessDigests = map[string]string{
 	"first/client-lightning":  "db906fa2bee726b4",
 	"first/client-chain":      "e01c0733c5e9110e",
 	"first/teleport-moved":    "7ff5ce3416cdf8cd",
-	"second/shot":             "d6e1fa03cecd90ac",
+	"second/shot":             "5f4624009b592e11",
 	"second/book":             "683b340bb3d3b3ac",
 	"second/staff":            "41268450f514acc9",
 	"second/staged":           "0bb20dbe92b04f5a",

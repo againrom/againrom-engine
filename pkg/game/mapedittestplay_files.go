@@ -677,6 +677,18 @@ func changedProjectFiles(folder string, files map[string][]byte, baseline map[st
 	return changed, nil
 }
 
+// writeProjectCopy writes files into folder through the project writer's set:
+// new files are swapped in, and one that breaks leaves the older ones whole.
+func writeProjectCopy(folder string, files map[string][]byte, grants ...*runtimeProfileAccess) error {
+	set, cleanup, err := editorProjectSet(folder, files, nil, grants...)
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	_, err = hostfile.Commit(set)
+	return err
+}
+
 func editorProjectSet(folder string, files map[string][]byte, snapshot map[string][32]byte, grants ...*runtimeProfileAccess) (hostfile.Set, func(), error) {
 	set := hostfile.Set{Temp: ".mod-save-", Sync: true, Words: hostfile.Words{Restore: "restore %s from %s: %v"}}
 	files, err := changedProjectFiles(folder, files, snapshot)

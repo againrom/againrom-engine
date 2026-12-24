@@ -46,8 +46,7 @@ func sessionCases() []sessionCase {
 		},
 		mapAt: "arena.alm",
 		mapB: func(t *testing.T) []byte {
-			b := synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: "Arena",
-				Units: []synth.ALMUnit{{X: 0x0280, Y: 0x01c0}}})
+			b := synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: "Arena"})
 			binary.LittleEndian.PutUint32(b[alm.FileHeaderSize+alm.RecordHeaderSize+alm.MetaWord70:], 2)
 			return b
 		},
@@ -241,13 +240,14 @@ func TestMultiplayerSessionGameType(t *testing.T) {
 // row could enter a map. The first game's hash holds a new pack's insert
 // index in the hero's saved container (ITEM-CONT-004); the second game's holds
 // his detector 1 (R2-ENGINE-777). A start holds the session timer (SAV-1868).
+// The first map's two units in the border stand on the nearest inner cell.
 func TestCampaignNewGameWorldIsUnchanged(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		front func(t *testing.T) *FrontEnd
 		want  uint64
 	}{
-		{base.ROM1EN, missionFrontEnd, 0x7de53d5d0211d893},
+		{base.ROM1EN, missionFrontEnd, 0xe44318c866e111c4},
 		{base.ROM2EN, secondMissionFront, 0x8fa36d8827310be3},
 	} {
 		t.Run(c.name, func(t *testing.T) {

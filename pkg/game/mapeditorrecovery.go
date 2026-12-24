@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"againrom/pkg/hostfile"
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
@@ -140,7 +139,7 @@ func (s *mapInspectionEdits) WriteRecovery() (_ string, said error) {
 // writeRecovery writes the open work as a mod folder that opens by itself:
 // the open mod's files with everything the editor holds over them, or, with
 // no mod open, a mod of the one map. It is the mod writer's set
-// (editorProjectSet) over another folder: new files are swapped in, and one
+// (writeProjectCopy) over another folder: new files are swapped in, and one
 // that breaks leaves the older copy whole.
 func (s *mapInspectionEdits) writeRecovery() (string, error) {
 	x := s.inspector
@@ -156,12 +155,7 @@ func (s *mapInspectionEdits) writeRecovery() (string, error) {
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		return "", err
 	}
-	set, cleanup, err := editorProjectSet(folder, files, nil, grant)
-	if err != nil {
-		return "", err
-	}
-	defer cleanup()
-	if _, err := hostfile.Commit(set); err != nil {
+	if err := writeProjectCopy(folder, files, grant); err != nil {
 		return "", err
 	}
 	return folder, nil
@@ -374,7 +368,7 @@ func (m *editorMod) keepDiskFiles(files map[string][]byte) (copies map[string]st
 		}
 		if !bytes.Equal(disk, data) {
 			copy := name + ".disk-" + time.Now().Format("20060102-150405")
-			if _, err := hostfile.Commit(hostfile.Set{Files: []hostfile.File{{Path: copy, Data: disk, Perm: 0o644, Overwrite: hostfile.Replace}}}); err != nil {
+			if err := replaceMapFile(filepath.Dir(copy), copy, disk); err != nil {
 				return copies, drop, err
 			}
 			copies[rel] = copy

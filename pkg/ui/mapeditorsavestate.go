@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -159,6 +160,8 @@ func (e *MapEditor) drawSaveState(pic *image.RGBA, r image.Rectangle, line strin
 	f.Draw(pic.SubImage(r).(*image.RGBA), line, r.Max.X-f.Advance(line), at, ink)
 }
 
+var saveConfirmDesc = embeddedPopupDesc("saveconfirm")
+
 func (e *MapEditor) saveConfirmShows() bool {
 	_, ok := e.saveConfirmSpec()
 	return ok
@@ -167,38 +170,37 @@ func (e *MapEditor) saveConfirmShows() bool {
 // saveConfirmSpec is the confirmation over the map after a save: each part
 // with its file, and the count of errors it was written with. It takes no
 // press and goes by itself, or at the next edit.
-func (e *MapEditor) saveConfirmSpec() (popupSpec, bool) {
+func (e *MapEditor) saveConfirmSpec() (s popupSpec, ok bool) {
 	n := e.saveStatus
 	if n.state != saveWritten || n.shown || e.unsaved() {
-		return popupSpec{}, false
+		return s, false
 	}
 	if cadence(saveConfirmShown).due(n.at, e.saveNow()) {
 		e.saveStatus.shown = true
-		return popupSpec{}, false
+		return s, false
 	}
 	f := e.bodyFont()
 	limit := e.window.X * 2 / 3
-	rows := []popupRow{{Kind: popupHeading, Label: fmt.Sprintf(e.word("editor.state.saved.short"), n.at.Format("15:04"))}}
+	sc := &popupScope{Values: map[string]string{"at": n.at.Format("15:04"), "errors": strconv.Itoa(n.errs)}, Lists: map[string][]popupScope{}}
 	for _, p := range n.parts {
 		format := e.word("editor.saved." + p.Part)
 		where := p.Path
 		if f != nil {
 			where = (textfit.Spec{Measure: f.Advance, Unit: textfit.Rune, Side: textfit.Start}).Fit(where, limit-f.Advance(format))
 		}
-		rows = append(rows, popupRow{Label: fmt.Sprintf(format, where)})
+		sc.Lists["parts"] = append(sc.Lists["parts"], popupScope{Values: map[string]string{"part": fmt.Sprintf(format, where)}})
 	}
 	if n.errs > 0 {
-		rows = append(rows, popupRow{Label: fmt.Sprintf(e.word("editor.saved.witherrors"), n.errs)})
+		sc.flag("witherrors")
 	}
+	s, _ = saveConfirmDesc().build(sc, e.word)
 	width := 0
 	if f != nil {
-		for _, r := range rows {
+		for _, r := range s.Rows {
 			width = max(width, f.Advance(r.Label))
 		}
 	}
-	s := popupSpec{Bare: true, Bounds: e.popupBounds(), Width: width + 4*popupPad + 2*popupTextInset, Rows: rows}
-	size := layoutPopup(s, e.font, f).Rect.Size()
-	area := e.mapArea()
-	s.At = image.Pt(area.Min.X+(area.Dx()-size.X)/2, area.Min.Y+(area.Dy()-size.Y)/3)
+	s.Bare, s.Bounds, s.Width = true, e.popupBounds(), width+4*popupPad+2*popupTextInset
+	s.At = e.centreCorner(layoutPopup(s, e.font, f).Rect.Size(), openPlace{Top: 4})
 	return s, true
 }

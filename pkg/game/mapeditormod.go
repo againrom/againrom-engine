@@ -352,7 +352,7 @@ func (s *mapInspectionEdits) takeBackPages(d *editorModDocument, saved *editorWo
 	lang := s.inspector.pageLanguage()
 	for name, was := range saved.Pages {
 		b, ok := s.workspace.Pages[name]
-		if ok && bytes.Equal(b, was) || name == s.workspace.Sections {
+		if _, section := s.sectionPage(s.workspace, name); section || ok && bytes.Equal(b, was) {
 			continue
 		}
 		for _, folder := range []string{strings.ReplaceAll(m.Texts, "{lang}", lang), path.Join(mapTextFolder(m.Map), lang)} {

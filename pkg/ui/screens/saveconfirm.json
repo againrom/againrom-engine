@@ -1,0 +1,29 @@
+{
+  "window": "saveconfirm",
+  "rows": [
+    {
+      "kind": "heading",
+      "label": "editor.state.saved.short",
+      "labelArgs": [
+        "at"
+      ]
+    },
+    {
+      "each": "parts",
+      "rows": [
+        {
+          "kind": "text",
+          "labelBind": "part"
+        }
+      ]
+    },
+    {
+      "kind": "text",
+      "when": "witherrors",
+      "label": "editor.saved.witherrors",
+      "labelArgs": [
+        "errors"
+      ]
+    }
+  ]
+}

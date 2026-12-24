@@ -126,6 +126,7 @@ var almReferences = nameTable{
 	"relief.go/DefaultRelief":                    {"alm.MaxHeight"},
 	"relief.go/(Relief).Check":                   {"alm.MaxHeight", "alm.MaxSide"},
 	"wholemap.go/(*Editor).RandomizeHeights":     {"alm.MaxHeight"},
+	"wholemap.go/jitterHeights":                  {"alm.MaxHeight"},
 	"groupbrush.go/(*Editor).groupStroke":        {"alm.TileGroup"},
 	"groupbrush.go/BrushGroup":                   {"alm.InstallTileGroups", "alm.TileGroupCount"},
 	"groupbrush.go/" + fileScope:                 {"alm.InstallTileGroups", "alm.TileGroupCount"},

@@ -355,7 +355,7 @@ func TestEditRowHoldsDataAndOneKindsList(t *testing.T) {
 		"againrom/pkg/game.editRow":       {editRowBoolCeiling, editRowFuncCeiling},
 		"againrom/pkg/game.cellAdmission": {4, 0},
 		"againrom/pkg/game.messageStore":  {1, 1},
-		"againrom/pkg/game.ruleOutcome":   {2, 0},
+		"againrom/pkg/game.ruleOutcome":   {1, 0},
 		"againrom/pkg/game.textSource":    {2, 0},
 		"againrom/pkg/mapload.MarkRow":    {1, 1},
 		"againrom/pkg/mapload.MarkTable":  {1, 0},

@@ -35,10 +35,9 @@ func TestTestPlayStartsAtOnceWhenOnlyTheEndlessWarningRemains(t *testing.T) {
 		t.Fatalf("endless map: prompt %+v, %d runs", e.prompt, p.plays)
 	}
 	_ = e.Key("saveas")
-	if e.prompt.kind != promptNotice || p.modSaves != 0 {
-		t.Fatalf("the save into the mod did not ask: prompt %+v", e.prompt)
+	if e.prompt.kind == promptNotice || p.modSaves != 1 {
+		t.Fatalf("the save into the mod asked: prompt %+v, %d saves", e.prompt, p.modSaves)
 	}
-	_ = e.Key("escape")
 
 	f2, rows2 := endless()
 	p.facts, p.rows, p.plays = f2, rows2, 0

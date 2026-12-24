@@ -281,7 +281,7 @@ func TestMapEditorLeavingAModeClearsWhatItOwned(t *testing.T) {
 		{"report", []string{"report"}, true, escapes, false},
 		{"report closes", []string{"report"}, true, []string{"report"}, false},
 		{"save completes into a report", []string{"saveas", "ui:text-7", "enter"}, true, []string{"escape"}, false},
-		{"refused save report", []string{"saveas", "ui:text-bad", "enter"}, true, escapes, false},
+		{"refused save", []string{"saveas", "ui:text-bad", "enter"}, false, escapes, false},
 		{"terrain brush", []string{"terrain", "ui:press-cell"}, false, escapes, false},
 		{"terrain brush toggles", []string{"terrain", "ui:press-cell"}, false, []string{"terrain"}, false},
 		{"height brush", []string{"height"}, false, escapes, false},

@@ -41,8 +41,9 @@ func TestPoisonCloudEffectLastsItsEffectsCount(t *testing.T) {
 			t.Fatalf("second=%v: counter %d mode %d table %v, want 128, continuous, no table", tc.second, rule.EffectDuration, rule.EffectMode, sim.DurationTableRule(testSecondGame, rule))
 		}
 		for _, mind := range []int32{10, 90} {
-			if got := poisonCloudLanding(t, rule, mind); got != 128 {
-				t.Errorf("second=%v mind %d: the landed Effect lasts %d, want 128", tc.second, mind, got)
+			// The step it takes hold in counts its first moment (MAGIC-938).
+			if got := poisonCloudLanding(t, rule, mind); got != 127 {
+				t.Errorf("second=%v mind %d: the landed Effect has %d left, want 127", tc.second, mind, got)
 			}
 		}
 	}

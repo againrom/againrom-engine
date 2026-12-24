@@ -55,7 +55,7 @@ func TestEffectAttachmentHasOneTransaction(t *testing.T) {
 	}
 	want := map[string]int{
 		"effect.go:attachEffectTransaction:opposite":                 1,
-		"effect.go:attachEffectTransaction:keepsLargerOnRepeat":      1,
+		"secondspell.go:renewal:keepsLargerOnRepeat":                 1,
 		"effect.go:attachEffect:attachEffectTransaction":             1,
 		"sourceeffect.go:attachSourceEffect:attachEffectTransaction": 1,
 	}

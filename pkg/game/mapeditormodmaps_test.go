@@ -155,7 +155,6 @@ func TestEditorListsAndOpensEveryMapOfTheMod(t *testing.T) {
 
 			// Save writes the unused map at its own path and adds no row.
 			// A row with no file is written too, and the report names it.
-			delete(spare.workspace.Project.Files, openMapsFile(t, tree(t, dir), "gone.alm"))
 			before := tree(t, dir)
 			if err := pastNotice(e, "saveas"); err != nil {
 				t.Fatal("a save with a row's map missing:", err)

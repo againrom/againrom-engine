@@ -55,10 +55,13 @@ func TestSpellInnerEffectSingleLandingLifetime(t *testing.T) {
 				if loss {
 					want = tc.raw
 				}
+				// The effect takes hold before the units of the step after the
+				// cast, and that step counts its first moment (MAGIC-938).
+				want--
 				if remaining != want {
 					t.Fatalf("loss=%v: fresh landing %d, want %d", loss, remaining, want)
 				}
-				if loss && remaining == tc.want {
+				if loss && remaining == tc.want-1 {
 					t.Fatal("loss control retained corrected counter")
 				}
 				for tick := uint16(1); tick <= want; tick++ {
@@ -118,6 +121,7 @@ func TestSecondGameSightCountersStoreSixteenTimesTheCount(t *testing.T) {
 					}
 				}
 			}
+			want-- // counted once in the step it takes hold (MAGIC-938)
 			if remaining != want {
 				t.Fatalf("row %d: landing %d, want %d", id, remaining, want)
 			}

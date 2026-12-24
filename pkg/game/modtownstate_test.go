@@ -114,8 +114,8 @@ func TestAnUnchangedModTownLoadLeavesTheSameState(t *testing.T) {
 }
 
 const (
-	modTownStateNoMod     = "a0b5d16a158be2395c816ae97cf1138b89fcd804933f914573b97a79cbe23715"
-	modTownStateUnchanged = "a0b5d16a158be2395c816ae97cf1138b89fcd804933f914573b97a79cbe23715"
+	modTownStateNoMod     = "dc8f2d3485ad50ed30bcbc6b1db0b2b60635688d37186b44994c4af34ddb94d9"
+	modTownStateUnchanged = "dc8f2d3485ad50ed30bcbc6b1db0b2b60635688d37186b44994c4af34ddb94d9"
 	modTownSaveNoMod      = "1491d792881c2ac8292e3336c3b11665f610fc16c59c06865555d582cbbeeb65"
 	modTownSaveUnchanged  = "84f006e558c8ca8e9af75459600f817d235613a790d6cfc78718a85ae8459270"
 )
