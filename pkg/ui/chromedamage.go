@@ -179,10 +179,11 @@ func (e *MapEditor) ChromeWitness() ChromeWitness {
 // canvasSpan is the span of recorded calls the last canvas view drew.
 var canvasSpan = [2]int{-1, -1}
 
-// chromeSpecKey is s without its canvas and the edit fields' encoders (a
-// function never equals another): what two compositions must share.
+// chromeSpecKey is s without its canvas, its layout and its presses, which
+// draw nothing (a function never equals another): what two compositions must
+// share.
 func (e *MapEditor) chromeSpecKey(s popupSpec) popupSpec {
-	s.Canvas, s.laid = nil, nil
+	s.Canvas, s.laid, s.Acts = nil, nil, popupActs{}
 	s.Rows = slices.Clone(s.Rows)
 	for i := range s.Rows {
 		if v := s.Rows[i].Edit; v != nil {

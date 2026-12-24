@@ -294,7 +294,7 @@ func kitOwnerBuildCombat(t *testing.T) ([]byte, string) {
 	f, app := saveDialogArrivedTown(t, dir)
 	t.Cleanup(app.StopAudio)
 	edition := kitOwnerEdition(f)
-	store := SaveStore{Dir: dir}
+	store := SaveStore{Dir: dir, Selector: f.textSelector()}
 	mageIdx := cityMageIndex(t, f)
 	mage := f.Carried[mageIdx]
 	learned := map[uint32]bool{}

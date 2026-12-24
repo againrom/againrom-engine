@@ -4,9 +4,19 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"againrom/internal/synth"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
 )
+
+// defaultTerrainCosts are the cost bytes of a map registry without keys
+// (ALM-TERR-043).
+var defaultTerrainCosts = [11]byte{255, 8, 8, 9, 14, 6, 12, 11, 16, 8, 6}
+
+// refusedMapRegistry is a whole registry with a value the engine refuses.
+func refusedMapRegistry() []byte {
+	return synth.Reg(0x11, []synth.RegNode{{Name: "Path Finding", Kind: 1, Children: []synth.RegNode{{Name: "SpeedMultiplier", Kind: 2}}}})
+}
 
 func TestCurrentTerrainOwnsModeledFieldsWithoutRawPlanes(t *testing.T) {
 	f, _, base := partialCurrentGraph(t)
@@ -30,7 +40,16 @@ func TestCurrentTerrainOwnsModeledFieldsWithoutRawPlanes(t *testing.T) {
 			t.Fatal("ordinary construction changed native authority")
 		}
 	}
-	if _, err := currentSpatialPlanes(w, f.live.mission.state.Map, fstest.MapFS{worldPrefix + "data/map.reg": &fstest.MapFile{Data: []byte("bad registry")}}, nil); err == nil {
+	// A file that is no registry gives the default costs (R2-ENGINE-6002);
+	// the planes stay the World's own.
+	installed := func(raw []byte) fstest.MapFS {
+		return fstest.MapFS{worldPrefix + "data/map.reg": &fstest.MapFile{Data: raw}}
+	}
+	p, err := currentSpatialPlanes(w, f.live.mission.state.Map, installed([]byte("bad registry")), nil)
+	if err != nil || p.Costs != defaultTerrainCosts || p.Cost[0] != 43 || p.Static[0]&7 != 7 || p.Dynamic[0]&7 != 7 || p.Height[0] != 19 || w.Hash() != hash {
+		t.Fatal("a file that is no registry", p, err)
+	}
+	if _, err := currentSpatialPlanes(w, f.live.mission.state.Map, installed(refusedMapRegistry()), nil); err == nil {
 		t.Fatal("malformed installed terrain was accepted")
 	}
 	doc := sav.DocumentData{World: &sav.DocumentWorldData{Blocks: []sav.BlockRecord{{Cell: 0, Static: 0x80, Dyn: 0x90}, {Cell: 0xffff, Static: 0x52, Dyn: 0x53}}}}

@@ -131,7 +131,7 @@ func TestCurrentActorPopulationIncludesBoundLateRoots(t *testing.T) {
 		t.Fatal("late current pools", pools, err)
 	}
 	profiles, err := file.ActorCurrentProfiles(archives...)
-	if err != nil || len(profiles) != 1 || profiles[0].DamageBase != 83 || profiles[0].DamageSpread != 9 {
+	if err != nil || len(profiles) != 1 || profiles[0].Corpse || profiles[0].DamageBase != 83 || profiles[0].DamageSpread != 9 {
 		t.Fatal("late current combat", profiles, err)
 	}
 	holdings, err := file.ActorHoldings(archives...)
@@ -145,8 +145,8 @@ func TestCurrentActorPopulationIncludesBoundLateRoots(t *testing.T) {
 	if plain, err := file.ActorPools(); err != nil || len(plain) != 0 {
 		t.Fatal("ordinary pools admitted a late corpse", plain, err)
 	}
-	if plain, err := file.ActorCurrentProfiles(); err != nil || len(plain) != 0 {
-		t.Fatal("ordinary profiles admitted a late corpse", plain, err)
+	if plain, err := file.ActorCurrentProfiles(); err != nil || len(plain) != 1 || !plain[0].Corpse {
+		t.Fatal("ordinary profiles admitted a late corpse as an actor", plain, err)
 	}
 	if plain, err := file.ActorHoldings(); err != nil || len(plain) != 0 {
 		t.Fatal("ordinary holdings admitted a late corpse", plain, err)

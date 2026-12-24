@@ -239,8 +239,9 @@ func TestReleaseMapPanelLinesOfInstalledMaps(t *testing.T) {
 }
 
 // TestReleaseMapPanelSaveIntoModWithBothWarningsWritesTheMap saves a new map
-// with neither a start point nor a win into a mod: the notice names both,
-// Continue writes the map, and the warnings refuse nothing.
+// with neither a start point nor a win into a mod: the save asks nothing and
+// writes the map, and the Map panel, Check and the notice before test play
+// name both warnings afterwards.
 func TestReleaseMapPanelSaveIntoModWithBothWarningsWritesTheMap(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	root := newMapMod(t)
@@ -266,29 +267,40 @@ func TestReleaseMapPanelSaveIntoModWithBothWarningsWritesTheMap(t *testing.T) {
 	if len(rules) != 2 || !rules[ui.RuleDropCell] || !rules[ui.RuleVictory] {
 		t.Fatalf("report rules %v", rules)
 	}
-	_ = e.Key("saveas")
-	if !e.NoticeOpen() {
-		t.Fatal("no notice before the save into the mod")
+	if err := e.Key("saveas"); err != nil || e.NoticeOpen() {
+		t.Fatalf("save into the mod: %v, notice open %v", err, e.NoticeOpen())
 	}
-	if _, err := os.Stat(target); err == nil {
-		t.Fatal("the notice wrote the map")
-	}
-	lines := strings.Join(e.PromptNotes(), "") // a wrapped line keeps its space
-	for _, id := range []string{"editor.panel.start.none", "editor.panel.victory.none"} {
-		if want := x.word(id); !strings.Contains(lines, want) {
-			t.Errorf("the notice %q lacks %q", lines, want)
-		}
-	}
-	// The panel's text under the notice is hidden by it.
-	cover, _ := e.PromptRect()
-	writeEditorFrame(t, e, filepath.Join(os.Getenv("AGAINROM_EDITOR_FRAMES"), "notice-modsave-"+installLanguage(x)+".png"), os.Getenv("AGAINROM_EDITOR_FRAMES") != "", cover)
-	c := &editorClicker{t: t, now: time.Unix(1, 0)}
-	r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlPromptButton, N: 0})
-	c.click(e, r, ok, "Continue")
 	saved, err := os.ReadFile(target)
 	if err != nil || !bytes.Equal(saved, s.model.Bytes()) || e.Dirty() {
-		t.Fatalf("Continue did not write the map: %v, dirty %v", err, e.Dirty())
+		t.Fatalf("the save did not write the map: %v, dirty %v", err, e.Dirty())
 	}
+	bothNamed := func(where, lines string) {
+		t.Helper()
+		for _, id := range []string{"editor.panel.start.none", "editor.panel.victory.none"} {
+			if want := x.word(id); !strings.Contains(lines, want) {
+				t.Errorf("%s %q lacks %q", where, lines, want)
+			}
+		}
+	}
+	if !e.PanelOpen() {
+		t.Fatal("the Map panel is not open after the save")
+	}
+	bothNamed("the Map panel", strings.Join(e.PanelLines(), "\n"))
+	if err := e.Key("report"); err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]bool{}
+	rows, open := e.ReportOpen()
+	for _, f := range rows {
+		listed[f.Rule] = true
+	}
+	if !open || !listed[ui.RuleDropCell] || !listed[ui.RuleVictory] {
+		t.Fatalf("Check: open %v, rules %v", open, listed)
+	}
+	if err := e.Key("testplay"); err != nil || !e.NoticeOpen() {
+		t.Fatalf("test play: %v, notice open %v", err, e.NoticeOpen())
+	}
+	bothNamed("the notice", strings.Join(e.PromptNotes(), "")) // a wrapped line keeps its space
 	m, _ := alm.Open(saved)
 	if len(mapload.DropCells(m)) != 0 || len(winTriggerNames(t, m)) != 0 {
 		t.Fatal("the saved map is not the map with both warnings")

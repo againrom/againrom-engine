@@ -113,9 +113,7 @@ func (f *File) ActorSpellbooks(current ...uint16) ([]ActorSpellbook, error) {
 	seen := make(map[*Record]bool)
 	records := currentActorRecords(doc.players, current, doc.dead)
 	population := len(records)
-	if records, err = f.withCorpses(records); err != nil {
-		return nil, err
-	}
+	records = doc.withCorpses(records)
 	var out []ActorSpellbook
 	for i, r := range records {
 		if seen[r] {

@@ -33,9 +33,11 @@ func pursuitMoverFrontImporting(t *testing.T, importAt int) *FrontEnd {
 		actors[i].TokenSize, actors[i].TypeID, actors[i].Speed = 1, 1, 30
 		actors[i].HealthRegenPeriod, actors[i].ManaRegenPeriod, actors[i].Capacity = 1, 1, data.UnitCapacity()
 		if importAt != importNone {
-			actors[i].SourceBinding = sim.SourceBinding{Class: sim.GeneratedUnitBinding, Identity: 7001 + uint32(i), RuntimeID: 8001 + uint32(i), TokenRow: 1, TypeID: 1, ClassFlags: 4}
+			actors[i].SourceBinding = sim.SourceBinding{Class: sim.GeneratedUnitBinding, Identity: 7001 + uint32(i), RuntimeID: 8001 + uint32(i), TokenRow: 1, TypeID: 1}
 			source := currentActorSource(actors[i], sim.SourceActor{})
-			source.Fighter, source.HasSpellbook, source.HasOwner, source.ManaReservePercent = false, true, true, 95
+			// A fighter: a player's mage of reach 1 holds an attack order and
+			// does not walk (AI-462, AI-678).
+			source.Fighter, source.HasSpellbook, source.HasOwner, source.ManaReservePercent = true, true, true, 95
 			actors[i].ActorLoad = sim.ActorLoad{Present: true, Source: source}
 		}
 	}

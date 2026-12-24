@@ -19,7 +19,7 @@ import (
 func cityGroupsColdApp(t *testing.T, raw []byte) (*FrontEnd, *ui.App, SaveStore) {
 	t.Helper()
 	g := releaseFront(t)
-	store := SaveStore{Dir: t.TempDir()}
+	store := SaveStore{Dir: t.TempDir(), Selector: g.textSelector()}
 	if _, err := store.WriteOriginal("", raw); err != nil {
 		t.Fatal(err)
 	}

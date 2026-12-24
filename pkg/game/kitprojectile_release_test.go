@@ -60,7 +60,7 @@ func TestKitProjectileBuild(t *testing.T) {
 		t.Log("LIVE", line)
 	}
 	label := kitProjectileLabel(edition)
-	store := SaveStore{Dir: t.TempDir()}
+	store := SaveStore{Dir: t.TempDir(), Selector: f.textSelector()}
 	f.ConfigureSaveSeams(app, store, OriginalStore{}, nil)
 	raw := cityRosterF2Save(t, app, store, label)
 	if got := kitProjectileStore(t, raw); !reflect.DeepEqual(got, want) {

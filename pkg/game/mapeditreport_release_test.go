@@ -73,7 +73,9 @@ func recordOf(d *ui.InspectionDocument, kind string, index int) int {
 	return -1
 }
 
-func TestReleaseMapEditorRefusesASaveThatLeavesAScriptDangling(t *testing.T) {
+// A save of a map whose script names a deleted unit writes the map and opens
+// the report on that error; the save after the undo closes the report.
+func TestReleaseMapEditorSavesADanglingScriptAndNamesIt(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	x := installedInspector(t)
 	e := x.Editor()
@@ -157,26 +159,29 @@ func TestReleaseMapEditorRefusesASaveThatLeavesAScriptDangling(t *testing.T) {
 	target := filepath.Join(dir, "edited.alm")
 	_ = e.Key("saveas")
 	e.TextInput(target)
-	err = e.Key("enter")
-	refused, ok := err.(*ui.ReportRefusal)
-	if !ok {
-		t.Fatalf("Save As of the map with a dangling reference: %v", err)
+	if err := e.Key("enter"); err != nil || e.Dirty() {
+		t.Fatalf("Save As of the map with a dangling reference: %v dirty %v", err, e.Dirty())
 	}
+	written, err := os.ReadFile(target)
+	if err != nil || !bytes.Equal(written, e.Document().Edits.(*mapInspectionEdits).model.Bytes()) {
+		t.Fatalf("saved map: %v", err)
+	}
+	findings, open := e.ReportOpen()
 	found := false
-	for _, f := range refused.Findings {
+	for _, f := range findings {
 		found = found || f.Error && f.Rule == "script-reference" && strings.Contains(f.Text, x.word("editor.check.ref.unit")+" "+strconv.Itoa(int(id)))
 	}
-	if _, statErr := os.Stat(target); statErr == nil || !found {
-		t.Fatalf("file written %v, finding for unit %d %v: %+v", statErr == nil, id, found, refused.Findings)
+	if !open || !found {
+		t.Fatalf("report open %v, finding for unit %d %v: %+v", open, id, found, findings)
 	}
-	if rows, open := e.ReportOpen(); !open || len(rows) != len(refused.Findings) || !e.Dirty() {
-		t.Fatal("the refusal did not keep the report on screen")
-	}
-	// Selecting the finding selects the script record that names the unit.
-	for n, f := range refused.Findings {
+	// Enter on the finding selects the script record that names the unit.
+	for n, f := range findings {
 		if f.Rule == "script-reference" {
 			for e.ReportSelected() < n {
 				_ = e.Key("down")
+			}
+			if err := e.Key("enter"); err != nil || e.Selected() < 0 {
+				t.Fatalf("Enter on the finding: %v, record %d", err, e.Selected())
 			}
 			if sel := e.Document().Records[e.Selected()]; sel.Kind != f.Kind || sel.Index != f.Index {
 				t.Fatalf("the finding names %s #%d, the window selected %s #%d", f.Kind, f.Index, sel.Kind, sel.Index)
@@ -184,14 +189,15 @@ func TestReleaseMapEditorRefusesASaveThatLeavesAScriptDangling(t *testing.T) {
 			break
 		}
 	}
-	if err := e.Key("undo"); err != nil || e.Dirty() != (stock >= 0) || !bytes.Equal(e.Document().SourceBytes, postStock) {
+	if err := e.Key("undo"); err != nil || !e.Dirty() || !bytes.Equal(e.Document().SourceBytes, postStock) {
 		t.Fatalf("undo: %v", err)
 	}
 	if stock >= 0 {
-		if err := e.Key("undo"); err != nil || e.Dirty() || !bytes.Equal(e.Document().SourceBytes, installed) {
+		if err := e.Key("undo"); err != nil || !e.Dirty() || !bytes.Equal(e.Document().SourceBytes, installed) {
 			t.Fatalf("undo stock cleanup: %v", err)
 		}
 	}
+	target = filepath.Join(dir, "undone.alm") // Save As makes a new file
 	_ = e.Key("saveas")
 	e.TextInput(target)
 	if err := e.Key("enter"); err != nil {
@@ -199,6 +205,9 @@ func TestReleaseMapEditorRefusesASaveThatLeavesAScriptDangling(t *testing.T) {
 	}
 	if got, err := os.ReadFile(target); err != nil || !bytes.Equal(got, installed) {
 		t.Fatalf("saved map: %v", err)
+	}
+	if rows, open := e.ReportOpen(); open {
+		t.Fatalf("the report of the earlier save stayed open: %+v", rows)
 	}
 }
 
@@ -257,6 +266,14 @@ func TestReleaseMapEditorSavesAUnitOnGroundItCannotEnterAndListsTheWarning(t *te
 	}
 	if got, err := os.ReadFile(target); err != nil || !bytes.Equal(got, s.model.Bytes()) {
 		t.Fatalf("saved map: %v", err)
+	}
+	// A save opens the report for errors alone (docs/mods/MODS.md, Saving in
+	// the map editor); Check lists the warning.
+	if rows, open := e.ReportOpen(); open || e.Dirty() {
+		t.Fatalf("after the save: report open %v rows %d dirty %v", open, len(rows), e.Dirty())
+	}
+	if err := e.Key("report"); err != nil {
+		t.Fatal(err)
 	}
 	rows, open := e.ReportOpen()
 	listed := false

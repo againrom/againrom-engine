@@ -42,7 +42,11 @@ type CorpseWords struct {
 // every Player and repeated/null group references. Values are detached. A late
 // malformed object returns no partial projection (SAV-HUMLOAD-445).
 func (f *File) ActorCurrentProfiles(current ...uint16) ([]ActorCurrent, error) {
-	actors, err := f.playerActors(current)
+	doc, _, err := f.exactDocument()
+	if err != nil {
+		return nil, err
+	}
+	actors, err := doc.playerActors(current)
 	if err != nil {
 		return nil, err
 	}
@@ -52,15 +56,15 @@ func (f *File) ActorCurrentProfiles(current ...uint16) ([]ActorCurrent, error) {
 // CorpseProfiles are the profiles of the dead list's corpses outside the
 // population of ActorCurrentProfiles, each with its CorpseWords.
 func (f *File) CorpseProfiles(current ...uint16) ([]ActorCurrent, error) {
-	actors, err := f.playerActors(current)
+	doc, _, err := f.exactDocument()
 	if err != nil {
 		return nil, err
 	}
-	all, err := f.withCorpses(actors)
+	actors, err := doc.playerActors(current)
 	if err != nil {
 		return nil, err
 	}
-	return currentProfiles(all[len(actors):], true)
+	return currentProfiles(doc.withCorpses(actors)[len(actors):], true)
 }
 
 func currentProfiles(actors []*Record, corpses bool) ([]ActorCurrent, error) {
@@ -108,20 +112,15 @@ func attackSkills(a []byte) (out [6]int16) {
 	return out
 }
 
-// withCorpses is population followed by the dead list's corpse records
-// outside it, those of decay stage 2..4. The archive number tells them apart,
-// as each walk of the file makes its own records.
-func (f *File) withCorpses(population []*Record) ([]*Record, error) {
-	doc, _, err := f.exactDocument()
-	if err != nil {
-		return nil, err
-	}
+// withCorpses is population, records of doc, followed by the dead list's
+// corpse records outside it, those of decay stage 2..4.
+func (doc *document) withCorpses(population []*Record) []*Record {
 	for _, r := range doc.dead {
-		if r != nil && !slices.ContainsFunc(population, func(p *Record) bool { return p != nil && p.Index == r.Index }) && r.value("Stage") >= 2 && r.value("Stage") <= 4 {
+		if r != nil && !slices.Contains(population, r) && r.value("Stage") >= 2 && r.value("Stage") <= 4 {
 			population = append(population, r)
 		}
 	}
-	return population, nil
+	return population
 }
 
 func (f *File) playerActors(current []uint16) ([]*Record, error) {
@@ -132,6 +131,10 @@ func (f *File) playerActors(current []uint16) ([]*Record, error) {
 	if err != nil {
 		return nil, err
 	}
+	return doc.playerActors(current)
+}
+
+func (doc *document) playerActors(current []uint16) ([]*Record, error) {
 	seen := make(map[*Record]bool)
 	var out []*Record
 	for _, actor := range currentActorRecords(doc.players, current, doc.dead) {
