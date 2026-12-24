@@ -715,7 +715,7 @@ type loadRow struct {
 func (f *flow) requestLoad(row loadRow, load func() (MapOpener, bool, error)) {
 	open, town, err := load()
 	notice, err := loadNoticeOf(err)
-	if err == nil && f.openLoadNotice(notice, town) {
+	if err == nil && f.openLoadNotice(notice, open, town) {
 		return
 	}
 	if err == nil {
@@ -726,7 +726,14 @@ func (f *flow) requestLoad(row loadRow, load func() (MapOpener, bool, error)) {
 	case err != nil:
 		row.say(f, loadFailure(f.words.Engine, row.name, err))
 	case notice != nil:
-		row.say(f, row.modded+f.modMismatchWindow(*notice).modMismatchText())
+		lead := row.modded
+		if notice.Reason == ModMismatchPacked {
+			lead = ""
+			if row.done != "" {
+				lead = row.done + ": "
+			}
+		}
+		row.say(f, lead+f.modMismatchWindow(*notice).modMismatchText())
 	case row.done != "":
 		row.say(f, row.done)
 	}
@@ -797,16 +804,17 @@ func (f *flow) postLine(message string) {
 }
 
 // openLoadNotice opens the Load page, as the Load key does, with the mod window
-// over a town load completed under changed mods; the town opens when it closes.
-// False leaves the load to its caller: no notice, a map, or no installed font.
-func (f *flow) openLoadNotice(notice *ModMismatch, town bool) bool {
-	if notice == nil || !town || f.menuFont == nil {
+// over a completed load that has something to tell; the town or the map opens
+// when it closes. False leaves the load to its caller: no notice, or no
+// installed font.
+func (f *flow) openLoadNotice(notice *ModMismatch, open MapOpener, town bool) bool {
+	if notice == nil || f.menuFont == nil {
 		return false
 	}
 	f.openLoadPage()
 	f.loadUI.resetPointer()
 	f.loadUI.mismatch, f.loadUI.closed = f.modMismatchWindow(*notice), func() {
-		if err := f.loadPrepared(nil, true); err != nil {
+		if err := f.loadPrepared(open, town); err != nil {
 			f.sayEngine(err.Error())
 		}
 	}

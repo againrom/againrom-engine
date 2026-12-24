@@ -142,7 +142,10 @@ func restoreOriginalActorStock(ms *Mission, source []sav.ActorHoldings, table *m
 				restoreUnitLoad(stock.LoadState, &stock.LoadState.Inventory.Source)
 			}
 		}
-		add := func(p sav.Piece, slot int) error {
+		// A worn record its reference cannot seat goes to the pack after the
+		// saved items, so their positions stay (DIV-748).
+		before := len(r.Packed)
+		add := func(p sav.Piece, slot int, fits bool) error {
 			if p.Code == 0 || p.Stack == 0 {
 				if slot < 0 && reflect.DeepEqual(p, sav.Piece{}) {
 					stock.Carried = append(stock.Carried, sim.ItemStack{})
@@ -159,10 +162,13 @@ func restoreOriginalActorStock(ms *Mission, source []sav.ActorHoldings, table *m
 			if slot >= 0 {
 				// The reference names the slot, whatever slot the code names
 				// (SAV-CARRY-050).
-				if p.Stack != 1 || !stock.Equipped[slot].Empty() {
-					return fmt.Errorf("unrepresentable equipment slot %d code %#x count %d", slot+1, p.Code, p.Stack)
+				seat := 0
+				if fits {
+					seat = slot + 1
 				}
-				stock.Equipped[slot] = item
+				if spare := seatWorn(&stock.Equipped, seat, item, int(p.Stack)); spare != 0 {
+					r.Packed = append(r.Packed, packedWorn{unit: target.ID, item: item, count: spare, whole: spare == int(p.Stack)})
+				}
 			} else {
 				stock.Carried = append(stock.Carried, sim.StackItem(item, uint32(p.Stack)))
 			}
@@ -174,10 +180,7 @@ func restoreOriginalActorStock(ms *Mission, source []sav.ActorHoldings, table *m
 				continue
 			}
 			if piece := actor.HeldPiece(place.Field); piece != nil {
-				if piece.Class != place.ItemClass {
-					return fmt.Errorf("original holdings actor %d: wrong held item class %s", actor.Off, piece.Class)
-				}
-				if err := add(*piece, slot); err != nil {
+				if err := add(*piece, slot, piece.Class == place.ItemClass); err != nil {
 					return fmt.Errorf("original holdings actor %d: %w", actor.Off, err)
 				}
 			}
@@ -185,24 +188,23 @@ func restoreOriginalActorStock(ms *Mission, source []sav.ActorHoldings, table *m
 		for ordinal, piece := range actor.Worn {
 			if piece != nil {
 				slot, _ := sav.EquipmentFieldSlot(sav.WornField, ordinal)
-				if sav.WornOverlap(ordinal) {
-					return fmt.Errorf("original holdings actor %d: armor slot %d overlaps native held role", actor.Off, slot+1)
-				}
-				if piece.Class != sav.EquipmentSlotPlace(slot).ItemClass {
-					return fmt.Errorf("original holdings actor %d: wrong armor class %s", actor.Off, piece.Class)
-				}
-				if err := add(*piece, slot); err != nil {
+				// The weapon and shield places take no record of the armour list.
+				if err := add(*piece, slot, !sav.WornOverlap(ordinal) && piece.Class == sav.EquipmentSlotPlace(slot).ItemClass); err != nil {
 					return fmt.Errorf("original holdings actor %d: %w", actor.Off, err)
 				}
 			}
 		}
 		for _, piece := range actor.Items {
-			if err := add(piece, -1); err != nil {
+			if err := add(piece, -1, false); err != nil {
 				return fmt.Errorf("original holdings actor %d: %w", actor.Off, err)
 			}
 		}
 		// A shield beside a weapon that takes both hands stays where the file
 		// has it (SAV-CARRY-050); LOAD moves no worn piece to the pack.
+		for _, p := range r.Packed[before:] {
+			stock.Carried = append(stock.Carried, sim.StackItem(p.item, uint32(p.count)))
+		}
+		packOnLoad(stock.LoadState, r.Packed[before:])
 		batch = append(batch, stock)
 	}
 	// Rearm can refuse a derived sheet. Stage the entire handoff in a detached

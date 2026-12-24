@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 )
 
@@ -25,6 +26,9 @@ const (
 	// items, and was written before saves named them; the rows are the
 	// differences.
 	ModMismatchKeyless
+	// ModMismatchPacked: a completed load put worn things in packs; the rows
+	// are those things.
+	ModMismatchPacked
 )
 
 // ModMismatchKind is one way the active mods differ from the save's.
@@ -67,6 +71,9 @@ const (
 	ModMismatchGuest
 	// ModMismatchMission: campaign mission What is no longer declared.
 	ModMismatchMission
+	// ModMismatchWornPacked: Who's worn thing What had no place on the body and
+	// is in the pack.
+	ModMismatchWornPacked
 )
 
 // ModMismatchRow is one difference: its kind, the mod's id, the setting's key
@@ -159,6 +166,8 @@ func (f *flow) modMismatchWord(k ModMismatchKind) string {
 		return f.word("load.mods.guest")
 	case ModMismatchMission:
 		return f.word("load.mods.mission")
+	case ModMismatchWornPacked:
+		return f.word("load.worn.pack")
 	}
 	return ""
 }
@@ -204,6 +213,12 @@ func (f *flow) modMismatchWindow(m ModMismatch) *dialogRun {
 		w.Runs = append(w.Runs, modMismatchRow(f.word("load.mods.keyless"), ModMismatchRow{}))
 	case ModMismatchChanged:
 		w.Title, w.Hint = f.word("load.mods.changed_title"), f.word("load.mods.changed_hint")
+		// The mods' hint does not hold for a packed thing.
+		if slices.ContainsFunc(m.Rows, func(r ModMismatchRow) bool { return r.Kind == ModMismatchWornPacked }) {
+			w.Hint = ""
+		}
+	case ModMismatchPacked:
+		w.Title, w.Hint = f.word("load.worn.title"), f.word("load.worn.hint")
 	}
 	for _, r := range m.Rows {
 		if r.Kind == ModMismatchSkill {

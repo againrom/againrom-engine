@@ -343,6 +343,8 @@ type OriginalSaveResume struct {
 	UnheldResults [][2]int32
 
 	UnsupportedItemEffects int
+	// Packed lists the worn records of living actors put in their packs.
+	Packed []packedWorn
 
 	// FogCells is how many cells the save's explored-terrain record covers and
 	// FogSet how many of them it records as explored. FogApplied says the plane
@@ -738,19 +740,20 @@ func clearRestoredMissionPosition(party []mapload.PartyMember) {
 // Bind the imported baseline before hired-roster growth can replace its slices.
 // SAV-608 excludes rebuilt hired members from bound-record counts; SAV-609's
 // application map flags come from current state rather than a lazy UI cache.
-// A town save loaded under changed mods answers the list of what they took
-// as a *ui.ModLoadNotice; the load is complete.
+// A save loaded under changed mods, or with worn things moved to a pack,
+// answers that list as a *ui.ModLoadNotice; the load is complete.
 func (f *FrontEnd) RestoreOriginal(saved []byte) (open ui.MapOpener, town bool, err error) {
 	open, town, lost, err := f.restoreOriginal(saved, nil)
 	if err == nil && len(lost) != 0 {
-		err = &ui.ModLoadNotice{Changes: ui.ModMismatch{Reason: ui.ModMismatchChanged, Rows: lost}}
+		err = &ui.ModLoadNotice{Changes: ui.ModMismatch{Reason: loadNoticeReason(lost), Rows: lost}}
 	}
 	return open, town, err
 }
 
 // restoreOriginal is RestoreOriginal; a non-nil guest replaces the guest
 // record the save carries, as a guest's win brings her back to the stash.
-// lost lists what a town save loaded under changed mods no longer holds.
+// lost lists what a town save loaded under changed mods no longer holds and
+// the worn things the load put in a pack.
 func (f *FrontEnd) restoreOriginal(saved []byte, guest *guestMission) (open ui.MapOpener, town bool, lost []ui.ModMismatchRow, err error) {
 	src, err := f.originalSourceOf(saved)
 	if err != nil {
@@ -775,8 +778,8 @@ func (f *FrontEnd) restoreOriginal(saved []byte, guest *guestMission) (open ui.M
 		lost, err = f.restoreOriginalTown(src, in, selectedMarkers)
 		return nil, err == nil, lost, err
 	}
-	open, town, err = f.restoreOriginalMission(src, in, selectedMarkers)
-	return open, town, nil, err
+	open, town, lost, err = f.restoreOriginalMission(src, in, selectedMarkers)
+	return open, town, lost, err
 }
 
 // originalSourceOf is saved decoded as the LOAD reads it.
@@ -997,15 +1000,19 @@ func (f *FrontEnd) restoreOriginalTown(src *originalSource, in originalInstall, 
 		originalCity: draft.originalCity, townOnly: true, worldSelectedOnce: selectedMarkers, worldMapReturn: src.worldMapReturn(),
 		randomSession: &src.currentRandom, guest: src.guest, guestWaiting: src.campaign.session != nil && src.campaign.session.GuestWaiting})
 	f.CampaignSession.reportTown(src, report)
-	return loss.rows, nil
+	rows := loss.rows
+	for _, p := range report.Packed {
+		rows = addPackedRow(rows, draft.Carried[p.member].Name, p, in.table, &f.Words, in.selector)
+	}
+	return rows, nil
 }
 
 // restoreOriginalMission prepares the mission an original SAV was saved in and
 // returns the opener that commits it.
-func (f *FrontEnd) restoreOriginalMission(src *originalSource, in originalInstall, selectedMarkers map[int]bool) (ui.MapOpener, bool, error) {
+func (f *FrontEnd) restoreOriginalMission(src *originalSource, in originalInstall, selectedMarkers map[int]bool) (ui.MapOpener, bool, []ui.ModMismatchRow, error) {
 	plan, err := src.planMission(in, cloneCandidateUnits(f.Units), selectedMarkers)
 	if err != nil {
-		return nil, false, err
+		return nil, false, nil, err
 	}
 	candidate := plan.candidate
 	candidate.randomSession = &src.currentRandom
@@ -1018,19 +1025,21 @@ func (f *FrontEnd) restoreOriginalMission(src *originalSource, in originalInstal
 	if candidate.town != nil {
 		candidate.town.guest = src.guest
 	}
+	var lost []ui.ModMismatchRow
 	open := f.requestOpener(missionRequest{n: src.campaign.mission, party: plan.restored, initialPurse: plan.savedPurse,
 		prepare: src.prepareMission(in, plan), activate: &candidate.activate, units: candidate.units,
-		difficulty: src.campaign.difficulty, town: candidate.town, savedMap: originalMapName(src.sf.Head.MapName), fill: f.campaignFill()})
+		difficulty: src.campaign.difficulty, town: candidate.town, savedMap: originalMapName(src.sf.Head.MapName), fill: f.campaignFill(),
+		loaded: func(mw *mapWorld) { lost = missionPackedRows(mw, in.selector) }})
 	candidate.prepared.viewer, candidate.prepared.tick, candidate.prepared.order, candidate.prepared.cadence,
 		candidate.prepared.affect, candidate.prepared.advance, candidate.prepared.attack, candidate.prepared.grab,
 		candidate.prepared.stance, candidate.prepared.march, err = open()
 	if err != nil {
-		return nil, false, err
+		return nil, false, nil, err
 	}
 	if candidate.activate == nil {
-		return nil, false, fmt.Errorf("prepared original mission has no live-driver commit")
+		return nil, false, nil, fmt.Errorf("prepared original mission has no live-driver commit")
 	}
-	return openPrepared(candidate.prepared, func() { f.installCandidate(candidate) }), false, nil
+	return openPrepared(candidate.prepared, func() { f.installCandidate(candidate) }), false, lost, nil
 }
 
 // OriginalSaveLabel is the row the LOAD GAME window shows for one such file.

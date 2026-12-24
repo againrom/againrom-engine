@@ -42,6 +42,8 @@ type RestoredParty struct {
 	// go into the pack rather than being dropped. Carried is how many pack
 	// items were carried across.
 	Worn, WornSpare, Carried int
+	// Packed lists the worn records put in the pack, for the player's notice.
+	Packed []packedWorn
 
 	// Weapons is how many characters resolved the weapon their own worn slot 1
 	// names, out of Armed, how many the file records as holding one.
@@ -214,7 +216,11 @@ func restorePartyCharacters(chars []sav.Character, err error, fresh []mapload.Pa
 			r.MapUnitIDs = append(r.MapUnitIDs, c.MapUnitID)
 			r.Rebound++
 		}
+		before := len(r.Packed)
 		out = append(out, restoredMember(c, bodies, t, &r))
+		for i := before; i < len(r.Packed); i++ {
+			r.Packed[i].member = len(out) - 1
+		}
 	}
 	if r.LeadFrom > 0 {
 		// The hero leads the list; the file's own order seats the party.
@@ -512,6 +518,7 @@ func restoredMember(c sav.Character, bodies data.BodyList, t *mapload.Table,
 	r.Capacity++
 	r.Unknowns += 2
 
+	packedBefore := len(r.Packed)
 	wornItems, carriedItems := restoredItemLoadout(c, r, t)
 
 	// A companion's identity word is not a mercenary type.
@@ -576,7 +583,7 @@ func restoredMember(c sav.Character, bodies data.BodyList, t *mapload.Table,
 	// load side skips the same composition the hire side skips, for the same
 	// member.
 
-	carry := restoredCarry(c, wornItems, carriedItems, hired, t)
+	carry := restoredCarry(c, wornItems, carriedItems, r.Packed[packedBefore:], hired, t)
 	var hiredRotationSpeed int32
 	if hired {
 		hiredRotationSpeed = rowRotationSpeed
@@ -654,7 +661,7 @@ func heroKeepsRecordRow(member mapload.PartyMember, t *mapload.Table) bool {
 // character. Unit+0x130 is the separately serialized aggregate and equals the
 // sum of these fields on the measured corpus (SAV-HEROXP-063); it does not
 // select a slot.
-func restoredCarry(c sav.Character, worn [sim.EquipSlots]sim.ItemInstance, items []sim.ItemInstance, hired bool, tables ...*mapload.Table) mapload.Carry {
+func restoredCarry(c sav.Character, worn [sim.EquipSlots]sim.ItemInstance, items []sim.ItemInstance, packed []packedWorn, hired bool, tables ...*mapload.Table) mapload.Carry {
 	var xp [data.SkillSlots]int32
 	for i := range xp {
 		xp[i] = int32(c.SkillXP[i])
@@ -668,6 +675,10 @@ func restoredCarry(c sav.Character, worn [sim.EquipSlots]sim.ItemInstance, items
 		for _, piece := range c.Items {
 			carry.OrderedStacks = append(carry.OrderedStacks, sim.StackItem(originalItemInstance(piece, nil, tables...), uint32(piece.Stack)))
 		}
+		for _, p := range packed {
+			carry.OrderedStacks = append(carry.OrderedStacks, sim.StackItem(p.item, uint32(p.count)))
+		}
+		packOnLoad(carry.LiveLoad, packed)
 	}
 	return carry
 }
@@ -762,7 +773,7 @@ func restoredLoadout(c sav.Character, r *RestoredParty) ([sim.EquipSlots]uint16,
 
 func restoredItemLoadout(c sav.Character, r *RestoredParty, tables ...*mapload.Table) ([sim.EquipSlots]sim.ItemInstance, []sim.ItemInstance) {
 	var worn [sim.EquipSlots]sim.ItemInstance
-	var carried []sim.ItemInstance
+	var carried, loose []sim.ItemInstance
 	for i, p := range c.Worn {
 		item := originalItemInstance(p, r, tables...)
 		count := int(p.Stack)
@@ -773,23 +784,25 @@ func restoredItemLoadout(c sav.Character, r *RestoredParty, tables ...*mapload.T
 		if i < len(c.WornSlots) && c.WornSlots[i] >= 0 {
 			slot, ok = c.WornSlots[i]+1, true
 		}
-		if !ok || !worn[slot-1].Empty() {
-			// A piece that names no slot, or a second piece claiming a
-			// slot already filled, goes into the pack. It is on the
-			// character either way and dropping it would lose a real item.
-			for range count {
-				carried = append(carried, item.Clone())
-				r.WornSpare++
-			}
+		if !ok {
+			slot = 0
+		}
+		// One unit occupies a free slot (ITEM-STACK-003). A piece that names no
+		// slot, a second piece of one slot and the rest of a stack go to the
+		// pack: dropping them would lose a real item.
+		spare := seatWorn(&worn, slot, item, count)
+		if spare == count {
+			r.WornSpare += spare
+		} else {
+			r.Worn++
+			r.Carried += spare
+		}
+		if spare == 0 {
 			continue
 		}
-		worn[slot-1] = item.Clone()
-		r.Worn++
-		// One unit occupies the equipment slot. Any remaining units in the
-		// saved stack stay in the pack (ITEM-STACK-003).
-		for i := 1; i < count; i++ {
-			carried = append(carried, item.Clone())
-			r.Carried++
+		r.Packed = append(r.Packed, packedWorn{item: item, count: spare, whole: spare == count})
+		for range spare {
+			loose = append(loose, item.Clone())
 		}
 	}
 	for _, p := range c.Items {
@@ -803,7 +816,7 @@ func restoredItemLoadout(c sav.Character, r *RestoredParty, tables ...*mapload.T
 			r.Carried++
 		}
 	}
-	return worn, carried
+	return worn, append(carried, loose...)
 }
 
 func restoredHireWornEffects(worn [sim.EquipSlots]sim.ItemInstance, defRow uint16, t *mapload.Table) [sim.EquipSlots]sim.ItemInstance {

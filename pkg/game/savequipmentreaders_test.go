@@ -195,12 +195,12 @@ stock 93 equipped=[0x0103 0x0203 0x0000 0x0000 0x0000 0x0000 0x0000 0x0000 0x000
 stock 94 equipped=[0x0000 0x0000 0x0000 0x0000 0x0000 0x0000 0x0000 0x0000 0x0000 0x0000 0x0000 0x0000] carried=[]
 stock 95 equipped=[0x0000 0x0000 0x0000 0x0000 0x0000 0x0603 0x0000 0x0000 0x0000 0x0000 0x0000 0x0000] carried=[]
 stock 96 equipped=[0x0000 0x0000 0x0000 0x0000 0x0000 0x0000 0x0000 0x0000 0x0000 0x0000 0x0000 0x0000] carried=[]
-overlap err=original holdings actor 4368: armor slot 2 overlaps native held role unchanged=true stocked=0
-refusal worn position 1 err=original holdings actor 7: armor slot 1 overlaps native held role unchanged=true
-refusal worn position 2 err=original holdings actor 7: armor slot 2 overlaps native held role unchanged=true
-refusal held weapon class err=original holdings actor 7: wrong held item class Shield unchanged=true
-refusal held shield class err=original holdings actor 7: wrong held item class Weapon unchanged=true
-refusal worn class err=original holdings actor 7: wrong armor class Weapon unchanged=true
+overlap err=<nil> unchanged=false stocked=6
+refusal worn position 1 err=<nil> unchanged=false
+refusal worn position 2 err=<nil> unchanged=false
+refusal held weapon class err=<nil> unchanged=false
+refusal held shield class err=<nil> unchanged=false
+refusal worn class err=<nil> unchanged=false
 refusal worn code slot err=<nil> unchanged=false
 refusal held code slot err=<nil> unchanged=false
 party err=<nil>

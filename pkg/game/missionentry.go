@@ -32,6 +32,8 @@ type missionRequest struct {
 	savedMap string
 	// hero is who the mission's main hero is, built once at entry.
 	hero missionHero
+	// loaded reads the settled driver of a loaded save.
+	loaded func(*mapWorld)
 	// fill is what whoever filled the request supplies: the campaign for a
 	// mission, the multiplayer session for its loose map.
 	fill mapEntry
@@ -623,6 +625,9 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 	mw.bindFlightInputs()
 	if err := settleMission(r, mw, mv.Viewer, ms, fog, ports.profile); err != nil {
 		return preparedMap{}, err
+	}
+	if r.loaded != nil {
+		r.loaded(mw)
 	}
 	mw.observeVisits(mapload.InnPlacements(ms.Map, ports.install.missionTable()).Bind(mw.world))
 	// The first game's mission start runs one session step itself after the map

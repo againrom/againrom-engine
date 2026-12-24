@@ -315,6 +315,7 @@ modder or developer can notice gets no entry.
 - [BASE] Closing the game window while the shop or another page is open over a network map now saves the hero. Before, what he had gained since the last save was lost.
 - [BASE] An attacking spell put on automatic casting is now the mage's weapon: while he has the mana he fights from the range of that spell, with a staff or without, also when sent to walk ready for battle. Before, in the first game a mage without a staff walked right up to the enemy. Shield, Heal and the other help spells no longer change how near he comes.
 - [BASE] A right click on a spell and Ctrl+A now do the same for all selected mages, and a spell on automatic casting carries the letter A beside its moving frame.
+- [BASE] A save in which a worn thing has no place on the body now opens: the thing goes into the pack of the one who wore it, and a message names your characters and things. Before, the save did not load.
 
 ### For map makers and modders
 

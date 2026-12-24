@@ -342,7 +342,8 @@ func TestRestoredLoadoutKeepsSavedStackCounts(t *testing.T) {
 	if worn[0] != 0x0103 {
 		t.Errorf("weapon slot = %#04x, want %#04x", worn[0], 0x0103)
 	}
-	want := []uint16{0x0103, 0x0e06, 0x0e06, 0x0e06}
+	// The saved pack keeps its order; the rest of the worn stack follows.
+	want := []uint16{0x0e06, 0x0e06, 0x0e06, 0x0103}
 	if len(carried) != len(want) {
 		t.Fatalf("pack = %v, want %v", carried, want)
 	}

@@ -302,6 +302,8 @@ func (s *CampaignSession) restoreOriginalTown(src *originalSource, in originalIn
 		return report, modTownLoss{}, err
 	}
 	if hasCurrent {
+		// The current party replaces the reconstructed one and what it packed.
+		report.Packed = nil
 		restored, cityCharacters = current, currentChars
 		keepLoadedTownActors(restored, currentChars)
 	} else {
