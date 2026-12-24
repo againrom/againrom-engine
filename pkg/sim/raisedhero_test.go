@@ -16,8 +16,8 @@ func TestRaisedSessionHeroReturnsAndEachPlayerKeepsHisKills(t *testing.T) {
 	w.SeatHuman(SelfSlot)
 	w.SeatHuman(7)
 	w.SetDiaryUnits(119, map[uint16]DiaryUnit{4: {Row: 70, Face: 1}})
-	w.StartDiary(SelfSlot)
-	w.StartDiary(7)
+	w.StartDiary(SelfSlot, nil)
+	w.StartDiary(7, nil)
 	w.SetMainHeroes([]EntityID{3})
 	w.SetBuildingVisits(true, []EntityID{3})
 
@@ -48,8 +48,13 @@ func TestRaisedSessionHeroReturnsAndEachPlayerKeepsHisKills(t *testing.T) {
 	if got := w.PlayerDiaryEntries(SelfSlot); len(got) != 0 || w.KnowledgeLevelFor(SelfSlot, seen) != 0 {
 		t.Fatalf("the other player holds %+v, want nothing", got)
 	}
-	start := []SavedDiaryEntry{{Index: 70, Count: 13}, {Index: 71, Count: 3}, {Index: 500, Count: 9}}
-	if got := w.DiaryOver(start, 7); len(got) != 2 || got[0].Count != w.game.diaryCap() || got[1].Count != 3 || start[0].Count != 13 {
-		t.Fatalf("over a file's counts the kills give %+v, want the cap and 3", got)
+	start := []SavedDiaryEntry{{Index: 70, Count: 20}, {Index: 71, Count: 3}, {Index: 500, Count: 9}}
+	w.StartDiary(7, start)
+	if got := w.PlayerDiaryEntries(7); len(got) != 2 || got[0].Count != w.game.diaryCap() || got[1].Count != 3 || start[0].Count != 20 {
+		t.Fatalf("a Diary begun with a file's counts holds %+v, want the cap and 3", got)
+	}
+	w.StartDiary(7, nil)
+	if got := w.PlayerDiaryEntries(7); len(got) != 0 {
+		t.Fatalf("a new hero's Diary holds %+v, want nothing", got)
 	}
 }

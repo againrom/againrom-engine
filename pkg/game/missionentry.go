@@ -80,7 +80,7 @@ type mapEntry struct {
 }
 
 // seatRecord is a session player's slot and what he brings to a map: his
-// character file's purse, score and counts, the number it asks for and the one
+// character file's purse, score, counts and kill grades, the number it asks for and the one
 // he takes, 0 in a game whose players have none, and in a network session his
 // stored options. The seats of the World carriers give it to the map.
 type seatRecord struct {
@@ -88,6 +88,7 @@ type seatRecord struct {
 	purse   uint32
 	points  int32
 	tally   sim.PlayerTally
+	grades  []sim.SavedDiaryEntry
 	asked   uint8
 	number  uint8
 	options netOptions
@@ -95,7 +96,7 @@ type seatRecord struct {
 
 // brings is what the player of c brings, but for his slot and options.
 func (c storedCharacter) brings() seatRecord {
-	return seatRecord{purse: c.purse, points: c.filePoints, tally: c.tally, asked: c.asked}
+	return seatRecord{purse: c.purse, points: c.filePoints, tally: c.tally, grades: c.grades, asked: c.asked}
 }
 
 // numberSeats gives the players of seats, in the order they joined, their
@@ -232,7 +233,7 @@ func seatHumans(ms *Mission, present []uint32, seats ...seatRecord) error {
 	}
 	for _, s := range seats {
 		w.StartPoints(s.slot, s.points)
-		w.StartDiary(s.slot)
+		w.StartDiary(s.slot, s.grades)
 	}
 	if slots[0] >= netSecondGameSeat {
 		// The side is the one the score and the start cells take (DIV-7059).

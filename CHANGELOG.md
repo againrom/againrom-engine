@@ -19,6 +19,7 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [ROM2] On a network map the monsters your hero killed in earlier games count from the start, so their cards are open at once. Before, every map began with the cards closed.
 - [BASE] P with no sack in reach now stops the hero where he is, as in the original second game. Before, he walked on.
 - [ROM2] With an attack spell chosen in the book, a click on a companion or a neutral unit now selects him, as in the original. Before, the mage walked up to him.
 - [ROM2] A mission saved in the middle of a blow or a spell now tells the original so. Before, our save said the unit was doing neither.

@@ -12,10 +12,8 @@ import (
 	"againrom/pkg/ui"
 )
 
-// A session's kills go over the counts of the character file, one count a
-// look; a new grade is written to the file at once, in the byte of the look's
-// first row alone. The map's own counts start empty (DIV-5119). A new spell or
-// statistic writes at once too, and nothing else does.
+// A session's Diary begins with the file's counts, one a look; a new grade,
+// spell or statistic is written at once, a grade in the look's first row.
 func TestSessionWritesKillGradesAtOnce(t *testing.T) {
 	const row, twin = 70, 80
 	first, second := int(killGradeServerID(row)), int(killGradeServerID(twin))
@@ -54,8 +52,8 @@ func TestSessionWritesKillGradesAtOnce(t *testing.T) {
 		t.Fatalf("no session map entered: %s", app.HeadlessMessage())
 	}
 	w := f.live.world
-	if got := w.PlayerDiaryEntries(sim.SelfSlot); len(got) != 0 {
-		t.Fatalf("the map starts with the counts %+v, want none", got)
+	if got := w.PlayerDiaryEntries(sim.SelfSlot); len(got) != 1 || got[0].Index != row || got[0].Count != 7 {
+		t.Fatalf("the map starts with the counts %+v, want the file's 7 of row %d", got, row)
 	}
 	read := func() []byte {
 		t.Helper()
@@ -76,12 +74,12 @@ func TestSessionWritesKillGradesAtOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for tick := 0; tick < 3000 && len(w.PlayerDiaryEntries(sim.SelfSlot)) == 0; tick++ {
+	for tick := 0; tick < 3000 && w.PlayerDiaryEntries(sim.SelfSlot)[0].Count == 7; tick++ {
 		f.live.strike(uint32(hero.ID), uint32(victim))
 		f.live.tick()
 	}
-	if got := w.PlayerDiaryEntries(sim.SelfSlot); len(got) != 1 || got[0].Index != row || got[0].Count != 1 {
-		t.Fatalf("the kill counts as %+v, want one of row %d", got, row)
+	if got := w.PlayerDiaryEntries(sim.SelfSlot); len(got) != 1 || got[0].Index != row || got[0].Count != 8 {
+		t.Fatalf("the kill counts as %+v, want 8 of row %d", got, row)
 	}
 	want := make([]byte, a2c.KillsSize)
 	want[first], want[second] = 6, 2

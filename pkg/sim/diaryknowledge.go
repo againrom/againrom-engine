@@ -102,25 +102,21 @@ func (w *World) constructDiary(owner SavedDiaryOwner) {
 	w.savedDiaries = rows
 }
 
-// StartDiary gives player his own empty Diary; in a session every player's
-// kills go to his own (R2-ENGINE-772).
-func (w *World) StartDiary(player uint32) {
-	if player != 0 {
-		w.constructDiary(SavedDiaryOwner{PlayerID: player})
+// StartDiary gives player his own Diary holding the counts he brings; his
+// kills go to it (R2-ENGINE-772, R2-ENGINE-5225).
+func (w *World) StartDiary(player uint32, counts []SavedDiaryEntry) {
+	if player == 0 {
+		return
 	}
-}
-
-// DiaryOver is start with the counts of player's Diary added, look by look.
-func (w *World) DiaryOver(start []SavedDiaryEntry, player uint32) []SavedDiaryEntry {
-	out := w.DiaryCounts(start)
-	for _, e := range w.PlayerDiaryEntries(player) {
-		if i := slices.IndexFunc(out, func(o SavedDiaryEntry) bool { return o.Index == e.Index }); i >= 0 {
-			out[i].Count = min(out[i].Count+e.Count, w.game.diaryCap())
-		} else {
-			out = append(out, e)
-		}
+	owner := SavedDiaryOwner{PlayerID: player}
+	w.constructDiary(owner)
+	at := slices.IndexFunc(w.savedDiaries, func(d SavedDiary) bool { return d.Owner == owner })
+	if at < 0 {
+		return
 	}
-	return out
+	rows := cloneSavedDiaries(w.savedDiaries)
+	rows[at].Entries = w.DiaryCounts(counts)
+	w.savedDiaries = rows
 }
 
 // DiaryCounts is entries as this World's Diary holds them: one count a look,

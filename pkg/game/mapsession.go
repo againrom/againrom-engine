@@ -59,8 +59,8 @@ type storedCharacter struct {
 	// file's.
 	filePoints int32
 	points     *int32
-	// grades are the file's kill counts by Units row, which no map's cards
-	// read (DIV-5119); kills is what a session's write makes of the file's
+	// grades are the file's kill counts by Units row, which the player's Diary
+	// begins a map with; kills is what a session's write makes of the file's
 	// block, nil keeps it.
 	grades []sim.SavedDiaryEntry
 	kills  func(block []byte) []byte
@@ -549,7 +549,7 @@ func (f *FrontEnd) writeSession(s *mapSession, ms *Mission) string {
 		}
 	}
 	gains.kills = func(block []byte) []byte {
-		return raisedKillGrades(ms.World, ms.World.DiaryOver(s.character.grades, slot), block, f.Table)
+		return raisedKillGrades(ms.World, ms.World.PlayerDiaryEntries(slot), block, f.Table)
 	}
 	gains.items, gains.hero = partyItems(party[0], f.Table), &party[0]
 	// Every character write sets the time of the last write first, and a write
@@ -650,7 +650,7 @@ func (s *mapSession) stepped(mw *mapWorld) {
 	hero, _ := ms.World.Entity(ids[0])
 	mark, was := writeMark{taken: true, hero: hero.ID, spells: hero.KnownSpells, stats: hero.PotionStats}, s.mark
 	if s.file.row.grades {
-		mark.grades = killGradeSum(ms.World.DiaryOver(s.character.grades, slot))
+		mark.grades = killGradeSum(ms.World.PlayerDiaryEntries(slot))
 	}
 	if s.mark = mark; was.taken && was.hero == mark.hero && was != mark {
 		s.writeOnMap(mw)
