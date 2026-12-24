@@ -36,7 +36,7 @@ func TestWalkingManualBookCastSAVRetention(t *testing.T) {
 				if cell {
 					command, kind = sim.CastAt(1, 3, sim.CellPoint{X: 25, Y: 10}), 9
 				}
-				sim.Step(w, []sim.Command{command})
+				stepUntilCastBegins(w, 1, command)
 				if books := w.Actions().Books; len(books) != 1 || books[0].Phase != sim.BookPhaseApproach || !books[0].Retained {
 					t.Fatalf("walking book order missing: %+v", books)
 				}
@@ -135,7 +135,7 @@ func TestRetainedCreatureBookCastSAVRetention(t *testing.T) {
 				t.Fatal(err)
 			}
 			startFixtureWorld(t, f, w)
-			sim.Step(w, []sim.Command{sim.Cast(1, 2, 6)})
+			stepUntilCastBegins(w, 1, sim.Cast(1, 2, 6))
 			a := w.Actions()
 			if len(a.Books) != 1 {
 				t.Fatal("fixture cast missing")

@@ -29,7 +29,7 @@ func TestAnOrderRunsOnAsTheOriginalsRecordSays(t *testing.T) {
 					}
 				}
 			}
-			Step(w, []Command{Cast(1, 2, 1)})
+			stepRead(w, []Command{Cast(1, 2, 1)})
 			k, ok := w.bookCastIndex(1)
 			if !ok || !w.bookCasts[k].Paid {
 				t.Fatalf("second %v, %s: the fixture needs a paid cast, holds %+v", second, lost, w.bookCasts)

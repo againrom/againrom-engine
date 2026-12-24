@@ -402,7 +402,7 @@ func TestRecomputeRaisedSkillsReadsTheLiveLatchNotTheMissionOpenSnapshot(t *test
 	// first blow crosses S(0)=0 in Blade and awardSkill raises the level to 1
 	// inside this one tick — recomputeRaisedSkills' own trigger.
 	mw.pending = append(mw.pending, sim.Command{Kind: sim.KindAttack, Entity: ally, X: int32(victim)})
-	mw.tick()
+	tickUntilOrderRead(mw, ally)
 	mw.tick()
 
 	e, ok := mw.entity(ally)

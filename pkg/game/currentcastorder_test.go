@@ -69,8 +69,8 @@ func TestCurrentSAVFireBallAimedAtMovingUnit(t *testing.T) {
 		t.Fatal(err)
 	}
 	startFixtureWorld(t, f, insertFixtureRuntimeIDs(live))
+	stepUntilOrderRead(live, 1, sim.Cast(1, 2, fireBall))
 	sim.Step(live, []sim.Command{sim.MoveTo(2, sim.CellPoint{X: 27, Y: 10})})
-	sim.Step(live, []sim.Command{sim.Cast(1, 2, fireBall)})
 	for step := 0; step < 64 && live.PendingSpellDeliveries() == 0; step++ {
 		sim.Step(live, nil)
 	}
@@ -370,7 +370,7 @@ func TestCompletedBookAdmissionWritesCurrentSelectionOnFirstSave(t *testing.T) {
 		initial, _, _ := saveCurrentEffect(t, f)
 		f = openCurrentEffectSave(t, f, initial)
 		w := f.live.world
-		sim.Step(w, []sim.Command{command})
+		stepUntilCastBegins(w, 1, command)
 		if len(w.Actions().Books) != 1 {
 			t.Fatal("cast was not admitted")
 		}

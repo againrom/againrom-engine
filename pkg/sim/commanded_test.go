@@ -274,7 +274,7 @@ func TestAnAttackCommandEndsCommand(t *testing.T) {
 
 	w := engWorld(t, Relations{}, engFighter(1, 2, 5, 5), engFighter(2, 3, 5, 9))
 	Step(w, []Command{{Kind: KindMoveTo, Entity: 1, X: 5, Y: 20}})
-	Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
+	stepRead(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
 
 	got := cmdEntity(t, w, 1)
 	if !got.HasAttackTarget || got.AttackTarget != 2 {

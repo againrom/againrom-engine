@@ -49,7 +49,7 @@ func secondSpellTablesFixture(t *testing.T) mod.SpellData {
 // holds an effect.
 func secondCast(t *testing.T, f *FrontEnd, mind int32, victim sim.EntityID, id uint16) *sim.World {
 	t.Helper()
-	caster := sim.Entity{ID: 1, X: 2, Y: 2, HP: 100, MaxHP: 100, DyingTime: 200, Mind: mind, MaxMana: 50, Mana: 50,
+	caster := sim.Entity{ID: 1, Owner: sim.SelfSlot, X: 2, Y: 2, HP: 100, MaxHP: 100, DyingTime: 200, Mind: mind, MaxMana: 50, Mana: 50,
 		KnownSpells: 1<<5 | 1<<12, ScanRange: 12}
 	target := sim.Entity{ID: 2, X: 5, Y: 2, HP: 100, MaxHP: 100, DyingTime: 200}
 	script, err := sim.NewROM2Script(missionChecks(), nil, nil)

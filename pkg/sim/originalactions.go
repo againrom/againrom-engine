@@ -34,6 +34,10 @@ type OriginalActorAction struct {
 	// CastWait is a book cast's remaining recovery (MAGIC-CADENCE-126), in
 	// steps (RecoverySteps).
 	CastWait uint16
+	// Stored is an attack order of pending kind 0, and Pickup a pick-up order
+	// for the sack at its cell: the group pass reads both (AI-356, AI-458).
+	Stored, Pickup   bool
+	PickupX, PickupY int32
 }
 
 func (w *World) ImportOriginalActorActions(actions []OriginalActorAction) error {
@@ -124,6 +128,12 @@ func (w *World) ImportOriginalActorActions(actions []OriginalActorAction) error 
 			if a.Stands && a.PendingAttackTargetKind == AttackTargetUnit {
 				e.PendingAttackRow = QueuedTurns
 			}
+		}
+		if a.Stored && e.HasAttackTarget {
+			e.PendingOrder.Stored = true
+		}
+		if _, inside := staged.cellIndex(a.PickupX, a.PickupY); a.Pickup && inside && e.Alive() {
+			e.PendingOrder = PendingOrder{Kind: PendingPickup, X: a.PickupX, Y: a.PickupY, Stored: true}
 		}
 		if a.HasStruck {
 			staged.noteStruck(a.Entity, StruckVictim{Target: a.Struck})

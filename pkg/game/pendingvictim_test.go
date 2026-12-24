@@ -39,9 +39,73 @@ func pendingVictimEntity(t *testing.T, w *sim.World, id sim.EntityID) sim.Entity
 	return sim.Entity{}
 }
 
+// stepUntilOrderRead gives unit id its orders and runs the World to the step in
+// which the group pass reads them, 1 to 16 steps on (SESS-283).
+func stepUntilOrderRead(w *sim.World, id sim.EntityID, commands ...sim.Command) {
+	sim.Step(w, commands)
+	for range 16 {
+		if e, ok := w.Entity(id); !ok || !e.PendingOrder.Stored {
+			return
+		}
+		sim.Step(w, nil)
+	}
+}
+
+// stepUntilCastBegins gives unit id a cast and runs the World to the step in
+// which the unit holds the cast: the pass, the installing step and one more.
+func stepUntilCastBegins(w *sim.World, id sim.EntityID, cast sim.Command) {
+	held := func() bool {
+		return slices.ContainsFunc(w.Actions().Books, func(b sim.BookContinuation) bool { return b.Caster == id })
+	}
+	sim.Step(w, []sim.Command{cast})
+	for n := 0; n < 20 && !held(); n++ {
+		sim.Step(w, nil)
+	}
+}
+
+// tickUntilOrderRead runs the map to the step in which the group pass reads
+// the order unit id holds.
+func tickUntilOrderRead(mw *mapWorld, id sim.EntityID) {
+	mw.tick()
+	for n := 0; n < 16; n++ {
+		if e, ok := mw.entity(id); !ok || !e.PendingOrder.Stored {
+			return
+		}
+		mw.tick()
+	}
+}
+
+// tickToOrderRead gives the queued orders and stops one tick before the group
+// pass that reads them: the pass runs at each sixteenth count from 6.
+func tickToOrderRead(mw *mapWorld) {
+	mw.tick()
+	for mw.world.Tick()%16 != 6 {
+		mw.tick()
+	}
+}
+
+// tickToCastBegin does so for a cast or a scroll, whose installing step
+// follows the read.
+func tickToCastBegin(mw *mapWorld) {
+	tickToOrderRead(mw)
+	mw.tick()
+}
+
+// tickToInstalledCast gives the cast unit id was ordered and stops after its
+// installing step, one tick before the cast begins.
+func tickToInstalledCast(mw *mapWorld, id sim.EntityID) {
+	mw.tick()
+	for n := 0; n < 20; n++ {
+		if e, ok := mw.entity(id); !ok || e.PendingOrder.RowAdmitted && e.PendingOrder.IsCastRow() {
+			return
+		}
+		mw.tick()
+	}
+}
+
 func pendingVictimLoadCycle(t *testing.T, w *sim.World) {
 	t.Helper()
-	sim.Step(w, []sim.Command{sim.Attack(1, 2)})
+	stepUntilOrderRead(w, 1, sim.Attack(1, 2))
 	actor := pendingVictimEntity(t, w, 1)
 	if !actor.HasAttackTarget || actor.AttackTarget != 2 || actor.AttackPhase != sim.AttackCharging {
 		t.Fatalf("first Attack did not load the physical cycle: %+v", actor)
@@ -358,7 +422,7 @@ func unitQueuedBehindAStrikeAtABuildingSaves(t *testing.T) {
 			t.Fatal(err)
 		}
 		startFixtureWorld(t, f, w)
-		sim.Step(w, []sim.Command{sim.AttackStructure(1, id)})
+		stepUntilOrderRead(w, 1, sim.AttackStructure(1, id))
 		for n := 0; n < 30 && !pendingVictimEntity(t, w, 1).HasPendingAttackTarget; n++ {
 			var c []sim.Command
 			if n == 0 {

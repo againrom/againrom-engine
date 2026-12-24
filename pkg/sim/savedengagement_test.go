@@ -182,7 +182,7 @@ func TestEngagement1163PlayerVetoReplacesPriorAction(t *testing.T) {
 					t.Fatal("prior player move was not admitted")
 				}
 			} else {
-				Step(w, []Command{{Kind: KindAttack, Entity: 10, X: 20}})
+				orderAndBegin(w, []Command{{Kind: KindAttack, Entity: 10, X: 20}})
 				if !w.entities[0].HasAttackTarget || w.entities[0].AttackPhase != AttackCharging {
 					t.Fatal("prior player attack did not start charging")
 				}

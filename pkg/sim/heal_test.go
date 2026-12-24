@@ -252,7 +252,7 @@ func TestAHealAtOneselfIsAppliedAndADamageCastAtOneselfIsNot(t *testing.T) {
 			return hlAtWar(t, 9, table, caster)
 		}
 		w, control := build(), build()
-		Step(w, []Command{spCast(1, 1, 1)})
+		stepRead(w, []Command{spCast(1, 1, 1)})
 		Step(control, nil)
 		if !bytes.Equal(hlBytes(t, control), hlBytes(t, w)) {
 			t.Error("a damage cast aimed at its own caster changed the world past its header")

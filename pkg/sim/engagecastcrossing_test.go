@@ -91,18 +91,18 @@ func TestASecondGameApproachedCastStartsAtTheCellCentre(t *testing.T) {
 	held := 0
 	for range 300 {
 		k, ok := w.bookCastIndex(1)
-		if !ok {
-			t.Fatal("the approach was dropped before its cast started")
+		if p := w.entities[0].PendingOrder; !ok && p.IsCastRow() && p.RowAdmitted && spAt(t, w, 1).Transit == 0 {
+			break // the installing step, at the cell centre
 		}
-		if w.bookCasts[k].Phase != bookApproach {
-			break
+		if !ok || w.bookCasts[k].Phase != bookApproach {
+			t.Fatal("the approach was dropped before its cast started")
 		}
 		if spAt(t, w, 1).Transit > 0 && w.retainedBookRefusal(indexOfEntity(w.entities, 1), w.bookCasts[k]) == "" {
 			held++
 		}
 		transit := spAt(t, w, 1).Transit
 		StepObserved(w, nil)
-		if k, ok = w.bookCastIndex(1); ok && w.bookCasts[k].Phase != bookApproach && transit > 0 {
+		if k, ok = w.bookCastIndex(1); (!ok || w.bookCasts[k].Phase != bookApproach) && transit > 0 {
 			t.Fatalf("the cast started with %d crossing ticks owed", transit)
 		}
 	}

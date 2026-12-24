@@ -34,6 +34,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] On the Load and Save pages the list, the name line and the buttons take the focus when the pointer comes over them, as in the original. With the pointer over Delete, Enter asks to delete.
 - [BASE] The host of a network game sees a grey line with the place when there is nothing left to pick up there.
 - [BASE] Music and films named in the file `update.lst` of an install are read from its folders, as the other game files already were.
+- [BASE] An order to pick up, attack, cast, read a scroll or use a building begins a short moment after you give it, as in the original. The last order given in that moment is the one carried out. Before, the unit began at once.
+- [BASE] A petrified unit keeps a spell, a scroll or a building order you give it and carries it out when the stone ends. Before, the order was lost.
+- [BASE] A save made while such an order waits keeps it, and the unit carries it out after the load.
+- [BASE] In a network game all players need this version.
 
 ### For map makers and modders
 

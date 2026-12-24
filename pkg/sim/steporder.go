@@ -74,6 +74,7 @@ func (w *World) runStepPass(p stepPass, r *stepRun) {
 		}
 	case passGroups:
 		if groupTurn {
+			w.readStoredOrders()
 			w.engagementPassTraced(r.obs, r.withdrawals)
 		}
 	case passCellMoves:

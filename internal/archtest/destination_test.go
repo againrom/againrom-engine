@@ -19,6 +19,8 @@ var wantDestinationWriters = []string{
 	"ImportOriginalBookCasts",
 	// It restores the walk a record holds in the middle of a step.
 	"continueRecordedRoute",
+	// It restores the walk to the thing a loaded pick-up order names.
+	"readStoredOrders",
 }
 
 func diffDestinationWriters(findings []Finding, want []string) []string {

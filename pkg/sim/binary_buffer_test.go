@@ -79,7 +79,7 @@ func TestWorldMarshalBinaryIntoCanonicalBytes(t *testing.T) {
 			w.entities[0].ActorState = actorStateRetreat
 			w.entities[0].Retreat = RetreatContinuation{Known: true}
 			w.entities[0].AttackPhase, w.entities[0].AttackCountdown = AttackCharging, 3
-			if !w.beginManualCast(0, CastAt(1, 26, CellPoint{X: 6, Y: 3})) {
+			if !w.beginManualCast(0, CastAt(1, 26, CellPoint{X: 6, Y: 3}), false) {
 				t.Fatal("row fixture refused")
 			}
 			return w

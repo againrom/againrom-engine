@@ -247,7 +247,7 @@ func TestMultiCellAreaRuinCancelsPhysicalPursuitAcrossNativeSave(t *testing.T) {
 	a := structureCombatActor()
 	a.ID, a.Owner, a.X, a.Y, a.Speed = 4, SelfSlot, 2, 10, 20
 	w := structureAreaWorld(t, []Structure{{ID: 4, Field42: 100, MaxHealth: 100, Col: 10, Row: 10, Width: 3, Height: 3, Attach: 511}}, a)
-	Step(w, []Command{{Kind: KindAttackStructure, Entity: 4, X: 4}})
+	orderAndBegin(w, []Command{{Kind: KindAttackStructure, Entity: 4, X: 4}})
 	before := w.entities[0]
 	if !before.HasAttackTarget || !before.HasTarget || before.Transit == 0 {
 		t.Fatalf("missing pursuit: %+v", before)

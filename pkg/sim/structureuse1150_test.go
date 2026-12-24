@@ -38,13 +38,13 @@ func TestStructureUse1150FountainPoolsAndCharges(t *testing.T) {
 		hp, mana int32
 	}{{15, 110, 20}, {16, 10, 120}} {
 		w := structureUseWorld(t, tc.kind)
-		Step(w, []Command{{Kind: KindUseStructure, Entity: 0, X: 0}})
+		stepRead(w, []Command{{Kind: KindUseStructure, Entity: 0, X: 0}})
 		finishStructureUse(t, w)
 		if e := w.entities[0]; e.HP != tc.hp || e.Mana != tc.mana || w.structures[0].Field42 != 2 {
 			t.Fatalf("kind%d pools=%d/%d charge=%d", tc.kind, e.HP, e.Mana, w.structures[0].Field42)
 		}
 		w.entities[0].HP, w.entities[0].Mana = 150, 180
-		Step(w, []Command{{Kind: KindUseStructure, Entity: 0, X: 0}})
+		stepRead(w, []Command{{Kind: KindUseStructure, Entity: 0, X: 0}})
 		finishStructureUse(t, w)
 		if w.structures[0].Field42 != 1 || w.entities[0].HP != 150 || w.entities[0].Mana != 180 {
 			t.Fatal("full pool must still consume exactly one charge")
@@ -53,7 +53,7 @@ func TestStructureUse1150FountainPoolsAndCharges(t *testing.T) {
 			w.structures[0].Field42 = empty
 			w.entities[0].HP, w.entities[0].Mana = 10, 20
 			w.tick = 20
-			Step(w, []Command{{Kind: KindUseStructure, Entity: 0, X: 0}})
+			stepRead(w, []Command{{Kind: KindUseStructure, Entity: 0, X: 0}})
 			finishStructureUse(t, w)
 			if w.entities[0].HP != 10 || w.entities[0].Mana != 20 || w.structures[0].Field42 != empty {
 				t.Fatal("empty/negative charge applied a potion")
@@ -62,7 +62,7 @@ func TestStructureUse1150FountainPoolsAndCharges(t *testing.T) {
 	}
 	w := structureUseWorld(t, 16)
 	w.entities[0].Mana, w.entities[0].MaxMana = 0, 0
-	Step(w, []Command{{Kind: KindUseStructure, X: 0}})
+	stepRead(w, []Command{{Kind: KindUseStructure, X: 0}})
 	finishStructureUse(t, w)
 	if w.structures[0].Field42 != 2 || w.entities[0].Mana != 0 {
 		t.Fatal("fighter mana use changed class or failed to spend")
@@ -169,7 +169,7 @@ func TestStructureUse1150Footer(t *testing.T) {
 	}
 	w := structureUseWorld(t, 28)
 	w.structures[0].Col = 13
-	Step(w, []Command{{Kind: KindUseStructure, X: 0}})
+	stepRead(w, []Command{{Kind: KindUseStructure, X: 0}})
 	// The walk refresh wrapper is not this footer's subject.
 	w.entities[0].Walk = WalkRefresh{}
 	b := mustMarshal(t, w)
@@ -218,7 +218,7 @@ func TestStructureUse1150UnreachableRetires(t *testing.T) {
 	for y := 0; y < 16; y++ {
 		w.grid[y*16+8] = 1
 	}
-	Step(w, []Command{{Kind: KindUseStructure, X: 0}})
+	stepRead(w, []Command{{Kind: KindUseStructure, X: 0}})
 	if len(w.StructureUses()) != 0 || w.entities[0].HasTarget {
 		t.Fatal("unreachable use kept a repeated route query")
 	}
@@ -240,7 +240,7 @@ func TestStructureUse1150LeverFeedsMissionCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	Step(w, []Command{{Kind: KindUseStructure, X: 0}})
+	stepRead(w, []Command{{Kind: KindUseStructure, X: 0}})
 	for range 20 {
 		Step(w, nil)
 	}

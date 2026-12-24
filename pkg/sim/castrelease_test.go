@@ -42,7 +42,7 @@ func relocate(t *testing.T, w *World, id EntityID, x, y int32) {
 // admitCharging admits cmd and requires a charging record for caster.
 func admitCharging(t *testing.T, w *World, caster EntityID, cmd Command) {
 	t.Helper()
-	Step(w, []Command{cmd})
+	stepRead(w, []Command{cmd})
 	k, ok := w.bookCastIndex(caster)
 	if !ok || w.bookCasts[k].Phase != bookCharging {
 		t.Fatalf("the cast is not winding up: %+v", w.bookCasts)
@@ -101,7 +101,7 @@ func TestACastDecidedOutOfRangeStillApproachesFirst(t *testing.T) {
 		if r := w.BookSpellRefusal(1, 2, 1); r != refusalTargetOutOfRange {
 			t.Fatalf("second=%v fixture: refusal %q, want %q", second, r, refusalTargetOutOfRange)
 		}
-		Step(w, []Command{Cast(1, 2, 1)})
+		orderAndBegin(w, []Command{Cast(1, 2, 1)})
 		x0 := spAt(t, w, 1).X
 		events := releaseEvents(w, 1)
 		if spAt(t, w, 1).X <= x0 || len(events) != 1 {

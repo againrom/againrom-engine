@@ -115,7 +115,7 @@ func (w *World) syncSavedHold(i int, hold memberHold) {
 func (w *World) holdReplacesPendingRow(i int) {
 	e := &w.entities[i]
 	switch p := e.PendingOrder; {
-	case p.Kind == PendingRelease || p.Kind == PendingPickup || p.Kind == PendingPickupComplete || p.Kind == PendingCollect:
+	case p.Kind == PendingNone || p.Kind == PendingRelease || p.Kind == PendingPickup || p.Kind == PendingPickupComplete || p.Kind == PendingCollect:
 		e.PendingOrder = PendingOrder{}
 	case p.IsCastRow():
 		if !p.RowAdmitted {

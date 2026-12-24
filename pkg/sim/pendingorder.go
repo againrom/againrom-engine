@@ -22,6 +22,9 @@ type PendingOrder struct {
 	Target      EntityID
 	Spell       uint16
 	X, Y        int32
+	// Stored is the pending kind 0 of a setter: the group pass has not read the
+	// order. An attack and the use of a building hold it with no Kind.
+	Stored bool `json:",omitempty"`
 	// Collect marks a pickup the collect key gave: after the take the taker
 	// holds PendingCollect. DIV-4884.
 	Collect bool `json:",omitempty"`
@@ -126,6 +129,9 @@ func (w *World) pendingOrderReady(i int) bool {
 func (w *World) takePendingOrder(i int) {
 	e := &w.entities[i]
 	p := e.PendingOrder
+	if p.Stored {
+		return
+	}
 	// A pickup's sack is not tested here: one taken before arrival still
 	// ends in the pickup's completion (AI-645).
 	if p.Kind == PendingPickup && !p.RowAdmitted && w.pendingOrderReady(i) {
@@ -134,15 +140,20 @@ func (w *World) takePendingOrder(i int) {
 	if p.Kind == PendingNone || p.Kind == PendingPickup || p.Kind == PendingScroll || p.Kind == PendingCollect || !e.Alive() || e.OffMap || !w.pendingOrderReady(i) {
 		return
 	}
-	if p.IsCastRow() && w.orderState(e).charging() {
+	// Stone holds the row, and the unit reads it when the stone ends (AI-513).
+	if p.IsCastRow() && (w.orderState(e).charging() || w.admission(i).waits(executeCastStart)) {
 		return
 	}
-	if p.IsCastRow() && !p.RowAdmitted {
+	cast := Cast(e.ID, p.Target, SpellID(p.Spell))
+	if p.Kind == PendingCellCast {
+		cast = CastAt(e.ID, SpellID(p.Spell), CellPoint{X: p.X, Y: p.Y})
+	}
+	if p.IsCastRow() && !p.RowAdmitted && w.castRowReaches(i, cast) {
 		e.PendingOrder.RowAdmitted = true
 		e.AdmittedBookSpell = p.Spell
 		return
 	}
-	if p.RowAdmitted && w.admission(i).waits(executePending) {
+	if (p.RowAdmitted || p.IsCastRow()) && w.admission(i).waits(executePending) {
 		return
 	}
 	if p.Kind != PendingActorCast || !w.holdsOrderedVictim(*e) {
@@ -152,11 +163,16 @@ func (w *World) takePendingOrder(i int) {
 	}
 	e.PendingOrder = PendingOrder{}
 	e.Retreat = RetreatContinuation{}
-	switch p.Kind {
-	case PendingActorCast:
-		w.beginManualCast(i, Cast(e.ID, p.Target, SpellID(p.Spell)))
-	case PendingCellCast:
-		w.beginManualCast(i, CastAt(e.ID, SpellID(p.Spell), CellPoint{X: p.X, Y: p.Y}))
+	if p.IsCastRow() {
+		w.beginManualCast(i, cast, p.RowAdmitted)
+	}
+}
+
+// dropWaitingCast ends the book cast unit i was ordered and has not installed:
+// the order given after it takes its place (AI-356, R2-ENGINE-541).
+func (w *World) dropWaitingCast(i int) {
+	if e := &w.entities[i]; e.PendingOrder.IsCastRow() && !e.PendingOrder.RowAdmitted {
+		e.PendingOrder = PendingOrder{}
 	}
 }
 
@@ -184,12 +200,12 @@ func (w *World) pendingOrderFault() error {
 	for _, e := range w.entities {
 		p := e.PendingOrder
 		if p.Kind == PendingNone {
-			if p != (PendingOrder{}) {
+			if p != (PendingOrder{Stored: p.Stored}) {
 				return fmt.Errorf("sim: absent pending order carries operands")
 			}
 			continue
 		}
-		if p.Kind > PendingCollect || p.Kind == PendingCollect && p.RowAdmitted || p.Collect && p.Kind != PendingPickup || !e.Alive() && !e.Dying() && !e.HealthOnly() || e.HasPendingAttackTarget {
+		if p.Kind > PendingCollect || (p.Kind == PendingCollect || p.Stored) && p.RowAdmitted || p.Collect && p.Kind != PendingPickup || !e.Alive() && !e.Dying() && !e.HealthOnly() || e.HasPendingAttackTarget {
 			return fmt.Errorf("sim: pending order conflicts with actor state")
 		}
 		progress := w.pendingLogicalProgress(indexOfEntity(w.entities, e.ID))

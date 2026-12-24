@@ -54,7 +54,7 @@ func TestArea1164SeventhCastPaysOnceAtAdmissionAndRelease(t *testing.T) {
 				t.Fatal(r)
 			}
 			before := w.entities[0].Mana
-			Step(w, []Command{command})
+			stepRead(w, []Command{command})
 			if duringWindup {
 				if len(w.bookCasts) != 1 {
 					t.Fatal("not waiting for release")

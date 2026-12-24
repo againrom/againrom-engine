@@ -59,7 +59,17 @@ func TestManualCastPreemptsCurrentAction(t *testing.T) {
 				if target == "cell" && action != "attack" {
 					admitted = 1
 				}
+				// The replaced action ends at the setter; the new cast begins after
+				// the group pass and one installing step (AI-489, SESS-283).
 				events := StepObserved(w, []Command{cmd})
+				if action != "attack" {
+					w.readStoredOrders()
+					events = append(events, StepObserved(w, nil)...)
+					if len(events) != 0 || len(w.bookCasts) != 0 {
+						t.Fatalf("the installing step cast: events=%+v casts=%+v", events, w.bookCasts)
+					}
+					events = append(events, StepObserved(w, nil)...)
+				}
 				if len(events) != admitted || admitted == 1 && (events[0].Spell != 26 || events[0].ToX != 6 || events[0].ToY != 3) {
 					t.Fatalf("old action released on replacement tick: %+v", events)
 				}
@@ -123,7 +133,11 @@ func TestManualCastInterruptsReservedScroll(t *testing.T) {
 				}
 			}
 			// The replacing Teleport's own admission event is the one event.
-			if events := StepObserved(w, []Command{{Kind: KindCastAt, Entity: 1, Spell: 26, X: 4, Y: 4}}); len(events) != 1 || events[0].ToX != 4 || events[0].ToY != 4 {
+			// It is admitted after the group pass and one installing step.
+			events := StepObserved(w, []Command{{Kind: KindCastAt, Entity: 1, Spell: 26, X: 4, Y: 4}})
+			w.readStoredOrders()
+			events = append(append(events, StepObserved(w, nil)...), StepObserved(w, nil)...)
+			if len(events) != 1 || events[0].ToX != 4 || events[0].ToY != 4 {
 				t.Fatalf("cancelled scroll applied: %+v", events)
 			}
 			if len(w.scrollCasts) != 0 || len(w.carried[0]) != 1 || w.carried[0][0].Count != 2 || len(w.bookCasts) != 1 {
@@ -166,7 +180,7 @@ func TestManualTeleportWaitsForAnImportedCrossing(t *testing.T) {
 }
 
 func TestInvalidManualCastPreservesCurrentAction(t *testing.T) {
-	for _, bad := range []string{"mana", "unknown", "bounds", "stone", "off-map"} {
+	for _, bad := range []string{"mana", "unknown", "bounds", "off-map"} {
 		t.Run(bad, func(t *testing.T) {
 			w := manualCastWorld(t)
 			if !w.beginBookCast(0, castAim{target: 2}, 1, false) {
@@ -180,13 +194,11 @@ func TestInvalidManualCastPreservesCurrentAction(t *testing.T) {
 				cmd.Spell = 29
 			case "bounds":
 				cmd.X = -1
-			case "stone":
-				w.attached = []ActiveEffect{{Target: 1, Spell: 20, Kind: EffectAbsorption, Mode: EffectDuration, Remaining: 200}}
 			case "off-map":
 				w.entities[0].OffMap = true
 			}
 			back := retreatRoundTrip(t, w)
-			Step(w, []Command{cmd})
+			stepRead(w, []Command{cmd})
 			Step(back, nil)
 			if w.Hash() != back.Hash() {
 				t.Fatal("invalid manual cast changed its predecessor")
@@ -214,7 +226,7 @@ func TestManualCastLeavesALoadedStepToItsCentre(t *testing.T) {
 		w.game = newGameProfile(tc.game)
 		w.savedMotion = &savedActorMotionState{Motions: []SavedActorMotion{{Entity: 1, Current: true, Active: true,
 			Position: SavedActorPosition{Cell: 0x0303, PackedCell: 0x0303, FineX: 160, FineY: 128}}}}
-		admitted := w.beginManualCast(0, CastAt(1, 26, tc.at))
+		admitted := w.beginManualCast(0, CastAt(1, 26, tc.at), false)
 		m := w.motionFor(1)
 		if kept := m.Current && m.Active; !admitted || !kept {
 			t.Errorf("%s: admitted %v, step kept %v, issue %q", tc.name, admitted, kept, m.Issue)

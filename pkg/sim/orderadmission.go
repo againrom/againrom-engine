@@ -52,6 +52,8 @@ type admission struct {
 	motion   bool
 	transit  bool
 	asleep   bool
+	// stored is an order the group pass has not read (storeOrder).
+	stored bool
 }
 
 // progressAdmission is the admission's progress and the carriers under it: the
@@ -89,7 +91,10 @@ func (w *World) admission(i int) admission {
 		}
 	}
 	struck := e.AttackPhase != AttackReady && !e.atLoadTurn()
-	a.asleep = !a.hold && !a.transit && !a.motion && !struck && w.groupSleeps(i) && !w.castBegun(&e)
+	rests := !a.hold && !a.transit && !a.motion && !w.castBegun(&e)
+	a.asleep = rests && !struck && w.groupSleeps(i)
+	// A strike the order's progress has left does not run on beside it.
+	a.stored = rests && e.PendingOrder.Stored && (!struck || a.progress == 0)
 	return a
 }
 
@@ -146,10 +151,11 @@ func (w *World) runPrimaryCell(i int) bool {
 // call. The clear cell holds every executor; the keep cell holds only a
 // pending order. The imported step is the move executor's own arm; a pending
 // order already admitted to its row waits for any step. A sleeping Group's
-// unit ends its step, strike or cast, then waits (AI-364, R2-ENGINE-2998).
+// unit ends its step, strike or cast, then waits (AI-364, R2-ENGINE-2998), and
+// so does a unit whose order the group pass has not read.
 func (a admission) waits(k executor) bool {
 	switch {
-	case a.cell == armClear || a.asleep:
+	case a.cell == armClear || a.asleep || a.stored:
 		return true
 	case a.cell == armKeep && k == executePending:
 		return true

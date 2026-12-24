@@ -44,7 +44,11 @@ func TestPickupArrivalWaitsForRatedStride(t *testing.T) {
 	mw.grab(7, 14, 13, ui.GrabAtCell)
 	requirePickupArrivalGround(t, w, mw)
 	for paid := 1; paid <= 15; paid++ {
-		mw.tick()
+		if paid == 1 {
+			tickUntilOrderRead(mw, 7) // the stride begins with the read
+		} else {
+			mw.tick()
+		}
 		e, _ := w.Entity(7)
 		if x, y := e.StepCell(); x != 14 || y != 13 || e.TransitTotal != 16 || int(e.Transit) != 16-paid {
 			t.Fatalf("fixture lost the sixteen-tick eastward stride at payment %d: %+v", paid, e)

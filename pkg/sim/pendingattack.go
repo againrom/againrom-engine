@@ -168,7 +168,7 @@ func (w *World) pendingAttackValid(i int) bool {
 
 func (w *World) takePendingAttack(i int) {
 	e := &w.entities[i]
-	if !e.HasPendingAttackTarget || !e.Alive() || e.OffMap {
+	if !e.HasPendingAttackTarget || e.PendingOrder.Stored || !e.Alive() || e.OffMap {
 		return
 	}
 	if !w.pendingAttackValid(i) {

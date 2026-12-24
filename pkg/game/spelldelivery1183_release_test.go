@@ -56,7 +56,7 @@ func TestReleaseSpellDelivery1183InstalledRulesAndNativeSave(t *testing.T) {
 			if rule.Area {
 				cmd = sim.Command{Kind: sim.KindCastAt, Entity: 1, X: 5, Y: 1, Spell: id}
 			}
-			sim.Step(w, []sim.Command{cmd})
+			stepUntilCastBegins(w, 1, cmd)
 			if w.Entities()[0].Mana != 200-rule.ManaCost {
 				t.Fatal("admission mana", w.Entities()[0].Mana, rule.ManaCost)
 			}

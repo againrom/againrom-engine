@@ -39,7 +39,7 @@ func TestBookDeliveryPaysOnAdmissionAndSurvivesChargeAndFlight(t *testing.T) {
 	for _, id := range []uint16{1, 13, 14} {
 		t.Run(string(rune('A'+id)), func(t *testing.T) {
 			w := deliveryTestWorld(t, id)
-			events := StepObserved(w, []Command{spCast(1, 2, uint32(id))})
+			events := stepRead(w, []Command{spCast(1, 2, uint32(id))})
 			if w.entities[0].Mana != 90 || w.entities[1].HP != 1000 {
 				t.Fatal("admission applied damage or failed to pay", w.entities[0].Mana, w.entities[1].HP)
 			}
@@ -242,7 +242,7 @@ func TestDeliveryScriptUsesAuthoredSourceForItsClock(t *testing.T) {
 
 func TestDeliveryCancellationDoesNotRefundOrRepeatAdmission(t *testing.T) {
 	w := deliveryTestWorld(t, 1)
-	Step(w, []Command{spCast(1, 2, 1)})
+	stepRead(w, []Command{spCast(1, 2, 1)})
 	Step(w, []Command{{Kind: KindKill, Entity: 1}})
 	back := deliveryRoundTrip1183(t, w)
 	for i := 0; i < 64; i++ {
@@ -261,7 +261,7 @@ func TestDeliverySignedBookCostSurvivesChargeAndFlight(t *testing.T) {
 		w.entities[0].Book.Slots[id-1] = BookSpell{Range: 15, ManaCost: 65535}
 		w.entities[0].Mana = 0
 		deliveryRoundTrip1183(t, w)
-		Step(w, []Command{spCast(1, 2, uint32(id))})
+		stepRead(w, []Command{spCast(1, 2, uint32(id))})
 		if w.entities[0].Mana != 1 {
 			t.Fatal("signed admission changed", id)
 		}
@@ -294,7 +294,7 @@ func TestDeliverySignedWeaponPowerSurvivesFlight(t *testing.T) {
 	target.Owner = 2
 	w := spWorld(t, 1, []SpellRule{rule}, wpnCaster(1, 0, 0, 1, -1, 1, 0), target)
 	deliveryRoundTrip1183(t, w)
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 	if len(w.deliveries) != 1 || w.deliveries[0].Power != -1 {
 		t.Fatal("signed weapon preparation")

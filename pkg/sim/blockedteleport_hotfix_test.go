@@ -8,7 +8,7 @@ func TestBlockedManualTeleportReplacesCurrentAction(t *testing.T) {
 		t.Fatal("predecessor refused")
 	}
 	w.grid[3*16+6] = 1
-	Step(w, []Command{{Kind: KindCastAt, Entity: 1, Spell: 26, X: 6, Y: 3}})
+	orderAndBegin(w, []Command{{Kind: KindCastAt, Entity: 1, Spell: 26, X: 6, Y: 3}})
 	if len(w.bookCasts) != 1 || w.bookCasts[0].Spell != 26 {
 		t.Fatal("blocked Teleport did not replace the prior action", w.bookCasts)
 	}

@@ -42,9 +42,100 @@ func (w *World) manualCastOwned(c Command) bool {
 	return ok && w.castOwned(r)
 }
 
-func (w *World) beginManualCast(i int, c Command) bool {
+// orderManualCast is the setter of the book cast command c: it ends the walk
+// and the attack between two strikes, and stores the cast behind the strike,
+// step or paid cast that runs. The group pass reads it (storeOrder), and
+// takePendingOrder installs it in the unit's own step and begins it in the next.
+func (w *World) orderManualCast(i int, c Command) bool {
 	r := manualRequestOf(i, c)
-	if w.manualCastRefusal(c) != "" {
+	if w.manualCastRefusal(c) != "" && !w.manualCastApproach(c) || !w.dropQueuedScroll(i) {
+		return false
+	}
+	e := &w.entities[i]
+	switch {
+	case w.manualCastContinues(c):
+		if e.PendingOrder.IsCastRow() {
+			e.PendingOrder = PendingOrder{}
+		}
+		return true
+	case w.manualCastOwned(c):
+		w.castAfterWindUp(i, c)
+	case !w.cancelScroll(i):
+		return false
+	default:
+		e = &w.entities[i]
+		if !w.castStrikeWaits(r, "") && e.Transit == 0 && !w.savedStepActive(c.Entity) {
+			w.invalidateActorMotion(c.Entity, "manual cast supersedes original movement")
+			e.Retreat = RetreatContinuation{}
+			if c.Kind == KindCast && w.holdsOrderedVictim(*e) {
+				e.AttackPhase, e.AttackCountdown = AttackReady, 0
+			} else {
+				e.clearAttack()
+			}
+			e.clearStride()
+			e.clearTurn()
+			e.clearGroupSpeed()
+		}
+		w.castAfterStrike(i, c)
+	}
+	w.storeOrder(i, c)
+	return true
+}
+
+// castRowRequest is the pending book cast c of unit i asked again. A player's
+// order asks no more of its target's state (handCast).
+func (w *World) castRowRequest(i int, c Command) castRequest {
+	r := manualRequestOf(i, c)
+	r.aim.anyState = w.walksToCast(w.entities[i])
+	return r
+}
+
+// castRowReaches reports the pending book cast c of unit i in the range of its
+// spell: the unit's step then installs it, else it begins the approach
+// (AI-489, MAGIC-340, R2-ENGINE-543).
+func (w *World) castRowReaches(i int, c Command) bool {
+	r := w.castRowRequest(i, c)
+	r.sightUnasked = true
+	return !isRangeRefusal(w.castRefusal(r, false))
+}
+
+// installApproachedCast is the idle step of a player's book cast that has
+// walked into reach: its record becomes the admitted row of a cast ordered in
+// reach, and the next step begins it wherever the target went (AI-489,
+// MAGIC-310, R2-ENGINE-543).
+func (w *World) installApproachedCast(i, book int) {
+	c := w.bookCasts[book]
+	w.bookCasts = append(w.bookCasts[:book], w.bookCasts[book+1:]...)
+	e := &w.entities[i]
+	if e.PendingOrder = pendingCast(c.command()); w.pendingOrderReady(i) {
+		e.PendingOrder.RowAdmitted, e.AdmittedBookSpell = true, c.Spell
+	}
+	w.standCaster(i, c)
+}
+
+// command is the player's order a book cast record holds.
+func (c bookCast) command() Command {
+	if c.AtCell {
+		return CastAt(c.Caster, SpellID(c.Spell), CellPoint{X: c.X, Y: c.Y})
+	}
+	return Cast(c.Caster, c.Target, SpellID(c.Spell))
+}
+
+// beginManualCast begins the book cast c names once the unit has read it: the
+// wind-up in reach, else the approach. An installed cast begins its wind-up
+// without a second test of reach, and only its mana can still hold it.
+func (w *World) beginManualCast(i int, c Command, installed bool) bool {
+	r := manualRequestOf(i, c)
+	refusal := w.manualCastRefusal(c)
+	if installed {
+		r = w.castRowRequest(i, c)
+		r.aim.installed = true
+		refusal = w.castRefusal(r, false)
+		if isManaRefusal(refusal) && w.walksToCast(w.entities[i]) {
+			return w.beginCastApproach(i, c)
+		}
+	}
+	if refusal != "" {
 		if !w.manualCastApproach(c) {
 			return false
 		}
@@ -98,7 +189,7 @@ func (w *World) beginManualCast(i int, c Command) bool {
 		w.syncSavedActorCommand(i)
 		w.syncSavedPost(i)
 	}
-	return w.castOrder(i, c)
+	return w.beginBookCast(i, r.aim, r.spell, false)
 }
 
 // pendingCast is the pending row of the book cast command c.
@@ -119,10 +210,6 @@ func (w *World) castAfterStrike(i int, c Command) bool {
 	w.clearOrder(i)
 	e.clearPendingAttack()
 	e.PendingOrder = pendingCast(c)
-	e.PendingOrder.RowAdmitted = w.pendingLogicalProgress(i) == 0
-	if e.PendingOrder.RowAdmitted {
-		e.AdmittedBookSpell = e.PendingOrder.Spell
-	}
 	if !resumes {
 		w.commandGroup([]int{i}, orderNone, cell{})
 		w.acquireInPlace(i)

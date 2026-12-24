@@ -67,7 +67,7 @@ func TestSecondPhysicalCommandAndMidChargeContinuation(t *testing.T) {
 	a.SecondBase, a.SecondSpread = 20, 7
 	v.Defence, v.Protection[1] = 1000, 25
 	w := cbWorld(t, 17, a, v)
-	Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
+	orderAndBegin(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
 	if cbAt(t, w, 1).AttackPhase != AttackCharging {
 		t.Fatal("command did not start charge")
 	}

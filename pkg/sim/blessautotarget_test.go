@@ -135,7 +135,7 @@ func TestAnOrderedBlessStillLandsOnAMage(t *testing.T) {
 		{true, blessCreatureCompanion(2, 4, blessNecromancer), 1}, {true, blessCreatureCompanion(2, 4, blessNecromancer), 2},
 	} {
 		w := blessWorld(t, tc.second, 0, acsMask(23), 0, tc.companion)
-		Step(w, []Command{Cast(1, tc.target, SpellID(23))})
+		orderAndBegin(w, []Command{Cast(1, tc.target, SpellID(23))})
 		k, ok := w.bookCastIndex(1)
 		if !ok || w.bookCasts[k].Spell != 23 || w.bookCasts[k].Target != tc.target {
 			t.Fatalf("second game %v: ordered Bless at mage %d began %v %+v", tc.second, tc.target, ok, w.bookCasts)

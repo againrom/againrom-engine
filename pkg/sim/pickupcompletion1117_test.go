@@ -169,8 +169,8 @@ func TestPickup1117BookAndScrollReplacePendingCompletion(t *testing.T) {
 			}
 			Step(w, []Command{cmd})
 			Step(back, []Command{cmd})
-			if w.entities[0].ActorState != actorStateAcquire || !w.actorCastBusy(0) {
-				t.Fatalf("admitted cast did not replace completion: state%d casts%v scrolls%v", w.entities[0].ActorState, w.bookCasts, w.scrollCasts)
+			if w.entities[0].ActorState != actorStateAcquire || !w.entities[0].PendingOrder.Stored {
+				t.Fatalf("admitted cast did not replace completion: %+v state%d casts%v scrolls%v", w.entities[0].PendingOrder, w.entities[0].ActorState, w.bookCasts, w.scrollCasts)
 			}
 			for n := 0; n < 33; n++ {
 				pickupRoundTrip1117(t, w)

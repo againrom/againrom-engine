@@ -23,6 +23,7 @@ func shotUnit(id sim.EntityID, x, y int32, reach uint8) sim.Entity {
 func TestARangedAttackerDrawsAnAdvancingShot(t *testing.T) {
 	mw := swingWorld(t, swingAnimDesc(), shotUnit(1, 4, 4, 3), shotUnit(2, 7, 4, 1))
 	mw.strike(1, 2)
+	tickToOrderRead(mw)
 
 	// Four ticks: the first enters the charging phase fresh (swing clock 0),
 	// each after it advances the clock by one — swing_test.go's own witnessed
@@ -76,6 +77,7 @@ func TestARangedAttackerDrawsAnAdvancingShot(t *testing.T) {
 func TestAReachOneAttackerDrawsNoShot(t *testing.T) {
 	mw := swingWorld(t, swingAnimDesc(), shotUnit(1, 4, 4, 1), shotUnit(2, 5, 4, 1))
 	mw.strike(1, 2)
+	tickToOrderRead(mw)
 	for i := 0; i < 4; i++ {
 		mw.tick()
 	}
@@ -91,6 +93,7 @@ func TestAReachOneAttackerDrawsNoShot(t *testing.T) {
 func TestAnAdjacentAttackerDrawsNoShotAtAnyReach(t *testing.T) {
 	mw := swingWorld(t, swingAnimDesc(), shotUnit(1, 4, 4, 3), shotUnit(2, 5, 4, 3))
 	mw.strike(1, 2)
+	tickToOrderRead(mw)
 	for i := 0; i < 4; i++ {
 		mw.tick()
 	}
@@ -118,6 +121,7 @@ func TestAnUnengagedReachAttackerDrawsNoShot(t *testing.T) {
 func TestADeadReachAttackerDrawsNoShot(t *testing.T) {
 	mw := swingWorld(t, swingAnimDesc(), shotUnit(1, 4, 4, 3), shotUnit(2, 7, 4, 1))
 	mw.strike(1, 2)
+	tickToOrderRead(mw)
 	mw.tick()
 	mw.tick()
 	if d := swingDraw(t, mw, 1); d.Shot == nil {
@@ -133,6 +137,7 @@ func TestADeadReachAttackerDrawsNoShot(t *testing.T) {
 func TestNoReachDrawsNoShot(t *testing.T) {
 	mw := swingWorld(t, swingAnimDesc(), swingUnit(1, 4, 4), swingUnit(2, 5, 4))
 	mw.strike(1, 2)
+	tickToOrderRead(mw)
 	for i := 0; i < 4; i++ {
 		mw.tick()
 	}

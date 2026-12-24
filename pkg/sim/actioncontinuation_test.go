@@ -203,8 +203,10 @@ func TestCurrentBookAllPhasesAndTypedEndpoints(t *testing.T) {
 			if mode == "cell" {
 				cmd = CastAt(1, 26, CellPoint{X: 6, Y: 3})
 			}
-			Step(w, []Command{cmd})
-			if mode == "removed" {
+			if mode != "removed" {
+				Step(w, []Command{cmd})
+			} else {
+				orderAndBegin(w, []Command{cmd})
 				w.bookCasts[0].Target = 999
 				before, mana := w.Hash(), w.entities[0].Mana
 				if _, err := w.MarshalBinary(); err == nil || w.Hash() != before {

@@ -28,7 +28,7 @@ func puFighter(id EntityID, x, y int32) Entity {
 
 func TestAnAttackerWalksToItsVictim(t *testing.T) {
 	w := puWorld(t, 7, puFighter(1, 0, 0), cbEnt(2, 8, 0))
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 
 	// It set out on the ordering advance itself: the approach runs in the same
 	// tick the command arrives in, so the first step is not paid for twice.
@@ -60,7 +60,7 @@ func TestAnAttackerWalksToItsVictim(t *testing.T) {
 func TestAnAdjacentVictimIsNotWalkedTo(t *testing.T) {
 	w := puWorld(t, 11, puFighter(1, 4, 4), cbEnt(2, 5, 4))
 	for n := 0; n < 6; n++ {
-		Step(w, []Command{cbOrder(1, 2)})
+		stepRead(w, []Command{cbOrder(1, 2)})
 		if a := cbAt(t, w, 1); a.X != 4 || a.Y != 4 || a.HasTarget {
 			t.Fatalf("advance %d: the attacker moved to %d,%d or holds a destination (%v)",
 				n, a.X, a.Y, a.HasTarget)
@@ -109,7 +109,7 @@ func TestAVictimThatMovesIsFollowed(t *testing.T) {
 // still linked. The removal path owns teardown; health does not duplicate it.
 func TestTargetHealthAloneDoesNotEndTheWalk(t *testing.T) {
 	w := puWorld(t, 17, puFighter(1, 0, 0), cbEnt(2, 10, 0))
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	if !cbAt(t, w, 1).HasTarget {
 		t.Fatal("the fixture needs an attacker under way")
 	}
@@ -141,7 +141,7 @@ func TestAMoveOrderStillEndsAnApproach(t *testing.T) {
 
 func TestAnApproachRoundTrips(t *testing.T) {
 	w := puWorld(t, 23, puFighter(1, 0, 0), cbEnt(2, 14, 3))
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	a := cbAt(t, w, 1)
 	if !a.HasAttackTarget || !a.HasTarget {
 		t.Fatalf("the fixture needs both orders at once, got victim %v and destination %v",

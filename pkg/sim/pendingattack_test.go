@@ -10,7 +10,7 @@ import (
 func pendingPair(t *testing.T) *World {
 	t.Helper()
 	w := lcPlayerWorld(t, lcVictim(3, 2, 24, 21), lcVictim(4, 2, 23, 21))
-	Step(w, []Command{Attack(1, 3)})
+	stepRead(w, []Command{Attack(1, 3)})
 	e := laEnt(t, w, 1)
 	if e.AttackTarget != 2 || !e.HasPendingAttackTarget || e.PendingAttackTarget != 3 {
 		t.Fatalf("missing active/requested pair: %+v", e)
@@ -34,7 +34,7 @@ func TestPendingAttackLastAcceptedCommandWins(t *testing.T) {
 			w := pendingPair(t)
 			control := worldRoundTripForTest(t, w)
 			Step(control, nil)
-			Step(w, tc.commands)
+			stepRead(w, tc.commands)
 			e, c := laEnt(t, w, 1), laEnt(t, control, 1)
 			if e.AttackTarget != 2 || e.AttackPhase != c.AttackPhase || e.AttackCountdown != c.AttackCountdown || e.HasPendingAttackTarget != tc.present || e.PendingAttackTarget != tc.pending {
 				t.Fatalf("last command changed cycle or requested target: %+v", e)
@@ -68,7 +68,7 @@ func TestPendingAttackLaterOrderCancelsRequestedVictim(t *testing.T) {
 				w.structures = []Structure{{ID: 0, Col: 14, Row: 20, MaxHealth: 1, Width: 1, Height: 1, Kind: 28, Attach: 1, Blocking: 1}}
 				w.rebuildStructureSlots()
 			}
-			Step(w, []Command{tc.command})
+			stepRead(w, []Command{tc.command})
 			if e := laEnt(t, w, 1); e.HasPendingAttackTarget || e.AttackTarget != 2 || e.AttackPhase == AttackReady {
 				t.Fatalf("later order lost active cycle or retained request: %+v", e)
 			}
@@ -95,7 +95,7 @@ func TestPendingAttackVetoCancelsAcceptedRequest(t *testing.T) {
 	if !w.targetVetoed(indexOfEntity(w.entities, 1), indexOfEntity(w.entities, 4)) {
 		t.Fatal("fixture did not reach preference veto")
 	}
-	Step(w, []Command{Attack(1, 4)})
+	stepRead(w, []Command{Attack(1, 4)})
 	e := laEnt(t, w, 1)
 	if e.HasPendingAttackTarget || e.HasAttackTarget || e.AttackPhase != AttackReady || e.ActorState != actorStateAcquire {
 		t.Fatal("veto revived the accepted request or retained the replaced primary action")
@@ -190,7 +190,7 @@ func TestAnyVictimChosenDuringAStrikeWaits(t *testing.T) {
 // each state reads back, whether the building shares a unit's number or not.
 func unitChosenDuringAStrikeAtABuilding(t *testing.T) {
 	t.Helper()
-	choose := func(c Command) func(w *World) { return func(w *World) { Step(w, []Command{c}) } }
+	choose := func(c Command) func(w *World) { return func(w *World) { stepRead(w, []Command{c}) } }
 	for name, write := range map[string]func(w *World){
 		"acquire":       func(w *World) { w.orderAcquire(0, 3) },
 		"idle":          func(w *World) { w.idlePick(0, 3) },
@@ -216,7 +216,7 @@ func unitChosenDuringAStrikeAtABuilding(t *testing.T) {
 				w.orderAttack(0, EntityID(id), AttackTargetStructure)
 				Step(w, nil)
 			} else {
-				Step(w, []Command{AttackStructure(1, id)})
+				stepRead(w, []Command{AttackStructure(1, id)})
 			}
 			if e := laEnt(t, w, 1); e.AttackTargetKind != AttackTargetStructure || e.AttackPhase != AttackCharging {
 				t.Fatalf("%s: fixture: no strike at the building: %+v", name, e)
@@ -251,7 +251,7 @@ func checkReadsTheOrdersVictim(t *testing.T) {
 		if tc.stands {
 			w.orderAcquire(0, 3)
 		} else {
-			Step(w, []Command{Attack(1, 3)})
+			stepRead(w, []Command{Attack(1, 3)})
 		}
 		out := checkOutcome{w: w, register: 5}
 		sharedCheckOps[ScriptCheckTargetID](w, ScriptCheck{Op: ScriptCheckTargetID, Register: 5, Unit: 1, HasUnit: true}, 0, nil, &out)
@@ -396,7 +396,7 @@ func TestPendingAttackBorrowedOperandsExcludeStructureUse(t *testing.T) {
 	w := pendingPair(t)
 	w.structures = []Structure{{ID: 0, Col: 14, Row: 20, MaxHealth: 1, Width: 1, Height: 1, Kind: 28, Attach: 1, Blocking: 1}}
 	w.rebuildStructureSlots()
-	Step(w, []Command{UseStructure(1, 0)})
+	stepRead(w, []Command{UseStructure(1, 0)})
 	good := mustMarshal(t, w)
 	bad := bytes.Clone(good)
 	o := headerLen + 3*int(w.bounds.Width*w.bounds.Height)
@@ -418,7 +418,7 @@ func TestPendingAttackVictimRemovalAndLethalOldStrike(t *testing.T) {
 		killer := lcArcher(5, SelfSlot, 23, 21)
 		killer.AttackCharge, killer.AttackRelax, killer.DamageBase = 1, 1, 250
 		w := lcPlayerWorld(t, lcVictim(3, 2, 24, 21), killer)
-		Step(w, []Command{Attack(1, 3), Attack(5, 3)})
+		stepRead(w, []Command{Attack(1, 3), Attack(5, 3)})
 		for range 20 {
 			Step(w, nil)
 			if !entityRef(laEnt(t, w, 3)).OrdinaryTargetable() {
@@ -440,8 +440,8 @@ func TestPendingAttackVictimRemovalAndLethalOldStrike(t *testing.T) {
 		archer.DamageBase, first.HP = 25, 1
 		rel := engRel(t, [3]uint32{SelfSlot, 2, relationHostile}, [3]uint32{2, SelfSlot, 2})
 		w := engWorld(t, rel, archer, first, lcVictim(3, 2, 24, 21))
-		Step(w, []Command{Attack(1, 2)})
-		Step(w, []Command{Attack(1, 3)})
+		stepRead(w, []Command{Attack(1, 2)})
+		stepRead(w, []Command{Attack(1, 3)})
 		var killed bool
 		for range 180 {
 			Step(w, nil)
@@ -463,13 +463,13 @@ func TestPendingAttackDuringWeaponCastKeepsActiveInputs(t *testing.T) {
 	first.Owner, next.Owner = 2, 2
 	w := spWorld(t, 17, []SpellRule{wpnRule(6, 6, 5)}, caster, first, next)
 	w.relations = engRel(t, [3]uint32{SelfSlot, 2, relationHostile}, [3]uint32{2, SelfSlot, 2})
-	Step(w, []Command{Attack(1, 2)})
+	stepRead(w, []Command{Attack(1, 2)})
 	if laEnt(t, w, 1).AttackPhase != AttackCasting {
 		t.Fatal("weapon cast did not load")
 	}
 	control := worldRoundTripForTest(t, w)
 	Step(control, nil)
-	Step(w, []Command{Attack(1, 3)})
+	stepRead(w, []Command{Attack(1, 3)})
 	e, old := laEnt(t, w, 1), laEnt(t, control, 1)
 	if e.AttackTarget != 2 || !e.HasPendingAttackTarget || e.PendingAttackTarget != 3 || e.AttackPhase != old.AttackPhase || e.AttackCountdown != old.AttackCountdown || e.WeaponSpell != old.WeaponSpell || e.WeaponSpellLevel != old.WeaponSpellLevel || e.Mana != old.Mana {
 		t.Fatal("explicit Attack changed a loaded weapon cast")
@@ -508,12 +508,12 @@ func TestPendingAttackZeroAndStructureNamespaces(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		Step(w, []Command{Attack(1, 2)})
+		stepRead(w, []Command{Attack(1, 2)})
 		command := Attack(1, 0)
 		if kind == AttackTargetStructure {
 			command = AttackStructure(1, 0)
 		}
-		Step(w, []Command{command})
+		stepRead(w, []Command{command})
 		cold := worldRoundTripForTest(t, w)
 		e := laEnt(t, cold, 1)
 		if !e.HasPendingAttackTarget || e.PendingAttackTarget != 0 || e.PendingAttackTargetKind != kind {

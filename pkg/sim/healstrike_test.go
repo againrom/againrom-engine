@@ -116,7 +116,7 @@ func TestAnArmedHealBeginsWhenAPlayersCastGivenInTheStrikeIsAdmitted(t *testing.
 			begin, admitted := uint64(0), uint64(0)
 			for k := 0; k < 60 && (begin == 0 || admitted == 0); k++ {
 				Step(auto, nil)
-				Step(player, cmds)
+				stepRead(player, cmds)
 				cmds = nil
 				if begin == 0 && hsBooked(auto) {
 					begin = auto.Tick()

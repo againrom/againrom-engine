@@ -182,7 +182,7 @@ func TestAPursuitSearchesInFullThenRebuildsTheRouteEnd(t *testing.T) {
 	cmds := []Command{cbOrder(1, 2)}
 	last := PursuitSearch{}
 	for k := 0; k < 12; k++ {
-		Step(w, cmds)
+		stepRead(w, cmds)
 		cmds = nil
 		a := cbAt(t, w, 1)
 		p := a.Pursuit
@@ -208,7 +208,7 @@ func TestAPursuitSearchesInFullThenRebuildsTheRouteEnd(t *testing.T) {
 	cmds = []Command{cbOrder(1, 2)}
 	moved := false
 	for k := 0; k < 12; k++ {
-		Step(w, cmds)
+		stepRead(w, cmds)
 		cmds = nil
 		p := cbAt(t, w, 1).Pursuit
 		if !moved && p.Held && p.Count == 5 {
@@ -296,14 +296,14 @@ func TestPickerBSkipsOccupiedCellsAndAFullRingCancels(t *testing.T) {
 	w := ringWorld(t, ringOne(free))
 	cmds := []Command{cbOrder(1, 2)}
 	for k := 0; k < 10; k++ {
-		Step(w, cmds)
+		stepRead(w, cmds)
 		cmds = nil
 	}
 	if e := cbAt(t, w, 1); e.X != free.x || e.Y != free.y || e.PursuitIdle {
 		t.Errorf("with one free ring cell the pursuer stands at (%d,%d) idle %v, want (10,9)", e.X, e.Y, e.PursuitIdle)
 	}
 	w = ringWorld(t, ringOne(cell{}))
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	if e := cbAt(t, w, 1); !e.PursuitIdle || e.X != 12 || e.Y != 10 || !e.Pursuit.Held || e.Pursuit.Victim != 2 {
 		t.Errorf("with the ring full the pursuer is idle %v at (%d,%d) holding %+v, want idle at (12,10) still holding victim 2",
 			e.PursuitIdle, e.X, e.Y, e.Pursuit)
@@ -313,7 +313,7 @@ func TestPickerBSkipsOccupiedCellsAndAFullRingCancels(t *testing.T) {
 // A world mid-pursuit carries its search state through the byte form.
 func TestAHeldPursuitSearchRoundTrips(t *testing.T) {
 	w := pursuitLine(t, 12)
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 	if !cbAt(t, w, 1).Pursuit.Held {
 		t.Fatal("the fixture needs a held pursuit")
@@ -376,11 +376,11 @@ func TestPursuitEndsWhenTheOrderTurnsToAStructure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	Step(w, []Command{Attack(1, 2)})
+	stepRead(w, []Command{Attack(1, 2)})
 	if !w.entities[0].Pursuit.Held {
 		t.Fatal("no held pursuit after the unit order")
 	}
-	Step(w, []Command{AttackStructure(1, 3)})
+	stepRead(w, []Command{AttackStructure(1, 3)})
 	if e := w.entities[0]; e.AttackTargetKind != AttackTargetStructure || e.Pursuit != (PursuitSearch{}) {
 		t.Fatalf("after the structure order: kind %d pursuit %+v", e.AttackTargetKind, e.Pursuit)
 	}
@@ -408,7 +408,7 @@ func legacyPursuitActions(w *World) ActionContinuations {
 func TestPursuitVictimFollowsActorRemaps(t *testing.T) {
 	t.Run("action supplement", func(t *testing.T) {
 		w := pursuitLine(t, 12)
-		Step(w, []Command{Attack(1, 2)})
+		stepRead(w, []Command{Attack(1, 2)})
 		a := legacyPursuitActions(w)
 		if err := a.RemapActors(func(id EntityID, _ bool) (EntityID, error) { return id + 10, nil }); err != nil {
 			t.Fatal(err)
@@ -420,7 +420,7 @@ func TestPursuitVictimFollowsActorRemaps(t *testing.T) {
 	})
 	t.Run("world identities", func(t *testing.T) {
 		w := pursuitLine(t, 12)
-		Step(w, []Command{Attack(1, 2)})
+		stepRead(w, []Command{Attack(1, 2)})
 		var uninterrupted World
 		raw, err := w.MarshalBinary()
 		if err != nil {
@@ -444,7 +444,7 @@ func TestPursuitVictimFollowsActorRemaps(t *testing.T) {
 	})
 	t.Run("actor id zero", func(t *testing.T) {
 		w := pursuitLine(t, 12)
-		Step(w, []Command{Attack(1, 2)})
+		stepRead(w, []Command{Attack(1, 2)})
 		w.entities[0].Pursuit.Victim = 0
 		w.entities[0].AttackTarget = 0
 		a := legacyPursuitActions(w)
@@ -462,7 +462,7 @@ func TestPursuitVictimFollowsActorRemaps(t *testing.T) {
 // not count (AI-373, AI-384).
 func TestPursuitHeadRemovalUsesTheSearchStart(t *testing.T) {
 	w := pursuitLine(t, 14)
-	Step(w, []Command{Attack(1, 2)})
+	stepRead(w, []Command{Attack(1, 2)})
 	p := w.entities[0].Pursuit
 	w.routes[0] = w.routes[0][3:]
 	p.Passes = 0
@@ -493,7 +493,7 @@ func TestPursuitHeadRemovalUsesTheSearchStart(t *testing.T) {
 // (AI-413), and the action record carries a fresh Bless mark (R2-ENGINE-349).
 func TestActionsKeepAPursuitOnItsRouteAndAFreshBlessMark(t *testing.T) {
 	w := pursuitLine(t, 12)
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 	e := cbAt(t, w, 1)
 	last := cell{e.X, e.Y + 2}

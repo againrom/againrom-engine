@@ -158,7 +158,7 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 	}
 	e := w.entities[ci]
 	r := castRequest{issuer: castScroll, caster: ci, aim: castAim{target: target, x: x, y: y, atCell: atCell}}
-	if !e.Living() || e.OffMap || w.stoneCursed(ci) || w.motionActive(e.ID) {
+	if !e.Living() || e.OffMap {
 		return false
 	}
 	if !w.sourceMutationReady(ci) {
@@ -226,6 +226,7 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 			return false
 		}
 	}
+	w.dropWaitingCast(ci)
 	_, waiting := w.queuedScrollIndex(e.ID)
 	queued := w.castOwned(r) || waiting
 	c := ScrollCast{Caster: e.ID, Target: target, X: x, Y: y, AtCell: atCell, Index: uint16(index), Item: item.Clone(), Reservation: reservation, Queued: queued}
@@ -256,26 +257,37 @@ func (w *World) beginScroll(ci, index int, target EntityID, x, y int32, atCell b
 	return true
 }
 
-// armScroll gives the caster the order a scroll cast runs under: a pending
-// scroll behind a loaded strike, otherwise a clean slate, and the walk into
-// reach or the stand. It is the start of a scroll used at once and of a queued
-// scroll whose turn came.
+// armScroll gives the caster the order a scroll cast runs under: the pending
+// scroll, beside a loaded strike or alone, and the walk into reach or the
+// stand. It serves a scroll used now and a queued scroll whose turn came.
 func (w *World) armScroll(ci int, r castRequest, c ScrollCast, rule SpellRule) {
-	progress := w.pendingLogicalProgress(ci)
 	if w.castStrikeWaits(r, "") {
 		w.entities[ci].releaseBetweenCycles(PendingScroll)
-		w.entities[ci].PendingOrder = PendingOrder{Kind: PendingScroll, RowAdmitted: progress == 0}
 	} else {
 		w.entities[ci].clearAttack()
 	}
 	w.clearOrder(ci)
 	// A caster out of reach walks into it through the builder a book cast's
 	// approach uses; a caster in reach gets no move order (it stands and casts).
-	if _, power, _ := itemCastSpell(c.Item); !w.scrollInReach(w.entities[ci], c, spellRangeOf(w.rules, rule, power.Byte, rangeCast)) {
+	reached := w.scrollReaches(ci, c, rule)
+	if !reached {
 		w.armCastApproach(ci, &bookCast{Retained: true, X: c.X, Y: c.Y}, 0, false)
 	} else {
 		w.commandGroup([]int{ci}, orderNone, cell{})
+		w.acquireInPlace(ci)
+		w.syncSavedActorCommand(ci)
+		w.syncSavedPost(ci)
 	}
+	w.entities[ci].PendingOrder = PendingOrder{Kind: PendingScroll}
+	// A queued scroll was read behind the cast that has just ended, so this
+	// step installs it.
+	w.entities[ci].PendingOrder.RowAdmitted = c.Queued && reached && w.pendingOrderReady(ci)
+}
+
+// scrollReaches reports the caster in reach of scroll cast c's aim.
+func (w *World) scrollReaches(ci int, c ScrollCast, rule SpellRule) bool {
+	_, power, _ := itemCastSpell(c.Item)
+	return w.scrollInReach(w.entities[ci], c, spellRangeOf(w.rules, rule, power.Byte, rangeCast))
 }
 
 // dropWaitingScroll removes the caster's waiting scroll at k for a scroll
@@ -286,6 +298,19 @@ func (w *World) dropWaitingScroll(ci, k int) bool {
 		return w.refundScroll(ci, k)
 	}
 	return w.destroyScroll(k)
+}
+
+// dropQueuedScroll ends the scroll that waits behind the cast unit ci runs, for
+// a book cast ordered after it: the last order stands (AI-356, R2-ENGINE-541).
+func (w *World) dropQueuedScroll(ci int) bool {
+	k, ok := w.queuedScrollIndex(w.entities[ci].ID)
+	switch {
+	case !ok:
+		return true
+	case w.scrollCasts[k].Held:
+		return w.destroyScroll(k)
+	}
+	return w.cancelScrollAt(ci, k)
 }
 
 // destroyScroll ends scroll cast k and the item it owns; the record stays
@@ -443,17 +468,17 @@ func (w *World) stepScrollCasts(id EntityID, obs *castObs) (released bool) {
 			continue
 		}
 		e := &w.entities[ci]
+		// installed: the step before this one tested the reach, installed the
+		// cast and did nothing else (AI-489, R2-ENGINE-543).
+		installed := false
 		if e.PendingOrder.Kind == PendingScroll {
-			if !w.pendingOrderReady(ci) {
+			if e.PendingOrder.Stored || !w.pendingOrderReady(ci) || w.admission(ci).waits(executeCast) {
 				k++
 				continue
 			}
-			if !e.PendingOrder.RowAdmitted {
+			installed = e.PendingOrder.RowAdmitted
+			if !installed && w.scrollReaches(ci, *c, rule) {
 				e.PendingOrder.RowAdmitted = true
-				k++
-				continue
-			}
-			if w.admission(ci).waits(executeCast) {
 				k++
 				continue
 			}
@@ -469,7 +494,7 @@ func (w *World) stepScrollCasts(id EntityID, obs *castObs) (released bool) {
 			continue
 		}
 		if !c.Started {
-			if !w.scrollInReach(*e, *c, spellRangeOf(w.rules, rule, power.Byte, rangeCast)) {
+			if !installed && !w.scrollReaches(ci, *c, rule) {
 				if !e.HasTarget {
 					// A prior search gave up. Preserve the item on this authored
 					// failure boundary rather than inventing original destruction.
@@ -489,6 +514,14 @@ func (w *World) stepScrollCasts(id EntityID, obs *castObs) (released bool) {
 				continue
 			}
 			if e.Transit != 0 || w.orderState(e).recoveryWaiting() {
+				k++
+				continue
+			}
+			if !installed {
+				w.clearOrder(ci)
+				c.Remaining = 0
+				e.PendingOrder = PendingOrder{Kind: PendingScroll}
+				e.PendingOrder.RowAdmitted = w.pendingOrderReady(ci)
 				k++
 				continue
 			}

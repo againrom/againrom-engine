@@ -27,7 +27,7 @@ func midStrikeCastFront(t *testing.T) *FrontEnd {
 		t.Fatal(err)
 	}
 	startFixtureWorld(t, f, w)
-	sim.Step(w, []sim.Command{sim.Attack(1, 3)})
+	stepUntilOrderRead(w, 1, sim.Attack(1, 3))
 	return f
 }
 
@@ -125,6 +125,14 @@ func TestMidStrikeScrollCurrentSAVKeepsReservationBesidePhysicalBody(t *testing.
 	}
 }
 
+// midStrikeReadAndInstalled runs the front to the first step of the cast unit 1
+// was given: past the group pass that reads it and past the installing step
+// (AI-489, SESS-283).
+func midStrikeReadAndInstalled(f *FrontEnd) {
+	stepUntilOrderRead(f.live.world, 1)
+	sim.Step(f.live.world, nil)
+}
+
 // midStrikeStartsInItsStep checks an order given at progress zero: the drain
 // precedes the actors (SESS-283), so its row is admitted and starts in the step
 // that takes it. A LOAD goes on alike, and the old strike never lands.
@@ -169,6 +177,7 @@ func TestMidStrikeKnownLogicalScrollRowsCurrentSAVKeepPointerAndActiveSpell(t *t
 		f.live.pending = []sim.Command{sim.UseScroll(1, 0, 2)}
 		f.live.tick()
 		if !ready {
+			midStrikeReadAndInstalled(f)
 			casts := w.ScrollCasts()
 			midStrikeStartsInItsStep(t, f, len(casts) == 1 && casts[0].Started)
 			continue
@@ -194,7 +203,7 @@ func TestMidStrikeKnownLogicalScrollRowsCurrentSAVKeepPointerAndActiveSpell(t *t
 			t.Fatal("physical Ready bypassed logical scroll progress")
 		}
 		incomplete := midStrikeSAVControl(t, f, doc, func(row *sim.ActorContinuation) { row.Retreat.Complete = false })
-		for range 2 {
+		for n := 0; n < 18 && !pendingVictimEntity(t, w, 1).PendingOrder.RowAdmitted; n++ {
 			sim.Step(w, nil)
 			sim.Step(cold.live.world, nil)
 			sim.Step(incomplete.live.world, nil)
@@ -492,6 +501,7 @@ func TestMidStrikeKnownLogicalRowsCurrentSAVRetainSeparatePhysicalCarrier(t *tes
 		f.live.pending = []sim.Command{sim.Cast(1, 2, 6)}
 		f.live.tick()
 		if !ready {
+			midStrikeReadAndInstalled(f)
 			midStrikeStartsInItsStep(t, f, len(w.Actions().Books) == 1)
 			continue
 		}
@@ -508,7 +518,7 @@ func TestMidStrikeKnownLogicalRowsCurrentSAVRetainSeparatePhysicalCarrier(t *tes
 			t.Fatal("physical Ready bypassed known nonzero logical progress on SAVE")
 		}
 		incomplete := midStrikeSAVControl(t, f, doc, func(row *sim.ActorContinuation) { row.Retreat.Complete = false })
-		for range 2 {
+		for n := 0; n < 18 && !pendingVictimEntity(t, w, 1).PendingOrder.RowAdmitted; n++ {
 			sim.Step(w, nil)
 			sim.Step(cold.live.world, nil)
 			sim.Step(incomplete.live.world, nil)
@@ -550,8 +560,9 @@ func TestMidStrikeKnownLogicalRowsCurrentSAVRetainSeparatePhysicalCarrier(t *tes
 }
 
 func TestMidStrikeKnownZeroPickupRowSAVTransferCompletionAndNextDecision(t *testing.T) {
-	// The first taker stands on the sack's cell and takes it in the step of the
-	// order (SESS-283). The second walks one cell, so its admitted row stands
+	// The first taker stands on the sack's cell and takes it in the step after
+	// the one in which the group pass reads the order (AI-356): the loaded
+	// strike ends first. The second walks one cell, so its admitted row stands
 	// between steps before the transfer.
 	for _, cell := range []sim.CellPoint{{X: 10, Y: 10}, {X: 9, Y: 10}} {
 		f := midStrikeCastFront(t)
@@ -567,8 +578,10 @@ func TestMidStrikeKnownZeroPickupRowSAVTransferCompletionAndNextDecision(t *test
 			t.Fatal(err)
 		}
 		before := pendingVictimEntity(t, w, 1)
-		sim.Step(w, []sim.Command{sim.PickUp(1, cell)})
-		if cell.X != 10 {
+		stepUntilOrderRead(w, 1, sim.PickUp(1, cell))
+		if cell.X == 10 {
+			sim.Step(w, nil)
+		} else {
 			for n := 0; ; n++ {
 				h := pendingVictimEntity(t, w, 1)
 				if h.X == 9 && h.Transit == 0 {

@@ -64,7 +64,7 @@ func TestFireballPointUsesBookRangeAcrossTerrainHeights(t *testing.T) {
 				}
 				cmd := CastAt(1, 2, CellPoint{X: 32 + p[0], Y: 32 + p[1]})
 				if p[0] > 12 {
-					events := StepObserved(w, []Command{cmd})
+					events := stepRead(w, []Command{cmd})
 					k, armed := w.bookCastIndex(1)
 					if len(events) != 0 || w.entities[0].Mana != 100 || w.entities[2].HP != 100 || !armed || w.bookCasts[k].Phase != bookApproach {
 						t.Fatal("Out-of-range cast released, paid or did not arm its approach")
@@ -85,7 +85,7 @@ func TestFireballPointUsesBookRangeAcrossTerrainHeights(t *testing.T) {
 
 func TestFireballBeyondPersonalSightSurvivesNativeCheckpoint(t *testing.T) {
 	w := fireballReachWorld(t, 12, 0, 32, 96)
-	Step(w, []Command{{Kind: KindCastAt, Entity: 1, X: 44, Y: 32, Spell: 2}})
+	orderAndBegin(w, []Command{{Kind: KindCastAt, Entity: 1, X: 44, Y: 32, Spell: 2}})
 	if len(w.bookCasts) != 1 || w.entities[2].HP != 100 {
 		t.Fatal("Full-range cast was not admitted with a pending windup")
 	}

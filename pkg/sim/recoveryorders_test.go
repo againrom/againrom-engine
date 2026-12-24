@@ -109,7 +109,7 @@ func TestRecoveryPickupCompletionWaitsForTheCycle(t *testing.T) {
 		w := lcPlayerWorld(t)
 		w.sacks = []Sack{{X: 20, Y: 20, Gold: 500}}
 		recoveryAdvance(t, w, ph)
-		Step(w, []Command{PickUp(1, CellPoint{X: 20, Y: 20})})
+		stepRead(w, []Command{PickUp(1, CellPoint{X: 20, Y: 20})})
 		if e := w.entities[0]; e.PendingOrder.Kind != PendingPickup || !e.HasAttackTarget {
 			t.Fatalf("phase %d: pickup request lost the cycle", ph)
 		}
@@ -196,7 +196,7 @@ func TestRecoveryCastScrollAndApproachReplaceAHeldMarker(t *testing.T) {
 					default:
 						cmd = UseScroll(1, 0, 2)
 					}
-					Step(w, []Command{cmd})
+					stepRead(w, []Command{cmd})
 					e := w.entities[0]
 					if e.PendingOrder.Kind != PendingNone {
 						t.Fatalf("%s/%d/%s: the order queued behind the marker: %+v", m.name, ph, order, e.PendingOrder)
@@ -242,7 +242,7 @@ func TestRecoveryHoldReplacesQueuedRowsAndKeepsBody(t *testing.T) {
 			w.sacks = []Sack{{X: 20, Y: 20, Gold: 500}}
 			recoveryAdvance(t, w, ph)
 			return w
-		}, func(w *World) { Step(w, []Command{PickUp(1, CellPoint{X: 20, Y: 20})}) }, func(w *World) bool {
+		}, func(w *World) { stepRead(w, []Command{PickUp(1, CellPoint{X: 20, Y: 20})}) }, func(w *World) bool {
 			return w.entities[0].PendingOrder.Kind == PendingPickup && w.entities[0].PendingOrder.RowAdmitted || len(w.sacks) == 0
 		}},
 	}

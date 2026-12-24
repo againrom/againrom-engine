@@ -87,8 +87,8 @@ func TestMidStrikeImportedCrossingCurrentSAVKeepsProgressUntilCastAdmission(t *t
 		command sim.Command
 		pending sim.PendingOrder
 	}{
-		{"actor", sim.Cast(1, 2, 6), sim.PendingOrder{Kind: sim.PendingActorCast, Target: 2, Spell: 6}},
-		{"cell", sim.CastAt(1, 3, sim.CellPoint{X: 19, Y: 16}), sim.PendingOrder{Kind: sim.PendingCellCast, Spell: 3, X: 19, Y: 16}},
+		{"actor", sim.Cast(1, 2, 6), sim.PendingOrder{Kind: sim.PendingActorCast, Stored: true, Target: 2, Spell: 6}},
+		{"cell", sim.CastAt(1, 3, sim.CellPoint{X: 19, Y: 16}), sim.PendingOrder{Kind: sim.PendingCellCast, Stored: true, Spell: 3, X: 19, Y: 16}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := midStrikeCrossingFront(t)
@@ -137,9 +137,7 @@ func TestMidStrikeImportedCrossingCurrentSAVKeepsProgressUntilCastAdmission(t *t
 					row.PendingOrder.X = 18
 				}
 			})
-			for range 2 {
-				sim.Step(retainedLoss.live.world, nil)
-			}
+			midStrikeReadAndInstalled(retainedLoss)
 			if b, ok := castOrderBook(retainedLoss.live.world, 1); !ok || b.Phase != 1 || castOrderHP(retainedLoss.live.world, 3) != 200 {
 				t.Fatal("loss of retained crossing/progress did not advance the first book admission")
 			}
@@ -158,7 +156,7 @@ func TestMidStrikeImportedCrossingCurrentSAVKeepsProgressUntilCastAdmission(t *t
 				}
 			}
 			for _, next := range []*sim.World{w, cold.live.world, operandLoss.live.world} {
-				sim.Step(next, nil)
+				stepUntilOrderRead(next, 1)
 				if !pendingVictimEntity(t, next, 1).PendingOrder.RowAdmitted || midStrikeCrossingProgress(t, next) != 0 || next.ActorOrderProgress(1) != 2 || len(next.Actions().Books) != 0 || castOrderHP(next, 3) != 200 {
 					t.Fatal("requested row did not admit separately at logical zero")
 				}

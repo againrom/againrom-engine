@@ -82,6 +82,7 @@ type teleportTick struct {
 func runTeleportTicks(t *testing.T, mw *mapWorld, n int) []teleportTick {
 	t.Helper()
 	art := mw.units.Classes[1]
+	tickToCastBegin(mw)
 	var out []teleportTick
 	for range n {
 		var casts []sim.CastEvent

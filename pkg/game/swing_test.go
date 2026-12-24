@@ -78,6 +78,7 @@ func TestAnAttackerDrawsItsSwingAndThenStands(t *testing.T) {
 	const east = 6
 	mw := swingWorld(t, swingAnimDesc(), swingUnit(1, 4, 4), swingUnit(2, 5, 4))
 	mw.strike(1, 2)
+	tickToOrderRead(mw)
 
 	art := mw.units.Classes[1]
 	frameAt := func(i int) *terrain.StaticFrame { return art.Frames[i] }
@@ -121,6 +122,7 @@ func TestAStrikeInsideARunningPictureDoesNotRestartIt(t *testing.T) {
 	anim.AttackTrack = make([]int, 30)
 	mw := swingWorld(t, anim, swingUnit(1, 4, 4), swingUnit(2, 5, 4))
 	mw.strike(1, 2)
+	tickToOrderRead(mw)
 
 	mw.tick()
 	prev, last, dropped, restarts := mw.swing[1], mw.phase[1], 0, 0
@@ -154,6 +156,7 @@ func TestAClassWithNoAttackBlockFallsThrough(t *testing.T) {
 
 	mw := swingWorld(t, anim, swingUnit(1, 4, 4), swingUnit(2, 5, 4))
 	mw.strike(1, 2)
+	tickToOrderRead(mw)
 	for tick := 0; tick < 4; tick++ {
 		mw.tick()
 		if got, want := swingDraw(t, mw, 1).Frame, mw.units.Classes[1].Frames[swingIdleBase+east]; got != want {
@@ -168,6 +171,7 @@ func TestAClassWithNoAttackBlockFallsThrough(t *testing.T) {
 func TestACorpseNeverSwings(t *testing.T) {
 	mw := swingWorld(t, swingAnimDesc(), swingUnit(1, 4, 4), swingUnit(2, 5, 4))
 	mw.strike(1, 2)
+	tickToOrderRead(mw)
 	mw.tick()
 	mw.affect(1, true) // fell the attacker mid-run
 	mw.tick()          // and the queue is applied by the advance, like any order
@@ -188,6 +192,7 @@ func TestTheSwingClockReachesNoWorld(t *testing.T) {
 	drive := func(draw bool) uint64 {
 		mw := swingWorld(t, swingAnimDesc(), swingUnit(1, 4, 4), swingUnit(2, 5, 4))
 		mw.strike(1, 2)
+		tickToOrderRead(mw)
 		for tick := 0; tick < 24; tick++ {
 			mw.tick()
 			if draw {

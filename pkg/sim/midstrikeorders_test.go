@@ -90,7 +90,7 @@ func TestMidStrikeReleaseSameEndpointRewriteAndExplicitReplacement(t *testing.T)
 	if w.orderAttack(0, 2) || w.entities[0].PendingOrder.Kind != PendingRelease || w.entities[0].AttackCountdown != old.AttackCountdown {
 		t.Fatal("same-endpoint AI rewrite erased pending release")
 	}
-	Step(w, []Command{Attack(1, 3)})
+	stepRead(w, []Command{Attack(1, 3)})
 	if e := w.entities[0]; e.PendingOrder.Kind != PendingNone || !e.HasPendingAttackTarget || e.PendingAttackTarget != 3 || e.AttackTarget != 2 || e.AttackPhase != old.AttackPhase || e.AttackCountdown != old.AttackCountdown-1 {
 		t.Fatal("admitted explicit replacement was blocked by release marker")
 	}
@@ -146,7 +146,7 @@ func TestMidStrikeOptionalTailKeepsTacticalBlockingWeaponEffects(t *testing.T) {
 func TestMidStrikePickupOrderCompletionAndReplacement(t *testing.T) {
 	w := lcPlayerWorld(t)
 	w.sacks = []Sack{{X: 20, Y: 20, Gold: 500}}
-	Step(w, []Command{PickUp(1, CellPoint{X: 20, Y: 20})})
+	stepRead(w, []Command{PickUp(1, CellPoint{X: 20, Y: 20})})
 	if w.entities[0].PendingOrder.Kind != PendingPickup || !w.entities[0].HasAttackTarget {
 		t.Fatal("pickup intent lost running strike")
 	}
@@ -174,7 +174,7 @@ func TestMidStrikePickupOrderCompletionAndReplacement(t *testing.T) {
 	}
 	w = lcPlayerWorld(t)
 	w.sacks = []Sack{{X: 18, Y: 20}}
-	Step(w, []Command{PickUp(1, CellPoint{X: 18, Y: 20}), MoveTo(1, CellPoint{X: 17, Y: 20})})
+	stepRead(w, []Command{PickUp(1, CellPoint{X: 18, Y: 20}), MoveTo(1, CellPoint{X: 17, Y: 20})})
 	if w.entities[0].PendingOrder.Kind != PendingNone {
 		t.Fatal("later move retained pickup intent")
 	}
@@ -182,9 +182,16 @@ func TestMidStrikePickupOrderCompletionAndReplacement(t *testing.T) {
 
 func TestMidStrikeReadyCastAndPendingReplacementKeepAdmittedBounds(t *testing.T) {
 	w := manualCastWorld(t)
-	Step(w, []Command{Cast(1, 2, 1)})
+	// The group pass reads the order, one step installs it, the next begins it
+	// (AI-1261, AI-489, SESS-283).
+	stepAndRead(w, Cast(1, 2, 1))
+	Step(w, nil)
+	if len(w.bookCasts) != 0 || !w.entities[0].PendingOrder.RowAdmitted {
+		t.Fatal("the installing step did more than install the cast")
+	}
+	Step(w, nil)
 	if len(w.bookCasts) != 1 || w.entities[0].PendingOrder.Kind != PendingNone {
-		t.Fatal("ready cast failed immediate admission")
+		t.Fatal("ready cast failed admission after its installing step")
 	}
 	w = manualCastWorld(t)
 	w.attachAttack(0, 2, AttackTargetUnit, false)
@@ -324,10 +331,10 @@ func TestMidStrikeKnownProgressRowsKeepPhysicalCarrier(t *testing.T) {
 			e.AttackPhase, e.AttackCountdown = AttackCharging, 3
 		}
 		before := *e
-		if !w.beginManualCast(0, CastAt(1, 26, CellPoint{X: 6, Y: 3})) {
+		if !w.beginManualCast(0, CastAt(1, 26, CellPoint{X: 6, Y: 3}), false) {
 			t.Fatal("manual setter refused")
 		}
-		if e.AttackTarget != before.AttackTarget || e.AttackPhase != before.AttackPhase || e.AttackCountdown != before.AttackCountdown || e.Retreat != before.Retreat || e.PendingOrder.RowAdmitted == ready || len(w.bookCasts) != 0 {
+		if e.AttackTarget != before.AttackTarget || e.AttackPhase != before.AttackPhase || e.AttackCountdown != before.AttackCountdown || e.Retreat != before.Retreat || e.PendingOrder.RowAdmitted || len(w.bookCasts) != 0 {
 			t.Fatal("setter conflated row admission, retained progress and physical carrier", *e)
 		}
 		back := worldRoundTripForTest(t, w)
@@ -347,8 +354,13 @@ func TestMidStrikeKnownProgressRowsKeepPhysicalCarrier(t *testing.T) {
 			}
 			back = worldRoundTripForTest(t, w)
 		} else {
-			if !w.beginManualCast(0, CastAt(1, 26, CellPoint{X: 8, Y: 3})) || w.beginManualCast(0, CastAt(1, 26, CellPoint{X: -1, Y: 3})) || !w.entities[0].PendingOrder.RowAdmitted || w.entities[0].PendingOrder.X != 8 {
-				t.Fatal("admitted row replacement/refusal lost its requested operands")
+			if !w.beginManualCast(0, CastAt(1, 26, CellPoint{X: 8, Y: 3}), false) || w.beginManualCast(0, CastAt(1, 26, CellPoint{X: -1, Y: 3}), false) || w.entities[0].PendingOrder.X != 8 {
+				t.Fatal("row replacement/refusal lost its requested operands")
+			}
+			// One step installs the row and does nothing else (AI-489).
+			Step(w, nil)
+			if !w.entities[0].PendingOrder.RowAdmitted || len(w.bookCasts) != 0 {
+				t.Fatal("the unit's own step did not install the cast row")
 			}
 			back = worldRoundTripForTest(t, w)
 		}
@@ -379,7 +391,7 @@ func TestMidStrikeKnownProgressScrollPointerAndRowAdmission(t *testing.T) {
 		if !w.beginScroll(0, 0, 2, 0, 0, false) {
 			t.Fatal("scroll setter refused")
 		}
-		if e.PendingOrder.Kind != PendingScroll || e.PendingOrder.RowAdmitted == ready || e.AttackPhase != before.AttackPhase || e.AttackCountdown != before.AttackCountdown || e.Retreat != before.Retreat || e.WeaponSpell != 9 || len(w.scrollCasts) != 1 || w.scrollCasts[0].Started || w.carried[0][0].Count != 1 {
+		if e.PendingOrder.Kind != PendingScroll || e.PendingOrder.RowAdmitted || e.AttackPhase != before.AttackPhase || e.AttackCountdown != before.AttackCountdown || e.Retreat != before.Retreat || e.WeaponSpell != 9 || len(w.scrollCasts) != 1 || w.scrollCasts[0].Started || w.carried[0][0].Count != 1 {
 			t.Fatal("scroll pointer store conflated active Spell, progress and row admission")
 		}
 		back := worldRoundTripForTest(t, w)
@@ -397,8 +409,14 @@ func TestMidStrikeKnownProgressScrollPointerAndRowAdmission(t *testing.T) {
 			if !w.entities[0].PendingOrder.RowAdmitted || w.scrollCasts[0].Started || incomplete.entities[0].PendingOrder.RowAdmitted || incomplete.entities[0].Retreat.Progress != 1 || incomplete.scrollCasts[0].Started || w.entities[1].HP != 200 {
 				t.Fatal("completion-only control did not govern first scroll row admission")
 			}
-			back = worldRoundTripForTest(t, w)
+		} else {
+			// One step installs the row and does nothing else (AI-489).
+			Step(w, nil)
+			if !w.entities[0].PendingOrder.RowAdmitted || w.scrollCasts[0].Started {
+				t.Fatal("the unit's own step did not install the scroll row")
+			}
 		}
+		back = worldRoundTripForTest(t, w)
 		Step(w, nil)
 		Step(back, nil)
 		if w.Hash() != back.Hash() || len(w.scrollCasts) != 1 || !w.scrollCasts[0].Started || w.entities[0].PendingOrder.Kind != PendingNone || w.entities[1].HP != 200 || w.entities[0].WeaponSpell != 9 {
@@ -448,7 +466,7 @@ func TestMidStrikeRetreatReplacesQueuedCast(t *testing.T) {
 func TestMidStrikeRetreatReplacesQueuedPickup(t *testing.T) {
 	w := lcPlayerWorld(t)
 	w.sacks = []Sack{{X: 20, Y: 20, Gold: 500}}
-	Step(w, []Command{PickUp(1, CellPoint{X: 20, Y: 20})})
+	stepRead(w, []Command{PickUp(1, CellPoint{X: 20, Y: 20})})
 	if w.entities[0].PendingOrder.Kind != PendingPickup {
 		t.Fatal("pickup was not queued")
 	}
@@ -478,7 +496,7 @@ func TestMidStrikeImportedProgressOnIdleReadyBodyDoesNotBlockPickup(t *testing.T
 	if w.ActorOrderProgress(1) != 0 {
 		t.Fatal("idle ready body reports imported progress")
 	}
-	Step(w, []Command{PickUp(1, CellPoint{X: 20, Y: 20})})
+	stepRead(w, []Command{PickUp(1, CellPoint{X: 20, Y: 20})})
 	// The drained order meets the actor in the same step (SESS-283), and the
 	// taker already stands on the cell.
 	if e := w.entities[0]; e.PendingOrder.Kind != PendingNone || len(w.sacks) != 0 {

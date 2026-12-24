@@ -201,7 +201,7 @@ func TestSavedTactical1115RetreatScrollOwnership(t *testing.T) {
 		w := retreatScrollWorld1089(t, targetX)
 		savedTacticalRegistry(t, w, true)
 		originalItem := w.carried[0][0].Instance()
-		Step(w, []Command{{Kind: KindUseScroll, Entity: 1, X: 2}})
+		orderAndBegin(w, []Command{{Kind: KindUseScroll, Entity: 1, X: 2}})
 		Step(w, nil)
 		if len(w.scrollCasts) != 1 || w.scrollCasts[0].Started != started {
 			t.Fatal("fixture has the wrong scroll progress")

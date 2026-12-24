@@ -248,7 +248,10 @@ func TestZeroHealthGhostFallsForItsRowsDyingTime(t *testing.T) {
 				hit := cloneWorld(t, w)
 				a := &hit.entities[0]
 				a.AlwaysHits, a.DamageBase, a.Reach, a.AttackCharge = true, 4, 3, 1
-				Step(hit, []Command{Attack(a.ID, id)})
+				// A strike under way: the group pass takes a body from an
+				// attacker who has not begun (AI-374).
+				a.HasAttackTarget, a.AttackTarget, a.AttackPhase, a.AttackCountdown = true, id, AttackCharging, 2
+				Step(hit, nil)
 				Step(hit, nil)
 				victim, _ := hit.Entity(id)
 				if victim.HP >= 0 || victim.Defence != 36 || victim.Dwell != g.Dwell-2 {

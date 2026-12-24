@@ -163,7 +163,7 @@ func TestLaterOrderInTheStepReplacesTheWaitingCast(t *testing.T) {
 		t.Run(l.name, func(t *testing.T) {
 			w := stcWorld(t)
 			stcWalk(t, w)
-			Step(w, []Command{CastAt(stcMage, 26, CellPoint{X: 8, Y: 5})})
+			stepRead(w, []Command{CastAt(stcMage, 26, CellPoint{X: 8, Y: 5})})
 			if w.entities[0].PendingOrder.Kind != PendingCellCast {
 				t.Fatalf("the first cast did not wait: %+v", w.entities[0].PendingOrder)
 			}
@@ -172,7 +172,7 @@ func TestLaterOrderInTheStepReplacesTheWaitingCast(t *testing.T) {
 				if p := w.entities[0].PendingOrder; p.Kind != PendingActorCast || p.Spell != 18 {
 					t.Fatalf("the later cast did not replace the waiting one: %+v", p)
 				}
-			} else if p := w.entities[0].PendingOrder.Kind; p == PendingCellCast || p == PendingActorCast {
+			} else if p := w.entities[0].PendingOrder; p.IsCastRow() && (l.name != "cast approach" || p.X != l.cmd.X) {
 				t.Fatalf("the waiting cast survived the later %s: %+v", l.name, w.entities[0].PendingOrder)
 			}
 			mana := w.entities[0].Mana
@@ -257,7 +257,7 @@ func TestCastMidStepOfAPursuitCompletesTheStep(t *testing.T) {
 	for _, c := range []Command{Cast(stcMage, stcMage, 18), Cast(stcMage, stcEnemy, 1)} {
 		w := stcWorld(t)
 		w.entities[0].Reach = 2
-		Step(w, []Command{Attack(stcMage, stcEnemy)})
+		stepRead(w, []Command{Attack(stcMage, stcEnemy)})
 		for range 2 {
 			Step(w, nil)
 		}

@@ -88,9 +88,9 @@ func TestFireballComponentDivisionNativeCastContinuation(t *testing.T) {
 		if tick == 0 {
 			commands = []Command{{Kind: KindCastAt, Entity: 1, X: 10, Y: 10, Spell: 2}}
 		}
-		want := StepReported(w, commands)
+		want := stepReadReported(w, commands)
 		for i, back := range restored {
-			if got := StepReported(back, commands); !reflect.DeepEqual(got, want) || back.Hash() != w.Hash() {
+			if got := stepReadReported(back, commands); !reflect.DeepEqual(got, want) || back.Hash() != w.Hash() {
 				t.Fatalf("checkpoint %d diverged at tick %d", i, tick)
 			}
 		}

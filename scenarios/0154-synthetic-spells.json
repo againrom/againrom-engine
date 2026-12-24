@@ -25,13 +25,13 @@
     {"command": "assert_unit", "unit": "u57", "expect": {"alive": true, "hp_at_least": 40}},
 
     {"command": "order", "unit": "p0", "order": "cast", "target": "p1", "spell": 6},
-    {"command": "wait_ticks", "ticks": 8},
+    {"command": "wait_ticks", "ticks": 25},
     {"command": "assert_unit", "unit": "p1", "expect": {"hp_at_least": 59}},
     {"command": "assert_unit", "unit": "p0", "expect": {"mana_at_most": 40, "mana_at_least": 40}},
     {"command": "report", "name": "healed"},
 
     {"command": "order", "unit": "p2", "order": "cast", "target": "u57", "spell": 1},
-    {"command": "wait_ticks", "ticks": 8},
+    {"command": "wait_ticks", "ticks": 25},
     {"command": "assert_unit", "unit": "u57", "expect": {"hp_at_most": 36}},
     {"command": "assert_unit", "unit": "p2", "expect": {"mana_at_most": 47, "mana_at_least": 47}},
     {"command": "report", "name": "burned"},

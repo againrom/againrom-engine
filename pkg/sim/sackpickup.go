@@ -34,10 +34,12 @@ type SackPickup struct {
 }
 
 // pickupCollects is the Spell operand of CollectPickUp; pickupStoresIndex is
-// MapPickUp's.
+// MapPickUp's. pickupCollectsOn is a collect order's next search, which acts at
+// once: the pass that searched has read the order (R2-ENGINE-3745).
 const (
 	pickupCollects    uint16 = 1
 	pickupStoresIndex uint16 = 2
+	pickupCollectsOn  uint16 = 3
 )
 
 // SackPickupOutcome is how one pickup call ended.
@@ -62,7 +64,8 @@ const (
 
 // OrderSackPickup admits a pickup order: a sack stands at the cell and the
 // taker is a living actor on the map (ITEM-PICK-016). It answers the order,
-// which the driver queues beside any physical progress (AI-356).
+// which the driver queues beside any physical progress (AI-356) and the World
+// stores for the group pass (storeOrder).
 func (w *World) OrderSackPickup(taker EntityID, at CellPoint) (order Command, ok bool) {
 	if _, sack := w.groundSackAt(at.X, at.Y); !sack {
 		return order, false
@@ -200,7 +203,7 @@ func (w *World) stepSackPickup(i int, obs *castObs) (completed bool) {
 		w.cancelSackPickup(e.ID)
 		return completed
 	}
-	if w.stoneHeld(i) {
+	if w.stoneHeld(i) || e.PendingOrder.Stored {
 		return completed
 	}
 	if e.PendingOrder.Kind == PendingCollect {
@@ -279,6 +282,9 @@ func (w *World) collectAgain(i int, done PendingOrder, taken SackPickup) SackPic
 // CollectOrder states what a failed search does.
 func (w *World) collectNext(taken SackPickup) SackPickup {
 	taken.Order, taken.Next = w.CollectOrder(taken.Taker)
+	if taken.Order.Kind == KindPickUp {
+		taken.Order.Spell = pickupCollectsOn
+	}
 	return taken
 }
 

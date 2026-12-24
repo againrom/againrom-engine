@@ -53,7 +53,7 @@ func TestAWeaponBorneCastReplacesTheStrike(t *testing.T) {
 	victim := spEnt(2, 1, 0)
 	w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 
 	if hp := spAt(t, w, 2).HP; hp != 100-12 {
@@ -84,7 +84,7 @@ func TestANonCasterOrANoSpellWeaponStrikesNormally(t *testing.T) {
 	victim := spEnt(2, 1, 0)
 	w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 
 	if hp := spAt(t, w, 2).HP; hp != 100-40 {
@@ -116,7 +116,7 @@ func TestANoManaPoolFighterStrikesAndTakesTheWeaponsOwnRider(t *testing.T) {
 	victim := spEnt(2, 1, 0)
 	w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 
 	if hp := spAt(t, w, 2).HP; hp != 100-40-12 {
@@ -137,7 +137,7 @@ func TestAMageNeverTakesTheFightersRiderThroughItsOwnAttack(t *testing.T) {
 	victim := spEnt(2, 1, 0)
 	w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 
 	if p := spAt(t, w, 1).AttackPhase; p != AttackRelaxing {
@@ -182,7 +182,7 @@ func TestAWeaponSpellNamingNoLoadedRowStrikesNormally(t *testing.T) {
 	victim := spEnt(2, 1, 0)
 	w := spWorld(t, 1, table, caster, victim)
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 
 	if hp := spAt(t, w, 2).HP; hp != 100-40 {
@@ -243,7 +243,7 @@ func TestRepeatedReleasesKeepTheWeaponAndCastAtTheSamePower(t *testing.T) {
 	victim.HP, victim.MaxHP = 100000, 100000
 	w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 	afterFirst := 100000 - spAt(t, w, 2).HP
 	if afterFirst != 10 {
@@ -271,7 +271,7 @@ func TestAnEmptyManaPoolAndAnUnknownSpellStillCast(t *testing.T) {
 	victim := spEnt(2, 1, 0)
 	w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 
 	if hp := spAt(t, w, 2).HP; hp != 100-10 {
@@ -315,7 +315,7 @@ func TestWeaponSpellDivertReleasesAtWindupZero(t *testing.T) {
 					i := indexOfEntity(w.entities, 1)
 					w.entities[i].Facing = w.headingBetween(caster, victim)
 
-					Step(w, []Command{cbOrder(1, 2)})
+					stepRead(w, []Command{cbOrder(1, 2)})
 					if a := spAt(t, w, 1); a.AttackPhase != AttackCharging || a.AttackCountdown != 4+tc.extra {
 						t.Fatalf("fixture: cycle %v/%d, want AttackCharging/%d", a.AttackPhase, a.AttackCountdown, 4+tc.extra)
 					}
@@ -393,7 +393,7 @@ func TestWeaponCastWithoutLoadedSpellStrikesABlow(t *testing.T) {
 			victim := spEnt(2, 1, 0)
 			w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 
-			Step(w, []Command{cbOrder(1, 2)})
+			stepRead(w, []Command{cbOrder(1, 2)})
 			if p := spAt(t, w, 1).AttackPhase; p != AttackCasting {
 				t.Fatalf("fixture: phase is %v after the order, want AttackCasting", p)
 			}
@@ -435,7 +435,7 @@ func TestFR10sFiveRefusalsLeaveTheVictimUntouched(t *testing.T) {
 	run := func(t *testing.T, table []SpellRule, ents []Entity, order EntityID, wantHP int32) {
 		t.Helper()
 		w := spWorld(t, 1, table, ents...)
-		Step(w, []Command{cbOrder(1, order)})
+		stepRead(w, []Command{cbOrder(1, order)})
 		if p := spAt(t, w, 1).AttackPhase; p != AttackCasting {
 			t.Fatalf("fixture: phase is %v after the order, want AttackCasting", p)
 		}
@@ -458,7 +458,7 @@ func TestFR10sFiveRefusalsLeaveTheVictimUntouched(t *testing.T) {
 		victim := spEnt(2, 1, 0)
 		victim.HP = -9
 		w := spWorld(t, 1, []SpellRule{wpnRule(5, 5, 5)}, caster, victim)
-		Step(w, []Command{cbOrder(1, 2)})
+		stepRead(w, []Command{cbOrder(1, 2)})
 		vi := indexOfEntity(w.entities, 2)
 		w.entities[vi].HP, w.entities[vi].Decay = -10, DecayBones
 		Step(w, nil)
@@ -507,7 +507,7 @@ func TestANonDamagingRowNowReleasesThroughTheOrdinaryApply(t *testing.T) {
 	victim := spEnt(2, 1, 0)
 	w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 
 	if a := spAt(t, w, 2).Absorption; a != 5 {
@@ -530,7 +530,7 @@ func TestTargetsUnitDoesNotGateAWeaponRelease(t *testing.T) {
 	victim := spEnt(2, 1, 0)
 	w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 
 	if hp := spAt(t, w, 2).HP; hp != 100-10 {
@@ -584,7 +584,7 @@ func TestACasterItemPrismaticSprayFiresAtItsAimedTarget(t *testing.T) {
 	r := wpnRule(5, 5, 5)
 	r.ID = 14
 	w := spWorld(t, 1, []SpellRule{r}, wpnCaster(1, 0, 0, 14, 30, 2, 0), spEnt(2, 1, 0))
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 	Step(w, nil)
 	if hp := spAt(t, w, 2).HP; hp != 90 {
@@ -618,7 +618,7 @@ func TestTheFightersRiderStopsWhenThePhysicalBlowCrossesMinusTen(t *testing.T) {
 	bystander := spEnt(3, 1, 1)
 	w := spWorld(t, 1, []SpellRule{rule}, caster, victim, bystander)
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 
 	if hp := spAt(t, w, 2).HP; hp >= 0 {
@@ -651,8 +651,8 @@ func TestTheFightersRiderTrainsTheCurrentWeaponSkill(t *testing.T) {
 	withRider := build(1) // the weapon carries the row: the rider fires
 	noSpell := build(0)   // the weapon carries nothing: only the ordinary blow
 
-	Step(withRider, []Command{cbOrder(1, 2)})
-	Step(noSpell, []Command{cbOrder(1, 2)})
+	stepRead(withRider, []Command{cbOrder(1, 2)})
+	stepRead(noSpell, []Command{cbOrder(1, 2)})
 	Step(withRider, nil)
 	Step(noSpell, nil)
 
@@ -723,7 +723,7 @@ func TestARefusedReleaseTouchesNothingButTheAttackersOwnCycle(t *testing.T) {
 	victim := spEnt(2, 1, 0)
 	w := spWorld(t, 1, []SpellRule{r}, caster, victim)
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	if p := spAt(t, w, 1).AttackPhase; p != AttackCasting {
 		t.Fatalf("fixture: phase is %v after the order, want AttackCasting", p)
 	}
@@ -773,7 +773,7 @@ func TestAReleasedCastReproducesTheCommandedCastsArithmetic(t *testing.T) {
 	weaponCaster := wpnCaster(1, 0, 0, 1, 30, 1, 0)
 	weaponVictim := spEnt(2, 1, 0)
 	wWeapon := spWorld(t, 1, []SpellRule{rule}, weaponCaster, weaponVictim)
-	Step(wWeapon, []Command{cbOrder(1, 2)})
+	stepRead(wWeapon, []Command{cbOrder(1, 2)})
 	Step(wWeapon, nil)
 
 	commandedCaster := spMage(1, 0, 0, 60, 50, 20, 1<<1) // Mind 60: spellPower(60) = 30, the same power
@@ -812,7 +812,7 @@ func TestWeaponSpellDamageReportsTheLiveReleasesDamageInterval(t *testing.T) {
 		t.Fatal("WeaponSpellDamage fell back to the staff's unused physical 2-2 roll")
 	}
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 	if removed := int64(100 - spAt(t, w, 2).HP); removed != base {
 		t.Fatalf("live weapon-spell release removed %d, want the displayed interval's exact %d", removed, base)
@@ -827,7 +827,7 @@ func TestAWeaponBorneCastRoundTripsThroughTheByteForm(t *testing.T) {
 	victim := spEnt(2, 1, 0)
 	w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 	if e := spAt(t, w, 1); e.AttackPhase != AttackCasting || e.AttackCountdown == 0 {
 		t.Fatalf("fixture: the caster is meant to be caught mid-cast, phase %v countdown %d",
@@ -880,7 +880,7 @@ func TestAWeaponBorneReleaseTrainsFromDamageNotMana(t *testing.T) {
 	victim.Owner = 3
 	w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 
 	got := spAt(t, w, 1)

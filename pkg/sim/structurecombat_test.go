@@ -119,7 +119,7 @@ func TestStructureAttackApproachesRepeatsStopsAndRestores(t *testing.T) {
 	a.AttackCharge, a.Owner = 4, SelfSlot
 	s.Col, s.Width, s.Height = 8, 3, 2 // rectangle must not enlarge combat reach
 	w := structureCombatWorld(t, 0, a, s)
-	Step(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 0}})
+	stepRead(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 0}})
 	if e := w.entities[0]; !e.HasAttackTarget || e.AttackTargetKind != AttackTargetStructure || !e.HasTarget {
 		t.Fatalf("no structure pursuit: %+v", e)
 	}
@@ -196,7 +196,7 @@ func TestStructureAttackTaggedIdentityAndReplacement(t *testing.T) {
 	a, s := structureCombatActor(), structureCombatTarget()
 	a.AttackCharge = 5
 	w := structureCombatWorld(t, 0, a, s)
-	Step(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 0}})
+	stepRead(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 0}})
 	b, _ := w.MarshalBinary()
 	// 34-byte header, 3*16*16 terrain bytes, attack tag at record+48.
 	if b[0] != formatVersion || b[34+3*16*16+48] != 2 {
@@ -223,11 +223,11 @@ func TestStructureAttackTaggedIdentityAndReplacement(t *testing.T) {
 		t.Fatal("accepted absent structure target")
 	}
 	remaining := w.entities[0].AttackCountdown
-	Step(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 0}})
+	stepRead(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 0}})
 	if w.entities[0].AttackCountdown != remaining-1 {
 		t.Fatal("repeat order reset wind-up")
 	}
-	Step(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 99}})
+	stepRead(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 99}})
 	if w.entities[0].AttackTarget != 0 || !w.entities[0].HasAttackTarget {
 		t.Fatal("missing structure replaced order")
 	}
@@ -243,7 +243,7 @@ func TestStructureAttackTaggedIdentityAndReplacement(t *testing.T) {
 	if w.entities[0].HasAttackTarget || w.entities[0].AttackTargetKind != AttackTargetUnit {
 		t.Fatal("move retained structure order")
 	}
-	Step(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 0}, {Kind: KindKill, Entity: 0}})
+	stepRead(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 0}, {Kind: KindKill, Entity: 0}})
 	if w.entities[0].HasAttackTarget || w.entities[0].AttackTargetKind != AttackTargetUnit {
 		t.Fatal("dead attacker retained order")
 	}
@@ -278,7 +278,7 @@ func TestStructureAttackUsesSharedRangedCadence(t *testing.T) {
 	a.Reach, a.AttackCharge, a.AttackRelax = 5, 2, 1
 	s.Col, s.Field42, s.MaxHealth, s.Owner = 5, 1000, 1000, 2
 	w := structureCombatWorld(t, 0, a, s)
-	Step(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 0}})
+	stepRead(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 0}})
 	// Distance 3: (3*256+128)/200 = 4 flight ticks, plus charge 2; the load
 	// advance pays none of it.
 	if e := w.entities[0]; e.AttackPhase != AttackCharging || e.AttackCountdown != 6 {

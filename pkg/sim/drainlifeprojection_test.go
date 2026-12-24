@@ -56,7 +56,7 @@ func TestDrainLifeWeaponReleaseKeepsTransferResistanceAndTheWeaponRange(t *testi
 	victim.Protection = [5]int32{255, 255, 255, 255, 255}
 	victim.Resistance = [5]uint8{255, 255, 255, 255, 255}
 	w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 	// Pair 6/0 at power 30; the first game's Drain draws base+1 (MAGIC-302).
 	if gotCaster, gotVictim := spAt(t, w, 1), spAt(t, w, 2); gotCaster.HP != 57 || gotVictim.HP != 93 {
@@ -77,7 +77,7 @@ func TestDrainLifeWeaponReleaseKeepsTransferResistanceAndTheWeaponRange(t *testi
 			t.Fatalf("weapon range 5 at distance %d admission = %v, want %v", tc.x, got, tc.closed)
 		}
 		if !tc.closed {
-			Step(world, []Command{cbOrder(1, 2)})
+			stepRead(world, []Command{cbOrder(1, 2)})
 			if spAt(t, world, 2).HP != 100 || spAt(t, world, 1).HP != 50 {
 				t.Fatal("out-of-range target transferred health")
 			}

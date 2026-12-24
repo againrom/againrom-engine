@@ -23,7 +23,7 @@ func TestCadence1045PhysicalDistanceAndSchedulerTerms(t *testing.T) {
 	v := cbEnt(2, 4, 0)
 	v.Owner, v.HP, v.MaxHP = 2, 1<<20, 1<<20
 	w := cbWorld(t, 1045, a, v)
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	if got := cbAt(t, w, 2).HP; got != 1<<20 {
 		t.Fatalf("the ranged blow landed before its flight term: hp %d", got)
 	}
@@ -39,7 +39,7 @@ func TestCadence1045PhysicalDistanceAndSchedulerTerms(t *testing.T) {
 	}
 
 	adjacent := cbWorld(t, 1045, cbFighter(1, 0, 0, 1, 0), cbEnt(2, 1, 0))
-	Step(adjacent, []Command{cbOrder(1, 2)})
+	stepRead(adjacent, []Command{cbOrder(1, 2)})
 	Step(adjacent, nil)
 	first := cbAt(t, adjacent, 2).HP
 	for tick := 1; tick < 3; tick++ {
@@ -374,7 +374,7 @@ func TestCadence1045ActorDeathCancelsRecoveryResidue(t *testing.T) {
 
 	t.Run("physical", func(t *testing.T) {
 		w := cbWorld(t, 1045, cbFighter(1, 0, 0, 1, 12), cbEnt(2, 1, 0))
-		Step(w, []Command{cbOrder(1, 2)})
+		stepRead(w, []Command{cbOrder(1, 2)})
 		Step(w, nil)
 		if e := cbAt(t, w, 1); e.AttackPhase != AttackRelaxing {
 			t.Fatalf("physical action reached phase %d, want recovery", e.AttackPhase)
@@ -404,7 +404,7 @@ func TestCadence1045DeathClearsCastWaitFromEveryReleaseProducer(t *testing.T) {
 		{
 			name: "moving retained cast",
 			arm: func(w *World) {
-				Step(w, []Command{spCast(1, 2, 1)})
+				stepRead(w, []Command{spCast(1, 2, 1)})
 				Step(w, []Command{{Kind: KindMoveTo, Entity: 1, X: 0, Y: 8}})
 			},
 		},
@@ -445,7 +445,7 @@ func TestCadence1045PhysicalApplicationRechecksReach(t *testing.T) {
 
 func TestCadence1045PhysicalApplicationCancelsWhenTheTargetIsRemoved(t *testing.T) {
 	w := cbWorld(t, 1045, cbFighter(1, 0, 0, 3, 2), cbEnt(2, 1, 0))
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	w.entities = w.entities[:1]
 	for range 3 {
 		Step(w, nil)
@@ -460,7 +460,7 @@ func TestCadence1045TheStrikeCrossingMinusTenRunsItsCycleOut(t *testing.T) {
 	victim := cbEnt(3, 1, 0)
 	victim.HP, victim.MaxHP = 4, 4
 	w := cbWorld(t, 1045, cbFighter(1, 0, 0, 1, 20), cbFighter(2, 2, 0, 1, 20), victim)
-	Step(w, []Command{cbOrder(1, 3), cbOrder(2, 3)})
+	stepRead(w, []Command{cbOrder(1, 3), cbOrder(2, 3)})
 	Step(w, nil)
 	if got := cbAt(t, w, 3).HP; got != -16 {
 		t.Errorf("two ten-point strikes left target at %d, want -16", got)

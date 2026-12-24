@@ -157,7 +157,7 @@ func TestPrismaticSprayScrollReturnsToACasterKilledAfterItsFan(t *testing.T) {
 		rel := engRel(t, [3]uint32{1, 2, relationHostile}, [3]uint32{2, 1, relationHostile})
 		w := spellPowerGameWorld(t, second, 23, []SpellRule{spray}, rel, nil, caster, e1)
 		w.carried[0] = []ItemStack{StackItem(scrollItemAt(sprayID, 40), 1)}
-		Step(w, []Command{UseScroll(1, 0, 2)})
+		stepRead(w, []Command{UseScroll(1, 0, 2)})
 		for n := 0; n < 4 && len(w.scrollCasts) == 1 && !w.scrollCasts[0].FanPrepared; n++ {
 			Step(w, nil)
 		}

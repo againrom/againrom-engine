@@ -32,7 +32,7 @@ func prismaticWorld(t *testing.T, level int32, ents ...Entity) *World {
 // observation's ray cells and the queued deliveries' victims, in order.
 func prismaticCast(t *testing.T, w *World, primary EntityID) ([]CellPoint, []EntityID) {
 	t.Helper()
-	events := StepObserved(w, []Command{spCast(1, primary, 14)})
+	events := stepRead(w, []Command{spCast(1, primary, 14)})
 	var ids []EntityID
 	for _, d := range w.deliveries {
 		ids = append(ids, d.Target)

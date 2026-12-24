@@ -23,7 +23,7 @@ func riderPastCutoffWorld(t *testing.T, second bool, rule SpellRule) *World {
 	} else {
 		w = spWorld(t, 1, []SpellRule{rule}, caster, victim, bystander)
 	}
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	for k := 0; k < 100 && spAt(t, w, 2).HP == 5; k++ {
 		Step(w, nil)
 	}
@@ -70,7 +70,7 @@ func TestFirstGameFireBallWeaponFiresAfterABlowPastMinusTen(t *testing.T) {
 	victim := spEnt(2, 1, 0)
 	victim.Owner, victim.HP = 3, 5
 	xpWorld := spWorld(t, 1, []SpellRule{fire}, caster, victim)
-	Step(xpWorld, []Command{cbOrder(1, 2)})
+	stepRead(xpWorld, []Command{cbOrder(1, 2)})
 	Step(xpWorld, nil)
 	if hp := spAt(t, xpWorld, 2).HP; hp > -10 {
 		t.Fatalf("fixture: the victim is at %d, want -10 or below", hp)

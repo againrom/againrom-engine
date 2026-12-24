@@ -12,7 +12,7 @@ func TestDrainStaffTrainsFromVictimAmountBeforeHealing(t *testing.T) {
 		rule := SpellRule{ID: 11, School: 2, ManaCost: 100, MaxRange: 5,
 			DamageMin: 10, DamageMax: 10, TargetsUnit: true}
 		w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
-		Step(w, []Command{cbOrder(1, 2)})
+		stepRead(w, []Command{cbOrder(1, 2)})
 		Step(w, nil)
 		got := spAt(t, w, 1)
 		// Pair 10/0; the first game's Drain draws base+1, 11 (MAGIC-302).

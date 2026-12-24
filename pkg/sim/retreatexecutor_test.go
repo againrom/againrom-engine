@@ -520,7 +520,7 @@ func TestRetreatCastEndedInAnyWayLetsTheCasterFlee(t *testing.T) {
 			}
 			w.relations.Set(2, 3, 1)
 			w.relations.Set(3, 2, 1)
-			Step(w, cmds)
+			stepRead(w, cmds)
 			Step(w, []Command{GroupRetreat(1, 2, 91)})
 			if len(w.bookCasts) != 1 || w.entities[0].Retreat.Progress != 2 {
 				t.Fatalf("second=%t %s: no cast under Retreat: %+v", second, tc.name, w.entities[0].Retreat)

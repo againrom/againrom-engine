@@ -80,7 +80,7 @@ func TestFlightProducerOrdinaryRangedOrders(t *testing.T) {
 					if tick == 1 {
 						commands = []Command{command}
 					}
-					StepReported(w, commands)
+					stepReadReported(w, commands)
 					p, present := savedProjectileOf(w, 0)
 					if present && first == 0 {
 						first = tick

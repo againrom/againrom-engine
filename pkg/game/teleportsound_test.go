@@ -72,16 +72,20 @@ func teleportSoundWorld(t *testing.T, second, scroll, turn, queued bool, art sec
 	mw.projectiles = sbSheets()
 	mw.sched = [][]sim.Command{{cmd}}
 	if queued {
-		mw.sched = [][]sim.Command{{sim.CastAt(1, sim.SpellID(row), sim.CellPoint{X: 12, Y: 8})}, {cmd}}
+		// The scroll is ordered in the step after the cast begins.
+		mw.sched = make([][]sim.Command, 9)
+		mw.sched[0], mw.sched[8] = []sim.Command{sim.CastAt(1, sim.SpellID(row), sim.CellPoint{X: 12, Y: 8})}, []sim.Command{cmd}
 	}
 	return mw, int(delay)
 }
 
-// teleportSoundTicks answers the slots heard on each tick.
+// teleportSoundTicks answers the slots heard on each tick from the one in
+// which the order begins.
 func teleportSoundTicks(mw *mapWorld, n int) map[int][]int {
 	heard := map[int][]int{}
 	tick := 0
 	mw.semanticSound = func(_ string, slot int, _ uint32, _, _ image.Point) { heard[tick] = append(heard[tick], slot) }
+	tickToCastBegin(mw)
 	for ; tick < n; tick++ {
 		mw.tick()
 	}
@@ -161,7 +165,8 @@ func TestTeleportSoundCell(t *testing.T) {
 				e, _ := mw.entity(1)
 				got = append(got, heard{cell, image.Pt(int(e.X), int(e.Y))})
 			}
-			for i := 0; i < 30; i++ {
+			tickToCastBegin(mw)
+			for i := 0; i < 40; i++ {
 				mw.tick()
 			}
 			if len(got) == 0 {

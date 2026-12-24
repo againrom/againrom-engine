@@ -241,6 +241,8 @@ func releaseRescueMission1055(t *testing.T, f *FrontEnd, mission int, unitIDs []
 	for ticks := 0; ticks < 2048 && len(seenHeal) < len(targets); ticks++ {
 		var cmds []sim.Command
 		_, _, casting := ms.World.CastingSpell(caster)
+		mage, _ := ms.World.Entity(caster)
+		casting = casting || mage.PendingOrder.Kind != sim.PendingNone
 		for _, target := range targets {
 			// One click starts one cast. Reissuing every tick now deliberately
 			// replaces its wind-up under the owner's manual-priority rule.

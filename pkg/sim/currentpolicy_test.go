@@ -36,8 +36,8 @@ func TestCurrentSpellPolicyKeepsAdmissionAndOrdinaryBookAuthority(t *testing.T) 
 		if !ok || rule.Delivery != delivery || rule.EffectSpeed != 64 || rule.ManaCost != 7 || rule.MaxRange != 12 {
 			t.Fatal("ordinary book or current timing lost", rule)
 		}
-		Step(native, []Command{spCast(1, 2, 1)})
-		Step(cold, []Command{spCast(1, 2, 1)})
+		stepRead(native, []Command{spCast(1, 2, 1)})
+		stepRead(cold, []Command{spCast(1, 2, 1)})
 		if (native.entities[0].Mana == 93) != (delivery != 0) {
 			t.Fatal("admission fixture did not exercise delivery policy")
 		}

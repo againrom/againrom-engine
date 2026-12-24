@@ -63,8 +63,9 @@ func TestAComputerCasterFacesItsTargetWhenItsCastStarts(t *testing.T) {
 
 // castFacingManualHash is the first-game World hash after a player's unit
 // cast at a victim behind its caster. The cast facing gate left it as it was;
-// the shared draw order of a spell damage roll moved it.
-const castFacingManualHash = 0x62c3089e43806c47
+// the shared draw order of a spell damage roll and the installing step before
+// the wind-up (AI-489) moved it.
+const castFacingManualHash = 0x760220c42d36edfe
 
 // Control: a first-game player's cast at a unit behind it turns at admission
 // and releases facing it, and the run hashes as before.
@@ -77,7 +78,7 @@ func TestAFirstGamePlayerCastTurnsAsBefore(t *testing.T) {
 		if k == 0 {
 			c = cmds
 		}
-		StepObserved(w, c)
+		stepRead(w, c)
 	}
 	if e := w.entities[0]; e.Facing != w.headingBetween(e, w.entities[1]) {
 		t.Fatalf("facing %d, want %d", e.Facing, w.headingBetween(e, w.entities[1]))

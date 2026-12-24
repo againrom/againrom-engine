@@ -108,6 +108,7 @@ func runSecondTeleport(t *testing.T, mw *mapWorld, n int) []secondTeleportTick {
 	t.Helper()
 	var heard []int
 	mw.semanticSound = func(_ string, slot int, _ uint32, _, _ image.Point) { heard = append(heard, slot) }
+	tickToCastBegin(mw)
 	var out []secondTeleportTick
 	for range n {
 		heard = nil

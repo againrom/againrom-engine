@@ -122,7 +122,6 @@ and adds the new file to the table below.
 | `docs/divergences/accepted/rom1/saves-city.md` |
 | `docs/divergences/accepted/rom1/saves-original.md` |
 | `docs/divergences/accepted/rom1/saves.md` |
-| `docs/divergences/accepted/rom1/simulation.md` |
 | `docs/divergences/accepted/rom2/general.md` |
 | `docs/divergences/accepted/rom2/multiplayer.md` |
 | `docs/divergences/accepted/rom2/saves.md` |

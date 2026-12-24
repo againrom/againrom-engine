@@ -184,6 +184,7 @@ func TestReleaseMission101FireBallDestroysAndDrawsTheShippedSwitch(t *testing.T)
 	// A second explicit command is kept in wind-up so migration still carries
 	// a genuine production book record, without inventing paid legacy state.
 	live.attackOrCast(uint32(caster), 0, 2, 54, 54, true)
+	tickToInstalledCast(live, caster)
 	live.tick()
 	if spell, _, casting := live.world.CastingSpell(caster); !casting || spell != 2 {
 		t.Fatalf("migration fixture did not arm one Fire Ball: spell=%d casting=%v", spell, casting)

@@ -270,6 +270,8 @@ func TestARestoredWindUpCountsTheNativeSwingClockAndBuildsItsShotOnTheSameTick(t
 	shooter.HealthRegenPeriod, shooter.ManaRegenPeriod = 100, 100
 	native := shotWorld(t, units, set, nil, shooter, shotVictim(2, 5, 4))
 	native.strike(1, 2)
+	tickToOrderRead(native)
+	native.tick()
 	for native.swing[1] < 3 {
 		native.tick()
 	}

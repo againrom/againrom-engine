@@ -25,7 +25,7 @@ func TestHoldPressedDuringAChaseEndsThePursuit(t *testing.T) {
 	t.Parallel()
 
 	w := standWorld(t, swarmFighter(1, SelfSlot, 5, 10), swarmFighter(2, 3, 30, 10))
-	Step(w, []Command{Attack(1, 2)})
+	stepRead(w, []Command{Attack(1, 2)})
 	for range 4 {
 		Step(w, nil)
 	}
@@ -165,7 +165,7 @@ func TestHoldPressedInsideALoadedCycleIsAnsweredByTheNextEvaluation(t *testing.T
 	warrior := swarmFighter(1, SelfSlot, 5, 10)
 	warrior.AttackCharge, warrior.AttackRelax = scriptCycle*2, 1
 	w := standWorld(t, warrior, swarmFighter(2, 3, 6, 10))
-	Step(w, []Command{Attack(1, 2)})
+	stepRead(w, []Command{Attack(1, 2)})
 	for range 4 {
 		Step(w, nil)
 	}

@@ -52,7 +52,7 @@ func TestStoneCurseFreezesMovementAttackAndAnAdmittedCastUntilExpiry(t *testing.
 	}
 }
 
-func TestStoneCurseRejectsFreshPlayerAndGroupActions(t *testing.T) {
+func TestAStonedUnitKeepsTheLastOrderItIsGiven(t *testing.T) {
 	ents := []Entity{
 		{ID: 1, X: 2, Y: 2, HP: 100, MaxHP: 100, Owner: 1, Group: 7, Mind: 10, Mana: 50,
 			MaxMana: 50, KnownSpells: 1 << 1},

@@ -31,7 +31,7 @@ func TestAnAttackerFacesAnAdjacentVictim(t *testing.T) {
 			armed(1, 5, 5, start),
 			armed(2, 5+c.dx, 5+c.dy, 0),
 		})
-		Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
+		stepRead(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
 
 		a := w.Entities()[0]
 		if a.X != 5 || a.Y != 5 {
@@ -94,7 +94,7 @@ func TestAVictimOnTheAttackersOwnCellIsFacedNorthWest(t *testing.T) {
 		armed(1, 5, 5, mark),
 		armed(2, 5, 5, 0),
 	})
-	Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
+	stepRead(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
 	if got := w.Entities()[0].DesiredFacing; got != 224 {
 		t.Errorf("the attacker desires %d, want 224 toward a victim on its own cell", got)
 	}
@@ -108,7 +108,7 @@ func TestHealthAloneDoesNotEndOrBypassTheApproach(t *testing.T) {
 		armed(1, 5, 5, mark),
 		armed(2, 6, 5, 0),
 	})
-	Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}, {Kind: KindKill, Entity: 2}})
+	stepRead(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}, {Kind: KindKill, Entity: 2}})
 
 	a := w.Entities()[0]
 	if !a.HasAttackTarget {
@@ -148,8 +148,8 @@ func TestAFacingGatesNothing(t *testing.T) {
 	}
 	cmds := []Command{{Kind: KindAttack, Entity: 1, X: 2}}
 	for tick := 0; tick < 60; tick++ {
-		Step(a, cmds)
-		Step(b, cmds)
+		stepRead(a, cmds)
+		stepRead(b, cmds)
 		cmds = nil
 
 		ae, ar1, ar2 := masked(a)

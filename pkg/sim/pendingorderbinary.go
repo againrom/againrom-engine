@@ -15,10 +15,14 @@ const pendingCollectBit byte = 0x40
 // pendingSlotBit marks PendingOrder.Slotted; older forms hold it clear.
 const pendingSlotBit byte = 0x20
 
+// pendingStoredBit marks PendingOrder.Stored in a row's kind byte; older forms
+// hold it clear, so none of their orders waits.
+const pendingStoredBit byte = 0x80
+
 func (w *World) appendPendingOrders(b []byte) []byte {
 	count := 0
 	for _, e := range w.entities {
-		if e.PendingOrder.Kind != PendingNone {
+		if e.PendingOrder != (PendingOrder{}) {
 			count++
 		}
 	}
@@ -29,7 +33,7 @@ func (w *World) appendPendingOrders(b []byte) []byte {
 	b = binary.LittleEndian.AppendUint32(b, uint32(count))
 	for _, e := range w.entities {
 		p := e.PendingOrder
-		if p.Kind == PendingNone {
+		if p == (PendingOrder{}) {
 			continue
 		}
 		b = binary.LittleEndian.AppendUint32(b, uint32(e.ID))
@@ -46,7 +50,11 @@ func (w *World) appendPendingOrders(b []byte) []byte {
 		if p.Slotted {
 			state |= pendingSlotBit
 		}
-		b = append(b, p.Kind, state)
+		kind := p.Kind
+		if p.Stored {
+			kind |= pendingStoredBit
+		}
+		b = append(b, kind, state)
 		word := p.Spell
 		if p.Slotted {
 			word = p.Slot
@@ -89,7 +97,7 @@ func (w *World) unmarshalPendingOrders(data []byte, proof formProof) error {
 		if slotted {
 			spell, slot = 0, spell
 		}
-		p := PendingOrder{Kind: data[o+4], RowAdmitted: data[o+5]&0x80 != 0, Collect: data[o+5]&pendingCollectBit != 0, Slot: slot, Slotted: slotted, Spell: spell, Target: EntityID(binary.LittleEndian.Uint32(data[o+8:])), X: int32(binary.LittleEndian.Uint32(data[o+12:])), Y: int32(binary.LittleEndian.Uint32(data[o+16:]))}
+		p := PendingOrder{Kind: data[o+4] &^ pendingStoredBit, Stored: data[o+4]&pendingStoredBit != 0, RowAdmitted: data[o+5]&0x80 != 0, Collect: data[o+5]&pendingCollectBit != 0, Slot: slot, Slotted: slotted, Spell: spell, Target: EntityID(binary.LittleEndian.Uint32(data[o+8:])), X: int32(binary.LittleEndian.Uint32(data[o+12:])), Y: int32(binary.LittleEndian.Uint32(data[o+16:]))}
 		next.entities[i].PendingOrder = p
 		if state := data[o+5] &^ (0x80 | pendingCollectBit | pendingSlotBit); state != 0 {
 			if !next.entities[i].Retreat.Known || !actorStateDefined(state-1) {

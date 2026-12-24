@@ -100,7 +100,7 @@ func TestAttackWaitsUntilTheAttackerFacesItsVictim(t *testing.T) {
 	a.AttackCharge, a.AttackRelax, a.AlwaysHits, a.DamageBase = 1, 0, true, 7
 	v := turnActor(2, 5, 4, facingOfDir(0), 0)
 	w := mustWorld(t, 1, Bounds{Width: 10, Height: 10}, []Entity{a, v})
-	Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
+	orderAndBegin(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
 	if got := w.entities[0]; got.TurnRemaining != 4 || got.AttackPhase != AttackReady {
 		t.Fatalf("attack admission = %+v, want four-tick turn and ready cycle", got)
 	}
@@ -142,7 +142,7 @@ func TestWithdrawalTurnsAwayBeforeMovingAndTurnsBackBeforeAttacking(t *testing.T
 
 	// Re-engaging the eastern hostile replaces the retreat. Approach owns the
 	// second physical reverse and the attack cycle remains ready until it ends.
-	Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
+	stepRead(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
 	got := w.entities[0]
 	if got.DesiredFacing != facingOfDir(2) || !got.Turning() || got.AttackPhase != AttackReady {
 		t.Fatalf("re-engage did not begin with an east turn: %+v", got)
@@ -156,7 +156,7 @@ func TestBookWindupDoesNotAdvanceWhileTheCasterTurns(t *testing.T) {
 	caster.Facing, caster.DesiredFacing, caster.RotationSpeed, caster.AttackCharge = facingOfDir(6), facingOfDir(6), 32, 4
 	target := spEnt(2, 5, 4)
 	w := spWorld(t, 1, []SpellRule{spell}, caster, target)
-	Step(w, []Command{spCast(1, 2, 1)})
+	stepRead(w, []Command{spCast(1, 2, 1)})
 	// castWindupTicks floors at castPeriod (8): the caster's AttackCharge of 4
 	// is below that floor, so wind-up starts at 8 while the turn starts at the
 	// independently derived 4-tick arc.

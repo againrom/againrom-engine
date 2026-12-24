@@ -27,7 +27,7 @@ func dpBoundEnts(domain Domain, blow int32) []Entity {
 
 func dpAttack(w *World) {
 	scriptTicks(w, scriptCycle, nil)
-	Step(w, []Command{Attack(dpFighter, dpVictim)})
+	stepRead(w, []Command{Attack(dpFighter, dpVictim)})
 }
 
 func dpUntilGone(t *testing.T, w *World, limit int) {

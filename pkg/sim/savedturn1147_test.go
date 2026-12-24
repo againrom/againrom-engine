@@ -137,7 +137,7 @@ func TestManualTeleportInterruptsSavedTurn1147(t *testing.T) {
 	m.Mover[0], m.Mover[1], m.Mover[10], m.Mover[0xa0] = 0, 128, 16, 1
 	w.entities[0].Facing = 0
 	w.entities[0].clearTurn()
-	Step(w, []Command{{Kind: KindCastAt, Entity: 1, Spell: 26, X: 7, Y: 5}})
+	orderAndBegin(w, []Command{{Kind: KindCastAt, Entity: 1, Spell: 26, X: 7, Y: 5}})
 	if w.ActorMotionActive(1) || w.motionFor(1).Current || len(w.bookCasts) != 1 {
 		t.Fatal("saved turn prevented manual Teleport")
 	}

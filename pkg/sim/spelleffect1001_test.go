@@ -534,7 +534,7 @@ func TestHealThatBecomesUnneededDuringWindupStillReleasesAndPays(t *testing.T) {
 	target := spEnt(2, 2, 1)
 	target.HP = 50
 	w := hlWorld(t, 22, Relations{}, []SpellRule{hlHeal()}, caster, target)
-	Step(w, []Command{spCast(1, 2, 6)})
+	stepRead(w, []Command{spCast(1, 2, 6)})
 	w.entities[1].HP = w.entities[1].MaxHP
 	var events int
 	for range castPeriod {

@@ -100,7 +100,7 @@ func TestACastBehindAClosedPassageIsCastOnceItOpens(t *testing.T) {
 				step(command)
 				refused := func() bool {
 					c, ok := refusedCastBook(w)
-					if !ok && castOrderEntity(w, 1).PendingOrder.Kind != sim.PendingActorCast {
+					if !ok && !castOrderEntity(w, 1).PendingOrder.IsCastRow() {
 						t.Fatal("the closed passage ended the cast order")
 					}
 					return c.Phase == sim.BookPhaseRefused

@@ -15,21 +15,22 @@ import (
 
 // flightWitnessDigests: per game and launch family, the digest of every
 // tick's records, hash, drivers, SAV rows, trails and looks, as the window
-// producers built them.
+// producers built them. The runs begin with the read of the order, up to
+// sixteen steps after the click (SESS-283).
 var flightWitnessDigests = map[string]string{
-	"first/shot":              "44666ed827dc93df",
-	"first/book":              "678cd0d075ddcbd5",
-	"first/staff":             "1a01c20510b3177f",
-	"first/staged":            "7ba33fbb356f8484",
-	"first/fire-ball":         "5357d4e2e20be113",
+	"first/shot":              "25972b68131cd5c3",
+	"first/book":              "e6de1f74691028b4",
+	"first/staff":             "30e020cd52bbb066",
+	"first/staged":            "2501ddbc3fa8b2f6",
+	"first/fire-ball":         "05e43c81b69b6fc3",
 	"first/client-lightning":  "db906fa2bee726b4",
 	"first/client-chain":      "e01c0733c5e9110e",
 	"first/teleport-moved":    "7ff5ce3416cdf8cd",
-	"second/shot":             "5f4624009b592e11",
-	"second/book":             "683b340bb3d3b3ac",
-	"second/staff":            "41268450f514acc9",
-	"second/staged":           "0bb20dbe92b04f5a",
-	"second/fire-ball":        "b63118e09c990e4e",
+	"second/shot":             "302a8f0f94c70ddb",
+	"second/book":             "1633f771a3dfff8b",
+	"second/staff":            "25f5e59354f792c8",
+	"second/staged":           "b4b46cb091ec4c72",
+	"second/fire-ball":        "42d885784287fa98",
 	"second/client-lightning": "080d9a1dca05f128",
 	"second/client-chain":     "85b5fe773c689621",
 	"second/teleport-moved":   "4aed8eb673881141",
@@ -167,13 +168,16 @@ func flightWitnessRun(t *testing.T, second bool, family string) (string, int) {
 	switch family {
 	case "shot", "staff":
 		mw.strike(1, 2)
+		tickUntilOrderRead(mw, 1)
 	case "staged":
 		mw.castAt(1, 1, uint32(spell))
+		tickUntilOrderRead(mw, 1)
 	case "client-lightning", "client-chain":
 		mw.enqueue(1, 15, 14)
 	case "teleport-moved":
 	default:
 		mw.castAt(1, 2, uint32(spell))
+		tickUntilOrderRead(mw, 1)
 	}
 	h := fnv.New64a()
 	most := 0

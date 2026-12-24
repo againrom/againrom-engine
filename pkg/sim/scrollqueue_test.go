@@ -60,8 +60,8 @@ func TestScrollQueueTwoTeleportsBothCast(t *testing.T) {
 	scrollQueueGames(t, func(t *testing.T, second bool) {
 		w := scrollQueueWorld(t, second, 2)
 		first, next := CellPoint{X: 6, Y: 5}, CellPoint{X: 8, Y: 7}
-		Step(w, []Command{UseScrollAt(1, 0, first)})
-		Step(w, []Command{UseScrollAt(1, 0, next)})
+		stepRead(w, []Command{UseScrollAt(1, 0, first)})
+		stepRead(w, []Command{UseScrollAt(1, 0, next)})
 		if scrollQueuedCount(w) != 1 || len(w.scrollCasts) != 2 || w.scrollCasts[0].Queued {
 			t.Fatalf("second scroll not queued behind the first: %+v", w.scrollCasts)
 		}
@@ -134,11 +134,11 @@ func TestScrollQueueWaitsBehindBookWindUp(t *testing.T) {
 	scrollQueueGames(t, func(t *testing.T, second bool) {
 		w := scrollQueueWorld(t, second, 1)
 		target := CellPoint{X: 6, Y: 5}
-		Step(w, []Command{Cast(1, 2, 1)})
+		stepRead(w, []Command{Cast(1, 2, 1)})
 		if !w.orderStateAt(0).charging() {
 			t.Fatal("no wind-up to wait behind")
 		}
-		Step(w, []Command{UseScrollAt(1, 0, target)})
+		stepRead(w, []Command{UseScrollAt(1, 0, target)})
 		if scrollQueuedCount(w) != 1 || !w.orderStateAt(0).charging() || teleportStack(w) != 0 {
 			t.Fatalf("scroll did not wait: casts %+v book %+v", w.scrollCasts, w.bookCasts)
 		}
@@ -214,8 +214,8 @@ func TestScrollQueueThirdReplacesWaitingAndSaves(t *testing.T) {
 		w := scrollQueueWorld(t, second, 3)
 		a, b := CellPoint{X: 6, Y: 5}, CellPoint{X: 8, Y: 7}
 		w.entities[0].CastWait = 200
-		Step(w, []Command{UseScrollAt(1, 0, a)})
-		Step(w, []Command{UseScrollAt(1, 0, b)})
+		stepRead(w, []Command{UseScrollAt(1, 0, a)})
+		stepRead(w, []Command{UseScrollAt(1, 0, b)})
 		if scrollQueuedCount(w) != 1 || len(w.scrollCasts) != 1 || w.scrollCasts[0].X != b.X || w.scrollCasts[0].Y != b.Y || teleportStack(w) != 2 {
 			t.Fatalf("waiting scroll not replaced: casts %+v pack %+v", w.scrollCasts, w.carried[0])
 		}
@@ -224,9 +224,9 @@ func TestScrollQueueThirdReplacesWaitingAndSaves(t *testing.T) {
 		// reads in one wind-up are Unknown in R2-ENGINE-3587 and compose the
 		// same way).
 		h := scrollQueueWorld(t, second, 3)
-		Step(h, []Command{UseScrollAt(1, 0, a)})
-		Step(h, []Command{UseScrollAt(1, 0, b)})
-		Step(h, []Command{UseScrollAt(1, 0, CellPoint{X: 9, Y: 9})})
+		stepRead(h, []Command{UseScrollAt(1, 0, a)})
+		stepRead(h, []Command{UseScrollAt(1, 0, b)})
+		stepRead(h, []Command{UseScrollAt(1, 0, CellPoint{X: 9, Y: 9})})
 		if len(h.scrollCasts) != 2 || teleportStack(h) != 0 {
 			t.Fatalf("third read: pack %d, want 0; casts %+v", teleportStack(h), h.scrollCasts)
 		}

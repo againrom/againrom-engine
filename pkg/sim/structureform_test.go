@@ -30,7 +30,7 @@ func TestStructureAttackStaticFootprintAndUnreachableStop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	Step(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 0}})
+	stepRead(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 0}})
 	for n := 0; n < 1000 && w.structures[0].Field42 == 100; n++ {
 		Step(w, nil)
 	}
@@ -48,7 +48,7 @@ func TestStructureAttackStaticFootprintAndUnreachableStop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	Step(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 0}})
+	stepRead(w, []Command{{Kind: KindAttackStructure, Entity: 0, X: 0}})
 	if w.entities[0].HasAttackTarget || w.entities[0].HasTarget {
 		t.Fatal("unreachable structure left a spinning order")
 	}

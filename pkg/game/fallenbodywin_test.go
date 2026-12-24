@@ -15,7 +15,8 @@ import (
 // first pass and wins once the hero (1) stands within two cells of (40,40).
 // Companions 2 and 3 walked in with the hero; a sack beside the hero holds a
 // mace and one beside 3 a bow. Every actor has an original Humans row's
-// eight-tick dying time. The hero fights unarmed, so his recovery holds no
+// eight-tick dying time, but 2 a longer one: the order at the villager waits up
+// to sixteen steps while he lies. The hero fights unarmed, so his recovery holds no
 // weapon penalty and each blow lands for exactly 30: 2 and the villager at
 // health 20 fall to -10 and 3 at health 30 falls to 0.
 func fallenBodyWinMission(t *testing.T) (*Mission, *mapWorld, *mapload.Table) {
@@ -40,7 +41,7 @@ func fallenBodyWinMission(t *testing.T) (*Mission, *mapWorld, *mapload.Table) {
 	}
 	hero := fallenHeroEntity(1, 30, 30, 8)
 	hero.Reach, hero.DamageBase, hero.AlwaysHits, hero.AttackCharge, hero.AttackRelax = 1, 30, true, 1, 1
-	first := fallenHeroEntity(2, 40, 42, 8)
+	first := fallenHeroEntity(2, 40, 42, 32)
 	first.HP, first.MaxHP = 20, 20
 	second := fallenHeroEntity(3, 41, 42, 8)
 	second.HP, second.MaxHP = 30, 30

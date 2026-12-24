@@ -17,7 +17,7 @@ func holdStrikeCastWorld(t *testing.T, cellCast bool) *World {
 	if cellCast {
 		cmd = CastAt(1, 26, CellPoint{X: 6, Y: 3})
 	}
-	Step(w, []Command{cmd})
+	stepRead(w, []Command{cmd})
 	if w.entities[0].PendingOrder.Kind < PendingActorCast {
 		t.Fatal("fixture: cast was not queued behind the loaded strike")
 	}
@@ -62,7 +62,7 @@ func TestHoldStrikeReplacesQueuedPickupAndRelease(t *testing.T) {
 		w := lcPlayerWorld(t)
 		w.sacks = []Sack{{X: 20, Y: 20, Gold: 500}}
 		if kind == PendingPickup {
-			Step(w, []Command{PickUp(1, CellPoint{X: 20, Y: 20})})
+			stepRead(w, []Command{PickUp(1, CellPoint{X: 20, Y: 20})})
 		} else {
 			w.releaseAttack(0)
 		}

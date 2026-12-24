@@ -47,7 +47,7 @@ func lcPlayerWorld(t *testing.T, extra ...Entity) *World {
 	rel := engRel(t, [3]uint32{SelfSlot, 2, relationHostile}, [3]uint32{2, SelfSlot, 2})
 	ents := append([]Entity{lcArcher(lcArcherID, SelfSlot, 20, 20), lcVictim(lcVictimID, 2, 24, 20)}, extra...)
 	w := engWorld(t, rel, ents...)
-	Step(w, []Command{Attack(lcArcherID, lcVictimID)})
+	stepRead(w, []Command{Attack(lcArcherID, lcVictimID)})
 	lcRequireLoaded(t, w, lcArcherID, lcVictimID)
 	return w
 }
@@ -143,7 +143,7 @@ func TestAMoveOrderWaitsBehindALoadedAttackCycle(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := lcPlayerWorld(t)
-			Step(w, []Command{tc.order})
+			stepRead(w, []Command{tc.order})
 			lcHold(t, w, lcArcherID, lcVictimID, 20, 20, dest.X, dest.Y)
 			if tc.walks {
 				lcResolve(t, w, lcArcherID, lcVictimID)
@@ -161,7 +161,7 @@ func TestAGroupMoveKeepsEachMembersLoadedCycleAndMovesTheRest(t *testing.T) {
 	companion := lcArcher(3, SelfSlot, 20, 22)
 	w := lcPlayerWorld(t, companion)
 	dest := CellPoint{X: 17, Y: 21}
-	Step(w, []Command{
+	stepRead(w, []Command{
 		GroupMoveTo(lcArcherID, dest, 1),
 		GroupMoveTo(3, dest, 1),
 	})
@@ -334,7 +334,7 @@ func TestAnAttackOrderOnAnotherVictimKeepsTheLoadedCycle(t *testing.T) {
 	firstHP, secondHP := laEnt(t, w, lcVictimID).HP, laEnt(t, w, second).HP
 	control := worldRoundTripForTest(t, w)
 	Step(control, nil)
-	Step(w, []Command{Attack(lcArcherID, second)})
+	stepRead(w, []Command{Attack(lcArcherID, second)})
 	before := laEnt(t, control, lcArcherID)
 	if e := laEnt(t, w, lcArcherID); !e.HasAttackTarget || e.AttackTarget != lcVictimID || e.AttackPhase != before.AttackPhase || e.AttackCountdown != before.AttackCountdown {
 		t.Fatalf("command replaced the active cycle: target=%d phase=%d countdown=%d; control=%d/%d/%d", e.AttackTarget, e.AttackPhase, e.AttackCountdown, before.AttackTarget, before.AttackPhase, before.AttackCountdown)

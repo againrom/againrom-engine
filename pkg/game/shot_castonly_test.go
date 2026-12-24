@@ -41,6 +41,7 @@ func TestABookCastWithNoAttackTargetDrawsNoShotMarker(t *testing.T) {
 func TestAGenuineAttackerStillDrawsAShotMarker(t *testing.T) {
 	mw := swingWorld(t, swingAnimDesc(), shotUnit(0, 7, 4, 1), shotUnit(1, 4, 4, 3))
 	mw.strike(1, 0)
+	tickToOrderRead(mw)
 	for i := 0; i < 4; i++ {
 		mw.tick()
 	}

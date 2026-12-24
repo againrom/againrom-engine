@@ -42,7 +42,7 @@ func teleportRangeWorld(t *testing.T, width int32, maxRange uint8, mind, schoolS
 }
 
 func runCellCast(w *World, x, y int32, spell uint16) {
-	Step(w, []Command{{Kind: KindCastAt, Entity: 1, X: x, Y: y, Spell: spell}})
+	stepRead(w, []Command{{Kind: KindCastAt, Entity: 1, X: x, Y: y, Spell: spell}})
 	finishCellCast(w)
 }
 
@@ -130,8 +130,8 @@ func TestTeleportUsesTheWholeConfiguredAndPowerScaledRange(t *testing.T) {
 			if r := beyond.BookSpellCellRefusal(1, tc.oneBeyondX, 3, 26); r != "cell out of range" {
 				t.Fatalf("one cell beyond range refusal = %q, want range refusal", r)
 			}
-			Step(beyond, []Command{CastAt(1, 26, CellPoint{X: tc.oneBeyondX, Y: 3})})
-			for n := 0; n < 600 && len(beyond.bookCasts) != 0; n++ {
+			stepRead(beyond, []Command{CastAt(1, 26, CellPoint{X: tc.oneBeyondX, Y: 3})})
+			for n := 0; n < 600 && (len(beyond.bookCasts) != 0 || beyond.entities[0].PendingOrder.IsCastRow()); n++ {
 				Step(beyond, nil)
 			}
 			got = spAt(t, beyond, 1)
@@ -149,7 +149,7 @@ func TestTeleportReleaseDoesNotRequireSightThatWasLostDuringWindup(t *testing.T)
 	if !w.actorSees(0, cell{x: targetX, y: targetY}) {
 		t.Fatal("target must be visible when the cast is admitted")
 	}
-	Step(w, []Command{{Kind: KindCastAt, Entity: 1, X: targetX, Y: targetY, Spell: 26}})
+	stepRead(w, []Command{{Kind: KindCastAt, Entity: 1, X: targetX, Y: targetY, Spell: 26}})
 	if len(w.bookCasts) != 1 {
 		t.Fatalf("admission queued %d casts, want one wind-up", len(w.bookCasts))
 	}
@@ -168,7 +168,7 @@ func TestTeleportReleaseDoesNotRequireSightThatWasLostDuringWindup(t *testing.T)
 func TestTeleportReleaseRechecksAOnceOpenDestination(t *testing.T) {
 	w := teleportHiddenWorld(t, -1)
 	const targetX, targetY = int32(35), int32(3)
-	Step(w, []Command{{Kind: KindCastAt, Entity: 1, X: targetX, Y: targetY, Spell: 26}})
+	stepRead(w, []Command{{Kind: KindCastAt, Entity: 1, X: targetX, Y: targetY, Spell: 26}})
 	if len(w.bookCasts) != 1 {
 		t.Fatalf("admission queued %d casts, want one wind-up", len(w.bookCasts))
 	}
@@ -190,7 +190,7 @@ func TestTeleportReleaseRechecksAOnceOpenDestination(t *testing.T) {
 func TestOutOfRangeTeleportWalksTowardTheCellAndCastsInRange(t *testing.T) {
 	w := teleportRangeWorld(t, 120, 8, 30, 0)
 	const farX = int32(60) // range 8 plus power/3; the caster stands at x=2
-	Step(w, []Command{CastAt(1, 26, CellPoint{X: farX, Y: 3})})
+	stepRead(w, []Command{CastAt(1, 26, CellPoint{X: farX, Y: 3})})
 	start := spAt(t, w, 1)
 	if start.Mana != 200 || len(w.bookCasts) != 1 {
 		t.Fatalf("an out-of-range order paid %d mana or queued %d casts before walking", 200-start.Mana, len(w.bookCasts))
@@ -201,7 +201,7 @@ func TestOutOfRangeTeleportWalksTowardTheCellAndCastsInRange(t *testing.T) {
 	if got := spAt(t, w, 1); got.X <= start.X || got.Mana != 200 {
 		t.Fatalf("after 20 ticks the caster stands at x=%d with %d mana, want a walk toward the cell and no payment yet", got.X, got.Mana)
 	}
-	for n := 0; n < 3000 && len(w.bookCasts) != 0; n++ {
+	for n := 0; n < 3000 && (len(w.bookCasts) != 0 || w.entities[0].PendingOrder.IsCastRow()); n++ {
 		Step(w, nil)
 	}
 	if got := spAt(t, w, 1); got.X != farX || got.Y != 3 || got.Mana != 140 {

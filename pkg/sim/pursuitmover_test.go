@@ -10,7 +10,7 @@ import (
 // (SAV-1465).
 func TestThePursuitSearchTravelsInTheMoverBytes(t *testing.T) {
 	w := pursuitLine(t, 14)
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 	e := cbAt(t, w, 1)
 	if !e.Pursuit.Held {
@@ -58,7 +58,7 @@ func TestThePursuitSearchTravelsInTheMoverBytes(t *testing.T) {
 // changed search rewrites both (SAV-1465, AI-415).
 func TestAMoverHoldingTheSearchKeepsItsUncarriedWords(t *testing.T) {
 	w := pursuitLine(t, 14)
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 	e := cbAt(t, w, 1)
 	if !e.Pursuit.Held {

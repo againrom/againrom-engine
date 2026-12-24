@@ -77,7 +77,7 @@ func TestMaskBookCreatureCastsSlow(t *testing.T) {
 	var book sim.Spellbook
 	var skill [6]int32
 	b.add(0x63, 1, params, tab, &known, &book, &skill)
-	mage := sim.Entity{ID: 7, X: 3, Y: 3, HP: 10, MaxHP: 10, Mana: 20, MaxMana: 20, Book: book, KnownSpells: known}
+	mage := sim.Entity{ID: 7, Owner: sim.SelfSlot, X: 3, Y: 3, HP: 10, MaxHP: 10, Mana: 20, MaxMana: 20, Book: book, KnownSpells: known}
 	s, err := sim.NewROM2Script(nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -89,10 +89,8 @@ func TestMaskBookCreatureCastsSlow(t *testing.T) {
 	if why := w.BookSpellRefusal(7, 7, 29); why != "" {
 		t.Fatalf("Slow from the mask's book is refused: %s", why)
 	}
-	for range 40 {
-		if len(w.ActiveEffects()) == 0 {
-			sim.Step(w, []sim.Command{sim.Cast(7, 7, 29)})
-		}
+	sim.Step(w, []sim.Command{sim.Cast(7, 7, 29)})
+	for n := 0; n < 60 && len(w.ActiveEffects()) == 0; n++ {
 		sim.Step(w, nil)
 	}
 	if !slices.ContainsFunc(w.ActiveEffects(), func(e sim.ActiveEffect) bool { return e.Spell == 29 }) {

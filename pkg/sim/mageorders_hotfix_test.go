@@ -101,11 +101,11 @@ func TestAnAttackOrderIsTakenOnEveryTickOfAnArmedMagesCycle(t *testing.T) {
 func TestAnAttackOrderGivenDuringAWindUpWaitsForTheCast(t *testing.T) {
 	w := moWorld(t, 0)
 	mana := moMageEntity(w).Mana
-	Step(w, []Command{Cast(moMage, moMage, 18)})
+	stepRead(w, []Command{Cast(moMage, moMage, 18)})
 	if _, pending := w.bookCastIndex(moMage); !pending {
 		t.Fatal("the fixture admitted no cast")
 	}
-	Step(w, []Command{Attack(moMage, moFar)})
+	stepRead(w, []Command{Attack(moMage, moFar)})
 	m := moMageEntity(w)
 	if !m.HasAttackTarget || m.AttackTarget != moFar || m.ActorState != actorStateEngage {
 		t.Fatalf("the order was not taken beside the cast: victim %v/%d state %d", m.HasAttackTarget, m.AttackTarget, m.ActorState)
@@ -138,7 +138,7 @@ func TestASelfCastDuringAnOrderedAttackInterruptsCastsAndResumes(t *testing.T) {
 	}{{"unarmed", 0}, {"armed", 1}} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := moWorld(t, tc.auto)
-			Step(w, []Command{Attack(moMage, moFar)})
+			stepRead(w, []Command{Attack(moMage, moFar)})
 			for range 20 {
 				Step(w, nil)
 			}
@@ -146,7 +146,7 @@ func TestASelfCastDuringAnOrderedAttackInterruptsCastsAndResumes(t *testing.T) {
 				t.Fatal("the fixture never began the fight")
 			}
 
-			Step(w, []Command{Cast(moMage, moMage, 18)})
+			stepRead(w, []Command{Cast(moMage, moMage, 18)})
 			m := moMageEntity(w)
 			if _, pending := w.bookCastIndex(moMage); !pending {
 				t.Fatal("the self-cast was not admitted")

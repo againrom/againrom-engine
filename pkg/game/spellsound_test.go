@@ -174,6 +174,7 @@ func TestBookAnimationSoundDropsWhenTheCasterDiesBeforeAttackDelay(t *testing.T)
 		{Kind: sim.KindCastAt, Entity: 1, X: 12, Y: 8, Spell: 2},
 	}}
 
+	tickToCastBegin(mw)
 	for range 3 {
 		mw.tick()
 	}
@@ -216,6 +217,7 @@ func TestACastInsideALiveRunIsDropped(t *testing.T) {
 		KnownSpells: 1 << 2, AttackCharge: 12, AttackRelax: 4, ScanRange: 30, RotationSpeed: 1},
 		sim.SpellRule{ID: 2, ManaCost: 3, School: 1, MaxRange: 20, Area: true, Distribution: 3, Radius: 1})
 	mw.sched = [][]sim.Command{{sim.CastAt(1, 2, sim.CellPoint{X: 8, Y: 12})}}
+	tickToCastBegin(mw)
 	mw.tick()
 	if e, _ := mw.entity(1); !e.Turning() {
 		t.Fatal("fixture: the caster does not turn")
@@ -248,6 +250,7 @@ func TestALoadedCastRunKeepsItsPlace(t *testing.T) {
 			mw := spellSoundFireBallWorld(t, 50)
 			mw.sounds[1] = UnitSound{AttackDelay: delay}
 			mw.sched = [][]sim.Command{{sim.CastAt(1, 2, sim.CellPoint{X: 12, Y: 8})}}
+			tickToCastBegin(mw)
 			for range 5 {
 				mw.tick()
 			}
@@ -299,6 +302,7 @@ func TestARefusedCastAndAudioDisabledWorldStaySilent(t *testing.T) {
 
 	t.Run("waiting for the cost", func(t *testing.T) {
 		mw, _ := teleportSoundWorld(t, true, false, true, false, secondMageClass)
+		tickToCastBegin(mw)
 		started, moved := -1, -1
 		for tick := range 30 {
 			// The mana goes while the caster turns, and he drinks after the turn.

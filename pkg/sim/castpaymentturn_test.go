@@ -101,7 +101,7 @@ func castPaysFacingItsTarget(t *testing.T, second bool) {
 	}
 	w = turningPaymentWorld(t, second)
 	full := w.entities[0].Mana
-	StepObserved(w, []Command{Cast(1, 2, 1)})
+	orderAndBegin(w, []Command{Cast(1, 2, 1)})
 	if w.entities[0].Mana != full {
 		t.Fatalf("second %v: moving target: paid at order, mana %d want %d", second, w.entities[0].Mana, full)
 	}
@@ -121,7 +121,7 @@ func castPaysFacingItsTarget(t *testing.T, second bool) {
 	w = turningPaymentWorld(t, second)
 	w.entities[0].RotationSpeed = 21
 	w.entities[0].Facing, w.entities[0].DesiredFacing = 1, 1
-	StepObserved(w, []Command{Cast(1, 2, 1)})
+	orderAndBegin(w, []Command{Cast(1, 2, 1)})
 	StepObserved(w, nil)
 	w.entities[1].X, w.entities[1].Y = 10, 8
 	wantHeading = w.headingBetween(w.entities[0], w.entities[1])
@@ -164,7 +164,7 @@ func TestATurningCastShortOfManaEndsAtTheThirdPass(t *testing.T) {
 	for _, second := range []bool{false, true} {
 		for _, paid := range []bool{false, true} {
 			w := turningPaymentWorld(t, second)
-			StepObserved(w, []Command{Cast(1, 2, 1)})
+			orderAndBegin(w, []Command{Cast(1, 2, 1)})
 			if k, ok := w.bookCastIndex(1); !ok || w.bookCasts[k].Paid || !w.entities[0].Turning() {
 				t.Fatalf("second %v: order holds %+v, turning %v", second, w.bookCasts, w.entities[0].Turning())
 			}
@@ -229,7 +229,7 @@ func TestASecondGameCastSavedDuringItsTurnPaysOnce(t *testing.T) {
 	for _, paidAtOrder := range []bool{false, true} {
 		w := scriptedTurningPaymentWorld(t)
 		cost := hlArrow().ManaCost
-		StepObserved(w, []Command{Cast(1, 2, 1)})
+		orderAndBegin(w, []Command{Cast(1, 2, 1)})
 		k, ok := w.bookCastIndex(1)
 		if !ok || w.bookCasts[k].Phase != bookCharging || !w.entities[0].Turning() {
 			t.Fatalf("fixture: the order holds %+v, turning %v", w.bookCasts, w.entities[0].Turning())

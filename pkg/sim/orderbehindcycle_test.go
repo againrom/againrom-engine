@@ -15,7 +15,7 @@ func TestPickupBehindACycleEndsTheAttack(t *testing.T) {
 		for i := 2; i < k; i++ {
 			Step(w, nil)
 		}
-		Step(w, []Command{PickUp(1, CellPoint{X: 17, Y: 20})})
+		stepRead(w, []Command{PickUp(1, CellPoint{X: 17, Y: 20})})
 		for j := 0; j < 200; j++ {
 			Step(w, nil)
 		}
@@ -34,7 +34,7 @@ func TestPickupOfAVanishedSackLeavesNoAttack(t *testing.T) {
 		for i := 2; i < 75; i++ {
 			Step(w, nil)
 		}
-		Step(w, []Command{PickUp(1, CellPoint{X: 21, Y: 20})})
+		stepRead(w, []Command{PickUp(1, CellPoint{X: 21, Y: 20})})
 		for j := 1; j <= 120 && w.entities[0].PendingOrder.Kind == PendingPickup; j++ {
 			if j == gone {
 				w.sacks = nil

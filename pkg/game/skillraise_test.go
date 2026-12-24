@@ -126,16 +126,16 @@ func TestSkillRaisedWordsUseMainSlots130To139(t *testing.T) {
 	}
 }
 
-// A raise in the first tick after a mission opens posts its notice like any
+// A raise by the first blow after a mission opens posts its notice like any
 // later raise: the baseline is the level the mission opened with, not the
 // level the first tick left behind.
 func TestSkillRaiseInTheFirstTickPostsItsNotice(t *testing.T) {
 	mw, hero, victim := skillRaiseFixture(t)
 	mw.strike(uint32(hero), uint32(victim))
-	mw.tick()
+	tickUntilOrderRead(mw, hero)
 	mw.tick()
 	if e, _ := mw.entity(hero); e.Skill[data.SkillBlade] != 11 {
-		t.Fatalf("Blade is %d after the first tick, want the raise to 11", e.Skill[data.SkillBlade])
+		t.Fatalf("Blade is %d after the first blow, want the raise to 11", e.Skill[data.SkillBlade])
 	}
 	want := announced("Blade skill improved: 11")
 	if rows := mw.view.MessageLines(); !reflect.DeepEqual(rows, want) {

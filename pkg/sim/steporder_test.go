@@ -89,7 +89,7 @@ func TestTheStepRunsTheGroupTurnThenTheCommandsThenTheActors(t *testing.T) {
 					if k == 0 {
 						cmds = []Command{Cast(1, 1, SpellID(stepOrderHeal(second)))}
 					}
-					for _, ev := range StepObserved(w, cmds) {
+					for _, ev := range stepRead(w, cmds) {
 						if ev.Caster == 1 {
 							got = k
 						}
@@ -263,14 +263,14 @@ func TestTwoMachinesAndALoadAgreeAtEveryStep(t *testing.T) {
 	for name, second := range map[string]bool{"first game": false, "second game": true} {
 		t.Run(name, func(t *testing.T) {
 			heal := SpellID(stepOrderHeal(second))
-			const span, loads = 96, 3 * scriptCycle
+			const span, loads = 144, 3 * scriptCycle
 			orders := map[int][]Command{
-				3:  {MoveTo(1, CellPoint{X: 7, Y: 6})},
-				6:  {PickUp(2, CellPoint{X: 6, Y: 9}), Cast(1, 1, heal)},
-				22: {Attack(2, 5), Cast(1, 2, heal)},
-				29: {MoveTo(2, CellPoint{X: 9, Y: 10})},
-				38: {GroupStance(2, OrderStandGround, 0), Cast(1, 1, heal)},
-				54: {Attack(2, 5), MoveTo(1, CellPoint{X: 9, Y: 7})},
+				3:   {MoveTo(1, CellPoint{X: 7, Y: 6})},
+				6:   {PickUp(2, CellPoint{X: 6, Y: 9}), Cast(1, 1, heal)},
+				52:  {Attack(2, 5), Cast(1, 2, heal)},
+				70:  {MoveTo(2, CellPoint{X: 9, Y: 10})},
+				86:  {GroupStance(2, OrderStandGround, 0), Cast(1, 1, heal)},
+				102: {Attack(2, 5), MoveTo(1, CellPoint{X: 9, Y: 7})},
 			}
 			host, guest := stepOrderWorld(t, second), stepOrderWorld(t, second)
 			var loaded []*World

@@ -46,7 +46,7 @@ func experienceDuel(t *testing.T, r experienceRecipient, damage int32) ([skillSl
 		v.Owner = 5
 	}
 	w := cbWorld(t, 200, a, v)
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 	target := cbAt(t, w, 2)
 	return cbAt(t, w, 1).SkillXP, target.Dead()

@@ -236,10 +236,9 @@ func TestAStepDoesNotMoveACreaturesSkillPositions(t *testing.T) {
 		return ui.UnitCharacter{}
 	}
 
-	sim.Step(w, []sim.Command{
-		{Kind: sim.KindAttack, Entity: creatureAttacker, X: int32(creatureTarget)},
-		{Kind: sim.KindAttack, Entity: personAttacker, X: int32(personTarget)},
-	})
+	stepUntilOrderRead(w, personAttacker,
+		sim.Command{Kind: sim.KindAttack, Entity: creatureAttacker, X: int32(creatureTarget)},
+		sim.Command{Kind: sim.KindAttack, Entity: personAttacker, X: int32(personTarget)})
 	sim.Step(w, nil)
 
 	creatureReadout := readChar(creatureAttacker)

@@ -84,7 +84,7 @@ func TestStructureAttackTwoCellApproachSearchesBeyondNominalReach(t *testing.T) 
 
 func TestStructureSpellRuinClearsPursuitButPaysCurrentCrossing(t *testing.T) {
 	w := structureCorrectionWorld(t, 1, 1, false)
-	Step(w, []Command{{Kind: KindAttackStructure, Entity: 4, X: 4}})
+	stepRead(w, []Command{{Kind: KindAttackStructure, Entity: 4, X: 4}})
 	before := w.entities[0]
 	if !before.HasTarget || before.Transit != 18 || len(w.routes[0]) == 0 {
 		t.Fatalf("expected active crossing with remaining route: %+v", before)

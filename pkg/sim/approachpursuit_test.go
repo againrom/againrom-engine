@@ -197,7 +197,7 @@ func TestAcquiredVictimBeyondReachTurnsWithoutAPath(t *testing.T) {
 				Step(w, []Command{move})
 			} else {
 				w.entities[1].X = 22
-				Step(w, []Command{Attack(1, 2), move})
+				stepRead(w, []Command{Attack(1, 2), move})
 			}
 			if !w.entities[0].HasAttackTarget {
 				t.Fatal("production writer took no victim")

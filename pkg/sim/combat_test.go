@@ -308,7 +308,7 @@ func TestABlowLandsOnTheChargeThAdvanceAndThePeriodIsTheCycle(t *testing.T) {
 		victim.HP, victim.MaxHP = 1<<20, 1<<20
 		w := cbWorld(t, 11, cbFighter(1, 0, 0, tc.charge, tc.relax), victim)
 		// The advance that applies the order is the first, and this is it.
-		Step(w, []Command{cbOrder(1, 2)})
+		stepRead(w, []Command{cbOrder(1, 2)})
 		var falls []int
 		last := cbAt(t, w, 2).HP
 		if last != 1<<20 {
@@ -492,7 +492,7 @@ func TestAlwaysHitsBeatsAnyDefence(t *testing.T) {
 	a := cbFighter(1, 0, 0, 1, 0)
 	a.ToHit = -2147483648
 	w := cbWorld(t, 77, a, v)
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 	if hp := cbAt(t, w, 2).HP; hp != 90 {
 		t.Errorf("the victim is at %d, want 90 — an always-hits blow lands whatever the defence", hp)
@@ -534,7 +534,7 @@ func TestTheHitTestDoesNotWrapAtTheEndsOfTheRange(t *testing.T) {
 	v := cbEnt(2, 1, 0)
 	v.Defence = 2147483647
 	w := cbWorld(t, 12, a, v)
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 	if hp := cbAt(t, w, 2).HP; hp != 90 {
 		t.Errorf("the victim is at %d, want 90 — to-hit %d plus a roll of 88 beats a defence of %d",
@@ -561,7 +561,7 @@ func TestABlowAtTheTopOfTheRangeNeitherWrapsNorResurrects(t *testing.T) {
 	// spread can produce rather than for most of them.
 	v.Absorption = -10
 	w := cbWorld(t, 314, a, v)
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 	got := cbAt(t, w, 2)
 	if got.HP != minHP {
@@ -591,7 +591,7 @@ func TestTheAutoHitBandStartsAtNinety(t *testing.T) {
 		// The advance after the order's own is the strike, and its roll is the
 		// seed's first draw.
 		w := cbWorld(t, blowRollSeed(t, func(r int64) bool { return r == tc.roll }), a, v)
-		Step(w, []Command{cbOrder(1, 2)})
+		stepRead(w, []Command{cbOrder(1, 2)})
 		Step(w, nil)
 		landed := cbAt(t, w, 2).HP != 100
 		if landed != tc.land {
@@ -609,7 +609,7 @@ func TestAnOutOfReachOrderWaitsBeforeItsCycle(t *testing.T) {
 		t.Helper()
 		w := cbWorld(t, 88, cbFighter(1, 0, 0, 1, 9), cbEnt(2, dx, 0))
 		before := w.rng.state
-		Step(w, []Command{cbOrder(1, 2)}) // charge 1, so the blow is on the next advance
+		stepRead(w, []Command{cbOrder(1, 2)}) // charge 1, so the blow is on the next advance
 		Step(w, nil)
 		return cbDraws(t, before, w.rng.state), cbAt(t, w, 2).HP, cbAt(t, w, 1).AttackPhase
 	}
@@ -630,7 +630,7 @@ func TestTheHigherIdMayFinishMinusSix(t *testing.T) {
 	victim.HP, victim.MaxHP = 4, 4
 	w := cbWorld(t, 99, cbFighter(1, 0, 0, 1, 20), cbFighter(2, 2, 0, 1, 20), victim)
 	before := w.rng.state
-	Step(w, []Command{cbOrder(1, 3), cbOrder(2, 3)}) // charge 1: both strike on the next advance
+	stepRead(w, []Command{cbOrder(1, 3), cbOrder(2, 3)}) // charge 1: both strike on the next advance
 	Step(w, nil)
 	if v := cbAt(t, w, 3); !v.Dead() {
 		t.Fatalf("the victim is at %d after the first blow", v.HP)
@@ -646,7 +646,7 @@ func TestTheHigherIdMayFinishMinusSix(t *testing.T) {
 func TestReIssuingAnOrderDoesNotResetTheCycle(t *testing.T) {
 	same := cbWorld(t, 101, cbFighter(1, 0, 0, 4, 1), cbEnt(2, 1, 0))
 	for k := 0; k < 40; k++ {
-		Step(same, []Command{cbOrder(1, 2)})
+		stepRead(same, []Command{cbOrder(1, 2)})
 	}
 	if hp := cbAt(t, same, 2).HP; hp == 100 {
 		t.Error("re-issuing the same order every tick landed no blow in 40 advances")
@@ -654,7 +654,7 @@ func TestReIssuingAnOrderDoesNotResetTheCycle(t *testing.T) {
 
 	other := cbWorld(t, 101, cbFighter(1, 0, 0, 4, 1), cbEnt(2, 1, 0), cbEnt(3, 0, 1))
 	for k := 0; k < 40; k++ {
-		Step(other, []Command{cbOrder(1, EntityID(2+k%2))})
+		stepRead(other, []Command{cbOrder(1, EntityID(2+k%2))})
 	}
 	for _, id := range []EntityID{2, 3} {
 		if hp := cbAt(t, other, id).HP; hp >= 100 {
@@ -707,7 +707,7 @@ func TestNothingFlipsOnAMissAnOutOfReachSwingOrANamelessParty(t *testing.T) {
 		v.Owner = 3
 		v.Defence = 2147483647
 		w := cbWorld(t, blowRollSeed(t, func(r int64) bool { return r == 88 }), a, v)
-		Step(w, []Command{cbOrder(1, 2)})
+		stepRead(w, []Command{cbOrder(1, 2)})
 		Step(w, nil)
 		if got := cbAt(t, w, 2).HP; got != 100 {
 			t.Fatalf("the fixture is meant to miss; the victim is at %d", got)
@@ -729,7 +729,7 @@ func TestNothingFlipsOnAMissAnOutOfReachSwingOrANamelessParty(t *testing.T) {
 		v := cbEnt(2, 4, 0)
 		v.Owner = 3
 		w := cbWorld(t, 88, a, v)
-		Step(w, []Command{cbOrder(1, 2)})
+		stepRead(w, []Command{cbOrder(1, 2)})
 		Step(w, nil)
 		if got := cbAt(t, w, 2).HP; got != 100 {
 			t.Fatalf("the fixture is meant to stay out of reach; the victim is at %d", got)
@@ -745,7 +745,7 @@ func TestNothingFlipsOnAMissAnOutOfReachSwingOrANamelessParty(t *testing.T) {
 		v := cbEnt(2, 1, 0)
 		v.Owner = 3
 		w := cbWorld(t, 55, a, v)
-		Step(w, []Command{cbOrder(1, 2)})
+		stepRead(w, []Command{cbOrder(1, 2)})
 		Step(w, nil)
 		if got := cbAt(t, w, 2).HP; got == 100 {
 			t.Fatalf("the fixture is meant to land; the victim is still at %d", got)
@@ -774,7 +774,7 @@ func TestAnAbsorbedBlowAndABlowOnADownedVictimBothFlip(t *testing.T) {
 		v.Owner = 3
 		v.Absorption = 7
 		w := cbWorld(t, 55, a, v)
-		Step(w, []Command{cbOrder(1, 2)})
+		stepRead(w, []Command{cbOrder(1, 2)})
 		Step(w, nil)
 		if got := cbAt(t, w, 2).HP; got != 100 {
 			t.Fatalf("the fixture is meant to be fully absorbed; the victim is at %d", got)
@@ -792,7 +792,7 @@ func TestAnAbsorbedBlowAndABlowOnADownedVictimBothFlip(t *testing.T) {
 		v.Owner = 3
 		v.HP, v.MaxHP = 0, 100
 		w := cbWorld(t, 66, a, v)
-		Step(w, []Command{cbOrder(1, 2)})
+		stepRead(w, []Command{cbOrder(1, 2)})
 		Step(w, nil)
 		if rel := w.Relations(); !rel.Hostile(2, 3) || !rel.Hostile(3, 2) {
 			t.Errorf("a blow on a victim below 1 health left [2][3]=%v [3][2]=%v, want both hostile",
@@ -808,7 +808,7 @@ func TestFR6BothArmsOfTheDiagonal(t *testing.T) {
 		v := cbEnt(2, 1, 0)
 		v.Owner = 5
 		w := cbWorld(t, 77, a, v) // NewWorld: the world names no relation
-		Step(w, []Command{cbOrder(1, 2)})
+		stepRead(w, []Command{cbOrder(1, 2)})
 		Step(w, nil)
 		if rel := w.Relations(); !rel.Hostile(5, 5) {
 			t.Errorf("a self-blow on a world named no relation left [5][5]=%v, want hostile",
@@ -827,7 +827,7 @@ func TestFR6BothArmsOfTheDiagonal(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewRelatedWorld: %v", err)
 		}
-		Step(w, []Command{cbOrder(1, 2)})
+		stepRead(w, []Command{cbOrder(1, 2)})
 		Step(w, nil)
 		if got := w.Relations().Byte(5, 5); got != 2 {
 			t.Errorf("a self-blow on a loaded diagonal of 2 left it at %#02x, want 2 unchanged", got)
@@ -846,7 +846,7 @@ func TestAWorldMidCycleAdvancesTheSameFromItsBytes(t *testing.T) {
 	v.Defence, v.Absorption = 25, 1
 	v.HP, v.MaxHP = 1<<20, 1<<20
 	first := cbWorld(t, 4242, a, v)
-	Step(first, []Command{cbOrder(1, 2)})
+	stepRead(first, []Command{cbOrder(1, 2)})
 	Step(first, nil)
 	Step(first, nil)
 	if e := cbAt(t, first, 1); e.AttackPhase != AttackCharging {

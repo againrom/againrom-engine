@@ -296,7 +296,8 @@ func TestOriginalActorSpellbooks1105BothDoorsNewCastAndNativeWindup(t *testing.T
 		if reason := w.BookSpellRefusal(caster.ID, target.ID, 1); reason != "" {
 			t.Fatal("saved range/cost refused", reason)
 		}
-		events := sim.StepObserved(w, []sim.Command{{Kind: sim.KindCast, Entity: caster.ID, X: int32(target.ID), Y: 1}})
+		stepUntilOrderRead(w, caster.ID, sim.Command{Kind: sim.KindCast, Entity: caster.ID, X: int32(target.ID), Y: 1})
+		events := sim.StepObserved(w, nil)
 		if spell, remaining, casting := w.CastingSpell(caster.ID); len(events) != 0 || !casting || spell != 1 || remaining == 0 {
 			t.Fatal("new cast did not enter wind-up")
 		}

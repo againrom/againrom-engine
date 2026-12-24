@@ -532,6 +532,10 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 			// At order progress 0 the order's victim is the queued one, and so
 			// it is behind a cast; a strike on it starts from its first phase.
 			a.Target, a.TargetKind, a.HasTarget, a.Phase, a.Countdown = victims.queued, victims.queuedKind, true, sim.AttackReady, 0
+			a.Stored = command == 3 && order[8] == 0
+		}
+		if command == 2 && action != 0xd && action != 0xe && a.CastWait == 0 && !a.HasPendingAttackTarget {
+			a.Pickup, a.PickupX, a.PickupY = true, int32(order[0x0a]), int32(order[0x0b])
 		}
 		batch = append(batch, a)
 	}

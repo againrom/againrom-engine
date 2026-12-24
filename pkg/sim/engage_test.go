@@ -161,7 +161,7 @@ func TestAStruckFlippablePairEndsHostileAndTheVictimsGroupAcquiresTheStriker(t *
 
 	// Entity 1 strikes entity 2 directly: engFighter always hits, and its
 	// charge of 1 lands the blow on the advance after the order's own.
-	Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
+	stepRead(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
 	Step(w, nil)
 
 	rel := w.Relations()

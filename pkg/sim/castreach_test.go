@@ -76,8 +76,8 @@ func TestAScrollCastAtAWideTargetStartsAcrossTheFootprintGap(t *testing.T) {
 		return w
 	}
 	wide, narrow := build(2), build(1)
-	Step(wide, []Command{UseScroll(1, 0, 2)})
-	Step(narrow, []Command{UseScroll(1, 0, 2)})
+	stepRead(wide, []Command{UseScroll(1, 0, 2)})
+	stepRead(narrow, []Command{UseScroll(1, 0, 2)})
 	Step(wide, nil)
 	if c := wide.ScrollCasts(); len(c) != 1 || !c[0].Started {
 		t.Fatalf("a wide target at gap distance %d (reach %d): scroll %+v, want a started wind-up", reach, reach, c)
@@ -115,7 +115,7 @@ func TestTheSecondGameOrderReachIsTheFootprintGap(t *testing.T) {
 	if got := far.BookSpellRefusal(1, 2, 1); got != refusalTargetOutOfRange {
 		t.Fatalf("second game, a two-wide target at gap distance 8: refusal %q, want %q", got, refusalTargetOutOfRange)
 	}
-	if events := StepObserved(far, []Command{spCast(1, 2, 1)}); len(events) != 0 || !far.orderStateAt(0).approaching() {
+	if events := stepRead(far, []Command{spCast(1, 2, 1)}); len(events) != 0 || !far.orderStateAt(0).approaching() {
 		t.Fatalf("second game: the cast at gap distance 8 produced %d events or armed no approach", len(events))
 	}
 	// A scroll cast at a unit measures the nearest body cell in both games,

@@ -304,7 +304,7 @@ func TestSharedItemConcurrentScrollReservations(t *testing.T) {
 	if len(w.scrollCasts) != 1 || !w.retireSessionObject(w.scrollCasts[0].Item, w.scrollCasts[0].Reservation) {
 		t.Fatal("second reservation disposal failed")
 	}
-	w.scrollCasts = nil
+	w.scrollCasts, w.entities[1].PendingOrder = nil, PendingOrder{}
 	if w.savedObjects.item(row.ID).Retired || w.carried[0][0].ObjectID != row.ID {
 		t.Fatal("disposing one reservation destroyed refunded alias")
 	}

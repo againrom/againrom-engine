@@ -196,7 +196,7 @@ func lcStructureWorld(t *testing.T, victimX int32) *World {
 	if err != nil {
 		t.Fatalf("NewStructuredWorld: %v", err)
 	}
-	Step(w, []Command{Attack(lcArcherID, lcVictimID)})
+	stepRead(w, []Command{Attack(lcArcherID, lcVictimID)})
 	return w
 }
 
@@ -208,7 +208,7 @@ func lcStructureWorld(t *testing.T, victimX int32) *World {
 func TestAStructureUseWaitsBehindALoadedAttackCycle(t *testing.T) {
 	w := lcStructureWorld(t, 24)
 	lcRequireLoaded(t, w, lcArcherID, lcVictimID)
-	Step(w, []Command{UseStructure(lcArcherID, 0)})
+	stepRead(w, []Command{UseStructure(lcArcherID, 0)})
 	lcRequireRetained(t, w, lcArcherID, lcVictimID)
 	if len(w.StructureUses()) != 1 {
 		t.Fatalf("structure uses = %v, want the one just ordered", w.StructureUses())
@@ -231,7 +231,7 @@ func TestAStructureUseWaitsBehindALoadedAttackCycle(t *testing.T) {
 // decoded from it continues to the same hash.
 func TestAStructureUseHeldBehindALoadedCycleSurvivesTheByteFormAndResumesIdentically(t *testing.T) {
 	w := lcStructureWorld(t, 24)
-	Step(w, []Command{UseStructure(lcArcherID, 0)})
+	stepRead(w, []Command{UseStructure(lcArcherID, 0)})
 	lcRequireRetained(t, w, lcArcherID, lcVictimID)
 	form, err := w.MarshalBinary()
 	if err != nil {

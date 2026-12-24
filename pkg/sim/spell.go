@@ -2092,7 +2092,11 @@ func (w *World) stepBookCast(id EntityID, obs *castObs) (released bool) {
 		case refusal == "":
 			// A caster still crossing into a cell starts at its centre
 			// (AI-350, MAGIC-239, R2-ENGINE-546).
-			if !w.crossingDefersCast(ci) {
+			switch {
+			case w.crossingDefersCast(ci):
+			case w.walkingCast(ci, *c) && w.walksToCast(w.entities[ci]):
+				w.installApproachedCast(ci, i)
+			default:
 				w.startApproachedCast(ci, c)
 			}
 		case isManaRefusal(refusal) && held && c.Retained && (w.castApproachPursues(w.entities[ci]) || w.walksToCast(w.entities[ci])):
@@ -2313,7 +2317,7 @@ func (w *World) stepAutoCast(i int, claimed bool) {
 // only then, so no unit casts on the move (owner).
 func (w *World) autoCastMoment(i int) bool {
 	e := &w.entities[i]
-	if e.HasPendingAttackTarget || e.HasTarget && !e.HasAttackTarget {
+	if e.PendingOrder.Stored || e.HasPendingAttackTarget || e.HasTarget && !e.HasAttackTarget {
 		return false
 	}
 	return w.orderStateAt(i).phase() == orderPhaseNone

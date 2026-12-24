@@ -328,7 +328,7 @@ func TestScrollPrismaticSprayAppliesFanAtAdmissionInBothGames(t *testing.T) {
 		scroll := ItemInstance{Code: 0xe10, Kind: 4, Price: 50, Effects: []ItemEffect{{Kind: 41, Operand: uint32(sprayID) | 40<<16}}}
 		w.carried[0] = []ItemStack{StackItem(scroll, 1)}
 
-		Step(w, []Command{UseScroll(1, 0, 2)})
+		stepRead(w, []Command{UseScroll(1, 0, 2)})
 		for n := 0; n < 4 && len(w.scrollCasts) == 1 && !w.scrollCasts[0].FanPrepared; n++ {
 			Step(w, nil)
 		}
@@ -391,7 +391,7 @@ func TestScrollPrismaticSprayAppliesFanAtAdmissionInBothGames(t *testing.T) {
 
 		w2 := spellPowerGameWorld(t, second, 23, []SpellRule{spray}, rel, nil, caster, e1, e2)
 		w2.carried[0] = []ItemStack{StackItem(scroll, 1)}
-		Step(w2, []Command{UseScroll(1, 0, 2)})
+		stepRead(w2, []Command{UseScroll(1, 0, 2)})
 		for n := 0; n < 4 && len(w2.scrollCasts) == 1 && !w2.scrollCasts[0].FanPrepared; n++ {
 			Step(w2, nil)
 		}

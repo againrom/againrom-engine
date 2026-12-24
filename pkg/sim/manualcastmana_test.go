@@ -21,9 +21,9 @@ func replacementManaWorld(t *testing.T) *World {
 // paid wind-up waits as the next order and runs after the release.
 func TestManualCastDuringAPaidWindUpRunsAfterTheRelease(t *testing.T) {
 	w := replacementManaWorld(t)
-	Step(w, []Command{spCast(1, 2, 1)})
+	stepRead(w, []Command{spCast(1, 2, 1)})
 	before := w.bookCasts[0]
-	Step(w, []Command{spCast(1, 2, 3)})
+	stepRead(w, []Command{spCast(1, 2, 3)})
 	c := w.bookCasts[0]
 	if c.Spell != 1 || !c.Paid || c.Remaining+1 != before.Remaining || w.entities[0].Mana != 90 ||
 		w.entities[0].PendingOrder.Kind != PendingActorCast || w.entities[0].PendingOrder.Spell != 3 {
@@ -53,9 +53,9 @@ func TestManualCastDuringAPaidWindUpRunsAfterTheRelease(t *testing.T) {
 // and its countdown as one click left them.
 func TestRepeatedManualCastLeavesTheChargingRecord(t *testing.T) {
 	w := replacementManaWorld(t)
-	Step(w, []Command{spCast(1, 2, 1)})
+	stepRead(w, []Command{spCast(1, 2, 1)})
 	before := w.bookCasts[0]
-	Step(w, []Command{spCast(1, 2, 1)})
+	stepRead(w, []Command{spCast(1, 2, 1)})
 	after := w.bookCasts[0]
 	if !after.Paid || after.Phase != bookCharging || after.Remaining+1 != before.Remaining || w.entities[0].Mana != 90 {
 		t.Fatalf("before %+v after %+v mana %d", before, after, w.entities[0].Mana)
@@ -68,17 +68,17 @@ func TestRepeatedManualCastLeavesTheChargingRecord(t *testing.T) {
 func TestRepeatedManualCastOnTheReleaseTickReleasesOnce(t *testing.T) {
 	spell := SpellRule{ID: 1, ManaCost: 5, MaxRange: 5, DamageMin: 4, DamageMax: 8, TargetsUnit: true, Damaging: true}
 	w := spWorld(t, 42, []SpellRule{spell}, spMage(1, 0, 0, 60, 50, 50, 1<<1), spEnt(2, 3, 0))
-	Step(w, []Command{spCast(1, 2, 1)})
+	stepRead(w, []Command{spCast(1, 2, 1)})
 	for range 255 {
 		if len(w.bookCasts) == 0 || w.bookCasts[0].Remaining <= 1 {
 			break
 		}
-		Step(w, []Command{spCast(1, 2, 1)})
+		stepRead(w, []Command{spCast(1, 2, 1)})
 	}
 	if len(w.bookCasts) != 1 || w.bookCasts[0].Remaining != 1 || w.entities[0].Mana != 50 {
 		t.Fatalf("repeated clicks changed the wind-up: %+v mana %d", w.bookCasts, w.entities[0].Mana)
 	}
-	events := StepObserved(w, []Command{spCast(1, 2, 1)})
+	events := stepRead(w, []Command{spCast(1, 2, 1)})
 	if len(events) != 1 || w.entities[0].Mana != 45 || len(w.bookCasts) != 0 {
 		t.Fatalf("release tick: %d events, mana %d, casts %+v", len(events), w.entities[0].Mana, w.bookCasts)
 	}
@@ -89,10 +89,10 @@ func TestRepeatedManualCastOnTheReleaseTickReleasesOnce(t *testing.T) {
 // attack order is the newest order, so it drops a cast queued before it.
 func TestAttackOrderDuringAPaidWindUpLetsTheCastRelease(t *testing.T) {
 	w := replacementManaWorld(t)
-	Step(w, []Command{spCast(1, 2, 1)})
+	stepRead(w, []Command{spCast(1, 2, 1)})
 	remaining := w.bookCasts[0].Remaining
-	Step(w, []Command{spCast(1, 2, 3)})
-	Step(w, []Command{Attack(1, 2)})
+	stepRead(w, []Command{spCast(1, 2, 3)})
+	stepRead(w, []Command{Attack(1, 2)})
 	if len(w.bookCasts) != 1 || w.bookCasts[0].Spell != 1 || w.bookCasts[0].Remaining+2 != remaining || w.entities[0].Mana != 90 {
 		t.Fatalf("attack order changed the wind-up: %+v mana %d", w.bookCasts, w.entities[0].Mana)
 	}

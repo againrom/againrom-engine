@@ -284,7 +284,9 @@ func TestReleaseSlowAtPower255KeepsTheSpeedFloor(t *testing.T) {
 		for i := 0; i < 600 && activeSpells(e)[7].Spell == 0; i++ {
 			sim.Step(e, nil)
 		}
-		if got := speedAfter(e); got != max(1, speed-18) && got != 1 {
+		// The first may have run out while the second waited for its pass.
+		under := speed + activeSpells(e)[28].Magnitude + activeSpells(e)[7].Magnitude
+		if got := speedAfter(e); got != max(1, under) {
 			t.Fatalf("speed %d at power 120 under both = %d", speed, got)
 		}
 		if got := speedAfter(e); speed <= 10 && got != 1 {

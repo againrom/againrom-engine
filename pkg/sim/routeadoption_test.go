@@ -116,7 +116,7 @@ func TestLoadedStepReadsBothFractionBytes(t *testing.T) {
 
 func TestPursuitRefreshCountsCentredCalls(t *testing.T) {
 	w := walkStepWorld(t, false, puFighter(1, 0, 10), cbEnt(2, 14, 10), cbEnt(3, 1, 11))
-	Step(w, []Command{Attack(1, 2)})
+	stepRead(w, []Command{Attack(1, 2)})
 	e := &w.entities[0]
 	e.Walk = WalkRefresh{Age: 31, Listed: true, NextX: e.X, NextY: e.Y + 1}
 	passes := e.Pursuit.Passes

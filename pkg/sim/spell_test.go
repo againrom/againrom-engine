@@ -44,7 +44,7 @@ func spCast(caster, victim EntityID, spell uint32) Command {
 // Step directly: advancing unrelated ticks would no longer measure a refusal
 // against the same tick.
 func spRunCast(w *World, cmd Command) []CastEvent {
-	events := StepObserved(w, []Command{cmd})
+	events := stepRead(w, []Command{cmd})
 	// A Teleport reports its cast at admission (MAGIC-TELEPORT-371); its
 	// application still waits for the wind-up, so a charging record runs on.
 	charging := func() bool {
@@ -155,7 +155,7 @@ func TestAnExplicitCastOneManaShortIsRefused(t *testing.T) {
 	}
 
 	ordered := build(t)
-	Step(ordered, []Command{spCast(1, 2, 1)})
+	stepRead(ordered, []Command{spCast(1, 2, 1)})
 	for range 3 {
 		if len(ordered.bookCasts) != 1 || spAt(t, ordered, 1).X != 0 {
 			t.Fatalf("the cast does not wait in place for its mana: %+v", ordered.bookCasts)
@@ -411,7 +411,7 @@ func TestTwoCastsInOneCommandSliceArmOneWindUp(t *testing.T) {
 	w := spWorld(t, 42, []SpellRule{spell}, caster, victim)
 
 	cast := spCast(1, 2, 1)
-	Step(w, []Command{cast, cast})
+	stepRead(w, []Command{cast, cast})
 
 	if got := len(w.bookCasts); got != 1 {
 		t.Fatalf("two casts in one slice armed %d wind-up(s), want 1", got)
@@ -442,7 +442,7 @@ func TestManualCastRestartsZeroRecoveryReleaseBoundary(t *testing.T) {
 	victim := spEnt(2, 3, 0)
 	w := spWorld(t, 42, []SpellRule{spell}, caster, victim, spEnt(3, 0, 3))
 
-	Step(w, []Command{spCast(1, 2, 1)})
+	stepRead(w, []Command{spCast(1, 2, 1)})
 	if len(w.bookCasts) != 1 {
 		t.Fatalf("the first cast armed %d wind-up(s), want 1", len(w.bookCasts))
 	}
@@ -460,7 +460,7 @@ func TestManualCastRestartsZeroRecoveryReleaseBoundary(t *testing.T) {
 	before := spAt(t, w, 1).Mana
 
 	// A manual replacement takes priority even on the predecessor's release tick.
-	Step(w, []Command{spCast(1, 3, 1)})
+	stepRead(w, []Command{spCast(1, 3, 1)})
 
 	got := spAt(t, w, 1)
 	if got.CastWait != 0 {
@@ -486,7 +486,7 @@ func TestAnAttackOrderIsTakenOnTheTickACastReleased(t *testing.T) {
 	victim := spEnt(2, 3, 0)
 	w := spWorld(t, 42, []SpellRule{spell}, caster, victim)
 
-	Step(w, []Command{spCast(1, 2, 1)})
+	stepRead(w, []Command{spCast(1, 2, 1)})
 	for range 255 {
 		if len(w.bookCasts) == 0 || w.bookCasts[0].Remaining <= 1 {
 			break
@@ -497,7 +497,7 @@ func TestAnAttackOrderIsTakenOnTheTickACastReleased(t *testing.T) {
 		t.Fatalf("the wind-up did not reach its last tick: %+v", w.bookCasts)
 	}
 
-	Step(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
+	stepRead(w, []Command{{Kind: KindAttack, Entity: 1, X: 2}})
 
 	if got := spAt(t, w, 1); !got.HasAttackTarget || got.AttackTarget != 2 {
 		t.Fatalf("an attack order was lost on the tick the caster's own cast released "+

@@ -6,7 +6,7 @@ import "testing"
 // each tick: index 0 is the admitting tick S.
 func teleportTimingSteps(t *testing.T, w *World, cmd Command, n int) []Report {
 	t.Helper()
-	out := []Report{StepReported(w, []Command{cmd})}
+	out := []Report{stepReadReported(w, []Command{cmd})}
 	for range n {
 		out = append(out, StepReported(w, nil))
 	}
@@ -58,7 +58,7 @@ func TestATeleportSavedInItsCountdownRelocatesOnTheSameTick(t *testing.T) {
 	for after := 1; after < charge; after++ {
 		live := teleportHiddenWorld(t, -1)
 		live.entities[0].AttackCharge = charge
-		StepReported(live, []Command{CastAt(1, 26, CellPoint{X: 6, Y: 3})})
+		stepReadReported(live, []Command{CastAt(1, 26, CellPoint{X: 6, Y: 3})})
 		for range after - 1 {
 			Step(live, nil)
 		}
@@ -154,7 +154,7 @@ func TestATurningTeleportIsAdmittedWhenItsCasterFacesTheDestination(t *testing.T
 				}
 			}
 			before := w.entities[0].Mana
-			r := StepReported(w, cmds)
+			r := stepReadReported(w, cmds)
 			if w.entities[0].Mana < before {
 				if paidAt >= 0 || before-w.entities[0].Mana != cost || w.entities[0].Facing != heading {
 					t.Fatalf("affordable %v S+%d: mana %d->%d facing %d, want once by %d on heading %d",

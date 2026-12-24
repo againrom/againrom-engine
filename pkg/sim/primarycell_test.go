@@ -47,7 +47,7 @@ func TestAnImportedHoldByteWithoutItsEffectClears(t *testing.T) {
 func primaryStrikeScene(t *testing.T, primary uint8) *World {
 	t.Helper()
 	w := asWorld(t, true, asFighter(asHero, SelfSlot, 30, 40), asFoe(asFoeA, 31, 40))
-	Step(w, []Command{Attack(asHero, asFoeA)})
+	stepRead(w, []Command{Attack(asHero, asFoeA)})
 	Step(w, nil)
 	Step(w, nil)
 	w.ensureSavedOrder(0).Raw[9] = primary

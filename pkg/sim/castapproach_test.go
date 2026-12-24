@@ -27,6 +27,8 @@ func approachWorldSeeing(t *testing.T, scan uint8, more ...Entity) *World {
 func armApproach(t *testing.T, w *World, cmd Command) {
 	t.Helper()
 	events := StepObserved(w, []Command{cmd})
+	w.readStoredOrders()
+	events = append(events, StepObserved(w, nil)...)
 	k, ok := w.bookCastIndex(1)
 	if len(events) != 0 || !ok || w.bookCasts[k].Phase != bookApproach || spAt(t, w, 1).Mana != 100 {
 		t.Fatalf("the cast out of reach armed no approach: events %v, casts %+v", events, w.bookCasts)
@@ -145,13 +147,13 @@ func TestATargetThatDiesIsCastAtAsABody(t *testing.T) {
 	}
 }
 
-func TestACastInReachStartsOnTheClickTick(t *testing.T) {
+func TestACastInReachStartsAfterItsInstallingStep(t *testing.T) {
 	w := approachWorld(t)
 	w.entities[indexOfEntity(w.entities, 2)].X = 4
-	Step(w, []Command{Cast(1, 2, 1)})
+	orderAndBegin(w, []Command{Cast(1, 2, 1)})
 	k, ok := w.bookCastIndex(1)
 	if !ok || w.bookCasts[k].Phase != bookCharging || spAt(t, w, 1).X != 1 || spAt(t, w, 1).HasTarget {
-		t.Fatalf("a cast in reach did not charge in place on its click: %+v", w.bookCasts)
+		t.Fatalf("a cast in reach did not charge in place after its installing step: %+v", w.bookCasts)
 	}
 }
 
@@ -177,6 +179,37 @@ func TestACastApproachSavesAndLoads(t *testing.T) {
 	}
 	if !landed {
 		t.Fatal("the reloaded approach never cast")
+	}
+
+	// The step that reaches the target installs the cast and is idle. The next
+	// one begins it, though the target left the range meanwhile and a save and
+	// a load stood between the two (AI-489, MAGIC-340, R2-ENGINE-926).
+	for _, order := range []Command{Cast(1, 2, 1), UseScroll(1, 0, 2)} {
+		w := approachWorld(t)
+		item := ItemInstance{Code: 0xe10, Kind: 4, Price: 50, Effects: []ItemEffect{{Kind: 41, Operand: 1 | 60<<16}}}
+		w.carried[0] = []ItemStack{StackItem(item, 1)}
+		Step(w, []Command{order})
+		for n := 0; n < 300 && !w.entities[0].PendingOrder.RowAdmitted; n++ {
+			Step(w, nil)
+		}
+		if e := w.entities[0]; !e.PendingOrder.RowAdmitted || e.X == 1 || e.HasTarget {
+			t.Fatalf("order %d: no installing step after a walk: %+v", order.Kind, e)
+		}
+		w.moveActorCell(1, 15, 8)
+		w.syncFootprint(1)
+		back := worldRoundTripForTest(t, w)
+		back.RestoreOneShotPlayerCasts()
+		for name, v := range map[string]*World{"live": w, "loaded": back} {
+			Step(v, nil)
+			begun := len(v.bookCasts) == 1 && v.bookCasts[0].Phase == bookCharging ||
+				len(v.scrollCasts) == 1 && v.scrollCasts[0].Started
+			if !begun || v.entities[0].HasTarget {
+				t.Errorf("order %d, %s: the installed cast did not begin: %+v", order.Kind, name, v.entities[0])
+			}
+		}
+		if w.Hash() != back.Hash() {
+			t.Errorf("order %d: the load changed the installed cast", order.Kind)
+		}
 	}
 }
 
@@ -278,7 +311,7 @@ func TestACastAtAnUnseenUnitStopsAtTheSpellsRange(t *testing.T) {
 		if r := w.BookSpellRefusal(1, 2, 1); r != refusalTargetOutOfRange {
 			t.Fatalf("second %v: refusal %q, want %q", second, r, refusalTargetOutOfRange)
 		}
-		events := StepObserved(w, []Command{Cast(1, 2, 1)})
+		events := stepRead(w, []Command{Cast(1, 2, 1)})
 		if _, armed := w.bookCastIndex(1); len(events) != 0 || !armed || !spAt(t, w, 1).HasTarget {
 			t.Fatalf("second %v: armed %v walking %v", second, armed, spAt(t, w, 1).HasTarget)
 		}

@@ -127,6 +127,9 @@ type castAim struct {
 	victim EntityID
 	// anyState drops the test of the target's state (handCast).
 	anyState bool
+	// installed drops the tests of range and sight: the step that installed
+	// the cast has passed them (AI-489, MAGIC-340, R2-ENGINE-926).
+	installed bool
 }
 
 // castRequest is one issue of a cast. caster is the caster's entity index;
@@ -222,6 +225,7 @@ func (w *World) castBeginRefusal(ci int, spell uint32, aim castAim, retained boo
 // cannot disagree about one cast.
 func (w *World) castAdmission(ci int, spell uint32, aim castAim, allowInsufficient bool, gate castGate, skipRange, askSight bool) string {
 	caster := w.entities[ci]
+	skipRange = skipRange || aim.installed
 	rule, power, refusal := w.bookCastRow(caster, spell, aim.atCell)
 	if refusal != "" {
 		return refusal
@@ -255,7 +259,9 @@ func (w *World) castAdmission(ci int, spell uint32, aim castAim, allowInsufficie
 			return refusalTargetOutOfRange
 		}
 	}
-	if w.stoneHeld(ci) || w.castActionBusy(ci, gate) {
+	// An order's own admission asks no stone: the unit reads it when the stone
+	// ends (AI-513). Both guards of a cast that begins ask it.
+	if w.castActionBusy(ci, gate) {
 		return refusalCasterBusy
 	}
 	if !allowInsufficient && !bookAffords(caster, rule) {

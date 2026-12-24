@@ -42,6 +42,17 @@ func clickFrame(mw *mapWorld) {
 	mw.observeCasts(sim.StepObserved(mw.world, cmds))
 }
 
+// clickBegins runs the frames from a clicked cast to the one in which it
+// begins: the wait for the group pass, the installing step and one more.
+func clickBegins(mw *mapWorld) {
+	clickFrame(mw)
+	for mw.world.Tick()%16 != 6 {
+		clickFrame(mw)
+	}
+	clickFrame(mw)
+	clickFrame(mw)
+}
+
 func clickEntity(t *testing.T, w *sim.World, id sim.EntityID) sim.Entity {
 	t.Helper()
 	for _, e := range w.Entities() {
@@ -78,7 +89,7 @@ func firstRelease(mw *mapWorld, from int) int {
 func TestRepeatedSpellClicksSpendTheCostOnceAndKeepTheWindUp(t *testing.T) {
 	single, sw := clickManaWorld(t, 2)
 	single.attackOrCast(1, 2, 1, 0, 0, false)
-	clickFrame(single)
+	clickBegins(single)
 	if m := clickEntity(t, sw, 1).Mana; m != 90 {
 		t.Fatalf("one click: mana %d, want 90", m)
 	}
@@ -87,7 +98,11 @@ func TestRepeatedSpellClicksSpendTheCostOnceAndKeepTheWindUp(t *testing.T) {
 	mw, w := clickManaWorld(t, 2)
 	for frame := 0; frame < 6; frame++ {
 		mw.attackOrCast(1, 2, 1, 0, 0, false)
-		clickFrame(mw)
+		if frame == 0 {
+			clickBegins(mw)
+		} else {
+			clickFrame(mw)
+		}
 		if m := clickEntity(t, w, 1).Mana; m != 90 {
 			t.Fatalf("click %d: mana %d, want 90 (one cost for one animation)", frame+1, m)
 		}
@@ -104,7 +119,11 @@ func TestRepeatedCellSpellClicksSpendTheCostOnce(t *testing.T) {
 	mw, w := clickManaWorld(t, 2)
 	for frame := 0; frame < 6; frame++ {
 		mw.attackOrCast(1, 0, 26, 6, 2, true)
-		clickFrame(mw)
+		if frame == 0 {
+			clickBegins(mw)
+		} else {
+			clickFrame(mw)
+		}
 		if m := clickEntity(t, w, 1).Mana; m != 95 {
 			t.Fatalf("cell click %d: mana %d, want 95", frame+1, m)
 		}
@@ -120,8 +139,10 @@ func TestRepeatedCellSpellClicksSpendTheCostOnce(t *testing.T) {
 func TestSpellClicksWhileWalkingToACellSpendOnceAtTheWindUp(t *testing.T) {
 	mw, w := clickManaWorld(t, 2)
 	charged := -1
-	for frame := 0; frame < 96 && clickEntity(t, w, 1).X != 14; frame++ {
-		if charged < 0 {
+	for frame := 0; frame < 192 && clickEntity(t, w, 1).X != 14; frame++ {
+		// Each click waits for the next pass, so one at every frame would
+		// never be read twice in a row (AI-1261).
+		if charged < 0 && frame%20 == 0 {
 			mw.attackOrCast(1, 0, 26, 14, 2, true)
 		}
 		clickFrame(mw)
@@ -149,14 +170,14 @@ func TestASpellClickDuringAPaidWindUpRunsAfterTheCastLands(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			single, sw := clickManaWorld(t, 2)
 			single.attackOrCast(1, 2, 1, 0, 0, false)
-			clickFrame(single)
+			clickBegins(single)
 			want := firstRelease(single, 1)
 			firstHit(t, single, 2, want)
 			hp := clickEntity(t, sw, 2).HP
 
 			mw, w := clickManaWorld(t, 2)
 			mw.attackOrCast(1, 2, 1, 0, 0, false)
-			clickFrame(mw)
+			clickBegins(mw)
 			clickFrame(mw)
 			mw.attackOrCast(1, tc.victim, tc.spell, 0, 0, false)
 			clickFrame(mw)
@@ -196,12 +217,12 @@ func TestASpellClickDuringAPaidWindUpRunsAfterTheCastLands(t *testing.T) {
 func TestAMoveClickDuringAPaidWindUpWalksAfterTheCastLands(t *testing.T) {
 	single, _ := clickManaWorld(t, 2)
 	single.attackOrCast(1, 2, 1, 0, 0, false)
-	clickFrame(single)
+	clickBegins(single)
 	want := firstHit(t, single, 2, 1)
 
 	mw, w := clickManaWorld(t, 2)
 	mw.attackOrCast(1, 2, 1, 0, 0, false)
-	clickFrame(mw)
+	clickBegins(mw)
 	mw.enqueue(1, 2, 9)
 	clickFrame(mw)
 	if e := clickEntity(t, w, 1); e.Mana != 90 || e.X != 2 || e.Y != 2 {
@@ -223,7 +244,7 @@ func TestAMoveClickDuringAPaidWindUpWalksAfterTheCastLands(t *testing.T) {
 func TestSpellClicksDuringRecoverySpendOncePerAnimation(t *testing.T) {
 	mw, w := clickManaWorld(t, 2)
 	mw.attackOrCast(1, 2, 1, 0, 0, false)
-	clickFrame(mw)
+	clickBegins(mw)
 	for frame := 0; frame < 64 && clickEntity(t, w, 1).CastWait == 0; frame++ {
 		clickFrame(mw)
 	}
@@ -232,7 +253,11 @@ func TestSpellClicksDuringRecoverySpendOncePerAnimation(t *testing.T) {
 	}
 	for frame := 0; frame < 4; frame++ {
 		mw.attackOrCast(1, 2, 1, 0, 0, false)
-		clickFrame(mw)
+		if frame == 0 {
+			clickBegins(mw)
+		} else {
+			clickFrame(mw)
+		}
 		if m := clickEntity(t, w, 1).Mana; m != 80 {
 			t.Fatalf("recovery click %d: mana %d, want 80 (one new animation)", frame+1, m)
 		}

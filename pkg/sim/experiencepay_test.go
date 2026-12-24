@@ -104,7 +104,7 @@ func TestAGainingAttackerEarnsInExactlyOneSlot(t *testing.T) {
 	v := cbEnt(2, 1, 0)
 	v.Owner, v.XPValue = 3, 10
 	w := cbWorld(t, 200, a, v)
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 
 	got := cbAt(t, w, 1)
@@ -131,7 +131,7 @@ func TestAKillingBlowStillPaysExperience(t *testing.T) {
 	v := cbEnt(2, 1, 0)
 	v.Owner, v.XPValue = 3, 10
 	w := cbWorld(t, 200, a, v)
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 
 	if tv := cbAt(t, w, 2); !tv.Dead() {
@@ -153,8 +153,8 @@ func TestPayingOrRefusingExperienceDrawsNothingEither(t *testing.T) {
 	}
 	paid, refused := build(t, true), build(t, false)
 	beforePaid, beforeRefused := paid.rng.state, refused.rng.state
-	Step(paid, []Command{cbOrder(1, 2)})
-	Step(refused, []Command{cbOrder(1, 2)})
+	stepRead(paid, []Command{cbOrder(1, 2)})
+	stepRead(refused, []Command{cbOrder(1, 2)})
 	Step(paid, nil)
 	Step(refused, nil)
 

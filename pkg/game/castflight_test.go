@@ -30,7 +30,7 @@ func TestASAVCarriesTheCastInFlightInTheActorFields(t *testing.T) {
 				t.Fatal(err)
 			}
 			startFixtureWorld(t, f, w)
-			sim.Step(w, []sim.Command{sim.Cast(1, 2, 6)})
+			stepUntilCastBegins(w, 1, sim.Cast(1, 2, 6))
 			a := w.Actions()
 			if len(a.Books) != 1 {
 				t.Fatal("fixture cast missing")

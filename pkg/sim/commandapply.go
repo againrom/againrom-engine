@@ -90,6 +90,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			if w.beginStructureUse(i, StructureID(uint32(c.X))) {
 				w.dropCastApproach(i)
 				w.leaveSupport(i)
+				w.storeOrder(i, c)
 				claim(e.ID)
 			}
 		case KindMoveTo, KindPickUp:
@@ -129,10 +130,11 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			if c.Kind == KindPickUp && c.Spell == pickupStoresIndex {
 				w.storeInsertIndex(i, uint32(uint16(c.Player)))
 			}
-			if c.Kind == KindPickUp && c.Spell == pickupCollects {
+			if c.Kind == KindPickUp && (c.Spell == pickupCollects || c.Spell == pickupCollectsOn) {
 				e.PendingOrder.Collect = true
 			}
 			w.leaveSupport(i)
+			w.storeOrder(i, c)
 			// A MOVEMENT ORDER IN FORCE KEEPS THE AUTOMATIC CAST AWAY: the
 			// sweep acts only at the moment a player's cast would act at once
 			// (autoCastMoment), so no unit casts on the move (owner).
@@ -196,6 +198,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			// Stone, a cast and a scroll being read refuse no member: it holds
 			// the order and acts on it once it can (AI-1111, R2-ENGINE-2881,
 			// R2-ENGINE-3044).
+			w.dropWaitingCast(i)
 			busy := w.stoneCursed(i) || w.castHolds(i, waitCastAction)
 			if !w.orderStateAt(i).scrollBegun() {
 				w.cancelScroll(i)
@@ -239,6 +242,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 					continue
 				}
 			}
+			repeats := w.repeatsAttack(i, victim, kind)
 			if w.attachAttack(i, victim, kind, true) {
 				w.cancelStructureUse(w.entities[i].ID)
 				w.regroupAttackAttach(i)
@@ -253,6 +257,9 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 				// from the unit's post.
 				w.resetAttackMember(i)
 				w.publishEngagementOrder(i)
+				if !repeats {
+					w.storeOrder(i, c)
+				}
 				claim(e.ID)
 			}
 		case KindEquip:
@@ -281,7 +288,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 				w.entities[i].AutoSpell = uint16(c.X)
 			}
 		case KindCast, KindCastAt:
-			if w.beginManualCast(i, c) {
+			if w.orderManualCast(i, c) {
 				w.leaveSupport(i)
 				claim(c.Entity)
 			}
@@ -305,6 +312,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			if w.beginScroll(i, int(c.Spell), EntityID(uint32(c.X)), c.X, c.Y, c.Kind == KindUseScrollAt) {
 				w.dropCastApproach(i)
 				w.leaveSupport(i)
+				w.storeOrder(i, c)
 				claim(e.ID)
 			}
 		case KindReturnHero:

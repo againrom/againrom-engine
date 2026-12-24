@@ -131,7 +131,7 @@ func TestSecondPhysicalNativeRearmAndEarnedLevelRetainObservedPair(t *testing.T)
 		t.Fatal("equipment erased observed pair")
 	}
 	mw.pending = append(mw.pending, sim.Command{Kind: sim.KindAttack, Entity: 7, X: 8})
-	mw.tick()
+	tickUntilOrderRead(mw, 7)
 	mw.tick()
 	if e := gaEntity(t, w, 7); e.Skill[data.SkillBludgen] != 1 || e.SecondBase != 20 || e.SecondSpread != 7 {
 		t.Fatal("earned level erased pair or did not run")

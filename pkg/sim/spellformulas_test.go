@@ -237,7 +237,7 @@ func TestACastReadsEveryTableThroughTheWorld(t *testing.T) {
 		caster := spMage(1, 0, 0, 60, 50, 20, 1<<1)
 		w := spWorld(t, 42, []SpellRule{spell}, caster, spEnt(2, dist, 0))
 		w.SetRules(r)
-		Step(w, []Command{spCast(1, 2, 1)})
+		stepRead(w, []Command{spCast(1, 2, 1)})
 		return w.orderStateAt(0).approaching() && spAt(t, w, 2).HP == 100
 	}
 	if !armed(r, 10) {

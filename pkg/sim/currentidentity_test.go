@@ -123,7 +123,7 @@ func TestCurrentActorIdentitiesKeepFutureAndPendingCastOrder(t *testing.T) {
 		native.ReserveEntityIDs([]EntityID{49})
 		commands := []Command{Cast(4, 9, 1), Cast(0, 9, 1)}
 		if pending {
-			Step(native, commands)
+			stepRead(native, commands)
 			if len(native.bookCasts) != 2 {
 				t.Fatal("fixture needs both pending casts")
 			}
@@ -140,8 +140,8 @@ func TestCurrentActorIdentitiesKeepFutureAndPendingCastOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !pending {
-			Step(native, commands)
-			Step(&cold, commands)
+			stepRead(native, commands)
+			stepRead(&cold, commands)
 		}
 		for tick := 0; tick < 64; tick++ {
 			if native.Hash() != cold.Hash() {

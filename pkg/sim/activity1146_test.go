@@ -107,18 +107,20 @@ func TestIdleRegen1146ActionProducersAndReload(t *testing.T) {
 				}
 			case "unit-cast":
 				cmd = spCast(e.ID, 2, 1)
+				wantEnd = 1002 // behind its installing step (AI-489)
 			case "cell-cast":
 				cmd = Command{Kind: KindCastAt, Entity: e.ID, Spell: 26, X: 6, Y: 3}
+				wantEnd = 1002
 			case "scroll":
 				cmd = Command{Kind: KindUseScroll, Entity: e.ID, X: 2}
-				wantEnd = 1002 // started this tick, wind-up from the next
+				wantEnd = 1003 // started behind its installing step, wind-up from the next
 			}
 			for n := 0; n < 20 && w.entities[0].ActionClock.End == 0; n++ {
 				var cmds []Command
 				if n == 0 {
 					cmds = []Command{cmd}
 				}
-				Step(w, cmds)
+				stepRead(w, cmds)
 			}
 			if w.entities[0].ActionClock.End != wantEnd || w.entities[0].regenerationRate(w.tick) != 1 {
 				t.Fatalf("action clock %+v, want deadline%d", w.entities[0].ActionClock, wantEnd)

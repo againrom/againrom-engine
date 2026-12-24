@@ -34,7 +34,7 @@ func TestActorDirectedCastTakesACurrentlyHiddenTarget(t *testing.T) {
 	if w.castSeesEntity(0, 1) {
 		t.Fatal("fixture: the caster sees its target")
 	}
-	StepObserved(w, []Command{spCast(1, 2, 1)})
+	stepRead(w, []Command{spCast(1, 2, 1)})
 	if len(w.bookCasts) != 1 {
 		t.Fatalf("a cast at a hidden unit did not start: %q", w.BookSpellRefusal(1, 2, 1))
 	}
@@ -62,7 +62,7 @@ func TestTheSecondGameReleasesAtATargetThatLeftSight(t *testing.T) {
 		w.savedGroups.Groups[i].AI[0x20] = orderStandGround
 	}
 
-	Step(w, []Command{spCast(1, 2, 1)})
+	stepRead(w, []Command{spCast(1, 2, 1)})
 	if len(w.bookCasts) != 1 {
 		t.Fatal("visible target was not admitted")
 	}
@@ -203,7 +203,7 @@ func TestAWeaponSpellWindUpLandsWhenSightIsLostInsideTheReach(t *testing.T) {
 		target.Owner = 2
 		w := visibilityWorld(t, Terrain{}, rule, caster, target)
 
-		Step(w, []Command{cbOrder(1, 2)})
+		stepRead(w, []Command{cbOrder(1, 2)})
 		if w.entities[0].AttackPhase != AttackCasting {
 			t.Fatalf("wind-up did not load: %+v", w.entities[0].AttackPhase)
 		}

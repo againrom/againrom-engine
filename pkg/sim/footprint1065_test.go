@@ -160,7 +160,7 @@ func TestTeleportReleaseRechecksFootprintOccupancyWithoutRefund(t *testing.T) {
 	w := hlWorld(t, 1065, Relations{}, []SpellRule{{ID: 26, ManaCost: 20, School: 5, MaxRange: 16}},
 		caster, other)
 
-	Step(w, []Command{{Kind: KindCastAt, Entity: 1, X: 5, Y: 5, Spell: 26}})
+	orderAndBegin(w, []Command{{Kind: KindCastAt, Entity: 1, X: 5, Y: 5, Spell: 26}})
 	if len(w.bookCasts) != 1 {
 		t.Fatalf("admission queued %d casts, want one wind-up", len(w.bookCasts))
 	}

@@ -11,7 +11,7 @@ func shooterDeathWorld(t *testing.T) *World {
 		{ID: 2, X: 7, Y: 4, HP: 100, MaxHP: 100, Owner: 2, TokenSize: 1},
 	}
 	w := shotWorld(t, ents...)
-	Step(w, []Command{Attack(1, 2)})
+	stepRead(w, []Command{Attack(1, 2)})
 	return w
 }
 

@@ -68,12 +68,12 @@ func TestACreatureCastApproachHoldsItsKindUntilARefusedRouteClearsIt(t *testing.
 				cmd = CastAt(1, 2, CellPoint{X: 12, Y: 4})
 			}
 			w := castKindWorld(t, atCell, false, true, SelfSlot)
-			Step(w, []Command{cmd})
+			stepRead(w, []Command{cmd})
 			if _, armed := castApproachArmed(w, 1); !armed || w.PendingCastKind(1) != CastOrderKind(atCell) {
 				t.Fatalf("the player's approach holds kind %d, want %d: %+v", w.PendingCastKind(1), CastOrderKind(atCell), w.bookCasts)
 			}
 			w = castKindWorld(t, atCell, true, true, SelfSlot)
-			Step(w, []Command{cmd})
+			stepRead(w, []Command{cmd})
 			if _, armed := castApproachArmed(w, 1); armed || w.PendingCastKind(1) != 0 {
 				t.Fatalf("a refused route left kind %d: %+v", w.PendingCastKind(1), w.bookCasts)
 			}

@@ -207,7 +207,7 @@ func TestGeneratedFighterBowSecondaryDamageSurvivesAMissForEveryProtection(t *te
 					attacker.DamageBase, attacker.DamageSpread, attacker.AlwaysHits, attacker.SecondaryDamage, wantSecondary)
 			}
 
-			sim.Step(w, []sim.Command{{Kind: sim.KindAttack, Entity: attackerID, X: int32(targetID)}})
+			stepUntilOrderRead(w, attackerID, sim.Command{Kind: sim.KindAttack, Entity: attackerID, X: int32(targetID)})
 			wait := int(attacker.AttackCharge)
 			if wait == 0 {
 				wait = 256 // a charge of zero wraps, in both games

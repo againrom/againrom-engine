@@ -153,7 +153,7 @@ func TestPlayerRetreat1089BookWindupAndLaterCastReplacement(t *testing.T) {
 		return w
 	}
 	w := newWorld()
-	Step(w, []Command{spCast(1, 2, 1)})
+	stepRead(w, []Command{spCast(1, 2, 1)})
 	if len(w.bookCasts) != 1 {
 		t.Fatal("cast not admitted")
 	}
@@ -175,7 +175,7 @@ func TestPlayerRetreat1089BookWindupAndLaterCastReplacement(t *testing.T) {
 	}
 	w = newWorld()
 	Step(w, retreat)
-	Step(w, []Command{spCast(1, 2, 1)})
+	stepRead(w, []Command{spCast(1, 2, 1)})
 	if len(w.bookCasts) != 1 || w.entities[0].ActorState == 0x16 {
 		t.Fatal("admitted later cast did not replace Retreat")
 	}
@@ -314,7 +314,7 @@ func TestPlayerRetreat1089ScrollProgressAndNativeNextAction(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			w := retreatScrollWorld1089(t, targetX)
 			item := w.carried[0][0].Instance()
-			Step(w, []Command{{Kind: KindUseScroll, Entity: 1, X: 2}})
+			orderAndBegin(w, []Command{{Kind: KindUseScroll, Entity: 1, X: 2}})
 			Step(w, nil)
 			if len(w.scrollCasts) != 1 || w.scrollCasts[0].Started != started || w.carried[0][0].Count != 1 {
 				t.Fatalf("wrong scroll fixture: casts=%+v stock=%+v", w.scrollCasts, w.carried[0])

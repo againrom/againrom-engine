@@ -15,7 +15,7 @@ func TestSecondaryDamageSelectsExactlyOneProtectionSchool(t *testing.T) {
 		v := cbEnt(2, 1, 0)
 		v.Protection = [5]int32{100, 0, 0, 0, 0}
 		w := cbWorld(t, 17, a, v)
-		Step(w, []Command{cbOrder(1, 2)})
+		stepRead(w, []Command{cbOrder(1, 2)})
 		Step(w, nil)
 		return cbAt(t, w, 2).HP
 	}

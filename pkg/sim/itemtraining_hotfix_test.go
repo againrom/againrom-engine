@@ -21,7 +21,7 @@ func TestStaffStoneCurseRaisesEarthFromPseudoDamageOnly(t *testing.T) {
 	victim.Owner, victim.XPValue = 3, 100
 	w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 
 	got := spAt(t, w, 1)
@@ -43,7 +43,7 @@ func TestItemAreaTrainsPerDamageEventWithoutHalfManaAward(t *testing.T) {
 	a.Owner, a.XPValue, b.Owner, b.XPValue = 3, 100, 4, 100
 	w := spWorld(t, 1, []SpellRule{rule}, caster, a, b)
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 
 	got := spAt(t, w, 1)

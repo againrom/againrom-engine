@@ -133,7 +133,7 @@ func TestLargeBodiesKeepThePhysicalFlightCountdown(t *testing.T) {
 			if tick == 1 {
 				commands = []Command{Attack(a.ID, target.ID)}
 			}
-			Step(w, commands)
+			stepRead(w, commands)
 			hp := cbAt(t, w, 2).HP
 			if tick < tc.blow && hp != target.HP || tick == tc.blow && hp >= target.HP {
 				t.Fatalf("sizes %d/%d: physical HP=%d at tick=%d, want first blow on %d", tc.as, tc.ts, hp, tick, tc.blow)

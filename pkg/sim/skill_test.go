@@ -341,7 +341,7 @@ func TestAC1ANonCarrierBlowRaisesExactlyTheCreditedSlotsLevel(t *testing.T) {
 	v := cbEnt(2, 1, 0)
 	v.Owner, v.XPValue = 3, 10
 	w := cbWorld(t, 200, a, v)
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 
 	got := cbAt(t, w, 1)

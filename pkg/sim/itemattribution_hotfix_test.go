@@ -50,7 +50,7 @@ func TestDirectItemSpellKillUsesActualSpellForDelayedCredit(t *testing.T) {
 	w := spWorld(t, 1, []SpellRule{rule}, caster, victim)
 
 	before := spAt(t, w, 1).SkillXP[1]
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 
 	got := spAt(t, w, 1)

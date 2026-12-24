@@ -77,7 +77,7 @@ func pursuitCounts(t *testing.T, w *World) []uint16 {
 	cmds := []Command{cbOrder(1, 2)}
 	last := PursuitSearch{}
 	for k := 0; k < 12; k++ {
-		Step(w, cmds)
+		stepRead(w, cmds)
 		cmds = nil
 		p := cbAt(t, w, 1).Pursuit
 		if p.Held && (!last.Held || p.Passes < last.Passes) {

@@ -100,7 +100,7 @@ func TestOriginalHoldings1108BooksBothDoorsNewCastAndNativeContinuation(t *testi
 			if reason := w.BookSpellRefusal(caster.ID, target.ID, 1); reason != "" {
 				t.Fatal(reason)
 			}
-			sim.Step(w, []sim.Command{{Kind: sim.KindCast, Entity: caster.ID, X: int32(target.ID), Y: 1}})
+			stepUntilCastBegins(w, caster.ID, sim.Command{Kind: sim.KindCast, Entity: caster.ID, X: int32(target.ID), Y: 1})
 			if _, remaining, casting := w.CastingSpell(caster.ID); !casting || remaining == 0 {
 				t.Fatal("new order did not enter saved-book wind-up")
 			}

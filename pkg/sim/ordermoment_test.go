@@ -93,6 +93,7 @@ func TestAnArmedMageCastsOnlyAfterItsWalkEnds(t *testing.T) {
 // hand turn, wind up, release and recover alike, tick for tick.
 func TestTheAutomaticCastIsThePlayersCastAtTheSameMoment(t *testing.T) {
 	auto, hand := osWorld(t, [2]int32{8, 6}), osWorld(t, [2]int32{8, 6})
+	Step(auto, nil) // the step in which the hand's cast is installed (AI-489)
 	auto.entities[0].AutoSpell = 1
 	type frame struct {
 		casts             []bookCast
@@ -111,7 +112,7 @@ func TestTheAutomaticCastIsThePlayersCastAtTheSameMoment(t *testing.T) {
 	recovered := false
 	for tick := 0; tick < 80 && !recovered; tick++ {
 		a := at(auto, StepObserved(auto, nil))
-		h := at(hand, StepObserved(hand, cmds))
+		h := at(hand, stepRead(hand, cmds))
 		cmds = nil
 		if fmt.Sprint(a) != fmt.Sprint(h) {
 			t.Fatalf("tick %d: automatic %+v, by hand %+v", tick, a, h)

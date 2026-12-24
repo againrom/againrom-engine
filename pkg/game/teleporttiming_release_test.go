@@ -84,6 +84,7 @@ func TestReleaseBookTeleportMovesOnTheCountdownAndDrawsBothEnds(t *testing.T) {
 			if len(mw.pending) != 1 || mw.pending[0].Kind != sim.KindCastAt {
 				t.Fatal("Teleport book did not queue its cell cast", mw.pending)
 			}
+			tickToInstalledCast(mw, casterID)
 			presented := -1
 			for k := 0; presented < 0 && k < 30 || presented >= 0 && k <= presented+charge+4; k++ {
 				mw.tickWithCastSink(func(events []sim.CastEvent) {
@@ -159,6 +160,7 @@ func TestReleaseBookTeleportSavedInTheCountdownRelocatesOnTheSameTick(t *testing
 		t.Fatal("installed mission has no free Teleport destination five cells away")
 	}
 	mw.attackOrCast(uint32(casterID), 0, 26, int(x), int(y), true)
+	tickToInstalledCast(mw, casterID)
 	mw.tick()
 	mw.tick()
 	mw.tick()

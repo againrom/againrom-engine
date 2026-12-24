@@ -89,7 +89,7 @@ func castByCarrier(t *testing.T, second bool, carrier string, id uint16, power i
 	}
 	var out carried
 	for range 60 {
-		Step(w, order)
+		stepRead(w, order)
 		order = nil
 		e := spAt(t, w, 2)
 		moved := intmath.Abs(int64(e.HP) - 15000)

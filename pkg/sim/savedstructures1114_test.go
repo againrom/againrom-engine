@@ -170,7 +170,7 @@ func TestSavedStructures1114RealAreaCastUsesOnlySavedAliases(t *testing.T) {
 	if err := w.ImportOriginalStructures(s, savedStructureSources1114(s), []SavedStructureCell{{Cell: 0x0a0a, ID: 7, HasStructure: true}}, w.grid); err != nil {
 		t.Fatal(err)
 	}
-	Step(w, []Command{{Kind: KindCastAt, Entity: 1, X: 10, Y: 10, Spell: 2}})
+	orderAndBegin(w, []Command{{Kind: KindCastAt, Entity: 1, X: 10, Y: 10, Spell: 2}})
 	if len(w.bookCasts) != 1 {
 		t.Fatal("real area cast not admitted")
 	}

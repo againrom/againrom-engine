@@ -69,14 +69,14 @@ func TestStructureCallersWalkThroughApproach(t *testing.T) {
 	a, s := structureCombatActor(), structureCombatTarget()
 	a.X, a.Y = 9, 3
 	w := structureCombatWorld(t, 0, a, s)
-	Step(w, []Command{AttackStructure(0, 0)})
+	stepRead(w, []Command{AttackStructure(0, 0)})
 	if e := w.entities[0]; !e.HasTarget || !InStructureReach(withCell(e, e.TargetX, e.TargetY), s) {
 		t.Fatalf("attack walk goal not in reach: %+v", e)
 	}
 
 	u := structureUseWorld(t, 15)
 	u.structures[0].Col, u.structures[0].Row = 12, 12
-	Step(u, []Command{UseStructure(0, 0)})
+	stepRead(u, []Command{UseStructure(0, 0)})
 	goal, radius := structureUseGoal(u.structures[0])
 	if e := u.entities[0]; !e.HasTarget || (cell{e.TargetX, e.TargetY}).chebyshevTo(goal) > radius {
 		t.Fatalf("use walk goal outside its square: %+v", e)

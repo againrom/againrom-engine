@@ -45,7 +45,7 @@ func TestAGroupMoveTakesEveryAddressedMemberAndKeepsTheCentroid(t *testing.T) {
 		victim := cbEnt(4, 2, 7)
 		w := cbWorld(t, 7, m1, m2, m3, victim)
 		if fight {
-			Step(w, []Command{cbOrder(3, 4)})
+			stepRead(w, []Command{cbOrder(3, 4)})
 		} else {
 			Step(w, nil)
 		}
@@ -60,7 +60,7 @@ func TestAGroupMoveTakesEveryAddressedMemberAndKeepsTheCentroid(t *testing.T) {
 
 	control := build(t, false)
 	for _, w := range []*World{fighting, control} {
-		Step(w, []Command{
+		stepRead(w, []Command{
 			ogGroupMove(1, 10, 10, 1),
 			ogGroupMove(2, 10, 10, 1),
 			ogGroupMove(3, 10, 10, 1),
@@ -94,7 +94,7 @@ func TestGroupStanceAndPatrolReachAFightingMember(t *testing.T) {
 		member := cbFighter(1, 2, 6, 30, 0)
 		member.Owner = 9
 		w := cbWorld(t, 7, member, cbEnt(2, 2, 7))
-		Step(w, []Command{cbOrder(1, 2)})
+		stepRead(w, []Command{cbOrder(1, 2)})
 		Step(w, nil)
 		if e := cbAt(t, w, 1); e.AttackPhase == AttackReady && e.AttackCountdown == 0 {
 			t.Fatalf("the fixture produced no loaded attack cycle: %+v", e)
@@ -168,21 +168,21 @@ func TestACastOwnsItsActorWhileAMoveOrderStillLands(t *testing.T) {
 	victim := spEnt(2, 3, 0)
 	w := spWorld(t, 42, []SpellRule{ogArrow()}, caster, victim)
 
-	Step(w, []Command{spCast(1, 2, 1)})
+	stepRead(w, []Command{spCast(1, 2, 1)})
 	if len(w.bookCasts) != 1 {
 		t.Fatalf("the fixture admitted no cast: %d pending", len(w.bookCasts))
 	}
 
 	// An attack order is taken beside the cast and does not cancel it: the
 	// victim is attached now and the fight begins once the cast is over.
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	if e := spAt(t, w, 1); !e.HasAttackTarget || e.AttackTarget != 2 || len(w.bookCasts) != 1 {
 		t.Errorf("an attack order beside a pending cast: victim %v/%d, %d casts pending",
 			e.HasAttackTarget, e.AttackTarget, len(w.bookCasts))
 	}
 	// So does a second cast, and it spends nothing.
 	manaBefore := spAt(t, w, 1).Mana
-	Step(w, []Command{spCast(1, 2, 1)})
+	stepRead(w, []Command{spCast(1, 2, 1)})
 	if len(w.bookCasts) != 1 || spAt(t, w, 1).Mana != manaBefore {
 		t.Errorf("a second cast was admitted beside the first: %d pending, mana %d want %d",
 			len(w.bookCasts), spAt(t, w, 1).Mana, manaBefore)
@@ -224,7 +224,7 @@ func TestAnAttackCycleRefusesAnAutomaticCastAndAdmitsAnotherAttackOrder(t *testi
 	caster.AttackCharge, caster.DamageBase, caster.AlwaysHits = 30, 5, true
 	w := spWorld(t, 42, []SpellRule{ogArrow()}, caster, spEnt(2, 1, 0), spEnt(3, 0, 1))
 
-	Step(w, []Command{cbOrder(1, 2)})
+	stepRead(w, []Command{cbOrder(1, 2)})
 	Step(w, nil)
 	if e := spAt(t, w, 1); e.AttackPhase == AttackReady && e.AttackCountdown == 0 {
 		t.Fatalf("the fixture produced no loaded attack cycle: %+v", e)
@@ -242,7 +242,7 @@ func TestAnAttackCycleRefusesAnAutomaticCastAndAdmitsAnotherAttackOrder(t *testi
 
 	control := worldRoundTripForTest(t, w)
 	Step(control, nil)
-	Step(w, []Command{cbOrder(1, 3)})
+	stepRead(w, []Command{cbOrder(1, 3)})
 	e := spAt(t, w, 1)
 	if !e.HasAttackTarget || e.AttackTarget != 2 || !e.HasPendingAttackTarget || e.PendingAttackTarget != 3 {
 		t.Error("a fighting unit lost its active victim or refused its requested victim")
@@ -259,7 +259,7 @@ func TestAnAttackCycleRefusesAnAutomaticCastAndAdmitsAnotherAttackOrder(t *testi
 func TestTheAIArmsCannotInterruptACastTheyDoNotOwn(t *testing.T) {
 	caster := spMage(1, 0, 0, 60, 50, 40, 1<<1)
 	w := spWorld(t, 42, []SpellRule{ogArrow()}, caster, spEnt(2, 3, 0), spEnt(3, 4, 0))
-	Step(w, []Command{spCast(1, 2, 1)})
+	stepRead(w, []Command{spCast(1, 2, 1)})
 	if len(w.bookCasts) != 1 {
 		t.Fatalf("the fixture admitted no cast: %d pending", len(w.bookCasts))
 	}

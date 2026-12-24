@@ -14,17 +14,18 @@ func TestCastStampByGame(t *testing.T) {
 	const unset = 1 << 30
 	for _, tc := range []struct {
 		second, scroll bool
-		// turnEnd is the stamp after the step that starts the turn, tick 0.
+		// turnEnd is the stamp after the step that starts the turn, tick 1: a cast
+		// has its installing step on tick 0 (AI-489).
 		turnEnd uint32
 		// castAt is the clock of the first stamp after the turn's.
 		castAt uint64
 	}{
-		{second: true, turnEnd: 32, castAt: 31},
-		{second: true, scroll: true, turnEnd: 32, castAt: 32},
+		{second: true, turnEnd: 33, castAt: 32},
+		{second: true, scroll: true, turnEnd: 33, castAt: 33},
 		// The session tick rises before the order is read; a book cast pays on
 		// the tick its turn reaches the heading.
-		{turnEnd: 33, castAt: 32},
-		{scroll: true, turnEnd: 33, castAt: 33},
+		{turnEnd: 34, castAt: 33},
+		{scroll: true, turnEnd: 34, castAt: 34},
 	} {
 		w, order := stampWorld(t, tc.second, tc.scroll)
 		turned, turnEnd, castAt, end := false, uint32(0), uint64(0), uint32(0)
@@ -33,7 +34,7 @@ func TestCastStampByGame(t *testing.T) {
 			if !tc.second {
 				tick++
 			}
-			Step(w, order)
+			stepRead(w, order)
 			order = nil
 			e := &w.entities[0]
 			if !turned {

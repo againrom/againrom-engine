@@ -106,7 +106,7 @@ func (w *World) cancelStructureUse(id EntityID) {
 
 func (w *World) validStructureUse(i int, id StructureID) bool {
 	si := indexOfStructure(w.structures, id)
-	return i >= 0 && i < len(w.entities) && si >= 0 && w.StructureUsable(w.structures[si]) && w.entities[i].Alive() && !w.entities[i].OffMap && !w.stoneCursed(i)
+	return i >= 0 && i < len(w.entities) && si >= 0 && w.StructureUsable(w.structures[si]) && w.entities[i].Alive() && !w.entities[i].OffMap
 }
 
 // usingStructure reports whether the actor has a structure use pending.
@@ -128,6 +128,7 @@ func (w *World) beginStructureUse(i int, id StructureID) bool {
 	if !w.castHolds(i, waitStructureUse) {
 		w.clearActorCast(i)
 	}
+	w.dropWaitingCast(i)
 	w.invalidateActorMotion(w.entities[i].ID, "structure use supersedes original movement")
 	w.clearOrder(i)
 	e := &w.entities[i]

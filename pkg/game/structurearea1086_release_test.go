@@ -117,6 +117,7 @@ func TestReleaseMultiCellStructureAreaSpell(t *testing.T) {
 			t.Fatalf("App spell click queued %+v", live.pending)
 		}
 		before := live.world.Structures()[sid].Field42
+		tickToInstalledCast(live, actor.ID)
 		live.tick()
 		if casts == 0 {
 			multiCellSave1086(t, f, "pending book windup", sid)
