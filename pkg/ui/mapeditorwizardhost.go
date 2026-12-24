@@ -9,6 +9,13 @@ type InspectionTriggerWizard interface {
 	WriteTrigger(t WizardTrigger) (*InspectionDocument, error)
 }
 
+// InspectionTriggerPlaces is implemented by edits whose host says which cells
+// the condition pairs of a trigger not yet written name, as it finds the areas
+// of a written one. A kept node is the map's own.
+type InspectionTriggerPlaces interface {
+	TriggerPlaces(pairs []WizardPair) []image.Rectangle
+}
+
 // InspectionTriggerCopy is implemented by edits whose host copies a trigger
 // right after it as one edit, the copy with nodes of its own; the returned
 // document's AddedRecord names the copy.

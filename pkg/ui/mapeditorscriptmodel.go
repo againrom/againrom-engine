@@ -73,6 +73,10 @@ type InspectionScriptCatalog struct {
 	GroupCommands   []uint32
 	Signature       func(condition bool, opcode, command uint32) ([10]InspectionScriptSlot, bool)
 	ParameterKind   func(condition bool, opcode uint32, types [10]uint32, slot int) uint32
+	// Decoded is the host's test of an operation a claim reads, by which it
+	// takes or refuses an edit of a node. Checks and Actions list only the
+	// operations a new node is offered.
+	Decoded func(condition bool, opcode uint32) bool
 }
 
 // InspectionScriptOperation is one opcode and whether a claim names it.
@@ -156,6 +160,9 @@ func (c InspectionScriptCatalog) againrom(condition bool, opcode uint32) bool {
 
 // named reports that a claim names the opcode.
 func (c InspectionScriptCatalog) named(condition bool, opcode uint32) bool {
+	if c.Decoded != nil {
+		return c.Decoded(condition, opcode)
+	}
 	for _, op := range c.operations(condition) {
 		if op.Opcode == opcode {
 			return op.Named

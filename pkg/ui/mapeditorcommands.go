@@ -1245,6 +1245,13 @@ func (e *MapEditor) newRecordOf(kind RecordKind, x, y *int, values map[string]js
 			}
 			continue
 		}
+		if st.Given && !has {
+			r.skip[i] = true
+			if seen != nil {
+				seen(st, offer, false, nil)
+			}
+			continue
+		}
 		r.texts[i] = addDefault(st, offer)
 		switch st.Control {
 		case addName:

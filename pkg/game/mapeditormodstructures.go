@@ -211,29 +211,11 @@ func structureKeys(rows []mod.Structure) []string {
 	return rowKeys(rows, func(r mod.Structure) string { return r.Key })
 }
 
-// classKeyOf is the key a class made from the host file source takes:
-// its stem in a-z, 0-9 and _, led by a letter, made free among taken.
+// classKeyOf is the key a class made from the host file source takes: its
+// stem's record key, made free among taken.
 func classKeyOf(source string, taken []string) string {
-	name := namefold.Host(filepath.Base(source))
-	stem := strings.TrimSuffix(name, path.Ext(name))
-	var b strings.Builder
-	for _, r := range stem {
-		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' {
-			b.WriteRune(r)
-		} else {
-			b.WriteByte('_')
-		}
-	}
-	base := b.String()
-	if base == "" || base[0] < 'a' || base[0] > 'z' {
-		base = "s" + base
-	}
-	base = base[:min(len(base), 28)]
-	key := base
-	for n := 2; slices.Contains(taken, key); n++ {
-		key = base + strconv.Itoa(n)
-	}
-	return key
+	name := filepath.Base(source)
+	return mod.RecordKey(strings.TrimSuffix(name, path.Ext(name)), func(key string) bool { return slices.Contains(taken, key) })
 }
 
 // structureSize is the cells a picture of b covers, refusing a size the class

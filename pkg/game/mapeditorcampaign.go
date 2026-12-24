@@ -47,11 +47,7 @@ func (s *mapInspectionEdits) campaignRow(w *editorWorkspaceState, n int) (int, e
 }
 
 func (s *mapInspectionEdits) campaignKey(w *editorWorkspaceState, n int) string {
-	key := "mission" + strconv.Itoa(n)
-	for suffix := 2; slices.ContainsFunc(w.Project.Missions, func(m mod.Mission) bool { return m.Key == key }); suffix++ {
-		key = fmt.Sprintf("mission%d_%d", n, suffix)
-	}
-	return key
+	return freeMissionKey(w.Project.Missions, "mission"+strconv.Itoa(n))
 }
 
 func (s *mapInspectionEdits) campaignFields(scope string) []ui.InspectionField {

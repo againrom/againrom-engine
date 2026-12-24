@@ -159,7 +159,7 @@ func TestMapEditorMapsWindowListsModsAndFileOpensAMapOrMod(t *testing.T) {
 		openMap      bool
 	}{
 		{"map", `C:\maps\mine.alm`, true},
-		{"mod folder", `C:\mods\my-mod`, false},
+		{"mod folder", t.TempDir(), false},
 		{"mod.toml", `C:\mods\my-mod\mod.toml`, false},
 		{"packed mod", `C:\mods\mod-packed.res`, false},
 	} {

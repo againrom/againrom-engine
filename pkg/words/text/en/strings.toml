@@ -1907,6 +1907,7 @@
 "editor.err.structdupid" = "Structure id %d is also structure %d's."
 "editor.err.unitnoid" = "Unit %d has no unit id."
 "editor.err.unitdupid" = "Unit id %d is also unit %d's."
+"editor.err.unitheroid" = "Unit id %d is a number of a hero or a named unit: a script finds no placed unit by it."
 "editor.err.unitnogroup" = "Unit %d has no group id."
 "editor.err.target" = "This target takes a %s."
 "editor.err.target.unit" = "unit"

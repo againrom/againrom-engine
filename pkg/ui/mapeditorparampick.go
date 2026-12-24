@@ -28,6 +28,13 @@ const (
 	targetSpeaker               // the speaker record that shows the unit, from the host
 )
 
+// InspectionPickedTargets is implemented by edits whose host gives the value a
+// script parameter of type param takes of a record of the map, or why the
+// record gives none.
+type InspectionPickedTargets interface {
+	PickedTarget(param uint32, kind RecordKind, index int) (uint32, error)
+}
+
 // paramPickText is the status line's words of one target: what the click
 // picks, and what it found when nothing fits.
 type paramPickText struct {
@@ -49,8 +56,8 @@ var paramPickTexts = map[paramTarget]paramPickText{
 type pickedValue struct {
 	number int64
 	area   InspectionArea
-	// why, on a pick that found nothing, says why in whole sentences: the
-	// speaker pick fills it.
+	// why, on a pick that found nothing, says why in whole sentences; empty
+	// when no record stands under the click.
 	why string
 	// made, on a speaker pick of a unit no record shows, is the choice of
 	// the record the card's write makes for placement unit.
@@ -210,19 +217,26 @@ func (e *MapEditor) paramAt(kind pickKind, p image.Point) {
 	if !ok {
 		e.keepPick(kind)
 		e.pickNote, e.pickWhy = e.word(paramPickTexts[target].missWord), v.why
+		if target != targetSpeaker && v.why != "" {
+			e.pickNote = v.why
+		}
 		return
 	}
 	e.paramPicked(target, v)
 }
 
 // unitValueAt is the number the field of target stores for the record under
-// p: the unit's or structure's number a script names it by, the group number
-// of the unit, or the speaker the host says shows the unit.
+// p: what the host says a parameter takes of it, or the speaker the host says
+// shows the unit.
 func (e *MapEditor) unitValueAt(p image.Point, target paramTarget) (pickedValue, bool) {
-	kind, record := scriptUnit, KindUnit
-	if target == targetStructure {
-		kind, record = scriptStructure, KindStructure
+	param, record := scriptUnit, KindUnit
+	switch target {
+	case targetStructure:
+		param, record = scriptStructure, KindStructure
+	case targetGroup:
+		param = scriptGroup
 	}
+	picked, _ := Seam[InspectionPickedTargets](e.doc.Edits)
 	var miss pickedValue
 	if target == targetSpeaker {
 		miss.why = e.speakerWhy(nil)
@@ -263,16 +277,15 @@ func (e *MapEditor) unitValueAt(p image.Point, target paramTarget) (pickedValue,
 			}
 			continue
 		}
-		if target == targetGroup {
-			if r.Group != 0 {
-				return pickedValue{number: int64(r.Group)}, true
-			}
-			continue
+		if picked == nil {
+			break
 		}
-		for _, t := range e.doc.Script.Targets[kind] {
-			if t.Record == id {
-				return pickedValue{number: int64(t.Value)}, true
-			}
+		n, err := picked.PickedTarget(param, r.Kind, r.Index)
+		if err == nil {
+			return pickedValue{number: int64(n)}, true
+		}
+		if miss.why == "" {
+			miss.why = err.Error()
 		}
 	}
 	return miss, false

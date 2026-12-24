@@ -193,8 +193,8 @@ func TestPlacingAnOtherGamesClassWritesItsModRowOnceAndTestPlayPlaysIt(t *testin
 		slices.ContainsFunc(listed.Choices, func(c ui.InspectionChoice) bool { return c.Value == wantID }) {
 		t.Fatalf("the palette after the placement %+v", listed.Choices)
 	}
-	if r.Key != "windmill2" || r.Name != otherStructureName || r.Width != 2 || r.Height != 1 || r.FullHeight != 2 ||
-		r.Health != otherStructureHealth || r.Picture != "assets/structures/windmill2.png" || r.Destroyed != "assets/structures/windmill2-ruin.png" {
+	if r.Key != "windmill_2" || r.Name != otherStructureName || r.Width != 2 || r.Height != 1 || r.FullHeight != 2 ||
+		r.Health != otherStructureHealth || r.Picture != "assets/structures/windmill_2.png" || r.Destroyed != "assets/structures/windmill_2-ruin.png" {
 		t.Fatalf("the placed class's row %+v", r)
 	}
 	files := s.workspace.Project.Files
@@ -244,7 +244,7 @@ func TestPlacingAnOtherGamesClassWritesItsModRowOnceAndTestPlayPlaysIt(t *testin
 		if !strings.Contains(line, "20") {
 			t.Fatalf("test play said %q", line)
 		}
-		if files := tree(t, played); !strings.Contains(files[row], `key = "windmill2"`) || len(files[pic]) == 0 || len(files[ruin]) == 0 {
+		if files := tree(t, played); !strings.Contains(files[row], `key = "windmill_2"`) || len(files[pic]) == 0 || len(files[ruin]) == 0 {
 			t.Fatalf("the test mod holds structures %q and pictures %d/%d bytes", files[row], len(files[pic]), len(files[ruin]))
 		}
 	}
@@ -253,7 +253,7 @@ func TestPlacingAnOtherGamesClassWritesItsModRowOnceAndTestPlayPlaysIt(t *testin
 	saveOpenMod(t, s)
 	play()
 	onDisk := tree(t, dir)
-	if !strings.Contains(onDisk[row], `key = "windmill2"`) || len(onDisk[pic]) == 0 || len(onDisk[ruin]) == 0 {
+	if !strings.Contains(onDisk[row], `key = "windmill_2"`) || len(onDisk[pic]) == 0 || len(onDisk[ruin]) == 0 {
 		t.Fatalf("Save mod wrote structures %q and pictures %d/%d bytes", onDisk[row], len(onDisk[pic]), len(onDisk[ruin]))
 	}
 	otherTile(t, s.NewRecordPreview(ui.KindStructure, "kind-grid", other), image.Pt(2, 2))

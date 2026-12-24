@@ -1815,6 +1815,7 @@
 "editor.err.structdupid" = "Номер строения %d есть и у строения %d."
 "editor.err.unitnoid" = "У отряда %d нет номера."
 "editor.err.unitdupid" = "Номер отряда %d есть и у отряда %d."
+"editor.err.unitheroid" = "Номер отряда %d - номер героя или именного отряда: по нему скрипт не находит расставленный отряд."
 "editor.err.unitnogroup" = "У отряда %d нет номера группы."
 "editor.err.target" = "Эта цель принимает: %s."
 "editor.err.target.unit" = "отряд"

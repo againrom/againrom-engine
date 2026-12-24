@@ -393,6 +393,12 @@ func (s *mapInspectionEdits) handOut(w *editorWorkspaceState, rows []town.OfferR
 	return next, err
 }
 
+// missionNumberHeld reports that a row of rows holds mission number n. A row
+// switched off holds it too: the missions file takes one row of a number.
+func missionNumberHeld(rows []mod.Mission, n int) bool {
+	return slices.ContainsFunc(rows, func(m mod.Mission) bool { return m.Number == n })
+}
+
 // freeMissionNumber is the number of the mission placed after from and before
 // until (0: none). A requested number may be any number of a side mission
 // that neither the install nor the open mod uses; one the editor offers
@@ -411,7 +417,7 @@ func (s *mapInspectionEdits) freeMissionNumber(w *editorWorkspaceState, c Campai
 			return "main"
 		case n == old:
 			return ""
-		case c.holds(n) || slices.ContainsFunc(w.Project.Missions, func(m mod.Mission) bool { return m.Number == n }):
+		case c.holds(n) || missionNumberHeld(w.Project.Missions, n):
 			return "used"
 		}
 		address, _ := MissionMap(n)

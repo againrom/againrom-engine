@@ -686,6 +686,8 @@ func (e *MapEditor) placeValues(run *addRun) {
 		switch {
 		case st.Key == addOwner.Key && hasOwner:
 			run.texts[i] = strconv.FormatInt(owner, 10)
+		case st.Key == placementStep && e.place.ruined && !run.brush:
+			run.texts[i] = "0"
 		case g.ticks && st.Control == addMany:
 			run.many[i] = slices.Clone(e.place.sack)
 		case g.cast && st.Key == "template":

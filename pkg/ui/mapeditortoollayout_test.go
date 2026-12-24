@@ -258,7 +258,8 @@ func TestMapEditorEscAndRightClickClearTheBrush(t *testing.T) {
 
 // The hero band's labels in the editor: with roles, hero N reads "Hero N:
 // role" in the language of the words; without, "hero N". The wizard's
-// unit choices and the trigger's targets ask the one builder.
+// unit choices are the host's, and a number the host does not list takes the
+// trigger's name for it.
 func TestMapEditorHeroLabelsNameTheRole(t *testing.T) {
 	e, _ := newModesEditor(t, "full")
 	e.doc.Script = &InspectionScriptModel{Targets: map[uint32][]InspectionScriptTarget{}}
@@ -276,6 +277,7 @@ func TestMapEditorHeroLabelsNameTheRole(t *testing.T) {
 		if got := e.targetText(scriptUnit, 10003); got != c.without {
 			t.Errorf("%q: the trigger names hero 3 %q, want %q", c.lang, got, c.without)
 		}
+		e.doc.Script.Targets[scriptUnit] = []InspectionScriptTarget{{Value: 10002, Record: -1, Name: c.with}, {Value: 10003, Record: -1, Name: c.without}}
 		choices := e.wizardChoices(pUnit, 10040)
 		if !slices.Contains(choices, InspectionChoice{10002, c.with}) || !slices.Contains(choices, InspectionChoice{10003, c.without}) ||
 			choices[len(choices)-1] != (InspectionChoice{10040, c.far}) {

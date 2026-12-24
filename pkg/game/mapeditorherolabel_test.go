@@ -68,8 +68,8 @@ func openHeroLabelMap(t *testing.T, x *MapInspector, b []byte) *ui.MapEditor {
 
 // On a first-game map every hero band label names the hero's number and the
 // label of speaker 20+N as the message popup builds it, in the install's
-// language: the script's unit choices (heroes 1 to 1000 and a hero above it
-// the script names) and the arms list's target. Heroes 5 and 6 take the NPC
+// language: the script's unit choices (heroes 1 to 1000; a number above them
+// that the script names is a named unit) and the arms list's target. Heroes 5 and 6 take the NPC
 // catalog's names, as the popup does. On a second-game map the label stays a
 // number. The stored value does not change.
 func TestHeroLabelsNameTheSpeakerRoleOnAFirstGameMap(t *testing.T) {
@@ -82,12 +82,12 @@ func TestHeroLabelsNameTheSpeakerRoleOnAFirstGameMap(t *testing.T) {
 	}{
 		{"en", base.Profile{Language: "english"}, 0, map[uint32]string{
 			10001: "Hero 1: Main hero", 10002: "Hero 2: Traitor mage", 10003: "Hero 3: Monk", 10004: "Hero 4: Prisoner",
-			10005: "Hero 5: Oracle", 10006: "Hero 6: Gatekeeper", 10007: "hero 7", 11005: "hero 1005"}, "party role 10002: Traitor mage"},
+			10005: "Hero 5: Oracle", 10006: "Hero 6: Gatekeeper", 10007: "hero 7", 11005: "named unit 11005"}, "party role 10002: Traitor mage"},
 		{"ru", base.Profile{Language: "russian"}, text.SelectorConverting, map[uint32]string{
 			10001: "Герой 1: Главный герой", 10002: "Герой 2: Маг-предатель", 10003: "Герой 3: Монах", 10004: "Герой 4: Узник",
-			10005: "Герой 5: Oracle", 10006: "Герой 6: Gatekeeper", 10007: "герой 7", 11005: "герой 1005"}, "party role 10002: Маг-предатель"},
+			10005: "Герой 5: Oracle", 10006: "Герой 6: Gatekeeper", 10007: "герой 7", 11005: "именной отряд 11005"}, "party role 10002: Маг-предатель"},
 		{"rom2", base.Profile{Game: base.GameROM2, Language: "english"}, 0, map[uint32]string{
-			10001: "hero 1", 10002: "hero 2", 10005: "hero 5", 11005: "hero 1005"}, "party role 10002"},
+			10001: "hero 1", 10002: "hero 2", 10005: "hero 5", 11005: "named unit 11005"}, "party role 10002"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			x := heroLabelInspector(t, c.profile, c.sel)

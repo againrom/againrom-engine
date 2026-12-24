@@ -330,7 +330,7 @@ var editRows = map[alm.Format]*editRow{
 		// The record of a unit holds no facing, that of a player no control
 		// word a claim reads; a type-9 record takes the steps its field table
 		// names.
-		newSteps: map[string]bool{"name": true, "colour": true, "once": true, "identity": true, "owner": true, "group": true, "kind": true, "item": true, "template": true, "spell": true, "link": true, "power": true, "range": true},
+		newSteps: map[string]bool{"name": true, "colour": true, "once": true, "identity": true, "owner": true, "group": true, "kind": true, "placement": true, "item": true, "template": true, "spell": true, "link": true, "power": true, "range": true},
 		// The builder joins a unit to the group of its own owner that holds
 		// its number (R2-ENGINE-2280).
 		groups: groupsOfOwner,
@@ -368,6 +368,7 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionItemLook](), reflect.TypeFor[ui.InspectionStock](),
 			reflect.TypeFor[ui.InspectionUnitSettings](),
 			reflect.TypeFor[ui.InspectionTriggerCopy](), reflect.TypeFor[ui.InspectionTriggerWizard](), reflect.TypeFor[ui.InspectionTriggerTrial](),
+			reflect.TypeFor[ui.InspectionTriggerPlaces](), reflect.TypeFor[ui.InspectionPickedTargets](),
 			reflect.TypeFor[ui.InspectionScriptForm](), reflect.TypeFor[ui.InspectionScript](),
 			reflect.TypeFor[ui.InspectionAreaAuthor](), reflect.TypeFor[ui.InspectionAreaCopy](), reflect.TypeFor[ui.InspectionMapPanel](),
 			reflect.TypeFor[ui.InspectionWholeMap](), reflect.TypeFor[ui.InspectionWorkspace](),

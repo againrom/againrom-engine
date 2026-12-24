@@ -586,32 +586,12 @@ func (s *mapInspectionEdits) bodyProblem(d *editorModDocument, b mod.BodySheet) 
 	return problem
 }
 
-// bodyName is the name a new body takes from the picture file: lower case
-// letters, digits and _, cut to 32, and free among the mod's bodies and the
-// bodies the game ships.
+// bodyName is the name a new body takes from the picture file: its stem's
+// record key, free among the mod's bodies and the bodies the game ships.
 func (s *mapInspectionEdits) bodyName(bodies []mod.BodySheet, file string) string {
-	var b strings.Builder
-	for _, r := range namefold.Host(strings.TrimSuffix(file, filepath.Ext(file))) {
-		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '_' {
-			b.WriteRune(r)
-		} else {
-			b.WriteByte('_')
-		}
-	}
-	name := strings.Trim(b.String(), "_")
-	if name == "" || name[0] < 'a' || name[0] > 'z' {
-		name = "body_" + name
-	}
-	name = strings.TrimRight(name[:min(len(name), 28)], "_")
-	free := func(n string) bool {
-		return mod.ValidRecordKey(n) && !slices.ContainsFunc(bodies, func(o mod.BodySheet) bool { return o.Name == n }) && !s.shippedBodyName(n)
-	}
-	for n, candidate := 2, name; ; n++ {
-		if free(candidate) {
-			return candidate
-		}
-		candidate = name + "_" + strconv.Itoa(n)
-	}
+	return mod.RecordKey(strings.TrimSuffix(file, filepath.Ext(file)), func(key string) bool {
+		return slices.ContainsFunc(bodies, func(o mod.BodySheet) bool { return o.Name == key }) || s.shippedBodyName(key)
+	})
 }
 
 // shippedBodyName reports whether the install ships a body of that name.

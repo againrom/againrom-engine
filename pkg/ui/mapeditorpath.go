@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -233,13 +234,12 @@ func (e *MapEditor) openAnyFallback(err error) {
 	}
 }
 
-// openChosenPath opens the path the Map window's File... answered: an ALM
-// map through the map open route, any other path as a mod through the mod
-// window's open command, which takes a mod folder, its mod.toml or a packed
-// mod.
+// openChosenPath opens a path the user or the start named: a mod (NamesMod)
+// through the mod window's open command, which takes a mod folder, its
+// mod.toml or a packed mod, and any other file through the map open route.
 func (e *MapEditor) openChosenPath(path string) {
 	crashreport.Note("in the editor %s", filepath.Base(path))
-	if ext := namefold.Host(filepath.Ext(path)); ext == ".alm" || ext == ".almx" {
+	if !NamesMod(path) {
 		e.mapChosen(pathdialog.OpenFile, path)
 		return
 	}
@@ -247,10 +247,15 @@ func (e *MapEditor) openChosenPath(path string) {
 	_ = e.openMod(path)
 }
 
-// NamesModFile reports that path is named as a mod's file is: its manifest,
-// or a packed mod.
-func NamesModFile(path string) bool {
-	return namefold.HostEqual(filepath.Base(path), "mod.toml") || namefold.Host(filepath.Ext(path)) == ".res"
+// NamesMod reports that path is a mod: a manifest or a packed mod by its
+// name, or a folder on the disk. Every other file is a map, whatever its
+// extension.
+func NamesMod(path string) bool {
+	if namefold.HostEqual(filepath.Base(path), "mod.toml") || namefold.Host(filepath.Ext(path)) == ".res" {
+		return true
+	}
+	st, err := os.Stat(path)
+	return err == nil && st.IsDir()
 }
 
 // askChoice shows choice's window on a worker; PollPathDialog applies the

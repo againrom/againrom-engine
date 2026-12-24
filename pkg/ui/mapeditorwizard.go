@@ -577,6 +577,15 @@ type wizardState struct {
 	draw       int
 	drawRadius int
 	square     bool
+	found      wizardPlaces
+}
+
+// wizardPlaces are the areas the host found for the conditions pairs over the
+// document of generation doc, kept while both stand.
+type wizardPlaces struct {
+	doc   uint64
+	pairs []WizardPair
+	rects []image.Rectangle
 }
 
 // triggerDetailsShown reports that trigger v shows the pair view.
@@ -1262,12 +1271,6 @@ func (e *MapEditor) wizardChoices(p wizParam, value int64) []InspectionChoice {
 		return []InspectionChoice{{0, e.word("editor.wizard.source.legacy")}, {1, e.word("editor.wizard.source.interactive")}}
 	}
 	out := e.wizardTargets(p)
-	if kind == wpUnit {
-		out = slices.DeleteFunc(out, func(c InspectionChoice) bool { return c.Value >= 10001 && c.Value <= 11000 })
-		for h := int64(1); h <= 8; h++ {
-			out = append(out, InspectionChoice{10000 + h, e.heroLabel(h)})
-		}
-	}
 	for _, c := range out {
 		if c.Value == value {
 			return out
@@ -1275,7 +1278,7 @@ func (e *MapEditor) wizardChoices(p wizParam, value int64) []InspectionChoice {
 	}
 	label := strconv.FormatInt(value, 10)
 	if kind == wpUnit && value > 10000 {
-		label = e.heroLabel(value - 10000)
+		label = e.targetText(scriptUnit, uint32(value))
 	}
 	return append(out, InspectionChoice{value, label})
 }
@@ -1287,9 +1290,7 @@ func (e *MapEditor) wizardTargets(p wizParam) []InspectionChoice {
 	switch p.kind {
 	case wpUnit:
 		for _, t := range e.doc.Script.Targets[scriptUnit] {
-			if t.Record >= 0 || t.Value >= 10001 && t.Value <= 11000 {
-				add(int64(t.Value), t.ChoiceText())
-			}
+			add(int64(t.Value), t.ChoiceText())
 		}
 	case wpPlayer:
 		for _, t := range e.doc.Script.Targets[scriptPlayer] {
@@ -1983,65 +1984,36 @@ func (e *MapEditor) wizardButton(v scriptView, n int) {
 	}
 }
 
-// wizardAreaLines outline the areas the open wizard's rows draw, in gold.
+// wizardAreaLines outline the areas the open wizard's conditions name, in gold:
+// the areas the map shows once the trigger is written. A row whose text gives
+// no condition yet names none.
 func (e *MapEditor) wizardAreaLines() []editorLine {
 	w := e.wizardOpen()
 	if w == nil || e.objectHidden {
 		return nil
 	}
+	host, ok := Seam[InspectionTriggerPlaces](e.doc.Edits)
+	if !ok {
+		return nil
+	}
 	e.pullWizard()
-	var out []editorLine
-	bounds := image.Rect(0, 0, e.doc.Width, e.doc.Height)
+	var pairs []WizardPair
 	for _, row := range w.rows {
 		if !row.condition || row.item < 0 {
 			continue
 		}
-		it := e.wizItems(true)[row.item]
-		var r image.Rectangle
-		var centre image.Point
-		radius, hasCell := -1, false
-		for k, p := range it.params {
-			var nums []int
-			for _, part := range strings.Split(row.vals[k+1], ",") {
-				x, err := strconv.Atoi(strings.TrimSpace(part))
-				if err != nil {
-					nums = nil
-					break
-				}
-				nums = append(nums, x)
-			}
-			switch {
-			case p.kind == wpBox && len(nums) == 4:
-				r = image.Rect(nums[0], nums[1], nums[2]+1, nums[3]+1)
-			case p.kind == wpCell && len(nums) == 2:
-				centre, hasCell = image.Pt(nums[0], nums[1]), true
-				r = image.Rect(centre.X, centre.Y, centre.X+1, centre.Y+1)
-			case p.labelWord == wizRadiusWord && len(nums) == 1:
-				radius = nums[0]
-				if cmp := wizRowCmp(it, row); cmp == 3 || cmp == 4 {
-					radius--
-				}
-			}
+		if t, err := e.rowsPlan(WizardTrigger{}, []wizRow{row}); err == nil {
+			pairs = append(pairs, t.Pairs...)
 		}
-		if hasCell && radius >= 0 && radius <= maxAreaRadius { // a radius around two units draws nothing
-			r = image.Rect(centre.X-radius, centre.Y-radius, centre.X+radius+1, centre.Y+radius+1)
-		}
-		if r = r.Intersect(bounds); !r.Empty() {
-			out = append(out, e.areaOutline(r, editorGold)...)
-		}
+	}
+	if k := &w.found; k.doc != e.docGeneration() || !slices.Equal(k.pairs, pairs) {
+		*k = wizardPlaces{e.docGeneration(), pairs, host.TriggerPlaces(pairs)}
+	}
+	var out []editorLine
+	for _, r := range w.found.rects {
+		out = append(out, e.areaOutline(r, editorGold)...)
 	}
 	return out
-}
-
-// wizRowCmp is the comparison row of item it states: the one it chose, else
-// the item's.
-func wizRowCmp(it wizItem, row wizRow) int {
-	if it.chooseCmp && len(row.vals) > len(it.params)+1 {
-		if c, err := strconv.Atoi(strings.TrimSpace(row.vals[len(it.params)+1])); err == nil {
-			return c
-		}
-	}
-	return it.cmp
 }
 
 // WizardShown reports that the selected trigger's popup is the wizard.

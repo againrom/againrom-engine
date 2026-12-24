@@ -191,6 +191,9 @@ func scriptCatalog(limits scriptprofile.Profile) ui.InspectionScriptCatalog {
 	}
 	commands, _ := scriptprofile.OpRow(limits.Ops, false, mapload.ScriptGroupCommand)
 	return ui.InspectionScriptCatalog{Checks: family(true), Actions: family(false), GroupCommands: commands.Values(),
+		Decoded: func(condition bool, opcode uint32) bool {
+			return mapload.ScriptOperationDecoded(limits.Ops, condition, opcode)
+		},
 		ParameterKind: func(condition bool, opcode uint32, types [10]uint32, slot int) uint32 {
 			return scriptKindIn(limits, condition, opcode, types, slot)
 		},

@@ -86,12 +86,14 @@ const (
 
 // addStep is one step: the host's key for its value, its label's word and
 // the kind of its value. A step is left out when the host marks it Absent; an
-// optional choice step goes when offered under two choices.
+// optional choice step goes when offered under two choices. A Given step is in
+// the record only with a value of its own: without one the add call decides.
 type addStep struct {
 	Key      string
 	Word     string
 	Control  addControl
 	Optional bool
+	Given    bool
 }
 
 // addKindRow is one record kind a new record is assembled for: the kind the
@@ -112,6 +114,9 @@ var (
 	addNamed = addStep{Key: "name", Word: "editor.add.name", Control: addName}
 )
 
+// placementStep is a new structure's placement word; 0 places it ruined.
+const placementStep = "placement"
+
 // addKindForms is the form of every kind a new record can be assembled for,
 // as data; the host's AddKinds says which of them the open install offers.
 var addKindForms = []addKindRow{
@@ -127,7 +132,8 @@ var addKindForms = []addKindRow{
 		addOwner, {Key: "group", Word: "editor.unit.field.group", Control: addNumber},
 		{Key: "facing", Word: "editor.unit.field.facing", Control: addChoice, Optional: true}, addAt}},
 	{Kind: KindStructure, Word: "editor.add.structure", Filters: []int{2}, Steps: []addStep{
-		{Key: "kind", Word: "editor.add.kind", Control: addChoice}, addOwner, addAt}},
+		{Key: "kind", Word: "editor.add.kind", Control: addChoice}, addOwner, addAt,
+		{Key: placementStep, Word: "editor.plain.placement", Control: addNumber, Given: true}}},
 	{Kind: KindSack, Word: "editor.add.sack", Filters: []int{3}, Steps: []addStep{
 		addAt, {Key: "item", Word: "editor.add.items", Control: addMany}}},
 	{Kind: KindPlayer, Word: "editor.add.player", Filters: []int{editorPlayersFilter}, Steps: []addStep{
@@ -254,8 +260,7 @@ func (e *MapEditor) addRecord(r *addRun, upTo int) InspectionNewRecord {
 
 // addPlacement is the record a click on cell places, and the placement
 // preview's: the placing run with the palette's values (placeValues),
-// completed by addAccepted. A structure the Ruined switch marks takes the
-// ruined placement.
+// completed by addAccepted.
 func (e *MapEditor) addPlacement(cell image.Point) InspectionNewRecord {
 	r, ok := e.addRunning()
 	host, hok := e.addHost()
@@ -269,11 +274,7 @@ func (e *MapEditor) addPlacement(cell image.Point) InspectionNewRecord {
 		run.many[i] = slices.Clone(m)
 	}
 	e.placeValues(&run)
-	out := e.addAccepted(host, &run, cell)
-	if !run.brush && run.kind == KindStructure && e.place.ruined {
-		out.Values = append(out.Values, InspectionFieldValue{Key: "placement", Value: 0})
-	}
-	return out
+	return e.addAccepted(host, &run, cell)
 }
 
 // addAccepted completes run, every step without a value taking the host's
@@ -285,6 +286,10 @@ func (e *MapEditor) addAccepted(host InspectionNewRecords, run *addRun, cell ima
 	for i, st := range run.steps {
 		if st.Control == addCell {
 			run.texts[i] = fmt.Sprintf("%d,%d", cell.X, cell.Y)
+			continue
+		}
+		if st.Given && strings.TrimSpace(run.texts[i]) == "" {
+			run.skip[i] = true
 			continue
 		}
 		var offer InspectionNewStep

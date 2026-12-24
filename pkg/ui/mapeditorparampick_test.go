@@ -73,6 +73,7 @@ func paramPickEditorWith(t *testing.T, more func(*InspectionDocument)) (*MapEdit
 		if more != nil {
 			more(d)
 		}
+		host.doc = d
 		return d, nil
 	}
 	e := NewMapEditor(panelFont(), nil, build)

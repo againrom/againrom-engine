@@ -22,13 +22,6 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 	add := func(kind, value uint32, record int, name, choice string, members int) {
 		out[kind] = append(out[kind], ui.InspectionScriptTarget{Value: value, Record: record, Name: name, Choice: choice, Members: members})
 	}
-	counts := map[ui.RecordKind]map[uint32]int{ui.KindUnit: {}, ui.KindStructure: {}}
-	for _, u := range m.Units {
-		counts[ui.KindUnit][uint32(u.UnitID)]++
-	}
-	for _, o := range m.Objects {
-		counts[ui.KindStructure][uint32(o.Field12)]++
-	}
 	// A number names the Group the game resolves it to (mapload.NamedMapGroup).
 	holder, shared := map[uint32]uint32{}, map[uint32]bool{}
 	var order []uint32
@@ -70,8 +63,7 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 	for i, r := range d.Records {
 		switch r.Kind {
 		case ui.KindUnit:
-			id := uint32(m.Units[r.Index].UnitID)
-			if id > 0 && id < 10001 && counts[r.Kind][id] == 1 {
+			if id, err := goalValue(m, mapload.ScriptUnit, r.Kind, r.Index); err == nil {
 				choice := r.Name
 				if r.Definition != "" {
 					choice += "; " + r.Definition
@@ -79,8 +71,7 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 				add(mapload.ScriptUnit, id, i, r.Name, choice, 0)
 			}
 		case ui.KindStructure:
-			id := uint32(m.Objects[r.Index].Field12)
-			if id > 0 && counts[r.Kind][id] == 1 {
+			if id, err := goalValue(m, mapload.ScriptStructure, r.Kind, r.Index); err == nil {
 				add(mapload.ScriptStructure, id, i, r.Label, fmt.Sprintf(x.word("editor.param.structurechoice"), id, r.Label), 0)
 			}
 		case ui.KindPlayer:
@@ -97,7 +88,7 @@ func (x *MapInspector) scriptTargets(d *ui.InspectionDocument, m *alm.Map, sc al
 				v := n.Value[p]
 				if tag == mapload.ScriptUnit && v > 11000 && !seen[v] {
 					seen[v] = true
-					add(tag, v, -1, heroes.Label(int64(v)-10000, int64(v)-10000), "", 0)
+					add(tag, v, -1, fmt.Sprintf(x.word("editor.param.named"), v), "", 0)
 				}
 			}
 		}

@@ -168,12 +168,12 @@ func (s *mapInspectionEdits) Goals() []ui.InspectionGoal {
 	var out []ui.InspectionGoal
 	heroes := s.inspector.heroLabels(s.row().heroRoles, "party role %d", "party role %d: %s", func(s string) string { return s })
 	for _, g := range goalRows(s.model, sc) {
-		out = append(out, goalListing(m, sc, s.model.Profile().Ops, heroes, g, s.row().groupsByOwner()))
+		out = append(out, goalListing(m, sc, s.model.Profile().Ops, heroes, g))
 	}
 	return out
 }
 
-func goalListing(m *alm.Map, sc alm.Script, ops scriptprofile.Ops, heroes ui.HeroLabels, g goalRow, byOwner bool) ui.InspectionGoal {
+func goalListing(m *alm.Map, sc alm.Script, ops scriptprofile.Ops, heroes ui.HeroLabels, g goalRow) ui.InspectionGoal {
 	pick := ui.KindUnit
 	if g.param == scriptStructParam {
 		pick = ui.KindStructure
@@ -194,9 +194,6 @@ func goalListing(m *alm.Map, sc alm.Script, ops scriptprofile.Ops, heroes ui.Her
 		who = fmt.Sprintf("trigger %q", sc.Triggers[g.trigger].Name)
 	}
 	target, cell, has := describeTarget(m, heroes, g.param, g.value)
-	if g.param == scriptGroupParam {
-		target, cell, has = groupTarget(m, g.value, byOwner)
-	}
 	openKind, openIndex := ui.KindCondition, g.node
 	if g.trigger >= 0 {
 		openKind, openIndex = ui.KindTrigger, g.trigger
@@ -229,10 +226,14 @@ func (s *mapInspectionEdits) DropGoals() []ui.InspectionGoal {
 }
 
 // describeTarget names what a target value points at on the map, and the cell
-// it stands on; heroes names the hero band.
+// it stands on; heroes names the hero band, above which a value names a unit
+// no map places.
 func describeTarget(m *alm.Map, heroes ui.HeroLabels, param, value uint32) (string, image.Point, bool) {
 	switch param {
 	case scriptUnitParam:
+		if value > scriptHeroTop {
+			return fmt.Sprintf("named unit %d", value), image.Point{}, false
+		}
 		if value >= scriptHeroBand {
 			return heroes.Label(int64(value), int64(value)-10000), image.Point{}, false
 		}
@@ -250,26 +251,21 @@ func describeTarget(m *alm.Map, heroes ui.HeroLabels, param, value uint32) (stri
 		}
 		return fmt.Sprintf("structure %d (not on the map)", value), image.Point{}, false
 	}
-	return groupTarget(m, value, false)
+	return groupTarget(m, value)
 }
 
 // groupTarget names a group by the units it counts and the cell of the first.
-// byOwner is a game that keys a group by owner and number: it counts the
-// later owner's group of the number and warns about the units of the others
-// (R2-ENGINE-3534).
-func groupTarget(m *alm.Map, group uint32, byOwner bool) (string, image.Point, bool) {
-	var later uint32
-	for _, u := range m.Units {
-		if u.GroupID == group && byOwner {
-			later = max(later, u.Owner)
-		}
-	}
+// It counts the units of the owner the number resolves to
+// (mapload.NamedMapGroup) and warns about those of the others (AI-366,
+// R2-ENGINE-3534).
+func groupTarget(m *alm.Map, group uint32) (string, image.Point, bool) {
+	holder, _ := mapload.NamedMapGroup(m.Units, group)
 	n, other := 0, 0
 	var at image.Point
 	for _, u := range m.Units {
 		switch {
 		case u.GroupID != group:
-		case byOwner && u.Owner != later:
+		case u.Owner != holder:
 			other++
 		default:
 			if n == 0 {
@@ -279,15 +275,15 @@ func groupTarget(m *alm.Map, group uint32, byOwner bool) (string, image.Point, b
 		}
 	}
 	if other != 0 {
-		return fmt.Sprintf("group %d (%d units of player %d; warning: %d units of other players are not counted)", group, n, later, other), at, true
+		return fmt.Sprintf("group %d (%d units of player %d; warning: %d units of other players are not counted)", group, n, holder, other), at, true
 	}
 	return fmt.Sprintf("group %d (%d units)", group, n), at, n > 0
 }
 
 // goalValue is the value the record picked on the map gives a target
 // parameter: a unit's id, a unit's group id or a structure's id word. A value
-// another record also holds would name that record in the script, so it is
-// refused.
+// another record also holds would name that record in the script, and a unit id
+// of the hero band or above it names no placed unit, so each is refused.
 func goalValue(m *alm.Map, param uint32, kind ui.RecordKind, index int) (uint32, error) {
 	switch {
 	case param == scriptStructParam && kind == ui.KindStructure && index < len(m.Objects):
@@ -306,6 +302,9 @@ func goalValue(m *alm.Map, param uint32, kind ui.RecordKind, index int) (uint32,
 		if id == 0 {
 			return 0, wordErr("editor.err.unitnoid", index)
 		}
+		if id >= scriptHeroBand {
+			return 0, wordErr("editor.err.unitheroid", id)
+		}
 		for i, u := range m.Units {
 			if i != index && uint32(u.UnitID) == id {
 				return 0, wordErr("editor.err.unitdupid", id, i)
@@ -320,6 +319,17 @@ func goalValue(m *alm.Map, param uint32, kind ui.RecordKind, index int) (uint32,
 	}
 	want := map[uint32]wordRef{scriptUnitParam: wordRef("editor.err.target.unit"), scriptStructParam: wordRef("editor.err.target.structure"), scriptGroupParam: wordRef("editor.err.target.group")}[param]
 	return 0, wordErr("editor.err.target", want)
+}
+
+// PickedTarget is the value a script parameter of type param takes of the
+// record picked on the map (goalValue), or why it takes none.
+func (s *mapInspectionEdits) PickedTarget(param uint32, kind ui.RecordKind, index int) (_ uint32, said error) {
+	defer s.worded(&said)
+	view, err := s.model.Map()
+	if err != nil {
+		return 0, err
+	}
+	return goalValue(view, param, kind, index)
 }
 
 // SetGoalTarget points goal at the unit or structure record picked on the map,
@@ -379,6 +389,45 @@ func (s *mapInspectionEdits) SetGoalTarget(goal int, kind ui.RecordKind, index i
 		_, err = m.Place(mapedit.KindCondition, rec)
 		return err == nil, err
 	})
+}
+
+// TriggerPlaces are the cells the condition pairs of a trigger not yet written
+// name: the areas mapload.ScriptAreas finds for a script of those pairs alone.
+func (s *mapInspectionEdits) TriggerPlaces(pairs []ui.WizardPair) []image.Rectangle {
+	view, err := s.model.Map()
+	if err != nil {
+		return nil
+	}
+	sc, err := view.Script()
+	if err != nil {
+		return nil
+	}
+	var trial alm.Script
+	put := func(n ui.WizardNode) uint32 {
+		node := alm.ScriptNode{Opcode: n.Opcode, Type: n.Types, Value: n.Values}
+		if n.Keep {
+			i := scriptNodeIndex(sc.Conditions, n.ID)
+			if i < 0 {
+				return 0
+			}
+			node = sc.Conditions[i]
+		}
+		node.ID = uint32(len(trial.Conditions) + 1)
+		trial.Conditions = append(trial.Conditions, node)
+		return node.ID
+	}
+	for _, p := range pairs {
+		if p.Hero == "" {
+			left, right := put(p.Left), put(p.Right)
+			trial.Triggers = append(trial.Triggers, alm.ScriptTrigger{Left: []uint32{left}, Right: []uint32{right}, Cmp: []uint32{p.Cmp}})
+		}
+	}
+	areas, _ := mapload.ScriptAreas(view, trial, s.model.Profile().Ops)
+	var out []image.Rectangle
+	for _, a := range areas {
+		out = append(out, a.Rect)
+	}
+	return out
 }
 
 // structureStartsStanding refuses a structure the game builds with no health:

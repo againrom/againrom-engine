@@ -110,6 +110,17 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In an edited save only the original's own mark opens the first stretch of the explored map. Before, another number there opened the whole map or stopped the load.
 - [BASE] An edited save whose explored map covers fewer or more cells than its map loads with the cells it covers. Before, it did not load or opened with nothing explored.
 - [ROM1] An entry marked as deleted in the settings of an edited save keeps its value, as in the original. Before, the value was ignored or the save did not load.
+- [BASE] The trigger wizard now outlines only the areas the written trigger has. Before, it drew an area whose corners are swapped, though such a condition never comes true.
+- [BASE] In the trigger wizard the unit list is the same as in the trigger's details, all hero numbers included, and a number above the heroes is shown as a named unit. Before, the wizard listed eight heroes and called such a number a hero.
+- [BASE] Picking a unit, building or group on the map for a trigger now says why a record cannot be taken: no number, a number shared with another, or a hero's number. A unit with a hero's number is no longer taken for a win or lose goal.
+- [ROM1] When units of two players carry one group number, the goal list counts only the units the script finds and warns of the others.
+- [BASE] Opening a group from a trigger shows the same units as its count: those the script finds. Before, units of another player with the same group number were added.
+- [ROM2] In the map editor the nodes of Againrom's own operations, such as reading a global, can be edited in their window. Before, they were shown as unknown and closed.
+- [BASE] A file without a map's usual extension opens as a map from File, Open too, as it does from the command line. Before, the editor took it for a mod.
+- [BASE] Page Up, Page Down, Home and End in a question of the map editor move the question's own list. Before, they moved the list behind it.
+- [ROM2] Test play works in a mod that has a mission switched off. Before, it could take that mission's number, and the test was refused.
+- [BASE] A building can be added ruined through the editor's MCP server too: add_record takes placement 0.
+- [BASE] Every key the editor makes from a name follows one rule: a second wall is wall_2 on every page, and a name that starts with a digit gets an m in front. Keys already in a mod stay as they are.
 
 ### For developers
 

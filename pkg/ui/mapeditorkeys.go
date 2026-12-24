@@ -740,19 +740,26 @@ func (e *MapEditor) keyFit(string) error {
 	return nil
 }
 
+// promptPages is how far a paging key moves a question's choice: a page of its
+// drop-down, or past either end, where the choice stops.
+var promptPages = map[string]int{"pageup": -10, "pagedown": 10, "home": -math.MaxInt32, "end": math.MaxInt32}
+
 // keyPage pages the list popup: the map picker's highlight, else the list's
-// cursor.
+// cursor. An open question holds the keys as it holds Up and Down: they move
+// its own choice and never the list behind it.
 func (e *MapEditor) keyPage(key string) error {
+	if e.prompt.open() {
+		if step := promptTable[e.prompt.kind].step; step != nil {
+			step(e, promptPages[key])
+		}
+		return nil
+	}
 	m := e.model
 	if e.paletteShown() && !e.paletteListsRecords() {
 		m = nil // no palette but Scenario's has a list
 	}
-	if _, ok := e.addRunning(); ok {
-		m = nil
-	} else if e.dropdownOpen() {
+	if e.dropdownOpen() {
 		m = e.obj.choice
-	} else if e.prompt.kind == promptAreaTrigger {
-		m = e.prompt.area.choice
 	}
 	if m == nil {
 		return nil

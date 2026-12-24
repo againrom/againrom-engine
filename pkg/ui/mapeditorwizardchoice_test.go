@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"image"
 	"slices"
 	"strings"
@@ -15,6 +16,29 @@ import (
 type wizardWrites struct {
 	*editorTextEdits
 	plans []WizardTrigger
+	doc   *InspectionDocument
+}
+
+// PickedTarget gives a unit's group, and the number a script target holds for
+// any other record.
+func (w *wizardWrites) PickedTarget(param uint32, kind RecordKind, index int) (uint32, error) {
+	for id, r := range w.doc.Records {
+		if r.Kind != kind || r.Index != index {
+			continue
+		}
+		if param == scriptGroup {
+			if r.Group != 0 {
+				return uint32(r.Group), nil
+			}
+			continue
+		}
+		for _, t := range w.doc.Script.Targets[param] {
+			if t.Record == id {
+				return t.Value, nil
+			}
+		}
+	}
+	return 0, errors.New("No number a script finds it by")
 }
 
 func (w *wizardWrites) WriteTrigger(t WizardTrigger) (*InspectionDocument, error) {

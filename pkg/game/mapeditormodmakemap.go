@@ -28,8 +28,7 @@ func (s *mapInspectionEdits) guestRow(d *editorModDocument, id string) (mod.Miss
 		return mod.Mission{}, wordErr("editor.mod.err.noguest")
 	}
 	for ; m.Number <= 65535; m.Number++ {
-		used := slices.ContainsFunc(d.Missions, func(v mod.Mission) bool { return v.Number == m.Number })
-		if !used && checkGuest(c, s.inspector.archives.Containers, mod.MissionData{Missions: []mod.Mission{m}}, m) == nil {
+		if !missionNumberHeld(d.Missions, m.Number) && checkGuest(c, s.inspector.archives.Containers, mod.MissionData{Missions: []mod.Mission{m}}, m) == nil {
 			break
 		}
 	}
