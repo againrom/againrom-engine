@@ -46,13 +46,11 @@ type InspectionChecker interface {
 	Report() []InspectionFinding
 }
 
-// ReportRefusal is the error of an action the report refuses: the map holds at
-// least one error finding. Ask is set when the action is a save the user may
-// confirm with the errors kept; Why then or otherwise is the host's reason in
-// the host's language, empty for the plain text.
+// ReportRefusal is the error of a package or a test play the report refuses:
+// the map holds at least one error finding. Why is the host's reason in the
+// host's language, empty for the plain text. A save is never refused so.
 type ReportRefusal struct {
 	Findings []InspectionFinding
-	Ask      bool
 	Why      string
 }
 
@@ -61,14 +59,26 @@ func (r *ReportRefusal) Error() string {
 	if r.Why != "" {
 		return fmt.Sprintf(r.Why, e, w)
 	}
-	return fmt.Sprintf("the map has %d errors and %d warnings; nothing was saved", e, w)
+	return fmt.Sprintf("the map has %d errors and %d warnings", e, w)
 }
 
-// InspectionErrorSave is implemented by edits whose host can write a map the
-// report holds errors for. AllowErrors lets the next save write it; the host
-// forgets the permission when that save ends.
-type InspectionErrorSave interface {
-	AllowErrors()
+// RecoveredSave is the error of a save that could not write in place. Text is
+// the host's whole sentence; Copy is the folder the work was written to
+// instead, empty when that failed too. The work stays unsaved in the window.
+type RecoveredSave struct {
+	Cause error
+	Copy  string
+	Text  string
+}
+
+func (r *RecoveredSave) Error() string { return r.Text }
+func (r *RecoveredSave) Unwrap() error { return r.Cause }
+
+// InspectionRecovery is implemented by edits whose host writes a recovery
+// copy of all unsaved work of the open maps and the mod, and answers its
+// folder.
+type InspectionRecovery interface {
+	WriteRecovery() (string, error)
 }
 
 // InspectionSaveNote is implemented by edits whose host can finish a save
@@ -117,9 +127,6 @@ type reportState struct {
 	// row's own text; hint is a line the panel shows under its rows.
 	copies []string
 	hint   string
-	// confirm saves the map with its errors; set while the report is the
-	// question a refused save asked, gone with the report.
-	confirm func() error
 	// corner marks the MCP server connection window: the report stands in
 	// the top right corner of the editor window instead of the list popup.
 	corner bool
@@ -208,8 +215,9 @@ func (e *MapEditor) refreshBarReport() {
 	e.report.sel = max(0, min(selected, len(e.report.rows)-1))
 }
 
-// afterSave shows the findings of the map or the mod just saved.
-func (e *MapEditor) afterSave() {
+// afterSave shows the findings of the map or the mod just saved and answers
+// how many are errors.
+func (e *MapEditor) afterSave() (errs int) {
 	var rows []InspectionFinding
 	if c, ok := e.checker(); ok {
 		rows = c.Report()
@@ -223,7 +231,8 @@ func (e *MapEditor) afterSave() {
 		}
 	}
 	if len(rows) > 0 {
-		errs, warnings := CountFindings(rows)
+		var warnings int
+		errs, warnings = CountFindings(rows)
 		note := fmt.Sprintf(e.word("editor.report.saved.warnings"), warnings)
 		if errs > 0 {
 			note = fmt.Sprintf(e.word("editor.report.saved.errors"), errs, warnings)
@@ -231,11 +240,13 @@ func (e *MapEditor) afterSave() {
 		e.openReport(rows, note, nil)
 		e.report.outcome = e.word("editor.report.saved")
 	}
+	return errs
 }
 
 // noteSave sets the status line after a save: the errors the map was saved
 // with, then what the host did not write.
 func (e *MapEditor) noteSave(errs int) {
+	e.saveStatus.errs = errs
 	var parts []string
 	if errs > 0 {
 		parts = append(parts, fmt.Sprintf(e.word("editor.saved.errors"), errs))
@@ -244,31 +255,6 @@ func (e *MapEditor) noteSave(errs int) {
 		parts = append(parts, n.SaveNote())
 	}
 	e.saveNote, e.saveNoteFor = strings.Join(parts, ". "), e.doc.Source
-}
-
-// refuseSave shows the report a refused save carries and keeps it on screen.
-func (e *MapEditor) refuseSave(r *ReportRefusal) {
-	e.leave(leavePrompt)
-	errs, warnings := CountFindings(r.Findings)
-	e.openReportAtFirstFinding(r.Findings, fmt.Sprintf(e.word("editor.report.save.refused"), errs, warnings))
-	e.report.outcome = e.word("editor.report.refused")
-}
-
-// askSaveWithErrors shows the report of a save the map's errors stopped and
-// waits for Enter or S, which run again with the errors allowed; Esc closes
-// the report and writes nothing.
-func (e *MapEditor) askSaveWithErrors(r *ReportRefusal, again func() error) {
-	e.leave(leavePrompt)
-	errs, _ := CountFindings(r.Findings)
-	e.openReportAtFirstFinding(r.Findings, fmt.Sprintf(e.word("editor.save.errors"), errs))
-	e.report.outcome = e.word("editor.report.refused")
-	e.report.confirm = func() error {
-		if a, ok := Seam[InspectionErrorSave](e.doc.Edits); ok {
-			a.AllowErrors()
-		}
-		e.saveErrors = errs
-		return again()
-	}
 }
 
 // Open the report above its automatically selected record.

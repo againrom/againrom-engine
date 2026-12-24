@@ -76,9 +76,6 @@ func questionWindows() []questionWindow {
 		{"scriptform", func(e *MapEditor) {
 			e.openPrompt(editorPrompt{kind: promptScriptForm, form: &formPrompt{need: &ScriptFormNeeded{Why: fmt.Sprintf(e.plainWord("editor.wizard.checksfull"), 100)}}})
 		}},
-		{"scriptfold", func(e *MapEditor) {
-			e.openPrompt(editorPrompt{kind: promptScriptForm, form: &formPrompt{need: &ScriptFormNeeded{Fold: true, Why: e.plainWord("editor.scriptform.fits")}}})
-		}},
 		{"areatrigger", func(e *MapEditor) {
 			choice := picker(("New trigger"), ("Trigger 12: the party reaches the far bridge over the river"))
 			e.openPrompt(editorPrompt{kind: promptAreaTrigger, area: &areaPrompt{box: image.Rect(3, 4, 10, 12), choice: choice}})
@@ -219,18 +216,6 @@ func TestNewMapHeightCaptionKeepsTheRange(t *testing.T) {
 		}
 		if len(s.Rows) != 1 || s.Rows[0].Label != e.word("editor.newmap.height") || !strings.Contains(s.Rows[0].Label, "(0-126)") || s.Rows[0].Help != "" {
 			t.Errorf("rows %+v", s.Rows)
-		}
-	})
-}
-
-// The fold window shows the host's reason as a state line.
-func TestFoldWindowShowsTheReason(t *testing.T) {
-	eachQuestion(t, func(t *testing.T, e *MapEditor, name string, s popupSpec) {
-		if name != "scriptfold" {
-			return
-		}
-		if strings.Join(strings.Fields(strings.Join(s.Notes, " ")), " ") != strings.Join(strings.Fields(e.word("editor.scriptform.fits")), " ") || s.NoteInk != editorPaper {
-			t.Errorf("notes %q ink %v", s.Notes, s.NoteInk)
 		}
 	})
 }

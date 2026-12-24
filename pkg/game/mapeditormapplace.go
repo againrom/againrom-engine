@@ -2,7 +2,6 @@ package game
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -155,8 +154,11 @@ func (s *mapInspectionEdits) placeOpenMap() (openMapSave, error) {
 	}
 	if file != "" {
 		saved, note := s.savedWorkspace, s.saveNote
-		if _, err := s.SaveInPlace(); err != nil {
-			return p, err
+		if _, err := s.saveInPlace(); err != nil {
+			// The mod is still written; the map goes into the recovery copy.
+			s.saveNote, s.unwritten = note, err
+			s.addSaveNote(fmt.Sprintf(s.inspector.word("editor.save.mapleft"), file, s.inspector.inLanguage(err)))
+			return p, nil
 		}
 		// The map's save leaves the mod's own changes unsaved.
 		s.savedWorkspace = textsOf(saved, s.savedWorkspace)
@@ -183,10 +185,7 @@ func (s *mapInspectionEdits) placeOpenMap() (openMapSave, error) {
 // that wrote the map outside its folder names the path.
 func (p openMapSave) done(err error) error {
 	s := p.s
-	var ask *ui.ReportRefusal
 	switch {
-	case p.file != "" && errors.As(err, &ask) && ask.Ask:
-		return err // the question stands; the map's own file is written
 	case err != nil && p.file != "":
 		return wordErr("editor.mod.err.mapsaved", p.file, err)
 	case err != nil:

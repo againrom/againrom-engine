@@ -83,16 +83,25 @@ func heldMap(c extendedCase) []byte {
 func wantFormNeeded(t *testing.T, step string, err error, why string) {
 	t.Helper()
 	var need *ui.ScriptFormNeeded
-	if !errors.As(err, &need) || need.Fold || need.Why != why {
+	if !errors.As(err, &need) || need.Why != why {
 		t.Errorf("%s answered %v, want the extend question %q", step, err, why)
+	}
+}
+
+// wantSaveProblem fails t unless the save of s that answered err wrote and
+// reports why.
+func wantSaveProblem(t *testing.T, step string, s *mapInspectionEdits, err error, why string) {
+	t.Helper()
+	if err != nil || !slices.ContainsFunc(s.SaveProblems(), func(f ui.InspectionFinding) bool { return f.Error && f.Text == why }) {
+		t.Errorf("%s answered %v and reports %v, want the problem %q", step, err, s.SaveProblems(), why)
 	}
 }
 
 // Every operation of the extended-record table is refused on a map of the
 // original record at the first edit that writes it, the node's field edit
 // where it offers the operation, with its row's words, and so at the
-// wizard, the save and the fold; the map keeps its bytes, and an edit that
-// adds no such node is not refused.
+// wizard and the fold; a save writes the map and reports the words. The map
+// keeps its bytes, and an edit that adds no such node is not refused.
 func TestEveryExtendedOperationIsRefusedAtTheEditThatWritesIt(t *testing.T) {
 	if len(scriptprofile.ExtendedOps) != len(extendedCases) {
 		t.Fatalf("the table holds %d rows, the test authors %d", len(scriptprofile.ExtendedOps), len(extendedCases))
@@ -130,9 +139,9 @@ func TestEveryExtendedOperationIsRefusedAtTheEditThatWritesIt(t *testing.T) {
 			s = formHost(e)
 			out := filepath.Join(t.TempDir(), "held.alm")
 			_, err = s.SaveAs(out)
-			wantFormNeeded(t, "the save", err, why)
-			if _, err := os.Stat(out); !os.IsNotExist(err) {
-				t.Error("a refused save wrote the file", err)
+			wantSaveProblem(t, "the save", s, err, why)
+			if b, err := os.ReadFile(out); err != nil || !bytes.Equal(b, mustSaveBytes(t, s)) {
+				t.Error("the save did not write the map", err)
 			}
 			if _, err := s.Move(ui.KindUnit, 0, image.Pt(13, 14)); err != nil {
 				t.Errorf("an edit that adds no %s node was refused: %v", o.Name, err)
@@ -149,7 +158,7 @@ func TestEveryExtendedOperationIsRefusedAtTheEditThatWritesIt(t *testing.T) {
 }
 
 // A new extended-record operation is one row of the table: a test-only row
-// is refused at the save and the fold with its words and no other code.
+// is reported at the save and refused at the fold with its words and no other code.
 func TestATestOnlyExtendedRowIsRefusedTheSameWay(t *testing.T) {
 	defer func(rows []scriptprofile.ExtendedOp) { scriptprofile.ExtendedOps = rows }(scriptprofile.ExtendedOps)
 	probe := scriptprofile.ExtendedOp{Name: "probe", Ops: []scriptprofile.OpID{{ID: 0x41ff}}, Word: "editor.script.limit.teleport", Counted: true}
@@ -159,7 +168,7 @@ func TestATestOnlyExtendedRowIsRefusedTheSameWay(t *testing.T) {
 	s := formHost(e)
 	why := extendedRefusal(s, probe, 1)
 	_, err := s.SaveAs(filepath.Join(t.TempDir(), "probe.alm"))
-	wantFormNeeded(t, "the save", err, why)
+	wantSaveProblem(t, "the save", s, err, why)
 	if _, err := s.ExtendScript(); err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +302,7 @@ func TestOriginalSaveDialogueRefusalMatchesCompilerInBothGames(t *testing.T) {
 			out1 := filepath.Join(t.TempDir(), "rom1.alm")
 			_, err = s1.SaveAs(out1)
 			if tc.wantFirst {
-				wantFormNeeded(t, "ROM1 save", err, extendedRefusal(s1, dialogueRow, 1))
+				wantSaveProblem(t, "ROM1 save", s1, err, extendedRefusal(s1, dialogueRow, 1))
 			} else if err != nil {
 				t.Fatalf("ROM1 save refused non-dialogue: %v", err)
 			}
@@ -313,7 +322,7 @@ func TestOriginalSaveDialogueRefusalMatchesCompilerInBothGames(t *testing.T) {
 			out2 := filepath.Join(t.TempDir(), "rom2.alm")
 			_, err = s2.SaveAs(out2)
 			if tc.wantSec {
-				wantFormNeeded(t, "ROM2 save", err, extendedRefusal(s2, dialogueRow, 1))
+				wantSaveProblem(t, "ROM2 save", s2, err, extendedRefusal(s2, dialogueRow, 1))
 			} else if err != nil {
 				t.Fatalf("ROM2 save refused non-dialogue: %v", err)
 			}

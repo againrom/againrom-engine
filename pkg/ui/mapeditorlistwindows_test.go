@@ -206,15 +206,8 @@ func TestWindowedReportKeepsTitleAndShowsOutcomeWithTotals(t *testing.T) {
 			if e.ReportSelected() != 1 || !slices.Contains(mustListSpec(t, e).Notes, reportRows[1].Text) {
 				t.Fatal("the clicked finding and its text were not selected")
 			}
-			e.refuseSave(&ReportRefusal{Findings: reportRows})
-			assertReport("editor.report.refused")
-			_ = e.Key("saveas")
-			assertReport("editor.report.refused")
-			if e.report.confirm == nil || len(host.written) != 0 {
-				t.Fatal("save did not wait for confirmation")
-			}
-			if err := e.Key("enter"); err != nil || len(host.written) != 1 {
-				t.Fatalf("confirmation wrote %v, error %v", host.written, err)
+			if err := e.Key("saveas"); err != nil || len(host.written) != 1 {
+				t.Fatalf("the save wrote %v, error %v", host.written, err)
 			}
 			assertReport("editor.report.saved")
 		})

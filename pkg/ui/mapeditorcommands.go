@@ -1900,9 +1900,6 @@ func (e *MapEditor) formQuestionText(err error, command string) string {
 	if !errors.As(err, &need) {
 		return e.refusalText(err)
 	}
-	if need.Fold {
-		return fmt.Sprintf("%s: %s; fold_script folds the script first, as %s does", e.plainWord("editor.scriptform.foldtitle"), e.mcpDisplay(need.Why), e.plainWord("editor.scriptform.foldgo"))
-	}
 	why := need.Why
 	if why == "" {
 		why = e.plainWord("editor.scriptform.title.help")

@@ -96,7 +96,7 @@ func (s *mapInspectionEdits) testPlayWith(party []mod.GuestMember, hero herokind
 		// party would need a town save this game does not write there.
 		party = nil
 	}
-	if err := s.gate(false); err != nil {
+	if err := s.gate(); err != nil {
 		return "", err
 	}
 	b, err := s.mapBytes(mapSaveBare)

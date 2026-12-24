@@ -216,7 +216,6 @@ func TestReleaseSecondMapWizardOffersTheDropZone(t *testing.T) {
 		if !errors.As(err, &refusal) {
 			t.Fatal(err)
 		}
-		host.AllowErrors()
 		if _, err := host.SaveAs(target); err != nil {
 			t.Fatal(err)
 		}

@@ -606,7 +606,7 @@ func writeRowFile[T any](source []byte, given T, f rowFile[T]) ([]byte, error) {
 	}
 	back, err := f.parse(out)
 	if err != nil {
-		return nil, fail(err)
+		return nil, &RowsRefused{Out: out, Err: fail(err)}
 	}
 	again, err := f.rows(back)
 	if err != nil {
@@ -621,6 +621,16 @@ func writeRowFile[T any](source []byte, given T, f rowFile[T]) ([]byte, error) {
 	}
 	return out, nil
 }
+
+// RowsRefused is a row file whose rows, once written, the game's reader
+// refuses: Out is the file they would be.
+type RowsRefused struct {
+	Out []byte
+	Err error
+}
+
+func (r *RowsRefused) Error() string { return r.Err.Error() }
+func (r *RowsRefused) Unwrap() error { return r.Err }
 
 // sameRows reports whether a and b are the same rows in the same order by
 // table and pairs; the identity is of one reading of the source and is left out.

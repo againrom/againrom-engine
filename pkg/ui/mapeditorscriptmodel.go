@@ -44,14 +44,12 @@ func (m *InspectionScriptModel) Profile() scriptprofile.Profile {
 	return m.Limits
 }
 
-// ScriptFormNeeded answers an edit or a save that needs the map's script in
-// the other form: on an original map an edit the 184-byte trigger record or
-// the original counts cannot hold, Why the host's refusal; with Fold, a save
-// under an .alm name of an extended map that the original records hold
-// again. Nothing is written; the editor asks before it changes the form.
+// ScriptFormNeeded answers an edit of an original map that needs the extended
+// script: the 184-byte trigger record or the original counts cannot hold it,
+// Why the host's refusal. Nothing is written; the editor asks before it
+// changes the form.
 type ScriptFormNeeded struct {
-	Fold bool
-	Why  string
+	Why string
 }
 
 func (n *ScriptFormNeeded) Error() string { return n.Why }
@@ -59,9 +57,12 @@ func (n *ScriptFormNeeded) Error() string { return n.Why }
 // InspectionScriptForm is implemented by edits whose host moves the map's
 // triggers between the two forms, each as one edit: ExtendScript into the
 // Againrom script record, FoldScript back into type-7 trigger records.
+// SaveFolds reports that a save to path takes the original form and loses
+// nothing by it.
 type InspectionScriptForm interface {
 	ExtendScript() (*InspectionDocument, error)
 	FoldScript() (*InspectionDocument, error)
+	SaveFolds(path string) bool
 }
 
 // InspectionScriptCatalog is the operations a node can run: the opcodes of

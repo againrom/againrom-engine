@@ -34,7 +34,7 @@ func noticeEditor(t *testing.T) (*MapEditor, *noticeEdits) {
 // A save shows the writing notice on the status line before it writes, the
 // written notice after it, and the error when the write is refused.
 func TestMapEditorSaveShowsWritingWrittenAndFailedNotices(t *testing.T) {
-	writing, written, failed := "Saving...", "Saved: made.alm", "Save failed: disk full"
+	writing, written, failed := "Saving...", ": made.alm", "Save failed: disk full"
 	e, p := noticeEditor(t)
 	if err := e.saveAs("dir/made.alm"); err != nil {
 		t.Fatal(err)
@@ -71,33 +71,40 @@ func TestMapEditorWindowSaveWaitsOneFrameForItsNotice(t *testing.T) {
 		t.Fatalf("status while the save waits: %q", got)
 	}
 	updateEditorKeys(t, e)
-	if len(p.during) != 1 || !strings.Contains(e.statusText(), "Saved: made.alm") {
+	if len(p.during) != 1 || !strings.Contains(e.statusText(), ": made.alm") {
 		t.Fatalf("the next frame wrote %d times, status %q", len(p.during), e.statusText())
 	}
 }
 
-// The written notice stays a few seconds and then clears; the failure stays.
-func TestMapEditorSavedNoticeClearsAfterAFewSeconds(t *testing.T) {
-	now := time.Unix(1000, 0)
+// The saved state stays until an edit and a failure until a save succeeds;
+// the confirmation over the map goes by itself.
+func TestMapEditorSaveStateLasts(t *testing.T) {
+	now := time.Date(2020, 1, 2, 14, 5, 0, 0, time.UTC)
 	e, p := noticeEditor(t)
 	e.saveClock = func() time.Time { return now }
 	if err := e.saveAs("dir/made.alm"); err != nil {
 		t.Fatal(err)
 	}
-	now = now.Add(savedNoticeShown - time.Second)
-	if !strings.Contains(e.statusText(), "Saved: made.alm") {
-		t.Fatalf("status before the notice runs out: %q", e.statusText())
+	s, ok := e.saveConfirmSpec()
+	if !ok || len(s.Rows) != 2 || s.Rows[1].Label != "Map: dir/made.alm" {
+		t.Fatalf("the confirmation after a save: %v %+v", ok, s.Rows)
 	}
-	now = now.Add(time.Second)
-	if strings.Contains(e.statusText(), "Saved: ") {
-		t.Fatalf("status after the notice ran out: %q", e.statusText())
+	now = now.Add(saveConfirmShown)
+	if _, ok := e.saveConfirmSpec(); ok {
+		t.Fatal("the confirmation did not go")
 	}
-	e, p = noticeEditor(t)
-	e.saveClock = func() time.Time { return now }
+	now = now.Add(time.Hour)
+	if !strings.Contains(e.statusText(), "Saved at 14:05: made.alm") {
+		t.Fatalf("the saved state: %q", e.statusText())
+	}
 	p.fail = errors.New("disk full")
 	_ = e.saveAs("dir/made.alm")
 	now = now.Add(time.Hour)
 	if !strings.Contains(e.statusText(), "Save failed: disk full") {
 		t.Fatalf("the failure cleared: %q", e.statusText())
+	}
+	p.fail = nil
+	if err := e.saveAs("dir/made.alm"); err != nil || !strings.Contains(e.statusText(), "Saved at 16:05") {
+		t.Fatalf("the state after the save that wrote: %q", e.statusText())
 	}
 }

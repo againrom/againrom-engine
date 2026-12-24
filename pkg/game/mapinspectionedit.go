@@ -63,8 +63,9 @@ type mapInspectionEdits struct {
 	worldPlay                    *worldMapState // the World map page's path preview while it runs, nil for none
 	undoWorkspace, redoWorkspace []editorWorkspaceSnapshot
 
-	errorsAllowed bool                   // the user confirmed the next save with the report's errors
 	saveNote      string                 // what the last save did not write
+	unwritten     error                  // the part the save could not write beside what it wrote (settleSave)
+	savedParts    []ui.SavedPart         // what the last save wrote and read back
 	saveProblems  []ui.InspectionFinding // what the game would refuse of the files the last save wrote
 	assetAsk      *modAssetRequest       // the import that asked whether to replace a file
 	openNote      string                 // what the open could not read beside the map
@@ -1377,9 +1378,9 @@ func (s *mapInspectionEdits) SaveAs(path string) (_ string, said error) {
 		}
 	}
 	if own, ok := s.OwnFile(); ok && sameSaveFile(path, own) {
-		return s.SaveInPlace()
+		return s.settleSave(s.saveInPlace())
 	}
-	return s.save(path, false)
+	return s.settleSave(s.save(path, false))
 }
 
 // sameSaveFile reports whether path names own, by name or by the file both
@@ -1425,33 +1426,44 @@ func (s *mapInspectionEdits) OwnFile() (string, bool) {
 
 // SaveInPlace writes the model over the map's own file; OwnFile says whether
 // there is one. An extended map whose own file is an .alm is written beside
-// it as a new .almx of the same name, unless its script fits the original
-// records again, when the save asks to fold it first.
+// it as a new .almx of the same name (save).
 func (s *mapInspectionEdits) SaveInPlace() (_ string, said error) {
 	defer s.worded(&said)
+	return s.settleSave(s.saveInPlace())
+}
+
+func (s *mapInspectionEdits) saveInPlace() (string, error) {
 	path, ok := s.OwnFile()
 	if !ok {
 		return "", wordErr("editor.err.nofile")
 	}
-	if err := s.scriptSaveForm(path); err != nil {
-		if errors.As(err, new(*ui.ScriptFormNeeded)) {
-			return "", err
-		}
-		return s.save(strings.TrimSuffix(path, filepath.Ext(path))+extendedMapExt, false)
-	}
 	return s.save(path, true)
 }
 
+// savePath is the path a save of the map to path writes: an extended map
+// under a name that is not .almx goes into an .almx beside it, the one form
+// that holds its script and texts whole. A window that is told the script folds
+// (SaveFolds) folds it first and keeps the name.
+func (s *mapInspectionEdits) savePath(path string) string {
+	if formOf(s.model).asksForm || namefold.HostEqual(filepath.Ext(path), extendedMapExt) {
+		return path
+	}
+	return strings.TrimSuffix(path, filepath.Ext(path)) + extendedMapExt
+}
+
 func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
-	defer func() { s.errorsAllowed = false }()
-	s.saveNote, s.saveProblems = "", nil
-	if err := s.scriptSaveForm(path); err != nil {
-		return "", err
+	s.saveNote, s.saveProblems, s.unwritten = "", nil, nil
+	formNote := ""
+	if to := s.savePath(path); to != path {
+		path, overwrite = to, false
+		formNote = fmt.Sprintf(s.inspector.word("editor.save.almx"), filepath.Base(path))
+	}
+	if refusal := originalRefusal(nil, s.model); refusal != nil {
+		// The original record holds the script whole; the game runs it only
+		// in the extended one.
+		s.saveProblems = s.noteProblem(nil, s.checkWords(refusal))
 	}
 	pageFiles := s.row().pageFiles()
-	if err := s.gate(true); err != nil {
-		return "", err
-	}
 	b, err := s.encodeForSave()
 	if err != nil {
 		return "", err
@@ -1461,7 +1473,7 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	// that can do neither writes nothing. A map whose row keeps no page files
 	// has only its names pages beside it; its edited text file goes into the
 	// mod holding the map.
-	c := mapCompanions{texts: s.sectionsForSave(), own: true, refused: func(err error) error {
+	c := mapCompanions{texts: s.sectionsForSave(), own: true, wrote: s.inspector.noteWrote, refused: func(err error) error {
 		s.saveProblems = s.noteProblem(s.saveProblems, err)
 		return nil
 	}}
@@ -1480,7 +1492,7 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	labels, pages := c.labels, c.pages
 	target, err := s.writeEdited(path, b, &c, overwrite, grant)
 	if errors.As(err, new(textUnwritten)) && target != "" {
-		s.saveNote, err = s.inspector.word("editor.save.eventtext"), nil
+		s.saveNote, s.unwritten, err = s.inspector.word("editor.save.eventtext"), err, nil
 	} else if errors.As(err, new(labelsUnwritten)) && target != "" {
 		s.noteUnwritten(err)
 		err = nil
@@ -1494,6 +1506,9 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	if err != nil {
 		return "", s.inspector.fenceRefusal(err, maps)
 	}
+	if err := checkWritten(target, b); err != nil {
+		return "", err
+	}
 	s.saved, s.source, s.savedInside = s.model.Bytes(), target, s.TextsInside()
 	s.labelsUnread = s.labelsUnread && overwrite && labels != nil && len(labels) == 0
 	if c.texts.files != nil && s.saveNote == "" {
@@ -1502,6 +1517,8 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	if s.saveNote == "" {
 		s.checkpointPages()
 	}
+	s.followSaveAs(target)
+	s.addSaveNote(formNote)
 	return target, nil
 }
 
@@ -1542,6 +1559,7 @@ func (s *mapInspectionEdits) pagesForSave() (map[string][]byte, error) {
 
 // noteUnwritten records that the pages were not written, and why.
 func (s *mapInspectionEdits) noteUnwritten(err error) {
+	s.unwritten = err
 	if s.saveNote != "" {
 		return
 	}

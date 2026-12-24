@@ -231,7 +231,7 @@ func TestTextsInsideNeverRidesAnAlm(t *testing.T) {
 	writeTestPlayInput(t, source, original)
 	s := insideHost(t, x, source)
 	var need *ui.ScriptFormNeeded
-	if err := s.SetTextsInside(true); !errors.As(err, &need) || need.Fold || s.TextsInside() {
+	if err := s.SetTextsInside(true); !errors.As(err, &need) || s.TextsInside() {
 		t.Fatalf("the switch on an original map: %v", err)
 	}
 	if _, err := s.ExtendScript(); err != nil {
@@ -240,13 +240,14 @@ func TestTextsInsideNeverRidesAnAlm(t *testing.T) {
 	if err := s.SetTextsInside(true); err != nil || !s.TextsInside() {
 		t.Fatalf("the switch after the extension: %v", err)
 	}
-	refused := filepath.Join(dir, "other.alm")
-	if _, err := s.SaveAs(refused); err == nil || errors.As(err, &need) {
-		t.Fatalf("a save under an .alm name: %v", err)
+	plain := filepath.Join(dir, "other.alm")
+	if to, err := s.SaveAs(plain); err != nil || to != plain+"x" {
+		t.Fatalf("a save under an .alm name went to %q: %v", to, err)
 	}
-	if _, err := os.Stat(refused); !errors.Is(err, os.ErrNotExist) {
-		t.Fatal("the refused save wrote a file")
+	if _, err := os.Stat(plain); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("the save wrote the .alm")
 	}
+	s.source = source
 	target, err := s.SaveInPlace()
 	if err != nil || filepath.Ext(target) != ".almx" {
 		t.Fatalf("the save in place wrote %s: %v", target, err)

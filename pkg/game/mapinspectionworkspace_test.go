@@ -325,7 +325,7 @@ func TestMissionPageNamesUseTheRuntimeNumberDomain(t *testing.T) {
 	}
 }
 
-func TestMapEditorWorkspaceRefusesBeforeChangingFiles(t *testing.T) {
+func TestMapEditorWorkspaceSavesWhatTheLoaderRefuses(t *testing.T) {
 	f, e := workspaceFixture(t)
 	if err := workspaceField(e, "package", 1, "workspace"); err != nil {
 		t.Fatal(err)
@@ -363,17 +363,15 @@ func TestMapEditorWorkspaceRefusesBeforeChangingFiles(t *testing.T) {
 		t.Fatal("refused reopen lost a draft")
 	}
 	writeTestPlayInput(t, filepath.Join(folder, filepath.FromSlash(s.place().Pages("")), "event99.txt"), bytes.Repeat([]byte{'A'}, mod.MaxFileBytes+1))
-	before = tree(t, folder)
-	if _, err := s.SaveIntoMod(); err == nil {
-		t.Fatal("published a package the normal loader refuses")
+	if _, err := s.SaveIntoMod(); err != nil {
+		t.Fatalf("a package the loader refuses is not saved: %v", err)
 	}
-	if !reflect.DeepEqual(before, tree(t, folder)) || !e.Dirty() {
-		t.Fatal("staging failure changed files or draft")
+	if !hasError(s.SaveProblems()) || e.Dirty() || reflect.DeepEqual(before, tree(t, folder)) {
+		t.Fatalf("dirty %v problems %v", e.Dirty(), s.SaveProblems())
 	}
 	if entries, _ := os.ReadDir(filepath.Dir(folder)); len(entries) != 1 {
-		t.Fatalf("failed staging left %d folders", len(entries))
+		t.Fatalf("the save left %d folders", len(entries))
 	}
-	t.Log(fmt.Sprintf("preserved %d package files on staged loader refusal", len(before)))
 }
 
 func TestMapEditorWorkspaceImportsManualModAsAnOwnedCopy(t *testing.T) {

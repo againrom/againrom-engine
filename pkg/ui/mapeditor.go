@@ -656,7 +656,6 @@ func (e *MapEditor) showDoc(next *InspectionDocument, kept *openMap) {
 	e.place.sack, e.place.cast = nil, castPalette{}
 	e.barSets, e.barOwner = nil, ""
 	e.formAgreed = false
-	e.saveStatus = saveNotice{}
 	e.cancelRestore = nil
 	e.listRestore = nil
 	e.Layout(e.window.X, e.window.Y)
@@ -1533,7 +1532,7 @@ func (e *MapEditor) Run() error {
 	ebiten.SetWindowClosingHandled(true)
 	ebiten.SetWindowTitle("Againrom Map Editor")
 	widgetkit.ApplyWindowRow(EditorWindow)
-	g, closeLog := editorGameFor(&frameGuard{game: e}, e.frameLog)
+	g, closeLog := editorGameFor(&frameGuard{game: e, rescue: e.rescueWork}, e.frameLog)
 	defer closeLog()
 	return ebiten.RunGame(g)
 }
@@ -1542,15 +1541,57 @@ func (e *MapEditor) Run() error {
 // Draw or Layout becomes the error RunGame returns, with its message and
 // stack, so the program's failure report shows it and the exit code is not 0.
 // A panic in Draw cannot return, so the next Update returns it.
+//
+// rescue, when set, writes a recovery copy of the unsaved work after a panic
+// and answers where it lies or why it was not written, for the report.
 type frameGuard struct {
 	game    ebiten.Game
+	rescue  func() string
 	failure error
 }
 
 func (g *frameGuard) catch(r any) {
 	if r != nil && g.failure == nil {
-		g.failure = fmt.Errorf("editor stopped by a panic: %v\n%s", r, debug.Stack())
+		stack := debug.Stack()
+		saved := ""
+		if g.rescue != nil {
+			func() {
+				defer func() {
+					if again := recover(); again != nil {
+						saved = fmt.Sprintf("%v\n", again)
+					}
+				}()
+				saved = g.rescue()
+			}()
+		}
+		g.failure = fmt.Errorf("%seditor stopped by a panic: %v\n%s", saved, r, stack)
 	}
+}
+
+// rescueWork writes the recovery copy of the unsaved work and answers a line
+// that names it; empty with nothing unsaved.
+func (e *MapEditor) rescueWork() string {
+	var edits InspectionEdits
+	dirty := false
+	for _, d := range e.openDocs() {
+		dirty = dirty || mapDirty(d) || d.Edits != nil && d.Edits.Dirty()
+	}
+	if e.doc != nil {
+		edits = e.doc.Edits
+	} else if e.modHost != nil {
+		if h, ok := e.modHost().(InspectionEdits); ok {
+			edits, dirty = h, h.Dirty()
+		}
+	}
+	h, ok := Seam[InspectionRecovery](edits)
+	if !ok || !dirty {
+		return ""
+	}
+	at, err := h.WriteRecovery()
+	if err != nil {
+		return fmt.Sprintf(e.plainWord("editor.rescue.failed"), err) + "\n"
+	}
+	return fmt.Sprintf(e.plainWord("editor.rescue.written"), at) + "\n"
 }
 
 func (g *frameGuard) Update() error {

@@ -314,6 +314,9 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 	}
 	before := modGroups(e.obj.fields)
 	_, err := e.commandSetMapField(mapField{Scope: scope, Key: key, Value: value})
+	if scope == "package" && (key == "save" || key == "publish-save") {
+		e.noteModSave(e.modEdits(), err)
+	}
 	if err == nil && missionKey != "" {
 		e.graphMission = 0
 		page, _ := e.modGraph()
@@ -355,6 +358,9 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 		// message that covers the window.
 		e.obj.note = err.Error()
 		e.modRefusal = e.obj.note
+		if errors.As(err, new(*RecoveredSave)) {
+			e.keptError(err) // a failed save stays until it is closed
+		}
 		return err
 	}
 	e.modConfirm = ""

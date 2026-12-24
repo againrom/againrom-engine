@@ -367,7 +367,7 @@ func TestAnEditThatBreaksTheDropCellOrAReferenceIsReported(t *testing.T) {
 	if len(rows) != 1 || rows[0].Error || !strings.Contains(rows[0].Text, "outside the 32x32 map") {
 		t.Fatalf("drop cell off the map: %+v", s.Report())
 	}
-	// A target number the map does not hold is an error that refuses a save.
+	// A target number the map does not hold is an error, and the map saves with it.
 	if err := s.model.SetField(mapedit.KindCondition, 0, "value0", 99); err != nil {
 		t.Fatal(err)
 	}
@@ -375,8 +375,8 @@ func TestAnEditThatBreaksTheDropCellOrAReferenceIsReported(t *testing.T) {
 	if len(refs) != 1 || !refs[0].Error || refs[0].Kind != "Condition" || !strings.Contains(refs[0].Text, "unit 99") {
 		t.Fatalf("dangling target: %+v", s.Report())
 	}
-	if _, err := s.SaveAs(filepath.Join(t.TempDir(), "x.alm")); err == nil {
-		t.Fatal("a dangling script reference was saved")
+	if _, err := s.SaveAs(filepath.Join(t.TempDir(), "x.alm")); err != nil {
+		t.Fatalf("a dangling script reference refused the save: %v", err)
 	}
 }
 

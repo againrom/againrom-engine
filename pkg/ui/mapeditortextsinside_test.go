@@ -27,6 +27,7 @@ func (p *textsInsideEdits) ExtendScript() (*InspectionDocument, error) {
 	p.extends++
 	return nil, nil
 }
+func (p *textsInsideEdits) SaveFolds(string) bool { return false }
 func (p *textsInsideEdits) FoldScript() (*InspectionDocument, error) {
 	p.extended = false
 	return nil, nil

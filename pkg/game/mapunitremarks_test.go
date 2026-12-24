@@ -36,7 +36,6 @@ func TestUnitCardNameReachesTestPlayMap(t *testing.T) {
 	e, s := speakerPickEditor(t)
 	e.SetCardFont(viewsCardFont())
 	profile := useSpeakerTestPlay(t, s)
-	s.AllowErrors()
 	e.Select(recordOf(e.Document(), "Unit", 0), true)
 	fields := e.ObjectFields()
 	c := &editorClicker{t: t}

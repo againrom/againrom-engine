@@ -79,7 +79,7 @@ func (x *MapInspector) proposedModFolder(id string) string {
 }
 
 // modWriteGrants admits a mod's writes, with the programs inside an install,
-// beneath the workbench and beneath the resolved mods folder when it is the
+// beneath the workbench, the maps folder and beneath the resolved mods folder when it is the
 // one launch.ModsFolder names beside the programs; both are made when absent.
 // Elsewhere it grants nothing.
 func (x *MapInspector) modWriteGrants() []*runtimeProfileAccess {
@@ -99,6 +99,10 @@ func (x *MapInspector) modWriteGrants() []*runtimeProfileAccess {
 		return nil
 	}
 	grants := []*runtimeProfileAccess{workbench}
+	// A recovery copy opens and saves where it lies.
+	if _, maps := x.mapsFolder(); maps != nil {
+		grants = append(grants, maps)
+	}
 	named := strings.TrimSpace(x.testPlay.ModsFolder)
 	if named == "" {
 		return grants

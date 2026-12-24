@@ -299,16 +299,15 @@ func TestMapPanelOpensFirstAndFromTheMapMenu(t *testing.T) {
 	}
 }
 
-// Before test play and before a save into the mod, a map the checks find
-// wanting gets one notice the author can continue past or leave.
-func TestMapPanelNoticeBeforeTestPlayAndModSave(t *testing.T) {
+// Before test play a map the checks find wanting gets one notice the author
+// can continue past or leave; a save asks nothing.
+func TestMapPanelNoticeBeforeTestPlay(t *testing.T) {
 	for _, step := range []struct {
 		key   string
 		title string
 		count func(p *mapPanelEdits) int
 	}{
 		{"testplay", "Before test play", func(p *mapPanelEdits) int { return p.plays }},
-		{"saveas", "Before saving into the mod", func(p *mapPanelEdits) int { return p.modSaves }},
 	} {
 		t.Run(step.key, func(t *testing.T) {
 			f, rows := endless()
@@ -459,7 +458,7 @@ func TestNewMapSwitchesAnswerByTheirRow(t *testing.T) {
 func TestMapPanelWordsAreTheBooks(t *testing.T) {
 	e, _ := mapPanelEditor(t, &mapPanelEdits{facts: playable()}, nil)
 	for _, id := range []string{"editor.panel.title", "editor.panel.start.none", "editor.panel.victory.none", "editor.mode.single", "editor.mode.multi",
-		"editor.notice.testplay", "editor.notice.modsave", "editor.notice.continue", "editor.newmap.title", "editor.bar.map"} {
+		"editor.notice.testplay", "editor.notice.continue", "editor.newmap.title", "editor.bar.map"} {
 		if w := e.word(id); w == "" || w == id {
 			t.Errorf("%s has no English word: %q", id, w)
 		}

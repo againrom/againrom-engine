@@ -1,11 +1,9 @@
 package ui
 
 import (
-	"fmt"
+	"errors"
 	"image"
 	"math"
-	"path/filepath"
-	"time"
 
 	"againrom/pkg/render/text"
 )
@@ -32,7 +30,19 @@ func (e *MapEditor) TextInput(s string) {
 }
 
 func (e *MapEditor) saveAs(path string) error {
-	return e.saveWith(func() (string, error) { return e.doc.Edits.SaveAs(path) })
+	return e.saveWith(func() (string, error) {
+		e.foldFor(path)
+		return e.doc.Edits.SaveAs(path)
+	})
+}
+
+// foldFor folds an extended map's script before a save to path, an .alm name,
+// when the original records hold it whole. It is an edit of its own that Undo
+// takes back. A map that does not fold is saved as an .almx by the host.
+func (e *MapEditor) foldFor(path string) {
+	if h, ok := Seam[InspectionScriptForm](e.doc.Edits); ok && h.SaveFolds(path) {
+		_, _ = e.commandScriptForm(true)
+	}
 }
 
 // saveWith runs one save and the steps after it; write is the save itself.
@@ -40,30 +50,13 @@ func (e *MapEditor) saveWith(write func() (string, error)) error {
 	if e.deferSave(func() error { return e.saveWith(write) }) {
 		return nil
 	}
-	then, errs := e.saveThen, e.saveErrors
-	e.saveThen, e.saveErrors = nil, 0
+	then := e.saveThen
+	e.saveThen = nil
 	if !e.editable() {
 		return nil
 	}
 	source, err := e.writeSave(write)
 	if err != nil {
-		if e.askScriptForm(err, func() {
-			e.saveThen = then
-			_ = e.saveWith(write)
-		}) {
-			return err
-		}
-		if r, ok := refusal(err); ok {
-			if r.Ask {
-				e.askSaveWithErrors(r, func() error {
-					e.saveThen = then
-					return e.saveWith(write)
-				})
-				return err
-			}
-			e.refuseSave(r)
-			return err
-		}
 		e.keptError(err)
 		return err
 	}
@@ -75,67 +68,25 @@ func (e *MapEditor) saveWith(write func() (string, error)) error {
 	e.leave(leavePrompt)
 	e.cancelRestore = nil
 	e.message = ""
-	e.afterSave()
-	e.noteSave(errs)
+	e.noteSave(e.afterSave())
+	if mapDirty(e.doc) && e.saveNote != "" {
+		// A part was not written: the step waits for the next save.
+		e.noteFailed(errors.New(e.saveNote))
+		e.message = e.saveNote
+		return nil
+	}
 	return e.leaveSaved(then)
 }
 
-// saveNotice is the status line's notice of a save: what stage it is at and,
-// for the last two, the file written or the error, as the host gave them.
-type saveNotice struct {
-	state  saveStage
-	detail string
-	at     time.Time // when a written notice was set
-}
-
-// savedNoticeShown is how long the written notice stays on the status line.
-const savedNoticeShown = 5 * time.Second
-
-func (e *MapEditor) saveNow() time.Time {
-	if e.saveClock != nil {
-		return e.saveClock()
-	}
-	return time.Now()
-}
-
-type saveStage uint8
-
-const (
-	saveIdle saveStage = iota
-	saveWriting
-	saveWritten
-	saveFailed
-)
-
-// saveNoticeLine is the notice as the status line shows it, in the font's
-// encoding; empty when no save has a notice.
-func (e *MapEditor) saveNoticeLine() string {
-	switch n := e.saveStatus; n.state {
-	case saveWriting:
-		return e.word("editor.save.writing")
-	case saveWritten:
-		if cadence(savedNoticeShown).due(n.at, e.saveNow()) {
-			return ""
-		}
-		return fmt.Sprintf(e.word("editor.save.written"), n.detail)
-	case saveFailed:
-		return fmt.Sprintf(e.word("editor.save.failed"), n.detail)
-	}
-	return ""
-}
-
-// writeSave runs the write of one save with its notices on the status line:
-// "saving" before it, then the map written or why it was not.
+// writeSave runs the write of one save and keeps its state: "saving" before
+// it, then what was written or why it was not.
 func (e *MapEditor) writeSave(write func() (string, error)) (string, error) {
 	e.saveStatus = saveNotice{state: saveWriting}
 	source, err := write()
-	switch r, refused := refusal(err); {
-	case err == nil:
-		e.saveStatus = saveNotice{saveWritten, filepath.Base(filepath.FromSlash(source)), e.saveNow()}
-	case refused && r.Ask: // the question that follows is the notice
-		e.saveStatus = saveNotice{}
-	default:
-		e.saveStatus = saveNotice{state: saveFailed, detail: err.Error()}
+	if err != nil {
+		e.noteFailed(err)
+	} else {
+		e.noteWritten(e.doc.Edits, source)
 	}
 	return source, err
 }
@@ -147,10 +98,10 @@ func (e *MapEditor) deferSave(run func() error) bool {
 	if !e.deferSaves || !e.editable() {
 		return false
 	}
-	then, errs := e.saveThen, e.saveErrors
+	then := e.saveThen
 	e.saveStatus = saveNotice{state: saveWriting}
 	e.saveDeferred = func() error {
-		e.saveThen, e.saveErrors = then, errs
+		e.saveThen = then
 		return run()
 	}
 	return true
@@ -191,7 +142,7 @@ func (e *MapEditor) adoptEdit(next *InspectionDocument, err error) error {
 	if next == nil {
 		return nil // unavailable history or same-cell move
 	}
-	e.saveNote, e.saveStatus = "", saveNotice{}
+	e.saveNote = ""
 	if e.terrainDiffers(next) {
 		return e.adoptTerrainEdit(next, nil)
 	}

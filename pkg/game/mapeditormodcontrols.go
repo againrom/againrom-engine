@@ -83,7 +83,7 @@ func (s *mapInspectionEdits) setModControl(key, value string) (*ui.InspectionDoc
 				return nil, true, wordErr("editor.mod.err.exists", dir)
 			}
 			d, err := s.openOrCreateWorkspace(dir)
-			if err == nil {
+			if _, err = s.settleSave(dir, err); err == nil {
 				s.saveNote = s.inspector.word("editor.mod.saved") + " " + dir
 			}
 			return d, true, err

@@ -214,12 +214,6 @@ func sameWords(lines []string, want string) bool {
 	return strings.Join(strings.Fields(strings.Join(lines, " ")), " ") == strings.Join(strings.Fields(want), " ")
 }
 
-// foldAsked reports whether e asks to save as an original map, its note the
-// host's reason that the triggers fit again.
-func foldAsked(e *ui.MapEditor, x *MapInspector, w func(string, ...any) string) bool {
-	return e.PromptTitle() == w("editor.scriptform.foldtitle") && sameWords(e.PromptNotes(), w("editor.scriptform.fits"))
-}
-
 // Each edit an original trigger record cannot hold comes back from the host
 // as the question to extend the map and changes nothing; once the map is
 // extended the same call lands.
@@ -264,7 +258,7 @@ func TestOriginalMapEditsPastTheRecordAskToExtendTheMap(t *testing.T) {
 			before := bytes.Clone(s.model.Bytes())
 			d, err := c.edit(s)
 			var need *ui.ScriptFormNeeded
-			if d != nil || !errors.As(err, &need) || need.Fold {
+			if d != nil || !errors.As(err, &need) {
 				t.Fatalf("the edit did not ask to extend the map: %v", err)
 			}
 			if !bytes.Equal(s.model.Bytes(), before) || s.CanUndo() {
@@ -405,11 +399,11 @@ func TestTriggerWindowExtendsTheMapOnceAndSavesItAsAlmx(t *testing.T) {
 // to fold the script, and Cancel writes nothing; Save over its own .alm
 // asks the same, and Yes writes trigger records equal to NewScriptTrigger's
 // of the extended triggers, with no extended record left.
-func TestAnExtendedMapSavesAsAlmOnlyWhenItFitsAndTheQuestionAgrees(t *testing.T) {
+func TestAnExtendedMapSavesAsAlmOnlyWhenItFits(t *testing.T) {
 	b := formMap(t, 2)
 	for _, l := range scriptAddLangs {
 		t.Run(l.name, func(t *testing.T) {
-			e, x, w := scriptAddEditor(t, l, b)
+			e, _, _ := scriptAddEditor(t, l, b)
 			s := formHost(e)
 			own, _ := s.OwnFile()
 			dir := t.TempDir()
@@ -429,12 +423,14 @@ func TestAnExtendedMapSavesAsAlmOnlyWhenItFitsAndTheQuestionAgrees(t *testing.T)
 				t.Fatalf("the fifth action did not extend the map:\n%s", trigLines(e))
 			}
 			plain := filepath.Join(dir, "plain.alm")
-			if _, err := s.SaveAs(plain); err == nil || errors.As(err, new(*ui.ScriptFormNeeded)) {
-				t.Fatalf("an extended map that does not fit was saved as .alm: %v", err)
+			opened := s.source
+			if to, err := s.SaveAs(plain); err != nil || to != plain+"x" || !strings.Contains(s.SaveNote(), "plain.almx") {
+				t.Fatalf("an extended map that does not fit was saved as %q, %v, note %q", to, err, s.SaveNote())
 			}
 			if _, err := os.Stat(plain); !os.IsNotExist(err) {
-				t.Fatal("the refused save wrote a file", err)
+				t.Fatal("the save wrote the .alm too", err)
 			}
+			s.source = opened
 
 			// The fifth action removed: the script fits again.
 			r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlRowButton, N: 15, K: 1, Flag: false})
@@ -460,35 +456,13 @@ func TestAnExtendedMapSavesAsAlmOnlyWhenItFitsAndTheQuestionAgrees(t *testing.T)
 				}
 			}
 			closeAll()
-			n, ok := e.MenuRow("file", "saveto")
-			if !ok {
-				t.Fatal("the Map menu has no Save As row")
+			// Save over its own .alm folds the script and writes with no question.
+			if !s.SaveFolds(own) {
+				t.Fatal("the script does not fold")
 			}
-			r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlBar, Key: "file"})
-			trigClick(t, e, r, ok, "the Map entry")
-			r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlMenuRow, N: n})
-			trigClick(t, e, r, ok, "the Save As row")
-			e.TextInput(plain)
-			_ = e.Key("enter")
-			if !foldAsked(e, x, w) {
-				t.Fatalf("Save As to .alm asked %q", e.PromptNotes())
-			}
-			r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlPromptButton, N: 1})
-			trigClick(t, e, r, ok, "Cancel")
-			if _, err := os.Stat(plain); !os.IsNotExist(err) || !e.Document().Script.Extended {
-				t.Fatal("Cancel wrote or folded", err)
-			}
-
-			// Save over its own .alm: the same question; Yes folds and writes.
-			if _, err := s.SaveInPlace(); !errors.As(err, new(*ui.ScriptFormNeeded)) {
-				t.Fatalf("Save over the .alm: %v", err)
-			}
-			closeAll()
-			if err := e.Key("saveas"); !slices.Contains(e.OpenWindows(), "prompt") || !foldAsked(e, x, w) {
+			if err := e.Key("saveas"); err != nil || slices.Contains(e.OpenWindows(), "prompt") {
 				t.Fatalf("Save over the .alm asked %q (%v)", e.PromptNotes(), err)
 			}
-			r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlPromptButton, N: 0})
-			trigClick(t, e, r, ok, "Save as .alm")
 			got, err := os.ReadFile(own)
 			if err != nil {
 				t.Fatal(err)

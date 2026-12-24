@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
-	"reflect"
 	"strconv"
 	"strings"
 
@@ -216,6 +215,9 @@ func wordCause(cause error, key string, args ...any) error {
 // the limit it carries kept; a mod file refusal of the library is worded
 // by its file and line; any other error as it is.
 func (x *MapInspector) inLanguage(err error) error {
+	if errors.As(err, new(*ui.RecoveredSave)) {
+		return err // its text is the whole answer, its cause worded in it
+	}
 	var own *liftedLimit
 	if errors.As(err, &own) && own.ID != "" {
 		args := make([]any, len(own.Args))
@@ -511,26 +513,12 @@ func packTrigger(t alm.ScriptTrigger, extended bool) alm.ScriptTrigger {
 	return out
 }
 
-// scriptSaveForm is the form question or refusal of a save of the model to
-// path: an extended map saves under an .almx name; under an .alm name it is
-// refused, unless the original records hold its script again and its texts
-// are not inside, when the save asks to fold it first.
-func (s *mapInspectionEdits) scriptSaveForm(path string) error {
-	if formOf(s.model).asksForm {
-		if !s.Offers(reflect.TypeFor[ui.InspectionScriptForm]()) {
-			return nil
-		}
-		if refusal := originalRefusal(nil, s.model); refusal != nil {
-			return formNeeded(s.model, s.checkWords(refusal), s.inspector.word)
-		}
-		return nil
-	}
-	if namefold.HostEqual(filepath.Ext(path), extendedMapExt) {
-		return nil
-	}
-	t := words.For(s.inspector.pageLanguage())
-	if s.TextsInside() {
-		return wordErr("editor.save.textsinside.almx")
+// SaveFolds reports that a save of the extended map to path, an .alm name,
+// loses nothing when the script is folded first: the original records hold it
+// again and no texts are inside.
+func (s *mapInspectionEdits) SaveFolds(path string) bool {
+	if s.model == nil || s.savePath(path) == path || s.TextsInside() {
+		return false
 	}
 	trial, stage := s.model.Clone(), &workspaceStage{root: s}
 	err := stage.begin(trial)
@@ -540,14 +528,7 @@ func (s *mapInspectionEdits) scriptSaveForm(path string) error {
 	if err == nil {
 		err = s.settleVariables(stage, trial)
 	}
-	if err != nil {
-		var limit *mapedit.ScriptLimitError
-		if errors.As(err, &limit) {
-			err = errors.New(limitWords(limit, t.Text))
-		}
-		return wordErr("editor.scriptform.almx", err)
-	}
-	return &ui.ScriptFormNeeded{Fold: true, Why: t.Text("editor.scriptform.fits")}
+	return err == nil
 }
 
 // extendedName refuses map bytes that carry the extended script record or

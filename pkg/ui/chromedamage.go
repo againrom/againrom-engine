@@ -50,7 +50,7 @@ func (e *MapEditor) SetChromeRegions(on bool) { e.chromeWhole = !on }
 func (e *MapEditor) chromeCanvas(layers []chromeLayer, object int) (pic, blit *image.RGBA, calls, kept []text.DrawCall, step chromeStep, ok bool) {
 	c, o := &e.chromeSettled, &e.chromeObj
 	if e.chromeWhole || !e.textSmoothingEnabled || e.dragFades() || c.pic == nil || !o.valid || o.gen != c.gen || o.tipDrawn ||
-		c.pic.Rect != image.Rect(0, 0, e.window.X, e.window.Y) || !e.graphShown() || e.message != "" {
+		c.pic.Rect != image.Rect(0, 0, e.window.X, e.window.Y) || !e.graphShown() || e.message != "" || e.saveConfirmShows() {
 		return
 	}
 	s, _, shown := e.objectSpec()
@@ -80,7 +80,7 @@ func (e *MapEditor) chromeCanvas(layers []chromeLayer, object int) (pic, blit *i
 func (e *MapEditor) chromeCanvasPicture(layers []chromeLayer, object int) (pic, blit *image.RGBA, calls, kept []text.DrawCall, step chromeStep, ok bool) {
 	c, o := &e.chromeSettled, &e.chromeObj
 	if e.chromeWhole || !e.textSmoothingEnabled || e.dragFades() || c.pic == nil || !o.valid || o.gen != c.gen || o.tipDrawn ||
-		c.pic.Rect != image.Rect(0, 0, e.window.X, e.window.Y) || e.message != "" ||
+		c.pic.Rect != image.Rect(0, 0, e.window.X, e.window.Y) || e.message != "" || e.saveConfirmShows() ||
 		object < 0 || object >= len(layers) || layers[object].window == nil {
 		return
 	}

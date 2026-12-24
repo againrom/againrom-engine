@@ -416,6 +416,7 @@ modder or developer can notice gets no entry.
 - [BASE] The map editor's check now names the cell a unit in the map's border is moved to. Before, it said the game removes the unit.
 - [BASE] A map script can now give an item to a unit whose body is long gone, find it there and take it back, as in the original.
 - [BASE] The file update.lst in the game folder now also makes sounds and speech be read from the folder.
+- [BASE] The map editor always saves: it asks nothing, lists the errors after the save, and work that cannot be written in its place goes into a recovery copy it names. The top bar always shows whether the work is saved. Before, one error, a file changed on the disk or a Save as into the open mod refused every later save.
 
 ### For developers
 

@@ -73,22 +73,18 @@ func TestSaveInPlaceIsRefusedWhereThereIsNoOwnFile(t *testing.T) {
 	}
 }
 
-func TestSaveInPlaceAsksAboutErrorsFirst(t *testing.T) {
+func TestSaveInPlaceWritesAMapWithErrors(t *testing.T) {
 	dir := t.TempDir()
 	source := filepath.Join(dir, "map.alm")
 	if err := os.WriteFile(source, []byte("old"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	s := errorEdits(t, source)
-	if _, err := s.SaveInPlace(); !asksToSave(err) {
-		t.Fatalf("Save: %v", err)
-	}
-	if b, _ := os.ReadFile(source); string(b) != "old" {
-		t.Fatal("the question wrote the file")
-	}
-	s.AllowErrors()
 	if _, err := s.SaveInPlace(); err != nil {
 		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(source); string(b) != string(mustSaveBytes(t, s)) {
+		t.Fatal("the save did not write the file")
 	}
 }
 

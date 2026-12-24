@@ -392,10 +392,6 @@ func (e *MapEditor) Key(key string) error {
 			return err
 		}
 	}
-	if confirm := e.report.confirm; confirm != nil && !e.prompt.open() && (key == "enter" || key == "sack") {
-		e.report.confirm = nil
-		return confirm()
-	}
 	row := editorKeyByName[key]
 	if row == nil {
 		return nil
@@ -641,17 +637,17 @@ func (e *MapEditor) keySaveAs(string) error {
 // a path it asks for.
 func (e *MapEditor) saveShown() error {
 	if m, ok := e.modSave(); ok {
-		if e.askNotice(noticeModSave) {
-			return nil
-		}
 		return e.saveIntoMod(m)
 	}
 	if !e.editable() {
 		return nil
 	}
 	if p, ok := Seam[InspectionInPlace](e.doc.Edits); ok {
-		if _, own := p.OwnFile(); own {
-			return e.saveWith(p.SaveInPlace)
+		if path, own := p.OwnFile(); own {
+			return e.saveWith(func() (string, error) {
+				e.foldFor(path)
+				return p.SaveInPlace()
+			})
 		}
 	}
 	e.askPath(pathdialog.SaveFile)

@@ -127,7 +127,7 @@ type editorTool struct {
 // pointer or open call concerns, and what a save concerns.
 var (
 	windowResult = []string{"last_call", "status", "message", "mode", "dirty", "path", "saved", "prompt", "prompt_open", "prompt_text", "popup", "dropdown", "report_open", "report_note", "selected"}
-	saveResult   = []string{"last_call", "saved", "path", "dirty", "status", "message", "prompt", "prompt_open", "report_open", "report_note", "report_asks"}
+	saveResult   = []string{"last_call", "saved", "path", "dirty", "status", "message", "prompt", "prompt_open", "report_open", "report_note"}
 	// commandWindowResult is the state a window command answers.
 	commandWindowResult = []string{"last_call", "message", "mode", "dirty", "path", "prompt", "prompt_open", "popup", "dropdown", "note", "fields", "buttons", "mod", "mod_page", "mod_pages", "missions"}
 )
@@ -242,7 +242,7 @@ func editorTools() []editorTool {
 			}
 			return e.discardLeave()
 		}},
-		{Tool: editormcp.Tool{Name: "save", Description: "Use the window Save route, including mod, validation and overwrite prompts; a map without its own file is refused, save_as takes its path", InputSchema: empty}, brief: saveResult, apply: func(e *MapEditor, _ editorToolArgs) error {
+		{Tool: editormcp.Tool{Name: "save", Description: "Use the window Save route, into the open mod when one is open; it asks nothing and errors are reported after the save; a map without its own file is refused, save_as takes its path", InputSchema: empty}, brief: saveResult, apply: func(e *MapEditor, _ editorToolArgs) error {
 			if err := e.mcpBusy(); err != nil {
 				return err
 			}
@@ -634,7 +634,7 @@ func (e *MapEditor) mcpState() map[string]any {
 		"selection": e.SelectedRecords(), "selected": e.Selected(), "object_fields": fieldList,
 		"dirty": e.Dirty(), "path": path, "help": e.mcpLines(e.allHelpLines()),
 		"mode_help": e.mcpLines(e.helpLines()), "last_call": e.mcp.last, "window": e.window,
-		"saved": e.mcp.saved, "report_note": e.mcpDisplay(e.report.note), "report_asks": e.report.confirm != nil,
+		"saved": e.mcp.saved, "report_note": e.mcpDisplay(e.report.note),
 	}
 	e.mcpWindowState(state)
 	return state
@@ -765,15 +765,11 @@ func (e *MapEditor) mcpPath(kind pathdialog.Kind, path string) error {
 }
 
 // mcpSave runs a save route for an MCP call. A save that wrote its file
-// answers no error, and one the map's errors stopped answers the question
-// the window asks; a save that opened the Save As prompt, on a map without
+// answers no error; a save that opened the Save As prompt, on a map without
 // its own file, closes it and names save_as.
 func (e *MapEditor) mcpSave(run func() error) error {
 	err := run()
 	if e.mcp.saved != "" {
-		return nil
-	}
-	if r, ok := refusal(err); ok && r.Ask && e.report.confirm != nil {
 		return nil
 	}
 	if err == nil && e.prompt.open() && e.prompt.kind == promptSave {

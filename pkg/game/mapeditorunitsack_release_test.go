@@ -41,9 +41,6 @@ func unitSackBytes(t *testing.T, x *MapInspector, key string, plain bool) bool {
 	if err != nil {
 		t.Fatal(key, err)
 	}
-	// The save writes as the user's answer to the check's question does: a
-	// map with findings saves unchanged.
-	s.AllowErrors()
 	path, err := s.SaveAs(filepath.Join(t.TempDir(), "unchanged.alm"))
 	if err != nil {
 		t.Fatal(key, err)

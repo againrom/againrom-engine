@@ -176,7 +176,6 @@ func TestEditorUntouchedMapWritesByteEqual(t *testing.T) {
 	}
 	s := e.Document().Edits.(*mapInspectionEdits)
 	target := filepath.Join(dir, "copy.alm")
-	s.AllowErrors() // the fixture's kinds are not an install's
 	if _, err := s.SaveAs(target); err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +210,6 @@ func TestEditorUnitOverridesSurviveSaveAsAndAMod(t *testing.T) {
 		return len(rec) >= alm.UnitSize && rec[alm.UnitSpeed] == 37 && rec[alm.UnitSight] == 7 && rec[alm.UnitFacing] == 3
 	}
 	target := filepath.Join(t.TempDir(), "named.alm")
-	s.AllowErrors() // the fixture's kinds are not an install's
 	if _, err := s.SaveAs(target); err != nil {
 		t.Fatal(err)
 	}

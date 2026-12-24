@@ -209,8 +209,8 @@ A trigger and a dialogue reply (`when`, `do`) use them as any other node. A
 map sees the globals of the mod that plays its mission, seated with their
 initials when the mission starts; a map outside a mod sees none. A global
 the mod does not declare reads 0 and takes no write. `againrom -check`, the
-launch and the editor's Save refuse a map naming one, with the map, the
-trigger or reply, and the id; the editor's check lists it. A map whose script holds a global node runs
+launch refuse a map naming one, with the map, the trigger or reply, and the
+id; the editor's Save writes the map and its check lists the error. A map whose script holds a global node runs
 only as an extended map (`.almx`); the original has no such node
 (`DIV-5108`). The same nodes, files and rules hold on a map of the second game
 (`DIV-5421`).
@@ -2792,8 +2792,8 @@ hero, a companion, a hired man and any placed person; a creature, a dead unit an
 they are. A weapon that is part of the body stays. A hired man's or an ordinary enemy's figure on the map is his
 kind's and keeps its picture; his numbers change. The unit can put its things on again.
 
-"Undress a unit" is this engine's own action (`DIV-6908`), so its map is an `.almx`: the editor refuses to save it as
-an `.alm`, and the original game runs none of an `.almx`'s triggers. If an original record did hold an action number the
+"Undress a unit" is this engine's own action (`DIV-6908`), so its map is an `.almx`: the editor saves it as
+`.almx` whatever name is given, and the original game runs none of an `.almx`'s triggers. If an original record did hold an action number the
 original does not know, the first game would write "Script: Bad instant" with the number to its log and do nothing
 (`TRIG-ACT-004`); the second game does nothing on a number above 39 either (`R2-ENGINE-2503`).
 
@@ -3125,7 +3125,7 @@ language fill in before the folders' do. A map that holds the record needs no
 text folder, also when its mission declares one. A packed mod reads the record
 as its folder does. A map with the record, in a mod or loose, stays within the
 mod reader's 1 MiB per file: the game reads no page from a larger one, and the
-map editor refuses to save one.
+map editor writes such a map into a recovery copy (Saving in the map editor).
 
 The map editor's File menu has the switch "Texts inside the map", off by
 default, and the in-game save window shows the same switch. Switching it marks
@@ -3136,15 +3136,16 @@ that holds it opens with the switch on. Saved with the switch off, the map and
 its folder are written as before, and the pages a record held go into the
 folder. A map whose file holds the record is saved with its pages or not at
 all: when the switch is off and the pages cannot be read or the folder cannot
-be written, the save is refused and neither the map nor the folder changes. In
+be written, neither the map nor the folder changes and the work goes into a
+recovery copy (Saving in the map editor). In
 a mod's mission list the same holds for a map that is not the one shown: its
 draft keeps the record when the record cannot be made, and with the switch off
 the record's pages go into the map's folder with it.
 Switching it on for an original map asks whether to make the map extended, as
 an edit the original record cannot hold does; Yes makes it extended and the
 map saves as `.almx`. An `.alm` never holds the record: with the switch on,
-Save As to an `.alm` name is refused, and Save over an own `.alm` writes
-`<name>.almx` beside it. A mod mission's map that holds the record under an
+Save As to an `.alm` name and Save over an own `.alm` write `<name>.almx`
+beside it. A mod mission's map that holds the record under an
 `.alm` name gets the report warning of the script record. The mod package
 save (W) writes the pages into the record and, as before, as files.
 
@@ -3324,9 +3325,10 @@ An extended map saves as `.almx`. Save over the map's own `.alm` writes
 `<name>.almx` beside it, and the `.alm` stays as it was. When the script fits
 the original records again (one group per trigger, at most 3 pairs and 4
 actions, a free cell for every variable, at most 93 conditions and 1000 triggers),
-Save or Save As to an `.alm` name asks whether to save it as an original map;
-Yes writes the triggers back into 184-byte records, Cancel writes nothing.
-Save As to an `.alm` name of a map that does not fit is refused (DIV-4616).
+Save or Save As to an `.alm` name writes the triggers back into 184-byte
+records and keeps the name; Undo takes that step back. Save As to an `.alm`
+name of a map that does not fit writes `<name>.almx`, and the status line says
+so (DIV-4616). No save asks a question.
 An original map with no extended edit saves byte for byte as before.
 
 ### Variables
@@ -5118,7 +5120,7 @@ fields do; both show a change made in the other at once. A map outside any mod
 keeps `title.txt` and `briefing.txt` as page files. The Map panel's Briefing line (right after Description)
 shows the first line of that same briefing text, and a click opens it in the text window as X `briefing.txt` does;
 an edit through the line, X or the mod window shows in the other two at once. Map, page and route changes share
-Undo/Redo. Saving only an ALM refuses unsaved page or route changes.
+Undo/Redo.
 
 Sub-objectives (both games). Below the Briefing line the Map panel lists one line per sub-objective, `Sub-objective
 N` with its first line, and an `add...` line; each opens its page in the text window. The second game keeps them as
@@ -5352,8 +5354,8 @@ Move and Remove are refused, and Save writes the map and its pages and no row
 for it. An edit of its flow or party, from the graph or from Follows at once
 and Lands as on this page, adds an explicit campaign row for its map; Save
 then moves a map from the mod's root to `maps/m20.alm`, and a map under
-`maps/` keeps its name. An extended map saved under such an `.alm` name is refused; rename the
-file to `.almx` in the mod folder.
+`maps/` keeps its name. A map of such an `.alm` name that became extended is written
+as `.almx` in its place.
 
 Any mod folder opens writable and is edited in place: the first Save writes the
 editor's ownership record (`.editor-files.json`) into it while retaining scripts,
@@ -5362,9 +5364,26 @@ fields. Opening a packed `mod-<id>.res` loads it read-only and offers to unpack
 it into `<its folder>/<id>` (asking first if that folder already exists); on
 confirmation the unpacked folder opens writable and the `.res` stays untouched.
 ID stays fixed once opened. Disabled declarations are marked read-only. Changes
-to source files outside the editor require a reopen. Ctrl+S stages all drafts,
-checks every mission and party through the normal loader, and writes the working
-folder only after admission. The source-preserving manifest writer retains
+to source files outside the editor are shown after a reopen. Ctrl+S stages all
+drafts, writes the working folder, and lists in the report what the normal
+loader refuses of its missions and parties.
+
+**Saving in the map editor.** Save writes what the editor holds and asks
+nothing, with errors or without: the report names after the save what the game
+would refuse. Test play and Publish still refuse those errors. New files are
+swapped in and read back, so a write that breaks leaves the old files whole. A
+file of the mod that another program changed is kept beside as
+`<file>.disk-<date>-<time>`, and yours is written. Rows of `data/missions.toml`
+or `data/towns.toml` the game's reader refuses are not written there: the map,
+the pages and the other files are, the rows stay in the window as unsaved
+changes, and the recovery copy holds them as `<file>.unfinished`. Work that
+cannot be written in its place at all (a full disk, a folder that is gone, a
+refused mod ID, the installed game's folder) goes whole into a recovery copy
+under the editor's maps folder, `recovery/<date>-<time>-<number>/<mod id>`, a mod
+folder that opens like any other. The message names it and the work still counts
+as unsaved. The right end of the top bar always shows the state: saved with its
+time and files, unsaved changes, or not saved. If the editor stops on an error
+of its own, it writes the same recovery copy first. The source-preserving manifest writer retains
 comments, order, unedited fields and an existing `entry`. New packages and base
 dumps need no entry script. Project admission checks the data in the editor's
 context; the target base and companion requirements are checked when the mod is

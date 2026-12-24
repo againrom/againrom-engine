@@ -23,6 +23,7 @@ func (p *textsInsideMenuEdits) ExtendScript() (*InspectionDocument, error) {
 	p.extends++
 	return nil, nil
 }
+func (p *textsInsideMenuEdits) SaveFolds(string) bool { return false }
 func (p *textsInsideMenuEdits) FoldScript() (*InspectionDocument, error) {
 	p.extended = false
 	return nil, nil

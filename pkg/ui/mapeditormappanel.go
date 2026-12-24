@@ -398,7 +398,6 @@ type noticeStep uint8
 const (
 	noticeNone noticeStep = iota
 	noticeTestPlay
-	noticeModSave
 )
 
 // The notice's buttons, in order.
@@ -431,7 +430,7 @@ func (e *MapEditor) panelWarnings() []mapLine {
 // noticeNeeded reports whether the panel's warnings call for the notice
 // before step. Test play starts at once when the endless-map line is the only
 // warning, since a map nothing wins plays; the notice still lists that line
-// beside any other warning, and a save into the mod asks for every warning.
+// beside any other warning. A save asks nothing.
 func (e *MapEditor) noticeNeeded(step noticeStep) bool {
 	for _, l := range e.panelWarnings() {
 		if step != noticeTestPlay || l.link != linkGoals {
@@ -490,8 +489,7 @@ func (e *MapEditor) PromptTitle() string {
 	return e.mcpDisplay(s.Title)
 }
 
-// NoticeOpen reports whether the notice before test play or a save into the
-// mod is open.
+// NoticeOpen reports whether the notice before test play is open.
 func (e *MapEditor) NoticeOpen() bool { return e.prompt.kind == promptNotice }
 
 // noticeContinue leaves the notice and runs the step it held.
@@ -501,10 +499,6 @@ func (e *MapEditor) noticeContinue() error {
 	switch step {
 	case noticeTestPlay:
 		return e.testPlay()
-	case noticeModSave:
-		if m, ok := e.modSave(); ok {
-			return e.saveIntoMod(m)
-		}
 	}
 	return nil
 }
@@ -512,9 +506,6 @@ func (e *MapEditor) noticeContinue() error {
 // noticeSpec is the notice as a popup description.
 func (e *MapEditor) noticeSpec() popupSpec {
 	title, help := e.word("editor.notice.testplay"), e.word("editor.notice.testplay.help")
-	if e.prompt.notice == noticeModSave {
-		title, help = e.word("editor.notice.modsave"), e.word("editor.notice.modsave.help")
-	}
 	return e.questionSpec(question{title: title, help: help, notes: e.noticeNotes(),
 		buttons: []string{e.word("editor.notice.continue"), e.word("editor.button.cancel")}})
 }

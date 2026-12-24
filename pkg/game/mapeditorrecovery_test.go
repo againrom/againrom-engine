@@ -1,0 +1,327 @@
+package game
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"againrom/pkg/mod"
+	"againrom/pkg/ui"
+)
+
+// savedWork is a mod folder with an open map whose cells and page are unsaved.
+func savedWork(t *testing.T) (*testPlayFixture, *ui.MapEditor, *mapInspectionEdits, string) {
+	t.Helper()
+	f, e := workspaceFixture(t)
+	if err := workspaceField(e, "package", 1, "workspace"); err != nil {
+		t.Fatal(err)
+	}
+	folder := filepath.Join(t.TempDir(), "workspace")
+	if err := workspaceField(e, "package", 0, folder); err != nil {
+		t.Fatal(err)
+	}
+	if err := workspaceField(e, "metadata", 0, "Typed name"); err != nil {
+		t.Fatal(err)
+	}
+	workspacePage(t, e, "event01.txt", "Typed page")
+	_ = e.Key("escape")
+	s := e.Document().Edits.(*mapInspectionEdits)
+	if !s.Dirty() {
+		t.Fatal("the edits are not unsaved")
+	}
+	return f, e, s, folder
+}
+
+// holdsWork reports that the mod folder at dir opens in a new editor of f and
+// holds the map bytes want with the typed page beside it.
+func holdsWork(t *testing.T, f *testPlayFixture, dir string, want []byte) {
+	t.Helper()
+	x := &MapInspector{archives: f.x.archives, tiles: f.x.tiles, font: f.x.font, testPlay: f.x.testPlay}
+	if err := x.SetMod(dir); err != nil {
+		t.Fatalf("the saved folder does not open: %v", err)
+	}
+	for _, name := range x.mod.files {
+		if !isMapExt(filepath.Ext(name), func(a, b string) bool { return a == b }) {
+			continue
+		}
+		d, err := x.Open(filepath.Join(dir, filepath.FromSlash(name)))
+		if err != nil {
+			t.Fatalf("the saved map does not open: %v", err)
+		}
+		s := d.Edits.(*mapInspectionEdits)
+		if err := s.prepareWorkspace(); err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Equal(s.model.Bytes(), want) && string(s.workspace.Pages["event01.txt"]) == "Typed page" {
+			return
+		}
+	}
+	t.Fatalf("no map of %s holds the work: %v", dir, x.mod.files)
+}
+
+// Whatever stands against a save, the work is on the disk after it: in its
+// place, or whole in a recovery copy the answer names while the window still
+// counts it as unsaved.
+func TestSaveKeepsTheWorkWhateverRefusesIt(t *testing.T) {
+	inPlace := func(s *mapInspectionEdits, _ string) (string, error) { return s.SaveIntoMod() }
+	hold := func(name, text string) func(*testing.T, *testPlayFixture, *mapInspectionEdits, string) {
+		return func(t *testing.T, f *testPlayFixture, s *mapInspectionEdits, folder string) {
+			s.workspace = cloneWorkspace(s.workspace)
+			s.workspace.Project.Files[name] = []byte(text)
+			s.workspaceImage = workspaceBytes(s.workspace)
+		}
+	}
+	disk := func(name, text string) func(*testing.T, *testPlayFixture, *mapInspectionEdits, string) {
+		return func(t *testing.T, f *testPlayFixture, s *mapInspectionEdits, folder string) {
+			writeTestPlayInput(t, filepath.Join(folder, filepath.FromSlash(name)), []byte(text))
+			if err := f.x.SetMod(folder); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, tc := range []struct {
+		name  string
+		plant func(*testing.T, *testPlayFixture, *mapInspectionEdits, string)
+		save  func(*mapInspectionEdits, string) (string, error)
+		copy  bool // the work goes into a recovery copy and stays unsaved
+		part  bool // the map is written and the rows stay unsaved, with a copy
+	}{
+		{name: "error of the map", plant: func(t *testing.T, f *testPlayFixture, s *mapInspectionEdits, folder string) {
+			f.x.rules = []mapRule{{ID: "always", Error: true, run: func(*mapCheck) []mapHit { return []mapHit{{Text: "an error"}} }}}
+			s.reported = nil
+		}},
+		{name: "rows of a page", plant: hold(mod.ItemsFile, "[[weapon]]\nnonsense = {\n")},
+		{name: "mission set", plant: func(t *testing.T, f *testPlayFixture, s *mapInspectionEdits, folder string) {
+			s.workspace = cloneWorkspace(s.workspace)
+			s.workspace.Package.After = 4999
+			s.workspaceImage = workspaceBytes(s.workspace)
+		}},
+		{name: "loader", plant: disk(mod.EntryName, "def init(game, settings):\n    fail('synthetic refusal')\n")},
+		{name: "speakers without a picture", plant: hold(mod.SpeakersFile, "[[speaker]]\nid = 5000\npicture = \"assets/none.png\"\n")},
+		{name: "towns that do not read", plant: disk(mod.TownsFile, "[[town]\n")},
+		{name: "changed by another program", plant: func(t *testing.T, f *testPlayFixture, s *mapInspectionEdits, folder string) {
+			writeTestPlayInput(t, s.source, []byte("another program"))
+		}},
+		{name: "row that does not write", part: true, plant: func(t *testing.T, f *testPlayFixture, s *mapInspectionEdits, folder string) {
+			s.workspace = cloneWorkspace(s.workspace)
+			d := s.workspace.Project
+			row := mod.CloneMission(d.Missions[0])
+			row.Key = "twice"
+			d.Missions = append(d.Missions, row)
+			s.workspaceImage = workspaceBytes(s.workspace)
+		}},
+		{name: "refused id", copy: true, plant: func(t *testing.T, f *testPlayFixture, s *mapInspectionEdits, folder string) {
+			s.workspace = cloneWorkspace(s.workspace)
+			s.workspace.Package.ID = "BAD ID"
+		}},
+		{name: "folder of another name", copy: true, save: func(s *mapInspectionEdits, folder string) (string, error) {
+			return s.settleSave(s.saveWorkspacePackage(filepath.Join(filepath.Dir(folder), "other"), packageSaveOptions{save: true}))
+		}},
+		{name: "folder made by hand", copy: true, save: func(s *mapInspectionEdits, folder string) (string, error) {
+			at := filepath.Join(filepath.Dir(folder), "hand", "workspace")
+			if err := os.MkdirAll(at, 0o755); err != nil {
+				return "", err
+			}
+			return s.settleSave(s.saveWorkspacePackage(at, packageSaveOptions{save: true}))
+		}},
+		{name: "install fence", copy: true, save: func(s *mapInspectionEdits, _ string) (string, error) {
+			return s.SaveAs(filepath.Join(s.inspector.archives.Root, "mine.alm"))
+		}},
+		{name: "folder that is gone", copy: true, save: func(s *mapInspectionEdits, folder string) (string, error) {
+			return s.SaveAs(filepath.Join(filepath.Dir(folder), "gone", "mine.alm"))
+		}},
+		{name: "name that is taken", copy: true, save: func(s *mapInspectionEdits, folder string) (string, error) {
+			return s.SaveAs(filepath.Join(folder, mod.ManifestName))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, e, s, folder := savedWork(t)
+			if tc.plant != nil {
+				tc.plant(t, f, s, folder)
+			}
+			save := tc.save
+			if save == nil {
+				save = inPlace
+			}
+			want := mustSaveBytes(t, s)
+			before := tree(t, folder)
+			target, err := save(s, folder)
+			if !tc.copy {
+				if err != nil {
+					t.Fatalf("the save is refused: %v", err)
+				}
+				if e.Dirty() != tc.part || len(s.SaveProblems())+len(s.Report()) == 0 {
+					t.Fatalf("dirty %v, note %q, problems %v", e.Dirty(), s.SaveNote(), s.SaveProblems())
+				}
+				if b, err := os.ReadFile(target); err != nil || !bytes.Equal(b, want) {
+					t.Fatalf("the saved map: %v", err)
+				}
+				holdsWork(t, f, folder, want)
+				for name, b := range before {
+					if b != "another program" {
+						continue
+					}
+					kept, _ := filepath.Glob(filepath.Join(folder, filepath.FromSlash(name)+".disk-*"))
+					if len(kept) != 1 || !strings.Contains(s.SaveNote(), kept[0]) {
+						t.Fatalf("the other program's file is kept as %q, note %q", kept, s.SaveNote())
+					}
+				}
+				if tc.part {
+					rows := tree(t, f.x.recovery)["workspace/"+mod.MissionsFile+".unfinished"]
+					if !strings.Contains(rows, "twice") || !strings.Contains(s.SaveNote(), f.x.recovery) || len(s.workspace.Project.Missions) != 2 {
+						t.Fatalf("the unfinished rows are kept as %q, note %q", rows, s.SaveNote())
+					}
+					return
+				}
+				if left, _ := os.ReadDir(filepath.Join(f.x.MapsFolder(), editorRecoveryFolder)); len(left) != 0 {
+					t.Fatal("a whole save left a recovery copy")
+				}
+				return
+			}
+			var r *ui.RecoveredSave
+			if !errors.As(err, &r) || r.Copy == "" || !strings.Contains(err.Error(), r.Copy) || !strings.HasPrefix(r.Copy, f.x.MapsFolder()) {
+				t.Fatalf("the save answered %q, %v", target, err)
+			}
+			if !s.Dirty() {
+				t.Fatal("work that is not in its place counts as saved")
+			}
+			if after := tree(t, folder); len(after) != len(before) {
+				t.Fatalf("the refused save changed the folder: %d files, %d before", len(after), len(before))
+			}
+			holdsWork(t, f, r.Copy, want)
+		})
+	}
+}
+
+// A write that breaks at one file leaves every older file whole; once the
+// file is free the same save writes in place and the copy goes.
+func TestBrokenWriteLeavesTheOlderFilesWhole(t *testing.T) {
+	f, e, s, folder := savedWork(t)
+	if _, err := s.SaveIntoMod(); err != nil || e.Dirty() {
+		t.Fatal(err)
+	}
+	for _, v := range [][2]string{{"page", "event01.txt"}, {"body", "Second text"}} {
+		if _, err := s.SetWorkspaceField("pages", v[0], v[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.SetWorkspaceField("metadata", "name", "Second name"); err != nil {
+		t.Fatal(err)
+	}
+	// The page sorts after the map: the map is already swapped in when the
+	// page's own folder refuses.
+	page := filepath.Join(mapTextFolder(s.source), s.inspector.pageLanguage(), "event01.txt")
+	release := holdFile(t, page)
+	before := tree(t, folder)
+	_, err := s.SaveIntoMod()
+	var r *ui.RecoveredSave
+	if !errors.As(err, &r) || r.Copy == "" {
+		t.Fatalf("the broken write answered %v", err)
+	}
+	after := tree(t, folder)
+	if len(after) != len(before) {
+		t.Fatalf("the broken write left %d files of %d", len(after), len(before))
+	}
+	for name, b := range before {
+		if after[name] != b {
+			t.Fatalf("the broken write changed %s", name)
+		}
+	}
+	if !e.Dirty() {
+		t.Fatal("the broken write counts as saved")
+	}
+	release()
+	if _, err := s.SaveIntoMod(); err != nil || e.Dirty() {
+		t.Fatalf("the save after the release: %v", err)
+	}
+	if b, _ := os.ReadFile(page); string(b) != "Second text" {
+		t.Fatalf("the page reads %q", b)
+	}
+	if left, _ := os.ReadDir(filepath.Join(f.x.MapsFolder(), editorRecoveryFolder)); len(left) != 0 {
+		t.Fatal("the copy stays after a whole save")
+	}
+}
+
+// holdFile keeps path from being replaced until the answer is called: an open
+// handle does on Windows, a folder without write permission elsewhere.
+func holdFile(t *testing.T, path string) func() {
+	t.Helper()
+	h, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Dir(path)
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	done := false
+	release := func() {
+		if !done {
+			done = true
+			_ = os.Chmod(dir, 0o755)
+			_ = h.Close()
+		}
+	}
+	t.Cleanup(release)
+	return release
+}
+
+// The way that lost a tester's work: a map saved as a file of the open mod's
+// folder is saved again and again after it, and a page taken back by Undo
+// after a save leaves the folder with the next one.
+func TestSaveAsIntoTheOpenModIsNoLastSave(t *testing.T) {
+	f, e := workspaceFixture(t)
+	dir := writeEditorProjectFixture(t, e)
+	if err := workspaceField(e, "package", 0, dir); err != nil {
+		t.Fatal(err)
+	}
+	_ = e.Key("escape")
+	s := e.Document().Edits.(*mapInspectionEdits)
+	to := filepath.Join(dir, "maps", "99999.alm")
+	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveAs(to); err != nil {
+		t.Fatal(err)
+	}
+	e.Document().Source = to
+	for _, name := range []string{"First", "Second", "Third"} {
+		if err := workspaceField(e, "metadata", 0, name); err != nil {
+			t.Fatal(err)
+		}
+		workspacePage(t, e, "event01.txt", "Typed page")
+		_ = e.Key("escape")
+		if err := pastNotice(e, "saveas"); err != nil || e.Dirty() {
+			t.Fatalf("the save of %s: %v, dirty %v", name, err, e.Dirty())
+		}
+		if s.source != to || strings.Contains(e.StatusLine(), "Not saved") {
+			t.Fatalf("the save of %s wrote %s, status %q", name, s.source, e.StatusLine())
+		}
+	}
+	holdsWork(t, f, dir, mustSaveBytes(t, s))
+	page := filepath.Join(mapTextFolder(to), "en", "event02.txt")
+	workspacePage(t, e, "event02.txt", "Second page")
+	_ = e.Key("escape")
+	if err := pastNotice(e, "saveas"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(page); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // the page's text and its name
+		if s.workspace.Pages["event02.txt"] != nil {
+			if err := e.Key("undo"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := pastNotice(e, "saveas"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(page); !os.IsNotExist(err) {
+		t.Fatalf("the page taken back is still in the folder: %v", err)
+	}
+}

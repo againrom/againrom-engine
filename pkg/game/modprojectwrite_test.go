@@ -181,7 +181,7 @@ func TestWorkspaceBindsOpenedModAndKeepsPendingPages(t *testing.T) {
 	}
 }
 
-func TestModSaveKeepsReportAndMissingMissionPriority(t *testing.T) {
+func TestModSaveIsNotRefusedOverTheReport(t *testing.T) {
 	for _, owned := range []bool{false, true} {
 		t.Run(map[bool]string{false: "handwritten", true: "owned"}[owned], func(t *testing.T) {
 			model, err := mapedit.New(speakerPickMap())
@@ -191,10 +191,11 @@ func TestModSaveKeepsReportAndMissingMissionPriority(t *testing.T) {
 			x := &MapInspector{mod: &editorMod{id: "ambush", owned: owned}, rules: []mapRule{{ID: "bad-map", Error: true, run: func(*mapCheck) []mapHit { return []mapHit{{Text: "invalid map"}} }}}}
 			w := &editorWorkspaceState{Package: editorPackageSpec{ID: "ambush"}, Project: &editorModDocument{Selected: -1}}
 			s := &mapInspectionEdits{inspector: x, model: model, source: scenarioPrefix + "20.alm", workspace: w, workspaceImage: workspaceBytes(w), savedWorkspace: workspaceBytes(w)}
+			// With no install open the mod itself cannot be written: the save
+			// names that cause and not the report's error.
 			_, err = s.SaveIntoMod()
-			var refused *ui.ReportRefusal
-			if !errors.As(err, &refused) || !refused.Ask || len(refused.Findings) != 1 || refused.Findings[0].Rule != "bad-map" {
-				t.Fatalf("Save must ask about the report: %v", err)
+			if err == nil || errors.As(err, new(*ui.ReportRefusal)) {
+				t.Fatalf("Save must not refuse over the report: %v", err)
 			}
 			if !s.unplacedMap() || s.workspace != w {
 				t.Fatal("a refused Save gave the map a place in the mod")

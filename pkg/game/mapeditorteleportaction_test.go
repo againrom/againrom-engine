@@ -35,7 +35,7 @@ func TestFirstGameTeleportActionWritesAlmxReadsBackAndPlays(t *testing.T) {
 
 	// Node popup SetFields to Teleport on an un-extended map asks to extend.
 	var need *ui.ScriptFormNeeded
-	if _, err := s.SetFields(ui.KindAction, 1, []ui.InspectionFieldValue{{Key: "opcode", Value: int64(scriptprofile.TeleportCellOp)}}); !errors.As(err, &need) || need.Fold {
+	if _, err := s.SetFields(ui.KindAction, 1, []ui.InspectionFieldValue{{Key: "opcode", Value: int64(scriptprofile.TeleportCellOp)}}); !errors.As(err, &need) {
 		t.Fatalf("SetFields to teleport on plain map answered %v, want ScriptFormNeeded", err)
 	}
 
@@ -55,14 +55,14 @@ func TestFirstGameTeleportActionWritesAlmxReadsBackAndPlays(t *testing.T) {
 			Values: [10]uint32{10, 12, 24, 28},
 		}},
 	}
-	if _, err := s.WriteTrigger(plan); !errors.As(err, &need) || need.Fold {
+	if _, err := s.WriteTrigger(plan); !errors.As(err, &need) {
 		t.Fatalf("WriteTrigger teleport on plain map answered %v, want ScriptFormNeeded", err)
 	}
 	if !bytes.Equal(s.model.Bytes(), plain) {
 		t.Fatal("refused WriteTrigger mutated map bytes")
 	}
 
-	// Extend and write the trigger; .alm save is refused, .almx succeeds.
+	// Extend and write the trigger; a save under an .alm name goes beside it as .almx.
 	if _, err := s.ExtendScript(); err != nil {
 		t.Fatal(err)
 	}
@@ -73,8 +73,8 @@ func TestFirstGameTeleportActionWritesAlmxReadsBackAndPlays(t *testing.T) {
 	if !d.AgainromOnly || !d.Script.Extended {
 		t.Fatalf("after writing teleport: againrom=%v extended=%v", d.AgainromOnly, d.Script.Extended)
 	}
-	if _, err := s.SaveAs(filepath.Join(t.TempDir(), "refused.alm")); err == nil {
-		t.Fatal("saving a map with teleport as .alm succeeded")
+	if to, err := s.SaveAs(filepath.Join(t.TempDir(), "plain.alm")); err != nil || filepath.Base(to) != "plain.almx" {
+		t.Fatalf("a map with teleport saved as .alm went to %q: %v", to, err)
 	}
 	almxPath := filepath.Join(t.TempDir(), "pad.almx")
 	if _, err := s.SaveAs(almxPath); err != nil {

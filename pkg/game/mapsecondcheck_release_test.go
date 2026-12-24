@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -77,16 +76,10 @@ func TestReleaseSecondMapPlantedErrorIsReportedAndSaveAsks(t *testing.T) {
 		if e, _ := ui.CountFindings(rows); e == 0 || rows[0].Rule != "record-outside" {
 			t.Fatalf("%s: the planted unit is not reported: %v", source, rows)
 		}
-		_, err = host.SaveAs(filepath.Join(t.TempDir(), "planted.alm"))
-		var refused *ui.ReportRefusal
-		if !errors.As(err, &refused) || !refused.Ask {
-			t.Fatalf("%s: save with an error answered %v, not the question", source, err)
-		}
-		host.AllowErrors()
 		if _, err := host.SaveAs(filepath.Join(t.TempDir(), "planted.alm")); err != nil {
-			t.Fatalf("%s: save after the answer: %v", source, err)
+			t.Fatalf("%s: save with an error: %v", source, err)
 		}
-		t.Logf("PASS: %s: planted unit outside the map reported (%s), save asked, then wrote", source, rows[0].Rule)
+		t.Logf("PASS: %s: planted unit outside the map reported (%s), save wrote", source, rows[0].Rule)
 		return
 	}
 	t.Fatal("no installed map took a planted error")

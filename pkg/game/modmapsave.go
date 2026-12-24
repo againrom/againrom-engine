@@ -119,7 +119,7 @@ func (x *MapInspector) SetMod(dir string) error {
 		x.setEditorMod(nil)
 		return err
 	}
-	m.digest, err = mod.ContentDigest(dir)
+	m.digest, err = tree.Draft().Digest()
 	if err != nil {
 		x.setEditorMod(nil)
 		return err
@@ -179,7 +179,7 @@ func (x *MapInspector) describedMod(dir string, e mod.Entry, tree mod.Tree, lang
 // readInventory lists the files of the mod's tree, with the drafts applied, and
 // the data kinds whose files it holds: what the overview shows.
 func (m *editorMod) readInventory(tree mod.Tree, drafts map[string][]byte) error {
-	files, err := tree.Files()
+	files, err := tree.Draft().Files()
 	if err != nil {
 		return err
 	}
@@ -239,8 +239,11 @@ func (m *editorMod) entryFor(source string) (mod.Mission, bool) {
 // the open map at the place openMapPlace names.
 func (s *mapInspectionEdits) SaveIntoMod() (_ string, said error) {
 	defer s.worded(&said)
-	defer func() { s.errorsAllowed = false }()
-	s.saveNote, s.saveProblems = "", nil
+	return s.settleSave(s.saveIntoMod())
+}
+
+func (s *mapInspectionEdits) saveIntoMod() (_ string, said error) {
+	s.saveNote, s.saveProblems, s.unwritten = "", nil, nil
 	x := s.inspector
 	if x.mod == nil || x.mod.packed {
 		was := x.mod == nil
@@ -261,12 +264,10 @@ func (s *mapInspectionEdits) SaveIntoMod() (_ string, said error) {
 	if err := s.prepareWorkspace(); err != nil {
 		return "", err
 	}
-	allowed := s.errorsAllowed
 	place, err := s.placeOpenMap()
 	if err != nil {
 		return "", err
 	}
-	s.errorsAllowed = allowed // one answer covers the map's own file and the mod
 	defer func() { said = place.done(said) }()
 	placed := packageSaveOptions{placed: true, save: true}
 	if x.archives != nil && x.archives.Containers != nil ||
@@ -275,12 +276,7 @@ func (s *mapInspectionEdits) SaveIntoMod() (_ string, said error) {
 	}
 	// With no install open the map file alone is written; the mod's other
 	// edits stay unsaved.
-	problems := s.noteProblem(nil, s.dialoguesGate())
-	if m.owned {
-		if err := s.askSave(s.noteProblem(problems, s.gate(false))); err != nil {
-			return "", err
-		}
-	}
+	problems := s.noteProblem(s.noteProblem(nil, s.dialoguesGate()), s.gate())
 	e, ok := m.entryFor(s.source)
 	if d := s.workspace.Project; d != nil && d.Selected >= 0 {
 		var err error
@@ -295,10 +291,6 @@ func (s *mapInspectionEdits) SaveIntoMod() (_ string, said error) {
 	}
 	if !ok {
 		return "", fmt.Errorf(x.word("editor.mod.err.noentry"), m.id, s.source, mod.MissionsFile)
-	}
-	problems = s.noteProblem(problems, s.gate(false))
-	if err := s.askSave(problems); err != nil {
-		return "", err
 	}
 	b, err := s.encodeForSave()
 	if err != nil {
@@ -319,7 +311,7 @@ func (s *mapInspectionEdits) SaveIntoMod() (_ string, said error) {
 	}
 	plan := missionPackagePlan{Source: m.dir, Owned: true, Refused: func(err error) error {
 		problems = s.noteProblem(problems, err)
-		return s.askSave(problems)
+		return nil
 	}}
 	if err := x.writeEditorProject(m.dir, m.id, old, map[string][]byte{e.Map: b}, plan, true); err != nil {
 		return "", fmt.Errorf("%s: %w", fmt.Sprintf(x.word("editor.mod.err.mod"), m.id), err)

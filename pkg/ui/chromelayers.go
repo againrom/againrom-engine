@@ -81,6 +81,17 @@ func (e *MapEditor) chromeLayers(fade, labels bool) (layers []chromeLayer, objec
 	}
 	p.add(d.sum(bar, entries), func(pic *image.RGBA) { e.drawBar(pic, bar) }, nil)
 	p.fills(bar.Rect)
+	// The state of the open work, in the top bar's free room.
+	if r := e.saveStateRect(bar); !r.Empty() {
+		if line, ink := e.saveStateLine(r.Dx()); line != "" {
+			p.add(d.sum(r, line, ink), func(pic *image.RGBA) { e.drawSaveState(pic, r, line, ink) }, nil)
+			p.fills(r)
+		} else {
+			p.nothing()
+		}
+	} else {
+		p.nothing()
+	}
 	// The strip of the open maps.
 	t, tabs := e.mapTabStrip()
 	if len(tabs.rects) == 0 {
@@ -179,6 +190,15 @@ func (e *MapEditor) chromeLayers(fade, labels bool) (layers []chromeLayer, objec
 	}
 	if !fade {
 		e.floatingLayers(&p)
+	}
+	// The confirmation of a save, over every window.
+	if s, ok := e.saveConfirmSpec(); ok {
+		l := layoutPopup(s, e.font, e.bodyFont())
+		p.add(d.sum(bareSpec(s)), func(pic *image.RGBA) { e.drawPlacedWindow(pic, s, l) },
+			func() image.Rectangle { return l.Rect })
+		p.fills(l.Rect)
+	} else {
+		p.nothing()
 	}
 	// The open menu's drop-down list.
 	if b, ok := e.openMenuEntry(); ok {

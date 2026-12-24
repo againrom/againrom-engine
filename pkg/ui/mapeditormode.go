@@ -51,7 +51,7 @@ const (
 	promptPlace // a palette's placing run; no window, no typed text
 	// promptLeave asks what to do with unsaved changes before a step runs.
 	promptLeave
-	// promptNotice warns before test play or a save into a mod and lets
+	// promptNotice warns before test play and lets
 	// the author continue past it.
 	promptNotice
 	// promptNewMode asks whether a new map is single-player or multiplayer.
@@ -113,7 +113,7 @@ type editorPrompt struct {
 	scope     string
 	add       *addRun
 	then      leaveStep // the step a promptLeave holds, or the new map a promptNewMode opens
-	// notice is what a promptNotice continues to: test play or the save
+	// notice is what a promptNotice continues to: test play
 	// into the mod.
 	notice noticeStep
 	// area is what an area prompt holds: the drawn box or the held edit.
@@ -359,7 +359,6 @@ func (e *MapEditor) barReportCopy() reportState {
 	r.goals = slices.Clone(r.goals)
 	r.rows = slices.Clone(r.rows)
 	r.copies = slices.Clone(r.copies)
-	r.confirm = nil
 	return r
 }
 
@@ -456,7 +455,6 @@ func (e *MapEditor) openReport(rows []InspectionFinding, note string, goals []In
 	e.report.goals = goals
 	e.report.corner = false
 	e.report.outcome, e.report.hint, e.report.copies = "", "", nil
-	e.report.confirm = nil
 	e.report.flagged = map[RecordRef]bool{}
 	for _, f := range rows {
 		if f.Kind != "" {

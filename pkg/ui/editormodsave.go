@@ -22,44 +22,12 @@ func (e *MapEditor) modSave() (InspectionModSave, bool) {
 	return m, true
 }
 
-// saveIntoMod is Save into the host's mod; a refusal stays on screen.
+// saveIntoMod is Save into the host's mod, through the one save of the window.
 func (e *MapEditor) saveIntoMod(m InspectionModSave) error {
-	if e.deferSave(func() error { return e.saveIntoMod(m) }) {
-		return nil
-	}
-	then, errs := e.saveThen, e.saveErrors
-	e.saveThen, e.saveErrors = nil, 0
-	e.leave(leaveDrag | leavePick | leavePrompt)
-	source, err := e.writeSave(m.SaveIntoMod)
-	if err != nil {
-		// A map outside the mod is written to its own file, whose name can
-		// ask for the script's form.
-		if e.askScriptForm(err, func() {
-			e.saveThen = then
-			_ = e.saveIntoMod(m)
-		}) {
-			return err
-		}
-		if r, ok := refusal(err); ok {
-			if r.Ask {
-				e.askSaveWithErrors(r, func() error {
-					e.saveThen = then
-					return e.saveIntoMod(m)
-				})
-				return err
-			}
-			e.refuseSave(r)
-			return err
-		}
-		e.keptError(err)
-		return err
-	}
-	e.doc.Source = source
-	e.leave(leavePrompt)
-	e.message = ""
-	e.afterSave()
-	e.noteSave(errs)
-	return e.leaveSaved(then)
+	return e.saveWith(func() (string, error) {
+		e.leave(leaveDrag | leavePick | leavePrompt)
+		return m.SaveIntoMod()
+	})
 }
 
 // saveHelp is the help line of the history and save keys; Save goes into the

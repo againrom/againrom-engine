@@ -122,7 +122,6 @@ type editorChrome struct {
 	saveClock              func() time.Time // the time the written notice is stamped and read by; time.Now when nil
 	saveDeferred           func() error     // the write a window frame waits on, so the writing notice is drawn first
 	deferSaves             bool             // set while the window's own update runs: a save waits one frame
-	saveErrors             int              // the errors a confirmed save is writing
 	saveThen               *leaveStep       // the step a Save As asked from the question runs once saved
 	objectBack             []objectPlace
 	unitBook               unitBookView // the spell book window over a unit window
@@ -1233,9 +1232,6 @@ func (e *MapEditor) reportBody(s *popupSpec, m *Picker) {
 			errs, warnings := CountFindings(e.report.rows)
 			e.addNote(s, NoteInfo, e.word("editor.notes.report"), e.report.outcome, 0)
 			e.addNote(s, NoteInfo, e.word("editor.notes.report"), fmt.Sprintf(e.word("editor.panel.reportvalue"), errs, warnings), 0)
-			if e.report.confirm != nil {
-				e.addNote(s, NoteWarning, e.word("editor.notes.report"), e.report.note, 0)
-			}
 		}
 	}
 }
@@ -1442,7 +1438,7 @@ func (e *MapEditor) brushButtons(add buttonAdder) {
 }
 
 func (e *MapEditor) reportButtons(add buttonAdder) {
-	if _, ok := e.variableLabels(); ok && e.report.confirm == nil && slices.ContainsFunc(e.report.rows, func(f InspectionFinding) bool { return f.Rule == RuleVariableCell }) {
+	if _, ok := e.variableLabels(); ok && slices.ContainsFunc(e.report.rows, func(f InspectionFinding) bool { return f.Rule == RuleVariableCell }) {
 		add("movevariables", e.word("editor.variables.move"), false, e.moveVariables)
 	}
 }
@@ -2239,6 +2235,9 @@ func (e *MapEditor) StatusFit() (line string, width, whole, limit int) {
 
 func (e *MapEditor) statusParts(note string) []string {
 	var parts []string
+	if _, line, _ := e.saveState(); line != "" {
+		parts = append(parts, line)
+	}
 	if e.mcp.last != "" {
 		parts = append(parts, e.mcp.last)
 	}
@@ -2263,9 +2262,6 @@ func (e *MapEditor) statusParts(note string) []string {
 			mark = "* "
 		}
 		parts = append(parts, mark+e.doc.Source)
-		if line := e.saveNoticeLine(); line != "" {
-			parts = append(parts, line)
-		}
 		if e.saveNote != "" && e.saveNoteFor == e.doc.Source {
 			parts = append(parts, e.saveNote)
 		}

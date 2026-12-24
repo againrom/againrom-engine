@@ -169,7 +169,7 @@ func (s *mapInspectionEdits) moveOldPaths() (*ui.InspectionDocument, error) {
 	if err := fenceEditorWrite(root, physical, "Move mod files", x.modWriteGrants()...); err != nil {
 		return nil, err
 	}
-	if err := applyOldPaths(dir, x.mod.id, tree, plan); err != nil {
+	if err := applyOldPaths(dir, x.mod.id, tree, plan, s.inspector.modWriteGrants()...); err != nil {
 		return nil, err
 	}
 	if err := s.reloadMoved(dir, plan); err != nil {
@@ -237,7 +237,7 @@ func (s *mapInspectionEdits) reloadMoved(dir string, plan oldPathPlan) error {
 }
 
 // applyOldPaths writes plan into the mod folder dir.
-func applyOldPaths(dir, id string, tree mod.Tree, plan oldPathPlan) error {
+func applyOldPaths(dir, id string, tree mod.Tree, plan oldPathPlan, grants ...*runtimeProfileAccess) error {
 	changed := map[string][]byte{}
 	for _, m := range plan.moves {
 		if plan.held[m.To] {
@@ -280,5 +280,5 @@ func applyOldPaths(dir, id string, tree mod.Tree, plan oldPathPlan) error {
 	for _, rel := range plan.removes {
 		changed[rel] = nil
 	}
-	return installMissionPackage("", dir, id, false, missionPackagePlan{InPlace: true, Changed: changed})
+	return installMissionPackage("", dir, id, false, missionPackagePlan{InPlace: true, Changed: changed, Grants: grants})
 }

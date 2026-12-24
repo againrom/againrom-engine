@@ -1,7 +1,6 @@
 package game
 
 import (
-	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -133,8 +132,8 @@ func TestPlainDialogMadeInTheWindowIsWrittenAsPages(t *testing.T) {
 	if !found {
 		t.Fatalf("no dialog page holds the two lines")
 	}
-	if _, err := s.SaveInPlace(); err == nil || !errors.As(err, new(*ui.ScriptFormNeeded)) {
-		t.Fatalf("a map with no interactive action did not ask to fold: %v", err)
+	if own, ok := s.OwnFile(); !ok || !s.SaveFolds(own) {
+		t.Fatal("a map with no interactive action does not fold")
 	}
 }
 
@@ -177,8 +176,8 @@ func TestAReplyMakesTheDialogueAFileAndRemovingItFoldsBack(t *testing.T) {
 	if len(sc.Actions) != 1 || sc.Actions[0].InteractiveMessage(false) {
 		t.Fatalf("the action stayed interactive: %+v", sc.Actions)
 	}
-	if _, err := s.SaveInPlace(); err == nil || !errors.As(err, new(*ui.ScriptFormNeeded)) {
-		t.Fatalf("a map with no interactive action did not ask to fold: %v", err)
+	if own, ok := s.OwnFile(); !ok || !s.SaveFolds(own) {
+		t.Fatal("a map with no interactive action does not fold")
 	}
 }
 

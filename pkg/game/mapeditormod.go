@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"fmt"
 	"maps"
+	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
@@ -223,7 +225,9 @@ func (s *mapInspectionEdits) fileMissionFixed(w *editorWorkspaceState) error {
 
 // retainedPackageFiles is the project's files and rows as the save of map b
 // writes them, the selected row, and the move into the tree that save makes.
-func (s *mapInspectionEdits) retainedPackageFiles(b []byte) (map[string][]byte, []mod.Mission, mod.Mission, mod.LayoutChange, error) {
+// With left given, a row file whose rows do not write is left as the disk
+// has it and left is told of it; without, it refuses the whole.
+func (s *mapInspectionEdits) retainedPackageFiles(b []byte, left ...func(d *editorModDocument, rel string, err error)) (map[string][]byte, []mod.Mission, mod.Mission, mod.LayoutChange, error) {
 	var none mod.LayoutChange
 	d := s.workspace.Project.clone()
 	var saved editorWorkspaceState
@@ -252,17 +256,21 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte) (map[string][]byte, 
 			}
 		}
 	}
+	s.takeBackPages(d, &saved)
 	finish := func(m mod.Mission, layout mod.LayoutChange) (map[string][]byte, []mod.Mission, mod.Mission, mod.LayoutChange, error) {
 		data, err := writeHeld(mod.MissionsFile, d.Source, d.data())
-		if err != nil {
+		if err != nil && len(left) != 0 {
+			left[0](d, mod.MissionsFile, err)
+		} else if err != nil {
 			return nil, nil, m, none, err
-		}
-		// A mod with no missions file and no row to write keeps none.
-		if len(data) != 0 || len(d.Source) != 0 {
+		} else if len(data) != 0 || len(d.Source) != 0 {
+			// A mod with no missions file and no row to write keeps none.
 			d.Files[mod.MissionsFile] = data
 		}
 		towns, changed, err := d.townsDraft()
-		if err != nil {
+		if err != nil && len(left) != 0 {
+			left[0](d, mod.TownsFile, err)
+		} else if err != nil {
 			return nil, nil, m, none, err
 		}
 		if changed {
@@ -301,14 +309,21 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte) (map[string][]byte, 
 		m.Map = s.place().Free(s.projectFiles(d)).Map
 	}
 	if m.ByFileName() {
-		// The layout does not rename a map file that is its own declaration.
+		// The layout does not rename a map file that is its own declaration:
+		// one that became extended is declared by its .almx.
 		if err := extendedName(b, m.Map); err != nil {
-			return nil, nil, m, none, err
+			d.Files[m.Map] = nil
+			m.Map = strings.TrimSuffix(m.Map, filepath.Ext(m.Map)) + extendedMapExt
 		}
 	}
 	d.Files[m.Map] = bytes.Clone(b)
 	d.Missions[d.Selected] = m
 	extended := map[string]bool{m.Key: s.model != nil && s.model.Profile().Extended}
+	if len(left) != 0 {
+		if _, err := writeHeld(mod.MissionsFile, d.Source, d.data()); err != nil {
+			return finish(m, none) // the rows on the disk keep naming their files
+		}
+	}
 	layout, err := s.treeLayout(d, extended)
 	if err != nil {
 		return nil, nil, m, none, err
@@ -318,6 +333,38 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte) (map[string][]byte, 
 	m.TextFiles = s.workspace.ownPages()
 	d.Missions[d.Selected] = m
 	return finish(m, layout)
+}
+
+// takeBackPages puts into d what an Undo since the last save, saved, changed
+// in the open map's texts: a page it took away leaves the folder, and one it
+// changed back is written again.
+func (s *mapInspectionEdits) takeBackPages(d *editorModDocument, saved *editorWorkspaceState) {
+	if s.inspector.mod == nil || saved.Pages == nil || s.model == nil {
+		return
+	}
+	m, _, err := d.current(s.workspace.Package, s.inspector.word)
+	if err != nil || m.Off || m.Map == "" {
+		return
+	}
+	if labels := mod.MapLabelFile(m.Map); d.Files[labels] == nil && !maps.Equal(s.workspace.Variables, saved.Variables) {
+		d.Files[labels] = encodeMapLabels(s.workspace.Variables)
+	}
+	lang := s.inspector.pageLanguage()
+	for name, was := range saved.Pages {
+		b, ok := s.workspace.Pages[name]
+		if ok && bytes.Equal(b, was) || name == s.workspace.Sections {
+			continue
+		}
+		for _, folder := range []string{strings.ReplaceAll(m.Texts, "{lang}", lang), path.Join(mapTextFolder(m.Map), lang)} {
+			rel := path.Join(folder, name)
+			if _, drafted := d.Files[rel]; folder == "" || drafted {
+				continue
+			}
+			if _, held := s.inspector.mod.snapshot[namefold.ModTree(rel)]; held {
+				d.Files[rel] = bytes.Clone(b) // nil removes it
+			}
+		}
+	}
 }
 
 // treeLayout moves the project's mission rows that lie outside the tree
@@ -582,7 +629,11 @@ func (s *mapInspectionEdits) retainedSource(folder string) string {
 
 func (s *mapInspectionEdits) unchangedModSource() error {
 	if m := s.inspector.mod; m != nil && s.workspace.Project != nil {
-		stamp, err := mod.ContentDigest(m.dir)
+		tree, err := mod.OpenTree(m.dir)
+		if err != nil {
+			return err
+		}
+		stamp, err := tree.Draft().Digest()
 		if err != nil {
 			return err
 		}

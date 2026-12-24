@@ -33,7 +33,10 @@ type missionPackagePlan struct {
 	ID, Record, Source         string
 	Files                      map[string][]byte
 	Check                      func(modrt.Result) error
-	Refused                    func(error) error // takes what the game refuses; nil writes the package all the same
+	Refused                    func(error) error       // takes what the game refuses; nil writes the package all the same
+	Kept                       func(rel, copy string)  // told of a file changed on the disk that was kept as copy; nil refuses it
+	Wrote                      func(map[string][]byte) // told of the files the write changed
+	Grants                     []*runtimeProfileAccess
 	Expected                   []mod.Mission
 	Word                       func(string) string
 	Authoring                  bool
@@ -202,7 +205,7 @@ func stageMissionPackage(profileDir, folder, root, id, record string, old []stri
 		if err != nil {
 			return stage, err
 		}
-		names, err := tree.Files()
+		names, err := tree.Draft().Files()
 		if err != nil {
 			return stage, err
 		}
@@ -314,7 +317,7 @@ func installMissionPackage(stage, folder, id string, owned bool, plans ...missio
 				files[editorPackageRecord] = receipt
 			}
 		}
-		set, cleanup, err := editorProjectSet(folder, files, plan.Original)
+		set, cleanup, err := editorProjectSet(folder, files, plan.Original, plan.Grants...)
 		if err != nil {
 			return err
 		}
@@ -445,7 +448,7 @@ func checkModMapDirectory(root, dir, target, rel string, grants ...*runtimeProfi
 	return fenceEditorWrite(root, physical, "Save", grants...)
 }
 
-func (x *MapInspector) writeEditorProject(folder, id string, old []string, files map[string][]byte, plan missionPackagePlan, replace bool) error {
+func (x *MapInspector) writeEditorProject(folder, id string, old []string, files map[string][]byte, plan missionPackagePlan, replace bool) (said error) {
 	plan.Authoring = true
 	root := ""
 	if x.archives != nil {
@@ -456,6 +459,7 @@ func (x *MapInspector) writeEditorProject(folder, id string, old []string, files
 		return err
 	}
 	grants := x.modWriteGrants()
+	plan.Grants = grants
 	guard, _ := admittedOnce(func(path string) error { return fenceEditorWrite(root, path, "Save mod package", grants...) })
 	if err := guard(parent); err != nil {
 		return err
@@ -474,6 +478,21 @@ func (x *MapInspector) writeEditorProject(folder, id string, old []string, files
 		}
 		plan.InPlace = true
 		if x.mod != nil && sameSaveName(x.mod.dir, folder) {
+			if plan.Kept != nil && x.archives != nil {
+				copies, drop, err := x.mod.keepDiskFiles(files)
+				defer func() {
+					if said != nil {
+						drop()
+						return
+					}
+					for _, rel := range slices.Sorted(maps.Keys(copies)) {
+						plan.Kept(rel, copies[rel])
+					}
+				}()
+				if err != nil {
+					return err
+				}
+			}
 			plan.Receipt = x.mod.ownershipRecord
 			if x.mod.owned {
 				plan.Owned = true
@@ -494,7 +513,16 @@ func (x *MapInspector) writeEditorProject(folder, id string, old []string, files
 	if err != nil {
 		return err
 	}
-	return installMissionPackage(stage, folder, id, replace, plan)
+	if err := installMissionPackage(stage, folder, id, replace, plan); err != nil {
+		return err
+	}
+	if plan.Wrote != nil {
+		if inPlace {
+			files = plan.Changed
+		}
+		plan.Wrote(files)
+	}
+	return nil
 }
 
 // modFolderOf is the mod folder holding path: the nearest folder above it
@@ -535,6 +563,7 @@ type mapCompanions struct {
 	texts     modTexts
 	own       bool
 	refused   func(error) error // missionPackagePlan.Refused of the mod holding the map
+	wrote     func(folder string, files map[string][]byte)
 }
 
 func writeMapInMod(root, target string, data []byte, c mapCompanions, overwrite bool) (bool, error) {
@@ -614,7 +643,11 @@ func writeMapInMod(root, target string, data []byte, c mapCompanions, overwrite 
 			return true, err
 		}
 	}
-	return true, x.writeEditorProject(folder, x.mod.id, old, files, missionPackagePlan{Source: folder, Refused: c.refused}, true)
+	plan := missionPackagePlan{Source: folder, Refused: c.refused}
+	if c.wrote != nil {
+		plan.Wrote = func(files map[string][]byte) { c.wrote(folder, files) }
+	}
+	return true, x.writeEditorProject(folder, x.mod.id, old, files, plan, true)
 }
 
 func changedProjectFiles(folder string, files map[string][]byte, baseline map[string][32]byte) (map[string][]byte, error) {
@@ -644,7 +677,7 @@ func changedProjectFiles(folder string, files map[string][]byte, baseline map[st
 	return changed, nil
 }
 
-func editorProjectSet(folder string, files map[string][]byte, snapshot map[string][32]byte) (hostfile.Set, func(), error) {
+func editorProjectSet(folder string, files map[string][]byte, snapshot map[string][32]byte, grants ...*runtimeProfileAccess) (hostfile.Set, func(), error) {
 	set := hostfile.Set{Temp: ".mod-save-", Sync: true, Words: hostfile.Words{Restore: "restore %s from %s: %v"}}
 	files, err := changedProjectFiles(folder, files, snapshot)
 	if err != nil {
@@ -691,7 +724,7 @@ func editorProjectSet(folder string, files map[string][]byte, snapshot map[strin
 	}
 	set.Check = func(step hostfile.Step, i int) error {
 		row := set.Files[i]
-		if err := checkModMapDirectory("", folder, filepath.Dir(row.Path), row.Path); err != nil {
+		if err := checkModMapDirectory("", folder, filepath.Dir(row.Path), row.Path, grants...); err != nil {
 			return err
 		}
 		if step == hostfile.StepRestore {
@@ -994,6 +1027,11 @@ func writeEditedMapPages(root, source, path string, data []byte, c mapCompanions
 	set.Files = append(set.Files, pagesRow)
 	if _, err := hostfile.Commit(set); err != nil {
 		return "", err
+	}
+	for name, b := range pages {
+		if err := checkWritten(filepath.Join(folder, filepath.FromSlash(name)), b); err != nil {
+			return "", err
+		}
 	}
 	if err := placeMapCompanions(target, labels, dialogues, overwrite, lang); err != nil {
 		return target, err

@@ -3,7 +3,6 @@ package game
 import (
 	"againrom/pkg/words"
 	"bytes"
-	"errors"
 	"image"
 	"os"
 	"path/filepath"
@@ -80,17 +79,17 @@ func TestUnitChangesItsCellEditorRoundTrip(t *testing.T) {
 	}
 }
 
-func TestUnitChangesItsCellInAPlainMapRequiresConversion(t *testing.T) {
+func TestUnitChangesItsCellInAPlainMapSavesAndIsReported(t *testing.T) {
 	n := scriptNode{label: "Departure", opcode: 0x4105, id: 1, values: []uint32{91, 15, 16}, tags: []uint32{4, 5, 6}}
 	plain := synth.ALM(synth.ALMOptions{Width: 40, Height: 40, Units: extendedUnits, Type7Payload: scriptPayload(nil, []scriptNode{n})})
 	e, _ := openGoalMap(t, plain)
 	host := formHost(e)
 	out := filepath.Join(t.TempDir(), "plain.alm")
-	if _, err := host.SaveAs(out); !errors.As(err, new(*ui.ScriptFormNeeded)) {
-		t.Fatalf("plain save: %v", err)
+	if _, err := host.SaveAs(out); err != nil || !hasError(host.SaveProblems()) {
+		t.Fatalf("plain save: %v, problems %v", err, host.SaveProblems())
 	}
-	if _, err := os.Stat(out); !os.IsNotExist(err) || !bytes.Equal(plain, host.model.Bytes()) {
-		t.Fatal("conversion request wrote the map", err)
+	if !bytes.Equal(plain, host.model.Bytes()) {
+		t.Fatal("the save converted the map")
 	}
 }
 

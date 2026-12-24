@@ -58,6 +58,7 @@ func looksPacked(name string) bool {
 type Tree struct {
 	path   string
 	packed *packedTree
+	draft  bool // the editor's reading, see Draft
 }
 
 // OpenTree opens the mod at path: a folder, or a packed mod's RES file. A
@@ -94,6 +95,14 @@ func openPackedBytes(name string, b []byte) (Tree, error) {
 
 // Path is the mod's folder or RES file.
 func (t Tree) Path() string { return t.path }
+
+// Draft is the tree as the editor reads it: a data file that does not parse
+// is listed with the files its rows name left out. The game's own reading
+// refuses the mod over it.
+func (t Tree) Draft() Tree {
+	t.draft = true
+	return t
+}
 
 // Packed reports whether the mod is a RES file.
 func (t Tree) Packed() bool { return t.packed != nil }

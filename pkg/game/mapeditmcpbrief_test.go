@@ -267,13 +267,9 @@ func TestMapEditorMCPSaveAsAnswers(t *testing.T) {
 	plantedError(t, e, must)
 	must("paint", map[string]any{"plane": "height", "value": 4, "radius": 1, "cells": [][]int{{12, 12}}})
 	written := filepath.Join(t.TempDir(), "x.alm")
-	asked := commandReport(t, must("save_as", map[string]any{"path": written}))
-	if _, err := os.Stat(written); err == nil || asked["saved"] != "" || asked["report_asks"] != true {
-		t.Fatalf("save_as on a map with errors: %v", asked)
-	}
-	answered := commandReport(t, must("key", map[string]any{"name": "enter"}))
-	if _, err := os.Stat(written); err != nil || answered["saved"] != written {
-		t.Fatalf("enter on the errors question: %v %v", err, answered)
+	got = commandReport(t, must("save_as", map[string]any{"path": written}))
+	if _, err := os.Stat(written); err != nil || got["saved"] != written || got["report_open"] != true {
+		t.Fatalf("save_as on a map with errors: %v %v", err, got)
 	}
 }
 

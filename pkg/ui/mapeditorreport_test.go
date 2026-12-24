@@ -137,19 +137,18 @@ func TestReportKeyListsTheFindingsAndSelectingOneSelectsItsRecord(t *testing.T) 
 }
 
 func TestSaveAsWithAnErrorShowsTheReportAndKeepsItOnScreen(t *testing.T) {
-	edits := &reportEdits{rows: reportRows, refuse: true, dirty: true}
+	edits := &reportEdits{rows: reportRows, dirty: true}
 	e := reportEditor(t, edits)
 	_ = e.Key("saveas")
 	e.TextInput("out.alm")
-	err := e.Key("enter")
-	if _, ok := err.(*ReportRefusal); !ok {
+	if err := e.Key("enter"); err != nil {
 		t.Fatalf("Save As: %v", err)
 	}
 	rows, open := e.ReportOpen()
-	if !open || len(rows) != 4 || e.prompt.open() || e.message != "" || !e.Dirty() || e.doc.Source != "scenario/10.alm" {
+	if !open || len(rows) != 4 || e.prompt.open() || e.message != "" || e.Dirty() || e.doc.Source != "out.alm" {
 		t.Fatalf("open %v rows %d path %v message %q dirty %v source %q", open, len(rows), e.prompt.open(), e.message, e.Dirty(), e.doc.Source)
 	}
-	if !strings.HasPrefix(e.report.note, "Save refused: 3 errors, 1 warnings") {
+	if !strings.HasPrefix(e.report.note, "Saved with 3 errors, 1 warnings") {
 		t.Fatalf("note %q", e.report.note)
 	}
 	_ = e.Key("pagedown")
@@ -157,7 +156,7 @@ func TestSaveAsWithAnErrorShowsTheReportAndKeepsItOnScreen(t *testing.T) {
 		t.Fatal("scrolling closed the report")
 	}
 	// The same save of a map without errors goes ahead and lists the warnings.
-	edits.refuse, edits.rows = false, reportRows[3:]
+	edits.rows, edits.dirty = reportRows[3:], true
 	_ = e.Key("saveas")
 	e.TextInput("out.alm")
 	if err := e.Key("enter"); err != nil || e.Dirty() || e.doc.Source != "out.alm" {
@@ -191,16 +190,15 @@ func (p *reportModEdits) SaveIntoMod() (string, error) {
 }
 
 func TestSaveIntoAModWithAnErrorShowsTheReport(t *testing.T) {
-	edits := &reportModEdits{reportEdits{rows: reportRows, refuse: true, dirty: true}}
+	edits := &reportModEdits{reportEdits{rows: reportRows, dirty: true}}
 	e := reportEditor(t, edits)
-	err := e.Key("saveas")
-	if _, ok := err.(*ReportRefusal); !ok {
+	if err := e.Key("saveas"); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
-	if rows, open := e.ReportOpen(); !open || len(rows) != 4 || e.message != "" || e.doc.Source != "scenario/10.alm" {
+	if rows, open := e.ReportOpen(); !open || len(rows) != 4 || e.message != "" || e.doc.Source != "mods/x/map.alm" {
 		t.Fatalf("open %v rows %d message %q source %q", open, len(rows), e.message, e.doc.Source)
 	}
-	edits.refuse, edits.rows = false, reportRows[3:]
+	edits.rows, edits.dirty = reportRows[3:], true
 	if err := e.Key("saveas"); err != nil || e.doc.Source != "mods/x/map.alm" {
 		t.Fatalf("Save: %v source %q", err, e.doc.Source)
 	}

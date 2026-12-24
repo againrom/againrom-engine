@@ -210,8 +210,6 @@ func TestEditorStructureNameInBothViewsAndGames(t *testing.T) {
 				if got := s.ownNames(namedStructure); (len(got) == 1) != (names != "") {
 					t.Fatalf("the map opens with the names %v", got)
 				}
-				// The check calls the folder an error; the author saves over it.
-				s.AllowErrors()
 				if _, err := s.SaveInPlace(); err != nil {
 					t.Fatal(err)
 				}

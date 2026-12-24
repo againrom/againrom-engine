@@ -571,7 +571,7 @@ func TestMapReportRunsTheInstalledTerrainRefusal(t *testing.T) {
 	}
 }
 
-func TestMapReportIsMemoisedOnTheBytesAndGatesBothSaves(t *testing.T) {
+func TestMapReportIsMemoisedOnTheBytesAndGatesNoSave(t *testing.T) {
 	x := checkInspector()
 	o := errorOptions()
 	o.Objects[0].Kind = 77
@@ -582,28 +582,20 @@ func TestMapReportIsMemoisedOnTheBytesAndGatesBothSaves(t *testing.T) {
 		t.Fatalf("report %+v is not kept for the same bytes", first)
 	}
 	target := filepath.Join(t.TempDir(), "out.alm")
-	_, err := s.SaveAs(target)
-	var refused *ui.ReportRefusal
-	if r, ok := err.(*ui.ReportRefusal); !ok || len(r.Findings) != 1 {
-		t.Fatalf("Save As: %v", err)
-	} else {
-		refused = r
-	}
-	if !strings.Contains(refused.Error(), "1 errors and 0 warnings; nothing was saved") {
-		t.Fatalf("refusal text %q", refused.Error())
-	}
-	if _, err := os.Stat(target); err == nil {
-		t.Fatal("a refused Save As wrote a file")
+	if got, err := s.SaveAs(target); err != nil || got != target {
+		t.Fatalf("Save As: %q %v", got, err)
 	}
 	dir := writeEditorMod(t, t.TempDir(), editorModMissions)
 	if err := x.SetMod(dir); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SaveIntoMod(); err == nil || !strings.Contains(err.Error(), "nothing was saved") {
+	s.source = "scenario/20.alm"
+	got, err := s.SaveIntoMod()
+	if err != nil {
 		t.Fatalf("Save into the mod: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "mission")); err == nil {
-		t.Fatal("a refused Save into the mod wrote into the mod")
+	if _, err := os.Stat(got); err != nil {
+		t.Fatal(err)
 	}
 	// An edit changes the bytes, so the report is made again.
 	if err := s.model.SetField(mapedit.KindStructure, 0, "kind", 1); err != nil {
@@ -612,6 +604,7 @@ func TestMapReportIsMemoisedOnTheBytesAndGatesBothSaves(t *testing.T) {
 	if rows := s.Report(); len(rows) != 0 {
 		t.Fatalf("after the kind was set: %+v", rows)
 	}
+	target = filepath.Join(t.TempDir(), "repaired.alm")
 	if got, err := s.SaveAs(target); err != nil || got != target {
 		t.Fatalf("Save As of the repaired map: %q %v", got, err)
 	}
@@ -632,7 +625,7 @@ func TestMapReportKeepsInstalledFactsAsWarnings(t *testing.T) {
 	if errs, warnings := ui.CountFindings(rows); errs != 0 || warnings != 1 {
 		t.Fatalf("%+v", rows)
 	}
-	if err := s.gate(false); err != nil {
+	if err := s.gate(); err != nil {
 		t.Fatal(err)
 	}
 }

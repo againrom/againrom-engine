@@ -1114,29 +1114,13 @@ func (s *mapInspectionEdits) hashTexts() string {
 	return fmt.Sprintf("%x", sha256.Sum256(b))
 }
 
-// gate stops an action on a map whose report holds an error. A save passes
-// forSave: it is stopped with a question the user may answer with AllowErrors,
-// and passes once that is given. The package and the test play pass false:
-// the mod loader refuses such a map, so they stay refused and say why.
-func (s *mapInspectionEdits) gate(forSave bool) error {
-	rows := s.Report()
-	if errs, _ := ui.CountFindings(rows); errs > 0 {
-		if forSave {
-			return s.askSave(rows)
-		}
+// gate refuses a package or a test play of a map whose report holds an error:
+// the game's mod loader refuses such a map. A save asks and refuses nothing.
+func (s *mapInspectionEdits) gate() error {
+	if rows := s.Report(); hasError(rows) {
 		return s.loaderRefusal(rows)
 	}
 	return nil
-}
-
-// askSave is the one place a save asks about errors: it answers the question
-// over rows while they hold an error the user has not allowed. A save that
-// asks nothing returns nil here.
-func (s *mapInspectionEdits) askSave(rows []ui.InspectionFinding) error {
-	if errs, _ := ui.CountFindings(rows); errs == 0 || s.errorsAllowed {
-		return nil
-	}
-	return &ui.ReportRefusal{Findings: rows, Ask: true}
 }
 
 // noteProblem adds what err refuses to rows, each finding once: the report's
@@ -1166,9 +1150,6 @@ func (s *mapInspectionEdits) SaveProblems() []ui.InspectionFinding { return s.sa
 func (s *mapInspectionEdits) loaderRefusal(rows []ui.InspectionFinding) *ui.ReportRefusal {
 	return &ui.ReportRefusal{Findings: rows, Why: words.For(s.inspector.pageLanguage()).Text("editor.package.refused")}
 }
-
-// AllowErrors lets the next save write a map the report holds errors for.
-func (s *mapInspectionEdits) AllowErrors() { s.errorsAllowed = true }
 
 // SaveNote is what the last save did not write, in the language of the pages.
 func (s *mapInspectionEdits) SaveNote() string { return s.saveNote }

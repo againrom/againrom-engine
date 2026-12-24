@@ -28,6 +28,7 @@ import (
 type MapInspector struct {
 	cropped        *croppedPicture // the crop the modder saved, read in place of its host file once
 	modOutput      string
+	recovery       string // the folder of this editor's recovery copy, empty while there is none
 	archives       *Archives
 	tiles          *terrain.Tileset
 	statics        *terrain.StaticSet

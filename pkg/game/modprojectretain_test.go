@@ -124,7 +124,7 @@ func TestProjectSaveWithTheFolderHeld(t *testing.T) {
 	}
 }
 
-func TestProjectSaveRefusesOnlyAnExternallyChangedTarget(t *testing.T) {
+func TestProjectSaveKeepsAnExternallyChangedTargetBeside(t *testing.T) {
 	for _, rel := range []string{mod.ManifestName, mod.MissionsFile, "maps/en/map.alm"} {
 		t.Run(rel, func(t *testing.T) {
 			s, dir := modSpeakerProject(t)
@@ -147,13 +147,20 @@ func TestProjectSaveRefusesOnlyAnExternallyChangedTarget(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			writeTestPlayInput(t, path, append(original, []byte("\n# outside\n")...))
-			before := tree(t, dir)
-			if _, err := s.SaveIntoMod(); err == nil || !strings.Contains(err.Error(), "changed outside the editor") {
+			outside := append(original, []byte("\n# outside\n")...)
+			writeTestPlayInput(t, path, outside)
+			if _, err := s.SaveIntoMod(); err != nil {
 				t.Fatalf("changed target: %v", err)
 			}
-			if !reflect.DeepEqual(before, tree(t, dir)) {
-				t.Fatal("refusal wrote a file")
+			kept, _ := filepath.Glob(path + ".disk-*")
+			if len(kept) != 1 || !strings.Contains(s.SaveNote(), kept[0]) {
+				t.Fatalf("the other version is kept as %q, note %q", kept, s.SaveNote())
+			}
+			if b, _ := os.ReadFile(kept[0]); !bytes.Equal(b, outside) {
+				t.Fatal("the kept copy is not the other version")
+			}
+			if b, _ := os.ReadFile(path); bytes.Contains(b, []byte("# outside")) {
+				t.Fatal("the save left the other version in place")
 			}
 		})
 	}

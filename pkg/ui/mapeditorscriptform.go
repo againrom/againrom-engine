@@ -7,11 +7,10 @@ import "errors"
 // a variable past the free registers, a trigger past 1000) comes back from
 // the host as *ScriptFormNeeded. The editor asks once per opened map: Yes
 // extends the script as its own history entry and runs the edit again; No
-// changes nothing. A save of an extended map under an .alm name that the
-// original records hold again asks to fold the script first.
+// changes nothing. A save never asks (foldFor).
 
-// formPrompt is what the question holds: the host's answer and the edit or
-// save it runs again once the form changed.
+// formPrompt is what the question holds: the host's answer and the edit it
+// runs again once the form changed.
 type formPrompt struct {
 	need  *ScriptFormNeeded
 	again func()
@@ -25,7 +24,7 @@ func (e *MapEditor) askScriptForm(err error, again func()) bool {
 	if !errors.As(err, &need) {
 		return false
 	}
-	if !need.Fold && e.formAgreed {
+	if e.formAgreed {
 		e.changeScriptForm(&formPrompt{need: need, again: again})
 		return true
 	}
@@ -43,16 +42,11 @@ func (e *MapEditor) againNote(note string) {
 
 // scriptFormSpec is the question: the host's reason as its note and what
 // the change of form means for the original game behind the title's (?),
-// in the editor's words. Folding states a fact; extending answers a
-// refusal, so its reason is a warning.
+// in the editor's words. It answers a refusal, so its reason is a warning.
 func (e *MapEditor) scriptFormSpec() popupSpec {
 	var notes []string
 	if why := e.prompt.form.need.Why; why != "" {
 		notes = []string{why}
-	}
-	if e.prompt.form.need.Fold {
-		return e.questionSpec(question{title: e.word("editor.scriptform.foldtitle"), help: e.word("editor.scriptform.foldtitle.help"),
-			notes: notes, state: true, buttons: []string{e.word("editor.scriptform.foldgo"), e.word("editor.button.cancel")}})
 	}
 	return e.questionSpec(question{title: e.word("editor.scriptform.title"), help: e.word("editor.scriptform.title.help"),
 		notes: notes, buttons: []string{e.word("editor.scriptform.go"), e.word("editor.button.cancel")}})
@@ -68,12 +62,10 @@ func (e *MapEditor) scriptFormGo() {
 // changeScriptForm changes the map's script form as q asks and runs its
 // edit again; a refusal is the message.
 func (e *MapEditor) changeScriptForm(q *formPrompt) {
-	if _, err := e.commandScriptForm(q.need.Fold); err != nil {
+	if _, err := e.commandScriptForm(false); err != nil {
 		e.message = err.Error()
 		return
 	}
-	if !q.need.Fold {
-		e.formAgreed = true
-	}
+	e.formAgreed = true
 	q.again()
 }

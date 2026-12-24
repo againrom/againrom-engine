@@ -140,6 +140,9 @@ func (t Tree) describe() (TreeDescription, error) {
 				continue
 			}
 			tables, err := parseTOMLWith(src, tomlOptions{arrays: true, quotedKeys: true})
+			if err != nil && t.draft {
+				continue
+			}
 			if err != nil {
 				return out, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", file, err), err, file)
 			}

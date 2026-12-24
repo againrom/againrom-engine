@@ -51,6 +51,14 @@ func (t Tree) stamp() string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
+// memoKey keeps the editor's reading of a folder apart from the game's.
+func (t Tree) memoKey() string {
+	if t.draft {
+		return t.path + "\x00draft"
+	}
+	return t.path
+}
+
 // Describe is the file description shared by packing, hashing and the check report.
 // A folder whose files are unchanged since the last description is not read again.
 func (t Tree) Describe() (TreeDescription, error) {
@@ -59,7 +67,7 @@ func (t Tree) Describe() (TreeDescription, error) {
 		return t.describe()
 	}
 	treeMemo.Lock()
-	m, ok := treeMemo.describe[t.path]
+	m, ok := treeMemo.describe[t.memoKey()]
 	treeMemo.Unlock()
 	if ok && m.stamp == stamp {
 		return cloneDescription(m.value), nil
@@ -72,7 +80,7 @@ func (t Tree) Describe() (TreeDescription, error) {
 	if len(treeMemo.describe) >= treeMemoMax {
 		clear(treeMemo.describe)
 	}
-	treeMemo.describe[t.path] = memoDescription{stamp, cloneDescription(d)}
+	treeMemo.describe[t.memoKey()] = memoDescription{stamp, cloneDescription(d)}
 	treeMemo.Unlock()
 	return d, nil
 }
@@ -88,7 +96,7 @@ func (t Tree) Digest() (string, error) {
 	stamp := t.stamp()
 	if stamp != "" {
 		treeMemo.Lock()
-		m, ok := treeMemo.digest[t.path]
+		m, ok := treeMemo.digest[t.memoKey()]
 		treeMemo.Unlock()
 		if ok && m.stamp == stamp {
 			return m.value, nil
@@ -102,7 +110,7 @@ func (t Tree) Digest() (string, error) {
 	if len(treeMemo.digest) >= treeMemoMax {
 		clear(treeMemo.digest)
 	}
-	treeMemo.digest[t.path] = memoDigest{stamp, v}
+	treeMemo.digest[t.memoKey()] = memoDigest{stamp, v}
 	treeMemo.Unlock()
 	return v, nil
 }

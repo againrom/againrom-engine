@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -106,8 +107,8 @@ func TestSaveAsWritesIntoTheProfileMapsFolderInsideTheInstall(t *testing.T) {
 	}
 }
 
-// Every other folder in the install stays refused, with nothing written and no
-// install file changed: the install, the profile beside the maps folder, the
+// Every other folder in the install stays refused, with nothing written there
+// but the recovery copy in the maps folder and no install file changed: the install, the profile beside the maps folder, the
 // saves folder and a folder the install holds.
 func TestSaveAsRefusesTheRestOfTheInstall(t *testing.T) {
 	f := newSaveFolderFixture(t, "")
@@ -123,7 +124,10 @@ func TestSaveAsRefusesTheRestOfTheInstall(t *testing.T) {
 			t.Fatalf("Save As into %s was admitted", dir)
 		}
 	}
-	if after := installFiles(t, f.install); len(after) != len(before) {
+	after := installFiles(t, f.install)
+	recovery, _ := filepath.Rel(f.install, filepath.Join(f.maps, editorRecoveryFolder))
+	maps.DeleteFunc(after, func(p, _ string) bool { return strings.Contains(filepath.ToSlash(p), filepath.ToSlash(recovery)) })
+	if len(after) != len(before) {
 		t.Fatalf("install files %d before, %d after the refusals", len(before), len(after))
 	} else {
 		for p, b := range before {
@@ -199,7 +203,7 @@ func TestSaveAsInstallRefusalReadsInTheEditorsLanguage(t *testing.T) {
 			t.Fatal("Save As into the install was admitted")
 		}
 		msg := err.Error()
-		if !strings.HasPrefix(msg, c.head+f.install) || !strings.Contains(msg, c.mid+f.maps+".") || strings.Contains(msg, "refusing to write") {
+		if !strings.Contains(msg, c.head+f.install) || !strings.Contains(msg, c.mid+f.maps+".") || strings.Contains(msg, "refusing to write") {
 			t.Errorf("%s refusal = %q", c.language, msg)
 		}
 	}

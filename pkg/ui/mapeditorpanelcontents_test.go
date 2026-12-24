@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"strings"
 	"testing"
@@ -66,7 +67,6 @@ func TestDockedSaveOutcomeStaysVisibleAtMinimum(t *testing.T) {
 			for i := range rows {
 				rows[i] = InspectionFinding{Error: true, Text: strings.Repeat("bridge guard ", 30)}
 			}
-			refusal := &ReportRefusal{Findings: rows}
 			check := func() {
 				t.Helper()
 				s, _ := e.listSpec()
@@ -88,16 +88,8 @@ func TestDockedSaveOutcomeStaysVisibleAtMinimum(t *testing.T) {
 					}
 				}
 			}
-			confirmed := false
-			e.askSaveWithErrors(refusal, func() error {
-				confirmed = true
-				return nil
-			})
-			check()
-			if err := e.Key("enter"); err != nil || !confirmed {
-				t.Fatalf("Enter did not confirm the save: %v", err)
-			}
-			e.refuseSave(refusal)
+			e.openReportAtFirstFinding(rows, fmt.Sprintf(e.word("editor.report.saved.errors"), len(rows), 0))
+			e.report.outcome = e.report.note
 			check()
 		})
 	}
