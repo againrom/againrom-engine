@@ -220,7 +220,7 @@ func TestSecondEditorFieldsAndCardsForUnitStructureAndSack(t *testing.T) {
 	checkCard(recordByKind(t, d, ui.KindStructure, 1), "Type: 33: Vertical Wooden Bridge", "Owner: 2: PlayerTwo",
 		"Hit points: 0 clears the building's word +0x42; any other value leaves the row's parameter 3 there (Medium: its health maximum); the original editor accepts at most 3000: 100",
 		"Size X: cells from the record's cell toward larger x (replaces the building row's; only a kind 0x21 record carries it; Medium for the Russian server): 4", "Size Y: cells from the record's cell toward larger y (replaces the building row's; only a kind 0x21 record carries it; Medium for the Russian server): 5")
-	checkCard(recordByKind(t, d, ui.KindSack, 0), "Word 0x10 (the ground bag is placed with it): 100", "Item 1: 258: Dagger",
+	checkCard(recordByKind(t, d, ui.KindSack, 0), "Gold: 100", "Item 1: 258: Dagger",
 		"Item 1: word 0x04 (no game reader found for a ground sack): 0")
 
 	// Unit fields list no level/experience and offer catalogue definition choices per arm.
@@ -274,7 +274,7 @@ func TestSecondEditorFieldsAndCardsForUnitStructureAndSack(t *testing.T) {
 	if _, err := host.SetField(ui.KindSack, 0, "additem", 0x0e41); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := host.SetField(ui.KindSack, 0, "field10", 250); err != nil {
+	if _, err := host.SetField(ui.KindSack, 0, "gold", 250); err != nil {
 		t.Fatal(err)
 	}
 
@@ -293,7 +293,7 @@ func TestSecondEditorFieldsAndCardsForUnitStructureAndSack(t *testing.T) {
 	checkCard(recordByKind(t, reloaded, ui.KindUnit, 0), "Owner: 2: PlayerTwo", "Definition (server ID; a person's Humans row is the one with this server ID): 601: Goblin_Pike.2", "Health (-1 = default): 75", "Word 0x0a, 0 to 7 in the installed maps (the actor builders of the client and the server do not read it; Medium: no other reader found): 4")
 	checkCard(recordByKind(t, reloaded, ui.KindStructure, 0), "Type: 5: Mill", "Hit points: 0 clears the building's word +0x42")
 	checkCard(recordByKind(t, reloaded, ui.KindStructure, 1), "Type: 33: Vertical Wooden Bridge", "Size X: cells from the record's cell toward larger x (replaces the building row's; only a kind 0x21 record carries it; Medium for the Russian server): 6")
-	checkCard(recordByKind(t, reloaded, ui.KindSack, 0), "Word 0x10 (the ground bag is placed with it): 250", "Item 1: 258: Dagger", "Item 2: 3649: Potion Body")
+	checkCard(recordByKind(t, reloaded, ui.KindSack, 0), "Gold: 250", "Item 1: 258: Dagger", "Item 2: 3649: Potion Body")
 
 	// Undo all 8 edits back to exact original bytes.
 	for i := 0; i < 8; i++ {

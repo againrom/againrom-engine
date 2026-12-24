@@ -150,7 +150,7 @@ func keyCatalogChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionC
 
 // castSpellChoices are the spells a type-9 record takes: the one event its
 // field table holds it at, or the catalog. The game's cell move is named a
-// teleport, and joins a catalog without it when the field takes it.
+// teleport, and joins a catalog without it when a cell's record takes it.
 func castSpellChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionChoice {
 	fields := s.model.SpellTemplateFields(mapedit.SpellConstructor(0))
 	if a.index >= 0 {
@@ -169,7 +169,8 @@ func castSpellChoices(s *mapInspectionEdits, a fieldChoiceAsk) []ui.InspectionCh
 			return []ui.InspectionChoice{teleport}
 		}
 		out := keyCatalogChoices(s, a)
-		if move != 0 && move >= f.Min && move <= f.Max && !slices.ContainsFunc(out, func(c ui.InspectionChoice) bool { return c.Value == move }) {
+		recipe := slices.ContainsFunc(fields, func(f mapedit.Field) bool { return f.Key == "head" })
+		if move != 0 && !recipe && move >= f.Min && move <= f.Max && !slices.ContainsFunc(out, func(c ui.InspectionChoice) bool { return c.Value == move }) {
 			out = append(out, teleport)
 		}
 		return s.itemSpellChoices(a.index, out)

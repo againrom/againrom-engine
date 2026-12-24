@@ -41,6 +41,10 @@ func TestSecondFieldsNameTheirReaders(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, f := range fs {
+			// The insert and the copy of an item are steps no window lists.
+			if f.Key == "prependitem" || strings.HasPrefix(f.Key, "duplicate") {
+				continue
+			}
 			for _, book := range []words.Book{en, ru} {
 				if w := book.Text(f.Label); w == f.Label || strings.HasPrefix(w, "Field 0x") || strings.HasPrefix(w, "Поле 0x") || strings.Contains(w, "field 0x") || strings.Contains(w, "поле 0x") {
 					t.Errorf("%v %d field %s is worded %q", c.kind, c.i, f.Key, w)
@@ -66,11 +70,11 @@ func TestSecondFieldsNameTheirReaders(t *testing.T) {
 	unread("unit 0x20", label(mapedit.KindUnit, 0, "field20"))
 	unread("shop word 0x0c", label(mapedit.KindStructure, 0, "field0c"))
 	unread("unit sack 0x10", label(mapedit.KindLoot, 0, "field10"))
-	unread("ground sack item word", label(mapedit.KindLoot, 1, "field04_1"))
-	if w := en.Text(label(mapedit.KindLoot, 1, "field10")); strings.Contains(w, "no game reader") || !strings.Contains(w, "placed") {
+	unread("ground sack item word", label(mapedit.KindLoot, 1, "use1"))
+	if w := en.Text(label(mapedit.KindLoot, 1, "gold")); w != en.Text("editor.plain.gold") {
 		t.Errorf("ground sack 0x10 = %q", w)
 	}
-	hand := en.Text(label(mapedit.KindLoot, 0, "field04_1"))
+	hand := en.Text(label(mapedit.KindLoot, 0, "use1"))
 	for _, want := range []string{"nonzero", "hand", "Medium", "bag", "English", "+0x74 = 0"} {
 		if !strings.Contains(hand, want) {
 			t.Errorf("unit sack item word %q lacks %q", hand, want)

@@ -112,13 +112,20 @@ func secondRemoveParts(e *Editor, w walk, i int) (edit, error) {
 		}
 		goneSack[i] = true
 	}
-	// The items of every removed sack bind elements that go too.
-	for j := range goneSack {
+	// The items of every removed sack bind elements that go too, unless an
+	// item of a sack that stays binds one.
+	bound := map[bool]map[int]bool{true: {}, false: {}}
+	for j := 0; len(goneSack) > 0 && j < sacks.n(); j++ {
 		p, n := sacks.at(j)
 		for q := alm.LootHeadWide; q+alm.LootElementSize <= n; q += alm.LootElementSize {
 			if v := int(e.u32(p + q + alm.LootElementMarker)); v >= 1 && v <= len(ms) {
-				goneMarker[v-1] = true
+				bound[goneSack[j]][v-1] = true
 			}
+		}
+	}
+	for k := range bound[true] {
+		if !bound[false][k] {
+			goneMarker[k] = true
 		}
 	}
 	for _, j := range slices.Sorted(maps.Keys(goneSack)) {

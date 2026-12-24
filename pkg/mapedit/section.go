@@ -88,6 +88,9 @@ type section struct {
 	stockLinks []int
 	// stockCell: a new sack of a unit takes the unit's cell words.
 	stockCell bool
+	// ownRecipes, on a sack row: no two sacks share a recipe, so a copied
+	// ground sack takes copies of its own (R2-ASSET-254, R2-ASSET-257).
+	ownRecipes bool
 	// fresh, on a unit row, is what NewUnit builds a new record from.
 	fresh *newUnitRow
 	// freshWord, on a structure row, is the word 0x0c of a new record: the
@@ -151,7 +154,7 @@ func init() {
 		KindStructure: {name: "structure", typeID: alm.TypeObjects, count: alm.MetaObjectCount, x: alm.ObjectX, y: alm.ObjectY, create: true, insertAfter: alm.TypeGroups,
 			length:     structureLength,
 			reshape:    reshapeStructure,
-			fields:     structureFields,
+			fields:     structureFields(func([]byte) []Field { return structureFieldsBase }, structureExtFields),
 			cardFields: structureCardFields,
 			renumber:   renumberStructure,
 			freshWord:  100,
@@ -159,7 +162,7 @@ func init() {
 		KindLoot: {name: "sack", typeID: alm.TypeLoot, count: alm.MetaLootCount, x: alm.LootX, y: alm.LootY, create: true, insertAfter: alm.TypeTileMarkers,
 			length:      lootLength,
 			cellless:    func(rec []byte) bool { return binary.LittleEndian.Uint32(rec[alm.LootOwner:]) != 0 },
-			fields:      lootFields,
+			fields:      lootFields(firstSackWords),
 			cardFields:  lootCardFields,
 			cloneParts:  cloneSackRecipeParts,
 			removeParts: func(e *Editor, w walk, i int) (edit, error) { return e.lootRemovalParts(w, []int{i}, -1), nil },

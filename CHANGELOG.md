@@ -88,6 +88,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Two companions a mod gives in one chapter, each at a talk of his own, now both join in a new game too. Before, the second joined only after a save was loaded.
 - [BASE] A side mission of an earlier chapter gives its documents when the mission begins, in a new game as after a load.
 - [BASE] A document folder that a script left with a dead body is not given a second time.
+- [ROM2] In the map editor an item in a sack, or in the bag of a unit, now takes a recipe with its effects and spell, and has a Duplicate item choice, as on a first-game map. Before, the window had neither.
+- [ROM2] The gold of a sack on the ground is now named Gold in the map editor. Before, the row was called word 0x10.
+- [ROM2] Copying a unit in the map editor copies the sack that is the unit's own. If an item in that sack or in a copied ground sack names a recipe the map does not have, the editor says so and copies nothing. Before, the copy lost the recipe without a word.
 
 ### For developers
 

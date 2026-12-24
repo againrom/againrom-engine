@@ -973,7 +973,6 @@
 "editor.second.structure.word0c.unread" = "Hit points (a Shop, an Inn or a Pointer does not read them: the load keeps the row's parameter 3 in word +0x42; the original editor accepts at most 3000)"
 "editor.second.structure.sizex" = "Size X: cells from the record's cell toward larger x (replaces the building row's; only a kind 0x21 record carries it; Medium for the Russian server)"
 "editor.second.structure.sizey" = "Size Y: cells from the record's cell toward larger y (replaces the building row's; only a kind 0x21 record carries it; Medium for the Russian server)"
-"editor.second.sack.ground10" = "Word 0x10 (the ground bag is placed with it)"
 "editor.second.sack.owned10" = "Word 0x10 (no game reader found for a unit's sack)"
 "editor.second.item.hand" = "Item %d: nonzero to the owner's hand (Medium), 0 to the bag; the English game reads it only at session word +0x74 = 0"
 "editor.second.item.ground" = "Item %d: word 0x04 (no game reader found for a ground sack)"

@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"slices"
 
 	"againrom/pkg/formats/alm"
 )
@@ -33,10 +34,8 @@ func reshapeStructure(rec []byte) []byte {
 	return rec
 }
 
-var structureKindField = Field{Key: "kind", Label: "Kind (structures.reg ID)", Offset: alm.ObjectKind, Width: 4, Min: 1, Max: 255, Check: CheckStructureKind}
-
 var structureFieldsBase = []Field{
-	structureKindField,
+	{Key: "kind", Label: "Kind (structures.reg ID)", Offset: alm.ObjectKind, Width: 4, Min: 1, Max: 255, Check: CheckStructureKind},
 	{Key: "owner", Label: "Owner slot", Offset: alm.ObjectOwner, Width: 2, Min: 1, Max: 16, Check: CheckRosterSlot},
 	{Key: "identity", Label: "Script target id", Offset: alm.ObjectIdentity, Width: 2, Min: 1, Max: math.MaxInt16, Check: CheckStructureIdentity},
 	{Key: "placement", Label: "Hit points", Offset: alm.ObjectPlacement, Width: 2, Signed: true, Min: math.MinInt16, Max: math.MaxInt16},
@@ -47,11 +46,17 @@ var structureExtFields = []Field{
 	{Key: "height", Label: "Footprint height (0 = table)", Offset: alm.ObjectHeight, Width: 1, Min: 0, Max: 255},
 }
 
-func structureFields(_ *Editor, rec []byte) []Field {
-	if len(rec) == alm.ObjectSize {
-		return append([]Field(nil), structureFieldsBase...)
+// structureFields are the settable fields of a type-4 record: those base
+// gives it, the kind first, and on a record with the extension ext after the
+// kind.
+func structureFields(base func(rec []byte) []Field, ext []Field) func(*Editor, []byte) []Field {
+	return func(_ *Editor, rec []byte) []Field {
+		out := slices.Clone(base(rec))
+		if len(rec) > alm.ObjectSize {
+			out = slices.Insert(out, 1, ext...)
+		}
+		return out
 	}
-	return append(append([]Field{structureKindField}, structureExtFields...), structureFieldsBase[1:]...)
 }
 
 var structureCardFieldsBase = []Field{

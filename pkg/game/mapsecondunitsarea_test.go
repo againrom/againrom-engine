@@ -60,8 +60,8 @@ func TestSecondUnitAddAsksTheOwnerAndWritesIt(t *testing.T) {
 	}
 }
 
-// The second game's unit window shows the bag with no recipe rows, adds an item
-// to a unit that has no sack, edits and removes it, and the saved map holds
+// The second game's unit window shows the bag with its recipe rows, adds an item
+// to a unit that has no sack, edits, duplicates and removes it, and the saved map holds
 // the sack record and the link from the unit.
 func TestSecondUnitWindowEditsTheSackAndTheSavedMapHoldsIt(t *testing.T) {
 	_, host := secondHost(t)
@@ -79,7 +79,7 @@ func TestSecondUnitWindowEditsTheSackAndTheSavedMapHoldsIt(t *testing.T) {
 	if _, err := host.SetFields(ui.KindUnit, unit, []ui.InspectionFieldValue{{Key: "carryadd", Value: 0x0102}}); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Contains(keys(), "carry1") || slices.ContainsFunc(keys(), func(k string) bool { return len(k) > 11 && k[:11] == "carryrecipe" }) {
+	if !slices.Contains(keys(), "carry1") || !slices.Contains(keys(), "carryrecipe1") {
 		t.Fatalf("the bag shows %v after the add", keys())
 	}
 	if _, err := host.SetFields(ui.KindUnit, unit, []ui.InspectionFieldValue{{Key: "carryadd", Value: 0x0104}}); err != nil {
@@ -88,8 +88,11 @@ func TestSecondUnitWindowEditsTheSackAndTheSavedMapHoldsIt(t *testing.T) {
 	if _, err := host.SetFields(ui.KindUnit, unit, []ui.InspectionFieldValue{{Key: "carry1", Value: 0x0104}, {Key: "carry2", Value: 0}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := host.SetFields(ui.KindUnit, unit, []ui.InspectionFieldValue{{Key: "carry1", Value: -1}}); err == nil {
-		t.Fatal("the bag duplicated an item on a format with no recipe link")
+	if _, err := host.SetFields(ui.KindUnit, unit, []ui.InspectionFieldValue{{Key: "carry1", Value: -1}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := host.SetFields(ui.KindUnit, unit, []ui.InspectionFieldValue{{Key: "carry2", Value: 0}}); err != nil {
+		t.Fatal(err)
 	}
 	saved, err := host.model.SaveBytes()
 	if err != nil {

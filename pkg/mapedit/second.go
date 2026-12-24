@@ -33,7 +33,7 @@ func init() {
 		KindUnit: {name: "unit", typeID: alm.TypeUnits, count: alm.MetaUnitCount, x: alm.UnitX, y: alm.UnitY, create: true,
 			length:      func(_ *Editor, b []byte) int { return fixedLength(b, alm.SecondUnitSize) },
 			renumber:    secondRenumberUnit,
-			cloneParts:  secondCloneUnitParts,
+			cloneParts:  cloneUnitStockParts,
 			fields:      func(*Editor, []byte) []Field { return secondUnitFields },
 			removeParts: secondRemoveParts,
 			moveParts:   secondMoveUnitParts,
@@ -44,7 +44,7 @@ func init() {
 			length:      secondStructureLength,
 			reshape:     reshapeSecondStructure,
 			renumber:    secondRenumberStructure,
-			fields:      secondStructureFields,
+			fields:      structureFields(secondStructureFieldsBase, secondStructureExtFields),
 			removeParts: secondRemoveParts,
 			extBit:      alm.SecondObjectExtBit,
 			// The Building arm copies a zero word 0x0c to +0x42; what a
@@ -54,8 +54,9 @@ func init() {
 		KindLoot: {name: "sack", typeID: alm.TypeLoot, count: alm.MetaLootCount, x: alm.LootX, y: alm.LootY, create: true,
 			length:      lootLength,
 			cellless:    func(rec []byte) bool { return binary.LittleEndian.Uint32(rec[alm.LootOwner:]) != 0 },
-			fields:      secondLootFields,
-			cloneParts:  secondCloneSackParts,
+			fields:      lootFields(secondSackWords),
+			cloneParts:  cloneSackRecipeParts,
+			ownRecipes:  true,
 			removeParts: secondRemoveParts,
 		},
 		KindEnchantment: enchantmentSection(secondEnchantmentFields),
@@ -166,11 +167,14 @@ const secondSpellMax = 29
 // casts that spell (R2-ENGINE-673); a record of no event yet lists both. A
 // mode-4 record is a structure's caster (R2-ENGINE-1009, R2-ENGINE-1560).
 // A mode-8 record gives the unit its key names one spell and nothing else
-// (R2-ENGINE-5589). Every other record, and every byte no field names,
-// keeps its bytes.
+// (R2-ENGINE-5589). A record without a cell is an item's recipe. Every other
+// record, and every byte no field names, keeps its bytes.
 func secondEnchantmentFields(e *Editor, rec []byte) []Field {
 	move := int64(scriptprofile.VocabularyOf(e.Profile().Ops).CellMove)
-	if !spellRecordKnown(rec) || notCellSpell(rec) {
+	if spellCellless(rec) {
+		return recipeFields(rec)
+	}
+	if !spellRecordKnown(rec) {
 		return nil
 	}
 	switch mode := binary.LittleEndian.Uint16(rec[12:]); {
@@ -181,25 +185,16 @@ func secondEnchantmentFields(e *Editor, rec []byte) []Field {
 	case mode > 4 || move == 0 || move > math.MaxUint8:
 		return nil
 	}
-	cell := []Field{
-		{Cell: CellTriggerX, Key: CellTriggerX.Key(), Label: "editor.cast.x", Offset: 4, Width: 4, Min: 0, Max: 255},
-		{Cell: CellTriggerY, Key: CellTriggerY.Key(), Label: "editor.cast.y", Offset: 8, Width: 4, Min: 0, Max: 255},
-		{Cell: CellTargetX, Key: CellTargetX.Key(), Label: "editor.cast.targetx", Offset: 32, Width: 2, Min: 0, Max: 255},
-		{Cell: CellTargetY, Key: CellTargetY.Key(), Label: "editor.cast.targety", Offset: 34, Width: 2, Min: 0, Max: 255},
-	}
 	spell := Field{Key: "spell", Label: "editor.cast.spell", Offset: 18, Width: 1, Min: 1, Max: secondSpellMax}
 	switch int64(rec[18]) {
 	case move:
 		spell.Label, spell.Min, spell.Max = "editor.cast.event", move, move
-		return cellMoveFields(append([]Field{spell}, cell...))
+		return cellMoveFields(append([]Field{spell}, spellCellFields...))
 	case 0:
 	default:
 		spell.Check = CheckCellSpell
 	}
-	return append([]Field{spell, {Key: "power", Label: "editor.cast.power", Offset: 20, Width: 1, Min: 0, Max: SpellPowerMax},
-		cell[0], cell[1],
-		{Cell: CellSourceX, Key: CellSourceX.Key(), Label: "editor.cast.sourcex", Offset: 26, Width: 2, Min: 0, Max: 255},
-		{Cell: CellSourceY, Key: CellSourceY.Key(), Label: "editor.cast.sourcey", Offset: 28, Width: 2, Min: 0, Max: 255}}, cell[2:]...)
+	return append([]Field{spell, {Key: "power", Label: "editor.cast.power", Offset: 20, Width: 1, Min: 0, Max: SpellPowerMax}}, spellCellFields...)
 }
 
 // secondCasterFields are a structure caster's spell byte, power byte and the
@@ -212,17 +207,27 @@ var secondCasterFields = []Field{
 	{Key: "range", Label: "editor.cast.range", Offset: 0, Width: 1, Min: 0, Max: math.MaxUint8},
 }
 
-// secondStructureFieldsBase and secondStructureExtFields are the settable
-// fields of a second-game type-4 structure record (R2-ASSET-317, R2-ASSET-318).
-// The extension replaces the size of the building's row (R2-ENGINE-1289).
-var secondStructureFieldsBase = []Field{
-	{Key: "kind", Label: "editor.plain.type", Offset: alm.ObjectKind, Width: 4, Min: 1, Max: 255, Check: CheckStructureKind},
-	{Key: "owner", Label: "editor.plain.owner", Offset: alm.ObjectOwner, Width: 2, Min: 1, Max: 16, Check: CheckRosterSlot},
-	{Key: "field0c", Label: "editor.second.structure.word0c", Offset: alm.ObjectPlacement, Width: 2, Min: 0, Max: math.MaxUint16},
+// secondStructureFieldsBase are the settable fields of a second-game type-4
+// record without its extension (R2-ASSET-317, R2-ASSET-318). A record with one
+// is loaded as kind 0x21, a Building.
+func secondStructureFieldsBase(rec []byte) []Field {
+	word := "editor.second.structure.word0c"
+	kind := binary.LittleEndian.Uint32(rec[alm.ObjectKind:])
+	if len(rec) <= alm.ObjectSize && slices.ContainsFunc(secondUnreadWordKinds, func(r [2]uint16) bool {
+		return uint16(kind) >= r[0] && uint16(kind) <= r[1]
+	}) {
+		word = "editor.second.structure.word0c.unread"
+	}
+	return []Field{
+		{Key: "kind", Label: "editor.plain.type", Offset: alm.ObjectKind, Width: 4, Min: 1, Max: 255, Check: CheckStructureKind},
+		{Key: "owner", Label: "editor.plain.owner", Offset: alm.ObjectOwner, Width: 2, Min: 1, Max: 16, Check: CheckRosterSlot},
+		{Key: "field0c", Label: word, Offset: alm.ObjectPlacement, Width: 2, Min: 0, Max: math.MaxUint16},
+	}
 }
 
-// The two size words take the first game's keys, which the bridge brush
-// resizes a record through; the game reads their low bytes (R2-ENGINE-2137).
+// The extension replaces the size of the building's row (R2-ENGINE-1289). The
+// bridge brush resizes a record through these keys; the game reads the low
+// bytes of the words (R2-ENGINE-2137).
 var secondStructureExtFields = []Field{
 	{Key: "width", Label: "editor.second.structure.sizex", Offset: alm.ObjectWidth, Width: 4, Min: 0, Max: math.MaxUint32},
 	{Key: "height", Label: "editor.second.structure.sizey", Offset: alm.ObjectHeight, Width: 4, Min: 0, Max: math.MaxUint32},
@@ -230,11 +235,8 @@ var secondStructureExtFields = []Field{
 
 // secondUnreadWordKinds are the kinds the type-4 pass builds a Shop, an Inn
 // or a Pointer from; that arm does not read word 0x0c, which the Building arm
-// tests for zero (R2-ENGINE-1802). Such a structure lists secondUnreadWord.
-var (
-	secondUnreadWordKinds = [][2]uint16{{0x22, 0x23}, {0x5d, 0x5f}, {0x69, 0x6b}, {0x43, 0x45}, {0x63, 0x65}, {0x6f, 0x71}, {0x46, 0x4b}}
-	secondUnreadWord      = Field{Key: "field0c", Label: "editor.second.structure.word0c.unread", Offset: alm.ObjectPlacement, Width: 2, Min: 0, Max: math.MaxUint16}
-)
+// tests for zero (R2-ENGINE-1802).
+var secondUnreadWordKinds = [][2]uint16{{0x22, 0x23}, {0x5d, 0x5f}, {0x69, 0x6b}, {0x43, 0x45}, {0x63, 0x65}, {0x6f, 0x71}, {0x46, 0x4b}}
 
 // SecondKeepsOnZeroWord reports that a placement of kind is a Shop, an Inn or
 // a Pointer, whose load leaves the row's parameter 3 in word +0x42 whatever
@@ -243,21 +245,6 @@ func SecondKeepsOnZeroWord(kind uint32) bool {
 	return slices.ContainsFunc(secondUnreadWordKinds, func(r [2]uint16) bool {
 		return uint16(byte(kind)) >= r[0] && uint16(byte(kind)) <= r[1]
 	})
-}
-
-func secondStructureFields(_ *Editor, rec []byte) []Field {
-	out := append([]Field(nil), secondStructureFieldsBase...)
-	// A record with the extension is loaded as kind 0x21, a Building.
-	kind := binary.LittleEndian.Uint32(rec[alm.ObjectKind:])
-	if len(rec) <= alm.ObjectSize && slices.ContainsFunc(secondUnreadWordKinds, func(r [2]uint16) bool {
-		return uint16(kind) >= r[0] && uint16(kind) <= r[1]
-	}) {
-		out[2] = secondUnreadWord
-	}
-	if len(rec) <= alm.ObjectSize {
-		return out
-	}
-	return append(out, secondStructureExtFields...)
 }
 
 // reshapeSecondStructure adds or drops the 8-byte extension when a structure
@@ -271,39 +258,6 @@ func reshapeSecondStructure(rec []byte) []byte {
 		return rec[:alm.ObjectSize]
 	}
 	return rec
-}
-
-// secondLootFields are the settable fields of a second-game type-8 sack record
-// (R2-ASSET-254, R2-ASSET-319, R2-ENGINE-1513). A ground sack's bag is placed
-// with word 0x10 and takes every item; a unit's sack reads no 0x10, and its
-// item word chooses the owner's hand or bag (R2-ENGINE-1328, R2-ENGINE-1803).
-func secondLootFields(e *Editor, rec []byte) []Field {
-	var out []Field
-	head := e.lootHead()
-	words := secondSackWords[binary.LittleEndian.Uint32(rec[alm.LootOwner:]) != 0]
-	if head == alm.LootHeadWide {
-		out = append(out, Field{Key: "field10", Label: words.headWord, Offset: alm.LootGold, Width: 4, Min: 0, Max: math.MaxUint32})
-	}
-	n := (len(rec) - head) / alm.LootElementSize
-	for k := 0; k < n; k++ {
-		out = append(out,
-			Field{Key: fmt.Sprintf("item%d", k+1), Label: "editor.plain.item",
-				Offset: head + k*alm.LootElementSize, Width: 2, Min: 0, Max: math.MaxUint16, Check: CheckItemCode,
-				Element: alm.LootElementSize, Counter: alm.LootCount},
-			Field{Key: fmt.Sprintf("field04_%d", k+1), Label: words.itemWord,
-				Offset: head + k*alm.LootElementSize + alm.LootElementField04, Width: 2, Min: 0, Max: math.MaxUint16},
-		)
-	}
-	out = append(out, Field{Key: "additem", Label: "editor.plain.additem", Offset: len(rec), Width: 2, Min: 0, Max: math.MaxUint16,
-		Check: CheckItemCode, Element: alm.LootElementSize, Counter: alm.LootCount})
-	return out
-}
-
-// secondSackWords word a sack's 0x10 and item word fields, keyed by whether a
-// unit owns the sack.
-var secondSackWords = map[bool]struct{ headWord, itemWord string }{
-	false: {headWord: "editor.second.sack.ground10", itemWord: "editor.second.item.ground"},
-	true:  {headWord: "editor.second.sack.owned10", itemWord: "editor.second.item.hand"},
 }
 
 func secondStructureLength(_ *Editor, b []byte) int {
@@ -518,101 +472,4 @@ func secondMoveUnitParts(e *Editor, w walk, i int, x, y uint32) []part {
 		}
 	}
 	return out
-}
-
-// secondRebind copies the type-9 elements the items of sack bind out of src
-// and gives each item its element's new 1-based position, after the first
-// have elements of the destination's type-9 record. A binding that names no
-// element is cleared.
-func secondRebind(src *Editor, sack []byte, have int) (added [][]byte, err error) {
-	sp, ms, _, err := src.secondMarkers(src.locate())
-	if err != nil {
-		return nil, err
-	}
-	for q := alm.LootHeadWide; q+alm.LootElementSize <= len(sack); q += alm.LootElementSize {
-		at := q + alm.LootElementMarker
-		v := int(binary.LittleEndian.Uint32(sack[at:]))
-		if v < 1 || v > len(ms) {
-			binary.LittleEndian.PutUint32(sack[at:], 0)
-			continue
-		}
-		m := ms[v-1]
-		added = append(added, cloneBytes(src.data[sp.abs(m.at):sp.abs(m.at)+m.size]))
-		binary.LittleEndian.PutUint32(sack[at:], uint32(have+len(added)))
-	}
-	return added, nil
-}
-
-// markerAppendParts appends elements to the type-9 record.
-func (e *Editor) markerAppendParts(added [][]byte) ([]part, error) {
-	if len(added) == 0 {
-		return nil, nil
-	}
-	sp, ok := e.locate().at(alm.TypeTileMarkers)
-	if !ok {
-		return nil, fmt.Errorf("mapedit: this map carries no type-9 record to hold the bound elements")
-	}
-	var all []byte
-	for _, a := range added {
-		all = append(all, a...)
-	}
-	return []part{
-		replace(sp.abs(sp.payloadSize), nil, all),
-		e.sizeWordPart(sp, len(all)),
-		e.wordPart(sp.payloadOff, len(added)),
-	}, nil
-}
-
-// secondCloneSackParts gives a copied ground sack its own bound elements.
-func secondCloneSackParts(e *Editor, _ walk, src *Editor, _ walk, _ int, rec []byte, _ bool) ([]part, error) {
-	_, ms, _, err := e.secondMarkers(e.locate())
-	if err != nil {
-		return nil, err
-	}
-	added, err := secondRebind(src, rec, len(ms))
-	if err != nil {
-		return nil, err
-	}
-	return e.markerAppendParts(added)
-}
-
-// secondCloneUnitParts copies the template unit's sack with the new unit's id
-// as owner and its position, with its bound elements, and links it
-// (R2-ASSET-257).
-func secondCloneUnitParts(e *Editor, _ walk, src *Editor, _ walk, _ int, rec []byte, _ bool) ([]part, error) {
-	link := int(binary.LittleEndian.Uint32(rec[alm.SecondUnitSack:]))
-	binary.LittleEndian.PutUint32(rec[alm.SecondUnitSack:], 0)
-	if link == 0 {
-		return nil, nil
-	}
-	sw, err := src.walkSection(KindLoot, "clone the sack of a unit")
-	if err != nil {
-		return nil, err
-	}
-	if link > sw.n() {
-		return nil, nil
-	}
-	at, l := sw.at(link - 1)
-	sack := cloneBytes(src.data[at : at+l])
-	binary.LittleEndian.PutUint32(sack[alm.LootOwner:], binary.LittleEndian.Uint32(rec[alm.SecondUnitTag:])&0xffff)
-	copy(sack[alm.LootX:alm.LootX+8], rec[alm.UnitX:alm.UnitX+8])
-	_, ms, _, err := e.secondMarkers(e.locate())
-	if err != nil {
-		return nil, err
-	}
-	added, err := secondRebind(src, sack, len(ms))
-	if err != nil {
-		return nil, err
-	}
-	w, err := e.placementSection(KindLoot, "clone the sack of a unit")
-	if err != nil {
-		return nil, err
-	}
-	n, ed := e.appendRecordParts(w, sack)
-	binary.LittleEndian.PutUint32(rec[alm.SecondUnitSack:], uint32(n+1))
-	more, err := e.markerAppendParts(added)
-	if err != nil {
-		return nil, err
-	}
-	return append(ed, more...), nil
 }

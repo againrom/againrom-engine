@@ -133,7 +133,11 @@ func TestReleaseSecondMapEditsUnitStructureAndSackFields(t *testing.T) {
 		}
 	}
 	kFields := host.Fields(sackKind, 0)
-	for _, key := range []string{"field10", "additem"} {
+	headKey := "gold"
+	if sackKind == ui.KindStock {
+		headKey = "field10"
+	}
+	for _, key := range []string{headKey, "additem"} {
 		if _, ok := fieldOf(kFields, key); !ok {
 			t.Fatalf("%s sack 0 lacks field %q", sources[pick], key)
 		}
@@ -155,7 +159,7 @@ func TestReleaseSecondMapEditsUnitStructureAndSackFields(t *testing.T) {
 	if cur0C.Value == new0C {
 		new0C = 78
 	}
-	cur10, _ := fieldOf(kFields, "field10")
+	cur10, _ := fieldOf(kFields, headKey)
 	new10 := int64(555)
 	if cur10.Value == new10 {
 		new10 = 556
@@ -170,7 +174,7 @@ func TestReleaseSecondMapEditsUnitStructureAndSackFields(t *testing.T) {
 	if _, err := host.SetField(ui.KindStructure, 0, "field0c", new0C); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := host.SetField(sackKind, 0, "field10", new10); err != nil {
+	if _, err := host.SetField(sackKind, 0, headKey, new10); err != nil {
 		t.Fatal(err)
 	}
 	target, err := host.SaveAs(filepath.Join(t.TempDir(), "fields.alm"))

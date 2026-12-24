@@ -73,7 +73,7 @@ func secondCellRecordFields(host *mapInspectionEdits, index int) map[string]int6
 // source and target (R2-ENGINE-1698), a structure caster as its spell, power
 // and scan radius (R2-ENGINE-1009, R2-ENGINE-1560), and a type-3 byte as
 // blocking with what the game does with it (R2-ENGINE-1667,
-// R2-ENGINE-2291); an item record lists no field.
+// R2-ENGINE-2291); an item record lists its recipe.
 func TestSecondMapCellRecordsReadWithNamedFields(t *testing.T) {
 	raw, _ := secondCellRecordsMap()
 	if m, err := alm.OpenFormat(raw, alm.SecondFormat); err != nil || m.Overlay[15*32+15] != 52 || len(m.Enchantments) != 4 {
@@ -89,7 +89,7 @@ func TestSecondMapCellRecordsReadWithNamedFields(t *testing.T) {
 		0: {"spell": 5, "power": 70, "triggerx": 10, "triggery": 11, "sourcex": 10, "sourcey": 11, "targetx": 10, "targety": 11},
 		1: {"spell": secondCellMove, "triggerx": 12, "triggery": 20, "targetx": 14, "targety": 9},
 		2: {"spell": 10, "power": 255, "range": 6},
-		3: {},
+		3: {"head": 1, "base": 0, "spread": 0, "spell": 0, "power": 0, "effect1": 6, "low1": 10, "high1": 0, "addeffect": 0},
 	}
 	for i, w := range want {
 		if got := secondCellRecordFields(host, i); !mapsEqual(got, w) {
@@ -102,6 +102,52 @@ func TestSecondMapCellRecordsReadWithNamedFields(t *testing.T) {
 	scenery := recordByKind(t, d, ui.KindScenery, 15*32+15)
 	if scenery.Label != x.word("editor.second.scenery") || !slices.Equal(scenery.Details, []string{x.word("editor.second.scenery.detail")}) {
 		t.Fatalf("the type-3 byte reads %q %q", scenery.Label, scenery.Details)
+	}
+}
+
+// A second-game sack offers what a first-game one does: a new recipe with its
+// effects on an item, and a duplicate that takes a recipe of its own.
+func TestSecondSackItemTakesARecipeAndADuplicate(t *testing.T) {
+	raw, _ := secondCellRecordsMap()
+	d, err := secondTestInspector(t).inspect(raw, "second.alm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := d.Edits.(*mapInspectionEdits)
+	choices := host.RecordChoices(ui.KindSack, 0, "recipe1")
+	if !slices.ContainsFunc(choices, func(c ui.InspectionChoice) bool { return c.Value == -1 }) {
+		t.Fatalf("the item's recipe row offers %+v", choices)
+	}
+	was, err := host.model.Map()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := was.Loot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range []ui.InspectionFieldValue{{Key: "recipe1", Value: -1}, {Key: "recipe1.addeffect", Value: 17}, {Key: "recipe1.low1", Value: 9}, {Key: "item1", Value: -1}} {
+		if _, err := host.SetField(ui.KindSack, 0, v.Key, v.Value); err != nil {
+			t.Fatalf("%s = %d: %v", v.Key, v.Value, err)
+		}
+	}
+	view, err := alm.OpenFormat(mustSaveBytes(t, host), alm.SecondFormat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loot, err := view.Loot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := loot.Records[0].Elements
+	first, last := items[0], items[len(items)-1]
+	if len(items) != len(old.Records[0].Elements)+1 || last.ItemCode() != first.ItemCode() || first.TileMarkerIndex != 5 || last.TileMarkerIndex != 6 || len(view.Enchantments) != 6 {
+		t.Fatalf("the sack holds %+v with %d type-9 records", items, len(view.Enchantments))
+	}
+	for _, i := range []int{4, 5} {
+		if got := view.Enchantments[i].Elements; len(got) != 1 || got[0] != (alm.EnchantmentElement{Kind: 17, Low: 9}) {
+			t.Fatalf("recipe %d holds %+v", i+1, got)
+		}
 	}
 }
 

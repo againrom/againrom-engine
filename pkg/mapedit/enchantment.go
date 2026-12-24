@@ -141,39 +141,49 @@ func enchantmentLayout(e *Editor, sp span) (arrayLayout, error) {
 	return arrayLayout{countAt: sp.payloadOff, first: 4, n: int(n)}, nil
 }
 
+// spellCellFields are the cell words of a trap: its own cell, then the source
+// and the target its two elements hold.
+var spellCellFields = []Field{
+	{Cell: CellTriggerX, Key: CellTriggerX.Key(), Label: "editor.cast.x", Offset: 4, Width: 4, Min: 0, Max: 255},
+	{Cell: CellTriggerY, Key: CellTriggerY.Key(), Label: "editor.cast.y", Offset: 8, Width: 4, Min: 0, Max: 255},
+	{Cell: CellSourceX, Key: CellSourceX.Key(), Label: "editor.cast.sourcex", Offset: 26, Width: 2, Min: 0, Max: 255},
+	{Cell: CellSourceY, Key: CellSourceY.Key(), Label: "editor.cast.sourcey", Offset: 28, Width: 2, Min: 0, Max: 255},
+	{Cell: CellTargetX, Key: CellTargetX.Key(), Label: "editor.cast.targetx", Offset: 32, Width: 2, Min: 0, Max: 255},
+	{Cell: CellTargetY, Key: CellTargetY.Key(), Label: "editor.cast.targety", Offset: 34, Width: 2, Min: 0, Max: 255},
+}
+
 func enchantmentFields(e *Editor, rec []byte) []Field {
-	if binary.LittleEndian.Uint32(rec[4:]) != 0 || binary.LittleEndian.Uint32(rec[8:]) != 0 {
-		if !spellRecordKnown(rec) {
-			return nil
-		}
-		// Power and scan range reach the game as their low bytes
-		// (ALM-T9CAST-333), so both stop at 255 (DIV-4046). No unit takes the
-		// power of its own spell's record (ALM-T9ACTOR-176).
-		out := []Field{
-			{Key: "spell", Label: "editor.cast.spell", Offset: 18, Width: 2, Min: 0, Max: 28},
-			{Key: "power", Label: "editor.cast.power", Offset: 20, Width: 2, Min: 0, Max: SpellPowerMax, WholePower: binary.LittleEndian.Uint16(rec[12:]) != 8},
-		}
-		if binary.LittleEndian.Uint16(rec[12:]) == 4 {
-			out = append(out, Field{Key: "range", Label: "editor.cast.range", Offset: 0, Width: 4, Min: 0, Max: math.MaxUint8})
-		}
-		if IsTrapKind(binary.LittleEndian.Uint16(rec[12:])) {
-			cell := []Field{
-				{Key: "link", Label: "editor.cast.link", Offset: 14, Width: 4, Min: 0, Max: math.MaxUint32},
-				{Cell: CellTriggerX, Key: CellTriggerX.Key(), Label: "editor.cast.x", Offset: 4, Width: 4, Min: 0, Max: 255},
-				{Cell: CellTriggerY, Key: CellTriggerY.Key(), Label: "editor.cast.y", Offset: 8, Width: 4, Min: 0, Max: 255},
-				{Key: "castkind", Label: "editor.cast.kind", Offset: 12, Width: 2, Min: 0, Max: 3},
-				{Cell: CellSourceX, Key: CellSourceX.Key(), Label: "editor.cast.sourcex", Offset: 26, Width: 2, Min: 0, Max: 255},
-				{Cell: CellSourceY, Key: CellSourceY.Key(), Label: "editor.cast.sourcey", Offset: 28, Width: 2, Min: 0, Max: 255},
-				{Cell: CellTargetX, Key: CellTargetX.Key(), Label: "editor.cast.targetx", Offset: 32, Width: 2, Min: 0, Max: 255},
-				{Cell: CellTargetY, Key: CellTargetY.Key(), Label: "editor.cast.targety", Offset: 34, Width: 2, Min: 0, Max: 255},
-			}
-			if move := scriptprofile.VocabularyOf(e.Profile().Ops).CellMove; move != 0 && uint32(binary.LittleEndian.Uint16(rec[18:])) == move {
-				cell = cellMoveFields(cell)
-			}
-			out = append(out, cell...)
-		}
-		return out
+	if spellCellless(rec) {
+		return recipeFields(rec)
 	}
+	if !spellRecordKnown(rec) {
+		return nil
+	}
+	// Power and scan range reach the game as their low bytes
+	// (ALM-T9CAST-333), so both stop at 255 (DIV-4046). No unit takes the
+	// power of its own spell's record (ALM-T9ACTOR-176).
+	out := []Field{
+		{Key: "spell", Label: "editor.cast.spell", Offset: 18, Width: 2, Min: 0, Max: 28},
+		{Key: "power", Label: "editor.cast.power", Offset: 20, Width: 2, Min: 0, Max: SpellPowerMax, WholePower: binary.LittleEndian.Uint16(rec[12:]) != 8},
+	}
+	if binary.LittleEndian.Uint16(rec[12:]) == 4 {
+		out = append(out, Field{Key: "range", Label: "editor.cast.range", Offset: 0, Width: 4, Min: 0, Max: math.MaxUint8})
+	}
+	if IsTrapKind(binary.LittleEndian.Uint16(rec[12:])) {
+		cell := slices.Concat([]Field{{Key: "link", Label: "editor.cast.link", Offset: 14, Width: 4, Min: 0, Max: math.MaxUint32}},
+			spellCellFields[:2], []Field{{Key: "castkind", Label: "editor.cast.kind", Offset: 12, Width: 2, Min: 0, Max: 3}}, spellCellFields[2:])
+		if move := scriptprofile.VocabularyOf(e.Profile().Ops).CellMove; move != 0 && uint32(binary.LittleEndian.Uint16(rec[18:])) == move {
+			cell = cellMoveFields(cell)
+		}
+		out = append(out, cell...)
+	}
+	return out
+}
+
+// recipeFields are the settable fields of an item's recipe, a type-9 record
+// without a cell: the head effect, the spell and the counted effects, which
+// both games put on the item that links it (ALM-T9CONTROL-175, R2-ENGINE-6127).
+func recipeFields(rec []byte) []Field {
 	out := []Field{
 		{Key: "head", Label: "Head A (effect = low8(A+43))", Offset: 12, Width: 2, Min: 0, Max: math.MaxUint16},
 		{Key: "base", Label: "Head B (low byte = base)", Offset: 14, Width: 2, Min: 0, Max: math.MaxUint16},
@@ -192,13 +202,17 @@ func enchantmentFields(e *Editor, rec []byte) []Field {
 	return append(out, Field{Key: "addeffect", Label: "Add effect kind (1..255)", Offset: len(rec), Width: 2, Min: 1, Max: 255, Element: 6, Counter: 22})
 }
 
+func spellCellless(rec []byte) bool {
+	return binary.LittleEndian.Uint32(rec[4:]) == 0 && binary.LittleEndian.Uint32(rec[8:]) == 0
+}
+
 func spellRecordKnown(rec []byte) bool {
 	k := binary.LittleEndian.Uint16(rec[12:])
 	return k == 4 || k == 8 || IsTrapKind(k) && len(rec) >= enchantmentHead+12
 }
 
 func notCellSpell(rec []byte) bool {
-	return !spellRecordKnown(rec) || binary.LittleEndian.Uint32(rec[4:]) == 0 && binary.LittleEndian.Uint32(rec[8:]) == 0
+	return !spellRecordKnown(rec) || spellCellless(rec)
 }
 
 func checkSpellCell(x, y uint32) error {

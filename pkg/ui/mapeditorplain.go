@@ -96,7 +96,7 @@ var sackPlainView = plainView{
 		{key: "item#", word: "editor.plain.code", order: 10, block: "details", show: plainCode},
 		{key: "recipe#", word: "editor.plain.recipe", order: 10, block: "details"},
 		{key: "recipe#.*", order: 10, block: "details"},
-		{key: "use#", word: "editor.plain.dispatch", order: 10, block: "details"},
+		{key: "use#", order: 10, block: "details"},
 	},
 	rest: "details",
 }

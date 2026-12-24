@@ -74,7 +74,7 @@ func TestUnitBagSavedLines(t *testing.T) {
 				_, marked := fields["carry1"]
 				_, listed := fields["carry2"]
 				_, recipe := fields["carryrecipe2"]
-				if marked == tc.recipe || listed != (code != 0) || fields["carry2"] != code || recipe != (tc.recipe && listed) {
+				if marked == tc.recipe || listed != (code != 0) || fields["carry2"] != code || recipe != listed {
 					t.Fatalf("reopened bag after setting code %#x: %v", code, fields)
 				}
 				if tc.recipe && listed && fields["carryrecipe2.low1"] != 9 {
@@ -104,10 +104,8 @@ func TestUnitBagSavedLines(t *testing.T) {
 			} else {
 				set("carry1", tc.replacement)
 				before := s.model.Bytes()
-				for _, v := range []ui.InspectionFieldValue{{Key: "carry1", Value: -1}, {Key: "carryrecipe1", Value: -1}, {Key: "carryrecipe1.low1", Value: 9}} {
-					if _, err := s.SetField(ui.KindUnit, 0, v.Key, v.Value); err == nil || !bytes.Equal(before, s.model.Bytes()) {
-						t.Fatalf("unsupported edit changed a marked item: %v, %v", v, err)
-					}
+				if _, err := s.SetField(ui.KindUnit, 0, "carry1", -1); err == nil || !bytes.Equal(before, s.model.Bytes()) {
+					t.Fatalf("a marked item was duplicated: %v", err)
 				}
 			}
 			read(0x102)

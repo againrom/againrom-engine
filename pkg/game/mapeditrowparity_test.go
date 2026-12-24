@@ -231,7 +231,7 @@ func TestEditRowStockChoicesAndBagParity(t *testing.T) {
 		replaceCode   int64
 	}{
 		{"first", firstHost, true, true, 0x101},
-		{"second", secondHost, false, false, 0x104},
+		{"second", secondHost, true, true, 0x104},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			choices := tc.host.RecordChoices(ui.KindStock, 0, "item1")

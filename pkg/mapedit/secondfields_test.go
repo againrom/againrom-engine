@@ -154,7 +154,7 @@ func TestSecondStructureFieldsEditSingleFieldReshapeSaveReloadAndUndo(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := fieldKeys(extFields); !slices.Equal(got, []string{"kind", "owner", "field0c", "width", "height"}) {
+	if got := fieldKeys(extFields); !slices.Equal(got, []string{"kind", "width", "height", "owner", "field0c"}) {
 		t.Fatalf("28-byte structure fields = %v", got)
 	}
 
@@ -229,7 +229,7 @@ func TestSecondSackFieldsEditItemsSaveReloadAndUndo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := fieldKeys(fs); !slices.Equal(got, []string{"field10", "item1", "field04_1", "additem"}) {
+	if got := fieldKeys(fs); !slices.Equal(got, []string{"gold", "item1", "additem", "prependitem", "duplicate1", "use1", "recipe1"}) {
 		t.Fatalf("sack fields = %v", got)
 	}
 
@@ -241,9 +241,9 @@ func TestSecondSackFieldsEditItemsSaveReloadAndUndo(t *testing.T) {
 		off   int
 		width int
 	}{
-		{"field10", 500, alm.LootGold, 4},
+		{"gold", 500, alm.LootGold, 4},
 		{"item1", 0x0104, alm.LootHeadWide, 2},
-		{"field04_1", 1, alm.LootHeadWide + alm.LootElementField04, 2},
+		{"use1", 1, alm.LootHeadWide + alm.LootElementField04, 2},
 	}
 	for _, tc := range fixedCases {
 		if err := e.SetField(mapedit.KindLoot, 1, tc.key, tc.value); err != nil {

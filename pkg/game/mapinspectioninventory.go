@@ -56,13 +56,13 @@ func (b *bagCodec) parseKey(key string) (int, string, bool) {
 }
 
 // stockItemField parses a sack field that names one item: item# (part ""),
-// use#, recipe# and field04_#.
+// use# and recipe#.
 func stockItemField(key string) (int, string, bool) {
-	for _, part := range []string{"item", "use", "recipe", "field04_"} {
+	for _, part := range []string{"item", "use", "recipe"} {
 		if text, ok := strings.CutPrefix(key, part); ok {
 			i, err := strconv.Atoi(text)
 			if err == nil && i > 0 {
-				return i, strings.TrimSuffix(strings.TrimPrefix(part, "item"), "_"), true
+				return i, strings.TrimPrefix(part, "item"), true
 			}
 		}
 	}
@@ -158,13 +158,8 @@ func orderItemFields(values []ui.InspectionFieldValue, item func(string) (int, s
 	return values
 }
 
-// An inline recipe edit requires the unit template that owns its fields.
-func (s *mapInspectionEdits) bagStock(m *mapedit.Editor, index int, inlineRecipe bool) (int, error) {
-	refusals := s.row().bag.stockRefusals
-	if inlineRecipe {
-		refusals = humanStockRefusals
-	}
-	if len(refusals) > 0 {
+func (s *mapInspectionEdits) bagStock(m *mapedit.Editor, index int) (int, error) {
+	if refusals := s.row().bag.stockRefusals; len(refusals) > 0 {
 		template := s.unitTemplate(mapedit.KindUnit, index, m)
 		if word := refusals[template.stockPlacement()]; word != "" {
 			return -1, wordErr(word)
@@ -193,7 +188,7 @@ func (b *bagCodec) readLine(view *alm.Map, loot alm.Loot, stock, element int) (b
 }
 
 func (s *mapInspectionEdits) inventoryFields(index int) []ui.InspectionField {
-	stock, err := s.bagStock(s.model, index, false)
+	stock, err := s.bagStock(s.model, index)
 	if err != nil {
 		return nil
 	}
@@ -355,7 +350,7 @@ func (s *mapInspectionEdits) setStockItem(m *mapedit.Editor, stock int, key stri
 }
 
 func (b *bagCodec) writeLine(s *mapInspectionEdits, m *mapedit.Editor, index, element int, part string, field *string, value int64) (bool, error) {
-	stock, err := s.bagStock(m, index, field != nil)
+	stock, err := s.bagStock(m, index)
 	if err != nil {
 		return false, err
 	}

@@ -321,9 +321,11 @@ var editRows = map[alm.Format]*editRow{
 		unitNoRowKeys:   []unitKeyField{unitKeyServer},
 		structureLabels: []structureLabel{{named: "editor.structure.row", missing: "editor.structure.norow"}},
 		// Every item of the unit's sack is in the bag, a worn one marked
-		// (R2-ENGINE-1803); its recipe link has no claim, so none is shown.
-		bag: &bagCodec{prefix: "carry", maxWorn: math.MaxUint16, wornFields: []string{"field04_"}}, unitParts: []unitFieldPart{unitRecordFields, unitName, unitBag},
-		refusal: "editor.map.secondtool", undecoded: "editor.map.secondundecoded",
+		// (R2-ENGINE-1803), with the recipe it links (R2-ENGINE-6127).
+		bag:          &bagCodec{prefix: "carry", maxWorn: math.MaxUint16, recipeFields: []string{bagRecipe}, wornFields: []string{"use"}},
+		stockChoices: []wordChoice{{value: stockDuplicate, word: "editor.inventory.duplicate"}},
+		unitParts:    []unitFieldPart{unitRecordFields, unitName, unitBag},
+		refusal:      "editor.map.secondtool", undecoded: "editor.map.secondundecoded",
 		unstated: "editor.map.secondunstated",
 		// The record of a unit holds no facing, that of a player no control
 		// word a claim reads; a type-9 record takes the steps its field table

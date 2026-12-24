@@ -20,6 +20,8 @@ type viewsHost struct {
 	values map[string]int64 // by kind and key, "Unit/hp"
 	writes []string
 	looks  int
+	// book words the labels the editor takes from its host.
+	book words.Book
 }
 
 const (
@@ -109,14 +111,15 @@ func (h *viewsHost) Fields(kind RecordKind, index int) []InspectionField {
 			field("height", "Footprint height (0 = table)", ""),
 		}
 	case KindSack:
+		dispatch := h.book.Text("editor.plain.dispatch")
 		return []InspectionField{
 			field("gold", "Gold", ""),
 			field("item1", "Item 1 code (0 removes)", ""),
 			field("item2", "Item 2 code (0 removes)", ""),
 			field("additem", "Add item code", ""),
-			field("use1", "Item 1 native dispatch", ""),
+			field("use1", fmt.Sprintf(dispatch, 1), ""),
 			field("recipe1", "Item 1 recipe (0 = plain)", ""),
-			field("use2", "Item 2 native dispatch", ""),
+			field("use2", fmt.Sprintf(dispatch, 2), ""),
 			field("recipe2", "Item 2 recipe (0 = plain)", ""),
 		}
 	}
@@ -200,7 +203,7 @@ func viewsDocument(h *viewsHost) *InspectionDocument {
 // without a profile: the window as the base showed it.
 func viewsEditor(t *testing.T, lang string) (*MapEditor, *viewsHost) {
 	t.Helper()
-	h := &viewsHost{values: map[string]int64{
+	h := &viewsHost{book: words.For(lang), values: map[string]int64{
 		"Unit/owner": 1, "Unit/identity": 300, "Unit/group": 2, "Unit/face": 7, "Unit/sex": 0,
 		"Unit/hp": 40, "Unit/mana": 0, "Unit/body": 12, "Unit/wear1": 0x101, "Unit/wear2": -1, "Unit/carry1": 0x102,
 		"Structure/kind": 51, "Structure/owner": 1, "Structure/identity": 3, "Structure/placement": 5,

@@ -269,6 +269,31 @@ func TestSecondUnitCopyTakesItsOwnIdSackAndBoundElement(t *testing.T) {
 	}
 }
 
+// A copied unit takes the sack its id owns, as in the first game: a link to a
+// sack it does not own gives the copy none, and an item whose recipe is not
+// there refuses the copy and writes nothing.
+func TestSecondUnitCopyFollowsTheOwnerAndRefusesABrokenRecipe(t *testing.T) {
+	raw := secondPlacedMap()
+	link := secondRecordOffset(t, raw, alm.TypeUnits) + alm.SecondUnitSize + alm.SecondUnitSack
+	secondLE.PutUint32(raw[link:], 2) // unit 3 names the ground sack
+	e, _ := secondOpen(t, raw)
+	i, err := e.CloneRecord(mapedit.KindUnit, 1, 15<<8|0x80, 16<<8|0x80)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, _ := e.Record(mapedit.KindUnit, i)
+	if got := secondLE.Uint32(rec[alm.SecondUnitSack:]); got != 0 || e.Count(mapedit.KindLoot) != 2 {
+		t.Fatalf("the copy links sack %d of %d", got, e.Count(mapedit.KindLoot))
+	}
+	if err := e.SetField(mapedit.KindLoot, 0, "recipe1", 99); err != nil {
+		t.Fatal(err)
+	}
+	before := e.Bytes()
+	if _, err := e.CloneRecord(mapedit.KindUnit, 0, 17<<8|0x80, 17<<8|0x80); err == nil || !bytes.Equal(before, e.Bytes()) {
+		t.Fatalf("a sack with a missing recipe was copied: %v", err)
+	}
+}
+
 func TestSecondStructureCopyTakesTheLowestFreeId(t *testing.T) {
 	raw := secondPlacedMap()
 	e, _ := secondOpen(t, raw)

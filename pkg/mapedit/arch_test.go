@@ -95,7 +95,6 @@ var almReferences = nameTable{
 	"resize.go/" + fileScope:                     {"alm.DefaultNewMap"},
 	"resize.go/(*Editor).sizeEdit":               {"alm.DataSize"},
 	"resize.go/(*Editor).resizeApply":            {"alm.SavedTileGroupMask"},
-	"second.go/secondCloneUnitParts":             {"alm.SecondUnitSack", "alm.SecondUnitTag"},
 	"second.go/secondMoveUnitParts":              {"alm.SecondUnitTag"},
 	"second.go/secondRenumberUnit":               {"alm.SecondUnitTag"},
 	"second.go/reshapeSecondStructure":           {"alm.SecondObjectExtBit"},
@@ -164,11 +163,10 @@ var payloadLengthReferences = nameTable{
 	"section.go/(*Editor).walkRow":            {"payloadSize"},
 	"section.go/(*Editor).insertSectionParts": {"RecordPayloadSize", "payloadSize"},
 	// The second game's element rows address the records they edit by header.
-	"second.go/(*Editor).markerAppendParts": {"payloadSize"},
-	"second.go/(*Editor).secondLists":       {"payloadSize"},
-	"second.go/(*Editor).secondMarkers":     {"payloadSize"},
-	"second.go/musicLayout":                 {"payloadSize"},
-	"secondremove.go/(*secondEdit).finish":  {"RecordPayloadSize"},
+	"second.go/(*Editor).secondLists":      {"payloadSize"},
+	"second.go/(*Editor).secondMarkers":    {"payloadSize"},
+	"second.go/musicLayout":                {"payloadSize"},
+	"secondremove.go/(*secondEdit).finish": {"RecordPayloadSize"},
 	// The Againrom script record's head, trigger rows and the two form moves
 	// address the record's own payload; none reads the type-6 length.
 	"scriptform.go/recordTriggerLayout":       {"payloadSize"},
