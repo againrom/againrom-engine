@@ -138,16 +138,21 @@ func (x *MapInspector) openableMods(mods string) ([]openModRow, error) {
 	}
 	rows := make([]openModRow, len(entries))
 	for i, e := range entries {
-		label := e.Folder
-		if e.Manifest.Title != "" && e.Manifest.Title != e.Folder {
-			label = e.Manifest.Title + " (" + e.Folder + ")"
-		}
+		label := modLabel(e)
 		if strings.HasSuffix(namefold.Host(e.Dir), mod.PackedExt) {
 			label += " (" + x.word("editor.mod.packedtarget") + ")"
 		}
 		rows[i] = openModRow{entry: e, label: label}
 	}
 	return rows, nil
+}
+
+// modLabel is the name a list shows a mod by.
+func modLabel(e mod.Entry) string {
+	if e.Manifest.Title != "" && e.Manifest.Title != e.Folder {
+		return e.Manifest.Title + " (" + e.Folder + ")"
+	}
+	return e.Folder
 }
 
 // OpenMods lists the mods the Map window's Mods block offers: the mods the

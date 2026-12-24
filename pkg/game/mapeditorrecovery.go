@@ -38,6 +38,14 @@ func (s *mapInspectionEdits) settleSave(target string, err error) (string, error
 	if errors.As(err, new(*ui.RecoveredSave)) {
 		return target, err
 	}
+	if err != nil && !s.saveOwes() {
+		// Nothing the save was to write is unsaved: the refusal is the answer.
+		s.startSave()
+		return "", err
+	}
+	if err != nil {
+		s.leftAll(err)
+	}
 	if err == nil && left == nil {
 		if !s.anyDirty() {
 			x.dropRecovery()
@@ -50,6 +58,7 @@ func (s *mapInspectionEdits) settleSave(target string, err error) (string, error
 	}
 	why := strings.TrimRight(x.inLanguage(cause).Error(), ".")
 	at, copyErr := s.writeRecovery()
+	s.leftCopy = at
 	if err == nil {
 		if copyErr == nil {
 			s.addSaveNote(fmt.Sprintf(x.word("editor.save.part"), at))
@@ -62,35 +71,13 @@ func (s *mapInspectionEdits) settleSave(target string, err error) (string, error
 	return "", &ui.RecoveredSave{Cause: err, Copy: at, Text: fmt.Sprintf(x.word("editor.save.recovered"), why, at)}
 }
 
-// followSaveAs makes the project hold the open map at target, a new file: in
-// the open mod's folder, or outside it, where the mod no longer holds the
-// map. The next save writes there, and the file the map was opened from keeps
-// what the disk has.
-func (s *mapInspectionEdits) followSaveAs(target string) {
-	m := s.inspector.mod
-	if m == nil || s.workspace == nil || s.workspace.Project == nil {
-		return
+// saveOwes reports that work the last save was to write is unsaved: the open
+// map's, or of a save of the whole mod any.
+func (s *mapInspectionEdits) saveOwes() bool {
+	if s.savedWhole {
+		return s.anyDirty()
 	}
-	rel, own := m.pathIn(target), s.workspace.Project.ownMap()
-	if own == "" || rel != "" && namefold.ModTree(rel) == namefold.ModTree(own) {
-		return
-	}
-	place := mod.MissionPlace{Map: own}
-	follow := func(w *editorWorkspaceState) {
-		if w.Project == nil {
-			return
-		}
-		maps.DeleteFunc(w.Project.Files, func(name string, _ []byte) bool {
-			return name == own || name == place.Labels() || strings.HasPrefix(name, place.Pages("")+"/") || strings.HasPrefix(name, place.Dialogs()+"/")
-		})
-		w.chooseHeldRow("", rel)
-	}
-	w := cloneWorkspace(s.workspace)
-	follow(w)
-	var saved editorWorkspaceState
-	decodeWorkspace(s.savedWorkspace, &saved)
-	follow(&saved)
-	s.workspace, s.workspaceImage, s.savedWorkspace = w, workspaceBytes(w), workspaceBytes(&saved)
+	return s.model != nil && (s.MapDirty() || s.TextsInside() != s.savedInside)
 }
 
 // SavedParts is what the last save wrote.
@@ -99,15 +86,22 @@ func (s *mapInspectionEdits) SavedParts() []ui.SavedPart { return s.savedParts }
 // writtenParts are the parts of a save that answered target: the map, its
 // texts folder and the mod that holds the map.
 func (s *mapInspectionEdits) writtenParts(target string) (parts []ui.SavedPart) {
-	if s.model != nil && isMapExt(filepath.Ext(s.source), namefold.HostEqual) {
+	if s.copied != "" {
+		return []ui.SavedPart{{Part: "map", Name: filepath.Base(s.copied), Path: s.copied}}
+	}
+	mapLeft := slices.ContainsFunc(s.left, func(p ui.LeftPart) bool { return p.Map == s.source })
+	if s.model != nil && !mapLeft && isMapExt(filepath.Ext(s.source), namefold.HostEqual) {
 		parts = append(parts, ui.SavedPart{Part: "map", Name: filepath.Base(s.source), Path: s.source})
 		pages := mapTextFolder(s.source)
 		if st, err := os.Stat(pages); err == nil && st.IsDir() && !s.TextsInside() {
 			parts = append(parts, ui.SavedPart{Part: "texts", Name: filepath.Base(pages), Path: pages})
 		}
 	}
+	for _, source := range s.others {
+		parts = append(parts, ui.SavedPart{Part: "map", Name: filepath.Base(source), Path: source})
+	}
 	m := s.inspector.mod
-	if m == nil {
+	if m == nil || !s.savedWhole {
 		return parts
 	}
 	if inside, err := pathWithin(m.dir, target); err == nil && inside {
@@ -378,14 +372,10 @@ func (m *editorMod) takeRecord() error {
 	return err
 }
 
-// noteWrote takes files a save of a map wrote into the folder of the open
-// mod as the mod's own state, so the next save does not hold them for
+// noteWrote takes files a save of the open map alone wrote into the mod's
+// folder as the mod's own state, so the next save does not hold them for
 // another program's.
-func (x *MapInspector) noteWrote(folder string, files map[string][]byte) {
-	m := x.mod
-	if m == nil || !sameSaveName(m.dir, folder) {
-		return
-	}
+func (m *editorMod) noteWrote(files map[string][]byte) {
 	for rel, b := range files {
 		key := namefold.ModTree(rel)
 		m.files = slices.DeleteFunc(m.files, func(name string) bool { return namefold.ModTree(name) == key })

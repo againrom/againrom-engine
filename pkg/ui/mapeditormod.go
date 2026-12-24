@@ -275,7 +275,7 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 			return err
 		}
 	}
-	if scope == "package" && key == "folder-open" && !e.modDiscarding && e.modDirty() {
+	if scope == "package" && key == "folder-open" && !e.modDiscarding && e.unsaved() {
 		e.askLeave(leaveStep{open: true, source: strings.TrimSpace(value), workspace: true})
 		return nil
 	}
@@ -312,10 +312,16 @@ func (e *MapEditor) modSetField(scope, key, value string) error {
 			}
 		}
 	}
-	before := modGroups(e.obj.fields)
+	before, was := modGroups(e.obj.fields), e.homeMod()
 	_, err := e.commandSetMapField(mapField{Scope: scope, Key: key, Value: value})
-	if scope == "package" && (key == "save" || key == "publish-save") {
-		e.noteModSave(e.modEdits(), err)
+	if scope == "package" && (key == "save" || key == "publish-save") && e.noteModSave(e.modEdits(), err) {
+		defer e.showSaveResult()
+	}
+	switch key {
+	case "folder", "folder-open", "closemod", "unpack", "unpack-replace":
+		if err == nil {
+			e.keepOneHome(was)
+		}
 	}
 	if err == nil && missionKey != "" {
 		e.graphMission = 0
@@ -678,6 +684,10 @@ func (e *MapEditor) modKey(key string) (bool, error) {
 	case "nextmap", "prevmap":
 		return true, e.keyMapStep(key)
 	case "close":
+		if e.doc == nil {
+			// The question counts what is typed; a refused value is no work.
+			_ = e.applyModField()
+		}
 		e.closeObject()
 		return true, e.keyClose(key)
 	case "package":
@@ -864,7 +874,7 @@ func (e *MapEditor) modNativeKeys(in editorNativeInput) (bool, error) {
 		return false, nil
 	}
 	if in.justPressed(ebiten.KeyS) {
-		return true, e.Key("saveas")
+		return true, e.Key(editorSaveKey(in))
 	}
 	// Ctrl+O opens another mod through the file dialog.
 	if in.justPressed(ebiten.KeyO) {
@@ -1262,7 +1272,6 @@ type ModMapAction struct {
 // project is open.
 type InspectionModMapActions interface {
 	ModMapActions() ([]ModMapAction, bool)
-	OpenMapInMod() bool
 }
 
 // modMapRows adds the unused maps with their make buttons, and the rows that
@@ -1296,11 +1305,6 @@ func (e *MapEditor) modMapRows(s *popupSpec, links *[]int) {
 			keys, values, picks = append(keys, b.Key), append(values, b.Value), append(picks, b.Pick)
 		}
 		add(row, keys, values, picks)
-	}
-	if e.doc != nil && !host.OpenMapInMod() {
-		// The row names the map it adds, the one open.
-		label := e.word("editor.mod.addmap.label") + ": " + e.leaveName(e.doc.Source)
-		add(popupRow{Kind: popupText, Label: editorClip(e.bodyFont(), label, s.Width/2-20), Buttons: []string{e.word("editor.mod.addmap")}, Column: 0}, []string{"addmap"}, []string{""}, nil)
 	}
 	add(popupRow{Kind: popupText, Label: e.word("editor.mod.addmaps.label"), Buttons: []string{e.word("editor.mod.addmaps")}, Column: 0}, []string{"addmaps"}, []string{""}, nil)
 }

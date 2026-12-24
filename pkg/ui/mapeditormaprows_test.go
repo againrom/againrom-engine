@@ -6,7 +6,7 @@ import (
 )
 
 // Owner items 1, 3, 4, 6 move the panel and generation out, history and search in.
-var mapRowKeys = []string{"new", "open", "saveas", "saveto", "textsinside", "catalog", "testplay", "undo", "redo", "search", "records", "", "close"}
+var mapRowKeys = []string{"new", "open", "saveas", "savemod", "saveto", "textsinside", "tomod", "makemod", "catalog", "testplay", "undo", "redo", "search", "records", "", "close"}
 
 // Owner items 1, 3, 4, 6: File reads the command table, including history
 // with its keys and Search, without the Map panel or Generate group.
@@ -17,18 +17,13 @@ func TestMapEditorMapMenuRowsAreRowsOfTheTable(t *testing.T) {
 		if got := menuKeys(e, "file"); !slices.Equal(got, mapRowKeys) {
 			t.Fatalf("%q: the Map menu holds %v, want %v", lang, got, mapRowKeys)
 		}
-		words := []string{"editor.menu.new", "editor.menu.open", "editor.menu.save", "editor.menu.saveas", "editor.menu.textsinside", "editor.menu.builtin", "editor.menu.testplay", "editor.bar.undo", "editor.bar.redo", "editor.bar.search", "editor.view.records", "", "editor.menu.exit"}
+		words := []string{"editor.menu.new", "editor.menu.open", "editor.menu.save", "editor.menu.savemod", "editor.menu.saveas", "editor.menu.textsinside", "editor.home.add", "editor.home.make", "editor.menu.builtin", "editor.menu.testplay", "editor.bar.undo", "editor.bar.redo", "editor.bar.search", "editor.view.records", "", "editor.menu.exit"}
 		for i, w := range words {
 			want := ""
 			if w != "" {
 				want = e.word(w)
 			}
-			if items[i].key == "undo" {
-				want += " (Ctrl+Z)"
-			}
-			if items[i].key == "redo" {
-				want += " (Ctrl+Y / Ctrl+Shift+Z)"
-			}
+			want += map[string]string{"undo": " (Ctrl+Z)", "redo": " (Ctrl+Y / Ctrl+Shift+Z)", "saveas": " (Ctrl+S)", "savemod": " (Ctrl+Alt+S)", "saveto": " (Ctrl+Shift+S)"}[items[i].key]
 			if items[i].key == textsInsideKey {
 				want = markWord(false, want)
 			}
@@ -66,7 +61,8 @@ func TestMapEditorMapRowIsDisabledWhenItsActionDoesNothing(t *testing.T) {
 	always := []string{"new", "open", "catalog", "close"}
 	e, _, _ := menuEditor(t, "")
 	for k, o := range off(e) {
-		if o && k != "undo" && k != "redo" && k != textsInsideKey {
+		// This map's host knows no mods, so the rows of a mod do nothing.
+		if o && !slices.Contains([]string{"undo", "redo", textsInsideKey, "savemod", "tomod", "makemod"}, k) {
 			t.Errorf("an editable map shows %s disabled", k)
 		}
 	}

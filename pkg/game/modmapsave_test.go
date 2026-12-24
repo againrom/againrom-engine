@@ -67,6 +67,9 @@ func TestEditorSavesIntoTheModMissionPath(t *testing.T) {
 	}
 	want := filepath.Join(dir, "mission", "en", "map.alm")
 	s := editorEdits(t, x, "scenario/20.alm")
+	if err := s.prepareWorkspace(); err != nil {
+		t.Fatal(err)
+	}
 	if s.ModTarget() != "ambush" {
 		t.Fatalf("target %q", s.ModTarget())
 	}
@@ -94,8 +97,8 @@ func TestEditorSavesIntoTheModMissionPath(t *testing.T) {
 	}
 }
 
-// A map no mission of the mod names and no file of its own holds is saved at
-// a free place of the mod, also of a mod that declares no missions.
+// A map of no mod added to a mod is saved at a free place of it, also of a
+// mod that declares no missions.
 func TestEditorSavesAMapNoEntryOfTheModNames(t *testing.T) {
 	dir := writeEditorMod(t, t.TempDir(), treeModMissions)
 	raw := editorEdits(t, &MapInspector{}, "").model.Bytes()
@@ -106,14 +109,10 @@ func TestEditorSavesAMapNoEntryOfTheModNames(t *testing.T) {
 	for _, c := range []struct{ dir, source, want string }{
 		{dir, "scenario/10.alm", "m10.alm"}, {dir, "loose/21.alm", "m21.alm"}, {dir, gone, "other.alm"}, {empty, "scenario/20.alm", "m20.alm"},
 	} {
-		x := &MapInspector{}
-		if err := x.SetMod(c.dir); err != nil {
-			t.Fatal(err)
-		}
-		s := editorEdits(t, x, c.source)
-		got, err := s.SaveIntoMod()
-		if want := filepath.Join(c.dir, "maps", c.want); err != nil || got != want || !strings.Contains(s.SaveNote(), "maps/"+c.want) {
-			t.Errorf("%s: saved as %q, want %q, the note %q: %v", c.source, got, want, s.SaveNote(), err)
+		s := editorEdits(t, &MapInspector{}, c.source)
+		got, err := s.AddToMod(c.dir)
+		if want := filepath.Join(c.dir, "maps", c.want); err != nil || got != want || s.MapDirty() || s.ModTarget() == "" {
+			t.Errorf("%s: saved as %q, want %q, unsaved %v: %v", c.source, got, want, s.MapDirty(), err)
 		}
 	}
 	// A mod folder inside the install is refused.

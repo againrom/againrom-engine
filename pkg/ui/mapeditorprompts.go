@@ -144,6 +144,15 @@ func init() {
 		promptGroupWarn:  {spec: (*MapEditor).groupWarnSpec, accept: done((*MapEditor).groupWarnGo)},
 		promptScriptForm: {spec: (*MapEditor).scriptFormSpec, accept: done((*MapEditor).scriptFormGo)},
 		promptDelete:     {spec: (*MapEditor).playerDeleteSpec, accept: done((*MapEditor).playerDeleteGo)},
+		promptToMod: {spec: (*MapEditor).toModSpec, accept: (*MapEditor).toModGo,
+			buttons: map[int]func(*MapEditor){1: (*MapEditor).toModOther}},
+		promptModFolder: {title: "editor.addmod.title", accept: pathAccept(func(e *MapEditor, path string) error {
+			e.dropPrompt()
+			return e.askToMod(path)
+		})},
+		promptMakeMod: {spec: (*MapEditor).makeModSpec, accept: (*MapEditor).makeModGo},
+		promptSaveResult: {spec: (*MapEditor).saveResultSpec, accept: done((*MapEditor).dropPrompt),
+			first: func(e *MapEditor) { _ = e.saveResultOpen() }, buttons: map[int]func(*MapEditor){1: (*MapEditor).saveResultCopyPath}},
 		promptCopyLayers: {spec: (*MapEditor).copyLayersSpec, accept: (*MapEditor).copyLayersGo, parts: grid((*MapEditor).copyLayersSwitch)},
 		promptPictureCrop: {spec: (*MapEditor).pictureCropSpec, accept: (*MapEditor).cropSave,
 			parts: map[popupPart]func(*MapEditor, popupPress){popupCanvasGround: (*MapEditor).cropPress}},

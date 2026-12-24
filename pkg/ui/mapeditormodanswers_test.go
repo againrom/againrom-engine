@@ -192,10 +192,10 @@ func TestModMissionRowShowsALongNameWholeInItsTip(t *testing.T) {
 	t.Fatalf("no mission row shows the long name: %+v", s.Rows)
 }
 
-// Answer 3: Remove stands beside the mission and Add map on the map rows of
-// the Missions page; a press on each reaches the host; the window's button
-// row is its own four.
-func TestModMissionsPageCarriesRemoveAndAddMap(t *testing.T) {
+// Answer 3: Remove stands beside the mission and Make mission on the map
+// rows of the Missions page; a press on each reaches the host; the window's
+// button row is its own four.
+func TestModMissionsPageCarriesRemoveAndMakeMission(t *testing.T) {
 	e, p := modMapActionsEditor(t, "en", image.Pt(1920, 1080))
 	turnTo(t, e, modPageFields)
 	press := func(want string, on func(r popupRowRect) (image.Rectangle, bool)) {
@@ -225,10 +225,10 @@ func TestModMissionsPageCarriesRemoveAndAddMap(t *testing.T) {
 		s, _, _ := e.modSpec()
 		return r.Buttons[0], s.Rows[r.Index].Buttons[0] == e.word("editor.mod.remove")
 	})
-	press("package addmap", func(r popupRowRect) (image.Rectangle, bool) {
+	press("package makemission", func(r popupRowRect) (image.Rectangle, bool) {
 		s, _, _ := e.modSpec()
-		row := s.Rows[r.Index]
-		return firstButton(r), strings.HasPrefix(row.Label, e.word("editor.mod.addmap.label")+": ") && slices.Equal(row.Buttons, []string{e.word("editor.mod.addmap")})
+		row := s.Rows[r.Index].Buttons
+		return firstButton(r), len(row) > 0 && row[0] == e.word("editor.mod.makemission")
 	})
 }
 

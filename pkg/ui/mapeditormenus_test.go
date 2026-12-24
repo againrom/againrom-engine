@@ -171,8 +171,8 @@ func TestMapEditorToolsViewAndWindowMenusListTheToolbarRows(t *testing.T) {
 			}
 			// The fixture font gives a Cyrillic letter twice a Latin one's
 			// width, so only the English bar is held to one row.
-			if c.lang == "" && wide.barHeight() != wide.barRowHeight() {
-				t.Errorf("at 1920x1080 the bar is %d high, one row is %d", wide.barHeight(), wide.barRowHeight())
+			if c.lang == "" && wide.barHeight() != 2*wide.barRowHeight() {
+				t.Errorf("at 1920x1080 the bar and the home row are %d high, one row is %d", wide.barHeight(), wide.barRowHeight())
 			}
 		})
 	}

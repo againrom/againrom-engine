@@ -54,10 +54,7 @@ func (s *mapInspectionEdits) newTestPlayCopy(b []byte, party []mod.GuestMember, 
 		return nil, err
 	}
 	if s.unplacedMap() {
-		var err error
-		if s, err = s.withOpenMapDrafted(); err != nil {
-			return nil, err
-		}
+		return nil, wordErr("editor.mod.err.addmap")
 	}
 	// A cleared number is said before the project is written with it.
 	if d := s.workspace.Project; d.Selected >= 0 {
@@ -78,20 +75,6 @@ func (s *mapInspectionEdits) newTestPlayCopy(b []byte, party []mod.GuestMember, 
 		c.own, c.made = &current, party != nil && c.ws.Project.Selected >= 0
 	}
 	return c, nil
-}
-
-// withOpenMapDrafted is these edits over a clone of the project that holds
-// the open map, its pages, labels and dialogues at its place in the mod
-// (openMapPlace), a map outside the mod at a free one. The open project and
-// the map's files stay as they are.
-func (s *mapInspectionEdits) withOpenMapDrafted() (*mapInspectionEdits, error) {
-	trial := *s
-	trial.workspace = cloneWorkspace(s.workspace)
-	rel, _ := s.openMapPlace()
-	if err := trial.holdOpenMap(trial.workspace, rel); err != nil {
-		return nil, err
-	}
-	return &trial, nil
 }
 
 // write publishes the first copy the game's load admits and answers its

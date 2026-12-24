@@ -1,0 +1,70 @@
+{
+  "window": "saveresult",
+  "title": "editor.saveresult.title",
+  "width": 860,
+  "rows": [
+    {
+      "kind": "heading",
+      "label": "editor.saveresult.written",
+      "labelArgs": [
+        "at"
+      ],
+      "when": "some"
+    },
+    {
+      "each": "written",
+      "rows": [
+        {
+          "kind": "text",
+          "labelBind": "line",
+          "wrap": true
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "label": "editor.saveresult.refused"
+    },
+    {
+      "each": "left",
+      "rows": [
+        {
+          "kind": "text",
+          "labelBind": "line",
+          "wrap": true,
+          "ink": "warning"
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "label": "editor.saveresult.copy"
+    },
+    {
+      "kind": "text",
+      "labelBind": "copy",
+      "wrap": true,
+      "when": "copied"
+    },
+    {
+      "kind": "text",
+      "label": "editor.saveresult.nocopy",
+      "wrap": true,
+      "ink": "warning",
+      "when": "nocopy"
+    }
+  ],
+  "buttons": [
+    {
+      "word": "editor.saveresult.open",
+      "off": "nopage"
+    },
+    {
+      "word": "editor.saveresult.copypath",
+      "off": "nocopy"
+    },
+    {
+      "word": "editor.mod.close"
+    }
+  ]
+}

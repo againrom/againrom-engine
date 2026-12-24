@@ -368,8 +368,8 @@ func TestMapSaveAsIntoAModWritesWhateverTheGameRefusesOfTheMod(t *testing.T) {
 					t.Fatalf("Save As changed %s", name)
 				}
 			}
-			if _, err := os.Stat(filepath.Join(dir, editorPackageRecord)); !os.IsNotExist(err) {
-				t.Fatalf("Save As took ownership: %v", err)
+			if s.source != target || s.Dirty() {
+				t.Fatalf("the open map after Save As is %s, unsaved %v", s.source, s.Dirty())
 			}
 		})
 	}

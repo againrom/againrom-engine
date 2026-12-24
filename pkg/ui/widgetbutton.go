@@ -87,6 +87,8 @@ type pushButton struct {
 	Selected     bool
 	Press        *buttonPress
 	FeedbackOnly bool
+	// Mark, when set, is a one-pixel line round the button.
+	Mark color.RGBA
 }
 
 // pushButtonStyle is a flat push button's look: the fill at rest, the fill
@@ -201,6 +203,9 @@ func drawPushButton(dst *image.RGBA, f *text.Font, b pushButton) {
 	recordWidget(widgetPushButton, b.Rect, b)
 	if b.FeedbackOnly && !b.sunk() {
 		return
+	}
+	if b.Mark != (color.RGBA{}) {
+		defer drawFrame(dst, frameSpec{Kind: frameOutline, Rect: b.Rect, Border: b.Mark})
 	}
 	if b.Style != nil {
 		if dst == nil {

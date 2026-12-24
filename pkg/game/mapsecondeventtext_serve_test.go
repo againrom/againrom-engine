@@ -25,24 +25,30 @@ func TestSecondMapEventTextCodecNamesWhatTheGameShowsAsOtherLetters(t *testing.T
 	}
 }
 
-// An edited text saved into one mod and then, with Save As, into another is
-// written into the second as well: the text written follows what the target
-// mod plus the install serve, not the last save.
+// An edited text goes into the mod the map is saved into, and follows what that
+// mod plus the install serve. From one mod to another Save As writes a copy of
+// the map: the answer names the text it leaves in the map's own mod.
 func TestSecondMapEditedMissionTextFollowsTheTargetMod(t *testing.T) {
-	host, _ := secondEventTextHost(t, eventTextFixture)
-	if _, err := host.SetWorkspaceField("pages", "page", "event7"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := host.SetWorkspaceField("pages", "body", "Edited."); err != nil {
-		t.Fatal(err)
-	}
 	dir := t.TempDir()
 	want := "#briefing\r\nGo north.\r\n#event5\r\nThe gate opens.\r\nRun!\r\n#event7\r\nEdited.\r\n"
 	for _, name := range []string{"first", "second"} {
+		host, _ := secondEventTextHost(t, eventTextFixture)
+		if _, err := host.SetWorkspaceField("pages", "page", "event7"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := host.SetWorkspaceField("pages", "body", "Edited."); err != nil {
+			t.Fatal(err)
+		}
 		folder := filepath.Join(dir, name)
 		writeTestModManifest(t, folder)
-		if _, err := host.SaveAs(filepath.Join(folder, "maps", "m10.alm")); err != nil {
+		own := filepath.Join(folder, "maps", "m10.alm")
+		if _, err := host.SaveAs(own); err != nil {
 			t.Fatal(err)
+		}
+		other := filepath.Join(dir, "after "+name)
+		writeTestModManifest(t, other)
+		if _, err := host.SaveAs(filepath.Join(other, "maps", "m10.alm")); err != nil || host.source != own || len(host.left) != 1 {
+			t.Fatalf("a copy in another mod: %v, the map at %s, left %v", err, host.source, host.left)
 		}
 		b, err := os.ReadFile(filepath.Join(folder, "files", "en", "main", "text", "mission10.txt"))
 		if err != nil || string(b) != want {

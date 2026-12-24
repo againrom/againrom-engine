@@ -15,7 +15,7 @@ func TestModWindowShowsNoOverviewOrTextsTabs(t *testing.T) {
 		t.Fatal(err)
 	}
 	x := f.x
-	st := e.Document().Edits.(*mapInspectionEdits).ModStatus()
+	st := x.modHost().(*mapInspectionEdits).ModStatus()
 	if !st.Open || st.Packed || len(st.Issues) != 0 {
 		t.Fatalf("status %+v", st)
 	}

@@ -27,8 +27,8 @@ func TestEditorBarWrapsOnlyInANarrowWindow(t *testing.T) {
 		if tb, area := e.toolbarRect(), e.mapArea(); tb.Min.Y != e.barHeight() || area.Min.Y != tb.Max.Y || e.statusRect().Dy() != row {
 			t.Errorf("%v: map area %v under a bar of %d, the toolbar %v and a status strip %v", size, area, e.barHeight(), tb, e.statusRect())
 		}
-		if len(rows) != 1 || e.barHeight() != row {
-			t.Errorf("%v: the bar has %d rows and height %d at the default size", size, len(rows), e.barHeight())
+		if len(rows) != 1 || e.barRectsOf().top.Dy() != row || e.barHeight() != 2*row {
+			t.Errorf("%v: the bar has %d rows and with the home row height %d at the default size", size, len(rows), e.barHeight())
 		}
 		t.Logf("%v: %d bar rows, bar height %d, map area %v", size, len(rows), e.barHeight(), e.mapArea())
 	}

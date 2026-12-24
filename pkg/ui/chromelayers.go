@@ -81,17 +81,10 @@ func (e *MapEditor) chromeLayers(fade, labels bool) (layers []chromeLayer, objec
 	}
 	p.add(d.sum(bar, entries), func(pic *image.RGBA) { e.drawBar(pic, bar) }, nil)
 	p.fills(bar.Rect)
-	// The state of the open work, in the top bar's free room.
-	if r := e.saveStateRect(bar); !r.Empty() {
-		if line, ink := e.saveStateLine(r.Dx()); line != "" {
-			p.add(d.sum(r, line, ink), func(pic *image.RGBA) { e.drawSaveState(pic, r, line, ink) }, nil)
-			p.fills(r)
-		} else {
-			p.nothing()
-		}
-	} else {
-		p.nothing()
-	}
+	// The home row: the mode switch, the home, the save state and the marks.
+	home := e.homeRowLayout()
+	p.add(d.sum(home), func(pic *image.RGBA) { e.drawBar(pic, home) }, nil)
+	p.fills(home.Rect)
 	// The strip of the open maps.
 	t, tabs := e.mapTabStrip()
 	if len(tabs.rects) == 0 {

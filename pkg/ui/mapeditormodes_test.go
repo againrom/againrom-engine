@@ -257,8 +257,9 @@ func (p *modesFull) PasteRecords(c InspectionClip, cell image.Point) (SelectionE
 // modesMod is a full host that saves into a mod.
 type modesMod struct{ modesFull }
 
-func (p *modesMod) ModTarget() string { return "demo" }
-func (p *modesMod) SaveIntoMod() (string, error) {
+func (p *modesMod) ModTarget() string            { return "demo" }
+func (p *modesMod) SaveIntoMod() (string, error) { return p.SaveMapInMod() }
+func (p *modesMod) SaveMapInMod() (string, error) {
 	p.calls.add("SaveIntoMod")
 	p.dirty = false
 	return "mods/demo/map.alm", nil

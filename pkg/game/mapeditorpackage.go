@@ -95,7 +95,9 @@ func (s *mapInspectionEdits) openOrCreateWorkspace(dir string) (*ui.InspectionDo
 	if err := s.inspector.ensureProposedParent(abs); err != nil {
 		return nil, err
 	}
-	if _, err := s.saveWorkspacePackage(abs, packageSaveOptions{save: true}); err != nil {
+	if _, err := s.changeHome(func(*madeFolders) (string, error) {
+		return s.saveWorkspacePackage(abs, packageSaveOptions{save: true})
+	}); err != nil {
 		return nil, err
 	}
 	return s.project(s.model)
@@ -181,47 +183,68 @@ func (s *mapInspectionEdits) closeMod(force bool) (*ui.InspectionDocument, error
 	return nil, nil
 }
 
-// createNewMod creates a new mod folder <mods folder>/<id> with mod.toml
-// through the mod folder writer (saveWorkspacePackage), needing no open map.
+// createNewMod makes a new mod of the New mod form, needing no open map. An
+// open map goes in as a map no row names; the Missions page then offers its
+// make buttons, and the author picks the kind and the number.
 func (s *mapInspectionEdits) createNewMod() (*ui.InspectionDocument, error) {
-	if err := s.prepareWorkspace(); err != nil {
+	target, err := s.changeHome(s.newModFolder)
+	if err != nil {
 		return nil, err
+	}
+	note := s.inspector.word("editor.mod.created") + " " + s.inspector.mod.dir
+	if s.model == nil {
+		s.saveNote = note
+		return nil, nil
+	}
+	if _, err := s.settleSave(target, nil); err != nil {
+		return nil, err
+	}
+	left := s.saveNote
+	s.saveNote = note
+	s.addSaveNote(left)
+	return s.project(s.model)
+}
+
+// newModFolder makes the folder <mods folder>/<id> with mod.toml through the
+// mod folder writer (saveWorkspacePackage) and saves the open map, if any, into
+// it as a map no row names. made takes the folders it made.
+func (s *mapInspectionEdits) newModFolder(made *madeFolders) (string, error) {
+	if err := s.prepareWorkspace(); err != nil {
+		return "", err
 	}
 	x := s.inspector
 	id := strings.TrimSpace(s.workspace.Package.ID)
 	title := strings.TrimSpace(s.workspace.Package.Title)
 	if err := x.checkModID(id); err != nil {
-		return nil, err
+		return "", err
 	}
 	if title == "" {
-		return nil, wordErr("editor.mod.err.notitle")
+		return "", wordErr("editor.mod.err.notitle")
 	}
 	dir := x.proposedModFolder(id)
 	if dir == "" {
-		return nil, wordErr("editor.mod.err.nooutput")
+		return "", wordErr("editor.mod.err.nooutput")
 	}
+	_, missing := os.Lstat(filepath.Dir(dir))
 	if err := x.ensureProposedParent(dir); err != nil {
-		return nil, err
+		return "", err
+	}
+	if errors.Is(missing, os.ErrNotExist) {
+		made.mods = filepath.Dir(dir)
 	}
 	s.workspace.Package.ID, s.workspace.Package.Title = id, title
 	s.workspace.Package.Manifest.ID, s.workspace.Package.Manifest.Title = id, title
 	if _, err := s.saveWorkspacePackage(dir, packageSaveOptions{manifestOnly: true}); err != nil {
-		return nil, err
+		return "", err
 	}
-	s.saveNote = x.word("editor.mod.created") + " " + dir
-	// An open map goes in as a draft no row names; the Missions page then
-	// offers its make buttons, and the author picks the kind and the number.
-	if s.model != nil {
-		if _, err := s.changeWorkspace(func(w *editorWorkspaceState) error { return s.editModControl(w, "addmap", "") }); err != nil {
-			return nil, err
-		}
-		if _, err := s.SaveIntoMod(); err != nil {
-			return nil, err
-		}
-		s.saveNote = x.word("editor.mod.created") + " " + dir
-		return s.project(s.model)
+	made.mod = dir
+	if s.model == nil {
+		return "", nil
 	}
-	return nil, nil
+	if _, err := s.changeWorkspace(func(w *editorWorkspaceState) error { return s.editModControl(w, "addmap", "") }); err != nil {
+		return "", err
+	}
+	return s.saveIntoMod(false)
 }
 
 // unpackMod unpacks the open packed .res mod into <its folder>/<id> through
@@ -357,7 +380,7 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 	s.restoreSection(w)
 	s.model, s.source, s.workspace, s.textsInside, s.savedInside = next.model, source, w, next.textsInside, next.savedInside
 	s.saved = next.saved
-	s.eventBase, s.eventFrom, s.eventNote = next.eventBase, next.eventFrom, next.eventNote
+	s.eventBase, s.eventNote = next.eventBase, next.eventNote
 	s.workspaceImage = workspaceBytes(w)
 	s.refreshModSelection()
 	candidate.Edits = s
@@ -366,7 +389,8 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 
 type packageSaveOptions struct {
 	manifestOnly bool
-	placed       bool // the caller gave the open map its place (placeOpenMap)
+	moved        *mod.LayoutChange // takes the move the save made of the mod's files
+	alone        bool              // the save is of the open map: what the mod's rows lack is not said
 	// save is a Save of the user's: no check of the mod is asked, and what the
 	// game would refuse of the open map is written and reported
 	// (SaveProblems). Without it the package is refused.
@@ -445,13 +469,6 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	if err := s.prepareWorkspace(); err != nil {
 		return "", err
 	}
-	if !opts.manifestOnly && !opts.placed {
-		place, err := s.placeOpenMap()
-		if err != nil {
-			return "", err
-		}
-		defer func() { said = place.done(said) }()
-	}
 	var problems []ui.InspectionFinding
 	refuse := func(err error) error {
 		if !opts.save {
@@ -498,6 +515,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 			// The rest of the mod is written with the map file as it is on the
 			// disk; the map goes into the recovery copy.
 			s.unwritten, mapLeft = err, true
+			s.leaveOut(ui.LeftPart{Map: s.source}, err)
 			s.addSaveNote(fmt.Sprintf(x.word("editor.save.mapleft"), s.source, x.inLanguage(err)))
 			if b = nil; ui.ParseMapSource(s.source).Kind == ui.SourceHost {
 				b, _ = os.ReadFile(s.source)
@@ -542,7 +560,12 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		}()
 		if opts.save {
 			files, missions, m, layout, err = s.retainedPackageFiles(b, func(d *editorModDocument, rel string, err error) {
-				rowsLeft, s.unwritten = cloneWorkspace(s.workspace), err
+				rowsLeft = cloneWorkspace(s.workspace)
+				if opts.alone {
+					return
+				}
+				s.unwritten = err
+				s.leaveOut(ui.LeftPart{UnsavedPart: s.partOf(d, rel)}, err)
 				s.addSaveNote(fmt.Sprintf(x.word("editor.save.rowsleft"), rel, x.inLanguage(err), rel+".unfinished"))
 			})
 		} else {
@@ -681,6 +704,9 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		s.savedWorkspace = textsOf(s.workspaceImage, texts)
 	}
 	s.returnDrafts(held, layout, from, folder)
+	if opts.moved != nil {
+		*opts.moved = layout
+	}
 	s.saveProblems = problems
 	return s.source, nil
 }

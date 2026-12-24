@@ -55,9 +55,16 @@ func (e *MapEditor) saveWith(write func() (string, error)) error {
 	if !e.editable() {
 		return nil
 	}
+	was := e.saveStatus
 	source, err := e.writeSave(write)
+	if actRefused(e.doc.Edits, err) {
+		e.saveStatus = was
+		e.keptError(err)
+		return err
+	}
 	if err != nil {
 		e.keptError(err)
+		e.showSaveResult()
 		return err
 	}
 	e.doc.Source = source
@@ -69,8 +76,12 @@ func (e *MapEditor) saveWith(write func() (string, error)) error {
 	e.cancelRestore = nil
 	e.message = ""
 	e.noteSave(e.afterSave())
-	if mapDirty(e.doc) && e.saveNote != "" {
+	if e.saveStatus.state == saveFailed {
 		// A part was not written: the step waits for the next save.
+		e.showSaveResult()
+		return nil
+	}
+	if _, says := Seam[InspectionLeftParts](e.doc.Edits); !says && mapDirty(e.doc) && e.saveNote != "" {
 		e.noteFailed(errors.New(e.saveNote))
 		e.message = e.saveNote
 		return nil
@@ -83,11 +94,7 @@ func (e *MapEditor) saveWith(write func() (string, error)) error {
 func (e *MapEditor) writeSave(write func() (string, error)) (string, error) {
 	e.saveStatus = saveNotice{state: saveWriting}
 	source, err := write()
-	if err != nil {
-		e.noteFailed(err)
-	} else {
-		e.noteWritten(e.doc.Edits, source)
-	}
+	e.noteSaved(e.doc.Edits, source, err)
 	return source, err
 }
 
@@ -98,10 +105,10 @@ func (e *MapEditor) deferSave(run func() error) bool {
 	if !e.deferSaves || !e.editable() {
 		return false
 	}
-	then := e.saveThen
+	then, was := e.saveThen, e.saveStatus
 	e.saveStatus = saveNotice{state: saveWriting}
 	e.saveDeferred = func() error {
-		e.saveThen = then
+		e.saveThen, e.saveStatus = then, was
 		return run()
 	}
 	return true

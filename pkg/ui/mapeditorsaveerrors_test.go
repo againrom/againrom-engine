@@ -18,7 +18,8 @@ func (p *askingEdits) SaveAs(path string) (string, error) {
 	p.dirty = false
 	return path, nil
 }
-func (p *askingEdits) SaveIntoMod() (string, error) { return p.SaveAs("mods/x/map.alm") }
+func (p *askingEdits) SaveIntoMod() (string, error)  { return p.SaveMapInMod() }
+func (p *askingEdits) SaveMapInMod() (string, error) { return p.SaveAs("mods/x/map.alm") }
 
 func TestSaveWithErrorsWritesAtOnceAndReports(t *testing.T) {
 	edits := &askingEdits{reportModEdits: reportModEdits{reportEdits{rows: reportRows, dirty: true}}, note: "Texts not written: x"}

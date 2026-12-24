@@ -69,7 +69,7 @@ func reopened(t *testing.T, f *testPlayFixture, dir string) mod.MissionData {
 
 func saveMod(t *testing.T, e *ui.MapEditor) {
 	t.Helper()
-	if err := pastNotice(e, "saveas"); err != nil {
+	if err := pastNotice(e, "savemod"); err != nil {
 		t.Fatal(err)
 	}
 }

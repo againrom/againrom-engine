@@ -1816,7 +1816,7 @@ numbered name, `map` for a new map, with `-2`, `-3` and on added when the
 name is taken. The pages lie beside it in `maps/<stem>.text/` and
 `maps/<stem>.text/<lang>/`, the variables' numbers and names in
 `maps/<stem>.variables`. The row names `map` and no `texts`. W's package
-save, Add open map and F5 test play write by this rule; `cmd/modmission`
+save, Add to a mod and F5 test play write by this rule; `cmd/modmission`
 writes its per-language form, `maps/<lang>/m<N>.alm` with the pages in
 `maps/<lang>/m<N>.text/<lang>/`.
 
@@ -4820,8 +4820,9 @@ it and dragging the ground pans; C clones the selected unit, structure or
 sack (click a cell; Esc cancels), Del deletes it, E edits its fields (Tab:
 next field, Enter: set), and S adds a sack on the next clicked cell. F1 opens
 the scrollable key reference. Ctrl+Z undoes, Ctrl+Y redoes and Ctrl+S saves
-the selected mod package, or asks for a new `.alm` path when no mod is
-selected. Ctrl+S is heard while a field is being typed in. A save, a test play
+the open map and its texts, in its mod or over its own file; a map with no
+file yet asks for a path. Ctrl+Shift+S is Save as and Ctrl+Alt+S saves the
+whole mod. All three are heard while a field is being typed in. A save, a test play
 and a step to another map, record, list row or bar entry first apply what is
 typed in the open window; a value the window refuses stays typed there with the
 reason. Esc, Cancel, Undo and Redo drop it. Enter opens a typed ALM path; Esc goes back. The editor never writes
@@ -5311,15 +5312,26 @@ after and the party the Add button gives) or, with Replace N, a row that
 replaces the lowest mission number the install holds and no row of the mod
 replaces; the number can be changed in the mission's fields. Make row on a map
 named by a mission number writes the row that names that same map. The row
-key is the map's stem written as a row key (`m10` for `10.alm`). Add map without
-mission copies the open map into `maps/<stem>.alm` with its pages and labels as a
-draft that no row names, `-2` and on when the stem is taken. Add folder of
+key is the map's stem written as a row key (`m10` for `10.alm`). Add folder of
 maps opens the system folder window and adds every `.alm` and `.almx` at the
 folder's top with its `<stem>.text/` pages and `<stem>.variables`; a stem of
 digits takes the `m` prefix. Where the system has no folder window a typed
 path is asked for. Each action is one Undo step and Ctrl+S writes it. F5 on an
 unused map plays it as a guest mission of the mod, with the mod active, through
 the party window; the row exists in the test copy only.
+
+Every map has one home, which the row under the top bar names: a mod, or its
+own file. With a mod open only its maps are open. Opening a map of no mod
+saves the mod first and closes it, and opening a mod closes a map of no mod.
+A map of no mod does not use the things of a mod. File > Add to a mod lists
+the mods with the file the copy would take, copies the map with its texts
+there and opens the copy; the first file stays as it is. A mod that holds its
+own file of the mission text the map edits does not take the map, and the
+editor says so. File > Make a mod
+from this map makes a new mod folder with a copy of the map and one mission
+that plays it. Save as into a mod's folder adds the map to that mod; Save as
+of a map of a mod to a place outside it writes a copy, and the open map stays
+the mod's.
 
 With a mod open, several of its maps stay open at once. The mission choice,
 a mission of the campaign graph, the map list and File > Open each open the
@@ -5341,10 +5353,21 @@ test play read the manifest, the mission rows and the unsaved draft of every
 open map, whichever map is shown. A step of a map's history made before
 another tab was shown restores that map's own cells, pages, labels and
 mission row, and leaves the rest of the mod as it stands. Ctrl+S saves the
-map shown and the mod's rows and manifest; the files of the other open maps
-stay as they are until their own tab is saved. Closing the editor or opening
+map shown and its texts, and nothing else of the mod. Save mod (File menu,
+Ctrl+Alt+S) saves the whole mod: its pages, its rows and every open map with
+unsaved changes. The row under the top bar names each part that is not saved;
+a click on a name opens its page. A save that cannot write a part writes the
+rest and shows a window with the part, the reason and the place of the
+recovery copy. Closing the editor or opening
 another mod asks about each open map with unsaved changes in turn, showing
-the map it asks about.
+the map it asks about; a mod with unsaved changes and no open map asks about
+the mod.
+
+A map added to a mod, or made into a new one, is the mod's from then on: Undo
+takes back what the map holds, never where it lies. The mod may hold its own
+text file of the map's mission when the two texts are the same; when they
+differ the map is not added, and it stays where it was with its changes. A new
+mod that could not be made whole leaves no folder.
 
 A mission the mod replaces by a map file named as its number is a row of the
 mission list too, after the rows of `data/missions.toml` and named by its file

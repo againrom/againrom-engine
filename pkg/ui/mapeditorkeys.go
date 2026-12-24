@@ -101,6 +101,8 @@ var (
 	lineMapTabsBack   = helpLine{Word: "editor.keys.maptabsback", minOpenMaps: 2}
 	lineStructure     = helpLine{Word: "editor.keys.structure"}
 	lineHelp          = helpLine{Word: "editor.keys.help"}
+	lineSaveAs        = helpLine{Word: "editor.keys.saveas"}
+	lineSaveMod       = helpLine{Word: "editor.keys.savemod"}
 	lineArea          = helpLine{Word: "editor.keys.area"}
 	linePassability   = helpLine{Word: "editor.keys.passability"}
 	lineSelect        = helpLine{Word: "editor.keys.select"}
@@ -207,7 +209,9 @@ func init() {
 		{key: "close", live: promptHears, act: (*MapEditor).keyClose, unlisted: unlistedWindow},
 		{key: "open", act: (*MapEditor).keyOpen, unlisted: unlistedRail},
 		{key: "catalog", act: (*MapEditor).keyCatalog, unlisted: unlistedRail},
-		{key: "saveas", typing: true, act: (*MapEditor).keySaveAs, unlisted: unlistedSaveLine},
+		{key: "saveas", label: "Ctrl+S", typing: true, act: (*MapEditor).keySaveAs, unlisted: unlistedSaveLine},
+		{key: "saveto", label: "Ctrl+Shift+S", typing: true, act: (*MapEditor).menuKey, help: keys(lineSaveAs)},
+		{key: "savemod", label: "Ctrl+Alt+S", typing: true, act: (*MapEditor).keySaveMod, help: keys(lineSaveMod)},
 		{key: "undo", label: "Ctrl+Z", act: (*MapEditor).keyHistory, unlisted: unlistedSaveLine},
 		{key: "redo", label: "Ctrl+Y / Ctrl+Shift+Z", act: (*MapEditor).keyHistory, unlisted: unlistedSaveLine},
 		{key: "tab", label: "Tab", live: promptFields, act: (*MapEditor).recordKey, help: []helpEntry{{screenPrompt, linePrompt}}},
@@ -400,7 +404,7 @@ func (e *MapEditor) Key(key string) error {
 		return nil
 	}
 	switch key {
-	case "open", "saveas", "new", "unit", "structure", "sack", "player", "recipe", "metadata", "pages", "package", "field", "close", "testplay":
+	case "open", "saveas", "saveto", "savemod", "new", "unit", "structure", "sack", "player", "recipe", "metadata", "pages", "package", "field", "close", "testplay":
 		if !e.prompt.open() {
 			e.rememberCancel()
 		}
@@ -408,7 +412,8 @@ func (e *MapEditor) Key(key string) error {
 	wasPrompt := e.prompt.open()
 	restore, document := e.cancelRestore, e.doc
 	err := row.act(e, key)
-	if e.prompt.open() && e.doc == document && restore != nil {
+	// The window of a save tells what is done: closing it takes nothing back.
+	if e.prompt.open() && e.prompt.kind != promptSaveResult && e.doc == document && restore != nil {
 		e.cancelRestore = restore
 	}
 	if !wasPrompt && !e.prompt.open() && e.pathDialog.pending == nil {
@@ -430,7 +435,7 @@ func (e *MapEditor) keyClose(string) error {
 	if e.promptDraft() && e.applyWindowDraft() != nil {
 		return nil // the question would take the prompt's place
 	}
-	if e.Dirty() {
+	if e.unsaved() {
 		e.askLeave(leaveStep{})
 		return nil
 	}
@@ -619,8 +624,13 @@ func (e *MapEditor) keyStep(key string) error {
 }
 
 func (e *MapEditor) keySaveAs(string) error {
+	return e.saveFromDraft(e.saveShown)
+}
+
+// saveFromDraft runs save after the open window's draft is in the map.
+func (e *MapEditor) saveFromDraft(save func() error) error {
 	back := e.draftBeforeSave()
-	err := e.saveShown()
+	err := save()
 	if run := e.saveDeferred; run != nil {
 		e.saveDeferred = func() error {
 			err := run()
@@ -633,14 +643,18 @@ func (e *MapEditor) keySaveAs(string) error {
 	return err
 }
 
-// saveShown saves the map shown into the open mod, over its own file, or to
-// a path it asks for.
+// saveShown saves the map shown with its texts: in its mod, over its own
+// file, or, a map of no mod with no file yet, to a path it asks for. With no
+// map open it saves the mod.
 func (e *MapEditor) saveShown() error {
 	if m, ok := e.modSave(); ok {
-		return e.saveIntoMod(m)
+		return e.saveWith(func() (string, error) {
+			e.leave(leaveDrag | leavePick | leavePrompt)
+			return m.SaveMapInMod()
+		})
 	}
 	if !e.editable() {
-		return nil
+		return e.saveModAlone()
 	}
 	if p, ok := Seam[InspectionInPlace](e.doc.Edits); ok {
 		if path, own := p.OwnFile(); own {

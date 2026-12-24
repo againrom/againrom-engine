@@ -605,8 +605,11 @@ func TestMapReportIsMemoisedOnTheBytesAndGatesNoSave(t *testing.T) {
 		t.Fatalf("after the kind was set: %+v", rows)
 	}
 	target = filepath.Join(t.TempDir(), "repaired.alm")
-	if got, err := s.SaveAs(target); err != nil || got != target {
-		t.Fatalf("Save As of the repaired map: %q %v", got, err)
+	if at, err := s.SaveAs(target); err != nil || at != got {
+		t.Fatalf("Save As of the repaired map leaves %q open: %v", at, err)
+	}
+	if b, err := os.ReadFile(target); err != nil || string(b) != string(mustSaveBytes(t, s)) {
+		t.Fatalf("the copy of the repaired map: %v", err)
 	}
 }
 

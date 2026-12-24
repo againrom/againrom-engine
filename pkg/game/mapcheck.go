@@ -1263,6 +1263,6 @@ func (c *mapCheck) sectionText(p *mod.MissionPages, st messageStore) ([]byte, bo
 	if page, ok := p.Pages[a.path]; ok {
 		return page.Bytes, true
 	}
-	b, _, err := c.x.eventTextFile(a, c.source)
+	b, err := c.x.eventTextFile(a, c.source)
 	return b, err == nil
 }

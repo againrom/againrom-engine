@@ -49,7 +49,6 @@ type mapInspectionEdits struct {
 	characterAdding              bool
 	ground                       int // the terrain page's pressed ground: a mod group, or below 0 one of the game's
 	page                         string
-	eventFrom                    string         // the mod folder the event text was read from, "" for the install
 	eventBase                    []byte         // the install's own event text as a UTF-8 file, what a mod without the file serves
 	eventNote                    string         // why the event text cannot be edited, "" when it can
 	objectiveNote                string         // the triggers whose sub-objective the last edit removed, "" for none
@@ -66,6 +65,11 @@ type mapInspectionEdits struct {
 	saveNote      string                 // what the last save did not write
 	diskKept      string                 // the copy the last save kept of another program's version
 	unwritten     error                  // the part the save could not write beside what it wrote (settleSave)
+	left          []ui.LeftPart          // the parts the last save did not write
+	leftCopy      string                 // the recovery copy that holds them
+	copied        string                 // the copy outside the mod the last save wrote
+	others        []string               // the other open maps the last save wrote
+	savedWhole    bool                   // the last save was of the whole mod
 	savedParts    []ui.SavedPart         // what the last save wrote and read back
 	saveProblems  []ui.InspectionFinding // what the game would refuse of the files the last save wrote
 	assetAsk      *modAssetRequest       // the import that asked whether to replace a file
@@ -97,10 +101,13 @@ type mapInspectionEdits struct {
 
 	// carried counts the times the mod's project came to these edits from
 	// another open map (Shown).
-	carried    int
-	dirtyKeep  mapDirtyKeep
-	sameKeep   workspaceSameKeep
-	statusKeep modStatusKeep
+	carried   int
+	dirtyKeep mapDirtyKeep
+	// homeKeep and unsavedKeep hold the last answers of the home row.
+	homeKeep    homeKeep
+	unsavedKeep unsavedKeep
+	sameKeep    workspaceSameKeep
+	statusKeep  modStatusKeep
 	// modDir is the folder of the mod these edits belong to: the mod open
 	// when the map was opened or last saved into, empty for none.
 	modDir string
@@ -1368,22 +1375,6 @@ func (s *mapInspectionEdits) Redo() (_ *ui.InspectionDocument, said error) {
 	return s.modelHistory(false)
 }
 
-// SaveAs writes the map the model holds. The map file is the save: a part the
-// editor cannot write beside it, the texts folder or its pages, is left out
-// and named by SaveNote, and its edits stay in the workspace.
-func (s *mapInspectionEdits) SaveAs(path string) (_ string, said error) {
-	defer s.worded(&said)
-	if path != "" && !filepath.IsAbs(path) {
-		if maps, _ := s.inspector.mapsFolder(); maps != "" {
-			path = filepath.Join(maps, path)
-		}
-	}
-	if own, ok := s.OwnFile(); ok && sameSaveFile(path, own) {
-		return s.settleSave(s.saveInPlace())
-	}
-	return s.settleSave(s.save(path, false))
-}
-
 // sameSaveFile reports whether path names own, by name or by the file both
 // paths name when both exist.
 func sameSaveFile(path, own string) bool {
@@ -1427,13 +1418,16 @@ func (s *mapInspectionEdits) OwnFile() (string, bool) {
 
 // SaveInPlace writes the model over the map's own file; OwnFile says whether
 // there is one. An extended map whose own file is an .alm is written beside
-// it as a new .almx of the same name (save).
+// it as a new .almx of the same name (save). A map of a mod goes into the mod.
 func (s *mapInspectionEdits) SaveInPlace() (_ string, said error) {
 	defer s.worded(&said)
 	return s.settleSave(s.saveInPlace())
 }
 
 func (s *mapInspectionEdits) saveInPlace() (string, error) {
+	if s.inModHome() {
+		return s.saveIntoMod(true)
+	}
 	path, ok := s.OwnFile()
 	if !ok {
 		return "", wordErr("editor.err.nofile")
@@ -1452,8 +1446,15 @@ func (s *mapInspectionEdits) savePath(path string) string {
 	return strings.TrimSuffix(path, filepath.Ext(path)) + extendedMapExt
 }
 
-func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
+// startSave drops what the save before this one said.
+func (s *mapInspectionEdits) startSave() {
 	s.saveNote, s.saveProblems, s.unwritten, s.diskKept = "", nil, nil, ""
+	s.left, s.leftCopy, s.copied, s.others, s.savedWhole = nil, "", "", nil, false
+}
+
+// save writes the map to a file of its own.
+func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
+	s.startSave()
 	formNote := ""
 	if to := s.savePath(path); to != path {
 		path, overwrite = to, false
@@ -1474,7 +1475,7 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	// that can do neither writes nothing. A map whose row keeps no page files
 	// has only its names pages beside it; its edited text file goes into the
 	// mod holding the map.
-	c := mapCompanions{texts: s.sectionsForSave(), own: true, wrote: s.inspector.noteWrote}
+	c := mapCompanions{texts: s.sectionsForSave(), own: true}
 	kept := false
 	if (pageFiles || s.holdsNames()) && !s.TextsInside() {
 		_, kept, _ = s.sourceTexts()
@@ -1496,7 +1497,8 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	labels := c.labels
 	target, err := s.writeEdited(path, b, &c, overwrite, grant)
 	if errors.As(err, new(textUnwritten)) && target != "" {
-		s.saveNote, s.unwritten, err = s.inspector.word("editor.save.eventtext"), err, nil
+		s.saveNote, s.unwritten = s.inspector.word("editor.save.eventtext"), err
+		s.left, err = append(s.left, ui.LeftPart{UnsavedPart: ui.UnsavedPart{Name: s.inspector.word("editor.saveresult.eventtext")}, Why: s.saveNote}), nil
 	} else if errors.As(err, new(labelsUnwritten)) && target != "" {
 		s.noteUnwritten(err)
 		err = nil
@@ -1516,13 +1518,9 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	}
 	s.saved, s.source, s.savedInside = s.model.Bytes(), target, s.TextsInside()
 	s.labelsUnread = s.labelsUnread && overwrite && labels != nil && len(labels) == 0
-	if c.texts.files != nil && s.saveNote == "" {
-		s.eventFrom, _ = modFolderOf(target)
-	}
 	if s.saveNote == "" {
 		s.checkpointPages()
 	}
-	s.followSaveAs(target)
 	s.addSaveNote(formNote)
 	s.addSaveNote(s.diskKept)
 	return target, nil
@@ -1665,13 +1663,14 @@ func isDirectory(path string) bool {
 // noteUnwritten records that the pages were not written, and why.
 func (s *mapInspectionEdits) noteUnwritten(err error) {
 	s.unwritten = err
+	t := words.For(s.inspector.pageLanguage())
+	format, part := t.Text("editor.save.pages"), t.Text("editor.saveresult.pages")
+	if errors.As(err, new(labelsUnwritten)) {
+		format, part = t.Text("editor.save.labels"), t.Text("editor.saveresult.labels")
+	}
+	s.leaveOut(ui.LeftPart{UnsavedPart: ui.UnsavedPart{Name: part}}, err)
 	if s.saveNote != "" {
 		return
-	}
-	t := words.For(s.inspector.pageLanguage())
-	format := t.Text("editor.save.pages")
-	if errors.As(err, new(labelsUnwritten)) {
-		format = t.Text("editor.save.labels")
 	}
 	s.saveNote = fmt.Sprintf(format, err)
 }

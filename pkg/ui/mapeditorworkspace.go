@@ -154,6 +154,15 @@ func pageRule(n int) modPageRule {
 
 func (e *MapEditor) pageRules() modPageRule { return pageRule(e.modPage) }
 
+// ModPageName is the name of the mod page whose fields are scope's, empty
+// for none.
+func ModPageName(scope string) string {
+	if n, ok := modPageNamed(scope); ok {
+		return pageRule(n).name
+	}
+	return ""
+}
+
 // modPageWords is each page's name, which mod_page and state use, its tab
 // word and the help its title's (?) mark shows, what the page changes in the
 // game, in the order of the pages.

@@ -39,6 +39,7 @@ const (
 	popReport  // the bottom panel while it shows no report, or its strip
 	popToolbar // the toolbar over the map
 	popMapTabs // the strip of the open maps' tabs
+	popHome    // the home row under the top bar
 	popLegend
 	popServer // the MCP server connection window
 	popCount
@@ -190,8 +191,9 @@ func (e *MapEditor) barRowHeight() int {
 	return max(fontHeight(e.font, 15), fontHeight(e.bodyFont(), 15)) + 10
 }
 
+// barHeight is the height of the top bar with the home row under it.
 func (e *MapEditor) barHeight() int {
-	return e.barRectsOf().top.Dy()
+	return e.homeRowRect().Max.Y
 }
 
 type barRectsKey struct {
@@ -326,7 +328,7 @@ func (e *MapEditor) topBarLayout() popupLayout {
 			entries[i] = popupBarEntry{Index: i, Caption: e.word(k.labelWord), Menu: k.menu}
 			bar.Groups[i] = popupBarGroup{Right: k.right, Entries: entries[i : i+1]}
 		}
-		return popupSpec{Bar: &bar, Bounds: bounds}
+		return barSpec(bar, bounds)
 	}))
 }
 
@@ -661,6 +663,10 @@ func (e *MapEditor) menuAct(key string) {
 	case "catalog":
 		e.leave(leaveDrag | leaveReport)
 		e.enterCatalog()
+	case "tomod":
+		_ = e.askToMod("")
+	case "makemod":
+		_ = e.askMakeMod()
 	case "saveto":
 		if e.editable() {
 			_ = e.applyWindowDraft()
@@ -2235,7 +2241,7 @@ func (e *MapEditor) StatusFit() (line string, width, whole, limit int) {
 
 func (e *MapEditor) statusParts(note string) []string {
 	var parts []string
-	if _, line, _ := e.saveState(); line != "" {
+	if line := e.saveState(); line != "" {
 		parts = append(parts, line)
 	}
 	if e.mcp.last != "" {
@@ -2650,6 +2656,9 @@ func (e *MapEditor) chromeHitBuilt(p image.Point) editorPopupID {
 	if p.In(e.barRectsOf().top) {
 		return popBar
 	}
+	if p.In(e.homeRowRect()) {
+		return popHome
+	}
 	if p.In(e.mapTabsRect()) {
 		return popMapTabs
 	}
@@ -2834,6 +2843,7 @@ func init() {
 		popPrompt:  window((*MapEditor).promptWindow),
 		popToolbar: strip((*MapEditor).toolbarLayout, (*MapEditor).toolbarActs),
 		popMapTabs: strip((*MapEditor).mapTabsLayout, (*MapEditor).mapTabsActs),
+		popHome:    strip((*MapEditor).homeRowLayout, (*MapEditor).homeRowActs),
 		popBar: strip((*MapEditor).topBarLayout, func(e *MapEditor) popupActs {
 			return popupActs{Parts: popupParts{popupBarCellPart: func(c popupPress) {
 				if k := barKeys[c.n]; !e.barDisabled(k) {

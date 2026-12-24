@@ -108,9 +108,6 @@ func (e *MapEditor) modScopeButtons(scope string) []modButtonState {
 						out = append(out, s)
 					}
 				}
-				if e.doc != nil && !host.OpenMapInMod() {
-					out = append(out, modButtonState{Key: "addmap", Caption: e.mcpDisplay(e.plainWord("editor.mod.addmap")), Row: e.mcpDisplay(e.plainWord("editor.mod.addmap.label"))})
-				}
 				out = append(out, modButtonState{Key: "addmaps", Caption: e.mcpDisplay(e.plainWord("editor.mod.addmaps")), Row: e.mcpDisplay(e.plainWord("editor.mod.addmaps.label")), Help: "value: a map file of the computer, or a folder of maps"})
 			}
 		}
@@ -200,11 +197,7 @@ func (e *MapEditor) modPending() (modQuestion, bool) {
 	case e.modConfirm != "":
 		return modQuestion{e.modStatus, e.modConfirm, e.modConfirmLabel}, true
 	case e.modLeavePending():
-		name := ""
-		if e.doc != nil {
-			name = e.leaveName(e.doc.Source)
-		}
-		return modQuestion{e.word("editor.leave.title.open") + ": " + fmt.Sprintf(e.word("editor.leave.text"), name), "folder-open", e.word("editor.leave.open")}, true
+		return modQuestion{e.word("editor.leave.title.open") + ": " + fmt.Sprintf(e.word("editor.leave.text"), e.leaveSubject()), "folder-open", e.word("editor.leave.open")}, true
 	}
 	return modQuestion{}, false
 }

@@ -1,0 +1,59 @@
+{
+  "window": "addtomod",
+  "title": "editor.addmod.title",
+  "titleHelp": "editor.addmod.help",
+  "width": 720,
+  "list": {
+    "each": "mods",
+    "rows": 8,
+    "columns": [
+      {
+        "head": "editor.addmod.head.mod",
+        "share": 55,
+        "bind": "mod"
+      },
+      {
+        "head": "editor.addmod.head.maps",
+        "share": 15,
+        "bind": "maps"
+      },
+      {
+        "head": "editor.addmod.head.changed",
+        "share": 30,
+        "bind": "at"
+      }
+    ]
+  },
+  "notes": [
+    {
+      "word": "editor.addmod.none",
+      "when": "none"
+    },
+    {
+      "word": "editor.addmod.note",
+      "args": [
+        "copy"
+      ],
+      "when": "chosen"
+    },
+    {
+      "word": "editor.addmod.keep",
+      "args": [
+        "own"
+      ],
+      "when": "own"
+    }
+  ],
+  "buttons": [
+    {
+      "word": "editor.addmod.add",
+      "off": "none"
+    },
+    {
+      "word": "editor.addmod.other"
+    },
+    {
+      "word": "editor.button.cancel"
+    }
+  ]
+}

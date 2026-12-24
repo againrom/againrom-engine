@@ -815,6 +815,7 @@ func (e *MapEditor) commandSetMapField(f mapField) (editorChange, error) {
 		}
 		// Another mod opened: its map is the one map open.
 		e.openMaps, e.shownMap, e.leaveQueue = nil, 0, nil
+		e.saveStatus = saveNotice{}
 		defer e.nameOpenMaps(nil)
 	}
 	defer e.mergeOpenMaps()
@@ -2001,8 +2002,11 @@ var cellPlanes = []struct {
 // findings on those records. A map newly opened, before nil, or one of
 // another size names its size and playable area instead.
 func (e *MapEditor) changeReport(before *InspectionDocument, ch editorChange, cells bool) map[string]any {
-	out := map[string]any{"changed": ch.doc != nil, "record": ch.record, "dirty": e.Dirty(),
+	out := map[string]any{"changed": ch.doc != nil, "record": ch.record, "dirty": e.unsaved(),
 		"message": e.mcpDisplay(e.message), "prompt_open": e.prompt.modal()}
+	if e.mcp.closed != nil {
+		out["closed_mod"] = e.mcp.closed
+	}
 	for k, v := range ch.detail {
 		out[k] = v
 	}

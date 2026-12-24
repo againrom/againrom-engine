@@ -365,12 +365,13 @@ func (k *keptWindow) follow(at image.Point) {
 }
 
 // The strips kept: the top bar, the docked toolbar, the status strip, the
-// search bar and the minimised side panels.
+// search bar, the home row and the minimised side panels.
 const (
 	stripTop = iota
 	stripToolbar
 	stripStatus
 	stripSearch
+	stripHome
 	stripPanels
 )
 

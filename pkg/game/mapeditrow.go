@@ -354,7 +354,7 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.InspectionListSource](),
 			reflect.TypeFor[ui.InspectionChecker](), reflect.TypeFor[ui.InspectionTestPlay](),
 			reflect.TypeFor[ui.InspectionTestPlayParty](), reflect.TypeFor[ui.InspectionTestPlayDeclared](), reflect.TypeFor[ui.InspectionTestPlayGate](),
-			reflect.TypeFor[ui.InspectionSaveFolder](), reflect.TypeFor[ui.InspectionInPlace](),
+			reflect.TypeFor[ui.InspectionSaveFolder](), reflect.TypeFor[ui.InspectionInPlace](), reflect.TypeFor[ui.InspectionHome](), reflect.TypeFor[ui.InspectionMapToMod](), reflect.TypeFor[ui.InspectionLeftParts](),
 			reflect.TypeFor[ui.InspectionNewRecords](), reflect.TypeFor[ui.InspectionBrush](),
 			reflect.TypeFor[ui.InspectionBrushFill](), reflect.TypeFor[ui.InspectionBrushIcons](), reflect.TypeFor[ui.InspectionDropZones](),
 			reflect.TypeFor[ui.InspectionFieldSet](), reflect.TypeFor[ui.InspectionTextFields](),

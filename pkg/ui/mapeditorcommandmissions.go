@@ -78,6 +78,11 @@ func modMissionCommands() []editorCommand {
 		windowCommand("link_missions", "Set the links of one mission of the open mod as one edit: after, the mission whose win starts a guest mission (the Missions page's after field), then successor, the mission its win leads to (the Graph page's successor field: 0 keeps the install's, -1 none). class and sex set the successor of those starting heroes only and leave the others' as they are; -1 then gives them the one the others keep. mod_missions shows the graph's new edges",
 			[]commandArg{mission, opt("after", intArg("For a guest: the mission whose win starts it")), opt("successor", intArg("The mission its win leads to; 0 keeps the install's, -1 none")), linkClassArg, linkSexArg},
 			(*MapEditor).decodeLinkMissions, (*MapEditor).commandLinkMissions),
+		windowCommand("add_open_map_to_mod", "Add the open map of no mod to a mod, as File > Add to a mod does: the map with its texts is copied into the mod, the copy becomes the open map and the first file stays. Without mod it changes nothing and lists the mods with the file the copy would take",
+			[]commandArg{opt("mod", textArg("A listed mod's name, or a mod folder"))},
+			(*MapEditor).decodeAddOpenMapToMod, (*MapEditor).commandAddOpenMapToMod),
+		windowCommand("make_mod_from_map", "Make a new mod of the open map of no mod, as File > Make a mod from this map does: a mod folder named for the map, holding a copy of it with its texts and one mission that plays it", nil,
+			(*MapEditor).decodeNone, func(e *MapEditor, _ struct{}) (editorChange, error) { return e.commandMakeMod() }),
 		windowCommand("add_maps_from_folder", "Add every map of a folder of the computer to the open mod as the Missions page's Add maps does, each with its pages and labels, as drafts no mission row names; the result's maps are their paths in the mod, which add_map_to_mod or place_mission make missions of",
 			[]commandArg{req("folder", textArg("A folder of .alm or .almx maps"))},
 			(*MapEditor).decodeAddMapsFromFolder, (*MapEditor).commandAddMapsFromFolder),
@@ -514,6 +519,15 @@ func (e *MapEditor) commandLinkMissions(a missionLinks) (editorChange, error) {
 		fields = append(fields, ModField{Key: "AutoGetMission", Value: LinkValue(heroes, strconv.Itoa(*a.Successor))})
 	}
 	return e.writeMission(a.Mission, fields)
+}
+
+func (e *MapEditor) decodeAddOpenMapToMod(raw json.RawMessage) (string, error) {
+	a, err := decodeArgs[struct{ Mod string }](raw, editorCommandArgs("add_open_map_to_mod"))
+	return a.Mod, err
+}
+
+func (e *MapEditor) decodeNone(raw json.RawMessage) (struct{}, error) {
+	return decodeArgs[struct{}](raw, nil)
 }
 
 func (e *MapEditor) decodeAddMapsFromFolder(raw json.RawMessage) (string, error) {

@@ -78,7 +78,7 @@ func TestMapBytesKeepsEachRoutesBytes(t *testing.T) {
 			}
 
 			d := &editorModDocument{Files: map[string][]byte{}}
-			place, err := s.draftOpenMap(d)
+			place, err := s.draftOpenMap(d, "")
 			if err != nil {
 				t.Fatal(err)
 			}

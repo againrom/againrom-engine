@@ -184,7 +184,7 @@ func TestEditorStructureNameInBothViewsAndGames(t *testing.T) {
 		held := filepath.Join(dir, "held")
 		writeTestModManifest(t, held)
 		if _, err := s.SaveAs(filepath.Join(held, "maps", "m10.alm")); err != nil || s.SaveNote() != "" || s.Dirty() {
-			t.Fatalf("the save into a mod: %v, note %q, dirty %v", err, s.SaveNote(), s.Dirty())
+			t.Fatalf("the save into a mod: %v, note %q, dirty %v, not saved %v", err, s.SaveNote(), s.Dirty(), s.UnsavedParts())
 		}
 		text, err := os.ReadFile(filepath.Join(held, "files", "en", "main", "text", "mission10.txt"))
 		if err != nil || !strings.Contains(string(text), "The chest is open.") {

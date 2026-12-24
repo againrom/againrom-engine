@@ -10,7 +10,7 @@ import (
 
 // codedEditorWindows counts popupSpec literals in pkg/ui outside
 // popupdesc.go; it may only fall.
-const codedEditorWindows = 43
+const codedEditorWindows = 41
 
 func TestEditorWindowLiteralsDoNotRise(t *testing.T) {
 	wd, err := os.Getwd()

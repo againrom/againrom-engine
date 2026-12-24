@@ -94,6 +94,14 @@ const (
 	// promptOpenAny takes the path of a map or a mod, the typed fallback of
 	// the Map window's File... button.
 	promptOpenAny
+	// promptToMod is the window that adds the open map to a mod.
+	promptToMod
+	// promptModFolder takes the folder of a mod its list does not hold.
+	promptModFolder
+	// promptMakeMod asks before a mod is made of the open map.
+	promptMakeMod
+	// promptSaveResult shows what a save left out, why and where it lies.
+	promptSaveResult
 	// promptRecovery names a recovery copy an earlier run left.
 	promptRecovery
 )
@@ -118,6 +126,8 @@ type editorPrompt struct {
 	// notice is what a promptNotice continues to: test play
 	// into the mod.
 	notice noticeStep
+	toMod  *toModPrompt // what a promptToMod holds
+	saved  *saveNotice  // the save a promptSaveResult shows
 	// area is what an area prompt holds: the drawn box or the held edit.
 	area *areaPrompt
 	// group is what a group prompt holds: the units and their group.

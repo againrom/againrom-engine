@@ -120,7 +120,10 @@ func TestEditorOpensATerrainOnlyModWithoutOverview(t *testing.T) {
 		t.Fatal(err)
 	}
 	x := f.x
-	st := e.Document().Edits.(*mapInspectionEdits).ModStatus()
+	st := x.modHost().(*mapInspectionEdits).ModStatus()
+	if e.Document() != nil {
+		t.Fatal("the map of no mod stays open beside a mod")
+	}
 	if !st.Open || st.Packed || len(st.Issues) != 0 {
 		t.Fatalf("status %+v", st)
 	}
@@ -158,8 +161,8 @@ func TestEditorOpensAPackedModReadOnly(t *testing.T) {
 	if st := n.ModStatus(); !st.Open || !st.Packed || len(st.Issues) != 0 {
 		t.Fatalf("status %+v", st)
 	}
-	if got := n.ModTarget(); got != "snow-field" {
-		t.Fatalf("target %q", got)
+	if got := n.ModTarget(); got != "" {
+		t.Fatalf("a map of no mod is saved into %q", got)
 	}
 	if after, err := os.ReadFile(packed); err != nil || !bytes.Equal(after, raw) {
 		t.Fatal("the packed mod changed")

@@ -72,12 +72,16 @@ func init() {
 	noBrush := func(e *MapEditor) bool { return e.brushHost() == nil || e.catalog }
 	noEdit := func(e *MapEditor) bool { return !e.editable() }
 	noRandom := func(e *MapEditor) bool { return !e.editable() || e.catalog }
+	noToMod := func(e *MapEditor) bool { _, ok := e.toModHost(); return !ok }
 	toolButtons = []toolButton{
 		{key: "new", word: "editor.menu.new", kind: toolAction, menu: "file"},
 		{key: "open", word: "editor.menu.open", kind: toolAction, menu: "file"},
-		{key: "saveas", word: "editor.menu.save", kind: toolAction, off: noEdit, menu: "file"},
-		{key: "saveto", word: "editor.menu.saveas", kind: toolAction, off: noEdit, menu: "file"},
+		{key: "saveas", word: "editor.menu.save", keyRow: "saveas", kind: toolAction, off: noEdit, menu: "file"},
+		{key: "savemod", word: "editor.menu.savemod", keyRow: "savemod", kind: toolAction, off: func(e *MapEditor) bool { return e.homeMod() == "" }, menu: "file"},
+		{key: "saveto", word: "editor.menu.saveas", keyRow: "saveto", kind: toolAction, off: noEdit, menu: "file"},
 		{key: textsInsideKey, word: "editor.menu.textsinside", kind: toolSwitch, on: (*MapEditor).textsInsideOn, off: func(e *MapEditor) bool { _, ok := e.textsInsideHost(); return !ok }, menu: "file"},
+		{key: "tomod", word: "editor.home.add", kind: toolAction, off: noToMod, menu: "file"},
+		{key: "makemod", word: "editor.home.make", kind: toolAction, off: noToMod, menu: "file"},
 		{key: "catalog", word: "editor.menu.builtin", kind: toolAction, menu: "file"},
 		{key: "testplay", word: "editor.menu.testplay", kind: toolAction, off: noEdit, menu: "file"},
 		{key: "undo", word: "editor.bar.undo", keyRow: "undo", kind: toolAction, off: func(e *MapEditor) bool { return !e.editable() || !e.doc.Edits.CanUndo() }, menu: "file"},
@@ -168,7 +172,7 @@ func (e *MapEditor) dockedToolbarLayout() popupLayout {
 		bounds.Max.Y = max(top, e.mapBottom(top)-mapLeastHeight)
 		return barLayoutOf(e.stripSpecOf(&e.strips[stripToolbar], bounds, "", "", func() popupSpec {
 			bar := e.toolbarBar()
-			return popupSpec{Bar: &bar, Bounds: bounds}
+			return barSpec(bar, bounds)
 		}))
 	}
 	return popupLayout{Rect: bounds}
@@ -181,7 +185,7 @@ func (e *MapEditor) toolbarSpec() (popupSpec, bool) {
 		return popupSpec{}, false
 	}
 	bar := e.toolbarBar()
-	return e.floatSpec(popupSpec{Bar: &bar}, popToolbar), true
+	return e.floatSpec(barSpec(bar, image.Rectangle{}), popToolbar), true
 }
 
 func (e *MapEditor) toolbarLayout() popupLayout {

@@ -473,14 +473,14 @@ func editorID(x ast.Expr) bool {
 }
 
 // screenWordIDs are the word ids an editor window description names: its
-// title, help, labels, hints, tabs, button words and sample words.
+// title, help, labels, hints, tabs, column heads, button and sample words.
 func screenWordIDs(doc any) []string {
 	var ids []string
 	switch v := doc.(type) {
 	case map[string]any:
 		for k, x := range v {
 			switch k {
-			case "title", "titleHelp", "label", "hint", "help", "word":
+			case "title", "titleHelp", "label", "hint", "help", "word", "head":
 				if id, ok := x.(string); ok && id != "" {
 					ids = append(ids, id)
 				}

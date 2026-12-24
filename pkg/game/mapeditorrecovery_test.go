@@ -120,6 +120,11 @@ func TestSaveKeepsTheWorkWhateverRefusesIt(t *testing.T) {
 			s.workspace.Package.ID = "BAD ID"
 			s.workspaceImage = workspaceBytes(s.workspace)
 		}},
+		{name: "refused id of the mod", part: true, plant: func(t *testing.T, f *testPlayFixture, s *mapInspectionEdits, folder string) {
+			s.workspace = cloneWorkspace(s.workspace)
+			s.workspace.Package.ID = "BAD ID"
+			s.workspaceImage = workspaceBytes(s.workspace)
+		}, save: func(s *mapInspectionEdits, _ string) (string, error) { return s.SaveMapInMod() }},
 		{name: "folder of another name", copy: true, save: func(s *mapInspectionEdits, folder string) (string, error) {
 			return s.settleSave(s.saveWorkspacePackage(filepath.Join(filepath.Dir(folder), "other"), packageSaveOptions{save: true}))
 		}},
@@ -175,6 +180,12 @@ func TestSaveKeepsTheWorkWhateverRefusesIt(t *testing.T) {
 				if tc.name == "refused id" {
 					if s.MapDirty() || !strings.Contains(s.SaveNote(), f.x.recovery) {
 						t.Fatalf("map dirty %v, note %q", s.MapDirty(), s.SaveNote())
+					}
+					return
+				}
+				if tc.name == "refused id of the mod" { // the save of the map says nothing of it
+					if s.MapDirty() || s.SaveNote() != "" || homeMarksOf(s) != ui.ModMissionsPage {
+						t.Fatalf("map dirty %v, note %q, unsaved %q", s.MapDirty(), s.SaveNote(), homeMarksOf(s))
 					}
 					return
 				}
@@ -333,29 +344,31 @@ func TestSaveAsIntoTheOpenModIsNoLastSave(t *testing.T) {
 	if _, err := os.Stat(page); !os.IsNotExist(err) {
 		t.Fatalf("the page taken back is still in the folder: %v", err)
 	}
-	// Save As out of the mod: Save then writes the file the tab names, and a
-	// version another program left there is kept beside it.
-	out := filepath.Join(t.TempDir(), "out.alm")
-	before := tree(t, dir)
-	if _, err := s.SaveAs(out); err != nil {
-		t.Fatal(err)
+	// Save As out of the mod writes a copy: Save then writes the mod's own map,
+	// and a version another program left there is kept beside it.
+	out, own := filepath.Join(t.TempDir(), "out.alm"), s.source
+	if _, err := s.SaveAs(out); err != nil || s.source != own {
+		t.Fatalf("Save As out of the mod left the map at %s: %v", s.source, err)
 	}
-	e.Document().Source = out
-	writeTestPlayInput(t, out, []byte("another program's map"))
+	copied, _ := os.ReadFile(out)
+	if !bytes.Equal(copied, mustSaveBytes(t, s)) {
+		t.Fatal("the copy does not hold the map")
+	}
+	writeTestPlayInput(t, own, []byte("another program's map"))
 	if err := workspaceField(e, "metadata", 0, "Outside"); err != nil {
 		t.Fatal(err)
 	}
 	_ = e.Key("escape")
-	if _, err := s.SaveIntoMod(); err != nil || s.source != out {
+	if _, err := s.SaveIntoMod(); err != nil || s.source != own {
 		t.Fatalf("the save after Save As out of the mod wrote %s: %v", s.source, err)
 	}
-	if b, _ := os.ReadFile(out); !bytes.Equal(b, mustSaveBytes(t, s)) {
-		t.Fatal("the file the tab names does not hold the work")
+	if b, _ := os.ReadFile(own); !bytes.Equal(b, mustSaveBytes(t, s)) {
+		t.Fatal("the mod's map does not hold the work")
 	}
-	if name := "maps/99999.alm"; tree(t, dir)[name] != before[name] {
-		t.Fatal("Save wrote the map the mod keeps")
+	if b, _ := os.ReadFile(out); !bytes.Equal(b, copied) {
+		t.Fatal("Save wrote the copy")
 	}
-	kept, _ := filepath.Glob(out + ".disk-*")
+	kept, _ := filepath.Glob(own + ".disk-*")
 	if len(kept) != 1 {
 		t.Fatalf("copies of the other version: %v", kept)
 	}

@@ -23,12 +23,18 @@ func TestModSaveStateLineHasFocusedLayoutProperties(t *testing.T) {
 type modSaveEdits struct {
 	editorTextEdits
 	target string
-	saves  int
+	saves  int // of the map alone
+	whole  int // of the whole mod
 	err    error
 }
 
 func (p *modSaveEdits) ModTarget() string { return p.target }
 func (p *modSaveEdits) SaveIntoMod() (string, error) {
+	p.whole++
+	return "mods/x/mission/en/map.alm", p.err
+}
+
+func (p *modSaveEdits) SaveMapInMod() (string, error) {
 	p.saves++
 	if p.err != nil {
 		return "", p.err
@@ -46,6 +52,8 @@ func modSaveEditor(t *testing.T, edits *modSaveEdits) *MapEditor {
 	return e
 }
 
+// Save of a map of a mod writes the map alone, Save mod the whole mod; a map
+// of no mod has no Save mod.
 func TestSaveGoesIntoTheModTheHostNames(t *testing.T) {
 	edits := &modSaveEdits{target: "x"}
 	e := modSaveEditor(t, edits)
@@ -57,6 +65,9 @@ func TestSaveGoesIntoTheModTheHostNames(t *testing.T) {
 	}
 	if edits.saves != 1 || edits.writes != 0 || e.prompt.open() || e.doc.Source != "mods/x/mission/en/map.alm" || e.message != "" {
 		t.Fatalf("saves %d writes %d path %v source %q message %q", edits.saves, edits.writes, e.prompt.open(), e.doc.Source, e.message)
+	}
+	if err := e.Key("savemod"); err != nil || edits.whole != 1 || edits.saves != 1 {
+		t.Fatalf("Save mod: %v, whole %d, map %d", err, edits.whole, edits.saves)
 	}
 	edits.err = errors.New(`no mission of mod "x" names this map`)
 	if err := e.Key("saveas"); err == nil || e.message != edits.err.Error() || e.doc.Source != "mods/x/mission/en/map.alm" {

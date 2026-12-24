@@ -179,6 +179,8 @@ func (e *MapEditor) tipAt(p image.Point) (popupTip, bool) {
 	case id == popMapTabs:
 		_, tabs := e.mapTabStrip()
 		return popupTipAt(bounds, e.font, body, popupSpec{}, popupLayout{TabControls: &tabs}, p, true)
+	case id == popHome:
+		return popupTipAt(bounds, e.font, body, popupSpec{}, e.homeRowLayout(), p, true)
 	case id == popStatus:
 		s := e.statusSpec()
 		return popupTipAt(bounds, e.font, body, s, layoutPopup(s, e.font, body), p, true)

@@ -145,16 +145,19 @@ func (l tabLayout) hit(p image.Point) (popupPart, int) {
 	return popupMiss, 0
 }
 
+// drawChosen draws the chosen entry of a switch, a tab's or the home row's:
+// a lit box with its caption set once in the dark ink, not a sunk bevel
+// whose shadow draws the caption twice.
+func drawChosen(dst *image.RGBA, f *editorFace, r image.Rectangle, label string) {
+	drawPushButton(dst, f, pushButton{Rect: r, Style: &tabChosenStyle, Selected: true})
+	f.Draw(dst.SubImage(r.Inset(1)).(*image.RGBA), label, r.Min.X+(r.Dx()-f.Advance(label))/2, r.Min.Y+(r.Dy()-f.Height())/2, editorInk)
+}
+
 func (t tabStrip) draw(dst *image.RGBA, f *editorFace, l tabLayout, held *buttonPress, part popupPart, at int) {
 	for i, tab := range l.rects {
 		chosen := t.Switch && l.active == i
 		if chosen && dst != nil && f != nil {
-			// The shown page's tab is a lit box with its caption set once in
-			// the dark ink, not a sunk bevel whose shadow draws the caption twice.
-			drawPushButton(dst, f, pushButton{Rect: tab, Style: &tabChosenStyle, Selected: true})
-			label := l.captions[i]
-			clip := dst.SubImage(tab.Inset(1)).(*image.RGBA)
-			f.Draw(clip, label, tab.Min.X+(tab.Dx()-f.Advance(label))/2, tab.Min.Y+(tab.Dy()-f.Height())/2, editorInk)
+			drawChosen(dst, f, tab, l.captions[i])
 			continue
 		}
 		drawPushButton(dst, f, pushButton{Press: held, Rect: tab, Label: l.captions[i], Literal: true, LabelRaise: labelRaise(f), Focus: l.active == i && !t.Switch, Pressed: chosen, Inside: chosen, Hover: part == popupTab && at == i})

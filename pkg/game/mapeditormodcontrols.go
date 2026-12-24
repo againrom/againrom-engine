@@ -131,7 +131,7 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 	case "makemission":
 		return s.makeMission(w, value)
 	case "addmap":
-		return s.addOpenMap(w)
+		return s.addOpenMap(w, "")
 	case "addmaps":
 		return s.addFolderMaps(w, value)
 	case copyModMapsKey, copyModMapsReplaceKey:
@@ -204,7 +204,7 @@ func (s *mapInspectionEdits) editModControl(w *editorWorkspaceState, key, value 
 		// guest mission as Make mission makes one: its key from its name.
 		if d.Selected >= 0 || d.Loose == "" {
 			d.Selected, d.Loose = -1, ""
-			if e := s.addOpenMap(w); e != nil {
+			if e := s.addOpenMap(w, ""); e != nil {
 				return e
 			}
 		}

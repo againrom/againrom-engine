@@ -291,7 +291,7 @@ func (s *mapInspectionEdits) retainedPackageFiles(b []byte, left ...func(d *edit
 		return finish(mod.Mission{}, none)
 	}
 	if d.Selected < 0 {
-		// The open map lies outside the mod (openMapPlace).
+		// The open map is no map of the mod.
 		return finish(mod.Mission{}, none)
 	}
 	m, err := d.selected(s.workspace.Package, s.inspector.word)
@@ -593,7 +593,14 @@ func (x *MapInspector) checkMissionSet(missions []mod.Mission, view draftView) e
 		return err
 	}
 	if len(missions) == 1 {
-		return x.checkMissionRoute(missions[0])
+		m := missions[0]
+		if len(m.MapBytes) == 0 && m.Map != "" && x.mod != nil {
+			// The open map is another one: the row's map is read.
+			if err := x.rowFiles(&m, view, mod.StampMissions(x.mod.dir)); err != nil {
+				return err
+			}
+		}
+		return x.checkMissionRoute(m)
 	}
 	c, err := x.installCampaign()
 	if err != nil {

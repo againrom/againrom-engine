@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"fmt"
 	"path/filepath"
 
@@ -80,12 +81,15 @@ func (e *MapEditor) discardLeave() error {
 	return e.runLeave(e.prompt.then)
 }
 
-// leaveSaveAs starts the existing Save As route and runs the step once the
-// map is saved.
+// leaveSaveAs saves what the step leaves, the whole mod or the map, and runs
+// the step once that is saved.
 func (e *MapEditor) leaveSaveAs() error {
 	step := e.prompt.then
 	e.leave(leavePrompt)
 	e.saveThen = &step
+	if _, ok := e.modSave(); ok && !step.closeMap {
+		return e.keySaveMod("")
+	}
 	return e.keySaveAs("")
 }
 
@@ -114,12 +118,21 @@ func (e *MapEditor) leaveSpec() popupSpec {
 	if e.prompt.then.closeMap {
 		title = e.word("editor.leave.title.map")
 	}
-	name := ""
-	if e.doc != nil {
-		name = e.leaveName(e.doc.Source)
+	save := e.word("editor.leave.saveas")
+	if _, ok := e.modSave(); ok && !e.prompt.then.closeMap || !e.editable() {
+		save = e.word("editor.mod.save")
 	}
-	return e.questionSpec(question{title: title, notes: []string{fmt.Sprintf(e.word("editor.leave.text"), name)},
-		buttons: []string{e.word("editor.leave.saveas"), proceed, e.word("editor.button.cancel")}})
+	return e.questionSpec(question{title: title, notes: []string{fmt.Sprintf(e.word("editor.leave.text"), e.leaveSubject())},
+		buttons: []string{save, proceed, e.word("editor.button.cancel")}})
+}
+
+// leaveSubject names what the question is about: the map shown, or the mod
+// when no map is open.
+func (e *MapEditor) leaveSubject() string {
+	if e.doc != nil {
+		return e.leaveName(e.doc.Source)
+	}
+	return cmp.Or(e.currentModStatus().ID, e.word("editor.addmod.head.mod"))
 }
 
 // leaveName is the map as the question names it: a file by its own name, a

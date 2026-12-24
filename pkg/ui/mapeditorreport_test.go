@@ -183,8 +183,9 @@ type reportModEdits struct {
 	reportEdits
 }
 
-func (p *reportModEdits) ModTarget() string { return "x" }
-func (p *reportModEdits) SaveIntoMod() (string, error) {
+func (p *reportModEdits) ModTarget() string            { return "x" }
+func (p *reportModEdits) SaveIntoMod() (string, error) { return p.SaveMapInMod() }
+func (p *reportModEdits) SaveMapInMod() (string, error) {
 	_, err := p.SaveAs("mods/x/map.alm")
 	return "mods/x/map.alm", err
 }

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -192,8 +193,10 @@ func TestMapEditorDialogInstallRefusalMatchesTextPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	finishInspectionDialog(t, dialogEditor, called, pathdialog.SaveFile)
-	if dialogEditor.Message() != textEditor.Message() || dialogEditor.Message() != textErr.Error() {
-		t.Fatalf("dialog refusal %q differs from typed refusal %q", dialogEditor.Message(), textErr)
+	// The refusal stands in the window of what was not saved.
+	typed, chosen := strings.Join(textEditor.PopupLines(), "\n"), strings.Join(dialogEditor.PopupLines(), "\n")
+	if chosen != typed || dialogEditor.PromptTitle() == "" || dialogEditor.PromptTitle() != textEditor.PromptTitle() {
+		t.Fatalf("dialog refusal %q %q differs from typed refusal %q %q", dialogEditor.PromptTitle(), chosen, textEditor.PromptTitle(), typed)
 	}
 	if dialogEditor.Document() != before || before.Source != beforeSource || !bytes.Equal(before.SourceBytes, beforeBytes) || !dialogEditor.Dirty() || !before.Edits.CanUndo() || dialogEditor.Selected() != 0 {
 		t.Fatal("refused dialog save changed document, selection or history")

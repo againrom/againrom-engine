@@ -47,7 +47,7 @@ func (e *MapEditor) windowDraft() bool {
 		return true
 	}
 	o := &e.obj
-	if e.doc == nil || e.objectHidden || o.doc != e.doc || o.record != e.objectRecord() {
+	if e.doc == nil && e.windowRules().commitField == nil || e.objectHidden || o.doc != e.doc || o.record != e.objectRecord() {
 		return false
 	}
 	if e.windowRules().commitField != nil {

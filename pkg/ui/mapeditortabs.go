@@ -374,6 +374,9 @@ func (e *MapEditor) askNextLeave(step leaveStep) bool {
 	for len(e.leaveQueue) > 0 {
 		d := e.leaveQueue[0]
 		e.leaveQueue = e.leaveQueue[1:]
+		if !e.docDirty(d) && (d != e.doc || !e.modDirty()) {
+			continue // the save before this question wrote it
+		}
 		if d != e.doc && !e.showOpenEdits(d.Edits) {
 			continue
 		}

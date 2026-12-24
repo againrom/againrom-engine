@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"image/color"
 )
 
 type popupBar struct {
@@ -31,6 +32,10 @@ type popupBarEntry struct {
 	PreferredWidth int
 	Icon           *editorIcon
 	Cell           image.Point
+	// Line is a caption alone, no button; Body draws a button's caption in
+	// the body font, as Line's always is. Ink is their ink, zero the plain one.
+	Line, Body bool
+	Ink        color.RGBA
 }
 
 type popupBarCell struct {
@@ -59,6 +64,14 @@ type measuredBarGroup struct {
 	Width  int
 }
 
+// barSpec is bar as a strip's description inside bounds.
+func barSpec(bar popupBar, bounds image.Rectangle) popupSpec {
+	return popupSpec{Bar: &bar, Bounds: bounds}
+}
+
+// barLinePad is the room left and right of a caption in the body font.
+const barLinePad = 8
+
 func measureBarGroups(b popupBar, side, captionMin int, title, body *editorFace) []measuredBarGroup {
 	groups := make([]measuredBarGroup, 0, len(b.Groups))
 	count := 0
@@ -79,6 +92,11 @@ func measureBarGroups(b popupBar, side, captionMin int, title, body *editorFace)
 				w = max(popupMinField, entry.PreferredWidth)
 				if body != nil {
 					w = max(w, body.Advance(entry.Edit.Hint)+2*editTextX)
+				}
+			case entry.Line || entry.Body:
+				w = 2 * barLinePad
+				if body != nil {
+					w += body.Advance(entry.Caption)
 				}
 			case entry.Icon == nil:
 				w = popupCaptionWidth(title, entry.Caption, captionMin)
@@ -225,6 +243,19 @@ func drawPopupBar(dst *image.RGBA, title, body *editorFace, b popupBar, l popupL
 			drawIconButton(dst, iconButton{Rect: r, Icon: cell.Icon, On: cell.On, Disabled: cell.Disabled, Hover: hover, Scale: l.Bar.Scale, Press: held})
 		case cell.Edit != nil:
 			drawEditRow(dst, body, *cell.Edit, r, ink, ink.Value)
+		case cell.Line:
+			if body != nil {
+				body.Draw(dst.SubImage(r).(*image.RGBA), cell.Caption, r.Min.X+barLinePad, r.Min.Y+(r.Dy()-fontHeight(body, 15))/2, cell.Ink)
+			}
+		case cell.Body && cell.On && body != nil:
+			drawChosen(dst, body, r, cell.Caption)
+		case cell.Body && cell.Disabled && body != nil:
+			// The body font has no disabled art: the caption takes the hint ink.
+			drawPushButton(dst, body, pushButton{Rect: r, Literal: true, Disabled: true})
+			body.Draw(dst.SubImage(r).(*image.RGBA), cell.Caption, r.Min.X+(r.Dx()-body.Advance(cell.Caption))/2, r.Min.Y+(r.Dy()-fontHeight(body, 15))/2, popupHintInk)
+		case cell.Body:
+			drawPushButton(dst, body, pushButton{Rect: r, Label: cell.Caption, Literal: true, LabelRaise: labelRaise(body),
+				Disabled: cell.Disabled, Pressed: cell.On, Inside: cell.On, Hover: hover, Press: held, Mark: cell.Ink})
 		case cell.Menu:
 			drawDropdown(dst, title, nil, dropdown{Rect: r, Text: cell.Caption, Button: true, Disabled: cell.Disabled, Press: held}, nil, pointer, pointerOK)
 		default:

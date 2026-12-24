@@ -544,7 +544,8 @@ func (e *MapEditor) SetHostTextEncoder(encode func(string) string, decode ...fun
 func (e *MapEditor) SetHeroRoles(roles map[int64]string) { e.heroRoles = roles }
 
 // Open opens the map named source. With unsaved changes it asks first. In
-// a mod the map opens beside the open maps, and a map already open is shown.
+// a mod the mod's map opens beside the open maps, and a map already open is
+// shown; a map of no mod closes the mod, whose unsaved work is written first.
 func (e *MapEditor) Open(source string) error {
 	return e.request(leaveStep{open: true, source: source})
 }
@@ -559,10 +560,20 @@ func (e *MapEditor) request(step leaveStep) error {
 	if err := e.applyWindowDraft(); err != nil {
 		return err
 	}
+	if left, last, err := e.leaveHome(source); err != nil {
+		return err
+	} else if left {
+		mod := e.homeMod()
+		if err := e.openStep(step); err != nil {
+			return err
+		}
+		e.showClosedMod(mod, last)
+		return nil
+	}
 	if set, ok := e.mapSet(); ok && e.doc != nil && !sameMapSource(e.doc.Source, source) && ParseMapSource(source).Kind != SourceNew && !set.OtherMod(source) {
 		return e.openMap(source)
 	}
-	if e.Dirty() {
+	if e.unsaved() {
 		e.askLeave(step)
 		return nil
 	}
@@ -641,6 +652,7 @@ func checkOpened(next *InspectionDocument) error {
 // catalogue and every popup left.
 func (e *MapEditor) showOpened(next *InspectionDocument) {
 	e.openMaps, e.shownMap, e.leaveQueue = nil, 0, nil
+	e.saveStatus = saveNotice{} // it told of the maps left
 	e.showDoc(next, nil)
 	e.nameOpenMaps(nil)
 }
@@ -992,7 +1004,7 @@ func (e *MapEditor) updateFrame() error {
 	}
 	// Save is heard while a field holds the caret too.
 	if (!e.prompt.modal() || e.prompt.edits()) && native.pressed(ebiten.KeyControl) && native.justPressed(ebiten.KeyS) {
-		_ = e.Key("saveas")
+		_ = e.Key(editorSaveKey(native))
 	}
 	if !e.prompt.modal() && !e.objectTyping() && !e.treeTyping() && !e.searchTyping() {
 		for _, p := range sidePanels {

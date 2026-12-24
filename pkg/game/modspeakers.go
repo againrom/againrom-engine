@@ -416,7 +416,10 @@ func (s *mapInspectionEdits) writeSpeaker(unit int, name string, picture func(fi
 	x := s.inspector
 	key := ""
 	if picture != nil {
-		if err := s.ensureMod(); err != nil {
+		if !s.inModHome() {
+			return 0, x.inLanguage(wordErr("editor.speaker.err.nomod"))
+		}
+		if err := s.writableMod(); err != nil {
 			return 0, err
 		}
 		k, ok := s.speakerMapKey()

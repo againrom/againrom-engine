@@ -55,7 +55,6 @@ func TestModWindowMissionsPageOffersTheMapActions(t *testing.T) {
 				for _, c := range []struct{ caption, line string }{
 					{e.word("editor.mod.makemission"), `Workspace package makemission "maps/spare.alm"`},
 					{e.word("editor.mod.makereplace"), `Workspace package makemission "50|maps/spare.alm"`},
-					{e.word("editor.mod.addmap"), `Workspace package addmap ""`},
 				} {
 					modesClick(e, pageButton(t, e, c.caption))
 					if e.prompt.kind == promptModChoice {
@@ -84,7 +83,7 @@ func TestModWindowMissionsPageHasNoMapRowsWithoutTheHost(t *testing.T) {
 	_ = e.Key("package")
 	s, _, _ := e.modSpec()
 	for _, r := range s.Rows {
-		if r.Label == e.word("editor.mod.addmap.label") || r.Label == e.word("editor.mod.mapactions") {
+		if r.Label == e.word("editor.mod.addmaps.label") || r.Label == e.word("editor.mod.mapactions") {
 			t.Fatalf("the page holds a map row %q without a host", r.Label)
 		}
 	}

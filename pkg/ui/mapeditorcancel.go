@@ -36,10 +36,12 @@ func (e *MapEditor) cancelCheckpoint() func() {
 	return func() {
 		press := e.buttonPress
 		chromeImage, passInk := e.chromeImage, e.passInk
+		saved, note, noteFor := e.saveStatus, e.saveNote, e.saveNoteFor
 		e.restoreMode(mode)
 		e.editorChrome = chrome
 		e.buttonPress = press
 		e.chromeImage, e.passInk = chromeImage, passInk
+		e.saveStatus, e.saveNote, e.saveNoteFor = saved, note, noteFor // a save is not taken back
 		e.cancelRestore, e.listRestore = previousCancel, previousList
 		e.selected, e.filter, e.focusedReference = selected, filter, focused
 		e.message = message

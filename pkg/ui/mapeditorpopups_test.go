@@ -27,9 +27,10 @@ type popupHost struct {
 	refuse  bool
 }
 
-func (h *popupHost) TestPlay() (string, error) { h.plays++; return "played", nil }
-func (h *popupHost) ModTarget() string         { return h.target }
-func (h *popupHost) SaveIntoMod() (string, error) {
+func (h *popupHost) TestPlay() (string, error)    { h.plays++; return "played", nil }
+func (h *popupHost) ModTarget() string            { return h.target }
+func (h *popupHost) SaveIntoMod() (string, error) { return h.SaveMapInMod() }
+func (h *popupHost) SaveMapInMod() (string, error) {
 	h.saves++
 	return "saved", nil
 }

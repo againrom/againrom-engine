@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strings"
 	"testing"
 
 	"againrom/pkg/mapedit"
@@ -15,22 +14,16 @@ import (
 )
 
 // Save writes a changed map that no row of the open mod names: a map of the
-// mod's folder to its path there, however the path is spelled, a map outside
-// the mod to its own file, and a map with no file of its own to a free place
-// in the mod. A second save, also past an undo of the first, writes the same
-// file.
+// mod's folder to its path there, however the path is spelled, and a map of
+// no mod that was added to the mod to the free place it took. A second save,
+// also past an undo of the first, writes the same file.
 func TestSaveWritesTheOpenMapNoMissionNames(t *testing.T) {
-	outside := filepath.Join(t.TempDir(), "outside.alm")
 	for _, c := range []struct {
 		name string
 		open func(t *testing.T, f *testPlayFixture, dir string, raw []byte) string
-		want string // the path in the mod, or the outside file
-		note bool   // the save's note names the path
+		want string // the path in the mod
+		add  bool   // the map is of no mod and is added to the mod
 	}{
-		{"outside the mod", func(t *testing.T, _ *testPlayFixture, _ string, raw []byte) string {
-			writeTestPlayInput(t, outside, raw)
-			return outside
-		}, outside, true},
 		{"another case", func(t *testing.T, _ *testPlayFixture, dir string, _ []byte) string {
 			if runtime.GOOS != "windows" {
 				t.Skip("file names keep their case here")
@@ -72,15 +65,20 @@ func TestSaveWritesTheOpenMapNoMissionNames(t *testing.T) {
 			s := e.Document().Edits.(*mapInspectionEdits)
 			if c.open != nil {
 				source := c.open(t, f, dir, spare.model.Bytes())
-				d, err := f.x.Open(source)
+				d, err := f.x.openHome(source)
 				if err != nil {
 					t.Fatal(err)
 				}
-				if s = d.Edits.(*mapInspectionEdits); s.source != source {
-					t.Fatalf("opened %s for %s", s.source, source)
+				if s = d.Edits.(*mapInspectionEdits); s.source != source || (f.x.mod == nil) != c.add {
+					t.Fatalf("opened %s for %s, mod open %v", s.source, source, f.x.mod != nil)
 				}
 			}
 			before := tree(t, dir)
+			if c.add {
+				if _, err := s.AddToMod(dir); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if c.open == nil {
 				if _, err := s.changeWorkspace(func(w *editorWorkspaceState) error {
 					d := w.Project
@@ -93,10 +91,7 @@ func TestSaveWritesTheOpenMapNoMissionNames(t *testing.T) {
 			} else if _, err := s.SetWorkspaceField("package", "title", "Another title"); err != nil {
 				t.Fatal(err)
 			}
-			file := c.want
-			if !filepath.IsAbs(file) {
-				file = filepath.Join(dir, filepath.FromSlash(c.want))
-			}
+			file := filepath.Join(dir, filepath.FromSlash(c.want))
 			save := func(altitude uint16) {
 				t.Helper()
 				if err := s.model.SetCell(mapedit.GridRaw, mapedit.GridAltitude, 1, 1, altitude); err != nil {
@@ -118,9 +113,6 @@ func TestSaveWritesTheOpenMapNoMissionNames(t *testing.T) {
 				}
 			}
 			save(7)
-			if named := strings.Contains(s.SaveNote(), c.want); named != c.note {
-				t.Fatalf("the note %q", s.SaveNote())
-			}
 			if _, err := s.Undo(); err != nil {
 				t.Fatal(err)
 			}
@@ -132,7 +124,7 @@ func TestSaveWritesTheOpenMapNoMissionNames(t *testing.T) {
 				}
 			}
 			var want []string
-			if _, was := before[c.want]; !was && !filepath.IsAbs(c.want) {
+			if _, was := before[c.want]; !was {
 				want = []string{c.want}
 			}
 			if !slices.Equal(added, want) {

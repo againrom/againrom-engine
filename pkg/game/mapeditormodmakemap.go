@@ -49,10 +49,13 @@ func (s *mapInspectionEdits) guestRow(d *editorModDocument, id string) (mod.Miss
 	return m, nil
 }
 
-// draftOpenMap drafts the open map, pages and labels into d at the free place
-// of its stem, and answers that place.
-func (s *mapInspectionEdits) draftOpenMap(d *editorModDocument) (mod.MissionPlace, error) {
-	place := s.place().Free(s.projectFiles(d))
+// draftOpenMap drafts the open map, pages and labels into d at the path at,
+// or, with it empty, at the free place of its stem, and answers that place.
+func (s *mapInspectionEdits) draftOpenMap(d *editorModDocument, at string) (mod.MissionPlace, error) {
+	place := mod.MissionPlace{Map: at}
+	if at == "" {
+		place = s.place().Free(s.projectFiles(d))
+	}
 	b, err := s.mapBytes(mapModFile)
 	if err != nil {
 		return place, err
@@ -226,20 +229,15 @@ func (s *mapInspectionEdits) makeRow(w *editorWorkspaceState, at int) {
 	}
 }
 
-func (s *mapInspectionEdits) OpenMapInMod() bool {
-	d := s.project0()
-	return d != nil && d.ownMap() != ""
-}
-
 // addOpenMap copies the open map into the mod as a draft no row names. While
 // the open map is nowhere in the mod, the draft becomes the map the edits
 // hold, so the next save writes it at its place.
-func (s *mapInspectionEdits) addOpenMap(w *editorWorkspaceState) error {
+func (s *mapInspectionEdits) addOpenMap(w *editorWorkspaceState, at string) error {
 	d := w.Project
 	if d == nil || s.model == nil {
 		return wordErr("editor.mod.err.nomaptoadd")
 	}
-	place, err := s.draftOpenMap(d)
+	place, err := s.draftOpenMap(d, at)
 	if err == nil && d.Selected < 0 && d.Loose == "" {
 		d.Loose = place.Map
 	}

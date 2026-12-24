@@ -234,7 +234,7 @@ func TestModWindowPublishRefusalsStandWithNoPathTyped(t *testing.T) {
 					}
 					confirm = "publish-save"
 				case "no-map":
-					// A new map opened over the working mod is none of its missions.
+					// A new map is of no mod, so it closes the working mod.
 					_ = e.Key("escape")
 					if err := e.Key("new"); err != nil {
 						t.Fatal(err)
@@ -247,10 +247,10 @@ func TestModWindowPublishRefusalsStandWithNoPathTyped(t *testing.T) {
 						}
 					}
 					s = e.Document().Edits.(*mapInspectionEdits)
-					if s.inspector.mod == nil {
-						t.Fatal("the new map closed the working mod")
+					if s.inspector.mod != nil {
+						t.Fatal("the new map leaves the working mod open")
 					}
-					want = book.Text("editor.mod.err.addmap")
+					want = book.Text("editor.mod.err.nofolder")
 				}
 				_, err := s.SetWorkspaceField("package", "publish", "")
 				var ask *ui.WorkspaceConfirmation

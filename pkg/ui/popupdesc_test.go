@@ -55,6 +55,18 @@ func descFromSpec(shape popupDesc, s popupSpec, made []popupMade) popupDesc {
 	}
 	rows := w.Body.Rows
 	d.Rows = rowsFromSpec(shape.Rows, &rows, &made)
+	if shape.List != nil {
+		// The spec holds the heads and shares; the bindings are the shape's.
+		l := *shape.List
+		l.Columns = nil
+		for i, col := range s.ListColumns {
+			c := shape.List.Columns[i]
+			c.Head, _ = unSymbol(col.Head)
+			c.Share = col.Share
+			l.Columns = append(l.Columns, c)
+		}
+		d.List = &l
+	}
 	for i, bt := range shape.Buttons {
 		id, _ := unSymbol(w.Buttons.Captions[i])
 		got := popupDescButton{Word: id, When: bt.When}

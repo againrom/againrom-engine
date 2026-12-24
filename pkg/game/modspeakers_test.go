@@ -495,24 +495,32 @@ func TestCarryModSpeakersPutsTheFilesOnTheMission(t *testing.T) {
 	}
 }
 
+// A map of no mod takes no speaker record of a mod and makes no mod by
+// itself; made into a mod, it takes the record, which survives save and
+// reload.
 func TestModSpeakerOnAnInstallMapSavesIntoAWritableMod(t *testing.T) {
 	_, s := speakerPickEditor(t)
 	mods := t.TempDir()
 	s.inspector.SetTestPlay(TestPlayHost{ModsFolder: mods})
 	s.source = "scenario/20.alm"
-	_, miss := s.UnitSpeaker(speakerLady)
-	if !s.CanAddSpeaker(speakerLady, miss) {
-		t.Fatalf("an install map did not offer the record: %+v", miss)
-	}
 	pngFile := filepath.Join(t.TempDir(), "face.png")
 	speakerPNG(t, pngFile, color.RGBA{R: 7, G: 8, B: 9, A: 255})
-	id, err := s.AddSpeaker(speakerLady, "Lady", pngFile)
-	if err != nil {
+	if _, err := s.AddSpeaker(speakerLady, "Lady", pngFile); err == nil || s.inspector.mod != nil {
+		t.Fatalf("a map of no mod took the record: %v, mod %+v", err, s.inspector.mod)
+	}
+	if entries, _ := os.ReadDir(mods); len(entries) != 0 {
+		t.Fatalf("the refusal left %d folders in the mods folder", len(entries))
+	}
+	if _, err := s.MakeMod(); err != nil {
 		t.Fatal(err)
 	}
 	m := s.inspector.mod
-	if m == nil || m.packed || !strings.HasPrefix(m.dir, mods) || s.ModTarget() != m.id {
-		t.Fatalf("the speaker made no writable mod: %+v", m)
+	if m == nil || m.packed || filepath.Dir(m.dir) != mods || s.ModTarget() != m.id {
+		t.Fatalf("the map made no writable mod: %+v", m)
+	}
+	id, err := s.AddSpeaker(speakerLady, "Lady", pngFile)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if got, shown := s.UnitSpeaker(speakerLady); got != id || shown.Cause != ui.SpeakerShown {
 		t.Fatalf("the unit answers %d %+v, want %d", got, shown, id)
@@ -520,8 +528,14 @@ func TestModSpeakerOnAnInstallMapSavesIntoAWritableMod(t *testing.T) {
 	if _, err := s.SaveIntoMod(); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.inspector.SetMod(m.dir); err != nil {
+		t.Fatal(err)
+	}
 	if body := tree(t, m.dir)[mod.SpeakersFile]; !strings.Contains(body, "Lady") {
-		t.Fatalf("the mod holds no record of Lady: %q", body)
+		t.Fatalf("the reloaded mod holds no record of Lady: %q", body)
+	}
+	if _, shown := s.UnitSpeaker(speakerLady); shown.Cause != ui.SpeakerShown {
+		t.Fatalf("after reload the unit answers %+v", shown)
 	}
 }
 
@@ -544,42 +558,5 @@ func TestTwoModsNamingOneSpeaker(t *testing.T) {
 	}
 	if len(got) != 1 || got[0].Name != "B" || len(overrides) == 0 {
 		t.Fatalf("merged %+v overrides %v", got, overrides)
-	}
-}
-
-// A map file outside any mod, with a mods folder set and no mod made, gets
-// its mod folder from the first picture speaker added: the folder is made,
-// opened as the map's mod, and the record survives save and reload.
-func TestModSpeakerOnAHostMapMakesTheModFolder(t *testing.T) {
-	_, s := speakerPickEditor(t)
-	mods := t.TempDir()
-	s.inspector.SetTestPlay(TestPlayHost{ModsFolder: mods})
-	if s.inspector.mod != nil {
-		t.Fatal("the map starts inside a mod")
-	}
-	_, miss := s.UnitSpeaker(speakerLady)
-	if !s.CanAddSpeaker(speakerLady, miss) {
-		t.Fatalf("a map with no mod folder did not offer the record: %+v", miss)
-	}
-	pngFile := filepath.Join(t.TempDir(), "face.png")
-	speakerPNG(t, pngFile, color.RGBA{R: 7, G: 8, B: 9, A: 255})
-	if _, err := s.AddSpeaker(speakerLady, "Lady", pngFile); err != nil {
-		t.Fatal(err)
-	}
-	m := s.inspector.mod
-	if m == nil || m.packed || filepath.Dir(m.dir) != mods {
-		t.Fatalf("the speaker made no mod folder in the mods folder: %+v", m)
-	}
-	if _, err := s.SaveIntoMod(); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.inspector.SetMod(m.dir); err != nil {
-		t.Fatal(err)
-	}
-	if body := tree(t, m.dir)[mod.SpeakersFile]; !strings.Contains(body, "Lady") {
-		t.Fatalf("the reloaded mod holds no record of Lady: %q", body)
-	}
-	if _, shown := s.UnitSpeaker(speakerLady); shown.Cause != ui.SpeakerShown {
-		t.Fatalf("after reload the unit answers %+v", shown)
 	}
 }

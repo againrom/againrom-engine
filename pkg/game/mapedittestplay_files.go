@@ -542,14 +542,10 @@ func modFolderOf(path string) (string, bool) {
 	}
 }
 
-// modTexts are install text files a map's save writes into the mod holding
-// the map, by their path in the mod. from is the mod folder they were read
-// from, "" for the install: a mod that holds another file at a path keeps it.
-type modTexts struct {
-	files map[string][]byte
-	base  map[string][]byte // what the game serves at a path when the mod holds no file there
-	from  string
-}
+// modTexts are install text files the map's edits changed, by the path a mod
+// would hold them at, and what the game serves there without the mod. A map
+// of no mod cannot save them.
+type modTexts struct{ files, base map[string][]byte }
 
 // textUnwritten is a save whose map is written and whose texts are not: no
 // mod holds the map.
@@ -559,115 +555,13 @@ func (textUnwritten) Error() string { return "no mod holds the map: its texts ar
 
 // mapCompanions are what a map's save writes with the map: the page tree,
 // labels file and dialogue files beside it (own, set for every format), and
-// the install texts that go into the mod holding the map.
+// the install texts only a mod can hold.
 type mapCompanions struct {
 	pages     map[string][]byte
 	labels    []byte
 	dialogues map[string][]byte
 	texts     modTexts
 	own       bool
-	wrote     func(folder string, files map[string][]byte)
-}
-
-// writeMapInMod writes a map and its companions c at target into the mod
-// folder holding target; it answers false when no mod does. A mod that does not
-// open, or whose record or folder refuses the project writer, still takes the
-// files: they are then swapped in alone.
-func writeMapInMod(root, target string, data []byte, c mapCompanions, overwrite bool) (bool, error) {
-	pages, labels, dialogues, texts, withLabels := c.pages, c.labels, c.dialogues, c.texts, c.own
-	folder, ok := modFolderOf(target)
-	if !ok {
-		return false, nil
-	}
-	x := &MapInspector{archives: &Archives{Root: root}}
-	unread := x.SetMod(folder)
-	if _, err := os.Lstat(target); !overwrite && !errors.Is(err, os.ErrNotExist) {
-		return true, wordCause(os.ErrExist, "editor.err.tp.mapexists")
-	}
-	rel, err := filepath.Rel(folder, target)
-	if err != nil {
-		return true, err
-	}
-	files := map[string][]byte{filepath.ToSlash(rel): data}
-	for name, b := range pages {
-		if !pageTreeName(name) || len(b) > mod.MaxFileBytes {
-			return true, wordErr("editor.err.tp.mappage", name)
-		}
-		path, err := filepath.Rel(folder, filepath.Join(mapTextFolder(target), filepath.FromSlash(name)))
-		if err != nil {
-			return true, err
-		}
-		files[filepath.ToSlash(path)] = b
-	}
-	for name, b := range dialogues {
-		if b == nil && !overwrite {
-			continue
-		}
-		path, err := filepath.Rel(folder, dialogueFile(target, name))
-		if err != nil {
-			return true, err
-		}
-		files[filepath.ToSlash(path)] = b
-	}
-	if withLabels && (labels == nil || len(labels) != 0) {
-		path, err := filepath.Rel(folder, mod.MapLabelFile(target))
-		if err != nil {
-			return true, err
-		}
-		if labels != nil || overwrite {
-			files[filepath.ToSlash(path)] = labels
-		}
-	}
-	for path, b := range texts.files {
-		held, err := os.ReadFile(filepath.Join(folder, filepath.FromSlash(path)))
-		if err == nil && bytes.Equal(held, b) || errors.Is(err, os.ErrNotExist) && bytes.Equal(texts.base[path], b) {
-			continue
-		}
-		if _, err := os.Lstat(filepath.Join(folder, filepath.FromSlash(path))); err == nil && !sameSaveName(folder, texts.from) {
-			return true, wordErr("editor.err.textheld", path)
-		}
-		files[path] = b
-	}
-	alone := func() (bool, error) {
-		if err := writeProjectCopy(folder, files); err != nil {
-			return true, err
-		}
-		if c.wrote != nil {
-			c.wrote(folder, files)
-		}
-		return true, nil
-	}
-	if unread != nil {
-		return alone()
-	}
-	if overwrite {
-		for name := range files {
-			key := namefold.ModTree(name)
-			if _, known := x.mod.snapshot[key]; !known {
-				data, err := os.ReadFile(filepath.Join(folder, filepath.FromSlash(name)))
-				if err == nil {
-					x.mod.snapshot[key] = sha256.Sum256(data)
-				} else if !errors.Is(err, os.ErrNotExist) {
-					return true, err
-				}
-			}
-		}
-	}
-	var old []string
-	if x.mod.owned {
-		old, err = missionPackageOwnership(folder, editorPackageRecord, nil)
-		if err != nil {
-			return alone()
-		}
-	}
-	plan := missionPackagePlan{Source: folder, Unchecked: true}
-	if c.wrote != nil {
-		plan.Wrote = func(files map[string][]byte) { c.wrote(folder, files) }
-	}
-	if err := x.writeEditorProject(folder, x.mod.id, old, files, plan, true); err != nil {
-		return alone()
-	}
-	return true, nil
 }
 
 func changedProjectFiles(folder string, files map[string][]byte, baseline map[string][32]byte) (map[string][]byte, error) {
@@ -793,12 +687,6 @@ func writeEditedMap(root, source, path string, data []byte, overwrite bool, gran
 	parent, target, err := editedMapTarget(root, source, path, overwrite, grants...)
 	if err != nil {
 		return "", err
-	}
-	if handled, err := writeMapInMod(root, target, data, mapCompanions{}, overwrite); handled {
-		if err != nil {
-			return "", err
-		}
-		return target, nil
 	}
 	set, err := editedMapSet(parent, target, data, overwrite)
 	if err != nil {
@@ -949,9 +837,9 @@ func (t modTexts) unwritten() error {
 
 // writeEditedMapPages writes the map and its companions c: when the format
 // keeps them, the texts folder of pages, unless the map holds its pages
-// inside, the labels file and the folder of dialogue files; and the install
-// texts into the mod holding the map. With no mod there the texts are not
-// written, and the answer is the target and a textUnwritten.
+// inside, the labels file and the folder of dialogue files. An edited
+// install text is not written, and the answer is the target and a
+// textUnwritten.
 func writeEditedMapPages(root, source, path string, data []byte, c mapCompanions, lang string, overwrite bool, grants ...*runtimeProfileAccess) (string, error) {
 	pages, labels, dialogues := c.pages, c.labels, c.dialogues
 	if err := extendedName(data, path); err != nil {
@@ -992,12 +880,6 @@ func writeEditedMapPages(root, source, path string, data []byte, c mapCompanions
 		if err != nil {
 			return "", err
 		}
-		if handled, err := writeMapInMod(root, target, data, c, overwrite); handled {
-			if err != nil {
-				return "", err
-			}
-			return target, nil
-		}
 		target, err = writeEditedMap(root, source, path, data, overwrite, grants...)
 		if err != nil {
 			return "", err
@@ -1034,12 +916,6 @@ func writeEditedMapPages(root, source, path string, data []byte, c mapCompanions
 	mapParent, target, err := editedMapTarget(root, source, path, overwrite, grants...)
 	if err != nil {
 		return "", err
-	}
-	if handled, err := writeMapInMod(root, target, data, c, overwrite); handled {
-		if err != nil {
-			return "", err
-		}
-		return target, nil
 	}
 	// One Set writes the map, then renames the staged folder into place. An
 	// existing folder waits at its backup until the swap is done and returns

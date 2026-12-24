@@ -197,7 +197,7 @@ func (x *MapInspector) Editor() *ui.MapEditor {
 		}
 		rows = append(rows, ui.EditorMap{Key: key, Label: e.Text(), Multiplayer: !e.FromArchive})
 	}
-	e := ui.NewMapEditor(x.font, rows, x.Open)
+	e := ui.NewMapEditor(x.font, rows, x.openHome)
 	e.SetModHost(x.modHost)
 	e.SetBodyFont(x.body)
 	e.SetCardFont(x.cardFont)

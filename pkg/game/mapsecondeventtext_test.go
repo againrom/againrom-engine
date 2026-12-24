@@ -193,7 +193,7 @@ func writeTestModManifest(t *testing.T, dir string) {
 // saved in, at the install path its language folder overrides, as UTF-8; the
 // map's bytes are the model's. Saved outside a mod, the map is written, the
 // note says the text is not, and the edit stays unsaved. A mod that already
-// holds another file there keeps it.
+// holds another file there keeps it and does not take the map.
 func TestSecondMapEditedMissionTextSavesIntoTheMod(t *testing.T) {
 	host, _ := secondEventTextHost(t, eventTextFixture)
 	if _, err := host.SetWorkspaceField("pages", "page", "event7"); err != nil {
@@ -222,14 +222,20 @@ func TestSecondMapEditedMissionTextSavesIntoTheMod(t *testing.T) {
 	if err := os.WriteFile(other, []byte("#event7\r\nTheirs.\r\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := host.SaveAs(filepath.Join(held, "maps", "m10.alm")); err != nil || !host.Dirty() || !strings.Contains(host.SaveNote(), "files/en/main/text/mission10.txt") {
-		t.Fatalf("a map whose text file the mod holds: %v, dirty %v, note %q", err, host.Dirty(), host.SaveNote())
+	if _, err := host.SaveAs(filepath.Join(held, "maps", "m10.alm")); err == nil || !strings.Contains(err.Error(), "files/en/main/text/mission10.txt") {
+		t.Fatalf("a map whose text differs from the mod's own is not refused: %v", err)
+	}
+	if host.source != plain || !host.Dirty() || host.HomeMod() != "" {
+		t.Fatalf("after the refusal the map is %s of mod %q, dirty %v", host.source, host.HomeMod(), host.Dirty())
 	}
 	if b, _ := os.ReadFile(other); string(b) != "#event7\r\nTheirs.\r\n" {
 		t.Fatalf("the mod's own file became %q", b)
 	}
+	// The mod may hold the very same text.
 	modDir := filepath.Join(dir, "mine")
 	writeTestModManifest(t, modDir)
+	_, text, _ := host.editedSection(host.workspace)
+	writeTestPlayInput(t, filepath.Join(modDir, "files", "en", "main", "text", "mission10.txt"), text)
 	target, err := host.SaveAs(filepath.Join(modDir, "maps", "m10.alm"))
 	if err != nil {
 		t.Fatal(err)

@@ -3,7 +3,6 @@ package game
 import (
 	"bytes"
 	"crypto/sha256"
-	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -236,40 +235,34 @@ func (m *editorMod) entryFor(source string) (mod.Mission, bool) {
 	return mod.Mission{}, false
 }
 
-// SaveIntoMod saves the current project through the staged package writer,
-// the open map at the place openMapPlace names.
-func (s *mapInspectionEdits) SaveIntoMod() (_ string, said error) {
-	defer s.worded(&said)
-	target, err := s.saveIntoMod()
+// saveIntoMod saves the open project through the staged package writer: all
+// of it, or with alone the open map and its texts. What stops that writer is
+// about the mod, so the map is then written by itself.
+func (s *mapInspectionEdits) saveIntoMod(alone bool) (string, error) {
+	s.startSave()
+	s.savedWhole = !alone
+	target, err := s.saveProject(alone)
 	if err != nil {
 		target, err = s.saveMapAlone(err)
 	}
-	return s.settleSave(target, err)
+	return target, err
 }
 
-// saveMapAlone ends a save of the open mod that cause stopped: the open map and
-// its texts go into their place by themselves, whatever another part of the mod
-// lacks. What else the editor holds stays unsaved, and cause is its reason. The
-// answer is cause when the map has no place in the mod, and the file's own
-// refusal when the place does not take it.
-func (s *mapInspectionEdits) saveMapAlone(cause error) (_ string, said error) {
+// saveMapAlone ends a save into the open mod that cause stopped: the open map
+// and its texts go into their place by themselves, whatever another part of the
+// mod lacks. A save of the whole mod names every other unsaved part as left out
+// for cause; a save of the map says nothing of them. The answer is cause when
+// the map has no place in the mod, and the file's own refusal when the place
+// does not take it.
+func (s *mapInspectionEdits) saveMapAlone(cause error) (string, error) {
 	x, m := s.inspector, s.inspector.mod
 	if s.model == nil || s.workspace == nil || m == nil || m.packed {
 		return "", cause
 	}
-	var problems []ui.InspectionFinding
-	s.saveNote, s.unwritten = "", nil
-	if rel, _ := s.openMapPlace(); rel == "" {
-		if _, own := s.OwnFile(); own {
-			return "", cause // placeOpenMap wrote it to its own file
-		}
-		place, err := s.placeOpenMap()
-		if err != nil {
-			return "", cause
-		}
-		defer func() { said = place.done(said) }()
-	}
-	rel, _ := s.openMapPlace()
+	whole := s.savedWhole
+	s.startSave()
+	s.savedWhole = whole
+	rel := s.placeInMod()
 	b, err := s.encodeForSave()
 	if err != nil {
 		return "", err
@@ -280,8 +273,7 @@ func (s *mapInspectionEdits) saveMapAlone(cause error) (_ string, said error) {
 	var saved editorWorkspaceState
 	decodeWorkspace(s.savedWorkspace, &saved)
 	files := map[string][]byte{}
-	d := s.project0()
-	if d != nil {
+	if d := s.project0(); d != nil {
 		d = d.clone()
 		s.takeBackPages(d, &saved)
 		for _, name := range s.ownDraftNames(d) {
@@ -313,27 +305,64 @@ func (s *mapInspectionEdits) saveMapAlone(cause error) (_ string, said error) {
 		return "", err
 	}
 	for _, name := range slices.Sorted(maps.Keys(copies)) {
-		problems = append(problems, s.noteDiskCopy(name, copies[name]))
+		s.saveProblems = append(s.saveProblems, s.noteDiskCopy(name, copies[name]))
 	}
-	x.noteWrote(m.dir, files)
+	m.noteWrote(files)
 	s.source = filepath.Join(m.dir, filepath.FromSlash(rel))
 	s.saved, s.savedInside = s.model.Bytes(), s.TextsInside()
 	saved.Pages, saved.Variables, saved.Dialogues = s.workspace.Pages, s.workspace.Variables, s.workspace.Dialogues
-	if own := s.project0(); own != nil && saved.Project != nil {
+	if own, p := s.project0(), saved.Project; own != nil && p != nil {
+		if p.Files == nil {
+			p.Files = map[string][]byte{}
+		}
 		for name := range files {
 			if draft, held := own.Files[name]; held {
-				saved.Project.Files[name] = draft
+				p.Files[name] = draft
 			} else {
-				delete(saved.Project.Files, name)
+				delete(p.Files, name)
 			}
 		}
+		if own.Selected < 0 {
+			p.Selected, p.Loose = -1, own.Loose
+		}
 	}
-	s.savedWorkspace, s.saveProblems = workspaceBytes(&saved), problems
-	if s.Dirty() {
+	s.savedWorkspace = workspaceBytes(&saved)
+	if parts := s.UnsavedParts(); whole && len(parts) > 0 {
 		s.unwritten = cause
 		s.addSaveNote(x.inLanguage(wordErr("editor.mod.err.mapsaved", s.source, cause)).Error())
+		for _, p := range parts {
+			s.leaveOut(ui.LeftPart{UnsavedPart: p}, cause)
+		}
 	}
+	s.savedWhole = false // the mod itself is not written
 	return s.source, nil
+}
+
+// placeInMod is the path in the open mod the open map is saved at. A row with
+// no map yet takes the next free one, and a map no row names the extension its
+// form needs; empty for a map of no mod.
+func (s *mapInspectionEdits) placeInMod() string {
+	d := s.project0()
+	if d == nil {
+		return s.inspector.mod.pathIn(s.source)
+	}
+	was := d.ownMap()
+	rel := was
+	if d.Selected >= 0 && was == "" {
+		rel = s.place().Free(s.projectFiles(d)).Map
+	} else if d.Selected < 0 && was != "" {
+		rel = s.savePath(was)
+	}
+	if rel != was {
+		w := cloneWorkspace(s.workspace)
+		if d.Selected < 0 {
+			w.Project.Loose = rel
+		} else {
+			w.Project.Missions[d.Selected].Map = rel
+		}
+		s.workspace, s.workspaceImage = w, workspaceBytes(w)
+	}
+	return rel
 }
 
 // noteDiskCopy says that the version another program left of the file rel is
@@ -344,20 +373,14 @@ func (s *mapInspectionEdits) noteDiskCopy(rel, copy string) ui.InspectionFinding
 	return ui.InspectionFinding{Rule: "disk-copy", Text: note}
 }
 
-func (s *mapInspectionEdits) saveIntoMod() (_ string, said error) {
-	s.saveNote, s.saveProblems, s.unwritten = "", nil, nil
+// saveProject is saveIntoMod's write of the project.
+func (s *mapInspectionEdits) saveProject(alone bool) (string, error) {
 	x := s.inspector
-	if x.mod == nil || x.mod.packed {
-		was := x.mod == nil
-		if was && s.model == nil {
-			return "", errors.New(x.word("editor.mod.err.nofoldername"))
-		}
-		if err := s.ensureMod(); err != nil {
-			return "", err
-		}
-		if was {
-			return s.source, nil
-		}
+	if x.mod == nil {
+		return "", wordErr("editor.mod.err.nofoldername")
+	}
+	if err := s.writableMod(); err != nil {
+		return "", err
 	}
 	m := x.mod
 	if s.model == nil {
@@ -366,18 +389,24 @@ func (s *mapInspectionEdits) saveIntoMod() (_ string, said error) {
 	if err := s.prepareWorkspace(); err != nil {
 		return "", err
 	}
-	place, err := s.placeOpenMap()
-	if err != nil {
-		return "", err
-	}
-	defer func() { said = place.done(said) }()
-	placed := packageSaveOptions{placed: true, save: true}
 	if x.archives != nil && x.archives.Containers != nil ||
 		s.workspace.Project != nil && s.workspace.Project.Selected < 0 && bytes.Equal(s.saved, s.model.Bytes()) {
-		return s.saveWorkspacePackage(m.dir, placed)
+		var moved mod.LayoutChange
+		opts := packageSaveOptions{save: true, moved: &moved, alone: alone}
+		var rest *modRest
+		if alone {
+			rest = s.takeMapAlone()
+		}
+		target, err := s.saveWorkspacePackage(m.dir, opts)
+		if rest != nil && err != nil {
+			s.workspace, s.workspaceImage = rest.was, rest.image
+		} else if rest != nil {
+			rest.giveBack(s, moved)
+		}
+		return target, err
 	}
-	// With no install open the map file alone is written; the mod's other
-	// edits stay unsaved.
+	// With no install open the map and its texts alone are written; the mod's
+	// other edits stay unsaved.
 	problems := s.noteProblem(s.noteProblem(nil, s.dialoguesGate()), s.gate())
 	e, ok := m.entryFor(s.source)
 	if d := s.workspace.Project; d != nil && d.Selected >= 0 {
@@ -420,9 +449,17 @@ func (s *mapInspectionEdits) saveIntoMod() (_ string, said error) {
 	}
 	s.joinMod()
 	s.saved, s.source, s.savedInside = s.model.Bytes(), filepath.Join(m.dir, filepath.FromSlash(e.Map)), s.TextsInside()
+	if s.MapDirty() {
+		whole := s.savedWhole
+		s.savedWhole = false
+		if _, err := s.saveMapAlone(wordErr("editor.save.package")); err != nil {
+			return "", err
+		}
+		s.savedWhole = whole
+	}
 	if !s.workspaceSame() {
 		s.addSaveNote(x.word("editor.save.package"))
 	}
-	s.saveProblems = problems
+	s.saveProblems = append(problems, s.saveProblems...)
 	return s.source, nil
 }

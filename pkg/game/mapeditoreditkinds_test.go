@@ -6,6 +6,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"againrom/pkg/data"
@@ -104,9 +105,10 @@ func editorHeld(t *testing.T, s *mapInspectionEdits) map[string]string {
 	return held
 }
 
-// Each kind of edit is unsaved work until Save, and a fresh editor over the
-// same mod and file then holds what this one held: for a map of the mod, for
-// a map of its own file beside an open mod, and with the texts inside it.
+// Each kind of edit is unsaved work until the save of its home, and a fresh
+// editor over the same file then holds what this one held: for a map of the
+// mod with the mod's pages, for a map of no mod, which has none, and with the
+// texts inside it.
 func TestMapEditorSavesEveryKindOfEdit(t *testing.T) {
 	for _, row := range []struct {
 		name          string
@@ -135,6 +137,9 @@ func TestMapEditorSavesEveryKindOfEdit(t *testing.T) {
 				}
 			}
 			for _, k := range editorKinds {
+				if row.loose && !strings.HasPrefix(k.part, "map") && !strings.HasPrefix(k.part, "page ") && !strings.HasPrefix(k.part, "dialogue ") {
+					continue
+				}
 				was := editorHeld(t, s)[k.part]
 				if _, err := k.edit(s); err != nil {
 					t.Fatalf("%s: %v", k.name, err)
@@ -144,13 +149,19 @@ func TestMapEditorSavesEveryKindOfEdit(t *testing.T) {
 				}
 			}
 			want := editorHeld(t, s)
-			if err := pastNotice(e, "saveas"); err != nil || e.Dirty() {
+			key := "savemod"
+			if row.loose {
+				key = "saveas"
+			}
+			if err := pastNotice(e, key); err != nil || e.Dirty() {
 				t.Fatalf("Save: %v, unsaved %v", err, e.Dirty())
 			}
 			x := *f.x
 			x.mod, x.openMaps = nil, nil
-			if err := x.SetMod(dir); err != nil {
-				t.Fatal(err)
+			if !row.loose {
+				if err := x.SetMod(dir); err != nil {
+					t.Fatal(err)
+				}
 			}
 			d, err := x.Open(s.source)
 			if err != nil {

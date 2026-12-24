@@ -129,40 +129,40 @@ func (x *MapInspector) outsideCampaign(source string, st messageStore) bool {
 // eventNote.
 func (s *mapInspectionEdits) openSectionFile(w *editorWorkspaceState) {
 	x := s.inspector
-	s.eventFrom, s.eventNote = "", ""
+	s.eventNote = ""
 	a := x.eventTextAddress(s.source, s.row().messages)
 	w.Sections = a.path
 	s.eventBase, _ = x.installEventText(a)
-	text, from, err := x.eventTextFile(a, s.source)
+	text, err := x.eventTextFile(a, s.source)
 	if err != nil {
 		s.eventNote = fmt.Sprintf(x.word("editor.text.unread"), a.path, err)
 		return
 	}
-	w.Pages[a.path], s.eventFrom = text, from
+	w.Pages[a.path] = text
 }
 
-// eventTextFile is the event text at a as a UTF-8 file, and the mod folder it
-// came from ("" for the install). The install must hold the file: a mod's
+// eventTextFile is the event text at a as a UTF-8 file: the one of the mod
+// holding source, else the install's. The install must hold the file: a mod's
 // file only replaces one it holds.
-func (x *MapInspector) eventTextFile(a textAddress, source string) ([]byte, string, error) {
+func (x *MapInspector) eventTextFile(a textAddress, source string) ([]byte, error) {
 	installed, err := x.installEventText(a)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	if ui.ParseMapSource(source).Kind == ui.SourceHost {
 		if folder, ok := modFolderOf(source); ok {
 			files, err := mod.ReadInstallFiles(filepath.Base(folder), folder, x.pageLanguage())
 			if err != nil {
-				return nil, "", err
+				return nil, err
 			}
 			for _, f := range files {
 				if mod.FoldAddress(f.Address) == mod.FoldAddress(a.path) {
-					return f.Bytes, folder, nil
+					return f.Bytes, nil
 				}
 			}
 		}
 	}
-	return installed, "", nil
+	return installed, nil
 }
 
 // installEventText is the install's own event text at a as a UTF-8 file: what
@@ -562,12 +562,10 @@ func (x *MapInspector) objectiveTargets(targets map[uint32][]ui.InspectionScript
 	targets[ui.ScriptObjectiveStateParameter] = states
 }
 
-// sectionsForSave is the edited text file a save writes into the mod
-// holding the map, in this install's language folder; none when the store
-// keeps page files, or the text is what the install gives and was not
-// edited since the last save. A text that differs from the install's is
-// offered to every target: the target mod writes it unless the mod plus
-// install already serve it (writeMapInMod).
+// sectionsForSave is the edited text file a mod would hold for the map, in
+// this install's language folder; none when the store keeps page files, or
+// the text is what the install gives and was not edited since the last save.
+// A map of no mod has no place for a text that differs from the install's.
 func (s *mapInspectionEdits) sectionsForSave() modTexts {
 	w := s.workspace
 	if w == nil || w.Sections == "" {
@@ -578,7 +576,7 @@ func (s *mapInspectionEdits) sectionsForSave() modTexts {
 		return modTexts{}
 	}
 	rel := s.sectionFile(w)
-	return modTexts{files: map[string][]byte{rel: bytes.Clone(text)}, base: map[string][]byte{rel: s.eventBase}, from: s.eventFrom}
+	return modTexts{files: map[string][]byte{rel: bytes.Clone(text)}, base: map[string][]byte{rel: s.eventBase}}
 }
 
 // sectionFile is the mod file the edited text file of w goes into.
@@ -596,6 +594,10 @@ func (s *mapInspectionEdits) modTextFile(place string) string {
 func (s *mapInspectionEdits) sectionDraft() string {
 	if s.model == nil || s.row().pageFiles() {
 		return ""
+	}
+	if s.workspace != nil && s.workspace.Sections != "" {
+		// The file read at the open: the map may lie elsewhere since.
+		return s.sectionFile(s.workspace)
 	}
 	return s.modTextFile(s.inspector.eventTextAddress(s.source, s.row().messages).path)
 }

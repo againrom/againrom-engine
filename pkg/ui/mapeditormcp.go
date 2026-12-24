@@ -41,6 +41,9 @@ type editorMCP struct {
 	brief []string
 	// saved is the file a save of the running call wrote; empty: none.
 	saved string
+	// closed is the mod the running call closed without saving it whole: its
+	// name, the parts left out and their recovery copy.
+	closed map[string]any
 }
 
 const mcpGoneLine = "MCP client disconnected (stdio input ended)"
@@ -126,10 +129,10 @@ type editorTool struct {
 // The window state a window tool answers without verbose: what a key, text,
 // pointer or open call concerns, and what a save concerns.
 var (
-	windowResult = []string{"last_call", "status", "message", "mode", "dirty", "path", "saved", "prompt", "prompt_open", "prompt_text", "popup", "dropdown", "report_open", "report_note", "selected"}
-	saveResult   = []string{"last_call", "saved", "path", "dirty", "status", "message", "prompt", "prompt_open", "report_open", "report_note"}
+	windowResult = []string{"last_call", "status", "message", "mode", "dirty", "path", "home", "closed_mod", "saved", "prompt", "prompt_open", "prompt_text", "popup", "dropdown", "report_open", "report_note", "selected"}
+	saveResult   = []string{"last_call", "saved", "path", "home", "dirty", "status", "message", "prompt", "prompt_open", "report_open", "report_note"}
 	// commandWindowResult is the state a window command answers.
-	commandWindowResult = []string{"last_call", "message", "mode", "dirty", "path", "prompt", "prompt_open", "popup", "dropdown", "note", "fields", "buttons", "mod", "mod_page", "mod_pages", "missions"}
+	commandWindowResult = []string{"last_call", "message", "mode", "dirty", "path", "closed_mod", "prompt", "prompt_open", "popup", "dropdown", "note", "fields", "buttons", "mod", "mod_page", "mod_pages", "missions"}
 )
 
 // windowReport is a window command's result: the window state it concerns,
@@ -236,19 +239,25 @@ func editorTools() []editorTool {
 			}
 			return nil
 		}},
-		{Tool: editormcp.Tool{Name: "open", Description: "Open a path using the window's path prompt; unsaved changes still ask unless discard is true. In a mod the map opens beside the open maps", InputSchema: editorToolSchema(map[string]string{"path": "string", "discard": "boolean"}, "path")}, apply: func(e *MapEditor, a editorToolArgs) error {
+		{Tool: editormcp.Tool{Name: "open", Description: "Open a path using the window's path prompt; unsaved changes still ask unless discard is true. In a mod the map opens beside the open maps; a map of no mod saves and closes the mod, and closed_mod names what that save left out and its recovery copy", InputSchema: editorToolSchema(map[string]string{"path": "string", "discard": "boolean"}, "path")}, apply: func(e *MapEditor, a editorToolArgs) error {
 			if err := e.mcpPath(pathdialog.OpenFile, a.Path); err != nil || !a.Discard {
 				return err
 			}
 			return e.discardLeave()
 		}},
-		{Tool: editormcp.Tool{Name: "save", Description: "Use the window Save route, into the open mod when one is open; it asks nothing and errors are reported after the save; a map without its own file is refused, save_as takes its path", InputSchema: empty}, brief: saveResult, apply: func(e *MapEditor, _ editorToolArgs) error {
+		{Tool: editormcp.Tool{Name: "save", Description: "Save the open map and its texts, as Ctrl+S does: in its mod, or over its own file; the mod's other unsaved work stays (home.unsaved names it, save_mod writes it). It asks nothing; what was not written is in home.left with its recovery copy. A map without its own file is refused, save_as takes its path", InputSchema: empty}, brief: saveResult, apply: func(e *MapEditor, _ editorToolArgs) error {
 			if err := e.mcpBusy(); err != nil {
 				return err
 			}
 			return e.mcpSave(func() error { return e.Key("saveas") })
 		}},
-		{Tool: editormcp.Tool{Name: "save_as", Description: "Use the window Save As path prompt; refusals and confirmations remain visible", InputSchema: editorToolSchema(map[string]string{"path": "string"}, "path")}, brief: saveResult, apply: func(e *MapEditor, a editorToolArgs) error {
+		{Tool: editormcp.Tool{Name: "save_mod", Description: "Save the whole open mod, as File > Save mod does: its pages, the open map and every other open map with unsaved changes; what was not written is in home.left. Refused with no mod open", InputSchema: empty}, brief: saveResult, apply: func(e *MapEditor, _ editorToolArgs) error {
+			if err := e.mcpBusy(); err != nil {
+				return err
+			}
+			return e.Key("savemod")
+		}},
+		{Tool: editormcp.Tool{Name: "save_as", Description: "Use the window Save As path prompt; refusals and confirmations remain visible. A path in a mod's folder adds a map of no mod to that mod; from a mod to a path outside it a copy is written and the map stays the mod's", InputSchema: editorToolSchema(map[string]string{"path": "string"}, "path")}, brief: saveResult, apply: func(e *MapEditor, a editorToolArgs) error {
 			return e.mcpSave(func() error { return e.mcpPath(pathdialog.SaveFile, a.Path) })
 		}},
 	}
@@ -510,7 +519,7 @@ func (e *MapEditor) updateMCP() bool {
 		return false
 	}
 	m.call, m.err, m.read, m.drawn = c, nil, nil, false
-	m.args, m.brief, m.saved = editorToolArgs{}, nil, ""
+	m.args, m.brief, m.saved, m.closed = editorToolArgs{}, nil, "", nil
 	m.last = "MCP: " + c.Name
 	if l := activeFrameLog; l != nil {
 		l.mcpStart("mcp " + c.Name)
@@ -632,9 +641,12 @@ func (e *MapEditor) mcpState() map[string]any {
 		"report": report, "report_open": reportOpen, "groups": e.mcpLines(e.GroupsText()), "tree": e.mcpLines(e.TreeLines()),
 		"dropdown": e.mcpLines(e.DropdownChoices()), "catalog_open": e.catalog, "mode": e.helpScreen(),
 		"selection": e.SelectedRecords(), "selected": e.Selected(), "object_fields": fieldList,
-		"dirty": e.Dirty(), "path": path, "help": e.mcpLines(e.allHelpLines()),
+		"dirty": e.unsaved(), "path": path, "help": e.mcpLines(e.allHelpLines()),
 		"mode_help": e.mcpLines(e.helpLines()), "last_call": e.mcp.last, "window": e.window,
-		"saved": e.mcp.saved, "report_note": e.mcpDisplay(e.report.note),
+		"saved": e.mcp.saved, "report_note": e.mcpDisplay(e.report.note), "home": e.homeReport(),
+	}
+	if e.mcp.closed != nil {
+		state["closed_mod"] = e.mcp.closed
 	}
 	e.mcpWindowState(state)
 	return state

@@ -49,7 +49,7 @@ func TestEditorFrameworkElementsHaveOneBuilder(t *testing.T) {
 	files := editorElementSources(t)
 	dropdownType := regexp.MustCompile(`(?i)(dropdown|combo)`)
 	hitParts := map[string]bool{"dropdownMiss": true, "dropdownToggle": true, "dropdownRow": true, "dropdownBar": true}
-	bars := map[string]bool{"topBarLayout": true, "toolbarBar": true, "searchLayout": true}
+	bars := map[string]bool{"topBarLayout": true, "toolbarBar": true, "searchLayout": true, "homeBar": true}
 	for name, f := range files {
 		editor := strings.HasPrefix(name, "mapeditor") || strings.HasPrefix(name, "editor")
 		for _, decl := range f.Decls {
@@ -75,7 +75,7 @@ func TestEditorFrameworkElementsHaveOneBuilder(t *testing.T) {
 					switch id, _ := n.Type.(*ast.Ident); {
 					case id == nil:
 					case id.Name == "popupBar" && !bars[fn.Name.Name]:
-						t.Errorf("%s.%s builds a bar; the menu bar, toolbar and search field are the editor's bars", name, fn.Name.Name)
+						t.Errorf("%s.%s builds a bar; the menu bar, the home row, the toolbar and the search field are the editor's bars", name, fn.Name.Name)
 					case id.Name == "popupTip" && len(n.Elts) > 0 && name != "editortip.go" && name != "widgethover.go":
 						t.Errorf("%s.%s builds a tip; lay it out with layoutTip", name, fn.Name.Name)
 					}

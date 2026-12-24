@@ -36,7 +36,7 @@ func (e *MapEditor) searchLayout() popupLayout {
 		}
 		row := e.searchFieldRow()
 		bar.Groups = []popupBarGroup{{Entries: []popupBarEntry{{Edit: &row, PreferredWidth: searchFieldW}}}}
-		return popupSpec{Bar: &bar, Bounds: bounds}
+		return barSpec(bar, bounds)
 	}))
 }
 

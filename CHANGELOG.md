@@ -22,6 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
+- [BASE] In the map editor every map now has one home, a mod or its own file, and a row under the top bar names it, the last save and what is not saved. Ctrl+S saves the map and its texts, Save mod the whole mod, and a save that could not write a part shows which, why and where the copy is.
 - [BASE] A message of the mission that comes while your hero is in a shop or an inn on the map now shows at once above the page, as in the original. Before, it waited until you left.
 - [BASE] A unit struck down keeps its armour until its own turn comes, so a second blow in the same moment meets the whole of it, as in the original.
 - [ROM2] On a network map the monsters your hero killed in earlier games count from the start, so their cards are open at once. Before, every map began with the cards closed.

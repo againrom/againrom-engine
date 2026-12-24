@@ -174,8 +174,9 @@ func (e *MapEditor) mapChosen(kind pathdialog.Kind, path string) {
 	} else {
 		err = e.Open(path)
 	}
-	// A save that asks to fold the script keeps its question.
-	if err != nil && e.prompt.kind != promptScriptForm {
+	// A save that asks to fold the script keeps its question, and a refused
+	// one the window of what was not saved.
+	if err != nil && e.prompt.kind != promptScriptForm && e.prompt.kind != promptSaveResult {
 		message := e.message
 		e.cancelPopup(popPrompt)
 		e.message = message

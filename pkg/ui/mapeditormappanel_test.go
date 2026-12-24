@@ -41,8 +41,9 @@ func (p *mapPanelEdits) TestPlay() (string, error) {
 	p.plays++
 	return "playing", nil
 }
-func (p *mapPanelEdits) ModTarget() string { return "demo" }
-func (p *mapPanelEdits) SaveIntoMod() (string, error) {
+func (p *mapPanelEdits) ModTarget() string            { return "demo" }
+func (p *mapPanelEdits) SaveIntoMod() (string, error) { return p.SaveMapInMod() }
+func (p *mapPanelEdits) SaveMapInMod() (string, error) {
 	p.modSaves++
 	return "mods/demo/map.alm", nil
 }

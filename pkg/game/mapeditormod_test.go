@@ -171,6 +171,9 @@ func TestEditorModMissionOrderAndHistorySurviveMapSwitches(t *testing.T) {
 	if err := e.Open(loose); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := e.Document().Edits.(*mapInspectionEdits).AddToMod(folder); err != nil {
+		t.Fatal(err)
+	}
 	if err := e.Key("package"); err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +187,7 @@ func TestEditorModMissionOrderAndHistorySurviveMapSwitches(t *testing.T) {
 	if len(s.workspace.Project.Missions) != 2 {
 		t.Fatal("Add did not snapshot the open map")
 	}
-	if err := e.Key("saveas"); err != nil {
+	if err := e.Key("savemod"); err != nil {
 		t.Fatal(err)
 	}
 	second := s.workspace.Project.Missions[1]
@@ -369,6 +372,11 @@ func TestEditorAddOpenMapRetainsBothLanguageTreesAndItsPendingPage(t *testing.T)
 			}
 			workspacePage(t, e, "event01.txt", "Pending English")
 			s := e.Document().Edits.(*mapInspectionEdits)
+			if attached {
+				if _, err := s.AddToMod(working); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if _, err := s.SetWorkspaceField("package", "add", ""); err != nil {
 				t.Fatal(err)
 			}

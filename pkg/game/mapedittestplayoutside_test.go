@@ -3,7 +3,6 @@ package game
 import (
 	"bytes"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -13,20 +12,13 @@ import (
 	"againrom/pkg/mod"
 )
 
-// A map no file of the open mod holds plays under a made row, saved or with
-// unsaved edits, and leaves the project and the map's file as they were.
-func TestTestPlayPlaysAMapOutsideTheOpenMod(t *testing.T) {
-	f, e, spare, dir := makeMapEditor(t, "ru")
-	p := filepath.Join(t.TempDir(), "outside.alm")
-	raw := spare.model.Bytes()
-	if err := os.WriteFile(p, raw, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := e.Open(p); err != nil {
-		t.Fatal(err)
-	}
-	s := e.Document().Edits.(*mapInspectionEdits)
-	before, rows := tree(t, dir), len(s.workspace.Project.Missions)
+// A map of the mod that no mission names plays under a made row, saved or
+// with unsaved edits, and leaves the project and the map's file as they were.
+func TestTestPlayPlaysAModMapNoMissionNames(t *testing.T) {
+	f, _, s, dir := makeMapEditor(t, "ru")
+	raw := bytes.Clone(s.model.Bytes())
+	p := s.source
+	before, rows, loose := tree(t, dir), len(s.workspace.Project.Missions), s.workspace.Project.Loose
 	started := func(what string) {
 		t.Helper()
 		n := len(f.started)
@@ -39,7 +31,7 @@ func TestTestPlayPlaysAMapOutsideTheOpenMod(t *testing.T) {
 			t.Fatalf("%s: no mission in %q", what, args)
 		}
 		d := s.workspace.Project
-		if d.Selected != -1 || d.Loose != "" || len(d.Missions) != rows {
+		if d.Selected != -1 || d.Loose != loose || len(d.Missions) != rows {
 			t.Fatalf("%s changed the project: %d %q %d rows", what, d.Selected, d.Loose, len(d.Missions))
 		}
 	}
