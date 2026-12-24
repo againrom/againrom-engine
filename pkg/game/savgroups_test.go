@@ -1,6 +1,7 @@
 package game
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -154,6 +155,15 @@ func TestMissionFileGroupsReachTheDigitsInBothGames(t *testing.T) {
 		} else if got := appLeafInts(t, &state, sav.ObjectGroupPath(2)); !slices.Equal(got, []uint32{5, 1, 8}) {
 			t.Fatalf("town Group2 %v, want its members", got)
 		}
+	}
+
+	// A second-game town file binds nobody: a member takes the groups of the
+	// id his own record holds.
+	s := &CampaignSession{originalCity: &originalCitySaveState{unavailable: errors.New("second game"), loadedState: loaded},
+		Carried: []mapload.PartyMember{{ID: "hero", Digits: 1}, {ID: "companion"}, {ID: "third"}}}
+	s.loadDigits([]sav.Character{{RuntimeID: 1}, {RuntimeID: 9}, {RuntimeID: 5}})
+	if got := []uint16{s.Carried[0].Digits, s.Carried[1].Digits, s.Carried[2].Digits}; !slices.Equal(got, []uint16{1 << 2, 0, 1 << 2}) {
+		t.Fatalf("digits of a second-game town file %v", got)
 	}
 
 	nodes := secondMissionStoreNodes(4, 0, -1)

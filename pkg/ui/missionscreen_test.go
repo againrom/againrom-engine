@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/color"
+	"image/draw"
 	"slices"
 	"testing"
 
@@ -74,9 +75,27 @@ func TestCastCellIsEmptyForASelectionThatCannotCast(t *testing.T) {
 		if !ok {
 			t.Fatal("no command panel")
 		}
-		cell := commandCellRects(bar)[commandCellCast]
+		// The eight cells of the 160x80 panel (TOWN-092), written out.
+		cells := [commandPanelCellCount]image.Rectangle{
+			image.Rect(8, 7, 42, 41), image.Rect(42, 7, 76, 41), image.Rect(76, 7, 110, 41), image.Rect(110, 7, 144, 41),
+			image.Rect(8, 41, 42, 75), image.Rect(42, 41, 76, 75), image.Rect(76, 41, 110, 75), image.Rect(110, 41, 144, 75),
+		}
+		wantPanel := solidPic(160, 80, active)
+		for i, r := range cells {
+			if at := commandCellRects(bar)[i].Sub(bar.Min); at != r {
+				t.Errorf("cell %d answers the cursor at %v, want %v", i, at, r)
+			}
+			if v.commandCellEmpty(commandPanelCell(i)) {
+				draw.Draw(wantPanel, r, image.NewUniform(empty), image.Point{}, draw.Src)
+			}
+		}
+		panel := composeCommandPanel(v, bar)
+		if d := changedBounds(panel, wantPanel); !d.Empty() {
+			t.Errorf("caster %v: the panel differs from the written cells in %v", caster, d)
+		}
+		cell := cells[commandCellCast].Add(bar.Min)
 		mid := cell.Min.Add(cell.Size().Div(2))
-		got := composeCommandPanel(v, bar).RGBAAt(mid.X-bar.Min.X, mid.Y-bar.Min.Y)
+		got := panel.RGBAAt(mid.X-bar.Min.X, mid.Y-bar.Min.Y)
 		want := empty
 		if caster {
 			want = active

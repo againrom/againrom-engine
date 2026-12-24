@@ -17,6 +17,12 @@ func projectCurrentBookGraph(b *generatedDocumentBuilder, state *SnapshotSAVDocu
 	for _, e := range world.Entities() {
 		entities[e.ID] = e
 	}
+	// An actor that died in play and left the field keeps his book in his body
+	// (SAV-DEADLOAD-125); a body the file gave dead keeps its record's.
+	departed := departedActors(world)
+	for _, d := range world.OriginalDeadActors() {
+		delete(departed, d.ID)
+	}
 	incoming := savedDocumentIncoming(&b.doc)
 	type request struct {
 		actor int
@@ -37,10 +43,14 @@ func projectCurrentBookGraph(b *generatedDocumentBuilder, state *SnapshotSAVDocu
 		}
 	}
 	for _, a := range state.Actors {
-		if a.Retired {
-			continue
-		}
 		e, ok := entities[a.EntityID]
+		if a.Retired {
+			body, held := departed[a.EntityID]
+			if !held || a.ObjectIndex == 0 {
+				continue
+			}
+			e, ok = sim.Entity(*body.Body), true
+		}
 		if !ok {
 			return fmt.Errorf("current book actor %d is absent", a.EntityID)
 		}

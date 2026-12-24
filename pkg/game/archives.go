@@ -1,6 +1,7 @@
 package game
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -204,8 +205,12 @@ func OpenArchives(root string) (*Archives, error) {
 	a := &Archives{Root: root, Containers: containers, Loose: loose, art: screenart.NewLibrary(screenArtSource{containers})}
 	if match, err := DetectBase(root); err == nil {
 		a.Base = match
-		a.serveLoose(filesOf(match.Profile.GameOf()).updateListSkips)
 	}
+	if _, ok := loose.Locate(tableAddress); ok && a.Base.ID() != "" {
+		// A loose data.bin stands over the archive's (DAT-LOC-001, R2-ASSET-495).
+		containers.Overlay(tableAddress, func() ([]byte, error) { return loose.ReadFile(tableAddress) })
+	}
+	followUpdateList(containers, root)
 	return a, nil
 }
 
@@ -213,22 +218,30 @@ func OpenArchives(root string) (*Archives, error) {
 // (RES-MASK-035, R2-ENGINE-6001).
 const updateList = "update.lst"
 
-// serveLoose has the install's loose files stand for archive entries: a loose
-// data.bin over the archive's (DAT-LOC-001, R2-ASSET-495), and each entry
-// update.lst names, missing where the disk has no such file. skips passes over
-// a line that begins with no letter or digit; without it the first line that
-// begins with no printable character ends the list.
-func (a *Archives) serveLoose(skips bool) {
-	serve := func(address string) {
-		a.Containers.Overlay(address, func() ([]byte, error) { return a.Loose.ReadFile(address) })
-	}
-	if _, ok := a.Loose.Locate(tableAddress); ok {
-		serve(tableAddress)
-	}
-	list, err := a.Loose.ReadFile(updateList)
+// followUpdateList has each entry of containers that update.lst of the install
+// at root names read from the disk only, missing where the disk has no such
+// file. Every archive of an install is opened through it. Where the game's
+// updateListSkips holds, a line that begins with no letter or digit is passed
+// over; elsewhere the first line that begins with no printable character ends
+// the list. A root no profile matches has no list.
+func followUpdateList(containers *vfs.FS, root string) {
+	host, err := InstallFile(root, updateList)
 	if err != nil {
 		return
 	}
+	list, err := os.ReadFile(host)
+	if err != nil {
+		return
+	}
+	match, err := DetectBase(root)
+	if err != nil {
+		return
+	}
+	loose, err := vfs.Open(nil, []string{root})
+	if err != nil {
+		return
+	}
+	skips := filesOf(match.Profile.GameOf()).updateListSkips
 	for line := range strings.Lines(string(list)) {
 		line = strings.TrimRight(line, "\r\n")
 		switch {
@@ -237,8 +250,8 @@ func (a *Archives) serveLoose(skips bool) {
 		case !skips && (line == "" || line[0] < 0x20 || line[0] == 0x7f):
 			return
 		}
-		if _, ok := a.Containers.Locate(line); ok {
-			serve(line)
+		if _, ok := containers.Locate(line); ok {
+			containers.Overlay(line, func() ([]byte, error) { return loose.ReadFile(line) })
 		}
 	}
 }
@@ -280,11 +293,21 @@ func looseHostPath(root, rel string) string {
 // openInstallContainers opens the container filesystem over the archive rel
 // names under the install, whatever the case of its name on disk.
 func openInstallContainers(a *Archives, rel string) (*vfs.FS, error) {
-	path, err := a.InstallPath(rel)
+	return openInstallArchive(a.Root, rel)
+}
+
+// openInstallArchive is openInstallContainers for a reader that holds a root
+// alone.
+func openInstallArchive(root, rel string) (*vfs.FS, error) {
+	path, err := InstallFile(root, rel)
 	if err != nil {
 		return nil, err
 	}
-	return OpenContainers(path)
+	containers, err := OpenContainers(path)
+	if err == nil {
+		followUpdateList(containers, root)
+	}
+	return containers, err
 }
 
 // OpenGraphics opens the container filesystem over the graphics archive at path

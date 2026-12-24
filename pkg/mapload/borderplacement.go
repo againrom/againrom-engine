@@ -19,7 +19,8 @@ const (
 	RefusedOwner
 	// RefusedClass has keys no definition holds (DIV-7122).
 	RefusedClass
-	// RefusedRing stands on the border ring (TERR-PLACE-208).
+	// RefusedRing is on a map whose border ring covers every cell. On any other
+	// map a ring placement is seated on the nearest inner cell (seatCell).
 	RefusedRing
 	// RefusedRow stands above the first row a session map gives out.
 	RefusedRow
@@ -38,10 +39,10 @@ type PlacementFate struct {
 }
 
 // PlacementFates is the fate of every placement of m under table t, by the
-// original's own order: each record is tested against the ground, the
-// structures and the units placed before it (AI-1542, MOVE-394,
-// R2-ENGINE-1325). Without a table a placement has no body to test, and only
-// the owner and the ring refuse it.
+// original's own order: each record is seated inside the border ring and
+// tested there against the ground, the structures and the units placed before
+// it (AI-1542, MOVE-394, R2-ENGINE-1325). Without a table a placement has no
+// body to test, and only its owner refuses it.
 func PlacementFates(m *alm.Map, t *Table) []PlacementFate { return placementFates(m, m.Units, t) }
 
 func placementFates(m *alm.Map, units []alm.Unit, t *Table) []PlacementFate {
@@ -55,13 +56,13 @@ func placementFates(m *alm.Map, units []alm.Unit, t *Table) []PlacementFate {
 	out := make([]PlacementFate, len(units))
 	for i, u := range units {
 		cx, cy := unitCell(u)
-		x, y := int(cx), int(cy)
+		x, y, seated := seatCell(int(cx), int(cy), w, h)
 		switch {
 		case unrostered(m, u):
 			out[i].Refusal = RefusedOwner
 		case undefined(u, t):
 			out[i].Refusal = RefusedClass
-		case inBorderRing(x, y, w, h):
+		case !seated:
 			out[i].Refusal = RefusedRing
 		case sessionMap(m) && y < t.unitKeys().sessionFirstRow():
 			out[i].Refusal = RefusedRow
@@ -128,19 +129,46 @@ func placedBody(u alm.Unit, t *Table) (sim.Domain, int) {
 	return sim.DomainGround, 1
 }
 
+// seatCell is the cell the loader seats a unit of cell x,y on: a border-ring
+// coordinate goes to the nearest inner one, and the unit is tested there and
+// nowhere else (MISSION-115, MISSION-172, R2-ENGINE-2094, R2-ENGINE-2095). ok
+// is false on a map with no inner cell.
+func seatCell(x, y, w, h int) (sx, sy int, ok bool) {
+	in := playable(w, h)
+	if in.Empty() {
+		return x, y, false
+	}
+	return min(max(x, in.Min.X), in.Max.X-1), min(max(y, in.Min.Y), in.Max.Y-1), true
+}
+
+// SeatCell is the cell of m a unit authored on cell stands on (seatCell).
+func SeatCell(m *alm.Map, cell image.Point) image.Point {
+	x, y, _ := seatCell(cell.X, cell.Y, int(m.Width), int(m.Height))
+	return image.Pt(x, y)
+}
+
 // WithdrawBorderPlacements removes, in place, every placed unit the original
-// loader builds none from under table t (PlacementFates) and returns how many
-// it removed. Such a placement is no entity and takes no id, so the surviving
-// placements take consecutive ids.
+// loader builds none from under table t (PlacementFates), moves each kept one
+// of the border ring to its seat, and returns how many it removed. A removed
+// placement is no entity and takes no id, so the surviving placements take
+// consecutive ids.
 func WithdrawBorderPlacements(m *alm.Map, t *Table) int {
 	if m == nil {
 		return 0
 	}
 	fates, i := PlacementFates(m, t), -1
-	return WithdrawUnits(m, func(alm.Unit) bool {
+	n := WithdrawUnits(m, func(alm.Unit) bool {
 		i++
 		return fates[i].Refusal != Kept
 	})
+	for i := range m.Units {
+		u := &m.Units[i]
+		cx, cy := unitCell(*u)
+		if x, y, _ := seatCell(int(cx), int(cy), int(m.Width), int(m.Height)); x != int(cx) || y != int(cy) {
+			u.X, u.Y = uint32(x)<<8|u.X&0xff, uint32(y)<<8|u.Y&0xff
+		}
+	}
+	return n
 }
 
 // WithdrawUnits removes from m each placement drop selects, asked once for
@@ -206,7 +234,7 @@ func InBorderRing(m *alm.Map, x, y int) bool {
 }
 
 // Playable is the rectangle of m's cells inside the border ring: the cells a
-// unit can be placed on. It is empty on a map whose ring covers every cell.
+// unit can stand on. It is empty on a map whose ring covers every cell.
 func Playable(m *alm.Map) image.Rectangle {
 	return playable(int(m.Width), int(m.Height))
 }

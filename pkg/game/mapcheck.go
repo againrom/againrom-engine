@@ -39,14 +39,12 @@ type mapRule struct {
 
 // ruleOutcome is what a format's game does with the defect a rule finds, where
 // that differs from the first game's: Warn lowers an error to a warning; note
-// replaces the tail of the finding's text; Clamp says the game moves a unit in
-// the border band to the nearest inner cell; off is the word of why the
-// defect does not arise in the game, which keeps the rule off.
+// replaces the tail of the finding's text; off is the word of why the defect
+// does not arise in the game, which keeps the rule off.
 type ruleOutcome struct {
-	Warn  bool
-	note  string
-	Clamp bool
-	off   string
+	Warn bool
+	note string
+	off  string
 }
 
 // outcome is the row's outcome of rule id; the zero value is the first game's.
@@ -295,8 +293,6 @@ type mapCheck struct {
 	fates      []mapload.PlacementFate
 	terrainRan bool
 	terrainErr error
-	world      *sim.World
-	worldRan   bool
 
 	// globals is what the global rule reads of a mod's mission; nil skips it.
 	globals *modMapGlobals
@@ -771,62 +767,23 @@ func (c *mapCheck) structureKind() []mapHit {
 	return out
 }
 
-// builtWorld is the world the mission build makes from the map alone, made once.
-func (c *mapCheck) builtWorld() *sim.World {
-	if !c.worldRan {
-		c.worldRan = true
-		if started, err := startInspection(c.m, c.x.table, inspectionRow{}); err == nil {
-			c.world = started.world
-		}
-	}
-	return c.world
-}
-
+// unitTerrain names each unit whose seat refuses it: its own cell, or the
+// nearest inner one of a unit in the border ring.
 func (c *mapCheck) unitTerrain() []mapHit {
-	if c.x.table == nil || len(c.m.Units) == 0 {
+	if c.x.table == nil {
 		return nil
 	}
-	w := c.builtWorld()
-	if w == nil {
-		return nil
-	}
-	if c.plane == nil {
-		c.plane = mapload.Passability(c.m)
-	}
-	ents := w.Entities()
-	placed := mapload.PlacementEntities(c.m)
-	fates := c.unitFates()
 	var out []mapHit
-	for i, u := range c.m.Units {
-		cell := unitCell(u)
-		if fates[i].Refusal == mapload.RefusedGround {
-			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: cell, HasCell: true, Text: c.say("editor.check.unit.blocked", cell.X, cell.Y)})
+	for i, fate := range c.unitFates() {
+		if fate.Refusal != mapload.RefusedGround {
 			continue
 		}
-		if admissionFor(c.model, ui.KindUnit, admitCheck).verdict(c.m, cell) != cellInRing {
-			continue
+		cell := unitCell(c.m.Units[i])
+		hit := mapHit{Kind: ui.KindUnit, Index: i, Cell: cell, HasCell: true, Text: c.say("editor.check.unit.blocked", cell.X, cell.Y)}
+		if seat := mapload.SeatCell(c.m, cell); seat != cell {
+			hit.Text = c.say("editor.check.unit.blocked.ring", cell.X, cell.Y, seat.X, seat.Y)
 		}
-		if placed[i] < 0 || placed[i] >= len(ents) {
-			continue
-		}
-		ent := ents[placed[i]]
-		if !c.inside(cell) || len(c.plane) != c.width()*c.height() {
-			continue
-		}
-		// A unit in the band is tested at the nearest inner cell where the
-		// game moves it.
-		tested, moved := cell, false
-		if play := mapload.Playable(c.m); c.outcome("unit-terrain").Clamp && !play.Empty() {
-			tested, moved = image.Pt(min(max(cell.X, play.Min.X), play.Max.X-1), min(max(cell.Y, play.Min.Y), play.Max.Y-1)), true
-		}
-		if ent.Domain.BlockedBy(c.plane[tested.Y*c.width()+tested.X]) {
-			if moved {
-				out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: cell, HasCell: true,
-					Text: c.say(c.outcome("unit-terrain").note, cell.X, cell.Y, tested.X, tested.Y)})
-				continue
-			}
-			out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: cell, HasCell: true, Text: c.say("editor.check.unit.blocked.ring", cell.X, cell.Y)})
-		}
+		out = append(out, hit)
 	}
 	return out
 }

@@ -18,6 +18,7 @@ type Relief struct {
 	Step, FromEven       bool
 	Even, Low, High      int
 	Noise                bool
+	Jitter               bool
 }
 
 // DefaultRelief is the settings a random relief starts from.
@@ -47,7 +48,7 @@ func (e *ReliefError) Error() string {
 // Check refuses a setting outside what the height brush and the format take,
 // and a lower bound above its upper one.
 func (r Relief) Check() error {
-	if r.Noise {
+	if r.Noise || r.Jitter {
 		return nil
 	}
 	for _, f := range []struct {

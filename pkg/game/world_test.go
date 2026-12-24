@@ -1073,9 +1073,9 @@ func TestPerturbingTheClassCentreMovesOnlyTheSprite(t *testing.T) {
 // takes bytes. The stream is the synthetic builder the other load tests use;
 // nothing here reads a game install.
 func TestOnlyTheGameFrontEndBuildsAWorld(t *testing.T) {
-	// The last one is on the border ring, where a mission places no unit.
+	// The last one is on the border ring; a mission seats it on column 8.
 	units := []synth.ALMUnit{{X: 0x0d00, Y: 0x0880}, {X: 0x0980, Y: 0x0b00}, {X: 0x0aff, Y: 0x0800}, {X: 0x0300, Y: 0x0c80}}
-	placed := len(units) - 1
+	placed := len(units)
 	data := synth.ALM(synth.ALMOptions{Width: 24, Height: 24, Name: "Loaded", Units: units})
 
 	t.Run("the shared load path owns no world", func(t *testing.T) {

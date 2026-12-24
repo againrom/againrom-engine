@@ -327,6 +327,9 @@ type speakerWorld struct {
 	alive  func(sim.EntityID) bool
 	worn   func(sim.EntityID) data.Equipment
 	hero   missionHero
+	// key is the runtime id the live-actor map holds a unit under; nil takes
+	// the entity id.
+	key func(sim.EntityID) uint32
 	// drawn is the figure a unit is drawn in now, given its own.
 	drawn func(sim.EntityID, figureID) figureID
 	// units are the units of the map a mod's record can be bound to.
@@ -344,7 +347,7 @@ func newSpeakerCast(party []mapload.PartyMember, w *speakerWorld) speakerCast {
 	c.playerDir, c.hasPlayer = playerDirection(party)
 	if w != nil {
 		c.mapOrder = true
-		c.actors, c.alive, c.worn, c.drawn, c.units, c.picture = w.actors, w.alive, w.worn, w.drawn, w.units, w.picture
+		c.actors, c.alive, c.key, c.worn, c.drawn, c.units, c.picture = w.actors, w.alive, w.key, w.worn, w.drawn, w.units, w.picture
 		if w.hero.Absent {
 			c.playerDir, c.hasPlayer = w.hero.Dir, true
 			// The party leaves the player's character out, so no live actor is
@@ -380,8 +383,10 @@ type speakerCast struct {
 	alive func(sim.EntityID) bool
 
 	// mapOrder marks a world's cast: the candidates are met in the order of
-	// the original's live-actor map (DLG-ORDER-085, speakerBefore).
+	// the original's live-actor map (DLG-ORDER-085, speakerBefore). key is
+	// speakerWorld's.
 	mapOrder bool
+	key      func(sim.EntityID) uint32
 
 	// worn is what the world says a candidate is wearing right now.
 	worn func(sim.EntityID) data.Equipment
@@ -442,19 +447,37 @@ func (c speakerCast) resolve(rec data.NPCFace) (speakerActor, bool) {
 	var first speakerActor
 	found := false
 	for _, a := range c.actors {
-		if !a.creature && c.alive(a.id) && c.matches(rec, a) && (!found || c.mapOrder && speakerBefore(a.id, first.id)) {
+		if !a.creature && c.alive(a.id) && c.matches(rec, a) && (!found || c.mapOrder && c.before(a.id, first.id)) {
 			first, found = a, true
 		}
 	}
 	return first, found
 }
 
-// speakerBefore reports whether the original's lookup meets entity key a
-// before b: by bucket key/16 mod 17, the newest first in a bucket
-// (R2-ENGINE-5254).
-func speakerBefore(a, b sim.EntityID) bool {
+// before reports whether the lookup meets unit a before unit b, each under
+// its runtime id (MOVE-ID-016).
+func (c speakerCast) before(a, b sim.EntityID) bool {
+	if c.key == nil {
+		return speakerBefore(uint32(a), uint32(b))
+	}
+	return speakerBefore(c.key(a), c.key(b))
+}
+
+// speakerBefore reports whether the original's lookup meets key a before b:
+// by bucket key/16 mod 17, the newest first in a bucket, where the higher key
+// is taken as the newer (DLG-ORDER-085, R2-ENGINE-5254).
+func speakerBefore(a, b uint32) bool {
 	ba, bb := a/16%17, b/16%17
 	return ba < bb || ba == bb && a > b
+}
+
+// speakerKey is unit id's runtime id, or the entity id of a unit that has
+// none.
+func (mw *mapWorld) speakerKey(id sim.EntityID) uint32 {
+	if e, ok := mw.world.Entity(id); ok && e.SourceBinding.RuntimeID != 0 {
+		return e.SourceBinding.RuntimeID
+	}
+	return uint32(id)
 }
 
 // resolveNPC is resolve with the companion who joined as record npc tried
@@ -463,14 +486,14 @@ func speakerBefore(a, b sim.EntityID) bool {
 // resolve's order decides among the others.
 //
 // A record found by its number is the first actor with that NPC word, dead or
-// alive, and nobody else, in the order of speakerBefore (R2-ENGINE-5254).
+// alive, and nobody else, in the same order (R2-ENGINE-5254).
 func (c speakerCast) resolveNPC(npc int32, rec data.NPCFace) (speakerActor, bool) {
 	if rec.ByNumber {
 		// Life is not tested; a cast with no world resolves nobody.
 		var first speakerActor
 		found := false
 		for _, a := range c.actors {
-			if c.alive != nil && npc != 0 && int32(a.word) == npc && (!found || speakerBefore(a.id, first.id)) {
+			if c.alive != nil && npc != 0 && int32(a.word) == npc && (!found || c.before(a.id, first.id)) {
 				first, found = a, true
 			}
 		}

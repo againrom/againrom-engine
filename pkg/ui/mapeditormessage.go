@@ -65,7 +65,7 @@ type SpeakerCause uint8
 const (
 	SpeakerShown       SpeakerCause = iota
 	SpeakerNoMission                // the map's mission start could not be built
-	SpeakerBorder                   // the border withdraws the unit at mission start
+	SpeakerBorder                   // the mission start leaves the unit out: its cell takes no unit
 	SpeakerNoPlacement              // the placement's keys name no definition
 	SpeakerDown                     // the unit starts down or dead
 	SpeakerNoFit                    // no speaker record's terms fit the person

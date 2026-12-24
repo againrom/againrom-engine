@@ -10,7 +10,9 @@ import (
 // hill or hollow per Cells cells, a radius of SizeFrom..SizeTo cells and a
 // change of HeightFrom..HeightTo, Hollows per cent of them down, a flat step
 // or a smooth fall-off, over the present heights or an even height, within
-// Low..High, or the noise alone. The host owns the defaults and the bounds.
+// Low..High, or the noise alone: Noise a new map's, Jitter that of the
+// original editor's command over a whole map. The host owns the defaults and
+// the bounds.
 type Relief struct {
 	Cells                int
 	SizeFrom, SizeTo     int
@@ -19,6 +21,7 @@ type Relief struct {
 	Step, FromEven       bool
 	Even, Low, High      int
 	Noise                bool
+	Jitter               bool
 }
 
 // reliefFields are the window's rows, every setting of Relief: the key of
@@ -40,6 +43,7 @@ var reliefFields = [...]struct {
 	{key: "even", at: func(r *Relief) *int { return &r.Even }},
 	{key: "low", at: func(r *Relief) *int { return &r.Low }},
 	{key: "high", at: func(r *Relief) *int { return &r.High }},
+	{key: "kind", on: func(r *Relief) *bool { return &r.Jitter }, values: [2]string{"hills", "noise"}},
 }
 
 // reliefDefaultsButton is the place of the button between Apply and Cancel.

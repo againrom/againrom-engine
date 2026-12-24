@@ -8,7 +8,7 @@ import (
 
 // Bounds of a new map's sides: the original editor's dialog offers 32 to 256
 // in steps of 8 (ALM-NEWMAP-237). A side of 16 or less is border ring
-// throughout (TERR-PLACE-208), so no unit could stand on it.
+// throughout, so no unit could stand on it.
 const (
 	NewMapMinSide  = 32
 	NewMapMaxSide  = 256

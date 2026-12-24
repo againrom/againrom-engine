@@ -298,7 +298,7 @@ func (s *mapInspectionEdits) unitSpeaker(unit int) (int64, ui.SpeakerMiss) {
 // record both fit names him and not the unit.
 func (sp *editorSpeakers) heroAnswers(rec data.NPCFace, unit sim.EntityID) bool {
 	id, ok := sp.world.NextEntityID()
-	if !ok || rec.ByNumber || !speakerBefore(id, unit) {
+	if !ok || rec.ByNumber || !speakerBefore(uint32(id), uint32(unit)) {
 		return false
 	}
 	for _, k := range herokind.AudienceOrder {

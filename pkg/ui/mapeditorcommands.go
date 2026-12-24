@@ -1751,7 +1751,8 @@ func reliefArgs() []commandArg {
 	}
 	return append(args,
 		opt("shape", map[string]any{"type": "string", "enum": []string{"smooth", "step"}}),
-		opt("start", map[string]any{"type": "string", "enum": []string{"present", "even"}}))
+		opt("start", map[string]any{"type": "string", "enum": []string{"present", "even"}}),
+		opt("relief", map[string]any{"type": "string", "enum": []string{"hills", "noise"}}))
 }
 
 func (e *MapEditor) decodeRandomize(raw json.RawMessage) (wholeMap, error) {
@@ -1765,6 +1766,7 @@ func (e *MapEditor) decodeRandomize(raw json.RawMessage) (wholeMap, error) {
 		Hollows *int
 		Shape   *string
 		Start   *string
+		Relief  *string
 		Even    *int `json:"even_height"`
 		Lowest  *int
 		Highest *int
@@ -1779,7 +1781,7 @@ func (e *MapEditor) decodeRandomize(raw json.RawMessage) (wholeMap, error) {
 	if !ok {
 		return wholeMap{}, errNoEditHost
 	}
-	r, given := h.ReliefDefaults(), a.Shape != nil || a.Start != nil
+	r, given := h.ReliefDefaults(), a.Shape != nil || a.Start != nil || a.Relief != nil
 	for _, n := range []struct {
 		from *int
 		to   *int
@@ -1799,7 +1801,7 @@ func (e *MapEditor) decodeRandomize(raw json.RawMessage) (wholeMap, error) {
 		value   *string
 		off, on string
 		to      *bool
-	}{{a.Shape, "smooth", "step", &r.Step}, {a.Start, "present", "even", &r.FromEven}} {
+	}{{a.Shape, "smooth", "step", &r.Step}, {a.Start, "present", "even", &r.FromEven}, {a.Relief, "hills", "noise", &r.Jitter}} {
 		if c.value == nil {
 			continue
 		}

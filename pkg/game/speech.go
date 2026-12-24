@@ -42,7 +42,9 @@ func (b *SpeechBank) Sample(name string) (audio.Sample, bool) {
 	b.once.Do(func() {
 		file, err := cutsceneInstallPath(b.root, "speech.res")
 		if err == nil {
-			b.src, _ = vfs.OpenFileBacked([]string{file}, nil)
+			if b.src, _ = vfs.OpenFileBacked([]string{file}, nil); b.src != nil {
+				followUpdateList(b.src, b.root)
+			}
 		}
 	})
 	if b.src == nil {

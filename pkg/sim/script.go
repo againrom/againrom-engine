@@ -1586,7 +1586,7 @@ var sharedCheckOps = map[int32]checkArm{
 		// reproduced (R2-ENGINE-4150).
 		v := int32(0xff)
 		if c.HasItem {
-			if i := indexOfEntity(w.entities, c.Unit); i >= 0 && w.containerHolds(w.carried[i], c.Item) {
+			if w.scriptUnitHolds(c.Unit, c.Item) {
 				v = scriptByte(scriptDistance(e.X, e.Y, c.Args[0], c.Args[1]))
 			}
 		}
@@ -1688,7 +1688,7 @@ var itemTestCheckArm = unitCheckArm(func(w *World, c ScriptCheck, i int32, tr *S
 	// pours it out, and that pass is what changes the answer.
 	v := int32(0)
 	if c.HasItem {
-		if i := indexOfEntity(w.entities, c.Unit); i >= 0 && w.containerHolds(w.carried[i], c.Item) {
+		if w.scriptUnitHolds(c.Unit, c.Item) {
 			v = 1
 		}
 	}
@@ -1982,6 +1982,10 @@ var sharedInstantOps = map[int32]instantArm{
 		// count one higher (AC-2), and a hero holding it for the first time gains
 		// one element at the tail. A private merging add on this arm would be the
 		// one path that could leave two elements naming one code behind.
+		if b, body := w.scriptBag(in.Unit); body && in.HasUnit && in.HasItem && in.Item != 0 {
+			w.addScriptItemToBody(b, in.Item)
+			return
+		}
 		i, ok := w.scriptItemHolder(in)
 		if !ok || !w.sourceMutationReady(i) {
 			return
@@ -2017,6 +2021,10 @@ var sharedInstantOps = map[int32]instantArm{
 		// the pack's order decides among enchanted instances of one code. A code
 		// the container does not hold changes nothing. Worn places, gold and
 		// orders are untouched.
+		if b, body := w.scriptBag(in.Unit); body && in.HasUnit && in.HasItem && in.Item != 0 {
+			w.takeScriptItemFromBody(b, in.Item)
+			return
+		}
 		i, ok := w.scriptItemHolder(in)
 		if !ok {
 			return

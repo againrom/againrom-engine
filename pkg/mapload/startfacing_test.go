@@ -83,21 +83,22 @@ func TestSeededFacingsAreKeyedAndShiftNoPlacementDraw(t *testing.T) {
 	}
 }
 
-// TestOriginalStreamDrawsAFacingForAWithdrawnRingPlacement: the original
-// constructs a ring placement, drawing its facing, before the cell refusal
-// deletes it (MOVE-120, MOVE-141). The withdrawn record between two ordinary
-// ones takes the second draw; the actors after it and the drop pick follow.
-func TestOriginalStreamDrawsAFacingForAWithdrawnRingPlacement(t *testing.T) {
+// TestOriginalStreamDrawsAFacingForAWithdrawnPlacement: the original
+// constructs a placement whose cell is held, drawing its facing, before the
+// cell refusal deletes it (MOVE-120, MOVE-141). The withdrawn record between
+// two ordinary ones takes the second draw; the actors after it and the drop
+// pick follow.
+func TestOriginalStreamDrawsAFacingForAWithdrawnPlacement(t *testing.T) {
 	const state = 0x1234567
 	build := func(withdraw bool) *alm.Map {
 		m := facingMap(t)
 		ordinary := m.Units
-		x, y := cellAt(0, 20)
 		// The ordinary units are owned by slot 4, so the roster holds four
-		// Players and only the ring cell withdraws the ring placement.
+		// Players and only the held cell withdraws the second placement.
 		m.Groups = make([]alm.Group, 4)
-		ring := alm.Unit{X: x, Y: y, UnitID: 900, Owner: 4}
-		m.AuthoredUnits = []alm.Unit{ordinary[0], ring, ordinary[1]}
+		late := ordinary[0]
+		late.UnitID = 900
+		m.AuthoredUnits = []alm.Unit{ordinary[0], late, ordinary[1]}
 		m.Units = []alm.Unit{ordinary[0], ordinary[1]}
 		if !withdraw {
 			m.AuthoredUnits = m.Units

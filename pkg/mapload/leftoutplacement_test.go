@@ -28,7 +28,7 @@ func TestAMissionStartLeavesOutWhatTheOriginalLeavesOut(t *testing.T) {
 		at(18, bandTop-1, 0x43),  // its second row is water
 		at(18, southRow, 0x43),   // kept
 		at(19, southRow+1, 0x40), // on the big one's far cell
-		at(3, southRow, 0x40),    // on the border ring
+		at(3, southRow, 0x40),    // kept: seated inside the border ring, on column 8
 		at(22, 9, 0x40),          // kept: row 9 is open in the first game
 	}
 	for i := range units {
@@ -80,7 +80,7 @@ func TestAMissionStartLeavesOutWhatTheOriginalLeavesOut(t *testing.T) {
 		t.Errorf("the unit on the big one's cell: %+v", got)
 	}
 
-	want := []uint16{100, 102, 104, 106, 108, 111}
+	want := []uint16{100, 102, 104, 106, 108, 110, 111}
 	if got := mapload.WithdrawBorderPlacements(m, table); got != len(units)-len(want) {
 		t.Fatalf("%d placements left out, want %d", got, len(units)-len(want))
 	}

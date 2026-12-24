@@ -141,6 +141,32 @@ func TestDeadBodyFollowsActorIdentity(t *testing.T) {
 	}
 }
 
+// A script gives an item to a body that left the field, finds it and takes it
+// back; the item before it and the worn ones stay.
+func TestScriptReachesTheBagOfADepartedBody(t *testing.T) {
+	const code = 0x1236
+	w := deadBodyWorld(t, true)
+	Step(w, nil)
+	before := w.DeadBodies()[0]
+	run := func(op int32) {
+		w.runInstant(ScriptInstant{Op: op, HasUnit: true, Unit: 3, HasItem: true, Item: code})
+	}
+	run(ScriptInstantAddItem)
+	run(ScriptInstantAddItem)
+	if got := w.DeadBodies()[0].Carried; len(got) != 3 || got[2].Code != code || got[2].Count != 2 || !w.scriptUnitHolds(3, code) {
+		t.Fatalf("bag after two gifts %+v", got)
+	}
+	if _, err := w.MarshalBinary(); err != nil {
+		t.Fatal(err)
+	}
+	run(ScriptInstantTakeItem)
+	run(ScriptInstantTakeItem)
+	run(ScriptInstantTakeItem)
+	if got := w.DeadBodies()[0]; w.scriptUnitHolds(3, code) || !reflect.DeepEqual(got.Carried, before.Carried) || !reflect.DeepEqual(got.Worn, before.Worn) {
+		t.Fatalf("body after the takes %+v, want %+v", got, before)
+	}
+}
+
 // One dead body item moves the digest, beyond SAV bytes.
 func TestDeadBodyItemMovesHash(t *testing.T) {
 	a, b := deadBodyWorld(t, true), deadBodyWorld(t, true)

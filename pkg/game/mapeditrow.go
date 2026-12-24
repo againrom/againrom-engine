@@ -278,7 +278,6 @@ var editRows = map[alm.Format]*editRow{
 		outcomes: map[string]ruleOutcome{
 			"owner-slot":       {Warn: true, note: "editor.check.note.ownerslot"},
 			"unit-owner":       {note: "editor.check.note.unitowner"},
-			"unit-terrain":     {Clamp: true, note: "editor.check.note.unitterrain"},
 			"structure-border": {note: "editor.check.note.structureborder"},
 			// The win counter only action 4 raises is what sends victory;
 			// a defeat stays possible (R2-ENGINE-2133, Medium).

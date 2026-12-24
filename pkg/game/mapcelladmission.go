@@ -25,7 +25,7 @@ const (
 
 // cellAdmission is how one record kind on one route admits a cell. bounds
 // refuses a cell outside the map; ring a cell of the border ring, which the
-// game does not show and where it removes a placed unit (TERR-PLACE-208);
+// game does not show and moves a placed unit out of (mapload.SeatCell);
 // arms a cell that one of these ground arms closes, naming every arm that
 // closes it; domain judges a unit off the ground by its movement domain
 // instead; footprint has checkPlacement judge the record's footprint.

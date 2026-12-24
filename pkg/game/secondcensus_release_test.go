@@ -35,7 +35,7 @@ func TestReleaseSecondGameSupportCensus(t *testing.T) {
 	got := SecondTotals(census)
 	want := SecondCensusTotals{
 		Maps: 46, Started: 46, Ran: 46, Lost: 0,
-		Placements: placed, Withdrawn: 9, AuthoredHP: 296, BornFallen: 4, NoSpellMaps: 0,
+		Placements: placed, Withdrawn: 0, AuthoredHP: 296, BornFallen: 4, NoSpellMaps: 0,
 		Events: 425, NoReasonText: 2,
 		Checks: 986, Instants: 1334, Triggers: triggers, SharedNodes: 1146,
 		FixtureMaps: 0, EntryMaps: 46, WinMaps: 46, Ready: 46,

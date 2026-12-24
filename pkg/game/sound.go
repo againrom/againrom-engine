@@ -73,11 +73,7 @@ func soundBankOver(src *vfs.FS) (*SoundBank, error) {
 // openSoundArchive opens the install's sound archive at root alone, its
 // registry unread.
 func openSoundArchive(root string) (*vfs.FS, error) {
-	path, err := InstallFile(root, SfxArchive)
-	if err != nil {
-		return nil, err
-	}
-	return OpenContainers(path)
+	return openInstallArchive(root, SfxArchive)
 }
 
 // SoundBank is ui.SoundBank over OpenSounds' slot table, with a per-slot

@@ -41,13 +41,22 @@ func digitGroups(party []mapload.PartyMember, ids []sim.EntityID) (groups [ui.Se
 	return groups
 }
 
-// loadDigits gives the members the loaded town file binds the groups its
-// store lists them in; the town LOAD stores the digits (SAV-1975). A store
-// that does not read gives none.
-func (s *CampaignSession) loadDigits() {
+// loadDigits gives the members the groups the loaded town file's store lists
+// their ids in; the town LOAD stores the digits (SAV-1975, R2-SESSION-577). A
+// member's id is the one the file binds him to, or the one of his record in
+// chars, the file's party in the members' order, where the file binds nobody
+// (R2-ENGINE-6149). A store that does not read gives none.
+func (s *CampaignSession) loadDigits(chars []sav.Character) {
 	city := s.originalCity.snapshot()
 	leaves, _ := townApplicationOptions(city)
 	source, kept := sav.DocumentStateData{RootKind: 17, ValueRecords: leaves}, townRuntimeIDs(s.Carried, city).kept
+	if len(kept) == 0 && len(chars) == len(s.Carried) {
+		for i, c := range chars {
+			if c.RuntimeID != 0 {
+				kept[s.Carried[i].ID] = c.RuntimeID
+			}
+		}
+	}
 	for i := range s.Carried {
 		s.Carried[i].Digits = 0
 		id, bound := kept[s.Carried[i].ID]

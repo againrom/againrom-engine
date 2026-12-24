@@ -89,8 +89,8 @@ func (e *Editor) RandomizeTerrain(src func(n int) int, blends []GroupBlend) (boo
 // change up or down, each through the height brush's own rule (heights:
 // fall-off, clamp 0..127, row step 31). The draws per stroke are x, y,
 // radius, change, sign. The format's edge ring (Band), tiles, objects and
-// every record are not touched; r.Noise is noiseHeights instead. It reports
-// whether a byte changed.
+// every record are not touched; r.Noise is noiseHeights and r.Jitter
+// jitterHeights instead. It reports whether a byte changed.
 func (e *Editor) RandomizeHeights(src func(n int) int, r Relief) (bool, error) {
 	if src == nil {
 		return false, fmt.Errorf("mapedit: random heights need a random source")
@@ -107,6 +107,9 @@ func (e *Editor) RandomizeHeights(src func(n int) int, r Relief) (bool, error) {
 	old := append([]byte(nil), e.data[span.payloadOff:span.payloadOff+w*h]...)
 	if r.Noise {
 		return e.applyHeights(span, old, noiseHeights(src, old))
+	}
+	if r.Jitter {
+		return e.applyHeights(span, old, jitterHeights(src, old, w, h))
 	}
 	band := e.Band(PlaneHeight)
 	inside := func(next []byte, to func(byte) byte) {
@@ -148,6 +151,42 @@ func (e *Editor) applyHeights(sp span, old, next []byte) (bool, error) {
 	}
 	e.apply(ed)
 	return true, nil
+}
+
+// jitterEdge is the ring jitterHeights leaves, jitterReach how many cells up
+// and down a change bounds the row step.
+const (
+	jitterEdge  = 8
+	jitterReach = 5
+)
+
+// jitterHeights is the original editor's whole-map command (ALM-409): column
+// by column every height outside the ring takes r/2730 - 6 of a draw r below
+// 32768, a result outside 1..126 leaves the cell, and each change bounds the
+// row step in its column.
+func jitterHeights(src func(n int) int, old []byte, w, h int) []byte {
+	next := append([]byte(nil), old...)
+	for x := jitterEdge; x < w-jitterEdge; x++ {
+		for y := jitterEdge; y < h-jitterEdge; y++ {
+			i := y*w + x
+			v := int(next[i]) + draw(src, 32768)/2730 - 6
+			if v < 1 || v > alm.MaxHeight-1 {
+				continue
+			}
+			next[i] = byte(v)
+			for k := i - w; k >= max(0, i-jitterReach*w); k -= w {
+				if int(next[k+w])-int(next[k]) > rowStep {
+					next[k] = next[k+w] - rowStep
+				}
+			}
+			for k := i + w; k < len(next) && k <= i+jitterReach*w; k += w {
+				if int(next[k])-int(next[k-w]) > rowStep {
+					next[k] = next[k-w] + rowStep
+				}
+			}
+		}
+	}
+	return next
 }
 
 // noiseHeights steps every height of 7..120, edge ring included, by

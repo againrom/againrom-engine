@@ -135,11 +135,14 @@ func TestPreCreateNameTextDrawsAtItsOwnOrigin(t *testing.T) {
 
 	art := &ChargenPresentation{Layout: testGenerator(), Font: chargenTestFont()}
 	c := NewChargen(ChargenSetup{PreCreate: &ChargenPreCreate{Art: art}})
+	bare := composeChargenPage(c, chargenNone, chargenNone)
 	c.EditName("M", false)
 
 	frame := composeChargenPage(c, chargenNone, chargenNone)
-	if got := frame.RGBAAt(want.X, want.Y); got.A == 0 {
-		t.Errorf("composeChargenPage drew no ink at preCreateNameTextOrigin() = %v for a non-empty name", want)
+	// Every glyph is a full 3x5 block, so the name takes the caret's place at
+	// the origin and the caret moves one glyph on.
+	if got, ink := changedBounds(frame, bare), image.Rect(227, 321, 230, 326); got != ink {
+		t.Errorf("the name changed %v of the page, want the caret after its glyph at %v", got, ink)
 	}
 }
 

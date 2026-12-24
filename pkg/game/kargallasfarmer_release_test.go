@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"image"
+	"slices"
 	"testing"
 
 	"againrom/internal/firstgame"
@@ -10,6 +11,7 @@ import (
 	"againrom/pkg/mapload"
 	"againrom/pkg/render/camera"
 	"againrom/pkg/render/terrain"
+	"againrom/pkg/sim"
 )
 
 func ringPlacements(m *alm.Map) []image.Point {
@@ -23,9 +25,10 @@ func ringPlacements(m *alm.Map) []image.Point {
 	return out
 }
 
-// The production opener leaves no entity on the border ring of the three maps
-// that author one there (TERR-PLACE-208); the plain build is the loss control.
-func TestReleaseMissionStartRefusesBorderRingPlacements(t *testing.T) {
+// The production opener seats each unit the three maps author on the border
+// ring on the nearest inner cell (MISSION-172); the plain build is the loss
+// control.
+func TestReleaseMissionStartSeatsBorderRingPlacementsInside(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
 	f.SetDeterministicFrames(true)
@@ -79,9 +82,14 @@ func TestReleaseMissionStartRefusesBorderRingPlacements(t *testing.T) {
 					t.Errorf("entity %d (owner %d, class %d) stands on ring cell (%d,%d)", e.ID, e.Owner, e.Class, x, y)
 				}
 			}
-			if want := authored - len(tc.ring) + len(party); len(entities) != want {
-				t.Errorf("%d entities, want %d authored placements less %d ring placements plus %d party members",
-					len(entities), want, len(tc.ring), len(party))
+			if want := authored + len(party); len(entities) != want {
+				t.Errorf("%d entities, want %d: the authored placements and %d party members", len(entities), want, len(party))
+			}
+			for _, p := range tc.ring {
+				seat := mapload.SeatCell(m, p)
+				if !slices.ContainsFunc(entities, func(e sim.Entity) bool { return int(e.X) == seat.X && int(e.Y) == seat.Y }) {
+					t.Errorf("no entity stands on %v, the seat of ring cell %v", seat, p)
+				}
 			}
 		})
 	}

@@ -138,6 +138,7 @@ var screenRegistry = map[Screen]screenEntry{
 		// says what is pinned, not that the whole screen is.
 		GeometryTests: []string{
 			"TestSchoolSkillRectsMatchTheMeasuredLiterals",
+			"TestSchoolPaintsEachClassIconAtItsOwnRectangle",
 			"TestTownButtonTextRectsSplitTheWellIntoLabelThenValue",
 			"TestTownSurfaceMessageIsDrawnAtItsOwnRect",
 			"pkg/game.TestReleaseStatisticsCardFitsAtTheProductionFont",
@@ -221,6 +222,7 @@ var screenRegistry = map[Screen]screenEntry{
 			"TestMissionFramePartitionsIntoViewportAndStrip",
 			"TestMissionColumnDrawsThePanelMinimapAndControlPanelAtTheirOwnSlots",
 			"TestMissionColumnWornBoxUsesTheHookedBlit",
+			"TestCastCellIsEmptyForASelectionThatCannotCast",
 			"TestMissionCharacterPaneCornersDrawAtTheDecodedRectangles",
 			"TestMissionCharacterPaneCornersFollowTheirOwnState",
 			"TestMissionCharacterPaneTogglesBetweenFigureAndStatistics",

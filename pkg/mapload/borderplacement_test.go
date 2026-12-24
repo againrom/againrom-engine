@@ -10,8 +10,9 @@ import (
 
 func cellAt(x, y int) (fx, fy uint32) { return uint32(x) << 8, uint32(y) << 8 }
 
-// Ring placements go, first interior cells stay, survivors keep their order.
-func TestWithdrawBorderPlacementsKeepsInteriorUnitsInOrder(t *testing.T) {
+// A ring placement is seated on the nearest inner cell, an inner one stays
+// where it is, and all keep their order (MISSION-172, R2-ENGINE-2094).
+func TestWithdrawBorderPlacementsSeatsARingUnitOnTheNearestInnerCell(t *testing.T) {
 	t.Parallel()
 	const w, h = 40, 36
 	cells := [][2]int{
@@ -34,20 +35,16 @@ func TestWithdrawBorderPlacementsKeepsInteriorUnitsInOrder(t *testing.T) {
 	}
 	m := &alm.Map{Width: w, Height: h, Units: units}
 
-	if got := mapload.WithdrawBorderPlacements(m, nil); got != 6 {
-		t.Fatalf("withdrew %d placements, want 6", got)
+	if got := mapload.WithdrawBorderPlacements(m, nil); got != 0 {
+		t.Fatalf("withdrew %d placements, want none", got)
 	}
-	var ids []uint16
-	for _, u := range m.Units {
-		ids = append(ids, u.UnitID)
+	want := [][2]int{{20, 20}, {8, 20}, {8, 20}, {8, 20}, {20, 8}, {20, 8}, {w - 9, 20}, {w - 9, 20}, {20, h - 9}, {20, h - 9}, {8, h - 9}}
+	if len(m.Units) != len(want) {
+		t.Fatalf("%d units stay, want %d", len(m.Units), len(want))
 	}
-	want := []uint16{100, 103, 105, 107, 109}
-	if len(ids) != len(want) {
-		t.Fatalf("survivors %v, want %v", ids, want)
-	}
-	for i := range want {
-		if ids[i] != want[i] {
-			t.Fatalf("survivors %v, want %v", ids, want)
+	for i, u := range m.Units {
+		if got := [2]int{int(u.X >> 8), int(u.Y >> 8)}; got != want[i] || u.UnitID != uint16(100+i) {
+			t.Errorf("unit %d of cell %v stands on %v, want unit %d on %v", u.UnitID, cells[i], got, 100+i, want[i])
 		}
 	}
 	if again := mapload.WithdrawBorderPlacements(m, nil); again != 0 {

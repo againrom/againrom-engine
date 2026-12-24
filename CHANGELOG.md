@@ -292,6 +292,10 @@ modder or developer can notice gets no entry.
 - [BASE] A stronger creature that the map places without a number is now saved as itself, not as the weakest of its kind, for the original game to load.
 - [ROM1] In the town, a mouse pointer left still on a building or on the statue no longer sets its picture going again and again, as in the original.
 - [ROM1] In the tavern, the mercenaries can stand in another order at the next visit, as in the original. Before, the order never changed.
+- [BASE] A unit the map puts in the border round the map now stands on the nearest cell inside it when a mission starts. Before, it was left out: two units of mission 100 of the first game and a few of ten missions in all.
+- [BASE] When two units can speak the same dialogue page, the one that speaks is now chosen by the original's own numbers of the units.
+- [ROM2] A town save of the original now keeps the numbered groups of your party when it is loaded.
+- [BASE] A save now keeps the spells of a dead unit whose body is gone from the map.
 
 ### For map makers and modders
 
@@ -404,6 +408,10 @@ modder or developer can notice gets no entry.
 - [ROM2] A mission save now tells the original how far the computer's units look for enemies. Before, it told that they do not look at all.
 - [BASE] A map's script can raise message 0, which reads the page `event00.txt`. Before, that number showed nothing.
 - [ROM1] A script that raises message 255 shows the lost mission at once, also while a message box is open. Before, it was lost there.
+- [BASE] In the map editor the random heights window has a new row, Hills or Noise: Noise is the original editor's own command, a small random step on every cell inside the border.
+- [BASE] The map editor's check now names the cell a unit in the map's border is moved to. Before, it said the game removes the unit.
+- [BASE] A map script can now give an item to a unit whose body is long gone, find it there and take it back, as in the original.
+- [BASE] The file update.lst in the game folder now also makes sounds and speech be read from the folder.
 
 ### For developers
 

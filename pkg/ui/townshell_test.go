@@ -363,19 +363,27 @@ func TestTownSurfaceMessageIsDrawnAtItsOwnRect(t *testing.T) {
 		Message: "M",
 	}
 	frame := ComposeTownSurface(firstTavernPage(v))
+	v.Message = ""
+	bare := ComposeTownSurface(firstTavernPage(v))
+	// The glyph is one pixel at (2,3) of a cell 6 high with an advance of 3,
+	// centred in the rectangle.
+	if got, want := changedBounds(frame, bare), image.Rect(240, 463, 241, 464); got != want {
+		t.Errorf("the message changed %v of the frame, want %v", got, want)
+	}
+}
 
-	found := false
-	for y := want.Min.Y; y < want.Max.Y && !found; y++ {
-		for x := want.Min.X; x < want.Max.X; x++ {
-			if frame.RGBAAt(x, y) == townShellText {
-				found = true
-				break
+// changedBounds is the smallest rectangle that holds every pixel in which two
+// pictures of one size differ.
+func changedBounds(a, b *image.RGBA) image.Rectangle {
+	var out image.Rectangle
+	for y := a.Rect.Min.Y; y < a.Rect.Max.Y; y++ {
+		for x := a.Rect.Min.X; x < a.Rect.Max.X; x++ {
+			if a.RGBAAt(x, y) != b.RGBAAt(x, y) {
+				out = out.Union(image.Rect(x, y, x+1, y+1))
 			}
 		}
 	}
-	if !found {
-		t.Errorf("ComposeTownSurface drew no townShellText-coloured pixel inside townSurfaceMessageRect() = %v for a non-empty Message", want)
-	}
+	return out
 }
 
 // TestSchoolPaintsEachClassIconAtItsOwnRectangle draws one selected icon per
@@ -410,7 +418,11 @@ func TestSchoolPaintsEachClassIconAtItsOwnRectangle(t *testing.T) {
 		v := TownSurfaceView{Kind: TownSurfaceSchool, SchoolArt: art, SchoolClass: class,
 			Cells: cells, HoverCell: -1}
 		got := ComposeTownSurface(firstTavernPage(v))
-		mine := SchoolSkillRect(class, 2)
+		mine := [2]image.Rectangle{image.Rect(200, 248, 280, 276), image.Rect(224, 200, 252, 224)}[class]
+		cells[class*5+2].Selected = false
+		if drawn := changedBounds(got, ComposeTownSurface(firstTavernPage(v))); drawn != mine {
+			t.Fatalf("class %d selection changed %v, want %v", class, drawn, mine)
+		}
 		if c := got.RGBAAt(mine.Min.X+1, mine.Min.Y+1); c != ink {
 			t.Fatalf("class %d icon at %v = %#v, want %#v", class, mine.Min, c, ink)
 		}

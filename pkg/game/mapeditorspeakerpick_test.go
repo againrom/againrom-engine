@@ -398,11 +398,11 @@ func TestSpeakerCastIsTheGamesLiveCast(t *testing.T) {
 			t.Errorf("record 12 resolves to %v (%v), want the live man 1", a.id, ok)
 		}
 	})
-	t.Run("a withdrawn border placement", func(t *testing.T) {
+	t.Run("a border placement moved inside", func(t *testing.T) {
 		_, s := speakerPickEditorOn(t, speakerPickMapOf([]synth.ALMUnit{
 			pickUnit(image.Pt(2, 2), 3, 0, 0, 1), pickUnit(pickFighterCell, 3, 0, 0, 2)}))
-		if got, why := s.UnitSpeaker(0); why.Cause != ui.SpeakerBorder {
-			t.Errorf("the withdrawn placement is picked for record %d with cause %d, want border", got, why.Cause)
+		if got, why := s.UnitSpeaker(0); why.Cause != ui.SpeakerNotFirst || why.Record != 12 {
+			t.Errorf("the moved placement is picked for record %d with miss %+v, want record 12 showing the other", got, why)
 		}
 		if got, why := s.UnitSpeaker(1); why.Cause != ui.SpeakerShown || got != 12 {
 			t.Errorf("the placement after it is picked for record %d (cause %d), want 12", got, why.Cause)

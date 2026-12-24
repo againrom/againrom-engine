@@ -12,14 +12,14 @@ import (
 // TestReleaseOriginalStreamStartDrawsAFacingForEveryRingPlacement starts the
 // three shipped missions that hold a placement on the map's border ring (80,
 // 90, 100) on the original's stream. The original constructs each map record,
-// drawing its facing, before the cell refusal deletes a ring record
-// (MOVE-120, SESS-090, MOVE-141). An independent MSVC sequence draws once per
-// authored record in record order: the kept records take their draw as their
-// start facing and the withdrawn ones discard it, then the drop pick follows.
+// drawing its facing, before it seats it (MOVE-120, SESS-090, MOVE-141). An
+// independent MSVC sequence draws once per authored record in record order:
+// every record, the ring ones with the rest, takes its draw as its start
+// facing, then the drop pick follows.
 func TestReleaseOriginalStreamStartDrawsAFacingForEveryRingPlacement(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
-	for _, tc := range []struct{ mission, withdrawn int }{{80, 1}, {90, 1}, {100, 2}} {
+	for _, tc := range []struct{ mission, withdrawn int }{{80, 0}, {90, 0}, {100, 0}} {
 		addr, ok := MissionMap(tc.mission)
 		if !ok {
 			t.Fatalf("mission %d has no map", tc.mission)
