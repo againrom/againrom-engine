@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"againrom/pkg/crashreport"
 	"againrom/pkg/namefold"
 	"againrom/pkg/pathdialog"
 )
@@ -237,6 +238,7 @@ func (e *MapEditor) openAnyFallback(err error) {
 // window's open command, which takes a mod folder, its mod.toml or a packed
 // mod.
 func (e *MapEditor) openChosenPath(path string) {
+	crashreport.Note("in the editor %s", filepath.Base(path))
 	if ext := namefold.Host(filepath.Ext(path)); ext == ".alm" || ext == ".almx" {
 		e.mapChosen(pathdialog.OpenFile, path)
 		return

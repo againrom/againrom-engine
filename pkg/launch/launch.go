@@ -11,6 +11,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"time"
+
+	"againrom/pkg/crashreport"
 )
 
 // Program is one launch: the program file, its arguments without the program
@@ -49,7 +51,8 @@ func (p Program) Command(ctx context.Context) *exec.Cmd {
 func (p Program) Start() error { return p.StartWatched(nil) }
 
 // StartWatched is Start; failed, when given, gets the last error line of a
-// program that ends with an error while this one still runs.
+// program that ends with an error while this one still runs, and on a second
+// line the crash report it left, when it left one.
 func (p Program) StartWatched(failed func(line string)) error {
 	cmd := p.Command(context.Background())
 	var said *os.File
@@ -58,6 +61,7 @@ func (p Program) StartWatched(failed func(line string)) error {
 	}
 	if said != nil {
 		cmd.Stderr = said
+		cmd.Env = append(os.Environ(), crashreport.WatchedEnv+"=1")
 	}
 	if err := cmd.Start(); err != nil {
 		dropErrorFile(said)
@@ -66,6 +70,7 @@ func (p Program) StartWatched(failed func(line string)) error {
 	go func() {
 		err := cmd.Wait()
 		line := lastErrorLine(said)
+		report := reportFile(said)
 		dropErrorFile(said)
 		if err == nil || failed == nil {
 			return
@@ -73,9 +78,23 @@ func (p Program) StartWatched(failed func(line string)) error {
 		if line == "" {
 			line = err.Error()
 		}
+		if report != "" && crashreport.Tell(report, p.reportDirs(report)...) {
+			line += "\n" + report
+		}
 		failed(line)
 	}()
 	return nil
+}
+
+// reportDirs are the folders the crash report of p must name and not spell out.
+func (p Program) reportDirs(report string) []crashreport.Dir {
+	dirs := []crashreport.Dir{{Name: "<profile>", Path: filepath.Dir(filepath.Dir(report))}, {Name: "<program>", Path: filepath.Dir(p.Path)}}
+	for i, arg := range p.Args {
+		if arg == "-assets" && i+1 < len(p.Args) {
+			dirs = append(dirs, crashreport.Dir{Name: "<game>", Path: p.Args[i+1]})
+		}
+	}
+	return dirs
 }
 
 // Run starts p, waits at most limit for it and returns its combined output.

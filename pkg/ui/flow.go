@@ -2,8 +2,10 @@ package ui
 
 import (
 	"image"
+	"strconv"
 	"time"
 
+	"againrom/pkg/crashreport"
 	"againrom/pkg/render/terrain"
 	"againrom/pkg/render/text"
 )
@@ -870,6 +872,7 @@ func (f *flow) surfaceTransition(exit string) {
 // A SCREEN ARRIVED AT FROM ITSELF still runs its pair, which is the original's
 // own shape: the transition is what the routine does, not a diff it takes.
 func (f *flow) setScreen(s Screen) {
+	crashreport.Note("screen %s", screenName(s))
 	if s == ScreenMenu {
 		f.refreshMenuSave()
 		// The viewer outlives the main menu, so its kept tip is closed here;
@@ -1576,4 +1579,17 @@ func (f *flow) escapeTown() {
 		return
 	}
 	f.openGameMenu(ScreenTown)
+}
+
+// screenName is s as a crash report names it.
+func screenName(s Screen) string {
+	switch s {
+	case ScreenMenu:
+		return "main menu"
+	case ScreenMap:
+		return "map"
+	case ScreenTown:
+		return "town"
+	}
+	return strconv.Itoa(int(s))
 }

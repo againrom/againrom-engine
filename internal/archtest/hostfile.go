@@ -28,6 +28,8 @@ var hostFileCommands = []string{"cmd/againrom/", "cmd/starter/"}
 // HostFileEntries are the allowed shapes outside the transaction, by file and
 // shape, each with its reason. An entry that matches nothing is stale.
 var HostFileEntries = map[string]string{
+	"pkg/crashreport/crashreport.go os.OpenFile":       "diagnostic output: the crash report the runtime writes into, removed when the program ends in the ordinary way",
+	"pkg/crashreport/crashreport.go os.WriteFile":      "diagnostic output: a finished crash report rewritten without personal paths and marked as told",
 	"cmd/starter/app.go os.CreateTemp":                 "write probe: an empty temporary file is created and removed to test that the profile folder is writable; nothing is kept",
 	"pkg/game/runtimeprofile.go os.CreateTemp":         "write probe: one byte is written to a temporary file that is removed to test that the profile folder is writable; nothing is kept",
 	"pkg/game/cutscene_witness.go os.MkdirTemp":        "developer output: the cutscene witness's private input folder, removed when it ends",

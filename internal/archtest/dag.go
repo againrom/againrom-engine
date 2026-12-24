@@ -190,9 +190,12 @@ var allow = map[string][]string{
 	"pkg/ui": {"pkg/render", "pkg/render/", "pkg/audio", "pkg/video", "pkg/random", "pkg/words", "pkg/locale",
 		"pkg/ui/cursorclip",
 		"pkg/ui/systemclick", "pkg/ui/soundoutput", "pkg/ui/heldkey", "pkg/ui/widgetkit", "pkg/pathdialog", "pkg/editormcp", "pkg/intmath", "pkg/namefold", "pkg/herokind",
-		"pkg/scriptprofile", "pkg/savename", "pkg/strictjson"},
+		"pkg/scriptprofile", "pkg/savename", "pkg/strictjson", "pkg/crashreport"},
 	"pkg/savename":   {"pkg/namefold"},
 	"pkg/pathdialog": {},
+	// The crash report is a stdlib-only leaf: a program writes what is open
+	// into it and knows no screen or game.
+	"pkg/crashreport": {},
 	// The system's double-click setting is a platform leaf: it reads the
 	// operating system and knows no screen.
 	"pkg/ui/systemclick": {},
@@ -491,11 +494,11 @@ var allow = map[string][]string{
 	// nothing but a finished rules.Rules value. It is the only package that
 	// may import the interpreter, and no package below pkg/sim may reach it.
 	"pkg/modrt":   {"pkg/mod", "pkg/rules", "pkg/locale"},
-	"cmd/starter": {"pkg/base", "pkg/campaignset", "pkg/installinfo", "pkg/hostfile", "pkg/ini", "pkg/launch", "pkg/mod", "pkg/locale", "pkg/namefold", "pkg/pathdialog", "pkg/render/textfit", "pkg/ui/widgetkit", "pkg/ui/heldkey", "internal/appicon", "internal/buildinfo", "internal/toolpic"},
+	"cmd/starter": {"pkg/base", "pkg/crashreport", "pkg/campaignset", "pkg/installinfo", "pkg/hostfile", "pkg/ini", "pkg/launch", "pkg/mod", "pkg/locale", "pkg/namefold", "pkg/pathdialog", "pkg/render/textfit", "pkg/ui/widgetkit", "pkg/ui/heldkey", "internal/appicon", "internal/buildinfo", "internal/toolpic"},
 	// The one launch of a program by another (the starter's game and editor,
 	// the editor's test play) imports only the pkg/ini leaf, to read the
 	// starter's selected base for the editor.
-	"pkg/launch": {"pkg/ini"},
+	"pkg/launch": {"pkg/ini", "pkg/crashreport"},
 }
 
 // Violation names one rejected edge.

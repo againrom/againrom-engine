@@ -270,6 +270,11 @@ AgainROM aims to play as the original does. A player notices these differences:
 When you report a problem, say which game and release you use (English or
 Russian), what you did, and attach the save if the problem is in one.
 
+If the game, the map editor or the starter stops because of an internal fault,
+a text report stays in the `crashes` folder beside your saves; attach it to your
+report. The starter names the file and opens its folder, and a game started
+without the starter says where it is at the next start.
+
 Requests about pirated copies of the game are closed without reply.
 
 ## Building from source

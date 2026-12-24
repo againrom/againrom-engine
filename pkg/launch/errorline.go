@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"againrom/pkg/crashreport"
 )
 
 // errorFileName is the pattern of the files a watched program writes its
@@ -35,6 +37,21 @@ func dropErrorFile(f *os.File) {
 	}
 }
 
+// reportFile is the crash report the program named at the head of f.
+func reportFile(f *os.File) string {
+	if f == nil {
+		return ""
+	}
+	head := make([]byte, errorTail)
+	n, _ := f.ReadAt(head, 0)
+	_, after, found := strings.Cut(string(head[:n]), crashreport.Marker)
+	if !found {
+		return ""
+	}
+	name, _, _ := strings.Cut(after, "\n")
+	return strings.TrimSpace(name)
+}
+
 // lastErrorLine is what f says the program ended on: the head of a crash,
 // else the last line that holds text.
 func lastErrorLine(f *os.File) string {
@@ -53,7 +70,7 @@ func lastErrorLine(f *os.File) string {
 		if strings.HasPrefix(line, "panic: ") || strings.HasPrefix(line, "fatal error: ") {
 			return line
 		}
-		if line != "" {
+		if line != "" && !strings.HasPrefix(line, crashreport.Marker) {
 			last = line
 		}
 	}

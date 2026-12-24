@@ -99,6 +99,7 @@ import (
 	"againrom/internal/appicon"
 	"againrom/internal/buildinfo"
 	"againrom/pkg/base"
+	"againrom/pkg/crashreport"
 	"againrom/pkg/data"
 	"againrom/pkg/editorapp"
 	"againrom/pkg/game"
@@ -226,7 +227,41 @@ func skillSlot(name string) (int32, bool) {
 }
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
+	report := openCrashReport(os.Args[1:], os.Stderr)
+	code := run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr)
+	report.Close()
+	os.Exit(code)
+}
+
+// openCrashReport starts the crash report of this launch in its player
+// profile. A launch that only reads and prints keeps none, and one whose
+// profile cannot be written runs without it.
+func openCrashReport(args []string, stderr io.Writer) *crashreport.Report {
+	o, err := parse(args)
+	if err != nil || o.version || o.check || o.mediaCheck || o.dumpBase != "" || o.packMod != "" {
+		return nil
+	}
+	executable, _ := os.Executable()
+	userConfigDir, _ := os.UserConfigDir()
+	saves, name := o.saves, "game"
+	if o.editor {
+		saves, name = "", "map editor"
+	}
+	profile, folder, err := game.CrashFolder(saves, executable, userConfigDir)
+	if err != nil {
+		return nil
+	}
+	report, err := crashreport.Open(folder, name, versionLine(), crashDirs(profile.Directory, "")...)
+	if err == nil && os.Getenv(crashreport.WatchedEnv) != "" {
+		fmt.Fprintln(stderr, crashreport.Marker+report.Path())
+	}
+	return report
+}
+
+// crashDirs are the folders a crash report names and does not spell out.
+func crashDirs(profile, root string) []crashreport.Dir {
+	executable, _ := os.Executable()
+	return []crashreport.Dir{{Name: "<profile>", Path: profile}, {Name: "<game>", Path: root}, {Name: "<program>", Path: filepath.Dir(executable)}}
 }
 
 // desktop is the window system a normal launch ends in: the call that gives the
@@ -819,6 +854,10 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		fmt.Fprintln(stderr, "againrom:", err)
 		return 1
 	}
+	crashreport.Note("game %s", front.Base().Profile.ID)
+	for _, m := range modRun.Ordered {
+		crashreport.Note("mod %s %s", m.Manifest.ID, m.Manifest.Version)
+	}
 	var applied []string
 	if len(mods) > 0 {
 		if err := front.SetMods(modRun.Rules, modRun.Set, o.modsAcceptUnmarked); err != nil {
@@ -1011,6 +1050,11 @@ func runWithProfilePaths(args []string, getenv func(string) string, stdout, stde
 		}
 	}
 
+	if profile.Directory != "" {
+		if path := crashreport.Untold(filepath.Join(profile.Directory, crashreport.Folder), crashDirs(profile.Directory, root)...); path != "" {
+			app.SetCrashNotice(path)
+		}
+	}
 	gameWindowIcon()
 	if err := desktop.run(app); err != nil {
 		fmt.Fprintln(stderr, "againrom:", err)

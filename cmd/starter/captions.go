@@ -129,6 +129,8 @@ const (
 	cCannotStart        captionID = "cannot-start"
 	cStarted            captionID = "started"
 	cGameFailed         captionID = "game-failed"
+	cCrashReport        captionID = "crash-report"
+	cOpenFolder         captionID = "open-folder"
 	cCannotCheck        captionID = "cannot-check"
 	cRunningCheck       captionID = "running-check"
 	cEditorNotFound     captionID = "editor-not-found"
@@ -321,6 +323,8 @@ var captionRows = []captionRow{
 	row(cCannotStart, "cannot start %s: %v", "не удалось запустить %s: %v", ""),
 	row(cStarted, "started %s", "запущено: %s", ""),
 	row(cGameFailed, "the program ended with an error: %s", "программа закрылась с ошибкой: %s", ""),
+	row(cCrashReport, "crash report %s in the folder", "отчет о сбое %s в папке", ""),
+	row(cOpenFolder, "Open folder", "Открыть папку", ""),
 	row(cCannotCheck, "cannot check: %v", "не удалось проверить: %v", ""),
 	row(cRunningCheck, "running %s -check ...", "выполняется %s -check ...", ""),
 	row(cEditorNotFound, "map editor not found: %s", "редактор карт не найден: %s", ""),

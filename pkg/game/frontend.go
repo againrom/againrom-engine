@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"againrom/pkg/audio"
+	"againrom/pkg/crashreport"
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/textinput"
@@ -1555,6 +1556,8 @@ func (f *FrontEnd) requestOpener(req missionRequest) ui.MapOpener {
 	n := req.n
 	return func() (*ui.Viewer, ui.MapTick, ui.MapOrder, ui.MapCadence, ui.MapAffect, ui.MapAdvance, ui.MapAttack, ui.MapGrab, ui.MapStance, ui.MapMarch, error) {
 		request := req
+		address, _ := MissionMap(n)
+		crashreport.Note("mission %d, map %s", n, address)
 		previousGuest := f.missionIdentity(n).record
 		if err := request.fill.seatParty(&request); err != nil {
 			return nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, err

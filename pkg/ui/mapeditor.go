@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"againrom/pkg/crashreport"
 	"againrom/pkg/ui/widgetkit"
 	"fmt"
 	"image"
@@ -1589,6 +1590,7 @@ type frameGuard struct {
 func (g *frameGuard) catch(r any) {
 	if r != nil && g.failure == nil {
 		stack := debug.Stack()
+		crashreport.Fault(r, stack)
 		saved := ""
 		if g.rescue != nil {
 			func() {

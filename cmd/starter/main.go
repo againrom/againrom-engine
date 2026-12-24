@@ -61,6 +61,7 @@ import (
 	"time"
 
 	"againrom/internal/toolpic"
+	"againrom/pkg/crashreport"
 	"againrom/pkg/installinfo"
 	"againrom/pkg/launch"
 )
@@ -109,16 +110,49 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if *shot != "" {
 		d.async = func(f func()) { f() }
 	}
+	var report *crashreport.Report
+	if *shot == "" {
+		report = openCrashReport(self)
+	}
 	a := newApp(*iniPath, self, runtime.GOOS, program.Version(), d)
 	if *shot != "" {
 		a.poll()
 		return writeScreenshot(a, *shot, stderr)
 	}
-	if err := runWindow(a); err != nil {
+	err = runWindow(a)
+	report.Close()
+	if err != nil {
 		fmt.Fprintln(stderr, "starter:", err)
 		return 1
 	}
 	return 0
+}
+
+// openCrashReport starts the starter's crash report beside the profile's
+// saves: in the folder AGAINROM_PROFILE names, else beside this program, and
+// in its Againrom folder when the program stands inside an install. A folder
+// that cannot be written gives way to the user configuration directory's.
+func openCrashReport(self string) *crashreport.Report {
+	selfDir := filepath.Dir(self)
+	profile := os.Getenv("AGAINROM_PROFILE")
+	if profile == "" {
+		profile = selfDir
+		if installinfo.Inspect(selfDir).Valid() {
+			profile = filepath.Join(selfDir, "Againrom")
+		}
+	}
+	profiles := []string{profile}
+	if config, err := os.UserConfigDir(); err == nil {
+		profiles = append(profiles, filepath.Join(config, "Againrom"))
+	}
+	for _, dir := range profiles {
+		report, err := crashreport.Open(filepath.Join(dir, crashreport.Folder), "starter", versionLine(),
+			crashreport.Dir{Name: "<profile>", Path: dir}, crashreport.Dir{Name: "<program>", Path: selfDir})
+		if err == nil {
+			return report
+		}
+	}
+	return nil
 }
 
 func writeScreenshot(a *app, path string, stderr io.Writer) int {

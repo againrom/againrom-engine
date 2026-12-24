@@ -355,7 +355,7 @@ func TestUITierAllowanceIsPinned(t *testing.T) {
 	want := []string{"pkg/render", "pkg/render/", "pkg/audio", "pkg/video", "pkg/random", "pkg/words", "pkg/locale",
 		"pkg/ui/cursorclip",
 		"pkg/ui/systemclick", "pkg/ui/soundoutput", "pkg/ui/heldkey", "pkg/ui/widgetkit", "pkg/pathdialog", "pkg/editormcp", "pkg/intmath", "pkg/namefold", "pkg/herokind",
-		"pkg/scriptprofile", "pkg/savename", "pkg/strictjson"}
+		"pkg/scriptprofile", "pkg/savename", "pkg/strictjson", "pkg/crashreport"}
 
 	got, registered := allow["pkg/ui"]
 	if !registered {

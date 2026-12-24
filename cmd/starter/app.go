@@ -99,6 +99,7 @@ const (
 	aSettingUp    // raise it by one within its bounds
 	aSettingReset
 	aMapEditor
+	aOpenReport
 	aChooseBase
 	aChooseMods
 	aSettingsOpen
@@ -216,6 +217,9 @@ type app struct {
 	status    string
 	statusBad bool
 	output    []string
+	// report is the crash report of the program that ended last, when the
+	// output box names one.
+	report string
 
 	starterVersion string
 	gameVersion    string // what "againrom -version" printed, or "unknown"
@@ -933,6 +937,9 @@ func (a *app) layout() []item {
 		}
 	}
 	box, lines := a.outputBox()
+	if a.report != "" && len(a.output) != 0 {
+		button(rect(box.Max.X-150, box.Min.Y, 146, 22), a.t(cOpenFolder), action{kind: aOpenReport})
+	}
 	for k, line := range a.output {
 		if k == lines {
 			break
@@ -1146,6 +1153,8 @@ func (a *app) apply(act action) {
 		a.save()
 	case aMapEditor:
 		a.openMapEditor()
+	case aOpenReport:
+		a.openReportFolder()
 	case aSettingsOpen:
 		a.setView(viewSettings)
 	case aSettingsClose:
@@ -1457,6 +1466,23 @@ func (a *app) start(mission string) {
 // the starter started.
 func (a *app) gameFailed(line string) { a.results <- result{kind: "failed", output: line} }
 
+// showFailure says what a started program ended on and, when it left a crash
+// report, names the file under the status line and offers its folder.
+func (a *app) showFailure(output string) {
+	line, report, _ := strings.Cut(output, "\n")
+	a.fail(cGameFailed, line)
+	a.report = report
+	if report != "" {
+		a.output = []string{a.t(cCrashReport, filepath.Base(report)), filepath.Dir(report)}
+	}
+}
+
+func (a *app) openReportFolder() {
+	if err := launch.OpenFolder(a.goos, filepath.Dir(a.report)); err != nil {
+		a.fail(cCannotStart, filepath.Dir(a.report), err)
+	}
+}
+
 func (a *app) check() {
 	exe, args, err := a.launchPlan(true, "")
 	if err != nil {
@@ -1464,7 +1490,7 @@ func (a *app) check() {
 		return
 	}
 	a.ok(cRunningCheck, filepath.Base(exe))
-	a.output = nil
+	a.output, a.report = nil, ""
 	a.deps.async(func() {
 		out, err := a.deps.run(exe, args)
 		a.results <- result{kind: "check", output: out, err: err}
@@ -1528,7 +1554,7 @@ func (a *app) openMapEditor() {
 		return
 	}
 	a.ok(cCheckingEditor, filepath.Base(exe), a.s.LastBase)
-	a.output = nil
+	a.output, a.report = nil, ""
 	a.deps.async(func() {
 		out, err := a.deps.run(exe, check)
 		a.results <- result{kind: "editor", output: out, err: err, launch: append([]string{exe}, args...)}
@@ -1539,7 +1565,7 @@ func (a *app) openMapEditor() {
 func (a *app) startMapEditor(r result) {
 	exe := r.launch[0]
 	if r.err != nil {
-		a.output = outputOf(r.output)
+		a.output, a.report = outputOf(r.output), ""
 		a.fail(cEditorCannotOpen, r.err)
 		return
 	}
@@ -1586,7 +1612,7 @@ func (a *app) poll() {
 				}
 				a.setGameVersion(strings.TrimSpace(r.output))
 			case "check":
-				a.output = outputOf(r.output)
+				a.output, a.report = outputOf(r.output), ""
 				if r.err != nil {
 					a.fail(cCheckFailed, r.err)
 				} else {
@@ -1596,7 +1622,7 @@ func (a *app) poll() {
 			case "editor":
 				a.startMapEditor(r)
 			case "failed":
-				a.fail(cGameFailed, r.output)
+				a.showFailure(r.output)
 			}
 		default:
 			return

@@ -144,6 +144,8 @@
 "media.history_failed" = "Не удалось сохранить список роликов."
 
 # Main menu notice of a sound device that did not open; %s is the reason.
+"crash.title" = "Прошлый запуск прерван"
+"crash.line" = "Один из прошлых запусков прерван внутренней ошибкой. Отчет о ней: файл %s в папке %s"
 "sound.fault.title" = "Нет звука"
 "sound.fault.line" = "Звуковое устройство не открылось: %s. Игра идет без звука."
 "sound.fault.none" = "звуковое устройство не найдено"
