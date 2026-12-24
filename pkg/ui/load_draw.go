@@ -406,7 +406,9 @@ func (a *App) pageRowText(v pageView, row, width int) string {
 func (a *App) drawPageList(pix *image.RGBA, font *text.Font, v pageView, rowText listRowText) {
 	pointer, pointerOK := a.pointerFrame()
 	pointerOK = pointerOK && v.ui.mismatch == nil && !v.ui.connect.open() && !v.asking() && !v.ui.renaming
-	drawListBox(pix, font, a.media.scroll, a.pageListBox(v), v.list, rowText, pointer, pointerOK)
+	box := a.pageListBox(v)
+	box.Unlit = !v.listFocus()
+	drawListBox(pix, font, a.media.scroll, box, v.list, rowText, pointer, pointerOK)
 }
 
 // drawPageMessage wraps the refusal or detail below the list.

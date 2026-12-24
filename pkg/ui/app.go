@@ -3460,11 +3460,9 @@ func (a *App) gameMenuButtonAt(in appInput) (int, bool) {
 // stepDocuments drives the campaign documents panel: hover, press and the
 // three controls (MENU-DOC-009).
 //
-// THE PRESS IS LATCHED because this snapshot carries the primary button's two
-// EDGES and no level (appInput's own fields). A control is taken on the
-// RELEASE that lands on the control the press began on, which is this
-// package's own rule everywhere else a button is clicked, and it is what makes
-// a press dragged off a control cancel rather than fire.
+// A control acts on the RELEASE over it, wherever on the panel the press was
+// (R2-ENGINE-6354). The latch keeps the press alone, so the release of a
+// press made before the panel opened does nothing.
 //
 // A POINTER OUTSIDE THE FRAME clears the hover and keeps the press: the
 // letterbox is not a control, and a player whose pointer crossed the black
@@ -3487,17 +3485,16 @@ func (a *App) stepDocuments(in appInput) {
 	}
 	p.hover = control
 	if in.PrimaryPressed {
-		p.press.Press(control, control != docNoControl)
+		p.press.Press(1, true)
 	}
 	if !in.PrimaryReleased {
 		return
 	}
-	pressed, activated := p.press.Release(control, control != docNoControl)
-	if !activated {
+	if _, held := p.press.Release(1, true); !held || control == docNoControl {
 		return
 	}
 	a.playUISound(UISoundCommonControl)
-	switch pressed {
+	switch control {
 	case docControlLeft:
 		p.step(-1)
 	case docControlRight:

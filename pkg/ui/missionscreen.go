@@ -29,9 +29,6 @@ type MissionScreen struct {
 	// ClampedGold holds the amount of Drop Gold in 0 to the purse
 	// (R2-ENGINE-5550); off, it follows the first game's scan (MENU-391).
 	ClampedGold bool
-	// StillNumerals keeps a damage figure at its place beside the unit
-	// (R2-ENGINE-5745); off, it rises and drifts aside (ANIM-NUM-020).
-	StillNumerals bool
 	// UnitInManyGroups lets Ctrl+Shift+digit add a group to a unit
 	// (R2-ENGINE-6021); off, a unit holds one group (SAV-1487).
 	UnitInManyGroups bool

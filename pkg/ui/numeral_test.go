@@ -744,7 +744,7 @@ func TestTheNumeralKeyDoesNothingOffTheMapScreen(t *testing.T) {
 }
 
 // A figure takes the owner's palette colour and starts off by the struck
-// unit's class size (ANIM-329, R2-ENGINE-5745); the second game's stays there.
+// unit's class size (ANIM-329, R2-ENGINE-5745), then rises (R2-ENGINE-6351).
 func TestAFigureTakesThePaletteAndTheClassSize(t *testing.T) {
 	v := numeralViewer(t)
 	paint := &MinimapPaint{}
@@ -771,11 +771,9 @@ func TestAFigureTakesThePaletteAndTheClassSize(t *testing.T) {
 	if ramp[15] != n.colour {
 		t.Errorf("level 15 = %v, want the colour %v", ramp[15], n.colour)
 	}
-	v.missionScreen.StillNumerals = true
-	v.receiveDamageNumeral(soundEntityOf(u), 2, 5, at0)
 	v.numeralTick -= 3
 	v.driftNumerals()
-	if flies, still := v.numerals[0].off, v.numerals[1].off; flies != image.Pt(-35, -102) || still != image.Pt(-32, -96) {
-		t.Errorf("after 3 ticks the first game's figure is at %v and the second's at %v", flies, still)
+	if got := v.numerals[0].off; got != image.Pt(-35, -102) {
+		t.Errorf("after 3 ticks the figure is at %v, want (-35,-102)", got)
 	}
 }

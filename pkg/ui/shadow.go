@@ -73,6 +73,20 @@ func (v *Viewer) shadowDraws() []shadowDraw {
 		})
 	}
 
+	// The soft edge of an object or a structure casts too, at the smaller
+	// level, while Smoothing is on (TERR-STRUCT-103, R2-ENGINE-6120,
+	// R2-ENGINE-6350).
+	edge := func(at image.Point, f *terrain.StaticFrame, mirror bool, order artOrder) {
+		b := f.Boundary
+		if b == nil || !v.graphics.Smoothing || b.Width <= 0 || b.Height <= 0 {
+			return
+		}
+		dx, dy := pairShift(staticScreenRect{Frame: f}, b)
+		at = at.Add(image.Pt(dx, dy))
+		submit(image.Rectangle{Min: at, Max: at.Add(image.Pt(b.Width, b.Height))}, b,
+			float32(terrain.ShadowLevel(sun, terrain.ShadowUnit))/16, mirror, slope, order)
+	}
+
 	if v.showStaticArt {
 		alpha := float32(terrain.ShadowLevel(sun, terrain.ShadowObject)) / 16
 		originY := 0
@@ -84,8 +98,9 @@ func (v *Viewer) shadowDraws() []shadowDraw {
 			if !ok || shadow.Frame.Width <= 0 || shadow.Frame.Height <= 0 {
 				continue
 			}
-			submit(shadow.Rect(), shadow.Frame, alpha, shadow.Mirror, slope,
-				artOrder{phase: artMainCell, cell: p.Cell, rank: 4, index: i})
+			order := artOrder{phase: artMainCell, cell: p.Cell, rank: 4, index: i}
+			submit(shadow.Rect(), shadow.Frame, alpha, shadow.Mirror, slope, order)
+			edge(shadow.TopLeft, shadow.Frame, shadow.Mirror, order)
 		}
 	}
 
@@ -96,8 +111,9 @@ func (v *Viewer) shadowDraws() []shadowDraw {
 			if !ok || shadow.Frame.Width <= 0 || shadow.Frame.Height <= 0 {
 				continue
 			}
-			submit(shadow.Rect(), shadow.Frame, alpha, false, slope,
-				artOrder{phase: artStructureShadow, cell: p.Cell, index: i})
+			order := artOrder{phase: artStructureShadow, cell: p.Cell, index: i}
+			submit(shadow.Rect(), shadow.Frame, alpha, false, slope, order)
+			edge(shadow.TopLeft, shadow.Frame, false, order)
 		}
 	}
 

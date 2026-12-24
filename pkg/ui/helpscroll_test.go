@@ -220,6 +220,29 @@ func TestHelpBarHeldArrowRepeats(t *testing.T) {
 	}
 }
 
+// The button held on the text moves it a line per repeat, down in its lower
+// half and up in its upper half; the press itself moves nothing (MENU-545).
+func TestHelpTextHeldButtonScrolls(t *testing.T) {
+	a, v, now := helpScaledApp(t, 1280, 960)
+	r := v.noticeLayout().Text
+	scrolls := func() int { first, _ := v.HelpScroll(); return first }
+	hold := func(y, repeats int) {
+		x, wy := helpWindowPoint(t, v, image.Pt((r.Min.X+r.Max.X)/2, y))
+		a.step(helpPressAt(x, wy), now)
+		for i := 0; i < chargenRepeatDelayTicks+(repeats-1)*chargenRepeatIntervalTicks; i++ {
+			a.step(helpDown(x, wy), now)		}
+		a.step(appInput{CursorX: x, CursorY: wy, PrimaryReleased: true}, now)
+	}
+	hold(r.Max.Y-8, 4) // the first repeat finds the current line
+	if scrolls() != 3 {
+		t.Fatalf("four repeats in the lower half: scroll %d, want 3", scrolls())
+	}
+	hold(r.Min.Y+8, 2)
+	if scrolls() != 1 || !v.HelpOpen() {
+		t.Fatalf("two repeats in the upper half: scroll %d, want 1", scrolls())
+	}
+}
+
 // Holding the track repeats a page at a time and stops under the thumb.
 func TestHelpBarHeldTrackRepeatsToTheThumb(t *testing.T) {
 	a, v, now := helpScaledApp(t, 0, 0)

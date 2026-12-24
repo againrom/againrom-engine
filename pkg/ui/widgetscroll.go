@@ -336,6 +336,18 @@ func (s *scrollBarInput) drive(o *scrollOwner, p image.Point, ok bool, in appInp
 // active reports whether the bar owns the held button.
 func (s scrollBarInput) active() bool { return s.held != barNone || s.drag || s.away }
 
+// holdText is the button held on the text r beside the bar: at each repeat a
+// line down below r's middle, else a line up (MENU-545, R2-ENGINE-6410). on
+// reports the pointer over r.
+func (s *scrollBarInput) holdText(r image.Rectangle, p image.Point, ok bool, in appInput) (up, down, on bool) {
+	on = ok && controlLayout{{rect: r}}.holds(0, p)
+	if s.active() || !s.repeat.tick(in) || !on {
+		return false, false, on
+	}
+	down = p.Y > (r.Min.Y+r.Max.Y)/2
+	return !down, down, on
+}
+
 // reset drops the held gesture.
 func (s *scrollBarInput) reset() { *s = scrollBarInput{} }
 
@@ -367,6 +379,9 @@ type listBox struct {
 	// NoSelect draws every row unselected and binds the bar to the top row
 	// rather than the selection (a scrolling log such as chat).
 	NoSelect bool
+	// Unlit is a list without the focus: the bar marks its selected row, whose
+	// text is not gold (SESS-296, R2-ENGINE-6408).
+	Unlit bool
 	// ColumnsFromRow places columns after the first from the full row and
 	// fits the last one to the row's edge; otherwise they follow the text.
 	ColumnsFromRow bool
@@ -507,6 +522,7 @@ func listOwner(l listBox, m *Picker) scrollOwner {
 var (
 	listRowInk      = townShellText
 	listSelectedInk = loadSelectedText
+	listUnlitInk    = color.RGBA{255, 255, 255, 255}
 	listSelectFill  = color.RGBA{0, 7, 6, 220}
 	listSelectEdge  = color.RGBA{57, 77, 65, 255}
 	listSelectDark  = color.RGBA{9, 7, 8, 255}
@@ -600,6 +616,9 @@ func drawListBox(dst *image.RGBA, f *text.Font, frames []*image.RGBA, l listBox,
 			}
 			if !l.NoSelect && top+i == m.Selection() {
 				ink = listSelectedInk
+				if l.Unlit {
+					ink = listUnlitInk
+				}
 				if l.Look != nil {
 					draw.Draw(dst, r, &image.Uniform{C: l.Look.Fill}, image.Point{}, draw.Src)
 					ink = l.Look.Selected

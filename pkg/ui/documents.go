@@ -179,17 +179,17 @@ type documentPanel struct {
 	// kept is each element's offset while another one is shown (MENU-346).
 	kept []int
 
-	// hover and press are which control the pointer is over and which one a
-	// held press began on, or docNoControl. They select the bitmap state and
-	// nothing else.
+	// hover is the control under the pointer, or docNoControl; press holds
+	// while the button pressed on this panel is down, wherever it went down.
 	hover int
 	press buttonLatch
 }
 
-// pressed is the control the press latched, or docNoControl.
+// pressed is the control drawn pressed: the one under the pointer while the
+// button is down (R2-ENGINE-6354), or docNoControl.
 func (p *documentPanel) pressed() int {
-	if c, ok := p.press.Latched(); ok {
-		return c
+	if p.press.Holds() {
+		return p.hover
 	}
 	return docNoControl
 }

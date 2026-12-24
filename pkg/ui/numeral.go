@@ -21,9 +21,9 @@ import (
 // hanging about for longer. That consequence is the decode's, not ours.
 const DamageNumeralLife = time.Second
 
-// The drift, per tick of the ambient animation clock (ANIM-NUM-020, High): two
-// up, one sideways. The vertical step is unconditional; the horizontal one takes
-// the ownership sign below, so a figure travels DIAGONALLY.
+// The drift, per tick of the ambient animation clock (ANIM-NUM-020,
+// R2-ENGINE-6351): two up, one sideways. The vertical step is unconditional;
+// the horizontal one takes the ownership sign below.
 const (
 	damageNumeralRise  = 2
 	damageNumeralDrift = 1
@@ -74,7 +74,6 @@ type damageNumeral struct {
 	born   time.Time
 	off    image.Point
 	drift  int
-	rise   int
 	colour color.RGBA
 	pic    *image.RGBA
 	blit   *image.RGBA
@@ -109,24 +108,18 @@ func (v *Viewer) ToggleDamageNumerals() bool {
 	return v.numeralsOn()
 }
 
-// numeralLook is how one game draws a damage figure over a unit.
+// numeralLook is how a damage figure over a unit is drawn.
 type numeralLook struct {
-	font        *text.Font
-	shadow      color.RGBA
-	ramp        func(color.RGBA) text.Ramp
-	rise, drift int // the flight, a tick of the animation clock
+	font   *text.Font
+	shadow color.RGBA
+	ramp   func(color.RGBA) text.Ramp
 }
 
-// numeralLook is the one place the game's look of a damage figure is chosen:
-// both games draw it in the label font over the message shadow, in the
-// owner's palette through its ramp (ANIM-501, R2-ENGINE-5745); only the first
-// game's flies.
+// numeralLook is the one place the look of a damage figure is chosen: both
+// games draw it in the label font over the message shadow, in the owner's
+// palette through its ramp (ANIM-501, R2-ENGINE-5745).
 func (v *Viewer) numeralLook() numeralLook {
-	look := numeralLook{font: v.unitLabelFont(), shadow: messageShadowColor, ramp: numeralRamp}
-	if !v.missionScreen.StillNumerals {
-		look.rise, look.drift = damageNumeralRise, damageNumeralDrift
-	}
-	return look
+	return numeralLook{font: v.unitLabelFont(), shadow: messageShadowColor, ramp: numeralRamp}
 }
 
 // receiveDamageNumeral consumes a causal message, never a snapshot decrease.
@@ -160,8 +153,8 @@ func (v *Viewer) receiveDamageNumeral(e soundEntity, tick uint64, damage int, no
 	}
 	v.numerals = append(v.numerals, damageNumeral{
 		victim: e.ID, tick: tick, damage: damage, born: now,
-		off:   image.Pt(side*(damageNumeralOffsetX*scale+age*look.drift), -damageNumeralOffsetY*scale-age*look.rise),
-		drift: side * look.drift, rise: look.rise, colour: colour, pic: pic, blit: blit, calls: calls,
+		off:   image.Pt(side*(damageNumeralOffsetX*scale+age*damageNumeralDrift), -damageNumeralOffsetY*scale-age*damageNumeralRise),
+		drift: side * damageNumeralDrift, colour: colour, pic: pic, blit: blit, calls: calls,
 	})
 }
 
@@ -214,7 +207,7 @@ func (v *Viewer) driftNumerals() {
 	}
 	for i := range v.numerals {
 		v.numerals[i].off.X += steps * v.numerals[i].drift
-		v.numerals[i].off.Y -= steps * v.numerals[i].rise
+		v.numerals[i].off.Y -= steps * damageNumeralRise
 	}
 }
 

@@ -75,6 +75,38 @@ func TestUnitShadowSecondSilhouetteNeedsSmoothing(t *testing.T) {
 	}
 }
 
+// The soft edge of an object and of a structure darkens at half the level of
+// the first sheet, by day, at dusk and at night, with Smoothing alone
+// (TERR-STRUCT-103, R2-ENGINE-6350).
+func TestObjectAndStructureShadowsHaveTheirSoftEdge(t *testing.T) {
+	v := shadowViewer(t)
+	edge := &terrain.StaticFrame{Width: 8, Height: 4, Pixels: make([]terrain.StaticPixel, 32)}
+	v.staticPlacements()[0].Class.Frames[0].Boundary = edge
+	v.structurePlacements()[0].Frame.Boundary = edge
+	if n := len(v.shadowDraws()); n != 2 {
+		t.Fatalf("with Smoothing off %d shadows, want 2", n)
+	}
+	v.SetGraphicsOptions(GraphicsOptions{Smoothing: true})
+	for _, tc := range []struct{ first, second uint8 }{{4, 2}, {6, 3}, {8, 4}} {
+		v.sun.ShroudObject, v.sun.ShroudUnit = tc.first, tc.second
+		draws := v.shadowDraws()
+		if len(draws) != 4 {
+			t.Fatalf("%d shadows, want the first sheet and the edge of each caster", len(draws))
+		}
+		for i := 0; i < 4; i += 2 {
+			base, soft := draws[i], draws[i+1]
+			if soft.Frame != edge || base.Alpha != float32(tc.first)/16 || soft.Alpha != float32(tc.second)/16 || soft.order != base.order {
+				t.Errorf("level %d: base %v, edge %v", tc.first, base, soft)
+			}
+		}
+	}
+	// The object's body is 10x6: the edge stands one pixel in on every side.
+	draws := v.shadowDraws()
+	if dy := draws[1].Y - draws[0].Y; dy != 1 {
+		t.Errorf("the edge stands %v rows below the first sheet, want 1", dy)
+	}
+}
+
 func TestUnitShadowFlatArmForAirUnitsOnly(t *testing.T) {
 	v, e, _ := armsViewer(t, func(e *MapEntity) { e.DrawCategory = terrain.UnitAir })
 	sun := v.Sun()

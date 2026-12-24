@@ -26,6 +26,9 @@ type latchSite struct {
 	back      func(t *testing.T)
 	other     image.Point
 	otherDone func() bool
+	// anyPress is a control that acts on the release over it, wherever on its
+	// panel the press was (R2-ENGINE-6354).
+	anyPress bool
 }
 
 func (s latchSite) pointer(t *testing.T, action string, p image.Point) {
@@ -191,7 +194,7 @@ var latchSites = []struct {
 		if !a.flow.openCover(CoverDocuments, ScreenMenu) {
 			t.Fatal("fixture: the documents did not open")
 		}
-		s := latchSite{app: a, inside: midOf(docControlRect(docControlRight)), elsewhere: midOf(docControlRect(docControlLeft)),
+		s := latchSite{app: a, anyPress: true, inside: midOf(docControlRect(docControlRight)), elsewhere: midOf(docControlRect(docControlLeft)),
 			count: func() int { return a.flow.docPanel.doc },
 			other: midOf(docControlRect(docControlRight)), otherDone: func() bool { return a.flow.docPanel != nil && a.flow.docPanel.doc == 1 }}
 		s.leave = func(t *testing.T) { s.key(t, "escape") }
@@ -285,6 +288,11 @@ func TestEveryFormerLocalLatchRunsTheKitCases(t *testing.T) {
 			s.pointer(t, "release", s.elsewhere)
 			s.pointer(t, "release", s.inside)
 			return s.count(), 0
+		}},
+		{"press elsewhere, release inside", func(t *testing.T, s latchSite) (int, int) {
+			s.pointer(t, "press", s.elsewhere)
+			s.pointer(t, "release", s.inside)
+			return s.count(), boolCount(s.anyPress)
 		}},
 		{"press inside, focus lost", func(t *testing.T, s latchSite) (int, int) {
 			s.pointer(t, "press", s.inside)

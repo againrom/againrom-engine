@@ -51,6 +51,23 @@ func lookApp(t *testing.T, fake *pageSeamsFake) *App {
 	return a
 }
 
+// secondRowInk is the ink of the list's second row, the saved game.
+func secondRowInk(t *testing.T, a *App) (ink color.RGBA) {
+	t.Helper()
+	v := a.flow.saveScreen.view()
+	row := a.pageListBox(v).Row(1)
+	for _, c := range text.Record(func() {
+		if _, err := a.composePage(v); err != nil {
+			t.Fatal(err)
+		}
+	}) {
+		if image.Pt(c.X, c.Y).In(row) {
+			ink = c.Color
+		}
+	}
+	return ink
+}
+
 func headingColor(t *testing.T, a *App) (got bool, gold bool) {
 	t.Helper()
 	calls := text.Record(func() {
@@ -77,7 +94,13 @@ func TestSavePageHeadingIsGoldWhileTheListHasTheFocus(t *testing.T) {
 	if drawn, gold := headingColor(t, a); !drawn || !gold {
 		t.Fatalf("heading drawn %v gold %v after a list key, want gold", drawn, gold)
 	}
+	if ink := secondRowInk(t, a); ink != listSelectedInk {
+		t.Fatalf("chosen row ink %v while the list has the focus, want gold (R2-ENGINE-6408)", ink)
+	}
 	a.stepPage(v, appInput{Typed: "x"})
+	if ink := secondRowInk(t, a); ink != listUnlitInk {
+		t.Fatalf("chosen row ink %v while the name box has the focus, want %v (SESS-296)", ink, listUnlitInk)
+	}
 	if _, gold := headingColor(t, a); gold {
 		t.Fatal("heading stays gold after typing in the name box")
 	}
