@@ -199,6 +199,16 @@ type variableNumbers struct {
 	leave   map[uint32]bool   // numbers asked to leave their cell
 	shared  map[uint32]bool   // numbers a copied map gave a mark and a variable
 	wrote   bool
+	held    func() map[string][]byte // the dialogue files as they are now
+}
+
+// files are the map's dialogue files as they are now, with what the edit in
+// progress wrote.
+func (v *variableNumbers) files() map[string][]byte {
+	if v == nil || v.held == nil {
+		return nil
+	}
+	return v.held()
 }
 
 // numbersOf reads the variables of m with the workspace beside it; nil when
@@ -222,6 +232,7 @@ func numbersOf(m *mapedit.Editor, w *editorWorkspaceState) *variableNumbers {
 	var dialogues map[string][]byte
 	if w != nil {
 		v.kept, dialogues = maps.Clone(w.Variables), w.Dialogues
+		v.held = func() map[string][]byte { return w.Dialogues }
 	}
 	if v.kept == nil {
 		v.kept = mapVariables{}
@@ -577,6 +588,16 @@ func (st *workspaceStage) begin(m *mapedit.Editor) error {
 	st.variables = numbersOf(m, st.root.workspace)
 	if st.variables != nil {
 		maps.Copy(st.variables.names, st.root.variableNames)
+		st.variables.held = func() map[string][]byte {
+			w := st.next
+			if w == nil {
+				w = st.root.workspace
+			}
+			if w == nil {
+				return nil
+			}
+			return w.Dialogues
+		}
 	}
 	return st.variables.numberModel(m)
 }

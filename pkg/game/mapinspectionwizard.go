@@ -13,9 +13,9 @@ import (
 )
 
 // The trigger wizard's writes. A row names its nodes; the host keeps a node
-// the row leaves alone, rewrites in place a node no other trigger slot
-// names, and makes a new node otherwise, so a change never reaches another
-// trigger. A node the trigger named before and no trigger names after is
+// the row leaves alone, rewrites in place a node nothing else names, and
+// makes a new node otherwise, so a change never reaches another trigger or a
+// dialogue. A node the trigger named before and nothing names after is
 // deleted, unless deleting it would move a register a variable addresses.
 
 // WriteTrigger writes t as one edit, or with t.Join as part of the history
@@ -60,10 +60,11 @@ func wizardScript(m *mapedit.Editor) (*alm.Map, alm.Script, error) {
 	return view, sc, err
 }
 
-// wizardRefs counts, per node id, the trigger slots naming it: conditions in
-// the pairs, actions in the action slots.
-func wizardRefs(sc alm.Script) (conds, acts map[uint32]int) {
-	conds, acts = map[uint32]int{}, map[uint32]int{}
+// nodeRefs counts, per node id, what names it: conditions in the pairs of the
+// triggers and of the dialogues' replies, actions in the trigger slots and in
+// the replies' outcomes.
+func nodeRefs(sc alm.Script, dialogues map[string][]byte) (conds, acts map[uint32]int) {
+	conds, acts = dialogueRefs(dialogues)
 	for _, tr := range sc.Triggers {
 		for k := range tr.Left {
 			for _, id := range []uint32{tr.Left[k], tr.Right[k]} {
@@ -142,7 +143,7 @@ func writeWizardTrigger(m *mapedit.Editor, vars *variableNumbers, t ui.WizardTri
 	if t.Index >= 0 {
 		before = append(before, sc.Triggers[t.Index])
 	}
-	condRefs, actRefs := wizardRefs(sc)
+	condRefs, actRefs := nodeRefs(sc, vars.files())
 	// planned counts each node's slots in the trigger before, times 0x100,
 	// plus its rows in the plan: a node rewritten in place is named once by
 	// each and by no other trigger.
@@ -357,9 +358,8 @@ func wizardNode(m *mapedit.Editor, vars *variableNumbers, condition bool, n ui.W
 	return id, err
 }
 
-// dropUnnamed deletes the nodes the triggers before named that no trigger
-// names now, the highest index first, each where its deletion moves no
-// variable register.
+// dropUnnamed deletes the nodes the triggers before named that nothing names
+// now, as dropNodes does.
 func dropUnnamed(m *mapedit.Editor, vars *variableNumbers, before []alm.ScriptTrigger) error {
 	var ids []goneNode
 	for _, tr := range before {
@@ -370,7 +370,7 @@ func dropUnnamed(m *mapedit.Editor, vars *variableNumbers, before []alm.ScriptTr
 			ids = append(ids, goneNode{false, id})
 		}
 	}
-	return dropNodes(m, vars, ids, nil)
+	return dropNodes(m, vars, ids)
 }
 
 // goneNode is a script node a write may have left with no name.
@@ -379,28 +379,25 @@ type goneNode struct {
 	id        uint32
 }
 
-// dropNodes deletes the nodes of ids that no trigger names and held does not
-// hold, the highest index first, each where its deletion moves no variable
-// register.
-func dropNodes(m *mapedit.Editor, vars *variableNumbers, ids []goneNode, held func(g goneNode) bool) error {
-	type gone = goneNode
+// dropNodes deletes the nodes of ids a delete may take (scriptDeleteAllowed),
+// the highest index first.
+func dropNodes(m *mapedit.Editor, vars *variableNumbers, ids []goneNode) error {
 	for {
 		_, sc, err := wizardScript(m)
 		if err != nil {
 			return err
 		}
-		condRefs, actRefs := wizardRefs(sc)
 		best, bestKind := -1, mapedit.KindAction
 		for _, g := range ids {
-			if g.id == 0 || held != nil && held(g) {
+			if g.id == 0 {
 				continue
 			}
-			nodes, refs, kind := sc.Actions, actRefs, mapedit.KindAction
+			nodes, kind := sc.Actions, mapedit.KindAction
 			if g.condition {
-				nodes, refs, kind = sc.Conditions, condRefs, mapedit.KindCondition
+				nodes, kind = sc.Conditions, mapedit.KindCondition
 			}
 			at := nodeIndex(nodes, g.id)
-			if at < 0 || refs[g.id] != 0 || scriptDeleteAllowed(m, vars, kind, at) != nil {
+			if at < 0 || scriptDeleteAllowed(m, vars, kind, at) != nil {
 				continue
 			}
 			if kind == mapedit.KindCondition && (bestKind == mapedit.KindAction || at > best) || kind == bestKind && at > best {

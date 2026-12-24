@@ -29,7 +29,7 @@ func TestSelectionDeleteKeepsAScriptNamedRecord(t *testing.T) {
 			index = i
 		}
 	}
-	if index < 0 || !scriptReferenced(sc, mapedit.KindAction, 1) {
+	if index < 0 || !scriptReferenced(sc, nil, mapedit.KindAction, 1) {
 		t.Fatal("fixture has no referenced action")
 	}
 	if _, err := s.Delete(ui.KindAction, index); err == nil {

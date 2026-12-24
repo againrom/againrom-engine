@@ -453,7 +453,7 @@ func (s *mapInspectionEdits) setTriggerSlots(m *mapedit.Editor, index int, value
 		if value < 0 || value > math.MaxUint32 {
 			return nil, wordErr("editor.err.fieldrange", v.Key, value, uint32(math.MaxUint32))
 		}
-		if err := scriptFieldAllowed(m, mapedit.KindTrigger, index, v.Key, value); err != nil {
+		if err := scriptFieldAllowed(m, s.dialogueHeld, mapedit.KindTrigger, index, v.Key, value); err != nil {
 			return nil, err
 		}
 		switch family {

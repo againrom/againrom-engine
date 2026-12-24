@@ -113,7 +113,7 @@ func removeObject(at *objectAt) error {
 // rows names it any more.
 func (k kindFiles) dropObjectPicture(rows []mod.Object, rel string) error {
 	if !strings.HasPrefix(namefold.ModTree(rel), mod.AssetsFolder+"/"+mod.ObjectPicture.Kind+"/") || !mod.HeldDraft(rel) ||
-		slices.ContainsFunc(rows, func(o mod.Object) bool { return namefold.ModTree(o.Picture) == namefold.ModTree(rel) }) {
+		slices.ContainsFunc(rows, func(o mod.Object) bool { return namesFile(rel, o.Picture) }) {
 		return nil
 	}
 	return k.drop(rel)

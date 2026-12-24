@@ -96,6 +96,40 @@ func TestDialogueRewriteDropsTheNodesItLeavesUnnamed(t *testing.T) {
 	}
 }
 
+// A node a reply names is not deleted by hand, and stays when the trigger that
+// named it too is written without it.
+func TestANodeADialogueReplyNamesIsNotDeleted(t *testing.T) {
+	_, s := dialogueHost(t)
+	if _, err := s.WriteDialogue("mill", twoNodeDialogue()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.ReadDialogue("mill")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := got.Nodes[0].Replies[0].Actions[0].ID
+	held := func(when string) {
+		t.Helper()
+		if sc := wizScript(t, s.model.Bytes()); nodeIndex(sc.Actions, id) < 0 {
+			t.Fatalf("%s took the action the reply names", when)
+		}
+	}
+	if _, err := s.Delete(ui.KindAction, 0); err == nil {
+		t.Fatal("the delete was not refused")
+	}
+	held("the delete")
+	plan := ui.WizardTrigger{Index: -1, Name: "Shared", Pairs: []ui.WizardPair{{Left: wizardOne, Right: wizardOne}},
+		Actions: []ui.WizardNode{{ID: id, Keep: true}, setVariableNode(11, 1)}}
+	if _, err := s.WriteTrigger(plan); err != nil {
+		t.Fatal(err)
+	}
+	plan.Index, plan.Actions = 0, plan.Actions[1:]
+	if _, err := s.WriteTrigger(plan); err != nil {
+		t.Fatal(err)
+	}
+	held("the trigger")
+}
+
 func TestDialogueRefusesWhatTheChecksRefuseAndAUsedDialogueStays(t *testing.T) {
 	_, s := dialogueHost(t)
 	bad := twoNodeDialogue()

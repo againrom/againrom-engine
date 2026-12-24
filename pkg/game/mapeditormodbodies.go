@@ -693,7 +693,7 @@ func importBodyPicture(at *bodyAt, dir string, of func(b *mod.BodySheet) *string
 			return err
 		}
 		overlay := path.Join(path.Dir(rel), mod.CreatureOverlay)
-		if !cur.Is256() || len(rels) != 1 || path.Dir(old) != path.Dir(rel) || !strings.HasPrefix(namefold.ModTree(overlay), mod.AssetsFolder+"/"+bodiesAssets+"/") {
+		if !cur.Is256() || len(rels) != 1 || !namesFile(path.Dir(old), path.Dir(rel)) || !strings.HasPrefix(namefold.ModTree(overlay), mod.AssetsFolder+"/"+bodiesAssets+"/") {
 			return nil
 		}
 		return at.k.drop(overlay)
@@ -704,7 +704,7 @@ func importBodyPicture(at *bodyAt, dir string, of func(b *mod.BodySheet) *string
 func unusedSheets(bodies []mod.BodySheet, old ...string) []string {
 	var out []string
 	for _, p := range old {
-		if p != "" && !slices.ContainsFunc(bodies, func(b mod.BodySheet) bool { return b.Heroes == p || b.HeroesLight == p }) {
+		if p != "" && !slices.ContainsFunc(bodies, func(b mod.BodySheet) bool { return namesFile(p, b.Heroes, b.HeroesLight) }) {
 			out = append(out, p)
 		}
 	}
@@ -714,7 +714,7 @@ func unusedSheets(bodies []mod.BodySheet, old ...string) []string {
 // dropSheets drops unused body sheets and .256 outlines, except keep.
 func dropSheets(k kindFiles, left []string, bodies []mod.BodySheet, keep string) error {
 	for _, p := range left {
-		if p == keep || !strings.HasPrefix(namefold.ModTree(p), mod.AssetsFolder+"/"+bodiesAssets+"/") {
+		if namesFile(p, keep) || !strings.HasPrefix(namefold.ModTree(p), mod.AssetsFolder+"/"+bodiesAssets+"/") {
 			continue
 		}
 		if err := k.drop(p); err != nil {
@@ -724,11 +724,11 @@ func dropSheets(k kindFiles, left []string, bodies []mod.BodySheet, keep string)
 			continue
 		}
 		dir := path.Dir(p)
-		if keep != "" && path.Dir(keep) == dir {
+		if keep != "" && namesFile(dir, path.Dir(keep)) {
 			continue
 		}
 		usedDir := slices.ContainsFunc(bodies, func(b mod.BodySheet) bool {
-			return b.Is256() && (path.Dir(b.Heroes) == dir || path.Dir(b.HeroesLight) == dir)
+			return b.Is256() && namesFile(dir, path.Dir(b.Heroes), path.Dir(b.HeroesLight))
 		})
 		if !usedDir {
 			if err := k.drop(path.Join(dir, mod.CreatureOverlay)); err != nil {

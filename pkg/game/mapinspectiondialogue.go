@@ -266,10 +266,10 @@ func readDialogue(held map[string][]byte, name string) (ui.DialogueData, error) 
 
 // dialogueRefs counts the node ids the dialogue files name: conditions by
 // the pairs, actions by the outcomes.
-func dialogueRefs(files map[string][]byte, skip string) (conds, acts map[uint32]int) {
+func dialogueRefs(files map[string][]byte) (conds, acts map[uint32]int) {
 	conds, acts = map[uint32]int{}, map[uint32]int{}
 	for name, b := range files {
-		if name == skip || b == nil {
+		if b == nil {
 			continue
 		}
 		f, err := mod.ParseDialogue(name+".toml", b)
@@ -558,14 +558,7 @@ func writeDialogueInto(m *mapedit.Editor, vars *variableNumbers, st *editorWorks
 	if err != nil {
 		return err
 	}
-	condRefs, actRefs := wizardRefs(sc)
-	otherConds, otherActs := dialogueRefs(st.Dialogues, name)
-	for id, n := range otherConds {
-		condRefs[id] += n
-	}
-	for id, n := range otherActs {
-		actRefs[id] += n
-	}
+	condRefs, actRefs := nodeRefs(sc, st.Dialogues)
 	planned := map[[2]uint32]int{}
 	var gone []goneNode
 	if old := st.Dialogues[name]; old != nil {
@@ -577,11 +570,6 @@ func writeDialogueInto(m *mapedit.Editor, vars *variableNumbers, st *editorWorks
 					family = 1
 				}
 				planned[[2]uint32{family, g.id}] += 0x100
-				if g.condition {
-					condRefs[g.id]++
-				} else {
-					actRefs[g.id]++
-				}
 			}
 		}
 	}
@@ -649,19 +637,7 @@ func writeDialogueInto(m *mapedit.Editor, vars *variableNumbers, st *editorWorks
 		st.Dialogues = map[string][]byte{}
 	}
 	st.Dialogues[name] = b
-	return dropDialogueNodes(m, vars, st, gone)
-}
-
-// dropDialogueNodes deletes the nodes of gone that no trigger and no
-// dialogue of st names now.
-func dropDialogueNodes(m *mapedit.Editor, vars *variableNumbers, st *editorWorkspaceState, gone []goneNode) error {
-	conds, acts := dialogueRefs(st.Dialogues, "")
-	return dropNodes(m, vars, gone, func(g goneNode) bool {
-		if g.condition {
-			return conds[g.id] != 0
-		}
-		return acts[g.id] != 0
-	})
+	return dropNodes(m, vars, gone)
 }
 
 // RemoveDialogue deletes dialogue name and the nodes only it names; a
@@ -686,7 +662,7 @@ func (s *mapInspectionEdits) RemoveDialogue(name string) (_ *ui.InspectionDocume
 		}
 		st.Dialogues[name] = nil
 		mark := m.Mark()
-		if err := dropDialogueNodes(m, s.numbers(), st, gone); err != nil {
+		if err := dropNodes(m, s.numbers(), gone); err != nil {
 			return false, err
 		}
 		m.Squash(mark)

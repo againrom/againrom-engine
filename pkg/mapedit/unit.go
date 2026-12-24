@@ -87,20 +87,35 @@ func (e *Editor) nextUnitID(w walk) (uint16, error) {
 }
 
 // NumberUnit gives unit i a unit id no other unit and no script target holds,
-// as one edit, and answers it.
+// as one edit, and answers it: the id the format's row gives a new unit.
 func (e *Editor) NumberUnit(i int) (uint16, error) {
 	w, err := e.walkIndex(KindUnit, "number", i)
 	if err != nil {
 		return 0, err
 	}
-	next, err := e.nextUnitID(w)
-	if err != nil {
+	at, l := w.at(i)
+	rec := cloneBytes(e.data[at : at+l])
+	if err := w.sec.renumber(e, w, rec); err != nil {
 		return 0, err
 	}
-	at, _ := w.at(i)
-	was := e.data[at+alm.UnitID : at+alm.UnitID+2]
-	e.apply(edit{replace(at+alm.UnitID, was, binary.LittleEndian.AppendUint16(nil, next))})
-	return next, nil
+	id := w.sec.stockID
+	e.apply(edit{replace(at+id, e.data[at+id:at+id+2], rec[id:id+2])})
+	return binary.LittleEndian.Uint16(rec[id:]), nil
+}
+
+// unitIDShared reports that another unit of w has the id of unit i: what names
+// the id is then that unit's too.
+func (e *Editor) unitIDShared(w walk, i int) bool {
+	id := func(u int) uint16 {
+		at, _ := w.at(u)
+		return binary.LittleEndian.Uint16(e.data[at+w.sec.stockID:])
+	}
+	for u := 0; u < w.n(); u++ {
+		if u != i && id(u) == id(i) {
+			return true
+		}
+	}
+	return false
 }
 
 // Script parameter type code of a Target_Unit value, and the first value of the
@@ -117,25 +132,36 @@ func (e *Editor) highestScriptUnit() (uint32, error) {
 }
 
 func (e *Editor) highestScriptTarget(param uint32, limit uint64) (uint32, error) {
+	highest := uint32(0)
+	err := e.scriptTargets(param, func(v uint32) {
+		if uint64(v) < limit {
+			highest = max(highest, v)
+		}
+	})
+	return highest, err
+}
+
+// scriptTargets visits the value of each parameter of type param in the nodes
+// of the type-7 script.
+func (e *Editor) scriptTargets(param uint32, visit func(v uint32)) error {
 	m, err := e.Map()
 	if err != nil {
-		return 0, err
+		return err
 	}
 	sc, err := m.Script()
 	if err != nil {
-		return 0, err
+		return err
 	}
-	highest := uint32(0)
 	for _, nodes := range [][]alm.ScriptNode{sc.Actions, sc.Conditions} {
 		for _, n := range nodes {
 			for k, t := range n.Type {
-				if t == param && uint64(n.Value[k]) < limit {
-					highest = max(highest, n.Value[k])
+				if t == param {
+					visit(n.Value[k])
 				}
 			}
 		}
 	}
-	return highest, nil
+	return nil
 }
 
 // HighestGroup is the highest group id a type-6 record holds or a

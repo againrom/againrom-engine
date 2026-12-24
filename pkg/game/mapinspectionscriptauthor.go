@@ -270,30 +270,18 @@ func scriptNodes(sc alm.Script, k mapedit.Kind) []alm.ScriptNode {
 	return sc.Actions
 }
 
-func scriptReferenced(sc alm.Script, k mapedit.Kind, id uint32) bool {
-	if id == 0 {
-		return false
+// scriptReferenced reports that a trigger, or a reply of dialogues, names the
+// node of k with id.
+func scriptReferenced(sc alm.Script, dialogues map[string][]byte, k mapedit.Kind, id uint32) bool {
+	refs, acts := nodeRefs(sc, dialogues)
+	if k == mapedit.KindAction {
+		refs = acts
 	}
-	for _, t := range sc.Triggers {
-		if k == mapedit.KindAction {
-			for _, v := range t.Acts {
-				if v == id {
-					return true
-				}
-			}
-		} else {
-			for p := range t.Left {
-				if t.Left[p] == id || t.Right[p] == id {
-					return true
-				}
-			}
-		}
-	}
-	return false
+	return id != 0 && refs[id] != 0
 }
 
-// scriptDeleteAllowed refuses to delete a node something names: a trigger, or
-// a variable of vars that shares the condition's register.
+// scriptDeleteAllowed refuses to delete a node something names: a trigger, a
+// dialogue's reply, or a variable of vars that shares the condition's register.
 func scriptDeleteAllowed(m *mapedit.Editor, vars *variableNumbers, k mapedit.Kind, index int) error {
 	if !scriptKind(k) || k == mapedit.KindTrigger {
 		return nil
@@ -310,7 +298,7 @@ func scriptDeleteAllowed(m *mapedit.Editor, vars *variableNumbers, k mapedit.Kin
 	if index < 0 || index >= len(nodes) {
 		return wordErr("editor.err.nonode", index)
 	}
-	if scriptReferenced(sc, k, nodes[index].ID) {
+	if scriptReferenced(sc, vars.files(), k, nodes[index].ID) {
 		return wordErr("editor.err.noderef", nodes[index].ID)
 	}
 	if k == mapedit.KindCondition && !sc.Extended {
@@ -321,7 +309,7 @@ func scriptDeleteAllowed(m *mapedit.Editor, vars *variableNumbers, k mapedit.Kin
 	return nil
 }
 
-func scriptFieldAllowed(m *mapedit.Editor, k mapedit.Kind, index int, key string, value int64) error {
+func scriptFieldAllowed(m *mapedit.Editor, dialogues func() map[string][]byte, k mapedit.Kind, index int, key string, value int64) error {
 	if !scriptKind(k) {
 		return nil
 	}
@@ -378,7 +366,7 @@ func scriptFieldAllowed(m *mapedit.Editor, k mapedit.Kind, index int, key string
 				return wordErr("editor.err.nodeused", value)
 			}
 		}
-		if scriptReferenced(sc, k, nodes[index].ID) {
+		if scriptReferenced(sc, dialogues(), k, nodes[index].ID) {
 			return wordErr("editor.err.noderename", nodes[index].ID)
 		}
 	}

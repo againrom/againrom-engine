@@ -581,6 +581,12 @@ func writeHeld(rel string, source []byte, data mod.Data) ([]byte, error) {
 	return kind.Write(rel, source, data)
 }
 
+// namesFile reports that one of names is the file rel of the mod's folder,
+// which matches names without letter case.
+func namesFile(rel string, names ...string) bool {
+	return slices.ContainsFunc(names, func(n string) bool { return namefold.ModTree(n) == namefold.ModTree(rel) })
+}
+
 // drop takes the file rel names out of the project: the next save removes
 // it from the folder when the folder holds it.
 func (k kindFiles) drop(rel string) error {

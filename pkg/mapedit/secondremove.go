@@ -49,7 +49,8 @@ func (b *secondEdit) finish() edit {
 
 // secondRemoveParts removes record i of w's section with what goes with it
 // (R2-ASSET-258). A unit takes every sack its id owns, the type-9 elements
-// those items bind and its spellbook elements (mode 8, key = id). A structure
+// those items bind and its spellbook elements (mode 8, key = id), unless
+// another unit has the id (DIV-3379). A structure
 // takes its mode-4 type-9 elements and its type-11 entries. A ground sack
 // takes the elements its items bind. Every later binding and sack index is
 // renumbered; no other id changes and no script is touched.
@@ -75,6 +76,9 @@ func secondRemoveParts(e *Editor, w walk, i int) (edit, error) {
 	case alm.TypeUnits:
 		b.cut(w.span, at, l)
 		b.words[w.countAt]--
+		if e.unitIDShared(w, i) {
+			break
+		}
 		id := e.u32(at+alm.SecondUnitTag) & 0xffff
 		for j := 0; hasSacks && id != 0 && j < sacks.n(); j++ {
 			if p, _ := sacks.at(j); e.u32(p+alm.LootOwner) == id {

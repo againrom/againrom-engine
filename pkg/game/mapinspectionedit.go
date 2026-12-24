@@ -1135,7 +1135,7 @@ func (s *mapInspectionEdits) setField(m *mapedit.Editor, kind ui.RecordKind, k m
 			return changed, err
 		}
 	}
-	if err := scriptFieldAllowed(m, k, index, key, value); err != nil {
+	if err := scriptFieldAllowed(m, s.dialogueHeld, k, index, key, value); err != nil {
 		return false, err
 	}
 	fields, err := m.Fields(k, index)

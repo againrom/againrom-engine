@@ -1915,7 +1915,7 @@
 "editor.err.protected" = "Unit %d is already protected."
 "editor.err.structnohealth" = "Structure %d starts the mission with no health, so the arm would win it at once."
 "editor.err.nonode" = "There is no script node %d."
-"editor.err.noderef" = "Node id %d is referenced by a trigger; clear its references first."
+"editor.err.noderef" = "Node id %d is named by a trigger or a dialogue reply; clear its references first."
 "editor.err.delvar" = "Condition %d gives variable %d its first value; remove the variable from the triggers first."
 "editor.err.refresolves" = "Reference %d resolves to %d executable nodes."
 "editor.err.opsupport" = "Operation %d is not supported for authoring."

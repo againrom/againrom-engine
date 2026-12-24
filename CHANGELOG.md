@@ -55,6 +55,13 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In the map editor, the brush, the chosen unit or building and its owner stay in hand when another map is shown from the Mod mode, if that map has them.
 - [BASE] A creature can be removed from a mod on its page. If a map places it, the editor asks first and names the maps.
 - [BASE] When two buildings of one map have the same number, a script now means the last one in the map, as in the original. Before, it meant the first.
+- [ROM2] Making a speaker of a unit whose number is zero or also another unit's no longer damages the next unit of the map: the new number goes into the unit itself.
+- [ROM2] A new or copied unit or building no longer takes a number the map's script still names. Before, it could become the target of a trigger written for a deleted unit.
+- [ROM2] When two units of a map have the same number, deleting one leaves the sack and the spells to the other, as on a map of the first game.
+- [BASE] A check or an action that a reply of a dialogue uses can no longer be deleted in the map editor. Writing a trigger that used it too leaves it as the dialogue has it.
+- [BASE] A picture of a building, hero body, doll or speaker stays in the mod while another entry names it in other letter case. Before, removing or replacing one entry's picture deleted the file of both.
+- [BASE] Undo and Redo in the File menu of the map editor work in the mod window with no map open, as Ctrl+Z and Ctrl+Y do. Before, the rows were grey.
+- [BASE] When the first save of a new mod fails with no map open, the map editor now says that the save failed and keeps your work in a recovery copy.
 
 ## 0.179.0
 

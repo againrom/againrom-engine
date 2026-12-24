@@ -900,20 +900,40 @@ func (e *MapEditor) commandResizeMap(r MapResize) (editorChange, error) {
 	return ch, err
 }
 
+// historyHost is the edits Undo and Redo step: the mod window's while it is
+// the window worked in, else the map's; nil for none.
+func (e *MapEditor) historyHost() InspectionEdits {
+	if e.windowRules().scope != nil {
+		host, _ := e.modEdits().(InspectionEdits)
+		return host
+	}
+	if e.editable() {
+		return e.doc.Edits
+	}
+	return nil
+}
+
+// canStep reports that Undo, or Redo, has a step to take.
+func (e *MapEditor) canStep(redo bool) bool {
+	host := e.historyHost()
+	if host == nil {
+		return false
+	}
+	if redo {
+		return host.CanRedo()
+	}
+	return host.CanUndo()
+}
+
 // commandHistory is the window's Undo, or its Redo: it leaves a drag or a
 // pick, takes one history step when there is one, and keeps the open message
 // page on a page the map still holds.
 func (e *MapEditor) commandHistory(redo bool) (editorChange, error) {
 	e.leave(leaveDrag | leavePick)
-	var host InspectionEdits
-	if e.windowRules().scope != nil {
-		host, _ = e.modEdits().(InspectionEdits)
-	} else if e.editable() {
-		host = e.doc.Edits
-	}
-	if host == nil || !redo && !host.CanUndo() || redo && !host.CanRedo() {
+	if !e.canStep(redo) {
 		return editorChange{}, nil
 	}
+	host := e.historyHost()
 	var next *InspectionDocument
 	var err error
 	if redo {
@@ -1824,7 +1844,7 @@ func (e *MapEditor) decodeUndo(raw json.RawMessage) (struct{}, error) {
 	if _, err := decodeArgs[struct{}](raw, nil); err != nil {
 		return struct{}{}, err
 	}
-	if !e.doc.Edits.CanUndo() {
+	if !e.canStep(false) {
 		return struct{}{}, words.Refuse("editor.refusal.there_nothing_undo")
 	}
 	return struct{}{}, nil
@@ -1834,7 +1854,7 @@ func (e *MapEditor) decodeRedo(raw json.RawMessage) (struct{}, error) {
 	if _, err := decodeArgs[struct{}](raw, nil); err != nil {
 		return struct{}{}, err
 	}
-	if !e.doc.Edits.CanRedo() {
+	if !e.canStep(true) {
 		return struct{}{}, words.Refuse("editor.refusal.there_nothing_redo")
 	}
 	return struct{}{}, nil
@@ -2018,8 +2038,8 @@ func (e *MapEditor) changeReport(before *InspectionDocument, ch editorChange, ce
 			out["script_id"] = rec.ScriptID
 		}
 	}
-	if e.editable() {
-		out["can_undo"], out["can_redo"] = e.doc.Edits.CanUndo(), e.doc.Edits.CanRedo()
+	if e.historyHost() != nil {
+		out["can_undo"], out["can_redo"] = e.canStep(false), e.canStep(true)
 	}
 	if g := ch.group; g != nil {
 		out["selected"], out["note"], out["refusals"] = g.Selected, g.Note, g.Refusals

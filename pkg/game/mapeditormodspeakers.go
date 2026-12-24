@@ -211,7 +211,7 @@ func removeSpeaker(at *speakerAt) error {
 
 // namesPicture reports that a record of the page has the picture pic.
 func (at *fieldAt) namesPicture(pic string) bool {
-	return slices.ContainsFunc(at.d.Speakers.Speakers, func(o mod.Speaker) bool { return o.Picture == pic })
+	return slices.ContainsFunc(at.d.Speakers.Speakers, func(o mod.Speaker) bool { return namesFile(pic, o.Picture) })
 }
 
 // importSpeakerPicture is the host file value as the record's new picture.

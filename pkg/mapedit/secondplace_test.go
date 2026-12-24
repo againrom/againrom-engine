@@ -289,6 +289,28 @@ func TestSecondStructureCopyTakesTheLowestFreeId(t *testing.T) {
 	}
 }
 
+// A unit numbered again keeps to its own record, and its number is neither
+// another element's nor one the script still names.
+func TestSecondNumberUnitWritesItsOwnRecordAndPassesScriptTargets(t *testing.T) {
+	raw := secondPlacedMap()
+	tag := secondRecordOffset(t, raw, alm.TypeUnits) + alm.SecondUnitTag
+	secondLE.PutUint16(raw[tag:], 3) // the first unit shares the second's number
+	e, _ := secondOpen(t, raw)
+	node := secondTextNode(t, "Hurt", 2, 1, mapedit.ScriptParam{Type: 4, Value: 2})
+	if _, err := e.PlaceAll([]mapedit.Placement{{Kind: mapedit.KindAction, Record: node}}); err != nil {
+		t.Fatal(err)
+	}
+	before := e.Bytes()
+	id, err := e.NumberUnit(0)
+	if err != nil || id != 4 {
+		t.Fatalf("the unit takes number %d (%v), want 4: 1 and 3 are held and the script names 2", id, err)
+	}
+	assertOnlyByteRangeChanged(t, "the new number", before, e.Bytes(), tag, tag+2)
+	if m := secondReload(t, e); m.Units[0].UnitID != 4 || m.Units[1].UnitID != 3 {
+		t.Fatalf("numbers %d and %d", m.Units[0].UnitID, m.Units[1].UnitID)
+	}
+}
+
 func TestSecondUnitMoveCarriesItsTagAndSack(t *testing.T) {
 	e, _ := secondOpen(t, secondPlacedMap())
 	nx, ny := uint32(0x1234<<8|0x80), uint32(7<<8|0x80)

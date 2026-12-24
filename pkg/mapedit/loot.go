@@ -157,13 +157,8 @@ func ownedStockDeletionParts(e *Editor, units walk, index int) ([]part, error) {
 	}
 	at, _ := units.at(index)
 	id := uint32(binary.LittleEndian.Uint16(e.data[at+alm.UnitID:]))
-	if id == 0 {
+	if id == 0 || e.unitIDShared(units, index) {
 		return nil, nil
-	}
-	for u := 0; u < units.n(); u++ {
-		if p, _ := units.at(u); u != index && uint32(binary.LittleEndian.Uint16(e.data[p+alm.UnitID:])) == id {
-			return nil, nil
-		}
 	}
 	loot, err := e.walkSection(KindLoot, "remove stock with a deleted unit")
 	if err != nil {

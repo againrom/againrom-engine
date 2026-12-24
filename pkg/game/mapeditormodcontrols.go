@@ -82,7 +82,11 @@ func (s *mapInspectionEdits) setModControl(key, value string) (*ui.InspectionDoc
 			if _, err := os.Lstat(dir); err == nil {
 				return nil, true, wordErr("editor.mod.err.exists", dir)
 			}
+			s.startSave()
 			d, err := s.openOrCreateWorkspace(dir)
+			// The new mod is saved whole: with no map open its unsaved fields
+			// are what a write that failed still owes.
+			s.savedWhole = true
 			if _, err = s.settleSave(dir, err); err == nil {
 				s.saveNote = s.inspector.word("editor.mod.saved") + " " + dir
 			}

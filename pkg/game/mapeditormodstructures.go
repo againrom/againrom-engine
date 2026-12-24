@@ -617,7 +617,7 @@ func setStructurePicture(at *structureRowAt, p structurePicture, rel string) err
 
 // namesStructurePicture reports that a class of rows has the picture pic.
 func namesStructurePicture(rows []mod.Structure, pic string) bool {
-	return slices.ContainsFunc(rows, func(o mod.Structure) bool { return o.Picture == pic || o.Destroyed == pic || o.InfoPicture == pic })
+	return slices.ContainsFunc(rows, func(o mod.Structure) bool { return namesFile(pic, o.Picture, o.Destroyed, o.InfoPicture) })
 }
 
 // removeStructure takes the class out. A removal of a class a map places, or

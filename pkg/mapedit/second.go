@@ -356,12 +356,18 @@ func (e *Editor) secondIDs() (map[uint32]bool, error) {
 	return used, nil
 }
 
-// takeID gives the lowest id from 1 no structure or unit holds and raises the
-// session's next id above it.
+// takeID gives the lowest id from 1 that no structure or unit holds and no
+// parameter of the script names (DIV-7343), and raises the session's next id
+// above it.
 func (e *Editor) takeID() (uint32, error) {
 	used, err := e.secondIDs()
 	if err != nil {
 		return 0, err
+	}
+	for _, param := range []uint32{paramUnit, paramStructure} {
+		if err := e.scriptTargets(param, func(id uint32) { used[id] = true }); err != nil {
+			return 0, err
+		}
 	}
 	for id := uint32(1); id <= secondMaxID; id++ {
 		if !used[id] {

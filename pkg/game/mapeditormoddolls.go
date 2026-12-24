@@ -137,7 +137,7 @@ func addDoll(at *pageAt) (pageImport, error) {
 // dollPictureFree reports that the picture of a removed doll out of the draft when
 // is a draft asset of the doll folder that no doll names.
 func dollPictureFree(d *mod.DollData, pic string) bool {
-	return pic != "" && !slices.ContainsFunc(d.Dolls, func(o mod.Doll) bool { return o.Picture == pic }) && mod.HeldDraft(pic) &&
+	return pic != "" && !slices.ContainsFunc(d.Dolls, func(o mod.Doll) bool { return namesFile(pic, o.Picture) }) && mod.HeldDraft(pic) &&
 		strings.HasPrefix(namefold.ModTree(pic), mod.AssetsFolder+"/"+dollAssets+"/")
 }
 
