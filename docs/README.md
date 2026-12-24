@@ -6,7 +6,7 @@
 | `divergences/` | the divergence ledger: `README.md` is its index and row format, `<state>/<game>/` holds the live rows, `closed.md` the closed ones |
 | `mods/` | what a modder reads: `MODS.md`, `MAPEDIT-MCP.md` |
 | `engine/` | what a contributor reads: architecture, domains, provenance, quality-of-life additions, the SAV supplement, the story format, the harness casebook, the Windows release |
-| `archive/` | closed records: `HOTFIXES.md`, `hotfix/`, `proposals/`, the test audit |
+| `archive/` | closed records: `HOTFIXES.md`, `hotfix/`, `proposals/`, the test audit; `changelog/`, the releases older than the newest three |
 
 ## Old paths
 

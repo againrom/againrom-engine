@@ -100,11 +100,11 @@ func TestParseCheckCatchesAnApostropheInASingleQuotedString(t *testing.T) {
 	}
 }
 
-// The notes script prints the committed 0.119.0 section and the install text.
+// The notes script prints the archived 0.119.0 section and the install text.
 func TestReleaseNotesScriptPrintsAVersionSection(t *testing.T) {
 	shell := powershell(t)
 	cmd := exec.Command(shell, "-NoProfile", "-NonInteractive", "-File", "scripts/release-notes.ps1",
-		"-Version", "0.119.0", "-Revision", "0123456789ab")
+		"-Version", "0.119.0", "-Revision", "0123456789ab", "-Changelog", "docs/archive/changelog/0.100-0.149.md")
 	cmd.Dir = "../.."
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -164,7 +164,7 @@ func TestReleaseNotesScriptJoinsWrappedEntries(t *testing.T) {
 }
 
 func TestReleaseNotesScriptPrintsOneLinePerEntry(t *testing.T) {
-	body := releaseNotesBody(t, "../../CHANGELOG.md", "0.129.0")
+	body := releaseNotesBody(t, "../../docs/archive/changelog/0.100-0.149.md", "0.129.0")
 	var entries, headings int
 	for _, line := range strings.Split(body, "\n") {
 		switch {
@@ -209,7 +209,7 @@ func announceDescription(t *testing.T, changelog, version string) string {
 // The Discord post is short: 6 entries within 2000 characters, and it
 // ends with a line that links the full notes and counts the entries left out.
 func TestAnnouncementIsShortAndLinksTheFullNotes(t *testing.T) {
-	description := announceDescription(t, "../../CHANGELOG.md", "0.156.0")
+	description := announceDescription(t, "../../docs/archive/changelog/0.150-0.199.md", "0.156.0")
 	var entries int
 	for _, line := range strings.Split(description, "\n") {
 		if strings.HasPrefix(line, "- ") {
