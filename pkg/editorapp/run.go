@@ -204,10 +204,15 @@ func runAs(self string, args []string, out io.Writer) error {
 		return nil
 	}
 	e := x.Editor()
-	if *path != "" {
+	switch {
+	case namesMod(*path):
+		e.OpenPath(*path)
+	case *path != "":
 		if err := e.Open(*path); err != nil {
 			return err
 		}
+	case *modDir == "":
+		e.ShowStartPage()
 	}
 	e.Layout(w, h)
 	if *selectRecord != "" {
@@ -301,6 +306,13 @@ func runAs(self string, args []string, out io.Writer) error {
 		return fmt.Errorf("-debug-cpu requires -debug-log or %s", ui.FrameLogEnv)
 	}
 	return openWindow(e)
+}
+
+// namesMod reports that the opened path is a mod on the disk: a folder, a
+// manifest or a packed mod. Any other file is opened as a map.
+func namesMod(path string) bool {
+	st, err := os.Stat(path)
+	return err == nil && (st.IsDir() || ui.NamesModFile(path))
 }
 
 // reportFindings prints the map report the window shows, one line per finding

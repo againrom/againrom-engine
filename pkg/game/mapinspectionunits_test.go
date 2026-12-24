@@ -115,6 +115,8 @@ func enterField(e *ui.MapEditor, field int, text string) error {
 
 func TestMapEditorClonesAUnitOntoAClickedCell(t *testing.T) {
 	b, e := openAuthoring(t)
+	// The map window would take the click
+	_ = e.Key("escape")
 	selectUnitFull(t, e, 0, true)
 	// The front window floats over the map: the target is the first cell
 	// from (9,10) to the right that the window leaves uncovered.

@@ -663,6 +663,8 @@ func (e *MapEditor) menuAct(key string) {
 	case "catalog":
 		e.leave(leaveDrag | leaveReport)
 		e.enterCatalog()
+	case startPageKey:
+		e.ShowStartPage()
 	case "tomod":
 		_ = e.askToMod("")
 	case "makemod":
@@ -899,6 +901,7 @@ func init() {
 			choose: func(e *MapEditor, n int, _ bool) { e.variablesChoose(n) },
 			body:   (*MapEditor).variableTableSpec, buttons: (*MapEditor).variableButtons},
 		"records": records,
+		"start":   {leave: leaveCatalog, spec: (*MapEditor).startSpec, listed: func(*MapEditor) bool { return false }},
 		"panel": {leave: leavePanel, spec: (*MapEditor).panelSpec, listed: func(*MapEditor) bool { return false },
 			bar: func(*MapEditor) string { return "panel" }},
 	}
@@ -924,17 +927,19 @@ func (e *MapEditor) closeList() {
 	if e.selectedInRow() {
 		e.objectHidden = true
 	}
-	if kind := e.listKind(); kind != "catalog" || e.doc != nil {
+	if kind := e.listKind(); !e.catalog || e.doc != nil {
 		e.leave(listWindows[kind].leave)
 	}
 	e.releaseBarWindow()
 }
 
-// listKind is what the list popup shows: the map picker, the report or
+// listKind is what the list popup shows: the start page, the map picker, the report or
 // script panel, the brush palette, the variables table, a records list,
 // or nothing.
 func (e *MapEditor) listKind() string {
 	switch {
+	case e.catalog && e.startShown:
+		return "start"
 	case e.catalog:
 		return "catalog"
 	case e.report.open && !e.report.corner:

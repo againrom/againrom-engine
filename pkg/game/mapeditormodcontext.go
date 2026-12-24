@@ -338,6 +338,9 @@ func (s *mapInspectionEdits) draftModContext(w *editorWorkspaceState) error {
 }
 
 func (x *MapInspector) loadCampaign() (Campaign, error) {
+	if x.archives == nil {
+		return Campaign{}, wordErr("editor.err.noinstall")
+	}
 	return campaignOf(x.installGame()).loadCampaign(x.archives.Containers)
 }
 

@@ -93,7 +93,7 @@ func init() {
 		ControlGroupsButton:    func(e *MapEditor, q ControlQuery) (image.Rectangle, bool) { return e.controlGroupsButtonRect(q.N) },
 		ControlGroupMember:     func(e *MapEditor, q ControlQuery) (image.Rectangle, bool) { return e.controlGroupMemberRect(q.N) },
 		ControlPromptListRow:   func(e *MapEditor, q ControlQuery) (image.Rectangle, bool) { return e.controlPromptListRowRect(q.N) },
-		ControlPanelRow:        func(e *MapEditor, q ControlQuery) (image.Rectangle, bool) { return e.controlPanelRowRect(q.N) },
+		ControlPanelRow:        func(e *MapEditor, q ControlQuery) (image.Rectangle, bool) { return e.controlPanelRowRect(q.N, q.K) },
 		ControlAreaTrigger:     func(e *MapEditor, q ControlQuery) (image.Rectangle, bool) { return e.controlAreaTriggerRect() },
 		ControlGroupDelete:     func(e *MapEditor, q ControlQuery) (image.Rectangle, bool) { return e.controlGroupDeleteRect() },
 		ControlPlaceGridSwitch: func(e *MapEditor, q ControlQuery) (image.Rectangle, bool) { return e.controlPlaceGridSwitchRect(q.N) },

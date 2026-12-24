@@ -20,7 +20,10 @@ func (s *mapInspectionEdits) publishEditorMod(action, value string) (err error) 
 			err = fmt.Errorf("%s %s: %w", x.word("editor.mod.savecomplete"), x.word("editor.mod.publishfailed"), err)
 		}
 	}()
-	if x.mod == nil || x.mod.packed {
+	if x.mod == nil {
+		return wordErr("editor.mod.err.nofolder")
+	}
+	if x.mod.packed {
 		return wordErr("editor.mod.err.nocopy")
 	}
 	grants := x.modWriteGrants()

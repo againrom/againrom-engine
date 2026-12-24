@@ -330,7 +330,7 @@ func editorListStep(m *Picker, delta int) bool {
 // landed steps the catalog past a row it cannot choose after region a's list
 // moved from selection old.
 func (e *MapEditor) landed(a *scrollArea, old int) {
-	if e.catalog && a.List == e.model && a.List.Len() > 0 && !a.List.Rows()[a.List.Selection()].Choosable {
+	if e.catalog && !e.startShown && a.List == e.model && a.List.Len() > 0 && !a.List.Rows()[a.List.Selection()].Choosable {
 		delta := 1
 		if a.List.Selection() < old {
 			delta = -1

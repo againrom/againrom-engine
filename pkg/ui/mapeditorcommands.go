@@ -214,7 +214,7 @@ func editorCommandRows() []editorCommand {
 			opt("discard", boolArg("Drop unsaved changes; default false"))},
 		(*MapEditor).decodeOpenCatalogMap, (*MapEditor).commandOpenCatalogMap)
 	openCatalog.opens = true
-	return append([]editorCommand{
+	return append(append(recentCommands(), []editorCommand{
 		newMap,
 		openCatalog,
 		typedCommand("paint", "Paint one brush stroke over cells as one edit: terrain class, height change or set height, object code, or passability. "+
@@ -410,7 +410,7 @@ func editorCommandRows() []editorCommand {
 			[]commandArg{req("scope", textArg("Mod window scope: "+strings.Join(modWindowScopes(), ", ")+"; campaign.N is the graph's mission N")), req("key", textArg("Field or button key, as mod_fields lists it")),
 				req("value", textArg("Value as typed; for an action field or a button the value mod_fields lists, or a file's path"))},
 			(*MapEditor).decodeSetModField, (*MapEditor).commandSetModField),
-	}, append(modMissionCommands(), modPageCommands()...)...)
+	}...), append(modMissionCommands(), modPageCommands()...)...)
 }
 
 // windowCommand is a row of the window's own controls: it needs no open map

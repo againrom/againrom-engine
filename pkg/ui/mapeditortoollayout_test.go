@@ -23,15 +23,15 @@ func menuKeys(e *MapEditor, menu string) []string {
 // Owner items 1, 3, 4, 6: File keeps its file rows before the moved rows.
 func TestMapEditorMapMenuNamesItsRowsAndPutsTheBuiltInMapsBelow(t *testing.T) {
 	e, _ := newModesEditor(t, "full")
-	if got, want := menuKeys(e, "file"), []string{"new", "open", "saveas", "savemod", "saveto", "textsinside", "tomod", "makemod", "catalog", "testplay", "undo", "redo", "search", "records", "", "close"}; !slices.Equal(got, want) {
+	if got, want := menuKeys(e, "file"), []string{"new", "open", "saveas", "savemod", "saveto", "textsinside", "tomod", "makemod", "catalog", "testplay", "undo", "redo", "search", "records", "startpage", "", "close"}; !slices.Equal(got, want) {
 		t.Fatalf("the Map menu's rows are %v, want %v", got, want)
 	}
 	for _, c := range []struct {
 		lang string
 		want []string
 	}{
-		{"", []string{"Create new map", "Open...", "Save (Ctrl+S)", "Save mod (Ctrl+Alt+S)", "Save as... (Ctrl+Shift+S)", markWord(false, "Texts inside the map"), "Add to a mod...", "Make a mod from this map...", "Built-in maps..."}},
-		{"russian", []string{"Создать новую карту", "Открыть...", "Сохранить (Ctrl+S)", "Сохранить мод (Ctrl+Alt+S)", "Сохранить как... (Ctrl+Shift+S)", markWord(false, "Тексты внутри карты"), "Добавить в мод...", "Создать мод из карты...", "Встроенные карты..."}},
+		{"", []string{"Create new map", "Open...", "Save (Ctrl+S)", "Save mod (Ctrl+Alt+S)", "Save as... (Ctrl+Shift+S)", markWord(false, "Texts inside the map"), "Add to a mod...", "Make a mod from this map...", "Maps of the game..."}},
+		{"russian", []string{"Создать новую карту", "Открыть...", "Сохранить (Ctrl+S)", "Сохранить мод (Ctrl+Alt+S)", "Сохранить как... (Ctrl+Shift+S)", markWord(false, "Тексты внутри карты"), "Добавить в мод...", "Создать мод из карты...", "Карты игры..."}},
 	} {
 		e.SetWords(words.For(c.lang))
 		var got []string
@@ -42,11 +42,11 @@ func TestMapEditorMapMenuNamesItsRowsAndPutsTheBuiltInMapsBelow(t *testing.T) {
 			t.Errorf("%q: the Map menu reads %q, want %q", c.lang, got, c.want)
 		}
 	}
-	// The Open row opens the file dialog's route, the Built-in maps row the list.
+	// The Open row opens the file dialog's route, the Maps of the game row the list.
 	chromeClick(e, barPoint(t, e, "file"))
 	chromeClick(e, menuPoint(t, e, menuKeyRow(t, e, "file", "catalog")))
 	if !e.catalog {
-		t.Fatal("Built-in maps... did not show the map list")
+		t.Fatal("Maps of the game... did not show the map list")
 	}
 }
 

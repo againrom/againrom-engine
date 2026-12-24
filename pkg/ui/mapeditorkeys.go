@@ -481,7 +481,7 @@ func (e *MapEditor) keyEscape(string) error {
 		e.cancelPopup(popList)
 	case e.message != "":
 		e.message = ""
-	case e.catalog && e.doc != nil:
+	case e.catalog && (e.doc != nil || !e.startShown && e.listRestore != nil):
 		e.cancelPopup(popList)
 	case e.brush.mode != brushOff:
 		e.cancelPopup(popList)
@@ -504,7 +504,7 @@ func (e *MapEditor) keyOpen(string) error {
 
 func (e *MapEditor) keyCatalog(string) error {
 	e.leave(leaveDrag | leaveReport)
-	if e.catalog {
+	if e.catalog && !e.startShown {
 		e.leave(leaveCatalog)
 	} else {
 		e.enterCatalog()
@@ -670,7 +670,9 @@ func (e *MapEditor) saveShown() error {
 
 func (e *MapEditor) keyNew(string) error {
 	e.leave(leaveDrag | leaveReport | leavePick)
-	e.enterCatalog()
+	if !e.startShown {
+		e.enterCatalog()
+	}
 	e.openPrompt(editorPrompt{kind: promptRectangle, path: "80x80"})
 	return nil
 }
@@ -744,7 +746,7 @@ func (e *MapEditor) keyPage(key string) error {
 	case "end":
 		m.Select(m.Len() - 1)
 	}
-	if e.catalog && m.Len() > 0 && !m.Rows()[m.Selection()].Choosable {
+	if e.catalog && !e.startShown && m.Len() > 0 && !m.Rows()[m.Selection()].Choosable {
 		if key == "end" || key == "pagedown" {
 			e.catalogStep(-1)
 		} else {

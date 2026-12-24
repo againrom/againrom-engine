@@ -418,6 +418,7 @@ func (e *MapEditor) SetPanelProfile(data []byte, readErr error, save func([]byte
 	e.kept = p.windows
 	e.testPartyHero, e.testPartyKept, e.testPartyCustom = p.partyHero, p.party, p.partyCustom
 	e.copySkip, e.copyQuiet = p.copySkip, p.copyQuiet
+	e.recent = p.recent
 	e.relayout()
 }
 
@@ -487,6 +488,7 @@ type panelProfile struct {
 	// Ctrl+C on a box leaves out, and whether it copies without asking.
 	copySkip  CopyLayers
 	copyQuiet bool
+	recent    recentLists
 }
 
 // copyEntry is the profile file's entry for the copy window's choice: the
@@ -634,6 +636,7 @@ func readPanelProfile(data []byte, readErr error) panelProfile {
 			out.party[key] = boxes
 		}
 	}
+	out.recent = readRecent(all[recentProfileEntry])
 	// The copy window's entry: one that does not read leaves every layer
 	// copied and the window shown.
 	var copied struct {
@@ -700,13 +703,16 @@ func (p panelProfile) bytes() []byte {
 		}
 		kept[copyEntry] = map[string]any{"skip": skip, "quiet": p.copyQuiet}
 	}
+	if len(p.recent.Maps)+len(p.recent.Mods) > 0 {
+		kept[recentProfileEntry] = map[string]any{"maps": p.recent.Maps, "mods": p.recent.Mods}
+	}
 	b, _ := json.Marshal(kept)
 	return append(b, '\n')
 }
 
 // panelStateBytes is the editor's panel state as the profile file keeps it.
 func (e *MapEditor) panelStateBytes() []byte {
-	p := panelProfile{sides: e.panels.state, plain: e.props.plain, windows: e.kept, partyHero: e.testPartyHero, partyCustom: e.testPartyCustom, party: e.testPartyKept, copySkip: e.copySkip, copyQuiet: e.copyQuiet}
+	p := panelProfile{sides: e.panels.state, plain: e.props.plain, windows: e.kept, partyHero: e.testPartyHero, partyCustom: e.testPartyCustom, party: e.testPartyKept, copySkip: e.copySkip, copyQuiet: e.copyQuiet, recent: e.recent}
 	for i, w := range floatWindows {
 		p.floats[i].hidden = w.row == popToolbar && e.panels.toolbarHidden
 		if e.panels.floats[w.row] {

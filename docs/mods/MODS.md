@@ -4814,7 +4814,8 @@ editor's map list on that base; when the editor cannot load it, for example a
 second-game install, the starter shows the editor's error and opens nothing.
 A folder that is not an install and a missing game program are refused with the
 starter's message. From a terminal, `againrom --editor -assets <install>` opens the same
-window. It opens with the install's map list. The editor's own help names its
+window. It opens on its start page: New and Open for a map and for a mod, the
+game's maps, and the last maps and mods. The editor's own help names its
 keys: PgUp and PgDn page the list; dragging a unit, structure or sack moves
 it and dragging the ground pans; C clones the selected unit, structure or
 sack (click a cell; Esc cancels), Del deletes it, E edits its fields (Tab:

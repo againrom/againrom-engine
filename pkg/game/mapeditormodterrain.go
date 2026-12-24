@@ -522,16 +522,22 @@ func (x *MapInspector) heldRows(d *editorModDocument, text rowText, rels ...stri
 		}
 		r.Text = look
 	}
+	return out, readHeldRows(r, &out, d.Files, rels...)
+}
+
+// readHeldRows reads into out the records files holds under rels, each
+// through its kind's reader.
+func readHeldRows(r mod.DataReader, out *mod.Data, files map[string][]byte, rels ...string) error {
 	for _, rel := range rels {
 		kind, ok := mod.WrittenKind(rel)
 		if !ok {
-			return out, wordErr("editor.err.nokind.written", rel)
+			return wordErr("editor.err.nokind.written", rel)
 		}
-		if err := kind.ReadHeld(r, &out, rel, d.Files[rel]); err != nil {
-			return out, err
+		if err := kind.ReadHeld(r, out, rel, files[rel]); err != nil {
+			return err
 		}
 	}
-	return out, nil
+	return nil
 }
 
 // editRows is the one page step of the held files rels name: it reads

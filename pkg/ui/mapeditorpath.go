@@ -242,7 +242,13 @@ func (e *MapEditor) openChosenPath(path string) {
 		return
 	}
 	e.leave(leaveDrag | leaveReport | leavePick)
-	e.openMod(path)
+	_ = e.openMod(path)
+}
+
+// NamesModFile reports that path is named as a mod's file is: its manifest,
+// or a packed mod.
+func NamesModFile(path string) bool {
+	return namefold.HostEqual(filepath.Base(path), "mod.toml") || namefold.Host(filepath.Ext(path)) == ".res"
 }
 
 // askChoice shows choice's window on a worker; PollPathDialog applies the

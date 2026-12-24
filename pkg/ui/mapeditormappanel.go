@@ -321,14 +321,18 @@ func (e *MapEditor) PanelLines() []string {
 	return out
 }
 
-// controlPanelRowRect is the rectangle of visible map row n.
-func (e *MapEditor) controlPanelRowRect(n int) (image.Rectangle, bool) {
-	if !e.PanelOpen() {
+// controlPanelRowRect is the rectangle of row n of the Map panel or of the
+// start page, or with k above 0 of the row's button k.
+func (e *MapEditor) controlPanelRowRect(n, k int) (image.Rectangle, bool) {
+	if !e.PanelOpen() && !e.StartPageOpen() {
 		return image.Rectangle{}, false
 	}
 	s, _ := e.listSpec()
 	for _, r := range layoutPopup(s, e.font, e.bodyFont()).Rows {
-		if r.Index == n {
+		if r.Index == n && k <= len(r.Buttons) {
+			if k > 0 {
+				return r.Buttons[k-1], true
+			}
 			return r.Rect, true
 		}
 	}

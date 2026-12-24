@@ -92,7 +92,7 @@ func TestPopupResizeBandAndCorner(t *testing.T) {
 	}
 	f, rows := endless()
 	e, _ := mapPanelEditor(t, &mapPanelEdits{facts: f, rows: rows}, nil)
-	body, ok := e.controlPanelRowRect(panelRow(t, e, e.word("editor.panel.size")))
+	body, ok := e.controlPanelRowRect(panelRow(t, e, e.word("editor.panel.size")), 0)
 	if !ok {
 		t.Fatal("the read-only size row is missing")
 	}

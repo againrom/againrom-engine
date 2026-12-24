@@ -490,6 +490,10 @@ type MapEditor struct {
 	panels                      editorPanels
 	kept                        map[string]image.Point // the size each keeping list window was dragged to, by window name; outside editorChrome, so a cancelled window does not take it back
 	catalogMods                 catalogModList         // the mods the Map window's Mods block lists, read when the window opens
+	recent                      recentLists            // the last maps and mods, kept in the editor's profile
+	recentOpen                  recentOpen             // what noteRecent last saw open
+	startPage                   startPage              // the start page's line of what went wrong
+	recentReads                 recentReads            // what the disk answered of the last maps and mods
 	props                       propertyView           // the object window's plain or technical view
 	tree                        editorTree
 	search                      barSearch
@@ -931,6 +935,7 @@ func (e *MapEditor) Update() error {
 }
 
 func (e *MapEditor) updateFrame() error {
+	e.noteRecent()
 	e.mcpWatch()
 	if e.updateMCP() {
 		e.mcpTrackNative()

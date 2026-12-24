@@ -352,6 +352,8 @@ The newest three releases stand here. Older ones are kept word for word in
 ### For map makers and modders
 
 - [BASE] A mission of a mod can now hold up to 4096 text files, so a map may carry far more than 64 dialogs. Before, the editor and the game stopped at 64, and the tips and the briefing counted too. A mod with more than 64 needs this version of the game.
+- [BASE] The map editor asks about the unsaved changes of a mod also when no map is open, and Save there writes the mod. Before, opening a map or closing the program dropped them without a question.
+- [BASE] The map editor opens on a start page: New and Open for a map and for a mod, and the last maps and mods with where each belongs, one press to open. A map or mod that was deleted or moved stays grey, says why it does not open and can be taken off the list. File has a row that shows the page again. Before, the editor opened on the list of built-in maps, which is now the button "Maps of the game..." there.
 - [BASE] In the map editor, saving a map of a mod now always writes that map and its texts, whatever is wrong with the other missions, items or texts of the mod, and says only that it is saved. Before, one map was not saved because the briefing of another, deleted mission was missing.
 - [BASE] A Shooting skill set on a unit in the map now works when it is the only skill set there. Before, the game ignored it.
 - [BASE] In the map editor, choosing another record, a list row or a panel button now applies what is typed in the open window. Before, it was dropped without a word; a value the window refuses now stays there with the reason.

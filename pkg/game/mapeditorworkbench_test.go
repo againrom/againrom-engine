@@ -196,7 +196,7 @@ func TestModWindowPublishRefusalsStandWithNoPathTyped(t *testing.T) {
 				want, confirm := "", ""
 				switch kind {
 				case "no-copy":
-					want = book.Text("editor.mod.err.nocopy")
+					want = book.Text("editor.mod.err.nofolder")
 				case "no-folder":
 					f.x.testPlay.Profile = nil
 					want = book.Text("editor.mod.err.nooutput")

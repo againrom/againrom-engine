@@ -1,0 +1,153 @@
+{
+  "window": "start",
+  "title": "editor.start.title",
+  "titleHelp": "editor.start.help",
+  "width": 1500,
+  "labelWidth": 170,
+  "columns": 2,
+  "rows": [
+    {
+      "each": "notices",
+      "rows": [
+        {
+          "kind": "text",
+          "labelBind": "text",
+          "ink": "warning"
+        },
+        {
+          "kind": "text",
+          "column": 1
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "label": "editor.start.map"
+    },
+    {
+      "kind": "text",
+      "label": "editor.start.map.what",
+      "wrap": true
+    },
+    {
+      "kind": "text",
+      "buttons": [
+        {
+          "word": "editor.start.map.new",
+          "act": "newmap"
+        },
+        {
+          "word": "editor.start.map.open",
+          "act": "openmap"
+        },
+        {
+          "word": "editor.menu.builtin",
+          "act": "game"
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "label": "editor.start.map.last"
+    },
+    {
+      "each": "maps",
+      "rows": [
+        {
+          "kind": "link",
+          "labelBind": "name",
+          "value": "home",
+          "buttons": [
+            {
+              "word": "editor.start.forget",
+              "act": "forget",
+              "when": "gone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "text",
+      "when": "nomaps",
+      "label": "editor.start.none"
+    },
+    {
+      "kind": "heading",
+      "label": "editor.start.mod",
+      "column": 1
+    },
+    {
+      "kind": "text",
+      "label": "editor.start.mod.what",
+      "column": 1,
+      "wrap": true
+    },
+    {
+      "kind": "text",
+      "column": 1,
+      "buttons": [
+        {
+          "word": "editor.start.mod.new",
+          "act": "newmod"
+        },
+        {
+          "word": "editor.start.mod.open",
+          "act": "openmod"
+        }
+      ]
+    },
+    {
+      "kind": "heading",
+      "label": "editor.start.mod.last",
+      "column": 1
+    },
+    {
+      "each": "mods",
+      "rows": [
+        {
+          "kind": "link",
+          "labelBind": "name",
+          "value": "home",
+          "column": 1,
+          "buttons": [
+            {
+              "word": "editor.start.forget",
+              "act": "forget",
+              "when": "gone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "text",
+      "when": "nomods",
+      "label": "editor.start.none",
+      "column": 1
+    }
+  ],
+  "sample": {
+    "lists": {
+      "maps": [
+        {
+          "words": {
+            "home": "editor.start.home.game",
+            "name": "editor.start.map"
+          }
+        }
+      ],
+      "mods": [
+        {
+          "words": {
+            "home": "editor.start.none",
+            "name": "editor.start.mod"
+          },
+          "flags": [
+            "gone"
+          ]
+        }
+      ]
+    }
+  }
+}

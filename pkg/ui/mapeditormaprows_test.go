@@ -6,7 +6,7 @@ import (
 )
 
 // Owner items 1, 3, 4, 6 move the panel and generation out, history and search in.
-var mapRowKeys = []string{"new", "open", "saveas", "savemod", "saveto", "textsinside", "tomod", "makemod", "catalog", "testplay", "undo", "redo", "search", "records", "", "close"}
+var mapRowKeys = []string{"new", "open", "saveas", "savemod", "saveto", "textsinside", "tomod", "makemod", "catalog", "testplay", "undo", "redo", "search", "records", "startpage", "", "close"}
 
 // Owner items 1, 3, 4, 6: File reads the command table, including history
 // with its keys and Search, without the Map panel or Generate group.
@@ -17,7 +17,7 @@ func TestMapEditorMapMenuRowsAreRowsOfTheTable(t *testing.T) {
 		if got := menuKeys(e, "file"); !slices.Equal(got, mapRowKeys) {
 			t.Fatalf("%q: the Map menu holds %v, want %v", lang, got, mapRowKeys)
 		}
-		words := []string{"editor.menu.new", "editor.menu.open", "editor.menu.save", "editor.menu.savemod", "editor.menu.saveas", "editor.menu.textsinside", "editor.home.add", "editor.home.make", "editor.menu.builtin", "editor.menu.testplay", "editor.bar.undo", "editor.bar.redo", "editor.bar.search", "editor.view.records", "", "editor.menu.exit"}
+		words := []string{"editor.menu.new", "editor.menu.open", "editor.menu.save", "editor.menu.savemod", "editor.menu.saveas", "editor.menu.textsinside", "editor.home.add", "editor.home.make", "editor.menu.builtin", "editor.menu.testplay", "editor.bar.undo", "editor.bar.redo", "editor.bar.search", "editor.view.records", "editor.menu.startpage", "", "editor.menu.exit"}
 		for i, w := range words {
 			want := ""
 			if w != "" {

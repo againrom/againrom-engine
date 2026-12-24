@@ -88,6 +88,7 @@ func init() {
 		{key: "redo", word: "editor.bar.redo", keyRow: "redo", kind: toolAction, off: func(e *MapEditor) bool { return !e.editable() || !e.doc.Edits.CanRedo() }, menu: "file"},
 		{key: searchKey, word: "editor.bar.search", kind: toolAction, off: noMap, menu: "file"},
 		{key: "records", word: "editor.view.records", kind: toolAction, off: noMap, menu: "file"},
+		{key: startPageKey, word: "editor.menu.startpage", kind: toolAction, menu: "file"},
 		{key: "close", word: "editor.menu.exit", ruleBefore: true, kind: toolAction, menu: "file"},
 		{key: "select", icon: &iconSelect, word: "editor.tool.select", kind: toolPick, cell: image.Pt(1, 0), off: noMap, menu: "tools"},
 		{key: brushModes[brushTerrain].menu, icon: &iconTerrain, word: "editor.tool.terrain", keyRow: "terrain", kind: toolPick, cell: image.Pt(1, 1), off: noBrush, menu: "tools", headingWord: "editor.tool.brushes"},

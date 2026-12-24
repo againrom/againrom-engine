@@ -211,7 +211,7 @@ func (e *MapEditor) windowState(list bool) uint64 {
 // listStampSource is the host source a list of kind reads.
 func (e *MapEditor) listStampSource(kind string) listSource {
 	var host any
-	if kind == "catalog" {
+	if kind == "catalog" || kind == "start" {
 		host = e.modEdits()
 	} else if e.doc != nil {
 		host = e.doc.Edits

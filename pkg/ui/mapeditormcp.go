@@ -639,7 +639,7 @@ func (e *MapEditor) mcpState() map[string]any {
 		"panel": e.mcpLines(e.PanelLines()), "popup": e.mcpLines(e.PopupLines()),
 		"prompt": e.mcpLines(e.PromptNotes()), "prompt_open": e.prompt.modal(), "prompt_text": e.prompt.path,
 		"report": report, "report_open": reportOpen, "groups": e.mcpLines(e.GroupsText()), "tree": e.mcpLines(e.TreeLines()),
-		"dropdown": e.mcpLines(e.DropdownChoices()), "catalog_open": e.catalog, "mode": e.helpScreen(),
+		"dropdown": e.mcpLines(e.DropdownChoices()), "catalog_open": e.catalog && !e.startShown, "start_open": e.startShown, "mode": e.helpScreen(),
 		"selection": e.SelectedRecords(), "selected": e.Selected(), "object_fields": fieldList,
 		"dirty": e.unsaved(), "path": path, "help": e.mcpLines(e.allHelpLines()),
 		"mode_help": e.mcpLines(e.helpLines()), "last_call": e.mcp.last, "window": e.window,

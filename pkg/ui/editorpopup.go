@@ -72,6 +72,7 @@ type popupRow struct {
 	Label, Value string
 	Swatch       *popupSwatch
 	Ink          color.RGBA // the value's ink; zero is the popup's paper
+	LabelInk     color.RGBA // the label's ink; zero is the popup's label ink
 	Focus        bool       // the keyboard edits this row
 	Caret        int        // the caret's pixel offset in a focused edit
 	// Buttons are the captions of the row's own buttons, at its right end;
@@ -2819,7 +2820,11 @@ func drawPopup(dst *image.RGBA, title, body *editorFace, frames []*image.RGBA, s
 		} else if s.Place.StripHeight > 0 {
 			bodyText(label, statusRowText(body, row.Label, label), ink.Label)
 		} else {
-			bodyText(label, editorClip(body, row.Label, label.Dx()-2), ink.Label)
+			labelInk := ink.Label
+			if row.LabelInk != (color.RGBA{}) {
+				labelInk = row.LabelInk
+			}
+			bodyText(label, editorClip(body, row.Label, label.Dx()-2), labelInk)
 		}
 		if !rr.TextBar.Empty() && body != nil {
 			lines, visible := multilineView(body, row, rr.Control)

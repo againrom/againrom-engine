@@ -80,10 +80,7 @@ func (s *mapInspectionEdits) openOrCreateWorkspace(dir string) (*ui.InspectionDo
 	if err != nil {
 		return nil, err
 	}
-	// A chosen mod.toml names the mod folder that holds it.
-	if fi, err := os.Lstat(abs); err == nil && fi.Mode().IsRegular() && namefold.HostEqual(filepath.Base(abs), mod.ManifestName) {
-		abs = filepath.Dir(abs)
-	}
+	abs = manifestFolder(abs)
 	if _, err := os.Lstat(abs); err == nil {
 		if s.Dirty() {
 			return nil, &ui.WorkspaceLeave{Folder: abs}
@@ -103,7 +100,17 @@ func (s *mapInspectionEdits) openOrCreateWorkspace(dir string) (*ui.InspectionDo
 	return s.project(s.model)
 }
 
+// manifestFolder is the mod folder a chosen mod.toml lies in; any other path
+// is answered as it is.
+func manifestFolder(path string) string {
+	if fi, err := os.Lstat(path); err == nil && fi.Mode().IsRegular() && namefold.HostEqual(filepath.Base(path), mod.ManifestName) {
+		return filepath.Dir(path)
+	}
+	return path
+}
+
 func (s *mapInspectionEdits) openWorkspace(dir string) (*ui.InspectionDocument, error) {
+	dir = manifestFolder(dir)
 	x := s.inspector
 	old := x.mod
 	if err := x.SetMod(dir); err != nil {
