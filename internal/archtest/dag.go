@@ -202,7 +202,7 @@ var allow = map[string][]string{
 	// widgetkit is the widgets the game and the launcher share; it knows no screen.
 	"pkg/ui/widgetkit": {},
 	// installinfo is the cheap look at a directory as an install.
-	"pkg/installinfo": {"pkg/base", "pkg/locale", "pkg/vfs"},
+	"pkg/installinfo": {"pkg/base", "pkg/installpath", "pkg/locale", "pkg/vfs"},
 	"pkg/campaignset": {"pkg/formats/reg", "pkg/installpath", "pkg/namefold", "pkg/vfs"},
 	// heldkey reads held keyboard keys for the game and the launcher.
 	"pkg/ui/heldkey":     {},

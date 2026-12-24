@@ -127,7 +127,7 @@ func rigWithLanguage(t *testing.T, language string) *rig {
 var windowCaptions = []captionID{
 	cHeadBase, cHeadMods, cHeadModSettings,
 	cAddPath, cAdd, cBrowse, cRemove, cFolder, cRescan, cTickHint, cSelectMod,
-	cPlay, cCheck, cSaveSettings, cMapEditor, cSettings,
+	cPlay, cCheck, cSaveSettings, cMapEditor, cSettings, cAbout,
 }
 
 // settingsCaptions are the captions the settings view shows.
@@ -136,7 +136,7 @@ var settingsCaptions = []captionID{
 	cCursorInWindow,
 	cMissionMovies, cMarkers, cSavesFolder, cMissionNumber, cMapPicker, cChicken, cSmoothRegen, cSkill,
 	cExtraArgs, cCloseAfterPlay, cGameProgram, cLoadUnmarked,
-	cPlay, cCheck, cSaveSettings, cMapEditor, cClose,
+	cPlay, cCheck, cSaveSettings, cMapEditor, cClose, cAbout,
 }
 
 func TestWindowShowsEveryCaptionInBothLanguages(t *testing.T) {

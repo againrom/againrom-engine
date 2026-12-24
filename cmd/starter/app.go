@@ -107,14 +107,16 @@ const (
 	aCursorInWindow
 	aSelectMission // choose the mission in row i of the panel mod's list
 	aStartMission  // start the game on the chosen mission
+	aAbout
 )
 
-// viewKind is which of the starter's two views the window shows.
+// viewKind is which of the starter's views the window shows.
 type viewKind int
 
 const (
 	viewMain viewKind = iota
 	viewSettings
+	viewAbout
 )
 
 type action struct {
@@ -218,6 +220,9 @@ type app struct {
 	starterVersion string
 	gameVersion    string // what "againrom -version" printed, or "unknown"
 
+	components []string // rows of the notices file, read by the About view
+	notices    string   // the folder that holds that file, "" when absent
+
 	results             chan result
 	folderDialogResults chan folderDialogResult
 	dirty               bool
@@ -271,6 +276,7 @@ func newApp(iniPath, selfPath, goos, starterVersion string, d deps) *app {
 	if early != nil {
 		early()
 	}
+	a.explainBase()
 	a.rescan()
 	a.probeVersion()
 	return a
@@ -719,7 +725,9 @@ func (a *app) layout() []item {
 	text(330, 6, a.t(cLaunches, gameVersion), toneDim)
 	text(10, 24, a.t(cSettingsFile, a.iniPath), toneDim)
 
-	if a.view == viewSettings {
+	if a.view == viewAbout {
+		a.aboutRows(text)
+	} else if a.view == viewSettings {
 		// Parameters.
 		heading(10, 48, a.t(cHeadParams))
 		label := func(y int, s string) { textW(10, y+3, 300, s, toneNormal) }
@@ -762,10 +770,17 @@ func (a *app) layout() []item {
 			b := bases[top+k]
 			info := a.infos[b.Path]
 			r := item{kind: iBaseRow, rect: scrollLists[listBases].row(k), checked: strings.EqualFold(b.Key, a.s.LastBase), act: action{aSelectBase, top + k}}
-			if info.Valid() {
+			switch {
+			case info.Valid():
 				r.tone = toneGood
 				r.text = a.t(cBaseOK, b.Key, b.Path, a.baseLabel(info))
-			} else {
+			case info.NoFolder:
+				r.tone = toneBad
+				r.text = a.t(cBaseGone, b.Key, b.Path)
+			case len(info.Missing) == 0 && info.BaseErr != nil:
+				r.tone = toneBad
+				r.text = a.t(cBaseError, b.Key, b.Path, info.BaseErr)
+			default:
 				r.tone = toneBad
 				r.text = a.t(cBaseBad, b.Key, b.Path, strings.Join(info.Missing, ", "))
 			}
@@ -875,6 +890,11 @@ func (a *app) layout() []item {
 		button(rect(512, by, 110, 28), a.t(cClose), action{kind: aSettingsClose})
 	} else {
 		button(rect(512, by, 110, 28), a.t(cSettings), action{kind: aSettingsOpen})
+	}
+	if a.view == viewAbout {
+		button(rect(630, by, 120, 28), a.t(cClose), action{kind: aSettingsClose})
+	} else {
+		button(rect(630, by, 120, 28), a.t(cAbout), action{kind: aAbout})
 	}
 	if cmd, err := a.command(); err != nil {
 		text(10, by+36, a.errText(err), toneBad)
@@ -1058,9 +1078,13 @@ func (a *app) apply(act action) {
 		if act.i < len(a.s.Bases) {
 			b := a.s.Bases[act.i]
 			a.s.LastBase = b.Key
+			a.reinspect(b.Path)
 			if info := a.infos[b.Path]; info.Valid() {
 				a.ok(cText, a.baseNote(info))
+			} else {
+				a.fail(cBaseNotInstall, b.Key, a.lacking(info))
 			}
+			a.explainBase()
 		}
 	case aToggleMod:
 		rows := a.modRows()
@@ -1126,6 +1150,9 @@ func (a *app) apply(act action) {
 		a.setView(viewSettings)
 	case aSettingsClose:
 		a.setView(viewMain)
+	case aAbout:
+		a.readNotices()
+		a.setView(viewAbout)
 	}
 }
 
@@ -1210,14 +1237,15 @@ func (a *app) addBase() {
 		return
 	}
 	key := a.s.addBase(path)
-	a.inspectBase(path)
+	a.reinspect(path)
 	a.s.LastBase = key
 	a.addText = ""
 	if info := a.infos[path]; info.Valid() {
 		a.ok(cAdded, key, a.baseNote(info))
 	} else {
-		a.fail(cAddedNotInstall, key, strings.Join(info.Missing, ", "))
+		a.fail(cAddedNotInstall, key, a.lacking(info))
 	}
+	a.explainBase()
 }
 
 // types appends typed text to the focused field.
@@ -1352,8 +1380,10 @@ func (a *app) launchPlan(check bool, mission string) (string, []string, error) {
 	if !ok {
 		return "", nil, captionErr(cNoBaseSelected)
 	}
+	a.reinspect(root)
 	if info := a.infos[root]; !info.Valid() {
-		return "", nil, captionErr(cBaseNotInstall, a.s.LastBase, strings.Join(info.Missing, ", "))
+		a.explainBase()
+		return "", nil, captionErr(cBaseNotInstall, a.s.LastBase, a.lacking(info))
 	}
 	rows := a.modRows()
 	for _, m := range rows {
@@ -1408,7 +1438,13 @@ func (a *app) start(mission string) {
 		a.fail(cCannotStart, exe, err)
 		return
 	}
-	a.ok(cStarted, filepath.Base(exe))
+	root, _ := a.selectedRoot()
+	if untested(a.infos[root]) {
+		a.ok(cStartedUntried, filepath.Base(exe))
+		a.explainBase()
+	} else {
+		a.ok(cStarted, filepath.Base(exe))
+	}
 	if written != nil {
 		a.fail(cSaveFailed, written)
 	}
@@ -1443,8 +1479,10 @@ func (a *app) mapEditorPlan() (exe string, start, check []string, err error) {
 	if !ok {
 		return "", nil, nil, captionErr(cNoBaseSelected)
 	}
+	a.reinspect(root)
 	if info := a.infos[root]; !info.Valid() {
-		return "", nil, nil, captionErr(cBaseNotInstall, a.s.LastBase, strings.Join(info.Missing, ", "))
+		a.explainBase()
+		return "", nil, nil, captionErr(cBaseNotInstall, a.s.LastBase, a.lacking(info))
 	}
 	exe = editorExecutable(a.selfPath, a.goos)
 	if !fileExists(exe) {

@@ -7,8 +7,10 @@ package installinfo
 import (
 	"errors"
 	"fmt"
+	"os"
 
 	"againrom/pkg/base"
+	"againrom/pkg/installpath"
 	"againrom/pkg/locale"
 	"againrom/pkg/vfs"
 )
@@ -36,6 +38,11 @@ type Info struct {
 	Base base.Match
 	// BaseErr is why no profile fits, nil when Base is set.
 	BaseErr error
+	// NoFolder: the root does not exist or is not a folder.
+	NoFolder bool
+	// Lacks are the files of the game whose main archive this is that the
+	// root does not hold, though it is an install: see base.Lacks.
+	Lacks []string
 }
 
 // Valid reports whether the directory is an install of a detected profile.
@@ -50,7 +57,7 @@ func (i Info) BaseID() string {
 	if id := i.Base.ID(); id != "" {
 		return id
 	}
-	if l, ok := locale.ByEntry(i.Language); ok {
+	if l, ok := locale.ByEntry(i.Language); ok && i.BaseErr == nil {
 		return l.BaseID
 	}
 	return base.Undetected().ID
@@ -127,6 +134,9 @@ func Detect(root string) (base.Match, error) {
 // language entry from main.res alone. It never writes.
 func Inspect(root string) Info {
 	var info Info
+	if st, err := os.Stat(root); err != nil || !st.IsDir() {
+		info.NoFolder = true
+	}
 	m, err := Detect(root)
 	info.Base, info.BaseErr = m, err
 	var notInstall *base.NotInstallError
@@ -134,13 +144,21 @@ func Inspect(root string) Info {
 	switch {
 	case errors.As(err, &notInstall):
 		info.Missing = notInstall.Missing
+		// The language of a half copy words the answer about it.
+		if p, err := installpath.New(root).Path(base.MainArchive); err == nil {
+			info.Language = archiveLanguage(p)
+		}
 		return info
 	case errors.As(err, &partial):
 		info.Missing = partial.Missing
+		if p, err := installpath.New(root).Path(base.MainArchive); err == nil {
+			info.Language = archiveLanguage(p)
+		}
 		return info
 	case err != nil:
 		return info
 	}
 	info.Language = archiveLanguage(m.Main)
+	info.Lacks = base.Lacks(root, m)
 	return info
 }

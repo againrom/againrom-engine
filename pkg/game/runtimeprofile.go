@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"againrom/pkg/launch"
 )
 
 // RuntimeProfile keeps all mutable player files under one launch choice.
@@ -24,11 +26,11 @@ func (p RuntimeProfile) PrepareDirectory(originalDir string) (string, error) {
 // its own private profile. Explicit output paths retain the ordinary fences.
 func ResolveRuntimeProfile(saveOverride, executable, userConfigDir, originalDir string) (RuntimeProfile, error) {
 	if saveOverride == "" {
-		if directory := os.Getenv("AGAINROM_PROFILE"); directory != "" {
+		if directory := os.Getenv(launch.ProfileEnv); directory != "" {
 			if !filepath.IsAbs(directory) {
 				return RuntimeProfile{}, errors.New("AGAINROM_PROFILE must be an absolute directory")
 			}
-			saveOverride = filepath.Join(directory, "saves")
+			saveOverride = filepath.Join(directory, launch.SavesFolder)
 		}
 	}
 	if saveOverride != "" {
@@ -56,7 +58,7 @@ func ResolveRuntimeProfile(saveOverride, executable, userConfigDir, originalDir 
 		}
 		return runtimeProfileStores(saveDirFor(executable, wd, roots...), originalDir, nil), nil
 	}
-	root := filepath.Join(exeDir, "Againrom")
+	root := filepath.Join(exeDir, launch.PrivateProfile)
 	access, privateErr := prepareRuntimeProfile(root, originalDir, true)
 	if privateErr == nil {
 		return runtimeProfileStores(access.directory.path, originalDir, access), nil
@@ -64,7 +66,7 @@ func ResolveRuntimeProfile(saveOverride, executable, userConfigDir, originalDir 
 	if userConfigDir == "" {
 		return RuntimeProfile{}, fmt.Errorf("private profile unavailable and user configuration directory is absent: %w", privateErr)
 	}
-	root = filepath.Join(userConfigDir, "Againrom")
+	root = filepath.Join(userConfigDir, launch.PrivateProfile)
 	if err := refuseOriginalWriteTarget(root, originalDir); err != nil {
 		return RuntimeProfile{}, fmt.Errorf("fallback profile: %w", err)
 	}
@@ -74,7 +76,7 @@ func ResolveRuntimeProfile(saveOverride, executable, userConfigDir, originalDir 
 	if _, err := prepareRuntimeProfile(root, originalDir, false); err != nil {
 		return RuntimeProfile{}, fmt.Errorf("private profile: %v; fallback profile: %w", privateErr, err)
 	}
-	return runtimeProfileStores(filepath.Join(root, "saves"), originalDir, nil), nil
+	return runtimeProfileStores(filepath.Join(root, launch.SavesFolder), originalDir, nil), nil
 }
 
 // folder creates, when absent, the profile's subfolder name and answers its

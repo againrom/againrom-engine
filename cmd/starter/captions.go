@@ -104,6 +104,7 @@ const (
 	cSaveSettings captionID = "save-settings"
 	cMapEditor    captionID = "map-editor"
 	cSettings     captionID = "settings"
+	cAbout        captionID = "about"
 	cClose        captionID = "close"
 
 	cReadSettingsFailed captionID = "read-settings-failed"
@@ -145,6 +146,37 @@ const (
 	cPickerMission captionID = "picker-mission"
 	cBadMission    captionID = "bad-mission"
 	cExtraQuote    captionID = "extra-quote"
+
+	cBaseGone       captionID = "base-gone"
+	cBaseError      captionID = "base-error"
+	cFolderGone     captionID = "folder-gone"
+	cFolderGoneDo   captionID = "folder-gone-do"
+	cNotGame        captionID = "not-game"
+	cNotGameDo      captionID = "not-game-do"
+	cNotGameCopy    captionID = "not-game-copy"
+	cIncomplete     captionID = "incomplete"
+	cIncompleteDo   captionID = "incomplete-do"
+	cUnreadable     captionID = "unreadable"
+	cUnreadableDo   captionID = "unreadable-do"
+	cOtherGame      captionID = "other-game"
+	cOtherGameDo    captionID = "other-game-do"
+	cDamaged        captionID = "damaged"
+	cDamagedDo      captionID = "damaged-do"
+	cUntested       captionID = "untested"
+	cStartedUntried captionID = "started-untested"
+
+	cAboutHead       captionID = "about-head"
+	cAboutVersions   captionID = "about-versions"
+	cAboutEngine     captionID = "about-engine"
+	cAboutNotMade    captionID = "about-not-made"
+	cAboutLicence    captionID = "about-licence"
+	cAboutRepository captionID = "about-repository"
+	cAboutProblems   captionID = "about-problems"
+	cAboutProfile    captionID = "about-profile"
+	cAboutSaves      captionID = "about-saves"
+	cAboutComponents captionID = "about-components"
+	cAboutTexts      captionID = "about-texts"
+	cAboutNoNotices  captionID = "about-no-notices"
 )
 
 // captionRow is one caption in every language the starter has it in. source
@@ -265,6 +297,7 @@ var captionRows = []captionRow{
 	row(cMapEditor, "Map editor", "Редактор карт", ""),
 	row(cSettings, "Settings", "Настройки", ""),
 	row(cClose, "Close", "Закрыть", "main.txt: Close"),
+	row(cAbout, "About", "О программе", ""),
 
 	row(cReadSettingsFailed, "cannot read settings %s: %v", "не удалось прочитать установки %s: %v", ""),
 	row(cSettingsLine, "settings %s: %s (%d such line(s); the lines are kept as they are)", "установки %s: %s (таких строк: %d; строки оставлены как есть)", ""),
@@ -305,6 +338,37 @@ var captionRows = []captionRow{
 	row(cPickerMission, "picker and mission cannot both be set", "выбор карты и номер миссии нельзя задать вместе", ""),
 	row(cBadMission, "mission %q is not a positive number", "миссия %q - не положительное число", ""),
 	row(cExtraQuote, "extra arguments have an unmatched quote", "в дополнительных аргументах не закрыта кавычка", ""),
+
+	row(cBaseGone, "%s  %s  folder not found", "%s  %s  папка не найдена", ""),
+	row(cBaseError, "%s  %s  cannot be read: %s", "%s  %s  не читается: %s", ""),
+	row(cFolderGone, "Folder not found: %s", "Папка не найдена: %s", ""),
+	row(cFolderGoneDo, "Check the drive and the path, then click this row again.", "Проверьте диск и путь, затем щелкните эту строку еще раз.", ""),
+	row(cNotGame, "Not a game folder. Missing files: %s", "Это не папка игры. Нет файлов: %s", ""),
+	row(cNotGameDo, "Choose the folder of the installed game, the one where main.res lies.", "Укажите папку установленной игры - ту, где лежит main.res.", ""),
+	row(cNotGameCopy, "A disc or a partly copied folder is not enough: install the game, copy the whole folder.", "Диска или части папки мало: установите игру и копируйте ее папку целиком.", ""),
+	row(cIncomplete, "The copy of %s is incomplete. Missing files: %s", "Копия %s неполная. Нет файлов: %s", ""),
+	row(cIncompleteDo, "Copy these files from the installed game, or install the game again.", "Скопируйте эти файлы из установленной игры или установите игру заново.", ""),
+	row(cUnreadable, "The folder cannot be read: %s", "Папка не читается: %s", ""),
+	row(cUnreadableDo, "Check access rights and that no two file names differ only in letter case.", "Проверьте права доступа и нет ли имен, различающихся только регистром букв.", ""),
+	row(cOtherGame, "This main.res is of another game of the series. Missing files: %s", "Этот main.res от другой игры серии. Нет файлов: %s", ""),
+	row(cOtherGameDo, "Copy them from that installed game, or the folder runs as the wrong game.", "Скопируйте их из той установленной игры, иначе папка пойдет как не та игра.", ""),
+	row(cDamaged, "main.res cannot be read: it is damaged or copied only in part.", "main.res не читается: файл поврежден или скопирован не до конца.", ""),
+	row(cDamagedDo, "Copy main.res again from the installed game.", "Скопируйте main.res из установленной игры еще раз.", ""),
+	row(cUntested, "This edition or language was not tested. All main files are there, you can play.", "Это издание или язык не проверялись. Основные файлы на месте, играть можно.", ""),
+	row(cStartedUntried, "started %s; this edition or language was not tested", "запущено: %s; это издание или язык не проверялись", ""),
+
+	row(cAboutHead, "About AgainROM", "О программе AgainROM", ""),
+	row(cAboutVersions, "Game version: %s    Starter version: %s", "Версия игры: %s    Версия стартера: %s", ""),
+	row(cAboutEngine, "An independent engine for Rage of Mages and Rage of Mages II,", "Независимый движок для игр \"Аллоды: Печать тайны\" и \"Аллоды II: Повелитель душ\".", ""),
+	row(cAboutNotMade, "not made by Nival, Monolith or Buka.", "Nival, Monolith и Бука к нему отношения не имеют.", ""),
+	row(cAboutLicence, "Licence: GPL-3.0-or-later (file LICENSE). It comes without any warranty.", "Лицензия: GPL-3.0-or-later (файл LICENSE). Без каких-либо гарантий.", ""),
+	row(cAboutRepository, "Source code: %s", "Исходный код: %s", ""),
+	row(cAboutProblems, "Report a problem: %s", "Сообщить о проблеме: %s", ""),
+	row(cAboutProfile, "Profile folder: %s", "Папка профиля: %s", ""),
+	row(cAboutSaves, "Saves folder: %s", "Папка сохранений: %s", ""),
+	row(cAboutComponents, "Components used:", "Использованные компоненты:", ""),
+	row(cAboutTexts, "Notices and licence texts: %s", "Уведомления и тексты лицензий: %s", ""),
+	row(cAboutNoNotices, "Notices: THIRD_PARTY_NOTICES.md and LICENSES in the source code.", "Уведомления: THIRD_PARTY_NOTICES.md и LICENSES в исходном коде.", ""),
 }
 
 var captionIndex = func() map[captionID]captionRow {

@@ -32,6 +32,10 @@ func frameRingHash(a *app) string {
 	box, _ := a.outputBox()
 	ring(box)
 	for _, it := range a.layout() {
+		// The pins predate the About button, which stands alone on the action row.
+		if it.act.kind == aAbout {
+			continue
+		}
 		switch it.kind {
 		case iButton, iToggle, iField:
 			fmt.Fprintf(h, "%v|", it.rect)

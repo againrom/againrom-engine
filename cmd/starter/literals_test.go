@@ -26,6 +26,10 @@ var notCaption = map[string]string{
 	".starter-write-test-*": "temporary file pattern",
 	" \t\"":                 "characters that need quoting",
 	"\r\n":                  "line break set",
+	"https://github.com/againrom/againrom-engine":        "address shown as it is",
+	"https://github.com/againrom/againrom-engine/issues": "address shown as it is",
+	"THIRD_PARTY_NOTICES.md":                             "file name of the notices",
+	"LICENSES":                                           "folder name of the licence texts",
 }
 
 var verbPattern = regexp.MustCompile(`%[-+# 0-9.]*[a-zA-Z]`)
@@ -110,12 +114,13 @@ func captionLiterals(name string, src []byte, errorsOnly bool) []string {
 }
 
 // starterFiles are the files that put text into the window: the whole file for
-// the three window files, and the error texts of the settings file.
+// the window files, and the error texts of the settings file.
 var starterFiles = []struct {
 	name       string
 	errorsOnly bool
 }{
 	{"app.go", false}, {"render.go", false}, {"window.go", false}, {"folderdialog.go", false}, {"settings.go", true},
+	{"about.go", false}, {"folderanswer.go", false},
 }
 
 // TestNoCaptionLiteralOutsideTable fails when a starter file holds a caption

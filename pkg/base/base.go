@@ -514,6 +514,47 @@ func inGame(profiles []Profile, game Game) []Profile {
 	return out
 }
 
+// Lacks names the marks absent from a root whose main archive is a known build
+// of a game the root was not detected as: a partial copy of that game. It is
+// nil for any other root.
+func Lacks(root string, m Match) []string {
+	if m.Exact || !m.Profile.Known() {
+		return nil
+	}
+	files := installpath.New(root)
+	st, err := files.Stat(MainArchive)
+	if err != nil {
+		return nil
+	}
+	digest := m.Digest
+	for _, p := range Profiles {
+		if p.GameOf() == m.Profile.GameOf() {
+			continue
+		}
+		for _, b := range p.Builds {
+			if b.Size != st.Size() {
+				continue
+			}
+			if digest == "" {
+				if digest, err = fileDigest(files, MainArchive); err != nil {
+					return nil
+				}
+			}
+			if digest != b.SHA256 {
+				continue
+			}
+			var absent []string
+			for _, name := range p.GameOf().row().Marks {
+				if e, err := files.Resolve(name); err != nil || e.Dir {
+					absent = append(absent, name)
+				}
+			}
+			return absent
+		}
+	}
+	return nil
+}
+
 // fileDigest is the SHA-256 of the file rel names, in lower-case hex.
 func fileDigest(files *installpath.Resolver, rel string) (string, error) {
 	f, err := files.Open(rel)

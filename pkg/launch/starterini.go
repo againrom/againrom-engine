@@ -81,6 +81,27 @@ func ProgramModsFolder(flag, programDir string) string {
 	return ModsFolder(flag, programDir)
 }
 
+// ProfileEnv names a player profile folder; PrivateProfile is the profile
+// folder of a program that stands inside a game install.
+const (
+	ProfileEnv     = "AGAINROM_PROFILE"
+	PrivateProfile = "Againrom"
+	SavesFolder    = "saves" // in the profile folder
+)
+
+// ProfileFolder is where the game in programDir keeps the player's files: env,
+// else the private folder when programDir is inside an install, else
+// programDir itself.
+func ProfileFolder(env, programDir string, inInstall bool) string {
+	switch {
+	case env != "":
+		return env
+	case inInstall:
+		return filepath.Join(programDir, PrivateProfile)
+	}
+	return programDir
+}
+
 // NamedBase is one named game root.
 type NamedBase struct {
 	Key  string
