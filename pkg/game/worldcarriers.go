@@ -919,6 +919,14 @@ func transformWorldCarriers(c carrierLoad) {
 	}
 }
 
+// seatsRequest is the request of a seat run outside a start: it holds the
+// seats alone.
+func seatsRequest(seats []seatRecord) missionRequest {
+	var r missionRequest
+	r.fill.seats = seats
+	return r
+}
+
 // seatWorldCarriers runs each seat of the mission start at, in row order.
 func seatWorldCarriers(at carrierSeatPoint, c carrierSeat) error {
 	for _, carrier := range worldCarrierSet() {

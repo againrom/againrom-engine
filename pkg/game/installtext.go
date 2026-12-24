@@ -920,23 +920,31 @@ const (
 	edgeFinalLF
 )
 
+// zeroNumber says which number of a numbered address may be zero.
+type zeroNumber uint8
+
+const (
+	zeroNever zeroNumber = iota
+	zeroFirst
+	zeroLast
+)
+
 // textSource is one row of installText. Its address form is fixed (address),
 // numbered (address is a pattern of positive numbers), named by the caller
 // (no address) or held (the caller already holds the bytes). A file over limit
-// bytes is absent; maxLines cuts a line list. A numbered row takes its first
-// number from zero when zeroFirst is set, its last when zeroLast is.
+// bytes is absent; maxLines cuts a line list. zero says which number of a
+// numbered row may be zero.
 type textSource struct {
-	address   string
-	numbered  bool
-	zeroFirst bool
-	zeroLast  bool
-	held      bool
-	codec     textCodec
-	absence   textAbsence
-	limit     int
-	maxLines  int
-	form      textForm
-	edge      textEdge
+	address  string
+	numbered bool
+	zero     zeroNumber
+	held     bool
+	codec    textCodec
+	absence  textAbsence
+	limit    int
+	maxLines int
+	form     textForm
+	edge     textEdge
 }
 
 // The text source rows: every install text file pkg/game reads is read by
@@ -947,7 +955,7 @@ var (
 	tipTextSource         = &textSource{codec: fontBytes}
 	tipSectionSource      = &textSource{codec: fontBytes, form: keySections}
 	briefingSource        = &textSource{address: mainPrefix + "text/battle/m%d/briefing.txt", numbered: true, codec: storedUTF8, edge: edgeTrimSpace}
-	eventTextSource       = &textSource{address: mainPrefix + "text/battle/m%d/event%02d.txt", numbered: true, zeroLast: true}
+	eventTextSource       = &textSource{address: mainPrefix + "text/battle/m%d/event%02d.txt", numbered: true, zero: zeroLast}
 	missionTextSource     = &textSource{address: mainPrefix + "text/mission%d.txt", numbered: true, codec: fontBytes, form: keySections}
 	questTextSource       = &textSource{address: mainPrefix + "text/quest.txt", codec: fontBytes, form: keySections}
 	townTextSource        = &textSource{address: secondTownText, codec: fontBytes, form: keySections}
@@ -972,7 +980,7 @@ var (
 	missionPageDirSource  = &textSource{address: mainPrefix + "text/battle/m%d/", numbered: true}
 	unitNamesSource       = &textSource{address: mainPrefix + "text/battle/m%d/" + unitNamesPage, numbered: true, codec: fontBytes, limit: 1 << 20}
 	structureNamesSource  = &textSource{address: mainPrefix + "text/battle/m%d/" + structureNamesPage, numbered: true, codec: fontBytes, limit: 1 << 20}
-	innNPCTextSource      = &textSource{address: mainPrefix + "text/inn/npc/npc%02dm%d.txt", numbered: true, zeroFirst: true}
+	innNPCTextSource      = &textSource{address: mainPrefix + "text/inn/npc/npc%02dm%d.txt", numbered: true, zero: zeroFirst}
 	innMercenarySource    = &textSource{address: mainPrefix + "text/inn/mercenary/npc%02d.txt", numbered: true}
 	shopTalkTextSource    = &textSource{address: mainPrefix + "text/shop/npc31m%d.txt", numbered: true}
 	schoolTalkTextSource  = &textSource{address: mainPrefix + "text/training/npc34m%d.txt", numbered: true}
@@ -1013,7 +1021,7 @@ func (s *textSource) at(n ...int) textAddress {
 	}
 	args := make([]any, len(n))
 	for i, v := range n {
-		if v < 0 || v == 0 && !(i == 0 && s.zeroFirst) && !(i == len(n)-1 && s.zeroLast) {
+		if v < 0 || v == 0 && !(i == 0 && s.zero == zeroFirst) && !(i == len(n)-1 && s.zero == zeroLast) {
 			return textAddress{row: s}
 		}
 		args[i] = v

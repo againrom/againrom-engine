@@ -24,7 +24,7 @@ func init() {
 	worldWriters = append(worldWriters, "CheatGod", "CheatSpell", "CheatKillPlayer", "CheatPickupAll", "CheatAddGold", "CheatAddItem", "CheatCurse", "CheatSummon", "SetSafeMode", "SetSmoothRegen")
 	worldMethods = append(worldMethods, "InReach", "PlayerParticipants", "RestorePlayerParticipants", "SetPlayerParticipant", "CurrentPlayers", "RestoreCurrentPlayers", "RestoreCurrentPlayerIdentities", "RestoreCurrentPlayerRegistryAbsent", "HumanOwner", "HumanOwners", "SeatHuman", "AdmitHumans", "TakesDiplomacy")
 	worldWriters = append(worldWriters, "RestorePlayerParticipants", "SetPlayerParticipant", "SeatHuman", "AdmitHumans", "RestoreCurrentPlayers", "RestoreCurrentPlayerIdentities", "RestoreCurrentPlayerRegistryAbsent")
-	worldMethods = append(worldMethods, "ActorOrderProgress", "OrderSackPickup", "OrderMapPickup", "OrderSackCollect", "SackCollector", "PickUpSackUnderfoot", "SetSackDocuments", "SackPickupArrived")
+	worldMethods = append(worldMethods, "ActorOrderProgress", "OrderSackPickup", "OrderMapPickup", "OrderSackCollect", "CollectOrder", "SackCollector", "PickUpSackUnderfoot", "SetSackDocuments", "SackPickupArrived")
 	worldWriters = append(worldWriters, "PickUpSackUnderfoot", "SetSackDocuments", "ReleaseUnitShot")
 	worldMethods = append(worldMethods, "RestoreAppliedPotionEffect", "RestoreCarriedPotionEffect", "DropPotionEffect")
 	worldWriters = append(worldWriters, "RestoreAppliedPotionEffect", "RestoreCarriedPotionEffect", "DropPotionEffect")
@@ -229,6 +229,7 @@ var worldArgReaders = map[string][]reflect.Value{
 	"OrderMapPickup":           {reflect.ValueOf(EntityID(7)), reflect.ValueOf(CellPoint{X: 4, Y: 5}), reflect.ValueOf(uint16(3))},
 	"OrderSackCollect":         {reflect.ValueOf(EntityID(7))},
 	"SackCollector":            {reflect.ValueOf(EntityID(7))},
+	"CollectOrder":             {reflect.ValueOf(EntityID(7))},
 	"SackPickupArrived":        {reflect.ValueOf(EntityID(7))},
 	"SackValue":                {reflect.ValueOf(int32(2)), reflect.ValueOf(int32(2))},
 	"Entity":                   {reflect.ValueOf(EntityID(7))},

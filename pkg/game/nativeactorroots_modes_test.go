@@ -87,7 +87,9 @@ func nativeActorBookDifferences(prefix string, e sim.Entity, raw sim.Spellbook, 
 		if e.Book.State != sim.BookLegacy || e.Book.Slots != ([28]sim.BookSpell{}) {
 			add("native legacy book mode or cached-slot absence differs")
 		}
-		if raw.State != sim.BookPresent {
+		// A saved actor without a spell and without a book in its file holds
+		// none (HERO-277).
+		if raw.State != sim.BookPresent && (mask != 0 || e.ActorLoad.Source.HasSpellbook) {
 			add("native legacy book ordinary presence differs")
 		}
 	} else if e.Book.State != raw.State {

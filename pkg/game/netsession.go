@@ -151,7 +151,7 @@ func (n *netSeat) attach(mw *mapWorld, profile *PersistenceContext) error {
 			mw.pollSession(func(gen uint32) bool { return n.transport != nil && n.transport.startAfter(gen) })
 		})
 	}
-	if err := seatWorldCarriers(turnSeat, carrierSeat{r: missionRequest{fill: mapEntry{seats: n.seatRecords()}},
+	if err := seatWorldCarriers(turnSeat, carrierSeat{r: seatsRequest(n.seatRecords()),
 		ms: mw.mission.state, mw: mw, profile: profile}); err != nil {
 		return err
 	}

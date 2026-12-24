@@ -127,7 +127,7 @@ func TestACasterBesideAHiddenVictimCastsAtIt(t *testing.T) {
 	t.Parallel()
 
 	caster := wpnCaster(1, 10, 10, 1, 30, 2, 1)
-	caster.Owner, caster.ScanRange, caster.Facing = 1, 1, 64
+	caster.Owner, caster.ScanRange, caster.Facing, caster.Reach = 1, 1, 64, 2
 	victim := spEnt(2, 11, 10)
 	victim.Owner = 2
 	w := visibilityWorld(t, heightCell(11, 10, 127), wpnRule(6, 6, 5), caster, victim)

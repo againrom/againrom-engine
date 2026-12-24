@@ -222,7 +222,7 @@ func (n *netSeat) enterGuest(mw *mapWorld) (runningMap, error) {
 	}
 	captureNativeHistories(w, []mapload.PartyMember{member}, []sim.EntityID{id})
 	mw.enterMember(member, id)
-	if err := seatEntrant(carrierSeat{r: missionRequest{fill: mapEntry{seats: seats[1:]}}, ms: ms, mw: mw,
+	if err := seatEntrant(carrierSeat{r: seatsRequest(seats[1:]), ms: ms, mw: mw,
 		profile: &n.f.PersistenceContext}); err != nil {
 		return runningMap{}, err
 	}

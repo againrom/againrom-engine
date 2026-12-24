@@ -186,7 +186,7 @@ func entityByID(w *sim.World, id sim.EntityID) (sim.Entity, bool) {
 // moves and this test times out its own 30-tick ceiling instead.
 func TestAGeneratedCasterAttacksAtRangeWithNoToHitRoll(t *testing.T) {
 	staff := data.Weapon{Name: "Wood Staff", DamageBase: 1, DamageSpread: 1,
-		AttackType: data.SkillBlade, ChargeTime: 4, RelaxTime: 4, Range: 1,
+		AttackType: data.SkillBlade, ChargeTime: 4, RelaxTime: 4, Range: 2,
 		SpellName: "Fire_Arrow", SpellPower: 10}
 	table := &mapload.Table{Spells: defCollection{
 		{}, // 0: reserved

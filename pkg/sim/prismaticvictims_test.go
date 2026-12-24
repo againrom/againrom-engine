@@ -184,7 +184,7 @@ func TestPrismaticSprayFinishesADownedPrimary(t *testing.T) {
 		cmd := spCast(1, 2, 14)
 		if c.staff {
 			w.entities[0].WeaponSpell, w.entities[0].WeaponSpellLevel = 14, 30
-			w.entities[0].AttackCharge, w.entities[0].AttackRelax = 2, 4
+			w.entities[0].AttackCharge, w.entities[0].AttackRelax, w.entities[0].Reach = 2, 4, 2
 			cmd = Attack(1, 2)
 		}
 		Step(w, []Command{cmd})

@@ -126,7 +126,11 @@ func TestCorpseLootSuppressionDeletesAnNPCTemplateLoadoutButKeepsOrdinaryDrops(t
 		})
 	w.unpaidOwners[4] = true
 
-	Step(w, []Command{{Kind: KindTerminalKill, Entity: 1}, {Kind: KindTerminalKill, Entity: 2}, {Kind: KindTerminalKill, Entity: 3}})
+	kills := make([]Command, 3)
+	for i := range kills {
+		kills[i] = Command{Kind: KindTerminalKill, Entity: EntityID(i + 1)}
+	}
+	Step(w, kills)
 
 	got := w.Sacks()
 	if len(got) != 1 || got[0].X != 6 || got[0].Y != 6 {
