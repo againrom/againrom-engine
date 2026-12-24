@@ -548,11 +548,6 @@ func (w *World) closedOn(i, ti int) bool {
 	return w.withinAttackRange(i, ti)
 }
 
-// acquireReach is the range actor i picks its own victims within.
-func (w *World) acquireReach(i int) int64 {
-	return acquireRanges[w.game.orders.acquires].of(w, i)
-}
-
 // restsOnCell reports whether a saved order's actor may park on its cell.
 func (w *World) restsOnCell(e Entity) bool {
 	return !w.game.orders.parksAtRest || e.Transit == 0 && !w.motionActive(e.ID)

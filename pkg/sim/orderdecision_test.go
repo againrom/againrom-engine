@@ -79,11 +79,11 @@ func TestGroupScoresUseTheSelectedBookRange(t *testing.T) {
 				t.Errorf("%s second=%t guard costs at four and five cells = %d, %d", name, second, at, got)
 			}
 		}
-		check("payable", second)
+		check("payable", true)
 		c.X = m.X - 4
 		armed := w.candidateCost(0, 1, orderGuard)
 		m.Mana--
-		if got := w.candidateCost(0, 1, orderGuard); (got > armed) != second {
+		if got := w.candidateCost(0, 1, orderGuard); got <= armed {
 			t.Errorf("second=%t guard cost with mana %d, without %d", second, armed, got)
 		}
 		check("short of mana", false)
@@ -93,7 +93,7 @@ func TestGroupScoresUseTheSelectedBookRange(t *testing.T) {
 		w.applyCommands([]Command{Autocast(caster, 2)}, nil)
 		check("unknown spell", false)
 		w.applyCommands([]Command{Autocast(caster, 1)}, nil)
-		check("reselected", second)
+		check("reselected", true)
 		c.X = m.X - 4
 		w.applyCommands([]Command{Autocast(caster, 0)}, nil)
 		plain := w.candidateCost(0, 1, orderGuard)
@@ -112,7 +112,7 @@ func TestGroupScoresUseTheSelectedBookRange(t *testing.T) {
 			heal.ID = 24
 			w.spells = append(w.spells, secondRow(heal))
 			w.applyCommands([]Command{Autocast(caster, 24)}, nil)
-			check("payable support spell", true)
+			check("payable support spell", false)
 		}
 	}
 }

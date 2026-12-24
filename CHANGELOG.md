@@ -311,6 +311,8 @@ modder or developer can notice gets no entry.
 - [BASE] A map you receive when you join a game is kept in your profile: the next join needs no transfer, and you can host it yourself from the map list, marked as received. Your own map files stay as they were.
 - [ROM2] A hero of a network game keeps every spell he learned when the game is started again, when he hosts or joins and on the next map. Before, he came back with the two starting spells.
 - [BASE] Closing the game window while the shop or another page is open over a network map now saves the hero. Before, what he had gained since the last save was lost.
+- [BASE] An attacking spell put on automatic casting is now the mage's weapon: while he has the mana he fights from the range of that spell, with a staff or without, also when sent to walk ready for battle. Before, in the first game a mage without a staff walked right up to the enemy. Shield, Heal and the other help spells no longer change how near he comes.
+- [BASE] A right click on a spell and Ctrl+A now do the same for all selected mages, and a spell on automatic casting carries the letter A beside its moving frame.
 
 ### For map makers and modders
 

@@ -361,7 +361,7 @@ func TestSelectedSpellbookFoldsEveryKnowerAndKeepsPrimaryUnavailableEntries(t *t
 	want := []ui.SpellEntry{
 		{ID: 26, Name: "Teleport", PointTarget: true, Autocast: true, Icon: pic,
 			Info: []string{"Teleport", "Mana cost: 90", "Range: 13-90"}},
-		{ID: 6, Name: "Heal", BookUnitTarget: true, SelfCastable: true, Icon: pic, Info: []string{"Heal", "Mana cost: 91", "Range: 8-91"}},
+		{ID: 6, Name: "Heal", Autocast: true, BookUnitTarget: true, SelfCastable: true, Icon: pic, Info: []string{"Heal", "Mana cost: 91", "Range: 8-91"}},
 		{ID: 89, Name: "Custom", Unavailable: true, Icon: pic, Info: []string{"Custom", "Mana cost: 2", "Range: 3"}},
 		{ID: 1, Name: "Fire Arrow", BookUnitTarget: true, BookHostileOnly: true, Icon: pic, Info: []string{"Fire Arrow", "Mana cost: 3", "Damage: 4-8", "Range: 7"}},
 	}

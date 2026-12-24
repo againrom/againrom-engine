@@ -77,11 +77,9 @@ type SpellEntry struct {
 	// a spell the world's table does not hold arrives as.
 	Info []string
 
-	// Autocast is true when this spell is the book owner's own autocast spell.
-	// It is the ONE thing that puts the rotating dashed border on this cell,
-	// and this package derives it from nothing: which spell an entity casts
-	// unbidden is simulation state, read on the far side and carried here as a
-	// flag.
+	// Autocast is true when any selected unit has this spell on autocast. It
+	// alone puts the dashed border and the letter on the cell (DIV-7080,
+	// R2-ENGINE-4706).
 	Autocast bool
 }
 
@@ -306,7 +304,13 @@ type bookLook struct {
 	pick  func(img *image.RGBA, box image.Rectangle)
 	// mark writes a quick-spell slot's key on a cell.
 	mark func(img *image.RGBA, box image.Rectangle, label string, selected bool)
+	// letter is the part of a cell where mark writes the autocast letter,
+	// clear of the key.
+	letter func(box image.Rectangle) image.Rectangle
 }
+
+// autocastLetter stands on a cell on autocast (R2-ENGINE-4706).
+const autocastLetter = "A"
 
 // bookLookOn is the look on art, or on the drawn ground for nil; font writes
 // what stands on the cells. The installed atlas holds the spells' own
@@ -331,6 +335,9 @@ func bookLookOn(art *BottomHUDArt, font *text.Font) bookLook {
 		pick: func(img *image.RGBA, box image.Rectangle) { tintSlot(img, box, liftTint) },
 		mark: func(img *image.RGBA, box image.Rectangle, label string, selected bool) {
 			drawOriginalQuickSpellMark(img, font, box, label, selected)
+		},
+		letter: func(box image.Rectangle) image.Rectangle {
+			return image.Rect(box.Min.X+2, box.Min.Y+28, box.Max.X, box.Max.Y)
 		},
 	}
 }
@@ -364,6 +371,9 @@ func fontBookLook(font *text.Font) bookLook {
 		mark: func(img *image.RGBA, box image.Rectangle, label string, _ bool) {
 			drawQuickSpellMark(img, font, box, label)
 		},
+		letter: func(box image.Rectangle) image.Rectangle {
+			return image.Rect(box.Min.X, box.Min.Y, box.Min.X+box.Dx()/2, box.Max.Y)
+		},
 	}
 }
 
@@ -389,6 +399,7 @@ func composeSpellBar(art *BottomHUDArt, f *text.Font, entries []SpellEntry, sele
 			}
 			if e.Autocast {
 				drawAutocastBorder(img, box, phase, autocastDashColor)
+				l.mark(img, l.letter(box), autocastLetter, e.ID == selected)
 			}
 		}
 		if e.Dim {
@@ -683,17 +694,14 @@ type MapAutocast func(entity, spell uint32)
 // armAttack's own unexported-ness gives it no attack mode.
 func (v *Viewer) SetAutocastSink(fn MapAutocast) { v.autocastSink = fn }
 
-// toggleAutocast is Ctrl+A over the whole selection (DIV-2949). The casters
-// are the selected units the local player owns that are alive and know the
-// spell selected in the book. When any caster is not autocasting that spell,
-// each caster is set to it; otherwise each caster is cleared. With no spell
-// selected the key only clears, and only when every caster that can cast is
-// autocasting something.
-//
-// What it sends is the new setting for each caster, in selection order,
-// through the same sink the spell cell's right-click uses, so the far side
-// sees ordinary autocast commands and nothing else.
-func (v *Viewer) toggleAutocast() {
+// toggleAutocast is the one assignment over the whole selection, by Ctrl+A
+// for the spell selected in the book and by a right click for the cell's own
+// (DIV-2949, DIV-7080). The casters are the selected living units the local
+// player owns that know spell. When any caster is not autocasting it, each is
+// set to it; otherwise each is cleared. With no spell it only clears, and only
+// when every unit that can cast is autocasting something. It sends the new
+// setting for each caster in selection order.
+func (v *Viewer) toggleAutocast(spell uint32) {
 	if v.autocastSink == nil {
 		return
 	}
@@ -703,7 +711,6 @@ func (v *Viewer) toggleAutocast() {
 			owned = append(owned, e)
 		}
 	}
-	spell := v.selectedSpell
 	if spell != 0 && !v.bookOffers(spell) {
 		return
 	}
@@ -758,24 +765,12 @@ func (v *Viewer) bookOffers(spell uint32) bool {
 }
 
 // toggleAutocastAt is the spell-cell gesture's simulation boundary. The cell
-// supplies the spell directly: right-clicking autocast does not also select a
-// one-shot manual cast, and it never mutates the displayed book in advance of
+// supplies the spell directly: the right click does not also select a
+// one-shot manual cast, and it never mutates the displayed book before
 // the next simulation push.
 func (v *Viewer) toggleAutocastAt(index int) {
-	if v.autocastSink == nil || index < 0 || index >= len(v.spellbook) {
+	if index < 0 || index >= len(v.spellbook) || v.spellbook[index].ID == 0 {
 		return
 	}
-	owner, ok := v.SelectedUnit()
-	if !ok || !canArmAttack(v.sel, v.entities, v.localOwner) {
-		return
-	}
-	e := v.spellbook[index]
-	if e.ID == 0 || e.Unavailable {
-		return
-	}
-	next := e.ID
-	if e.Autocast {
-		next = 0
-	}
-	v.autocastSink(owner, next)
+	v.toggleAutocast(v.spellbook[index].ID)
 }

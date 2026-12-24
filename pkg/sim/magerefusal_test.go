@@ -34,7 +34,7 @@ func TestASuppressedMageRefusedRouteWritesThePickAndIdlesTheOrder(t *testing.T) 
 	t.Parallel()
 	for _, tc := range refusedRouteEntries {
 		w, i := mrWalker(t, tc.name, 1, 10, false)
-		if !w.suppressedAcquirer(w.entities[i]) {
+		if !w.suppressedAcquirer(i) {
 			t.Fatal("fixture: the walker is not a suppressed acquirer")
 		}
 		o := w.savedOrder(w.entities[i].ID)

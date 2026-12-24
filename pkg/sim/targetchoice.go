@@ -11,24 +11,7 @@ const (
 	targetFirstEngaged
 )
 
-// acquireRange names the range a unit picks its own victims within.
-type acquireRange uint8
-
-const (
-	// acquireAtReach: the unit's reach byte (AI-ACQUIRE-002).
-	acquireAtReach acquireRange = iota
-	// acquireAtAttack: its attack range (R2-ENGINE-1019, R2-ENGINE-2996).
-	acquireAtAttack
-)
-
-var acquireRanges = [...]struct{ of func(w *World, i int) int64 }{
-	acquireAtReach:  {of: func(w *World, i int) int64 { return int64(w.entities[i].Reach) }},
-	acquireAtAttack: {of: (*World).attackRange},
-}
-
 type orderProfile struct {
-	// acquires: the range a unit picks its own victims within.
-	acquires acquireRange
 	// turnsAtSwing: the unit turns to its victim at the swing, else on
 	// arrival at its stop too (MAGIC-410, AI-414).
 	turnsAtSwing bool
@@ -150,7 +133,7 @@ func (w *World) idleKey(i, ci int, fliersFarther bool) (int32, bool) {
 	if fliersFarther && lawDomain(c.Domain) == 3 && lawDomain(m.Domain) != 3 {
 		d++
 	}
-	if int64(d) > w.acquireReach(i) {
+	if int64(d) > w.attackRange(i) {
 		return 0, false
 	}
 	return d<<8 + facingArc(m.Facing, w.headingBetween(m, c)), true

@@ -229,6 +229,14 @@ func TestOnlyAnAutocastingCellCarriesTheDashedBorderAndItsDashesTravel(t *testin
 	if sameCell(plain, marked, cells[1].Sub(bar.Min)) {
 		t.Error("the autocasting cell is identical to the same cell without the setting")
 	}
+	// The letter stands inside the dashes, on both looks.
+	for name, art := range map[string]*BottomHUDArt{"drawn ground": nil, "installed ground": {}} {
+		off := composeSpellBar(art, v.font, acBook(0), 0, bar, cols, 0)
+		on := composeSpellBar(art, v.font, acBook(6), 0, bar, cols, 0)
+		if sameCell(off, on, cells[1].Sub(bar.Min).Inset(1)) {
+			t.Errorf("%s: the autocasting cell carries no letter", name)
+		}
+	}
 
 	// And the dashes travel: one ambient step moves them.
 	moved := composeSpellBar(nil, v.font, acBook(6), 0, bar, cols, 1)

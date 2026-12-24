@@ -228,9 +228,8 @@ func selectedSpellbook(game rules.SpellGame, r sim.Rules, selected []sim.Entity,
 		entry := ui.SpellEntry{ID: uint32(rule.ID), Name: names[rule.ID], Unavailable: !known,
 			PointTarget: known && pointTarget, BookUnitTarget: known && bookUnit, BookHostileOnly: known && hostileOnly, SelfOnly: known && spellSelfKind(rule), SelfCastable: known && spellBookSelfCastable(rule),
 			Info: spellPopupLines(knowers, names[rule.ID], &w, rows)}
-		// Autocast remains the existing primary-unit gesture, not a new
-		// group policy inferred from the book-command population claim.
-		entry.Autocast = known && selected[0].AutoSpell != 0 && uint32(selected[0].AutoSpell) == entry.ID
+		// Any selected unit's assignment marks the cell (R2-ENGINE-4706).
+		entry.Autocast = known && slices.ContainsFunc(selected, func(e sim.Entity) bool { return e.AutoSpell == rule.ID })
 		if i := slices.IndexFunc(scrolls, func(s sim.BookScroll) bool { return s.Spell == rule.ID }); !known && i >= 0 {
 			entry.ItemCast = &ui.BookItemCast{Index: scrolls[i].Index, Key: itemCastKey(scrolls[i].Item)}
 			entry.SelfCastable = spellBookSelfCastable(rule)

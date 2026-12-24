@@ -1995,11 +1995,9 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		// command path below so the press that flips it cannot also be read as
 		// part of a gesture.
 		//
-		// toggleAutocast DECIDES EVERYTHING (spellbook.go): no sink, no
-		// unit, no spell and an unowned unit are all no-ops there, so
-		// there is no second gate written out here.
+		// toggleAutocast decides everything.
 		if in.Autocast {
-			v.toggleAutocast()
+			v.toggleAutocast(v.selectedSpell)
 		}
 		// The quality-of-life keys sit under the same fence: W hands the
 		// selection to the weapon swap and Home restores the default zoom;

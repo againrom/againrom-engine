@@ -45,8 +45,8 @@ func qolAutocastSink(v *Viewer) *[][2]uint32 {
 }
 
 // Ctrl+A over a mixed selection: any caster not on the selected spell turns
-// the spell on for every caster; all on turns it off for all. The loss
-// control is the primary-only toggle this replaces, which sent one command.
+// the spell on for every caster; all on turns it off for all. A right click
+// on the spell's cell sends the same commands.
 func TestCtrlATogglesAutocastForTheWholeSelection(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	for _, tc := range []struct {
@@ -78,6 +78,16 @@ func TestCtrlATogglesAutocastForTheWholeSelection(t *testing.T) {
 			a.step(appInput{Autocast: true, Viewer: Input{Ctrl: true}}, now)
 			if !slices.Equal(*sent, tc.want) {
 				t.Errorf("Ctrl+A sent %v, want %v", *sent, tc.want)
+			}
+			cell := slices.IndexFunc(v.spellbook, func(e SpellEntry) bool { return e.ID == tc.spell })
+			if cell < 0 {
+				return
+			}
+			*sent, v.selectedSpell = nil, 0
+			x, y := sbEntryPoint(t, v, v.spellbook, cell)
+			a.step(appInput{CursorX: x, CursorY: y, SecondaryPressed: true}, now)
+			if !slices.Equal(*sent, tc.want) {
+				t.Errorf("a right click sent %v, want Ctrl+A's %v", *sent, tc.want)
 			}
 		})
 	}

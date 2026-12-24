@@ -2434,7 +2434,7 @@ func (w *World) hostileInReach(ci int) bool {
 		members = []int{ci}
 	}
 	for _, ti := range w.groupCandidates(aiGroup{owner: e.Owner, group: effectiveGroup(&e), members: members}, false) {
-		if ti != ci && w.candidateCost(ci, ti, orderStandGround) < scoreSeed {
+		if ti != ci && w.candidateCostWithin(ci, ti, orderStandGround, int32(e.Reach)) < scoreSeed {
 			return true
 		}
 	}
@@ -2653,8 +2653,8 @@ func (w *World) attackRange(ci int) int64 {
 	return int64(e.Reach)
 }
 
-// attackSpell is the mage's selected book spell it can pay for now, whose
-// range its attack takes (R2-ENGINE-2996).
+// attackSpell is the selected book spell a mage fights with: one that goes at
+// foes and that he can pay for now (R2-ENGINE-2692, DIV-7080).
 func (w *World) attackSpell(e Entity) (SpellRule, bool) {
 	id := uint32(e.AutoSpell)
 	if id == 0 {
@@ -2664,7 +2664,7 @@ func (w *World) attackSpell(e Entity) (SpellRule, bool) {
 	if !ok {
 		return SpellRule{}, false
 	}
-	return rule, skillMage(e) && bookAffords(e, rule)
+	return rule, attacksFoes(rule) && skillMage(e) && bookAffords(e, rule)
 }
 
 // castReachOf is the cast reach of rule for caster e at e's own power.
@@ -2807,6 +2807,18 @@ func (w *World) listedHealPatient(ci int, rule SpellRule, reach int64) (EntityID
 	return w.entities[ti].ID, true
 }
 
+// goesAtFoes reports a row an unbidden cast aims at a hostile.
+func goesAtFoes(rule SpellRule) bool {
+	return !spellArmOf(rule.arm()).controlSpirit && (rule.Damaging || !rule.Defensive && !rule.Restorative)
+}
+
+// attacksFoes reports a row a mage may fight with from its range: not one the
+// caster lays on himself.
+func attacksFoes(rule SpellRule) bool {
+	arm := spellArmOf(rule.arm())
+	return goesAtFoes(rule) && autoCastable(rule) && !arm.selfAimed && !arm.summon
+}
+
 func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power int32) (EntityID, bool) {
 	caster := w.entities[ci]
 	if rule.Restorative && !rule.Damaging && !w.computerControlledUnit(caster) {
@@ -2857,7 +2869,7 @@ func (w *World) autoCastTargetWithin(ci int, rule SpellRule, reach int64, power 
 				tier = 1
 			}
 			key = distance
-		} else if rule.Damaging || !rule.Restorative {
+		} else if goesAtFoes(rule) {
 			if t.ID == caster.ID || !w.hostileTo(&caster, &t) {
 				continue
 			}

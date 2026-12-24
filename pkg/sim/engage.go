@@ -631,6 +631,11 @@ const groupScorerReach = 1
 // way, so the circle is not what decides it and a story that changed it
 // would be changing something the measurement does not support.
 func (w *World) candidateCost(mi, ci int, order uint8) int32 {
+	return w.candidateCostWithin(mi, ci, order, int32(w.attackRange(mi)))
+}
+
+// candidateCostWithin is candidateCost for member mi at range reach.
+func (w *World) candidateCostWithin(mi, ci int, order uint8, reach int32) int32 {
 	m, c := w.entities[mi], w.entities[ci]
 
 	// The distance is read as a BYTE, which is the width the law reads it at. No
@@ -659,13 +664,12 @@ func (w *World) candidateCost(mi, ci int, order uint8) int32 {
 	// without a test noticing, since a symmetric pair of reach-4 ground
 	// entities scores identically either way.
 	col := lawDomain(c.Domain)
-	if w.acquireReach(ci) > 1 && (col == 1 || order == orderStandGround && !w.game.orders.standGroundScore) {
+	if w.attackRange(ci) > 1 && (col == 1 || order == orderStandGround && !w.game.orders.standGroundScore) {
 		col = 0
 	}
 
 	// The member's range selects both the preference row and the distance
 	// term.
-	reach := int32(w.acquireReach(mi))
 	row := lawDomain(m.Domain)
 	if reach > 1 {
 		row = 0
@@ -791,7 +795,7 @@ func (w *World) orderAcquire(i int, victim EntityID) bool {
 	if !w.orderStateAt(i).approaching() && w.setOrderRow(i, QueuedTurns) {
 		if o := w.savedOrder(w.entities[i].ID); o != nil {
 			o.Raw[8] = 5
-			o.Raw[0x14] = uint8(w.acquireReach(i))
+			o.Raw[0x14] = uint8(w.attackRange(i))
 			*o = w.ProjectActorAcquireOrder(w.entities[i], *o)
 			w.syncCurrentActorOrder(i)
 		}

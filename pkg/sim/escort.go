@@ -282,7 +282,7 @@ func (w *World) idlePick(i int, victim EntityID) {
 	}
 	if o := w.savedOrder(e.ID); o != nil {
 		o.Raw[8] = 0
-		o.Raw[0x14] = uint8(w.acquireReach(i))
+		o.Raw[0x14] = uint8(w.attackRange(i))
 		w.syncCurrentActorOrder(i)
 	}
 }

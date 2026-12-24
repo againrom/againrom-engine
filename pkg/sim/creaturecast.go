@@ -211,7 +211,7 @@ func (w *World) creatureAimOperands(i int, victim EntityID, id uint32) (target E
 // selection took the pass.
 func (w *World) creatureEngageCast(i int, victim EntityID) bool {
 	e := w.entities[i]
-	if e.Owner == 0 || w.suppressedAcquirer(e) || !e.Alive() {
+	if e.Owner == 0 || w.suppressedAcquirer(i) || !e.Alive() {
 		return false
 	}
 	if !e.hasCreatureSpells() {

@@ -17,8 +17,8 @@ func TestRePickUsesTheCurrentAttackRange(t *testing.T) {
 			t.Fatal("fixture does not distinguish attack range from physical reach")
 		}
 		got := w.reacquisitionVictim(0)
-		if (got == 1) != second {
-			t.Fatalf("second=%v re-pick=%d; want the effective range only in the second game", second, got)
+		if got != 1 {
+			t.Fatalf("second=%v re-pick=%d; want the hostile in the effective range", second, got)
 		}
 	}
 }

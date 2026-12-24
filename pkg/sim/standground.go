@@ -66,7 +66,7 @@ var (
 	// R2-ENGINE-2191).
 	scriptDwell = memberHold{
 		state: actorStateGuard,
-		stop:  func(w *World, i int) uint8 { return uint8(w.acquireReach(i)) },
+		stop:  func(w *World, i int) uint8 { return uint8(w.attackRange(i)) },
 		words: []int{0x50, 0x60},
 	}
 )

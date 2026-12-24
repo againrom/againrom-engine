@@ -454,7 +454,6 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				blow:                       secondGameBlow,
 				skillAward:                 secondGameSkillAward,
 				orders: orderProfile{
-					acquires:           acquireAtAttack,
 					turnsAtSwing:       true,
 					parksAtRest:        true,
 					standGroundScore:   true,

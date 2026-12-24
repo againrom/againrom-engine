@@ -13,7 +13,7 @@ func (w *World) reacquireWithinReach(i int) {
 // shared chooser ranks by turn. AI-327, AI-FILTER-001, AI-1292,
 // R2-ENGINE-1019, R2-ENGINE-4423.
 func (w *World) reacquisitionVictim(i int) int {
-	return w.chooseTarget(i, w.nearestHostilesWithin(i, w.acquireReach(i)), orderStandGround, targetTurn)
+	return w.chooseTarget(i, w.nearestHostilesWithin(i, w.attackRange(i)), orderStandGround, targetTurn)
 }
 
 // nearestHostilesWithin is the sight list actor i sees within reach cells: a
@@ -47,11 +47,12 @@ func (w *World) nearestHostilesWithin(i int, reach int64) []int {
 	return living
 }
 
-// suppressedAcquirer reports whether e is a human participant's spellcaster of
-// reach below two, the unit the reacquisition and the engage routine refuse to
+// suppressedAcquirer reports whether unit i is a human participant's caster of
+// range below two, whom the reacquisition and the engage routine refuse to
 // send at a victim on their own (AI-GUARD-007).
-func (w *World) suppressedAcquirer(e Entity) bool {
-	return w.playerControlledUnit(e) && isMage(e) && e.Reach < 2
+func (w *World) suppressedAcquirer(i int) bool {
+	e := w.entities[i]
+	return w.playerControlledUnit(e) && isMage(e) && w.attackRange(i) < 2
 }
 
 // engageRefused applies the engage exception, or an acquisition's own.
@@ -69,11 +70,11 @@ func (w *World) engageRefused(i int, acquisition bool) bool {
 // (R2-ENGINE-2873).
 func (w *World) shortRangeMage(i int) bool {
 	e := w.entities[i]
-	return !w.computerControlledUnit(e) && skillMage(e) && w.acquireReach(i) < 2
+	return !w.computerControlledUnit(e) && skillMage(e) && w.attackRange(i) < 2
 }
 
 func (w *World) engageSuppressed(i int) bool {
-	return !w.game.keepsSuppressedAcquirer && w.suppressedAcquirer(w.entities[i])
+	return !w.game.keepsSuppressedAcquirer && w.suppressedAcquirer(i)
 }
 
 // strikeWithheld reports an attack order at a unit that a player's mage of
