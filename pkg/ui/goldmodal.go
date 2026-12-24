@@ -60,9 +60,11 @@ type goldState struct {
 	pointer      image.Point
 	pointerKnown bool
 	press        buttonLatch
-	held         uint32
-	request      GoldDrop
-	requested    bool
+	// textHeld is a press on the edit line still held: a move selects.
+	textHeld  bool
+	held      uint32
+	request   GoldDrop
+	requested bool
 }
 
 // HeadlessGoldState is the amount editor and the held preview as a scenario
@@ -436,6 +438,7 @@ func (v *Viewer) stepGoldPointer(x, y int, pressed, released bool) {
 	fx, fy := v.windowToFrame(x, y)
 	c, hit := v.goldControlAt(image.Pt(fx, fy))
 	at := image.Pt(x, y)
+	moved := v.gold.pointer != at
 	if hit && v.gold.pointerKnown && v.gold.pointer != at {
 		v.gold.focus = c
 	}
@@ -445,7 +448,16 @@ func (v *Viewer) stepGoldPointer(x, y int, pressed, released bool) {
 			v.gold.focus = c
 		}
 		v.gold.press.Press(int(c), hit)
+		v.gold.textHeld = hit && c == goldFocusEdit
 	}
+	if onText := hit && c == goldFocusEdit && v.font != nil; onText && (pressed || moved && v.gold.textHeld) {
+		edit, _, _ := v.goldModalControls()
+		v.gold.move(letterAt([]rune(v.gold.text), 0, fx-edit.Min.X, func(s string) int {
+			w, _ := v.font.Measure(s)
+			return w
+		}), !pressed)
+	}
+	v.gold.textHeld = v.gold.textHeld && !released
 	if released {
 		if _, activated := v.gold.press.Release(int(c), hit); activated {
 			switch c {

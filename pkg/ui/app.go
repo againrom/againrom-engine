@@ -872,8 +872,9 @@ type App struct {
 	// double click acts as one only on the control its first press hit
 	// (DIV-1493); elsewhere its second press is a single press.
 	chargenPairControl chargenControl
-	// Each surface's own chrgen instances (VIDEO-SFX-058..060). The
-	// pre-create page's close stops its own.
+	// Each surface's own instances (VIDEO-SFX-058..060), which end with the
+	// page: soundedPage is the one cutPageSounds saw last.
+	soundedPage     soundPage
 	preCreateSounds SFXVoices
 	detailedSounds  SFXVoices
 	menuSounds      SFXVoices
@@ -1351,6 +1352,8 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 	if a.flow.screen != ScreenMenu {
 		a.menuAway = true
 	}
+	a.cutPageSounds()
+	defer a.cutPageSounds()
 	viewerBefore := a.flow.viewer
 	defer func() {
 		if v := a.flow.viewer; v != nil {
@@ -1588,18 +1591,13 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		}
 		// Pre-create Escape requests the page's escape sound unless it plays,
 		// then closes the page, and the close stops it (VIDEO-SFX-058).
-		preCreate := a.flow.screen == ScreenChargen && a.flow.chargen != nil && a.flow.chargen.Stage() == PreCreateStage
-		if preCreate {
+		if a.soundPage() == preCreateSoundPage {
 			a.preCreateSounds.RequestFor("character-precreate", a.soundPlayer, a.namedSounds(), a.flow.chargen.page().keys.EscapeSound)
 		}
 		if a.closeMenuBox() || a.escapeStays() {
 			return false
 		}
-		exit := a.leavingShop(a.flow.escape)
-		if preCreate {
-			a.preCreateSounds.Stop()
-		}
-		if exit {
+		if a.leavingShop(a.flow.escape) {
 			return true
 		}
 		a.syncViewerLayout()
@@ -2388,9 +2386,6 @@ func (a *App) stepMenu(in appInput) (exit bool) {
 		a.sel.Press(hit)
 	case in.PrimaryReleased:
 		released := a.sel.Release(hit)
-		if released != 0 {
-			a.menuSounds.Stop()
-		}
 		switch a.assets.Binding(released).Action {
 		case menu.ActionNewGame:
 			a.activateNewGame()
@@ -3383,6 +3378,9 @@ func (a *App) chooseGameMenu() {
 
 // stepGameMenu is the in-game menu's input: the open page's view takes it.
 func (a *App) stepGameMenu(in appInput) bool {
+	if poll := a.flow.menuPageRow().poll; poll != nil {
+		poll(a.flow)
+	}
 	return a.flow.openMenuView().step(a, in)
 }
 
@@ -3678,16 +3676,10 @@ func (a *App) confirmChargen(c *Chargen) {
 		return
 	}
 	if open == nil && c.setup.AcceptShowsTown {
-		a.preCreateSounds.Stop()
-		a.detailedSounds.Stop()
 		a.flow.showTown("")
 		return
 	}
 	if open == nil {
-		if a.flow.screen != ScreenChargen {
-			a.preCreateSounds.Stop()
-			a.detailedSounds.Stop()
-		}
 		if a.flow.screen == ScreenTown {
 			a.flow.resetTimedAutosave()
 		}
@@ -4072,7 +4064,6 @@ func (a *App) preCreateForward(c *Chargen, continued bool) {
 	c.Forward()
 	a.flow.clearMessage()
 	a.chargenHoverText = ""
-	a.preCreateSounds.Stop()
 }
 
 // preCreateBack is the amulet: a press requests the page's ok.wav unless it
@@ -4082,7 +4073,6 @@ func (a *App) preCreateBack(c *Chargen, pressed bool) {
 		a.preCreateSounds.RequestFor("character-precreate", a.soundPlayer, a.namedSounds(), c.backSound())
 	}
 	a.flow.escape()
-	a.preCreateSounds.Stop()
 }
 
 // carryAnimationCount goes on with the last map view's animation count in v,

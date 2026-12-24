@@ -300,7 +300,7 @@ func TestChargenSoundSites(t *testing.T) {
 		check(t, rec, []string{"chrgen/skill/fpike.wav", "chrgen/skill/fpike.wav"})
 	})
 
-	t.Run("detailed open, motion, release, right button and keyboard request nothing; a command sounds on its press", func(t *testing.T) {
+	t.Run("detailed open, motion, release, right button and keyboard request nothing", func(t *testing.T) {
 		a, c, rec, now := start(t)
 		toDetailed(t, a, c, rec, now, chargenChoice1)
 		ids := []chargenControl{chargenSkill0, chargenSkill4, chargenStatMinus2, chargenStatPlus3}
@@ -320,24 +320,32 @@ func TestChargenSoundSites(t *testing.T) {
 			t.Fatalf("keyboard: statistic %d -> %d, skill %d", before, c.statValue[2], c.choiceIndex[2])
 		}
 		check(t, rec, []string{})
-		reset := detailedControlRect(c, chargenReset).Min
-		soundPress(a, now, time.Second, reset)
-		check(t, rec, []string{"sbros.wav"})
-		if c.statValue[2] != before+1 {
-			t.Fatal("Reset acted on its press")
+	})
+
+	// The commands sound at the press and act at the release, which cuts the
+	// sound of the one that closes the page (TOWN-836, R2-ENGINE-6349).
+	t.Run("commands request their members and the close stops them", func(t *testing.T) {
+		a, c, rec, now := start(t)
+		toDetailed(t, a, c, rec, now, chargenChoice0)
+		soundClick(a, now, detailedControlRect(c, chargenReset).Min)
+		back := detailedControlRect(c, chargenBack).Min
+		soundPress(a, now, time.Second, back)
+		check(t, rec, []string{"sbros.wav", "back.wav"})
+		if !rec.voices[0].playing || !rec.voices[1].playing {
+			t.Fatal("a held Back cut the page's sounds")
 		}
-		soundRelease(a, now, reset)
-		if c.statValue[2] != before {
-			t.Fatal("Reset did not act on its release")
+		soundRelease(a, now, back)
+		if c.Stage() != PreCreateStage || rec.voices[0].playing || rec.voices[1].playing {
+			t.Fatalf("Back left stage %v, sounds playing %v %v", c.Stage(), rec.voices[0].playing, rec.voices[1].playing)
 		}
-		// A release elsewhere drops the act.
-		soundPress(a, now, time.Second, detailedControlRect(c, chargenPlay).Min)
-		soundRelease(a, now, reset)
-		soundClick(a, now, detailedControlRect(c, chargenBack).Min)
-		if c.Stage() != PreCreateStage {
-			t.Fatalf("detailed Back left stage %v", c.Stage())
+		toDetailed(t, a, c, rec, now, chargenChoice0)
+		play := detailedControlRect(c, chargenPlay).Min
+		soundPress(a, now, time.Second, play)
+		soundRelease(a, now, image.Pt(2, 2))
+		check(t, rec, []string{"click_ok.wav"})
+		if !rec.voices[0].playing {
+			t.Fatal("a release off Accept cut its sound")
 		}
-		check(t, rec, []string{"sbros.wav", "click_ok.wav", "back.wav"})
 	})
 
 	t.Run("main menu buttons request the menu's ok.wav unless it plays", func(t *testing.T) {

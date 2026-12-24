@@ -187,6 +187,8 @@ type gameFiles struct {
 	// spreadFullFirstLine is ui.DocumentPanelArt's rule of the same name; the
 	// first game leaves a paragraph's last line ragged (TEXT-139).
 	spreadFullFirstLine bool
+	// arrowLightsByPage is ui.DocumentPanelArt's rule of the same name.
+	arrowLightsByPage bool
 	// documentLineGap is ui.DocumentPanelArt's LineGap.
 	documentLineGap int
 	// packHolds names the carried items no drag lifts off the mission strip.
@@ -291,6 +293,7 @@ var firstGameFiles = gameFiles{
 	mapShop:                firstMapShop,
 	messageRestart:         false,
 	spreadFullFirstLine:    false,
+	arrowLightsByPage:      false,
 	documentLineGap:        2,
 	missionSelectedStarts:  nil,
 	gameMenu:               ui.GameMenuProfile{},
@@ -368,6 +371,7 @@ var secondGameFiles = gameFiles{
 	documents:             itemSet{codes: []data.ItemCode{secondQuestDocumentCode}},
 	packHolds:             secondPackHolds,
 	spreadFullFirstLine:   true,
+	arrowLightsByPage:     true,
 	documentLineGap:       0,
 	missionSelectedStarts: []int{0},
 	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, ClampedGold: true, StillNumerals: true, UnitInManyGroups: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true}},

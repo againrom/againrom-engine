@@ -47,12 +47,13 @@ func TestReleaseChargenSoundsThroughAppInput(t *testing.T) {
 		}
 	}
 	want := append([]string{}, chrgenReleaseMembers...)
+	back := "back.wav" // the page's own member beside the chrgen folder
 	sort.Strings(want)
 	if !reflect.DeepEqual(listed, want) {
 		t.Fatalf("installed chrgen members %q, want the claims' sixteen %q", listed, want)
 	}
 	decoded := map[string]audio.Sample{}
-	for _, m := range chrgenReleaseMembers {
+	for _, m := range append(want, back) {
 		raw, err := sounds.ReadFile("sfx/" + m)
 		if err != nil {
 			t.Fatal(err)
@@ -243,7 +244,7 @@ func TestReleaseChargenSoundsThroughAppInput(t *testing.T) {
 		if s := state(); s.Stage != ui.ChargenStagePreCreate {
 			t.Fatalf("detailed Back left stage %q", s.Stage)
 		}
-		expect("detailed Back")
+		expect("detailed Back", back) // TOWN-836
 	}
 
 	// Statistic steps at the page's fixed boxes, each one applied step.
@@ -309,8 +310,8 @@ func TestReleaseChargenSoundsThroughAppInput(t *testing.T) {
 	for _, m := range requested() {
 		covered[m] = true
 	}
-	if len(covered) != len(chrgenReleaseMembers) {
-		t.Errorf("the route requested %d of the sixteen members", len(covered))
+	if len(covered) != len(chrgenReleaseMembers)+1 {
+		t.Errorf("the route requested %d of the sixteen members and back.wav", len(covered))
 	}
 	t.Logf("%d chrgen requests over all sixteen installed members; held repeat on ticks %v", len(rec.samples), ticks)
 }

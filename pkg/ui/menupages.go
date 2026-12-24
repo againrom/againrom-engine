@@ -74,6 +74,7 @@ type menuPageRow struct {
 	rows       func(*flow) []gameMenuRow
 	open       func(*flow)
 	refresh    func(*flow)
+	poll       func(*flow) // before each frame's input
 	keep       func(*flow, int) bool
 	drop       func(*flow)
 	listWindow menuListWindow
@@ -131,6 +132,7 @@ func init() {
 			open:       (*flow).openDiplomacy,
 			keep:       (*flow).keepDiplomacyPage,
 			drop:       (*flow).dropDiplomacy,
+			poll:       (*flow).pollDiplomacy,
 			listWindow: menuWindowAll,
 			settings:   diplomacyPage,
 		},

@@ -267,6 +267,25 @@ func TestDocumentsControlStatesSelectTheOriginalsOwnBitmapIndices(t *testing.T) 
 				c.control, c.hover, c.press, got, c.wantArrowIx)
 		}
 	}
+	// Two texts of two pages each: the second game lights an arrow by the
+	// page, the first by the document alone (MENU-591, R2-ENGINE-6354).
+	lines := make([]docLine, docPageLines+1)
+	for _, c := range []struct {
+		doc, line   int
+		byPage      bool
+		left, right int
+	}{
+		{0, 0, false, 0, 1}, {0, docPageLines, false, 0, 1}, {1, 0, false, 1, 0}, {1, docPageLines, false, 1, 0},
+		{0, 0, true, 0, 1}, {0, docPageLines, true, 1, 1}, {1, 0, true, 1, 1}, {1, docPageLines, true, 1, 0},
+	} {
+		p := &documentPanel{art: &DocumentPanelArt{ArrowLightsByPage: c.byPage}, pages: make([]DocumentPage, 2),
+			lines: [][]docLine{lines, lines}, doc: c.doc, line: c.line, hover: docControlLeft}
+		left := p.arrowFrame(docControlLeft)
+		p.hover = docControlRight
+		if right := p.arrowFrame(docControlRight); left != c.left || right != c.right {
+			t.Errorf("document %d line %d, by page %v: arrows %d and %d, want %d and %d", c.doc, c.line, c.byPage, left, right, c.left, c.right)
+		}
+	}
 	for _, c := range []struct{ hover, press, want int }{
 		{docNoControl, docNoControl, 0},
 		{docControlOK, docNoControl, 2},

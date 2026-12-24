@@ -1118,6 +1118,19 @@ func (c *Chargen) backSound() string {
 	return ""
 }
 
+// commandSound is the member a press on command id requests, "" for another
+// control (TOWN-836, R2-ENGINE-6055).
+func (c *Chargen) commandSound(id chargenControl) string {
+	if l := c.layout(); l != nil {
+		for _, cmd := range l.Detail.Commands {
+			if role, ok := generatorControlNamed(cmd.Role); ok && role == id {
+				return cmd.Sound
+			}
+		}
+	}
+	return ""
+}
+
 func (c *Chargen) statSound() string {
 	if l := c.layout(); l != nil {
 		return l.Detail.Stats.Sound

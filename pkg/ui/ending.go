@@ -230,7 +230,7 @@ func (a *App) stepEnding(in appInput) {
 		f.endingTop = min(max(0, len(rows)-count), max(0, f.endingTop+endingList.WheelStep(in)))
 	}
 	if in.Enter {
-		a.activateEnding(f.endingFocus)
+		f.endingActivate(f.endingFocus)
 		return
 	}
 	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
@@ -264,23 +264,15 @@ func (a *App) stepEnding(in appInput) {
 	}
 	if in.PrimaryReleased {
 		if ok && f.hallHasArtButton() && p.In(hallEndRect) {
-			a.activateEnding(0)
+			f.endingActivate(0)
 			return
 		}
 		_, activate := f.endingPress.Release(hit, hit >= 0)
 		if activate {
 			a.playUISound(UISoundCommonControl)
-			a.activateEnding(hit)
+			f.endingActivate(hit)
 		}
 	}
-}
-
-// activateEnding runs button index; the hall's close stops ok.wav (MENU-533).
-func (a *App) activateEnding(index int) {
-	if index == 0 {
-		a.hallSounds.Stop()
-	}
-	a.flow.endingActivate(index)
 }
 
 func (a *App) endingPaint() *savePaint {

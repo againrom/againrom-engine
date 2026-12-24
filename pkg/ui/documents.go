@@ -98,6 +98,10 @@ type DocumentPanelArt struct {
 	// SpreadFullFirstLine spreads a paragraph's first line, its last too, when
 	// one space more would pass the text width (R2-ENGINE-6059).
 	SpreadFullFirstLine bool
+	// ArrowLightsByPage lights an arrow while any page lies that way; without
+	// it the arrow asks for a document that way only (MENU-591,
+	// R2-ENGINE-6354).
+	ArrowLightsByPage bool
 	// LineGap is the pixels between two lines of a text page: 2 in the first
 	// game (DLG-WRAP-009), 0 in the second (R2-ENGINE-6059).
 	LineGap int
@@ -404,6 +408,20 @@ func documentControlAt(x, y int) (int, bool) {
 	return docNoControl, false
 }
 
+// arrowFrame is the bitmap an arrow draws: the plain one at its end of the
+// documents.
+func (p *documentPanel) arrowFrame(control int) int {
+	dir, end := -1, 0
+	if control == docControlRight {
+		dir, end = 1, len(p.pages)-1
+	}
+	if next := p.line + dir*docPageLines; p.doc == end &&
+		!(p.art.ArrowLightsByPage && next >= 0 && next < p.lineCount()) {
+		return 0
+	}
+	return docArrowFrame(control, p.hover, p.pressed())
+}
+
 // docArrowFrame is which of an arrow's three bitmaps a control in this state
 // draws: 0 on leave, 1 on hover, 2 on press (MENU-DOC-009).
 func docArrowFrame(control, hover, press int) int {
@@ -446,9 +464,9 @@ func composeDocumentsPanel(p *documentPanel) *image.RGBA {
 	}
 	if p.art != nil {
 		drawPicture(dst, p.art.Sheet, docSheetRect.Min, docSheetRect, pictureSrc)
-		drawPicture(dst, p.art.Left[docArrowFrame(docControlLeft, p.hover, p.pressed())], docLeftRect.Min, docSheetRect, pictureSrc)
+		drawPicture(dst, p.art.Left[p.arrowFrame(docControlLeft)], docLeftRect.Min, docSheetRect, pictureSrc)
 
-		drawPicture(dst, p.art.Right[docArrowFrame(docControlRight, p.hover, p.pressed())], docRightRect.Min, docSheetRect, pictureSrc)
+		drawPicture(dst, p.art.Right[p.arrowFrame(docControlRight)], docRightRect.Min, docSheetRect, pictureSrc)
 
 		drawPicture(dst, p.art.OK[docOKFrame(p.hover, p.pressed())], docOKRect.Min, docSheetRect, pictureSrc)
 	}

@@ -65,6 +65,59 @@ func (s *SFXVoices) Stop() {
 	*s = SFXVoices{}
 }
 
+// soundPage is a page that owns the interface sounds it requests.
+type soundPage uint8
+
+const (
+	noSoundPage soundPage = iota
+	menuSoundPage
+	hallSoundPage
+	preCreateSoundPage
+	detailedSoundPage
+	characterSoundPage
+)
+
+// soundPage is the page the player sees, noSoundPage for one whose sounds
+// play on.
+func (a *App) soundPage() soundPage {
+	f := a.flow
+	switch {
+	case a.cutscene != nil:
+	case f.screen == ScreenMenu:
+		return menuSoundPage
+	case f.screen == ScreenEnding && f.endingPage == 2:
+		return hallSoundPage
+	case f.screen == ScreenChargen && f.chargen != nil && f.chargen.setup.PreCreate != nil:
+		if f.chargen.Stage() == PreCreateStage {
+			return preCreateSoundPage
+		}
+		return detailedSoundPage
+	case a.CharacterList() && !f.loadUI.connect.open():
+		return characterSoundPage
+	}
+	return noSoundPage
+}
+
+// cutPageSounds stops the sounds of the page the player has left, also in
+// mid-play (TOWN-836, R2-ENGINE-6349). A town room's scope does the same.
+func (a *App) cutPageSounds() {
+	page := a.soundPage()
+	if page == a.soundedPage {
+		return
+	}
+	switch a.soundedPage {
+	case menuSoundPage, characterSoundPage:
+		a.menuSounds.Stop()
+	case hallSoundPage:
+		a.hallSounds.Stop()
+	case preCreateSoundPage:
+		a.preCreateSounds.Stop()
+	case detailedSoundPage:
+		a.detailedSounds.Stop()
+	}
+	a.soundedPage = page
+}
+
 func (s *SFXVoices) index(member string) int {
 	for i, m := range s.members {
 		if m == member {

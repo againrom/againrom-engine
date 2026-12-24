@@ -16,6 +16,28 @@ type diplomacyWindow struct {
 	relations []GameMenuRelation
 	// first is the row the first bar shows.
 	first int
+	// held are the map's own relations as last polled.
+	held []GameMenuRelation
+}
+
+// pollDiplomacy makes the open window anew, unconfirmed marks lost, when a
+// player joins or leaves the map or a relation of the local one moves
+// (MENU-586).
+func (f *flow) pollDiplomacy() {
+	if f.menuSurface != gameMenuMission || f.viewer == nil {
+		return
+	}
+	ctx, held := f.viewer.readGameMenuContext(), f.diplomacy.held
+	f.diplomacy.held = ctx.Relations
+	if held == nil || slices.EqualFunc(held, ctx.Relations, func(a, b GameMenuRelation) bool {
+		return a.Slot == b.Slot && a.Name == b.Name && a.Marks == b.Marks
+	}) {
+		return
+	}
+	f.menuContext, f.settingsHold = ctx, settingsHold{}
+	f.openDiplomacy()
+	f.diplomacy.held = ctx.Relations
+	f.rebuildGameMenu(f.menuPage, 0)
 }
 
 // diplomacyLines counts the window's rows: the players, then the teams.

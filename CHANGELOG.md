@@ -335,6 +335,11 @@ modder or developer can notice gets no entry.
 - [ROM2] An item taken as the reward of an inn on a map is now announced as picked up, with its name and count. Before, nothing was said.
 - [ROM2] The Save and Load windows have the original's size, and their name box, list and buttons stand where the original has them. Before, they stood a little too high.
 - [ROM2] The list of characters for a network game shows 14 rows, as in the original.
+- [BASE] Accept, Reset and Back on the page of a new hero now sound when pressed. Leaving that page, the choice of a hero or the list of characters stops its sounds at once, as in the originals.
+- [BASE] When a player joins or leaves a network map, or a relation changes, the open Diplomacy Settings window shows the new state at once. Marks you had not confirmed with OK are gone, as in the original.
+- [BASE] In the Drop Gold window a click puts the caret between the digits, and a drag selects them.
+- [ROM1] The arrows of the documents page no longer light at the first and the last document.
+- [ROM2] An arrow of the documents page lights only while there is a page that way.
 
 ### For map makers and modders
 

@@ -189,9 +189,9 @@ func ScriptUnits(m *alm.Map, party []PartyMember) map[uint16]sim.EntityID {
 // (Structures, fromalm.go), so this pairs each record's own +0x12 word
 // with that index, on ScriptUnits' own terms.
 //
-// A duplicate word keeps the FIRST record carrying it, ScriptUnits' own rule:
-// nothing in the shipped corpus needs it, and it is here so a customised map
-// cannot make the answer depend on iteration.
+// A repeated word keeps the first record. The original keeps the last one
+// entered, in an order that is not known; no shipped map repeats a word
+// (TRIG-309, DIV-7311).
 func ScriptStructures(m *alm.Map) map[uint16]sim.StructureID {
 	if m == nil || len(m.Objects) == 0 {
 		return nil

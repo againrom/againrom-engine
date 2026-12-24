@@ -176,6 +176,19 @@ func (a *App) fieldStart(e *pageEdit, runes []rune, caret, width int, measure fu
 	return start
 }
 
+// letterAt is the caret place a pointer at x of an edit line gives, start
+// being the first letter shown: before the letter under it (MENU-583).
+func letterAt(runes []rune, start, x int, measure func(string) int) int {
+	if x < editTextX {
+		return 0
+	}
+	at := start
+	for at < len(runes) && editTextX+measure(string(runes[start:at+1])) <= x {
+		at++
+	}
+	return at
+}
+
 // pointText puts the edited field's caret before the character under p; with
 // extend the selection grows to it (MENU-091, R2-ENGINE-5964).
 func (a *App) pointText(v pageView, p image.Point, extend bool) {
@@ -189,13 +202,7 @@ func (a *App) pointText(v pageView, p image.Point, extend bool) {
 	if !extend {
 		v.edit.textHeld, v.edit.heldStart = true, start
 	}
-	at := start
-	if p.X < r.Min.X+editTextX {
-		at = 0
-	}
-	for at >= start && at < len(runes) && r.Min.X+editTextX+measure(string(runes[start:at+1])) <= p.X {
-		at++
-	}
+	at := letterAt(runes, start, p.X-r.Min.X, measure)
 	v.applyText(TextInputKeys{MoveTo: &at, Shift: extend}, nil)
 }
 

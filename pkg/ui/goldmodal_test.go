@@ -460,6 +460,46 @@ func TestGoldEditSelectionSemantics(t *testing.T) {
 	}
 }
 
+// A press on the amount puts the caret before the letter under the pointer, a
+// held move selects, a bare move does neither (MENU-583).
+func TestPurseEditorPressPlacesTheCaretAndDragSelects(t *testing.T) {
+	a, v, g := openPurseEditor(t)
+	g.key(appInput{Delete: true})
+	typeGold(g, "2345")
+	v.font = gameMenuTestFont()
+	x, y := 0, 0
+	at := func(letters int) {
+		edit, _, _ := v.goldModalControls()
+		w, _ := v.font.Measure(v.gold.text[:letters])
+		var err error
+		if x, y, err = v.frameToWindow(image.Pt(edit.Min.X+editTextX+w, (edit.Min.Y+edit.Max.Y)/2), "amount"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := func(caret, from, to int) {
+		t.Helper()
+		if got, _ := a.HeadlessGold(); got.Caret != caret || got.SelStart != from || got.SelEnd != to {
+			t.Fatalf("caret %d [%d,%d), want %d [%d,%d)", got.Caret, got.SelStart, got.SelEnd, caret, from, to)
+		}
+	}
+	at(1)
+	g.press(x, y, false)
+	if got, _ := a.HeadlessGold(); got.Caret != 1 || got.SelStart != got.SelEnd {
+		t.Fatalf("a press between the first letters gave %+v", got)
+	}
+	at(3)
+	g.move(x, y, false)
+	want(3, 1, 3)
+	g.release(x, y)
+	at(4)
+	g.move(x, y, false)
+	want(3, 1, 3)
+	typeGold(g, "7")
+	if got, _ := a.HeadlessGold(); got.Text != "275" {
+		t.Fatalf("typing over the selection leaves %q, want 275", got.Text)
+	}
+}
+
 func TestParseGoldAmount(t *testing.T) {
 	for text, want := range map[string]int32{
 		"700": 700, "+5": 5, " 7 ": 7, "12.9": 12, "0": 0, "": 0, ".": 0, ".5": 0, "-5": -5,

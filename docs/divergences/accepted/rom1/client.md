@@ -1,0 +1,7 @@
+# Divergences: client
+
+State: accepted, open to change. Game: first game. Row format: `docs/divergences/README.md`.
+
+| ID | Subsystem | Owner directive | ROM1 behaviour (claims) | Implemented behaviour | Type | Reason | Revisit condition | Status |
+|---|---|---|---|---|---|---|---|---|
+| DIV-7309 | client / odd cases of the first game that only harm the player: safer than the original | - | `SESSION-391` (High / Medium): a client of a server that saves writes no file, the server writes a save of the asked name on its own disk. `DAT-REGTEXT-051`: a registry text of 2048 bytes or more goes on with stack bytes. `DAT-ROWLEN-050`: a `Data.bin` row with too few numbers gives the memory behind it. `ITEM-398`, `ITEM-404`, `ANIM-609`: a long item list, item record or chat line runs over its field or wraps at 256. `MENU-583` (High): a press in an empty text line puts the caret one letter too far. `TEXT-344`: a music file without a row in `tunes.txt` stands as an empty line, and its key must be in small letters. `SESSION-387`: a join needs enough players with a CD | None is built. No player writes a file on another's disk; every length read from a file is checked and nothing is cut at a byte; the caret stops at the text's end; a tune without a title stands under its file name, and a key matches in any letters; no CD is asked for | DEVIATION | Each case only harms the player, and no shipped data or claim shows one that helps him | A shipped file or an owner's report shows a case that matters | ACCEPTED |
