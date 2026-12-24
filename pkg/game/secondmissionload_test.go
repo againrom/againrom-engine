@@ -443,7 +443,7 @@ func secondMissionActor(t *testing.T, w *sim.World) sim.Entity {
 	var hero sim.Entity
 	n := 0
 	for _, e := range w.Entities() {
-		if e.Owner == sim.SelfSlot && e.Alive() {
+		if w.HumanOwner(e.Owner) && e.Alive() {
 			hero, n = e, n+1
 		}
 	}

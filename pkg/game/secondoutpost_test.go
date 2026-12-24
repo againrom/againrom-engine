@@ -45,9 +45,9 @@ func TestSecondMissionOutpostSavesNothingAndLoadsEmpty(t *testing.T) {
 		t.Fatalf("LOAD Outposts = %+v, want the loaded state", loaded)
 	}
 
-	// A session map authors the local slot as a computer and names Player 2
-	// Self; where the table builds Players, the entry seats the local slot as
-	// human before the Self loop.
+	// A session map names Player 2 Self; the entry seats the character's player
+	// as human before the Self loop, which marks a unit of the map's Player 1, a
+	// computer, and not his.
 	sc := secondGuardMission()
 	sc.with = func(f *FrontEnd) { f.Table.FreshPlayers = mapload.SlotPlayers }
 	local := sc.units[0]
@@ -56,15 +56,16 @@ func TestSecondMissionOutpostSavesNothingAndLoadsEmpty(t *testing.T) {
 	sc.names, sc.participants = map[int]string{0: "Local", 1: "Self"}, map[int]uint32{0: 1}
 	sf, sapp, _, _ := secondBagFrontOf(t, secondBagSample(), sc)
 	address, _ := MissionMap(10)
-	fill := sessionEntry(&mapSession{entry: MapEntry{Source: address}, end: func(*Mission) {}})
+	session := &mapSession{party: sf.Carried, entry: MapEntry{Source: address}, end: func(*Mission) {}}
+	fill := sessionEntry(session)
 	fill.mapFile = mapInContainer
-	req := missionRequest{n: 10, party: sf.Carried, town: sf.Town, fill: fill}
+	req := missionRequest{n: 10, party: session.startParty(), town: sf.Town, fill: fill}
 	if err := sapp.OpenMission(sf.requestOpener(req)); err != nil || sf.live == nil {
 		t.Fatalf("session entry: %v %s", err, sapp.HeadlessMessage())
 	}
 	for _, e := range sf.live.world.Entities() {
-		if e.Owner == sim.SelfSlot && e.SuppressRewards {
-			t.Fatalf("the session's local unit %d took the Self mark", e.ID)
+		if e.Owner == sessionSeat && e.SuppressRewards || e.Owner == sim.SelfSlot && !e.SuppressRewards {
+			t.Fatalf("unit %d of player %d: Self mark %v", e.ID, e.Owner, e.SuppressRewards)
 		}
 	}
 }

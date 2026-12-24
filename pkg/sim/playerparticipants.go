@@ -45,14 +45,10 @@ type HumanSeat struct {
 	Blue bool
 }
 
-// relationAllied is an ally who shares his sight.
-const relationAllied = relationLocked | relationVision
-
 // AdmitHumans gives each seat the relations of the roster's Self entry, both
-// ways with slots 2 to 15, and Self's alliance (R2-ENGINE-5555,
-// R2-ENGINE-2073, R2-ENGINE-5902). Under the Russian server's rules a roster
-// with no Self leaves a deathmatch seat and a computer hostile
-// (R2-ENGINE-4442), and in team play side 0 is allied with Red and hostile to
+// ways with slots 2 to 15, and Self's alliance (ALM-410, R2-ENGINE-5555,
+// R2-ENGINE-2073, R2-ENGINE-5902). A roster with no Self leaves a seat and a
+// computer hostile (AI-DIPLO-083, R2-ENGINE-4442). In team play side 0 is allied with Red and hostile to
 // Blue, side 1 the reverse (R2-ENGINE-4864). The players of present are in the
 // session already and keep every relation but those to the new seats.
 func (w *World) AdmitHumans(roster RosterMarks, seats []HumanSeat, present ...HumanSeat) {
@@ -60,34 +56,37 @@ func (w *World) AdmitHumans(roster RosterMarks, seats []HumanSeat, present ...Hu
 	if w.build.SessionRounds && w.build.SessionMap {
 		mode = w.build.GameType
 	}
+	allied := w.game.allied
 	both := func(a, b uint32, relation byte) {
 		w.relations.Set(a, b, relation)
 		w.relations.Set(b, a, relation)
 	}
 	for _, s := range seats {
 		seat := s.Slot
-		for slot := uint32(1); roster.Self == 0 && mode == GameDeathmatch && slot <= 16; slot++ {
-			both(slot, seat, relationHostile)
+		for slot := uint32(1); roster.Self == 0 && slot <= 15; slot++ {
+			if _, human := w.slotControl(slot); !human {
+				both(slot, seat, relationHostile)
+			}
 		}
 		if roster.Self != 0 {
 			for slot := uint32(2); slot <= 15; slot++ {
 				w.relations.Set(slot, seat, w.relations.Byte(slot, roster.Self))
 				w.relations.Set(seat, slot, w.relations.Byte(roster.Self, slot))
 			}
-			w.relations.Set(roster.Self, seat, relationAllied)
+			w.relations.Set(roster.Self, seat, allied)
 		}
 		if mode == GameTeamplay && roster.Red != 0 && roster.Blue != 0 {
 			ally, foe := roster.Red, roster.Blue
 			if s.Blue {
 				ally, foe = foe, ally
 			}
-			both(ally, seat, relationAllied)
+			both(ally, seat, allied)
 			both(foe, seat, relationHostile)
 		}
 	}
 	for _, a := range seats {
 		for _, b := range slices.Concat(seats, present) {
-			both(a.Slot, b.Slot, seatRelation(mode, a, b))
+			both(a.Slot, b.Slot, seatRelation(mode, a, b, allied))
 		}
 	}
 }
@@ -95,10 +94,10 @@ func (w *World) AdmitHumans(roster RosterMarks, seats []HumanSeat, present ...Hu
 // seatRelation is the relation of two seats: 0 in cooperative play, hostile in
 // deathmatch and arena, and in team play allied on one side and hostile across
 // (R2-ENGINE-5902). A seat is his own ally.
-func seatRelation(mode GameType, a, b HumanSeat) byte {
+func seatRelation(mode GameType, a, b HumanSeat, allied byte) byte {
 	switch {
 	case a.Slot == b.Slot, mode == GameTeamplay && a.Blue == b.Blue:
-		return relationAllied
+		return allied
 	case mode == GameCooperative:
 		return 0
 	}

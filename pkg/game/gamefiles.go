@@ -100,11 +100,7 @@ type gameFiles struct {
 	// multiplayerMaps states the multiplayer map choice filter and level
 	// column rule (SESS-100, R2-ASSET-403, R2-ENGINE-1842).
 	multiplayerMaps MultiplayerMapRule
-	// netSeats are the host's and joined player's roster numbers in a network
-	// session. The second game seats humans above the map's own Players at 16
-	// and 17 (R2-ENGINE-2070, R2-ASSET-238); the first game keeps 1 and 2.
-	netSeats      [2]uint32
-	sessionConfig string
+	sessionConfig   string
 	// updateListSkips: a line of update.lst that begins with no letter or
 	// digit is passed over, not the list's end.
 	updateListSkips bool
@@ -250,7 +246,6 @@ var firstGameFiles = gameFiles{
 	missionScreen:        ui.MissionScreen{NoticeOnScreen: true},
 	boundedSaveView:      true,
 	multiplayerMaps:      MultiplayerMapRule{},
-	netSeats:             [2]uint32{sim.SelfSlot, netSecondSlot},
 	numberedPlayers:      false,
 	characters:           firstCharacterFiles,
 	table:                databin.ROM1Layout,
@@ -418,7 +413,6 @@ var secondGameFiles = gameFiles{
 	// patch.txt row 55 label.
 	missionAutosaveLabel: func(w ui.Words, _ int) string { return w.RestartLastMission },
 	multiplayerMaps:      MultiplayerMapRule{ShowLevel: true, Extras: true, LevelMin: 1, LevelMax: 4},
-	netSeats:             [2]uint32{netSecondGameSeat, netSecondGameSeat + 1},
 	sessionConfig:        "srv.cfg",
 	updateListSkips:      false,
 	sessionHeroLabels:    true,

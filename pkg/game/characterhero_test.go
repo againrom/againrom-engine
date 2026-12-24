@@ -57,7 +57,7 @@ func TestFirstCharacterFileKeepsTheHeroAfterARestart(t *testing.T) {
 	}
 	equipmentReturnEquip(t, f, hero, eqSwordCode, 1)
 	g := sessionGains{xp: sessionGain(t, f)}
-	g.purse = w.Purse(sim.SelfSlot)
+	g.purse = w.Purse(sessionSeat)
 	g.items, g.worn = sessionHolding(t, f)
 	before := secondMissionActor(t, w)
 	if len(g.items) < 6 {
@@ -133,7 +133,7 @@ func TestFirstCharacterFileKeepsTheHeroAfterARestart(t *testing.T) {
 		return doc
 	}
 	bare := fileEnter(t, c, with(nil))
-	if got := fileWorn(t, bare); got[0] != eqSwordCode || bare.live.world.Purse(sim.SelfSlot) != g.purse || len(fileCarried(t, bare)) != 0 {
+	if got := fileWorn(t, bare); got[0] != eqSwordCode || bare.live.world.Purse(sessionSeat) != g.purse || len(fileCarried(t, bare)) != 0 {
 		t.Fatalf("a file without the archive entered with %v, %v", got, fileCarried(t, bare))
 	}
 	if _, err := firstStoredCharacter(f, with(long.Archive()[:len(long.Archive())/2])); err == nil {

@@ -53,7 +53,7 @@ func TestSessionWritesKillGradesAtOnce(t *testing.T) {
 		t.Fatalf("no session map entered: %s", app.HeadlessMessage())
 	}
 	w := f.live.world
-	if got := w.PlayerDiaryEntries(sim.SelfSlot); len(got) != 2 || got[0].Index != row || got[0].Count != 5 || got[1].Index != twin || got[1].Count != 2 {
+	if got := w.PlayerDiaryEntries(sessionSeat); len(got) != 2 || got[0].Index != row || got[0].Count != 5 || got[1].Index != twin || got[1].Count != 2 {
 		t.Fatalf("the map starts with the counts %+v, want the file's 5 of row %d and 2 of row %d", got, row, twin)
 	}
 	read := func() []byte {
@@ -75,11 +75,11 @@ func TestSessionWritesKillGradesAtOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for tick := 0; tick < 3000 && w.PlayerDiaryEntries(sim.SelfSlot)[0].Count == 5; tick++ {
+	for tick := 0; tick < 3000 && w.PlayerDiaryEntries(sessionSeat)[0].Count == 5; tick++ {
 		f.live.strike(uint32(hero.ID), uint32(victim))
 		f.live.tick()
 	}
-	if got := w.PlayerDiaryEntries(sim.SelfSlot); len(got) != 2 || got[0].Index != row || got[0].Count != 6 || got[1].Count != 2 {
+	if got := w.PlayerDiaryEntries(sessionSeat); len(got) != 2 || got[0].Index != row || got[0].Count != 6 || got[1].Count != 2 {
 		t.Fatalf("the kill counts as %+v, want 6 of row %d and still 2 of its look-alike", got, row)
 	}
 	want := make([]byte, a2c.KillsSize)

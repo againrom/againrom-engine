@@ -193,7 +193,7 @@ func TestARunningMapRefusesAnotherBuildAndAThirdPlayer(t *testing.T) {
 	wait := netGuestWait
 	netGuestWait = time.Second
 	defer func() { netGuestWait = wait }()
-	_, slot := s.f[0].netSeatSlots()
+	slot := sessionSeats()[1]
 	knock := func(name string) (*netTransport, SessionStart) {
 		t.Helper()
 		line, err := joinNet(s.address, netJoinWait)

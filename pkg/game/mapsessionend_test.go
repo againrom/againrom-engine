@@ -92,7 +92,7 @@ func sessionGain(t *testing.T, f *FrontEnd) [data.SkillSlots]int32 {
 	if xp == hero.SkillXP {
 		t.Fatalf("the kill paid no experience, still %v", xp)
 	}
-	if !w.CheatAddGold(sim.SelfSlot, sessionLoot) {
+	if !w.CheatAddGold(sessionSeat, sessionLoot) {
 		t.Fatal("the loot was refused")
 	}
 	return xp
@@ -174,7 +174,7 @@ func sessionFirstMap(t *testing.T, c sessionCase, route string) (*FrontEnd, *ui.
 	if g.xp == c.xp {
 		t.Fatalf("experience %v is the stored %v", g.xp, c.xp)
 	}
-	g.purse, g.tally = f.live.world.Purse(sim.SelfSlot), f.live.world.PlayerTally(sim.SelfSlot)
+	g.purse, g.tally = f.live.world.Purse(sessionSeat), f.live.world.PlayerTally(sessionSeat)
 	if c.name == base.ROM2EN && g.tally.Monsters != 1 {
 		t.Fatalf("the kill counted %+v", g.tally)
 	}
@@ -251,7 +251,7 @@ func sessionWantParty(t *testing.T, f *FrontEnd, g sessionGains, items bool) {
 			t.Fatalf("skill %d level %d, want at least %d for %d experience", s, got, data.SkillLevelFor(g.xp[s]), g.xp[s])
 		}
 	}
-	if got := f.live.world.Purse(sim.SelfSlot); got != g.purse {
+	if got := f.live.world.Purse(sessionSeat); got != g.purse {
 		t.Fatalf("purse %d, want the gains %d", got, g.purse)
 	}
 	if !items {
@@ -349,7 +349,7 @@ func TestFallenCharacterReentersWithoutHisThings(t *testing.T) {
 				if worn[0].Code != eqSwordCode {
 					t.Fatalf("no sword worn: %+v", worn[0].Code)
 				}
-				g := sessionGains{xp: secondMissionActor(t, w).SkillXP, purse: w.Purse(sim.SelfSlot)}
+				g := sessionGains{xp: secondMissionActor(t, w).SkillXP, purse: w.Purse(sessionSeat)}
 				returnFall(t, f, id)
 				sessionEnd(t, f, app, "leave")
 				b, err := os.ReadFile(filepath.Join(dir, c.file))

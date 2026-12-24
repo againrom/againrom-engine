@@ -33,6 +33,9 @@ type gameProfile struct {
 	// marksHandOver: a hand-over marks the unit it gives (R2-ENGINE-1745);
 	// the first game's routine stores no such mark (PARTY-JOIN-025).
 	marksHandOver bool
+	// allied is the relation of an ally: the lock alone (ALM-410), or the lock
+	// and his sight (R2-ENGINE-2073).
+	allied byte
 	// tracesOnceOnly: the Alt+T trigger line is posted only for a one-shot
 	// trigger (R2-ENGINE-4293), not for each one (TRIG-275). The actions of
 	// every trigger post their lines (R2-ENGINE-3085).
@@ -315,6 +318,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				creatureAim:                firstGameCreatureAim,
 				suppressedRewards:          false,
 				marksHandOver:              false,
+				allied:                     relationLocked,
 				tracesOnceOnly:             false,
 				returnFirstSkill:           0,
 				selfMark:                   selfMarkPlayers,
@@ -393,6 +397,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				creatureAim:                secondGameCreatureAim,
 				suppressedRewards:          true,
 				marksHandOver:              true,
+				allied:                     relationLocked | relationVision,
 				tracesOnceOnly:             true,
 				returnFirstSkill:           1,
 				selfMark:                   selfMarkComputerUnits,

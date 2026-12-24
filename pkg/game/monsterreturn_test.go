@@ -58,7 +58,7 @@ func monsterSession(t *testing.T, c sessionCase) (*FrontEnd, []monster) {
 	}
 	var out []monster
 	for _, e := range f.live.world.Entities() {
-		if e.Owner != sim.SelfSlot && e.Alive() {
+		if e.Owner != sessionSeat && e.Alive() {
 			out = append(out, monster{e.ID, e.X, e.Y})
 		}
 	}
@@ -84,7 +84,7 @@ func monstersStruck(t *testing.T, f *FrontEnd, ms []monster) {
 	var hero sim.EntityID
 	found := false
 	for _, e := range f.live.world.Entities() {
-		if e.Owner == sim.SelfSlot && e.Alive() {
+		if e.Owner == sessionSeat && e.Alive() {
 			hero, found = e.ID, true
 			break
 		}
@@ -130,7 +130,7 @@ func monstersStanding(f *FrontEnd, ms []monster) int {
 func monstersLiving(f *FrontEnd) []sim.Entity {
 	var out []sim.Entity
 	for _, e := range f.live.world.Entities() {
-		if e.Owner != sim.SelfSlot && e.Alive() {
+		if e.Owner != sessionSeat && e.Alive() {
 			out = append(out, e)
 		}
 	}

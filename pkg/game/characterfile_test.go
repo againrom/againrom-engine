@@ -166,7 +166,7 @@ func TestFirstCharacterLongFileKeepsMoneyAndWornItems(t *testing.T) {
 		t.Fatalf("long form %+v, want money %d and the sword %+v", long, g.purse, g.worn[0])
 	}
 	again := fileEnter(t, c, g.file)
-	if got := again.live.world.Purse(sim.SelfSlot); got != g.purse {
+	if got := again.live.world.Purse(sessionSeat); got != g.purse {
 		t.Fatalf("purse %d, want %d", got, g.purse)
 	}
 	if got := fileWorn(t, again); got[0] != eqSwordCode {

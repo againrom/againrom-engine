@@ -15,25 +15,19 @@ import (
 	"againrom/pkg/ui"
 )
 
-// netSecondSlot is the roster slot the joined player's party takes in the
-// first game; the host's takes the single-player slot.
-const netSecondSlot = 2
-
-// netSecondGameSeat is the first roster number a second-game human takes in
-// a network session: registration starts at 16 for a human Player after the
-// map's own Players, which take 1..15 (R2-ENGINE-2070, R2-ASSET-238).
-const netSecondGameSeat = 16
+// sessionSeat is the first roster number a human takes on a multiplayer map in
+// either game, alone or not: registration starts at 16 for him, and the map's
+// own Players have 1 to 15 (ALM-410, R2-ENGINE-2070, R2-ASSET-238). So no unit,
+// structure or group the map places for a Player of its own is his (DIV-5509).
+const sessionSeat = 16
 
 // netJoinWait bounds the dial of a join and the wait for the host's first
 // answer (R2-ENGINE-5991).
 const netJoinWait = 15 * time.Second
 
-// netSeatSlots returns the host's and joined player's roster numbers from the
-// game's file row.
-func (f *FrontEnd) netSeatSlots() (host, join uint32) {
-	seats := f.files().netSeats
-	return seats[0], seats[1]
-}
+// sessionSeats are the host's and the joined player's roster numbers; a player
+// alone on the map has the host's.
+func sessionSeats() [2]uint32 { return [2]uint32{sessionSeat, sessionSeat + 1} }
 
 // netSeat is a network map session's part of the session start: the local
 // slot, both players' seats, parties and what they bring (the host's first),
@@ -119,15 +113,16 @@ func (n *netSeat) hostLaunch() *launchOptions {
 // startParty is the party both worlds are built with, the host's members
 // first under the host's seat and the second player's under the joined seat.
 func (n *netSeat) startParty() []mapload.PartyMember {
-	party := mapload.CloneParty(n.parties[0])
-	for i := range party {
-		party[i].Owner = n.seats[0]
+	return append(seatedParty(n.parties[0], n.seats[0]), seatedParty(n.parties[1], n.seats[1])...)
+}
+
+// seatedParty is a copy of party with every member under seat.
+func seatedParty(party []mapload.PartyMember, seat uint32) []mapload.PartyMember {
+	out := mapload.CloneParty(party)
+	for i := range out {
+		out[i].Owner = seat
 	}
-	for _, p := range mapload.CloneParty(n.parties[1]) {
-		p.Owner = n.seats[1]
-		party = append(party, p)
-	}
-	return party
+	return out
 }
 
 // attach binds the opened map to the turn schedule over the transport and
@@ -554,11 +549,10 @@ func (g *netGame) connected(t *netTransport) {
 }
 
 func (g *netGame) slot() uint32 {
-	host, join := g.f.netSeatSlots()
 	if g.host {
-		return host
+		return sessionSeats()[0]
 	}
-	return join
+	return sessionSeats()[1]
 }
 
 // unlike names what keeps the other player's World from being this one's: the
@@ -732,9 +726,8 @@ func (g *netGame) sessionOpener(source string, rs random.Session, m *runningMap)
 	if err != nil {
 		return nil, err
 	}
-	hostSlot, joinSlot := f.netSeatSlots()
 	n := &netSeat{
-		local: g.slot(), seats: [2]uint32{hostSlot, joinSlot}, random: rs, transport: g.t,
+		local: g.slot(), seats: sessionSeats(), random: rs, transport: g.t,
 		f: f, file: g.file, source: source, host: g.host, gen: g.gen, rules: g.rules, joined: m,
 	}
 	starts := []SessionStart{g.self}

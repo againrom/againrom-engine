@@ -214,9 +214,9 @@ func (e mapEntry) localRosterSlot() uint32 {
 // slots, and sets their control words to the human value when the table holds
 // their Players. A multiplayer map authors those slots as computers', which
 // leaves no unit of the party's side to keep the computer Groups' activity
-// gate open. Players a network session seats above the map's own take the
-// relations of its Self entry; the first game's sit on the roster. Each brings
-// his character file's points to a session that keeps a score.
+// gate open. They sit above the map's own Players and take the relations of
+// its Self entry. Each brings his character file's points to a session that
+// keeps a score.
 func (e mapEntry) seatLocalHuman(ms *Mission) error {
 	if e.local != localHuman {
 		return nil
@@ -237,16 +237,14 @@ func seatHumans(ms *Mission, present []uint32, seats ...seatRecord) error {
 		w.StartPoints(s.slot, s.points)
 		w.StartDiary(s.slot, s.grades)
 	}
-	if slots[0] >= netSecondGameSeat {
-		// The side is the one the score and the start cells take (DIV-7059).
-		all := slices.Concat(slots, present)
-		seated := func(slot uint32) bool { return slices.Contains(all, slot) }
-		sides := make([]sim.HumanSeat, len(all))
-		for i, slot := range all {
-			sides[i] = sim.HumanSeat{Slot: slot, Blue: sim.TeamOf(slot, seated) == 1}
-		}
-		w.AdmitHumans(mapload.RosterMarks(ms.Map), sides[:len(slots)], sides[len(slots):]...)
+	// The side is the one the score and the start cells take (DIV-7059).
+	all := slices.Concat(slots, present)
+	seated := func(slot uint32) bool { return slices.Contains(all, slot) }
+	sides := make([]sim.HumanSeat, len(all))
+	for i, slot := range all {
+		sides[i] = sim.HumanSeat{Slot: slot, Blue: sim.TeamOf(slot, seated) == 1}
 	}
+	w.AdmitHumans(mapload.RosterMarks(ms.Map), sides[:len(slots)], sides[len(slots):]...)
 	players, ok := w.CurrentPlayers()
 	if !ok {
 		return nil
@@ -352,10 +350,6 @@ func sessionEntry(s *mapSession) mapEntry {
 	if s.bank {
 		bank = bankSeated
 	}
-	localSlot := uint32(0)
-	if s.net != nil {
-		localSlot = s.net.local
-	}
 	return mapEntry{
 		source:    s.entry.Source,
 		party:     partyKept,
@@ -366,7 +360,7 @@ func sessionEntry(s *mapSession) mapEntry {
 		exit:      ui.GameMenuExitLeavesMap,
 		outposts:  &sim.OutpostMap{Rule: sim.SessionOutpostRule},
 		local:     localHuman,
-		localSlot: localSlot,
+		localSlot: s.localSeat(),
 		bank:      bank,
 		advance: func(_ missionPorts, _ int, ms *Mission, driver ui.MapAdvance) ui.MapAdvance {
 			return s.advance(ms, driver)
@@ -385,7 +379,7 @@ func sessionEntry(s *mapSession) mapEntry {
 // first.
 func (s *mapSession) seatRecords() []seatRecord {
 	seat := s.character.brings()
-	seat.slot, seat.purse = sim.SelfSlot, s.purse
+	seat.slot, seat.purse = s.localSeat(), s.purse
 	seats := []seatRecord{seat}
 	if s.net != nil {
 		seats = s.net.seatRecords()
@@ -507,10 +501,11 @@ func startSeated(r *missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		return nil, nil, err
 	}
 	if r.fresh() {
-		r.fill.declareOutposts(ms, table)
 		if err := r.fill.seatLocalHuman(ms); err != nil {
 			return nil, nil, err
 		}
+		// After the seats: a human's group gets no Outpost (MISSION-112).
+		r.fill.declareOutposts(ms, table)
 		// The Self loop reads the local seat, so it runs after it; a LOAD
 		// reads the mark from the file instead (R2-ENGINE-535).
 		ms.World.MarkSelfDiplomacy(mapload.SelfMark(ms.Map))
@@ -596,6 +591,7 @@ func enterMission(r missionRequest, ports missionPorts) (preparedMap, error) {
 		ports.display.launch = *r.fill.launch
 	}
 	ports.dressWorld(mw)
+	mw.openAs(r.fill.localRosterSlot())
 	mw.mission.hero = r.hero
 	mw.projectileCounter = ports.projectiles
 	mw.cheats.difficulty = diff

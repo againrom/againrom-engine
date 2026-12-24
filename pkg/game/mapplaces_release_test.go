@@ -56,7 +56,7 @@ func TestReleaseMapPlacesSaveTheHeroAndSellToTwo(t *testing.T) {
 			place := structures[k]
 			app, ids := enter(placesNear(place)...)
 			w := f.live.world
-			if !w.CheatAddItem(ids[0], sim.StackItem(sim.PlainItem(0x0e01), 3)) || !w.CheatAddGold(sim.SelfSlot, 500000) {
+			if !w.CheatAddItem(ids[0], sim.StackItem(sim.PlainItem(0x0e01), 3)) || !w.CheatAddGold(sessionSeat, 500000) {
 				t.Fatal("the fixture was refused")
 			}
 			f.live.useStructure(uint32(ids[0]), uint32(place.ID))
@@ -66,7 +66,7 @@ func TestReleaseMapPlacesSaveTheHeroAndSellToTwo(t *testing.T) {
 					return line != "" && slices.ContainsFunc(f.live.view.MessageLines(), func(l ui.MessageLine) bool { return l.Text == line })
 				})
 				got, err := f.readStoredCharacter(CharacterStore{Dir: dir}, firstCharacterFiles, c.file)
-				if err != nil || got.items == nil || got.purse != w.Purse(sim.SelfSlot) {
+				if err != nil || got.items == nil || got.purse != w.Purse(sessionSeat) {
 					t.Fatalf("%s: the file holds %+v, %v", m.Source, got, err)
 				}
 				var in, have []uint16

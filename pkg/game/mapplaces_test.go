@@ -89,7 +89,7 @@ func placesShop(t *testing.T, c sessionCase, stock ShopItem, codes []uint16, cel
 			t.Fatal("the pack fixture was refused")
 		}
 	}
-	if !mw.world.CheatAddGold(sim.SelfSlot, 1000) {
+	if !mw.world.CheatAddGold(sessionSeat, 1000) {
 		t.Fatal("the purse fixture was refused")
 	}
 	mw.useStructure(uint32(a), uint32(mw.world.Structures()[0].ID))
@@ -137,7 +137,7 @@ func TestMapShopTradesForTheUnitThePageShows(t *testing.T) {
 					t.Fatalf("a stack taken back left the pack %x of %x, want %x", got, aHeld, moved)
 				}
 				buy()
-				purse := mw.world.Purse(sim.SelfSlot)
+				purse := mw.world.Purse(sessionSeat)
 				if got := placesPack(t, f, a); !slices.Contains(got, stocked) || purse == 1000+c.purse {
 					t.Fatalf("the first hero bought into %x, purse %d", got, purse)
 				}
@@ -148,7 +148,7 @@ func TestMapShopTradesForTheUnitThePageShows(t *testing.T) {
 				}
 				s.click(ui.ShopControlTableCell, 0)
 				buy()
-				gotA, gotB, left := placesPack(t, f, a), placesPack(t, f, b), mw.world.Purse(sim.SelfSlot)
+				gotA, gotB, left := placesPack(t, f, a), placesPack(t, f, b), mw.world.Purse(sessionSeat)
 				if near != slices.Contains(gotB, uint16(stocked)) || near != slices.Contains(gotB, uint16(first)) || near == slices.Contains(gotA, uint16(first)) || near != (left < purse) {
 					t.Fatalf("near %v: the first hero holds %x, the second %x (had %x), purse %d of %d", near, gotA, gotB, bHeld, left, purse)
 				}
@@ -156,8 +156,8 @@ func TestMapShopTradesForTheUnitThePageShows(t *testing.T) {
 				placesStep(t, app, "map", func() bool { e := returnHeroEntity(t, f, a); return !e.OffMap })
 				// What still lay on the table is back in its unit's pack.
 				slices.Sort(gotA)
-				if endA, endB := slices.Sorted(slices.Values(placesPack(t, f, a))), placesPack(t, f, b); !slices.Equal(endA, gotA) || !slices.Equal(endB, gotB) || mw.world.Purse(sim.SelfSlot) != left {
-					t.Fatalf("after the page %x and %x, purse %d; want %x and %x, %d", endA, endB, mw.world.Purse(sim.SelfSlot), gotA, gotB, left)
+				if endA, endB := slices.Sorted(slices.Values(placesPack(t, f, a))), placesPack(t, f, b); !slices.Equal(endA, gotA) || !slices.Equal(endB, gotB) || mw.world.Purse(sessionSeat) != left {
+					t.Fatalf("after the page %x and %x, purse %d; want %x and %x, %d", endA, endB, mw.world.Purse(sessionSeat), gotA, gotB, left)
 				}
 				// The unit shown last is selected, and the page the other opens
 				// shows the first again (TOWN-827).
@@ -189,7 +189,7 @@ func placesNet(t *testing.T, c sessionCase, first, other uint16, stock ShopItem)
 	if !mw.world.WearCarried(b, []sim.ItemStack{sim.StackItem(sword, 1)}, []sim.WearStep{{Item: sword, Slot: 1}}) {
 		t.Fatal("the second hero's weapon was refused")
 	}
-	if err := mw.attachLockstep(sim.SelfSlot, NewLoopbackTransport([]uint32{sim.SelfSlot}).Endpoint(sim.SelfSlot)); err != nil {
+	if err := mw.attachLockstep(sessionSeat, NewLoopbackTransport([]uint32{sessionSeat}).Endpoint(sessionSeat)); err != nil {
 		t.Fatal(err)
 	}
 	turns := func(n int) {
@@ -226,9 +226,9 @@ func placesNet(t *testing.T, c sessionCase, first, other uint16, stock ShopItem)
 			}
 		}
 		gotFirst, gotOther := [2]int{count(a, first), count(b, first)}, [2]int{count(a, other), count(b, other)}
-		if mw.world.Purse(sim.SelfSlot) != purse || uint32(s.sess.Town.gold) != purse || left != goods || gotFirst != firsts || gotOther != others || mw.pageFor(sim.SelfSlot).pagePending != 0 {
+		if mw.world.Purse(sessionSeat) != purse || uint32(s.sess.Town.gold) != purse || left != goods || gotFirst != firsts || gotOther != others || mw.pageFor(sessionSeat).pagePending != 0 {
 			t.Fatalf("%s: purse %d, page %d, want %d; goods %d, want %d; weapons %v %v, want %v %v", what,
-				mw.world.Purse(sim.SelfSlot), s.sess.Town.gold, purse, left, goods, gotFirst, gotOther, firsts, others)
+				mw.world.Purse(sessionSeat), s.sess.Town.gold, purse, left, goods, gotFirst, gotOther, firsts, others)
 		}
 	}
 	pick := func() { s.ShopClick(ui.ShopControl{Kind: ui.ShopControlShelfCell, Index: 0}) }
@@ -239,11 +239,11 @@ func placesNet(t *testing.T, c sessionCase, first, other uint16, stock ShopItem)
 		s.row.settle(func() ui.TownAction { return s.shopEquipFromTable(at) })
 	}
 	gift := func() {
-		if !mw.world.CheatAddGold(sim.SelfSlot, 5) {
+		if !mw.world.CheatAddGold(sessionSeat, 5) {
 			t.Fatal("the gold was refused")
 		}
 	}
-	purse, one, sole := mw.world.Purse(sim.SelfSlot), [2]int{1, 0}, [2]int{1, 1}
+	purse, one, sole := mw.world.Purse(sessionSeat), [2]int{1, 0}, [2]int{1, 1}
 	turns(3)
 
 	// A pack move and a purchase right behind it both stand.
@@ -253,7 +253,7 @@ func placesNet(t *testing.T, c sessionCase, first, other uint16, stock ShopItem)
 	s.click(ui.ShopControlTableCell, 0)
 	pick()
 	pay()
-	if n := mw.pageFor(sim.SelfSlot).pagePending; n != 2 {
+	if n := mw.pageFor(sessionSeat).pagePending; n != 2 {
 		t.Fatalf("%d page commands are in flight, want the move and the purchase", n)
 	}
 	price := purse - uint32(s.sess.Town.gold)
@@ -303,7 +303,7 @@ func placesNet(t *testing.T, c sessionCase, first, other uint16, stock ShopItem)
 		pick()
 	}
 	pay()
-	if mw.pageFor(sim.SelfSlot).pagePending == 0 {
+	if mw.pageFor(sessionSeat).pagePending == 0 {
 		t.Fatal("no purchase was sent")
 	}
 	gift()
@@ -323,8 +323,8 @@ func placesNet(t *testing.T, c sessionCase, first, other uint16, stock ShopItem)
 			left += it.Count
 		}
 	}
-	if left != 3 || mw.world.Purse(sim.SelfSlot) != purse {
-		t.Fatalf("after the page: %d on the shelves, purse %d, want 3, %d", left, mw.world.Purse(sim.SelfSlot), purse)
+	if left != 3 || mw.world.Purse(sessionSeat) != purse {
+		t.Fatalf("after the page: %d on the shelves, purse %d, want 3, %d", left, mw.world.Purse(sessionSeat), purse)
 	}
 }
 

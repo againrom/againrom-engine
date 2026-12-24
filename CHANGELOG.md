@@ -37,6 +37,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] An order to pick up, attack, cast, read a scroll or use a building begins a short moment after you give it, as in the original. The last order given in that moment is the one carried out. Before, the unit began at once.
 - [BASE] A petrified unit keeps a spell, a scroll or a building order you give it and carries it out when the stone ends. Before, the order was lost.
 - [BASE] A save made while such an order waits keeps it, and the unit carries it out after the load.
+- [ROM1] The player who joins a network game no longer owns the monsters of the map. Before, on most maps every unit and building of the map's second player was his: he could command the monsters, and they did not fight him.
+- [BASE] On a multiplayer map played alone the buildings and units of the map's first player are no longer yours.
 - [BASE] In a network game all players need this version.
 - [BASE] The host of a network game can disconnect a player: with the X before his name in the Diplomacy window, or by typing #disconnect and his name in the chat. That player reads why, and the others get a line.
 - [BASE] On the card of a unit the help text of a resistance shows over its whole row, not over its letters alone. Where the two columns meet, the left one answers, as in the original.

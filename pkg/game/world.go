@@ -613,6 +613,22 @@ func (mw *mapWorld) pagesInSlotOrder() []*playerPage {
 	return out
 }
 
+// openAs gives a map just opened to its local player at slot: the page, which
+// shows the party's first member, the fog and the view. A joined player, whose
+// members come after the host's, gets his with the turn schedule.
+func (mw *mapWorld) openAs(slot uint32) {
+	party := mw.mission.state.Party
+	if slot == mw.localSlot || len(party) != 0 && mapload.MemberOwner(party[0]) != slot {
+		return
+	}
+	mw.localSlot, mw.playerPage.slot = slot, slot
+	b := mw.world.Bounds()
+	mw.fog = newFogPlane(int(b.Width), int(b.Height))
+	mw.refreshFog()
+	mw.view.SetLocalOwner(slot)
+	mw.push()
+}
+
 // bindLocalPage moves the embedded page to slot, saving the old slot's page
 // and restoring the new one. attachLockstep calls it when the local player
 // slot becomes known.

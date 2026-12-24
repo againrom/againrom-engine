@@ -178,7 +178,7 @@ func TestCharacterRowEntersAMultiplayerMapWithTheStoredCharacter(t *testing.T) {
 			if got := [4]int32{h.Body, h.Reaction, h.Mind, h.Spirit}; got != c.stats {
 				t.Fatalf("statistics %v, want %v", got, c.stats)
 			}
-			if got := f.live.world.Purse(sim.SelfSlot); got != c.purse {
+			if got := f.live.world.Purse(sessionSeat); got != c.purse {
 				t.Fatalf("purse %d, want %d", got, c.purse)
 			}
 			hero := secondMissionActor(t, f.live.world)
@@ -221,9 +221,9 @@ func TestMultiplayerSessionGameType(t *testing.T) {
 				}
 				// Both entries hold the session timer (SAV-1868), the second
 				// game's also the two Diaries (SAV-667).
-				want, hash := tc.mode, uint64(0xd90dc9eaa06eb53d)
+				want, hash := tc.mode, uint64(0x66c69586fbc1db43)
 				if c.name == base.ROM1EN {
-					want, hash = sim.GameCooperative, 0x16cbf4919a4dc0f9
+					want, hash = sim.GameCooperative, 0x76ccf98ac86a5500
 				}
 				if got := f.live.world.BuildRules().GameType; got != want {
 					t.Errorf("game type %d, want %d", got, want)

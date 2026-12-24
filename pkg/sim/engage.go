@@ -51,24 +51,12 @@ const (
 	orderSwarm2      uint8 = 5
 )
 
-// SelfSlot is the roster slot the map's type-5 slot 0 becomes, the slot whose
-// groups the load walk sets to stand their ground while every other player's
-// guard (AI-AUTHOR-015, AI-STAND-076).
-//
-// The map's slots are 0-based and an entity's is 1-based — zero names no slot —
-// so the map's first roster entry is this. On all 38 maps the EN root ships, that
-// entry is named `Self`.
-//
-// The load walk is described as single-player-only, and this tree has no other
-// mode to distinguish it from.
-//
-// IT IS EXPORTED BECAUSE IT IS ALSO THE SLOT A START'S PARTY TAKES, and that is
-// one fact rather than two. A second constant beside the placement would agree
-// with this one on the day it was written and would be free to stop; the whole
-// engagement layer indexes by this number, so the two coming apart would not be a
-// disagreement, it would be a player nobody can see. A story that seats a client
-// at some other slot turns this into a value, and it turns it into a value in ONE
-// place.
+// SelfSlot is the first record of the map's roster, `Self` on every campaign
+// map: the campaign's player, whose groups the load walk sets to stand their
+// ground while every other player's guard (AI-AUTHOR-015, AI-STAND-076). An
+// entity's slot is 1-based, zero naming none. A start's party takes it unless
+// its members name another: on a multiplayer map Self is a computer's Player,
+// and the humans sit above the roster (SeatHuman).
 //
 // It is untyped, so it compares with an owner field without a conversion.
 const SelfSlot = 1

@@ -94,10 +94,10 @@ func placesFastNet(t *testing.T, c sessionCase) {
 	f, _, ids := placesShop(t, c, ShopItem{Code: stocked, Price: 83, Count: 4}, []uint16{eqMaceCode, eqSwordCode},
 		mapload.Cell{X: 24, Y: 24}, mapload.Cell{X: 22, Y: 22})
 	mw, s, a := f.live, f.townUI, ids[0]
-	if err := mw.attachLockstep(sim.SelfSlot, NewLoopbackTransport([]uint32{sim.SelfSlot}).Endpoint(sim.SelfSlot)); err != nil {
+	if err := mw.attachLockstep(sessionSeat, NewLoopbackTransport([]uint32{sessionSeat}).Endpoint(sessionSeat)); err != nil {
 		t.Fatal(err)
 	}
-	before, purse := slices.Clone(placesPack(t, f, a)), mw.world.Purse(sim.SelfSlot)
+	before, purse := slices.Clone(placesPack(t, f, a)), mw.world.Purse(sessionSeat)
 	cell := func(code uint16) ui.ShopControl {
 		return ui.ShopControl{Kind: ui.ShopControlPackCell, Index: s.packCell(slices.Index(placesPackCodes(s), code))}
 	}
@@ -121,7 +121,7 @@ func placesFastNet(t *testing.T, c sessionCase) {
 	if got := placesPack(t, f, a); !slices.Equal(got, page) || mw.world.PackIndex(a) != s.sess.Carried[0].PackAt() {
 		t.Fatalf("the settled deals left %x at %d, the page had %x at %d", got, mw.world.PackIndex(a), page, s.sess.Carried[0].PackAt())
 	}
-	if got := mw.world.Purse(sim.SelfSlot); got != gold || gold == purse || mw.pageFor(sim.SelfSlot).pagePending != 0 {
+	if got := mw.world.Purse(sessionSeat); got != gold || gold == purse || mw.pageFor(sessionSeat).pagePending != 0 {
 		t.Fatalf("purse %d, page %d, before %d", got, gold, purse)
 	}
 }

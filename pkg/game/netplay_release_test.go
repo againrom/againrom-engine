@@ -188,7 +188,7 @@ func TestReleaseTwoEnginesPlayAnInstalledMapOverTCP(t *testing.T) {
 	if host.Screen() != ui.ScreenMap || join.Screen() != ui.ScreenMap {
 		t.Fatalf("screens %v and %v after Create: %s / %s", host.Screen(), join.Screen(), host.HeadlessMessage(), join.HeadlessMessage())
 	}
-	hostSlot, joinSlot := hostF.netSeatSlots()
+	hostSlot, joinSlot := sessionSeats()[0], sessionSeats()[1]
 	mwH, mwJ := hostF.live, joinF.live
 	if mwH.localSlot != hostSlot || mwJ.localSlot != joinSlot || mwH.lockstep == nil || mwJ.lockstep == nil {
 		t.Fatalf("local slots %d and %d, want %d and %d; schedules %v and %v",

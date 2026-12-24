@@ -228,7 +228,7 @@ func TestSessionDeathWritesTheCharacterFile(t *testing.T) {
 					if !f.live.world.CheatAddGold(uint32(returnHeroEntity(t, f, id).Owner), 250) {
 						t.Fatal("purse fixture refused")
 					}
-					purse := f.live.world.Purse(sim.SelfSlot)
+					purse := f.live.world.Purse(sessionSeat)
 					if exact {
 						f.live.pending = append(f.live.pending, sim.Damage(id, returnHeroEntity(t, f, id).HP))
 						for tick := 0; tick < returnWait; tick++ {
@@ -243,7 +243,7 @@ func TestSessionDeathWritesTheCharacterFile(t *testing.T) {
 					} else {
 						returnFall(t, f, id)
 					}
-					tally := f.live.world.PlayerTally(sim.SelfSlot)
+					tally := f.live.world.PlayerTally(sessionSeat)
 					// The file the death wrote holds the gold and the experience the
 					// hero held, before any return penalty; his things lie in the sack.
 					b, err := os.ReadFile(filepath.Join(stored, c.file))

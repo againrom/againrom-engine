@@ -235,7 +235,7 @@ func TestReleaseWeaponSpellsOfAModPlaySaveAndLoad(t *testing.T) {
 	words := p.fronts[0].live.view.Words()
 	ghosts := func(w *sim.World) (n int) {
 		for _, e := range w.Entities() {
-			if e.Owner == sim.SelfSlot && e.Domain == sim.DomainGhost && e.Alive() {
+			if e.Owner == p.fronts[0].live.localSlot && e.Domain == sim.DomainGhost && e.Alive() {
 				n++
 			}
 		}
