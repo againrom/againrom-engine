@@ -180,8 +180,8 @@ var worldCarrierNilDocumentReaders = map[string]string{
 var worldCarrierNilDocumentOwners = []string{
 	"againrom/pkg/game.CampaignSession.missionCityProvenance",
 	"againrom/pkg/game.CampaignSession.retainReturnCity",
-	"againrom/pkg/game.FrontEnd.Snapshot",
 	"againrom/pkg/game.FrontEnd.captureApplicationState",
+	"againrom/pkg/game.FrontEnd.captured",
 	"againrom/pkg/game.armCarriedSpellGraph",
 	"againrom/pkg/game.attachSavedObjectAuthority",
 	"againrom/pkg/game.bindOriginalWorldEffects",

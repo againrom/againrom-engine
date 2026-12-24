@@ -150,7 +150,7 @@ func TestReleaseSecondShopBookIcons(t *testing.T) {
 	}
 	*c.heroBag() = nil
 	// The app's own shop page turns by the wheel over the shelf, one row a
-	// notch, from its top row.
+	// notch, from its top row, and stops at the last full view (R2-ENGINE-6081).
 	pick, top := visible[at], secondShopPagePoint(t, app, "shelf", 0)
 	for n := range len(c.shop.shownShelf()) + pick/2 {
 		action := "wheel-up"
@@ -161,7 +161,7 @@ func TestReleaseSecondShopBookIcons(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	shopTap(t, app, secondShopPagePoint(t, app, "shelf", pick%2), "press", "release")
+	shopTap(t, app, secondShopPagePoint(t, app, "shelf", pick-s.ShopScreen().ShelfOffset), "press", "release")
 	v := s.ShopScreen()
 	want := schoolBookIcon(t, f, first.Spell)
 	if cell := bookCell(v.Table[:], s, a); cell == nil || !sameIcon(cell.Icon, want) {

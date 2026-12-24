@@ -119,8 +119,9 @@ func TestReleaseSecondShopPageInput(t *testing.T) {
 				t.Fatalf("a click took %d units", secondShopUnits(c))
 			}
 			shopTap(t, app, at, "shift-press", "shift-release")
-			// 686ae13b5: emptied shelf entries leave the shown list.
-			remaining := slices.Delete(slices.Clone(before), entry, entry+1)
+			// The emptied entry keeps its place as an empty cell (R2-ENGINE-5740).
+			remaining := slices.Clone(before)
+			remaining[entry].Count = 0
 			if secondShopUnits(c) != int(want.Count) {
 				t.Fatalf("a shift click left %d of %d units staged", secondShopUnits(c), want.Count)
 			}

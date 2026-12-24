@@ -50,6 +50,9 @@ const (
 	strikeGroupSelector = 10
 	// strikeAfterPasses is the group ticks the run plays after the blow.
 	strikeAfterPasses = 40
+	// strikeCastPasses is the most group ticks the run goes on past those
+	// while the member's own cast and its recovery hold the pursuit off.
+	strikeCastPasses = 10
 )
 
 // runGuardStrike plays mission 10 on a second-game root: the hero, placed
@@ -193,10 +196,11 @@ func runGuardStrike(t *testing.T, archives *Archives) guardStrikeRun {
 	run.Rows[len(run.Rows)-1].Phase = "blow"
 	hh, _ := w.Entity(hero)
 	step([]sim.Command{sim.MoveTo(hero, sim.CellPoint{X: hh.X, Y: hh.Y})})
-	for range strikeAfterPasses {
+	last := guardStrikeRow{}
+	for n := 0; n < strikeAfterPasses || n < strikeAfterPasses+strikeCastPasses && !last.Chasing && (last.Casting || last.SideArea); n++ {
 		place(3)
 		pass()
-		record("after")
+		last = record("after")
 		if hh, _ := w.Entity(hero); !hh.Alive() {
 			run.Refused = "the hero fell after his blow"
 			return run
@@ -214,8 +218,9 @@ func runGuardStrike(t *testing.T, archives *Archives) guardStrikeRun {
 // the test admits the loss and asks the striker back by the last group tick.
 // The troll's own slot draw can also pick a spell, whose order replaces the
 // pursuit until the cast and its recovery end (AI-376); the draw reads the
-// shared stream, so which group tick it falls on is not the subject, and
-// the same last-tick ask covers it.
+// shared stream, so which group tick it falls on is not the subject: a run
+// that ends inside such a cast goes on until it is over, and the same
+// last-tick ask covers it.
 func TestReleaseSecondGuardStruckWalksAwayInsideTheStampWindow(t *testing.T) {
 	run := runGuardStrike(t, secondGameRoot(t))
 	if run.Refused != "" {
@@ -248,8 +253,8 @@ func TestReleaseSecondGuardStruckWalksAwayInsideTheStampWindow(t *testing.T) {
 			lost++
 		}
 	}
-	if after != strikeAfterPasses {
-		t.Fatalf("checked %d group ticks after the blow, want %d", after, strikeAfterPasses)
+	if after < strikeAfterPasses {
+		t.Fatalf("checked %d group ticks after the blow, want at least %d", after, strikeAfterPasses)
 	}
 	if !last.Chasing || last.Victim != run.Hero || last.Pursuit != 5 {
 		t.Fatalf("the last group tick holds victim %d/%v with cmd +8 %d, want the striker in pursuit", last.Victim, last.Chasing, last.Pursuit)

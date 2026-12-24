@@ -92,7 +92,7 @@ func (f *FrontEnd) missionPorts() missionPorts {
 			launch:             f.runtime.launchOptions(),
 		},
 		art:         viewerArtSource{in: &f.InstallResources, pr: &f.Presentation, pc: &f.PersistenceContext}.resolve,
-		cityBase:    cityBaseFrom(f, f.Table),
+		cityBase:    cityBaseFrom(departingGame{f}, f.Table),
 		waiting:     f.waitingRegistry,
 		advance:     advanceFrom(frontTransitions{f}),
 		random:      f.Random,
@@ -109,6 +109,11 @@ func (f *FrontEnd) missionPorts() missionPorts {
 type gameSnapshotSource interface {
 	Snapshot(onMap bool) (Snapshot, string, error)
 }
+
+// departingGame is the game as a mission opens from its town.
+type departingGame struct{ *FrontEnd }
+
+func (g departingGame) Snapshot(onMap bool) (Snapshot, string, error) { return g.captured(onMap) }
 
 // openCityBase is the open town's city graph and document namespace for party,
 // projected from the whole game state as a SAVE would write it.

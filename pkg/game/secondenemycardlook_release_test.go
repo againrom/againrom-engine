@@ -8,9 +8,9 @@ import (
 	"againrom/pkg/sim"
 )
 
-// Creatures of one look share one count and one level, whichever of the
-// look's Units rows their placements name: two kills of two rows make every
-// instance of the look level 1.
+// Creatures of one look share one level, whichever of the look's Units rows
+// their placements name: a kill is counted under its own row, and two kills
+// of two rows make every instance of the look level 1 (DIV-4990).
 func TestReleaseSecondGameEnemyCardCountsOneLookAlike(t *testing.T) {
 	f := secondGameFront(t)
 	app := f.App("one look")
@@ -63,8 +63,8 @@ func TestReleaseSecondGameEnemyCardCountsOneLookAlike(t *testing.T) {
 	secondCardSetCount(w, first, 0)
 	enemyCardKill(t, live, kept[rows[1]][0])
 	enemyCardKill(t, live, kept[rows[2]][0])
-	if got := enemyCardCount(w, first); got != 2 {
-		t.Fatalf("look %v: first row %d counts %d after two kills of rows %d and %d, want 2", look, first, got, rows[1], rows[2])
+	if a, b, c := enemyCardCount(w, rows[1]), enemyCardCount(w, rows[2]), enemyCardCount(w, first); a != 1 || b != 1 || c != 0 {
+		t.Fatalf("look %v: rows %d, %d and first row %d count %d, %d and %d after a kill of each of the two, want 1, 1 and 0", look, rows[1], rows[2], first, a, b, c)
 	}
 	check := func(w *sim.World, live *mapWorld, when string) {
 		t.Helper()

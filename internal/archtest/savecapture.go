@@ -16,6 +16,10 @@ var saveCaptureOwners = map[string][]string{
 		// The scenario fixture tool builds a fixture, not a player's SAVE,
 		// and captures without a transform, as the timer mode does.
 		"againrom/cmd/scenariofixture.prepare"},
+	// A SAVE goes through Snapshot, which refuses; a mission's start reads the
+	// town it leaves, where no SAVE may be.
+	"againrom/pkg/game.FrontEnd.captured": {"againrom/pkg/game.FrontEnd.Snapshot",
+		"againrom/pkg/game.departingGame.Snapshot"},
 	"againrom/pkg/game.pruneGroupsForSave":          {"againrom/pkg/game.FrontEnd.captureSave"},
 	"againrom/pkg/game.Town.pruneCityGroupsForSave": {"againrom/pkg/game.pruneGroupsForSave"},
 	"againrom/pkg/sim.World.PruneGroupsForSaveUndo": {"againrom/pkg/game.pruneGroupsForSave", "againrom/pkg/sim.World.PruneGroupsForSave"},

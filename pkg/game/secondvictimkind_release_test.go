@@ -53,6 +53,16 @@ func TestReleaseSecondGameRepeatedVictimCrossesSaveAndLoad(t *testing.T) {
 	t.Logf("victims %d and %d (types %d and %d) of kind %d", a.ID, b.ID, a.TypeID, b.TypeID, a.KindWord)
 	victimKindKillActor(t, f, hero, a.ID)
 	victimKindKillActor(t, f, hero, b.ID)
+	// The kill counts when the body leaves the field (R2-ENGINE-772).
+	for tick := 0; tick < 6000; tick++ {
+		if v, _ := w.Entity(b.ID); v.CorpseDecayed {
+			break
+		}
+		f.live.tick()
+	}
+	if v, _ := w.Entity(b.ID); !v.CorpseDecayed {
+		t.Fatalf("the body of actor %d was not torn down", b.ID)
+	}
 	h, _ = w.Entity(hero)
 	list := h.Values().VictimKinds
 	if !slices.Contains(list, sim.VictimKindCount{Kind: uint32(a.KindWord), Count: 1}) {

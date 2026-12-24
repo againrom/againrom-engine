@@ -19,7 +19,7 @@ var campaignRecordOwners = map[string][]string{
 	"againrom/pkg/game.progressCampaignRecord":             {"againrom/pkg/game.captureCampaignRecord"},
 	"againrom/pkg/game.campaignProgress.projection":        {"againrom/pkg/game.progressCampaignRecord"},
 	"againrom/pkg/game.FrontEnd.seatCarriedCampaignRecord": {"againrom/pkg/game.FrontEnd.ExportCurrentSave"},
-	campaignRecordProjection:                               {"againrom/pkg/game.FrontEnd.currentMissionDocument", "againrom/pkg/game.FrontEnd.currentCityDocument", "againrom/pkg/game.FrontEnd.Snapshot"},
+	campaignRecordProjection:                               {"againrom/pkg/game.FrontEnd.currentMissionDocument", "againrom/pkg/game.FrontEnd.currentCityDocument", "againrom/pkg/game.FrontEnd.captured"},
 }
 
 const (

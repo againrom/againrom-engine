@@ -7,9 +7,8 @@ import (
 	"againrom/pkg/sim"
 )
 
-// A second-game save written before one look was one count holds counts on
-// the look's later Units rows. Its cold LOAD folds them onto the look's first
-// row, so recording, reading and writing see that row alone.
+// A cold LOAD keeps the counts of one look on their own Units rows, and the
+// look's card folds them into one sum (DIV-4990).
 func TestReleaseSecondGameEnemyCardOldSaveCountsFoldOnLoad(t *testing.T) {
 	f, app := secondMissionSettledAt(t, 20)
 	w := f.live.world
@@ -28,10 +27,25 @@ func TestReleaseSecondGameEnemyCardOldSaveCountsFoldOnLoad(t *testing.T) {
 	secondMissionNamedSave(t, f, app, out, "old")
 	cold, _ := secondMissionColdAt(t, out, secondSaveFile(t, out, "old"), 20)
 	cw := cold.live.world
-	if got := enemyCardCount(cw, first); got != 5 {
-		t.Fatalf("cold LOAD counts %d on row %d, want 5", got, first)
+	if a, b, c := enemyCardCount(cw, 179), enemyCardCount(cw, 180), enemyCardCount(cw, first); a != 3 || b != 2 || c != 0 {
+		t.Fatalf("cold LOAD counts %d, %d and %d on rows 179, 180 and %d, want 3, 2 and 0", a, b, c, first)
 	}
-	if a, b := enemyCardCount(cw, 179), enemyCardCount(cw, 180); a != 0 || b != 0 {
-		t.Fatalf("cold LOAD left counts %d and %d on rows 179 and 180", a, b)
+	// Mission 31 places creatures of the look.
+	far := secondGameFront(t)
+	if err := far.App("one look").OpenMission(far.DirectNewGame(31)); err != nil {
+		t.Fatal(err)
+	}
+	far.live.world.SetSavedDiaries(cw.SavedDiaries())
+	read := 0
+	for row, list := range secondCardLooks(far, far.live)[[2]int32{typeID, face}] {
+		for _, id := range list {
+			read++
+			if l := far.live.world.KnowledgeLevel(mustEntity(t, far.live, id)); l != 2 {
+				t.Fatalf("loaded counts: row %d entity %d level %d, want 2 for five kills of the look", row, id, l)
+			}
+		}
+	}
+	if read == 0 {
+		t.Fatalf("mission 31 holds no creature of type %d face %d", typeID, face)
 	}
 }

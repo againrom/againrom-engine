@@ -85,6 +85,17 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 		// The opening passage holds the prepared first mission: no SAV yet.
 		return Snapshot{}, "", f.campaign().refusals.refuse(refusedPassage)
 	}
+	if !onMap || f.live == nil {
+		if err := f.campaign().refusals.townSavePoint(f); err != nil {
+			return Snapshot{}, "", err
+		}
+	}
+	return f.captured(onMap)
+}
+
+// captured is the state Snapshot admits, read at any moment: a mission opens
+// from the world map, where no SAVE is.
+func (f *FrontEnd) captured(onMap bool) (Snapshot, string, error) {
 	var s Snapshot
 	edition := f.Base().Profile.Edition()
 	s.game = edition.SaveTag
@@ -120,9 +131,6 @@ func (f *FrontEnd) Snapshot(onMap bool) (Snapshot, string, error) {
 	// A save taken off the map screen is a town save: f.live is never
 	// cleared, so the screen the menu was opened over decides.
 	if !onMap || f.live == nil {
-		if err := f.campaign().refusals.townSavePoint(f); err != nil {
-			return Snapshot{}, "", err
-		}
 		s.shop = f.captureShop()
 		f.recordShortcuts(&s, false)
 		return s, fmt.Sprintf("town - gold %d", s.Gold), nil

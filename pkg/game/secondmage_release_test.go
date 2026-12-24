@@ -194,6 +194,18 @@ func secondMageCastFromBar(t *testing.T, f *FrontEnd, app *ui.App) {
 	t.Helper()
 	live := f.live
 	id := live.mission.ids[0]
+	// His automatic Shield (DIV-3007) can still wind up, and a press that
+	// repeats it is no new order: the presses wait for it to end.
+	idle := func() bool {
+		e, _ := live.entity(id)
+		return live.world.PendingCastKind(id) == 0 && e.CastWait == 0
+	}
+	for n := 0; !idle(); n++ {
+		if n == 120 {
+			t.Fatal("the mage's own cast never ended")
+		}
+		live.tick()
+	}
 	for _, spell := range []uint32{27, 24} {
 		secondMageCastSelf(t, live, app, id, spell)
 	}

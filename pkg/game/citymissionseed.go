@@ -16,8 +16,9 @@ type cityBaseFunc func(party []mapload.PartyMember) (*cityObjectTopology, sav.Do
 
 // seedCurrentCityObjects binds the current city's identities to the exact party
 // slots StartMission just created. No old city DTO or donor document is needed.
-// A closed town seeds from its own graph; an open town asks base for the graph
-// and namespace the current game state projects.
+// A closed town seeds from its own graph; an open town, and one that holds its
+// own destinations, asks base for the graph and namespace the current game
+// state projects, so a new object gets the key a SAVE of that town gives it.
 func seedCurrentCityObjects(ms *Mission, town *Town, table *mapload.Table, base cityBaseFunc) error {
 	if ms == nil || ms.World == nil || ms.World.SavedObjects() != nil || len(ms.Party) != len(ms.Start.IDs) {
 		return fmt.Errorf("current city mission has invalid object construction boundary")
@@ -27,7 +28,7 @@ func seedCurrentCityObjects(ms *Mission, town *Town, table *mapload.Table, base 
 		graph = town.cityObjects
 	}
 	var namespace sav.DocumentData
-	if town.Open() {
+	if town.Open() || town.holdsDestinations() {
 		var err error
 		graph, namespace, err = base(ms.Party)
 		if err != nil {

@@ -76,35 +76,67 @@ func secondStaffTrolls(t *testing.T, f *FrontEnd) []sim.Entity {
 	return out
 }
 
-func secondStaffStrike(t *testing.T, f *FrontEnd, app *ui.App, victim sim.EntityID) (before, after int32, v sim.Entity) {
+// secondStaffStep runs one step and returns the fire experience another unit
+// than victim paid in it: a gain of a step in which another unit lost health
+// and victim lost none. The hero fights the foes that come to him while he
+// waits, and their pay is not victim's.
+func secondStaffStep(t *testing.T, f *FrontEnd, app *ui.App, victim sim.EntityID) (others int32) {
 	t.Helper()
 	mw := f.live
 	id := mw.mission.ids[0]
-	for range 200 {
-		if err := app.HeadlessStep(); err != nil {
-			t.Fatal(err)
+	health := map[sim.EntityID]int32{}
+	for _, e := range mw.world.Entities() {
+		health[e.ID] = e.HP
+	}
+	h, _ := mw.world.Entity(id)
+	if err := app.HeadlessStep(); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := mw.world.Entity(id)
+	wounded, hurt := false, false
+	for _, e := range mw.world.Entities() {
+		if hp, held := health[e.ID]; held && e.HP < hp && e.ID != id {
+			wounded, hurt = wounded || e.ID == victim, hurt || e.ID != victim
 		}
-		dismissSecondMissionDialogue(t, app, mw)
+	}
+	dismissSecondMissionDialogue(t, app, mw)
+	if hurt && !wounded {
+		return after.SkillXP[1] - h.SkillXP[1]
+	}
+	return 0
+}
+
+// secondStaffStrike waits 200 steps, sets the hero beside victim and has him
+// wound it. paid is the fire experience he gained from its call on, without
+// what other units paid.
+func secondStaffStrike(t *testing.T, f *FrontEnd, app *ui.App, victim sim.EntityID) (before, paid int32, v sim.Entity) {
+	t.Helper()
+	mw := f.live
+	id := mw.mission.ids[0]
+	h, _ := mw.world.Entity(id)
+	before = h.SkillXP[1]
+	var others int32
+	for range 200 {
+		others += secondStaffStep(t, f, app, victim)
 	}
 	v, _ = mw.world.Entity(victim)
 	if err := mw.world.HeadlessPlace(id, v.X-1, v.Y); err != nil {
 		t.Fatal(err)
 	}
-	h, _ := mw.world.Entity(id)
-	before, hp := h.SkillXP[1], v.HP
+	hp := v.HP
 	mw.strike(uint32(id), uint32(victim))
 	for tick := 0; tick < 600 && v.HP == hp; tick++ {
-		if err := app.HeadlessStep(); err != nil {
-			t.Fatal(err)
-		}
-		dismissSecondMissionDialogue(t, app, mw)
+		others += secondStaffStep(t, f, app, victim)
 		v, _ = mw.world.Entity(victim)
 	}
 	if v.HP == hp {
 		t.Fatalf("the staff did not wound unit %d in 600 ticks", victim)
 	}
 	h, _ = mw.world.Entity(id)
-	return before, h.SkillXP[1], v
+	if others != 0 {
+		t.Logf("other units paid %d", others)
+	}
+	return before, h.SkillXP[1] - before - others, v
 }
 
 func TestReleaseSecondStaffStrongestTrollPaysNoExperience(t *testing.T) {
@@ -125,12 +157,12 @@ func TestReleaseSecondStaffStrongestTrollPaysNoExperience(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, kill, v := secondStaffStrike(t, f, app, troll.ID)
-		t.Logf("troll %d owner %d health %d value %d mark %v: fire experience %d, hit %d, kill %d", troll.ID, troll.Owner, troll.MaxHP, troll.ExperienceValue(), marked, before, hit, kill)
+		t.Logf("troll %d owner %d health %d value %d mark %v: fire experience %d, paid for the hit %d, for the kill %d", troll.ID, troll.Owner, troll.MaxHP, troll.ExperienceValue(), marked, before, hit, kill)
 		if v.Alive() || !v.HasKillCredit || v.KillCreditSpell != 1 {
 			t.Fatalf("troll %d: alive %v, credit %v, spell %d", troll.ID, v.Alive(), v.HasKillCredit, v.KillCreditSpell)
 		}
-		if paid, unpaid := hit > before && kill > hit, hit == before && kill == hit; marked && !unpaid || !marked && !paid {
-			t.Errorf("troll %d marked %v: fire experience %d, hit %d, kill %d", troll.ID, marked, before, hit, kill)
+		if paid, unpaid := hit > 0 && kill > 0, hit == 0 && kill == 0; marked && !unpaid || !marked && !paid {
+			t.Errorf("troll %d marked %v: fire experience %d, paid for the hit %d, for the kill %d", troll.ID, marked, before, hit, kill)
 		}
 	}
 }
