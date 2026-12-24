@@ -40,7 +40,7 @@ func TestMilestone2DeadRoots(t *testing.T) {
 			mismatches++
 			t.Error("imported Document BEFORE Snapshot: " + diff)
 		}
-		for _, diff := range want.liveDifferences(ms.World.OriginalDeadActors(), ms.World.Entities()) {
+		for _, diff := range want.liveDifferences(ms.World.OriginalDeadActors(), ms.World.DeadBodies(), ms.World.Entities()) {
 			mismatches++
 			t.Error("initial World: " + diff)
 		}

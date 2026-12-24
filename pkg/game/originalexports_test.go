@@ -3,6 +3,7 @@ package game
 import (
 	"errors"
 	"fmt"
+	"maps"
 
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/sim"
@@ -124,14 +125,19 @@ func exportOriginalCellRecords(f *sav.File, w *sim.World) error {
 // decoded original save, the counterpart of the LOAD that carried it. It
 // patches each existing Diary record matched by owner: the walked Player's
 // inline Diary, and for an actor the Diary of the record whose archive index
-// the entity's source binding, or a departed owner's retained source, names.
+// the entity's source binding, or a departed owner's retained source, names. A
+// party member of an Againrom SAV has no binding on the World, so indices gives
+// the record LOAD built it from.
 // Any Player's Human or Humanoid may own one. It has no production caller and
 // refuses a save with no world half.
-func exportOriginalDiaries(f *sav.File, w *sim.World) error {
+func exportOriginalDiaries(f *sav.File, w *sim.World, indices map[sim.EntityID]uint16) error {
 	if w == nil {
 		return fmt.Errorf("original diaries export: nil world")
 	}
-	archiveIndexByEntity := make(map[sim.EntityID]uint16, len(w.Entities()))
+	archiveIndexByEntity := maps.Clone(indices)
+	if archiveIndexByEntity == nil {
+		archiveIndexByEntity = make(map[sim.EntityID]uint16, len(w.Entities()))
+	}
 	for _, d := range w.OriginalDeadActors() {
 		if d.Source.ArchiveIndex != 0 {
 			archiveIndexByEntity[d.ID] = d.Source.ArchiveIndex
@@ -143,6 +149,18 @@ func exportOriginalDiaries(f *sav.File, w *sim.World) error {
 		}
 	}
 	return exportDiaries(f, w.SavedDiaries(), archiveIndexByEntity)
+}
+
+// loadedArchiveIndices is the archive index of the record LOAD built each actor
+// of ms from.
+func loadedArchiveIndices(ms *Mission) map[sim.EntityID]uint16 {
+	out := map[sim.EntityID]uint16{}
+	if ms.actorRegistry != nil {
+		for _, b := range ms.actorRegistry.actors {
+			out[b.ID] = b.Source.ArchiveIndex
+		}
+	}
+	return out
 }
 
 func exportDiaries(f *sav.File, diaries []sim.SavedDiary, archiveIndexByEntity map[sim.EntityID]uint16) error {

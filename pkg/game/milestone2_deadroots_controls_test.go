@@ -45,7 +45,7 @@ func TestDeadRoots1163OrderMultiplicityAndIdentityControls(t *testing.T) {
 	if d := want.documentDifferences(ms.savedDocument); len(d) != 0 {
 		t.Fatal("positive Document", d)
 	}
-	if d := want.liveDifferences(ms.World.OriginalDeadActors(), ms.World.Entities()); len(d) != 0 {
+	if d := want.liveDifferences(ms.World.OriginalDeadActors(), ms.World.DeadBodies(), ms.World.Entities()); len(d) != 0 {
 		t.Fatal("positive live", d)
 	}
 	for _, name := range []string{"omit-repeat", "permute", "collapse-equal"} {
@@ -82,7 +82,7 @@ func TestDeadRoots1163OrderMultiplicityAndIdentityControls(t *testing.T) {
 			case "held-weapon":
 				bad[2].Source.HeldWeapon = sim.OriginalDeadWeapon{Present: true}
 			}
-			if d := want.liveDifferences(bad, ms.World.Entities()); len(d) == 0 {
+			if d := want.liveDifferences(bad, ms.World.DeadBodies(), ms.World.Entities()); len(d) == 0 {
 				t.Fatal("accepted dead source/identity loss")
 			}
 		})

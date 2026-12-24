@@ -77,7 +77,7 @@ func TestReleaseOriginalDiariesRestoreOnLoad1135(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sav.Open (export target): %v", err)
 	}
-	if err := exportOriginalDiaries(target, f.live.world); err != nil {
+	if err := exportOriginalDiaries(target, f.live.world, nil); err != nil {
 		t.Fatalf("exportOriginalDiaries: %v", err)
 	}
 	written, err := sav.Open(target.Marshal())

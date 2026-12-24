@@ -26,6 +26,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The bodies of an older save and the journals of units stay as they were when the game is saved and loaded again.
 - [ROM1] A dying fighter whom poison lifts above zero health stays marked as dying after a load. Before, a load took the mark away.
 - [BASE] A hero whose skill a mod lifts far above what a save can hold keeps his skill, hit chance and damage after a load. Before, a load gave him much lower ones.
+- [BASE] A save holds the last path of a unit that died since the last load. Before, it held the path the unit had when it was loaded.
 - [BASE] A message of the mission that comes while your hero is in a shop or an inn on the map now shows at once above the page, as in the original. Before, it waited until you left.
 - [BASE] A unit struck down keeps its armour until its own turn comes, so a second blow in the same moment meets the whole of it, as in the original.
 - [BASE] When a companion is killed, the mission is lost once the body has finished falling, as in the original. Before, some blows lost it at once.

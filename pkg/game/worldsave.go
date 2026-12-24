@@ -262,7 +262,8 @@ const finishedCorpseStage = 5
 
 // keepLoadedDeadRecords gives each dead actor an original's file gave the
 // fields of his loaded record (keepLoadedFields), after every projection that
-// writes an actor's fields from the World.
+// writes an actor's fields from the World. One that died in play keeps of his
+// loaded record only the words the World does not hold (keepLoadedBodyWords).
 func keepLoadedDeadRecords(state *SnapshotSAVDocument, world *sim.World, loaded *SnapshotSAVDocument) error {
 	for _, d := range world.OriginalDeadActors() {
 		r, err := currentDeadSourceRoot(state, d)
@@ -271,6 +272,9 @@ func keepLoadedDeadRecords(state *SnapshotSAVDocument, world *sim.World, loaded 
 		}
 		if r == nil {
 			continue
+		}
+		if err := keepLoadedBodyWords(r, loaded); err != nil {
+			return err
 		}
 		if source := loadedDeadRoot(r, loaded); source != nil {
 			if err := keepLoadedFields(r, source, d.Source); err != nil {

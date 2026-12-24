@@ -100,10 +100,15 @@ func (b *generatedDocumentBuilder) retainDeadValues(record *sav.DocumentRecordDa
 }
 
 // keepLoadedFields writes the name and every value and block outside
-// worldDeadFields of a dead record from source, its loaded record. The body
-// was past its teardown when it was loaded, on the field or not, so nothing
-// in the World moves them again.
+// worldDeadFields of a dead record from source, its loaded record. A body past
+// its teardown when it was loaded, on the field or not, moves none of them
+// again. An actor that died in play has a loaded record of its life, which
+// stands for nothing the World has moved since.
 func keepLoadedFields(record, source *sav.DocumentRecordData, s sim.OriginalDeadSource) error {
+	stage, err := savedStructureValue(source, "Stage")
+	if err != nil || stage < uint32(sim.DecayBones) {
+		return err
+	}
 	for _, field := range source.Texts {
 		if err := savedStructureSetText(record, field.Name, field.Value); err != nil {
 			return err

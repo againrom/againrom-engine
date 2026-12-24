@@ -28,13 +28,16 @@ func TestNativeResumeCorpusCycle1139(t *testing.T) {
 
 	type checker struct {
 		name   string
-		export func(*sav.File, *sim.World) error
+		export func(*sav.File, *sim.World, map[sim.EntityID]uint16) error
+	}
+	world := func(export func(*sav.File, *sim.World) error) func(*sav.File, *sim.World, map[sim.EntityID]uint16) error {
+		return func(f *sav.File, w *sim.World, _ map[sim.EntityID]uint16) error { return export(f, w) }
 	}
 	checkers := []checker{
-		{"MissionSession", exportOriginalMissionSession},
-		{"CellRecords", exportOriginalCellRecords},
-		{"SpellEffects", exportOriginalSpellEffects},
-		{"Projectiles", exportOriginalProjectiles},
+		{"MissionSession", world(exportOriginalMissionSession)},
+		{"CellRecords", world(exportOriginalCellRecords)},
+		{"SpellEffects", world(exportOriginalSpellEffects)},
+		{"Projectiles", world(exportOriginalProjectiles)},
 		{"Diaries", exportOriginalDiaries},
 	}
 
@@ -89,7 +92,7 @@ func TestNativeResumeCorpusCycle1139(t *testing.T) {
 			// it. Each checker gets its own fresh decode of raw, since an
 			// export mutates its target in place and the checkers below
 			// would otherwise compound on one another's patches.
-			before := make([][]byte, len(checkers))
+			before, indices := make([][]byte, len(checkers)), loadedArchiveIndices(ms)
 			for i, c := range checkers {
 				if c.name == "SpellEffects" && len(native) > 0 {
 					continue
@@ -98,7 +101,7 @@ func TestNativeResumeCorpusCycle1139(t *testing.T) {
 				if err != nil {
 					t.Fatalf("sav.Open (pre-cycle %s): %v", c.name, err)
 				}
-				if err := c.export(target, ms.World); err != nil {
+				if err := c.export(target, ms.World, indices); err != nil {
 					t.Fatalf("export %s (pre-cycle): %v", c.name, err)
 				}
 				before[i] = target.Marshal()
@@ -154,7 +157,7 @@ func TestNativeResumeCorpusCycle1139(t *testing.T) {
 				if err != nil {
 					t.Fatalf("sav.Open (post-cycle %s): %v", c.name, err)
 				}
-				if err := c.export(target, &resumed); err != nil {
+				if err := c.export(target, &resumed, indices); err != nil {
 					t.Fatalf("export %s (post-cycle): %v", c.name, err)
 				}
 				after := target.Marshal()

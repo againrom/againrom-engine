@@ -396,7 +396,7 @@ func townReturnSave(t *testing.T, f *FrontEnd, app *ui.App, stage string) string
 	if resumed := townReturnCapture(t, f); !reflect.DeepEqual(before, resumed) {
 		t.Fatal("Return to Game changed town state")
 	}
-	return filepath.Join(dir, "Returned town.sav")
+	return filepath.Join(dir, savedAs(t, store, "Returned town"))
 }
 
 func townReturnNext(t *testing.T, f *FrontEnd, app *ui.App) townReturnSample {

@@ -155,7 +155,31 @@ func (want dead1163Source) documentDifferences(state *SnapshotSAVDocument) []str
 	return differences
 }
 
-func (want dead1163Source) liveDifferences(got []sim.OriginalDeadRecord, entities []sim.Entity) []string {
+// deadBodyWeapon reports whether item, worn on a kept body, holds every
+// field of the raw held weapon w.
+func deadBodyWeapon(item sim.ItemInstance, w sim.OriginalDeadWeapon) bool {
+	r := item.NativeRecord
+	if r == nil {
+		return false
+	}
+	var position [12]byte
+	binary.LittleEndian.PutUint16(position[:], w.Cell)
+	binary.LittleEndian.PutUint16(position[2:], w.PackedCell)
+	position[4], position[5] = w.FineX, w.FineY
+	binary.LittleEndian.PutUint16(position[6:], w.PositionU06)
+	binary.LittleEndian.PutUint32(position[8:], w.TerrainKey)
+	token := sim.SavedObjectToken{Position: position, RuntimeID: w.RuntimeID, T0C: w.T0C, T0E: w.T0E, T08: w.T08,
+		T18: w.T18, T1C: w.T1C, Identity: w.Identity, Reference: w.Reference}
+	e := item.SourceEquipment
+	return r.Token == token && r.F45 == w.F45 && r.F46 == w.F46 && r.F47 == w.F47 && r.F48 == w.F48 &&
+		item.Code == w.F40 && item.Kind == w.F44 && uint16(item.Weight) == w.F4A &&
+		e.OwnKind == w.W50 && e.Attack == w.W52 && e.Defence == w.W6A
+}
+
+// liveDifferences compares the World's dead records and bodies with the raw
+// roots. A finished Unit's sole weapon lies on its kept body and on no other
+// row (UNIT-650, SAV-1837).
+func (want dead1163Source) liveDifferences(got []sim.OriginalDeadRecord, bodies []sim.DeadBody, entities []sim.Entity) []string {
 	var differences []string
 	fail := func(format string, args ...any) { differences = append(differences, fmt.Sprintf(format, args...)) }
 	if len(got) != len(want.actors) {
@@ -182,6 +206,16 @@ func (want dead1163Source) liveDifferences(got []sim.OriginalDeadRecord, entitie
 			fail("dead archive%d omitted", a.ArchiveIndex)
 			continue
 		}
+		var held []sim.ItemInstance
+		for _, body := range bodies {
+			if body.ID == d.ID && !body.Worn[0].Empty() {
+				held = append(held, body.Worn[0])
+			}
+		}
+		if weapon := a.HeldWeapon; weapon.Present && (len(held) != 1 || !deadBodyWeapon(held[0], weapon)) {
+			fail("dead archive%d held weapon %+v differs on its body: %+v", a.ArchiveIndex, weapon, held)
+		}
+		a.HeldWeapon = sim.OriginalDeadWeapon{}
 		if d.Source != a {
 			fail("dead archive%d source tuple differs", a.ArchiveIndex)
 		}

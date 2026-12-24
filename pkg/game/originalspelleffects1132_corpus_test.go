@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"againrom/pkg/formats/sav"
+	"againrom/pkg/savedclass"
 )
 
 func TestSpellEffectCorpusAudit1132(t *testing.T) {
@@ -116,6 +117,14 @@ func TestSpellEffectCorpusAudit1132(t *testing.T) {
 				got, present, err := written.SpellEffects()
 				if err != nil || !present {
 					t.Fatalf("SAVE's SpellEffects: present=%v err=%v", present, err)
+				}
+				// The base constructor stores 1 in an area effect's +0x41
+				// (SAV-1940), and SAVE writes it for a native area; an older
+				// Againrom writer stored 0 there.
+				for i := range want {
+					if native[i] && want[i].Class == savedclass.AreaEffectName {
+						want[i].SE41 = 1
+					}
 				}
 				if !reflect.DeepEqual(spellEffectsWithoutOffsets(got), spellEffectsWithoutOffsets(want)) {
 					mismatches++

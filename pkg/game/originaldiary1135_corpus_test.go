@@ -74,8 +74,38 @@ func TestDiaryCorpusAudit1135(t *testing.T) {
 			for _, c := range walked {
 				walkedOff[c.Off] = true
 			}
-			fileOther := 0
+			doc, err := sav.DecodeDocumentData(raw)
+			if err != nil {
+				t.Fatalf("DecodeDocumentData: %v", err)
+			}
+			// An older Againrom writer gave every party Human a Diary and
+			// marked those its World did not hold. LOAD drops a marked
+			// untouched one of a body that is no player character, which its
+			// constructor gives none (SAV-846, SAV-1785).
+			actions, err := readCurrentActions(&doc)
+			if err != nil {
+				t.Fatalf("readCurrentActions: %v", err)
+			}
+			marked := map[uint32]bool{}
+			if actions != nil {
+				for _, mark := range actions.AbsentDiaries {
+					for i := range doc.Objects {
+						if refs, ok := savedObjectRefs(&doc.Objects[i], "Diary"); ok && len(refs) == 1 && refs[0] != 0 && refs[0] == mark.Object {
+							identity, _ := savedStructureValue(&doc.Objects[i], "Identity")
+							marked[identity] = true
+						}
+					}
+				}
+			}
+			dropped := func(a sav.ActorRecord) bool {
+				return marked[a.Identity] && len(a.Character.Diary.Entries) == 0 &&
+					(int32(a.TypeID) < sim.HeroTypeID(false, false) || int32(a.TypeID) > sim.HeroTypeID(true, true))
+			}
+			fileOther, droppedHere := 0, 0
 			for _, a := range owners {
+				if dropped(a) {
+					droppedHere++
+				}
 				if !walkedOff[a.Off] {
 					fileOther++
 				}
@@ -83,10 +113,6 @@ func TestDiaryCorpusAudit1135(t *testing.T) {
 			otherPlayers += fileOther
 			if len(owners) > 0 || wantHasPlayer && len(wantPlayer.Entries) > 0 {
 				nonEmpty++
-			}
-			doc, err := sav.DecodeDocumentData(raw)
-			if err != nil {
-				t.Fatalf("DecodeDocumentData: %v", err)
 			}
 			loaded, err := sharedOriginalFront(t, raw)
 			if err != nil {
@@ -140,7 +166,9 @@ func TestDiaryCorpusAudit1135(t *testing.T) {
 					t.Errorf("actor %d: LOAD builds it but the registry has no binding", a.ArchiveIndex)
 					continue
 				}
-				want[sim.SavedDiaryOwner{Actor: bound.ID}] = a.Character.Diary
+				if !dropped(a) {
+					want[sim.SavedDiaryOwner{Actor: bound.ID}] = a.Character.Diary
+				}
 			}
 			for owner, wd := range want {
 				gd, ok := gotBy[owner]
@@ -167,7 +195,7 @@ func TestDiaryCorpusAudit1135(t *testing.T) {
 			if err != nil {
 				t.Fatalf("sav.Open (export target): %v", err)
 			}
-			if err := exportOriginalDiaries(target, ms.World); err != nil {
+			if err := exportOriginalDiaries(target, ms.World, loadedArchiveIndices(ms)); err != nil {
 				t.Fatalf("exportOriginalDiaries: %v", err)
 			}
 			written, err := sav.Open(target.Marshal())
@@ -259,15 +287,19 @@ func TestDiaryCorpusAudit1135(t *testing.T) {
 					continue
 				}
 				sd := sa[0].Character.Diary
-				if !sameDiary(sa[0].Character.HasDiary, sd, true, a.Character.Diary) {
+				keeps, wantActor := !dropped(a), a.Character.Diary
+				if !keeps {
+					wantActor = sav.Diary{}
+				}
+				if !sameDiary(sa[0].Character.HasDiary, sd, keeps, wantActor) {
 					mismatches++
-					t.Errorf("actor %d (identity %d): SAVE diary = present=%v %+v, want %+v",
-						a.ArchiveIndex, a.Identity, sa[0].Character.HasDiary, sd, a.Character.Diary)
+					t.Errorf("actor %d (identity %d): SAVE diary = present=%v %+v, want present=%v %+v",
+						a.ArchiveIndex, a.Identity, sa[0].Character.HasDiary, sd, keeps, wantActor)
 				}
 				saved++
 			}
-			t.Logf("player diary present=%v length=%d entries=%d; %d actor diaries in the file (%d of other Players), %d carried",
-				wantHasPlayer, wantPlayer.Length, len(wantPlayer.Entries), len(owners), fileOther, len(got))
+			t.Logf("player diary present=%v length=%d entries=%d; %d actor diaries in the file (%d of other Players), %d dropped at LOAD, %d carried",
+				wantHasPlayer, wantPlayer.Length, len(wantPlayer.Entries), len(owners), fileOther, droppedHere, len(got))
 		})
 		return nil
 	})

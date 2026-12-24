@@ -49,7 +49,7 @@ func TestReleaseOriginalDead1100ExactFiveActorsBothDoorsAndNativeContinuation(t 
 	if d := roots1163.documentDifferences(f.live.mission.state.savedDocument); len(d) != 0 {
 		t.Fatal("raw dead roots BEFORE Snapshot", d)
 	}
-	if d := roots1163.liveDifferences(w.OriginalDeadActors(), w.Entities()); len(d) != 0 {
+	if d := roots1163.liveDifferences(w.OriginalDeadActors(), w.DeadBodies(), w.Entities()); len(d) != 0 {
 		t.Fatal("raw dead sources", d)
 	}
 	assertDeadWorld1100(t, w, want)
