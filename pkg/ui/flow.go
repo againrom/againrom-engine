@@ -707,21 +707,6 @@ type flow struct {
 	// modUI is the state of the screens mods declare (modscreens.go).
 	modUI modScreenState
 
-	// selfNotice says the notice standing over the map was raised by THIS tier
-	// and not by the far side (round 3).
-	//
-	// IT DECIDES WHO CLOSES THE NOTICE, which is the whole reason it exists.
-	// advanceNotice hands every dismissal to the MapAdvance seam, and the
-	// driver behind that seam answers NoticeStay for a notice it did not open
-	// — its own mission record's open flag is false — so nothing would ever
-	// clear one, and the player would be held by a box that takes their
-	// dismissal and does not go away. A notice this tier raised is therefore
-	// closed here, without consulting the seam at all: the driver holds no
-	// page for it and cannot be asked for one.
-	//
-	// Its zero value is "the far side's", which is what every notice in this
-	// build was before this story.
-	selfNotice      bool
 	pendingCutscene string // movie directory asked before the shown screen, retained across leaveMap
 }
 
@@ -747,7 +732,7 @@ func (f *flow) showTextNotice(s string) bool {
 		return false
 	}
 	f.viewer.SetNotice(s, NoticeDialogue)
-	f.selfNotice = true
+	f.viewer.ownNotice = true
 	return true
 }
 
@@ -758,7 +743,7 @@ func (f *flow) showHelp(s string) bool {
 	if f.screen != ScreenMap || f.viewer == nil || !f.viewer.OpenHelp(s) {
 		return false
 	}
-	f.selfNotice = true
+	f.viewer.ownNotice = true
 	return true
 }
 
@@ -1219,10 +1204,8 @@ func (f *flow) advanceNotice(actions ...NoticeAction) {
 	// A NOTICE THIS TIER RAISED closes here and the seam is never asked (round
 	// 3). The driver behind MapAdvance answers NoticeStay for a notice its own
 	// mission record does not know about, so consulting it would leave the box
-	// up for every dismissal the player made. See the selfNotice field's own
-	// doc.
-	if f.selfNotice {
-		f.selfNotice = false
+	// up for every dismissal the player made. See Viewer.ownNotice.
+	if f.viewer.ownNotice {
 		f.viewer.ClearNotice()
 		return
 	}
@@ -1388,10 +1371,6 @@ func (f *flow) leaveMap() {
 		nil, nil, nil, nil, nil, nil, nil, nil, nil
 	f.loadUI.session = nil
 	f.clearMessage()
-	// Dropped with the viewer that was carrying the notice: a flag left set
-	// across a teardown would make the NEXT map's first mission dialogue close
-	// on one press without paging (round 3).
-	f.selfNotice = false
 }
 
 // stepCadence resolves one frame's five cadence keys and, when they moved

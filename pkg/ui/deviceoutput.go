@@ -9,8 +9,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	ebitenaudio "github.com/hajimehoshi/ebiten/v2/audio"
 )
 
 // testVolumeEnv names the percent (0 to 100) at which a test process plays.
@@ -31,7 +29,7 @@ func outputLevel(testProcess bool, percent string) float64 {
 	return float64(n) / 100
 }
 
-// deviceStream is the part of an Ebitengine player the devices drive.
+// deviceStream is one stream of an output: the part the devices drive.
 type deviceStream interface {
 	Play()
 	Pause()
@@ -44,25 +42,11 @@ type deviceStream interface {
 	SetBufferSize(time.Duration)
 }
 
-// deviceOutput opens streams on the process-wide output: the Ebitengine
-// context, or in a silent test process the reading device.
+// deviceOutput opens streams on the process-wide output: the guarded sound
+// device, or in a silent test process the reading device.
 type deviceOutput interface {
 	NewPlayer(io.Reader) (deviceStream, error)
 	NewPlayerFromBytes([]byte) deviceStream
-}
-
-type ebitenOutput struct{ ctx *ebitenaudio.Context }
-
-func (o ebitenOutput) NewPlayer(src io.Reader) (deviceStream, error) {
-	p, err := o.ctx.NewPlayer(src)
-	if err != nil {
-		return nil, err
-	}
-	return p, nil
-}
-
-func (o ebitenOutput) NewPlayerFromBytes(src []byte) deviceStream {
-	return o.ctx.NewPlayerFromBytes(src)
 }
 
 // devicePlayer keeps the engine gain for Volume and hands the device that gain
@@ -86,8 +70,8 @@ func (p *devicePlayer) Volume() float64 { return math.Float64frombits(p.gain.Loa
 
 func (p *devicePlayer) DeviceGain() float64 { return p.deviceStream.Volume() }
 
-// Close stops the player and its reading of the source, as the closing of an
-// Ebitengine player does; the device player is released once unreachable.
+// Close stops the player and its reading of the source; the device player is
+// released once unreachable.
 func (p *devicePlayer) Close() error {
 	p.deviceStream.PauseAndStopReading()
 	return nil

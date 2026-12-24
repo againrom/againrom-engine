@@ -847,7 +847,7 @@ func (v *Viewer) PageDialogue(d Dialogue) {
 		return
 	}
 	v.notice, v.noticeKind, v.noticeOpen = d.Text, NoticeDialogue, true
-	v.help = nil
+	v.help, v.ownNotice = nil, false
 	v.noticeSerial++
 	v.noticeButtonState, v.noticeSecondState = DialogueButtonState{}, DialogueButtonState{}
 	v.noticePortrait = d.Portrait
@@ -959,7 +959,7 @@ func (v *Viewer) SetNotice(s string, kind NoticeKind) {
 	}
 	v.notice, v.noticeKind, v.noticeOpen = s, kind, true
 	v.noticeFocus = 0
-	v.help = nil
+	v.help, v.ownNotice = nil, false
 	v.noticeSerial++
 	v.noticeButtonState, v.noticeSecondState = DialogueButtonState{}, DialogueButtonState{}
 	v.noticePortrait, v.noticeFace = false, nil

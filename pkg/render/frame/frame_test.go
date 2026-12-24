@@ -830,7 +830,8 @@ func TestExpandedWidthKeepsHeightAndRemovesVerticalBands(t *testing.T) {
 		{"tall window retains minimum", 640, 480, 800, 1200, 640, true},
 		{"zero window retains minimum", 640, 480, 0, 0, 640, false},
 		{"invalid policy", 0, 480, 1920, 1080, 0, false},
-		{"overflow clamps", 640, 480, maxInt, 1, maxInt, false},
+		{"overflow clamps", 640, 480, maxInt, 1, frame.MaxExpandedW, false},
+		{"a window squeezed to a strip", 1024, 720, 1920, 60, frame.MaxExpandedW, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

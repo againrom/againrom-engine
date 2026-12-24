@@ -667,9 +667,11 @@ type App struct {
 	// menuAway is set by a step on another screen. menuHeld keeps the menu's
 	// buttons unselected after a return to the menu while the pointer stays
 	// at menuHeldAt.
-	menuAway   bool
-	menuHeld   bool
-	menuHeldAt image.Point
+	menuAway bool
+	// soundLossTold: the player was told that the sound device is gone.
+	soundLossTold bool
+	menuHeld      bool
+	menuHeldAt    image.Point
 
 	// Interface sounds share the production device and install-backed bank
 	// already used by every Viewer. They live on App because menu and town
@@ -1357,6 +1359,7 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 	}
 	a.ticks++
 	in.tick = a.ticks
+	a.tellSoundLoss(now)
 	if a.flow.screen != ScreenMenu {
 		a.menuAway = true
 	}

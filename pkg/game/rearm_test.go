@@ -229,7 +229,7 @@ func TestEnqueueEquipAppendsAnArmourCommandAtTheRowsOwnSlotNotThePackIndex(t *te
 	if len(mw.pending) != 1 {
 		t.Fatalf("pending = %v, want exactly one command", mw.pending)
 	}
-	got := mw.pending[0]
+	got := unmarked(mw.pending)[0]
 	want := sim.Command{Kind: sim.KindEquip, Entity: 7, X: 1, Y: 12}
 	if got != want {
 		t.Errorf("pending[0] = %+v, want %+v", got, want)

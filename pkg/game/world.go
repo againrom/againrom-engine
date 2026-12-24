@@ -2700,6 +2700,15 @@ func (mw *mapWorld) equipFromPack() {
 	mw.enqueueEquip(idx)
 }
 
+// queuePackOrder queues a command on the item at place idx of its unit's pack,
+// given for that item: the orders already waiting may move it.
+func (mw *mapWorld) queuePackOrder(idx int, c sim.Command) {
+	if stacks, _ := mw.world.CarriedStacks(c.Entity); idx >= 0 && idx < len(stacks) {
+		c = c.ForItem(stacks[idx].Instance())
+	}
+	mw.pending = append(mw.pending, c)
+}
+
 func (mw *mapWorld) enqueueEquip(idx int) {
 	if !mw.invSubjectSet {
 		return
@@ -2726,7 +2735,7 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 		return
 	}
 	if item.Kind == 3 || sim.UsableScroll(item) {
-		mw.pending = append(mw.pending, sim.UsePotion(id, sim.ItemSlot(idx)))
+		mw.pending = append(mw.pending, sim.UsePotion(id, sim.ItemSlot(idx)).ForItem(item))
 		return
 	}
 	if game := mw.world.SpellGame(); item.IsBook(game) {
@@ -2737,7 +2746,7 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 		if reader, ok := mw.world.Entity(id); !ok || !mw.playerMayManage(id, false) || !sim.EntityBookReader(reader, game).Admits(spell) {
 			return
 		}
-		mw.pending = append(mw.pending, sim.ReadBook(id, sim.ItemSlot(idx)))
+		mw.pending = append(mw.pending, sim.ReadBook(id, sim.ItemSlot(idx)).ForItem(item))
 		return
 	}
 	if layer, isLayer := mapload.LayerItem(mw.invParty.table, uint16(code)); isLayer {
@@ -2768,11 +2777,11 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 			return
 		}
 		if mapload.WeaponAllowsShield(mw.invParty.startWeapon.Code, mw.invParty.table) {
-			mw.pending = append(mw.pending, sim.Equip(id, sim.ItemSlot(element), 1))
+			mw.queuePackOrder(element, sim.Equip(id, sim.ItemSlot(element), 1))
 		}
 	}
 	mw.invDollGesture = true
-	mw.pending = append(mw.pending, sim.EquipDisplacing(id, sim.ItemSlot(idx), sim.EquipSlot(slot), sim.EquipSlot(displace)))
+	mw.pending = append(mw.pending, sim.EquipDisplacing(id, sim.ItemSlot(idx), sim.EquipSlot(slot), sim.EquipSlot(displace)).ForItem(item))
 }
 
 // wearAllows is the wear rule asked of the inventory subject: whether the
@@ -2926,7 +2935,7 @@ func (mw *mapWorld) dropFromInventory() {
 func (mw *mapWorld) moveWithinPack() {
 	owner, source, target, whole, ok := mw.view.TakeInventoryPackMove()
 	if ok {
-		mw.pending = append(mw.pending, sim.RearrangeCarried(sim.EntityID(owner), sim.ItemSlot(source), sim.ItemSlot(target), whole))
+		mw.queuePackOrder(source, sim.RearrangeCarried(sim.EntityID(owner), sim.ItemSlot(source), sim.ItemSlot(target), whole))
 	}
 }
 
@@ -2969,7 +2978,7 @@ func (mw *mapWorld) enqueueDrop(worn bool, idx int, x, y int32, whole ...bool) {
 		// ground in one frame rather than needing a second press.
 		if idx == 0 {
 			if element, ok := mw.materializeFallbackWeapon(0); ok {
-				mw.pending = append(mw.pending, sim.DropCarried(id, sim.ItemSlot(element), mw.dropAim(id, x, y)))
+				mw.queuePackOrder(element, sim.DropCarried(id, sim.ItemSlot(element), mw.dropAim(id, x, y)))
 				return
 			}
 		}
@@ -2981,9 +2990,9 @@ func (mw *mapWorld) enqueueDrop(worn bool, idx int, x, y int32, whole ...bool) {
 		return
 	}
 	if len(whole) != 0 && whole[0] {
-		mw.pending = append(mw.pending, sim.DropCarriedStack(id, sim.ItemSlot(idx), mw.dropAim(id, x, y)))
+		mw.queuePackOrder(idx, sim.DropCarriedStack(id, sim.ItemSlot(idx), mw.dropAim(id, x, y)))
 	} else {
-		mw.pending = append(mw.pending, sim.DropCarried(id, sim.ItemSlot(idx), mw.dropAim(id, x, y)))
+		mw.queuePackOrder(idx, sim.DropCarried(id, sim.ItemSlot(idx), mw.dropAim(id, x, y)))
 	}
 }
 

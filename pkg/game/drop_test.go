@@ -30,7 +30,7 @@ func TestEnqueueDropCarriedAppendsACommandForTheNamedElement(t *testing.T) {
 		t.Fatalf("pending = %v, want exactly one command", mw.pending)
 	}
 	want := sim.Command{Kind: sim.KindDropCarried, Entity: 7, X: 5, Y: 5, Spell: 1}
-	if got := mw.pending[0]; got != want {
+	if got := unmarked(mw.pending)[0]; got != want {
 		t.Errorf("pending[0] = %+v, want %+v", got, want)
 	}
 }
@@ -136,7 +136,7 @@ func TestEnqueueDropAimsAThrowBeyondTheWindowAtFeet(t *testing.T) {
 		mw.enqueueDrop(false, 0, release[0], release[1])
 
 		want := sim.DropCarried(7, 0, sim.CellPoint{X: 3, Y: 3})
-		if len(mw.pending) != 1 || mw.pending[0] != want {
+		if len(mw.pending) != 1 || unmarked(mw.pending)[0] != want {
 			t.Errorf("release %v: pending = %+v, want %+v", release, mw.pending, want)
 		}
 		mw.tick()

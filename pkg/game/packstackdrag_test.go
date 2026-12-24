@@ -369,7 +369,7 @@ func TestReleasePackStackDragPendingSAVEAndCancellation(t *testing.T) {
 	if err := stepConsumableApp(r.app); err != nil {
 		t.Fatal(err)
 	}
-	if len(r.f.live.pending) != 1 || r.f.live.pending[0] != sim.RearrangeCarried(r.hero, 2, 1, true) {
+	if len(r.f.live.pending) != 1 || unmarked(r.f.live.pending)[0] != sim.RearrangeCarried(r.hero, 2, 1, true) {
 		t.Fatalf("paused pointer queue = %+v, want one exact rearrangement", r.f.live.pending)
 	}
 	packDragRequire(t, "queued before SAVE", r.pack(t), before)

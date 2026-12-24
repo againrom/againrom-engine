@@ -82,6 +82,9 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 		if i < 0 {
 			continue
 		}
+		if !w.findCommandItem(i, &c) {
+			continue
+		}
 		e := &w.entities[i]
 		switch c.Kind {
 		case KindPickUpUnderfoot:

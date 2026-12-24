@@ -48,6 +48,9 @@ type Command struct {
 	X, Y   int32
 	Group  uint32
 	Spell  uint16
+	// Item marks the carried item the command was given for (ForItem); zero
+	// names the place in the pack alone.
+	Item uint32 `json:",omitempty"`
 }
 
 // The command kinds. KindMoveTo is deliberately the ZERO VALUE: a caller who

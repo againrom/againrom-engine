@@ -799,6 +799,10 @@ type Viewer struct {
 	notice     string
 	noticeKind NoticeKind
 	noticeOpen bool
+	// ownNotice says this tier raised the open page (the pause text, the help),
+	// so closing it asks no mission driver: the driver holds no page for it and
+	// would answer that it stays. A page put in its place clears it.
+	ownNotice bool
 	// A load disclosure may temporarily replace the failure's picture, but
 	// cannot release its input gate, including when no font can draw the page.
 	noticeTerminal       bool
@@ -4097,7 +4101,7 @@ func (v *Viewer) Run() error {
 	ebiten.SetWindowTitle(v.title)
 	widgetkit.ApplyWindowRow(ViewerWindow)
 
-	if err := ebiten.RunGame(v); err != nil && err != ebiten.Termination {
+	if err := runWindow(v); err != nil && err != ebiten.Termination {
 		return err
 	}
 	return nil

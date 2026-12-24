@@ -51,10 +51,15 @@ const (
 	H = 480
 )
 
+// MaxExpandedW bounds an expanded frame. A graphics card's largest image is
+// 8192 or 16384 pixels wide, and a wider frame ends the program.
+const MaxExpandedW = 8000
+
 // ExpandedWidth keeps logicalHeight fixed and grows minWidth just enough to
 // cover the window's aspect ratio. The ceiling is deliberate: the fitted frame
 // may leave a subpixel horizontal band, but it never leaves a vertical band.
-// Narrow, tall, or temporarily invalid windows retain the minimum width.
+// Narrow, tall, or temporarily invalid windows retain the minimum width. A
+// window flatter than MaxExpandedW allows gets bands at its sides.
 func ExpandedWidth(minWidth, logicalHeight, winW, winH int) int {
 	if minWidth <= 0 || logicalHeight <= 0 {
 		return 0
@@ -65,24 +70,17 @@ func ExpandedWidth(minWidth, logicalHeight, winW, winH int) int {
 
 	hi, lo := bits.Mul64(uint64(winW), uint64(logicalHeight))
 	den := uint64(winH)
-	maxInt := uint64(^uint(0) >> 1)
-	if hi >= den {
-		return int(maxInt)
-	}
-	want, rem := bits.Div64(hi, lo, den)
-	if rem != 0 {
-		if want == ^uint64(0) {
-			return int(maxInt)
+	want := uint64(MaxExpandedW)
+	if hi < den {
+		n, rem := bits.Div64(hi, lo, den)
+		if n < want {
+			want = n
+			if rem != 0 {
+				want++
+			}
 		}
-		want++
 	}
-	if want > maxInt {
-		want = maxInt
-	}
-	if want < uint64(minWidth) {
-		return minWidth
-	}
-	return int(want)
+	return max(minWidth, int(want))
 }
 
 // Placement is one window's fitted frame: the frame size, the window size, and

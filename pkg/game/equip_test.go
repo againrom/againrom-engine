@@ -174,6 +174,15 @@ func equipMission(t *testing.T, w *sim.World, entity sim.EntityID, hero data.Her
 	return openMission(ms, table, nil, v, missionSource{}, nil, nil)
 }
 
+// unmarked is the queued commands without the marks of their items.
+func unmarked(cmds []sim.Command) []sim.Command {
+	out := slices.Clone(cmds)
+	for i := range out {
+		out[i].Item = 0
+	}
+	return out
+}
+
 func TestEnqueueEquipAppendsACommandForAResolvableWeaponCode(t *testing.T) {
 	table := eqDefsTable(t)
 	w, err := sim.NewStockedWorld(1, sim.Bounds{Width: worldFixtureW, Height: worldFixtureH}, sim.ModeCanonical, sim.Terrain{},
@@ -189,7 +198,7 @@ func TestEnqueueEquipAppendsACommandForAResolvableWeaponCode(t *testing.T) {
 	if len(mw.pending) != 1 {
 		t.Fatalf("pending = %v, want exactly one command", mw.pending)
 	}
-	got := mw.pending[0]
+	got := unmarked(mw.pending)[0]
 	want := sim.Command{Kind: sim.KindEquip, Entity: 7, X: 1, Y: 1}
 	if got != want {
 		t.Errorf("pending[0] = %+v, want %+v", got, want)
@@ -218,7 +227,7 @@ func TestEnqueueEquipResolvesTheIndexAgainstElementsNotFlatCodes(t *testing.T) {
 		t.Fatalf("pending = %v, want exactly one command — element 1 is the sword", mw.pending)
 	}
 	want := sim.Command{Kind: sim.KindEquip, Entity: 7, X: 1, Y: 1}
-	if got := mw.pending[0]; got != want {
+	if got := unmarked(mw.pending)[0]; got != want {
 		t.Errorf("pending[0] = %+v, want %+v", got, want)
 	}
 }

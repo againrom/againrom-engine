@@ -126,6 +126,13 @@ func EquipDisplacing(actor EntityID, item ItemSlot, slot, displaced EquipSlot) C
 	return Command{Kind: KindEquip, Entity: actor, X: int32(item), Y: int32(slot), Spell: uint16(displaced)}
 }
 
+// ForItem is c, a command on a carried item, given for item: it acts on that
+// item wherever the pack has it by then, and on nothing once it is gone.
+func (c Command) ForItem(item ItemInstance) Command {
+	c.Item = itemMark(item)
+	return c
+}
+
 // Unequip moves what an equipment slot holds back into the container.
 func Unequip(actor EntityID, slot EquipSlot) Command {
 	return Command{Kind: KindUnequip, Entity: actor, X: int32(slot)}

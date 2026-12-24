@@ -269,7 +269,7 @@ func TestMissionAreasPickTheThemeTheNextTrackEndOpens(t *testing.T) {
 	areas := []MusicArea{
 		{X: 0, Y: 0, Radius: 0, Themes: [4]int32{2, -1, -1, -1}},
 		{X: 40, Y: 40, Radius: 5, Themes: [4]int32{9, 9, 9, 9}},
-		{X: 80, Y: 80, Radius: 5, Themes: [4]int32{-1, -1, -1, -1}},
+		{X: 80, Y: 80, Radius: 5, Themes: [4]int32{-2, -1, -2, -7}},
 	}
 	x, y, tick := int32(10), int32(10), uint64(5)
 	source, device := &recordingMusicSource{}, &recordingMusicDevice{}

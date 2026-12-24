@@ -532,10 +532,51 @@ func (v *Viewer) SetInventorySubject(s InventorySubject) {
 		v.packScroll = v.packScrolls[s.ID]
 		delete(v.packScrolls, s.ID)
 	}
+	if v.invHasSubject && !s.NoPack && v.invSubject.ID == s.ID {
+		v.followPack(s)
+	}
 	v.invSubject, v.invHasSubject = s, !s.NoPack
 	v.invRev++
 	v.wornHUD.pic = nil
 	v.syncMapViewport()
+}
+
+// followPack keeps the pressed or dragged pack cell on its own item when the
+// shown pack becomes next's. An item that left the pack leaves the hand, and
+// the first press of a pair stands for no other item that took its cell.
+func (v *Viewer) followPack(next InventorySubject) {
+	if cell := v.invClickCell - 1; cell >= 0 && v.packCellIn(next, cell) != cell {
+		v.invClickCell = 0
+	}
+	if v.dragCandKind != dragFromPack {
+		return
+	}
+	if cell := v.packCellIn(next, v.dragCandIdx); cell >= 0 {
+		v.dragCandIdx = cell
+	} else {
+		v.endDrag()
+	}
+}
+
+// packCellIn is the cell of next that holds the item the shown pack has at
+// cell, the nearest of several alike, or -1.
+func (v *Viewer) packCellIn(next InventorySubject, cell int) int {
+	if v.isPurseCell(cell) {
+		if purse := slices.Index(next.PackPurse, true); purse >= 0 {
+			return purse
+		}
+		return cell
+	}
+	if cell < 0 || cell >= len(v.invSubject.PackKeys) {
+		return cell
+	}
+	found := -1
+	for i, key := range next.PackKeys {
+		if key == v.invSubject.PackKeys[cell] && (found < 0 || max(i-cell, cell-i) < max(found-cell, cell-found)) {
+			found = i
+		}
+	}
+	return found
 }
 
 // THE VIEWER HOLDS NO SUBJECT AT EVERY MISSION OPEN, with NO STATEMENT OF ITS

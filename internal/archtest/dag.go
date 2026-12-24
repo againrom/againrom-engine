@@ -634,6 +634,12 @@ func externalAllowed(pkg, imp string) bool {
 		}
 	}
 
+	// The sound device is opened beside Ebitengine and not through it: its own
+	// audio package ends the game's loop when the device is lost.
+	if pkg == "pkg/ui" && imp == "github.com/ebitengine/oto/v3" {
+		return true
+	}
+
 	if pkg == "pkg/ui" || strings.HasPrefix(pkg, "pkg/ui/") || strings.HasPrefix(pkg, "cmd/") {
 		return imp == ebitenModule || strings.HasPrefix(imp, ebitenModule+"/")
 	}

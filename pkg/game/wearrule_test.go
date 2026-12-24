@@ -131,7 +131,7 @@ func TestASuitableItemStillEquips(t *testing.T) {
 
 		mw.enqueueEquip(0)
 		want := sim.Command{Kind: sim.KindEquip, Entity: 7, X: 0, Y: 12}
-		if len(mw.pending) != 1 || mw.pending[0] != want {
+		if len(mw.pending) != 1 || unmarked(mw.pending)[0] != want {
 			t.Errorf("%s: pending = %v, want exactly %+v", c.what, mw.pending, want)
 		}
 	}

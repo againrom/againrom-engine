@@ -247,5 +247,11 @@ func editorGameFor(g ebiten.Game, o FrameLogOptions) (ebiten.Game, func()) {
 func runGame(a *App) error {
 	g, closeLog := gameFor(a, os.Getenv(FrameLogEnv))
 	defer closeLog()
+	return runWindow(g)
+}
+
+// runWindow runs a window's loop: the sound device opens with it.
+func runWindow(g ebiten.Game) error {
+	startSoundDevice()
 	return ebiten.RunGame(g)
 }

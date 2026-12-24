@@ -47,7 +47,7 @@ func TestInventoryUseOfAReadableBookQueuesReadAndLearnsOnTheNextTick(t *testing.
 	mw.enqueueEquip(0)
 
 	want := sim.Command{Kind: sim.KindReadBook, Entity: 7, X: 0}
-	if len(mw.pending) != 1 || mw.pending[0] != want {
+	if len(mw.pending) != 1 || unmarked(mw.pending)[0] != want {
 		t.Fatalf("pending = %+v, want [%+v]", mw.pending, want)
 	}
 	if got := releaseEntity(t, mw, 7).KnownSpells; got != 0 {

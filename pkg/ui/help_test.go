@@ -72,8 +72,18 @@ func TestHelpKeyIgnoredOverPopupsAndWithoutText(t *testing.T) {
 	a, seam := helpApp(t, 60)
 	seam.v.SetNotice("the mission's own words", NoticeDialogue)
 	a.step(appInput{Help: true}, now)
-	if text, _, _ := seam.v.NoticeState(); text != "the mission's own words" || seam.v.HelpOpen() || a.flow.selfNotice {
+	if text, _, _ := seam.v.NoticeState(); text != "the mission's own words" || seam.v.HelpOpen() || a.flow.viewer.ownNotice {
 		t.Errorf("F1 replaced a standing notice: %q", text)
+	}
+
+	// A page the mission opens over the help, as a network game's running
+	// world can, is the mission's own again.
+	a, seam = helpApp(t, 60)
+	a.step(appInput{Help: true}, now)
+	seam.v.SetNotice("the mission's own words", NoticeDialogue)
+	a.step(appInput{Enter: true}, now)
+	if seam.advances != 1 {
+		t.Errorf("the mission's page over the help asked for %d advances, want 1", seam.advances)
 	}
 
 	a, _ = helpApp(t, 60)

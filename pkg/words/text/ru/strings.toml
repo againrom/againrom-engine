@@ -151,6 +151,7 @@
 "crash.line" = "Один из прошлых запусков прерван внутренней ошибкой. Отчет о ней: файл %s в папке %s"
 "sound.fault.title" = "Нет звука"
 "sound.fault.line" = "Звуковое устройство не открылось: %s. Игра идет без звука."
+"sound.fault.lost" = "Звуковое устройство отключено. Игра идет без звука."
 "sound.fault.none" = "звуковое устройство не найдено"
 
 # Quest Objectives page of a mission without an objective.

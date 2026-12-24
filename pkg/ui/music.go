@@ -61,6 +61,10 @@ type MusicArea struct {
 	Themes       [4]int32
 }
 
+// silent reports a record that names no theme: every one of the four is
+// negative, whatever the number.
+func (a MusicArea) silent() bool { return slices.Max(a.Themes[:]) < 0 }
+
 // MusicHero answers the hero's position in 1/256 tile, the mission tick and
 // whether the mission has a hero.
 type MusicHero func() (x, y int32, tick uint64, ok bool)
@@ -478,7 +482,7 @@ func (m *MusicController) selectArea(x, y int32) {
 			}
 			continue
 		}
-		if area.Themes == [4]int32{-1, -1, -1, -1} {
+		if area.silent() {
 			continue
 		}
 		dx, dy := float64(x)-float64(area.X)*256, float64(y)-float64(area.Y)*256
@@ -493,7 +497,7 @@ func (m *MusicController) selectArea(x, y int32) {
 // drawTheme draws one of the record's four themes, drawing again while it
 // names none.
 func (m *MusicController) drawTheme(area MusicArea) {
-	if m.draws == nil || area.Themes == [4]int32{-1, -1, -1, -1} {
+	if m.draws == nil || area.silent() {
 		return
 	}
 	for {

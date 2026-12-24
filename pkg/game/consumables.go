@@ -37,10 +37,10 @@ func (mw *mapWorld) useScroll(owner uint32, index int, key string, target uint32
 	// two numbers are: a unit for one, a cell for the other. That is the fork a
 	// single literal hid behind one X.
 	if !atCell {
-		mw.queueListed(sim.UseScroll(id, sim.ItemSlot(index), sim.EntityID(target)))
+		mw.queueListed(sim.UseScroll(id, sim.ItemSlot(index), sim.EntityID(target)).ForItem(stacks[index].Instance()))
 		return
 	}
-	mw.pending = append(mw.pending, sim.UseScrollAt(id, sim.ItemSlot(index), sim.CellPoint{X: int32(x), Y: int32(y)}))
+	mw.pending = append(mw.pending, sim.UseScrollAt(id, sim.ItemSlot(index), sim.CellPoint{X: int32(x), Y: int32(y)}).ForItem(stacks[index].Instance()))
 	mw.commanded[id] = true
 }
 

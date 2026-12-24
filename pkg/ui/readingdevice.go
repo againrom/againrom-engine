@@ -8,11 +8,10 @@ import (
 	"time"
 )
 
-// readingDevice stands in for the Ebitengine context in a silent test
-// process. Ebitengine opens its device only once a game loop runs, so a
-// windowless test would otherwise never read a player. This device reads
-// every playing stream at the device rate, as a real device does, and plays
-// nothing. openAudioContext selects it only in a test process.
+// readingDevice reads every playing stream at the device rate, as a real
+// device does, and plays nothing. A silent test process has it in place of the
+// sound device, and guardedOutput moves the streams to it while the system has
+// no device.
 type readingDevice struct {
 	bytesPerSecond int64
 	mu             sync.Mutex
@@ -132,6 +131,13 @@ func (s *readingStream) advanceLocked(now time.Time) {
 		s.playing = false
 		s.device.stop(s)
 	}
+}
+
+// held is how many bytes are read and not consumed.
+func (s *readingStream) held() int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.buffered
 }
 
 func (s *readingStream) Play() {

@@ -124,7 +124,7 @@ func TestLiveShieldEquipIsWornAloneAndTakesOffAWeaponFillingBothHands(t *testing
 			mw := equipMission(t, w, 7, hero, nil, table)
 
 			mw.enqueueEquip(0)
-			if want := []sim.Command{sim.EquipDisplacing(7, 0, 2, tc.moved)}; !reflect.DeepEqual(mw.pending, want) {
+			if want := []sim.Command{sim.EquipDisplacing(7, 0, 2, tc.moved)}; !reflect.DeepEqual(unmarked(mw.pending), want) {
 				t.Fatalf("pending = %+v, want %+v", mw.pending, want)
 			}
 			mw.tick()
@@ -197,7 +197,7 @@ func TestLiveShieldEquipOverAStartingWeaponFillingBothHandsLeavesItInThePack(t *
 		mw := equipMission(t, w, 7, eqHero(), start, table)
 
 		mw.enqueueEquip(0)
-		if want := []sim.Command{sim.EquipDisplacing(7, 0, 2, 0)}; !reflect.DeepEqual(mw.pending, want) {
+		if want := []sim.Command{sim.EquipDisplacing(7, 0, 2, 0)}; !reflect.DeepEqual(unmarked(mw.pending), want) {
 			t.Fatalf("%#x: pending = %+v, want the shield alone", code, mw.pending)
 		}
 		mw.tick()

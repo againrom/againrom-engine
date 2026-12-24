@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image"
 	"path/filepath"
+	"time"
 )
 
 // SetSoundFault opens the notice window over the main menu that says why the
@@ -18,13 +19,40 @@ func (a *App) SetSoundFault(fault error) {
 	if errors.Is(fault, errNoSoundDevice) {
 		why = f.word("sound.fault.none")
 	}
-	text := f.menuWord("sound.fault.title") + "\n\n" + f.menuText(fmt.Sprintf(f.word("sound.fault.line"), why))
+	a.openSoundBox(f.menuText(fmt.Sprintf(f.word("sound.fault.line"), why)))
+}
+
+func (a *App) openSoundBox(line string) {
+	f := a.flow
+	text := f.menuWord("sound.fault.title") + "\n\n" + line
 	if f.menuFont == nil {
 		f.sayInstall(text)
 		return
 	}
 	f.menuBox = f.textBox(text)
 	a.hasMenu = false
+}
+
+// tellSoundLoss says once that the sound device did not open or was lost while
+// the game runs: over the main menu or on the map, whichever the player has
+// before him first.
+func (a *App) tellSoundLoss(now time.Time) {
+	f := a.flow
+	lost, opened := soundOutput.Load().lost(now)
+	if a.soundLossTold || !lost {
+		return
+	}
+	line := f.menuWord("sound.fault.lost")
+	if !opened {
+		line = f.menuText(fmt.Sprintf(f.word("sound.fault.line"), f.word("sound.fault.none")))
+	}
+	switch {
+	case f.screen == ScreenMenu && f.menuBox == nil:
+		a.openSoundBox(line)
+		a.soundLossTold = true
+	case f.screen == ScreenMap && !f.popupOpen():
+		a.soundLossTold = f.showTextNotice(line)
+	}
 }
 
 // SetCrashNotice opens the notice window over the main menu that says an

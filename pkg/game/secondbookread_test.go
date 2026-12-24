@@ -57,7 +57,7 @@ func secondBookMission(t *testing.T, mage bool, items ...sim.ItemInstance) *mapW
 func TestSecondGameMageLearnsABookInAMission(t *testing.T) {
 	mw := secondBookMission(t, true, secondBookUnit(t, 5))
 	mw.enqueueEquip(0)
-	if want := sim.ReadBook(7, sim.ItemSlot(0)); len(mw.pending) != 1 || mw.pending[0] != want {
+	if want := sim.ReadBook(7, sim.ItemSlot(0)); len(mw.pending) != 1 || unmarked(mw.pending)[0] != want {
 		t.Fatalf("pending = %+v, want [%+v]", mw.pending, want)
 	}
 	mw.tick()

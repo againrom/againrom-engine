@@ -274,7 +274,7 @@ func TestPauseKeyIsRefusedWhileANoticeStands(t *testing.T) {
 	if text != "the mission's own words" {
 		t.Errorf("the notice now states %q — the Pause key replaced a mission's dialogue", text)
 	}
-	if a.flow.selfNotice {
+	if a.flow.viewer.ownNotice {
 		t.Error("the refused raise still claimed the notice as this tier's, " +
 			"so the driver would never be asked to page it")
 	}

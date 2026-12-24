@@ -6,13 +6,11 @@ import (
 	"sync"
 	"testing"
 
-	ebitenaudio "github.com/hajimehoshi/ebiten/v2/audio"
-
 	"againrom/pkg/audio"
 	"againrom/pkg/ui/soundoutput"
 )
 
-// Ebitengine permits one context per process. All independently adjustable
+// The sound library permits one device per process. All independently adjustable
 // devices share that context, but retain their own settings and voices.
 var (
 	audioContextOnce sync.Once
@@ -69,7 +67,7 @@ func (s *deviceShell) retune(st audio.Settings, apply func()) {
 
 // readingDeviceSelected reports whether the process reads its players with
 // the reading device: only a test process that plays silently. A shipped
-// program is never a test process and always opens the Ebitengine context.
+// program is never a test process and always opens the sound device.
 func readingDeviceSelected(testProcess bool, level float64) bool {
 	return testProcess && level == 0
 }
@@ -85,13 +83,18 @@ func openAudioContext() (deviceOutput, error) {
 				audioContextErr = fmt.Errorf("audio: opening the device: %v", r)
 			}
 		}()
-		// The library plays into nothing on a system without a device and
-		// says no word of it, or ends the program at its first update.
+		// The library may play into nothing on a system without a device and
+		// say no word of it.
 		if !soundoutput.Present() {
 			audioContextErr = errNoSoundDevice
 			return
 		}
-		audioContext = ebitenOutput{ctx: ebitenaudio.NewContext(audio.DeviceRate)}
+		out := newGuardedOutput(audio.DeviceRate, soundoutput.Present)
+		audioContext = out
+		soundOutput.Store(out)
+		if gameLoopRuns.Load() {
+			out.start()
+		}
 	})
 	if audioContextErr != nil {
 		return nil, audioContextErr
@@ -105,7 +108,8 @@ func openAudioContext() (deviceOutput, error) {
 // errNoSoundDevice is a system that lists no output device.
 var errNoSoundDevice = errors.New("audio: the system has no output device")
 
-// SoundFault is why this process has no sound device, nil when it has one.
+// SoundFault is why this process has no sound output, nil when it has one. A
+// listed device that does not open is told later (tellSoundLoss).
 func SoundFault() error {
 	_, err := openAudioContext()
 	return err

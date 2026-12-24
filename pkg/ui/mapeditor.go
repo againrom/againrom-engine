@@ -1572,7 +1572,7 @@ func (e *MapEditor) Run() error {
 	widgetkit.ApplyWindowRow(EditorWindow)
 	g, closeLog := editorGameFor(e.Guarded(), e.frameLog)
 	defer closeLog()
-	return ebiten.RunGame(g)
+	return runWindow(g)
 }
 
 // frameGuard is the one frame loop's recover: a panic in the editor's Update,

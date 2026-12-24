@@ -623,8 +623,7 @@ func TestFlow(t *testing.T) {
 			"words":    false, "menuFont": false,
 			"encodeMenuKey": false,
 			"docSrc":        false, "docArt": false, "docFont": false,
-			"docPanel":   false,
-			"selfNotice": false,
+			"docPanel": false,
 			// One pending movie family survives the completed viewer's teardown.
 			"pendingCutscene": false,
 			"hallFromMenu":    false,

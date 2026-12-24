@@ -100,6 +100,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A save over a chosen save replaces that one and no other. Before, when the game came to need the larger save file, it could replace another save with the same number or name.
 - [BASE] The save at the start of a mission stays when you play the other game, or the same game with other mods, from the same folder. Before, the next mission start there replaced it.
 - [BASE] A quick save or an automatic save is written also when one of its files was deleted or damaged. What is left of the old one stays beside it as a copy. Before, that place stayed closed, and with three such places nothing was saved.
+- [BASE] When the sound device is unplugged or switched off, or does not open at the start, the game goes on without sound and says so once. Before, it closed without a word.
+- [ROM2] A map whose music area names no theme at all no longer freezes the game when the hero comes into it.
+- [BASE] The game window has a smallest size, and a very flat one gets bands at its sides. Before, squeezing it to a strip closed the game in a mission.
+- [BASE] A message or the end of the mission that comes in a network game while the help is open now closes and goes on as usual. Before, no later page of the mission opened.
+- [BASE] Orders on things in the pack given one after another, as in the pause, act on the things you chose, and a thing in your hand stays the same when the pack changes. Before, drinking two potions in a row could drink the neighbour of the second.
 
 ### For map makers and modders
 
