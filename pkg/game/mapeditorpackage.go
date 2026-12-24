@@ -367,6 +367,9 @@ func (s *mapInspectionEdits) activateWorkspaceMission(index int, flush bool, unn
 type packageSaveOptions struct {
 	manifestOnly bool
 	placed       bool // the caller gave the open map its place (placeOpenMap)
+	// save is a Save of the user's: what the game would refuse is asked about
+	// once (askSave), written and reported. Without it the package is refused.
+	save bool
 }
 
 // modFolderTarget is what every route to a mod folder fills before it writes:
@@ -448,13 +451,24 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		}
 		defer func() { said = place.done(said) }()
 	}
+	var problems []ui.InspectionFinding
+	refuse := func(err error) error {
+		if !opts.save {
+			return err
+		}
+		problems = s.noteProblem(problems, err)
+		return nil
+	}
+	if opts.save && s.model != nil {
+		_ = refuse(s.dialoguesGate())
+	}
 	// The texts of a map outside the mod are saved with its own file alone.
 	outside, texts := !opts.manifestOnly && s.unplacedMap(), s.savedWorkspace
 	for _, page := range workspaceScopes {
 		if page.rows == nil {
 			continue
 		}
-		if err := s.modRowsGate(*page.rows); err != nil {
+		if err := refuse(s.modRowsGate(*page.rows)); err != nil {
 			return "", err
 		}
 	}
@@ -465,7 +479,7 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		loose = d.Loose
 	}
 	if !opts.manifestOnly && s.model != nil && (s.workspace.Project == nil || s.workspace.Project.Selected >= 0 || loose != "") {
-		if err := s.gate(false); err != nil {
+		if err := refuse(s.gate(false)); err != nil {
 			return "", err
 		}
 		b, err = s.mapBytes(mapSave)
@@ -476,8 +490,11 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 	// A save with a map writes the guest mission test play makes of it; a
 	// mod with no map open writes its pages alone.
 	if len(b) > 0 {
-		if err := s.TestPlayRefusal(); err != nil {
+		if err := s.TestPlayRefusal(); err != nil && !opts.save {
 			return "", err
+		} else if err != nil {
+			// The mod is whole; it only has no test play.
+			problems = append(problems, ui.InspectionFinding{Rule: "mission-build", Text: err.Error()})
 		}
 	}
 	p := s.workspace.Package
@@ -524,14 +541,16 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		}
 	}
 	if len(missions) > 0 {
-		if err := x.checkMissionSet(missions, projectView(nil, files)); err != nil {
+		if err := refuse(x.checkMissionSet(missions, projectView(nil, files))); err != nil {
 			return "", err
 		}
 	}
 	address, _ := MissionMap(m.Number)
 	if m.Map != "" {
 		if rows := x.checkModMap(m, address, s.workspace); hasError(rows) {
-			return "", s.loaderRefusal(rows)
+			if err := refuse(s.loaderRefusal(rows)); err != nil {
+				return "", err
+			}
 		}
 	}
 	pagesRoot := mod.MissionPlace{Map: m.Map}.Pages("") + "/"
@@ -564,6 +583,15 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		return "", err
 	}
 	plan := missionPackagePlan{Check: x.admitMissionPackage, Expected: missions, Word: x.word, Owned: true}
+	if opts.save {
+		if err := s.askSave(problems); err != nil {
+			return "", err
+		}
+		plan.Refused = func(err error) error {
+			_ = refuse(err)
+			return s.askSave(problems)
+		}
+	}
 	if s.workspace.Project != nil {
 		plan.Source = s.retainedSource(folder)
 	}
@@ -617,5 +645,6 @@ func (s *mapInspectionEdits) saveWorkspacePackage(dir string, extra ...packageSa
 		s.savedWorkspace = textsOf(s.workspaceImage, texts)
 	}
 	s.returnDrafts(held, layout, from, folder)
+	s.saveProblems = problems
 	return s.source, nil
 }

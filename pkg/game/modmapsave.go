@@ -164,7 +164,7 @@ func (x *MapInspector) barredInInstall(dir string) (bool, error) {
 // files and the source of its missions file. SetMod opens it; diff_mods
 // reads another mod through it.
 func (x *MapInspector) describedMod(dir string, e mod.Entry, tree mod.Tree, lang string) (*editorMod, error) {
-	d, src, err := mod.DescribeMissions(dir, e.Manifest.ID, lang)
+	d, src, err := mod.DescribeMissions(dir, e.Manifest.ID, lang, true)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %v", fmt.Sprintf(x.word("editor.mod.err.mod"), e.Manifest.ID), err)
 	}
@@ -240,7 +240,7 @@ func (m *editorMod) entryFor(source string) (mod.Mission, bool) {
 func (s *mapInspectionEdits) SaveIntoMod() (_ string, said error) {
 	defer s.worded(&said)
 	defer func() { s.errorsAllowed = false }()
-	s.saveNote = ""
+	s.saveNote, s.saveProblems = "", nil
 	x := s.inspector
 	if x.mod == nil || x.mod.packed {
 		was := x.mod == nil
@@ -256,36 +256,29 @@ func (s *mapInspectionEdits) SaveIntoMod() (_ string, said error) {
 	}
 	m := x.mod
 	if s.model == nil {
-		return s.saveWorkspacePackage(m.dir)
+		return s.saveWorkspacePackage(m.dir, packageSaveOptions{save: true})
 	}
 	if err := s.prepareWorkspace(); err != nil {
 		return "", err
 	}
-	if err := s.dialoguesGate(); err != nil {
-		return "", err
-	}
+	allowed := s.errorsAllowed
 	place, err := s.placeOpenMap()
 	if err != nil {
 		return "", err
 	}
+	s.errorsAllowed = allowed // one answer covers the map's own file and the mod
 	defer func() { said = place.done(said) }()
-	placed := packageSaveOptions{placed: true}
-	if s.workspace.Project != nil && s.workspace.Project.Selected < 0 && bytes.Equal(s.saved, s.model.Bytes()) {
+	placed := packageSaveOptions{placed: true, save: true}
+	if x.archives != nil && x.archives.Containers != nil ||
+		s.workspace.Project != nil && s.workspace.Project.Selected < 0 && bytes.Equal(s.saved, s.model.Bytes()) {
 		return s.saveWorkspacePackage(m.dir, placed)
 	}
-	fullPackage := !s.errorsAllowed && x.archives != nil && x.archives.Containers != nil
+	// With no install open the map file alone is written; the mod's other
+	// edits stay unsaved.
+	problems := s.noteProblem(nil, s.dialoguesGate())
 	if m.owned {
-		if err := s.gate(true); err != nil {
+		if err := s.askSave(s.noteProblem(problems, s.gate(false))); err != nil {
 			return "", err
-		}
-		if fullPackage {
-			target, err := s.saveWorkspacePackage(m.dir, placed)
-			var refused *ui.ReportRefusal
-			if errors.As(err, &refused) {
-				refused.Ask = true
-				return "", refused
-			}
-			return target, err
 		}
 	}
 	e, ok := m.entryFor(s.source)
@@ -303,15 +296,10 @@ func (s *mapInspectionEdits) SaveIntoMod() (_ string, said error) {
 	if !ok {
 		return "", fmt.Errorf(x.word("editor.mod.err.noentry"), m.id, s.source, mod.MissionsFile)
 	}
-	if !m.owned {
-		if err := s.gate(true); err != nil {
-			return "", err
-		}
+	problems = s.noteProblem(problems, s.gate(false))
+	if err := s.askSave(problems); err != nil {
+		return "", err
 	}
-	if fullPackage {
-		return s.saveWorkspacePackage(m.dir, placed)
-	}
-	// A confirmed map with report errors retains the other pending edits.
 	b, err := s.encodeForSave()
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", fmt.Sprintf(x.word("editor.mod.err.mod"), m.id), err)
@@ -329,7 +317,10 @@ func (s *mapInspectionEdits) SaveIntoMod() (_ string, said error) {
 			return "", err
 		}
 	}
-	plan := missionPackagePlan{Source: m.dir, Owned: true}
+	plan := missionPackagePlan{Source: m.dir, Owned: true, Refused: func(err error) error {
+		problems = s.noteProblem(problems, err)
+		return s.askSave(problems)
+	}}
 	if err := x.writeEditorProject(m.dir, m.id, old, map[string][]byte{e.Map: b}, plan, true); err != nil {
 		return "", fmt.Errorf("%s: %w", fmt.Sprintf(x.word("editor.mod.err.mod"), m.id), err)
 	}
@@ -338,8 +329,9 @@ func (s *mapInspectionEdits) SaveIntoMod() (_ string, said error) {
 	}
 	s.joinMod()
 	s.saved, s.source, s.savedInside = s.model.Bytes(), filepath.Join(m.dir, filepath.FromSlash(e.Map)), s.TextsInside()
-	if s.errorsAllowed {
+	if !s.workspaceSame() {
 		s.addSaveNote(x.word("editor.save.package"))
 	}
+	s.saveProblems = problems
 	return s.source, nil
 }

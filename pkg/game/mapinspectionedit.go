@@ -65,6 +65,7 @@ type mapInspectionEdits struct {
 
 	errorsAllowed bool                   // the user confirmed the next save with the report's errors
 	saveNote      string                 // what the last save did not write
+	saveProblems  []ui.InspectionFinding // what the game would refuse of the files the last save wrote
 	assetAsk      *modAssetRequest       // the import that asked whether to replace a file
 	openNote      string                 // what the open could not read beside the map
 	labelsUnread  bool                   // the labels file beside the map could not be read
@@ -1443,7 +1444,7 @@ func (s *mapInspectionEdits) SaveInPlace() (_ string, said error) {
 
 func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	defer func() { s.errorsAllowed = false }()
-	s.saveNote = ""
+	s.saveNote, s.saveProblems = "", nil
 	if err := s.scriptSaveForm(path); err != nil {
 		return "", err
 	}
@@ -1460,7 +1461,10 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	// that can do neither writes nothing. A map whose row keeps no page files
 	// has only its names pages beside it; its edited text file goes into the
 	// mod holding the map.
-	c := mapCompanions{texts: s.sectionsForSave(), own: true}
+	c := mapCompanions{texts: s.sectionsForSave(), own: true, refused: func(err error) error {
+		s.saveProblems = s.noteProblem(s.saveProblems, err)
+		return nil
+	}}
 	kept := false
 	if (pageFiles || s.holdsNames()) && !s.TextsInside() {
 		_, kept, _ = s.sourceTexts()

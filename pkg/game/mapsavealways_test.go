@@ -125,7 +125,7 @@ func TestPackageAndTestPlayRefuseAMapWithAnErrorAndSaySaveWorks(t *testing.T) {
 	}
 }
 
-func TestSaveIntoAnOwnedPackageWithAnErrorAsksThenWritesTheMapFile(t *testing.T) {
+func TestSaveIntoAnOwnedPackageWithAnErrorAsksThenWritesTheMapAndItsTexts(t *testing.T) {
 	f, e := workspaceFixture(t)
 	if err := workspaceField(e, "package", 1, "owned-save"); err != nil {
 		t.Fatal(err)
@@ -140,6 +140,11 @@ func TestSaveIntoAnOwnedPackageWithAnErrorAsksThenWritesTheMapFile(t *testing.T)
 	f.x.rules = []mapRule{{ID: "always", Error: true, run: func(*mapCheck) []mapHit { return []mapHit{{Text: "an error"}} }}}
 	s := e.Document().Edits.(*mapInspectionEdits)
 	s.reported, s.reportedFor = nil, nil
+	for _, v := range [][2]string{{"page", "event07.txt"}, {"body", "typed page"}} {
+		if _, err := s.SetWorkspaceField("pages", v[0], v[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if _, err := s.SaveIntoMod(); !asksToSave(err) {
 		t.Fatalf("Save into the owned package: %v", err)
 	}
@@ -151,7 +156,11 @@ func TestSaveIntoAnOwnedPackageWithAnErrorAsksThenWritesTheMapFile(t *testing.T)
 	if b, err := os.ReadFile(got); err != nil || string(b) != string(mustSaveBytes(t, s)) {
 		t.Fatalf("written map file: %v", err)
 	}
-	if !strings.Contains(s.SaveNote(), "map file") {
-		t.Fatalf("note %q", s.SaveNote())
+	page := filepath.Join(mapTextFolder(got), s.inspector.pageLanguage(), "event07.txt")
+	if b, err := os.ReadFile(page); err != nil || string(b) != "typed page" {
+		t.Fatalf("written page: %q %v", b, err)
+	}
+	if s.Dirty() || s.SaveNote() != "" || !hasError(s.SaveProblems()) {
+		t.Fatalf("dirty %v note %q problems %v", s.Dirty(), s.SaveNote(), s.SaveProblems())
 	}
 }

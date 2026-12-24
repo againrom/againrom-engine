@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 )
 
@@ -75,6 +76,13 @@ type InspectionErrorSave interface {
 // save did not write; it is empty when the save was whole.
 type InspectionSaveNote interface {
 	SaveNote() string
+}
+
+// InspectionSaveProblems is implemented by edits whose host saves files the
+// game would refuse. SaveProblems answers what it would refuse of the last
+// save; the report after the save lists them.
+type InspectionSaveProblems interface {
+	SaveProblems() []InspectionFinding
 }
 
 // CountFindings is the number of error and of warning findings.
@@ -200,13 +208,21 @@ func (e *MapEditor) refreshBarReport() {
 	e.report.sel = max(0, min(selected, len(e.report.rows)-1))
 }
 
-// afterSave shows the warnings of the map just saved.
+// afterSave shows the findings of the map or the mod just saved.
 func (e *MapEditor) afterSave() {
-	c, ok := e.checker()
-	if !ok {
-		return
+	var rows []InspectionFinding
+	if c, ok := e.checker(); ok {
+		rows = c.Report()
 	}
-	if rows := c.Report(); len(rows) > 0 {
+	if p, ok := Seam[InspectionSaveProblems](e.doc.Edits); ok {
+		rows = slices.Clone(rows)
+		for _, f := range p.SaveProblems() {
+			if !slices.Contains(rows, f) {
+				rows = append(rows, f)
+			}
+		}
+	}
+	if len(rows) > 0 {
 		errs, warnings := CountFindings(rows)
 		note := fmt.Sprintf(e.word("editor.report.saved.warnings"), warnings)
 		if errs > 0 {

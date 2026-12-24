@@ -84,10 +84,11 @@ func (s *mapInspectionEdits) ensureMod() error {
 		return err
 	}
 	s.workspace.Package.ID, s.workspace.Package.Title = id, id
-	from := ui.ParseMapSource(s.source)
+	from, allowed := ui.ParseMapSource(s.source), s.errorsAllowed
 	if _, err := s.createNewMod(); err != nil {
 		return err
 	}
+	s.errorsAllowed = allowed // one answer covers the whole save
 	if d := s.workspace.Project; d != nil && d.Selected < 0 && d.Loose != "" {
 		value := d.Loose
 		if from.Kind == ui.SourceScenario && from.HasNumber {

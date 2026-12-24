@@ -33,6 +33,7 @@ type missionPackagePlan struct {
 	ID, Record, Source         string
 	Files                      map[string][]byte
 	Check                      func(modrt.Result) error
+	Refused                    func(error) error // takes what the game refuses; nil writes the package all the same
 	Expected                   []mod.Mission
 	Word                       func(string) string
 	Authoring                  bool
@@ -271,11 +272,11 @@ func stageMissionPackage(profileDir, folder, root, id, record string, old []stri
 			return stage, err
 		}
 	}
+	var result modrt.Result
 	entries, err := mod.Resolve(stage, []string{id})
-	if err != nil {
-		return stage, err
+	if err == nil {
+		result, err = modrt.Load(entries, BaseID(InspectInstall(root)), nil, modrt.Options{Authoring: len(plans) != 0 && plans[0].Authoring})
 	}
-	result, err := modrt.Load(entries, BaseID(InspectInstall(root)), nil, modrt.Options{Authoring: len(plans) != 0 && plans[0].Authoring})
 	if err == nil && len(plans) != 0 && plans[0].Expected != nil {
 		err = checkMissionProjection(plans[0].Word, plans[0].Expected, result.Missions)
 	}
@@ -284,6 +285,9 @@ func stageMissionPackage(profileDir, folder, root, id, record string, old []stri
 	}
 	if err != nil {
 		err = packageRefusal{err}
+		if len(plans) != 0 && plans[0].Refused != nil {
+			err = plans[0].Refused(err)
+		}
 	}
 	return stage, err
 }
@@ -530,6 +534,7 @@ type mapCompanions struct {
 	dialogues map[string][]byte
 	texts     modTexts
 	own       bool
+	refused   func(error) error // missionPackagePlan.Refused of the mod holding the map
 }
 
 func writeMapInMod(root, target string, data []byte, c mapCompanions, overwrite bool) (bool, error) {
@@ -609,7 +614,7 @@ func writeMapInMod(root, target string, data []byte, c mapCompanions, overwrite 
 			return true, err
 		}
 	}
-	return true, x.writeEditorProject(folder, x.mod.id, old, files, missionPackagePlan{Source: folder}, true)
+	return true, x.writeEditorProject(folder, x.mod.id, old, files, missionPackagePlan{Source: folder, Refused: c.refused}, true)
 }
 
 func changedProjectFiles(folder string, files map[string][]byte, baseline map[string][32]byte) (map[string][]byte, error) {

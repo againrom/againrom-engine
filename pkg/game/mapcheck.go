@@ -1165,15 +1165,44 @@ func (s *mapInspectionEdits) gate(forSave bool) error {
 	rows := s.Report()
 	if errs, _ := ui.CountFindings(rows); errs > 0 {
 		if forSave {
-			if s.errorsAllowed {
-				return nil
-			}
-			return &ui.ReportRefusal{Findings: rows, Ask: true}
+			return s.askSave(rows)
 		}
 		return s.loaderRefusal(rows)
 	}
 	return nil
 }
+
+// askSave is the one place a save asks about errors: it answers the question
+// over rows while they hold an error the user has not allowed. A save that
+// asks nothing returns nil here.
+func (s *mapInspectionEdits) askSave(rows []ui.InspectionFinding) error {
+	if errs, _ := ui.CountFindings(rows); errs == 0 || s.errorsAllowed {
+		return nil
+	}
+	return &ui.ReportRefusal{Findings: rows, Ask: true}
+}
+
+// noteProblem adds what err refuses to rows, each finding once: the report's
+// findings when err carries them, else one error in the editor's words.
+func (s *mapInspectionEdits) noteProblem(rows []ui.InspectionFinding, err error) []ui.InspectionFinding {
+	if err == nil {
+		return rows
+	}
+	found := []ui.InspectionFinding{{Error: true, Rule: "mission-build", Text: s.inspector.inLanguage(err).Error()}}
+	if r := (*ui.ReportRefusal)(nil); errors.As(err, &r) {
+		found = r.Findings
+	}
+	for _, f := range found {
+		if !slices.Contains(rows, f) {
+			rows = append(rows, f)
+		}
+	}
+	return rows
+}
+
+// SaveProblems is what the game would refuse of the files the last save
+// wrote.
+func (s *mapInspectionEdits) SaveProblems() []ui.InspectionFinding { return s.saveProblems }
 
 // loaderRefusal is the refusal of an action the game's mod loader would not
 // start for a map whose rules report an error.

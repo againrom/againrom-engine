@@ -54,7 +54,9 @@ func (d *editorModDocument) ownMap() string {
 	return ""
 }
 
-// document is the project of the mod on disk; an unreadable file refuses it.
+// document is the project of the mod on disk. A file that does not parse is
+// held as it is, so a mod saved with errors opens again; one that cannot be
+// read from the disk refuses the project.
 func (m *editorMod) document() (*editorModDocument, error) {
 	d := &editorModDocument{Source: bytes.Clone(m.source), Manifest: bytes.Clone(m.manifest), Files: map[string][]byte{}}
 	for i, mission := range m.missions.Missions {
@@ -69,9 +71,11 @@ func (m *editorMod) document() (*editorModDocument, error) {
 		return nil, err
 	}
 	if src != nil {
+		// A towns file that does not read is kept as it is with no record of
+		// it shown; the mod's report names its line.
 		records, offers, err := mod.ParseTowns(m.id, mod.TownsFile, src)
 		if err != nil {
-			return nil, err
+			records, offers = nil, nil
 		}
 		d.TownsSource, d.TownsOriginal, d.Towns = src, offers, cloneOffers(offers)
 		d.TownRecordsOriginal, d.TownRecords = records, cloneTownRecords(records)
@@ -112,8 +116,9 @@ func (m *editorMod) document() (*editorModDocument, error) {
 	}
 	hold := func(rel string, b []byte) { d.Files[rel] = b }
 	for _, n := range names {
-		if err := n.kind.OpenHeld(m.id, m.dir, n.rel, n.src, hold); err != nil {
-			return nil, err
+		if err := n.kind.OpenHeld(m.id, m.dir, n.rel, n.src, hold); err != nil && n.src != nil {
+			// The page of the file names its error; the file opens as it is.
+			hold(n.rel, n.src)
 		}
 	}
 	return d, nil
@@ -175,6 +180,9 @@ func (d *editorModDocument) data() mod.Data {
 // townsDraft is the towns file the draft's offer records make of the
 // source, and whether it differs from the source.
 func (d *editorModDocument) townsDraft() ([]byte, bool, error) {
+	if len(d.Towns)+len(d.TownsOriginal)+len(d.TownRecords)+len(d.TownRecordsOriginal) == 0 {
+		return d.TownsSource, false, nil
+	}
 	src, err := writeHeld(mod.TownsFile, d.TownsSource, d.data())
 	return src, err == nil && !bytes.Equal(src, d.TownsSource), err
 }

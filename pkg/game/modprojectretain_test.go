@@ -336,7 +336,7 @@ func TestProjectFilesShareSiblingStagingAndRollback(t *testing.T) {
 	}
 }
 
-func TestMapSaveAsIntoAModUsesProjectAdmission(t *testing.T) {
+func TestMapSaveAsIntoAModWritesAndReportsWhatTheGameRefuses(t *testing.T) {
 	for _, broken := range []bool{false, true} {
 		t.Run(strconv.FormatBool(broken), func(t *testing.T) {
 			s, dir := modSpeakerProject(t)
@@ -346,14 +346,11 @@ func TestMapSaveAsIntoAModUsesProjectAdmission(t *testing.T) {
 			before := tree(t, dir)
 			target := filepath.Join(dir, "maps", "en", "copy.alm")
 			_, err := s.SaveAs(target)
-			if broken {
-				if err == nil || !strings.Contains(err.Error(), "synthetic refusal") || !reflect.DeepEqual(before, tree(t, dir)) {
-					t.Fatalf("mod admission did not precede the loose save: %v", err)
-				}
-				return
-			}
 			if err != nil {
 				t.Fatal(err)
+			}
+			if p := s.SaveProblems(); broken != (len(p) == 1 && strings.Contains(p[0].Text, "synthetic refusal")) {
+				t.Fatalf("problems of the save: %v", p)
 			}
 			data, err := os.ReadFile(target)
 			if err != nil || !bytes.Equal(data, s.model.Bytes()) {
