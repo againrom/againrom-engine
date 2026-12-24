@@ -1,6 +1,10 @@
 package data
 
-import "math"
+import (
+	"math"
+
+	"againrom/pkg/intmath"
+)
 
 // Mod item rows state their numbers for the reference item: common quality,
 // made of iron (shape 0 and material 0). The table row holds the column that
@@ -48,7 +52,7 @@ func ReferenceColumn(shapes, materials ScaleTable, a ItemAttr, v int32) int32 {
 	if f <= 0 || math.IsNaN(f) || math.IsInf(f, 0) {
 		return v
 	}
-	return int32(math.Round(float64(v) / f))
+	return intmath.Truncate32(math.Round(float64(v) / f))
 }
 
 // modRowWidth is the width of the shipped armour, shield and weapon rows.

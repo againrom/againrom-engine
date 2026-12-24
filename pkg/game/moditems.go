@@ -300,7 +300,7 @@ func modStockChance(poolSize, draws int) float64 {
 	}
 	miss := 1.0
 	for i := 0; i < draws; i++ {
-		miss *= 1 - 1/float64(poolSize)
+		miss = float64(miss * (1 - 1/float64(poolSize)))
 	}
 	return 1 - miss
 }

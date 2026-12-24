@@ -61,6 +61,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [Starter] Command+V on macOS and Ctrl+V on Linux now paste a folder path, as Ctrl+V does on Windows. The map editor on Linux pastes text copied in another program.
 - [BASE] The macOS download holds AgainROM.app, which opens the starter by a double click and keeps settings, mods and saves in Library/Application Support/Againrom.
 - [BASE] The downloads are much smaller: almtool no longer carries its own copy of the game program.
+- [BASE] The health of a hero, the prices of a shop and every other number of the rules are now computed alike on Windows, Linux and macOS, on Intel and on Apple processors, so that a network game between them stays one game. Before, a Mac with an Apple processor could differ in the last digit.
 
 ### For map makers and modders
 

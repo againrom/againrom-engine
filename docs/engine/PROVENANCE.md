@@ -46,6 +46,8 @@ Three kinds of third-party code are admitted:
 - **Source-derived ports** of an open-source library's code into this tree.
   `pkg/video/smacker` is a Go port of libsmacker 1.2.0 (Greg Kennedy,
   LGPL-2.1-or-later), which decodes the Smacker movie container and its audio.
+  `pkg/intmath/portable.go` is a port of the logarithm and the power of the Go
+  standard library (The Go Authors, BSD-3-Clause).
 - **The Linux AppImage runtime**, AppImage/type2-runtime `20251108`, source
   `dd6cebedcbddde9c82f89b011e8e1d40b6e43868`. Its MIT runtime statically links
   musl (MIT), libfuse (LGPL-2.1-or-later), squashfuse (BSD-2-Clause), zstd

@@ -189,7 +189,7 @@ func (in *InstallResources) generator() *ui.GeneratorDescription {
 // generatorCost is the cumulative cost of a statistic standing at v:
 // trunc(factor * base^(v-1) + round).
 func generatorCost(c ui.GeneratorCost, v int) int {
-	return int(math.Trunc(c.Factor*math.Pow(c.Base, float64(v-1)) + c.Round))
+	return int(math.Trunc(float64(c.Factor*intmath.Pow(c.Base, float64(v-1))) + c.Round))
 }
 
 // generatorProfile is a game's hero generator row: where each picture's

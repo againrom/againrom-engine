@@ -55,7 +55,7 @@ const (
 // carries the row and the shipped count.
 func itemWeight(p []int32, shape, material int, shapes, materials ScaleTable) int32 {
 	f := scale(shapes, shape, scaleWeightSlot) * scale(materials, material, scaleWeightSlot)
-	return ftol(float64(armorColumn(p, itemWeightColumn))*f + 0.5)
+	return ftol(float64(float64(armorColumn(p, itemWeightColumn))*f) + 0.5)
 }
 
 // ItemCodeWeight is the per-unit weight of the item an item code names, for

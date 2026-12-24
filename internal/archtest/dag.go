@@ -108,12 +108,12 @@ var allow = map[string][]string{
 	// as the engine's one item instance, so they read the simulation's item.
 	// Their stock is drawn by the shared stock generator, and a mod's pair of
 	// shape and material is read where the item tables keep it.
-	"pkg/secondshop": {"pkg/data", "pkg/sim", "pkg/shopitem", "pkg/shopstock", "pkg/formats/itempkt"},
+	"pkg/secondshop": {"pkg/data", "pkg/sim", "pkg/shopitem", "pkg/shopstock", "pkg/intmath", "pkg/formats/itempkt"},
 	// The one shop item of both games holds the simulation's item unit.
 	"pkg/shopitem": {"pkg/data", "pkg/sim", "pkg/itemvalue"},
 	// The shop stock generator of both games is a leaf: each game supplies
 	// its rules as a profile.
-	"pkg/shopstock": {"pkg/formats/itemrec"},
+	"pkg/shopstock": {"pkg/formats/itemrec", "pkg/intmath"},
 	// The map tier reads the starting hero in the hero slots a town catalog
 	// names, the town package's type.
 	"pkg/mapload":   {"pkg/formats/alm", "pkg/formats/itempkt", "pkg/data", "pkg/sim", "pkg/mod", "pkg/base", "pkg/rules", "pkg/intmath", "pkg/random", "pkg/herokind", "pkg/town", "pkg/scriptprofile", "pkg/shopstock"},

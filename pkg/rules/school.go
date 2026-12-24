@@ -3,6 +3,8 @@ package rules
 import (
 	"fmt"
 	"math"
+
+	"againrom/pkg/intmath"
 )
 
 // The school training step is stated here once. Every route that trains a
@@ -19,14 +21,14 @@ import (
 // base level is base: ftol(1.1^base * 200). From base 170 the low dword reads
 // negative; a caller refuses a price below 1, as the school's Train does.
 func SchoolPrice(base int32) (int32, error) {
-	return schoolFTOL(math.Pow(1.1, float64(base)) * 200)
+	return schoolFTOL(intmath.Pow(1.1, float64(base)) * 200)
 }
 
 // SchoolTrainedXP is the experience a slot holds after the school raises it to
 // level: S(level) + 1, where S(n) = ftol((1.1^n - 1) * 1000) is the curve the
 // skill experience table holds. The sum wraps as the original's dword does.
 func SchoolTrainedXP(level int32) (int32, error) {
-	s, err := schoolFTOL((math.Pow(1.1, float64(level)) - 1) * 1000)
+	s, err := schoolFTOL((intmath.Pow(1.1, float64(level)) - 1) * 1000)
 	if err != nil {
 		return 0, err
 	}

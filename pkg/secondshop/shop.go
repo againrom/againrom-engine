@@ -6,10 +6,9 @@
 package secondshop
 
 import (
-	"math"
-
 	"againrom/pkg/data"
 	"againrom/pkg/formats/itempkt"
+	"againrom/pkg/intmath"
 	"againrom/pkg/shopitem"
 	"againrom/pkg/shopstock"
 )
@@ -293,7 +292,7 @@ func (t Tables) Candidates(c Category, rnd Rand) []Item {
 	}
 	admit := func(it Item, price int64) bool {
 		if enchanted {
-			return math.Pow(float64(c.Min), 0.4) <= float64(t.levelProduct(it))
+			return intmath.Pow(float64(c.Min), 0.4) <= float64(t.levelProduct(it))
 		}
 		return inRange(price)
 	}

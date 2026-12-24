@@ -1,6 +1,6 @@
 package shopstock
 
-import "math"
+import "againrom/pkg/intmath"
 
 // Effect is one ordered effect attached to an item. The three fields are the
 // persisted Effect value (ITEM-EFFOBJ-072, ITEM-EFFSAVE-077). Order and
@@ -246,7 +246,7 @@ func (e Enchant) Ordinary(kind uint8, budget int64, capacity int32, src Source) 
 	if x <= 0 {
 		return EffectDraw{}, false
 	}
-	budgetMax := int32((70 / float64(cost)) * (math.Log(x) / math.Log(1.5)))
+	budgetMax := int32((70 / float64(cost)) * (intmath.Log(x) / intmath.Log(1.5)))
 	payloadMax := min(capacityMax, budgetMax, maximum)
 	if payloadMax < minimum || payloadMax < 1 {
 		return EffectDraw{}, false
@@ -292,7 +292,7 @@ func (e Enchant) Cast(fighter bool, budget int64, capacity int32, src Source) (E
 	if ratio <= 1 {
 		return EffectDraw{}, false
 	}
-	powerMax := min(int32(30*(math.Pow(1.2, math.Log2(ratio))-1)), 100)
+	powerMax := min(int32(30*(intmath.Pow(1.2, intmath.Log2(ratio))-1)), 100)
 	if e.CastInCapacity {
 		powerMax = min(powerMax, capacity)
 	}

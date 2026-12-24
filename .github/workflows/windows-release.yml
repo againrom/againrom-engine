@@ -71,6 +71,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+      - name: Check that the world is the same on every platform
+        shell: pwsh
+        run: |
+          & go test -trimpath -count=1 ./pkg/game -run '^TestTheWorldIsTheSameOnEveryPlatform$'
+          if ($LASTEXITCODE -ne 0) { throw 'The world differs from the pinned one.' }
       - name: Check stamps and build Windows programs
         shell: pwsh
         run: |

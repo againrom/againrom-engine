@@ -95,6 +95,11 @@ jobs:
           [[ "$(go env GOHOSTARCH)" == "$GOARCH" ]]
           go test -trimpath -count=1 ./internal/buildinfo ./internal/versionres ./cmd/starter ./pkg/editorapp
           go test -trimpath -count=1 ./cmd/againrom ./pkg/game -run 'Test(RuntimeProfile|LaunchProfile|EditorMode)'
+      - name: Check that the world is the same on every platform
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -trimpath -count=1 ./pkg/game -run '^TestTheWorldIsTheSameOnEveryPlatform$'
       - name: Build macOS programs
         shell: bash
         run: bash scripts/build-tools.sh "$RUNNER_TEMP/againrom-binaries" ./cmd/againrom ./cmd/starter ./cmd/almtool

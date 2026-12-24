@@ -346,7 +346,7 @@ func fillArmor(shape, material, row int, shapes, materials ScaleTable, armors Co
 func wearProtection(p []int32, shape, material int, shapes, materials ScaleTable) (defence, absorption int32) {
 	defFactor := scale(shapes, shape, scaleDefenceSlot) * scale(materials, material, scaleDefenceSlot)
 	absFactor := scale(shapes, shape, scaleAbsorptionSlot) * scale(materials, material, scaleAbsorptionSlot)
-	defence = ftol(float64(armorColumn(p, armorDefenceColumn))*defFactor + 0.5)
+	defence = ftol(float64(float64(armorColumn(p, armorDefenceColumn))*defFactor) + 0.5)
 	absorption = ftol(float64(armorColumn(p, armorAbsorptionColumn)) * absFactor)
 	return defence, absorption
 }

@@ -1,8 +1,6 @@
 package data
 
 import (
-	"math"
-
 	"againrom/pkg/intmath"
 	"againrom/pkg/rules"
 )
@@ -268,7 +266,8 @@ type Derived struct {
 
 // logBase11 is log base 1.1 of x -- the pool graph's own inverse of pow11,
 // computed the ordinary way a logarithm to a non-e, non-10 base is computed
-// without a dedicated libm entry point: math.Log(x) / math.Log(statBase).
+// without a dedicated libm entry point. intmath.Log gives the same bits on
+// every platform, so the three boundaries below fall alike everywhere.
 //
 // THE MEASUREMENT 0119-chargen OWED IS DONE, over two domains
 // (poolmargin_test.go, AC-13). Over the WHOLE reachable integer experience
@@ -282,19 +281,9 @@ type Derived struct {
 // only for k that small, a fact of poolXPDivisor's own factorisation and not
 // of this routine. At k=1 this tree's logBase11 lands on the integer
 // exactly; at k=2 and k=3 it sits a few ULPs BELOW the integer the true
-// logarithm hits, so ftol answers one less than the real exponent there -- 1
-// where exact arithmetic says 2, 2 where it says 3 -- and a
-// differently-rounded log could answer the true value instead.
-//
-// OVER THE RANGE A GENERATED CHARACTER CAN ACTUALLY REACH, the risk above
-// does not apply. Generation trains exactly one skill slot, at level 10 or
-// level 20, the other five at zero, so the only experience values a
-// Recompute this tree runs ever sees are 0, 1593 and 5727 -- and the
-// smallest nonzero margin among them is 0.008861348791139534, ten orders of
-// magnitude clear of the whole-range worst case above. A hero this tree
-// generates cannot land on, or near, one of the three risky boundaries; only
-// a value nothing in this tree constructs could.
-func logBase11(x float64) float64 { return math.Log(x) / math.Log(statBase) }
+// logarithm hits, so ftol answers one less than the real exponent there: 1
+// where exact arithmetic says 2, 2 where it says 3.
+func logBase11(x float64) float64 { return intmath.Log(x) / intmath.Log(statBase) }
 
 func SkillXPFor(level int32) int32 {
 	return rules.Rules{}.SkillXPExtended(level)

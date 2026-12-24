@@ -1,6 +1,10 @@
 package shopstock
 
-import "math"
+import (
+	"math"
+
+	"againrom/pkg/intmath"
+)
 
 // FixedEffect selects how effect kind 1 changes an equipment price.
 type FixedEffect uint8
@@ -62,7 +66,7 @@ const fixedPriceKind = 1
 // above at cap (SHOP-163, R2-ENGINE-2337).
 func PointsMarkup(points, cap int64) int64 {
 	n := float64(points)
-	v := (math.Pow(1.5, n/70) + 1) * n * 50
+	v := (intmath.Pow(1.5, n/70) + 1) * n * 50
 	if cap > 0 && v >= float64(cap) {
 		return cap
 	}
@@ -81,7 +85,7 @@ func PointsSumPrice(points []int32, cap int64) int64 {
 // SpellRankFactor is 2^(ln(1+L/30)/ln 1.2), the price growth of a spell cast
 // at power L.
 func SpellRankFactor(level int32) float64 {
-	return math.Pow(2, math.Log(1+float64(level)/30)/math.Log(1.2))
+	return intmath.Pow(2, intmath.Log(1+float64(level)/30)/intmath.Log(1.2))
 }
 
 // SpellTruncate is trunc(v), false for a NaN or a value outside a 64-bit
@@ -107,14 +111,14 @@ func ScaledValue(price int32, shape, material float64) int32 {
 
 // ScaledPrice is trunc(price x shape x material + 0.5), the price of one unit.
 func ScaledPrice(price int32, shape, material float64) int32 {
-	return truncate32(float64(price)*shape*material + 0.5)
+	return truncate32(float64(float64(price)*shape*material) + 0.5)
 }
 
 func truncate32(f float64) int32 {
 	if math.IsNaN(f) || math.IsInf(f, 0) {
 		return 0
 	}
-	return int32(math.Trunc(f))
+	return intmath.Truncate32(f)
 }
 
 // ScrollValue is trunc(c20*SpellRankFactor(power)/50), the stored value one

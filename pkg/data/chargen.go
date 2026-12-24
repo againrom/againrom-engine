@@ -1,6 +1,6 @@
 package data
 
-import "math"
+import "againrom/pkg/intmath"
 
 // Character generation's own arithmetic: what a statistic costs, what the budget
 // is, and which spreads the screen could have produced.
@@ -67,7 +67,7 @@ const (
 // the truncating conversion, so a consumer that rounded some other way would
 // disagree with the accepting side about which spreads are legal.
 func PointCost(n int32) int32 {
-	return ftol(costFactor*math.Pow(costBase, float64(n-1)) + costRound)
+	return ftol(float64(costFactor*intmath.Pow(costBase, float64(n-1))) + costRound)
 }
 
 // StepCost is what a `+` click charges to raise a statistic from v to v+1, and

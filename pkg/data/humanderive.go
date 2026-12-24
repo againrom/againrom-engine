@@ -85,7 +85,7 @@ func DeriveHuman(in HumanInput) (HumanOutput, error) {
 	body, reaction, mind, spirit := out.Stat[0], out.Stat[1], out.Stat[2], out.Stat[3]
 	growth := logBase11(float64(in.Experience)/poolXPDivisor + 1)
 	pool := func(base, stat int32, multiplier float64) (int32, error) {
-		v, err := humanFTOL(float64(base) + growth*multiplier)
+		v, err := humanFTOL(float64(base) + float64(growth*multiplier))
 		if err != nil {
 			return 0, err
 		}

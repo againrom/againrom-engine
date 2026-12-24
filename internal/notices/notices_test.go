@@ -47,6 +47,11 @@ var portedSources = []portedSource{
 		noticeFragment: "libsmacker",
 		licenseFile:    "LGPL-2.1.txt",
 	},
+	{
+		path:           "pkg/intmath",
+		noticeFragment: "math/exp_amd64.s",
+		licenseFile:    "BSD-3-Clause.txt",
+	},
 }
 
 // TestPortedSourceNoticesPresent is the module-less counterpart to

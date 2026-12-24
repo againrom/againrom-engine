@@ -260,7 +260,7 @@ func fillWeapon(name, rowName string, shape, material, row int, shapes, material
 	code := ComposeItemCode(material, weaponItemClass, shape, row)
 
 	own := PairOf(weapons, row, shape, material)
-	dmgMax := base + damageRound(float64(p[weaponPhysicalMaxSlot])*dmg-float64(base))
+	dmgMax := base + damageRound(float64(float64(p[weaponPhysicalMaxSlot])*dmg)-float64(base))
 	base, dmgMax = pairOr(own.DamageMin, base), pairOr(own.DamageMax, dmgMax)
 	return Weapon{
 		Name:         name,
@@ -268,8 +268,8 @@ func fillWeapon(name, rowName string, shape, material, row int, shapes, material
 		Code:         code,
 		DamageBase:   base,
 		DamageSpread: max(dmgMax-base, 0),
-		ToHit:        pairOr(own.ToHit, ftol(float64(p[weaponToHitSlot])*factor(scaleToHitSlot)+0.5)),
-		Defence:      pairOr(own.Defence, ftol(float64(p[weaponDefenceSlot])*factor(scaleDefenceSlot)+0.5)),
+		ToHit:        pairOr(own.ToHit, ftol(float64(float64(p[weaponToHitSlot])*factor(scaleToHitSlot))+0.5)),
+		Defence:      pairOr(own.Defence, ftol(float64(float64(p[weaponDefenceSlot])*factor(scaleDefenceSlot))+0.5)),
 		AttackType:   kind,
 		ChargeTime:   p[weaponChargeSlot],
 		RelaxTime:    p[weaponRelaxSlot],
@@ -382,7 +382,7 @@ func findByName(c Collection, n string) int {
 // damageRound rounds half up and truncates. The original stores the low byte;
 // no shipped row passes it, and a mod's row counts in full (DIV-7018).
 func damageRound(f float64) int32 {
-	if v := ftol(f + 0.5); v >= 0 {
+	if v := ftol(float64(f) + 0.5); v >= 0 {
 		return v
 	} else {
 		return int32(uint8(v))
@@ -465,6 +465,6 @@ func WeaponShelfGroup(row int, attackType int32) int {
 // WeaponDamageScaled is ResolveWeapon's base and spread before the byte cut.
 func WeaponDamageScaled(shapes, materials ScaleTable, shape, material int, min, max int32) (base, spread int32) {
 	dmg := scale(shapes, shape, scaleDamageSlot) * scale(materials, material, scaleDamageSlot)
-	base = ftol(float64(min)*dmg + 0.5)
-	return base, ftol(float64(max)*dmg - float64(base) + 0.5)
+	base = ftol(float64(float64(min)*dmg) + 0.5)
+	return base, ftol(float64(float64(max)*dmg) - float64(base) + 0.5)
 }

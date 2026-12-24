@@ -76,6 +76,11 @@ jobs:
           go test -trimpath -count=1 ./pkg/pathdialog ./internal/buildinfo ./internal/versionres ./cmd/starter ./pkg/editorapp
           go test -trimpath -count=1 ./cmd/againrom ./pkg/game -run 'Test(RuntimeProfile|LaunchProfile|EditorMode)'
           python3 scripts/test-linux-package.py --unit --evidence-directory "$RUNNER_TEMP/package-unit"
+      - name: Check that the world is the same on every platform
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -trimpath -count=1 ./pkg/game -run '^TestTheWorldIsTheSameOnEveryPlatform$'
       - name: Build Linux programs
         shell: bash
         run: bash scripts/build-tools.sh "$RUNNER_TEMP/againrom-binaries" ./cmd/againrom ./cmd/starter ./cmd/almtool

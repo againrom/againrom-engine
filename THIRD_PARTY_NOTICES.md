@@ -57,6 +57,7 @@ below) instead of through the module-vs-`go.mod` diff above.
 | Path | Library | Version | Author | License (SPDX) |
 |---|---|---|---|---|
 | `pkg/video/smacker` | libsmacker | 1.2.0 | Greg Kennedy | LGPL-2.1-or-later |
+| `pkg/intmath` (`portable.go`) | Go standard library, `math` | 1.26.1 | The Go Authors | BSD-3-Clause |
 
 `pkg/video/smacker` decodes the Smacker (`.smk`) cutscene container and its
 DPCM audio in pure Go, ported file-by-file from libsmacker 1.2.0's C source
@@ -67,6 +68,12 @@ under GPL-3.0-or-later. Every ported file under `pkg/video/smacker` carries a
 header citing this origin; the full license text is `LICENSES/LGPL-2.1.txt`.
 This package is not a research artifact: it is third-party derived code under
 attribution, not evidence about ROM1's own Smacker usage.
+
+`pkg/intmath/portable.go` holds the logarithm and the power the game rules
+use, ported from the Go standard library's `math/pow.go`, `math/log10.go`,
+`math/log_amd64.s` and `math/exp_amd64.s`, so that every platform computes the
+same bits. The license is the retained `LICENSES/BSD-3-Clause.txt` (Copyright
+2009 The Go Authors).
 
 ## Regenerating this file
 

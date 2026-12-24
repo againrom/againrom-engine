@@ -1,8 +1,7 @@
 package data
 
 import (
-	"math"
-
+	"againrom/pkg/intmath"
 	"againrom/pkg/rules"
 )
 
@@ -287,13 +286,13 @@ func activeSkill(w *Weapon) int32 {
 
 // pow11 is 1.1 raised to a stat, the one non-linearity in the whole chain.
 //
-// The image calls the C runtime's `pow` on the double nearest 1.1, and two
-// implementations of `pow` may differ by an ULP — which would matter, because
-// the result is truncated and the truncated value is hashed. It does not matter
-// HERE, and that is asserted rather than assumed: over the whole reachable stat
+// The image calls the C runtime's `pow` on the double nearest 1.1. The result
+// is truncated and the truncated value is hashed, so intmath.Pow gives one
+// answer on every platform. The last bit of it decides nothing here: over the
+// whole reachable stat
 // range no term of this graph stands closer than 2e-4 to an integer boundary,
 // a margin of order 1e12 ULPs. The test that measures it is beside this file.
-func pow11(n int32) float64 { return math.Pow(statBase, float64(n)) }
+func pow11(n int32) float64 { return intmath.Pow(statBase, float64(n)) }
 
 // SightSubCells is HERO-SIGHT-007's sight word, `((mind + reaction)/25 + 4)`
 // in 1/256 cell, whose high byte is the whole-cell radius Derived.Sight holds.
