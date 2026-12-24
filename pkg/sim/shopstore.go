@@ -24,7 +24,17 @@ type ShopStock struct {
 	Town      int `json:",omitempty"`
 	Shelves   [ShopShelves][]ItemStack
 	Guests    []EntityID `json:",omitempty"`
-	Refill    uint32     `json:",omitempty"`
+	// Tables are the goods the players inside hold on their tables, by Owner.
+	Tables []ShopTable `json:",omitempty"`
+	Refill uint32      `json:",omitempty"`
+}
+
+// ShopTable is the Shop's goods one player's table holds. They are off the
+// shelves for every customer until he gives them back or leaves
+// (R2-ENGINE-6381, SHOP-377).
+type ShopTable struct {
+	Owner uint32
+	Cells []ShopCell
 }
 
 // ShopCell is units of one item on a shelf; At is the place a new cell takes.
@@ -33,11 +43,14 @@ type ShopCell struct {
 	Units     ItemStack
 }
 
-// ShopChange is what one deal does to a Shop's goods: Take leaves the shelves,
-// Give joins the cell of the same item and price or opens one.
+// ShopChange is what one deal does to a Shop's goods, the player's table put
+// back first: Take leaves the shelves, Give joins the cell of the same item and
+// price or opens one, and Table is what his table then takes off them, or as
+// much of it as is left.
 type ShopChange struct {
 	Structure  StructureID
 	Take, Give []ShopCell
+	Table      []ShopCell
 }
 
 func (w *World) shopIndex(id StructureID) (int, bool) {
@@ -62,11 +75,94 @@ func (w *World) ShopStock(id StructureID) (ShopStock, bool) {
 		return ShopStock{}, false
 	}
 	out := w.shops[i]
-	out.Guests = slices.Clone(out.Guests)
+	out.Guests, out.Tables = slices.Clone(out.Guests), slices.Clone(out.Tables)
 	for k := range out.Shelves {
 		out.Shelves[k] = cloneStacks(out.Shelves[k])
 	}
 	return out, true
+}
+
+// ShopStockFor is Shop id's stock as owner trades with it: what his table holds
+// is back on the shelves, and held lists it.
+func (w *World) ShopStockFor(id StructureID, owner uint32) (out ShopStock, held []ShopCell, ok bool) {
+	if out, ok = w.ShopStock(id); ok {
+		held = out.takeTable(owner)
+	}
+	return out, held, ok
+}
+
+// takeTable puts owner's table back on the shelves, the last cell taken first,
+// and answers what it held. s owns its shelves and tables.
+func (s *ShopStock) takeTable(owner uint32) (held []ShopCell) {
+	s.Tables = slices.DeleteFunc(s.Tables, func(t ShopTable) bool {
+		if t.Owner == owner {
+			held = t.Cells
+		}
+		return t.Owner == owner
+	})
+	for _, c := range slices.Backward(held) {
+		s.give(c)
+	}
+	return held
+}
+
+// give puts g's units into the cell of the same item and price, or a new one.
+func (s *ShopStock) give(g ShopCell) bool {
+	cells := s.Shelves[g.Shelf]
+	i := slices.IndexFunc(cells, func(c ItemStack) bool { return SameUnit(c, g.Units, UnitPriced) })
+	switch {
+	case i >= 0 && cells[i].Count <= maxShopUnits-g.Units.Count:
+		cells[i].Count += g.Units.Count
+	case len(cells) >= maxShopCells:
+		return false
+	default:
+		s.Shelves[g.Shelf] = slices.Insert(cells, max(0, min(g.At, len(cells))), shopUnits(g.Units, g.Units.Count))
+	}
+	return true
+}
+
+// take takes t's units, or as many as are left, off its shelf. The answer
+// counts them and names the place of the first cell that gave.
+func (s *ShopStock) take(t ShopCell) ShopCell {
+	cells, left := s.Shelves[t.Shelf], t.Units.Count
+	t.At = -1
+	for i := range cells {
+		if left != 0 && SameUnit(cells[i], t.Units, UnitPriced) {
+			n := min(left, cells[i].Count)
+			cells[i].Count -= n
+			left -= n
+			if t.At < 0 {
+				t.At = i
+			}
+		}
+	}
+	s.Shelves[t.Shelf] = slices.DeleteFunc(cells, func(c ItemStack) bool { return c.Count == 0 })
+	t.Units = shopUnits(t.Units, t.Units.Count-left)
+	return t
+}
+
+func (c ShopCell) valid() bool {
+	return c.Shelf >= 0 && c.Shelf < ShopShelves && c.Units.validShopCell()
+}
+
+// trim makes an empty list the nil the World's bytes hold.
+func (s *ShopStock) trim() {
+	for k := range s.Shelves {
+		if len(s.Shelves[k]) == 0 {
+			s.Shelves[k] = nil
+		}
+	}
+	if len(s.Tables) == 0 {
+		s.Tables = nil
+	}
+}
+
+// shopGuest reports whether a unit of owner is inside s.
+func (w *World) shopGuest(s ShopStock, owner uint32) bool {
+	return slices.ContainsFunc(s.Guests, func(id EntityID) bool {
+		i := indexOfEntity(w.entities, id)
+		return i >= 0 && uint32(w.entities[i].Owner) == owner
+	})
 }
 
 // StockShop puts newly drawn goods on Shop id's shelves; no refill waits then.
@@ -109,13 +205,22 @@ func (w *World) ShopCustomer(id EntityID) bool {
 	return slices.ContainsFunc(w.shops, func(s ShopStock) bool { return containsID(s.Guests, id) }) || w.AtShop(id)
 }
 
+// leaveShops takes the units gone out of their Shops. The table of a player with
+// nobody left inside goes back to the shelves.
 func (w *World) leaveShops(gone ...EntityID) {
 	for _, s := range w.shops {
-		if slices.ContainsFunc(s.Guests, func(id EntityID) bool { return containsID(gone, id) }) {
-			w.editShop(s.Structure, func(s *ShopStock) {
-				s.Guests = slices.DeleteFunc(slices.Clone(s.Guests), func(id EntityID) bool { return containsID(gone, id) })
-			})
+		if !slices.ContainsFunc(s.Guests, func(id EntityID) bool { return containsID(gone, id) }) {
+			continue
 		}
+		next, _ := w.ShopStock(s.Structure)
+		next.Guests = slices.DeleteFunc(next.Guests, func(id EntityID) bool { return containsID(gone, id) })
+		for _, t := range s.Tables {
+			if !w.shopGuest(next, t.Owner) {
+				next.takeTable(t.Owner)
+			}
+		}
+		next.trim()
+		w.editShop(s.Structure, func(s *ShopStock) { *s = next })
 	}
 }
 
@@ -137,52 +242,41 @@ func (w *World) changeShop(hero EntityID, c *ShopChange) bool {
 	if c == nil {
 		return true
 	}
-	at, ok := w.shopIndex(c.Structure)
-	if !ok || !w.ShopCustomer(hero) {
+	next, ok := w.ShopStock(c.Structure)
+	i := indexOfEntity(w.entities, hero)
+	if !ok || i < 0 || !w.ShopCustomer(hero) {
 		return false
 	}
-	shelves := w.shops[at].Shelves
-	for k := range shelves {
-		shelves[k] = slices.Clone(shelves[k])
-	}
+	owner := uint32(w.entities[i].Owner)
+	next.takeTable(owner)
 	for _, t := range c.Take {
-		if t.Shelf < 0 || t.Shelf >= ShopShelves || !t.Units.validShopCell() {
+		if !t.valid() || next.take(t).Units.Count != t.Units.Count {
 			return false
 		}
-		cells, left := shelves[t.Shelf], t.Units.Count
-		for i := range cells {
-			if SameUnit(cells[i], t.Units, UnitPriced) {
-				n := min(left, cells[i].Count)
-				cells[i].Count -= n
-				left -= n
-			}
-		}
-		if left != 0 {
-			return false
-		}
-		shelves[t.Shelf] = slices.DeleteFunc(cells, func(s ItemStack) bool { return s.Count == 0 })
 	}
 	for _, g := range c.Give {
-		if g.Shelf < 0 || g.Shelf >= ShopShelves || !g.Units.validShopCell() {
+		if !g.valid() || !next.give(g) {
 			return false
 		}
-		cells := shelves[g.Shelf]
-		i := slices.IndexFunc(cells, func(s ItemStack) bool { return SameUnit(s, g.Units, UnitPriced) })
-		switch {
-		case i >= 0 && cells[i].Count <= maxShopUnits-g.Units.Count:
-			cells[i].Count += g.Units.Count
-		case len(cells) >= maxShopCells:
+	}
+	table, inside := ShopTable{Owner: owner}, w.shopGuest(next, owner)
+	for _, t := range c.Table {
+		if !t.valid() {
 			return false
-		default:
-			shelves[g.Shelf] = slices.Insert(cells, max(0, min(g.At, len(cells))), shopUnits(g.Units, g.Units.Count))
+		}
+		if !inside {
+			break
+		}
+		if t = next.take(t); t.Units.Count != 0 {
+			table.Cells = append(table.Cells, t)
 		}
 	}
-	for k := range shelves {
-		if len(shelves[k]) == 0 {
-			shelves[k] = nil
-		}
+	if len(table.Cells) != 0 {
+		at, _ := slices.BinarySearchFunc(next.Tables, owner, func(t ShopTable, o uint32) int { return cmp.Compare(t.Owner, o) })
+		next.Tables = slices.Insert(next.Tables, at, table)
 	}
-	w.editShop(c.Structure, func(s *ShopStock) { s.Shelves = shelves })
+	next.trim()
+	w.editShop(c.Structure, func(s *ShopStock) { *s = next })
 	return true
 }
 
@@ -215,6 +309,11 @@ func (w *World) unmarshalShopStocks(data []byte, proof formProof) error {
 		}
 		for _, cells := range s.Shelves {
 			if len(cells) > maxShopCells || slices.ContainsFunc(cells, func(c ItemStack) bool { return !c.validShopCell() }) {
+				return fail()
+			}
+		}
+		for j, t := range s.Tables {
+			if j > 0 && t.Owner <= s.Tables[j-1].Owner || len(t.Cells) == 0 || slices.ContainsFunc(t.Cells, func(c ShopCell) bool { return !c.valid() || c.At < 0 }) {
 				return fail()
 			}
 		}

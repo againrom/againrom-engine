@@ -116,23 +116,33 @@ func worldUnits(i ShopItem, n int32) sim.ItemStack {
 	return sim.StackItem(i.Instance().WithInnMarked(false), uint32(n))
 }
 
+// worldTable is the Shop's goods on the table, by the shelf they come from.
+func (s *Shop) worldTable() (out []sim.ShopCell) {
+	for _, p := range s.table {
+		if k := int(p.From); !p.Mine && p.ShopItem.Count > 0 && k >= 0 && k < sim.ShopShelves {
+			out = append(out, sim.ShopCell{Shelf: k, Units: worldUnits(p.ShopItem, p.ShopItem.Count)})
+		}
+	}
+	return out
+}
+
 // worldShelves is the Shop's goods as the World holds them, with the places
 // they lie on the table in back on their shelves.
 func (s *Shop) worldShelves() (out [sim.ShopShelves][]sim.ItemStack) {
-	put := func(k int, i ShopItem) {
-		if i.Count > 0 && k >= 0 && k < len(out) {
-			out[k] = append(out[k], worldUnits(i, i.Count))
-		}
-	}
 	for k, shelf := range s.shelves {
 		for _, i := range shelf {
-			put(k, i)
+			if i.Count > 0 && k < len(out) {
+				out[k] = append(out[k], worldUnits(i, i.Count))
+			}
 		}
 	}
-	for _, p := range s.table {
-		if !p.Mine {
-			put(int(p.From), p.ShopItem)
-		}
+	return shelved(out, s.worldTable())
+}
+
+// shelved is out with cells behind the goods of their shelves.
+func shelved(out [sim.ShopShelves][]sim.ItemStack, cells []sim.ShopCell) [sim.ShopShelves][]sim.ItemStack {
+	for _, c := range cells {
+		out[c.Shelf] = append(out[c.Shelf], c.Units)
 	}
 	return out
 }
@@ -231,16 +241,26 @@ func (s *Shop) keepCells(was [shopShelfCount][]ShopItem) {
 	}
 }
 
-// stockChange is what the page's goods change in w's stock of its Shop.
+// stockChange is what the page's goods and its table change in w's stock of its
+// Shop. The World holds what lies on the table for this player alone.
 func (v *missionShopVisit) stockChange(t *townScreen, w *sim.World) *sim.ShopChange {
 	if v.building.Class != sim.VisitShop {
 		return nil
 	}
-	s, ok := w.ShopStock(v.building.Structure)
+	s, held, ok := w.ShopStockFor(v.building.Structure, v.owner)
 	if !ok {
 		return nil
 	}
-	return shopChange(s.Structure, s.Shelves, t.deal().worldShelves())
+	c, table := shopChange(s.Structure, s.Shelves, t.deal().worldShelves()), t.deal().worldTable()
+	if c == nil {
+		none := [sim.ShopShelves][]sim.ItemStack{}
+		if shopChange(s.Structure, shelved(none, held), shelved(none, table)) == nil {
+			return nil
+		}
+		c = &sim.ShopChange{Structure: s.Structure}
+	}
+	c.Table = table
+	return c
 }
 
 // refreshGoods shows the goods the World holds now. What a deal of another
@@ -249,7 +269,7 @@ func (v *missionShopVisit) refreshGoods(t *townScreen) {
 	if t.deal() == nil || v.stockChange(t, v.live.world) == nil {
 		return
 	}
-	s, _ := v.live.world.ShopStock(v.building.Structure)
+	s, _, _ := v.live.world.ShopStockFor(v.building.Structure, v.owner)
 	shop := t.deal()
 	places, was := shop.table, shop.shelves
 	shop.table = nil
@@ -282,7 +302,7 @@ func cloneShopChange(c *sim.ShopChange) *sim.ShopChange {
 	if c == nil {
 		return nil
 	}
-	return &sim.ShopChange{Structure: c.Structure, Take: slices.Clone(c.Take), Give: slices.Clone(c.Give)}
+	return &sim.ShopChange{Structure: c.Structure, Take: slices.Clone(c.Take), Give: slices.Clone(c.Give), Table: slices.Clone(c.Table)}
 }
 
 // shopThing is one cell of the shelf, the pack strip or the trade table as a

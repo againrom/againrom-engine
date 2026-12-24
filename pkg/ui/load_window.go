@@ -477,6 +477,11 @@ func (a *App) stepPage(v pageView, in appInput) {
 	if e.textHeld && ok {
 		a.pointText(v, p, true)
 	}
+	if v.page.plaques != nil {
+		forgetOffPanel(&v.ui.press, p, ok, func(id int) bool {
+			return id < 1<<8 // a row or an arrow is above it (latchID)
+		}, v.page.plaques.Layout.Detail.Nav.Rect.Rectangle())
+	}
 	if !in.PrimaryPressed && !in.PrimaryReleased {
 		if v.ui.rowPressed && in.Viewer.PrimaryDown && ok && !v.confirming() && role.side.moves(f) {
 			// The choice follows the held pointer (R2-ENGINE-5961).

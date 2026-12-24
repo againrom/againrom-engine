@@ -243,6 +243,13 @@ func TestWonMissionGrantsItsDocumentsWithoutMissionEntry(t *testing.T) {
 	if len(s.Documents) != 3 {
 		t.Errorf("snapshot carries %d documents, want 3", len(s.Documents))
 	}
+
+	// The win that begins chapter 50 grants that mission's own before its entry.
+	town.Won(20)
+	want := append(first, Document{4, DocumentText}, Document{1, DocumentPicture})
+	if got := town.Documents(); town.Chapter() != 50 || !reflect.DeepEqual(got, want) {
+		t.Fatalf("chapter %d begins with %v, want 50 with %v", town.Chapter(), got, want)
+	}
 }
 
 func TestWonMissionDocumentsAreIdempotentAndNotGuardBound(t *testing.T) {

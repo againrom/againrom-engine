@@ -376,23 +376,12 @@ func newTownFromCampaignProgress(c Campaign, p *campaignProgress) *Town {
 	return t
 }
 
-// CollectDocuments appends whatever mission n's own `[Mission<n>]` section
-// grants to the campaign document collection (REG-SCN-097).
-//
-// IT IS CALLED WHEN A MISSION IS ENTERED and it is idempotent for a mission
-// already collected: the append is deduplicated on the (value, kind) pair, so
-// re-entering a mission or replaying it grants nothing. A main mission below
-// the current one grants nothing, as the original's loader refuses it. The
-// highest mission collected bars no other: side missions 51 and up are played
-// before main mission 50, whose document must still come.
-//
-// TEXT IS APPENDED BEFORE PICTURE within one section. No shipped section
-// carries both keys, so the order is unobservable on stock content and is
-// written down rather than left to whichever loop came first.
-//
-// A mission whose section carries neither key still MOVES THE GUARD, which is
-// what makes the guard a record of how far the campaign has come rather than
-// of the last section that happened to grant something.
+// CollectDocuments appends what the entered mission n's own `[Mission<n>]`
+// section grants to the campaign's documents. A main mission's come already when
+// its chapter begins (beginChapter, REG-SCN-097); a side mission's, which only a
+// mod declares, come here. The append is deduplicated, so a mission entered
+// again grants nothing, and a main mission below the current one grants nothing.
+// The highest mission collected bars no other.
 func (t *Town) CollectDocuments(n int) {
 	if t == nil {
 		return
@@ -400,9 +389,19 @@ func (t *Town) CollectDocuments(n int) {
 	if containsMission(t.camp.Main, n) && n < t.currentMain() {
 		return
 	}
-	t.collectWonDocuments(n)
+	t.collectGrants(n)
 }
 
+// beginChapter appends the documents of the current main mission when the
+// campaign has just moved up to it from the main mission before.
+func (t *Town) beginChapter(before int) {
+	if n := t.currentMain(); n > before && containsMission(t.camp.Main, n) {
+		t.appendGrants(n)
+	}
+}
+
+// appendGrants appends mission n's documents, text before picture, to the
+// restored record's own list too.
 func (t *Town) appendGrants(n int) {
 	ch := t.camp.Chapters[n]
 	for _, v := range ch.TextDocuments {
@@ -411,13 +410,13 @@ func (t *Town) appendGrants(n int) {
 	for _, v := range ch.PictureDocuments {
 		t.addDocument(Document{Value: v, Kind: DocumentPicture})
 	}
-}
-
-func (t *Town) collectWonDocuments(n int) {
-	t.appendGrants(n)
 	if t.progress != nil {
 		t.progress.documents = append(t.progress.documents[:0], t.documents...)
 	}
+}
+
+func (t *Town) collectGrants(n int) {
+	t.appendGrants(n)
 	if n > t.docMission {
 		t.docMission = n
 	}
@@ -515,13 +514,14 @@ func (t *Town) Won(n int) (side bool, accepted bool) {
 		if r == nil {
 			return false, false
 		}
-		payment := r.payment
+		payment, before := r.payment, t.currentMain()
 		side, accepted = t.progress.complete(t.campaign(), n)
 		if !accepted {
 			return false, false
 		}
 		t.won[n] = true
-		t.collectWonDocuments(n)
+		t.collectGrants(n)
+		t.beginChapter(before)
 		delete(t.available, n)
 		// The restored record supplies ROM1's scenario payment. Againrom's
 		// separately authored transition reward remains a product rule and is
@@ -534,12 +534,12 @@ func (t *Town) Won(n int) (side bool, accepted bool) {
 		return side, true
 	}
 	t.won[n] = true
-	t.collectWonDocuments(n)
+	t.collectGrants(n)
 	delete(t.available, n)
 	t.gold += t.camp.Reward(n)
 	t.applyMercenaryUnlocks(n)
 	side = t.records.removeChild(n)
-	camp := t.campaign()
+	before, camp := t.currentMain(), t.campaign()
 	a := camp.after(n, t.main, false)
 	taken := false
 	if a.declared || a.record != 0 {
@@ -551,6 +551,7 @@ func (t *Town) Won(n int) (side bool, accepted bool) {
 			t.records.loadMain(camp, a.record, a.announce)
 		}
 	}
+	t.beginChapter(before)
 	t.refreshAvailable()
 	if !taken {
 		t.selected = t.main

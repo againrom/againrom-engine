@@ -222,8 +222,9 @@ func TestNetworkMapRunsOnWhateverOnePlayerOpens(t *testing.T) {
 	}
 }
 
-// Two heroes stand in one Shop whose shelf holds one unit, and both buy it in
-// the same turn. One gets it and pays; the other's deal is refused whole, and
+// Two heroes stand in one Shop. What one lays on his table leaves the shelf of
+// both and comes back when he takes it off or leaves. Both buy the one unit in
+// the same turn: one gets it and pays; the other's deal is refused whole, and
 // the unit is gone from both open pages. Another program or mod set is refused
 // before the map.
 func TestNetworkShopSellsItsOneUnitToOneOfTwoHeroes(t *testing.T) {
@@ -259,6 +260,25 @@ func TestNetworkShopSellsItsOneUnitToOneOfTwoHeroes(t *testing.T) {
 	if d, ok := hand.composedTown(); ok {
 		hand.composed.art[d.Town+"/shop"] = &townRoomArt{scene: &town.Art{}}
 	}
+	onShelves := func(want int32) {
+		t.Helper()
+		s.turns(t, 4)
+		for i, f := range s.f {
+			stock, _ := f.live.world.ShopStock(f.townUI.visit.building.Structure)
+			var world, page int32
+			for k := range stock.Shelves {
+				for _, c := range stock.Shelves[k] {
+					world += int32(c.Count)
+				}
+				for _, c := range f.townUI.deal().Shelf(ShopShelf(k)) {
+					page += c.Count
+				}
+			}
+			if world != want || page != want {
+				t.Fatalf("engine %d: %d units on the shelves, %d on the page, want %d", i, world, page, want)
+			}
+		}
+	}
 	ware, other := ShopItem{Code: stocked, Price: 83, Count: 1}, ShopItem{Code: stocked, Price: 82, Count: 1}
 	for _, tc := range []struct {
 		name  string
@@ -284,7 +304,11 @@ func TestNetworkShopSellsItsOneUnitToOneOfTwoHeroes(t *testing.T) {
 		if !slices.Equal(got, tc.want) {
 			t.Fatalf("%s: the table holds wares of %v gold, want %v", tc.name, got, tc.want)
 		}
-		hand.deal().table = nil
+		onShelves(1)
+		if len(tc.want) != 0 {
+			hand.ShopClick(ui.ShopControl{Kind: ui.ShopControlTableCell})
+			onShelves(2)
+		}
 	}
 
 	count := func(f *FrontEnd, i int) (n int) {
@@ -339,5 +363,14 @@ func TestNetworkShopSellsItsOneUnitToOneOfTwoHeroes(t *testing.T) {
 	}
 	if sold != 1 {
 		t.Fatalf("%d heroes bought the one unit", sold)
+	}
+	placesStock(hand, ware, s.f[0].live.world)
+	hand.ShopClick(ui.ShopControl{Kind: ui.ShopControlShelfCell})
+	onShelves(0)
+	hand.CloseMissionShop()
+	s.turns(t, 4)
+	stock, _ := s.f[0].live.world.ShopStock(s.f[0].townUI.visit.building.Structure)
+	if left := s.f[0].townUI.deal().worldShelves(); len(stock.Tables) != 0 || len(left[0]) != 1 || left[0][0].Count != 1 {
+		t.Fatalf("after his leave the other sees %v, tables %v", left[0], stock.Tables)
 	}
 }

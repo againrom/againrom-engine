@@ -278,5 +278,15 @@ func (r *windowRun) point(s windowSpec, in appInput, id int, over bool) (int, bo
 	return id, live && (held || s.Release == releaseAlone)
 }
 
+// forgetOffPanel forgets a press on a button of panel once the pointer at p is off
+// it: the button does not go down again when the pointer comes back
+// (R2-ENGINE-6353). button reports which latched controls are panel's. A page
+// that places its buttons anywhere names their rectangles beside its panel.
+func forgetOffPanel(l *buttonLatch, p image.Point, inside bool, button func(id int) bool, panel ...image.Rectangle) {
+	if id, held := l.Latched(); held && button(id) && !(inside && slices.ContainsFunc(panel, p.In)) {
+		l.Clear()
+	}
+}
+
 // controlClick is the sound of a press on a button of a window.
 func (a *App) controlClick(int) { a.playUISound(UISoundCommonControl) }

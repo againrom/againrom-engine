@@ -253,8 +253,8 @@ func placesNet(t *testing.T, c sessionCase, first, other uint16, stock ShopItem)
 	s.click(ui.ShopControlTableCell, 0)
 	pick()
 	pay()
-	if n := mw.pageFor(sessionSeat).pagePending; n != 2 {
-		t.Fatalf("%d page commands are in flight, want the move and the purchase", n)
+	if n := mw.pageFor(sessionSeat).pagePending; n != 3 {
+		t.Fatalf("%d page commands are in flight, want the move, the thing on the table and the purchase", n)
 	}
 	price := purse - uint32(s.sess.Town.gold)
 	purse -= price

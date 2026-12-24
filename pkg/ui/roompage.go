@@ -40,6 +40,13 @@ func (p RoomPage) Region(name string, i int) image.Rectangle {
 	return image.Rectangle{}
 }
 
+// pressPlaces is where a held button of the page may be left and found again:
+// the panel, and each button, which a mod may place outside it.
+func (p RoomPage) pressPlaces() []image.Rectangle {
+	c := p.Panel.Composition
+	return append([]image.Rectangle{c.Body, c.Seam}, p.Buttons...)
+}
+
 // RoomBackdrop is a page picture or a named scene group in paint order.
 type RoomBackdrop struct {
 	Picture image.Image

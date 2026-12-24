@@ -83,6 +83,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Tab and Shift+Tab now walk the working buttons of nearly every window, the pointer marks the button it moves over, Enter presses the marked one, and a button clicks when you press it, not when you let go. Before, each window did this in its own way. In the second game the Close button of a tip clicks too.
 - [BASE] A spell you set for automatic casting stays set in the next mission, through the town and a town save. Before, every mage came to the next mission with none.
 - [BASE] Light, Teleport and Summon, which no unit casts by itself, can no longer be set for automatic casting, and a message says so. Before, the mark stood in the book and nothing was cast. Ctrl+A with no spell selected also says what to do.
+- [BASE] A button of a town room or a character page that you press and then leave together with its whole panel stays up when you come back, and nothing happens when you let go. Before, it went down again and worked.
+- [ROM1] The documents of a new chapter lie in the folder as soon as the chapter begins. Before, they came only when you set out on its main mission.
+- [BASE] In a network game a thing one player lays on his table in a shop is gone from the other's shelf at once, and comes back when he takes it off or leaves. Before, both could lay out the last piece, and one of them was refused at the purchase. Both players need this version.
 
 ### For map makers and modders
 

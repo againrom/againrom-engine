@@ -2921,9 +2921,13 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 	}
 	if inSurface {
 		c, hit := TownSurfaceControl{}, false
-		if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
+		p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
+		if ok {
 			c, hit = TownSurfaceControlAt(surface, p)
 		}
+		forgetOffPanel(&a.townSurfacePress.buttonLatch, p, ok, func(id int) bool {
+			return TownSurfaceControlKind(id>>16) == TownSurfaceControlButton
+		}, surface.Page.pressPlaces()...)
 		if in.PrimaryPressed {
 			// A new press replaces whatever the latch held.
 			a.townSurfacePress.Clear()
@@ -2948,6 +2952,9 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 	// shortcuts are dispatched above; Escape is handled before screen input.
 	if inShop {
 		a.followShopThing(shopView)
+		p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
+		l := shopView.layout()
+		forgetOffPanel(&a.shopButtonPress.buttonLatch, p, ok, func(id int) bool { return id < len(l.Button) }, append(l.Button[:len(l.Button):len(l.Button)], l.Buttons)...)
 		// An armed press keeps its greatest distance and the doll's
 		// suppression current each frame, the release's too.
 		if a.shopDragArmed {
@@ -3671,6 +3678,14 @@ func (a *App) paintChargenCycle(c *Chargen, page chargenPage, in appInput, now t
 func (a *App) stepChargenDetailed(c *Chargen, in appInput, hit chargenControl, inPanel, repeat bool) {
 	c.noteSkillHover(hit, inPanel)
 	a.chargenHoverText = ""
+	p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
+	forgetOffPanel(&a.chargenPress, p, ok, func(id int) bool {
+		switch chargenControl(id) {
+		case chargenPlay, chargenReset, chargenBack, chargenRestore:
+			return true
+		}
+		return false
+	}, c.layout().Detail.Nav.Rect.Rectangle())
 	if c.setup.Detailed != nil && hit >= chargenSkill0 && hit <= chargenSkill4 && !a.chargenPress.Holds() {
 		a.chargenHoverText = c.setup.Detailed.SkillHover[c.columnClass()][int(hit-chargenSkill0)]
 	}

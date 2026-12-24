@@ -17,12 +17,16 @@ func (f *fakeLatchShopTown) ShopScreen() ShopScreenView {
 }
 
 // townLatchSite is a former town latch; count is its activations.
-// focusKeeps: the shop buttons' press survives a lost focus, as before.
+// near is off the control on its own panel; leaving that panel for outside
+// forgets the press where panel is set. focusKeeps: the shop buttons' press
+// survives a lost focus, as before.
 type townLatchSite struct {
 	app             *App
 	inside, outside image.Point
+	near            image.Point
 	count           func() int
 	focusKeeps      bool
+	panel           bool
 }
 
 func (s townLatchSite) pointer(t *testing.T, action string, p image.Point) {
@@ -42,41 +46,59 @@ func latchTownApp(t *testing.T, town TownScreen) *App {
 	return a
 }
 
+// openSurfaceLatch is a room of kind whose first button stands at first.
+func openSurfaceLatch(t *testing.T, kind TownSurfaceKind, first image.Rectangle) townLatchSite {
+	t.Helper()
+	view := TownSurfaceView{Kind: kind, SchoolClass: -1, Buttons: []TownSurfaceButton{{Enabled: true}, {Enabled: true}}}
+	view.Page.Buttons = []image.Rectangle{first, TownSurfaceButtonRect(kind, 1)}
+	town := &fakeTipSurfaceEnumTown{view: view}
+	a := latchTownApp(t, town)
+	inside, _ := sampleInside(first)
+	if c, hit := TownSurfaceControlAt(town.TownSurface(), inside); !hit || c.Kind != TownSurfaceControlButton || c.Index != 0 {
+		t.Fatalf("fixture: %v hits %+v, not the first button", inside, c)
+	}
+	outside, near := image.Pt(240, 20), image.Pt(466, 2)
+	for _, p := range []image.Point{outside, near} {
+		if _, hit := TownSurfaceControlAt(town.TownSurface(), p); hit {
+			t.Fatalf("fixture: %v hits a control", p)
+		}
+	}
+	return townLatchSite{app: a, inside: inside, outside: outside, near: near, panel: true, count: func() int {
+		n := 0
+		for _, c := range town.surfaceClicks {
+			if c.Kind == TownSurfaceControlButton {
+				n++
+			}
+		}
+		return n
+	}}
+}
+
 var townLatchSites = []struct {
 	name string
 	open func(t *testing.T) townLatchSite
 }{
 	{"town surface button", func(t *testing.T) townLatchSite {
-		buttons := []TownSurfaceButton{{Enabled: true}, {Enabled: true}}
-		town := &fakeTipSurfaceEnumTown{view: TownSurfaceView{Kind: TownSurfaceSchool, SchoolClass: -1, Buttons: buttons}}
-		a := latchTownApp(t, town)
-		inside, _ := sampleInside(TownSurfaceButtonRect(TownSurfaceSchool, 0))
-		outside := image.Pt(240, 20)
-		if _, hit := TownSurfaceControlAt(town.view, outside); hit {
-			t.Fatal("fixture: the outside point hits a control")
-		}
-		return townLatchSite{app: a, inside: inside, outside: outside, count: func() int {
-			n := 0
-			for _, c := range town.surfaceClicks {
-				if c.Kind == TownSurfaceControlButton {
-					n++
-				}
-			}
-			return n
-		}}
+		return openSurfaceLatch(t, TownSurfaceSchool, TownSurfaceButtonRect(TownSurfaceSchool, 0))
+	}},
+	{"school button a mod places off the panel", func(t *testing.T) townLatchSite {
+		return openSurfaceLatch(t, TownSurfaceSchool, image.Rect(40, 300, 140, 340))
+	}},
+	{"tavern button a mod places off the panel", func(t *testing.T) townLatchSite {
+		return openSurfaceLatch(t, TownSurfaceTavern, image.Rect(40, 300, 140, 340))
 	}},
 	{"room tip close button", func(t *testing.T) townLatchSite {
 		tip := TipPanelView{Rect: SchoolTipRect, Text: "the school teaches skills", Art: tipTestArt(), Font: shopTipTestFont()}
 		town := &fakeTipSurfaceEnumTown{view: TownSurfaceView{Kind: TownSurfaceSchool, SchoolClass: -1, Tip: tip}}
 		a := latchTownApp(t, town)
 		inside, _ := sampleInside(TipPanelCloseRect(tip.Rect))
-		return townLatchSite{app: a, inside: inside, outside: image.Pt(600, 300), count: func() int { return town.closed }}
+		return townLatchSite{app: a, inside: inside, outside: image.Pt(600, 300), near: image.Pt(600, 300), count: func() int { return town.closed }}
 	}},
 	{"shop command button", func(t *testing.T) townLatchSite {
 		town := &fakeLatchShopTown{fakeTipShopCrossingTown{mask: shopTestMask()}}
 		a := latchTownApp(t, town)
 		inside, _ := sampleInside(shopButtonRects[1])
-		return townLatchSite{app: a, inside: inside, outside: image.Pt(320, 2), focusKeeps: true, count: func() int {
+		return townLatchSite{app: a, inside: inside, outside: image.Pt(320, 2), near: image.Pt(466, 2), panel: true, focusKeeps: true, count: func() int {
 			n := 0
 			for _, c := range town.clicked {
 				if c.Kind == ShopControlButton {
@@ -108,10 +130,17 @@ func TestTownLatchesRunTheKitCases(t *testing.T) {
 		}},
 		{"press inside, moved out and back", func(t *testing.T, s townLatchSite) (int, int) {
 			s.pointer(t, "press", s.inside)
-			s.pointer(t, "move", s.outside)
+			s.pointer(t, "move", s.near)
 			s.pointer(t, "move", s.inside)
 			s.pointer(t, "release", s.inside)
 			return s.count(), 1
+		}},
+		{"press inside, off the panel and back", func(t *testing.T, s townLatchSite) (int, int) {
+			s.pointer(t, "press", s.inside)
+			s.pointer(t, "move", s.outside)
+			s.pointer(t, "move", s.inside)
+			s.pointer(t, "release", s.inside)
+			return s.count(), boolCount(!s.panel)
 		}},
 		{"press inside, focus lost", func(t *testing.T, s townLatchSite) (int, int) {
 			s.pointer(t, "press", s.inside)

@@ -260,7 +260,7 @@ func (t *townScreen) OpenMissionShop() bool {
 	if stock == nil || stock.profile() != t.townShopProfile() || stock.profile().rawStream && secondOf(t.sess) == nil {
 		return false
 	}
-	if goods, ok := mw.pageWorld().ShopStock(mw.shop.structure); ok && mw.shop.class == sim.VisitShop {
+	if goods, _, ok := mw.pageWorld().ShopStockFor(mw.shop.structure, uint32(e.Owner)); ok && mw.shop.class == sim.VisitShop {
 		stock.shelveWorld(goods.Shelves)
 	}
 	owner := uint32(e.Owner)
@@ -575,8 +575,8 @@ func (t *townScreen) commitMissionDeal(v *missionShopVisit) bool {
 		_, _, moved = layout.Arrange(stacks, world.PackIndex(shown))
 	}
 	stock := v.stockChange(t, world)
-	traded := stock != nil || len(sold) != 0 || len(bought) != 0 || len(learned) != 0 || len(drunk) != 0 || len(takes) != 0 || purse != world.Purse(v.owner)
-	if !traded && !moved {
+	traded := stock != nil && len(stock.Take)+len(stock.Give) != 0 || len(sold) != 0 || len(bought) != 0 || len(learned) != 0 || len(drunk) != 0 || len(takes) != 0 || purse != world.Purse(v.owner)
+	if !traded && !moved && stock == nil {
 		v.readPacks(t)
 		return true
 	}
