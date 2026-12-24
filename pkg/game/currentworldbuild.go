@@ -237,6 +237,9 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 		if err != nil {
 			return 0, 0, err
 		}
+		if _, isParty := party[e.ID]; !isParty && e.SourceBinding.Class == 0 && !keepsRecordName(e, placement, t) {
+			name = ""
+		}
 		if retained != nil {
 			basis.SourceBinding.Identity, basis.SourceBinding.Class = retained.Source.Identity, retained.Source.Class
 		}
@@ -246,7 +249,7 @@ func (f *FrontEnd) materializeCurrentWorld(s Snapshot, w *sim.World) (*SnapshotS
 		}
 		r := mustNewRecord(savedActorClass(basis.SourceBinding.Class), flags...)
 		source := basis.SourceBinding
-		if err := b.constructedSearchRadius(&r, w); err != nil {
+		if err := b.constructedSearchRadius(&r, w, uint16(byte(e.X))|uint16(byte(e.Y))<<8); err != nil {
 			return 0, 0, err
 		}
 		playerKey, _ := ownerKey(e)
@@ -638,6 +641,15 @@ func currentRecordActor(e sim.Entity, member, hero mapload.PartyMember, placemen
 		name = ordinaryActorName(member, t)
 	}
 	return basis, name, nil
+}
+
+// keepsRecordName reports that the record of an actor outside the party has a
+// name: a person the map places through its NPC flag. The spawner names no
+// other person and no creature (HERO-NAME-079). The original picks who speaks
+// a line among the named actors alone, and its card shows the class of the
+// unnamed ones.
+func keepsRecordName(e sim.Entity, placement *alm.Unit, t *mapload.Table) bool {
+	return e.Humanoid && (placement == nil || mapload.Resolve(*placement, t).Arm == mapload.ArmNPC)
 }
 
 func currentActorSource(e sim.Entity, source sim.SourceActor) sim.SourceActor {

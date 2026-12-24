@@ -103,6 +103,16 @@ func (w *World) constructedMover(e Entity, joined bool) [MoverLen]byte {
 	return m
 }
 
+// ApplyNativeMover sets in m what the second game's constructor stores beside
+// the passability mask and the turn rate, the search radius and +0x09
+// (R2-ENGINE-1438), and the entry cache of an actor placed at cell. A
+// unit's own guard searches that radius (R2-ENGINE-2875): with 0 in the file
+// it never sees an enemy.
+func ApplyNativeMover(m *[MoverLen]byte, cell uint16) {
+	EditMoverHead(m[:], func(h *MoverHead) { h.Radius, h.SiegeRoute = constructorHead.Radius, constructorHead.SiegeRoute })
+	putEntryCache(m, cell, 0x80, 0x80)
+}
+
 // hireFacing is the facing of a hire: 0x40 plus a draw below 0x80 (SAV-1954).
 // The town has no stream for it, so every hire takes one keyed draw.
 var hireFacing = uint8(0x40 + random.Keyed(facingKeySeed, random.StartFacing, 0, 0x7f))

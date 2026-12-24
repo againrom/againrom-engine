@@ -45,7 +45,18 @@ func projectCurrentBookGraph(b *generatedDocumentBuilder, state *SnapshotSAVDocu
 			return fmt.Errorf("current book actor %d is absent", a.EntityID)
 		}
 		if e.Book.State == sim.BookLegacy {
-			e.Book.State = sim.BookPresent
+			flags, err := savedStructureValue(&b.doc.Objects[a.ObjectIndex-1], "U4C")
+			if err != nil {
+				return err
+			}
+			// The original gives an actor its book and the mage bit together
+			// (HERO-277) and tests the book to tell a caster: a fighter's
+			// record has none, unless a loaded file gave him one.
+			present := e.Book.WirePresent(e.KnownSpells) || e.ActorLoad.Source.HasSpellbook || flags&2 != 0
+			e.Book.State = sim.BookAbsent
+			if present {
+				e.Book.State = sim.BookPresent
+			}
 			// The legacy mask keeps the ids the game's book holds: the
 			// second game's book holds a 29th spell past the record's
 			// first 28 slots.

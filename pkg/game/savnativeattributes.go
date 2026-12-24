@@ -13,7 +13,8 @@ import (
 // not a type the loaded document or an earlier world carried. A SAV holds the
 // server type id in both games (HERO-191, R2-ENGINE-739) and the original draws
 // a hero's class and sex from it (HERO-APPEAR-041). A hired member and every
-// actor outside the party keep their projected T0E.
+// actor outside the party keep their projected T0E. A person outside the party
+// keeps the name his record was built with (keepsRecordName).
 func projectCurrentPartyActorFields(state *SnapshotSAVDocument, world *sim.World, s Snapshot, table *mapload.Table) error {
 	party := make(map[sim.EntityID]mapload.PartyMember, len(s.CurrentRoster)+len(s.Party))
 	heroes := make(map[sim.EntityID]bool, len(s.Party))
@@ -36,8 +37,11 @@ func projectCurrentPartyActorFields(state *SnapshotSAVDocument, world *sim.World
 			continue
 		}
 		record := &state.Document.Objects[binding.ObjectIndex-1]
-		mustSetText(record, "Name", ordinaryActorName(member, table))
-		if heroes[e.ID] && record.Class == "Human" {
+		own, inParty := heroes[e.ID]
+		if inParty {
+			mustSetText(record, "Name", ordinaryActorName(member, table))
+		}
+		if own && record.Class == "Human" {
 			if err := savedActorSetValue(record, "T0E", uint32(member.ServerTypeID())); err != nil {
 				return err
 			}

@@ -147,7 +147,7 @@ func TestMoverBytesRecordGame(t *testing.T) {
 
 	// The dead construct's radius.
 	dead := sav.DocumentRecordData{Raw: []sav.DocumentRawData{{Name: "U154", Bytes: make([]byte, 180)}}}
-	if err := (&generatedDocumentBuilder{}).constructedSearchRadius(&dead, world); err != nil {
+	if err := (&generatedDocumentBuilder{}).constructedSearchRadius(&dead, world, 0); err != nil {
 		t.Fatal(err)
 	}
 	got["dead"] = moverBytesDigest(dead.Raw[0].Bytes)

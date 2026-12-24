@@ -276,19 +276,21 @@ func (b *generatedDocumentBuilder) reserveDeadRecordKeys(w *sim.World) error {
 	return nil
 }
 
-// constructedSearchRadius gives an actor record this build constructs in a
-// first-game document the constructor's mover byte +0x08, 5 (AI-692). The
-// World's own Mover replaces it for an actor the World still holds
-// (projectMotion), and a dead record takes the mover block of its loaded
-// record (retainDeadValues), so it stands for a body that is gone and that no
-// loaded record holds (DIV-3942).
-func (b *generatedDocumentBuilder) constructedSearchRadius(r *sav.DocumentRecordData, w *sim.World) error {
-	if w.NativeMovers() {
-		return nil
-	}
+// constructedSearchRadius gives an actor record this build constructs the
+// constructor's mover byte +0x08, 5 (AI-692). In the first game the World's
+// own Mover replaces it for an actor the World still holds (projectMotion),
+// and a dead record takes the mover block of its loaded record
+// (retainDeadValues), so it stands for a body that is gone and that no loaded
+// record holds (DIV-3942). The second game's World holds no Mover, so the
+// record takes here all its constructor and its placement at cell store.
+func (b *generatedDocumentBuilder) constructedSearchRadius(r *sav.DocumentRecordData, w *sim.World, cell uint16) error {
 	mover, err := savedActorRaw(r, "U154", 180)
 	if err != nil {
 		return err
+	}
+	if w.NativeMovers() {
+		sim.ApplyNativeMover((*[180]byte)(mover), cell)
+		return nil
 	}
 	sim.EditMoverHead(mover, func(h *sim.MoverHead) { h.Radius = sim.ConstructorSearchRadius })
 	return nil
@@ -325,7 +327,7 @@ func (b *generatedDocumentBuilder) appendAbsentDeadRecords(w *sim.World, ms *Mis
 			flags = append(flags, "HasInventory")
 		}
 		r := mustNewRecord(savedActorClass(body.Source.Class), flags...)
-		if err := b.constructedSearchRadius(&r, w); err != nil {
+		if err := b.constructedSearchRadius(&r, w, body.Current.Cell); err != nil {
 			return false, err
 		}
 		if id := body.Source.MapUnitID; id != 0 && ms.Map != nil {

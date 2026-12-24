@@ -397,6 +397,8 @@ modder or developer can notice gets no entry.
 - [BASE] Escape on the defeat page now opens the Load list even when there is no save. The Delete question and its buttons look as in the original.
 - [ROM1] Armour in the bag of a character placed on a map now adds to his protection, as in the original.
 - [BASE] A mod with errors is saved whole from the map editor: the map, its texts and its pages are written, and the report lists what the game refuses. A mod saved with errors opens again.
+- [BASE] A save now leaves creatures and common people without a name of their own and fighters without a spell book, as the original's saves do. Before, the original read a name and an empty book for each of them.
+- [ROM2] A mission save now tells the original how far the computer's units look for enemies. Before, it told that they do not look at all.
 
 ### For developers
 

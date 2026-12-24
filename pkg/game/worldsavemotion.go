@@ -12,7 +12,8 @@ func projectMotion(state *SnapshotSAVDocument, world *sim.World) error {
 		imported[m.Entity] = true
 	}
 	// An actor whose Mover no import holds starts from its Mover record
-	// (sim.World.ApplyMover), else from zero; the projection then writes its
+	// (sim.World.ApplyMover), a second-game actor from the bytes its record was
+	// built with, else from zero; the projection then writes its
 	// facing, rate and motion from the actor.
 	constructed := map[sim.EntityID]bool{}
 	for _, a := range state.Actors {
@@ -20,17 +21,19 @@ func projectMotion(state *SnapshotSAVDocument, world *sim.World) error {
 			continue
 		}
 		m := sim.SavedActorMotion{Entity: a.EntityID, Position: sim.SavedActorPosition{TerrainKey: state.Document.World.TerrainIdentity}}
+		mover, err := savedMotionRaw(&state.Document.Objects[a.ObjectIndex-1], "U154", 180)
+		if err != nil {
+			return err
+		}
 		if world.ApplyMover(a.EntityID, &m.Mover) {
 			constructed[a.EntityID] = true
 		} else if present {
 			// No motion is projected here; a claim the World keeps still
 			// travels in the actor's own Mover.
-			mover, err := savedMotionRaw(&state.Document.Objects[a.ObjectIndex-1], "U154", 180)
-			if err != nil {
-				return err
-			}
 			world.ApplyMover(a.EntityID, (*[180]byte)(mover))
 			continue
+		} else if world.NativeMovers() {
+			copy(m.Mover[:], mover)
 		}
 		motions = append(motions, m)
 	}
