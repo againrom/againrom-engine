@@ -84,7 +84,9 @@ func (b *MusicBank) open() *vfs.FS {
 	}
 	b.once.Do(func() {
 		if path, err := InstallFile(b.root, b.rel); err == nil {
-			b.src, _ = vfs.OpenFileBacked([]string{path}, nil)
+			if b.src, _ = vfs.OpenFileBacked([]string{path}, nil); b.src != nil {
+				followUpdateList(b.src, b.root)
+			}
 		}
 	})
 	return b.src

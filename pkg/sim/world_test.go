@@ -34,6 +34,8 @@ func init() {
 	worldMethods = append(worldMethods, "RestoreCurrentSpellDurations")
 	worldWriters = append(worldWriters, "ImportCurrentTerminalActors", "RestoreCurrentTerminalActors", "RetireUnboundConstructors")
 	worldWriters = append(worldWriters, "RestoreCurrentContinuation", "ReplaceCurrentObjects", "RestoreCurrentAreas", "RestoreCurrentSpellDeliveries", "RestoreCurrentPlayerSlots")
+	worldMethods = append(worldMethods, "CarryRuntimeIDs", "RuntimeIDsAfterMission")
+	worldWriters = append(worldWriters, "CarryRuntimeIDs")
 	worldMethods = append(worldMethods, "BuiltClass", "InsertActorRuntimeIDs", "InsertMapActorRuntimeIDs", "InsertSackRuntimeIDs", "RestoreRuntimeIDs", "RestoreGroundSackRuntimeIDs", "RestoreActorRuntimeIDs", "NextRuntimeID", "RuntimeIDMarks", "SackRuntimeIDs", "SackRecordIndex")
 	worldWriters = append(worldWriters, "InsertActorRuntimeIDs", "InsertMapActorRuntimeIDs", "InsertSackRuntimeIDs", "RestoreRuntimeIDs", "RestoreGroundSackRuntimeIDs", "RestoreActorRuntimeIDs")
 	worldWriters = append(worldWriters, "RestoreCurrentSpellDurations")

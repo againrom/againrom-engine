@@ -170,6 +170,36 @@ func mapFacts(m *alm.Map, err error, r *editRow, name alm.TextField) ui.Inspecti
 	return f
 }
 
+// metaRange is one word of the map properties with its label and the range
+// its field takes. A value the map holds outside the range stays until it is
+// edited.
+type metaRange struct {
+	label    wordRef
+	min, max uint32
+}
+
+// firstMetaRanges are the first game's map words with the ranges of the
+// original editor's dialog (ALM-DLGINFO-290).
+var firstMetaRanges = map[string]metaRange{
+	ui.ModeFieldKey: {"editor.meta.players", 1, 50},
+	"74":            {"editor.meta.level", 1, 9999},
+}
+
+func (x *MapInspector) metaRangeField(key string, r metaRange, v uint32) ui.InspectionField {
+	return ui.InspectionField{
+		Key: key, Label: x.word(string(r.label)), Meaning: x.word(string(r.label) + ".help"),
+		Value: int64(v), ValueWidth: len(strconv.FormatUint(uint64(max(v, r.max)), 10)),
+	}
+}
+
+// admits refuses v outside the range unless it is held, the value the map has.
+func (r metaRange) admits(v uint64, held uint32) error {
+	if v == uint64(held) || v >= uint64(r.min) && v <= uint64(r.max) {
+		return nil
+	}
+	return wordErr("editor.err.castrange", r.label, v, r.min, r.max)
+}
+
 // modeField is the metadata field of the map's mode, type-0 +0x70: the two
 // values a new map is given by name and, when the map holds another, that
 // value as itself so it is kept until the author picks another

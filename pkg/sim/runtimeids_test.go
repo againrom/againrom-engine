@@ -19,6 +19,27 @@ func runtimeIDOf(t *testing.T, w *World, id EntityID) uint32 {
 	return e.SourceBinding.RuntimeID
 }
 
+// A mission's party keeps the ids it comes with, a new unit takes the lowest
+// bit the town left clear, and the mission's end frees a Sack's id and no
+// other (TAVERN-077, TAVERN-153).
+func TestAMissionTakesOverTheIDsOfItsPartyAndLeavesTheMarks(t *testing.T) {
+	w := runtimeIDWorld(t)
+	town := NewRuntimeIDSet()
+	town.Take(17) // the hero, his companion and an inn's stock
+	w.CarryRuntimeIDs(town, []ActorRuntimeIDLoad{{Entity: 1, Saved: 2}})
+	w.InsertActorRuntimeIDs([]EntityID{2, 1})
+	if runtimeIDOf(t, w, 1) != 2 || runtimeIDOf(t, w, 2) != 18 {
+		t.Fatalf("ids %d and %d, want 2 kept and 18 new", runtimeIDOf(t, w, 1), runtimeIDOf(t, w, 2))
+	}
+	Step(w, []Command{DropGold(SelfSlot, 100, CellPoint{X: 11, Y: 21})})
+	if got := w.SackRuntimeIDs(); len(got) != 1 || got[0] != 19 {
+		t.Fatalf("Sack ids %v, want [19]", got)
+	}
+	if left := w.RuntimeIDsAfterMission(); left.LowestClear() != 19 || !left.Marked(17) || !left.Marked(18) {
+		t.Fatalf("the mission's end leaves %d clear first, want 19", left.LowestClear())
+	}
+}
+
 // Insertion order decides the ids; a Sack constructor takes the next lowest
 // clear bit and its row keeps it.
 func TestRuntimeIDAllocatorGivesTheLowestClearBitInInsertionOrder(t *testing.T) {

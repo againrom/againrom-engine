@@ -13,6 +13,7 @@ import (
 
 	"againrom/pkg/base"
 	"againrom/pkg/installpath"
+	"againrom/pkg/mod"
 	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
@@ -29,9 +30,11 @@ type CutsceneBank struct {
 	known               bool
 	once                sync.Once
 	index               *vfs.FS
-	sizes               map[string]int64
-	err                 error
-	logos               *CutsceneBank
+	// sizes is the size of each member that can be read; one update.lst names
+	// has its loose file's.
+	sizes map[string]int64
+	err   error
+	logos *CutsceneBank
 }
 
 // OpenCutscenes is the bank of the install at root over the first game's
@@ -98,14 +101,24 @@ func (b *CutsceneBank) open() error {
 					b.sizes[e.Address] = int64(e.Size)
 				}
 			}
+			for _, line := range followUpdateList(b.index, b.root) {
+				address := mod.FoldAddress(line)
+				delete(b.sizes, address)
+				if file, err := InstallFile(b.root, address); err == nil {
+					if info, err := os.Stat(file); err == nil && info.Mode().IsRegular() {
+						b.sizes[address] = info.Size()
+					}
+				}
+			}
 		}
 	})
 	return b.err
 }
 
-// Media returns exactly the named archive member. It is also the read-only
-// release witness; a missing member never falls back to loose files. Logos
-// explicitly use VIDEO4 on both speed routes.
+// Media returns exactly the named archive member, from the disk only where
+// update.lst names it. It is also the read-only release witness; a missing
+// member never falls back to loose files. Logos explicitly use VIDEO4 on both
+// speed routes.
 func (b *CutsceneBank) Media(name string) ([]byte, error) {
 	bank, address, err := b.find(name)
 	if err != nil {
@@ -182,20 +195,18 @@ func (b *CutsceneBank) sidecar(name string) (*video.Sidecar, error) {
 		return nil, err
 	}
 	address := bank.archive + "/" + video.SidecarName(member)
-	for _, e := range bank.index.Entries() {
-		if e.Address != address {
-			continue
-		}
-		if e.Size <= 0 || e.Size > maxSidecarBytes {
-			return nil, fmt.Errorf("video: sidecar size %d outside permitted range", e.Size)
-		}
-		data, err := bank.index.ReadFile(address)
-		if err != nil {
-			return nil, err
-		}
-		return video.ParseSidecar(data)
+	size, ok := bank.sizes[address]
+	if !ok {
+		return nil, nil
 	}
-	return nil, nil
+	if size <= 0 || size > maxSidecarBytes {
+		return nil, fmt.Errorf("video: sidecar size %d outside permitted range", size)
+	}
+	data, err := bank.index.ReadFile(address)
+	if err != nil {
+		return nil, err
+	}
+	return video.ParseSidecar(data)
 }
 
 // maxSidecarBytes bounds an installed registry before it is read.

@@ -38,7 +38,8 @@ func (t *townScreen) tavernMercenaries() []TavernOffer {
 // allocator's state: the original builds one stock unit per type 1..15 in
 // type order at tavern entry and lists them in the walk of its actor map
 // (TAVERN-ORDER-015). It is 2, the lowest id a hero alone leaves clear, for a
-// mission's end frees its Buildings' ids (TAVERN-153, DIV-1410). Its stock-types is the number of stock units command 0x37 builds.
+// mission's end frees its Buildings' ids (TAVERN-153). Its stock-types is the
+// number of stock units command 0x37 builds.
 var tavernRule *town.MercenaryRule
 
 // actorMapBuckets is the bucket count of the client's actor map (ANIM-281).
@@ -73,17 +74,96 @@ func tavernStockWalk(ids []uint32) []int {
 // enterTavern gives the stock units of types 1..15 the ids of this entry: the
 // lowest clear bits in type order (SAV-926, SAV-927, MOVE-ID-016). Leaving the
 // tavern frees none, so each entry goes on from the last (TAVERN-077); the ids
-// of hired men are given at the exit and freed at the next entry. A town with
-// no LOAD behind it starts at the rule's phase.
-func (t *Town) enterTavern() {
+// of the hired men of party are given at the exit (commitHires) and freed here.
+// A town no mission or LOAD gave a set starts with party's own ids and at the
+// rule's phase at least.
+func (t *Town) enterTavern(party []mapload.PartyMember) {
 	if t == nil {
 		return
 	}
 	if t.tavernIDs == nil {
-		t.tavernIDs = sim.NewRuntimeIDSet()
-		t.tavernIDs.Take(tavernRule.StockIDPhase - 1)
+		t.tavernIDs, t.partyIDs = sim.NewRuntimeIDSet(), nil
+	}
+	t.giveRuntimeIDs(party, false)
+	for _, p := range party {
+		if p.Hired() {
+			t.tavernIDs.Release(t.partyIDs[p.ID])
+			delete(t.partyIDs, p.ID)
+		}
+	}
+	for t.tavernIDs.LowestClear() < uint32(tavernRule.StockIDPhase) {
+		t.tavernIDs.Take(1)
 	}
 	t.tavernStockIDs = t.tavernIDs.Take(tavernRule.StockTypes)
+}
+
+// giveRuntimeIDs gives each hired man of party, in order, the lowest clear id,
+// or each other member that has none yet.
+func (t *Town) giveRuntimeIDs(party []mapload.PartyMember, hired bool) {
+	if t == nil || t.tavernIDs == nil {
+		return
+	}
+	for _, p := range party {
+		if p.ID == "" || p.Hired() != hired || !hired && t.partyIDs[p.ID] != 0 {
+			continue
+		}
+		if t.partyIDs == nil {
+			t.partyIDs = map[string]uint32{}
+		}
+		for _, id := range t.tavernIDs.Take(1) {
+			t.partyIDs[p.ID] = id
+		}
+	}
+}
+
+// takeRuntimeIDs takes over the set the won mission's World w leaves: the
+// members of party, the actors ids of w, keep their ids. A hired man of the
+// band the mission's end keeps is freed at the next tavern entry, and nothing
+// takes an id before it; the id of any other hired unit stays marked
+// (TAVERN-077, PARTY-ENDCULL-026).
+func (t *Town) takeRuntimeIDs(w *sim.World, party []mapload.PartyMember, ids []sim.EntityID) {
+	if t == nil || w == nil {
+		return
+	}
+	carried := map[sim.EntityID]uint32{}
+	for _, e := range w.EntityView() {
+		carried[e.ID] = e.SourceBinding.RuntimeID
+	}
+	marks, kept := w.RuntimeIDsAfterMission(), map[string]uint32{}
+	for key, id := range t.partyIDs {
+		kept[key] = id
+	}
+	for i, p := range party[:min(len(party), len(ids))] {
+		id := carried[ids[i]]
+		delete(kept, p.ID)
+		switch {
+		case id == 0:
+		case !p.Hired():
+			kept[p.ID] = id
+		case sim.InPersistBand(p.Class):
+			marks.Release(id)
+		}
+	}
+	for key, id := range kept {
+		if !marks.Marked(id) {
+			delete(kept, key)
+		}
+	}
+	t.tavernIDs, t.tavernStockIDs, t.partyIDs = marks, nil, kept
+}
+
+// seatRuntimeIDs hands the town's set and its party's ids to a new mission.
+func (t *Town) seatRuntimeIDs(ms *Mission) {
+	if t == nil || t.tavernIDs == nil {
+		return
+	}
+	var kept []sim.ActorRuntimeIDLoad
+	for i, p := range ms.Party[:min(len(ms.Party), len(ms.Start.IDs))] {
+		if id := t.partyIDs[p.ID]; id != 0 {
+			kept = append(kept, sim.ActorRuntimeIDLoad{Entity: ms.Start.IDs[i], Saved: id})
+		}
+	}
+	ms.World.CarryRuntimeIDs(t.tavernIDs, kept)
 }
 
 // loadedTavernIDs is the allocator the first tavern entry after a LOAD of

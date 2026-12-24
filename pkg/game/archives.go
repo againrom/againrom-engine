@@ -220,26 +220,26 @@ const updateList = "update.lst"
 
 // followUpdateList has each entry of containers that update.lst of the install
 // at root names read from the disk only, missing where the disk has no such
-// file. Every archive of an install is opened through it. Where the game's
-// updateListSkips holds, a line that begins with no letter or digit is passed
-// over; elsewhere the first line that begins with no printable character ends
-// the list. A root no profile matches has no list.
-func followUpdateList(containers *vfs.FS, root string) {
+// file, and returns those entries. Every archive of an install is opened
+// through it. Where the game's updateListSkips holds, a line that begins with
+// no letter or digit is passed over; elsewhere the first line that begins with
+// no printable character ends the list. A root no profile matches has no list.
+func followUpdateList(containers *vfs.FS, root string) (named []string) {
 	host, err := InstallFile(root, updateList)
 	if err != nil {
-		return
+		return nil
 	}
 	list, err := os.ReadFile(host)
 	if err != nil {
-		return
+		return nil
 	}
 	match, err := DetectBase(root)
 	if err != nil {
-		return
+		return nil
 	}
 	loose, err := vfs.Open(nil, []string{root})
 	if err != nil {
-		return
+		return nil
 	}
 	skips := filesOf(match.Profile.GameOf()).updateListSkips
 	for line := range strings.Lines(string(list)) {
@@ -248,12 +248,14 @@ func followUpdateList(containers *vfs.FS, root string) {
 		case skips && (line == "" || !isAlphanumeric(line[0])):
 			continue
 		case !skips && (line == "" || line[0] < 0x20 || line[0] == 0x7f):
-			return
+			return named
 		}
 		if _, ok := containers.Locate(line); ok {
 			containers.Overlay(line, func() ([]byte, error) { return loose.ReadFile(line) })
+			named = append(named, line)
 		}
 	}
+	return named
 }
 
 func isAlphanumeric(c byte) bool {

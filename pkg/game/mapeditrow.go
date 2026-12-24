@@ -23,6 +23,9 @@ func (k kindSet) has(kind ui.RecordKind) bool { return k == nil || k[kind] }
 // have is nil in its row. The record sections and the script profile of a
 // format are the row of the same format in pkg/mapedit.
 type editRow struct {
+	// metaRanges are the words of the map properties that have a name and a
+	// range, by the field's key.
+	metaRanges map[string]metaRange
 	// The record kinds a tool moves, deletes and sets; nil: every kind.
 	moves, deletes, sets kindSet
 	// adds are the record kinds the Add palette lists, in order: the one list
@@ -225,6 +228,7 @@ var paletteKinds = []ui.RecordKind{ui.KindEnchantment, ui.KindUnit, ui.KindStruc
 // editRows is the one table of rows, keyed by the map's format.
 var editRows = map[alm.Format]*editRow{
 	alm.FirstFormat: {
+		metaRanges:       firstMetaRanges,
 		placementSources: map[ui.RecordKind][]placementSource{ui.KindUnit: {definitionUnit}, ui.KindStructure: {rosterStructure}},
 		unitDefaults:     []string{"identity"},
 		adds:             paletteKinds,

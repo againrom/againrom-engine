@@ -368,6 +368,19 @@ func townRuntimeIDs(party []mapload.PartyMember, loaded *SnapshotOriginalCity) *
 	return ids
 }
 
+// carry gives each member of party the loaded file binds to no id the one he
+// holds in the town.
+func (r *cityRuntimeIDs) carry(party []mapload.PartyMember, held map[string]uint32) {
+	for _, p := range party {
+		id := held[p.ID]
+		if _, bound := r.kept[p.ID]; id == 0 || bound || slices.Contains(r.held, id) {
+			continue
+		}
+		r.kept[p.ID] = id
+		r.held = append(r.held, id)
+	}
+}
+
 // runtimeIDLoads lists the Token-derived records of a loaded document in
 // archive order, the order World LOAD marks their saved ids (SAV-1371).
 func runtimeIDLoads(doc *sav.DocumentData, origins []sav.DocumentObjectOrigin) []sim.RuntimeIDLoad {

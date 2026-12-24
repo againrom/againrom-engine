@@ -247,6 +247,10 @@ func (s *CampaignSession) carryMissionHome(in townInstall, n int, party []maploa
 	// Keep the real actor mapping until current-source return admission ends.
 	packs, worn := captureCityGraphs(party, w, ids)
 	s.Carried = carried
+	if tableFiles(in.table).loadedTavernStock {
+		live, liveIDs := mapload.CarryRosterIDs(carryParty, w, carryIDs, roster)
+		s.Town.takeRuntimeIDs(w, live, liveIDs)
+	}
 	s.Town.takeMapJoined(roster, s.Carried)
 	if s.Town != nil && w != nil {
 		s.Town.cityObjects = cityObjects

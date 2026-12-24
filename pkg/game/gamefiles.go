@@ -167,8 +167,8 @@ type gameFiles struct {
 	// projectileCounter tracks and seeds the World's saved projectile free
 	// index across missions.
 	projectileCounter bool
-	// loadedTavernStock orders the tavern's mercenary cells after a town LOAD
-	// by the stock ids the loaded allocator gives (TAVERN-ORDER-015).
+	// loadedTavernStock orders the tavern's mercenary cells by the stock ids
+	// the allocator of a won mission or a town LOAD gives (TAVERN-ORDER-015).
 	loadedTavernStock bool
 	// heldMarks is the held mark of a lasting effect by the arm its spell
 	// runs, where the game's geometry or picture is not the arm's own kind.

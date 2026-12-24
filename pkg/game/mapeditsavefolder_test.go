@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -104,6 +105,24 @@ func TestSaveAsWritesIntoTheProfileMapsFolderInsideTheInstall(t *testing.T) {
 	}
 	if _, err := f.edits.SaveInPlace(); err != nil {
 		t.Fatalf("Save over a map in the maps folder: %v", err)
+	}
+	// Over another map it writes too, and keeps that map with its texts
+	// (DIV-7331).
+	other := filepath.Join(f.maps, "other.alm")
+	writeTestPlayInput(t, other, []byte("another map"))
+	writeTestPlayInput(t, filepath.Join(f.maps, "other.text", "en", "event01.txt"), []byte("Its page"))
+	if _, err := f.edits.SaveAs(other); err != nil {
+		t.Fatalf("Save As over another map: %v", err)
+	}
+	if b, err := os.ReadFile(other); err != nil || !bytes.Equal(b, want) {
+		t.Fatalf("the file holds %d bytes, %v; want the saved map", len(b), err)
+	}
+	kept, at := map[string]string{"other.alm": "another map", "other.text/en/event01.txt": "Its page"}, f.edits.ReplacedCopy()
+	if at == "" || !reflect.DeepEqual(tree(t, at), kept) || !strings.Contains(f.edits.SaveNote(), at) {
+		t.Fatalf("the copy at %q holds %v, note %q", at, tree(t, at), f.edits.SaveNote())
+	}
+	if left := tree(t, filepath.Join(f.maps, "other.text")); len(left) != 0 {
+		t.Fatalf("the saved map took over the pages %v", left)
 	}
 }
 

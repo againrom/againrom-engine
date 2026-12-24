@@ -55,6 +55,9 @@ const (
 	SackPickupRefused
 	// SackPickupTaken: the sack was taken; the completion runs on the next Step.
 	SackPickupTaken
+	// SackPickupAbsent: the order reached the World after the sack was gone and
+	// was dropped; Order is that order (ITEM-250).
+	SackPickupAbsent
 )
 
 // OrderSackPickup admits a pickup order: a sack stands at the cell and the
@@ -170,7 +173,7 @@ func (w *World) PickUpSackUnderfoot(taker EntityID) (SackPickup, SackPickupOutco
 	return w.pickUpSack(taker, sack, w.sackDocuments)
 }
 
-// SackPickupSettled is one pending pickup the order's arm ended, and how.
+// SackPickupSettled is one pickup order a Step ended, and how.
 type SackPickupSettled struct {
 	SackPickup
 	Outcome SackPickupOutcome

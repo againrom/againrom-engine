@@ -233,7 +233,8 @@ func (x *MapInspector) openHome(source string) (*ui.InspectionDocument, error) {
 
 // SaveAs writes the map to path. In a mod's folder it makes the map that
 // mod's; from a mod to any other place it writes a copy, and the map stays
-// the mod's. The map file is the save: a part the editor cannot write beside
+// the mod's. Another map that lies at path is written over, and kept beside
+// the recovery copies. The map file is the save: a part the editor cannot write beside
 // it, the texts folder or its pages, is left out and named by SaveNote.
 func (s *mapInspectionEdits) SaveAs(path string) (_ string, said error) {
 	defer s.worded(&said)
@@ -243,7 +244,7 @@ func (s *mapInspectionEdits) SaveAs(path string) (_ string, said error) {
 			path = filepath.Join(maps, path)
 		}
 	}
-	if own, ok := s.OwnFile(); ok && sameSaveFile(path, own) {
+	if own, ok := s.OwnFile(); ok && (sameSaveFile(path, own) || s.model != nil && sameSaveFile(s.savePath(path), own)) {
 		return s.settleSave(s.saveInPlace())
 	}
 	s.startSave()
@@ -252,7 +253,7 @@ func (s *mapInspectionEdits) SaveAs(path string) (_ string, said error) {
 	case dir == "" && in:
 		return s.settleSave(s.saveCopy(path))
 	case dir == "":
-		return s.settleSave(s.save(path, false))
+		return s.settleSave(s.saveOver(path))
 	case in:
 		return s.settleSave(s.saveAsInMod(path))
 	default:
@@ -285,10 +286,10 @@ func (s *mapInspectionEdits) modToHold(path string) string {
 // mod stays unsaved.
 func (s *mapInspectionEdits) saveCopy(path string) (string, error) {
 	was := *s
-	target, err := s.save(path, false)
-	note, problems, unwritten, left := s.saveNote, s.saveProblems, s.unwritten, s.left
+	target, err := s.saveOver(path)
+	note, problems, unwritten, left, replaced := s.saveNote, s.saveProblems, s.unwritten, s.left, s.replaced
 	*s = was
-	s.saveNote, s.saveProblems, s.unwritten, s.left = note, problems, unwritten, left
+	s.saveNote, s.saveProblems, s.unwritten, s.left, s.replaced = note, problems, unwritten, left, replaced
 	if err != nil {
 		return "", err
 	}
@@ -297,30 +298,38 @@ func (s *mapInspectionEdits) saveCopy(path string) (string, error) {
 }
 
 // newInMod is the path in the open mod of path, where a save may make the
-// open map's file.
-func (s *mapInspectionEdits) newInMod(path string) (string, error) {
+// open map's file, and what the save writes over there, nil for nothing.
+func (s *mapInspectionEdits) newInMod(path string) (string, *replacedMap, error) {
 	x, root := s.inspector, ""
 	if x.archives != nil {
 		root = x.archives.Root
 	}
 	if _, _, err := editedMapTarget(root, s.source, path, false, x.modWriteGrants()...); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	rel := s.savePath(x.mod.pathIn(path))
-	if slices.ContainsFunc(x.mod.files, func(name string) bool { return namefold.ModTree(name) == namefold.ModTree(rel) }) {
-		return "", wordErr("editor.err.tp.mapexists")
+	at := slices.IndexFunc(x.mod.files, func(name string) bool { return namefold.ModTree(name) == namefold.ModTree(rel) })
+	if at < 0 {
+		return rel, nil, nil
 	}
-	return rel, nil
+	rel = x.mod.files[at] // the rows name the file by its spelling there
+	over, err := s.keepReplaced(filepath.Join(x.mod.dir, filepath.FromSlash(rel)), x.modWriteGrants()...)
+	return rel, over, err
 }
 
-// saveAsInMod makes path, a new file in the open mod's folder, the open map's
+// saveAsInMod makes path, a file in the open mod's folder, the open map's
 // place, and saves it there. The file it was opened from keeps what the disk
 // has.
-func (s *mapInspectionEdits) saveAsInMod(path string) (string, error) {
-	rel, err := s.newInMod(path)
+func (s *mapInspectionEdits) saveAsInMod(path string) (_ string, said error) {
+	rel, over, err := s.newInMod(path)
 	if err != nil {
 		return "", err
 	}
+	defer func() {
+		if said != nil {
+			over.forget()
+		}
+	}()
 	was := *s
 	w := cloneWorkspace(s.workspace)
 	var saved editorWorkspaceState
@@ -338,6 +347,7 @@ func (s *mapInspectionEdits) saveAsInMod(path string) (string, error) {
 		return "", err
 	}
 	s.syncModDocument(w, w.Pages, w.Variables, false)
+	over.draftClear(w.Project, rel)
 	s.workspace, s.workspaceImage, s.savedWorkspace = w, workspaceBytes(w), workspaceBytes(&saved)
 	target, err := s.saveIntoMod(true)
 	if err != nil {
@@ -345,6 +355,7 @@ func (s *mapInspectionEdits) saveAsInMod(path string) (string, error) {
 		return "", err
 	}
 	s.followHome(was.undoWorkspace, was.redoWorkspace, was.workspaceHistory)
+	s.noteReplaced(over)
 	return target, nil
 }
 
@@ -368,7 +379,7 @@ func (s *mapInspectionEdits) addToMod(dir, path string) (string, error) {
 	if s.model == nil || s.inModHome() {
 		return "", wordErr("editor.mod.err.nomaptoadd")
 	}
-	return s.changeHome(func(*madeFolders) (string, error) {
+	return s.changeHome(func(*madeFolders) (_ string, said error) {
 		if err := s.prepareWorkspace(); err != nil {
 			return "", err
 		}
@@ -383,17 +394,27 @@ func (s *mapInspectionEdits) addToMod(dir, path string) (string, error) {
 			return "", err
 		}
 		rel := ""
+		var over *replacedMap
 		if path != "" {
 			var err error
-			if rel, err = s.newInMod(path); err != nil {
+			if rel, over, err = s.newInMod(path); err != nil {
 				return "", err
 			}
+			defer func() {
+				if said != nil {
+					over.forget()
+				}
+			}()
 		}
 		w := cloneWorkspace(s.workspace)
 		if err := s.addOpenMap(w, rel); err != nil {
 			return "", err
 		}
+		if over != nil && w.Project.Loose == rel {
+			w.chooseHeldRow("", rel) // the row that ran the old map runs this one
+		}
 		s.syncModDocument(w, w.Pages, w.Variables, false)
+		over.draftClear(w.Project, rel)
 		// The game's text file with the map's lines goes along. A mod that
 		// holds another one takes no such map: one of the two would be lost.
 		if text, b, edited := s.editedSection(w); edited {
@@ -403,7 +424,11 @@ func (s *mapInspectionEdits) addToMod(dir, path string) (string, error) {
 			w.Project.Files[text] = b
 		}
 		s.workspace, s.workspaceImage = w, workspaceBytes(w)
-		return s.saveIntoMod(true)
+		target, err := s.saveIntoMod(true)
+		if err == nil {
+			s.noteReplaced(over)
+		}
+		return target, err
 	})
 }
 

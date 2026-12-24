@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -11,7 +12,9 @@ import (
 // The deal of the shop page, one for every shop. A gesture moves items
 // between the pack, the shelves, the table and the doll; the holder
 // (dealGoods) says what an item is and keeps the pack. Each gesture runs in
-// dealGoods.act, so a refusal at any step leaves everything as it stood.
+// dealGoods.act, so a refusal at any step leaves everything as it stood. A
+// gesture's at is the table place a drop stands before (tableDrop); without it
+// a new place opens at the end.
 
 type shopAct func(*shopController) (ui.TownAction, error)
 
@@ -61,7 +64,7 @@ func (t *shopController) shopOffTable(i int, whole bool) ui.TownAction {
 
 // shopFromShelf moves one unit, or the whole shelf cell, to the table
 // (DIV-046, DIV-047).
-func (t *shopController) shopFromShelf(i int, whole bool) ui.TownAction {
+func (t *shopController) shopFromShelf(i int, whole bool, at ...int) ui.TownAction {
 	// A stack of price 0 goes back to its shelf with no line spoken
 	// (R2-ENGINE-5165, SHOP-212).
 	if shelf := t.deal().Shelf(t.shopShelf); i < 0 || i >= len(shelf) || shelf[i].Price == 0 || shelf[i].Count < 1 {
@@ -73,7 +76,7 @@ func (t *shopController) shopFromShelf(i int, whole bool) ui.TownAction {
 		if err != nil {
 			return ui.TownAction{}, err
 		}
-		if err := n.putTable(ShopPlace{ShopItem: item, From: n.shopShelf}); err != nil {
+		if err := n.putTable(ShopPlace{ShopItem: item, From: n.shopShelf}, at...); err != nil {
 			return ui.TownAction{}, err
 		}
 		n.say(item)
@@ -83,7 +86,7 @@ func (t *shopController) shopFromShelf(i int, whole bool) ui.TownAction {
 
 // shopFromPack moves one unit, or the whole pack stack, to the table
 // (DIV-046, DIV-047).
-func (t *shopController) shopFromPack(i int, whole bool) ui.TownAction {
+func (t *shopController) shopFromPack(i int, whole bool, at ...int) ui.TownAction {
 	if i < 0 || i >= len(t.shopPackStacks()) {
 		return ui.TownAction{}
 	}
@@ -93,14 +96,14 @@ func (t *shopController) shopFromPack(i int, whole bool) ui.TownAction {
 		if err != nil {
 			return ui.TownAction{}, err
 		}
-		return ui.TownAction{}, n.stageOwn(item, i)
+		return ui.TownAction{}, n.stageOwn(item, i, at...)
 	})
 }
 
 // stageOwn puts the shown member's item on the table at the page's price for
 // it. The table refuses one of price 0, which goes back to its source
 // (SHOP-212, R2-ENGINE-5165). pack is the stack it left, -1 for none.
-func (t *shopController) stageOwn(item ShopItem, pack int) error {
+func (t *shopController) stageOwn(item ShopItem, pack int, at ...int) error {
 	item = t.ownShopItem(item, pack)
 	price := t.shopItemValue(item.Instance())
 	if price == 0 {
@@ -112,7 +115,7 @@ func (t *shopController) stageOwn(item ShopItem, pack int) error {
 			return err
 		}
 	}
-	return t.putTable(ShopPlace{ShopItem: item, Mine: true})
+	return t.putTable(ShopPlace{ShopItem: item, Mine: true}, at...)
 }
 
 // takeShelf takes one unit, or the whole cell, off the cell of shelf shown at
@@ -178,8 +181,8 @@ func (t *shopController) takeTable(index int, whole bool) (ShopPlace, error) {
 }
 
 // putTable lays a lot on the table: it joins the first equal place of its
-// side, or opens a new one on a table that is not full.
-func (t *shopController) putTable(lot ShopPlace) error {
+// side, or opens a new one on a table that is not full, before place at.
+func (t *shopController) putTable(lot ShopPlace, at ...int) error {
 	shop := t.deal()
 	for i, place := range shop.table {
 		if !t.shopLotJoins(place, lot) {
@@ -203,7 +206,24 @@ func (t *shopController) putTable(lot ShopPlace) error {
 	if lot.ShopItem.Count <= 0 {
 		return shopRefusal("nothing to put on the table")
 	}
+	n := len(shop.table)
 	shop.addPlace(r, lot)
+	if len(at) != 0 && at[0] >= 0 && at[0] < n && len(shop.table) > n {
+		shop.table = slices.Insert(slices.Clone(shop.table[:n]), at[0], shop.table[n])
+	}
+	return nil
+}
+
+// tableDrop is the place a lot released over to stands before, or none: past
+// the end, off the table, and in a game whose drop appends (SHOP-164,
+// R2-ENGINE-6419).
+func (t *shopController) tableDrop(to ui.ShopControl) []int {
+	if to.Kind != ui.ShopControlTableCell || t.sess == nil || t.deal() == nil || !t.deal().profile().dropPlace {
+		return nil
+	}
+	if at := t.tableBase + to.Index; at >= 0 && at < len(t.deal().Table()) {
+		return []int{at}
+	}
 	return nil
 }
 
@@ -480,7 +500,7 @@ func (t *shopController) shopUnequipDoll(slot int) ui.TownAction {
 
 // shopUnequipToTable moves the item worn in slot to a table place (DIV-089).
 // A full table leaves the equipment unchanged.
-func (t *shopController) shopUnequipToTable(slot int) ui.TownAction {
+func (t *shopController) shopUnequipToTable(slot int, at ...int) ui.TownAction {
 	if !t.shopWears(slot) {
 		return ui.TownAction{}
 	}
@@ -490,7 +510,7 @@ func (t *shopController) shopUnequipToTable(slot int) ui.TownAction {
 		if err != nil {
 			return ui.TownAction{}, err
 		}
-		return ui.TownInfo("on the table"), n.stageOwn(item, -1)
+		return ui.TownInfo("on the table"), n.stageOwn(item, -1, at...)
 	})
 }
 

@@ -847,7 +847,9 @@ func startMission(r missionRequest, mv *MapView, addr string, diff mapload.Diffi
 		// SAV-ID-015: the party takes the first runtime ids, the map's
 		// Buildings the next in map order, then its other actors. The second
 		// game's map-placed objects take the ids of their map ids
-		// (R2-ENGINE-950).
+		// (R2-ENGINE-950). A party from the town keeps its ids, and what the
+		// town left marked stays marked.
+		r.town.seatRuntimeIDs(ms)
 		ms.World.InsertActorRuntimeIDs(ms.Start.IDs)
 		if err := ports.install.constructCurrentBuildings(ms); err != nil {
 			return nil, nil, err

@@ -78,6 +78,7 @@ type homeState struct {
 	mod      string
 	state    string
 	stateInk color.RGBA
+	stateTip string // the whole state when its line may be cut
 	marks    []homeMark
 	toMod    bool // the open map is of no mod and can be added to one
 }
@@ -162,6 +163,9 @@ func (e *MapEditor) homeNow() homeState {
 		h.state, h.stateInk = fmt.Sprintf(e.word("editor.marks.except"), at), editorWarning
 	case refused:
 		h.state, h.stateInk = e.word("editor.marks.unsaved"), editorWarning
+	case n.kept != "" && !e.changedSince(n):
+		h.state, h.stateInk = fmt.Sprintf(e.word("editor.state.saved.replaced"), at, n.kept), editorPaper
+		h.stateTip = h.state
 	case wrote && len(h.marks) > 0 && !e.changedSince(n):
 		h.state, h.stateInk = fmt.Sprintf(e.word("editor.marks.except"), at), editorPaper
 	case len(h.marks) > 0:
@@ -244,7 +248,7 @@ func (e *MapEditor) homeBar(h homeState, width int) popupBar {
 	if h.state != "" {
 		free -= homeGroupGap
 		text := e.homeClip(h.state, max(0, free-homeLineLeast))
-		state.Entries = []popupBarEntry{{Index: homeSaveLine, Caption: text, Line: true, Ink: h.stateInk}}
+		state.Entries = []popupBarEntry{{Index: homeSaveLine, Caption: text, Line: true, Ink: h.stateInk, Tip: h.stateTip}}
 		free -= e.homeWidth(text)
 	}
 	marks := 0
@@ -386,6 +390,9 @@ func (e *MapEditor) homeReport() map[string]any {
 	}
 	if e.doc != nil {
 		out["map"] = e.homeMapName(e.doc)
+	}
+	if kept := e.saveStatus.kept; kept != "" {
+		out["replaced"] = kept
 	}
 	return out
 }

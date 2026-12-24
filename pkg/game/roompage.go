@@ -154,6 +154,7 @@ func (t *townScreen) commitHires() {
 	}
 	t.hiresPending = false
 	t.sess.Town.orderHires(t.sess.Carried)
+	t.sess.Town.giveRuntimeIDs(t.sess.Carried, true)
 	t.clampTownMember()
 	t.composeShopFaces()
 }

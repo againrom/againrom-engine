@@ -117,6 +117,12 @@ func TestTavernRosterFollowsTheLoadedStockIDs(t *testing.T) {
 	if first := tavernStockWalk(nil); first[0] != 14 || first[14] != 15 {
 		t.Fatalf("without loaded ids the walk is %v, want 14 to 1 and then 15", first)
 	}
+	// With a companion they are 3 to 17: he holds the id after the hero's.
+	f.Town.tavernIDs = nil
+	f.Town.enterTavern([]mapload.PartyMember{{ID: "hero", StartingHero: true}, {ID: "brian", CompanionNPC: 25}})
+	if ids := f.Town.tavernStockIDs; len(ids) != 15 || ids[0] != 3 || ids[14] != 17 {
+		t.Fatalf("the first stock beside a companion has the ids %v, want 3 to 17", ids)
+	}
 }
 
 func brianParty() []mapload.PartyMember {

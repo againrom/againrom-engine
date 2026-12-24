@@ -35,6 +35,7 @@ var HostFileEntries = map[string]string{
 	"pkg/game/cutscene_witness.go os.Create":           "developer output: the cutscene witness's frame pictures in the folder the developer names",
 	"pkg/game/routewitness.go os.MkdirTemp":            "developer output: the route witness's scratch folder, removed when it ends",
 	"pkg/game/routewitness.go os.WriteFile":            "developer output: the route witness's route.tsv in the folder the developer names",
+	"pkg/game/mapeditorreplace.go os.MkdirTemp":        "fresh folder: the copy of a map Save As replaces, in the editor's recovery folder; its files go through the transaction, and it is removed when the copy fails",
 	"pkg/ui/framelog.go os.OpenFile":                   "developer output: the frame timing log appended where the developer's flag names",
 	"pkg/launch/errorline.go os.CreateTemp":            "scratch: the error output of a program the starter started, removed when that program ends or at the next start",
 	"pkg/video/audioprobe_windows_386.go os.WriteFile": "developer output: the audio probe's decoded samples at the path the developer names",

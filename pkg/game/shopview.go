@@ -287,7 +287,12 @@ func (t *shopController) ShopDrag(from, to ui.ShopControl) ui.TownAction {
 	defer func() { t.speechTableRelease = previous }()
 	onFigure := from.Kind == ui.ShopControlDoll || to.Kind == ui.ShopControlDoll
 	before, sell := t.shopTableUnits(), t.shopDragStages(from, to.Kind)
-	a := t.shopTableSounds(from.Kind == ui.ShopControlTableCell && !onFigure, onFigure, func() ui.TownAction { return t.shopDrag(from, to) })
+	at, base := t.tableDrop(to), t.tableBase
+	a := t.shopTableSounds(from.Kind == ui.ShopControlTableCell && !onFigure, onFigure, func() ui.TownAction { return t.shopDrag(from, to, at...) })
+	if len(at) != 0 {
+		// The lot stands under the pointer, so the strip stays.
+		t.tableBase = base
+	}
 	if sell && t.shopTableUnits() <= before {
 		// The table took nothing: the item is back at its origin (SHOP-309).
 		t.play("drop-refused")
@@ -393,7 +398,7 @@ func (t *shopController) ShopPress(c ui.ShopControl) {
 	}
 }
 
-func (t *shopController) shopDrag(from, to ui.ShopControl) ui.TownAction {
+func (t *shopController) shopDrag(from, to ui.ShopControl, at ...int) ui.TownAction {
 	switch {
 	case from.Kind == ui.ShopControlPackCell && to.Kind == ui.ShopControlPackCell:
 		return t.shopMoveWithinPack(t.packStack(from.Index), t.packDropStack(to.Index), from.Shift)
@@ -405,15 +410,15 @@ func (t *shopController) shopDrag(from, to ui.ShopControl) ui.TownAction {
 	case from.Kind == ui.ShopControlDoll && to.Kind == ui.ShopControlPackCell:
 		return t.shopUnequipDoll(from.Index + 1)
 	case from.Kind == ui.ShopControlDoll && (to.Kind == ui.ShopControlShelfCell || to.Kind == ui.ShopControlTableCell):
-		return t.shopUnequipToTable(from.Index + 1)
+		return t.shopUnequipToTable(from.Index+1, at...)
 	case from.Kind == ui.ShopControlPackCell && (to.Kind == ui.ShopControlTableCell || to.Kind == ui.ShopControlShelfCell):
 		// A shelf's stock is the server's, so an own item released over it is
 		// laid on the table, as on the table itself (ITEM-CMD-007).
-		return t.shopFromPack(t.packStack(from.Index), from.Shift)
+		return t.shopFromPack(t.packStack(from.Index), from.Shift, at...)
 	case from.Kind == ui.ShopControlShelfCell && (to.Kind == ui.ShopControlTableCell || to.Kind == ui.ShopControlPackCell):
 		// A ware released over the pack is laid on the table too: it enters the
 		// pack with the purchase alone.
-		return t.shopClickShelfCell(from.Index, from.Shift)
+		return t.shopClickShelfCell(from.Index, from.Shift, at...)
 	case from.Kind == ui.ShopControlTableCell && (to.Kind == ui.ShopControlPackCell || to.Kind == ui.ShopControlShelfCell):
 		return t.shopOffTable(t.tableBase+from.Index, from.Shift)
 	case from.Kind == ui.ShopControlTableCell && to.Kind == ui.ShopControlDoll:
@@ -994,7 +999,7 @@ func (t *shopController) shopButton(i int) ui.TownAction {
 // shopClickShelfCell puts the item in that cell on the table. whole is the
 // shift+click convention, carried to shopFromShelf: a cell can hold several
 // units since `DIV-322`.
-func (t *shopController) shopClickShelfCell(i int, whole bool) ui.TownAction {
+func (t *shopController) shopClickShelfCell(i int, whole bool, at ...int) ui.TownAction {
 	if t.shopChosen < 0 || t.shopChosen >= len(t.rack()) {
 		return ui.TownAction{}
 	}
@@ -1003,7 +1008,7 @@ func (t *shopController) shopClickShelfCell(i int, whole bool) ui.TownAction {
 		return ui.TownAction{}
 	}
 	t.shopShelf = room.shelf
-	return t.shopFromShelf(t.shelfBase+i, whole)
+	return t.shopFromShelf(t.shelfBase+i, whole, at...)
 }
 
 // chooseRoomShelf makes one of the four room rectangles the shown shelf and

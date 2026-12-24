@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"slices"
 
 	"againrom/pkg/base"
 	"againrom/pkg/mapload"
@@ -63,7 +64,9 @@ func (c chapterTownCampaign) setRoom(name string) {
 			c.t.sess.Town.closeSpellBook()
 		}
 		if c.t.sess != nil && r == roomTavern {
-			c.t.sess.Town.enterTavern()
+			c.t.sess.Town.enterTavern(c.t.sess.Carried)
+			// The hired men take new ids when the party leaves.
+			c.t.hiresPending = c.t.hiresPending || slices.ContainsFunc(c.t.sess.Carried, mapload.PartyMember.Hired)
 		}
 	}
 }

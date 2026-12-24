@@ -5,6 +5,7 @@ import (
 	"image"
 	"math"
 	"slices"
+	"strconv"
 	"testing"
 
 	"againrom/pkg/formats/alm"
@@ -143,34 +144,42 @@ func TestMapSidesJoinMutualAllies(t *testing.T) {
 	}
 }
 
-// The metadata's +0x70 field is Mode: the two values a new map is given by
-// name, and another stored value offered as itself and kept.
-func TestMapModeFieldNamesTheTwoModesAndKeepsAnotherValue(t *testing.T) {
+// The metadata's +0x70 and +0x74 fields have the names and the ranges of the
+// original's dialog, 1 to 50 and 1 to 9999, and a value a map holds outside
+// them stays (ALM-DLGINFO-290).
+func TestMapPlayersAndLevelFieldsHaveARangeAndKeepAnotherValue(t *testing.T) {
 	_, e := workspaceFixture(t)
 	w := e.Document().Edits.(ui.InspectionWorkspace)
-	field := func() ui.InspectionField {
-		for _, f := range w.WorkspaceFields("metadata") {
-			if f.Key == ui.ModeFieldKey {
-				return f
+	for _, c := range []struct {
+		key, label  string
+		most        int
+		word        func(*alm.Map) uint32
+		outsideWord func(*mapedit.Editor, uint32) error
+	}{
+		{ui.ModeFieldKey, "Recommended players", 50, func(m *alm.Map) uint32 { return m.Meta.Word70 }, (*mapedit.Editor).SetWord70},
+		{"74", "Minimum level", 9999, func(m *alm.Map) uint32 { return m.Meta.Word74 }, (*mapedit.Editor).SetWord74},
+	} {
+		i := slices.IndexFunc(w.WorkspaceFields("metadata"), func(f ui.InspectionField) bool { return f.Key == c.key })
+		if i < 0 || w.WorkspaceFields("metadata")[i].Label != c.label {
+			t.Fatalf("no field %q of the word %s", c.label, c.key)
+		}
+		d, err := w.SetWorkspaceField("metadata", c.key, strconv.Itoa(c.most))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m, _ := alm.Open(d.SourceBytes); c.word(m) != uint32(c.most) {
+			t.Fatalf("%s holds %d, want %d", c.label, c.word(m), c.most)
+		}
+		for _, v := range []int{0, c.most + 1} {
+			if _, err := w.SetWorkspaceField("metadata", c.key, strconv.Itoa(v)); err == nil {
+				t.Fatalf("%s took %d", c.label, v)
 			}
 		}
-		t.Fatal("no mode field")
-		return ui.InspectionField{}
-	}
-	f := field()
-	if f.Label != "Mode" || f.Value != 1 || len(f.Choices) != 2 || f.Choices[0] != (ui.InspectionChoice{Value: 1, Label: "Single-player"}) ||
-		f.Choices[1] != (ui.InspectionChoice{Value: 4, Label: "Multiplayer"}) {
-		t.Fatalf("mode field %+v", f)
-	}
-	d, err := w.SetWorkspaceField("metadata", ui.ModeFieldKey, "16")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if f = field(); f.Value != 16 || len(f.Choices) != 3 || f.Choices[2] != (ui.InspectionChoice{Value: 16, Label: "16"}) {
-		t.Fatalf("a stored 16: %+v", f)
-	}
-	m, _ := alm.Open(d.SourceBytes)
-	if m.Meta.Word70 != 16 {
-		t.Fatalf("+0x70 %d", m.Meta.Word70)
+		if err := c.outsideWord(w.(*mapInspectionEdits).model, 70000); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.SetWorkspaceField("metadata", c.key, "70000"); err != nil {
+			t.Fatalf("%s refuses the value the map holds: %v", c.label, err)
+		}
 	}
 }

@@ -60,8 +60,9 @@ type pageRules struct {
 	chosen    func(a *App, v pageView)
 	moved     func(v pageView)
 
-	// enter is Enter ahead of the text keys; without it Enter runs the focused
-	// control after them. emptyChoice is Ok with no selection (MISSION-067).
+	// enter is Enter ahead of the text keys: Ok, or the focused button
+	// (enterPage); without it Enter runs the focused control after them.
+	// emptyChoice is Ok with no selection (MISSION-067).
 	enter       func(a *App, v pageView)
 	emptyChoice func(f *flow, v pageView)
 
@@ -106,7 +107,7 @@ func init() {
 		pick:      (*loadWindow).pressRow,
 		chosen:    func(_ *App, v pageView) { v.pick() },
 		moved:     pageView.pick,
-		enter:     (*App).acceptPage,
+		enter:     (*App).enterPage,
 		unfocused: (*loadWindow).resetPointer,
 		relisted:  (*loadWindow).resetPointer,
 		deletable: (*flow).canDeletePage,
@@ -683,8 +684,8 @@ func (v pageView) asking() bool { return v.confirming() && v.pending().windowed(
 // page's own body.
 func (v pageView) confirmingInPage() bool { return v.confirming() && !v.pending().windowed() }
 
-// listFocus reports whether the list has the focus: always on a page without
-// a name field, else once a list key or a click in the list set it.
+// listFocus reports whether the list has the focus, which lights its chosen
+// row (R2-ENGINE-6408).
 func (v pageView) listFocus() bool { return v.edit.listFocus }
 
 // first is the list row of saves[0].

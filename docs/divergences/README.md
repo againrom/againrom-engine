@@ -187,7 +187,6 @@ and adds the new file to the table below.
 | `docs/divergences/unknown/rom1/magic-casting.md` |
 | `docs/divergences/unknown/rom1/saves-original.md` |
 | `docs/divergences/unknown/rom1/simulation.md` |
-| `docs/divergences/unknown/rom1/town-shop-and-tavern.md` |
 | `docs/divergences/unknown/rom1/town.md` |
 | `docs/divergences/unknown/rom2/campaign.md` |
 | `docs/divergences/unknown/rom2/multiplayer.md` |

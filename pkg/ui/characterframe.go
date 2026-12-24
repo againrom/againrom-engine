@@ -305,7 +305,8 @@ func (f *flow) renameSelected(v pageView) {
 
 // endRename closes the field and gives the list its keys again.
 func (f *flow) endRename(v pageView) {
-	v.ui.renaming, v.edit.listFocus = false, true
+	v.ui.renaming = false
+	v.takeFocus(saveListControl)
 }
 
 // stepRename drives the open field; the list and the plaques take nothing.

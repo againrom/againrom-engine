@@ -99,6 +99,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 					found = found || sack.X == c.X && sack.Y == c.Y
 				}
 				if !found {
+					obs.recordSackPickup(SackPickupSettled{SackPickup{Taker: c.Entity, Order: c}, SackPickupAbsent})
 					continue
 				}
 			}

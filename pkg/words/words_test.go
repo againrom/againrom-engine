@@ -441,6 +441,11 @@ func TestEveryUsedIDIsInTheEnglishTable(t *testing.T) {
 		if id == "editor.brush.mask.all" || id == "editor.brush.mask.water" || strings.HasPrefix(id, "editor.brush.variants.") {
 			continue
 		}
+		// So does the table of map properties, which reads the help word of
+		// each by its suffix.
+		if head := strings.TrimSuffix(id, ".help"); head == "editor.meta.level" || head == "editor.meta.players" {
+			continue
+		}
 		// The character store's game rows hold the list's last row word as a
 		// struct field.
 		if id == "characters.new" {

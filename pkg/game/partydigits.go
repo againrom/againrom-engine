@@ -45,7 +45,8 @@ func digitGroups(party []mapload.PartyMember, ids []sim.EntityID) (groups [ui.Se
 // their ids in; the town LOAD stores the digits (SAV-1975, R2-SESSION-577). A
 // member's id is the one the file binds him to, or the one of his record in
 // chars, the file's party in the members' order, where the file binds nobody
-// (R2-ENGINE-6149). A store that does not read gives none.
+// (R2-ENGINE-6149). A store that does not read gives none. The town keeps the
+// same ids for its next mission.
 func (s *CampaignSession) loadDigits(chars []sav.Character) {
 	city := s.originalCity.snapshot()
 	leaves, _ := townApplicationOptions(city)
@@ -57,9 +58,16 @@ func (s *CampaignSession) loadDigits(chars []sav.Character) {
 			}
 		}
 	}
+	if s.Town != nil {
+		s.Town.partyIDs = map[string]uint32{}
+	}
 	for i := range s.Carried {
 		s.Carried[i].Digits = 0
 		id, bound := kept[s.Carried[i].ID]
+		// The hired men are built anew after the LOAD.
+		if bound && s.Town != nil && !s.Carried[i].Hired() {
+			s.Town.partyIDs[s.Carried[i].ID] = id
+		}
 		for n := range sav.ObjectGroups {
 			if ids, held, err := originalObjectIDs(source, sav.ObjectGroupPath(n), false); bound && err == nil && held && slices.Contains(ids, id) {
 				s.Carried[i].Digits |= 1 << n

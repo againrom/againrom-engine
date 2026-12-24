@@ -155,8 +155,9 @@ when    = [{ won = 20 }, { global = 7, cmp = 0, value = 2 }, { hero = "mage" }]
 
 // The first game's catalog states the mercenary rule the tavern reads: 15
 // stock types, unit id phase 2, the price ladder from mission 30 in steps of
-// 10, and levels 2, 3 and 4 from missions 60, 100 and 130 (TAVERN-ORDER-015,
-// DIV-1410). The expectations restate that rule independently of the data.
+// 10, and levels 2, 3 and 4 from missions 60, 100 and 130
+// (TAVERN-ORDER-015). The expectations restate that rule independently of the
+// data.
 func TestShippedMercenaryRule(t *testing.T) {
 	if tavernRule == nil || tavernRule.StockTypes != 15 || tavernRule.StockIDPhase != 2 {
 		t.Fatalf("shipped rule %+v", tavernRule)

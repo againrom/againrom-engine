@@ -23,6 +23,7 @@ type saveNotice struct {
 	parts  []SavedPart
 	left   []LeftPart // what it did not write
 	copy   string     // the recovery copy that holds it
+	kept   string     // the folder that keeps another map it wrote over
 	rest   int        // the marks of other unsaved work it left alone
 	errs   int        // the errors it was written with
 	shown  bool       // the confirmation was up its whole time
@@ -62,6 +63,12 @@ type InspectionLeftParts interface {
 // save wrote. A host without it is taken to have written the map file alone.
 type InspectionSavedParts interface {
 	SavedParts() []SavedPart
+}
+
+// InspectionReplacedCopy is implemented by edits whose host keeps the other
+// map a Save As wrote over, and says in which folder; empty for none.
+type InspectionReplacedCopy interface {
+	ReplacedCopy() string
 }
 
 func (e *MapEditor) saveNow() time.Time {
@@ -164,6 +171,9 @@ func (e *MapEditor) noteWritten(host any, source string) {
 	n := saveNotice{state: saveWritten, detail: strings.Join(names, ", "), at: e.saveNow(), parts: parts}
 	if h, ok := Seam[InspectionLeftParts](host); ok {
 		n.left, n.copy = h.LeftParts()
+	}
+	if h, ok := Seam[InspectionReplacedCopy](host); ok {
+		n.kept = h.ReplacedCopy()
 	}
 	if len(n.left) > 0 {
 		names = nil

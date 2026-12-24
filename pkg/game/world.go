@@ -3906,13 +3906,16 @@ func (mw *mapWorld) orderPickup(id sim.EntityID, x, y int32) {
 	}
 }
 
-// observePickups reads the pickups the order's arm ended in one Step: the
-// pickup lines for each sack taken, and each collect order's next search
-// queued as its taker's order.
+// observePickups reads the pickup orders one Step ended: the pickup lines for
+// each sack taken, the host's line for each sack that was gone, and each
+// collect order's next search queued as its taker's order.
 func (mw *mapWorld) observePickups(settled []sim.SackPickupSettled) {
 	for _, taken := range settled {
 		if taken.Outcome == sim.SackPickupTaken {
 			mw.tookSack(taken.SackPickup)
+		}
+		if taken.Outcome == sim.SackPickupAbsent {
+			mw.postNoSack(taken.Order)
 		}
 		if taken.Next {
 			mw.queueGroup(func(tag uint32) sim.Command {
@@ -3922,6 +3925,17 @@ func (mw *mapWorld) observePickups(settled []sim.SackPickupSettled) {
 			})
 		}
 	}
+}
+
+// postNoSack tells the host of a session that an order, any player's, found no
+// sack at its cell: the program's own English text in grey for thirty seconds
+// (TEXT-137, ITEM-250). Nobody else sees a line, and a campaign has none. For
+// the second game the first one's rule is assumed.
+func (mw *mapWorld) postNoSack(order sim.Command) {
+	if s := mw.lockstep; s == nil || s.localSlot != s.host || mw.view == nil {
+		return
+	}
+	mw.view.PostMessage(fmt.Sprintf("Sack not found at %d,%d", order.X, order.Y), ui.MessageGrey, returnLineLife)
 }
 
 // pickUpUnderfoot is the pickup key for one named entity: the World's take of

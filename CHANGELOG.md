@@ -29,6 +29,16 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The full health and mana of a hero stay in the town and at the start of the next mission what they were at the end of the last one, as in the original: experience raises them at the next change of gear, skill or load. Before, they rose on the way to the town.
 - [BASE] A town save holds what a kill of each party member is worth now. Before, after a load inside a mission it held the worth of that older save.
 - [BASE] A save in which a dead body still carries spell effects opens. The body stays, and a message says when something on it could not be read. Before, such a save was refused.
+- [ROM1] The mercenaries of an inn stand in the original's order after a mission too, also with a companion in the party.
+- [ROM2] A thing you drop on the counter of a shop takes the place under the pointer, or joins an equal pile. A double click adds it at the end, as in the original.
+- [BASE] On the Load and Save pages the list, the name line and the buttons take the focus when the pointer comes over them, as in the original. With the pointer over Delete, Enter asks to delete.
+- [BASE] The host of a network game sees a grey line with the place when there is nothing left to pick up there.
+- [BASE] Music and films named in the file `update.lst` of an install are read from its folders, as the other game files already were.
+
+### For map makers and modders
+
+- [BASE] Save As in the map editor writes over another map that exists. The earlier map and its texts are kept in a folder beside the recovery copies, and the row under the top bar names it.
+- [ROM1] The map properties in the editor name the recommended players, from 1 to 50, and the minimum level, from 1 to 9999. Before, the level was a raw number and the players a choice of two modes. A value a map already holds stays.
 
 ## 0.179.0
 

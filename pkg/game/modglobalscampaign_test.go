@@ -318,7 +318,8 @@ func TestGlobalsCampaignMissionSaveLoadAndRestart(t *testing.T) {
 	if err != nil || town {
 		t.Fatal("mission LOAD", town, err)
 	}
-	if got := cold.live.world.ScriptGlobals(); !reflect.DeepEqual(got, yardTipGlobals) || cold.live.world.Hash() != f.live.world.Hash() {
+	assertCurrentWorldEqual(t, f.live.world, cold.live.world, "mission LOAD")
+	if got := cold.live.world.ScriptGlobals(); !reflect.DeepEqual(got, yardTipGlobals) {
 		t.Fatalf("after LOAD the World holds %v", got)
 	}
 	if got := cold.Town.modGlobals()[millGlobalsName]; !reflect.DeepEqual(got, millWonGlobals) {

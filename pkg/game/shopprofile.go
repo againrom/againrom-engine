@@ -22,6 +22,7 @@ type shopProfile struct {
 	order                       func(*Shop) func([]ShopItem) []int
 	join                        func(ShopItem, ShopItem) bool
 	lotJoin                     func(ShopItem, ShopItem) bool
+	dropPlace                   bool // a lot dropped on the table with no equal place stands before the place under the pointer
 	fill                        func(*Shop, *mapload.Table, shopDrawSource) [shopShelfCount][]ShopItem
 	rawStream, derivedRecords   bool
 	departures, stages, unlocks []shopRecordPatch
@@ -53,6 +54,8 @@ var chapterShopProfile = shopProfile{
 	// lot to a held place of an equal item.
 	join:    func(ShopItem, ShopItem) bool { return false },
 	lotJoin: func(ShopItem, ShopItem) bool { return true },
+	// A drop appends (SHOP-164).
+	dropPlace: false,
 	fill: func(s *Shop, t *mapload.Table, r shopDrawSource) (out [shopShelfCount][]ShopItem) {
 		if s.records[s.location] == nil {
 			return // a town whose file has no Shop record stocks nothing
@@ -93,8 +96,9 @@ var bankShopProfile = shopProfile{
 	order: func(s *Shop) func([]ShopItem) []int {
 		return func(items []ShopItem) []int { return s.tables.Order(secondItems(items)) }
 	},
-	join:    bankShopJoin,
-	lotJoin: bankShopJoin,
+	join:      bankShopJoin,
+	lotJoin:   bankShopJoin,
+	dropPlace: true, // R2-ENGINE-6419
 	fill: func(s *Shop, _ *mapload.Table, src shopDrawSource) [shopShelfCount][]ShopItem {
 		tables := s.tables
 		tables.Rolls = secondshop.Rolls{Factor: int(s.stockMultiplier), Source: func() shopstock.Source {

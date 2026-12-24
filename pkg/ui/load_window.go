@@ -35,6 +35,10 @@ type loadWindow struct {
 	rowPressed bool
 	// doubled: a double click's second press; its release loads.
 	doubled bool
+	// pointer is where the open page last saw the pointer, once pointed: only
+	// a move gives a control the focus (pointFocus).
+	pointer image.Point
+	pointed bool
 	// completed counts the loads that replaced the session, so presentation can
 	// tell a fresh load from an unchanged screen. It is never reset.
 	completed uint32
@@ -175,6 +179,17 @@ func (a *App) acceptPage(v pageView) {
 	a.activateControl(v, saveWriteControl)
 }
 
+// enterPage is Enter: Delete, Cancel or Rename while it has the focus, else Ok.
+func (a *App) enterPage(v pageView) {
+	switch c := v.edit.focus; {
+	case v.confirming() || c != saveDeleteControl && c != saveCancelControl && c != saveRenameControl:
+		a.acceptPage(v)
+	case !a.flow.controlState(v, c).disabled:
+		v.ui.resetPointer()
+		a.activateControl(v, c)
+	}
+}
+
 // submitPage is Ok with nothing awaiting an answer: the role's accept.
 func (a *App) submitPage(v pageView) {
 	role := v.role()
@@ -300,6 +315,7 @@ func (f *flow) commitDelete(v pageView) {
 	}
 	i := v.list.Selection()
 	v.setFocus(saveListControl)
+	v.takeFocus(saveListControl)
 	v.edit.request.Directory = v.edit.directory.Path
 	f.refreshPage(v)
 	nv, _ := f.openPage()
@@ -424,6 +440,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 			rules.moved(now)
 		}
 	}()
+	a.pointFocus(v, p, ok, in)
 	if in.Enter && rules.enter != nil {
 		rules.enter(a, v)
 		return
@@ -445,7 +462,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 		f.editText(v, in)
 		if pageListKeyed(in) {
 			v.ui.rowPressed = false
-			e.listFocus = true
+			v.takeFocus(saveListControl)
 		}
 		if v.hasKeys(saveListControl) {
 			if role.side.moves(f) {
@@ -502,11 +519,11 @@ func (a *App) stepPage(v pageView, in appInput) {
 	}
 	if in.PrimaryPressed {
 		if !v.confirming() {
-			if c == saveNameControl && hit {
-				e.listFocus = false
+			if hit && !f.controlState(v, c).disabled {
+				v.takeFocus(c)
 			}
 			if p.In(box.Rect) || p.In(box.Bar()) {
-				e.listFocus = true
+				v.takeFocus(saveListControl)
 			}
 		}
 		if hit {

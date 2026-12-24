@@ -609,8 +609,9 @@ func (f *flow) openListPage(back Screen, role *listRole) {
 	v.ui.connect.stage, v.ui.renaming = connectClosed, false
 	v.ui.sheet = characterSheetCache{}
 	v.edit.prepared, v.edit.removePath = nil, ""
+	v.ui.pointed = false
 	if !role.named {
-		v.edit.listFocus = true
+		v.takeFocus(saveListControl)
 	}
 	l := role.list(f, v)
 	rows := v.page.Rows

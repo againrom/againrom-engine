@@ -89,6 +89,41 @@ func (v pageView) focusOn(c saveControl) {
 	}
 }
 
+// takeFocus gives control c the focus of a page without a focus order, where
+// typed text reaches the name field from every control and Enter runs a
+// focused button (enterPage). The list is lit only while it has the focus.
+func (v pageView) takeFocus(c saveControl) {
+	free := len(v.page.focusOrder) == 0
+	if free {
+		v.edit.focus = c
+	}
+	if free || c == saveListControl || c == saveNameControl {
+		v.edit.listFocus = c == saveListControl
+	}
+}
+
+// pointFocus gives the focus to the enabled list, field or button the pointer
+// moved over, on a page without a focus order. Leaving one changes nothing,
+// and a scroll bar never takes it (R2-ENGINE-5966, MENU-588).
+func (a *App) pointFocus(v pageView, p image.Point, ok bool, in appInput) {
+	w := v.ui
+	moved := ok && w.pointed && p != w.pointer
+	if ok {
+		w.pointer, w.pointed = p, true
+	}
+	if !moved || in.Viewer.PrimaryDown || len(v.page.focusOrder) != 0 || v.confirming() {
+		return
+	}
+	box := a.pageListBox(v)
+	c, hit := v.controlAt(p)
+	if !hit || c == saveListControl {
+		c, hit = saveListControl, p.In(box.Rect) && v.role().side.moves(a.flow)
+	}
+	if hit && !p.In(box.Bar()) && !a.flow.controlState(v, c).disabled {
+		v.takeFocus(c)
+	}
+}
+
 func (v pageView) controls() []saveControl {
 	if v.confirming() && !v.page.Confirm.windowed() && v.page.confirmRows > 0 {
 		if v.ui.confirm || v.ui.remove != nil {
@@ -218,7 +253,7 @@ func (f *flow) editText(v pageView, in appInput) {
 		if keeps := v.page.rules().keepsLine; keeps == nil || !keeps(in) {
 			f.clearMessage()
 		}
-		v.edit.listFocus = false
+		v.takeFocus(saveNameControl)
 	}
 }
 

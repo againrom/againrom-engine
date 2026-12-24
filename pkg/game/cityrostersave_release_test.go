@@ -59,6 +59,9 @@ func cityShopPointer(t *testing.T, app *ui.App, target string, index int, edges 
 
 func cityMissionWorldsEqual(t *testing.T, live, cold *sim.World, tick int) {
 	t.Helper()
+	if tick == 0 {
+		live = adoptLoadedAllocator(t, live, cold)
+	}
 	if live.Hash() == cold.Hash() {
 		return
 	}

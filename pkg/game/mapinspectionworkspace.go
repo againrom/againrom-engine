@@ -630,6 +630,10 @@ func (s *mapInspectionEdits) metadataFields() []ui.InspectionField {
 		key   string
 		value uint32
 	}{{"angle", math.Float32bits(m.Angle)}, {"0c", m.Meta.Word0C}, {"10", m.Meta.Word10}, {"14", m.Meta.Word14}, {"18", m.Meta.Bitmask}, {ui.ModeFieldKey, m.Meta.Word70}, {"74", m.Meta.Word74}} {
+		if r, ok := s.row().metaRanges[row.key]; ok {
+			out = append(out, s.inspector.metaRangeField(row.key, r, row.value))
+			continue
+		}
 		if row.key == ui.ModeFieldKey {
 			out = append(out, s.inspector.modeField(row.value))
 			continue
@@ -822,6 +826,16 @@ func (s *mapInspectionEdits) setMapMetadata(key, value string) (*ui.InspectionDo
 			v, parseErr := strconv.ParseUint(strings.TrimSpace(value), 0, 32)
 			if parseErr != nil {
 				return false, wordCause(parseErr, "editor.err.rawmeta")
+			}
+			if r, ok := s.row().metaRanges[key]; ok {
+				view, err := m.View()
+				if err != nil {
+					return false, err
+				}
+				held := map[string]uint32{ui.ModeFieldKey: view.Meta.Word70, "74": view.Meta.Word74}
+				if err := r.admits(v, held[key]); err != nil {
+					return false, err
+				}
 			}
 			switch key {
 			case "angle":

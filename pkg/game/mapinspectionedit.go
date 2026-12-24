@@ -68,6 +68,8 @@ type mapInspectionEdits struct {
 	left          []ui.LeftPart          // the parts the last save did not write
 	leftCopy      string                 // the recovery copy that holds them
 	copied        string                 // the copy outside the mod the last save wrote
+	over          string                 // the other map's file the running Save As writes over
+	replaced      string                 // the folder that keeps the one the last save wrote over
 	others        []string               // the other open maps the last save wrote
 	savedWhole    bool                   // the last save was of the whole mod
 	savedParts    []ui.SavedPart         // what the last save wrote and read back
@@ -1454,6 +1456,7 @@ func (s *mapInspectionEdits) savePath(path string) string {
 func (s *mapInspectionEdits) startSave() {
 	s.saveNote, s.saveProblems, s.unwritten, s.diskKept = "", nil, nil, ""
 	s.left, s.leftCopy, s.copied, s.others, s.savedWhole = nil, "", "", nil, false
+	s.replaced = ""
 }
 
 // save writes the map to a file of its own.
@@ -1461,7 +1464,7 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 	s.startSave()
 	formNote := ""
 	if to := s.savePath(path); to != path {
-		path, overwrite = to, false
+		path, overwrite = to, s.over == to
 		formNote = fmt.Sprintf(s.inspector.word("editor.save.almx"), filepath.Base(path))
 	}
 	if refusal := originalRefusal(nil, s.model); refusal != nil {
@@ -1521,7 +1524,7 @@ func (s *mapInspectionEdits) save(path string, overwrite bool) (string, error) {
 		return "", err
 	}
 	s.saved, s.source, s.savedInside = s.model.Bytes(), target, s.TextsInside()
-	s.labelsUnread = s.labelsUnread && overwrite && labels != nil && len(labels) == 0
+	s.labelsUnread = s.labelsUnread && overwrite && s.over == "" && labels != nil && len(labels) == 0
 	if s.saveNote == "" {
 		s.checkpointPages()
 	}
@@ -1541,13 +1544,15 @@ func (s *mapInspectionEdits) writeEdited(path string, b []byte, c *mapCompanions
 	x := s.inspector
 	var copies map[string]string
 	drop := func() {}
-	if overwrite {
+	switch {
+	case s.over != "": // keepReplaced has kept the file
+	case overwrite:
 		var err error
 		if copies, drop, err = x.keepLooseFile(path, b); err != nil {
 			drop()
 			return "", err
 		}
-	} else {
+	default:
 		var err error
 		if drop, err = s.setTextsAside(path, grants...); err != nil {
 			return "", err

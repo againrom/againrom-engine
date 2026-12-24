@@ -198,19 +198,67 @@ func (w *World) RestoreGroundSackRuntimeIDs(ids []uint32) error {
 // of its non-zero saved id, a Sack's constructor first taking the lowest clear
 // bit. Bits no World object carries stay marked.
 func (w *World) RestoreRuntimeIDs(records []RuntimeIDLoad) {
-	m := loadedRuntimeIDMarks(w.runtimeIDSet(), records)
+	w.keepOrphans(loadedRuntimeIDMarks(w.runtimeIDSet(), records), w.ownedRuntimeIDs())
+}
+
+// ownedRuntimeIDs is the set of the ids the World's objects carry.
+func (w *World) ownedRuntimeIDs() *RuntimeIDSet {
 	owned := NewRuntimeIDSet()
 	w.eachRuntimeIDOwner(func(id uint32) {
 		if id != 0 {
 			owned.Mark(id)
 		}
 	})
+	return owned
+}
+
+// keepOrphans keeps the bits of m that no object of owned carries.
+func (w *World) keepOrphans(m, owned *RuntimeIDSet) {
 	w.runtimeOrphans = nil
 	for id := 1; id < runtimeIDSpace; id++ {
 		if m.Marked(uint32(id)) && !owned.Marked(uint32(id)) {
 			w.runtimeOrphans = append(w.runtimeOrphans, uint16(id))
 		}
 	}
+}
+
+// CarryRuntimeIDs hands a new mission's World the allocator its party comes
+// with, before any object takes an id: kept are the ids the members keep, and
+// every other marked bit stays marked (TAVERN-077, TAVERN-153). A nil set, or a
+// game whose map objects take the ids of their map ids, changes nothing.
+func (w *World) CarryRuntimeIDs(marks *RuntimeIDSet, kept []ActorRuntimeIDLoad) {
+	if marks == nil || w.game.mapRuntimeIDs != 0 {
+		return
+	}
+	owned := w.ownedRuntimeIDs()
+	for _, k := range kept {
+		i := indexOfEntity(w.entities, k.Entity)
+		if i < 0 || k.Saved == 0 || k.Saved >= runtimeIDSpace || owned.Marked(k.Saved) || w.carriedRuntimeID(i) != 0 {
+			continue
+		}
+		w.entities[i].SourceBinding.RuntimeID = k.Saved
+		owned.Mark(k.Saved)
+	}
+	w.keepOrphans(marks, owned)
+}
+
+// RuntimeIDsAfterMission is the allocator a mission's end leaves: the ids of
+// its Buildings and Sacks are free, those of its undecayed actors and the bits
+// no object carries stay marked (TAVERN-153).
+func (w *World) RuntimeIDsAfterMission() *RuntimeIDSet {
+	m := w.runtimeIDMarks()
+	for _, s := range w.savedStructures {
+		m.Release(s.RuntimeID)
+	}
+	if w.savedObjects != nil {
+		for _, s := range w.savedObjects.Sacks {
+			m.Release(s.Token.RuntimeID)
+		}
+	}
+	for _, s := range w.sacks {
+		m.Release(s.runtimeID)
+	}
+	return m
 }
 
 // loadedRuntimeIDMarks is m, a new set, as World LOAD leaves it (SAV-1371):
