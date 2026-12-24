@@ -446,14 +446,9 @@ func (a *App) stepPage(v pageView, in appInput) {
 		return
 	}
 	if v.confirming() {
-		wheel := confirmList.WheelStep(in)
-		if in.Up || wheel < 0 {
-			e.confirmTop -= confirmList.Key
+		if rows := v.page.confirmRows; rows != 0 {
+			e.confirmTop = textTop(confirmList, in, e.confirmTop, rows, max(0, len(a.confirmationLines(v))-rows))
 		}
-		if in.Down || wheel > 0 {
-			e.confirmTop += confirmList.Key
-		}
-		a.clampConfirmationScroll(v)
 	} else {
 		if in.Delete && v.editField() == nil && f.canDeletePage(v) {
 			f.confirmDeletePage(v)

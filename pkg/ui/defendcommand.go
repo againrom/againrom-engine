@@ -12,8 +12,6 @@ func (v *Viewer) armDefend() {
 	if !commandPanelActive(v.sel, v.entities, v.localOwner) {
 		return
 	}
-	v.cmdOverlayHidden = false
+	v.dropArmedOrder()
 	v.aimed = commandDefend
-	v.armed, v.attackHeld, v.selectedSpell = false, false, 0
-	v.clearArmedCast()
 }

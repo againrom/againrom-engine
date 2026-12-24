@@ -1489,16 +1489,22 @@ func (v *Viewer) cancelMapCommand() {
 		if v.spellArmed && v.hudShown(hudPanelBook) {
 			v.toggleHudPanel(hudPanelBook)
 		}
-		v.castOnce = false
-		v.armed = false
-		v.aimed = commandNone
-		v.selectedSpell = 0
-		v.clearArmedCast()
-		v.cmdOverlayHidden = false
+		v.dropArmedOrder()
 	default:
 		v.sel, v.loadedStructures = nil, nil
 		v.selStructure = InspectionSubject{}
 	}
+}
+
+// dropArmedOrder lowers whatever waits for a click on the map: attack, aimed
+// order, book spell, scroll and the one-shot Cast. The command panel shows the
+// live mode again. Every way out of an armed order, and every order that
+// replaces one, goes through it.
+func (v *Viewer) dropArmedOrder() {
+	v.clearAttackMode()
+	v.aimed, v.selectedSpell, v.castOnce = commandNone, 0, false
+	v.clearArmedCast()
+	v.cmdOverlayHidden = false
 }
 
 // spellCancelable: a one-shot Cast arm the right click absorbs (DIV-2265).
@@ -1532,36 +1538,19 @@ func (v *Viewer) armAttack() {
 }
 
 // armCommand is the aimed-order keys' whole effect: it TOGGLES the named
-// order, and raising it lowers the attack mode and drops any selected spell.
+// order, and raising it lowers every other armed mode. Pressing the armed
+// order's own key again disarms; pressing another order's replaces it.
 //
-// TOGGLING, and toggling per ORDER: pressing the armed order's own key again
-// disarms, and pressing the OTHER one replaces it. That is armAttack's shape,
-// and it is what keeps a mode raised by accident cancellable by the key that
-// raised it.
-//
-// RAISING IS UNGATED, where armAttack's is. canArmAttack already asks the
-// ownership question and no class question, which is the right shape; what
-// is authored here is that the standing orders skip the test. Nothing
-// decoded says a standing order is refused over an owned selection, and an
-// order issued over a selection that turns out to hold nothing orderable is
-// a no-op on the far side rather than a state this tier must refuse. What it
-// does need — that a press with nothing selected issues nothing — decide
-// already answers for every press there is.
-//
-// It is UNEXPORTED for armAttack's own reason: cmd/mapview is another package
-// and cannot call it, so the standalone viewer gaining no command mode is Go's
-// export rule.
+// RAISING IS UNGATED, where armAttack's is: nothing decoded says a standing
+// order is refused over an owned selection, and an order over a selection that
+// holds nothing orderable is a no-op on the far side. A press with nothing
+// selected issues nothing, which decide answers for every press there is.
 func (v *Viewer) armCommand(command uint8) {
-	v.clearArmedCast()
-	// See armAttack's own doc, one function up, for why this is cleared on
-	// both branches.
-	v.cmdOverlayHidden = false
-	if v.aimed == command {
-		v.aimed = commandNone
-		return
+	raise := v.aimed != command
+	v.dropArmedOrder()
+	if raise {
+		v.aimed = command
 	}
-	v.aimed = command
-	v.armed, v.attackHeld, v.selectedSpell = false, false, 0
 }
 
 // aimedOrder is which aimed order is armed, and it is the one question every

@@ -117,11 +117,6 @@ func noticeRowLines(f *text.Font, row noticeRow, width, indent int, display func
 // noticeMaxTop is the last first line that still fills a list of rows.
 func noticeMaxTop(lines, rows int) int { return max(lines-rows, 0) }
 
-// scroll moves the first visible line by d, inside the list.
-func (w *dialogRun) scroll(d, lines, rows int) {
-	w.top = min(max(w.top+d, 0), noticeMaxTop(lines, rows))
-}
-
 // step runs one tick of the window's input and reports the answer that
 // closes it: Enter takes the Default, a released press the answer it began
 // on. In a list window the arrow, page, Home and End keys, the wheel and the
@@ -154,21 +149,7 @@ func (w *dialogRun) step(in appInput, p image.Point, ok bool, l dialogLayout, li
 // the bar took the input.
 func (w *dialogRun) scrollStep(in appInput, p image.Point, ok bool, l dialogLayout, lines int) bool {
 	rows := l.List.Rows
-	wheel := noticeList.WheelStep(in)
-	switch {
-	case in.Up || in.Down:
-		w.scroll(noticeList.KeyStep(in.Up, in.Down), lines, rows)
-	case in.PageUp:
-		w.scroll(-noticeList.PageUp(rows), lines, rows)
-	case in.PageDown:
-		w.scroll(noticeList.PageDown(rows), lines, rows)
-	case in.Home:
-		w.top = 0
-	case in.End:
-		w.top = noticeMaxTop(lines, rows)
-	case wheel != 0:
-		w.scroll(wheel, lines, rows)
-	}
+	w.top = textTop(noticeList, in, w.top, rows, noticeMaxTop(lines, rows))
 	owner := scrollOwner{Bar: lineBar(l.List.Bar(), w.top, lines, rows), Spec: noticeList, Visible: rows, Set: func(n int) { w.top = n }}
 	if w.bar.drive(&owner, p, ok, in) != barNone {
 		return true

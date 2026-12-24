@@ -287,18 +287,9 @@ func (a *App) stepQuestObjectives(in appInput) {
 		f.questPress.Clear()
 		return
 	}
-	if in.Up {
-		f.questTop = max(0, f.questTop+questList.KeyStep(true, false))
-	}
-	if in.Down {
-		f.questTop += questList.KeyStep(false, true)
-	}
-	if wheeled(in) {
-		f.questTop = max(0, f.questTop+questList.WheelStep(in))
-	}
 	l := f.questLayout()
 	most := max(0, len(l.Lines)-l.Visible)
-	f.questTop = min(f.questTop, most)
+	f.questTop = textTop(questList, in, f.questTop, l.Visible, most)
 	p, valid := a.windowToNativeFrame(in.CursorX, in.CursorY)
 	if most > 0 {
 		owner := scrollOwner{Bar: lineBar(l.Bar, f.questTop, most, 0), Spec: questList, Visible: l.Visible,

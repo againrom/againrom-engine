@@ -90,6 +90,34 @@ func TestMissionTipClosePressRequestsClick01(t *testing.T) {
 	}
 }
 
+// TestMissionTipHeldCloseIsDropped: what drops a held Close of the town's tip
+// drops the mission's, and a release without a new press then closes nothing.
+func TestMissionTipHeldCloseIsDropped(t *testing.T) {
+	for name, in := range map[string]appInput{
+		"lost focus": {Unfocused: true}, "Escape": {Escape: true}, "right button": {SecondaryPressed: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFlow(NewPicker(flowFixture()), nil)
+			v := missionTipViewer(t)
+			f.enter(v, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+			v.ShowMissionTip("a mission tip")
+			r := TipPanelCloseRect(v.MissionTip().Rect)
+			p := r.Min.Add(r.Max).Div(2)
+			a := &App{flow: f}
+			v.missionTipGesture(p, true, false)
+			a.validateTipPointer(appInput{})
+			if !v.mtip.closePress.Holds() {
+				t.Fatal("a quiet tick dropped the held Close")
+			}
+			a.validateTipPointer(in)
+			v.missionTipGesture(p, false, true)
+			if !v.MissionTip().Showing() {
+				t.Fatal("the release closed the tip after its press was dropped")
+			}
+		})
+	}
+}
+
 // missionTipViewer is a fresh map viewer dressed for the mission tip.
 func missionTipViewer(t *testing.T) *Viewer {
 	t.Helper()

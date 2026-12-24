@@ -450,8 +450,11 @@ func TestTheApplicationFillsInTheShiftModifierFromTheHeldKey(t *testing.T) {
 	x, y := (r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2
 	now := time.Unix(1_700_000_000, 0)
 
+	a.step(appInput{CursorX: x, CursorY: y, PrimaryPressed: true}, now)
 	a.step(appInput{CursorX: x, CursorY: y, PrimaryReleased: true}, now)
-	a.step(appInput{CursorX: x, CursorY: y, PrimaryReleased: true, ShiftHeld: true}, now)
+	later := now.Add(time.Minute) // no double click
+	a.step(appInput{CursorX: x, CursorY: y, PrimaryPressed: true, ShiftHeld: true}, later)
+	a.step(appInput{CursorX: x, CursorY: y, PrimaryReleased: true, ShiftHeld: true}, later)
 
 	want := []bool{false, true}
 	if !reflect.DeepEqual(town.shifted, want) {

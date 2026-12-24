@@ -24,10 +24,32 @@ func townSurfaceLatchID(c TownSurfaceControl) int {
 	return int(c.Kind)<<16 | c.Index&0xffff
 }
 
+// townSquareLatch marks a square's control in the surface latch, apart from
+// every surface control's id.
+const townSquareLatch = 1 << 30
+
+// townSquareLatchID is a square control's id in the surface latch: a pane
+// corner's or a scene control's.
+func townSquareLatchID(c RoomControl) int {
+	if c.Pane {
+		return townSquareLatch | 1<<24 | int(c.Corner)
+	}
+	return townSquareLatch | int(c.Square.Kind)<<16 | c.Square.Door&0xffff
+}
+
+// shopLatchID is a shop control's id in the shop latch: a command button's is
+// its index, any other control's its kind above its index.
+func shopLatchID(c ShopControl) int {
+	if c.Kind == ShopControlButton {
+		return c.Index
+	}
+	return int(c.Kind)<<16 | c.Index&0xffff
+}
+
 // townSurfacePressed is the control the surface latch holds.
 func (a *App) townSurfacePressed() TownSurfaceControl {
 	id, held := a.townSurfacePress.Latched()
-	if !held {
+	if !held || id&townSquareLatch != 0 {
 		return TownSurfaceControl{}
 	}
 	return TownSurfaceControl{Kind: TownSurfaceControlKind(id >> 16), Index: id & 0xffff}
@@ -97,12 +119,19 @@ func (a *App) observeChargenTipPress(in appInput) {
 	}
 }
 
-func (a *App) validateTownTipPointer(in appInput) {
+// validateTipPointer drops a held Close of a tip panel, the town's and the
+// mission's, when the window loses focus or closes, a key or the right button
+// answers, a film starts or the panel is no longer the one pressed.
+func (a *App) validateTipPointer(in appInput) {
+	dropped := in.Unfocused || in.Close || in.Escape || in.Enter || in.SecondaryPressed || a.cutscene != nil
+	if v := a.flow.viewer; v != nil && (dropped || a.flow.screen != ScreenMap) {
+		v.mtip.closePress.Clear()
+	}
 	if !a.townTipPress.Holds() {
 		return
 	}
 	v, owner := a.currentTownTip()
-	if in.Unfocused || in.Close || in.Escape || in.Enter || in.SecondaryPressed || a.cutscene != nil || !v.Showing() || owner != a.townTipPressOwner {
+	if dropped || !v.Showing() || owner != a.townTipPressOwner {
 		a.cancelTownTipPointer()
 	}
 }

@@ -1399,7 +1399,7 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 			a.dropWidgetLatches()
 		}
 	}(a.flow.screen, a.flow.menuPage)
-	a.validateTownTipPointer(in)
+	a.validateTipPointer(in)
 	defer func(before Screen, viewer *Viewer, tooltipInput appInput) {
 		a.updateTooltip(tooltipInput, now, exit || before != a.flow.screen || viewer != a.flow.viewer)
 	}(a.flow.screen, a.flow.viewer, in)
@@ -1428,8 +1428,8 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 			town.SchoolTrainingActive(!exit && !in.Unfocused && a.cutscene == nil && a.flow.screen == ScreenTown && atTownSurface(a.flow.town))
 		}
 		a.paintTownEntry(squareBefore, squareRevision, !exit && !in.Unfocused && a.cutscene == nil)
-		a.validateTownTipPointer(in)
-		if in.Unfocused || a.flow.screen != ScreenTown || !atTownSurface(a.flow.town) {
+		a.validateTipPointer(in)
+		if in.Unfocused || a.flow.screen != ScreenTown || !atTownSurface(a.flow.town) && !atTownSquare(a.flow.town) {
 			a.resetTownSurfacePair()
 		}
 	}()
@@ -3009,8 +3009,11 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				a.shopDragOrigin, a.shopDragArmed = shopGridControlAt(shopView, p)
 				if !a.shopDragArmed {
 					c, hit := shopScreenControlAt(shopView, p)
-					if hit && c.Kind == ShopControlButton {
-						a.shopButtonPress.Press(c.Index, shopView.Live[c.Index])
+					// Every control that is no cell acts on a release over
+					// itself after its own press (R2-ENGINE-6089); an arrow
+					// acts at the press.
+					if hit && !c.isArrow() {
+						a.shopButtonPress.Press(shopLatchID(c), c.Kind != ShopControlButton || shopView.Live[c.Index])
 					}
 					if hit && c.isArrow() {
 						a.pressShopArrow(c, in)
@@ -3043,7 +3046,8 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			switch {
 			case a.shopButtonPress.Holds():
 				c, hit := shopScreenControlAt(shopView, p)
-				if _, fire := a.shopButtonPress.Release(c.Index, onFrame && hit && c.Kind == ShopControlButton); fire {
+				if _, fire := a.shopButtonPress.Release(shopLatchID(c), onFrame && hit); fire {
+					c.Shift = in.ShiftHeld && c.Kind != ShopControlButton
 					a.clickShop(c)
 					a.syncViewerLayout()
 				}
@@ -3114,14 +3118,14 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				// press of a double click (`TOWN-349`, `TOWN-350`, `DIV-308`).
 				a.clickShop(origin)
 				a.syncViewerLayout()
-			case onFrame:
+			case armed && onFrame:
 				if c, hit := shopScreenControlAt(shopView, p); hit {
 					if c.Kind == ShopControlButton || c.isArrow() {
 						break
 					}
 					// Shift moves the whole stack (owner, DIV-046, DIV-047); the hit
 					// test knows no held key.
-					double := a.shopPressDouble && armed && c == origin
+					double := a.shopPressDouble && c == origin
 					c.Shift = in.ShiftHeld
 					if shopClickActs(c, double) {
 						a.clickShop(c)
@@ -3135,19 +3139,11 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 		return
 	}
 
-	// THE SQUARE'S OWN PICTURE IS DRIVEN WITH THE MOUSE ALONE, ONCE ITS ART IS
-	// READY (1016 round-2 review, the shop's own precedent, the comment above
-	// `inShop`). ComposeTownSquare (drawTown) replaces the row-button grid with
-	// the shipped picture and draws no selection cursor over it — townList
-	// still HOLDS a selection, but nothing on screen shows it moving — so
-	// before this guard the wheel, the arrows and Enter silently moved that
-	// invisible selection and Enter silently chose it, on every install that
-	// ships the picture, which is the install this story is for. Escape is
-	// unaffected: it is read before every per-screen dispatch (flow.go's own
-	// escape(), never here), exactly as the shop's own comment states for
-	// itself. An install missing the picture is not ready here, so it falls
-	// through to the switch below unchanged — the row-button layout's own
-	// keyboard path is the only way to use such an install at all.
+	// The square's own picture is driven with the mouse alone: it draws no
+	// selection cursor, so the wheel, the arrows and Enter would move and choose
+	// a row nobody sees. Escape is read before every per-screen dispatch. An
+	// install without the picture falls through to the row buttons below, which
+	// keep their keys.
 	if v, ready := townSquareView(a.flow.town); ready {
 		if s, ok := a.flow.town.(TownSquarePresser); ok {
 			p, on := a.windowToNativeFrame(in.CursorX, in.CursorY)
@@ -3158,19 +3154,25 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				s.TownSquarePress(p, false)
 			}
 		}
+		// A square's control acts as a room's does: on a release over the
+		// control the press took.
 		if in.PrimaryPressed {
 			a.townSquarePressDouble = in.PrimaryDouble
+			a.townSurfacePress.Clear()
+			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
+				c, hit := v.ControlAt(p)
+				a.townSurfacePress.Press(townSquareLatchID(c), hit)
+			}
 		}
 		if in.PrimaryReleased {
-			if p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY); ok {
-				if button, shown := townDialogueButton(a.flow.town); shown && p.In(button) {
-					a.activatePicker(a.flow.townList, a.flow.chooseTown)
-					a.syncViewerLayout()
-					return
-				}
+			p, ok := a.windowToNativeFrame(in.CursorX, in.CursorY)
+			control, hit := RoomControl{}, false
+			if ok {
+				control, hit = v.ControlAt(p)
+			}
+			if _, fire := a.townSurfacePress.Release(townSquareLatchID(control), hit); fire {
 				// The room's character pane precedes its scene.
-				control, hit := v.ControlAt(p)
-				if hit && control.Pane {
+				if control.Pane {
 					if s, ok := a.flow.town.(TownSquarePaneScreen); ok {
 						a.clickRoomPane(s, control.Corner)
 						a.syncViewerLayout()
@@ -3179,39 +3181,35 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				}
 				// THE SQUARE'S OWN PICTURE IS HIT-TESTED BY ITS SCENE, which reads
 				// the install's own mask rather than a rectangle this build authored.
-				if hit {
-					c := control.Square
-					switch c.Kind {
-					case TownSquareControlDoor:
-						// THE DOOR INDEX FEEDS THE SAME SEAM THE ROW-BUTTON GRID ALWAYS HAS
-						// (Select then chooseTown), so Choose(i) — and every headless
-						// scenario driving it — is unchanged by this story.
-						a.flow.townList.Select(c.Door)
-						a.flow.chooseTown()
-						a.syncViewerLayout()
-					case TownSquareControlSelect:
-						a.flow.townList.Select(c.Door)
-						if s, ok := a.flow.town.(TownSquareSelector); ok {
-							s.SelectTownSquare(c.Door)
-						}
-						// A double click on the same seat runs its button.
-						if s, ok := a.flow.town.(TownSquareActivator); ok && a.townSquarePressDouble && c == a.townSquarePair {
-							a.flow.applyTownAction(s.ActivateTownSquare(c.Door))
-							a.syncViewerLayout()
-						}
-						a.townSquarePair = c
-					case TownSquareControlButton:
-						if s, ok := a.flow.town.(TownSquareButtonScreen); ok {
-							a.flow.applyTownAction(s.TownSquareButton(c.Door))
-							a.syncViewerLayout()
-						}
-					case TownSquareControlMenu:
-						// THE STATUE OPENS THE SAME MINI-MENU ESCAPE ALREADY DOES AT THE
-						// SQUARE (flow.go's escape, ScreenTown arm). No new save/load
-						// plumbing: 0143's seam already carries SAVE and LOAD once the menu is
-						// up.
-						a.flow.openGameMenu(ScreenTown)
+				c := control.Square
+				switch c.Kind {
+				case TownSquareControlDoor:
+					// The door index feeds the row buttons' own seam.
+					a.flow.townList.Select(c.Door)
+					a.flow.chooseTown()
+					a.syncViewerLayout()
+				case TownSquareControlSelect:
+					a.flow.townList.Select(c.Door)
+					if s, ok := a.flow.town.(TownSquareSelector); ok {
+						s.SelectTownSquare(c.Door)
 					}
+					// A double click on the same seat runs its button.
+					if s, ok := a.flow.town.(TownSquareActivator); ok && a.townSquarePressDouble && c == a.townSquarePair {
+						a.flow.applyTownAction(s.ActivateTownSquare(c.Door))
+						a.syncViewerLayout()
+					}
+					a.townSquarePair = c
+				case TownSquareControlButton:
+					if s, ok := a.flow.town.(TownSquareButtonScreen); ok {
+						a.flow.applyTownAction(s.TownSquareButton(c.Door))
+						a.syncViewerLayout()
+					}
+				case TownSquareControlMenu:
+					// THE STATUE OPENS THE SAME MINI-MENU ESCAPE ALREADY DOES AT THE
+					// SQUARE (flow.go's escape, ScreenTown arm). No new save/load
+					// plumbing: 0143's seam already carries SAVE and LOAD once the menu is
+					// up.
+					a.flow.openGameMenu(ScreenTown)
 				}
 			}
 		}

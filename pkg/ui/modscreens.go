@@ -432,24 +432,15 @@ func (a *App) drawModButton(pix *image.RGBA, b pushButton, convert bool) {
 	drawPushButton(pix, font, b)
 }
 
-// stepModScreen drives an open mod screen: Up, Down and the wheel scroll, and
-// Enter, Escape or a press and release on the back control return.
+// stepModScreen drives an open mod screen: the text's keys and the wheel
+// scroll, and Enter, Escape or a click on the back control return.
 func (a *App) stepModScreen(in appInput) {
 	f := a.flow
 	if f.modUI.open < 0 || f.modUI.open >= len(f.modUI.screens) {
 		return
 	}
-	key, wheel := modScreenList.KeyStep(in.Up, in.Down), modScreenList.WheelStep(in)
-	switch {
-	case key < 0:
-		f.modUI.top = max(0, f.modUI.top+key)
-	case key > 0:
-		f.modUI.top = min(a.modMaxTop(), f.modUI.top+key)
-	case wheel < 0:
-		f.modUI.top = max(0, f.modUI.top+wheel)
-	case wheel > 0:
-		f.modUI.top = min(a.modMaxTop(), f.modUI.top+wheel)
-	case in.Enter:
+	f.modUI.top = textTop(modScreenList, in, f.modUI.top, a.modVisibleLines(), a.modMaxTop())
+	if in.Enter {
 		a.playUISound(UISoundCommonControl)
 		f.closeModScreen()
 		a.syncViewerLayout()

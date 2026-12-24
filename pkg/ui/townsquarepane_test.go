@@ -108,6 +108,7 @@ func TestSquarePaneEyeAndTabSwapTheSheet(t *testing.T) {
 	a := paneSquareApp(t, town)
 	now := time.Unix(1_700_000_000, 0)
 	click := func(p image.Point) {
+		a.stepTownAt(appInput{CursorX: p.X, CursorY: p.Y, PrimaryPressed: true}, now)
 		a.stepTownAt(appInput{CursorX: p.X, CursorY: p.Y, PrimaryReleased: true}, now)
 	}
 	click(squarePaneEye)
@@ -136,6 +137,7 @@ func TestSquarePanePickerKeepsTheOnlyMember(t *testing.T) {
 	a := paneSquareApp(t, town)
 	now := time.Unix(1_700_000_000, 0)
 	for _, p := range []image.Point{squarePanePrevious, squarePaneNext} {
+		a.stepTownAt(appInput{CursorX: p.X, CursorY: p.Y, PrimaryPressed: true}, now)
 		a.stepTownAt(appInput{CursorX: p.X, CursorY: p.Y, PrimaryReleased: true}, now)
 	}
 	if len(town.corners) != 0 {
@@ -144,6 +146,7 @@ func TestSquarePanePickerKeepsTheOnlyMember(t *testing.T) {
 	two := paneSquareTown(2, true)
 	a = paneSquareApp(t, two)
 	for _, p := range []image.Point{squarePanePrevious, squarePaneNext, squarePaneTopLeft} {
+		a.stepTownAt(appInput{CursorX: p.X, CursorY: p.Y, PrimaryPressed: true}, now)
 		a.stepTownAt(appInput{CursorX: p.X, CursorY: p.Y, PrimaryReleased: true}, now)
 	}
 	want := []CharacterPaneCorner{CharacterPanePrev, CharacterPaneNext, CharacterPaneBook}

@@ -99,6 +99,28 @@ func barStep(s scrollSpec, req barRequest, visible int) (step int, ok bool) {
 	return 0, false
 }
 
+// textTop is the first line a tick's keys or wheel leave a scrolled text at:
+// the arrows step a line, Page Up and Page Down a page of visible lines, Home
+// and End go to the ends, and the wheel turns when no key acts. most is the
+// last first line. Every window that shows a text asks it.
+func textTop(s scrollSpec, in appInput, top, visible, most int) int {
+	switch {
+	case in.Up || in.Down:
+		top += s.KeyStep(in.Up, in.Down)
+	case in.PageUp:
+		top -= s.PageUp(visible)
+	case in.PageDown:
+		top += s.PageDown(visible)
+	case in.Home:
+		top = 0
+	case in.End:
+		top = most
+	default:
+		top += s.WheelStep(in)
+	}
+	return max(0, min(top, most))
+}
+
 // listKey is the shared list's four focused keys (MENU-120). Page Up first
 // selects the top row, then a page above it; Page Down first selects the last
 // visible row, then a page below it. It reports whether a key acted.

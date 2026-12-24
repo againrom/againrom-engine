@@ -164,6 +164,7 @@ func TestTownSquareRasterMaskClicksChooseTheSameDoorIndexAsTheGrid(t *testing.T)
 	now := time.Unix(1_700_000_000, 0)
 
 	click := func(p image.Point) {
+		a.stepTownAt(appInput{CursorX: p.X, CursorY: p.Y, PrimaryPressed: true}, now)
 		a.stepTownAt(appInput{CursorX: p.X, CursorY: p.Y, PrimaryReleased: true}, now)
 	}
 	click(image.Pt(20, 20)) // shop
@@ -172,6 +173,36 @@ func TestTownSquareRasterMaskClicksChooseTheSameDoorIndexAsTheGrid(t *testing.T)
 	want := []int{1, 0}
 	if !reflect.DeepEqual(town.chosen, want) {
 		t.Fatalf("chosen = %v, want %v", town.chosen, want)
+	}
+}
+
+// The release is judged by its own press: one that began on empty ground or on
+// another door opens nothing, and the next whole click still does.
+func TestTownSquareReleaseNeedsItsOwnPress(t *testing.T) {
+	town := &fakeSquareArtTown{scene: synthTownSquareScene()}
+	a := newTestApp(t, appRows(3), okLoader(t))
+	a.SetTown(town)
+	if !a.flow.showTown("") {
+		t.Fatal("showTown refused the art-backed square")
+	}
+	now := time.Unix(1_700_000_000, 0)
+	press := func(x, y int) { a.stepTownAt(appInput{CursorX: x, CursorY: y, PrimaryPressed: true}, now) }
+	release := func(x, y int) { a.stepTownAt(appInput{CursorX: x, CursorY: y, PrimaryReleased: true}, now) }
+
+	press(300, 200) // empty ground
+	release(20, 20)
+	press(10, 10) // the tavern's door
+	release(20, 20)
+	press(20, 20)
+	release(300, 200)
+	release(50, 50) // the statue, with no press
+	if len(town.chosen) != 0 || a.flow.screen != ScreenTown {
+		t.Fatalf("chosen = %v on screen %v, want none on the town", town.chosen, a.flow.screen)
+	}
+	press(20, 20)
+	release(20, 20)
+	if !reflect.DeepEqual(town.chosen, []int{1}) {
+		t.Fatalf("chosen = %v, want [1]", town.chosen)
 	}
 }
 
@@ -186,6 +217,7 @@ func TestTownSquareGateClickEntersThroughChoose(t *testing.T) {
 	}
 	now := time.Unix(1_700_000_000, 0)
 
+	a.stepTownAt(appInput{CursorX: 40, CursorY: 40, PrimaryPressed: true}, now)
 	a.stepTownAt(appInput{CursorX: 40, CursorY: 40, PrimaryReleased: true}, now)
 
 	if !reflect.DeepEqual(town.chosen, []int{3}) {
@@ -204,6 +236,7 @@ func TestTownSquareStatueClickOpensTheMiniMenu(t *testing.T) {
 	}
 	now := time.Unix(1_700_000_000, 0)
 
+	a.stepTownAt(appInput{CursorX: 50, CursorY: 50, PrimaryPressed: true}, now)
 	a.stepTownAt(appInput{CursorX: 50, CursorY: 50, PrimaryReleased: true}, now)
 
 	if a.flow.screen != ScreenGameMenu {

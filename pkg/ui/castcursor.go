@@ -32,8 +32,8 @@ func (v *Viewer) spellAim(id uint32) spellAim {
 }
 
 // castCursorAt is the cursor an armed spell answers over the game area, and
-// false where the ordinary cursor stands. Where the cell fails castSightAt,
-// every cast arm answers move (MENU-CAST-153, R2-ENGINE-1190).
+// false where the ordinary cursor stands. Where castSightAt fails, off the map
+// too, every cast arm answers move (MENU-CAST-153, R2-ENGINE-1190).
 // Otherwise an item cast answers everywhere, one that wants a unit over a unit
 // alone (AI-1625), and an area spell answers everywhere; a target spell
 // over a unit the party sees; a self spell over a selected unit that holds it.
@@ -125,10 +125,10 @@ func (v *Viewer) castKeyCursor(x, y int) (string, bool) {
 }
 
 // castSightAt reports whether the ground cell under a frame point takes a
-// cast. A point that names no cell is not gated.
+// cast, as the release asks it: a point that names no cell takes none.
 func (v *Viewer) castSightAt(x, y int) bool {
 	col, row, inside := v.groundCellAt(float64(x), float64(y))
-	return !inside || v.cellInSight(col, row)
+	return inside && v.cellInSight(col, row)
 }
 
 // castVictimAt is the unit decide would name for a cast click, less a unit the

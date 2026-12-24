@@ -225,10 +225,10 @@ func (a *App) stepEnding(in appInput) {
 	if in.Up {
 		f.endingFocus = (f.endingFocus + len(buttons) - 1) % len(buttons)
 	}
-	if wheeled(in) {
-		rows, count := f.endingRows()
-		f.endingTop = min(max(0, len(rows)-count), max(0, f.endingTop+endingList.WheelStep(in)))
-	}
+	rows, count := f.endingRows()
+	keys := in
+	keys.Up, keys.Down = false, false // the arrows move the button focus
+	f.endingTop = textTop(endingList, keys, f.endingTop, count, max(0, len(rows)-count))
 	if in.Enter {
 		f.endingActivate(f.endingFocus)
 		return

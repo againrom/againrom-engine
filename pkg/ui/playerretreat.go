@@ -11,10 +11,7 @@ func (v *Viewer) issuePlayerRetreat() {
 		!commandPanelActive(v.sel, v.entities, v.localOwner) {
 		return
 	}
-	v.armed, v.attackHeld, v.selectedSpell = false, false, 0
-	v.clearArmedCast()
-	v.aimed = commandNone
-	v.cmdOverlayHidden = false
+	v.dropArmedOrder()
 	if v.playerRetreatSink != nil {
 		ids := v.marked()
 		v.playerRetreatSink(ids[:min(253, len(ids))])

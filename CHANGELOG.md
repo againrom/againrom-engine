@@ -63,6 +63,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The downloads are much smaller: almtool no longer carries its own copy of the game program.
 - [BASE] The health of a hero, the prices of a shop and every other number of the rules are now computed alike on Windows, Linux and macOS, on Intel and on Apple processors, so that a network game between them stays one game. Before, a Mac with an Apple processor could differ in the last digit.
 - [BASE] A game is saved also when a hero wears a staff or another weapon whose spell the game does not know, as one from a mod or a map can be. The weapon stays, without a spell. Before, the save was refused.
+- [BASE] In town, a door, a button or a corner of the hero's pane now acts only when you press and let go over it. Before, letting go there opened it even if you had pressed elsewhere.
+- [BASE] Page Up, Page Down, Home and End now scroll the text of the objectives window, of a mod's page, of the question on the Save page and of the ending too, as they do in other windows.
+- [BASE] With a spell chosen, the pointer past the edge of the map no longer promises a cast that a click there does not make.
+- [BASE] A Close button of a mission tip that you were holding down is let go when the game loses focus or you press Escape. Before, it stayed pressed and the next release closed the tip.
+- [BASE] When you choose a scroll in the pack, the command panel always lights Cast. Before, it could stay dark after a press beside its buttons.
 
 ### For map makers and modders
 

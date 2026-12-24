@@ -34,7 +34,7 @@ func (v *Viewer) ArmItemCast(owner uint32, index int, spell uint32, key string) 
 	if v.itemCastSink == nil || !v.itemCastOwnerPresent(present, owner) || index < 0 || spell == 0 {
 		return false
 	}
-	v.armed, v.selectedSpell, v.aimed = false, 0, commandNone
+	v.dropArmedOrder()
 	v.armScrollCast(&itemCastSelection{owner: owner, index: index, spell: spell, key: key})
 	return true
 }
@@ -56,14 +56,12 @@ func (v *Viewer) pressBookScroll(spell uint32, s BookItemCast) {
 				return
 			}
 		}
-		v.armed, v.selectedSpell, v.aimed = false, 0, commandNone
+		v.dropArmedOrder()
 		v.armScrollCast(&itemCastSelection{owner: v.spellbookOwner, index: s.Index, spell: spell, key: s.Key, fromBook: true, units: append([]BookItemCastUnit(nil), s.Units...)})
-		v.cmdOverlayHidden = false
 		return
 	}
 	if v.ArmItemCast(v.spellbookOwner, s.Index, spell, s.Key) {
 		v.itemCast.fromBook = true
-		v.cmdOverlayHidden = false
 	}
 }
 
@@ -143,13 +141,10 @@ func (v *Viewer) releaseItemCast(x, y int) {
 		}
 		targets = []BookItemCastUnit{{Owner: c.owner, Index: c.index, Key: c.key}}
 	}
-	col, row, inside := v.groundCellAt(float64(x), float64(y))
-	if !inside {
+	if !v.castSightAt(x, y) {
 		return
 	}
-	if !v.cellInSight(col, row) {
-		return
-	}
+	col, row, _ := v.groundCellAt(float64(x), float64(y))
 	_, hit, hasHit := v.hoverMask(x, y)
 	for _, u := range targets {
 		v.itemCastSink(u.Owner, u.Index, u.Key, hit, col, row, !hasHit)
