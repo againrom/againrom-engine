@@ -118,6 +118,7 @@ func (w *World) runStepPass(p stepPass, r *stepRun) {
 	case passCommands:
 		r.claimed = unionOfClaims(r.claimed, w.applyCommands(r.cmds, r.obs))
 	case passScriptCasts:
+		w.walk.waits = true
 		w.landScriptCasts(r.dueMarked, r.obs)
 	case passBuildingCasts:
 		// The building casts join behind the release of the pending ones, so

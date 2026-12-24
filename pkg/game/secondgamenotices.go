@@ -107,7 +107,7 @@ func (mw *mapWorld) acceptMissionMessages(messages []int32, source missionMessag
 		if (p.immediate || event == ReservedMessageNumber) && mw.applyMissionMessage(event) {
 			continue
 		}
-		if !dropped {
+		if !dropped && !mw.openAbovePage(event) {
 			m.pendingMessages = append(m.pendingMessages, event)
 		}
 	}
@@ -146,6 +146,20 @@ func (mw *mapWorld) applyMissionMessage(event int32) bool {
 
 func (mw *mapWorld) recordMissionOutcome(outcome sim.Outcome, cause lossCause) {
 	mw.latchOutcome(outcome, cause)
+}
+
+// openAbovePage shows a message that comes under an open Shop or Inn page above
+// it at once. One that comes under a box over the page waits until the page is
+// left (R2-ENGINE-6261, MISSION-241).
+func (mw *mapWorld) openAbovePage(event int32) bool {
+	m := mw.mission
+	if !mw.shop.open || m.open || m.announced && !m.outcomeShown || mw.visit.boxOpen() || !mw.openDialogue(int(event)) {
+		return false
+	}
+	if mw.visit != nil {
+		mw.visit.screen.talkWindow.Open(false)
+	}
+	return true
 }
 
 type missionMessageStage uint8
@@ -218,7 +232,7 @@ func (mw *mapWorld) settleNotices(stage missionMessageStage) {
 		return
 	}
 	if mw.shop.open {
-		// Under a Shop or Inn page a message waits; an outcome closes the page.
+		// A message still queued waits for the page's end; an outcome closes the page.
 		if !m.announced || m.outcomeShown {
 			return
 		}

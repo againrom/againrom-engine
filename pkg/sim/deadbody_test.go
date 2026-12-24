@@ -165,6 +165,44 @@ func TestScriptReachesTheBagOfADepartedBody(t *testing.T) {
 	if got := w.DeadBodies()[0]; w.scriptUnitHolds(3, code) || !reflect.DeepEqual(got.Carried, before.Carried) || !reflect.DeepEqual(got.Worn, before.Worn) {
 		t.Fatalf("body after the takes %+v, want %+v", got, before)
 	}
+
+	// Actions 11 and 28 move goods between the body and a unit, and action 20
+	// drops the bag on the body's cell.
+	const unit = EntityID(8)
+	move := func(op int32, from, to EntityID) {
+		w.runInstant(ScriptInstant{Op: op, HasUnit: true, Unit: from, HasUnit2: true, Unit2: to, HasItem: true, Item: 0x1234})
+	}
+	codes := func(c []ItemStack) (out []uint16) {
+		for _, st := range c {
+			out = append(out, st.Code)
+		}
+		return out
+	}
+	want := func(step string, body, held, sack []uint16) {
+		t.Helper()
+		stacks, _ := w.CarriedStacks(unit)
+		bag, _ := w.scriptBag(3)
+		var ground []uint16
+		if at := w.savedGroundIndex(4, 4); at >= 0 {
+			ground = w.sacks[at].Items
+		}
+		if !slices.Equal(codes(bag.Carried), body) || !slices.Equal(codes(stacks), held) || !slices.Equal(ground, sack) {
+			t.Fatalf("%s: body %x, unit %x, sack %x, want %x, %x, %x", step, codes(bag.Carried), codes(stacks), ground, body, held, sack)
+		}
+		if _, err := w.MarshalBinary(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	move(ScriptInstantMoveItem, 3, unit)
+	want("one item to the unit", []uint16{0x1235}, []uint16{0x1234}, nil)
+	move(ScriptInstantMoveItem, unit, 3)
+	want("the item back", []uint16{0x1235, 0x1234}, nil, nil)
+	move(ScriptInstantGiveAll, 3, unit)
+	want("the bag to the unit", nil, []uint16{0x1235, 0x1234}, nil)
+	move(ScriptInstantGiveAll, unit, 3)
+	want("the bag back", []uint16{0x1235, 0x1234}, nil, nil)
+	w.runInstant(ScriptInstant{Op: ScriptInstantDropAll, HasUnit: true, Unit: 3})
+	want("the bag dropped", nil, nil, []uint16{0x1235, 0x1234})
 }
 
 // One dead body item moves the digest, beyond SAV bytes.

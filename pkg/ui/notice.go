@@ -859,6 +859,16 @@ func (v *Viewer) PageDialogue(d Dialogue) {
 	v.noticeHUD.pic = nil
 }
 
+// ShownDialogue is the open dialogue's page, for a page that shows it above
+// itself; false without one to draw.
+func (v *Viewer) ShownDialogue() (Dialogue, bool) {
+	if v == nil || !v.NoticeOpen() || !v.noticeKind.row().dialogue {
+		return Dialogue{}, false
+	}
+	return Dialogue{Text: v.notice, Portrait: v.noticePortrait, Speaks: v.noticeFace != nil, Face: v.noticeFace,
+		FaceWindow: v.noticeFaceWindow, Replies: v.noticeReplies, RepliesOff: v.noticeReplyOff}, true
+}
+
 // SetDialogueReplyLit lights reply i (from 1) of the open page, the one the
 // pointer is over or the keys moved to; 0 lights none.
 func (v *Viewer) SetDialogueReplyLit(i int) {

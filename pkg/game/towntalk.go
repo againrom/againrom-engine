@@ -136,6 +136,25 @@ type townTalkSeat struct {
 	// after another; standIn speaks for a record of the install's text.
 	route   *talkWalk
 	standIn speakerStandIn
+	// above is the mission whose dialogue the window shows over a visit's page,
+	// nil in a town.
+	above *mapWorld
+}
+
+// missionTalk is the mission's open dialogue over a visit's page.
+func (s *townTalkSeat) missionTalk() (ui.Dialogue, bool) {
+	if s.above == nil {
+		return ui.Dialogue{}, false
+	}
+	return s.above.view.ShownDialogue()
+}
+
+// answerMission gives the mission's dialogue the player's answer.
+func (s *townTalkSeat) answerMission(action ui.NoticeAction) ui.TownAction {
+	return s.talkWindow.Advance(func() bool {
+		s.above.advanceNotice(action)
+		return true
+	})
 }
 
 func (s *townTalkSeat) bindTalk(host townTalkHost) { s.talkHost = host }
@@ -166,6 +185,10 @@ func (s *townTalkSeat) view() ui.TownTalkView {
 		return ui.TownTalkView{}
 	}
 	p := s.talkHost.talkProfile()
+	if d, ok := s.missionTalk(); ok {
+		return ui.TownTalkView{Profile: ui.TownTalkProfile{NeedsFont: true, ExposesFrame: true}, Open: true, Art: s.talkHost.talkArt(),
+			Page: ui.TownTalkPage{Text: d.Text, Face: d.Face, FaceWindow: d.FaceWindow, Portrait: d.Portrait, Replies: d.Replies, RepliesOff: d.RepliesOff}}
+	}
 	if !s.talkHost.talkOpen() || !s.dialogue.shown && !p.openBeforePart {
 		return ui.TownTalkView{Profile: p.window}
 	}
@@ -220,6 +243,9 @@ func (s *townTalkSeat) showTalkPart() bool {
 // ChooseTownReply is the player's pick of reply k (from 1) of the open page;
 // a greyed reply is not choosable.
 func (s *townTalkSeat) ChooseTownReply(k int) ui.TownAction {
+	if _, ok := s.missionTalk(); ok && k >= 1 && k <= len(replyActions) {
+		return s.answerMission(replyActions[k-1])
+	}
 	if s.talkHost == nil || !s.route.offers(k) {
 		return ui.TownAction{}
 	}
@@ -239,7 +265,12 @@ func (s *townTalkSeat) MarkTownReply(lit, held int) { s.talkWindow.MarkReply(lit
 
 func (s *townTalkSeat) TownDialogueRevision() uint64 { return s.talkWindow.Revision() }
 
-func (s *townTalkSeat) TakeMusicTune() (int, bool) { return s.dialogue.TakeMusicTune() }
+func (s *townTalkSeat) TakeMusicTune() (int, bool) {
+	if s.above != nil {
+		return s.above.view.TakeMusicTune()
+	}
+	return s.dialogue.TakeMusicTune()
+}
 
 func (s *townTalkSeat) TownDialogueButtonState() ui.DialogueButtonState {
 	return s.talkWindow.ButtonState()
@@ -266,6 +297,9 @@ func (s *townTalkSeat) TownDialogueButton() (image.Rectangle, bool) {
 // AdvanceTownDialogue is the one answer to Enter, Escape and a click on the
 // button: the page turn, which on the last page ends the conversation.
 func (s *townTalkSeat) AdvanceTownDialogue() ui.TownAction {
+	if _, ok := s.missionTalk(); ok {
+		return s.answerMission(ui.NoticeAdvance)
+	}
 	return s.talkWindow.Advance(s.turnTownTalk)
 }
 

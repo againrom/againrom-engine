@@ -257,6 +257,9 @@ func (w *World) rom2CellEffect(key uint16, layer int32) bool {
 // and that unit joins V's bag, merged as a pickup merges
 // (TRIG-XFERITEM-039, R2-ENGINE-1699). A refusal leaves both bags as they were.
 func (w *World) moveScriptItem(in ScriptInstant) {
+	if w.moveBodyGoods(in, false) {
+		return
+	}
 	gi, ok := w.scriptItemHolder(in)
 	if !ok || !in.HasUnit2 {
 		return

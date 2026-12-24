@@ -86,6 +86,10 @@ func (e *Entity) setCurrentHealth(value int32) {
 		value = undyingHealthFloor
 	}
 	e.HP = value
+	if e.CheatKilled && e.Alive() {
+		// Raised before its fall began.
+		e.CheatKilled = false
+	}
 	if e.ActorLoad.Source.Class != 0 {
 		e.ActorLoad.Source.SetNumber(NumberHealth, value)
 	}

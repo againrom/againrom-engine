@@ -1090,15 +1090,19 @@ func (w *World) fallScriptHealth(i int) {
 	}
 }
 
-// clearFelled clears actions and starts the dying count once. The transition
-// clears every action representation before any save or hash can observe
-// residue.
+// clearFelled falls unit i when it is not alive: its actions end and its dying
+// count starts, once. A unit another one fells keeps both until its own step
+// and holds the pending-fall marker, which the plane and the saves read.
 func (w *World) clearFelled(i int) {
 	if !w.entities[i].Alive() {
+		if w.fallWaits(i) {
+			w.entities[i].deferFall()
+			w.syncFootprint(i)
+			w.clearInvalidTargetReferences(w.entities[i].ID)
+			return
+		}
 		w.clearFelledActions(i)
-		// The death itself: the stage, its dwell and the halved defence. It is
-		// here and not in the body's own step because the occupancy plane is read
-		// before that, and a body with no stage would read as free ground.
+		// The death itself: the stage, its dwell and the halved defence.
 		if w.entities[i].Decay == DecayNone {
 			if m := w.motionFor(w.entities[i].ID); m != nil {
 				cell := uint16(uint8(w.entities[i].X)) | uint16(uint8(w.entities[i].Y))<<8

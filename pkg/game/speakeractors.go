@@ -330,6 +330,8 @@ type speakerWorld struct {
 	// key is the runtime id the live-actor map holds a unit under; nil takes
 	// the entity id.
 	key func(sim.EntityID) uint32
+	// place is where a unit stands in the order the units entered the map.
+	place map[sim.EntityID]int
 	// drawn is the figure a unit is drawn in now, given its own.
 	drawn func(sim.EntityID, figureID) figureID
 	// units are the units of the map a mod's record can be bound to.
@@ -347,7 +349,7 @@ func newSpeakerCast(party []mapload.PartyMember, w *speakerWorld) speakerCast {
 	c.playerDir, c.hasPlayer = playerDirection(party)
 	if w != nil {
 		c.mapOrder = true
-		c.actors, c.alive, c.key, c.worn, c.drawn, c.units, c.picture = w.actors, w.alive, w.key, w.worn, w.drawn, w.units, w.picture
+		c.actors, c.alive, c.key, c.place, c.worn, c.drawn, c.units, c.picture = w.actors, w.alive, w.key, w.place, w.worn, w.drawn, w.units, w.picture
 		if w.hero.Absent {
 			c.playerDir, c.hasPlayer = w.hero.Dir, true
 			// The party leaves the player's character out, so no live actor is
@@ -387,6 +389,7 @@ type speakerCast struct {
 	// speakerWorld's.
 	mapOrder bool
 	key      func(sim.EntityID) uint32
+	place    map[sim.EntityID]int
 
 	// worn is what the world says a candidate is wearing right now.
 	worn func(sim.EntityID) data.Equipment
@@ -454,13 +457,18 @@ func (c speakerCast) resolve(rec data.NPCFace) (speakerActor, bool) {
 	return first, found
 }
 
-// before reports whether the lookup meets unit a before unit b, each under
-// its runtime id (MOVE-ID-016).
+// before reports whether the original's lookup meets unit a before unit b, each
+// under its runtime id (MOVE-ID-016). In one bucket the one that entered the map
+// later is first, where both are on it.
 func (c speakerCast) before(a, b sim.EntityID) bool {
-	if c.key == nil {
-		return speakerBefore(uint32(a), uint32(b))
+	ka, kb := uint32(a), uint32(b)
+	if c.key != nil {
+		ka, kb = c.key(a), c.key(b)
 	}
-	return speakerBefore(c.key(a), c.key(b))
+	if pa, pb := c.place[a], c.place[b]; pa != 0 && pb != 0 && ka/16%17 == kb/16%17 {
+		return pa > pb
+	}
+	return speakerBefore(ka, kb)
 }
 
 // speakerBefore reports whether the original's lookup meets key a before b:
@@ -469,6 +477,16 @@ func (c speakerCast) before(a, b sim.EntityID) bool {
 func speakerBefore(a, b uint32) bool {
 	ba, bb := a/16%17, b/16%17
 	return ba < bb || ba == bb && a > b
+}
+
+// entryPlaces is each unit's place, from 1, in the World's list, which a unit
+// joins at its tail as it enters the map and a LOAD builds from the file.
+func (mw *mapWorld) entryPlaces() map[sim.EntityID]int {
+	at := make(map[sim.EntityID]int)
+	for i, id := range mw.world.ActorTraversal() {
+		at[id] = i + 1
+	}
+	return at
 }
 
 // speakerKey is unit id's runtime id, or the entity id of a unit that has

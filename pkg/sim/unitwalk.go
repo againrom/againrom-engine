@@ -39,11 +39,22 @@ type unitRun struct {
 	pickedUp, held, released, still, done bool
 }
 
-// unitWalk is the World's transient note of a running walk: the units linked
-// to the list since the current unit began.
+// unitWalk is the World's transient note of a running walk: the unit whose step
+// runs and the units linked to the list since it began.
 type unitWalk struct {
 	on     bool
+	unit   EntityID
 	linked []EntityID
+	// waits says a unit felled now falls in its own step, though the walk has
+	// not begun.
+	waits bool
+}
+
+// fallWaits reports a unit another one felled, whose fall is its own step's
+// (AI-1658, R2-ENGINE-6233).
+func (w *World) fallWaits(i int) bool {
+	e := &w.entities[i]
+	return e.Decay == DecayNone && (w.walk.waits || w.walk.on && w.walk.unit != e.ID) && w.inWalk(e.ID)
 }
 
 // walkUnits runs every unit of the world list whole before the next, in the
@@ -60,6 +71,7 @@ func (w *World) walkUnits(r *stepRun) {
 	w.walk = unitWalk{on: true}
 	defer func() { w.walk = unitWalk{} }()
 	for n := 0; n < len(run); n++ {
+		w.walk.unit = run[n]
 		last := !slices.ContainsFunc(run[n+1:], w.inWalk)
 		w.stepUnit(run[n], scratch, r)
 		linked := w.walk.linked

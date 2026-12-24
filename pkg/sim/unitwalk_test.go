@@ -36,6 +36,40 @@ func TestTwoUnitsStrikeInOneStepInTheOrderOfTheList(t *testing.T) {
 	}
 }
 
+// A unit felled by one behind it in the list falls in its own next step: until
+// then it keeps its order and its whole defence, holds its cell and loads as it
+// was saved (AI-1658, R2-ENGINE-6233).
+func TestAFelledUnitFallsInItsOwnStep(t *testing.T) {
+	for _, second := range []bool{false, true} {
+		victim := engFighter(1, 2, 5, 5)
+		victim.Defence, victim.DyingTime = 40, 5
+		w := engWorld(t, engRel(t, [3]uint32{2, 3, 1}, [3]uint32{3, 2, 1}), victim, engFighter(2, 3, 6, 5))
+		if second {
+			asSecondGame(t, w)
+		}
+		w.actorTraversal = []EntityID{1, 2}
+		for i := range w.entities {
+			if !w.attachAttack(i, 3-w.entities[i].ID, AttackTargetUnit, false) {
+				t.Fatal("the attack was not admitted")
+			}
+		}
+		w.entities[0].HP = 1
+		w.entities[1].AttackPhase, w.entities[1].AttackCountdown, w.entities[1].AlwaysHits = AttackCharging, 1, true
+		Step(w, nil)
+		e := spAt(t, w, 1)
+		if e.Alive() || e.Decay != DecayNone || e.Defence != 40 || !e.HasAttackTarget || !counted(&e) {
+			t.Fatalf("second %v: before its own step the body has stage %d, defence %d, order %v", second, e.Decay, e.Defence, e.HasAttackTarget)
+		}
+		if c := cloneWorld(t, w); c.Hash() != w.Hash() {
+			t.Fatalf("second %v: the body without its mark loads as another World", second)
+		}
+		Step(w, nil)
+		if e = spAt(t, w, 1); e.Decay != DecayFallen || e.Dwell != 4 || e.Defence != 20 || e.HasAttackTarget {
+			t.Fatalf("second %v: after its own step stage %d, dwell %d, defence %d, order %v", second, e.Decay, e.Dwell, e.Defence, e.HasAttackTarget)
+		}
+	}
+}
+
 // A machine that runs a fight and one that loads it at each point of interest
 // hold the same World at every step: a blow fells unit 3, its body is torn
 // down and paid for, and the last unit of the list raises it.

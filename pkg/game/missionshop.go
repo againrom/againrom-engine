@@ -162,6 +162,11 @@ func (v *missionShopVisit) alive(id sim.EntityID) bool {
 	return ok && e.Alive()
 }
 
+// boxOpen reports a box of the page's own over it: About quest or a talk.
+func (v *missionShopVisit) boxOpen() bool {
+	return v != nil && (v.about != "" || v.screen.talkOpen())
+}
+
 func (v *missionShopVisit) heroAlive() bool { return v != nil && v.alive(v.hero) }
 
 type visitRule struct {
@@ -293,6 +298,8 @@ func (t *townScreen) OpenMissionShop() bool {
 		}
 	}
 	t.visit, t.sess = v, &n
+	t.bindTalk(t)
+	t.above = mw
 	if v.page != nil {
 		// The page's scenes are the visit's own; the town's come back at its
 		// end.

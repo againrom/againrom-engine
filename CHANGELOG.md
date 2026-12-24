@@ -19,6 +19,8 @@ modder or developer can notice gets no entry.
 
 ### For players
 
+- [BASE] A message of the mission that comes while your hero is in a shop or an inn on the map now shows at once above the page, as in the original. Before, it waited until you left.
+- [BASE] A unit struck down keeps its armour until its own turn comes, so a second blow in the same moment meets the whole of it, as in the original.
 - [ROM2] On a network map the monsters your hero killed in earlier games count from the start, so their cards are open at once. Before, every map began with the cards closed.
 - [BASE] P with no sack in reach now stops the hero where he is, as in the original second game. Before, he walked on.
 - [ROM2] With an attack spell chosen in the book, a click on a companion or a neutral unit now selects him, as in the original. Before, the mage walked up to him.

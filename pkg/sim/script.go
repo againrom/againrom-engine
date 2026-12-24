@@ -1933,6 +1933,9 @@ var sharedInstantOps = map[int32]instantArm{
 		if !in.HasUnit || !in.HasUnit2 {
 			return
 		}
+		if w.moveBodyGoods(in, true) {
+			return
+		}
 		gi := indexOfEntity(w.entities, in.Unit)
 		ri := indexOfEntity(w.entities, in.Unit2)
 		if gi < 0 || ri < 0 || gi == ri || !w.hasActorContainer(ri) {
@@ -2183,6 +2186,10 @@ var sharedInstantOps = map[int32]instantArm{
 		if !in.HasUnit {
 			return
 		}
+		if b, body := w.scriptBag(in.Unit); body {
+			w.dropBodyBag(b)
+			return
+		}
 		if i := indexOfEntity(w.entities, in.Unit); i >= 0 {
 			w.dropAll(i)
 		}
@@ -2304,9 +2311,6 @@ func (w *World) storeUnitHealthWord(i int, value int32) int32 {
 	previous := *e
 	e.setCurrentHealth(value)
 	w.reportHealthLoss(previous, i)
-	if e.Alive() {
-		e.CheatKilled = false
-	}
 	return before
 }
 

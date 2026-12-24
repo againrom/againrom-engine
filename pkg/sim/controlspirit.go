@@ -203,6 +203,10 @@ func (w *World) endKilledFall(i int) bool {
 	if _, ok := w.NextEntityID(); !ok {
 		return false
 	}
+	walk := w.walk
+	w.walk.unit, w.walk.waits = e.ID, false
+	w.clearFelled(i)
+	w.walk = walk
 	w.entities[i].setCurrentHealth(freshBodyHP)
 	w.entities[i].Dwell = 0
 	if w.entities[i].readyForTeardown() {

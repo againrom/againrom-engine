@@ -85,8 +85,9 @@ func TestNetworkMapRunsOnWhileAHeroTradesInAShop(t *testing.T) {
 }
 
 // On a session's map played alone the page follows the running world: gold
-// that comes meanwhile stays after the page closes, a mission message waits
-// for the close, and the mission's outcome closes the page and shows.
+// that comes meanwhile stays after the page closes, a queued mission message
+// waits for the close, one that comes shows above the page, and the mission's
+// outcome closes the page and shows.
 func TestSessionPageFollowsTheRunningWorldAndClosesForTheOutcome(t *testing.T) {
 	for _, c := range visitCases() {
 		t.Run(c.name, func(t *testing.T) {
@@ -121,6 +122,21 @@ func TestSessionPageFollowsTheRunningWorldAndClosesForTheOutcome(t *testing.T) {
 			}
 			if _, _, open := v.f.LiveNotice(); open || len(mw.mission.pendingMessages) != 1 {
 				t.Fatalf("notice open %v under the page, messages %v", open, mw.mission.pendingMessages)
+			}
+			mw.mission.number = 10
+			event := eventTextSource.at(mw.mission.number, 8)
+			mw.mission.src = mapSource{event.path: []byte("<part=1>\r\nWolves!\r\n<part=2>\r\nRun!\r\n")}
+			mw.acceptMissionMessages([]int32{8, 9}, mw.mission.messagePolicy().source)
+			for _, page := range []string{"Wolves!", "Run!"} {
+				d, open := mw.view.ShownDialogue()
+				if _, shown := s.TownDialogue(); !open || !shown || !strings.Contains(d.Text, page) || !strings.Contains(s.view().Page.Text, page) {
+					t.Fatalf("the page shows no %q above itself: open %v, text %q", page, open, d.Text)
+				}
+				frames(v, 2)
+				sessionKey(t, v.app, "enter")
+			}
+			if _, _, open := v.f.LiveNotice(); open || !s.MissionShopOpen() || !slices.Equal(mw.mission.pendingMessages, []int32{7, 9}) {
+				t.Fatalf("after the message: notice %v, page %v, messages %v", open, s.MissionShopOpen(), mw.mission.pendingMessages)
 			}
 			sessionKey(t, v.app, "escape")
 			frames(v, 3)
