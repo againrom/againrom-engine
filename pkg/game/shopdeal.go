@@ -1,5 +1,7 @@
 package game
 
+import "againrom/pkg/intmath"
+
 // The one deal core both games' shops trade through: four shelves of stock
 // and the table the shop's items and the customer's items are put on. What
 // differs between two shops is data, a shopRules value: the table's places,
@@ -224,11 +226,15 @@ func (d *shopDeal[T, S]) sellTotal(r shopRules[T, S]) int64 {
 	return total
 }
 
-// shopSellCredit is one place's sale credit: 32-bit imul(q, P) * 0.5 + 0.5
-// truncated to its low 32 bits (SHOP-263, R2-ENGINE-4298).
+// saleSum is sum, a sale's payout or the purse, with credit added: it stops at
+// the 32-bit ends, where the original turns it negative (DIV-7386). There is
+// no other compare, so it goes below 0 (SHOP-263, R2-ENGINE-4298).
+func saleSum(sum, credit int64) int64 { return int64(intmath.Clamp32(sum + credit)) }
+
+// shopSellCredit is one place's sale credit, trunc(q x P x 0.5 + 0.5) of the
+// whole product.
 func shopSellCredit[T any, S ~int](r shopRules[T, S], item T) int64 {
-	prod := int32(uint32(uint16(r.count(item))) * uint32(int32(r.price(item))))
-	return int64(int32(int64(float64(prod)*0.5 + 0.5)))
+	return (r.count(item)*r.price(item) + 1) / 2
 }
 
 // sellPayout is what a sale credits: trunc(quantity x price / 2 + 1/2) a
@@ -237,7 +243,7 @@ func (d *shopDeal[T, S]) sellPayout(r shopRules[T, S]) int64 {
 	var total int64
 	for _, place := range d.table {
 		if r.sold(place) {
-			total = int64(int32(total + shopSellCredit(r, place.ShopItem)))
+			total = saleSum(total, shopSellCredit(r, place.ShopItem))
 		}
 	}
 	return total
@@ -297,7 +303,7 @@ func (d *shopDeal[T, S]) sell(r shopRules[T, S]) (paid int64, ok bool) {
 			kept = append(kept, place)
 			continue
 		}
-		paid = int64(int32(paid + shopSellCredit(r, place.ShopItem)))
+		paid = saleSum(paid, shopSellCredit(r, place.ShopItem))
 		if r.unshelved == nil || !r.unshelved(place.ShopItem) {
 			d.returnToShelf(r, r.shelve(place.ShopItem), place.ShopItem)
 		}

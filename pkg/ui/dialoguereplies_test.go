@@ -129,13 +129,14 @@ func TestReplyPointerLightsTheRowUnderIt(t *testing.T) {
 	}
 }
 
-func TestReplyEscapeDoesNothing(t *testing.T) {
+// The talk behind the page refuses the step unless no reply can end it.
+func TestReplyEscapeAsksTheTalk(t *testing.T) {
 	a, seam := replyApp(t, replyTexts(2))
 	if err := a.HeadlessKey("escape"); err != nil {
 		t.Fatal(err)
 	}
-	if len(seam.actions) != 0 || !seam.v.NoticeOpen() || seam.v.NoticeReplyCount() != 2 {
-		t.Errorf("Escape: actions %v, open %v, rows %d", seam.actions, seam.v.NoticeOpen(), seam.v.NoticeReplyCount())
+	if want := []NoticeAction{NoticeAdvance}; !reflect.DeepEqual(seam.actions, want) {
+		t.Errorf("Escape: actions %v, want %v", seam.actions, want)
 	}
 }
 

@@ -170,6 +170,10 @@ func (c *StructureClass) Timeline() []int { return expandTrack(c.AnimTime, c.Ani
 // wind-up offset, which the selector reads on every walking frame.
 func phaseCount(v int32) int { return max(int(v), 0) }
 
+// MaxTrackTicks is where a track is cut: it holds one entry a tick, and a wrong
+// time of a mod would take all memory.
+const MaxTrackTicks = 1 << 20
+
 // expandTrack is the run-length rule: Frame[i] appended Time[i] times — an
 // entry whose Time <= 0 appends nothing but still consumes its round — both
 // heads dropped each round, ending when either side empties. Order and
@@ -179,7 +183,7 @@ func phaseCount(v int32) int { return max(int(v), 0) }
 func expandTrack(times, frames []int32) []int {
 	var track []int
 	for i := 0; i < min(len(times), len(frames)); i++ {
-		for t := int32(0); t < times[i]; t++ {
+		for t := int32(0); t < times[i] && len(track) < MaxTrackTicks; t++ {
 			track = append(track, int(frames[i]))
 		}
 	}

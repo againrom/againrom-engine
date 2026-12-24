@@ -145,6 +145,10 @@ func TestScriptErrorsNameTheModFileAndLine(t *testing.T) {
 		{"while is not offered", "def init(game, settings):\n    while True:\n        pass\n", `main.star:2:`},
 		{"recursion is refused", "def f(n):\n    return f(n)\ndef init(game, settings):\n    f(1)\n", `main.star:2: function f called recursively`},
 		{"too long", "def init(game, settings):\n    for i in range(1000000000):\n        pass\n", "too many steps"},
+		{"doubled text", "def init(game, settings):\n    x = \"a\"\n    for i in range(40):\n        x = x + x\n", `mod "m": main.star:4: Starlark computation cancelled: the script holds more than 128 MB`},
+		{"doubled list", "def init(game, settings):\n    x = [0]\n    for i in range(40):\n        x += x\n", `mod "m": main.star:4: Starlark computation cancelled: the script holds more than 128 MB`},
+		{"repeated list", "def init(game, settings):\n    x = [0]\n    x *= 1000000000\n", `mod "m": main.star:3: the script holds more than 128 MB`},
+		{"written out range", "def init(game, settings):\n    x = list(range(1000000000))\n", `mod "m": main.star:2: the script holds more than 128 MB`},
 	} {
 		_, err := run(t, c.script)
 		if err == nil || !strings.Contains(err.Error(), c.want) {

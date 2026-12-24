@@ -306,6 +306,58 @@ func (d Dialogue) Ends() map[int]bool {
 	return ends
 }
 
+// CanEnd reports that a talk standing on node from can come to an end by the
+// replies open admits, i being a reply's place in its node. A page none of
+// whose replies is open ends the talk, and so in time does one whose open
+// replies are offered once each; pages without replies that lead round end it.
+func (d Dialogue) CanEnd(from int, open func(n DialogueNode, i int) bool) bool {
+	seen := map[int]bool{}
+	for next := []int{from}; len(next) > 0; {
+		id := next[len(next)-1]
+		next = next[:len(next)-1]
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		n, ok := d.Node(id)
+		for range d.Nodes {
+			if !ok || len(n.Replies) > 0 {
+				break
+			}
+			n, ok = d.Node(n.Next)
+		}
+		if !ok || len(n.Replies) == 0 {
+			return true
+		}
+		spent := true
+		for i, r := range n.Replies {
+			if !open(n, i) {
+				continue
+			}
+			if r.Next == 0 {
+				return true
+			}
+			spent = spent && r.Once
+			next = append(next, r.Next)
+		}
+		if spent {
+			return true
+		}
+	}
+	return false
+}
+
+// Endless is the first node the talk can show from which no reply ever leads
+// to an end, whatever the conditions; ok is false for a talk without one.
+func (d Dialogue) Endless() (n DialogueNode, ok bool) {
+	for _, n := range d.Shown() {
+		if !d.CanEnd(n.ID, func(DialogueNode, int) bool { return true }) {
+			return n, true
+		}
+	}
+	return DialogueNode{}, false
+}
+
 // Takes reports that a reply of n takes the mission of the talk's row.
 func (n DialogueNode) Takes() bool {
 	return slices.ContainsFunc(n.Replies, func(r DialogueReply) bool { return r.Take })

@@ -206,7 +206,7 @@ func (s *townTalkSeat) view() ui.TownTalkView {
 
 // turnTownTalk is the one page turn of both games; past the last part or a
 // diagnostic it ends the talk. A page that shows a choice of replies is left
-// only by a reply.
+// only by a reply, unless no reply can end the talk.
 func (s *townTalkSeat) turnTownTalk() bool {
 	if s.talkHost == nil {
 		return false
@@ -218,8 +218,10 @@ func (s *townTalkSeat) turnTownTalk() bool {
 	switch {
 	case s.route == nil:
 		c.next()
-	case s.route.choice:
+	case s.route.choice && !s.route.trapped():
 		return false
+	case s.route.choice:
+		c.part = 0
 	default:
 		c.part = s.route.follow(1)
 	}

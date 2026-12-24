@@ -3,6 +3,7 @@ package game
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -101,7 +102,10 @@ func decodeModPicture(b []byte, rule modPictureRule) (image.Image, error) {
 			return nil, err
 		}
 	}
-	img, err := png.Decode(bytes.NewReader(b))
+	img, err := mod.DecodePNG(b)
+	if large := (*mod.WordRefusal)(nil); errors.As(err, &large) {
+		return nil, err
+	}
 	if err != nil {
 		return nil, rule.notPNGError(err)
 	}

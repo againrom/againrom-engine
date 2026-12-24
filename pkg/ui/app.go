@@ -1593,11 +1593,10 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 			}
 		}
 		if a.flow.noticeOpen() {
-			// A dialogue page that shows replies is left only by choosing one.
-			if a.flow.viewer.NoticeReplyCount() == 0 {
-				a.flow.advanceNotice(a.flow.viewer.noticeEscapeAction())
-				a.syncViewerLayout()
-			}
+			// A dialogue page that shows replies refuses it, unless none of
+			// them can end the talk.
+			a.flow.advanceNotice(a.flow.viewer.noticeEscapeAction())
+			a.syncViewerLayout()
 			return false
 		}
 		// Pre-create Escape requests the page's escape sound unless it plays,

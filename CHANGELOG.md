@@ -118,6 +118,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The experience for killing a hero no longer grows from the lessons he took in the town before his first mission, as in the original.
 - [BASE] Computer units that a map's script names only as the second unit of a check now rest until your party comes near, as in the original. Before, they were awake from the start. Players of a network game all need this version.
 - [ROM2] A person placed on a map sees as far as his mind and reaction give, as in the original. Before, some saw one cell too far or too short. Players of a network game all need this version.
+- [BASE] A talk of a mod whose answers only lead back to more answers can be left with Escape; it then counts as not answered. Before, only closing the game helped.
+- [BASE] A very dear item of a mod in a good material keeps the highest price there is. Before, its price fell below zero, and the shop paid you to take it. A sale that brings more gold than the purse can count fills the purse; before, it could take gold from you.
+- [BASE] A save made while more than 64 characters of a mod wait to join again opens. Before, it was refused.
 
 ### For map makers and modders
 
@@ -181,6 +184,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A map with a damaged part of its sacks opens in the editor with a note and can be saved: the sacks that read are kept, and the earlier file stays beside the map as a copy. Before, every save of such a map was refused.
 - [BASE] Undo after a save of the mod also takes back a town, a tavern offer, a mission or a dialogue at the next save. Before, the page showed the old value and the files kept the new one.
 - [BASE] Dialogues and texts written for a map of the game lie beside that map when it first goes into the mod. Before, they could go to a folder the game does not read.
+- [BASE] A script of a mod that fills the memory is stopped with the mod, the file and the line. Before, the game or the map editor closed, and an open map with unsaved work was lost.
+- [BASE] An animation of a mod creature or body is cut at 1048576 ticks, and the check of a mod warns of it with the file and the line. Before, one wrong number could take all memory.
+- [BASE] A picture of a mod whose file is too small to hold the size it states is refused. Before, one small broken file with a huge size could take all memory.
+- [BASE] The check of a mod warns of a talk that never ends because every answer leads back to more answers.
 - [BASE] A save in the map editor is not stopped when the copy of the earlier files cannot be made: the editor saves and says that there is no copy, or which file it lacks, and why.
 
 ### For developers

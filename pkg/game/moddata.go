@@ -206,6 +206,8 @@ func (f *FrontEnd) SetModData(d mod.Data) (ModDataReport, error) {
 		return r, err
 	}
 	r.warnings = append(append(append(r.missionWarnings, mapWarnings...), r.metWarnings...), r.bodyWarnings...)
+	r.warnings = append(r.warnings, endlessTalks(r.modMissions, d.Towns.Dialogues)...)
+	r.warnings = append(r.warnings, longAnimations(d)...)
 	if f.modCampaign() {
 		id, file, _ := modSource(f.Archives, ScenarioRegistry)
 		r.warnings = append(r.warnings, f.Campaign.Value().movedSideWarnings(mod.Source{Mod: id, File: file})...)

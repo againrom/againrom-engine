@@ -95,8 +95,8 @@ func (t townReplyPage) at(x, y int) int {
 // stepDialogueReplies drives page v, which shows replies, and answers
 // the reply chosen this tick, or 0. Keys 1 to N choose; Tab and the arrows
 // move the light and Enter chooses the lit reply; a primary press and release on the
-// same row chooses it. Escape is not read here: it does nothing while the
-// rows stand. Every pointer edge is consumed, as the one button's are.
+// same row chooses it. Escape is not read here: the talk refuses it while a
+// reply can end it. Every pointer edge is consumed, as the one button's are.
 func (a *App) stepDialogueReplies(v replyPage, in *appInput) int {
 	rows := v.count()
 	lit := v.lit()

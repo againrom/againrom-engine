@@ -2,6 +2,7 @@ package game
 
 import (
 	"againrom/pkg/data"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/random"
 	"againrom/pkg/secondshop"
@@ -475,7 +476,7 @@ func (s *Shop) BuyTotal() int32 {
 	if s == nil {
 		return 0
 	}
-	return int32(s.buyTotal(s.rules()))
+	return intmath.Clamp32(s.buyTotal(s.rules()))
 }
 
 // SHOP-TRAY-026
@@ -483,7 +484,7 @@ func (s *Shop) SellTotal() int32 {
 	if s == nil {
 		return 0
 	}
-	return int32(s.sellTotal(s.rules()))
+	return intmath.Clamp32(s.sellTotal(s.rules()))
 }
 
 // SellPayout is what Sell will actually credit: ceil(quantity x price / 2) per
@@ -536,9 +537,8 @@ func (s *Shop) Sell() (paid int32, ok bool) {
 	return int32(got), ok
 }
 
-// saleCredit is the purse after a sale paid paid: a signed 32-bit add with no
-// compare, below 0 and past its range too (SHOP-263, R2-ENGINE-4298).
-func saleCredit(gold int, paid int32) int { return int(int32(gold) + paid) }
+// saleCredit is the purse after a sale paid paid (saleSum).
+func saleCredit(gold int, paid int32) int { return int(saleSum(int64(gold), int64(paid))) }
 
 // shopShelfFor is which shelf an item sold to the merchant lands on
 // (SHOP-SELL-010): a weapon on the weapon shelf, an armour or a shield on the

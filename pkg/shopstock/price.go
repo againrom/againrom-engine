@@ -114,9 +114,14 @@ func ScaledPrice(price int32, shape, material float64) int32 {
 	return truncate32(float64(float64(price)*shape*material) + 0.5)
 }
 
+// truncate32 holds a price past 32 bits at the field's end: a dear item of a
+// mod in a good material must not cost less than nothing (DIV-7386).
 func truncate32(f float64) int32 {
 	if math.IsNaN(f) || math.IsInf(f, 0) {
 		return 0
+	}
+	if f >= math.MaxInt32 {
+		return math.MaxInt32
 	}
 	return intmath.Truncate32(f)
 }

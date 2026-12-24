@@ -107,7 +107,7 @@ func (d *dataValue) add(_ *starlark.Thread, fn *starlark.Builtin, args starlark.
 		return nil, fmt.Errorf("game.data.add(%q): the file is already loaded", file)
 	}
 	d.explicit[key] = true
-	if err := d.read(kind, rel); err != nil {
+	if err := d.loader.watch.aside(func() error { return d.read(kind, rel) }); err != nil {
 		return nil, err
 	}
 	return starlark.None, nil

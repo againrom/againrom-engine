@@ -2,8 +2,8 @@ package mod
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
-	"image/png"
 	"slices"
 
 	"againrom/pkg/rules"
@@ -125,7 +125,10 @@ func readTowns(r DataReader, d *Data, rel string, src []byte) error {
 			if err != nil {
 				return WithWords(&ItemFileError{File: rel, Line: t.LineOf("picture"), Msg: fmt.Sprintf("picture %q: %v", t.Entry.Picture, err)}, err)
 			}
-			if _, err := png.Decode(bytes.NewReader(data)); err != nil {
+			if _, err := DecodePNG(data); err != nil {
+				if large := (*WordRefusal)(nil); errors.As(err, &large) {
+					return atRow(rel, t.LineOf("picture"), err)
+				}
 				return badAt(rel, t.LineOf("picture"), "notpng", "picture %q is not a PNG: %v", t.Entry.Picture, err)
 			}
 			t.PictureFile = &TownDescriptionFile{Path: path, Data: data, Dir: r.Dir}

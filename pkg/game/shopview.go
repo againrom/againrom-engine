@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"againrom/pkg/data"
+	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -716,7 +717,7 @@ func (t *shopController) shownShopTotals() (buy, sell int32) {
 	}
 	rules := shop.rules()
 	rules.price = func(i ShopItem) int64 { return int64(t.shownShopPrice(i.Instance())) }
-	return int32(shop.buyTotal(rules)), int32(shop.sellTotal(rules))
+	return intmath.Clamp32(shop.buyTotal(rules)), intmath.Clamp32(shop.sellTotal(rules))
 }
 
 // itemInfo is the caption of a cell holding instance: the item lines of the

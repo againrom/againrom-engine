@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"againrom/pkg/data"
 	"againrom/pkg/mod"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
@@ -305,6 +306,57 @@ func (t *townScreen) rowTalk(r town.OfferRow) (payload []byte, voices []string, 
 		return nil, nil, nil, false
 	}
 	return payload, voices, t.newTownWalk(book, r.Talk.Mod, pages), true
+}
+
+// longAnimations warns of each creature and body row whose animation times add
+// up past the length a track is cut at.
+func longAnimations(d mod.Data) (warnings mod.Warnings) {
+	check := func(h mod.RowHead, keys []mod.CreatureClassKey) {
+		for _, k := range keys {
+			ticks := int64(max(k.Int, 0))
+			for _, t := range k.Ints {
+				ticks += int64(max(t, 0))
+			}
+			if h.Off || !strings.HasSuffix(k.Name, "AnimTime") || ticks <= data.MaxTrackTicks {
+				continue
+			}
+			line := h.FieldLine("class")
+			warnings = append(warnings, mod.Refuse("editor.mod.warn.longanim",
+				itemFileError(h.Mod, h.File, line, "class key %s adds up to more than %d ticks; the animation is cut there", k.Name, data.MaxTrackTicks), h.File, line, k.Name, data.MaxTrackTicks))
+		}
+	}
+	for _, c := range d.Creatures.Creatures {
+		check(c.RowHead, c.Class)
+	}
+	for _, b := range d.Bodies.Bodies {
+		check(b.RowHead, b.Class)
+	}
+	return warnings
+}
+
+// endlessTalks warns of each talk of the missions' maps, and of each mod's
+// town folder, with a page from which no reply leads to an end.
+func endlessTalks(d mod.MissionData, towns map[string]map[string][]byte) (warnings mod.Warnings) {
+	check := func(id, folder string, files map[string][]byte) {
+		for _, name := range slices.Sorted(maps.Keys(files)) {
+			file := folder + "/" + name + ".toml"
+			talk, err := mod.ParseDialogue(file, files[name])
+			if err != nil {
+				continue
+			}
+			if n, endless := talk.Endless(); endless {
+				warnings = append(warnings, mod.Refuse("editor.mod.warn.endlesstalk",
+					itemFileError(id, file, n.Line, "node %d: every reply leads back to more replies, and the talk never ends; add a reply that ends it", n.ID), file, n.Line))
+			}
+		}
+	}
+	for _, m := range d.Missions {
+		check(m.Mod, mod.MissionPlace{Map: m.Map}.Dialogs(), m.DialogueFiles)
+	}
+	for _, id := range slices.Sorted(maps.Keys(towns)) {
+		check(id, mod.ModDialogs, towns[id])
+	}
+	return warnings
 }
 
 // pagesTalk is the one builder of a talk of dialogue pages, a mission

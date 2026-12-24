@@ -10,7 +10,8 @@
 // edit the characters it names. The interpreter is given no file, network, clock or
 // randomness: the
 // predeclared names are the Starlark language's own, load() reads only files of
-// the mod's own folder, and a script that runs too long is stopped. After a
+// the mod's own folder, and a script that runs too long or holds too much is
+// stopped. After a
 // mod's init returns, the values it built and its handle on game are frozen.
 //
 // This is the only package that imports the interpreter. The simulation never
@@ -328,13 +329,12 @@ func runMod(m mod.Entry, values []mod.SettingValue, sh *shared, opt Options, dat
 		}
 		entry = EntryName
 	}
-	l := &loader{id: id, dir: m.Dir, opt: opt, cache: map[string]*module{}}
-	thread := l.newThread()
+	l := &loader{id: id, dir: m.Dir, opt: opt, cache: map[string]*module{}, watch: newHeldWatch()}
 	src, rel, err := l.read(entry)
 	if err != nil {
 		return false, fmt.Errorf("mod %q: entry %s: %w", id, entry, err)
 	}
-	globals, err := starlark.ExecFileOptions(fileOptions, thread, rel, src, nil)
+	thread, globals, err := l.execFile(rel, src)
 	if err != nil {
 		return false, describe(id, err)
 	}
@@ -377,11 +377,13 @@ type loader struct {
 	dir   string
 	opt   Options
 	cache map[string]*module
+	watch *heldWatch
 }
 
 func (l *loader) newThread() *starlark.Thread {
 	t := &starlark.Thread{Name: l.id}
-	t.SetMaxExecutionSteps(MaxSteps)
+	t.OnMaxSteps = l.watch.step
+	t.SetMaxExecutionSteps(1)
 	t.Print = func(_ *starlark.Thread, msg string) {
 		if l.opt.Print != nil {
 			l.opt.Print(l.id, msg)
@@ -413,8 +415,7 @@ func (l *loader) load(thread *starlark.Thread, name string) (starlark.StringDict
 	}
 	c := &module{loading: true}
 	l.cache[rel] = c
-	inner := l.newThread()
-	c.globals, c.err = starlark.ExecFileOptions(fileOptions, inner, rel, src, nil)
+	_, c.globals, c.err = l.execFile(rel, src)
 	if c.err != nil {
 		c.err = errors.New(where(c.err))
 	}

@@ -116,6 +116,13 @@ func TestAnimTrackExpansion(t *testing.T) {
 			t.Errorf("%s: MoveTrack = %v, want %v", tc.label, got, tc.want)
 		}
 	}
+	// A long time plays whole; a huge one is cut where the track is bounded.
+	for time, want := range map[int32]int{100000: 100000, 2000000000: MaxTrackTicks} {
+		c := &UnitClass{IdlePhases: 1, IdleAnimTime: []int32{time}, IdleAnimFrame: []int32{0}}
+		if got := len(c.Anim().IdleTrack); got != want {
+			t.Errorf("a time of %d: %d ticks, want %d", time, got, want)
+		}
+	}
 }
 
 // A Phases scalar is never a track length: a MovePhases exceeding its pair's

@@ -1,0 +1,200 @@
+package modrt
+
+import (
+	"errors"
+	"fmt"
+	"math/bits"
+	"reflect"
+	"runtime"
+	"runtime/metrics"
+
+	"go.starlark.net/starlark"
+	"go.starlark.net/syntax"
+)
+
+// MaxHeld bounds the bytes the values of one mod's script may hold, as
+// MaxSteps bounds its work.
+const MaxHeld = 128 << 20
+
+// valueBytes is what one value of a list costs: its place and a number.
+const valueBytes = 32
+
+var heldText = fmt.Sprintf("the script holds more than %d MB of values", MaxHeld>>20)
+
+// heldWatch measures the heap growth since a mod's script began. The
+// interpreter asks it between steps, so a script that grows its values is
+// stopped at the statement that passed the bound. The operations that could
+// pass it many times over within one step are the guards below.
+type heldWatch struct {
+	sample [1]metrics.Sample
+	base   uint64
+}
+
+func newHeldWatch() *heldWatch {
+	w := &heldWatch{}
+	w.sample[0].Name = "/memory/classes/heap/objects:bytes"
+	w.base = w.heap()
+	return w
+}
+
+func (w *heldWatch) heap() uint64 {
+	metrics.Read(w.sample[:])
+	return w.sample[0].Value.Uint64()
+}
+
+func (w *heldWatch) held() uint64 {
+	h := w.heap()
+	return h - min(h, w.base)
+}
+
+// aside runs do, which reads the mod's data files, and leaves what it keeps
+// out of the count: the files are bounded by their own readers.
+func (w *heldWatch) aside(do func() error) error {
+	before := w.heap()
+	defer func() {
+		after := w.heap()
+		w.base += after - min(after, before)
+	}()
+	return do()
+}
+
+// step stops t at either bound, or lets it run to the next look. The heap
+// counts what is dropped too, so past twice the bound it is collected first.
+// A value takes two steps or more to double, which gives the distance; near
+// the bound every step is looked at, so that the refusal names the line.
+func (w *heldWatch) step(t *starlark.Thread) {
+	if t.Steps >= MaxSteps {
+		t.Cancel("too many steps")
+		return
+	}
+	held := w.held()
+	if held > 2*MaxHeld {
+		runtime.GC()
+		if held = w.held(); held > MaxHeld {
+			t.Cancel(heldText)
+			return
+		}
+	}
+	next := t.Steps + 1
+	if held < MaxHeld/2 {
+		next = t.Steps + 2*uint64(bits.Len64(2*MaxHeld/max(held, 1<<20)))
+	}
+	t.SetMaxExecutionSteps(min(MaxSteps, next))
+}
+
+// repeatName is the guard of x * y: no script can write this name.
+const repeatName = "*"
+
+// guarded are the names a script gets in place of the interpreter's own: the
+// ones that write out a whole range at once, and the guard of x * y.
+var guarded = func() starlark.StringDict {
+	d := starlark.StringDict{repeatName: starlark.NewBuiltin(repeatName, repeat)}
+	for _, name := range []string{"list", "tuple", "sorted", "reversed", "enumerate", "zip"} {
+		own := starlark.Universe[name]
+		d[name] = starlark.NewBuiltin(name, func(t *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
+			// zip stops at its shortest argument; the others read the first.
+			n := -1
+			for i, a := range args {
+				if l := starlark.Len(a); i == 0 || name == "zip" && l < n {
+					n = l
+				}
+			}
+			if err := admit(t, n, valueBytes); err != nil {
+				return nil, err
+			}
+			return starlark.Call(t, own, args, kwargs)
+		})
+	}
+	return d
+}()
+
+// admit refuses n values of size bytes past the bound, and has the watch look
+// right after a large one.
+func admit(t *starlark.Thread, n, size int) error {
+	if n > MaxHeld/size {
+		return errors.New(heldText)
+	}
+	if n > 1<<20/size {
+		t.SetMaxExecutionSteps(t.Steps)
+	}
+	return nil
+}
+
+// repeat is x * y, refused before it writes a text or a list past the bound.
+func repeat(t *starlark.Thread, _ *starlark.Builtin, args starlark.Tuple, _ []starlark.Tuple) (starlark.Value, error) {
+	x, y := args[0], args[1]
+	if _, ok := x.(starlark.Int); ok {
+		x, y = y, x
+	}
+	if times, ok := y.(starlark.Int); ok {
+		size := 0
+		switch x.(type) {
+		case starlark.String, starlark.Bytes:
+			size = 1
+		case *starlark.List, starlark.Tuple:
+			size = valueBytes / 2
+		}
+		if n, small := times.Int64(); size > 0 && starlark.Len(x) > 0 && (!small || n > 0) {
+			if !small || n > MaxHeld {
+				n = MaxHeld + 1
+			}
+			if err := admit(t, starlark.Len(x)*int(n), size); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return starlark.Binary(syntax.STAR, args[0], args[1])
+}
+
+// execFile runs a file of the mod as starlark.ExecFileOptions does, under the
+// guards.
+func (l *loader) execFile(rel string, src []byte) (*starlark.Thread, starlark.StringDict, error) {
+	t := l.newThread()
+	f, err := fileOptions.Parse(rel, src, 0)
+	if err != nil {
+		return t, nil, err
+	}
+	guardRepeats(reflect.ValueOf(f))
+	prog, err := starlark.FileProgram(f, guarded.Has)
+	if err != nil {
+		return t, nil, err
+	}
+	globals, err := prog.Init(t, guarded)
+	globals.Freeze()
+	return t, globals, err
+}
+
+var exprType = reflect.TypeFor[syntax.Expr]()
+
+// guardRepeats turns every x * y under v into a call of repeat at the same
+// place of the file, and x *= y of a plain name into x = x * y.
+func guardRepeats(v reflect.Value) {
+	call := func(at syntax.Position, x, y syntax.Expr) syntax.Expr {
+		return &syntax.CallExpr{Fn: &syntax.Ident{NamePos: at, Name: repeatName}, Lparen: at, Args: []syntax.Expr{x, y}, Rparen: at}
+	}
+	switch v.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		if v.IsNil() {
+			return
+		}
+		guardRepeats(v.Elem())
+		if b, ok := v.Interface().(*syntax.BinaryExpr); ok && b.Op == syntax.STAR && v.Type() == exprType {
+			v.Set(reflect.ValueOf(call(b.OpPos, b.X, b.Y)))
+		}
+		if a, ok := v.Interface().(*syntax.AssignStmt); ok && a.Op == syntax.STAR_EQ {
+			if name, plain := a.LHS.(*syntax.Ident); plain {
+				a.Op, a.RHS = syntax.EQ, call(a.OpPos, &syntax.Ident{NamePos: name.NamePos, Name: name.Name}, a.RHS)
+			}
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			if f := v.Field(i); f.CanSet() {
+				guardRepeats(f)
+			}
+		}
+	case reflect.Slice:
+		for i := range v.Len() {
+			guardRepeats(v.Index(i))
+		}
+	}
+}

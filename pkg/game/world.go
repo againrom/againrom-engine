@@ -2148,12 +2148,14 @@ func (mw *mapWorld) advanceNotice(actions ...ui.NoticeAction) (ui.NoticeDest, st
 		return ui.NoticeToMapList, TownNotBuiltMessage, nil
 	}
 	// A page that offers replies pages only by a reply; every other action is
-	// refused while they stand.
+	// refused while they stand, unless no reply can end the talk.
 	if w := m.dialogue; w != nil {
 		if k := slices.Index(replyActions[:], action) + 1; !w.choice {
 			mw.followReply(1)
 		} else if w.offers(k) {
 			mw.followReply(k)
+		} else if action == ui.NoticeAdvance && w.trapped() {
+			mw.endDialogue()
 		}
 		return ui.NoticeStay, "", nil
 	}

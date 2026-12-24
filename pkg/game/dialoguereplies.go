@@ -51,7 +51,7 @@ type talkWalk struct {
 	// at is the shown node, rows its replies as shown and choice whether
 	// they take the button's place; seen are the nodes shown since the last
 	// reply, so that pages without replies that lead round end the talk; done
-	// are the once replies taken since it opened, by node and place.
+	// are the replies taken since it opened, by node and place.
 	at     int
 	rows   []dialogueReply
 	choice bool
@@ -101,10 +101,10 @@ func (w *talkWalk) show(n int) {
 	}
 	enabled := false
 	for i, r := range node.Replies {
-		if r.Once && (w.done[[2]int{node.ID, i}] || w.spent(r)) {
+		if w.used(node, i) {
 			continue
 		}
-		holds := !slices.ContainsFunc(r.When, func(c mod.DialogueCondition) bool { return !w.holds(c) })
+		holds := w.met(r)
 		if holds || r.Disabled {
 			enabled = enabled || holds
 			w.rows = append(w.rows, dialogueReply{text: EncodeModLines(r.Text.Words(w.lang), w.selector), next: r.Next, disabled: !holds, index: i})
@@ -114,6 +114,38 @@ func (w *talkWalk) show(n int) {
 		w.rows = nil
 	}
 	w.choice = len(w.rows) > 1
+}
+
+// used reports that reply i of node was offered once and is taken.
+func (w *talkWalk) used(node mod.DialogueNode, i int) bool {
+	r := node.Replies[i]
+	return r.Once && (w.done[[2]int{node.ID, i}] || w.spent(r))
+}
+
+// met reports that every condition of r holds.
+func (w *talkWalk) met(r mod.DialogueReply) bool {
+	return !slices.ContainsFunc(r.When, func(c mod.DialogueCondition) bool { return !w.holds(c) })
+}
+
+// trapped reports a choice from which, as things stand, no reply leads to an
+// end of the talk. A reply that changes something and was not taken yet may
+// still open one, so the talk is not given up before it. The player leaves a
+// trapped talk as he leaves a page without a choice, and it ends with no
+// answer: nothing is done and no reply is marked as taken (DIV-4998).
+func (w *talkWalk) trapped() bool {
+	if w == nil || !w.choice {
+		return false
+	}
+	fresh := false
+	ends := mod.Dialogue{Nodes: w.nodes}.CanEnd(w.nodes[w.at].ID, func(n mod.DialogueNode, i int) bool {
+		r := n.Replies[i]
+		if w.used(n, i) || !w.met(r) {
+			return false
+		}
+		fresh = fresh || !w.done[[2]int{n.ID, i}] && (len(r.Do) > 0 || len(r.Set) > 0 || r.Take)
+		return true
+	})
+	return !ends && !fresh
 }
 
 // words are the words of a page's choice and which of them are greyed, nil
@@ -145,7 +177,7 @@ func (w *talkWalk) follow(k int) int {
 		n := w.nodes[w.at]
 		reply := n.Replies[row.index]
 		clear(w.seen)
-		w.done[[2]int{n.ID, row.index}] = reply.Once
+		w.done[[2]int{n.ID, row.index}] = true
 		w.chosen(reply)
 	}
 	if row.next == 0 || w.seen[row.next] {
@@ -274,6 +306,11 @@ func (mw *mapWorld) followReply(k int) {
 		mw.view.PageDialogue(mw.nodePage(n))
 		return
 	}
+	mw.endDialogue()
+}
+
+// endDialogue closes the open dialogue.
+func (mw *mapWorld) endDialogue() {
 	mw.raiseMissionTip()
 	mw.settleNotices(messageAcknowledge)
 }

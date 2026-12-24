@@ -1,9 +1,7 @@
 package game
 
 import (
-	"bytes"
 	"fmt"
-	"image/png"
 
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -161,7 +159,7 @@ func (s documentSource) RegisterDocuments(register int32) []ui.DocumentPage {
 			continue
 		}
 		if e.PictureBytes != nil {
-			img, err := png.Decode(bytes.NewReader(e.PictureBytes))
+			img, err := mod.DecodePNG(e.PictureBytes)
 			if err != nil {
 				continue
 			}

@@ -12,6 +12,7 @@ import (
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/herokind"
 	"againrom/pkg/mapload"
+	"againrom/pkg/mod"
 	"againrom/pkg/modrt"
 	"againrom/pkg/sim"
 	"againrom/pkg/ui"
@@ -343,5 +344,59 @@ ru = "Это видит каждый."
 				t.Fatalf("on the %s install the reply shows %q, want %q", lang, got, expected)
 			}
 		}
+	}
+}
+
+// A ring of replies without an end is left by the plain advance, which runs no
+// action, and the mod check names it; one free reply that ends the talk makes
+// the page refuse the advance again.
+func TestATalkThatOnlyLeadsRoundCanBeLeft(t *testing.T) {
+	const ring = `[[node]]
+id = 1
+en = "One."
+[[reply]]
+en = "Two."
+next = 2
+[[reply]]
+en = "Three."
+next = 3
+
+[[node]]
+id = 2
+en = "Two."
+[[reply]]
+en = "One."
+next = 1
+[[reply]]
+en = "Three."
+next = 3
+
+[[node]]
+id = 3
+en = "Three."
+[[reply]]
+en = "One."
+next = 1
+[[reply]]
+en = "Two."
+next = 2
+`
+	mw, v := interactiveMissionFile(t, ring)
+	mw.advanceNotice(ui.NoticeReply2)
+	mw.advanceNotice(ui.NoticeAdvance)
+	if _, _, open := v.NoticeState(); open || len(mw.pending) != 0 {
+		t.Fatalf("the ring: open %v pending %v", open, mw.pending)
+	}
+	warned := func(file string) int {
+		return len(endlessTalks(mod.MissionData{Missions: []mod.Mission{{Mod: "m", Map: "maps/a.almx", DialogueFiles: map[string][]byte{"elder": []byte(file)}}}}, nil))
+	}
+	free := ring + "[[reply]]\nen = \"Farewell.\"\n"
+	if warned(ring) != 1 || warned(free) != 0 {
+		t.Fatalf("warnings: ring %d, with an end %d", warned(ring), warned(free))
+	}
+	mw, v = interactiveMissionFile(t, free)
+	mw.advanceNotice(ui.NoticeAdvance)
+	if _, _, open := v.NoticeState(); !open || v.NoticeReplyCount() != 2 {
+		t.Fatal("a talk with an end was left without a reply")
 	}
 }

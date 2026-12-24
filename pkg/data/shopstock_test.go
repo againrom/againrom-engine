@@ -2,6 +2,7 @@ package data
 
 import (
 	"encoding/binary"
+	"math"
 	"testing"
 )
 
@@ -73,6 +74,10 @@ func TestShopValueAndPriceDifferByTheRoundingAddend(t *testing.T) {
 	}
 	if got := ItemPrice(3, shapes, materials, 0, 0); got != 11 {
 		t.Errorf("ItemPrice = %d, want 11 (trunc of 11.0)", got)
+	}
+	// 3000000 x 8 x 100 is past 32 bits: the price stays at their end.
+	if got := ItemPrice(3000000, factorTable{8}, factorTable{100}, 0, 0); got != math.MaxInt32 {
+		t.Errorf("ItemPrice = %d, want %d", got, math.MaxInt32)
 	}
 
 	c := maskCollection{

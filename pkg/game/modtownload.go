@@ -181,7 +181,7 @@ func adoptChangedGuests(s *currentSessionData, mods mapload.ModContext) []ui.Mod
 		return nil
 	}
 	var rows []ui.ModMismatchRow
-	for at, depth := &s.Guest, 0; *at != nil && depth < maxWaitingGuests; depth++ {
+	for at, depth := &s.Guest, 0; *at != nil && depth < maxReadGuests; depth++ {
 		r := *at
 		m, ok := mods.Missions.Find(r.Mod, r.Key)
 		if !ok {

@@ -78,7 +78,13 @@ func guestHeroOf(party []mapload.PartyMember) *guestHero {
 	return &guestHero{Mage: k.Mage(), FigureDir: string(data.FigureDirFor(k.Mage(), k.Female()))}
 }
 
-const maxWaitingGuests = 64
+// maxWaitingGuests is how many may wait when a mission starts. The missions
+// won on the way add their members to them without asking, so a LOAD reads
+// lists up to maxReadGuests, and a save the game wrote opens.
+const (
+	maxWaitingGuests = 64
+	maxReadGuests    = 4096
+)
 
 // links are the chain's links from the first through the current one.
 func (g *guestMission) links() []mod.Mission {
@@ -1240,7 +1246,7 @@ func restoreGuest(s *currentSessionData, mods mapload.ModContext) (*guestMission
 	}
 	r := s.Guest
 	for p, depth := r, 0; p != nil; p, depth = p.Previous, depth+1 {
-		if depth >= maxWaitingGuests {
+		if depth >= maxReadGuests {
 			return nil, fmt.Errorf("too many waiting guests")
 		}
 	}
@@ -1279,10 +1285,10 @@ func restoreGuest(s *currentSessionData, mods mapload.ModContext) (*guestMission
 		h := *r.Hero
 		g.hero = &h
 	}
-	if r.Stash != nil && len(r.Fallen) < maxWaitingGuests {
+	if r.Stash != nil && len(r.Fallen) < maxReadGuests {
 		g.fallen = slices.Clone(r.Fallen)
 	}
-	if len(r.Placed) < 2*maxWaitingGuests {
+	if len(r.Placed) < 2*maxReadGuests {
 		g.placed = slices.Clone(r.Placed)
 	}
 	if r.Member != nil {
