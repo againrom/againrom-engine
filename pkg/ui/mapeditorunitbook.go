@@ -13,9 +13,13 @@ type unitBookView struct {
 }
 
 // openUnitBook opens the spell book window of field i of the shown unit
-// window, once the window may leave.
+// window, what is typed in it applied first.
 func (e *MapEditor) openUnitBook(i int) {
-	if e.doc == nil || e.selected < 0 || e.selected >= len(e.doc.Records) || !e.objectMayLeave() {
+	if e.doc == nil || e.selected < 0 || e.selected >= len(e.doc.Records) {
+		return
+	}
+	i, ok := e.draftBeforeField(i)
+	if !ok {
 		return
 	}
 	e.objectBack = append(e.objectBack, e.objectPlace())

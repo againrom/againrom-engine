@@ -1973,8 +1973,7 @@ func (e *MapEditor) wizardButton(v scriptView, n int) {
 	case 3:
 		e.deleteTrigger(v)
 	case 4:
-		if e.objectDirty() {
-			e.obj.note = e.word("editor.trigger.applyfirst")
+		if !e.draftMayLeave() {
 			return
 		}
 		e.triggerDetails = v.index + 1

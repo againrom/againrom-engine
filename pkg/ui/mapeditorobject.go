@@ -1668,6 +1668,17 @@ func (e *MapEditor) groupLabel(g editorGroup) string {
 // chooseGroup selects a group's members, highlights them and opens the
 // group popup; with frame set the view centres on the members' middle.
 func (e *MapEditor) chooseGroup(g editorGroup, frame bool) {
+	if e.windowDraft() {
+		if !e.draftMayLeave() {
+			return
+		}
+		// The members are record numbers, which the apply may have moved.
+		for _, now := range e.groups() {
+			if now.player == g.player && now.group == g.group {
+				g = now
+			}
+		}
+	}
 	e.messagePage, e.dialog = 0, nil
 	e.selected, e.focusedReference = -1, 0
 	e.objectBack, e.obj.usesTurned = nil, false

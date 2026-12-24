@@ -23,7 +23,9 @@ func (e *MapEditor) keyPlayers(string) error {
 		e.closeBarWindow()
 		return nil
 	}
-	e.openRecords(editorPlayersFilter)
+	if !e.openRecords(editorPlayersFilter) {
+		return nil
+	}
 	e.resetList(0)
 	rows := e.rows()
 	if len(rows) == 0 {
@@ -300,7 +302,9 @@ func (e *MapEditor) typePlayerField(index int, key string) {
 		if p != index {
 			continue
 		}
-		e.Select(m.records[i], false)
+		if !e.Select(m.records[i], false) {
+			return
+		}
 		e.loadObject()
 		for k, f := range e.obj.fields {
 			if f.Key == key {

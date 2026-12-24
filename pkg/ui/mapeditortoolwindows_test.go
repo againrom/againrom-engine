@@ -377,7 +377,7 @@ func TestMapEditorToolWindowsKeepLinkedReportWhenCreatingRecord(t *testing.T) {
 	}
 }
 
-func TestMapEditorToolWindowsDropDraft(t *testing.T) {
+func TestMapEditorToolWindowsReturnWithoutDraft(t *testing.T) {
 	e := toolWindowsEditor(t, "units")
 	e.focusObjectField(0)
 	e.TextInput("99")
@@ -433,16 +433,21 @@ func TestMapEditorToolWindowsWizardAndVariable(t *testing.T) {
 }
 
 func TestMapEditorToolWindowsReturnMetadata(t *testing.T) {
-	e, _ := mapPanelEditor(t, &mapPanelEdits{facts: playable()}, nil)
+	edits := &mapPanelEdits{facts: playable()}
+	e, _ := mapPanelEditor(t, edits, nil)
 	e.openMetadata("name")
 	if e.prompt.kind != promptWorkspace {
 		t.Fatal("metadata fixture did not open")
 	}
-	e.prompt.path = "unapplied name"
 	e.barAct("units")
 	e.barAct("panel")
-	if e.prompt.kind != promptWorkspace || e.prompt.scope != "metadata" || e.prompt.path == "unapplied name" || !e.panel {
-		t.Fatal("Map and its metadata did not return without the draft")
+	if e.prompt.kind != promptWorkspace || e.prompt.scope != "metadata" || !e.panel {
+		t.Fatal("Map and its metadata did not return")
+	}
+	e.prompt.path = "typed name"
+	e.barAct("units")
+	if edits.name != "typed name" || e.panel || e.prompt.open() {
+		t.Fatalf("the typed name was not applied: %q, Map shown %v, prompt %v", edits.name, e.panel, e.prompt.kind)
 	}
 }
 

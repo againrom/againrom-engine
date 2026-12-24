@@ -848,8 +848,8 @@ func (e *MapEditor) messageDraftDirty() bool {
 }
 
 // chooseDialog shows the dialog the choice names, or a new one; the action
-// is pointed at it by Apply. A draft with changes stays until it is applied
-// or cancelled.
+// is pointed at it by Apply. Changed cards are applied first; cards the
+// apply refuses stay, with the reason.
 func (e *MapEditor) chooseDialog(value int64) {
 	o := &e.obj
 	o.open = -1
@@ -860,8 +860,7 @@ func (e *MapEditor) chooseDialog(value int64) {
 	if page == e.messagePage || value <= 0 || value > createChoice(ScriptMessageParameter) {
 		return
 	}
-	if e.messageDraftDirty() {
-		o.note = e.word("editor.message.switchfirst")
+	if e.messageDraftDirty() && !e.draftMayLeave() {
 		return
 	}
 	if page == NewMessagePage {
@@ -1317,7 +1316,8 @@ func (e *MapEditor) newMessage(field int) {
 	if e.obj.buf[field] == strconv.FormatInt(createChoice(ScriptMessageParameter), 10) {
 		e.obj.buf[field] = fieldInput(e.obj.fields[field])
 	}
-	if !e.objectMayLeave() {
+	field, ok := e.draftBeforeField(field)
+	if !ok {
 		return
 	}
 	kind, index := e.selectedRecord()

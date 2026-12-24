@@ -1141,11 +1141,9 @@ func (e *MapEditor) scriptButton(n int) {
 	case v.trigger != nil && n == 3:
 		e.deleteTrigger(v)
 	case v.trigger != nil && n == 4:
-		if e.objectDirty() {
-			e.obj.note = e.word("editor.trigger.applyfirst")
-			return
+		if e.draftMayLeave() {
+			e.ShowTriggerDetails(false)
 		}
-		e.ShowTriggerDetails(false)
 	case v.trigger != nil && n == 5:
 		e.copyTrigger(v.index)
 	case v.node != nil && n == 2:
@@ -1169,22 +1167,20 @@ type freshTrigger struct {
 // trigger button and the New trigger command row, and of a OneClick kind: it
 // adds the record the Add steps of kind add with every proposal accepted, as
 // one history entry. The palette stays open. A trigger opens in the wizard, its name field focused
-// with its text selected. A shown popup with unapplied edits keeps them and
-// says so.
+// with its text selected. What is typed in a shown popup is applied first.
 func (e *MapEditor) addNow(kind RecordKind) {
 	host, ok := e.addHost()
 	row, _ := addKindOf(kind)
 	if !ok || !e.addNowOpen(kind) {
 		return
 	}
-	if e.objectDirty() {
-		e.obj.note = e.word("editor.trigger.applyfirst")
+	if !e.draftMayLeave() {
 		return
 	}
 	if !row.OneClick {
 		// A script record opens in the Scenario palette's window.
-		if owner := e.barWindow(); owner != "" && owner != "scripts" {
-			e.closeBarWindow()
+		if owner := e.barWindow(); owner != "" && owner != "scripts" && !e.closeBarWindow() {
+			return
 		}
 		e.barOwner = "scripts"
 	}
@@ -1274,11 +1270,10 @@ func (e *MapEditor) copySelectedTrigger() {
 }
 
 // copyTrigger copies trigger index right after it as one edit and selects
-// the copy, its popup read afresh. A shown popup with unapplied edits keeps
-// them and says so.
+// the copy, its popup read afresh. What is typed in a shown popup is applied
+// first.
 func (e *MapEditor) copyTrigger(index int) {
-	if e.objectDirty() {
-		e.obj.note = e.word("editor.trigger.applyfirst")
+	if !e.draftMayLeave() {
 		return
 	}
 	ch, err := e.commandCopyTrigger(index)

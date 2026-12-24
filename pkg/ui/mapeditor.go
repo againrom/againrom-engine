@@ -709,7 +709,15 @@ func (e *MapEditor) fitZoom() float64 {
 	return math.Min(float64(c.ViewW)/c.WorldW(), float64(c.ViewH)/c.WorldH())
 }
 
+// Select turns the object window to record or variable row index. What is
+// typed in the open window is applied before; a window that refuses it stays, and Select answers false.
 func (e *MapEditor) Select(index int, jump bool) bool {
+	if index != e.selected || e.messagePage != 0 || e.triggerDetails != 0 {
+		var ok bool
+		if index, ok = e.draftBeforeRecord(index); !ok {
+			return false
+		}
+	}
 	if e.tree.entry {
 		e.tree.entry, e.tree.followed = false, ""
 	}

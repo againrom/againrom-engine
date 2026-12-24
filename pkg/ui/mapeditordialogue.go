@@ -1051,6 +1051,9 @@ func (e *MapEditor) openDialogue(name string, fresh bool, owner *InspectionMessa
 // openDialogueIn is openDialogue of a file of folder of the open mod, ""
 // the open map's own.
 func (e *MapEditor) openDialogueIn(folder, name string, fresh bool, owner *InspectionMessageOwner) error {
+	if err := e.applyWindowDraft(); err != nil {
+		return err
+	}
 	h, ok := e.dialogueHostIn(folder)
 	if !ok {
 		return errNoEditHost

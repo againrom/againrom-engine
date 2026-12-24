@@ -291,6 +291,9 @@ func (e *MapEditor) selectFinding(i int) {
 		return
 	}
 	f := e.report.rows[i]
+	if !e.draftMayLeave() {
+		return
+	}
 	e.selected, e.focusedReference = -1, 0
 	jumped := false
 	if f.Kind != "" {

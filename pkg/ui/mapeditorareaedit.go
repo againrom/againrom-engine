@@ -231,8 +231,8 @@ func (e *MapEditor) areaHandleAt(p image.Point) (*areaHandle, bool) {
 }
 
 // areaPress starts an area drag at frame point p: the draw tool's box, or a
-// handle of the selected trigger's areas. A trigger popup with unapplied
-// changes refuses a handle.
+// handle of the selected trigger's areas. What is typed in the trigger's popup
+// is applied first; a popup that refuses it refuses the handle.
 func (e *MapEditor) areaPress(p image.Point) (*areaHandle, bool) {
 	if e.pick == pickArea || e.pick == pickTrapArea {
 		x, y, ok := e.doc.Viewer.groundCellAt(float64(p.X), float64(p.Y))
@@ -253,9 +253,11 @@ func (e *MapEditor) areaPress(p image.Point) (*areaHandle, bool) {
 	if !ok {
 		return nil, false
 	}
-	if e.objectDirty() {
-		e.message = e.plainWord("editor.trigger.applyfirst")
-		return nil, false
+	if e.windowDraft() {
+		if !e.draftMayLeave() {
+			return nil, false
+		}
+		return e.areaHandleAt(p)
 	}
 	return h, true
 }

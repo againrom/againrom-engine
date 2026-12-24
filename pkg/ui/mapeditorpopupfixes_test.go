@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"fmt"
+	"image"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -249,7 +250,8 @@ func frameKeys(e *MapEditor, keys ...ebiten.Key) error {
 // Nothing typed or edited goes without a word: a refused key of the mod
 // window leaves the editor open with the reason; Ctrl+S is heard while a
 // field holds the caret and writes the typed text first; closing asks about
-// a text still typed.
+// a text still typed; another record or a panel button applies it, and a
+// refused value keeps the window with its reason.
 func typedWorkStays(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -279,6 +281,43 @@ func typedWorkStays(t *testing.T) {
 			}
 			if !e.ModWindowOpen() || e.obj.note == "" || e.Dirty() != c.typ {
 				t.Fatalf("window %v, reason %q, unsaved %v", e.ModWindowOpen(), e.obj.note, e.Dirty())
+			}
+		})
+	}
+	press := func(e *MapEditor, cell image.Point) {
+		e.centerOn(cell)
+		area := e.mapArea()
+		for y := area.Min.Y; y < area.Max.Y; y += 4 {
+			for x := area.Min.X; x < area.Max.X; x += 4 {
+				if cx, cy, ok := e.doc.Viewer.groundCellAt(float64(x), float64(y)); ok && image.Pt(cx, cy) == cell {
+					e.selectAt(image.Pt(x, y))
+					return
+				}
+			}
+		}
+	}
+	for _, c := range []struct {
+		name  string
+		leave func(*MapEditor)
+		gone  func(*MapEditor) bool
+	}{
+		{"another record on the map", func(e *MapEditor) { press(e, e.doc.Records[4].Cell) }, func(e *MapEditor) bool { return e.selected == 4 }},
+		{"bare ground", func(e *MapEditor) { press(e, image.Pt(20, 20)) }, func(e *MapEditor) bool { return e.selected == -1 }},
+		{"a list row", func(e *MapEditor) { e.chooseListed(5) }, func(e *MapEditor) bool { return e.selected == 5 }},
+		{"a panel button", func(e *MapEditor) { e.barAct("units") }, func(e *MapEditor) bool { return e.objectHidden }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			e, h, _ := focusedUnit(t, false)
+			e.barOwner = "structures"
+			h.refuse = true
+			c.leave(e)
+			if e.selected != 2 || e.objectHidden || !e.windowDraft() || e.obj.note == "" || h.units[2]["a"] != "10" {
+				t.Fatalf("a refused value: record %d, hidden %v, typed %v, reason %q", e.selected, e.objectHidden, e.windowDraft(), e.obj.note)
+			}
+			h.refuse = false
+			c.leave(e)
+			if h.units[2]["a"] != "77" || e.windowDraft() || !c.gone(e) {
+				t.Fatalf("the typed value: unit %v, still typed %v, record %d, bar %q", h.units[2], e.windowDraft(), e.selected, e.barWindow())
 			}
 		})
 	}
@@ -369,6 +408,10 @@ func TestEditorMapMenuRowsActWhileAFieldIsFocused(t *testing.T) {
 				assertTypedValueApplied(t, e, h, calls)
 			} else {
 				assertTypedValueDropped(t, e, h, calls)
+				// The choice of a map asks first and applies then.
+				if row.key != "close" && !e.windowDraft() {
+					t.Fatal("the typed value left the window")
+				}
 			}
 			row.done(t, e, h)
 		})

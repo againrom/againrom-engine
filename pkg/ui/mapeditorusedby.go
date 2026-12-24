@@ -141,6 +141,10 @@ func (e *MapEditor) hasUsedBy() bool {
 }
 
 func (e *MapEditor) openObjectUse(record int) {
+	record, ok := e.draftBeforeRecord(record)
+	if !ok {
+		return
+	}
 	e.loadObject()
 	p, draft := e.objectPlace(), e.obj
 	draft.buf = slices.Clone(draft.buf)

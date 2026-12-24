@@ -201,14 +201,17 @@ type editorMode struct {
 	// modApplying is set while the mod window's focused field is applied:
 	// its text is no draft then.
 	modApplying bool
-	catalog     bool
-	prompt      editorPrompt
-	pick        pickKind
-	pickNote    string // what the last click of the armed pick found
-	pickWhy     string // why that click found no speaker, whole, for the message popup
-	brush       brushState
-	report      reportState
-	panel       bool // the Map panel stands in the list popup under any list
+	// draftApplying is set while applyWindowDraft writes: the record it makes
+	// is selected by the same code that applies a draft first.
+	draftApplying bool
+	catalog       bool
+	prompt        editorPrompt
+	pick          pickKind
+	pickNote      string // what the last click of the armed pick found
+	pickWhy       string // why that click found no speaker, whole, for the message popup
+	brush         brushState
+	report        reportState
+	panel         bool // the Map panel stands in the list popup under any list
 }
 
 // keptMode is the part of the mode an open map keeps while another map is
@@ -316,10 +319,18 @@ func (e *MapEditor) ownerBar() string {
 	return ""
 }
 
-func (e *MapEditor) closeBarWindow() {
+// closeBarWindow closes the shown bar entry's windows, what is typed in them
+// applied first; false when a window keeps it, and nothing closes.
+func (e *MapEditor) closeBarWindow() bool {
 	key := e.barWindow()
 	if key == "" {
-		return
+		return true
+	}
+	if !e.draftMayLeave() {
+		return false
+	}
+	if key = e.barWindow(); key == "" {
+		return true
 	}
 	if e.barSets == nil {
 		e.barSets = map[string]barWindowSet{}
@@ -330,6 +341,7 @@ func (e *MapEditor) closeBarWindow() {
 	e.listRestore = nil
 	e.barOwner = ""
 	e.message = ""
+	return true
 }
 
 func (e *MapEditor) releaseBarWindow() {
@@ -353,8 +365,8 @@ func (e *MapEditor) barReportCopy() reportState {
 
 // openPanel shows the Map panel in the list popup.
 func (e *MapEditor) openPanel() {
-	if e.barWindow() != "panel" {
-		e.closeBarWindow()
+	if e.barWindow() != "panel" && !e.closeBarWindow() {
+		return
 	}
 	e.barOwner = "panel"
 	delete(e.barSets, "panel")

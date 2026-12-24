@@ -167,6 +167,9 @@ func (e *MapEditor) clearSelection() {
 // record's panel stays closed while a group is selected, so the map shows the
 // group.
 func (e *MapEditor) setSelection(refs []RecordRef) {
+	if !e.draftMayLeave() {
+		return
+	}
 	first := -1
 	for i, r := range e.doc.Records {
 		if slices.Contains(refs, RecordRef{r.Kind, r.Index}) {
@@ -329,7 +332,9 @@ func (e *MapEditor) toggleAt(p image.Point) {
 	}
 	e.noteSelection("", nil)
 	if slices.Contains(refs, ref) {
-		e.Select(hit, false)
+		if !e.Select(hit, false) {
+			return
+		}
 		e.replaceGroup(refs)
 		e.selection.hidden = false
 		e.objectHidden = len(refs) > 1

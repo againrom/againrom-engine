@@ -627,7 +627,9 @@ func (e *MapEditor) barAct(key string) {
 		e.closeBarWindow()
 		return
 	}
-	e.closeBarWindow()
+	if !e.closeBarWindow() {
+		return
+	}
 	set, remembered := e.barSets[key]
 	delete(e.barSets, key)
 	switch key {
@@ -719,8 +721,9 @@ func (e *MapEditor) showRecords(filter int) {
 		return
 	}
 	if c, ok := categoryOf(filter); ok {
-		e.openPalette(c)
-		e.chooseFirstOf(filter)
+		if e.openPalette(c) {
+			e.chooseFirstOf(filter)
+		}
 		return
 	}
 	e.openRecords(filter)
@@ -728,20 +731,24 @@ func (e *MapEditor) showRecords(filter int) {
 
 // openPalette shows category c's palette in the list popup; a category
 // whose palette holds nothing closes a shown palette instead. The selection
-// stays as it is.
-func (e *MapEditor) openPalette(c editorCategory) {
-	e.openRecords(c.filter)
+// stays as it is. It answers openRecords.
+func (e *MapEditor) openPalette(c editorCategory) bool {
+	if !e.openRecords(c.filter) {
+		return false
+	}
 	if _, ok := e.listSpec(); !ok {
 		e.listShown, e.filter = false, 0
 	}
+	return true
 }
 
-// openRecords opens the list popup on the records filter shows.
-func (e *MapEditor) openRecords(filter int) {
+// openRecords opens the list popup on the records filter shows; false when
+// the window of another bar entry keeps a refused draft.
+func (e *MapEditor) openRecords(filter int) bool {
 	c, category := categoryOf(filter)
 	same := category && e.barWindow() == c.key
-	if !same {
-		e.closeBarWindow()
+	if !same && !e.closeBarWindow() {
+		return false
 	}
 	e.rememberListCancel("records")
 	if !same {
@@ -753,6 +760,7 @@ func (e *MapEditor) openRecords(filter int) {
 		e.barOwner = c.key
 		delete(e.barSets, c.key)
 	}
+	return true
 }
 
 // chooseFirstOf is the selection the list of filter opens with. The Scenario

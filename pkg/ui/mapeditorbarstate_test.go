@@ -263,7 +263,8 @@ func TestMapEditorBarTracksOtherDoors(t *testing.T) {
 	}
 }
 
-func TestMapEditorBarDropsDraftLikeEscape(t *testing.T) {
+// Escape drops what is typed in the window; a bar button applies it.
+func TestMapEditorBarAppliesTheDraftEscapeDrops(t *testing.T) {
 	for _, control := range []string{"escape", "units", "structures"} {
 		e, calls := barWindowEditor(t)
 		chromeClick(e, barPoint(t, e, "units"))
@@ -278,6 +279,10 @@ func TestMapEditorBarDropsDraftLikeEscape(t *testing.T) {
 			_ = e.Key("escape")
 		} else {
 			chromeClick(e, barPoint(t, e, control))
+			if len(calls.lines) != 1 || calls.lines[0] != "SetField Unit 0 a 1199" {
+				t.Fatalf("%s applied %v", control, calls.lines)
+			}
+			calls.lines = nil
 		}
 		e.Select(0, false)
 		e.loadObject()

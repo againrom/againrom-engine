@@ -178,8 +178,8 @@ func (e *MapEditor) recordKey(key string) error {
 	case "field":
 		e.leave(leavePick | leavePrompt)
 		if kind == KindPlayer {
-			if !e.rowEdited(kind) {
-				e.openRecords(editorPlayersFilter)
+			if !e.rowEdited(kind) && !e.openRecords(editorPlayersFilter) {
+				return nil
 			}
 			e.typePlayerName(index)
 			return nil

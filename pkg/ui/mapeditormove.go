@@ -266,6 +266,9 @@ func (e *MapEditor) hitsAt(p image.Point) []int {
 func (e *MapEditor) selectAt(p image.Point) {
 	hits := e.hitsAt(p)
 	if len(hits) == 0 {
+		if !e.draftMayLeave() {
+			return
+		}
 		e.selected = -1
 		e.clearSelection()
 		return
@@ -277,8 +280,9 @@ func (e *MapEditor) selectAt(p image.Point) {
 			break
 		}
 	}
-	e.Select(chosen, false)
-	e.unitSummaryOpen = e.doc.Records[chosen].Kind == KindUnit
+	if e.Select(chosen, false) {
+		e.unitSummaryOpen = e.doc.Records[e.selected].Kind == KindUnit
+	}
 }
 
 // dragFades reports that a map drag has moved: the floating windows are
@@ -382,8 +386,15 @@ func (e *MapEditor) dragRecord(in Input, p image.Point, rail int) bool {
 		cell = d.origin.Add(e.boxOffset(cell.Sub(d.origin)))
 	}
 	if math.Abs(float64(p.X-d.press.X)) > 4 || math.Abs(float64(p.Y-d.press.Y)) > 4 {
-		if !d.moved && e.selected != d.record && !d.group {
-			e.Select(d.record, false)
+		if !d.moved && !d.group && !d.box {
+			record, ok := e.draftBeforeRecord(d.record)
+			if !ok {
+				e.cancelRecordDrag()
+				return true
+			}
+			if d.record = record; e.selected != record {
+				e.Select(record, false)
+			}
 		}
 		d.moved = true
 	}

@@ -615,6 +615,10 @@ func (e *MapEditor) placePointer(in Input, p image.Point, rail int) bool {
 		if !e.onCanvas(p, rail, 0) {
 			return false
 		}
+		if !e.draftMayLeave() {
+			e.down = true
+			return true
+		}
 		r.stroke = &placeStroke{cells: map[image.Point]bool{}}
 		e.doc.Viewer.dragging = false
 	}

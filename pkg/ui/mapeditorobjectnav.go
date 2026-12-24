@@ -77,17 +77,10 @@ func (e *MapEditor) objectPlace() objectPlace {
 	return p
 }
 
-func (e *MapEditor) objectMayLeave() bool {
-	e.loadObject()
-	if e.objectDirty() {
-		e.obj.note = e.word("editor.trigger.applyfirst")
-		return false
-	}
-	return true
-}
-
+// openObjectRecord turns the window to record, with a way back.
 func (e *MapEditor) openObjectRecord(record int, jump bool) {
-	if !e.objectMayLeave() {
+	record, ok := e.draftBeforeRecord(record)
+	if !ok {
 		return
 	}
 	back := append(e.objectBack, e.objectPlace())
@@ -122,8 +115,17 @@ func buttonRowWidth(s uiWindow, body *editorFace) int {
 	return row
 }
 
+// backObject is the Back button: what is typed is applied, then the window
+// goes back.
 func (e *MapEditor) backObject() {
-	if len(e.objectBack) == 0 || !e.objectMayLeave() {
+	if len(e.objectBack) != 0 && e.draftMayLeave() {
+		e.returnObject()
+	}
+}
+
+// returnObject shows the place the window came from.
+func (e *MapEditor) returnObject() {
+	if len(e.objectBack) == 0 {
 		return
 	}
 	p := e.objectBack[len(e.objectBack)-1]
@@ -216,9 +218,28 @@ func (e *MapEditor) parameterTarget(field int) (InspectionScriptTarget, bool) {
 	return InspectionScriptTarget{}, false
 }
 
+// draftBeforeField is draftMayLeave before field of the shown window opens
+// another one, and that field's index after the apply.
+func (e *MapEditor) draftBeforeField(field int) (int, bool) {
+	key := e.obj.fields[field].Key
+	if !e.draftMayLeave() {
+		return field, false
+	}
+	e.loadObject()
+	field = slices.IndexFunc(e.obj.fields, func(f InspectionField) bool { return f.Key == key })
+	return field, field >= 0
+}
+
 func (e *MapEditor) openParameter(field int) {
+	if _, ok := e.parameterTarget(field); !ok {
+		return
+	}
+	field, ok := e.draftBeforeField(field)
+	if !ok {
+		return
+	}
 	target, ok := e.parameterTarget(field)
-	if !ok || !e.objectMayLeave() {
+	if !ok {
 		return
 	}
 	// A host with no message window opens a message's page in the pages

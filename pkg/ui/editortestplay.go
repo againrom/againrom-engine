@@ -58,9 +58,14 @@ func (e *MapEditor) windowDraft() bool {
 }
 
 // applyWindowDraft applies what is typed in the open window or prompt before
-// a save, a test play or a step to another map or window; it answers why the
+// a save, a test play or a step to another record, map or window; it answers why the
 // window keeps it.
 func (e *MapEditor) applyWindowDraft() error {
+	if e.draftApplying {
+		return nil
+	}
+	e.draftApplying = true
+	defer func() { e.draftApplying = false }()
 	if e.promptDraft() {
 		if err := e.setField(e.prompt.path); err != nil {
 			return err
@@ -77,6 +82,38 @@ func (e *MapEditor) applyWindowDraft() error {
 		e.obj.note = e.word("editor.save.draftleft")
 	}
 	return fmt.Errorf("%s", e.obj.note)
+}
+
+// draftMayLeave applies the open window's draft before the window turns to
+// another record or closes; false when the window keeps it, with the reason.
+func (e *MapEditor) draftMayLeave() bool { return e.applyWindowDraft() == nil }
+
+// draftBeforeRecord is draftMayLeave before the window turns to the record or
+// variable row index, and that row's index in the document after the apply.
+func (e *MapEditor) draftBeforeRecord(index int) (int, bool) {
+	if !e.windowDraft() {
+		return index, true
+	}
+	var r InspectionRecord
+	v, variable := e.scriptVariableRow(index)
+	if index >= 0 && index < len(e.doc.Records) {
+		r = e.doc.Records[index]
+	}
+	if !e.draftMayLeave() {
+		return index, false
+	}
+	if variable {
+		for i, now := range e.scriptVariables() {
+			if now.register == v.register {
+				return -2 - i, true
+			}
+		}
+		return -1, true
+	}
+	if i := e.linkedRecord(RecordRef{}, r.Key); i >= 0 {
+		return i, true
+	}
+	return e.linkedRecord(RecordRef{Kind: r.Kind, Index: r.Index}), true
 }
 
 // draftBeforeSave applies the open window's draft before a save. What the

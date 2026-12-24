@@ -283,7 +283,11 @@ func (at *fieldAt) spellIcons() map[uint16]*image.RGBA {
 
 func (at *fieldAt) gameSpell() data.Spell {
 	spells := once(at, "spells", func() []data.Spell {
-		spells, _ := data.LoadSpells(at.x.contextBase().table.Spells)
+		table := at.x.contextBase().table
+		if table == nil {
+			return nil
+		}
+		spells, _ := data.LoadSpells(table.Spells)
 		return spells
 	})
 	if id := at.spellNumber(at.id); id >= 1 && id <= len(spells) {

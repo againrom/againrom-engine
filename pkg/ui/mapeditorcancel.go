@@ -111,7 +111,7 @@ func (e *MapEditor) cancelPopup(target ...editorPopupID) {
 	e.obj.doc = nil
 	e.loadObject()
 	if len(e.objectBack) > 0 {
-		e.backObject()
+		e.returnObject()
 		return
 	}
 	e.closeObject()

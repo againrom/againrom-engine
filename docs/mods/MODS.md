@@ -4820,8 +4820,9 @@ next field, Enter: set), and S adds a sack on the next clicked cell. F1 opens
 the scrollable key reference. Ctrl+Z undoes, Ctrl+Y redoes and Ctrl+S saves
 the selected mod package, or asks for a new `.alm` path when no mod is
 selected. Ctrl+S is heard while a field is being typed in. A save, a test play
-and a step to another map first apply what is typed in the open window; a value
-the window refuses stays typed there with the reason. Enter opens a typed ALM path; Esc goes back. The editor never writes
+and a step to another map, record, list row or bar entry first apply what is
+typed in the open window; a value the window refuses stays typed there with the
+reason. Esc, Cancel, Undo and Redo drop it. Enter opens a typed ALM path; Esc goes back. The editor never writes
 into an install.
 
 To find where the editor lags, start it with `-debug-log <file>` (or set

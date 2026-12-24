@@ -150,7 +150,11 @@ func (e *MapEditor) goalRecord(row int) int {
 
 func (e *MapEditor) openGoal(row int) {
 	record := e.goalRecord(row)
-	if record < 0 || !e.objectMayLeave() {
+	if record < 0 {
+		return
+	}
+	record, ok := e.draftBeforeRecord(record)
+	if !ok {
 		return
 	}
 	if row != e.report.sel || len(e.objectBack) > 0 {

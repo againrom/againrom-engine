@@ -23,6 +23,7 @@ type mapPanelEdits struct {
 	mode     int64
 	size     int
 	page     string
+	name     string
 }
 
 func (p *mapPanelEdits) Dirty() bool                        { return false }
@@ -72,6 +73,9 @@ func (p *mapPanelEdits) WorkspaceFields(scope string) []InspectionField {
 func (p *mapPanelEdits) SetWorkspaceField(scope, key, value string) (*InspectionDocument, error) {
 	if scope == "pages" && key == "page" {
 		p.page = value
+	}
+	if scope == "metadata" && key == "name" {
+		p.name = value
 	}
 	if key == ModeFieldKey {
 		p.mode, _ = strconv.ParseInt(value, 10, 64)

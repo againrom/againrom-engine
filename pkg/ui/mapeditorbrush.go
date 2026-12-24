@@ -770,7 +770,9 @@ func (e *MapEditor) objectBrush(forest bool) {
 		e.closeBarWindow()
 		return
 	}
-	e.closeBarWindow()
+	if !e.closeBarWindow() {
+		return
+	}
 	e.chooseBrush(brushObjects)
 	e.barOwner = "objects"
 	if forest {
@@ -859,6 +861,9 @@ func (e *MapEditor) brushPointer(in Input, p image.Point, rail int) bool {
 	thin := e.brushErases() && in.SecondaryDown && !rightWas && !in.PrimaryDown
 	if (in.PrimaryDown && !e.down || thin) && on {
 		e.down = in.PrimaryDown
+		if !e.draftMayLeave() {
+			return true
+		}
 		e.brush.down = true
 		e.brush.forest.thin = thin
 		e.brush.stroke = []image.Point{cell}

@@ -24,6 +24,7 @@ type popupHost struct {
 	plays   int
 	target  string
 	saves   int
+	refuse  bool
 }
 
 func (h *popupHost) TestPlay() (string, error) { h.plays++; return "played", nil }
@@ -108,6 +109,9 @@ func (h *popupHost) set(index int, key string, value string) error {
 
 func (h *popupHost) SetField(kind RecordKind, index int, key string, value int64) (*InspectionDocument, error) {
 	h.calls = append(h.calls, "SetField "+key)
+	if h.refuse {
+		return nil, errors.New("refused")
+	}
 	if err := h.set(index, key, strconv.FormatInt(value, 10)); err != nil {
 		return nil, err
 	}
@@ -124,6 +128,9 @@ func (h *popupHost) SetTextField(kind RecordKind, index int, key, value string) 
 
 func (h *popupHost) SetFields(kind RecordKind, index int, values []InspectionFieldValue) (*InspectionDocument, error) {
 	h.calls = append(h.calls, fmt.Sprintf("SetFields %d", len(values)))
+	if h.refuse {
+		return nil, errors.New("refused")
+	}
 	before := h.bytes()
 	for _, v := range values {
 		value := v.TextValue

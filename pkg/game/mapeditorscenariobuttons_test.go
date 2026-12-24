@@ -174,13 +174,13 @@ func TestMapEditorScenarioWindowsReturnAfterSwitch(t *testing.T) {
 			e, _, _ := scriptAddEditor(t, l, b)
 			scenarioButtonClick(t, e, "newtrigger")
 			before := slices.Clone(e.Document().SourceBytes)
-			e.TextInput("discard me")
+			e.TextInput("typed name")
 			r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlBar, Key: "units"})
 			trigClick(t, e, r, ok, "Units")
 			r, ok = e.FindControl(ui.ControlQuery{Role: ui.ControlBar, Key: "scripts"})
 			trigClick(t, e, r, ok, "Scenario")
-			if !bytes.Equal(e.Document().SourceBytes, before) || len(e.ListLines()) == 0 || strings.Contains(trigLines(e), "discard me") {
-				t.Fatal("return lost the palette, kept a draft or wrote the map")
+			if bytes.Equal(e.Document().SourceBytes, before) || len(e.ListLines()) == 0 || !strings.Contains(trigLines(e), "typed name") {
+				t.Fatal("return lost the palette or the typed name")
 			}
 			if !e.WizardShown() {
 				t.Fatal("the trigger wizard did not return")

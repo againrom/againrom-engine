@@ -214,5 +214,7 @@ func (e *MapEditor) selectVariable(register uint32) {
 			return
 		}
 	}
-	e.selected = -1
+	if e.draftMayLeave() {
+		e.selected = -1
+	}
 }
