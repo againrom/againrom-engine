@@ -5,6 +5,7 @@ import (
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/scriptprofile"
+	"againrom/pkg/sim"
 )
 
 // A trigger's places on the map: the cells, boxes and distance squares its
@@ -59,7 +60,7 @@ type ScriptPlaceNote struct {
 // The reasons a named node draws no area.
 const (
 	NoPlace       = "names no place"
-	UnitNotPlaced = "its unit stands on no map cell (hero ordinal, static name or no unique placement)"
+	UnitNotPlaced = "its unit stands on no map cell (hero ordinal, static name or no placement)"
 	OutsideMap    = "its cell lies outside the map"
 	ReversedBox   = "its box has a corner above the opposite corner: it never holds"
 	PointOnly     = "a distance with no constant to compare: its point is drawn"
@@ -70,10 +71,7 @@ const (
 // ScriptAreas are the areas of every trigger of sc on m, and one note per
 // node a trigger names.
 func ScriptAreas(m *alm.Map, sc alm.Script, ops scriptprofile.Ops) ([]ScriptArea, []ScriptPlaceNote) {
-	p := placer{m: m, sc: sc, ops: ops, units: map[uint32][]image.Point{}}
-	for _, u := range m.Units {
-		p.units[uint32(u.UnitID)] = append(p.units[uint32(u.UnitID)], image.Pt(int(u.X>>8), int(u.Y>>8)))
-	}
+	p := placer{m: m, sc: sc, ops: ops, units: ScriptUnits(m, nil)}
 	for t, tr := range sc.Triggers {
 		seen := map[[2]uint32]bool{}
 		for k := range tr.Pairs() {
@@ -105,7 +103,7 @@ type placer struct {
 	m     *alm.Map
 	ops   scriptprofile.Ops
 	sc    alm.Script
-	units map[uint32][]image.Point
+	units map[uint16]sim.EntityID // the unit each number binds, as in play
 	areas []ScriptArea
 	notes []ScriptPlaceNote
 }
@@ -219,19 +217,24 @@ func (p *placer) unitSquare(n alm.ScriptNode, c comparison, add func(ScriptAreaS
 			break
 		}
 	}
-	at := p.units[id]
-	if !found || id >= 10001 || len(at) != 1 {
+	if !found || id >= 10001 {
 		return UnitNotPlaced
 	}
-	if !p.inside(at[0]) {
+	unit, ok := p.units[uint16(id)]
+	if !ok {
+		return UnitNotPlaced
+	}
+	u := p.m.Units[unit]
+	at := image.Pt(int(u.X>>8), int(u.Y>>8))
+	if !p.inside(at) {
 		return OutsideMap
 	}
 	r, _, ok := p.radius(c)
 	if !ok {
-		add(AreaCell, square(at[0], 0), at[0], 0, noSlots, noRadius)
+		add(AreaCell, square(at, 0), at, 0, noSlots, noRadius)
 		return PointOnly
 	}
-	add(AreaSquare, square(at[0], r), at[0], r, noSlots, noRadius)
+	add(AreaSquare, square(at, r), at, r, noSlots, noRadius)
 	return ""
 }
 

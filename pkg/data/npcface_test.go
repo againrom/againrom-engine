@@ -78,27 +78,45 @@ func tokens(list ...NPCToken) NPCTokens {
 // order below, and `Start` — which the shipped lists do carry (`REG-NPC-058`) —
 // is not among them.
 func TestNPCFacesReadsEverySpeakerToken(t *testing.T) {
-	const all = "Me,Mage,Female,Hero,Human,MySex,MyClass," +
-		"!Me,!Mage,!Female,!Hero,!Human,!MySex,!MyClass,Platoon,Face,Picture,Start"
 	faces := LoadNPCFaces(parseReg(t, []synth.RegNode{
-		regDir("npc1", regStr("Flags", all), regInt("Face", 1)),
+		regDir("npc1", regStr("Flags", "Me,Mage,Female,Hero,Human,MySex,MyClass,Platoon,Face,Picture,Start"), regInt("Face", 1)),
 		regDir("npc2", regStr("Flags", "Start"), regInt("Face", 1)),
+		regDir("npc3", regStr("Flags", "!Me,!Mage,!Female,!Hero,!Human,!MySex,!MyClass"), regInt("Face", 1)),
 	}))
 
-	want := tokens(NPCTokenMe, NPCTokenMage, NPCTokenFemale, NPCTokenHero, NPCTokenHuman,
-		NPCTokenMySex, NPCTokenMyClass, NPCTokenNotMe, NPCTokenNotMage, NPCTokenNotFemale,
-		NPCTokenNotHero, NPCTokenNotHuman, NPCTokenNotMySex, NPCTokenNotMyClass,
-		NPCTokenPlatoon, NPCTokenFace, NPCTokenPicture)
-	if got := faces[1].Tokens; got != want {
-		t.Errorf("all seventeen tokens read as %#x, want %#x", got, want)
-	}
-	for _, tok := range []NPCToken{NPCTokenMe, NPCTokenPicture, NPCTokenPlatoon} {
-		if !want.Has(tok) {
-			t.Errorf("Has(%#x) is false over the full set", tok)
+	for id, want := range map[int32]NPCTokens{
+		1: tokens(NPCTokenMe, NPCTokenMage, NPCTokenFemale, NPCTokenHero, NPCTokenHuman,
+			NPCTokenMySex, NPCTokenMyClass, NPCTokenPlatoon, NPCTokenFace, NPCTokenPicture),
+		2: 0,
+		3: tokens(NPCTokenNotMe, NPCTokenNotMage, NPCTokenNotFemale,
+			NPCTokenNotHero, NPCTokenNotHuman, NPCTokenNotMySex, NPCTokenNotMyClass),
+	} {
+		if got := faces[id].Tokens; got != want {
+			t.Errorf("npc%d tokens read as %#x, want %#x", id, got, want)
 		}
 	}
-	if got := faces[2].Tokens; got != 0 {
-		t.Errorf("`Start` alone read as %#x, want no token at all", got)
+}
+
+// One record gives the picture and the hero test the same class: a token
+// counts in its own letter case and not beside its negation
+// (TRIG-HEROTPL-076).
+func TestAnNPCFlagIsReadOneWayForThePictureAndTheHero(t *testing.T) {
+	r := parseReg(t, []synth.RegNode{
+		regDir("npc22", regStr("Flags", "Human,mage,Face"), regInt("Face", 4)),
+		regDir("npc23", regStr("Flags", "Human,Mage,!Mage,Face"), regInt("Face", 4)),
+		regDir("npc24", regStr("Flags", "Human,Mage,Face"), regInt("Face", 4)),
+	})
+	faces, defs := LoadNPCFaces(r), LoadNPCDefs(r)
+	for k, mage := range map[int]bool{1: false, 2: false, 3: true} {
+		if got := faces[int32(heroOrdinalSection+k)].Dir; got != FigureDirFor(mage, false) {
+			t.Errorf("ordinal %d: the picture is %q, want mage=%t", k, got, mage)
+		}
+		if !defs.HeroOrdinalMatches(k, HeroTraits{}, HeroTraits{Mage: mage, Face: 4}) {
+			t.Errorf("ordinal %d: the hero test refuses mage=%t", k, mage)
+		}
+	}
+	if defs.HeroOrdinalMatches(3, HeroTraits{}, HeroTraits{Face: 4}) {
+		t.Error("the hero test takes a fighter for the mage's record")
 	}
 }
 
@@ -146,8 +164,9 @@ func TestNPCFacesReadsNegationAsAbsence(t *testing.T) {
 	faces := LoadNPCFaces(parseReg(t, []synth.RegNode{
 		regDir("npc1", regStr("Flags", "Human,!Mage,!Female,Face"), regInt("Face", 2)),
 		regDir("npc2", regStr("Flags", "Human,Mage,Female,Face"), regInt("Face", 2)),
-		// Spacing and case are the registry's business, not this reader's.
-		regDir("npc3", regStr("Flags", " HUMAN , mage , Female "), regInt("Face", 2)),
+		// The token is found anywhere in the list, so spacing does not matter;
+		// its letter case does (TRIG-HEROTPL-076).
+		regDir("npc3", regStr("Flags", " Human , Mage , Female "), regInt("Face", 2)),
 	}))
 	if got := faces[1].Dir; got != FigureDirManFighter {
 		t.Errorf("a doubly negated record chose %q", got)
@@ -156,7 +175,7 @@ func TestNPCFacesReadsNegationAsAbsence(t *testing.T) {
 		t.Errorf("a mage woman chose %q", got)
 	}
 	if got := faces[3].Dir; got != FigureDirWomanMage {
-		t.Errorf("a spaced, upper-cased flag list chose %q", got)
+		t.Errorf("a spaced flag list chose %q", got)
 	}
 }
 

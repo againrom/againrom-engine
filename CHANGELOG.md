@@ -68,6 +68,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] With a spell chosen, the pointer past the edge of the map no longer promises a cast that a click there does not make.
 - [BASE] A Close button of a mission tip that you were holding down is let go when the game loses focus or you press Escape. Before, it stayed pressed and the next release closed the tip.
 - [BASE] When you choose a scroll in the pack, the command panel always lights Cast. Before, it could stay dark after a press beside its buttons.
+- [ROM2] The cheat `#summon` now also calls the people who stand late in the game's table. Before, it answered to their names as to unknown ones.
 
 ### For map makers and modders
 
@@ -96,6 +97,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] In the map editor an item in a sack, or in the bag of a unit, now takes a recipe with its effects and spell, and has a Duplicate item choice, as on a first-game map. Before, the window had neither.
 - [ROM2] The gold of a sack on the ground is now named Gold in the map editor. Before, the row was called word 0x10.
 - [ROM2] Copying a unit in the map editor copies the sack that is the unit's own. If an item in that sack or in a copied ground sack names a recipe the map does not have, the editor says so and copies nothing. Before, the copy lost the recipe without a word.
+- [BASE] `#summon` finds a creature or a person of a mod however many the game and its mods hold, and `#create` and `#summon` take a name with an underscore or with a space alike, as the inn already did.
+- [ROM1] A flag in a mod's `npc.reg` counts only in the letter case the game itself writes, as `Mage`, for the picture and the talk as for the hero test. Before, `mage` drew a mage whom the map scripts did not take for one.
+- [ROM2] In the map editor the ground marks of a second-game map follow the terrain groups of a mod: its water is marked as water and its land is not, as the game plays them.
+- [BASE] When two units of a map carry one number, the map editor shows the area and the goal of a script at the unit the script takes. Before, the area was missing and the goal named the other unit.
 
 ### For developers
 

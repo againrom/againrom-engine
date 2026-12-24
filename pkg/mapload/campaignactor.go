@@ -49,7 +49,7 @@ func CampaignActor(t *Table, s CampaignActorSpec, party []PartyMember) (PartyMem
 	}
 	if profile.UnitName != "" {
 		unit = true
-		row = campaignNamedRow(t.Units, profile.UnitName)
+		row = data.FindByName(t.Units, profile.UnitName)
 		if row == 0 {
 			return PartyMember{}, false
 		}
@@ -130,17 +130,6 @@ func CampaignActor(t *Table, s CampaignActorSpec, party []PartyMember) (PartyMem
 		p.CampaignHire, p.CampaignUnit = uint8(s.Identity), unit
 	}
 	return p, true
-}
-
-func campaignNamedRow(c data.Collection, name string) int {
-	if c != nil {
-		for i := 1; i < c.Len(); i++ {
-			if c.EntryName(i) == name {
-				return i
-			}
-		}
-	}
-	return 0
 }
 
 func campaignKeyRow(c data.Collection, key int32, unit bool) int {

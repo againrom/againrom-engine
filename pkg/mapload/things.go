@@ -138,7 +138,7 @@ func thingByName(name string, t *Table) (Thing, bool) {
 
 // tableNames reports a name one of the item tables has.
 func tableNames(name string, t *Table) bool {
-	if magicItemRow(name, t) != 0 {
+	if MagicItemRowByName(t, name) != 0 {
 		return true
 	}
 	if shapes, materials, weapons, ok := t.items(); ok {

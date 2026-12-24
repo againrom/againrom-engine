@@ -18,7 +18,7 @@ func CheatItem(name string, t *Table) (sim.ItemInstance, bool) {
 	if x, ok := thingByName(name, t); ok {
 		return SourceConstructedItem(ItemInstanceFromCode(uint16(x.Face), t), t), true
 	}
-	if row := magicItemRow(name, t); row != 0 {
+	if row := MagicItemRowByName(t, name); row != 0 {
 		return ItemInstanceFromCode(uint16(0x0e00|row), t), true
 	}
 	if code, ok := ShippedItemCode(t, t.installText(name)); ok {
@@ -41,18 +41,6 @@ func CheatItem(name string, t *Table) (sim.ItemInstance, bool) {
 	return sim.ItemInstance{}, false
 }
 
-// magicItemRow is the MagicItems row named name, 0 for none.
-func magicItemRow(name string, t *Table) int {
-	if t.MagicItems != nil {
-		for row := 1; row < t.MagicItems.Len() && row <= 255; row++ {
-			if t.MagicItems.EntryName(row) == name {
-				return row
-			}
-		}
-	}
-	return 0
-}
-
 type cheatDefinition struct {
 	data.Collection
 	row int
@@ -63,17 +51,6 @@ func (c cheatDefinition) EntryName(row int) string {
 		return ""
 	}
 	return c.Collection.EntryName(row)
-}
-
-func cheatDefinitionRow(name string, c data.Collection) int {
-	if c != nil {
-		for row := 1; row < c.Len() && row <= 255; row++ {
-			if c.EntryName(row) == name {
-				return row
-			}
-		}
-	}
-	return -1
 }
 
 // CheatActor builds the actor a summon names: the creature of that name, else
@@ -148,8 +125,8 @@ func SummonedHero(name string, t *Table) (PartyMember, bool) {
 	if t == nil || t.Humans == nil {
 		return PartyMember{}, false
 	}
-	row := cheatDefinitionRow(name, t.Humans)
-	if row < 1 {
+	row := data.FindHumanByName(t.Humans, name)
+	if row == data.NotFound {
 		return PartyMember{}, false
 	}
 	p, ok := rosterTemplate(alm.Unit{}, t, 0, row)
@@ -194,26 +171,26 @@ func declareSpellCreatures(w *sim.World, t *Table, diff Difficulty) {
 // and face, else to the human row named name as a composed npc. local sees
 // only that row.
 func (classKeys) cheatPlacement(name string, t, local *Table, placement alm.Unit) (int, alm.Unit, error) {
-	row := cheatDefinitionRow(name, t.Units)
-	if row >= 0 {
+	row := data.FindByName(t.Units, name)
+	if row != data.NotFound {
 		def, err := data.NewUnitDef(name, t.Units.EntryParams(row))
 		if err != nil {
-			return -1, placement, fmt.Errorf("actor definition is unavailable")
+			return data.NotFound, placement, fmt.Errorf("actor definition is unavailable")
 		}
 		if def.TypeID == 0 {
-			row = -1
+			row = data.NotFound
 		} else {
 			if def.TypeID < unitsKeyFloor || def.TypeID > 255 || def.Face < 0 || def.Face > 255 {
-				return -1, placement, fmt.Errorf("actor definition is unavailable")
+				return data.NotFound, placement, fmt.Errorf("actor definition is unavailable")
 			}
 			local.Units = cheatDefinition{Collection: t.Units, row: row}
 			placement.ClassID, placement.ClassSubID = int16(def.TypeID), uint16(def.Face)
 		}
 	}
-	if row < 0 {
-		row = cheatDefinitionRow(name, t.Humans)
-		if row < 0 {
-			return -1, placement, fmt.Errorf("actor name is unknown")
+	if row == data.NotFound {
+		row = data.FindHumanByName(t.Humans, name)
+		if row == data.NotFound {
+			return row, placement, fmt.Errorf("actor name is unknown")
 		}
 		local.NPC = nil
 		local.composedNPC = map[int32]int{1: row}
@@ -227,7 +204,7 @@ func (classKeys) cheatPlacement(name string, t, local *Table, placement alm.Unit
 // tries a creature by name, then a human). local sees only that row, so the
 // server id cannot reach another row carrying the same id.
 func (serverKeys) cheatPlacement(name string, t, local *Table, placement alm.Unit) (int, alm.Unit, error) {
-	if row := cheatDefinitionRow(name, t.Units); row >= 0 {
+	if row := data.FindByName(t.Units, name); row != data.NotFound {
 		if id, ok := data.UnitServerID(t.Units.EntryParams(row)); ok && id > 0 {
 			local.Units = cheatDefinition{Collection: t.Units, row: row}
 			placement.ServerID = uint32(id)
@@ -237,12 +214,12 @@ func (serverKeys) cheatPlacement(name string, t, local *Table, placement alm.Uni
 			return row, placement, nil
 		}
 	}
-	if row := cheatDefinitionRow(name, t.Humans); row >= 0 {
+	if row := data.FindHumanByName(t.Humans, name); row != data.NotFound {
 		if id, ok := data.HumanServerID(t.Humans.EntryParams(row)); ok && id > 0 {
 			local.Humans = cheatDefinition{Collection: t.Humans, row: row}
 			placement.ServerID, placement.Flags = uint32(id), rom2PersonFlag
 			return row, placement, nil
 		}
 	}
-	return -1, placement, fmt.Errorf("actor name is unknown")
+	return data.NotFound, placement, fmt.Errorf("actor name is unknown")
 }

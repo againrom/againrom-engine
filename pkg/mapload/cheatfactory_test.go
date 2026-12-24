@@ -238,6 +238,29 @@ func TestCheatActorFallsBackToHumansWhenUnitTypeIsZero(t *testing.T) {
 	}
 }
 
+// A name finds its row wherever the row stands in the table and however the
+// name writes its spaces.
+func TestANameFindsARowPastAByteInEitherSpelling(t *testing.T) {
+	table := cheatActorTable()
+	people := make(ghostResistanceCollection, 300)
+	copy(people, table.Humans.(ghostResistanceCollection))
+	people[290] = people[3]
+	people[290].name = "Far_Person.2"
+	table.Humans = people
+	table.MagicItems = consumableRows{{}, {"Potion Custom", "health=+30", 47}}
+	for _, name := range []string{"Far_Person.2", "Far Person.2"} {
+		e, _, _, err := CheatActor(name, false, table, DifficultyNormal)
+		if err != nil || !e.Humanoid || e.SourceBinding.TokenRow != 290 {
+			t.Errorf("%q: row %d humanoid %t, %v; want the person of row 290", name, e.SourceBinding.TokenRow, e.Humanoid, err)
+		}
+	}
+	for _, name := range []string{"Potion_Custom", "Potion Custom"} {
+		if item, ok := CheatItem(name, table); !ok || item.Code != 0x0e01 || MagicItemRowByName(table, name) != 1 {
+			t.Errorf("%q: item %#x found=%t, want the potion of row 1", name, item.Code, ok)
+		}
+	}
+}
+
 func fmtBool(value bool) string {
 	if value {
 		return "/hero"

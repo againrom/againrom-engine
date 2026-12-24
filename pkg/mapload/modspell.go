@@ -3,7 +3,6 @@ package mapload
 import (
 	"errors"
 	"fmt"
-	"strings"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mod"
@@ -22,9 +21,8 @@ const (
 )
 
 func modSpellIndex(spells []data.Spell, target string) int {
-	name := strings.ReplaceAll(target, "_", " ")
 	for i, sp := range spells {
-		if sp.Name != "" && sp.Name == name {
+		if data.SameName(sp.Name, target) {
 			return i
 		}
 	}

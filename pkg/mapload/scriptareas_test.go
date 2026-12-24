@@ -115,7 +115,7 @@ func TestScriptAreaOfADistanceIsAChebyshevSquare(t *testing.T) {
 	}
 }
 
-func TestScriptAreaAroundAUnitNeedsItsOnePlacement(t *testing.T) {
+func TestScriptAreaAroundAUnitIsTheUnitTheScriptBinds(t *testing.T) {
 	check6 := func(unit uint32) alm.Script {
 		return alm.Script{Conditions: []alm.ScriptNode{
 			areaNode(6, 1, [2]uint32{ScriptUnit, unit}, [2]uint32{ScriptUnit, 8}),
@@ -126,7 +126,11 @@ func TestScriptAreaAroundAUnitNeedsItsOnePlacement(t *testing.T) {
 	if a.Shape != AreaSquare || a.Centre != image.Pt(10, 12) || a.Radius != 3 {
 		t.Fatalf("around unit 7: %+v", a)
 	}
-	for _, u := range []uint32{8, 10001, 99} {
+	// Two placements carry number 8: the script binds the later one.
+	if a, _ := onlyArea(t, check6(8)); a.Centre != image.Pt(2, 2) {
+		t.Fatalf("around unit 8: %+v", a)
+	}
+	for _, u := range []uint32{10001, 99} {
 		areas, notes := ScriptAreas(areaMap(), check6(u), scriptprofile.OpsFirst)
 		if len(areas) != 0 || notes[0].Reason != UnitNotPlaced {
 			t.Fatalf("unit %d: %+v %+v", u, areas, notes)

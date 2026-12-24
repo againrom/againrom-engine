@@ -2,7 +2,6 @@ package mapload
 
 import (
 	"slices"
-	"strings"
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
@@ -331,39 +330,11 @@ func SpellRules(t *Table) []sim.SpellRule {
 	return rules
 }
 
-// SpellIDByToken is FR-1b's lookup half: TOKEN (a Weapon's or a Combat's own
-// SpellName, underscores intact) resolved to a Spells row's own id — that
-// row's subscript, spellRules' own ID above restated for a caller that has
-// not built a []sim.SpellRule at all. The match is against the row's own
-// NAME with every `_` replaced by a space, exact after that substitution,
-// and where two rows carry one name the FIRST wins, ascending from index 1 —
-// FindHumanByName's own tie-break (pkg/data/defsearch.go), findByName's own
-// tie-break (pkg/data/weapon.go), restated for the one collection this
-// package reads once (spellsFor, above) rather than searches: every name
-// search this build makes agrees on what "first" means.
-//
-// IT TAKES A *Table, NOT A data.Collection, on t.spells()'s own nil-safety:
-// every caller of this function already holds the *Table a placement or a
-// re-arm resolved against, and a second nil check at each of those call
-// sites would be this file's own rule restated three times instead of once.
-//
-// A nil Table, on Table's own rule for every other search here, is "no
-// table": nothing resolves and every token answers (0, false) — the same
-// answer an empty token, or one matching no row, already gives. FR-1a's own
-// zero pair (a weapon carrying no spell) reaches this function as the empty
-// string, which is refused before the walk for the same reason
-// FindHumanByName refuses it: an entry whose own name is empty cannot match
-// even an empty key.
+// SpellIDByToken is the id of the Spells row token names, a Weapon's or a
+// Combat's SpellName with its underscores (data.FindByName). An empty token,
+// which a weapon with no spell carries, a name of no row and a nil table
+// answer false.
 func SpellIDByToken(t *Table, token string) (uint16, bool) {
-	spells := t.spells()
-	if spells == nil || token == "" {
-		return 0, false
-	}
-	name := strings.ReplaceAll(token, "_", " ")
-	for i := 1; i < spells.Len(); i++ {
-		if n := spells.EntryName(i); n != "" && n == name {
-			return uint16(i), true
-		}
-	}
-	return 0, false
+	row := data.FindByName(t.spells(), token)
+	return uint16(row), row != data.NotFound
 }

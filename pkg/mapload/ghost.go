@@ -20,7 +20,7 @@ func ghostTemplate(t *Table) sim.GhostTemplate {
 	if t == nil {
 		return sim.GhostTemplate{}
 	}
-	i := findUnitByName(t.units(), ghostRowName)
+	i := data.FindByName(t.units(), ghostRowName)
 	if i == data.NotFound {
 		return sim.GhostTemplate{}
 	}
@@ -35,7 +35,7 @@ func ghostTemplate(t *Table) sim.GhostTemplate {
 // constructs its actor from (MAGIC-SING-019), and its definition. ok is false
 // when the table ships no such row or the row does not parse.
 func ghostRow(units data.Collection) (int, data.UnitDef, bool) {
-	return unitRowDef(units, findUnitByName(units, ghostRowName))
+	return unitRowDef(units, data.FindByName(units, ghostRowName))
 }
 
 // unplacedUnitRow is the Units row of a creature no placement names: the row
@@ -55,21 +55,4 @@ func unitRowDef(units data.Collection, i int) (int, data.UnitDef, bool) {
 	}
 	d, err := data.NewUnitDef(units.EntryName(i), units.EntryParams(i))
 	return i, d, err == nil
-}
-
-// findUnitByName walks c ascending from index 1 and returns the first entry
-// whose own name equals key exactly, or data.NotFound.
-//
-// It matches data.FindHumanByName: index 0 is reserved, a nil collection has no
-// entries, and an empty name matches nothing.
-func findUnitByName(c data.Collection, key string) int {
-	if c == nil || key == "" {
-		return data.NotFound
-	}
-	for i := 1; i < c.Len(); i++ {
-		if n := c.EntryName(i); n != "" && n == key {
-			return i
-		}
-	}
-	return data.NotFound
 }

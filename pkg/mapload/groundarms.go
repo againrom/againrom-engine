@@ -2,7 +2,6 @@ package mapload
 
 import (
 	"againrom/pkg/formats/alm"
-	"againrom/pkg/mod"
 	"againrom/pkg/sim"
 )
 
@@ -38,10 +37,11 @@ type MarkRow struct {
 type MarkTable struct {
 	Rows           []MarkRow
 	PlaneValueRows []PlaneValueRow
-	groundPlane    bool // apply the world's terrain groups and footprint overrides
+	groundPlane    bool // apply the world's footprint overrides
 }
 
 func borderMark(c markCell) bool   { return c.border }
+func waterMark(c markCell) bool    { return c.water }
 func mountainMark(c markCell) bool { return c.mountain }
 func flagMark(c markCell) bool     { return c.impassable }
 func objectMark(c markCell) bool   { return c.scenery }
@@ -51,14 +51,15 @@ var FirstMarks = MarkTable{
 	Rows: []MarkRow{
 		{Arm: GroundBorder, Word: "editor.pass.border", on: borderMark},
 		{Arm: GroundMountain, Word: "editor.pass.mountain", on: mountainMark},
-		{Arm: GroundWater, Word: "editor.pass.water", on: func(c markCell) bool { return c.water }},
+		{Arm: GroundWater, Word: "editor.pass.water", on: waterMark},
 		{Arm: GroundFlag, Word: "editor.pass.flag", on: flagMark},
 		{Arm: GroundObject, Word: "editor.pass.object", on: objectMark},
 		{Arm: GroundStructure, Word: "editor.pass.structure", on: func(c markCell) bool { return c.structure }},
 	},
 }
 
-// GroundArms records every matching mark in a cell. Attached cells use the
+// GroundArms records every matching mark in a cell, a mod terrain group's cell
+// by its row's land kind, as the world reads it. Attached cells use the
 // footprint's final ground bit in place of their terrain.
 func (marks MarkTable) GroundArms(m *alm.Map, t *Table) []GroundArm {
 	w, h, ok := extent(m)
@@ -67,10 +68,9 @@ func (marks MarkTable) GroundArms(m *alm.Map, t *Table) []GroundArm {
 	}
 	var plane []byte
 	var taken []bool
-	var groups *mod.TerrainData
+	groups := t.ModTerrain()
 	if marks.groundPlane {
 		plane, _, taken = deriveTaken(m, t)
-		groups = t.ModTerrain()
 	}
 	out := make([]GroundArm, w*h)
 	for i := range out {
@@ -107,7 +107,7 @@ var SecondMarks = MarkTable{
 		{Arm: GroundBorder, Word: "editor.pass.border", Value: RingValue, on: borderMark, final: true},
 		{Arm: GroundFlag, Word: "editor.mark.flag", Value: 1, on: flagMark},
 		{Arm: GroundClass8, Word: "editor.mark.class8", Value: 1, on: mountainMark},
-		{Arm: GroundWater, Word: "editor.mark.water", Value: 1, on: func(c markCell) bool { return alm.TileIndex(c.tile)&0x300 == 0x200 }},
+		{Arm: GroundWater, Word: "editor.mark.water", Value: 1, on: waterMark},
 		{Arm: GroundType3, Word: "editor.mark.type3", Value: 5, on: objectMark},
 	},
 	PlaneValueRows: planeValueRows([]PlaneValueRow{

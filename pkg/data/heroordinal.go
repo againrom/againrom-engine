@@ -1,8 +1,6 @@
 package data
 
 import (
-	"strings"
-
 	"againrom/pkg/formats/reg"
 	"againrom/pkg/herokind"
 )
@@ -15,8 +13,8 @@ const heroOrdinalLimit = 256
 
 // heroTemplate is one npc section with a Flags string.
 type heroTemplate struct {
-	Flags string
-	Face  int32
+	Tokens NPCTokens
+	Face   int32
 }
 
 // HeroTraits is what a hero ordinal reads of an actor (TRIG-HEROORD-075); Female is the typeID test.
@@ -73,12 +71,7 @@ func (n *NPCDefs) loadHeroTemplate(r *reg.Reg, section string, id int32, flags s
 		return
 	}
 	face, _ := r.GetInt(section, npcFaceKey)
-	n.hero[id] = heroTemplate{Flags: flags, Face: face}
-}
-
-// heroToken is a case-sensitive substring test, off when the negated spelling is present.
-func heroToken(flags, token string) bool {
-	return strings.Contains(flags, token) && !strings.Contains(flags, "!"+token)
+	n.hero[id] = heroTemplate{Tokens: npcTokens(flags), Face: face}
 }
 
 // HeroOrdinalMatches tests actor against hero ordinal k and the primary (TRIG-HEROORD-075, TRIG-HEROTPL-076).
@@ -100,18 +93,18 @@ func (n *NPCDefs) HeroOrdinalMatches(k int, primary, actor HeroTraits) bool {
 	if !ok {
 		return false
 	}
-	f := tpl.Flags
-	if heroToken(f, "Mage") && !actor.Mage ||
-		heroToken(f, "Female") && !actor.Female ||
-		heroToken(f, "MySex") && actor.Female != primary.Female ||
-		heroToken(f, "MyClass") && actor.Mage != primary.Mage ||
-		heroToken(f, "!Mage") && actor.Mage ||
-		heroToken(f, "!Female") && actor.Female ||
-		heroToken(f, "!MySex") && actor.Female == primary.Female ||
-		heroToken(f, "!MyClass") && actor.Mage == primary.Mage {
+	f := tpl.Tokens
+	if f.Has(NPCTokenMage) && !actor.Mage ||
+		f.Has(NPCTokenFemale) && !actor.Female ||
+		f.Has(NPCTokenMySex) && actor.Female != primary.Female ||
+		f.Has(NPCTokenMyClass) && actor.Mage != primary.Mage ||
+		f.Has(NPCTokenNotMage) && actor.Mage ||
+		f.Has(NPCTokenNotFemale) && actor.Female ||
+		f.Has(NPCTokenNotMySex) && actor.Female == primary.Female ||
+		f.Has(NPCTokenNotMyClass) && actor.Mage == primary.Mage {
 		return false
 	}
-	if heroToken(f, "Face") {
+	if f.Has(NPCTokenFace) {
 		return tpl.Face == int32(actor.Face)
 	}
 	return n.heroFaces[actor.archetype()] == int32(actor.Face)

@@ -178,18 +178,14 @@ func innRewardItems(t *Table) sim.InnRewardItems {
 	}
 }
 
-// MagicItemRowByName is the first MagicItems row named name, underscores read
-// as spaces, or zero.
-// It is the only shared name-to-row lookup.
+// MagicItemRowByName is the MagicItems row named name (data.FindByName), or
+// zero. An item code holds the row in one byte, so a later row names none.
 func MagicItemRowByName(t *Table, name string) int {
-	if t == nil || t.MagicItems == nil || name == "" {
+	if t == nil {
 		return 0
 	}
-	want := strings.ReplaceAll(name, "_", " ")
-	for row := 1; row < t.MagicItems.Len() && row <= 255; row++ {
-		if strings.ReplaceAll(t.MagicItems.EntryName(row), "_", " ") == want {
-			return row
-		}
+	if row := data.FindByName(t.MagicItems, name); row <= 255 {
+		return row
 	}
 	return 0
 }

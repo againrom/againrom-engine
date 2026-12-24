@@ -71,16 +71,13 @@ func shopPotionStock(t *mapload.Table, r shopDrawSource) []ShopItem {
 	}
 	var out []ShopItem
 	for _, name := range shopPotionNames {
-		// Packed class-14 codes have one byte for the definition index.
-		for row := 1; row < t.MagicItems.Len() && row <= 255; row++ {
-			if t.MagicItems.EntryName(row) != name {
-				continue
-			}
-			item := mapload.ItemInstanceFromCode(uint16(0x0e00|row), t)
-			if len(item.Effects) != 0 && item.Price >= 0 {
-				out = append(out, shopItemFromInstance(item, shopstock.PotionStack.Draw(r, 0)))
-			}
-			break
+		row := mapload.MagicItemRowByName(t, name)
+		if row == 0 {
+			continue
+		}
+		item := mapload.ItemInstanceFromCode(uint16(0x0e00|row), t)
+		if len(item.Effects) != 0 && item.Price >= 0 {
+			out = append(out, shopItemFromInstance(item, shopstock.PotionStack.Draw(r, 0)))
 		}
 	}
 	return out

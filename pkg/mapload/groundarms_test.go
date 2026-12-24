@@ -65,16 +65,18 @@ func TestGroundArmsNameThePlaneTheWorldIsBuiltFrom(t *testing.T) {
 	}
 }
 
-func TestGroundMarksUseTheFormatsTerrainTable(t *testing.T) {
+// Group 26 is a mod's land under a water word, group 28 a mod's water under a
+// land word: both formats' marks read the row, as the block plane does.
+func TestGroundMarksReadTheModsTerrainGroups(t *testing.T) {
 	m := passMap(24, 24)
 	i := 12*24 + 12
-	m.Tiles[i] = groupWord(26, 0, 0)
+	m.Tiles[i], m.Tiles[i+1] = groupWord(26, 0, 0), groupWord(28, 0, 0)
 	table := modTerrainTable()
-	if got := mapload.FirstMarks.GroundArms(m, table)[i]; got != 0 {
-		t.Errorf("mod grass has ground arms %#x", got)
-	}
-	if got := mapload.SecondMarks.GroundArms(m, table)[i]; got != mapload.GroundWater {
-		t.Errorf("raw water word has marks %#x", got)
+	for name, marks := range map[string]mapload.MarkTable{"first": mapload.FirstMarks, "second": mapload.SecondMarks} {
+		arms := marks.GroundArms(m, table)
+		if arms[i] != 0 || arms[i+1] != mapload.GroundWater {
+			t.Errorf("%s format: mod land has marks %#x, mod water %#x", name, arms[i], arms[i+1])
+		}
 	}
 	if len(mapload.FirstMarks.PlaneValueRows) != 0 {
 		t.Error("the first format declares stored plane values")

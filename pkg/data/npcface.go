@@ -46,19 +46,6 @@ import (
 // names a placement's own npc subscript. The measurement eliminated the
 // alternative and the claim establishes this one.
 
-// The three flag tokens the PICTURE ARM is chosen by, of the eleven `Flags`
-// carries. Presence of the KEY is what decides which picture, and a token
-// agreeing with it adds nothing that choice could act on.
-//
-// The whole token list is read too, into Tokens below, and it is read for a
-// different question: WHICH LIVE ACTOR this record is about
-// (`DLG-SPEAKER-023`). These three names are shared by both readings.
-const (
-	npcFlagHuman  = "human"
-	npcFlagMage   = "mage"
-	npcFlagFemale = "female"
-)
-
 // NPCToken is one token of a speaker record's `Flags` list, as the original's
 // own speaker search reads it (`DLG-SPEAKER-023`).
 //
@@ -67,10 +54,8 @@ const (
 // negations, then `Platoon`, `Face` and `Picture`. Each contributes ONE TERM
 // when it is present and nothing at all when it is absent, so a record's
 // tokens are a set and not a state per axis — which is why a negation is its
-// own token here rather than a third value of the token it negates. That
-// differs from npcFlags below, which reads a negation as absence because the
-// picture arm has no use for one; both readings are of the same list and
-// neither can serve the other's question.
+// own token here rather than a third value of the token it negates. The
+// picture arm and the hero ordinal read the same set.
 //
 // `Start` is not among them. It appears in the shipped lists (`REG-NPC-058`)
 // and the speaker search reads no term from it.
@@ -106,16 +91,23 @@ type NPCTokens uint32
 // Has reports whether this record states tok.
 func (t NPCTokens) Has(tok NPCToken) bool { return t&NPCTokens(tok) != 0 }
 
-// npcTokenNames maps the seventeen token spellings, lowercased, to their bits.
-// The negations are spelled with the `!` the registry itself writes.
+// npcTokenNames maps the seventeen token spellings to their bits. The
+// negations are spelled with the `!` the registry itself writes.
 var npcTokenNames = map[string]NPCToken{
-	"me": NPCTokenMe, "mage": NPCTokenMage, "female": NPCTokenFemale,
-	"hero": NPCTokenHero, "human": NPCTokenHuman,
-	"mysex": NPCTokenMySex, "myclass": NPCTokenMyClass,
-	"!me": NPCTokenNotMe, "!mage": NPCTokenNotMage, "!female": NPCTokenNotFemale,
-	"!hero": NPCTokenNotHero, "!human": NPCTokenNotHuman,
-	"!mysex": NPCTokenNotMySex, "!myclass": NPCTokenNotMyClass,
-	"platoon": NPCTokenPlatoon, "face": NPCTokenFace, "picture": NPCTokenPicture,
+	"Me": NPCTokenMe, "Mage": NPCTokenMage, "Female": NPCTokenFemale,
+	"Hero": NPCTokenHero, "Human": NPCTokenHuman,
+	"MySex": NPCTokenMySex, "MyClass": NPCTokenMyClass,
+	"!Me": NPCTokenNotMe, "!Mage": NPCTokenNotMage, "!Female": NPCTokenNotFemale,
+	"!Hero": NPCTokenNotHero, "!Human": NPCTokenNotHuman,
+	"!MySex": NPCTokenNotMySex, "!MyClass": NPCTokenNotMyClass,
+	"Platoon": NPCTokenPlatoon, "Face": NPCTokenFace, "Picture": NPCTokenPicture,
+}
+
+// npcTokenIn is the one token test every reader of a `Flags` list asks: the
+// list holds tok in its own letter case and does not hold `!` before it
+// (TRIG-HEROTPL-076).
+func npcTokenIn(list, tok string) bool {
+	return strings.Contains(list, tok) && !strings.Contains(list, "!"+tok)
 }
 
 // npcTokens is one record's token set: every spelling npcTokenNames knows,
@@ -123,8 +115,8 @@ var npcTokenNames = map[string]NPCToken{
 // term the search reads nothing from is.
 func npcTokens(list string) NPCTokens {
 	var out NPCTokens
-	for _, tok := range strings.Split(list, ",") {
-		if bit, ok := npcTokenNames[strings.ToLower(strings.TrimSpace(tok))]; ok {
+	for tok, bit := range npcTokenNames {
+		if npcTokenIn(list, tok) {
 			out |= NPCTokens(bit)
 		}
 	}
@@ -262,25 +254,6 @@ func (v NPCFace) SynthesisedFigure(primary FigureDir, hasPrimary bool) (FigureDi
 	return FigureDirFor(mage, female), v.ArchetypeFaces[index], t.Has(NPCTokenHero), true
 }
 
-// npcFlags is one record's flag set, lowercased, with a negated token counted
-// as ABSENT.
-//
-// `!X` is how the registry writes "not X" and 15 distinct combinations ship
-// (`REG-NPC-058`). Reading a negation as absence rather than as a third state is
-// what lets the three tests below be plain membership: no shipped record carries
-// both `X` and `!X`, and one that did would be a registry saying two things.
-func npcFlags(list string) map[string]bool {
-	out := make(map[string]bool)
-	for _, tok := range strings.Split(list, ",") {
-		tok = strings.ToLower(strings.TrimSpace(tok))
-		if tok == "" || strings.HasPrefix(tok, "!") {
-			continue
-		}
-		out[tok] = true
-	}
-	return out
-}
-
 // loadNPCFaces reads every `npc<n>` section of r and resolves it to a picture
 // request — the same walk loadNPCDefs makes over the same file, for three
 // different keys.
@@ -304,16 +277,13 @@ func loadNPCFaces(r *reg.Reg) map[int32]NPCFace {
 		if !ok {
 			continue
 		}
-		flags := map[string]bool{}
-		var tokens NPCTokens
-		if s, ok := r.GetString(sec.Name, npcFlagsKey); ok {
-			flags, tokens = npcFlags(s), npcTokens(s)
-		}
+		flags, _ := r.GetString(sec.Name, npcFlagsKey)
+		tokens := npcTokens(flags)
 		face, hasFace := r.GetInt(sec.Name, npcFaceKey)
 		pic, hasPic := r.GetInt(sec.Name, npcPictureKey)
 
 		v := NPCFace{Tokens: tokens, Start: sec.Child(npcStartKey) != nil}
-		if flags["start"] {
+		if npcTokenIn(flags, npcStartKey) {
 			v.Archetype = true
 			for i, section := range []string{"MaleFighter", "MaleMage", "FemaleFighter", "FemaleMage"} {
 				v.ArchetypeFaces[i] = 1
@@ -346,11 +316,11 @@ func loadNPCFaces(r *reg.Reg) map[int32]NPCFace {
 		// THE FLAG DECIDES BEFORE THE KEY, and it has to: 33 shipped records
 		// carry BOTH keys, and all 33 are `!Human` creatures whose `Face` value
 		// would otherwise compose a person out of a tier digit.
-		case !flags[npcFlagHuman] && hasPic:
+		case !tokens.Has(NPCTokenHuman) && hasPic:
 			v.Kind = NPCPortrait
 		case hasFace:
 			v.Kind = NPCFigure
-			v.Dir = FigureDirFor(flags[npcFlagMage], flags[npcFlagFemale])
+			v.Dir = FigureDirFor(tokens.Has(NPCTokenMage), tokens.Has(NPCTokenFemale))
 		}
 		out[id] = v
 	}

@@ -236,11 +236,9 @@ func describeTarget(m *alm.Map, heroes ui.HeroLabels, param, value uint32) (stri
 		if value >= scriptHeroBand {
 			return heroes.Label(int64(value), int64(value)-10000), image.Point{}, false
 		}
-		for _, u := range m.Units {
-			if uint32(u.UnitID) == value {
-				c := unitCell(u)
-				return fmt.Sprintf("unit %d at %d,%d", value, c.X, c.Y), c, true
-			}
+		if id, ok := mapload.ScriptUnits(m, nil)[uint16(value)]; ok {
+			c := unitCell(m.Units[id])
+			return fmt.Sprintf("unit %d at %d,%d", value, c.X, c.Y), c, true
 		}
 		return fmt.Sprintf("unit %d (not on the map)", value), image.Point{}, false
 	case scriptStructParam:

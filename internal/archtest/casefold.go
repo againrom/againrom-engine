@@ -34,8 +34,6 @@ var CaseFoldAllowed = map[string]string{
 	"cmd/starter/settings.go#settings.removeBase":                 "compares ini keys of the starter's bases",
 	"cmd/starter/settings.go#settings.store":                      "compares ini keys and sections of the starter's settings file",
 	"cmd/townsquarecheck/main.go#driveDoor":                       "matches a screen header text in a witness",
-	"pkg/data/npcface.go#npcFlags":                                "matches a data token of the NPC face table",
-	"pkg/data/npcface.go#npcTokens":                               "matches a data token of the NPC face table",
 	"pkg/data/spell.go#parseSpellEffect":                          "matches data tokens of the spell table",
 	"pkg/game/chatcommands.go#mapWorld.runChatCommand":            "matches the typed name of a party value",
 	"pkg/game/chatcommands.go#chatCommandRow.starts":              "matches the typed word of a chat command",

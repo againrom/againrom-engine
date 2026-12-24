@@ -81,17 +81,37 @@ func FindHumanByServerID(c Collection, serverID int32) int {
 	})
 }
 
-func FindHumanByName(c Collection, name string) int {
-	if c == nil {
+// FindByName is the one search of a row by its name: the first entry of c from
+// index 1 whose name SameName takes for name, or NotFound.
+func FindByName(c Collection, name string) int {
+	if c == nil || name == "" {
 		return NotFound
 	}
 	for i := 1; i < c.Len(); i++ {
-		if n := c.EntryName(i); n != "" && n == name {
+		if SameName(c.EntryName(i), name) {
 			return i
 		}
 	}
 	return NotFound
 }
+
+// SameName reports that a and b name one row: they are equal, an underscore
+// and a space being one character. An empty name names no row.
+func SameName(a, b string) bool {
+	if a == "" || len(a) != len(b) {
+		return false
+	}
+	for i := range len(a) {
+		x, y := a[i], b[i]
+		if x != y && (x != '_' && x != ' ' || y != '_' && y != ' ') {
+			return false
+		}
+	}
+	return true
+}
+
+// FindHumanByName is FindByName over the Humans rows.
+func FindHumanByName(c Collection, name string) int { return FindByName(c, name) }
 
 // ascending walks the written entries from index 1 upward; descending walks them
 // from the last down to index 1. Both skip an EMPTY-NAMED entry — a collection
