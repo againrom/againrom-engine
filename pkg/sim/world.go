@@ -2785,7 +2785,7 @@ func newWorld(seed uint64, b Bounds, mode Mode, t Terrain, ents []Entity, s *Scr
 	}
 	for i := range w.entities {
 		if e := w.entities[i]; e.HasAttackTarget && e.AttackTargetKind == AttackTargetStructure {
-			if _, ok := w.attackStructure(e); !ok {
+			if _, ok := w.struckStructure(e); !ok {
 				w.entities[i].clearAttack()
 				w.clearOrder(i)
 			}

@@ -124,7 +124,9 @@ func TestAMissingSpeechDeviceSilencesWoundsOnly(t *testing.T) {
 
 // A fallen body of the local player's, at -1 to -10, that loses a point with no
 // blow plays event 2 through the shared gate; nobody else's body, and no body
-// below that band, does (ANIM-126).
+// below that band, does (ANIM-126). A Heal that leaves the body fallen plays
+// it too, for anybody's body, and one that raises him plays nothing (ANIM-130,
+// ANIM-586).
 func TestAFallenBodyBleedsHardToItsOwnerOnly(t *testing.T) {
 	bleed := func(u *MapEntity, hp int) MapEntity {
 		u.HP, u.Life = hp, lifeAt(hp)
@@ -144,6 +146,9 @@ func TestAFallenBodyBleedsHardToItsOwnerOnly(t *testing.T) {
 		{"own body at -10", 0, -10, -11, "mf_hero", nil},
 		{"own body at zero", 0, 0, -1, "mf_hero", nil},
 		{"another player's body", 2, -3, -4, "mf_hero", nil},
+		{"own body healed to -2", 0, -5, -2, "mf_hero", []string{"mf_hero/hard.wav"}},
+		{"another player's body healed to zero", 2, -5, 0, "f_mage", []string{"f_mage/hard.wav"}},
+		{"own body healed above zero", 0, -5, 3, "mf_hero", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			v, effects, speech := hurtDevices(t)

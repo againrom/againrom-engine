@@ -393,8 +393,11 @@ func (v *Viewer) stepSound(now time.Time) {
 			m.hp, m.damaged = hp, true
 		} else {
 			fell := m.framed && m.alive && e.Life != LifeAlive
-			bled := m.framed && !m.damaged && !fell && e.Owner == v.localOwner && m.hp < 0 && m.hp >= BleedCeiling && e.HP < m.hp
-			if bled && m.claim(now, GruntThrottle) {
+			lying := m.framed && !m.damaged && !fell && m.hp < 0 && m.hp >= BleedCeiling
+			bled := lying && e.Owner == v.localOwner && e.HP < m.hp
+			// A Heal that leaves him down is sent to every player (ANIM-130).
+			healed := lying && !m.alive && e.Life != LifeAlive && e.HP > m.hp && e.HP <= 0
+			if (bled || healed) && m.claim(now, GruntThrottle) {
 				v.voices[e.ID] = m
 				if v.fogGateEntity(e.Owner, e.Cell.X, e.Cell.Y) {
 					v.playHurt(e, hurtHard)

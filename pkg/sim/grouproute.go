@@ -30,6 +30,9 @@ type groupRouteProfile struct {
 	// zeroesRoamCount: selecting the patrol programme zeroes the group's
 	// tick counter +0x15 (R2-ENGINE-1726).
 	zeroesRoamCount bool
+	// plansBesideGoal: a Move member next to its held goal plans where it
+	// stands instead of walking (R2-ENGINE-5463, R2-ENGINE-6292; AI-659).
+	plansBesideGoal bool
 }
 
 // spreadRadius is radiusSpread at programme b and range n: a nonzero n raises
@@ -133,6 +136,7 @@ var secondGameGroupRoute = groupRouteProfile{
 	belowFloorAt18:             20,
 	dwells:                     true,
 	zeroesRoamCount:            true,
+	plansBesideGoal:            true,
 }
 
 func (w *World) savedRoute(g *SavedGroup) uint8 {

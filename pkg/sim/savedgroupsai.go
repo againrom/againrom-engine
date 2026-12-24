@@ -243,7 +243,29 @@ func (w *World) savedGroupMove(i int, o *SavedActorOrder) {
 	if last || e.PendingOrder.Kind != PendingNone || w.orderStateAt(i).approaching() {
 		return
 	}
+	if w.besideHeldGoal(i, o) {
+		w.savedAcquire(i, o)
+		return
+	}
 	w.savedMove(i, o)
+}
+
+// besideHeldGoal reports that a computer's Move member stands next to the cell
+// its order and its Group's both name while that cell is closed to it, in a
+// game whose arm then plans in the same pass. The member is not latched and
+// the order keeps the cell, so the first pass that finds it open sends the
+// member on to it (R2-ENGINE-5463, R2-ENGINE-6292).
+func (w *World) besideHeldGoal(i int, o *SavedActorOrder) bool {
+	e := &w.entities[i]
+	if !w.game.groupRoute.plansBesideGoal || !w.computerControlledUnit(*e) || e.Transit != 0 || !w.restsOnCell(*e) {
+		return false
+	}
+	g := w.savedGroupFor(e.ID)
+	if g == nil || g.AI[10] != o.Raw[10] || g.AI[11] != o.Raw[11] {
+		return false
+	}
+	goal := unpackCell(binary.LittleEndian.Uint16(o.Raw[10:]))
+	return cellOf(e).chebyshevTo(goal) == 1 && !w.placementOpen(i, goal.x, goal.y)
 }
 
 func (w *World) savedRoamReroll(g *SavedGroup, members []int) bool {

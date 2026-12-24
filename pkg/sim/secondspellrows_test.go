@@ -42,6 +42,26 @@ func secondWorld(t *testing.T, seed uint64, b Bounds, spells []SpellRule, ents .
 	return w
 }
 
+// A script's cast reads its power word signed: 32768 is a negative skill,
+// lands with power 0 and leaves the target free (R2-ENGINE-1741,
+// R2-ENGINE-1742). The pending record keeps the authored word.
+func TestAScriptCastReadsItsPowerWordSigned(t *testing.T) {
+	for _, tc := range []struct {
+		power  int32
+		cursed bool
+	}{{50, true}, {32767, true}, {32768, false}, {65535, false}} {
+		w := curseWorld(t, 0x18, 0)
+		w.castAtUnit(unitNode(1, 1, 18, tc.power, 2))
+		if len(w.casts) != 1 || int32(w.casts[0].Power) != tc.power {
+			t.Fatalf("power %d: pending %+v", tc.power, w.casts)
+		}
+		w.landScriptCasts(false, nil)
+		if len(w.casts) != 0 || w.stoneCursed(1) != tc.cursed {
+			t.Errorf("power %d: cursed %v, want %v", tc.power, w.stoneCursed(1), tc.cursed)
+		}
+	}
+}
+
 func TestSecondStoneCurseCeilingFollowsTheClaim(t *testing.T) {
 	// D = ((P*240*m)/100) * (100 - Earth)/100, m 2 for a spell, 1 for an
 	// item (R2-ENGINE-025), worked by hand. The first factor is a word, so a

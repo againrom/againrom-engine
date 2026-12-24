@@ -209,8 +209,16 @@ func TestReleaseStructurePhysicalAttack(t *testing.T) {
 				if int16(lastHP) > 0 || hits < 2 {
 					t.Fatalf("not destroyed: hp%d hits%d", int16(lastHP), hits)
 				}
-				if e, _ := live.entity(actor.ID); e.HasAttackTarget {
-					t.Fatal("attack survived ruin")
+				// The last blow's recovery runs out, then the attack ends (HERO-198).
+				for n := 0; ; n++ {
+					e, _ := live.entity(actor.ID)
+					if !e.HasAttackTarget {
+						break
+					}
+					if n > 300 || e.AttackPhase == sim.AttackCharging {
+						t.Fatalf("attack survived ruin: %+v", e)
+					}
+					live.tick()
 				}
 				entries, ruined := live.view.StructureRuinFrames(uint32(sid))
 				if entries == 0 || ruined != entries {

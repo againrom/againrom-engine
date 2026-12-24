@@ -591,6 +591,8 @@ func TestSecondCommandSavesTheChangedFieldAndKeepsTheLoadedBytes(t *testing.T) {
 		b := secondCommandBlock(secondKnightRecord(t, doc, 7))
 		secondCommandMark(b, 5)
 		b[0x14] = 0xee
+		// A trap move that waits runs once the knight rests beside his goal.
+		b[0xb0], b[0xb1] = 0, 0
 		want = secondCommandPayload(b)
 	})
 	var knight sim.Entity

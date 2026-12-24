@@ -603,8 +603,9 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 
 	// A victim absent from the entity list or, between two swings, taken off the
 	// map or invisible to this actor drops the order. A begun strike at a victim
-	// the script took off the map runs to its blow (AI-464, R2-ENGINE-6175). One
-	// past -10 does not drop it (standDownFromBodies).
+	// the script took off the map or at a Building that fell runs to its blow and
+	// through its recovery (AI-464, R2-ENGINE-6175, HERO-198). One past -10 does
+	// not drop it (standDownFromBodies).
 	structure := e.AttackTargetKind == AttackTargetStructure
 	ti := -1
 	var position Entity
@@ -613,7 +614,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 	var victimOwner uint32
 	valid := false
 	if structure {
-		if s, ok := w.attackStructure(*e); ok {
+		if s, ok := w.struckStructure(*e); ok {
 			position, closed, valid = structurePosition(s), InStructureReach(*e, s), true
 			victimOwner = s.Owner
 			flight = rangedExtraDistance(structureStrikeDistance(*e, s))
@@ -622,7 +623,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		ti = indexOfEntity(w.entities, e.AttackTarget)
 		// A loaded order on a vetoed victim ends here, and so does an attack on
 		// a hidden one.
-		if ti >= 0 && (!w.entities[ti].OffMap || e.swingBegun() && e.AttackPhase != AttackCasting) && (e.swingBegun() || !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti)) {
+		if ti >= 0 && (!w.entities[ti].OffMap || e.swingBegun()) && (e.swingBegun() || !w.invisibleToActor(i, ti) && !w.targetVetoed(i, ti)) {
 			position, closed, valid = w.entities[ti], w.closedOn(i, ti), true
 			victimOwner = position.Owner
 			flight = w.rangedExtra(*e, position)
@@ -643,7 +644,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		}
 		return
 	}
-	if !structure && (e.AttackPhase == AttackReady || e.AttackPhase == AttackBoundaryTwo || e.AttackPhase == AttackCasting) {
+	if !structure && !w.entities[ti].OffMap && (e.AttackPhase == AttackReady || e.AttackPhase == AttackBoundaryTwo || e.AttackPhase == AttackCasting) {
 		if rule, casting := w.weaponSpell(*e); casting && w.unsafeUnorderedArea(i, ti, rule) {
 			e.AttackPhase, e.AttackCountdown = AttackReady, 0
 			if target, safe := w.autoCastTargetWithin(i, rule, int64(e.Reach), e.WeaponSpellLevel); safe {
@@ -690,6 +691,11 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		// or a use held behind the cycle ends it here instead.
 		e.AttackPhase = AttackReady
 		if e.HasTarget || w.usingStructure(e.ID) || e.PendingOrder.Kind != PendingNone {
+			return
+		}
+		if _, stands := w.attackStructure(*e); structure && !stands {
+			e.clearActiveAttack()
+			w.clearOrder(i)
 			return
 		}
 	}
@@ -752,12 +758,10 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 
 	rule, casting := w.targetWeaponSpell(*e)
 	attackerID := w.entities[i].ID
-	// The off-map admission is the strike's alone; a spell is not released there.
-	if casting && !structure && w.entities[ti].OffMap {
-		e.clearActiveAttack()
-		return
-	}
 	switch {
+	case casting && !structure && w.entities[ti].OffMap:
+		// The off-map admission is the strike's alone: no spell is released
+		// there, and the recovery follows all the same (MAGIC-540).
 	case casting && structure:
 		w.releaseStructureSpell(i, rule, obs)
 	case casting:
@@ -772,7 +776,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		return
 	}
 	e = &w.entities[i]
-	// An attack the blow ended consumes no recovery jitter.
+	// An attack the release itself ended consumes no recovery jitter.
 	if !e.HasAttackTarget {
 		return
 	}

@@ -68,7 +68,9 @@ func TestBlowReachReadsTheFinePointOfAWalkingTarget(t *testing.T) {
 }
 
 // A blow already begun at a unit the script takes off the map lands in the
-// first game (AI-464) and takes no health in the second (R2-ENGINE-6175).
+// first game (AI-464) and takes no health in the second (R2-ENGINE-6175). A
+// weapon spell due there takes none in either, and its recovery follows
+// (MAGIC-540, R2-ENGINE-1262).
 func TestBegunBlowAtAUnitTakenOffTheMap(t *testing.T) {
 	eachGame(t, func(t *testing.T, second bool) {
 		w := walkerWorld(t, second)
@@ -79,6 +81,20 @@ func TestBegunBlowAtAUnitTakenOffTheMap(t *testing.T) {
 		lost := blowHealthLost(w)
 		if second != (lost == 0) || second && w.rng != draws {
 			t.Errorf("a blow at a unit off the map took %d health, second game %v", lost, second)
+		}
+		row := SpellRule{ID: 1, TargetsUnit: true, Damaging: true, DamageMin: 40, DamageMax: 41, Delivery: 1}
+		if second {
+			row = secondRow(row)
+		}
+		w.spells = []SpellRule{row}
+		e, hp := &w.entities[0], w.entities[1].HP
+		e.WeaponSpell, e.MaxMana, e.Mana, e.AttackRelax = 1, 100, 1, 4
+		e.HasAttackTarget, e.AttackTarget, e.AttackPhase, e.AttackCountdown = true, 2, AttackCasting, 2
+		w.advanceAttack(0, nil)
+		w.advanceAttack(0, nil)
+		if e.AttackPhase != AttackRelaxing || e.AttackCountdown < 4 || w.entities[1].HP != hp {
+			t.Errorf("a weapon spell due off the map: phase %d, countdown %d, health %d of %d; want a recovery and no loss",
+				e.AttackPhase, e.AttackCountdown, w.entities[1].HP, hp)
 		}
 	})
 }

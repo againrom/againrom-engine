@@ -111,6 +111,9 @@ func TestStructurePhysicalDamageAndDrawBoundaries(t *testing.T) {
 	}
 }
 
+// The recovery follows the blow that fells a Building as it follows any other
+// (HERO-198, R2-ENGINE-1262), through the World's byte form too, and the
+// attack ends with it.
 func TestStructureAttackApproachesRepeatsStopsAndRestores(t *testing.T) {
 	a, s := structureCombatActor(), structureCombatTarget()
 	a.AttackCharge, a.Owner = 4, SelfSlot
@@ -158,12 +161,31 @@ func TestStructureAttackApproachesRepeatsStopsAndRestores(t *testing.T) {
 	if !approachSaved || !strikeSaved || hits < 2 {
 		t.Fatalf("approach save=%v strike save=%v hits=%d", approachSaved, strikeSaved, hits)
 	}
-	if int16(w.structures[0].Field42) > 0 || w.entities[0].HasAttackTarget || w.entities[0].AttackTargetKind != AttackTargetUnit || w.entities[0].HasTarget {
-		t.Fatalf("not cleanly stopped: HP=%d actor=%+v", int16(w.structures[0].Field42), w.entities[0])
+	owed := w.entities[0].AttackCountdown
+	if e := w.entities[0]; int16(w.structures[0].Field42) > 0 || e.AttackPhase != AttackRelaxing || owed < a.AttackRelax {
+		t.Fatalf("no recovery after the last blow: HP=%d actor=%+v", int16(w.structures[0].Field42), e)
+	}
+	form, err := w.MarshalBinary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back World
+	if err := back.UnmarshalBinary(form); err != nil {
+		t.Fatal(err)
 	}
 	hp, rng := w.structures[0].Field42, w.rng.state
-	for n := 0; n < 100; n++ {
+	for n := int32(1); n <= 100; n++ {
 		Step(w, nil)
+		Step(&back, nil)
+		if w.Hash() != back.Hash() {
+			t.Fatalf("the recovery resumed differently at tick %d", n)
+		}
+		if held := w.entities[0].HasAttackTarget; held != (n < owed+2) {
+			t.Fatalf("tick %d of a recovery of %d: attack held %v", n, owed, held)
+		}
+	}
+	if e := w.entities[0]; e.AttackTargetKind != AttackTargetUnit || e.HasTarget || e.AttackPhase != AttackReady {
+		t.Fatalf("not cleanly stopped: %+v", e)
 	}
 	if w.structures[0].Field42 != hp || w.rng.state != rng {
 		t.Fatal("ruin attacked again")

@@ -26,17 +26,33 @@ func (w *World) attackStructure(e Entity) (Structure, bool) {
 	return w.structures[i], true
 }
 
+// struckStructure is the Building e's cycle stands on: one that stands, or a
+// ruin until the cycle loaded on it has run through its recovery.
+func (w *World) struckStructure(e Entity) (Structure, bool) {
+	if s, ok := w.attackStructure(e); ok || e.AttackPhase == AttackReady {
+		return s, ok
+	}
+	i := indexOfStructure(w.structures, StructureID(e.AttackTarget))
+	if i < 0 {
+		return Structure{}, false
+	}
+	return w.structures[i], true
+}
+
 // Building's combat token is one, independent of its blocking rectangle
 // (UNIT-STRUCTREACH-063). This adapter carries geometry only, never identity,
 // health, equipment or a place in the unit list.
 func structurePosition(s Structure) Entity { return Entity{X: s.Col, Y: s.Row, TokenSize: 1} }
 
 func (w *World) approachStructure(scratch *routeScratch, i int) {
-	s, ok := w.attackStructure(w.entities[i])
+	s, ok := w.struckStructure(w.entities[i])
 	if !ok {
 		w.entities[i].clearActiveAttack()
 		w.restAt(scratch, i)
 		return
+	}
+	if !s.physicalTarget() {
+		return // the recovery of the last blow is stood out where it fell
 	}
 	if InStructureReach(w.entities[i], s) {
 		w.turnToStructure(i, s)
@@ -102,7 +118,7 @@ func (w *World) releaseStructureSpell(ai int, rule SpellRule, obs *castObs) {
 		return
 	}
 	s := &w.structures[si]
-	if rule.Damaging && rule.TargetsUnit {
+	if rule.Damaging && rule.TargetsUnit && int16(s.Field42) > 0 {
 		w.applyStructureSpell(s, rule, min(max(a.WeaponSpellLevel, 0), spellPowerMax))
 	}
 	w.markSpellEffect(ai, rule.ID)
@@ -122,7 +138,7 @@ func (w *World) resolveStructureBlow(ai int) {
 		return
 	}
 	s := &w.structures[si]
-	if s.MaxHealth == 0 || a.SecondaryDamage.Spread == 0 {
+	if s.MaxHealth == 0 || a.SecondaryDamage.Spread == 0 || int16(s.Field42) <= 0 {
 		return
 	}
 	damage := int32(a.SecondaryDamage.Base) + w.uniform(int32(a.SecondaryDamage.Spread)) - 5
@@ -135,8 +151,11 @@ func (w *World) resolveStructureBlow(ai int) {
 }
 
 // endFallenStructureAttacks keeps the HP-to-ruin policy: it ends every attack
-// on a fallen structure before another subtraction could wrap a ruin back to
-// life. Original whole-world teardown is Unknown.
+// on a fallen structure that has no cycle loaded, and no blow takes health
+// from a ruin. A loaded cycle keeps its victim through the blow and its
+// recovery, which follow on every path (HERO-198, R2-ENGINE-1262), and ends
+// where the next one would load (advanceAttack). Original whole-world teardown
+// is Unknown.
 func (w *World) endFallenStructureAttacks(si int) {
 	if int16(w.structures[si].Field42) > 0 {
 		return
@@ -147,7 +166,7 @@ func (w *World) endFallenStructureAttacks(si int) {
 		if e.HasPendingAttackTarget && e.PendingAttackTargetKind == AttackTargetStructure && e.PendingAttackTarget == target {
 			e.clearPendingAttack()
 		}
-		if e.HasAttackTarget && e.AttackTargetKind == AttackTargetStructure && e.AttackTarget == target {
+		if e.HasAttackTarget && e.AttackPhase == AttackReady && e.AttackTargetKind == AttackTargetStructure && e.AttackTarget == target {
 			e.clearActiveAttack()
 			w.clearOrder(i)
 		}

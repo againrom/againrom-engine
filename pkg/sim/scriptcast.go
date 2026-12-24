@@ -45,6 +45,12 @@ func scriptCastPower(p int32) uint16 {
 	return uint16(p)
 }
 
+// skill is the power the cast lands with. The constructor writes the authored
+// word into the caster's skill slot, which the cast reads signed, so a word of
+// 32768 or more is a negative skill and gives 0 (MAGIC-POWER-004,
+// TRIG-CASTACTOR-044, R2-ENGINE-1741, R2-ENGINE-1742).
+func (c scriptCast) skill() int32 { return max(int32(int16(c.Power)), 0) }
+
 // ScriptCast is one pending cast as a consumer sees it.
 type ScriptCast struct {
 	FromX, FromY int32
@@ -182,7 +188,7 @@ func (w *World) resolveScriptCast(c scriptCast, earth int32, obs *castObs) {
 	if !ok {
 		return
 	}
-	victims, landed := w.landCast(castSource{ci: -1, fromX: int32(c.FromX), fromY: int32(c.FromY)}, rule, int32(c.Power), vi, x, y, obs)
+	victims, landed := w.landCast(castSource{ci: -1, fromX: int32(c.FromX), fromY: int32(c.FromY)}, rule, c.skill(), vi, x, y, obs)
 	if !landed {
 		return
 	}

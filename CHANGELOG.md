@@ -20,6 +20,13 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ## Unreleased
 
+### For players
+
+- [BASE] A unit whose blow brings a building down now recovers from that blow like from any other. Before, it was free to act at once.
+- [BASE] A weak Heal that leaves a fallen man still down now makes him groan. Before, he was silent.
+- [ROM2] A computer unit beside the taken cell its group marches to now fights without a break, and steps onto the cell once it is free. Before, it kept dropping its fight to try the cell again.
+- [ROM2] In mission 96 two units no longer stand turned to stone for many minutes: a script spell whose power is written past the limit now has no force.
+
 ## 0.179.0
 
 ### For players
