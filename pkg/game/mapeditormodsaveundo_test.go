@@ -31,13 +31,17 @@ func TestSaveAcceptsAnotherMissionsDraftOnlyMap(t *testing.T) {
 }
 
 // An unreadable held file refuses the project.
-func TestModDocumentRefusesAnUnreadableHeldFile(t *testing.T) {
+func TestModDocumentHoldsAFileThatDoesNotParseAsItIs(t *testing.T) {
 	for _, rel := range []string{mod.SpeakersFile, mod.TownsFile} {
 		dir := t.TempDir()
 		writeFileAll(t, filepath.Join(dir, filepath.FromSlash(rel)), []byte("[[ not toml"))
 		m := &editorMod{id: "m", dir: dir}
-		if d, err := m.document(); err == nil {
-			t.Fatalf("%s: the project opened over an unreadable file: %v", rel, d.Files)
+		d, err := m.document()
+		if err != nil {
+			t.Fatalf("%s: a file that does not parse kept the mod from opening: %v", rel, err)
+		}
+		if held := d.Files[rel]; string(held) != "[[ not toml" && string(d.TownsSource) != "[[ not toml" {
+			t.Fatalf("%s: the file is not held as it is: %q %q", rel, held, d.TownsSource)
 		}
 	}
 }
