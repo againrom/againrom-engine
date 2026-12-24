@@ -102,7 +102,7 @@ func TestCellArtCompositionPreservesNativeCorpseSackLiveTie(t *testing.T) {
 	target.bodies[sack] = "sack"
 	v.SetEntities([]MapEntity{live, corpse}) // reverse input is deliberate
 	v.drawArt(target)
-	want := []string{"shadow body1", "body1", "sack", "shadow body2", "body2"}
+	want := []string{"shadow body1", "body1", "shadow sack", "sack", "shadow body2", "body2"}
 	if !reflect.DeepEqual(target.calls, want) {
 		t.Fatalf("calls=%v want=%v", target.calls, want)
 	}

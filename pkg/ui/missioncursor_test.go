@@ -112,7 +112,7 @@ func TestMissionHoverCursorRunsTheDecodedCascadeAndIsFogGated(t *testing.T) {
 	want("empty ground, a unit selected", "move")
 
 	// Fog: the hostile unit's own owner (5) is not the local participant
-	// (SetLocalOwner below leaves it 0), and its cell is marked unseen, so
+	// (SetLocalOwner below leaves it 0), and its cell's corners are unseen, so
 	// fogGateEntity refuses it and hoverMask must not report it. The cascade
 	// then falls to arm 5, empty ground, and answers `move` rather than
 	// `attack`.
@@ -121,7 +121,9 @@ func TestMissionHoverCursorRunsTheDecodedCascadeAndIsFogGated(t *testing.T) {
 	for i := range plane {
 		plane[i] = FogVisible
 	}
-	plane[mcHostileRow*cols+mcHostileCol] = FogUnseen
+	for _, d := range []image.Point{{0, 0}, {1, 0}, {0, 1}, {1, 1}} {
+		plane[(mcHostileRow+d.Y)*cols+mcHostileCol+d.X] = FogUnseen
+	}
 	v.SetFog(plane, cols, rows)
 	v.SetLocalOwner(0)
 

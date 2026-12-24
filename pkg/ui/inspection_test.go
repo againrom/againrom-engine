@@ -161,7 +161,7 @@ func TestInspectionGatesAndFogDoNotLeakOrChangeInventory(t *testing.T) {
 	}
 	v.SetFog(nil, 0, 0)
 	inspectionHover(t, a, v, InspectionSubject{InspectionUnit, 7})
-	fog[6*32+8] = FogExplored
+	hideCellQuad(fog, 8, 6, FogExplored)
 	v.SetFog(fog, 32, 32)
 	if got, _ := v.Inspection(); got.ID != 1 {
 		t.Fatal("hidden unit leaked")

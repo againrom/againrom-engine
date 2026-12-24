@@ -230,7 +230,8 @@ func TestHelpTextHeldButtonScrolls(t *testing.T) {
 		x, wy := helpWindowPoint(t, v, image.Pt((r.Min.X+r.Max.X)/2, y))
 		a.step(helpPressAt(x, wy), now)
 		for i := 0; i < chargenRepeatDelayTicks+(repeats-1)*chargenRepeatIntervalTicks; i++ {
-			a.step(helpDown(x, wy), now)		}
+			a.step(helpDown(x, wy), now)
+		}
 		a.step(appInput{CursorX: x, CursorY: wy, PrimaryReleased: true}, now)
 	}
 	hold(r.Max.Y-8, 4) // the first repeat finds the current line

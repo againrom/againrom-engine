@@ -335,7 +335,6 @@ modder or developer can notice gets no entry.
 - [BASE] An enemy or a sack at the left or upper edge of your sight now shows as soon as any corner of its square is lit, as in the originals. Before, only the upper left corner counted, so it stayed hidden in a lit place.
 - [ROM2] Quest Documents opens its sheet, as in the original. Before, nothing opened.
 - [BASE] A sack on the ground now casts a shadow and lies a little higher in its cell, as in the original second game. Before, it had no shadow.
-- [BASE] Accept, Reset and Back on the character creation page now sound when pressed, as in the original second game. Before, they were silent.
 - [BASE] Each of the five protections on the hero sheet has its own hint. Before, all five showed the same one.
 - [ROM2] An item taken as the reward of an inn on a map is now announced as picked up, with its name and count. Before, nothing was said.
 - [ROM2] The Save and Load windows have the original's size, and their name box, list and buttons stand where the original has them. Before, they stood a little too high.
@@ -473,7 +472,6 @@ modder or developer can notice gets no entry.
 - [ROM1] On the first visit to an inn without a load the mercenaries stand in the order the original's own numbering gives: from the last kinds to the first. Before, the order was a guess.
 - [BASE] A right click on the command panel now cancels the chosen command and, with none chosen, clears the selection, as in the original.
 - [BASE] In the list of characters a double click now only chooses the character; Accept takes him. The buttons of that list now sound as in the original.
-- [BASE] Holding the mouse button on the text of the help window now scrolls it: down in the lower half, up in the upper half.
 - [BASE] In the settings you can now press the button beside a group of choices and drag onto the one you want.
 - [BASE] The network address you typed is now still there when you start the game again.
 - [BASE] A petrified unit now remembers an order to walk or to pick something up and carries it out when the stone wears off. Before, such an order was lost.

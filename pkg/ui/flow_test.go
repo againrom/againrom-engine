@@ -637,6 +637,8 @@ func TestFlow(t *testing.T) {
 			"docRegister": false,
 			// The Diplomacy Settings window's local copy of the relations.
 			"diplomacy": false,
+			// The notice box open over the main menu.
+			"menuBox": false,
 			// A New Game whose first mission waits behind a world-map passage.
 			"openingStart": false,
 			// The mission screen's carry on its way to the next map's viewer.

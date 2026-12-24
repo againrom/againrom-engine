@@ -28,9 +28,9 @@ var Committed = Baseline{
 		"rom1address":     0,
 		"funaddr":         0,
 		"expmention":      0,
-		"acclause":        1814,
+		"acclause":        1813,
 		"scclause":        495,
-		"barestorynumber": 1615,
+		"barestorynumber": 1614,
 	},
 	Counts: map[string]int{
 		"dirnames":               0,
@@ -39,7 +39,7 @@ var Committed = Baseline{
 		"structtags.test":        0,
 		"stringliterals.nontest": 1,
 		"stringliterals.test":    28,
-		"longcommentgroups":      1501,
+		"longcommentgroups":      1498,
 	},
-	CommentBytes: 12696435,
+	CommentBytes: 12701891,
 }

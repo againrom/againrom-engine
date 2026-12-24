@@ -93,11 +93,11 @@ func TestSackOutlineDrawsAboveTheWholeArtLayer(t *testing.T) {
 	v.setSackHighlight(true)
 	var rec staticRecorder
 	v.drawArt(&rec)
-	if len(rec.imgs) != 4 || rec.imgs[0] != rec.imgs[1] || rec.imgs[2] != rec.imgs[3] || rec.imgs[1] == rec.imgs[2] {
-		t.Fatalf("draws = %d, want both sprites and then both outline textures", len(rec.imgs))
+	if len(rec.imgs) != 6 || rec.imgs[1] != rec.imgs[3] || rec.imgs[4] != rec.imgs[5] || rec.imgs[3] == rec.imgs[4] {
+		t.Fatalf("draws = %d, want each sack's shadow and sprite and then both outline textures", len(rec.imgs))
 	}
-	if rec.geo[2][2] >= rec.geo[0][2] {
-		t.Errorf("outline x %v is not left of sprite x %v by the contour width", rec.geo[2][2], rec.geo[0][2])
+	if rec.geo[4][2] >= rec.geo[1][2] {
+		t.Errorf("outline x %v is not left of sprite x %v by the contour width", rec.geo[4][2], rec.geo[1][2])
 	}
 }
 

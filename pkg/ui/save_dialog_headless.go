@@ -176,6 +176,7 @@ func (a *App) HeadlessSaveSelect(index int) error {
 		return fmt.Errorf("%s: row %d is unavailable", s.errorName(), index)
 	}
 	s.view().setFocus(saveListControl)
+	s.view().edit.listFocus = true // as a press in the list
 	a.activateControl(s.view(), saveListControl)
 	if !s.page.DirectoryBox.Empty() && a.flow.msg != "" {
 		return fmt.Errorf("save directory: %s", a.HeadlessMessageText())
