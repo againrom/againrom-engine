@@ -506,9 +506,10 @@ func (f *FrontEnd) writeCharacter(row characterStoreRow, store CharacterStore, c
 // ConfigureCharacters gives the character list page the game's character
 // files from store: each row is a file's name, the message counts the files
 // left out, and Delete removes the chosen file through the Load page's
-// delete path.
+// delete path. The maps received into the store's profile are listed too.
 func (f *FrontEnd) ConfigureCharacters(app *ui.App, store CharacterStore) {
 	if f.Archives != nil {
+		f.listKeptMaps(store)
 		app.SetCharacterFiles(f.characterFiles(store))
 	}
 }

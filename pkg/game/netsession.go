@@ -400,7 +400,7 @@ func (g *netGame) Lobby() ui.NetLobby {
 	}
 	l.Selected = selected
 	if selected != "" {
-		l.Map = g.f.netMapTitle(selected)
+		l.Map = g.f.netMapTitle(selected, g.file.lent)
 	}
 	l.Ready = g.canStart()
 	l.Waiting = g.host && g.peer != nil && !l.Ready
@@ -779,9 +779,13 @@ func (n *netSeat) seatPlayer(i int, st SessionStart) error {
 }
 
 // netMapTitle is the map choice row's name column for source, as both peers'
-// installs list it; the source itself where no row lists it.
-func (f *FrontEnd) netMapTitle(source string) string {
+// installs list it or as the sent map lent names it; the source itself where
+// no row lists it.
+func (f *FrontEnd) netMapTitle(source string, lent *MapEntry) string {
 	items, _ := f.MultiplayerMapChoice(levelBounds{})
+	if lent != nil && lent.Source == source {
+		items = f.multiplayerItems([]MapEntry{*lent}, levelBounds{})
+	}
 	if i := slices.IndexFunc(items, func(it ui.MapChoiceItem) bool { return it.Source == source }); i >= 0 {
 		name, _, _ := strings.Cut(items[i].Row.Text, "\t")
 		return name

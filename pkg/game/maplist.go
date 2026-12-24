@@ -100,7 +100,7 @@ type MapEntry struct {
 	// editor's list sets the recorded name, else the mission title file.
 	Title string
 
-	// received is the file another player's game sent for this row, else nil.
+	// received is the map another player's game sent for this row, else nil.
 	received *receivedMap
 }
 
@@ -543,6 +543,9 @@ func MultiplayerMapItems(entries []MapEntry, selector int, rule MultiplayerMapRu
 	rows := MapPickerRows(entries, selector, fmtStr, rule.Extras)
 	items := make([]ui.MapChoiceItem, len(entries))
 	for i, e := range entries {
+		if e.received != nil && e.received.mark != "" {
+			rows[i].Text += " " + e.received.mark
+		}
 		if rule.Extras {
 			level := ""
 			if rule.ShowLevel {

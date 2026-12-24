@@ -2,7 +2,10 @@ package game
 
 import (
 	"bytes"
+	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -49,7 +52,11 @@ func TestAJoinedPlayerIsSentTheHostsMap(t *testing.T) {
 				t.Errorf("the host waited %v, the joined player read a progress line %v; want both", waited, fetched)
 			}
 			want, _ := host.looseMap(c.mapAt)
-			if got, err := join.looseMap(c.mapAt); err != nil || !bytes.Equal(got, want) || len(want) == 0 {
+			var got []byte
+			if lent := j.(*netGame).file.lent; lent != nil {
+				got, err = join.mapBytes(*lent)
+			}
+			if err != nil || !bytes.Equal(got, want) || len(want) == 0 {
 				t.Fatalf("the joined player has %d bytes (%v), want the host's %d", len(got), err, len(want))
 			}
 			disk, err := join.Archives.Loose.ReadFile(c.mapAt)
@@ -57,5 +64,103 @@ func TestAJoinedPlayerIsSentTheHostsMap(t *testing.T) {
 				t.Fatalf("the joined player's installed file changed (%v)", err)
 			}
 		})
+	}
+}
+
+// A received map is kept in the profile: a later run of the game joins without
+// a transfer, lists it as received beside its own, and fetches a damaged copy
+// anew. The installed file stays as it was, and no name leaves the folder
+// (DIV-7208).
+func TestAReceivedMapIsKeptForTheNextRun(t *testing.T) {
+	c := sessionEndCases()[0]
+	own := c
+	own.mapB = func(t *testing.T) []byte { return append(c.mapB(t), 1, 0, 0, 0) }
+	host, _, hostDir := sessionApp(t, c)
+	var profile string
+	var kept []byte
+	var path string
+	run := func(wantTransfer bool) *FrontEnd {
+		join, app, joinDir := sessionApp(t, own)
+		if profile == "" {
+			profile = joinDir
+		}
+		join.ConfigureCharacters(app, CharacterStore{Dir: filepath.Dir(profile), Now: sessionNow})
+		at := func(f *FrontEnd, dir string) sessionFile {
+			return sessionFile{store: CharacterStore{Dir: filepath.Dir(dir), Now: sessionNow}, row: f.files().characters, name: c.file}
+		}
+		h, err := host.hostGame(at(host, hostDir), c.mapAt, "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer h.Close()
+		j, err := join.joinGame(at(join, profile), h.(*netGame).listener.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer j.Close()
+		var l ui.NetLobby
+		fetched := false
+		for end := time.Now().Add(10 * time.Second); !l.Ready || len(l.Players) < 2; time.Sleep(time.Millisecond) {
+			guest := j.Lobby()
+			fetched = fetched || guest.Fetch != ""
+			l = h.Lobby()
+			if guest.Refused != "" || l.Refused != "" || time.Now().After(end) {
+				t.Fatalf("the map did not come: host %q, joined player %q", l.Refused, guest.Refused)
+			}
+		}
+		if fetched != wantTransfer {
+			t.Fatalf("a transfer ran %v, want %v", fetched, wantTransfer)
+		}
+		if disk, err := join.Archives.Loose.ReadFile(c.mapAt); err != nil || !bytes.Equal(disk, own.mapB(t)) {
+			t.Fatalf("the joined player's installed file changed (%v)", err)
+		}
+		return join
+	}
+	run(true)
+	kept, _ = host.looseMap(c.mapAt)
+	name := keptMapName(c.mapAt, mapFileSum(kept))
+	path = filepath.Join(keptMapDir(CharacterStore{Dir: filepath.Dir(profile)}), name)
+	if b, err := os.ReadFile(path); err != nil || !bytes.Equal(b, kept) {
+		t.Fatalf("the profile holds %d bytes (%v), want %d", len(b), err, len(kept))
+	}
+	join := run(false)
+	items, _ := join.MultiplayerMapChoice(levelBounds{})
+	mine := slices.IndexFunc(items, func(it ui.MapChoiceItem) bool { return it.Source == c.mapAt })
+	got := slices.IndexFunc(items, func(it ui.MapChoiceItem) bool { return it.Source == name })
+	mark := join.Words.Engine.Text("mapchoice.received")
+	if mine < 0 || got <= mine || mark == "" || !strings.Contains(items[got].Row.Text, mark) || strings.Contains(items[mine].Row.Text, mark) {
+		t.Fatalf("the choice lists own row %d and received row %d of %v", mine, got, items)
+	}
+	if err := os.WriteFile(path, kept[:len(kept)/2], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run(true)
+	if b, err := os.ReadFile(path); err != nil || !bytes.Equal(b, kept) {
+		t.Fatalf("the damaged copy was not replaced (%v)", err)
+	}
+	for _, bad := range []string{`..\..\x.alm`, "../../x", "CON.alm", "nul", "a:b.alm", " . "} {
+		n := keptMapName(bad, 7)
+		if _, ok := keptMapSum(n); !ok || n != filepath.Base(n) || strings.ContainsAny(n, `/\:`) || strings.Count(n, ".") != 1 || n == "nul-00000007" {
+			t.Errorf("%q is kept as %q", bad, n)
+		}
+	}
+	old := time.Now().Add(-time.Hour)
+	dir := filepath.Dir(path)
+	for i := range keptMapCount {
+		p := filepath.Join(dir, keptMapName("old", uint32(i)))
+		if err := os.WriteFile(p, []byte{1}, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		at := old.Add(time.Duration(i) * time.Second)
+		if err := os.Chtimes(p, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	trimKeptMaps(dir, name)
+	if _, err := os.Stat(filepath.Join(dir, keptMapName("old", 0))); !os.IsNotExist(err) {
+		t.Errorf("the map used longest ago stayed (%v)", err)
+	}
+	if left, err := os.ReadDir(dir); err != nil || len(left) != keptMapCount {
+		t.Errorf("the folder holds %d files (%v), want %d", len(left), err, keptMapCount)
 	}
 }

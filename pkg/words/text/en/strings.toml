@@ -221,6 +221,7 @@
 "mapchoice.chat" = "Chat"
 "mapchoice.players" = "Players"
 "mapchoice.empty" = "No maps"
+"mapchoice.received" = "(received)"
 # The entry's refusal of a map below and above the character's level bounds.
 "mapchoice.toostrong" = "Character is too strong for this map."
 "mapchoice.tooweak" = "Character is too weak for this map."

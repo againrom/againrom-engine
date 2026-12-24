@@ -189,6 +189,9 @@ type sessionFile struct {
 	// path. They live in memory and end with the session, so a stop never
 	// leaves a character blocked (R2-SESSION-776).
 	locks characterLocks
+	// lent is the host's map as this player was sent it; a session of that
+	// name opens it in place of his own.
+	lent *MapEntry
 }
 
 // characterLocks is the set of character files the running sessions hold.
@@ -247,6 +250,10 @@ var errNoSessionMap = errors.New("is not a multiplayer map")
 func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, error) {
 	files := f.files()
 	kept, _ := MultiplayerMaps(f.Maps, files.multiplayerMaps)
+	if file.lent != nil {
+		lent, _ := MultiplayerMaps([]MapEntry{*file.lent}, files.multiplayerMaps)
+		kept = append(kept, lent...)
+	}
 	at := -1
 	for i, e := range kept {
 		if e.Source == source {
@@ -280,6 +287,9 @@ func (f *FrontEnd) newMapSession(file sessionFile, source string) (*mapSession, 
 	}
 	if len(party) == 0 {
 		return nil, fmt.Errorf("no party for the stored character")
+	}
+	if m := kept[at].received; m != nil && m.path != "" {
+		useKeptMap(m.path)
 	}
 	s := &mapSession{character: c, party: party, purse: purse, entry: kept[at], file: file, lockKey: lockKey}
 	if lockKey != "" {

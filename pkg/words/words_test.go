@@ -47,7 +47,7 @@ var laterIDs = map[string]bool{"keys.action.message-colours": true, "options.mes
 	"mapchoice.level.3": true, "mapchoice.level.4": true,
 	"mapchoice.col.name": true, "mapchoice.col.size": true, "mapchoice.col.level": true,
 	"mapchoice.chat": true, "mapchoice.players": true,
-	"mapchoice.empty": true, "session.return": true,
+	"mapchoice.empty": true, "mapchoice.received": true, "session.return": true,
 	"session.score.team": true,
 	"session.net.left":   true, "session.net.lost": true, "session.net.desync": true,
 	"connect.unreachable": true, "connect.fetchmap": true, "connect.othergame": true, "connect.otherbuild": true, "connect.othermods": true, "connect.nomap": true, "connect.full": true, "connect.refused": true, "connect.over": true, "session.net.nomap": true,

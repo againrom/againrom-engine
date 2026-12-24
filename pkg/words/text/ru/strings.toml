@@ -219,6 +219,7 @@
 "mapchoice.chat" = "Чат"
 "mapchoice.players" = "Игроки"
 "mapchoice.empty" = "Нет карт"
+"mapchoice.received" = "(получена)"
 # The entry's refusal of a map below and above the character's level bounds:
 # the Russian join sends the English texts (R2-ENGINE-4134).
 "mapchoice.toostrong" = "Character is too strong for this map."

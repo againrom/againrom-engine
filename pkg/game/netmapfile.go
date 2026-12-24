@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/binary"
 	"fmt"
+	"path/filepath"
 	"slices"
 
 	"againrom/pkg/namefold"
@@ -48,11 +49,21 @@ func mapFileSum(b []byte) uint32 {
 	return sum
 }
 
-// receivedMap is a map file another player's game sent, held for this run of
-// the game and never written to the install (DIV-7208).
-type receivedMap struct{ data []byte }
+// receivedMap is a map file another player's game sent: held in data for a
+// session, or read from the profile's kept file at path (DIV-7208). The
+// install is never written.
+type receivedMap struct {
+	data       []byte
+	path, mark string
+	sum        uint32
+}
 
-func (m *receivedMap) Read(string) ([]byte, error) { return bytes.Clone(m.data), nil }
+func (m *receivedMap) Read(string) ([]byte, error) {
+	if m.path != "" {
+		return readKeptMap(m.path, m.sum)
+	}
+	return bytes.Clone(m.data), nil
+}
 
 // receivedName lists a received map under its name.
 type receivedName struct {
@@ -71,26 +82,15 @@ func (in *InstallResources) looseMap(source string) ([]byte, error) {
 	return in.mapBytes(in.Maps[i])
 }
 
-// takeMap lists a received map in place of the player's own of that name.
-func (in *InstallResources) takeMap(name string, data []byte) error {
+// receivedEntry is the list row of a received map under name.
+func receivedEntry(name string, data []byte) (MapEntry, error) {
 	if !namefold.Component(name) {
-		return fmt.Errorf("%q names no map file", name)
+		return MapEntry{}, fmt.Errorf("%q names no map file", name)
 	}
 	m := &receivedMap{data: data}
 	e := BuildMapList(receivedName{m, name}, nil)[0]
-	if e.Err != nil {
-		return e.Err
-	}
 	e.received = m
-	i := slices.IndexFunc(in.Maps, func(o MapEntry) bool {
-		return !o.FromArchive && o.Mission == 0 && namefold.HostEqual(o.Source, name)
-	})
-	if i < 0 {
-		in.Maps = append(in.Maps, e)
-	} else {
-		in.Maps[i] = e
-	}
-	return nil
+	return e, e.Err
 }
 
 // setMap makes source the host's map with the sum of its file.
@@ -112,16 +112,32 @@ func (g *netGame) sendFile(m NetMapFile) {
 	}
 }
 
-// wantMap has the joined player's own file of the host's map answer, or asks
-// for the host's.
+// wantMap has the joined player's own file of the host's map answer, or the
+// kept copy of it, or asks for the host's.
 func (g *netGame) wantMap(name string, sum uint32) {
 	if g.fetch != nil && g.fetch.name == name && g.fetch.sum == sum {
 		return
 	}
 	g.fetch = nil
+	if l := g.file.lent; l != nil && l.Source == name && mapFileSum(l.received.data) == sum {
+		g.holdMap(name, sum)
+		return
+	}
+	g.file.lent = nil
 	if b, err := g.f.looseMap(name); err == nil && mapFileSum(b) == sum {
 		g.holdMap(name, sum)
 		return
+	}
+	if dir := keptMapDir(g.file.store); dir != "" {
+		path := filepath.Join(dir, keptMapName(name, sum))
+		if b, err := readKeptMap(path, sum); err == nil {
+			if e, err := receivedEntry(name, b); err == nil {
+				useKeptMap(path)
+				g.file.lent = &e
+				g.holdMap(name, sum)
+				return
+			}
+		}
 	}
 	g.fetch = &mapFetch{name: name, sum: sum}
 	g.sendFile(NetMapFile{Name: name, Sum: sum})
@@ -171,10 +187,14 @@ func (g *netGame) takeFile(m NetMapFile) {
 		g.sendFile(NetMapFile{Name: f.name, Sum: f.sum, Offset: len(f.data)})
 	case fetchWhole:
 		g.fetch = nil
-		if g.f.takeMap(f.name, f.data) != nil {
+		e, err := receivedEntry(f.name, f.data)
+		if err != nil {
 			g.refuseMap(f.name, errNoSessionMap)
 			return
 		}
+		g.file.lent = &e
+		// A map the profile cannot keep is played from memory.
+		_ = g.f.keepMap(g.file.store, f.name, f.data)
 		g.holdMap(f.name, f.sum)
 	case fetchFails:
 		g.refuseMap(f.name, errNoSessionMap)

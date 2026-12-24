@@ -68,10 +68,14 @@ func (f *FrontEnd) mapChoiceLevelWords() [4]string {
 // multiplayer map rule and builds its rows through MapPickerRows; a map
 // outside bounds is listed but cannot be chosen (R2-ENGINE-2635).
 func (f *FrontEnd) MultiplayerMapChoice(bounds levelBounds) (items []ui.MapChoiceItem, failed int) {
-	selector := f.textSelector()
+	kept, failed := MultiplayerMaps(f.Maps, filesOf(f.savedGame()).multiplayerMaps)
+	return f.multiplayerItems(kept, bounds), failed
+}
+
+// multiplayerItems are the map choice rows of kept.
+func (f *FrontEnd) multiplayerItems(kept []MapEntry, bounds levelBounds) []ui.MapChoiceItem {
 	rule := filesOf(f.savedGame()).multiplayerMaps
-	kept, failed := MultiplayerMaps(f.Maps, rule)
-	return MultiplayerMapItems(kept, selector, rule, f.mapChoiceLevelWords(), f.Words.Engine.Text("mapchoice.level"), bounds), failed
+	return MultiplayerMapItems(kept, f.textSelector(), rule, f.mapChoiceLevelWords(), f.Words.Engine.Text("mapchoice.level"), bounds)
 }
 
 // OpenMultiplayerMapChoice opens the multiplayer map choice page on a with the
