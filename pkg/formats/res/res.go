@@ -300,14 +300,12 @@ func DecodeCP866(raw []byte) string {
 }
 
 // normalize maps a lookup path or an archive path to the canonical index key:
-// '\' becomes '/', leading/trailing '/' are trimmed, and case is folded by the
-// archive policy (namefold.Archive) — only 'A'-'Z' changes; every other byte,
-// including every byte of a multi-byte UTF-8 sequence decoded from a high
-// CP866 byte, compares as itself. Entry names decode as CP866 (see
-// decodeName), so a Unicode fold would collapse pairs the original engine
-// keeps distinct.
+// '\' becomes '/', leading/trailing '/' are trimmed, and names are folded and
+// cut by the archive policy (namefold.ArchivePath) — only 'A'-'Z' changes.
+// Entry names decode as CP866 (see decodeName), so a Unicode fold would
+// collapse pairs the original engine keeps distinct.
 func normalize(p string) string {
 	p = strings.ReplaceAll(p, "\\", "/")
 	p = strings.Trim(p, "/")
-	return namefold.Archive(p)
+	return namefold.ArchivePath(p)
 }

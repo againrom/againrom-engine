@@ -322,6 +322,8 @@ modder or developer can notice gets no entry.
 - [ROM2] The alternative message colours now tell apart the lines to all, to the allies, to one player and the shouts, as in the original. Before, every line took one colour.
 - [ROM2] A save and a character file now hold the kills of look-alike monsters each under its own kind, where the original looks for them. Before, all stood under one of the kinds. Your card still counts them together.
 - [ROM2] A save now keeps the name of a creature that died after a load and whose body is gone. Before, its name was lost from the file.
+- [BASE] A unit that has not turned yet, at the start of a mission or after a load, is now drawn facing the nearest direction, as in the original. Before, it could be drawn turned a little to one side and jerk when it began to turn.
+- [BASE] The game now starts with a damaged `map.reg` or `ai.reg` and uses the usual values, as the original does. Before, it refused to start.
 
 ### For map makers and modders
 
@@ -454,6 +456,7 @@ modder or developer can notice gets no entry.
 - [BASE] In the settings you can now press the button beside a group of choices and drag onto the one you want.
 - [BASE] The network address you typed is now still there when you start the game again.
 - [BASE] A petrified unit now remembers an order to walk or to pick something up and carries it out when the stone wears off. Before, such an order was lost.
+- [BASE] A file inside an archive is now found by the first 15 letters of its name, as in the original, so a sound or picture whose long name was cut when the archive was packed plays and shows. Before, it was missing.
 
 ### For developers
 

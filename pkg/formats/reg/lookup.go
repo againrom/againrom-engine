@@ -1,6 +1,10 @@
 package reg
 
-import "againrom/pkg/namefold"
+import (
+	"strconv"
+
+	"againrom/pkg/namefold"
+)
 
 // Two-level typed accessors over a parsed Reg: a section, then a key inside
 // it. Neither level goes deeper than that — the full tree stays exported
@@ -50,16 +54,19 @@ func (r *Reg) lookup(section, key string) (*Node, bool) {
 	return k, true
 }
 
-// GetString looks up a string value at ("section", "key"). It reports false
-// for a missing section, a missing key, a key of any other type — a
-// directory included, since a directory's Type reads as TypeString (0) but
-// Dir is checked first — and a section that is not itself a directory.
+// GetString looks up a string value at ("section", "key"); an int32 value
+// reads as its decimal digits (R2-ASSET-555). It reports false for a missing
+// section, a missing key, a key of any other type, a directory, and a section
+// that is not itself a directory.
 func (r *Reg) GetString(section, key string) (string, bool) {
 	n, ok := r.lookup(section, key)
-	if !ok || n.Dir || n.Type != TypeString {
+	switch {
+	case !ok || n.Dir:
 		return "", false
+	case n.Type == TypeInt:
+		return strconv.Itoa(int(n.Int)), true
 	}
-	return n.Str, true
+	return n.Str, n.Type == TypeString
 }
 
 // GetInt looks up an int32 value at ("section", "key"), with the same misses

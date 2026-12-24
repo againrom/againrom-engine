@@ -32,7 +32,8 @@ func TestTerrainCostTable(t *testing.T) {
 		"no address":  {memorySource{terrainCostsAddress: good}, "", false, ""},
 		"absent file": {memorySource{}, terrainCostsAddress, false, ""},
 		"read error":  {failingSource{errors.New("disk")}, terrainCostsAddress, false, "original terrain parameters: disk"},
-		"malformed":   {memorySource{terrainCostsAddress: []byte("not a registry")}, terrainCostsAddress, false, "original terrain parameters: "},
+		"malformed":   {memorySource{terrainCostsAddress: []byte("not a registry")}, terrainCostsAddress, true, ""}, // the defaults (R2-ENGINE-6002)
+		"cut short":   {memorySource{terrainCostsAddress: good[:len(good)-1]}, terrainCostsAddress, true, ""},
 	} {
 		_, ok, err := mapRegistry(tc.src, tc.addr)
 		if ok != tc.ok || (err == nil) != (tc.wantErr == "") || (err != nil && !strings.HasPrefix(err.Error(), tc.wantErr)) {

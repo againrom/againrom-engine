@@ -193,7 +193,9 @@ func mapRegistry(src entrySource, addr string) (registry data.MapRegistry, ok bo
 }
 
 // installRegistry reads the registry at addr; ok is false for no address and
-// for an install without the file.
+// for an install without the file. A file that is no registry gives the
+// defaults, as the original goes on with them (R2-ENGINE-6002); a mod's own is
+// refused when the mod loads (modRegistryCheck).
 func installRegistry[T any](src entrySource, addr, what string, read func([]byte) (T, error)) (registry T, ok bool, err error) {
 	if addr == "" {
 		return registry, false, nil
@@ -205,7 +207,7 @@ func installRegistry[T any](src entrySource, addr, what string, read func([]byte
 	if err == nil {
 		registry, err = read(raw)
 	}
-	if err != nil {
+	if err != nil && !errors.As(err, new(data.NotRegistry)) {
 		return registry, false, fmt.Errorf("%s: %w", what, err)
 	}
 	return registry, true, nil

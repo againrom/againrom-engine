@@ -35,6 +35,20 @@ func Archive(s string) string {
 	return string(b)
 }
 
+// ArchivePath is a slash path under ArchiveByte with every name cut to the
+// 15 characters an archive compares (RES-LOOKUP-023, R2-ASSET-556).
+func ArchivePath(p string) string {
+	names := strings.Split(Archive(p), "/")
+	for i, name := range names {
+		if len(name) > 15 {
+			if r := []rune(name); len(r) > 15 {
+				names[i] = string(r[:15])
+			}
+		}
+	}
+	return strings.Join(names, "/")
+}
+
 // ArchiveBytes is a copy of b under ArchiveByte.
 func ArchiveBytes(b []byte) []byte {
 	out := make([]byte, len(b))

@@ -277,10 +277,12 @@ func TestDrawnFacingAdvancesAcrossAMultiTickTurnWithoutMovingFacing(t *testing.T
 		}
 	}
 
-	// Not turning: DrawnFacing is exactly Facing, whatever DesiredFacing says.
-	inactive := Entity{Facing: 96, DesiredFacing: 96, TurnRemaining: 0}
-	if got := inactive.DrawnFacing(); got != 96 {
-		t.Errorf("inactive turn: DrawnFacing()=%d, want 96 (Facing)", got)
+	// Not turning: the nearest sixteenth of Facing (SAV-1797, R2-ENGINE-6384).
+	for facing, want := range map[uint8]uint8{96: 96, 87: 80, 88: 96, 103: 96, 104: 112, 247: 240, 248: 0} {
+		inactive := Entity{Facing: facing, DesiredFacing: facing}
+		if got := inactive.DrawnFacing(); got != want {
+			t.Errorf("standing at %d: DrawnFacing()=%d, want %d", facing, got, want)
+		}
 	}
 
 	// The compatibility arm (RotationSpeed<=0) never leaves a turn active in

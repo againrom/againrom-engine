@@ -35,7 +35,7 @@ func TestReleaseOriginalCurrentFacingAndNativeContinuation(t *testing.T) {
 						continue
 					}
 					found++
-					if e.Facing != want || e.DesiredFacing != want || e.DrawnFacing() != want || e.TurnRemaining != 0 || e.TurnTotal != 0 {
+					if e.Facing != want || e.DesiredFacing != want || e.DrawnFacing() != (want+8)&0xf0 || e.TurnRemaining != 0 || e.TurnTotal != 0 {
 						t.Fatalf("entity%d current/desired/drawn=%d/%d/%d turn=%d/%d want%d and no invented incoming turn", e.ID, e.Facing, e.DesiredFacing, e.DrawnFacing(), e.TurnRemaining, e.TurnTotal, want)
 					}
 				}

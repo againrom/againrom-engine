@@ -74,8 +74,13 @@ func TestAccessors(t *testing.T) {
 		if _, ok := r.GetInt("Global", "Title"); ok {
 			t.Error("GetInt on a string key returned true, want false")
 		}
-		if _, ok := r.GetString("Global", "UnitCount"); ok {
-			t.Error("GetString on an int key returned true, want false")
+		if _, ok := r.GetString("Global", "Scale"); ok {
+			t.Error("GetString on a float key returned true, want false")
+		}
+	})
+	t.Run("GetString on an int key gives its digits", func(t *testing.T) {
+		if got, ok := r.GetString("Global", "UnitCount"); !ok || got != "34" {
+			t.Errorf("GetString on an int key = %q, %v, want \"34\", true", got, ok)
 		}
 	})
 	t.Run("missing key misses", func(t *testing.T) {

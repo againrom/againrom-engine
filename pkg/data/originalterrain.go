@@ -19,12 +19,16 @@ type MapRegistry struct {
 // cut to it, and the original's lookup compares that many characters.
 const maxRegKeyName = 15
 
+// NotRegistry is the error of a file that holds no whole registry. The values
+// a reader returns beside it are its defaults.
+type NotRegistry struct{ error }
+
 // OriginalGuardRange reads [Scanning] MinimalGuardRange of the installed
 // ai.reg, 10 when the key is missing (AI-793, R2-ENGINE-3007).
 func OriginalGuardRange(raw []byte) (int32, error) {
 	r, err := reg.Parse(raw)
 	if err != nil {
-		return 0, err
+		return 10, NotRegistry{err}
 	}
 	if value, found := r.GetInt("Scanning", "MinimalGuardRange"[:maxRegKeyName]); found {
 		return value, nil
@@ -34,14 +38,12 @@ func OriginalGuardRange(raw []byte) (int32, error) {
 
 // OriginalMapRegistry reads the installed map.reg. ALM-TERR-043 fixes both
 // missing-key defaults and byte narrowing for the Terrain costs; a missing or
-// non-integer [Path Finding] key holds its shipped value. A missing FILE is
-// not a missing key: callers must supply a successfully read and parsed
-// registry.
+// non-integer [Path Finding] key holds its shipped value.
 func OriginalMapRegistry(raw []byte) (MapRegistry, error) {
 	out := MapRegistry{Costs: [11]byte{255, 8, 8, 9, 14, 6, 12, 11, 16, 8, 6}, Path: sim.ShippedPathFinding(), Scan: sim.ShippedScanning()}
 	r, err := reg.Parse(raw)
 	if err != nil {
-		return out, err
+		return out, NotRegistry{err}
 	}
 	for i, key := range [...]string{"CostLand", "CostGrass", "CostFlowers", "CostSand", "CostCracked", "CostStones", "CostSavanna", "CostMountain", "CostWater", "CostRoad"} {
 		if value, found := r.GetInt("Terrain", key); found {

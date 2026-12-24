@@ -326,6 +326,22 @@ func TestReadFileFoldsAndRequiresIdentitySegment(t *testing.T) {
 	assertAbsent(t, f, "terrain.3d/dirt.bmp")
 }
 
+// An archive compares 15 characters of a name (RES-LOOKUP-023, R2-ASSET-556);
+// a listed directory compares the whole name.
+func TestReadFileFindsALongNameByItsFirstFifteenCharacters(t *testing.T) {
+	voice := []byte("VOICE")
+	host := writeArchive(t, t.TempDir(), "speech.res",
+		resFile{path: "missionspeeches/0080hero001p10.", data: voice})
+	loose := t.TempDir()
+	writeLoose(t, loose, "speech/missionspeeches/0080hero002p1.w", voice)
+	f := mustOpen(t, []string{host}, []string{loose})
+
+	assertBytes(t, f, "speech/missionspeeches/0080hero001p10.wav", voice)
+	assertBytes(t, f, `speech\MissionSpeeches01\0080hero001p10.wav`, voice)
+	assertAbsent(t, f, "speech/missionspeeches/0080hero001p1.wav")
+	assertAbsent(t, f, "speech/missionspeeches/0080hero002p1.wav")
+}
+
 func TestReadFileDistinctIdentitiesIgnoreOrder(t *testing.T) {
 	dir := t.TempDir()
 	fromGraphics := []byte("GRAPHICS-Y")

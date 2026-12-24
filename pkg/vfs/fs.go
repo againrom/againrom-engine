@@ -342,11 +342,11 @@ func (f *FS) readArchive(head, rest string) (b []byte, served bool, err error) {
 // not. It returns that archive's position and the snapshot key the read
 // uses.
 func (f *FS) findArchive(head, rest string) (int, string, bool) {
-	// The archive reader keys on the path with its outer separators trimmed, so
-	// the probe below applies that same rule and cannot disagree with the read
-	// that follows it. An empty remainder is no entry at all: the address is a
-	// bare identity, which no archive answers.
-	key := strings.Trim(rest, "/")
+	// The archive reader keys on the path with its outer separators trimmed and
+	// its names cut, so the probe below applies that same rule. An empty
+	// remainder is no entry at all: the address is a bare identity, which no
+	// archive answers.
+	key := namefold.ArchivePath(strings.Trim(rest, "/"))
 	if key == "" {
 		return 0, "", false
 	}

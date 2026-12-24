@@ -54,8 +54,9 @@ func (b *SpeechBank) Sample(name string) (audio.Sample, bool) {
 		return b.line.sample, b.line.ok
 	}
 	b.last, b.line = name, soundCacheEntry{}
+	address := namefold.ArchivePath(name)
 	for _, entry := range b.src.Entries() {
-		if entry.Address == name && entry.Size > 0 && entry.Size <= 16<<20 {
+		if entry.Address == address && entry.Size > 0 && entry.Size <= 16<<20 {
 			if raw, err := b.src.ReadFile(name); err == nil {
 				b.line.sample, err = audio.DecodeWAV(raw, audio.DeviceRate)
 				b.line.ok = err == nil && len(b.line.sample.PCM) > 0

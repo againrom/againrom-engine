@@ -92,11 +92,17 @@ func signIndex(v int32) int {
 // Turning reports the one active shape of the canonical turn state.
 func (e *Entity) Turning() bool { return e.TurnRemaining != 0 }
 
-// ANIM-136
+// DrawnFacing is the direction the client draws, a multiple of 16: the turn's
+// own (ANIM-136), else the body's nearest (SAV-1797, R2-ENGINE-6384).
 func (e Entity) DrawnFacing() uint8 {
 	if e.TurnState.Present {
 		return e.TurnState.Drawn & 0xf0
 	}
+	return (e.turnedFacing() + 8) & 0xf0
+}
+
+// turnedFacing is how far a turn without a client run has come.
+func (e Entity) turnedFacing() uint8 {
 	if !e.Turning() || e.TurnTotal == 0 || e.TurnRemaining > e.TurnTotal {
 		return e.Facing
 	}
