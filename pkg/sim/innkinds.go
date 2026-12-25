@@ -97,7 +97,7 @@ const (
 	gateNear                          // nearer the Inn than the row's near bound
 	gateWindow                        // the level window
 	gateUnnamed                       // no registered quest names the subject
-	gateUnoffered                     // no visit quest of this kind names it
+	gateUnoffered                     // no taken visit quest of this kind names it
 	gateInn                           // the owner holds an Inn
 	gateDraws                         // at most innDraws candidates
 )
@@ -511,7 +511,10 @@ func (c innOffering) fresh(row *innKind, subject, party uint32) bool {
 	if row.gates&gateUnnamed != 0 && c.w.innNamed(row.subject == InnSubjectGroup, party, subject) {
 		return false
 	}
-	return row.gates&gateUnoffered == 0 || !slices.ContainsFunc(c.rows, func(q InnQuest) bool { return q.Kind == row.kind && q.Subject == subject })
+	return row.gates&gateUnoffered == 0 || !slices.ContainsFunc(c.rows, func(q InnQuest) bool {
+		// An offer nobody took holds no quest entry (R2-ENGINE-3902).
+		return q.State != innOffered && q.Kind == row.kind && q.Subject == subject
+	})
 }
 
 // innCount is an offer's count: for a key, N drawn by how many units hold

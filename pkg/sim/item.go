@@ -173,13 +173,11 @@ func sameRetainedOperands(a, b SourceEquipment) bool {
 	return a == b
 }
 
-// ItemEqual implements ITEM-STACK-003 and ITEM-EFFOBJ-072, with the
-// owner-retention Potion exception recorded as DIV-369. Price is not part of
-// ROM1 item equality. It is compared only for two Potion objects so merging
-// cannot discard an imported effect or transaction value.
+// ItemEqual is item identity for deals and loaded cells (ITEM-STACK-003,
+// ITEM-EFFOBJ-072); a pack merge follows UnitMerge. Price is not part of ROM1
+// item equality and is compared here only for two Potion objects.
 func ItemEqual(a, b ItemInstance) bool {
-	// Merging keeps distinct saved weight/equipment operands apart
-	// instead of merging one source value away.
+	// Distinct saved weight and equipment operands keep two values apart.
 	if a.Code != b.Code || a.Own != b.Own || a.innMarked != b.innMarked || a.WeightPresent != b.WeightPresent || a.Weight != b.Weight || !sameRetainedOperands(a.SourceEquipment, b.SourceEquipment) {
 		return false
 	}

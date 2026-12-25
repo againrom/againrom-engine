@@ -365,7 +365,7 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32) b
 		}
 		// The cast has been admitted and paid. A relocation veto does not
 		// undo that cast or suppress its presentation (MAGIC-TELEPORT-174).
-		w.relocateActor(ci, w.entities[ti].X, w.entities[ti].Y, w.castObservation)
+		w.teleportUnit(ci, w.entities[ti].X, w.entities[ti].Y, w.castObservation)
 		return true
 	case arm.controlSpirit:
 		if ci < 0 || w.corpseRaiseProfile().prefer && !bonesCorpse(w.entities[ti]) {
@@ -1162,7 +1162,7 @@ func (w *World) castBookAt(ci int, x, y int32, spellID uint32, obs *castObs) boo
 			obs.recordAt(w, ci, rule, x, y)
 		}
 		if !w.runeStopsCast(ci, rule) {
-			w.relocateActor(ci, x, y, obs)
+			w.teleportUnit(ci, x, y, obs)
 		}
 	} else if arm.controlSpirit {
 		corpse := w.controlSpiritCorpseAt(x, y)

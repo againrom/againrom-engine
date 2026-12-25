@@ -235,9 +235,9 @@ func (w *World) savedGroupMove(id uint32, i int, o *SavedActorOrder) {
 		w.savedAcquire(i, o)
 		return
 	}
-	// The arm re-issues the move to every unlatched member (AI-649). A pick-up
-	// or a cast stands in a Move Group here and in one of order 0 in the
-	// original, so its own walk goes on (AI-1223). The last step of a walk has
+	// The arm re-issues the move to every unlatched member (AI-649). A cast, or
+	// the second game's pick-up, stands in a Move Group, so its own walk goes
+	// on (AI-1223). The last step of a walk has
 	// no target left; the next pass sends a member it leaves short.
 	last := e.Transit != 0 && !e.HasTarget && !e.HasAttackTarget
 	if last || e.PendingOrder.Kind != PendingNone || w.orderStateAt(i).approaching() {

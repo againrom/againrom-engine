@@ -59,9 +59,18 @@ func (p PartyMember) MainHero() bool { return p.PlayerCharacter && !p.Hired() }
 // MainHeroIDs are the entities of the party's main heroes; ids is parallel to
 // party.
 func MainHeroIDs(party []PartyMember, ids []sim.EntityID) []sim.EntityID {
+	return memberIDs(party, ids, PartyMember.MainHero)
+}
+
+// HiredIDs are the entities of the party's hired men; ids is parallel to party.
+func HiredIDs(party []PartyMember, ids []sim.EntityID) []sim.EntityID {
+	return memberIDs(party, ids, PartyMember.Hired)
+}
+
+func memberIDs(party []PartyMember, ids []sim.EntityID, is func(PartyMember) bool) []sim.EntityID {
 	var out []sim.EntityID
 	for i, p := range party {
-		if i < len(ids) && p.MainHero() {
+		if i < len(ids) && is(p) {
 			out = append(out, ids[i])
 		}
 	}

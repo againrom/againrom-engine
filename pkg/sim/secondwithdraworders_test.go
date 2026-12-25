@@ -110,3 +110,19 @@ func TestRetreatModeThresholdsByGame(t *testing.T) {
 		})
 	}
 }
+
+func TestAHiredManTakesNoBackOffThreshold(t *testing.T) {
+	archer := Entity{ID: 1, Owner: SelfSlot, X: 8, Y: 8, HP: 79, MaxHP: 79, Humanoid: true, Reach: 4}
+	mage := archer
+	mage.ID, mage.X, mage.Reach, mage.Book.State = 2, 9, 1, BookPresent
+	hero := mage
+	hero.ID, hero.X = 3, 10
+	w := secondWorld(t, 1, engBounds, nil, archer, mage, hero)
+	w.SetHiredMembers([]EntityID{1, 2})
+	Step(w, []Command{SetPlayerParameter(SelfSlot, PlayerParameterRetreat, RetreatModeHigh)})
+	for i, want := range [3][2]int32{{0, 23}, {0, 23}, {71, 23}} {
+		if e := w.entities[i]; [2]int32{e.Withdraw, e.Wimpy} != want {
+			t.Errorf("actor %d thresholds = %d/%d, want %v", e.ID, e.Withdraw, e.Wimpy, want)
+		}
+	}
+}

@@ -26,8 +26,9 @@ const (
 	UnitPricedObject
 	// UnitObject keeps the saved object alone.
 	UnitObject
-	// UnitMerge is a new container merge: items that stack join by code alone
-	// (ITEM-MERGE-129); others compare as before (DIV-1473).
+	// UnitMerge is a new container merge: items that stack join by code
+	// (ITEM-MERGE-129) when their effect lists are equal too (DIV-369); price
+	// is not compared. Others compare as before (DIV-1473).
 	UnitMerge
 	// UnitMergeScrolls is UnitMerge where a scroll stacks by code as a potion
 	// does, whatever its price and spell power (R2-ENGINE-402).
@@ -82,7 +83,7 @@ func SameUnit[T ItemUnit](a, b T, rule UnitRule) bool {
 		i.WeightPresent, i.Weight, i.SourceEquipment = false, 0, SourceEquipment{}
 		j.WeightPresent, j.Weight, j.SourceEquipment = false, 0, SourceEquipment{}
 		if scrolls := rule == UnitMergeScrolls; stacks(i, scrolls) && stacks(j, scrolls) {
-			return i.Code == j.Code && i.Own == j.Own && i.innMarked == j.innMarked
+			return i.Code == j.Code && i.Own == j.Own && i.innMarked == j.innMarked && itemEffectsEqual(i.Effects, j.Effects)
 		}
 		return ItemEqual(i, j) && i.Price == j.Price && nativeItemMergeEqual(i.NativeRecord, j.NativeRecord)
 	case UnitLoaded:

@@ -1,6 +1,10 @@
 package sim
 
-import "againrom/pkg/intmath"
+import (
+	"slices"
+
+	"againrom/pkg/intmath"
+)
 
 // WithdrawalDecision is one successful withdrawal arm observed at its exact
 // phase-6 boundary. Before is the ordinary group, actor or player decision the
@@ -37,13 +41,13 @@ const (
 	withdrawalMage
 )
 
-// withdrawalClass is the threshold class of R2-ENGINE-506. Only a player's
-// Retreat setting writes it (byClassRetreatMode): a hired or placed Human
-// keeps the zero thresholds it is built with (R2-ENGINE-1795).
+// withdrawalClass is the threshold class of R2-ENGINE-506, read by a player's
+// Retreat setting (byClassRetreatMode). A hired man's class is 0, whatever he
+// bears: he flees and never backs off (R2-ENGINE-7492).
 func (w *World) withdrawalClass(i int) int {
 	e := &w.entities[i]
 	switch {
-	case !e.Humanoid:
+	case !e.Humanoid || slices.Contains(w.hiredMembers, e.ID):
 		return withdrawalMelee
 	case e.Book.WirePresent(e.KnownSpells):
 		return withdrawalMage
@@ -66,9 +70,6 @@ const (
 // withdrawalArm is the arm actor i's withdrawal tests select now and the
 // hostile square that selected it. It reads and writes no state.
 func (w *World) withdrawalArm(i int) (withdrawArm, []int) {
-	if _, using := w.structureUseIndex(w.entities[i].ID); using {
-		return withdrawNone, nil
-	}
 	e := w.entities[i]
 	// HP > 0 is both the living-actor test used by the picker and what
 	// keeps the zero constructor thresholds inert on a no-health-system

@@ -48,6 +48,15 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] E no longer selects your flying units.
 - [ROM2] A unit turned to stone in the middle of a step, a blow or a spell is drawn at once as a still grey figure.
 - [ROM1] The stones of Meteor Storm fall before they burst, and with Dynamic lighting off no steam rises over burning water.
+- [ROM1] When a mission orders a group to attack someone already dead, the group now leaves its post and looks for enemies nearby. Before, it went on guarding or patrolling.
+- [BASE] A unit that teleports by a spell or a scroll now holds the place where it landed. Before, it could walk back to where it had cast from.
+- [BASE] A wounded unit on its way to a well, a lever or a building now backs off from nearby enemies, as on any other order.
+- [BASE] A computer unit that a mission script fails to move while it walks now guards the cell it is stepping into, not the one it is leaving.
+- [BASE] A unit walking to a place now goes round a comrade who is chasing a foe or walking to cast, instead of waiting behind it.
+- [ROM1] A save made while a hero walks to a sack now opens in the original game with the hero still going to pick it up.
+- [ROM2] An escort offer that nobody has taken no longer hides that unit from other visitors and other inns.
+- [ROM2] Hired mercenaries with the Retreat setting no longer back off early; they only flee when badly wounded, as in the original.
+- [BASE] Two potions or scrolls of one name with different effects now stay in separate stacks, so no effect is lost.
 
 ### For map makers and modders
 

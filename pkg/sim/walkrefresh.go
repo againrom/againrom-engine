@@ -103,7 +103,8 @@ func (w *World) besideClosedCell(s *routeScratch, i int, goal cell) bool {
 // (MOVE-132): 0 lets the asker search round, 1 or 2 makes it wait. Only a
 // one-cell unit of a human participant waits. A direct occupant waits it
 // while that occupant is alive and either between cells or centred under a
-// walk that has not itself stopped to wait, unless c is the asker's own
+// plain walk or an escort approach (no pursuit, no walk to a cast,
+// MOVE-305) that has not itself stopped to wait, unless c is the asker's own
 // listed step or its target. With no direct occupant, a mover still between
 // cells that left c waits it. Whatever the asker's domain, the units it reads
 // are the ground layer's: a flyer waits for the ground unit under the cell and
@@ -128,8 +129,8 @@ func (w *World) blockedVerdict(s *routeScratch, i int, c cell) uint8 {
 				return 1
 			}
 			return 0
-		case b.HasTarget && !b.Walk.Waited:
-			if !b.HasAttackTarget && w.besideClosedCell(s, j, cell{x: b.TargetX, y: b.TargetY}) {
+		case b.HasTarget && !b.Walk.Waited && !b.HasAttackTarget && !w.walksToCast(*b):
+			if w.besideClosedCell(s, j, cell{x: b.TargetX, y: b.TargetY}) {
 				return 0
 			}
 			if a.TargetX != c.x || a.TargetY != c.y {

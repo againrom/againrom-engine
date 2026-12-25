@@ -122,7 +122,7 @@ func TestInnQuestSourceKillGuard(t *testing.T) {
 }
 
 func TestInnQuestRegisteredEscortExcludesEveryState(t *testing.T) {
-	for _, state := range []uint8{innOffered, innActive, innFinished, innFailed} {
+	for _, state := range []uint8{innActive, innFinished, innFailed} {
 		w, m, v := innVisitWorld(t)
 		w.structures[1].Owner = w.structures[0].Owner
 		m.Escorts = []EntityID{2}

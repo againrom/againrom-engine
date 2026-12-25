@@ -158,9 +158,7 @@ func (w *World) placeNear(i int, x, y int32) bool {
 // falling inside the 3x3 square. The quoted expression is the instruction-level
 // fact and is what is implemented; the scan is 3x3 in both readings.
 //
-// THE SCAN'S AXIS ORDER IS AUTHORED for the first game (spec SC-6): its claim
-// says "in order" and not which axis is outer. The second game's claim states
-// x outer.
+// Both games scan x outer, y inner (MISSION-SCATTER-053, R2-ENGINE-531).
 //
 // Row s orders the two draws, clamps a drawn cell, and skips a clamped row
 // below its bound in the random tries (a skipped try has drawn both values) and

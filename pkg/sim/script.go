@@ -1759,6 +1759,23 @@ func (w *World) moveScriptedUnit(i int, x, y int32, obs *castObs) {
 	}
 }
 
+// teleportUnit is a Teleport's move: the move of moveScriptedUnit, so the new
+// cell is the post. A player's unit that holds an order given during the cast
+// keeps it and takes the post alone.
+func (w *World) teleportUnit(i int, x, y int32, obs *castObs) {
+	e := w.entities[i]
+	later := e.HasAttackTarget || e.HasPendingAttackTarget ||
+		e.PendingOrder.Kind != PendingNone && e.PendingOrder.Kind != PendingScroll
+	if !later || !w.HumanOwner(e.Owner) {
+		w.moveScriptedUnit(i, x, y, obs)
+		return
+	}
+	if w.relocateActor(i, x, y, obs) {
+		w.latchPost(i)
+		w.syncSavedPost(i)
+	}
+}
+
 // standScriptedUnit is the one-unit order setter a script or cell move reaches:
 // the command reset, the given state, the post at the unit's own cell and the
 // destination rule. A hand-over stands the unit with state 0xc keeping its
@@ -1773,7 +1790,12 @@ func (w *World) standScriptedUnit(i int, state uint8, destination orderDestinati
 	w.standScriptedMembers([]int{i}, scriptStand)
 	e := &w.entities[i]
 	e.ActorState = state
-	w.latchPost(i)
+	// A Guard's post is the cell a running step enters (AI-SCRIPTGUARD-625).
+	if state == actorStateGuard {
+		w.latchGuardPost(i)
+	} else {
+		w.latchPost(i)
+	}
 	o := w.syncSavedActorCommand(i)
 	if destination == clearOrderDestination {
 		o.clearDestination()
@@ -2546,21 +2568,23 @@ func (w *World) targetVetoed(mi, ci int) bool {
 // scoring inputs are already in this tree, and because it is exactly the seam an
 // authored map would reach.
 //
-// THREE REFUSALS, each leaving the world exactly as it was found INCLUDING
-// THE STOP: a node naming no group, a node naming no unit, and a node naming
-// a unit this world does not hold. The last two are asked before the stop
-// rather than after it, so a node whose target has left the world does not
-// silently halt a group.
+// A node naming no group, no unit or a unit this world does not hold changes
+// nothing. A dead unit still held stops the group, and every member acquires
+// in place (TRIG-GRPARM-047); the second game refuses it (DIV-7532).
 func (w *World) cmdGroupAttack(in ScriptInstant) {
 	if !in.HasUnit {
 		return
 	}
 	ti := indexOfEntity(w.entities, in.Unit)
-	if ti < 0 || !w.entities[ti].OrdinaryTargetable() {
+	if ti < 0 {
+		return
+	}
+	dead := !w.entities[ti].OrdinaryTargetable()
+	if dead && w.game.deadVictimRefused {
 		return
 	}
 	for _, mi := range w.stopGroupMembers(in.Group) {
-		if mi == ti || w.targetVetoed(mi, ti) {
+		if dead || mi == ti || w.targetVetoed(mi, ti) {
 			w.acquireInPlace(mi)
 			continue
 		}

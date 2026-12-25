@@ -58,8 +58,7 @@ func packedCell(x, y int32) uint16 { return uint16(x) | uint16(y)<<8 }
 // claimsWalk reports whether actor i's walk keeps a claim: a member, not
 // withdrawing and holding no pending order, of a Group at order 2, 4, 5 or
 // 0x11, the orders whose arms re-issue a walk to their members (AI-662,
-// AI-685, R2-ENGINE-1962). A walk to a sack is the pick-up's, which this build keeps
-// inside the Group the original leaves (AI-1223).
+// AI-685, R2-ENGINE-1962). A walk to a sack is the pick-up's (AI-1223).
 func (w *World) claimsWalk(i int) bool {
 	e := w.entities[i]
 	if e.ActorState == actorStateRetreat || e.PendingOrder.Kind != PendingNone || w.savedOrder(e.ID) == nil {

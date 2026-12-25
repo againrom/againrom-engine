@@ -203,5 +203,6 @@ func (w *World) guardWalkHome(i int) {
 func (w *World) actorLayerDecides(i int) bool {
 	e := &w.entities[i]
 	g := w.savedGroupFor(e.ID)
-	return g != nil && g.AI[0x20] == orderNone
+	// A unit walking to a sack decides nothing (AI-1223).
+	return g != nil && g.AI[0x20] == orderNone && e.PendingOrder.Kind != PendingPickup
 }

@@ -596,7 +596,7 @@ func patrolTailNext(from cell, ring []cell, at int) (int, bool) {
 }
 
 func (w *World) savedActorDispatch(i int) {
-	if _, using := w.structureUseIndex(w.entities[i].ID); using {
+	if _, using := w.structureUseIndex(w.entities[i].ID); using || w.entities[i].PendingOrder.Kind == PendingPickup {
 		return
 	}
 	o := w.savedOrder(w.entities[i].ID)

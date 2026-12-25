@@ -257,7 +257,7 @@ city-shelf-join weapon ==...==....=..====
 city-shelf-join native ==.=.==....=..====
 city-shelf-join object ==.=.==....=..====
 city-pack-join plain ==.==========.====
-city-pack-join potion ==...=============
+city-pack-join potion ==...========.====
 city-pack-join weapon ==....=======.=.==
 city-pack-join native ==.==========.====
 city-pack-join object ==.==========.====

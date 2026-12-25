@@ -60,6 +60,10 @@ func NamedGroup(n int, at func(i int) (rank int, carries bool)) int {
 // the party at mission entry, at LOAD and when a hero joins.
 func (w *World) SetMainHeroes(ids []EntityID) { w.mainHeroes = slices.Clone(ids) }
 
+// SetHiredMembers names the party's hired men. The session sets it wherever it
+// sets the main heroes.
+func (w *World) SetHiredMembers(ids []EntityID) { w.hiredMembers = slices.Clone(ids) }
+
 // StartingHero is the campaign's starting hero the hero class check reads:
 // its kind, with Held false where the party has no starting hero.
 type StartingHero struct {
@@ -483,7 +487,7 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 		if !in.HasUnit || indexOfEntity(w.entities, in.Unit) < 0 {
 			return
 		}
-		if order == subCommandAttack && !w.entities[indexOfEntity(w.entities, in.Unit)].OrdinaryTargetable() {
+		if order == subCommandAttack && w.game.deadVictimRefused && !w.entities[indexOfEntity(w.entities, in.Unit)].OrdinaryTargetable() {
 			return
 		}
 		if order == subCommandDefend {

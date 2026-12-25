@@ -291,8 +291,8 @@ func TestAIAndScriptAttackDoNotAcquirePastMinusTen(t *testing.T) {
 				if !gotMember.HasAttackTarget || gotMember.AttackTarget != 1 {
 					t.Fatalf("script did not attack finishable HP %d: %+v", tc.hp, gotMember)
 				}
-			} else if gotMember.HasAttackTarget || !gotMember.HasTarget {
-				t.Fatalf("refused script target disrupted the existing order: %+v", gotMember)
+			} else if gotMember.HasAttackTarget || gotMember.HasTarget || gotMember.ActorState != actorStateAcquire {
+				t.Fatalf("dead script target did not stop the member and set it to acquire: %+v", gotMember)
 			}
 		})
 	}
