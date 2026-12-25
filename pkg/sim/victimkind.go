@@ -19,7 +19,8 @@ type victimKindEntry struct {
 
 // victimKindList is the repeated-victim list of an attacker (R2-ENGINE-1157).
 // The byte form carries it in its victim kind section and SAV in the actor's
-// current values (ActorValues.VictimKinds, DIV-4840).
+// current values (ActorValues.VictimKinds, DIV-4840); between two missions the
+// party member holds it (R2-ENGINE-2978).
 type victimKindList struct {
 	n       uint8
 	entries [maxVictimKinds]victimKindEntry
@@ -63,6 +64,14 @@ func victimKindListOf(counts []VictimKindCount) (victimKindList, error) {
 		l.n++
 	}
 	return l, nil
+}
+
+// HoldVictimKinds gives e the list he kept from another mission; one no
+// kills could have left gives none.
+func (e *Entity) HoldVictimKinds(counts []VictimKindCount) {
+	if l, err := victimKindListOf(counts); err == nil {
+		e.victimKinds = l
+	}
 }
 
 // victimKind is the key a victim is counted under: its kind word +0x14c

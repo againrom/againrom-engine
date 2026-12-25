@@ -28,6 +28,8 @@ type currentCityPartyPolicy struct {
 	KillValueKept bool `json:",omitempty"`
 	// Command is the second game's command block the member's mission left.
 	Command []byte `json:",omitempty"`
+	// VictimKinds is the member's list of the kinds he killed last (DIV-4840).
+	VictimKinds []sim.VictimKindCount `json:",omitempty"`
 }
 
 type currentCityLoadPolicy struct {
@@ -75,7 +77,7 @@ func captureOrdinaryPartyMember(id sim.EntityID, member mapload.PartyMember, c s
 		SuppressCorpseLoot: member.SuppressCorpseLoot, BookMode: uint8(member.Book.State),
 		ExtraSpells: member.KnownSpells & ^uint32(0x1ffffffe), Potion: member.PotionEffect, KillValueKept: true}
 	if member.Kept != nil {
-		p.City.Command = member.Kept.Command
+		p.City.Command, p.City.VictimKinds = member.Kept.Command, member.Kept.VictimKinds
 	}
 	if member.Book.State == sim.BookLegacy {
 		anchor := sim.BookValueAnchor(importedSpellbook(c.Character.HasSpellbook, c.Character.Spells), c.Character.KnownSpells())
@@ -182,6 +184,9 @@ func restoreCurrentCityParty(doc *sav.DocumentData, a *currentActionData, table 
 		}
 		if len(p.City.Command) != 0 {
 			p.ordinary.Character.Town.Command = p.City.Command
+		}
+		if len(p.City.VictimKinds) != 0 {
+			member.Kept = &mapload.KeptActor{VictimKinds: p.City.VictimKinds}
 		}
 		party, chars = append(party, member), append(chars, p.ordinary.Character)
 	}

@@ -4,7 +4,9 @@ import (
 	"slices"
 	"testing"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
 )
 
@@ -225,4 +227,59 @@ func TestSecondGameVictimListCrossesSaveAndColdLoad(t *testing.T) {
 		t.Fatalf("the loaded hero's list is %+v, want %+v", got, list)
 	}
 	assertCurrentWorldEqual(t, f.live.world, cold.live.world, "cold LOAD")
+}
+
+// The list goes home with the hero, through the town's SAVE and LOAD and into
+// the next mission (R2-ENGINE-2978); a new member brings none.
+func TestSecondGameVictimListGoesThroughTheTown(t *testing.T) {
+	f, app, screen, _ := secondBagFrontOf(t, nil, victimKindMission())
+	secondBagEnter(t, f, app, screen)
+	ms := f.live.mission
+	victimKindKill(t, f, ms.ids[0], 11)
+	victimKindKill(t, f, ms.ids[0], 12)
+	victimKindKill(t, f, ms.ids[0], 13)
+	untilTorn(t, f)
+	list := []sim.VictimKindCount{{Kind: 9201, Count: 1}, {Kind: 9202}}
+	next := func(name string, party []mapload.PartyMember, want []sim.VictimKindCount) {
+		t.Helper()
+		w, st, err := mapload.StartMission(ms.state.Map, f.Table, mapload.DifficultyNormal, party)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if e, _ := w.Entity(st.IDs[0]); !slices.Equal(e.Values().VictimKinds, want) {
+			t.Fatalf("%s: the next mission's hero has the list %+v, want %+v", name, e.Values().VictimKinds, want)
+		}
+	}
+	carried, _, err := currentMissionCityParty(f.live.world, nil, ms.party, ms.ids, nil, f.Table, keptMotions(f.live.world, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next("the way home", carried, list)
+
+	town := skillRankLoadFront(t, [data.SkillSlots]int32{1, 1, 1, 1, 1, 1})
+	member := town.live.mission.state.Party[0]
+	member.KnownSpells, member.Book = 0, sim.Spellbook{State: sim.BookAbsent}
+	member.SpellbookPresent, member.SpellbookRestored = false, true
+	for _, want := range [][]sim.VictimKindCount{list, nil} {
+		member.Kept = &mapload.KeptActor{Done: 1, Deadline: 577, VictimKinds: want}
+		doc, _ := skillRankCityDocument(t, []mapload.PartyMember{member}, town.Table)
+		a, err := readCurrentActions(&doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		party, chars, _, err := restoreCurrentCityParty(&doc, a, town.Table)
+		if err != nil || len(party) != 1 {
+			t.Fatalf("the town's LOAD: %d members, %v", len(party), err)
+		}
+		keepLoadedTownActors(party, chars, town.Table)
+		var got []sim.VictimKindCount
+		if k := party[0].Kept; k != nil {
+			got = k.VictimKinds
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("the town's LOAD holds the list %+v, want %+v", got, want)
+		}
+	}
+	ms.party[0].Kept = nil
+	next("a new member", ms.party, nil)
 }

@@ -235,12 +235,14 @@ type carrierTown struct {
 	pointed func(int) bool
 }
 
-// carrierLoad is what a LOAD transform reads: the loaded World, its map and
-// the definition table.
+// carrierLoad is what a LOAD transform reads: the loaded World, its map, the
+// definition table and the Pointer slots of the saved roster, nil once the
+// LOAD has set them.
 type carrierLoad struct {
 	w     *sim.World
 	m     *alm.Map
 	table *mapload.Table
+	slots map[sim.StructureID]int32
 }
 
 // carrierSeat is a mission entry: the request, its campaign rules and the
@@ -321,8 +323,8 @@ func worldCarrierSet() []worldCarrier {
 					return c.b.reserveWorldEffectKeys(worldEffectSource(c.s.SavedDocument), c.w)
 				},
 				effectsBuild: func(c carrierBuild) error { return c.b.currentWorldEffects(worldEffectSource(c.s.SavedDocument), c.w) }}},
-		{home: "a Pointer's UseAmount, the action slot its map placement derives",
-			transform: func(c carrierLoad) { restorePointerSlots(c.w, c.m, c.table) }},
+		{home: "a Pointer's UseAmount, the action slot of its record, or of its map placement in an older form",
+			transform: func(c carrierLoad) { restorePointerSlots(c.w, c.m, c.table, c.slots) }},
 		{home: "World ROM2 scenario state, the second game's Scenario bank",
 			seat: map[carrierSeatPoint]func(carrierSeat) error{
 				entrySeat: func(c carrierSeat) error { return c.rules.seatWorld(c.r, c.ms) },

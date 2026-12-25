@@ -20,12 +20,34 @@ type currentStructureBinding struct {
 	// Pointer6C is a Pointer's +0x6c word, which the engine's Building
 	// record does not hold; zero for every other class.
 	Pointer6C uint32 `json:",omitempty"`
+	// Slot is the action slot of a Pointer kind of another class; an older
+	// SAVE has none.
+	Slot *int32 `json:",omitempty"`
+}
+
+// pointerSlot is the action slot the record of a Pointer kind held, false for
+// a form that holds none. A negative word runs nothing, whatever its value
+// (R2-ENGINE-5284).
+func (row currentStructureBinding) pointerSlot() (int32, bool) {
+	switch {
+	case row.Class == sim.SavedPointer:
+		return max(int32(row.Pointer6C), sim.PointerUnnamed), true
+	case row.Slot != nil:
+		return max(*row.Slot, sim.PointerUnnamed), true
+	}
+	return 0, false
 }
 
 func captureCurrentStructureBindings(doc *sav.DocumentData, w *sim.World, a *currentActionData) error {
 	source, _, present := w.SavedStructures()
 	if !present {
 		return nil
+	}
+	slots := map[sim.StructureID]int32{}
+	for _, s := range w.Structures() {
+		if word, ok := s.PointerWord(); ok {
+			slots[s.ID] = int32(word)
+		}
 	}
 	rows := make([]currentStructureBinding, len(source))
 	for i, s := range source {
@@ -35,6 +57,9 @@ func captureCurrentStructureBindings(doc *sav.DocumentData, w *sim.World, a *cur
 		}
 		rows[i] = currentStructureBinding{ID: s.ID, Object: object, SourceKey: s.SourceKey, Class: s.Class,
 			Ordinal: uint16(i), HasAuthored: s.HasAuthored, AuthoredIndex: s.AuthoredIndex, Pointer6C: s.Pointer6C}
+		if slot, ok := slots[s.ID]; ok && s.Class != sim.SavedPointer {
+			rows[i].Slot = &slot
+		}
 	}
 	a.StructureBindings = &rows
 	return validateCurrentStructureBindings(doc, a)

@@ -68,6 +68,9 @@ type KeptActor struct {
 	// HandedOver is the second game's mark of a unit a script or the Inn
 	// gave; no store was found that clears it (R2-ENGINE-6289).
 	HandedOver bool
+	// VictimKinds is the second game's list of the kinds he killed last, which
+	// no mission's end clears (R2-ENGINE-2978); nil when empty.
+	VictimKinds []sim.VictimKindCount `json:",omitempty"`
 	// Command is the second game's command block the mission left, of which
 	// the Order holds the action alone (R2-ENGINE-6253); nil for none.
 	Command []byte `json:",omitempty"`
@@ -116,8 +119,8 @@ type KeptField struct {
 // no STORE, cull or LOAD rewrites; against the restarted sub-tick it keeps
 // the regeneration rate at 1 until the clock passes it by 80 (SAV-1355). An
 // actor built in the town starts with an unknown run end instead. Either
-// keeps the pack insert index, the automatic spell, the kill value and the
-// hand-over mark the member holds.
+// keeps the pack insert index, the automatic spell, the kill value, the
+// hand-over mark and the kinds he killed last.
 func startKept(e *sim.Entity, p PartyMember) {
 	e.AutoSpell = p.AutoSpell
 	if p.Carry == nil || p.Carry.LiveLoad == nil {
@@ -133,6 +136,7 @@ func startKept(e *sim.Entity, p PartyMember) {
 		e.XPValue = p.Kept.KillValue
 	}
 	e.HandedOver = p.Kept.HandedOver
+	e.HoldVictimKinds(p.Kept.VictimKinds)
 }
 
 // Clone copies every list.
@@ -145,6 +149,7 @@ func (k *KeptActor) Clone() *KeptActor {
 	out.DynamicRoute = slices.Clone(k.DynamicRoute)
 	out.OrderRing, out.Command = slices.Clone(k.OrderRing), slices.Clone(k.Command)
 	out.OrderMembers = slices.Clone(k.OrderMembers)
+	out.VictimKinds = slices.Clone(k.VictimKinds)
 	if k.Diary != nil {
 		diary := *k.Diary
 		diary.Entries = slices.Clone(k.Diary.Entries)

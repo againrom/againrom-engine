@@ -242,12 +242,12 @@ func (l missionLeavings) motion(e sim.Entity) (*mapload.KeptActor, error) {
 }
 
 // numbers keeps what the cull leaves of the actor's own numbers: his kill
-// value, the hand-over mark and, for a Human of the ordinary arithmetic, the
+// value, the hand-over mark, the kinds he killed last and, for a Human of the ordinary arithmetic, the
 // maxima, which no step of the mission's end derives (PARTY-ENDCULL-026,
 // UNIT-351). The end of a standing effect does derive, so its bearer keeps
 // none.
 func (l missionLeavings) numbers(k *mapload.KeptActor, e sim.Entity) {
-	k.HandedOver = e.HandedOver
+	k.HandedOver, k.VictimKinds = e.HandedOver, e.Values().VictimKinds
 	source := e.ActorLoad.Source.Class
 	if e.Humanoid || source == 2 {
 		k.KillValue, k.KillValueHeld = e.XPValue, true
@@ -714,7 +714,8 @@ func cloneWords(w []uint16) []uint16 {
 // keepLoadedTownActors fills the carrier of each restored member from the
 // actor record it was restored from; the two lists are parallel. A member with
 // pools of his own, from the file or a source actor, holds no maxima here. A
-// packed word's middle byte above 0 is the hand-over mark (R2-ENGINE-5223).
+// packed word's middle byte above 0 is the hand-over mark (R2-ENGINE-5223). The
+// kinds he killed last stand in no record; the restored member holds them.
 func keepLoadedTownActors(party []mapload.PartyMember, chars []sav.Character, table *mapload.Table) {
 	if len(party) != len(chars) {
 		return
@@ -729,6 +730,12 @@ func keepLoadedTownActors(party []mapload.PartyMember, chars []sav.Character, ta
 				k = townBuiltActor()
 			}
 			k.HandedOver = true
+		}
+		if held := party[i].Kept; held != nil && len(held.VictimKinds) != 0 {
+			if k == nil {
+				k = townBuiltActor()
+			}
+			k.VictimKinds = held.VictimKinds
 		}
 		party[i].Kept = k
 	}

@@ -28,10 +28,14 @@ func (mw *mapWorld) restoreStructureUseMetadata(table *mapload.Table) {
 	}
 }
 
-// restorePointerSlots gives a loaded Pointer the action slot its map placement
-// derives, matched by ID, kind and cell, when the loaded form carried none;
-// one the map does not place and no form gave a slot is PointerUnnamed.
-func restorePointerSlots(w *sim.World, m *alm.Map, table *mapload.Table) {
+// restorePointerSlots gives a loaded Pointer the action slot of its record in
+// saved (R2-ENGINE-5284). An older form holds none: the map placement of the
+// same ID, kind and cell derives it, and one the map does not place is
+// PointerUnnamed. Without saved, a World of a saved roster has its slots.
+func restorePointerSlots(w *sim.World, m *alm.Map, table *mapload.Table, saved map[sim.StructureID]int32) {
+	if _, _, loaded := w.SavedStructures(); loaded && saved == nil {
+		return
+	}
 	placed := mapload.Structures(m, table)
 	fresh := w.Structures()
 	for i, s := range fresh {
@@ -39,7 +43,9 @@ func restorePointerSlots(w *sim.World, m *alm.Map, table *mapload.Table) {
 		if !sim.PointerKind(s.Kind) {
 			continue
 		}
-		if id < len(placed) && placed[id].Kind == s.Kind && placed[id].Col == s.Col && placed[id].Row == s.Row {
+		if slot, held := saved[s.ID]; held {
+			fresh[i].UseAmount = slot
+		} else if id < len(placed) && placed[id].Kind == s.Kind && placed[id].Col == s.Col && placed[id].Row == s.Row {
 			fresh[i].UseAmount = placed[id].UseAmount
 		} else if s.UseAmount == 0 {
 			fresh[i].UseAmount = sim.PointerUnnamed

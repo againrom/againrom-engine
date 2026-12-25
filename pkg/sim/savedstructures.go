@@ -67,8 +67,9 @@ type SavedStructure struct {
 	Tavern9C, Shop70          uint32
 	OutpostWords              [4]uint32
 	OutpostRecords            [][8]byte
-	// Pointer6C is a SavedPointer's +0x6c word, whose reader is Unknown
-	// (DIV-4172); the section writes it after a Pointer's record only.
+	// Pointer6C is a SavedPointer's +0x6c word: a use runs that action when it
+	// is above 0 (R2-ENGINE-5284). The section writes it after a Pointer's
+	// record only.
 	Pointer6C uint32
 }
 

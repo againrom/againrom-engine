@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -94,42 +95,51 @@ func TestSecondMissionKeepsABuildingRowAbove255(t *testing.T) {
 }
 
 // A Pointer the loaded file held (a Building and its +0x6c word,
-// R2-ENGINE-603) SAVEs as a Pointer record whose word is the World's action
-// slot, which the map gives (1), not the word read, and the file's LOAD
-// holds the Pointer with the World hash of the play that saved it. A LOAD
-// of its records alone SAVEs the Pointer again (DIV-4498). Fails while a
-// SAVE writes each Pointer as a Building (DIV-4172).
+// R2-ENGINE-603) acts by that word and not by its map's slot, which is 1
+// (R2-ENGINE-5284), and SAVEs as a Pointer record with it. The file's LOAD
+// holds the Pointer with the World hash of the play that saved it, and a LOAD
+// of its records alone SAVEs the Pointer again.
 func TestSecondMissionWritesAPointerBackAsAPointer(t *testing.T) {
-	const slot = 1
-	p := pointerSaveRecord()
-	p.word = 0x01020304
-	f, raw := secondBuildingMission(t, p)
-	checkSecondStructure(t, "the LOAD", f.live.world, sim.SavedPointer, 0, p.word)
-	check := func(name string, raw []byte) {
-		t.Helper()
-		r := secondFileStructure(t, name, raw)
-		if word, ok := secondRecordValue(r, "P6C"); r.Class != "Pointer" || !ok || word != slot {
-			t.Fatalf("%s writes a %s with word %#x (%v), want a Pointer with %#x", name, r.Class, word, ok, slot)
-		}
+	for _, word := range []uint32{0x01020304, 2, 0, 0xffffffff} {
+		t.Run(fmt.Sprintf("%#x", word), func(t *testing.T) {
+			p := pointerSaveRecord()
+			p.word = word
+			f, raw := secondBuildingMission(t, p)
+			held := func(name string, w *sim.World) {
+				t.Helper()
+				checkSecondStructure(t, name, w, sim.SavedPointer, 0, word)
+				if sign := pointerSaveSign(t, w); uint32(sign.UseAmount) != word || sign.Usable() != (int32(word) > 0) {
+					t.Fatalf("%s: the Pointer holds slot %d, usable %v, want %#x", name, sign.UseAmount, sign.Usable(), word)
+				}
+			}
+			held("the LOAD", f.live.world)
+			check := func(name string, raw []byte) {
+				t.Helper()
+				r := secondFileStructure(t, name, raw)
+				if got, ok := secondRecordValue(r, "P6C"); r.Class != "Pointer" || !ok || got != word {
+					t.Fatalf("%s writes a %s with word %#x (%v), want a Pointer with %#x", name, r.Class, got, ok, word)
+				}
+			}
+			check("the SAVE", raw)
+			cold := secondMissionLoadBytesOf(t, pointerSaveMission(), raw)
+			if cold.live == nil {
+				t.Fatal("the SAVE does not LOAD")
+			}
+			held("the SAVE's LOAD", cold.live.world)
+			if cold.live.world.Hash() != f.live.world.Hash() {
+				t.Fatalf("the SAVE's LOAD has World hash %x, the play that saved it %x", cold.live.world.Hash(), f.live.world.Hash())
+			}
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "game0001.sav"), withoutEngineDocument(t, raw), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			bare, bareApp := secondMissionLoadOf(t, pointerSaveMission(), dir, "game0001.sav")
+			if bare.live == nil {
+				t.Fatal("the SAVE's records alone do not LOAD")
+			}
+			check("the records' resave", secondPageSave(t, bare, bareApp))
+		})
 	}
-	check("the SAVE", raw)
-	cold := secondMissionLoadBytesOf(t, pointerSaveMission(), raw)
-	if cold.live == nil {
-		t.Fatal("the SAVE does not LOAD")
-	}
-	checkSecondStructure(t, "the SAVE's LOAD", cold.live.world, sim.SavedPointer, 0, p.word)
-	if cold.live.world.Hash() != f.live.world.Hash() {
-		t.Fatalf("the SAVE's LOAD has World hash %x, the play that saved it %x", cold.live.world.Hash(), f.live.world.Hash())
-	}
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "game0001.sav"), withoutEngineDocument(t, raw), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	bare, bareApp := secondMissionLoadOf(t, pointerSaveMission(), dir, "game0001.sav")
-	if bare.live == nil {
-		t.Fatal("the SAVE's records alone do not LOAD")
-	}
-	check("the records' resave", secondPageSave(t, bare, bareApp))
 }
 
 // secondStructuresFile is the fixture mission file with the hero and

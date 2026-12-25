@@ -347,6 +347,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A unit sent to pick up a sack that is already gone leaves its group, as in the original. What it was doing goes on.
 - [BASE] After a LOAD the ground around your units opens on the first step and not on the first picture, as in the original.
 - [ROM1] The Hire button in the tavern is off again when you cannot pay for the squad. A double-click on the squad still draws the innkeeper's refusal.
+- [ROM2] The falling experience for the same kind of enemy goes on in the next mission, as in the original, also after a save in the town. Before, each mission began to count anew.
+- [ROM2] After a load a signpost shows the message its save names, also when the map was changed since, and one the save leaves mute stays mute. Before, the map decided.
+- [BASE] When you let go of the mouse on the map, Windows gets back a limit another program had set for the pointer before the game started, as in the original. Before, the limit was lifted.
 
 ### For map makers and modders
 

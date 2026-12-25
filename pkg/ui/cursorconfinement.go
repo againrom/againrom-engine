@@ -62,6 +62,7 @@ func (c *cursorConfinement) within(r image.Rectangle) image.Rectangle {
 }
 
 func (c *cursorConfinement) apply() {
+	c.native.Start()
 	if !c.enabled && c.part.Empty() {
 		c.release()
 		return

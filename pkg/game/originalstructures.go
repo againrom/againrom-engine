@@ -50,6 +50,7 @@ func applyOriginalStructuresCurrent(ms *Mission, source []sav.Building, present 
 	seen := make(map[uint32]bool)
 	byKey := make(map[uint32]sim.StructureID)
 	matched := make(map[int]bool)
+	slots := map[sim.StructureID]int32{}
 	for i, s := range source {
 		if subjects == nil && s.AuthoredID != 0 && seen[s.AuthoredID] {
 			return fmt.Errorf("original structures: ambiguous authored ID %d", s.AuthoredID)
@@ -88,8 +89,7 @@ func applyOriginalStructuresCurrent(ms *Mission, source []sav.Building, present 
 			ss.Class = sim.SavedBuilding
 		case "Pointer":
 			// The second game's Pointer is a Building with one more word
-			// (R2-ENGINE-603); it keeps the Building's policy and the word as
-			// read. A SAVE writes the action slot instead (DIV-4498).
+			// (R2-ENGINE-603): the action slot a use runs and a SAVE writes.
 			ss.Class, ss.Pointer6C = sim.SavedPointer, s.Pointer6C
 		case "Outpost":
 			ss.Class = sim.SavedOutpost
@@ -126,6 +126,9 @@ func applyOriginalStructuresCurrent(ms *Mission, source []sav.Building, present 
 		structures = append(structures, sim.Structure{ID: id, Field42: s.Health, MaxHealth: s.MaxHealth,
 			Col: int32(s.Col), Row: int32(s.Row), Width: s.Width, Height: s.Height, Attach: s.Attach, Blocking: s.Blocking, Owner: owner})
 		mapload.StructureUseMetadata(&structures[len(structures)-1], uint16(s.Kind), table)
+		if slot, held := (currentStructureBinding{Class: ss.Class, Pointer6C: ss.Pointer6C, Slot: subjects[s.Identity].Slot}).pointerSlot(); held {
+			slots[id] = slot
+		}
 		sources = append(sources, ss)
 	}
 	// TERR-STRUCT-068/072: terrain ingest has no Building attachment arm,
@@ -195,7 +198,7 @@ func applyOriginalStructuresCurrent(ms *Mission, source []sav.Building, present 
 		return err
 	}
 	// A Pointer takes its slot before a pending use that names it is restored.
-	transformWorldCarriers(carrierLoad{w: ms.World, m: ms.Map, table: table})
+	transformWorldCarriers(carrierLoad{w: ms.World, m: ms.Map, table: table, slots: slots})
 	counts.Restored, counts.Absent = len(structures), len(ms.Map.Objects)-len(matched)
 	if report != nil {
 		report.Structures = counts

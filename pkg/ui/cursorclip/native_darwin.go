@@ -46,6 +46,9 @@ func cursorOnMain(f func()) {
 	}
 }
 
+// Start has nothing to remember: a limit here belongs to the game's window.
+func (n *System) Start() {}
+
 func (n *System) Rectangle() (r image.Rectangle, focused bool) {
 	cursorOnMain(func() {
 		w := cursorCocoaWindow()
