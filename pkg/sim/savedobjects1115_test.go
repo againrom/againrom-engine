@@ -475,8 +475,13 @@ func TestSavedObjects1115NativeAndOriginalPredicatesRemainDistinct(t *testing.T)
 			if err != nil {
 				t.Fatal(err)
 			}
-			// Both policies join two potions of one code (ITEM-MERGE-129).
-			if retained != 10 || r.Items[0].Value.Price != -27 || r.Items[0].Value.Count != 4 {
+			// The original's predicate joins two potions of one code
+			// (ITEM-MERGE-129); the World's keeps two prices apart.
+			if policy == SavedMergeNativeRetention {
+				if retained != 20 || r.Items[0].Value.Price != -27 || r.Items[0].Value.Count != 3 {
+					t.Fatal("potions of two prices joined")
+				}
+			} else if retained != 10 || r.Items[0].Value.Price != -27 || r.Items[0].Value.Count != 4 {
 				t.Fatal("the merge did not preserve destination operands")
 			}
 		})

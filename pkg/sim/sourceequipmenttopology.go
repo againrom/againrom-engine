@@ -207,6 +207,7 @@ func (w *World) sourceTopologyPutCarried(i int, item ItemInstance, trace *source
 		for alias, node := range g.pack {
 			if node == g.pack[at] {
 				w.carried[i][alias].Count += quantity
+				w.carried[i][alias].TakeStatedPrice(item.Price)
 				if alias != at {
 					a := &w.entities[i].ActorLoad
 					a.Accumulator = packWeight(a.Accumulator, held.Weight, int64(quantity))

@@ -477,6 +477,9 @@ func (t *shopController) cityShopMerge(target, incoming ShopItem) (ShopItem, err
 		}
 	}
 	target.Count += incoming.Count
+	if target.Kind == 3 && target.Price == 0 {
+		target.Price = incoming.Price
+	}
 	target.Owners = append(slices.Clone(target.Owners), incoming.Owners...)
 	if err := t.cityShopSetNode(target.CityID, target.Instance(), uint32(target.Count), false); err != nil {
 		return ShopItem{}, err

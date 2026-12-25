@@ -505,13 +505,14 @@ func MakeItem(c data.ItemCode, table *Table) sim.ItemInstance {
 
 // completePotion is item with the effects its code's row gives a potion where
 // it states none, as the second game's draws hold it, so that it joins the
-// potions of that row (DIV-369).
+// potions of that row (DIV-369). An unstated price is the row's too.
 func completePotion(item sim.ItemInstance, table *Table) sim.ItemInstance {
 	if len(item.Effects) != 0 {
 		return item
 	}
 	if full := ItemInstanceFromCode(item.Code, table); full.Kind == 3 {
 		item.Kind, item.Effects = full.Kind, full.Effects
+		item.TakeStatedPrice(full.Price)
 	}
 	return item
 }

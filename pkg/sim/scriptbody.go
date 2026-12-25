@@ -47,6 +47,7 @@ func (w *World) addToBody(b *DeadBody, st ItemStack) {
 		switch {
 		case k >= 0:
 			b.Carried[k].Count += part.Count
+			b.Carried[k].TakeStatedPrice(part.Price)
 		case len(b.Carried) < maxBodyCarried:
 			if len(owned.Effects) != 0 || owned.Spell != 0 {
 				owned.Place = uint32(EquipSlots + len(b.Carried))

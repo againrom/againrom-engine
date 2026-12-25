@@ -120,6 +120,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A network card of another player's hero now shows the elemental part of his damage, as in the original; in the second game only when he shares sight with you.
 - [ROM1] The shop table now refuses quest items, so they can no longer be handed over for nothing.
 - [ROM1] Any key now ends the travel on the world map, as in the original.
+- [BASE] Equal potions bought at different prices now keep cells of their own, each with its price.
 
 ### For map makers and modders
 

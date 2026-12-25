@@ -363,7 +363,7 @@ func (w *World) mergeIntoHeld(i, k int, item ItemStack, flags uint32, otherActiv
 		if item.ObjectID != 0 && w.savedObjects.Dispose(item.ObjectID) != nil {
 			return false
 		}
-		w.mergeLiveCount(i, k, item.Count)
+		w.mergeLiveCount(i, k, item)
 		w.syncSavedPack(i)
 		return true
 	case item.ObjectID == 0:

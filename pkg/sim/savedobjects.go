@@ -889,7 +889,7 @@ func (r *SavedObjects) insertSelectedAt(id SavedObjectID, destination SavedObjec
 				rule = UnitMergeScrolls
 			}
 			original, native := savedOriginalMerge(held.Value, row.Value, rule), SameUnit(held.Value, row.Value, rule)
-			if original != native && retains && itemEffectsEqual(held.Value.Effects, row.Value.Effects) || original && policy == SavedMergeNone {
+			if original != native && retains && !stacksApart(held.Value.view(), row.Value.view()) || original && policy == SavedMergeNone {
 				row.Coverage.Unknown |= SavedUnknownMergePolicy
 			}
 			merge := retains && native || policy == SavedMergeOriginalPredicate && original
@@ -910,6 +910,7 @@ func (r *SavedObjects) insertSelectedAt(id SavedObjectID, destination SavedObjec
 				}
 			}
 			held.Value.Count = count
+			held.takeStatedPrice(row.Value.Price)
 			held.Token.T08 |= row.Token.T08
 			if row.Coverage.Unknown&SavedUnknownFlags != 0 {
 				held.Coverage.Unknown |= SavedUnknownFlags
@@ -939,6 +940,14 @@ func (r *SavedObjects) insertSelectedAt(id SavedObjectID, destination SavedObjec
 // by the value's count and every container holding it gains that weight
 // (ITEM-MERGE-129). flags is the incoming Token +0x08 word, literal one for a
 // pickup (ITEM-GROUNDMOVE-130) and zero for a value no Token describes.
+// takeStatedPrice is TakeStatedPrice on a saved item, whose token holds the
+// price too.
+func (o *SavedItemObject) takeStatedPrice(price int32) {
+	if o.Value.Kind == 3 && o.Value.Price == 0 && price != 0 {
+		o.Value.Price, o.Token.T1C = price, uint32(price)
+	}
+}
+
 func (r *SavedObjects) absorbValue(id SavedObjectID, value ItemStack, flags uint32, rule UnitRule) error {
 	return r.mutate(func(n *SavedObjects) error { return n.absorbValueInPlace(id, value, flags, rule) })
 }
@@ -959,6 +968,7 @@ func (r *SavedObjects) absorbValueInPlace(id SavedObjectID, value ItemStack, fla
 		}
 	}
 	held.Value.Count = count
+	held.takeStatedPrice(value.Price)
 	held.Token.T08 |= flags
 	if !savedOriginalMerge(held.Value, value, rule) {
 		held.Coverage.Unknown |= SavedUnknownMergePolicy

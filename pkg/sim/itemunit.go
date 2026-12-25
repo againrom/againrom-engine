@@ -27,9 +27,9 @@ const (
 	// UnitObject keeps the saved object alone.
 	UnitObject
 	// UnitMerge is a new container merge: items that stack join by code
-	// (ITEM-MERGE-129), but only where the ordered effects agree (DIV-369); the
-	// joined cell keeps the price of the one already there. Others compare as
-	// before (DIV-1473).
+	// (ITEM-MERGE-129), but only where the ordered effects agree, and of two
+	// potions the stored price (DIV-369); a price of 0 is unstated and agrees
+	// with any. Others compare as before (DIV-1473).
 	UnitMerge
 	// UnitMergeScrolls is UnitMerge where a scroll stacks by code as a potion
 	// does, whatever its price and spell power (R2-ENGINE-402).
@@ -84,7 +84,7 @@ func SameUnit[T ItemUnit](a, b T, rule UnitRule) bool {
 		i.WeightPresent, i.Weight, i.SourceEquipment = false, 0, SourceEquipment{}
 		j.WeightPresent, j.Weight, j.SourceEquipment = false, 0, SourceEquipment{}
 		if scrolls := rule == UnitMergeScrolls; stacks(i, scrolls) && stacks(j, scrolls) {
-			return i.Code == j.Code && i.Own == j.Own && i.innMarked == j.innMarked && itemEffectsEqual(i.Effects, j.Effects)
+			return i.Code == j.Code && i.Own == j.Own && i.innMarked == j.innMarked && !stacksApart(i, j)
 		}
 		return ItemEqual(i, j) && i.Price == j.Price && nativeItemMergeEqual(i.NativeRecord, j.NativeRecord)
 	case UnitLoaded:
@@ -94,6 +94,23 @@ func SameUnit[T ItemUnit](a, b T, rule UnitRule) bool {
 		return ItemEqual(i, j)
 	}
 	panic("sim: unknown item unit rule")
+}
+
+// stacksApart reports two items that stack and differ in the ordered effects
+// or, a potion among them, in the stated price. The original joins them and
+// keeps the held one's; here no stored value is lost through stacking
+// (DIV-369).
+func stacksApart(a, b ItemInstance) bool {
+	return !itemEffectsEqual(a.Effects, b.Effects) ||
+		(a.Kind == 3 || b.Kind == 3) && a.Price != b.Price && a.Price != 0 && b.Price != 0
+}
+
+// TakeStatedPrice gives a potion that states no price the price of one that
+// joins it.
+func (i *ItemInstance) TakeStatedPrice(price int32) {
+	if i.Kind == 3 && i.Price == 0 {
+		i.Price = price
+	}
 }
 
 // stacks is the original's stackable test (ITEM-STACK-003); scrolls adds the

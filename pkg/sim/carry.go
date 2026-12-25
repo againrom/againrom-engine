@@ -34,6 +34,7 @@ func foldStacks(c []ItemStack, rule UnitRule) []ItemStack {
 			}
 			if (!words || nativeItemRecordEqual(out[k].NativeRecord, st.NativeRecord)) && SameUnit(out[k].Instance(), st.Instance(), rule) {
 				out[k].Count += st.Count
+				out[k].TakeStatedPrice(st.Price)
 				merged = true
 				break
 			}

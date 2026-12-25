@@ -143,7 +143,7 @@ func (w *World) newPack(i int) {
 // first equal element, or enters at the insert index.
 func (w *World) addPlain(i int, item ItemStack) int {
 	if k := w.firstMergeableHeld(i, item); k >= 0 && w.carried[i][k].ObjectID == 0 {
-		w.mergeLiveCount(i, k, item.Count)
+		w.mergeLiveCount(i, k, item)
 		return k
 	}
 	index := w.carryInsertIndex(i, len(w.carried[i]))
@@ -160,7 +160,9 @@ func PackElements(items []ItemInstance, game rules.SpellGame) [][]ItemInstance {
 	for _, item := range items {
 		found := -1
 		for _, k := range byCode[item.Code] {
-			if CanMergeItemValues(out[k][0], item, game) {
+			// Each unit of the element must accept it: an unstated price joins
+			// any, and two stated ones must still agree.
+			if !slices.ContainsFunc(out[k], func(held ItemInstance) bool { return !CanMergeItemValues(held, item, game) }) {
 				found = k
 				break
 			}
@@ -183,6 +185,9 @@ func AddToPack(items []ItemInstance, at PackIndex, game rules.SpellGame, units .
 	for _, u := range units {
 		k, joined := at.Enter(len(elements), func(k int) bool { return CanMergeItemValues(elements[k][0], u, game) })
 		if joined {
+			for j := range elements[k] {
+				elements[k][j].TakeStatedPrice(u.Price)
+			}
 			form := elements[k][0].Clone()
 			form.ObjectID = u.ObjectID
 			elements[k] = append(elements[k], form)
