@@ -376,7 +376,7 @@ func (s *mapInspectionEdits) worldMapView(b worldMapEntryBuilder, numbers []int,
 		st = worldMapPreview(b, numbers, chosen, trip, trip.play && !trip.cross && trip.passage.kind == passageMap)
 	}
 	v := st.view(s.inspector.worldMapViewInput(st))
-	v.HideScrolls = !v.CardOnly
+	v.HideScrolls = st.briefed == 0
 	if s.worldPlay == nil {
 		// Every road is drawn whole, a longer one past the first one's end too.
 		v.RouteShown = len(v.Route)
@@ -408,6 +408,10 @@ func (x *MapInspector) worldMapViewInput(st *worldMapState) worldMapViewInput {
 // the briefing scroll holds it, else travel starts it. The one state the
 // road's picture and the path preview both read.
 func worldMapPreview(b worldMapEntryBuilder, numbers []int, chosen int, trip worldMapTrip, travel bool) *worldMapState {
+	if trip.passage.scroll {
+		// The page stands the chosen mission's scroll alone.
+		numbers = []int{chosen}
+	}
 	records := make([]worldMapEntry, len(numbers))
 	for i, n := range numbers {
 		records[i] = worldMapEntry{place: partyPlace{id: n}, point: "registry"}
@@ -435,6 +439,14 @@ func worldMapPreview(b worldMapEntryBuilder, numbers []int, chosen int, trip wor
 func (s *mapInspectionEdits) continueWorldPath() {
 	if i, travel, ok := s.worldPlay.endScroll(); !ok || !travel || !s.worldPlay.startTravel(i) {
 		s.worldPlay = nil
+	}
+}
+
+// hoverWorldPath is the pointer on a briefed preview's map: the scroll under
+// it unrolls as in the game.
+func (s *mapInspectionEdits) hoverWorldPath(p image.Point) {
+	if st := s.worldPlay; st != nil && st.briefed > 0 {
+		st.hover(func() ui.WorldMapView { return st.view(s.inspector.worldMapViewInput(st)) }, p)
 	}
 }
 
@@ -533,6 +545,14 @@ func (s *mapInspectionEdits) setWorldMapField(key, value string) (*ui.Inspection
 			return nil, wordErr("editor.worldmap.err.point", at)
 		}
 		s.pressWorldPath(p)
+		return nil, nil
+	}
+	if at, ok := strings.CutPrefix(v, "hover "); ok && key == worldMapKey {
+		var p image.Point
+		if _, err := fmt.Sscanf(at, "%d,%d", &p.X, &p.Y); err != nil {
+			return nil, wordErr("editor.worldmap.err.point", at)
+		}
+		s.hoverWorldPath(p)
 		return nil, nil
 	}
 	switch key {

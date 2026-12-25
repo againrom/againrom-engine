@@ -55,34 +55,30 @@ func TestWorldMapScrollsCollapseAndExpandOnlyUnderThePointer(t *testing.T) {
 	}
 }
 
-// A briefing's card is the task card, opened, with no other task's card beside
-// it, and every line of a text longer than the map can be brought into view.
 func TestWorldMapBriefingStandsInItsOwnTaskCard(t *testing.T) {
 	font := panelFont()
 	mission := func(brief string) WorldMapMission {
 		return WorldMapMission{Title: "MISSION", Briefing: brief, Enabled: true, Anchor: image.Pt(300, 400)}
 	}
-	v := WorldMapView{Font: font, DetailFont: font, Words: AuthoredWords(), Selected: -1, Hovered: 1, ScrollHovered: true,
+	v := WorldMapView{Font: font, DetailFont: font, Words: AuthoredWords(), Selected: -1, Hovered: -1, AtHome: true,
 		Missions: []WorldMapMission{mission("a"), mission("Hold the bridge"), mission("c")}}
-	open := worldMapCardRect(v, 1, 1)
-	task := ComposeWorldMap(v)
-	v.CardOnly = true
-	alone := ComposeWorldMap(v)
-	for y := open.Min.Y; y < open.Max.Y; y++ {
-		for x := open.Min.X; x < open.Max.X; x++ {
-			if task.RGBAAt(x, y) != alone.RGBAAt(x, y) {
-				t.Fatalf("the briefing's card differs from the open task card at %d,%d", x, y)
-			}
-		}
+	town := WorldMapCardRect(-1).Min.Add(image.Pt(20, 20))
+	if i, ok := WorldMapCardAt(v, town); !ok || i != -1 {
+		t.Fatal("the town card does not stand")
 	}
-	for _, slot := range []int{0, 2} {
-		p := WorldMapCardRect(slot).Min.Add(image.Pt(20, 20))
-		if _, ok := WorldMapCardAt(v, p); ok || alone.RGBAAt(p.X, p.Y) != worldMapFallback {
-			t.Fatalf("another task's card stands in slot %d", slot)
-		}
+	v.NoTownCard = true
+	if _, ok := WorldMapCardAt(v, town); ok || ComposeWorldMap(v).RGBAAt(town.X, town.Y) != worldMapFallback {
+		t.Fatal("the corner is not empty")
 	}
-	if worldMapTaskFlag(v) != 1 {
-		t.Fatal("the mission's point has no flag away from home")
+	if i, ok := WorldMapCardAt(v, WorldMapCardRect(1).Min.Add(image.Pt(20, 20))); !ok || i != 1 {
+		t.Fatal("the mission's card left its place")
+	}
+	if _, long := WorldMapCardScroll(v, 1); long {
+		t.Fatal("a rolled-up card takes the wheel")
+	}
+	v.Hovered, v.ScrollHovered = 1, true
+	if _, long := WorldMapCardScroll(v, 1); long {
+		t.Fatal("a short card takes the wheel")
 	}
 
 	var words []string
@@ -91,14 +87,17 @@ func TestWorldMapBriefingStandsInItsOwnTaskCard(t *testing.T) {
 	}
 	v.Missions[1].Briefing = strings.Join(words, "\n")
 	seen := map[string]bool{}
-	for step := 0; ; step++ {
+	for {
 		if r := worldMapCardRect(v, 1, 1); r.Max.Y > 480 || r.Max.Y <= 480-2*worldMapPieceH {
 			t.Fatalf("the long card %v does not reach down the map", r)
 		}
 		for _, line := range worldMapCardDetail(v, 1) {
 			seen[line] = true
 		}
-		next := WorldMapCardScroll(v, 1)
+		next, long := WorldMapCardScroll(v, 1)
+		if !long {
+			t.Fatal("a long card does not take the wheel")
+		}
 		if next == v.CardLine {
 			break
 		}
@@ -109,7 +108,7 @@ func TestWorldMapBriefingStandsInItsOwnTaskCard(t *testing.T) {
 			t.Fatalf("%q is never shown", w)
 		}
 	}
-	if v.CardLine = WorldMapCardScroll(v, -1000); v.CardLine != 0 {
+	if v.CardLine, _ = WorldMapCardScroll(v, -1000); v.CardLine != 0 {
 		t.Fatalf("the text does not go back to its start: line %d", v.CardLine)
 	}
 }

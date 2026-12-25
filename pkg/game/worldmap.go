@@ -1371,7 +1371,7 @@ func (b worldMapEntryBuilder) missionRow(n int) *mod.Mission {
 }
 
 func (b worldMapEntryBuilder) open(from worldMapEntry, records []worldMapEntry) *worldMapState {
-	s := &worldMapState{assets: b.assets, selected: -1, hovered: -1, scrollIndex: -1, current: b.record(from).Anchor}
+	s := &worldMapState{assets: b.assets, selected: -1, hovered: -1, current: b.record(from).Anchor}
 	for _, e := range records {
 		s.missions = append(s.missions, b.record(e))
 	}

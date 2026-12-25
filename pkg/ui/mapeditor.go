@@ -426,6 +426,7 @@ type MapEditor struct {
 	framePictures               map[*terrain.StaticFrame]*image.RGBA
 	worldMapScaled              worldMapScaled // the world map picture scaled once per size
 	worldMapStepAt              time.Time      // when the path preview last stepped
+	worldMapHoverAt             image.Point    // the map point the path preview's pointer was last on
 	hostTextSets                int            // how many host text encoders were set
 	doc                         *InspectionDocument
 	font                        *editorFace
@@ -865,6 +866,7 @@ func (e *MapEditor) Pointer(in Input, now time.Time) {
 	if e.pathDialog.pending != nil {
 		return
 	}
+	e.worldMapPointer(image.Pt(in.CursorX, in.CursorY))
 	if wheeled(in) && e.scrollTip(image.Pt(in.CursorX, in.CursorY), in) {
 		in.WheelY = 0
 	}

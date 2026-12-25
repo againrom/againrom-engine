@@ -25,21 +25,32 @@ type worldMapCampaign interface {
 // region (`TOWN-118`), and tests a pointer that moved only (`TOWN-528`).
 func worldMapHover(c worldMapCampaign, p image.Point, moved bool) {
 	s := c.worldMapNow()
-	if s == nil || s.brief || s.scroll {
+	if s == nil || s.brief {
 		return
 	}
 	if s.pickNearest() {
 		s.aim(p)
 		return
 	}
-	if !moved {
-		return
+	if moved {
+		s.hover(c.WorldMapView, p)
 	}
-	if s.selected < 0 {
+}
+
+// hover is the scroll pick's pointer over the page view draws: it opens the
+// card under p, whose long text starts at its first line.
+func (s *worldMapState) hover(view func() ui.WorldMapView, p image.Point) {
+	if s.selected < 0 && !s.scroll {
 		s.task = nil
 	}
-	v := c.WorldMapView()
-	defer s.cardSounds(s.openCard())
+	v := view()
+	was := s.openCard()
+	defer func() {
+		s.cardSounds(was)
+		if s.openCard() != was {
+			s.scrollLine = 0
+		}
+	}()
 	s.scrollHovered = false
 	if i, ok := ui.WorldMapCardAt(v, p); ok {
 		s.scrollHovered = true
@@ -58,15 +69,18 @@ func worldMapHover(c worldMapCampaign, p image.Point, moved bool) {
 // mission before the selected one for delta -1 (Up, the wheel away from the
 // user) and after it for +1 (Down, the wheel toward the user). Reaching the
 // mission the party is already travelling to chooses nothing, so its route and
-// reveal keep running (DIV-1515). On a briefing's card it moves a text longer
-// than the map.
+// reveal keep running (DIV-1515). While an open card's text is longer than
+// the map it moves that text instead; in a briefing it does nothing else.
 func worldMapMove(c worldMapCampaign, delta int) {
 	s := c.worldMapNow()
 	if s == nil || len(s.missions) == 0 || delta == 0 || s.brief {
 		return
 	}
+	if line, long := ui.WorldMapCardScroll(c.WorldMapView(), delta); long {
+		s.scrollLine = line
+		return
+	}
 	if s.scroll {
-		s.scrollLine = ui.WorldMapCardScroll(c.WorldMapView(), delta)
 		return
 	}
 	if s.pickNearest() {
@@ -117,8 +131,8 @@ func (s *worldMapState) endScroll() (i int, travel, ok bool) {
 	if s == nil || !s.scroll {
 		return -1, false, false
 	}
-	i, travel = s.scrollIndex, s.scrollMap
-	s.scroll, s.scrollIndex, s.scrollMap = false, -1, false
+	i, travel = s.briefed-1, s.scrollMap
+	s.scroll, s.scrollMap = false, false
 	ok = i >= 0 && i < len(s.missions) && (!travel || s.missions[i].Enabled)
 	return i, travel, ok
 }

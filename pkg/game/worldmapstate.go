@@ -43,8 +43,9 @@ type worldMapState struct {
 	scroll bool
 	// scrollLine is the first line shown of a text longer than the map.
 	scrollLine int
-	// scrollIndex is the mission whose scroll is up; -1 for none.
-	scrollIndex int
+	// briefed is one more than the record of a passage that began with its
+	// briefing, up through the scroll phase and the road after it; 0 for none.
+	briefed int
 	// scrollMap is a map passage held behind the scroll: Continue starts
 	// its travel; false opens the mission at once.
 	scrollMap bool
@@ -171,8 +172,8 @@ func (s *worldMapState) passageTo() int {
 	switch {
 	case s.brief && len(s.missions) > 0:
 		return s.missions[0].Number
-	case s.scroll && s.scrollIndex >= 0 && s.scrollIndex < len(s.missions):
-		return s.missions[s.scrollIndex].Number
+	case s.scroll && s.briefed > 0 && s.briefed <= len(s.missions):
+		return s.missions[s.briefed-1].Number
 	case s.returnMission == 0 && s.travelling() && s.selected < len(s.missions) && s.missions[s.selected].Kind != placeTown:
 		return s.missions[s.selected].Number
 	}
@@ -199,7 +200,11 @@ func (s *worldMapState) holdPassage(b worldMapEntryBuilder, p passage, i int) bo
 		}
 	}
 	if p.scroll {
-		s.scroll, s.scrollIndex, s.scrollMap, s.scrollLine = true, i, p.kind == passageMap, 0
+		s.scroll, s.briefed, s.scrollMap, s.scrollLine = true, i+1, p.kind == passageMap, 0
+		if i >= 0 && i < len(s.missions) && s.missions[i].Enabled {
+			at := s.missions[i].Anchor
+			s.task = &at
+		}
 	}
 	return p.scroll
 }
@@ -305,8 +310,9 @@ func (s *worldMapState) routeSound() {
 const noCard = -2
 
 // openCard is the card under the pointer: a mission's index or -1, the town.
+// The town card does not unroll while it is the briefing's Continue.
 func (s *worldMapState) openCard() int {
-	if s.scrollHovered {
+	if s.scrollHovered && (!s.scroll || s.hovered >= 0) {
 		return s.hovered
 	}
 	return noCard
@@ -392,7 +398,7 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 		Pressed: [3]image.Image{
 			worldMapOptionalImage(a.pressed[0]), worldMapOptionalImage(a.pressed[1]), worldMapOptionalImage(a.pressed[2]),
 		},
-		Font: in.font, DetailFont: in.detail, ScrollHovered: s.scrollHovered, Words: in.words,
+		Font: in.font, DetailFont: in.detail, ScrollHovered: s.openCard() != noCard, CardLine: s.scrollLine, Words: in.words,
 		Missions: append([]ui.WorldMapMission(nil), s.missions...), CardBase: ui.WorldMapCardPageBase(s.selected),
 		CrossOnly: s.crossOnly,
 		Hovered:   s.hovered, Selected: s.selected, Route: append([]image.Point(nil), s.route...),
@@ -405,21 +411,24 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 	if d != nil {
 		v.Cursor = d.Cursor
 	}
-	open := -1
-	switch {
-	case s.scroll:
-		open, v.CardOnly, v.CardLine = s.scrollIndex, true, s.scrollLine
-	case s.brief:
-		open, v.Brief = 0, len(v.Missions) > 0
+	continueTitle := in.words.OutcomeContinue
+	if continueTitle == "" {
+		continueTitle = ui.AuthoredWords().OutcomeContinue
 	}
-	if open >= 0 && open < len(v.Missions) {
-		// The record's card stands open with its text, the town card titled
-		// as the continue button.
-		v.HideScrolls, v.ScrollHovered, v.Hovered, v.CardBase = false, true, open, ui.WorldMapCardPageBase(open)
-		v.Missions[open].Problem = ""
-		v.Words.WorldHomeTitle = in.words.OutcomeContinue
-		if v.Words.WorldHomeTitle == "" {
-			v.Words.WorldHomeTitle = ui.AuthoredWords().OutcomeContinue
+	if i := s.briefed - 1; s.brief && len(v.Missions) > 0 {
+		v.Brief, v.HideScrolls, v.ScrollHovered, v.Hovered, v.CardBase = true, false, true, 0, 0
+		v.Missions[0].Problem = ""
+		v.Words.WorldHomeTitle = continueTitle
+	} else if i >= 0 && i < len(v.Missions) {
+		// A briefed passage is the ordinary map with its scrolls and flag
+		// standing wherever the party is. The town card is Continue through
+		// the briefing and is gone on the road.
+		v.HideScrolls, v.AtHome, v.CardBase = false, true, ui.WorldMapCardPageBase(i)
+		v.Missions[i].Problem = ""
+		if s.scroll {
+			v.Selected, v.Words.WorldHomeTitle = -1, continueTitle
+		} else {
+			v.NoTownCard = true
 		}
 	}
 	if d == nil {

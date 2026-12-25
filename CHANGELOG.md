@@ -22,7 +22,7 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ### For players
 
-- [ROM1] The briefing a mod shows on the world map before a mission is now the mission's own scroll at the top, open like a task's, with Continue beside it. The map waits until you press Continue. Before, one big scroll covered the middle of the map.
+- [ROM1] The briefing a mod shows on the world map before a mission is now the ordinary map: the mission's scroll unrolls while the pointer is on it, the map waits until you press Continue, and then that corner stays empty while the road or the cross plays. Before, one big scroll covered the middle of the map.
 - [ROM1] In a mod whose first mission opens by the world map or with a briefing there, a new game now plays the opening film first, then shows the map. Before, the film came after the map.
 - [BASE] The line breaks a mod writes in a briefing, in a dialogue on a map and in a reply are kept on the screen. Before, the last word of a line ran into the first word of the next.
 - [BASE] A unit whose blow brings a building down now recovers from that blow like from any other. Before, it was free to act at once.

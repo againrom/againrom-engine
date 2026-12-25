@@ -56,12 +56,22 @@ func TestMissionPassageScroll(t *testing.T) {
 func TestWorldMapScrollEndsOnContinue(t *testing.T) {
 	for _, mapPassage := range []bool{true, false} {
 		s := secondMapState(t, secondMapSelect, image.Pt(200, 300), secondRecord(1, 10, image.Pt(100, 100)))
-		s.scroll, s.scrollIndex, s.scrollMap = true, 0, mapPassage
+		s.scroll, s.briefed, s.scrollMap = true, 1, mapPassage
+		card, town := ui.WorldMapCardRect(0).Min.Add(image.Pt(20, 20)), ui.WorldMapCardRect(-1).Min.Add(image.Pt(20, 20))
 		v := scrollCampaign{s}.WorldMapView()
-		if !v.CardOnly || v.HideScrolls || !v.ScrollHovered || v.Hovered != 0 || v.Words.WorldHomeTitle != ui.AuthoredWords().OutcomeContinue {
-			t.Fatalf("map passage %t: the mission's card does not stand open beside Continue", mapPassage)
+		if v.HideScrolls || v.NoTownCard || v.ScrollHovered || v.Words.WorldHomeTitle != ui.AuthoredWords().OutcomeContinue {
+			t.Fatalf("map passage %t: the mission's card does not stand rolled up beside Continue", mapPassage)
 		}
-		for _, p := range []image.Point{ui.WorldMapCardRect(0).Min.Add(image.Pt(20, 20)), image.Pt(320, 300)} {
+		// The first game's pointer: the scroll pick's hover.
+		s.hover(scrollCampaign{s}.WorldMapView, card)
+		if v = (scrollCampaign{s}).WorldMapView(); !v.ScrollHovered || v.Hovered != 0 {
+			t.Fatalf("map passage %t: the pointer did not unroll the mission's card", mapPassage)
+		}
+		s.hover(scrollCampaign{s}.WorldMapView, town)
+		if v = (scrollCampaign{s}).WorldMapView(); v.ScrollHovered {
+			t.Fatalf("map passage %t: the Continue card unrolled", mapPassage)
+		}
+		for _, p := range []image.Point{card, image.Pt(320, 300)} {
 			if act := worldMapClick(scrollCampaign{s}, p); !s.scroll || act.Msg != "" {
 				t.Fatalf("map passage %t: a press at %v ended the briefing", mapPassage, p)
 			}
@@ -69,6 +79,9 @@ func TestWorldMapScrollEndsOnContinue(t *testing.T) {
 		act := worldMapClick(scrollCampaign{s}, ui.WorldMapCardRect(-1).Min.Add(image.Pt(20, 20)))
 		if s.scroll {
 			t.Fatalf("map passage %t: Continue left the briefing up", mapPassage)
+		}
+		if v = (scrollCampaign{s}).WorldMapView(); !v.NoTownCard || v.HideScrolls {
+			t.Fatalf("map passage %t: the road does not leave the corner empty beside the mission's card", mapPassage)
 		}
 		if mapPassage && s.selected != 0 {
 			t.Fatal("Continue did not start the passage to the mission")

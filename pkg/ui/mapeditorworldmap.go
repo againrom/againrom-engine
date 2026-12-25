@@ -19,7 +19,8 @@ type InspectionWorldMap struct {
 	Marks   []WorldMapMark
 	// Playing is a path preview running in Picture: the window advances it
 	// one step each frame (WorldMapStepKey) until the host ends it, and a
-	// press on the picture sends the field "press X,Y", the game's own press.
+	// press on the picture sends the field "press X,Y", the game's own press,
+	// and a pointer that moved sends "hover X,Y".
 	Playing bool
 }
 
@@ -443,6 +444,26 @@ func (e *MapEditor) worldMapClick(s popupSpec, l popupLayout, f InspectionField,
 	}
 	if chosen.Number > 0 && !chosen.Fixed {
 		_ = e.modAction(f.Key, fmt.Sprintf("move %d %d,%d", chosen.Number, world.X, world.Y))
+	}
+}
+
+// worldMapPointer sends a running path preview the map point under a pointer
+// that moved, one off the map for a pointer outside the picture.
+func (e *MapEditor) worldMapPointer(p image.Point) {
+	f, has := e.modWorldMapField()
+	s, _, ok := e.objectSpec()
+	if !has || !ok || !f.WorldMap.Playing || s.Canvas == nil {
+		return
+	}
+	l := layoutPopup(s, e.font, e.bodyFont())
+	frame := worldMapFrameOf(s, f)
+	at, world := p.Sub(l.Canvas.Min.Sub(l.CanvasAt)), image.Pt(-1, -1)
+	if p.In(l.Canvas) && at.In(frame.Rect) {
+		world = frame.World(at)
+	}
+	if world != e.worldMapHoverAt {
+		e.worldMapHoverAt = world
+		_ = e.modAction(f.Key, fmt.Sprintf("hover %d,%d", world.X, world.Y))
 	}
 }
 

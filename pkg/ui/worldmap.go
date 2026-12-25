@@ -103,11 +103,12 @@ type WorldMapView struct {
 	// Brief shows Missions[0]'s title and text centred on a black screen in
 	// place of the map: a passage's text, which any press or Enter ends.
 	Brief bool
-	// CardOnly leaves the hovered mission's card alone beside the town card,
-	// its point under the task flag; CardLine is the first text line shown
-	// of a text longer than the map is high.
-	CardOnly bool
+	// CardLine is the first text line shown of the open card's text where
+	// that is longer than the map is high.
 	CardLine int
+	// NoTownCard leaves the town card's corner empty beside the missions'
+	// cards.
+	NoTownCard bool
 	// Text is drawn last, over every sprite, when present.
 	Text *WorldMapTextBlock
 	// Cursor names the pointer's cursor while the map is up; empty keeps the
@@ -218,17 +219,25 @@ func worldMapCardText(r image.Rectangle, index int) (wrap int, box image.Rectang
 	return wrap, image.Rect(r.Min.X+4, r.Min.Y+worldMapRollH+worldMapPieceH, r.Min.X+4+w, r.Max.Y-worldMapRollH)
 }
 
+// worldMapCardDetail is the lines card index shows: none while it is rolled
+// up, else as much of its text from CardLine on as the map holds.
 func worldMapCardDetail(v WorldMapView, index int) []string {
-	if !v.ScrollHovered || v.Hovered != index {
+	font := worldMapCardFont(v)
+	if !v.ScrollHovered || v.Hovered != index || font == nil {
 		return nil
 	}
-	font := v.DetailFont
-	if font == nil {
-		font = v.Font
+	return worldMapCardWindow(worldMapCardLines(v, index, font), worldMapCardFit(font), v.CardLine)
+}
+
+func worldMapCardFont(v WorldMapView) *rendertext.Font {
+	if v.DetailFont != nil {
+		return v.DetailFont
 	}
-	if font == nil {
-		return nil
-	}
+	return v.Font
+}
+
+// worldMapCardLines is the whole text of card index wrapped to its width.
+func worldMapCardLines(v WorldMapView, index int, font *rendertext.Font) []string {
 	detail, payment := v.Words.WorldHomeDetail, 0
 	width, _ := worldMapCardText(WorldMapCardRect(-1), -1)
 	if index >= 0 && index < len(v.Missions) {
@@ -249,9 +258,6 @@ func worldMapCardDetail(v WorldMapView, index int) []string {
 	}
 	if payment > 0 {
 		lines = append(lines, tooltipFlowLines(PaymentLine(v.Words, payment), font, width)...)
-	}
-	if v.CardOnly {
-		return worldMapCardWindow(lines, worldMapCardFit(font), v.CardLine)
 	}
 	return lines
 }
@@ -280,18 +286,18 @@ func worldMapCardWindow(lines []string, fit, from int) []string {
 }
 
 // WorldMapCardScroll is the CardLine that delta steps through the open card's
-// text lead to, held within the text.
-func WorldMapCardScroll(v WorldMapView, delta int) int {
-	font := v.DetailFont
-	if font == nil {
-		font = v.Font
+// text lead to, held within the text. False reports that no card stands open
+// with a text longer than it holds.
+func WorldMapCardScroll(v WorldMapView, delta int) (int, bool) {
+	font := worldMapCardFont(v)
+	if font == nil || !v.ScrollHovered || v.HideScrolls {
+		return 0, false
 	}
-	if font == nil {
-		return 0
+	last := len(worldMapCardLines(v, v.Hovered, font)) - worldMapCardFit(font)
+	if last <= 0 {
+		return 0, false
 	}
-	v.CardOnly = false
-	last := max(0, len(worldMapCardDetail(v, v.Hovered))-worldMapCardFit(font))
-	return min(max(v.CardLine+delta*worldMapCardStep, 0), last)
+	return min(max(v.CardLine+delta*worldMapCardStep, 0), last), true
 }
 
 // PaymentLine is the line that shows a mission's reward, the world map's
@@ -335,9 +341,6 @@ func worldMapCards(v WorldMapView) (base, from, to int) {
 	}
 	base = max(0, min(v.CardBase, len(v.Missions)))
 	to = min(len(v.Missions), base+worldMapCardPage)
-	if v.CardOnly {
-		return base, max(base, v.Hovered), min(to, v.Hovered+1)
-	}
 	return base, base, to
 }
 
@@ -347,7 +350,7 @@ func WorldMapCardAt(v WorldMapView, p image.Point) (int, bool) {
 	if v.HideScrolls {
 		return 0, false
 	}
-	if p.In(worldMapCardRect(v, -1, -1)) {
+	if !v.NoTownCard && p.In(worldMapCardRect(v, -1, -1)) {
 		return -1, true
 	}
 	base, from, to := worldMapCards(v)
@@ -391,13 +394,13 @@ var (
 // The flag is drawn only while the party stands on the first MapObject
 // (`TOWN-528`). Before a choice it follows the hovered task; a chosen task
 // keeps it from the choice through the route until arrival, whatever the
-// pointer does. A card that stands alone has it wherever the party is.
+// pointer does.
 func worldMapTaskFlag(v WorldMapView) int {
-	if (!v.AtHome || v.Returning) && !v.CardOnly {
+	if !v.AtHome || v.Returning {
 		return -1
 	}
 	i := v.Hovered
-	if v.Selected >= 0 && !v.CardOnly {
+	if v.Selected >= 0 {
 		i = v.Selected
 	}
 	if i < 0 || i >= len(v.Missions) || !v.Missions[i].Enabled {
@@ -477,7 +480,7 @@ func ComposeWorldMap(v WorldMapView) *image.RGBA {
 	if words.WorldPayment == "" {
 		words.WorldPayment = authored.WorldPayment
 	}
-	if !v.HideScrolls {
+	if !v.HideScrolls && !v.NoTownCard {
 		drawWorldMapCard(dst, v, -1, -1, words.WorldHomeTitle, words.WorldHomeDetail, 0)
 	}
 	base, from, to := worldMapCards(v)
