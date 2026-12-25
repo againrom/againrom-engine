@@ -118,6 +118,9 @@ var (
 	// rowLiveGeometry is live Guard's first act (AI-739, AI-RADFREEZE-075):
 	// the whole-cell mean at +0x24, its cell at +0x28 and the spread.
 	rowLiveGeometry = groupOrder{words: wordGeometry, centroid: wholeCells}
+	// rowFormationCentre is the centre an order in formation measures from
+	// (MOVE-217, R2-ENGINE-2312).
+	rowFormationCentre = groupOrder{words: wordGeometry, centroid: fineSubCells}
 	// rowLiveLatch is live Guard's latch block (AI-741, AI-GUARD-021).
 	rowLiveLatch = groupOrder{words: wordRadius | wordLatch, radius: radiusLatch}
 	// rowRoamStep is a roam roll's cell and counter (AI-ROAM-025).

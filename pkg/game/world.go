@@ -314,6 +314,8 @@ type mapWorld struct {
 	// a recompute starts from is the levels less this.
 	skillBonus     map[sim.EntityID][data.SkillSlots]int32
 	derivedPotions map[sim.EntityID][4]int32
+	// lying holds the characters that lie fallen: one raised again is derived.
+	lying map[sim.EntityID]bool
 
 	// art is the class an entity is DRAWN AS when its own class key is not the
 	// answer, keyed by entity id.

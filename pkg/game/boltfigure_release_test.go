@@ -46,7 +46,7 @@ func TestReleaseLightningFigureOverItsLife(t *testing.T) {
 			continue
 		}
 		ax, ay := mw.boltDisplayPoint(castOrigin(obj.from, obj.launch), obj.from)
-		bx, by := mw.boltDisplayPoint(obj.to.Mul(256), obj.to)
+		bx, by := mw.boltDisplayPoint(castOrigin(obj.to, obj.end), obj.to)
 		stored := boltFigure(ax, ay, bx, by, 34, (&boltRNG{state: boltSeed(*obj)}).next)
 		frame, stamps := -1, 0
 		for _, d := range mw.boltDraws(mw.world.EntityView()) {
@@ -94,7 +94,7 @@ func boltRenders(t *testing.T, f *FrontEnd, hero sim.EntityID) {
 		t.Fatal(err)
 	}
 	at := image.Pt(int(e.X)+5, int(e.Y)+2)
-	mw.observeCasts([]sim.CastEvent{{Caster: hero, Spell: spLightning, Owner: e.Owner, FromX: e.X, FromY: e.Y,
+	mw.observeCasts([]sim.CastEvent{{Caster: hero, AtCell: true, Spell: spLightning, Owner: e.Owner, FromX: e.X, FromY: e.Y,
 		ToX: int32(at.X), ToY: int32(at.Y), Facing: launchFacings[2]}})
 	for call := 1; len(flightRecords(mw)) > 0 && call <= 40; call++ {
 		if call%3 == 1 {

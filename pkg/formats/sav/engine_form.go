@@ -317,6 +317,7 @@ func commandFill(engine []byte) []byte {
 	put16(out, 0x16, commandWord)
 	out[commandDetector] = 1
 	if len(engine) > commandNoticeEnd {
+		copy(out[commandOffset:commandOffset+4], engine[commandOffset:])
 		copy(out[commandAlarm:commandNoticeEnd], engine[commandAlarm:commandNoticeEnd])
 	}
 	if slots, ok := firstCreatureSpells.slots(engine); ok {
@@ -326,8 +327,8 @@ func commandFill(engine []byte) []byte {
 }
 
 // CommandOfOrder is the second game's command block with the action an engine
-// Order holds: the pending kind +8, the progress +9, the reference slots and
-// the cast's cell, at the same places in both blocks.
+// Order holds: the pending kind +8, the progress +9, the formation offsets,
+// the reference slots and the cast's cell, at the same places in both blocks.
 func CommandOfOrder(order []byte) []byte {
 	out := commandFill(order)
 	copyOrderAction(out, order)
@@ -378,6 +379,7 @@ func OrderOfCommand(order, command []byte) bool {
 
 func copyOrderAction(to, from []byte) {
 	copy(to[8:commandGoal], from[8:commandGoal])
+	copy(to[commandOffset:commandOffset+4], from[commandOffset:])
 	copy(to[commandCell:commandCell+2], from[commandCell:])
 	for _, at := range commandSlots {
 		copy(to[at:at+4], from[at:])
@@ -390,6 +392,9 @@ const (
 	// commandGoal is the walk's goal cell word, at the same place in both
 	// games' blocks.
 	commandGoal = 0x0a
+	// commandOffset is the unit's two offset words from the centre of its
+	// group (R2-ENGINE-2312).
+	commandOffset = 0x24
 	// commandAlarm..commandNoticeEnd are the alarm +0x54 and the notice
 	// cell and count +0x58..+0x5a, at the same place in both games' blocks.
 	commandAlarm     = 0x54
@@ -657,6 +662,9 @@ func (k CommandKeep) write(fresh []byte) []byte {
 			if v := u16(fresh, at); v != 0 {
 				put16(out, at, v)
 			}
+		}
+		if v := u32(fresh, commandOffset); v != 0 {
+			put32(out, commandOffset, v)
 		}
 		for _, at := range commandSlots {
 			if v := u32(fresh, at); v != 0 {

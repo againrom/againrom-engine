@@ -2332,6 +2332,9 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		if in.Guard || in.StandGround || in.Support || pendingGuard || pendingStandGround {
 			if stance := a.flow.stance; stance != nil {
 				marked := v.marked()
+				if len(marked) != 0 && (in.Guard || in.StandGround || pendingGuard || pendingStandGround) {
+					v.endArmedMode()
+				}
 				if in.Guard || pendingGuard {
 					for _, id := range marked {
 						stance(id, StanceGuard)

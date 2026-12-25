@@ -314,6 +314,18 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In a shop on a map the hidden menu button at the hero's portrait sounds when you click it, and the hidden buttons there show no hint.
 - [ROM1] In the training yard the sound no longer breaks off at once when you change from a fighter to a mage.
 - [ROM1] The hint of a heading on a creature's card shows from the left edge of the card.
+- [BASE] A Heal you order on your own unit does nothing while your player is set as an enemy of himself; the mana is still spent. Before, such a Heal worked.
+- [BASE] A hero or a hired person raised from the dead gets the whole defence back. Before, an odd defence came back one point lower.
+- [ROM2] In the team rune game a returned rune is taken out of every bag on the ground that holds one. Before, only the first bag lost it.
+- [ROM2] The parcel of an inn quest goes to the inn the original would choose. Before, the same roll could name another inn.
+- [ROM2] The things in random bags on the ground are drawn by kind, then class, then material, as in the original. Before, every possible thing had the same chance.
+- [ROM2] After a load, a map's check for a spell on a cell sees the spells lying there in the save. Before, it missed them until they were cast again.
+- [ROM2] A save made while a group walks in formation keeps each unit's place in it. Before, the places were saved as zero.
+- [BASE] A spell given by a chat command replaces the one the unit already knows, so its experience starts again. Before, the known spell stayed as it was.
+- [BASE] A Teleport onto the cell the caster stands on moves nobody. Before, the caster arrived there again, so a trap on that cell went off again.
+- [BASE] The Guard and Stand Ground keys end a spell or an order that waits for a click. Before, the next click still used it.
+- [BASE] A large monster that defends someone steps away from its charge as the original's does. Before, it measured from the middle of its body and could choose another cell.
+- [BASE] A Lightning bolt follows its target while it is drawn. Before, it kept pointing at the cell where the target stood at the cast.
 
 ### For map makers and modders
 
@@ -431,6 +443,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A script order to a group also reaches a member who is off the map for a while. He carries it out when he is back.
 - [BASE] A creature whose row in the `Units` table names a shield wears it, with its defence and absorption.
 - [BASE] A trigger that names an action the map does not hold shows the message of the map's first action, when that action is a message. Before, it showed nothing.
+- [ROM2] In a map script the unit number 10001 is always the main hero, also when a unit of the map has that number. Before, the script took the map's unit.
 
 ### For developers
 

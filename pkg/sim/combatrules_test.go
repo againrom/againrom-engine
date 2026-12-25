@@ -384,6 +384,25 @@ func TestFallHalvesDefenceTowardZeroAndRevivalDoublesIt(t *testing.T) {
 	})
 }
 
+// A raised person is derived: an odd defence comes back whole.
+func TestARaisedPersonKeepsAnOddDefence(t *testing.T) {
+	w := sourceMutationWorld(t, PlainItem(0xe01))
+	w.BindSourceDerive(func(s SourceActor, _ int32, _ Rules) (SourceActor, error) {
+		s.SetNumber(NumberDefence, 5)
+		return s, nil
+	})
+	w.entities[0].setCurrentDefence(5)
+	Step(w, []Command{Damage(1, 52)})
+	if d := w.entities[0].Defence; d != 2 {
+		t.Fatalf("the fallen man has defence %d, want 2", d)
+	}
+	laNode(w, ScriptInstant{Op: ScriptInstantProperty, Unit: 1, HasUnit: true,
+		Args: [scriptParams]int32{propertyHealth, 5}})
+	if e := w.entities[0]; e.HP != 5 || e.Defence != 5 {
+		t.Errorf("the raised man has health %d and defence %d, want 5 and 5", e.HP, e.Defence)
+	}
+}
+
 // The doubling is a 16-bit shift: a word that was never halved wraps.
 func TestDefenceDoublingIsWhole(t *testing.T) {
 	for _, c := range []struct{ in, want int32 }{{16384, 32768}, {-16385, -32770}, {-5, -10}, {2000000000, 1<<31 - 1}} {

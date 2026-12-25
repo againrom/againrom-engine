@@ -166,11 +166,10 @@ func (w *World) restingRune(player uint32, at CellPoint) bool {
 	return ok && t == w.team(player)
 }
 
-// sendRuneHome lays team's rune at the team's start cell, off the ground or
-// its carrier where it was.
+// sendRuneHome lays team's rune at the team's start cell, off its carrier or
+// off every sack that holds one (R2-ENGINE-6145).
 func (w *World) sendRuneHome(team int) {
-	for at := range w.sacks {
-		s := w.sacks[at]
+	for _, s := range slices.Clone(w.sacks) {
 		rest := slices.DeleteFunc(cloneItems(s.ItemInstances), func(item ItemInstance) bool {
 			t, ok := w.runeTeam(item.Code)
 			return ok && t == team
@@ -178,14 +177,13 @@ func (w *World) sendRuneHome(team int) {
 		if len(rest) == len(s.ItemInstances) {
 			continue
 		}
-		if !w.discardSackAt(at) {
+		if !w.discardSackAt(w.savedGroundIndex(s.X, s.Y)) {
 			return
 		}
 		if s.Gold != 0 || len(rest) != 0 {
 			w.pourSack(s.X, s.Y, s.Gold, rest)
 			w.sacks[w.savedGroundIndex(s.X, s.Y)].kept = s.kept
 		}
-		break
 	}
 	w.score.Runes[team] = runeState{Laid: true}
 	start := w.build.StartCells[team]

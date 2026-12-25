@@ -160,9 +160,10 @@ func (v BuildingVisit) inn(w *World) (Entity, InnSite, bool) {
 }
 
 // otherInn draws another Inn of the map; an Inn that is the map's only one
-// has none (R2-ENGINE-2341).
+// has none (R2-ENGINE-2341). The roll counts them in the order of the checks
+// (R2-ENGINE-5078).
 func (w *World) otherInn(giver uint32) InnSite {
-	sites := w.innMap.Sites
+	sites := w.innVisitOrder()
 	if len(sites) < 2 {
 		return InnSite{}
 	}

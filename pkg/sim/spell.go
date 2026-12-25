@@ -71,6 +71,8 @@ type SpellRule struct {
 	// itemCast marks a scroll or weapon release, which the second game's
 	// Stone Curse duration reads (R2-ENGINE-025).
 	itemCast bool
+	// unbidden marks a release of a bookCast.Unbidden record.
+	unbidden bool
 	// pairFixed marks an area's pair already divided by the struck unit's
 	// footprint: the columns are the pair itself, and no table or power scales
 	// it again. fixedBlessWhole is blessWhole of the undivided pair.
@@ -326,11 +328,11 @@ func (w *World) ordinaryEffectPayload(ci, ti int, rule SpellRule, power int32) b
 		return false
 	}
 	if rule.Restorative {
-		// The apply arm refuses a target the caster's player is hostile to
-		// (MAGIC-TARGET-017). The cast itself is admitted and paid, and
-		// its marks and event are produced; only the health stays unchanged.
+		// The apply arm refuses a target the caster's player is hostile to,
+		// his own people included (MAGIC-TARGET-017, R2-ENGINE-2235). The cast
+		// is paid and shown; only the health stays unchanged.
 		// A script cast has no caster and no side.
-		if !rule.HealHostile && ci >= 0 && ci < len(w.entities) && w.entities[ti].Owner != w.entities[ci].Owner &&
+		if !rule.HealHostile && !rule.unbidden && ci >= 0 && ci < len(w.entities) &&
 			w.hostileTo(&w.entities[ci], &w.entities[ti]) {
 			return true
 		}
@@ -1032,6 +1034,9 @@ func (w *World) castSpell(ci int, victim EntityID, spellID uint32, obs *castObs)
 	if refusal != "" {
 		return false
 	}
+	if at, ok := w.bookCastIndex(casterID); ok {
+		rule.unbidden = w.bookCasts[at].Unbidden
+	}
 	vi := indexOfEntity(w.entities, victim)
 	if vi < 0 || !rule.Restorative && !w.spellActsOn(w.entities[vi], rule) && !strikesTorn(rule) {
 		return false
@@ -1479,6 +1484,9 @@ type bookCast struct {
 	// one that casts at its cell again with no victim, and the Heal the group
 	// pass stores for a player's healer, which keeps his Group's order.
 	Repeats bool
+	// Unbidden marks the automatic cast of a player who is his own enemy at
+	// a unit of his (startUnbidden).
+	Unbidden bool
 	// Flight is the actor's cast in flight once a draw has rewritten the
 	// order under it (HoldsFlight); the fields above are the order's.
 	Flight      ActorCast
@@ -2534,7 +2542,21 @@ func (w *World) affordsAutoHeal(ci int, rule SpellRule) bool {
 // autoCastRule orders rule at its chosen target and reports whether it did.
 func (w *World) autoCastRule(ci int, rule SpellRule) bool {
 	target, found := w.autoCastTarget(ci, rule)
-	return found && w.castOrder(ci, Cast(w.entities[ci].ID, target, SpellID(rule.ID)))
+	return found && w.startUnbidden(ci, Cast(w.entities[ci].ID, target, SpellID(rule.ID)), w.castOrder)
+}
+
+// startUnbidden starts the automatic cast c by start. A player's own unit is
+// his friend there, whatever he is to himself; a computer's mage follows the
+// apply arm.
+func (w *World) startUnbidden(ci int, c Command, start func(int, Command) bool) bool {
+	if !start(ci, c) {
+		return false
+	}
+	e, ti := &w.entities[ci], indexOfEntity(w.entities, EntityID(uint32(c.X)))
+	if at, ok := w.bookCastIndex(e.ID); ok && ti >= 0 && w.entities[ti].Owner == e.Owner && w.hostileTo(e, e) && !w.computerControlledUnit(*e) {
+		w.bookCasts[at].Unbidden = true
+	}
+	return true
 }
 
 // idleHealArm is the group pass's Heal; a walking or short member keeps it
@@ -2560,15 +2582,16 @@ func (w *World) idleHealArm(ci int) bool {
 	}
 	w.dropWaitingHeal(ci)
 	cast := Cast(e.ID, target, SpellID(heal.ID))
+	approach := func(ci int, c Command) bool { return w.beginCastApproach(ci, c, true) }
 	// The cast replaces a walk.
 	walking := w.motionActive(e.ID) || e.HasTarget
 	if walking && w.walksToCast(e) && w.manualCastRefusal(cast) == "" {
-		return w.beginCastApproach(ci, cast, true)
+		return w.startUnbidden(ci, cast, approach)
 	}
-	if w.castOrder(ci, cast) {
+	if w.startUnbidden(ci, cast, w.castOrder) {
 		return true
 	}
-	return w.manualCastApproach(cast) && w.beginCastApproach(ci, cast, true)
+	return w.manualCastApproach(cast) && w.startUnbidden(ci, cast, approach)
 }
 
 // dropWaitingHeal ends the group pass's Heal that waits for its mana: the pass

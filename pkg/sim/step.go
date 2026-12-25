@@ -1233,7 +1233,8 @@ func PrepareAuthoredBody(e *Entity) {
 // once-only marker: the first crossing clears it and restores the death-time
 // arithmetic shift; a later heal of that living actor cannot double defence.
 // It never calls clearFelled, so equipment retained by an authored body stays
-// on that actor.
+// on that actor. A person is derived after it, so an odd defence comes back
+// whole; a creature keeps the doubled half (UNIT-351, R2-ENGINE-2213).
 func (w *World) restoreAfterHealthGain(i int, before int32) {
 	e := &w.entities[i]
 	if LifeStanding.Holds(int64(before), 0, false) || e.InLife(LifeDecaying) || e.Decay == DecayNone {
@@ -1242,6 +1243,9 @@ func (w *World) restoreAfterHealthGain(i int, before int32) {
 	e.clearDecay()
 	e.setCurrentDefence(doubledDefence(e.Defence))
 	w.deriveAuthored(i)
+	if e.ActorLoad.Source.Class == 2 {
+		w.deriveSource(i)
+	}
 	if e.HeldOrder.Kind == HeldOrderFrozen {
 		e.HeldOrder = HeldOrder{}
 	}

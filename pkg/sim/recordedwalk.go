@@ -222,6 +222,9 @@ func (w *World) ProjectRecordedWalk(e Entity, m SavedActorMotion, key func(Entit
 		step, _ := savCell(x, y)
 		m.DynamicRoute = append(m.DynamicRoute, step)
 	} else if at, ok := e.listedStep(); ok {
+		// The turn before a step has stored where it starts (R2-ENGINE-1966).
+		from, _ := savCell(e.X, e.Y)
+		putMoverTarget(&m.Mover, from)
 		step, _ := savCell(at.x, at.y)
 		m.DynamicRoute = append(m.DynamicRoute, step)
 	}

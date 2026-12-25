@@ -334,10 +334,10 @@ func (w *World) escortStepAway(i, ti int, stop int64) {
 }
 
 // escortStepPoint is the point a defender or a follower steps away to: its own
-// exact point moved by its range away from its charge (AI-FOLLOWGAP-114,
+// raw position moved by its range away from its charge (AI-FOLLOWGAP-114,
 // AI-FOLLOWRANGE-115, AI-911, R2-ENGINE-1184, R2-ENGINE-1929, R2-ENGINE-4153).
 func (w *World) escortStepPoint(e, t Entity, stop int64) (int64, int64) {
-	x, y := w.moverFinePoint(e)
+	x, y := w.fleePoint(e)
 	dx, dy := x-int64(t.X)*subCell, y-int64(t.Y)*subCell
 	if dx == 0 {
 		dx = 1

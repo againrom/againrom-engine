@@ -40,6 +40,22 @@ func TestACommandedHealAtAnEnemyIsCastPaidAndChangesNoHealth(t *testing.T) {
 	}
 }
 
+// The own people of a player who is his own enemy are no exception
+// (R2-ENGINE-2235).
+func TestAHealByHandLeavesTheOwnUnitOfASelfEnemyUnhealed(t *testing.T) {
+	t.Parallel()
+
+	caster := spMage(1, 2, 2, 30, 50, 50, 1<<6)
+	caster.AttackCharge, caster.AttackRelax = 4, 2
+	own := spEnt(2, 3, 3)
+	caster.Owner, own.Owner, own.HP = 1, 1, 40
+	w := hlWorld(t, 5, engRel(t, [3]uint32{1, 1, relationHostile}), []SpellRule{hlHeal()}, caster, own)
+	events := spRunCast(w, spCast(1, 2, 6))
+	if mana, hp := spAt(t, w, 1).Mana, spAt(t, w, 2).HP; len(events) != 1 || mana != 40 || hp != 40 {
+		t.Fatalf("%d casts, mana %d, health %d, want one paid cast and the health unchanged", len(events), mana, hp)
+	}
+}
+
 func TestAReadHealScrollAtAnEnemyIsConsumedAndChangesNoHealth(t *testing.T) {
 	t.Parallel()
 

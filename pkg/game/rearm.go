@@ -51,8 +51,10 @@ func (mw *mapWorld) installCharacterDerivations(ms *Mission, t *mapload.Table) {
 	mw.derivedSkills = make(map[sim.EntityID]derivedSkillState, len(mw.derives))
 	mw.skillBonus = make(map[sim.EntityID][data.SkillSlots]int32, len(mw.derives))
 	mw.derivedPotions = make(map[sim.EntityID][4]int32, len(mw.derives))
+	mw.lying = map[sim.EntityID]bool{}
 	for _, c := range mw.derives {
 		if e, ok := mw.entity(c.id); ok {
+			mw.noteLying(e)
 			mw.derivedSkills[c.id] = derivedSkillState{e.Skill, e.NativeTraining}
 			mw.derivedPotions[c.id] = e.PotionStats
 			if items, ok := mw.world.EquippedItems(c.id); ok && e.ActorLoad.Source.Class == 0 {
@@ -97,7 +99,23 @@ func (mw *mapWorld) recomputeDerived(id sim.EntityID) {
 	}
 }
 
-// recomputeCharacter skips an unchanged sheet unless force.
+// noteLying keeps mw.lying of e and reports a character raised since the last
+// call: his defence was halved at the fall and doubled at the rise, and the
+// derive makes it whole (UNIT-351, R2-ENGINE-2213).
+func (mw *mapWorld) noteLying(e sim.Entity) (raised bool) {
+	if !e.Alive() {
+		if mw.lying == nil {
+			mw.lying = map[sim.EntityID]bool{}
+		}
+		mw.lying[e.ID] = true
+		return false
+	}
+	raised = mw.lying[e.ID]
+	delete(mw.lying, e.ID)
+	return raised
+}
+
+// recomputeCharacter skips an unchanged sheet unless force or a rise.
 func (mw *mapWorld) recomputeCharacter(c *characterDerive, force bool) {
 	member := c.member
 	if current := mw.missionPartyMember(c.id); current != nil {
@@ -110,6 +128,7 @@ func (mw *mapWorld) recomputeCharacter(c *characterDerive, force bool) {
 		mw.derivedSkills[c.id], mw.derivedPotions[c.id] = derivedSkillState{e.Skill, e.NativeTraining}, e.PotionStats
 		return
 	}
+	force = ok && mw.noteLying(e) || force
 	if !ok || !force && !heroChanged && (derivedSkillState{e.Skill, e.NativeTraining}) == mw.derivedSkills[c.id] && e.PotionStats == mw.derivedPotions[c.id] {
 		return
 	}

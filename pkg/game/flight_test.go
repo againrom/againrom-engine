@@ -26,7 +26,7 @@ func flightRecords(mw *mapWorld) []sim.SavedProjectile {
 func releaseCastEvent(mw *mapWorld, ev sim.CastEvent) {
 	events := []sim.CastEvent{ev}
 	mw.releaseObservedCasts(events)
-	mw.keepCastLook(events[0], 0)
+	mw.keepCastLook(events[0])
 }
 
 // A cast aimed at a cell is drawn in the caster's shown facing the whole way,

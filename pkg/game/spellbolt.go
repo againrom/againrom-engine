@@ -29,8 +29,8 @@ type spellBolt struct {
 	tag  int
 
 	// launch is the object's start relative to the from cell's centre, in
-	// ShotScale units (castOffset, MAGIC-261).
-	launch image.Point
+	// ShotScale units (castOffset, MAGIC-261); end is its end in the to cell.
+	launch, end image.Point
 
 	// rise and toRise are the heights of the two ends above the ground.
 	rise, toRise int
@@ -104,7 +104,7 @@ func (mw *mapWorld) observeCasts(events []sim.CastEvent) (marks []sim.Projectile
 			ev = events[i]
 		}
 		if ev.Produced {
-			mw.keepCastLook(ev, i)
+			mw.keepCastLook(ev)
 		}
 		mw.scheduleBlastSound(ev.Spell, ev.Owner, from, to, ev.Weapon && !ev.Rider)
 		target, targetPresent := mw.entity(ev.Target)
@@ -130,11 +130,9 @@ func (mw *mapWorld) effectTileSize(id sim.EntityID) int {
 // The engine tags each generated set with its victim's loop index modulo seven,
 // and that sheet holds seven blocks of five phases.
 //
-// A CAST THAT REPORTS A VICTIM LIST TAGS BY VICTIM INDEX (recordPaths). What
-// fills the caster's victim array in the original is not decoded
-// (`MAGIC-BOLTLIST-071`'s Unknown); this build fills it from the one arm that
-// reaches more than one actor and falls back to the cast's own index inside the
-// tick for every row that reaches exactly one.
+// recordPaths tags by the place in the cast's victim list, 0 for the only
+// victim (MAGIC-275, R2-ENGINE-1516). What fills the caster's victim array in
+// the original is not decoded (`MAGIC-BOLTLIST-071`'s Unknown).
 const chainTagCount = 7
 
 // castSeed is the live seed rule: a replay draws the same bolt, and two casts

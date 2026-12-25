@@ -436,7 +436,7 @@ func (w *World) autoCastAt(ci, ti int, arm uint16, buff, free bool) bool {
 	if free && !bookAffords(w.entities[ci], rule) {
 		return true
 	}
-	return w.castOrder(ci, Cast(w.entities[ci].ID, w.entities[ti].ID, SpellID(id)))
+	return w.startUnbidden(ci, Cast(w.entities[ci].ID, w.entities[ti].ID, SpellID(id)), w.castOrder)
 }
 
 // autoCastAdmits is autoCastAt's book, cost and target admission of arm.

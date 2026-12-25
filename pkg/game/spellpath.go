@@ -102,7 +102,7 @@ func (mw *mapWorld) pathFigure(b spellBolt) (*terrain.EffectSheet, int, []image.
 	}
 	origin := castOrigin(b.from, b.launch)
 	ax, ay := mw.boltDisplayPoint(origin, b.from)
-	bx, by := mw.boltDisplayPoint(b.to.Mul(ui.ShotScale), b.to)
+	bx, by := mw.boltDisplayPoint(castOrigin(b.to, b.end), b.to)
 	ay, by = ay-int32(b.rise), by-int32(b.toRise)
 	rng := boltRNG{state: boltSeed(b)}
 	return sheet, frame, boltImagePoints(boltFigure(ax, ay, bx, by, boltTag(b.picture, b.tag, chain), rng.next))

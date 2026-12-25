@@ -59,6 +59,7 @@ func (w *World) CheatGod(id EntityID) bool {
 	return true
 }
 
+// CheatSpell gives a new Spell, also over a known one (MENU-105, R2-ENGINE-300).
 func (w *World) CheatSpell(id EntityID, spell uint16) bool {
 	i := indexOfEntity(w.entities, id)
 	if i < 0 || spell == 0 || spell >= 32 {
@@ -67,7 +68,7 @@ func (w *World) CheatSpell(id EntityID, spell uint16) bool {
 	if _, ok := w.findSpell(uint32(spell)); !ok {
 		return false
 	}
-	LearnBookSpell(&w.entities[i], spell, w.spells)
+	storeBookSpell(&w.entities[i], spell, w.spells)
 	w.refreshSavedBookRoots(i)
 	return knowsSpell(w.entities[i], uint32(spell))
 }

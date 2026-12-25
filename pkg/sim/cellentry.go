@@ -225,13 +225,16 @@ func (w *World) teleportCellOccupants(srcX, srcY, dstX, dstY int32, obs *castObs
 
 // relocateActor puts the actor at index i on another cell at once, ending its
 // walk and its target. It reports false, and changes nothing, when the cell
-// refuses the actor.
+// refuses the actor. The cells he holds himself refuse him too: the test
+// comes before he leaves them (MOVE-129, R2-ENGINE-705).
 func (w *World) relocateActor(i int, x, y int32, obs *castObs) bool {
-	fromX, fromY := w.entities[i].X, w.entities[i].Y
-	if !w.attachFootprint(i, x, y) {
+	e := &w.entities[i]
+	fromX, fromY := e.X, e.Y
+	held, steps := e.heldCell()
+	if footprintsOverlap(fromX, fromY, e.TokenSize, x, y, e.TokenSize) ||
+		steps && footprintsOverlap(held.x, held.y, e.TokenSize, x, y, e.TokenSize) || !w.attachFootprint(i, x, y) {
 		return false
 	}
-	e := &w.entities[i]
 	w.moveActorCell(i, x, y)
 	w.invalidateActorMotion(e.ID, "native teleport supersedes original movement")
 	e.clearStride()

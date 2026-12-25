@@ -139,26 +139,18 @@ var sackKinds = [...]struct {
 const sackPieces = 1<<(classShift+classCount) - 1
 
 // SackItem is one item of a random sack (R2-ENGINE-5809): the MagicItems rows
-// are the books and the first eight scrolls, and Weapon rows 13 and 14 are left
-// out.
+// are the books and the first eight scrolls.
 func (t Tables) SackItem(least, most int32, rnd Rand) (sim.ItemInstance, bool) {
 	it, ok := shopstock.SackItem(least, most, rnd, func(class shopstock.SackClass) func() (Item, int32) {
 		kind, first := sackKinds[class].kind, sackKinds[class].first
-		var rows []Item
-		if kind == Magic {
-			for row := first; row <= shopstock.SackMagicRows; row++ {
-				rows = append(rows, Item{Table: Magic, Row: row})
+		draw := func() Item { return Item{Table: Magic, Row: first + rnd.Intn(shopstock.SackMagicRows)} }
+		if kind != Magic {
+			if draw = t.sackPiece(kind, first, rnd); draw == nil {
+				return nil
 			}
-		} else {
-			t.eachPiece(kind, sackPieces, func(row int) bool {
-				return row >= first && (kind != Weapon || row != 13 && row != 14)
-			}, func(it Item) { rows = append(rows, it) })
-		}
-		if len(rows) == 0 {
-			return nil
 		}
 		return func() (Item, int32) {
-			it := rows[rnd.Intn(len(rows))]
+			it := draw()
 			it.Count, it.Price = 1, int32(t.Price(it))
 			return it, it.Price
 		}
@@ -167,6 +159,38 @@ func (t Tables) SackItem(least, most int32, rnd Rand) (sim.ItemInstance, bool) {
 		return sim.ItemInstance{}, false
 	}
 	return t.Instance(it)
+}
+
+// sackPiece draws a piece as the original does: a row, then a class, then a
+// material, each again until the row has it, and all three again for Weapon
+// rows 13 and 14 (R2-ENGINE-6882). It is nil for a table without a piece.
+func (t Tables) sackPiece(kind Kind, first int, rnd Rand) func() Item {
+	rows, classes, pieces, fits := map[int]bool{}, map[[2]int]bool{}, map[[3]int]bool{}, false
+	refused := func(row int) bool { return kind == Weapon && (row == 13 || row == 14) }
+	t.eachPiece(kind, sackPieces, func(row int) bool { return row >= first }, func(it Item) {
+		rows[it.Row], classes[[2]int{it.Row, it.Class}], pieces[[3]int{it.Row, it.Class, it.Material}] = true, true, true
+		fits = fits || !refused(it.Row)
+	})
+	if !fits {
+		return nil
+	}
+	until := func(from, n int, has func(int) bool) int {
+		for {
+			if v := from + rnd.Intn(n); has(v) {
+				return v
+			}
+		}
+	}
+	return func() Item {
+		for {
+			row := until(first, t.equipment(kind).Len()-first, func(row int) bool { return rows[row] })
+			class := until(0, classCount+1, func(class int) bool { return classes[[2]int{row, class}] })
+			material := until(0, materialBits+2, func(m int) bool { return pieces[[3]int{row, class, m}] })
+			if !refused(row) {
+				return Item{Table: kind, Row: row, Class: class, Material: material}
+			}
+		}
+	}
 }
 
 // lead preloads a nonempty magic category: books at 2, six potions at 51..100.

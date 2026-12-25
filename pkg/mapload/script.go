@@ -894,15 +894,16 @@ func bindScriptParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond
 }
 
 func resolveROM2Unit(v uint32, refs ScriptRefs) (sim.EntityID, bool) {
-	if v <= 65535 {
+	// A map unit numbered into the hero band is not named (R2-ENGINE-5903).
+	if v < scriptHeroBandLow {
 		if id, ok := refs.Units[uint16(v)]; ok {
 			return id, true
 		}
 	}
-	if v == 10001 && refs.HasHero {
+	if v == scriptHeroBandLow && refs.HasHero {
 		return refs.Hero, true
 	}
-	if v == 10002 && refs.HasCompanion {
+	if v == scriptHeroBandLow+1 && refs.HasCompanion {
 		return refs.Companion, true
 	}
 	id, ok := refs.Roles[v]

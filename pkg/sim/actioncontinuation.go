@@ -155,7 +155,7 @@ type BookContinuation struct {
 	X, Y                             int32
 	Remaining, Phase, Progress       uint8
 	Complete, AtCell, Retained, Paid bool
-	Repeats                          bool `json:",omitempty"`
+	Repeats, Unbidden                bool `json:",omitempty"`
 	// Flight is the actor's cast in flight when a draw rewrote the order
 	// under it; nil when it follows the order. SAV carries it in the actor
 	// fields, not in the continuation.
@@ -272,7 +272,7 @@ func (w *World) Actions() ActionContinuations {
 	}
 	a.SessionVersion = 2
 	for _, c := range w.bookCasts {
-		b := BookContinuation{c.Caster, c.Target, c.Spell, c.X, c.Y, c.Remaining, uint8(c.Phase), c.Progress, c.Complete, c.AtCell, c.Retained, c.Paid, c.Repeats, nil}
+		b := BookContinuation{c.Caster, c.Target, c.Spell, c.X, c.Y, c.Remaining, uint8(c.Phase), c.Progress, c.Complete, c.AtCell, c.Retained, c.Paid, c.Repeats, c.Unbidden, nil}
 		if c.HoldsFlight {
 			f := c.Flight
 			b.Flight = &f
@@ -671,7 +671,7 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 	}
 	n.bookCasts = nil
 	for _, v := range a.Books {
-		c := bookCast{v.Caster, v.Target, v.Spell, v.X, v.Y, v.Remaining, bookPhase(v.Phase), v.Progress, v.Complete, v.AtCell, v.Retained, v.Paid, v.Repeats, ActorCast{}, false}
+		c := bookCast{v.Caster, v.Target, v.Spell, v.X, v.Y, v.Remaining, bookPhase(v.Phase), v.Progress, v.Complete, v.AtCell, v.Retained, v.Paid, v.Repeats, v.Unbidden, ActorCast{}, false}
 		if v.Flight != nil {
 			c.Flight, c.HoldsFlight = *v.Flight, true
 		}

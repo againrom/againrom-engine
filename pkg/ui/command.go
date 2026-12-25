@@ -1556,6 +1556,16 @@ func (v *Viewer) resumeBookCast() {
 	}
 }
 
+// endArmedMode is what Guard and Stand Ground do to the mode that waits for a
+// click: no order waits after them (AI-CURSOR-178, R2-ENGINE-1190). A spell
+// chosen in an open book stays (DIV-2265).
+func (v *Viewer) endArmedMode() {
+	if v.armed || v.aimed != commandNone || v.spellCancelable() || v.itemCast != nil {
+		v.makeWayForOrder()
+		v.resumeBookCast()
+	}
+}
+
 // spellCancelable: a one-shot Cast arm the right click absorbs (DIV-2265).
 func (v *Viewer) spellCancelable() bool {
 	return v.spellArmed && !v.spellNeedsBook

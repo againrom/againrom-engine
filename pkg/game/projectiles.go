@@ -109,7 +109,7 @@ func InspectCastFigure(src terrain.EntrySource, spell, cells int) ([]CastFigureE
 	events := []sim.CastEvent{{Caster: 1, Target: 2, AtCell: true, Spell: uint16(spell),
 		FromX: 0, FromY: 0, ToX: int32(cells), ToY: 0}}
 	mw.releaseObservedCasts(events)
-	mw.keepCastLook(events[0], 0)
+	mw.keepCastLook(events[0])
 
 	picture := data.CastPicture(spell)
 	sheet := set.Sheet(picture)

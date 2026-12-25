@@ -256,6 +256,9 @@ func (w *World) issueSavedGroupDestination(g *SavedGroup, members []int, ordered
 			return
 		}
 	}
+	if held := w.savedGroupFor(w.entities[members[0]].ID); held != nil && mode != 0 {
+		setGroupWords(w, held, members, rowFormationCentre, groupValues{})
+	}
 	formation := w.modeInFormation(mode, members, cx, cy)
 
 	var term uint8

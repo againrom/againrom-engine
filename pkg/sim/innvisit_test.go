@@ -61,7 +61,8 @@ func TestInnQuestDisabledParcelDrawsUntilAnotherInn(t *testing.T) {
 	w, m, v := innVisitWorld(t)
 	m.Escorts, m.Sites[0].Word = nil, 0
 	m.Bind(w)
-	draws := &scriptedDraws{answers: map[int32][]int32{1: {0, 0, 1}}}
+	// The Inn added last is counted first.
+	draws := &scriptedDraws{answers: map[int32][]int32{1: {1, 1, 0}}}
 	w.rng.scripted = draws
 	if opts := enterQuestInn(t, w, v, 0); len(opts) != 0 {
 		t.Fatal("disabled parcel offered", opts)

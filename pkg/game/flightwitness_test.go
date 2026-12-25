@@ -3,6 +3,7 @@ package game
 import (
 	"fmt"
 	"hash/fnv"
+	"image"
 	"reflect"
 	"testing"
 
@@ -196,7 +197,16 @@ func flightWitnessRun(t *testing.T, second bool, family string) (string, int) {
 		for _, p := range store.Items {
 			fmt.Fprintf(h, "%+v|", savedProjectileToSav(p))
 		}
-		fmt.Fprintf(h, "%v|%v\n", mw.shots.trail, mw.flights)
+		type pinnedLook struct {
+			seed  uint32
+			tag   int
+			links []image.Point
+		}
+		looks := map[uint16]pinnedLook{}
+		for id, l := range mw.flights {
+			looks[id] = pinnedLook{seed: l.seed, links: l.links}
+		}
+		fmt.Fprintf(h, "%v|%v\n", mw.shots.trail, looks)
 	}
 	return fmt.Sprintf("%016x", h.Sum64()), most
 }

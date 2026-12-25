@@ -72,6 +72,28 @@ func TestPrismaticFrameAddsFiveTimesTheVictimIndex(t *testing.T) {
 	}
 }
 
+// A single path ends where its target is, and where it last was once the
+// target is gone (MAGIC-275, R2-ENGINE-1516).
+func TestALightningEndsWhereItsTargetIsNow(t *testing.T) {
+	t.Parallel()
+	mw := spWorld(t)
+	gone := mw.world
+	w, err := sim.NewWorld(1, sim.Bounds{Width: 12, Height: 12}, sim.ModeCanonical, nil,
+		[]sim.Entity{{ID: 2, X: 9, Y: 6, HP: 10, MaxHP: 10}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mw.world = w
+	mw.observeCasts([]sim.CastEvent{{Caster: 1, Target: 2, Spell: spLightning, FromX: 2, FromY: 2, ToX: 7, ToY: 5}})
+	record := flightRecords(mw)[0]
+	for _, world := range []*sim.World{w, gone} {
+		mw.world = world
+		if b := mw.recordPaths(record, 0)[0]; b.to != image.Pt(9, 6) || b.end != (image.Point{}) || b.tag != 0 {
+			t.Fatalf("the path ends at %v and %v with tag %d, want the centre of (9,6) and 0", b.to, b.end, b.tag)
+		}
+	}
+}
+
 // TestABoltStampsEachStoredPointOnceInListOrder: the drawer hands one stamp
 // per stored point, in order, centred by the immediate 8 (MAGIC-280).
 func TestABoltStampsEachStoredPointOnceInListOrder(t *testing.T) {

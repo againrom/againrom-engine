@@ -153,9 +153,16 @@ func debitBook(e *Entity, rule SpellRule) {
 	}
 }
 
-// LearnBookSpell is the no-book / already-known gate of teachSpell. A new
-// Spell receives constructor defaults, not another actor's cached parameters.
+// LearnBookSpell is the no-book / already-known gate of teachSpell.
 func LearnBookSpell(e *Entity, id uint16, table []SpellRule) {
+	if !e.Book.HasInstances() || !knowsSpell(*e, uint32(id)) {
+		storeBookSpell(e, id, table)
+	}
+}
+
+// storeBookSpell puts a new Spell with constructor defaults into the slot, over
+// the one there (MAGIC-BOOK-002, R2-ENGINE-300).
+func storeBookSpell(e *Entity, id uint16, table []SpellRule) {
 	slot := e.Book.Slot(id)
 	if e.Book.State == BookLegacy || e.Book.hasNativeSpells() && slot == nil {
 		if id < 32 {
@@ -163,7 +170,7 @@ func LearnBookSpell(e *Entity, id uint16, table []SpellRule) {
 		}
 		return
 	}
-	if !e.Book.HasInstances() || slot == nil || knowsSpell(*e, uint32(id)) {
+	if !e.Book.HasInstances() || slot == nil {
 		return
 	}
 	for _, rule := range table {

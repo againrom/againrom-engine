@@ -150,8 +150,8 @@ func TestSecondGameCompilerPartyBridgeUsesOnlyExplicitBindings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if checks := s.Checks(); len(checks) != 2 || checks[0].Unit != 9 || checks[1].Unit != 2 {
-		t.Fatalf("explicit priority=%+v", checks)
+	if checks := s.Checks(); len(checks) != 2 || checks[0].Unit != 1 || checks[1].Unit != 2 {
+		t.Fatalf("a map unit numbered 10001 took the main hero's name: %+v", checks)
 	}
 }
 

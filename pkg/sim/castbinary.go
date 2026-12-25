@@ -67,6 +67,7 @@ func (w *World) encodeCasting(b []byte, off int) int {
 		if c.Retained {
 			b[off+23] = 1 + layoutBool(c.Repeats)
 		}
+		b[off+23] |= layoutBool(c.Unbidden) << 2
 		off += bookRecordLen
 	}
 	for _, e := range w.effects {
@@ -179,10 +180,11 @@ func decodeCasting(row *spellRow, data []byte, spells []SpellRule) ([]scriptCast
 			default:
 				return nil, nil, nil, nil, 0, fmt.Errorf("sim: book cast %d has invalid completion flag", len(book))
 			}
-			switch data[off+23] {
+			c.Unbidden = data[off+23]&4 != 0
+			switch kept := data[off+23] &^ 4; kept {
 			case 0:
 			case 1, 2:
-				c.Retained, c.Repeats = true, data[off+23] == 2
+				c.Retained, c.Repeats = true, kept == 2
 			default:
 				return nil, nil, nil, nil, 0, fmt.Errorf("sim: book cast %d has invalid retained flag", len(book))
 			}
