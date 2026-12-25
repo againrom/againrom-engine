@@ -73,6 +73,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mage can no longer change or take off a staff or shield while the staff is casting, and no weapon or shield can be dragged out of the pack during a blow.
 - [BASE] The rays of a Prismatic Spray staff now leave as the mage begins his swing, as in the original. Before, they left at its end.
 - [BASE] The two face arrows of a new network character stand two pixels lower, as in the original.
+- [BASE] A mage whom you make cast a spell on himself or on another during an attack you ordered now takes the nearest enemy in reach afterwards, and stands if there is none, as in the original. Before, he went back to the enemy you had named.
 - [BASE] A worn thing dragged onto the pack now lands before the item you point at.
 - [ROM2] A click through the text of an open tip now works on the ground in a mission and on the buildings of a town square.
 - [ROM1] The lines of a document stand closer, as in the original, and a full page stays inside its frame.

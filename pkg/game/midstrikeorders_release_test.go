@@ -137,8 +137,8 @@ func TestReleaseMidStrikeManualCastCurrentSAVAppColdLoad(t *testing.T) {
 			dir, raw = castOrderF2Save(t, arena.front, arena.app, "admitted unit cast")
 			castOrderWire(t, raw, hero, hero, false)
 			cold, _ = castOrderSession(t, dir)
-			if e := pendingVictimEntity(t, cold.live.world, hero); !e.HasAttackTarget || e.AttackTarget != victim {
-				t.Fatal("admitted self cast SAVE replaced the separate resume endpoint")
+			if e := pendingVictimEntity(t, cold.live.world, hero); e.HasAttackTarget {
+				t.Fatal("admitted self cast SAVE kept the ordered victim")
 			}
 		}
 		// A Teleport reports its cast on the admitting tick and lands when the

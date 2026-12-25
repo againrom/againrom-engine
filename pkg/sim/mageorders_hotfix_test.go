@@ -127,11 +127,10 @@ func TestAnAttackOrderGivenDuringAWindUpWaitsForTheCast(t *testing.T) {
 	}
 }
 
-// TestASelfCastDuringAnOrderedAttackInterruptsCastsAndResumes is the
-// self-cast half. The cast was admitted, but the manual cast cleared the
-// victim with the rest of the mage's action and left it standing in acquire, so
-// the fight never came back.
-func TestASelfCastDuringAnOrderedAttackInterruptsCastsAndResumes(t *testing.T) {
+// TestASelfCastDuringAnOrderedAttackTakesTheNearestEnemy is the self-cast half:
+// the cast ends the attack order, and after it the mage takes the nearest enemy
+// in reach, not the one he was ordered onto (AI-1853, AI-1670).
+func TestASelfCastDuringAnOrderedAttackTakesTheNearestEnemy(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		auto uint16
@@ -151,8 +150,8 @@ func TestASelfCastDuringAnOrderedAttackInterruptsCastsAndResumes(t *testing.T) {
 			if _, pending := w.bookCastIndex(moMage); !pending {
 				t.Fatal("the self-cast was not admitted")
 			}
-			if !m.HasAttackTarget || m.AttackTarget != moFar || m.ActorState != actorStateEngage {
-				t.Fatalf("the cast dropped the ordered attack: victim %v/%d state %d", m.HasAttackTarget, m.AttackTarget, m.ActorState)
+			if w.holdsOrderedVictim(m) || m.HasAttackTarget && m.AttackTarget == moFar {
+				t.Fatalf("the cast kept the ordered attack: victim %v/%d state %d", m.HasAttackTarget, m.AttackTarget, m.ActorState)
 			}
 			if m.AttackPhase != AttackReady || m.AttackCountdown != 0 {
 				t.Errorf("the cast did not interrupt the loaded attack cycle: phase %d count %d", m.AttackPhase, m.AttackCountdown)
@@ -175,14 +174,11 @@ func TestASelfCastDuringAnOrderedAttackInterruptsCastsAndResumes(t *testing.T) {
 			if !moShielded(w) {
 				t.Error("the self-cast never applied")
 			}
-			if hp := moHealth(w, moFar); hp >= farAtCast {
-				t.Error("the mage did not resume attacking the enemy it was ordered onto")
+			if hp := moHealth(w, moFar); hp != farAtCast {
+				t.Errorf("the mage went back to the enemy it was ordered onto: it lost %d", farAtCast-hp)
 			}
-			if hp := moHealth(w, moNear); hp != nearAtCast {
-				t.Errorf("the mage turned on the nearer enemy after the cast: it lost %d", nearAtCast-hp)
-			}
-			if m := moMageEntity(w); !m.HasAttackTarget || m.AttackTarget != moFar {
-				t.Errorf("the mage no longer holds its ordered victim: %+v", m)
+			if hp := moHealth(w, moNear); hp >= nearAtCast {
+				t.Error("the mage did not take the nearest enemy after the cast")
 			}
 		})
 	}
@@ -190,8 +186,7 @@ func TestASelfCastDuringAnOrderedAttackInterruptsCastsAndResumes(t *testing.T) {
 
 // TestASelfCastWithNoOrderedAttackStillStandsInAcquire keeps the rest of the
 // manual cast as it was: a mage holding no ordered victim takes acquire in
-// place, and a cast at a cell, which is a repositioning as often as an attack,
-// does not bring an ordered attack back.
+// place, and a cast at a cell does not bring an ordered attack back.
 func TestASelfCastWithNoOrderedAttackStillStandsInAcquire(t *testing.T) {
 	w := moWorld(t, 0)
 	Step(w, []Command{Cast(moMage, moMage, 18)})

@@ -1,7 +1,7 @@
 package sim
 
 // Manual book commands retain logical progress (AI-356). Other action
-// replacements keep DIV-1015; ordered unit-cast resume keeps DIV-1544.
+// replacements keep DIV-1015.
 func (w *World) manualCastRefusal(c Command) string {
 	i := indexOfEntity(w.entities, c.Entity)
 	if i < 0 {
@@ -67,11 +67,7 @@ func (w *World) orderManualCast(i int, c Command) bool {
 		if !w.castStrikeWaits(r, "") && e.Transit == 0 && !w.savedStepActive(c.Entity) {
 			w.invalidateActorMotion(c.Entity, "manual cast supersedes original movement")
 			e.Retreat = RetreatContinuation{}
-			if c.Kind == KindCast && w.holdsOrderedVictim(*e) {
-				e.AttackPhase, e.AttackCountdown = AttackReady, 0
-			} else {
-				e.clearAttack()
-			}
+			e.clearAttack()
 			e.clearStride()
 			e.clearTurn()
 			e.clearGroupSpeed()
@@ -165,30 +161,23 @@ func (w *World) beginManualCast(i int, c Command, installed bool) bool {
 	if w.castStrikeWaits(r, "") || w.entities[i].Transit != 0 || w.savedStepActive(c.Entity) {
 		return w.castAfterStrike(i, c)
 	}
-	// At progress zero a unit cast retains the player's separate attack endpoint
-	// for resume. Cell casts and stance-selected victims keep acquire-in-place.
-	resumes := c.Kind == KindCast && w.holdsOrderedVictim(w.entities[i])
+	// The cast ends every order before it, an attack too: the unit stands, and
+	// its group pass picks the nearest enemy in reach (AI-1853, R2-ENGINE-5935).
 	w.clearActorCast(i)
 	w.clearOrder(i)
 	w.invalidateActorMotion(c.Entity, "manual cast supersedes original movement")
 	e := &w.entities[i]
 	e.PendingOrder = PendingOrder{}
 	e.Retreat = RetreatContinuation{}
-	if resumes {
-		e.AttackPhase, e.AttackCountdown = AttackReady, 0
-	} else {
-		e.clearAttack()
-	}
+	e.clearAttack()
 	e.clearTransit()
 	e.clearStride()
 	e.clearTurn()
 	e.clearGroupSpeed()
-	if !resumes {
-		w.commandGroup([]int{i}, orderNone, cell{})
-		w.acquireInPlace(i)
-		w.syncSavedActorCommand(i)
-		w.syncSavedPost(i)
-	}
+	w.commandGroup([]int{i}, orderNone, cell{})
+	w.acquireInPlace(i)
+	w.syncSavedActorCommand(i)
+	w.syncSavedPost(i)
 	return w.beginBookCast(i, r.aim, r.spell, false)
 }
 
@@ -205,17 +194,14 @@ func pendingCast(c Command) PendingOrder {
 // then (takePendingOrder), in reach or as an approach.
 func (w *World) castAfterStrike(i int, c Command) bool {
 	e := &w.entities[i]
-	resumes := c.Kind == KindCast && w.holdsOrderedVictim(*e)
 	w.clearActorCast(i)
 	w.clearOrder(i)
 	e.clearPendingAttack()
 	e.PendingOrder = pendingCast(c)
-	if !resumes {
-		w.commandGroup([]int{i}, orderNone, cell{})
-		w.acquireInPlace(i)
-		w.syncSavedActorCommand(i)
-		w.syncSavedPost(i)
-	}
+	w.commandGroup([]int{i}, orderNone, cell{})
+	w.acquireInPlace(i)
+	w.syncSavedActorCommand(i)
+	w.syncSavedPost(i)
 	return true
 }
 

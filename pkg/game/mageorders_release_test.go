@@ -234,10 +234,9 @@ func (arena *mageOrdersArena) run(t *testing.T, n int, what string) (nearHits, f
 	return nearHits, farHits
 }
 
-// Tester item: a mage ordered onto an enemy a little farther than another
-// attacked the nearer one and ignored the order, and a self-cast order given
-// during an attack made it stand where it was, where the original's mage
-// interrupted the attack, cast and went on attacking.
+// A mage ordered onto an enemy a little farther than another attacks that one
+// alone, until a self-cast ends the order: then he takes the nearer enemy, as
+// the original's mage does (AI-1853).
 //
 // The mage is selected, ordered with the attack key and a click on the farther
 // creature, and later given Shield through the spell strip and a click on
@@ -246,7 +245,7 @@ func (arena *mageOrdersArena) run(t *testing.T, n int, what string) (nearHits, f
 // autocast by a right-click on its strip cell, the way a player arms it: an
 // armed row fired at the nearest creature and kept the mage in a cast nearly
 // every tick, which is when an attack order was dropped.
-func TestReleaseAMageKeepsItsOrderedEnemyAndResumesAfterASelfCast(t *testing.T) {
+func TestReleaseAMageTakesTheNearestEnemyAfterASelfCast(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	for _, tc := range []struct {
 		name  string
@@ -358,11 +357,10 @@ func TestReleaseAMageKeepsItsOrderedEnemyAndResumesAfterASelfCast(t *testing.T) 
 			nearAfter, farBefore, farAfter := 0, 0, 0
 			for range 300 {
 				nearHit, farHit := arena.step()
-				arena.holds(t, arena.far, "during and after the self-cast")
 				if e, _ := live.entity(arena.mage); e.Mana < before.Mana {
 					paid = true
 				}
-				if nearHit {
+				if applied && nearHit {
 					nearAfter++
 				}
 				switch {
@@ -374,16 +372,16 @@ func TestReleaseAMageKeepsItsOrderedEnemyAndResumesAfterASelfCast(t *testing.T) 
 				applied = applied || live.world.HasEffectSpell(arena.mage, mageShield)
 			}
 			mage, _ = live.entity(arena.mage)
-			t.Logf("self-cast: paid %v, applied %v; struck the nearer on %d ticks, the farther on %d before the effect and %d after; mana %d/%d",
+			t.Logf("self-cast: paid %v, applied %v; struck the nearer on %d ticks after the effect, the farther on %d before it and %d after; mana %d/%d",
 				paid, applied, nearAfter, farBefore, farAfter, mage.Mana, mage.MaxMana)
 			if !paid || !applied {
 				t.Fatalf("the self-cast paid %v and applied %v", paid, applied)
 			}
-			if nearAfter != 0 {
-				t.Fatalf("around the self-cast the mage struck the nearer creature on %d ticks", nearAfter)
+			if farAfter != 0 {
+				t.Fatalf("after the self-cast the mage struck the creature it was ordered onto on %d ticks", farAfter)
 			}
-			if farAfter < 3 {
-				t.Fatalf("after the self-cast the mage struck the creature it was ordered onto on %d ticks in the remainder", farAfter)
+			if nearAfter < 3 {
+				t.Fatalf("after the self-cast the mage struck the nearer creature on %d ticks in the remainder", nearAfter)
 			}
 		})
 	}

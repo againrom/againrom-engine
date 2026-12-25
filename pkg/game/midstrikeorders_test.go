@@ -357,7 +357,9 @@ func TestMidStrikePickupCurrentSAVColdLoadCompletesProductionTransfer(t *testing
 	}
 }
 
-func TestMidStrikeUnitCastBothSAVCutsKeepOrderedResumeEndpoint(t *testing.T) {
+// A unit cast lets the running strike end on its victim and then forgets the
+// attack order; the old victim comes back as the nearest enemy alone (AI-1670).
+func TestMidStrikeUnitCastBothSAVCutsForgetTheOrderedVictim(t *testing.T) {
 	for _, target := range []sim.EntityID{1, 2} {
 		f := midStrikeCastFront(t)
 		f.live.pending = []sim.Command{sim.Cast(1, target, 6)}
@@ -366,7 +368,7 @@ func TestMidStrikeUnitCastBothSAVCutsKeepOrderedResumeEndpoint(t *testing.T) {
 		cold := openCurrentEffectSave(t, f, raw)
 		h := pendingVictimEntity(t, cold.live.world, 1)
 		if !h.HasAttackTarget || h.AttackTarget != 3 || h.PendingOrder.Target != target {
-			t.Fatal("pending SAVE cut replaced ordered resume endpoint with requested cast endpoint")
+			t.Fatal("pending SAVE cut replaced the running strike's victim with the cast's target")
 		}
 		requested := binary.LittleEndian.Uint32(savedRecordRawForTest(t, *generatedActorRecord(t, &doc, 1), "U158")[0x28:])
 		if requested != savedRecordValueForTest(t, *generatedActorRecord(t, &doc, target), "Identity") {
@@ -390,15 +392,15 @@ func TestMidStrikeUnitCastBothSAVCutsKeepOrderedResumeEndpoint(t *testing.T) {
 			t.Fatal("admitted SAVE cut lacks requested book target")
 		}
 		for _, row := range a.Actions.Actors {
-			if row.Entity == 1 && (!row.HasAttackTarget || row.AttackTarget != 3 || row.PendingOrder.Kind != sim.PendingNone) {
-				t.Fatal("admitted SAVE cut lost distinct resume endpoint")
+			if row.Entity == 1 && (row.HasAttackTarget || row.HasPendingAttackTarget || row.PendingOrder.Kind != sim.PendingNone) {
+				t.Fatal("admitted SAVE cut kept the ordered victim")
 			}
 		}
 		if savedRecordValueForTest(t, *generatedActorRecord(t, &doc, 1), "U5C") != savedRecordValueForTest(t, *generatedActorRecord(t, &doc, target), "Identity") {
-			t.Fatal("ordinary active cast target did not differ from supplemental resume endpoint")
+			t.Fatal("admitted SAVE cut lacks the cast's target")
 		}
 		cold = openCurrentEffectSave(t, f, raw)
-		resume := false
+		nearest := false
 		for range 160 {
 			sim.Step(f.live.world, nil)
 			sim.Step(cold.live.world, nil)
@@ -411,12 +413,12 @@ func TestMidStrikeUnitCastBothSAVCutsKeepOrderedResumeEndpoint(t *testing.T) {
 			}
 			h := pendingVictimEntity(t, f.live.world, 1)
 			if h.AttackPhase == sim.AttackCharging {
-				resume = h.HasAttackTarget && h.AttackTarget == 3
+				nearest = h.HasAttackTarget && h.AttackTarget == 3 && h.ActorState == 0xc
 				break
 			}
 		}
-		if !resume {
-			t.Fatal("unit cast resumed its cast target instead of ordered victim")
+		if !nearest {
+			t.Fatal("the mage did not take the nearest enemy from his stand after the cast")
 		}
 	}
 }

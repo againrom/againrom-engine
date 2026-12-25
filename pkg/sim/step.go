@@ -911,9 +911,7 @@ func (w *World) strikeUnit(i int, held bool, obs *castObs) {
 	// movement pass. A structure use pending behind it does the same.
 	if loaded && e.AttackPhase == AttackReady && e.HasAttackTarget && (e.HasTarget || w.usingStructure(e.ID) || e.PendingOrder.Kind != PendingNone) &&
 		(e.PendingOrder.Kind == PendingNone || w.pendingLogicalProgress(i) == 0) {
-		if e.PendingOrder.Kind != PendingActorCast || !w.holdsOrderedVictim(*e) {
-			e.clearActiveAttack()
-		}
+		e.clearActiveAttack()
 	}
 	// A member that stood down behind the cycle waits at its own cell, and
 	// the end of the cycle ends that wait (standDown).

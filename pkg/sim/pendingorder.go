@@ -156,11 +156,7 @@ func (w *World) takePendingOrder(i int) {
 	if (p.RowAdmitted || p.IsCastRow()) && w.admission(i).waits(executePending) {
 		return
 	}
-	if p.Kind != PendingActorCast || !w.holdsOrderedVictim(*e) {
-		e.clearActiveAttack()
-	} else {
-		e.AttackPhase, e.AttackCountdown = AttackReady, 0
-	}
+	e.clearActiveAttack()
 	e.PendingOrder = PendingOrder{}
 	e.Retreat = RetreatContinuation{}
 	if p.IsCastRow() {

@@ -25,7 +25,7 @@ A mage whose staff is taken off mid-swing strikes a blow at its end; before, the
 4. When a try finds the target in range, he casts from where he stands and no way is searched, in both games.
 5. When another order comes or the target is gone, the cast order ends.
 6. When the game is saved between two tries, the file holds state 13 or 14, pending kind 0, the Spell and the aim.
-7. When a mage's staff is off as his wind-up ends, he strikes a blow; when another is on, he casts its spell (`ANIM-789`).
+7. A mage whose staff is off as his wind-up ends strikes a blow; when another is on, its spell is cast (`ANIM-789`).
 
 ## Code
 
@@ -48,7 +48,7 @@ A mage whose staff is taken off mid-swing strikes a blow at its end; before, the
 | `TestAStaffTakenOffInTheWindUpLeavesABlow` | 7 |
 
 Release tests at the release: `TestReleasePlayerCastApproachSaveColdLoad`,
-`TestReleaseAMageKeepsItsOrderedEnemyAndResumesAfterASelfCast`, `TestReleaseAStaffedMageCastsFromItsWeaponReach`.
+`TestReleaseAMageTakesTheNearestEnemyAfterASelfCast`, `TestReleaseAStaffedMageCastsFromItsWeaponReach`.
 
 ## Open debt
 

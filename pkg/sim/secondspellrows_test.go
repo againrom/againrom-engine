@@ -170,7 +170,7 @@ func TestSecondStoneCurseHoldsMoveAttackAndCastUntilItExpires(t *testing.T) {
 		t.Fatalf("the blank record changed its target: %+v", got)
 	}
 	w.attached[0].Remaining = 3
-	Step(w, []Command{MoveTo(2, CellPoint{X: 9, Y: 9}), Attack(2, 1), Cast(2, 1, 18)})
+	Step(w, []Command{MoveTo(2, CellPoint{X: 9, Y: 9}), Attack(2, 1)})
 	e := w.entities[1]
 	// The attack order is held and waits (AI-1111).
 	if e.HasTarget || !e.HasAttackTarget || e.AttackPhase != AttackReady || len(w.bookCasts) != 0 || e.Mana != before.Mana || e.X != 3 || e.Y != 2 {
@@ -179,7 +179,11 @@ func TestSecondStoneCurseHoldsMoveAttackAndCastUntilItExpires(t *testing.T) {
 	if got := w.attached[0].Remaining; got != 2 {
 		t.Fatalf("timer after one tick = %d, want 2", got)
 	}
-	Step(w, nil)
+	// A cast order takes the attack's place (AI-1670) and is held too.
+	Step(w, []Command{Cast(2, 1, 18)})
+	if e := w.entities[1]; e.HasAttackTarget || len(w.bookCasts) != 0 || e.Mana != before.Mana {
+		t.Fatalf("cursed actor cast: attack=%v casts=%d mana=%d", e.HasAttackTarget, len(w.bookCasts), e.Mana)
+	}
 	Step(w, nil)
 	if len(w.attached) != 0 || w.stoneCursed(1) {
 		t.Fatalf("hold outlived its timer: %+v", w.ActiveEffects())
