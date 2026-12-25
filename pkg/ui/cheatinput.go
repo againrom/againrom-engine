@@ -15,8 +15,8 @@ import (
 	"againrom/pkg/ui/widgetkit"
 )
 
-// cheatChatLimit is the longest line, in characters, the original's players
-// receive whole (R2-ENGINE-6121).
+// cheatChatLimit is the second game's EN whole message in one-byte characters
+// (R2-ENGINE-6121), taken for both languages (DIV-2546).
 const cheatChatLimit = 255
 
 // cheatChatHistoryLimit is how many sent lines the session remembers.

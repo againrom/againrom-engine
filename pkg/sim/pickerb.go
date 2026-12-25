@@ -143,9 +143,9 @@ func bearingCode(dx, dy int64) int32 {
 // read for and across the one line names, slope = (alongT - alongM) /
 // (acrossT - acrossM) rounded to single precision (a zero divisor taken as 1),
 // c = trunc(alongT - acrossT * slope) and the crossing
-// trunc((line*256 + 0x80) * slope + c) >> 8. With the slope held to 24 bits
-// every later product and sum is exact in the double precision the original
-// evaluates it at, so integer arithmetic reproduces it (MOVE-098).
+// trunc((line*256 + 0x80) * slope + c) >> 8. With the slope stored in single
+// precision, 53 and 64 bits give the same cell on maps up to 160 cells
+// (MISSION-107); the precision the original runs at is unknown (MOVE-098).
 func pickerCrossing(alongT, acrossT, alongM, acrossM int64, line int32) int32 {
 	q := acrossT - acrossM
 	if q == 0 {

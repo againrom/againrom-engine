@@ -15,11 +15,9 @@ const (
 	opRun = 0x80
 	// maxRun is the widest run one opcode can express.
 	maxRun = 0x7f
-	// maxLiteral is the widest literal the SHIPPED ENCODER emits. 0x7f is a
-	// legal literal of 127 words and the decoder accepts it; the encoder
-	// stops one short of it because that is what the original does, and
-	// reproducing the original's output byte for byte is the only test of
-	// this encoder available without a running original.
+	// maxLiteral is the widest literal this encoder emits. The original also
+	// ends a blob with a literal of 127 words (SAV-2033), which the decoder
+	// reads; this one splits it 126+1 into the same words.
 	maxLiteral = 126
 )
 

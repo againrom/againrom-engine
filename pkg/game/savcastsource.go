@@ -16,8 +16,9 @@ import (
 // An actor at progress 2 with neither U64 nor U68 is written in the words
 // the original writes when no cast is live: progress 0, state 0, phase 0,
 // countdown 0 (DIV-3356). At another progress the executor replaces the
-// state before any read (SAV-1264), and the words stay. A current scroll cast keeps its words: what the original
-// holds for one is Unknown (SAV-1264), and LOAD reads them.
+// state before any read (SAV-1264), and the words stay. A current scroll cast
+// keeps its words and LOAD reads them; the original loses the scroll Spell on
+// LOAD and the pending release faults (SAV-1264).
 func sealCastSources(doc *sav.DocumentData) {
 	books, scrolls := currentCastObjects(doc)
 	for i := range doc.Objects {

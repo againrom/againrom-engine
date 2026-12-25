@@ -39,7 +39,7 @@ const (
 	netWritePart = 1 << 12
 	// netCloseDrain bounds how long a closed connection keeps reading.
 	netCloseDrain = 2 * time.Second
-	// netChatTextLimit, 255 characters of any width (R2-ENGINE-6121), and
+	// netChatTextLimit, 255 characters of any width in UTF-8 (DIV-2546), and
 	// netChatSenderLimit bound one chat line on the wire; netChatHistoryLimit
 	// bounds how many chat lines a peer queues.
 	netChatTextLimit    = 255 * utf8.UTFMax
