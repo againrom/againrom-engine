@@ -35,6 +35,9 @@ type Locale struct {
 	// SecondSpeechHeroFallback is the letter of a hero no unit carries (R2-ENGINE-5320);
 	// zero keeps the audience's own.
 	SecondSpeechHeroFallback byte
+	// SecondRefusedText are the characters the second game's text fields drop
+	// (R2-ENGINE-5964).
+	SecondRefusedText string
 }
 
 // Fallback is the code of the reference language: the engine's own words are
@@ -49,7 +52,7 @@ const (
 
 var table = [...]Locale{
 	{Entry: "english", Selector: 0, Code: Fallback, BaseID: "rom1-en", Counterpart: "ru", SecondSaveNameLimit: 123, SecondSpeechHeroFallback: 's'},
-	{Entry: "russian", Selector: 1, Code: "ru", BaseID: "rom1-ru", CodePage: DOSCyrillic, WindowsCodePage: WindowsCyrillic, FontRemap: true, Counterpart: Fallback, SecondSaveNameLimit: 127, SecondSpeechHeroFallback: 's'},
+	{Entry: "russian", Selector: 1, Code: "ru", BaseID: "rom1-ru", CodePage: DOSCyrillic, WindowsCodePage: WindowsCyrillic, FontRemap: true, Counterpart: Fallback, SecondSaveNameLimit: 127, SecondSpeechHeroFallback: 's', SecondRefusedText: "~"},
 }
 
 // All is every known language, in table order.

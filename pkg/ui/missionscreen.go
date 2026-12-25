@@ -64,6 +64,9 @@ type AmbientDelay struct {
 // colour, the number he holds after a LOAD (R2-ENGINE-5673).
 func (v *Viewer) UseOwnerMinimapMark() { v.missionScreen.MinimapLocalRow0 = false }
 
+// SetRefusedText sets the characters a sum of gold does not take.
+func (v *Viewer) SetRefusedText(s string) { v.refusedText = s }
+
 // SetMissionScreen adopts the game's mission screen layout data.
 func (v *Viewer) SetMissionScreen(s MissionScreen) {
 	v.hover.valid = false

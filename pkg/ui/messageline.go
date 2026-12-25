@@ -68,6 +68,13 @@ const (
 	// messageViewSnap is the row height the view's bottom snaps down to
 	// before the capacity is taken from it (MISSION-MSGLINE-057).
 	messageViewSnap = 32
+	// networkMessageY is where a network game's oldest line starts, at the left
+	// edge. It keeps networkMessageLines at a screen 480 high, and one more for
+	// each pitch of a higher one (MISSION-MSGLINE-056, MISSION-MSGLINE-057,
+	// R2-ENGINE-6467).
+	networkMessageY      = 220
+	networkMessageLines  = 14
+	networkMessageScreen = 480
 )
 
 // messageShadowColor is the flat shadow: the shadow ramp holds 8 in every
@@ -99,6 +106,37 @@ type messageList struct {
 	// anyRestarts: a post of any length into the empty list restarts the
 	// clock (R2-ENGINE-5523), not only a post that leaves one line.
 	anyRestarts bool
+	// network: the lines are a network game's, smaller and more of them.
+	network bool
+}
+
+// SetNetworkMessages says whether the message line is a network game's.
+func (v *Viewer) SetNetworkMessages(on bool) { v.messages.network = on }
+
+// messageFont is the font the message line wraps and draws in: font 1, or in a
+// network game the small font 2 of the cards.
+func (v *Viewer) messageFont() *text.Font {
+	if v.messages.network {
+		return v.cardFont()
+	}
+	return v.font
+}
+
+// messageRoom is how many lines the message line keeps.
+func (v *Viewer) messageRoom() int {
+	f := v.messageFont()
+	if v.messages.network {
+		return networkMessageLines + max(0, v.frameH-networkMessageScreen)/(f.Height()+messageLinePad)
+	}
+	return messageCapacity(f, v.viewportSize().Y)
+}
+
+// messageOrigin is where the oldest line starts.
+func (v *Viewer) messageOrigin() image.Point {
+	if v.messages.network {
+		return image.Pt(0, networkMessageY)
+	}
+	return image.Pt(messageOriginX, messageOriginY)
 }
 
 // SetMessageRestart says whether a post of any length into the empty message
@@ -298,12 +336,11 @@ func (v *Viewer) postMessageSlot(s string, ink MessageInk, life time.Duration, s
 }
 
 func (v *Viewer) postLine(s string, like MessageLine, unlessNewest bool) bool {
-	view := v.viewportSize()
-	pieces := messageTextLines(v.font, strings.ReplaceAll(s, "\r", " "), view.X)
+	pieces := messageTextLines(v.messageFont(), strings.ReplaceAll(s, "\r", " "), v.viewportSize().X)
 	if n := len(v.messages.lines); unlessNewest && len(pieces) == 1 && n > 0 && v.messages.lines[n-1].Text == pieces[0] {
 		return false
 	}
-	v.messages.post(pieces, like, messageCapacity(v.font, view.Y))
+	v.messages.post(pieces, like, v.messageRoom())
 	return len(pieces) > 0
 }
 
@@ -377,22 +414,24 @@ func composeMessages(lines []MessageLine, f *text.Font, shade func(MessageLine) 
 // line: no font or no lines. The picture is composed again only when the
 // lines have changed.
 func (v *Viewer) messagePresent() (*image.RGBA, image.Point, bool) {
-	if v.font == nil || len(v.messages.lines) == 0 && !v.playerPaused {
+	f := v.messageFont()
+	if f == nil || len(v.messages.lines) == 0 && !v.playerPaused {
 		return nil, image.Point{}, false
 	}
-	pic := v.messageHUD.present(messageKey{v.messages.serial, v.textSmoothingEnabled}, func() (pic, blit *image.RGBA, calls []text.DrawCall) {
+	pic := v.messageHUD.present(messageKey{v.messages.serial, v.textSmoothingEnabled, f}, func() (pic, blit *image.RGBA, calls []text.DrawCall) {
 		return glyphPicture(v.textSmoothingEnabled, func() *image.RGBA {
-			return composeMessages(v.MessageLines(), v.font, v.lineShade)
+			return composeMessages(v.MessageLines(), f, v.lineShade)
 		})
 	})
-	return pic, image.Pt(messageOriginX, messageOriginY), pic != nil
+	return pic, v.messageOrigin(), pic != nil
 }
 
 // messageKey is what the message line's picture is composed from: the change
-// count of the lines and whether the overlay draws their glyphs.
+// count of the lines, whether the overlay draws their glyphs, and the font.
 type messageKey struct {
 	serial int
 	smooth bool
+	font   *text.Font
 }
 
 // MessageDraw is one drawn line of the message line: its text, its ink and the
@@ -411,7 +450,7 @@ func (v *Viewer) MessageLog() (*image.RGBA, image.Point, []MessageDraw, bool) {
 	if !ok {
 		return nil, image.Point{}, nil, false
 	}
-	pitch := v.font.Height() + messageLinePad
+	pitch := v.messageFont().Height() + messageLinePad
 	out := make([]MessageDraw, len(v.messages.lines))
 	for i, ln := range v.messages.lines {
 		out[i] = MessageDraw{Text: ln.Text, Ink: ln.Ink, Pen: at.Add(image.Pt(0, i*pitch))}

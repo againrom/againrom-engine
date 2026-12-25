@@ -286,4 +286,20 @@ func TestStoredCharacterReadsBackAsGenerated(t *testing.T) {
 			t.Fatalf("%s read %+v, %v", name, c, err)
 		}
 	}
+	// A mark in the clan asks for a player number (R2-SESSION-670).
+	for _, want := range []struct {
+		typed, name string
+		number      byte
+	}{{"Aeryn|Oak:7", "Aeryn|Oak", 7}, {"Aeryn|Oak", "Aeryn|Oak", 0}, {"Aeryn|Oak:17", "Aeryn|Oak", 0}, {"Aeryn|:3", "Aeryn", 3}} {
+		r := res(0, 0)
+		r.Name = want.typed
+		name, err := second.storeCharacter(store, r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := os.ReadFile(filepath.Join(store.Dir, "rom2", name))
+		if c, err := a2c.Read(b); err != nil || string(c.A.Name) != want.name || c.A.Rest[3] != want.number {
+			t.Errorf("%q is stored as %q with number %d, %v; want %q and %d", want.typed, c.A.Name, c.A.Rest[3], err, want.name, want.number)
+		}
+	}
 }

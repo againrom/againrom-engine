@@ -110,6 +110,7 @@ func (m Mode) String() string {
 // and hand it to Run.
 type Viewer struct {
 	missionScreen       MissionScreen
+	refusedText         string
 	minimapHeld         bool
 	minimapDim          bool
 	mtip                missionTip

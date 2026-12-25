@@ -84,6 +84,15 @@ func TestSecondGameSessionSackPassCullsAndSpawns(t *testing.T) {
 	if got := w.Sacks(); len(got) != 16 || got[0].X != 4 {
 		t.Fatalf("after cull: len=%d first=%+v, want len=16 first X=4", len(got), got[0])
 	}
+	// The map's own sacks go in the order of the map file (R2-ENGINE-5773).
+	listed := makeWorld(true, true)
+	if err := listed.ReplaceGroundSacks(excess[:17]); err != nil {
+		t.Fatal(err)
+	}
+	listed.InsertSackRuntimeIDs(CellPoint{X: 9, Y: 5}, CellPoint{X: 2, Y: 5})
+	if listed.sessionSackPass(); len(listed.sacks) != 16 || listed.sackAt(9, 5) || !listed.sackAt(1, 5) || !listed.sackAt(2, 5) {
+		t.Fatalf("the pass left %+v, want all but the first sack of the map file", listed.Sacks())
+	}
 	// The Russian server's limit is an eighth of that outside cooperative play
 	// (R2-ENGINE-4447).
 	for mode, want := range map[GameType]int{GameCooperative: 16, GameDeathmatch: 2, GameTeamplay: 2, GameArena: 2} {

@@ -57,4 +57,23 @@ func TestScrollOwnerDrivenByTheOneStep(t *testing.T) {
 	if req := in.drive(&o, grab, true, appInput{PrimaryReleased: true}); req != barNone || in.active() {
 		t.Errorf("release: request %v, active %v", req, in.active())
 	}
+
+	// A page step let go beside the bar keeps its direction: the other side of
+	// the thumb answers only after a release over the bar.
+	in, o = scrollBarInput{}, newOwner()
+	above, below := image.Pt(10, thumb.Min.Y-5), image.Pt(10, 170)
+	for i, step := range []struct {
+		press, release image.Point
+		want           barRequest
+	}{
+		{below, image.Pt(300, 100), barPageDown},
+		{above, image.Pt(300, 100), barNone},
+		{above, above, barNone},
+		{above, above, barPageUp},
+	} {
+		if req := in.drive(&o, step.press, true, appInput{PrimaryPressed: true}); req != step.want {
+			t.Errorf("track press %d: request %v, want %v", i, req, step.want)
+		}
+		in.drive(&o, step.release, true, appInput{PrimaryReleased: true})
+	}
 }

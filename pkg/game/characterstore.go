@@ -185,6 +185,17 @@ func renameNumber(digits string) uint8 {
 	return uint8(n)
 }
 
+// clanNumber splits a typed clan at its mark: the clan, and the number asked
+// for, nil without a mark (R2-SESSION-670, R2-ENGINE-5860).
+func clanNumber(typed string) (string, *uint8) {
+	clan, digits, marked := strings.Cut(typed, ui.RenameNumberMark)
+	if !marked {
+		return clan, nil
+	}
+	n := renameNumber(digits)
+	return clan, &n
+}
+
 // secondCharacterRecord is the .a2c file's E statistics, counts, money, spells and
 // skill experience over the loaded document; with items, D and F are the worn and
 // carried records and A +0x2f is the server's 4; every other section and
@@ -203,8 +214,16 @@ func secondCharacterRecord(f *FrontEnd, c storedCharacter, at int) ([]byte, erro
 		if unit < 0 {
 			return nil, fmt.Errorf("no start unit row for the generated character")
 		}
-		a := a2c.A{ID0: 1, ID1: uint32(at), ListKey: a2c.ListKeyAny, Name: []byte(c.result.Name), Unit: byte(unit) << 6}
+		name, clan, _ := strings.Cut(c.result.Name, ui.ClanSeparator)
+		clan, number := clanNumber(clan)
+		if clan != "" {
+			name += ui.ClanSeparator + clan
+		}
+		a := a2c.A{ID0: 1, ID1: uint32(at), ListKey: a2c.ListKeyAny, Name: []byte(name), Unit: byte(unit) << 6}
 		a.Rest[0], a.Rest[1], a.Rest[2] = uint8(f.generatedFace(c.result)), skillSlot(c.result), newSecondCharacter
+		if number != nil {
+			a.Rest[3] = *number
+		}
 		worn, _, err := secondRecords(f.generatedItems(c.result))
 		if err != nil {
 			return nil, err
@@ -620,11 +639,8 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 		if limit, runes := f.Base().Profile.RenameLimit, []rune(typed); limit > 0 && len(runes) > limit {
 			typed = string(runes[:limit])
 		}
-		clan, digits, marked := strings.Cut(typed, ui.RenameNumberMark)
-		if marked {
-			n := renameNumber(digits)
-			c.number = &n
-		}
+		var clan string
+		clan, c.number = clanNumber(typed)
 		first, held, _ := strings.Cut(c.result.Name, ui.ClanSeparator)
 		if clan != asciiLabel([]byte(held), selector) {
 			if held, err = encodeSaveLabel(clan, selector); err != nil {

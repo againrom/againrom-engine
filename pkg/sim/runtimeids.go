@@ -369,13 +369,18 @@ func (w *World) InsertActorRuntimeIDs(ids []EntityID) {
 }
 
 // InsertSackRuntimeIDs allocates in creation order after the actors. A repeat
-// adds to the first Sack at that cell (ITEM-295). Extra Sacks follow in cell order.
+// adds to the first Sack at that cell (ITEM-295). Extra Sacks follow in cell
+// order. The session pass walks the Sacks in this order (R2-ENGINE-5773).
 func (w *World) InsertSackRuntimeIDs(order ...CellPoint) {
-	marks := w.runtimeIDMarks()
+	marks, laid := w.runtimeIDMarks(), w.lastSackLaid()
 	insert := func(i int) {
 		if s := &w.sacks[i]; s.ObjectID == 0 && s.runtimeID == 0 {
 			s.runtimeID = marks.LowestClear()
 			marks.Mark(s.runtimeID)
+			if w.runsSackPass() && s.laid == 0 {
+				laid++
+				s.laid = laid
+			}
 		}
 	}
 	for _, cell := range order {

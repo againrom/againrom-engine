@@ -701,6 +701,7 @@ func (p missionPorts) bindSeams(mw *mapWorld, v *ui.Viewer) ui.MapTick {
 	p.audio.wireEffects(mw, v)
 	// A session's map has the QUESTS card on W and the names' key.
 	v.SetQuestCardMode(mw.mission.session())
+	v.SetNetworkMessages(mw.mission.session())
 	v.SetMessageRestart(p.gameFiles().messageRestart)
 	v.SetAutocastSink(mw.setAutocast)
 	v.SetWeaponSwapSink(mw.swapWeapons)

@@ -31,7 +31,7 @@ func (w *World) arenaRoundPass() {
 func (w *World) endArenaRound(reason RoundEndReason) {
 	end := RoundEnd{Reason: reason, Scores: w.PlayerScores()}
 	for _, player := range w.HumanOwners() {
-		w.score.Points[player] = 0
+		w.score.set(player, 0)
 	}
 	w.score.RoundStart = w.tick
 	for i := range w.entities {

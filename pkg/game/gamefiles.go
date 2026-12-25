@@ -12,6 +12,7 @@ import (
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/formats/databin"
+	"againrom/pkg/locale"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
@@ -108,6 +109,9 @@ type gameFiles struct {
 	// line restarts its clock (R2-ENGINE-5523); the first game's restarts for
 	// one line only (MISSION-MSGLINE-057).
 	messageRestart bool
+	// refusedText are the characters a save's name and a sum of gold do not
+	// take in an install's language (R2-ENGINE-5964, R2-ENGINE-5550).
+	refusedText func(locale.Locale) string
 	// numberedPlayers: a session gives each player a number apart from his
 	// slot, and his colour follows it (R2-ENGINE-5673); the first game's
 	// follows the slot (PAL-SHADE-013).
@@ -286,6 +290,7 @@ var firstGameFiles = gameFiles{
 	sessionHeroLabels:      false,
 	mapShop:                firstMapShop,
 	messageRestart:         false,
+	refusedText:            func(locale.Locale) string { return "" },
 	spreadFullFirstLine:    false,
 	arrowLightsByPage:      false,
 	fallenAirPassed:        false,
@@ -416,6 +421,7 @@ var secondGameFiles = gameFiles{
 	sessionHeroLabels:    true,
 	mapShop:              secondMapShop,
 	messageRestart:       true,
+	refusedText:          func(l locale.Locale) string { return l.SecondRefusedText },
 	numberedPlayers:      true,
 	// The starting rows' server ids give key 21 (R2-ENGINE-072).
 	humanSpeakers: true,

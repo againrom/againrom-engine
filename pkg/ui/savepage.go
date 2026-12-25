@@ -249,7 +249,9 @@ type SavePage struct {
 	// row 0, and asks before an overwrite only where the page's row says so.
 	NameBox   image.Rectangle
 	NameLimit int
-	EmptySlot string
+	// RefusedText are the characters the name does not take.
+	RefusedText string
+	EmptySlot   string
 	// EmptyInk draws the Empty Slot row in this colour; zero keeps the list's.
 	EmptyInk color.RGBA
 	Hidden   []string

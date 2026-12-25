@@ -35,7 +35,8 @@ type Sack struct {
 	// kept: the session pass leaves the sack, the original's +0x44 (keepSack).
 	kept bool
 	// laid is the sack's place in the order the session pass walks, later
-	// sacks higher; 0 is a sack of the map's own (R2-ENGINE-5773).
+	// sacks higher; the map's own stand first, in the order of the map file
+	// (R2-ENGINE-5773). 0 is a sack of a map without the pass.
 	laid uint32
 }
 

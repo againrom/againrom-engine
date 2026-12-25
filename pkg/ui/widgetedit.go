@@ -164,6 +164,15 @@ func (c *caretBlink) tick(now time.Time) {
 	}
 }
 
+// step is tick for a field that takes in's keys.
+func (c *caretBlink) step(now time.Time, in appInput) {
+	if editsText(in) {
+		c.reset(now)
+		return
+	}
+	c.tick(now)
+}
+
 // reset shows the caret and restarts the interval.
 func (c *caretBlink) reset(now time.Time) { c.off, c.last = false, now }
 

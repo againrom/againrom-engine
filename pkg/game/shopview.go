@@ -850,6 +850,10 @@ func (t *shopController) ShopClick(c ui.ShopControl) ui.TownAction {
 		return ui.TownAction{}
 	}
 	pick := c.Kind == ui.ShopControlTableCell && !t.shopBook
+	// The merchant speaks of a clicked ware as of a dropped one (R2-ENGINE-6084).
+	previous := t.speechTableRelease
+	t.speechTableRelease = c.Kind == ui.ShopControlShelfCell
+	defer func() { t.speechTableRelease = previous }()
 	return t.shopTableSounds(pick, c.Kind == ui.ShopControlDoll, func() ui.TownAction { return t.shopClick(c) })
 }
 

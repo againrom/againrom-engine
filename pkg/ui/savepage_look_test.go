@@ -106,6 +106,48 @@ func TestSavePageHeadingIsGoldWhileTheListHasTheFocus(t *testing.T) {
 	}
 }
 
+// A press on the save that is already chosen puts its title back over a typed
+// one, so Ok writes the file the field names. On the Empty Slot the typed
+// title stays.
+func TestAPressOnTheChosenSaveGivesItsTitleBack(t *testing.T) {
+	for _, row := range []struct {
+		row  int
+		want string
+	}{{1, "Alpha"}, {0, "Beta"}} {
+		a := lookApp(t, &pageSeamsFake{entries: []SaveEntry{{Name: "game0000.sav", Label: "Alpha"}, {Name: "game0001.sav", Label: "Beta"}}})
+		v := a.flow.saveScreen.view()
+		x, y, _ := a.nativeFrameToWindow(a.pageListBox(v).Row(row.row).Min.Add(image.Pt(10, 5)))
+		press := func() {
+			a.stepPage(v, appInput{CursorX: x, CursorY: y, PrimaryPressed: true, Viewer: Input{PrimaryDown: true}})
+			a.stepPage(v, appInput{CursorX: x, CursorY: y, PrimaryReleased: true})
+		}
+		press()
+		*v.nameField() = "Beta"
+		press()
+		if got := *v.nameField(); got != row.want || v.list.Selection() != row.row {
+			t.Errorf("row %d pressed again: the field reads %q with row %d chosen, want %q", row.row, got, v.list.Selection(), row.want)
+		}
+		// The list has the focus now: the name shows its caret again once a
+		// letter is typed, and keeps it at Home.
+		caret := func() (shown bool) {
+			for _, c := range recordWidgets(t, func() { _, _ = a.composeSaveScreen() }) {
+				if c.kind == widgetEdit && c.rect == v.page.NameBox {
+					shown = c.state.(editField).Focus
+				}
+			}
+			return shown
+		}
+		if caret() {
+			t.Error("the name line shows a caret while the list has the focus")
+		}
+		for _, in := range []appInput{{CursorX: x, CursorY: y, Typed: "A"}, {CursorX: x, CursorY: y, Home: true}} {
+			if a.stepPage(v, in); !caret() {
+				t.Errorf("no caret in the name line after %q, Home %v", in.Typed, in.Home)
+			}
+		}
+	}
+}
+
 func TestSavePageRowDetailAndNameHintAreHoverCaptions(t *testing.T) {
 	fake := &pageSeamsFake{entries: []SaveEntry{{Name: "game0000.sav", Label: "Alpha", Detail: "Alpha  01.02.2003  04:05:06"}}}
 	a := lookApp(t, fake)

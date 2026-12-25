@@ -67,16 +67,20 @@ func TestSecondShopTableRequestsItemSpeech(t *testing.T) {
 					return tc.raw[len(draws)-1]
 				}
 				s.sound, s.draws = runtimeTownAudio{rt}, runtimeTownDraws{rt}
-				s.ShopClick(ui.ShopControl{Kind: ui.ShopControlShelfCell})
 				s.ShopDrag(ui.ShopControl{Kind: ui.ShopControlShelfCell}, ui.ShopControl{Kind: ui.ShopControlPackCell})
 				if len(draws) != 0 || len(recorder.samples) != 0 {
-					t.Fatal("a stock click or a release over the bag requested table speech")
+					t.Fatal("a release over the bag requested table speech")
 				}
 				c.shop.table = nil
 				c.shop.shelves[0] = []ShopItem{item}
-				s.ShopDrag(ui.ShopControl{Kind: ui.ShopControlShelfCell}, ui.ShopControl{Kind: ui.ShopControlTableCell})
+				// A click on the shelf is answered as the drop on the table is.
+				if townID == 1 {
+					s.ShopClick(ui.ShopControl{Kind: ui.ShopControlShelfCell})
+				} else {
+					s.ShopDrag(ui.ShopControl{Kind: ui.ShopControlShelfCell}, ui.ShopControl{Kind: ui.ShopControlTableCell})
+				}
 				if len(c.shop.Table()) != 1 {
-					t.Fatal("fixture did not release a shelf item onto the table")
+					t.Fatal("fixture did not bring a shelf item onto the table")
 				}
 				if s.speechTableRelease {
 					t.Fatal("release context survived the gesture")

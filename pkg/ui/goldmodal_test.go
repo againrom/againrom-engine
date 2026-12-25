@@ -411,6 +411,12 @@ func TestPurseEditorBlocksMessageClearAndMapKeys(t *testing.T) {
 	if len(v.sel) != 1 || v.sel[0] != 5 {
 		t.Fatalf("selection moved to %v", v.sel)
 	}
+	v.SetRefusedText("~")
+	v.blink.off = true
+	g.key(appInput{Typed: "~2"})
+	if got, _ := a.HeadlessGold(); got.Text != "12" || !v.blink.on() {
+		t.Fatalf("text %q, caret shown %v after a refused character and a digit, want 12 and a caret", got.Text, v.blink.on())
+	}
 	g.key(appInput{Escape: true})
 	g.key(appInput{ClearMessages: true})
 	if len(v.MessageLines()) != 0 {

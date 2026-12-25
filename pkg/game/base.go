@@ -3,6 +3,7 @@ package game
 import (
 	"againrom/pkg/base"
 	"againrom/pkg/data"
+	"againrom/pkg/locale"
 	"againrom/pkg/ui"
 )
 
@@ -56,6 +57,12 @@ func baseHeroSpread(p base.Profile) data.Spread {
 		return data.Spread{Body: s[0], Reaction: s[1], Mind: s[2], Spirit: s[3]}
 	}
 	return PartySpread()
+}
+
+// refusedText are the characters the install's text fields do not take.
+func (in *InstallResources) refusedText() string {
+	p := in.profile()
+	return filesOf(p.GameOf()).refusedText(locale.OfEntry(p.Language))
 }
 
 // profile is the profile the install was detected as; no install is the zero

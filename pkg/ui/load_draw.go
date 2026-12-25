@@ -270,8 +270,10 @@ func (a *App) paintPage(v pageView) (*savePaint, error) {
 			if face != nil {
 				textH = face.Height()
 			}
-			field := editField{Rect: r, TextH: textH, Focus: v.hasKeys(c), Phase: a.blink.on()}
-			if field.Focus {
+			field := editField{Rect: r, TextH: textH, Focus: e.focus == c, Phase: a.blink.on()}
+			// A field without the focus still hears letters, but shows no caret
+			// (MENU-126, R2-ENGINE-5964).
+			if v.hasKeys(c) {
 				caret := min(e.caret, len(runes))
 				start = a.fieldStart(e, runes, caret, r.Dx(), measure)
 				field.Caret = measure(string(runes[start:caret]))

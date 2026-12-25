@@ -256,6 +256,17 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] When a group picks its enemies, a unit takes, of enemies equally near, the one it has to turn least for, as in the original and in the second game. Before 0.178 the way it faced did not count, and that release did not say so.
 - [BASE] In a town save of an earlier version a kill of a party member is worth what his experience gives, from the first load on.
 - [BASE] A town save of an earlier version whose units had numbers too large for the original game is put right by the next save in town.
+- [BASE] On the Save page a press on the save that is already chosen puts its name back into the name line, as in the original. Before, a name typed there stayed, and Save could write over another save than the one you pressed.
+- [ROM2] In the arena, the deathmatch and teamplay, players with equal points keep the order they had, as in the original: who led before stays above. Before, the player with the lower number came first.
+- [ROM2] A new character of a network game with a colon and a number from 1 to 16 after the clan, such as Oak:7, now asks for that player number and its colour, as in the original. Before, the number stayed in the name and only Rename took it.
+- [ROM2] The merchant may now say a word about a ware also when you click it from the shelf onto the counter, as in the original. Before, he spoke only when you dragged it there.
+- [BASE] A network game keeps up to 38 lines of messages on the screen, in the small letters and below the score panel, as in the original. Before, it kept 22, and older lines of a busy talk were gone early.
+- [BASE] The experience that Alt+U lists for the enemies of a mission is now what they are worth when killed, as in the original. Before, a mission from a save counted a hundred times too much for people, and in the first game a new mission counted nothing.
+- [ROM2] When too many sacks lie on a network map, the map's own now go in the order the map file lists them, as in the original. Before, the sacks nearest the upper edge went first.
+- [BASE] A page step on a scroll bar's track keeps its direction when the button is let go beside the bar, as in the original: the other side of the track answers again after a release over the bar.
+- [BASE] The name line of the save page shows its caret only while it has the focus, as in the original: a pointer over the list takes it away, and a typed letter brings it back. The letter still goes into the name.
+- [ROM2] The Russian game takes no tilde in the name of a save and in a sum of gold, as the original: 1~2 gives 12 coins, where only 1 was dropped before.
+- [BASE] The caret of a text line shows at once when a letter or an editing key is pressed, as in the original. Before, it kept blinking on its own time.
 
 ### For map makers and modders
 

@@ -58,6 +58,12 @@ func TestGameFieldsUseSharedTextModel(t *testing.T) {
 		if s.request.Label != "абЯ" || s.caret != 3 || s.selFrom != s.selTo {
 			t.Fatal("part selection", s.request.Label, s.caret, s.selFrom, s.selTo)
 		}
+		s.page.RefusedText = "~"
+		s.edit(appInput{Typed: "~"})
+		if s.edit(appInput{Typed: "~B~"}); s.request.Label != "абЯB" {
+			t.Fatal("refused character", s.request.Label)
+		}
+		s.edit(appInput{Backspace: true})
 		s.edit(appInput{SelectText: true})
 		s.edit(appInput{Typed: "\n"})
 		if len([]rune(s.request.Label)) != 0 || s.selectedText {

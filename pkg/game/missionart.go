@@ -36,6 +36,7 @@ type viewerArt struct {
 	sackBoundaries []*terrain.StaticFrame
 	missionTip     ui.MissionTipDress
 	minimapPaint   *ui.MinimapPaint
+	refusedText    string
 }
 
 // artScope is what differs between viewers; the zero value is a mission
@@ -66,7 +67,7 @@ func (s viewerArtSource) resolve() viewerArt {
 		art.words, art.dialogFrame = s.in.Words, s.pr.gameMenuArt(s.in)
 	}
 	art.minimapPaint = missionMinimapPaint(s.in, !s.scope.noLookup)
-	art.font = s.in.Font.Value()
+	art.font, art.refusedText = s.in.Font.Value(), s.in.refusedText()
 	art.cardFont = s.in.pickFont(fontPick{s.scope.cardRole, fontInstall}, nil)
 	art.labelFont = s.in.unitLabelFont()
 	art.attackPointer = s.in.AttackPointer.Value()
@@ -104,6 +105,7 @@ func (a viewerArt) apply(v *ui.Viewer) {
 		v.SetDialogFrame(a.dialogFrame)
 	}
 	v.SetFont(a.font)
+	v.SetRefusedText(a.refusedText)
 	v.SetCardFont(a.cardFont)
 	v.SetLabelFont(a.labelFont)
 	v.ShowReadout(false)

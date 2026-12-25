@@ -258,26 +258,49 @@ type scrollBarInput struct {
 	drag   bool
 	away   bool
 	repeat chargenRepeat
+	// latch is the first page step's direction. The other one does nothing
+	// until a release over the bar or of the thumb.
+	latch barRequest
 }
+
+// latched is req, or nothing for a page step against the latch.
+func (s *scrollBarInput) latched(req barRequest) barRequest {
+	if req != barPageUp && req != barPageDown {
+		return req
+	}
+	if s.latch == barNone {
+		s.latch = req
+	}
+	if s.latch != req {
+		return barNone
+	}
+	return req
+}
+
+// drop ends the gesture and keeps the latch.
+func (s *scrollBarInput) drop() { *s = scrollBarInput{latch: s.latch} }
 
 // step runs one tick of the bar's input and returns the request it makes.
 func (s *scrollBarInput) step(b vScrollBar, p image.Point, ok bool, in appInput) (barRequest, int) {
 	down := in.Viewer.PrimaryDown && !in.PrimaryReleased
 	if in.PrimaryPressed || s.away && down && ok && b.parts().holds(barBodyPart, p) {
-		s.reset()
+		s.drop()
 		if !ok {
 			return barNone, 0
 		}
 		req, grab := b.press(p)
 		s.held, s.drag = req, grab
 		s.repeat.tick(in)
-		return req, 0
+		return s.latched(req), 0
+	}
+	if !down && (s.active() || in.PrimaryReleased) && (s.drag || ok && b.parts().holds(barBodyPart, p)) {
+		s.latch = barNone
 	}
 	if !s.active() {
 		return barNone, 0
 	}
 	if !down {
-		s.reset()
+		s.drop()
 		return barNone, 0
 	}
 	if s.held != barNone {
@@ -286,7 +309,7 @@ func (s *scrollBarInput) step(b vScrollBar, p image.Point, ok bool, in appInput)
 		}
 		req, grab := b.press(p)
 		if req == s.held && !grab {
-			return req, 0
+			return s.latched(req), 0
 		}
 		if !grab || s.held != barPageUp && s.held != barPageDown {
 			return barNone, 0

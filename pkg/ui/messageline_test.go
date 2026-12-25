@@ -106,6 +106,23 @@ func TestMessageCapacityIsHalfTheLinesTheViewHolds(t *testing.T) {
 			t.Errorf("view %d high: capacity %d, want %d", tc.viewH, got, tc.want)
 		}
 	}
+	// A network game counts in font 2, 10 high, and starts lower.
+	small := shippedShapeFont()
+	for i := range small.Glyphs {
+		small.Glyphs[i].Height, small.Glyphs[i].Pixels = 10, small.Glyphs[i].Pixels[:16*10]
+	}
+	for _, tc := range []struct{ screenH, want int }{{480, 14}, {600, 24}, {768, 38}} {
+		v := messageViewerSized(t, 864, tc.screenH, f)
+		v.SetCardFont(small)
+		v.SetNetworkMessages(true)
+		for range 100 {
+			v.PostMessage("A", MessageWhite, 3*time.Second)
+		}
+		_, at, draws, _ := v.MessageLog()
+		if len(draws) != tc.want || at != image.Pt(0, 220) || draws[1].Pen != image.Pt(0, 232) {
+			t.Errorf("network screen %d high: %d lines at %v, want %d at (0,220)", tc.screenH, len(draws), at, tc.want)
+		}
+	}
 }
 
 // A post appends at the bottom, and past the capacity the oldest lines go.

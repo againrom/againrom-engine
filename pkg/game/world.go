@@ -1534,10 +1534,6 @@ func originalPanelActor(playerCharacter bool, typeID int32, xpValue int32) ui.Or
 	return actor
 }
 
-func originalHumanPanelXPValue(skillXP [data.SkillSlots]int32) int32 {
-	return sim.HumanExperienceValue(skillXP)
-}
-
 // canonicalizePartyAppearance re-derives every party member's DRAWN BODY from
 // the equipment his entity actually holds, and loads that body's art, before
 // partyArt below reads the two fields it keys the bundle on.

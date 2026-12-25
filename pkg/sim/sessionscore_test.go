@@ -207,7 +207,13 @@ func TestSessionScoreByGameType(t *testing.T) {
 	w, back = secondWorld(t, 1, Bounds{Width: 16, Height: 16}, nil), secondWorld(t, 1, Bounds{Width: 16, Height: 16}, nil)
 	bare := w.Hash()
 	w.score = sessionScore{Teams: [2]int32{0, 5}, RoundStart: 60}
-	w.score.Points[host], w.score.Points[foe] = 7, -2
+	// The host draws level with the foe and stays behind him, also in a save.
+	w.score.set(foe, 7)
+	w.score.set(ally, -2)
+	w.score.set(host, 7)
+	if ranks := w.score.ranks(); ranks[0] != foe || ranks[1] != host || ranks[len(ranks)-1] != ally {
+		t.Errorf("the rows stand as %v, want %d, %d and %d last", ranks, foe, host, ally)
+	}
 	w.score.Ready[ally] = true
 	w.score.Runes[1] = runeState{Laid: true, Held: true, Carrier: 3, Loose: 9}
 	b, err := w.MarshalBinary()

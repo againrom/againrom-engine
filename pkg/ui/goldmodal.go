@@ -628,7 +628,7 @@ func (v *Viewer) packCellTap(idx int) {
 // Alt+Backspace is a system key message that reaches no GUI child (MENU-082).
 func (a *App) stepGoldModal(v *Viewer, in appInput) appInput {
 	v.stepGold(goldKeys{
-		Typed: in.Typed, Backspace: in.Backspace && !in.Viewer.Alt, Delete: in.Delete, Home: in.Home, End: in.End,
+		Typed: typedWithout(in.Typed, v.refusedText), Backspace: in.Backspace && !in.Viewer.Alt, Delete: in.Delete, Home: in.Home, End: in.End,
 		Left: in.Left, Right: in.Right, Shift: in.ShiftHeld || in.Viewer.Shift,
 	}, in)
 	if !in.Unfocused {

@@ -1404,7 +1404,7 @@ func (a *App) step(in appInput, now time.Time) (exit bool) {
 		}
 	}
 	in.PrimaryDouble = a.clicks.observe(in, now)
-	a.blink.tick(now)
+	a.blink.step(now, in)
 	a.validateDialoguePointer(in)
 	a.validateWidgetLatches(in)
 	defer func(screen Screen, page gameMenuPage) {
@@ -1642,7 +1642,7 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		if a.flow.noticeOpen() {
 			viewer.cancelGold()
 		} else {
-			viewer.blink.tick(now)
+			viewer.blink.step(now, in)
 			in = a.stepGoldModal(viewer, in)
 		}
 	}

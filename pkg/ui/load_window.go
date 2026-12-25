@@ -426,10 +426,17 @@ func (a *App) stepPage(v pageView, in appInput) {
 		a.walkPage(v, by)
 		return
 	}
-	before := l.Selection()
+	before, pressed := l.Selection(), false
 	defer func() {
 		now, ok := f.openPage()
-		if ok && role.named && rules.moved != nil && f.screen == role.shownOn && now.list.Selection() != before {
+		if !ok || !role.named || rules.moved == nil || f.screen != role.shownOn {
+			return
+		}
+		// A press on the chosen save gives its title back too: Ok looks for the
+		// title first (MENU-602, R2-ENGINE-5961). The Empty Slot has none, and
+		// the typed one stays (DIV-7451).
+		_, _, save := now.selected()
+		if now.list.Selection() != before || pressed && save {
 			rules.moved(now)
 		}
 	}()
@@ -448,7 +455,11 @@ func (a *App) stepPage(v pageView, in appInput) {
 			return
 		}
 		f.editText(v, in)
-		if pageListKeyed(in) {
+		keyed := in
+		if v.named() { // Home and End are the name line's (MENU-602)
+			keyed.Home, keyed.End = false, false
+		}
+		if pageListKeyed(keyed) {
 			v.ui.rowPressed = false
 			v.takeFocus(saveListControl)
 		}
@@ -532,6 +543,7 @@ func (a *App) stepPage(v pageView, in appInput) {
 			if took, second = rules.pick(v.ui, l, onRow, rowOK, row, in.PrimaryDouble && !role.pressOnly); second {
 				return
 			}
+			pressed = rowOK
 		} else {
 			v.ui.rowPressed = false
 		}

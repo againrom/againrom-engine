@@ -26,6 +26,41 @@ type sessionScore struct {
 	Ready      [scriptprofile.MaxPlayers]bool
 	Runes      [2]runeState
 	RoundStart uint64
+	// Order is the row order: at each rank its player's number less the rank,
+	// so a score that never moved a row has none.
+	Order [scriptprofile.MaxPlayers]int8
+}
+
+// ranks are the players by their rows, the first row first.
+func (s *sessionScore) ranks() []uint32 {
+	out := make([]uint32, len(s.Order))
+	for rank, d := range s.Order {
+		out[rank] = uint32(rank + int(d))
+	}
+	return out
+}
+
+// ranked reports an order that holds each player once.
+func (s *sessionScore) ranked() bool {
+	var seen [scriptprofile.MaxPlayers]bool
+	for _, p := range s.ranks() {
+		if p >= uint32(len(seen)) || seen[p] {
+			return false
+		}
+		seen[p] = true
+	}
+	return true
+}
+
+// set stores player's points and sorts the rows, the higher points first;
+// equal ones keep their order (R2-ENGINE-5761).
+func (s *sessionScore) set(player uint32, points int32) {
+	s.Points[player] = points
+	ranks := s.ranks()
+	slices.SortStableFunc(ranks, func(a, b uint32) int { return cmp.Compare(s.Points[b], s.Points[a]) })
+	for rank, p := range ranks {
+		s.Order[rank] = int8(int(p) - rank)
+	}
 }
 
 // PlayerScore is one row of a session's score; Team is 0 or 1 and has a meaning
@@ -43,15 +78,16 @@ func (w *World) KeepsScore() bool {
 }
 
 // PlayerScores is every human player of the session and every other player
-// with points, the higher points first and equal ones by roster number.
+// with points, the higher points first and equal ones in the order they had.
+// The sort is for a save older than the order, which holds none.
 func (w *World) PlayerScores() []PlayerScore {
 	if !w.KeepsScore() {
 		return nil
 	}
 	humans := w.HumanOwners()
 	var out []PlayerScore
-	for player, points := range w.score.Points {
-		if p := uint32(player); points != 0 && !w.PlayerLeft(p) || slices.Contains(humans, p) {
+	for _, p := range w.score.ranks() {
+		if points := w.score.Points[p]; points != 0 && !w.PlayerLeft(p) || slices.Contains(humans, p) {
 			out = append(out, PlayerScore{Player: p, Points: points, Team: w.team(p)})
 		}
 	}
@@ -67,13 +103,13 @@ func (w *World) TeamScore(team int) int32 { return w.score.Teams[team] }
 // joins a session that keeps a score (R2-ENGINE-5760, R2-SESSION-517).
 func (w *World) StartPoints(player uint32, points int32) {
 	if w.KeepsScore() && player < uint32(len(w.score.Points)) {
-		w.score.Points[player] = points
+		w.score.set(player, points)
 	}
 }
 
 func (w *World) addPoints(player uint32, points int32) {
 	if player < uint32(len(w.score.Points)) {
-		w.score.Points[player] += points
+		w.score.set(player, w.score.Points[player]+points)
 	}
 }
 
@@ -130,8 +166,12 @@ func (w *World) appendScore(b []byte) []byte {
 		return b
 	}
 	ws := beginWrapper(b)
-	// A value of a fixed size always encodes.
+	// A value of a fixed size always encodes. The order comes last and is left
+	// out while no row has moved, as in a save older than it.
 	b, _ = binary.Append(b, binary.LittleEndian, &w.score)
+	if w.score.Order == (sessionScore{}).Order {
+		b = b[:len(b)-len(w.score.Order)]
+	}
 	return endWrapper(b, ws, scoreFormVersion)
 }
 
@@ -142,7 +182,11 @@ func (w *World) unmarshalScore(data []byte, proof formProof) error {
 		return fail()
 	}
 	next, score := *w, sessionScore{}
-	if n, err := binary.Decode(env.section(), binary.LittleEndian, &score); err != nil || n != len(env.section()) {
+	held := env.section()
+	if len(held) == binary.Size(&score)-len(score.Order) {
+		held = append(slices.Clone(held), make([]byte, len(score.Order))...)
+	}
+	if n, err := binary.Decode(held, binary.LittleEndian, &score); err != nil || n != len(held) || !score.ranked() {
 		return fail()
 	}
 	if err := next.unmarshalForm(env.base(), proof); err != nil {

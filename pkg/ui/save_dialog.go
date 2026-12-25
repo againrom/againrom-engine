@@ -177,6 +177,9 @@ func (v pageView) pick() {
 func (v pageView) typeText(in appInput, width func(string) int) {
 	keys := textInputKeys(in)
 	keys.Shift = in.ShiftHeld
+	if v.editField() == v.nameField() {
+		keys.Typed = typedWithout(keys.Typed, v.page.RefusedText)
+	}
 	v.applyText(keys, width)
 }
 

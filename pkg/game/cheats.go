@@ -339,44 +339,24 @@ func unitStatisticsLines(rows []unitStatRow) []string {
 	return lines
 }
 
-// chatStatistics is a game's row of the unit statistics: the experience of a
-// unit that carries no record, nil for none, and whether the empty rows show
-// as one blank row (R2-ENGINE-5260).
-type chatStatistics struct {
-	recordless func(sim.Entity) uint64
-	oneBlank   bool
-}
-
-// secondRecordlessXP is the second game's: a human's from its skills, any
-// other's its value.
-func secondRecordlessXP(e sim.Entity) uint64 {
-	if e.TypeID >= 0 && e.TypeID < 0x1a {
-		return uint64(max(0, originalHumanPanelXPValue(e.SkillXP)))
-	}
-	return uint64(max(0, e.XPValue))
-}
-
+// cheatUnitStatistics prints the units hostile to the local player with the
+// experience a kill of each is worth, for a human a hundredth of his skill
+// experience (AI-1452, R2-ENGINE-5551).
 func (mw *mapWorld) cheatUnitStatistics() {
 	var rows []unitStatRow
-	stats, relations := mw.chatGame().statistics, mw.world.Relations()
+	oneBlank, relations := mw.chatGame().oneBlankRow, mw.world.Relations()
 	for _, e := range mw.world.Entities() {
 		if !relations.Hostile(mw.localSlot, e.Owner) {
 			continue
 		}
-		var xp uint64
-		if e.ActorLoad.Source.Class != 0 {
-			xp = uint64(e.SourceNow().Experience)
-		} else if stats.recordless != nil {
-			xp = stats.recordless(e)
-		}
-		row := unitStatRow{kind: e.Class, humanoid: e.Humanoid, xp: xp}
+		row := unitStatRow{kind: e.Class, humanoid: e.Humanoid, xp: uint64(max(0, e.ExperienceValue()))}
 		if !e.Humanoid {
 			row.name = mw.shownName(e.ID)
 		}
 		rows = append(rows, row)
 	}
 	for i, line := range unitStatisticsLines(rows) {
-		if stats.oneBlank && line == "" {
+		if oneBlank && line == "" {
 			if i > 0 {
 				continue
 			}

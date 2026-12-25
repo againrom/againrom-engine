@@ -593,7 +593,8 @@ var secondFormHolders = []savedFormHolder{
 	// times quantity.
 	{class: "Human", field: "Inventory20", site: holderPresentValue, value: secondBagWeight},
 	{field: "T0E", site: holderRecords, records: secondItemWords},
-	// R2-SESSION-322: a town file's selection holds the hero's +4.
+	// R2-SESSION-322: a town file's selection holds a unit's +4, the hero's
+	// own in ten of the eleven files read.
 	{field: "Selection", site: holderRecords, records: secondTownSelection},
 }
 
