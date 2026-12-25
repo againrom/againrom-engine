@@ -320,7 +320,9 @@ func (e *MapEditor) modChoiceValue(f InspectionField, value string) (string, err
 func (e *MapEditor) fieldChoice(f InspectionField, value string) (int, error) {
 	k := slices.IndexFunc(f.Choices, func(c InspectionChoice) bool { return strconv.FormatInt(c.Value, 10) == strings.TrimSpace(value) })
 	if k < 0 {
-		k = slices.IndexFunc(f.Choices, func(c InspectionChoice) bool { return c.Label == value || e.mcpDisplay(c.Label) == value })
+		k = slices.IndexFunc(f.Choices, func(c InspectionChoice) bool {
+			return c.Label == value || e.mcpDisplay(c.Label) == value || c.Also != "" && c.Also == value
+		})
 	}
 	if k >= 0 && slices.Contains(f.Shut, f.Choices[k].Value) {
 		return k, words.Refuse("editor.refusal.choice_field_shut", value, f.Key, e.mcpDisplay(f.Choices[k].Label))

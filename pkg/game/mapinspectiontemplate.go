@@ -75,7 +75,7 @@ func newRosterStructure(m *mapedit.Editor, cell image.Point, kind int64) (int, e
 		return -1, err
 	}
 	x, y := cellWords(cell, newSackFraction, newSackFraction)
-	rec, err := m.NewStructureRecord(x, y, uint32(kind), 1)
+	rec, err := m.NewStructureRecord(x, y, uint32(kind), uint16(newRecordOwner(view, ui.KindStructure)))
 	if err != nil {
 		return -1, err
 	}
@@ -97,12 +97,16 @@ func (s *mapInspectionEdits) matchingTemplate(m *mapedit.Editor, k mapedit.Kind,
 			if err != nil {
 				return -1, err
 			}
-			return at, m.SetField(k, at, "owner", int64(newUnitOwner(view)))
+			return at, m.SetField(k, at, "owner", int64(newRecordOwner(view, ui.KindUnit)))
 		}
 	case mapedit.KindStructure:
 		for i, o := range view.Objects {
 			if int64(uint8(o.Kind)) == kind {
-				return s.fromTemplate(m, k, i, cell)
+				at, err := s.fromTemplate(m, k, i, cell)
+				if err != nil {
+					return -1, err
+				}
+				return at, m.SetField(k, at, "owner", int64(newRecordOwner(view, ui.KindStructure)))
 			}
 		}
 	}

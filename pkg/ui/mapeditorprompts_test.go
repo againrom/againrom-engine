@@ -34,7 +34,7 @@ func (h *promptsHost) RecordChoices(kind RecordKind, _ int, key string) []Inspec
 	if kind != KindSack || key != "recipeitem" {
 		return nil
 	}
-	return []InspectionChoice{{1, "Item 1: Sword"}, {2, "Item 2: Mace"}}
+	return []InspectionChoice{{Value: 1, Label: "Item 1: Sword"}, {Value: 2, Label: "Item 2: Mace"}}
 }
 
 // promptsEditor is the views editor in language lang at size over a

@@ -239,11 +239,15 @@ func (m homeMark) caption() string {
 // always show. The home line gives way to the marks down to a third of the
 // room, its whole text in its tip; the marks that still have no room become
 // one count at the end, its tip naming each. The buttons of a map of no mod
-// show where both have room; the File menu always has them.
+// stand while the line and a mark keep their least room; the File menu always
+// has them.
 func (e *MapEditor) homeBar(h homeState, width int) popupBar {
 	const pad = 3
 	bar := popupBar{Strip: true, Height: e.barRowHeight() - 2*pad, Inset: homeInset, Pad: pad, GroupGap: homeGroupGap, Gap: homeEntryGap, MaxRows: 1}
 	switchTo := func(i int, caption, tip string, on bool) popupBarEntry {
+		if !h.open {
+			tip = e.word("editor.why.nothing")
+		}
 		return popupBarEntry{Index: i, Caption: caption, Tip: tip, Body: true, On: on && h.open, Disabled: !h.open}
 	}
 	modes := popupBarGroup{Entries: []popupBarEntry{
@@ -260,6 +264,17 @@ func (e *MapEditor) homeBar(h homeState, width int) popupBar {
 		text := e.homeClip(h.state, max(0, free-homeLineLeast))
 		state.Entries = []popupBarEntry{{Index: homeSaveLine, Caption: text, Line: true, Ink: h.stateInk, Tip: h.stateTip}}
 		free -= e.homeWidth(text)
+	}
+	// The buttons of a map of no mod keep their places beside the marks.
+	var buttons []popupBarEntry
+	if h.toMod {
+		for _, b := range []popupBarEntry{{Index: homeAddMod, Caption: e.word("editor.home.add"), Body: true},
+			{Index: homeMakeMod, Caption: e.word("editor.home.make"), Body: true}} {
+			if w := e.homeWidth(b.Caption) + homeEntryGap; free-w >= 2*homeLineLeast {
+				free -= w
+				buttons = append(buttons, b)
+			}
+		}
 	}
 	marks := 0
 	for _, m := range h.marks {
@@ -296,14 +311,7 @@ func (e *MapEditor) homeBar(h homeState, width int) popupBar {
 		b := popupBarEntry{Index: homeMore, Caption: fmt.Sprintf(e.word("editor.marks.more"), len(rest)), Line: true, Ink: h.stateInk, Tip: strings.Join(names, ", ")}
 		state.Entries = append(state.Entries, b)
 	}
-	home := popupBarGroup{Entries: []popupBarEntry{line}}
-	if h.toMod {
-		add := popupBarEntry{Index: homeAddMod, Caption: e.word("editor.home.add"), Body: true}
-		making := popupBarEntry{Index: homeMakeMod, Caption: e.word("editor.home.make"), Body: true}
-		if marks+e.homeWidth(add.Caption)+e.homeWidth(making.Caption)+2*homeEntryGap+homeGroupGap <= free {
-			home.Entries = append(home.Entries, add, making)
-		}
-	}
+	home := popupBarGroup{Entries: append([]popupBarEntry{line}, buttons...)}
 	bar.Groups = []popupBarGroup{modes, home}
 	if len(state.Entries) > 0 {
 		bar.Groups = append(bar.Groups, state)

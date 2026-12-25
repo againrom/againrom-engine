@@ -51,10 +51,10 @@ func (e *MapEditor) addKindOpen(kind RecordKind) bool {
 // triggerChoices are the triggers a new condition pair can go into: a new
 // trigger (-1) first, then each trigger by number and name.
 func (e *MapEditor) triggerChoices() []InspectionChoice {
-	out := []InspectionChoice{{-1, e.word("editor.area.newtrigger")}}
+	out := []InspectionChoice{{Value: -1, Label: e.word("editor.area.newtrigger")}}
 	if e.doc.Script != nil {
 		for i, t := range e.doc.Script.Triggers {
-			out = append(out, InspectionChoice{int64(i), fmt.Sprintf("T%d %s", i+1, t.Name)})
+			out = append(out, InspectionChoice{Value: int64(i), Label: fmt.Sprintf("T%d %s", i+1, t.Name)})
 		}
 	}
 	return out

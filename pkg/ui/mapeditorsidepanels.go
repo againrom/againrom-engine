@@ -1188,7 +1188,7 @@ func (e *MapEditor) treeMembers(c editorCategory) []treeMember {
 		}
 		for _, id := range e.recordsOf(c.filter) {
 			r := e.doc.Records[id]
-			out = append(out, treeMember{text: e.recordSummary(id), key: e.treeKey(fmt.Sprintf("%s #%d", r.Kind, r.Index), r.Label), row: treeRow{of: c.key, member: true, record: id}})
+			out = append(out, treeMember{text: e.recordSummary(id), key: e.treeKey(fmt.Sprintf("%s #%d", r.Kind, r.Index), r.Label, r.Also), row: treeRow{of: c.key, member: true, record: id}})
 		}
 		e.tree.built[c.key] = out
 	case membersScripts:

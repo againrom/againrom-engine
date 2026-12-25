@@ -271,7 +271,7 @@ func (s *mapInspectionEdits) pageFields() []ui.InspectionField {
 	body, _ := x.pageText(s.workspace, s.page)
 	label := x.word("editor.pages.body")
 	if s.page != "" {
-		label = fmt.Sprintf(x.word("editor.pages.bodyof"), s.page)
+		label = s.pageTitle(s.page)
 	}
 	fields := []ui.InspectionField{page, workspaceText("body", label, body)}
 	st := s.row().messages
@@ -282,6 +282,29 @@ func (s *mapInspectionEdits) pageFields() []ui.InspectionField {
 		fields = append(fields, x.pageLine(ui.NoteWarning, "objectivelost", "", s.objectiveNote))
 	}
 	return fields
+}
+
+// pageTitle says in words what page name holds: the briefing, a sub-objective
+// or a message by its number, else its file name after the page's word.
+func (s *mapInspectionEdits) pageTitle(name string) string {
+	x, st := s.inspector, s.row().messages
+	switch name {
+	case titlePage:
+		return x.word("editor.pages.of.title")
+	case st.task, briefingPage:
+		return x.word("editor.pages.of.briefing")
+	case unitNamesPage:
+		return x.word("editor.pages.of.units")
+	case structureNamesPage:
+		return x.word("editor.pages.of.structures")
+	}
+	if n, ok := st.objectiveNumber(name); ok {
+		return fmt.Sprintf(x.word("editor.panel.objective"), n)
+	}
+	if n, ok := st.number(name); ok {
+		return fmt.Sprintf(x.word("editor.pages.of.message"), n)
+	}
+	return fmt.Sprintf(x.word("editor.pages.bodyof"), name)
 }
 
 // pageReaders words who reads a page: the actions whose shown text names

@@ -9,6 +9,7 @@ import (
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mapload"
+	"againrom/pkg/sim"
 	"againrom/pkg/ui"
 	"againrom/pkg/words"
 )
@@ -90,19 +91,49 @@ func (s *mapInspectionEdits) AddUnitIdentity(cell image.Point, value int64) (_ *
 	})
 }
 
-// newUnitOwner is the roster slot a unit added to the map view takes: the
-// map's second (its first when it has one).
-func newUnitOwner(view *alm.Map) uint32 { return uint32(min(2, max(1, len(view.Groups)))) }
+// newRecordOwner is the roster slot a new unit or structure of the map view
+// starts with, until the author chooses another: of the players the human does
+// not play, the one with most of the map's records of kind, the first of them
+// where none has any. The game seats the human at sim.SelfSlot; his party
+// arrives by itself, and a building of his opens the fog round it
+// (TERR-FOG-276). A map with no other player gives the human's slot.
+func newRecordOwner(view *alm.Map, kind ui.RecordKind) uint32 {
+	held := make([]int, len(view.Groups)+1)
+	count := func(slot uint32) {
+		if slot < uint32(len(held)) {
+			held[slot]++
+		}
+	}
+	if kind == ui.KindStructure {
+		for _, o := range view.Objects {
+			count(o.Field0E & 0xffff)
+		}
+	} else {
+		for _, u := range view.Units {
+			count(u.Owner)
+		}
+	}
+	best := 0
+	for slot := 1; slot < len(held); slot++ {
+		if slot != sim.SelfSlot && (best == 0 || held[slot] > held[best]) {
+			best = slot
+		}
+	}
+	if best == 0 {
+		return sim.SelfSlot
+	}
+	return uint32(best)
+}
 
 // placeNewUnit builds a new unit record with the format's two key words and
-// the flag word at cell, owned by newUnitOwner, and places it.
+// the flag word at cell, owned by newRecordOwner, and places it.
 func placeNewUnit(m *mapedit.Editor, cell image.Point, keys [2]uint32, flags uint32) (int, error) {
 	view, err := m.Map()
 	if err != nil {
 		return -1, err
 	}
 	x, y := cellWords(cell, newUnitFraction, newUnitFraction)
-	rec, err := m.NewUnit(mapedit.UnitGiven{X: x, Y: y, Owner: newUnitOwner(view), Keys: keys, Flags: flags})
+	rec, err := m.NewUnit(mapedit.UnitGiven{X: x, Y: y, Owner: newRecordOwner(view, ui.KindUnit), Keys: keys, Flags: flags})
 	if err != nil {
 		return -1, err
 	}

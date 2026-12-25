@@ -242,22 +242,23 @@ func (x *MapInspector) identityName(id mapload.Identity) string {
 func (x *MapInspector) identityText(id mapload.Identity) string {
 	switch id.Kind {
 	case mapload.UnitCreature:
-		name := x.messageUTF8([]byte(x.table.Units.EntryName(id.Row)))
+		name := x.rowText(id)
 		u, _ := mapload.Place(alm.Unit{}, id, x.table, x.identityMission)
 		if len(x.tiersOf(u)) > 1 {
 			return fmt.Sprintf(x.word("editor.unit.identity.variant"), name, u.ClassSubID)
 		}
 		return name
 	case mapload.UnitNamed:
-		name := x.messageUTF8([]byte(x.table.Humans.EntryName(id.Row)))
-		if id.Row == data.NotFound {
-			name = x.word("editor.unit.identity.byhero")
-		} else if e, ok := x.table.NPCCatalog.Entry(id.NPC); ok {
-			name = x.npcName(e, nil)
+		name := x.word("editor.unit.identity.byhero")
+		if id.Row != data.NotFound {
+			name = x.rowText(id)
+			if e, ok := x.table.NPCCatalog.Entry(id.NPC); ok {
+				name = x.npcName(e, nil)
+			}
 		}
 		return fmt.Sprintf(x.word("editor.unit.identity.record"), name, id.NPC)
 	}
-	return x.messageUTF8([]byte(x.table.Humans.EntryName(id.Row)))
+	return x.rowText(id)
 }
 
 // unitLabel is the one name the editor gives placed unit u, in the font's
@@ -307,7 +308,11 @@ func (x *MapInspector) identityChoices(mission int) ([]ui.InspectionChoice, []in
 				choices = append(choices, x.wordChoice(identityHeading(kind), identityKindWords[kind].headingWord))
 			}
 			v := identityChoiceValue(id)
-			choices = append(choices, encodedChoice(v, x.identityName(id)))
+			table := ""
+			if id.Row != data.NotFound {
+				table = x.rowName(id)
+			}
+			choices = append(choices, x.namedChoice(v, x.identityName(id), table))
 			x.identities[v] = id
 		}
 		x.recordOptions["identity"] = choices
@@ -646,11 +651,12 @@ func (x *MapInspector) peopleArt(units []alm.Unit, t *mapload.Table) (map[sim.En
 	return art, entityTiers(m, t), shown, nil
 }
 
-// startedArt is the class sheet the mission draws each person of map m with
+// startedArt is the class sheet the mission draws each unit of map m with
 // when it starts the map on table t as mission number mission, by entity id
-// (the placement's index). A placement the mission draws from his class
-// record has no entry. The map is started, so a caller that keeps m passes a
-// fresh decode.
+// (the placement's index). A placement drawn from the class its own record
+// names has no entry; a second-game creature's record names a server, and its
+// sheet is the class of the row that server answers.
+// The map is started, so a caller that keeps m passes a fresh decode.
 func (x *MapInspector) startedArt(m *alm.Map, t *mapload.Table, mission int) (map[sim.EntityID]*terrain.UnitClass, error) {
 	started, err := startInspection(m, t, inspectionRow{route: inspectCampaign, mission: mission})
 	if err != nil {
@@ -661,7 +667,21 @@ func (x *MapInspector) startedArt(m *alm.Map, t *mapload.Table, mission int) (ma
 	list, _ := ReadBodyList(src)
 	ms := &Mission{Number: mission, Map: m, World: w, Start: st}
 	canonicalizePartyAppearance(ms, x.units, src, list)
-	return missionAppearanceArt(ms, x.units, list, src, placedClientHeroes(ms, t)), nil
+	art := missionAppearanceArt(ms, x.units, list, src, placedClientHeroes(ms, t))
+	for i, u := range m.Units {
+		id := sim.EntityID(i)
+		e, ok := w.Entity(id)
+		if !ok || art[id] != nil || x.units == nil || u.ClassID != 0 && x.unitClass(u.ClassID) != nil {
+			continue
+		}
+		if c := x.units.Classes[e.TypeID]; c != nil {
+			if art == nil {
+				art = map[sim.EntityID]*terrain.UnitClass{}
+			}
+			art[id] = c
+		}
+	}
+	return art, nil
 }
 
 // identityPicture is the picture of the identity choice value v.

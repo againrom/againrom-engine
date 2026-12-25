@@ -41,7 +41,7 @@ func pastNotice(e *ui.MapEditor, key string) error {
 // A new map is single-player unless the author asks for multiplayer, and the
 // party starts at its centre. Both are the map's first bytes: the map opens
 // clean with no history, and differs from the original editor's new map only
-// in +0x70 and the drop action.
+// in +0x70, the drop action and the name.
 func TestNewMapIsSingleByDefaultWithADropAtTheCentre(t *testing.T) {
 	x := &MapInspector{tiles: &terrain.Tileset{}}
 	for _, c := range []struct {
@@ -82,8 +82,11 @@ func TestNewMapIsSingleByDefaultWithADropAtTheCentre(t *testing.T) {
 		if err := want.SetDropCell(uint32(c.drop.X), uint32(c.drop.Y)); err != nil {
 			t.Fatal(err)
 		}
+		if err := want.SetEncodedName([]byte("New map")); err != nil {
+			t.Fatal(err)
+		}
 		if !bytes.Equal(s.model.Bytes(), want.Bytes()) {
-			t.Errorf("%s: the bytes differ from the original new map with the mode and the drop cell", c.source)
+			t.Errorf("%s: the bytes differ from the original new map with the mode, the drop cell and the name", c.source)
 		}
 		// The new map has no win: its report names it endless, and only that.
 		rows := s.Report()

@@ -47,17 +47,17 @@ func (h *viewsHost) SaveAs(string) (string, error)                       { retur
 func (h *viewsHost) value(kind RecordKind, key string) int64 { return h.values[string(kind)+"/"+key] }
 
 // viewsIdentities are the fixture unit's identity choices.
-var viewsIdentities = []InspectionChoice{{300, "300: Fighter"}, {301, "301: Archer"}}
+var viewsIdentities = []InspectionChoice{{Value: 300, Label: "300: Fighter"}, {Value: 301, Label: "301: Archer"}}
 
 // viewsChoices are a field's choices by key shape.
 func viewsChoices(key string) []InspectionChoice {
 	switch {
 	case key == "owner":
-		return []InspectionChoice{{1, "Self"}, {2, "Enemy"}}
+		return []InspectionChoice{{Value: 1, Label: "Self"}, {Value: 2, Label: "Enemy"}}
 	case key == "kind":
-		return []InspectionChoice{{51, "51: Hall"}, {52, "52: Tower"}}
+		return []InspectionChoice{{Value: 51, Label: "51: Hall"}, {Value: 52, Label: "52: Tower"}}
 	case key == "wear1" || key == "wear2" || key == "carry1":
-		return []InspectionChoice{{-1, "Inherit"}, {0, "Empty"}, {0x101, "0x0101: Sword"}, {0x102, "0x0102: Mace"}}
+		return []InspectionChoice{{Value: -1, Label: "Inherit"}, {Value: 0, Label: "Empty"}, {Value: 0x101, Label: "0x0101: Sword"}, {Value: 0x102, Label: "0x0102: Mace"}}
 	}
 	return nil
 }

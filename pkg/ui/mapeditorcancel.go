@@ -110,6 +110,9 @@ func (e *MapEditor) cancelPopup(target ...editorPopupID) {
 	if e.closeDialogue() {
 		return
 	}
+	if len(e.objectBack) == 0 && e.dropFreshTrigger() {
+		return
+	}
 	e.obj.doc = nil
 	e.loadObject()
 	if len(e.objectBack) > 0 {

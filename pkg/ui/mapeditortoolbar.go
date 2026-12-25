@@ -200,9 +200,13 @@ func (e *MapEditor) toolbarLayout() popupLayout {
 	} else {
 		l = e.dockedToolbarLayout()
 	}
+	states := e.toolStates()
 	for i := range l.Bar.Cells {
 		cell := &l.Bar.Cells[i]
 		cell.Tip = e.toolWord(toolButtons[cell.Index])
+		if t := states[cell.Index]; t.closed {
+			cell.Tip += ". " + e.rowWhy(t.key)
+		}
 	}
 	return l
 }

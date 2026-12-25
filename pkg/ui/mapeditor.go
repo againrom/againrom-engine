@@ -25,6 +25,7 @@ type InspectionRecord struct {
 	Kind           RecordKind
 	Section, Index int // original section and file-order index (cell index for type 3)
 	Label          string
+	Also           string // a second name a search finds the record by
 	Cell, Size     image.Point
 	Spatial        bool
 	Marker         string
@@ -375,10 +376,13 @@ func (e *MapEditor) pathLine(f InspectionField, width int) string {
 	return head + fit.Fit(path, width-body.Advance(head))
 }
 
-// InspectionChoice is one value a field can take; Label is in the font's bytes.
+// InspectionChoice is one value a field can take; Label is in the font's
+// bytes. Also is a second name a search or a program finds the choice by, the
+// one the game's files give it.
 type InspectionChoice struct {
 	Value int64
 	Label string
+	Also  string `json:",omitempty"`
 }
 
 // choiceLines are choice n's lines, or its label whole.

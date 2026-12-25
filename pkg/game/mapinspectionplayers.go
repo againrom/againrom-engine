@@ -14,7 +14,10 @@ func (s *mapInspectionEdits) AddPlayer() (_ *ui.InspectionDocument, said error) 
 		if err != nil {
 			return false, err
 		}
-		_, err = m.Place(mapedit.KindPlayer, rec)
+		at, err := m.Place(mapedit.KindPlayer, rec)
+		if err == nil {
+			err = m.SetTextField(mapedit.KindPlayer, at, "name", fmt.Sprintf(s.inspector.word("editor.player.newname"), at+1))
+		}
 		return err == nil, err
 	})
 }

@@ -907,12 +907,12 @@ func (e *MapEditor) documentChoices(kind wizParamKind, register string, value in
 	found := false
 	for _, t := range e.doc.Script.Targets[key] {
 		if int64(t.Of) == of {
-			out = append(out, InspectionChoice{t.ChoiceValue(), t.ChoiceText()})
+			out = append(out, InspectionChoice{Value: t.ChoiceValue(), Label: t.ChoiceText()})
 			found = found || t.ChoiceValue() == value
 		}
 	}
 	if len(out) > 0 && !found {
-		out = append(out, InspectionChoice{value, strconv.FormatInt(value, 10)})
+		out = append(out, InspectionChoice{Value: value, Label: strconv.FormatInt(value, 10)})
 	}
 	return out
 }
@@ -1070,7 +1070,7 @@ func (e *MapEditor) wizardFields(v scriptView) {
 	o := &e.obj
 	t := v.trigger
 	o.fields = []InspectionField{{Key: "name", Label: e.word("editor.trigger.name"), Text: true, TextValue: t.Name},
-		{Key: "once", Label: e.word("editor.trigger.once"), Value: int64(t.Once), Choices: []InspectionChoice{{1, e.word("editor.trigger.once.yes")}, {0, e.word("editor.trigger.once.no")}}}}
+		{Key: "once", Label: e.word("editor.trigger.once"), Value: int64(t.Once), Choices: []InspectionChoice{{Value: 1, Label: e.word("editor.trigger.once.yes")}, {Value: 0, Label: e.word("editor.trigger.once.no")}}}}
 	keep := []string{o.bufAt(0, t.Name), o.bufAt(1, strconv.FormatUint(uint64(t.Once), 10))}
 	o.buf = o.buf[:0]
 	o.buf = append(o.buf, keep...)
@@ -1151,7 +1151,7 @@ func (e *MapEditor) paramField(condition bool, i, k int, value, register string)
 		f.Value = n
 		for _, c := range e.orderCommands(it.opcode) {
 			if e.commandItem(condition, i, c) >= 0 {
-				f.Choices = append(f.Choices, InspectionChoice{int64(c), e.commandName(c)})
+				f.Choices = append(f.Choices, InspectionChoice{Value: int64(c), Label: e.commandName(c)})
 			}
 		}
 	default:
@@ -1165,11 +1165,11 @@ func (e *MapEditor) paramField(condition bool, i, k int, value, register string)
 func (e *MapEditor) cmpField(value string) InspectionField {
 	var cmps []InspectionChoice
 	for c := int64(0); c <= scriptprofile.MaxCompare; c++ {
-		cmps = append(cmps, InspectionChoice{c, e.cmpWord(c)})
+		cmps = append(cmps, InspectionChoice{Value: c, Label: e.cmpWord(c)})
 	}
 	n, _ := strconv.ParseInt(value, 10, 64)
 	if n < 0 || n > scriptprofile.MaxCompare {
-		cmps = append(cmps, InspectionChoice{n, e.cmpWord(n)})
+		cmps = append(cmps, InspectionChoice{Value: n, Label: e.cmpWord(n)})
 	}
 	return InspectionField{Label: e.word("editor.trigger.comparison"), Value: n, Choices: cmps}
 }
@@ -1194,7 +1194,7 @@ func (e *MapEditor) itemChoices(w *wizardState, r int) ([]InspectionChoice, []in
 			}
 			if !heading {
 				h := int64(wizHeading - s)
-				choices = append(choices, InspectionChoice{h, fmt.Sprintf(e.word("editor.wizard.subject"), e.word(subject))})
+				choices = append(choices, InspectionChoice{Value: h, Label: fmt.Sprintf(e.word("editor.wizard.subject"), e.word(subject))})
 				shut, heading = append(shut, h), true
 			}
 			value := int64(i)
@@ -1206,11 +1206,11 @@ func (e *MapEditor) itemChoices(w *wizardState, r int) ([]InspectionChoice, []in
 				label = fmt.Sprintf(e.word("editor.wizard.onlyone"), label)
 				shut = append(shut, value)
 			}
-			choices = append(choices, InspectionChoice{value, label})
+			choices = append(choices, InspectionChoice{Value: value, Label: label})
 		}
 	}
 	if row.origItem == -1 {
-		choices = append(choices, InspectionChoice{-1, e.keptText(row)})
+		choices = append(choices, InspectionChoice{Value: -1, Label: e.keptText(row)})
 	}
 	return choices, shut
 }
@@ -1268,7 +1268,7 @@ func (e *MapEditor) wizardChoices(p wizParam, value int64) []InspectionChoice {
 	case wpMessage:
 		return e.parameterChoices(ScriptMessageParameter, value)
 	case wpSource:
-		return []InspectionChoice{{0, e.word("editor.wizard.source.legacy")}, {1, e.word("editor.wizard.source.interactive")}}
+		return []InspectionChoice{{Value: 0, Label: e.word("editor.wizard.source.legacy")}, {Value: 1, Label: e.word("editor.wizard.source.interactive")}}
 	}
 	out := e.wizardTargets(p)
 	for _, c := range out {
@@ -1280,13 +1280,13 @@ func (e *MapEditor) wizardChoices(p wizParam, value int64) []InspectionChoice {
 	if kind == wpUnit && value > 10000 {
 		label = e.targetText(scriptUnit, uint32(value))
 	}
-	return append(out, InspectionChoice{value, label})
+	return append(out, InspectionChoice{Value: value, Label: label})
 }
 
 // wizardTargets lists the parameter's script targets.
 func (e *MapEditor) wizardTargets(p wizParam) []InspectionChoice {
 	var out []InspectionChoice
-	add := func(v int64, label string) { out = append(out, InspectionChoice{v, label}) }
+	add := func(v int64, label string) { out = append(out, InspectionChoice{Value: v, Label: label}) }
 	switch p.kind {
 	case wpUnit:
 		for _, t := range e.doc.Script.Targets[scriptUnit] {

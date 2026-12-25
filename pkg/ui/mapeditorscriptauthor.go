@@ -5,6 +5,9 @@ import (
 	"maps"
 	"sort"
 	"strings"
+
+	"againrom/pkg/scriptprofile"
+	"againrom/pkg/words"
 )
 
 const editorScriptsFilter = 7
@@ -81,12 +84,28 @@ func (e *MapEditor) scriptRowText(id, section int) string {
 	if !v.condition {
 		title = fmt.Sprintf(e.word("editor.node.action"), v.index+1)
 	}
-	caption := v.node.Label
+	caption := e.nodeLabel(v)
 	if !v.condition && e.nodeParameterKind(v, v.node.Opcode, v.node.Types, 0) == ScriptMessageParameter {
 		title = fmt.Sprintf(e.word("editor.node.message"), v.index+1)
 		caption = e.messageFirstLine(v.node.Values[0])
 	}
 	return strings.TrimSpace(title + "  " + caption)
+}
+
+// nodeLabel is node v's own label, or the word of its operation for a label
+// that is the operation's English name, on a page in another language.
+func (e *MapEditor) nodeLabel(v scriptView) string {
+	n := v.node
+	if e.editorBook().Lang() == words.English {
+		return n.Label
+	}
+	for _, ops := range []scriptprofile.Ops{scriptprofile.OpsFirst, scriptprofile.OpsSecond} {
+		row, ok := scriptprofile.OpRow(ops, v.condition, n.Opcode)
+		if name, _, _ := strings.Cut(row.Name, " ("); ok && name != "" && (n.Label == row.Name || n.Label == name) {
+			return e.nodeOpName(v.condition, n.Opcode, n.Values[0])
+		}
+	}
+	return n.Label
 }
 
 // scriptVariableView is one variable: its number, the cell the game keeps it

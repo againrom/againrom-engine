@@ -38,9 +38,20 @@ func TestModWindowOpensInTheMiddle(t *testing.T) {
 	}
 }
 
-// The list and the object window first open in the middle of the editor
-// window at two window sizes, through keepInRoom, the route both specs take.
-func TestListAndObjectWindowsFirstOpenInTheMiddle(t *testing.T) {
+// atSide reports that r stands at the left or the right end of e's map area,
+// at its top.
+func atSide(e *MapEditor, r image.Rectangle, right bool) bool {
+	b := e.mapArea()
+	if right {
+		return r.Max.X == b.Max.X && r.Min.Y == b.Min.Y
+	}
+	return r.Min == b.Min
+}
+
+// The list first opens at the left end of the room and the object window at
+// the right one at two window sizes, through keepInRoom, the route both specs
+// take: the middle of the map stays in sight.
+func TestListAndObjectWindowsFirstOpenAtTheSides(t *testing.T) {
 	for _, size := range centreSizes {
 		for _, id := range []editorPopupID{popList, popObject} {
 			e := newMapEditorFixture(t)
@@ -48,7 +59,7 @@ func TestListAndObjectWindowsFirstOpenInTheMiddle(t *testing.T) {
 			s := popupSpec{Title: "window", At: e.keptCorner(id), Width: 420, Bounds: e.popupBounds(),
 				Rows: []popupRow{{Kind: popupEdit, Label: "a"}, {Kind: popupEdit, Label: "b"}, {Kind: popupEdit, Label: "c"}}}
 			e.keepInRoom(id, &s)
-			if r := layoutPopup(s, e.font, e.bodyFont()).Rect; !nearCentre(r, size) {
+			if r := layoutPopup(s, e.font, e.bodyFont()).Rect; !atSide(e, r, id == popObject) {
 				t.Errorf("%dx%d popup %d: the window stands at %v", size.X, size.Y, id, r)
 			}
 		}
@@ -100,7 +111,7 @@ func titleDragBy(t *testing.T, e *MapEditor, d image.Point) image.Rectangle {
 	return after
 }
 
-// A list and an object window open in the middle, and once dragged by the
+// A list and an object window open at their sides, and once dragged by the
 // title they close and reopen where the drag left them, at two window sizes.
 func TestDraggedPopupReopensWhereItWasDragged(t *testing.T) {
 	for _, size := range centreSizes {
@@ -108,7 +119,7 @@ func TestDraggedPopupReopensWhereItWasDragged(t *testing.T) {
 		_ = e.Open("popups")
 		e.Layout(size.X, size.Y)
 		e.Select(2, true)
-		if r, ok := e.PopupRect(); !ok || !nearCentre(r, size) && r.Min.Y != e.popupBounds().Min.Y {
+		if r, ok := e.PopupRect(); !ok || !atSide(e, r, true) {
 			t.Fatalf("%dx%d: the unit window opens at %v", size.X, size.Y, r)
 		}
 		dragged := titleDragBy(t, e, image.Pt(-200, 40))
@@ -125,10 +136,10 @@ func TestDraggedPopupReopensWhereItWasDragged(t *testing.T) {
 		b, _ := brushEditor(t)
 		b.Layout(size.X, size.Y)
 		_ = b.Key("terrain")
-		if r, ok := b.PopupRect(); !ok || !nearCentre(r, size) {
+		if r, ok := b.PopupRect(); !ok || !atSide(b, r, false) {
 			t.Fatalf("%dx%d: the brush list opens at %v", size.X, size.Y, r)
 		}
-		dragged = titleDragBy(t, b, image.Pt(-300, 60))
+		dragged = titleDragBy(t, b, image.Pt(300, 60))
 		_ = b.Key("terrain")
 		if _, ok := b.PopupRect(); ok {
 			t.Fatalf("%dx%d: the second Terrain key left the brush list open", size.X, size.Y)
@@ -140,12 +151,10 @@ func TestDraggedPopupReopensWhereItWasDragged(t *testing.T) {
 	}
 }
 
-// A window opened from another stands one step down and right of it: the
-// Units list opens in the middle, the unit chosen from it opens at the
-// list's corner plus the title row's height and popupPad, so the list's
-// title bar stays uncovered and takes a press. A lone window stays in the
-// middle and a dragged one keeps its place.
-func TestWindowOpenedFromAnotherOpensOffsetFromIt(t *testing.T) {
+// A window opened from another leaves it uncovered: the Units list opens at
+// the left, the unit chosen from it at the right. A dragged one keeps its
+// place.
+func TestWindowOpenedFromAnotherLeavesItUncovered(t *testing.T) {
 	for _, size := range centreSizes {
 		e, _ := newModesEditor(t, "full")
 		e.Layout(size.X, size.Y)
@@ -168,21 +177,17 @@ func TestWindowOpenedFromAnotherOpensOffsetFromIt(t *testing.T) {
 		}
 		list := layoutPopup(ls, e.font, e.bodyFont())
 		win := layoutPopup(os, e.font, e.bodyFont())
-		step := list.Title.Dy() + popupPad
-		if want := list.Rect.Min.Add(image.Pt(step, step)); win.Rect.Min != want {
-			t.Errorf("%dx%d: the unit window's corner is %v, want the list's %v plus %d", size.X, size.Y, win.Rect.Min, list.Rect.Min, step)
-		}
-		if win.Rect.Min.Y < list.Title.Max.Y {
-			t.Errorf("%dx%d: the unit window %v covers the list's title bar %v", size.X, size.Y, win.Rect, list.Title)
+		if win.Rect.Overlaps(list.Rect) {
+			t.Errorf("%dx%d: the unit window %v covers the list %v", size.X, size.Y, win.Rect, list.Rect)
 		}
 		if at := list.Title.Min.Add(image.Pt(4, popupTopBand+2)); e.chromeHit(at) != popList {
 			t.Errorf("%dx%d: a press at %v on the list's title bar reaches %v, not the list", size.X, size.Y, at, e.chromeHit(at))
 		}
-		if !nearCentre(list.Rect, size) {
-			t.Errorf("%dx%d: the first window stands at %v, not in the middle", size.X, size.Y, list.Rect)
+		if !atSide(e, list.Rect, false) {
+			t.Errorf("%dx%d: the first window stands at %v, not at the left", size.X, size.Y, list.Rect)
 		}
 
-		// The unit window closed and opened again stands at the same offset.
+		// The unit window closed and opened again stands at the same place.
 		e.closeBarWindow()
 		openUnit()
 		if os2, _, ok := e.objectSpec(); !ok || layoutPopup(os2, e.font, e.bodyFont()).Rect.Min != win.Rect.Min {
@@ -199,6 +204,7 @@ func TestWindowOpenedFromAnotherOpensOffsetFromIt(t *testing.T) {
 
 		// A window that cannot move off the list without leaving the room keeps the middle.
 		e.places[popObject] = popupStanding{}
+		e.places[popList] = popupStanding{at: image.Pt(size.X/2-200, size.Y/2-40), placed: true, slack: true}
 		tall := popupSpec{Title: "tall", Width: 420, Bounds: e.popupBounds()}
 		for i := 0; i < 80; i++ {
 			tall.Rows = append(tall.Rows, popupRow{Kind: popupEdit, Label: "row"})
@@ -212,7 +218,7 @@ func TestWindowOpenedFromAnotherOpensOffsetFromIt(t *testing.T) {
 }
 
 // A window already standing stays where it is when the list window opens
-// after it; only a window that opens while the list stands is offset.
+// after it.
 func TestStandingWindowStaysWhenTheListOpensAfterIt(t *testing.T) {
 	for _, size := range centreSizes {
 		e, _ := popupEditor(t)
@@ -220,14 +226,15 @@ func TestStandingWindowStaysWhenTheListOpensAfterIt(t *testing.T) {
 		e.Layout(size.X, size.Y)
 		e.Select(2, true)
 		before, ok := e.PopupRect()
-		if !ok || !nearCentre(before, size) {
+		if !ok || !atSide(e, before, true) {
 			t.Fatalf("%dx%d: the unit window opens at %v", size.X, size.Y, before)
 		}
 		e.showRecords(0)
 		if _, ok := e.listSpec(); !ok {
 			t.Fatalf("%dx%d: the list did not open", size.X, size.Y)
 		}
-		if after, _ := e.PopupRect(); after != before {
+		os, _, _ := e.objectSpec()
+		if after := layoutPopup(os, e.font, e.bodyFont()).Rect; after != before {
 			t.Errorf("%dx%d: the standing window moved from %v to %v when the list opened", size.X, size.Y, before, after)
 		}
 	}

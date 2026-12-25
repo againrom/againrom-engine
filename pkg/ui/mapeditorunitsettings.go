@@ -10,6 +10,9 @@ import (
 	"againrom/pkg/render/frame"
 )
 
+// mapStrip is the width of the map an unsized unit window leaves in sight.
+const mapStrip = 140
+
 // unitTypingPause is how long a unit window text field must stay unchanged
 // while it is typed in before the preview is built for it.
 const unitTypingPause = 300 * time.Millisecond
@@ -18,11 +21,14 @@ func (e *MapEditor) nativeUnitWindow() bool {
 	return len(e.obj.pending) > 0 || slices.ContainsFunc(e.obj.fields, func(f InspectionField) bool { return f.Section != "" })
 }
 
+// unitWindowWidth is the width the unit window may take: the size it was
+// given, or the editor's less a strip of the map beside it where two columns
+// fit without the strip.
 func (e *MapEditor) unitWindowWidth() int {
 	if width := e.places[popObject].size.X; width > 0 {
 		return min(e.window.X, width)
 	}
-	return e.window.X
+	return max(e.window.X-mapStrip, min(e.window.X, 2*personColumnWidth+32))
 }
 
 type InspectionUnitSettings interface {

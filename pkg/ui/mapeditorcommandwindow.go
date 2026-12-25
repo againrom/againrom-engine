@@ -49,10 +49,11 @@ type windowFieldState struct {
 }
 
 // windowChoiceState is one choice of a field: the value set_mod_field takes,
-// its label, and whether the field shows it but refuses it.
+// its label, its name in the game's files, and whether the field shows it but refuses it.
 type windowChoiceState struct {
 	Value int64  `json:"value"`
 	Label string `json:"label"`
+	Also  string `json:"also,omitempty"`
 	Shut  bool   `json:"shut,omitempty"`
 }
 
@@ -79,7 +80,7 @@ func (e *MapEditor) fieldState(f InspectionField, key, value string, page bool) 
 		s.Value = strings.Join(lines, "\n")
 	}
 	for _, c := range f.Choices {
-		s.Choices = append(s.Choices, windowChoiceState{Value: c.Value, Label: e.mcpDisplay(c.Label), Shut: slices.Contains(f.Shut, c.Value)})
+		s.Choices = append(s.Choices, windowChoiceState{Value: c.Value, Label: e.mcpDisplay(c.Label), Also: e.mcpDisplay(c.Also), Shut: slices.Contains(f.Shut, c.Value)})
 	}
 	return s
 }

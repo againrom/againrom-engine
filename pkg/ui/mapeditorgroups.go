@@ -37,10 +37,12 @@ type groupID struct {
 
 // groupScopeData holds the format's presentation and key mask for a group:
 // ownerMask is 0 when a number alone names a group and 1 when owner and
-// number name it; args is how many key parts (1 or 2) each pattern formats.
+// number name it; giveWord is what the warning says of a group given to
+// another player; args is how many key parts (1 or 2) each pattern formats.
 type groupScopeData struct {
 	ownerMask int
 	warnWord  string
+	giveWord  string
 	label     string
 	args      int
 }
@@ -50,8 +52,8 @@ func (g groupScopeData) format(pattern string, number, owner int) string {
 }
 
 var groupScopes = map[bool]groupScopeData{
-	false: {ownerMask: 0, warnWord: "editor.group.warnhead", label: "%d", args: 1},
-	true:  {ownerMask: 1, warnWord: "editor.group.warnheadowner", label: "%d (P%d)", args: 2},
+	false: {ownerMask: 0, warnWord: "editor.group.warnhead", giveWord: "editor.owner.split", label: "%d", args: 1},
+	true:  {ownerMask: 1, warnWord: "editor.group.warnheadowner", giveWord: "editor.group.warnheadowner", label: "%d (P%d)", args: 2},
 }
 
 // groupScope is the one place the document's group scope is read.
@@ -218,8 +220,10 @@ type groupPrompt struct {
 	// del is a delete the warning holds, of units; single is the selected
 	// record's own delete rather than the selection's.
 	del, single bool
-	groups      []int
-	list        *Picker
+	// give is the name of player where the warning holds a change of owner.
+	give   string
+	groups []int
+	list   *Picker
 }
 
 // groupUnitsSelected is how many units the selection, or the selected
@@ -329,12 +333,16 @@ func (e *MapEditor) groupTo(units []RecordRef, group, player int, skips []string
 func (e *MapEditor) groupWarnSpec() popupSpec {
 	var notes []string
 	scope := e.groupScope()
+	word, goOn := scope.warnWord, "editor.group.warngo"
+	if e.prompt.group.give != "" {
+		word, goOn = scope.giveWord, "editor.owner.warngo"
+	}
 	for _, w := range e.prompt.group.warn {
-		head := scope.format(e.word(scope.warnWord), w.group, w.player)
+		head := scope.format(e.word(word), w.group, w.player)
 		notes = append(append(notes, head), w.users...)
 	}
 	return e.questionSpec(question{title: e.word("editor.group.warntitle"), notes: notes,
-		buttons: []string{e.word("editor.group.warngo"), e.word("editor.button.cancel")}})
+		buttons: []string{e.word(goOn), e.word("editor.button.cancel")}})
 }
 
 // groupWarnGo runs the edit the warning held.
@@ -346,6 +354,8 @@ func (e *MapEditor) groupWarnGo() {
 		_ = e.deleteSelected(q.units[0].Kind, q.units[0].Index)
 	case q.del:
 		_ = e.deleteRecords()
+	case q.give != "":
+		e.giveTo(q.units, q.player, q.give)
 	default:
 		e.groupTo(q.units, q.group, q.player, q.skips, true)
 	}
@@ -643,9 +653,12 @@ func (e *MapEditor) selectionSpec() (popupSpec, bool) {
 	if counts[KindUnit] == 0 {
 		sc.flag("nounits")
 	}
+	if counts[KindUnit]+counts[KindStructure] == 0 {
+		sc.flag("noowned")
+	}
 	s, _ := selectionDesc().build(sc, e.word)
 	s.Acts = popupActs{Close: func() { e.selection.hidden = true },
-		Buttons: []func(){e.toGroupAsk, e.removeFromGroup, func() { _ = e.deleteSelection() }}}
+		Buttons: []func(){e.toGroupAsk, e.removeFromGroup, func() { e.ownerAsk(e.selectionRefs()) }, func() { _ = e.deleteSelection() }}}
 	s.At, s.Bounds = e.keptCorner(popObject), e.popupBounds()
 	e.fitListPopupWidth(popObject, &s)
 	return s, true

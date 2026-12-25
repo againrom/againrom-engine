@@ -11,7 +11,7 @@ func TestChoiceListBrowsesGroupsAndLoadsOnlyTheirPictures(t *testing.T) {
 	icon := image.NewRGBA(image.Rect(0, 0, 3, 4))
 	var loaded []int64
 	l := choiceList{back: "Back", field: InspectionField{
-		Choices: []InspectionChoice{{0, "Remove"}, {-1, "Duplicate"}, {1, "Sword"}, {2, "Steel sword"}, {3, "Potion"}},
+		Choices: []InspectionChoice{{Value: 0, Label: "Remove"}, {Value: -1, Label: "Duplicate"}, {Value: 1, Label: "Sword"}, {Value: 2, Label: "Steel sword"}, {Value: 3, Label: "Potion"}},
 		Groups:  []InspectionChoiceGroup{{"Swords", "Iron", []int64{1}}, {"Swords", "Steel", []int64{2}}, {"Potions", "None", []int64{3}}},
 		Pictures: func(choices []InspectionChoice) map[int64]*image.RGBA {
 			out := map[int64]*image.RGBA{}
@@ -48,7 +48,7 @@ func TestChoiceListBrowsesGroupsAndLoadsOnlyTheirPictures(t *testing.T) {
 }
 
 func TestChoiceListBuildsFlatListsUnchanged(t *testing.T) {
-	f := InspectionField{Choices: []InspectionChoice{{0, "One"}, {1, "Two"}}, Shut: []int64{1}, Icons: map[int64]*image.RGBA{0: image.NewRGBA(image.Rect(0, 0, 1, 1))}}
+	f := InspectionField{Choices: []InspectionChoice{{Value: 0, Label: "One"}, {Value: 1, Label: "Two"}}, Shut: []int64{1}, Icons: map[int64]*image.RGBA{0: image.NewRGBA(image.Rect(0, 0, 1, 1))}}
 	l := choiceList{field: f}
 	if got, want := l.rows(), choiceRows(f); !reflect.DeepEqual(got, want) {
 		t.Fatalf("rows=%+v want=%+v", got, want)
@@ -57,7 +57,7 @@ func TestChoiceListBuildsFlatListsUnchanged(t *testing.T) {
 
 func TestChoiceListOpensItemKindsWithTheSameCaptionSeparately(t *testing.T) {
 	l := choiceList{back: "Back", field: InspectionField{
-		Choices: []InspectionChoice{{1, "Iron boots"}, {2, "Custom boots"}, {3, "Steel boots"}},
+		Choices: []InspectionChoice{{Value: 1, Label: "Iron boots"}, {Value: 2, Label: "Custom boots"}, {Value: 3, Label: "Steel boots"}},
 		Groups: []InspectionChoiceGroup{
 			{Block: "Boots", Values: []int64{1, 3}},
 			{Block: "Boots", Values: []int64{2}},

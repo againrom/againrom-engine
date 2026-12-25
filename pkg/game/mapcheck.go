@@ -73,6 +73,8 @@ type mapHit struct {
 	Cell    image.Point
 	HasCell bool
 	Text    string
+	// Records are all the records a finding about several speaks of.
+	Records []ui.RecordRef
 }
 
 // mapRules is the one rule table. The report reads nothing else.
@@ -141,6 +143,10 @@ var mapRules = []mapRule{
 		Authority: "DIV-6143; mapload.RegistryNPC, mapload.WithdrawPartyPlacements",
 		Meaning:   "a companion stands under a computer owner and no trigger hands him over: he fights as that owner's unit, and a party that holds him keeps him and this placement stays out",
 		run:       (*mapCheck).registryEnemy},
+	{ID: ui.RulePlayerSight, Error: false,
+		Authority: "TERR-FOG-276, ANIM-289; mapload.StructureScanRange, sim.World.StructureSight",
+		Meaning:   "buildings of the player have a scan range: he sees the map around them from the start, which the author may intend",
+		run:       (*mapCheck).playerSight},
 	{ID: "structure-overlap", Error: false,
 		Authority: "mapload.StructureCensus; terrain.StructurePlacements",
 		Meaning:   "a structure's footprint takes cells an earlier structure took",
@@ -404,7 +410,7 @@ func (x *MapInspector) checkNamedMap(model *mapedit.Editor, source, name string,
 		}
 		isError := rule.Error && !c.outcome(rule.ID).Warn
 		for _, h := range rule.run(c) {
-			f := ui.InspectionFinding{Error: isError, Rule: rule.ID, Kind: h.Kind, Index: h.Index, Cell: h.Cell, HasCell: h.HasCell, Text: h.Text}
+			f := ui.InspectionFinding{Error: isError, Rule: rule.ID, Kind: h.Kind, Index: h.Index, Cell: h.Cell, HasCell: h.HasCell, Text: h.Text, Records: h.Records}
 			if isError {
 				errs = append(errs, f)
 			} else {
@@ -723,6 +729,29 @@ func (c *mapCheck) registryEnemy() []mapHit {
 		out = append(out, mapHit{Kind: ui.KindUnit, Index: i, Cell: unitCell(u), HasCell: true, Text: c.say("editor.check.registryenemy", npc, u.Owner)})
 	}
 	return out
+}
+
+// playerSight notes, in one row at the first of them, the buildings that open
+// the fog for the player.
+func (c *mapCheck) playerSight() []mapHit {
+	if c.x == nil || c.x.table == nil {
+		return nil
+	}
+	h := mapHit{Kind: ui.KindStructure, HasCell: true}
+	for i, o := range c.m.Objects {
+		if o.Field0E&0xffff != sim.SelfSlot || mapload.StructureScanRange(c.x.table, byte(o.Kind)) == 0 {
+			continue
+		}
+		if len(h.Records) == 0 {
+			h.Index, h.Cell = i, image.Pt(int(o.X>>8), int(o.Y>>8))
+		}
+		h.Records = append(h.Records, ui.RecordRef{Kind: ui.KindStructure, Index: i})
+	}
+	if len(h.Records) == 0 {
+		return nil
+	}
+	h.Text = c.say("editor.check.playersight", len(h.Records), h.Cell.X, h.Cell.Y)
+	return []mapHit{h}
 }
 
 func (c *mapCheck) ownerSlot() []mapHit {
@@ -1134,7 +1163,7 @@ func (s *mapInspectionEdits) noteProblem(rows []ui.InspectionFinding, err error)
 		found = r.Findings
 	}
 	for _, f := range found {
-		if !slices.Contains(rows, f) {
+		if !slices.ContainsFunc(rows, f.Same) {
 			rows = append(rows, f)
 		}
 	}

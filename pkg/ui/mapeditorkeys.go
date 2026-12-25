@@ -433,6 +433,9 @@ func (e *MapEditor) keyClose(string) error {
 		}
 		return e.runLeave(leaveStep{})
 	}
+	if e.prompt.kind == promptDraft {
+		e.draftStay() // the text the question holds is applied as an open prompt's is
+	}
 	if e.promptDraft() && e.applyWindowDraft() != nil {
 		return nil // the question would take the prompt's place
 	}
@@ -462,7 +465,7 @@ func (e *MapEditor) keyEscape(string) error {
 		if d, ok := e.promptDropdown(); ok && d.Open {
 			e.promptList().acts.Off()
 		} else {
-			e.cancelPopup()
+			e.closeWindow()
 		}
 	case e.searchTyping():
 		e.searchLeave(true)
@@ -473,7 +476,7 @@ func (e *MapEditor) keyEscape(string) error {
 	case e.obj.messageGrid != 0:
 		e.obj.messageGrid = 0
 	case e.objectTyping():
-		e.cancelPopup()
+		e.closeWindow()
 	case e.treeTyping():
 		e.tree.search, e.tree.typing = "", false
 	case e.serverShown() && !e.catalog && e.message == "" && !e.serverCovered():
@@ -489,7 +492,7 @@ func (e *MapEditor) keyEscape(string) error {
 	case e.selectionShown():
 		e.clearSelection()
 	case e.groupSel.set && !e.objectHidden || e.selected != -1 && !e.objectHidden && !e.selectedInRow():
-		e.cancelPopup()
+		e.closeWindow()
 	case e.listShown:
 		e.cancelPopup(popList)
 	case e.panel:

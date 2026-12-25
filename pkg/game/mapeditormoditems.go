@@ -15,6 +15,7 @@ import (
 	"againrom/pkg/mod"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
+	"againrom/pkg/words"
 )
 
 // The items page's keys: a record's field is "<record>.<id>.<field>", the
@@ -980,7 +981,7 @@ func newTreasure(at *pageAt) (pageImport, error) {
 		key := mod.RecordKey("treasure", func(k string) bool { return ownItem(*d, k) })
 		nameKey := makeTextKey(sets, "item."+key)
 		for _, l := range textLanguages() {
-			sets[l][nameKey] = at.x.word("editor.items.treasure.name")
+			sets[l][nameKey] = words.For(l).Text("editor.items.treasure.name")
 		}
 		d.Rows = append(d.Rows, mod.ItemRow{Kind: mod.ItemTreasure, Key: key, NameKey: nameKey, Price: newTreasurePrice, Sprite: rel})
 		at.s.chooseItemBase("treasure:"+key, 0)

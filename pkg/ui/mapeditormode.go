@@ -63,6 +63,8 @@ const (
 	promptAreaShared
 	// promptToGroup asks which group the selection's units go to.
 	promptToGroup
+	// promptToOwner asks which player the records go to.
+	promptToOwner
 	// promptGroupWarn warns before an edit empties a group a trigger names.
 	promptGroupWarn
 	// promptScriptForm asks before the map's script changes form: before an
@@ -104,6 +106,8 @@ const (
 	promptSaveResult
 	// promptRecovery names a recovery copy an earlier run left.
 	promptRecovery
+	// promptDraft asks about typed values before their window closes.
+	promptDraft
 )
 
 // modPick is what a promptModChoice holds: the one field whose choices are
@@ -140,6 +144,8 @@ type editorPrompt struct {
 	del RecordRef
 	// left is the copy a promptRecovery names.
 	left *LeftWork
+	// draft is the window a promptDraft asks about.
+	draft *draftAsk
 	// variable is what a promptVariableLabel holds.
 	variable *variablePrompt
 	// list is the open list of a field prompt's choice row, nil while it is

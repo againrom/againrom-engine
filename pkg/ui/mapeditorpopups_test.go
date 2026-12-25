@@ -95,7 +95,7 @@ func (h *popupHost) Fields(kind RecordKind, index int) []InspectionField {
 	owner, _ := strconv.ParseInt(u["owner"], 10, 64)
 	return []InspectionField{
 		{Key: "a", Label: "Strength", Value: a},
-		{Key: "owner", Label: "Owner", Value: owner, Choices: []InspectionChoice{{1, "Self"}, {2, "Enemy"}, {3, "Neutral"}}},
+		{Key: "owner", Label: "Owner", Value: owner, Choices: []InspectionChoice{{Value: 1, Label: "Self"}, {Value: 2, Label: "Enemy"}, {Value: 3, Label: "Neutral"}}},
 		{Key: "name", Label: "Name", Text: true, TextValue: u["name"]},
 	}
 }
@@ -317,8 +317,9 @@ func TestEditorObjectPopupApplyIsOneUndoStep(t *testing.T) {
 	if string(e.doc.SourceBytes) != original || !strings.Contains(strings.Join(s.Notes, " "), "below 0") || e.message != "" {
 		t.Fatalf("refusal: bytes %q notes %v message %q calls %v buf %q note %q", e.doc.SourceBytes, s.Notes, e.message, h.calls, e.obj.buf, e.obj.note)
 	}
-	// Esc cancels the popup; the selection stays.
+	// Esc asks about the refused text and cancels the popup; the selection stays.
 	_ = e.Key("escape")
+	e.draftDrop()
 	if _, _, ok := e.objectSpec(); ok || e.selected != 2 {
 		t.Fatal("Esc did not close the object popup")
 	}

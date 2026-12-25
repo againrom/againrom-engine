@@ -124,6 +124,7 @@ func (e *MapEditor) listSpecBuilt(s popupSpec, ok bool) popupSpec {
 		e.popupClosed(popList)
 		return s
 	}
+	e.popupShown(popList)
 	s = e.listViewport(s)
 	if e.listDocked() {
 		e.popupHidden(popList)
@@ -158,6 +159,7 @@ func (e *MapEditor) objectSpecBuilt() (popupSpec, []int, bool) {
 		e.popupClosed(popObject)
 		return s, links, false
 	}
+	e.popupShown(popObject)
 	if e.dropForeignSize(popObject, s.Title) {
 		s, links, ok = e.objectSpecBase()
 		e.slackSpec(popObject, &s)

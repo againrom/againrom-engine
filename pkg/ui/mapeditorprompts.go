@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"strings"
 )
@@ -60,11 +61,12 @@ func (e *MapEditor) promptWindow() popupSpec {
 	w := promptTable[e.prompt.kind]
 	enter := func(e *MapEditor) { _ = e.Key("enter") }
 	first, leave := enter, func(e *MapEditor) { e.cancelPopup() }
+	cross := (*MapEditor).closeWindow
 	if w.first != nil {
 		first = w.first
 	}
 	if w.leave != nil {
-		leave = w.leave
+		leave, cross = w.leave, w.leave
 	}
 	row := func(c popupPress) {
 		switch {
@@ -77,7 +79,7 @@ func (e *MapEditor) promptWindow() popupSpec {
 		}
 	}
 	s.Acts = popupActs{
-		Close: func() { leave(e) },
+		Close: func() { cross(e) },
 		Button: func(n int) {
 			act := w.buttons[n]
 			if n == 0 {
@@ -128,6 +130,8 @@ func init() {
 	promptTable = map[promptKind]promptActs{
 		promptLeave: {spec: (*MapEditor).leaveSpec, accept: (*MapEditor).leaveSaveAs,
 			buttons: map[int]func(*MapEditor){leaveGo: func(e *MapEditor) { _ = e.runLeave(e.prompt.then) }}},
+		promptDraft: {spec: (*MapEditor).draftSpec, accept: (*MapEditor).draftApply, leave: (*MapEditor).draftStay,
+			buttons: map[int]func(*MapEditor){1: (*MapEditor).draftDrop}},
 		promptNotice: {spec: (*MapEditor).noticeSpec, accept: (*MapEditor).noticeContinue},
 		promptRecovery: {spec: (*MapEditor).recoverySpec, accept: (*MapEditor).recoveryOpen,
 			buttons: map[int]func(*MapEditor){recoveryForget: (*MapEditor).recoveryNoMore}},
@@ -141,6 +145,7 @@ func init() {
 			list: (*MapEditor).areaTriggerList, step: (*MapEditor).areaStep},
 		promptAreaShared: {spec: (*MapEditor).areaSharedSpec, accept: done((*MapEditor).areaSharedContinue)},
 		promptToGroup:    {spec: (*MapEditor).toGroupSpec, accept: done((*MapEditor).toGroupChosen)},
+		promptToOwner:    {spec: (*MapEditor).ownerSpec, accept: done((*MapEditor).ownerChosen)},
 		promptGroupWarn:  {spec: (*MapEditor).groupWarnSpec, accept: done((*MapEditor).groupWarnGo)},
 		promptScriptForm: {spec: (*MapEditor).scriptFormSpec, accept: done((*MapEditor).scriptFormGo)},
 		promptDelete:     {spec: (*MapEditor).playerDeleteSpec, accept: done((*MapEditor).playerDeleteGo)},
@@ -168,7 +173,12 @@ func init() {
 		promptModChoice:  field((*MapEditor).modChoiceAccept),
 		promptRectangle: {title: "editor.prompt.newmap", help: "editor.prompt.newmap.help", bytes: rectangleBytes,
 			accept: func(e *MapEditor) error {
-				e.askNewMode(MapSourceKey(SourceNew, strings.TrimSpace(e.prompt.path)))
+				size, ok := newMapSize(e.prompt.path)
+				if !ok {
+					e.message = fmt.Sprintf(e.plainWord("editor.newmap.badsize"), strings.TrimSpace(e.prompt.path))
+					return nil
+				}
+				e.askNewMode(MapSourceKey(SourceNew, size))
 				return nil
 			}},
 		promptForestShare: {title: "editor.prompt.share", help: "editor.prompt.share.help", bytes: editorNumericBytes,

@@ -279,8 +279,8 @@ func TestMapEditorHeroLabelsNameTheRole(t *testing.T) {
 		}
 		e.doc.Script.Targets[scriptUnit] = []InspectionScriptTarget{{Value: 10002, Record: -1, Name: c.with}, {Value: 10003, Record: -1, Name: c.without}}
 		choices := e.wizardChoices(pUnit, 10040)
-		if !slices.Contains(choices, InspectionChoice{10002, c.with}) || !slices.Contains(choices, InspectionChoice{10003, c.without}) ||
-			choices[len(choices)-1] != (InspectionChoice{10040, c.far}) {
+		if !slices.Contains(choices, InspectionChoice{Value: 10002, Label: c.with}) || !slices.Contains(choices, InspectionChoice{Value: 10003, Label: c.without}) ||
+			choices[len(choices)-1] != (InspectionChoice{Value: 10040, Label: c.far}) {
 			t.Errorf("%q: the wizard's unit choices are %v", c.lang, choices)
 		}
 	}

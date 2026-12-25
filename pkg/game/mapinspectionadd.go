@@ -493,17 +493,18 @@ func (s *mapInspectionEdits) NewRecordStep(r ui.InspectionNewRecord, key string)
 			out.Choices, out.Pictures = s.RecordChoices(ui.KindEnchantment, -1, key), s.spellPictures
 		case "owner":
 			out.Choices = s.RecordChoices(r.Kind, -1, "owner")
+			if view, err := s.model.Map(); err == nil {
+				out.Value = int64(newRecordOwner(view, r.Kind))
+			}
 		case "group":
 			out.Value = s.newUnitGroup(r)
 		case "facing":
 			offer := s.fieldChoiceOffer(fieldChoiceAsk{kind: ui.KindUnit, index: -1, key: key})
 			out.Choices, out.ChoicePad = offer.Choices, offer.ChoicePad
 		case "control":
-			out.Choices = []ui.InspectionChoice{s.inspector.wordChoice(0, "editor.add.control.human"),
-				s.inspector.wordChoice(1, "editor.add.control.computer")}
+			out.Choices = []ui.InspectionChoice{s.inspector.wordChoice(0, "editor.add.control.human"), s.inspector.wordChoice(1, "editor.add.control.computer")}
 		case "once":
-			out.Choices = []ui.InspectionChoice{s.inspector.wordChoice(1, "editor.trigger.once.yes"),
-				s.inspector.wordChoice(0, "editor.trigger.once.no")}
+			out.Choices = []ui.InspectionChoice{s.inspector.wordChoice(1, "editor.trigger.once.yes"), s.inspector.wordChoice(0, "editor.trigger.once.no")}
 		}
 	}
 	return out

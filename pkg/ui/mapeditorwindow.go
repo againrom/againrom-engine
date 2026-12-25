@@ -288,6 +288,60 @@ func (e *MapEditor) barDisabled(k barKey) bool {
 	}
 }
 
+// rowWhy says why the closed row key, of a menu, the toolbar or the top bar,
+// cannot act now, in one line.
+func (e *MapEditor) rowWhy(key string) string {
+	switch {
+	case e.modMode() && !modModeKeys[key]:
+		return e.word("editor.why.mapmode")
+	case key == "undo":
+		return e.word("editor.why.undo")
+	case key == "redo":
+		return e.word("editor.why.redo")
+	case key == "savemod":
+		return e.word("editor.home.nomod")
+	case e.doc == nil:
+		return e.word("editor.why.nomap")
+	case e.catalog:
+		return e.word("editor.why.list")
+	case key == "tomod" || key == "makemod":
+		if mod := e.homeMod(); mod != "" {
+			return fmt.Sprintf(e.word("editor.why.inmod"), mod)
+		}
+	}
+	return e.word("editor.why.map")
+}
+
+// barTips is the top bar with the reason of each closed entry as its tip.
+func (e *MapEditor) barTips() popupLayout {
+	l := e.topBarLayout()
+	l.Bar.Cells = slices.Clone(l.Bar.Cells)
+	for i := range l.Bar.Cells {
+		cell := &l.Bar.Cells[i]
+		if k := barKeys[cell.Index]; e.barDisabled(k) {
+			cell.Tip = e.rowWhy(k.key)
+		}
+	}
+	return l
+}
+
+// menuTip is the reason of the closed row under p of the open menu, and the
+// row.
+func (e *MapEditor) menuTip(p image.Point) (string, image.Rectangle, bool) {
+	b, ok := e.openMenuEntry()
+	if !ok {
+		return "", image.Rectangle{}, false
+	}
+	d := e.menuDropdown(b, true)
+	row, on := d.rowAt(e.font, p)
+	items := e.menuItems(e.menu)
+	if !on || row >= len(items) || !items[row].off {
+		return "", image.Rectangle{}, false
+	}
+	top, _ := d.List.Visible()
+	return e.rowWhy(items[row].key), d.listBox(e.font).Row(row - top), true
+}
+
 func (e *MapEditor) barEntries() []barEntry {
 	return e.topBarEntries(e.topBarLayout())
 }
@@ -1463,6 +1517,9 @@ func (e *MapEditor) reportButtons(add buttonAdder) {
 	if _, ok := e.variableLabels(); ok && slices.ContainsFunc(e.report.rows, func(f InspectionFinding) bool { return f.Rule == RuleVariableCell }) {
 		add("movevariables", e.word("editor.variables.move"), false, e.moveVariables)
 	}
+	if at := slices.IndexFunc(e.report.rows, func(f InspectionFinding) bool { return f.Rule == RulePlayerSight }); at >= 0 && e.editable() {
+		add("giveowner", e.word("editor.owner.give"), false, func() { e.ownerAsk(e.report.rows[at].Records) })
+	}
 }
 
 func (e *MapEditor) variableButtons(add buttonAdder) {
@@ -1919,10 +1976,22 @@ func (e *MapEditor) promptSpecBase() (popupSpec, bool) {
 		return popupSpec{}, false
 	}
 	if a, ok := promptTable[e.prompt.kind]; ok && a.spec != nil {
-		return a.spec(e), true
+		s := a.spec(e)
+		if a := e.prompt.area; a != nil && !a.box.Empty() && e.doc != nil {
+			// The question about a box drawn on the map leaves the box in view.
+			size, room, box := layoutPopup(s, e.font, e.bodyFont()).Rect.Size(), e.mapArea(), e.cellsOnScreen(a.box)
+			if (image.Rectangle{Min: s.At, Max: s.At.Add(size)}).Overlaps(box) {
+				s.At = freeSide([]popupSide{{right: true}, {x: room.Min.X}}, size, room, box, image.Rectangle{}).corner(size, room)
+			}
+		}
+		return s, true
 	}
 	w := e.popupWide(popPrompt, min(560, e.window.X-16))
 	text := w - 2*popupPad - 60
+	if body := e.bodyFont(); body != nil {
+		// The message's lines stand beside the tag of a warning.
+		text = min(text, w-4*popupPad-body.Advance(e.noteTag(NoteWarning))-8)
+	}
 	// A placing asks nothing: only its message shows. The message shows
 	// whole: in a prompt as its notes, alone as the window's rows, which
 	// page when the window is taller than its room.

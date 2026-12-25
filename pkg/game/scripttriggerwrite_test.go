@@ -64,8 +64,8 @@ var triggerWriteCases = []struct {
 	{"arm lose unit", func(m *mapedit.Editor) error { return m.AddArm(mapedit.ArmLoseUnit, 7) }},
 	{"drop zone", func(m *mapedit.Editor) error { _, err := m.AddDropZone(9, 10); return err }},
 	{"new trigger", func(m *mapedit.Editor) error { _, err := addScriptRecord(m, mapedit.KindTrigger); return err }},
-	{"box area on trigger", func(m *mapedit.Editor) error { return addBoxArea(m, nil, image.Rect(2, 3, 6, 8), 0) }},
-	{"box area new trigger", func(m *mapedit.Editor) error { return addBoxArea(m, nil, image.Rect(1, 1, 4, 4), -1) }},
+	{"box area on trigger", func(m *mapedit.Editor) error { return addBoxArea(m, nil, image.Rect(2, 3, 6, 8), 0, "Trigger") }},
+	{"box area new trigger", func(m *mapedit.Editor) error { return addBoxArea(m, nil, image.Rect(1, 1, 4, 4), -1, "Trigger") }},
 	{"wizard new trigger", func(m *mapedit.Editor) error {
 		return writeWizardTrigger(m, nil, ui.WizardTrigger{Index: -1, Name: "Wizard", Once: 1,
 			Pairs:   []ui.WizardPair{{Left: ui.WizardNode{ID: 1, Keep: true}, Cmp: 0, Right: ui.WizardNode{ID: 2, Keep: true}}},

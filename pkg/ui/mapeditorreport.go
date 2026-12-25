@@ -20,6 +20,13 @@ type InspectionFinding struct {
 	Cell    image.Point
 	HasCell bool
 	Text    string
+	// Records are all the records of a finding about several.
+	Records []RecordRef
+}
+
+// Same reports that o is this finding over again.
+func (f InspectionFinding) Same(o InspectionFinding) bool {
+	return f.Line() == o.Line() && slices.Equal(f.Records, o.Records)
 }
 
 // Line is the finding as one line of text: the window's report rows and the
@@ -225,7 +232,7 @@ func (e *MapEditor) afterSave() int {
 	if p, ok := Seam[InspectionSaveProblems](e.doc.Edits); ok {
 		rows = slices.Clone(rows)
 		for _, f := range p.SaveProblems() {
-			if !slices.Contains(rows, f) {
+			if !slices.ContainsFunc(rows, f.Same) {
 				rows = append(rows, f)
 			}
 		}

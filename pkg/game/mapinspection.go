@@ -54,6 +54,7 @@ type MapInspector struct {
 	recordOptions  map[string][]ui.InspectionChoice
 	recordPictures map[string]map[int64]*image.RGBA
 	decoded        map[installString]string // the texts fontUTF8 decoded
+	unitNames      *TextTable               // the install's names of its unit classes (gameUnitName)
 	itemGroups     []ui.InspectionChoiceGroup
 	// identities are the identity choice's identities by value, built with
 	// recordOptions["identity"].
@@ -486,6 +487,12 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		}
 		r.Definition = x.unitDefinition(u, resolved)
 		r.Name = x.unitLabel(u, x.testPlayNumber(w))
+		if id, _, ok := mapload.IdentifyAt(u, x.table, x.testPlayNumber(w)); ok {
+			r.Also = x.identityName(id)
+			if id.Row != data.NotFound {
+				r.Also += "\n" + x.rowName(id)
+			}
+		}
 		r.Details = fieldEdits.recordFieldDetails(ui.KindUnit, i)
 		if i < len(sheets) {
 			r.Lines = append(r.Lines, x.sheetLines(u, resolved, sheets[i], row.sheetWords)...)
@@ -624,7 +631,9 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 	}
 	for i, g := range m.Groups {
 		name := model.TextField(alm.PlayerNameText).Decode([]byte(g.Name))
-		add(inspectionPlayer(model, i, name))
+		r := inspectionPlayer(model, i, x.playerText(name))
+		r.Also = name
+		add(r)
 	}
 	script, scriptErr := m.Script()
 	if scriptErr == nil {

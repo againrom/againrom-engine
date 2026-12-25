@@ -263,7 +263,7 @@ func TestMapEditorBarTracksOtherDoors(t *testing.T) {
 	}
 }
 
-// Escape drops what is typed in the window; a bar button applies it.
+// Escape asks about what is typed in the window; a bar button applies it.
 func TestMapEditorBarAppliesTheDraftEscapeDrops(t *testing.T) {
 	for _, control := range []string{"escape", "units", "structures"} {
 		e, calls := barWindowEditor(t)
@@ -276,10 +276,15 @@ func TestMapEditorBarAppliesTheDraftEscapeDrops(t *testing.T) {
 			t.Fatal("fixture did not keep an unapplied field edit")
 		}
 		if control == "escape" {
+			// Escape asks; the second button closes without applying.
 			_ = e.Key("escape")
+			if e.prompt.kind != promptDraft || !e.objectDirty() {
+				t.Fatal("escape over a typed value did not ask")
+			}
+			e.draftDrop()
 		} else {
 			chromeClick(e, barPoint(t, e, control))
-			if len(calls.lines) != 1 || calls.lines[0] != "SetField Unit 0 a 1199" {
+			if len(calls.lines) != 1 || calls.lines[0] != "SetField Unit 0 a 99" {
 				t.Fatalf("%s applied %v", control, calls.lines)
 			}
 			calls.lines = nil

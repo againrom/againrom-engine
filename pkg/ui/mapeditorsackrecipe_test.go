@@ -26,9 +26,9 @@ func (h *recipeSackHost) Fields(kind RecordKind, index int) []InspectionField {
 	for _, f := range out {
 		switch f.Key {
 		case "item1", "item2":
-			f.Choices = append([]InspectionChoice{{0, "Remove this item"}, {-1, "Duplicate item"}}, f.Choices...)
+			f.Choices = append([]InspectionChoice{{Value: 0, Label: "Remove this item"}, {Value: -1, Label: "Duplicate item"}}, f.Choices...)
 		case "recipe1", "recipe2":
-			f.Choices = []InspectionChoice{{0, "No recipe (plain item)"}, {-1, "New private recipe"}, {-2, "Copy for this item: Recipe 1"}, {1, "Recipe 1"}}
+			f.Choices = []InspectionChoice{{Value: 0, Label: "No recipe (plain item)"}, {Value: -1, Label: "New private recipe"}, {Value: -2, Label: "Copy for this item: Recipe 1"}, {Value: 1, Label: "Recipe 1"}}
 		}
 		listed = append(listed, f)
 		if f.Key == "recipe1" {

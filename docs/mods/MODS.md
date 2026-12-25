@@ -4851,7 +4851,9 @@ The record list's Add button on filter 5 opens the same cell-spell Add window.
 The map editor is the `--editor` mode of the game program, `againrom.exe
 --editor` (`./againrom --editor` on macOS). The starter's **Map editor** button (**Редактор карт** on a
 Russian base) opens it on the selected base and passes it the starter's mods
-folder (`-mods-dir`), which Publish writes into. The starter first runs the
+folder (`-mods-dir`), where the editor keeps the mods it makes. Publish writes
+the packed mod elsewhere, into `<profile>/published` unless the page names
+another folder (see Publish below). The starter first runs the
 editor's map list on that base; when the editor cannot load it, for example a
 second-game install, the starter shows the editor's error and opens nothing.
 A folder that is not an install and a missing game program are refused with the
@@ -4871,8 +4873,15 @@ it. Ctrl+Shift+S is Save as and Ctrl+Alt+S saves the
 whole mod. All three are heard while a field is being typed in. A save, a test play
 and a step to another map, record, list row or bar entry first apply what is
 typed in the open window; a value the window refuses stays typed there with the
-reason. Esc, Cancel, Undo and Redo drop it. Enter opens a typed ALM path; Esc goes back. The editor never writes
+reason. Cancel, Undo and Redo drop it; Esc and the cross ask first whether to
+apply it, close without it or stay. A field that comes with a value has it
+selected, so typing replaces it. A row that cannot act now says why in the hint
+under the pointer. Enter opens a typed ALM path; Esc goes back. The editor never writes
 into an install.
+
+The game's tables and maps name spells, creatures and players in English. On a
+page in another language the editor shows them in its own words, a search finds
+either name, and the files keep the name the game reads.
 
 To find where the editor lags, start it with `-debug-log <file>` (or set
 `AGAINROM_FRAMELOG=<file>`, the variable that also turns on the game's frame
@@ -4887,8 +4896,8 @@ written as it happens, so a hang or crash keeps the log. `-debug-cpu` (or
 when written, the `.cpu.pprof` file. Off without the flag or variable.
 
 N asks for width x height. Each side can be 32..256 cells in steps of 8;
-rectangles are supported. The blank map has two sides, the second named
-Enemy and hostile to the first. The Maps button retains the installed-map
+rectangles are supported; a size that is not two such numbers is refused. The
+blank map of either game has two players, Self and Enemy, hostile to each other. The Maps button retains the installed-map
 catalogue. U, a click on a cell and a class key add a unit. M edits the map's
 name and description. The other metadata fields are labelled raw: their
 stored bits can be edited, but this does not promise a light or time effect.
@@ -4913,6 +4922,16 @@ to `<stem>.text/<lang>/units.txt` beside the map and among a mod's mission
 texts. The game's card and message lines show that name, and a saved game
 shows it again after loading. A person keeps an authored speed and sight
 only until his first equip, training or potion after a load.
+
+A new unit or building starts with an owner the human does not play: the player
+with most units, or most buildings, of the map, else the first after the human's
+slot 1. A player chosen in the palette stays chosen for that map. A building the
+human owns opens the fog around it from the start of the mission when its kind
+has a `scanRange`; the map check counts such buildings and names the first
+(`player-sight`, a remark, not an error). **Give the buildings away...** under
+the report gives them all to another player, and **To a player...** in the
+window of a selection gives the selected units and buildings, each as one Undo
+step.
 
 A building's window, in both views and for maps of both games, sets the
 building's Name (`Имя`), under the rules of a unit's name (DIV-6924). An empty

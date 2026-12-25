@@ -515,11 +515,11 @@ func TestAreaDrawRefusesOnAMultiplayerMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := addBoxArea(m, nil, image.Rect(2, 30, 7, 34), -1); err == nil || !bytes.Equal(m.Bytes(), multi) {
+	if err := addBoxArea(m, nil, image.Rect(2, 30, 7, 34), -1, "Trigger"); err == nil || !bytes.Equal(m.Bytes(), multi) {
 		t.Fatalf("a box on a multiplayer map: error %v, bytes unchanged %v", err, bytes.Equal(m.Bytes(), multi))
 	}
 	m, _ = mapedit.New(single)
-	if err := addBoxArea(m, nil, image.Rect(2, 30, 7, 34), -1); err != nil {
+	if err := addBoxArea(m, nil, image.Rect(2, 30, 7, 34), -1, "Trigger"); err != nil {
 		t.Fatalf("the same box on a single-player map: %v", err)
 	}
 }

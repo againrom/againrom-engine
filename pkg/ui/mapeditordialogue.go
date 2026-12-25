@@ -156,7 +156,7 @@ func dialogueHeroIndex(word string) int { return slices.Index(dialogueHeroWords,
 func (e *MapEditor) dialogueHeroChoices() []InspectionChoice {
 	out := make([]InspectionChoice, len(dialogueHeroWords))
 	for i, w := range dialogueHeroWords {
-		out[i] = InspectionChoice{int64(i), e.word("editor.towns.when.hero." + w)}
+		out[i] = InspectionChoice{Value: int64(i), Label: e.word("editor.towns.when.hero." + w)}
 	}
 	return out
 }

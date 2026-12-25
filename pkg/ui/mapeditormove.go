@@ -229,7 +229,9 @@ func (e *MapEditor) selectAt(p image.Point) {
 		if !e.draftMayLeave() {
 			return
 		}
-		e.selected = -1
+		if !e.dropFreshTrigger() {
+			e.selected = -1
+		}
 		e.clearSelection()
 		return
 	}

@@ -21,7 +21,7 @@ func TestNewAuthorMapBytesFollowTheRow(t *testing.T) {
 	}{
 		{alm.FirstFormat, ui.MapModeSingle, "bf14c609e37c597e93a468719679b0c2da5afb491704f262f1bf5922ca88fd29"},
 		{alm.FirstFormat, ui.MapModeMultiplayer, "ff7ae160511976582921b6f51d9527f7a7930393fbad66112e4b487f07e6b05b"},
-		{alm.SecondFormat, ui.MapModeSingle, "89fd7bb5414eb25b16fb7613ebaf689a80a8222e8c6286e1da9622d4ec72ebda"},
+		{alm.SecondFormat, ui.MapModeSingle, "0b0216c4f282fde4c29703d262305a7ba4e2491d0be5f96b3a24ab5125db7647"},
 	}
 	for _, c := range cases {
 		spec := alm.DefaultNewMap()

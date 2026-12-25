@@ -75,7 +75,7 @@ func TestMapEditorRecordAuthoringWindowHistoryAndRefusal(t *testing.T) {
 	step := func() { history = append(history, bytes.Clone(e.Document().SourceBytes)) }
 	recordAddInput(t, e, "structure", image.Pt(12, 12), 5)
 	step()
-	recordFieldInput(t, e, "owner", 2)
+	recordFieldInput(t, e, "owner", 1)
 	step()
 	recordAddInput(t, e, "unit", image.Pt(10, 10), 40)
 	step()
@@ -121,7 +121,7 @@ func TestMapEditorRecordAuthoringWindowHistoryAndRefusal(t *testing.T) {
 		}
 	}
 	m, err := alm.Open(e.Document().SourceBytes)
-	if err != nil || len(m.Objects) != 1 || m.Objects[0].Field0E != 2 || m.Units[0].GroupID != 77 || len(m.Enchantments) != 1 || m.Enchantments[0].Elements[0].Low != 9 {
+	if err != nil || len(m.Objects) != 1 || m.Objects[0].Field0E != 1 || m.Units[0].GroupID != 77 || len(m.Enchantments) != 1 || m.Enchantments[0].Elements[0].Low != 9 {
 		t.Fatal("window-authored state differs", m, err)
 	}
 	cleanupStart := bytes.Clone(e.Document().SourceBytes)

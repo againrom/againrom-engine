@@ -44,6 +44,10 @@ type editorInputState struct {
 	target *string
 	key    string
 	drag   bool
+	// fresh marks a press that gave the field its focus: the whole text stays
+	// selected unless the pointer moves on from press.
+	fresh bool
+	press int
 	// before is the model as the last editing call found it; undo and redo
 	// hold the steps this input has taken, and end with the input's focus.
 	before     typingStep
@@ -139,6 +143,7 @@ func (e *MapEditor) inputTarget() (*string, editorInputPolicy, string) {
 		}
 		target, field = &e.obj.buf[e.obj.focus], &e.obj.fields[e.obj.focus]
 		p.multiline = e.multilineField(e.obj.focus)
+		key = fmt.Sprintf("object/%d/%d/%d/%d/%d/%s", e.obj.record, e.messagePage, e.modPage, e.modChosen[e.modPage], e.obj.focus, field.Key)
 		kind, _ = e.selectedRecord()
 		if e.messagePage != 0 {
 			scope = "pages"
@@ -197,16 +202,23 @@ func (p editorInputPolicy) modifiedKey(key string, ctrl, shift bool) string {
 	return key
 }
 
+// inputModel is the one focus of a text field: a field that gets the keyboard
+// has its whole text selected, so typing replaces what it was filled with. A
+// text of several lines and a field with a list keep the caret at the end. A
+// window that reads its fields again leaves the caret where it was.
 func (e *MapEditor) inputModel() (*TextInputState, editorInputPolicy) {
 	target, p, key := e.inputTarget()
 	if target == nil {
 		e.input = editorInputState{}
 		return nil, p
 	}
-	if e.input.target != target || e.input.key != key {
+	if e.input.target == nil || e.input.key != key {
 		e.input = editorInputState{target: target, key: key}
 		e.input.model.Reset(*target)
-	} else if e.input.model.Text != *target {
+		if !p.multiline && !e.inputListed() {
+			e.input.model.SelectAll()
+		}
+	} else if e.input.target = target; e.input.model.Text != *target {
 		repeating := e.input.model.Repeating
 		e.input.model.Reset(*target)
 		e.input.model.Repeating = repeating
@@ -218,6 +230,18 @@ func (e *MapEditor) inputModel() (*TextInputState, editorInputPolicy) {
 		e.input.model.Rules.AcceptBatch = func(s string) bool { return strings.TrimLeft(s, "-0123456789") == "" }
 	}
 	return &e.input.model, p
+}
+
+// inputListed reports that the focused field takes one of a list's values.
+func (e *MapEditor) inputListed() bool {
+	if e.prompt.open() {
+		if e.doc == nil {
+			return false
+		}
+		_, ok := e.promptChoiceField()
+		return ok
+	}
+	return e.objectTyping() && len(e.obj.fields[e.obj.focus].Choices) > 0
 }
 
 func (e *MapEditor) inputChanged() {

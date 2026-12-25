@@ -16,7 +16,7 @@ var personHidden = []string{"speaker", "keys"}
 const cardSection = "stats"
 
 // personColumnWidth is the least width of a unit window's column.
-const personColumnWidth = 300
+const personColumnWidth = 400
 
 // personQuiet are the keys of the person window's fields shown without the
 // lines that explain them.
@@ -287,11 +287,11 @@ func (e *MapEditor) parameterChoices(kind uint32, value int64) []InspectionChoic
 	var out []InspectionChoice
 	found := false
 	for _, target := range e.doc.Script.Targets[kind] {
-		out = append(out, InspectionChoice{target.ChoiceValue(), target.ChoiceText()})
+		out = append(out, InspectionChoice{Value: target.ChoiceValue(), Label: target.ChoiceText()})
 		found = found || target.ChoiceValue() == value
 	}
 	if !found {
-		out = append(out, InspectionChoice{value, strconv.FormatInt(value, 10)})
+		out = append(out, InspectionChoice{Value: value, Label: strconv.FormatInt(value, 10)})
 	}
 	return out
 }

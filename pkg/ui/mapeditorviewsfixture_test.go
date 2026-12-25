@@ -50,7 +50,7 @@ func (h *wideHost) Fields(kind RecordKind, index int) []InspectionField {
 		for n, label := range wideSlots {
 			key := fmt.Sprintf("wear%d", n+1)
 			f := field(key, label, "equipment", "Equipment")
-			f.Choices = []InspectionChoice{{-1, "Inherit"}, {0, "Empty"}, {0x101, "0x0101: Sword"}}
+			f.Choices = []InspectionChoice{{Value: -1, Label: "Inherit"}, {Value: 0, Label: "Empty"}, {Value: 0x101, Label: "0x0101: Sword"}}
 			if n+1 == 3 || n+1 == 11 {
 				f.ReadOnly, f.Lines = true, []InspectionLine{{Text: label + ": Empty"}}
 			}

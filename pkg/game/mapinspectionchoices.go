@@ -220,7 +220,7 @@ func ownerChoices(s *mapInspectionEdits, _ fieldChoiceAsk) []ui.InspectionChoice
 	}
 	var out []ui.InspectionChoice
 	for i, p := range m.Groups {
-		out = append(out, s.inspector.textChoice(int64(i+1), fmt.Sprintf("%d: %s", i+1, s.model.TextField(alm.PlayerNameText).Decode([]byte(p.Name)))))
+		out = append(out, s.inspector.playerChoice(i+1, s.model.TextField(alm.PlayerNameText).Decode([]byte(p.Name))))
 	}
 	return out
 }
@@ -422,8 +422,9 @@ func editorItemSubject(t *mapload.Table, code uint16) mapload.ItemSubject {
 
 type choiceCatalog struct {
 	cache      string
-	zeroLabel  string
+	zeroLabel  string // the word id of the choice 0
 	dedup      bool
+	units      bool // the names are the unit tables' own
 	built      func(x *MapInspector, rows []ui.InspectionChoice)
 	rows       func(x *MapInspector, emit func(value int64, name string))
 	currentRow func(s *mapInspectionEdits, a fieldChoiceAsk) (ui.InspectionChoice, bool)
@@ -476,6 +477,7 @@ func serverIDCatalog(cache, zeroLabel string, pick func(*mapload.Table) data.Col
 		cache:     cache,
 		zeroLabel: zeroLabel,
 		dedup:     true,
+		units:     true,
 		rows: func(x *MapInspector, emit func(int64, string)) {
 			if x.table == nil {
 				return
@@ -497,7 +499,7 @@ func serverIDCatalog(cache, zeroLabel string, pick func(*mapload.Table) data.Col
 }
 
 var (
-	firstDefinitionCatalog = serverIDCatalog("definition", "Use class key", func(t *mapload.Table) data.Collection { return t.Humans }, data.HumanServerID, false, false)
+	firstDefinitionCatalog = serverIDCatalog("definition", "editor.unit.byclass", func(t *mapload.Table) data.Collection { return t.Humans }, data.HumanServerID, false, false)
 	secondUnitDefCatalog   = serverIDCatalog("second-def-units", "", func(t *mapload.Table) data.Collection { return t.Units }, data.UnitServerID, true, true)
 	secondHumanDefCatalog  = serverIDCatalog("second-def-humans", "", func(t *mapload.Table) data.Collection { return t.Humans }, data.HumanServerID, true, true)
 )
@@ -602,10 +604,14 @@ func (x *MapInspector) buildChoiceList(cat choiceCatalog) []ui.InspectionChoice 
 		if name == "" {
 			name = fmt.Sprintf("raw %s %d", cat.cache, value)
 		}
-		rows = append(rows, ui.InspectionChoice{Value: value, Label: fmt.Sprintf("%d: %s", value, name)})
+		text := name
+		if cat.units {
+			text = x.tableText(name)
+		}
+		rows = append(rows, x.namedChoice(value, fmt.Sprintf("%d: %s", value, text), fmt.Sprintf("%d: %s", value, name)))
 	}
 	if cat.zeroLabel != "" {
-		add(0, cat.zeroLabel)
+		add(0, x.word(cat.zeroLabel))
 	}
 	if cat.rows != nil {
 		cat.rows(x, add)
@@ -661,7 +667,7 @@ func (x *MapInspector) recordCatalog(category string) []ui.InspectionChoice {
 
 // recordCatalogRows are the editor's record catalogs, duplicates kept.
 var recordCatalogRows = []choiceCatalog{
-	{cache: "class", rows: func(x *MapInspector, emit func(int64, string)) {
+	{cache: "class", units: true, rows: func(x *MapInspector, emit func(int64, string)) {
 		if x.units == nil {
 			return
 		}

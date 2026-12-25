@@ -241,6 +241,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A staff of a mod with an area spell, such as Fire Ball or Meteor Storm, casts it at a building the mage attacks. Before, the building took a plain blow, often with no damage.
 - [ROM1] A save made in a campaign mission of a mod that has its own party opens again when the mission was started by its number. Before, such a save and its automatic save were refused; those already written open too.
 - [BASE] A save in the map editor is not stopped when the copy of the earlier files cannot be made: the editor saves and says that there is no copy, or which file it lacks, and why.
+- [BASE] The map editor is easier to begin with: a window opens beside the place it speaks of, a filled field is selected so typing replaces it, Esc asks before it drops what you typed, and a closed button says why it is closed.
+- [BASE] On a Russian screen the map editor names creatures, people, players and spells in Russian, and the search finds either name. The spell of a finished thing is chosen from a list.
+- [BASE] A new building or unit in the map editor belongs to another player than yours at first. The map check says when buildings of the player show him the map around them, and one button gives them all away.
+- [ROM2] A new map in the editor has its two players and takes units at once, and the palette shows the pictures of the creatures. Before, a unit was refused on it.
 
 ### For developers
 

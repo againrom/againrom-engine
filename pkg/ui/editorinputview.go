@@ -333,7 +333,14 @@ func (e *MapEditor) inputPointer(in Input) bool {
 			return true
 		}
 		if v, box := e.inputAt(p, false); v != nil {
-			e.input.model.Drag(v.hit(p, box, e.bodyFont()), true)
+			at := v.hit(p, box, e.bodyFont())
+			if e.input.fresh && at != e.input.press {
+				e.input.model.Drag(e.input.press, false)
+				e.input.fresh = false
+			}
+			if !e.input.fresh {
+				e.input.model.Drag(at, true)
+			}
 		}
 		e.down = true
 		return true
@@ -349,8 +356,13 @@ func (e *MapEditor) inputPointer(in Input) bool {
 			return v, box
 		}
 	}
+	was := e.input.key
 	if v, box := at(p, true); v != nil && e.modPathShown() == nil {
-		e.input.model.Drag(v.hit(p, box, e.bodyFont()), in.Shift)
+		press := v.hit(p, box, e.bodyFont())
+		e.input.fresh, e.input.press = e.input.key != was && e.input.model.Caret != e.input.model.Anchor, press
+		if !e.input.fresh {
+			e.input.model.Drag(press, in.Shift)
+		}
 		e.input.drag = true
 		e.down, e.uiDown = true, false
 		return true

@@ -207,20 +207,20 @@ func (e *MapEditor) variableChoices(value int64) []InspectionChoice {
 			text = title(t.Value, name)
 		}
 		if t.NewChoice != 0 {
-			last = append(last, InspectionChoice{t.ChoiceValue(), text})
+			last = append(last, InspectionChoice{Value: t.ChoiceValue(), Label: text})
 			continue
 		}
 		listed[t.Value] = true
-		out = append(out, InspectionChoice{int64(t.Value), text})
+		out = append(out, InspectionChoice{Value: int64(t.Value), Label: text})
 	}
 	for _, n := range slices.Sorted(maps.Keys(e.obj.names)) {
 		if !listed[n] {
 			listed[n] = true
-			out = append(out, InspectionChoice{int64(n), title(n, e.obj.names[n])})
+			out = append(out, InspectionChoice{Value: int64(n), Label: title(n, e.obj.names[n])})
 		}
 	}
 	if n := uint32(value); int64(n) == value && !listed[n] {
-		out = append(out, InspectionChoice{value, title(n, "")})
+		out = append(out, InspectionChoice{Value: value, Label: title(n, "")})
 	}
 	return append(out, last...)
 }

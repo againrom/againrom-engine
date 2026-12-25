@@ -32,6 +32,10 @@
       "off": "nounits"
     },
     {
+      "word": "editor.owner.to",
+      "off": "noowned"
+    },
+    {
       "word": "editor.selection.delete"
     }
   ],

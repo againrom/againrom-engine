@@ -421,7 +421,7 @@ func (e *MapEditor) placeStart(kind RecordKind, given map[string]int64) {
 	e.armPick(pickPlace)
 }
 
-// placeOwners are the players a unit the Units tab places may belong to,
+// placeOwners are the players a record the shown palette places may belong to,
 // as the host offers the owner step, and the value that step starts
 // at. They are read from the open map each time, so a renamed or deleted
 // player shows at once.
@@ -430,7 +430,11 @@ func (e *MapEditor) placeOwners() ([]InspectionChoice, int64) {
 	if !ok {
 		return nil, 0
 	}
-	offer, _ := e.addOffer(host, &addRun{kind: KindUnit, steps: []addStep{addOwner}}, 0)
+	kind := KindUnit
+	if k, _, _, ok := e.placeGridOf(); ok && recordKinds[k].owned {
+		kind = k
+	}
+	offer, _ := e.addOffer(host, &addRun{kind: kind, steps: []addStep{addOwner}}, 0)
 	return offer.Choices, offer.Value
 }
 
@@ -507,7 +511,7 @@ func (e *MapEditor) placeOwnerOpen() {
 	}
 	rows, sel := make([]PickerRow, len(choices)), 0
 	for k, c := range choices {
-		rows[k] = PickerRow{Text: c.Label, Choosable: true}
+		rows[k] = PickerRow{Text: c.Label, Also: c.Also, Choosable: true}
 		if c.Value == owner {
 			sel = k
 		}

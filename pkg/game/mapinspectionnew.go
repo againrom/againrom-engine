@@ -85,6 +85,28 @@ func newMapSpec(source string, f alm.Format) (alm.NewMapSpec, uint32, error) {
 	return spec, mode, spec.Validate()
 }
 
+// addFirstPlayers gives a new map without a roster, as the second game's
+// original editor writes it, the two players the first game's new map has: the
+// party's and an enemy's, so that its units have an owner to stand for.
+func addFirstPlayers(m *mapedit.Editor) error {
+	if m.Count(mapedit.KindPlayer) > 0 {
+		return nil
+	}
+	for i, name := range []string{"Self", "Enemy"} {
+		rec, err := m.NewPlayerRecord()
+		if err != nil {
+			return err
+		}
+		if _, err := m.Place(mapedit.KindPlayer, rec); err != nil {
+			return err
+		}
+		if err := m.SetTextField(mapedit.KindPlayer, i, "name", name); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // newAuthorMap is the map an author starts from (DIV-3597): the original
 // editor's new map in the mode asked for, single-player by default, with its
 // drop cell at the centre so the party has a start point. The second game
@@ -99,6 +121,9 @@ func newAuthorMap(spec alm.NewMapSpec, mode uint32) (*mapedit.Editor, error) {
 		return nil, err
 	}
 	if err := model.SetDropCell(uint32(spec.Width/2), uint32(spec.Height/2)); err != nil {
+		return nil, err
+	}
+	if err := addFirstPlayers(model); err != nil {
 		return nil, err
 	}
 	return mapedit.New(model.Bytes())
@@ -117,6 +142,15 @@ func (x *MapInspector) openNew(source string) (*ui.InspectionDocument, error) {
 	}
 	if model, err = x.openModel(model.Bytes()); err != nil {
 		return nil, err
+	}
+	// The map stands under a name in the page's language.
+	if name, err := model.TextField(alm.MapNameText).Encode(x.word("editor.newmap.name")); err == nil {
+		if err := model.SetEncodedName(name); err != nil {
+			return nil, err
+		}
+		if model, err = x.openModel(model.Bytes()); err != nil {
+			return nil, err
+		}
 	}
 	s := &mapInspectionEdits{inspector: x, model: model, source: source, saved: model.Bytes(), modDir: x.modFolder()}
 	return s.project(model)

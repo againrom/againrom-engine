@@ -456,7 +456,8 @@ func (e *MapEditor) objectFieldRows(s *popupSpec, links *[]int) {
 			s.CentreSize = image.Pt(min(e.popupBounds().Dx(), full*column+widgetSpriteSize+2), e.popupRoom().Dy()-16)
 			s.Columns = max(1, min(len(shown), s.Width/column))
 			if o.band {
-				s.Columns = 1
+				// One column over the band takes the window's whole width.
+				s.Columns, s.ColumnWidth = 1, 0
 			}
 			// A window nobody resized is as wide as its columns need, not as
 			// wide as the editor allows.
@@ -854,7 +855,7 @@ func choiceRows(f InspectionField) []PickerRow {
 		icons = nil
 	}
 	for k, c := range f.Choices {
-		rows[k] = PickerRow{Text: c.Label, Choosable: true, Icon: icons[c.Value], IconCell: len(icons) > 0}
+		rows[k] = PickerRow{Text: c.Label, Also: c.Also, Choosable: true, Icon: icons[c.Value], IconCell: len(icons) > 0}
 		if slices.Contains(f.Shut, c.Value) {
 			rows[k].Choosable, rows[k].Ink = false, popupHintInk
 		}
@@ -1029,7 +1030,7 @@ func (e *MapEditor) objectActs(s *popupSpec, links []int, row, button func(popup
 			row(c)
 		}
 	}
-	s.Acts.Close, s.Acts.Switch, s.Acts.Button = func() { e.cancelPopup() }, e.switchView, act
+	s.Acts.Close, s.Acts.Switch, s.Acts.Button = e.closeWindow, e.switchView, act
 	s.Acts.Tab = func(n int) { e.obj.section, e.obj.open, e.obj.focus, e.objectTop = n, -1, -1, 0 }
 	s.Acts.Parts = popupParts{popupRowLine: line, popupRowControl: line, popupRowButton: button}
 }

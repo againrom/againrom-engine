@@ -155,7 +155,7 @@ func TestStartDialogTwoInOneTriggerLoadAndStay(t *testing.T) {
 	triggers := []goalTrigger{{name: "Twice", left: 1, right: 1, actions: []uint32{1, 2}}}
 	_, e, _ := openTestMapEditor(t, synth.ALM(synth.ALMOptions{Width: 32, Height: 32, Type7Payload: goalScript(acts, checks, triggers)}))
 	s := e.Document().Edits.(*mapInspectionEdits)
-	s.inspector.rules = []mapRule{mapRules[len(mapRules)-1]}
+	s.inspector.rules, s.reported = []mapRule{mapRules[len(mapRules)-1]}, nil
 	if len(ofRule(s.Report(), "message-overlap")) != 1 {
 		t.Fatal("two Start dialogs in one trigger give no message-overlap warning")
 	}
@@ -168,6 +168,51 @@ func TestStartDialogTwoInOneTriggerLoadAndStay(t *testing.T) {
 	sc := wizScript(t, s.model.Bytes())
 	if sc.Triggers[0].Acts[0] != 1 || sc.Triggers[0].Acts[1] != 2 || len(ofRule(s.Report(), "message-overlap")) != 1 {
 		t.Fatalf("Apply did not keep both Start dialogs: %+v", sc.Triggers[0])
+	}
+
+	// A page typed and asked about by Escape is applied when the program is
+	// closed over the question, as it is without it.
+	if err := workspaceField(e, "pages", 0, titlePage); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"escape", "pages", "tab", "clear"} {
+		_ = e.Key(key)
+	}
+	e.TextInput("Typed")
+	_ = e.Key("escape")
+	if held := string(s.workspace.Pages[titlePage]); held == "Typed" {
+		t.Fatal("the text was applied before the question was answered")
+	}
+	if err := e.Key("close"); err != nil || string(s.workspace.Pages[titlePage]) != "Typed" {
+		t.Fatalf("closing over the question: %v, the page holds %q", err, s.workspace.Pages[titlePage])
+	}
+
+	// The pages of an open map are its own mission's: the graph shows no
+	// other mission of the mod or of the game with them.
+	_, _, rowed, _ := graphEditFixture(t, "english")
+	_, filed, _ := numberNamedFixture(t, "english", false)
+	for _, c := range []struct {
+		s      *mapInspectionEdits
+		own    string
+		others []string
+	}{{rowed, "campaign.10", []string{"campaign.20", "campaign.31"}}, {filed, "campaign.20", []string{"campaign.10", "campaign.31"}}} {
+		c.s.workspace.Pages = map[string][]byte{titlePage: []byte("Own title"), briefingPage: []byte("Own briefing")}
+		texts := func(scope string) (out []string) {
+			for _, f := range c.s.WorkspaceFields(scope) {
+				if isMissionTextKey(f.Key) {
+					out = append(out, f.TextValue)
+				}
+			}
+			return out
+		}
+		if got := texts(c.own); !reflect.DeepEqual(got, []string{"Own title", "Own briefing"}) {
+			t.Fatalf("%s, the open map, shows %q", c.own, got)
+		}
+		for _, scope := range c.others {
+			if got := texts(scope); !reflect.DeepEqual(got, []string{"", ""}) {
+				t.Fatalf("%s shows the open map's texts: %q", scope, got)
+			}
+		}
 	}
 }
 

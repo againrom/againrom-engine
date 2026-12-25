@@ -69,9 +69,10 @@ func putWord(rec []byte, w recWord, v uint32) {
 }
 
 // NewUnit builds a new type-6 record from the format's row and g, with the
-// next free unit id (DIV-3209). PlaceUnit places it.
+// next free unit id (DIV-3209). PlaceUnit places it, as the first of a map
+// without the record where the format's row lets Place create it.
 func (e *Editor) NewUnit(g UnitGiven) ([]byte, error) {
-	w, err := e.walkSection(KindUnit, "build a unit")
+	w, err := e.placementSection(KindUnit, "build a unit")
 	if err != nil {
 		return nil, err
 	}

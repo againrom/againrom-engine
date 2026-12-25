@@ -23,6 +23,10 @@ const (
 // button answers.
 const RuleVariableCell = "variable-cell"
 
+// RulePlayerSight is the rule whose finding names the buildings the report's
+// Give the buildings button gives to another player.
+const RulePlayerSight = "player-sight"
+
 // The type-0 +0x70 words a new map is given: single-player is the value every
 // campaign map carries, multiplayer the original editor's new-map value.
 const (

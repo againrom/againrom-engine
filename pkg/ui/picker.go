@@ -42,6 +42,8 @@ const (
 type PickerRow struct {
 	Text      string
 	Choosable bool
+	// Also is a second name Find finds the row by; the list does not draw it.
+	Also string
 
 	// Width, Height and Description are this row's own decoded map size and
 	// prose, carried from game.MapEntry unchanged, zero/empty for every row
@@ -188,7 +190,7 @@ func (p *Picker) Find(query string, decode func(string) string) bool {
 		if decode != nil {
 			text = decode(text)
 		}
-		if row.Choosable && strings.Contains(strings.ToLower(text), query) {
+		if row.Choosable && (strings.Contains(strings.ToLower(text), query) || strings.Contains(strings.ToLower(row.Also), query)) {
 			p.Select(i)
 			return true
 		}

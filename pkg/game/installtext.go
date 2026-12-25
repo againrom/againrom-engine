@@ -272,7 +272,8 @@ const (
 	hostLatinWithoutCodePage
 )
 
-// EncodeHostText uses plain forms on remapped fonts and '?' for missing glyphs.
+// EncodeHostText writes s for the installed font: a mark no installed font
+// draws takes its plain form, a letter the code page lacks '?'.
 func EncodeHostText(s string, selector int) string {
 	return encodeHostText(s, selector, hostDefault)
 }
@@ -289,10 +290,7 @@ func encodeHostText(s string, selector int, fallback hostFallback) string {
 	if fallback == hostLatinWithoutCodePage && locale.CodePageOf(selector) == 0 {
 		t = latinForm(t)
 	}
-	if locale.FontRemaps(selector) {
-		t = plainForm(t)
-	}
-	b, _ = textinput.EncodeText(t, selector, textinput.Substitute)
+	b, _ = textinput.EncodeText(plainForm(t), selector, textinput.Substitute)
 	hostTexts.Lock()
 	if len(hostTexts.m) >= hostTextKept {
 		clear(hostTexts.m)

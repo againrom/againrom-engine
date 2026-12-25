@@ -548,10 +548,10 @@ func (e *MapEditor) readOnlyValue(v scriptView, f InspectionField, buf string) s
 // slots, with the pairs' groups when grouped; a slot past t's is empty.
 func (e *MapEditor) triggerFields(t *InspectionTrigger, pairs, acts int, grouped bool) []InspectionField {
 	out := []InspectionField{{Key: "name", Label: e.word("editor.trigger.name"), Text: true, TextValue: t.Name},
-		{Key: "once", Label: e.word("editor.trigger.once"), Value: int64(t.Once), Choices: []InspectionChoice{{1, e.word("editor.trigger.once.yes")}, {0, e.word("editor.trigger.once.no")}}}}
+		{Key: "once", Label: e.word("editor.trigger.once"), Value: int64(t.Once), Choices: []InspectionChoice{{Value: 1, Label: e.word("editor.trigger.once.yes")}, {Value: 0, Label: e.word("editor.trigger.once.no")}}}}
 	var cmps []InspectionChoice
 	for c := int64(0); c <= scriptprofile.MaxCompare; c++ {
-		cmps = append(cmps, InspectionChoice{c, e.cmpWord(c)})
+		cmps = append(cmps, InspectionChoice{Value: c, Label: e.cmpWord(c)})
 	}
 	slot := func(s []uint32, k int) int64 {
 		if k < len(s) {
@@ -612,10 +612,10 @@ func (e *MapEditor) nodeFields(v scriptView, types [10]uint32, opcode, command u
 	out := []InspectionField{{Key: "name", Label: e.word("editor.node.label"), Text: true, TextValue: n.Label}}
 	var ops []InspectionChoice
 	for _, op := range e.doc.Script.Catalog.operations(v.condition) {
-		ops = append(ops, InspectionChoice{int64(op.Opcode), e.opName(v.condition, op.Opcode)})
+		ops = append(ops, InspectionChoice{Value: int64(op.Opcode), Label: e.opName(v.condition, op.Opcode)})
 		if row, ok := scriptprofile.OpRow(e.doc.Script.Profile().Ops, v.condition, op.Opcode); ok && op.Named && !row.IsOrder() {
 			for _, f := range row.Variants {
-				ops = append(ops, InspectionChoice{formChoice(op.Opcode, f.Value), e.word(f.Word)})
+				ops = append(ops, InspectionChoice{Value: formChoice(op.Opcode, f.Value), Label: e.word(f.Word)})
 			}
 		}
 	}
@@ -663,7 +663,7 @@ func (e *MapEditor) nodeFields(v scriptView, types [10]uint32, opcode, command u
 			s++
 		case e.orderNode(v.condition, opcode) && s == 0 && t == scriptConst:
 			for _, c := range e.orderCommands(opcode) {
-				f.Choices = append(f.Choices, InspectionChoice{int64(c), e.commandName(c)})
+				f.Choices = append(f.Choices, InspectionChoice{Value: int64(c), Label: e.commandName(c)})
 			}
 		case kind == ScriptHeroClassParameter:
 			f.Choices = e.heroClassChoices()
@@ -1176,6 +1176,9 @@ func (e *MapEditor) addNow(kind RecordKind) {
 	}
 	if !e.draftMayLeave() {
 		return
+	}
+	if row.Kind == KindTrigger {
+		e.dropFreshTrigger()
 	}
 	if !row.OneClick {
 		// A script record opens in the Scenario palette's window.

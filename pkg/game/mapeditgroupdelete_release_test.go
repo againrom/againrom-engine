@@ -42,7 +42,7 @@ func TestReleaseMapEditorDeleteUsedGroupAsksFirst(t *testing.T) {
 					}
 					return
 				}
-				r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlSelectionButton, N: 2})
+				r, ok := e.FindControl(ui.ControlQuery{Role: ui.ControlSelectionButton, N: 3})
 				c.click(e, r, ok, "Delete")
 			}
 			press()

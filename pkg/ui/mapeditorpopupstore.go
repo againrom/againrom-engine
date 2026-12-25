@@ -35,6 +35,10 @@ type popupStanding struct {
 	open    bool        // its centred window stands open
 	offset  bool        // it opened while the list window stood, so it stands off it
 	stood   image.Point // the corner its centred window last stood at
+	shown   bool        // its window stood when it was last asked for
+	front   string      // the list the list popup showed when it came to the front
+	side    popupSide   // the side it stands at over the map, and what it was chosen for
+	about   string
 }
 
 // popupReset names the parts of a row a policy drops.
@@ -154,13 +158,18 @@ func (e *MapEditor) presetSize(id editorPopupID, s *popupSpec, size image.Point)
 // past the map area's right and bottom edges, never past the map area's left
 // or top edge: a window wider or taller than the middle allows opens clear of
 // the docked panels and strips at the right and below. An offset window that
-// cannot stand at its offset inside the map area keeps the middle. Every list
-// and object window passes here.
+// cannot stand at its offset inside the map area keeps the middle. A window
+// that works on the open map stands beside its subject instead
+// (besideCorner). Every list and object window passes here.
 func (e *MapEditor) keepInRoom(id editorPopupID, s *popupSpec) {
 	e.pageSpec(id, s)
 	p := &e.places[id]
 	if p.slack || p.size != (image.Point{}) {
 		p.open = false
+		return
+	}
+	if at, ok := e.besideCorner(id, s); ok {
+		s.At, p.stood, p.open, p.offset = at, at, true, false
 		return
 	}
 	middle := e.openCentred(id, s)
@@ -299,7 +308,15 @@ func (e *MapEditor) pageSpec(id editorPopupID, s *popupSpec) {
 	s.Page = *page
 }
 
+// popupStack is the popups from the hindmost to the foremost. A window that
+// opened since it was last asked for comes to the front first.
 func (e *MapEditor) popupStack() [3]editorPopupID {
+	_, _ = e.listSpec()
+	_, _, _ = e.objectSpec()
+	return e.popupOrder()
+}
+
+func (e *MapEditor) popupOrder() [3]editorPopupID {
 	stack := [3]editorPopupID{popList, popObject, popPrompt}
 	if e.places[stack[0]].layer > e.places[stack[1]].layer {
 		stack[0], stack[1] = stack[1], stack[0]
@@ -308,7 +325,7 @@ func (e *MapEditor) popupStack() [3]editorPopupID {
 }
 
 func (e *MapEditor) raisePopup(id editorPopupID) {
-	stack := e.popupStack()
+	stack := e.popupOrder()
 	for _, window := range stack[:len(stack)-1] {
 		if id == window {
 			for i, peer := range stack[:len(stack)-1] {
@@ -422,7 +439,7 @@ func (e *MapEditor) dropPopup(id editorPopupID, what popupReset) {
 func (e *MapEditor) popupOpened(id editorPopupID) { e.dropPopup(id, popupRecords[id].opened) }
 func (e *MapEditor) popupClosed(id editorPopupID) {
 	e.dropPopup(id, popupRecords[id].closed)
-	e.places[id].layer = 0
+	e.places[id].layer, e.places[id].shown = 0, false
 	e.popupHidden(id)
 }
 

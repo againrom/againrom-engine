@@ -3,7 +3,6 @@ package mapedit_test
 import (
 	"bytes"
 	"encoding/binary"
-	"encoding/hex"
 	"errors"
 	"slices"
 	"testing"
@@ -37,14 +36,8 @@ func resizeFixture(t *testing.T, f alm.Format) *mapedit.Editor {
 	}
 	const x, y = 12<<8 | 128, 13<<8 | 64
 	var unit []byte
-	if f == alm.SecondFormat {
-		// The record NewUnit writes for the second game, at x, y: its new
-		// map has no type-6 record for NewUnit to walk.
-		unit, _ = hex.DecodeString("80050000800600004d0000000000000000000000d2040000020000000000000000000000ffffffff0400800500000000")
-		binary.LittleEndian.PutUint32(unit[alm.UnitX:], x)
-		binary.LittleEndian.PutUint32(unit[alm.UnitY:], y)
-		binary.LittleEndian.PutUint16(unit[alm.SecondUnitTag+2:], x)
-	} else if unit, err = e.NewUnit(mapedit.UnitGiven{X: x, Y: y, Owner: 2, Keys: [2]uint32{27, 3}}); err != nil {
+	// The second game's new map has no unit record: this is its first.
+	if unit, err = e.NewUnit(mapedit.UnitGiven{X: x, Y: y, Owner: 2, Keys: [2]uint32{27, 3}}); err != nil {
 		t.Fatal(err)
 	}
 	structure, err := e.NewStructureRecord(20<<8|128, 9<<8|128, 5, 1)

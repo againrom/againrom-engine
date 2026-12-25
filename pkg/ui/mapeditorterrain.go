@@ -114,6 +114,30 @@ func (e *MapEditor) keyRandom(key string) error {
 	return nil
 }
 
+// The sides a new map takes: from, to and in steps of, in cells.
+const (
+	newMapLeast = 32
+	newMapMost  = 256
+	newMapStep  = 8
+)
+
+// newMapSize is the size typed for a new map as a source writes it, and
+// whether it is two sides a map takes.
+func newMapSize(text string) (string, bool) {
+	sides := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return r == 'x' || r == ' ' })
+	if len(sides) != 2 {
+		return "", false
+	}
+	for i, side := range sides {
+		n, err := strconv.Atoi(side)
+		if err != nil || n < newMapLeast || n > newMapMost || n%newMapStep != 0 {
+			return "", false
+		}
+		sides[i] = strconv.Itoa(n)
+	}
+	return sides[0] + "x" + sides[1], true
+}
+
 // newAltitude is the starting height typed into the new-map question, and
 // whether it is a whole number from 0 to NewMapTopAltitude.
 func newAltitude(text string) (int, bool) {

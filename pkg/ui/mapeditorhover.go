@@ -196,7 +196,12 @@ func (e *MapEditor) tipAt(p image.Point) (popupTip, bool) {
 		}
 		return popupTipAt(bounds, e.font, body, popupSpec{}, e.searchLayout(), p, true)
 	case id == popMenu:
+		if why, r, ok := e.menuTip(p); ok {
+			return hoverTip(bounds, body, r, why, nil), true
+		}
 		return popupTip{}, false
+	case id == popBar:
+		return popupTipAt(bounds, e.font, body, popupSpec{}, e.barTips(), p, true)
 	}
 	for i := len(e.tip.windows) - 1; i >= 0; i-- {
 		w := e.tip.windows[i]

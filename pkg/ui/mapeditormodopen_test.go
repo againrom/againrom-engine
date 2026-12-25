@@ -370,7 +370,7 @@ func TestModWindowOpenAppliesATypedFieldAndAsksAboutUnsavedChanges(t *testing.T)
 	if !asked(e) || !e.prompt.then.workspace {
 		t.Fatalf("no unsaved-changes question: %v", calls.lines)
 	}
-	if !slices.Contains(calls.lines, `Workspace package title "RiverTyped"`) {
+	if !slices.Contains(calls.lines, `Workspace package title "Typed"`) {
 		t.Fatalf("the typed text was not applied: %v", calls.lines)
 	}
 	opened := fmt.Sprintf("Workspace package folder %q", chosen)

@@ -249,8 +249,7 @@ func (s *mapInspectionEdits) prepareWorkspace() error {
 		}
 		return nil
 	}
-	w := &editorWorkspaceState{Pages: map[string][]byte{}, Package: editorPackageSpec{ID: "authored-map", Title: "Authored map", Kind: mod.MissionGuest, Manifest: defaultPackageManifest(s.inspector.installGame())}}
-	w.Package.Manifest.Description = s.inspector.word("editor.mod.description.default")
+	w := &editorWorkspaceState{Pages: map[string][]byte{}, Package: editorPackageSpec{ID: "authored-map", Title: s.inspector.word("editor.newmod.title"), Kind: mod.MissionGuest, Manifest: defaultPackageManifest(s.inspector.installGame())}}
 	if s.model == nil {
 		// No map is open: the workspace is the opened mod's alone, or empty
 		// draft fields for the New mod form on the start screen.
@@ -688,7 +687,7 @@ func (s *mapInspectionEdits) metadataFields() []ui.InspectionField {
 		return nil
 	}
 	name, desc := s.metaTexts()
-	out := []ui.InspectionField{workspaceText("name", fmt.Sprintf("Map name (1251, %d bytes)", name.Field.Width-1), s.model.TextField(alm.MapNameText).Decode([]byte(m.Name))), workspaceText("description", fmt.Sprintf("Description (1251, %d bytes)", desc.Field.Width-1), mapDescription(m, s.row()))}
+	out := []ui.InspectionField{workspaceText("name", fmt.Sprintf(s.inspector.word("editor.meta.name"), name.Field.Width-1), s.model.TextField(alm.MapNameText).Decode([]byte(m.Name))), workspaceText("description", fmt.Sprintf(s.inspector.word("editor.meta.text"), desc.Field.Width-1), mapDescription(m, s.row()))}
 	for _, row := range []struct {
 		key   string
 		value uint32
@@ -705,7 +704,7 @@ func (s *mapInspectionEdits) metadataFields() []ui.InspectionField {
 			out = append(out, s.inspector.startTimeField(row.value))
 			continue
 		}
-		out = append(out, ui.InspectionField{Key: row.key, Label: "Raw " + row.key + " bits (effect unknown)", Value: int64(row.value)})
+		out = append(out, ui.InspectionField{Key: row.key, Label: fmt.Sprintf(s.inspector.word("editor.meta.raw"), row.key), Value: int64(row.value)})
 	}
 	return out
 }

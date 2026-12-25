@@ -464,7 +464,7 @@ func (e *MapEditor) readTriggerItems(raw json.RawMessage) (any, error) {
 				case wpCommand:
 					var orders []InspectionChoice
 					for _, c := range e.itemCommands(it) {
-						orders = append(orders, InspectionChoice{int64(c), e.mcpDisplay(e.commandName(c))})
+						orders = append(orders, InspectionChoice{Value: int64(c), Label: e.mcpDisplay(e.commandName(c))})
 					}
 					param["choices"] = orders
 				case wpGlobal:

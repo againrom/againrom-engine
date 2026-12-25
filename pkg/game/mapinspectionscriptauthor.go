@@ -28,9 +28,29 @@ func (s *mapInspectionEdits) AddScript(kind ui.RecordKind) (_ *ui.InspectionDocu
 		return nil, fmt.Errorf("no script kind %q", kind)
 	}
 	return s.change(func(m *mapedit.Editor) (bool, error) {
-		_, err := addScriptRecord(m, k)
+		var err error
+		if k == mapedit.KindTrigger {
+			err = addNamedTrigger(m, s.inspector.word("editor.trigger.newname"))
+		} else {
+			_, err = addScriptRecord(m, k)
+		}
 		return err == nil, err
 	})
+}
+
+// addNamedTrigger places a new trigger called name that fires once.
+func addNamedTrigger(m *mapedit.Editor, name string) error {
+	limits := m.Profile()
+	if n := m.Count(mapedit.KindTrigger); n >= limits.Triggers {
+		return lifted(&mapedit.ScriptLimitError{Limit: mapedit.LimitTriggers, Max: int64(limits.Triggers), Got: int64(n)},
+			"editor.script.triggersfull", limits.Triggers)
+	}
+	rec, err := m.NewTrigger(alm.ScriptTrigger{Name: name, Once: 1})
+	if err != nil {
+		return err
+	}
+	_, err = m.Place(mapedit.KindTrigger, rec)
+	return err
 }
 
 // addScriptRecord places a new script record of kind k: a trigger named
@@ -41,34 +61,26 @@ func addScriptRecord(m *mapedit.Editor, k mapedit.Kind) (uint32, error) {
 	var id uint32
 	limits := m.Profile()
 	if k == mapedit.KindTrigger {
-		if n := m.Count(k); n >= limits.Triggers {
-			return 0, lifted(&mapedit.ScriptLimitError{Limit: mapedit.LimitTriggers, Max: int64(limits.Triggers), Got: int64(n)},
-				"editor.script.triggersfull", limits.Triggers)
-		}
-		var err error
-		if rec, err = m.NewTrigger(alm.ScriptTrigger{Name: "Trigger", Once: 1}); err != nil {
-			return 0, err
-		}
-	} else {
-		if k == mapedit.KindCondition && limits.Registers > 0 && m.Count(k) >= limits.Checks() {
-			return 0, errChecksFull(limits)
-		}
-		var err error
-		if id, err = m.NextScriptID(k); err != nil {
-			return 0, err
-		}
-		if id > scriptprofile.MaxID {
-			return 0, wordErr("editor.err.nodeid", scriptprofile.MaxID)
-		}
-		op, value := uint32(2), uint32(1)
-		if k == mapedit.KindCondition {
-			op, value = 0x10002, 0
-		}
-		if rec, err = mapedit.NewScriptNode(mapload.ScriptOperationNameIn(limits.Ops, k == mapedit.KindCondition, op), op, id, mapedit.ScriptParam{Type: 1, Value: value}); err != nil {
-			return 0, err
-		}
+		return 0, addNamedTrigger(m, "Trigger")
 	}
-	_, err := m.Place(k, rec)
+	if k == mapedit.KindCondition && limits.Registers > 0 && m.Count(k) >= limits.Checks() {
+		return 0, errChecksFull(limits)
+	}
+	var err error
+	if id, err = m.NextScriptID(k); err != nil {
+		return 0, err
+	}
+	if id > scriptprofile.MaxID {
+		return 0, wordErr("editor.err.nodeid", scriptprofile.MaxID)
+	}
+	op, value := uint32(2), uint32(1)
+	if k == mapedit.KindCondition {
+		op, value = 0x10002, 0
+	}
+	if rec, err = mapedit.NewScriptNode(mapload.ScriptOperationNameIn(limits.Ops, k == mapedit.KindCondition, op), op, id, mapedit.ScriptParam{Type: 1, Value: value}); err != nil {
+		return 0, err
+	}
+	_, err = m.Place(k, rec)
 	return id, err
 }
 

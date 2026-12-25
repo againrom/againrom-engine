@@ -39,7 +39,7 @@ func TestSecondMapPaletteBuildsAPlainStructureFromTheRoster(t *testing.T) {
 		t.Fatal(err)
 	}
 	if uint8(v.Objects[0].Kind) != 5 || v.Objects[0].Field0C != 0 ||
-		binary.LittleEndian.Uint16(rec[alm.ObjectOwner:]) != 1 || binary.LittleEndian.Uint16(rec[alm.ObjectIdentity:]) < 1 {
+		binary.LittleEndian.Uint16(rec[alm.ObjectOwner:]) != 2 || binary.LittleEndian.Uint16(rec[alm.ObjectIdentity:]) < 1 {
 		t.Fatalf("record %+v", v.Objects[0])
 	}
 	rows := findings(t, x, host.model, "new.alm")

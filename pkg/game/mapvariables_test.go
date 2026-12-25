@@ -89,7 +89,7 @@ func TestVariableNumbersSurviveASaveAndAnOpen(t *testing.T) {
 	old, _, _ := scriptAddEditor(t, scriptAddLangs[0], tickRegisterMap(t, 93))
 	host := formHost(old)
 	re.inspector.rules = slices.DeleteFunc(slices.Clone(mapRules), func(r mapRule) bool { return r.ID != ui.RuleVariableCell })
-	host.inspector.rules = re.inspector.rules
+	host.inspector.rules, host.reported = re.inspector.rules, nil
 	for _, r := range re.Report() {
 		t.Errorf("the check names %q", r.Text)
 	}

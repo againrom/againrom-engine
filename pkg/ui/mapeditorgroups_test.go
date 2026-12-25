@@ -246,7 +246,7 @@ func TestMapEditorSelectionPopupDeletesTheSelection(t *testing.T) {
 	e.places[popObject].at = image.Pt(400, 100)
 	e.Fit()
 	dragOnMap(e, image.Pt(5, 5), image.Pt(35, 35))
-	r, ok := e.FindControl(ControlQuery{Role: ControlSelectionButton, N: 2})
+	r, ok := e.FindControl(ControlQuery{Role: ControlSelectionButton, N: 3})
 	if !ok {
 		t.Fatal("no selection popup")
 	}
@@ -493,7 +493,7 @@ func TestMapEditorDeleteAsksBeforeEmptyingAUsedGroup(t *testing.T) {
 			press := func() {
 				switch route {
 				case "button":
-					r, ok := e.FindControl(ControlQuery{Role: ControlSelectionButton, N: 2})
+					r, ok := e.FindControl(ControlQuery{Role: ControlSelectionButton, N: 3})
 					if !ok {
 						t.Fatal("missing Delete button")
 					}
@@ -525,6 +525,34 @@ func TestMapEditorDeleteAsksBeforeEmptyingAUsedGroup(t *testing.T) {
 			}
 		})
 	}
+
+	// Giving units to player 2 asks as well: a group of its owner's own is
+	// left empty, a group of the map is split when only a part of it goes.
+	for _, c := range []struct {
+		byOwner bool
+		units   []RecordRef
+		want    string
+	}{
+		{true, []RecordRef{{"Unit", 0}, {"Unit", 1}}, "Group 1 of player 1 will have no units"},
+		{true, []RecordRef{{"Unit", 0}}, ""},
+		{false, []RecordRef{{"Unit", 0}, {"Unit", 1}}, ""},
+		{false, []RecordRef{{"Unit", 0}}, "Group 1 will be split"},
+	} {
+		e, p := groupsEditor(t)
+		e.doc.GroupsByOwner = c.byOwner
+		e.openPrompt(editorPrompt{kind: promptToOwner, group: &groupPrompt{units: c.units, groups: []int{2}, list: NewPicker([]PickerRow{{Text: "Enemy", Choosable: true}})}})
+		e.ownerChosen()
+		if (e.prompt.kind == promptGroupWarn) != (c.want != "") {
+			t.Fatalf("by owner %v, %v: prompt %d, want the question %q", c.byOwner, c.units, e.prompt.kind, c.want)
+		}
+		if c.want == "" {
+			continue
+		}
+		s, _ := e.promptSpec()
+		if text := strings.Join(s.Notes, " "); !strings.Contains(text, c.want) || len(p.calls.lines) != 0 {
+			t.Fatalf("the question reads %q, calls %v", text, p.calls.lines)
+		}
+	}
 }
 
 // A selection made on a freshly opened map by choosing unit 0 and Shift
@@ -540,7 +568,7 @@ func TestMapEditorShiftClickedSelectionShowsItsDeleteButton(t *testing.T) {
 	if got := fmt.Sprint(e.selection.refs); got != "[{Unit 0} {Unit 1}]" {
 		t.Fatalf("the Shift click selected %s", got)
 	}
-	r, ok := e.FindControl(ControlQuery{Role: ControlSelectionButton, N: 2})
+	r, ok := e.FindControl(ControlQuery{Role: ControlSelectionButton, N: 3})
 	if !ok {
 		t.Fatal("the selection window shows no Delete")
 	}

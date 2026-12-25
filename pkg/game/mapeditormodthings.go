@@ -1,10 +1,15 @@
 package game
 
 import (
+	"slices"
 	"strconv"
+	"strings"
 
 	"againrom/pkg/data"
 	"againrom/pkg/mod"
+	"againrom/pkg/rules"
+	"againrom/pkg/ui"
+	"againrom/pkg/words"
 )
 
 // itemsNewThing is the items page's button that adds a finished thing.
@@ -20,9 +25,18 @@ func thingRows() []fieldRow[mod.ItemRow] {
 		itemPick("base", "pair.item", "thing.base.help", func(r *mod.ItemRow) *string { return &r.Base }, func(_ *mod.ItemRow, it installItem) bool { return thingBaseRow(it) }, true),
 		itemTierRow(), itemMaterialRow(),
 		{key: "bonus", word: "thing.bonus", show: func(at *itemRowAt) shown { return at.typed(at.r.Bonus) }, set: func(at *itemRowAt) error { at.r.Bonus = at.value; return nil }},
-		{key: "spell", word: "thing.spell", show: func(at *itemRowAt) shown { return at.typed(at.r.Spell) }, set: func(at *itemRowAt) error {
+		{key: "spell", word: "thing.spell", show: func(at *itemRowAt) shown {
+			held, spells := thingSpells(at)
+			return at.choice(held, spells...)
+		}, set: func(at *itemRowAt) error {
 			r := at.r
-			if r.Spell = at.value; r.Spell == "" {
+			_, spells := thingSpells(at)
+			n, err := strconv.ParseInt(at.value, 10, 64)
+			i := slices.IndexFunc(spells, func(c ui.InspectionChoice) bool { return c.Value == n })
+			if err != nil || i < 0 {
+				return at.gone
+			}
+			if r.Spell = spells[i].Also; r.Spell == "" {
 				r.Power, r.Chance = 0, 0
 			} else if r.Power == 0 {
 				r.Power = 1
@@ -73,11 +87,39 @@ func (s *mapInspectionEdits) newThingEdit(at *pageAt) error {
 	key := mod.RecordKey("thing", func(k string) bool { return ownItem(*d, k) })
 	nameKey := makeTextKey(sets, "item."+key)
 	for _, l := range textLanguages() {
-		sets[l][nameKey] = x.word("editor.items.thing.name")
+		sets[l][nameKey] = words.For(l).Text("editor.items.thing.name")
 	}
 	code := data.ItemCode(base.code)
 	d.Rows = append(d.Rows, mod.ItemRow{Kind: mod.ItemThing, Key: key, NameKey: nameKey, Base: base.name,
 		Tier: t.Shapes.EntryName(code.C()), Material: t.Materials.EntryName(code.A())})
 	s.chooseItemBase("thing:"+key, 0)
 	return nil
+}
+
+// thingSpells are the spells a thing may cast, none first, each by the name
+// the game shows with the name the items file writes beside it, and the value
+// of the row's own. A spell the file names that the game lacks stays listed.
+func thingSpells(at *itemRowAt) (int64, []ui.InspectionChoice) {
+	x, held := at.x, int64(0)
+	out := []ui.InspectionChoice{x.wordChoice(0, "editor.param.nospell")}
+	for i, p := range rules.SpellProfile(at.spellGame()) {
+		id := i + 1
+		if p.Name == "" {
+			continue
+		}
+		name := strings.ReplaceAll(p.Name, "_", " ")
+		if at.r.Spell != "" && rules.SpellKey(at.r.Spell) == rules.SpellKey(p.Name) {
+			held, name = int64(id), at.r.Spell
+		}
+		c := x.textChoice(int64(id), x.spellLabel(p.Name, id))
+		c.Also = name
+		out = append(out, c)
+	}
+	if at.r.Spell != "" && held == 0 {
+		held = -1
+		c := x.textChoice(held, at.r.Spell)
+		c.Also = at.r.Spell
+		out = append(out, c)
+	}
+	return held, out
 }

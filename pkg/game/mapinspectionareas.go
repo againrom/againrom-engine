@@ -28,7 +28,7 @@ func (s *mapInspectionEdits) AddBoxArea(box image.Rectangle, trigger int) (_ *ui
 	defer s.worded(&said)
 	return s.change(func(m *mapedit.Editor) (bool, error) {
 		mark := m.Mark()
-		if err := addBoxArea(m, s.stage.variables, box, trigger); err != nil {
+		if err := addBoxArea(m, s.stage.variables, box, trigger, s.inspector.word("editor.trigger.newname")); err != nil {
 			return false, err
 		}
 		m.Squash(mark)
@@ -36,7 +36,7 @@ func (s *mapInspectionEdits) AddBoxArea(box image.Rectangle, trigger int) (_ *ui
 	})
 }
 
-func addBoxArea(m *mapedit.Editor, vars *variableNumbers, box image.Rectangle, trigger int) error {
+func addBoxArea(m *mapedit.Editor, vars *variableNumbers, box image.Rectangle, trigger int, name string) error {
 	view, err := m.Map()
 	if err != nil {
 		return err
@@ -107,7 +107,7 @@ func addBoxArea(m *mapedit.Editor, vars *variableNumbers, box image.Rectangle, t
 		}
 	}
 	if trigger < 0 {
-		if _, err := addScriptRecord(m, mapedit.KindTrigger); err != nil {
+		if err := addNamedTrigger(m, name); err != nil {
 			return err
 		}
 		trigger = m.Count(mapedit.KindTrigger) - 1

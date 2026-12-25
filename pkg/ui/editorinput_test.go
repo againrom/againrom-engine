@@ -306,6 +306,7 @@ func TestEditorInputsUseOneModel(t *testing.T) {
 			clip := fakeTextClipboard(t)
 			e := NewMapEditor(nil, nil, nil)
 			e.openPrompt(editorPrompt{kind: c.kind, scope: c.scope, path: "one два"})
+			_ = e.Key("end")
 			_ = e.Key("ctrl+shift+left")
 			e.TextInput("три")
 			if e.prompt.path != "one три" {
@@ -337,6 +338,7 @@ func TestEditorInputsUseOneModel(t *testing.T) {
 			e.doc = &InspectionDocument{Records: []InspectionRecord{{Kind: RecordKind(kind)}}}
 			e.selected = 0
 			e.obj = objectEdit{doc: e.doc, record: 0, focus: 0, open: -1, fields: []InspectionField{{Key: "name", Text: true}}, buf: []string{"one два"}}
+			_ = e.Key("end")
 			_ = e.Key("ctrl+shift+left")
 			e.TextInput("три")
 			if e.obj.buf[0] != "one три" {

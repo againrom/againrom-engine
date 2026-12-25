@@ -325,10 +325,41 @@ func (s *mapInspectionEdits) missionTextFields(key string) []ui.InspectionField 
 	}
 	return langTextPair(x.editorTextLanguage(), key, x.modFieldLabel(key), x.word("editor.mod."+key+".help"), func(l string) string {
 		if cited == "" {
-			return ""
+			return s.missionPageOf(*m, key, l)
 		}
 		return sets[l][cited]
 	}, 1)
+}
+
+// missionPageOf is the title or briefing page beside the map of mission m in
+// language lang, which the game shows while the row names no text of its own.
+// The pages the workspace holds are the open map's: any other mission's are
+// read from its own folder.
+func (s *mapInspectionEdits) missionPageOf(m mod.Mission, key, lang string) string {
+	x, page := s.inspector, titlePage
+	if key == missionBriefKey {
+		page = briefingPage
+	}
+	b, ok := s.workspace.Pages[page]
+	if !ok || !s.opensMission(m) || s.workspace.Sections != "" || lang != x.pageLanguage() {
+		layer, err := m.ReadPageLayer(mod.PageMod, x.mod.dir, lang)
+		if err != nil || layer.Lang != lang {
+			return ""
+		}
+		b = layer.Files[page]
+	}
+	return installText(nil, editorPageSource.holding(b), x.pageCode()).text()
+}
+
+// opensMission reports that the open map is the map of mission m. A mission
+// of a map file alone may be shown as the row the graph would write for it,
+// so its map names it.
+func (s *mapInspectionEdits) opensMission(m mod.Mission) bool {
+	if s.model == nil {
+		return false
+	}
+	own, ok := s.inspector.mod.entryFor(s.source)
+	return ok && (own.RowID() == m.RowID() || own.ByFileName() && own.Map == m.Map)
 }
 
 // textEmptied clears the citation of key, which no language holds text
