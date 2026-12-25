@@ -698,15 +698,14 @@ func TestAPlainBoxTakesEveryUnitItCoversByMoreThanHalf(t *testing.T) {
 		})
 	}
 
-	// The point rectangle, which no two-position drag can reach: press, wander
-	// out past the slop, come back, release where it began. It has no area
-	// either, so it preserves.
-	t.Run("both points coincide: no area, so the selection stands", func(t *testing.T) {
+	// Press, wander out past the slop, come back, release where it began: the
+	// release is a click on the unit there and no box.
+	t.Run("both points coincide: a click on the unit", func(t *testing.T) {
 		v := boxViewer(t)
 		selectThree(t, v)
 		x, y := cellPoint(v, 4, 2)
 		dragOutAndBack(v, x, y)
-		if want := (selection{3, 8, 11}); !slices.Equal(v.sel, want) {
+		if want := (selection{8}); !slices.Equal(v.sel, want) {
 			t.Errorf("selection = %+v, want %+v", v.sel, want)
 		}
 	})

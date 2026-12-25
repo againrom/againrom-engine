@@ -65,7 +65,7 @@ func TestTriggerNodeIDsFollowDialogueReplies(t *testing.T) {
 		}
 		return ui.DialogueData{Nodes: []ui.DialogueNodeData{{Replies: []ui.DialogueReplyData{reply}}}}, nil
 	}
-	conds, acts := triggerNodeIDs(sc, sc.Triggers[0], false, read)
+	conds, acts := triggerNodeIDs(sc, sc.Triggers[0], read)
 	var got []uint32
 	for id := range acts {
 		got = append(got, id)

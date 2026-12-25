@@ -670,6 +670,12 @@ func TestRefreshShopDragAppliesTheSameWeaponFallbackAsComposeShopFaces(t *testin
 	}
 }
 
+// fallbackWeaponCode is the code of invWornCode(1) as an item made from it
+// holds it: with the place of its row (ITEM-PICT-051, ITEM-ARMSLOT-031).
+func fallbackWeaponCode(table *mapload.Table) data.ItemCode {
+	return data.ItemCode(mapload.ItemInstanceFromCode(uint16(invWornCode(1)), table).Code)
+}
+
 // TestShopEquippedCodeAppliesTheSameWeaponFallbackAsComposeShopFaces is
 // counterexample 1's own read-side witness (round-2 adversarial review): a
 // member whose Worn/Carry.Equipped slot 1 is empty but who carries a Weapon
@@ -680,7 +686,7 @@ func TestRefreshShopDragAppliesTheSameWeaponFallbackAsComposeShopFaces(t *testin
 // SlotInfo[0] stayed empty despite the doll drawing a weapon.
 func TestShopEquippedCodeAppliesTheSameWeaponFallbackAsComposeShopFaces(t *testing.T) {
 	f, s := shopRoom(t, nil)
-	weaponCode := invWornCode(1)
+	weaponCode := fallbackWeaponCode(f.Table)
 	f.Carried[0].Weapon = &data.Weapon{Code: weaponCode}
 
 	code, ok := s.shopEquippedCode(0, 1)
@@ -817,7 +823,7 @@ func TestShopEquippedCodeDoesNotDuplicateAPostMissionUnequippedWeapon(t *testing
 // left to take off.
 func TestShopUnequipDollTakesOffAFallbackWeaponAndClearsIt(t *testing.T) {
 	f, s := shopRoom(t, nil)
-	weaponCode := invWornCode(1)
+	weaponCode := fallbackWeaponCode(f.Table)
 	f.Carried[0].Weapon = &data.Weapon{Code: weaponCode}
 
 	act := s.shopUnequipDoll(1)
@@ -844,7 +850,7 @@ func TestShopUnequipDollTakesOffAFallbackWeaponAndClearsIt(t *testing.T) {
 // set the same way shopUnequipDoll sets it.
 func TestShopUnequipToTableTakesOffAFallbackWeapon(t *testing.T) {
 	f, s := shopRoom(t, nil)
-	weaponCode := invWornCode(1)
+	weaponCode := fallbackWeaponCode(f.Table)
 	f.Carried[0].Weapon = &data.Weapon{Code: weaponCode}
 	price := s.shopItemPrice(weaponCode)
 
@@ -872,7 +878,7 @@ func TestShopUnequipToTableTakesOffAFallbackWeapon(t *testing.T) {
 // the wear sets.
 func TestShopWearIntoDisplacesAFallbackWeaponRatherThanLosingIt(t *testing.T) {
 	f, s := shopRoom(t, nil)
-	oldCode := invWornCode(1)
+	oldCode := fallbackWeaponCode(f.Table)
 	f.Carried[0].Weapon = &data.Weapon{Code: oldCode}
 
 	click(s, ui.ShopControlShelfPick, roomWeapons)

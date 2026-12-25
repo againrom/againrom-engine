@@ -281,8 +281,8 @@ func TestOriginalSaveDialogueRefusalMatchesCompilerInBothGames(t *testing.T) {
 		wantFirst bool
 		wantSec   bool
 	}{
-		{"third-slot-after-unset", []mapedit.ScriptParam{{Type: 1, Value: 7}, {Type: 0, Value: 0}, {Type: 1, Value: 1}}, true, false},
-		{"unset-second-slot", []mapedit.ScriptParam{{Type: 1, Value: 7}, {Type: 0, Value: 1}}, false, true},
+		{"third-slot-after-unset", []mapedit.ScriptParam{{Type: 1, Value: 7}, {Type: 0, Value: 0}, {Type: 1, Value: 1}}, false, false},
+		{"unset-second-slot", []mapedit.ScriptParam{{Type: 1, Value: 7}, {Type: 0, Value: 1}}, true, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

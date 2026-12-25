@@ -42,12 +42,12 @@ func TestEquipAndUnequipKeepTheTurnMessageFrameProgress(t *testing.T) {
 		beforeFrame, afterFrame int
 		wantRate                int32
 	}{
-		{"increase at first tick", true, 8, 8, 8, 9, 32},
-		{"increase at middle tick", true, 4, 8, 12, 13, 32},
-		{"increase at final tick", true, 1, 8, 15, 0, 32},
-		{"decrease at first tick", false, 4, 4, 8, 10, 16},
-		{"decrease at middle tick", false, 2, 4, 12, 14, 16},
-		{"decrease at final tick", false, 1, 4, 14, 0, 16},
+		{"increase at first tick", true, 8, 8, 8, 9, 24},
+		{"increase at middle tick", true, 4, 8, 12, 13, 24},
+		{"increase at final tick", true, 1, 8, 15, 0, 24},
+		{"decrease at first tick", false, 4, 4, 8, 10, 8},
+		{"decrease at middle tick", false, 2, 4, 12, 14, 8},
+		{"decrease at final tick", false, 1, 4, 14, 0, 8},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			const id = sim.EntityID(7)

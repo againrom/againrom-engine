@@ -164,7 +164,7 @@ func (s *mapInspectionEdits) copyTrigger(index int, from *triggerSource) (_ *ui.
 			return false, s.checkWords(errChecksFull(limits))
 		}
 		// Both games show a message by a page or a text section of the map.
-		dialogues := s.newDialogueCopier(limits.UntypedAsInt, from)
+		dialogues := s.newDialogueCopier(from)
 		var steps []func(*alm.ScriptNode) error
 		tc.Name = copyName(t.Name, s.inspector.word("editor.trigger.copyname"), m.TextField(alm.ScriptLabelText))
 		if from != nil {

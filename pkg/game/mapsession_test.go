@@ -255,7 +255,7 @@ func TestCampaignNewGameWorldIsUnchanged(t *testing.T) {
 		front func(t *testing.T) *FrontEnd
 		want  uint64
 	}{
-		{base.ROM1EN, missionFrontEnd, 0xe44318c866e111c4},
+		{base.ROM1EN, missionFrontEnd, 0x68750d89be13eb44},
 		{base.ROM2EN, secondMissionFront, 0x8fa36d8827310be3},
 	} {
 		t.Run(c.name, func(t *testing.T) {

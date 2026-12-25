@@ -461,7 +461,10 @@ const gfScriptSection = 4*100 + 1000 + 4 + 4 + 1 + 12
 // the current form version.
 // 1063 moves only the version byte for raw cloud counters: this fixture holds
 // no area record.
-const gfDigest uint64 = 0x44c4024682a16076
+//
+// A placement with no row turns at 8 (MOVE-RATE-052), which moves this value
+// and the later pins of the test.
+const gfDigest uint64 = 0x316735bdd4223d5e
 
 // gfPreDecayDigest is what this fixture hashed to before a record carried a decay
 // ladder, and gfPreDecayFormVersion the version byte it carried then. The digest
@@ -781,13 +784,13 @@ func TestTheDerivedPlaneIsCarriedHashedAndReadBack(t *testing.T) {
 	form = strippedOfTheOwnedWorld(form)
 	legacy := strippedOfConsumables1090(form)
 	legacy[0] = 66
-	if h := fnv1a(legacy); h != 0xc3dba1f28973088b {
+	if h := fnv1a(legacy); h != 0x57a6a12a6eb47843 {
 		t.Fatalf("structure-target version changed unit-only state: %#016x", h)
 	}
-	if h := fnv1a(strippedOfOriginalDead1100(form)); h != 0x2d3b37c6378551e2 {
+	if h := fnv1a(strippedOfOriginalDead1100(form)); h != 0x7b28f0b92a96744a {
 		t.Fatalf("version69 control changed outside the dead section: %#016x", h)
 	}
-	if h := fnv1a(strippedOfSpellbook1101(form)); h != 0x114a1b269aa8fae3 {
+	if h := fnv1a(strippedOfSpellbook1101(form)); h != 0x4b6080c0a626642b {
 		t.Fatalf("version70 control changed: %x", h)
 	}
 	if h := fnv1a(strippedOfSecondPhysical1104(form)); h != gfDigest {

@@ -279,9 +279,8 @@ func TestMissionShopExitButtonReturnsToTheMap(t *testing.T) {
 func TestThePackStripKeepsItsPlaceInAMapShop(t *testing.T) {
 	f := missionShopFront(t, 34)
 	var extra []sim.ItemStack
-	for i := range 14 {
-		extra = append(extra, sim.StackItem(sim.ItemInstance{Code: 0x0e04, Kind: 3,
-			Effects: []sim.ItemEffect{{Kind: 2, Operand: uint32(i + 1)}}}, 1))
+	for i := range 40 { // more than the strip of the wide window shows at once
+		extra = append(extra, sim.StackItem(sim.PlainItem(uint16(0x0e04+i)), 1))
 	}
 	m := missionShopOpened(t, f, extra...)
 	s, view := f.townUI, f.live.view

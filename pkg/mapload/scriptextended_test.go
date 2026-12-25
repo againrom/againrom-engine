@@ -6,7 +6,6 @@ import (
 
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
-	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
 )
 
@@ -142,11 +141,11 @@ func TestInteractiveMessageMatchesCompilerInBothGames(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s ROM2: %v", tc.name, err)
 		}
-		if got := len(rep1.Dialogues) > 0; got != tc.wantFirst || n.InteractiveMessage(scriptprofile.First.UntypedAsInt) != got {
-			t.Errorf("%s ROM1: compiler dialogue %v, predicate %v, want %v", tc.name, got, n.InteractiveMessage(scriptprofile.First.UntypedAsInt), tc.wantFirst)
+		if got := len(rep1.Dialogues) > 0; got != tc.wantFirst || n.InteractiveMessage() != got {
+			t.Errorf("%s ROM1: compiler dialogue %v, predicate %v, want %v", tc.name, got, n.InteractiveMessage(), tc.wantFirst)
 		}
-		if got := len(rep2.Dialogues) > 0; got != tc.wantSec || n.InteractiveMessage(scriptprofile.Second.UntypedAsInt) != got {
-			t.Errorf("%s ROM2: compiler dialogue %v, predicate %v, want %v", tc.name, got, n.InteractiveMessage(scriptprofile.Second.UntypedAsInt), tc.wantSec)
+		if got := len(rep2.Dialogues) > 0; got != tc.wantSec || n.InteractiveMessage() != got {
+			t.Errorf("%s ROM2: compiler dialogue %v, predicate %v, want %v", tc.name, got, n.InteractiveMessage(), tc.wantSec)
 		}
 	}
 }

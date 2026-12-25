@@ -110,7 +110,7 @@ func painterCalls(calls []text.DrawCall) []byte {
 // painterPlanDigest is the digest of every line TestPainterPlansKeepEveryPixel
 // writes, taken before the frame shadows and the native-to-wide
 // composites were planned, and anew when the first game's town menu grew.
-const painterPlanDigest = "569ce939a601be0bef955e9303d6e647bae040c050ca5dc84b5d2008ad40d650"
+const painterPlanDigest = "edd45ab3b7d3d47a6496b0fad651e09f0cdcef2135e4561553a9390c43d6254a"
 
 // TestPainterPlansKeepEveryPixel renders every frame shadow and composite the
 // painter-twin census names through the CPU path, and through the GPU path's

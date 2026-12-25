@@ -190,7 +190,7 @@ func TestAStartedPartyMemberWearsHisOwnWeapon(t *testing.T) {
 // own worn-set resolution, over the base row's ten equipment cells and the
 // weapon character generation handed him. It reuses wear_test.go's
 // wearWeapons, wearShields and wearArmors: the resolution under test is
-// wearRow's and startingLoadout's, called from a second site, so the fixture
+// WearRow's and startingLoadout's, called from a second site, so the fixture
 // shape is that file's own rather than a new one.
 // ---------------------------------------------------------------------------
 
@@ -206,7 +206,7 @@ func gwsTable() *mapload.Table {
 
 // TestGeneratedWornSetWearsAnArmourInItsOwnRowsSlot is AC-1: an archetype's
 // base row naming an armour past the weapon cell lands in the slot that
-// piece's OWN row names — GeneratedWornSet's own claim over wearRow's,
+// piece's OWN row names — GeneratedWornSet's own claim over WearRow's,
 // exercised from a generated character's row rather than a placed person's.
 func TestGeneratedWornSetWearsAnArmourInItsOwnRowsSlot(t *testing.T) {
 	t.Parallel()
@@ -313,7 +313,7 @@ func TestGeneratedWornSetSubstitutesTheHandedWeaponForTheRowsOwn(t *testing.T) {
 
 // TestGeneratedWornSetLeavesTheWeaponSlotEmptyForABareCharacter is plan
 // D-4's own bare case: the empty string in the weapon cell resolves through
-// wearRow's own empty-cell skip exactly as any other row naming nothing
+// WearRow's own empty-cell skip exactly as any other row naming nothing
 // there does, whatever the row's own weapon cell states.
 func TestGeneratedWornSetLeavesTheWeaponSlotEmptyForABareCharacter(t *testing.T) {
 	t.Parallel()

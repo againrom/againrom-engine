@@ -139,6 +139,8 @@ func TestPointCastDoesNotBorrowAutomaticHealVisibility(t *testing.T) {
 		hidden.Owner, hidden.HP = 1, 20
 		visible := spEnt(3, 10, 11)
 		visible.Owner, visible.HP = 1, 30
+		// The heal of a player's mage asks a wounded unit's own regeneration.
+		hidden.HealthRegenPeriod, visible.HealthRegenPeriod = 25, 25
 		w := visibilityWorld(t, heightCell(11, 10, 127), hlHeal(), caster, hidden, visible)
 		events := spRunUnbidden(w)
 		if len(events) != 1 || events[0].Target != 3 || w.entities[1].HP != 20 {

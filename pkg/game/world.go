@@ -5912,14 +5912,14 @@ func (mw *mapWorld) replayFalls() {
 		}
 	}
 	for _, was := range mw.heard {
-		if !was.known || was.life == ui.LifeAlive || was.hp < ui.BleedCeiling {
+		if !was.known || was.life == ui.LifeAlive || sim.LifeBones.Holds(int64(was.hp), 0, false) {
 			continue
 		}
 		e, ok := mw.entity(was.id)
 		if !ok || e.Alive() || e.Decay >= sim.DecayBones {
 			continue
 		}
-		bled := e.HP < was.hp && was.hp < 0 && e.Owner == mw.localSlot
+		bled := e.HP < was.hp && sim.LifeDead.Holds(int64(was.hp), 0, false) && e.Owner == mw.localSlot
 		if at, jolts := mw.hurt[was.id]; !bled && e.HP <= was.hp || jolts && mw.scene-at < len(fallenDamageJolt) {
 			continue
 		}

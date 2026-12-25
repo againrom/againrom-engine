@@ -131,8 +131,9 @@ func TestRuntimeCreaturePortraitRoutes(t *testing.T) {
 				mw.world.DeclareSpellCreatures(creatures)
 				spell, target := sim.SpellID(25), sim.EntityID(1)
 				if route == "animate" {
-					// The pool returns the corpse itself, whose id the creature keeps.
-					spell, target = 22, 2
+					// The corpse was no unit of the reuse list, so the creature is
+					// a new one (R2-ENGINE-781).
+					spell, target, id = 22, 2, 3
 				}
 				mw.pending = append(mw.pending, sim.Cast(1, target, spell))
 				for n := 0; n < 255; n++ {

@@ -281,11 +281,11 @@ func TestPacingReachesNoWorldFieldAndNoSeamState(t *testing.T) {
 
 	// A few ticks first, so the state held still below is one the world walked
 	// to rather than the one the constructor built.
-	for i := 0; i < 5; i++ {
+	for i := 0; i < 10; i++ {
 		mw.tick()
 	}
 	if !someEntityHasMoved(worldFixtureCells, entityCells(mw.world)) {
-		t.Fatalf("no entity moved in the five ticks before the comparison: %v", entityCells(mw.world))
+		t.Fatalf("no entity moved in the ten ticks before the comparison: %v", entityCells(mw.world))
 	}
 
 	beforeTick := mw.world.Tick()

@@ -125,7 +125,10 @@ func TestComputerMageWalksIntoSpellRangeOnGroupSightAndCasts(t *testing.T) {
 		events := StepObserved(w, nil)
 		m := spAt(t, w, 1)
 		if !reached && w.BookSpellRefusal(1, 2, 1) == "" {
-			in, reached = cellOf(&m), true
+			// The range is read on the way (MAGIC-REACH-179); the step in
+			// progress ends before the cast.
+			in.x, in.y = m.StepCell()
+			reached = true
 		}
 		for _, ev := range events {
 			if ev.Caster != 1 {

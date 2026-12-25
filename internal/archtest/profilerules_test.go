@@ -70,7 +70,6 @@ func TestProfileRulesAreRows(t *testing.T) {
 	valueBools := map[string]string{
 		"InstantSlots":  "writes the runtime slot or zero into each instant",
 		"AliveHeldBody": "sets one check argument from the unit's health",
-		"UntypedAsInt":  "types an unset parameter as an integer",
 		"Groups":        "is not read by the compiler",
 		"Extended":      "refuses the Againrom record under a first-game profile",
 	}

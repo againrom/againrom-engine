@@ -15,21 +15,20 @@ import (
 // that dialogue's copy, and that dialogue is copied too; a reply that shows a
 // message gets a new action node showing a new page of the same text.
 type dialogueCopier struct {
-	s       *mapInspectionEdits
-	untyped bool
-	held    map[string][]byte // the dialogues of the copied trigger's map
-	taken   map[string][]byte // the dialogues of the map the copy is in
-	from    *triggerSource    // the other open map copied from; nil in place
-	to      map[string]string // each copied dialogue's name -> its copy's name
-	order   []string          // the copied dialogues, in the order first met
-	marks   map[int]int       // each once mark of the other map -> its number here
-	given   map[uint32]bool   // the numbers of marks
+	s     *mapInspectionEdits
+	held  map[string][]byte // the dialogues of the copied trigger's map
+	taken map[string][]byte // the dialogues of the map the copy is in
+	from  *triggerSource    // the other open map copied from; nil in place
+	to    map[string]string // each copied dialogue's name -> its copy's name
+	order []string          // the copied dialogues, in the order first met
+	marks map[int]int       // each once mark of the other map -> its number here
+	given map[uint32]bool   // the numbers of marks
 }
 
 // newDialogueCopier is the copier of a copy in progress, from another open
 // map when from is set; nil when the copied trigger's map has no dialogue
 // file or no change is staged.
-func (s *mapInspectionEdits) newDialogueCopier(untypedAsInt bool, from *triggerSource) *dialogueCopier {
+func (s *mapInspectionEdits) newDialogueCopier(from *triggerSource) *dialogueCopier {
 	taken, read := s.dialogueHeld(), s
 	if from != nil {
 		read = from.host
@@ -37,7 +36,7 @@ func (s *mapInspectionEdits) newDialogueCopier(untypedAsInt bool, from *triggerS
 	if s.stage == nil || len(read.DialogueNames()) == 0 {
 		return nil
 	}
-	return &dialogueCopier{s: s, untyped: untypedAsInt, held: read.dialogueHeld(), taken: taken, from: from, to: map[string]string{},
+	return &dialogueCopier{s: s, held: read.dialogueHeld(), taken: taken, from: from, to: map[string]string{},
 		marks: map[int]int{}, given: map[uint32]bool{}}
 }
 
@@ -82,7 +81,7 @@ func (c *dialogueCopier) rename(name string) string {
 // action points the copy of a dialogue-starting action node at its
 // dialogue's copy.
 func (c *dialogueCopier) action(n *alm.ScriptNode) error {
-	if n.InteractiveMessage(c.untyped) {
+	if n.InteractiveMessage() {
 		n.Label = c.rename(n.Label)
 	}
 	return nil
@@ -201,7 +200,7 @@ func (c *dialogueCopier) ownNodes(sc alm.Script, r ui.DialogueReplyData) error {
 			if err := c.s.copyMessagePage(c.from.host, &n); err != nil {
 				return err
 			}
-			if n.InteractiveMessage(c.untyped) && c.held[n.Label] != nil {
+			if n.InteractiveMessage() && c.held[n.Label] != nil {
 				n.Label = c.rename(n.Label)
 			}
 		}

@@ -325,6 +325,12 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 	roam := g.AI[0x20] == 0x11
 	stamps := w.game.groupRoute.runsStampWindow(g.AI[0x20])
 	recent := w.game.groupRoute.runsRecentBlow(g.AI[0x20])
+	pick := func(i int) int {
+		if uint8(len(cands)) == 0 {
+			return -1
+		}
+		return w.chooseTarget(i, cands, order, targetGroupScore)
+	}
 	w.walkSavedMembers(g, func(i int) {
 		defer w.computerSupportArm(i)
 		if _, using := w.structureUseIndex(w.entities[i].ID); using {
@@ -336,7 +342,7 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 			// victim takes the idle order too, and never acts on it (AI-332;
 			// DIV-7434 for the second game).
 			if o != nil && order == orderSwarm2 && uint8(len(cands)) != 0 && w.computerControlledUnit(*e) &&
-				w.chooseTarget(i, cands, order, targetGroupScore) < 0 {
+				pick(i) < 0 {
 				o.Raw[8] = 0xb
 			}
 			return
@@ -367,8 +373,8 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 			return
 		}
 		at := -1
-		if uint8(len(cands)) != 0 && uint8(len(members)) != 0 {
-			at = w.chooseTarget(i, cands, order, targetGroupScore)
+		if uint8(len(members)) != 0 {
+			at = pick(i)
 		}
 		if at >= 0 && w.engageRefused(i, false) {
 			// The refused engage is the standing acquisition: with nobody in

@@ -9,7 +9,7 @@ import (
 
 // StructureKey is the number a map structure is keyed by: its id word read
 // with its sign (ALM-T9BIND-334, R2-ENGINE-1288).
-func StructureKey(o alm.Object) uint32 { return uint32(int32(int16(o.Field12))) }
+func StructureKey(o alm.Object) uint32 { return alm.ShopStockID(o.Field12) }
 
 // BuildingCasters resolves a map's caster records against the buildings the
 // world holds, standing, under each map object index. A key no type-4 record

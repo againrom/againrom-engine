@@ -12,7 +12,7 @@ import (
 // the nodes it names, and the reply nodes of each dialogue its actions start
 // and of each dialogue those replies start. dialogue reads one; a name it
 // cannot read starts nothing.
-func triggerNodeIDs(sc alm.Script, t alm.ScriptTrigger, untyped bool, dialogue func(string) (ui.DialogueData, error)) (conds, acts map[uint32]bool) {
+func triggerNodeIDs(sc alm.Script, t alm.ScriptTrigger, dialogue func(string) (ui.DialogueData, error)) (conds, acts map[uint32]bool) {
 	conds, acts = map[uint32]bool{}, map[uint32]bool{}
 	started := map[string]bool{}
 	var visit func(condition bool, id uint32)
@@ -50,7 +50,7 @@ func triggerNodeIDs(sc alm.Script, t alm.ScriptTrigger, untyped bool, dialogue f
 			return
 		}
 		for _, n := range nodes {
-			if n.ID == id && n.InteractiveMessage(untyped) {
+			if n.ID == id && n.InteractiveMessage() {
 				start(n.Label)
 			}
 		}
@@ -74,7 +74,7 @@ func inspectScriptUses(d *ui.InspectionDocument, sc alm.Script, dialogue func(st
 	type reach struct{ conds, acts map[uint32]bool }
 	runs := make([]reach, len(sc.Triggers))
 	for i, t := range sc.Triggers {
-		runs[i].conds, runs[i].acts = triggerNodeIDs(sc, t, m.Profile().UntypedAsInt, dialogue)
+		runs[i].conds, runs[i].acts = triggerNodeIDs(sc, t, dialogue)
 	}
 	for _, family := range []struct {
 		nodes     []ui.InspectionScriptNode

@@ -324,7 +324,7 @@ func wizardNode(m *mapedit.Editor, vars *variableNumbers, condition bool, n ui.W
 	}
 	limits := m.Profile()
 	if at >= 0 && nodes[at].Opcode == n.Opcode && nodes[at].Type == n.Types && nodes[at].Value == n.Values &&
-		(n.Label == "" && !nodes[at].InteractiveMessage(limits.UntypedAsInt) || n.Label == nodes[at].Label) {
+		(n.Label == "" && !nodes[at].InteractiveMessage() || n.Label == nodes[at].Label) {
 		return n.ID, nil // the row names what the node already says
 	}
 	if err := scriptGroupOrderAllowed(limits, condition, n.Opcode, n.Types, n.Values); err != nil {
@@ -335,7 +335,7 @@ func wizardNode(m *mapedit.Editor, vars *variableNumbers, condition bool, n ui.W
 		label = n.Label
 	}
 	if at >= 0 && refs[n.ID] == 1 && planned[[2]uint32{family, n.ID}] == 0x101 && !(condition && !limits.Extended && vars.holds(uint32(at))) {
-		if nodes[at].Opcode == n.Opcode && n.Label == "" && !nodes[at].InteractiveMessage(limits.UntypedAsInt) {
+		if nodes[at].Opcode == n.Opcode && n.Label == "" && !nodes[at].InteractiveMessage() {
 			label = ""
 		}
 		return n.ID, m.SetScriptNode(kind, at, label, n.Opcode, params...)

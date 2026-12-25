@@ -325,7 +325,7 @@ func extendedNodes(p scriptprofile.Profile, sc alm.Script) []extendedRowCount {
 		}
 	}
 	for _, a := range sc.Actions {
-		if i := scriptprofile.ExtendedOpAt(false, a.Opcode, a.InteractiveMessage(p.UntypedAsInt)); i >= 0 {
+		if i := scriptprofile.ExtendedOpAt(false, a.Opcode, a.InteractiveMessage()); i >= 0 {
 			record(i, extendedNodeKey{condition: false, id: a.ID, opcode: a.Opcode})
 		}
 	}

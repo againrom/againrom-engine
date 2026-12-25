@@ -390,7 +390,7 @@ func TestScheduleEntryIsAppliedAtItsOwnTickAndNothingPastTheEnd(t *testing.T) {
 		{{X: 23, Y: 23}, {X: 25, Y: 20}, {X: 22, Y: 27}, {X: 30, Y: 24}}, // entry 1 applied
 		{{X: 24, Y: 23}, {X: 25, Y: 20}, {X: 22, Y: 27}, {X: 29, Y: 24}}, // entry 2 names none; both walk on
 		{{X: 24, Y: 23}, {X: 25, Y: 20}, {X: 22, Y: 27}, {X: 30, Y: 24}}, // entry 3 applied; entity 0 stands, arrived
-		{{X: 24, Y: 23}, {X: 25, Y: 20}, {X: 22, Y: 27}, {X: 31, Y: 24}}, // past the end: entity 3 walks on to its target
+		{{X: 24, Y: 23}, {X: 25, Y: 20}, {X: 22, Y: 27}, {X: 30, Y: 24}}, // past the end: entity 3 walks on, late by its turn
 		{{X: 24, Y: 23}, {X: 25, Y: 20}, {X: 22, Y: 27}, {X: 31, Y: 24}}, // past the end: everything stands
 	}
 
@@ -516,7 +516,7 @@ func TestEntityZeroWalksItsFirstLeg(t *testing.T) {
 	sched := [][]sim.Command{{{Entity: 0, X: 45, Y: 23}}}
 	mw := newMapWorld(mapload.FromALM(m), sched, nil, worldFixtureViewer(t, m))
 
-	const legTurnTicks = 4
+	const legTurnTicks = 8
 	for i := 0; i < legTurnTicks+9*uphillCellTicks+1; i++ {
 		mw.tick()
 	}
@@ -1383,12 +1383,9 @@ func TestAStoppedWorldRunsNoTickAndResumesWithExactlyOne(t *testing.T) {
 		periodUS = 62_500 // our rate model's 16/s — 1000000/16, not the decoded 62000
 		frameUS  = 16_667 // a 60 fps front-end's own call gap
 		frames   = 600    // 600 x 16667 us = 10.0002 s stopped
-		// Six ticks before the stop, so the state held still below is one the
-		// world WALKED to. Not eight: the script's four-tick laps put both
-		// scripted entities back on their start cells at tick 8, and a stopped
-		// comparison anchored there would be anchored on the constructor's own
-		// picture after all.
-		warmUp = 6
+		// Ten ticks before the stop, past the eight a quarter turn takes, so the
+		// state held still below is one the world WALKED to.
+		warmUp = 10
 	)
 	base := time.Unix(1_700_000_000, 0)
 	period := time.Duration(periodUS) * time.Microsecond
@@ -1589,7 +1586,7 @@ func TestAnOrderedUnitWalksToItsCellAndTheDigestFollowsAHeadlessRun(t *testing.T
 		// a diagonal in the other.
 		straightTick    = uphillCellTicks
 		diagonalTick    = uphillDiagonalCellTicks
-		legTurnTicks    = 6
+		legTurnTicks    = 12
 		cornerTurnTicks = 1
 	)
 
@@ -1870,14 +1867,14 @@ func TestACommandedUnitTakesNoFurtherScriptedTarget(t *testing.T) {
 	// walks a column and stays on the level pair.
 	const (
 		ordered          = 1
-		orderedTurnTicks = 5
+		orderedTurnTicks = 11
 		cornerTurnTicks  = 1
 		// entity1TurnTicks is entity 1's own turn, north-to-south or the
-		// reverse, at every one of its four scripted legs: ceil(128/16), the
-		// same arc and the same RotationSpeed each time, so the same eight
+		// reverse, at every one of its four scripted legs: ceil(128/8), the
+		// same arc and the same RotationSpeed each time, so the same sixteen
 		// ticks apply uniformly at every leg (measured directly against this
 		// fixture).
-		entity1TurnTicks = 8
+		entity1TurnTicks = 16
 	)
 	e0At := map[int]image.Point{
 		ordered + orderedTurnTicks + 0*uphillDiagonalCellTicks:                                       {X: 22, Y: 24},
@@ -1901,7 +1898,7 @@ func TestACommandedUnitTakesNoFurtherScriptedTarget(t *testing.T) {
 		12*cellTicks + entity1TurnTicks: {X: 25, Y: 22}, // turn FOUR — entity 0 still stands
 	}
 
-	turnFacings := [...]uint8{16, 32, 48, 64, 80, 96}
+	turnFacings := [...]uint8{8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 96}
 	e0, e1 := worldFixtureCells[0], worldFixtureCells[1]
 	for i := 0; i < 13*cellTicks; i++ {
 		if i == 1 {
@@ -2239,9 +2236,9 @@ func TestTheTickZeroPushCarriesNoStepAndAsecondBuildRepeatsIt(t *testing.T) {
 		}
 	}
 
-	// Five ticks, so the run below reads a screen with somebody mid-walk on it
+	// Ten ticks, so the run below reads a screen with somebody mid-walk on it
 	// rather than four units that have never moved.
-	for i := 0; i < 5; i++ {
+	for i := 0; i < 10; i++ {
 		mw.tick()
 	}
 
@@ -2260,7 +2257,7 @@ func TestTheTickZeroPushCarriesNoStepAndAsecondBuildRepeatsIt(t *testing.T) {
 		}
 	}
 	if movers == 0 {
-		t.Fatal("no entity carried a step over those three ticks, so the repeat above compares two " +
+		t.Fatal("no entity carried a step over those ten ticks, so the repeat above compares two " +
 			"snapshots in which nothing moved and says nothing about DD-1")
 	}
 }

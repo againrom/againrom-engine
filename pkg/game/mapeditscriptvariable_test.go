@@ -138,7 +138,10 @@ func TestScriptPackedVariableRefusesANumberBelowZeroWithoutChangingHistory(t *te
 			for range 100 {
 				sim.Step(w, nil)
 			}
-			if w.Outcome() != sim.OutcomeUndecided || w.ScriptRegister(98) != 7 || w.ScriptRegister(0) != 0 || w.ScriptRegister(99) != 0 {
+			// The first slot names the variable: a slot of no type or of an
+			// unknown one is a number too (TRIG-PARAM-030). The check of 99
+			// reads its value into register 0.
+			if w.Outcome() != sim.OutcomeUndecided || w.ScriptRegister(98) != 0 || w.ScriptRegister(0) != 98 || w.ScriptRegister(99) != 98 {
 				t.Fatalf("free-register control: outcome=%v r0=%d r98=%d r99=%d", w.Outcome(), w.ScriptRegister(0), w.ScriptRegister(98), w.ScriptRegister(99))
 			}
 		})

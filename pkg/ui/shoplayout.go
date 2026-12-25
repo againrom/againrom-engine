@@ -148,6 +148,15 @@ func (l *ShopLayout) strips() controlSet[ShopControlKind] {
 	return s
 }
 
+// closedShelves is the places of the shelves the room does not offer.
+func (l *ShopLayout) closedShelves() controlSet[ShopControl] {
+	var s controlSet[ShopControl]
+	for i, r := range l.ShelfClosed {
+		s.add(ShopControl{Kind: ShopControlShelfPick, Index: i}, r, false)
+	}
+	return s
+}
+
 // WheelAt answers which grid a wheel turn at p scrolls.
 func (l *ShopLayout) WheelAt(p image.Point) ShopWheelRegion {
 	kind, ok := l.strips().hit(p)

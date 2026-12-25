@@ -300,7 +300,7 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 		}
 		// ONE sim.Stock PER PLACEMENT CARRYING BOTH the worn set and its
 		// container overflow (0128 plan D-2): b.worn and b.carried are
-		// already the whole of what wearRow or wornFromWeapon resolved,
+		// already the whole of what WearRow or wornFromWeapon resolved,
 		// gated by startingLoadout, so there is nothing left for this loop
 		// to decide about WHERE an item goes — only whether there is
 		// anything here worth an entry at all. A placement naming nothing
@@ -866,7 +866,7 @@ type spawnBlock struct {
 	// worn is the WORN SET this placement's class row arms, slot 1 at index 0
 	// exactly as sim.Stock.Equipped states it (spec Terms "Worn set") — the
 	// units arm's own one weapon code, through wornFromWeapon, or the humans
-	// arm's own wearRow reading all ten cells. It is the same resolution the
+	// arm's own WearRow reading all ten cells. It is the same resolution the
 	// combat numbers above were folded from, handed on rather than searched for
 	// again, so a unit's numbers and the items on his body cannot come off
 	// different cells of the same row.

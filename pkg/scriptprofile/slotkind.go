@@ -36,23 +36,23 @@ const (
 
 // objectiveKind is the kind action 36's slot has: its first number names
 // the sub-objective, its second the state, a plain number or an untyped
-// slot the profile reads as one; 0 for any other slot.
-func objectiveKind(p Profile, condition bool, opcode uint32, types [10]uint32, slot int) uint32 {
-	plain := types[slot] == slotInt || types[slot] == 0 && p.UntypedAsInt
-	if condition || opcode != ObjectiveOp || !plain || slot > 1 {
+// slot; 0 for any other slot.
+func objectiveKind(condition bool, opcode uint32, types [10]uint32, slot int) uint32 {
+	if condition || opcode != ObjectiveOp || !plainNumber(types[slot]) || slot > 1 {
 		return 0
 	}
 	return ParamObjective + uint32(slot)
 }
 
+// plainNumber reports a slot that states a number: the integer type, or none,
+// which both games read as one (TRIG-PARAM-030, R2-ENGINE-1680).
+func plainNumber(t uint32) bool { return t == slotInt || t == 0 }
+
 // SlotTypes are the type codes a node's slots have in the vocabulary of p. A
 // slot that stores no type reads as the cell axis the operation's row states
-// for it where the profile reads an untyped slot as a plain number, which the
-// operation's arm reads as that cell. Every other slot keeps its stored type.
+// for it: a plain number, which the operation's arm reads as that cell. Every
+// other slot keeps its stored type.
 func SlotTypes(p Profile, condition bool, opcode uint32, types [10]uint32) [10]uint32 {
-	if !p.UntypedAsInt {
-		return types
-	}
 	row, ok := OpRow(p.Ops, condition, opcode)
 	if !ok || row.Grouped || len(row.Variants) > 0 || !row.HasSignature() {
 		return types
@@ -70,13 +70,13 @@ func SlotTypes(p Profile, condition bool, opcode uint32, types [10]uint32) [10]u
 // the one reading of what a slot means.
 func SlotKind(p Profile, condition bool, opcode uint32, types [10]uint32, slot int) uint32 {
 	types = SlotTypes(p, condition, opcode, types)
-	if kind := objectiveKind(p, condition, opcode, types, slot); kind != 0 {
+	if kind := objectiveKind(condition, opcode, types, slot); kind != 0 {
 		return kind
 	}
-	if !condition && opcode == MissionDollOp && slot == 1 && (types[slot] == slotInt || types[slot] == 0 && p.UntypedAsInt) {
+	if !condition && opcode == MissionDollOp && slot == 1 && plainNumber(types[slot]) {
 		return ParamDoll
 	}
-	if condition && opcode == HeroClassOp && slot == 0 && (types[slot] == slotInt || types[slot] == 0 && p.UntypedAsInt) {
+	if condition && opcode == HeroClassOp && slot == 0 && plainNumber(types[slot]) {
 		return ParamHeroClass
 	}
 	if VocabularyOf(p.Ops).Kinds == FirstKinds {
@@ -85,7 +85,7 @@ func SlotKind(p Profile, condition bool, opcode uint32, types [10]uint32, slot i
 	if ShowsText(condition, opcode, types, slot) {
 		return ParamMessage
 	}
-	if plain := types[slot] == slotInt || types[slot] == 0 && p.UntypedAsInt; !condition && plain && castSpell(opcode, plainArgument(types, slot)) {
+	if !condition && plainNumber(types[slot]) && castSpell(opcode, plainArgument(types, slot)) {
 		return ParamSpell
 	}
 	if types[slot] >= ParamVariable {

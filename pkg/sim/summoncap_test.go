@@ -280,7 +280,8 @@ func TestFirstGameKeyedActorsMeetNoWorldPass(t *testing.T) {
 func TestSummonKeysRoundTripTheByteFormAndAKeylessFormHasNoSection(t *testing.T) {
 	w := summonedWorld(t, 0x31, 3)
 	form, err := w.MarshalBinary()
-	if err != nil || form[0] != rewardMarkFormVersion {
+	// The summoned units stand on the reuse list, whose section is the outermost.
+	if err != nil || form[0] != reuseListFormVersion {
 		t.Fatalf("keyed form version %d: %v", form[0], err)
 	}
 	cold := cloneWorld(t, w)

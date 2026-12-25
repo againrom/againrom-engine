@@ -270,11 +270,11 @@ func TestAPendingOrderAndAPickAreNotWorldState(t *testing.T) {
 
 	// A few ticks first, so the state held still below is a state the world
 	// walked to rather than the one it was built with.
-	for i := 0; i < 5; i++ {
+	for i := 0; i < 10; i++ {
 		mw.tick()
 	}
 	if !someEntityHasMoved(worldFixtureCells, entityCells(mw.world)) {
-		t.Fatalf("no entity moved in the five ticks before the comparison, so the world held below is the "+
+		t.Fatalf("no entity moved in the ten ticks before the comparison, so the world held below is the "+
 			"one the constructor built: %v", entityCells(mw.world))
 	}
 

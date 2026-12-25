@@ -8,7 +8,7 @@ rom1 entry seat 0 hire result ""
 rom1 entry seat 0 hire dialogue "" npc 0 candidate 0 text ""
 rom1 entry seat 0 hire open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 entry seat 0 hire closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 entry seat 0 hire SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 entry seat 0 hire SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 entry seat 0 talk shown true enabled true label "Talk" value ""
 rom1 entry seat 0 talk result ""
 rom1 entry seat 0 talk dialogue "" npc 0 candidate 3 text "candidate words"
@@ -80,7 +80,7 @@ rom1 talk seat 0 hire result ""
 rom1 talk seat 0 hire dialogue "" npc 9 candidate 0 text "story words"
 rom1 talk seat 0 hire open party [hero npc:22 mercenary:3:3 mercenary:3:4] available [30:false 31:false] queue [30]
 rom1 talk seat 0 hire closed party [hero npc:22 mercenary:3:3 mercenary:3:4] available [30:false 31:false] queue [30]
-rom1 talk seat 0 hire SAV 5759 23fb3b1df479711b1ef7a9d328ea14c0a62fa9b512b7462e0e8be744767ca263
+rom1 talk seat 0 hire SAV 5755 da14de2bf19c83dd62929133617d389ada979be873b1b9477426c4d66318a99e
 rom1 talk seat 0 talk shown true enabled true label "Talk" value ""
 rom1 talk seat 0 talk result ""
 rom1 talk seat 0 talk dialogue "" npc 0 candidate 3 text "candidate words"
@@ -143,7 +143,7 @@ rom1 talk seat 2 sleep open party [hero npc:22] available [30:false 31:false] qu
 rom1 talk seat 2 sleep closed party [hero npc:22] available [30:false 31:false] queue [30]
 rom1 talk seat 2 sleep SAV 3977 33b9962c01f9f1cf55e31613255fa9781a289fbf2d0a94084b08d0704b4f4137
 rom1 hired party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 hired SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 hired SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 hired seat 0 key 2/3 offer {0 0 0} merc {3 2 2 50 true true} cell "Mercenary 3"/true/false
 rom1 hired seat 1 key 1/0 offer {0 30 9} merc {0 0 0 0 false false} cell "NPC 9"/true/true
 rom1 hired seat 2 key 1/1 offer {1 0 9} merc {0 0 0 0 false false} cell "NPC 9"/true/true
@@ -158,62 +158,62 @@ rom1 hired seat 0 talk result ""
 rom1 hired seat 0 talk dialogue "" npc 0 candidate 3 text "candidate words"
 rom1 hired seat 0 talk open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 hired seat 0 talk closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 hired seat 0 talk SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 hired seat 0 talk SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 hired seat 0 exit shown true enabled true label "EXIT" value "950"
 rom1 hired seat 0 exit result ""
 rom1 hired seat 0 exit dialogue "" npc 0 candidate 0 text ""
 rom1 hired seat 0 exit open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 hired seat 0 exit closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 hired seat 0 exit SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 hired seat 0 exit SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 hired seat 0 sleep shown true enabled false label "Sleep" value ""
 rom1 hired seat 0 sleep dialogue "" npc 0 candidate 0 text ""
 rom1 hired seat 0 sleep open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 hired seat 0 sleep closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 hired seat 0 sleep SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 hired seat 0 sleep SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 hired seat 1 hire shown true enabled false label "" value ""
 rom1 hired seat 1 hire dialogue "" npc 0 candidate 0 text ""
 rom1 hired seat 1 hire open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 hired seat 1 hire closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 hired seat 1 hire SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 hired seat 1 hire SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 hired seat 1 talk shown true enabled true label "Talk" value ""
 rom1 hired seat 1 talk result ""
 rom1 hired seat 1 talk dialogue "" npc 9 candidate 0 text "story words"
 rom1 hired seat 1 talk open party [hero mercenary:3:2 mercenary:3:3 npc:22] available [30:false 31:false] queue [30]
 rom1 hired seat 1 talk closed party [hero mercenary:3:2 mercenary:3:3 npc:22] available [30:false 31:false] queue [30]
-rom1 hired seat 1 talk SAV 5769 c8f4782ce6d39a405bf4157ae78ed57f60aa94202166797848a061f6c4deeb50
+rom1 hired seat 1 talk SAV 5765 4f6a40708841509adf9d90e14fff79e6462e2e3eb7884b309fe5fb1e17ce4ce1
 rom1 hired seat 1 exit shown true enabled true label "EXIT" value "950"
 rom1 hired seat 1 exit result ""
 rom1 hired seat 1 exit dialogue "" npc 0 candidate 0 text ""
 rom1 hired seat 1 exit open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 hired seat 1 exit closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 hired seat 1 exit SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 hired seat 1 exit SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 hired seat 1 sleep shown true enabled false label "Sleep" value ""
 rom1 hired seat 1 sleep dialogue "" npc 0 candidate 0 text ""
 rom1 hired seat 1 sleep open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 hired seat 1 sleep closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 hired seat 1 sleep SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 hired seat 1 sleep SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 hired seat 2 hire shown true enabled false label "" value ""
 rom1 hired seat 2 hire dialogue "" npc 0 candidate 0 text ""
 rom1 hired seat 2 hire open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 hired seat 2 hire closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 hired seat 2 hire SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 hired seat 2 hire SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 hired seat 2 talk shown true enabled true label "Talk" value ""
 rom1 hired seat 2 talk result ""
 rom1 hired seat 2 talk dialogue "" npc 9 candidate 0 text "story words"
 rom1 hired seat 2 talk open party [hero mercenary:3:2 mercenary:3:3 npc:22] available [30:false 31:false] queue []
 rom1 hired seat 2 talk closed party [hero mercenary:3:2 mercenary:3:3 npc:22] available [30:false 31:false] queue []
-rom1 hired seat 2 talk SAV 5769 c8f4782ce6d39a405bf4157ae78ed57f60aa94202166797848a061f6c4deeb50
+rom1 hired seat 2 talk SAV 5765 4f6a40708841509adf9d90e14fff79e6462e2e3eb7884b309fe5fb1e17ce4ce1
 rom1 hired seat 2 exit shown true enabled true label "EXIT" value "950"
 rom1 hired seat 2 exit result ""
 rom1 hired seat 2 exit dialogue "" npc 0 candidate 0 text ""
 rom1 hired seat 2 exit open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 hired seat 2 exit closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 hired seat 2 exit SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 hired seat 2 exit SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 hired seat 2 sleep shown true enabled false label "Sleep" value ""
 rom1 hired seat 2 sleep dialogue "" npc 0 candidate 0 text ""
 rom1 hired seat 2 sleep open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 hired seat 2 sleep closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 hired seat 2 sleep SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 hired seat 2 sleep SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 dismissed party [hero] available [30:false 31:false] queue []
 rom1 dismissed SAV 3086 791db0cf0f47bfdde20114dd2aa4696683a98a75f1fcf4da127bd0e2b36e98cd
 rom1 dismissed seat 0 key 2/3 offer {0 0 0} merc {3 2 2 50 false true} cell "Mercenary 3"/true/false
@@ -224,7 +224,7 @@ rom1 dismissed seat 0 hire result ""
 rom1 dismissed seat 0 hire dialogue "" npc 0 candidate 0 text ""
 rom1 dismissed seat 0 hire open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 dismissed seat 0 hire closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 dismissed seat 0 hire SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 dismissed seat 0 hire SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 dismissed seat 0 talk shown true enabled true label "Talk" value ""
 rom1 dismissed seat 0 talk result ""
 rom1 dismissed seat 0 talk dialogue "" npc 0 candidate 3 text "candidate words"
@@ -287,7 +287,7 @@ rom1 dismissed seat 2 sleep open party [hero] available [30:false 31:false] queu
 rom1 dismissed seat 2 sleep closed party [hero] available [30:false 31:false] queue []
 rom1 dismissed seat 2 sleep SAV 3086 791db0cf0f47bfdde20114dd2aa4696683a98a75f1fcf4da127bd0e2b36e98cd
 rom1 loaded party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 loaded SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 loaded SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 loaded seat 0 key 2/3 offer {0 0 0} merc {3 2 2 50 true true} cell "Mercenary 3"/true/false
 rom1 loaded seat 1 key 1/0 offer {0 30 9} merc {0 0 0 0 false false} cell "NPC 9"/true/true
 rom1 loaded seat 2 key 1/1 offer {1 0 9} merc {0 0 0 0 false false} cell "NPC 9"/true/true
@@ -302,62 +302,62 @@ rom1 loaded seat 0 talk result ""
 rom1 loaded seat 0 talk dialogue "" npc 0 candidate 3 text "candidate words"
 rom1 loaded seat 0 talk open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 loaded seat 0 talk closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 loaded seat 0 talk SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 loaded seat 0 talk SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 loaded seat 0 exit shown true enabled true label "EXIT" value "950"
 rom1 loaded seat 0 exit result ""
 rom1 loaded seat 0 exit dialogue "" npc 0 candidate 0 text ""
 rom1 loaded seat 0 exit open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 loaded seat 0 exit closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 loaded seat 0 exit SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 loaded seat 0 exit SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 loaded seat 0 sleep shown true enabled false label "Sleep" value ""
 rom1 loaded seat 0 sleep dialogue "" npc 0 candidate 0 text ""
 rom1 loaded seat 0 sleep open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 loaded seat 0 sleep closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 loaded seat 0 sleep SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 loaded seat 0 sleep SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 loaded seat 1 hire shown true enabled false label "" value ""
 rom1 loaded seat 1 hire dialogue "" npc 0 candidate 0 text ""
 rom1 loaded seat 1 hire open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 loaded seat 1 hire closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 loaded seat 1 hire SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 loaded seat 1 hire SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 loaded seat 1 talk shown true enabled true label "Talk" value ""
 rom1 loaded seat 1 talk result ""
 rom1 loaded seat 1 talk dialogue "" npc 9 candidate 0 text "story words"
 rom1 loaded seat 1 talk open party [hero mercenary:3:2 mercenary:3:3 npc:22] available [30:false 31:false] queue [30]
 rom1 loaded seat 1 talk closed party [hero mercenary:3:2 mercenary:3:3 npc:22] available [30:false 31:false] queue [30]
-rom1 loaded seat 1 talk SAV 5769 c8f4782ce6d39a405bf4157ae78ed57f60aa94202166797848a061f6c4deeb50
+rom1 loaded seat 1 talk SAV 5765 4f6a40708841509adf9d90e14fff79e6462e2e3eb7884b309fe5fb1e17ce4ce1
 rom1 loaded seat 1 exit shown true enabled true label "EXIT" value "950"
 rom1 loaded seat 1 exit result ""
 rom1 loaded seat 1 exit dialogue "" npc 0 candidate 0 text ""
 rom1 loaded seat 1 exit open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 loaded seat 1 exit closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 loaded seat 1 exit SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 loaded seat 1 exit SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 loaded seat 1 sleep shown true enabled false label "Sleep" value ""
 rom1 loaded seat 1 sleep dialogue "" npc 0 candidate 0 text ""
 rom1 loaded seat 1 sleep open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 loaded seat 1 sleep closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 loaded seat 1 sleep SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 loaded seat 1 sleep SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 loaded seat 2 hire shown true enabled false label "" value ""
 rom1 loaded seat 2 hire dialogue "" npc 0 candidate 0 text ""
 rom1 loaded seat 2 hire open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 loaded seat 2 hire closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 loaded seat 2 hire SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 loaded seat 2 hire SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 loaded seat 2 talk shown true enabled true label "Talk" value ""
 rom1 loaded seat 2 talk result ""
 rom1 loaded seat 2 talk dialogue "" npc 9 candidate 0 text "story words"
 rom1 loaded seat 2 talk open party [hero mercenary:3:2 mercenary:3:3 npc:22] available [30:false 31:false] queue []
 rom1 loaded seat 2 talk closed party [hero mercenary:3:2 mercenary:3:3 npc:22] available [30:false 31:false] queue []
-rom1 loaded seat 2 talk SAV 5769 c8f4782ce6d39a405bf4157ae78ed57f60aa94202166797848a061f6c4deeb50
+rom1 loaded seat 2 talk SAV 5765 4f6a40708841509adf9d90e14fff79e6462e2e3eb7884b309fe5fb1e17ce4ce1
 rom1 loaded seat 2 exit shown true enabled true label "EXIT" value "950"
 rom1 loaded seat 2 exit result ""
 rom1 loaded seat 2 exit dialogue "" npc 0 candidate 0 text ""
 rom1 loaded seat 2 exit open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 loaded seat 2 exit closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 loaded seat 2 exit SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 loaded seat 2 exit SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom1 loaded seat 2 sleep shown true enabled false label "Sleep" value ""
 rom1 loaded seat 2 sleep dialogue "" npc 0 candidate 0 text ""
 rom1 loaded seat 2 sleep open party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
 rom1 loaded seat 2 sleep closed party [hero mercenary:3:2 mercenary:3:3] available [30:false 31:false] queue []
-rom1 loaded seat 2 sleep SAV 4866 16ed93e52938af045acec3874e239595e2e48899c45399a781ef788cf9f04c69
+rom1 loaded seat 2 sleep SAV 4862 4ea33d20cb67918982a82be6045a2e88e28a25af4f9b36f972a4fda68ee5e45e
 rom2 entry bank 512=0 769=0
 rom2 entry party [hero] available [2:2] queue []
 rom2 entry SAV 11697 99e9fd4c7eb4d6a31541aeb26e9ba6a4cf44a641b6d01058ac37ef5977a7f12d

@@ -40,10 +40,9 @@ func (emptyScaleTable) EntryName(int) string       { return "" }
 func (emptyScaleTable) EntryDoubles(int) []float64 { return nil }
 
 // weaponParams builds a Weapons row long enough for ResolveWeapon to read
-// (weaponRelaxSlot, weapon.go's own slot 0xd) and for this file's own
-// twoHanded to read the Hands column (weaponHandsColumn, 0xe) — sixteen
-// cells, attack type melee (index 5, any value under 0xa), hands at index
-// 0xe.
+// (weaponRelaxSlot, weapon.go's own slot 0xd) and for the Hands column —
+// sixteen cells, attack type melee (index 5, any value under 0xa), hands at
+// index 0xe.
 func weaponParams(hands int32) []int32 {
 	p := make([]int32, 16)
 	p[5] = 1 // attack type: melee
@@ -106,7 +105,7 @@ func TestResolveRowOrdinary(t *testing.T) {
 		t.Error("slot 4 (armour) is empty")
 	}
 	for _, c := range cells {
-		if c.cell < cellArmorFrom+1 && c.outcome != outcomeWorn && c.name != "" {
+		if c.cell < 3 && c.outcome != outcomeWorn && c.name != "" {
 			t.Errorf("cell %d (%s) = %v, want worn", c.cell, c.name, c.outcome)
 		}
 	}
@@ -117,28 +116,22 @@ func TestResolveRowOrdinary(t *testing.T) {
 	}
 }
 
-// TestResolveRowTwoHandedDisplacement is AC-3's own shape: a two-handed
-// weapon in cell 0 and a shield in cell 1 leave the shield worn, slot 1
-// empty and the weapon carried.
+// TestResolveRowTwoHandedDisplacement holds a two-handed weapon beside a
+// shield: the weapon stays worn and the shield goes into the container, as in
+// the game (ITEM-309).
 func TestResolveRowTwoHandedDisplacement(t *testing.T) {
 	tbl := testTable()
 	names := []string{"Poleaxe", "Round Shield", "", "", "", "", "", "", "", ""}
 	cells, worn, carried, _ := resolveRow(1, names, tbl)
 
-	if worn[0] != 0 {
-		t.Errorf("slot 1 = 0x%04x, want empty (the weapon is displaced)", worn[0])
-	}
-	if worn[1] == 0 {
-		t.Error("slot 2 (shield) is empty")
+	if worn[0] == 0 || worn[1] != 0 {
+		t.Errorf("worn = %v, want the weapon alone", worn)
 	}
 	if len(carried) != 1 {
-		t.Fatalf("carried = %v, want exactly the weapon", carried)
+		t.Fatalf("carried = %v, want exactly the shield", carried)
 	}
-	if cells[0].outcome != outcomeCarried {
-		t.Errorf("weapon cell outcome = %v, want carried", cells[0].outcome)
-	}
-	if cells[0].reason == "" {
-		t.Error("a carried cell must carry a reason")
+	if cells[1].outcome != outcomeCarried || cells[1].reason == "" {
+		t.Errorf("shield cell = %v (%q), want carried with a reason", cells[1].outcome, cells[1].reason)
 	}
 }
 
@@ -199,7 +192,7 @@ func TestResolveRowUnresolvableNameIsDropped(t *testing.T) {
 func TestResolveRowDestinationCollision(t *testing.T) {
 	tbl := testTable()
 	names := []string{"", "", "Chain Mail", "", "", "", "Helmet", "", "", ""}
-	cells, worn, _, collisions := resolveRow(1, names, tbl)
+	cells, worn, carried, collisions := resolveRow(1, names, tbl)
 
 	if collisions != 1 {
 		t.Errorf("collisions = %d, want 1", collisions)
@@ -207,8 +200,8 @@ func TestResolveRowDestinationCollision(t *testing.T) {
 	if worn[3] == 0 {
 		t.Error("slot 4 is empty; want the second cell's code to have landed there")
 	}
-	if cells[2].outcome != outcomeWorn || cells[6].outcome != outcomeWorn {
-		t.Errorf("both colliding cells should read worn: cell2=%v cell6=%v", cells[2].outcome, cells[6].outcome)
+	if len(carried) != 1 || cells[2].outcome != outcomeCarried || cells[6].outcome != outcomeWorn {
+		t.Errorf("the later piece should be worn and the earlier carried: cell2=%v cell6=%v carried=%v", cells[2].outcome, cells[6].outcome, carried)
 	}
 }
 
@@ -258,50 +251,45 @@ func TestScanTalliesAcrossRows(t *testing.T) {
 		t.Errorf("collisions = %d, want 1", rep.collisions)
 	}
 
-	// weapon: Ordinary worn, TwoHanded resolved-then-carried — 2 used, 1
-	// worn, 1 carried, 0 dropped.
-	if w := rep.classes[classWeapon]; w != (classStats{used: 2, worn: 1, carried: 1, dropped: 0}) {
-		t.Errorf("weapon stats = %+v, want {2 1 1 0}", w)
+	// weapon: Ordinary and TwoHanded both worn — 2 used, 2 worn.
+	if w := rep.classes[classWeapon]; w != (classStats{used: 2, worn: 2, carried: 0, dropped: 0}) {
+		t.Errorf("weapon stats = %+v, want {2 2 0 0}", w)
 	}
-	// shield: Ordinary and TwoHanded both worn — 2 used, 2 worn.
-	if s := rep.classes[classShield]; s != (classStats{used: 2, worn: 2, carried: 0, dropped: 0}) {
-		t.Errorf("shield stats = %+v, want {2 2 0 0}", s)
+	// shield: Ordinary worn, TwoHanded carried — 2 used, 1 worn, 1 carried.
+	if s := rep.classes[classShield]; s != (classStats{used: 2, worn: 1, carried: 1, dropped: 0}) {
+		t.Errorf("shield stats = %+v, want {2 1 1 0}", s)
 	}
 	// armour: Ordinary (worn), BadSlot (carried), Unresolvable (dropped),
-	// Collision x2 (both counted worn per resolveRow's own rule) — 5 used,
-	// 3 worn, 1 carried, 1 dropped.
-	if a := rep.classes[classArmor]; a != (classStats{used: 5, worn: 3, carried: 1, dropped: 1}) {
-		t.Errorf("armour stats = %+v, want {5 3 1 1}", a)
+	// Collision x2 (the later worn, the earlier carried) — 5 used, 2 worn,
+	// 2 carried, 1 dropped.
+	if a := rep.classes[classArmor]; a != (classStats{used: 5, worn: 2, carried: 2, dropped: 1}) {
+		t.Errorf("armour stats = %+v, want {5 2 2 1}", a)
 	}
 
-	// Anomalies: the displaced weapon, the bad-slot armour and the
-	// unresolvable armour — three, no more and no fewer, and the
-	// collision does not itself add one (it is a distinct count).
-	if len(rep.anomalies) != 3 {
-		t.Errorf("anomalies = %d, want 3", len(rep.anomalies))
+	// Anomalies: the shield beside the two-handed weapon, the bad-slot
+	// armour, the unresolvable armour and the displaced armour.
+	if len(rep.anomalies) != 4 {
+		t.Errorf("anomalies = %d, want 4", len(rep.anomalies))
 	}
 
-	// Slot histogram: slot 1 has one occupant (Ordinary's Dagger; the
-	// Poleaxe never lands there), slot 2 has two (both shields), slot 4
-	// has two (Ordinary's Chain Mail and the SURVIVING half of the
-	// collision — the collision leaves one physical occupant, not two).
-	if got := rep.histogram[1]; got != 1 {
-		t.Errorf("histogram[1] = %d, want 1", got)
+	// Slot histogram: slot 1 has two occupants (both weapons), slot 2 one
+	// (Ordinary's shield), slot 4 two (Ordinary's Chain Mail and the later
+	// half of the collision).
+	if got := rep.histogram[1]; got != 2 {
+		t.Errorf("histogram[1] = %d, want 2", got)
 	}
-	if got := rep.histogram[2]; got != 2 {
-		t.Errorf("histogram[2] = %d, want 2", got)
+	if got := rep.histogram[2]; got != 1 {
+		t.Errorf("histogram[2] = %d, want 1", got)
 	}
 	if got := rep.histogram[4]; got != 2 {
 		t.Errorf("histogram[4] = %d, want 2 (one per row, collisions still leave one occupant)", got)
 	}
 
-	// The ordinary row and the two-handed row both qualify for the
-	// sample (clean: no drop, no carry, no collision, per this file's own
-	// scan()); BadSlot, Unresolvable and Collision do not, and Bare names
-	// nothing so it is not "ordinary" either.
+	// Only the ordinary row is a sample (clean: no drop, no carry, no
+	// collision, per this file's own scan()), and Bare names nothing.
 	for _, s := range rep.samples {
-		if s.row != 1 && s.row != 2 {
-			t.Errorf("sample includes row %d, want only the two clean rows", s.row)
+		if s.row != 1 {
+			t.Errorf("sample includes row %d, want only the clean row", s.row)
 		}
 	}
 }

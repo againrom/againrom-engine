@@ -23,7 +23,6 @@ import (
 // that kept the file's slot numbering would hand every such arm the wrong
 // numbers.
 const (
-	typeUnset     uint32 = 0 // no type stated: a plain number
 	typeInt       uint32 = 1 // int, and Enum, which serialises as one
 	typeGroup     uint32 = 2
 	typePlayer    uint32 = 3
@@ -52,8 +51,9 @@ func NodeReferences(n alm.ScriptNode) (units, groups, players, structures int) {
 	return units, groups, players, structures
 }
 
-// isPlainParam reports a type that names no reference: the binder packs its
-// value among the plain numbers (TRIG-PARAM-030, R2-ENGINE-1680).
+// isPlainParam reports a type that names no reference, no type at all with
+// them: the binder packs its value among the plain numbers (TRIG-PARAM-030,
+// R2-ENGINE-1680).
 func isPlainParam(t uint32) bool {
 	switch t {
 	case typeGroup, typePlayer, typeUnit, typeItem, typeStructure:
@@ -725,17 +725,6 @@ func againromNodeNamesUnit(n alm.ScriptNode, cond bool, b bound) error {
 	return fmt.Errorf("mapload: script node %d (%s) names no unit", n.ID, ScriptOperationName(cond, n.Opcode))
 }
 
-func bindScriptParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool, p scriptprofile.Profile) ([10]int32, bound) {
-	if p.UntypedAsInt {
-		for i, typ := range n.Type {
-			if typ == typeUnset {
-				n.Type[i] = typeInt
-			}
-		}
-	}
-	return bindParams(n, refs, rep, cond, p)
-}
-
 // lookupOr0 is the id-to-subscript table's own behaviour: a hit, or subscript 0.
 func lookupOr0(tbl map[uint32]int32, id uint32) int32 {
 	if v, ok := tbl[id]; ok {
@@ -828,7 +817,7 @@ func LateReference(p scriptprofile.Profile, t, v uint32) bool { return lateRefer
 // code is class 14 and none of them is zero.
 const scriptItemCodeBase uint32 = 0x0e18
 
-func bindParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool, p scriptprofile.Profile) ([10]int32, bound) {
+func bindScriptParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool, p scriptprofile.Profile) ([10]int32, bound) {
 	var args [10]int32
 	var b bound
 	miss := func(kind ScriptRefKind, v uint32) {
@@ -841,8 +830,6 @@ func bindParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond bool,
 		t := n.Type[i]
 		v := n.Value[i]
 		switch {
-		case t == typeUnset:
-			continue
 		case isPlainParam(t):
 			if next < len(args) {
 				args[next] = int32(v)

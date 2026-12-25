@@ -28,7 +28,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A unit whose blow brings a building down now recovers from that blow like from any other. Before, it was free to act at once.
 - [BASE] A weak Heal that leaves a fallen man still down now makes him groan. Before, he was silent.
 - [ROM2] A computer unit beside the taken cell its group marches to now fights without a break, and steps onto the cell once it is free. Before, it kept dropping its fight to try the cell again.
-- [ROM2] In mission 96 two units no longer stand turned to stone for many minutes: a script spell whose power is written past the limit now has no force.
+- [ROM2] Mission 96: two units no longer stand turned to stone for almost half an hour; in the original they are free from the start.
 - [BASE] The full health and mana of a hero stay in the town and at the start of the next mission what they were at the end of the last one, as in the original: experience raises them at the next change of weapon, enchanted gear, skill or load. Before, they rose on the way to the town.
 - [BASE] A town save holds what a kill of each party member is worth now. Before, after a load inside a mission it held the worth of that older save.
 - [BASE] A save in which a dead body still carries spell effects opens. The body stays, and a message says when something on it could not be read. Before, such a save was refused.
@@ -253,6 +253,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] While a unit strikes, shoots or casts, a double click no longer takes his weapon or shield off the figure or puts another one on, as in the original. Before, an archer could lose his bow in the middle of a shot.
 - [BASE] With nobody selected, Alt and a click on a unit that carries a group number select its whole group, as in the original. The view stays where it is.
 - [BASE] A click on the map with a hand that slips a little aside is a click now, as in the original, so your order is not lost. Before, a short slanting slip was taken for a selection box.
+- [ROM1] When a group picks its enemies, a unit takes, of enemies equally near, the one it has to turn least for, as in the original and in the second game. Before 0.178 the way it faced did not count, and that release did not say so.
+- [BASE] In a town save of an earlier version a kill of a party member is worth what his experience gives, from the first load on.
+- [BASE] A town save of an earlier version whose units had numbers too large for the original game is put right by the next save in town.
 
 ### For map makers and modders
 

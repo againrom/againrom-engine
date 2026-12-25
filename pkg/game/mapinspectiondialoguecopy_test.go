@@ -152,7 +152,7 @@ func TestTriggerCopyDialoguesSaveAndLoad(t *testing.T) {
 	}
 	var starts []alm.ScriptNode
 	for _, a := range wizScript(t, s.model.Bytes()).Actions {
-		if a.InteractiveMessage(false) {
+		if a.InteractiveMessage() {
 			starts = append(starts, a)
 		}
 	}

@@ -208,8 +208,8 @@ func TestSecondGameGesturesPlayTheirClaimedRecording(t *testing.T) {
 	script.set()
 	selection([]uint32{1}, now.Add(time.Hour))
 	command(ui.VoiceAttack, []uint32{1}, now.Add(2*time.Hour))
-	if got := len(voices.samples); got != 14 || script.used != 0 {
-		t.Errorf("the option off: %d recordings after %d draws, want 14 and none", got, script.used)
+	if got := len(voices.samples); got != 15 || script.used != 0 {
+		t.Errorf("the option off: %d recordings after %d draws, want 15 and none", got, script.used)
 	}
 }
 

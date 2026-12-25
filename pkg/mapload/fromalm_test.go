@@ -972,7 +972,7 @@ func witnessHumanRow() []int32 {
 // resolved worn set — the graph a live skill-raise (pkg/game rearm.go
 // recomputeRaisedSkills) already recomputes him through. It reads the
 // resolved worn set BACK OFF THE WORLD (sim.World.Equipped) rather than
-// reimplementing wearRow's own cell-to-slot resolution, so this test cannot
+// reimplementing WearRow's own cell-to-slot resolution, so this test cannot
 // disagree with the loader about which cell armed which slot — only about
 // whether the two derivations agree past that point.
 func TestAPlacedPersonsSheetAtLoadEqualsAFullRecompute(t *testing.T) {

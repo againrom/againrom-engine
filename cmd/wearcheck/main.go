@@ -113,7 +113,7 @@ func printSpeakerReport(out io.Writer, faces map[int32]data.NPCFace, t *mapload.
 }
 
 // headSlot is the equipment slot the head layer is drawn from
-// (`DLG-FIGURE-021`), restated here for cellWeapon's own reason: a developer
+// (`DLG-FIGURE-021`), restated here: a developer
 // tool cannot reach another tier's unexported constant.
 const headSlot = 6
 
@@ -121,15 +121,6 @@ const headSlot = 6
 // data.EquipSlots rather than from pkg/sim's own count, which a cmd/ tool may
 // not import; the two are the same twelve slots.
 var emptyWorn [data.EquipSlots]uint16
-
-const (
-	cellWeapon    = 0
-	cellShield    = 1
-	cellArmorFrom = 2
-	cellCount     = 10
-)
-
-const weaponHandsColumn = 0xe
 
 type itemClass int
 
@@ -218,140 +209,41 @@ type rowSample struct {
 // prints stay an illustration rather than a transcription of the collection.
 const sampleSize = 5
 
-// itemsOK, shieldItemsOK and armorItemsOK RESTATE pkg/mapload.Table's own
-// unexported items/shieldItems/armorItems: a table missing Shapes or
-// Materials resolves NOTHING of any class, and a table missing one of
-// Weapons/Shields/Armors resolves nothing of that ONE class alone,
-// independently of the other two. They are restated rather than reused for
-// cellWeapon's own reason above — the methods are unexported.
+// itemsOK restates pkg/mapload.Table's own unexported items: a table missing
+// Shapes, Materials or Weapons resolves no weapon.
 func itemsOK(t *mapload.Table) bool {
 	return t != nil && t.Shapes != nil && t.Materials != nil && t.Weapons != nil
 }
-func shieldItemsOK(t *mapload.Table) bool {
-	return t != nil && t.Shapes != nil && t.Materials != nil && t.Shields != nil
-}
-func armorItemsOK(t *mapload.Table) bool {
-	return t != nil && t.Shapes != nil && t.Materials != nil && t.Armors != nil
-}
 
-// twoHanded RESTATES pkg/mapload/spawn.go's own unexported twoHanded:
-// whether w's own Weapons row states a Hands column of 2. A nil weapon, an
-// absent Weapons collection and a row too short for the column all answer
-// false — cellWeapon's own reason above for why this is restated rather
-// than called.
-func twoHanded(w *data.Weapon, t *mapload.Table) bool {
-	if w == nil || t == nil || t.Weapons == nil {
-		return false
-	}
-	row := int(w.Row)
-	if row < 0 || row >= t.Weapons.Len() {
-		return false
-	}
-	p := t.Weapons.EntryParams(row)
-	if len(p) <= weaponHandsColumn {
-		return false
-	}
-	return p[weaponHandsColumn] == 2
-}
-
+// resolveRow says cell by cell how mapload.WearRow, the builder of the game,
+// dresses the person of one row. A collision is a cell whose slot a later one
+// takes.
 func resolveRow(row int, names []string, t *mapload.Table) (cells []cellResult, worn [data.EquipSlots]uint16, carried []uint16, collisions int) {
-	cellName := func(i int) string {
-		if i >= 0 && i < len(names) {
-			return names[i]
+	worn, carried, _, placed := mapload.WearRow(names, t)
+	for i, at := range placed {
+		c := cellResult{row: row, cell: i, class: min(itemClass(i), classArmor), slot: at.Slot}
+		if i < len(names) {
+			c.name = names[i]
 		}
-		return ""
-	}
-
-	slotOwner := map[int]int{} // slot -> index into cells of the cell that last claimed it
-	claim := func(slot, idx int) {
-		if _, taken := slotOwner[slot]; taken {
-			collisions++
-		}
-		slotOwner[slot] = idx
-	}
-
-	// Cell 0: the weapon.
-	weaponIdx := -1
-	var weapon *data.Weapon
-	if n := cellName(cellWeapon); n == "" {
-		cells = append(cells, cellResult{row: row, cell: cellWeapon, class: classWeapon, outcome: outcomeEmpty})
-	} else if !itemsOK(t) {
-		cells = append(cells, cellResult{row: row, cell: cellWeapon, class: classWeapon, name: n,
-			outcome: outcomeDropped, reason: "no Shapes, Materials or Weapons collection installed"})
-	} else if w, err := data.ResolveWeapon(n, t.Shapes, t.Materials, t.Weapons); err != nil {
-		cells = append(cells, cellResult{row: row, cell: cellWeapon, class: classWeapon, name: n,
-			outcome: outcomeDropped, reason: err.Error()})
-	} else if slot, ok := data.EquipSlotFor(w.Code); ok {
-		worn[slot-1] = uint16(w.Code)
-		weaponIdx = len(cells)
-		weapon = &w
-		claim(slot, weaponIdx)
-		cells = append(cells, cellResult{row: row, cell: cellWeapon, class: classWeapon, name: n,
-			outcome: outcomeWorn, slot: slot})
-	} else {
-		cells = append(cells, cellResult{row: row, cell: cellWeapon, class: classWeapon, name: n,
-			outcome: outcomeDropped, reason: "resolved but its own code names no equip slot"})
-	}
-
-	if n := cellName(cellShield); n == "" {
-		cells = append(cells, cellResult{row: row, cell: cellShield, class: classShield, outcome: outcomeEmpty})
-	} else if !shieldItemsOK(t) {
-		cells = append(cells, cellResult{row: row, cell: cellShield, class: classShield, name: n,
-			outcome: outcomeDropped, reason: "no Shapes, Materials or Shields collection installed"})
-	} else if s, err := data.ResolveShield(n, t.Shapes, t.Materials, t.Shields); err != nil {
-		cells = append(cells, cellResult{row: row, cell: cellShield, class: classShield, name: n,
-			outcome: outcomeDropped, reason: err.Error()})
-	} else {
-		if worn[cellWeapon] != 0 && twoHanded(weapon, t) {
-			carried = append(carried, worn[cellWeapon])
-			worn[cellWeapon] = 0
-			delete(slotOwner, cellWeapon+1)
-			if weaponIdx >= 0 {
-				cells[weaponIdx].outcome = outcomeCarried
-				cells[weaponIdx].reason = "FR-7: a two-handed weapon is displaced when the shield takes slot 2"
-			}
-		}
-		if slot, ok := data.EquipSlotFor(s.Code); ok {
-			worn[slot-1] = uint16(s.Code)
-			claim(slot, len(cells))
-			cells = append(cells, cellResult{row: row, cell: cellShield, class: classShield, name: n,
-				outcome: outcomeWorn, slot: slot})
-		} else {
-			cells = append(cells, cellResult{row: row, cell: cellShield, class: classShield, name: n,
-				outcome: outcomeDropped, reason: "resolved but its own code names no equip slot"})
-		}
-	}
-
-	// Cells 2..9: the armour.
-	for i := cellArmorFrom; i < cellCount; i++ {
-		n := cellName(i)
 		switch {
-		case n == "":
-			cells = append(cells, cellResult{row: row, cell: i, class: classArmor, outcome: outcomeEmpty})
-		case !armorItemsOK(t):
-			cells = append(cells, cellResult{row: row, cell: i, class: classArmor, name: n,
-				outcome: outcomeDropped, reason: "no Shapes, Materials or Armors collection installed"})
+		case c.name == "":
+			c.outcome = outcomeEmpty
+		case at.Err != nil:
+			c.outcome, c.reason = outcomeDropped, at.Err.Error()
+		case at.Displaced:
+			c.outcome, c.reason = outcomeCarried, "a later piece takes its slot"
+			collisions++
+		case at.Carried && c.class == classShield:
+			c.outcome, c.reason = outcomeCarried, "the weapon leaves no hand for a shield"
+		case at.Carried:
+			c.outcome, c.reason = outcomeCarried, fmt.Sprintf("its row names no slot of 1..%d", data.EquipSlots)
+		case at.Slot == 0:
+			c.outcome, c.reason = outcomeDropped, "the row ends at an item that cannot be made"
 		default:
-			a, err := data.ResolveArmor(n, t.Shapes, t.Materials, t.Armors)
-			if err != nil {
-				cells = append(cells, cellResult{row: row, cell: i, class: classArmor, name: n,
-					outcome: outcomeDropped, reason: err.Error()})
-				continue
-			}
-			if slot, ok := data.EquipSlotFor(a.Code); ok {
-				worn[slot-1] = uint16(a.Code)
-				claim(slot, len(cells))
-				cells = append(cells, cellResult{row: row, cell: i, class: classArmor, name: n,
-					outcome: outcomeWorn, slot: slot})
-			} else {
-				carried = append(carried, uint16(a.Code))
-				cells = append(cells, cellResult{row: row, cell: i, class: classArmor, name: n,
-					outcome: outcomeCarried,
-					reason:  fmt.Sprintf("FR-6: armour Slot column reads %d, not 1..%d", a.Slot, data.EquipSlots)})
-			}
+			c.outcome = outcomeWorn
 		}
+		cells = append(cells, c)
 	}
-
 	return cells, worn, carried, collisions
 }
 

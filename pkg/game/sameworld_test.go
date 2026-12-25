@@ -188,7 +188,7 @@ func platformOrders(tick int, w *sim.World) []sim.Command {
 // to the end, have the hashes a Windows machine pinned. The release workflow of
 // each platform runs it.
 func TestTheWorldIsTheSameOnEveryPlatform(t *testing.T) {
-	const wantNumbers, wantSaved, wantEnd = 0xaaa576c52b3afa9c, 0x5988a987a856ec84, 0x9baf9c93141438eb
+	const wantNumbers, wantSaved, wantEnd = 0xaaa576c52b3afa9c, 0x757b3e208b9e970f, 0xd03275dc1cf8c6fc
 	if got := platformNumbers(t); got != wantNumbers {
 		t.Errorf("the numbers of the rules hash to %#x, want %#x", got, uint64(wantNumbers))
 	}

@@ -44,6 +44,9 @@ func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, o
 		}
 		hero := !slices.ContainsFunc(entities[first:i], func(e Entity) bool { return e.Owner == entities[i].Owner })
 		cx, cy, ok := seat.cell(x, y, partyRadius(entities, i), hero, admit)
+		if !ok && (cx < 0 || cy < 0 || cx >= base.bounds.Width || cy >= base.bounds.Height) {
+			cx, cy = x, y // a map too small for seatEdge
+		}
 		entities[i].X, entities[i].Y, entities[i].OffMap = cx, cy, !ok
 		if !ok {
 			refused++

@@ -393,20 +393,15 @@ func (l ScriptTriggerLayout) Write(rec, name []byte, t ScriptTrigger) {
 }
 
 // InteractiveMessage reports an action node that raises a message and asks for
-// an interactive dialogue: opcode 2 whose second plain parameter is 1. With
-// untypedAsInt set, an unset type slot counts as a plain integer parameter,
-// matching the compiler's bound arguments. The node's label names the
-// dialogue. Only the Againrom script record honours it.
-func (n ScriptNode) InteractiveMessage(untypedAsInt bool) bool {
+// an interactive dialogue: opcode 2 whose second plain parameter is 1. A slot
+// with no type is a plain parameter, as the compiler binds it. The node's
+// label names the dialogue. Only the Againrom script record honours it.
+func (n ScriptNode) InteractiveMessage() bool {
 	plain := 0
 	for i, t := range n.Type {
 		switch t {
 		case 2, 3, 4, 8, 9:
 			continue
-		case 0:
-			if !untypedAsInt {
-				continue
-			}
 		}
 		if plain++; plain == 2 {
 			return scriptprofile.InteractiveDialogue(n.Opcode, int32(n.Value[i]))

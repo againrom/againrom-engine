@@ -133,10 +133,11 @@ func TestCurrentConsumedCorpseZeroIDSAVAndMissingBinding(t *testing.T) {
 		}
 		if tc.maxHP == 1 {
 			record := generatedActorRecord(t, &doc, 42)
-			for _, field := range []string{"U50", "U54"} {
+			// The Ghost stands on guard in a Group of its own from its raise.
+			for field, want := range map[string]uint32{"U50": 0xb, "U54": 0} {
 				raw, err := savedActorRaw(record, field, 4)
-				if err != nil || binary.LittleEndian.Uint32(raw) != 0 {
-					t.Errorf("falling Ghost %s = %x, want idle: %v", field, raw, err)
+				if err != nil || binary.LittleEndian.Uint32(raw) != want {
+					t.Errorf("falling Ghost %s = %x, want %x: %v", field, raw, want, err)
 				}
 			}
 		}

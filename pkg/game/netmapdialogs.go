@@ -87,7 +87,7 @@ func raisedDialogues(data []byte) (names []string) {
 		return nil
 	}
 	for _, a := range sc.Actions {
-		if (a.InteractiveMessage(false) || a.InteractiveMessage(true)) && !slices.Contains(names, a.Label) {
+		if a.InteractiveMessage() && !slices.Contains(names, a.Label) {
 			names = append(names, a.Label)
 		}
 	}

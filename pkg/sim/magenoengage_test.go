@@ -184,7 +184,10 @@ func TestAStafflessPlayerMageAcquiringInPlaceIdlesItsPick(t *testing.T) {
 	}
 }
 
-func TestAStafflessPlayerMageAtItsPostRefusesTheBlockAndKeepsTheLeash(t *testing.T) {
+// While an enemy stands in the post's block, a staff-less mage of the player
+// acquires where he stands instead of engaging: nobody in his reach leaves him
+// without an order, also far from the post (AI-GUARD-007, AI-886).
+func TestAStafflessPlayerMageOnGuardAcquiresWhereHeStands(t *testing.T) {
 	t.Parallel()
 
 	w := mnStand(t, 1)
@@ -192,12 +195,14 @@ func TestAStafflessPlayerMageAtItsPostRefusesTheBlockAndKeepsTheLeash(t *testing
 	o := &SavedActorOrder{Entity: 2}
 	o.Raw[0], o.Raw[1], o.Raw[8] = 16, 18, 0xb
 	w.savedGuard(i, o)
-	if e := w.entities[i]; e.HasAttackTarget || e.HasTarget || o.Raw[8] != 0xb {
+	// The refused engage is the standing acquisition: the enemy beside him is
+	// his idle pick, and he stays (AI-886, AI-349).
+	if e := w.entities[i]; !e.HasAttackTarget || e.HasTarget || o.Raw[8] != 0 {
 		t.Fatalf("at its post the mage acted on the refused block: victim %v, walk %v, order %d", e.HasAttackTarget, e.HasTarget, o.Raw[8])
 	}
 	w.entities[i].X = 16 + int32(w.entities[i].ScanRange)
 	w.savedGuard(i, o)
-	if e := w.entities[i]; e.HasAttackTarget || !e.HasTarget || e.TargetX != 16 || e.TargetY != 18 || o.Raw[8] != 1 {
-		t.Fatalf("past its leash the mage did not walk home: victim %v, walk %v to (%d, %d), order %d", e.HasAttackTarget, e.HasTarget, e.TargetX, e.TargetY, o.Raw[8])
+	if e := w.entities[i]; e.HasAttackTarget || e.HasTarget || o.Raw[8] != 0 {
+		t.Fatalf("away from its post the mage did not stand: victim %v, walk %v to (%d, %d), order %d", e.HasAttackTarget, e.HasTarget, e.TargetX, e.TargetY, o.Raw[8])
 	}
 }

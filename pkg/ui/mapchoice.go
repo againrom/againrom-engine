@@ -9,6 +9,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
+	"againrom/pkg/namefold"
 	"againrom/pkg/render/text"
 	"againrom/pkg/ui/widgetkit"
 )
@@ -388,7 +389,7 @@ func (f *flow) mapChoiceRow(source string) int {
 	if idx := slices.IndexFunc(f.saves, func(e SaveEntry) bool { return e.Name == source }); idx >= 0 {
 		return idx
 	}
-	return slices.IndexFunc(f.saves, func(e SaveEntry) bool { return strings.EqualFold(e.Name, source) })
+	return slices.IndexFunc(f.saves, func(e SaveEntry) bool { return namefold.HostEqual(e.Name, source) })
 }
 
 // followHostMap puts a joined player's choice on the host's map, and leaves it

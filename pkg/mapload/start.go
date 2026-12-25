@@ -243,7 +243,7 @@ type PartyMember struct {
 	// Worn is the twelve equipment slots this member starts wearing: his base
 	// row's own cells, with the weapon character generation handed him
 	// substituted into the row's weapon cell, resolved through GeneratedWornSet
-	// (spawn.go) — the SAME wearRow and startingLoadout a placed person's row
+	// (spawn.go) — the SAME WearRow and startingLoadout a placed person's row
 	// already resolves through.
 	//
 	// UNLIKE Body, BodyDir, Mage, Profile, FigureDir AND FigureFace ABOVE,

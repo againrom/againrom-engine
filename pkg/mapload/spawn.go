@@ -1,6 +1,7 @@
 package mapload
 
 import (
+	"errors"
 	"fmt"
 	"image"
 	"slices"
@@ -1082,7 +1083,7 @@ func carriable(w *data.Weapon, t *Table) bool {
 // does not, so the results are the same resolution read twice, not two
 // resolutions.
 //
-// wearRow READS ALL TEN CELLS, unlike unitWeapon's one — a person's row
+// WearRow READS ALL TEN CELLS, unlike unitWeapon's one — a person's row
 // names a shield and eight armour cells beside his weapon, and this band is
 // the only one that ever resolves them, on this contract's own ground: a
 // units row carries none of the three.
@@ -1141,12 +1142,12 @@ func HumanRowEquipment(cells []string, t *Table) (worn [sim.EquipSlots]sim.ItemI
 // weapon cell, resolved through the SAME two functions a PLACED person's row
 // already resolves through, one band up.
 //
-// IT DOES NOT RE-IMPLEMENT wearRow OR startingLoadout, AND IT WRITES NO CODE
+// IT DOES NOT RE-IMPLEMENT WearRow OR startingLoadout, AND IT WRITES NO CODE
 // INTO A SLOT ITSELF: cells is copied into a row of cellCount cells —
-// never fewer, so a shorter slice still reaches every position wearRow reads
-// by — the copy's weapon cell (cellWeapon, the SAME named cell wearRow
+// never fewer, so a shorter slice still reaches every position WearRow reads
+// by — the copy's weapon cell (cellWeapon, the SAME named cell WearRow
 // already keys the weapon class on, not a slot number chosen here) is
-// overwritten with weapon, and the whole ten then go through wearRow exactly
+// overwritten with weapon, and the whole ten then go through WearRow exactly
 // as definitionForHuman's row does, and through startingLoadout exactly as
 // definitionForHuman already applies it.
 //
@@ -1180,7 +1181,7 @@ func GeneratedWornItems(cells []string, weapon string, t *Table) (worn [sim.Equi
 
 // SpeakerOutfit is the worn set the row behind one dialogue speaker record
 // states: the ten equipment cells of a `Humans` row, resolved through the
-// SAME wearRow and startingLoadout a PLACED person of that row already goes
+// SAME WearRow and startingLoadout a PLACED person of that row already goes
 // through, so a speaker dressed by this function wears exactly what a
 // placement of the same row wears — including the shield gate.
 //
@@ -1255,7 +1256,7 @@ func RowOutfit(index int, t *Table) (worn [sim.EquipSlots]uint16) {
 // functions definitionForHuman already puts a placed person's row through.
 func rowOutfit(c data.Collection, index int, t *Table) ([sim.EquipSlots]uint16, string) {
 	name := c.EntryName(index)
-	rawWorn, _, wep := wearRow(c.EntryStrings(index), t)
+	rawWorn, _, wep, _ := WearRow(c.EntryStrings(index), t)
 	return startingLoadout(name, wep, t, rawWorn), name
 }
 
@@ -1266,7 +1267,7 @@ const (
 	cellCount     = 10
 )
 
-// wearRow turns one row's ten equipment cells into the worn set they arm,
+// WearRow turns one row's ten equipment cells into the worn set they arm,
 // the container overflow they cost, and the weapon pointer the combat fold
 // still needs. It REPLACES firstWeapon rather than standing beside it:
 // firstWeapon's own "first cell that resolves wins" predicate had nothing
@@ -1301,43 +1302,74 @@ const (
 // codes into a slot array and a container slice, nothing else — what a
 // worn piece contributes to any derived number is not decoded and this
 // function does not touch one.
-func wearRow(names []string, t *Table) (worn [sim.EquipSlots]uint16, carried []uint16, weapon *data.Weapon) {
-	wornItems, carriedItems, weapon, _ := wearRowItems(names, t)
+func WearRow(names []string, t *Table) (worn [sim.EquipSlots]uint16, carried []uint16, weapon *data.Weapon, cells [cellCount]WornCell) {
+	wornItems, carriedItems, weapon, cells, _ := wearRowCells(names, t)
 	for i := range wornItems {
 		worn[i] = wornItems[i].Code
 	}
 	for _, item := range carriedItems {
 		carried = append(carried, item.Code)
 	}
-	return worn, carried, weapon
+	return worn, carried, weapon, cells
 }
 
+// WornCell says what became of one cell of a Humans row: its piece is worn at
+// Slot, or Carried in the container, Displaced when a later piece took its
+// slot, or dropped with Err. An empty cell is the zero value.
+type WornCell struct {
+	Slot               int
+	Carried, Displaced bool
+	Err                error
+}
+
+var (
+	errNoWeaponTable = errors.New("no Shapes, Materials or Weapons collection installed")
+	errNoShieldTable = errors.New("no Shapes, Materials or Shields collection installed")
+	errNoArmorTable  = errors.New("no Shapes, Materials or Armors collection installed")
+	errNoEquipSlot   = errors.New("its own code names no equip slot")
+)
+
 func wearRowItems(names []string, t *Table) (worn [sim.EquipSlots]sim.ItemInstance, carried []sim.ItemInstance, weapon *data.Weapon, err error) {
+	worn, carried, weapon, _, err = wearRowCells(names, t)
+	return worn, carried, weapon, err
+}
+
+func wearRowCells(names []string, t *Table) (worn [sim.EquipSlots]sim.ItemInstance, carried []sim.ItemInstance, weapon *data.Weapon, cells [cellCount]WornCell, err error) {
 	if len(names) > cellWeapon && names[cellWeapon] != "" {
+		at := &cells[cellWeapon]
+		at.Err = errNoWeaponTable
 		if _, _, _, ok := t.items(); ok {
-			if w, item, resolveErr := resolveWeaponCell(names[cellWeapon], t); resolveErr == nil {
+			w, item, resolveErr := resolveWeaponCell(names[cellWeapon], t)
+			at.Err = resolveErr
+			if resolveErr == nil {
 				weapon = &w
 				if slot, ok := data.EquipSlotFor(w.Code); ok {
-					worn[slot-1] = item
+					worn[slot-1], at.Slot = item, slot
+				} else {
+					at.Err = errNoEquipSlot
 				}
 			} else if strings.Contains(names[cellWeapon], "{") {
-				return worn, nil, nil, resolveErr
+				return worn, nil, nil, cells, resolveErr
 			}
 		}
 	}
 
 	if len(names) > cellShield && names[cellShield] != "" {
+		at := &cells[cellShield]
+		at.Err = errNoShieldTable
 		if _, _, _, ok := t.shieldItems(); ok {
-			if s, item, resolveErr := resolveShieldCell(names[cellShield], t); resolveErr == nil {
-				if slot, ok := data.EquipSlotFor(s.Code); ok {
-					if worn[cellWeapon].Empty() || WeaponAllowsShield(data.ItemCode(worn[cellWeapon].Code), t) {
-						worn[slot-1] = item
-					} else {
-						carried = append(carried, item)
-					}
+			s, item, resolveErr := resolveShieldCell(names[cellShield], t)
+			at.Err = resolveErr
+			if resolveErr == nil {
+				if slot, ok := data.EquipSlotFor(s.Code); !ok {
+					at.Err = errNoEquipSlot
+				} else if worn[cellWeapon].Empty() || WeaponAllowsShield(data.ItemCode(worn[cellWeapon].Code), t) {
+					worn[slot-1], at.Slot = item, slot
+				} else {
+					carried, at.Carried = append(carried, item), true
 				}
 			} else if strings.Contains(names[cellShield], "{") {
-				return worn, nil, weapon, resolveErr
+				return worn, nil, weapon, cells, resolveErr
 			}
 		}
 	}
@@ -1347,13 +1379,16 @@ func wearRowItems(names []string, t *Table) (worn [sim.EquipSlots]sim.ItemInstan
 		if names[i] == "" {
 			continue
 		}
+		at := &cells[i]
 		if !ok {
+			at.Err = errNoArmorTable
 			continue
 		}
 		a, item, resolveErr := resolveArmorCell(names[i], t)
 		if resolveErr != nil {
+			at.Err = resolveErr
 			if strings.Contains(names[i], "{") {
-				return worn, nil, weapon, resolveErr
+				return worn, nil, weapon, cells, resolveErr
 			}
 			continue //
 		}
@@ -1362,14 +1397,19 @@ func wearRowItems(names []string, t *Table) (worn [sim.EquipSlots]sim.ItemInstan
 			// (ITEM-HUMEQ-030).
 			if !worn[slot-1].Empty() {
 				carried = append(carried, worn[slot-1])
+				for j := range cells[:i] {
+					if cells[j].Slot == slot {
+						cells[j] = WornCell{Carried: true, Displaced: true}
+					}
+				}
 			}
-			worn[slot-1] = item
+			worn[slot-1], at.Slot = item, slot
 		} else {
-			carried = append(carried, item) //
+			carried, at.Carried = append(carried, item), true //
 		}
 	}
 
-	return worn, carried, weapon, nil
+	return worn, carried, weapon, cells, nil
 }
 
 // unitReach is unitWeapon's own shape over a different question: not "what

@@ -401,13 +401,13 @@ func (s *mapInspectionEdits) DialogueUsers(name string) []ui.DialogueUser {
 	if err != nil {
 		return nil
 	}
-	return dialogueUsers(sc, name, s.model.Profile().UntypedAsInt)
+	return dialogueUsers(sc, name)
 }
 
-func dialogueUsers(sc alm.Script, name string, untypedAsInt bool) []ui.DialogueUser {
+func dialogueUsers(sc alm.Script, name string) []ui.DialogueUser {
 	starts := map[uint32]bool{}
 	for _, a := range sc.Actions {
-		if a.InteractiveMessage(untypedAsInt) && a.Label == name {
+		if a.InteractiveMessage() && a.Label == name {
 			starts[a.ID] = true
 		}
 	}
