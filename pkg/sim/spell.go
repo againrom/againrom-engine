@@ -722,6 +722,9 @@ func weaponSpellFor(spells []SpellRule, e Entity) (SpellRule, bool) {
 }
 
 func (w *World) weaponSpell(e Entity) (SpellRule, bool) {
+	if e.AttackPhase == AttackCasting && e.HeldCastSpell != 0 {
+		return w.heldCastRule(e)
+	}
 	if !w.wornWeaponHoldsSpell(e) || w.mageStrikes(e) {
 		return SpellRule{}, false
 	}
@@ -1312,15 +1315,16 @@ func (w *World) releaseWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
 // the struck unit alone is laid without the spell's area, with no cast to draw
 // or hear.
 func (w *World) landWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
+	power := w.entities[ai].castPower()
 	if rule.struckAlone {
 		rule.Area = false
-		if w.layPoint(ai, ti, rule, w.entities[ai].WeaponSpellLevel) {
+		if w.layPoint(ai, ti, rule, power) {
 			w.markSpellEffect(ti, rule.ID)
 		}
 		return
 	}
 	casterID, targetID := w.entities[ai].ID, w.entities[ti].ID
-	if !w.weaponSpellApply(ai, ti, rule, w.entities[ai].WeaponSpellLevel, obs) || spellArmOf(rule.arm()).controlSpirit {
+	if !w.weaponSpellApply(ai, ti, rule, power, obs) || spellArmOf(rule.arm()).controlSpirit {
 		return // a raise has marked and reported the unit it raised
 	}
 	ai, ti = indexOfEntity(w.entities, casterID), indexOfEntity(w.entities, targetID)

@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"strings"
 
 	"againrom/pkg/campaignset"
 	"againrom/pkg/data"
@@ -392,9 +393,10 @@ type heroScanActor struct {
 
 // campaignScriptPartyRefs binds the hero band (value 10001+k) through the
 // binder, mapload.BindHeroBand: the party in list order, then placed in scan
-// order (TRIG-MAPORD-105, TRIG-MAPORD-108). Members count as named; a map
-// for several players resolves nothing. A party it resolves
-// against is the binding roster (ScriptRefs.Roster).
+// order (TRIG-MAPORD-105, TRIG-MAPORD-108). It also binds the name band
+// 11001..11008 from the same party and the map's placed units (TRIG-456).
+// Members count as named; a map for several players resolves nothing. A party
+// it resolves against is the binding roster (ScriptRefs.Roster).
 func campaignScriptPartyRefs(m *alm.Map, table *mapload.Table, party []mapload.PartyMember, entity func(int) sim.EntityID, placed []heroScanActor) mapload.ScriptRefs {
 	var refs mapload.ScriptRefs
 	if len(party) == 0 || m != nil && alm.SessionMode(m.Meta.Word70) {
@@ -413,7 +415,58 @@ func campaignScriptPartyRefs(m *alm.Map, table *mapload.Table, party []mapload.P
 		}
 		bindHeroOrdinal(&refs, k, placed[i-len(party)].ID)
 	})
+	bindScriptNames(m, table, party, entity, &refs)
 	return refs
+}
+
+// bindScriptNames binds the name band (value 11001+k) to the first actor whose
+// Humans row name begins "PC_" + the name: party members in list order, then
+// placed units in map order, the first player's before the rest (TRIG-456). A name with no match stays unbound;
+// a session map is already excluded by the caller.
+func bindScriptNames(m *alm.Map, table *mapload.Table, party []mapload.PartyMember, entity func(int) sim.EntityID, refs *mapload.ScriptRefs) {
+	if table == nil || table.Humans == nil {
+		return
+	}
+	for i := range party {
+		row := mapload.PartyHumanRow(party[i], party[i], table)
+		if row <= 0 || row >= table.Humans.Len() {
+			continue
+		}
+		bindScriptNameActor(refs, table.Humans.EntryName(row), entity(i))
+	}
+	if m == nil {
+		return
+	}
+	// The first player's units stand before the rest of the world.
+	for _, first := range []bool{true, false} {
+		for i, u := range m.Units {
+			if (u.Owner == 1) != first {
+				continue
+			}
+			r := mapload.Resolve(u, table)
+			if r.Arm == mapload.ArmUnits || !r.Found() || r.Index <= 0 || r.Index >= table.Humans.Len() {
+				continue
+			}
+			bindScriptNameActor(refs, table.Humans.EntryName(r.Index), sim.EntityID(i))
+		}
+	}
+}
+
+// bindScriptNameActor binds every name-band value whose "PC_"+name prefix
+// rowName begins, unless that value is already bound (TRIG-456).
+func bindScriptNameActor(refs *mapload.ScriptRefs, rowName string, id sim.EntityID) {
+	for k, name := range mapload.ScriptHeroNames {
+		if !strings.HasPrefix(rowName, "PC_"+name) {
+			continue
+		}
+		v := uint32(mapload.ScriptNameBandLow + k)
+		if refs.Roles == nil {
+			refs.Roles = make(map[uint32]sim.EntityID)
+		}
+		if _, bound := refs.Roles[v]; !bound {
+			refs.Roles[v] = id
+		}
+	}
 }
 
 // bindHeroOrdinal binds hero-band value 10001+k to id unless it is bound.

@@ -109,6 +109,7 @@ func (e *Entity) clearActiveAttack() {
 	e.PursuitIdle = false
 	e.Pursuit = PursuitSearch{}
 	e.AttackPhase, e.AttackCountdown = AttackReady, 0
+	e.clearHeldCast()
 	e.FlightRun = FlightRun{}
 }
 
@@ -542,6 +543,10 @@ func (w *World) stopWalkOrder(i int, latch bool) {
 // to a victim he picked himself until his side sees it (DIV-7279).
 func (w *World) closedOn(i, ti int) bool {
 	a, t := w.entities[i], w.entities[ti]
+	// A begun cast that outlived its weapon takes no reach test (ANIM-775).
+	if a.AttackPhase == AttackCasting && a.HeldCastSpell != 0 {
+		return true
+	}
 	if _, ok := w.attackSpell(a); ok {
 		var sight autoChoiceSight
 		return w.withinCastReach(&a, &t, w.attackRange(i), reachChoice) && w.autoChoiceSees(i, ti, &sight)
@@ -596,9 +601,9 @@ func (e *Entity) swingBegun() bool {
 // Ready loads the wind-up; its first tick is paid at the next update. At zero,
 // a blow rechecks weaponSpell and releases an eligible staff spell immediately
 // (HERO-196, R2-ENGINE-1262), keeping the distance term already paid (HERO-197).
-// A loaded cast whose weaponSpell is no longer available returns to Ready;
-// the cycle holds no separate copy of its loaded spell. Recovery then crosses
-// both scheduler boundaries before the next wind-up.
+// A begun cast keeps the held pair of its old weapon across a weapon change
+// (ANIM-775). Recovery then crosses both scheduler boundaries before the next
+// wind-up.
 func (w *World) advanceAttack(i int, obs *castObs) {
 	e := &w.entities[i]
 
@@ -647,8 +652,9 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 	}
 	if !structure && !w.entities[ti].OffMap && (e.AttackPhase == AttackReady || e.AttackPhase == AttackBoundaryTwo || e.AttackPhase == AttackCasting) {
 		if rule, casting := w.weaponSpell(*e); casting && w.unsafeUnorderedArea(i, ti, rule) {
+			power := e.castPower()
 			e.AttackPhase, e.AttackCountdown = AttackReady, 0
-			if target, safe := w.autoCastTargetWithin(i, rule, int64(e.Reach), e.WeaponSpellLevel); safe {
+			if target, safe := w.autoCastTargetWithin(i, rule, int64(e.Reach), power); safe {
 				if e.HasPendingAttackTarget && e.PendingAttackTargetKind == AttackTargetUnit && e.PendingAttackTarget == target {
 					e.clearPendingAttack()
 				}
@@ -717,6 +723,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 				return
 			}
 		}
+		e.clearHeldCast()
 		weaponRule, weaponSpellEligible := w.weaponSpell(*e)
 		e.startAction(w.tick, w.swingStampRun(*e, weaponSpellEligible))
 		if e.Owner != 0 && victimOwner != 0 {
@@ -774,6 +781,7 @@ func (w *World) advanceAttack(i int, obs *castObs) {
 		return
 	}
 	e = &w.entities[i]
+	e.clearHeldCast()
 	// An attack the release itself ended consumes no recovery jitter.
 	if !e.HasAttackTarget {
 		return

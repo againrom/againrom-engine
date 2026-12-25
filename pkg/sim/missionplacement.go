@@ -3,17 +3,17 @@ package sim
 import "slices"
 
 // PlaceMissionParty seats newly constructed party actors in the order given,
-// nil being the list's. The first of each player in the list is his hero, whom
-// the drop cell itself is offered whenever his turn comes (SAV-1777,
-// R2-ENGINE-530). The caller owns entities and supplies the terrain base was
-// built from.
-// Entries marked preserved retain their saved positions. Refused actors remain
-// in the list with OffMap set, at the last cell tried, which they do not take.
+// nil being the list's. The first of each player is his hero, whom the drop
+// cell itself is offered when his turn comes (SAV-1777, R2-ENGINE-530). The
+// caller owns entities and supplies the terrain base was built from.
+// Entries marked preserved retain their saved positions. In the first game a
+// member the radius search cannot seat is widened onto the nearest admitted
+// cell; only a map admitting no cell leaves him refused, OffMap at the last
+// tried cell. The second game leaves him off the map there (R2-ENGINE-531).
 //
 // MISSION-SCATTER-053 supplies radius, candidate order, retries and fallback.
-// Admission uses our existing full-footprint rules. In a teamplay session each
-// member is seated from his team's start cell instead (R2-ENGINE-5863).
-// second names the second game, which base does not know yet.
+// Admission uses full-footprint rules; a teamplay member starts at his team's
+// cell (R2-ENGINE-5863). second names the second game, which base does not know.
 func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, order []int, preserved []bool, x, y int32, draws *Draws, second bool) int {
 	view := World{bounds: base.bounds, grid: grid, entities: entities}
 	seat := partySeat{draw: draws.Upto, keep: base.seatClamp, low: base.seatLow}
@@ -44,6 +44,11 @@ func PlaceMissionParty(base *World, grid []byte, entities []Entity, first int, o
 		}
 		hero := !slices.ContainsFunc(entities[first:i], func(e Entity) bool { return e.Owner == entities[i].Owner })
 		cx, cy, ok := seat.cell(x, y, partyRadius(entities, i), hero, admit)
+		if !ok && !second {
+			if wx, wy, found := missionPlacementWiden(x, y, seat.keep, seat.low, admit, base.bounds); found {
+				cx, cy, ok = wx, wy, true
+			}
+		}
 		if !ok && (cx < 0 || cy < 0 || cx >= base.bounds.Width || cy >= base.bounds.Height) {
 			cx, cy = x, y // a map too small for seatEdge
 		}
@@ -123,8 +128,10 @@ func (s partySeat) cell(x, y, radius int32, hero bool, admit func(x, y int32) bo
 	return missionPlacementCell(x, y, radius, s.draw, s.keep, s.low, admit)
 }
 
-// missionPlacementCell is the first admitted cell, or on a failure the last
-// one tried, which the unit keeps off the map (R2-ENGINE-531, DIV-7442).
+// missionPlacementCell is the first admitted cell of the radius search, or on
+// failure the last one tried (R2-ENGINE-531, DIV-7442). The first game widens
+// from the offered cell; a failed second-game search keeps that last cell off
+// the map.
 func missionPlacementCell(x, y, radius int32, draw func(int32) int32, keep func(x, y int32) (int32, int32), low func(y int32) bool, admit func(int32, int32) bool) (int32, int32, bool) {
 	half := radius / 2
 	lastX, lastY := x, y
@@ -156,4 +163,45 @@ func missionPlacementCell(x, y, radius int32, draw func(int32) int32, keep func(
 		}
 	}
 	return lastX, lastY, false
+}
+
+// missionPlacementWiden seats a first-game member the radius search could not
+// place on the first admitted cell of growing square rings d = 1, 2, ... around
+// the offered cell (MISSION-401). Every ring cell passes through keep and low
+// and the same admit; the order is fixed and no draw is taken, so later draws
+// do not move. It reports false only when the whole map admits no cell.
+func missionPlacementWiden(x, y int32, keep func(x, y int32) (int32, int32), low func(y int32) bool, admit func(int32, int32) bool, bounds Bounds) (int32, int32, bool) {
+	abs := func(v int32) int32 {
+		if v < 0 {
+			return -v
+		}
+		return v
+	}
+	limit := max(abs(x)+bounds.Width, abs(y)+bounds.Height) + 1
+	try := func(dx, dy int32) (int32, int32, bool) {
+		cx, cy := keep(x+dx, y+dy)
+		if low(cy) || !admit(cx, cy) {
+			return 0, 0, false
+		}
+		return cx, cy, true
+	}
+	for d := int32(1); d <= limit; d++ {
+		for dy := -d; dy <= d; dy++ {
+			if dy == -d || dy == d {
+				for dx := -d; dx <= d; dx++ {
+					if cx, cy, ok := try(dx, dy); ok {
+						return cx, cy, true
+					}
+				}
+				continue
+			}
+			if cx, cy, ok := try(-d, dy); ok {
+				return cx, cy, true
+			}
+			if cx, cy, ok := try(d, dy); ok {
+				return cx, cy, true
+			}
+		}
+	}
+	return 0, 0, false
 }

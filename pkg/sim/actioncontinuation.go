@@ -99,6 +99,8 @@ type ActorCurrentContinuation struct {
 	WeaponSpell       uint16
 	WeaponSpellLevel  int32
 	WeaponSpellSource WeaponSpellSource
+	HeldCastSpell     uint16
+	HeldCastLevel     int32
 	SpellFX           uint16
 	SpellFXSpell      uint8
 }
@@ -249,7 +251,7 @@ func (w *World) Actions() ActionContinuations {
 			PostX: e.PostX, PostY: e.PostY, EscortTarget: e.EscortTarget,
 			HasEscortTarget: e.HasEscortTarget, EscortRange: e.EscortRange, CommandGroup: e.CommandGroup, Order: order, ProfileBasis: &basis,
 			EscortOrder: e.EscortOrder, EscortTurnPending: e.EscortTurnPending,
-			Current: &ActorCurrentContinuation{Class: &class, AdmittedBookSpell: e.AdmittedBookSpell, RotationSpeed: e.RotationSpeed, WeaponSpell: e.WeaponSpell, WeaponSpellLevel: e.WeaponSpellLevel, WeaponSpellSource: e.WeaponSpellSource, SpellFX: e.SpellFX, SpellFXSpell: e.SpellFXSpell},
+			Current: &ActorCurrentContinuation{Class: &class, AdmittedBookSpell: e.AdmittedBookSpell, RotationSpeed: e.RotationSpeed, WeaponSpell: e.WeaponSpell, WeaponSpellLevel: e.WeaponSpellLevel, WeaponSpellSource: e.WeaponSpellSource, HeldCastSpell: e.HeldCastSpell, HeldCastLevel: e.HeldCastLevel, SpellFX: e.SpellFX, SpellFXSpell: e.SpellFXSpell},
 		})
 		if e.Pursuit.Held {
 			a.Actors[len(a.Actors)-1].Pursuit = moverBodies[w.game.movers].supplementPursuit(e.Pursuit)
@@ -527,6 +529,7 @@ func (w *World) restoreActions(a ActionContinuations, objects map[SavedObjectID]
 				e.Class = *c.Class
 			}
 			e.RotationSpeed, e.WeaponSpell, e.WeaponSpellLevel, e.WeaponSpellSource = c.RotationSpeed, c.WeaponSpell, c.WeaponSpellLevel, c.WeaponSpellSource
+			e.HeldCastSpell, e.HeldCastLevel = c.HeldCastSpell, c.HeldCastLevel
 			e.SpellFX, e.SpellFXSpell = c.SpellFX, c.SpellFXSpell
 		}
 		e.X, e.Y, e.TargetX, e.TargetY = v.X, v.Y, v.TargetX, v.TargetY

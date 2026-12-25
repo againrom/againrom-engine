@@ -645,6 +645,13 @@ type Entity struct {
 	// non-carriable weapon definition; Legacy is migration-only residue.
 	WeaponSpellSource WeaponSpellSource
 
+	// HeldCastSpell and HeldCastLevel are the weapon-spell pair a begun
+	// AttackCasting swing keeps when its weapon changes under it (ANIM-775).
+	// A zero HeldCastSpell means no pair is held; the pair is cleared when the
+	// cast ends, is cancelled or a new swing starts.
+	HeldCastSpell uint16
+	HeldCastLevel int32
+
 	// AutoSpell is the one spell this entity casts UNBIDDEN, 0 for none, and
 	// CastWait is how many ticks are still to run before it may do so again.
 	//

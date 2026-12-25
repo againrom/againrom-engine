@@ -110,20 +110,21 @@ func (w *World) releaseStructureSpell(ai int, rule SpellRule, obs *castObs) {
 		return
 	}
 	s := &w.structures[si]
+	power := a.castPower()
 	if rule.Area {
 		rule.itemCast = true
 		if !spellApplicable(rule) {
 			return
 		}
 		if _, landed := w.landCast(castSource{ci: ai, caster: a.ID, hasCaster: true, fromX: a.X, fromY: a.Y},
-			rule, a.WeaponSpellLevel, -1, s.Col, s.Row, obs); !landed {
+			rule, power, -1, s.Col, s.Row, obs); !landed {
 			return
 		}
 		if ai = indexOfEntity(w.entities, a.ID); ai < 0 {
 			return
 		}
 	} else if rule.Damaging && rule.TargetsUnit && int16(s.Field42) > 0 {
-		power := min(max(a.WeaponSpellLevel, 0), spellPowerMax)
+		power = min(max(power, 0), spellPowerMax)
 		if rule.Delivery == 0 {
 			w.applyStructureSpell(s, rule, power)
 		} else {

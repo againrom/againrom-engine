@@ -80,6 +80,18 @@ const (
 	scriptHeroBandHigh = 11000
 )
 
+// ScriptNameBandLow is the first Target_Unit value of the name band: 11001+k
+// names an actor whose Humans row name begins "PC_" + ScriptHeroNames[k]
+// (TRIG-456).
+const ScriptNameBandLow = 11001
+
+// ScriptHeroNames are the eight names the name band resolves, in value order.
+// A row matches a name only when it begins with the exact "PC_"+name prefix,
+// case sensitive (TRIG-456).
+var ScriptHeroNames = [...]string{
+	"Danath", "Reniesta", "Fergard", "Naira", "Treyrak", "Brian", "Glaen", "Woman",
+}
+
 // scriptMessageOpcode supplies ROM1 latch metadata; ROM2 emits execution reports.
 const scriptMessageOpcode int32 = 2
 
@@ -91,8 +103,10 @@ const scriptMessageOpcode int32 = 2
 // path that reaches a world.
 //
 // Hero binds 10001 and Companion binds 10002. Roles binds other explicitly
-// identified hero-band subjects; none is a raw party subscript. Presence
-// flags and map membership distinguish entity zero from absence.
+// identified hero-band subjects and the name band's values 11001..11008, which
+// the caller fills from the party and the map's actors; none is a raw party
+// subscript. Presence flags and map membership distinguish entity zero from
+// absence. A name-band value the caller does not supply resolves nothing.
 //
 // Records says the compile is a complete binding: any failed reference omits
 // its node (TRIG-251, R2-ENGINE-044). A nil Groups or Players looks no such
@@ -958,20 +972,17 @@ func resolveUnit(v uint32, refs ScriptRefs) (sim.EntityID, bool) {
 		id, ok := refs.Units[word]
 		return id, ok
 	}
-	switch {
-	case v <= scriptHeroBandHigh:
+	if v <= scriptHeroBandHigh {
 		if v == scriptHeroBandLow && refs.HasHero {
 			return refs.Hero, true
 		}
 		if v == scriptHeroBandLow+1 && refs.HasCompanion {
 			return refs.Companion, true
 		}
-		id, ok := refs.Roles[v]
-		return id, ok
-	default:
-		// A static name table this tree does not carry. Not one shipped map's
-		// reference falls here — 196 of the corpus's are hero-band and 0 are
-		// name-band — so it is reported rather than guessed at.
-		return 0, false
 	}
+	// Roles holds the remaining hero-band values and the name band 11001+k,
+	// where the game binds the first actor whose Humans row begins "PC_" + the
+	// name (TRIG-456). A value above 11008 resolves nothing.
+	id, ok := refs.Roles[v]
+	return id, ok
 }

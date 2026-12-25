@@ -41,6 +41,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] On your own maps a building record of the kind the second game flags as a bridge is built as a bridge, and a building spell that names a unit the map does not have is left out, as in the original.
 - [ROM1] Flying units, their health bars and the shots to and from them are now drawn at ground level, as in the original. Before, they floated above their cell.
 - [BASE] The picture of a sack on the ground now counts equal things lying in it together once, as in the original. Before, a pile of potions could show a richer sack.
+- [BASE] A mage who changes weapon while a staff spell is being cast now finishes the spell of the old staff. Before, he cast the new weapon's spell or struck with it.
+- [ROM1] A member of your party who finds no free cell near the start of a mission now stands on the nearest free cell farther off. Before, he was left off the map for the whole mission.
 
 ### For map makers and modders
 
@@ -63,6 +65,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A mod can add a material of its own: a key, a word, the material it starts from and any of its seven numbers. Swords, shields and armours of it then appear in shops, on maps, on heroes and in random finds, and are saved.
 - [BASE] The Items page of the map editor has New material and Remove for a mod's own materials, and the table of every item has a row for each.
 - [ROM2] The map editor no longer deletes on its own a sack that a unit holds: it goes with the unit. Before, a sack whose record named no owner could be deleted from under him.
+- [BASE] A mission script can name Danath, Reniesta, Fergard, Naira and four other characters by the unit numbers 11001 to 11008, as the original does. Before, such a condition or action did nothing.
 
 ## 0.180.1
 
