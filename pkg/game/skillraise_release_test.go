@@ -139,7 +139,12 @@ func raiseSkillByOrders(t *testing.T, f *FrontEnd, mage bool) (sim.Entity, sim.E
 	var rows []ui.MessageLine
 	for n := 0; n < 2400 && len(rows) == 0; n++ {
 		if mage {
-			f.live.castAt(uint32(id), uint32(target.ID), spell)
+			// A repeated cast order waits for the group pass again (AI-356), so
+			// the next is given once the mage neither holds nor runs a cast.
+			_, casting := runningBook(f, id)
+			if now := generatedCampaignEntity(t, f, id); !casting && !now.PendingOrder.IsCastRow() {
+				f.live.castAt(uint32(id), uint32(target.ID), spell)
+			}
 		} else {
 			now, victim := generatedCampaignEntity(t, f, id), generatedCampaignEntity(t, f, target.ID)
 			if dx, dy := victim.X-now.X, victim.Y-now.Y; dx*dx+dy*dy < 8 {

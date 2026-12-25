@@ -75,14 +75,23 @@ func TestReleaseIdleRegenerationAfterManualCast(t *testing.T) {
 	for live.world.Tick() < 260 {
 		live.tick()
 		e, _ := live.entity(id)
-		if live.world.Tick() == 9 {
-			// The cast stamps the bare tick of its admission (UNIT-535), and the
-			// command reads the sub-tick the session tick has already advanced
-			// (SESS-TICK-006).
-			if e.X != 30 || e.Y != 50 || e.Mana >= 1000 || e.ActionClock.End != 1 {
+		switch live.world.Tick() {
+		case 7:
+			// The group pass of tick 7 reads the order, and the same step
+			// installs the cast and does nothing else (SESS-283, AI-489).
+			if e.Mana != 1000 {
+				t.Fatalf("the cast paid before it began: mana%d", e.Mana)
+			}
+		case 9:
+			// The cast stamps the bare tick of its admission (UNIT-535), tick 8.
+			if e.X != 29 || e.Y != 50 || e.Mana >= 1000 || e.ActionClock.End != 8 {
 				t.Fatalf("ordinary Teleport did not stamp its admission tick: at%d,%d mana%d end%d", e.X, e.Y, e.Mana, e.ActionClock.End)
 			}
 			afterCastMana = e.Mana
+		case 16:
+			if e.X != 30 || e.Y != 50 || e.ActionClock.End != 8 {
+				t.Fatalf("ordinary Teleport did not land after its wind-up: at%d,%d end%d", e.X, e.Y, e.ActionClock.End)
+			}
 		}
 	}
 	e, _ := live.entity(id)
@@ -94,5 +103,5 @@ func TestReleaseIdleRegenerationAfterManualCast(t *testing.T) {
 	if _, spell, armed := live.view.QuickSpellState(); spell != 26 || !armed {
 		t.Fatal("idle wait lost cast cursor")
 	}
-	t.Log("pointer Teleport at tick0; stamp1; HP10->26; mana+38 over260 ticks")
+	t.Log("pointer Teleport at tick0; stamp8; HP10->26; mana+38 over260 ticks")
 }

@@ -93,16 +93,23 @@ func TestReleaseFireballUsesPartyVisiblePointFromOwnerSave(t *testing.T) {
 		live.pending[0].Spell != 2 || live.pending[0].X != targetX || live.pending[0].Y != targetY {
 		t.Fatalf("Ordinary pointer produced wrong order: %+v", live.pending)
 	}
-	// A first-game cast at a cell pays when the caster has turned to face it,
-	// so the order is paid on the tick the turn ends.
+	// The order waits for the group pass and one installing step (AI-489,
+	// SESS-283). A first-game cast at a cell then pays when the caster has
+	// turned to face it, so it is paid on the tick the turn ends.
+	tickToInstalledCast(live, id)
 	got, _ := live.entity(id)
-	for tick := 0; tick < 16 && got.Mana == caster.Mana; tick++ {
+	if got.Mana < caster.Mana {
+		t.Fatalf("the waiting Fireball spent mana: %d of %d left", got.Mana, caster.Mana)
+	}
+	held := got.Mana
+	for tick := 0; tick < 16 && got.Mana >= held; tick++ {
+		held = got.Mana
 		live.tick()
 		got, _ = live.entity(id)
 	}
-	wantMana := caster.Mana - int32(caster.Book.Slots[1].ManaCost)
+	wantMana := held - int32(caster.Book.Slots[1].ManaCost)
 	if got.Mana != wantMana || got.X != caster.X || got.Y != caster.Y {
 		t.Fatalf("Party-visible Fireball did not begin in place: mana%d want%d cell%d,%d", got.Mana, wantMana, got.X, got.Y)
 	}
-	t.Logf("owner mission111: point61,111 Range12 Scan6, book/pointer admission paid%d mana in place", caster.Mana-got.Mana)
+	t.Logf("owner mission111: point61,111 Range12 Scan6, book/pointer admission paid%d mana in place", held-got.Mana)
 }

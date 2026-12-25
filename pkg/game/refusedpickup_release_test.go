@@ -38,7 +38,12 @@ func TestReleaseARefusedPickupWalkTakesTheHostileBesideTheHero(t *testing.T) {
 			arena.live.tick()
 		}
 		arena.live.orderPickup(hero, sack.X, sack.Y)
-		arena.live.tick()
+		// The group pass reads the order 1 to 16 steps on (AI-356, SESS-283);
+		// the walk is refused then.
+		tickUntilOrderRead(arena.live, hero)
+		for n := 0; n < 2 && arena.get(hero).HasTarget; n++ {
+			arena.live.tick()
+		}
 		h := arena.get(hero)
 		if !h.AcquirePursuit || !h.HasAttackTarget || h.AttackTarget != arena.east && h.AttackTarget != arena.south || h.PendingOrder.Kind != sim.PendingNone || h.HasTarget {
 			t.Fatalf("lead %d: the tick the pick-up was refused left victim %v/%d acquisition %v pending %d walk %v, want a pick",

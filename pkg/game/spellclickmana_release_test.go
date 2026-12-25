@@ -66,22 +66,30 @@ func spellClickFixture(t *testing.T) (*FrontEnd, sim.Entity, sim.Entity) {
 	return f, mage, releaseEntity(t, f.live, foe.ID)
 }
 
-// tickUntilPaid runs the ordered cast to the tick that pays for it: the caster
-// turns to its target first and spends nothing until it faces it.
-func tickUntilPaid(t *testing.T, f *FrontEnd, mage sim.Entity) {
+// tickUntilPaid runs the ordered cast to the tick that pays for it and returns
+// the caster and the target as they stood before that tick. The order waits for
+// the group pass and one installing step (AI-489, SESS-283); the caster then
+// turns to its target and spends nothing until it faces it.
+func tickUntilPaid(t *testing.T, f *FrontEnd, mage, foe sim.Entity) (sim.Entity, sim.Entity) {
 	t.Helper()
+	tickToInstalledCast(f.live, mage.ID)
 	for range 32 {
+		was, target := releaseEntity(t, f.live, mage.ID), releaseEntity(t, f.live, foe.ID)
+		if was.Mana < mage.Mana {
+			t.Fatalf("an unpaid cast spent mana: %d after %d", was.Mana, mage.Mana)
+		}
 		f.live.tick()
-		m := releaseEntity(t, f.live, mage.ID)
 		if b, ok := runningBook(f, mage.ID); !ok {
 			t.Fatal("the ordered cast is gone before it paid")
 		} else if b.Paid {
-			return
-		} else if !m.Turning() || m.Mana != mage.Mana {
-			t.Fatalf("an unpaid cast: turning %v, mana %d after %d", m.Turning(), m.Mana, mage.Mana)
+			return was, target
+		} else if m := releaseEntity(t, f.live, mage.ID); !m.Turning() {
+			t.Fatal("an unpaid cast stands without turning")
 		}
+		mage = was
 	}
 	t.Fatal("the ordered cast never paid")
+	return mage, foe
 }
 
 func runningBook(f *FrontEnd, caster sim.EntityID) (sim.BookContinuation, bool) {
@@ -166,7 +174,7 @@ func TestReleaseSpellClicksSpendOnceAcrossSAVE(t *testing.T) {
 	f, mage, foe := spellClickFixture(t)
 	cost := f.live.world.Spells()[0].ManaCost
 	f.live.attackOrCast(uint32(mage.ID), uint32(foe.ID), 1, 0, 0, false)
-	tickUntilPaid(t, f, mage)
+	mage, foe = tickUntilPaid(t, f, mage, foe)
 	paid := releaseEntity(t, f.live, mage.ID).Mana
 	if books, _, _ := f.live.world.NativeCastContinuations(); books != 1 || mage.Mana-paid != cost {
 		t.Fatalf("one click: %d book casts, spent %d, want one wind-up and %d", books, mage.Mana-paid, cost)
@@ -216,7 +224,7 @@ func TestReleaseSpellClickDuringAPaidWindUpRunsNext(t *testing.T) {
 	f, mage, foe := spellClickFixture(t)
 	first, second := f.live.world.Spells()[0].ManaCost, f.live.world.Spells()[12].ManaCost
 	f.live.attackOrCast(uint32(mage.ID), uint32(foe.ID), 1, 0, 0, false)
-	tickUntilPaid(t, f, mage)
+	mage, foe = tickUntilPaid(t, f, mage, foe)
 	started, _ := runningBook(f, mage.ID)
 	paid := releaseEntity(t, f.live, mage.ID).Mana
 	f.live.attackOrCast(uint32(mage.ID), uint32(foe.ID), 13, 0, 0, false)
@@ -229,12 +237,12 @@ func TestReleaseSpellClickDuringAPaidWindUpRunsNext(t *testing.T) {
 	path := saveCorpseMission(t, f, t.TempDir())
 	want := spellClickManaWitness{Caster: mage.SourceBinding.RuntimeID, Target: foe.SourceBinding.RuntimeID, Mana: m.Mana, Queued: 13}
 	// One clock from the SAVE: the first cast lands, and the queued one starts
-	// after the first one's release and pays its cost on that tick.
+	// after the first one's release and pays its cost once it faces the target.
 	startTick, spent, landed := 0, int32(0), false
 	for tick := 1; tick <= 256 && !landed; tick++ {
 		before := releaseEntity(t, f.live, mage.ID).Mana
 		f.live.tick()
-		if b, ok := runningBook(f, mage.ID); startTick == 0 && ok && b.Spell == 13 {
+		if b, ok := runningBook(f, mage.ID); startTick == 0 && ok && b.Spell == 13 && b.Paid {
 			startTick, spent = tick, before-releaseEntity(t, f.live, mage.ID).Mana
 		}
 		hp := releaseEntity(t, f.live, foe.ID).HP
@@ -265,7 +273,7 @@ func TestReleaseMoveClickDuringAPaidWindUpWalksAfterTheCast(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f, mage, foe := spellClickFixture(t)
 	f.live.attackOrCast(uint32(mage.ID), uint32(foe.ID), 1, 0, 0, false)
-	tickUntilPaid(t, f, mage)
+	mage, foe = tickUntilPaid(t, f, mage, foe)
 	paid := releaseEntity(t, f.live, mage.ID).Mana
 	f.live.enqueue(uint32(mage.ID), 13, 44)
 	released := false

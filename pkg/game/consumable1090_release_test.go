@@ -254,15 +254,19 @@ func TestReleaseConsumable1090AppPermanentTimedAndScroll(t *testing.T) {
 		t.Fatal("map pointer did not reserve scroll")
 	}
 	potionNative1090(t, f, "scroll-reserved")
+	// The scroll waits for the group pass (AI-1261), and the potion drunk above
+	// heals meanwhile, so the health is compared from the step before the
+	// release on, and only a loss of it is the scroll's.
 	before, _ := live.entity(id)
 	for n := 0; n < 96 && len(live.world.ScrollCasts()) != 0; n++ {
+		before, _ = live.entity(id)
 		if err := consumableStep1090(app); err != nil {
 			t.Fatal(err)
 		}
 	}
 	// The sole transport hands off on the first tick; its Point runs next.
 	released, _ := live.entity(id)
-	if released.HP != before.HP || live.world.PendingSpellDeliveries() != 1 {
+	if released.HP < before.HP || live.world.PendingSpellDeliveries() != 1 {
 		t.Fatalf("scroll release applied early: hp%d->%d deliveries%d", before.HP, released.HP, live.world.PendingSpellDeliveries())
 	}
 	potionNative1090(t, f, "scroll-in-flight")
@@ -274,7 +278,7 @@ func TestReleaseConsumable1090AppPermanentTimedAndScroll(t *testing.T) {
 		if live.world.Tick() == releaseTick+1 {
 			current, _ := live.entity(id)
 			pending := live.world.NativeSpellDeliverySaveStates()
-			if current.HP != before.HP || len(pending) != 1 || !pending[0].Released {
+			if current.HP < released.HP || len(pending) != 1 || !pending[0].Released {
 				t.Fatal("self-targeted scroll lost its undamaged handoff tick")
 			}
 		}

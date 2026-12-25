@@ -123,8 +123,14 @@ func TestReleaseSecondGameHeroTeleportScrollSounds(t *testing.T) {
 			}
 			items, _ := mw.world.CarriedItems(hero.ID)
 			mw.useScroll(uint32(hero.ID), 0, itemCastKey(items[0]), 0, int(x), int(y), true)
-			if i == 0 {
+			// The scroll waits for the group pass, and one read in the wait
+			// takes its place (AI-1261, R2-ENGINE-541): the second is used once
+			// the first cast has started.
+			for n := 0; i == 0 && n < 20; n++ {
 				mw.tick()
+				if c := mw.world.ScrollCasts(); len(c) == 1 && c[0].Started {
+					break
+				}
 			}
 		}
 		for range 120 {

@@ -98,17 +98,19 @@ func TestReleaseModRaysHitAndDrawEveryEnemyAndSurviveSaveAndLoad(t *testing.T) {
 	if rule, _ := mw.world.Spell(sim.PrismaticSpellID); rule.Rays != 100 {
 		t.Fatalf("mission world row %+v", rule)
 	}
-	before := healthOf(mw, enemies)
-	caster, _ := mw.entity(casterID)
 	mw.castAt(uint32(casterID), uint32(enemies[0]), sim.PrismaticSpellID)
+	// The cast waits for the group pass (AI-489, SESS-283). A blow the party
+	// strikes meanwhile is no hit of a ray.
+	tickToInstalledCast(mw, casterID)
+	before := healthOf(mw, enemies)
 	var inFlight []byte
 	drawn := 0
 	for tick := 0; hitCount(mw, enemies, before) < len(enemies); tick++ {
 		if tick > 400 {
 			t.Fatalf("only %d of %d enemies were hit", hitCount(mw, enemies, before), len(enemies))
 		}
-		if now, _ := mw.entity(casterID); inFlight == nil && now.Mana < caster.Mana && hitCount(mw, enemies, before) == 0 {
-			inFlight = exportSave(t, f)
+		if b, ok := runningBook(f, casterID); inFlight == nil && ok && b.Paid {
+			inFlight, before = exportSave(t, f), healthOf(mw, enemies)
 		}
 		mw.tick()
 		drawn = max(drawn, sprayFigures(mw))
@@ -152,6 +154,7 @@ func TestReleaseWithoutRaysTheSprayStopsAtTheOriginalCap(t *testing.T) {
 	casterID, enemies := raysMission(t, f)
 	mw := f.live
 	mw.castAt(uint32(casterID), uint32(enemies[0]), sim.PrismaticSpellID)
+	tickToInstalledCast(mw, casterID)
 	drawn := 0
 	for tick := 0; tick < 12; tick++ {
 		mw.tick()

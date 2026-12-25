@@ -85,8 +85,17 @@ func TestReleaseMinimapRetiresAFallenMercenaryDot(t *testing.T) {
 		}
 		return fe.live.fog.project()[c.Y*fe.live.fog.cols+c.X]
 	}
-	markAt := func(app *ui.App, c image.Point) (local, other bool) {
+	// The outline of the view is drawn over the marks (MISSION-086), so the
+	// camera stands forty cells from c while c's pixel is read.
+	markAt := func(fe *FrontEnd, app *ui.App, c image.Point) (local, other bool) {
 		t.Helper()
+		away := func(v, size int) int {
+			if v >= size/2 {
+				return v - 40
+			}
+			return v + 40
+		}
+		inspectionCentre(fe.live, away(c.X, fe.live.fog.cols), away(c.Y, fe.live.fog.rows))
 		local, other, err := app.HeadlessMinimapMarkAt(c.X, c.Y)
 		if err != nil {
 			t.Fatal(err)
@@ -186,7 +195,7 @@ func TestReleaseMinimapRetiresAFallenMercenaryDot(t *testing.T) {
 	// is still visible and no living party member stands beside it.
 	checkInSight := func() {
 		t.Helper()
-		green, _ := markAt(a, at)
+		green, _ := markAt(f, a, at)
 		if want := bodyMarked(f); green != want {
 			t.Errorf("in sight: the fallen mercenary at %v has a local dot %t, want %t", at, green, want)
 		}
@@ -195,7 +204,7 @@ func TestReleaseMinimapRetiresAFallenMercenaryDot(t *testing.T) {
 			if !e.Alive() || !rel.Hostile(sim.SelfSlot, e.Owner) || fogAt(f, cellOf(e)) != ui.FogVisible {
 				continue
 			}
-			if _, other := markAt(a, cellOf(e)); other {
+			if _, other := markAt(f, a, cellOf(e)); other {
 				seen++
 			}
 		}
@@ -240,7 +249,7 @@ func TestReleaseMinimapRetiresAFallenMercenaryDot(t *testing.T) {
 		if id, ok := partyBeside(fe, at); ok {
 			t.Fatalf("%s: living party member %d stands beside the body at %v", stage, id, at)
 		}
-		green, _ := markAt(app, at)
+		green, _ := markAt(fe, app, at)
 		if want := bodyMarked(fe); green != want {
 			t.Errorf("%s: the fallen mercenary at %v has a local dot %t under fog %d, want %t", stage, at, green, fogAt(fe, at), want)
 		}
@@ -254,12 +263,12 @@ func TestReleaseMinimapRetiresAFallenMercenaryDot(t *testing.T) {
 			switch {
 			case e.Owner == sim.SelfSlot:
 				living++
-				if local, _ := markAt(app, c); !local {
+				if local, _ := markAt(fe, app, c); !local {
 					t.Errorf("%s: living party member %d at %v, %d cells from the body, has no green dot", stage, e.ID, c, chebyshevDist(c.X-at.X, c.Y-at.Y))
 				}
 			case rel.Hostile(sim.SelfSlot, e.Owner) && darkAround(fe, c):
 				hidden++
-				if _, other := markAt(app, c); other {
+				if _, other := markAt(fe, app, c); other {
 					t.Errorf("%s: hostile %d under fog at %v has a minimap dot", stage, e.ID, c)
 				}
 			}
