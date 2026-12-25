@@ -9,9 +9,9 @@ import "fmt"
 // a check-owned slot is not overwritten there, and is instead recomputed on
 // that check's own next pass — so Registers rides beside the rest here, and
 // a consumer that restores it before that rebuild reproduces the original
-// for every slot class (docs/story/1101_1200/1130/story.md). RawHead and RawMid have no
-// promoted meaning (SAV-SESS-031) and are carried opaquely, never
-// interpreted.
+// for every slot class (docs/story/1101_1200/1130/story.md). RawHead is a
+// performance timer (SAV-1868) and RawMid has no known meaning
+// (SAV-SESS-031); both are carried and never interpreted.
 //
 // Every slice and array is detached from File.Body. A caller may validate,
 // retain or mutate them without changing the decoded save.

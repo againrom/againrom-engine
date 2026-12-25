@@ -477,8 +477,8 @@ func (w *World) supportDraw(ci int, candidates []int, policy supportCastPolicy) 
 	}
 }
 
-// areaListOrder keeps the candidates within reach cells of the caster in the
-// order Heal's area list visits them: the caster's cell, then each ring
+// areaListOrder keeps the candidates within reach cells of actor ci in the
+// order the area list of a Heal or a cover visits them: his cell, then each ring
 // outward (AI-336, AI-866, R2-ENGINE-1245). A candidate stands once per cell
 // of its footprint inside the square (AI-697, R2-ENGINE-1188, R2-ENGINE-1530).
 func (w *World) areaListOrder(ci int, candidates []int, reach int64, groundSlotOnly bool) []int {

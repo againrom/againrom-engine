@@ -281,14 +281,15 @@ func (w *World) innPlayerOrder() []uint32 {
 // unit on its group's list finishes a group kill or raid of that group, of the
 // last on its owner's list a rival quest. A fallen body is listed until its
 // teardown.
-// Each finishes only when the killer's player holds the quest; an intercept or
-// raid credited to anyone else is withdrawn.
+// Each finishes only when the killer is a person of the player who holds the
+// quest; an intercept or raid credited to anyone else is withdrawn. A kill by
+// a creature, a summoned one too, is credited to nobody.
 func (w *World) innKillDeath(e Entity) {
 	if !w.visits || len(w.inn.InnQuests) == 0 {
 		return
 	}
 	var killer uint32
-	if k := indexOfEntity(w.entities, e.KillCreditSource); e.HasKillCredit && k >= 0 {
+	if k := indexOfEntity(w.entities, e.KillCreditSource); e.HasKillCredit && k >= 0 && InPersistBand(w.entities[k].TypeID) {
 		killer = w.entities[k].Owner
 	}
 	group := e.Group

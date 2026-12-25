@@ -28,9 +28,9 @@ func sealCastSources(doc *sav.DocumentData) {
 		// A pursuit, order 5 or 6, names its target at +0x0c (AI-PURSUE-040).
 		// Check opcode 9 reads that target with no null test, and LOAD keeps a
 		// zero there (TRIG-TARGETID-032, SAV-1262). A pursuit with no target,
-		// such as a body's retained order, is written as order 0: the
-		// constructor's order and the original's on its dying actors (AI-449,
-		// AI-332).
+		// such as a body's retained order, is written as order 0, the
+		// constructor's (AI-449) and that of the four dying actors read in
+		// saves of the original; a group pass can store 0xb there (AI-332).
 		order, errOrder := savedMotionRaw(r, "U158", 148)
 		if errOrder == nil && (order[8] == 5 || order[8] == 6) && binary.LittleEndian.Uint32(order[0xc:]) == 0 {
 			order[8] = 0

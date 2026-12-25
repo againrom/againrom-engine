@@ -80,7 +80,7 @@ type Character struct {
 	Hero bool
 
 	// Stats are the fourteen u16 words in file order, addressed by the Stat*
-	// constants. Two of them are Unknown and a consumer must not read them.
+	// constants. +0x8e is the carried weight and +0x90 the load (SAV-635).
 	Stats     [UnitStatWords]uint16
 	LoadState ActorLoadState
 

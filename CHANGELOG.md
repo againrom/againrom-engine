@@ -223,6 +223,12 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The damage on the card of a fighter now counts the fire, water, air, earth or astral damage of the things he wears, on a mission and in the town. Before, he struck harder than his card said.
 - [BASE] With the spellbook open and a spell chosen, an order such as Attack or Move now rules one click, and then the pointer casts the chosen spell again. Before, you had to choose the spell anew.
 - [BASE] A second press of Attack, Move, Swarm or Patrol, by key or button, now leaves the order waiting for your click, and the lit button makes no sound. A right click takes the order back. Before, the second press took it back.
+- [ROM1] With a scroll of Fire Arrow chosen, a click on free ground now sends your hero there, as in the original. Before, it was taken for a cast.
+- [BASE] A unit that defends another now goes at a large enemy as soon as any part of it is close to the one defended. Before, only one corner of the enemy counted.
+- [ROM1] When a script puts your hero beside sleeping guards, they notice him a moment later, as in the original. Before, they could strike at once.
+- [ROM2] A petrified unit with little health and an enemy beside it steps back when the Stone Curse ends, as in the original. Before, it did not decide to step back while petrified.
+- [BASE] The quests of an inn on a map count only what you, your companions or your mercenaries kill, as in the original. Before, the kills of your summoned creatures counted too.
+- [ROM1] Your mage with nothing to strike from afar stops, or heals, when his group on an attack move sees an enemy, as in the original. Before, he walked on alone towards the enemy.
 
 ### For map makers and modders
 

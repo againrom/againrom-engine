@@ -6,8 +6,9 @@ import "image"
 //
 // THE THREE ARE TRIED IN THIS ORDER because the decoded routines are:
 // AI-CURSOR-190's own routine tests the four screen edges before falling to
-// its "normal hover path", and AI-CURSOR-207's block inside the minimap's own
-// selector does the same, jumping past its own widget test on an edge match.
+// its "normal hover path", and AI-CURSOR-207's block does the same, jumping
+// past its own widget test on an edge match. TOWN-613 (Medium) places that
+// block at the character panel. The width of our bands is DIV-253's.
 // A pointer at both an edge and a unit's own picked rectangle is drawn as the
 // edge, never the unit, for that reason.
 

@@ -99,8 +99,8 @@ func (o Object) VariableExtent() (w, h int, ok bool) {
 // Relation is the record's SIXTEEN u16 at +0x2c, one per editor player slot,
 // carried at the width the file writes them and interpreted in no way. They are
 // the row the map author writes for this roster entry: what it thinks of each of
-// the sixteen slots the editor lets a map declare (ALM-GRP-041, and the editor's
-// own cap at ALM-META-025). Sixteen words of two bytes each end the record at
+// the sixteen slots the editor lets a map declare (ALM-GRP-041); how many players
+// a map has is its own count (ALM-META-025). Sixteen words of two bytes each end the record at
 // exactly 0x4c = 76, which is what makes this the last field rather than a field
 // somewhere in a tail.
 //
@@ -139,8 +139,8 @@ type Group struct {
 // a different table when DefID is nonzero and != 0xcdcdcdcd (a definition id), and
 // when Flags bit 0 is set (the NPC path, subscripted by ClassSubID). Both conditions
 // are fields of this file record, so a consumer can tell an overridden record from
-// an unresolvable one. No precedence between the two is asserted: ALM-CLS-038 names
-// both paths and does not order them. This leaf resolves nothing — the registry
+// an unresolvable one. The class key is tested first, then the NPC flag, then the
+// definition id (MISSION-ARM-006). This leaf resolves nothing — the registry
 // lookup is the data tier's job.
 //
 // CurrentHP is the signed word at +0x20. A raw -1 is the editor's sentinel for

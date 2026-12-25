@@ -88,9 +88,8 @@ func (w *World) withdrawalArm(i int) (withdrawArm, []int) {
 			return withdrawFlee, hostile
 		}
 	}
-	// The back-off test is unread under the curse (R2-ENGINE-2872), so a
-	// petrified unit takes the flee test alone.
-	if e.HP <= e.Withdraw && !stone {
+	// The back-off test reads no curse either (R2-ENGINE-2969).
+	if e.HP <= e.Withdraw {
 		if hostile := w.withdrawalHostiles(i, 2); len(hostile) != 0 {
 			return withdrawBackOff, hostile
 		}
@@ -118,7 +117,7 @@ func (w *World) withdrawalActor(i int, obs *withdrawalObs) {
 		// The back-off distance is the low byte of ScanRange - 1: a sight of 1
 		// casts at the caster's own cell and a sight of 0 wraps to 255
 		// (R2-ENGINE-2178).
-		if w.teleportEscape(i, hostile, int64(e.ScanRange-1), false) {
+		if !w.stoneCursed(i) && w.teleportEscape(i, hostile, int64(e.ScanRange-1), false) {
 			obs.record(before, w.entities[i])
 			return
 		}

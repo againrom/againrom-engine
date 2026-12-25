@@ -79,10 +79,16 @@ type aiGroup struct {
 // level.
 func (w *World) engagementPass() { w.engagementPassObserved(nil) }
 
-func (w *World) engagementPassObserved(obs *castObs) { w.engagementPassTraced(obs, nil) }
+// engagementPassObserved is a group turn without a script: the recount, then
+// the pass.
+func (w *World) engagementPassObserved(obs *castObs) {
+	groupActivities[w.game.activity].recount(w)
+	w.engagementPassTraced(obs, nil)
+}
 
 // engagementPassTraced is the engagement pass with the withdrawal observer the
-// registry dispatch's withdrawal tail reports to.
+// registry dispatch's withdrawal tail reports to. The step has recounted the
+// activity before it (passRecount).
 func (w *World) engagementPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 	w.engageDrew = w.engageDrew[:0]
 	w.endBlockedWaits()
@@ -380,11 +386,10 @@ func (w *World) groupCandidates(g aiGroup, consume bool) []int {
 //
 // THE LAW'S RADIUS IS FROZEN AND SO IS THIS ONE. The geometry here is
 // recomputed by the original on every guard tick — it is the arm's first
-// act — and then never read again: the value the clip uses was frozen when
-// guard was last issued, at map load, and a group that spreads out, loses
-// members or crosses the map keeps the circle it started with
-// (AI-RADFREEZE-075). This build freezes at the one moment it has a freeze
-// for — construction.
+// act — and its radius is then never read again: the clip's radius was
+// fixed when Guard was last issued, at map load or later, and a group that
+// spreads out or loses members keeps it, while the circle's centre follows
+// the group (AI-RADFREEZE-075). This function is the freeze at construction.
 //
 // EACH MEMBER CONTRIBUTES ITS OWN SIGHT and not a shared one. The published
 // expression is the maximum of `distance + that member's sight`, so the

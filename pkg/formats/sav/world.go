@@ -25,9 +25,9 @@ const (
 	triggerResultCount = 100
 	triggerLatchCount  = 1000
 
-	// rawHeadLen and rawMidLen are the two regions' own widths. Research has
-	// promoted no meaning for either (SAV-SESS-031); this package carries
-	// them byte for byte and interprets neither.
+	// rawHeadLen and rawMidLen are the two regions' own widths
+	// (SAV-SESS-031). The first is a performance timer (SAV-1868), the
+	// second has no known meaning; both are carried byte for byte.
 	rawHeadLen = 48
 	rawMidLen  = 400
 )
@@ -162,9 +162,9 @@ func (f *File) SetTriggerResult(i int, v int32) error {
 }
 
 // RawHead reads the 48-byte region at session+0x08 (block offset 1400), and
-// SetRawHead writes it. SAV-SESS-031 locates and sizes this region; it has no
-// promoted meaning, so it is carried opaquely — decoded and re-encoded
-// byte for byte, never inspected or validated.
+// SetRawHead writes it. SAV-SESS-031 locates and sizes this region, a
+// performance timer (SAV-1868); it is decoded and re-encoded byte for byte,
+// never inspected or validated.
 func (f *File) RawHead() ([rawHeadLen]byte, error) {
 	var out [rawHeadLen]byte
 	off, err := f.sessionRange(f.layout().rawHead, rawHeadLen)

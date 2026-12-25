@@ -109,26 +109,19 @@ func postRingRankOf(post, c cell) postRingRank {
 }
 
 // postRefused reports whether the block scan names a candidate the engage
-// then refuses outright (engageRefused): the arm writes nothing past it.
+// then refuses (engageRefused). The refusal is the standing acquisition, and
+// its order replaces the walk home of the sight test (AI-886, AI-349).
 func (w *World) postRefused(i int, post cell) bool {
 	return w.engageRefused(i, false) && len(w.postCandidates(i, post)) > 0
 }
 
-// postLeashed is the sight test before the block scan: the actor stands at
-// least its sight radius from its post (AI-BREAK-041). Only a refused engage
-// leaves its walk home standing.
-func postLeashed(e Entity) bool {
-	return cellOf(&e).chebyshevTo(cell{x: e.PostX, y: e.PostY}) >= int64(e.ScanRange)
-}
-
 // guardVerdict is what the block scan decides for one guarding actor whose
-// post is already on the entity: nothing to write, an engaged victim, a walk
-// to the post, or the standing acquisition.
+// post is already on the entity: an engaged victim, a walk to the post, or the
+// standing acquisition.
 type guardVerdict uint8
 
 const (
-	guardHold guardVerdict = iota
-	guardEngaged
+	guardEngaged guardVerdict = iota
 	guardReturn
 	guardAcquire
 )
@@ -140,10 +133,7 @@ func (w *World) guardDecide(i int) guardVerdict {
 	e := &w.entities[i]
 	post := cell{x: e.PostX, y: e.PostY}
 	if w.postRefused(i, post) {
-		if postLeashed(*e) {
-			return guardReturn
-		}
-		return guardHold
+		return guardAcquire
 	}
 	if w.postEngage(i, post) {
 		return guardEngaged

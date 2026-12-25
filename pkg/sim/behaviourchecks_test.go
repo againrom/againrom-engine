@@ -141,6 +141,23 @@ func TestACoverNeverEngagesAFlier(t *testing.T) {
 	}
 }
 
+// A defender takes a wide hostile that reaches into the block about the
+// defended unit with one cell, its anchor outside (AI-DEFEND-111, AI-1298).
+func TestADefenderTakesAWideHostileByAnyCellInTheBlock(t *testing.T) {
+	for _, size := range []uint8{1, 2} {
+		subject := withdrawalFighter(1, 2, 30, 30, 100)
+		defender := withdrawalFighter(2, 2, 32, 30, 100)
+		subject.ScanRange, defender.Reach = 8, 1
+		wide := withdrawalFighter(3, 3, 24, 30, 100)
+		wide.TokenSize = size
+		w := engWorld(t, engRel(t, [3]uint32{2, 3, 1}, [3]uint32{3, 2, 1}), subject, defender, wide)
+		w.coverEngage(1, 0)
+		if e := w.entities[1]; e.HasAttackTarget != (size == 2) || size == 2 && e.AttackTarget != 3 {
+			t.Errorf("size %d: defender engaged %d (%v), want the hostile only with a cell 5 from the subject", size, e.AttackTarget, e.HasAttackTarget)
+		}
+	}
+}
+
 func retreatWorld(t *testing.T, detect, ownDetect uint8, host cell, size uint8, mateGroup uint32) *World {
 	t.Helper()
 	self := withdrawalFighter(1, 2, 20, 20, 8)

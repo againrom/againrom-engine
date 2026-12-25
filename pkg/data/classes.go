@@ -29,8 +29,8 @@ package data
 
 // UnitClass is one [UnitN] section of units/units.reg — 34 classes, 37 keys
 // (REG-UNITS-018). Only ID, File, DescText and Sound are set by every class; a
-// key a class omits is inherited from its Parent, or left zero — this registry's
-// own per-key defaults are not decoded, unlike objects.reg's.
+// key a class omits is inherited from its Parent, or takes the registry's own
+// default for that key (REG-UNITS-049; unitDefaults in keys.go).
 type UnitClass struct {
 	// ID is how a placed record and a Parent name this class — never the
 	// section index, which for this registry equals neither ID nor ID-1
@@ -133,8 +133,8 @@ func (c *UnitClass) TierCount() int {
 // keys (REG-OBJ-039). Only ID and File are set by every class; seven classes
 // carry neither DescText nor Parent and are otherwise complete.
 //
-// This is the one registry whose per-key defaults are decoded (REG-OBJ-046), so
-// an int field whose key no section on the chain sets holds -1 here — 0 only for
+// This registry's per-key defaults are decoded (REG-OBJ-046), so an int field
+// whose key no section on the chain sets holds -1 here — 0 only for
 // InMapEditor, and the Go zero for IconID, which the engine's own class record
 // has no field for. See keys.go.
 type ObjectClass struct {

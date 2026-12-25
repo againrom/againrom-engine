@@ -173,9 +173,9 @@ var structureKeys = []keyRow[StructureClass]{
 // One row per key, next to the table that says the key exists, because that is
 // the shape of the evidence: one immediate per read site, not a registry-wide
 // rule with exceptions (REG-OBJ-046). A key with no row keeps its type's zero,
-// which is what structures.reg does wholesale — its per-key defaults are not
-// decoded, and the contract states that limit rather than letting the two
-// decoded tables read as general.
+// which is what structures.reg does wholesale here. The original's defaults for
+// it are -1 for ID to SelectionY2 and 0 for ShadowY and the flags
+// (REG-STR-080); no shipped structure shows the difference.
 
 // scalarDefault is one int key's absent-everywhere value.
 //
@@ -210,7 +210,7 @@ type scalarDefault struct {
 // from the resolved NODE — nil when the key is set nowhere — not from the
 // filled field (sprite.go).
 var (
-	structureDefaults []scalarDefault // not decoded: a key set nowhere keeps the Go zero, and this registry does not inherit at all
+	structureDefaults []scalarDefault // left empty: a key set nowhere keeps the Go zero (REG-STR-080 has -1 for some), and this registry does not inherit at all
 
 	unitDefaults = []scalarDefault{
 		{key: "ID", value: -1},

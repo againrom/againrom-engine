@@ -107,11 +107,11 @@ func encodeCell(c Cell) [cellRecLen]byte {
 	return rec
 }
 
-// SetCell writes the complete record at index i, key included: SAV-CELLLOAD-109
-// does not add or remove records on LOAD, so a native writer's own record
-// count and archive order already equal the loaded file's, and there is no
-// separate immutable-key contract to enforce the way SetBlockRecord enforces
-// one for the block-plane delta.
+// SetCell writes the complete record at index i, key included: LOAD takes
+// every saved key, inserting one the map did not build, and keeps a record
+// only the map built (SAV-CELLLOAD-109). So there is no separate immutable-key
+// contract to enforce the way SetBlockRecord enforces one for the block-plane
+// delta.
 func (f *File) SetCell(i int, c Cell) error {
 	w := f.World
 	if w == nil {

@@ -86,11 +86,11 @@ func (w *World) runStepPass(p stepPass, r *stepRun) {
 			r.buildingCasts = w.buildingCasterPicks()
 		}
 	case passRecount:
-		// The mask is recounted at the head of the group turn, before any pass
-		// reads it (AI-654, R2-ENGINE-1016, R2-ENGINE-4543). A World's first
-		// Step keeps a count and stores no group byte: the byte is hashed.
+		// The activity is recounted at the head of the group turn, before any
+		// pass reads it (AI-654, R2-ENGINE-1016, R2-ENGINE-4543). A World's
+		// first Step keeps a mask and stores no group byte: the byte is hashed.
 		if groupTurn {
-			w.recountROM2Activity()
+			groupActivities[w.game.activity].recount(w)
 		}
 		if w.activityCache == nil {
 			w.activityCache = w.rom2ActivityMask()

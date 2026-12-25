@@ -494,7 +494,7 @@ func (w *World) patrolCursorLost(o *SavedActorOrder) bool {
 
 // savedPatrol walks to a cursor that is no node of its ring too, and stands on
 // that cell, where the original reads address 0 (SAV-1858). The order is clear
-// before the guard, whose hold lets the patrol go on (AI-POST-042,
+// before the guard, whose idle order lets the patrol go on (AI-POST-042,
 // R2-ENGINE-1624).
 func (w *World) savedPatrol(i int, o *SavedActorOrder) {
 	if w.patrolCursorLost(o) {

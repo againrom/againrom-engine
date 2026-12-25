@@ -23,9 +23,9 @@ type SessionExtras struct {
 // TRIG-STORE-002); ImportOriginalSession restores it at the point the
 // original does, before the constant half of the trigger rebuild presets
 // over it (TRIG-SAVE-008, MISSION-SLOT-008 — see presetRegisters and
-// docs/story/1101_1200/1130/story.md for the per-slot-class outcome). RawHead and RawMid are
-// the two session spans SAV-SESS-031 locates but promotes no meaning for;
-// they are carried opaquely and never interpreted.
+// docs/story/1101_1200/1130/story.md for the per-slot-class outcome). RawHead, a
+// performance timer (SAV-1868), and RawMid, of no known meaning, are the two
+// session spans of SAV-SESS-031; both are carried and never interpreted.
 type OriginalSession struct {
 	HasClock       bool
 	Clock          SessionClock

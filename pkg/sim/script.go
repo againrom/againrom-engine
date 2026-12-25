@@ -30,11 +30,11 @@ const (
 	scriptLatches   = scriptprofile.Latches        // fire-once latch bytes, one per trigger position
 )
 
-// sessionRawHeadLen and sessionRawMidLen are the two opaque session-block
-// spans SAV-SESS-031 locates but promotes no meaning for: 48 bytes at block
-// offset 1400 and 400 at 1448 (pkg/formats/sav's own rawHeadLen/rawMidLen,
-// restated here since pkg/sim does not import a format decoder). This
-// package carries them byte for byte and never reads a bit of either.
+// sessionRawHeadLen and sessionRawMidLen are the two session-block spans
+// SAV-SESS-031 locates: 48 bytes at block offset 1400, a performance timer
+// (SAV-1868), and 400 at 1448 with no known meaning (pkg/formats/sav's own
+// rawHeadLen/rawMidLen, restated here since pkg/sim does not import a format
+// decoder). A loaded save's are carried byte for byte.
 const (
 	sessionRawHeadLen = 48
 	sessionRawMidLen  = 400
@@ -665,7 +665,8 @@ type ScriptNames struct {
 // that resolved, the second only where the first did not (TRIG-277). The
 // original's save of the entry into mission 10 of the second game leaves both
 // units a distance check names after the hero unmarked (R2-SESSION-916). An
-// action marks through both units (AI-1410).
+// action's record is visited in two blocks, each marking through one unit at
+// most: +0x3c before +0x30, then +0x34 before +0x3c (AI-1410).
 func (n ScriptNames) OfCheck() ScriptNames {
 	n.HasUnit2 = n.HasUnit2 && !n.HasUnit
 	return n

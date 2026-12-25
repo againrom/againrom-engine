@@ -179,11 +179,11 @@ const TokenLen = 37
 
 // tokenMembers is Token::Serialize in file order.
 var tokenMembers = []Member{
-	// The twelve bytes copied out of *(this+0x10). SAV-OBJ-014's cellA,
-	// cellB, fineX, fineY, the unnamed word and the state dword are all
-	// inside here; the object they belong to has not been identified, so
-	// this package reads them by their positions in the block (see Actor)
-	// and does not claim to know what the block is.
+	// The twelve bytes copied out of *(this+0x10), the position object:
+	// cell x and y, the packed cell, sub-cell x and y, two bytes no
+	// constructor or copy sets, and a raw terrain pointer
+	// (SAV-TOKENPOS-074). This package reads them by their positions in
+	// the block (see Actor).
 	{Name: "Block12", Kind: KindRaw, Len: 12},
 	{Name: "RuntimeID", Kind: KindU32},
 	{Name: "T0C", Kind: KindU8},

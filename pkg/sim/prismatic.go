@@ -113,8 +113,10 @@ func (w *World) prismaticVictims(ci, ti int, rule SpellRule, power int32) []int 
 
 // castSpan is the range byte and count power of a cast read from the caster
 // (R2-ENGINE-4366): the range grows with the clamped power of the caster's
-// school skill and Mind. A book's count reads the byte of skill + Mind - 30,
-// or keeps the caller's power where the row has a power table of its own.
+// school skill and Mind. A book's count reads skill + Mind - 30, or keeps the
+// caller's power where the row has a power table of its own. The original
+// keeps that count's low byte, which wraps at 256; this one stops at 255, so
+// the two part only from a skill and Mind of 286 together.
 func (w *World) castSpan(ci int, rule SpellRule, power int32) (uint8, int32) {
 	caster := w.entities[ci]
 	if rule.bookInstance {

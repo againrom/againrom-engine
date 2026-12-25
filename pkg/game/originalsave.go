@@ -311,9 +311,8 @@ type OriginalSaveResume struct {
 	SpellEffectsApplied bool
 
 	// Projectiles counts distinct restored Prj<id> sections: the manager's
-	// allocator word and each one's sixteen leaves, carried opaquely — this
-	// build has no live projectile registry, so a restored section is never
-	// bound to a live object and never simulated (docs/divergences).
+	// allocator word and each one's sixteen leaves. The World flies them on
+	// with those it releases itself (pkg/sim/unitshot.go).
 	Projectiles        int
 	ProjectilesApplied bool
 

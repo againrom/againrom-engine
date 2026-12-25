@@ -143,7 +143,7 @@ func TestChurchAndTheFirstGamesNoInnBuildNoVisit(t *testing.T) {
 }
 
 func TestFirstGameSessionInnOffersPaysAndKeepsItsQuestsInTheWorld(t *testing.T) {
-	entities := []Entity{{ID: 1, Owner: SelfSlot, X: 2, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1}, {ID: 2, Owner: SelfSlot, X: 3, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1}, {ID: 3, Owner: 2, X: 14, Y: 14, HP: 40, MaxHP: 40}}
+	entities := []Entity{{ID: 1, Owner: SelfSlot, X: 2, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1, TypeID: HumanTypeID}, {ID: 2, Owner: SelfSlot, X: 3, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1}, {ID: 3, Owner: 2, X: 14, Y: 14, HP: 40, MaxHP: 40}}
 	buildings := []Structure{{ID: 0, Kind: 67, Col: 2, Row: 2, Width: 1, Height: 1, Owner: 1}, {ID: 1, Kind: 68, Col: 14, Row: 14, Width: 1, Height: 1, Owner: 2}}
 	w, err := NewStructuredWorld(7, Bounds{Width: 20, Height: 20}, ModeCanonical, Terrain{}, entities, nil, Relations{}, nil, nil, nil, GhostTemplate{}, buildings)
 	if err != nil || w.script.Dialect() != ScriptROM1 {

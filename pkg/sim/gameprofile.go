@@ -127,8 +127,9 @@ type gameProfile struct {
 	// to flee or back off, and walks otherwise (R2-ENGINE-1418).
 	fleeTeleports   bool
 	cellMoveRetries bool
-	// fleesUnderStone: a unit under Stone Curse still takes the flee test and
-	// stores its walk, which holds until the curse ends (R2-ENGINE-2872).
+	// fleesUnderStone: a unit under Stone Curse still takes the flee and the
+	// back-off test and stores its walk, which holds until the curse ends
+	// (R2-ENGINE-2872, R2-ENGINE-2969).
 	fleesUnderStone bool
 	// savedRangesStand: a LOAD keeps the saved spell ranges until a
 	// recompute, a level raise or a cast (R2-ENGINE-5349); unset, the first

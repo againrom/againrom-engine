@@ -71,6 +71,27 @@ func TestASuppressedMageRefusedRouteWritesThePickAndIdlesTheOrder(t *testing.T) 
 	}
 }
 
+// A player's mage of reach below 2 on an attack move stops while a hostile out
+// of his reach is seen, where he used to walk on beside it (AI-GUARD-007,
+// AI-886, AI-349).
+func TestAMageOnAnAttackMoveWithNothingInReachStopsBeforeAHostile(t *testing.T) {
+	t.Parallel()
+	mage := mageOf(engFighterOne(1, SelfSlot, 10, 10))
+	mage.Reach, mage.Mana, mage.Speed = 1, 0, 10
+	foe := sturdy(engFighter(2, 2, 22, 12), sturdyHP)
+	foe.DamageBase, foe.ScanRange = 0, 1
+	w := engWorld(t, engRel(t, [3]uint32{SelfSlot, 2, 1}, [3]uint32{2, SelfSlot, 2}), mage, foe)
+	Step(w, []Command{GroupSwarmTo(1, CellPoint{X: 30, Y: 10}, 1)})
+	for k := 0; k < 600; k++ {
+		Step(w, nil)
+	}
+	e := w.entities[0]
+	if o := w.savedOrder(1); e.HasTarget || e.HasAttackTarget || e.X <= 10 || e.X >= 21 || o == nil || o.Raw[8] != 0 {
+		t.Fatalf("mage at (%d,%d) walks %t, attacks %t; want him standing with an idle order before (22,12)",
+			e.X, e.Y, e.HasTarget, e.HasAttackTarget)
+	}
+}
+
 // The withdrawal's refused flee idles the pick; the World byte form carries
 // it and the cold continuation equals the live one.
 func TestAnIdledPickOfARefusedWithdrawalSurvivesTheWorldForm(t *testing.T) {

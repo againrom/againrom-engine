@@ -7,7 +7,7 @@ import (
 
 func innVisitWorld(t *testing.T) (*World, InnMap, BuildingVisit) {
 	t.Helper()
-	entities := []Entity{{ID: 1, Owner: SelfSlot, X: 2, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1}, {ID: 2, Owner: SelfSlot, X: 3, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1}, {ID: 3, Owner: 2, X: 14, Y: 14, HP: 40, MaxHP: 40}}
+	entities := []Entity{{ID: 1, Owner: SelfSlot, X: 2, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1, TypeID: HumanTypeID}, {ID: 2, Owner: SelfSlot, X: 3, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1}, {ID: 3, Owner: 2, X: 14, Y: 14, HP: 40, MaxHP: 40}}
 	entities[0].NativeBasis.ScalarsPresent = true
 	entities[0].NativeBasis.ScalarKnown = 1 << ScalarU130
 	entities[0].NativeBasis.Scalars[ScalarU130] = 124900
@@ -708,7 +708,7 @@ func TestSessionInnBlocksOfferAndSettleEveryKind(t *testing.T) {
 	unit := func(id EntityID, owner uint32, x, y int32, group uint32, class, value int32) Entity {
 		return Entity{ID: id, Owner: owner, X: x, Y: y, HP: 40, MaxHP: 40, Group: group, Class: class, TypeID: class, XPValue: value}
 	}
-	hero := Entity{ID: 1, Owner: SelfSlot, X: 2, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1, Speed: 10, NativeClass: NativeClass{Present: true}, KnownSpells: 1 << innSummonsSpell}
+	hero := Entity{ID: 1, Owner: SelfSlot, X: 2, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1, Speed: 10, TypeID: HumanTypeID, NativeClass: NativeClass{Present: true}, KnownSpells: 1 << innSummonsSpell}
 	hero.NativeBasis.ScalarsPresent, hero.NativeBasis.ScalarKnown = true, 1<<ScalarU130
 	hero.NativeBasis.Scalars[ScalarU130] = 124900
 	entities := []Entity{hero, unit(5, 4, 10, 10, 2, 0x41, 40), unit(6, 4, 11, 10, 2, 0x41, 70), unit(7, 4, 12, 12, 3, 0x42, 30), unit(8, 4, 15, 5, 0, 0x43, 25)}
@@ -964,7 +964,7 @@ func TestSessionInnGatesRefuseOffersAndHuntCountsEveryKill(t *testing.T) {
 	unit := func(id EntityID, class, defence int32) Entity {
 		return Entity{ID: id, Owner: 4, X: 10, Y: 10, HP: 40, MaxHP: 40, Class: class, TypeID: class, Defence: defence, XPValue: 9}
 	}
-	hero := Entity{ID: 1, Owner: SelfSlot, X: 2, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1, Speed: 10, NativeClass: NativeClass{Present: true}}
+	hero := Entity{ID: 1, Owner: SelfSlot, X: 2, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1, Speed: 10, TypeID: HumanTypeID, NativeClass: NativeClass{Present: true}}
 	entities := []Entity{hero, unit(5, 0x41, 0), unit(6, 0x55, 0), unit(7, 0x56, 200), unit(8, 0x55, 0)}
 	entities[2].Owner, entities[1].Group = 5, 2
 	buildings := []Structure{{ID: 0, Kind: 67, Col: 2, Row: 2, Width: 1, Height: 1, Owner: 4}}
@@ -1002,11 +1002,13 @@ func TestSessionInnGatesRefuseOffersAndHuntCountsEveryKill(t *testing.T) {
 		t.Fatalf("the Inn lists %d hunt options, want 1", hunts)
 	}
 	rows[0].Subject, rows[0].State, rows[0].Count = 0x355, innActive, 3
-	w.entities = append(w.entities, unit(9, 0x55, 0), unit(10, 0x55, 0), unit(11, 0x55, 0))
+	pet := unit(12, 0x41, 0)
+	pet.Owner = SelfSlot
+	w.entities = append(w.entities, unit(9, 0x55, 0), unit(10, 0x55, 0), unit(11, 0x55, 0), pet)
 	killInnUnit(w, 8, 1)
-	killInnUnit(w, 9, 3)
+	killInnUnit(w, 9, 12)
 	if q := w.inn.InnQuests[0]; q.State != innActive || q.Progress != 0 {
-		t.Fatalf("hunt %+v after a kill of another level and one credited to nobody, want open at 0", q)
+		t.Fatalf("hunt %+v after a kill of another level and one by the player's creature, want open at 0", q)
 	}
 	for _, id := range []EntityID{6, 10, 11} {
 		killInnUnit(w, id, 1)

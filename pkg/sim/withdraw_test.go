@@ -239,6 +239,7 @@ func decisionThenTail(t *testing.T, w *World) (Entity, []WithdrawalDecision) {
 	ordinary := control.entities[0]
 	ordinary.Withdraw = w.entities[0].Withdraw
 	var obs withdrawalObs
+	groupActivities[w.game.activity].recount(w)
 	w.engagementPassTraced(nil, &obs)
 	return ordinary, obs.decisions
 }

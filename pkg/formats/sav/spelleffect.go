@@ -20,11 +20,9 @@ type SpellEffect struct {
 	SE40, SE41 uint8
 
 	// PointEffect only (SAV-CLASSSER-174). PE48 is the typed Effect the
-	// load arm expects. PE44 is a raw dword the original resolves through
-	// the archive identity map at a post-load step no promoted claim
-	// states the effect of (SAV-CLASSSER-174: "What the repaired pointer
-	// means to simulation is Unknown") — this package carries it raw and
-	// never interprets or resolves it.
+	// load arm expects. PE44 is the target Unit's identity: the original's
+	// load arm turns it into that unit, or into zero where it finds none
+	// (SAV-1010). This package carries it raw.
 	PE48 *Effect
 	PE44 uint32
 

@@ -16,11 +16,10 @@ import (
 //
 // THE WORKING DIRECTORY IS FIRST BECAUSE IT IS WHAT THE ORIGINAL USES.
 // RES-DIR-037 is High for the code: rom.exe's resource manager is constructed
-// before main, calls GetCurrentDirectoryA and AddDirectory(cwd), and AddArchive
-// then indexes dir[0] alone with no loop, so an archive not sitting beside the
-// working directory never opens whatever else is registered. The working
-// directory IS the original's install lookup, and ordering the executable's own
-// directory ahead of it would put an authored choice in front of a decoded fact.
+// before main and calls GetCurrentDirectoryA and AddDirectory(cwd). An archive
+// is then looked for in each registered folder in turn, this one first
+// (DAT-081). Ordering the executable's own directory ahead of it would put an
+// authored choice in front of a decoded fact.
 //
 // The executable's directory is second, and it is ours rather than the
 // original's. It answers the case the working directory cannot — a shortcut that

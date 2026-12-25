@@ -330,10 +330,20 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 		if _, using := w.structureUseIndex(w.entities[i].ID); using {
 			return
 		}
+		o := w.savedOrder(w.entities[i].ID)
+		if e := &w.entities[i]; !e.Alive() && !e.OffMap && !terminalRegistryActor(e) {
+			// The arm tests no health: a computer's dying member with no
+			// victim takes the idle order too, and never acts on it (AI-332;
+			// DIV-7434 for the second game).
+			if o != nil && order == orderSwarm2 && uint8(len(cands)) != 0 && w.computerControlledUnit(*e) &&
+				w.chooseTarget(i, cands, order, targetGroupScore) < 0 {
+				o.Raw[8] = 0xb
+			}
+			return
+		}
 		if !w.entities[i].Alive() || w.entities[i].OffMap || w.stoneCursed(i) {
 			return
 		}
-		o := w.savedOrder(w.entities[i].ID)
 		// The stance decision leaves a victim a player's attack order named
 		// alone, and takes a unit whose ordered victim is gone back at guard.
 		ordered := &w.entities[i]
@@ -361,7 +371,13 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 			at = w.chooseTarget(i, cands, order, targetGroupScore)
 		}
 		if at >= 0 && w.engageRefused(i, false) {
-			// The engage refuses outright and writes nothing (AI-GUARD-007).
+			// The refused engage is the standing acquisition: with nobody in
+			// reach the walk ends, and the mage heals or holds no order
+			// (AI-GUARD-007, AI-886, AI-349).
+			w.savedAcquire(i, o)
+			if e := w.entities[i]; !e.HasAttackTarget && w.healArmRules(e) {
+				w.idleHealArm(i)
+			}
 		} else if at >= 0 {
 			w.orderAttack(i, w.entities[at].ID)
 			if o != nil {

@@ -297,7 +297,8 @@ func (w *World) newSavedCommandGroup(members []int, order uint8, ordered cell, r
 
 // resetCommandOrder is what a new command Group does to each member's own
 // order: the patrol and the escort end, the state follows the order, and the
-// saved order starts from the member's cell and the ordered cell.
+// saved order starts from the member's cell and the ordered cell. Stand Ground
+// stores no destination and leaves the old word idle (AI-351, AI-352, DIV-7434).
 func (w *World) resetCommandOrder(i int, order uint8, ordered cell) {
 	e := &w.entities[i]
 	e.clearPatrol()
@@ -315,6 +316,10 @@ func (w *World) resetCommandOrder(i int, order uint8, ordered cell) {
 	o.authorNative()
 	binary.LittleEndian.PutUint32(o.Raw[0x50:], 0)
 	binary.LittleEndian.PutUint16(o.Raw[:], uint16(e.X)|uint16(e.Y)<<8)
+	if order == orderStandGround {
+		o.settled = 0
+		return
+	}
 	o.setDestination(packedCell(ordered.x, ordered.y))
 }
 

@@ -2,10 +2,10 @@ package sim
 
 import "testing"
 
-// Under Stone Curse the second game still takes the flee test and stores the
-// walk, which the movement gate holds until the curse ends; the first game's
-// petrified unit takes no withdrawal decision. The back-off test is unread
-// under the curse and stays unbuilt (R2-ENGINE-2872).
+// Under Stone Curse the second game still takes the flee and the back-off
+// test and stores the walk, which the movement gate holds until the curse
+// ends (R2-ENGINE-2872, R2-ENGINE-2969); the first game's petrified unit
+// takes no withdrawal decision (DIV-350).
 func TestStoneCurseDoesNotExemptTheSecondGamesFleeTest(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -15,7 +15,7 @@ func TestStoneCurseDoesNotExemptTheSecondGamesFleeTest(t *testing.T) {
 	}{
 		{"first game flee", false, true, false},
 		{"second game flee", true, true, true},
-		{"second game back-off", true, false, false},
+		{"second game back-off", true, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			self := withdrawalFighter(1, 2, 20, 20, 8)

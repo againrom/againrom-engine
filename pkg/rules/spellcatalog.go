@@ -42,7 +42,7 @@ const (
 const SpellIDs = len(firstGameSpells)
 
 var firstGameSpells = [...]GameSpell{
-	{Name: "Fire_Arrow", Slot: 1, Scroll: true, Arm: 1, BookTarget: BookTargetHostileUnit},
+	{Name: "Fire_Arrow", Slot: 1, Scroll: true, Arm: 1, BookTarget: BookTargetHostileUnit, ScrollUnit: true},
 	{Name: "Fire_Ball", Slot: 2, Book: true, Scroll: true, Arm: 2, BookTarget: BookTargetPoint},
 	{Name: "Wall_of_Fire", Slot: 3, Book: true, Scroll: true, Arm: 3, BookTarget: BookTargetPoint},
 	{Name: "Fire_Sacrifice", Slot: 4, Book: true, Scroll: true, Arm: 4, BookTarget: BookTargetUnit, ScrollUnit: true},

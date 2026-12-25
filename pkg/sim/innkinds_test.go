@@ -66,7 +66,7 @@ func TestInnKindAddedAsRowIsOfferedDrawnAndPaid(t *testing.T) {
 	unit := func(id EntityID) Entity {
 		return Entity{ID: id, Owner: 5, X: 10, Y: 10, HP: 40, MaxHP: 40, Class: 0x55, TypeID: 0x55, XPValue: 9}
 	}
-	hero := Entity{ID: 1, Owner: SelfSlot, X: 2, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1, Speed: 10, NativeClass: NativeClass{Present: true}}
+	hero := Entity{ID: 1, Owner: SelfSlot, X: 2, Y: 2, HP: 40, MaxHP: 40, MainSkill: 1, Speed: 10, TypeID: HumanTypeID, NativeClass: NativeClass{Present: true}}
 	buildings := []Structure{{ID: 0, Kind: 67, Col: 2, Row: 2, Width: 1, Height: 1, Owner: 4}}
 	w, err := NewStructuredWorld(7, Bounds{Width: 20, Height: 20}, ModeCanonical, Terrain{}, []Entity{hero, unit(6)}, secondGameScript(t, nil, nil, nil), Relations{}, nil, nil, nil, GhostTemplate{}, buildings)
 	if err != nil {

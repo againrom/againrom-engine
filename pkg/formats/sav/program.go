@@ -227,8 +227,8 @@ func buildUnitStoreB() []Member {
 		Member{Name: "U138", Kind: KindU32},
 		// The death stage. SAV-DEATH-051 grades it High as the field that
 		// identifies a fully decayed corpse, where the published health
-		// value does not: four of eight stage-5 corpses read -10007 and
-		// four read -10001.
+		// value does not: 25 stage-5 records hold five values, -10001 to
+		// -10017.
 		Member{Name: "Stage", Kind: KindU8},
 		Member{Name: "U148", Kind: KindU32},
 		Member{Name: "U144", Kind: KindU32},

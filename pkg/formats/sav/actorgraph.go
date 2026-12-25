@@ -113,8 +113,8 @@ func (a ActorRecord) DesiredFacing() uint8 { return a.Mover[1] }
 func (a ActorRecord) PassabilityMask() uint8 { return a.Mover[5] }
 
 // RotationSpeed is Mover[0xa], the Data.bin-sourced turn rate MOVE-TURN-031
-// names (Units slot 9, Humans slot 7); shipped values are 8..23 over a
-// mover-constructor default of 0x10.
+// names (Units slot 9, Humans slot 7); shipped values are 8..23. The mover
+// constructor writes 16 and the Unit defaults 8 over it.
 func (a ActorRecord) RotationSpeed() uint8 { return a.Mover[0xa] }
 
 // TurnInProgress reads the full active DWORD at Mover+0xa0 (MOVE-TURN-044).

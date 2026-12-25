@@ -158,8 +158,12 @@ func (w *World) armPatrol(i int) {
 	w.armGuard(i)
 
 	e = &w.entities[i]
-	if e.HasAttackTarget || e.HasTarget {
+	idled := w.idledPick(i)
+	if e.HasAttackTarget && !idled || e.HasTarget {
 		return // guard left an order that is neither idle nor the idle turn
+	}
+	if idled && e.AttackPhase == AttackReady {
+		e.clearAttack()
 	}
 
 	if ring := entityPatrolRing(e); ring.onNode(cellOf(e)) {

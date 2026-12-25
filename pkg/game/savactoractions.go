@@ -361,9 +361,9 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		// is not special-cased by LOAD. Order::Serialize copies its own fixed
 		// block through one raw archive read/write pair regardless of stage,
 		// so a dying actor's attack target/phase/countdown restore exactly the
-		// same way an alive one's do; the per-tick dying branch that never
-		// reaches the order machine is why they hold the frozen value in the
-		// first place, not a reason for this reader to skip them.
+		// same way an alive one's do. They stand still because the dying tick
+		// never reaches the order machine; the pass of his Group still writes
+		// his pending order.
 		actionRaw, err := savedMotionRaw(r, "U54", 4)
 		if err != nil {
 			return err

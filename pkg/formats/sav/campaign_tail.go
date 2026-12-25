@@ -30,10 +30,10 @@ type CampaignDocument struct {
 	Kind  uint32
 }
 
-// CampaignMarker is one selected-mission marker-cache record. Picture is its
-// NUL-terminated picture name. Value and the final two dwords are typed as
-// record fields but deliberately remain unnamed: research establishes their
-// wire shape, not their meaning (SAV-CAMPMARK-073).
+// CampaignMarker is one selected-mission marker-cache record
+// (SAV-CAMPMARK-073). Value is the mission, Picture the NUL-terminated picture
+// name (SAV-1473), Field0 and Field1 the picture's x and y offset from the
+// window's corner (SAV-1784).
 type CampaignMarker struct {
 	Value   uint32
 	Picture string

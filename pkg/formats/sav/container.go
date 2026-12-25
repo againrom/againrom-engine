@@ -58,12 +58,10 @@ type File struct {
 	// store, and TailRest is then the whole tail.
 	//
 	// THE TAIL IS THREE REGIONS AND NOT TWO (SAV-TAILEXT-062): the label
-	// region, the store, and a further 268 bytes on a mid-mission save or 310
-	// on a between-mission one. This field was one slice named Tail until
-	// 0150, documented as carried verbatim and never opened, and a reader
-	// that parsed it to EOF would take that further region as the store's
-	// heap. Store+TailRest is byte-for-byte what Tail held, which is what
-	// keeps Marshal's round trip exact.
+	// region, the store, and the campaign record, whose length varies. A
+	// reader that parsed the store to EOF would take that record as the
+	// store's heap. Store+TailRest is byte-for-byte what follows the label
+	// region, which is what keeps Marshal's round trip exact.
 	//
 	// TailRest is the campaign record that follows the state store. It remains
 	// byte-preserved for exact round trips, while Campaign exposes a detached
@@ -169,9 +167,9 @@ func Open(b []byte) (*File, error) {
 // follows it, and parses the store (SAV-TAILEXT-062).
 //
 // THE SPLIT IS AT THE STORE'S OWN DECLARED EXTENT, which reg.Size reads out of
-// the store's header, and NOT at the end of the tail. The difference is 268
-// bytes on a mid-mission save and 310 on a between-mission one, and a reader
-// that took the whole tail would read those bytes as the store's heap.
+// the store's header, and NOT at the end of the tail. The difference is the
+// campaign record, whose length varies, and a reader that took the whole tail
+// would read those bytes as the store's heap.
 //
 // A TAIL THAT DOES NOT FRAME AS A STORE IS CARRIED WHOLE AND IS NOT AN ERROR.
 // A save is evidence, and a file this package opened before the tail was split

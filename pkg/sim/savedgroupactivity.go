@@ -12,11 +12,14 @@ const (
 	activityByMask
 )
 
-// groupActivities are the rules' bodies: renew writes the Groups' activity
-// before the engagement pass.
-var groupActivities = [...]struct{ renew func(w *World) }{
-	activityByCovers: {renew: (*World).refreshSavedGroupActivity},
-	activityByMask:   {renew: func(w *World) { w.refreshROM2SavedGroupActivity(w.rom2ActivityMask()) }},
+// groupActivities are the rules' bodies: recount counts the activity at the
+// head of the group turn, before the script, and renew writes the Groups'
+// bytes before the engagement pass. The first game writes them once, at the
+// head, so what a script moves wakes nobody in its own pass (AI-654).
+var groupActivities = [...]struct{ recount, renew func(w *World) }{
+	activityByCovers: {recount: (*World).refreshSavedGroupActivity, renew: func(*World) {}},
+	activityByMask: {recount: (*World).recountROM2Activity,
+		renew: func(w *World) { w.refreshROM2SavedGroupActivity(w.rom2ActivityMask()) }},
 }
 
 // AI-ACTIVITY-324: the nonzero dispatch gate is a rebuilt member count.

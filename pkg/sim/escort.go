@@ -56,7 +56,7 @@ func (w *World) armDefend(i int) {
 	w.coverEngage(i, ti)
 	// A pursuit means the defender is busy this tick; an idled pick leaves
 	// the order at 0, which falls to the crowding check (AI-FOLLOWTAB-113).
-	if e := w.entities[i]; e.HasAttackTarget && !(w.orderRow(e) == QueuedIdles && w.engageRefused(i, true)) {
+	if w.entities[i].HasAttackTarget && !w.idledPick(i) {
 		return
 	}
 	if dist < escortCrowd {
@@ -210,27 +210,21 @@ func (w *World) escortClose(i, ti int) {
 }
 
 func (w *World) coverEngage(i, ti int) {
+	// The block about the defended unit lists what stands in its ground slots:
+	// a wide unit by any cell, a flier by none (AI-DEFEND-111, AI-1622,
+	// R2-ENGINE-1188, R2-ENGINE-1530, R2-ENGINE-2003).
 	subject := w.entities[ti]
-	radius := w.fleeSearchRadius(ti)
 	group := w.groupLivingMembers(subject.Owner, effectiveGroup(&subject))
 	cands, _ := w.foeCandidates(foeSweep{
 		owner: subject.Owner,
 		skip:  func(ci int, _ *Entity) bool { return ci == i || ci == ti },
-		keep: func(ci int, c *Entity) bool {
-			if cellOf(c).chebyshevTo(cellOf(&subject)) > radius {
-				return false
-			}
-			// A flier stands in the air slot, which the cover does not read
-			// (AI-1622).
-			return lawDomain(c.Domain) != 3 &&
-				w.perceives(perception{purpose: perceiveGroup, members: group, target: ci, detect: detectEdge})
+		keep: func(ci int, _ *Entity) bool {
+			return w.perceives(perception{purpose: perceiveGroup, members: group, target: ci, detect: detectEdge})
 		},
 	})
-	if len(cands) == 0 {
+	cands = w.areaListOrder(ti, cands, w.fleeSearchRadius(ti), true)
+	if len(cands) == 0 || w.engageRefused(i, false) {
 		w.acquireStanding(i)
-		return
-	}
-	if w.engageRefused(i, false) {
 		return
 	}
 	at := w.chooseTarget(i, cands, orderNone, targetCover)
@@ -287,16 +281,26 @@ func (w *World) idlePick(i int, victim EntityID) {
 	}
 }
 
+// idledPick reports that actor i's victim is a refused acquisition's, beside
+// an idle order (idlePick).
+func (w *World) idledPick(i int) bool {
+	e := w.entities[i]
+	return e.HasAttackTarget && w.orderRow(e) == QueuedIdles && w.engageRefused(i, true)
+}
+
 // actorCandidates is a standing unit's target scan: its own sight plus the
 // occupants of its remembered attacker cell, which this scan ages by one
 // (AI-983, R2-ENGINE-2190). It adds the cell's units; it never walks there.
+// The candidates stand in the order of the on-map actor list, whose later one
+// takes an equal place (AI-1490, AI-ACQUIRE-002; DIV-7434 for the second game).
 // An invisible unit is dropped before the choice unless a groupmate detects it
 // (AI-553, AI-1177).
 func (w *World) actorCandidates(i int) ([]int, []int) {
 	decider := w.entities[i]
 	stamp := w.membersSight([]int{i}, true)
 	return w.foeCandidates(foeSweep{
-		owner: decider.Owner,
+		owner:     decider.Owner,
+		traversal: true,
 		keep: func(ci int, c *Entity) bool {
 			return w.sightShows(stamp, cellOf(c)) && (!w.invisible(ci) || !w.withdrawalHidden(i, ci))
 		},
@@ -330,7 +334,7 @@ func (w *World) escortStepAway(i, ti int, stop int64) {
 
 // escortStepPoint is the point a defender or a follower steps away to: its own
 // exact point moved by its range away from its charge (AI-FOLLOWGAP-114,
-// AI-FOLLOWGAP-115, AI-911, R2-ENGINE-1188, R2-ENGINE-1929, R2-ENGINE-4153).
+// AI-FOLLOWGAP-115, AI-911, R2-ENGINE-1184, R2-ENGINE-1929, R2-ENGINE-4153).
 func (w *World) escortStepPoint(e, t Entity, stop int64) (int64, int64) {
 	x, y := w.moverFinePoint(e)
 	dx, dy := x-int64(t.X)*subCell, y-int64(t.Y)*subCell

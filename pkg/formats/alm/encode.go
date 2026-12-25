@@ -111,7 +111,8 @@ func (f TextField) In(c TextCodec) TextField {
 // name, all of them ASCII, reads and writes the same bytes under either.
 var (
 	// MapNameText is the type-0 name (+0x30) as the editor authors it
-	// (DIV-3386). EncodeName keeps the format's own ASCII rule (ALM-META-010).
+	// (DIV-3386). EncodeName writes ASCII alone, a rule of ours: the names
+	// observed are ASCII (ALM-META-010).
 	MapNameText = TextField{Name: "name", Width: MetaNameLen, Terminated: true}
 	// DescriptionText is the type-0 description (+0x78) (ALM-META-010).
 	DescriptionText = TextField{Name: "description", Width: MetaDescLen, Terminated: true}
@@ -125,7 +126,7 @@ var (
 	// each). The second game's loader places them; no reader of them is
 	// found (R2-ENGINE-1681).
 	ScriptNodeText = TextField{Name: "script text", Width: ScriptLabelLen}
-	// mapNameASCII is the format's type-0 name rule, EncodeName's codec.
+	// mapNameASCII is EncodeName's codec, our writing rule for the type-0 name.
 	mapNameASCII = TextField{Name: "name", Width: MetaNameLen, Terminated: true, ascii: true}
 )
 
