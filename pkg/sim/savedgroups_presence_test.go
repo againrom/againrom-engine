@@ -5,6 +5,32 @@ import (
 	"testing"
 )
 
+// A script order given while a member is off the map stands for him too, and he
+// carries it out once he is back.
+func TestAMemberOffTheMapTakesHisGroupsScriptOrder(t *testing.T) {
+	w, here := savedGroupWorld(t), savedGroupWorld(t)
+	w.takeOffMap(0)
+	move := ScriptInstant{HasGroup: true, Group: 19, Args: [10]int32{4, 20, 21}}
+	w.cmdSavedGroupOrder(move)
+	here.cmdSavedGroupOrder(move)
+	got, want := w.savedOrder(10).walkCell(), here.savedOrder(10).walkCell()
+	if got != want || got == (cell{15, 14}) {
+		t.Fatalf("the absent member is ordered to %v, want %v as one on the map", got, want)
+	}
+	if !w.placeAt(0, 8, 8) {
+		t.Fatal("the member found no place")
+	}
+	w.engagementPass()
+	if e := w.entities[0]; !e.HasTarget || e.TargetX != got.x || e.TargetY != got.y {
+		t.Fatalf("back on the map he goes to %d,%d (%v), want %v", e.TargetX, e.TargetY, e.HasTarget, got)
+	}
+	w.takeOffMap(0)
+	w.cmdSavedGroupOrder(ScriptInstant{HasGroup: true, Group: 19, HasUnit: true, Unit: 30, Args: [10]int32{subCommandFollow, 1}})
+	if w.entities[0].EscortTarget != 30 {
+		t.Fatal("the absent member did not take the order to follow")
+	}
+}
+
 // OffMap is presence, not structural membership. The hidden member is the
 // CURRENT head, deliberately ahead of a visible successor with a lower ID.
 // Both must remain counted, but only the visible successor may decide.

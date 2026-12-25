@@ -816,7 +816,7 @@ func definitionFor(u alm.Unit, t *Table, diff Difficulty) (def data.UnitDef, wor
 }
 
 // unitRowDefinition is the adjusted definition of the Units row at index and
-// the worn set its weapon string arms.
+// the worn set its strings arm.
 func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim.EquipSlots]sim.ItemInstance, error) {
 	c := t.units()
 	d, err := data.NewUnitDef(c.EntryName(index), c.EntryParams(index))
@@ -833,9 +833,9 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 		d.DamageBase, d.DamageSpread = rule.UnstoredDamage[0], rule.UnstoredDamage[1]
 	}
 	// The row's weapon is read first: the byte-stored pair takes it in.
-	strs := c.EntryStrings(index)
-	gear, geared := t.Mods.Gear[GearTarget{Creature: true, Row: index}]
-	if geared && gear.Weapon != nil {
+	strs, shield := unitRowStrings(c.EntryStrings(index))
+	gear := t.Mods.Gear[GearTarget{Creature: true, Row: index}]
+	if gear.Weapon != nil {
 		strs = []string{*gear.Weapon}
 	}
 	w, weaponItem, weaponErr := unitWeaponItem(strs, t)
@@ -881,27 +881,41 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 		weaponItem = SourceEquippedItem(weaponItem, t)
 	}
 	worn := wornFromWeaponItem(weaponItem)
-	if geared {
-		cells, _ := creatureGearCells(gear)
-		gearWorn, _, _, gerr := wearRowItems(cells, t)
-		if gerr != nil {
-			return data.UnitDef{}, worn, gerr
-		}
-		for slot := range worn {
-			if worn[slot].Empty() {
-				worn[slot] = gearWorn[slot]
-			}
-		}
-		// A worn shield or armour adds its defence and absorption to the unit
-		// it is equipped on, whatever the unit's class (ITEM-ARMFOLD-033,
-		// R2-ENGINE-4569): the one fold a person's worn items take.
-		if t.Shapes != nil && t.Materials != nil {
-			fold := wornArmour(gearWorn, t)
-			d.Defence = intmath.Add32(d.Defence, fold.Defence)
-			d.Absorption = intmath.Add32(d.Absorption, fold.Absorption)
+	cells, _ := creatureGearCells(gear)
+	if cells[cellShield] == "" && (weaponItem.Empty() || WeaponAllowsShield(data.ItemCode(weaponItem.Code), t)) {
+		cells[cellShield] = shield
+	}
+	gearWorn, _, _, gerr := wearRowItems(cells, t)
+	if gerr != nil {
+		return data.UnitDef{}, worn, gerr
+	}
+	for slot := range worn {
+		if worn[slot].Empty() {
+			worn[slot] = gearWorn[slot]
 		}
 	}
+	// A worn shield or armour adds its defence and absorption to the unit
+	// it is equipped on, whatever the unit's class (ITEM-ARMFOLD-033,
+	// R2-ENGINE-4569): the one fold a person's worn items take.
+	if t.Shapes != nil && t.Materials != nil {
+		fold := wornArmour(gearWorn, t)
+		d.Defence = intmath.Add32(d.Defence, fold.Defence)
+		d.Absorption = intmath.Add32(d.Absorption, fold.Absorption)
+	}
 	return d, worn, nil
+}
+
+// unitRowStrings splits a Units row's equipment strings: one with the word
+// Shield is a shield, any other a weapon (UNIT-EQUIP-005).
+func unitRowStrings(strs []string) (weapons []string, shield string) {
+	for _, s := range strs {
+		if strings.Contains(s, "Shield") {
+			shield = s
+		} else {
+			weapons = append(weapons, s)
+		}
+	}
+	return weapons, shield
 }
 
 // creatureGearCells are the shield and eight armour cells a mod unit template

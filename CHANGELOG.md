@@ -306,6 +306,14 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The frame rate no longer changes while a menu or a box stands over the map.
 - [BASE] The hint of the Resistance heading on the statistics card shows over the whole width of its column. Before, only over the word itself.
 - [BASE] The spark on the page where you choose a hero falls on its places as in the original and no longer skips pictures on a slow computer.
+- [BASE] A save whose one-time trigger holds an unusual mark opens, and the trigger counts as fired. Before, such a save was refused.
+- [BASE] A kill by a hero of a computer player counts in that player's diary and stays in the save. Before, it was not counted.
+- [BASE] A building you selected is no longer selected once it goes back into the fog.
+- [ROM1] On the world map a place shows its name after a load too, even when its scroll is gone, and the flag of a task rises only while the pointer is on the scroll. Before, the place itself also raised the flag.
+- [BASE] With units chosen, the pointer over an enemy's building, a fountain for one, is the pointer that selects. Before, it was the one of use, or of attack with Ctrl held.
+- [BASE] In a shop on a map the hidden menu button at the hero's portrait sounds when you click it, and the hidden buttons there show no hint.
+- [ROM1] In the training yard the sound no longer breaks off at once when you change from a fighter to a mage.
+- [ROM1] The hint of a heading on a creature's card shows from the left edge of the card.
 
 ### For map makers and modders
 
@@ -419,6 +427,10 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A petrified unit of a class with sixteen standing pictures now shows the original's picture for the side it stands on. Before, it showed another one.
 - [BASE] A flying spell cast by a script takes the time its speed in the spell table gives, also in what you see. Before, a changed speed moved the harm alone.
 - [BASE] When you put a thing that teaches a spell for a time on the merchant's table, he now names the spell. Before, he was silent.
+- [BASE] A script that makes a unit drop everything leaves a sack even when the unit carries nothing, so a check for a sack there comes true. Before, no sack appeared.
+- [BASE] A script order to a group also reaches a member who is off the map for a while. He carries it out when he is back.
+- [BASE] A creature whose row in the `Units` table names a shield wears it, with its defence and absorption.
+- [BASE] A trigger that names an action the map does not hold shows the message of the map's first action, when that action is a message. Before, it showed nothing.
 
 ### For developers
 

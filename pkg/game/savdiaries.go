@@ -112,8 +112,7 @@ func diaryOwnerDeparted(world *sim.World, o sim.SavedDiaryOwner) bool {
 	case o.Player:
 		return false
 	case o.PlayerID != 0:
-		players, _ := world.CurrentPlayers()
-		return !slices.ContainsFunc(players, func(p sim.SavedGroupPlayer) bool { return p.ID == o.PlayerID })
+		return true
 	}
 	_, live := world.Entity(o.Actor)
 	return !live
@@ -128,8 +127,8 @@ func projectSavedDiaries(state *SnapshotSAVDocument, world *sim.World) error {
 		r := records[d.Owner]
 		if r == nil {
 			// A departed actor with no written record takes its Diary with
-			// it, as a Player no current Player names does; a
-			// live owner must have its record.
+			// it, as another Player does; a live actor and the
+			// local Player must have their record.
 			if diaryOwnerDeparted(world, d.Owner) {
 				continue
 			}

@@ -400,6 +400,7 @@ func (s *worldMapState) view(in worldMapViewInput) ui.WorldMapView {
 		},
 		Font: in.font, DetailFont: in.detail, ScrollHovered: s.openCard() != noCard, CardLine: s.scrollLine, Words: in.words,
 		Missions: append([]ui.WorldMapMission(nil), s.missions...), CardBase: ui.WorldMapCardPageBase(s.selected),
+		Sites:     missionSites(s.missions),
 		CrossOnly: s.crossOnly,
 		Hovered:   s.hovered, Selected: s.selected, Route: append([]image.Point(nil), s.route...),
 		RouteShown: min(s.shown, len(s.route)), Roads: cloneWorldMapRoads(s.roads), Position: s.current, AtHome: s.current == s.home(),

@@ -843,47 +843,26 @@ func (w *World) TakeSack(id EntityID, x, y int32) error {
 
 // dropAll is instant 20's whole arm.
 //
-// The unit's WHOLE container goes to the ground at the cell the unit itself
-// stands on, and the unit is left holding an empty one. The node carries no
-// coordinate at all: the decoded arm forwards the unit's own cell, so the drop
-// is always at its feet.
+// The unit's whole container goes to the sack at its feet, or into the one that
+// lies there, and an empty container leaves an empty sack, which check 14 sees
+// (TRIG-DROPALL-024). The purse, the worn things and the rest of the unit stay.
 //
-// IT MERGES RATHER THAN PLANTING A SECOND SACK, and that is pourSack's whole
-// body — the same primitive the corpse drop takes, and the same
-// one-sack-per-cell rule normaliseSacks applies at load.
-//
-// GOLD IS ZERO. The decoded arm forwards a literal 0 and does not call the
-// death-gold rule, so a unit's purse is untouched. Nothing else moves
-// either: not the twelve worn places, which are different state from the
-// container and which the corpse drop DOES move, not the position, the
-// owner, the group, the health, the order or the tick.
-//
-// THE LIST IS THE FLAT EXPANSION AND NOT THE CONTAINER SLICE (0138 D-8's own
-// rule): pourSack takes what it is given by reference and copies nothing, so
-// handing over the container itself and then nilling the field would leave the
-// sack aliasing a slice this arm has just given up.
-//
-// A UNIT HOLDING NOTHING PLANTS NO SACK, and a unit whose cell lies outside the
-// map keeps its container: a sack outside the bounds is a state the decoder
-// refuses, so an arm that planted one would build a world this package cannot
-// read back. That guard is the corpse drop's own and is asked before anything is
-// taken away, so the refusal leaves the world exactly as it was found.
-//
-// THE CONTAINER BECOMES NIL rather than an empty slice, which is the state every
-// entity that has never held anything is already in.
+// pourSack keeps the list it is given, so it takes the flat expansion and not
+// the container. A unit outside the map keeps its container: the decoder
+// refuses a sack out of bounds.
 func (w *World) dropAll(i int) {
 	if w.savedObjects != nil && w.actorHasSavedItems(i) {
 		n := w.sourceMutationCopy(i)
 		before := n.beginLoadMutation(i)
-		if n.sourceMutationReady(i) && n.dropSavedPack(i, 0) && n.finishLoadMutation(i, before) && n.savedMutationValid() {
-			*w = n
+		if n.sourceMutationReady(i) && n.dropSavedPack(i) {
+			n.newPack(i)
+			if n.finishLoadMutation(i, before) && n.savedMutationValid() {
+				*w = n
+			}
 		}
 		return
 	}
 	if !w.sourceMutationReady(i) {
-		return
-	}
-	if !w.holdsSomething(i) {
 		return
 	}
 	x, y := w.entities[i].X, w.entities[i].Y
@@ -899,6 +878,7 @@ func (w *World) dropAll(i int) {
 	}
 	index := w.packIndex(i)
 	w.carried[i] = nil
+	w.newPack(i)
 	if !w.finishLoadMutation(i, before) {
 		return
 	}

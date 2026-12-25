@@ -170,7 +170,7 @@ func (w *World) moveBodyGoods(in ScriptInstant, all bool) bool {
 // cell, one unit after another.
 func (w *World) dropBodyBag(b DeadBody) {
 	x, y, ok := w.bodyCell(b)
-	if !ok || len(b.Carried) == 0 || sackFault(w.bounds, Sack{X: x, Y: y}) != nil {
+	if !ok || sackFault(w.bounds, Sack{X: x, Y: y}) != nil {
 		return
 	}
 	var items []ItemInstance

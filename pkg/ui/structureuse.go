@@ -2,6 +2,7 @@ package ui
 
 import (
 	"image"
+	"slices"
 
 	"againrom/pkg/render/terrain"
 )
@@ -66,4 +67,28 @@ func (v *Viewer) structureSight(owner uint32, c *terrain.StructureClass, anchor 
 		}
 	}
 	return state
+}
+
+// dropUnseenStructures ends the selection of a structure that left sight
+// (UNIT-579, R2-ENGINE-5376).
+func (v *Viewer) dropUnseenStructures() {
+	if v.selStructure.Kind != InspectionStructure && len(v.loadedStructures) == 0 {
+		return
+	}
+	for _, record := range v.grid.Structures {
+		ref := InspectionSubject{InspectionStructure, record.ID}
+		if ref != v.selStructure && !slices.Contains(v.loadedStructures, record.ID) {
+			continue
+		}
+		c := v.structureInfo[record.ID]
+		s, _ := v.structureState(ref)
+		col, row := terrain.AnchorCell(record.X, record.Y)
+		if c == nil || v.structureSight(s.Owner, c, image.Pt(col, row)) == FogVisible {
+			continue
+		}
+		if ref == v.selStructure {
+			v.selStructure = InspectionSubject{}
+		}
+		v.loadedStructures = slices.DeleteFunc(slices.Clone(v.loadedStructures), func(id uint32) bool { return id == record.ID })
+	}
 }

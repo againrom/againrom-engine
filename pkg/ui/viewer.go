@@ -2360,6 +2360,7 @@ type MapStructure struct {
 	Kind         uint16
 	Owner        uint32
 	Size         image.Point
+	Hostile      bool // the local participant is hostile to Owner
 	UseAdmission interface{ Usable() bool }
 }
 
@@ -2852,6 +2853,7 @@ func (v *Viewer) step(in Input, now time.Time) {
 	if len(v.sel) > 0 {
 		v.selStructure = InspectionSubject{}
 	}
+	v.dropUnseenStructures()
 
 	// Where the cursor is, remembered for the readout to resolve a cell from at
 	// the draw. It is stored HERE, in the one method both entry points call, so

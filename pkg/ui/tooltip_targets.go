@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 
 	"againrom/pkg/render/text"
@@ -51,7 +52,10 @@ func MonsterSpellHint(w Words, known uint32) ([]string, bool) {
 }
 
 func characterCornerTooltip(v TownCharacterView, w Words, p image.Point) tooltipTarget {
-	corners := CharacterPaneCornerAt(v, p)
+	// A corner a shop on a map hides gives no hint (TOWN-355).
+	corners := slices.DeleteFunc(CharacterPaneCornerAt(v, p), func(c CharacterPaneCorner) bool {
+		return !characterPaneCornerDrawn(false, v.paneSession(), c, false)
+	})
 	if len(corners) == 0 {
 		return tooltipTarget{}
 	}
@@ -151,11 +155,16 @@ func panelTooltipSlot(field PanelField, s PanelSubject) int {
 // disclosed, wins where the two overlap, the left heading does not (MENU-593,
 // R2-ENGINE-6056). row is false for any other row.
 func protectionRowField(l PanelLayout, it panelItem, x int) (field PanelField, hit, row bool) {
-	card := l.CompactCard && l.Background != nil && it.right
-	if card && it.rightField == PanelFieldResistHeading && x >= cardRightLabelPen {
+	if !l.CompactCard || l.Background == nil || !it.right {
+		return 0, false, false
+	}
+	if it.field == PanelFieldSkillsHeading { // the row of both headings (TEXT-209)
+		if x < cardRightLabelPen {
+			return it.field, true, true
+		}
 		return it.rightField, x < cardRightHintEnd, true
 	}
-	if !card || it.rightField < PanelFieldProtFire || it.rightField > PanelFieldProtAstral {
+	if it.rightField < PanelFieldProtFire || it.rightField > PanelFieldProtAstral {
 		return 0, false, false
 	}
 	if (it.label != "" || it.value != "") && x < cardLeftHintEnd {
@@ -278,11 +287,8 @@ func (a *App) townTooltip(p image.Point) tooltipTarget {
 		if view.Returning {
 			return tooltipTarget{}
 		}
-		if i, ok := WorldMapRegionAt(view, p); ok {
-			m := view.Missions[i]
-			if m.Object >= 0 && m.Object < len(w.SiteHints) {
-				return tooltipTarget{tooltipText, fmt.Sprintf("site/%d", m.Object), tooltipLines(w.SiteHints[m.Object]), view.Font}
-			}
+		if o, ok := WorldMapRegionAt(view, p); ok && o >= 0 && o < len(w.SiteHints) {
+			return tooltipTarget{tooltipText, fmt.Sprintf("site/%d", o), tooltipLines(w.SiteHints[o]), view.Font}
 		}
 		return tooltipTarget{}
 	}

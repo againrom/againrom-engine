@@ -1837,7 +1837,7 @@ func (w *routeWitness) worldMap(d routeData) {
 			return fmt.Sprintf("card %d mission %d", i, v.Missions[i].Number), true
 		}
 		if i, ok := ui.WorldMapRegionAt(v, p); ok {
-			return fmt.Sprintf("site %d mission %d", i, v.Missions[i].Number), true
+			return fmt.Sprintf("site %d", i), true
 		}
 		return "", false
 	})

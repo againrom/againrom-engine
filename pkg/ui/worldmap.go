@@ -127,6 +127,8 @@ type WorldMapView struct {
 	Words         Words
 
 	Missions []WorldMapMission
+	// Sites are the map's places in the registry's order.
+	Sites []WorldMapSite
 	// Markers holds the cached markers of missions that have no scroll in
 	// Missions, such as a completed mission.
 	Markers  []WorldMapMarker
@@ -362,22 +364,23 @@ func WorldMapCardAt(v WorldMapView, p image.Point) (int, bool) {
 	return 0, false
 }
 
-// WorldMapRegionAt applies the registry's linear object-order rule. Missions
-// without a valid rectangle remain card-selectable but cannot win a map hit.
+// WorldMapSite is one place of the map: its registry object, its rectangle and
+// whether it answers the pointer.
+type WorldMapSite struct {
+	Object  int
+	Region  image.Rectangle
+	Answers bool
+}
+
+// WorldMapRegionAt is the object of the first site under p, and whether that
+// site answers (TOWN-040).
 func WorldMapRegionAt(v WorldMapView, p image.Point) (int, bool) {
-	best, object := -1, int(^uint(0)>>1)
-	for i, m := range v.Missions {
-		if !m.Enabled || m.Region.Empty() || !p.In(m.Region) {
-			continue
-		}
-		// Object keeps the registry's declared MapObject index. Equal object
-		// indices retain the live campaign order.
-		candidate := m.Object
-		if best < 0 || candidate < object {
-			best, object = i, candidate
+	for _, s := range v.Sites {
+		if p.In(s.Region) {
+			return s.Object, s.Answers
 		}
 	}
-	return best, best >= 0
+	return -1, false
 }
 
 var (

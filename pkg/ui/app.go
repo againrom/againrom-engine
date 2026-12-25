@@ -2758,7 +2758,7 @@ func (a *App) clickShop(c ShopControl) bool {
 	// The buttons, arrows and shelf tabs request the shop room's own sounds
 	// through the town screen (SHOP-SOUND-136..138).
 	switch c.Kind {
-	case ShopControlPickerPrev, ShopControlPickerNext, ShopControlCharacterMode:
+	case ShopControlPickerPrev, ShopControlPickerNext, ShopControlCharacterMode, ShopControlMenu:
 		a.playUISound(UISoundCampaignPanel)
 	}
 	return a.leavingShop(func() bool { return a.flow.clickShop(c) })

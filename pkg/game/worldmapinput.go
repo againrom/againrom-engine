@@ -57,10 +57,6 @@ func (s *worldMapState) hover(view func() ui.WorldMapView, p image.Point) {
 		s.hovered = i
 		return
 	}
-	if i, ok := ui.WorldMapRegionAt(v, p); ok {
-		s.hovered = i
-		return
-	}
 	s.hovered = -1
 }
 

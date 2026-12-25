@@ -142,17 +142,21 @@ func (f *fakeWorldMapTown) WorldMapClick(p image.Point) TownAction {
 func (f *fakeWorldMapTown) WorldMapTick() TownAction { f.ticks++; return TownAction{} }
 
 func TestWorldMapCardsHavePriorityAndRegionsUseObjectOrder(t *testing.T) {
-	v := WorldMapView{Missions: []WorldMapMission{
-		{Enabled: true, Object: 7, Region: image.Rect(0, 0, 640, 480)},
-		{Enabled: true, Object: 3, Region: image.Rect(20, 20, 80, 80)},
+	v := WorldMapView{Missions: []WorldMapMission{{Enabled: true}, {Enabled: true}}, Sites: []WorldMapSite{
+		{Object: 1, Region: image.Rect(20, 20, 40, 40)},
+		{Object: 3, Region: image.Rect(20, 20, 80, 80), Answers: true},
+		{Object: 7, Region: image.Rect(0, 0, 640, 480), Answers: true},
 	}}
 	card := WorldMapCardRect(0)
 	p := image.Pt((card.Min.X+card.Max.X)/2, (card.Min.Y+card.Max.Y)/2)
 	if got, ok := WorldMapCardAt(v, p); !ok || got != 0 {
 		t.Fatalf("mission card hit = (%d,%v), want (0,true)", got, ok)
 	}
-	if got, ok := WorldMapRegionAt(v, image.Pt(30, 30)); !ok || got != 1 {
-		t.Fatalf("overlapping registry regions hit = (%d,%v), want lower object index 1", got, ok)
+	if got, ok := WorldMapRegionAt(v, image.Pt(50, 50)); !ok || got != 3 {
+		t.Fatalf("overlapping registry regions hit = (%d,%v), want the first object 3", got, ok)
+	}
+	if got, ok := WorldMapRegionAt(v, image.Pt(30, 30)); ok {
+		t.Fatalf("a silent site let object %d under it answer", got)
 	}
 	if got, ok := WorldMapCardAt(v, image.Pt(630, 470)); ok || got != 0 {
 		t.Fatalf("outside cards = (%d,%v), want no hit", got, ok)

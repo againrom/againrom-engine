@@ -361,6 +361,7 @@ func (p *worldMapPage) WorldMapView() ui.WorldMapView {
 			}
 		}
 		if a.data != nil {
+			v.Sites = a.data.sites(t.worldSelectedOnce)
 			shown := make(map[int]bool, len(v.Missions))
 			for _, m := range v.Missions {
 				if m.Kind != placeTown {

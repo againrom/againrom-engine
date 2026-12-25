@@ -130,7 +130,7 @@ func (w *World) addingAt(i int, index uint32, act func()) {
 }
 
 // newPack gives actor i the index of a new container, the one an emptied body
-// is left with (ITEM-DEATH-012, R2-ENGINE-5075).
+// is left with (ITEM-DEATH-012, R2-ENGINE-5075), and script action 20 too.
 func (w *World) newPack(i int) {
 	e := &w.entities[i]
 	e.PackIndex = 0

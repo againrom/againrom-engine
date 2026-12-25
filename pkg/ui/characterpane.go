@@ -47,10 +47,7 @@ const (
 	CharacterPaneShop CharacterPaneSession = 2
 
 	// CharacterPaneShopInMission is `TOWN-352`'s own value for a shop opened
-	// during a mission: bits 0 and 1 together. This build has no such
-	// transition today (`pkg/game/shopview.go` builds one shop view and the
-	// town is its only entry), so the constant exists to be passed rather than
-	// to be guessed at when one is added.
+	// during a mission: bits 0 and 1 together.
 	CharacterPaneShopInMission CharacterPaneSession = 3
 )
 

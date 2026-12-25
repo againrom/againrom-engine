@@ -3,6 +3,7 @@ package game
 import (
 	"image"
 
+	"againrom/pkg/sim"
 	"againrom/pkg/town"
 	"againrom/pkg/ui"
 )
@@ -37,6 +38,9 @@ func (t *townScreen) heroPane(p *town.PaneSpec) (ui.TownCharacterView, *ui.SlotM
 	v.HasSubject = len(party) > 0
 	v.Statistics = t.townStats
 	v.FigurePane, v.StatsPane, v.CornerArt, v.Session = panes.Figure, panes.Stats, corners, ui.CharacterPaneShop
+	if t.visit != nil && t.visit.building.Class == sim.VisitShop {
+		v.Session = ui.CharacterPaneShopInMission
+	}
 	v.NoBook, v.BookOpen = !spec.Book, spec.Book && t.shopBook
 	v.Member, v.MemberCount = townPickerPosition(party, i)
 	if presentation == nil {

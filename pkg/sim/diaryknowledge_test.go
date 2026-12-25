@@ -52,6 +52,22 @@ func TestDiaryCountsAHeroKillWhenTheVictimDies(t *testing.T) {
 	}
 }
 
+// The kill of a computer's hero counts in that Player's own Diary.
+func TestDiaryCountsAComputerHeroKillForHisPlayer(t *testing.T) {
+	hero, body := diaryHero(1), diaryBody(2, 66, 1)
+	hero.Owner = 2
+	w := diaryWorld(t, map[uint16]DiaryUnit{2: {Row: 70, Face: 2}}, hero, body)
+	w.setCurrentPlayers(&currentPlayerState{Players: []SavedGroupPlayer{{ID: 11, Slot: SelfSlot}, {ID: 12, Slot: 2}}})
+	diaryKill(w, 2)
+	at := w.diaryOf(2)
+	if at < 0 || w.savedDiaries[at].Owner != (SavedDiaryOwner{PlayerID: 12}) || diaryCount(w.savedDiaries[at], 70) != 1 {
+		t.Fatalf("the Diaries are %+v, want one kill of row 70 in Player 12's", w.savedDiaries)
+	}
+	if d, _ := w.playerDiary(); len(d.Entries) != 0 {
+		t.Fatal("the local Player's Diary rose")
+	}
+}
+
 func TestDiaryIgnoresKillsTheWriterDoesNotAdmit(t *testing.T) {
 	cases := map[string]func(hero, body *Entity){
 		"killer owned by another slot": func(h, b *Entity) { h.Owner = 2 },

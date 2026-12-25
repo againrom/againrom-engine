@@ -189,6 +189,9 @@ func (v *Viewer) hoverMask(x, y int) (mask uint32, hit uint32, hasHit bool) {
 		case InspectionStructure:
 			if v.structureHoverHit(ref) {
 				mask |= hoverMaskStructure
+				if s, _ := v.structureState(ref); s.Hostile {
+					mask |= hoverMaskHostile
+				}
 				if v.usableStructure(ref) {
 					mask |= hoverMaskStructureCell
 				}

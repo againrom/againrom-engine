@@ -214,27 +214,39 @@ func TestInstantTwentyMergesIntoASackAlreadyThere(t *testing.T) {
 	}
 }
 
+// TestInstantTwentyLeavesASackForAnEmptyPack: check 14 sees the sack of a unit
+// that carries nothing, and the pack's insert index starts anew.
+func TestInstantTwentyLeavesASackForAnEmptyPack(t *testing.T) {
+	t.Parallel()
+
+	w := engWorld(t, engRel(t), engFighter(1, 2, 5, 5))
+	w.entities[0].PackIndex = 1
+	laNode(w, ScriptInstant{Op: ScriptInstantDropAll, Unit: 1, HasUnit: true})
+	if s := w.Sacks(); !w.sackAt(5, 5) || len(s) != 1 || len(s[0].Items) != 0 || s[0].Gold != 0 || w.packIndex(0) != 0 {
+		t.Fatalf("sacks %+v, pack index %d; want one empty sack at (5,5) and a new pack", s, w.packIndex(0))
+	}
+	var cold World
+	if err := cold.UnmarshalBinary(laForm(t, w)); err != nil || cold.Hash() != w.Hash() {
+		t.Fatalf("the empty sack does not survive the byte form: %v", err)
+	}
+}
+
 func TestInstantTwentyRefusesWhatItCannotDrop(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
 		name string
 		at   [2]int32
-		hold bool
 		in   ScriptInstant
 	}{
-		{"no reference", [2]int32{5, 5}, true, ScriptInstant{Op: ScriptInstantDropAll}},
-		{"a reference this world does not hold", [2]int32{5, 5}, true,
+		{"no reference", [2]int32{5, 5}, ScriptInstant{Op: ScriptInstantDropAll}},
+		{"a reference this world does not hold", [2]int32{5, 5},
 			ScriptInstant{Op: ScriptInstantDropAll, Unit: 77, HasUnit: true}},
-		{"a unit holding nothing", [2]int32{5, 5}, false,
-			ScriptInstant{Op: ScriptInstantDropAll, Unit: 1, HasUnit: true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			w := engWorld(t, engRel(t), engFighter(1, 2, tc.at[0], tc.at[1]))
-			if tc.hold {
-				w.carried[0] = []ItemStack{{ItemInstance: ItemInstance{Code: 0x111}, Count: 1}}
-			}
+			w.carried[0] = []ItemStack{{ItemInstance: ItemInstance{Code: 0x111}, Count: 1}}
 			before := laForm(t, w)
 			laNode(w, tc.in)
 			if after := laForm(t, w); !bytes.Equal(before, after) {

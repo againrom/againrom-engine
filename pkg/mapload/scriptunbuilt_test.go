@@ -135,11 +135,11 @@ func TestASlotNamingAnUnbuiltNodeRaisesSubscriptZerosMessage(t *testing.T) {
 	if got := byLatch[19]; !slices.Equal(got, []int32{1}) {
 		t.Errorf("T19 raises %v, want message 1", got)
 	}
-	if got := byLatch[5]; len(got) != 0 {
-		t.Errorf("T5 raises %v, want none: an id the map does not hold is not an unbuilt node", got)
+	if got := byLatch[5]; !slices.Equal(got, []int32{1}) {
+		t.Errorf("T5 raises %v, want message 1 for the id the map does not hold", got)
 	}
-	if len(rep.Raises) != 3 {
-		t.Errorf("raises %+v, want three", rep.Raises)
+	if len(rep.Raises) != 4 {
+		t.Errorf("raises %+v, want four", rep.Raises)
 	}
 }
 
@@ -147,8 +147,9 @@ func TestAResolvedRosterRaisesNoSubscriptZeroMessage(t *testing.T) {
 	refs := mapload.ScriptRefs{Hero: 9, HasHero: true, Companion: 10, HasCompanion: true,
 		Roles: map[uint32]sim.EntityID{10003: 11, 10005: 12}, Roster: true}
 	_, rep := compile(t, mission90Source(), refs)
-	if len(rep.OmittedActions) != 0 || len(rep.Raises) != 0 {
-		t.Errorf("omitted %v raises %+v, want every node built and no raise", rep.OmittedActions, rep.Raises)
+	// Only T5, which names an id the map does not hold, still reads subscript 0.
+	if len(rep.OmittedActions) != 0 || !slices.Equal(rep.Raises, []mapload.ScriptRaise{{Latch: 5, Event: 1}}) {
+		t.Errorf("omitted %v raises %+v, want every node built and T5's raise alone", rep.OmittedActions, rep.Raises)
 	}
 }
 

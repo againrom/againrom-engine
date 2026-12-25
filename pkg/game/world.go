@@ -5109,7 +5109,7 @@ func wallFireAmbientCells(effects []sim.CellEffect) []image.Point {
 }
 
 func (mw *mapWorld) structureDraws() []ui.MapStructure {
-	structures := mw.world.Structures()
+	structures, relations := mw.world.Structures(), mw.world.Relations()
 	out := mw.structureStateScratch[:0]
 	for _, s := range structures {
 		admit := interface{ Usable() bool }(s)
@@ -5119,9 +5119,11 @@ func (mw *mapWorld) structureDraws() []ui.MapStructure {
 		// The owner is the roster slot in the low word of the placement's
 		// +0x0e field; a structure bound to no placement has none.
 		placement, _ := mw.structurePlacement(s.ID)
+		owner := placement.Field0E & 0xffff
 		out = append(out, ui.MapStructure{ID: uint32(s.ID), Name: mw.structureName(s.ID), Health: s.Field42,
 			MaxHealth: s.MaxHealth, Cell: image.Pt(int(s.Col), int(s.Row)),
-			Kind: s.Kind, Owner: placement.Field0E & 0xffff, Size: image.Pt(int(s.Width), int(s.Height)), UseAdmission: admit})
+			Kind: s.Kind, Owner: owner, Size: image.Pt(int(s.Width), int(s.Height)),
+			Hostile: owner != 0 && relations.Hostile(mw.localSlot, owner), UseAdmission: admit})
 	}
 	mw.structureStateScratch = out
 	return out

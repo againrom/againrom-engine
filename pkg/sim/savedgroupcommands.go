@@ -480,7 +480,7 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 			w.cmdGroupAttack(in)
 		}
 		for _, g := range groups {
-			members, _ := w.savedLiving(g)
+			members, _ := w.savedMembers(g, true)
 			for _, i := range members {
 				e := w.entities[i]
 				o := w.ensureSavedOrder(i)
@@ -498,7 +498,7 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 		return
 	}
 	for _, g := range groups {
-		members, _ := w.savedLiving(g)
+		members, _ := w.savedMembers(g, true)
 		// The order keeps one byte per axis (TRIG-GROUPBOUNDS-136, R2-ENGINE-1314).
 		point := cell{x: byteAxis(in.Args[1], w.bounds.Width), y: byteAxis(in.Args[2], w.bounds.Height)}
 		switch order {
@@ -526,9 +526,9 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 			if order == 4 || order == 5 {
 				// The move setter writes every member's destination; a member
 				// Stone holds walks once it thaws.
-				on := w.savedOnMap(g)
-				w.walkAtStateOne(on)
-				w.issueSavedGroupDestination(g, on, cell{x, y})
+				all := w.savedAlive(g)
+				w.walkAtStateOne(all)
+				w.issueSavedGroupDestination(g, all, cell{x, y})
 			}
 		case subCommandPatrol:
 			setGroupWords(w, g, members, rowOrder, groupValues{order: orderNone})
@@ -548,11 +548,11 @@ func (w *World) walkAtStateOne(members []int) {
 	}
 }
 
-// savedOnMap is the Group's living members on the map, Stone-held or not.
-func (w *World) savedOnMap(g *SavedGroup) []int {
+// savedAlive is the Group's living members, off the map or Stone-held too.
+func (w *World) savedAlive(g *SavedGroup) []int {
 	var out []int
 	for _, m := range g.Members {
-		if i := indexOfEntity(w.entities, m.Entity); m.Bound && i >= 0 && w.entities[i].Alive() && !w.entities[i].OffMap {
+		if i := indexOfEntity(w.entities, m.Entity); m.Bound && i >= 0 && w.entities[i].Alive() {
 			out = append(out, i)
 		}
 	}
@@ -566,7 +566,7 @@ func (w *World) stopSavedGroupMembers(group uint32) []int {
 	}
 	var stopped []int
 	for _, g := range groups {
-		members, _ := w.savedLiving(g)
+		members, _ := w.savedMembers(g, true)
 		setGroupWords(w, g, members, rowOrder, groupValues{order: orderNone})
 		for _, i := range members {
 			w.clearOrder(i)

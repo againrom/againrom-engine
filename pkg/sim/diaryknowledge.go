@@ -137,14 +137,30 @@ func (w *World) PlayerDiaryEntries(player uint32) []SavedDiaryEntry {
 	return nil
 }
 
-// diaryOf is the index of the Diary player's kills go to, -1 without one: his
-// own in a session, else the local Player's.
+// diaryOf is the index of the Diary player's kills go to, -1 without one.
 func (w *World) diaryOf(player uint32) int {
-	owner := SavedDiaryOwner{Player: true}
-	if w.visits {
-		owner = SavedDiaryOwner{PlayerID: player}
+	owner, ok := w.diaryOwner(player)
+	if !ok {
+		return -1
 	}
 	return slices.IndexFunc(w.savedDiaries, func(d SavedDiary) bool { return d.Owner == owner })
+}
+
+// diaryOwner names player's Diary: his own in a session; else the local
+// Player's for a human slot, and a computer's by his Player identity.
+func (w *World) diaryOwner(player uint32) (SavedDiaryOwner, bool) {
+	switch {
+	case w.visits:
+		return SavedDiaryOwner{PlayerID: player}, true
+	case player == SelfSlot || w.HumanOwner(player):
+		return SavedDiaryOwner{Player: true}, true
+	}
+	players, _ := w.CurrentPlayers()
+	at := slices.IndexFunc(players, func(p SavedGroupPlayer) bool { return p.Slot == player })
+	if at < 0 {
+		return SavedDiaryOwner{}, false
+	}
+	return SavedDiaryOwner{PlayerID: players[at].ID}, true
 }
 
 // SetDiaryTypes installs the row of each creature type for a body no placement
@@ -274,7 +290,7 @@ func (w *World) knowledgeLevelOf(id EntityID) int {
 
 // recordDiaryKill is the Diary writer, run when body ti falls below zero and,
 // with torn, when it makes its death teardown; the rule counts one of the two.
-// A victim whose credited killer is a living hero-typed unit of a human player
+// A victim whose credited killer is a living hero-typed unit of any player
 // adds one to that player's count for its row. A Humanoid victim is
 // admitted only for rows up to 63 (UNIT-147). It takes no victim-owner gate.
 func (w *World) recordDiaryKill(ti int) {
@@ -288,7 +304,7 @@ func (w *World) recordDiaryKill(ti int) {
 	}
 	killer := w.entities[ci]
 	w.tallyKill(victim, killer)
-	if w.diary.rows <= 0 || !InPersistBand(killer.TypeID) || killer.Dead() || !w.HumanOwner(killer.Owner) {
+	if w.diary.rows <= 0 || !InPersistBand(killer.TypeID) || killer.Dead() {
 		return
 	}
 	u, ok := w.diaryUnitOf(victim)
@@ -298,6 +314,9 @@ func (w *World) recordDiaryKill(ti int) {
 	}
 	if !diaryBodies[w.game.diary].counts(victim, u, row) {
 		return
+	}
+	if owner, ok := w.diaryOwner(killer.Owner); ok && !w.visits {
+		w.constructDiary(owner)
 	}
 	w.addDiaryKill(killer.Owner, row)
 }

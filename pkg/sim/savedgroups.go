@@ -435,7 +435,11 @@ func (w *World) walkAllMembers(g *SavedGroup, dispatch func(int)) {
 	}
 }
 
-func (w *World) savedLiving(g *SavedGroup) ([]int, bool) {
+func (w *World) savedLiving(g *SavedGroup) ([]int, bool) { return w.savedMembers(g, false) }
+
+// savedMembers with offMap also names the members off the map, whom a script
+// order reaches (TRIG-GRPARM-047).
+func (w *World) savedMembers(g *SavedGroup, offMap bool) ([]int, bool) {
 	var out []int
 	for _, m := range g.Members {
 		if !m.Bound {
@@ -445,7 +449,7 @@ func (w *World) savedLiving(g *SavedGroup) ([]int, bool) {
 		if i < 0 {
 			return nil, false
 		}
-		if w.entities[i].Alive() && !w.entities[i].OffMap && !w.stoneCursed(i) {
+		if w.entities[i].Alive() && (offMap || !w.entities[i].OffMap) && !w.stoneCursed(i) {
 			out = append(out, i)
 		}
 	}

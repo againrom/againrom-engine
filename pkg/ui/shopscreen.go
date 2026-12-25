@@ -453,6 +453,9 @@ const (
 	ShopControlDoll
 	ShopControlPackLeft
 	ShopControlPackRight
+	// ShopControlMenu is the undrawn menu corner of a shop on a map: a click
+	// sounds and opens nothing (TOWN-355, MENU-ESC-010).
+	ShopControlMenu
 )
 
 // ShopControl is one control, named by its family and its index within it.
@@ -530,6 +533,9 @@ func (l *ShopLayout) controls(pane TownCharacterView) controlSet[ShopControl] {
 		s.add(ShopControl{Kind: ShopControlCharacterMode}, CharacterPaneCornerRect(r, CharacterPaneMode), false)
 		if l.Book && !pane.NoBook && CharacterPaneCornerLive(false, CharacterPaneShop, CharacterPaneBook) {
 			s.add(ShopControl{Kind: ShopControlBook}, CharacterPaneCornerRect(r, CharacterPaneBook), false)
+		}
+		if CharacterPaneCornerLive(false, pane.paneSession(), CharacterPaneMenu) {
+			s.add(ShopControl{Kind: ShopControlMenu}, CharacterPaneCornerRect(r, CharacterPaneMenu), false)
 		}
 	}
 	s.add(ShopControl{Kind: ShopControlMerchant}, l.Merchant, false)

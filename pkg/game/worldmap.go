@@ -97,6 +97,37 @@ func ReadGlobalMap(r *reg.Reg) (*globalMapData, error) {
 	return out, nil
 }
 
+// sites are the registry's places. One with a picture answers once a mission
+// chosen there has its marker (TOWN-040, TOWN-123).
+func (d *globalMapData) sites(chosen map[int]bool) []ui.WorldMapSite {
+	marked := map[int]bool{}
+	for mission, on := range chosen {
+		if object, _, state := d.missionObject(mission, -1); on && state == missionValid {
+			marked[object] = true
+		}
+	}
+	var out []ui.WorldMapSite
+	for i, o := range d.Objects {
+		if o.Valid {
+			out = append(out, ui.WorldMapSite{Object: i, Region: o.Region, Answers: marked[i] || !markerPictureNamed(o.Picture)})
+		}
+	}
+	return out
+}
+
+// missionSites are the places of the enabled missions, for a map without a
+// registry history.
+func missionSites(missions []ui.WorldMapMission) []ui.WorldMapSite {
+	var out []ui.WorldMapSite
+	for _, m := range missions {
+		if m.Enabled && !m.Region.Empty() {
+			out = append(out, ui.WorldMapSite{Object: m.Object, Region: m.Region, Answers: true})
+		}
+	}
+	slices.SortStableFunc(out, func(a, b ui.WorldMapSite) int { return a.Object - b.Object })
+	return out
+}
+
 type worldMapAssets struct {
 	// desc is the map's description; nil only for assets a test builds.
 	desc *WorldMapDescription

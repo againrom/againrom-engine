@@ -49,9 +49,8 @@ type OriginalSession struct {
 // before it commits any front-end state; ImportOriginalSession repeats the same
 // validation at the mutation boundary rather than trusting its caller.
 //
-// Registers, RawHead and RawMid have no check here BY DESIGN: they are fixed
-// arrays, so there is no length to police, and every signed int32 or byte
-// pattern is a value the original file can legitimately hold.
+// Registers, latches, RawHead and RawMid have no value check: the original
+// file can hold every int32 or byte pattern.
 func ValidateOriginalSession(s OriginalSession) error {
 	if !s.HasClock && s.Clock != (SessionClock{}) {
 		return fmt.Errorf("sim: absent original session clock carries state")
@@ -66,11 +65,6 @@ func ValidateOriginalSession(s OriginalSession) error {
 	if len(s.TriggerLatches) != scriptLatches {
 		return fmt.Errorf("sim: original session carries %d trigger latch byte(s), want %d",
 			len(s.TriggerLatches), scriptLatches)
-	}
-	for i, v := range s.TriggerLatches {
-		if v != 0 && v != 1 {
-			return fmt.Errorf("sim: original session trigger latch %d is %d, want 0 or 1", i, v)
-		}
 	}
 	if _, err := NewRelations(s.Diplomacy); err != nil || len(s.Diplomacy) == 0 {
 		return fmt.Errorf("sim: original session carries %d diplomacy byte(s), which is no game's square",
@@ -108,7 +102,11 @@ func (w *World) ImportOriginalSession(s OriginalSession) error {
 			len(s.WideRegisters), len(w.scriptVars))
 	}
 	var latches [scriptLatches]byte
-	copy(latches[:], s.TriggerLatches)
+	for i, v := range s.TriggerLatches {
+		if v != 0 { // any byte but 0 is a fired trigger (TRIG-FIRE-007)
+			latches[i] = 1
+		}
+	}
 	relations, err := NewRelations(s.Diplomacy)
 	if err != nil {
 		return err

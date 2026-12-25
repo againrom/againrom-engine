@@ -176,8 +176,17 @@ func (w *World) dropSavedCarried(i, index int, x, y int32, whole bool) bool {
 	return w.savedMutationValid()
 }
 
-func (w *World) dropSavedPack(i int, gold uint32) bool {
-	return w.dropSavedPackAt(i, gold, w.entities[i].X, w.entities[i].Y)
+// dropSavedPack is script action 20's drop at the actor's feet; an empty pack
+// leaves its sack too (TRIG-DROPALL-024).
+func (w *World) dropSavedPack(i int) bool {
+	x, y, index := w.entities[i].X, w.entities[i].Y, w.packIndex(i)
+	if !w.dropSavedPackAt(i, 0, x, y) {
+		return false
+	}
+	if w.savedGroundIndex(x, y) < 0 {
+		w.pourPack(x, y, 0, nil, index)
+	}
+	return true
 }
 
 // A newly created Sack adopts the whole source container's ordered objects.

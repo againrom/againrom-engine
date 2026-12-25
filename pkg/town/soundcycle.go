@@ -2,6 +2,7 @@ package town
 
 import (
 	"image"
+	"slices"
 	"time"
 )
 
@@ -15,7 +16,7 @@ type SoundCycle struct {
 	last            time.Time
 	delay, hold     time.Duration
 	opened, running bool
-	// due drops the wait; turning is a column on its way to an endpoint.
+	// due drops the wait; turning is a column between its endpoints.
 	due, turning bool
 }
 
@@ -43,7 +44,7 @@ func (c *SoundCycle) phase(s *Scene, phase, name string, now time.Time) {
 		return
 	}
 	column := s.byName[c.spec.Column].(*Target)
-	if column.Ready && column.Frame != column.Goal {
+	if column.Ready && column.Frame != column.Goal && !slices.Contains(column.spec.Endpoints, column.Frame) {
 		if !c.turning {
 			c.turning = true
 			c.silence(s)

@@ -177,7 +177,6 @@ func TestOriginalSessionImportIsTransactional(t *testing.T) {
 	}{
 		{"short latches", func(s *OriginalSession) { s.TriggerLatches = s.TriggerLatches[:999] }, "999 trigger latch"},
 		{"long latches", func(s *OriginalSession) { s.TriggerLatches = append(s.TriggerLatches, 0) }, "1001 trigger latch"},
-		{"invalid latch", func(s *OriginalSession) { s.TriggerLatches[999] = 2 }, "latch 999 is 2"},
 		{"short diplomacy", func(s *OriginalSession) { s.Diplomacy = s.Diplomacy[:2499] }, "2499 diplomacy"},
 		{"long diplomacy", func(s *OriginalSession) { s.Diplomacy = append(s.Diplomacy, 0) }, "2501 diplomacy"},
 	}
@@ -217,9 +216,14 @@ func TestValidateOriginalSessionMatchesTheImportBoundary(t *testing.T) {
 	if err := ValidateOriginalSession(valid); err != nil {
 		t.Fatalf("valid session: %v", err)
 	}
+	// A latch byte other than 0 and 1 is a fired trigger.
 	valid.TriggerLatches[4] = 9
-	if err := ValidateOriginalSession(valid); err == nil {
-		t.Fatal("ValidateOriginalSession accepted a latch the byte form refuses")
+	w := originalSessionWorld(t)
+	if err := w.ImportOriginalSession(valid); err != nil || !w.ScriptLatched(4) || w.ScriptLatched(5) {
+		t.Fatalf("latch 9: %v, fired %v", err, w.ScriptLatched(4))
+	}
+	if err := new(World).UnmarshalBinary(mustMarshal(t, w)); err != nil {
+		t.Fatalf("the byte form refuses the imported latch: %v", err)
 	}
 	var nilWorld *World
 	if err := nilWorld.ImportOriginalSession(originalSessionFixture()); err == nil {
