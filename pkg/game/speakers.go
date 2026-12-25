@@ -257,6 +257,7 @@ func (mw *mapWorld) SpeakerFace(speaker int) (*image.RGBA, image.Rectangle, bool
 			alive:  mw.entityAlive,
 			key:    mw.speakerKey,
 			place:  mw.entryPlaces(),
+			named:  mw.messageNames,
 			worn:   mw.equipmentOf,
 			drawn:  mw.drawnFigure,
 			hero:   hero,

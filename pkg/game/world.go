@@ -925,6 +925,8 @@ type missionNotices struct {
 	part            int
 	tips            int
 	pendingMessages []int32
+	// named are the units the open message's trigger names (messageUnits).
+	named map[uint32]bool
 	// turn is who answers the dialogues of a network game; loose is where a
 	// multiplayer map lies, its dialogues beside it.
 	turn            dialogueTurn
@@ -2071,6 +2073,7 @@ func (mw *mapWorld) refuseWin() {
 func (mw *mapWorld) openDialogue(event int) bool {
 	m := mw.mission
 	m.turn.open = sim.RaisedDialogue{}
+	m.named = m.state.messageUnits(int32(event))
 	if idx, ok := mapload.InteractiveIndex(int32(event)); ok {
 		return mw.openInteractive(idx)
 	}

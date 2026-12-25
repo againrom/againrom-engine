@@ -332,6 +332,9 @@ type speakerWorld struct {
 	key func(sim.EntityID) uint32
 	// place is where a unit stands in the order the units entered the map.
 	place map[sim.EntityID]int
+	// named reports a unit the trigger of the open message names; nil names
+	// none.
+	named func(sim.EntityID) bool
 	// drawn is the figure a unit is drawn in now, given its own.
 	drawn func(sim.EntityID, figureID) figureID
 	// units are the units of the map a mod's record can be bound to.
@@ -350,6 +353,7 @@ func newSpeakerCast(party []mapload.PartyMember, w *speakerWorld) speakerCast {
 	if w != nil {
 		c.mapOrder = true
 		c.actors, c.alive, c.key, c.place, c.worn, c.drawn, c.units, c.picture = w.actors, w.alive, w.key, w.place, w.worn, w.drawn, w.units, w.picture
+		c.named = w.named
 		if w.hero.Absent {
 			c.playerDir, c.hasPlayer = w.hero.Dir, true
 			// The party leaves the player's character out, so no live actor is
@@ -385,11 +389,12 @@ type speakerCast struct {
 	alive func(sim.EntityID) bool
 
 	// mapOrder marks a world's cast: the candidates are met in the order of
-	// the original's live-actor map (DLG-ORDER-085, speakerBefore). key is
-	// speakerWorld's.
+	// the original's live-actor map (DLG-ORDER-085, speakerBefore). key and
+	// named are speakerWorld's.
 	mapOrder bool
 	key      func(sim.EntityID) uint32
 	place    map[sim.EntityID]int
+	named    func(sim.EntityID) bool
 
 	// worn is what the world says a candidate is wearing right now.
 	worn func(sim.EntityID) data.Equipment
@@ -443,18 +448,40 @@ func (c speakerCast) actor(id sim.EntityID) (speakerActor, bool) {
 // NO LIVENESS TEST IS NO WORLD. A cast that cannot say whether a candidate is
 // alive is not holding a world, and it resolves nobody rather than admitting a
 // candidate it cannot gate.
+//
+// Every person passes a hire's record (mercenaryRecord), so the first of the list
+// answers it: a placement of the map before the party (DIV-7586).
 func (c speakerCast) resolve(rec data.NPCFace) (speakerActor, bool) {
 	if c.alive == nil {
 		return speakerActor{}, false
 	}
 	var first speakerActor
-	found := false
+	found, ordered := false, c.mapOrder && !mercenaryRecord(rec)
 	for _, a := range c.actors {
-		if !a.creature && c.alive(a.id) && c.matches(rec, a) && (!found || c.mapOrder && c.before(a.id, first.id)) {
+		if !a.creature && c.alive(a.id) && c.matches(rec, a) && (!found || ordered && c.meets(a.id, first.id)) {
 			first, found = a, true
 		}
 	}
 	return first, found
+}
+
+// meets reports whether unit a answers a line before unit b when both pass
+// its record: a unit the message's own trigger names comes first (DIV-7587),
+// then the original's order.
+func (c speakerCast) meets(a, b sim.EntityID) bool {
+	if c.named != nil {
+		if na, nb := c.named(a), c.named(b); na != nb {
+			return na
+		}
+	}
+	return c.before(a, b)
+}
+
+// mercenaryRecord is the record of a mercenary kind: it states `Platoon` and no term
+// of a person. The original compares its number with a hire's type
+// (TAVERN-066).
+func mercenaryRecord(rec data.NPCFace) bool {
+	return rec.Tokens == data.NPCTokens(data.NPCTokenPlatoon)
 }
 
 // before reports whether the original's lookup meets unit a before unit b, each

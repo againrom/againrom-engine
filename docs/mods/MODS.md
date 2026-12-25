@@ -4272,6 +4272,21 @@ top, past every number held by this mod's file, by the records the editor has lo
 one number by accident. A mod that names a number by hand keeps the merge rule above: the number is
 one record and `load-after` decides which mod's record stands.
 
+### Which person speaks a line
+
+To name one person of the map for certain, bind a number to his unit: 10000 to 19999 in the map itself
+("Speakers inside the map"; the editor's speaker pick writes it) or 20000 and up in `data/speakers.toml`.
+Such a line shows that unit whatever else stands on the map. The game's own numbers describe a person
+and do not name one:
+
+- `npc=21` is the hero; `npc=22` to `npc=26` are the companions of the first game.
+- A number with a face (`npc=44`, `npc=67`) is anybody alive with that face. Of several, the one a
+  condition of the message's trigger names speaks, else the first in the original's order, which
+  changes when units are added to the map.
+- `npc=1` and `npc=2` are the catapult and the ballista and show their picture. `npc=3` to `npc=15` are
+  kinds of hired soldiers and name nobody on a map: the first living person of the map speaks. Do
+  not use them for a person.
+
 ## Dolls
 
 `data/dolls.toml` holds a mod's own paper dolls, the bare figure the inventory and character screens

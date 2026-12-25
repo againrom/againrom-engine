@@ -1,10 +1,13 @@
 package game
 
 import (
+	"slices"
+
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapload"
 	"againrom/pkg/namefold"
+	"againrom/pkg/scriptprofile"
 	"againrom/pkg/sim"
 )
 
@@ -95,6 +98,56 @@ func newSpeakerUnits(here speakerMap, m *alm.Map, t *mapload.Table, held func(ui
 		}
 	}
 	return out
+}
+
+// messageUnits are the script numbers of the units the conditions name in the
+// triggers that send message event: whom the message is about.
+func (ms *Mission) messageUnits(event int32) map[uint32]bool {
+	if ms == nil || ms.Map == nil {
+		return nil
+	}
+	s, err := ms.Map.Script()
+	if err != nil {
+		return nil
+	}
+	sends := map[uint32]bool{}
+	for _, a := range s.Actions {
+		if !scriptprofile.SendsMessage(a.Opcode) {
+			continue
+		}
+		at := int32(a.Value[0])
+		if s.Extended && scriptprofile.InteractiveDialogue(a.Opcode, int32(a.Value[1])) {
+			at = mapload.InteractiveEvent(slices.Index(ms.Dialogues, a.Label))
+		}
+		sends[a.ID] = at == event
+	}
+	conditions := make(map[uint32]alm.ScriptNode, len(s.Conditions))
+	for _, c := range s.Conditions {
+		conditions[c.ID] = c
+	}
+	named := map[uint32]bool{}
+	for _, t := range s.Triggers {
+		if !slices.ContainsFunc(t.Acts, func(id uint32) bool { return id != 0 && sends[id] }) {
+			continue
+		}
+		for _, id := range slices.Concat(t.Left, t.Right) {
+			for i, v := range conditions[id].Value {
+				if id != 0 && v != 0 && conditions[id].Type[i] == mapload.ScriptUnit {
+					named[v] = true
+				}
+			}
+		}
+	}
+	return named
+}
+
+// messageNames reports whether the trigger of the open message names unit id.
+func (mw *mapWorld) messageNames(id sim.EntityID) bool {
+	if mw.mission == nil || len(mw.mission.named) == 0 {
+		return false
+	}
+	e, ok := mw.world.Entity(id)
+	return ok && e.MapUnitID != 0 && mw.mission.named[uint32(e.MapUnitID)]
 }
 
 // authoredMap is the mission's map with every placement its mod states, so a

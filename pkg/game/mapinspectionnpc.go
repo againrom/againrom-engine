@@ -229,8 +229,8 @@ func (s *mapInspectionEdits) npcPortraits(choices []ui.InspectionChoice) map[int
 
 // UnitSpeaker is the speaker that shows placement unit at mission start. A
 // person takes its own NPC record when that record resolves to it, else the
-// lowest speaker that resolves to it, and no record the player's hero answers
-// before it (heroAnswers). A creature takes its Units row's number, else the
+// lowest speaker that resolves to it, no hire's record and no record the
+// player's hero answers before it (heroAnswers). A creature takes its Units row's number, else the
 // lowest speaker whose picture is the one its info window shows. When no speaker shows the
 // unit, the miss says why.
 func (s *mapInspectionEdits) UnitSpeaker(unit int) (int64, ui.SpeakerMiss) {
@@ -275,7 +275,7 @@ func (s *mapInspectionEdits) unitSpeaker(unit int) (int64, ui.SpeakerMiss) {
 	}
 	shows := func(id int64) bool {
 		rec, ok := sp.records[int32(id)]
-		if !ok || sp.heroAnswers(rec, sim.EntityID(unit)) {
+		if !ok || mercenaryRecord(rec) || sp.heroAnswers(rec, sim.EntityID(unit)) {
 			return false
 		}
 		a, ok := sp.cast.resolveNPC(int32(id), rec)
@@ -324,7 +324,7 @@ func (s *mapInspectionEdits) personMiss(sp *editorSpeakers, unit int, ids []int6
 	best, terms := int64(-1), -1
 	for _, id := range ids {
 		rec, ok := sp.records[int32(id)]
-		if !ok || !sp.cast.matches(rec, actor) {
+		if !ok || mercenaryRecord(rec) || !sp.cast.matches(rec, actor) {
 			continue
 		}
 		if n := bits.OnesCount32(uint32(rec.Tokens)); n > terms {

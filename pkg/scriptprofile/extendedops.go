@@ -35,6 +35,9 @@ const (
 // interactive dialogue runs only on the extended record.
 const messageOp = 2
 
+// SendsMessage reports whether instant id is the message action.
+func SendsMessage(id uint32) bool { return id == messageOp }
+
 // OpID is one opcode of an operation, a check (Condition) or an instant.
 type OpID struct {
 	Condition bool

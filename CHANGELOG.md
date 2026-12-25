@@ -20,6 +20,15 @@ The newest three releases stand here. Older ones are kept word for word in
 
 ## Unreleased
 
+### For players
+
+- [ROM1] In a mod's mission the guard or the huntress who stops your hero speaks with his or her own face again. Since 0.179 the hero's own face could stand beside their words.
+- [BASE] When several people of a map share the face a talk line names, the one the talk is about now speaks. Before, another in other clothes could be shown.
+
+### For map makers and modders
+
+- [BASE] Clicking a person in the map editor to make him a line's speaker no longer writes a hired soldier's number, which names nobody on the map. The guide now says how to name one person for certain.
+
 ## 0.180.0
 
 ### For players
