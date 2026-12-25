@@ -217,7 +217,8 @@ type UnitTail struct {
 	// constructor's draw, else 1 plus a direction clockwise from north.
 	Speed, Facing, Sight uint8 // +0x30, +0x33, +0x34
 	// HealthMax is Againrom's maximum health at +0x28, which every shipped
-	// record holds at 0 (ALM-TAILVER-084); 0 keeps the derived maximum.
+	// record holds at 0 (ALM-TAILVER-084), or the second game's own at +0x26
+	// (R2-ENGINE-2153); 0 keeps the derived maximum.
 	// ManaMax is Againrom's maximum mana at +0x26, which every shipped
 	// record holds at 0xFFFF (ALM-TAILU16-082); a word that is not above 0
 	// keeps the derived maximum and reads as 0.

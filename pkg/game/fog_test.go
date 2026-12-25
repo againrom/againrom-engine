@@ -2,6 +2,7 @@ package game
 
 import (
 	"bytes"
+	"image"
 	"testing"
 
 	"againrom/pkg/render/terrain"
@@ -237,6 +238,26 @@ func TestFogProjectKeepsLitWithoutExplored(t *testing.T) {
 	want := []byte{ui.FogVisible, ui.FogLit, ui.FogExplored, ui.FogUnseen}
 	if !bytes.Equal(got, want) {
 		t.Fatalf("project = %v, want %v", got, want)
+	}
+}
+
+// A body without sight keeps the cell it last lit, so the ground is uncovered
+// at once when its sight comes back there (R2-ENGINE-4396, TERR-FOG-268).
+func TestABodyWithoutSightKeepsItsLastStampedCell(t *testing.T) {
+	stamp := func(scan uint8) *mapWorld {
+		w := fogTestWorld(t, []sim.Entity{{ID: 1, X: 22, Y: 22, HP: 10, MaxHP: 10, Owner: sim.SelfSlot, TokenSize: 1, ScanRange: scan}})
+		mw := newMapWorld(w, nil, nil, fogTestViewer(t))
+		mw.fog = newFogPlane(mw.fog.cols, mw.fog.rows)
+		sim.Step(w, nil)
+		mw.stamped[1] = image.Pt(20, 22)
+		mw.stampMoved()
+		return mw
+	}
+	if mw := stamp(0); mw.stamped[1] != image.Pt(20, 22) {
+		t.Errorf("a blind body recorded %v as lit", mw.stamped[1])
+	}
+	if mw := stamp(6); mw.stamped[1] != image.Pt(22, 22) || mw.fog.explored[22*45+22] == 0 {
+		t.Errorf("a seeing body recorded %v and lit %d", mw.stamped[1], mw.fog.explored[22*45+22])
 	}
 }
 

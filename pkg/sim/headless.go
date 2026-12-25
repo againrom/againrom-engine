@@ -70,10 +70,11 @@ func (w *World) HeadlessPlace(id EntityID, x, y int32) error {
 		return fmt.Errorf("sim: HeadlessPlace names off-map entity %d", id)
 	}
 	w.takeOffMap(i)
-	if w.placeNear(i, x, y) {
+	// One search in both games, so a witness names its cell without a band.
+	if w.position(i, x, y, placeRadius, placeSearch{}) {
 		return nil
 	}
-	w.returnToMap(i)
+	w.returnBy(i, placeSearch{})
 	return fmt.Errorf("sim: HeadlessPlace found no cell near (%d,%d) that fits entity %d", x, y, id)
 }
 

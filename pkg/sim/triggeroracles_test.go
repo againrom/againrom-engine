@@ -130,6 +130,35 @@ func toPresence17(t *testing.T) {
 	}
 }
 
+// A script's placement draws x then y in the first game and y then x in the
+// second, which also keeps the upper rows of a session map free
+// (TRIG-RETURN-042, R2-ENGINE-1744, R2-ENGINE-2636).
+func TestAScriptPlacesAUnitByItsGamesSearch(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		w := asWorld(t, second, asFighter(1, SelfSlot, 30, 30), asFighter(2, SelfSlot, 10, 20), asFighter(3, SelfSlot, 40, 11))
+		var a, b int32
+		for a == b {
+			w.rng.state++
+			draws := w.rng
+			a, b = draws.uniform(placeRadius), draws.uniform(placeRadius)
+		}
+		laNode(w, ScriptInstant{Op: ScriptInstantSwapOnMap, Unit: 1, HasUnit: true, Unit2: 2, HasUnit2: true})
+		want := cell{29 + a, 29 + b}
+		if second {
+			want = cell{29 + b, 29 + a}
+		}
+		if e := w.entities[1]; e.OffMap || e.X != want.x || e.Y != want.y {
+			t.Errorf("the swap put the unit at (%d,%d) off the map %v, want %+v", e.X, e.Y, e.OffMap, want)
+		}
+		w.visits = true
+		laNode(w, ScriptInstant{Op: ScriptInstantTakeOffMap, Unit: 3, HasUnit: true})
+		laNode(w, ScriptInstant{Op: ScriptInstantReturnToMap, Unit: 3, HasUnit: true})
+		if e := w.entities[2]; e.OffMap || (e.Y >= 12) != second {
+			t.Errorf("the return put the unit on row %d, off the map %v", e.Y, e.OffMap)
+		}
+	})
+}
+
 func toPresence18(t *testing.T) {
 	w := toWorld(t, toUnit(1, 3, 3, 4), toUnit(2, 10, 10, 4), toUnit(3, 20, 20, 9))
 	before := toSnapshot(w)

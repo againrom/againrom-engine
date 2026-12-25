@@ -1467,8 +1467,11 @@ const (
 	heldRecordsWalk
 )
 
+// readyForTeardown reports a fallen body whose countdown is out and which the
+// next pass tears down: at -10 or below, or at any health off the ground.
 func (e *Entity) readyForTeardown() bool {
-	return !e.CorpseRemoved() && e.Decay == DecayFallen && e.Dwell == 0 && !e.OrdinaryTargetable()
+	return !e.CorpseRemoved() && e.Decay == DecayFallen && e.Dwell == 0 && !e.Alive() &&
+		(e.Domain != DomainGround || !e.OrdinaryTargetable())
 }
 
 // ReachedTeardown models the death store after the fall timer, even if

@@ -246,8 +246,8 @@ func (r *Relations) changeRelation(from, to uint32, p2 int32) {
 }
 
 // setBits writes the bits of mask at [from][to] from v and keeps the cell's
-// other bits: the Diplomacy Settings window's write. A cell it would leave
-// unchanged is not written, so an empty relation stays empty.
+// other bits; the Diplomacy Settings window names all eight. A cell it would
+// leave unchanged is not written, so an empty relation stays empty.
 func (r *Relations) setBits(from, to uint32, mask, v byte) {
 	i, ok := r.relationIndex(from, to)
 	if !ok || r.Byte(from, to)&mask == v&mask {

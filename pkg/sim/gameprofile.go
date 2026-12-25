@@ -109,9 +109,13 @@ type gameProfile struct {
 	// normalisation (DIV-3310) and no stop when the victim leaves.
 	nativeTargetOrders bool
 	buildings          buildingKinds
-	// sessionLeave: the positioning row of a session map, for a Shop or Inn
-	// leave and the row bound of a seat; the zero row is the return's search.
+	// sessionLeave: the game's positioning row, for a script's return and
+	// swap (TRIG-RETURN-042, R2-ENGINE-2636), a Shop or Inn leave of a session
+	// map and the row bound of a seat.
 	sessionLeave placeSearch
+	// signedMapIDs: check 9 answers the target's map id with its sign
+	// (R2-ENGINE-1326, R2-ENGINE-4151).
+	signedMapIDs bool
 
 	// blowRelation: reverse-hostility gate on area blows (blowRelationRules).
 	blowRelation blowRelationRule
@@ -342,6 +346,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				nativeTargetOrders:         false,
 				buildings:                  firstGameBuildings,
 				sessionLeave:               placeSearch{},
+				signedMapIDs:               false,
 				blowRelation:               blowRelationBoth,
 				bookWalkNoFallback:         false,
 				retreatMode:                retreatModeUniform,
@@ -419,6 +424,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				nativeTargetOrders:         true,
 				buildings:                  secondGameBuildings,
 				sessionLeave:               secondGameSearch,
+				signedMapIDs:               true,
 				blowRelation:               blowRelationAreaGated,
 				bookWalkNoFallback:         true,
 				retreatMode:                retreatModeByClass,

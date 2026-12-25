@@ -113,8 +113,9 @@ func (mw *mapWorld) offerReturn() {
 // settleHeroFall is the fall of the session's hero: health of zero or below
 // is death, and a body above -10 is taken to -10 at once so the return is
 // offered without the wait. The fall rule runs once after the body is torn
-// down, which leaving, his player's removal, does at once. The first outcome pass, one in sixteen ticks, that finds him down marks
-// the death and a later one takes Space's request (R2-ENGINE-3734).
+// down, which leaving, his player's removal, does at once. The first outcome
+// pass, one in sixteen ticks, that finds him down marks the death and a later
+// one takes Space's request (R2-ENGINE-3734).
 func (mw *mapWorld) settleHeroFall(leaving bool) {
 	m := mw.mission
 	if m == nil || mw.world == nil {
@@ -146,7 +147,7 @@ func (mw *mapWorld) settleHeroFall(leaving bool) {
 			}
 		}
 	}
-	switch pass := mw.world.Tick()%16 == 14; {
+	switch pass := mw.world.OutcomePass(); {
 	case !down:
 		m.fellWritten, m.fallMarked, m.returnAsked = false, false, false
 	case pass && !m.fallMarked:

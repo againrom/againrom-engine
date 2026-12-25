@@ -5,6 +5,40 @@ import (
 	"testing"
 )
 
+// A member who lies unconscious is on its lists: its worth sets a raid's
+// price, and it counts among the units a summons quest asks for
+// (R2-ENGINE-3850, R2-ENGINE-3852, R2-ENGINE-1696).
+func TestInnCountsAnUnconsciousMember(t *testing.T) {
+	unit := func(id EntityID, owner, group uint32, x, class, value int32) Entity {
+		return Entity{ID: id, Owner: owner, X: x, Y: 3, HP: 40, MaxHP: 40, Group: group, Class: class, TypeID: class, XPValue: value}
+	}
+	ents := []Entity{unit(1, SelfSlot, 0, 2, 0, 0), unit(5, 4, 2, 10, 0x41, 100), unit(6, 4, 2, 11, 0x41, 500),
+		unit(7, SelfSlot, 0, 3, 0x52, 0), unit(8, SelfSlot, 0, 4, 0x52, 0), unit(9, SelfSlot, 0, 5, 0x52, 0)}
+	ents[0].MainSkill = 1
+	var relations Relations
+	relations.Set(SelfSlot, 4, relationHostile)
+	w, err := NewStructuredWorld(7, Bounds{Width: 20, Height: 20}, ModeCanonical, Terrain{}, ents, secondGameScript(t, nil, nil, nil), relations, nil, nil, nil, GhostTemplate{},
+		[]Structure{{ID: 0, Kind: 67, Col: 2, Row: 2, Width: 1, Height: 1, Owner: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	InnMap{Sites: []InnSite{{Structure: 0, Key: 7, Col: 2, Row: 2}}, Raiders: []uint32{2}}.Bind(w)
+	w.SetMainHeroes([]EntityID{1})
+	w.SetBuildingVisits(true, nil)
+	for _, i := range []int{2, 5} {
+		w.entities[i].HP, w.entities[i].Decay, w.entities[i].Dwell = -3, DecayFallen, 50
+	}
+	enterQuestInn(t, w, BuildingVisit{Entity: 1, Class: VisitInn, Structure: 0}, 0)
+	if at := slices.IndexFunc(w.inn.InnQuests, func(q InnQuest) bool { return q.Kind == innRaid }); at < 0 || w.inn.InnQuests[at].Reward != 6*500 {
+		t.Fatalf("offers %+v, want the raid at 6 times the fallen member's 500", w.inn.InnQuests)
+	}
+	w.inn.InnQuests = []InnQuest{{Kind: innZombies, State: innActive, Owner: SelfSlot, Giver: 7, Target: 7, Count: 3}}
+	w.checkInnPosts()
+	if q := w.inn.InnQuests[0]; q.State != innFinished || q.Reward != 120*120/5 || w.entities[3].HP != -50 || w.entities[5].HP != -50 {
+		t.Fatalf("quest %+v, health %d and %d, want finished with three counted and taken", q, w.entities[3].HP, w.entities[5].HP)
+	}
+}
+
 // The whole group of an intercept's unit comes to the Inn from beyond every
 // human's cover, in both games, and a member that sees an enemy on the way
 // attacks him (R2-ENGINE-4520, R2-ENGINE-1985).

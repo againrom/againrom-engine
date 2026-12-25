@@ -57,6 +57,16 @@ func (s *Shortcut) UnmarshalJSON(b []byte) error {
 // A standalone viewer without this seam cannot change session bindings.
 func (v *Viewer) SetQuickSpells(slots *ShortcutSlots) { v.quickSpells = slots }
 
+// SetShortcutRecall attaches the session's second reading of a loaded file's
+// keys, asked when an unbound key is pressed and when a key is bound.
+func (v *Viewer) SetShortcutRecall(recall func()) { v.shortcutRecall = recall }
+
+func (v *Viewer) recallShortcuts() {
+	if v.shortcutRecall != nil {
+		v.shortcutRecall()
+	}
+}
+
 // QuickSpellState reports a value snapshot for diagnostics and headless
 // witnesses. It does not expose the session's writable storage.
 func (v *Viewer) QuickSpellState() (slots ShortcutSlots, current uint32, armed bool) {
@@ -71,6 +81,9 @@ func (v *Viewer) QuickSpellState() (slots ShortcutSlots, current uint32, armed b
 func (v *Viewer) quickSpell(slot int, ctrl bool, x, y int) {
 	if v.quickSpells == nil || slot < 0 || slot >= len(v.quickSpells) {
 		return
+	}
+	if !ctrl && v.quickSpells[slot] == (Shortcut{}) {
+		v.recallShortcuts()
 	}
 	if ctrl {
 		id := v.selectedSpell
@@ -142,6 +155,7 @@ func (v *Viewer) bindShortcut(slot int, s Shortcut) {
 		}
 	}
 	v.quickSpells[slot] = s
+	v.recallShortcuts()
 }
 
 // selectedHeld reports whether the selected spell has a cell in the book.

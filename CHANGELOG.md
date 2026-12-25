@@ -273,6 +273,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In a shop you can let a thing go anywhere on the counter, also on its rim. Before, it went back when it missed a cell.
 - [BASE] In a shop a thing you drag off the counter sounds as you lift it, and again if it goes back there, as in the original. Before, it sounded only when you let it go.
 - [BASE] A dead body of a loaded save whose decay runs ahead of its health is shown as its health says, as in the original. Before, it stayed ahead.
+- [BASE] Accepting the Diplomacy window sets the whole relation to a player, as in the original. Before, sight of his ground that a map had given could stay after you accepted.
+- [BASE] A unit that gets its sight back uncovers the ground where it stands at once, as in the original. Before, the ground could stay dark until the next refresh of the fog.
+- [ROM2] A key of an original save bound to a potion or another item the hero no longer carries works again as soon as he carries one. It stayed dead until the next load.
+- [BASE] An inn on a map counts a unit that lies unconscious too: for the quests it offers, for their pay and among the raised units it asks you to bring, as in the original. Before, such a unit was passed over.
+- [ROM2] In the Russian game an inn on a map offers a potion of a statistic by the hero's own value, without what he wears, as in the original. Before, a worn bonus could take the potion off the list.
 
 ### For map makers and modders
 
@@ -371,6 +376,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] A creature of a mod whose turn speed is left empty now turns at 8, as in the original. Before, it turned at 16, twice as fast.
 - [ROM2] In the map editor the line of a trap no longer shows a target cell: a trap casts at the unit that steps on it.
 - [ROM1] A pointer sheet of a mod with more pictures than the game's own shows as many as the game names, and the text of the F1 window ends at the first zero byte of `help.txt` (that also in the second game), as in the original.
+- [ROM2] A script that puts a unit back on a map or in place of another tries the cells in the original's order, and in a multiplayer game leaves the top rows free. A check for the unit someone attacks reads a number of 32768 or more as negative, as in the original.
+- [ROM2] The health and the maximum health you set for a unit on a map are what it has in play at every difficulty, as in the original. Before, the maximum was not read, and the easy level halved the health.
 
 ### For developers
 

@@ -55,7 +55,7 @@ var returnRadii = [...]int32{placeExact, placeRadius}
 // placeSearch is a positioning call's row data: the axis a random try draws
 // first (0 x, 1 y), the map band a candidate is clamped out of, and the lowest
 // row a candidate may stand on while the world is a session map. The zero row
-// is instant 17's search: x first, no clamp, no row bound.
+// is the first game's search: x first, no clamp, no row bound.
 type placeSearch struct {
 	firstAxis int
 	band      int32
@@ -103,7 +103,7 @@ func (s placeSearch) skips(w *World, y int32) bool {
 // test — it would append an already-listed actor a second time — and that is
 // undefined behaviour rather than behaviour, refused here on registerAt's and
 // the give-all self-transfer's own precedent.
-func (w *World) returnToMap(i int) bool { return w.returnBy(i, placeSearch{}) }
+func (w *World) returnToMap(i int) bool { return w.returnBy(i, w.game.sessionLeave) }
 
 // returnBy runs positioning by row s at each return radius from the retained
 // cell. A failed radius hands the next its clamped origin, where the original's
@@ -134,7 +134,7 @@ func (w *World) position(i int, x, y, r int32, s placeSearch) bool {
 // rather than read off the entity. It is what instant 18 reaches, and what
 // returnToMap falls through to once the exact cell has been tried twice.
 func (w *World) placeNear(i int, x, y int32) bool {
-	return w.position(i, x, y, placeRadius, placeSearch{})
+	return w.position(i, x, y, placeRadius, w.game.sessionLeave)
 }
 
 // placementCell is the one positioning search, for both games' callers: the

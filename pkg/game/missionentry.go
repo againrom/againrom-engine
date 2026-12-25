@@ -707,6 +707,7 @@ func (p missionPorts) bindSeams(mw *mapWorld, v *ui.Viewer) ui.MapTick {
 	v.SetWeaponSwapSink(mw.swapWeapons)
 	v.SetHeroReturnSink(mw.returnHero)
 	v.SetQuickSpells(&p.session.quickSpells)
+	v.SetShortcutRecall(func() { p.session.recallShortcutCells(p.install.missionTable()) })
 	v.SetFormationSink(func() { p.profile.cycleFormation(mw) })
 	v.SetDefendSink(mw.defend)
 	mw.restoreStructureUseMetadata(p.install.missionTable())

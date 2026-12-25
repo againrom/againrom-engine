@@ -20,7 +20,7 @@ func (w *World) playerFirstActor(slot uint32) int {
 	if slot >= w.players() {
 		return -1
 	}
-	usable := func(i int) bool { return w.entities[i].Owner == slot && !w.entities[i].InLife(LifeBones) }
+	usable := func(i int) bool { return w.entities[i].Owner == slot && !terminalRegistryActor(&w.entities[i]) }
 	if w.savedGroups.PlayersPresent {
 		var player uint32
 		for _, p := range w.savedGroups.Players {

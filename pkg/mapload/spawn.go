@@ -664,17 +664,16 @@ type CreatureDifficulty struct {
 	// OwnedGoldUnread: the gold of a unit-owned type-8 record reaches
 	// neither the unit's purse nor its death sack (R2-ENGINE-2912).
 	OwnedGoldUnread bool
-	// ScalesAuthoredHealth: an authored current health of a creature
-	// placement follows the weakening setting's factor with the maximum;
-	// DIV-4698.
-	ScalesAuthoredHealth bool
+	// HealthPairWhole: a record's current health may stand above the maximum
+	// it authors (R2-ENGINE-2153).
+	HealthPairWhole bool
 }
 
 var (
 	// FirstGameCreatureDifficulty is two thirds of the health.
 	FirstGameCreatureDifficulty = &CreatureDifficulty{EasyHealthNum: 66, EasyHealthDen: 100, UnstoredDamage: [2]int32{1, 1}}
 	// SecondGameCreatureDifficulty is half the health and half the Wimpy.
-	SecondGameCreatureDifficulty = &CreatureDifficulty{EasyHealthNum: 1, EasyHealthDen: 2, EasyHalvesWimpy: true, ByteDamage: true, OwnedGoldUnread: true, RowStats: true, ScalesAuthoredHealth: true}
+	SecondGameCreatureDifficulty = &CreatureDifficulty{EasyHealthNum: 1, EasyHealthDen: 2, EasyHalvesWimpy: true, ByteDamage: true, OwnedGoldUnread: true, RowStats: true, HealthPairWhole: true}
 )
 
 // creatureDifficulty is t's rule; nil is the first game's.
@@ -728,18 +727,6 @@ func (r *CreatureDifficulty) Adjust(d data.UnitDef, diff Difficulty) (data.UnitD
 		return data.UnitDef{}, fmt.Errorf("mapload: difficulty %d is not 1, 2 or 3", int32(diff))
 	}
 	return d, nil
-}
-
-// AuthoredHealth applies the rule to an authored current health hp and the
-// resolved maximum maxHP at difficulty diff. Only a rule that scales it, on
-// Easy, and a positive authored health scales: the product uses the same
-// integer truncation as Adjust and is held at maxHP; zero and negative
-// authored health stay verbatim (DIV-4698).
-func (r *CreatureDifficulty) AuthoredHealth(hp, maxHP int32, diff Difficulty) int32 {
-	if !r.ScalesAuthoredHealth || diff != DifficultyEasy || hp <= 0 {
-		return hp
-	}
-	return min(intmath.MulDiv(hp, r.EasyHealthNum, r.EasyHealthDen), maxHP)
 }
 
 // The definition-table codes of the three movement domains. They are the FILE's

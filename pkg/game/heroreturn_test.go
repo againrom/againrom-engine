@@ -73,7 +73,7 @@ func returnSpace(t *testing.T, f *FrontEnd, app *ui.App) (none sim.Command) {
 	sessionKey(t, app, "space")
 	for range 40 {
 		if q := f.live.pending; len(q) == 1 && q[0].Kind == sim.KindReturnHero {
-			if f.live.world.Tick()%16 != 14 {
+			if f.live.world.Tick()%16 != 15 {
 				t.Fatalf("the return came on tick %d, off the outcome pass", f.live.world.Tick())
 			}
 			return q[0]

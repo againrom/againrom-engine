@@ -65,15 +65,17 @@ func withTailWords(d sim.ActorDefinition, u alm.Unit, r *CreatureDifficulty) sim
 	if t.HasMana {
 		d.Mana = int32(t.Mana)
 	}
-	// Againrom's maximum health replaces the derived one; the unit starts
-	// full unless it authors its current health, which stays at most the
-	// maximum (DIV-4945).
+	// The authored maximum health replaces the derived one; the unit starts
+	// full unless it authors its current health, which the first game holds
+	// at the maximum (DIV-4945, R2-ENGINE-2153).
 	if t.HealthMax != 0 {
 		d.MaxHP = int32(t.HealthMax)
 		if !u.HasCurrentHP {
 			d.HP = d.MaxHP
 		}
-		d.HP = min(d.HP, d.MaxHP)
+		if !r.HealthPairWhole {
+			d.HP = min(d.HP, d.MaxHP)
+		}
 	}
 	// Againrom's maximum mana does the same for mana (DIV-5150).
 	if t.ManaMax != 0 {

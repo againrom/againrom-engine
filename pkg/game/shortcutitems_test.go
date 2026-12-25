@@ -113,6 +113,41 @@ func TestShortcutSAVKeepsNineSlotsInBothGames(t *testing.T) {
 	}
 }
 
+// A key of a loaded file whose item the pack lacked finds the item once the
+// pack holds it (R2-ENGINE-3088); a key bound since gives up its cell.
+func TestShortcutCellFindsItsItemWhenItReturns(t *testing.T) {
+	f, app, screen, _ := secondBagFront(t, []sim.ItemInstance{secondBagPotion})
+	f.Table.ItemRecords = map[uint16]itempkt.Record{secondBagPotion.Code: {Attributes: "\x01\x05\x00\x00\x00\x0d\x02"}}
+	secondBagEnter(t, f, app, screen)
+	pack := f.shortcutPack(true, f.Table)
+	at := slices.IndexFunc(pack, func(item sim.ItemInstance) bool { return item.Code == secondBagPotion.Code })
+	if at < 0 {
+		t.Fatal("fixture: the pack holds no potion")
+	}
+	cell, ok := itemCell(pack[at], f.Table)
+	if !ok {
+		t.Fatal("fixture: the potion has no cell")
+	}
+	absent := sav.SecondBuffer{A: cellItem, B: 0x7777, Data: []byte{9}}
+	second := f.Town.second
+	second.kept = second.kept.withCells([9]sav.SecondBuffer{absent, absent, cell})
+	f.quickSpells, f.live.mission.entryQuickSpells = ui.ShortcutSlots{}, ui.ShortcutSlots{}
+	f.quickSpells[1] = ui.Shortcut{Spell: 1}
+
+	f.recallShortcutCells(f.Table)
+
+	potion := ui.Shortcut{Item: itemCastKey(pack[at])}
+	if want := (ui.ShortcutSlots{{}, {Spell: 1}, potion}); f.quickSpells != want {
+		t.Fatalf("keys %+v, want %+v", f.quickSpells, want)
+	}
+	if entry := f.live.mission.entryQuickSpells; entry != (ui.ShortcutSlots{2: potion}) {
+		t.Errorf("keys of the mission's entry %+v, want the read one alone", entry)
+	}
+	if cells := second.kept.cells(); cells[0].B != absent.B || cells[1].A != 0 || cells[2].A != 0 {
+		t.Errorf("kept cells %+v, want the absent item's alone", cells)
+	}
+}
+
 func TestShortcutOriginalAndOlderSessionDefaults(t *testing.T) {
 	raw, newFront := spellbookCitySource(t)
 	f := newFront()

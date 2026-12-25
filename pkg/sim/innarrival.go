@@ -53,7 +53,8 @@ func (w *World) periodicBuildings() {
 // checkInnPosts is each Inn's periodic check of the quests that name it
 // (R2-ENGINE-3852). An intercept or a raid fails when its unit or a member
 // of its group is within the radius. A summons quest at its threshold of
-// units there pays by their summed maximum health h and kills them.
+// units there pays by their summed maximum health h, which is counted whole
+// (DIV-7454), and kills them. An unconscious unit counts in all three.
 func (w *World) checkInnPosts() {
 	if !w.visits || len(w.inn.InnQuests) == 0 {
 		return
@@ -64,7 +65,7 @@ func (w *World) checkInnPosts() {
 			if q.State != innActive || q.Target != site.Key || q.Target != q.Giver {
 				continue
 			}
-			near := func(i int) bool { e := w.entities[i]; return e.Alive() && !e.OffMap && site.within(e) }
+			near := func(i int) bool { e := w.entities[i]; return scriptListed(e) && !e.OffMap && site.within(e) }
 			row, _ := innKindOf(q.Kind)
 			switch row.post {
 			case postUnit:

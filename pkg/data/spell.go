@@ -218,7 +218,8 @@ func LoadSpells(c Collection) ([]Spell, error) {
 		}
 
 		manaCost := p[spellManaCostSlot]
-		// A cost of -1 is kept: each cast then adds one mana (R2-ENGINE-3278).
+		// A cost of -1 is kept: a charged cast then adds one mana until the
+		// next recompute (R2-ENGINE-3278, R2-ENGINE-3372).
 		if manaCost < -1 {
 			return nil, fmt.Errorf("data: spell %d %q: mana cost %d is below -1", i, name, manaCost)
 		}

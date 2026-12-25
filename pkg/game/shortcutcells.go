@@ -151,6 +151,31 @@ func (f *FrontEnd) takeShortcuts(onMap bool) {
 // binding our own record states stands before the cell's; a cell no binding is
 // read from is kept.
 func (s *CampaignSession) takeShortcutCells(onMap bool, t *mapload.Table) {
+	s.readShortcutCells(onMap, t)
+	if s.secondState() != nil && onMap && s.live != nil && s.live.mission != nil {
+		s.live.mission.entryQuickSpells = s.quickSpells
+	}
+}
+
+// recallShortcutCells reads the kept cells again on the map: a key press looks
+// for its item in the pack of that moment (R2-ENGINE-3088), and a key bound
+// since gives up its cell. A key read so was the loaded file's, so a return to
+// the mission's entry keeps it.
+func (s *CampaignSession) recallShortcutCells(t *mapload.Table) {
+	before := s.quickSpells
+	s.readShortcutCells(true, t)
+	if s.live == nil || s.live.mission == nil {
+		return
+	}
+	entry := &s.live.mission.entryQuickSpells
+	for slot, now := range s.quickSpells {
+		if before[slot] != now && entry[slot] == (ui.Shortcut{}) && !slices.Contains(entry[:], now) {
+			entry[slot] = now
+		}
+	}
+}
+
+func (s *CampaignSession) readShortcutCells(onMap bool, t *mapload.Table) {
 	campaign := s.secondState()
 	if campaign == nil || campaign.kept == nil {
 		return
@@ -168,9 +193,6 @@ func (s *CampaignSession) takeShortcutCells(onMap bool, t *mapload.Table) {
 		cells[slot] = sav.SecondBuffer{}
 	}
 	campaign.kept = campaign.kept.withCells(cells).held()
-	if onMap && s.live != nil && s.live.mission != nil {
-		s.live.mission.entryQuickSpells = s.quickSpells
-	}
 }
 
 func (k *secondTailKept) cells() (cells [9]sav.SecondBuffer) {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"againrom/pkg/intmath"
 	"againrom/pkg/rules"
 )
 
@@ -323,12 +324,12 @@ func (w *World) innHuntClass(key uint32) int32 {
 	return -1
 }
 
-// innComputerOwners are the owners of living units that hold no main hero,
+// innComputerOwners are the owners of listed units that hold no main hero,
 // ascending: the players a block walks.
 func (w *World) innComputerOwners() []uint32 {
 	var owners []uint32
 	for _, e := range w.entities {
-		if !e.Alive() || slices.Contains(owners, e.Owner) {
+		if !scriptListed(e) || slices.Contains(owners, e.Owner) {
 			continue
 		}
 		if _, player := w.innHero(e.Owner); !player {
@@ -339,14 +340,14 @@ func (w *World) innComputerOwners() []uint32 {
 	return owners
 }
 
-// innMembers are the living members of owner's group number, in entity
-// order. The quest's key is the map's placed group, which an order's temporary
-// command group leaves alone.
+// innMembers are the members of owner's group number, in entity order; one
+// who lies unconscious is a member still (R2-ENGINE-1696). The quest's key is
+// the map's placed group, which an order's temporary command group leaves alone.
 func (w *World) innMembers(owner, group uint32) []int {
 	var out []int
 	for i := range w.entities {
 		e := &w.entities[i]
-		if e.Owner == owner && e.Group == group && e.Alive() {
+		if e.Owner == owner && e.Group == group && scriptListed(*e) {
 			out = append(out, i)
 		}
 	}
@@ -371,9 +372,9 @@ func (w *World) innNamed(group bool, owner, subject uint32) bool {
 
 // innTimeLimit is a quest's time limit in ticks: the distance between the two
 // Inns times 256 times (r + least/2) over the hero's speed, truncated, r a
-// draw of 0..0x7fff over 0x7fff (R2-ENGINE-5074). The distance is held in 16
-// fraction bits. A least of 0 is no limit and no draw; a hero of no speed has
-// no offer under a limit.
+// draw of 0..0x7fff over 0x7fff (R2-ENGINE-5074). Only the last division
+// drops a fraction. A least of 0 is no limit and no draw; a hero of no speed
+// has no offer under a limit.
 func (w *World) innTimeLimit(least int64, from, to InnSite, hero Entity) (uint32, bool) {
 	if least == 0 {
 		return 0, true
@@ -384,9 +385,22 @@ func (w *World) innTimeLimit(least int64, from, to InnSite, hero Entity) (uint32
 	}
 	dx := int64(byte(from.Col)) - int64(byte(to.Col))
 	dy := int64(byte(from.Row)) - int64(byte(to.Row))
-	distance := isqrt64((dx*dx + dy*dy) << 32)
 	r := 2*int64(w.rng.raw()) + least*0x7fff
-	return uint32(int32(distance * r / (int64(speed) * (0x7fff << 9)))), true
+	return uint32(int32(innScaledRoot((dx*dx+dy*dy)*r*r) / (int64(speed) * 0x7fff))), true
+}
+
+// innScaledRoot is 128 times the square root of v, truncated: the whole root,
+// then one binary digit at a time, so no product leaves 64 bits.
+func innScaledRoot(v int64) int64 {
+	root := isqrt64(v)
+	rest := v - root*root
+	for range 7 {
+		root, rest = 2*root, 4*rest
+		if step := 2*root + 1; rest >= step {
+			root, rest = root+1, rest-step
+		}
+	}
+	return root
 }
 
 func (q InnQuest) payment() int32 { return min(max(q.Reward, 250), 16383000) / 250 * 250 }
@@ -572,13 +586,21 @@ var innPotions = [4]struct {
 	stat int
 }{{0x0e41, 0}, {0x0e43, 2}, {0x0e44, 3}, {0x0e42, 1}}
 
-// innStat is the hero's stored stat in Body, Reaction, Mind, Spirit order,
-// without the worn and spell modifier.
-func (e Entity) innStat(slot int) int32 {
-	if e.ActorLoad.Source.Class != 0 {
-		return e.ActorLoad.Source.Number(NumberBody + SourceNumber(slot))
+// statBelow reports whether the hero's stat, in Body, Reaction, Mind, Spirit
+// order, is below its cap: with what he wears and spells give, or with own
+// his own value alone, as a potion's room counts it.
+func (e Entity) statBelow(slot int, limit int32, own bool) bool {
+	if s := &e.ActorLoad.Source; s.Class != 0 {
+		stat := s.Number(NumberBody + SourceNumber(slot))
+		if own {
+			stat = intmath.Add32(stat, -s.Number(NumberModBody+SourceNumber(slot)))
+		}
+		return stat < limit
 	}
-	return [4]int32{e.NativeBasis.Body, e.Reaction, e.Mind, e.Spirit}[slot]
+	if own {
+		return e.PotionHeadroom[slot] > 0
+	}
+	return [4]int32{e.NativeBasis.Body, e.Reaction, e.Mind, e.Spirit}[slot] < limit
 }
 
 // innPotion is the stat potion the reward list holds after the bags, named
@@ -598,7 +620,7 @@ func (w *World) innPotion(hero Entity, reward int32, privilege byte) (ItemInstan
 	var below [4]bool
 	open := false
 	for k, p := range innPotions {
-		below[k] = hero.innStat(p.stat) < caps[p.stat]
+		below[k] = hero.statBelow(p.stat, caps[p.stat], w.build.InnPotionOwnStats)
 		open = open || below[k]
 	}
 	if !open {

@@ -124,6 +124,7 @@ func TestPlayerDropGoldRefusalsChangeNothing(t *testing.T) {
 		for _, head := range []Entity{
 			{ID: 1, X: 10, Y: 20, Owner: SelfSlot, HP: 10, MaxHP: 10, OffMap: true},
 			{ID: 1, X: 10, Y: 20, Owner: SelfSlot, HP: -5, MaxHP: 10},
+			{ID: 1, X: 10, Y: 20, Owner: SelfSlot, HP: -11, MaxHP: 10, Decay: DecayFallen, Dwell: 12},
 		} {
 			w2 := dropGoldWorld(t, 500, nil, head, Entity{ID: 2, X: 30, Y: 40, Owner: SelfSlot, HP: 10, MaxHP: 10})
 			setTestGame(w2, second)

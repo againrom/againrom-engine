@@ -153,7 +153,9 @@ func (p *fogPlane) project() []byte {
 // at the centre of a cell, at rest or landed there in a walk
 // (R2-ENGINE-5619), other than the cell it last stamped at ORs its sight into
 // the visible and explored layers. Nothing is cleared; the clear stays with
-// the period, whose refresh counts as a stamp.
+// the period, whose refresh counts as a stamp. A body without sight stamps
+// nothing and keeps its last stamped cell, so sight that comes back where it
+// stands stamps there (R2-ENGINE-2832, TERR-FOG-268).
 //
 // A body met for the first time only records its cell: the opening refresh,
 // the period and the teleport arrival already light it. The constructor
@@ -174,6 +176,10 @@ func (mw *mapWorld) stampMoved() {
 		at := image.Point{X: int(e.X), Y: int(e.Y)}
 		last, seen := mw.stamped[e.ID]
 		switch {
+		case !e.StampsFog():
+			if !seen {
+				mw.stamped[e.ID] = image.Pt(-1, -1)
+			}
 		case !seen || refreshed:
 			mw.stamped[e.ID] = at
 		case last != at && atCellCentre(mw.world, e):

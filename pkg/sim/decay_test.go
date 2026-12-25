@@ -345,6 +345,12 @@ func TestANonGroundMoverLeavesNoBody(t *testing.T) {
 		}
 		Step(w, nil)
 	}
+	// The last step of the countdown takes no health (UNIT-650, R2-ENGINE-3014).
+	for _, id := range []EntityID{2, 3} {
+		if e := occEntity(t, w, id); e.Dwell != 0 || e.HP <= noCorpseHP {
+			t.Fatalf("mover %d owes %d at health %d, want the countdown out and his health kept", id, e.Dwell, e.HP)
+		}
+	}
 	// And the teardown, which is where they part.
 	Step(w, nil)
 	got := w.Entities()

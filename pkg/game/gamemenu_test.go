@@ -63,11 +63,14 @@ func TestGameMenuContextReadsLiveOrderedRelations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Bit 8, sight of Player 5's ground, has no column: OK clears it.
+	var sighted sim.Relations
+	sighted.Set(sim.SelfSlot, 5, 8)
 	w2, err := sim.NewRelatedWorld(1, scenarioBounds, sim.ModeCanonical, sim.Terrain{}, []sim.Entity{
 		scenarioFighter(1, sim.SelfSlot, 1, 1),
 		scenarioFighter(2, 5, 4, 1),
 		scenarioFighter(3, 7, 5, 1),
-	}, s2, sim.Relations{})
+	}, s2, sighted)
 	if err != nil {
 		t.Fatal(err)
 	}

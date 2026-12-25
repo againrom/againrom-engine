@@ -242,6 +242,18 @@ func TestTheTargetIDArmAnswersThePursuedUnitsAuthoredMapID(t *testing.T) {
 			"is %d, and the two entity ids are %d and %d)",
 			caRegister, got, want, caSubjectMapID, caSubject, caTarget)
 	}
+
+	// The second game answers the id with its sign (R2-ENGINE-4151).
+	for second, want := range map[bool]int32{false: 0x8001, true: -0x7fff} {
+		setTestGame(w, second)
+		target := indexOfEntity(w.entities, caTarget)
+		w.entities[target].MapUnitID = 0x8001
+		out := checkOutcome{w: w, register: caRegister}
+		sharedCheckOps[ScriptCheckTargetID](w, targetIDNode(caSubject), 0, nil, &out)
+		if got := w.ScriptRegister(caRegister); got != want {
+			t.Errorf("second game %v: id 0x8001 reads %d, want %d", second, got, want)
+		}
+	}
 }
 
 // TestTheTargetIDArmAnswersZeroWhenTheSubjectIsNotPursuing is

@@ -150,6 +150,19 @@ func TestSecondGameMapDecodes(t *testing.T) {
 			t.Errorf("%s: lists of %d and %d bytes, want %d and %d", tc.name, len(m.Extension[0]), len(m.Extension[2]), tc.n10, tc.n12)
 		}
 	}
+	// Equal health words author a creature's pair and none of a person's.
+	m, err := alm.OpenFormat(rom2File(1300, 5, func(p map[uint32][]byte) {
+		for _, rec := range [][]byte{p[6][:48], p[6][48:]} {
+			copy(rec[0x24:], le16(90))
+			copy(rec[0x26:], le16(90))
+		}
+	}), alm.SecondFormat)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, p := m.Units[0], m.Units[1]; c.CurrentHP != 90 || c.Tail.HealthMax != 90 || p.HasCurrentHP || p.Tail.HealthMax != 0 {
+		t.Errorf("creature %d of %d, person authored %v of %d", c.CurrentHP, c.Tail.HealthMax, p.HasCurrentHP, p.Tail.HealthMax)
+	}
 }
 
 func TestSecondGameVersionRange(t *testing.T) {

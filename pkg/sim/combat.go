@@ -1158,7 +1158,8 @@ func (w *World) payExperience(ai, ti int, removed int64, aliveBefore bool) {
 		return
 	}
 	// A negative award is paid too: it lowers the skill (MAGIC-ITEMTRAIN-116,
-	// R2-ENGINE-3035).
+	// R2-ENGINE-3035), except of a victim whose kind the attacker holds: the
+	// unsigned cut can turn it into the level's cap (R2-ENGINE-3276).
 	if raw := xpRaw(t.ExperienceValue(), removed, t.MaxHP); raw != 0 {
 		w.awardSkill(ai, 0, raw, ti)
 	}

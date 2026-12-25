@@ -91,7 +91,7 @@ type innGate uint16
 
 const (
 	gateOnMap     innGate = 1 << iota // the unit is not off the map
-	gateSettled                       // the unit is not decaying
+	gateSettled                       // the unit has not fallen
 	gateClassA                        // class gate A over the unit's class word
 	gateClassB                        // class gate B
 	gateNear                          // nearer the Inn than the row's near bound
@@ -235,10 +235,10 @@ type innKind struct {
 // message 9 and parcel 10 (R2-ENGINE-3850, R2-ENGINE-3851, R2-ENGINE-3900,
 // R2-ENGINE-3901, R2-ENGINE-3902).
 var innKinds = []innKind{
-	{kind: innHunt, traits: traitNone, limit: 0, countMin: 1, countMax: innHuntMost, subject: InnSubjectKey, gates: gateOnMap | gateSettled | gateClassA | gateWindow,
+	{kind: innHunt, traits: traitNone, limit: 0, countMin: 1, countMax: innHuntMost, subject: InnSubjectKey, gates: gateOnMap | gateClassA | gateWindow,
 		session: true, scale: 1, hit: hitKey, card: InnCard{Slot: 1, Args: []InnCardArg{InnCardArgCount, InnCardArgName}, Shows: true}},
 	{kind: innKill, countMin: 1, countMax: 1, subject: InnSubjectUnit, list: listTargets, admit: admitStrangers,
-		gates: gateOnMap | gateSettled | gateClassB | gateNear | gateWindow | gateDraws, session: true, scale: 2, hit: hitUnit, traits: traitHeldOnly, limit: 0,
+		gates: gateOnMap | gateClassB | gateNear | gateWindow | gateDraws, session: true, scale: 2, hit: hitUnit, traits: traitHeldOnly, limit: 0,
 		card: InnCard{Slot: 0, Args: []InnCardArg{InnCardArgName, InnCardArgRegionAt, InnCardArgLandmarkAt}, Placed: true, Shows: true}},
 	{kind: innGroupKill, party: true, subject: InnSubjectGroup, list: listGroupTargets, admit: admitOutsiders,
 		gates: gateNear | gateWindow | gateUnnamed | gateDraws, session: true, scale: 5, hit: hitGroup, traits: traitHeldOnly, limit: 0,
@@ -249,7 +249,7 @@ var innKinds = []innKind{
 	{kind: innRaid, place: placeGiver, party: true, subject: InnSubjectGroup, list: listRaiders, admit: admitHostile, near: innNear,
 		gates: gateNear | gateWindow | gateUnnamed | gateDraws, session: true, scale: 6, hit: hitGroup, traits: traitWithdraws, limit: 0, post: postGroup,
 		card: InnCard{Slot: 11, Shows: true}},
-	{kind: innEscort, traits: traitNone, limit: 0, place: placeOther, subject: InnSubjectUnit, list: listEscorts, admit: admitOwn, gates: gateSettled | gateUnnamed | gateUnoffered,
+	{kind: innEscort, traits: traitNone, limit: 0, place: placeOther, subject: InnSubjectUnit, list: listEscorts, admit: admitOwn, gates: gateSettled | gateUnnamed | gateUnoffered | gateDraws,
 		share: true, scale: 33, card: InnCard{Slot: 3, Args: []InnCardArg{InnCardArgRegionDest}, Shows: true}},
 	{kind: innGhosts, traits: traitNone, limit: 0, place: placeGiver, countMin: 3, countMax: 9, pool: innPoolSummons, needs: innSummonsNeeds, session: true,
 		post: postCount, tally: innTally{class: 0x45}, card: InnCard{Slot: 9, Args: []InnCardArg{InnCardArgCount}}},
@@ -411,7 +411,7 @@ func (c innOffering) candidates(row *innKind) []innCandidate {
 		var tally [5][0x40]int32
 		for _, e := range w.entities {
 			level := w.innLevel(e)
-			if level < 1 || level > 5 || e.TypeID < 0x40 || e.TypeID >= 0x80 || !slices.Contains(owners, e.Owner) || !e.Alive() ||
+			if level < 1 || level > 5 || e.TypeID < 0x40 || e.TypeID >= 0x80 || !slices.Contains(owners, e.Owner) || !scriptListed(e) ||
 				e.RetainedU148() != 0 || !c.passes(row, e) {
 				continue
 			}
@@ -428,7 +428,7 @@ func (c innOffering) candidates(row *innKind) []innCandidate {
 		for _, owner := range owners {
 			for _, id := range list {
 				unit, ok := w.Entity(EntityID(id))
-				if ok && unit.Owner == owner && unit.Alive() && c.passes(row, unit) && c.fresh(row, id, 0) && room() {
+				if ok && unit.Owner == owner && scriptListed(unit) && c.passes(row, unit) && c.fresh(row, id, 0) && room() {
 					found = append(found, innCandidate{subject: id, value: unit.ExperienceValue()})
 				}
 			}
@@ -437,7 +437,7 @@ func (c innOffering) candidates(row *innKind) []innCandidate {
 		for _, owner := range owners {
 			for _, group := range list {
 				members := w.innMembers(owner, group)
-				// A group is offered when any living member passes the
+				// A group is offered when any member passes the
 				// level window and the distance (R2-ENGINE-5644).
 				if !slices.ContainsFunc(members, func(i int) bool { return c.passes(row, w.entities[i]) }) || !c.fresh(row, group, owner) || !room() {
 					continue
@@ -457,7 +457,7 @@ func (c innOffering) candidates(row *innKind) []innCandidate {
 			}
 			pick := innCandidate{subject: owner}
 			for _, e := range w.entities {
-				if e.Owner == owner && e.Alive() {
+				if e.Owner == owner && scriptListed(e) {
 					pick.value = max(pick.value, e.ExperienceValue())
 				}
 			}

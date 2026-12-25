@@ -230,6 +230,12 @@ func TestInnQuestMessageComparesWrappedDeadlineOnlyOnArrival(t *testing.T) {
 			t.Fatalf("clock %d state %d want %d", tc.now, got, tc.want)
 		}
 	}
+	// 12 and 8 cells at speed 32 under a draw of 19009 are 240.00007 ticks:
+	// only the last division drops a fraction (R2-ENGINE-5074).
+	const factor = 2*19009 + 3*0x7fff
+	if got := innScaledRoot((12*12+8*8)*factor*factor) / (32 * 0x7fff); got != 240 {
+		t.Fatalf("time limit %d ticks, want 240", got)
+	}
 }
 
 func TestInnQuestEscortPositionAndConditionalDeath(t *testing.T) {
@@ -444,11 +450,16 @@ func TestInnRewardListHoldsAStatPotionBelowTheCap(t *testing.T) {
 		{"reward below the bound", 18000001, 999999, 0, [4]int32{}, nil},
 		{"privilege", 0, 250, 51, [4]int32{52, 0, 48, 46}, []uint16{0xe42}},
 		{"every stat at its cap", 18000001, 1000000, 51, [4]int32{52, 50, 48, 46}, nil},
+		{"own Mind below its cap", 18000001, 1000000, 0, [4]int32{52, 50, 48, 46}, []uint16{0xe43}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w, _, v := innVisitWorld(t)
 			w.SetRules(w.rules.WithClassStatCaps())
 			e := &w.entities[0]
+			// One point of the 48 is worn: the Russian build does not count it.
+			if c.name == "own Mind below its cap" {
+				w.build.InnPotionOwnStats, e.PotionHeadroom = true, [4]int32{2: 1}
+			}
 			e.NativeBasis.Scalars[ScalarU130] = c.total
 			e.NativeBasis.Body, e.Reaction, e.Mind, e.Spirit = c.stats[0], c.stats[1], c.stats[2], c.stats[3]
 			if got := potions(w, v, c.reward, c.privilege); !slices.Equal(got, c.want) {

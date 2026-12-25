@@ -1098,6 +1098,7 @@ type Viewer struct {
 	spellNeedsBook   bool           // book-chosen: live only while the book is shown
 	castOnce         bool           // armed by C or the Cast cell over a closed book: one cast, then the book closes
 	quickSpells      *ShortcutSlots // session-owned; never retained by an actor
+	shortcutRecall   func()         // reads the session's unread keys again
 	quickSpellLabels []string
 	itemCastSink     MapItemCast
 	scrollWantsUnit  func(spell uint32) bool

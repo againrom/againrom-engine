@@ -206,8 +206,14 @@ func (m *Map) decodeUnitsROM2(p []byte) error {
 	le := binary.LittleEndian
 	for i := range units {
 		rec := p[i*rom2UnitSize : (i+1)*rom2UnitSize]
-		hp := int16(le.Uint16(rec[0x24:0x26]))
+		hp, most := int16(le.Uint16(rec[SecondUnitHP:])), int16(le.Uint16(rec[SecondUnitHPMax:]))
+		// A person's record with two equal words authors neither
+		// (R2-ENGINE-1511); a maximum below 1 keeps the row's.
+		if le.Uint32(rec[SecondUnitFlags:])&SecondUnitFlagHuman != 0 && hp == most {
+			hp, most = -1, -1
+		}
 		units[i] = Unit{
+			Tail:         UnitTail{HealthMax: uint16(max(most, 0))},
 			X:            le.Uint32(rec[0x00:]),
 			Y:            le.Uint32(rec[0x04:]),
 			ClassID:      int16(le.Uint16(rec[0x08:])),

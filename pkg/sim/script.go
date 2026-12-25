@@ -1666,6 +1666,9 @@ var sharedCheckOps = map[int32]checkArm{
 		if victim, kind, ok := w.orderVictim(e); ok && kind == AttackTargetUnit && w.orderRow(e) == QueuedWalks {
 			if ti := indexOfEntity(w.entities, victim); ti >= 0 {
 				v = int32(w.entities[ti].MapUnitID)
+				if w.game.signedMapIDs {
+					v = int32(int16(v))
+				}
 			}
 		}
 		out.write(v)

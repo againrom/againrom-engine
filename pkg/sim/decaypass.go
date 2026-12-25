@@ -155,16 +155,17 @@ func (w *World) decayDwellBody(i int, atTeardown func(*World, *Entity)) bool {
 	}
 	if e.Dwell > 0 {
 		// The pass that takes the dwell to zero only leaves; the teardown
-		// is the next one's (MOVE-133, R2-ENGINE-3014).
+		// is the next one's, and a mover that is not on the ground loses his
+		// health there (MOVE-133, UNIT-650, R2-ENGINE-3014).
 		if e.Dwell--; e.Dwell == 0 {
 			e.clearAttack()
-			if e.Domain != DomainGround {
-				e.setCurrentHealth(noCorpseHP)
-			}
 		}
 		return false
 	}
 	if e.Decay == DecayFallen && e.Dwell == 0 {
+		if e.Domain != DomainGround && !e.CorpseRemoved() {
+			e.setCurrentHealth(noCorpseHP)
+		}
 		e.takeSummonedDeath()
 	}
 	if e.readyForTeardown() {

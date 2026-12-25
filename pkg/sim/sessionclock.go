@@ -112,6 +112,10 @@ func (w *World) clearSessionClock() {
 func (w *World) sessionPhase() int32 { return int32(uint32(w.tick)) % scriptCycle }
 func (w *World) nativePhase() int32  { return int32(w.tick % scriptCycle) }
 
+// OutcomePass reports whether the last step brought the tick to the session's
+// outcome pass (R2-ENGINE-3832).
+func (w *World) OutcomePass() bool { return w.nativePhase() == scriptReportPhase }
+
 func (w *World) restoreSessionClock(uint32, bool) { w.initSessionClock() }
 
 // Report a pending loss on entry 14 (R2-ENGINE-3832, R2-ENGINE-624).

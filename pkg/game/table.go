@@ -73,7 +73,7 @@ func setProfileRules(b *sim.BuildRules, p base.Profile) {
 	b.StraightCone = sim.StraightCone(p.StraightCone)
 	b.OutpostSpread, b.InnOwnerGroups = p.OutpostSpread, p.InnOwnerGroups
 	b.InnEscortStepHandover, b.InnSkillUnfloored = p.InnEscortStepHandover, p.InnSkillUnfloored
-	b.InnEscortLateDeath = p.InnEscortLateDeath
+	b.InnEscortLateDeath, b.InnPotionOwnStats = p.InnEscortLateDeath, p.InnPotionOwnStats
 	b.HeroBodyRaise, b.DeathSackCap = p.HeroBodyRaise, p.DeathSackCap
 	b.InnEnchantOvershoot = p.InnEnchantOvershoot
 	b.InnEnchantMark = p.InnEnchantMark

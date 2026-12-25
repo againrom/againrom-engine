@@ -482,12 +482,21 @@ func (w *World) RevealsOwner(viewer, owner uint32) bool { return w.fogRevealed(v
 // fogBody stamps one body below the third decay stage with its sight word,
 // centred by half its footprint side (R2-ENGINE-646, TERR-FOG-273).
 func (w *World) fogBody(stamp []byte, viewer uint32, e *Entity) {
-	if e.Decay >= decayDarkStage {
-		return
-	}
 	half := footprintSide(e.TokenSize) / 2
-	w.fogStamp(stamp, viewer, e.Owner, cellOf(e), int32(e.SightWord(e.Humanoid)), half, half)
+	w.fogStamp(stamp, viewer, e.Owner, cellOf(e), e.fogWord(), half, half)
 }
+
+// fogWord is the sight word a body stamps the fog with, zero for one that
+// stamps nothing.
+func (e *Entity) fogWord() int32 {
+	if e.Decay >= decayDarkStage {
+		return 0
+	}
+	return int32(e.SightWord(e.Humanoid))
+}
+
+// StampsFog reports whether body e has sight to stamp the fog with.
+func (e *Entity) StampsFog() bool { return e.fogWord() != 0 }
 
 // fogStamp ORs one object's fog stamp into stamp, the one walk of both games
 // (R2-ENGINE-643..646; TERR-FOG-266 states the first game's with the same

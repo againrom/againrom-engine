@@ -121,6 +121,10 @@ type Profile struct {
 	// groups (R2-ENGINE-537, R2-ENGINE-3902).
 	InnOwnerGroups bool
 
+	// InnPotionOwnStats: the Inn offers a stat potion by the hero's stats
+	// without what he wears (R2-ENGINE-4465).
+	InnPotionOwnStats bool
+
 	// InnEscortStepHandover: the arrival check hands the escort to the
 	// destination Inn's owner on every step while it stays within the
 	// radius (R2-ENGINE-4531).
@@ -266,6 +270,8 @@ var Profiles = []Profile{
 		AppendAreaTarget: true,
 		// R2-ENGINE-537: the Russian block 3 compares the group's owner with the Inn's.
 		InnOwnerGroups: true,
+		// R2-ENGINE-4465: the Russian potion gate takes the modifier off the stat.
+		InnPotionOwnStats: true,
 		// R2-ENGINE-4531: the arrival check hands the escort over on each step.
 		InnEscortStepHandover: true,
 		// R2-ENGINE-3053, R2-ENGINE-3113: the skill word keeps a negative value.

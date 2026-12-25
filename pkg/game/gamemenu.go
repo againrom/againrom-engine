@@ -53,11 +53,11 @@ var diplomacyBits = [ui.DiplomacyColumnKinds]byte{ui.DiplomacyEnemy: 1, ui.Diplo
 // shown (TEXT-206).
 const silentRelation = 0x04
 
-const diplomacyMask = 1 | 2 | 4 | 0x10
-
 // keepDiplomacy queues the local Player's changed relations as the window's
-// OK left them; his own row's marks are dropped (AI-1612). It reports false
-// for a session that takes no change (R2-ENGINE-4488).
+// OK left them; his own row's marks are dropped (AI-1612). The marks are the
+// whole relation, every other bit is cleared (SESS-DIPLO-024,
+// R2-ENGINE-4441). It reports false for a session that takes no change
+// (R2-ENGINE-4488).
 func (mw *mapWorld) keepDiplomacy(relations []ui.GameMenuRelation) bool {
 	if !mw.world.TakesDiplomacy() {
 		return false
@@ -73,8 +73,8 @@ func (mw *mapWorld) keepDiplomacy(relations []ui.GameMenuRelation) bool {
 				bits |= bit
 			}
 		}
-		if now.Byte(mw.localSlot, r.Slot)&diplomacyMask != bits {
-			mw.pending = append(mw.pending, sim.SetRelation(mw.localSlot, r.Slot, diplomacyMask, bits))
+		if now.Byte(mw.localSlot, r.Slot) != bits {
+			mw.pending = append(mw.pending, sim.SetRelation(mw.localSlot, r.Slot, 0xff, bits))
 		}
 	}
 	return true

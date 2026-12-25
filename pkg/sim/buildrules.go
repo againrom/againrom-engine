@@ -47,6 +47,8 @@ type BuildRules struct {
 	// InnOwnerGroups: the Inn's group-kill offers skip the Inn owner's groups
 	// (R2-ENGINE-537).
 	InnOwnerGroups bool
+	// InnPotionOwnStats: base.Profile's rule of that name.
+	InnPotionOwnStats bool
 	// InnEscortStepHandover: base.Profile's rule of that name.
 	InnEscortStepHandover bool
 	// InnEscortLateDeath: base.Profile's rule of that name.
