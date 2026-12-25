@@ -157,6 +157,7 @@ func CommandOfOrder([]byte) []byte { return nil }
 func CommandWithOrder(_, _ []byte) []byte { return nil }
 func CommandLeft([]byte) []byte { return nil }
 func LabelAt([]byte) []byte { return nil }
+func AppendSecondCells([]byte, int) []byte { return nil }
 func (DocumentFragment) MarshalJSON() ([]byte, error) { return nil, nil }
 func EncodeActorArchive(DocumentFragment) ([]byte, error) { return nil, nil }
 func EncodeSupplement(DocumentStateData) ([]byte, error) { return nil, nil }

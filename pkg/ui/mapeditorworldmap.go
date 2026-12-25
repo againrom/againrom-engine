@@ -414,6 +414,16 @@ func worldMapClear(r image.Rectangle, taken []image.Rectangle, bottom int) image
 	return r
 }
 
+// worldMapPointUnder is the map point under window point p and the sheet cell
+// p is on; ok reports p on the canvas of layout l and on the picture of frame.
+// A press and a moved pointer take this one answer.
+func worldMapPointUnder(frame worldMapFrame, l popupLayout, p image.Point) (world image.Point, cell image.Rectangle, ok bool) {
+	at := p.Sub(l.Canvas.Min.Sub(l.CanvasAt))
+	cell = image.Rectangle{Min: at, Max: at.Add(image.Pt(1, 1))}
+	ok = !l.Canvas.Intersect(image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))}).Empty() && !frame.Rect.Intersect(cell).Empty()
+	return frame.World(at), cell, ok
+}
+
 // worldMapClick is a press on the map's ground at p in layout l of spec s: on
 // another mission's dot it chooses that mission; elsewhere on the picture it
 // sends field f the move of the chosen mission's point there. A chosen
@@ -421,10 +431,8 @@ func worldMapClear(r image.Rectangle, taken []image.Rectangle, bottom int) image
 // preview runs the press is the preview's.
 func (e *MapEditor) worldMapClick(s popupSpec, l popupLayout, f InspectionField, p image.Point) {
 	frame := worldMapFrameOf(s, f)
-	at := p.Sub(l.Canvas.Min.Sub(l.CanvasAt))
-	world := frame.World(at)
-	cell := image.Rectangle{Min: at, Max: at.Add(image.Pt(1, 1))}
-	if l.Canvas.Intersect(image.Rectangle{Min: p, Max: p.Add(image.Pt(1, 1))}).Empty() || frame.Rect.Intersect(cell).Empty() {
+	world, cell, ok := worldMapPointUnder(frame, l, p)
+	if !ok {
 		return
 	}
 	if f.WorldMap.Playing {
@@ -457,9 +465,9 @@ func (e *MapEditor) worldMapPointer(p image.Point) {
 	}
 	l := layoutPopup(s, e.font, e.bodyFont())
 	frame := worldMapFrameOf(s, f)
-	at, world := p.Sub(l.Canvas.Min.Sub(l.CanvasAt)), image.Pt(-1, -1)
-	if p.In(l.Canvas) && at.In(frame.Rect) {
-		world = frame.World(at)
+	world, _, on := worldMapPointUnder(frame, l, p)
+	if !on {
+		world = image.Pt(-1, -1)
 	}
 	if world != e.worldMapHoverAt {
 		e.worldMapHoverAt = world

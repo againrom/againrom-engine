@@ -143,7 +143,7 @@ func (s *CampaignSession) startingHero() herokind.Kind {
 	if len(party) == 0 {
 		party = s.liveParty
 	}
-	return campaignHero(s.Town.guestMission(), party)
+	return campaignHero(s.Town.missionIdentity(0, mod.MissionData{}).record, party)
 }
 
 // startingHero is the kind of hero the captured campaign is played with.

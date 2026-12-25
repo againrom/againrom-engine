@@ -188,7 +188,7 @@ func shownDamage(base, spread int32, parts ...damagePart) (int, int) {
 func (mw *mapWorld) cardDamage(e *sim.Entity) (int, int) {
 	add := e.Owner == mw.localSlot
 	if e.Humanoid && sim.InPersistBand(e.TypeID) {
-		needSight := mw.mission != nil && tableEdition(mw.mission.table).HeroCardSight
+		needSight := mw.mission != nil && mw.files().heroCardSight
 		add = add || !needSight || mw.world.RevealsOwner(mw.localSlot, e.Owner)
 	}
 	if add {

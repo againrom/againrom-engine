@@ -39,7 +39,7 @@ var itemNameAllowed = map[string]string{
 	"pkg/game/mapeditormodthings.go (*mapInspectionEdits).newThingEdit " + itemNameRowName:        "the data names of the tier and material a new mod row names",
 	"pkg/mapload/fromalm.go (*LeftOutItem).Error " + itemNameCodeLabel:                            "the raw code of a loot record the original makes no item of",
 	"pkg/mapload/inn.go innRewardItems " + itemNameRowName:                                        "the row name decides whether an item acts at the pickup, not its shown name",
-	"pkg/mapload/itemeffects.go ItemInstanceFromCode " + itemNameRowName:                          "the row name gives the item's kind, not its shown name",
+	"pkg/mapload/itemeffects.go MakeItem " + itemNameRowName:                                      "the row name gives the item's kind, not its shown name",
 	"pkg/mapload/itemeffects.go MagicItemRowHolds " + itemNameRowName:                             "the row name decides whether a drag lifts the item, not its shown name",
 	"pkg/game/moditems.go resolveOriginalItem " + itemNameRowName:                                 "parses a mod cell's class and material words",
 	"pkg/game/modbodies.go modWeaponRow " + itemNameRowName:                                       "name-to-row lookup of a mod body's weapon",
@@ -47,7 +47,12 @@ var itemNameAllowed = map[string]string{
 	"pkg/game/moditemlayer.go itemMaterialPatch " + itemNameRowName:                               "a mod patch field's key: the class and material words",
 	"pkg/game/moditemlayer.go checkWeaponDamage " + itemNameRowName:                               "a mod diagnostic names the class and material rows, not an item",
 	"pkg/game/moditemlayer.go pairPicturesOf " + itemNameRowName:                                  "a mod diagnostic names the class and material rows, not an item",
-	"pkg/game/mapeditormoditems.go (*MapInspector).newItemMaterial " + itemNameRowName:            "a mod material record's key: the tier and material words",
+	"pkg/game/mapeditormoditems.go newItemMaterial " + itemNameRowName:                            "a mod material record's key: the tier and material words",
+	"pkg/game/mapeditormodfactors.go newOwnMaterial " + itemNameRowName:                           "the data name of the base material a new mod row names",
+	"pkg/game/modfactors.go checkFactorItem " + itemNameRowName:                                   "a mod diagnostic names the class and material rows, not an item",
+	"pkg/game/modownmaterials.go (*FrontEnd).ownMaterialPairs " + itemNameNamesTable:              "the mod layer adds its materials' item names to the table the resolver reads",
+	"pkg/game/modownmaterials.go (*FrontEnd).ownMaterialPairs " + itemNameRowName:                 "a mod diagnostic names the class and material rows, not an item",
+	"pkg/mapload/itemeffects.go (*Table).heldMaterial " + itemNameRowName:                         "existence check: a material number with no row is no material",
 }
 
 var itemTableNames = map[string]bool{

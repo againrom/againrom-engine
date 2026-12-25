@@ -37,6 +37,32 @@ func LayerItemIn(items []ModItem, code uint16) (ModItem, bool) {
 	return ModItem{}, false
 }
 
+// MaterialItem is the entry of the material a mod adds under number own.
+func MaterialItem(t *Table, own uint16) (ModItem, bool) {
+	if t == nil || own == 0 {
+		return ModItem{}, false
+	}
+	for _, m := range t.Mods.Items {
+		if m.Own == own {
+			return m, true
+		}
+	}
+	return ModItem{}, false
+}
+
+// KeyedItems are the items mod id names key.
+func KeyedItems(t *Table, id, key string) []ModItem {
+	var out []ModItem
+	if t != nil {
+		for _, m := range t.Mods.Items {
+			if m.Mod == id && m.Key == key {
+				out = append(out, m)
+			}
+		}
+	}
+	return out
+}
+
 // OwnItem reports that a code names an item a mod adds.
 func OwnItem(t *Table, code data.ItemCode) bool {
 	if t == nil {

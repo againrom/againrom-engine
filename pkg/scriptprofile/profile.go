@@ -127,9 +127,8 @@ type Profile struct {
 	// AliveHeldBody: a health-below check's held-body argument is set from
 	// the unit's zero-health state.
 	AliveHeldBody bool
-	// LastStructure: of two building slots the last holds (R2-ENGINE-1680);
-	// off, the first, which no claim states.
-	LastStructure bool
+	// Structure: which of two building slots holds.
+	Structure StructureSlot
 	// Once: where the trigger compiler stores a trigger's fire-once flag
 	// (R2-ENGINE-4292).
 	Once OnceRule
@@ -142,6 +141,16 @@ type Profile struct {
 func (p Profile) Checks() int {
 	return min(p.Registers, p.TickRegister)
 }
+
+// StructureSlot selects the building slot a script record names when it has two.
+type StructureSlot uint8
+
+const (
+	// FirstStructureSlot keeps the first, which no claim states.
+	FirstStructureSlot StructureSlot = iota
+	// LastStructureSlot keeps the last (R2-ENGINE-1680).
+	LastStructureSlot
+)
 
 // RecordRule selects the population used to resolve mission references.
 type RecordRule uint8
@@ -207,7 +216,7 @@ var (
 	Second = Profile{Ops: OpsSecond, Pairs: RecordPairs, Actions: RecordActions,
 		Registers: SecondRegisters, TickRegister: SecondTickRegister, CounterRegister: SecondCounterRegister, Players: SecondPlayers, GiveAllEntries: 1024, Latches: Latches,
 		Triggers: Triggers, Records: RecordLookups, Units: UnitByRole, Late: LateReferences,
-		InstantSlots: true, AliveHeldBody: true, LastStructure: true, LateLow: 8000, LateHigh: 9999,
+		InstantSlots: true, AliveHeldBody: true, Structure: LastStructureSlot, LateLow: 8000, LateHigh: 9999,
 		Once: OnceOnCompletePair,
 		Own:  RegisterRange{900, SecondTickRegister}, ExtendedOwn: RegisterRange{900, SecondTickRegister}}
 	Extended = First.onExtendedMachine()

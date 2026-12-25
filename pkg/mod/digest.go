@@ -4,12 +4,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
-
-	"againrom/pkg/namefold"
 )
 
 // ContentDigest fingerprints the files of the mod at dir, its folder or its
@@ -96,8 +93,7 @@ func (t Tree) Rest(id string, d Data) (rest string, adds bool, err error) {
 		return "", false, err
 	}
 	for _, p := range paths {
-		switch namefold.Host(path.Ext(p)) {
-		case ".png", ".bmp", ".wav":
+		if drawnOrPlayed(p) {
 			continue
 		}
 		if p == ManifestName || p == FactorsFile || p == ItemsFile || treeMatch(stringsPattern, p) {

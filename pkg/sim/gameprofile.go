@@ -80,9 +80,9 @@ type gameProfile struct {
 	objectives objectiveStore
 	// dropsEmptyScript: a World started with an empty script holds none.
 	dropsEmptyScript bool
-	// scriptSeed is the non-zero register written at session start
-	// (R2-SESSION-265); zero value writes none.
-	scriptSeed scriptRegisterSeed
+	// scriptSeed is the register that is 1 from session start (SAV-650,
+	// R2-SESSION-265); zero names none.
+	scriptSeed int32
 	// activity: where Group, actor and executor activity come from.
 	activity groupActivityRule
 
@@ -227,8 +227,6 @@ type gameProfile struct {
 	mapRuntimeIDs uint32
 }
 
-type scriptRegisterSeed struct{ register, value int32 }
-
 var dialectProfiles = [...]scriptprofile.Profile{
 	ScriptROM1: scriptprofile.For(scriptprofile.OpsFirst, false),
 	ScriptROM2: scriptprofile.For(scriptprofile.OpsSecond, false),
@@ -337,7 +335,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				holdsScriptState:           false,
 				objectives:                 objectivesOwn,
 				dropsEmptyScript:           true,
-				scriptSeed:                 scriptRegisterSeed{register: 92, value: 1},
+				scriptSeed:                 92,
 				activity:                   activityByCovers,
 				formHoldsConstructedGroups: false,
 				nativeEffectDriver:         false,
@@ -416,7 +414,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				holdsScriptState:           true,
 				objectives:                 objectivesInBank,
 				dropsEmptyScript:           false,
-				scriptSeed:                 scriptRegisterSeed{register: 901, value: 1},
+				scriptSeed:                 901,
 				activity:                   activityByMask,
 				formHoldsConstructedGroups: true,
 				nativeEffectDriver:         true,

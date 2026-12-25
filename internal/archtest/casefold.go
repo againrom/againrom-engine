@@ -66,6 +66,7 @@ var CaseFoldAllowed = map[string]string{
 	"pkg/game/mapinspectionscript.go#goalListing":                 "report text",
 	"pkg/game/mapinspectiontriggers.go#inspectionScript.node":     "report text",
 	"pkg/game/mapmessagestore.go#missionPageNamed":                "matches a page name typed in the editor",
+	"pkg/game/modownmaterials.go#wordForm":                        "folds the words of an item's name to find a Russian ending",
 	"pkg/game/music_preferences.go#FrontEnd.wireMusicPreferences": "looks a music title up by its lower-case key",
 	"pkg/game/music_preferences.go#musicTitles":                   "keys music titles by lower-case name",
 	"pkg/game/savactiondecode.go#checkCurrentWriterCarriers":      "matches a record name inside a save",

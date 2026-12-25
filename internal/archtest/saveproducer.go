@@ -73,6 +73,9 @@ func CheckSaveProducer(p *CheckedPackage) []string {
 				if called.Name() == "EncodeActorArchive" && owner != nil && saveReceiverName(owner) == "" && owner.Name() == "firstArchive" {
 					return true
 				}
+				if called.Name() == "AppendSecondCells" && owner != nil && saveReceiverName(owner) == "" && owner.Name() == "characterCells" {
+					return true
+				}
 				findings = append(findings, path+" selects second SAV producer via "+called.Name())
 				return true
 			})

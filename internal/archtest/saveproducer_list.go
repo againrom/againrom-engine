@@ -30,6 +30,7 @@ type savByteProducer struct {
 // package that returns serialized bytes or writes them: a []byte or []uint32
 // result, or an io.Writer parameter. An unlisted one is a finding.
 var savByteProducers = map[string]savByteProducer{
+	"AppendSecondCells":            {savPart, "stores the second game's nine shortcut cells, a section of its character file and of its document tail; characterCells calls it"},
 	"EncodeDocumentData":           {savDocument, "the one document encoder; the current producer and the two load re-encoders call it"},
 	"File.Marshal":                 {savDocument, "re-emits a container opened from bytes, for round-trip and edit tools"},
 	"CityProvenance.Marshal":       {savDocument, "authors a town save from provenance, for synthetic fixtures"},

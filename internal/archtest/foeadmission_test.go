@@ -21,7 +21,7 @@ func TestFoePopulationsAdmitThroughStandingFoe(t *testing.T) {
 	}
 	for path, names := range map[string][]string{
 		"engage.go": {"groupCandidates"}, "escort.go": {"actorCandidates", "coverEngage"},
-		"guardarm.go": {"postCandidates"}, "withdraw.go": {"withdrawalHostiles"},
+		"guardarm.go": {"postFoes"}, "withdraw.go": {"withdrawalHostiles"},
 		"groupengaged.go": {"engagedFoes"}, "reacquire.go": {"nearestHostilesWithin"},
 	} {
 		file, err := parseDiskSource(filepath.Join(root, "pkg", "sim", path))

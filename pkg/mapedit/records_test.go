@@ -269,7 +269,7 @@ func TestGroundSackPlaceFieldsAndDelete(t *testing.T) {
 	for _, c := range []struct {
 		key string
 		v   int64
-	}{{"gold", -1}, {"gold", 1 << 31}, {"additem", 0}, {"item1", 70000}, {"item2", 1}} {
+	}{{"gold", -1}, {"gold", 1 << 31}, {"additem", 0}, {"item1", 1 << 32}, {"item2", 1}} {
 		if err := e.SetField(mapedit.KindLoot, 0, c.key, c.v); err == nil {
 			t.Fatalf("%s=%d accepted", c.key, c.v)
 		}

@@ -29,7 +29,7 @@ func TestHeldWeaponSpellSurvivesWeaponChangeMidCast(t *testing.T) {
 	if e := spAt(t, w, 1); e.AttackPhase != AttackCasting || e.AttackCountdown == 0 {
 		t.Fatalf("fixture attack cycle = %v/%d, want a begun AttackCasting", e.AttackPhase, e.AttackCountdown)
 	}
-	Step(w, []Command{{Kind: KindEquip, Entity: 1, X: 0, Y: 1}})
+	Step(w, []Command{Equip(1, 0, 1)})
 	if e := spAt(t, w, 1); e.AttackPhase != AttackCasting || e.WeaponSpell != 0 || e.WeaponSpellLevel != 0 ||
 		e.HeldCastSpell != 1 || e.HeldCastLevel != 30 {
 		t.Fatalf("after the weapon swap: phase %v, worn %d/%d, held %d/%d; want AttackCasting, worn none, held 1/30",

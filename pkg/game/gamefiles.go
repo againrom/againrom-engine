@@ -60,10 +60,14 @@ type gameFiles struct {
 	// missingEventDialogue opens the default dialogue for an event with no
 	// message text (R2-ENGINE-3532); false keeps the first game silent.
 	missingEventDialogue bool
-	unitKeys             mapload.UnitKeys
-	stockUse             mapload.StockUse
-	spellArms            func([]sim.SpellRule)
-	freshPlayers         mapload.PlayerPolicy
+	// heroCardSight: another player's hero card states the added damage parts
+	// only for an owner who shares his sight (R2-ENGINE-1240, R2-ENGINE-2652);
+	// false states them for every owner.
+	heroCardSight bool
+	unitKeys      mapload.UnitKeys
+	stockUse      mapload.StockUse
+	spellArms     func([]sim.SpellRule)
+	freshPlayers  mapload.PlayerPolicy
 	// creatureBooks is the creature book source; nil is the first game's.
 	creatureBooks *mapload.CreatureBooks
 	// creatureDifficulty is the game's arithmetic for a placed creature;
@@ -249,6 +253,8 @@ var firstGameFiles = gameFiles{
 	packHolds:            itemSet{},
 	messagePolicy:        latchMessagePolicy,
 	missionAutosaveLabel: func(_ ui.Words, mission int) string { return fmt.Sprintf("autosave start mission %d", mission) },
+	missingEventDialogue: false,
+	heroCardSight:        false,
 	heroLabelSpeakers:    []int64{21, 22, 23, 24, 25, 26},
 	editorTables:         firstEditorTables,
 	choiceCatalogs:       firstChoiceCatalogs,
@@ -400,6 +406,7 @@ var secondGameFiles = gameFiles{
 	menuLayout:            menu.SecondLayout,
 	task:                  missionTextPages{sections: true},
 	missingEventDialogue:  true,
+	heroCardSight:         true,
 	eventText: func(src entrySource, e base.Edition, mission, event int) ([]byte, bool) {
 		// A page at the first game's address is a map's own, which a mod
 		// serves there; it goes before the mission text's section.

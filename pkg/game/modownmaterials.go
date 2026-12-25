@@ -6,8 +6,10 @@ import (
 	"strings"
 
 	"againrom/pkg/data"
+	"againrom/pkg/locale"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/words"
 )
 
 // ownMaterial is a material a mod adds (DIV-7503): the row that adds it, its
@@ -267,34 +269,35 @@ func (n materialNamer) name(shipped string, base data.ItemCode, forms []string) 
 		of = rest
 	}
 	word := forms[0]
-	if g := wordForm(of); g < len(forms) {
+	if g := wordForm(of, n.selector); g < len(forms) {
 		word = forms[g]
 	}
 	return strings.Join(slices.Insert(rest, at, word), " ")
 }
 
 // wordForm is the place among a material's forms the words ask for: 0
-// masculine, 1 feminine, 2 neuter, 3 plural, by the ending of the first Russian
-// adjective, else of the first word. Other words ask for the first.
-func wordForm(words []string) int {
-	forms := [...]struct{ adjective, noun []string }{
-		{[]string{"ый", "ий", "ой"}, nil},
-		{[]string{"ая", "яя"}, []string{"а", "я"}},
-		{[]string{"ое", "ее"}, []string{"о", "е"}},
-		{[]string{"ые", "ие"}, []string{"ы", "и"}},
-	}
-	ends := func(word string, list []string) bool {
-		return slices.ContainsFunc(list, func(e string) bool { return strings.HasSuffix(strings.ToLower(word), e) })
-	}
-	for _, w := range words {
-		for g, f := range forms {
-			if ends(w, f.adjective) {
-				return g
+// masculine, 1 feminine, 2 neuter, 3 plural, by the ending of the first
+// adjective, else of the first word. Other words ask for the first. The endings
+// are rows of the install language's word table, the four places parted by |.
+func wordForm(name []string, selector int) int {
+	language, _ := locale.BySelector(selector)
+	book := words.For(language.Entry)
+	place := func(word, endings string) (int, bool) {
+		for g, list := range strings.Split(endings, "|") {
+			if slices.ContainsFunc(strings.Fields(list), func(e string) bool { return strings.HasSuffix(strings.ToLower(word), e) }) {
+				return g, true
 			}
 		}
+		return 0, false
 	}
-	for g, f := range forms {
-		if len(words) > 0 && ends(words[0], f.noun) {
+	adjective := book.Text("item.material.adjective_endings")
+	for _, w := range name {
+		if g, ok := place(w, adjective); ok {
+			return g
+		}
+	}
+	if len(name) > 0 {
+		if g, ok := place(name[0], book.Text("item.material.noun_endings")); ok {
 			return g
 		}
 	}

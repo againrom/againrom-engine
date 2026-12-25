@@ -1,15 +1,12 @@
 package sim
 
-import (
-	"testing"
-
-	"againrom/pkg/rules"
-)
+import "testing"
 
 // A pack merge joins two potions of one code with equal effects and price, or
 // where one states no price, and keeps apart two whose effects or stated
-// prices differ, in both games. A potion given by code holds its row's
-// effects; one with none joins only its like.
+// prices differ, in both games; two scrolls of the second game part by effects
+// too. A potion given by code holds its row's effects; one with none joins only
+// its like.
 func TestPackMergeKeepsPotionsOfOtherEffectsApart(t *testing.T) {
 	held := testPotion(ItemEffect{Kind: 2, Operand: 1})
 	equal, dearer, unstated := held.Clone(), held.Clone(), held.Clone()
@@ -22,22 +19,27 @@ func TestPackMergeKeepsPotionsOfOtherEffectsApart(t *testing.T) {
 	if !w.isScriptItem(other, held.Code) {
 		t.Error("a potion of other effects is not the script's potion")
 	}
-	for _, game := range []rules.SpellGame{rules.SpellGameFirst, rules.SpellGameSecond} {
-		if !CanMergeItemValues(held, equal, game) {
-			t.Errorf("game %v: two potions of equal effects stay apart", game)
+	for _, rule := range []UnitRule{UnitMerge, UnitMergeScrolls} {
+		if !SameUnit(held, equal, rule) {
+			t.Errorf("rule %v: two potions of equal effects stay apart", rule)
 		}
-		if CanMergeItemValues(held, dearer, game) {
-			t.Errorf("game %v: a potion of another price joined", game)
+		if SameUnit(held, dearer, rule) {
+			t.Errorf("rule %v: a potion of another price joined", rule)
 		}
-		got := foldStacks([]ItemStack{StackItem(unstated, 1), StackItem(held, 1), StackItem(dearer, 1)}, MergeUnit(game))
+		got := foldStacks([]ItemStack{StackItem(unstated, 1), StackItem(held, 1), StackItem(dearer, 1)}, rule)
 		if len(got) != 2 || got[0].Count != 2 || got[0].Price != held.Price {
-			t.Errorf("game %v: cells %+v, want the unstated one in the first stated price", game, got)
+			t.Errorf("rule %v: cells %+v, want the unstated one in the first stated price", rule, got)
 		}
-		if CanMergeItemValues(held, other, game) {
-			t.Errorf("game %v: a potion of other effects joined", game)
+		if SameUnit(held, other, rule) {
+			t.Errorf("rule %v: a potion of other effects joined", rule)
 		}
-		if !CanMergeItemValues(held, given, game) || CanMergeItemValues(held, bare, game) || !CanMergeItemValues(bare, bare, game) {
-			t.Errorf("game %v: the potion given by code or the bare one joined wrongly", game)
+		if !SameUnit(held, given, rule) || SameUnit(held, bare, rule) || !SameUnit(bare, bare, rule) {
+			t.Errorf("rule %v: the potion given by code or the bare one joined wrongly", rule)
 		}
+	}
+	scroll, foreign := held.Clone(), other.Clone()
+	scroll.Kind, foreign.Kind = 4, 4
+	if SameUnit(scroll, foreign, UnitMergeScrolls) || !SameUnit(scroll, scroll, UnitMergeScrolls) {
+		t.Error("two scrolls join against their effects")
 	}
 }

@@ -119,5 +119,5 @@ func (f *FrontEnd) leaveCampaignEnding() {
 // creditsToHall reports that the credits of the main menu close to the Hall
 // of Fame: the second game's campaign stands at its end (R2-ENGINE-442).
 func (t *Town) creditsToHall() bool {
-	return t != nil && (t.creditsHall || t.second != nil && t.second.ended())
+	return t != nil && (t.creditsHall || t.second.ended())
 }

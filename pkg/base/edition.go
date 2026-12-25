@@ -89,10 +89,6 @@ type Edition struct {
 	// HeroBand is the identity source a script's literal Unit reference
 	// 10001+k is bound by.
 	HeroBand HeroBand
-	// HeroCardSight is whether another player's hero card states the added
-	// damage parts only for an owner who shares his sight (R2-ENGINE-1240,
-	// R2-ENGINE-2652); the first game's states them for every owner.
-	HeroCardSight bool
 	// HeroIdentity is the party identity the starting hero carries under
 	// the identity source; 10001+k then names the party member whose
 	// identity is HeroIdentity+k.
@@ -318,9 +314,8 @@ var secondEdition = Edition{
 	// (DIV-4186); slot 773 adds 23 at a location leave (R2-ENGINE-379).
 	// The fall of identity n sends failure reason n - 19 (R2-ENGINE-625):
 	// 2 for the hero, 3 for 22 and 4 for 23.
-	HeroBand:      HeroBandIdentity,
-	HeroCardSight: true,
-	HeroIdentity:  21,
+	HeroBand:     HeroBandIdentity,
+	HeroIdentity: 21,
 	PartyProfile: PartyProfile{
 		ComposedNPCs: []int{21, 22, 23, 24},
 		Rows: []PartyIdentity{

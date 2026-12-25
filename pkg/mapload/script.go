@@ -929,7 +929,7 @@ func bindScriptParams(n alm.ScriptNode, refs ScriptRefs, rep *ScriptReport, cond
 			if ok = ok && signedWord(v); !ok {
 				miss(ScriptRefStructure, v)
 			}
-			if p.LastStructure || !b.hasStructure {
+			if p.Structure == scriptprofile.LastStructureSlot || !b.hasStructure {
 				b.structure, b.hasStructure = id, ok
 			}
 		}

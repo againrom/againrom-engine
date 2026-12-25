@@ -285,10 +285,10 @@ func (w *World) KnowledgeLevelFor(player uint32, e Entity) int {
 // covers (UNIT-591).
 func (w *World) OwnGraded(player uint32, e Entity) bool {
 	body := diaryBodies[w.game.diary]
-	if e.Owner != player || !body.gradesOwn {
+	if e.Owner != player || body.own == nil {
 		return false
 	}
-	_, ok := body.graded(w, e)
+	_, ok := body.own(w, e)
 	return ok
 }
 
@@ -348,24 +348,28 @@ type diaryRuleBody struct {
 	graded func(w *World, e Entity) (DiaryUnit, bool)
 	counts func(victim Entity, u DiaryUnit, row int) bool
 	takes  func(e Entity) bool
-	// gradesOwn: a player's own graded creature shows his Diary's level.
-	gradesOwn bool
+	// own grades a player's own creature, whose card then shows his Diary's
+	// level; nil for none.
+	own func(w *World, e Entity) (DiaryUnit, bool)
+}
+
+// windowedDiaryUnit is the first game's graded creature (UNIT-591).
+func windowedDiaryUnit(w *World, e Entity) (DiaryUnit, bool) {
+	if e.TypeID < diaryFirstCreatureTID || e.TypeID > diaryLastCreatureTID {
+		return DiaryUnit{}, false
+	}
+	u, ok := w.diaryUnitOf(e)
+	if !ok || u.Face < 1 || int32(u.Face) > diaryMaxFace || w.diary.countedRow(u) < diaryFirstCreatureRow {
+		return DiaryUnit{}, false
+	}
+	return u, true
 }
 
 // diaryBodies holds the body each diaryRule runs.
 var diaryBodies = [...]diaryRuleBody{
 	diaryWindowed: {
-		gradesOwn: true,
-		graded: func(w *World, e Entity) (DiaryUnit, bool) {
-			if e.TypeID < diaryFirstCreatureTID || e.TypeID > diaryLastCreatureTID {
-				return DiaryUnit{}, false
-			}
-			u, ok := w.diaryUnitOf(e)
-			if !ok || u.Face < 1 || int32(u.Face) > diaryMaxFace || w.diary.countedRow(u) < diaryFirstCreatureRow {
-				return DiaryUnit{}, false
-			}
-			return u, true
-		},
+		graded: windowedDiaryUnit,
+		own:    windowedDiaryUnit,
 		counts: func(victim Entity, _ DiaryUnit, row int) bool {
 			return !(victim.Humanoid && row > diaryHumanRowLimit)
 		},

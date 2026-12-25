@@ -129,8 +129,8 @@ func (s *mapInspectionEdits) itemSpriteRows() map[int64]mod.ItemRow {
 			out[int64(data.ComposeItemCode(p.material, it.class, p.shape, it.row))] = m
 			continue
 		}
-		for _, it := range x.table.Mods.Items {
-			if c := data.ItemCode(it.Code); it.Mod == x.mod.id && it.Key == m.Item && c.A() == data.BaseMaterial(p.material) && c.C() == p.shape {
+		for _, it := range mapload.KeyedItems(x.table, x.mod.id, m.Item) {
+			if c := data.ItemCode(it.Code); c.A() == data.BaseMaterial(p.material) && c.C() == p.shape {
 				out[int64(data.WideCode(it.Code, data.OwnNumber(p.material)))] = m
 			}
 		}

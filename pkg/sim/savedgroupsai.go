@@ -303,8 +303,8 @@ func (w *World) savedRoam(g *SavedGroup, members []int) {
 // R2-ENGINE-7516). An escort's Heal and a repeating order are no draws of a
 // victim and stay.
 func (w *World) endDrawnCast(i int) {
-	e := w.entities[i]
-	if k, ok := w.bookCastIndex(e.ID); ok && !w.bookCasts[k].Repeats && !escortState(e.ActorState) {
+	e := &w.entities[i]
+	if s := w.orderState(e); s.book != castNone && !w.bookCasts[s.bookAt].Repeats && !escortState(e.ActorState) {
 		w.endRetainedCast(i)
 	}
 }

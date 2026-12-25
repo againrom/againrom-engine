@@ -192,7 +192,7 @@ func (w *World) advanceStructureUse(scratch *routeScratch, i int) bool {
 	a := w.entities[i]
 	// The use waits while the unit withdraws: no approach and no use while an
 	// arm holds, and a flight under way is walked out (AI-WITHDRAW-026).
-	if arm, _ := w.withdrawalArm(i); arm != withdrawNone ||
+	if way, _ := w.withdrawalArm(i); way != withdrawNone ||
 		a.HasTarget && (a.HP <= a.Withdraw || a.HP <= a.Wimpy) && (cell{a.TargetX, a.TargetY}).chebyshevTo(goal) > radius {
 		return false
 	}

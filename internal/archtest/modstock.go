@@ -20,14 +20,17 @@ const (
 // modStockReaders are the functions that may read the merged mod item list,
 // keyed by file and function, with their part.
 var modStockReaders = map[string]string{
-	modStockFile + " " + modStockReader:    "the stock reader",
-	"pkg/game/moditemlayer.go setModItems": "the writer",
-	"pkg/game/mods.go SetMods":             "the carry into the session's mod context",
-	"pkg/mapload/layers.go LayerItem":      "the layer lookup",
-	"pkg/mapload/layers.go Treasure":       "the treasure lookup a sale shelves by",
-	"pkg/mapload/layers.go OwnItem":        "the lookup a character file is refused a mod's item by",
-	"pkg/mapload/layers.go RowItems":       "the lookup of one row's items a thing is made of",
-	"pkg/mapload/layers.go Folder":         "the folder lookup a document register opens by",
+	modStockFile + " " + modStockReader:           "the stock reader",
+	"pkg/game/moditemlayer.go setModItems":        "the writer",
+	"pkg/game/mods.go SetMods":                    "the carry into the session's mod context",
+	"pkg/mapload/layers.go LayerItem":             "the layer lookup",
+	"pkg/mapload/layers.go Treasure":              "the treasure lookup a sale shelves by",
+	"pkg/mapload/layers.go OwnItem":               "the lookup a character file is refused a mod's item by",
+	"pkg/mapload/layers.go RowItems":              "the lookup of one row's items a thing is made of",
+	"pkg/mapload/layers.go Folder":                "the folder lookup a document register opens by",
+	"pkg/mapload/layers.go MaterialItem":          "the lookup of an added material's entry",
+	"pkg/mapload/layers.go KeyedItems":            "the lookup of a mod's items by key",
+	"pkg/game/mapeditormoditemgrid.go itemTables": "the editor's writer of its draft's added materials",
 }
 
 // modStockEntries are the named entries: a function that reads the session's

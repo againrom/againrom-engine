@@ -83,8 +83,8 @@ func (at *fieldAt) tables() *mapload.Table {
 // materialText is material i of t by its word.
 func (x *MapInspector) materialText(t *mapload.Table, i int) string {
 	if n := data.OwnNumber(i); n != 0 {
-		if at := slices.IndexFunc(t.Mods.Items, func(m mapload.ModItem) bool { return m.Own == n }); at >= 0 {
-			return cmp.Or(t.Mods.Items[at].Word, t.Mods.Items[at].Key)
+		if m, ok := mapload.MaterialItem(t, n); ok {
+			return cmp.Or(m.Word, m.Key)
 		}
 	}
 	return x.scaleText("material", t.Materials, i)

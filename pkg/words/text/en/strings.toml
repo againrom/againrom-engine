@@ -415,6 +415,8 @@
 "keys.action.group" = "Group %d"
 
 # Item card and tavern words standing in where the install states none.
+"item.material.adjective_endings" = "|||"
+"item.material.noun_endings" = "|||"
 "item.magic" = "MAGIC:"
 "item.duration_unit" = "sec"
 "item.rays" = "Rays"

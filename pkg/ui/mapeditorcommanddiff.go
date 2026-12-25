@@ -7,7 +7,6 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
-	"strings"
 )
 
 // diff_mods reads two mod folders as data through the host's read of a mod
@@ -110,7 +109,7 @@ func folderLinks(m []ModFolderMission) map[string]bool {
 			out[r.Key+" successor "+strconv.Itoa(r.Successor)] = true
 		}
 		for _, l := range r.Links {
-			out[strings.Join(strings.Fields(r.Key+" successor "+strconv.Itoa(l.Mission)+" "+l.Sex+" "+l.Class), " ")] = true
+			out[collapseGaps(r.Key+" successor "+strconv.Itoa(l.Mission)+" "+l.Sex+" "+l.Class)] = true
 		}
 	}
 	return out

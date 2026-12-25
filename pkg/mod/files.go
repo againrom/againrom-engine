@@ -66,6 +66,15 @@ func InstallFileKind(address string) (FileKind, bool) {
 	return kind, ok
 }
 
+// drawnOrPlayed reports a tree file that is only drawn or played by its
+// extension: a mod's own PNG, or an install file of a kind that changes no
+// state.
+func drawnOrPlayed(name string) bool {
+	ext := namefold.Host(path.Ext(name))
+	kind, ok := installFileKind(ext)
+	return ext == ".png" || ok && !kind.ChangesState()
+}
+
 // ChangesState reports whether a file of this kind can change game state.
 // A text feeds the definitions the game builds its World from (the body list,
 // item names, class and spell tables), and so does the map registry. A

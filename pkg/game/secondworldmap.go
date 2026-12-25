@@ -46,7 +46,7 @@ func (c *secondCampaign) enteredWithoutMap() int {
 }
 
 // ended reports the credits stage (R2-ENGINE-422 step 4).
-func (c *secondCampaign) ended() bool { return c.bank[768] >= 120 }
+func (c *secondCampaign) ended() bool { return c != nil && c.bank[768] >= 120 }
 
 // missionBefore is where the campaign stands when mission n plays: n itself
 // for one the catalogue holds; for an added one the catalogue's mission won
