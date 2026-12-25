@@ -387,7 +387,7 @@ var secondGameFiles = gameFiles{
 	shadowsByMap:          true,
 	documentLineGap:       0,
 	missionSelectedStarts: []int{0},
-	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true}},
+	missionScreen:         ui.MissionScreen{NoticeOnScreen: true, MinimapLocalRow0: true, Outcome: ui.SecondGameOutcomeReport(), MovieOnScreen: true, MultiUnitItemCast: true, AmbientDelay: ui.AmbientDelay{Base: 5000, Div: 7}, AnimalGroups: true, ClampedGold: true, UnitInManyGroups: true, GrazingBox: true, Pointer: ui.PointerKeys{CtrlSwarmsFoe: true, AltFirst: true, BookCastTakesSack: true, BookCastSelects: true, UngatedOrderKeys: true, AttackOverEdge: true}, SteamUnlit: true},
 	gameMenu:              secondGameMenu,
 	table:                 databin.ROM2Layout,
 	mapFormat:             alm.SecondFormat,

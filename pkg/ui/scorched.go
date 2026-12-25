@@ -100,14 +100,16 @@ type BurningTree struct {
 	Flames, Steams bool
 }
 
-// BurningScenery is the burning cells in packed-cell order.
+// BurningScenery is the burning cells in packed-cell order. In the first game
+// Dynamic lighting off draws no steam (MAGIC-273, MAGIC-948).
 func (v *Viewer) BurningScenery() []BurningTree {
 	var out []BurningTree
 	for _, cell := range slices.Sorted(maps.Keys(v.burningScenery)) {
 		at := image.Pt(int(cell&255), int(cell>>8))
 		i, age := at.Y*v.grid.Width+at.X, int(v.scorchTick)-int(v.burningScenery[cell])
 		out = append(out, BurningTree{Cell: at, Age: max(age, 0), Flames: i < len(v.grid.Overlay) && v.grid.Overlay[i] != 0,
-			Steams: v.movingGround(i) && age < scenerySteamTicks})
+			Steams: v.movingGround(i) && age < scenerySteamTicks &&
+				(!v.graphics.DisableLighting || v.missionScreen.SteamUnlit)})
 	}
 	return out
 }

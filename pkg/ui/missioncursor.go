@@ -191,8 +191,9 @@ func (v *Viewer) putBackShown() bool {
 }
 
 // mapCursorName is the mission map's own cursor for this tick, outside attack
-// mode and a held item: the edge arrows first (AI-CURSOR-190, AI-CURSOR-207),
-// then the minimap's mode cursor, then the hover cursor, else `default`. It
+// mode and a held item: the minimap's cursor first (DIV-260, DIV-320), then the
+// edge arrows (AI-CURSOR-190, AI-CURSOR-207), then the hover cursor, else
+// `default`. It
 // reads this tick's pointer position, the one mapCursorPresent draws at. A
 // popup answers `default`: the map takes no input under it.
 func (v *Viewer) mapCursorName() string {

@@ -43,6 +43,11 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The picture of a sack on the ground now counts equal things lying in it together once, as in the original. Before, a pile of potions could show a richer sack.
 - [BASE] A mage who changes weapon while a staff spell is being cast now finishes the spell of the old staff. Before, he cast the new weapon's spell or struck with it.
 - [ROM1] A member of your party who finds no free cell near the start of a mission now stands on the nearest free cell farther off. Before, he was left off the map for the whole mission.
+- [BASE] With a thing in your hand the command panel no longer gives or arms an order when the pointer crosses it.
+- [ROM1] M, S and P do nothing when you have no units of your own selected. With Attack armed, the scroll arrow now shows at the edge of the screen.
+- [BASE] E no longer selects your flying units.
+- [ROM2] A unit turned to stone in the middle of a step, a blow or a spell is drawn at once as a still grey figure.
+- [ROM1] The stones of Meteor Storm fall before they burst, and with Dynamic lighting off no steam rises over burning water.
 
 ### For map makers and modders
 

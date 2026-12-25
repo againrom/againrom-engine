@@ -75,7 +75,14 @@ func TestTheFirstSetIsTheFirstGamesRulesUnchanged(t *testing.T) {
 			t.Errorf("second record %d: %v", id, got)
 		}
 		for frame := 0; frame < 20; frame++ {
-			if drawn, raise := s.DrawnFrame(int32(id), frame); drawn != frame || raise != 0 {
+			// Picture 51 falls for 8 frames from 28 pixels (ANIM-CAST-027).
+			wantFrame, wantRaise := frame, 0
+			if id == 51 && frame < 8 {
+				wantFrame, wantRaise = 8, 28-4*frame
+			} else if id == 51 {
+				wantFrame = frame - 8
+			}
+			if drawn, raise := s.DrawnFrame(int32(id), frame); drawn != wantFrame || raise != wantRaise {
 				t.Errorf("drawn frame %d at %d: %d raised %d", id, frame, drawn, raise)
 			}
 		}

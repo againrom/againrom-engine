@@ -1,7 +1,7 @@
 // Package alm implements a pure reader for the ROM1 .alm map container (magic
 // "M7R\x00"): a 20-byte file header, then the number of length-prefixed typed
 // records that header counts — each a 20-byte record header
-// [tag=7][hdrLen=20][payloadSize][typeId][f32 perMapConst] followed by
+// [tag=7][hdrLen=20][payloadSize][typeId][word10] followed by
 // payloadSize bytes of pure payload. The record types are the type-0 metadata,
 // three W x H terrain grids (tiles, altitudes, object overlay), and the
 // object/roster/unit/trigger content records. Open takes the raw map bytes and

@@ -5704,9 +5704,12 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 		// resume. The gate follows every frame-selection arm, so it covers each
 		// population at once.
 		draw.Stone = draw.Stone && e.Decay <= sim.DecayBones
-		if draw.Stone && mw.world.StoneHolds(e.ID) {
-			// MAGIC-STONEDRAW-084
-			draw.DamageJolt = image.Point{}
+		if draw.Stone {
+			// MAGIC-STONEDRAW-084, R2-ENGINE-784: the still frame is drawn at
+			// once, also while a step, blow or cast begun before the curse runs.
+			if mw.world.StoneHolds(e.ID) {
+				draw.DamageJolt = image.Point{}
+			}
 			if draw.Art != nil {
 				frames := draw.Art.TierFrames(mw.tiers[e.ID])
 				if len(frames) > 0 {
@@ -5747,7 +5750,8 @@ func sheetFacing(f uint8) int {
 // past its fall is drawn from the bone block and not from the last frame of
 // the dying one; the stage is the only thing consulted. A corpse class with
 // no bone block falls through to its own dying frame, and one with no dying
-// block refuses.
+// block refuses. The fall-through is this build's, not the original's
+// (REG-UNITS-050, DIV-7542).
 func corpseFrame(c *terrain.UnitClass, tier, oct, decay, elapsed int) (*terrain.UnitClass, *terrain.StaticFrame, bool, bool) {
 	if c == nil || c.Corpse == nil {
 		return nil, nil, false, false

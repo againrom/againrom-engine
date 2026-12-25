@@ -13,7 +13,7 @@ import (
 
 // Layout constants for the ROM1 .alm map container (little-endian): a 20-byte
 // file header, then recordCount records, each a 20-byte header
-// [tag=7][hdrLen=20][payloadSize][typeId][f32] followed by pure payload
+// [tag=7][hdrLen=20][payloadSize][typeId][word10] followed by pure payload
 // (ALM-FRAME-031). See the package doc and docs/story/1_100/0003-alm-container/spec.md.
 const (
 	fileMagic  = 0x0052374D // file header[0x00] "M7R\x00" as a little-endian u32

@@ -385,12 +385,10 @@ func cursorOrderKind(cursor string) orderKind {
 // other classes and owners" (`AI-KEY-125`), which `AI-SELECT-122` states as
 // "E selects every owned exact-name `CUnit`".
 //
-// EXACT-NAME `CUnit` IS READ HERE AS "a unit and not a structure". This build
-// has no class name on `MapEntity` and no structure entities in the entity
-// snapshot at all -- structures are terrain placements on a separate list --
-// so every member of that snapshot is already the class this key selects. The
-// filter that remains is ownership, which is the clause the same two rows
-// state twice.
+// EXACT-NAME `CUnit` leaves out the flying units, whose class is CAirUnit
+// (REG-UNITS-061; Medium for the category). Structures are not in the entity
+// snapshot, so ownership and flight are the whole filter. The second game
+// takes the same rule, unread there (DIV-7545).
 //
 // A LOCAL PARTICIPANT OF ZERO TAKES EVERYTHING, which is `ownedCandidate`'s
 // own reading of an unestablished participant and is what the developer viewer
@@ -398,7 +396,7 @@ func cursorOrderKind(cursor string) orderKind {
 func (v *Viewer) selectAllOwnedUnits() {
 	next := make(selection, 0, len(v.entities))
 	for _, e := range v.entities {
-		if !selectableEntity(e) {
+		if !selectableEntity(e) || e.Airborne() {
 			continue
 		}
 		if v.localOwner != 0 && e.Owner != v.localOwner {

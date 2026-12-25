@@ -275,7 +275,7 @@ var firstSpellPresentation = SpellPresentation{
 		{ID: 34, LifeTicks: 13, LightKind: LightPath},
 		{ID: 36, LifeTicks: 13, Chain: true, LightKind: LightPath},
 		{ID: 47, Overlay: true},
-		{ID: 51, SoundDelay: 9}, // ANIM-551
+		{ID: 51, SoundDelay: 9, FallFrames: 8, FallLift: 28, FallStep: 4}, // ANIM-551, ANIM-CAST-027, ANIM-046
 		{ID: 60, LifeTicks: 21, SecondRecord: true},
 	},
 }

@@ -1630,11 +1630,14 @@ func (v *Viewer) armAttack() {
 // and lowers every other armed mode. Pressing the armed order's own key again
 // leaves it armed, as armAttack's does; another order's replaces it.
 //
-// RAISING IS UNGATED, where armAttack's is: nothing decoded says a standing
-// order is refused over an owned selection, and an order over a selection that
-// holds nothing orderable is a no-op on the far side. A press with nothing
-// selected issues nothing, which decide answers for every press there is.
+// The first game raises no mode with no selection, a foreign primary or a
+// structure (AI-PANEL-060, MENU-054, MENU-270), armAttack's own test. The
+// second game raises it over any selection (PointerKeys.UngatedOrderKeys,
+// DIV-7543).
 func (v *Viewer) armCommand(command uint8) {
+	if !v.missionScreen.Pointer.UngatedOrderKeys && !commandPanelActive(v.sel, v.entities, v.localOwner) {
+		return
+	}
 	v.makeWayForOrder()
 	v.aimed = command
 }

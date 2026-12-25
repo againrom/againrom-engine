@@ -57,7 +57,9 @@ func (v *Viewer) advanceCursorManager(now time.Time) {
 }
 
 // attackShown gates the attack pointer on mode, popup, game area and a box
-// being dragged, which shows `default` (AI-CURSOR-230, R2-ENGINE-1190).
+// being dragged, which shows `default` (AI-CURSOR-230, R2-ENGINE-1190). In the
+// first game the edge arrow stands before it (AI-CURSOR-190); the second game
+// keeps the attack pointer there (PointerKeys.AttackOverEdge, DIV-7543).
 //
 // THE POPUP TEST HERE IS NOT REDUNDANT WITH THE ONE THAT LOWERS THE MODE.
 // That one lowers the STATE, inside the viewer's step, and it is what makes
@@ -65,7 +67,11 @@ func (v *Viewer) advanceCursorManager(now time.Time) {
 // rule true on a frame composed without a step having run before it. They
 // close different halves and each is one condition.
 func (v *Viewer) attackShown() bool {
-	return v.attackMode() && !v.popupOpen() && !v.marqueeLive() && !(v.hasCursor && !v.gameAreaAt(v.cursorX, v.cursorY))
+	if !v.attackMode() || v.popupOpen() || v.marqueeLive() || v.hasCursor && !v.gameAreaAt(v.cursorX, v.cursorY) {
+		return false
+	}
+	_, edge := missionEdgeArrow(v.edgeScrollBands(v.primaryDown))
+	return !edge || v.missionScreen.Pointer.AttackOverEdge
 }
 
 // gameAreaAt reports whether the frame position is on the game surface and not
