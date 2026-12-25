@@ -64,8 +64,9 @@ func (s *CampaignSession) loadDigits(chars []sav.Character) {
 	for i := range s.Carried {
 		s.Carried[i].Digits = 0
 		id, bound := kept[s.Carried[i].ID]
-		// The hired men are built anew after the LOAD.
-		if bound && s.Town != nil && !s.Carried[i].Hired() {
+		// The hired men are built anew after the LOAD; an id over a word is
+		// none the original gives, and the next SAVE repairs it (SAV-1371).
+		if bound && id <= 0xFFFF && s.Town != nil && !s.Carried[i].Hired() {
 			s.Town.partyIDs[s.Carried[i].ID] = id
 		}
 		for n := range sav.ObjectGroups {

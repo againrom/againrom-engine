@@ -378,10 +378,11 @@ func TestReleaseModWeaponRowCopiesItsBaseWithTheStatedNumbers(t *testing.T) {
 	}
 }
 
-// reachStrike places the first other living person of the mission cells
-// cells east (or west) of the hero and orders one attack. It answers the
-// tick of the first blow that lands, the hit points it took, and whether the
-// hero had left his cell by then.
+// reachStrike puts the first other living person of the mission exactly cells
+// cells from the hero in a straight line and orders one attack. The victim is
+// kept there until the hero winds up or leaves his cell. It answers the tick
+// of the first blow that lands, the hit points it took, and whether the hero
+// had left his cell by then.
 func reachStrike(t *testing.T, mw *mapWorld, hero sim.EntityID, cells int32) (tick int, lost int32, moved bool) {
 	t.Helper()
 	var victim sim.EntityID
@@ -396,9 +397,22 @@ func reachStrike(t *testing.T, mw *mapWorld, hero sim.EntityID, cells int32) (ti
 		t.Fatal("the mission holds no other person to strike")
 	}
 	hv, _ := mw.entity(hero)
+	// The placement draws a cell near the one it is given.
+	put := func(x, y int32) bool {
+		for range 200 {
+			if mw.world.HeadlessPlace(victim, x, y) != nil {
+				return false
+			}
+			if v, _ := mw.entity(victim); v.X == x && v.Y == y {
+				return true
+			}
+		}
+		return false
+	}
+	var at sim.CellPoint
 	placed := false
-	for _, dx := range []int32{cells, -cells} {
-		if mw.world.HeadlessPlace(victim, hv.X+dx, hv.Y) == nil {
+	for _, d := range []sim.CellPoint{{X: cells}, {X: -cells}, {Y: cells}, {Y: -cells}} {
+		if at = (sim.CellPoint{X: hv.X + d.X, Y: hv.Y + d.Y}); put(at.X, at.Y) {
 			placed = true
 			break
 		}
@@ -417,6 +431,9 @@ func reachStrike(t *testing.T, mw *mapWorld, hero sim.EntityID, cells int32) (ti
 		}
 		if v.HP < before.HP {
 			return tick, before.HP - v.HP, moved
+		}
+		if !moved && h.AttackPhase != sim.AttackCharging && (v.X != at.X || v.Y != at.Y) && !put(at.X, at.Y) {
+			t.Fatalf("the victim cannot be kept %d cells from the hero", cells)
 		}
 	}
 	t.Fatalf("no blow landed in 400 ticks")

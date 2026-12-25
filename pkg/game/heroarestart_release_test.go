@@ -85,7 +85,7 @@ func TestReleaseNetworkHeroIsWholeAfterARestart(t *testing.T) {
 	if learned != 4 {
 		t.Fatalf("the hero read %d books", learned)
 	}
-	if !f.live.world.CheatAddGold(sim.SelfSlot, 250) {
+	if !f.live.world.CheatAddGold(f.live.localSlot, 250) {
 		t.Fatal("the gold was refused")
 	}
 	leave := func() { sessionExit(t, f, app) }
@@ -106,7 +106,7 @@ func TestReleaseNetworkHeroIsWholeAfterARestart(t *testing.T) {
 		}, f.files().characters.extended()},
 	} {
 		before, items, worn := wholeHero(t, f)
-		purse := f.live.world.Purse(sim.SelfSlot)
+		purse := f.live.world.Purse(f.live.localSlot)
 		end.leave()
 		entries, err := os.ReadDir(filepath.Join(dir, f.files().characters.dir))
 		if err != nil || len(entries) != 1 || filepath.Ext(entries[0].Name()) != end.file {
@@ -115,9 +115,9 @@ func TestReleaseNetworkHeroIsWholeAfterARestart(t *testing.T) {
 		f, app = restartedHero(t, dir)
 		after, backItems, backWorn := wholeHero(t, f)
 		if after.KnownSpells != before.KnownSpells || after.SkillXP != before.SkillXP || after.Skill != before.Skill || after.MaxHP != before.MaxHP && end.name != "fallen" ||
-			after.Mind != before.Mind || after.Spirit != before.Spirit || f.live.world.Purse(sim.SelfSlot) != purse {
+			after.Mind != before.Mind || after.Spirit != before.Spirit || f.live.world.Purse(f.live.localSlot) != purse {
 			t.Errorf("%s: the hero came back knowing %#x with %d gold as %+v, want %#x, %d and %+v",
-				end.name, after.KnownSpells, f.live.world.Purse(sim.SelfSlot), after, before.KnownSpells, purse, before)
+				end.name, after.KnownSpells, f.live.world.Purse(f.live.localSlot), after, before.KnownSpells, purse, before)
 		}
 		if end.name == "left" && (len(backItems) != len(items) || len(items) != 0 && !reflect.DeepEqual(backItems, items) || !reflect.DeepEqual(backWorn, worn)) {
 			t.Errorf("the hero came back with %+v and %+v, want %+v and %+v", backItems, backWorn, items, worn)

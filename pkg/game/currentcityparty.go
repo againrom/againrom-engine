@@ -1,9 +1,11 @@
 package game
 
 import (
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 
+	"againrom/pkg/data"
 	"againrom/pkg/formats/sav"
 	"againrom/pkg/mapload"
 	"againrom/pkg/sim"
@@ -172,7 +174,11 @@ func restoreCurrentCityParty(doc *sav.DocumentData, a *currentActionData, table 
 		}
 		seen[member.ID] = true
 		if !p.City.KillValueKept {
-			delete(p.ordinary.Character.Town.Fields, "T1C")
+			var xp [data.SkillSlots]int32
+			for i := range xp {
+				xp[i] = int32(p.ordinary.Character.SkillXP[i])
+			}
+			p.ordinary.Character.Town.Fields["T1C"] = binary.LittleEndian.AppendUint32(nil, uint32(sim.HumanExperienceValue(xp)))
 		}
 		if len(p.City.Command) != 0 {
 			p.ordinary.Character.Town.Command = p.City.Command

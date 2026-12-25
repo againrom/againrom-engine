@@ -3,9 +3,12 @@ package game
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 
 	"againrom/pkg/formats/alm"
@@ -200,8 +203,10 @@ func TestReleaseSecondMapAddsPlayer(t *testing.T) {
 		if err != nil || len(m.Groups) != n+1 {
 			t.Fatalf("%s: loader: %v", source, err)
 		}
-		if g := m.Groups[n]; g.Name != "New Player "+string(rune('1'+n)) && n < 9 {
-			t.Fatalf("%s: new player %+v", source, g)
+		// The name is in the language of the editor.
+		want := fmt.Sprintf(x.word("editor.player.newname"), n+1)
+		if got := host.model.TextField(alm.PlayerNameText).Decode([]byte(m.Groups[n].Name)); got != want || !strings.HasSuffix(got, strconv.Itoa(n+1)) {
+			t.Fatalf("%s: new player %q, want %q: %+v", source, got, want, m.Groups[n])
 		}
 		if _, err := host.Delete(ui.KindPlayer, n); err != nil {
 			t.Fatalf("%s: the added player is not deleted: %v", source, err)

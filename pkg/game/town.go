@@ -381,12 +381,16 @@ func newTownFromCampaignProgress(c Campaign, p *campaignProgress) *Town {
 // its chapter begins (beginChapter, REG-SCN-097); a side mission's, which only a
 // mod declares, come here. The append is deduplicated, so a mission entered
 // again grants nothing, and a main mission below the current one grants nothing.
-// The highest mission collected bars no other.
+// An entry alone does not raise docMission of a restored campaign record.
 func (t *Town) CollectDocuments(n int) {
 	if t == nil {
 		return
 	}
 	if containsMission(t.camp.Main, n) && n < t.currentMain() {
+		return
+	}
+	if t.progress != nil {
+		t.appendGrants(n)
 		return
 	}
 	t.collectGrants(n)

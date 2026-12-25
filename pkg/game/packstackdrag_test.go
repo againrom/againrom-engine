@@ -375,8 +375,9 @@ func TestReleasePackStackDragPendingSAVEAndCancellation(t *testing.T) {
 	packDragRequire(t, "queued before SAVE", r.pack(t), before)
 	cold := r.cold(t, "pending-gesture")
 	packDragRequire(t, "pending cold LOAD", cold.pack(t), before)
-	if len(cold.f.live.pending) != 1 || cold.f.live.pending[0] != sim.RearrangeCarried(cold.hero, 2, 1, true) {
-		t.Fatalf("cold pending queue = %+v, want exact source, destination and quantity", cold.f.live.pending)
+	if len(cold.f.live.pending) != 1 || unmarked(cold.f.live.pending)[0] != sim.RearrangeCarried(cold.hero, 2, 1, true) ||
+		cold.f.live.pending[0].Item == 0 || cold.f.live.pending[0].Item != r.f.live.pending[0].Item {
+		t.Fatalf("cold pending queue = %+v, want exact source, destination, quantity and item of %+v", cold.f.live.pending, r.f.live.pending)
 	}
 	if err := cold.app.HeadlessKey("0"); err != nil {
 		t.Fatal(err)

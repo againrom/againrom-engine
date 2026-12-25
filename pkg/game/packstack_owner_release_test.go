@@ -26,7 +26,9 @@ func packStackPickUp(t *testing.T, f *FrontEnd, hero sim.EntityID, x, y int32) {
 		f.live.tick()
 	}
 	if lying() {
-		t.Fatalf("actor %d did not pick up the Sack on (%d,%d)", hero, x, y)
+		e, _ := f.live.entity(hero)
+		t.Fatalf("actor %d did not pick up the Sack on (%d,%d): he stands on (%d,%d) with %d of %d health, order %+v, progress %d, walk %v to (%d,%d), attack %v phase %d",
+			hero, x, y, e.X, e.Y, e.HP, e.MaxHP, e.PendingOrder, f.live.world.ActorOrderProgress(hero), e.HasTarget, e.TargetX, e.TargetY, e.HasAttackTarget, e.AttackPhase)
 	}
 }
 
