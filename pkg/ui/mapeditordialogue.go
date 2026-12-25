@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"againrom/pkg/locale"
+	"againrom/pkg/namefold"
 	"againrom/pkg/pathdialog"
 	"againrom/pkg/scriptprofile"
 	"againrom/pkg/words"
@@ -921,15 +922,9 @@ func (e *MapEditor) dialogueTarget() (string, error) {
 	src := e.dialog
 	switch {
 	case src == nil:
-		for n := 1; ; n++ {
-			name := "dialogue"
-			if n > 1 {
-				name += strconv.Itoa(n)
-			}
-			if !slices.Contains(h.DialogueNames(), name) {
-				return name, nil
-			}
-		}
+		return namefold.Suffix{First: 2}.Free("dialogue", func(name string) bool {
+			return slices.Contains(h.DialogueNames(), name)
+		}), nil
 	case !src.fresh:
 		return src.name, nil
 	}

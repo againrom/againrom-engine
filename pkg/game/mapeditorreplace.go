@@ -321,12 +321,10 @@ func (s *mapInspectionEdits) freeForm(path string) string {
 		return ""
 	}
 	stem := strings.TrimSuffix(to, filepath.Ext(to))
-	for n := 2; ; n++ {
-		at := fmt.Sprintf("%s-%d%s", stem, n, extendedMapExt)
-		if _, err := os.Lstat(at); err != nil {
-			return at
-		}
-	}
+	return namefold.Suffix{Join: "-", First: 2, Numbered: true}.Free(stem, func(candidate string) bool {
+		_, err := os.Lstat(candidate + extendedMapExt)
+		return err == nil
+	}) + extendedMapExt
 }
 
 // saveOver is save to a path of no mod, over the file that lies there.

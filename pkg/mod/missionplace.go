@@ -4,7 +4,6 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 
 	"againrom/pkg/namefold"
@@ -124,10 +123,7 @@ func (p MissionPlace) Free(held []string) MissionPlace {
 func (p MissionPlace) free(taken func(stem string) bool) MissionPlace {
 	ext := path.Ext(p.Map)
 	stem := strings.TrimSuffix(p.Map, ext)
-	candidate := stem
-	for n := 2; taken(candidate); n++ {
-		candidate = stem + "-" + strconv.Itoa(n)
-	}
+	candidate := namefold.Suffix{Join: "-", First: 2}.Free(stem, taken)
 	return MissionPlace{Map: candidate + ext}
 }
 

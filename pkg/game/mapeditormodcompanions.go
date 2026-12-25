@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"againrom/pkg/mod"
+	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
 )
 
@@ -245,9 +246,7 @@ func (s *mapInspectionEdits) addJoin(d *mod.CompanionData) error {
 // next free numeric suffix when that is taken.
 func joinKey(joins []mod.CompanionJoin, chapter, companion int) string {
 	base := fmt.Sprintf("join_%d_%d", chapter, companion)
-	key := base
-	for n := 2; slices.ContainsFunc(joins, func(j mod.CompanionJoin) bool { return j.Key == key }); n++ {
-		key = fmt.Sprintf("%s_%d", base, n)
-	}
-	return key
+	return namefold.Suffix{Join: "_", First: 2}.Free(base, func(key string) bool {
+		return slices.ContainsFunc(joins, func(j mod.CompanionJoin) bool { return j.Key == key })
+	})
 }

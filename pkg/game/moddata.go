@@ -158,12 +158,15 @@ var modDataAppliers = map[string]modDataKind{
 		ready: func(f *FrontEnd) bool { return hasTable(f) && hasArchives(f) },
 		lacks: errors.New("the front end has no definition table or archives to carry the mods' missions"),
 		set: func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
-			answers, err := f.setModMissions(f.mapsOfOwnContent(d), d.Towns.HandedOut())
+			missions, warnings := f.mapsOfOwnContent(d)
+			r.warnings = warnings
+			answers, err := f.setModMissions(missions, d.Towns.HandedOut())
 			r.override(answers.overrides)
 			if err != nil {
 				return err
 			}
-			r.missionWarnings, r.metWarnings, r.modMissions = answers.listing, answers.companions, answers.merged
+			r.missionWarnings = append(warnings, answers.listing...)
+			r.metWarnings, r.modMissions = answers.companions, answers.merged
 			return nil
 		},
 		check: func(f *FrontEnd, _ mod.Data, r *ModDataReport) error {
@@ -210,8 +213,8 @@ func (r *ModDataReport) override(list []mod.Override) {
 // mod.DataKinds in its order, after SetMods and before any game is opened.
 // Every refusal names the mod, the file and the line. On a refusal the
 // report holds what the kinds applied before it reported.
-func (f *FrontEnd) SetModData(d mod.Data) (ModDataReport, error) {
-	var r ModDataReport
+func (f *FrontEnd) SetModData(d mod.Data) (r ModDataReport, err error) {
+	defer func() { r.Warnings = r.warnings.Lines() }()
 	for _, k := range mod.DataKinds() {
 		kind, ok := modDataAppliers[k.Name]
 		if !ok {
@@ -235,6 +238,5 @@ func (f *FrontEnd) SetModData(d mod.Data) (ModDataReport, error) {
 		id, file, _ := modSource(f.Archives, ScenarioRegistry)
 		r.warnings = append(r.warnings, f.Campaign.Value().movedSideWarnings(mod.Source{Mod: id, File: file})...)
 	}
-	r.Warnings = r.warnings.Lines()
 	return r, nil
 }

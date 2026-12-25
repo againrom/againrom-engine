@@ -141,7 +141,10 @@ var itemFactors = &recordKind[mod.FactorRow]{words: "editor.items.",
 			return nil
 		}
 		held, made := &at.d.Factors.Rows, mod.NewFactorRow(e.key)
-		i := slices.IndexFunc(*held, func(r mod.FactorRow) bool { return r.Key() == e.key })
+		i := slices.IndexFunc(*held, func(r mod.FactorRow) bool {
+			k := r.Key()
+			return k.Scale == e.key.Scale && data.SameName(k.Name, e.key.Name)
+		})
 		switch {
 		case i >= 0:
 			return &(*held)[i]
@@ -186,7 +189,7 @@ func materialUsers(at *factorAt, key string) ([]string, error) {
 		}
 	}
 	for _, r := range at.d.Items.Of(mod.ItemThing) {
-		if r.Material == key {
+		if data.SameName(r.Material, key) {
 			users = append(users, itemPlaceName(r.Name, r.Key))
 		}
 	}
@@ -227,7 +230,7 @@ func removeOwnMaterial(at *factorAt) error {
 		e, _ := at.factorEntry(at.id)
 		return wordErr("editor.items.err.used", e.label, strings.Join(users, ", "))
 	}
-	at.d.Items.Rows = slices.DeleteFunc(at.d.Items.Rows, func(r mod.ItemRow) bool { return r.Kind == mod.ItemMaterial && r.Material == key })
+	at.d.Items.Rows = slices.DeleteFunc(at.d.Items.Rows, func(r mod.ItemRow) bool { return r.Kind == mod.ItemMaterial && data.SameName(r.Material, key) })
 	at.d.Factors.Rows = slices.DeleteFunc(at.d.Factors.Rows, func(r mod.FactorRow) bool { return r.Added == key })
 	return nil
 }

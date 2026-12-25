@@ -710,13 +710,11 @@ func freeSheetDir(bodies []mod.BodySheet, name, dir, old string) string {
 	if i := slices.Index(others, old); i >= 0 {
 		others = slices.Delete(others, i, i+1)
 	}
-	at := dir
-	for n := 2; slices.ContainsFunc(others, func(p string) bool {
-		return p != "" && namesFile(path.Dir(p), path.Join(mod.AssetsFolder, bodiesAssets, name, at))
-	}); n++ {
-		at = dir + strconv.Itoa(n)
-	}
-	return at
+	return namefold.Suffix{First: 2}.Free(dir, func(at string) bool {
+		return slices.ContainsFunc(others, func(p string) bool {
+			return p != "" && namesFile(path.Dir(p), path.Join(mod.AssetsFolder, bodiesAssets, name, at))
+		})
+	})
 }
 
 // unusedSheets are the pictures of old that no body of bodies names.

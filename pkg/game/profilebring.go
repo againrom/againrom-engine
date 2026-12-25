@@ -12,6 +12,7 @@ import (
 
 	"againrom/pkg/hostfile"
 	"againrom/pkg/launch"
+	"againrom/pkg/namefold"
 	"againrom/pkg/savename"
 	"againrom/pkg/ui"
 )
@@ -273,11 +274,8 @@ func (t bringTarget) read(name string) ([]byte, os.FileInfo, error) {
 func (t bringTarget) aside(name string, data []byte, mod time.Time) (bringRow, bool, error) {
 	ext := filepath.Ext(name)
 	stem := strings.TrimSuffix(name, ext) + "-" + mod.UTC().Format("20060102-150405")
-	for n := 1; n < 100; n++ {
-		row := bringRow{name: stem + ext, data: data, mod: mod}
-		if n > 1 {
-			row.name = fmt.Sprintf("%s-%d%s", stem, n, ext)
-		}
+	for base := range (namefold.Suffix{Join: "-", First: 2, Last: 99}).Names(stem) {
+		row := bringRow{name: base + ext, data: data, mod: mod}
 		held, info, err := t.read(row.name)
 		if err != nil {
 			return bringRow{}, false, err

@@ -280,13 +280,13 @@ func (d MissionData) MapMods() []string {
 }
 
 // WithMapBytes returns a copy of d with transform applied to each map's bytes.
-func (d MissionData) WithMapBytes(transform func(modID string, b []byte) []byte) MissionData {
+func (d MissionData) WithMapBytes(transform func(m Mission) []byte) MissionData {
 	out := d
 	if len(out.Missions) > 0 {
 		out.Missions = slices.Clone(out.Missions)
 		for i := range out.Missions {
 			if len(out.Missions[i].MapBytes) > 0 {
-				out.Missions[i].MapBytes = transform(out.Missions[i].Mod, out.Missions[i].MapBytes)
+				out.Missions[i].MapBytes = transform(out.Missions[i])
 			}
 		}
 	}
@@ -294,7 +294,7 @@ func (d MissionData) WithMapBytes(transform func(modID string, b []byte) []byte)
 		out.maps = slices.Clone(out.maps)
 		for i := range out.maps {
 			if len(out.maps[i].MapBytes) > 0 {
-				out.maps[i].MapBytes = transform(out.maps[i].Mod, out.maps[i].MapBytes)
+				out.maps[i].MapBytes = transform(out.maps[i].Mission)
 			}
 		}
 	}

@@ -113,7 +113,7 @@ func (s *mapInspectionEdits) ownItems(d mod.Data, own func(v int64, key, id stri
 			continue
 		}
 		for i, m := range d.Items.Of(mod.ItemMaterial) {
-			if m.Allow && m.Item == rows.EntryName(code.D()) && itemRecordCell(t, m) == itemCellValue(code.C(), code.A()) {
+			if m.Allow && sameItemRow(d.Items, m.Item, rows.EntryName(code.D())) && itemRecordCell(t, m) == itemCellValue(code.C(), code.A()) {
 				own(int64(code), fmt.Sprintf("material.%d", i), fmt.Sprintf("%s/%d", m.Item, itemCellValue(code.C(), code.A())))
 			}
 		}

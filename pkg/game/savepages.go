@@ -286,17 +286,10 @@ func freeSaveBase(dir, base string, listed []string) string {
 		take(name)
 	}
 	hidden := secondSaveHidden()
-	for n := 1; n < 10000; n++ {
-		name := base
-		if n > 1 {
-			name = fmt.Sprintf("%s %d", base, n)
-		}
-		if !taken[namefold.Host(name)] && !saveFileAt(dir, name, savename.Extensions()...) &&
-			!slices.ContainsFunc(hidden, func(h string) bool { return savename.Match(h, name+savename.Original) }) {
-			return name
-		}
-	}
-	return ""
+	return namefold.Suffix{Join: " ", First: 2, Last: 9999}.Free(base, func(name string) bool {
+		return taken[namefold.Host(name)] || saveFileAt(dir, name, savename.Extensions()...) ||
+			slices.ContainsFunc(hidden, func(h string) bool { return savename.Match(h, name+savename.Original) })
+	})
 }
 
 // saveFileAt reports whether dir holds anything named base with one of exts.

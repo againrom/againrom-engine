@@ -2,8 +2,8 @@ package mapload
 
 import (
 	"againrom/pkg/data"
+	"againrom/pkg/namefold"
 	"againrom/pkg/sim"
-	"fmt"
 	"strings"
 )
 
@@ -46,10 +46,7 @@ func NameParty(party []PartyMember) {
 		if base == "" {
 			base = inferredPartyID(party[i], i)
 		}
-		id := base
-		for suffix := 2; used[id]; suffix++ {
-			id = fmt.Sprintf("%s:%d", base, suffix)
-		}
+		id := namefold.Suffix{Join: ":", First: 2}.Free(base, func(id string) bool { return used[id] })
 		party[i].ID = id
 		used[id] = true
 	}

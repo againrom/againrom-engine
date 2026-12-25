@@ -1,5 +1,7 @@
 package mapload
 
+import "againrom/pkg/data"
+
 // ModCharacter is a character a mod edited, in the form the panels read: the
 // definition rows the edit applies to and the display name it gives them. A
 // character whose edit gives no name is not listed.
@@ -15,7 +17,7 @@ func (c ModContext) CharacterName(row string) (string, bool) {
 	name, found := "", false
 	for _, ch := range c.Characters {
 		for _, r := range ch.Rows {
-			if r == row {
+			if data.SameName(r, row) {
 				name, found = ch.Name, true
 			}
 		}

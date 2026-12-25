@@ -1,6 +1,7 @@
 package game
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 
@@ -33,9 +34,8 @@ func modSet(id string, reqs mod.Precedence) map[string]bool {
 	return set
 }
 
-// usesForeignKey reports whether any statement of inSet names a key whose
-// owner (first stater in load order) is outside inSet.
-func usesForeignKey[R any](rows []R, modOf, keyOf func(R) string, inSet map[string]bool) bool {
+// The first statement of a key in load order owns it.
+func foreignKey[R any](rows []R, modOf, keyOf func(R) string, inSet map[string]bool) *mod.WordRefusal {
 	owner := map[string]string{}
 	for _, r := range rows {
 		m, k := modOf(r), keyOf(r)
@@ -43,10 +43,11 @@ func usesForeignKey[R any](rows []R, modOf, keyOf func(R) string, inSet map[stri
 			owner[k] = m
 		}
 		if inSet[m] && !inSet[owner[k]] {
-			return true
+			return mod.Refuse("editor.mod.warn.foreignkey",
+				fmt.Errorf("%s uses key %q from %s outside the required mods", m, k, owner[k]), m, k, owner[k])
 		}
 	}
-	return false
+	return nil
 }
 
 // itemStatements returns the item statements in load order (added rows, then
@@ -81,45 +82,41 @@ func itemStatements(d mod.ItemData) ([]keyStatement, map[string]string) {
 // materialStatements returns the rows that add a material, then those that name
 // an added one by its key.
 func materialStatements(d mod.Data) []keyStatement {
-	added := map[string]bool{}
+	var added []string
 	var stmts []keyStatement
 	for _, r := range d.Factors.AddedMaterials() {
-		added[r.Added] = true
+		added = append(added, r.Added)
 		stmts = append(stmts, keyStatement{mod: r.Mod, key: r.Added})
 	}
 	for _, r := range d.Factors.Rows {
-		if added[r.Material] {
-			stmts = append(stmts, keyStatement{mod: r.Mod, key: r.Material})
+		if key, ok := factorName(added, r.Material); ok {
+			stmts = append(stmts, keyStatement{mod: r.Mod, key: key})
 		}
 	}
 	for _, r := range d.Items.Rows {
-		if added[r.Material] {
-			stmts = append(stmts, keyStatement{mod: r.Mod, key: r.Material})
+		if key, ok := factorName(added, r.Material); ok {
+			stmts = append(stmts, keyStatement{mod: r.Mod, key: key})
 		}
 	}
 	return stmts
 }
 
-// itemSwitchedOffOutside reports whether a mod outside inSet switches off an
-// added item row whose owner is inside inSet.
-func itemSwitchedOffOutside(d mod.ItemData, owner map[string]string, inSet map[string]bool) bool {
+func itemSwitchedOffOutside(d mod.ItemData, owner map[string]string, inSet map[string]bool) *mod.WordRefusal {
 	for _, c := range d.Changes {
 		if c.Off != nil && *c.Off {
 			if own, ok := owner[c.Item]; ok && inSet[own] && !inSet[c.Mod] {
-				return true
+				return mod.Refuse("editor.mod.warn.itemoff",
+					fmt.Errorf("%s disables item %q from %s", c.Mod, c.Item, own), c.Mod, c.Item, own)
 			}
 		}
 	}
-	return false
+	return nil
 }
 
 // classMoves maps each class id of inSet's rows from its number in inSet to
 // its number in all rows, using modClassIDs for both.
 func classMoves[R any](rows []R, modOf func(R) string, ordinals func([]R) map[string]int,
-	first int, noun string, behaviour bool, inSet map[string]bool) map[int]int {
-	if len(rows) == 0 {
-		return nil
-	}
+	first int, noun string, behaviour bool, inSet map[string]bool) (map[int]int, error) {
 	var sub []R
 	for _, r := range rows {
 		if inSet[modOf(r)] {
@@ -127,17 +124,17 @@ func classMoves[R any](rows []R, modOf func(R) string, ordinals func([]R) map[st
 		}
 	}
 	if len(sub) == 0 {
-		return nil
+		return nil, nil
 	}
 	allOrd := ordinals(rows)
 	allIDs, err := modClassIDs(first, len(allOrd), noun, behaviour)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	setOrd := ordinals(sub)
 	setIDs, err := modClassIDs(first, len(setOrd), noun, behaviour)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	var out map[int]int
 	for key, n := range setOrd {
@@ -149,11 +146,11 @@ func classMoves[R any](rows []R, modOf func(R) string, ordinals func([]R) map[st
 			out[from] = to
 		}
 	}
-	return out
+	return out, nil
 }
 
-func itemFirstNumbers(codes []mapload.ModItemCode) map[mapload.ModItemCounter]int {
-	first := map[mapload.ModItemCounter]int{}
+func itemFirstNumbers(codes []mapload.ModItemCode) modItemNumbers {
+	first := modItemNumbers{}
 	for _, e := range codes {
 		if _, ok := first[e.Counter]; !ok {
 			first[e.Counter] = int(alm.ItemIndex(e.Code))
@@ -162,7 +159,7 @@ func itemFirstNumbers(codes []mapload.ModItemCode) map[mapload.ModItemCounter]in
 	return first
 }
 
-func itemMovesFor(codes []mapload.ModItemCode, first map[mapload.ModItemCounter]int, inSet map[string]bool) map[alm.ItemKey]alm.ItemKey {
+func itemMovesFor(codes []mapload.ModItemCode, first modItemNumbers, inSet map[string]bool) map[alm.ItemKey]alm.ItemKey {
 	if len(codes) == 0 {
 		return nil
 	}
@@ -172,22 +169,13 @@ func itemMovesFor(codes []mapload.ModItemCode, first map[mapload.ModItemCounter]
 		if !inSet[e.Mod] {
 			continue
 		}
-		whole := alm.ItemKeyOf(e.Code)
-		var setIndex uint8
-		switch e.Counter {
-		case mapload.ModItemCounterCarried:
-			n := next[e.Counter]
-			code, ok := nextTreasureCode(&n)
-			if !ok {
-				continue
-			}
-			next[e.Counter] = n
-			setIndex = alm.ItemIndex(uint16(code))
-		default:
-			setIndex = uint8(next[e.Counter])
-			next[e.Counter]++
+		row, ok := next.take(e.Counter)
+		if !ok {
+			// A subset of the allocated rows always fits the same counters.
+			continue
 		}
-		from := alm.ItemKey{Class: whole.Class, Index: setIndex}
+		whole := alm.ItemKeyOf(e.Code)
+		from := alm.ItemKey{Class: whole.Class, Index: uint8(row)}
 		if from != whole {
 			if out == nil {
 				out = map[alm.ItemKey]alm.ItemKey{}
@@ -219,9 +207,12 @@ func materialMoves(rows []mod.FactorRow, t *mapload.Table, inSet map[string]bool
 	return out
 }
 
-// modMapMoves builds, per mod id, the map moves from each mod's requires set
-// to the whole set.
-func (f *FrontEnd) modMapMoves(d mod.Data, items []mapload.ModItemCode) map[string]alm.Moves {
+type modMapPlan struct {
+	alm.Moves
+	issues []*mod.WordRefusal
+}
+
+func (f *FrontEnd) modMapMoves(d mod.Data, items []mapload.ModItemCode) map[string]modMapPlan {
 	firstUnit, _, hasUnits := creatureClassKind.open(f)
 	firstStruct, _, hasStructs := structureClassKind.open(f)
 	firstItem := itemFirstNumbers(items)
@@ -232,51 +223,51 @@ func (f *FrontEnd) modMapMoves(d mod.Data, items []mapload.ModItemCode) map[stri
 	}
 	materialStmts := materialStatements(d)
 
-	mods := map[string]bool{}
+	out := map[string]modMapPlan{}
 	for _, id := range d.Missions.MapMods() {
-		mods[id] = true
-	}
-	for _, c := range d.Creatures.Creatures {
-		mods[c.Mod] = true
-	}
-	for _, s := range d.Structures.Structures {
-		mods[s.Mod] = true
-	}
-	for _, e := range items {
-		mods[e.Mod] = true
-	}
-	for _, r := range materials {
-		mods[r.Mod] = true
-	}
-
-	out := map[string]alm.Moves{}
-	for id := range mods {
 		inSet := modSet(id, d.Missions.Requires)
-		if usesForeignKey(d.Creatures.Creatures, func(c mod.Creature) string { return c.Mod }, func(c mod.Creature) string { return c.Key }, inSet) ||
-			usesForeignKey(d.Structures.Structures, func(s mod.Structure) string { return s.Mod }, func(s mod.Structure) string { return s.Key }, inSet) ||
-			usesForeignKey(itemStmts, func(s keyStatement) string { return s.mod }, func(s keyStatement) string { return s.key }, inSet) ||
-			usesForeignKey(materialStmts, func(s keyStatement) string { return s.mod }, func(s keyStatement) string { return s.key }, inSet) ||
-			itemSwitchedOffOutside(d.Items, itemOwner, inSet) {
+		issue := foreignKey(d.Creatures.Creatures, func(c mod.Creature) string { return c.Mod }, creatureClassKind.key, inSet)
+		if issue == nil {
+			issue = foreignKey(d.Structures.Structures, func(s mod.Structure) string { return s.Mod }, structureClassKind.key, inSet)
+		}
+		for _, rows := range [][]keyStatement{itemStmts, materialStmts} {
+			if issue == nil {
+				issue = foreignKey(rows, func(s keyStatement) string { return s.mod }, func(s keyStatement) string { return s.key }, inSet)
+			}
+		}
+		if issue == nil {
+			issue = itemSwitchedOffOutside(d.Items, itemOwner, inSet)
+		}
+		if issue != nil {
+			out[id] = modMapPlan{issues: []*mod.WordRefusal{issue}}
 			continue
 		}
-		var mv alm.Moves
+		// Missing registries are refused by setModClasses before play.
+		var mv modMapPlan
+		var err error
 		if hasUnits {
-			mv.Units = classMoves(d.Creatures.Creatures,
+			mv.Units, err = classMoves(d.Creatures.Creatures,
 				func(c mod.Creature) string { return c.Mod },
 				func(rows []mod.Creature) map[string]int { return mod.CreatureIDs(mod.CreatureData{Creatures: rows}) },
 				firstUnit, creatureClassKind.noun, creatureClassKind.behaviour, inSet)
+			if err != nil {
+				mv.issues = append(mv.issues, mod.Refuse("editor.mod.warn.creaturelimit", err))
+			}
 		}
 		if hasStructs {
-			mv.Structures = classMoves(d.Structures.Structures,
+			mv.Structures, err = classMoves(d.Structures.Structures,
 				func(s mod.Structure) string { return s.Mod },
 				func(rows []mod.Structure) map[string]int {
 					return mod.StructureIDs(mod.StructureData{Structures: rows})
 				},
 				firstStruct, structureClassKind.noun, structureClassKind.behaviour, inSet)
+			if err != nil {
+				mv.issues = append(mv.issues, mod.Refuse("editor.mod.warn.structurelimit", err))
+			}
 		}
 		mv.Items = itemMovesFor(items, firstItem, inSet)
 		mv.Materials = materialMoves(materials, f.Table, inSet)
-		if !mv.Empty() {
+		if !mv.Empty() || len(mv.issues) != 0 {
 			out[id] = mv
 		}
 	}
@@ -285,7 +276,7 @@ func (f *FrontEnd) modMapMoves(d mod.Data, items []mapload.ModItemCode) map[stri
 
 // mapsOfOwnContent is the missions of d with each mod's maps translated from
 // its requires set's numbers to the whole set's numbers in one pass.
-func (f *FrontEnd) mapsOfOwnContent(d mod.Data) mod.MissionData {
+func (f *FrontEnd) mapsOfOwnContent(d mod.Data) (mod.MissionData, mod.Warnings) {
 	var items []mapload.ModItemCode
 	if f.Table != nil {
 		items = f.Table.Mods.ItemCodes
@@ -295,35 +286,48 @@ func (f *FrontEnd) mapsOfOwnContent(d mod.Data) mod.MissionData {
 		if f.Table != nil {
 			f.Table.Mods.MovedStructures = nil
 		}
-		return d.Missions
+		return d.Missions, nil
 	}
 	var movedTo map[uint16]bool
-	out := d.Missions.WithMapBytes(func(modID string, b []byte) []byte {
-		mv := moves[modID]
+	var warnings mod.Warnings
+	out := d.Missions.WithMapBytes(func(m mod.Mission) []byte {
+		warn := func(issue *mod.WordRefusal) {
+			log := itemFileError(m.Mod, m.File, m.Line, "map %s: could not remap numbers: %v", m.Map, issue)
+			warnings = append(warnings, mod.Refuse("editor.mod.warn.mapnumbers", log, m.Mod, m.Map, issue))
+		}
+		mv, b := moves[m.Mod], m.MapBytes
+		for _, issue := range mv.issues {
+			warn(issue)
+		}
 		if mv.Empty() {
+			// With identical numbers there is nothing to rewrite.
 			return b
 		}
 		format := alm.FormatOf(b)
 		if f.Archives != nil {
 			format = alm.FormatNamed(f.Archives.Game().Edition().MapFormat)
 		}
-		// A map that does not open is refused by the mission's own check.
 		doc, err := alm.OpenDocument(b, format)
-		if err == nil && doc.Move(mv) == nil {
-			for _, to := range mv.Structures {
-				if movedTo == nil {
-					movedTo = map[uint16]bool{}
-				}
-				movedTo[uint16(to)] = true
-			}
-			return doc.Write()
+		if err != nil {
+			warn(mod.Refuse("editor.mod.warn.mapread", err))
+			return b
 		}
-		return b
+		if err := doc.Move(mv.Moves); err != nil {
+			warn(mod.Refuse("editor.mod.warn.mapmove", err))
+			return b
+		}
+		for _, to := range mv.Structures {
+			if movedTo == nil {
+				movedTo = map[uint16]bool{}
+			}
+			movedTo[uint16(to)] = true
+		}
+		return doc.Write()
 	})
 	if f.Table != nil {
 		f.Table.Mods.MovedStructures = movedTo
 	}
-	return out
+	return out, warnings
 }
 
 // restoreMovedStructureRecords keeps a mission save made by an older version

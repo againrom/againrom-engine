@@ -78,12 +78,10 @@ func (x *MapInspector) installItems() []installItem {
 		if c.base == nil {
 			continue
 		}
-		seen := map[string]bool{}
 		for r := range data.CatalogueRows(c.base, c.class) {
-			if seen[r.Name] {
+			if data.FindByName(c.base, r.Name) != r.Row {
 				continue
 			}
-			seen[r.Name] = true
 			code := r.Code(r.FirstPair())
 			shown, ok := x.installItemName(code)
 			empty := r.Masks == [data.ShopShapes]uint16{}
@@ -137,7 +135,7 @@ func standInFor(slot int) func(installItem) bool {
 
 // installFind is the install item named name; false for none.
 func installFind(items []installItem, name string) (installItem, bool) {
-	i := slices.IndexFunc(items, func(it installItem) bool { return it.name == name })
+	i := slices.IndexFunc(items, func(it installItem) bool { return data.SameName(it.name, name) })
 	if i < 0 {
 		return installItem{}, false
 	}
@@ -163,7 +161,7 @@ func (at *fieldAt) itemChoice(current string, keep func(installItem) bool, own [
 		if icon != nil {
 			f.Icons[v] = icon
 		}
-		if it.name == current {
+		if data.SameName(it.name, current) {
 			f.Value = v
 		}
 	}
@@ -302,11 +300,16 @@ func (at *fieldAt) itemPicture(rel string, code int64) shown {
 	return out
 }
 
+// An explicit mod key takes precedence over a similarly named install row.
+func sameItemRow(items mod.ItemData, a, b string) bool {
+	return data.SameName(a, b) && (a == b || !ownItem(items, a) && !ownItem(items, b))
+}
+
 // rowOff reports that a change of items switches the row key off.
 func rowOff(items mod.ItemData, key string) bool {
 	off := false
 	for _, c := range items.Changes {
-		if c.Item == key && c.Off != nil {
+		if sameItemRow(items, c.Item, key) && c.Off != nil {
 			off = *c.Off
 		}
 	}
@@ -752,14 +755,10 @@ func materialOrder(sc data.ScaleTable) []int {
 	if sc == nil {
 		return nil
 	}
-	rank := make(map[string]int, len(order))
-	for i, name := range order {
-		rank[name] = i
-	}
 	buckets := make([][]int, len(order))
 	var rest []int
 	for i := range data.Materials(sc) {
-		if k, ok := rank[sc.EntryName(i)]; ok {
+		if k := slices.IndexFunc(order, func(name string) bool { return data.SameName(sc.EntryName(i), name) }); k >= 0 {
 			buckets[k] = append(buckets[k], i)
 		} else {
 			rest = append(rest, i)
@@ -807,7 +806,7 @@ func scaleRow[R any](key, word string, scale func(t *mapload.Table) data.ScaleTa
 		}
 		for _, i := range order(sc) {
 			f[0].Choices = append(f[0].Choices, at.x.textChoice(int64(i+1), text(at.x, t, i)))
-			if sc.EntryName(i) == *of(at.r) {
+			if f[0].Value == 0 && data.SameName(sc.EntryName(i), *of(at.r)) {
 				f[0].Value = int64(i + 1)
 			}
 		}
@@ -896,13 +895,8 @@ func (x *MapInspector) shippedItemRow(name string) (params []int32, ok bool) {
 		return nil, false
 	}
 	for _, c := range []data.Collection{t.Armors, t.Shields, t.Weapons} {
-		if c == nil {
-			continue
-		}
-		for row := 1; row < c.Len(); row++ {
-			if c.EntryName(row) == name {
-				return c.EntryParams(row), true
-			}
+		if row := data.FindByName(c, name); row != data.NotFound {
+			return c.EntryParams(row), true
 		}
 	}
 	return nil, false

@@ -49,11 +49,7 @@ func (s *mapInspectionEdits) autoModName() (id, dir string) {
 	if name.Len() > 0 {
 		base += "-" + name.String()
 	}
-	for n := 1; n < 1000; n++ {
-		id := base
-		if n > 1 {
-			id += "-" + strconv.Itoa(n)
-		}
+	for id := range (namefold.Suffix{Join: "-", First: 2, Last: 999}).Names(base) {
 		dir := x.proposedModFolder(id)
 		if dir == "" {
 			return "", ""

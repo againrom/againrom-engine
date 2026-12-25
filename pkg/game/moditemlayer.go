@@ -58,15 +58,13 @@ func shippedItemKey(c *itemClass, name string) string { return c.name + " " + na
 // change by name reaches.
 func itemLayer0(classes []*itemClass) []itemRecord {
 	var out []itemRecord
-	seen := map[string]bool{}
 	for _, c := range classes {
 		for row := 1; row < c.base.Len(); row++ {
 			name := c.base.EntryName(row)
 			key := shippedItemKey(c, name)
-			if name == "" || seen[key] {
+			if c.lookup(name) != row {
 				continue
 			}
-			seen[key] = true
 			out = append(out, itemRecord{key: key, class: c, row: row,
 				params: slices.Clone(c.base.EntryParams(row)), masks: data.ItemMasks(maskTable(c.base), row)})
 		}
@@ -188,18 +186,20 @@ func itemPatches(items mod.ItemData, classes []*itemClass, t *mapload.Table) ([]
 // names, refusing a name no table or more than one table holds.
 func itemRowKey(modID, file string, line int, name string, classes []*itemClass) (string, *itemClass, error) {
 	var found *itemClass
+	var key string
 	for _, cl := range classes {
-		if cl.lookup(name) != 0 {
+		if row := cl.lookup(name); row != 0 {
 			if found != nil {
 				return "", nil, itemFileError(modID, file, line, "%q names a row in more than one item table", name)
 			}
 			found = cl
+			key = shippedItemKey(cl, cl.base.EntryName(row))
 		}
 	}
 	if found == nil {
 		return "", nil, itemFileError(modID, file, line, "no row named %q in the armour, shield or weapon table", name)
 	}
-	return shippedItemKey(found, name), found, nil
+	return key, found, nil
 }
 
 // itemChangePatch is a change of a shipped row: one field per number it sets,
@@ -420,7 +420,7 @@ func shopless(pairs map[data.PairKey]data.PairNumbers, own [data.CodeShapes][]in
 // entries, or -1.
 func scaleIndex(s data.ScaleTable, name string, n int) int {
 	for i := 0; i < s.Len() && i < n; i++ {
-		if s.EntryName(i) == name {
+		if data.SameName(s.EntryName(i), name) {
 			return i
 		}
 	}
@@ -703,9 +703,9 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 	t := f.Table
 	own := addedMaterials(materials, t, 0)
 	docs := t.Mods.Documents
-	armors := &itemClass{name: "armour", base: t.Armors, shop: data.ArmorShopClass, rows: map[int]data.OverlayRow{}, next: t.Armors.Len()}
-	shields := &itemClass{name: "shield", base: t.Shields, shop: data.ShieldShopClass, rows: map[int]data.OverlayRow{}, next: t.Shields.Len()}
-	weapons := &itemClass{name: "weapon", base: t.Weapons, shop: data.WeaponShopClass, rows: map[int]data.OverlayRow{}, next: t.Weapons.Len()}
+	armors := &itemClass{name: "armour", base: t.Armors, shop: data.ArmorShopClass, rows: map[int]data.OverlayRow{}, counter: mapload.ModItemCounterArmor}
+	shields := &itemClass{name: "shield", base: t.Shields, shop: data.ShieldShopClass, rows: map[int]data.OverlayRow{}, counter: mapload.ModItemCounterShield}
+	weapons := &itemClass{name: "weapon", base: t.Weapons, shop: data.WeaponShopClass, rows: map[int]data.OverlayRow{}, counter: mapload.ModItemCounterWeapon}
 	classes := []*itemClass{armors, shields, weapons}
 
 	patches, err := itemPatches(items, classes, t)
@@ -753,9 +753,13 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 	var pairPictures []pairPicture
 	var treasureIcons []treasureIcon
 	var things []mod.ItemRow
-	carried, nextCarried := map[int]data.OverlayRow{}, 1
+	carried := map[int]data.OverlayRow{}
+	next := modItemNumbers{mapload.ModItemCounterCarried: 1}
+	for _, class := range classes {
+		next[class.counter] = class.base.Len()
+	}
 	if t.MagicItems != nil {
-		nextCarried = max(t.MagicItems.Len(), 1)
+		next[mapload.ModItemCounterCarried] = max(t.MagicItems.Len(), 1)
 	}
 	bodies, addedWeapons := f.Bodies, 0
 	for _, rec := range l.Records {
@@ -769,11 +773,10 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 		case rec.adds(mod.ItemArmour):
 			r := *rec.added
 			class := rec.class
-			if class.next > maxItemRow {
+			row, ok := next.take(class.counter)
+			if !ok {
 				return nil, itemFileError(r.Mod, r.File, r.Line, "no free row: the %s table holds %d rows, the most an item code names, and every one is in use", class.name, maxItemRow+1)
 			}
-			row := class.next
-			class.next++
 			in, inRow, err := resolveStandIn(r, class, t)
 			if err != nil {
 				return nil, err
@@ -817,11 +820,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 				Mod: r.Mod, Key: r.Key, Code: uint16(code), Row: uint8(row), StandInCode: uint16(in), StandInRow: uint8(inRow),
 				Price: price, Stock: r.Stock, Layer: layerDepth(r.Layer), Anchor: uint8(r.AnchorNo),
 			})
-			counter := mapload.ModItemCounterArmor
-			if class == shields {
-				counter = mapload.ModItemCounterShield
-			}
-			codes = append(codes, mapload.ModItemCode{Counter: counter, Code: uint16(code), Key: r.Key, Mod: ownersOf[rec.key]})
+			codes = append(codes, mapload.ModItemCode{Counter: class.counter, Code: uint16(code), Key: r.Key, Mod: ownersOf[rec.key]})
 			addedRows, addedCodes = append(addedRows, r), append(addedCodes, code)
 			// Each pair the mod's material records allow is an item of the
 			// row: its masks let shops roll it, it is worn as the row's item
@@ -871,14 +870,14 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 			}
 		case rec.adds(mod.ItemWeapon):
 			w := *rec.added
-			if weapons.next > maxItemRow {
+			row, ok := next.take(weapons.counter)
+			if !ok {
 				return nil, itemFileError(w.Mod, w.File, w.Line, "no free row: the weapon table holds %d rows, the most an item code names, and every one is in use", maxItemRow+1)
 			}
 			if err := checkWeaponDamage(w.Mod, w.File, w.Line, "weapon row "+strconv.Quote(w.Key), w.Params, rec.params, rec.masks, t); err != nil {
 				return nil, err
 			}
-			rec.row = weapons.next
-			weapons.next++
+			rec.row = row
 			bodies = bodies.WithAddedRow(rec.row, rec.baseRow)
 			addedWeapons++
 			if err := checkPairDamage(rec.pairs); err != nil {
@@ -891,7 +890,7 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 			}
 			allowed[weapons][rec.row] = rec.pairs
 			weapons.rows[rec.row] = data.OverlayRow{Name: rec.key, Params: rec.params, Raw: raw, Pairs: pairs, Own: takes}
-			codes = append(codes, mapload.ModItemCode{Counter: mapload.ModItemCounterWeapon,
+			codes = append(codes, mapload.ModItemCode{Counter: weapons.counter,
 				Code: uint16(data.ComposeItemCode(0, rec.class.shop(rec.params), 0, rec.row)), Key: w.Key, Mod: ownersOf[rec.key]})
 			name, err := shown(w.Mod, w.File, w.NameLine, w.Name)
 			if err != nil {
@@ -922,11 +921,12 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 			if t.MagicItems == nil {
 				return nil, itemFileError(r.Mod, r.File, r.Line, "the install has no carried item table for a treasure")
 			}
-			code, ok := nextTreasureCode(&nextCarried)
+			row, ok := next.take(mapload.ModItemCounterCarried)
 			if !ok {
 				return nil, itemFileError(r.Mod, r.File, r.Line, "no free row: the carried item table holds rows up to %d, and every one a treasure may take is in use", maxTreasureRow)
 			}
-			carried[int(uint8(code))] = data.OverlayRow{Name: r.Key, Params: []int32{r.Price}}
+			code := treasureCode(row)
+			carried[row] = data.OverlayRow{Name: r.Key, Params: []int32{r.Price}}
 			if names[code], err = shown(r.Mod, r.File, r.NameLine, r.Name); err != nil {
 				return nil, err
 			}
@@ -981,12 +981,13 @@ func (f *FrontEnd) setModItems(items mod.ItemData, materials ...mod.FactorRow) (
 		if t.MagicItems == nil {
 			return nil, itemFileError(r.Mod, r.File, r.Line, "the install has no carried item table for a register's folder")
 		}
-		code, ok := nextTreasureCode(&nextCarried)
+		row, ok := next.take(mapload.ModItemCounterCarried)
 		if !ok {
 			return nil, itemFileError(r.Mod, r.File, r.Line, "no free row for the folder of register %d: the carried item table holds rows up to %d", r.ID, maxTreasureRow)
 		}
 		key := mapload.FolderKey(r.ID)
-		carried[int(uint8(code))] = data.OverlayRow{Name: key, Params: []int32{0}}
+		code := treasureCode(row)
+		carried[row] = data.OverlayRow{Name: key, Params: []int32{0}}
 		if names[code], err = shown(r.Mod, r.File, r.Line, r.Name); err != nil {
 			return nil, err
 		}

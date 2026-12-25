@@ -185,7 +185,7 @@ func (s *mapInspectionEdits) companionGroup(rows []mod.CharacterRow, groups []st
 					target = r.Row
 				}
 				if target != "" && slices.ContainsFunc(characterRows(base.Humans, target), func(row int) bool {
-					return base.Humans.EntryName(row) == name
+					return data.SameName(base.Humans.EntryName(row), name)
 				}) {
 					return groups[i]
 				}
@@ -450,7 +450,7 @@ func newCharacter(at *pageAt) error {
 		r.NameKey = newModText(at.d.Strings, "character.name", values)
 	} else {
 		r.Target = base.EntryName(id.Row)
-		if slices.ContainsFunc(d.Rows, func(c mod.CharacterRow) bool { return c.Target == r.Target }) {
+		if slices.ContainsFunc(d.Rows, func(c mod.CharacterRow) bool { return data.SameName(c.Target, r.Target) }) {
 			return wordErr("editor.characters.err.changed")
 		}
 		if err := tg.seed(&r, r.Target, base.EntryParams(id.Row)); err != nil {
@@ -513,7 +513,7 @@ func (s *mapInspectionEdits) gameCharacterName(target string) string {
 	base := x.contextBase().table.Humans
 	s.mission()
 	for _, id := range x.identities {
-		if id.Kind == mapload.UnitCreature || id.Row <= 0 || id.Row >= base.Len() || base.EntryName(id.Row) != target {
+		if id.Kind == mapload.UnitCreature || id.Row <= 0 || id.Row >= base.Len() || !data.SameName(base.EntryName(id.Row), target) {
 			continue
 		}
 		if e, ok := x.table.NPCCatalog.Entry(id.NPC); ok {

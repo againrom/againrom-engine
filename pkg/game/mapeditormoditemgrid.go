@@ -12,6 +12,7 @@ import (
 	"againrom/pkg/intmath"
 	"againrom/pkg/mapload"
 	"againrom/pkg/mod"
+	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
 	"againrom/pkg/vfs"
 )
@@ -98,13 +99,13 @@ func itemCellOf(v int) (shape, material int) {
 // itemRecordOwner is the base a change or material record of the item
 // named name belongs to.
 func itemRecordOwner(items mod.ItemData, install []installItem, name string) string {
-	if _, ok := installFind(install, name); ok {
-		return "install:" + name
-	}
 	for _, k := range []mod.ItemKind{mod.ItemWeapon, mod.ItemArmour} {
 		if items.Find(k, name) >= 0 {
 			return k.Table() + ":" + name
 		}
+	}
+	if it, ok := installFind(install, name); ok {
+		return "install:" + it.name
 	}
 	return itemsOther
 }
@@ -169,7 +170,7 @@ func itemGridMasks(b itemBase, items mod.ItemData, t *mapload.Table) (shipped, n
 	shipped, now = itemPairs{}, itemPairs{}
 	said := itemPairs{}
 	for _, m := range items.Of(mod.ItemMaterial) {
-		if p, ok := recordPair(t, m); ok && m.Item == b.recordItem() {
+		if p, ok := recordPair(t, m); ok && sameItemRow(items, m.Item, b.recordItem()) {
 			said[p] = m.Allow
 		}
 	}
@@ -463,10 +464,9 @@ func itemsArranged(page *fieldAt, out shown) shown {
 	}
 	if page.every {
 		for _, bl := range blocks {
-			head := bl[0].Group
-			for n := 2; heads[head]; n++ {
-				head = fmt.Sprintf("%s (%d)", head, n)
-			}
+			head := namefold.Suffix{Join: " (", End: ")", First: 2, Cumulative: true}.Free(bl[0].Group, func(name string) bool {
+				return heads[name]
+			})
 			heads[head] = true
 			top = append(top, inGroup(head, bl)...)
 		}
@@ -606,7 +606,7 @@ func (s *mapInspectionEdits) cellSprites(t *mapload.Table, b itemBase) map[int64
 		return out
 	}
 	for _, m := range d.Items.Of(mod.ItemMaterial) {
-		if cell := itemRecordCell(t, m); m.Item == b.recordItem() && m.Allow && cell > 0 && m.Sprite != "" {
+		if cell := itemRecordCell(t, m); sameItemRow(d.Items, m.Item, b.recordItem()) && m.Allow && cell > 0 && m.Sprite != "" {
 			out[int64(cell)] = m.Sprite
 		}
 	}
@@ -658,7 +658,7 @@ func chosenGridCell(at *fieldAt) *gridCell {
 	c.code = at.x.itemCellCode(b, shape, material)
 	c.name = at.x.itemCellName(t, b, c.code, shape, material)
 	for _, m := range at.d.Items.Of(mod.ItemMaterial) {
-		if m.Item == b.recordItem() && itemRecordCell(t, m) == c.cell {
+		if sameItemRow(at.d.Items, m.Item, b.recordItem()) && itemRecordCell(t, m) == c.cell {
 			if c.held = true; m.Allow {
 				c.rec = m
 			}
@@ -870,7 +870,7 @@ func (x *MapInspector) newItemChange(name string) mod.ItemChange {
 func cellMaterialRecord(t *mapload.Table, d *mod.ItemData, b itemBase, cell int) int {
 	for i := len(d.Rows) - 1; i >= 0; i-- {
 		r := d.Rows[i]
-		if r.Kind == mod.ItemMaterial && r.Item == b.recordItem() && r.Allow && itemRecordCell(t, r) == cell {
+		if r.Kind == mod.ItemMaterial && sameItemRow(*d, r.Item, b.recordItem()) && r.Allow && itemRecordCell(t, r) == cell {
 			return i
 		}
 	}

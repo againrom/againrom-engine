@@ -1,11 +1,10 @@
 package game
 
 import (
-	"strconv"
-
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mapedit"
 	"againrom/pkg/mod"
+	"againrom/pkg/namefold"
 	"againrom/pkg/ui"
 )
 
@@ -48,19 +47,9 @@ func (c *dialogueCopier) freeName(name string) string {
 	for _, n := range c.to {
 		taken[n] = true
 	}
-	if c.taken[name] == nil && !taken[name] {
-		return name
-	}
-	for k := 2; ; k++ {
-		suffix := "_" + strconv.Itoa(k)
-		base := name
-		if len(base)+len(suffix) > 32 {
-			base = base[:32-len(suffix)]
-		}
-		if copied := base + suffix; mod.ValidDialogueName(copied) && c.taken[copied] == nil && !taken[copied] {
-			return copied
-		}
-	}
+	return namefold.Suffix{Join: "_", First: 2, MaxBytes: 32}.Free(name, func(candidate string) bool {
+		return c.taken[candidate] != nil || taken[candidate] || candidate != name && !mod.ValidDialogueName(candidate)
+	})
 }
 
 // rename is the copy's name of the custom dialogue name; a built-in dialogue

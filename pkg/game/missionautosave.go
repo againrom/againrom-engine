@@ -73,11 +73,7 @@ func restartSlotName(dir, slot string, g base.Game, mods mod.Set, label []byte) 
 		own += fmt.Sprintf("-%.6x", sha256.Sum256([]byte(strings.Join(ids, "\n"))))
 	}
 	free := ""
-	for n := 1; n <= restartSpares; n++ {
-		name := own
-		if n > 1 {
-			name = fmt.Sprintf("%s-%d", own, n)
-		}
+	for name := range (namefold.Suffix{Join: "-", First: 2, Last: restartSpares}).Names(own) {
 		there, ours := restartSaveAt(dir, name, g, ids, func(saved []byte) bool { return sameRestartLabel(saved, label) })
 		if ours {
 			return validatedSaveName(name)

@@ -52,7 +52,7 @@ func thingCode(r mod.ItemRow, t *mapload.Table) (data.ItemCode, *itemClass, erro
 	}
 	params := class.base.EntryParams(row)
 	code := data.ComposeItemCode(material, class.shop(params), shape, row)
-	own, items := false, mapload.RowItems(t, r.Base)
+	own, items := false, mapload.RowItems(t, class.base.EntryName(row))
 	for _, it := range items {
 		if it.Treasure {
 			continue

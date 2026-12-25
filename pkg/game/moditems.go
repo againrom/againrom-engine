@@ -21,18 +21,26 @@ const maxItemRow = 31
 // bag reads bit 7 of that byte as a book, so both games stop below it.
 const maxTreasureRow = 0x7f
 
-// nextTreasureCode is the carried code of the lowest free row from *next on,
-// which it moves past. A row the documents gate reads (ITEM-DOC-053) is
-// skipped, so a treasure never opens the documents panel.
-func nextTreasureCode(next *int) (data.ItemCode, bool) {
-	for ; *next <= maxTreasureRow; *next++ {
-		code := data.ItemCode(data.ItemClassCarried<<8 | *next)
-		if !data.RaisesDocuments(code) {
-			*next++
-			return code, true
+type modItemNumbers map[mapload.ModItemCounter]int
+
+func treasureCode(row int) data.ItemCode {
+	return data.ItemCode(data.ItemClassCarried<<8 | row)
+}
+
+// Carried rows that open the documents panel are reserved (ITEM-DOC-053).
+func (next modItemNumbers) take(counter mapload.ModItemCounter) (int, bool) {
+	row, last := next[counter], maxItemRow
+	if counter == mapload.ModItemCounterCarried {
+		last = maxTreasureRow
+		for row <= last && data.RaisesDocuments(treasureCode(row)) {
+			row++
 		}
 	}
-	return 0, false
+	if row > last {
+		return 0, false
+	}
+	next[counter] = row + 1
+	return row, true
 }
 
 // treasureIcon is the inventory picture a treasure's sprite gives its code.
@@ -48,18 +56,13 @@ type itemClass struct {
 	base data.Collection
 	// shop is the code class a row of the table composes, as the shop walk
 	// composes it.
-	shop data.ShopClass
-	rows map[int]data.OverlayRow
-	next int
+	shop    data.ShopClass
+	rows    map[int]data.OverlayRow
+	counter mapload.ModItemCounter
 }
 
 func (c *itemClass) lookup(name string) int {
-	for i := 1; i < c.base.Len(); i++ {
-		if c.base.EntryName(i) == name {
-			return i
-		}
-	}
-	return 0
+	return data.FindByName(c.base, name)
 }
 
 func itemFileError(modID, file string, line int, format string, args ...any) error {
@@ -129,21 +132,24 @@ func resolveOriginalItem(r mod.ItemRow, class *itemClass, t *mapload.Table, what
 		return itemFileError(r.Mod, r.File, line, "%s %q: %s", what, name, fmt.Sprintf(format, args...))
 	}
 	rest := strings.Join(strings.Fields(name), " ")
+	prefix := func(n string) bool {
+		return n != "" && len(rest) > len(n) && data.SameName(rest[:len(n)+1], n+" ")
+	}
 	shape, material := -1, -1
 	for i := 0; i < t.Shapes.Len(); i++ {
-		if n := t.Shapes.EntryName(i); n != "" && strings.HasPrefix(rest, n+" ") {
-			shape, rest = i, strings.TrimPrefix(rest, n+" ")
+		if n := t.Shapes.EntryName(i); prefix(n) {
+			shape, rest = i, rest[len(n)+1:]
 			break
 		}
 	}
 	best := 0
 	for i := 0; i < t.Materials.Len() && i < data.ShopMaterials; i++ {
-		if n := t.Materials.EntryName(i); len(n) > best && strings.HasPrefix(rest, n+" ") {
+		if n := t.Materials.EntryName(i); len(n) > best && prefix(n) {
 			material, best = i, len(n)
 		}
 	}
 	if material >= 0 {
-		rest = strings.TrimPrefix(rest, t.Materials.EntryName(material)+" ")
+		rest = rest[best+1:]
 	}
 	row := class.lookup(rest)
 	if row == 0 {

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -38,7 +39,7 @@ func (s factorScale) place(name string) int {
 // materialPlace is the place of a material of t, one a mod adds among them.
 func materialPlace(t data.ScaleTable, name string) int {
 	for i := range data.Materials(t) {
-		if name != "" && t.EntryName(i) == name {
+		if data.SameName(t.EntryName(i), name) {
 			return i
 		}
 	}
@@ -66,6 +67,15 @@ func materialNames(t data.ScaleTable) string {
 	return strings.Join(names, ", ")
 }
 
+func factorName(names []string, name string) (string, bool) {
+	for _, n := range names {
+		if data.SameName(n, name) {
+			return n, true
+		}
+	}
+	return name, false
+}
+
 // setModFactors lays the materials the mods add and the factors they change
 // over the install's materials and tiers: every reader of the two tables
 // counts an item by them.
@@ -80,7 +90,24 @@ func (f *FrontEnd) setModFactors(d mod.FactorData) ([]mod.FactorRow, []mod.Overr
 		}
 		return names
 	}
-	rows, overrides, err := mod.MergeFactors(d, named(mod.MaterialFactors), named(mod.TierFactors))
+	// Merge by the spelling in the table so both spellings edit one record.
+	materials, tiers := named(mod.MaterialFactors), named(mod.TierFactors)
+	all := slices.Clone(materials)
+	d.Rows = slices.Clone(d.Rows)
+	for i := range d.Rows {
+		r := &d.Rows[i]
+		if r.Added != "" {
+			r.Added, _ = factorName(all, r.Added)
+			r.Base, _ = factorName(materials, r.Base)
+			all = append(all, r.Added)
+		}
+	}
+	for i := range d.Rows {
+		r := &d.Rows[i]
+		r.Material, _ = factorName(all, r.Material)
+		r.Tier, _ = factorName(tiers, r.Tier)
+	}
+	rows, overrides, err := mod.MergeFactors(d, materials, tiers)
 	if err != nil {
 		return nil, overrides, err
 	}

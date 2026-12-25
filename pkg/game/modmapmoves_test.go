@@ -3,13 +3,45 @@ package game
 import (
 	"bytes"
 	"encoding/binary"
+	"strings"
 	"testing"
 
 	"againrom/pkg/data"
 	"againrom/pkg/formats/alm"
 	"againrom/pkg/mod"
 	"againrom/pkg/render/terrain"
+	"againrom/pkg/words"
 )
+
+func TestModMapNumbersWarnAndKeepMap(t *testing.T) {
+	doc, err := alm.NewMap(alm.DefaultNewMap())
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := doc.Write()
+	off := true
+	d := mod.Data{
+		Items: mod.ItemData{
+			Rows:    []mod.ItemRow{{Mod: "tower", Key: "mail", Kind: mod.ItemArmour}},
+			Changes: []mod.ItemChange{{Mod: "winter", Item: "mail", Off: &off}},
+		},
+		Missions: mod.MissionData{Missions: []mod.Mission{{Mod: "tower", Map: "maps/fort.alm", MapBytes: bytes.Clone(raw)}}},
+	}
+	f := itemFront(fixtureItemTable(10, 5, 5))
+	got, warnings := f.mapsOfOwnContent(d)
+	if !bytes.Equal(got.Missions[0].MapBytes, raw) || len(warnings) != 1 {
+		t.Fatalf("want the unchanged map and one warning, got %v", warnings)
+	}
+	w := warnings[0].(*mod.WordRefusal)
+	for _, tc := range []struct{ lang, reason string }{{"en", "disables"}, {"ru", "отключает"}} {
+		line := w.Worded(words.For(tc.lang))
+		for _, part := range []string{"tower", "maps/fort.alm", "winter", "mail", tc.reason} {
+			if !strings.Contains(line, part) {
+				t.Errorf("%s warning %q lacks %q", tc.lang, line, part)
+			}
+		}
+	}
+}
 
 func TestModMapMovesTranslatesOwnBuildingAndItem(t *testing.T) {
 	tab := fixtureItemTable(10, 5, 5)
@@ -100,7 +132,7 @@ func TestModMapMovesTranslatesOwnBuildingAndItem(t *testing.T) {
 	if _, err := f.setModItems(d.Items); err != nil {
 		t.Fatal(err)
 	}
-	got := f.mapsOfOwnContent(d)
+	got, _ := f.mapsOfOwnContent(d)
 
 	if !bytes.Equal(orig, before) {
 		t.Fatal("original map bytes were mutated")

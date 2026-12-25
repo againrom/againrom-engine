@@ -124,16 +124,17 @@ func catalogCharacter(t *mapload.Table, key string) (mod.Character, bool) {
 	return mod.Character{}, false
 }
 
-// characterRows are the rows a target names: the row of that name, else every
+// characterRows are the rows a target names: every row of that name, else every
 // row named the target followed by "_" and a tier number.
 func characterRows(c data.Collection, target string) []int {
 	var exact, family []int
+	prefix := target + "_"
 	for i := 1; i < c.Len(); i++ {
 		name := c.EntryName(i)
 		switch {
-		case name == target:
+		case data.SameName(name, target):
 			exact = append(exact, i)
-		case strings.HasPrefix(name, target+"_") && allDigits(name[len(target)+1:]):
+		case len(name) > len(prefix) && data.SameName(name[:len(prefix)], prefix) && allDigits(name[len(prefix):]):
 			family = append(family, i)
 		}
 	}
@@ -149,17 +150,17 @@ func characterRows(c data.Collection, target string) []int {
 func characterKindRow(c data.Collection, kind, of string) (int, bool) {
 	first, tiered := 0, 0
 	tier := ""
-	if at := strings.LastIndexByte(of, '_'); at >= 0 && allDigits(of[at+1:]) {
+	if at := strings.LastIndexAny(of, "_ "); at >= 0 && allDigits(of[at+1:]) {
 		tier = of[at+1:]
 	}
 	for i := 1; i < c.Len(); i++ {
 		name := c.EntryName(i)
 		switch {
-		case name == kind:
+		case data.SameName(name, kind):
 			return i, true
-		case tier != "" && name == kind+tier && tiered == 0:
+		case tier != "" && data.SameName(name, kind+tier) && tiered == 0:
 			tiered = i
-		case strings.HasPrefix(name, kind) && allDigits(name[len(kind):]) && len(name) > len(kind) && first == 0:
+		case len(name) > len(kind) && data.SameName(name[:len(kind)], kind) && allDigits(name[len(kind):]) && first == 0:
 			first = i
 		}
 	}

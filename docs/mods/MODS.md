@@ -908,7 +908,9 @@ material for one tier of a row. `[[weapon]]` adds a weapon row as a copy of a
 shipped one. `[[treasure]]` adds an item to sell (below). `[[thing]]` names
 one finished item with its own magic (Finished things, below). Row, tier and
 material names are those of the install's `Data.bin`, which every first-game
-install spells in English.
+install spells in English. A space and an underscore match in these names.
+The first matching row in a table wins. A change that names a row in more
+than one item table is refused.
 
 `off = true` in a `[[change]]` switches its row off; `off = false` switches it
 back on. An `[[item]]`, `[[weapon]]` or `[[treasure]]` row a mod adds, named by its `key`,
@@ -2008,7 +2010,9 @@ or creature added by another mod without requiring that mod, its maps are read
 as written for the whole set and stay untranslated for every kind. The mod
 that added the row still translates as usual, unless another mod outside its
 `requires` set switches one of its added items off (an off item takes no code),
-in which case its maps stay as written too.
+in which case its maps stay as written too. The mod warnings name the mod,
+the map and the reason its numbers could not be translated. The warning
+does not prevent play. The usual checks on the map and the mods still apply.
 
 A save taken inside a mission by an older version of the game keeps the numbers
 its saved world holds (its placed buildings keep drawing with the saved world's

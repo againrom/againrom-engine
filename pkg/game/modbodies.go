@@ -206,12 +206,7 @@ func modWeaponRow(weapons data.Collection, w mod.WeaponBody) (int, error) {
 	row := 0
 	if w.Weapon != "" {
 		want := strings.Join(strings.Fields(w.Weapon), " ")
-		for i := 1; i < weapons.Len(); i++ {
-			if weapons.EntryName(i) == want {
-				row = i
-				break
-			}
-		}
+		row = data.FindByName(weapons, want)
 		if row == 0 {
 			return 0, itemFileError(w.Mod, w.File, w.FieldLine("weapon"), "the weapon table has no row named %q", w.Weapon)
 		}

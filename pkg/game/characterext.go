@@ -527,19 +527,19 @@ func recordedHero(state sav.DocumentStateData, unmark func(*sav.DocumentData) er
 // new name. A name another file holds is passed over, so nothing is replaced.
 func moveCharacter(dir, name, ext string) (string, error) {
 	stem := name[:len(name)-len(filepath.Ext(name))]
-	for n := 1; ; n++ {
-		to := stem + ext
-		if n > 1 {
-			to = fmt.Sprintf("%s-%d%s", stem, n, ext)
-		}
+	var collision error
+	for base := range (namefold.Suffix{Join: "-", First: 2, Last: lastCharacterName + 1}).Names(stem) {
+		to := base + ext
 		done, err := osNamedSaveFiles{}.Publish(filepath.Join(dir, name), filepath.Join(dir, to))
 		switch {
 		case err == nil && done.Committed:
 			return to, nil
 		case err == nil:
 			return "", fmt.Errorf("character file %s was not renamed", name)
-		case !hostfile.IsCollision(err) || n > lastCharacterName:
+		case !hostfile.IsCollision(err):
 			return "", err
 		}
+		collision = err
 	}
+	return "", collision
 }

@@ -797,11 +797,11 @@ func levelRow(c data.Collection, name string, level, town int) (int, error) {
 		return 0, fmt.Errorf("no definition row is named %q, nor is %q a family of tier rows", name, name)
 	}
 	family := name
-	if c.EntryName(rows[0]) == name {
+	if data.SameName(c.EntryName(rows[0]), name) {
 		if level == 0 {
 			return rows[0], nil
 		}
-		at := strings.LastIndexByte(name, '_')
+		at := strings.LastIndexAny(name, "_ ")
 		if at <= 0 || !allDigits(name[at+1:]) {
 			return 0, fmt.Errorf("the row %q is no tier of a family; it takes no level", name)
 		}
@@ -811,10 +811,8 @@ func levelRow(c data.Collection, name string, level, town int) (int, error) {
 		level = min(town/guestLevelMissions+1, mod.MaxGuestLevel)
 	}
 	want := fmt.Sprintf("%s_%d", family, level)
-	for _, i := range characterRows(c, want) {
-		if c.EntryName(i) == want {
-			return i, nil
-		}
+	if i := data.FindByName(c, want); i != data.NotFound {
+		return i, nil
 	}
 	return 0, fmt.Errorf("no definition row is named %q, the row of level %d of %q", want, level, family)
 }

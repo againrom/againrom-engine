@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 
 	"againrom/pkg/namefold"
@@ -104,11 +103,7 @@ func RecordKey(stem string, taken func(string) bool) string {
 		stem = "m" + stem
 	}
 	stem = stem[:min(len(stem), 28)]
-	key := stem
-	for suffix := 2; taken(key); suffix++ {
-		key = stem + "_" + strconv.Itoa(suffix)
-	}
-	return key
+	return namefold.Suffix{Join: "_", First: 2}.Free(stem, taken)
 }
 
 // FolderMap is one map of a folder being added to a mod, with the folder files
