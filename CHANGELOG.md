@@ -40,7 +40,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] An acid stream or a wall that was still spreading keeps its direction through a save and a load, also in saves of the original. Before, a loaded one could turn north.
 - [BASE] With cheats on, `#kill` with the number of an empty player place does nothing. Before, it reported success.
 - [BASE] On your own maps a building record of the kind the second game flags as a bridge is built and drawn as a bridge, and a building spell that names a unit the map does not have is left out, as in the original.
-- [ROM1] Flying units, their health bars and the shots to and from them are now drawn at ground level, as in the original. Before, they floated above their cell.
+- [BASE] Flying units, their health bars and the shots to and from them are now drawn at ground level, as in the original. Before, they floated above their cell.
 - [BASE] The picture of a sack on the ground now counts equal things lying in it together once, as in the original. Before, a pile of potions could show a richer sack.
 - [ROM1] A member of your party who finds no free cell near the start of a mission now stands on the nearest free cell farther off. Before, he was left off the map for the whole mission.
 - [BASE] With a thing in your hand the command panel no longer gives or arms an order when the pointer crosses it.
@@ -70,7 +70,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] A character file from a multiplayer map now describes the defence, armour and damage of worn things for the original game.
 - [BASE] With several heroes chosen at one sack, P now picks the same one as the original, also after a hero came out of a shop.
 - [ROM2] A mod that changes the sight shift no longer changes your own fog, only what computer units see.
-- [BASE] A mage can no longer change or take off a staff or shield while the staff is casting, and no weapon or shield can be dragged out of the pack during a blow. If the staff goes another way, the spell already begun is still his; before, he cast the new weapon's spell or struck with it.
+- [BASE] A mage can no longer change or take off a staff or shield while the staff is casting, and no weapon or shield can be dragged out of the pack during a blow.
+- [BASE] The rays of a Prismatic Spray staff now leave as the mage begins his swing, as in the original. Before, they left at its end.
+- [BASE] The two face arrows of a new network character stand two pixels lower, as in the original.
 - [BASE] A worn thing dragged onto the pack now lands before the item you point at.
 - [ROM2] A click through the text of an open tip now works on the ground in a mission and on the buildings of a town square.
 - [ROM1] The lines of a document stand closer, as in the original, and a full page stays inside its frame.

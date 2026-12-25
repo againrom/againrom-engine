@@ -645,8 +645,7 @@ type Entity struct {
 	// non-carriable weapon definition; Legacy is migration-only residue.
 	WeaponSpellSource WeaponSpellSource
 
-	// HeldCastSpell and HeldCastLevel are the weapon-spell pair a begun cast
-	// keeps when its weapon changes (ANIM-775); spell 0 holds none.
+	// HeldCastSpell and HeldCastLevel only carry older saves (heldcast.go).
 	HeldCastSpell uint16
 	HeldCastLevel int32
 

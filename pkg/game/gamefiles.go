@@ -468,7 +468,7 @@ var secondGameFiles = gameFiles{
 	fallbackSpeakers: true,
 	unitSpeakers:     true,
 	flight: flightProfile{FlightProfile: sim.FlightProfile{Release: sim.ReleaseAtClient, ShotsNeedArt: true},
-		registryRows: false, classRule: (*mapWorld).drawnFlightClassRule, overFog: false, airHeight: 16},
+		registryRows: false, classRule: (*mapWorld).drawnFlightClassRule, overFog: false},
 
 	heldMarks:  secondHeldMarks,
 	objectives: objectivesProfile{lossEntries: true, npcKeys: true},

@@ -136,7 +136,7 @@ func (t *shopController) wearNative(g dealGoods, slot int, item ShopItem) error 
 		worn[otherSlot-1] = sim.ItemInstance{}
 	}
 	worn[slot-1] = wearTown(t.in.Table, slot, value.Clone())
-	syncShopWornCodes(member, *worn)
+	syncShopWornCodes(before, member, *worn, t.in.Table)
 	// A restored book is authoritative at the next mint. Commit teaching
 	// from this NEW equip now; replaying every worn item would change the
 	// saved book, while waiting for mint would lose this later acquisition.
@@ -195,7 +195,7 @@ func (t *shopController) takeOffNative(g dealGoods, slot int, toPack bool) (Shop
 	}
 	worn := t.shopWornItemSlots(i)
 	worn[slot-1] = sim.ItemInstance{}
-	syncShopWornCodes(member, *worn)
+	syncShopWornCodes(before, member, *worn, t.in.Table)
 	item, err := body.offBody(slot, value)
 	if err != nil {
 		return ShopItem{}, err

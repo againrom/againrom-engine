@@ -727,13 +727,16 @@ func weaponSpellFor(spells []SpellRule, e Entity) (SpellRule, bool) {
 }
 
 func (w *World) weaponSpell(e Entity) (SpellRule, bool) {
-	if e.AttackPhase == AttackCasting && e.HeldCastSpell != 0 {
-		return w.heldCastRule(e)
-	}
 	if !w.wornWeaponHoldsSpell(e) || w.mageStrikes(e) {
 		return SpellRule{}, false
 	}
 	return weaponSpellFor(w.spells, e)
+}
+
+// laidAtInstall reports the staff spell whose rays leave as the swing at a unit
+// begins, Prismatic Spray in both games (ANIM-789, MAGIC-487, R2-ENGINE-2236).
+func laidAtInstall(rule SpellRule) bool {
+	return spellArmOf(rule.arm()).prismatic && rule.Delivery == 2 && !rule.Area
 }
 
 // mageStrikes reports whether e's worn Weapon is one a mage strikes with
@@ -1328,7 +1331,7 @@ func (w *World) releaseWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
 // the struck unit alone is laid without the spell's area, with no cast to draw
 // or hear.
 func (w *World) landWeaponSpell(ai, ti int, rule SpellRule, obs *castObs) {
-	power := w.entities[ai].castPower()
+	power := w.entities[ai].WeaponSpellLevel
 	if rule.struckAlone {
 		rule.Area = false
 		if w.layPoint(ai, ti, rule, power) {

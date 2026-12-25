@@ -123,12 +123,13 @@ func itemEquipmentEmptyGame(items [sim.EquipSlots]sim.ItemInstance) bool {
 	return true
 }
 
-// syncShopWornCodes stores the codes of the items a town change left on member.
-func syncShopWornCodes(member *mapload.PartyMember, items [sim.EquipSlots]sim.ItemInstance) {
+// syncShopWornCodes stores the codes of the items a town change left on member,
+// who wore those of before.
+func syncShopWornCodes(before mapload.PartyMember, member *mapload.PartyMember, items [sim.EquipSlots]sim.ItemInstance, table *mapload.Table) {
 	if member == nil {
 		return
 	}
-	member.Regeared = true
+	member.Regeared = member.Regeared || mapload.WearDerives(mapload.MemberItemEquipment(before, table), items)
 	var codes [sim.EquipSlots]uint16
 	for i := range items {
 		codes[i] = items[i].Code

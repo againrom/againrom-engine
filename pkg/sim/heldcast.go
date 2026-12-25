@@ -2,8 +2,8 @@ package sim
 
 import "encoding/binary"
 
-// heldCastFormVersion carries the held pairs of begun casts. A World holding
-// none writes no form and keeps its bytes.
+// heldCastFormVersion carries the pair an older save holds beside a staff
+// swing. No rule reads or makes one (ANIM-789); it goes when the swing ends.
 const heldCastFormVersion byte = 172
 
 var heldCastRows = entityFact{version: heldCastFormVersion, what: "held cast spell", size: entityIndexLen + 6,
@@ -21,39 +21,5 @@ var heldCastRows = entityFact{version: heldCastFormVersion, what: "held cast spe
 		return e.AttackPhase == AttackCasting && e.HeldCastSpell != 0
 	},
 }.section()
-
-// holdWeaponCast keeps the old weapon-spell pair of a begun cast when an
-// equipment change replaces it (ANIM-775). A second change keeps the first held
-// pair.
-func (e *Entity) holdWeaponCast(nextSpell uint16, nextLevel int32) {
-	if e.AttackPhase != AttackCasting || e.HeldCastSpell != 0 {
-		return
-	}
-	if e.WeaponSpell == 0 || !isMage(*e) || e.WeaponSpell == nextSpell && e.WeaponSpellLevel == nextLevel {
-		return
-	}
-	e.HeldCastSpell, e.HeldCastLevel = e.WeaponSpell, e.WeaponSpellLevel
-}
-
-// heldCastRule answers the weapon spell a begun AttackCasting swing holds.
-func (w *World) heldCastRule(e Entity) (SpellRule, bool) {
-	if e.AttackPhase != AttackCasting || e.HeldCastSpell == 0 {
-		return SpellRule{}, false
-	}
-	rule, ok := w.findSpell(uint32(e.HeldCastSpell))
-	if !ok || spellArmOf(rule.arm()).weapon == weaponKillingBlow {
-		return SpellRule{}, false
-	}
-	return rule, true
-}
-
-// castPower is the power of a begun staff cast: the held level, else the worn
-// weapon's.
-func (e Entity) castPower() int32 {
-	if e.AttackPhase == AttackCasting && e.HeldCastSpell != 0 {
-		return e.HeldCastLevel
-	}
-	return e.WeaponSpellLevel
-}
 
 func (e *Entity) clearHeldCast() { e.HeldCastSpell, e.HeldCastLevel = 0, 0 }

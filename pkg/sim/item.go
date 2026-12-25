@@ -348,12 +348,10 @@ func validateWeaponSource(e Entity, weapon ItemInstance) error {
 
 func syncWeaponItem(e *Entity, weapon ItemInstance) {
 	if spell, power, ok := weapon.CastSpell(); ok {
-		e.holdWeaponCast(spell, power)
 		e.WeaponSpell = spell
 		e.WeaponSpellLevel = power
 		e.WeaponSpellSource = WeaponSpellItem
 	} else if e.WeaponSpellSource == WeaponSpellItem {
-		e.holdWeaponCast(0, 0)
 		e.WeaponSpell = 0
 		e.WeaponSpellLevel = 0
 		e.WeaponSpellSource = WeaponSpellNone

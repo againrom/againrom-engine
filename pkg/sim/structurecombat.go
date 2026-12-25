@@ -110,7 +110,7 @@ func (w *World) releaseStructureSpell(ai int, rule SpellRule, obs *castObs) {
 		return
 	}
 	s := &w.structures[si]
-	power := a.castPower()
+	power := a.WeaponSpellLevel
 	if rule.Area {
 		rule.itemCast = true
 		if !spellApplicable(rule) {

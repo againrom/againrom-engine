@@ -291,7 +291,6 @@ func (w *World) SetCombat(id EntityID, c CombatBlock) bool {
 	e.AlwaysHits = c.AlwaysHits
 	e.Reach = c.Reach
 	e.XPSlot = c.XPSlot
-	e.holdWeaponCast(next.WeaponSpell, next.WeaponSpellLevel)
 	e.WeaponSpell, e.WeaponSpellLevel = next.WeaponSpell, next.WeaponSpellLevel
 	e.WeaponSpellSource = next.WeaponSpellSource
 	return true

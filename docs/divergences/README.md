@@ -122,6 +122,8 @@ and adds the new file to the table below.
 | `docs/divergences/accepted/rom1/audio.md` |
 | `docs/divergences/accepted/rom1/campaign.md` |
 | `docs/divergences/accepted/rom1/client.md` |
+| `docs/divergences/accepted/rom1/combat-orders.md` |
+| `docs/divergences/accepted/rom1/magic-casting.md` |
 | `docs/divergences/accepted/rom1/saves-actions.md` |
 | `docs/divergences/accepted/rom1/saves-city.md` |
 | `docs/divergences/accepted/rom1/saves-original.md` |
@@ -186,8 +188,6 @@ and adds the new file to the table below.
 | `docs/divergences/unknown/base/saves.md` |
 | `docs/divergences/unknown/rom1/audio.md` |
 | `docs/divergences/unknown/rom1/client.md` |
-| `docs/divergences/unknown/rom1/combat-orders.md` |
-| `docs/divergences/unknown/rom1/magic-casting.md` |
 | `docs/divergences/unknown/rom1/saves-original.md` |
 | `docs/divergences/unknown/rom1/town.md` |
 | `docs/divergences/unknown/rom2/campaign.md` |

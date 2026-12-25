@@ -1,6 +1,8 @@
 package mapload
 
 import (
+	"slices"
+
 	"againrom/pkg/data"
 	"againrom/pkg/sim"
 )
@@ -109,6 +111,13 @@ func plainArmourChange(previous, items [sim.EquipSlots]sim.ItemInstance) ([]sim.
 		changed = append(changed, previous[slot], items[slot])
 	}
 	return changed, len(changed) != 0
+}
+
+// WearDerives reports a change of worn items that derives their wearer: the
+// weapon or a piece with an effect (HERO-251, R2-ENGINE-2719).
+func WearDerives(before, after [sim.EquipSlots]sim.ItemInstance) bool {
+	_, plain := plainArmourChange(before, after)
+	return !plain && !slices.EqualFunc(before[:], after[:], ItemRecipeEqual)
 }
 
 // wornArmour is the defence and absorption worn pieces add to the unit that

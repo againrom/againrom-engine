@@ -106,8 +106,8 @@ type PartyMember struct {
 	// (SAV-1777); a member without one comes after those, in list order.
 	Entry int `json:",omitempty"`
 
-	// Regeared says his worn items changed in a town since he was built or
-	// loaded.
+	// Regeared says a change of worn items in a town derived him since he was
+	// built or loaded.
 	Regeared bool `json:",omitempty"`
 
 	// MercenaryType is zero for a full hero and the 1-based mercenary type for
