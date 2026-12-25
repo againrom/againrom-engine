@@ -285,10 +285,16 @@ func (v pageView) controlAt(p image.Point) (saveControl, bool) {
 	return 0, false
 }
 
-// rowAt is the list row under p. A list with its own look takes no press
-// below its last entry (R2-ENGINE-6058).
+// rowInView reports whether pt lies in the row view; an empty view
+// holds every point.
+func (p SavePage) rowInView(pt image.Point) bool {
+	return p.View.Empty() || pt.In(p.View)
+}
+
+// rowAt is the list row under p, none outside the page's row view. A list
+// with its own look takes no press below its last entry (R2-ENGINE-6058).
 func (a *App) rowAt(v pageView, p image.Point) (int, bool) {
-	if v.list == nil {
+	if v.list == nil || !v.page.rowInView(p) {
 		return 0, false
 	}
 	box := a.pageListBox(v)

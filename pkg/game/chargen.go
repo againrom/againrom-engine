@@ -150,6 +150,7 @@ func (f *FrontEnd) chargenSetup(start generatorStart) ui.ChargenSetup {
 	if s := l.PreCreate.Sparkle; s != nil {
 		setup.Draws = f.randomService().Stream(random.Generator)
 	}
+	setup.RefusedText = f.refusedText()
 	if a := f.ChargenAssets; a != nil {
 		// The field opens from the no-name seed, which the page's enter turns
 		// into the enter line's installed name (TEXT-073).

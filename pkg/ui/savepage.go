@@ -218,6 +218,9 @@ type SavePage struct {
 	// List is the list's argument rectangle and Rows its visible rows.
 	List image.Rectangle
 	Rows int
+	// View limits finding a row from a point; empty finds rows anywhere in
+	// the list.
+	View image.Rectangle
 	// Message is where the refusal or the selected row's detail is drawn.
 	Message image.Rectangle
 	// Buttons are Ok, Delete and Cancel.

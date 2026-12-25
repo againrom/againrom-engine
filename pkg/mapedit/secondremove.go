@@ -123,7 +123,15 @@ func secondRemoveParts(e *Editor, w walk, i int) (edit, error) {
 			return nil, err
 		}
 	case alm.TypeLoot:
-		if e.u32(at+alm.LootOwner) != 0 {
+		view, err := e.Map()
+		if err != nil {
+			return nil, err
+		}
+		loot, err := view.LinkedLoot()
+		if err != nil {
+			return nil, err
+		}
+		if loot.Records[i].Owner != 0 {
 			return nil, fmt.Errorf("mapedit: sack %d belongs to a unit and goes with it", i)
 		}
 		goneSack[i] = true

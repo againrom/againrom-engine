@@ -148,6 +148,7 @@ func (c *CharacterFrame) place(p *SavePage, del bool) {
 	lo := c.loader()
 	p.Texts, p.detail = nil, PageText{}
 	p.List, p.Rows = lo.List.Rectangle(), lo.Rows
+	p.View = lo.View.Rectangle()
 	p.Framed, p.Ruled, p.RowHint = false, false, true
 	p.Message = lo.Message.Rectangle()
 	button := func(i int) PageButton {

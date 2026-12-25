@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"strings"
 	"time"
 
 	"againrom/pkg/render/text"
@@ -62,6 +63,8 @@ type ChargenSetup struct {
 	// ClanSeparator is what joins the name and the clan in the stored name
 	// (the game's fact, set by the game); typing it is refused.
 	ClanSeparator string
+	// RefusedText are the characters the name field does not take.
+	RefusedText string
 
 	// Detailed is the source-backed wording used after Forward. It is nil for
 	// the legacy diagnostic screen.
@@ -768,17 +771,25 @@ func (c *Chargen) clanCap() int {
 // byte. Nothing selects or replaces, so the first keystroke extends a default
 // name. A character under the cap also restarts the caret; one at the cap and
 // backspace do not. A typed vertical bar is refused so the stored name and
-// clan stay one split. It reports a character taken or any backspace.
+// clan stay one split, and the setup's refused characters are refused in the
+// name field alone. It reports a character taken or any backspace.
 func (c *Chargen) EditName(typed string, backspace bool) bool {
 	if c == nil {
 		return false
 	}
 	text, rules := c.name, TextInputRules{ByteUnits: true, AppendOnly: true, SplitLineBreaks: true, Limit: c.nameCap(), Encode: c.encodeName}
-	if c.clanFocused && c.hasClan() {
+	clan := c.clanFocused && c.hasClan()
+	if clan {
 		text = c.clan
 		rules.Limit = c.clanCap()
 		if rules.Limit <= 0 {
 			rules.Accept = func(rune) bool { return false }
+		}
+	}
+	if !clan && c.setup.RefusedText != "" {
+		accept := rules.Accept
+		rules.Accept = func(r rune) bool {
+			return !strings.ContainsRune(c.setup.RefusedText, r) && (accept == nil || accept(r))
 		}
 	}
 	if c.hasClan() {
@@ -786,7 +797,7 @@ func (c *Chargen) EditName(typed string, backspace bool) bool {
 		rules.Accept = func(r rune) bool { return string(r) != c.setup.ClanSeparator && (refuse == nil || refuse(r)) }
 	}
 	state := widgetkit.EditText(TextInputState{Text: text}, TextInputKeys{Typed: typed, Backspace: backspace}, rules)
-	if c.clanFocused && c.hasClan() {
+	if clan {
 		c.clan = state.Text
 	} else {
 		c.name = state.Text

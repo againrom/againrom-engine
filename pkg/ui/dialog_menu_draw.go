@@ -65,8 +65,9 @@ func (a *App) menuPointer() gameMenuPointer {
 }
 
 // composeGameMenuPanel draws the frame and one push button per row
-// (MENU-115, MENU-ART-014). The selected row is the keyboard focus. Status
-// and literal rows are text, not buttons.
+// (MENU-115, MENU-ART-014). The selected row is the keyboard focus and the
+// one lit button: hover lights a button only with the focus. Status and
+// literal rows are text, not buttons.
 func composeGameMenuPanel(font *text.Font, s gameMenuSurface, rows []gameMenuRow, list *Picker, art *DialogFrame, pointer gameMenuPointer, at ...menuPlacer) *image.RGBA {
 	dst := image.NewRGBA(image.Rect(0, 0, frame.W, frame.H))
 	panel := gameMenuPanelRectFor(s, rows, at...)
@@ -77,9 +78,10 @@ func composeGameMenuPanel(font *text.Font, s gameMenuSurface, rows []gameMenuRow
 			row := rows[top+slot]
 			r := gameMenuRowRect(panel, slot)
 			if row.button() {
+				focused := top+slot == list.Selection()
 				inside := pointer.ok && pointer.at.In(r)
-				spec.Pushes = append(spec.Pushes, pushButton{Rect: r, Label: row.Label, Literal: row.Literal, Hover: inside,
-					Focus: top+slot == list.Selection(), Pressed: pointer.press.Pressed(top + slot),
+				spec.Pushes = append(spec.Pushes, pushButton{Rect: r, Label: row.Label, Literal: row.Literal, Hover: inside && focused,
+					Focus: focused, Pressed: pointer.press.Pressed(top + slot),
 					Inside: inside, Disabled: !row.Enabled})
 				continue
 			}

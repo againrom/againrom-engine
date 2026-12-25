@@ -273,10 +273,12 @@ type GeneratorPane struct {
 // GeneratorLoader is the character page (R2-ENGINE-1844): the detail page's
 // panels with the loader's board and column, the character rows in the
 // column, the four counts on the board and the command captions' text rows.
+// View limits finding a row from a point; zero means no limit.
 type GeneratorLoader struct {
 	Plate    GeneratorPane          `json:"plate"`
 	Column   GeneratorPane          `json:"column"`
 	List     GeneratorRect          `json:"list"`
+	View     GeneratorRect          `json:"view"`
 	Rows     int                    `json:"rows"`
 	Pitch    int                    `json:"pitch"`
 	RowInk   GeneratorInk           `json:"row-ink"`

@@ -222,6 +222,36 @@ func TestSecondGroundSackIsPlacedMovedAndDeleted(t *testing.T) {
 	}
 }
 
+// A sack a unit links is the unit's whatever its head owner says: a sack with
+// head owner 0 linked by a unit is refused alone and goes with the unit.
+func TestSecondLinkedZeroHeadOwnerSackIsRefusedAloneAndGoesWithItsUnit(t *testing.T) {
+	raw := secondPlacedMap()
+	link := secondRecordOffset(t, raw, alm.TypeUnits) + alm.SecondUnitSize + alm.SecondUnitSack
+	secondLE.PutUint32(raw[link:], 2) // unit 3 links the sack whose head owner is 0
+	e, m := secondOpen(t, raw)
+	loot, err := m.Loot()
+	if err != nil || loot.Records[1].Owner != 0 {
+		t.Fatalf("fixture sack head owners: %+v, %v", loot.Records, err)
+	}
+	before := e.Bytes()
+	if err := e.Delete(mapedit.KindLoot, 1); err == nil {
+		t.Fatal("a sack linked by a unit was removed alone")
+	}
+	if !bytes.Equal(before, e.Bytes()) {
+		t.Fatal("a refused sack removal changed the map bytes")
+	}
+	if err := e.Delete(mapedit.KindUnit, 1); err != nil {
+		t.Fatal(err)
+	}
+	loot, err = secondReload(t, e).Loot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loot.Records) != 1 || len(loot.Records[0].Elements) != 2 || loot.Records[0].Elements[0].ItemCode() != 300 {
+		t.Fatalf("sacks left after the unit leave: %+v", loot.Records)
+	}
+}
+
 func TestSecondUnitCopyTakesItsOwnIdSackAndBoundElement(t *testing.T) {
 	raw := secondPlacedMap()
 	e, _ := secondOpen(t, raw)

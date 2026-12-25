@@ -30,6 +30,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM1] In a mod whose missions part by the hero's class, a mage goes his own way from the first mission on, also after a load of the save made at the start of a mission. Before, he could get the fighter's mission or a mercenary of the fighter's way.
 - [ROM2] A shop cell shows the price a mod gives a shipped item. Before, it showed the game's own price and took the mod's.
 - [BASE] With two or more mods on, the buildings and items on a mod's own maps are now the ones that mod placed. Before, another mod's building or item could stand there, or nothing did.
+- [BASE] The game menu lights one button only, the one Enter presses. Before, Tab or an arrow with the pointer resting on another button lit two.
+- [ROM2] The Russian game's hero name field no longer takes the ~ sign, and the rows of the multiplayer character list answer the pointer only inside the list's view, as in the original.
 
 ### For map makers and modders
 
@@ -51,6 +53,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The Items page of the map editor has a list of the materials and qualities with their seven numbers. An empty field shows the number of the game.
 - [BASE] A mod can add a material of its own: a key, a word, the material it starts from and any of its seven numbers. Swords, shields and armours of it then appear in shops, on maps, on heroes and in random finds, and are saved.
 - [BASE] The Items page of the map editor has New material and Remove for a mod's own materials, and the table of every item has a row for each.
+- [ROM2] The map editor no longer deletes on its own a sack that a unit holds: it goes with the unit. Before, a sack whose record named no owner could be deleted from under him.
 
 ## 0.180.1
 

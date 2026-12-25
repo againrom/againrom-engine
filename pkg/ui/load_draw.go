@@ -420,7 +420,8 @@ func (a *App) pageRowText(v pageView, row, width int) string {
 // drawPageList draws the list.
 func (a *App) drawPageList(pix *image.RGBA, font *text.Font, v pageView, rowText listRowText) {
 	pointer, pointerOK := a.pointerFrame()
-	pointerOK = pointerOK && v.ui.mismatch == nil && !v.ui.connect.open() && !v.asking() && !v.ui.renaming
+	pointerOK = pointerOK && v.ui.mismatch == nil && !v.ui.connect.open() && !v.asking() && !v.ui.renaming &&
+		v.page.rowInView(pointer)
 	box := a.pageListBox(v)
 	box.Unlit = !v.listFocus()
 	drawListBox(pix, font, a.media.scroll, box, v.list, rowText, pointer, pointerOK)

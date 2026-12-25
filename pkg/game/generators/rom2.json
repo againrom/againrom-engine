@@ -183,6 +183,7 @@
     "plate": {"key": "graphics/interface/chrgen/loader/leftup.bmp", "size": [160, 238], "rect": [0, 0, 160, 238], "cite": ["R2-ENGINE-1844", "owner"]},
     "column": {"key": "graphics/interface/chrgen/loader/centerarea.bmp", "size": [320, 480], "rect": [160, 0, 480, 480], "cite": ["R2-ENGINE-1844", "owner"]},
     "list": [216, 69, 424, 293],
+    "view": [216, 56, 422, 292],
     "rows": 14,
     "pitch": 16,
     "row-ink": [232, 200, 96],
@@ -203,7 +204,7 @@
       {"hover": "graphics/interface/chrgen/loader/up/shine.bmp", "held": "graphics/interface/chrgen/loader/up/shine_on.bmp", "rect": [280, 0, 360, 60], "cite": ["R2-ENGINE-5901"]},
       {"hover": "graphics/interface/chrgen/loader/down/shine.bmp", "held": "graphics/interface/chrgen/loader/down/shine_on.bmp", "rect": [280, 392, 360, 444], "cite": ["R2-ENGINE-5901"]}
     ],
-    "cite": ["R2-ENGINE-1840", "R2-ENGINE-1844", "owner"]
+    "cite": ["R2-ENGINE-1840", "R2-ENGINE-1844", "R2-ENGINE-6058", "owner"]
   },
   "tip-cycles": {
     "pre-create-cycle": [[80, 100, 120, 140], [20, 40, 60], [160, 180]],
