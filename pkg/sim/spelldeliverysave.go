@@ -39,6 +39,7 @@ func (w *World) NativeSpellDeliverySaveStates() []SpellDeliverySaveState {
 			// queued table payload is not yet the effect that will be applied.
 			a.Payload = w.writeSavedPayload(savedPayloadSource{spell: uint8(d.Rule.ID), bare: true})
 		}
+		a.Fine = d.AimFine
 		p := CurrentDeliveryPolicy{BirthTick: d.BirthTick, FanHead: d.FanHead, Caster: d.Caster, HasCaster: d.HasCaster, Power: d.Power,
 			DerivedArea: d.Current == nil, WholePair: d.Current == nil && d.Payload == nil && spellDamageExceedsPayload(w.spellRow(), w.rules, d.Rule, d.Power), Restorative: d.Rule.Restorative, Distribution: d.Rule.Distribution}
 		if !a.Payload.IsDirectDamage() {

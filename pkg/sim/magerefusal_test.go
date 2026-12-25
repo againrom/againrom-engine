@@ -73,7 +73,8 @@ func TestASuppressedMageRefusedRouteWritesThePickAndIdlesTheOrder(t *testing.T) 
 
 // A player's mage of reach below 2 on an attack move stops while a hostile out
 // of his reach is seen, where he used to walk on beside it (AI-GUARD-007,
-// AI-886, AI-349).
+// AI-886, AI-349). In the second game he strikes none beside him either, and
+// walks on once he sees none (R2-ENGINE-7422).
 func TestAMageOnAnAttackMoveWithNothingInReachStopsBeforeAHostile(t *testing.T) {
 	t.Parallel()
 	mage := mageOf(engFighterOne(1, SelfSlot, 10, 10))
@@ -89,6 +90,26 @@ func TestAMageOnAnAttackMoveWithNothingInReachStopsBeforeAHostile(t *testing.T) 
 	if o := w.savedOrder(1); e.HasTarget || e.HasAttackTarget || e.X <= 10 || e.X >= 21 || o == nil || o.Raw[8] != 0 {
 		t.Fatalf("mage at (%d,%d) walks %t, attacks %t; want him standing with an idle order before (22,12)",
 			e.X, e.Y, e.HasTarget, e.HasAttackTarget)
+	}
+
+	foe.X, foe.Y = 11, 11
+	w = engWorld(t, engRel(t, [3]uint32{SelfSlot, 2, 1}, [3]uint32{2, SelfSlot, 2}), mage, foe)
+	w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+	Step(w, []Command{GroupSwarmTo(1, CellPoint{X: 30, Y: 10}, 1)})
+	for k := 0; k < 200; k++ {
+		Step(w, nil)
+	}
+	e = w.entities[0]
+	if o := w.savedOrder(1); e.HasTarget || e.HasAttackTarget || e.X > 12 || w.entities[1].HP != sturdyHP || o == nil || o.Raw[8] != 0 || o.walkCell() != (cell{x: 30, y: 10}) {
+		t.Fatalf("second game: mage at (%d,%d) walks %t, attacks %t, foe health %d; want him standing beside the foe with his order kept",
+			e.X, e.Y, e.HasTarget, e.HasAttackTarget, w.entities[1].HP)
+	}
+	w.takeOffMap(1)
+	for k := 0; k < 100; k++ {
+		Step(w, nil)
+	}
+	if at := w.entities[0].X; at <= e.X {
+		t.Fatalf("second game: with no enemy seen the mage stays at column %d, want him walking on", at)
 	}
 }
 

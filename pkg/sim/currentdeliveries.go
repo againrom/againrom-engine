@@ -43,6 +43,7 @@ type CurrentDeliveryOperands struct {
 type CurrentDeliveryRestore struct {
 	Node              uint32
 	From, Destination CellPoint
+	Fine              AimFine // of an area's Destination
 	Policy            CurrentDeliveryPolicy
 }
 
@@ -120,6 +121,9 @@ func (w *World) RestoreCurrentSpellDeliveries(rows []CurrentDeliveryRestore) err
 		rule.Restorative, rule.Distribution = p.Restorative, p.Distribution
 		d.Rule, d.AtCell = rule, rule.Area
 		d.ChildStopped = child.Value.SE40 != 0
+		if d.AtCell {
+			d.AimFine = row.Fine
+		}
 		payload := child.Value.PE48
 		if d.AtCell {
 			payload = child.Value.AE44

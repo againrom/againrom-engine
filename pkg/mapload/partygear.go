@@ -28,7 +28,7 @@ func WearPartyCells(p *PartyMember, cells map[int]string, pack []string, t *Tabl
 		}
 		names[pos] = name
 	}
-	worn, displaced, weapon, err := wearRowItems(names, t)
+	worn, displaced, weapon, err := wearRowItems(names, anyWearer, t)
 	if err != nil {
 		return err
 	}

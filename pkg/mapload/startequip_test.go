@@ -213,7 +213,7 @@ func TestGeneratedWornSetWearsAnArmourInItsOwnRowsSlot(t *testing.T) {
 
 	tbl := gwsTable()
 	cells := []string{"", "", "Arm7", "", "", "", "", "", "", ""}
-	worn, carried := mapload.GeneratedWornSet(cells, "", tbl)
+	worn, carried := mapload.GeneratedWornSet(cells, "", false, tbl)
 
 	want, err := data.ResolveArmor("Arm7", tbl.Shapes, tbl.Materials, tbl.Armors)
 	if err != nil {
@@ -240,7 +240,7 @@ func TestGeneratedWornSetCarriesAPieceNamingNoSlot(t *testing.T) {
 
 	tbl := gwsTable()
 	cells := []string{"", "", "Arm0", "", "", "", "", "", "", ""}
-	worn, carried := mapload.GeneratedWornSet(cells, "", tbl)
+	worn, carried := mapload.GeneratedWornSet(cells, "", false, tbl)
 
 	if worn != ([sim.EquipSlots]uint16{}) {
 		t.Errorf("worn = %v, want every slot empty — Arm0 names no slot among the twelve", worn)
@@ -263,7 +263,7 @@ func TestGeneratedWornSetCostsNothingForAnEmptyOrUnresolvableCell(t *testing.T) 
 
 	tbl := gwsTable()
 	cells := []string{"", "", "Nonexistent", "Arm5", "", "", "", "", "", ""}
-	worn, carried := mapload.GeneratedWornSet(cells, "", tbl)
+	worn, carried := mapload.GeneratedWornSet(cells, "", false, tbl)
 
 	want, err := data.ResolveArmor("Arm5", tbl.Shapes, tbl.Materials, tbl.Armors)
 	if err != nil {
@@ -296,7 +296,7 @@ func TestGeneratedWornSetSubstitutesTheHandedWeaponForTheRowsOwn(t *testing.T) {
 
 	tbl := gwsTable()
 	cells := []string{"Pike", "", "", "", "", "", "", "", "", ""}
-	worn, carried := mapload.GeneratedWornSet(cells, "Sword", tbl)
+	worn, carried := mapload.GeneratedWornSet(cells, "Sword", false, tbl)
 
 	want, err := data.ResolveWeapon("Sword", tbl.Shapes, tbl.Materials, tbl.Weapons)
 	if err != nil {
@@ -320,7 +320,7 @@ func TestGeneratedWornSetLeavesTheWeaponSlotEmptyForABareCharacter(t *testing.T)
 
 	tbl := gwsTable()
 	cells := []string{"Pike", "", "", "", "", "", "", "", "", ""}
-	worn, carried := mapload.GeneratedWornSet(cells, "", tbl)
+	worn, carried := mapload.GeneratedWornSet(cells, "", false, tbl)
 
 	if worn[0] != 0 {
 		t.Errorf("slot 1 = 0x%04x, want empty — a bare character's weapon cell is the empty string", worn[0])

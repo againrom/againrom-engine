@@ -219,7 +219,7 @@ func itemsOK(t *mapload.Table) bool {
 // dresses the person of one row. A collision is a cell whose slot a later one
 // takes.
 func resolveRow(row int, names []string, t *mapload.Table) (cells []cellResult, worn [data.EquipSlots]uint16, carried []uint16, collisions int) {
-	worn, carried, _, placed := mapload.WearRow(names, t)
+	worn, carried, _, placed := mapload.WearRow(names, mapload.HumanRowMage(row, t), t)
 	for i, at := range placed {
 		c := cellResult{row: row, cell: i, class: min(itemClass(i), classArmor), slot: at.Slot}
 		if i < len(names) {
@@ -233,6 +233,8 @@ func resolveRow(row int, names []string, t *mapload.Table) (cells []cellResult, 
 		case at.Displaced:
 			c.outcome, c.reason = outcomeCarried, "a later piece takes its slot"
 			collisions++
+		case at.Unsuited:
+			c.outcome, c.reason = outcomeCarried, "his class may not wear it"
 		case at.Carried && c.class == classShield:
 			c.outcome, c.reason = outcomeCarried, "the weapon leaves no hand for a shield"
 		case at.Carried:

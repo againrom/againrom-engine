@@ -298,7 +298,8 @@ func (w *World) newSavedCommandGroup(members []int, order uint8, ordered cell, r
 // resetCommandOrder is what a new command Group does to each member's own
 // order: the patrol and the escort end, the state follows the order, and the
 // saved order starts from the member's cell and the ordered cell. Stand Ground
-// stores no destination and leaves the old word idle (AI-351, AI-352, DIV-7434).
+// and Guard store no destination and leave the old word idle (AI-351, AI-450,
+// R2-ENGINE-6148).
 func (w *World) resetCommandOrder(i int, order uint8, ordered cell) {
 	e := &w.entities[i]
 	e.clearPatrol()
@@ -316,7 +317,7 @@ func (w *World) resetCommandOrder(i int, order uint8, ordered cell) {
 	o.authorNative()
 	binary.LittleEndian.PutUint32(o.Raw[0x50:], 0)
 	binary.LittleEndian.PutUint16(o.Raw[:], uint16(e.X)|uint16(e.Y)<<8)
-	if order == orderStandGround {
+	if order == orderStandGround || order == orderGuard {
 		o.settled = 0
 		return
 	}
@@ -480,8 +481,7 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 			w.cmdGroupAttack(in)
 		}
 		for _, g := range groups {
-			members, _ := w.savedMembers(g, true)
-			for _, i := range members {
+			for _, i := range w.scriptOrdered(g) {
 				e := w.entities[i]
 				o := w.ensureSavedOrder(i)
 				o.authorNative()
@@ -498,7 +498,7 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 		return
 	}
 	for _, g := range groups {
-		members, _ := w.savedMembers(g, true)
+		members := w.scriptOrdered(g)
 		// The order keeps one byte per axis (TRIG-GROUPBOUNDS-136, R2-ENGINE-1314).
 		point := cell{x: byteAxis(in.Args[1], w.bounds.Width), y: byteAxis(in.Args[2], w.bounds.Height)}
 		switch order {
@@ -524,15 +524,12 @@ func (w *World) cmdSavedGroupOrder(in ScriptInstant) {
 			x, y := w.bounds.clamp(point.x, point.y, mapCells)
 			setGroupWords(w, g, members, rowOrderToCell, groupValues{order: uint8(order), commanded: cell{x, y}})
 			if order == 4 || order == 5 {
-				// The move setter writes every member's destination; a member
-				// Stone holds walks once it thaws.
-				all := w.savedAlive(g)
-				w.walkAtStateOne(all)
-				w.issueSavedGroupDestination(g, all, cell{x, y})
+				w.walkAtStateOne(members)
+				w.issueSavedGroupDestination(g, members, cell{x, y})
 			}
 		case subCommandPatrol:
 			setGroupWords(w, g, members, rowOrder, groupValues{order: orderNone})
-			w.setSavedPatrol(members, point)
+			w.setSavedPatrol(w.standingOf(members), point)
 		}
 	}
 }
@@ -548,15 +545,24 @@ func (w *World) walkAtStateOne(members []int) {
 	}
 }
 
-// savedAlive is the Group's living members, off the map or Stone-held too.
-func (w *World) savedAlive(g *SavedGroup) []int {
+// scriptOrdered is the members of g a script's order reaches. The setters test
+// no member: one off the map, one Stone holds and one who has fallen take it
+// into their own order, until the fallen one's teardown (TRIG-GRPARM-047,
+// AI-1017, AI-332, R2-ENGINE-1696). The absent and the held carry it out later;
+// a fallen one's own turn drops it, and healed he follows his Group.
+func (w *World) scriptOrdered(g *SavedGroup) []int {
 	var out []int
 	for _, m := range g.Members {
-		if i := indexOfEntity(w.entities, m.Entity); m.Bound && i >= 0 && w.entities[i].Alive() {
+		if i := indexOfEntity(w.entities, m.Entity); m.Bound && i >= 0 && untornActor(&w.entities[i]) {
 			out = append(out, i)
 		}
 	}
 	return out
+}
+
+// standingOf is the living of members: those who act on an order of their own.
+func (w *World) standingOf(members []int) []int {
+	return slices.DeleteFunc(slices.Clone(members), func(i int) bool { return !w.entities[i].Alive() })
 }
 
 func (w *World) stopSavedGroupMembers(group uint32) []int {
@@ -566,9 +572,9 @@ func (w *World) stopSavedGroupMembers(group uint32) []int {
 	}
 	var stopped []int
 	for _, g := range groups {
-		members, _ := w.savedMembers(g, true)
+		members := w.scriptOrdered(g)
 		setGroupWords(w, g, members, rowOrder, groupValues{order: orderNone})
-		for _, i := range members {
+		for _, i := range w.standingOf(members) {
 			w.clearOrder(i)
 			w.retainCycleForState(i)
 			w.entities[i].clearGroupSpeed()

@@ -56,7 +56,7 @@ func TestReleaseShieldDefinitionAndHumanCellPopulation(t *testing.T) {
 			continue
 		}
 		authored++
-		worn, _, weapon, err := mapload.HumanRowEquipment(cells, f.Table)
+		worn, _, weapon, err := mapload.HumanRowEquipment(cells, mapload.HumanRowMage(row, f.Table), f.Table)
 		if err != nil {
 			rejected++
 			continue

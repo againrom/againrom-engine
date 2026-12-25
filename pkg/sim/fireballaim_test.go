@@ -73,6 +73,14 @@ func TestFireBallTransportCountdownOfAWideAimSurvivesSaveAndLoad(t *testing.T) {
 	if len(cold.deliveries) != 1 || cold.deliveries[0].Remaining != w.deliveries[0].Remaining || w.deliveries[0].Remaining != 3 {
 		t.Errorf("source countdown %d, loaded deliveries %+v, want 3 for both", w.deliveries[0].Remaining, cold.deliveries)
 	}
+	// A save has the point the flight was timed by: the anchor cell and its
+	// last part on both axes (MAGIC-245, MAGIC-449).
+	for _, s := range []*World{w, &cold} {
+		a := s.NativeSpellDeliverySaveStates()[0].Area
+		if x, y := a.Fine.Bytes(); a.Key != cellKey(5, 1) || x != 255 || y != 255 {
+			t.Errorf("the saved area is aimed at cell %#x, place %d, %d; want %#x, 255, 255", a.Key, x, y, cellKey(5, 1))
+		}
+	}
 }
 
 // The weapon-borne route (ANIM-115) times its transport the same way; at

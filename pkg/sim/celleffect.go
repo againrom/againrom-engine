@@ -36,6 +36,7 @@ type cellEffect struct {
 	Mode      uint8
 	Phase     uint8
 	Direction uint8
+	Fine      AimFine
 	DamageMin int32
 	DamageMax int32
 	Cells     []uint16
@@ -402,7 +403,7 @@ func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster 
 		return false
 	}
 	e := cellEffect{Key: cellKey(anchorX, anchorY), Spell: rule.ID, Caster: caster, HasCaster: hasCaster, Power: power, Mode: mode,
-		Direction: areaDirection(fromX, fromY, x, y)}
+		Direction: areaDirection(fromX, fromY, x, y), Fine: w.aimFine(aim, anchorX, anchorY)}
 	if current != nil {
 		e.Direction = current.Direction
 		e.Current = &CurrentAreaPayload{Radius: current.Radius, Payload: current.Payload}

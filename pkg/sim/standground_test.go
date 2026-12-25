@@ -93,6 +93,14 @@ func TestHoldPressedMidStepEndsTheStepAtTheNextCellCentre(t *testing.T) {
 	if crossing.Transit < 3 || !crossing.HasTarget {
 		t.Fatalf("fixture: the warrior is not mid-step: %+v", crossing)
 	}
+	for _, stance := range []uint8{orderGuard, orderStandGround} {
+		kept := worldRoundTripForTest(t, w)
+		kept.ensureSavedOrder(0).setDestination(packedCell(40, 10))
+		kept.commandSavedGroup([]int{0}, stance, cell{})
+		if o := kept.savedOrder(1); o == nil || o.walkCell() != (cell{x: 40, y: 10}) {
+			t.Errorf("stance %d: the order lost its destination word (AI-351, AI-450, R2-ENGINE-6148)", stance)
+		}
+	}
 	Step(w, []Command{GroupStance(1, OrderStandGround, 1)})
 	held := entityAt(t, w, 1)
 	hx, hy := held.StepCell()

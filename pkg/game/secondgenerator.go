@@ -92,7 +92,7 @@ func generatorCampaignWeapon(g *secondGenerator, t *mapload.Table, mage, female 
 		}
 		cell = fmt.Sprintf("%s {castSpell=%s:%d}", staff, g.StaffSpells[skill], g.StaffSpellLevel)
 	}
-	_, _, w, err := mapload.HumanRowEquipment([]string{cell}, t)
+	_, _, w, err := mapload.HumanRowEquipment([]string{cell}, mage, t)
 	if err != nil {
 		return nil, ""
 	}

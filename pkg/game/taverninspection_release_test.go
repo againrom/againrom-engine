@@ -70,7 +70,7 @@ func expectedInstalledMercenaryTalkPicture(t *testing.T, f *FrontEnd, typ int) *
 	}
 	dir, face := data.FigureFor(def.TypeID, def.Face, def.Gender)
 	t.Logf("type %d expected figure %s/%d typeID=%d gender=%d", typ, dir, face, def.TypeID, def.Gender)
-	wornItems, _, _, err := mapload.HumanRowEquipment(f.Table.Humans.EntryStrings(idx), f.Table)
+	wornItems, _, _, err := mapload.HumanRowEquipment(f.Table.Humans.EntryStrings(idx), mapload.HumanRowMage(idx, f.Table), f.Table)
 	if err != nil {
 		t.Fatalf("type %d expected template %q equipment: %v", typ, template, err)
 	}

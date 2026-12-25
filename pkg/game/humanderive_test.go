@@ -293,7 +293,7 @@ func TestReleaseHumanRoutesCompare(t *testing.T) {
 		if err != nil {
 			continue
 		}
-		worn, _, weapon, err := mapload.HumanRowEquipment(humans.EntryStrings(i), f.Table)
+		worn, _, weapon, err := mapload.HumanRowEquipment(humans.EntryStrings(i), mapload.HumanRowMage(i, f.Table), f.Table)
 		if err != nil {
 			continue
 		}

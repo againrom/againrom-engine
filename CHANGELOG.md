@@ -350,6 +350,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] The falling experience for the same kind of enemy goes on in the next mission, as in the original, also after a save in the town. Before, each mission began to count anew.
 - [ROM2] After a load a signpost shows the message its save names, also when the map was changed since, and one the save leaves mute stays mute. Before, the map decided.
 - [BASE] When you let go of the mouse on the map, Windows gets back a limit another program had set for the pointer before the game started, as in the original. Before, the limit was lifted.
+- [ROM2] A person placed on a map no longer wears a thing his class may not wear, such as a mage in a cuirass: it lies in his pack, as in the original. No person of the installed game carries one.
+- [ROM2] A mage of yours with no staff and too little mana for his spell now stops on an attack move while an enemy is in sight, and walks on when none is left, as in the original. Before, he hit an enemy beside him with his bare hand.
+- [BASE] A unit that lies fallen while a script sends its group elsewhere goes there too once you heal it, as in the original. Before, it walked to the place of the older order.
 
 ### For map makers and modders
 

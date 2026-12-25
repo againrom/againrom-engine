@@ -301,6 +301,13 @@ func (w *World) issueSavedGroupDestination(g *SavedGroup, members []int, ordered
 			}
 		}
 		tx, ty := w.bounds.clamp(x, y, playableCells)
+		if !e.Alive() {
+			// Only the order of a fallen member takes the cell (scriptOrdered).
+			o := w.ensureSavedOrder(i)
+			o.setDestination(packedCell(tx, ty))
+			o.Raw[8] = 1
+			continue
+		}
 		// Same rule and same reason as the plain move writer in step.go
 		// (R3-C1, round3-review.md): a stored route must end at the
 		// entity's target or be empty, and this write can move the target

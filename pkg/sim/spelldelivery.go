@@ -26,7 +26,10 @@ type spellDelivery struct {
 	ChildStopped     bool           `json:",omitempty"`
 	// TargetKind says whose ID Target is, a unit's or a building's.
 	TargetKind AttackTargetKind `json:",omitempty"`
-	// aim names the actor aimed at; it sets the countdown and is not kept.
+	// AimFine is where in cell (X, Y) an area lands.
+	AimFine AimFine `json:",omitempty"`
+	// aim names the actor aimed at; it sets the countdown and AimFine and is
+	// not kept.
 	aim areaAim
 	// fresh marks a delivery an order of this step made: the order acts with
 	// the actors, behind the shared list, so its first count is the next step's.
@@ -34,10 +37,11 @@ type spellDelivery struct {
 }
 
 // areaAim is the actor an area spell was aimed at; Has is false for a cast at
-// a cell.
+// a cell. fine is the place in the cell a landing spell already has.
 type areaAim struct {
 	Target EntityID
 	Has    bool
+	fine   AimFine
 }
 
 // fixedDeliveryTicks is the wait of Lightning and Prismatic Spray, whatever
@@ -69,13 +73,7 @@ func (w *World) spellFlightTicks(rule SpellRule, fx, fy, x, y int32, aim areaAim
 	}
 	tx, ty := x*256+128, y*256+128
 	if i := indexOfEntity(w.entities, aim.Target); aim.Has && i >= 0 {
-		tx, ty = w.savedProjectileTargetPoint(w.entities[i])
-		if side := footprintSide(w.entities[i].TokenSize); side > 1 {
-			// A footprint wider than one cell aims at its centre less one
-			// sub-unit per axis, in sixteen bits (MAGIC-245).
-			half := (side-1)*128 - 1
-			tx, ty = int32(uint16(tx+half)), int32(uint16(ty+half))
-		}
+		tx, ty = w.unitAimPoint(&w.entities[i])
 	}
 	dx, dy := int64(tx)-int64(fx), int64(ty)-int64(fy)
 	return uint16(min(isqrt64(dx*dx+dy*dy)/int64(rule.EffectSpeed), 0xffff))
@@ -93,6 +91,9 @@ func (w *World) queueSpellDelivery(d spellDelivery) {
 	d.BirthTick = w.tick
 	if !d.Released {
 		d.Remaining = w.spellDeliveryRemaining(d)
+	}
+	if d.AtCell {
+		d.AimFine = w.aimFine(d.aim, d.X, d.Y)
 	}
 	d.aim = areaAim{}
 	d.Rule.bookInstance, d.Rule.itemCast = false, false
@@ -179,7 +180,7 @@ func (w *World) layArea(aim areaAim, rule SpellRule, power uint16, caster Entity
 		return false
 	}
 	w.queueSpellDelivery(spellDelivery{Caster: caster, HasCaster: hasCaster, FromX: fromX, FromY: fromY, X: x, Y: y,
-		Rule: rule, Power: areaPowerWord(power), AtCell: true, Released: true})
+		Rule: rule, Power: areaPowerWord(power), AtCell: true, Released: true, aim: aim})
 	return true
 }
 
@@ -223,7 +224,7 @@ func (w *World) applySpellDelivery(d spellDelivery, obs *castObs) {
 				current = nil
 			}
 		}
-		w.landAreaAimed(areaAim{}, d.Rule, uint16(d.Power), d.Caster, d.HasCaster, d.FromX, d.FromY, d.X, d.Y, obs, current)
+		w.landAreaAimed(areaAim{fine: d.AimFine}, d.Rule, uint16(d.Power), d.Caster, d.HasCaster, d.FromX, d.FromY, d.X, d.Y, obs, current)
 		return
 	}
 	if d.TargetKind == AttackTargetStructure {

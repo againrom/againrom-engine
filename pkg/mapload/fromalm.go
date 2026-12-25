@@ -358,7 +358,7 @@ func fromALMRoster(m *alm.Map, t *Table, diff Difficulty, start *Start) (*sim.Wo
 		placement := units[int(stock.id)]
 		resolved := Resolve(placement, t)
 		if placement.Flags&0x80 != 0 && resolved.Found() && resolved.Arm != ArmUnits && resolved.Arm != ArmNPC {
-			inherited, _, _, err = HumanRowEquipment(t.humans().EntryStrings(resolved.Index), t)
+			inherited, _, _, err = HumanRowEquipment(t.humans().EntryStrings(resolved.Index), roster[stock.id].Mage, t)
 			if err != nil {
 				return nil, nil, err
 			}

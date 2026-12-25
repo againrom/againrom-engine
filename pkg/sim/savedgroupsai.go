@@ -338,8 +338,8 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 		o := w.savedOrder(w.entities[i].ID)
 		if e := &w.entities[i]; !e.Alive() && !e.OffMap && !terminalRegistryActor(e) {
 			// The arm tests no health: a computer's dying member with no
-			// victim takes the idle order too, and never acts on it (AI-332;
-			// DIV-7434 for the second game).
+			// victim takes the idle order too, and never acts on it (AI-332,
+			// R2-ENGINE-1696).
 			if o != nil && order == orderSwarm2 && uint8(len(cands)) != 0 && w.computerControlledUnit(*e) &&
 				pick(i) < 0 {
 				o.Raw[8] = 0xb
@@ -374,6 +374,17 @@ func (w *World) savedDecision(g *SavedGroup, order uint8, obs *castObs) {
 		at := -1
 		if uint8(len(members)) != 0 {
 			at = pick(i)
+		}
+		if order == orderSwarm2 && w.waitsForMana(i) {
+			// He waits while the list holds an enemy, and the order keeps his
+			// cell for the pass that sees none.
+			if w.entities[i].PendingOrder.Kind == PendingNone && !w.orderStateAt(i).approaching() {
+				w.standDown(i)
+			}
+			if o != nil {
+				o.Raw[8] = 0
+			}
+			return
 		}
 		if at >= 0 && w.engageRefused(i, false) {
 			// The refused engage is the standing acquisition: with nobody in

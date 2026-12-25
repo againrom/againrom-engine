@@ -12,12 +12,26 @@ import (
 	"againrom/pkg/sim"
 )
 
-func currentSpellToken(doc *sav.DocumentData, identity uint32, spell uint16, key uint16) sim.SavedObjectToken {
+func currentSpellToken(doc *sav.DocumentData, identity uint32, spell uint16, key uint16, fine sim.AimFine) sim.SavedObjectToken {
 	t := sim.SavedObjectToken{Identity: identity, T0C: uint8(spell), T0E: 2*spell + 9}
 	t.Position[0], t.Position[1] = byte(key), byte(key>>8)
-	t.Position[2], t.Position[3], t.Position[4], t.Position[5] = byte(key), byte(key>>8), 128, 128
+	t.Position[2], t.Position[3] = byte(key), byte(key>>8)
+	t.Position[4], t.Position[5] = fine.Bytes()
 	binary.LittleEndian.PutUint32(t.Position[8:], doc.World.TerrainIdentity)
 	return t
+}
+
+// savedSpellPoint is the position of a spell object of a save: its cell and the
+// place in it.
+func savedSpellPoint(state *SnapshotSAVDocument, index uint16) (sim.CellPoint, sim.AimFine, error) {
+	if index == 0 || int(index) > len(state.Document.Objects) {
+		return sim.CellPoint{}, 0, fmt.Errorf("current spell position is unbound")
+	}
+	p, err := savedMotionRaw(&state.Document.Objects[index-1], "Block12", 12)
+	if err != nil {
+		return sim.CellPoint{}, 0, err
+	}
+	return sim.CellPoint{X: int32(p[0]), Y: int32(p[1])}, sim.AimFineOf(p[4], p[5]), nil
 }
 
 func currentSpellPayload(p sim.SavedEffect, token sim.SavedObjectToken) sav.DocumentRecordData {
@@ -55,7 +69,7 @@ func projectNativeSpellDeliveries(doc *sav.DocumentData, state *SnapshotSAVDocum
 	}
 	for i, d := range deliveries {
 		a := d.Area
-		t := currentSpellToken(doc, keys[3*i], 0, uint16(d.FromX)|uint16(d.FromY)<<8)
+		t := currentSpellToken(doc, keys[3*i], 0, uint16(d.FromX)|uint16(d.FromY)<<8, 0)
 		t.T0E = 0
 		root := savedObjectRecord(savedclass.SpellTransportName, &t)
 		savedObjectSetValue(&root, "SE40", 0)
@@ -64,7 +78,7 @@ func projectNativeSpellDeliveries(doc *sav.DocumentData, state *SnapshotSAVDocum
 		}
 		savedObjectSetValue(&root, "SE41", 1)
 		savedObjectSetValue(&root, "ST4C", uint32(d.Remaining))
-		t = currentSpellToken(doc, keys[3*i+1], a.Spell, a.Key)
+		t = currentSpellToken(doc, keys[3*i+1], a.Spell, a.Key, a.Fine)
 		class := savedclass.PointEffectName
 		if d.AtCell {
 			class = savedclass.AreaEffectName
@@ -150,16 +164,6 @@ func restoreCurrentSpellDeliveries(ms *Mission, rows []currentNativeDelivery) er
 	meta, graph := state.WorldEffects, ms.World.SavedSpellGraph()
 	var current []sim.CurrentDeliveryRestore
 	removed := map[uint32]bool{}
-	point := func(index uint16) (sim.CellPoint, error) {
-		if index == 0 || int(index) > len(state.Document.Objects) {
-			return sim.CellPoint{}, fmt.Errorf("current delivery position is unbound")
-		}
-		p, err := savedMotionRaw(&state.Document.Objects[index-1], "Block12", 12)
-		if err != nil {
-			return sim.CellPoint{}, err
-		}
-		return sim.CellPoint{X: int32(p[0]), Y: int32(p[1])}, nil
-	}
 	for _, row := range rows {
 		at := slices.IndexFunc(meta.SpellNodes, func(b SnapshotSAVSpellNode) bool { return b.ObjectIndex == row.Object })
 		if at < 0 {
@@ -176,15 +180,15 @@ func restoreCurrentSpellDeliveries(ms *Mission, rows []currentNativeDelivery) er
 		if child == 0 || int(child) > len(meta.SpellNodes) {
 			return fmt.Errorf("current delivery lost its ordinary child")
 		}
-		from, err := point(row.Object)
+		from, _, err := savedSpellPoint(state, row.Object)
 		if err != nil {
 			return err
 		}
-		to, err := point(meta.SpellNodes[child-1].ObjectIndex)
+		to, fine, err := savedSpellPoint(state, meta.SpellNodes[child-1].ObjectIndex)
 		if err != nil {
 			return err
 		}
-		current = append(current, sim.CurrentDeliveryRestore{Node: id, From: from, Destination: to, Policy: row.Policy})
+		current = append(current, sim.CurrentDeliveryRestore{Node: id, From: from, Destination: to, Fine: fine, Policy: row.Policy})
 		removed[id], removed[child] = true, true
 	}
 	if err := ms.World.RestoreCurrentSpellDeliveries(current); err != nil {

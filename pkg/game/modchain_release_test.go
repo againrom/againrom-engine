@@ -159,11 +159,11 @@ func releaseMissionChainSAV(t *testing.T, dir string) {
 	for i := data.HumanCellArmour + 1; i < data.HumanCellCount; i++ {
 		cells[i] = ""
 	}
-	set, _, _, err := mapload.HumanRowEquipment(cells, f.Table)
+	set, _, _, err := mapload.HumanRowEquipment(cells, false, f.Table)
 	if err != nil {
 		t.Fatal(err)
 	}
-	shipped, _, _, err := mapload.HumanRowEquipment(own, f.Table)
+	shipped, _, _, err := mapload.HumanRowEquipment(own, false, f.Table)
 	if err != nil {
 		t.Fatal(err)
 	}

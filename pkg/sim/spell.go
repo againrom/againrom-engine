@@ -1581,13 +1581,51 @@ const (
 // unitAimCell is the aimed cell; side 2 and up moves with the unit's fine
 // position (MAGIC-449, R2-ENGINE-1138).
 func (w *World) unitAimCell(t *Entity) (int32, int32) {
-	side := footprintSide(t.TokenSize)
-	if side < 2 {
+	if footprintSide(t.TokenSize) < 2 {
 		return t.X, t.Y
 	}
+	x, y := w.unitAimPoint(t)
+	return x >> 8, y >> 8
+}
+
+// unitAimPoint is the point, 256 to a cell, that an area spell takes from the
+// unit it is cast at: his fine position, and for a footprint wider than one
+// cell its centre less one part per axis. The flight, the waiting spell and
+// the area all have it from here (MAGIC-245, MAGIC-449, R2-ENGINE-1138).
+func (w *World) unitAimPoint(t *Entity) (int32, int32) {
 	x, y := w.savedProjectileTargetPoint(*t)
-	off := (side-1)*128 - 1
-	return (x + off) >> 8, (y + off) >> 8
+	if side := footprintSide(t.TokenSize); side > 1 {
+		off := (side-1)*128 - 1
+		x, y = x+off, y+off
+	}
+	return x, y
+}
+
+// AimFine is the place of an aimed point inside its cell: the byte of x low,
+// that of y high, both turned so that 0 is the cell's centre, where a cast at
+// a cell aims.
+type AimFine uint16
+
+const aimFineCentre = 0x8080
+
+// AimFineOf is the place of the bytes x and y.
+func AimFineOf(x, y uint8) AimFine { return AimFine((uint16(x) | uint16(y)<<8) ^ aimFineCentre) }
+
+// Bytes is the place as the bytes of a position record.
+func (f AimFine) Bytes() (x, y uint8) {
+	v := uint16(f) ^ aimFineCentre
+	return uint8(v), uint8(v >> 8)
+}
+
+// aimFine is the place inside cell (x, y) that aim gives an area: that of the
+// unit aimed at while his point lies in the cell, else the one aim holds.
+func (w *World) aimFine(aim areaAim, x, y int32) AimFine {
+	if i := indexOfEntity(w.entities, aim.Target); aim.Has && i >= 0 {
+		if px, py := w.unitAimPoint(&w.entities[i]); px>>8 == x && py>>8 == y {
+			return AimFineOf(uint8(px), uint8(py))
+		}
+	}
+	return aim.fine
 }
 
 // withinCastReach is the unit-target cast gate. The caster itself is always

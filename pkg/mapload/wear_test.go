@@ -26,7 +26,7 @@ func wearWeaponRow(kind, min, max, toHit, defence, charge, relax, hands int32) [
 func wearWeapons() defCollection {
 	return defCollection{
 		{},
-		{name: "Sword", params: wearWeaponRow(data.SkillBlade, 5, 9, 7, 2, 15, 9, 0)},
+		{name: "Sword", params: append(wearWeaponRow(data.SkillBlade, 5, 9, 7, 2, 15, 9, 0), 1)}, // a fighter's
 		{name: "Pike", params: wearWeaponRow(data.SkillBlade, 5, 9, 7, 2, 15, 9, 2)},
 		{name: "Bow", params: wearWeaponRow(11, 5, 9, 7, 2, 15, 9, 0)},
 	}
@@ -172,6 +172,45 @@ func TestARowWearsWeaponShieldAndEightArmours(t *testing.T) {
 	}
 	if carried, ok := w.Carried(0); !ok || len(carried) != 0 {
 		t.Errorf("Carried(0) = %v, ok=%v, want an empty container", carried, ok)
+	}
+}
+
+// A placed person of the second game wears what suits his class and keeps the
+// rest of his row in his pack; the first game asks no class (R2-ENGINE-7423).
+func TestAPlacedPersonOfTheSecondGameWearsOnlyWhatSuitsHisClass(t *testing.T) {
+	t.Parallel()
+
+	const mageType, fighterType = 0x17, 7
+	for _, tc := range []struct {
+		name   string
+		typeID int32
+		rule   mapload.StockUse
+		worn   bool
+	}{
+		{"second game mage", mageType, mapload.StockUse{Suited: true}, false},
+		{"second game fighter", fighterType, mapload.StockUse{Suited: true}, true},
+		{"first game mage", mageType, mapload.StockUse{}, true},
+	} {
+		armors := wearArmors()
+		cuirass, robe := &armors[1], &armors[5]
+		for len(cuirass.params) <= data.SutableForColumn {
+			cuirass.params, robe.params = append(cuirass.params, 1), append(robe.params, 3)
+		}
+		tbl := wearTable([]string{"Sword", "", "Arm3", "Arm7"}, wearWeapons(), wearShields(), armors)
+		tbl.StockUse = tc.rule
+		tbl.Humans.(defCollection)[1].params[slotHumanType] = tc.typeID
+		w := wearWorld(t, tbl)
+		worn, _ := w.Equipped(0)
+		pack, _ := w.Carried(0)
+		if worn[6] == 0 {
+			t.Errorf("%s: the piece of both classes is not worn", tc.name)
+		}
+		if got := worn[0] != 0 && worn[2] != 0; got != tc.worn {
+			t.Errorf("%s: worn %x, want a fighter's pieces worn: %v", tc.name, worn, tc.worn)
+		}
+		if want := map[bool]int{true: 0, false: 2}[tc.worn]; len(pack) != want {
+			t.Errorf("%s: pack %x, want %d pieces", tc.name, pack, want)
+		}
 	}
 }
 

@@ -885,7 +885,7 @@ func unitRowDefinition(t *Table, index int, diff Difficulty) (data.UnitDef, [sim
 	if cells[cellShield] == "" && (weaponItem.Empty() || WeaponAllowsShield(data.ItemCode(weaponItem.Code), t)) {
 		cells[cellShield] = shield
 	}
-	gearWorn, _, _, gerr := wearRowItems(cells, t)
+	gearWorn, _, _, gerr := wearRowItems(cells, anyWearer, t)
 	if gerr != nil {
 		return data.UnitDef{}, worn, gerr
 	}
@@ -961,7 +961,7 @@ func UnitRowCarried(t *Table, index int) []sim.ItemInstance {
 		return nil
 	}
 	cells, pack := creatureGearCells(g)
-	_, carried, _, _ := wearRowItems(cells, t)
+	_, carried, _, _ := wearRowItems(cells, anyWearer, t)
 	return appendBag(carried, pack, t)
 }
 
@@ -1104,7 +1104,7 @@ func definitionForHuman(u alm.Unit, t *Table, resolved ...Resolution) (def data.
 	if skipsGear(u, r) {
 		return d, nil, [sim.EquipSlots]sim.ItemInstance{}, nil, true, nil
 	}
-	worn, rawCarried, wep, err := HumanRowEquipment(c.EntryStrings(r.Index), t)
+	worn, rawCarried, wep, err := HumanRowEquipment(c.EntryStrings(r.Index), rowMage(d), t)
 	if err != nil {
 		return data.HumanDef{}, nil, [sim.EquipSlots]sim.ItemInstance{}, nil, false, err
 	}
@@ -1128,13 +1128,29 @@ func placedPersonWorn(worn [sim.EquipSlots]sim.ItemInstance, hero bool, t *Table
 // HumanRowEquipment resolves one Humans row's own complete starting
 // equipment. It preserves item effects and the row's own weapon, including a
 // castSpell attachment. GeneratedWornSet is the separate character-generation
-// path that replaces the row's weapon with a chosen weapon.
-func HumanRowEquipment(cells []string, t *Table) (worn [sim.EquipSlots]sim.ItemInstance, carried []sim.ItemInstance, weapon *data.Weapon, err error) {
-	rawWorn, carried, weapon, err := wearRowItems(cells, t)
+// path that replaces the row's weapon with a chosen weapon. mage is the class
+// of the person who wears it.
+func HumanRowEquipment(cells []string, mage bool, t *Table) (worn [sim.EquipSlots]sim.ItemInstance, carried []sim.ItemInstance, weapon *data.Weapon, err error) {
+	rawWorn, carried, weapon, err := wearRowItems(cells, personWearer(mage), t)
 	if err != nil {
 		return worn, nil, nil, err
 	}
 	return startingLoadoutItems("", weapon, t, rawWorn), carried, weapon, nil
+}
+
+func rowMage(d data.HumanDef) bool {
+	dir, _ := data.FigureFor(d.TypeID, d.Face, d.Gender)
+	return dir.Mage()
+}
+
+// HumanRowMage reports whether Humans row index is a mage's.
+func HumanRowMage(index int, t *Table) bool {
+	c := t.humans()
+	if c == nil || index < 0 || index >= c.Len() {
+		return false
+	}
+	d, err := data.NewHumanDef(c.EntryName(index), c.EntryParams(index))
+	return err == nil && rowMage(d)
 }
 
 // GeneratedWornSet is a GENERATED character's own worn-set resolution (AC-1,
@@ -1157,8 +1173,8 @@ func HumanRowEquipment(cells []string, t *Table) (worn [sim.EquipSlots]sim.ItemI
 // that gate is ITEM-DEATH-012's own corpse rule, and this function builds
 // no corpse — so handing it a name here would apply a placement's rule to
 // a character who was never placed.
-func GeneratedWornSet(cells []string, weapon string, t *Table) (worn [sim.EquipSlots]uint16, carried []uint16) {
-	items, carriedItems := GeneratedWornItems(cells, weapon, t)
+func GeneratedWornSet(cells []string, weapon string, mage bool, t *Table) (worn [sim.EquipSlots]uint16, carried []uint16) {
+	items, carriedItems := GeneratedWornItems(cells, weapon, mage, t)
 	for i := range items {
 		worn[i] = items[i].Code
 	}
@@ -1171,12 +1187,12 @@ func GeneratedWornSet(cells []string, weapon string, t *Table) (worn [sim.EquipS
 // GeneratedWornItems is GeneratedWornSet's resolution as item instances: the
 // weapon cell may carry effects (a castSpell staff), and the instance keeps
 // them where the code alone cannot.
-func GeneratedWornItems(cells []string, weapon string, t *Table) (worn [sim.EquipSlots]sim.ItemInstance, carried []sim.ItemInstance) {
+func GeneratedWornItems(cells []string, weapon string, mage bool, t *Table) (worn [sim.EquipSlots]sim.ItemInstance, carried []sim.ItemInstance) {
 	row := make([]string, cellCount)
 	copy(row, cells)
 	row[cellWeapon] = weapon
 
-	rawWorn, carried, wep, _ := wearRowItems(row, t)
+	rawWorn, carried, wep, _ := wearRowItems(row, personWearer(mage), t)
 	return startingLoadoutItems("", wep, t, rawWorn), carried
 }
 
@@ -1257,7 +1273,7 @@ func RowOutfit(index int, t *Table) (worn [sim.EquipSlots]uint16) {
 // functions definitionForHuman already puts a placed person's row through.
 func rowOutfit(c data.Collection, index int, t *Table) ([sim.EquipSlots]uint16, string) {
 	name := c.EntryName(index)
-	rawWorn, _, wep, _ := WearRow(c.EntryStrings(index), t)
+	rawWorn, _, wep, _ := WearRow(c.EntryStrings(index), HumanRowMage(index, t), t)
 	return startingLoadout(name, wep, t, rawWorn), name
 }
 
@@ -1303,8 +1319,8 @@ const (
 // codes into a slot array and a container slice, nothing else — what a
 // worn piece contributes to any derived number is not decoded and this
 // function does not touch one.
-func WearRow(names []string, t *Table) (worn [sim.EquipSlots]uint16, carried []uint16, weapon *data.Weapon, cells [cellCount]WornCell) {
-	wornItems, carriedItems, weapon, cells, _ := wearRowCells(names, t)
+func WearRow(names []string, mage bool, t *Table) (worn [sim.EquipSlots]uint16, carried []uint16, weapon *data.Weapon, cells [cellCount]WornCell) {
+	wornItems, carriedItems, weapon, cells, _ := wearRowCells(names, personWearer(mage), t)
 	for i := range wornItems {
 		worn[i] = wornItems[i].Code
 	}
@@ -1316,11 +1332,12 @@ func WearRow(names []string, t *Table) (worn [sim.EquipSlots]uint16, carried []u
 
 // WornCell says what became of one cell of a Humans row: its piece is worn at
 // Slot, or Carried in the container, Displaced when a later piece took its
-// slot, or dropped with Err. An empty cell is the zero value.
+// slot and Unsuited when his class may not wear it, or dropped with Err. An
+// empty cell is the zero value.
 type WornCell struct {
-	Slot               int
-	Carried, Displaced bool
-	Err                error
+	Slot                         int
+	Carried, Displaced, Unsuited bool
+	Err                          error
 }
 
 var (
@@ -1330,19 +1347,21 @@ var (
 	errNoEquipSlot   = errors.New("its own code names no equip slot")
 )
 
-func wearRowItems(names []string, t *Table) (worn [sim.EquipSlots]sim.ItemInstance, carried []sim.ItemInstance, weapon *data.Weapon, err error) {
-	worn, carried, weapon, _, err = wearRowCells(names, t)
+func wearRowItems(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots]sim.ItemInstance, carried []sim.ItemInstance, weapon *data.Weapon, err error) {
+	worn, carried, weapon, _, err = wearRowCells(names, who, t)
 	return worn, carried, weapon, err
 }
 
-func wearRowCells(names []string, t *Table) (worn [sim.EquipSlots]sim.ItemInstance, carried []sim.ItemInstance, weapon *data.Weapon, cells [cellCount]WornCell, err error) {
+func wearRowCells(names []string, who rowWearer, t *Table) (worn [sim.EquipSlots]sim.ItemInstance, carried []sim.ItemInstance, weapon *data.Weapon, cells [cellCount]WornCell, err error) {
 	if len(names) > cellWeapon && names[cellWeapon] != "" {
 		at := &cells[cellWeapon]
 		at.Err = errNoWeaponTable
 		if _, _, _, ok := t.items(); ok {
 			w, item, resolveErr := resolveWeaponCell(names[cellWeapon], t)
 			at.Err = resolveErr
-			if resolveErr == nil {
+			if resolveErr == nil && !who.wears(item, t) {
+				carried, at.Carried, at.Unsuited = append(carried, item), true, true
+			} else if resolveErr == nil {
 				weapon = &w
 				if slot, ok := data.EquipSlotFor(w.Code); ok {
 					worn[slot-1], at.Slot = item, slot
@@ -1364,10 +1383,10 @@ func wearRowCells(names []string, t *Table) (worn [sim.EquipSlots]sim.ItemInstan
 			if resolveErr == nil {
 				if slot, ok := data.EquipSlotFor(s.Code); !ok {
 					at.Err = errNoEquipSlot
-				} else if worn[cellWeapon].Empty() || WeaponAllowsShield(data.ItemCode(worn[cellWeapon].Code), t) {
+				} else if who.wears(item, t) && (worn[cellWeapon].Empty() || WeaponAllowsShield(data.ItemCode(worn[cellWeapon].Code), t)) {
 					worn[slot-1], at.Slot = item, slot
 				} else {
-					carried, at.Carried = append(carried, item), true
+					carried, at.Carried, at.Unsuited = append(carried, item), true, !who.wears(item, t)
 				}
 			} else if strings.Contains(names[cellShield], "{") {
 				return worn, nil, weapon, cells, resolveErr
@@ -1393,7 +1412,7 @@ func wearRowCells(names []string, t *Table) (worn [sim.EquipSlots]sim.ItemInstan
 			}
 			continue //
 		}
-		if slot, ok := data.EquipSlotFor(a.Code); ok {
+		if slot, ok := data.EquipSlotFor(a.Code); ok && who.wears(item, t) {
 			// The piece a later one displaces goes into the container
 			// (ITEM-HUMEQ-030).
 			if !worn[slot-1].Empty() {
@@ -1406,7 +1425,7 @@ func wearRowCells(names []string, t *Table) (worn [sim.EquipSlots]sim.ItemInstan
 			}
 			worn[slot-1], at.Slot = item, slot
 		} else {
-			carried, at.Carried = append(carried, item), true //
+			carried, at.Carried, at.Unsuited = append(carried, item), true, ok
 		}
 	}
 

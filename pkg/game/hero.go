@@ -358,7 +358,7 @@ func assembleParty(in partyInputs) []mapload.PartyMember {
 	if weaponName == "" && in.Weapon != nil {
 		weaponName = in.Weapon.Name
 	}
-	wornItems, carriedStates := mapload.GeneratedWornItems(in.Cells, weaponName, in.Table)
+	wornItems, carriedStates := mapload.GeneratedWornItems(in.Cells, weaponName, in.Mage, in.Table)
 	var worn [sim.EquipSlots]uint16
 	var carried []uint16
 	for i := range wornItems {

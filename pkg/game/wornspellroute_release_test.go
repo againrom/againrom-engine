@@ -52,7 +52,7 @@ func TestReleaseTavernHireWearsTheBuiltStaffSpell(t *testing.T) {
 			if row == data.NotFound {
 				t.Fatalf("template %s is absent", template)
 			}
-			raw, _, _, err := mapload.HumanRowEquipment(f.Table.Humans.EntryStrings(row), f.Table)
+			raw, _, _, err := mapload.HumanRowEquipment(f.Table.Humans.EntryStrings(row), mapload.HumanRowMage(row, f.Table), f.Table)
 			if err != nil {
 				t.Fatal(err)
 			}

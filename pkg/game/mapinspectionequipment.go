@@ -227,7 +227,7 @@ func (s *mapInspectionEdits) setEquipment(m *mapedit.Editor, index, slot int, pa
 		}
 	}
 	if value == 0 && u.Flags&0x80 == 0 {
-		worn, carried, _, err := mapload.HumanRowEquipment(t.Humans.EntryStrings(r.Index), t)
+		worn, carried, _, err := mapload.HumanRowEquipment(t.Humans.EntryStrings(r.Index), mapload.HumanRowMage(r.Index, t), t)
 		if err != nil {
 			return false, err
 		}
@@ -248,7 +248,7 @@ func (s *mapInspectionEdits) setEquipment(m *mapedit.Editor, index, slot int, pa
 		}
 	}
 	if value == -1 && u.Flags&0x80 != 0 && r.Arm != mapload.ArmNPC {
-		worn, _, _, err := mapload.HumanRowEquipment(t.Humans.EntryStrings(r.Index), t)
+		worn, _, _, err := mapload.HumanRowEquipment(t.Humans.EntryStrings(r.Index), mapload.HumanRowMage(r.Index, t), t)
 		if err != nil {
 			return false, err
 		}

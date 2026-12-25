@@ -12,6 +12,8 @@ type AreaSaveState struct {
 	Payload                        SavedEffect
 	Stopped                        bool
 	Policy                         CurrentAreaPolicy
+	// Fine is where in the cell Key the area was aimed.
+	Fine AimFine `json:",omitempty"`
 }
 
 // NativeAreaSaveStates projects existing effects without applying a cast or
@@ -24,7 +26,7 @@ func (w *World) NativeAreaSaveStates() ([]AreaSaveState, error) {
 			return nil, fmt.Errorf("sim: current area %d has no spell rule", e.Spell)
 		}
 		row := AreaSaveState{Key: e.Key, Spell: e.Spell, Remaining: e.Remaining,
-			Mode: e.Mode, Radius: rule.Radius, Direction: e.Direction,
+			Mode: e.Mode, Radius: rule.Radius, Direction: e.Direction, Fine: e.Fine,
 			Cells: append([]uint16(nil), e.Cells...), Policy: CurrentAreaPolicy{Power: e.Power, Caster: e.Caster, HasCaster: e.HasCaster, DerivedPayload: e.Current == nil,
 				WholePair: e.Current == nil && spellDamageExceedsPayload(w.spellRow(), w.rules, rule, areaPowerWord(e.Power))}}
 		if e.Mode == areaModeCloud {

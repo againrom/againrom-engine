@@ -73,6 +73,15 @@ func (w *World) shortRangeMage(i int) bool {
 	return !w.computerControlledUnit(e) && skillMage(e) && w.attackRange(i) < 2
 }
 
+// waitsForMana reports a player's mage of the second game whose reach is below
+// 2, since his mana does not cover his spell: an attack move gives him no
+// enemy, not even one beside him (R2-ENGINE-7422). A weapon a mod gives a mage
+// to strike with is no such case.
+func (w *World) waitsForMana(i int) bool {
+	e := w.entities[i]
+	return w.game.keepsSuppressedAcquirer && w.playerControlledUnit(e) && w.shortRangeMage(i) && !w.mageStrikes(e)
+}
+
 func (w *World) engageSuppressed(i int) bool {
 	return !w.game.keepsSuppressedAcquirer && w.suppressedAcquirer(i)
 }

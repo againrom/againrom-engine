@@ -2,7 +2,6 @@ package game
 
 import (
 	"againrom/pkg/savedclass"
-	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -34,11 +33,7 @@ func projectNativeAreas(doc *sav.DocumentData, world *sim.World) error {
 		return fmt.Errorf("native area lacks current action bindings")
 	}
 	for n, a := range areas {
-		token := sim.SavedObjectToken{T0C: uint8(a.Spell), T0E: uint16(2*a.Spell + 9), Identity: keys[2*n]}
-		token.Position[0], token.Position[1] = uint8(a.Key), uint8(a.Key>>8)
-		token.Position[2], token.Position[3] = token.Position[0], token.Position[1]
-		token.Position[4], token.Position[5] = 128, 128
-		binary.LittleEndian.PutUint32(token.Position[8:], doc.World.TerrainIdentity)
+		token := currentSpellToken(doc, keys[2*n], a.Spell, a.Key, a.Fine)
 		if a.Mode == sim.AreaModeCloud {
 			token.T08 = 1
 		} else if a.Mode == sim.AreaModeRing {
@@ -156,7 +151,11 @@ func restoreCurrentAreas(ms *Mission, rows []currentNativeArea) error {
 		if row.Object == 0 || at < 0 {
 			return fmt.Errorf("current area lost its ordinary node")
 		}
-		native = append(native, sim.CurrentAreaRestore{Node: uint32(at + 1), Policy: row.Policy})
+		_, fine, err := savedSpellPoint(state, row.Object)
+		if err != nil {
+			return err
+		}
+		native = append(native, sim.CurrentAreaRestore{Node: uint32(at + 1), Fine: fine, Policy: row.Policy})
 		converted[uint32(at+1)] = true
 	}
 	if err := ms.World.RestoreCurrentAreas(native); err != nil {

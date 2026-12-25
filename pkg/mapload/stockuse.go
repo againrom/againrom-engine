@@ -23,6 +23,37 @@ func (t *Table) stockUse() StockUse {
 	return t.StockUse
 }
 
+// suits reports whether a person of a class, mage or not, may wear item; a
+// piece whose row cannot be read is not refused.
+func (u StockUse) suits(mage bool, item sim.ItemInstance, t *Table) bool {
+	if !u.Suited {
+		return true
+	}
+	allowed, _ := data.AllowsItem(data.ItemCode(item.Code), mage, t.Weapons, t.Shields, t.Armors)
+	return allowed
+}
+
+// rowWearer is who puts on a row's cells. A person wears what suits his class
+// (R2-ENGINE-7423); a creature, and a member a mod dresses, any piece.
+type rowWearer uint8
+
+const (
+	anyWearer rowWearer = iota
+	fighterWearer
+	mageWearer
+)
+
+func personWearer(mage bool) rowWearer {
+	if mage {
+		return mageWearer
+	}
+	return fighterWearer
+}
+
+func (r rowWearer) wears(item sim.ItemInstance, t *Table) bool {
+	return r == anyWearer || t.stockUse().suits(r == mageWearer, item, t)
+}
+
 // admits is the slot and use of a marked item on unit e; slot is the item's
 // own.
 func (u StockUse) admits(e sim.Entity, mage bool, item sim.ItemInstance, slot int, marked bool, t *Table) (int, bool) {
@@ -33,9 +64,8 @@ func (u StockUse) admits(e sim.Entity, mage bool, item sim.ItemInstance, slot in
 		return slot, true
 	case !e.Humanoid:
 		return 0, !u.CreatureShieldOnly
-	case u.Suited && slot > 0:
-		allowed, _ := data.AllowsItem(data.ItemCode(item.Code), mage, t.Weapons, t.Shields, t.Armors)
-		return slot, allowed
+	case slot > 0:
+		return slot, u.suits(mage, item, t)
 	}
 	return slot, true
 }

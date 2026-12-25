@@ -834,7 +834,7 @@ func restoredHireWornEffects(worn [sim.EquipSlots]sim.ItemInstance, defRow uint1
 	if i <= 0 || i >= t.Humans.Len() {
 		return worn
 	}
-	template, _, _, err := mapload.HumanRowEquipment(t.Humans.EntryStrings(i), t)
+	template, _, _, err := mapload.HumanRowEquipment(t.Humans.EntryStrings(i), mapload.HumanRowMage(i, t), t)
 	if err != nil {
 		return worn
 	}

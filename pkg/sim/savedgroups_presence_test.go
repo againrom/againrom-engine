@@ -31,6 +31,35 @@ func TestAMemberOffTheMapTakesHisGroupsScriptOrder(t *testing.T) {
 	}
 }
 
+// A script order given while a member lies fallen stands for him too: he does
+// not move, and healed he goes where his Group was sent (AI-332,
+// R2-ENGINE-1696).
+func TestAFallenMemberTakesHisGroupsScriptOrder(t *testing.T) {
+	eachGame(t, func(t *testing.T, second bool) {
+		w, here := savedGroupWorld(t), savedGroupWorld(t)
+		if second {
+			w.rom2, w.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+			here.rom2, here.game = &rom2ScriptState{}, newGameProfile(ScriptROM2)
+		}
+		w.entities[0].HP = -3
+		move := ScriptInstant{HasGroup: true, Group: 19, Args: [10]int32{4, 20, 21}}
+		w.cmdSavedGroupOrder(move)
+		here.cmdSavedGroupOrder(move)
+		got, want := w.savedOrder(10).walkCell(), here.savedOrder(10).walkCell()
+		if got != want || got == (cell{15, 14}) || w.savedOrder(10).Raw[8] != 1 {
+			t.Fatalf("the fallen member is ordered to %v, prepared byte %d, want %v as one who stands and 1", got, w.savedOrder(10).Raw[8], want)
+		}
+		if w.entities[0].HasTarget {
+			t.Fatal("the fallen member walks")
+		}
+		w.entities[0].HP = 50
+		w.engagementPass()
+		if e := w.entities[0]; !e.HasTarget || e.TargetX != got.x || e.TargetY != got.y {
+			t.Fatalf("healed he goes to %d,%d (%v), want %v", e.TargetX, e.TargetY, e.HasTarget, got)
+		}
+	})
+}
+
 // OffMap is presence, not structural membership. The hidden member is the
 // CURRENT head, deliberately ahead of a visible successor with a lower ID.
 // Both must remain counted, but only the visible successor may decide.

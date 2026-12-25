@@ -15,16 +15,27 @@ type currentAreaRecord struct {
 	Value CurrentAreaPayload
 }
 
+// areaFineRecord is the place in its cell of an area aimed off the centre.
+type areaFineRecord struct {
+	Index uint32
+	Fine  AimFine
+}
+
 type spellContinuation struct {
 	Graph  *SavedSpellGraph
 	Order  []WorldEffectRef
 	Areas  []currentAreaRecord `json:",omitempty"`
 	Tokens []SavedObjectToken  `json:",omitempty"`
+	Fines  []areaFineRecord    `json:",omitempty"`
 }
 
 func (w *World) appendSavedSpellGraph(b []byte) []byte {
 	var areas []currentAreaRecord
+	var fines []areaFineRecord
 	for i, e := range w.effects {
+		if e.Fine != 0 {
+			fines = append(fines, areaFineRecord{uint32(i), e.Fine})
+		}
 		if e.Current != nil {
 			areas = append(areas, currentAreaRecord{uint32(i), *e.Current})
 		}
@@ -33,14 +44,14 @@ func (w *World) appendSavedSpellGraph(b []byte) []byte {
 	if w.savedWorldEffects != nil {
 		tokens = w.savedWorldEffects.Tokens
 	}
-	if w.savedSpellGraph == nil && len(w.effectOrder) == 0 && len(areas) == 0 && len(tokens) == 0 {
+	if w.savedSpellGraph == nil && len(w.effectOrder) == 0 && len(areas) == 0 && len(tokens) == 0 && len(fines) == 0 {
 		return b
 	}
 	ws, version := beginWrapper(b), spellGraphFormVersion
 	if len(areas) != 0 {
 		version = currentAreaFormVersion
 	}
-	raw, _ := json.Marshal(spellContinuation{Graph: w.savedSpellGraph, Order: w.effectOrder, Areas: areas, Tokens: tokens})
+	raw, _ := json.Marshal(spellContinuation{Graph: w.savedSpellGraph, Order: w.effectOrder, Areas: areas, Tokens: tokens, Fines: fines})
 	return endWrapper(append(b, raw...), ws, version)
 }
 
@@ -77,6 +88,12 @@ func (w *World) unmarshalSavedSpellGraph(data []byte, proof formProof) error {
 		}
 		v := row.Value
 		next.effects[row.Index].Current = &v
+	}
+	for i, row := range continuation.Fines {
+		if int(row.Index) >= len(next.effects) || i > 0 && continuation.Fines[i-1].Index >= row.Index || row.Fine == 0 {
+			return fail()
+		}
+		next.effects[row.Index].Fine = row.Fine
 	}
 	if err := next.worldEffectOrderFault(); err != nil {
 		return err
