@@ -178,6 +178,7 @@ func (b *tileBatch) stroke(ink *ebiten.Image, s editorLine) {
 	var c ebiten.ColorScale
 	c.ScaleWithColor(s.color)
 	at := image.Rectangle{Max: image.Pt(1, 1)}.Add(shift)
+	b.under(ebiten.Blend{})
 	n := len(b.verts)
 	b.picture(at, &g, [4]float32{c.R(), c.G(), c.B(), c.A()}, ebiten.Blend{})
 	for i := n; i < len(b.verts); i++ {

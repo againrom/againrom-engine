@@ -118,20 +118,22 @@ func (m *missionNotices) queueMessage(event int32) {
 	m.pendingMessages = append(m.pendingMessages, event)
 }
 
-func (mw *mapWorld) applyMissionMessage(event int32) bool {
-	effect := messageDialogue
+// effect is what delivering message number event does under p.
+func (p missionMessagePolicy) effect(event int32) missionMessageEffect {
 	for _, row := range missionMessageSpecials {
 		if event == row.number {
-			p := mw.mission.messagePolicy()
 			column := p.specials
 			if p.objectives && (event == sim.ObjectiveEventDone || event == sim.ObjectiveEventMode4) {
 				column = reportMessagePolicy.specials
 			}
-			effect = row.effects[column]
-			break
+			return row.effects[column]
 		}
 	}
-	switch effect {
+	return messageDialogue
+}
+
+func (mw *mapWorld) applyMissionMessage(event int32) bool {
+	switch mw.mission.messagePolicy().effect(event) {
 	case messageDialogue:
 		return false
 	case messageLoss:

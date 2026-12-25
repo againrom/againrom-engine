@@ -704,9 +704,16 @@ func (s *mapInspectionEdits) GroupEdits(edits []func() error, dry bool) (_ *ui.I
 		if err := s.stage.begin(m); err != nil {
 			return nil, nil, err
 		}
+		mark := m.Mark()
 		err := s.batchOn(m, func() error { _, err := run(m); return err })
-		if refused {
+		switch {
+		case refused:
 			err = nil
+		case err == nil && m.Mark() > mark:
+			// The copy's variables need cells as the edit's own would.
+			if err = s.settleVariables(s.stage, m); err != nil {
+				err = s.editFailure(err)
+			}
 		}
 		return nil, refusals, err
 	}

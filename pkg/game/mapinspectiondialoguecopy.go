@@ -151,7 +151,8 @@ func (c *dialogueCopier) write(m *mapedit.Editor) error {
 func (c *dialogueCopier) ownMarks(sc alm.Script, d ui.DialogueData) {
 	here := c.s.numbers()
 	shared := map[int]bool{}
-	variableSlots(sc, func(_ mapedit.Kind, _, _ int, number uint32) { shared[int(number)] = true })
+	// A number sc names is taken before any mark gets a new one.
+	variableSlots(sc, func(_ mapedit.Kind, _, _ int, number uint32) { shared[int(number)], c.given[number] = true, true })
 	for _, n := range d.Nodes {
 		for k := range n.Replies {
 			r := &n.Replies[k]

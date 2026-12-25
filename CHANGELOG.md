@@ -487,6 +487,13 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Closing a map of a mod after you undo a saved dialogue now asks about unsaved changes. Before, the undo was dropped without a word.
 - [BASE] In the map editor a sack that a unit is linked to counts as that unit's own items, as in the game, and a copy of the unit takes them. Deleting a unit removes them, and leaves a sack linked to another unit.
 - [ROM2] Deleting a unit in the map editor no longer takes the magic off an item in a sack.
+- [BASE] The map editor no longer draws a unit at the corner of the screen when its shadow crosses the edge of the map.
+- [BASE] Moving a large selection of units in the map editor no longer stalls before the units move.
+- [BASE] In the trigger wizard a new variable is not the one the other side already names, and the second game offers every variable and a new one in a comparison.
+- [BASE] The preview of a copy between maps now refuses a copy that needs more variables than the map has room for.
+- [BASE] Copying a dialogue with several one-time replies to another map keeps them apart. Before, taking one could hide another.
+- [BASE] In the map editor the second creature placed with the same tool keeps the chosen player. Before, on a map with numbered variables it could go to the enemy.
+- [BASE] Trying a trigger in the map editor now answers as the game does about a lost mission, the starting hero, a woman mission hero, a dropped message page and a changed variable. Before, one message number could close the editor.
 
 ### For developers
 

@@ -360,14 +360,7 @@ func (s *mapInspectionEdits) change(apply func(*mapedit.Editor) (bool, error)) (
 	if err == nil && changed {
 		err = originalRefusal(s.model, next)
 	}
-	err = s.checkWords(err)
-	// A format with no Againrom script record refuses in its own words.
-	if need := formNeeded(s.model, err, s.inspector.word); need != nil && s.Offers(reflect.TypeFor[ui.InspectionScriptForm]()) {
-		return nil, need
-	}
-	if err != nil {
-		err = s.inspector.editRefusal(err)
-	}
+	err = s.editFailure(err)
 	named := stage.staged(s.workspaceImage)
 	if err != nil || !changed && !named {
 		return nil, err
@@ -390,6 +383,19 @@ func (s *mapInspectionEdits) change(apply func(*mapedit.Editor) (bool, error)) (
 		}
 	}
 	return d, err
+}
+
+// editFailure is err as an edit of the open map reports it.
+func (s *mapInspectionEdits) editFailure(err error) error {
+	err = s.checkWords(err)
+	// A format with no Againrom script record refuses in its own words.
+	if need := formNeeded(s.model, err, s.inspector.word); need != nil && s.Offers(reflect.TypeFor[ui.InspectionScriptForm]()) {
+		return need
+	}
+	if err != nil {
+		err = s.inspector.editRefusal(err)
+	}
+	return err
 }
 
 // editKinds maps an inspection record kind to the model's record section.

@@ -879,6 +879,10 @@ func (e *MapEditor) wizardDefaults(condition bool, i int) []string {
 // targets the host lists for the slot that holds it, as Details offers
 // them, with value kept when it is none of them.
 func (e *MapEditor) registryChoices(condition bool, it wizItem, k int, value int64) []InspectionChoice {
+	if it.params[k].kind == wpVariable {
+		// The row knows its parameter; the slot's type need not.
+		return e.parameterChoices(ScriptVariableParameter, value)
+	}
 	types, at, _ := it.itemSlots(it.params[k].right)
 	return e.parameterChoices(e.nodeParameterKind(scriptView{condition: condition}, it.opcode, types, at[k]), value)
 }

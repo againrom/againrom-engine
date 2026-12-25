@@ -184,3 +184,25 @@ func onceMarkApart(t *testing.T) {
 		t.Fatalf("the pasted variable 50 is %q in cell %d, the reply's file\n%s", doc.Script.Labels[50], doc.Script.Cells[50], held)
 	}
 }
+
+func TestCopiedOnceRepliesKeepTheirOwnMarks(t *testing.T) {
+	e, _ := openGoalMap(t, registerMap(t))
+	s := formHost(e)
+	if _, err := s.LabelVariable(98, 98, "Kept"); err != nil {
+		t.Fatal(err)
+	}
+	next, ok := s.numbers().fresh(nil)
+	if !ok || next == 98 || !s.numbers().has(98) {
+		t.Fatalf("the next new variable is %d, %v; 98 is in use: %v", next, ok, s.numbers().has(98))
+	}
+	set := setVariableNode(next, 1)
+	sc := alm.Script{Actions: []alm.ScriptNode{{ID: 1, Opcode: set.Opcode, Type: set.Types, Value: set.Values}}}
+	d := ui.DialogueData{Nodes: []ui.DialogueNodeData{{Replies: []ui.DialogueReplyData{
+		{Once: true, Mark: 98}, {Once: true, Mark: int(next)},
+	}}}}
+	c := &dialogueCopier{s: s, marks: map[int]int{}, given: map[uint32]bool{}}
+	c.ownMarks(sc, d)
+	if r := d.Nodes[0].Replies; r[0].Mark == r[1].Mark || r[1].Mark != int(next) {
+		t.Fatalf("the copied replies have the marks %d and %d, the script's variable is %d", r[0].Mark, r[1].Mark, next)
+	}
+}

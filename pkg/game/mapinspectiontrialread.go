@@ -81,8 +81,8 @@ func lifeWord(e sim.Entity) string {
 // readTrialState names the values of w's one reading (sim.ObserveScriptWorld):
 // every unit through the reader of the unit sheet (valuesOf) with its place,
 // side, order, items, worn places and effects, and what the script writes beside units. A
-// register a check of an original program owns is left out: the checks write
-// it, not the actions.
+// register a check of an original program computes is left out: the checks
+// write it, not the actions.
 func readTrialState(w *sim.World) trialState {
 	state := sim.ObserveScriptWorld(w)
 	s := trialState{held: map[trialMark]any{}}
@@ -155,7 +155,8 @@ func (s *trialState) readScript(program *sim.Script, state sim.ScriptWorldState)
 		}
 	} else {
 		for r := range int32(len(state.Registers)) {
-			if _, _, owned := program.RegisterOwner(r); !owned {
+			// A constant's register is preset once, so an action's write stays.
+			if c, _, owned := program.RegisterOwner(r); !owned || c.Op == sim.ScriptCheckConstant {
 				s.world("register", int64(r), state.Register(r))
 			}
 		}
@@ -363,11 +364,14 @@ func (t *triggerTrial) silences(tr *sim.ScriptTrace) {
 func (t *triggerTrial) word(id string) string { return t.s.inspector.word(id) }
 
 // readAction adds authored action k, which has just run on w and changed did.
-func (t *triggerTrial) readAction(w *sim.World, k int, did ui.TrialChanges) {
+func (t *triggerTrial) readAction(w *sim.World, k int, did ui.TrialChanges, dropped bool) {
 	in := t.ms.World.Script().Instants()[t.instant(k)]
 	a := ui.TrialAction{Action: t.row.Acts[k], Did: did}
 	if in.Op == sim.ScriptInstantMessage {
 		a.Message, a.Why = t.message(in.Args[0])
+		if dropped && a.Message != nil {
+			a.Why = t.word("editor.trial.why.pagedropped")
+		}
 	} else if did.Total == 0 {
 		a.Why = t.refusal(w, a.Action, in)
 	}
@@ -376,16 +380,11 @@ func (t *triggerTrial) readAction(w *sim.World, k int, did ui.TrialChanges) {
 }
 
 // instant is the compiled action of authored action k's slot.
-func (t *triggerTrial) instant(k int) int32 {
-	if t.script.Extended {
-		return t.built.Actions[t.slots[k]]
-	}
-	return t.built.Instants[t.slots[k]]
-}
+func (t *triggerTrial) instant(k int) int32 { return t.compiled(t.built, t.slots[k]) }
 
 // message is what raising event shows, or why it shows nothing.
 func (t *triggerTrial) message(event int32) (*ui.TrialMessage, string) {
-	if i, ok := mapload.InteractiveIndex(event); ok {
+	if i, ok := mapload.InteractiveIndex(event); ok && i < len(t.ms.Dialogues) {
 		return &ui.TrialMessage{Dialogue: t.ms.Dialogues[i]}, ""
 	}
 	if slices.Contains(t.s.row().messages.reserved, uint32(event)) {

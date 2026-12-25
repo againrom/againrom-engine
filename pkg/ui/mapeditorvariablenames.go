@@ -77,7 +77,7 @@ func (e *MapEditor) acceptVariable() error {
 	case err != nil || n > math.MaxInt32:
 		e.message = fmt.Sprintf(e.word("editor.variables.badnumber"), math.MaxInt32)
 		return nil
-	case p.fresh && e.variableTaken(uint32(n)):
+	case p.fresh && (e.variableTaken(uint32(n)) || e.draftNames(uint32(n), p.into)):
 		e.message = fmt.Sprintf(e.word("editor.variables.numbertaken"), n)
 		return nil
 	case utf8.RuneCountInString(name) > variableNameRunes:
@@ -136,8 +136,24 @@ func (e *MapEditor) variableTaken(number uint32) bool {
 	return e.doc != nil && e.doc.Script != nil && slices.Contains(e.doc.Script.Taken, number)
 }
 
-// freshVariable is the number a new variable has unless another is typed.
-func (e *MapEditor) freshVariable() uint32 {
+// draftNames reports that a variable field of the open window other than into
+// holds number: a new variable is none of theirs. into is -1 for no field.
+func (e *MapEditor) draftNames(number uint32, into int) bool {
+	if into < 0 {
+		return false
+	}
+	text := strconv.FormatUint(uint64(number), 10)
+	for i := range e.obj.fields {
+		if i != into && i < len(e.obj.buf) && e.offersCreate(i, ScriptVariableParameter) && strings.TrimSpace(e.obj.buf[i]) == text {
+			return true
+		}
+	}
+	return false
+}
+
+// freshVariable is the number a new variable for field into has unless
+// another is typed.
+func (e *MapEditor) freshVariable(into int) uint32 {
 	number := uint32(0)
 	for _, t := range e.doc.Script.Targets[ScriptVariableParameter] {
 		if t.NewChoice != 0 {
@@ -145,11 +161,11 @@ func (e *MapEditor) freshVariable() uint32 {
 		}
 	}
 	for n := number; n > 0; n-- {
-		if !e.variableTaken(n) {
+		if !e.variableTaken(n) && !e.draftNames(n, into) {
 			return n
 		}
 	}
-	for e.variableTaken(number) {
+	for e.variableTaken(number) || e.draftNames(number, into) {
 		number++
 	}
 	return number
@@ -163,12 +179,12 @@ func (e *MapEditor) variableDefault() int64 {
 			return int64(t.Value)
 		}
 	}
-	return int64(e.freshVariable())
+	return int64(e.freshVariable(-1))
 }
 
 // newVariable asks the number and the name of the new variable field f takes.
 func (e *MapEditor) newVariable(f int) error {
-	e.askVariable(variablePrompt{fresh: true, into: f}, e.freshVariable(), "")
+	e.askVariable(variablePrompt{fresh: true, into: f}, e.freshVariable(f), "")
 	return nil
 }
 

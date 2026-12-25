@@ -312,8 +312,9 @@ func objectSpells(m *mapedit.Editor, k mapedit.Kind, index int) ([]int, error) {
 	if !slices.Contains(rowFor(m).castOwners, k) {
 		return nil, nil
 	}
-	view, err := m.Map()
-	if err != nil {
+	// The shared view: a group move asks once for each selected record.
+	view, err := m.View()
+	if err != nil || len(view.Enchantments) == 0 {
 		return nil, err
 	}
 	linked := view.SackBound()
@@ -346,7 +347,7 @@ func spellsOnObject(m *mapedit.Editor, k mapedit.Kind, index int, foot image.Rec
 	if err != nil || len(spells) == 0 {
 		return nil, err
 	}
-	view, err := m.Map()
+	view, err := m.View()
 	if err != nil {
 		return nil, err
 	}

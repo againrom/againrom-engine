@@ -381,7 +381,7 @@ func (x *MapInspector) placedSheets(model *mapedit.Editor, m *alm.Map) func() (s
 }
 
 func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *editorWorkspaceState) (*ui.InspectionDocument, error) {
-	saved := model.Bytes()
+	saved, own := model.Bytes(), model
 	vars := numbersOf(model, w)
 	model = numberedModel(model, vars)
 	m, err := model.View()
@@ -701,16 +701,17 @@ func (x *MapInspector) inspectModel(model *mapedit.Editor, source string, w *edi
 		}
 		add(r)
 	}
+	// Keys are the edited map's own: model may be a numbered copy of it.
 	for i := range d.Records {
 		r := &d.Records[i]
 		switch r.Kind {
 		case ui.KindScenery:
-			r.Key = model.SceneryKey(r.Index)
+			r.Key = own.SceneryKey(r.Index)
 		case ui.KindSection:
-			r.Key = model.SectionKey(r.Index)
+			r.Key = own.SectionKey(r.Index)
 		default:
 			if k, ok := editKinds[r.Kind]; ok {
-				r.Key = model.RecordKey(k, r.Index)
+				r.Key = own.RecordKey(k, r.Index)
 			}
 		}
 	}

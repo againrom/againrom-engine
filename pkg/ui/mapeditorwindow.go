@@ -1524,7 +1524,7 @@ func (e *MapEditor) reportButtons(add buttonAdder) {
 
 func (e *MapEditor) variableButtons(add buttonAdder) {
 	if _, ok := e.variableLabels(); ok && e.doc.Script != nil {
-		add("newvariable", e.word("editor.param.newvariable"), false, func() { e.askVariable(variablePrompt{fresh: true, into: -1}, e.freshVariable(), "") })
+		add("newvariable", e.word("editor.param.newvariable"), false, func() { e.askVariable(variablePrompt{fresh: true, into: -1}, e.freshVariable(-1), "") })
 	}
 }
 

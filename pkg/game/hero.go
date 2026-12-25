@@ -566,13 +566,18 @@ func defaultHeroName(t *mapload.Table, mage, female bool) string {
 //
 // stats, when given, are the hero's statistics in place of PartySpread.
 func MissionPartyAs(mage bool, w *data.Weapon, list data.BodyList, t *mapload.Table, stats ...data.Spread) []mapload.PartyMember {
+	_, female := defaultChargenAxes()
+	return MissionPartyOf(herokind.Of(mage, female), w, list, t, stats...)
+}
+
+// MissionPartyOf is MissionPartyAs for a hero of kind, his sex with his class.
+func MissionPartyOf(kind herokind.Kind, w *data.Weapon, list data.BodyList, t *mapload.Table, stats ...data.Spread) []mapload.PartyMember {
 	spread := PartySpread()
 	if len(stats) != 0 {
 		spread = stats[0]
 	}
-	class, female := defaultChargenAxes()
-	if mage {
-		class = true
+	class, female := kind.Mage(), kind.Female()
+	if class {
 		shapes, materials, weapons := missionTableWeapons(t)
 		w, _ = resolveWeaponForSlot(true, female, shapes, materials, weapons, PartySkillSlot())
 	}

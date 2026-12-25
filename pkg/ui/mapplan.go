@@ -334,11 +334,9 @@ func (q *artQuad) gather(b *tileBatch, cam *camera.Camera, band image.Rectangle)
 	x, y = cam.WorldToScreen(q.x, q.y)
 	left, top := math.Floor(x), math.Floor(y)
 	g.Translate(x-left, y-top)
+	b.under(q.blend) // a change of blend empties the batch: count after it
 	n := len(b.verts)
 	b.picture(q.src, &g, q.ink, q.blend)
-	if len(b.verts) < n {
-		n = 0
-	}
 	for i := n; i < len(b.verts); i++ {
 		b.verts[i].DstX += float32(left)
 		b.verts[i].DstY += float32(top)

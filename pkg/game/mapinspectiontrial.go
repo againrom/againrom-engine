@@ -77,7 +77,7 @@ func (s *mapInspectionEdits) trialStart(m mod.Mission, b []byte) (*Mission, []al
 	}
 	shapes, materials, weapons := missionTableWeapons(x.table)
 	weapon, _ := resolveWeaponForSlot(false, false, shapes, materials, weapons, PartySkillSlot())
-	party := MissionPartyAs(kind.Mage(), weapon, in.bodies, x.table)
+	party := MissionPartyOf(kind, weapon, in.bodies, x.table)
 	if m.GuestParty() || m.MainParty {
 		waiting := party
 		if party, err = in.guestParty(town, m, x.testPlayNumber(s.testPlayOfferWorkspace()), waiting, nil, true, x.textSelector()); err != nil {
@@ -97,6 +97,10 @@ func (s *mapInspectionEdits) trialStart(m mod.Mission, b []byte) (*Mission, []al
 		campaign: campaignOf(x.archives.Game()),
 		files:    tableFiles(x.table),
 	})
+	if err == nil {
+		// Play says these words as its driver opens.
+		setPartyWords(partyOpened, ms.World, ms.Party, ms.Start.IDs, false)
+	}
 	return ms, units, err
 }
 
@@ -115,6 +119,10 @@ type triggerTrial struct {
 	fired bool
 	state trialState // the World before the next action
 	slots []int32    // the compiled action slot of each authored one, or ScriptNone
+
+	triggers []sim.ScriptTrigger // the compiled program's
+	lost     bool                // a message of the run lost the mission
+	screen   bool                // a message of this step holds the screen
 }
 
 // TryTrigger runs trigger index of the open map in a World of its own, ticks
@@ -165,7 +173,7 @@ func (s *mapInspectionEdits) TryTrigger(index, ticks int, hold bool) (_ *ui.Trig
 		}
 		return &t.out, nil
 	}
-	t.built = triggers[t.at]
+	t.built, t.triggers = triggers[t.at], triggers
 	t.nameUnits(units)
 	t.placeSlots()
 	if hold {
@@ -251,6 +259,7 @@ func (t *triggerTrial) placeSlots() {
 func (t *triggerTrial) run(ticks int) int {
 	ran, counted := 0, 0
 	for counted < ticks && ran < ticks+trialPassTicks {
+		t.screen = false
 		tr := sim.StepTracedAt(t.ms.World, nil, t.see)
 		ran++
 		if counted > 0 || tr.Pass {
@@ -260,7 +269,11 @@ func (t *triggerTrial) run(ticks int) int {
 			t.settle(&tr)
 		}
 	}
-	switch t.ms.World.Outcome() {
+	outcome := t.ms.World.Outcome()
+	if t.lost {
+		outcome = sim.OutcomeLost
+	}
+	switch outcome {
 	case sim.OutcomeUndecided:
 		t.out.Outcome = "undecided"
 	case sim.OutcomeWon:
@@ -274,6 +287,7 @@ func (t *triggerTrial) run(ticks int) int {
 // see reads the World at each point of a script pass the trial's trigger
 // reaches, until it has fired.
 func (t *triggerTrial) see(w *sim.World, p sim.ScriptPoint) {
+	dropped := p.Slot != sim.ScriptNone && t.deliver(w, p)
 	if p.Trigger != t.at || t.fired {
 		return
 	}
@@ -286,7 +300,39 @@ func (t *triggerTrial) see(w *sim.World, p sim.ScriptPoint) {
 	k := slices.Index(t.slots, p.Slot)
 	after := readTrialState(w)
 	if k >= 0 {
-		t.readAction(w, k, t.changes(t.state, after))
+		t.readAction(w, k, t.changes(t.state, after), dropped)
 	}
 	t.state = after
+}
+
+// deliver does with the message of the action at p, of any trigger, what the
+// game's delivery row does: a lost-mission number loses, and a row that keeps
+// no message waiting drops a page behind another one. It reports a drop.
+func (t *triggerTrial) deliver(w *sim.World, p sim.ScriptPoint) bool {
+	i := t.compiled(t.triggers[p.Trigger], p.Slot)
+	if i == sim.ScriptNone {
+		return false
+	}
+	in := w.Script().Instants()[i]
+	if in.Op != sim.ScriptInstantMessage {
+		return false
+	}
+	policy := tableFiles(t.s.inspector.table).messagePolicy
+	switch policy.effect(in.Args[0]) {
+	case messageLoss:
+		t.lost = true
+	case messageDialogue:
+		dropped := t.screen && !policy.retain
+		t.screen = true
+		return dropped
+	}
+	return false
+}
+
+// compiled is the instant in the action slot of a compiled trigger.
+func (t *triggerTrial) compiled(c sim.ScriptTrigger, slot int32) int32 {
+	if t.script.Extended {
+		return c.Actions[slot]
+	}
+	return c.Instants[slot]
 }
