@@ -235,6 +235,7 @@ func (w *World) relocateActor(i int, x, y int32, obs *castObs) bool {
 		steps && footprintsOverlap(held.x, held.y, e.TokenSize, x, y, e.TokenSize) || !w.attachFootprint(i, x, y) {
 		return false
 	}
+	w.releaseFelledStep(i)
 	w.moveActorCell(i, x, y)
 	w.invalidateActorMotion(e.ID, "native teleport supersedes original movement")
 	e.clearStride()

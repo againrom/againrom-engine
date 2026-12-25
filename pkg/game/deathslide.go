@@ -16,6 +16,7 @@ type crossingMemo struct {
 // advanceDeathSlides runs after each tick. The simulation drops a felled
 // unit's crossing at once and leaves the body on its logical cell, the cell it
 // was entering once the crossing is made and the cell it was leaving before.
+// The body still holds the step's other cell, which is not drawn.
 // The drawing keeps the slide to that cell's centre from where the unit was
 // last drawn alive: a unit that is not alive after the tick starts a slide
 // from that record, and every slide pays one tick and ends when none is owed

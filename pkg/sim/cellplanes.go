@@ -45,6 +45,9 @@ func (w *World) CellPlanes(s CellPlaneStart) *SavedCellPlanes {
 		planes.Dynamic[key] = planes.Dynamic[key]&^7 | planes.Static[key]&7
 		planes.Cost[key], planes.Height[key] = w.cost[at], w.height[at]
 	}
+	for i := range w.entities {
+		w.markFelledClaim(planes, i)
+	}
 	return planes
 }
 

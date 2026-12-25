@@ -24,6 +24,8 @@ type gameProfile struct {
 	// stampsNewBodies: a body that appears during a mission lights its sight
 	// where it stands, before its first step (TERR-FOG-268).
 	stampsNewBodies bool
+	// bodyKeepsStep: a unit felled in a step holds both its cells (MOVE-641); not read in the second game (DIV-7569).
+	bodyKeepsStep bool
 	// groupRoute: the saved Group AI's routes and handler rules.
 	groupRoute groupRouteProfile
 	// creatureAim: the creature slot cast's aims and planner gates.
@@ -323,6 +325,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				spellGame:                  rules.SpellGameFirst,
 				fogOwners:                  fogOwnersByAlliance,
 				stampsNewBodies:            true,
+				bodyKeepsStep:              true,
 				groupRoute:                 groupRouteProfile{},
 				creatureAim:                firstGameCreatureAim,
 				suppressedRewards:          false,
@@ -403,6 +406,7 @@ func newGameProfile(d ScriptDialect) gameProfile {
 				spellGame:                  rules.SpellGameSecond,
 				fogOwners:                  fogOwnersByRelation,
 				stampsNewBodies:            false,
+				bodyKeepsStep:              false,
 				groupRoute:                 secondGameGroupRoute,
 				creatureAim:                secondGameCreatureAim,
 				suppressedRewards:          true,

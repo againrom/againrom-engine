@@ -206,6 +206,14 @@ func putStepClaim(m *[MoverLen]byte, packed uint16) {
 	binary.LittleEndian.PutUint16(m[0x80:], packed)
 }
 
+// putFelledStep stores the step a body holds: the cell it enters at +0x80 and
+// +0x06, and at +0xa6 the claimed cell, which the teardown opens (MOVE-641).
+func putFelledStep(m *[MoverLen]byte, s NativeStride, claim cell) {
+	putStepClaim(m, packedCell(s.ToX, s.ToY))
+	putStrideOrigin(m, packedCell(claim.x, claim.y))
+	nameClaimedRouteCell(m)
+}
+
 // nameClaimedRouteCell names an outstanding claim +0x80 at +0x06, as a new
 // step does (MOVE-CLAIM-007).
 func nameClaimedRouteCell(m *[MoverLen]byte) {

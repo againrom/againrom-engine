@@ -358,7 +358,8 @@ func (w *World) dropMovers() {
 // no crossing holds the join walk's 0. +0x08 holds the record's search radius
 // for every owner (AI-692, AI-693). +0x09 holds the constructor's 0xff
 // (MOVE-119, MOVE-122), 0 for the controlled player's actor now. A
-// record of the claim alone writes the claim and reports false.
+// record of the claim alone writes the claim and reports false. A body writes
+// the step it holds.
 func (w *World) ApplyMover(id EntityID, m *[180]byte) bool {
 	r := w.moverFor(id)
 	i := indexOfEntity(w.entities, id)
@@ -388,6 +389,9 @@ func (w *World) ApplyMover(id EntityID, m *[180]byte) bool {
 		putEntryCache(m, uint16(at.x)|uint16(at.y)<<8, 0x80, 0x80)
 	}
 	putWalkClaim(m, r.Claim)
+	if at, ok := e.heldCell(); ok && e.Transit == 0 {
+		putFelledStep(m, e.Stride, at)
+	}
 	return true
 }
 

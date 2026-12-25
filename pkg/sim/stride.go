@@ -98,15 +98,21 @@ func (e Entity) StepCell() (x, y int32) {
 
 // heldCell is the second anchor a stepping mover holds on its layer's plane:
 // the destination it claimed at the step's start until the crossing, then
-// the origin it vacates until it lands centred (MOVE-CLAIM-007).
+// the origin it vacates until it lands centred (MOVE-CLAIM-007). A body felled
+// in a step holds it until it goes (MOVE-641).
 func (e Entity) heldCell() (cell, bool) {
-	if !e.stepping() {
+	if !e.stepping() && (e.Alive() || !e.Stride.felled()) {
 		return cell{}, false
 	}
-	if e.X == e.Stride.ToX && e.Y == e.Stride.ToY {
-		return cell{x: e.Stride.FromX, y: e.Stride.FromY}, true
+	return e.Stride.otherCell(cellOf(&e)), true
+}
+
+// otherCell is the end of the stride that at is not.
+func (s NativeStride) otherCell(at cell) cell {
+	if at.x == s.ToX && at.y == s.ToY {
+		return cell{x: s.FromX, y: s.FromY}
 	}
-	return cell{x: e.Stride.ToX, y: e.Stride.ToY}, true
+	return cell{x: s.ToX, y: s.ToY}
 }
 
 func strideFault(e Entity) error {
@@ -114,6 +120,13 @@ func strideFault(e Entity) error {
 	if !s.Present {
 		if s != (NativeStride{}) {
 			return fmt.Errorf("absent native stride carries state")
+		}
+		return nil
+	}
+	if s.felled() && e.TransitTotal == 0 && e.Transit == 0 {
+		from, to := cell{s.FromX, s.FromY}, cell{s.ToX, s.ToY}
+		if at := cellOf(&e); at != from && at != to || felledStride(from, to) != s {
+			return fmt.Errorf("the step a body holds does not name its cell and a neighbour")
 		}
 		return nil
 	}

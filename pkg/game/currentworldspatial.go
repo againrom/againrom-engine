@@ -496,6 +496,10 @@ func currentBlockPlaneDelta(planes *sim.SavedCellPlanes, record map[uint16]sav.D
 					if v.AirActor != 0 {
 						dynamic |= 0x80
 					}
+					if !loadedPlanes {
+						// The cell a body felled in a step still holds.
+						dynamic |= planes.Dynamic[cell] & 0xc0
+					}
 				}
 			}
 		}

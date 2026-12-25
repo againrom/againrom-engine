@@ -124,6 +124,9 @@ func projectActorMotion(e Entity, old SavedActorMotion, route [][2]int32, fresh 
 		}
 		putMoverStride(&m.Mover, moverStride{Claim: claim})
 	}
+	if at, ok := e.heldCell(); ok && e.Transit == 0 {
+		putFelledStep(&m.Mover, e.Stride, at)
+	}
 	nameClaimedRouteCell(&m.Mover)
 	m.Current, m.Active, m.Issue = true, e.Transit > 0, ""
 	return m, nil

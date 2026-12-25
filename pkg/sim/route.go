@@ -207,8 +207,8 @@ func (s *routeScratch) occupy(w *World) {
 }
 
 // planeBody is what the plane counts of one entity: its cell and, while it
-// steps, the other cell of its step (heldCell). A loaded mover counts by its
-// own words (occupySavedMotions).
+// steps or lies felled in a step, the step's other cell (heldCell). A loaded
+// mover counts by its own words (occupySavedMotions).
 type planeBody struct {
 	id     EntityID
 	loaded bool
@@ -342,19 +342,25 @@ func (w *World) claimOf(i int) stepClaim {
 		if !m.Active && !savedTurnQueued(m) {
 			return stepClaim{}
 		}
-		for k, packed := range moverClaimWords(&m.Mover) {
-			if packed != 0 {
-				c.held |= 1 << k
-				c.at[k] = cell{x: int32(packed & 255), y: int32(packed >> 8)}
-			}
-		}
-		return c
+		return moverStepClaim(e, m)
 	}
 	if at, ok := e.listedStep(); ok && counted(e) {
 		c.held, c.at[0] = 1, at
 		return c
 	}
 	return stepClaim{}
+}
+
+// moverStepClaim is the claim the two words of e's loaded mover m name.
+func moverStepClaim(e *Entity, m *SavedActorMotion) stepClaim {
+	c := stepClaim{id: e.ID, layer: e.Domain.layer(), side: e.TokenSize}
+	for k, packed := range moverClaimWords(&m.Mover) {
+		if packed != 0 {
+			c.held |= 1 << k
+			c.at[k] = unpackCell(packed)
+		}
+	}
+	return c
 }
 
 func (c stepClaim) first() (cell, bool) {

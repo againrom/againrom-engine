@@ -27,6 +27,7 @@ func (w *World) takeOffMap(i int) bool {
 		return false
 	}
 	w.unlinkActorTraversal(w.entities[i].ID)
+	w.releaseFelledStep(i)
 	w.releaseFootprint(i)
 	w.leavePresenceCells(i)
 	w.entities[i].OffMap = true

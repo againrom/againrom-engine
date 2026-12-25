@@ -411,10 +411,12 @@ func (w *World) invalidateActorMotion(id EntityID, reason string) {
 // ends the saved continuation without lowering the claim bit the file holds:
 // only play releases it.
 func (w *World) clearRestoredFelledActions(i int) {
+	step := w.restoredStepAtFall(i)
 	if m := w.motionFor(w.entities[i].ID); m != nil && m.Current {
 		m.Current, m.Active, m.Issue = false, false, "native death supersedes original movement"
 	}
-	w.clearFelledActions(i)
+	w.dropFelledActions(i)
+	w.entities[i].Stride = step
 }
 
 func (w *World) noteActorMotionOrder(id EntityID) {
@@ -434,22 +436,33 @@ func (w *World) noteActorMotionOrder(id EntityID) {
 // plane (AI-888).
 func (w *World) releaseMotionClaim(m *SavedActorMotion) {
 	at := indexOfEntity(w.entities, m.Entity)
-	if w.savedCellPlanes == nil || at < 0 {
+	if at < 0 {
 		return
 	}
-	e := &w.entities[at]
+	var claims []cell
+	for _, packed := range moverClaimWords(&m.Mover) {
+		if packed != 0 {
+			claims = append(claims, unpackCell(packed))
+		}
+	}
+	w.lowerClaimBits(at, claims...)
+}
+
+// lowerClaimBits is releaseMotionClaim over the footprints of unit i at claims.
+func (w *World) lowerClaimBits(i int, claims ...cell) {
+	if w.savedCellPlanes == nil {
+		return
+	}
+	e := &w.entities[i]
 	layer := e.Domain.layer()
 	changed := false
-	for _, packed := range moverClaimWords(&m.Mover) {
-		if packed == 0 {
-			continue
-		}
-		eachFootprintCell(e.TokenSize, int32(packed&255), int32(packed>>8), edgeKeepAll, func(cx, cy int32) bool {
+	for _, at := range claims {
+		eachFootprintCell(e.TokenSize, at.x, at.y, edgeKeepAll, func(cx, cy int32) bool {
 			key, ok := savedPlaneKey(cx, cy)
 			if !ok || entityCoversCell(e, cx, cy) || w.motionReservedByOther(e.ID, layer, cx, cy) {
 				return true
 			}
-			if c := w.motionCell(key); c != nil && motionSlot(c, layer).Key != 0 {
+			if c := w.motionCell(key); c != nil && cellSlotTaken(*motionSlot(c, layer)) {
 				return true
 			}
 			if bit := byte(0x40) << layer; w.savedCellPlanes.Dynamic[key]&bit != 0 {

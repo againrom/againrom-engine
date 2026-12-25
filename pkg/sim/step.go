@@ -1057,8 +1057,15 @@ func (w *World) restAt(s *routeScratch, i int) bool {
 }
 
 // clearFelledActions clears native actions without advancing a death stage.
-// Group membership remains until teardown, including after a new death.
+// Group membership remains until teardown, including after a new death, and so
+// do the two cells of the step the unit falls in (MOVE-641).
 func (w *World) clearFelledActions(i int) {
+	step := w.stepAtFall(i)
+	w.dropFelledActions(i)
+	w.holdFelledStep(i, step)
+}
+
+func (w *World) dropFelledActions(i int) {
 	w.entities[i].Retreat = RetreatContinuation{}
 	w.cancelStructureUse(w.entities[i].ID)
 	w.invalidateActorMotion(w.entities[i].ID, "native death supersedes original movement")
@@ -1246,6 +1253,7 @@ func (w *World) restoreAfterHealthGain(i int, before int32) {
 	if LifeStanding.Holds(int64(before), 0, false) || e.InLife(LifeDecaying) || e.Decay == DecayNone {
 		return
 	}
+	w.releaseFelledStep(i)
 	e.clearDecay()
 	e.setCurrentDefence(doubledDefence(e.Defence))
 	w.deriveAuthored(i)
@@ -1534,6 +1542,7 @@ func (w *World) remove(gone []EntityID) bool {
 	}
 	for _, id := range gone {
 		if at := indexOfEntity(w.entities, id); at >= 0 {
+			w.releaseFelledStep(at)
 			w.releaseFootprint(at)
 		}
 		w.unlinkActorTraversal(id)

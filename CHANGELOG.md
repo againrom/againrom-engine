@@ -79,6 +79,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The Drop Gold window keeps its caret and button from one mission or load to the next; Alt+S now takes a picture on the credits and in the list of films.
 - [ROM2] On the save and load pages, a button held since a press beside the list now chooses the row you move onto.
 - [BASE] An item of a mod may now weigh up to 1000000 and hold up to 1000000 of magic, and it keeps both, with its bearer's speed, after a save and a load. Before, the limit was 30000.
+- [ROM1] A unit killed in the middle of a step now blocks both cells of that step until its body is gone, as in the original, also after a save and a load. Before, others could walk through one of them at once.
 
 ### For map makers and modders
 

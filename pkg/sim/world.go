@@ -2624,7 +2624,12 @@ func newWorld(seed uint64, b Bounds, mode Mode, t Terrain, ents []Entity, s *Scr
 				// is residue of a state it has left. NORMALISED here and refused by
 				// the decoder, which is the relation the order fields already stand
 				// in: the constructor cannot produce what the decoder will not read.
+				// The step a body holds stays (MOVE-641).
+				held := cp[i].Stride
 				cp[i].clearTransit()
+				if held.felled() {
+					cp[i].Stride = held
+				}
 				// And it belongs to no group: a felled member is unlinked from its
 				// group, so a term on one is residue in exactly the sense the two
 				// above are, normalised here and refused by the decoder.
