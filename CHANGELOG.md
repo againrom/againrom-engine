@@ -362,6 +362,7 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] In an inn on a map, About on a quest without a text says "Nothing to say". Before, nothing opened.
 - [BASE] In an inn on a map where you already have a quest, the first button reads "Cancel quest" and About stays silent and carries no word, as in the original.
 - [BASE] A Heal on a unit whose health stands above its maximum, as some saves keep it, leaves that health. Before, it took health down to the maximum.
+- [ROM2] A town save opened by the original game now shows the hero's full load, and the quest scroll lies after the other things in his bag. Before, the weight left out most of the bag and the scroll lay before them.
 
 ### For map makers and modders
 

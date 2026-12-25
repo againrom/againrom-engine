@@ -592,6 +592,12 @@ var secondFormHolders = []savedFormHolder{
 	// R2-ENGINE-402: a bag's weight is the sum of its Items' unit weight
 	// times quantity.
 	{class: "Human", field: "Inventory20", site: holderPresentValue, value: secondBagWeight},
+	// ITEM-LOAD-005, R2-ENGINE-6324: the load is the own weight and half the
+	// bag, so it follows the bag's weight above.
+	{class: "Human", field: "U90", site: holderPresentValue, value: secondTownLoad},
+	// R2-ENGINE-060, R2-ENGINE-774: the mission win sets the local Player's
+	// outcome byte, and the way to the town keeps it.
+	{class: "Player", field: "Outcome", site: holderPresentValue, value: secondTownOutcome},
 	{field: "T0E", site: holderRecords, records: secondItemWords},
 	// R2-SESSION-322: a town file's selection holds a unit's +4, the hero's
 	// own in ten of the eleven files read.
@@ -973,6 +979,28 @@ func secondMagicItemRow(h *formHolding, i int) (uint32, bool) {
 	return uint32(row), ok
 }
 
+// secondTownLoad is a town Human's load from his record's own weight and bag
+// weight. A mission's Human holds his actor's word.
+func secondTownLoad(h *formHolding, i int) (uint32, bool) {
+	r := &h.doc.Objects[i]
+	own, errOwn := savedStructureValue(r, "U8E")
+	bag, errBag := savedStructureValue(r, "Inventory20")
+	if h.s.Mission != 0 || errOwn != nil || errBag != nil {
+		return 0, false
+	}
+	return uint32(uint16(sim.CarriedLoad(int32(int16(own)), int32(bag)))), true
+}
+
+// secondTownOutcome is 1 for the local Player of a town the campaign reached
+// by a won mission.
+func secondTownOutcome(h *formHolding, i int) (uint32, bool) {
+	participant, err := savedStructureValue(&h.doc.Objects[i], "Participant")
+	if h.s.Mission != 0 || len(h.s.Won) == 0 || err != nil || participant != 0 {
+		return 0, false
+	}
+	return 1, true
+}
+
 // secondBagWeight is the weight of a Human's bag: its Inventory's Items.
 func secondBagWeight(h *formHolding, i int) (uint32, bool) {
 	var weight uint32
@@ -1029,6 +1057,7 @@ func writeSecondTownBag(h *formHolding, bag mapload.PartyMember) error {
 			mustSetValue(&b.doc.Objects[ref-1], "Reference", owner)
 		}
 	}
+	secondUnsaleableLast(&b.doc, hero)
 	var moved []uint16
 	if *doc, moved, err = sav.ReindexDocumentData(b.doc); err != nil {
 		return err
@@ -1131,4 +1160,25 @@ func secondCampaignTail(s Snapshot) (*sav.SecondTail, error) {
 	}
 	t.Current = uint32(current)
 	return t, nil
+}
+
+// secondUnsaleableLast moves the hero's units at a negative price, the quest
+// scroll, behind the goods of his bag: a town file of the original holds it
+// last (DIV-4191).
+func secondUnsaleableLast(doc *sav.DocumentData, hero uint16) {
+	unsaleable := func(ref uint16) int {
+		if ref != 0 && int(ref) <= len(doc.Objects) {
+			if price, err := savedStructureValue(&doc.Objects[ref-1], "F48"); err == nil && int32(price) < 0 {
+				return 1
+			}
+		}
+		return 0
+	}
+	for i := range doc.Objects[hero-1].RefSlots {
+		if slot := &doc.Objects[hero-1].RefSlots[i]; slot.Name == "Inventory" {
+			refs := slices.Clone(slot.Objects)
+			slices.SortStableFunc(refs, func(a, b uint16) int { return unsaleable(a) - unsaleable(b) })
+			slot.Objects = refs
+		}
+	}
 }

@@ -342,6 +342,10 @@ func originalMercenaryType(c sav.Character, t *mapload.Table) (int, bool) {
 }
 
 func ordinaryActorName(member mapload.PartyMember, table *mapload.Table) string {
+	// PARTY-060, R2-ENGINE-2810: a hired siege engine holds no name.
+	if m := member.Membership(); m.Is(mapload.TavernMember) && m.Units && member.Name == siegeHireName(m.Identity) {
+		return ""
+	}
 	if typ, ok := mercenaryHireTypeFromName(member.Name); ok && member.Membership().Matches(mapload.TavernMember, typ) && table != nil && table.Humans != nil {
 		row := nativeCityDefRow(member, mapload.PartyMember{}, table)
 		if row != 0 && table.Humans.EntryName(int(row)) == member.Name {
