@@ -19,7 +19,7 @@ func (f *flow) menuSpeedRung() int {
 }
 
 // Game Options uses the same normal speed and persistence sink as +/-.
-// Authored labels express owner direction; original submenu contents are DIV-099.
+// Authored labels express owner direction.
 func (f *flow) gameOptionsRows() []gameMenuRow {
 	if f.gameOptions.Read != nil {
 		return f.gameOptionsPageRows()

@@ -9,7 +9,6 @@ import (
 	"againrom/pkg/sim"
 )
 
-// DIV-944
 func TestNativeResumeCorpusCycle1139(t *testing.T) {
 	sessionCorpusAudit(t)
 	corpus := os.Getenv("AGAINROM_SAVE_CORPUS")
@@ -64,7 +63,7 @@ func TestNativeResumeCorpusCycle1139(t *testing.T) {
 			worlds++
 
 			// Roots bound as native areas leave the carried graph at LOAD
-			// (DIV-1271, DIV-2885), so the SpellEffect export refuses them;
+			// (DIV-2885), so the SpellEffect export refuses them;
 			// the cycle must keep the native areas and the carried graph.
 			document, err := sav.DecodeDocumentData(raw)
 			if err != nil {

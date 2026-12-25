@@ -516,7 +516,7 @@ func TestHudSwitches(t *testing.T) {
 	// 1036 round 2): characterPaneModeFlag is true whenever the frame has
 	// room for the figure box beside the character panel, which
 	// wornBoxFixtureH does — the same condition every shipped mission frame
-	// satisfies — and `DIV-217`'s own directive is that there is nothing
+	// satisfies — and the owner's directive is that there is nothing
 	// left there to toggle, so dollBox stops reading hudPanelDoll in that
 	// case. TestEverySwitchReachesItsOwnBoxAndNoOther carries the same
 	// exclusion and asserts the inertness explicitly.

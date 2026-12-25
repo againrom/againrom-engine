@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestTriggerGroupAndPresenceClosureMutations holds the second DIV-387 table:
+// TestTriggerGroupAndPresenceClosureMutations holds the second trigger closure table:
 // presence operations 16, 17, 18, 32 and 33, effect-time operations 29 and 30,
 // and group sub-commands 10, 11 and 15. Every case states the exact field or
 // record the production arm must produce and the untouched state it must not

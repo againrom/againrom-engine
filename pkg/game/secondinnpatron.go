@@ -105,7 +105,7 @@ func (t *townScreen) carriedPatron(npc int) (mapload.PartyMember, bool) {
 }
 
 // secondInnPersonName names a controlled actor from its resolved member, or
-// an ordinary key from its npcnames line (R2-ENGINE-5168, DIV-4199).
+// an ordinary key from its npcnames line (R2-ENGINE-5168).
 func secondInnPersonName(in *InstallResources, npc int, resolved ...string) string {
 	if _, controlled := tableEdition(in.Table).PartyIdentity(npc); controlled {
 		if len(resolved) > 0 && resolved[0] != "" {
@@ -198,7 +198,7 @@ func (t *townScreen) buildRoomPatron(m mapload.PartyMember, key int, profile roo
 		}
 	}
 	if m.UnitMember() && m.Membership().Identity == 0 {
-		// DIV-4706: a creature's card, the row's own sight.
+		// A creature's card, the row's own sight.
 		p.subject.Char.Sight256, p.subject.Char.Band = 0, ui.CharacterBandCreature
 	}
 	if c := p.subject.Char; profile.fullSight && c.Mind+c.Reaction > 0 {

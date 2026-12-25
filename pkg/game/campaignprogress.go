@@ -298,7 +298,7 @@ func (p *campaignProgress) lowerMainBlocked(mission int) bool {
 
 // selectedMarkers reads the mission identities TAVERN-024 guards in the
 // persisted marker collection TOWN-123 identifies, each mission once in list
-// order (DIV-904); repeatedMarkers holds the other entries.
+// order; repeatedMarkers holds the other entries.
 func (p *campaignProgress) selectedMarkers() []int {
 	if p == nil || len(p.markers) == 0 {
 		return nil

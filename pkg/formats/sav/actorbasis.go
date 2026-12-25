@@ -26,7 +26,7 @@ type ActorBasis struct {
 	// with no established rule for which records carry which (Medium). This
 	// package carries it decoded and NAMES NO CONSUMER: no recipient-mask or
 	// fog-of-war mechanism exists anywhere in pkg/sim or pkg/game to wire it
-	// into (DIV-969).
+	// into: it is publication to network recipients, not play.
 	Token18 uint16
 }
 

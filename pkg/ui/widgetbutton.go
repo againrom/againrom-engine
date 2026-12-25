@@ -147,15 +147,14 @@ type plaqueInk struct {
 }
 
 // plaqueCommandInk is the command plaques' ink; the hover brightening is
-// owner-requested (DIV-1404).
+// owner-requested.
 var plaqueCommandInk = plaqueInk{
 	Rest:     color.RGBA{200, 184, 144, 255},
 	Hover:    color.RGBA{255, 255, 224, 255},
 	Disabled: townShellDisabled,
 }
 
-// plaqueSink moves a held command's captions one pixel down (TOWN-392,
-// DIV-1404).
+// plaqueSink moves a held command's captions one pixel down (TOWN-392).
 var plaqueSink = image.Pt(0, 1)
 
 // plaquePair is a face from an off and an on picture.

@@ -17,7 +17,7 @@ import (
 // that tick (SAV-1129, SAV-1130), at a unit or at a structure (SAV-1197): the
 // World advances it, SAVE writes it and a LOAD continues it. The world still
 // resolves the blow on its own countdown, which is independent of the record
-// (SAV-1132). DIV-1453 names the rules here that no claim states.
+// (SAV-1132).
 
 // unitShots is the map world's memory of ranged swings and of the records
 // in flight: the wind-up that opened each entity's current run, and each

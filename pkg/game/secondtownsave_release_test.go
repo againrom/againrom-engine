@@ -50,8 +50,8 @@ func secondTownSampleNow(t *testing.T, f *FrontEnd, app *ui.App) secondTownSampl
 	if s, ok := screen.(*townScreen); ok {
 		if _, composed := s.composedTown(); composed {
 			// A composed town's picture carries its animation phase and
-			// wildlife variants, presentation the SAV does not hold
-			// (DIV-2962); the campaign capture holds its room.
+			// wildlife variants, presentation the SAV does not hold;
+			// the campaign capture holds its room.
 			sample.Frame = [32]byte{}
 		}
 	}

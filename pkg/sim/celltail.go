@@ -146,7 +146,7 @@ var cellTailEncoders = [...]func([scriptParams]int32) [cellTailLen]byte{
 	cellTailTargeted: targetedCellTailBytes,
 }
 
-// cellTailBytes is the six bytes instant 25 stores (R2-ENGINE-673, DIV-4700).
+// cellTailBytes is the six bytes instant 25 stores (R2-ENGINE-673).
 func (w *World) cellTailBytes(a [scriptParams]int32) [cellTailLen]byte {
 	return cellTailEncoders[w.game.cellTail](a)
 }

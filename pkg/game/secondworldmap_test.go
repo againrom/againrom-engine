@@ -178,7 +178,7 @@ func TestSecondMapTravelRevealsAndEnds(t *testing.T) {
 
 // A press or a key during a travel skips it: the next paint ends it, at the
 // travel's start as well (R2-ENGINE-432). The first game's skip waits for the
-// first reveal (DIV-1516).
+// first reveal.
 func TestSecondMapSkipEndsTheTravelOnTheNextPaint(t *testing.T) {
 	for _, skip := range []func(worldMapCampaign){
 		func(c worldMapCampaign) { worldMapClick(c, image.Pt(5, 5)) },

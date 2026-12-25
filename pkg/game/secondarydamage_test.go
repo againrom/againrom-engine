@@ -44,8 +44,8 @@ func (c secondaryBowCollection) EntryParams(i int) []int32 {
 	return p
 }
 
-// TestRearmFoldsFlameWeaponDamageAndLiveGeneral is the live equipment route
-// for DIV-363. It starts from the same equipped item code Rearm resolves in
+// TestRearmFoldsFlameWeaponDamageAndLiveGeneral is the live equipment route.
+// It starts from the same equipped item code Rearm resolves in
 // production, first derives a General-0 control and then the trained bearer;
 // only General moves ToHit, while the weapon's byte pair appears as Fire and
 // never enters the physical pair.

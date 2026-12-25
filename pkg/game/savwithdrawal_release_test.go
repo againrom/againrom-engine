@@ -106,7 +106,7 @@ func TestReleaseSavedMonstersKeepWithdrawalThresholds(t *testing.T) {
 
 // TestReleaseSecondGameSaveWritesOrderThresholds saves the second game's
 // first mission and reads every actor's Order +0x40..+0x47: each holds the
-// actor's current Withdraw and Wimpy (R2-ENGINE-1001, DIV-4699).
+// actor's current Withdraw and Wimpy (R2-ENGINE-1001).
 func TestReleaseSecondGameSaveWritesOrderThresholds(t *testing.T) {
 	secondGameRoot(t)
 	f, _ := secondMissionSettled(t)

@@ -69,7 +69,7 @@ type Dialog struct {
 	// AnswerSize, AnswerGap and AnswerBottom.
 	Window                        image.Point
 	ListTop, ListRows, ListMargin int
-	// HeadLift raises a list window's heads above their row (DIV-6200); zero
+	// HeadLift raises a list window's heads above their row; zero
 	// keeps today's row. ListBarGap is the space between each list's rows and
 	// its bar, shortening the rows on the bar side; zero keeps today's edge.
 	// HasSelectedRow marks SelectedRow's row with the lists' dark bar, and
@@ -146,7 +146,7 @@ type Dialog struct {
 	// plain style's body ink, ButtonFill, ButtonBorder and ButtonText the
 	// button's colours; none is read when the frame art is present.
 	Fill, Border, TextColor, ButtonFill, ButtonBorder, ButtonText color.RGBA
-	// GrowText makes Text hold every line of its body (WithBody, DIV-4229).
+	// GrowText makes Text hold every line of its body (WithBody).
 	GrowText bool
 	// Fit, when set, gives the box the height of its body (fitPage).
 	Fit pageFit

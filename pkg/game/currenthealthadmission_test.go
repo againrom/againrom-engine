@@ -460,7 +460,7 @@ func TestCurrentHealthAdmissionPoolsKeepWideValueOnlyForMatchingWords(t *testing
 	}
 }
 
-// DIV-1675: a Unit capacity of 0 is written as the default word, so cold LOAD
+// A Unit capacity of 0 is written as the default word, so cold LOAD
 // restores the default; every other capacity survives, past the word too
 // (DIV-7020).
 func TestCurrentUnitCapacityOfZeroRestoresTheDefaultWord(t *testing.T) {

@@ -226,7 +226,7 @@ func TestTavernTalkResolvesOverTheStockUnits(t *testing.T) {
 
 // TestPlatoonTalkResolvesToItsMercenaryType: a Platoon record stands for the
 // unit of its own mercenary type, a carried one first, else the stock unit, and
-// either shows statistics and draws Unit<type> (DIV-2778).
+// either shows statistics and draws Unit<type>.
 func TestPlatoonTalkResolvesToItsMercenaryType(t *testing.T) {
 	art := &ui.TownTavernArt{}
 	art.UnitFrames[2] = []image.Image{image.NewRGBA(image.Rect(0, 0, 1, 1))}

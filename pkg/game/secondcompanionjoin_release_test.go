@@ -151,7 +151,7 @@ func secondThirtyParty(t *testing.T, f *FrontEnd, label string) {
 
 // TestReleaseSecondKaargShopPaneStepsToIglez: after the talk, the Kaarg
 // shop's hero pane counts 2; NEXT by pointer shows Iglez, a purchase then
-// lands in the bag member (DIV-3043), and PREVIOUS shows the hero again.
+// lands in the bag member, and PREVIOUS shows the hero again.
 func TestReleaseSecondKaargShopPaneStepsToIglez(t *testing.T) {
 	f, app, s := secondIglezJoins(t)
 	c := f.Town.second
@@ -231,7 +231,7 @@ func TestReleaseSecondMissionThirtyStartsWithIglez(t *testing.T) {
 
 // TestReleaseSecondIglezTalksDrawHisPortrait: every page of the stage-30
 // Kaarg inn talk with NPC 22 draws a face, Iglez's on his own lines and the
-// hero's on the hero's (DIV-4199); in mission 30 a line of NPC 22 draws the
+// hero's on the hero's; in mission 30 a line of NPC 22 draws the
 // live Iglez and the hero's line draws the hero.
 func TestReleaseSecondIglezTalksDrawHisPortrait(t *testing.T) {
 	f, app, s, _ := secondTownTwo(t)
@@ -298,7 +298,7 @@ func TestReleaseSecondIglezTalksDrawHisPortrait(t *testing.T) {
 
 // TestReleaseSecondDinaTalksDrawHerPortrait: once Dina is in the party, every
 // page of the town talk npc23talk49 whose speaker is NPC 23 draws her, a woman
-// mage who is a hero, and not the man mage the row at key 23 is (DIV-4203); in
+// mage who is a hero, and not the man mage the row at key 23 is; in
 // mission 50 a line of NPC 23 draws the live Dina and a line of NPC 22 still
 // draws Iglez.
 func TestReleaseSecondDinaTalksDrawHerPortrait(t *testing.T) {

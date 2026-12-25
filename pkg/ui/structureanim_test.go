@@ -1,7 +1,7 @@
 package ui
 
 // TERR-STRUCT-102's per-drawable sight gate, read into the viewer that has a
-// fog model to enforce it with (hotfix, owner report 3, DIV-1351): a
+// fog model to enforce it with (hotfix, owner report 3): a
 // structure's own animation phase advances only while its cell is in
 // CURRENT sight, freezing at its last selected frame rather than resetting
 // or continuing on the tick clock alone.

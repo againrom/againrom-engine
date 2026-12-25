@@ -375,7 +375,7 @@ func (w *World) castHolds(i int, why castWait) bool {
 // Movement consults neither. A movement order from the player, from a script or
 // from the AI is always taken; the mover pauses for the wind-up and the
 // recovery (orderState.ownsBody) and may walk through a retained retry. A
-// destination attached meanwhile advances after the recovery ends (DIV-028).
+// destination attached meanwhile advances after the recovery ends.
 func (w *World) actorCastBusy(i int) bool { return w.orderStateAt(i).castBusy() }
 
 // actorActionBusy is the CAST admission guard: it answers "may a new spell

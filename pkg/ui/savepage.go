@@ -568,7 +568,7 @@ func firstLoadPage(w LoadWindowWords) SavePage {
 	}
 	// The rows are the bare save labels with no detail line under the list
 	// (RowHint with no detail), each row framed, as the EN original draws
-	// the page (DIV-4143).
+	// the page.
 	p := NewSavePage(loadWindowPageProfile(), SavePage{
 		Panel: loadPanel,
 		Texts: []PageText{

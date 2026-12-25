@@ -1,5 +1,5 @@
-// Command plaqueseams measures the room upper-plaque 16-column gap DIV-166
-// tracks and renders every candidate pairing between a 16-wide shipped strip
+// Command plaqueseams measures the room upper-plaque 16-column gap and
+// renders every candidate pairing between a 16-wide shipped strip
 // and a room's 160-wide buttonsarea.bmp, so the pairing can be read from a
 // picture rather than a file name.
 //
@@ -9,12 +9,12 @@
 // wide; the school's, the tavern's and the character generator's own
 // buttonsarea.bmp are each 160 wide and are drawn into the narrower
 // TownUpperRegion, leaving columns x:[464,480) uncovered. The shop's own
-// ShopMenu.bmp is 176 wide and needs no addition. DIV-166 records eight
+// ShopMenu.bmp is 176 wide and needs no addition. There are eight
 // 16-pixel-wide bitmaps under graphics.res's interface/ tree, of which three
 // share the 238-row upper-region height: inn/luover.bmp, inn/ruover.bmp and
 // chrgen/rollstatsr.bmp. No 16-wide bitmap was found under training/.
 //
-// This tool first re-runs the DIV-166 census independently — every BMP
+// This tool first re-runs the census independently — every BMP
 // entry under interface/ narrower than 32 pixels, on whichever root it is
 // pointed at — then composes every {candidate strip} x {room buttonsarea.bmp}
 // pair at (464,0), 176 wide, and writes each composite so the frame
@@ -143,7 +143,7 @@ type namedPic struct {
 // column: seamScore(strip, body). A left-column layout is the mirror,
 // seamScore(body, strip). Printing both for every body/strip pair in this
 // population is what let this story's own landing tell the two shipped
-// families apart by rendering rather than by file name (DIV-175).
+// families apart by rendering rather than by file name.
 func family242(src *vfs.FS, w io.Writer, pngDir string) error {
 	bodies := []namedPic{
 		{"humanbackr", ifacePrefix + "humanbackr.bmp"},
@@ -267,7 +267,7 @@ func regionDiff(src *bmp.Image, xOff int, ref *bmp.Image) float64 {
 	return float64(sum) / float64(n)
 }
 
-// census re-derives DIV-166's own population: every BMP entry under
+// census re-derives the population: every BMP entry under
 // interface/ narrower than 32 pixels, on the root this run is pointed at.
 // It reads no shipped bytes into the repository; it prints path, width and
 // height only, through the archive's own listing rather than a remembered

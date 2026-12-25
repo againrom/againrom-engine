@@ -11,8 +11,6 @@
 // research claim, so this tool derives both from the shipped art by
 // correlation and from the shipped tip text, then cross-checks every answer
 // against production.
-//
-// DIV-148
 package main
 
 import (

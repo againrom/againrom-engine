@@ -37,7 +37,7 @@ const detachedProjectileTarget = sim.EntityID(math.MaxUint32)
 // importOriginalWorldEffects binds the loaded file's world effects and
 // projectiles to the World's drivers. A partial state binds them through the
 // document it held, its actors by their exact import origins, and keeps only
-// their family (DIV-4175). A held document the binder refuses keeps its
+// their family. A held document the binder refuses keeps its
 // records carried and unbound, as a partial state did before; the LOAD is
 // not refused for them, and the load report names the refusal. The binder
 // reads the World and writes it only in its two closing imports, so the
@@ -280,7 +280,7 @@ func bindOriginalWorldEffects(ms *Mission, table *mapload.Table, src entrySource
 			}
 			drivers.Projectiles = append(drivers.Projectiles, d)
 			meta.ProjectileIDs = append(meta.ProjectileIDs, d.ID)
-			// DIV-1814 names the original SAV's pictures, the first game's
+			// The unbound mark is the original SAV's, the first game's
 			// rows, for every save.
 			if rules.PictureCapabilityOf(rules.SpellGameFirst, p.Picture).Unbound {
 				meta.unavailable(unboundProjectileConsumers)
@@ -650,7 +650,7 @@ func validateSavedWorldEffectsWorld(state *SnapshotSAVDocument, world *sim.World
 // unboundProjectileConsumers names behaviour the engine does not run for a
 // projectile in flight of a listed picture. It describes missing consumers, not
 // a missing field: the record itself is written from current state or the
-// loaded Document, so it never refuses a save (DIV-1814).
+// loaded Document, so it never refuses a save.
 const unboundProjectileConsumers = "projectile picture-specific notification, view-slot, quake and chain-link consumers are not bound"
 
 // unboundCarriedWorldEffects marks a World that carries a loaded file's spell
@@ -661,7 +661,7 @@ const unboundCarriedWorldEffects = "legacy native world effects have no current 
 // without a complete document carried with no continuation: each projectile
 // no driver row moves, and the file's spell effects when no spell graph or
 // area driver binds them. A partial legacy input whose document did not
-// decode binds none (DIV-4175); the World's loaded-record carrier names that
+// decode binds none; the World's loaded-record carrier names that
 // LOAD. Every writer of the document then reads the same effects.
 func leaveUnboundEffectsOut(w *sim.World) bool {
 	if w.LoadedRecord() != sim.LoadedWithoutDocument {

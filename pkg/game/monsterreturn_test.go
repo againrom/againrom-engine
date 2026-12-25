@@ -137,8 +137,7 @@ func monstersLiving(f *FrontEnd) []sim.Entity {
 	return out
 }
 
-// Both games return each member under its own id on its own cell (DIV-5300,
-// DIV-5303).
+// Both games return each member under its own id on its own cell (DIV-5303).
 func TestSessionMonsterGroupReturnsAfterTheDelay(t *testing.T) {
 	for _, c := range monsterCases() {
 		t.Run(c.name, func(t *testing.T) {

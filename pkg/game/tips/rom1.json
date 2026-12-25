@@ -15,7 +15,7 @@
     {"name": "shop", "event": "room-enter", "room": "shop",
      "text": {"file": "main/text/tips/shop1.txt"}, "second": {"file": "main/text/tips/shop2.txt", "cite": ["TOWN-517"]},
      "rect": [164, 162, 476, 298],
-     "once": "entry", "pointer": "town", "cite": ["SHOP-TIP-045", "TOWN-516", "TOWN-517", "DIV-132"]},
+     "once": "entry", "pointer": "town", "cite": ["SHOP-TIP-045", "TOWN-516", "TOWN-517"]},
     {"name": "school", "event": "room-enter", "room": "school",
      "text": {"file": "main/text/tips/training.txt"}, "rect": [0, 0, 456, 200],
      "once": "entry", "pointer": "town", "cite": ["TOWN-021", "TOWN-188", "TOWN-516"]},

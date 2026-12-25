@@ -34,7 +34,7 @@ type Profile struct {
 	cellEmbeddedKeyAt int
 	// leafState is that StateData checks a mission file's state store by
 	// its grammar and root alone, leaving each leaf to the reader that takes
-	// it: the second game's store holds an empty shortcut array (DIV-4154)
+	// it: the second game's store holds an empty shortcut array
 	// where the first game's exact shape wants four cells.
 	leafState bool
 	// readsMarked is that the game's lookup reads a state store record with
@@ -56,7 +56,7 @@ type Profile struct {
 	mainSkill        bool
 	packedActorState bool
 	// shortcutBytes is the width the state store's SpellBook/Shortcuts must
-	// have; negative admits any width (DIV-4154).
+	// have; negative admits any width.
 	shortcutBytes int
 	// optionOrder is the order a SAVE writes the GameOptions leaves in; nil
 	// is name order.
@@ -141,7 +141,7 @@ var SecondGame = &Profile{Game: "rom2", Magic: "Bsg&", programmes: secondProgram
 // raw bytes and 36 preference bytes are a new Player's (R2-ENGINE-675,
 // DIV-4305) until ProfileKeeps.Players holds its own; Unit's sixth raw
 // block is the engine order's fields and the constructor's under the kept
-// ones (DIV-4471, DIV-4479); the Diary sites drop; the Token and
+// ones (DIV-4471); the Diary sites drop; the Token and
 // Effect words keep their low 16 bits (R2-ENGINE-209). The town writer's
 // SpellBook/Shortcuts array has no element (R2-SESSION-285). A Building the
 // World holds as a Pointer is a Pointer record with its word (R2-ENGINE-603),
@@ -212,7 +212,7 @@ var firstSessionLayout = sessionLayout{
 // secondSessionLayout reads the second game's widths (R2-SESSION-019) with
 // the first game's fields by position: 1,000 result slots, the 1,000 latches,
 // the two raw regions, an 8-byte head and a 70x70 matrix, then the same
-// 18-byte tail. The slot and matrix readings are inference (DIV-4170).
+// 18-byte tail. The slot and matrix readings are inference.
 var secondSessionLayout = sessionLayout{
 	results: 0, latches: 4000, rawHead: 5000, rawMid: 5048,
 	diplomacy: 5456, won: 10362, lost: 10370,

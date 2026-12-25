@@ -76,7 +76,7 @@ func checkSecondStrikeOrder(t *testing.T, name string, w *sim.World) {
 }
 
 // A second-game command block holds a guard member's blow record, its
-// pursuit stamp and its alarm (R2-ENGINE-845, R2-ENGINE-846, DIV-4503). A
+// pursuit stamp and its alarm (R2-ENGINE-845, R2-ENGINE-846). A
 // LOAD of the file's records alone, as of an original's file, reads them
 // into the member's order; a SAVE writes them from it, +0x94 the striker's
 // record key in the written file; the engine's LOAD of that file keeps them.

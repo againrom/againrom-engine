@@ -9,7 +9,7 @@ import (
 // rawMid, the diplomacy matrix, Won, Lose, each in the order and at the
 // running sum SAV-SESS-031 gives), independent of
 // pkg/formats/sav/world.go's own unexported sess* constants of the same
-// values. DIV-927 names three stretches this enumeration leaves with no
+// values. Three stretches this enumeration leaves with no
 // promoted meaning -- 8 bytes before the matrix, 6 after it (u8, u8, u32),
 // 4 between Won and Lose -- 18 bytes total, neither read into a typed field
 // nor carried opaquely anywhere in this project; they are excluded from
@@ -39,7 +39,7 @@ const (
 // hundred trigger-result registers, the thousand trigger latches, the 50x50
 // diplomacy matrix and the Won counter (SAV-SESS-031, "the win counter") and
 // Lose counter (offset located by SAV-SESS-031, named by SESS-LOSE-012 --
-// see the offset table's own doc comment above). The three DIV-927 gaps (18
+// see the offset table's own doc comment above). The three gaps (18
 // bytes total) are read by nothing in this project and are excluded, not
 // compared.
 //

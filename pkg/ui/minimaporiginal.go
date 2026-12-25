@@ -40,7 +40,7 @@ type minimapOriginalState struct {
 // minimapRepaintKey is every engine input that repaints the minimap at once,
 // whatever the counter says: the geometry, the outlined cells, the reveal and
 // the loot option. The original's full repaint trigger set is open
-// (MISSION-087); these are this build's own triggers (DIV-2998).
+// (MISSION-087); these are this build's own triggers.
 type minimapRepaintKey struct {
 	box, content image.Rectangle
 	view         image.Rectangle
@@ -131,8 +131,8 @@ func (v *Viewer) minimapMarkFog(col, row int) uint16 {
 // minimapOwnerColour is the mark colour of an owner roster slot: its shade
 // table's word +0x1148 plus the sky tint the unit sprites carry, saturated.
 // Campaign maps use the slot's low nibble; authored maps supply roster colours.
-// Slot 0 names no owner and has no colour. DIV-2996. The local owner takes
-// table 0 while the mission screen says he holds that number (DIV-4118).
+// Slot 0 names no owner and has no colour. The local owner takes
+// table 0 while the mission screen says he holds that number.
 func (v *Viewer) minimapOwnerColour(owner uint32) (color.RGBA, bool) {
 	if owner == 0 || v.minimapOriginal.paint == nil {
 		return color.RGBA{}, false
@@ -160,8 +160,8 @@ func (v *Viewer) lit(c color.RGBA) color.RGBA {
 
 // minimapInstalledRules is the first game's picture. A cell's colour is the
 // MiniMapData sample of its tile word: index t = word & 0x1fff samples
-// (t>>4, t&15), and a sample outside the lookup is terrain.PlaceholderColor
-// (DIV-2995). Its brightness factor is 96 minus the truncated mean of the
+// (t>>4, t&15), and a sample outside the lookup is terrain.PlaceholderColor.
+// Its brightness factor is 96 minus the truncated mean of the
 // cell's four corner levels, 32 (the identity) without a level plane; each
 // channel becomes min(255, channel*factor>>5) (MISSION-083). A pixel shows
 // that colour where the block fog OR has bit 14, the average of it and the

@@ -83,7 +83,7 @@ var screenRegistry = map[Screen]screenEntry{
 	ScreenCredits: {
 		Composer:        "(*App).composeCredits, selected by (*App).composeScreen",
 		Test:            "TestCreditsScrollLogoPauseClose1184",
-		GeometryGapNote: "Credit motion and logo visibility are tested; exact original positions and cadence remain DIV-1275.",
+		GeometryGapNote: "Credit motion and logo visibility are tested.",
 	},
 	ScreenEnding: {
 		Composer:      "(*App).composeEndingScreen, selected by (*App).composeScreen",

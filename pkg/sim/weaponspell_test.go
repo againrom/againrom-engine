@@ -605,7 +605,7 @@ func TestWeaponSpellApplyFiresPrismaticSprayForTheRider(t *testing.T) {
 // ---------------------------------------------------------------- R3-B3
 
 // TestTheFightersRiderStopsWhenThePhysicalBlowCrossesMinusTen checks that an
-// ordinary area weapon rider stops when the blow crosses -10 (`DIV-442`); Fire
+// ordinary area weapon rider stops when the blow crosses -10; Fire
 // Ball alone is exempt (`MAGIC-475`).
 func TestTheFightersRiderStopsWhenThePhysicalBlowCrossesMinusTen(t *testing.T) {
 	rule := SpellRule{ID: 3, Area: true, Radius: 1, School: 1, MaxRange: 5,

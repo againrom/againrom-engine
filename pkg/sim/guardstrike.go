@@ -24,14 +24,14 @@ const (
 	// unstampedCommand is the constructor's cmd +0x16 (R2-ENGINE-846).
 	unstampedCommand = 65500
 	// strikeAwayCells scales the line from the striker to +0x9c
-	// (R2-ENGINE-845, DIV-4503).
+	// (R2-ENGINE-845).
 	strikeAwayCells = 10
 )
 
 // groupClock is server word +0, which counts group ticks, and fineClock the
 // server dword +4 (R2-SESSION-343). The word is the low word of the
 // whole-tick counter (R2-ENGINE-1940, R2-ENGINE-778); the dword is the World
-// tick (DIV-4503).
+// tick.
 func (w *World) groupClock() uint16 { return uint16(w.fullTick) }
 func (w *World) fineClock() uint32  { return uint32(w.tick) }
 

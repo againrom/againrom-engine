@@ -36,7 +36,7 @@ func (w *World) DeclareCellTails(tails []CellTail) error {
 // prior footprint (MOVE-196). Standing does not
 // call it. UNIT-M10ENTRY-055 admits ground and ghost, not air; UNIT-M10LIFE-057
 // supplies the two disabled spell bytes and no local cooldown or once flag.
-// External caller frequency is Unknown; DIV-540 records our integration seam.
+// External caller frequency is Unknown.
 func (w *World) requestFootprintCasts(i int, x, y int32) {
 	e := w.entities[i]
 	var scratch *routeScratch
@@ -147,7 +147,7 @@ func (w *World) relocatesOnCellEvent(c scriptCast) bool {
 // held in the record's source. A unit off that cell when the record runs
 // stays; a refused target leaves the unit in place (R2-ENGINE-705, MOVE-129).
 // A moved unit then stands at its new cell and forgets its own destination
-// (MOVE-129, AI-535, R2-ENGINE-2953, DIV-5176).
+// (MOVE-129, AI-535, R2-ENGINE-2953).
 func (w *World) relocateOnCellEvent(c scriptCast, obs *castObs) {
 	i := indexOfEntity(w.entities, c.Target)
 	if i < 0 || !w.entities[i].Alive() || w.entities[i].OffMap {

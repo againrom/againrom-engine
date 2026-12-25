@@ -656,7 +656,7 @@ func TestSecondFileSessionReadsTheCampaignTail(t *testing.T) {
 		t.Fatalf("available %+v", c.Available)
 	}
 	if c.Room == nil || *c.Room != secondTownSquare {
-		t.Fatal("a town opens elsewhere than at its square (DIV-4153)")
+		t.Fatal("a town opens elsewhere than at its square")
 	}
 	if len(c.Party) != 0 {
 		t.Fatal("an empty bag became a party")
@@ -769,7 +769,7 @@ func TestValidateOriginalGameNamesABsgFileTheSecondGames(t *testing.T) {
 }
 
 // An empty shortcut array binds no cell in a second-game file and stays a
-// refusal in a first-game file (DIV-4154).
+// refusal in a first-game file.
 func TestOriginalQuickSpellsEmptyArrayIsTheSecondGamesOnly(t *testing.T) {
 	second := secondSavedFile(t, 0, [2]uint32{1, placeTown})
 	if got, err := fileStateOf(fileCampaign(second), second); err != nil || got.quickSpells != (spellSlots()) {
@@ -948,7 +948,7 @@ func TestBsgTownShopGridIsBounded(t *testing.T) {
 
 // The first game's Load list leaves out a Bsg& file in a shared save
 // directory and keeps its own original; the second game's lists the Bsg&
-// file alone (DIV-2404).
+// file alone.
 func TestFirstGameLoadListLeavesOutABsgFile(t *testing.T) {
 	dir := t.TempDir()
 	first := originalContainer(sav.Magic, savedTrailer(append(savedBody(0, tenActors()), 0)), shortcutsStore())

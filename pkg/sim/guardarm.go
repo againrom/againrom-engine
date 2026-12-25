@@ -168,7 +168,7 @@ func (w *World) armGuard(i int) {
 // spells an order byte as a destination and a victim, so the byte's
 // replacement is two clears here, on escortClose's own ground. The write
 // touches no progress, so a loaded cycle finishes first and the walk waits
-// behind it (`AI-GUARD-012`, `AI-ORDER-039`; DIV-1563).
+// behind it (`AI-GUARD-012`, `AI-ORDER-039`).
 //
 // THE CONSEQUENCE A CONSUMER MUST NOT INVERT is the claim's: how far the
 // actor has chased is not measured. The distance tested is post-to-target,

@@ -653,7 +653,7 @@ func (w *World) walkUnit(scratch *routeScratch, i int, retreatHold bool) (cellHe
 		// it returns to ready; a withdrawal move written meanwhile waits in
 		// the destination fields, and neither the approach nor a step may
 		// clear it, aim it at the victim or spend the cycle (advanceAttack
-		// cancels a cycle for a moving actor). DIV-1509, DIV-1577.
+		// cancels a cycle for a moving actor).
 		if (e.HasTarget || w.usingStructure(e.ID)) && e.AttackPhase != AttackReady {
 			if !w.endHeldCycleForWalk(i) {
 				return false
@@ -749,7 +749,7 @@ func (w *World) walkUnit(scratch *routeScratch, i int, retreatHold bool) (cellHe
 		// and every other owner's one-cell unit max(5, D>>2) + D, so an AI
 		// creature whose goal lies behind a longer detour settles for a nearer
 		// cell where a participant's one-cell unit walks the detour.
-		// farBudgetFor reads it. DIV-1569, DIV-1570.
+		// farBudgetFor reads it.
 		route, ok := w.searchRoute(scratch, i, terrainRelation, noWindow, w.farBudgetFor(i), settleOrdered, e.TargetX, e.TargetY)
 		if !ok || len(route) == 0 {
 			// The order ends here, in the tick that found it unservable, with
@@ -909,7 +909,6 @@ func (w *World) strikeUnit(i int, held bool, obs *castObs) {
 	// A move held behind the cycle replaces the retained attack order when
 	// the cycle ends, so no new cycle loads and the walk starts on the next
 	// movement pass. A structure use pending behind it does the same.
-	// DIV-1509, DIV-1577.
 	if loaded && e.AttackPhase == AttackReady && e.HasAttackTarget && (e.HasTarget || w.usingStructure(e.ID) || e.PendingOrder.Kind != PendingNone) &&
 		(e.PendingOrder.Kind == PendingNone || w.pendingLogicalProgress(i) == 0) {
 		if e.PendingOrder.Kind != PendingActorCast || !w.holdsOrderedVictim(*e) {
@@ -927,7 +926,7 @@ func (w *World) strikeUnit(i int, held bool, obs *castObs) {
 func (w *World) closeStep(r *stepRun) {
 	w.observeAdmissionFans(r.obs)
 
-	// A World without cell planes recomputes its layered cells here (DIV-3095);
+	// A World without cell planes recomputes its layered cells here;
 	// one with planes did it in the effect step, before the actors.
 	w.syncAreaCosts()
 
@@ -992,7 +991,7 @@ func (w *World) attachMoveOrder(i int, x, y int32, pickup bool) {
 	// reconstructed carries one value for the walk and another for the
 	// strike, and the strike's sub-phases run only under the second. The
 	// one exception is a loaded cycle, which the move waits behind
-	// (AI-CMD-033, MOVE-FORM-036, AI-RETREAT-271, AI-ORDER-039; DIV-1563).
+	// (AI-CMD-033, MOVE-FORM-036, AI-RETREAT-271, AI-ORDER-039).
 	if !pickup || w.pendingLogicalProgress(i) == 0 && e.AttackPhase == AttackReady {
 		e.clearAttackBetweenCycles()
 	} else {
@@ -1123,7 +1122,7 @@ func (w *World) clearFelled(i int) {
 			w.entities[i].setCurrentDefence(halvedDefence(w.entities[i].Defence))
 		}
 		// The marker is reset after the stage write: hasHealth reads it while the
-		// stage is not yet Fallen (DIV-2077, DIV-037).
+		// stage is not yet Fallen (DIV-037).
 		w.entities[i].CheatKilled = false
 		w.syncFootprint(i)
 		w.clearInvalidTargetReferences(w.entities[i].ID)
@@ -1367,7 +1366,7 @@ func (w *World) Route(id EntityID) [][2]int32 {
 // order and differ only in what they do with the number afterwards.
 //
 // The multiplier is the world's own: the build rules' [Path Finding]
-// SpeedMultiplier, which the second game's map.reg gives as 8 (DIV-5051).
+// SpeedMultiplier, which the second game's map.reg gives as 8.
 //
 // The cost accessor's write-back is carried by readCost: a ground mover's read
 // of a layered cell divides the stored byte by four and keeps the quotient,
@@ -1454,7 +1453,7 @@ func indexOfEntity(ents []Entity, id EntityID) int {
 }
 
 // decayAges reports whether the corpse ageing reaches a body at health hp: from
-// -10 down, where the death call set the dead state (DIV-5123). A body above -10
+// -10 down, where the death call set the dead state. A body above -10
 // loses only the pool pass's point, and a body in the dead state loses none.
 func decayAges(hp int32) bool {
 	return LifeBones.Holds(int64(hp), 0, false)

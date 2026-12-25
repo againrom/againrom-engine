@@ -250,7 +250,7 @@ func TestReleaseSecondTownShopFullBagRefusesPurchase(t *testing.T) {
 // TestReleaseSecondTownShopBookPartialBuy clicks one shelf book of town 1
 // twice by pointer, each unit in its own table place, and buys with gold for
 // one: the whole purchase is refused, so the gold is kept, the bag stays
-// empty and both books stay pending (R2-ENGINE-265, R2-ENGINE-269, DIV-3065).
+// empty and both books stay pending (R2-ENGINE-265, R2-ENGINE-269).
 func TestReleaseSecondTownShopBookPartialBuy(t *testing.T) {
 	secondGameRoot(t)
 	f, app, s, _ := secondShopTownOne(t)

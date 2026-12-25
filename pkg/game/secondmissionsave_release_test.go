@@ -166,8 +166,8 @@ func secondMissionColdAt(t *testing.T, out, name string, mission int) (*FrontEnd
 }
 
 // secondAlignAnimation gives a mission entered in a cold process the animation
-// state the first one has: the count runs from the program's start (ANIM-435,
-// DIV-4293), so two processes that enter one mission do not share it.
+// state the first one has: the count runs from the program's start (ANIM-435),
+// so two processes that enter one mission do not share it.
 func secondAlignAnimation(t *testing.T, state ui.AnimationState, fronts ...*FrontEnd) {
 	t.Helper()
 	for _, f := range fronts {
@@ -283,7 +283,7 @@ func secondSaveSampleNow(t *testing.T, f *FrontEnd, app *ui.App) secondSaveSampl
 	// it, a played game takes it at the next 20-minute mark (DIV-779).
 	f.live.view.RestoreLightClock(f.live.world.Tick())
 	// A session a LOAD began marks the local player in his map colour, one a
-	// new game began in light blue (DIV-4118); both sides show the first.
+	// new game began in light blue; both sides show the first.
 	f.live.view.UseOwnerMinimapMark()
 	viewport, under, err := f.live.view.HeadlessStatusBarFrame()
 	if err != nil {

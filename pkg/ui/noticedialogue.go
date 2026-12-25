@@ -72,7 +72,7 @@ func drawDialogueRun(dst *image.RGBA, f *text.Font, s string, x, y int, ink colo
 }
 
 // DialogueArithmetic supplies intermediate precision and rounding. Zero selects
-// nearest-even PC53; native FPU configuration is not established (DIV-1620).
+// nearest-even PC53; native FPU configuration is not established.
 type DialogueArithmetic struct {
 	Precision uint
 	Rounding  big.RoundingMode

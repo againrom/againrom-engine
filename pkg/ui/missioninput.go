@@ -11,7 +11,7 @@ package ui
 // hover all reach the world through one table rather than through three that
 // agree today.
 
-// AI-CURSOR-231 supplies the capability bits; DIV-284 bounds their admission.
+// AI-CURSOR-231 supplies the capability bits.
 import (
 	"againrom/pkg/render/terrain"
 	"slices"
@@ -31,8 +31,7 @@ const (
 	hoverMaskStructure uint32 = 0x20
 	// hoverMaskDrawable is `0x40`: the hovered cell's four corners OR to
 	// `0xc000` and the cell carries a drawable on the `CMapView+0x98` plane.
-	// This build reads it as a ground sack the fog lets the player see
-	// (`DIV-283`).
+	// This build reads it as a ground sack the fog lets the player see.
 	hoverMaskDrawable uint32 = 0x40
 	// hoverMaskFogged is `0x400`, the same comparison as `0x40` read the other
 	// way: the four corners do NOT OR to `0xc000`. `AI-CURSOR-231` reads that
@@ -41,7 +40,7 @@ const (
 	hoverMaskFogged uint32 = 0x400
 	// hoverMaskStructureCell is `0x800`, a hit `CStructure` whose cell record's
 	// `+0x8c` is non-zero, carried IN ADDITION to `0x20`. Only the implemented
-	// fountain/lever classes admit this capability (DIV-284).
+	// fountain/lever classes admit this capability.
 	hoverMaskStructureCell uint32 = 0x800
 )
 
@@ -51,7 +50,7 @@ const hoverMaskUnitAny = hoverMaskUnit | hoverMaskAirUnit | hoverMaskStructure
 
 // The selection-summary bits, named as `AI-PANEL-061` numbers `view+0x144`.
 // Four are filled; the other two (`0x2` `CAirUnit`, `0x8` the primary's own
-// `+0x18c` bit `0x1`) have no counterpart here (`DIV-286`).
+// `+0x18c` bit `0x1`) have no counterpart here.
 const (
 	// selSummaryUnit is `0x1`, set after a `strcmp` against `"CUnit"` on the
 	// primary selected object.
@@ -85,11 +84,6 @@ const (
 
 // missionModeCursor is the armed-mode table (`AI-PANEL-053`): the cursor an
 // armed mode puts up, which is then the cursor a click is dispatched by.
-//
-// modeDefend IS IN THE TABLE AND UNREACHABLE IN THIS BUILD. Nothing here arms
-// it, because this build has no Defend order for the arm to spend
-// (`DIV-288`); the entry is written anyway so that the table is the decoded
-// table and the gap is one missing writer rather than a missing row.
 func missionModeCursor(mode uint8) (string, bool) {
 	switch mode {
 	case modeAttack:
@@ -271,7 +265,7 @@ func townGate(present []MapEntity, mask uint32) bool {
 	return mask&hoverMaskStructureCell != 0
 }
 
-// AI-CURSOR-052, DIV-262, DIV-270, UNIT-HOVER-020
+// AI-CURSOR-052, UNIT-HOVER-020
 func hoverCursorName(present []MapEntity, summary, mask, hit uint32, hasHit, ctrl, alt bool, keys PointerKeys) string {
 	if len(present) == 0 {
 		if mask&hoverMaskUnitAny != 0 {
@@ -349,8 +343,7 @@ const (
 	// orderKindPatrol is `patrol` → `0x1d`.
 	orderKindPatrol
 	// orderKindDefend is `defend` → `0x1b` at an actor, and NOTHING AT ALL
-	// with no actor under the cursor. Unreachable in this build: nothing arms
-	// modeDefend (`DIV-288`).
+	// with no actor under the cursor.
 	orderKindDefend
 	// orderKindPickup is `pickup` → `0x21`.
 	orderKindPickup
@@ -397,8 +390,7 @@ func cursorOrderKind(cursor string) orderKind {
 // snapshot at all -- structures are terrain placements on a separate list --
 // so every member of that snapshot is already the class this key selects. The
 // filter that remains is ownership, which is the clause the same two rows
-// state twice. Recorded as `DIV-284`, the row that carries this build's whole
-// absence of a class name on `MapEntity`.
+// state twice.
 //
 // A LOCAL PARTICIPANT OF ZERO TAKES EVERYTHING, which is `ownedCandidate`'s
 // own reading of an unestablished participant and is what the developer viewer

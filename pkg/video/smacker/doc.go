@@ -17,7 +17,7 @@
 // This is third-party middleware under attribution, not reverse-engineered
 // from ROM1 or the installed smackw32.dll. It produces no research claim and
 // must never be cited as proof of original-engine behaviour. See
-// docs/divergences DIV-1257..DIV-1262 for the policy choices this port
+// docs/divergences DIV-1257..DIV-1259 for the policy choices this port
 // makes where the reference library itself leaves room (audio track
 // selection, timing bounds, allocation hardening).
 package smacker

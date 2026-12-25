@@ -81,7 +81,7 @@ func (v *Viewer) characterPaneRect() (image.Rectangle, bool) {
 }
 
 // characterPaneModeFlag resolves the shared card-fit gate from the mission's
-// right-edge pane in frame coordinates (DIV-312).
+// right-edge pane in frame coordinates.
 func (v *Viewer) characterPaneModeFlag() bool {
 	rect, ok := v.characterPaneRect()
 	if !ok {
@@ -119,7 +119,7 @@ func (v *Viewer) heldItemBox() (image.Rectangle, bool) {
 // its hit tests are answered from — the shop's own shopCharacterView for the
 // mission.
 //
-// CharacterPaneMission gates the party picker's D and E off (DIV-217).
+// CharacterPaneMission gates the party picker's D and E off.
 // Rect C follows the shared whole-card fit.
 //
 // PaneRect IS THE LOCAL BOX AND NOT THE SCREEN RECTANGLE. The picture is
@@ -199,7 +199,7 @@ func (v *Viewer) characterPaneScreenView() TownCharacterView { return v.characte
 // posts two different messages. On the mission screen D and E are gated off,
 // so neither overlap has both members live and the slice is at most one long
 // there today; it becomes two the moment a shop is opened from a mission
-// (`CharacterPaneShopInMission`), which is the case `DIV-310` records.
+// (`CharacterPaneShopInMission`).
 func (v *Viewer) characterPaneCornerAt(x, y int) []CharacterPaneCorner {
 	rect, ok := v.characterPaneRect()
 	if !ok {
@@ -228,8 +228,6 @@ func (v *Viewer) characterPaneCornerAt(x, y int) []CharacterPaneCorner {
 // Rects C and F play fixed slot 1 before their state/message transition;
 // town/shop own the D/E routes. VIDEO-SFX-013 establishes that `0xdc` in the
 // older TOWN-347 slice is playback priority, not the selector.
-//
-// DIV-314
 func (v *Viewer) pressCharacterPaneCorner(x, y int) bool {
 	corners := v.characterPaneCornerAt(x, y)
 	for _, c := range corners {
@@ -269,9 +267,8 @@ func (v *Viewer) TakeCharacterPaneMenu() bool {
 // goes, or false for a frame with no room or no card font.
 //
 // IT ANSWERS FALSE WHILE THE PANE ITSELF HOLDS THE CARD. The pane's mode is
-// still live on this screen through Tab (`DIV-312` records that the
-// original's own rect C and its key route are both shut at 1024x768 and this
-// build's key is not), so a player who switches the pane to statistics would
+// still live on this screen through Tab so a
+// player who switches the pane to statistics would
 // otherwise see the same card twice. The pane's mode decides which box holds
 // the card and never how many do.
 //

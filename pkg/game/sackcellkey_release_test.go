@@ -37,7 +37,7 @@ func sackTokenAtCell(t *testing.T, raw []byte, x, y uint8) (uint32, uint32) {
 
 // An original Sack whose cell names no Sack keeps its RuntimeID and Identity
 // across LOAD and SAVE. The file's Sack at 71,116 has no cell record naming
-// it; LOAD binds it by its unique cell and gold (DIV-2506). Before, each SAVE
+// it; LOAD binds it by its unique cell and gold. Before, each SAVE
 // wrote it with a new RuntimeID and Identity.
 func TestReleaseSackWithoutCellKeyKeepsItsToken(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)

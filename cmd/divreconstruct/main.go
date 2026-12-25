@@ -1,6 +1,5 @@
 // Command divreconstruct proves that a move of the divergence ledger lost no
-// row: it reads every row's nine cells from an old and a new ledger, live and
-// closed, and reports the ids present on only one side and the ids whose cells
+// row: it reads every row's nine cells from an old and a new ledger and reports the ids present on only one side and the ids whose cells
 // differ. Either side is a ledger directory or one file in the row format.
 package main
 
@@ -9,7 +8,6 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -27,16 +25,7 @@ func read(path string) ([]divledger.Row, error) {
 	if !info.IsDir() {
 		return divledger.ParseFile(path)
 	}
-	rows, err := divledger.ParseTree(path)
-	if err != nil {
-		return nil, err
-	}
-	closed := filepath.Join(path, divledger.Closed)
-	if _, err := os.Stat(closed); err != nil {
-		return rows, nil
-	}
-	more, err := divledger.ParseFile(closed)
-	return append(rows, more...), err
+	return divledger.ParseTree(path)
 }
 
 func byID(rows []divledger.Row) map[string]divledger.Row {

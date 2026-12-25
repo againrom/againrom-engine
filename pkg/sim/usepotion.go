@@ -121,7 +121,7 @@ const potionGainFloor = math.MinInt16
 
 // UsablePotion bounds the implemented general-item vocabulary before mutation.
 // All thirteen shipped Potion rows are covered. Unknown custom effects refuse
-// the whole item instead of consuming a partially applied payload (DIV-582).
+// the whole item instead of consuming a partially applied payload.
 func UsablePotion(item ItemInstance) bool { return item.Kind == 3 && usableEffects(item) }
 
 // UsableScroll reports a scroll without a spell: any unit uses it up as it does

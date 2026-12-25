@@ -47,7 +47,7 @@ func SetOriginalItemStars(on bool) {
 
 // SetOriginalItemStarsAfter is SetOriginalItemStars where, in original mode,
 // before first takes the start-up draws that precede the grids (the default
-// hall of fame's, DIV-2735). Seeded mode ignores before.
+// hall of fame's). Seeded mode ignores before.
 func SetOriginalItemStarsAfter(on bool, before func(*random.MSVC)) {
 	seed := uint32(0)
 	if on {

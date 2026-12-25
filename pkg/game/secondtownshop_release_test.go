@@ -169,8 +169,8 @@ func secondShopColdProof(t *testing.T, path string, id int) {
 	if !ok {
 		t.Fatal("no shop tables")
 	}
-	// A LOAD draws the stock from a seed the SAV does not fix (DIV-3045,
-	// R2-SESSION-187): it is filled for the town and is not the draw the
+	// A LOAD draws the stock from a seed the SAV does not fix
+	// (R2-SESSION-187): it is filled for the town and is not the draw the
 	// session seed gives.
 	seeded := tables.Fill(*c.shop.records[id], random.NewService(f.randomService().Session()).Stream(random.ShopStock).Raw)
 	fresh := c.shop.stock()
@@ -243,7 +243,7 @@ func secondShopNamesResolve(t *testing.T, f *FrontEnd) {
 // TestReleaseSecondTownShopDealAndSave opens the town 1 shop from the
 // square, buys and sells through the page's rows at the claimed prices,
 // saves with a deal open, and has a separate process LOAD the SAV: the gold,
-// records and items are kept and the stock is drawn anew (DIV-3045).
+// records and items are kept and the stock is drawn anew.
 func TestReleaseSecondTownShopDealAndSave(t *testing.T) {
 	secondGameRoot(t)
 	if path := os.Getenv("AGAINROM_SECOND_SHOP_INPUT"); path != "" {

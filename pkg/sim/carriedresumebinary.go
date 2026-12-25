@@ -9,8 +9,8 @@ import (
 // Form85 is the outermost suffix after form84's saved-object footer. It
 // gives every field world.go's own struct comments name
 // carried-not-wire-form a wire position: rawSessionHead/rawSessionMid,
-// savedCellRecords (DIV-932), savedSpellEffects (DIV-938/DIV-939),
-// savedProjectiles (DIV-944) and savedDiaries (DIV-956). Before this story
+// savedCellRecords, savedSpellEffects,
+// savedProjectiles and savedDiaries. Before this story
 // each was carried ACROSS a decode from the receiver's own prior value
 // rather than read from the byte form, so a decode into a fresh receiver —
 // the read-only save instruments, and every genuine cross-process native
@@ -69,13 +69,13 @@ import (
 // off-class field set nonzero) at both write and read.
 //
 // SHARED-OBJECT IDENTITY INSIDE THE SPELL-EFFECT GRAPH IS NOT RECONSTRUCTED.
-// DIV-939 review F-1 finds the archive's own back-references already lost by
+// The archive's own back-references are already lost by
 // the time this project's own converter runs — spellEffectFromRecord and
 // effectFromRecord (pkg/formats/sav/spelleffect.go) allocate a fresh Go value
 // at every reference site, so two graph positions naming one archive object
 // already carry two distinct pointers before spellEffectConverter's own
 // pointer-keyed cache (pkg/game/originalspelleffects.go) ever runs, and that
-// cache never hits. PE44 is DIV-938's own opaque archive-identity dword,
+// cache never hits. PE44 is an opaque archive-identity dword,
 // carried as a plain uint32 with no lookup attempted. There is therefore no
 // live sharing this form could either preserve or invent: PE48, AE44, ST44
 // and ST48 are each written and read inline, independently, at the exact

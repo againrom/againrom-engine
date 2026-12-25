@@ -408,7 +408,7 @@ const scriptParams = 10
 // return 1, D). A world resumed from a save written before byte-form version 57
 // carries checks whose reference was zero-filled by the upgrade, because the
 // field did not exist in that form. pkg/game restores them from the mission it
-// started (`sim.RestoreCheckItemRefs`, `DIV-276`), and a resume whose started
+// started (`sim.RestoreCheckItemRefs`), and a resume whose started
 // mission compiles a different script keeps them unbound.
 //
 // Structure and HasStructure are the check record's SEVENTH reference (1033
@@ -1718,7 +1718,7 @@ var itemTestCheckArm = unitCheckArm(func(w *World, c ScriptCheck, i int32, tr *S
 	// this case is not reachable from a script compiled off a map file. It IS
 	// reachable from a save: a form below version 57 carries no item reference
 	// at all, and one this build could not rebind from the mission it opened
-	// resumes with the flag false (`DIV-276`).
+	// resumes with the flag false.
 	//
 	// A DEAD OR DYING UNIT IS NOT A SPECIAL CASE. The arm has no health
 	// test; a fallen actor still holds its container until the death pass
@@ -2675,7 +2675,7 @@ func (w *World) departedEntity(id EntityID) (Entity, bool) {
 }
 
 // ScriptAliveHeldBody is the alive check's flag slot: 1 says its unit was
-// placed at health 0 and reads as not dead while that health holds (DIV-4696).
+// placed at health 0 and reads as not dead while that health holds.
 const ScriptAliveHeldBody = 1
 
 // scriptDead reports a fallen unit whose dying time has run out, the first

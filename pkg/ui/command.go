@@ -1061,13 +1061,13 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 	// this arm swallows the gesture whether or not a corner acts on it.
 	//
 	// A CORNER ANSWERS A SINGLE CLICK; THE FIGURE ANSWERS A DOUBLE CLICK AND A
-	// DRAG (`TOWN-349`, `TOWN-350`, `DIV-308`). A second press on a marked
+	// DRAG (`TOWN-349`, `TOWN-350`). A second press on a marked
 	// slot raises the one take-off request before any corner latch, so neither
 	// the second press nor its release presses the corner again. A single click
 	// on a marked slot outside a corner raises nothing; a press over a shared
 	// pixel still falls through to the inventory for the figure's drag.
 	//
-	// TOWN-348, DIV-315
+	// TOWN-348
 	if !v.dragActive && in.PrimaryPressed && in.PrimaryDouble && v.oneSelected() {
 		if slot, ok := dollSlotAt(v.dollHover(), image.Pt(in.CursorX, in.CursorY)); ok {
 			if !v.weaponHeld(slot) {
@@ -1231,8 +1231,8 @@ func (v *Viewer) command(in appInput) ([]order, bool) {
 						v.invEquipRequest = v.dragCandIdx + 1
 					case v.mapSurfaceCaptures(in.CursorX, in.CursorY) &&
 						!v.groundSurfaceCaptures(in.CursorX, in.CursorY) && v.oneSelected():
-						// THE GROUND DROP (1005 round 2, `ITEM-DROP-008`,
-						// `DIV-088`): a release outside every inventory box AND
+						// THE GROUND DROP (1005 round 2, `ITEM-DROP-008`):
+						// a release outside every inventory box AND
 						// every other HUD surface — groundSurfaceCaptures' own
 						// single question — during a mission (this whole
 						// function is the mission map's own gesture pipeline;

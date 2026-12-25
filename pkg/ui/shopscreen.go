@@ -392,7 +392,7 @@ type ShopScreenView struct {
 	Font *text.Font
 	// PriceFont is the grid painter's font2, the card font: it draws the
 	// grouped figure on a price plaque (ITEM-PRICETAG-144) and every quantity
-	// and purse (SHOP-106). The mission font does not fit the plaques (DIV-1405).
+	// and purse (SHOP-106). The mission font does not fit the plaques.
 	// Nil falls back to Font.
 	PriceFont *text.Font
 
@@ -460,8 +460,8 @@ const (
 
 // ShopControl is one control, named by its family and its index within it.
 //
-// Shift is the grid cells' quantity modifier (owner, DIV-046, DIV-047,
-// DIV-1463): without it one unit of the cell's stack moves, with it the whole
+// Shift is the grid cells' quantity modifier (owner, DIV-046, DIV-047):
+// without it one unit of the cell's stack moves, with it the whole
 // stack; a pack click without it wears or uses the unit. ShopClick reads it on a shelf, table or pack cell and ShopDrag on
 // such an origin; every other control ignores it. ShopControlAt never sets it
 // — it is a hit test with no notion of a held key — so the caller fills it in
@@ -1141,8 +1141,6 @@ func outline(dst *image.RGBA, r image.Rectangle, c color.RGBA) {
 //
 // hover is where the pointer stands and whether it is on the screen at all;
 // the characteristics box is drawn beside it.
-//
-// DIV-090
 func ComposeShopScreen(v ShopScreenView, hover image.Point, hasHover bool, dragIcon *image.RGBA, hasDrag bool) *image.RGBA {
 	dst := image.NewRGBA(image.Rect(0, 0, shopScreenW, shopScreenH))
 	draw.Draw(dst, dst.Bounds(), &image.Uniform{C: shopScreenFill}, image.Point{}, draw.Src)

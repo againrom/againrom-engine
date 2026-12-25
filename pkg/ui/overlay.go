@@ -534,7 +534,7 @@ type MapEntity struct {
 	// and a later message replaces the row (`UNIT-673`) — this
 	// build has no view-side row of its own and reads the session relation
 	// directly, which is the more current answer wherever a script changes a
-	// relation mid-mission (`DIV-259`).
+	// relation mid-mission.
 	//
 	// ITS ZERO VALUE IS "NOT HOSTILE", which is every entity built before this
 	// story and every entity with no owner (`relationIndex`'s own rule: slot 0
@@ -577,7 +577,7 @@ type MapEntity struct {
 	Selectable bool
 	// Restorable is the simulation's restorative admission: ordinary Heal may
 	// still target this unit, which for a fallen one means raise it. A fallen
-	// entry keeps its minimap mark only while it holds (DIV-1455). A LifeAlive
+	// entry keeps its minimap mark only while it holds. A LifeAlive
 	// entry never reads it, and its zero value gives a hand-built fallen entry
 	// no mark.
 	Restorable bool
@@ -1073,7 +1073,7 @@ func (v *Viewer) entityPickRect(e MapEntity) (screenRect, bool) {
 
 // groundCellAt resolves a screen point to the ground cell ROM1's corner-mesh
 // picker names. It is the destination a cell-naming click or ground drop uses,
-// and the cell the hover path queries for fog and sacks (DIV-044).
+// and the cell the hover path queries for fog and sacks.
 //
 // THE COLUMN IS EXACT BEFORE THE ROW SEARCH. Relief has no horizontal term
 // (`TERR-GEOM-035`), so ScreenToWorld followed by floor and CellSize selects
@@ -1093,7 +1093,7 @@ func (v *Viewer) groundCellAt(sx, sy float64) (col, row int, inside bool) {
 	if math.IsNaN(sx) || math.IsNaN(sy) || math.IsInf(sx, 0) || math.IsInf(sy, 0) {
 		return 0, 0, false
 	}
-	// A POINT OFF THE MAP VIEW IS NOT ON ANY DRAWN CELL (1026 B3, B4; DIV-212).
+	// A POINT OFF THE MAP VIEW IS NOT ON ANY DRAWN CELL (1026 B3, B4).
 	// It is not now. The frame has a 160-pixel right strip the map is not drawn
 	// in, and the placement leaves a letterbox outside the frame where the
 	// window shows nothing at all; both resolve through the transform below to

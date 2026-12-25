@@ -91,7 +91,7 @@ func withLeaf(leaves []sav.CityStateRecordData, path string, change func(int32) 
 
 // projectCityApplication fills a town document's option, panel and view
 // leaves by the SAV source order instead of leaving NewCityStateData's typed
-// zeros (DIV-878): current application state when the session has one, else
+// zeros: current application state when the session has one, else
 // the leaves the town keeps, of the last mission or of the loaded file. A
 // town that met neither keeps the constructor value. Speed 0 is the slowest
 // rate (SESS-CLOCK-005), so a zero written over a loaded 8 slows the game; a

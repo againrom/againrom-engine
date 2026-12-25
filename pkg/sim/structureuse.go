@@ -120,7 +120,7 @@ func (w *World) usingStructure(id EntityID) bool {
 // before the approach begins (AI-STRUCTUSE-306, AI-ORDER-039). The pending use
 // takes the place of a held destination: the movement pass leaves the actor
 // standing until the cycle returns to ready and the attack pass then drops the
-// retained order (step.go; DIV-1577).
+// retained order (step.go).
 func (w *World) beginStructureUse(i int, id StructureID) bool {
 	if !w.validStructureUse(i, id) || !w.cancelScroll(i) {
 		return false

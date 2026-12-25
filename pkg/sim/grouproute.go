@@ -8,7 +8,7 @@ const secondGuardRoute uint8 = 0x12
 // is the first game's: every byte routes to itself.
 type groupRouteProfile struct {
 	// guardRoute: whether programme byte 18 takes the guard route
-	// (guardRouteRules, DIV-4285).
+	// (guardRouteRules).
 	guardRoute guardRouteRule
 	// constructsForOlderRegistry: a non-native registry gets its orders built.
 	constructsForOlderRegistry bool
@@ -17,9 +17,9 @@ type groupRouteProfile struct {
 	// failed approach route writes (R2-ENGINE-844, R2-ENGINE-873).
 	stampWindow bool
 	// recentBlow: guard B's member case 4 runs from the blow's clock
-	// (R2-ENGINE-844, DIV-4503).
+	// (R2-ENGINE-844).
 	recentBlow bool
-	// targetless: whether an engage with no target left ends (DIV-4691).
+	// targetless: whether an engage with no target left ends.
 	targetless targetlessRule
 	// belowFloorAt18: the radius the mode-18 setter with a zero range
 	// argument writes for a widest sum below MinimalGuardRange
@@ -121,7 +121,7 @@ var targetlessRules = [...]targetlessRow{
 
 // programme is the programme byte a Group running order holds: the second
 // game holds its guard at 18, as every computer Group of its mission files
-// does (DIV-4285); every other order is its own byte.
+// does; every other order is its own byte.
 func (p *groupRouteProfile) programme(order uint8) uint8 {
 	return guardRouteRules[p.guardRoute].programme(order)
 }

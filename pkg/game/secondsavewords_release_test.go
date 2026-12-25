@@ -82,7 +82,7 @@ func secondOriginalLoad(t *testing.T, raw []byte) *FrontEnd {
 	return f
 }
 
-// DIV-4355, DIV-5386: the first SAVE of the installed mission 10 holds the
+// DIV-5386: the first SAVE of the installed mission 10 holds the
 // words the original's own files of that mission hold from the map record and
 // the template, and the records alone LOAD with the hero still on his walk.
 func TestReleaseSecondMissionSaveHoldsMapWordsAndTheWalk(t *testing.T) {

@@ -14,7 +14,7 @@ import (
 // a finished body gives up the ground bit under its slot, and under its own
 // cell when no slot holds that cell. A finished body is one at stage 2 or later
 // with health of -10 or below; the bit under it is stale because teardown has
-// released the footprint (HERO-DEATH-026, HERO-DWELL-065, DIV-033).
+// released the footprint (HERO-DEATH-026, HERO-DWELL-065).
 func terminalTerrainAcceptance(rows []terrainAcceptanceRecord, doc sav.DocumentData) []terrainAcceptanceRecord {
 	terminal := map[uint32]bool{}
 	bodyCell := map[uint16]bool{}

@@ -272,7 +272,7 @@ func TestReleaseChargenSoundsThroughAppInput(t *testing.T) {
 	expect("statistic presses", "chrgen/+_-.wav", "chrgen/+_-.wav", "chrgen/+_-.wav")
 
 	// A held statistic decrease: one request for the press, then one on the
-	// 10th engine tick and every 4th tick after it (DIV-1493).
+	// 10th engine tick and every 4th tick after it.
 	v1 := stat(1)
 	if v1 < 20 {
 		t.Fatalf("statistic 1 starts at %d, too near the floor for five decreases", v1)

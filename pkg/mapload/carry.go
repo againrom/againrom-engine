@@ -218,7 +218,6 @@ func CarryRoster(party []PartyMember, w *sim.World, ids []sim.EntityID,
 func leaveWorld(out []PartyMember, w *sim.World, liveIDs []sim.EntityID) []PartyMember {
 	// A new mission or the town has no copy of the completed World's object
 	// registry. Its local handles cannot accompany this value-only projection.
-	// Full cross-world Token/child identity ownership remains DIV804 debt.
 	for i := range out {
 		c := out[i].Carry
 		if c != nil && c.OrderedStacks == nil && w != nil && i < len(liveIDs) {

@@ -455,7 +455,7 @@ func sourceBoundActorIDs(w *sim.World) map[uint32]uint32 {
 }
 
 // Actor bindings keep runtime IDs distinct from saved addresses and object
-// indices. DIV-1184 records the selection policy.
+// indices.
 func applicationActorIDs(doc *sav.DocumentData, bindings []SnapshotSAVActor, world *sim.World) (map[uint32]uint32, error) {
 	if doc == nil || world == nil {
 		return nil, fmt.Errorf("application selection needs a document and World")

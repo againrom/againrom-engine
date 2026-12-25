@@ -285,13 +285,6 @@ func gameMenuRowAt(panel image.Rectangle, rows int, p image.Point) (int, bool) {
 // selector IS THE INSTALL'S OWN LANGUAGE SELECTOR (1 for Russian, 0 for
 // English and for every caller with no install font; its locale record
 // decides the fold — see gameMenuLower).
-//
-// TWO RESIDUES REMAIN, both authored and both DIV rows rather than code paths
-// here: DIV-140 is which physical key a given rune comes from, which this
-// package never decides (the OS keyboard layout does, exactly as EditName
-// already assumes); DIV-141 is that two RU labels on the town surface fold to
-// the same byte (0x82, `В`), so the second is reachable by pointer only — the
-// first match in row order wins, the same rule an ASCII duplicate would meet.
 func gameMenuAccelerator(label string, fallback byte, selector int) byte {
 	for i := 1; i < len(label); i++ {
 		if label[i-1] != '~' {

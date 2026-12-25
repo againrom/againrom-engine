@@ -329,7 +329,7 @@ func TestTheOrderDestinationFollowsTheDrawnGround(t *testing.T) {
 
 	// THE DEFECT'S OWN SIGNATURE, asserted directly and BEFORE the press: the
 	// camera's flat inverse alone — the whole of what the ground pick answered
-	// before the first DIV-044 correction — names a DIFFERENT cell at this exact
+	// before the first picking correction — names a DIFFERENT cell at this exact
 	// point, which is what "the click is not bound to the point the drawing
 	// corresponds to" meant.
 	flatCol, flatRow, insideFlat := v.Camera().ScreenToCell(float64(x), float64(y))

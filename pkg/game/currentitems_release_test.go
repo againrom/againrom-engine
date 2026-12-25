@@ -295,7 +295,7 @@ func firstObjectDifference(want, got []currentItemOwner) string {
 	return fmt.Sprintf("owner count %d/%d", len(want), len(got))
 }
 
-// DIV-3348 bounds the replacement subjects; it does not promise legacy hash parity.
+// The replacement subjects are bounded; legacy hash parity is not promised.
 func ownerCurrentSAV(t *testing.T, name string) (string, []byte) {
 	t.Helper()
 	root := os.Getenv("AGAINROM_RESTORE_OWNER_FIXTURES")

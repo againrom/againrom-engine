@@ -47,7 +47,7 @@ func (a panelReleaseState) equal(b panelReleaseState) bool {
 		slices.Equal(a.shelf, b.shelf) && slices.Equal(a.table, b.table) && slices.Equal(a.mine, b.mine)
 }
 
-// Panel releases route by stamp; SAVE and cold LOAD carry the result (DIV-1667).
+// Panel releases route by stamp; SAVE and cold LOAD carry the result.
 func TestReleaseShopPanelReleaseRoutesByStamp(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	app, s := releaseShopApp(t)

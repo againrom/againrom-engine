@@ -120,8 +120,8 @@ func (e *Entity) clearActiveAttack() {
 // cycle has ended (AI-ORDER-039, AI-RETREAT-272, HERO-CADENCE-112). A writer
 // that stores a destination or a structure use beside the cycle is held by the
 // movement pass and dropped by the attack pass when the cycle returns to ready
-// (step.go, DIV-1509, DIV-1577). A writer of a state alone leaves the retained
-// order for the arm of that state to decide on its next pass (DIV-1577).
+// (step.go). A writer of a state alone leaves the retained
+// order for the arm of that state to decide on its next pass.
 func (e *Entity) clearAttackBetweenCycles() {
 	e.PendingOrder = PendingOrder{}
 	e.clearPendingAttack()
@@ -137,7 +137,7 @@ func (e *Entity) clearAttackBetweenCycles() {
 // ends nothing loads another until the state's arm decides on a later pass
 // (AI-CMD-054, AI-PATROL-018, AI-ORDER-039, HERO-CADENCE-112). Here the attack
 // pass drops the retained victim when the cycle returns to ready, so no second
-// cycle loads in the ticks before that pass (DIV-1577).
+// cycle loads in the ticks before that pass.
 func (w *World) retainCycleForState(i int) {
 	e := &w.entities[i]
 	e.clearAttackBetweenCycles()

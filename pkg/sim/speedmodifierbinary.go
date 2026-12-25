@@ -85,8 +85,8 @@ func (w *World) unmarshalSpeedModifiers(data []byte, proof formProof) error {
 }
 
 // itemSpeedFormVersion carries the item part of each native Human's speed
-// modifier that a rearm or a LOAD stored, in a game that holds it as state
-// (DIV-2760). A World where none is stored writes no form and keeps its bytes.
+// modifier that a rearm or a LOAD stored, in a game that holds it as state.
+// A World where none is stored writes no form and keeps its bytes.
 const itemSpeedFormVersion byte = 158
 
 func (w *World) appendItemSpeeds(b []byte) []byte {

@@ -182,7 +182,7 @@ func TestRouteReportStopsOnFatal(t *testing.T) {
 
 // The route clicks the mission's usable Pointer itself: a Pointer without an
 // action slot, a sized non-Pointer structure and a slot on a structure of no
-// size are passed over (DIV-4178).
+// size are passed over.
 func TestRouteSignpostTakesTheUsablePointer(t *testing.T) {
 	all := []sim.Structure{
 		{ID: 1, Kind: 0x4a, Width: 1, Height: 1},

@@ -423,7 +423,7 @@ func TestChargenSoundSites(t *testing.T) {
 // TestChargenHeldStatisticRepeatsInTicks holds the left button on a
 // statistic control. The first repeat comes on the 10th App tick after the
 // last mouse message and each later one on the 4th tick after the previous
-// repeat (DIV-1493, from VIDEO-SFX-059's 150 ms and 66 ms at 60 ticks per
+// repeat (from VIDEO-SFX-059's 150 ms and 66 ms at 60 ticks per
 // second); motion restores the first delay and the release ends the repeat.
 func TestChargenHeldStatisticRepeatsInTicks(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)

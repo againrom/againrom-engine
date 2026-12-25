@@ -120,7 +120,7 @@ func TestTheFogStampSeedsWithTheSightWord(t *testing.T) {
 }
 
 // The AI reader stays one cell per positive accumulator cell; the second
-// game's fog is the first game's 2x2 block stamp (DIV-4182).
+// game's fog is the first game's 2x2 block stamp.
 func TestTheFogStampLeavesTheAIReaderAndServesTheSecondGame(t *testing.T) {
 	t.Parallel()
 	e := Entity{ID: 1, X: 22, Y: 22, Owner: 1, ScanRange: 4, HP: 10, MaxHP: 10}

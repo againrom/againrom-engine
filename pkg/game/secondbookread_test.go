@@ -87,7 +87,7 @@ func TestSecondGameMageLearnsABookInAMission(t *testing.T) {
 }
 
 // The refusals are the first game's: a fighter, a known spell; and a spell
-// the book has no slot for, 30 (DIV-4369). Each keeps the book and the reader.
+// the book has no slot for, 30. Each keeps the book and the reader.
 func TestSecondGameMissionBookRefusals(t *testing.T) {
 	for _, tc := range []struct {
 		name  string

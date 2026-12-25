@@ -271,7 +271,7 @@ func TestAPickupWhoseSackWentCompletesWithoutATransfer(t *testing.T) {
 }
 
 // TestThePickupOrderTakesForTheORDEREDUnitAndNotTheInventorySubject is
-// `DIV-292`'s own close, and it is the case a fixture whose subject and whose
+// the case the case a fixture whose subject and whose
 // ordered unit are the same entity cannot see.
 //
 // `AI-CURSOR-242` gates the `pickup` cursor on exactly one SELECTED object, so

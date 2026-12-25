@@ -510,7 +510,7 @@ func TestMageCloakPrimaryIsBehindTheBodyAndSecondaryIsInFront(t *testing.T) {
 // hands it: the suppressed picture and the suppressed mask come from one
 // composeInventorySubject call over equipment with the dragged slot's code
 // cleared, so clearing the top layer over a stack must expose the layer below
-// in BOTH — DIV-085's stated property, that a hit test and a drawn pixel can
+// in BOTH — the stated property, that a hit test and a drawn pixel can
 // never disagree.
 //
 // Its lever on the compositor is not a new one: making the mask keep the

@@ -393,7 +393,7 @@ func (c *Camera) WorldToScreen(wx, wy float64) (sx, sy float64) {
 // that leaves is owned and disclosed: exact on flat ground and on uniform
 // relief, off by at most the altitude spread in rows otherwise (0028 C-1).
 //
-// SINCE DIV-044 IT ANSWERS THE FLAT LATTICE ONLY. pkg/ui's displaced ground
+// IT ANSWERS THE FLAT LATTICE ONLY. pkg/ui's displaced ground
 // picker searches the projected corner mesh, and its entity picker searches
 // the entity's placed rectangle. This method remains the no-altitude fallback
 // and the shared flat-lattice primitive used by camera tests and diagnostics.

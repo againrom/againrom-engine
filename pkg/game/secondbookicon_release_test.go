@@ -74,7 +74,7 @@ func secondShopBookInstance(t *testing.T, f *FrontEnd, spell int) sim.ItemInstan
 // TestReleaseSecondShopBookIcons shows the five books of town 1's opening
 // stock on the shelf, on the table and in the pack with their school's
 // picture, keeps two spells of one school apart by their teach effect, and has
-// a separate process LOAD the SAV the purchase was saved in (DIV-3043).
+// a separate process LOAD the SAV the purchase was saved in.
 func TestReleaseSecondShopBookIcons(t *testing.T) {
 	secondGameRoot(t)
 	if path := os.Getenv("AGAINROM_SECOND_BOOKICON_INPUT"); path != "" {

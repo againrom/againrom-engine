@@ -166,7 +166,7 @@ func (w *travelWitness) finish(shown int) int {
 // opens on the tick the route's length gives (DIV-1515). A click that misses
 // every scroll before the first reveal tick changes nothing, and the same click
 // after it finishes the reveal so that the next tick opens the mission
-// (`TOWN-121`, DIV-1516).
+// (`TOWN-121`).
 func TestReleaseWorldMapTravelInputsKeepTravelRunning(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	t.Run("Up, Down and the wheel", func(t *testing.T) {

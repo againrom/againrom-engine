@@ -111,8 +111,8 @@ func TestReleaseEveryMissionStartHoldsItsConstructedMovers(t *testing.T) {
 // of each restart slot's mission (game9999.sav, SAV-1213, SAV-1225) with the
 // original's own start: for every map-placed actor both hold, every Mover
 // byte except the drawn facing +0x00/+0x01. Each difference is listed by
-// offset and count. The controlled player's +0x09 and +0x82..+0x85 differ
-// by DIV-1388 and DIV-3035; its +0x08 search radius does not (AI-692). An AI actor whose speed word differs
+// offset and count. The controlled player's +0x09 and +0x82..+0x85 differ;
+// its +0x08 search radius does not (AI-692). An AI actor whose speed word differs
 // differs at +0x0a and +0x72 together and is listed; any other difference
 // fails.
 func TestReleaseMissionStartMoversAgainstTheRestartSlots(t *testing.T) {

@@ -5,7 +5,7 @@ import "time"
 // paint settles the pre-create name field's caret, a `|` appended to the name
 // while it shows (TEXT-076; the field reads no focus state). The original
 // draws a frame, then flips the caret when more than phase has passed,
-// stamping that frame's time. The stamp starts older than phase (DIV-1496), so
+// stamping that frame's time. The stamp starts older than phase, so
 // the first frame shows the caret and the check after it flips; a character
 // under the cap shows it and stamps its own time. One App tick composes one
 // frame and paint runs at the tick's end: it applies the flip due after the

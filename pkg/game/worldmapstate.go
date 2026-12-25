@@ -62,14 +62,14 @@ type worldMapState struct {
 	current image.Point
 	// frame is the party flag's animation counter and marks the record
 	// markers', each advanced once per paint — once per WorldMapTick call
-	// (`TOWN-120`, R2-ENGINE-430; `DIV-136`).
+	// (`TOWN-120`, R2-ENGINE-430).
 	frame int
 	marks int
 	// cross advances on drawn paints; the description chooses whether it
 	// starts at enter or at each route (`TOWN-530`).
 	// The animation has passed its end once the counter reaches the sheet's
 	// frame count plus the description's hold, and arrival waits for that as
-	// well as for the reveal (`TOWN-121`, R2-ENGINE-432; DIV-1545).
+	// well as for the reveal (`TOWN-121`, R2-ENGINE-432).
 	cross int
 	// slot is the route sound last started, voices the two route and the two
 	// card sounds, play the host's request path (nil plays nothing).
@@ -148,7 +148,7 @@ func (s *worldMapState) finishCross() {
 // skipTravel is the skip a click that misses every scroll, a press during a
 // travel or a key makes (`TOWN-121`, R2-ENGINE-432): it sets the reveal to the
 // route's own end and the Cross counter past its end, so that the next tick
-// arrives. While the progress is still 0 it does nothing (DIV-1516).
+// arrives. While the progress is still 0 it does nothing.
 func (s *worldMapState) skipTravel() {
 	if !s.travelling() {
 		return

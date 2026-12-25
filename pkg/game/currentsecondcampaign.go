@@ -28,7 +28,7 @@ type currentSecondCampaign struct {
 }
 
 // secondTailKept is what a loaded campaign tail and its records held that a
-// SAVE writes back: the pair list (DIV-4306), the two Hall words after it
+// SAVE writes back: the pair list, the two Hall words after it
 // (R2-SESSION-384), which a SAVE takes from the session's counters, and the
 // client cells. Locations is read from older documents and dropped: a place's
 // 16 bytes are the catalogue's (R2-SESSION-032). PlayerRaw is the first
@@ -229,7 +229,7 @@ func (c *currentSecondCampaign) validate() error {
 func secondSaveMission(id int) bool { return id > 0 && id < 128 }
 
 func (c *currentSecondCampaign) validateOrdinaryAvailable() error {
-	// R2-ENGINE-418, DIV-2633: towns 1..3.
+	// R2-ENGINE-418: towns 1..3.
 	if len(c.Available) == 0 || len(c.Available) > maxSecondAvailable {
 		return fmt.Errorf("current second campaign requires bounded ordinary availability")
 	}
@@ -248,7 +248,7 @@ func (c *currentSecondCampaign) validateOrdinaryAvailable() error {
 }
 
 func (c *currentSecondCampaign) validateTown() error {
-	// R2-ENGINE-418, DIV-2412, DIV-2633.
+	// R2-ENGINE-418.
 	if c.Current.Kind != 2 || c.Room == nil || *c.Room > secondTownShop {
 		return fmt.Errorf("current second campaign requires a quiet town")
 	}
@@ -352,7 +352,7 @@ func validateAuthoredGame(doc *sav.DocumentData, a *currentActionData, game base
 // records (R2-SESSION-156, R2-SESSION-187), the availability records and
 // the current one (R2-SESSION-238, R2-SESSION-155), and, outside a
 // mission, the Player-1 hero's bag (R2-SESSION-236). The tail stores no
-// town room; a town opens at its square (DIV-4153).
+// town room; a town opens at its square.
 func secondFileSession(sf *sav.File) (*currentSessionData, error) {
 	if sf.LostEnd() {
 		return secondLostSession(sf)

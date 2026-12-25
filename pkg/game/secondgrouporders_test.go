@@ -15,7 +15,7 @@ import (
 
 // secondGuardMission is a mission 10 holding two knights of Player 2 in
 // Group 5, at cells 48/48 and 50/48: a computer Group the engine runs as its
-// guard, which the second game holds at programme byte 18 (DIV-4285).
+// guard, which the second game holds at programme byte 18.
 func secondGuardMission() secondMissionContent {
 	p := humansParams(40, 0, 52)
 	p[16], p[18], p[24] = 9, 0, 7301
@@ -132,7 +132,7 @@ func secondGuardKnights(t *testing.T, w *sim.World) map[uint16]uint16 {
 
 // A second-game mission SAVE writes each Group's programme from the Group's
 // current state and each member's command post from its order: the knights'
-// guard Group holds programme byte 18 (DIV-4285) and the guard setter's post,
+// guard Group holds programme byte 18 and the guard setter's post,
 // and each member, the party among them, the post the World holds for it
 // (R2-ENGINE-507, R2-ENGINE-824). The engine's LOAD of the file and the
 // LOAD of its records alone, as of the original's file, restore both. Every

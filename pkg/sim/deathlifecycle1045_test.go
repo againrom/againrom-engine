@@ -112,7 +112,7 @@ func TestCadence1045DeathAfterBookAdvanceRemovesTheRecordBeforeSave(t *testing.T
 			Step(withCast, tc.commands)
 			Step(clean, tc.commands)
 			if tc.laterCombat {
-				// Another unit struck it: it falls in its own next step (DIV-7265).
+				// Another unit struck it: it falls in its own next step.
 				Step(withCast, nil)
 				Step(clean, nil)
 			}

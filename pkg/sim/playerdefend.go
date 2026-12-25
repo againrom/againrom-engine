@@ -9,7 +9,7 @@ package sim
 // The setter stores the state, the pending order and the escort fields and no
 // attack progress, so a member holding a loaded attack cycle keeps its victim
 // until the cycle ends and the state arm decides on the next pass
-// (AI-CMD-054, AI-FOLLOWSET-116, AI-CMD-033, AI-ORDER-039; DIV-1577).
+// (AI-CMD-054, AI-FOLLOWSET-116, AI-CMD-033, AI-ORDER-039).
 func (w *World) commandDefend(members []int, subject EntityID) {
 	ti := indexOfEntity(w.entities, subject)
 	if ti < 0 {

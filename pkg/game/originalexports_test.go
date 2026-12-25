@@ -213,7 +213,7 @@ func exportDiaries(f *sav.File, diaries []sim.SavedDiary, archiveIndexByEntity m
 
 // liveGroundContainerTail resolves one file Sack's own container tail
 // through the SavedObjectContainer ledger importSavedSackObjects already
-// populates (savsackobjects.go) — the single live carrier DIV-962 keeps a
+// populates (savsackobjects.go) — the single live carrier of a
 // ground Sack's own +0x1c/+0x20 pair on, joined here by the archive Identity
 // both sides key on, exactly like the file-vs-live corpus audit
 // (originalgroundcontainers1136_corpus_test.go).
@@ -248,7 +248,7 @@ func liveGroundContainerTail(registry *sim.SavedObjects, identity uint32) (sav.G
 // on exportOriginalCellRecords' own contract: no Sack, Item or Effect record
 // is added, removed or relocated. A Sack importSavedSackObjects declined to
 // adopt has no live tail to re-derive, so export refuses rather than fall
-// back to the file's own stale copy — DIV-962's own corpus census finds zero
+// back to the file's own stale copy. The corpus census finds zero
 // such Sacks over the full preserved corpus, EN and RU.
 //
 // NO PRODUCTION CALLER INVOKES THIS. This project has no production mission

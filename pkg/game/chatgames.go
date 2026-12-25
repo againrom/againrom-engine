@@ -101,8 +101,7 @@ const secondUnlock = "##Cowar"
 // The second game's commands: R2-ENGINE-295 (texts and order), R2-ENGINE-296
 // (campaign only; host and latency commands outside it), R2-ENGINE-297 (the
 // unlock gate), R2-ENGINE-298 (replies), R2-ENGINE-299 to R2-ENGINE-303 (the
-// commands), R2-ENGINE-304 and R2-ENGINE-5260 (debug letters). DIV-2774 to
-// DIV-2777.
+// commands), R2-ENGINE-304 and R2-ENGINE-5260 (debug letters). DIV-2774,DIV-2776.
 var secondChat = chatAdapter{
 	commands: []chatCommandRow{
 		{text: "#kick ", effect: chatKick, gate: chatHost},

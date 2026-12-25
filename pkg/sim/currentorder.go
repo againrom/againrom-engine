@@ -58,7 +58,7 @@ func ProjectActorRetreatOrder(e Entity, o SavedActorOrder) SavedActorOrder {
 
 // ProjectCastOrderOperands writes a current cast's operands. Progress 2
 // restores its action from byte +0x5c (AI-RETREAT-272): 1 casts at the unit,
-// 0 at the cell (DIV-1491).
+// 0 at the cell.
 func ProjectCastOrderOperands(raw [144]byte, target, spell uint32, x, y int32, radius uint8, atCell bool) [144]byte {
 	raw[0x14] = radius
 	binary.LittleEndian.PutUint32(raw[0x28:], target)

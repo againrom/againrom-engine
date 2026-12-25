@@ -32,8 +32,7 @@ func SettleCapacity(item sim.ItemInstance, t *Table) sim.ItemInstance {
 // families and items without effects keep their form. An item with a price
 // of 2 is exempt from that loop and takes the tag-2 cap of 3 instead; what
 // the exemption selects is Medium. The item holds the capacity left. The
-// client's over-capacity flag (+0x50) is not kept: no engine rule reads it
-// (DIV-6375).
+// client's over-capacity flag (+0x50) is not kept: no engine rule reads it.
 func LowerOverCapacity(item sim.ItemInstance, t *Table) sim.ItemInstance {
 	if item.Empty() || len(item.Effects) == 0 || t == nil || t.Shapes == nil || t.Materials == nil || t.Magic == nil {
 		return item

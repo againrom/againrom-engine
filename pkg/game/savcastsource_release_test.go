@@ -41,8 +41,8 @@ func castsWithoutSource(doc sav.DocumentData) []string {
 // TestReleaseEverySaveOfABookCastWritesItsSpell: on mission 101 the hero
 // learns Teleport from the shipped Astral book in the mission and casts it. A
 // menu SAVE on every tick from the order through the recovery writes no actor
-// whose cast lacks its Spell (DIV-3356), and while the hero's state names the
-// cast, U64 is the completed key of the Spell whose S08 is 26 (DIV-3330).
+// whose cast lacks its Spell, and while the hero's state names the
+// cast, U64 is the completed key of the Spell whose S08 is 26.
 func TestReleaseEverySaveOfABookCastWritesItsSpell(t *testing.T) {
 	f, _ := firstGameTeleportFront(t)
 	mw := f.live
@@ -105,7 +105,7 @@ func TestReleaseEverySaveOfABookCastWritesItsSpell(t *testing.T) {
 // TestReleaseOriginalBookRecoveryHoldsTheCaster: an original document whose
 // caster stands in book recovery (state 0xe, phase 7, countdown 6 in U6C)
 // loads with that countdown, so the caster starts no cast before it ends
-// (MAGIC-CADENCE-126, DIV-3357). The document is the hero's Teleport written
+// (MAGIC-CADENCE-126). The document is the hero's Teleport written
 // by SAVE in its charge and turned to recovery; the original action reader
 // reads it.
 func TestReleaseOriginalBookRecoveryHoldsTheCaster(t *testing.T) {

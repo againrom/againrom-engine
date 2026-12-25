@@ -75,7 +75,7 @@ func TestReleaseCompletedExtraTavernTalkerDisappearsThroughAppAndCurrentSAV(t *t
 	}
 	s = completedTavernEnter(t, f, app)
 	// The accepted speaker is gone at the next visit while his extra stays
-	// active (TAVERN-ACCEPT-041, DIV-1529).
+	// active (TAVERN-ACCEPT-041).
 	if f.Town.progress.record(41) == nil {
 		t.Fatal("accepted unfinished extra41 lost its active record")
 	}

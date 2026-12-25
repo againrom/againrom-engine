@@ -112,7 +112,7 @@ func captureSecondParty(c *secondCampaign) []currentPartyMember {
 
 // maxSecondBagUnits bounds the hero's units the SAVE producer writes: his
 // bag with the units he offers on the deal's table. It is the engine's
-// choice (DIV-3043): twice the older hero list's entry bound, so an older
+// choice: twice the older hero list's entry bound, so an older
 // stack past that bound still loads, while a full bag's SAV stays near 4 MB
 // at about 500 bytes a unit. The shop refuses a purchase past it.
 const maxSecondBagUnits = 8192

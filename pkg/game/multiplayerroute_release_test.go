@@ -116,7 +116,7 @@ func routeChargenPress(t *testing.T, app *ui.App, kind string) {
 			if c.Kind == kind && (c.Focus == st.Focus || c.Focus < 0) {
 				sessionKey(t, app, "enter")
 				// The second game's multiplayer page takes Enter in the name to
-				// its Clan field first (DIV-6200).
+				// its Clan field first.
 				if now, open := app.HeadlessChargenState(); kind == ui.ChargenControlForward && open && now.Stage == st.Stage {
 					sessionKey(t, app, "enter")
 				}
@@ -201,7 +201,7 @@ func routeInstalled(t *testing.T, f *FrontEnd) {
 	if len(maps) < 2 {
 		t.Fatalf("step 2: %d installed maps listed, want at least 2", len(maps))
 	}
-	// The route takes the rows the character's level bounds admit (DIV-5248).
+	// The route takes the rows the character's level bounds admit.
 	var open []int
 	for i, r := range maps {
 		if r.Choosable {

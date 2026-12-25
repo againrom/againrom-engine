@@ -8,7 +8,6 @@ import (
 	"againrom/pkg/sim"
 )
 
-// DIV-2381: selected definition words bridge the unmeasured packet producer.
 func secondGameNPCKeys(ms *Mission, table *mapload.Table) map[sim.EntityID]uint16 {
 	if ms == nil || ms.Map == nil || ms.World == nil || table == nil {
 		return nil

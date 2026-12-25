@@ -61,7 +61,7 @@ func secondOriginalSampleOf(t *testing.T, f *FrontEnd) secondOriginalSample {
 
 // secondFixtureSample is secondFixtureHero's town as a LOAD must show it:
 // experience is the five experiences' sum, without the main skill
-// (R2-ENGINE-320, DIV-4154); the town opens at its square (DIV-4153).
+// (R2-ENGINE-320); the town opens at its square.
 func secondFixtureSample() secondOriginalSample {
 	return secondOriginalSample{Name: "Gildarius", Body: 19, Reaction: 15, Mind: 43, Spirit: 25,
 		Skill: [data.SkillSlots]int32{0, 0, 0, 0, 20, 10}, Experience: 7320,
@@ -123,7 +123,7 @@ func TestReleaseSecondOriginalTownLoadFollowsTheFile(t *testing.T) {
 }
 
 // A mission-like Bsg& file with a Token after its Sacks is listed, and that
-// Token no longer refuses its LOAD (DIV-4172).
+// Token no longer refuses its LOAD.
 func TestReleaseSecondOriginalMissionWithAnExtraTokenIsNotRefused(t *testing.T) {
 	out := t.TempDir()
 	hero := secondMissionFixtureHero()

@@ -344,8 +344,7 @@ func (w *World) groupLivingMembers(owner, group uint32) []int {
 //
 // FINISHABLE BODIES ARE PARKED, NOT DROPPED. Candidates from 0 through -9 move
 // to a second list, and if the first ends empty that list is moved back. The
-// owner-directed -10 cutoff is applied before the decoded below-1 parking split
-// (`DIV-442`).
+// owner-directed -10 cutoff is applied before the decoded below-1 parking split.
 func (w *World) candidates(g aiGroup) []int { return w.groupCandidates(g, true) }
 
 // groupWatch is members with the fallen members of their Group on the map: a
@@ -836,8 +835,8 @@ func (w *World) attachAttack(i int, victim EntityID, kind AttackTargetKind, queu
 		}
 	}
 	// A reissue at the victim a pursuit holds keeps its route, as the
-	// original's order rewrite leaves the mover alone (AI-REISSUE-077,
-	// DIV-2558). The first order at the victim of a search a LOAD adopted
+	// original's order rewrite leaves the mover alone (AI-REISSUE-077).
+	// The first order at the victim of a search a LOAD adopted
 	// keeps it as well (SAV-1465), unless a walk since the LOAD holds another
 	// destination: its route is not the search's.
 	keep := kind == AttackTargetUnit && e.Pursuit.Held && e.Pursuit.Victim == victim &&

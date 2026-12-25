@@ -95,7 +95,7 @@ func TestReleaseMission81QuestItemHandoverAndColdSAV(t *testing.T) {
 				}
 			}
 			// A blow already loaded finishes before a move order runs
-			// (AI-ORDER-039, HERO-CADENCE-112; DIV-1563). A holder relocated in
+			// (AI-ORDER-039, HERO-CADENCE-112). A holder relocated in
 			// mid-cycle would keep the cycle running against a victim out of reach
 			// and start the walk only when it ended, six ticks late at the sack,
 			// where a guard the test leaves alive then reaches the club's cell

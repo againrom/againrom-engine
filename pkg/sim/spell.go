@@ -957,7 +957,7 @@ func ResistedSpellDamage(v int64, r int16) int64 {
 // that power (TEXT-096). DamageMin and DamageMax are the pair the cast's
 // damage roll takes, from the cast's own spellDamageUnder; the original's
 // record level reads 100 for a sum below 30 (TEXT-097), the owner's popup
-// states the cast instead (DIV-1882).
+// states the cast instead.
 type SpellCharacteristics struct {
 	SkillLevel, SkillXP int32
 	Power               int32
@@ -2683,7 +2683,7 @@ func (w *World) autoCastOrdered(ci int) bool {
 	}
 	order := w.autoCastOrder(ci)
 	if w.entities[ci].ActorState == actorStateSupport {
-		// Under L's order the caster runs the support routine alone (DIV-4894).
+		// Under L's order the caster runs the support routine alone.
 		order = nil
 	}
 	for _, rule := range order {
@@ -2877,8 +2877,7 @@ func (w *World) summonsNow(ci int, reach int64) bool {
 // computerHealRefuses reports a target outside a computer mage's automatic heal
 // under the profile's rule: any owner but the caster's whose relation byte
 // lacks the allied bit. The candidate filter tests that bit alone, so a
-// relation that also carries the hostile bit keeps its unit (R2-ENGINE-3688,
-// DIV-4756).
+// relation that also carries the hostile bit keeps its unit (R2-ENGINE-3688).
 func (w *World) computerHealRefuses(caster, t Entity) bool {
 	return w.computerHealOwnerRule(caster, t) && !w.relations.Locked(caster.Owner, t.Owner)
 }

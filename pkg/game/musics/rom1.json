@@ -1,6 +1,6 @@
 {
   "music": "rom1",
-  "cite": ["VIDEO-076", "VIDEO-MUSIC-005", "VIDEO-MUSIC-006", "VIDEO-MUSIC-007", "DIV-245"],
+  "cite": ["VIDEO-076", "VIDEO-MUSIC-005", "VIDEO-MUSIC-006", "VIDEO-MUSIC-007"],
   "archive": {"path": "Allods/MUSIC.RES", "cite": ["VIDEO-MUSIC-001", "VIDEO-MUSIC-004"]},
   "tracks": [
     "B00.wav", "B01.wav", "B02.wav", "B03.wav", "B04.wav", "B05.wav",
@@ -26,5 +26,5 @@
   },
   "towns": {},
   "areas": null,
-  "fade": {"duration-ms": 2000, "threshold": 8000, "interval-ms": 100, "pace-ms": 35, "cite": ["MENU-425", "MENU-500", "DIV-1296"]}
+  "fade": {"duration-ms": 2000, "threshold": 8000, "interval-ms": 100, "pace-ms": 35, "cite": ["MENU-425", "MENU-500"]}
 }

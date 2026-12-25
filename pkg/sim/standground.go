@@ -6,7 +6,7 @@ package sim
 //
 // The cycle keeps its victim, and the destination it waits behind is the
 // member's own cell. That is the shape a writer of a pending order leaves
-// behind a loaded cycle (DIV-1563, DIV-1582): the movement pass leaves the
+// behind a loaded cycle: the movement pass leaves the
 // member standing, and the attack pass drops the victim and the destination
 // when the cycle returns to ready, so no new cycle loads. The next evaluation
 // takes what stands in reach again (AI-353).
@@ -85,7 +85,7 @@ func (w *World) latchGuardPost(i int) {
 
 // standScriptedMembers is a setter's stand for one group's members: it
 // stands each where it is, ending a walk or pursuit and a patrol or escort, and
-// keeps a loaded cycle as Hold does (AI-370, DIV-1582).
+// keeps a loaded cycle as Hold does (AI-370).
 func (w *World) standScriptedMembers(members []int, hold memberHold) {
 	for _, mi := range members {
 		w.holdReplacesPendingRow(mi)

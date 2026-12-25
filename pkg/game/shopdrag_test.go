@@ -15,7 +15,7 @@ import (
 )
 
 // The shop's own doll moves (1005 round 2: `ITEM-CMD-007`, `ITEM-EQUIP-006`,
-// `DIV-087`, `DIV-089`) driven directly, shoproom_test.go's own style over
+// `DIV-089`) driven directly, shoproom_test.go's own style over
 // shopRoom and shopTable.
 
 // shopWearableShelfIndex is a test helper: shopArmourPool combines the
@@ -77,7 +77,7 @@ func shopWearableShelfIndex(t *testing.T, f *FrontEnd, shelf ShopShelf) int {
 	return -1
 }
 
-// TestShopEquipFromShelfBuysAndWearsInOneGesture is DIV-087's own act: the
+// TestShopEquipFromShelfBuysAndWearsInOneGesture is one gesture: the
 // shelf item resolves a slot, the purse pays its price once, and the same
 // gesture leaves it worn — never staged on the table at all.
 func TestShopEquipFromShelfBuysAndWearsInOneGesture(t *testing.T) {
@@ -111,7 +111,7 @@ func TestShopEquipFromShelfBuysAndWearsInOneGesture(t *testing.T) {
 	}
 }
 
-// TestShopEquipFromShelfRefusesWhenThePurseCannotPay is DIV-087's own
+// TestShopEquipFromShelfRefusesWhenThePurseCannotPay is the
 // refusal: the shelf, the worn slot and the purse all stay exactly what
 // they were — the price and the wear rule are both asked before
 // RemoveFromShelf is ever called.
@@ -142,7 +142,7 @@ func TestShopEquipFromShelfRefusesWhenThePurseCannotPay(t *testing.T) {
 
 // TestShopEquipFromPackWearsAtNoCharge is spec bullet 1's own "no purchase"
 // arm: the item is already the player's, so wearing it from the pack moves
-// no coin — DIV-087's own charge applies to the shelf pair alone.
+// no coin: the charge applies to the shelf pair alone.
 func TestShopEquipFromPackWearsAtNoCharge(t *testing.T) {
 	f, s := shopRoom(t, nil)
 	idx := shopWearableShelfIndex(t, f, ShelfArmour)
@@ -435,7 +435,7 @@ func TestShopDragDispatchesTheFourRecognisedPairs(t *testing.T) {
 	}
 }
 
-// A shelf object released on the doll stays on its shelf (DIV-1667).
+// A shelf object released on the doll stays on its shelf.
 func TestShopShelfObjectReleasedOnTheDollStaysOnItsShelf(t *testing.T) {
 	f, s := shopRoom(t, nil)
 	click(s, ui.ShopControlShelfPick, roomArmour)
@@ -458,7 +458,7 @@ func TestShopShelfObjectReleasedOnTheDollStaysOnItsShelf(t *testing.T) {
 }
 
 // TestShopDragDispatchesTheFourTablePairs is "the five-place grid"'s own
-// dispatch witness (round-2 adversarial review, `DIV-091`): the table joined
+// dispatch witness (round-2 adversarial review): the table joined
 // the drag surfaces at this review's own landing, and each of its four new
 // pairs reaches the SAME model function a plain click on that cell already
 // runs — shopClickShelfCell, shopFromPack and shopOffTable — never a
@@ -917,7 +917,7 @@ func TestShopWearIntoDisplacesAFallbackWeaponRatherThanLosingIt(t *testing.T) {
 // though the two gestures share one physical button and no input path this
 // build drives can produce the sequence. Without the shopSuppressMember
 // guard, member 1's screen would show member 0's stale suppressed figure —
-// `DIV-085`'s own disagreement between a hit test and a drawn pixel,
+// the disagreement between a hit test and a drawn pixel,
 // restated for two different party members instead of two pixels of one.
 func TestShopScreenNeverSubstitutesAnotherMembersSuppressedFigure(t *testing.T) {
 	f, s := shopRoom(t, nil)

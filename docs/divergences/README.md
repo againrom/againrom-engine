@@ -17,7 +17,6 @@ A row lies in `docs/divergences/<state>/<game>/<file>.md`.
 | `owner-accepted` | Status `ACCEPTED` and an owner directive (a dash, `None` or an empty cell is none) |
 | `unknown` | Type `UNKNOWN` and Status `OPEN`: the original is not established, the build authored something |
 | `accepted` | every other live row: known to differ and open to change |
-| `closed.md` | Status `CLOSED` |
 
 | Game folder | The row's subject |
 |---|---|
@@ -31,12 +30,15 @@ starts with the subject's: `saves-city` beside `saves`.
 
 A row whose Type, Status or Owner directive changes moves in the same commit to
 the folder its cells now name, in the file of the same name or, where that
-folder has none, of the same subject. It keeps its game. A row that becomes
-`CLOSED` moves to `closed.md`. No other row is deleted. The folder states what
-the headings "Divergences" and "Authored where research is silent" stated
-before, so a file has one table, its rows in ID order.
-`TestLedgerRowsUnique` names a row that lies in the wrong folder and the folder
-it belongs to.
+folder has none, of the same subject. It keeps its game. A row whose difference
+is gone, matched to the original or taken over from it, is deleted in the
+landing that ends it; its number never comes back. Git keeps its text: the rows
+closed before this rule stand in `docs/divergences/closed.md` at tag
+`v0.179.0`. The folder states what the headings "Divergences" and "Authored
+where research is silent" stated before, so a file has one table, its rows in ID
+order. `TestLedgerRowsUnique` names a row that lies in the wrong folder and the
+folder it belongs to; `TestLedgerCitationsResolve` names a number cited in Go
+code that has no row.
 
 ## Two truths, held separately
 
@@ -60,7 +62,7 @@ Every area file holds one table with the same nine columns, in this order:
 | Type | `UNKNOWN` (research absent or insufficient) &middot; `CONFLICT` (owner directive contradicts a promoted claim) &middot; `DEVIATION` (deliberate difference from ROM1, including the owner's own instruction) &middot; `HOTFIX` (temporary implementation; the commit row stays in `docs/archive/hotfix/LEDGER.md`) &middot; `FIDELITY-DEBT` (correct behaviour known, implemented otherwise for now) |
 | Reason | why the row exists in that Type |
 | Revisit condition | what would close or narrow the row |
-| Status | `OPEN` (divergence stands) &middot; `ACCEPTED` (intentional, owner-ruled, no revisit planned) &middot; `CLOSED` (matches ROM1 truth or the claim was retracted) |
+| Status | `OPEN` (divergence stands) &middot; `ACCEPTED` (intentional, owner-ruled, no revisit planned) |
 
 A row cites claims, never experiments: no cell names an `EXP-` id as authority.
 `TestLedgerRowsCiteNoExperiment` refuses a row that does, except the rows
@@ -127,7 +129,6 @@ and adds the new file to the table below.
 | `docs/divergences/accepted/rom2/multiplayer.md` |
 | `docs/divergences/accepted/rom2/saves.md` |
 | `docs/divergences/accepted/rom2/town.md` |
-| `docs/divergences/closed.md` |
 | `docs/divergences/owner-accepted/base/campaign-and-town.md` |
 | `docs/divergences/owner-accepted/base/client-mission-screen.md` |
 | `docs/divergences/owner-accepted/base/client.md` |

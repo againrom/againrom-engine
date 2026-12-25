@@ -109,7 +109,7 @@ func TestReleaseChargenCardRowsShareTheTownCardPens(t *testing.T) {
 	}
 	// Rows by their place on the card: name, four attribute rows, damage,
 	// attack, headings, five skill rows, weight, XP, sight, speed. The XP
-	// row is clamped on the town card and not on this card (DIV-2855).
+	// row is clamped on the town card and not on this card.
 	if len(gen) != 17 {
 		t.Fatalf("generator card has %d rows, want 17", len(gen))
 	}

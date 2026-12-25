@@ -69,7 +69,7 @@ func heroExportedU4C(t *testing.T, f *FrontEnd, party []mapload.PartyMember, mis
 	return 0
 }
 
-// TestReleaseGeneratedMissionHeroFighterClassFlags asserts DIV-1389's fix:
+// TestReleaseGeneratedMissionHeroFighterClassFlags asserts the fix:
 // a generated mission SAV's own hero (MissionParty's Table-less repro of the
 // "generated mission SAV" kit path) carries the fighter archetype's class
 // flags, not the all-zero "cannot resolve a base row" fallback's silent
@@ -93,7 +93,7 @@ func TestReleaseGeneratedMissionHeroFighterClassFlags(t *testing.T) {
 	}
 }
 
-// TestReleaseChargenPartyFighterClassFlagsUnaffected confirms DIV-1389's fix
+// TestReleaseChargenPartyFighterClassFlagsUnaffected confirms the fix
 // changes nothing for the party every real player builds: ChargenParty
 // always resolves a base row from the loaded install (ok is always true in
 // chargenProfile), so its own arm is untouched by the fallback's now-
@@ -113,5 +113,5 @@ func TestReleaseChargenPartyFighterClassFlagsUnaffected(t *testing.T) {
 // mission World to export from currentworldbuild.go's actor walk), and its
 // own party is always built by ChargenParty like
 // TestReleaseChargenPartyFighterClassFlagsUnaffected above — the same
-// always-ok branch DIV-1389 leaves untouched. There is no U4C field for a
+// always-ok branch the fix leaves untouched. There is no U4C field for a
 // city save to regress.

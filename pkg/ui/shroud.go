@@ -75,7 +75,7 @@ type shroudTarget interface {
 
 // Shroud is composited over the complete world, including structure overhangs.
 // TERR-FOG-083 supplies the four vertex levels; TERR-FOG-037 the span ramp
-// and TERR-FOG-084 the table. DIV-2578, DIV-515.
+// and TERR-FOG-084 the table.
 func (v *Viewer) drawShroud(dst *ebiten.Image) {
 	if len(v.fogPlane) == 0 || v.FogRevealed() {
 		return

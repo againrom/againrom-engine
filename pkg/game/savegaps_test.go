@@ -15,7 +15,7 @@ import (
 // The player's mission save of a World whose Group names an archive member no
 // document binds, beside a retained dead actor the loaded document never
 // held, writes SAV. Every actor and the dead actor load back, and so does the
-// Group with the member that lives (DIV-6676, DIV-6681).
+// Group with the member that lives.
 func TestSaveWritesPastProjectionGaps(t *testing.T) {
 	f, s, w := partialCurrentGraphAs(t, false, false, func(g *sim.SavedGroup) { g.Members[0].Archive = 0x55 })
 	dead := sim.OriginalDeadActor{ID: 60000, Source: sim.OriginalDeadSource{Identity: 0x7f5a5a5a, Class: 1, ArchiveIndex: 9,

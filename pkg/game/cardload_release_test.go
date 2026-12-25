@@ -138,7 +138,7 @@ func TestReleaseInformationCardStatesLoadOnlyForTheHeroes(t *testing.T) {
 		}
 		cardLoadWitness(t, f, app, f.live.mission.ids[0], "hero-m10", true, false)
 		// A fighter's trained skill experience gives no caption: the card reads
-		// his spell book (TAVERN-035, DIV-1809).
+		// his spell book (TAVERN-035).
 		found := false
 		for _, e := range f.live.world.Entities() {
 			if e.Owner != sim.SelfSlot && e.Owner != 0 && e.TypeID < 0x1a && e.Alive() &&

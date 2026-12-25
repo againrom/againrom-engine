@@ -157,7 +157,7 @@ func effectiveCensus(t *testing.T, bind bool) []string {
 // route that puts an item in a pack, bound or unbound, in either order,
 // whatever their weight or equipment operands: the merge compares the code
 // alone and the destination keeps its own fields (ITEM-STACK-003,
-// ITEM-MERGE-129; DIV-762, DIV-754).
+// ITEM-MERGE-129).
 func TestEffectiveMergeCensus(t *testing.T) {
 	got := effectiveCensus(t, true)
 	for _, line := range got {

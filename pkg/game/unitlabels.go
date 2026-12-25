@@ -12,9 +12,9 @@ import (
 // unitLabels are the labels over the map's units. On a map whose entry
 // labels heroes, every human player's hero carries its shown name over its
 // clan in blue; a character file's name field holds the name, a vertical bar
-// and the clan (DIV-6200). Each living unit an open Inn quest of the local
+// and the clan. Each living unit an open Inn quest of the local
 // player names carries main rows Goal over quests, blue for a unit to escort
-// and pink for one to kill (DIV-6538). A hero keeps its own label.
+// and pink for one to kill. A hero keeps its own label.
 func (mw *mapWorld) unitLabels() []ui.UnitLabel {
 	if mw.mission == nil || mw.world == nil {
 		return nil

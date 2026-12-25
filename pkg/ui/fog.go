@@ -166,7 +166,7 @@ func (v *Viewer) fogGateSack(col, row int) bool {
 // it and for a cast (TERR-DRAWGATE-171, R2-ENGINE-5376, TERR-CLICK-262). The
 // plane holds one state per lattice vertex. The raw pairs of the cell's four
 // corners are ORed and only 0xc000 passes, so an explored corner beside a lit
-// one passes without any corner holding both bits. DIV-3324.
+// one passes without any corner holding both bits.
 func (v *Viewer) cellInSight(col, row int) bool {
 	return v.fogQuadBits(col, row) == fogPairBits(FogVisible)
 }

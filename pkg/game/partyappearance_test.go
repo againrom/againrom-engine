@@ -286,7 +286,7 @@ func TestAFighterDressedAfterAssemblyIsDrawnDressed(t *testing.T) {
 	}
 }
 
-// DIV-070's population is unaffected: a member whose starting weapon never
+// The fallback-only population is unaffected: a member whose starting weapon never
 // reached the equipment array is still DRAWN holding it. Without this the
 // derivation would draw him bare-handed on the map while his own doll, composed
 // through currentFigureEquipment, shows him armed.

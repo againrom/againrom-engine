@@ -30,8 +30,7 @@ type loadWindow struct {
 	remove        func() error
 	// rowPressed is set by a single press on a save row. A double click
 	// loads only after one; focus loss, a key or wheel step, a scroll bar
-	// gesture, a press off the rows, a load and a closed list clear it
-	// (DIV-2870).
+	// gesture, a press off the rows, a load and a closed list clear it.
 	rowPressed bool
 	// doubled: a double click's second press; its release loads.
 	doubled bool
@@ -601,7 +600,7 @@ func (a *App) stepPageBar(v pageView, l *Picker, p image.Point, ok bool, in appI
 }
 
 // pressRow is a press on the rows of a list whose double click accepts; second
-// is a double click's second press (DIV-2870).
+// is a double click's second press.
 func (w *loadWindow) pressRow(l *Picker, onRow, rowOK bool, row int, double bool) (took, second bool) {
 	if onRow && double && w.rowPressed {
 		w.rowPressed, w.doubled = false, true

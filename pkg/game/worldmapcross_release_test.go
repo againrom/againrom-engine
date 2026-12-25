@@ -220,7 +220,7 @@ func (w *crossWitness) opened() {
 // while the installed Cross sheet has 13 frames, and lets App's own cadence run.
 // The reveal is complete and the party still at the city on tick 8, and the
 // mission opens on tick 15, when the Cross animation passes its end
-// (`TOWN-121`, DIV-1545). A click that misses every scroll after tick 8 sets
+// (`TOWN-121`). A click that misses every scroll after tick 8 sets
 // both counters past their ends, so the next tick opens the mission.
 func TestReleaseWorldMapArrivalWaitsForTheCrossAnimation(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)

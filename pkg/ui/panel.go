@@ -775,11 +775,11 @@ type TextShadow struct {
 // IT WAS 300 AND IS NOW 160 (owner). `SESS-VIEW-028` (High) gives the map
 // view's own construction rect as the screen minus a 160-pixel right strip,
 // and the mission's own unit panel — formerly 300 wide and fit-to-content,
-// ~373 tall for a shipped party member (`DIV-213`) — is replaced by the
+// ~373 tall for a shipped party member — is replaced by the
 // reused CompactPanelLayout card in that strip's own decoded id-7 slot
 // (hud.go's characterPanelBoxRect). The doll follows it in the newly
 // available id-8 slot; the worn set does not fit there and is not drawn
-// during a mission (`DIV-200`). sidebarWidth is MissionPanelW under a second
+// during a mission. sidebarWidth is MissionPanelW under a second
 // name rather than a second literal, so the two cannot drift the way 400 and
 // the minimap's own former fallback once did.
 //
@@ -1308,7 +1308,7 @@ func panelText(s PanelSubject, f PanelField) (string, bool) {
 		}
 		// A creature states the caption only when it holds a spellbook: in
 		// every original creature record the experience value is nonzero, so
-		// that test alone would caption a plain animal (DIV-1809).
+		// that test alone would caption a plain animal.
 		creatureWithoutSpells := s.Char.Band == CharacterBandCreature && s.KnownSpells == 0
 		return "", s.OriginalPanel.Known && s.OriginalPanel.Flags&0x1 == 0 &&
 			s.OriginalPanel.XPValue != 0 && !creatureWithoutSpells && panelDetailFull(s)
@@ -1828,7 +1828,7 @@ func layoutLines(l PanelLayout, f *text.Font, items []panelItem) []panelLine {
 	// A fixed-size layout must not let a value run past its canvas. DIV-191
 	// accepts truncation and requires the main information to fit, so a value
 	// too wide for its column is shortened here, before the column origin is
-	// measured. DIV-218
+	// measured.
 	if l.Size.X > 0 {
 		for i := range items {
 			budget := contentWidth

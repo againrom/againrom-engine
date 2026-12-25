@@ -113,7 +113,7 @@ func (mw *mapWorld) unitVoice(e sim.Entity, r *unitVoiceRules, tiered bool) unit
 
 // identityWord is the unit's identity word, the second game's unit +0x1dc
 // (R2-ENGINE-718): a party member's party identity (R2-ENGINE-105), else the
-// NPC word of its placement (DIV-2381).
+// NPC word of its placement.
 func (mw *mapWorld) identityWord(id sim.EntityID) (uint16, bool) {
 	if mw.mission == nil {
 		return 0, false

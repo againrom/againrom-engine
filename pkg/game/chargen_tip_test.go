@@ -8,7 +8,7 @@ import (
 	"againrom/pkg/ui"
 )
 
-// The generator's own tip text and toggle wiring (DIV-160..164): the
+// The generator's own tip text and toggle wiring (DIV-160): the
 // description's class texts, ChargenSetup's own gate on TipsOff, and the
 // toggle callback ChargenSetup hands the screen.
 //

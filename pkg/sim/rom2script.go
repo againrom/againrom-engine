@@ -72,7 +72,7 @@ func secondGameScriptRows() scriptOpRows {
 				return v, true
 			},
 			ScriptCheckObjective: func(w *World, c ScriptCheck) (int32, bool) {
-				index := int64(752) + int64(c.Args[0]) // R2-ENGINE-045, DIV-2354
+				index := int64(752) + int64(c.Args[0]) // R2-ENGINE-045
 				if index < 0 || index >= 1024 {
 					return 0, true
 				}
@@ -235,7 +235,7 @@ func (w *World) rom2CellEffect(key uint16, layer int32) bool {
 		return true
 	}
 	for _, e := range w.effects {
-		l := int32(areaRow(SecondGameSpellArm(e.Spell)).layer) // R2-ENGINE-053, DIV-2354
+		l := int32(areaRow(SecondGameSpellArm(e.Spell)).layer) // R2-ENGINE-053
 		if l != layer {
 			continue
 		}

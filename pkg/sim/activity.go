@@ -4,7 +4,7 @@ import "encoding/binary"
 
 // ActionClock records the simulation run's expected end, or a cast's start,
 // never a rendered frame or wall time. Unknown clocks (old/native or original LOAD) begin on the first
-// executed tick, after any already represented action interval. DIV-1016.
+// executed tick, after any already represented action interval.
 type ActionClock struct {
 	Known bool
 	End   uint32
@@ -60,7 +60,7 @@ func (w *World) initializeActionClocks() {
 
 // startSpellAction stores a cast's activity stamp, the bare clock: a book cast's
 // on the tick it pays, a scroll cast's on its wind-up's first tick (UNIT-535,
-// DIV-3336, R2-ENGINE-1565).
+// R2-ENGINE-1565).
 func (w *World) startSpellAction(i int) {
 	w.entities[i].startAction(w.tick, 0)
 }

@@ -106,7 +106,7 @@ func (w *World) pursue(s *routeScratch, i int, entry pursuitEntry, heldFirstCall
 		// A human participant's order takes the stall count and the whole-map
 		// check instead of the cancel, so a passing ally cannot end it, and
 		// forgets a route end that served nothing, so its next pass searches
-		// in full toward where the victim now stands (DIV-1316, DIV-2561).
+		// in full toward where the victim now stands (DIV-2561).
 		if w.HumanOwner(e.Owner) {
 			if aimsAtEnd {
 				*p = PursuitSearch{}

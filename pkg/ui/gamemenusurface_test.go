@@ -85,7 +85,7 @@ func TestTheTwoSurfacesAreTheDecodedListsInTheDecodedOrder(t *testing.T) {
 }
 
 // TestTheThreeDestinationsAreReachable keeps a row from regressing to the
-// disabled/no-op state DIV-099 recorded.
+// disabled/no-op state.
 func TestTheThreeDestinationsAreReachable(t *testing.T) {
 	f := openMissionMenu(t)
 	for _, a := range []gameMenuAction{gameMenuGameOptions, gameMenuSoundOptions, gameMenuQuestObjectives} {
@@ -263,7 +263,6 @@ func TestTheAcceleratorChoosesItsRow(t *testing.T) {
 	}
 }
 
-// DIV-006
 func TestRUKeyboardAcceleratorReachesItsLabel(t *testing.T) {
 	f := openMissionMenu(t)
 	f.words.MenuSave = string([]byte{0x7e, 0x91, 0xae, 0xe5, 0xe0, 0xa0, 0xad,
@@ -289,7 +288,7 @@ func TestRUKeyboardAcceleratorReachesItsLabel(t *testing.T) {
 	}
 }
 
-// TestRUTownAcceleratorCollisionFirstMatchWins is DIV-141: the town surface's
+// TestRUTownAcceleratorCollisionFirstMatchWins: the town surface's
 // own RU labels for Load and Abort both mark CP866 byte 0x82 (uppercase В,
 // MENU-KEY-013 evidence), so a key that resolves to it can only ever reach
 // the first row in scan order. This pins that resolution rather than leaving

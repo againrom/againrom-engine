@@ -19,7 +19,7 @@ import (
 // record the travel ends at.
 
 // secondMapOpening is one opening of the map: the record the party left,
-// whose point is the party's point on the map (R2-SESSION-177; DIV-3071), and
+// whose point is the party's point on the map (R2-SESSION-177), and
 // the route mode leaving town 1 selects (R2-ENGINE-272).
 type secondMapOpening struct {
 	from  partyPlace
@@ -193,7 +193,7 @@ func (p *worldMapPage) worldMapNow() *worldMapState {
 	c := t.state()
 	if c.mapOpen == nil {
 		// A LOAD at the map keeps no opening: the map opens in select mode
-		// with the party at the first available record (DIV-3071).
+		// with the party at the first available record.
 		from := partyPlace{}
 		if len(c.available) > 0 {
 			from = c.available[0]

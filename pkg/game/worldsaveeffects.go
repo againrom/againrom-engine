@@ -6,7 +6,7 @@ import (
 	"againrom/pkg/sim"
 )
 
-// DIV-1185: unused Token fields use the existing constructor policy. Effect's
+// Unused Token fields use the existing constructor policy. Effect's
 // complete serializer has no runtime caster field (SAV-EFFCHAIN-046). The
 // Token head's T0C and the Effect's E0C are the one byte at +0x0c, written
 // twice (SAV-TOKEN-034, SAV-EFFCHAIN-046).

@@ -13,12 +13,12 @@ import (
 // Projectile light: the identifiers the game's set gives a light kind stamp
 // the vertex light grid, rebuilt on every push (MAGIC-269, MAGIC-272;
 // R2-ENGINE-448). Client draw state only (MAGIC-274). Stamps overwrite in
-// draw order (MAGIC-270, DIV-2661).
+// draw order (MAGIC-270).
 
 // pathLightStamps writes the four vertices of each in-map path point's cell
 // at u8(step*phase), the set's PathLightStep (MAGIC-270). The points are the stored figure's native
 // display points; the column is x>>5 and the row is the ground row under the
-// point (DIV-2659).
+// point.
 func (mw *mapWorld) pathLightStamps(out []ui.LightStamp, points []image.Point, phase int, bounds sim.Bounds) []ui.LightStamp {
 	level := data.PathLightStep * uint8(phase)
 	for _, p := range points {
@@ -139,7 +139,7 @@ func structureLightRank(w *sim.World) func(a, b sim.Structure) int {
 // with a nonzero LightRadius R whose health word is positive writes one byte
 // to the (TileWidth+1)x(TileHeight+1) vertices of its rectangle moved by R-1
 // (TERR-LIGHT-285, TERR-LIGHT-286). The byte reads the viewer's tick counter
-// (TERR-LIGHT-287, DIV-4293). Dynamic lighting off skips it, as it skips the
+// (TERR-LIGHT-287). Dynamic lighting off skips it, as it skips the
 // point helper.
 func (mw *mapWorld) structureLightStamps(out []ui.LightStamp) []ui.LightStamp {
 	if mw.view == nil {

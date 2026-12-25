@@ -39,7 +39,7 @@ func ghostRow(units data.Collection) (int, data.UnitDef, bool) {
 }
 
 // unplacedUnitRow is the Units row of a creature no placement names: the row
-// named Ghost for its TypeID, else the TypeID's first face-1 row (DIV-4748).
+// named Ghost for its TypeID, else the TypeID's first face-1 row.
 func unplacedUnitRow(units data.Collection, typeID int32) (int, data.UnitDef, bool) {
 	if n, d, ok := ghostRow(units); ok && n <= 255 && d.TypeID == typeID {
 		return n, d, true

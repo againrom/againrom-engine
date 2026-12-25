@@ -12,8 +12,8 @@ import (
 // App against the arena of the loaded attack cycle witness. Each of them stores
 // a state, a destination or a building and no attack progress, so a warrior whose
 // blow is already loaded resolves it before the order takes hold
-// (AI-ORDER-039, HERO-CADENCE-112; DIV-1577). A different victim still gives the
-// blow up (DIV-1564).
+// (AI-ORDER-039, HERO-CADENCE-112). A different victim still gives the
+// blow up.
 
 // landing requires the warrior to be loaded on the creature when the order the
 // last click queued lands on the next tick, and returns that tick with the ticks
@@ -116,7 +116,7 @@ func (arena *loadedCycleArena) orderUse(t *testing.T, s sim.Structure) {
 // A warrior told to Defend a unit while his blow was on the way gave the blow up
 // and went about the order at once. The original finishes the blow it began and
 // then carries the order out (AI-CMD-054, AI-FOLLOWSET-116, AI-CMD-033,
-// AI-ORDER-039, HERO-CADENCE-112; DIV-1577).
+// AI-ORDER-039, HERO-CADENCE-112).
 //
 // The warrior is selected, ordered onto a creature with the attack key and a
 // click, and ordered again in the middle of his charge with the Defend key and a
@@ -170,7 +170,7 @@ func TestReleaseALoadedAttackCycleFinishesBeforeADefendOrder(t *testing.T) {
 
 // A warrior told to Patrol while his blow was on the way gave the blow up. The
 // original finishes it (AI-PATROL-018, AI-PATROL-017, AI-CMD-033, AI-ORDER-039,
-// HERO-CADENCE-112; DIV-1577). The order is the Patrol key and a click on the
+// HERO-CADENCE-112). The order is the Patrol key and a click on the
 // ground, given in the middle of the charge.
 func TestReleaseALoadedAttackCycleFinishesBeforeAPatrolOrder(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
@@ -190,7 +190,7 @@ func TestReleaseALoadedAttackCycleFinishesBeforeAPatrolOrder(t *testing.T) {
 
 // A warrior sent to use a structure while his blow was on the way gave the blow
 // up and walked at once. The original finishes the blow and then walks
-// (AI-STRUCTUSE-306, AI-ORDER-039, HERO-CADENCE-112; DIV-1577). The arena stands
+// (AI-STRUCTUSE-306, AI-ORDER-039, HERO-CADENCE-112). The arena stands
 // on the open ground of mission 20 nearest its fountain, so the warrior has a
 // walk to the fountain; the order is a click on the fountain with the warrior
 // selected.
@@ -319,8 +319,8 @@ func (arena *loadedCycleArena) cyclesLoaded(hero sim.EntityID, n int) int {
 // A warrior told to Defend a companion as his cycle was ending loaded one more
 // cycle on the creature before the order took hold. The setter stores a state
 // and pending order 0 and no progress, so once the cycle has ended nothing
-// loads another (AI-CMD-054, AI-FOLLOWSET-116, AI-ORDER-039, HERO-CADENCE-112;
-// DIV-1577). The order is the Defend key and a click on the companion given in
+// loads another (AI-CMD-054, AI-FOLLOWSET-116, AI-ORDER-039, HERO-CADENCE-112).
+// The order is the Defend key and a click on the companion given in
 // the last ticks of the recovery.
 func TestReleaseADefendOrderGivenAsACycleEndsLoadsNoSecondCycle(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
@@ -356,7 +356,7 @@ func TestReleaseADefendOrderGivenAsACycleEndsLoadsNoSecondCycle(t *testing.T) {
 // A saved game written while a Defend order waits behind the blow loads with the
 // blow still loaded and carries on identically to the world bytes it was saved
 // from: the blow lands, no second cycle loads, and the warrior walks to the
-// companion (DIV-1577).
+// companion.
 func TestReleaseADefendOrderWaitingBehindABlowSurvivesSaveAndLoad(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	arena := openLoadedCycleArena(t, 2)

@@ -49,7 +49,7 @@ func TestReleaseSecondCampaignStoneCurseAndSummonSurviveSAVEAndColdLOAD(t *testi
 	secondCheatWantReply(t, f, secondCheatLines(t, f, app, "#modify self +spells"), 7, sim.SelfSlot)
 	// Automatic casting at a level with no target class casts nothing, so the
 	// waits below refill mana for the two casts. Off is not used: a second-game
-	// Player set to Off reads the default Average again (DIV-3007).
+	// Player set to Off reads the default Average again.
 	mw.pending = append(mw.pending, sim.SetPlayerParameter(sim.SelfSlot, sim.PlayerParameterAutoCast, int32(sim.AutoCastMinimum)))
 	hero := releaseEntity(t, mw, id)
 	t.Logf("hero %d: mana %d of %d, Astral skill %d, known %#x", id, hero.Mana, hero.MaxMana, hero.Skill[5], hero.KnownSpells)

@@ -26,7 +26,7 @@ func (w *World) commandSupport(members []int) {
 // supportPass is programme 0x13's update of each member: a player's member is
 // left at prepared order 0 and stands, a computer's at 0xb; nothing here walks,
 // turns or attacks. A player's caster takes its support on the automatic-cast
-// path (R2-ENGINE-1200, DIV-4893, DIV-4894), a computer's one here.
+// path (R2-ENGINE-1200, DIV-4893), a computer's one here.
 func (w *World) supportPass(g *SavedGroup) {
 	w.walkSavedMembers(g, func(i int) {
 		defer w.computerSupportArm(i)
@@ -44,7 +44,7 @@ func (w *World) supportPass(g *SavedGroup) {
 
 // leaveSupport ends L's order for a unit a single-unit order has just taken:
 // the unit moves into its own command Group, whose builder leaves it at state
-// 0xc (R2-ENGINE-1201, DIV-4895).
+// 0xc (R2-ENGINE-1201).
 func (w *World) leaveSupport(i int) {
 	if w.entities[i].ActorState == actorStateSupport {
 		w.commandSavedGroup([]int{i}, orderNone, cell{})

@@ -93,7 +93,6 @@ func (w *World) OrderMapPickup(taker EntityID, at CellPoint, packIndex uint16) (
 // afterCollect has it called again after each take. The centre takes
 // the sack test alone; a ring cell also needs its footprint square clear of
 // the taker's move-kind plane-two bits (R2-ENGINE-3011).
-// DIV-4882, DIV-4883, DIV-4884.
 func (w *World) OrderSackCollect(taker EntityID) (order Command, ok bool) {
 	e, ok := w.collectTaker(taker)
 	if !ok {
@@ -250,7 +249,7 @@ type collectRuleBody struct {
 }
 
 // collectBodies: the first game searches at once (DIV-6571); the second lets
-// the order stand until the group pass (R2-ENGINE-3745, DIV-4884).
+// the order stand until the group pass (R2-ENGINE-3745).
 var collectBodies = [...]collectRuleBody{
 	collectAtOnce: {next: func(w *World, _ int, _ PendingOrder, taken SackPickup) SackPickup { return w.collectNext(taken) }},
 	collectAtPass: {next: (*World).collectAgain},

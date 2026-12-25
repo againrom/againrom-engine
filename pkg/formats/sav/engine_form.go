@@ -288,8 +288,7 @@ func zeroFill(n int) func([]byte) []byte {
 
 // commandWord is word +0x16 of the second game's Unit command, 65500 in
 // every original-made record (R2-SESSION-339) and the constructor's value
-// (R2-ENGINE-846); writeCommands writes an order's stamp over it
-// (DIV-4479).
+// (R2-ENGINE-846); writeCommands writes an order's stamp over it.
 const commandWord = 65500
 
 // commandFill is the second game's 184-byte Unit command: word +0, the
@@ -900,7 +899,7 @@ func dropClassRecords(data *DocumentData, classes []string) {
 // no terrain entry bytes past the first game's cell fields, no result slot
 // past the hundred and no stance outside 50x50: the profile's entries get
 // zero there but what its terrain rule writes and the stances keeps holds,
-// and its cells no first-game trigger tail (DIV-4350).
+// and its cells no first-game trigger tail.
 func (p *Profile) worldForm(w *DocumentWorldData, keeps ProfileKeeps) {
 	if n := p.cellRest() * len(w.Cells); len(w.CellRest) != n {
 		w.CellRest = make([]byte, n)
@@ -978,7 +977,7 @@ func (f *documentForm) sight(data *DocumentData, side int, sees func(viewer, own
 
 // write lists the cells the rule keeps, stores each entry's own key and
 // footprint occupants and orders the entries by bucket. The order inside a
-// bucket is not claimed: the key falls inside it (DIV-4351). A cell whose
+// bucket is not claimed: the key falls inside it. A cell whose
 // entry names a Building takes its two plane bytes from planes: the
 // original's refresh of an entry cell folds the Building's blocking bit
 // into both (R2-ENGINE-758).
@@ -1146,8 +1145,8 @@ func (o *formOrder) write(r *DocumentRecordData, engine []byte, attack bool, key
 }
 
 // StoreEngineDocument is a profile document holding the engine's own encoded
-// document in its AgainromForm leaf, which EngineDocument answers on LOAD
-// (DIV-4304). EncodeDocumentData encodes it.
+// document in its AgainromForm leaf, which EngineDocument answers on LOAD.
+// EncodeDocumentData encodes it.
 func StoreEngineDocument(data DocumentData, engine []byte) (DocumentData, error) {
 	if p, ok := ProfileOf(engine); !ok || p != FirstGame {
 		return DocumentData{}, fmt.Errorf("sav: the engine document is not an Asg& document")

@@ -62,7 +62,7 @@ func guardRouteAttacks(w *World) bool {
 
 // A second-game Group at programme byte 18, the second guard handler, takes
 // the guard route after a LOAD, and its member attacks the hero next to it
-// (R2-ENGINE-507, DIV-4285).
+// (R2-ENGINE-507).
 func TestSecondGameGuardRouteAttacksAfterLoad(t *testing.T) {
 	w := guardRouteWorld(t, true, guardRouteB)
 	if !guardRouteAttacks(w) {

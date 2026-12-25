@@ -169,8 +169,8 @@ func TestWorldMapMissedClickSkipsTheCrossAnimationToo(t *testing.T) {
 	}
 }
 
-// TestWorldMapReturnHomeWaitsForTheCrossAnimationToPassItsEnd checks DIV-1545
-// on the homeward trip, which TOWN-121 sends through the same arrival step
+// TestWorldMapReturnHomeWaitsForTheCrossAnimationToPassItsEnd checks
+// the homeward trip, which TOWN-121 sends through the same arrival step
 // with destination zero: the party reaches the square on the tick the Cross
 // animation passes its end, not when the reveal ends.
 func TestWorldMapReturnHomeWaitsForTheCrossAnimationToPassItsEnd(t *testing.T) {

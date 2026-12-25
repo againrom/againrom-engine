@@ -129,7 +129,7 @@ func TestNativeActorStaleSlotMovesToItsFootprint(t *testing.T) {
 }
 
 // A script's removal and placement (instants 16 to 18) leave and enter the
-// actor's cells, so its slot follows it (DIV-3099). Loss control: the cell it
+// actor's cells, so its slot follows it. Loss control: the cell it
 // left holds no slot of it.
 func TestMapPresenceMovesTheActorsCellSlot(t *testing.T) {
 	w := cellPlaneSlotWorld(t, []Entity{{ID: 1, X: 3, Y: 3, HP: 10, MaxHP: 10, Domain: DomainGround}}, nil)

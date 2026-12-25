@@ -310,7 +310,7 @@ func (t *townScreen) dressShop(v *ui.ShopScreenView) {
 	}
 	if p := r.Pane; p != nil {
 		// The pane and its doll are the campaign party's, the shop's
-		// customers; the strip is the campaign's bag (DIV-4081, DIV-3043).
+		// customers; the strip is the campaign's bag.
 		l.Character, l.Book, l.BookOffset = true, p.Book, p.BookOffset.Pt()
 		hero, mask, info := t.heroPane(p)
 		v.Character = hero

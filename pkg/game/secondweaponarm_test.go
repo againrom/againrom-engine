@@ -83,7 +83,7 @@ func wornHuman(t *testing.T, doc *sav.DocumentData, place string, code uint16) (
 // A second-game mission SAVE after a weapon swap writes the hero's
 // weapon-arm modifier words as his held weapon's own record forms them:
 // to-hit at UD4 +0x12, damage base and spread at +0x20/+0x21, each the
-// weapon record's attack block (DIV-3359). The original's removal subtracts
+// weapon record's attack block. The original's removal subtracts
 // that record's block from these words, so words left from the previous
 // weapon wrap its damage to about 243 after the next swap.
 func TestSecondMissionSaveWritesTheSwappedWeaponArm(t *testing.T) {

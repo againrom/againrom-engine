@@ -14,7 +14,7 @@ import (
 // then places it in quiet town 2 at a later stage with town 2 and mission n
 // available, leaves by GATES and enters mission n through the destination
 // rows. The stage and destinations are a constructed campaign position for
-// maps no published inn entry admits from a new game (DIV-2392).
+// maps no published inn entry admits from a new game.
 func secondLaterEntry(t *testing.T, f *FrontEnd, app *ui.App, n int, stage int32) {
 	t.Helper()
 	secondLaterEntryWith(t, f, app, n, stage, nil)

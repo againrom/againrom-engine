@@ -260,7 +260,7 @@ func (w *World) motionAdmissionIssue(m SavedActorMotion, e Entity) string {
 	// the place to refuse a file that violates this ahead of that later,
 	// harder-to-diagnose failure, on the out-of-bounds check just above's own
 	// precedent. This checks each list's OWN internal pairs only, never a
-	// pair spanning the two lists: DIV-951 does not concatenate them.
+	// pair spanning the two lists: the lists are not concatenated.
 	// A route cell this unit's own domain cannot cross is expected input:
 	// MOVE-ROUTE-004 states the original's own route extractor "does not
 	// re-test passability", so a route may name a closed cell. The route is

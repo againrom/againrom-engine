@@ -440,7 +440,7 @@ func (t *shopController) shopDrag(from, to ui.ShopControl, at ...int) ui.TownAct
 	case from.Kind == ui.ShopControlPackCell && to.Kind == ui.ShopControlDoll:
 		return t.shopEquipFromPack(from.Index)
 	case from.Kind == ui.ShopControlShelfCell && to.Kind == ui.ShopControlDoll:
-		// Shelf stamp: the release returns it (SHOP-098, DIV-1667).
+		// Shelf stamp: the release returns it (SHOP-098).
 		return ui.TownAction{}
 	case from.Kind == ui.ShopControlDoll && to.Kind == ui.ShopControlPackCell:
 		return t.shopUnequipDoll(from.Index + 1)
@@ -490,7 +490,7 @@ func (t *shopController) ShopSuppressDoll(slot int) {
 // slot 1 empty and who carries a weapon anyway — `rosterTemplate`
 // (pkg/mapload/spawn.go) builds exactly such a companion. A drag on any
 // OTHER slot of that member would have suppressed a figure missing the
-// weapon layer the ordinary figure still shows, `DIV-085`'s own disagreement
+// weapon layer the ordinary figure still shows, the disagreement
 // between a hit test and a drawn pixel.
 func (t *shopController) refreshShopDrag(want int) {
 	if want == t.shopSuppressSlot {

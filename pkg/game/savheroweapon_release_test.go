@@ -147,7 +147,7 @@ func (s weaponSwap) swap(t *testing.T, f *FrontEnd, code uint16) {
 
 // TestReleaseHeroWeaponSwapWritesTheWornWeapon: each equip and removal on the
 // inventory route, then a SAVE, writes the modifier words of the weapon then
-// worn and the worn weight as own weight (DIV-3358, DIV-3359); a LOAD of that
+// worn and the worn weight as own weight; a LOAD of that
 // SAVE keeps the words, and the next swap on the loaded game writes the
 // sword's words again. The unchanged SAVE writes the sword's words.
 func TestReleaseHeroWeaponSwapWritesTheWornWeapon(t *testing.T) {
@@ -172,7 +172,7 @@ func TestReleaseHeroWeaponSwapWritesTheWornWeapon(t *testing.T) {
 // TestReleaseUnknownWeaponArmFormsFromTheWornSet: a hero whose weapon-arm
 // modifier bytes are unknown, as a record the engine cannot attribute holds
 // them, writes the worn set's words after the next swap and after the
-// removal, not the retained bytes (DIV-3359).
+// removal, not the retained bytes.
 func TestReleaseUnknownWeaponArmFormsFromTheWornSet(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	s := openWeaponSwap(t)

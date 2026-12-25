@@ -12,7 +12,7 @@ import (
 
 // This is a current native-state producer, not a claim about original heap
 // defaults. All 76 AI bytes, both lists and the selector come from the current
-// registry (DIV788). SAV-GRPAI-563 proves that LOAD replaces the final four AI
+// registry. SAV-GRPAI-563 proves that LOAD replaces the final four AI
 // pointer bytes; zero is the encoder's deterministic transport spelling there.
 func newSavedGroupRecord() sav.DocumentRecordData {
 	return sav.DocumentRecordData{
@@ -27,7 +27,7 @@ func newSavedGroupRecord() sav.DocumentRecordData {
 // Generated native command Groups carry a typed slot, not a source address.
 // Their exact native container identifies the Player that append installed as
 // owner. Without an exact container, the Player must hold the typed owner
-// Slot (firstSlotPlayer, DIV-788). This is separate from imported owner precedence
+// Slot (firstSlotPlayer). This is separate from imported owner precedence
 // (SAV-GRPOWNER-561), where owner and enclosing Player can disagree.
 func validateAuthoredSavedGroupAuthority(state *SnapshotSAVDocument, binding SnapshotSAVGroupBinding, group sim.SavedGroup) error {
 	if !binding.Authored || !group.Authored || binding.ContainerID != group.ContainerID ||
@@ -46,8 +46,8 @@ func validateAuthoredSavedGroupAuthority(state *SnapshotSAVDocument, binding Sna
 func bindAuthoredSavedGroup(state *SnapshotSAVDocument, group sim.SavedGroup, players map[uint32]uint16) (SnapshotSAVGroupBinding, error) {
 	b := SnapshotSAVGroupBinding{ID: group.ID, Authored: true, ContainerID: group.ContainerID, PlayerObject: players[group.ContainerID]}
 	if b.ContainerID == 0 && group.Owner.Class == 1 {
-		// DIV-788 debt: no current Player holds the Group (two Players share
-		// its owner Slot). It is written in the first Player of that Slot, the
+		// A Group no current Player holds (two Players share
+		// its owner Slot) is written in the first Player of that Slot, the
 		// rule the export applies to an actor's owner.
 		var err error
 		if b.PlayerObject, err = firstSlotPlayer(state, group.Owner.Owner); err != nil {
@@ -278,7 +278,7 @@ func projectSavedGroupRoster(state *SnapshotSAVDocument, world *sim.World, group
 	bindings.Groups = next
 	slices.SortFunc(bindings.Members, savedGroupMemberCompare)
 	// A Group field or actor root the projection cannot write is a gap: the
-	// save keeps the loaded document's Groups (DIV-6676).
+	// save keeps the loaded document's Groups.
 	if err := appendCurrentActorRoots(state, world); err != nil {
 		return err.Error(), nil
 	}

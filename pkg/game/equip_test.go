@@ -1478,7 +1478,7 @@ func TestUnequippingTheStartingWeaponMovesDamageBaseToBareNotToTheStartingWeapon
 }
 
 // TestRaisingASkillAfterUnequippingTheStartingWeaponKeepsTheHeroBare is
-// DIV-067's own witness for recomputeRaisedSkills (rearm.go): a hero takes
+// the witness for recomputeRaisedSkills (rearm.go): a hero takes
 // his starting weapon off, then his level rises with no equip command on
 // that tick, and the recompute the raise triggers must read his empty slot
 // 1 as taken off (bare) rather than never armed (the starting weapon) —

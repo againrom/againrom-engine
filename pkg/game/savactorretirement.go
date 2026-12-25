@@ -15,7 +15,7 @@ func retireCurrentActors(state *SnapshotSAVDocument, world *sim.World) error {
 	world = world.WithGroupRegistry()
 	groups, _, _ := world.SavedGroups()
 	// A roster gap keeps the document's Groups; the graph projection below
-	// names the gap (DIV-6676).
+	// names the gap.
 	next, err := cloneSavedDocument(state)
 	if err != nil {
 		return err

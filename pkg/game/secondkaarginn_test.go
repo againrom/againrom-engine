@@ -251,7 +251,7 @@ func TestKaargInnTavernerStepsEachSeriesOnce(t *testing.T) {
 
 // Kvox6..8 by R(3) and Kdish1..4 by R(4) each run on their own clock of
 // 2000+R(2000) ms, drawn after each request; the first paint finds both
-// clocks past (R2-ENGINE-687, DIV-4271). Entry requests Kin1 and loops
+// clocks past (R2-ENGINE-687). Entry requests Kin1 and loops
 // Kvox5; a pause stops the loop.
 func TestKaargInnVoiceAndDishClocks(t *testing.T) {
 	h := &kaargInnHost{draws: []int{

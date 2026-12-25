@@ -280,7 +280,7 @@ func (w *World) issueSavedGroupDestination(g *SavedGroup, members []int, ordered
 		// AND IT ENDS THE FIGHT THIS MEMBER WAS IN BETWEEN CYCLES, by the rule the
 		// plain move arm follows: walking and attacking are one state, so a member
 		// sent somewhere holds a destination and no victim, except behind a loaded
-		// cycle (MOVE-FORM-036, MOVE-GATE-035; DIV-1563).
+		// cycle (MOVE-FORM-036, MOVE-GATE-035).
 		e.clearAttackBetweenCycles()
 
 		x, y := ordered.x, ordered.y

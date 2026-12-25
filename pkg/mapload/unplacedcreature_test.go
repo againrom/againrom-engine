@@ -16,7 +16,7 @@ func unplacedCreatureRow(name string, body, typeID, face int32) ghostResistanceE
 	return ghostResistanceEntry{name: name, params: params}
 }
 
-// TestSourceActorSeedRowZeroRow pins DIV-4748's reader.
+// TestSourceActorSeedRowZeroRow pins the reader.
 func TestSourceActorSeedRowZeroRow(t *testing.T) {
 	row := func(name string, body, typeID, face, rotation int32) ghostResistanceEntry {
 		e := unplacedCreatureRow(name, body, typeID, face)
@@ -61,7 +61,7 @@ func TestSourceActorSeedRowZeroRow(t *testing.T) {
 	}
 }
 
-// TestConstructActorBasisUnplacedCreatureRow pins DIV-4748 and its controls.
+// TestConstructActorBasisUnplacedCreatureRow pins the unplaced row and its controls.
 func TestConstructActorBasisUnplacedCreatureRow(t *testing.T) {
 	table := &Table{Units: ghostResistanceCollection{
 		{},

@@ -8,7 +8,7 @@ type DialogFrame struct {
 	Pieces   [9]*image.RGBA
 	Portrait *image.RGBA
 	// PortraitBack is the 160x240 picture a dialogue pane shows behind every
-	// speaker, cut at that speaker's own window (DIV-1485). The original draws
+	// speaker, cut at that speaker's own window. The original draws
 	// it first, opaque, then the speaker's picture keyed over it
 	// (`REG-NPC-089`, `TOWN-150`).
 	PortraitBack *image.RGBA

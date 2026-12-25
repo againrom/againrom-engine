@@ -324,7 +324,7 @@ func TestReleaseSecondInnPatronNamesInstalled(t *testing.T) {
 
 // The SPELLCASTER caption's actor value is the book mask in both games, behind
 // a positive mana maximum for a person (TAVERN-035, R2-ENGINE-580); the second
-// game's creature needs the mana too (DIV-4086).
+// game's creature needs the mana too.
 func TestSpellcasterValue(t *testing.T) {
 	for _, c := range []struct {
 		files  *gameFiles

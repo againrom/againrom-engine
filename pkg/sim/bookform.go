@@ -23,7 +23,7 @@ type bookForm struct {
 
 // A book is an item of kind 5 with one teach effect 42 in both games
 // (R2-ENGINE-5199). The second game's is read by the first game's rule on
-// owner direction and teaches only a spell the book holds, 1..29 (DIV-4369).
+// owner direction and teaches only a spell the book holds, 1..29.
 var bookForms = [...]bookForm{
 	rules.SpellGameFirst:  {kind: 5, effect: 42, consumeKnown: true},
 	rules.SpellGameSecond: {kind: 5, effect: 42, part: 14, row: 0x80, slotted: true},

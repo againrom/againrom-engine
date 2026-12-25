@@ -11,7 +11,7 @@ import (
 	"againrom/pkg/sim"
 )
 
-// triggerClosureCases is the table for the first four DIV-387 buckets:
+// triggerClosureCases is the table for the first four trigger closure buckets:
 // the 52-key denominator filter, the drop cells, the exact check silence and
 // the trigger pair/short-circuit/decision/latch record. Every assertion is
 // made at the production value and fails if the named behaviour changes.

@@ -304,7 +304,7 @@ func TestDragDollSlotToPackUnequips(t *testing.T) {
 }
 
 // TestDragFromPackReleasedOutsideEveryBoxDropsToTheGround is round 2's own
-// closing case for item 4's pack origin (`ITEM-DROP-008`, `DIV-088`): a
+// closing case for item 4's pack origin (`ITEM-DROP-008`): a
 // release on neither the doll box, the worn box nor the pack bar —
 // inventoryCaptures' own single surface — raises the ground-drop request
 // instead of returning silently to origin, which is what this exact
@@ -573,7 +573,7 @@ func TestHoverDuringADollDragReadsTheSuppressedMask(t *testing.T) {
 // suppressed mask built without the layers UNDER the lifted one — every pixel
 // such a mask names, the ordinary mask names identically.
 //
-// That is the case DIV-085's stated property turns on once a doll carries
+// That is the case the slot mask property turns on once a doll carries
 // stacked layers: a hit test and a drawn pixel may never disagree, and after
 // the lift the drawn pixel belongs to the layer below. The mask below is what
 // composeInventorySubject produces when the dragged slot's own code is

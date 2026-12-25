@@ -32,7 +32,7 @@ var dialogueBackdropWant = []struct {
 }
 
 // A dialogue speaker stands on the installed backdrop cut at the speaker's own
-// window (DIV-1485), through ordinary town input on the shipped first town:
+// window, through ordinary town input on the shipped first town:
 // the shopkeeper's quest dialogue that opens when the shop is entered, then
 // the tavern NPC's dialogue through that NPC's own row.
 func TestReleaseDialoguePortraitBackdrop(t *testing.T) {

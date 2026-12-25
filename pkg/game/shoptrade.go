@@ -397,7 +397,7 @@ func (t *shopController) shopEquipFromPack(i int) ui.TownAction {
 }
 
 // shopEquipFromShelf buys and uses or wears one unit of the chosen rack's
-// cell i (DIV-087). A refusal keeps the stock and the gold.
+// cell i. A refusal keeps the stock and the gold.
 func (t *shopController) shopEquipFromShelf(i int) ui.TownAction {
 	if t.shopChosen < 0 || t.shopChosen >= len(t.rack()) || !t.rack()[t.shopChosen].stocked {
 		return ui.TownAction{}

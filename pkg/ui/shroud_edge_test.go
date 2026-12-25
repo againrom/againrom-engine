@@ -86,7 +86,7 @@ func TestShroudStillHidesUnseenTerrain(t *testing.T) {
 // corners visible, explored, unseen and visible (levels 0, 8, 16, 0) is
 // shrouded pixel by pixel on the integer span ramp, and each level keeps
 // (16-L)/16 of the packed channels (TERR-FOG-037, TERR-FOG-083,
-// TERR-FOG-084, DIV-515).
+// TERR-FOG-084).
 func TestShroudPassDrawsTheSpanRampThroughTheTable(t *testing.T) {
 	if _, err := ebiten.NewShader([]byte(shroudShader)); err != nil {
 		t.Fatalf("shroud shader: %v", err)

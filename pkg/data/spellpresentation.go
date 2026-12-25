@@ -257,7 +257,7 @@ var burstLightSteps = []LightStep{{1, 16}, {2, 8}, {3, 0}, {3, 0}, {3, 8}, {3, 1
 // The first game's set: MAGIC-CASTSPAWN-033, MAGIC-BOLTSTILL-072,
 // MAGIC-TRAIL-073, MAGIC-BURSTLIFE-034, MAGIC-OVERLAYART-051,
 // ANIM-CAST-027, ANIM-147, MAGIC-265, MAGIC-270, MAGIC-271,
-// MAGIC-UNITLIGHT-057, DIV-501.
+// MAGIC-UNITLIGHT-057.
 var firstSpellPresentation = SpellPresentation{
 	Game: rules.SpellGameFirst, LastSoundRow: len(rules.SpellProfile(rules.SpellGameFirst)),
 	NamedRows: len(rules.SpellProfile(rules.SpellGameFirst)), BookRows: rules.SpellBookRows(rules.SpellGameFirst), DrainLifeAliasRow: 11,
@@ -282,8 +282,8 @@ var firstSpellPresentation = SpellPresentation{
 
 // The second game's set: R2-ENGINE-445..448, R2-ENGINE-394. Lives other
 // than the chain's 13 and Blizzard's 16, the trail-free travel of 18 and
-// 40, the overlay join and LastSoundRow's silent slots are chosen:
-// DIV-3103, DIV-3104, DIV-3106. Teleport's two records of 21 updates are
+// 40, the overlay join and LastSoundRow's silent slots are chosen.
+// Teleport's two records of 21 updates are
 // R2-ENGINE-703's; Heal's and Drain Life's one update R2-ENGINE-691's. A cast
 // object no row names ends on its first update: the packet's life word is 0,
 // from a unit caster or any other (R2-ENGINE-691, R2-ENGINE-1520,

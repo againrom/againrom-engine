@@ -110,8 +110,8 @@ type connection struct {
 	// is answered with Create and never shown.
 	creates bool
 	run     dialogRun
-	// selectRun is Select Connection's window beneath TCP/IP Settings
-	// (DIV-6200): drawn without focus or hover, it takes no input.
+	// selectRun is Select Connection's window beneath TCP/IP Settings:
+	// drawn without focus or hover, it takes no input.
 	selectRun dialogRun
 	address   string
 	caret     int
@@ -191,7 +191,7 @@ func (f *flow) connectionDialog(stage connectStage) Dialog {
 		d.Title, d.Heads = w.CreateOrJoin, []string{w.Games, w.Players}
 		// Games lists no game; Join needs a join seam and the address the
 		// TCP/IP Settings field holds (DIV-5196). Join draws dark while no
-		// game is listed (DIV-6200).
+		// game is listed.
 		noJoin := f.pages.characterFiles.Join == nil || f.loadUI.connect.address == ""
 		d.Answers, d.Default = []dialogAnswer{{Label: w.Games, Disabled: true},
 			{Label: w.Join, Disabled: noJoin, DisabledLook: len(d.Runs) == 0},
@@ -239,7 +239,7 @@ func (f *flow) showConnection(stage connectStage) {
 	c.selectRun = dialogRun{}
 	if stage == connectSettings {
 		// TCP/IP Settings stands over Select Connection, which stays
-		// visible behind it (DIV-6200).
+		// visible behind it.
 		c.selectRun = dialogRun{Dialog: f.connectionDialog(connectSelect), under: true}
 	}
 	c.caret = utf8.RuneCountInString(c.address)
@@ -411,7 +411,7 @@ func connectDisplay(s string) string { return s }
 
 // composeConnection draws the open box over the page. TCP/IP Settings is
 // composed over Select Connection, which stands beneath it without focus
-// or hover and with its first row selected (DIV-6200).
+// or hover and with its first row selected.
 func (a *App) composeConnection(dst *image.RGBA, font *text.Font, v pageView, pointer image.Point, pointerOK bool) {
 	c := &v.ui.connect
 	if c.stage == connectSettings {

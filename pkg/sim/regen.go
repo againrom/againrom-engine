@@ -9,7 +9,7 @@ import (
 
 // Native regeneration (0109) retains its widened arithmetic policy. Imported
 // source-current actors dispatch to originalregen.go's signed-word consumer
-// instead (1107, DIV-738); native-retired actors use this legacy branch.
+// instead (1107); native-retired actors use this legacy branch.
 //
 // regenPhase is the sixteen-sub-tick slot the pass dispatches on. It shares
 // worldPassPhase's value and not its reason, so it is no alias of it.

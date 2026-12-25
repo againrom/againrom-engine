@@ -102,7 +102,7 @@ func (a ActorSpellbook) KnownSpells() uint32 { return savedSpellMembership(a.Spe
 
 // ActorSpellbooks follows every Player under one shared archive state
 // (SAV-DOC-053, SAV-ROSTER-024). Repeated actor references name one actor;
-// shared Spell references produce detached per-actor values (DIV-691).
+// shared Spell references produce detached per-actor values.
 // A malformed late Player cannot publish a partial book population. The dead
 // list's corpse records follow, marked Corpse, for the corpse book step.
 func (f *File) ActorSpellbooks(current ...uint16) ([]ActorSpellbook, error) {

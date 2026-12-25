@@ -38,7 +38,7 @@ func unitResidualRecordForAudit(e sim.Entity, byArchive map[uint16]sav.ActorReco
 // unitResidualWantForAudit is the own weight, load and whole-cell sight LOAD
 // keeps for one record: the stored words (SAV-794). A Unit record holding
 // capacity 0 and own weight 0 was written by this engine before every Unit
-// record carried capacity 300 and its own weight (DIV-1675; SAV-UNITFLD-049:
+// record carried capacity 300 and its own weight (SAV-UNITFLD-049:
 // the constructor's 300 is never recomputed). LOAD gives it the own weight the
 // load law leaves beside its container (ITEM-LOAD-005), which its SAVE writes.
 func unitResidualWantForAudit(c sav.Character) (own, load int16, sight uint8) {

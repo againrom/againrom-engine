@@ -244,7 +244,7 @@ func humanSpeedStat(e sim.Entity) int {
 
 // The original aggregate is independent stored state, not an assertion that
 // it equals the six XP slots. Keep it while those slots still match the
-// retained entry basis. Later native award/rearm producers remain DIV-675.
+// retained entry basis.
 func (mw *mapWorld) retainedHumanExperience(e sim.Entity, native int) int {
 	if mw.mission == nil {
 		return native

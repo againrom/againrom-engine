@@ -31,7 +31,7 @@ var saveFormFixes = [...]bool{FirstFormat: true, SecondFormat: false}
 //   - A unit's loot link outside 1 to the loot count is written as 0, and a
 //     loot record a unit links takes that unit's id as owner (ALM-SAVE-255).
 //   - A loot record with an owner takes the owner unit's position; one whose
-//     owner is no unit moves to the unit with id 1 (ALM-SAVE-255, DIV-3252).
+//     owner is no unit moves to the unit with id 1 (ALM-SAVE-255).
 func SaveForm(data []byte, formats ...Format) ([]byte, error) {
 	doc, err := OpenDocument(data, formats...)
 	if err != nil {

@@ -185,7 +185,7 @@ func TestComposeTipPanelDrawsTheGemForToggleState(t *testing.T) {
 	}
 }
 
-// TipPanelFits reports true for a panel with no text to lose (DIV-162's own
+// TipPanelFits reports true for a panel with no text to lose (the
 // "there is no text to lose" reading of a not-Showing view).
 func TestTipPanelFitsNotShowingIsTrue(t *testing.T) {
 	if !TipPanelFits(TipPanelView{}) {
@@ -194,7 +194,7 @@ func TestTipPanelFitsNotShowingIsTrue(t *testing.T) {
 }
 
 // TipPanelFits tells a rect that holds every wrapped line apart from one
-// that drops the last (DIV-162): the same text and font, only the rect's own
+// that drops the last: the same text and font, only the rect's own
 // height differs, one line's worth apart on either side of the boundary
 // ComposeTipPanel's own draw loop already stops at.
 func TestTipPanelFitsTellsAFullRectFromATruncatingOne(t *testing.T) {

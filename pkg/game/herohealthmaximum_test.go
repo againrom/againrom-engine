@@ -35,14 +35,14 @@ func TestMissionPartyHealthMaximumComesFromTheDerivation(t *testing.T) {
 	if health != d.HealthMax || health <= 0 {
 		t.Fatalf("health = %d, d.HealthMax = %d -- want the recompute's own positive maximum", health, d.HealthMax)
 	}
-	// DIV-1390 names the exact gap: an original resave of this identical
+	// The exact gap: an original resave of this identical
 	// fixture (same Body, same trained skill, replayed through no chargen
 	// screen of its own) reads a health maximum of 137, eight under this
 	// number. This assertion pins what Hero.Recompute -- implemented from
 	// HERO-HP-072's own text -- actually produces today, not the ground
 	// number the resave shows.
 	if d.HealthMax != 145 {
-		t.Fatalf("HealthMax = %d, want 145 (DIV-1390 records the gap against a 137 ground resave)", d.HealthMax)
+		t.Fatalf("HealthMax = %d, want 145 (a ground resave reads 137)", d.HealthMax)
 	}
 	if m.Hero.Body != 43 || m.Hero.Skill[data.SkillBlade] != 10 {
 		t.Fatalf("fixture drifted: Body=%d Skill[Blade]=%d", m.Hero.Body, m.Hero.Skill[data.SkillBlade])

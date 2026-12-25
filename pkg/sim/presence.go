@@ -224,8 +224,8 @@ func (w *World) placeAt(i int, x, y int32) bool {
 
 // leavePresenceCells and enterPresenceCells keep a World's cell slots with
 // map presence: a removal leaves the actor's cells and a placement enters
-// them, by the crossing's rules (SAV-CELLLEAVE-584, SAV-CELLENTRY-582;
-// DIV-3099). A World holds slots with planes or as a slot table; any other
+// them, by the crossing's rules (SAV-CELLLEAVE-584, SAV-CELLENTRY-582).
+// A World holds slots with planes or as a slot table; any other
 // World holds none.
 func (w *World) leavePresenceCells(i int) {
 	if w.holdsPresenceSlots() {

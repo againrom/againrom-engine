@@ -82,7 +82,7 @@ func TestSecondInnHireTakesFirstWord(t *testing.T) {
 }
 
 // A seat click on a hire actor or a talk actor selects the seat
-// (R2-SESSION-213, DIV-3110); the hire button runs Hire or Fire on a hire
+// (R2-SESSION-213); the hire button runs Hire or Fire on a hire
 // actor and does nothing on a talk actor (R2-ENGINE-496, R2-ENGINE-497).
 func TestSecondInnHireRouting(t *testing.T) {
 	text := synth.File{Path: "text/town.txt", Data: []byte("#npc1accept30\r\n<NPC=1,PART=1>\r\nAccepted.\r\n#npc1about\r\n<NPC=1,PART=1>\r\nAbout this person.\r\n#other\r\n")}

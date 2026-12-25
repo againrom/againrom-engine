@@ -103,7 +103,7 @@ type SecondMapCensus struct {
 	NoUnitRow, NoHumanRow []int32 // distinct server ids with no definition row
 
 	// AuthoredHP counts placements whose record carries a current health
-	// under the engine-derived field reading (DIV-2357); BornFallen counts
+	// under the engine-derived field reading; BornFallen counts
 	// those that carry zero or less and so start fallen.
 	AuthoredHP, BornFallen         int
 	NoRowPlacements                int
@@ -121,7 +121,7 @@ type SecondMapCensus struct {
 	BankSlots                  []int32 // scenario bank slots instant 35 writes
 
 	// SharedNodes counts compiled nodes whose opcode runs on the first game's
-	// handler with no published ROM2 contract (DIV-2355); SharedChecks and
+	// handler with no published ROM2 contract; SharedChecks and
 	// SharedInstants name those opcodes.
 	SharedNodes                  int
 	SharedChecks, SharedInstants []int32
@@ -173,7 +173,7 @@ const (
 // Blockers names every gap class the map shows, in a fixed order. A map
 // with none is one this census cannot tell from a supported map. Missing
 // event or failure text is reported but blocks nothing: the mission screen
-// shows the generic failure notice for it (DIV-2356).
+// shows the generic failure notice for it.
 func (c SecondMapCensus) Blockers() []string {
 	if c.Err != "" {
 		return []string{BlockStart}

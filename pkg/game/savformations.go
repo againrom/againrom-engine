@@ -142,7 +142,7 @@ func savedFormationWorld(state *SnapshotSAVDocument, world *sim.World, project b
 }
 
 // savedFormationOwnerDiffers reports a Group whose formation owner is not its
-// binding's Player. A Group no current Player holds has none (DIV-788).
+// binding's Player. A Group no current Player holds has none.
 func savedFormationOwnerDiffers(bindings *SnapshotSAVGroupBindings, binding SnapshotSAVGroupBinding, g sim.SavedGroup) bool {
 	return g.ContainerID != 0 && g.OwnerID != savedFormationOwnerID(bindings, binding.Owner)
 }

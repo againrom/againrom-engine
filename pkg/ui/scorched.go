@@ -10,7 +10,7 @@ import (
 
 // sceneryBurnTicks is how long the flame stands over a tree a fire reaches and
 // scenerySteamTicks how long steam rises there on moving ground, in both games
-// (R2-ENGINE-5525, R2-ENGINE-5904, DIV-1026).
+// (R2-ENGINE-5525, R2-ENGINE-5904).
 const (
 	sceneryBurnTicks  = 22
 	scenerySteamTicks = 18

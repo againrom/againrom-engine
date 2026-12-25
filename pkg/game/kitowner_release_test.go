@@ -516,7 +516,7 @@ func TestKitOwnerResaveMission120Release(t *testing.T) {
 		t.Fatal("600 ticks left the world unchanged")
 	}
 	// 14: LOAD also reads the original's own Ballista Unit
-	// as a hire, beside the legacy row-0 Human the kit wrote (DIV-1709).
+	// as a hire, beside the legacy row-0 Human the kit wrote.
 	if got := len(f.live.mission.party); got != 14 {
 		t.Fatalf("party holds %d members after 600 ticks, want 14", got)
 	}

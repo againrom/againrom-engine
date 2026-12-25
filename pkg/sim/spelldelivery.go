@@ -3,7 +3,7 @@ package sim
 // A prepared effect keeps its power, rule and destination while its own clock
 // runs, or, released, until the next effect pass. It owns no renderer object
 // (MAGIC-DELIVERY-170). Target/source lifetime
-// and the cell-centre metric are the bounded native policy in DIV-1271.
+// and the cell-centre metric are a bounded native policy.
 type spellDelivery struct {
 	ConstructSacrifice bool `json:",omitempty"`
 	BirthTick          uint64

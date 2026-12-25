@@ -28,7 +28,7 @@ import (
 // The dragon's bars are 96 columns centred on its footprint, the health
 // bar's top 50 rows above it, as the owner's capture of the original shows
 // (DIV-1460). The ogre's bar spans its installed units.reg selection box, 60
-// columns, 2 rows above the box's top edge (DIV-1481). A wide bar has the
+// columns, 2 rows above the box's top edge. A wide bar has the
 // measured cap at both ends and its interior filled in proportion to the pool,
 // half blended because the unit is not selected; a unit with no mana has no
 // mana bar. The three units stand on their placed cells throughout, and

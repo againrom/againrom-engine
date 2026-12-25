@@ -82,7 +82,7 @@ func secondBareLoad(t *testing.T, raw []byte) (sav.DocumentData, *mapWorld) {
 
 func moverWord(m []byte, at int) uint16 { return binary.LittleEndian.Uint16(m[at:]) }
 
-// DIV-5386, DIV-4884, DIV-4894: a second-game SAVE holds the walk, the
+// DIV-5386: a second-game SAVE holds the walk, the
 // pursuit, the patrol, the collect order and the support cast in the records the original
 // reads, and a LOAD of those records alone goes on with them.
 func TestSecondGameSaveKeepsWalkPursuitCollectAndSupportCast(t *testing.T) {

@@ -2091,7 +2091,7 @@ The road is walked by the party that plays the next mission, its row's
 `party` (the main party without one). The main party's road is unchanged:
 it walks from the point of the last mission with a point it won on the line
 of wins that opened one another, else from where it stands, as the
-installed campaign does (DIV-5738). For a companion party, a guest link's
+installed campaign does. For a companion party, a guest link's
 next link walks from the won mission; otherwise its origins are the distinct
 places of its members that have a point, ordered by kind and then ID. A
 member without a place adds no origin, and a place another party reached

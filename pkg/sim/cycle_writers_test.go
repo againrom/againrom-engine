@@ -326,7 +326,7 @@ func lcLoadsAfter(t *testing.T, w *World, offset int, order func(*World)) (loads
 // state and pending order 0 and no progress, so a member whose cycle ends
 // before the next decision pass has nothing that loads another one
 // (AI-CMD-054, AI-FOLLOWSET-116, AI-GROUPCMD-020, AI-ORDER-039,
-// HERO-CADENCE-112; DIV-1577). Without the retained wait the archer loads one
+// HERO-CADENCE-112). Without the retained wait the archer loads one
 // more cycle on the victim when the order lands in the last ticks of its cycle.
 func TestAStateOnlyOrderLoadsNoSecondCycleBehindAFinishingOne(t *testing.T) {
 	for _, tc := range []struct {

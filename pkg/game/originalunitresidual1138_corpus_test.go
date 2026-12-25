@@ -7,7 +7,6 @@ import (
 	"againrom/pkg/formats/sav"
 )
 
-// DIV-968
 func TestUnitResidualCorpusAudit1138(t *testing.T) {
 	sessionCorpusAudit(t)
 	corpus := os.Getenv("AGAINROM_SAVE_CORPUS")
@@ -126,7 +125,7 @@ func TestUnitResidualCorpusAudit1138(t *testing.T) {
 	}
 	t.Logf("audited %d file(s): %d world-half, %d between-mission, %d unreadable",
 		total, worlds, cities, unreadable)
-	t.Logf("%d actor(s) cross-checked, %d without a load record also through SAVE (%d native Human own weight(s) of 0 written by DIV-3358's rule): %d OwnWeight/Load mismatches, %d sight mismatches",
+	t.Logf("%d actor(s) cross-checked, %d without a load record also through SAVE (%d native Human own weight(s) of 0 written): %d OwnWeight/Load mismatches, %d sight mismatches",
 		actorsChecked, savedActors, rewrittenHumans, loadMismatches, sightMismatches)
 	t.Logf("Token18 corpus distribution: %v (SAV-797: only 0 and 2 on the research corpus)", token18Values)
 	// SAV-649's own "0 in 44 of 45, 520 in one" finding is about the marker-
@@ -148,7 +147,7 @@ func TestUnitResidualCorpusAudit1138(t *testing.T) {
 // unitResidualSaveForAudit checks the player's SAVE of actors LOAD kept
 // without a load record: each is written once under its map unit ID with the
 // file's load, sight and Unit own weight. A native Human the file holds with
-// own weight 0 is written with its worn set's weight (DIV-3358) and counted.
+// own weight 0 is written with its worn set's weight and counted.
 func unitResidualSaveForAudit(t *testing.T, loaded *FrontEnd, records []sav.ActorRecord) (humans, loads, sights int) {
 	t.Helper()
 	s, _, err := loaded.Snapshot(true)

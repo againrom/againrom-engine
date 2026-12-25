@@ -74,7 +74,7 @@ const (
 // more.
 //
 // These are the shipped values, used only where no installed table is known
-// (Table.TerrainCosts nil): a tool or test without an install (DIV-3093).
+// (Table.TerrainCosts nil): a tool or test without an install.
 var classCost = [11]uint8{
 	classReject,
 	classLand:     8,

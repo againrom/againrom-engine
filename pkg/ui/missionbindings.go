@@ -185,7 +185,7 @@ func missionBindings(p missionKeyAction) []missionKeyBinding {
 	policy := missionKeyPolicies[p]
 	orders := policy.orders
 	table := []missionKeyBinding{
-		// Orders (AI-KEY-125; DIV-236, DIV-237, DIV-4888).
+		// Orders (AI-KEY-125; DIV-236, DIV-237).
 		{name: "f", key: ebiten.KeyF, ctrl: modFree, action: missionKeyGrab},
 		{name: "p", key: ebiten.KeyP, ctrl: orders, action: missionKeyPickup},
 		{name: "g", key: ebiten.KeyG, ctrl: orders, action: missionKeyGuard},
@@ -232,7 +232,7 @@ func missionBindings(p missionKeyAction) []missionKeyBinding {
 		{name: "z", key: ebiten.KeyZ, ctrl: modFree, alt: modFree, hold: true, action: missionKeyHighlight},
 		{name: "f1", key: ebiten.KeyF1, alt: modFree, action: missionKeyHelp, fixed: true},
 		{name: "pause", key: ebiten.KeyPause, alt: modFree, action: missionKeyPauseText},
-		// Function keys (AI-KEY-125; DIV-526, DIV-4885, DIV-4887).
+		// Function keys (AI-KEY-125, DIV-4887).
 		{name: "f2", key: ebiten.KeyF2, ctrl: modFree, alt: modFree, action: missionKeyQuickSave},
 		{name: "f2", key: ebiten.KeyF2, ctrl: modHeld, alt: modFree, action: missionKeySaveGame},
 		{name: "f3", key: ebiten.KeyF3, ctrl: modFree, alt: modFree, action: missionKeyQuickLoad},
@@ -252,7 +252,7 @@ func missionBindings(p missionKeyAction) []missionKeyBinding {
 		{name: "backspace", key: ebiten.KeyBackspace, alt: modFree, action: missionKeyClearMessages},
 		// Groups: the digit row and the numpad's digits are one input. With
 		// Alt held only the system key handler's keys act (MENU-082: 1..9,
-		// the numpad's 0..9, S and B..Y; DIV-4896), so the digit row's 0 does not.
+		// the numpad's 0..9, S and B..Y), so the digit row's 0 does not.
 		{name: "0", key: ebiten.KeyDigit0, alt: modFree, action: missionKeyGroup, arg: 0},
 		{name: "1", key: ebiten.KeyDigit1, action: missionKeyGroup, arg: 1},
 		{name: "2", key: ebiten.KeyDigit2, action: missionKeyGroup, arg: 2},

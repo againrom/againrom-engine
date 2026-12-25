@@ -279,7 +279,7 @@ var mover180LayoutBytes = map[int]string{
 //
 // The 180-byte Mover block names five single bytes (mover180LayoutBytes);
 // the other 175 are one explicit raw span carried whole as
-// ActorRecord.Mover (SAV-CROSSNEXT-585, DIV-950). The 148-byte U158/Order
+// ActorRecord.Mover (SAV-CROSSNEXT-585). The 148-byte U158/Order
 // block names none at all: program.go declares it KindRaw, Len 148, and
 // this story adds no accessor into it — it is carried whole as
 // ActorRecord.Order, with HasOrder marking presence. The distinct

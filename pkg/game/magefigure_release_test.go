@@ -128,7 +128,7 @@ func mageWitnessCheck(t *testing.T, name string, pic *image.RGBA, origin image.P
 // TestReleaseTownMageGlovesAreDrawnUnderTheBraceletsOnReniesta dresses the
 // companion npc:22 in the Mage's Gloves and the Silver Ring by dragging both
 // off the merchant's armour shelf onto her doll. The original's mage colour
-// pass paints the ring after the gloves (HERO-FIGURE-059, DIV-1541), so the
+// pass paints the ring after the gloves (HERO-FIGURE-059), so the
 // ring is on top wherever the two sheets overlap. The oracle reads the installed
 // sheets and that pass and never calls the compositor. It is compared pixel for
 // pixel with the shop's frame and with the map figure, and slot for slot with

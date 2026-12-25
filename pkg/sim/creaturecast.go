@@ -206,7 +206,7 @@ func (w *World) creatureAimOperands(i int, victim EntityID, id uint32) (target E
 // it. A cast out of range walks toward the victim and stays armed until it is
 // in range (MAGIC-239), and one drawn during a loaded strike waits for the
 // strike to end; a cast the engine refuses for any other reason leaves
-// the pass to the ordinary engage (DIV-1725). The profile's gates stop it in
+// the pass to the ordinary engage. The profile's gates stop it in
 // the second game's order (R2-ENGINE-655). The result reports whether the
 // selection took the pass.
 func (w *World) creatureEngageCast(i int, victim EntityID) bool {

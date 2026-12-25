@@ -44,9 +44,9 @@
 # ledger is covered with no edit here. A token shaped EXP-NNNN is recognised
 # and counted separately; it is never required to resolve.
 #
-# The prefix condition is what keeps DIV-155, FR-2 and SC-2 out of the claim
+# The prefix condition is what keeps a DIV number, FR-2 and SC-2 out of the claim
 # selection without a hand-maintained exclusion list: DIV is not a claim
-# prefix, so DIV-155 is never a candidate.
+# prefix, so a DIV number is never a candidate.
 #
 # WHAT IT DOES NOT CHECK. Whether the cited row says what the citing sentence
 # claims it says. No script can hold that. It reads no .gitignore'd tree, so

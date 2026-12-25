@@ -1,59 +1,59 @@
 {
   "screens": "rom2",
-  "cite": ["owner", "DIV-2371"],
+  "cite": ["owner"],
   "manifests": [
     {"screen": "bottom-hud",
      "art": [
-       {"name": "book", "format": "picture", "key": "graphics/interface/spellbook.bmp", "size": [480, 85], "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "unknown-spell", "format": "picture", "key": "graphics/interface/spellback.bmp", "size": [36, 36], "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "book-left-800", "format": "picture", "key": "graphics/interface/spb800l.bmp", "size": [80, 85], "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "book-right-800", "format": "picture", "key": "graphics/interface/spb800r.bmp", "size": [96, 85], "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "book-left-1024", "format": "picture", "key": "graphics/interface/spb1024l.bmp", "size": [192, 85], "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "book-right-1024", "format": "picture", "key": "graphics/interface/spb1024r.bmp", "size": [208, 85], "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "pack", "format": "picture", "key": "graphics/interface/invframe.bmp", "size": [480, 90], "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "pack-item", "format": "picture", "key": "graphics/interface/backinv.bmp", "size": [80, 80], "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "pack-left", "format": "picture", "key": "graphics/interface/inv1024l.bmp", "size": [32, 90], "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "pack-right", "format": "picture", "key": "graphics/interface/inv1024r.bmp", "size": [48, 90], "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "pack-arrow", "format": "picture", "key": "graphics/interface/invarrow%d.bmp", "index": [{"count": 4, "base": 1, "cite": ["DIV-2371"]}], "size": [32, 88], "transparent": "black", "required": true, "cite": ["DIV-2371"]}
+       {"name": "book", "format": "picture", "key": "graphics/interface/spellbook.bmp", "size": [480, 85], "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "unknown-spell", "format": "picture", "key": "graphics/interface/spellback.bmp", "size": [36, 36], "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "book-left-800", "format": "picture", "key": "graphics/interface/spb800l.bmp", "size": [80, 85], "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "book-right-800", "format": "picture", "key": "graphics/interface/spb800r.bmp", "size": [96, 85], "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "book-left-1024", "format": "picture", "key": "graphics/interface/spb1024l.bmp", "size": [192, 85], "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "book-right-1024", "format": "picture", "key": "graphics/interface/spb1024r.bmp", "size": [208, 85], "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "pack", "format": "picture", "key": "graphics/interface/invframe.bmp", "size": [480, 90], "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "pack-item", "format": "picture", "key": "graphics/interface/backinv.bmp", "size": [80, 80], "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "pack-left", "format": "picture", "key": "graphics/interface/inv1024l.bmp", "size": [32, 90], "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "pack-right", "format": "picture", "key": "graphics/interface/inv1024r.bmp", "size": [48, 90], "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "pack-arrow", "format": "picture", "key": "graphics/interface/invarrow%d.bmp", "index": [{"count": 4, "base": 1, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]}], "size": [32, 88], "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]}
      ],
-     "cite": ["DIV-2371"]},
+     "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
     {"screen": "command-panel",
      "art": [
-       {"name": "heads", "format": "picture", "key": "graphics/interface/headsr.bmp", "size": [160, 80], "required": true, "cite": ["DIV-2371"]},
-       {"name": "heads-seam", "format": "picture", "key": "graphics/interface/headsl.bmp", "size": [16, 80], "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "active", "format": "picture", "key": "graphics/interface/commandbarr.bmp", "size": [160, 80], "required": true, "cite": ["DIV-2371"]},
-       {"name": "active-seam", "format": "picture", "key": "graphics/interface/commandbarl.bmp", "size": [16, 80], "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "disabled", "format": "picture", "key": "graphics/interface/commandempr.bmp", "size": [160, 80], "required": true, "cite": ["DIV-2371"]},
-       {"name": "selected", "format": "picture", "key": "graphics/interface/commanddnr.bmp", "size": [160, 80], "required": true, "cite": ["DIV-2371"]}
+       {"name": "heads", "format": "picture", "key": "graphics/interface/headsr.bmp", "size": [160, 80], "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "heads-seam", "format": "picture", "key": "graphics/interface/headsl.bmp", "size": [16, 80], "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "active", "format": "picture", "key": "graphics/interface/commandbarr.bmp", "size": [160, 80], "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "active-seam", "format": "picture", "key": "graphics/interface/commandbarl.bmp", "size": [16, 80], "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "disabled", "format": "picture", "key": "graphics/interface/commandempr.bmp", "size": [160, 80], "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "selected", "format": "picture", "key": "graphics/interface/commanddnr.bmp", "size": [160, 80], "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]}
      ],
-     "cite": ["DIV-2371"]},
+     "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
     {"screen": "character-pane",
      "art": [
-       {"name": "figure-body", "format": "picture", "key": "graphics/interface/humanbackr.bmp", "size": [160, 242], "required": true, "cite": ["DIV-2371"]},
-       {"name": "figure-seam", "format": "picture", "key": "graphics/interface/humanbackl.bmp", "size": [16, 242], "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "stats-body", "format": "picture", "key": "graphics/interface/textbackr.bmp", "size": [160, 242], "required": true, "cite": ["DIV-2371"]},
-       {"name": "stats-seam", "format": "picture", "key": "graphics/interface/textbackl.bmp", "size": [16, 242], "transparent": "black", "required": true, "cite": ["DIV-2371"]}
+       {"name": "figure-body", "format": "picture", "key": "graphics/interface/humanbackr.bmp", "size": [160, 242], "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "figure-seam", "format": "picture", "key": "graphics/interface/humanbackl.bmp", "size": [16, 242], "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "stats-body", "format": "picture", "key": "graphics/interface/textbackr.bmp", "size": [160, 242], "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "stats-seam", "format": "picture", "key": "graphics/interface/textbackl.bmp", "size": [16, 242], "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]}
      ],
-     "cite": ["DIV-2371"]},
+     "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
     {"screen": "character-pane-corners",
      "art": [
-       {"name": "backpack-open", "format": "picture", "key": "graphics/interface/backpackop.bmp", "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "backpack-closed", "format": "picture", "key": "graphics/interface/backpackcl.bmp", "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "book-opened", "format": "picture", "key": "graphics/interface/bookopened.bmp", "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "book-closed", "format": "picture", "key": "graphics/interface/bookclosed.bmp", "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "human-mode", "format": "picture", "key": "graphics/interface/humanmode.bmp", "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "text-mode", "format": "picture", "key": "graphics/interface/textmode.bmp", "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "diskette", "format": "picture", "key": "graphics/interface/diskette.bmp", "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "ar1", "format": "picture", "key": "graphics/interface/ar1.bmp", "transparent": "black", "required": true, "cite": ["DIV-2371"]},
-       {"name": "ar2", "format": "picture", "key": "graphics/interface/ar2.bmp", "transparent": "black", "required": true, "cite": ["DIV-2371"]}
+       {"name": "backpack-open", "format": "picture", "key": "graphics/interface/backpackop.bmp", "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "backpack-closed", "format": "picture", "key": "graphics/interface/backpackcl.bmp", "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "book-opened", "format": "picture", "key": "graphics/interface/bookopened.bmp", "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "book-closed", "format": "picture", "key": "graphics/interface/bookclosed.bmp", "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "human-mode", "format": "picture", "key": "graphics/interface/humanmode.bmp", "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "text-mode", "format": "picture", "key": "graphics/interface/textmode.bmp", "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "diskette", "format": "picture", "key": "graphics/interface/diskette.bmp", "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "ar1", "format": "picture", "key": "graphics/interface/ar1.bmp", "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "ar2", "format": "picture", "key": "graphics/interface/ar2.bmp", "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]}
      ],
-     "cite": ["DIV-2371"]},
+     "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
     {"screen": "character-pane-filler",
      "art": [
-       {"name": "body", "format": "picture", "key": "graphics/interface/extra1024r.bmp", "size": [160, 46], "required": true, "cite": ["DIV-2371"]},
-       {"name": "seam", "format": "picture", "key": "graphics/interface/extra1024l.bmp", "size": [16, 46], "transparent": "black", "required": true, "cite": ["DIV-2371"]}
+       {"name": "body", "format": "picture", "key": "graphics/interface/extra1024r.bmp", "size": [160, 46], "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
+       {"name": "seam", "format": "picture", "key": "graphics/interface/extra1024l.bmp", "size": [16, 46], "transparent": "black", "required": true, "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]}
      ],
-     "cite": ["DIV-2371"]},
+     "cite": ["R2-ENGINE-588", "R2-ENGINE-4884"]},
     {"screen": "tip-panel",
      "art": [
        {"name": "piece/0", "format": "frame", "key": "graphics/interface/lm.256", "frame": 9, "size": [48, 32], "required": true, "cite": ["R2-ASSET-081", "R2-ENGINE-313"]},

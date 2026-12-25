@@ -33,5 +33,5 @@
   "record-art": "marker",
   "sounds": {"route": ["point1.wav", "point2.wav"], "route-short": 1, "cards": ["scrollup.wav", "scrolldn.wav"], "cite": ["TOWN-815"]},
   "cursor": "select",
-  "cite": ["TOWN-118", "TOWN-119", "TOWN-120", "TOWN-121", "DIV-1516", "DIV-1545"]
+  "cite": ["TOWN-118", "TOWN-119", "TOWN-120", "TOWN-121"]
 }

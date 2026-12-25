@@ -36,7 +36,7 @@ func ogDestinations(t *testing.T, w *World, ids ...EntityID) [][3]int32 {
 // and the rate term are all computed over the ADDRESSED set, so dropping the
 // fighting member both loses that member and moves the other two. The fighting
 // member's cycle is loaded, so it keeps its victim and its destination waits
-// behind the cycle (DIV-1563); the two idle members hold no victim.
+// behind the cycle; the two idle members hold no victim.
 func TestAGroupMoveTakesEveryAddressedMemberAndKeepsTheCentroid(t *testing.T) {
 	build := func(t *testing.T, fight bool) *World {
 		t.Helper()
@@ -131,7 +131,7 @@ func TestGroupStanceAndPatrolReachAFightingMember(t *testing.T) {
 // group's living members to the same distribution the player's group move uses,
 // so a trigger that marches a group left its fighting members standing. The
 // fighting member's cycle is loaded, so it keeps its victim and its destination
-// waits behind the cycle (DIV-1563).
+// waits behind the cycle.
 func TestAScriptedGroupMarchTakesItsFightingMembers(t *testing.T) {
 	m1 := cbEnt(1, 2, 2)
 	m1.Owner = 9
@@ -354,7 +354,7 @@ func TestACommandedAutocasterWalksAndShoots(t *testing.T) {
 	}
 }
 
-// TestAMoveOrderWaitsForARetainedRecovery keeps DIV-028 with the recovery
+// TestAMoveOrderWaitsForARetainedRecovery keeps the order waiting with the recovery
 // now holding the body: a move order given during a retained recovery is kept,
 // the caster stands until the recovery ends and then walks (MAGIC-311).
 func TestAMoveOrderWaitsForARetainedRecovery(t *testing.T) {

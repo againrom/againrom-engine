@@ -86,7 +86,7 @@ func castOrderF2Save(t *testing.T, f *FrontEnd, app *ui.App, name string) (strin
 // castOrderWire decodes the caster's action and order block from a SAV and
 // checks what the original restores a cast from: action 0xd with order 8 and
 // the target key at a unit, 0xe with order 9 at a cell, progress 2, and order
-// byte +0x5c (AI-RETREAT-272, DIV-1491).
+// byte +0x5c (AI-RETREAT-272).
 func castOrderWire(t *testing.T, raw []byte, caster, target sim.EntityID, atCell bool) []byte {
 	t.Helper()
 	doc, err := sav.DecodeDocumentData(raw)

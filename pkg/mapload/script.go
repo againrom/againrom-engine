@@ -302,7 +302,7 @@ type ScriptReport struct {
 	Unresolved        []ScriptUnresolved
 	// Late lists the second game's late references: 8000..9999 under a group,
 	// player or unit parameter. They bind nothing and drop no node
-	// (R2-ENGINE-1697, DIV-2355).
+	// (R2-ENGINE-1697).
 	Late   []ScriptUnresolved
 	Raises []ScriptRaise
 	// Dialogues are the dialogue names the interactive message actions of an
@@ -655,7 +655,7 @@ func compileScriptFrom(src alm.Script, refs ScriptRefs, ops scriptprofile.Ops,
 
 // ScriptRaises reads the slots of the running program, including a program
 // restored from SAV. A slot that names an unbuilt or a missing action
-// announces instant zero (DIV-2793, TRIG-BINDORDER-101).
+// announces instant zero (TRIG-BINDORDER-101).
 // Extended slots already omit misses.
 func ScriptRaises(src alm.Script, instants []sim.ScriptInstant, triggers []sim.ScriptTrigger) []ScriptRaise {
 	var out []ScriptRaise

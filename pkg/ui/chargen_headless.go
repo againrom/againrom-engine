@@ -11,7 +11,7 @@ import (
 // It used to be the ONLY timestamp every headless dispatch carried, unvarying
 // call to call: the sole reader was the pre-create double-click gate, which
 // keyboard activation does not reach, so a frozen instant cost nothing.
-// `worldMapTickInterval` (`DIV-136`, app.go) is the first headless-reachable
+// `worldMapTickInterval` (app.go) is the first headless-reachable
 // gate that needs elapsed time to make progress at all rather than only to
 // debounce a double click within one still instant, so headlessAt below now
 // advances a clock private to each App instead of handing out this same

@@ -91,13 +91,13 @@ type gameProfile struct {
 	// registry too. The second game's form has no session clock to name an
 	// older engine's, so a form without a registry is one written before its
 	// mission start built one, and its Groups take their native records
-	// (constructedGroups, DIV-4502).
+	// (constructedGroups).
 	formHoldsConstructedGroups bool
 	// nativeEffectDriver: the world-effect driver table is created by the
 	// first projectile, not at construction.
 	nativeEffectDriver bool
 	// movers: no actor holds a Mover record; byte forms carrying one
-	// are refused, and the flee search keeps ScanRange (DIV-347).
+	// are refused, and the flee search keeps ScanRange.
 	movers moverRule
 	// cellPlanes: an older engine SAV without the plane mark drops the
 	// cell planes its LOAD import built.
@@ -165,16 +165,16 @@ type gameProfile struct {
 	// (choiceReaches).
 	choiceReach uint8
 	// autoCastDefault: a Player without a stored setting reads
-	// DefaultAutoCast (DIV-3007); the first game reads Off (DIV-3006).
+	// DefaultAutoCast; the first game reads Off (DIV-3006).
 	autoCastDefault autoCastDefaultRule
 	// computerShield: the step of the computer support sequence that tries
 	// Shield at the caster (computerSupportPolicy).
 	computerShield supportShield
 	// bareFloorIsMaximum: a unit that wears nothing, of a Player that carries
-	// no percentage, takes its whole maximum mana as the floor (DIV-2600).
+	// no percentage, takes its whole maximum mana as the floor.
 	bareFloorIsMaximum bool
 	// computerHealOwnSide: a computer mage's automatic heal reaches its own
-	// owner and allied owners alone (DIV-4756).
+	// owner and allied owners alone.
 	computerHealOwnSide bool
 	// spareMageTypes: the creature type ids an arm that spares mages spares
 	// beside a human with a mana pool (sparedMage).
@@ -197,8 +197,7 @@ type gameProfile struct {
 	cellTail cellTailRule
 	// A flier takes the centre move without the entry word (R2-ENGINE-3834).
 	cellMoveAir bool
-	// cellMoveSkipsOrigin: a cell move whose target is (0,0) queues nothing
-	// (DIV-5176).
+	// cellMoveSkipsOrigin: a cell move whose target is (0,0) queues nothing.
 	cellMoveSkipsOrigin bool
 	// bookListsScrolls: the book shows a carried scroll at its spell's cell
 	// (R2-ENGINE-766, R2-SESSION-229).
@@ -219,7 +218,7 @@ type gameProfile struct {
 	sessionFields bool
 	cellEntries   bool
 	// itemSpeedState: the item part of a native Human's speed modifier is
-	// World state the form and the SAV carry (DIV-2760); otherwise it is a
+	// World state the form and the SAV carry; otherwise it is a
 	// cache a LOAD derives from the worn items.
 	itemSpeedState bool
 	// mapRuntimeIDs: a map-placed unit or structure carries this base plus

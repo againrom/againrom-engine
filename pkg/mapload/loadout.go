@@ -123,7 +123,6 @@ func ResolveItemLoadout(items [sim.EquipSlots]sim.ItemInstance, fallback *data.W
 		items[0].Empty() || weapon != nil
 }
 
-// DIV-437
 func RotationSpeedBase(hired bool, hiredBase, class int32, t *Table) int32 {
 	if hired {
 		if hiredBase > 0 {

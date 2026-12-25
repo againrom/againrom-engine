@@ -26,7 +26,7 @@ type PendingOrder struct {
 	// order. An attack and the use of a building hold it with no Kind.
 	Stored bool `json:",omitempty"`
 	// Collect marks a pickup the collect key gave: after the take the taker
-	// holds PendingCollect. DIV-4884.
+	// holds PendingCollect.
 	Collect bool `json:",omitempty"`
 	// Slot is the pack place an older save's map pickup holds for an actor
 	// with no load record; the actor's PackIndex holds it now.

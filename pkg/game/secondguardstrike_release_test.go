@@ -210,8 +210,8 @@ func runGuardStrike(t *testing.T, archives *Archives) guardStrikeRun {
 }
 
 // The installed Troll.4 takes its striker on the first group tick after the
-// blow, as guard B's group takes the enemy inside +0x2d (R2-ENGINE-847,
-// DIV-4503), and no group tick stamps cmd +0x16 while the hero stands three
+// blow, as guard B's group takes the enemy inside +0x2d (R2-ENGINE-847),
+// and no group tick stamps cmd +0x16 while the hero stands three
 // cells off (R2-ENGINE-873). A group tick without the striker follows a
 // same-side Bat_Sonic's Darkness painting the troll: its blow leaves the
 // target (R2-ENGINE-989), what the effect does to sight is Unknown there, so

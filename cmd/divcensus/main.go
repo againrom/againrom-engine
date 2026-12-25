@@ -23,9 +23,9 @@
 // read as if they carried a value; both carry free prose, and prose does not
 // partition.
 //
-//  1. The Owner directive column carries TWO different meanings. DIV-101's
-//     mouse wheel is "the owner chose this difference, and it stays". DIV-168
-//     and DIV-169 are hotfix directives to make a screen match the original -
+//  1. The Owner directive column carries TWO different meanings. The owner's
+//     mouse wheel is "the owner chose this difference, and it stays".
+//     Other rows are hotfix directives to make a screen match the original -
 //     a request to FIX, which is the most actionable kind of row there is.
 //     Both fill the same cell, and no mechanical test separates them. 27 of
 //     the 53 directed rows carry imperative prose ("must", "should", "hotfix")
@@ -58,7 +58,7 @@ import (
 // test counts it as decoded behaviour; its own first words say otherwise. The
 // test is anchored at the start deliberately: a cell that decodes part of a
 // subject and then names what is still open ("What no claim fixes is ...", as
-// DIV-131 does) is a decoded row and must not match.
+// one row does) is a decoded row and must not match.
 var negativeROM1 = regexp.MustCompile(`(?i)^\s*(no |none |nothing |not decoded|unknown\b|research (has not|does not|is silent))`)
 
 // imperativeDirective matches an Owner directive cell whose prose reads as an
@@ -193,7 +193,7 @@ func counted(rows []row, key func(row) string) []string {
 
 func main() {
 	dir := flag.String("dir", divledger.Dir, "directory of the divergence ledger")
-	file := flag.String("file", "", "parse this one ledger file instead of -dir (e.g. docs/divergences/closed.md)")
+	file := flag.String("file", "", "parse this one ledger file instead of -dir (e.g. docs/divergences/unknown/rom1/town.md)")
 	list := flag.Bool("list", false, "list the actionable rows rather than only counting them")
 	flag.Parse()
 
@@ -270,8 +270,8 @@ func main() {
 	fmt.Printf("  of the %d with no directive, the ROM1 cell OPENS by saying no claim addresses it: %d\n", len(actionable), len(silent))
 	fmt.Printf("    -> research questions, not work the 2026-08-21 ruling can act on:%s\n", ids(silent))
 	fmt.Printf("  of the %d directed, the directive reads as a request to FIX, not to deviate:      %d\n", len(directed), len(toFix))
-	fmt.Println("    -> DIV-168 and DIV-169 are the demonstrated cases: both are hotfix directives")
-	fmt.Println("       to make a screen match the original, and both sit in the 'directed' bucket.")
+	fmt.Println("    -> hotfix directives to make a screen match the original sit in that bucket")
+	fmt.Println("       beside directives that keep a difference.")
 	fmt.Printf("  so the ruling's work list is bounded below by %d and above by %d, and no\n", len(actionable)-len(silent), len(open)-len(silent))
 	fmt.Println("  mechanical test narrows it further. Read the rows.")
 	fmt.Println()

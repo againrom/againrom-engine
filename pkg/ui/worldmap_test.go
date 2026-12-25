@@ -338,7 +338,7 @@ func TestApplicationDrivesAndDrawsTheWorldMapThroughTown(t *testing.T) {
 		t.Fatal("showTown refused the world map town")
 	}
 	// Each step is spaced past worldMapTickInterval so the cadence gate
-	// (`DIV-136`) fires a tick on every one of them, exactly as the
+	// fires a tick on every one of them, exactly as the
 	// pre-cadence test expected once per driven frame.
 	now := time.Unix(1_700_000_000, 0)
 	step := func(in appInput) {
@@ -374,7 +374,7 @@ func TestApplicationDrivesAndDrawsTheWorldMapThroughTown(t *testing.T) {
 	}
 }
 
-// TestWorldMapTickCadenceIsGatedByWallClock checks `DIV-136`: two steps
+// TestWorldMapTickCadenceIsGatedByWallClock: two steps
 // closer together than worldMapTickInterval must fire only the first tick, a
 // property that could not be seen while WorldMapTick fired unconditionally.
 func TestWorldMapTickCadenceIsGatedByWallClock(t *testing.T) {

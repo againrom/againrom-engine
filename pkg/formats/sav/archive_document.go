@@ -142,7 +142,7 @@ func widenCell(p *Profile, c archiveCell, rest []byte) ([]byte, error) {
 
 // narrowSession reads a profile's session block into the first game's
 // typed block, the result slots past its hundred and, row-major, the matrix
-// entries outside its 50x50 top-left (DIV-4170).
+// entries outside its 50x50 top-left.
 func narrowSession(p *Profile, raw []byte) (archiveSession, []int32, []byte, error) {
 	l := p.session
 	if len(raw) != p.sessionLen {

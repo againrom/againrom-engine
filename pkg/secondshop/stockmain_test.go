@@ -16,7 +16,7 @@ import (
 func TestReleaseSecondShopStockMatchesMain(t *testing.T) {
 	// R2-ENGINE-941 corrects the shared town/death draw's exits; every
 	// scroll row holds 51..100 (DIV-4870). The price rule prices magic equipment
-	// as 1.5^(S/70) with a tag-1 effect setting the price (R2-ENGINE-1824, DIV-5208).
+	// as 1.5^(S/70) with a tag-1 effect setting the price (R2-ENGINE-1824).
 	const mainDigest = "5ffa6af585a80c74abc02adc748979de4fea1b45831ba0c57a1096eeb0eb32ed"
 	if got := stockDigest(t, installTables(t)); got != mainDigest {
 		t.Fatalf("stock digest %s, want main %s", got, mainDigest)

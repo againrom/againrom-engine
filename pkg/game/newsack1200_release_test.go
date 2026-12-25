@@ -8,7 +8,6 @@ import (
 	"againrom/pkg/sim"
 )
 
-// DIV-1186
 func TestReleaseNewSack1200EmptyCell(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)

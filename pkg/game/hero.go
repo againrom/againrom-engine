@@ -249,7 +249,7 @@ func chargenProfile(base data.HumanDef, ok bool, humans data.Collection, i int, 
 // Humans row: the original builds him from constructor defaults with mana 0
 // and the mage bit clear, so Fighter is set whichever archetype was chosen
 // (HERO-163, HERO-164, Medium). HealthColumn stays set: the health derive
-// reads Body and the class bit (HERO-HP-072). DIV-2799 records what remains.
+// reads Body and the class bit (HERO-HP-072).
 func constructorDefaultProfile() data.Profile {
 	return data.Profile{Fighter: true, HealthColumn: true}
 }

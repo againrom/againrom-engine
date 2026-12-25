@@ -2,7 +2,7 @@ package ui
 
 import "image"
 
-// MENU-COMBAT-017, TOWN-091, DIV-213
+// MENU-COMBAT-017, TOWN-091
 
 const (
 	// Town panels retain their own margin; mission bars meet the frame edges.
@@ -30,8 +30,8 @@ const (
 	bookBarH     = 85
 
 	// hudMinimapReserve and hudToggleBarH are `SHOP-FIGURE-041`'s own ids 5
-	// and 6, 158 and 80 (round 2 of adversarial review, `DIV-201`'s own
-	// amendment): the minimap's own reserved height and the control panel's,
+	// and 6, 158 and 80 (round 2 of adversarial
+	// review): the minimap's own reserved height and the control panel's,
 	// replacing the authored 160 and 42 no owner directive ever produced.
 	// hudMinimapReserve is a RESERVATION and not a measurement of the
 	// minimap's own drawn box — see this file's header for the one exception,
@@ -63,7 +63,7 @@ func hudStackTops(area image.Point) (pack, book int) {
 const characterPaneFillerBGH = 46
 
 // hudLowerStack keeps panel and filler fixed and fits the card above the bottom.
-// The latent worn box stays at 768 (DIV-200).
+// The latent worn box stays at 768.
 func hudLowerStack(area image.Point) (panel, filler, card, worn int) {
 	panel = hudFloorY()
 	filler = panel + compactPanelH
@@ -91,8 +91,8 @@ func rightColumnBox(area image.Point, y, h int) (image.Rectangle, bool) {
 // boundary with decoded content on one side of it — the character panel,
 // contract 1023 B3. Ids 5 and 6's own heights are decoded too, since round 2
 // (`hudMinimapReserve`, `hudToggleBarH`); which widget the owner assigned to
-// each stays his own directive, not a reading of any claim (`DIV-201`).
-// `DIV-200`'s own doll placement (below this line) stays authored.
+// each stays his own directive, not a reading of any claim.
+// The doll placement (below this line) stays authored.
 const hudPanelTopY = 238
 
 // hudFloorY is the highest a box in the right column's LOWER half may reach.
@@ -226,8 +226,8 @@ func missionCardBoxRect(area image.Point) (image.Rectangle, bool) {
 // wornBoxRect is where the WORN SET would stand, or false: rightColumnBox
 // refuses a box with no room, which is every shipped resolution — the fourth
 // child's own full height at 1024x768 (`characterPaneFillerBGH` +
-// `compactPanelH`) already reaches the mission's own fixed frame bottom
-// (`DIV-200`). The function stays rather than being deleted so a caller's own
+// `compactPanelH`) already reaches the mission's own fixed frame bottom.
+// The function stays rather than being deleted so a caller's own
 // gate (inventory.go's wornBox) reads the SAME refusal shape every other
 // box's rect function gives a caller with no room, and so a taller frame this
 // project never ships would still get an answer rather than a compile-time

@@ -64,7 +64,7 @@ func secondContinuedUnits(w *sim.World) []string {
 }
 
 // A won mission 10 whose victory panel the player answered with Continue
-// admits SAVE (owner direction, DIV-4298). LOAD returns to mission 10 with
+// admits SAVE (owner direction). LOAD returns to mission 10 with
 // the same units and the won outcome; the panel stands again, and taking
 // the victory leaves the mission. Fails while a won mission refuses SAVE.
 func TestSecondMissionSaveAfterContinueLoadsBackToTheMission(t *testing.T) {

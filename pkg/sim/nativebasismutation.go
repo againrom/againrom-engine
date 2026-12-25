@@ -146,7 +146,7 @@ var nativeWeaponArmBytes = [...]int{18, 19, 32, 33, 37, 38, 39, 42, 43}
 
 // reformNativeWeaponArm gives a native Human that held a modifier block and
 // whose weapon-arm bytes are unavailable after an equipment change the bytes
-// its worn set contributes, as the construction forms them (DIV-3359).
+// its worn set contributes, as the construction forms them.
 // Available bytes keep the change's own arithmetic.
 func (w *World) reformNativeWeaponArm(e *Entity) {
 	if e.ActorLoad.Source.Class != 0 || !e.NativeBasis.ModifierPresent {
@@ -193,7 +193,7 @@ func (w *World) wornArm(id EntityID, constructor func(ItemInstance) SourceEquipm
 }
 
 // formNativeWeaponArm gives basis's unavailable bytes of form the values the
-// worn set contributes as the construction forms them (DIV-3359). An item
+// worn set contributes as the construction forms them. An item
 // without a constructor leaves its bytes unavailable; available bytes are
 // kept.
 func formNativeWeaponArm(basis NativeActorBasis, worn [EquipSlots]ItemInstance, general int32, humanoid bool, class NativeClass, form []int) NativeActorBasis {

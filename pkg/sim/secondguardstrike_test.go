@@ -197,7 +197,7 @@ func walksTo(w *World, c cell) bool {
 	return m.HasTarget && m.TargetX == c.x && m.TargetY == c.y || !m.HasTarget && m.X == c.x && m.Y == c.y
 }
 
-// A returning guard takes the striker without a stamp-window delay (DIV-4503).
+// A returning guard takes the striker without a stamp-window delay.
 func TestSecondGuardStruckOnTheWayHomeTakesTheStriker(t *testing.T) {
 	w, _ := strikePursuit(t)
 	if !walksTo(w, cell{20, 20}) {
@@ -272,7 +272,7 @@ func TestSecondGuardBlowAndTargetSurviveAColdLoad(t *testing.T) {
 			t.Fatalf("lost escape goal: %x %x", o.Strike.Away, o.Raw[8:12])
 		}
 	})
-	// A walk to a cell past the map edge gives the goal up (DIV-6418).
+	// A walk to a cell past the map edge gives the goal up.
 	t.Run("off-map goal", func(t *testing.T) {
 		for _, goal := range []cell{{72, 10}, {10, 70}, {248, 11}} {
 			w := asWorld(t, true, asFighter(asHero, SelfSlot, 60, 10))

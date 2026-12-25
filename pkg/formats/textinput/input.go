@@ -66,7 +66,7 @@ func codePageByte(r rune) (byte, bool) {
 //
 // A code point whose own Windows-1251 byte lies in 0x80..0xAF has no byte of
 // its own at selector 1: there it is the shifted form of a letter in
-// 0xC0..0xEF. Ё is written as Е, the other 46 are refused; DIV-2330.
+// 0xC0..0xEF. Ё is written as Е, the other 46 are refused.
 func EncodeRune(r rune, selector int) (byte, bool) {
 	if r == 'Ё' && locale.FontRemaps(selector) {
 		r = 'Е'
@@ -97,7 +97,7 @@ func EncodeRune(r rune, selector int) (byte, bool) {
 // shift routes 0x98 to 0xD8, so every other byte in 0x20..0xFF decodes.
 //
 // A byte this build did not write (an original .sav) cannot be told from an
-// unshifted Windows-1251 byte; it always takes the shift reading (DIV-1339).
+// unshifted Windows-1251 byte; it always takes the shift reading.
 func DecodeByte(b byte, selector int) (rune, bool) {
 	if b < 0x20 || b == 0x7f {
 		return 0, false

@@ -74,7 +74,7 @@ func recoveredCapDrawn(f *FrontEnd, msg string) string {
 // In the merchant's room a drag puts it on the trade table, the picker turns to
 // the companion npc:22, and a double click on the table puts it in her pack. A
 // double click on it there wears it, as the drag onto her figure does
-// (ITEM-USE-112, ITEM-WEAR-057, DIV-1465). The worn cap is the pack's own
+// (ITEM-USE-112, ITEM-WEAR-057). The worn cap is the pack's own
 // city object, and an F2 SAVE and cold LOAD keep both members' worn and pack
 // objects and codes.
 func TestReleaseTownDoubleClickWearsTheRecoveredCap(t *testing.T) {

@@ -836,7 +836,7 @@ type spawnBlock struct {
 	reaction, mind, spirit int32
 	// capacity is the placement's carrying capacity: `Body x 10 + 1` on the
 	// person arm (HERO-SIGHT-007), the constructor's data.UnitCapacity on the
-	// two units arms (UNIT-CTOR-004). DIV-224.
+	// two units arms (UNIT-CTOR-004).
 	capacity           int32
 	humanoid           bool
 	gainsXP            bool

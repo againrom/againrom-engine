@@ -245,7 +245,7 @@ type GeneratorPreCreate struct {
 	Background GeneratorArt       `json:"background"`
 	Mask       GeneratorMask      `json:"mask"`
 	Name       GeneratorNameField `json:"name"`
-	// Clan is the optional second field under the name (DIV-6200); nil keeps
+	// Clan is the optional second field under the name; nil keeps
 	// the first game's single-field page.
 	Clan      *GeneratorNameField `json:"clan"`
 	Heroes    []GeneratorHero     `json:"heroes"`

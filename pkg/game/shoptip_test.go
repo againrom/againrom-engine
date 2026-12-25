@@ -7,7 +7,7 @@ import (
 	"againrom/internal/synth"
 )
 
-// The tip widget's own load (1011 spec; SHOP-TIP-045; DIV-132).
+// The tip widget's own load (1011 spec; SHOP-TIP-045).
 
 func TestReadShopTipReadsTheWholeFileWithNoLineSplit(t *testing.T) {
 	payload := []byte("Buy low\rand sell high.")
@@ -44,7 +44,7 @@ func TestShopTipPathIsMainTextTipsShop1(t *testing.T) {
 }
 
 // Entering the shop loads shop1.txt and hands it to the screen as Tip
-// (DIV-132: the gate SHOP-TIP-045 leaves Unknown is authored open, so every
+// (the gate SHOP-TIP-045 leaves Unknown is authored open, so every
 // entry reads the file with no toggle of its own).
 func TestEnteringTheShopLoadsTheTipFromTheInstall(t *testing.T) {
 	c := townCampaign(t)

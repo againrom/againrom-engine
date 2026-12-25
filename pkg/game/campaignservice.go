@@ -275,7 +275,7 @@ func recordTownDifficulty(c *campaignService, s Snapshot, record *currentSession
 
 // fileStateOf is what an original save file of campaign c states in its own
 // records, read before any state changes: the shortcut cells in c's layout
-// and, where c's file holds a campaign tail, its session (DIV-4153, DIV-4154).
+// and, where c's file holds a campaign tail, its session.
 func fileStateOf(c *campaignService, sf *sav.File) (originalFileState, error) {
 	quick, err := fileQuickSpells(sf, c, 0)
 	if err != nil {
@@ -322,7 +322,7 @@ func (*campaignService) selectedMarkers(f *FrontEnd, src *originalSource) (map[i
 
 // arriveLoaded enters a loaded second-game town with its shop stock drawn
 // anew from the current records before the shop can be entered: a SAV
-// carries no stock (DIV-3045). A first-game town arrives as the first game's.
+// carries no stock. A first-game town arrives as the first game's.
 func (*campaignService) arriveLoaded(f *FrontEnd, c *restoreCandidate) {
 	second := c.town.second
 	if second == nil {

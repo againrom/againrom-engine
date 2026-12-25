@@ -352,8 +352,8 @@ weapon drawn.
 `scenarios/1013-world-map-one-click.json` presses and releases once on a
 mission's own world map scroll card, then `wait_until`s the map screen with no
 further pointer step of any kind: the reveal ticks and the mission opens on
-their own, which is the one-click arrival contract (`TOWN-121`, `DIV-135`
-closed). The wait's own `HeadlessStep` loop is what advances the cadence gate
+their own, which is the one-click arrival contract (`TOWN-121`).
+The wait's own `HeadlessStep` loop is what advances the cadence gate
 `worldMapTickInterval` reads (`app.go`), so this file's `ticks` bound is in
 `HeadlessStep` calls, not in `WorldMapTick` firings.
 

@@ -32,7 +32,7 @@ func (w *World) refreshSavedGroupActivity() {
 	for gi := range w.savedGroups.Groups {
 		g := &w.savedGroups.Groups[gi]
 		// Explicit native command groups keep their existing command lifetime.
-		// This refresh repairs retained original groups (DIV-351).
+		// This refresh repairs retained original groups.
 		if g.Authored {
 			continue
 		}

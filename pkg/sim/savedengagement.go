@@ -75,7 +75,7 @@ func (w *World) savedEngage(i int, o *SavedActorOrder) {
 	o.Raw[8], o.Raw[0x14] = 5, uint8(e.Reach)
 }
 
-// engageHasNothingLeft: no victim, walk or pending order (DIV-4691).
+// engageHasNothingLeft: no victim, walk or pending order.
 func (w *World) engageHasNothingLeft(i int) bool {
 	e := &w.entities[i]
 	_, _, named := e.RequestedAttackTarget()

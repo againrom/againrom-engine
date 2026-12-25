@@ -159,7 +159,7 @@ func TestAutoCastKeepsTheArmedAttackingRow(t *testing.T) {
 // TestAutoCastAbsentReadsTheGamesDefault is a state that stores no setting:
 // a new game, an old save or an old profile. The first game reads Off
 // whatever the old armed row and healing percentage hold (DIV-3006); the
-// second reads the constructor's Average, Own (DIV-3007).
+// second reads the constructor's Average, Own.
 func TestAutoCastAbsentReadsTheGamesDefault(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -246,7 +246,7 @@ func TestAutoCastLevelNumbersAndArms(t *testing.T) {
 // route's support call: an attacking mage whose attack range is below 2
 // still heals its wounded companion; one attacking from range 2 or more, by
 // its reach or by an armed attacking spell it can pay for, does not
-// (R2-ENGINE-397, DIV-3009). The loss control is the melee case: a route that
+// (R2-ENGINE-397). The loss control is the melee case: a route that
 // stopped support for every attacking mage fails it. The world is the second
 // game's; in the first the heal arm's reach condition decides (healreach_test.go).
 func TestAutoCastSupportOnTheAttackRouteFollowsTheCommandRange(t *testing.T) {

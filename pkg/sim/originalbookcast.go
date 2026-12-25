@@ -32,7 +32,7 @@ type OriginalBookCast struct {
 // as the player's own order does (storeOrder). A row this build cannot run is left out
 // and not counted: a
 // caster without a living body or that Spell in its book, an absent target, a
-// cell off the map, or a caster already holding a book cast (DIV-3328). It
+// cell off the map, or a caster already holding a book cast. It
 // answers how many it admitted.
 func (w *World) ImportOriginalBookCasts(casts []OriginalBookCast) int {
 	w.bookCasts = slices.Clone(w.bookCasts)

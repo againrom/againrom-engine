@@ -333,7 +333,7 @@ func TestGatesShowLiveScrollTextSelectRouteAndUseTheMissionDoor(t *testing.T) {
 	}
 
 	// A scroll release selects and constructs the route. There is no second
-	// click that opens it any more (`TOWN-121`, High; `DIV-135` closed):
+	// click that opens it any more (`TOWN-121`, High):
 	// arrival opens it by itself.
 	card := ui.WorldMapCardRect(0)
 	centre := image.Pt((card.Min.X+card.Max.X)/2, (card.Min.Y+card.Max.Y)/2)
@@ -469,8 +469,8 @@ func TestWorldMapRegionClickSelectsAndOpensNothing(t *testing.T) {
 	}
 }
 
-// TestWorldMapMarkerPaintsOnlyAfterSelection checks `DIV-128`
-// (`TOWN-123`/`TOWN-040`, High): a picture-bearing mission's own marker
+// TestWorldMapMarkerPaintsOnlyAfterSelection checks
+// `TOWN-123`/`TOWN-040` (High): a picture-bearing mission's own marker
 // paints only once it has been selected on the map at least once. The
 // picture decode itself is stubbed through markerTried/markers so the test
 // exercises only the gate WorldMapView applies, not spr256 decoding.
@@ -547,7 +547,7 @@ func TestWorldMapNextSelectionStartsFromCurrentPosition(t *testing.T) {
 }
 
 // TestWorldMapArrivalClearsSelectionMovesPositionAndOpensWithNoSecondClick
-// checks `TOWN-121` (High; `DIV-135` closed): the tick that finishes the
+// checks `TOWN-121` (High): the tick that finishes the
 // reveal opens the destination by itself, and leaves the party's own
 // position at the destination with the route and selection cleared.
 func TestWorldMapArrivalClearsSelectionMovesPositionAndOpensWithNoSecondClick(t *testing.T) {

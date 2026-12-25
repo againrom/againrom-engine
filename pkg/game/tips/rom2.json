@@ -5,7 +5,7 @@
     {"name": "generator", "font": "text", "inset": [20, 24, 28, 36], "cite": ["R2-ENGINE-314", "R2-ENGINE-274", "DIV-2769"]},
     {"name": "room", "font": "text", "inset": [20, 24, 28, 36], "cite": ["R2-ENGINE-274", "R2-ENGINE-313"]}
   ],
-  "rooms": {"resume": false, "construct": "", "entry-paint": false, "space-toggles": true, "cite": ["R2-ENGINE-310", "R2-ENGINE-7105", "DIV-4063"]},
+  "rooms": {"resume": false, "construct": "", "entry-paint": false, "space-toggles": true, "cite": ["R2-ENGINE-310", "R2-ENGINE-7105"]},
   "rows": [
     {"name": "mission", "event": "dialogue-close",
      "text": {"file": "main/text/mission%d.txt", "section": "tips%d"}, "rect": [10, 20, 370, 188],
@@ -25,7 +25,7 @@
     {"name": "shop", "event": "room-enter", "room": "shop",
      "text": {"file": "main/text/town.txt", "section": "tips3"}, "rect": [164, 162, 476, 298], "panel": "room",
      "second": {"file": "main/text/town.txt", "section": "tips4", "cite": ["R2-ENGINE-1352"]},
-     "once": "entry", "pointer": "town", "cite": ["R2-ENGINE-308", "R2-ENGINE-312", "R2-ENGINE-1352", "DIV-2968"]},
+     "once": "entry", "pointer": "town", "cite": ["R2-ENGINE-308", "R2-ENGINE-312", "R2-ENGINE-1352"]},
     {"name": "pre-create-1", "event": "pre-create-enter",
      "text": {"file": "main/text/town.txt", "section": "tips8"}, "rect": [232, 48, 640, 184], "panel": "generator",
      "once": "page-enter", "pointer": "generator", "cite": ["R2-ENGINE-289", "R2-ENGINE-5370"]},
@@ -45,5 +45,5 @@
      "text": {"file": "main/text/town.txt", "section": "tips7"}, "rect": [160, 280, 472, 480], "panel": "generator",
      "once": "page-enter", "pointer": "generator", "cite": ["R2-ENGINE-289"]}
   ],
-  "cite": ["R2-ENGINE-289", "R2-ENGINE-274", "R2-ENGINE-308", "R2-ENGINE-312", "R2-ENGINE-314", "R2-ENGINE-5370", "DIV-4063"]
+  "cite": ["R2-ENGINE-289", "R2-ENGINE-274", "R2-ENGINE-308", "R2-ENGINE-312", "R2-ENGINE-314", "R2-ENGINE-5370"]
 }

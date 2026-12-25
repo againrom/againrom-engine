@@ -139,7 +139,7 @@ func (w *World) flightClass(id EntityID) FlightClass {
 }
 
 // shotOffset is 8*(the facing's ShootOffset pair-Center) (MAGIC-261,
-// SAV-1188, DIV-2656); false without a complete pair.
+// SAV-1188); false without a complete pair.
 func (c FlightClass) shotOffset(facing uint8) (int32, int32, bool) {
 	i := (int(facing>>4) - 8) & 14
 	if len(c.ShootOffset) < i+2 {
@@ -153,7 +153,7 @@ func (c FlightClass) selectionOffset() (int32, int32) {
 }
 
 // castOffset is the shot offset, or the selection fallback without one and
-// for a two-record picture, plus 128*(TileSize-1) (DIV-2663).
+// for a two-record picture, plus 128*(TileSize-1).
 func (c FlightClass) castOffset(facing uint8, second bool) (int32, int32) {
 	x, y, ok := c.shotOffset(facing)
 	if !ok || second {

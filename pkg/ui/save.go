@@ -474,7 +474,6 @@ func (f *flow) applyGameMenuAction(action gameMenuAction) {
 	}
 }
 
-// DIV-140
 func (f *flow) chooseGameMenuAccelerator(r rune, before ...func(gameMenuAction)) bool {
 	if f.screen != ScreenGameMenu || f.menuList == nil {
 		return false

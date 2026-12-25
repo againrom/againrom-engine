@@ -184,10 +184,10 @@ func loadDefinitionsFor(fsys *vfs.FS, g base.Game) (*Definitions, error) {
 
 // mapRegistry is the installed map.reg at addr: the Terrain cost table every
 // first-game World prices cells with (ALM-TERR-043) and the [Path Finding]
-// route values both games' Worlds run (DIV-5280). It is the one reader of the
+// route values both games' Worlds run. It is the one reader of the
 // file: the sim, the cell planes and the map checker read it here. ok is false
 // for an install without the file, and for a game naming no address: they
-// keep the compiled values (DIV-3093).
+// keep the compiled values.
 func mapRegistry(src entrySource, addr string) (registry data.MapRegistry, ok bool, err error) {
 	return installRegistry(src, addr, "original terrain parameters", data.OriginalMapRegistry)
 }

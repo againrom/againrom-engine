@@ -136,7 +136,7 @@ func TestScriptGuardOverAPatrolStandsTheMember(t *testing.T) {
 }
 
 // TestSecondGameDispatchTakesTheRegistryGate: a second-game mission start
-// holds the Group registry, so its dispatch is the first game's (DIV-4502).
+// holds the Group registry, so its dispatch is the first game's.
 // A patroller whose registry Group is raised to the guard programme 18 is no
 // longer read by the patrol arm: it walks back to its post, not on its ring.
 func TestSecondGameDispatchTakesTheRegistryGate(t *testing.T) {

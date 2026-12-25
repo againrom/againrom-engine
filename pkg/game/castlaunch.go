@@ -6,7 +6,7 @@ import (
 )
 
 // casterClass is the caster's class at the observation: equipment-selected
-// for a hero (MAGIC-262, DIV-2657). nil when absent.
+// for a hero (MAGIC-262). nil when absent.
 func (mw *mapWorld) casterClass(id sim.EntityID) *terrain.UnitClass {
 	if mw.units == nil {
 		return nil

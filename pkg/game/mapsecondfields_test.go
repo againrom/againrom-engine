@@ -337,8 +337,8 @@ func TestFirstEditorUnitFieldListUnchanged(t *testing.T) {
 
 // A second-game text field takes its file width as its input limit: player
 // name 32, node name and texts 64, map name 63 and its zero (R2-ENGINE-2288);
-// the trigger name 64 (DIV-5745). A rune the code page has no byte for takes
-// no byte (DIV-5744).
+// the trigger name 64. A rune the code page has no byte for takes
+// no byte.
 func TestSecondMapTextFieldsTakeTheirFileWidths(t *testing.T) {
 	d, err := secondTestInspector(t).inspect(secondFixtureMap(), "second.alm")
 	if err != nil {

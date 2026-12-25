@@ -7,7 +7,7 @@ import (
 	"againrom/pkg/sim"
 )
 
-// TestCurrentWorldNamesAnUnplacedCreaturesFaceOneRow pins DIV-4748 at the SAV
+// TestCurrentWorldNamesAnUnplacedCreaturesFaceOneRow pins the row at the SAV
 // producer: a map unit without a number is found at its id, a made one is not.
 func TestCurrentWorldNamesAnUnplacedCreaturesFaceOneRow(t *testing.T) {
 	f, s, w := partialCurrentGraph(t)

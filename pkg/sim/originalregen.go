@@ -9,7 +9,7 @@ import (
 // regenerateOriginalCurrent consumes the restored words, not a re-derived
 // sheet. SAV-REGENWIDTH-528 through SAV-REGENWIRE-532 establish the local
 // arithmetic and health-before-mana order. Original post-load clock origin,
-// state-16 lifetime and callbacks remain explicit DIV-738/1016 limits.
+// state-16 lifetime and callbacks remain explicit limits.
 func (w *World) regenerateOriginalCurrent(i int, health bool, manaPart, healthPart regenPart) {
 	e := &w.entities[i]
 	if LifeDecaying.Holds(int64(e.HP), 0, false) {

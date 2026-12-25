@@ -86,8 +86,8 @@ type ActorRecord struct {
 	// (SAV-UNITPROG-156). Two byte fields inside it are named: Mover[1] is
 	// DesiredFacing, Mover[5] is the terrain passability mask (MOVE-TURN-031,
 	// TERR-PASS-051); the rest, including the turn-progress and turn-cost
-	// bytes MOVE-TURN-031 also names, stay raw pending a byte-width citation
-	// (DIV-950). StaticRoute/DynamicRoute are the two embedded u16 lists at
+	// bytes MOVE-TURN-031 also names, stay raw.
+	// StaticRoute/DynamicRoute are the two embedded u16 lists at
 	// `+0x15c`/`+0x178`, each element the packed cell `(y<<8)|x`
 	// MOVE-ROUTE-004 defines and SAV-630 confirms by both the save and the
 	// load arm; an empty list is the corpus mode (85.0%/94.9%, SAV-630).

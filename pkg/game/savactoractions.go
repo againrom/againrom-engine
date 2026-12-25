@@ -143,7 +143,7 @@ func projectSavedActorActions(state *SnapshotSAVDocument, world *sim.World, load
 				}
 			}
 		}
-		// LOAD reads action 0xd/0xe at phase 7 as cast wait (DIV-3357). While
+		// LOAD reads action 0xd/0xe at phase 7 as cast wait. While
 		// the imported cast action is the actor's current motion, that wait is
 		// written back as the recovery it was read from: phase 7 and the
 		// remaining wait as countdown. A caster who stands after his Teleport

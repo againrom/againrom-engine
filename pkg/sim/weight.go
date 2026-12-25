@@ -132,7 +132,7 @@ func (w *World) ItemWeights() []ItemWeight {
 // refusing would make a script's own give-item instant able to fail a
 // mission.
 //
-// docs/divergences DIV-223 carries the row: the original's weight travels on
+// The original's weight travels on
 // the item object, so it has no undeclared case, and the cost of resolving
 // above the determinism wall is a producer population that has to be kept
 // complete by hand.
@@ -153,7 +153,7 @@ func (w *World) itemWeightOf(code uint16) int32 {
 // the elements instead (ITEM-STACK-003, High).
 //
 // This recomputation is not preservation of a saved accumulator or current
-// actor load. Their distinct state and mutation timing remain DIV-755.
+// actor load.
 //
 // THE ARITHMETIC IS 32-BIT AND WRAPS, which is the original's dword and not an
 // accident here. Count is uint32 in this package and u16 in the original (0138
@@ -311,7 +311,7 @@ func (w *World) recomputeLoad(i int) {
 
 // settleCurrentBodyLoad gives a dead body read back as a current entity the
 // computed load word the dead join gave it before SAVE. SAVE writes the body's
-// loaded word U90 (DIV-4144), which LOAD reads into Load; the World holds the
+// loaded word U90, which LOAD reads into Load; the World holds the
 // computed word, so a cold LOAD keeps the World it saved.
 func (w *World) settleCurrentBodyLoad(i int) {
 	if i < 0 || i >= len(w.entities) {

@@ -154,7 +154,7 @@ func TestAGestureBegunOnTheWindowPansNothingWhenItLeavesIt(t *testing.T) {
 //
 // IT NO LONGER ASSERTS THE PRESS REACHES THE MAP: since 1026 the whole
 // right-hand column is off the map's own viewport regardless of any switch
-// (DIV-212, groundCellAt) — a box turned off leaves that part of the
+// (groundCellAt) — a box turned off leaves that part of the
 // column undrawn, not handed to the map underneath, because there is no map
 // underneath it any more. The press is refused outright.
 func TestASwitchedOffBoxCapturesNothing(t *testing.T) {

@@ -313,7 +313,7 @@ var secondEdition = Edition{
 	// R2-ENGINE-072). The end of the stage-30 talk with NPC 22 adds 22
 	// (DIV-4186); slot 773 adds 23 at a location leave (R2-ENGINE-379).
 	// The fall of identity n sends failure reason n - 19 (R2-ENGINE-625):
-	// 2 for the hero, 3 for 22 and 4 for 23 (DIV-4224).
+	// 2 for the hero, 3 for 22 and 4 for 23.
 	HeroBand:     HeroBandIdentity,
 	HeroIdentity: 21,
 	PartyProfile: PartyProfile{
@@ -330,7 +330,7 @@ var secondEdition = Edition{
 	// The logos, then the intro cutscene, play before the menu
 	// (R2-ENGINE-338); the intro is cutpaths.txt row 0, video\intro\NN.smk
 	// (R2-ENGINE-423). The logos body names publisher.smk, then nival.smk
-	// (R2-ENGINE-1650; DIV-4098).
+	// (R2-ENGINE-1650).
 	StartupCutscenes: append([]string{"logos/publisher.smk", "logos/nival.smk"}, numberedCutscenes("intro")...),
 }
 

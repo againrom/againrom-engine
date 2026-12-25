@@ -307,7 +307,6 @@ var editRows = map[alm.Format]*editRow{
 		// definition's values (R2-ENGINE-2153).
 		overrides: secondOverrides,
 		// A node and a trigger go as the first game's; type-7 rows keep +0x28.
-		// DIV-6042.
 		deletes: kindSet{ui.KindUnit: true, ui.KindStructure: true, ui.KindSack: true, ui.KindAction: true, ui.KindCondition: true, ui.KindTrigger: true, ui.KindEnchantment: true, ui.KindShopStock: true, ui.KindInnOffer: true, ui.KindScenery: true, ui.KindPlayer: true},
 		sets:    kindSet{ui.KindAction: true, ui.KindCondition: true, ui.KindTrigger: true, ui.KindEnchantment: true},
 		// A trigger's 184 bytes are the first game's fields (R2-ENGINE-1316).
@@ -334,8 +333,7 @@ var editRows = map[alm.Format]*editRow{
 		// The builder joins a unit to the group of its own owner that holds
 		// its number (R2-ENGINE-2280).
 		groups: groupsOfOwner,
-		// The client draws these texts' bytes with its font (R2-ENGINE-3535,
-		// DIV-5744).
+		// The client draws these texts' bytes with its font (R2-ENGINE-3535).
 		text: fontTextCodec{},
 		// The bits a claim names an effect for (R2-ENGINE-2282, R2-ENGINE-513,
 		// R2-ENGINE-537, R2-ENGINE-535); every other bit stays in the raw word.
@@ -387,8 +385,8 @@ var editRows = map[alm.Format]*editRow{
 			reflect.TypeFor[ui.ModHandoutWriter](), reflect.TypeFor[ui.ModFolders](), reflect.TypeFor[ui.ModGlobalRenumber](),
 			// A text field takes its file width: player name 32, node name and
 			// texts 64, map name 64 with its zero (R2-ENGINE-2288). The trigger
-			// name keeps 64 of the 128-byte prefix (DIV-5745) and every field
-			// the first game's code page (DIV-5744).
+			// name keeps 64 of the 128-byte prefix and every field
+			// the first game's code page.
 			reflect.TypeFor[ui.InspectionInputRules](),
 			// The pages ride in the texts record of an extended map, which
 			// the loaders pass over as every type above 12 (R2-ENGINE-2290,

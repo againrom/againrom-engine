@@ -421,7 +421,7 @@ func spellInfoLines(rule sim.SpellRule, c sim.SpellCharacteristics, name string,
 // pair shows one number. Numbers come from SpellCharacteristicsFor, rebuilt on
 // every display push at the power the actor's cast takes: the damage pair the
 // cast rolls in, and the record's range and duration (TEXT-096), so a row that
-// carries damage columns states them whatever its effect arm (DIV-1882).
+// carries damage columns states them whatever its effect arm.
 // book is the book's own rows; only a row of it states a caption (R2-ENGINE-5821).
 func spellPopupLines(knowers []spellKnower, name string, w *ui.Words, book []uint16) []string {
 	if name == "" {

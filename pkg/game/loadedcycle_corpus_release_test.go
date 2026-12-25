@@ -14,8 +14,8 @@ import (
 // games of the corpus, given the orders whose setters store a destination or a
 // state and no attack progress. The cycle resolves its blow first, and nothing
 // loads a second cycle behind it that the order did not ask for
-// (AI-ORDER-039, AI-RETREAT-272, HERO-CADENCE-112; DIV-1509, DIV-1563,
-// DIV-1577). Each save is resumed through the ordinary original-save load and
+// (AI-ORDER-039, AI-RETREAT-272, HERO-CADENCE-112).
+// Each save is resumed through the ordinary original-save load and
 // stepped by production ticks to the offset the order is given at, so the order
 // meets the cycle at every stage of it.
 var loadedCycleCorpusSaves = []string{

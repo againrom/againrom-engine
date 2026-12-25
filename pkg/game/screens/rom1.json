@@ -29,12 +29,12 @@
      "cite": ["MENU-COMBAT-018"]},
     {"screen": "character-pane",
      "art": [
-       {"name": "figure-body", "format": "picture", "key": "graphics/interface/humanbackr.bmp", "size": [160, 242], "required": true, "cite": ["DIV-175"]},
-       {"name": "figure-seam", "format": "picture", "key": "graphics/interface/humanbackl.bmp", "size": [16, 242], "transparent": "black", "required": true, "cite": ["DIV-175"]},
-       {"name": "stats-body", "format": "picture", "key": "graphics/interface/textbackr.bmp", "size": [160, 242], "required": true, "cite": ["DIV-175"]},
-       {"name": "stats-seam", "format": "picture", "key": "graphics/interface/textbackl.bmp", "size": [16, 242], "transparent": "black", "required": true, "cite": ["DIV-175"]}
+       {"name": "figure-body", "format": "picture", "key": "graphics/interface/humanbackr.bmp", "size": [160, 242], "required": true, "cite": ["MENU-281", "TOWN-628"]},
+       {"name": "figure-seam", "format": "picture", "key": "graphics/interface/humanbackl.bmp", "size": [16, 242], "transparent": "black", "required": true, "cite": ["MENU-281", "TOWN-628"]},
+       {"name": "stats-body", "format": "picture", "key": "graphics/interface/textbackr.bmp", "size": [160, 242], "required": true, "cite": ["MENU-281", "TOWN-628"]},
+       {"name": "stats-seam", "format": "picture", "key": "graphics/interface/textbackl.bmp", "size": [16, 242], "transparent": "black", "required": true, "cite": ["MENU-281", "TOWN-628"]}
      ],
-     "cite": ["DIV-175"]},
+     "cite": ["MENU-281", "TOWN-628"]},
     {"screen": "character-pane-corners",
      "art": [
        {"name": "backpack-open", "format": "picture", "key": "graphics/interface/backpackop.bmp", "transparent": "black", "required": true, "cite": ["TOWN-356", "TOWN-354"]},
@@ -47,7 +47,7 @@
        {"name": "ar1", "format": "picture", "key": "graphics/interface/ar1.bmp", "transparent": "black", "required": true, "cite": ["TOWN-356", "TOWN-354"]},
        {"name": "ar2", "format": "picture", "key": "graphics/interface/ar2.bmp", "transparent": "black", "required": true, "cite": ["TOWN-356", "TOWN-354"]}
      ],
-     "cite": ["TOWN-356", "TOWN-354", "DIV-175"]},
+     "cite": ["TOWN-356", "TOWN-354"]},
     {"screen": "character-pane-filler",
      "art": [
        {"name": "body", "format": "picture", "key": "graphics/interface/extra1024r.bmp", "size": [160, 46], "required": true, "cite": ["TOWN-093"]},

@@ -266,7 +266,7 @@ func fameFromCurrentTown(t *Town, s *currentSessionData) SnapshotFame {
 		}
 	}
 	if s.statesCampaign() {
-		// The tail states the Hall words: every campaign end writes a row (DIV-4752).
+		// The tail states the Hall words: every campaign end writes a row.
 		hall := s.Second.Kept.hall()
 		fame.Known, fame.Time, fame.Events = true, hall[0], hall[1]
 	}

@@ -332,7 +332,7 @@ func TestReleaseOriginalRandomSession(t *testing.T) {
 // TestReleaseOriginalRandomMissionOne runs the first mission on the original
 // generator for a fixed number of ticks. On a game whose edition has no
 // evidence for its original generator the switch runs the default mode, says
-// so once, and the first mission runs seeded (DIV-2748).
+// so once, and the first mission runs seeded.
 func TestReleaseOriginalRandomMissionOne(t *testing.T) {
 	f, err := NewFrontEnd(releaseRoot(t))
 	if err != nil {

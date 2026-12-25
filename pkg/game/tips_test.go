@@ -231,7 +231,7 @@ func TestResumeRuleDecidesTheMenuReturn(t *testing.T) {
 		s.CloseTip()
 		s.ResumeTown()
 		if s.tipShown("square") || s.tip.revision != revision {
-			t.Fatal("the menu's return rebuilt the second game's popup (DIV-4063)")
+			t.Fatal("the menu's return rebuilt the second game's popup")
 		}
 	})
 	t.Run("second game with resume", func(t *testing.T) {

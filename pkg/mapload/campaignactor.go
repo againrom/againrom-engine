@@ -14,7 +14,7 @@ type CampaignActorProfile struct {
 	StageDivisor, StageBias               int
 	Temporary, PlayerCharacter            bool
 	RowFigure, RowRotation, RowDefinition bool
-	// UnitPerson: a Units row taken as a person (DIV-4706).
+	// UnitPerson: a Units row taken as a person.
 	UnitPerson bool
 }
 

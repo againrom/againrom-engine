@@ -63,7 +63,7 @@ type voiceRecording struct {
 }
 
 // commandLeaves are the first game's command reader (ANIM-119): a peasant
-// bank never plays defend (DIV-1293).
+// bank never plays defend.
 var commandLeaves = voiceRecording{
 	leaves: []string{"command1", "command2", "command3", "defend"},
 	plain:  []string{"command1", "command2", "command3", "command1"},
@@ -98,7 +98,7 @@ func sameVoice(name string) [4]string { return [4]string{name, name, name, name}
 // have none), R2-ENGINE-718 (the voices by
 // identity word), R2-ENGINE-719 (hires 1..20 in the armed tier), R2-ASSET-185,
 // R2-ENGINE-721 (easy, hard and dead for a person or a known word 0..23);
-// R2-ENGINE-864 (unresolved creature words stay Unknown); DIV-4347, DIV-4348,
+// R2-ENGINE-864 (unresolved creature words stay Unknown);
 // DIV-4456.
 var secondGameVoices = unitVoiceRules{
 	dir:    "characters/",
@@ -126,7 +126,7 @@ func (mw *mapWorld) unitVoiceRules() *unitVoiceRules { return &mw.files().unitVo
 
 // speakerOf chooses one living member of the first non-empty tier by the
 // index draw*n/32767 (VIDEO-068, R2-ENGINE-719). A draw of 32767 names the
-// slot one past the last member and picks nobody (DIV-2040, DIV-4347).
+// slot one past the last member and picks nobody (DIV-2040).
 func (mw *mapWorld) speakerOf(ids []uint32, draw voiceDraw) (sim.Entity, unitVoice, bool) {
 	rules := mw.unitVoiceRules()
 	var tiers [3][]sim.Entity
@@ -211,7 +211,7 @@ func (a runtimeMissionAudio) unitReplies(mw *mapWorld, draw voiceDraw) (command 
 			return
 		}
 		// A speaker drawn as moving is silent for move and swarm (VIDEO-067,
-		// R2-ENGINE-717, DIV-2042).
+		// R2-ENGINE-717).
 		if (gesture == ui.VoiceMove || gesture == ui.VoiceSwarm) && mw.drawnMoving[speaker.ID] {
 			return
 		}

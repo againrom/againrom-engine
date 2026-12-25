@@ -5,7 +5,7 @@ import "fmt"
 // ActorHoldings is an exact all-Player projection, not Party's character view.
 // The two held references and twelve sparse armor references stay separate.
 // LoadState carries the actor's own container tail (ITEM-SAVE-014); item
-// runtime blocks beyond Piece's own fields are not represented (DIV-746).
+// runtime blocks beyond Piece's own fields are not represented.
 type ActorHoldings struct {
 	Off                    int
 	MapUnitID, Cell, HP    uint16

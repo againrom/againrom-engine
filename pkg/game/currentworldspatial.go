@@ -367,8 +367,7 @@ func (b *generatedDocumentBuilder) currentSpatial(w *sim.World, m *alm.Map, t *m
 	}
 	// The World's cell records carry each archived cell's layer count, residue
 	// spans and slot keys. The record cell stays present with those fields. A
-	// motion cell's payload supplies the same span where no record holds it
-	// (DIV-2476).
+	// motion cell's payload supplies the same span where no record holds it.
 	_, motionCells, _, _ := w.SavedActorMotions()
 	for _, row := range motionCells {
 		v, p := cellAt(row.Cell), row.Payload

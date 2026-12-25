@@ -230,7 +230,7 @@ func TestReleaseChargenDetailedSeamColumnsDrawShippedStrips(t *testing.T) {
 		ui.TownUpperRegion.Min.X, ui.TownCharacterRegion.Max.Y)
 	plateSeam := image.Rect(160, 0, 176, 238)
 	// cardSeam is chargenCardSeamRegion (1022 spec B2, unexported): the
-	// card's own border-column strip, closing DIV-189.
+	// card's own border-column strip.
 	cardSeam := image.Rect(160, 238, 176, 480)
 	// cardBox is chargenCardBox (1022 spec B3, unexported); its x:[0,160)
 	// no longer reaches plateSeam's x:[160,176) at all, so the two never
@@ -267,9 +267,9 @@ func TestReleaseChargenDetailedSeamColumnsDrawShippedStrips(t *testing.T) {
 				assertSeamRegion(t, "plate seam", frame, plateBefore, plateSeam, art.PlateSeam, plateSeam.Intersect(cardBox))
 			})
 
-			// The card's own seam column, DIV-189's own strip (round-2
+			// The card's own seam column (round-2
 			// adversarial review D-3/D-4: this subtest did not exist, and
-			// DIV-189's closure text and closure.md both claimed all four
+			// the closure text and closure.md both claimed all four
 			// border-column slots were pixel-checked when only three were).
 			// It overlaps ChargenTipRect exactly as the doll seam below
 			// overlaps it, for the same reason: the tip panel opens by

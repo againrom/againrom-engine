@@ -271,7 +271,7 @@ func TestReleaseWithoutFormulaTablesTheCastKeepsTheOriginalNumbers(t *testing.T)
 	}
 	book := popupOf(mw, casterID)
 	w := mw.view.Words()
-	// The popup states the power-0 cast the Heal below restores (DIV-1882).
+	// The popup states the power-0 cast the Heal below restores.
 	if line := w.Hover[spellLabelDamage] + ": " + spellPair(int64(r.healLow), int64(r.healHigh), "%d", "-"); !slices.Contains(book[healSpellID], line) {
 		t.Errorf("the Heal popup lacks %q: %s", line, linesOf(book[healSpellID]))
 	}

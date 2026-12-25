@@ -308,7 +308,7 @@ func goldTextNumber(text string) float64 {
 // parseGoldAmount reads the edit text as the first game's MENU-391 rule does:
 // the leading number's whole part, the low 32 bits; a magnitude of 2^63 or more
 // is amount zero. Text without digits is amount zero here; the original
-// converts an older stack value (DIV-2241).
+// converts an older stack value.
 func parseGoldAmount(text string) int32 {
 	f := goldTextNumber(text)
 	if math.Abs(f) >= 1<<63 {

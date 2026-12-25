@@ -430,7 +430,7 @@ func ComposeWorldMap(v WorldMapView) *image.RGBA {
 	// stamps, the animated destination cross, the task Flag1 while at home,
 	// the animated current-position flag, then scroll cards below. A map whose
 	// description draws markers over the route draws them after the stamps.
-	// `DIV-128`: a mission with no cached marker (never selected, or its own
+	// A mission with no cached marker (never selected, or its own
 	// Picture is "nothing") paints nothing here — no placeholder dot.
 	if !v.MarkersOverRoute {
 		drawWorldMapMarkers(dst, v)

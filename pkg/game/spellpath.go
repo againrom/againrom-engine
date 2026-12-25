@@ -60,7 +60,7 @@ const boltChainStride = 5
 
 // boltFrame and boltTag are the sheet frame and the stored tag of one link:
 // a single path picture draws frame phase with its own identifier as the tag
-// (34 in the first game, 28 in the second: DIV-3108); the chain picture draws phase+5*tag with the victim
+// (34 in the first game, 28 in the second); the chain picture draws phase+5*tag with the victim
 // index modulo 7 (MAGIC-275, MAGIC-280). The game's set names the chain.
 func boltFrame(picture, phase, tag int, chain bool) int {
 	if chain {

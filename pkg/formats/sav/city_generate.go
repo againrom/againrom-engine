@@ -10,7 +10,7 @@ const GeneratedCityMarker = uint32(0xbadface1)
 
 // generatedCityTrailerLen is the fixed trailer-state length
 // serializeCityDocument requires. Its content is not established for a
-// document that never held original session bytes (DIV-878): a generator
+// document that never held original session bytes: a generator
 // writes it zero-filled.
 const generatedCityTrailerLen = 400
 
@@ -23,7 +23,7 @@ const generatedCityTrailerLen = 400
 // proves valid, generalized from a fixed test roster to any hero name.
 //
 // Every leaf takes its typed zero value except the hero's display name and
-// the spellbook-shortcut bytes (DIV-878). Shortcuts is four little-endian
+// the spellbook-shortcut bytes. Shortcuts is four little-endian
 // int32 quick-spell indices (quickSpellsFromOriginalIndices,
 // pkg/game/quickspells.go); -1 is its own "no spell bound" value, and 0 is a
 // live index into originalBookIDs, so the four words are filled -1, not left

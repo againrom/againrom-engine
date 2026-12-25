@@ -43,8 +43,8 @@ func meleeFixture() data.Weapon {
 	return f
 }
 
-// TestARangedWeaponFoldsGeneralAndFireOutsideThePhysicalPair is DIV-363's
-// ranged half. Attack type 11 leaves the physical pair and Defence alone,
+// TestARangedWeaponFoldsGeneralAndFireOutsideThePhysicalPair is the
+// ranged half of the fold. Attack type 11 leaves the physical pair and Defence alone,
 // ignores the weapon's own ToHit, adds General to live accuracy, and adds its
 // pair to the existing third component, each byte stopping at 255 (DIV-7018),
 // before assigning Fire.

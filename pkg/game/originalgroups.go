@@ -76,7 +76,7 @@ func applyOriginalGroups(ms *Mission, dead []sav.DeadActor, report *OriginalSave
 			copy(o.Raw[:], a.Order[:144])
 			if e, held := ms.World.Entity(id); held && !e.Alive() && sim.LivingOnlyActorState(o.State) {
 				// A body in a living-only state holds no ring: the writer writes none
-				// (DIV-1432) and the reader drops a retained one (DIV-1433).
+				// and the reader drops a retained one.
 				o.Patrol = nil
 			}
 			if a.Stage == 0 && (o.State == 8 || o.State == 0x11) {

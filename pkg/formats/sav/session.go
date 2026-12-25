@@ -34,7 +34,7 @@ type SessionState struct {
 	Won, Lost      uint32
 	ValueB3B0      uint32
 	// Unheld counts the nonzero result slots past the hundred Registers
-	// hold. Only the second game's block has such slots (DIV-4170).
+	// hold. Only the second game's block has such slots.
 	Unheld int
 }
 

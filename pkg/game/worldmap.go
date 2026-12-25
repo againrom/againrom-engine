@@ -1110,7 +1110,7 @@ func (f *FrontEnd) WorldMapSweep() (string, error) {
 		f.Town.available[mission] = true
 	}
 	s := f.TownScreen().(*townScreen)
-	// The gate this sweep checks is selection HISTORY (`DIV-128`), so any
+	// The gate this sweep checks is selection HISTORY, so any
 	// prior selection (a real visit, or `WorldMapWitness` run earlier in the
 	// same process — `cmd/worldmapcheck`) must not leak in and must not be
 	// disturbed by this temporary check.
@@ -1123,7 +1123,7 @@ func (f *FrontEnd) WorldMapSweep() (string, error) {
 	if len(view.Missions) != len(numbers) {
 		return "", fmt.Errorf("world map sweep: %d mappings produced %d scrolls", len(numbers), len(view.Missions))
 	}
-	// `DIV-128` (`TOWN-123`/`TOWN-040`, High): before any selection, no
+	// `TOWN-123`/`TOWN-040` (High): before any selection, no
 	// mission's marker paints, picture-bearing or not — across every shipped
 	// mapping, not only the one mission `WorldMapWitness` selects.
 	for i, m := range view.Missions {

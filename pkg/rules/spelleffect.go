@@ -66,7 +66,7 @@ const (
 
 // PictureCapability is one projectile picture's row: its target mark, its
 // update arm, Unbound, that its original-SAV continuation's picture-specific
-// consumers are not run (DIV-1814), SoundPhase, the action phase whose
+// consumers are not run, SoundPhase, the action phase whose
 // update plays its spell sound (0 for none), and Deformation, the background
 // deformation draw.
 type PictureCapability struct {
@@ -89,7 +89,7 @@ var (
 )
 
 // The first game's rows (ANIM-143, ANIM-149, ANIM-PHASECLOCK-028,
-// MAGIC-BOLTSTILL-072, MAGIC-MARK-060, DIV-944, DIV-1814) and the second game's
+// MAGIC-BOLTSTILL-072, MAGIC-MARK-060) and the second game's
 // (R2-ENGINE-447, R2-ENGINE-992, R2-ENGINE-994). A picture no row names
 // takes the zero row.
 var pictureCapabilities = [...][]PictureCapability{

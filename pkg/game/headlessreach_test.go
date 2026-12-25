@@ -48,7 +48,7 @@ func livePlaceAndWalk(t *testing.T, mw *mapWorld, id sim.EntityID, x, y int32, e
 }
 
 // finishLoadedCycle advances ordinary live ticks until the actor's attack cycle
-// is at ready. A move order waits behind a loaded cycle (DIV-1563), so a test
+// is at ready. A move order waits behind a loaded cycle, so a test
 // that relocates an actor mid-fight and walks it calls this first, and the order
 // that follows is taken on the tick it is given.
 func finishLoadedCycle(t *testing.T, mw *mapWorld, id sim.EntityID) {

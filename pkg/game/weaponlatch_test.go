@@ -17,8 +17,8 @@ import (
 // fallbackAlly is TestSwitchInventorySubjectAppliesTheSameWeaponFallbackAsThe
 // Figure's own fixture (world_test.go), lifted here because four cases need it:
 // one party member, alive on the map, slot 1 of his equipment array EMPTY, and
-// a starting weapon that therefore exists only as PartyMember.Weapon — the
-// DIV-070 population.
+// a starting weapon that therefore exists only as PartyMember.Weapon: the
+// fallback-only population.
 func fallbackAlly(t *testing.T) (*mapWorld, *Mission, *sim.World, sim.EntityID, data.ItemCode) {
 	t.Helper()
 	const allyID sim.EntityID = 9

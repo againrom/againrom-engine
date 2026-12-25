@@ -649,7 +649,7 @@ func (serverKeys) resolve(u alm.Unit, t *Table) Resolution {
 // the fraction of its maximum health the weakening setting leaves, whether
 // that setting also shifts Wimpy right by one, and whether the row's damage
 // pair passes through two bytes. The second game's value is R2-ENGINE-1002's;
-// the product is truncated as the first game's is (DIV-4698).
+// the product is truncated as the first game's is.
 type CreatureDifficulty struct {
 	EasyHealthNum, EasyHealthDen int32
 	EasyHalvesWimpy              bool

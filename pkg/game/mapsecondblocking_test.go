@@ -18,7 +18,7 @@ import (
 // and its clear row, shows each class picture, and names a type-3 byte by its
 // class's name; a byte with no named class reads with the row's scenery word.
 // A type-3 byte moves with its own value and deletes to 0; each decodes back
-// from the saved map (R2-ENGINE-5587, R2-ENGINE-2291, DIV-5752).
+// from the saved map (R2-ENGINE-5587, R2-ENGINE-2291).
 func TestSecondMapBlockingBrushAndRecord(t *testing.T) {
 	const side = 32
 	raw := secondFixtureMap()

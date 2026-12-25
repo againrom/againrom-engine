@@ -32,16 +32,7 @@ const (
 
 	// CharacterPaneShop is the shop bit alone.
 	//
-	// EVERY TOWN-SIDE SCREEN IN THIS BUILD PASSES THIS VALUE, including the
-	// tavern, the school and the character generator, and that is a deliberate
-	// divergence rather than a reading of any claim (`DIV-311`). The paint
-	// routine's own first act is a zero test of `sess+0x3dc` against mask 0x627
-	// (`L03384`), so with the field at 0 the original draws NOTHING here at all: this
-	// widget is never on a mask-0 screen. This build draws the pane on four
-	// town screens by authored reuse (stories 1021, 1022), and the shop's own
-	// mask is the value the original gives the widget on a town-reachable
-	// view, so it is the one that keeps the party picker live where it is the
-	// only member control the screen has.
+	// Every town-side screen passes it, so the party picker is live in every room.
 	//
 	// SHOP-TOWN-023
 	CharacterPaneShop CharacterPaneSession = 2
@@ -146,7 +137,7 @@ func CharacterPaneCornerRect(pane image.Rectangle, c CharacterPaneCorner) image.
 
 // characterPaneModeFlag hides rect C when the mission's lower card fits whole.
 // The mission pane meets the frame's right edge, so Max.X is the frame width.
-// An unknown height leaves the corner live (DIV-312).
+// An unknown height leaves the corner live.
 func characterPaneModeFlag(pane image.Rectangle, s CharacterPaneSession, screenH int) bool {
 	if s != CharacterPaneMission || screenH <= 0 {
 		return false
@@ -185,8 +176,7 @@ func CharacterPaneCornerLive(modeFlag bool, s CharacterPaneSession, c CharacterP
 // function. So a click at panel-local `(5,206)` with both gates open posts
 // `0x40e` twice and `0x414` once, and a click inside the second overlap
 // posts `0x415` and `0x416`. Reproducing that is what makes `TOWN-355`
-// observable here rather than hidden behind a first-match hit test
-// (`DIV-310`).
+// observable here rather than hidden behind a first-match hit test.
 //
 // A caller that wants one control asks for element 0. A caller that wants the
 // original's behaviour walks the slice.

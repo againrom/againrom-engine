@@ -187,7 +187,7 @@ func (s *CampaignSession) captureMissionReturn(n int, party []mapload.PartyMembe
 		current[p.ID] = p
 	}
 	// A member that does not bind is set aside; the others keep their
-	// retained record (DIV-6690).
+	// retained record.
 	capture := func(b originalCityBinding) *SnapshotCityReturn {
 		source, err := document.Human(b.character.Identity)
 		if err != nil || source.AttachedEffects || repeated[b.partyID] {

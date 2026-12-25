@@ -729,7 +729,7 @@ func drawPlainPortrait(dst *image.RGBA, l Dialog, face *image.RGBA) {
 //
 // IT COMPOSITES OVER THE PANE'S GROUND AND DOES NOT COPY IT: a composed figure
 // is mostly transparent canvas. Under the window the ground is the frame's
-// PortraitBack cut at the same window, as the original draws it (DIV-1485);
+// PortraitBack cut at the same window, as the original draws it;
 // the black PortraitFill shows only where no backdrop reaches.
 func drawNoticePortrait(dst *image.RGBA, l Dialog, face *image.RGBA) {
 	p := l.Portrait

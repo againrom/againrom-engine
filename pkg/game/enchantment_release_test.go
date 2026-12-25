@@ -459,7 +459,7 @@ func releaseWorldHoldsLoot(w *sim.World, m *alm.Map, record alm.LootRecord, want
 			return false
 		}
 		// An element with a nonzero +0x04 word is source-constructed into
-		// the owner's equipment or refused into its pack (DIV-4208): the
+		// the owner's equipment or refused into its pack: the
 		// owner holds the same recipe, its source fields added. A potion is
 		// used, and the used Item is destroyed (ITEM-USE-113).
 		worn, _ := w.EquippedItems(sim.EntityID(i))
@@ -559,7 +559,7 @@ func TestReleaseMBrigand3KeepsOneStaffThroughDeathPickupEquipSaveAndCast(t *test
 	}
 	sim.Step(ms.World, []sim.Command{{Kind: sim.KindEquip, Entity: taker, X: int32(stackIndex), Y: 1}})
 	// The party's equip builds the Spell the death removal deleted
-	// (ITEM-187, DIV-3362).
+	// (ITEM-187).
 	rule := mapload.SpellRules(f.Table)[uint8(spell)-1]
 	wornStaff := staff.Clone()
 	wornStaff.SourceEquipment.Spell = sim.SourceItemSpell{Present: true, ID: uint8(spell), Range: rule.MaxRange, ManaCost: uint16(rule.ManaCost)}

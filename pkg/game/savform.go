@@ -38,7 +38,7 @@ type savedForm struct {
 	// none.
 	players func(s Snapshot, w *sim.World, doc *sav.DocumentData, table *mapload.Table) (map[uint16]sav.PlayerKeep, error)
 	// leaf is that the engine's own document travels in the AgainromForm
-	// leaf, which a LOAD reads (DIV-4304).
+	// leaf, which a LOAD reads.
 	leaf bool
 }
 
@@ -53,7 +53,7 @@ var firstSavedForms = savedForms{
 }
 
 // secondSavedForms: the second game's original reads its own records, and
-// the engine's own document travels beside them (DIV-4304, DIV-4350). A town
+// the engine's own document travels beside them. A town
 // SAVE has no World (exportable refuses one); its records keep the members'
 // orders.
 var secondSavedForms = savedForms{
@@ -551,7 +551,7 @@ var secondFormHolders = []savedFormHolder{
 	// name and shows his identity's npcnames line, which LOAD gives back.
 	{class: "Human", field: "Name", site: holderText, text: secondCompanionName},
 	// R2-ENGINE-652, R2-ENGINE-900: a creature whose Units row holds a
-	// knownSpells mask is a mage; the engine keeps that in the row (DIV-4560).
+	// knownSpells mask is a mage; the engine keeps that in the row.
 	{class: "Unit", field: "U4C", site: holderValue, value: secondUnitMageFlags},
 	// R2-ENGINE-319, R2-ENGINE-320: the experience block opens with the main
 	// skill.
@@ -564,7 +564,7 @@ var secondFormHolders = []savedFormHolder{
 	{class: "Unit", field: "UA0", site: holderValue, value: secondUnitManaReserve},
 	{class: "Human", field: "UA0", site: holderValue, value: secondNewHeroManaReserve},
 	{class: "Human", field: "U50", site: holderFirstWord, value: secondPartyState},
-	// DIV-4153: the campaign's bag in the hero's Inventory.
+	// The campaign's bag in the hero's Inventory.
 	{class: "Human", field: "Inventory", site: holderRecords, records: secondCampaignBag},
 	// R2-ENGINE-410, R2-ENGINE-5224: the bag's insert index.
 	{class: "Human", field: "Inventory1C", site: holderPresentValue, value: secondBagIndex},
@@ -1132,7 +1132,7 @@ func secondTemplateHero(r *sav.DocumentRecordData, table *mapload.Table) (data.H
 // list is the loaded tail's, else the [[1,1]] every original town holds. A
 // location's 16 bytes are its catalogue point's, and no match writes ordinal 0
 // (R2-SESSION-032). The two words after the pair list are the snapshot's Hall
-// words (R2-SESSION-384). The nine client buffers are the loaded tail's (DIV-4306).
+// words (R2-SESSION-384). The nine client buffers are the loaded tail's.
 func secondCampaignTail(s Snapshot) (*sav.SecondTail, error) {
 	c := s.second
 	t := &sav.SecondTail{Bank: c.Bank, Pairs: slices.Clone(secondNewPairs)}

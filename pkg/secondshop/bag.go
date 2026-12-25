@@ -8,7 +8,7 @@ import (
 )
 
 // The hero's bag holds one item instance per unit (R2-ENGINE-403,
-// R2-ENGINE-327, R2-ENGINE-414, R2-ENGINE-2670, DIV-3043).
+// R2-ENGINE-327, R2-ENGINE-414, R2-ENGINE-2670).
 const (
 	partWeapon   = 1
 	partShield   = 2
@@ -337,7 +337,7 @@ func signedPrice(k Kind) bool { return k == Armor || k == Shield || k == Weapon 
 
 // FileBagUnit reports whether a hero piece read from an original save is a bag
 // unit: FromInstance's form, except an original shield at type byte 1, which a
-// town LOAD keeps in the hero's pack (DIV-4392).
+// town LOAD keeps in the hero's pack.
 func FileBagUnit(in sim.ItemInstance) bool {
 	if it, ok := idItem(in.Code); ok && it.Table == Shield && in.Kind == typeShield {
 		return false

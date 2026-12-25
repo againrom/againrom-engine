@@ -175,7 +175,7 @@ func (m *messageList) post(pieces []string, like MessageLine, capacity int) {
 }
 
 // clear empties the line's text, ink and life entries and leaves the clock and
-// elapsed time as they were (MENU-061, DIV-2078).
+// elapsed time as they were (MENU-061).
 func (m *messageList) clear() {
 	m.lines = nil
 	m.serial++
@@ -219,7 +219,7 @@ func (v *Viewer) ClearMessages() { v.messages.clear() }
 // tick counts the time since the last restart or tick against the oldest
 // line. When that exceeds its life, the time counted restarts and the line
 // goes: one line per tick, so lifetimes follow one another. A tick with no
-// line standing changes no time (DIV-1499).
+// line standing changes no time.
 func (m *messageList) tick(now time.Time) {
 	m.clock = now
 	if len(m.lines) == 0 {
@@ -248,7 +248,7 @@ func messageCapacity(f *text.Font, viewH int) int {
 
 // messageTextLines splits s into the lines that fit width: a line breaks at a
 // space, and holds text narrower than width. A word at least as wide as width
-// stands alone on its line (DIV-1500). A nil font or no width leaves s whole.
+// stands alone on its line. A nil font or no width leaves s whole.
 func messageTextLines(f *text.Font, s string, width int) []string {
 	return messageRule.plain(lineBox{Measure: advanceOf(f), Width: width}, s)
 }

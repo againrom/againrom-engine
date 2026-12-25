@@ -142,7 +142,7 @@ type townButtonOracle struct {
 }
 
 // firstGameButtonOracle is the first game's room button captions restated
-// as literals (DIV-4142). Its font is the production style's, the generator
+// as literals. Its font is the production style's, the generator
 // name font, which no raw decoder in these tests reads.
 func firstGameButtonOracle(t *testing.T, f *FrontEnd) *townButtonOracle {
 	t.Helper()
@@ -227,7 +227,7 @@ func diffWells(a, b *image.RGBA, well image.Rectangle) (n int, examples []image.
 // byte-exact pattern for placement). It replaces a byte-exact well
 // comparison this story's round-1 review found: the shipped
 // b{1,2}{off,on}.bmp and button{1,2,3}{off,on}.bmp plaques carry no baked
-// text (DIV-159), so a byte-exact composed-well-equals-raw-bitmap assertion
+// text, so a byte-exact composed-well-equals-raw-bitmap assertion
 // positively forbids a label from ever being drawn and would pass over that
 // defect as readily as over the fix.
 //

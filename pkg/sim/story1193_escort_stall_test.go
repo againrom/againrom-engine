@@ -24,7 +24,6 @@ func escortWallGrid(width, height int32) (Bounds, []byte) {
 	return b, grid
 }
 
-// DIV-1316
 func TestAnAttackerBlockedByItsTargetsEscortHoldsTheOrderAndNeverAdvances(t *testing.T) {
 	t.Parallel()
 

@@ -117,8 +117,7 @@ func secondInnNotice(t *testing.T, app *ui.App) {
 // in town 2), the inn page seats hire 1 first; Hire shows npc1accept30 and
 // selects it in bank slot 512 with the hired mark on its seat; SAVE and
 // cold LOAD keep the selection, and Fire clears it with no dialogue
-// (R2-ENGINE-495, R2-ENGINE-496, R2-ENGINE-497, R2-SESSION-191). The
-// mission entry of the selection is DIV-3111.
+// (R2-ENGINE-495, R2-ENGINE-496, R2-ENGINE-497, R2-SESSION-191).
 func TestReleaseSecondTownInnHireSaveAndFire(t *testing.T) {
 	f, app, s, _ := secondTownTwo(t)
 	c := f.Town.second

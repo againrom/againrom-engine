@@ -32,7 +32,7 @@ func TestActorBasisSightIsCarriedAndWholeCellIsTheHighByte(t *testing.T) {
 
 // TestActorBasisToken18IsCarried decodes Unit+0x18 (Token+0x18, SAV-636) into
 // ActorBasis.Token18, the recipient publication mask SAV-678 and SAV-797
-// name and this package carries but wires into no consumer (DIV-969). The
+// name and this package carries but wires into no consumer. The
 // walk fixture's token() writer always emits the fixed filler 0x1818 for this
 // member (matching its own "value spells the offset" convention for every
 // other undifferentiated word); this test only pins that the generic Member

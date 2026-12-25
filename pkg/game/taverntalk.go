@@ -135,7 +135,7 @@ func tavernTalkFrames(art *ui.TownTavernArt, o tavernTalkObject) []image.Image {
 // for a carried unit of that type, else for that type's stock unit, as the
 // talk picture does (platoonTalkPicture). The term's predicate is Unknown
 // (TAVERN-TALKSTATS-017); the owner saw the original show the type-2 stock
-// unit's statistics for npc2 (DIV-2778).
+// unit's statistics for npc2.
 func (t *townScreen) tavernTalkObject(npc int) tavernTalkObject {
 	rec, known := t.in.NPCFaces[int32(npc)]
 	in := innActorInput{party: t.shopParty(), stock: t.tavernStockActors(), record: rec, known: known, campaign: t.state(), install: t.in}

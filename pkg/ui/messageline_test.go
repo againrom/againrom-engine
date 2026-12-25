@@ -147,7 +147,7 @@ func TestMessagePostAppendsAndDropsTheOldestPastCapacity(t *testing.T) {
 
 // A text narrower than the view stays one line; one at least as wide breaks at
 // spaces into lines each narrower than the view, every piece with the post's
-// ink and life. A word too wide for the view stands alone (DIV-1500).
+// ink and life. A word too wide for the view stands alone.
 func TestMessagePostWrapsAtSpacesAgainstTheViewWidth(t *testing.T) {
 	f := shippedShapeFont()
 	if f.Advance("aaaa aaaa") != 90 {
@@ -265,8 +265,7 @@ func TestMessageOverflowLeavesTheTimeCountedUnchanged(t *testing.T) {
 
 // A post that leaves one line restarts the clock. A post of several pieces
 // into an empty list does not, so its first piece is measured from the last
-// tick before the list emptied and goes on the first tick after the post
-// (DIV-1499).
+// tick before the list emptied and goes on the first tick after the post.
 func TestMessagePostIntoAnEmptyListRestartsTheClockForOneLineOnly(t *testing.T) {
 	f := shippedShapeFont()
 	emptied := func(t *testing.T) (*Viewer, *messageClock) {

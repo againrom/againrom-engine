@@ -60,7 +60,7 @@ func TestBookFormsReadEachGamesBooks(t *testing.T) {
 	}
 }
 
-// The second game's book teaches only a spell with a book slot (DIV-4369);
+// The second game's book teaches only a spell with a book slot;
 // the first game's admission is as before for every spell its reader names.
 func TestBookAdmissionRefusesASecondGameSpellWithNoSlot(t *testing.T) {
 	r := BookReader{Alive: true, Mage: true, Book: Spellbook{State: BookPresent}}

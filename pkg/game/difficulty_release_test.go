@@ -58,7 +58,7 @@ func TestReleaseDifficultyCampaignThroughProductionUI(t *testing.T) {
 			assertDifficultyPlacements(t, f, 10, level)
 			// A native mission load starts with an intentionally different live
 			// setting. Saved bytes stay exact; non-byte-form Ghost input must use
-			// the candidate setting (DIV-037, DIV-041), not the stale live one.
+			// the candidate setting (DIV-037), not the stale live one.
 			s, _, err := f.Snapshot(true)
 			if err != nil {
 				t.Fatal(err)

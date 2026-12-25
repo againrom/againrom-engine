@@ -413,7 +413,7 @@ func tagFigureLayer(mask *ui.SlotMask, layer *image.RGBA, slot int, coverage *fi
 
 // paintFigureLayerMasked is paintFigureLayer's own body, widened to record
 // WHICH SLOT painted each pixel it touches (1005, "the interactive doll";
-// contract DIV-085) — built BESIDE the composition, from the identical
+// contract) — built BESIDE the composition, from the identical
 // opacity test that already decides whether to paint, rather than by a
 // second pass over the picture paintFigureLayer produces: mask is nil for
 // every call this story does not add (paintFigureLayer's own wrapper,

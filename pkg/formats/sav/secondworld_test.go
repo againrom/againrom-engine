@@ -18,8 +18,7 @@ func secondMissionFixture() walkFixture {
 // 1,000 result slots, the latches at 4000, the raw regions at 5000 and
 // 5048, a 70-wide matrix at 5456 and the counters at 10362 and 10370. The
 // hundred registers take the first slots; a nonzero slot past them is
-// counted, and the whole 70x70 matrix is read, a stance of Player 60 too
-// (DIV-4170).
+// counted, and the whole 70x70 matrix is read, a stance of Player 60 too.
 func TestTheSecondGameSessionReadsByPosition(t *testing.T) {
 	le := binary.LittleEndian
 	fx := secondMissionFixture()

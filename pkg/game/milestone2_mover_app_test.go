@@ -75,7 +75,7 @@ func mover1160Retained(state *SnapshotSAVDocument) (map[uint16]mover1160Record, 
 	return out, nil
 }
 
-// DIV-1092: equal Worlds can retain different historic Position/Mover/routes
+// Equal Worlds can retain different historic Position/Mover/routes
 // after Current becomes false. Name such differences; never make them current
 // to force equality. All orders, classes, populations, current motion fields,
 // and independently current facing/rotation bytes still compare strictly.

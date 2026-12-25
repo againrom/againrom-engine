@@ -10,7 +10,7 @@ type GroupContinuation struct {
 	// reference the World held by slot alone; zero when the World held a key.
 	KeylessOwner uint32
 	// Uncontained restores an authored Group no current Player held; the
-	// file writes it in its owner Slot's first Player (DIV-788).
+	// file writes it in its owner Slot's first Player.
 	Uncontained bool
 }
 

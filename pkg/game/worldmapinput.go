@@ -110,7 +110,7 @@ func worldMapMove(c worldMapCampaign, delta int) {
 // value or the selection (`TOWN-485`, `TOWN-486`, High; `TOWN-487` binds
 // Return through the campaign; R2-ENGINE-428). So Enter does what a click
 // that misses every scroll does at the same moment (skipTravel). It never
-// opens a record itself and reports no problem (DIV-1546). On a passage's
+// opens a record itself and reports no problem. On a passage's
 // text it is the continue button.
 func worldMapChoose(c worldMapCampaign) ui.TownAction {
 	if s := c.worldMapNow(); s != nil && s.scroll {
@@ -204,8 +204,7 @@ func worldMapClick(c worldMapCampaign, p image.Point) ui.TownAction {
 // worldMapTick is one paint (`TOWN-120`, R2-ENGINE-432). It arrives, with no
 // second click, the moment the reveal has reached the route's own end and the
 // Cross animation has passed its end — from the tick that finishes the later
-// of the two or from a skip (`TOWN-121`; DIV-1545). The call rate is authored
-// (`DIV-136`).
+// of the two or from a skip (`TOWN-121`). The call rate is authored.
 func worldMapTick(c worldMapCampaign) ui.TownAction {
 	s := c.worldMapNow()
 	if s == nil || !s.tick() {

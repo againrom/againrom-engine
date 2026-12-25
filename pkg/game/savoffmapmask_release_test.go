@@ -54,7 +54,7 @@ func TestGeneratedMissionSAVOffMapActorHasNoPublicationRecipient(t *testing.T) {
 }
 
 // An actor's recipient mask is written by the SAV-1093/SAV-678 rule from the
-// current off-map state; a loaded record's other mask is not carried (DIV-2503).
+// current off-map state; a loaded record's other mask is not carried.
 func TestGeneratedMissionSAVRetainsLoadedOffMapRecipientMask(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)

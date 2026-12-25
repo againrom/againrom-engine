@@ -10,7 +10,7 @@ import (
 // TestReleaseSecondTownDruidStaleStockSave writes a SAV between the druid inn
 // conversation and the next entry to the shop: the SAV carries no stock, and
 // a separate process that LOADs it draws the stock anew at LOAD, before the
-// shop is entered, with a fourth category with goods (DIV-3045).
+// shop is entered, with a fourth category with goods.
 func TestReleaseSecondTownDruidStaleStockSave(t *testing.T) {
 	secondGameRoot(t)
 	if path := os.Getenv("AGAINROM_SECOND_STALE_INPUT"); path != "" {

@@ -22,7 +22,7 @@ func observeTravel(s *townScreen) travelObserved {
 	return travelObserved{v.Selected, v.RouteShown, len(v.Route), v.Position, v.Cross, v.Returning}
 }
 
-// TestWorldMapEnterDoesWhatAMissedClickDoes checks DIV-1546. Enter opens
+// TestWorldMapEnterDoesWhatAMissedClickDoes: Enter opens
 // nothing itself. At every moment of an outward travel it leaves the travel
 // exactly as a click that misses every scroll leaves it: untouched at zero
 // progress, and from the first reveal tick on the reveal at the route's own end
@@ -108,7 +108,7 @@ func TestWorldMapEnterDoesWhatAMissedClickDoes(t *testing.T) {
 	}
 }
 
-// TestWorldMapEnterWithNoSelectionDoesNothing checks DIV-1546. With missions
+// TestWorldMapEnterWithNoSelectionDoesNothing: with missions
 // offered and none selected, Enter selects nothing and starts no travel, as a
 // click that misses every scroll does, and ticks afterwards open nothing.
 func TestWorldMapEnterWithNoSelectionDoesNothing(t *testing.T) {
@@ -134,8 +134,8 @@ func TestWorldMapEnterWithNoSelectionDoesNothing(t *testing.T) {
 	}
 }
 
-// TestWorldMapEnterHastensTheHomewardTripAsAMissedClickDoes checks DIV-1546 on
-// the homeward trip, which the missed click skips the same way (DIV-1516): Enter
+// TestWorldMapEnterHastensTheHomewardTripAsAMissedClickDoes checks
+// the homeward trip, which the missed click skips the same way: Enter
 // before the first reveal tick changes nothing, Enter after it finishes the
 // reveal, and the next tick brings the party home.
 func TestWorldMapEnterHastensTheHomewardTripAsAMissedClickDoes(t *testing.T) {
@@ -168,7 +168,7 @@ func TestWorldMapEnterHastensTheHomewardTripAsAMissedClickDoes(t *testing.T) {
 	}
 }
 
-// TestWorldMapEnterIgnoresTheSelection checks DIV-1546 and `TOWN-486`: the
+// TestWorldMapEnterIgnoresTheSelection checks `TOWN-486`: the
 // helper reads no selection, so Enter on a selected mission that cannot be
 // travelled to (no route, zero progress) reports nothing and changes nothing.
 func TestWorldMapEnterIgnoresTheSelection(t *testing.T) {

@@ -77,7 +77,7 @@ func packStackSavedItems(t *testing.T, path string, code uint16) []string {
 // them into that cell: 0x8114 x11 keeping its bytes 0f01, the incoming
 // Items' two bytes dropped, through a mission SAVE and cold LOAD. The Sack's
 // other items join their own equal cells (ITEM-STACK-003, ITEM-MERGE-129,
-// DIV-762: no claim names a reader of bytes 22 and 23).
+// No claim names a reader of bytes 22 and 23).
 func TestReleaseSackBowsJoinTheRestoredCell(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	const bow, arrow, bolt = 0x8114, 0xa70f, 0xac1c

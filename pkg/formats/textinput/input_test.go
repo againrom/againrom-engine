@@ -167,7 +167,7 @@ func TestEncodeRuneRefusesTheSelectorOneCollisionSet(t *testing.T) {
 // Windows-1251 0xA7, unshifted) reads back as 'з' (U+0437), the letter whose
 // own selector-1 encoding shifts onto that same byte. This is no longer a
 // round-trip defect (EncodeRune never emits 0xA7 at selector 1 for any rune
-// any more), only DIV-1339's already-pinned choice for a byte this build did
+// any more), only the already-pinned choice for a byte this build did
 // not itself write.
 func TestDecodeByteStillPrefersTheShiftReadingForAForeignByte(t *testing.T) {
 	if _, ok := EncodeRune('§', 1); ok {

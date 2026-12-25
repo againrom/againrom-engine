@@ -305,7 +305,7 @@ type Chargen struct {
 	// drawDetailedPage's own drawChargenMessage call. It replaces
 	// spec B4's dropped `chargenDetailMessageBox`: B4 removed the black
 	// rectangle the box painted, not the copy itself, and this field is the
-	// channel that copy needed and did not have (DIV-192).
+	// channel that copy needed and did not have.
 	message string
 }
 
@@ -383,7 +383,7 @@ func (c *Chargen) PreChoice() int {
 
 // LightPreChoice lights one of male fighter, male mage, female fighter and
 // female mage, in that order, as the pointer moves over it with the left
-// button held (TEXT-074, DIV-1495). It has effect only on the pre-create
+// button held (TEXT-074). It has effect only on the pre-create
 // stage and for 0 <= choice < generatorHeroes; it sets c.preChoice and
 // nothing else: no name is written and the picture is not remembered as
 // the last pressed.
@@ -401,7 +401,7 @@ func (c *Chargen) LightPreChoice(choice int) {
 // pressed one and the field holds a default text, the field takes the
 // picture's own name. A typed name survives every press, and the press is
 // remembered whether or not it wrote. The page presses on the left
-// button-down and on keyboard Enter (DIV-1495).
+// button-down and on keyboard Enter.
 func (c *Chargen) SelectPreChoice(choice int) {
 	if c == nil || c.stage != PreCreateStage || choice < 0 || choice >= generatorHeroes {
 		return

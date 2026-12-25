@@ -512,7 +512,7 @@ func TestSpellClientClassPrefersPartyBeforeRoster(t *testing.T) {
 
 // The popup states the spell record's values at the cast power. An actor whose
 // skill plus Mind is below 30 casts at power 0, where the original's byte fold
-// reads 100 (TEXT-097, DIV-1882).
+// reads 100 (TEXT-097).
 func TestThePopupStatesTheRecordAtTheCastPower(t *testing.T) {
 	rule := sim.SpellRule{ID: 1, ManaCost: 3, School: 1, MaxRange: 7, DamageMin: 4, DamageMax: 8,
 		TargetsUnit: true, Damaging: true}

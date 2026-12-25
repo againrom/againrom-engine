@@ -106,7 +106,7 @@ func TestReleaseGeneratorTipsCycleAndStep(t *testing.T) {
 	}
 	dir := tipRenderDir(t, f)
 	setup := f.ChargenSetup()
-	// The sparkle has its own timer (DIV-1276); without it every frame change
+	// The sparkle has its own timer; without it every frame change
 	// on a still pointer is the cycle's.
 	precreate, art := *setup.PreCreate, *setup.PreCreate.Art
 	art.Sparkles = nil

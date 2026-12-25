@@ -73,7 +73,7 @@ func (t *shopController) packHolds(n int) bool {
 }
 
 // The doll's own moves (1005 round 2: `ITEM-CMD-007`, `ITEM-EQUIP-006`,
-// `DIV-087`, `DIV-089`). THE SHOP KEEPS NO sim.World, so none of these reach
+// `DIV-089`). THE SHOP KEEPS NO sim.World, so none of these reach
 // pkg/sim: the party record IS the model here, exactly as shopPackItems'
 // own read of it already is, and every write below aliases that record and
 // persists the same way shopPackItems' own write does.

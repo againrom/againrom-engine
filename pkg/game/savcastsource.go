@@ -12,10 +12,10 @@ import (
 // cast at order progress 2 reads it at phase 0 and at the phase-5 zero, where
 // a null Spell faults (MAGIC-376, MAGIC-377, SAV-1264). A weapon borrow in U68
 // carries its WeaponSpell key in U64 (ITEM-CASTSTATE-056); a current book
-// cast keeps its Spell's completed key in U64 and U44 (MAGIC-377, DIV-3330).
+// cast keeps its Spell's completed key in U64 and U44 (MAGIC-377).
 // An actor at progress 2 with neither U64 nor U68 is written in the words
 // the original writes when no cast is live: progress 0, state 0, phase 0,
-// countdown 0 (DIV-3356). At another progress the executor replaces the
+// countdown 0. At another progress the executor replaces the
 // state before any read (SAV-1264), and the words stay. A current scroll cast
 // keeps its words and LOAD reads them; the original loses the scroll Spell on
 // LOAD and the pending release faults (SAV-1264).

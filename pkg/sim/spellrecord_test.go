@@ -17,7 +17,7 @@ func TestSpellCharacteristicsAtPowerKeepsFixedItemPower(t *testing.T) {
 // TestSpellPopupFiguresAreTheCastsAtItsPower holds every power-formed popup
 // figure to the cast power, on both sides of a skill and Mind sum of 30. The
 // original's record level reads 100 below 30 (TEXT-097); the owner's popup
-// states the cast instead (DIV-1882). Loss control: at that level the pair
+// states the cast instead. Loss control: at that level the pair
 // and the range differ from the cast's.
 func TestSpellPopupFiguresAreTheCastsAtItsPower(t *testing.T) {
 	rule := SpellRule{ID: 1, School: 1, MaxRange: 6, DamageMin: 4, DamageMax: 8}

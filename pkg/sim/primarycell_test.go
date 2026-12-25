@@ -57,7 +57,7 @@ func primaryStrikeScene(t *testing.T, primary uint8) *World {
 func TestAnImportedPrimaryTwoFiftyFiveKeepsItsByteAndLetsTheActorWalk(t *testing.T) {
 	t.Parallel()
 	// R2-ENGINE-553 holds every executor at 255 and R2-ENGINE-554 leaves the
-	// exit unbuilt (DIV-4799): the byte is kept and the unit walks as it did.
+	// exit unbuilt: the byte is kept and the unit walks as it did.
 	w := primaryCellScene(t, true, 255)
 	for range 120 {
 		Step(w, nil)

@@ -27,7 +27,7 @@ func castSpellSoundSlot(set *data.SpellPresentation, spell uint16) int {
 
 // effectSpellSoundSlot is the slot a cell object of spell voices in set's
 // game: the odd effect picture over the sound base, 0 outside the voiced
-// rows. A row whose object waits (ANIM-149, DIV-501; R2-ENGINE-446) voices
+// rows. A row whose object waits (ANIM-149; R2-ENGINE-446) voices
 // the same slot after the delay CellSound names.
 func effectSpellSoundSlot(set *data.SpellPresentation, spell uint16) int {
 	slot, _ := set.CellSound(int(spell))

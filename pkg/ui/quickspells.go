@@ -211,7 +211,7 @@ func (v *Viewer) dropCastKeyArm() {
 }
 
 // showSpellBar opens a closed spell bar and leaves an open one, so a second C
-// is idempotent. It selects no spell (MENU-064, MENU-065, DIV-2076).
+// is idempotent. It selects no spell (MENU-064, MENU-065).
 func (v *Viewer) showSpellBar() {
 	if !v.hudShown(hudPanelBook) {
 		v.toggleHudPanel(hudPanelBook)

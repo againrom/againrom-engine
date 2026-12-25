@@ -135,7 +135,7 @@ func (v *Viewer) KeepSelected(id uint32) {
 // background and view outline until the open notice closes, or until
 // ReleaseMinimapContent finds none open. Both originals show the opening
 // dialogue over a minimap with nothing explored on it and fill it after the
-// dialogue closes, in their first-mission captures (DIV-2998).
+// dialogue closes, in their first-mission captures.
 func (v *Viewer) HoldMinimapContent() { v.minimapHeld = true }
 
 // DimMinimapContent paints a loaded mission's minimap as its first picture:

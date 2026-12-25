@@ -32,8 +32,8 @@ func (w *crossWitness) afterATick() {
 
 // TestReleaseWorldMapEnterHastensTravel presses Enter through App on a
 // chapter-40 city whose gates offer mission 40, a route of 64 coordinates whose
-// reveal ends on tick 8 while the installed Cross sheet has 13 frames
-// (DIV-1546). With nothing selected Enter starts no
+// reveal ends on tick 8 while the installed Cross sheet has 13 frames.
+// With nothing selected Enter starts no
 // travel. Before the first reveal tick it changes nothing. During the reveal and
 // after it, while the Cross animation runs, it does what a click that misses
 // every scroll does (`TOWN-121`): the reveal completes with the Cross counter at

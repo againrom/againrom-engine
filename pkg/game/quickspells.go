@@ -89,7 +89,7 @@ func loadedShortcutLayout(campaign *campaignService, numbering uint8) ui.Shortcu
 }
 
 // fileQuickSpells reads the file's shortcut cells into the loaded row. A row
-// without cells admits an empty array as no binding (DIV-4154).
+// without cells admits an empty array as no binding.
 func fileQuickSpells(file *sav.File, campaign *campaignService, numbering uint8) (ui.ShortcutSlots, error) {
 	value, present, err := file.StateLeaves().ReadLeaf("/SpellBook/Shortcuts")
 	var leaf quickSpellLeaf

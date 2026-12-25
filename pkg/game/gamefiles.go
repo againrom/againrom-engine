@@ -102,7 +102,7 @@ type gameFiles struct {
 	// digit is passed over, not the list's end.
 	updateListSkips bool
 	// sessionHeroLabels: on a session map each human player's hero carries
-	// its name label (DIV-6538).
+	// its name label.
 	sessionHeroLabels bool
 	// mapShop is the Shop placed at a structure of a map, by its own record.
 	mapShop func(m *alm.Map, structure sim.StructureID, town int) *Shop
@@ -166,7 +166,7 @@ type gameFiles struct {
 	// differ from the authored portrait window.
 	portraitByType map[int32]image.Point
 	// manaSpellcaster gives a creature without a mana pool no SPELLCASTER
-	// caption, as a person without one has none (DIV-4086).
+	// caption, as a person without one has none.
 	manaSpellcaster bool
 	// flight is the record producer's profile.
 	flight flightProfile
@@ -213,7 +213,7 @@ func (f *gameFiles) spellTakesBody(id uint32) bool {
 }
 
 // spellcasterValue is the actor value the SPELLCASTER caption tests: the
-// occupied book slots (UNIT-231, DIV-1809). A person holds a book only above
+// occupied book slots (UNIT-231). A person holds a book only above
 // zero maximum mana (TAVERN-035, R2-ENGINE-580).
 func (g *gameFiles) spellcasterValue(maxMana int32, spells uint32, person bool) int32 {
 	if (person || g.manaSpellcaster) && maxMana <= 0 {
@@ -449,7 +449,7 @@ var secondGameFiles = gameFiles{
 	actorKindWords: true,
 	// R2-ENGINE-2656.
 	structureKeepsZeroWord: mapedit.SecondKeepsOnZeroWord,
-	// DIV-4086, R2-ENGINE-5013.
+	// R2-ENGINE-5013.
 	manaSpellcaster: true,
 	// R2-ENGINE-583.
 	fallbackSpeakers: true,
@@ -495,7 +495,7 @@ func withCrewClasses(t *mapload.Table, faces map[int32]data.NPCFace) map[int32]d
 }
 
 // npcFaceList builds speaker records. R2-ENGINE-819's BMP coordinates and final
-// pixels are Medium; native conversion and clip are Unknown (DIV-4467).
+// pixels are Medium; native conversion and clip are Unknown.
 func npcFaceList(t *mapload.Table, whole bool) map[int32]data.NPCFace {
 	if t == nil {
 		return nil

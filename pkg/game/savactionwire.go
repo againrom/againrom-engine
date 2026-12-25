@@ -166,7 +166,7 @@ func projectCurrentCastWire(state *SnapshotSAVDocument, w *sim.World) error {
 		}
 		r := &state.Document.Objects[index-1]
 		if spell := e.AdmittedBookSpell; int(spell) > sim.BookIDs {
-			// A spell past the book's slots has no Spell record (DIV-4174).
+			// A spell past the book's slots has no Spell record.
 			savedObjectSetValue(r, "U44", 0)
 		} else if spell != 0 {
 			refs, _ := savedObjectRefs(r, "Spells")

@@ -10,7 +10,7 @@ import (
 
 // cityCollisionBinding builds a minimal originalCityBinding holding two
 // container stacks that share Class+DefinitionRow but differ in a retained
-// runtime operand — DIV-762's "same weapon row, two materials" case.
+// runtime operand: the "same weapon row, two materials" case.
 // b.inventory mirrors what sav.CityProvenance.Inventory() actually decodes
 // (no equip-time reached columns), while b.baseline carries the two real
 // operand sets the character's own holdings decode supplies, in container

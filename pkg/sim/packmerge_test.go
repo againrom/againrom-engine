@@ -158,7 +158,7 @@ func TestMovedBowJoinsTheEqualBoundBow(t *testing.T) {
 // pack's plain bow as that plain bow, which constructs to the same value
 // (ITEM-STACK-003, ITEM-MERGE-129). A looted bow that differs from it only in
 // Weapon bytes 22 and 23 joins too, and so does one that differs in another
-// block byte: the merge compares the code alone (DIV-762).
+// block byte: the merge compares the code alone.
 func TestLootedBowJoinsThePlainBow(t *testing.T) {
 	for _, bound := range []bool{true, false} {
 		w := packMergeWorld(t, true, bound, []ItemStack{StackItem(packMergeBow, 1)}, nil, packMergeBuiltBow(false), packMergeBuiltBow(true), packMergeBlockBow())
@@ -190,7 +190,7 @@ func packMergeTailBow(a, b byte) ItemInstance {
 // A bow that differs from the held bow only in Weapon bytes 22 and 23 is one
 // item to the player: it joins the held bow, which keeps its own two bytes,
 // and the incoming Item's are dropped with it (ITEM-STACK-003,
-// ITEM-MERGE-129, DIV-762). A bow that differs in another block byte joins
+// ITEM-MERGE-129). A bow that differs in another block byte joins
 // the same way, and the cell survives a cold reload.
 func TestPickupJoinsTheBowDifferingInWeaponBytes22And23(t *testing.T) {
 	for _, bound := range []bool{true, false} {

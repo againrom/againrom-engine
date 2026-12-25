@@ -426,7 +426,7 @@ func anyGameSave(dir string) bool {
 // first check of a LOAD, admits. An older second-game save of the engine
 // carries the first game's Asg& envelope with the game named in its
 // current-session leaf. Quick and timed saves are listed beside game*.sav
-// (DIV-2404, DIV-3079).
+// (DIV-3079).
 func ownGameSaves(dir string, selector int, g base.Game) []SaveEntry {
 	return gameSaves(gameScan(dir, g, true), selector)
 }

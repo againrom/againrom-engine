@@ -17,8 +17,8 @@ func clockSessionSeed() uint64 { return uint64(time.Now().UnixNano()) }
 // SetRandomLaunch applies the launch settings: a fixed session seed when
 // fixed, and the original generator when original. It begins the process's
 // session; a new game then begins the next one. A game whose edition has no
-// evidence for its original generator runs the default mode instead
-// (DIV-2748); the notice saying so is written once and answered.
+// evidence for its original generator runs the default mode instead;
+// the notice saying so is written once and answered.
 func (f *FrontEnd) SetRandomLaunch(seed uint64, fixed, original bool) (notice string) {
 	mode := random.Seeded
 	if original {
@@ -27,7 +27,7 @@ func (f *FrontEnd) SetRandomLaunch(seed uint64, fixed, original bool) (notice st
 	svc := f.randomService()
 	launch := random.Launch{Seed: seed, Fixed: fixed, Mode: mode, Generator: f.Base().Profile.Edition().OriginalGenerator}
 	if svc.SetLaunch(launch, clockSessionSeed()) {
-		notice = "original random: this game has no evidence for its original generator; the default mode runs (DIV-2748)"
+		notice = "original random: this game has no evidence for its original generator; the default mode runs"
 		fmt.Fprintln(os.Stderr, notice)
 	}
 	f.buildItemStarGrids()
@@ -35,7 +35,7 @@ func (f *FrontEnd) SetRandomLaunch(seed uint64, fixed, original bool) (notice st
 }
 
 // buildItemStarGrids builds the item-star grids in the session's random mode
-// after the draws of the hall of fame start-up reads (DIV-2735). The launch
+// after the draws of the hall of fame start-up reads. The launch
 // builds them before a profile is chosen; the save seams build them again
 // once the profile's hall is known, before any screen draws a star.
 func (f *FrontEnd) buildItemStarGrids() {

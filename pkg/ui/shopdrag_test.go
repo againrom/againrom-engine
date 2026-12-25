@@ -14,8 +14,7 @@ import (
 // the WIRING: a press over the doll is held, not acted on; a release that
 // never crossed TapSlop is a tap; a release that did is judged by where it
 // lands; a landing nowhere recognised moves nothing, exactly as a mission's
-// own ground drop names ITEM-DROP-008 and a town screen has no ground for it
-// (DIV-088).
+// own ground drop names ITEM-DROP-008 and a town screen has no ground for it.
 
 // TestShopDragOriginIconReadsEachSurfacesOwnPicture is shopDragOriginIcon's
 // own witness (round-2 adversarial review, item 2): each of the four drag
@@ -648,8 +647,8 @@ func TestEscapeDropsAnArmedShopDragBeforeUnwindingTheRoom(t *testing.T) {
 	}
 }
 
-// TestTheApplicationDragReleasedOutsideEverySurfaceIsANoOp is DIV-088's own
-// case: a crossed-TapSlop drag whose release lands nowhere ShopControlAt or
+// TestTheApplicationDragReleasedOutsideEverySurfaceIsANoOp is the
+// case of a crossed-TapSlop drag whose release lands nowhere ShopControlAt or
 // the doll recognises sends nothing across the seam — no ShopDrag, no
 // ShopClick — so the item this gesture picked up stays exactly where it
 // began, the town screen's own answer to "there is no ground here."

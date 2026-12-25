@@ -19,8 +19,8 @@ import (
 )
 
 // storedCharacter is what a map entry takes from a character file: the
-// generator answers the record fixes, its purse and its per-skill experience
-// (DIV-5247), and the file's bytes as read.
+// generator answers the record fixes, its purse and its per-skill experience,
+// and the file's bytes as read.
 type storedCharacter struct {
 	result  ui.ChargenResult
 	purse   uint32
@@ -49,7 +49,7 @@ type storedCharacter struct {
 	// doc is the loaded document a rewrite keeps; nil is a new file.
 	doc []byte
 	// number, when set, replaces A +0x30 in a second-game file's rewrite: the
-	// player number the character asks for (DIV-7062).
+	// player number the character asks for.
 	number *uint8
 	// asked is the number a second-game file asks for in a join, 0 for none
 	// (A +0x30, R2-ENGINE-5860).
@@ -211,7 +211,7 @@ type sessionFile struct {
 // characterLocks is the set of character files the running sessions hold.
 type characterLocks map[string]bool
 
-// sessionCarry holds the party and seat behind a character write (DIV-5259).
+// sessionCarry holds the party and seat behind a character write.
 // For a fallen guest the host keeps it on this map without writing the file.
 type sessionCarry struct {
 	doc    []byte
@@ -399,8 +399,8 @@ func (s *mapSession) startParty() []mapload.PartyMember {
 
 // sessionOpener opens s's map through the new-game candidate path: the
 // running game is replaced only when the map is adopted. The map start
-// places the party at its drop list (DIV-5246); the map is no campaign
-// mission, so it advances, hires and saves nothing (DIV-5249).
+// places the party at its drop list; the map is no campaign
+// mission, so it advances, hires and saves nothing.
 func (f *FrontEnd) sessionOpener(s *mapSession) (ui.MapOpener, error) {
 	open, err := f.prepareFreshGame(missionRequest{party: s.startParty(), fill: sessionEntry(s)}, 0)
 	if err != nil || open == nil {
@@ -433,7 +433,7 @@ func (s *mapSession) finish(ms *Mission) {
 // advance is a session map's advance over the driver's. Change Map and a won
 // map's notice, which the driver answers with the map list, take a host or a
 // lone player to the map choice and a joined player to the session window; the
-// menu's exit goes to the main menu (R2-ENGINE-5857, DIV-5260).
+// menu's exit goes to the main menu (R2-ENGINE-5857).
 // Every other answer is the driver's.
 func (s *mapSession) advance(ms *Mission, driver ui.MapAdvance) ui.MapAdvance {
 	return func(actions ...ui.NoticeAction) (ui.NoticeDest, string, ui.MapOpener) {

@@ -877,7 +877,7 @@ const headlessWorldMapArrivalFrames = 4000
 // WorldMapMove dispatch Up and Down drive in stepTown (pkg/ui/app.go), never
 // by writing selection state directly, and then steps App's own ticks until the
 // travel arrives. The walk sends no Enter: what Enter does on the map is not
-// settled (DIV-1546), so the walk does not depend on it.
+// settled, so the walk does not depend on it.
 func (a *App) headlessActivateWorldMap(world TownWorldMapScreen, target string) error {
 	view := world.WorldMapView()
 	available := make([]int, 0, len(view.Missions))

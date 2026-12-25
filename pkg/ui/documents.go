@@ -20,7 +20,7 @@ import (
 // note on the in-game menu). The original runs at one 640x480 surface and
 // its panel covers the whole of it, so a screen and a full-screen window are
 // the same picture; this build's mission frame is 1024x768, which is why the
-// difference had to be decided rather than inherited (DIV-299).
+// difference had to be decided rather than inherited.
 
 // docSheetRect is the sheet's own extent: the whole frame.
 var docSheetRect = image.Rect(0, 0, frame.W, frame.H)
@@ -65,7 +65,7 @@ func (p *documentPanel) linePitch() int {
 }
 
 // docTextColor is what a page's lines are drawn in. font4's own records carry
-// a per-pixel level and no usable colour of its own (DIV-303: every painted
+// a per-pixel level and no usable colour of its own (every painted
 // pixel of all 224 records on the English root indexes a near-white palette
 // entry, so the atlas holds a level ramp and nothing else); text.Font.Draw
 // scales THIS colour by that level.
@@ -230,7 +230,7 @@ func newDocumentPanel(art *DocumentPanelArt, font *text.Font, pages []DocumentPa
 		if page.Text == "" || font == nil {
 			continue
 		}
-		// The wrap is the original's rule (DIV-302); the paint indents and
+		// The wrap is the original's rule; the paint indents and
 		// justifies.
 		p.lines[i] = documentLines(font, page.Text, docContentWidth)
 		for j := range p.lines[i] {
@@ -248,7 +248,7 @@ func newDocumentPanel(art *DocumentPanelArt, font *text.Font, pages []DocumentPa
 // and whether it is stretched to fill the full width or left at its natural,
 // ragged one.
 //
-// A paragraph's last line is left ragged (DIV-1387), but for the case of
+// A paragraph's last line is left ragged, but for the case of
 // DocumentPanelArt.SpreadFullFirstLine.
 type docLine struct {
 	words   []string
@@ -448,7 +448,7 @@ func docArrowFrame(control, hover, press int) int {
 
 // docOKFrame is which of OK's four bitmaps this state draws: 0 `Ok_off` on
 // leave, 2 `Ok_l_off` on hover, 3 `Ok_l_on` on press. Element 1, `Ok_on`, is
-// loaded and drawn by no state (MENU-178, DIV-301).
+// loaded and drawn by no state (MENU-178).
 func docOKFrame(hover, press int) int {
 	switch {
 	case press == docControlOK:

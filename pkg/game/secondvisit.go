@@ -11,7 +11,7 @@ import (
 )
 
 // mapShopRecord is the type-11b stock record of structure on m (R2-ASSET-131,
-// R2-ENGINE-512, R2-ENGINE-539, DIV-6191).
+// R2-ENGINE-512, R2-ENGINE-539).
 func mapShopRecord(m *alm.Map, structure sim.StructureID) (secondshop.Record, bool) {
 	if m == nil || int(structure) < 0 || int(structure) >= len(m.Objects) {
 		return secondshop.Record{}, false

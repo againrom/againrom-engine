@@ -18,7 +18,7 @@ type secondHeroFace struct {
 }
 
 // secondPaneParty is the party the panes show: the campaign's party, the one
-// the mission takes. The shop's bag is its own member (DIV-3043).
+// the mission takes. The shop's bag is its own member.
 func (t *townScreen) secondPaneParty() []mapload.PartyMember {
 	return t.sess.Carried
 }

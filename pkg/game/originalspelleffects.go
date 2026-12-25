@@ -40,7 +40,7 @@ func applyOriginalSpellEffects(ms *Mission, effects []sav.SpellEffect, present b
 // *sav.SpellEffect object exactly once — on its first encounter, in archive
 // order. This preserves any sharing in its INPUT values, but File.SpellEffects
 // currently allocates a distinct value at every archive reference site. It is
-// therefore not an archive-identity guarantee (DIV-939).
+// therefore not an archive-identity guarantee.
 type spellEffectConverter struct {
 	effects map[*sav.Effect]*sim.SavedEffect
 	nested  map[*sav.SpellEffect]*sim.SavedSpellEffect

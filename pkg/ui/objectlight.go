@@ -138,9 +138,9 @@ const (
 // the four corner scales (TL, TR, BL, BR) over the cell's shading: a cell
 // row's terrain scale replaces the shading, which lets Darkness darken, with
 // Dynamic lighting on or off (DIV-4974); a stamp then takes min(stamp, level),
-// the larger scale (MAGIC-273, DIV-2662), outside the black margin, only with
+// the larger scale (MAGIC-273), outside the black margin, only with
 // Dynamic lighting on. The bit-set branch
-// is absent (DIV-2660). readLightSprite gives the unit sprite factor: a
+// is absent. readLightSprite gives the unit sprite factor: a
 // stamped corner's merged level, min(sum>>4, ambient>>2) over
 // max(stamp-32,0), replaces the cell row's level as the stamp sweep
 // overwrites the cell-bit stage. That merge reads no Lighting option, so a

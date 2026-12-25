@@ -85,7 +85,7 @@ func (v *Viewer) minimapActionCursor(x, y int) (string, bool) {
 	return "default", true
 }
 
-// AI-CURSOR-052, DIV-262, DIV-270
+// AI-CURSOR-052
 func (v *Viewer) missionHoverCursor() (string, bool) {
 	if !v.hasCursor {
 		return "", false
@@ -140,7 +140,7 @@ func (v *Viewer) gestureCursorAt(x, y int) string {
 	// never reaches the routine. Here the four HUD boxes swallow their own
 	// presses earlier in command, and this is what answers for the letterbox
 	// and for the right strip's own margins. groundCellAt already refuses a
-	// cell off the surface (overlay.go, DIV-212); this is the same refusal
+	// cell off the surface (overlay.go); this is the same refusal
 	// applied to the SELECTION half, which topAt does not gate.
 	if !v.mapSurfaceCaptures(x, y) {
 		return ""

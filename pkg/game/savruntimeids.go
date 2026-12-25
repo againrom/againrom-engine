@@ -294,7 +294,7 @@ func mintCityRuntimeID(objects []sav.CityObjectData) (uint32, error) {
 	return mintCityRuntimeIDHolding(objects, nil)
 }
 
-// mintCityRuntimeIDHolding also treats the held ids as taken (DIV-1419).
+// mintCityRuntimeIDHolding also treats the held ids as taken.
 func mintCityRuntimeIDHolding(objects []sav.CityObjectData, held []uint32) (uint32, error) {
 	set := sim.NewRuntimeIDSet()
 	for _, id := range held {
@@ -332,7 +332,7 @@ func (r *cityRuntimeIDs) mint(objects []sav.CityObjectData, member mapload.Party
 
 // townRuntimeIDs: each actor the loaded file binds keeps its saved id; those
 // and the loaded Item and Effect ids are held before a new member takes the
-// lowest clear id (SAV-TOKEN-034, SAV-1474, SAV-1371, MOVE-ID-016, DIV-1419).
+// lowest clear id (SAV-TOKEN-034, SAV-1474, SAV-1371, MOVE-ID-016).
 func townRuntimeIDs(party []mapload.PartyMember, loaded *SnapshotOriginalCity) *cityRuntimeIDs {
 	ids := &cityRuntimeIDs{kept: map[string]uint32{}}
 	if loaded == nil || loaded.Unavailable != "" {

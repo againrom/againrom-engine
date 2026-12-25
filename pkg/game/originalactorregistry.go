@@ -554,7 +554,7 @@ func rebuildActorPeople(ms *Mission, table *mapload.Table, absent ...sim.EntityI
 	return nil
 }
 
-// currentHealthOnlyActors reads the pending fall marker (DIV-2077, DIV-037).
+// currentHealthOnlyActors reads the pending fall marker (DIV-037).
 func currentHealthOnlyActors(state *SnapshotSAVDocument) (map[sim.EntityID]bool, error) {
 	if state == nil {
 		return nil, nil

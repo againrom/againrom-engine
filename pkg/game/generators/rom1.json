@@ -19,7 +19,7 @@
       "rect": [224, 310, 362, 337], "text-at": [224, 321], "ink": [101, 39, 61], "cap": 10, "caret-ms": 500, "tooltip": 256,
       "prompt": {"slot": 125, "at": [224, 305], "align": "left", "ink": [65, 47, 20], "cite": ["TEXT-077"]},
       "enter-line": 20, "unnamed": "Unnamed", "empty-outside-campaign": false, "over": false,
-      "cite": ["HERO-240", "TEXT-073", "TEXT-074", "TEXT-075", "TEXT-076", "TEXT-077", "DIV-1496"]
+      "cite": ["HERO-240", "TEXT-073", "TEXT-074", "TEXT-075", "TEXT-076", "TEXT-077"]
     },
     "heroes": [
       {"sex": 0, "class": 0, "mask": 80, "name-line": 20, "tooltip": 250,
@@ -28,28 +28,28 @@
          {"when": {"selected": false, "hovered": true}, "key": "graphics/interface/chrgen/precreate/heroes/mfl.bmp", "at": [16, 273], "cite": ["TOWN-521"]},
          {"when": {"selected": true, "hovered": true}, "key": "graphics/interface/chrgen/precreate/heroes/mflon.bmp", "at": [16, 273], "cite": ["TOWN-521"]}
        ],
-       "cite": ["TOWN-520", "TEXT-074", "DIV-1495"]},
+       "cite": ["TOWN-520", "TEXT-074"]},
       {"sex": 0, "class": 1, "mask": 140, "name-line": 22, "tooltip": 251,
        "art": [
          {"when": {"selected": true, "hovered": false}, "key": "graphics/interface/chrgen/precreate/heroes/mmon.bmp", "at": [416, 190], "cite": ["TOWN-521"]},
          {"when": {"selected": false, "hovered": true}, "key": "graphics/interface/chrgen/precreate/heroes/mml.bmp", "at": [416, 190], "cite": ["TOWN-521"]},
          {"when": {"selected": true, "hovered": true}, "key": "graphics/interface/chrgen/precreate/heroes/mmlon.bmp", "at": [416, 190], "cite": ["TOWN-521"]}
        ],
-       "cite": ["TOWN-520", "TEXT-074", "DIV-1495"]},
+       "cite": ["TOWN-520", "TEXT-074"]},
       {"sex": 1, "class": 0, "mask": 100, "name-line": 21, "tooltip": 252,
        "art": [
          {"when": {"selected": true, "hovered": false}, "key": "graphics/interface/chrgen/precreate/heroes/ffon.bmp", "at": [124, 166], "cite": ["TOWN-521"]},
          {"when": {"selected": false, "hovered": true}, "key": "graphics/interface/chrgen/precreate/heroes/ffl.bmp", "at": [124, 166], "cite": ["TOWN-521"]},
          {"when": {"selected": true, "hovered": true}, "key": "graphics/interface/chrgen/precreate/heroes/fflon.bmp", "at": [124, 166], "cite": ["TOWN-521"]}
        ],
-       "cite": ["TOWN-520", "TEXT-074", "DIV-1495"]},
+       "cite": ["TOWN-520", "TEXT-074"]},
       {"sex": 1, "class": 1, "mask": 120, "name-line": 23, "tooltip": 253,
        "art": [
          {"when": {"selected": true, "hovered": false}, "key": "graphics/interface/chrgen/precreate/heroes/fmon.bmp", "at": [288, 130], "cite": ["TOWN-521"]},
          {"when": {"selected": false, "hovered": true}, "key": "graphics/interface/chrgen/precreate/heroes/fml.bmp", "at": [288, 130], "cite": ["TOWN-521"]},
          {"when": {"selected": true, "hovered": true}, "key": "graphics/interface/chrgen/precreate/heroes/fmlon.bmp", "at": [288, 130], "cite": ["TOWN-521"]}
        ],
-       "cite": ["TOWN-520", "TEXT-074", "DIV-1495"]}
+       "cite": ["TOWN-520", "TEXT-074"]}
     ],
     "hero-order": [0, 2, 3, 1],
     "hero-sound": "chrgen/char.wav",
@@ -84,10 +84,10 @@
                 "cite": ["TOWN-520", "VIDEO-SFX-058"]},
     "sparkle": {"key": "graphics/interface/chrgen/precreate/blind/sprites.16a", "step-ms": 63, "clamp-ms": 100, "gap-ms": 500, "gap-draw-divisor": 65,
                 "within": ["level/0", "level/1", "level/2", "back", "forward"], "corner": true,
-                "cite": ["MENU-365", "TOWN-521", "DIV-1276"]},
+                "cite": ["MENU-365", "TOWN-521"]},
     "focus": ["name", "hero/0", "hero/1", "hero/2", "hero/3", "back", "forward", "level/0", "level/1", "level/2"],
     "keys": {"enter": "focused", "escape": "leave", "escape-sound": "chrgen/ok.wav", "typing": "focused", "typing-sound": "letter1.wav", "focus-keys": true,
-             "double-click-forward": true, "cite": ["VIDEO-SFX-058", "MENU-143", "DIV-1493", "DIV-1507"]},
+             "double-click-forward": true, "cite": ["VIDEO-SFX-058", "MENU-143", "DIV-1507"]},
     "cite": ["TOWN-520", "TOWN-523"]
   },
   "detail": {
@@ -96,13 +96,13 @@
     "plate-seam": {"key": "graphics/interface/chrgen/rollstatsr.bmp", "size": [16, 238], "rect": [160, 0, 176, 238], "keyed": true, "cite": ["TOWN-234", "TOWN-312"]},
     "nav": {"key": "graphics/interface/shopmenu.bmp", "size": [176, 238], "rect": [464, 0, 640, 238], "keyed": true, "cite": ["SHOP-SCREEN-035", "DIV-483", "DIV-2868"]},
     "nav-frame": {"fill": [16, 18, 24], "edge": [138, 116, 70], "cite": ["DIV-115"]},
-    "card": {"key": "graphics/interface/chrgen/fullstatsl.bmp", "size": [160, 242], "rect": [0, 238, 160, 480], "cite": ["TOWN-232", "TOWN-539", "MENU-343", "DIV-2855"]},
+    "card": {"key": "graphics/interface/chrgen/fullstatsl.bmp", "size": [160, 242], "rect": [0, 238, 160, 480], "cite": ["TOWN-232", "TOWN-539", "MENU-343"]},
     "card-offset": [12, 0],
     "card-seam": {"key": "graphics/interface/chrgen/fullstatsr.bmp", "size": [16, 242], "rect": [160, 238, 176, 480], "keyed": true, "cite": ["TOWN-234", "TOWN-312"]},
     "doll": {"key": "graphics/interface/humanbackr.bmp", "size": [160, 242], "rect": [480, 238, 640, 480], "cite": ["DIV-115"]},
     "faces": {"previous": {"key": "graphics/interface/ar1.bmp", "size": [32, 32], "rect": [481, 443, 513, 475], "keyed": true, "cite": ["R2-ENGINE-5900", "DIV-5241"]},
       "next": {"key": "graphics/interface/ar2.bmp", "size": [32, 32], "rect": [599, 443, 631, 475], "keyed": true, "cite": ["R2-ENGINE-5900", "DIV-5241"]}, "cite": ["R2-ENGINE-5900", "DIV-5241"]},
-    "doll-seam": {"key": "graphics/interface/humanbackl.bmp", "size": [16, 242], "rect": [464, 238, 480, 480], "keyed": true, "cite": ["DIV-168"]},
+    "doll-seam": {"key": "graphics/interface/humanbackl.bmp", "size": [16, 242], "rect": [464, 238, 480, 480], "keyed": true, "cite": ["TOWN-312", "MENU-268", "TOWN-605"]},
     "column-rect": [160, 0, 480, 480],
     "skill-clip": [160, 0, 464, 480],
     "classes": [
@@ -162,17 +162,17 @@
     "message": [484, 462, 636, 476],
     "preview": {"figure-offset": [0, 2], "missing-at": [482, 250], "missing": "PREVIEW UNAVAILABLE", "missing-ink": [255, 230, 150], "cite": ["DIV-115"]},
     "focus": ["skill/0", "skill/1", "skill/2", "skill/3", "skill/4", "minus/0", "plus/0", "minus/1", "plus/1", "minus/2", "plus/2", "minus/3", "plus/3", "back", "reset", "restore", "play"],
-    "keys": {"enter": "focused", "escape": "back", "typing": "focused", "focus-keys": true, "cite": ["DIV-1493"]},
-    "repeat": {"delay-ticks": 10, "interval-ticks": 4, "cite": ["VIDEO-SFX-059", "DIV-1493"]},
+    "keys": {"enter": "focused", "escape": "back", "typing": "focused", "focus-keys": true, "cite": ["VIDEO-SFX-058", "MENU-143"]},
+    "repeat": {"delay-ticks": 10, "interval-ticks": 4, "cite": ["VIDEO-SFX-059"]},
     "reset": [{"language": "", "values": "start", "skill": "keep", "cite": ["MENU-139", "HERO-CHARGEN-082", "DIV-1277"]}],
     "restore": [{"language": "", "values": "template", "skill": "preset", "cite": ["DIV-2868"]}],
     "refusals": {"empty-slot": 193, "reserved-slot": 194, "reserved": ["self", "computer"], "cite": ["DIV-116"]},
-    "cite": ["TOWN-232", "TOWN-523", "DIV-2717", "HERO-ROUTE-182"]
+    "cite": ["TOWN-232", "TOWN-523", "HERO-ROUTE-182"]
   },
   "tip-cycles": {
     "pre-create-cycle": [[80, 100, 120, 140], [20, 40, 60], [160, 180]],
     "hover-wait-ms": 500, "step-gap-ms": 300,
-    "cite": ["MENU-137", "TOWN-518", "TOWN-519", "TOWN-520", "TOWN-522", "DIV-2714"]
+    "cite": ["MENU-137", "TOWN-518", "TOWN-519", "TOWN-520", "TOWN-522"]
   },
-  "hover": {"font": "text", "ink": [160, 120, 50], "shadow": [8, 8, 8], "lines": "wrapped", "cite": ["MENU-128", "R2-ENGINE-385", "DIV-4142", "owner"]}
+  "hover": {"font": "text", "ink": [160, 120, 50], "shadow": [8, 8, 8], "lines": "wrapped", "cite": ["MENU-128", "R2-ENGINE-385", "owner"]}
 }

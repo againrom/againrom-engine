@@ -88,7 +88,7 @@ func TestPreCreateHeroPressWritesOnlyOverADefault(t *testing.T) {
 	}
 }
 
-// TEXT-074 / DIV-1495: moving a held left button onto another hero picture
+// TEXT-074: moving a held left button onto another hero picture
 // lights that picture only. The name field and the last pressed picture stay
 // as the earlier press left them, so a later press on the lit picture still
 // writes its name.

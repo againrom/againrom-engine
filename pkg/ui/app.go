@@ -137,7 +137,7 @@ type appInput struct {
 	// whole screen. The same press does not also arrive as Enter.
 	WindowToggle bool
 	// AI-KEY-125: F2 Save and F3 Load/Diplomacy. These are distinct from
-	// the main menu's existing L shortcut. Press-edge policy is DIV-526.
+	// the main menu's existing L shortcut.
 	SaveGame            bool
 	LoadGame            bool
 	QuickSave           bool
@@ -384,7 +384,6 @@ type appInput struct {
 	// Reveal is the unbound fog-of-war diagnostic input.
 	Reveal bool
 
-	// DIV-232
 	Inventory bool
 	Book      bool
 	Doll      bool
@@ -488,7 +487,7 @@ type appInput struct {
 	Cast bool
 
 	// ShiftHeld is the shop screen's quantity modifier (owner, DIV-046,
-	// DIV-047, DIV-1463): a move from a shelf, table or pack cell takes one
+	// DIV-047): a move from a shelf, table or pack cell takes one
 	// unit of the stack, and with ShiftHeld the whole stack.
 	//
 	// IT IS A LEVEL LIKE AttackHeld ABOVE AND UNLIKE EVERY PRESS-EDGE KEY IN
@@ -806,7 +805,7 @@ type App struct {
 	townPaintAdmission func() bool
 
 	// worldMapTickAt is the wall-clock time WorldMapTick last fired
-	// (`DIV-136`, authored): the zero value fires on the world map's first
+	// (MENU-234): the zero value fires on the world map's first
 	// driven frame. `stepTownAt` clears it whenever the gates are not the
 	// world map, so the next entry always fires its first tick at once
 	// instead of waiting out a stale interval from an earlier visit.
@@ -854,7 +853,7 @@ type App struct {
 	shopPressY int
 
 	// shopDragIcon is the item carried on the cursor while a shop drag is past
-	// itemLift (round-2 adversarial review, item 2, `DIV-090` retired):
+	// itemLift (round-2 adversarial review, item 2):
 	// command.go's own dragIcon, restated here since the shop's own drag state
 	// lives on App rather than on a Viewer. It is read once at the press from
 	// the SAME ShopScreenView cell the grid draws — never a second icon load
@@ -877,8 +876,8 @@ type App struct {
 	chargenHover             chargenControl
 	chargenHoverText         string
 	// chargenPairControl is the control the generator's previous press hit. A
-	// double click acts as one only on the control its first press hit
-	// (DIV-1493); elsewhere its second press is a single press.
+	// double click acts as one only on the control its first press hit;
+	// elsewhere its second press is a single press.
 	chargenPairControl chargenControl
 	// Each surface's own instances (VIDEO-SFX-058..060), which end with the
 	// page: soundedPage is the one cutPageSounds saw last.
@@ -1805,7 +1804,7 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		// build's reading of the original's own gate on the panel's only shower:
 		// `campaign+0x3dc == 1`, which TOWN-352 reads as bit 0 alone, the mission
 		// frame up with no other surface over it. Below the popup gate is the
-		// same statement in this build's terms (DIV-298).
+		// same statement in this build's terms.
 		//
 		// It returns, because the panel is a screen: every statement
 		// below this one on this arm reads a map screen that is no
@@ -1815,7 +1814,7 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 		// sheet.
 		//
 		// A Shop used on a session map opens the town's Shop page over the
-		// map on the same gate; the map runs on under it (DIV-4219).
+		// map on the same gate; the map runs on under it.
 		// The standing requests are taken in row order, so a refused panel
 		// lets the Shop page open in the same frame.
 		for {
@@ -2228,11 +2227,7 @@ func (a *App) stepMap(at *appInput, now time.Time) (exit bool) {
 					// names what the key cannot: the unit the cursor's own
 					// gate selected, and the cell the sack stands on. That
 					// is `ITEM-PICK-016`'s own payload for `0x21`, and it
-					// is what closed `DIV-292` -- until round 4 this call
-					// passed nothing and the transfer acted for the
-					// inventory window's subject at ITS cell, so a click
-					// on a sack the selected hero was not already standing
-					// on did nothing at all.
+					// is what makes the transfer act for that unit at that cell.
 					if pick != nil {
 						pick(ord.entity, ord.x, ord.y, GrabAtCell)
 						speak(VoicePickup, ord.entity)
@@ -2639,7 +2634,7 @@ func shopDragOriginIcon(v ShopScreenView, origin ShopControl) *image.RGBA {
 }
 
 // shopDragCursorName is `cantput` while the held object cannot go where the
-// pointer is (DIV-1667).
+// pointer is.
 func (a *App) shopDragCursorName(v ShopScreenView, in appInput) string {
 	if !a.shopDragArmed || a.shopDragMoved < itemLift {
 		return a.shopCursorRestore()
@@ -2710,11 +2705,9 @@ func (a *App) shopDragItemPresent() (*image.RGBA, bool) {
 	return a.shopDragIcon, true
 }
 
-// worldMapTickInterval gates how often WorldMapTick fires (`DIV-136`,
-// authored). `TOWN-121` states the known paint driver cannot advance more
-// than once every 99 ms and grades its own real-time cadence Unknown; this is
-// the closest defensible reading — just above that floor, the fastest a
-// message timer gated at "more than 99 ms" could fire.
+// worldMapTickInterval gates how often WorldMapTick fires (MENU-234:
+// a paint only 100 ms or more after the last one). `TOWN-121` states the
+// known paint driver cannot advance more than once every 99 ms.
 const worldMapTickInterval = 100 * time.Millisecond
 
 func (a *App) stepTown(in appInput) { a.stepTownAt(in, time.Now()) }
@@ -3053,7 +3046,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				a.stepShopControl(shopView, in, p, onFrame)
 			case armed && moved >= itemLift:
 				// A drag is judged by where it lands. Over no known surface the
-				// item stays where the drag began (ITEM-DROP-008, DIV-088).
+				// item stays where the drag began (ITEM-DROP-008).
 				//
 				// held is the origin with the Shift level of the drag's lift
 				// (SHOP-225, R2-ENGINE-5820; DIV-046, DIV-047).
@@ -3086,8 +3079,8 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 					} else if dest, ok := shopDropControlAt(shopView, p); ok {
 						// A release naming no recognised surface at all
 						// (`ok` false) is `ITEM-DROP-008`'s counterpart for a
-						// town screen, DIV-088's own "no ground on a town
-						// screen": nothing is sent across the seam, and the
+						// town screen, no ground on a town
+						// screen: nothing is sent across the seam, and the
 						// item stays exactly where the drag began.
 						//
 						// dest.Kind == origin.Kind ALONE — the check this
@@ -3105,7 +3098,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 						a.syncViewerLayout()
 					} else if origin.Kind != ShopControlDoll && shopPaneTakesItemAt(shopView, p) {
 						// The whole pane takes the item, its corners and statistics card
-						// too (TOWN-348, DIV-315). ShopDrag reads the doll's Kind alone.
+						// too (TOWN-348). ShopDrag reads the doll's Kind alone.
 						a.flow.dragShop(held, ShopControl{Kind: ShopControlDoll})
 						a.clicks.cancelPair()
 						a.syncViewerLayout()
@@ -3116,7 +3109,7 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 				// The cell under the pointer is not the one pressed.
 			case armed && origin.Kind == ShopControlDoll && a.shopPressDouble:
 				// A still doll press takes the worn item off only on the second
-				// press of a double click (`TOWN-349`, `TOWN-350`, `DIV-308`).
+				// press of a double click (`TOWN-349`, `TOWN-350`).
 				a.clickShop(origin)
 				a.syncViewerLayout()
 			case armed && onFrame:
@@ -3644,7 +3637,7 @@ func (a *App) confirmChargen(c *Chargen) {
 // button, the tip panel, then the page's own input, then its guided cycle.
 //
 // THE SHOWING PANEL SWALLOWS EVERY PRESS AND RELEASE INSIDE ITS OWN RECT
-// BEFORE THE PAGE (DIV-162): its rectangle reaches over a portrait and over
+// BEFORE THE PAGE: its rectangle reaches over a portrait and over
 // the skill column. A swallowed event clears the page's press latch, so a
 // gesture that crosses the panel's edge activates nothing.
 func (a *App) stepChargenPage(c *Chargen, in appInput, now time.Time) {
@@ -3768,7 +3761,7 @@ func (a *App) stepChargenDetailed(c *Chargen, in appInput, hit chargenControl, i
 
 // activateChargenDetailed runs one detailed control. A pointer activation is a
 // press and requests the control's chrgen member (VIDEO-SFX-059); keyboard
-// focus activation requests nothing (DIV-1493).
+// focus activation requests nothing.
 func (a *App) activateChargenDetailed(c *Chargen, id chargenControl, pointer bool) {
 	switch {
 	case id >= chargenSkill0 && id <= chargenSkill4:
@@ -3911,7 +3904,7 @@ func (a *App) stepPreCreate(c *Chargen, in appInput, hit chargenControl, _, _ bo
 	// A held-button move lights the picture under the pointer and writes
 	// nothing: neither the press tick nor the release tick, only a tick in
 	// between with the left button still down over a hero picture
-	// (TEXT-074, DIV-1495).
+	// (TEXT-074).
 	if in.Viewer.PrimaryDown && !in.PrimaryPressed && !in.PrimaryReleased && hit >= chargenChoice0 && hit <= chargenChoice3 {
 		c.LightPreChoice(int(hit - chargenChoice0))
 	}
@@ -3965,7 +3958,7 @@ func (a *App) stepPreCreate(c *Chargen, in appInput, hit chargenControl, _, _ bo
 // control's left press and requests its chrgen member; double marks the
 // second click of a pointer double-click, which requests none and turns a
 // hero press into Forward (VIDEO-SFX-058). Keyboard focus activation requests
-// nothing except the continue (DIV-1493), so Enter stays a single focused
+// nothing except the continue, so Enter stays a single focused
 // action.
 func (a *App) activatePreCreate(c *Chargen, id chargenControl, pointer, double bool) {
 	switch id {

@@ -294,7 +294,7 @@ func (t *townScreen) resetTownExterior() {
 	}
 }
 
-// TownSquareActive is an explicit client lifecycle policy (DIV-834/836).
+// TownSquareActive is an explicit client lifecycle policy.
 // Pausing is not a blank-mask event: retained flags and sound latches remain.
 
 // TownSquarePointer receives each admitted update, not just mask transitions

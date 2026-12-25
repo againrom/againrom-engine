@@ -316,7 +316,7 @@ func worldCarrierSet() []worldCarrier {
 			decode: map[carrierRecord]func(carrierDecode) error{terminalRecord: importCurrentTerminalActors}},
 		{home: "World actor actions, with the order words U40 and U5C the loaded record keeps for a body no entity holds",
 			writer: func(c carrierSave) error { return projectSavedActorActions(c.state, c.world, c.s.loadedDocument) }, stage: graphStage},
-		{home: "World saved spell effects and projectiles (DIV-4175)",
+		{home: "World saved spell effects and projectiles",
 			absence: leaveUnboundEffectsOut,
 			build: map[carrierBuildPoint]func(carrierBuild) error{
 				keysBuild: func(c carrierBuild) error {

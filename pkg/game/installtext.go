@@ -57,7 +57,7 @@ const (
 	mainSlotNoHeroSelected = 51
 	// The role line above a selected tavern candidate's class name. The owner
 	// screenshot identifies the consumer and both installed main.txt tables
-	// place the localized word at global slot 84 (DIV-426).
+	// place the localized word at global slot 84.
 	mainSlotMercenary           = 84
 	mainSlotTipClose            = 127
 	mainSlotTipShowNext         = 128
@@ -453,7 +453,7 @@ func InstallTextCode(src terrain.EntrySource, edition base.Edition) TextCode {
 
 // Bytes is an install text file's bytes in the font's code page. Windows
 // Cyrillic becomes DOS Cyrillic, as the second game's loaders call
-// CharToOemA (R2-ENGINE-052, R2-ENGINE-093; DIV-2378, DIV-2844); any other
+// CharToOemA (R2-ENGINE-052, R2-ENGINE-093); any other
 // text keeps its bytes.
 func (c TextCode) Bytes(b []byte) []byte {
 	if c.From != locale.WindowsCyrillic || c.To != locale.DOSCyrillic {

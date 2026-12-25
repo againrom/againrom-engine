@@ -40,7 +40,7 @@ func TestCampaignHirePolicyDefaultsAndRefusesCorruptMembership(t *testing.T) {
 	}
 }
 
-// Each page of a hire section draws its own speaker (DIV-4199).
+// Each page of a hire section draws its own speaker.
 func TestTownHireDialogueDrawsEachSpeakersOwnFace(t *testing.T) {
 	sections := []struct {
 		hire, stage int

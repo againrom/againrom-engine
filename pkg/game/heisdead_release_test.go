@@ -24,7 +24,7 @@ func heisdeadPath(t *testing.T) string {
 	return path
 }
 
-// The owner's mission-150 SAV has the demon dead and Victory pending (DIV-1264).
+// The owner's mission-150 SAV has the demon dead and Victory pending.
 func TestReleaseHeisdeadCampaignEnd(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	raw, err := os.ReadFile(heisdeadPath(t))

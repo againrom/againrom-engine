@@ -98,7 +98,7 @@ func sackValue(sack sim.Sack) int64 {
 //
 // Value 0 and below draw frame 0 (ITEM-320): ROM1's `log10` leaves infinity or
 // NaN and `_ftol` stores the integer indefinite when the x87 invalid mask is
-// set, which is Medium (DIV-1358).
+// set, which is Medium.
 func sackFrameIndex(sack sim.Sack) int {
 	return sackFrameForValue(sackValue(sack))
 }

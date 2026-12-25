@@ -28,7 +28,7 @@ var (
 
 	// townUpperSeamRegion is the 16 columns TownWideUpperRegion carries beyond
 	// TownUpperRegion's own left edge, x:[464,480) — the strip a room's
-	// buttonsarea.bmp does not cover (DIV-166, DIV-168).
+	// buttonsarea.bmp does not cover.
 	townUpperSeamRegion = image.Rect(TownWideUpperRegion.Min.X, TownWideUpperRegion.Min.Y, TownUpperRegion.Min.X, TownUpperRegion.Max.Y)
 
 	// townCharacterSeamRegion is townUpperSeamRegion's own 16-column strip,
@@ -55,7 +55,7 @@ var (
 	// reproduces both by a different tool, as rects D and E of the character
 	// figure widget's six.
 	//
-	// townCharacterMode IS GONE. DIV-307.
+	// townCharacterMode IS GONE.
 	townCharacterPrev = CharacterPaneCornerRect(TownCharacterRegion, CharacterPanePrev)
 	townCharacterNext = CharacterPaneCornerRect(TownCharacterRegion, CharacterPaneNext)
 	townCharacterMode = CharacterPaneCornerRect(TownCharacterRegion, CharacterPaneMode)
@@ -230,7 +230,7 @@ type TownSchoolArt struct {
 	// closes TownWideUpperRegion's own left 16 columns beside Upper. It is
 	// stored under the inn directory but its right edge continues Upper's own
 	// left edge with no visible join, for all three rooms this build draws it
-	// in (DIV-166, DIV-168); it is not school-specific art.
+	// in; it is not school-specific art.
 	UpperSeam image.Image
 }
 
@@ -433,7 +433,7 @@ func townHeroDollHover(hero TownCharacterView, mask *SlotMask, info [12][]string
 // pane's figure origin, without centring, answering inside the painted figure
 // except where the Book corner and the bottom controls stand. Their
 // rectangles are the ones a click on the pane reaches, and the mode corner
-// still shares its figure pixels through the gesture split (DIV-308).
+// still shares its figure pixels through the gesture split.
 func characterPaneDollHover(pane TownCharacterView, mask *SlotMask, info [12][]string) DollHover {
 	r := pane.paneRect()
 	d := DollHover{At: characterPaneFigureOrigin(r), Clip: characterPaneFigureRect(r), Mask: mask, Info: info}
@@ -686,7 +686,7 @@ func drawTownShellOutline(dst *image.RGBA, r image.Rectangle, selected bool) {
 // DrawTownCharacterRegion paints the shared member projection and its
 // persistent controls. The pane's shipped body and seam draw first; a pane
 // with no Body falls back to the authored fill and outline. In Statistics
-// mode the card replaces the doll here, over the pane's own body (DIV-175),
+// mode the card replaces the doll here, over the pane's own body,
 // for every caller, the shop included: no drag surface answers under it.
 func DrawTownCharacterRegion(dst *image.RGBA, v TownCharacterView) {
 	drawCharacterPaneBody(dst, v)
@@ -820,7 +820,7 @@ func centredOffset(span, size int) int {
 // D and E keep their hit test under `sess & 0x226` and lose their art under a
 // second condition. Drawing a live control is not optional in general; here
 // the original's own mismatch is the behaviour, and characterPaneCornerDrawn
-// is the function that carries it. DIV-309.
+// is the function that carries it.
 //
 // A CORNER WITH NO BITMAP FALLS BACK TO THE AUTHORED CHROME, the two picker
 // chevrons and an outline, so a control still shows where one answers.

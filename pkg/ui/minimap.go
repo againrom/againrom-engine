@@ -443,9 +443,9 @@ func (v *Viewer) minimapGroupColour(word uint16) (color.RGBA, bool) {
 // under them, and the units it admits (MISSION-085). A structure's extents are
 // its class's TileWidth and TileHeight, or its own Size for a VariableSize
 // class (the wooden bridges). A unit is also subject to the fog walk gate: a
-// unit of another owner needs its own cell visible (DIV-2997). The symbolic
-// rule keeps a fallen unit's mark only while Heal can still raise it
-// (DIV-1455), so a body past that floor does not stay green under fog.
+// unit of another owner needs its own cell visible. The symbolic
+// rule keeps a fallen unit's mark only while Heal can still raise it,
+// so a body past that floor does not stay green under fog.
 func (v *Viewer) minimapPlanMarks(r minimapMarkRules) []minimapMark {
 	if v.minimapHeld {
 		return nil

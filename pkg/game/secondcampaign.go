@@ -275,7 +275,7 @@ func (f *FrontEnd) startSecondCampaign() error {
 
 // startSecondCampaignWith drops the session and starts a new campaign at its
 // first town with party; its Hall history begins as a first-game New Game's
-// does (DIV-4752).
+// does.
 func (f *FrontEnd) startSecondCampaignWith(party []mapload.PartyMember) {
 	releaseWorldAudio(f.runtimeAudio(), f.endLive())
 	f.CampaignSession.clear(Campaign{})
@@ -351,7 +351,7 @@ func (c *secondCampaign) noticePending(talk talkCursor) bool {
 const secondTownText = mainPrefix + "text/town.txt"
 
 // readSecondTownTalk reads the npc%dtalk%d section a TALK dispatches; a
-// missing section shows no conversation (DIV-2635).
+// missing section shows no conversation.
 func readSecondTownTalk(install *InstallResources, key string) ([]byte, error) {
 	return townTalkPayload(install, townTalkSection(key))
 }

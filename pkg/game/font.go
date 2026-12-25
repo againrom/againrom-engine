@@ -72,7 +72,7 @@ type FontAtlasClass int
 
 const (
 	FontShades   FontAtlasClass = iota // `.16` opaque shades
-	FontCoverage                       // `.16a` alpha levels as coverage (DIV-303)
+	FontCoverage                       // `.16a` alpha levels as coverage
 )
 
 func (c FontAtlasClass) AtlasPath(base string) string {

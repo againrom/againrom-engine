@@ -21,8 +21,7 @@ type OriginalActorSpellbook struct {
 
 // spellsPastBook reports that known names a spell past the book's slots and
 // that each such spell is a row of the world's spell table. That is the one
-// native membership an original book holds: the second game's spell 29
-// (DIV-4174).
+// native membership an original book holds: the second game's spell 29.
 func (w *World) spellsPastBook(known uint32) bool {
 	if known&1 != 0 {
 		return false
@@ -42,8 +41,7 @@ func (w *World) spellsPastBook(known uint32) bool {
 
 // admitsSpellID reports whether id can stand as the spell of an actor's book,
 // its admitted book selection or an effect it carries: 0 (none), a slot of the
-// book, or a spell past the slots that is a row of the world's spell table
-// (DIV-4174).
+// book, or a spell past the slots that is a row of the world's spell table.
 func (w *World) admitsSpellID(id int) bool {
 	if id >= 0 && id <= len(Spellbook{}.Slots) {
 		return true

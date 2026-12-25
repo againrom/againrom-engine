@@ -92,7 +92,7 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 		return fail("current Group/Player bindings are absent")
 	}
 	// A Group graph the projection cannot bind keeps the loaded document's
-	// Groups; GroupBindings.Unavailable names that gap (DIV-6676).
+	// Groups; GroupBindings.Unavailable names that gap.
 	if state.PlayerPurses == nil {
 		return fail("current purse bindings are absent")
 	}
@@ -208,8 +208,7 @@ func currentWorldDocument(s Snapshot, fresh bool, tables ...*mapload.Table) (sav
 // Source archive indices bind the import once. Current dead records retain a
 // unique source key after their entity has been removed; never join by
 // MapUnitID, value equality, or the local object number. A key with two roots
-// binds the last; a key with none has no root and the body is not written
-// (DIV-6681).
+// binds the last; a key with none has no root and the body is not written.
 func currentDeadSourceRoot(state *SnapshotSAVDocument, d sim.OriginalDeadRecord) (*sav.DocumentRecordData, error) {
 	if index := currentDeadSourceIndex(state, d); index != 0 {
 		return &state.Document.Objects[index-1], nil
@@ -322,7 +321,7 @@ func projectDeadActors(state *SnapshotSAVDocument, world *sim.World, loaded *Sna
 			continue // departed before any SAV object bound it
 		}
 		// A terminal actor bound to no object is not written; health past the
-		// SAV width is clamped to it (DIV-6681).
+		// SAV width is clamped to it.
 		if object == 0 || int(object) > len(state.Document.Objects) {
 			continue
 		}
@@ -342,7 +341,7 @@ func projectDeadActors(state *SnapshotSAVDocument, world *sim.World, loaded *Sna
 		}
 	}
 	// A retired actor with no current terminal tuple keeps its document
-	// record (DIV-6681).
+	// record.
 	bound := map[sim.EntityID]bool{}
 	for _, a := range state.Actors {
 		bound[a.EntityID] = true
@@ -435,8 +434,7 @@ func rootDeadActors(state *SnapshotSAVDocument, world *sim.World) error {
 	keys := savedActorKeysOf(state)
 	for _, d := range world.OriginalDeadActors() {
 		// An ambiguous source key binds its last document object; a dead
-		// actor with no document object is left out of the dead list
-		// (DIV-6681).
+		// actor with no document object is left out of the dead list.
 		index, _ := keys.Object(savedActorClass(d.Source.Class), d.Source.Identity)
 		if index == 0 {
 			continue

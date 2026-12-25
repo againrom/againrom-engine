@@ -40,7 +40,7 @@ var generatorParityWaivers = []generatorParityWaiver{
 	{"pre-create.heroes[].art[].when.neighbour-hovered", "rom1", "the first game's pictures share no art with a neighbour (TOWN-521)"},
 	{"pre-create.heroes[].art[].when.neighbour-selected", "rom1", "the first game's pictures share no art with a neighbour (TOWN-521)"},
 	{"pre-create.loops", "rom1", "the first game's pre-create has no torch loops (TOWN-216)"},
-	{"pre-create.clan", "rom1", "the first game's New Character asks Name alone (DIV-6200)"},
+	{"pre-create.clan", "rom1", "the first game's New Character asks Name alone"},
 }
 
 // generatorFieldPaths are the field paths a description sets: dotted object

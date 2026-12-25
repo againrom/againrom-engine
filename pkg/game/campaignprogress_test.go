@@ -318,7 +318,6 @@ func TestRestoredOneShotGrantsDocumentsAndSelectionMutateProjection(t *testing.T
 	if progress.projection().SelectedMission != 51 {
 		t.Fatalf("selected mission = %d, want 51", progress.projection().SelectedMission)
 	}
-	// DIV-904
 	if got := progress.selectedMarkers(); !reflect.DeepEqual(got, []int{41}) {
 		t.Fatalf("selected marker history = %v, want the loaded marker's own mission 41", got)
 	}

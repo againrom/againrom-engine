@@ -1,6 +1,7 @@
 // Package divledger is the one reader of the divergence ledger: the
-// `| DIV-NNNN | ... |` rows under docs/divergences/<state>/<game>/ and in
-// closed.md, in the row format docs/divergences/README.md states.
+// `| DIV-NNNN | ... |` rows under docs/divergences/<state>/<game>/, in the
+// row format docs/divergences/README.md states. The ledger holds live rows
+// only: the row of a difference that is gone is deleted.
 //
 // Esplit is the algorithm of the `esplit` awk function in the seat-owned
 // pipeline/check-div-claims.sh, which this repository cannot edit, so the two
@@ -20,12 +21,8 @@ import (
 	"strings"
 )
 
-// Dir is the ledger's directory under the module root, Closed the file in it
-// that holds the closed rows.
-const (
-	Dir    = "docs/divergences"
-	Closed = "closed.md"
-)
+// Dir is the ledger's directory under the module root.
+const Dir = "docs/divergences"
 
 // States and Games name the two folder levels of the ledger's area files.
 var (
@@ -49,7 +46,7 @@ var Columns = []string{
 // IDPattern matches a divergence id anywhere in free text, for scanning a
 // citing document (a `.go` comment, another `.md` file) rather than a ledger
 // row itself. It intentionally allows three or four digits: the ledger's own
-// ids run from DIV-001 into four digits, and a citation is never zero-padded
+// ids run from three into four digits, and a citation is never zero-padded
 // to a fixed width.
 var IDPattern = regexp.MustCompile(`DIV-[0-9]{3,4}`)
 
@@ -73,16 +70,14 @@ func (r Row) Cell(name string) string { return r.Cells[name] }
 var noDirective = []string{"", "-", "--", "—", "–", "none"}
 
 // State returns the state folder the row's Type, Status and Owner directive
-// cells name, or "closed" for a row that belongs in closed.md.
+// cells name.
 func (r Row) State() (string, error) {
 	typ, status := r.Cell("Type"), r.Cell("Status")
 	if !slices.Contains([]string{"UNKNOWN", "CONFLICT", "DEVIATION", "HOTFIX", "FIDELITY-DEBT"}, typ) ||
-		!slices.Contains([]string{"OPEN", "ACCEPTED", "CLOSED"}, status) {
+		!slices.Contains([]string{"OPEN", "ACCEPTED"}, status) {
 		return "", fmt.Errorf("Type %q or Status %q is not in the row format", typ, status)
 	}
 	switch {
-	case status == "CLOSED":
-		return "closed", nil
 	case status == "ACCEPTED" && !slices.Contains(noDirective, strings.ToLower(r.Cell("Owner directive"))):
 		return "owner-accepted", nil
 	case status == "OPEN" && typ == "UNKNOWN":
@@ -162,7 +157,7 @@ func ParseFile(path string) ([]Row, error) {
 }
 
 // Files returns the slash-separated path, relative to dir, of every area file
-// under dir, in path order: each .md file but the index and the closed rows.
+// under dir, in path order: each .md file but the index.
 func Files(dir string) ([]string, error) {
 	var out []string
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
@@ -170,7 +165,7 @@ func Files(dir string) ([]string, error) {
 			return err
 		}
 		rel, err := filepath.Rel(dir, path)
-		if rel = filepath.ToSlash(rel); err == nil && rel != "README.md" && rel != Closed {
+		if rel = filepath.ToSlash(rel); err == nil && rel != "README.md" {
 			out = append(out, rel)
 		}
 		return err
@@ -181,7 +176,7 @@ func Files(dir string) ([]string, error) {
 	return out, err
 }
 
-// ParseTree reads the live rows of every area file under dir as one table.
+// ParseTree reads the rows of every area file under dir as one table.
 func ParseTree(dir string) ([]Row, error) {
 	files, err := Files(dir)
 	if err != nil {

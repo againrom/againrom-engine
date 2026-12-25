@@ -31,7 +31,7 @@ import (
 // LOAD consumes these bytes; our DefRow fallback is not evidence that zero
 // values are valid. Unpromoted motion/allocator tails retain explicit defaults.
 //
-// DIV-890, SAV-607, DIV-884, DIV-903, DIV-904, SAV-614
+// SAV-607, SAV-614
 
 // nativeCityPlayerIdentity and nativeCityIdentity are placeholder identity
 // keys. (*CityProvenance).Marshal reassigns every identity in the document
@@ -60,7 +60,7 @@ func nativeCityToken(identity, owner uint32, defRow byte, typeWord uint16) []byt
 
 // nativeCityDefRow resolves the installed Humans-table row a generated
 // character's reload should read its cosmetic figure/profile/mage flags
-// from (DIV-887, amended).
+// from.
 //
 // A CHARGEN'D HERO IS NOT ROWLESS IN ROM1. Research settles this: the
 // original chargen command constructs a new player character from exactly
@@ -212,7 +212,7 @@ func nativeCityHumanHiredMembers(party []mapload.PartyMember) []mapload.PartyMem
 // block lengths for every field city_semantic.go's archive reader requires.
 // This allocates the record; nativeCityAttachItems supplies its owned graph
 // and cityHumanSource.write then fills the known Human fields together. Only
-// the remaining unpromoted tails retain zero defaults (DIV-879).
+// the remaining unpromoted tails retain zero defaults.
 func nativeCityUnitData(identity, owner uint32, member, hero mapload.PartyMember, table *mapload.Table, stats [sav.UnitStatWords]uint16, skillLevels [sav.CharacterSkillSlots]uint16) sav.CityUnitData {
 	scalar2 := make([]byte, 55)
 	if id, ok := mapload.PartyIdentity(member, table); ok {
@@ -233,7 +233,7 @@ func nativeCityUnitData(identity, owner uint32, member, hero mapload.PartyMember
 	// The drawable reads these bits from typeID-0x21 (HERO-APPEAR-041/043),
 	// independently of DefRow. Writing a fighter word for a mage makes ROM1
 	// request heroes_l/mage_st, which neither lawful install contains. A
-	// hired Human writes his own row's type (SAV-614, SAV-627, DIV-918).
+	// hired Human writes his own row's type (SAV-614, SAV-627).
 	typeWord := uint16(member.ServerTypeID())
 	order := sim.ConstructorOrder()
 	// SAV-678: every install Human token holds publication mask 2.
@@ -262,7 +262,7 @@ func nativeCityUnitData(identity, owner uint32, member, hero mapload.PartyMember
 // current live session state. The state store follows sav.NewCityStateData's
 // proven exact shape; the campaign section is otherwise left zero-valued
 // because applyCityCampaignProjection overwrites every field it establishes
-// except scalars[1]/[6] (DIV-888).
+// except scalars[1]/[6].
 //
 // SAV-ORIGMIN-397, SAV-599, AI-DIFF-016, SAV-600
 func nativeCityData(roster, hired []mapload.PartyMember, table *mapload.Table, difficulty mapload.Difficulty) (sav.CityData, error) {
@@ -403,9 +403,7 @@ const generatedCityTrailerLen = 400
 // AutoGetMission and LastMission are what the record loader stores for the
 // chapter's main record (REG-SCN-063, SAV-1332). scalars[1]/[6]
 // are NOT part of sav.CampaignProjection and applyCityCampaignProjection never
-// touches them (DIV-888); SAVE writes scalars[1] from the difficulty.
-//
-// DIV-890, DIV-884, DIV-903
+// touches them; SAVE writes scalars[1] from the difficulty.
 func nativeCampaignProjection(f *FrontEnd, s Snapshot) (sav.CampaignProjection, error) {
 	t, err := restoreTown(f.Campaign.Value(), s)
 	if err != nil {

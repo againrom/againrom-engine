@@ -28,8 +28,7 @@ import (
 // tavern's origin to x=0 reddened no test in the module before this one
 // existed.
 //
-// WHY ORIGIN AND WIDTH AND NOT HEIGHT. Height is the deviation DIV-162
-// discloses: four of the five rects are taller than the researched 200 rows
+// WHY ORIGIN AND WIDTH AND NOT HEIGHT. Height deviates: four of the five rects are taller than the researched 200 rows
 // so that the shipped tip text draws whole, and production resolves each
 // room's own shown height per root at construction (TipPanelShrinkRect).
 // Origin and width are not deviations and are not authored.

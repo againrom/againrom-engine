@@ -118,7 +118,7 @@ func (w *World) innEnchantMarks() bool {
 // copy only when the displaced piece carries the builder's mark; otherwise
 // removal takes the copy off and both pieces are destroyed, leaving the slot
 // empty. An empty slot or a refused equip leaves the unit as before; the list
-// is spent either way (R2-ENGINE-3891, DIV-6231).
+// is spent either way (R2-ENGINE-3891).
 func (w *World) innEnchant(e Entity, q InnQuest, piece ItemInstance) bool {
 	i := indexOfEntity(w.entities, e.ID)
 	slot := int(q.Enchant)

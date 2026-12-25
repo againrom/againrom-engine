@@ -90,7 +90,7 @@ var secondObjectiveOriginalFiles = []struct {
 // slots, the window shows objective 2 with the mark its state selects, and
 // our SAVE of that mission carries the same slots back through both LOADs.
 // A won file loads with its victory panel standing, which refuses SAVE
-// (DIV-4297); Escape answers it with Continue and admits SAVE (DIV-4298).
+// (DIV-4297); Escape answers it with Continue and admits SAVE.
 func TestReleaseSecondOriginalMissionFileKeepsTheObjectiveSlots(t *testing.T) {
 	dir := filepath.Join(secondCompanionCorpus, "rom2-gog-original-2")
 	if _, err := os.Stat(dir); err != nil {

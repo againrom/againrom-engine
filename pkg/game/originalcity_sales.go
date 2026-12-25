@@ -42,7 +42,7 @@ func (b originalCityBinding) inventoryInstance(idx int) sim.ItemInstance {
 		// instead of reporting one.
 		//
 		// Class+DefinitionRow is not a unique key: two distinct source stacks
-		// can share it (DIV-762 keeps the same weapon row in two materials in
+		// can share it (one weapon row stands in two materials in
 		// distinct stacks), so a keyed search can patch an item from the wrong
 		// stack. citySaleRemainders builds expanded by walking b.inventory in
 		// container order and repeating each position Stack times, and its

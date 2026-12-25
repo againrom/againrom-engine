@@ -110,7 +110,7 @@ var missionLayers = []missionLayer{
 	pictureLayer("chat entry", func(v *Viewer) hudLayer { return hudLayer{img: &v.chatImg} }, (*Viewer).chatEntryPresent),
 	{name: "cursor mode", window: (*Viewer).layerCursorMode, cpuSkips: "the system cursor mode, not a picture"},
 	// The right column's children; no filler paints when the card's
-	// top is above the filler's bottom (MENU-237, DIV-6340).
+	// top is above the filler's bottom (MENU-237).
 	pictureLayer("minimap", func(v *Viewer) hudLayer { return hudLayer{img: &v.minimapImg, column: "minimap"} }, (*Viewer).minimapPresent),
 	pictureLayer("command panel", func(v *Viewer) hudLayer { return hudLayer{img: &v.commandPanelImg, column: "controlPanel"} }, (*Viewer).commandPanelPresent),
 	pictureLayer("panel", func(v *Viewer) hudLayer { return v.panelHUD.layer("panel") }, (*Viewer).panelPresent),

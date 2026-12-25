@@ -114,7 +114,7 @@ func (t *refusalTable) townSavePoint(f *FrontEnd) error {
 // exportable admits a snapshot with no second-campaign state unless the
 // table refuses it here. With that state it admits a quiet town square and a
 // mission map without a standing message; a town's shop and inn refuse. A won mission is admitted once the
-// player answered its panel with Continue (owner direction, DIV-4298); a
+// player answered its panel with Continue (owner direction); a
 // lost one never is.
 func (t *refusalTable) exportable(s Snapshot) error {
 	if s.second == nil {

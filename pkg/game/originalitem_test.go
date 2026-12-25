@@ -35,7 +35,6 @@ func TestOriginalThreeCountPotionKeepsItsEffectThroughPartyImport(t *testing.T) 
 	}
 }
 
-// DIV-594
 func TestOriginalPartyLastEffectDivertingChangesEquipAndStackEquality(t *testing.T) {
 	// DROP: a Weapon whose only Effect reference diverts at state 0 (the
 	// Effect_DirectDamage shape SAV-EQUIPEFFECT-553 names) restores to its own

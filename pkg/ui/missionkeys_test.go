@@ -276,7 +276,6 @@ func TestThePanelSwarmCellArmsTheSwarmOrder(t *testing.T) {
 	}
 }
 
-// DIV-287
 func TestThePanelCastCellNeedsAManaPool(t *testing.T) {
 	_, v := mkOnMap(t)
 	// Entity 4 (mkOnMap) carries no MaxMana, so its zero value is the

@@ -62,7 +62,7 @@ type shopController struct {
 	shopFigures []*image.RGBA
 	// shopFigureMasks is composeShopFaces' own SlotMask beside each entry of
 	// shopFigures, in the same roster order (1005 round 2, `SHOP-FIGURE-041`,
-	// `DIV-085` restated for the shop): the per-pixel slot lookup the doll's
+	// restated for the shop): the per-pixel slot lookup the doll's
 	// hover, tap and drag all read, built beside the figure by the same
 	// composeInventorySubject call rather than derived from it afterwards.
 	shopFigureMasks []*ui.SlotMask

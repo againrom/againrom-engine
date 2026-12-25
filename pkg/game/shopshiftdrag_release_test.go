@@ -10,7 +10,7 @@ import (
 )
 
 // An installed stack of eleven identical items is bought whole and sold whole
-// with Shift drags through App's ordinary shop input (DIV-1463). The armour
+// with Shift drags through App's ordinary shop input. The armour
 // shelf is the one the room opens on, so no shelf pick is pressed.
 func TestReleaseShopShiftDragTradesAnInstalledStack(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)

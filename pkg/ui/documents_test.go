@@ -247,7 +247,7 @@ func TestDocumentsArrowPagesFirstAndChangesDocumentOnlyWhenThePageStepReturnsZer
 // TestDocumentsControlStatesSelectTheOriginalsOwnBitmapIndices pins
 // the original's selection: arrows 1 on hover and 2 on press, OK 2 on hover and
 // 3 on press, 0 on leave — and that OK's element 1 is reached by no state
-// (MENU-178, DIV-301).
+// (MENU-178).
 func TestDocumentsControlStatesSelectTheOriginalsOwnBitmapIndices(t *testing.T) {
 	for _, c := range []struct {
 		control     int

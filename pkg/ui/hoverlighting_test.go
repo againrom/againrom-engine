@@ -67,9 +67,9 @@ func TestHoverBrightensOnlyTheHoveredUnitsSprite(t *testing.T) {
 	}
 }
 
-// TestHoverLightingUsesHoverInspectionNotTheSelectedFallback is DIV-1349's
-// own boundary: Inspection() falls back to the selected primary when nothing
-// is hovered (DIV-536); hoverSpriteFactor must not inherit that fallback, or
+// TestHoverLightingUsesHoverInspectionNotTheSelectedFallback pins the
+// boundary: Inspection() falls back to the selected primary when nothing
+// is hovered; hoverSpriteFactor must not inherit that fallback, or
 // a unit would stay lit forever once selected, with the cursor gone
 // entirely.
 func TestHoverLightingUsesHoverInspectionNotTheSelectedFallback(t *testing.T) {

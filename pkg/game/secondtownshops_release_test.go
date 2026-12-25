@@ -111,7 +111,7 @@ func secondShopRows(app *ui.App, k int) bool {
 // TestReleaseSecondTownShopLaterTowns opens the town 2 and town 3 shops from
 // their squares, buys and sells at the claimed prices, saves with a deal
 // open, and has a separate process LOAD the SAV: the gold, records and items
-// are kept and the stock is drawn anew (DIV-3045). Town 3's fourth category is hidden and
+// are kept and the stock is drawn anew. Town 3's fourth category is hidden and
 // refused with bank slot 770 zero and shown once it is set (R2-ENGINE-259).
 func TestReleaseSecondTownShopLaterTowns(t *testing.T) {
 	for _, tc := range []struct {

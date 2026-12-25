@@ -15,8 +15,7 @@ package game
 // installtext.go), which reproduces a DIFFERENT loader's own CR-consuming
 // line walk for `main.txt`/`dialogs.txt`, this format carries no per-line
 // structure of its own — wrapping it into a widget's own lines is a layout
-// pass over the whole string, not a split on a shipped delimiter
-// (`DIV-133`).
+// pass over the whole string, not a split on a shipped delimiter.
 //
 // A missing file answers false and draws nothing, matching every other
 // install text reader in this tree: a widget with nothing to show is a widget

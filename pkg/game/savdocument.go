@@ -97,7 +97,7 @@ type SnapshotSAVDocument struct {
 	// LoadedEffects is, beside a partial state, the world-effect family its
 	// record held: a document of the World effect list and the records it
 	// reaches, and the WorldEffects binding the World's drivers to them. A
-	// SAVE writes that family as it writes a complete document's (DIV-4175).
+	// SAVE writes that family as it writes a complete document's.
 	// Nil when the record held none.
 	LoadedEffects *SnapshotSAVDocument `json:",omitempty"`
 	// LoadedBodies is, beside a partial state, the decoded document its dead

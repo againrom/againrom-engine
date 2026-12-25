@@ -150,7 +150,7 @@ type innRowProfile struct {
 
 // hostInnProfiles are the profiles the town host's inn mode names. The
 // bank keeps one talk seat per option in order, and TALK runs the first
-// option with that NPC key (R2-ENGINE-968, R2-ENGINE-220, DIV-2635); its rows
+// option with that NPC key (R2-ENGINE-968, R2-ENGINE-220); its rows
 // are Sleep, then HIRE or FIRE per hire seat (R2-ENGINE-246) and TALK per
 // talk seat, then the exit. The chapter's rows are its talk seats only, one
 // with nothing to say listed and choosable, which is REG-SCN-064's zero arm.

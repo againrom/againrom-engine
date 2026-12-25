@@ -42,7 +42,7 @@ func (w *World) registerSavedSackCell(cell uint16, sackKey uint32) (bool, string
 
 // sackCellKey is the opaque key a Sack the engine places holds in its cell
 // record. A cell holds one Sack, so the cell names it; SAVE writes the key as
-// the Sack's Identity (DIV-3098).
+// the Sack's Identity.
 func sackCellKey(cell uint16) uint32 { return 0x52000000 | uint32(cell)<<4 }
 
 // registerPlacedSackCell enters a Sack placed on (x, y), at mission start or

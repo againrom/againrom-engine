@@ -2,8 +2,8 @@
   "host": {"rows": "chapter-hints", "header": "chapter", "footer": "party", "talk": "building", "pages": "retained", "art": "pages", "header-prefix": "", "audio-room": "building", "leave": "room-map", "speech": true, "silent-square": true, "click-sounds": true, "dialogue-speech": true, "cache-screen": true, "eager-square": true, "starts-in-town": false, "cite": ["owner"], "shop": "chapter", "inn": "chapter", "track-source": "description", "require-art": false, "current-hook-room": true},
   "town": "rom1-square",
   "cite": ["TOWN-489"],
-  "view": {"size": [640, 480], "cite": ["TOWN-503", "DIV-1940"]},
-  "clock": {"period-ms": 67, "compare": "greater", "cite": ["TOWN-404", "TOWN-492", "DIV-1623"]},
+  "view": {"size": [640, 480], "cite": ["TOWN-503"]},
+  "clock": {"period-ms": 67, "compare": "greater", "cite": ["TOWN-404", "TOWN-492"]},
   "random": [
     {"name": "animation", "source": "host", "form": "modulo", "cite": ["TOWN-400", "TOWN-402", "TOWN-404", "MAGIC-285", "DIV-835"]},
     {"name": "ambient", "source": "host", "cite": ["TOWN-415", "TOWN-417", "DIV-859"]},
@@ -14,7 +14,7 @@
     {"name": "base", "format": "picture", "key": "graphics/interface/town/townmain.bmp", "size": [640, 480], "required": true,
      "cite": ["TOWN-489"]},
     {"name": "overlay", "format": "picture", "key": "graphics/interface/town/town_add.bmp", "size": [552, 92], "required": true,
-     "transparent": "black", "cite": ["TOWN-416", "DIV-861"]},
+     "transparent": "black", "cite": ["TOWN-416"]},
     {"name": "mask", "format": "mask", "key": "graphics/interface/town/townmask.bmp", "required": true,
      "cite": ["TOWN-003", "TOWN-163"]},
     {"name": "label-shop", "format": "picture", "key": "graphics/interface/town/shop_l.bmp", "size": [52, 76], "required": true,
@@ -73,14 +73,14 @@
      "click": [{"room": "shop", "cite": ["TOWN-475", "TOWN-477"]}],
      "hover": [
        {"arm": "shop", "chance": {"draw": "animation", "n": 100, "above": 95, "cite": ["TOWN-400"]}, "cite": ["TOWN-400"]},
-       {"latch": "shop", "stop": ["school"], "slot": "shop", "sound": "town/shop/enter.wav", "clear": ["school"], "cite": ["TOWN-400", "DIV-838"]}
+       {"latch": "shop", "stop": ["school"], "slot": "shop", "sound": "town/shop/enter.wav", "clear": ["school"], "cite": ["TOWN-400"]}
      ],
      "cite": ["TEXT-HOVERROOM-051", "owner"]},
     {"name": "school", "row": 2, "row-text": "SCHOOL", "hint": "school-offers", "tip": 234,
      "click": [{"room": "school", "cite": ["TOWN-475", "TOWN-477"]}],
      "hover": [
        {"arm": "school", "cite": ["TOWN-402"]},
-       {"latch": "school", "stop": ["shop"], "slot": "school", "sound": "town/school/point.wav", "clear": ["shop"], "cite": ["TOWN-402", "DIV-838"]}
+       {"latch": "school", "stop": ["shop"], "slot": "school", "sound": "town/school/point.wav", "clear": ["shop"], "cite": ["TOWN-402"]}
      ],
      "cite": ["TEXT-HOVERROOM-051", "owner"]},
     {"name": "gate", "row": 3, "row-text": "GATES", "hint": "missions", "tip": 237,
@@ -97,9 +97,9 @@
   ],
   "pointer": {
     "every": [{"drive": "guard", "dir": 1, "cite": ["TOWN-399", "TOWN-476"]}],
-    "off": [{"clear-latch": ["shop", "school"], "cite": ["TOWN-400", "TOWN-402", "DIV-834"]}],
+    "off": [{"clear-latch": ["shop", "school"], "cite": ["TOWN-400", "TOWN-402"]}],
     "waits-for-move": true,
-    "cite": ["TOWN-399", "DIV-834", "TOWN-750"]
+    "cite": ["TOWN-399", "TOWN-750"]
   },
   "sounds": {
     "slots": [
@@ -112,12 +112,12 @@
       {"name": "fluger", "source": "town-exterior", "cite": ["TOWN-495", "owner"]},
       {"name": "bird", "source": "town-exterior", "cite": ["TOWN-495", "owner"]},
       {"name": "star", "source": "town-exterior", "cite": ["TOWN-495", "owner"]},
-      {"name": "horse1", "source": "town-horse", "cite": ["TOWN-495", "DIV-1943", "owner"]},
-      {"name": "horse2", "source": "town-horse", "cite": ["TOWN-495", "DIV-1943", "owner"]},
-      {"name": "horse3", "source": "town-horse", "cite": ["TOWN-495", "DIV-1943", "owner"]}
+      {"name": "horse1", "source": "town-horse", "cite": ["TOWN-495", "owner"]},
+      {"name": "horse2", "source": "town-horse", "cite": ["TOWN-495", "owner"]},
+      {"name": "horse3", "source": "town-horse", "cite": ["TOWN-495", "owner"]}
     ],
     "loop": "town/crowd.wav",
-    "cite": ["TOWN-420", "TOWN-495", "DIV-866"]
+    "cite": ["TOWN-420", "TOWN-495"]
   },
   "actors": [
     {"name": "shop", "program": "episode", "art": "shop", "cite": ["TOWN-400"]},
@@ -133,7 +133,7 @@
      "cite": ["TOWN-402", "ANIM-503"]},
     {"name": "door", "program": "stepper", "art": "door", "rest": "last", "hold": "last", "hold-unless": "gate-open",
      "toward-first-on-hover": "gate", "first-sound": "town/gateup.wav", "last-sound": "town/gatedn.wav", "slot": "gate",
-     "cite": ["TOWN-403", "DIV-836"]},
+     "cite": ["TOWN-403"]},
     {"name": "sign", "program": "episode", "art": "sign",
      "trigger": {"draw": "animation", "n": 100, "above": 94, "cite": ["TOWN-404"]},
      "start-sound": {"slot": "sign", "key": "town/flag.wav", "cite": ["TOWN-404"]},
@@ -144,34 +144,34 @@
      "cite": ["TOWN-404"]},
     {"name": "guard", "program": "driven", "art": "guard", "rest": "last",
      "first-sound": "town/guard1.wav", "last-sound": "town/guard2.wav", "slot": "guard",
-     "cite": ["TOWN-476", "TOWN-477", "DIV-1558"]},
+     "cite": ["TOWN-476", "TOWN-477"]},
     {"name": "birds", "program": "flock", "art": "birds", "groups": 3, "group-size": 3, "frames": 57, "slot": "bird",
-     "wait": {"draw": "ambient", "base-ms": 1000, "span-ms": 2000, "compare": "greater", "cite": ["TOWN-417", "DIV-860"]},
+     "wait": {"draw": "ambient", "base-ms": 1000, "span-ms": 2000, "compare": "greater", "cite": ["TOWN-417"]},
      "group": {"draw": "ambient", "n": 3, "base": 0, "cite": ["TOWN-415"]},
      "count": {"draw": "ambient", "n": 3, "base": 1, "cite": ["TOWN-415"]},
      "count-cues": [
-       {"count": 1, "key": "town/birds1.wav", "cite": ["TOWN-415", "DIV-863"]},
-       {"count": 0, "key": "town/birds2.wav", "cite": ["TOWN-415", "DIV-863"]}
+       {"count": 1, "key": "town/birds1.wav", "cite": ["TOWN-415"]},
+       {"count": 0, "key": "town/birds2.wav", "cite": ["TOWN-415"]}
      ],
-     "cite": ["TOWN-415", "TOWN-416", "TOWN-417", "DIV-858"]},
+     "cite": ["TOWN-415", "TOWN-416", "TOWN-417"]},
     {"name": "star", "program": "episode", "art": "stars", "frames": 9, "end": "hold", "rewind-every": 10, "reset-on-entry": true,
-     "start-sound": {"slot": "star", "key": "town/stars.wav", "cite": ["TOWN-419", "DIV-863"]},
-     "cite": ["TOWN-418", "TOWN-419", "DIV-864"]},
+     "start-sound": {"slot": "star", "key": "town/stars.wav", "cite": ["TOWN-419"]},
+     "cite": ["TOWN-418", "TOWN-419"]},
     {"name": "wildlife", "program": "families",
      "members": [
        {"name": "horse", "art": "horse", "mode": "episode", "sheets": 3,
         "positions": [[104, 404], [104, 404], [256, 344], [448, 400], [140, 400]],
-        "later": {"draw": "wildlife", "base-ms": 2000, "span-ms": 5000, "form": "scaled", "compare": "greater", "cite": ["TOWN-491", "DIV-1941"]},
+        "later": {"draw": "wildlife", "base-ms": 2000, "span-ms": 5000, "form": "scaled", "compare": "greater", "cite": ["TOWN-491"]},
         "sheet-pick": {"draw": "wildlife", "form": "scaled", "n": 3, "base": 0, "cite": ["TOWN-491"]},
         "frame-cues": [
-          {"sheet": 2, "frame": 1, "slot": "horse1", "key": "town/horse1.wav", "cite": ["TOWN-445", "TOWN-494", "DIV-1943"]},
-          {"sheet": -1, "frame": 14, "slot": "horse2", "key": "town/horse2.wav", "cite": ["TOWN-445", "TOWN-494", "DIV-1943"]},
-          {"sheet": 1, "frame": 8, "slot": "horse2", "key": "town/horse2.wav", "cite": ["TOWN-445", "TOWN-494", "DIV-1943"]}
+          {"sheet": 2, "frame": 1, "slot": "horse1", "key": "town/horse1.wav", "cite": ["TOWN-445", "TOWN-494"]},
+          {"sheet": -1, "frame": 14, "slot": "horse2", "key": "town/horse2.wav", "cite": ["TOWN-445", "TOWN-494"]},
+          {"sheet": 1, "frame": 8, "slot": "horse2", "key": "town/horse2.wav", "cite": ["TOWN-445", "TOWN-494"]}
         ],
         "cite": ["TOWN-439", "TOWN-490"]},
        {"name": "baba", "art": "baba", "mode": "episode", "sheets": 2,
         "positions": [[216, 364], [308, 424], [384, 424], [580, 384]],
-        "later": {"draw": "wildlife", "base-ms": 2000, "span-ms": 5000, "form": "scaled", "compare": "greater", "cite": ["TOWN-491", "DIV-1941"]},
+        "later": {"draw": "wildlife", "base-ms": 2000, "span-ms": 5000, "form": "scaled", "compare": "greater", "cite": ["TOWN-491"]},
         "sheet-pick": {"draw": "wildlife", "form": "scaled", "n": 2, "base": 0, "cite": ["TOWN-491"]},
         "cite": ["TOWN-439", "TOWN-490"]},
        {"name": "dervish", "art": "dervish", "mode": "loop",
@@ -187,19 +187,19 @@
      ],
      "step-order": ["dervish", "baba", "horse"],
      "paint-order": ["baba", "horse"],
-     "cite": ["TOWN-491", "TOWN-492", "DIV-1941"]}
+     "cite": ["TOWN-491", "TOWN-492"]}
   ],
   "step": {
     "before": ["settle birds", "arm birds"],
     "admitted": ["trigger sign", "trigger fluger", "advance birds", "advance star", "advance shop", "advance tavern",
                  "advance school", "advance door", "advance sign", "advance fluger", "advance guard", "advance wildlife"],
     "after": ["schedule wildlife"],
-    "cite": ["TOWN-404", "TOWN-416", "TOWN-491", "TOWN-492", "DIV-858"]
+    "cite": ["TOWN-404", "TOWN-416", "TOWN-491", "TOWN-492"]
   },
   "layers": [
     {"art": "base", "mode": "copy", "at": [0, 0], "cite": ["TOWN-489"]},
-    {"actor": "birds", "mode": "over", "at": [0, 0], "cite": ["TOWN-416", "DIV-861"]},
-    {"art": "overlay", "mode": "over", "at": [0, 0], "when": {"active": "birds", "cite": ["TOWN-416"]}, "cite": ["TOWN-416", "DIV-861"]},
+    {"actor": "birds", "mode": "over", "at": [0, 0], "cite": ["TOWN-416"]},
+    {"art": "overlay", "mode": "over", "at": [0, 0], "when": {"active": "birds", "cite": ["TOWN-416"]}, "cite": ["TOWN-416"]},
     {"art": "label-shop", "mode": "copy", "at": [264, 264], "when": {"hover": "shop", "cite": ["TOWN-161"]}, "cite": ["TOWN-161"]},
     {"art": "label-tavern", "mode": "copy", "at": [144, 332], "when": {"hover": "tavern", "cite": ["TOWN-161"]}, "cite": ["TOWN-161"]},
     {"art": "label-school", "mode": "copy", "at": [436, 300], "when": {"hover": "school", "cite": ["TOWN-161"]}, "cite": ["TOWN-161"]},
@@ -220,8 +220,8 @@
   "square": {
     "name": "square",
     "enter": [
-      {"hook": "dialogue-reset", "cite": ["DIV-1527"]},
-      {"composer": "reset", "cite": ["TOWN-477", "DIV-836"]},
+      {"hook": "dialogue-reset", "cite": ["TAVERN-060", "DLG-LIFE-005"]},
+      {"composer": "reset", "cite": ["TOWN-477"]},
       {"hook": "tavern-leave", "cite": ["TOWN-477"]},
       {"hook": "shop-reset", "cite": ["TOWN-477"]},
       {"hook": "school-leave", "cite": ["TOWN-477"]},
@@ -258,19 +258,19 @@
      "art": [
        {"name": "left-picture", "format": "picture", "key": "graphics/interface/inn/leftpicture.bmp", "size": [160, 242], "required": true, "cite": ["TOWN-009"]},
        {"name": "left-stats", "format": "picture", "key": "graphics/interface/inn/leftstats.bmp", "size": [160, 238], "required": true, "cite": ["TOWN-009"]},
-       {"name": "left-stats-seam", "format": "picture", "key": "graphics/interface/inn/luover.bmp", "size": [16, 238], "transparent": "black", "required": true, "cite": ["TOWN-012", "DIV-168"]},
-       {"name": "left-picture-seam", "format": "picture", "key": "graphics/interface/inn/ldover.bmp", "size": [16, 242], "transparent": "black", "required": true, "cite": ["DIV-168"]},
+       {"name": "left-stats-seam", "format": "picture", "key": "graphics/interface/inn/luover.bmp", "size": [16, 238], "transparent": "black", "required": true, "cite": ["TOWN-012"]},
+       {"name": "left-picture-seam", "format": "picture", "key": "graphics/interface/inn/ldover.bmp", "size": [16, 242], "transparent": "black", "required": true, "cite": ["TOWN-312", "MENU-268", "TOWN-605"]},
        {"name": "center", "format": "picture", "key": "graphics/interface/inn/centerarea.bmp", "size": [320, 480], "required": true, "cite": ["TOWN-214"]},
        {"name": "man-back", "format": "picture", "key": "graphics/interface/inn/manback.bmp", "size": [48, 64], "required": true, "cite": ["TOWN-214"]},
        {"name": "man-back-talk", "format": "picture", "key": "graphics/interface/inn/manbacktalk.bmp", "size": [48, 64], "required": true, "cite": ["TOWN-214"]},
        {"name": "upper", "format": "picture", "key": "graphics/interface/inn/buttonsarea.bmp", "size": [160, 238], "required": true, "cite": ["TOWN-214", "TOWN-094"]},
-       {"name": "upper-seam", "format": "picture", "key": "graphics/interface/inn/ruover.bmp", "size": [16, 238], "transparent": "black", "required": true, "cite": ["DIV-166", "DIV-168"]},
-       {"name": "button/0/0", "format": "picture", "key": "graphics/interface/inn/button1off.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-214", "DIV-159"]},
-       {"name": "button/0/1", "format": "picture", "key": "graphics/interface/inn/button1on.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-214", "DIV-159"]},
-       {"name": "button/1/0", "format": "picture", "key": "graphics/interface/inn/button2off.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-214", "DIV-159"]},
-       {"name": "button/1/1", "format": "picture", "key": "graphics/interface/inn/button2on.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-214", "DIV-159"]},
-       {"name": "button/2/0", "format": "picture", "key": "graphics/interface/inn/button3off.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-214", "DIV-159"]},
-       {"name": "button/2/1", "format": "picture", "key": "graphics/interface/inn/button3on.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-214", "DIV-159"]},
+       {"name": "upper-seam", "format": "picture", "key": "graphics/interface/inn/ruover.bmp", "size": [16, 238], "transparent": "black", "required": true, "cite": ["TOWN-312", "MENU-268", "TOWN-605"]},
+       {"name": "button/0/0", "format": "picture", "key": "graphics/interface/inn/button1off.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-214"]},
+       {"name": "button/0/1", "format": "picture", "key": "graphics/interface/inn/button1on.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-214"]},
+       {"name": "button/1/0", "format": "picture", "key": "graphics/interface/inn/button2off.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-214"]},
+       {"name": "button/1/1", "format": "picture", "key": "graphics/interface/inn/button2on.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-214"]},
+       {"name": "button/2/0", "format": "picture", "key": "graphics/interface/inn/button3off.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-214"]},
+       {"name": "button/2/1", "format": "picture", "key": "graphics/interface/inn/button3on.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-214"]},
        {"name": "command-upper", "format": "picture", "key": "graphics/interface/shopmenu.bmp", "size": [176, 238], "transparent": "black", "required": true, "cite": ["SHOP-SCREEN-035", "DIV-483"]},
        {"name": "command-button/0", "format": "picture", "key": "graphics/interface/shopbutton1.bmp", "size": [120, 52], "transparent": "black", "required": true, "cite": ["SHOP-SCREEN-035", "DIV-483"]},
        {"name": "command-button/1", "format": "picture", "key": "graphics/interface/shopbutton2.bmp", "size": [140, 46], "transparent": "black", "required": true, "cite": ["SHOP-SCREEN-035", "DIV-483"]},
@@ -292,12 +292,12 @@
                "cite": ["TOWN-467", "TOWN-468", "TAVERN-TALKPIC-016"]},
      "scene": {
        "backdrop": [
-         {"art": "center", "rect": [160, 0, 480, 480], "cite": ["TOWN-214", "DIV-176"]},
+         {"art": "center", "rect": [160, 0, 480, 480], "cite": ["TOWN-214"]},
          {"scene": "centre", "cite": ["TOWN-407"]},
          {"art": "left-stats", "rect": [0, 0, 160, 238], "cite": ["TOWN-009"]},
-         {"art": "left-stats-seam", "rect": [160, 0, 176, 238], "over": true, "cite": ["TOWN-012", "DIV-168"]},
+         {"art": "left-stats-seam", "rect": [160, 0, 176, 238], "over": true, "cite": ["TOWN-012"]},
          {"art": "left-picture", "rect": [0, 238, 160, 480], "cite": ["TOWN-009"]},
-         {"art": "left-picture-seam", "rect": [160, 238, 176, 480], "over": true, "cite": ["DIV-168"]}
+         {"art": "left-picture-seam", "rect": [160, 238, 176, 480], "over": true, "cite": ["TOWN-312", "MENU-268", "TOWN-605"]}
        ],
        "random": [{"name": "tender", "source": "host", "cite": ["TOWN-409", "DIV-843"]}],
        "art": [
@@ -311,13 +311,13 @@
           "max-size": [640, 480], "cite": ["TOWN-407", "DIV-848"]}
        ],
        "sounds": {"slots": [
-         {"name": "drink", "source": "tavern-interior", "key": "town/inn/drink.wav", "cite": ["TOWN-413", "DIV-847"]},
-         {"name": "glotok", "source": "tavern-interior", "key": "town/inn/glotok.wav", "cite": ["TOWN-413", "DIV-847"]},
-         {"name": "steam", "source": "tavern-interior", "key": "town/inn/steam.wav", "cite": ["TOWN-413", "DIV-847"]},
-         {"name": "water", "source": "tavern-interior", "key": "town/inn/water.wav", "loop": true, "cite": ["TOWN-413", "DIV-849"]},
-         {"name": "chair", "source": "tavern-interior", "key": "town/inn/chair.wav", "cite": ["TOWN-413", "DIV-847"]},
-         {"name": "breath", "source": "tavern-interior", "key": "town/shop/breath.wav", "cite": ["TOWN-413", "DIV-847"]},
-         {"name": "enter", "source": "tavern-interior", "key": "town/inn/enter.wav", "cite": ["TOWN-413", "DIV-847"]},
+         {"name": "drink", "source": "tavern-interior", "key": "town/inn/drink.wav", "cite": ["TOWN-413"]},
+         {"name": "glotok", "source": "tavern-interior", "key": "town/inn/glotok.wav", "cite": ["TOWN-413"]},
+         {"name": "steam", "source": "tavern-interior", "key": "town/inn/steam.wav", "cite": ["TOWN-413"]},
+         {"name": "water", "source": "tavern-interior", "key": "town/inn/water.wav", "loop": true, "cite": ["TOWN-413"]},
+         {"name": "chair", "source": "tavern-interior", "key": "town/inn/chair.wav", "cite": ["TOWN-413"]},
+         {"name": "breath", "source": "tavern-interior", "key": "town/shop/breath.wav", "cite": ["TOWN-413"]},
+         {"name": "enter", "source": "tavern-interior", "key": "town/inn/enter.wav", "cite": ["TOWN-413"]},
          {"name": "helper", "source": "tavern-interior", "key": "town/inn/helper.wav", "cite": ["TAVERN-027"]},
          {"name": "out", "source": "tavern-interior", "key": "out.wav", "cite": ["TAVERN-028"]},
          {"name": "add", "source": "tavern-interior", "key": "add.wav", "cite": ["TAVERN-028"]},
@@ -326,7 +326,7 @@
          {"name": "talk", "source": "tavern-interior", "key": "talk.wav", "cite": ["TAVERN-028"]}
        ],
        "triggers": [
-         {"on": "cell-press", "slot": "helper", "cite": ["TAVERN-027", "DIV-3338"]},
+         {"on": "cell-press", "slot": "helper", "cite": ["TAVERN-027"]},
          {"on": "leave-press", "slot": "out", "cite": ["TAVERN-028"]},
          {"on": "hire", "slot": "add", "cite": ["TAVERN-028"]},
          {"on": "hire-short", "slot": "nofit", "cite": ["TAVERN-028"]},
@@ -356,7 +356,7 @@
        "enter": ["sound enter"],
        "steps": [
          {"when": "active", "run": ["arm tender", "publish candle", "publish cauldron", "publish tender", "sound water"],
-          "cite": ["TOWN-407", "TOWN-409", "TOWN-413", "DIV-849"]},
+          "cite": ["TOWN-407", "TOWN-409", "TOWN-413"]},
          {"when": "active", "clock": "inn-steam", "run": ["sound steam"], "cite": ["TOWN-413"]},
          {"when": "active", "run": ["cue tender"], "cite": ["TOWN-413"]},
          {"when": "active", "clock": "inn-cycle", "run": ["advance candle", "advance cauldron"], "cite": ["TOWN-408"]},
@@ -367,7 +367,7 @@
          {"group": "centre", "actor": "cauldron", "mode": "over", "at": [420, 160], "clip": [160, 0, 480, 480], "cite": ["TOWN-407"]},
          {"group": "centre", "actor": "tender", "mode": "over", "at": [240, 152], "clip": [160, 0, 480, 480], "cite": ["TOWN-407"]}
        ],
-       "talk-holds": true, "cite": ["TOWN-407", "TOWN-412", "TAVERN-102", "TAVERN-103", "DIV-842"]},
+       "talk-holds": true, "cite": ["TOWN-407", "TOWN-412", "TAVERN-102", "TAVERN-103"]},
      "cite": ["TOWN-475", "TOWN-477"]},
     {"name": "shop", "page": "shop",
      "music-rule": {"scene": "shop", "cite": ["owner"]},
@@ -380,9 +380,9 @@
        {"hook": "shop-shelf", "cite": ["SHOP-SCREEN-034"]},
        {"hook": "shop-interior", "cite": ["SHOP-SCREEN-034"]},
        {"hook": "faces", "cite": ["owner"]},
-       {"hook": "offer-on-entry", "cite": ["DIV-157"]}
+       {"hook": "offer-on-entry", "cite": ["TOWN-704"]}
      ],
-     "exit": [{"hook": "trade-cancel", "cite": ["SHOP-LIFE-013", "DIV-1527"]}],
+     "exit": [{"hook": "trade-cancel", "cite": ["SHOP-LIFE-013"]}],
      "shop": {"money-last": true, "shelf-gems": true, "cite": ["SHOP-SCREEN-036", "SHOP-SCREEN-033", "SHOP-225", "SHOP-236", "owner"]},
      "art": [
        {"name": "pack", "format": "picture", "key": "graphics/interface/invframe.bmp", "size": [480, 90], "transparent": "black", "cite": ["SHOP-SCREEN-032", "owner"]},
@@ -466,7 +466,7 @@
        ],
        "clocks": [
          {"name": "step", "period-ms": 100, "compare": "at-least", "back-stamps": true, "process": true, "unstamped": "admit",
-          "cite": ["SHOP-ANIMATION-081", "SHOP-ANIMATION-084", "DIV-850"]},
+          "cite": ["SHOP-ANIMATION-081", "SHOP-ANIMATION-084"]},
          {"name": "idle", "compare": "at-least", "process": true, "unstamped": "stamp", "cite": ["SHOP-ANIMATION-081", "SHOP-ANIMATION-084"]},
          {"name": "patter", "compare": "greater", "process": true, "unstamped": "stamp", "cite": ["TOWN-670"]}
        ],
@@ -498,14 +498,14 @@
             {"name": "no", "art": "no", "complete": 11, "steps": 12, "cite": ["SHOP-ANIMATION-083", "SHOP-ANIMATION-084"]}
           ],
           "on": [
-            {"event": "merchant-yes", "do": "yes", "cite": ["SHOP-ANIMATION-084", "DIV-854"]},
-            {"event": "merchant-no", "do": "no", "cite": ["SHOP-ANIMATION-084", "DIV-854"]},
+            {"event": "merchant-yes", "do": "yes", "cite": ["SHOP-ANIMATION-084"]},
+            {"event": "merchant-no", "do": "no", "cite": ["SHOP-ANIMATION-084"]},
             {"event": "rack-changed", "do": "yes", "cite": ["SHOP-ANIMATION-084"]}
           ],
-          "cite": ["SHOP-ANIMATION-083", "SHOP-ANIMATION-084", "DIV-854"]}
+          "cite": ["SHOP-ANIMATION-083", "SHOP-ANIMATION-084"]}
        ],
        "steps": [
-         {"when": "active", "run": ["sound inshop"], "cite": ["SHOP-SOUND-137", "VIDEO-SFX-099", "DIV-3339"]},
+         {"when": "active", "run": ["sound inshop"], "cite": ["SHOP-SOUND-137", "VIDEO-SFX-099"]},
          {"clock": "step", "when": "active", "run": ["cue merchant", "arm merchant", "advance racks", "advance merchant"],
           "cite": ["SHOP-ANIMATION-081", "SHOP-ANIMATION-085"]}
        ],
@@ -516,7 +516,7 @@
          {"group": "interior", "actor": "rack-books", "mode": "over", "at": [201, 20], "cite": ["SHOP-SHELF-047"]},
          {"group": "interior", "actor": "merchant", "mode": "over", "at": [277, 112], "cite": ["SHOP-MERCHANT-046"]}
        ],
-       "cite": ["SHOP-ANIMATION-081", "DIV-850", "DIV-852", "DIV-855"]},
+       "cite": ["SHOP-ANIMATION-081"]},
      "cite": ["TOWN-475", "TOWN-477"]},
     {"name": "school", "page": "school",
      "regions": [{"name": "cells", "rects": [[10, 64, 94, 184], [102, 64, 186, 184], [194, 64, 278, 184], [286, 64, 370, 184], [378, 64, 462, 184], [10, 210, 94, 330], [102, 210, 186, 330], [194, 210, 278, 330], [286, 210, 370, 330], [378, 210, 462, 330]], "cite": ["owner"]}, {"name": "fighter", "rects": [[200, 196, 280, 228], [200, 216, 280, 252], [200, 248, 280, 276], [200, 272, 280, 288], [200, 288, 280, 308]], "cite": ["owner"]}, {"name": "mage", "rects": [[264, 232, 284, 260], [192, 240, 216, 260], [224, 200, 252, 224], [228, 272, 256, 298], [224, 236, 256, 262]], "cite": ["owner"]}, {"name": "panels", "rects": [[192, 192, 284, 312], [188, 188, 288, 308]], "cite": ["TOWN-018"]}],
@@ -533,16 +533,16 @@
        {"hook": "school-reset", "cite": ["TOWN-382"]},
        {"hook": "tip", "cite": ["TOWN-188"]},
        {"hook": "faces", "cite": ["owner"]},
-       {"hook": "offer-on-entry", "cite": ["DIV-157"]}
+       {"hook": "offer-on-entry", "cite": ["TOWN-704"]}
      ],
      "art": [
        {"name": "background", "format": "picture", "key": "graphics/interface/training/trnhall.bmp", "size": [480, 480], "required": true, "cite": ["TOWN-154", "TOWN-150"]},
        {"name": "upper", "format": "picture", "key": "graphics/interface/training/buttonsarea.bmp", "size": [160, 238], "required": true, "cite": ["TOWN-154", "TOWN-183"]},
-       {"name": "upper-seam", "format": "picture", "key": "graphics/interface/inn/ruover.bmp", "size": [16, 238], "transparent": "black", "required": true, "cite": ["DIV-166", "DIV-168"]},
-       {"name": "button/0/0", "format": "picture", "key": "graphics/interface/training/buttons/b1off.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-154", "TOWN-181", "DIV-159"]},
-       {"name": "button/0/1", "format": "picture", "key": "graphics/interface/training/buttons/b1on.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-154", "TOWN-181", "DIV-159"]},
-       {"name": "button/1/0", "format": "picture", "key": "graphics/interface/training/buttons/b2off.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-154", "TOWN-181", "DIV-159"]},
-       {"name": "button/1/1", "format": "picture", "key": "graphics/interface/training/buttons/b2on.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-154", "TOWN-181", "DIV-159"]},
+       {"name": "upper-seam", "format": "picture", "key": "graphics/interface/inn/ruover.bmp", "size": [16, 238], "transparent": "black", "required": true, "cite": ["TOWN-312", "MENU-268", "TOWN-605"]},
+       {"name": "button/0/0", "format": "picture", "key": "graphics/interface/training/buttons/b1off.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-154", "TOWN-181"]},
+       {"name": "button/0/1", "format": "picture", "key": "graphics/interface/training/buttons/b1on.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-154", "TOWN-181"]},
+       {"name": "button/1/0", "format": "picture", "key": "graphics/interface/training/buttons/b2off.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-154", "TOWN-181"]},
+       {"name": "button/1/1", "format": "picture", "key": "graphics/interface/training/buttons/b2on.bmp", "size": [140, 46], "required": true, "cite": ["TOWN-154", "TOWN-181"]},
        {"name": "mask/0", "format": "mask", "key": "graphics/interface/training/column/fighter/mask.bmp", "size": [92, 120], "required-bytes": [55, 135, 158, 210, 255], "required": true, "cite": ["TOWN-154", "TOWN-018"]},
        {"name": "skill/0/0/0", "format": "picture", "key": "graphics/interface/training/column/fighter/sword/on.bmp", "max-size": [80, 36], "transparent": "black", "required": true, "cite": ["TOWN-018", "TOWN-150"]},
        {"name": "skill/0/0/1", "format": "picture", "key": "graphics/interface/training/column/fighter/sword/shine.bmp", "max-size": [80, 36], "transparent": "black", "required": true, "cite": ["TOWN-018", "TOWN-150"]},
@@ -583,7 +583,7 @@
          {"name": "column", "format": "series", "key": "graphics/interface/training/column/rt%04d.bmp", "first": 0, "count": 16,
           "size": [148, 208], "required": true, "cite": ["TOWN-146", "TOWN-147", "TOWN-149"]},
          {"name": "diamond", "format": "series", "key": "graphics/interface/training/diamond/on%04d.bmp", "first": 0, "count": 9,
-          "size": [80, 76], "required": true, "cite": ["TOWN-154", "DIV-525"]},
+          "size": [80, 76], "required": true, "cite": ["TOWN-154"]},
          {"name": "fighter-tr", "format": "series", "key": "movies/training/fighter/tr%04d.bmp", "first": 0, "count": 19,
           "size": [160, 224], "cite": ["TOWN-427", "TOWN-428"]},
          {"name": "fighter-m", "format": "series", "key": "movies/training/fighter/m%04d.bmp", "first": 1, "count": 9,
@@ -624,7 +624,7 @@
           ], "cite": ["TOWN-552", "TOWN-678"]},
          {"name": "column", "program": "target", "art": "column", "frames": 16, "endpoints": [0, 15], "value": "member-class",
           "wait": {"base-ms": 83, "compare": "greater", "cite": ["TOWN-147"]},
-          "cite": ["TOWN-146", "TOWN-147", "DIV-814"]},
+          "cite": ["TOWN-146", "TOWN-147"]},
          {"name": "training", "program": "training", "clock": "gate", "column": "column", "slot": "rotate", "value": "member-class",
           "delay": {"draw": "training", "raw": 32768, "divide": 10, "cite": ["TOWN-433"]},
           "settle-ms": 200, "delay-ms": 3000,
@@ -635,11 +635,11 @@
             {"name": "mage", "transition": "mage-tr", "transition-count": 23, "idle": "mage-m", "idle-count": 11,
              "reverse-from": 8, "column-at": 5, "cite": ["TOWN-429", "TOWN-430", "TOWN-431"]}
           ],
-          "on": [{"event": "class-change", "do": "change", "cite": ["TOWN-429", "DIV-873"]}],
-          "cite": ["TOWN-429", "TOWN-430", "TOWN-431", "TOWN-432", "TOWN-433", "TOWN-703", "DIV-872", "DIV-873"]},
+          "on": [{"event": "class-change", "do": "change", "cite": ["TOWN-429"]}],
+          "cite": ["TOWN-429", "TOWN-430", "TOWN-431", "TOWN-432", "TOWN-433", "TOWN-703"]},
          {"name": "diamond", "program": "bounce", "art": "diamond", "frames": 9,
           "on": [{"event": "train", "do": "arm", "cite": ["TOWN-379"]}],
-          "cite": ["TOWN-379", "TOWN-380", "TOWN-381", "DIV-524"]},
+          "cite": ["TOWN-379", "TOWN-380", "TOWN-381"]},
          {"name": "shine", "program": "cycle", "frames": 5,
           "delay-ms": 500, "value": "school-hover", "hold-unless": "school-tip",
           "wait": {"base-ms": 300, "compare": "greater", "cite": ["TOWN-542"]},
@@ -655,7 +655,7 @@
          {"group": "column", "actor": "column", "mode": "copy", "at": [168, 176], "cite": ["TOWN-146", "TOWN-428"]},
          {"group": "diamond", "actor": "diamond", "mode": "copy", "at": [200, 60], "cite": ["TOWN-154"]}
        ],
-       "talk-holds": true, "cite": ["TOWN-428", "TOWN-430", "TOWN-678", "TOWN-729", "DIV-872"]},
+       "talk-holds": true, "cite": ["TOWN-428", "TOWN-430", "TOWN-678", "TOWN-729"]},
      "cite": ["TOWN-475", "TOWN-477"]},
     {"name": "gates", "page": "world-map",
      "music-rule": {"scene": "campaign", "cite": ["owner"]},
@@ -670,6 +670,6 @@
   ],
   "room-buttons": {"font": "name", "ink": [185, 159, 73], "hover-ink": [255, 255, 116], "lit": true, "one-line": [1, 2],
     "label-shift": [0, 6], "value-shift": [0, 1],
-    "cite": ["SHOP-050", "SHOP-SCREEN-035", "TOWN-535", "DIV-4142", "owner"]},
+    "cite": ["SHOP-050", "SHOP-SCREEN-035", "TOWN-535", "owner"]},
   "save": {"admitted-when": "save-admitted", "cite": ["SAV-CAMPAIGN-081", "owner"]}
 }

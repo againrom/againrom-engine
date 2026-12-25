@@ -379,7 +379,7 @@ func TestReleaseNativeTownSaveRealPartyEmitsNativeSAVAndRoundTrips(t *testing.T)
 	}
 	// Hero identity: name, sex/class (FigureDir/Mage), portrait (FigureFace)
 	// and the class-derived Profile all round-trip through nativeCityDefRow's
-	// data.ChargenBase binding (DIV-887, amended), not a template substituted
+	// data.ChargenBase binding (amended), not a template substituted
 	// for the player's own choice.
 	if found.FigureDir != hero.FigureDir || found.Mage != hero.Mage || found.FigureFace != hero.FigureFace || found.Profile != hero.Profile {
 		t.Fatalf("restored hero identity = %+v, want %+v", found, hero)
@@ -460,7 +460,6 @@ func TestReleaseNativeTownSaveRealPartyEmitsNativeSAVAndRoundTrips(t *testing.T)
 	}
 }
 
-// DIV-890
 func TestReleaseNativeTownSaveHiredMercenaryEmitsNativeSAVAndRoundTrips(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
@@ -1029,7 +1028,6 @@ func reachabilityWalkArrive(t *testing.T, f *FrontEnd, name string) (mapload.Par
 	return generated[0], screen
 }
 
-// DIV-884
 func TestReleaseNativeTownSaveReachabilityWalkAllReachableStatesWriteNative(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := releaseFront(t)
@@ -1587,7 +1585,7 @@ func TestReleaseNativeTownSaveHiredMercenaryAscendingOrderRoundTrips(t *testing.
 }
 
 // TestReleaseNativeTownSaveHiredMercenaryDescendingOrderRoundTrips is
-// DIV-907's own inversion (SAV-616/617): hiring two Human-type squads in
+// the inversion case (SAV-616/617): hiring two Human-type squads in
 // descending type order (14 then 6) used to leave
 // nativeCityHireOrderMismatch with no ascending-type rebuild that could
 // reproduce it
@@ -2376,7 +2374,7 @@ func TestReleaseNativeTownSaveReachabilityWalkSecondSaveAllStayNative(t *testing
 // reflects what was already decode-frozen at LOAD (populated once, in
 // campaignProgressFromSAV, from the file's own Markers list); only
 // nativeCampaignProjection (nativecity.go) reads the live once-selected UI
-// cache (Snapshot.WorldSelectedOnce) into Campaign.Markers, and DIV-910
+// cache (Snapshot.WorldSelectedOnce) into Campaign.Markers,
 // means a reloaded session's SAVE never reaches that function again.
 
 // A quick-spell change made after LOAD remains a native SAV checkpoint.
@@ -2439,7 +2437,7 @@ func TestReleaseNativeTownSaveSecondSaveAfterReloadCustomQuickSpellStaysNative(t
 // TestReleaseNativeTownSaveSecondSaveAfterReloadStrippedHeroBesideHiredMercenarySavesAsSAV
 // hires a squad, saves a native SAV, reloads it, then strips the hero's worn
 // equipment in the shop and sells it. marshal is the writer a reloaded native
-// session's SAVE goes through (DIV-910), and it writes each member's current
+// session's SAVE goes through, and it writes each member's current
 // worn set. The second reload must keep the hero stripped, the hired member as
 // it was, and the sale price in the purse.
 func TestReleaseNativeTownSaveSecondSaveAfterReloadStrippedHeroBesideHiredMercenarySavesAsSAV(t *testing.T) {

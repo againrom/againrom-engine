@@ -915,8 +915,8 @@ func TestCityPurchaseJoinsTheRestoredItem(t *testing.T) {
 
 // A bought axe that the shelf holds with its own saved Weapon bytes 22 and 23
 // joins the pack's axe that differs from it only there, and the cell keeps the
-// pack axe's two bytes through a cold LOAD (ITEM-STACK-003, ITEM-MERGE-129,
-// DIV-762). An axe that differs in another block byte keeps its own cell.
+// pack axe's two bytes through a cold LOAD (ITEM-STACK-003, ITEM-MERGE-129).
+// An axe that differs in another block byte keeps its own cell.
 func TestCityPurchaseJoinsTheAxeDifferingInWeaponBytes22And23(t *testing.T) {
 	f, screen := shopRoom(t, nil)
 	f.Town.open = true

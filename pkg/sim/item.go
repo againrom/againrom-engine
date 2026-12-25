@@ -159,7 +159,7 @@ func itemEffectsEqual(a, b []ItemEffect) bool {
 
 // sameRetainedOperands compares two retained operand sets for a merge. Weapon
 // W52 bytes 22 and 23, Item +0x68 and +0x69, take no part: the owner decided
-// that equipment differing only there is one item to the player (DIV-762). A
+// that equipment differing only there is one item to the player. A
 // merge keeps the destination's two bytes and deletes the incoming Item with
 // its own (ITEM-MERGE-129).
 func sameRetainedOperands(a, b SourceEquipment) bool {
@@ -173,7 +173,7 @@ func sameRetainedOperands(a, b SourceEquipment) bool {
 // ROM1 item equality. It is compared only for two Potion objects so merging
 // cannot discard an imported effect or transaction value.
 func ItemEqual(a, b ItemInstance) bool {
-	// DIV-754 and DIV-762 retain distinct saved weight/equipment operands
+	// Merging keeps distinct saved weight/equipment operands apart
 	// instead of merging one source value away.
 	if a.Code != b.Code || a.innMarked != b.innMarked || a.WeightPresent != b.WeightPresent || a.Weight != b.Weight || !sameRetainedOperands(a.SourceEquipment, b.SourceEquipment) {
 		return false
@@ -233,8 +233,8 @@ func JoinForm(held, incoming ItemInstance, construct func(ItemInstance) ItemInst
 // are one item to merging: equal under CanMergeItemValues once each plain
 // value is read as the operands construct writes for its code. Unlike
 // JoinForm it never lets a plain value stand for operands its constructor
-// does not write, so items whose operands differ stay apart (DIV-754,
-// DIV-762). The merge keeps the destination (ITEM-MERGE-129).
+// does not write, so items whose operands differ stay apart.
+// The merge keeps the destination (ITEM-MERGE-129).
 func EffectiveJoin(held, incoming ItemInstance, game rules.SpellGame, construct func(ItemInstance) ItemInstance) (ItemInstance, bool) {
 	effective := func(v ItemInstance) ItemInstance {
 		if v.WeightPresent || v.SourceEquipment.Class != 0 {

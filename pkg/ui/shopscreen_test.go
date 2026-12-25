@@ -229,8 +229,7 @@ func TestComposeShopScreenDrawsTheButtonCaptionFromWords(t *testing.T) {
 // own witness (round-2 adversarial review): `contract.md`'s "carried on the
 // cursor" clause names the shop grid explicitly, and this is the one call
 // the shop's own software compositor makes that draws it вЂ” centred on
-// hover, drawn last, and only while a drag genuinely carries a picture
-// (`DIV-090` retired).
+// hover, drawn last, and only while a drag genuinely carries a picture.
 func TestComposeShopScreenDrawsTheDragIconUnderTheCursor(t *testing.T) {
 	icon := image.NewRGBA(image.Rect(0, 0, 4, 4))
 	for y := 0; y < 4; y++ {
@@ -753,7 +752,7 @@ func TestShopHoverLinesMissesTheDollDuringStatistics(t *testing.T) {
 	}
 }
 
-// The tip widget (1011 spec; SHOP-TIP-045; DIV-132, DIV-133).
+// The tip widget (1011 spec; SHOP-TIP-045).
 
 // shopTipTestFont is a 224-record font whose every glyph вЂ” including record 0,
 // the space вЂ” is the SAME solid, painted 6x12 cell with a 24px advance, so a
@@ -834,7 +833,7 @@ func TestShopTipRectKeepsPublishedConstructionGeometry(t *testing.T) {
 }
 
 // THE MESSAGE ANSWER TO THE LAST PRESS IS OCCLUDED WHILE THE PANEL SHOWS,
-// AND UNAFFECTED ONCE IT DOES NOT (DIV-162, amending DIV-133's own
+// AND UNAFFECTED ONCE IT DOES NOT (amending the earlier
 // "unaffected" reading for the bare-text widget this story replaces). The
 // panel composes last and opaque (ComposeShopScreen's own doc) and its own
 // rect now overlaps shopMessageRect (the test above), so a showing panel
@@ -864,7 +863,7 @@ func TestTipPanelOccludesTheMessageStripWhileShowing(t *testing.T) {
 		}
 	}
 	if diff == 0 {
-		t.Fatal("message strip is pixel-identical with a showing tip panel above it, want it occluded (DIV-162)")
+		t.Fatal("message strip is pixel-identical with a showing tip panel above it, want it occluded")
 	}
 
 	// With no tip text (Showing() false, TipPanelView{}), the strip must be

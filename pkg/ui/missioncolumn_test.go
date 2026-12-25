@@ -127,11 +127,11 @@ func TestMissionColumnDrawsThePanelMinimapAndControlPanelAtTheirOwnSlots(t *test
 	}
 
 	// The worn box is never one of the four calls at the shipped frame:
-	// DIV-200's own conclusion, that nothing here fits below the fourth
+	// The conclusion that nothing here fits below the fourth
 	// column child's own full height, is a property of Draw's own call list
 	// and not only of wornBoxRect's return value.
 	if _, ok := rec["worn"]; ok {
-		t.Error("Draw named a worn layer; the worn box does not fit in the column and must not draw (DIV-200)")
+		t.Error("Draw named a worn layer; the worn box does not fit in the column and must not draw")
 	}
 }
 

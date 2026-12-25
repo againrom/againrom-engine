@@ -189,7 +189,7 @@ func TestTheSaveCarriesTheCollectionInGrantOrder(t *testing.T) {
 	}
 }
 
-// DIV-306, SHOP-SELL-010's second test: the sell walk takes an element only
+// SHOP-SELL-010's second test: the sell walk takes an element only
 // when the customer owns it AND it carries a price. A place the shop will not
 // pay for stays on the table.
 //

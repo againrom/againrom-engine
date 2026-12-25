@@ -84,7 +84,7 @@ func (w *World) CheatKillPlayer(owner uint32) int {
 	return killed
 }
 
-// The pending fall marker (DIV-2077) of a cheat kill, a script health write or
+// The pending fall marker of a cheat kill, a script health write or
 // a zero-health raise shares the always-hits byte with Undying.
 const entityCheatKilledBit byte = 0x04
 
@@ -102,7 +102,7 @@ func (e *Entity) deferFall() {
 
 // cheatKillIndex is the cheat kill's one store-only builder: it stores the
 // health word -50 without the immediate fallen, action and defence
-// transition, and marks the unit for the actor pass (DIV-2077).
+// transition, and marks the unit for the actor pass.
 func (w *World) cheatKillIndex(i int) {
 	w.storeUnitHealthWord(i, -50)
 	w.entities[i].deferFall()

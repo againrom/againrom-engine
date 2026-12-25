@@ -88,8 +88,8 @@ func TestWorldMapMovesKeepTravelToTheOnlyMissionRunning(t *testing.T) {
 	}
 }
 
-// TestWorldMapMissedClickBeforeTheFirstRevealTickLeavesTravelRunning checks
-// DIV-1516. A click that misses every scroll before the first reveal tick
+// TestWorldMapMissedClickBeforeTheFirstRevealTickLeavesTravelRunning:
+// a click that misses every scroll before the first reveal tick
 // changes nothing, on the outward trip and on the homeward trip alike. After
 // the first tick the same click finishes the reveal and the next tick arrives,
 // which TOWN-121 states for non-zero route progress.

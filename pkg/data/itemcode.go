@@ -87,11 +87,10 @@ const (
 // stock install can produce, and they part company for `MagicItems[60]` and
 // the six rows above it, and for every material other than iron.
 //
-// The routine's third test — bits 0x6 of the object's byte at +0x8 clear — is a
-// property of the OBJECT rather than of the code, so it is not readable from
-// a bare code and is not applied here. The two bit tests this build does
-// apply are both fields of the code itself. DIV-323 is the row for the
-// dropped test.
+// The routine's third test, bits 0x6 of the object's byte at +0x8, reads the
+// object's "picked up" announcement flag, not the code, so it is not applied
+// here. The two bit tests this build does apply are both fields of the code
+// itself.
 func RaisesDocuments(c ItemCode) bool {
 	return c.Family() == ItemCarried && int(c)&documentRowMask == documentRow
 }

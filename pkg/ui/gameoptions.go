@@ -96,7 +96,7 @@ var gameOptionTable = [gameOptionCount]gameOptionDefinition{
 		word: "options.loot_dots", wordWins: true},
 	// The automatic-casting level: Off, Minimum, Average, Maximum. The first
 	// game offers all four and starts Off (DIV-3006); the second offers its
-	// three levels and starts at Average, the constructor's (DIV-3007). Its
+	// three levels and starts at Average, the constructor's. Its
 	// name and its levels are the engine's words in both games (DIV-7396): the
 	// second game's own Russian levels are wider than the button (DIV-3011).
 	GameOptionAutoCast: {key: "AutoCastMode", name: "autocast-mode", choices: 4, rect: image.Rect(240, 340, 456, 364), focus: 140, commit: 13,

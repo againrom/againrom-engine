@@ -90,7 +90,7 @@ func TestSpeedModifierByteForm(t *testing.T) {
 	}
 	rearmSpeed(t, w, 25, -3)
 	// The rearm stores the item part -3, which the ISP1 form carries over
-	// the modifier's SPM1 form (DIV-2760).
+	// the modifier's SPM1 form.
 	stored, err := w.MarshalBinary()
 	if err != nil || stored[0] != itemSpeedFormVersion || CheckSaveForm(stored) != nil {
 		t.Fatal("item speed section", err)
@@ -178,8 +178,8 @@ func TestNativeHumanSpeedSplitOnLOAD(t *testing.T) {
 	if unit.restoreValues(ActorValues{LoadPresent: true, SourceClass: 1, SpeedSplit: split}) == nil {
 		t.Fatal("a speed split on a source Unit was accepted")
 	}
-	// The saved item part of the modifier is stored as the rearm stored it
-	// (DIV-2760); an actor LOAD does not restore as a native Human, such as a
+	// The saved item part of the modifier is stored as the rearm stored it;
+	// an actor LOAD does not restore as a native Human, such as a
 	// Unit, takes none.
 	item := int32(-9)
 	carried := loaded(22, 0)

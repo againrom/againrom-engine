@@ -303,8 +303,8 @@ func TestMinimapMarksDropsWhatTheFogGateWouldDrop(t *testing.T) {
 	}
 }
 
-// TestMinimapMarksRetireAFallenUnitPastHeal pins the fallen-unit rule
-// (DIV-1455): a unit keeps its owner's mark while it lives or while Heal can
+// TestMinimapMarksRetireAFallenUnitPastHeal pins the fallen-unit rule:
+// a unit keeps its owner's mark while it lives or while Heal can
 // still raise it, and has none once it cannot. The fog gate applies unchanged
 // to whatever keeps a mark. Row 0 is in sight and row 1 is unseen.
 func TestMinimapMarksRetireAFallenUnitPastHeal(t *testing.T) {

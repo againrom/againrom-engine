@@ -151,7 +151,7 @@ func (s *SFXVoices) start(source string, p audio.Player, b NamedSoundBank, membe
 	s.keep(member, interfaceVoice{source: source, key: member, channel: audio.EffectsChannel, priority: surfacePriority}.dispatch(p, sample))
 }
 
-// The held statistic repeat in App ticks (DIV-1493). VIDEO-SFX-059 posts the
+// The held statistic repeat in App ticks. VIDEO-SFX-059 posts the
 // first repeat on the first cursor tick more than 150 ms after the last mouse
 // message and each later one on the first tick more than 66 ms after the
 // previous repeat. Its cursor tick rate is Unknown; at the App's 60 ticks per

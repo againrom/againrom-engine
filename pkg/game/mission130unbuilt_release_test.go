@@ -18,7 +18,7 @@ const mission130Ticks = 4000
 // and T2's pair reads register 0, the breeder-alive check; T2 sets the
 // mission state to 2, and T9's slot names the unbuilt action 39 and runs
 // subscript 0, Force Mission Complete (TRIG-BIND-010; the owner's run of the
-// original, DIV-2794). The mission is won with no player action and the
+// original). The mission is won with no player action and the
 // victory returns to the town. With npc 22 nothing wins in the same drive.
 func TestReleaseMission130WinsWithoutItsTenThousandTwoCompanion(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)

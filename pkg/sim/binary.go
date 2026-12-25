@@ -763,7 +763,7 @@ import (
 // WHAT 54 DOES NOT CARRY is the `Ghost` template Control Spirit raises from. It
 // is install-derived input on the world, not state, so a decode keeps the
 // receiving world's own — which is why a resume raises and a decode into a fresh
-// world refuses the raise at admission (docs/divergences, DIV-041).
+// world refuses the raise at admission.
 //
 // VERSION 54 adds SuppressCorpseLoot at entity offset +260. It is the stable
 // template property that decides whether death creates item loot, so omitting it
@@ -907,9 +907,9 @@ import (
 // Form83 appends current original cell planes. Form84 appends the explicit
 // saved-object registry and sparse live item/Sack identities.
 //
-// Form85 appends the raw session spans, the cell-record residue (DIV-932),
-// the top-level SpellEffect graph (DIV-938/DIV-939), the Projectiles store
-// (DIV-944) and the Diary content (DIV-956) — five fields world.go's own
+// Form85 appends the raw session spans, the cell-record residue,
+// the top-level SpellEffect graph, the Projectiles store
+// and the Diary content — five fields world.go's own
 // struct comments named carried-not-wire-form, each carried ACROSS a decode
 // from the receiver's own prior value rather than read from the byte form
 // before this story, so a decode into a fresh receiver lost all five

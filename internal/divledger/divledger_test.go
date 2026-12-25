@@ -29,31 +29,26 @@ func repoRoot(t *testing.T) string {
 
 const splitAreaCeiling = 60000
 
-// ledger returns the ledger's directory, its live rows and its closed rows.
-func ledger(t *testing.T) (dir string, live, closed []Row) {
+// ledger returns the ledger's directory and its rows.
+func ledger(t *testing.T) (dir string, rows []Row) {
 	t.Helper()
 	dir = filepath.Join(repoRoot(t), filepath.FromSlash(Dir))
-	live, err := ParseTree(dir)
+	rows, err := ParseTree(dir)
 	if err != nil {
 		t.Fatalf("ParseTree: %v", err)
 	}
-	closed, err = ParseFile(filepath.Join(dir, Closed))
-	if err != nil {
-		t.Fatalf("ParseFile: %v", err)
+	if len(rows) == 0 {
+		t.Fatal("divledger: parsed no rows")
 	}
-	if len(live) == 0 || len(closed) == 0 {
-		t.Fatalf("divledger: parsed %d live and %d closed rows", len(live), len(closed))
-	}
-	return dir, live, closed
+	return dir, rows
 }
 
-// TestLedgerRowsUnique checks that every live row lies in the state folder its
-// cells name, under one of the games, and that its id is unique over all
-// folders and closed.md.
+// TestLedgerRowsUnique checks that every row lies in the state folder its cells
+// name, under one of the games, and that its id is unique over all folders.
 func TestLedgerRowsUnique(t *testing.T) {
-	dir, live, closed := ledger(t)
+	dir, rows := ledger(t)
 	seen := map[string]string{}
-	for i, r := range append(live[:len(live):len(live)], closed...) {
+	for _, r := range rows {
 		rel, err := filepath.Rel(dir, r.File)
 		if err != nil {
 			t.Fatal(err)
@@ -63,9 +58,6 @@ func TestLedgerRowsUnique(t *testing.T) {
 			t.Errorf("%s stands in both %s and %s", r.ID(), prior, rel)
 		}
 		seen[r.ID()] = rel
-		if i >= len(live) {
-			continue
-		}
 		at := strings.Split(rel, "/")
 		if len(at) != 3 || !slices.Contains(States, at[0]) || !slices.Contains(Games, at[1]) {
 			t.Errorf("%s lies in %s, not in a <state>/<game>/ folder", r.ID(), rel)
@@ -75,8 +67,6 @@ func TestLedgerRowsUnique(t *testing.T) {
 		switch {
 		case err != nil:
 			t.Errorf("%s in %s: %v", r.ID(), rel, err)
-		case state == "closed":
-			t.Errorf("%s in %s is CLOSED; it belongs in %s", r.ID(), rel, Closed)
 		case state != at[0]:
 			t.Errorf("%s lies in %s; its cells name the folder %s/%s", r.ID(), rel, state, at[1])
 		}
@@ -100,14 +90,6 @@ func TestLedgerAreaFileSizeCeiling(t *testing.T) {
 	}
 }
 
-// DIV-1261
-var preExistingCitationGaps = map[string]bool{
-	"DIV-067":  true,
-	"DIV-101":  true,
-	"DIV-223":  true,
-	"DIV-1262": true,
-}
-
 // skipCitationDirs names top-level directories under the module root this
 // test does not walk for .go files: .git carries no source, and knowledge/
 // is a separate pinned submodule (the public research snapshot) whose own
@@ -119,13 +101,12 @@ var skipCitationDirs = map[string]bool{
 }
 
 // TestLedgerCitationsResolve checks that every DIV-NNNN id referenced in a
-// .go file under the module resolves to a row of the ledger, live or closed,
-// except the documented preExistingCitationGaps above.
+// .go file under the module has a row in the ledger.
 func TestLedgerCitationsResolve(t *testing.T) {
 	root := repoRoot(t)
-	_, live, closed := ledger(t)
+	_, rows := ledger(t)
 	known := map[string]bool{}
-	for _, r := range append(live, closed...) {
+	for _, r := range rows {
 		known[r.ID()] = true
 	}
 
@@ -162,33 +143,20 @@ func TestLedgerCitationsResolve(t *testing.T) {
 		if known[id] {
 			continue
 		}
-		if preExistingCitationGaps[id] {
-			continue
-		}
 		unresolved = append(unresolved, id+" (cited by "+strings.Join(files, ", ")+")")
 	}
 	if len(unresolved) > 0 {
 		sort.Strings(unresolved)
-		t.Fatalf("divledger: %d .go citation(s) resolve to no ledger row and are not in preExistingCitationGaps:\n  %s",
+		t.Fatalf("divledger: %d .go citation(s) cite a number with no ledger row:\n  %s",
 			len(unresolved), strings.Join(unresolved, "\n  "))
 	}
 
-	// Every documented gap must still actually be a gap. If a later story adds
-	// the missing row, the allowlist itself goes stale in the direction that
-	// hides nothing (a resolved id sitting in the allowlist is inert), but a
-	// stale entry naming an id no .go file cites any more is worth surfacing
-	// so the allowlist does not silently outlive its own reason.
-	for id := range preExistingCitationGaps {
-		if _, ok := cited[id]; !ok {
-			t.Logf("divledger: preExistingCitationGaps names %s, but no .go file cites it any more; consider removing the entry", id)
-		}
-	}
 }
 
 var experimentID = regexp.MustCompile(`EXP-[0-9]{4}`)
 
 func TestLedgerRowsCiteNoExperiment(t *testing.T) {
-	_, rows, _ := ledger(t)
+	_, rows := ledger(t)
 	data, err := os.ReadFile(filepath.Join("testdata", "experiment-citation-allowlist.txt"))
 	if err != nil {
 		t.Fatalf("allow-list: %v", err)
@@ -233,13 +201,13 @@ func TestIndexListsEveryAreaFile(t *testing.T) {
 	for _, m := range regexp.MustCompile("(?m)^\\| `"+Dir+"/([^`]+)` \\|$").FindAllStringSubmatch(string(data), -1) {
 		listed = append(listed, m[1])
 	}
-	for _, name := range append(files, Closed) {
+	for _, name := range files {
 		if !slices.Contains(listed, name) {
 			t.Errorf("%s is not listed in %s/README.md", name, Dir)
 		}
 	}
 	for _, name := range listed {
-		if name != Closed && !slices.Contains(files, name) {
+		if !slices.Contains(files, name) {
 			t.Errorf("%s/README.md lists %s, which does not exist", Dir, name)
 		}
 	}

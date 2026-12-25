@@ -43,7 +43,7 @@ type cityLiveGroup struct {
 // the group of its mercenary type, one group per hired type (PARTY-040), and
 // any other member a group of its own (PARTY-039), each appended in party
 // order. A town with no group yet holds every member who is
-// not a hire in one constructed group (DIV-1686).
+// not a hire in one constructed group.
 func reconcileCityGroups(groups []cityLiveGroup, party []mapload.PartyMember) ([]cityLiveGroup, [][]int) {
 	index := make(map[string]int, len(party))
 	for i, p := range party {

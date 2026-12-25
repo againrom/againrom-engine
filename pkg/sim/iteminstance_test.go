@@ -50,7 +50,7 @@ func TestItemEqualityKeepsOrderedEffectsDuplicatesAndPotionOwnership(t *testing.
 // Two equal-code weapons that differ only in Weapon bytes 22 and 23 (Item
 // +0x68 and +0x69) are one item to the player and merge, enchanted or not. A
 // change in any other retained operand, and in the price or weight, keeps
-// them apart (DIV-762, DIV-1473).
+// them apart (DIV-1473).
 func TestItemEqualityReadsNoWeaponBytes22And23(t *testing.T) {
 	spelled := SourceEquipment{Class: SourceWeapon, DefinitionRow: 14, OwnKind: 4,
 		Definition: SourceWeaponDefinition{Present: true, AttackType: 3, Hands: 2, Charge: 8, Relax: 4, Suitable: 2},

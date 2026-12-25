@@ -225,7 +225,7 @@ type moverBody struct {
 }
 
 // storeWalkCounts writes the walk's search and pass counts into the mover
-// block. A pursuit's passes are another count (AI-415, DIV-5125).
+// block. A pursuit's passes are another count (AI-415).
 func storeWalkCounts(e Entity, walk pursuitWalk, m *[MoverLen]byte) {
 	if e.HasTarget && !walk.searched && e.Walk != (WalkRefresh{}) {
 		putWalkRefresh(m, e.Walk.Searches, e.Walk.Age)
@@ -357,7 +357,7 @@ func (w *World) dropMovers() {
 // cell the actor is in and its speed word now; a carried member that has made
 // no crossing holds the join walk's 0. +0x08 holds the record's search radius
 // for every owner (AI-692, AI-693). +0x09 holds the constructor's 0xff
-// (MOVE-119, MOVE-122), 0 for the controlled player's actor now (DIV-1388). A
+// (MOVE-119, MOVE-122), 0 for the controlled player's actor now. A
 // record of the claim alone writes the claim and reports false.
 func (w *World) ApplyMover(id EntityID, m *[180]byte) bool {
 	r := w.moverFor(id)

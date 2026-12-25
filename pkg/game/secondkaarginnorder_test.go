@@ -10,8 +10,8 @@ import (
 )
 
 // A selected hire seat of the Kaarg inn draws its sprite and then advances
-// its cursor; a selected talk seat advances and then draws (R2-ENGINE-686,
-// DIV-4272). Per paint: the frame the seat draws and its cursor after it.
+// its cursor; a selected talk seat advances and then draws (R2-ENGINE-686).
+// Per paint: the frame the seat draws and its cursor after it.
 func TestKaargInnSeatDrawOrder(t *testing.T) {
 	f, app, screen := secondCampaignFixtureFiles(t, false)
 	c := innAt(2, 30, map[int]int32{532: 1, 552: 2})

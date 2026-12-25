@@ -3286,8 +3286,8 @@ func TestSwitchInventorySubjectAppliesTheSameWeaponFallbackAsTheFigure(t *testin
 // mw.currentEquipment, the raw array alone, while refreshEquipment already
 // derived the doll from mw.currentFigureEquipment — the array widened by
 // the starting weapon's own fallback for a member whose worn set never folds
-// it in (rosterTemplate's own shape, pkg/mapload/spawn.go, DIV-070's
-// population). The two surfaces disagreed: the doll drew him holding the
+// it in (rosterTemplate's own shape, pkg/mapload/spawn.go).
+// The two surfaces disagreed: the doll drew him holding the
 // weapon, the figure standing on the map drew him bare-handed.
 // mw.bodyEquipment is refreshAppearance's own comparison tracker and is
 // checked directly, rather than through data.HeroAppearance's resolved body
@@ -3346,7 +3346,7 @@ func TestRefreshAppearanceAgreesWithTheDollOverAFallbackWeapon(t *testing.T) {
 // member whose starting weapon is carried only through PartyMember.Weapon
 // (rosterTemplate's own shape, slot 1 never folded into the array),
 // suppressing a DIFFERENT slot (2) must still show the slot-1 weapon in the
-// recomposed figure and mask, matching the ordinary picture — DIV-085's "a
+// recomposed figure and mask, matching the ordinary picture: "a
 // hit test and a drawn pixel can never disagree," restated for the
 // suppressed doll against the ordinary one rather than against itself.
 //

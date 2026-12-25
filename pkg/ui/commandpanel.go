@@ -99,12 +99,12 @@ func commandPanelActive(cur selection, ents []MapEntity, localOwner uint32) bool
 
 // commandCellEmpty reports a cell drawn from the empty-cell art, with no
 // tooltip and no press: a skipped cell, and Cast for a selection that cannot
-// cast (MISSION-ROUTE-093, DIV-336).
+// cast (MISSION-ROUTE-093).
 func (v *Viewer) commandCellEmpty(cell commandPanelCell) bool {
 	return commandPanelCellSkipped(cell) || cell == commandCellCast && !v.commandCastActive()
 }
 
-// AI-SPELLCAP-288, DIV-336, AI-PANEL-158
+// AI-SPELLCAP-288, AI-PANEL-158
 func (v *Viewer) commandCastActive() bool {
 	return v.selectionSummary()&selSummarySpell != 0
 }

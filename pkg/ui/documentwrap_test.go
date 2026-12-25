@@ -135,7 +135,7 @@ func documentTexts(lines []docLine) []string {
 }
 
 // TestDocumentRuleBreaksStrictlyKeepsOverWideWordsWholeAndTakesCRLFPieces pins
-// the rule DIALOGUE-060 gives (DIV-302) on the fixture font, where "AB CD"
+// the rule DIALOGUE-060 gives on the fixture font, where "AB CD"
 // measures 44: a line measuring exactly the width breaks, a word wider than the
 // width stays whole, only CRLF separates pieces, a lone LF and a bare CR are
 // data and stop nothing, white space is not collapsed, a leading CRLF gives an

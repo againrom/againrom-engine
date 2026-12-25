@@ -17,7 +17,7 @@ const (
 	// NativeRandomPath: SAV-914..916 do not establish original preservation.
 	NativeRandomPath  = "/" + supplementDirectory + "/" + nativeRandomName
 	NativeSessionPath = "/" + supplementDirectory + "/" + nativeSessionName
-	// NativeFormPath: the original's acceptance of the leaf is unknown (DIV-4304).
+	// NativeFormPath: the original loads a file with the leaf and drops it.
 	NativeFormPath = "/" + supplementDirectory + "/" + nativeFormName
 )
 

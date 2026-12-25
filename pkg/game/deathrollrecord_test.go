@@ -90,7 +90,7 @@ func firstDeathRollRecord(t *testing.T) string {
 // firstDeathRollWant is firstDeathRollRecord at the engine before the
 // second game's death item roll: the first game's gold, sacks, World and
 // SAV bytes after the deaths, a new pack at insert index 10000 and each
-// actor at detector 1 (DIV-7011).
+// actor at detector 1.
 const firstDeathRollWant = `round 0 sack (12,16) gold 76 items []
 round 0 sack (15,16) gold 113 items []
 round 0 sack (21,16) gold 348 items []

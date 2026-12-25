@@ -624,7 +624,7 @@ func TestSecondMissionFileSaveColdLoadAndNextOrder(t *testing.T) {
 
 // A projectile a mission file carries without a driver does not refuse our
 // SAVE, alone or beside a driven one: the document leaves it out, and the
-// cold LOAD holds and continues only the driven one (DIV-4175).
+// cold LOAD holds and continues only the driven one.
 func TestSecondMissionFileSaveLeavesAnUndrivenProjectileOut(t *testing.T) {
 	for _, driven := range []bool{false, true} {
 		f, app, dir := secondMissionLoadFile(t, secondMissionFile(secondMissionFixtureHero(), secondMissionStore(4, 0, -1)))
@@ -686,7 +686,7 @@ func TestSecondMissionFileSaveLeavesAnUndrivenProjectileOut(t *testing.T) {
 // A cast of Slow, the spell past the book's slots, never refuses our SAVE:
 // at each tick from the order through the wind-up, the release and the
 // effect's life, the SAVE writes and its cold LOAD holds the selection, the
-// cast and the effect, and continues as the live World does (DIV-4174).
+// cast and the effect, and continues as the live World does.
 func TestSecondMissionFileSlowCastSavesAndColdLoads(t *testing.T) {
 	hero := secondMissionFixtureHero()
 	hero.spells, hero.bookSlots = []uint8{24, 29}, 30
@@ -742,8 +742,7 @@ func TestSecondMissionFileSlowCastSavesAndColdLoads(t *testing.T) {
 }
 
 // The book page shows the cells of the second game's slot table: a book
-// holding Slow (row 29) shows 24 cells and none for Slow (R2-ENGINE-619,
-// DIV-4174).
+// holding Slow (row 29) shows 24 cells and none for Slow (R2-ENGINE-619).
 func TestSecondBookPageLeavesSlowOut(t *testing.T) {
 	var table []sim.SpellRule
 	for id := uint16(1); id <= 29; id++ {

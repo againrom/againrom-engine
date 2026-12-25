@@ -194,7 +194,7 @@ func secondMageCastFromBar(t *testing.T, f *FrontEnd, app *ui.App) {
 	t.Helper()
 	live := f.live
 	id := live.mission.ids[0]
-	// His automatic Shield (DIV-3007) can still wind up, and a press that
+	// His automatic Shield can still wind up, and a press that
 	// repeats it is no new order: the presses wait for it to end.
 	idle := func() bool {
 		e, _ := live.entity(id)

@@ -83,7 +83,7 @@ func TestShippedStringByteReachesTheDisplayConversionRecord(t *testing.T) {
 	}
 }
 
-// TEXT-COLL-025; the refusal of 0x80..0xAF, and Ё written as Е, is DIV-2330.
+// TEXT-COLL-025; the refusal of 0x80..0xAF, and Ё written as Е.
 func TestTypedByteBelowTheCyrillicBlockOnTheRussianSelector(t *testing.T) {
 	for b := 0x80; b <= 0xbf; b++ {
 		r := typedRune(t, byte(b))

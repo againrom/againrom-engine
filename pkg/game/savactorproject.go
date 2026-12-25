@@ -79,7 +79,7 @@ func projectSavedActorValues(document *sav.DocumentData, bindings []SnapshotSAVA
 			return fmt.Errorf("saved SAV actor %d: %w", e.ID, err)
 		}
 		if originalDead[e.ID] {
-			// Keep the loaded U90 (DIV-4144).
+			// Keep the loaded U90.
 			if value, err := savedStructureValue(&record, "U90"); err == nil {
 				if err := savedActorSetValue(&next, "U90", value); err != nil {
 					return fmt.Errorf("saved SAV actor %d: %w", e.ID, err)
@@ -137,8 +137,7 @@ func projectSavedActorValues(document *sav.DocumentData, bindings []SnapshotSAVA
 // projectWornOwnWeight writes a native Human's own weight as its worn set
 // when it carries no loaded weight record. An equip adds the item's weight to
 // own weight and a removal subtracts it from the loaded value (SAV-792,
-// HERO-170, HERO-171); both games' SAVE runs this pass (DIV-3358,
-// R2-ENGINE-3820).
+// HERO-170, HERO-171); both games' SAVE runs this pass (R2-ENGINE-3820).
 func projectWornOwnWeight(document *sav.DocumentData, bindings []SnapshotSAVActor, world *sim.World) error {
 	for _, binding := range bindings {
 		if binding.Retired || binding.ObjectIndex == 0 || int(binding.ObjectIndex) > len(document.Objects) {
@@ -161,7 +160,7 @@ func projectWornOwnWeight(document *sav.DocumentData, bindings []SnapshotSAVActo
 // projectWornWeaponArm writes a native Human's unavailable to-hit word,
 // damage pair, ranged triple and defence block as its worn set forms them
 // when the World holds no constructor for a worn item, so its equip could not
-// form them (DIV-3359, R2-ENGINE-479, R2-ENGINE-4085, R2-ENGINE-2719). Each
+// form them (R2-ENGINE-479, R2-ENGINE-4085, R2-ENGINE-2719). Each
 // such item takes the constructor its SAVE record is written from, and a word
 // a timed effect is folded into keeps the running effects' sum.
 func projectWornWeaponArm(document *sav.DocumentData, bindings []SnapshotSAVActor, world *sim.World, table *mapload.Table) error {
@@ -504,8 +503,7 @@ func savedActorValueRecord(record sav.DocumentRecordData, e sim.Entity, fresh bo
 	// entry cell in the mover of a fresh idle AI is the cell he stands on,
 	// and sim.ProjectActorMotion writes it. SAV-1096 compares a generated
 	// zero case, a patched case and a reload with original mission starts,
-	// all of AI actors; DIV-1388 records
-	// that against game9237 (the byte-corrected mission-10 reference SAV
+	// all of AI actors; against game9237 (the byte-corrected mission-10 reference SAV
 	// that plays combat correctly) and three real corpus mission-10
 	// originals sharing the same hero row, the player's own hero carries
 	// zero at both offsets instead. A party actor's post and state are the

@@ -33,7 +33,7 @@ func SameOrder(a, b Command) bool {
 // -1: no such unit, one in the dead state, or one the ordering player does not
 // own (AI-1019, R2-ENGINE-2314). A command that names no player is any
 // owner's. A fallen unit is in the dead state from its teardown on, not
-// before. Retreat lists a living unit on the map alone (DIV-574).
+// before. Retreat lists a living unit on the map alone.
 func (w *World) listedUnit(c Command) int {
 	i := indexOfEntity(w.entities, c.Entity)
 	if i < 0 || !untornActor(&w.entities[i]) || c.Player != 0 && w.entities[i].Owner != c.Player {
@@ -191,7 +191,7 @@ func (w *World) groupHoldsStateOne(i int) bool {
 // the listed units stand in one new Group of order 0 and a scroll parked by an
 // earlier order is back in its pack, or under keepsWaitingScroll still read. No
 // setter runs, so each unit keeps its own state and walk (AI-1018,
-// R2-ENGINE-2313; DIV-5633). A Move or Swarm member's state 1 was in its
+// R2-ENGINE-2313). A Move or Swarm member's state 1 was in its
 // Group's order byte alone, so its own order takes it before the Group goes:
 // state 1 walks to the same cell (AI-521).
 func (w *World) regroupWithoutTarget(members []int) {

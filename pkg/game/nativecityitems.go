@@ -11,7 +11,7 @@ import (
 	"againrom/pkg/sim"
 )
 
-// This file closes the item and spellbook remainder of DIV-889.
+// This file writes the items and the spellbook of a city record.
 // city_inventory.go's own reader is this file's byte-shape reference
 // (Piece.W52/W6A/W50, A52/A50, S50): SourceEquipment.Attack IS W52, .Defence
 // IS W6A/A52/S50 and .OwnKind IS W50/A50 by that type's own doc comment, so
@@ -254,7 +254,6 @@ func nativeCityAttachItemsConstruct(objects []sav.CityObjectData, unit *sav.City
 	if current == nil && ordered == nil {
 		carried = sim.FoldItems(mapload.MemberCarriedItems(member, table))
 	}
-	// DIV-895
 	unit.ContainerFlag = 1
 	var totalWeight int32
 	for _, stack := range carried {

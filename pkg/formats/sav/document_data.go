@@ -76,13 +76,13 @@ type DocumentWorldData struct {
 	Extra []uint16
 	// CellRest is each terrain entry's bytes past the first game's cell
 	// fields the profile reads, entry after entry: 16 bytes per second-game
-	// entry (payload +0x2c..+0x3b, DIV-4171), none for the first game, whose
+	// entry (payload +0x2c..+0x3b), none for the first game, whose
 	// Cells carry the trigger tail.
 	CellRest []byte
 	// SessionResults are the session's result slots past the hundred Session
 	// holds and SessionDiplomacy, row-major, the matrix entries outside its
-	// 50x50 top-left: 900 slots and 2,400 entries in the second game's block
-	// (DIV-4170), none in the first game's.
+	// 50x50 top-left: 900 slots and 2,400 entries in the second game's block,
+	// none in the first game's.
 	SessionResults   []int32
 	SessionDiplomacy []byte
 }

@@ -48,7 +48,7 @@ func (s *CampaignSession) retainMissionCity(in townInstall, mission int, world *
 	packs, worn := captureCityGraphs(s.live.mission.party, world, s.live.mission.ids)
 	// A character whose party member is missing, repeated or fails its
 	// return check is set aside; every other member keeps its retained
-	// record, and a member the document never held has none (DIV-6690).
+	// record, and a member the document never held has none.
 	for i := range state.bindings {
 		binding := &state.bindings[i]
 		var member *mapload.PartyMember

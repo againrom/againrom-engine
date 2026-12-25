@@ -318,7 +318,6 @@ type SoundOptions struct {
 // mid-mission.
 var soundOptions = SoundOptions{Enabled: true, Volume: audio.MasterUnit}
 
-// DIV-505
 func SetSoundOptions(o SoundOptions) {
 	soundOptions = o
 }

@@ -20,7 +20,7 @@ func secondGameShippedRows(t *testing.T, f *FrontEnd, addr string) *TextTable {
 // secondGameWordReads reports whether drawn, a word the engine hands to the
 // install's font, reads as shipped, the installed row: on a Russian install
 // the shipped Windows Cyrillic row and the drawn DOS Cyrillic word decode to
-// the same text (DIV-2844); on any other install the bytes are equal.
+// the same text; on any other install the bytes are equal.
 func secondGameWordReads(selector int, shipped, drawn string) bool {
 	if selector != 1 {
 		return shipped == drawn
@@ -37,7 +37,7 @@ func secondGameWordReads(selector int, shipped, drawn string) bool {
 // readable: the generator's tooltips (each control's main.txt row), the
 // generator's own words, and every line of the eight tables and the help
 // text the install words read, the item names and the room tips
-// (R2-ENGINE-052, R2-ENGINE-093, DIV-2844).
+// (R2-ENGINE-052, R2-ENGINE-093).
 func TestReleaseSecondGameInstallWordsReadInTheFont(t *testing.T) {
 	f := secondGameFront(t)
 	src := f.Archives.Containers

@@ -36,7 +36,7 @@ func projectActorMotion(e Entity, old SavedActorMotion, route [][2]int32, fresh 
 	// array's own zero value) blocks nothing, not even the border. Every
 	// actor needs a real mask to move at all, so this one repair applies
 	// regardless of owner.
-	// SAV-1096 and DIV-1388 keep AI defaults separate from player bytes.
+	// SAV-1096 keeps AI defaults separate from player bytes.
 	EditMoverHead(m.Mover[:], func(h *MoverHead) {
 		h.Facing, h.Desired, h.Rate = e.Facing, e.DesiredFacing, MoverRate(e)
 		if fresh && h.Mask == 0 {

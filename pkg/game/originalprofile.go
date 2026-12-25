@@ -112,7 +112,7 @@ func applyOriginalActorProfiles(ms *Mission, source []sav.ActorCurrent, report *
 }
 
 // The source-current authority is intentionally retired by a legal native
-// rebuild, not silently overwritten by the cached ALM Hero (DIV-738). This
+// rebuild, not silently overwritten by the cached ALM Hero. This
 // diagnostic is presentation-only; the durable transition lives in the world.
 func reportOriginalProfileRetirement(w *sim.World, before sim.Entity) {
 	if before.CurrentProfileBasis != sim.ProfileOriginalCurrent {
@@ -120,7 +120,7 @@ func reportOriginalProfileRetirement(w *sim.World, before sim.Entity) {
 	}
 	for _, after := range w.Entities() {
 		if after.ID == before.ID && after.CurrentProfileBasis == sim.ProfileNativeRetired {
-			fmt.Fprintf(os.Stderr, "original current profile: actor %d now uses native recompute (DIV-738)\n", before.ID)
+			fmt.Fprintf(os.Stderr, "original current profile: actor %d now uses native recompute\n", before.ID)
 			return
 		}
 	}

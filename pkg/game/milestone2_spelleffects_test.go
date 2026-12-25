@@ -227,8 +227,8 @@ func (r *spell1152Reader) body(id uint16, class string, depth int) {
 	}
 }
 
-// The typed layer deliberately expands aliases and omits Token fields
-// (DIV-938/939). Only represented class members and reference presence are
+// The typed layer deliberately expands aliases and omits Token fields.
+// Only represented class members and reference presence are
 // asserted here; documentDifferences below separately requires the full DAG.
 func (g spell1152Graph) typedDifferences(live []sim.SavedSpellEffect) []string {
 	var differences []string

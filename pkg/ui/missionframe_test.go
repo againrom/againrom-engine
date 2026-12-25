@@ -22,7 +22,7 @@ func TestMissionLayersNameWhatTheCPUFrameSkips(t *testing.T) {
 		// MENU-239, MENU-240, MENU-241, R2-ENGINE-4177..4179: the map view's children.
 		"quest card", "mission tip", "pack bar", "spellbook", "chat entry", "cursor mode",
 		// MENU-237, R2-ENGINE-4175: minimap, command panel, character panel;
-		// the filler under the card (DIV-6340).
+		// the filler under the card.
 		"minimap", "command panel", "panel", "column filler", "mission card", "structure readout", "worn",
 		// MENU-242, R2-ENGINE-4180: boxes over the frame with the darkening under them.
 		"gold", "popup backdrop", "tooltip",

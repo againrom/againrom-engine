@@ -36,7 +36,7 @@ type currentGroupContinuation struct {
 	// reference the World holds by slot alone. LOAD restores the keyless
 	// reference while the file still names that key.
 	KeylessOwner uint32 `json:",omitempty"`
-	// Uncontained marks an authored Group no current Player held (DIV-788).
+	// Uncontained marks an authored Group no current Player held.
 	Uncontained bool `json:",omitempty"`
 }
 type currentNativeArea struct {
@@ -461,7 +461,7 @@ func projectCurrentActions(doc *sav.DocumentData, state *SnapshotSAVDocument, w 
 				}
 			}
 			if !found && state.GroupBindings.Unavailable != "" {
-				continue // a Group the roster left out (DIV-6676)
+				continue // a Group the roster left out
 			}
 			if !found {
 				return fmt.Errorf("current Group lost its exact binding")

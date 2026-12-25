@@ -1285,7 +1285,7 @@ func openMission(ms *Mission, t *mapload.Table, units *terrain.UnitSet, v *ui.Vi
 		// figureEq, NOT eq (round-2 adversarial review, fifth pass, counterexample
 		// I): refreshAppearance's own comparison widened to currentFigureEquipment
 		// alongside this seed. Seeding the narrow eq here for a fallback-only
-		// member (DIV-070's population) would disagree with that comparison on the
+		// member would disagree with that comparison on the
 		// very first later call — still resolving the SAME body correctly, but
 		// through a redundant recompute rather than the skip this seed exists to
 		// buy, exactly the "synthetic first-frame repaint" this comment already
@@ -1569,7 +1569,7 @@ func originalPanelActor(playerCharacter bool, typeID int32, xpValue int32) ui.Or
 //
 // SLOT 1 IS WIDENED BY THE STARTING-WEAPON FALLBACK, currentFigureEquipment's
 // own rule (world.go) restated for an arbitrary member rather than for the
-// inventory subject: DIV-070's population is a member whose starting weapon
+// inventory subject: the fallback's population is a member whose starting weapon
 // never reached the equipment array, and he is drawn holding it until it
 // materializes. Reading the raw array here would draw that member bare-handed
 // on the map while his own doll shows him armed, which is the disagreement
@@ -1985,8 +1985,7 @@ type lossCause struct {
 
 // latchOutcome decides the mission. A loss takes the reason
 // missionLossReason gives its cause; a loss already latched keeps its
-// reason unless the cause is a fall, which a restore derives again
-// (DIV-4225).
+// reason unless the cause is a fall, which a restore derives again.
 func (mw *mapWorld) latchOutcome(o sim.Outcome, c lossCause) {
 	m := mw.mission
 	if o == sim.OutcomeLost && (c.fell || !m.announced || m.outcome != sim.OutcomeLost) {
@@ -2789,7 +2788,7 @@ func (mw *mapWorld) enqueueEquip(idx int) {
 		return
 	}
 	// The campaign documents item opens its panel (ITEM-DOC-053,
-	// MENU-DOC-009) and is not worn: no slot takes it (DAT-DOC-021, DIV-297).
+	// MENU-DOC-009) and is not worn: no slot takes it (DAT-DOC-021).
 	// A mod register's folder opens the same panel on its register.
 	register, folder := mw.world.DocumentRegisterOf(uint16(code))
 	if mw.files().documents.names(mw.mission.table, code, false) || folder {
@@ -2947,7 +2946,7 @@ func (mw *mapWorld) enqueueUnequip(idx int) {
 // arm the weapon — Rearm would resolve stats from it and death would drop it
 // with the rest of the worn set — and a member drawn with the fallback is
 // precisely one the loader deliberately left unarmed (startingLoadout's own
-// NPC gate, pkg/mapload/spawn.go; DIV-070). The weapon enters the container at
+// NPC gate, pkg/mapload/spawn.go). The weapon enters the container at
 // place at and leaves every stat where it stood.
 //
 // THE DOOR IS ReplaceStock, sim's own out-of-Step restore door, already used
@@ -3231,7 +3230,7 @@ func (mw *mapWorld) resolveWeaponMaterialized(member *mapload.PartyMember, eq da
 // refreshAppearance used to read currentEquipment directly and draw a
 // fallback-only member bare-handed on the map while the doll standing beside
 // it, composed from this function, showed him holding the starting weapon
-// — the same DIV-070 population, two disagreeing pictures. HeroAppearance
+// — the same member, two disagreeing pictures. HeroAppearance
 // is a purely visual derivation with no stat consequence, unlike the two
 // callers below that still need the raw array.
 func (mw *mapWorld) currentFigureEquipment() data.Equipment {
@@ -3406,7 +3405,7 @@ func (mw *mapWorld) refreshDollDrag() {
 	// drag on any OTHER slot suppressed a figure with the weapon layer missing
 	// while the ordinary figure — recomposed through currentFigureEquipment
 	// by refreshEquipment above — still drew it, the exact
-	// hit-test-vs-picture disagreement DIV-085 states must never happen,
+	// hit-test-vs-picture disagreement the slot mask must never have,
 	// restated for the suppressed doll rather than the ordinary one (the
 	// round-1 review's own suppressed-mask fix already closed this disagreement
 	// once, for the mask alone; this is the same disagreement's mission-side
@@ -3947,7 +3946,7 @@ func (mw *mapWorld) grab(entity uint32, col, row int, action ui.GrabAction) {
 	case ui.GrabCollect:
 		// One press offers one member, whose search alone decides whether
 		// anyone collects. col is the member's place in the press, row the
-		// members after it (R2-ENGINE-3605, DIV-4882).
+		// members after it (R2-ENGINE-3605).
 		if col == 0 {
 			mw.collectPress = mw.collectPress[:0]
 		}
@@ -4037,7 +4036,7 @@ func (mw *mapWorld) postNoSack(order sim.Command) {
 
 // pickUpUnderfoot is the pickup key for one named entity: the World's take of
 // the sack under it, or, for an entity mid-strike, the World's pickup order
-// for its cell (DIV-292: the key acts for the window's subject, the click for
+// for its cell (the key acts for the window's subject, the click for
 // the unit the cursor named).
 func (mw *mapWorld) pickUpUnderfoot(id sim.EntityID) {
 	mw.pending = append(mw.pending, sim.PickUpUnderfoot(id))
@@ -5537,9 +5536,9 @@ func (mw *mapWorld) entityDraws() []ui.MapEntity {
 			// Selectable is the independent owner-authored exception through -9;
 			// the simulation still refuses every move from a not-alive actor.
 			Selectable: e.MaxHP > 0 && e.Dead() && e.OrdinaryTargetable(),
-			// The population ordinary Heal may target (DIV-033): a positive
+			// The population ordinary Heal may target: a positive
 			// maximum and health above the finished-body floor. The minimap
-			// drops a fallen unit's mark once this is false (DIV-1455).
+			// drops a fallen unit's mark once this is false.
 			Restorable: e.MaxHP > 0 && e.OrdinaryTargetable(),
 			DamageJolt: mw.damageJolt(e.ID),
 			Stone:      stone, Translucent: mw.world.HasEffectArm(e.ID, sim.InvisibilitySpellArm()),

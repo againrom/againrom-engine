@@ -186,7 +186,7 @@ type townScreen struct {
 	held bool
 
 	// worldSelectedOnce is which missions have been registered or selected
-	// at least once this loaded game (`DIV-128`/`DIV-138`; `TOWN-123`/
+	// at least once this loaded game (`TOWN-123`/
 	// `TOWN-040`, High): the persisted marker cache's own selection gate. A
 	// native Snapshot copies this set in worldSelectedOrder and installs it
 	// after the full per-game reset on restore; new game and original import
@@ -210,8 +210,8 @@ func (t *townScreen) resetWorldPosition() {
 	t.worldPosition, t.worldPositionSet = image.Point{}, false
 }
 
-// resetWorldMarkers drops the session's own selected-mission marker cache
-// (`DIV-128`/`DIV-138`): a genuinely different loaded game must not inherit
+// resetWorldMarkers drops the session's own selected-mission marker cache:
+// a genuinely different loaded game must not inherit
 // which missions the PREVIOUS one had selected on the map.
 func (t *townScreen) resetWorldMarkers() {
 	if t == nil {
@@ -545,7 +545,7 @@ func (in *InstallResources) composeMemberFace(member *mapload.PartyMember, id ui
 	// mid-mission and finished it — drawing a weapon on the doll that
 	// shopSlot1Code's own discriminator (shoproom.go) no longer answers for
 	// the readers below the picture: the picture and the readers would
-	// disagree, DIV-085's own property broken, this time on the compositor's
+	// disagree, the slot mask broken, this time on the compositor's
 	// side instead of a reader's.
 	if occupied, _ := eq.Occupied(1); !occupied && fallback != nil {
 		if code, ok := fallback(); ok {

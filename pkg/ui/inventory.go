@@ -719,7 +719,7 @@ func (v *Viewer) dollSubject() (dollSource, bool) {
 // call (1005 round-1 adversarial review): dollFigureSlotAt reads it whenever
 // the suppression this call sets is the one in force, so a hover or a press
 // over the picture actually on screen is answered from that picture's own
-// mask and not the subject's ordinary one — the property DIV-085 states
+// mask and not the subject's ordinary one — the property that holds
 // for the ordinary figure, extended to the suppressed one.
 func (v *Viewer) SetDollSuppressedFigure(owner uint32, slot int, pic *image.RGBA, mask *SlotMask) {
 	v.dollSuppressOwner, v.dollSuppressSlot, v.dollSuppressPic, v.dollSuppressMask = owner, slot, pic, mask
@@ -1293,7 +1293,7 @@ func (v *Viewer) TakeInventoryDollUnequip() (int, bool) {
 }
 
 // raiseGroundDrop is command.go's one writer for the ground-drop request
-// (1005 round 2, `ITEM-DROP-008`, `DIV-088`): a drag released outside every
+// (1005 round 2, `ITEM-DROP-008`): a drag released outside every
 // inventory box, during a mission. worn and idx name the drag's own
 // origin — a doll slot (worn true, idx zero-based, dollFigureSlotAt's own
 // numbering) or a pack element (worn false, idx the drag's own dragCandIdx,

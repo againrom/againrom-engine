@@ -52,7 +52,7 @@ func shopTradeSeen(s *townScreen) shopTradeSight {
 // One deal runs in every town of both games: a new campaign's and one an
 // original's SAV opened. Standing in the shop writes the SAV unchanged; the
 // undo files the goods back, and the SAVE after a purchase, a sale and an undo
-// opens on the same pack, counter and purse. No SAV holds the stock (DIV-3045).
+// opens on the same pack, counter and purse. No SAV holds the stock.
 func TestShopDealLoadsBackTheSameInEveryTown(t *testing.T) {
 	firstLoad := func(f *FrontEnd, raw []byte) *FrontEnd {
 		next := &FrontEnd{InstallResources: f.InstallResources}

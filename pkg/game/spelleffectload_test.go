@@ -12,7 +12,7 @@ import (
 // spellEffectRootsBoundNative names, by position in the file's SpellEffect
 // list, the roots its current actions bind as native areas or deliveries.
 // LOAD moves each such root out of the carried graph into the native driver
-// (restoreCurrentAreas, restoreCurrentSpellDeliveries; DIV-1271, DIV-2885),
+// (restoreCurrentAreas, restoreCurrentSpellDeliveries, DIV-2885),
 // and SAVE writes it back from that driver. It reads the rows independently
 // of the production binding.
 func spellEffectRootsBoundNative(doc *sav.DocumentData) (map[int]bool, error) {

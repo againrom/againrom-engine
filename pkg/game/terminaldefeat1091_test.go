@@ -68,7 +68,7 @@ func TestTerminalDefeat1091LostDisclosureWithoutFontStaysTerminal(t *testing.T) 
 		}
 		f.live.mission.announced, f.live.mission.outcome = true, sim.OutcomeLost
 		f.live.showOutcome()
-		// DIV-610: this terminal checkpoint has no player SAVE control.
+		// This terminal checkpoint has no player SAVE control.
 		mw := f.live
 		if !loseFontAfterOpen {
 			mw.view.SetFont(nil)

@@ -134,8 +134,7 @@ func (t *townScreen) missionPassage(n, successor int) passage {
 // mission that has one; else a mod's row shows its text and an installed
 // mission opens as before. A campaign row n's own automatic link reaches
 // starts as the installed mission does: the road, else at once (DIV-6037).
-// The main party with no won point on the line stands where it stands
-// (DIV-5738).
+// The main party with no won point on the line stands where it stands.
 func passageOf(missions mod.MissionData, c Campaign, won func(int) bool, n, successor int, point func(partyPlace) bool, locations characterLocations) passage {
 	p := passage{won: n, to: successor, walker: missionWalker(missions, successor)}
 	p.origins = passageOrigin(missions, c, won, n, successor, point, locations)

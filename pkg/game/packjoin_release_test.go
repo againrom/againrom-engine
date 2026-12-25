@@ -47,8 +47,8 @@ func packJoinTake(t *testing.T, f *FrontEnd, hero sim.EntityID, at sim.CellPoint
 // TestReleaseBoughtSpearJoinsTheLootedSpears: with mission 50 taken after
 // controlled prior victories, the hero buys a Spear 0x112f, which mission
 // entry binds as a saved object of its plain form. Mission 50's spearmen wear
-// the spear its constructor builds; both are one item (ITEM-STACK-003,
-// DIV-762). A spear looted from a corpse joins the bought one. The hero drops
+// the spear its constructor builds; both are one item (ITEM-STACK-003).
+// A spear looted from a corpse joins the bought one. The hero drops
 // both units, saved objects now, loots two more into a new cell and picks his
 // own back: they join it. One cell of four survives a mission SAVE, which
 // writes one Weapon record of count 4, and a cold LOAD.

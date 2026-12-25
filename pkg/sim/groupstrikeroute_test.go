@@ -66,7 +66,7 @@ func routePasses(w *World, n int, away cell, held bool) []routePass {
 // (30 while hurt) the member keeps its target and walks to the blow's cell
 // +0x9c, or holds its cell with no blow; then it attacks, the search fails
 // and stamps again (R2-ENGINE-873, R2-ENGINE-874, R2-ENGINE-844 cases 1
-// and 2, DIV-4503, DIV-4544).
+// and 2, DIV-4544).
 func TestSecondGuardThatCannotReachItsTargetStepsAwayAndAttacksAgain(t *testing.T) {
 	for _, c := range []struct {
 		name       string

@@ -132,7 +132,7 @@ func cloneSavedGroupBindings(src *SnapshotSAVGroupBindings, doc *sav.DocumentDat
 		seenSites[location] = true
 		if src.PlayersPresent && !src.PlayersConstructed {
 			// An authored Group no current Player holds is written in its
-			// owner Slot's first Player (DIV-788).
+			// owner Slot's first Player.
 			if g.ContainerID == 0 && !g.Authored || g.ContainerID != 0 && players[g.ContainerID] != g.PlayerObject {
 				return nil, fmt.Errorf("saved SAV Group binding names a different Player container")
 			}

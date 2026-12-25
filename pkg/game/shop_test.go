@@ -350,7 +350,7 @@ func TestTwoShelfElementsOfTheSameCodeDoNotMerge(t *testing.T) {
 }
 
 // RemoveFromShelf takes one element straight off the shelf, without a table
-// place: the shelf-to-doll purchase (1005 round 2, `DIV-087`) needs a shelf
+// place: the shelf-to-doll purchase (1005 round 2) needs a shelf
 // element gone and nothing else touched, and TakeFromShelf's own table-place
 // side effect would be a second, unwanted mutation for that caller to undo.
 func TestRemoveFromShelfTakesOneElementAndShiftsTheRest(t *testing.T) {

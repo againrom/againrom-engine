@@ -57,8 +57,8 @@ func savedEscortBindingValid(o SavedActorOrder, entities []Entity, dead []origin
 // constructMissingOrders gives a member of an older engine's registry, or of
 // a second-game registry, the order the stance setter builds
 // (constructedOrder) when its Group's order needs one: an older engine SAV
-// carries no member order, the second game's actor reader yields none
-// (DIV-4172), and LOAD keeps the state word its file holds until the Group
+// carries no member order, the second game's actor reader yields none,
+// and LOAD keeps the state word its file holds until the Group
 // first decides.
 func (w *World) constructMissingOrders(g *SavedGroup, members []int) {
 	if !w.buildsMissingOrders(g) {
@@ -221,7 +221,7 @@ func (w *World) savedGroupMove(id uint32, i int, o *SavedActorOrder) {
 	e := w.entities[i]
 	// An order that was never sent anywhere holds the constructor's zero
 	// destination (SAV-1220); the member acquires where it stands rather than
-	// walking to cell (0, 0) (DIV-2894).
+	// walking to cell (0, 0).
 	if o.Raw[10] == 0 && o.Raw[11] == 0 {
 		w.savedAcquire(i, o)
 		return

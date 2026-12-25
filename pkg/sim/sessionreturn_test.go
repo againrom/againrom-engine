@@ -74,7 +74,7 @@ func sessionLimit(w *World, countdowns int) int {
 }
 
 // Both games return each member of a session group under its own id on its
-// own cell 120 passes after decay stage 3 (DIV-5300, DIV-5303).
+// own cell 120 passes after decay stage 3 (DIV-5303).
 func TestSessionOutpostsReturnAGroupOnceEveryMemberIsDown(t *testing.T) {
 	for _, c := range sessionReturnCases() {
 		t.Run(c.name, func(t *testing.T) {

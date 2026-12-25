@@ -9,8 +9,8 @@ import (
 	"againrom/pkg/sim"
 )
 
-// A Group with no exact container binds the first Player of its owner Slot
-// (DIV-788); an owner no Player holds, or no native identity, still refuses.
+// A Group with no exact container binds the first Player of its owner Slot;
+// an owner no Player holds, or no native identity, still refuses.
 func TestCurrentAuthoredGroupBindsAbsentContainerToItsSlotPlayer(t *testing.T) {
 	for _, change := range []string{"absent carrier", "native container", "missing native container", "ambiguous slot", "missing owner", "unknown owner", "missing native identity"} {
 		t.Run(change, func(t *testing.T) {

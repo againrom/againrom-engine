@@ -119,7 +119,7 @@ func (s *CampaignSession) secondState() *secondCampaign {
 }
 
 // recordCells puts the bindings into the nine cells a SAVE writes. A key with
-// no binding keeps the loaded cell no binding was read from (DIV-4306).
+// no binding keeps the loaded cell no binding was read from.
 func (c *currentSecondCampaign) recordCells(slots ui.ShortcutSlots, pack []sim.ItemInstance, codec *cellCodec) {
 	if c == nil {
 		return

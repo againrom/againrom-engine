@@ -461,7 +461,7 @@ func (arena *loadedCycleArena) watch(hero, victim sim.EntityID, n int) blowOutco
 
 // A unit told to walk while its blow was on the way gave the blow up and walked
 // at once. The original finishes the blow it began and then walks
-// (AI-ORDER-039, HERO-CADENCE-112, DIV-1563). A different victim waits beside
+// (AI-ORDER-039, HERO-CADENCE-112). A different victim waits beside
 // the active victim until the loaded physical cycle finishes.
 //
 // The warrior is selected, ordered onto a creature with the attack key and a

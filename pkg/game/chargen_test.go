@@ -569,7 +569,7 @@ func TestAC7BaseRowSelectionReachesThePartysProfile(t *testing.T) {
 
 	t.Run("none resolves, constructor defaults", func(t *testing.T) {
 		// No name resolves: the same constructor-default hero for either
-		// archetype (HERO-163, HERO-164; DIV-1389 closed on them).
+		// archetype (HERO-163, HERO-164).
 		for _, humans := range []dbCollection{nil, {}, {{name: "Someone Else", params: humansParams(1, 1, 9)}}} {
 			for _, class := range []bool{false, true} {
 				f := &FrontEnd{InstallResources: InstallResources{Table: &mapload.Table{}, Humans: humans}}
@@ -685,7 +685,7 @@ func TestAC1TheNoFlagPartyMatchesTodaysHeroLiterally(t *testing.T) {
 }
 
 // TestMissionPartyWithNoHumansCollectionCarriesTheRequestedArchetype covers
-// the exact reproduction path DIV-1389 traced the owner's game9248/game9249
+// the exact reproduction path traced for the owner's game9248/game9249
 // kit to: MissionParty(nil, nil, nil) reaches chargenProfile's "no base row
 // resolves" fallback (missionHumans returns an empty Collection for a nil
 // *mapload.Table), which used to always return Go's zero Profile — Fighter

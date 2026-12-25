@@ -313,7 +313,7 @@ func (w *World) fleeTestRadius(i int) int64 { return w.fleeSearchRadius(i) + w.g
 // fleeSearchRadius is the search radius of the withdrawal tests, the post's
 // block and the Teleport arm's list: mover byte +0x08 (AI-690, R2-ENGINE-1438,
 // R2-ENGINE-1440), held by an imported Mover or by the World's record, the
-// constructor's 5 otherwise (AI-692). DIV-347.
+// constructor's 5 otherwise (AI-692).
 func (w *World) fleeSearchRadius(i int) int64 {
 	e := &w.entities[i]
 	if m := w.motionFor(e.ID); m != nil {

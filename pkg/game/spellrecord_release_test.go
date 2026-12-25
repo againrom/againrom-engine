@@ -5,7 +5,7 @@ package game
 // installed main.txt labels, on either root. The expectations are the claims'
 // formulas applied to the installed columns here, not the simulation's own
 // projection. The original's record level reads 100 for a skill and Mind sum
-// below 30 (TEXT-097); the owner's popup states the cast instead (DIV-1882).
+// below 30 (TEXT-097); the owner's popup states the cast instead.
 // This is a release witness: it skips without AGAINROM_ASSETS.
 
 import (

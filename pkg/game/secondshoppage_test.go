@@ -239,7 +239,7 @@ func TestSecondShopPageTableHoldsFive(t *testing.T) {
 // and a merchant's item on the table on the shelf's back, under the room's
 // shop rules: a bought item takes the first cell ahead of the gold, a click
 // on the gold offers nothing, and an item offered for sale keeps the bag's
-// back (DIV-4090, DIV-4092).
+// back.
 func TestSecondShopPageGoldFollowsTheBag(t *testing.T) {
 	c := secondShopSample()
 	*c.heroBag() = nil
@@ -425,8 +425,7 @@ func TestReleaseSecondShopPlaqueAnchorsOnTheInstall(t *testing.T) {
 // TestSecondShopRoomsCarryTheOriginalsArt checks the shop rooms' data: the
 // pack strip, its arrows, the gold picture and backinv.bmp in every town;
 // the caption offsets of R2-ENGINE-4640 in every town and its category
-// layers, the subtree each category's region matches on the catalogue shots
-// (DIV-4091).
+// layers, the subtree each category's region matches on the catalogue shots.
 func TestSecondShopRoomsCarryTheOriginalsArt(t *testing.T) {
 	labelOffset := [4]town.Point{{0, 6}, {0, 4}, {0, 6}, {0, 6}}
 	valueOffset := [4]town.Point{{0, 1}, {0, -1}, {0, 1}, {0, 1}}

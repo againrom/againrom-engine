@@ -206,7 +206,7 @@ func TestReleaseBookTeleportSavedInTheCountdownRelocatesOnTheSameTick(t *testing
 		}
 	}
 	// U64 is 0 when the Spell was learned in the mission: its key is minted
-	// after the cast fields are written (DIV-3330).
+	// after the cast fields are written.
 	if fields["U54"] != 14 || fields["U58"] != 5 || fields["U6C"] != uint32(live-saved) ||
 		fields["U60"] != uint32(x) || fields["U61"] != uint32(y) || fields["U64"] != 0 && spell != 26 {
 		t.Fatalf("saved caster fields %v, Spell %d; want state 14, sub-phase 5, countdown %d, (%d,%d), Spell 26", fields, spell, live-saved, x, y)

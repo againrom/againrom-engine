@@ -70,8 +70,8 @@ func TestSackPickupRowsPostTheGoldRowFirst(t *testing.T) {
 
 // A pickup order onto a sack posts one line per carried Item it reached:
 // main.txt global string 85, one space and the name, and for an Item of two
-// ` (`, string 86, the count and string 87, `)` (ITEM-PICKTEXT-145,
-// DIV-1425); the gold line comes first.
+// ` (`, string 86, the count and string 87, `)` (ITEM-PICKTEXT-145);
+// the gold line comes first.
 func TestSackPickupRowsStateThePickedUpLine(t *testing.T) {
 	rows := pickupLineRows(t, nil, 500, []uint16{eqSwordCode, eqNoSlotCode, eqSwordCode})
 	want := announced(

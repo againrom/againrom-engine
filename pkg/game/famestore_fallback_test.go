@@ -44,7 +44,7 @@ func TestFameStartupDrawsFollowTheHallSource(t *testing.T) {
 		t.Fatalf("non-empty hall: %d draws, want 0", got)
 	}
 	// Start-up reads the profile's hall once the save seams name the profile,
-	// and builds the grids after its draws (DIV-2735).
+	// and builds the grids after its draws.
 	f := currentPoolFixtureFront(t, 91)
 	if got := drawsOf(f.hallLead()); got != 9 {
 		t.Fatalf("launch without a profile: %d draws, want 9", got)

@@ -14,7 +14,7 @@ import (
 // chosen, and each control requests the sound the second game's Inn
 // requests for its kind: the card the seat grid's helper.wav, Exit out.wav
 // at its press, About quest talk.wav at its release, Get none
-// (R2-ENGINE-3930, DIV-6243).
+// (R2-ENGINE-3930).
 func TestSessionInnControlsShowTheirPressAndSound(t *testing.T) {
 	c := visitCasesOf(67)[1]
 	c.mapB = func(t *testing.T) []byte {

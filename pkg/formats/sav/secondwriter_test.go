@@ -9,7 +9,7 @@ import (
 
 // secondCanonicalStore is a complete second-game state store in the form the
 // codec writes one: the first game's directories with an empty shortcut
-// array (DIV-4154), Fog and Projectiles only in a mission's store.
+// array, Fog and Projectiles only in a mission's store.
 func secondCanonicalStore(t *testing.T, world bool) []byte {
 	t.Helper()
 	var dirs []literalStateDirectory

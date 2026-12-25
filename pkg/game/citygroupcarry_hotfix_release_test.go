@@ -110,8 +110,8 @@ func TestReleaseCitySAVKeepsTheLoadedPlayerGroups(t *testing.T) {
 }
 
 // A town reached without a loaded town document writes a constructed group
-// for the hero and one more for each member who joined after (DIV-1411,
-// PARTY-039).
+// for the hero and one more for each member who joined after
+// (PARTY-039).
 func TestReleaseCitySAVWithoutALoadedTownWritesOneGroupPerJoiner(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	f := currentTown(t, nil, nil)

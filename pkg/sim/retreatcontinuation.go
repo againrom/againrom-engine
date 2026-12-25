@@ -48,7 +48,7 @@ func (w *World) retreatExecutorActive(i int) bool {
 	return w.executorActive(i, w.entities[i].Owner != 0)
 }
 
-// groupSleeps excludes the first game's owner-zero actors (DIV-351).
+// groupSleeps excludes the first game's owner-zero actors.
 func (w *World) groupSleeps(i int) bool {
 	return (w.game.activity == activityByMask || w.computerControlledUnit(w.entities[i])) && !w.executorActive(i, true)
 }

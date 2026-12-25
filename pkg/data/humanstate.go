@@ -164,7 +164,7 @@ func (h HumanState) ProjectionError() error {
 
 // FighterProjectionError guards the native fallback, whose item-derived
 // arithmetic cannot reconstruct an observed current or modifier second pair.
-// Source-backed projection uses ProjectionError instead (DIV-674, DIV-675).
+// Source-backed projection uses ProjectionError instead.
 func (h HumanState) FighterProjectionError() error {
 	if err := h.ProjectionError(); err != nil {
 		return err

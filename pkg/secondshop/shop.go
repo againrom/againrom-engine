@@ -283,7 +283,7 @@ const (
 
 // Candidates are the items category c admits from the tables
 // (R2-ENGINE-264). The magic kind's phase-two rows take one of two rows per
-// spell, chosen per fill by rnd (DIV-3042); a nil rnd takes the first.
+// spell, chosen per fill by rnd; a nil rnd takes the first.
 func (t Tables) Candidates(c Category, rnd Rand) []Item {
 	var out []Item
 	enchanted := c.Mask&bitEnchanted != 0

@@ -15,8 +15,8 @@ type VirtualCaster struct {
 }
 
 // VirtualCasters reads the caster records of the list after the Sacks, in file
-// order. A record of another class in that list has no reader and is left out
-// (DIV-4172). A no-world file and a first-game file hold none.
+// order. A record of another class in that list has no reader and is left out.
+// A no-world file and a first-game file hold none.
 func (f *File) VirtualCasters() ([]VirtualCaster, error) {
 	doc, present, err := f.exactDocument()
 	if err != nil || !present {

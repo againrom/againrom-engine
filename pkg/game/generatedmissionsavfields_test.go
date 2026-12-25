@@ -61,7 +61,7 @@ func TestReleaseGeneratedMissionSAVOriginalConstraints(t *testing.T) {
 				t.Fatal("generated mission document has no world half")
 			}
 
-			// DIV-1388: the party's own hero is excluded from the AI-start
+			// The party's own hero is excluded from the AI-start
 			// mover/order repairs below (savactorproject.go), so this subtest
 			// needs to tell the hero's own Human record apart from every
 			// other Human/Unit record the same repair still covers. The
@@ -125,7 +125,7 @@ func TestReleaseGeneratedMissionSAVOriginalConstraints(t *testing.T) {
 						t.Errorf("%s record mover mask=%#x, want %#x for domain %d", obj.Class, raw.Bytes[5], want, domain)
 					}
 					// SAV-1096: every AI-owned mission-start original carries
-					// 5,255 at +0x08/+0x09 and 0x80,0x80 at +0x84/+0x85. DIV-1388:
+					// 5,255 at +0x08/+0x09 and 0x80,0x80 at +0x84/+0x85, and
 					// the party's own hero carries zero at +0x09 and +0x84/+0x85
 					// instead, matching savactorproject.go's owner exclusion.
 					// +0x08 is the search radius every class is constructed
@@ -277,7 +277,7 @@ func TestReleaseGeneratedMissionSAVOriginalConstraints(t *testing.T) {
 			// zero construction default that lets a hostile actor fight
 			// early. The hero's order holds its own cell too: the mission
 			// start's Stand Ground walk stores the post word (AI-351,
-			// SAV-1220); its mover post stays 0,0 (DIV-1388).
+			// SAV-1220); its mover post stays 0,0.
 			for _, obj := range doc.Objects {
 				if obj.Class != "Human" && obj.Class != "Unit" {
 					continue

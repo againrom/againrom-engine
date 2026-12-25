@@ -25,8 +25,7 @@ const (
 	frameWindow frameKind = iota + 1
 	// frameTip is the room-tip window, lm.256 frames 9..17 (MENU-127).
 	frameTip
-	// framePanel is the engine's flat panel: a fill with a one-pixel border
-	// (DIV-2722).
+	// framePanel is the engine's flat panel: a fill with a one-pixel border.
 	framePanel
 	// frameOutline is the panel's one-pixel border alone.
 	frameOutline
@@ -81,7 +80,7 @@ var frameRows = [...]frameRow{
 
 // frameShadowTone is the shadow a frame casts where the destination holds
 // no picture yet, as on a menu panel composed apart from the scene behind
-// it (DIV-2725).
+// it.
 var frameShadowTone = color.RGBA{0, 0, 0, 96}
 
 // frameSpec is one frame: its kind, its rectangle and its art or colours.

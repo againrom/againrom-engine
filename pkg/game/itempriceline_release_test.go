@@ -48,7 +48,7 @@ func unpricedInfo(item sim.ItemInstance, f *FrontEnd, resolve weaponCastResolver
 // MagicItems row stores price -1 (DAT-DOC-021). Hovering its pack cell draws
 // its installed name alone. Each worn item and each item taken off into the
 // pack keeps a positive stored price and draws the same lines it draws at price
-// 0, none of them a price line (ITEM-PRICETAG-144, DIV-1461). After the hovers
+// 0, none of them a price line (ITEM-PRICETAG-144). After the hovers
 // the stored prices are unchanged, and the access item's T1C in a mission SAVE
 // is still -1.
 func TestReleaseItemInformationHasNoPriceLine(t *testing.T) {

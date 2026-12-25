@@ -48,7 +48,7 @@ func connectionWordsOf(t *TextTable, protocol string) ui.ConnectionWords {
 }
 
 // characterPage is the character list page's data: the engine's title, Ok
-// caption and last row, as the original's texts are not read (DIV-5193), and
+// caption and last row, as the original's texts are not read, and
 // the buttons' sfx.res members, one set in both games (MENU-554).
 func (f *FrontEnd) characterPage() ui.CharacterPage {
 	selector := f.textSelector()

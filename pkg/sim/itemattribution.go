@@ -161,7 +161,7 @@ func (w *World) processKillCredit(ti int) {
 	// (HERO-XPKILL-203, R2-ENGINE-1158). In the second game a non-mage is paid
 	// only with spell 0; a mage's kill with spell 0 names no skill, so the
 	// award refuses it, and the call still counts the victim's kind
-	// (R2-ENGINE-1157). A mage's spell with no row makes no call (DIV-4997).
+	// (R2-ENGINE-1157). A mage's spell with no row makes no call.
 	award := w.game.skillAward
 	mage := skillMage(w.entities[ci])
 	if !w.entities[ci].InLife(LifeNonNegative) || award.spellNeedsMage && !mage && target.KillCreditSpell != 0 {

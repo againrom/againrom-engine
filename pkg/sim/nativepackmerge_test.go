@@ -92,7 +92,7 @@ func TestNativeItemsWithDistinctObjectKeysJoinThePack(t *testing.T) {
 		t.Fatal("an enchanted item joined a plain one")
 	}
 	// The merge compares the code alone for kind, weight and equipment
-	// operands (DIV-747, DIV-754, DIV-762); a restored container keeps them
+	// operands; a restored container keeps them
 	// as saved.
 	for _, change := range []func(*ItemInstance){
 		func(i *ItemInstance) { i.Kind = a.Kind + 1 },

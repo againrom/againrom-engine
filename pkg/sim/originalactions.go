@@ -75,7 +75,7 @@ func (w *World) ImportOriginalActorActions(actions []OriginalActorAction) error 
 		}
 		if !e.Alive() && !e.HealthOnly() && livingOnlyState(state) {
 			// A body holds no order a living actor holds: the state is
-			// residue, dropped as the World constructor drops it (DIV-1433).
+			// residue, dropped as the World constructor drops it.
 			state = 0
 		}
 		if state != 0 {

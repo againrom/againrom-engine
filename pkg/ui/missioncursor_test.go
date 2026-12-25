@@ -76,7 +76,7 @@ func mcEntities() []MapEntity {
 	}
 }
 
-// AI-CURSOR-052, DIV-262, DIV-270
+// AI-CURSOR-052
 func TestMissionHoverCursorRunsTheDecodedCascadeAndIsFogGated(t *testing.T) {
 	a, v, _ := atOnMap(t)
 	_ = a

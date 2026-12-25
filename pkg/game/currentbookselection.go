@@ -80,7 +80,7 @@ func matchCurrentBookSelection(doc *sav.DocumentData, actions *currentActionData
 		selected := row.Current.AdmittedBookSpell
 		if key == 0 && int(selected) > sim.BookIDs {
 			// A selection past the book's slots has no Spell record to
-			// match; the World admits it by its spell table (DIV-4174).
+			// match; the World admits it by its spell table.
 			continue
 		}
 		if key != 0 && int(selected) <= len(refs) {

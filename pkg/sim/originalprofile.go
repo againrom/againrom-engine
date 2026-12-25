@@ -4,7 +4,7 @@ import "fmt"
 
 // CurrentProfileBasis records authority, not an original process pointer.
 // Retirement is persistent: a later native load never reinstates the old
-// source sheet from a construction-time roster cache (DIV-738).
+// source sheet from a construction-time roster cache.
 type CurrentProfileBasis uint8
 
 const (

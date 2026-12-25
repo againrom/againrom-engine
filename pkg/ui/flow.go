@@ -77,11 +77,11 @@ const (
 	// surface and its panel covers the whole of it, so a screen and a
 	// full-screen window draw the same picture there; this build's mission
 	// frame is 1024x768, so the two are not the same picture here and the
-	// choice had to be made (DIV-299).
+	// choice had to be made.
 	//
 	// It remembers the screen it was armed from (cover.back). This build has
 	// ONE production entry point, App.step's ScreenMap arm, which arms it
-	// with ScreenMap; DIV-298 records why, and the original's own gate
+	// with ScreenMap: the original's own gate
 	// (campaign+0x3dc == 1, TOWN-352's bit 0 alone) is the mission frame
 	// with nothing over it, so there is no town route to build. The back
 	// screen is a parameter rather than a constant because the close must
@@ -1301,7 +1301,7 @@ func (f *flow) goNoticeDest(dest NoticeDest, msg string, open MapOpener) {
 	case NoticeToTown:
 		// The map screen is torn down through the SAME leaveMap the other three
 		// arms use, and then the town is shown. The seam's own sentence is a
-		// status echo there, which the player's view does not show (DIV-2468).
+		// status echo there, which the player's view does not show.
 		//
 		// A FRONT END WITH NO TOWN LANDS ON THE MAP LIST holding the same
 		// sentence, rather than on a torn-down map screen. That is the arm

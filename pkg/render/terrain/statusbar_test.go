@@ -72,8 +72,7 @@ func TestStatusBarRectGeometry(t *testing.T) {
 // TestStatusBarsOfEveryInstalledWideClass pins the bars of each class wider
 // than one cell, its centre, TileSize and selection box as units.reg holds
 // them on both roots: the width and the health bar's place from the body's
-// anchor, the class centre's pixel on the anchor cell's centre, as DIV-1481
-// lists them. Mana stands 4 rows under health.
+// anchor, the class centre's pixel on the anchor cell's centre. Mana stands 4 rows under health.
 func TestStatusBarsOfEveryInstalledWideClass(t *testing.T) {
 	const col, row = 5, 5
 	anchor := image.Pt(col*32+16, row*32+16)

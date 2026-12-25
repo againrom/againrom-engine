@@ -24,7 +24,7 @@ type partyItemHome struct {
 
 // partyItemProfile is what the games differ in about those items, read by
 // every operation. bagUnits bounds the campaign's shared bag, its unit
-// counting the hero's bag and his table (DIV-3043); zero is a game with no
+// counting the hero's bag and his table; zero is a game with no
 // bag, whose members' packs are the whole home and where nothing crosses.
 type partyItemProfile struct {
 	bagUnits  int
@@ -241,7 +241,7 @@ func (h partyItemHome) arriveTown() error {
 }
 
 // takeLoadedPack empties the hero's pack of a loaded file's party: a town
-// LOAD reads the second game's hero bag into the campaign's bag (DIV-4153).
+// LOAD reads the second game's hero bag into the campaign's bag.
 // A hero's unit with no bag form stays in his pack, as at a town's arrival
 // (DIV-4191). A companion keeps his own pack, the file's Human Inventory, as
 // he keeps it at a town's arrival.

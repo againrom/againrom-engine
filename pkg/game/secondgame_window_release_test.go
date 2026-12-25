@@ -97,7 +97,7 @@ func TestReleaseSecondGameWindowStartsMissionTen(t *testing.T) {
 	app.Layout(1024, 768)
 	app.SetCutsceneAudio(nil)
 	if !app.PlayStartupCutscenes() || app.CutsceneName() != "logos/publisher.smk" {
-		t.Errorf("startup movie %q, want the publisher logo before the intro (R2-ENGINE-338, DIV-4098): %v", app.CutsceneName(), app.CutsceneError())
+		t.Errorf("startup movie %q, want the publisher logo before the intro (R2-ENGINE-338): %v", app.CutsceneName(), app.CutsceneError())
 	}
 	app.StopCutscene()
 	// The skip's drain tick, as after a player's skip.
@@ -253,7 +253,7 @@ func TestReleaseSecondGameMissionEntryAutosaveColdLoads(t *testing.T) {
 	cold, loaded := secondMissionCold(t, store.Dir, row.Name)
 	assertCurrentWorldEqual(t, f.live.world, cold.live.world, "mission entry")
 	// A LOAD of a mission turns the player's own minimap marks from the light
-	// blue of a new game to his map colour (R2-ENGINE-5673, DIV-4118).
+	// blue of a new game to his map colour (R2-ENGINE-5673).
 	entry := secondMinimapNow(t, f, app)
 	want := secondSaveSampleNow(t, f, app)
 	if entry == want.Minimap {
@@ -273,7 +273,7 @@ func TestReleaseSecondGameMissionEntryAutosaveColdLoads(t *testing.T) {
 
 // The Load list's Restart last mission row is the second game's mission-start
 // save: game9999.sav labelled patch.txt row 55, and choosing it loads that
-// file (R2-ENGINE-271, R2-ENGINE-438, R2-ENGINE-571; DIV-1282).
+// file (R2-ENGINE-271, R2-ENGINE-438, R2-ENGINE-571).
 func TestReleaseSecondGameMissionStartSaveIsTheRestartLastMissionRow(t *testing.T) {
 	f := secondGameFront(t)
 	dir := t.TempDir()

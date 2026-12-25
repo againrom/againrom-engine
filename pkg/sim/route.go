@@ -526,7 +526,7 @@ const (
 // thousand to the static 1x1 arm alone, and the search reads the mover's
 // footprint side and no other size (MOVE-TERM-003, MOVE-SPEED-011). The party's
 // own hired Catapult and Ballista, footprint 2, take the n x n arm with every
-// other unit larger than one cell. DIV-1570.
+// other unit larger than one cell.
 func (w *World) farBudgetFor(i int) budgetRule {
 	e := &w.entities[i]
 	switch {

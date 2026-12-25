@@ -54,7 +54,7 @@ func TestSAVStartViewIsTheHeroCellLessHalfTheView(t *testing.T) {
 	}
 }
 
-// MISSION-ROUTE-093, DIV-336: Cast is drawn from the empty-cell art and
+// MISSION-ROUTE-093: Cast is drawn from the empty-cell art and
 // answers no hover for a selection that cannot cast, and is live for one that
 // can.
 func TestCastCellIsEmptyForASelectionThatCannotCast(t *testing.T) {

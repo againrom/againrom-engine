@@ -57,7 +57,7 @@ type originalCityBinding struct {
 	returned           *SnapshotCityReturn
 	// setAside marks a character whose party member did not bind at a
 	// mission return: the identity join stays, and nothing reads its
-	// retained record (DIV-6690).
+	// retained record.
 	setAside bool
 }
 
@@ -338,7 +338,7 @@ type OriginalSaveResume struct {
 	GroundApplied       bool
 
 	// UnheldResults are the nonzero result slots, index and value, past
-	// the hundred the world holds; LOAD does not carry them (DIV-4170).
+	// the hundred the world holds; LOAD does not carry them.
 	UnheldResults [][2]int32
 
 	UnsupportedItemEffects int
@@ -792,7 +792,7 @@ func (f *FrontEnd) restoreOriginal(saved []byte, guest *guestMission) (open ui.M
 // originalSourceOf is saved decoded as the LOAD reads it.
 func (f *FrontEnd) originalSourceOf(saved []byte) (*originalSource, error) {
 	// A town file in the second game's records carries the engine's own
-	// document, which the LOAD reads (DIV-4304).
+	// document, which the LOAD reads.
 	saved, err := sav.EngineDocument(saved)
 	if err != nil {
 		return nil, damagedSave(err)
@@ -1102,12 +1102,12 @@ func OriginalSaveLabel(saved []byte, selector int) (string, error) {
 // WHAT CHANGED IS THAT THIS BUILD NOW WRITES ONE ITSELF: a SAV label this
 // build's own SAVE dialog produces is encoded through textinput.EncodeRune
 // under the selected install's own selector (playerMissionSave), the same
-// mechanism already used to draw every other installed string (DIV-019).
+// mechanism already used to draw every other installed string.
 // Decoding through textinput.DecodeByte — its exact inverse — is
 // therefore an EXACT, lossless read of what THIS BUILD wrote, not a guess.
 // For a label this build did not write (a genuinely original .sav, or a
 // stray byte a stray writer produced), the same decode is still only a
-// CHOSEN DEFAULT: the current install's own code page, on the same DIV-019
+// CHOSEN DEFAULT: the current install's own code page, on the same
 // convention every other piece of installed text already draws through,
 // rather than an invented fact about that file's own origin. A byte the
 // chosen page cannot represent — a control byte, or the one Windows-1251

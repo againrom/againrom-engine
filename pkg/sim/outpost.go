@@ -302,7 +302,7 @@ func (o Outpost) clone() Outpost {
 
 // AdoptLoadedOutposts gives every Outpost the state a load builds: no member
 // or template, group 0, reload 120 and a stopped countdown (R2-SESSION-503).
-// Owner and cell stay; the countdown a load leaves is Unknown (DIV-5185).
+// Owner and cell stay; the countdown a load leaves is Unknown.
 func (w *World) AdoptLoadedOutposts() {
 	if len(w.outposts) == 0 {
 		return
@@ -331,7 +331,7 @@ func (w *World) setOutpostCountdown(group uint32, countdown int32) {
 // (R2-ENGINE-1817): the countdown starts once no member stands below decay
 // stage 3, and from then counts down each pass; when the value before the
 // step is 0 or below and the Group lists no member, the members come back
-// (R2-ENGINE-1818). An Outpost with no member does nothing (DIV-5185).
+// (R2-ENGINE-1818). An Outpost with no member does nothing.
 func (w *World) outpostPass() {
 	if len(w.outposts) == 0 {
 		return
@@ -411,7 +411,7 @@ func (w *World) returnOutpostMembers(k int) {
 
 // rebuildUnderOwnID removes the member's body, takes its unit off the dead
 // list and keeps its id, around the Outpost at its radius, else on its start
-// cell at radius 0 (DIV-5184).
+// cell at radius 0.
 func rebuildUnderOwnID(w *World, o Outpost, m OutpostMember) (EntityID, cell, int32, bool) {
 	if i := indexOfEntity(w.entities, m.ID); i >= 0 {
 		if w.entities[i].Decay < decayDarkStage || !w.remove([]EntityID{m.ID}) {

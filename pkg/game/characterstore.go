@@ -88,8 +88,7 @@ type characterFile struct {
 }
 
 // newestFirst orders files by last write time, newest first, then by file
-// name. The original orders by CompareFileTime; its direction is Unknown
-// (DIV-5195).
+// name. The original orders by CompareFileTime, newest first.
 func newestFirst(a, b characterFile) int {
 	if c := b.Time.Compare(a.Time); c != 0 {
 		return c
@@ -120,14 +119,14 @@ var secondCharacterFiles = characterStoreRow{dir: "rom2", ext: ".a2c",
 		return id.Name, err
 	},
 	// The name is the identity pair's two numbers, as the original's; the
-	// pair is (1, at) in place of a counter reading (DIV-5242).
+	// pair is (1, at) in place of a counter reading.
 	fileName: func(at int) (string, bool) { return fmt.Sprintf("1%d.a2c", at), at <= lastCharacterName },
 	record:   secondCharacterRecord, read: secondStoredCharacter, lock: true, grades: true}
 
 // firstCharacterRecord is the AlCh file's four statistics over the loaded
 // document. A new file is the short form with flags 5, the name, the class
-// and sex bits, the statistics, the skill slot and the face (HERO-241,
-// DIV-5240). A rewrite with items is the long form: money, the counts, the worn entries
+// and sex bits, the statistics, the skill slot and the face (HERO-241).
+// A rewrite with items is the long form: money, the counts, the worn entries
 // and the archived hero over the loaded long form's other rows (HERO-247,
 // ITEM-281, PARTY-CARRY-005). A rewrite without them changes the name alone.
 func firstCharacterRecord(f *FrontEnd, c storedCharacter, _ int) ([]byte, error) {
@@ -201,7 +200,7 @@ func clanNumber(typed string) (string, *uint8) {
 // carried records and A +0x2f is the server's 4; every other section and
 // field is kept, but B takes the session's kill grades and E +8 the points of
 // a session that keeps a score (R2-SESSION-416, R2-SESSION-517,
-// R2-SESSION-671, DIV-5259). A new file is A
+// R2-SESSION-671). A new file is A
 // with the identity pair, the name, the start unit row of the chosen sex and
 // class, the figure's face, the chosen skill slot and +0x2f = 5, B and C
 // empty, D the generator's hero's worn records and E with the start money, the
@@ -584,7 +583,7 @@ func (f *FrontEnd) characterFiles(store CharacterStore) ui.CharacterFiles {
 		},
 		// A character row opens the game's multiplayer map choice within the
 		// character's level bounds, and the chosen map is entered with that
-		// character (DIV-5196, DIV-2369, DIV-5248).
+		// character (DIV-5196, DIV-2369).
 		Maps: func(character string) []ui.MapChoiceItem {
 			bounds := levelBounds{}
 			if c, err := f.readStoredCharacter(store, row, character); err == nil {

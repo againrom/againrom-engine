@@ -44,7 +44,7 @@ func EnterLocation(bank *ScenarioBank) {
 }
 
 // SetScenario is instant 35's SetVar: slot index takes value. An index
-// outside the bank writes nothing (DIV-2354).
+// outside the bank writes nothing.
 func SetScenario(bank *ScenarioBank, index int64, value int32) bool {
 	if index < 0 || index >= int64(len(bank)) {
 		return false
@@ -57,7 +57,7 @@ func SetScenario(bank *ScenarioBank, index int64, value int32) bool {
 // event it raises, 0 for none (R2-ENGINE-046): mode 1 stores 1 over 0 only;
 // mode 2 leaves 4 alone, else stores 3 and raises 253 when bit 2 was clear;
 // mode 4 stores 5 and raises 254; any other mode is stored as given. A slot
-// outside the bank writes nothing (DIV-2354).
+// outside the bank writes nothing.
 func WriteObjective(bank *ScenarioBank, n int64, mode int32) int32 {
 	index := int64(ObjectiveSlotBase) + n
 	if index < 0 || index >= int64(len(bank)) {

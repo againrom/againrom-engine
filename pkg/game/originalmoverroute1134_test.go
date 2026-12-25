@@ -77,7 +77,7 @@ func archiveMotionsForAudit(w *sim.World) map[uint16]sim.SavedActorMotion {
 // terminal.
 // Each gets a source binding and a saved motion, so this is the population
 // exportOriginalMoverRoutes writes back. A stage-1 dying actor keeps its
-// stored state and binds at LOAD (DIV-1003, SAV-DEADLOAD-126).
+// stored state and binds at LOAD (SAV-DEADLOAD-126).
 func archiveActorsForAudit(graph sav.SavedActorGraph) map[uint16]sav.ActorRecord {
 	out := make(map[uint16]sav.ActorRecord, len(graph.Actors))
 	for _, a := range graph.Actors {

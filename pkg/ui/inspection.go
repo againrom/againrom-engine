@@ -84,7 +84,7 @@ func (v *Viewer) SetUnitInspectionPictureSource(source func(uint32) *image.RGBA)
 }
 
 // Inspection returns the hovered subject, or the visible selected primary.
-// Hover switching and selected fallback are owner-directed (DIV-536), not an
+// Hover switching and selected fallback are owner-directed, not an
 // inference from AI-CURSOR-231's capability-mask decode.
 func (v *Viewer) Inspection() (InspectionSubject, bool) {
 	if ref, ok := v.hoverInspection(); ok {

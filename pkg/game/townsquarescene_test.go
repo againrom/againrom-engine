@@ -11,7 +11,7 @@ import (
 
 // The square scene answers the four doors in the row order Choose(i) takes
 // and the statue's menu from the five significant mask bytes, and nothing for
-// any other byte or a point off the mask (TOWN-161, DIV-861).
+// any other byte or a point off the mask (TOWN-161).
 func TestTownSquareSceneControlsFromTheMaskBytes(t *testing.T) {
 	f := shellFrontEnd()
 	f.TownSquareArt = resolved(exteriorTestArt(t), nil)

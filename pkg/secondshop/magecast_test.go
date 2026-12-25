@@ -16,7 +16,7 @@ func (d *recordedZeroDraws) Intn(n int) int {
 }
 
 // TestSecondShopMageWeightedCastTakesAHundredTimesThePrice pins the second
-// game's weighted cast budget (DIV-4329, SHOP-156): 100x price on a mage's
+// game's weighted cast budget (SHOP-156): 100x price on a mage's
 // item (powers 1..5 at price 10, base 50) and 10x on a fighter's (no power).
 func TestSecondShopMageWeightedCastTakesAHundredTimesThePrice(t *testing.T) {
 	spells := map[int][]int32{}

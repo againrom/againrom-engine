@@ -64,7 +64,7 @@ func statusBarWordColor(w uint16) color.RGBA {
 		uint8(uint32(w>>5&63) * 255 / 63), uint8(uint32(w&31) * 255 / 31), 255}
 }
 
-// StatusBarBlend uses TERR-225's RGB565 half words. DIV-2572
+// StatusBarBlend uses TERR-225's RGB565 half words.
 func StatusBarBlend(source, destination color.RGBA) color.RGBA {
 	s, d := statusBarWord(source), statusBarWord(destination)
 	return statusBarWordColor(((s >> 1) & 0x7bef) + ((d >> 1) & 0x7bef))

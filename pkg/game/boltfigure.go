@@ -10,7 +10,7 @@ import (
 // output is the stored 8-byte point list. Every arithmetic result is rounded
 // to binary64 at its own instruction: each product is wrapped in an explicit
 // float64 conversion, which forbids a fused multiply-add on any target. The
-// native entry control word is Unknown; binary64 nearest is used (DIV-2680).
+// program asks for 53-bit precision at startup, so binary64 nearest is used.
 // The length helper alone runs at its own fixed 64-bit precision.
 
 // The stored constants, by their published bits (MAGIC-282).
@@ -42,7 +42,7 @@ type boltPoint struct {
 
 // boltFigureRunLimit and boltWalkAttemptLimit bound the re-run and the walk.
 // No claim gives a bound; these are engine safety stops that the engine's
-// generator does not reach in practice (DIV-2682).
+// generator does not reach in practice.
 const (
 	boltFigureRunLimit   = 1024
 	boltWalkAttemptLimit = 1 << 16
@@ -70,7 +70,7 @@ func boltFigure(ax, ay, bx, by int32, tag uint8, rand func() int) []boltPoint {
 // control word, so every step is 64-bit-significand nearest arithmetic with a
 // binary64 store at a, b, q, h and p; the exponent of the frexp product is
 // rebuilt rather than multiplied. Only the later figure arithmetic inherits
-// the Unknown incoming word (DIV-2680).
+// the incoming 53-bit control word.
 func boltHypot(dx, dy float64) float64 {
 	adx, ady := math.Abs(dx), math.Abs(dy)
 	m := math.Max(adx, ady)

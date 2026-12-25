@@ -181,7 +181,7 @@ func secondThresholdLoad(t *testing.T, c secondMissionContent, b []byte) sim.Ent
 // of every file route takes them from the file (R2-ENGINE-1005): an
 // original's file with values holds them, and a file holding 0, as every
 // file this engine wrote before, keeps 0: such a creature never withdraws
-// (R2-ENGINE-1003, DIV-4699). Fails while SAVE writes 0 and LOAD ignores the
+// (R2-ENGINE-1003). Fails while SAVE writes 0 and LOAD ignores the
 // file.
 func TestSecondCreatureThresholdsFollowTheFile(t *testing.T) {
 	c := secondThresholdMission(secondBatRow)
@@ -227,7 +227,7 @@ func TestSecondCreatureThresholdsFollowTheFile(t *testing.T) {
 	}
 
 	// A file this engine wrote before the thresholds were written holds 0 in
-	// the engine block too: LOAD keeps that 0 (DIV-4699).
+	// the engine block too: LOAD keeps that 0.
 	engineDoc = engineSaveDocument(t, engine)
 	secondPlantCommandThresholds(t, &engineDoc, "U158", 0, 0)
 	encodedEngine, err := sav.EncodeDocumentData(engineDoc)

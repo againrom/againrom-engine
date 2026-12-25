@@ -434,7 +434,7 @@ func (v roomPageView) page(r *town.RoomSpec, page *screenart.Set, words ui.Words
 
 // campaignSeats are the campaign seats' inputs: each person's frame, and
 // the hired mark over a hire actor whose copied word has the high bit. No
-// hire actor is drawn while no seat is selected (R2-ENGINE-497, DIV-2964).
+// hire actor is drawn while no seat is selected (R2-ENGINE-497).
 func (v roomPageView) campaignSeats(r *town.RoomSpec, page *screenart.Set, list []innSeat, hires int) []roomSeatInput {
 	c := v.t.state()
 	var seats []roomSeatInput

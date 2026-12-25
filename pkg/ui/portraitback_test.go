@@ -19,7 +19,7 @@ func windowFace(block image.Rectangle, c color.RGBA) *image.RGBA {
 }
 
 // The pane's backdrop is cut at the speaker's own window and lies under the
-// speaker's picture (DIV-1485): a transparent face pixel shows the backdrop's
+// speaker's picture: a transparent face pixel shows the backdrop's
 // pixel at the same picture coordinate, an opaque one shows the face, and no
 // pixel outside the window changes.
 func TestThePortraitBackdropIsCutAtTheSpeakersWindow(t *testing.T) {

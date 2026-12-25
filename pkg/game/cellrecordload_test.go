@@ -12,8 +12,8 @@ import (
 )
 
 // cellRecordsAfterLoad names, by cell, the rows a LOAD drops as marked absent
-// (DIV-2885) and the Ground and Air keys it releases as a terminal corpse's
-// (DIV-2029), running both production decisions on copies.
+// (DIV-2885) and the Ground and Air keys it releases as a terminal corpse's,
+// running both production decisions on copies.
 func cellRecordsAfterLoad(doc *sav.DocumentData) (dropped map[uint16]bool, released map[uint16][2]bool, err error) {
 	if doc == nil || doc.World == nil {
 		return nil, nil, fmt.Errorf("cell records: the document has no world")

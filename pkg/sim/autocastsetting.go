@@ -17,8 +17,7 @@ const (
 	autoCastLevels                  = AutoCastMaximum
 
 	// DefaultAutoCast is the preference constructor's value: Average, Own
-	// (R2-ENGINE-345). A second-game Player without a stored setting reads it
-	// (DIV-3007).
+	// (R2-ENGINE-345). A second-game Player without a stored setting reads it.
 	DefaultAutoCast = AutoCastAverage | AutoCastOwn
 )
 
@@ -69,7 +68,7 @@ func (s AutoCastSetting) WithLevel(level AutoCastSetting) AutoCastSetting {
 // AutoCast returns the Player's setting. A Player without a stored setting
 // reads Off with the Own target bit in the first game (DIV-3006), so a level
 // chosen later keeps the constructor's target, and the constructor's
-// DefaultAutoCast in the second (DIV-3007). Off casts nothing by level.
+// DefaultAutoCast in the second. Off casts nothing by level.
 func (w *World) AutoCast(player uint32) AutoCastSetting {
 	if player < w.players() {
 		if s := w.autoCastSetting[player]; s.Level() != 0 {
@@ -147,7 +146,7 @@ type supportCastPolicy struct {
 	minimumMana  int32
 	requiresHeal bool
 	// freeHeal: the Heal arms ask no cost. A Heal the caster cannot pay for
-	// ends the attempt (AI-963, R2-ENGINE-2041, DIV-5719).
+	// ends the attempt (AI-963, R2-ENGINE-2041).
 	freeHeal bool
 	idleOnly bool
 	// pick: candidates are Heal's area list, and support past Heal goes to one
@@ -214,7 +213,7 @@ const (
 	shieldNone
 )
 
-// computerSupportSetting admits every non-hostile owner; DIV-4756 narrows it.
+// computerSupportSetting admits every non-hostile owner.
 const computerSupportSetting = AutoCastMinimum | AutoCastOwn | AutoCastAllies | AutoCastNeutral
 
 // computerSupportPolicy is the computer mage's support policy of both games;
@@ -522,7 +521,7 @@ func (w *World) supportAffinity(c, t *Entity, s AutoCastSetting) bool {
 // autoCastCandidates lists living or raisable, non-hostile actors the
 // automatic choice sees (autoChoiceSees) and the target bits admit, in entity order. The caster is always admitted
 // (R2-ENGINE-360). Range is the cast's own admission. healsHostile keeps hostiles
-// for a computer's Heal row that heals them, unless DIV-4756 refuses them.
+// for a computer's Heal row that heals them.
 func (w *World) autoCastCandidates(ci int, s AutoCastSetting, healsHostile bool) []int {
 	caster := w.entities[ci]
 	var sight autoChoiceSight

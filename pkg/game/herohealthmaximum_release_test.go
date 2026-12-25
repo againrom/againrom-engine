@@ -61,8 +61,8 @@ func heroExportedCharacter(t *testing.T, f *FrontEnd, party []mapload.PartyMembe
 // HERO-HP-005/HERO-GENERAL-091) as 0 for every engine-minted Human, beside a
 // nonzero six-slot SkillXP sum. currentActorSource now builds that aggregate
 // from the live SkillXP slots for a Human or Humanoid record with no source
-// basis yet, the same sum famestate.go's campaign score already uses
-// (DIV-1267). Checked for the Table-less recipe the owner kit uses
+// basis yet, the same sum famestate.go's campaign score already uses.
+// Checked for the Table-less recipe the owner kit uses
 // (MissionParty(nil, nil, nil)) and the ordinary production recipes a real
 // installed Table drives, fighter and mage. Reverting currentActorSource's
 // fix fails every case here; TestMissionPartyHealthMaximumComesFromTheDerivation
@@ -101,8 +101,7 @@ func TestReleaseGeneratedHeroAggregateExperienceMatchesItsSkillSlots(t *testing.
 // the maximum health fields of the exported hero record, for missions 10 and
 // 20 alike. It does not assert a literal number: Hero.Recompute's own value
 // for this fixture is asserted once, in
-// TestMissionPartyHealthMaximumComesFromTheDerivation, and DIV-1390 records
-// that number's own remaining gap against an original resave.
+// TestMissionPartyHealthMaximumComesFromTheDerivation.
 func TestReleaseGeneratedHeroHealthMaximumFollowsTheDerivation(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	for _, mission := range []int{10, 20} {
@@ -125,7 +124,7 @@ func TestReleaseGeneratedHeroHealthMaximumFollowsTheDerivation(t *testing.T) {
 }
 
 // TestReleaseHeroHealthMaximumGroundTruthResave is the aggregate-0 witness
-// the review's correction retargets it as (DIV-1390, closed): this file is
+// the review's correction retargets it as (closed): this file is
 // the original EN client's own resave, after play (gameversions/saves), of
 // the prior owner kit's game9250.sav -- byte-identical to what
 // MissionParty(nil, nil, nil) still generates in body 43/reaction 26/mind
@@ -171,6 +170,6 @@ func TestReleaseHeroHealthMaximumGroundTruthResave(t *testing.T) {
 		t.Fatalf("resave aggregate experience (U130) = %d, want 0 (this fixture is the zero-aggregate witness, not the corrected-writer case)", c.Experience)
 	}
 	if got := c.Stat(sav.StatHealthMax); got != 137 {
-		t.Fatalf("resave health maximum = %d, want 137 (the derive over aggregate 0, DIV-1390)", got)
+		t.Fatalf("resave health maximum = %d, want 137 (the derive over aggregate 0)", got)
 	}
 }

@@ -281,7 +281,7 @@ func TestStructureAttackTaggedIdentityAndReplacement(t *testing.T) {
 	}
 	Step(w, []Command{{Kind: KindMoveTo, Entity: 0, X: 1, Y: 1}})
 	// The charge already loaded on the structure resolves first: the move waits
-	// behind it (DIV-1563) and replaces the order once the cycle has ended.
+	// behind it and replaces the order once the cycle has ended.
 	if e := w.entities[0]; !e.HasAttackTarget || e.AttackTargetKind != AttackTargetStructure || !e.HasTarget {
 		t.Fatal("move discarded a loaded structure attack")
 	}

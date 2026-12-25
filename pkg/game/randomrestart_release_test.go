@@ -56,7 +56,7 @@ func dwellThenMission(t *testing.T, frames int) (uint32, []uint64) {
 	t.Helper()
 	f, a, tr, off := townFront(t, 7, true)
 	if f.randomService().Mode() != random.Original {
-		t.Skip("this game runs the default mode under the original switch (DIV-2748)")
+		t.Skip("this game runs the default mode under the original switch")
 	}
 	tr.hover(off, 41*time.Millisecond, frames)
 	shared := f.randomService().SharedState()

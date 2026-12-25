@@ -546,7 +546,7 @@ type Viewer struct {
 	ruinedStructureIDs map[uint32]bool
 
 	// structurePhase is TERR-STRUCT-102's per-drawable "this+0x70" phase,
-	// one entry per animated structure (DIV-1351); structureCount is the anim
+	// one entry per animated structure; structureCount is the anim
 	// counter they were last advanced at. freezeStructurePhases is the sole
 	// writer. They are presentation-only, carry no history across a fresh
 	// viewer, and are never hashed or persisted.
@@ -1025,7 +1025,7 @@ type Viewer struct {
 	// pixels for the lifted slot's own layer, and a hit test or hover popup
 	// reading the wrong mask would name a slot the drawn picture does not show
 	// there, or miss the layer the suppressed picture exposes underneath —
-	// the exact defect DIV-085 rules out for the ordinary figure, restated here
+	// the exact defect ruled out for the ordinary figure, restated here
 	// for the suppressed one.
 	dollSuppressOwner uint32
 	dollSuppressSlot  int
@@ -1056,7 +1056,7 @@ type Viewer struct {
 	dragImg      *ebiten.Image
 
 	// invDropRequest/invDropWorn/invDropX/invDropY are the ground drop's own
-	// one-shot request (1005 round 2, `ITEM-DROP-008`, `DIV-088`): a drag
+	// one-shot request (1005 round 2, `ITEM-DROP-008`): a drag
 	// released outside every inventory box, during a mission, on
 	// invDropRequest's own INDEX PLUS ONE encoding — invEquipRequest's own
 	// tilt, needed for the identical reason: a container element index of 0
@@ -1853,7 +1853,7 @@ func (v *Viewer) structurePlacements() []terrain.StructurePlacement {
 	if !sameStructures(out, places) {
 		v.structureScratch = out
 	}
-	// THE PER-STRUCTURE SIGHT GATE (TERR-STRUCT-102, DIV-1351): patches the
+	// THE PER-STRUCTURE SIGHT GATE (TERR-STRUCT-102): patches the
 	// entries AnimateStructureStates just selected with the shared live
 	// counter to each structure's own phase. It is a separate pass and
 	// not a parameter of the call above because AnimateStructureStates has
@@ -1868,7 +1868,7 @@ func (v *Viewer) structurePlacements() []terrain.StructurePlacement {
 
 // freezeStructurePhases gives each animated structure its own phase: one more
 // per count of the shared counter while its sight state is seen, unmoved while
-// it is explored or black (TERR-STRUCT-102, DIV-1351). A structure that comes
+// it is explored or black (TERR-STRUCT-102). A structure that comes
 // back into sight goes on from the phase it stopped at. One first met starts
 // at phase 0 (UNIT-700).
 //
@@ -2791,8 +2791,8 @@ type Input struct {
 func readInput() Input {
 	cx, cy := ebiten.CursorPosition()
 	_, wy := ebiten.Wheel()
-	// THE FOUR LETTER KEYS ARE GONE (docs/story/1001_1100/1028-command-panel contract B4;
-	// `DIV-233`): the camera keeps only the arrows, freeing A, D, W and S for
+	// THE FOUR LETTER KEYS ARE GONE (docs/story/1001_1100/1028-command-panel contract B4):
+	// the camera keeps only the arrows, freeing A, D, W and S for
 	// the command panel's own accelerators (Attack and Move: `A`, `S` and `D`
 	// go to the display switches, B5) and the panel's own key vocabulary
 	// generally. B4 restores what this removes — screen-edge panning,

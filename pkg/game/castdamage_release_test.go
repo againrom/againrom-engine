@@ -158,7 +158,7 @@ func TestReleaseCastDamageFollowsTheSpellRecord(t *testing.T) {
 
 	// A caster whose skill plus Mind is below 30 casts at power 0, and the
 	// spellbook popup states that cast's pair: every landed amount lies in it
-	// and both ends are reached (DIV-1882). Loss control: the original's record
+	// and both ends are reached. Loss control: the original's record
 	// level 100 states a top no cast reaches.
 	mind = 5
 	for _, id := range []uint16{1, 13} {

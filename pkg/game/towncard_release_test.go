@@ -55,8 +55,6 @@ func townCardBodyRegion(v ui.TownCharacterView) *image.RGBA {
 // occupies. bodyOnly is full's view composed with the corners left out
 // (townCardBodyRegion); a pixel is the card's own ink where bodyOnly differs
 // from plain, the card's unwritten background.
-//
-// DIV-328
 func checkCardNotOverpainted(t *testing.T, what string, full, bodyOnly, plain *image.RGBA, box image.Rectangle) {
 	t.Helper()
 	bad, first := 0, image.Point{}

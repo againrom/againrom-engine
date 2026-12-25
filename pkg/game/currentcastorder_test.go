@@ -222,7 +222,7 @@ func castOrderRecord(t *testing.T, doc sav.DocumentData, a *currentActionData, i
 
 // A SAV written while a book cast charges restores that cast in the original:
 // progress 2 selects action 0xd or 0xe from order byte +0x5c (AI-RETREAT-272),
-// 1 at a unit and 0 at a cell (DIV-1491). Cold LOAD then lands it unchanged.
+// 1 at a unit and 0 at a cell. Cold LOAD then lands it unchanged.
 func TestCurrentCastOrderCarriesItsUnitCastFlag(t *testing.T) {
 	for _, tc := range []struct {
 		name          string

@@ -170,7 +170,7 @@ const skillSlots = 6
 //   - THE FAR-SEARCH BUDGET'S OWNER TERM is read: a one-cell unit seated on
 //     SelfSlot takes the flat form and every other owner's one-cell unit the
 //     computed one, and a unit larger than one cell takes the n x n arm whoever
-//     owns it (farBudgetFor, DIV-1569, DIV-1570).
+//     owns it (farBudgetFor).
 //
 // A FELLED ENTITY KEEPS IT, exactly as it keeps its group: the dead stay on their
 // roster, so this is not residue of a state the unit has left and the constructor's
@@ -236,7 +236,7 @@ type Entity struct {
 	// derived from the attached records and never encoded.
 	speedSlowed bool
 	// itemSpeed is the item part of SpeedModifier the last native rearm
-	// stored (DIV-2760); itemSpeedSet says a rearm or a LOAD has stored it.
+	// stored; itemSpeedSet says a rearm or a LOAD has stored it.
 	// The ISP1 form and ActorValues.ItemSpeed carry both.
 	itemSpeed    int32
 	itemSpeedSet bool
@@ -390,8 +390,7 @@ type Entity struct {
 	// the death transition, and its health is floored at the ROM1 field's
 	// signed 16-bit range instead of minHP. DIV-4009.
 	Undying bool
-	// CheatKilled is the saved name of the pending fall marker (DIV-2077,
-	// DIV-037). A cheat kill, a script health write and a zero-health raise
+	// CheatKilled is the saved name of the pending fall marker (DIV-037). A cheat kill, a script health write and a zero-health raise
 	// wait at stage zero for the actor pass.
 	CheatKilled bool
 
@@ -780,7 +779,7 @@ type Entity struct {
 	// any word into the record, and refusing one here would make a world this
 	// package can produce a world it cannot read back. That includes 0, which a
 	// map may place a unit under and which this field cannot then tell apart
-	// from an unplaced entity (DIV-242).
+	// from an unplaced entity.
 	//
 	// It is uint16 because that is the field's width in the map record
 	// (alm.Unit.UnitID) and the key type of pkg/mapload's own table.
@@ -1992,7 +1991,7 @@ type World struct {
 
 	// A source session uses tick as its uint32 SubTick and keeps FullTick
 	// independently. Without this presence bit the historical native uint64
-	// clock and its scheduling policy remain in force (DIV-778).
+	// clock and its scheduling policy remain in force.
 	hasSessionClock bool
 	fullTick        uint32
 
@@ -2227,14 +2226,10 @@ type World struct {
 	savedPlayerTables []SavedPlayerTable
 
 	// 1132: the top-level SpellEffect-list graph no earlier story carries
-	// (savedspelleffect.go). DIV-938/DIV-939's own question — shared
-	// SpellEffect identity inside the graph — is about what the graph means,
-	// not whether it survives a decode, and stays open.
+	// (savedspelleffect.go).
 	savedSpellEffects []SavedSpellEffect
 
 	// 1133: the Projectiles state-store subtree (savedprojectile.go).
-	//
-	// DIV-944
 	savedProjectiles  SavedProjectiles
 	flightInputs      *FlightInputs
 	savedWorldEffects *SavedWorldEffects
@@ -2244,8 +2239,7 @@ type World struct {
 
 	// 1135: every Diary the file carries, bound to its owning Player or
 	// living actor (saveddiary.go). Same class and same reason again: STORY
-	// 1139 (Form85) gives it a wire position too (carriedresumebinary.go,
-	// DIV-956).
+	// 1139 (Form85) gives it a wire position too (carriedresumebinary.go).
 	savedDiaries []SavedDiary
 
 	diary diaryRuntime

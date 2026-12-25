@@ -106,7 +106,7 @@ func TestCheatKillGoldItemAndPickupUseOrdinaryState(t *testing.T) {
 	cheatCold(t, w)
 }
 
-// TestCheatKillStoresTheHealthWordOnlyUntilTheNextActorPass is DIV-2077's
+// TestCheatKillStoresTheHealthWordOnlyUntilTheNextActorPass is the
 // timing witness: in either game the cheat kill stores health -50 with no
 // fall, and the next actor pass falls the actor; a world saved between the
 // two keeps that state and falls on its next step after LOAD.

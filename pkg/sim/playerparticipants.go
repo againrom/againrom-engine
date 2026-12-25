@@ -239,7 +239,7 @@ func (w *World) HumanOwners() []uint32 {
 
 // syncHumanSlots rebuilds the human-owner set from the current Player
 // participant words. SelfSlot is always in the set, and an absent table or an
-// unlisted or ambiguous slot adds no other human owner (DIV-1569).
+// unlisted or ambiguous slot adds no other human owner.
 func (w *World) syncHumanSlots() {
 	offSelf := w.seatedAwayFromSelf()
 	for slot := uint32(1); slot < scriptprofile.MaxPlayers; slot++ {
@@ -276,7 +276,7 @@ func (w *World) syncHumanSlots() {
 }
 
 // MOVE-TERM-003, AI-ROUTE-045, ALM-140: test the complete control word.
-// A missing or ambiguous owner retains the legacy slot policy (DIV-1569).
+// A missing or ambiguous owner retains the legacy slot policy.
 func (w *World) slotControl(slot uint32) (owned, human bool) {
 	if slot == 0 {
 		return false, false

@@ -570,7 +570,7 @@ func TestSavedGroupNew1115DuplicateSlotKeepsExactIdentityAndWritesHandover(t *te
 	if len(groups) != 6 || groups[0].ID != 2 || groups[1].ID != 3 || groups[2].ID != 6 || len(groups[2].Members) != 0 || groups[3].ID != 4 || groups[4].ID != 5 || groups[5].ID != 7 || groups[5].ContainerID != 0 || !slices.Equal(newGroupMemberKeys1115(t, f.live.world, groups[5]), []uint32{newGroupA}) {
 		t.Fatal("ambiguous handover inferred Player identity or ran ordinary cleanup", groups)
 	}
-	// DIV-788 debt: no current Player holds Group 7, so it is written in the
+	// No current Player holds Group 7, so it is written in the
 	// first Player of its owner Slot.
 	current := groupDocumentSnapshot(t, f)
 	bindings := current.SavedDocument.GroupBindings

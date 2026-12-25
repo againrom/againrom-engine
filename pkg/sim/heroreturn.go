@@ -39,7 +39,7 @@ func (w *World) FillReturnedPools(id EntityID) bool {
 
 // returnCell is where a returning hero stands: the map start's own placement
 // from at (R2-ENGINE-1865), and with every cell of it taken the nearest free
-// one (DIV-5294).
+// one.
 func (w *World) returnCell(i int, at CellPoint) (int32, int32, bool) {
 	draw := func(top int32) int32 { return w.uniform(top + 1) }
 	admit := func(x, y int32) bool { return w.placeFree(i, x, y) }

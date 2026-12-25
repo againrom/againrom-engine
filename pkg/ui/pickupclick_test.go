@@ -67,7 +67,7 @@ func TestTheMapPickupCursorAppearsOverADistantSack(t *testing.T) {
 // THROUGH ROUND 3 IT RECEIVED NEITHER. MapGrab took no arguments at all, so the
 // far side answered "which character" for the inventory window's subject at
 // that subject's own cell -- which for a distant sack is a cell with no sack on
-// it, and the click was silent. `DIV-292` was the row and this is its close.
+// it, and the click was silent.
 func TestAClickUnderThePickupCursorReachesTheSeamWithTheUnitAndTheSacksCell(t *testing.T) {
 	a, v, seam, x, y := pcOnMap(t)
 	v.cursorX, v.cursorY, v.hasCursor = x, y, true

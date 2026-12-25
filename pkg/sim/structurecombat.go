@@ -11,8 +11,7 @@ const (
 	AttackTargetStructure
 )
 
-// physicalTarget is the owner-directed admission/lifetime policy (DIV-546,
-// DIV-547). UNIT-STRUCTORDER-062 proves the conditional pointer path, not all
+// physicalTarget is the owner-directed admission/lifetime policy (DIV-547). UNIT-STRUCTORDER-062 proves the conditional pointer path, not all
 // class admissions; UNIT-STRUCTSTOP-066 leaves destruction scheduling Unknown.
 func (s Structure) physicalTarget() bool {
 	return int16(s.Field42) > 0 && s.Width > 0 && s.Height > 0 && s.Attach&1 != 0

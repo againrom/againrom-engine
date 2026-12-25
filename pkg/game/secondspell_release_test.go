@@ -98,7 +98,7 @@ func TestReleaseSecondGameSpellTableLoads(t *testing.T) {
 
 // TestReleaseSecondGameMissionTenMageHealsHimselfNotTheHero: mission 10's
 // mage is neutral to the player, so his automatic Heal (row 24) passes over
-// the wounded hero beside him (DIV-4756); wounded himself, he heals himself
+// the wounded hero beside him; wounded himself, he heals himself
 // through the same cast, paying the row's mana cost.
 func TestReleaseSecondGameMissionTenMageHealsHimselfNotTheHero(t *testing.T) {
 	w, _, hero := secondSpellMission(t, 10)

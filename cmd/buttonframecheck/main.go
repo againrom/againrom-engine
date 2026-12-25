@@ -192,11 +192,8 @@ func checkShop(w io.Writer, src terrain.EntrySource) (bool, error) {
 
 // checkChargen segments interface/chrgen/buttonsarea.bmp's baked wells by
 // brightness. There is no per-button bitmap to correlate, so this reports the
-// segmentation rather than comparing it with a production rectangle; the
-// production placement it backs (pkg/ui/chargen_page.go detailedControlRegion)
-// is an authored reading of this report, recorded as such in DIV-156. The
-// fourth (topmost) well has no production control rectangle at all: the
-// picture is drawn unmodified over it and a click there does nothing.
+// segmentation rather than comparing it with a production rectangle. The
+// production rectangles are the generator description's (MENU-139).
 //
 // The threshold (40) is chosen from the picture, not from the three nav
 // actions this build already had: at 33 the topmost well's run is 19 rows,
