@@ -9,12 +9,15 @@ import (
 
 	"againrom/internal/firstgame"
 	"againrom/pkg/formats/alm"
+	"againrom/pkg/game"
 	"againrom/pkg/mapedit"
+	"againrom/pkg/words"
 )
 
 // -new with -out writes the new map to a new file: the constructor's bytes,
-// single-player, with its drop cell at the centre (DIV-3597). It prints what
-// the map reports; -new alone checks the same map without a file.
+// single-player, with its drop cell at the centre and a name in the install's
+// language (DIV-3597). It prints what the map reports; -new alone checks the
+// same map without a file.
 func TestReleaseNewWritesTheBlankMapAndPrintsItsReport(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	root := os.Getenv("AGAINROM_ASSETS")
@@ -36,9 +39,16 @@ func TestReleaseNewWritesTheBlankMapAndPrintsItsReport(t *testing.T) {
 	if err := want.SetDropCell(24, 32); err != nil {
 		t.Fatal(err)
 	}
+	name, err := want.TextField(alm.MapNameText).Encode(words.For(game.InspectInstall(root).Language).Text("editor.newmap.name"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := want.SetEncodedName(name); err != nil {
+		t.Fatal(err)
+	}
 	got, err := os.ReadFile(path)
 	if err != nil || !bytes.Equal(got, want.Bytes()) {
-		t.Fatalf("the file is not the constructor's bytes with the mode and the drop cell (%v)", err)
+		t.Fatalf("the file is not the constructor's bytes with the mode, the drop cell and the name (%v)", err)
 	}
 	for _, want := range []string{"mapedit: wrote ", "warning victory", "report: 0 errors, 1 warnings"} {
 		if !strings.Contains(out.String(), want) {

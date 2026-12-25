@@ -15,15 +15,15 @@ import (
 
 // preCreateRig is the installed pre-create page opened by the main menu's NEW
 // GAME, its tip panel closed, on a front end whose sound device records every
-// request. A request is named by its waveform: ok.wav and char.wav are decoded
-// from the install's sfx.res outside the production resolver.
+// request. A request is named by its waveform: ok.wav, char.wav and letter1.wav
+// are decoded from the install's sfx.res outside the production resolver.
 type preCreateRig struct {
 	t                    *testing.T
 	app                  *ui.App
 	c                    *ui.Chargen
 	rec                  *exteriorRecorder
 	opened               int
-	ok, char             audio.Sample
+	ok, char, letter     audio.Sample
 	okAt, heroAt, backAt image.Point
 	fieldAt              image.Point
 }
@@ -38,7 +38,7 @@ func newPreCreateRig(t *testing.T) *preCreateRig {
 	}
 	decode := func(member string) audio.Sample {
 		t.Helper()
-		raw, err := sounds.ReadFile("sfx/chrgen/" + member)
+		raw, err := sounds.ReadFile("sfx/" + member)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -48,9 +48,9 @@ func newPreCreateRig(t *testing.T) *preCreateRig {
 		}
 		return s
 	}
-	r := &preCreateRig{t: t, rec: &exteriorRecorder{}, ok: decode("ok.wav"), char: decode("char.wav")}
-	if reflect.DeepEqual(r.ok, r.char) {
-		t.Fatal("ok.wav and char.wav decode identical; the oracle cannot tell them apart")
+	r := &preCreateRig{t: t, rec: &exteriorRecorder{}, ok: decode("chrgen/ok.wav"), char: decode("chrgen/char.wav"), letter: decode("letter1.wav")}
+	if reflect.DeepEqual(r.ok, r.char) || reflect.DeepEqual(r.letter, r.ok) || reflect.DeepEqual(r.letter, r.char) {
+		t.Fatal("two of ok.wav, char.wav and letter1.wav decode identical; the oracle cannot tell them apart")
 	}
 	f.Sound = SoundOptions{Enabled: true, Volume: 0}
 	f.SoundPlayer, f.SoundBank = r.rec, OpenSounds(f.Archives.Root)
@@ -119,6 +119,8 @@ func (r *preCreateRig) requested() []string {
 			out = append(out, "ok.wav")
 		case reflect.DeepEqual(s, r.char):
 			out = append(out, "char.wav")
+		case reflect.DeepEqual(s, r.letter):
+			out = append(out, "letter1.wav")
 		default:
 			out = append(out, fmt.Sprintf("a sample of %d frames", len(s.PCM)))
 		}
@@ -208,9 +210,10 @@ func (r *preCreateRig) continues(route string, want ...string) {
 // nothing and send nothing. The hero double-click is the owner's second route
 // to the same transition (DIV-1507) and takes the same test. Each such route
 // leaves the page as it is, requests nothing beyond the hero's own first
-// press, and with a name typed afterwards the same route continues. The amulet
-// and Escape do not test the name, so an empty field never holds a player on
-// the page.
+// press, and with a name typed afterwards the same route continues. The first
+// key in the field requests letter1.wav, which then still plays (TEXT-391).
+// The amulet and Escape do not test the name, so an empty field never holds a
+// player on the page.
 func TestReleasePreCreateEmptyNameKeepsThePageThroughAppInput(t *testing.T) {
 	firstgame.SkipOnSecondGame(t)
 	routes := []struct {
@@ -231,10 +234,11 @@ func TestReleasePreCreateEmptyNameKeepsThePageThroughAppInput(t *testing.T) {
 			r := newPreCreateRig(t)
 			r.erase()
 			route.leave(r)
-			r.stays(route.name, route.prior...)
+			prior := append([]string{"letter1.wav"}, route.prior...)
+			r.stays(route.name, prior...)
 			r.typeName("Bob")
 			route.leave(r)
-			r.continues(route.name, append(slices.Clone(route.prior), route.extra...)...)
+			r.continues(route.name, append(prior, route.extra...)...)
 		})
 	}
 
@@ -245,17 +249,17 @@ func TestReleasePreCreateEmptyNameKeepsThePageThroughAppInput(t *testing.T) {
 		r.erase()
 		r.typeName("Bob")
 		r.click(r.okAt)
-		r.continues("OK press", "ok.wav")
+		r.continues("OK press", "letter1.wav", "ok.wav")
 		r.press(ui.ChargenControlBack)
 		if s := r.state(); s.Stage != ui.ChargenStagePreCreate || s.Name != "Bob" {
 			t.Fatalf("Back: the %s page with the field %q, want the pre-create page keeping Bob", s.Stage, s.Name)
 		}
 		r.erase()
 		r.press(ui.ChargenControlForward)
-		r.stays("Enter on OK after Back", "ok.wav")
+		r.stays("Enter on OK after Back", "letter1.wav", "ok.wav", "letter1.wav")
 		r.typeName("Al")
 		r.press(ui.ChargenControlForward)
-		r.continues("Enter on OK", "ok.wav", "ok.wav")
+		r.continues("Enter on OK", "letter1.wav", "ok.wav", "letter1.wav", "ok.wav")
 	})
 
 	for _, route := range []struct {

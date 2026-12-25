@@ -257,7 +257,7 @@ func TestCampaignGraphChromeOverCanvasEqualsWhole(t *testing.T) {
 	}
 	frame("first")
 	both(func(e *ui.MapEditor) {
-		pickGraphAdded(t, e, 12)
+		// Mission 12 is picked; a second click on it is a double click and leaves the graph.
 		if !e.FocusModField("landing") {
 			t.Fatal("no landing field")
 		}
@@ -272,6 +272,9 @@ func TestCampaignGraphChromeOverCanvasEqualsWhole(t *testing.T) {
 	})
 	frame("dropdown open")
 	view := a.PopupCanvasView()
+	if view.Empty() {
+		t.Fatal("the drop-down opened on a page without the graph")
+	}
 	mid := view.Min.Add(view.Size().Div(2))
 	for i := range 6 {
 		both(func(e *ui.MapEditor) {

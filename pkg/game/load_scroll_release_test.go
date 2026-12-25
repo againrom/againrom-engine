@@ -141,6 +141,17 @@ func releaseLoadScroll(t *testing.T, f *FrontEnd) {
 			t.Fatal(err)
 		}
 	}
+	// The oracle's pointer moves over the button too: that gives the button
+	// the focus and the list is lit only with the focus; the bar never takes
+	// it (R2-ENGINE-5966).
+	point := func(x, y int) {
+		t.Helper()
+		for _, p := range []image.Point{{8, 8}, {x, y}} {
+			if err := oracle.HeadlessPointer("hover", p.X, p.Y); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	// The drag maps the pointer row to (N-1)*(y-T-24)/(H-3*(W-4)) (MENU-119):
 	// rowFor is the first row reading pos, thumbAt the thumb's centre at pos.
 	span := bar.Dy() - 3*(bar.Dx()-4)
@@ -167,6 +178,7 @@ func releaseLoadScroll(t *testing.T, f *FrontEnd) {
 	pointer("move", x, rowFor(26))
 	capture("release-tail", "move", x, rowFor(26), 13, 7)
 	pointer("release", 324, 380)
+	point(324, 380)
 	capture("delete-release-tail", "release", 324, 380, 13, 7)
 	pointer("press", x, thumbAt(13))
 	if err := a.HeadlessFocus(false); err != nil {
@@ -178,6 +190,7 @@ func releaseLoadScroll(t *testing.T, f *FrontEnd) {
 	}
 	pointer("move", x, rowFor(26))
 	pointer("release", 200, 380)
+	point(200, 380)
 	capture("focus-cancelled", "release", 200, 380, 13, 7)
 	pointer("press", x, thumbAt(13))
 	key(a, "escape", 1)
@@ -185,11 +198,13 @@ func releaseLoadScroll(t *testing.T, f *FrontEnd) {
 	pointer("move", x, rowFor(26))
 	pointer("release", 200, 380)
 	key(oracle, "home", 1)
+	point(200, 380)
 	capture("reopened", "release", 200, 380, 0, 0)
 	pointer("press", x, thumbAt(0))
 	pointer("move", x, rowFor(13))
 	pointer("release", x, rowFor(13))
 	key(oracle, "down", 13)
+	point(200, 380)
 	capture("final-selected", "release", x, rowFor(13), 13, 4)
 	key(a, "enter", 1)
 	if len(loaded) != 1 || loaded[0] != "slot-13.sav" || len(prepared) != 0 || removed != 0 {

@@ -231,13 +231,9 @@ func TestReleaseMapEditorOwnerFrames(t *testing.T) {
 		t.Fatal(err)
 	}
 	shot(e, "mod-window-small", image.Rectangle{})
-	if err := modMapsOpen(t, e, 2); err != nil {
+	// The mod's two missions share one map; its page chooses between them.
+	if _, err := e.Document().Edits.(*mapInspectionEdits).SetWorkspaceField("package", ui.ModMapMissionsKey, "2"); err != nil {
 		t.Fatal(err)
-	}
-	if !e.ModWindowOpen() {
-		if err := e.NextModPage(); err != nil {
-			t.Fatal(err)
-		}
 	}
 	if !e.FocusModField("party.1.weapon") {
 		t.Fatal("missing member equipment")

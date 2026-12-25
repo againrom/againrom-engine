@@ -356,7 +356,8 @@ func TestReleaseSecondTownShopTableHoldsFive(t *testing.T) {
 	}
 	shopTap(t, app, shelf(stack), "press", "release")
 	places(ShopTablePlaces, 1, "a joining unit at capacity")
-	if got := c.shop.Table()[0].ShopItem.Count; got != 2 {
+	// The two offers stand before it (R2-ENGINE-6419).
+	if got := c.shop.Table()[2].ShopItem.Count; got != 2 {
 		t.Fatalf("the stackable place holds %d units after the joining unit", got)
 	}
 	secondShopWitness(t, app, "table-five")

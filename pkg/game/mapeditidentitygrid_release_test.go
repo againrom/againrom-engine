@@ -13,13 +13,18 @@ import (
 	"againrom/pkg/ui"
 )
 
-// cornerCell is the playable cell nearest the map area's top-left corner.
+// cornerCell is the playable cell nearest the map area's top-left corner that
+// the palette, which stands at the map's left side, leaves free.
 func cornerCell(e *ui.MapEditor, w, h int) image.Point {
 	room := e.MapRect().Inset(30)
+	palette, _ := e.PopupRect()
 	best, nearest := image.Point{}, -1
 	for y := 8; y < h-8; y++ {
 		for x := 8; x < w-8; x++ {
 			p := e.CellPoint(image.Pt(x, y))
+			if p.In(palette.Inset(-2)) {
+				continue
+			}
 			if d := p.X - room.Min.X + p.Y - room.Min.Y; p.In(room) && (nearest < 0 || d < nearest) {
 				best, nearest = image.Pt(x, y), d
 			}
