@@ -289,9 +289,17 @@ func (s *worldMapState) tick() bool {
 // routeSound alternates the description's two route sounds while the reveal
 // is short of the route's end: when the current slot's sound has no channel
 // the slot toggles and the other sound starts (R2-ENGINE-463).
+// A description with a lead tests the progress this paint reaches.
 func (s *worldMapState) routeSound() {
 	d := s.desc()
-	if d == nil || d.Sounds == nil || s.play == nil || s.shown >= len(s.route) {
+	if d == nil || d.Sounds == nil || s.play == nil {
+		return
+	}
+	progress := s.shown
+	if d.RevealLead > 0 {
+		progress += worldMapRouteReveal + d.RevealLead
+	}
+	if progress >= len(s.route) {
 		return
 	}
 	if v := s.voices[s.slot]; v != nil && v.Playing() {

@@ -180,7 +180,8 @@ func (w *World) teleportReady(i int) bool {
 
 // teleportEscape is the second game's computer flee and back-off by spell: a
 // unit with Teleport in its book and mana for it casts the spell at the cell
-// reach cells from the hostiles' mean point, away from the unit (R2-ENGINE-1418, R2-ENGINE-2178).
+// reach cells from itself, away from the hostiles' mean point
+// (R2-ENGINE-1418, R2-ENGINE-2178).
 // It reports true when the unit holds the cast, begun now or already winding
 // up; false leaves the unit to the three-cell walk. A flee needs a living
 // hostile in the list; a back-off does not, and a reach of 0 casts at the

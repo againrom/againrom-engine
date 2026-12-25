@@ -432,7 +432,7 @@ func (w *World) landAreaAimed(aim areaAim, rule SpellRule, power uint16, caster 
 	// id 19 gave Wall of Fire a 25-cell diamond.
 	e.Cells = w.cloudPaintCells(rule, x, y, e.Direction, int32(rule.Radius))
 	w.resolveLayerConflicts(&e)
-	w.scorchCells(rule.arm(), e.Cells)
+	w.scorchCells(e, rule, e.Cells)
 	return w.addAreaEffect(e)
 }
 
@@ -707,7 +707,8 @@ func (w *World) cloudPaintCells(rule SpellRule, x, y int32, dir uint8, radius in
 	return w.skipBlockedStructures(cells)
 }
 
-// blastHasPositiveSpread gates blast conflict removal and scorch (MAGIC-490, R2-ENGINE-2231).
+// blastHasPositiveSpread gates blast conflict removal (MAGIC-490,
+// R2-ENGINE-2231) and the scorch of a blast and of a lasting area.
 func (w *World) blastHasPositiveSpread(e cellEffect, rule SpellRule) bool {
 	if e.Current != nil {
 		p := &e.Current.Payload
@@ -894,8 +895,8 @@ func (w *World) applyAreaCells(e cellEffect, rule SpellRule, cells []uint16) {
 		}
 	}
 	attaches := kept.kind != EffectNone
-	if !attaches && (e.Mode != areaModeBlast || w.blastHasPositiveSpread(e, rule)) {
-		w.scorchCells(rule.arm(), cells)
+	if !attaches {
+		w.scorchCells(e, rule, cells)
 	}
 	power := areaPowerWord(e.Power)
 	if e.DamageMin != 0 || e.DamageMax != 0 {

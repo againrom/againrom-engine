@@ -144,8 +144,8 @@ func (w *World) raiseCorpse(ci, ti int, minted bool) (consumed bool, raised Enti
 		creation = w.poolCreation(creation)
 	}
 	if creation.reuse != 0 && creation.reuse == corpse.ID {
-		// The pool returned the consumed corpse itself (R2-ENGINE-781); a reuse of 0
-		// is no pooled unit, the id is minted.
+		// The corpse was itself a unit of the reuse list, which the init rewrote
+		// before the copies (R2-ENGINE-781); a reuse of 0 is no pooled unit.
 		ghost = initialised
 	}
 	c, _ := w.raiseTemplate(corpse)

@@ -24,7 +24,8 @@ type actorCreationProfile struct {
 	// guards: the new Group then takes the guard setter at programme 1
 	// (rowGuardSetter); otherwise it keeps its order-none issue.
 	guards bool
-	// pooled: the creature first takes the dead pool's unit (poolCreation).
+	// pooled: the creature first takes a finished unit of the reuse list
+	// (poolCreation) and stands on that list itself.
 	pooled bool
 	// reuse is the taken unit's id, which the creature keeps; 0 mints the
 	// next id.
@@ -163,6 +164,9 @@ func (w *World) createActor(template Entity, pack []ItemStack, worn [EquipSlots]
 		level = p.level
 	}
 	n.setInnLevel(id, level)
+	if p.pooled {
+		n.joinReuseList(id)
+	}
 	*w = n
 	return id, nil
 }

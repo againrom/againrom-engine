@@ -125,13 +125,12 @@ func loadedPlayerTable(s Snapshot, w *sim.World, local bool, slot uint32, nth ui
 }
 
 // secondKillRecord is the one reading of a Player's Diary a SAVE writes
-// from: the grade block, each byte capped by the Diary's count, and
-// the owner's +0xa48 count, one per counted kill with no cap
-// (R2-ENGINE-772). A victim whose class word, the Units row's type id, lies
-// in 0x21..0x3f goes to +0xa4c, not +0xa48, so its row adds a grade byte and
-// no kill to the count. A row's kills are the larger of its capped count and
-// the fall of its remainder, which an original's file holds in the same
-// pair.
+// from: the grade block, each byte capped by the Diary's count, and the kills
+// its rows show, at most 1024 a row (R2-ENGINE-772). A victim whose class
+// word, the Units row's type id, lies in 0x21..0x3f goes to +0xa4c, not
+// +0xa48, so its row adds a grade byte and no kill to the count. A row's kills
+// are the larger of its capped count and the fall of its remainder, which an
+// original's file holds in the same pair.
 func secondKillRecord(player *sav.DocumentRecordData, table *mapload.Table) ([]byte, uint32, error) {
 	rec := playerDiaryRecord(player)
 	if rec == nil || table == nil || table.Units == nil {

@@ -28,6 +28,7 @@ func diaryKillRun(t *testing.T, second bool, n int) (*World, EntityID) {
 
 // The second game's count caps at 14 and its grade is half the count, 7 at
 // the cap (R2-ENGINE-1269, R2-ENGINE-1272); the first game's cap stays 17.
+// The Player's own count of kills has no cap (R2-ENGINE-772).
 func TestSecondGameKillCountCapsAtFourteenAndGradesSeven(t *testing.T) {
 	for _, tc := range []struct {
 		second       bool
@@ -45,6 +46,9 @@ func TestSecondGameKillCountCapsAtFourteenAndGradesSeven(t *testing.T) {
 		d, ok := w.playerDiary()
 		if !ok || len(d.Entries) != 1 || d.Entries[0].Count != tc.count || d.Entries[0].Remaining != tc.wantRem {
 			t.Fatalf("second=%v kills %d: diary %+v, want count %d remaining %d", tc.second, tc.kills, d, tc.count, tc.wantRem)
+		}
+		if got := w.PlayerTally(SelfSlot).Monsters; got != uint32(tc.kills) {
+			t.Fatalf("second=%v kills %d: the Player holds %d", tc.second, tc.kills, got)
 		}
 		if got := w.knowledgeLevelOf(witness); got != int(tc.level) {
 			t.Fatalf("second=%v kills %d: grade %d, want %d", tc.second, tc.kills, got, tc.level)

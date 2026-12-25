@@ -569,8 +569,8 @@ var secondFormHolders = []savedFormHolder{
 	// R2-ENGINE-410, R2-ENGINE-5224: the bag's insert index.
 	{class: "Human", field: "Inventory1C", site: holderPresentValue, value: secondBagIndex},
 	{class: "Unit", field: "Inventory1C", site: holderPresentValue, value: secondBagIndex},
-	// R2-ENGINE-772: a kill adds 1 to the owner's +0xa48 and to the victim's
-	// grade byte, so +0xa48 is the grade block's sum (DIV-4305).
+	// R2-ENGINE-772: a kill adds 1 to the owner's +0xa48 with no cap, also
+	// where the victim's grade byte has reached its end.
 	{class: "Player", field: "F48", site: holderValue, value: secondPlayerKills},
 	// The first Player's raw 8 at +0x10 is the loaded file's, else zero
 	// (DIV-4305).
@@ -883,21 +883,23 @@ func localPlayerRecord(r *sav.DocumentRecordData) bool {
 	return err == nil && v == 0
 }
 
-// secondPlayerKills is the local Player's +0xa48: every counted kill of a
-// victim outside class 0x21..0x3f adds 1 to it with no cap, while the
-// victim's grade byte rises only below 14 (R2-ENGINE-772). It is the kill
-// count of the record the grade block comes from. In the 26 original files
-// read it equals the sum of that block. Any other Player holds the
-// constructor's 0.
+// secondPlayerKills is the local Player's +0xa48: the tally's count, which his
+// record holds (R2-ENGINE-772). An older save has no such count in this game:
+// its Diary and the loaded file's total show the least it can be. Any other
+// Player holds the constructor's 0.
 func secondPlayerKills(h *formHolding, i int) (uint32, bool) {
 	if !localPlayerRecord(&h.doc.Objects[i]) {
 		return 0, true
+	}
+	held, err := savedStructureValue(&h.doc.Objects[i], "F48")
+	if err != nil {
+		return 0, false
 	}
 	_, kills, err := secondKillRecord(&h.doc.Objects[i], h.table)
 	if kept := h.keptRecords(); kept != nil && kept.Kills != nil && h.table != nil && h.table.Units != nil {
 		kills += kept.Kills.Total - kept.Kills.counted(h.table)
 	}
-	return kills, err == nil
+	return max(held, kills), err == nil
 }
 
 // secondPlayerRaw is the local Player's raw 8 at +0x10, which no current state

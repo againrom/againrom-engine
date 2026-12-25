@@ -224,8 +224,8 @@ func (s *Shop) toBag(bag *[]sim.ItemInstance, items []ShopItem, at ...sim.PackIn
 }
 
 // undo ends the deal (R2-ENGINE-266): the offered units return to the bag,
-// a new stack at its insert index at, the shop's items go to their category
-// by placement.
+// a new stack at its insert index at, the shop's items go to the shelf each
+// was taken from.
 func (s *Shop) undo(bag *[]sim.ItemInstance, at ...sim.PackIndex) {
 	s.toBag(bag, s.clearTable(s.rules()), at...)
 }

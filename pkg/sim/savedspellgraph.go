@@ -206,7 +206,10 @@ func (w *World) paintSavedArea(i int) {
 		binary.LittleEndian.PutUint32(c.Payload[20+4*d.Layer:], d.Identity)
 		w.recomputeSavedCell(key)
 	}
-	w.scorchCells(w.spellArm(d.Spell), e.Cells)
+	if v.AE44 != nil {
+		e.Current = &CurrentAreaPayload{Payload: *v.AE44}
+	}
+	w.scorchCells(e, rule, e.Cells)
 	if areaArmBlocks(w.spellArm(d.Spell)) {
 		w.setWallCells(d.Cells, true)
 	}

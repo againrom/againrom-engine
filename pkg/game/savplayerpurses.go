@@ -194,7 +194,7 @@ func projectSavedPlayerPurses(state *SnapshotSAVDocument, world *sim.World) erro
 		if err := savedActorSetValue(&record, "Money", world.Purse(row.Slot)); err != nil {
 			return err
 		}
-		if err := writePlayerTally(&record, world, world.PlayerTally(row.Slot)); err != nil {
+		if err := writePlayerTally(&record, world.PlayerTally(row.Slot)); err != nil {
 			return err
 		}
 		updates = append(updates, update{index: object, record: record})

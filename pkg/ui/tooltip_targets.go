@@ -356,6 +356,11 @@ func shopTooltip(v ShopScreenView, w Words, p image.Point) tooltipTarget {
 		return shopHoverTip(v).Target(lines, v.Font, 0)
 	}
 	c, ok := shopScreenControlAt(v, p)
+	for i, r := range v.layout().ShelfClosed {
+		if !ok && p.In(r) {
+			c, ok = ShopControl{Kind: ShopControlShelfPick, Index: i}, true
+		}
+	}
 	if !ok {
 		// Beside its cells and arrows a strip has its empty cell's caption
 		// (R2-ENGINE-6083).

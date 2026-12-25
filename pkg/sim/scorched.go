@@ -13,8 +13,10 @@ const scorchedSpanLen = 4
 // collision, damage, or the RNG stream.
 func (w *World) ScorchedCells() []uint16 { return slices.Clone(w.scorchedCells) }
 
-func (w *World) scorchCells(spell uint16, cells []uint16) {
-	if !areaRow(spell).scorches {
+// scorchCells marks cells for the blast or lasting area e of rule, whose
+// damage must have a spread above 0 (SAV-1838, R2-ENGINE-793).
+func (w *World) scorchCells(e cellEffect, rule SpellRule, cells []uint16) {
+	if !areaRow(rule.arm()).scorches || !w.blastHasPositiveSpread(e, rule) {
 		return
 	}
 	for _, key := range cells {

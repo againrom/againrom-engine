@@ -258,7 +258,7 @@ func (a *App) stepMedia(in appInput, now time.Time) {
 				a.media.at = now
 			} else {
 				// A table with CreditsCatchUp takes every step the elapsed
-				// time holds and keeps the remainder (R2-ENGINE-565).
+				// time holds and keeps the remainder.
 				n = int(now.Sub(a.media.at) / creditsStepGap)
 				a.media.at = a.media.at.Add(time.Duration(n) * creditsStepGap)
 			}

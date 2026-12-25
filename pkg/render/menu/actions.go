@@ -41,9 +41,9 @@ type Button struct {
 // EscapeStays makes Escape on the menu do nothing instead of ending the
 // program.
 // CaptionAfterMove shows no button under a resting pointer after a return to
-// the menu until the pointer moves. CreditsCatchUp makes the credits roll
-// take every one-pixel step the elapsed time holds, so it rises one pixel per
-// 23 ms whatever the tick rate (R2-ENGINE-565).
+// the menu until the pointer moves (R2-ENGINE-565). CreditsCatchUp makes the
+// credits roll take every one-pixel step the elapsed time holds, so it rises
+// one pixel per 23 ms (R2-ENGINE-6062) whatever the tick rate, our own rule.
 type Actions struct {
 	Buttons          [ButtonCount]Button
 	EscapeStays      bool

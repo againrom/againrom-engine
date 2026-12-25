@@ -238,11 +238,12 @@ func TestReleaseSecondCampaignCheatCommands(t *testing.T) {
 	secondCheatWantNothing(t, f, secondCheatLines(t, f, a, secondUnlock+"d"), hash, "an unlocked Player's unlock line")
 	secondCheatWantNothing(t, f, secondCheatLines(t, f, a, "#Chicken"), hash, "another game's unlock line")
 
-	// #create (R2-ENGINE-299): gold ignores case; an item by name; a refusal.
+	// #create (R2-ENGINE-299): gold ignores case; more blanks between the words
+	// change nothing (R2-ENGINE-295); an item by name; a refusal.
 	// Each grant states the received line before the reply, as in the first
 	// game (DIV-3766, DIV-3767).
 	gw := mw.view.Words()
-	created := secondCheatLines(t, f, a, "#create 250 gOLD")
+	created := secondCheatLines(t, f, a, "#create   250 gOLD")
 	if len(created) == 0 || created[0].Text != grantGoldLine(&gw, 250) || created[0].Text != releaseRootText(mw, "Received ", "Получено: ")+"250 "+gw.PickedUpGoldUnit {
 		t.Fatalf("#create 250 gOLD lines %+v, want the received gold line first", created)
 	}

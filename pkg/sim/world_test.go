@@ -102,8 +102,8 @@ func init() {
 	// The burst picture's phase count is install-derived input, set once per world.
 	worldMethods = append(worldMethods, "SetBurstPhases", "WindUpElapsed", "CastWindUp")
 	// The dead list order: the SAV writer reads it and the SAV import loads it.
-	worldMethods = append(worldMethods, "DeadList", "LoadDeadList")
-	worldWriters = append(worldWriters, "LoadDeadList")
+	worldMethods = append(worldMethods, "DeadList", "LoadDeadList", "ReuseList", "RestoreReuseList")
+	worldWriters = append(worldWriters, "LoadDeadList", "RestoreReuseList")
 	worldMethods = append(worldMethods, "WornWeight", "WornWeaponArm", "ContainerWeight")
 	worldMethods = append(worldMethods, "ReleaseCast", "ReleaseAreaBurst", "ProjectilePoint")
 	worldWriters = append(worldWriters, "ReleaseCast", "ReleaseAreaBurst")
@@ -198,7 +198,7 @@ func init() {
 	worldMethods = append(worldMethods, "FillReturnedPools", "CopyCarriedInputs", "ConstructSessionHead", "ConstructActorDiaries", "TakesDiary")
 	worldWriters = append(worldWriters, "FillReturnedPools", "CopyCarriedInputs", "ConstructSessionHead", "ConstructActorDiaries")
 	// The kill and death counts a saved Player holds.
-	worldMethods = append(worldMethods, "PlayerTally", "SetPlayerTally", "TalliesMonsters")
+	worldMethods = append(worldMethods, "PlayerTally", "SetPlayerTally")
 	worldWriters = append(worldWriters, "SetPlayerTally")
 	worldMethods = append(worldMethods, "StartDiary", "DiaryCounts", "PlayerDiaryEntries", "KnowledgeLevelFor")
 	worldWriters = append(worldWriters, "StartDiary")

@@ -307,6 +307,9 @@ func worldCarrierSet() []worldCarrier {
 		{home: "World kept bodies of dead actors (sim.DeadBody), once their terminal rows and identities are restored",
 			decode: map[carrierRecord]func(carrierDecode) error{
 				identityRecord: func(c carrierDecode) error { return restoreDeadBodies(c.ms, c.actions, c.table) }}},
+		{home: "World reuse list of raised and summoned units (sim.World.ReuseList), in the ids of the writer",
+			decode: map[carrierRecord]func(carrierDecode) error{
+				identityRecord: func(c carrierDecode) error { return c.ms.World.RestoreReuseList(c.actions.ReuseList) }}},
 		{home: "World terminal actors and their held state (CurrentTerminalActor.held)",
 			decode: map[carrierRecord]func(carrierDecode) error{terminalRecord: importCurrentTerminalActors}},
 		{home: "World actor actions, with the order words U40 and U5C the loaded record keeps for a body no entity holds",

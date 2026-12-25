@@ -32,8 +32,12 @@ type chatAdapter struct {
 	// unlockGate, when set, is the prefix a locked Player's line may only
 	// unlock with; the unlock runs no command (R2-ENGINE-297).
 	unlockGate string
-	keys       map[byte]chatKey
-	help       []string
+	// trimsBlanks: the blanks after each token the parser takes off a command
+	// line go with it (R2-ENGINE-295); those behind a count stay
+	// (R2-ENGINE-6760).
+	trimsBlanks bool
+	keys        map[byte]chatKey
+	help        []string
 	// statistics is what the game's unit statistics add.
 	statistics chatStatistics
 	// echo prints the debug letters' state lines.
@@ -122,11 +126,19 @@ var secondChat = chatAdapter{
 		{text: "#victory", effect: chatVictory},
 		{text: "#event ", effect: chatEventMessage},
 	},
-	hostOutsideCampaign: true, unlockGate: secondUnlock,
+	hostOutsideCampaign: true, unlockGate: secondUnlock, trimsBlanks: true,
 	keys:      map[byte]chatKey{'D': chatKeyTurnTrace, 'T': chatKeyScriptTrace, 'Q': chatKeySafeMode, 'H': chatKeyHelp, 'I': chatKeyLastTurn, 'U': chatKeyUnits},
 	help:      []string{"<Alt-h> This help", "<Alt-q> Safe mode on/off", "<Alt-t> Script tracing on/off", "<Alt-i> Last turn full info", "<Alt-d> Turn timings debug", "<Alt-u> XP statistics"},
 	replyTime: 5 * time.Second, letterTime: 10 * time.Second, timeUnit: time.Microsecond, statistics: chatStatistics{recordless: secondRecordlessXP, oneBlank: true},
 	launchLine: secondUnlock, unlockOnLoad: true,
+}
+
+// after is what stands behind the first n bytes of a command line or argument.
+func (g *chatAdapter) after(s string, n int) string {
+	if s = s[n:]; g.trimsBlanks {
+		s = strings.TrimLeft(s, " \t\r\n")
+	}
+	return s
 }
 
 // admit is the one admission of a command line, read from the adapter's

@@ -284,10 +284,12 @@ func (t *townScreen) dressShop(v *ui.ShopScreenView) {
 	v.BuyDebit = d.RoomButtons != nil && d.RoomButtons.BuyDebit
 	racks := t.shopRacks()
 	for k := range l.ShelfPick {
-		l.ShelfPick[k] = image.Rectangle{}
+		l.ShelfPick[k], l.ShelfClosed[k] = image.Rectangle{}, image.Rectangle{}
 		b := shopButton(r, fmt.Sprintf("shelf/%d", k))
 		if b != nil && racks[k].stocked {
 			l.ShelfPick[k] = b.Rect.Rectangle()
+		} else if b != nil {
+			l.ShelfClosed[k] = b.Rect.Rectangle()
 		}
 		if b != nil && b.Caption != nil {
 			l.ShelfCaption[k] = *b.Caption

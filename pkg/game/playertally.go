@@ -17,13 +17,10 @@ func savedPlayerTally(r *sav.DocumentRecordData) (t sim.PlayerTally, err error) 
 	return t, nil
 }
 
-// writePlayerTally writes t over r. A game whose Diary states the monster
-// count keeps r's F48 for that writer; w is nil for a town document.
-func writePlayerTally(r *sav.DocumentRecordData, w *sim.World, t sim.PlayerTally) error {
-	if w == nil || w.TalliesMonsters() {
-		if err := savedActorSetValue(r, "F48", t.Monsters); err != nil {
-			return err
-		}
+// writePlayerTally writes t over r.
+func writePlayerTally(r *sav.DocumentRecordData, t sim.PlayerTally) error {
+	if err := savedActorSetValue(r, "F48", t.Monsters); err != nil {
+		return err
 	}
 	if err := savedActorSetValue(r, "F4C", t.Players); err != nil {
 		return err
@@ -51,7 +48,7 @@ func projectTownTally(doc *sav.DocumentData, t sim.PlayerTally) error {
 			return err
 		}
 		if participant == 0 {
-			if err := writePlayerTally(r, nil, t); err != nil {
+			if err := writePlayerTally(r, t); err != nil {
 				return err
 			}
 		}
@@ -61,11 +58,7 @@ func projectTownTally(doc *sav.DocumentData, t sim.PlayerTally) error {
 
 func carryTownTally(c carrierTown) error {
 	if c.t != nil && c.w != nil {
-		t := c.w.PlayerTally(sim.SelfSlot)
-		if !c.w.TalliesMonsters() {
-			t.Monsters = c.t.tally.Monsters
-		}
-		c.t.tally = t
+		c.t.tally = c.w.PlayerTally(sim.SelfSlot)
 	}
 	return nil
 }

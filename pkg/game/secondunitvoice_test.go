@@ -177,7 +177,7 @@ func TestSecondGameGesturesPlayTheirClaimedRecording(t *testing.T) {
 		{ui.VoiceRetreat, []int{0}, "retreat/1", 1},
 		{ui.VoicePickup, []int{0}, "pickup/1", 1},
 		{ui.VoicePatrol, nil, "", 0},
-		{ui.VoiceTown, nil, "", 0},
+		{ui.VoiceTown, []int{0, 10923}, "move/2", 2},
 	} {
 		now = now.Add(time.Minute)
 		mark := len(voices.samples)

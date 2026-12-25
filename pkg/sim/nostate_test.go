@@ -207,6 +207,7 @@ var nstPinned = []struct {
 		{"currentTerminalActors", "[]sim.CurrentTerminalActor"},
 		{"removedNativeBases", "[]sim.NativeActorBasisRecord"},
 		{"deadBodies", "[]sim.DeadBody"},
+		{"reuse", "[]sim.EntityID"},
 		{"runtimeOrphans", "[]uint16"},
 		{"currentPlayers", "*sim.currentPlayerState"},
 		{"humanSlots", "[70]uint8"},

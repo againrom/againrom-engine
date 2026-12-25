@@ -51,6 +51,7 @@ func (w *World) RestoreActorIdentities(ids map[EntityID]EntityID, floor *uint64)
 	}
 	n.remapHeldSpells(ids)
 	n.sortRemovedNativeBases()
+	slices.Sort(n.reuse)
 	for i, body := range n.deadBodies {
 		n.deadBodies[i] = formedBody(body)
 	}
@@ -177,6 +178,9 @@ func (w *World) actorIdentityFields(ref func(*EntityID)) {
 	}
 	for i := range w.removedNativeBases {
 		ref(&w.removedNativeBases[i].ID)
+	}
+	for i := range w.reuse {
+		ref(&w.reuse[i])
 	}
 	for i := range w.deadBodies {
 		ref(&w.deadBodies[i].ID)

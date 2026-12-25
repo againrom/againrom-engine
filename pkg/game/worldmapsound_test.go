@@ -77,6 +77,13 @@ func TestSecondMapRouteSoundsAlternateFromPointTwo(t *testing.T) {
 	if len(*keys) != n {
 		t.Fatalf("a sound started with the reveal past the route's end")
 	}
+	// A travel to the place the party stands at asks for no sound.
+	s, keys, _ = secondTravel(t)
+	s.route = s.route[:2]
+	s.tick()
+	if len(*keys) != 0 {
+		t.Fatalf("a travel to the same place requests %v", *keys)
+	}
 }
 
 // Leaving the map stops both sounds and forgets them.

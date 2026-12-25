@@ -30,6 +30,7 @@ func strippedScorchedPin(form []byte) []byte {
 
 func TestScorched1149FirePlacementExpiryAndContinuation(t *testing.T) {
 	w := fireWallHotfixWorld(t)
+	w.spells[0].Damaging, w.spells[0].DamageMin, w.spells[0].DamageMax = true, 3, 9
 	rule := w.spells[0]
 	if !w.landArea(rule, 0, 0, false, 20, 20, 24, 20, nil) {
 		t.Fatal("wall did not land")
@@ -55,8 +56,12 @@ func TestScorched1149FirePlacementExpiryAndContinuation(t *testing.T) {
 		t.Fatal("expiry removed scorch")
 	}
 	before, rng := slices.Clone(w.grid), w.rng
-	w.scorchCells(2, []uint16{65535, 257, 257, 0})
-	w.scorchCells(7, []uint16{258})
+	blast, cloud, flat := rule, rule, rule
+	blast.ID, cloud.ID, flat.DamageMax = 2, 7, flat.DamageMin
+	w.scorchCells(cellEffect{}, blast, []uint16{65535, 257, 257, 0})
+	w.scorchCells(cellEffect{}, cloud, []uint16{258})
+	// A wall whose damage has no spread burns no ground.
+	w.scorchCells(cellEffect{}, flat, []uint16{258})
 	if slices.Contains(w.scorchedCells, 65535) || slices.Contains(w.scorchedCells, 258) || !slices.Contains(w.scorchedCells, 257) || !slices.Equal(before, w.grid) || rng != w.rng {
 		t.Fatal("bounds, spell admission, collision or RNG changed")
 	}
@@ -83,7 +88,7 @@ func TestScorched1149LiteralFooterAndAtomicValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.scorchCells(2, []uint16{0x0204, 0x0103, 0x0103})
+	w.scorchCells(cellEffect{}, SpellRule{ID: 2, Damaging: true, DamageMin: 7, DamageMax: 13}, []uint16{0x0204, 0x0103, 0x0103})
 	b := mustMarshal(t, w)
 	// entityIDFloor (form94) closes the form outside this section entirely.
 	end := len(b) - entityIDFloorLen - spellDeliverySpanLen

@@ -98,8 +98,8 @@ func animateWorld(t *testing.T, corpses ...Entity) *World {
 	return w
 }
 
-// pooledAnimateWorld is animateWorld with an older unit, 2, already in the
-// dead pool, so a raise takes that unit and copies the corpse; corpse ids
+// pooledAnimateWorld is animateWorld with an older raised unit, 2, whose body
+// finished, so a raise takes that unit and copies the corpse; corpse ids
 // start at 3.
 func pooledAnimateWorld(t *testing.T, corpses ...Entity) *World {
 	t.Helper()
@@ -107,6 +107,7 @@ func pooledAnimateWorld(t *testing.T, corpses ...Entity) *World {
 	if !w.remove([]EntityID{2}) || len(w.CurrentTerminalActors()) != 1 {
 		t.Fatal("no pooled unit")
 	}
+	w.joinReuseList(2)
 	return w
 }
 
@@ -162,8 +163,8 @@ func TestSecondAnimatePicksKindBeforeListOrderAndSkipsUndeadTypes(t *testing.T) 
 	a, b, c, d := animateCorpse(2, 3), animateCorpse(3, 2), animateCorpse(4, 2), animateCorpse(5, 2)
 	b.TypeID, c.TypeID = 82, 98
 	w := animateWorld(t, a, b, c, d)
-	// The pool holds only the consumed corpse 5, so the creature takes id 5.
-	if !w.ordinaryEffectPayload(0, 1, w.spells[0], 17) || len(w.entities) != 5 || w.entities[4].ID != 5 || !w.entities[4].Alive() {
+	// The consumed corpse 5 was never a raised unit, so the creature is new.
+	if !w.ordinaryEffectPayload(0, 1, w.spells[0], 17) || len(w.entities) != 5 || w.entities[4].ID != 6 || !w.entities[4].Alive() {
 		for _, e := range w.entities {
 			t.Logf("id %d type %d kind %d", e.ID, e.TypeID, e.Decay)
 		}

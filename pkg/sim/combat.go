@@ -468,9 +468,10 @@ func (w *World) refusedWalkArm(i int) walkArm {
 }
 
 // refusedRouteArm reads the command state the executor tail reads for a route
-// that came back empty: 1 stands down, 0xa turns the patrol, 0x18 writes
-// nothing and any other state picks again, the Retreat state 0x16 too
-// (AI-ROUTE-045, AI-649, AI-929, R2-ENGINE-872, R2-ENGINE-2530).
+// that came back empty: 1 stands down, 0xa turns the patrol, 0x18 stores the
+// second game's primary byte alone, which nothing here reads, and any other
+// state picks again, the Retreat state 0x16 too (AI-ROUTE-045, AI-649,
+// AI-929, R2-ENGINE-872, R2-ENGINE-2530).
 func (w *World) refusedRouteArm(i int) walkArm {
 	e := w.entities[i]
 	state := uint32(e.ActorState)

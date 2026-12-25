@@ -103,6 +103,15 @@ func TestTooltipShopShelfCaptionsAreTheLayoutsOwn(t *testing.T) {
 			t.Fatalf("shelf %d: %+v, want %q", i, tip, want)
 		}
 	}
+	// A shelf that is not open yet has its caption and takes no press.
+	at := other.ShelfPick[3]
+	other.ShelfPick[3], other.ShelfClosed[3] = image.Rectangle{}, at
+	if tip := shopTooltip(v, w, at.Min); len(tip.lines) != 1 || tip.lines[0] != w.Hover[other.ShelfCaption[3]] {
+		t.Fatalf("closed shelf: %+v", tip)
+	}
+	if c, ok := shopScreenControlAt(v, at.Min); ok {
+		t.Fatalf("a closed shelf answers a press: %+v", c)
+	}
 }
 
 type tooltipShopFixture struct {

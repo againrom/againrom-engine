@@ -29,7 +29,8 @@ type Locale struct {
 	FontRemap bool
 	// Counterpart is the code of the paired language.
 	Counterpart string
-	// SecondSaveNameLimit is the second game's save-name box length (R2-ENGINE-443).
+	// SecondSaveNameLimit is the longest name the second game's save box takes,
+	// the engine's own choice (DIV-3078).
 	SecondSaveNameLimit int
 	// SecondSpeechHeroFallback is the letter of a hero no unit carries (R2-ENGINE-5320);
 	// zero keeps the audience's own.

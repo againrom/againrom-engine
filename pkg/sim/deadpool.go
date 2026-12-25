@@ -33,36 +33,62 @@ func (w *World) corpseList() []int {
 	return out
 }
 
-// pooledDead is the first unit of kind 5 or more on the global unit list
-// (R2-ENGINE-455, R2-ENGINE-781): a retained terminal row whose body
-// finished, lowest id first, as ids are minted in construction order and a
-// reused unit keeps its id. A mover that left no body holds no unit.
+// pooledDead is the first unit of the reuse list whose body finished: the
+// list holds the units Summon and Animate Dead built and no other corpse
+// (R2-ENGINE-781, R2-ENGINE-3109).
 func (w *World) pooledDead() (EntityID, bool) {
-	id, ok := EntityID(0), false
-	take := func(c EntityID) {
-		if !ok || c < id {
-			id, ok = c, true
-		}
+	finished := func(id EntityID) bool {
+		return indexOfEntity(w.entities, id) < 0 &&
+			(slices.ContainsFunc(w.currentTerminalActors, func(r CurrentTerminalActor) bool { return r.ID == id && !r.LeavesNoBody() }) ||
+				slices.ContainsFunc(w.originalDead, func(r originalDeadRecord) bool {
+					return r.ID == id && r.terminal.Stage == consumedCorpseStage
+				}))
 	}
-	for _, r := range w.currentTerminalActors {
-		if !r.LeavesNoBody() {
-			take(r.ID)
-		}
+	if i := slices.IndexFunc(w.reuse, finished); i >= 0 {
+		return w.reuse[i], true
 	}
-	for _, r := range w.originalDead {
-		if r.terminal.Stage == consumedCorpseStage && indexOfEntity(w.entities, r.ID) < 0 {
-			take(r.ID)
-		}
-	}
-	return id, ok
+	return 0, false
 }
 
-// takePooledDead takes unit id off the dead list: its terminal row, the
-// contents its body held and its retained basis go, as the arm unlinks the
-// unit from the corpse list and frees its holdings (R2-ENGINE-781).
+// joinReuseList puts a unit built from the pool's profile on the reuse list.
+// Ids are minted in construction order and a reused unit keeps its id and its
+// place, so the list stands in id order.
+func (w *World) joinReuseList(id EntityID) {
+	if i, held := slices.BinarySearch(w.reuse, id); !held {
+		w.reuse = slices.Insert(slices.Clone(w.reuse), i, id)
+	}
+}
+
+// ReuseList is the ids of the reuse list, head first, which a SAVE writes.
+func (w *World) ReuseList() []EntityID { return slices.Clone(w.reuse) }
+
+// RestoreReuseList adopts the reuse list a SAVE wrote. It changes nothing on
+// refusal.
+func (w *World) RestoreReuseList(ids []EntityID) error {
+	if !strictlyAscending(ids) {
+		return fmt.Errorf("sim: reuse list is out of order")
+	}
+	w.reuse = slices.Clone(ids)
+	return nil
+}
+
+func strictlyAscending(ids []EntityID) bool {
+	for i := 1; i < len(ids); i++ {
+		if ids[i] <= ids[i-1] {
+			return false
+		}
+	}
+	return true
+}
+
+// takePooledDead takes unit id off the dead list and the reuse list: its
+// terminal row, the contents its body held and its retained basis go, as the
+// arm unlinks the unit from the corpse list and frees its holdings
+// (R2-ENGINE-781). The build puts a reused unit back on the reuse list.
 func (w *World) takePooledDead(id EntityID) {
 	w.dropSavedCommand(id)
 	other := func(v EntityID) bool { return v == id }
+	w.reuse = slices.DeleteFunc(slices.Clone(w.reuse), other)
 	w.currentTerminalActors = slices.DeleteFunc(slices.Clone(w.currentTerminalActors), func(r CurrentTerminalActor) bool { return other(r.ID) })
 	w.originalDead = slices.DeleteFunc(slices.Clone(w.originalDead), func(r originalDeadRecord) bool { return other(r.ID) })
 	w.dropDeadBody(id)
@@ -148,6 +174,47 @@ func (w *World) unmarshalDeadRanks(data []byte, proof formProof) error {
 	}
 	next.entities = entities
 	if !next.marshalsTo(data, proof) {
+		return fail()
+	}
+	*w = next
+	return nil
+}
+
+// reuseListFormVersion carries the reuse list; a World with none writes none.
+const reuseListFormVersion byte = 171
+
+const reuseListIDLen = 4
+
+func (w *World) appendReuseList(b []byte) []byte {
+	if len(w.reuse) == 0 {
+		return b
+	}
+	ws := beginWrapper(b)
+	for _, id := range w.reuse {
+		b = binary.LittleEndian.AppendUint32(b, uint32(id))
+	}
+	return endWrapper(b, ws, reuseListFormVersion)
+}
+
+func (w *World) unmarshalReuseList(data []byte, proof formProof) error {
+	fail := func() error { return fmt.Errorf("malformed reuse list section") }
+	env, ok := readWrapper(data, reuseListFormVersion)
+	if !ok {
+		return fail()
+	}
+	s := env.section()
+	if len(s) == 0 || len(s)%reuseListIDLen != 0 {
+		return fail()
+	}
+	next := *w
+	if err := next.unmarshalForm(env.base(), proof); err != nil {
+		return err
+	}
+	ids := make([]EntityID, 0, len(s)/reuseListIDLen)
+	for ; len(s) > 0; s = s[reuseListIDLen:] {
+		ids = append(ids, EntityID(binary.LittleEndian.Uint32(s)))
+	}
+	if next.RestoreReuseList(ids) != nil || !next.marshalsTo(data, proof) {
 		return fail()
 	}
 	*w = next

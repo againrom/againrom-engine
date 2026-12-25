@@ -146,8 +146,8 @@ var SummonCreatureNames = [...]string{"Squirrel", "Turtle", "Foot_Animated"}
 // summonSkill is the Astral skill slot the Summon level reads.
 const summonSkill = 5
 
-// summonCreation is how Summon's creature is built: from the dead pool's
-// unit when there is one (R2-ENGINE-455), with the summoned mark, in a Group
+// summonCreation is how Summon's creature is built: from a finished unit of
+// the reuse list when there is one (R2-ENGINE-455), with the summoned mark, in a Group
 // under the guard setter (R2-ENGINE-788).
 var summonCreation = actorCreationProfile{suppressRewards: true, guards: true, pooled: true}
 
@@ -172,8 +172,8 @@ func SummonCreatureName(astral, k int32) string {
 // caster's cell. A failed placement aborts the cast; the cost is already paid
 // at the cast's entry (R2-ENGINE-544). The creature carries the caster's key,
 // so the world pass caps it (summonCapPass) and the summoned mark, so its
-// death pays and drops nothing (R2-ENGINE-535). It takes the dead pool's
-// unit first, whose id the creature keeps (poolCreation).
+// death pays and drops nothing (R2-ENGINE-535). It takes a finished unit of
+// the reuse list first, whose id the creature keeps (poolCreation).
 func (w *World) castSummon(ci int) bool {
 	caster := w.entities[ci]
 	k := 1 + w.uniform(secondDrawSpan(int64(len(SummonCreatureNames))))

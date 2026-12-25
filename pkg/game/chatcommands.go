@@ -132,7 +132,7 @@ func (mw *mapWorld) chatCommand(line string) {
 			mw.cheatNotice(row.refuse)
 			return
 		}
-		if mw.runChatCommand(row, line[len(row.text):]) {
+		if mw.runChatCommand(row, g.after(line, len(row.text))) {
 			mw.refreshPack()
 			mw.push()
 		}
@@ -319,13 +319,14 @@ func (mw *mapWorld) otherNamed(name string) uint32 {
 func (mw *mapWorld) chatSummon(row chatCommandRow, arg string, hero sim.Entity) bool {
 	asHero := false
 	count := uint32(1)
+	g := mw.chatGame()
 	if row.countFirst {
 		count, arg = cheatCount(arg)
 		if strings.HasPrefix(arg, "hero ") {
-			asHero, arg = true, arg[len("hero "):]
+			asHero, arg = true, g.after(arg, len("hero "))
 		}
 	} else if strings.HasPrefix(arg, "hero ") {
-		asHero, arg = true, arg[len("hero "):]
+		asHero, arg = true, g.after(arg, len("hero "))
 	} else {
 		count, arg = cheatCount(arg)
 	}

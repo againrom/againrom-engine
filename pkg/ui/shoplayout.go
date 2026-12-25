@@ -25,6 +25,10 @@ type ShopLayout struct {
 	ShelfPick [4]image.Rectangle
 	Merchant  image.Rectangle
 
+	// ShelfClosed is the place of shelf i while the room does not offer it: a
+	// hover reads its caption there and no press chooses it (R2-ENGINE-259).
+	ShelfClosed [4]image.Rectangle
+
 	// ShelfCaption is the main text line the hover over shelf i's category
 	// reads: the line that names what the category holds.
 	ShelfCaption [4]int

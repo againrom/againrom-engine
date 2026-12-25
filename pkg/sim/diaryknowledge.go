@@ -2,7 +2,6 @@ package sim
 
 import (
 	"maps"
-	"math"
 	"slices"
 )
 
@@ -318,15 +317,11 @@ type diaryRuleBody struct {
 	graded func(w *World, e Entity) (DiaryUnit, bool)
 	counts func(victim Entity, u DiaryUnit, row int) bool
 	takes  func(e Entity) bool
-	// monstersMost is the largest monster count of the Player tally: 0 where
-	// the Diary states it.
-	monstersMost uint32
 }
 
 // diaryBodies holds the body each diaryRule runs.
 var diaryBodies = [...]diaryRuleBody{
 	diaryWindowed: {
-		monstersMost: math.MaxUint32,
 		graded: func(w *World, e Entity) (DiaryUnit, bool) {
 			if e.TypeID < diaryFirstCreatureTID || e.TypeID > diaryLastCreatureTID {
 				return DiaryUnit{}, false

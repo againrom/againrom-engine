@@ -229,6 +229,12 @@ The newest three releases stand here. Older ones are kept word for word in
 - [ROM2] A petrified unit with little health and an enemy beside it steps back when the Stone Curse ends, as in the original. Before, it did not decide to step back while petrified.
 - [BASE] The quests of an inn on a map count only what you, your companions or your mercenaries kill, as in the original. Before, the kills of your summoned creatures counted too.
 - [ROM1] Your mage with nothing to strike from afar stops, or heals, when his group on an attack move sees an enemy, as in the original. Before, he walked on alone towards the enemy.
+- [ROM2] The first creature Animate Dead raises on a map has the health and the skills of the body it was raised from. Before, it had those of an ordinary zombie, skeleton or ghost.
+- [ROM2] A chat command with more than one blank between its words works, as in the original. Before, it did nothing.
+- [BASE] A Wall of Fire of a mod whose least and most damage are equal no longer burns the ground and the trees under it, as in the original.
+- [ROM2] In the druids' shop the tip of the fourth shelf shows also while that shelf is not open yet, as in the original.
+- [ROM2] A unit you send to a well or another building you can use now answers with its voice. Before, it was silent.
+- [ROM2] On the world map a click on the place the party stands at no longer sounds a step.
 
 ### For map makers and modders
 

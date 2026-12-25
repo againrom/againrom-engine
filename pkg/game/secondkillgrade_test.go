@@ -218,8 +218,30 @@ func killGradeLocalKills(t *testing.T, raw []byte) uint32 {
 	return 0
 }
 
-// The Player's kill count has no cap, the grade byte stops at 14, and a victim
-// of class 0x21..0x3f counts into +0xa4c, not the kill count (R2-ENGINE-772).
+// The Player's kill count has no cap (R2-ENGINE-772): it goes on past the 1024
+// a Diary row holds and lives through a town SAVE and a cold LOAD.
+func TestSecondKillTotalPastTheDiaryLivesThroughTownSaves(t *testing.T) {
+	raw := killGradeTownSave(t, []sim.SavedDiary{{Owner: sim.SavedDiaryOwner{Player: true}, Length: 100,
+		Entries: []sim.SavedDiaryEntry{{Index: killGradeRow, Count: 14}}}})
+	for round, want := range []uint32{1500, 1501} {
+		cold, _, _ := secondCampaignFixtureFiles(t, false)
+		cold.Table = killGradeTable()
+		if _, town, err := cold.RestoreOriginal(raw); err != nil || !town {
+			t.Fatal("cold town LOAD", town, err)
+		}
+		if round == 0 {
+			cold.Town.tally.Monsters = 1499
+		}
+		cold.Town.tally.Monsters++
+		if raw = exportTown(t, cold); killGradeLocalKills(t, raw) != want {
+			t.Fatalf("SAVE %d: F48 = %d, want %d", round, killGradeLocalKills(t, raw), want)
+		}
+	}
+}
+
+// An older save, whose Player holds no count of his own, shows the kills of
+// his Diary: the grade byte stops at 14, and a victim of class 0x21..0x3f
+// counts into +0xa4c, not the kill count (R2-ENGINE-772).
 func TestSecondSaveKillCountPastTheGradeCap(t *testing.T) {
 	diary := []sim.SavedDiary{{Owner: sim.SavedDiaryOwner{Player: true}, Length: 100,
 		Entries: []sim.SavedDiaryEntry{

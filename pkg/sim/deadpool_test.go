@@ -94,8 +94,10 @@ func terminalIDs(w *World) []EntityID {
 }
 
 // Kind-2 bodies 2 and 3 lie on 16,16 and 3 tears down first; kind-3 body 4
-// there joins before both. The arm takes 3, and the pool returns 3 itself, so
-// the copies read the template (R2-ENGINE-780, R2-ENGINE-781).
+// there joins before both. The arm takes 3, which no spell built, so the
+// creature is a new unit with the corpse's numbers and 3 keeps its terminal
+// row (R2-ENGINE-780, R2-ENGINE-781). Once that creature has died and its
+// body finished, the next raise takes it again.
 func TestSecondAnimateTakesTheFirstCorpseOfTheDeadList(t *testing.T) {
 	w := animateWorld(t, fallenBody(2, 16, 16, -15, 6), fallenBody(3, 16, 16, -15, 3), fallenBody(4, 16, 16, -25, 1), fallenBody(5, 18, 16, -15, 2))
 	w.entities[0].KnownSpells = 0
@@ -110,29 +112,44 @@ func TestSecondAnimateTakesTheFirstCorpseOfTheDeadList(t *testing.T) {
 	if !w.ordinaryEffectPayload(0, 1, w.spells[0], 17) {
 		t.Fatal("Animate Dead did not raise a corpse")
 	}
-	if len(w.entities) != 5 || w.entities[1].ID != 2 || w.entities[1].Decay != 2 || w.entities[3].Decay != 3 || w.entities[4].Decay != 2 {
+	if len(w.entities) != 5 || w.entities[1].ID != 2 || w.entities[1].Decay != 2 || w.entities[2].Decay != 3 || w.entities[3].Decay != 2 {
 		t.Fatalf("the arm took another body than 3: %+v", actorKinds(w))
 	}
-	got, template := w.entities[2], w.spellCreatures[0].Actor
-	if got.ID != 3 || !got.Alive() || got.TypeID != template.TypeID || got.X != 16 || got.Y != 16 {
-		t.Fatalf("raised actor %d type %d at %d,%d, want id 3 type %d at 16,16", got.ID, got.TypeID, got.X, got.Y, template.TypeID)
+	got, template := w.entities[4], w.spellCreatures[0].Actor
+	if got.ID != 6 || !got.Alive() || got.TypeID != template.TypeID || got.X != 16 || got.Y != 16 {
+		t.Fatalf("raised actor %d type %d at %d,%d, want id 6 type %d at 16,16", got.ID, got.TypeID, got.X, got.Y, template.TypeID)
 	}
-	if got.MaxHP != template.MaxHP || got.HP != template.MaxHP || got.NativeBasis.Body != template.NativeBasis.Body ||
-		got.Reaction != template.Reaction/2+1 || got.Mind != template.Mind || got.Spirit != template.Spirit || got.ToHit != template.ToHit || got.Defence != template.Defence {
-		t.Fatalf("the copies did not read the template: health %d/%d body %d reaction %d", got.HP, got.MaxHP, got.NativeBasis.Body, got.Reaction)
+	if got.MaxHP != 121 || got.HP != 121 || got.NativeBasis.Body != 65 ||
+		got.Reaction != 24 || got.Mind != 39 || got.Spirit != 31 || got.ToHit != 73 || got.Defence != 81 {
+		t.Fatalf("the copies did not read the corpse: health %d/%d body %d reaction %d", got.HP, got.MaxHP, got.NativeBasis.Body, got.Reaction)
 	}
-	if ids := terminalIDs(w); len(ids) != 0 {
-		t.Fatalf("the reused corpse kept a terminal row: %v", ids)
+	if ids := terminalIDs(w); !reflect.DeepEqual(ids, []EntityID{3}) {
+		t.Fatalf("terminal rows %v, want the consumed corpse 3", ids)
+	}
+	w.entities[4].setCurrentHealth(decayGoneHP - 100)
+	w.entities[4].Decay = decayLast
+	w.clearFelled(4)
+	w.remove([]EntityID{6})
+	w = cloneWorld(t, w)
+	if !w.ordinaryEffectPayload(0, 1, w.spells[0], 17) {
+		t.Fatal("the second raise did not land")
+	}
+	if i := indexOfEntity(w.entities, 6); i < 0 || !w.entities[i].Alive() || w.entities[i].MaxHP != 121 {
+		t.Fatalf("the second raise did not take the finished creature 6: %+v", actorKinds(w))
+	}
+	if ids := terminalIDs(w); !reflect.DeepEqual(ids, []EntityID{2, 3}) {
+		t.Fatalf("terminal rows %v, want the consumed corpses 2 and 3", ids)
 	}
 	cloneWorld(t, w)
 }
 
-// An older unit of kind 5 stands before the corpse on the global list, so the
-// pool returns it: the creature takes its id and copies the corpse, and the
-// corpse stays consumed at kind 5.
+// An older raised unit of kind 5 stands on the reuse list, so the pool
+// returns it: the creature takes its id and copies the corpse, and the corpse
+// stays consumed at kind 5.
 func TestSecondAnimateReusesTheOlderPooledUnit(t *testing.T) {
 	w := animateWorld(t, goneBody(2, 10, 10), animateCorpse(3, 2))
 	w.remove([]EntityID{2})
+	w.joinReuseList(2)
 	if ids := terminalIDs(w); !reflect.DeepEqual(ids, []EntityID{2}) {
 		t.Fatalf("pooled rows %v, want [2]", ids)
 	}
@@ -154,7 +171,7 @@ func TestSecondAnimateReusesTheOlderPooledUnit(t *testing.T) {
 }
 
 // A blocked cell fails the placement after the pool took its unit, which
-// leaves; the corpse stays consumed unless it was that unit (R2-ENGINE-782).
+// leaves; the corpse stays consumed (R2-ENGINE-782).
 func TestSecondAnimateFailedPlacementLeavesTheTakenUnitGone(t *testing.T) {
 	blocker := spEnt(9, 16, 16)
 	blocker.TokenSize = 1
@@ -163,13 +180,14 @@ func TestSecondAnimateFailedPlacementLeavesTheTakenUnitGone(t *testing.T) {
 	if len(w.entities) != 2 || w.entities[1].ID != 9 {
 		t.Fatalf("failed placement left actors %+v", actorKinds(w))
 	}
-	if ids := terminalIDs(w); len(ids) != 0 {
-		t.Fatalf("the corpse the pool took kept a terminal row: %v", ids)
+	if ids := terminalIDs(w); !reflect.DeepEqual(ids, []EntityID{2}) {
+		t.Fatalf("terminal rows %v, want the consumed corpse 2", ids)
 	}
 	cloneWorld(t, w)
 
 	w = animateWorld(t, goneBody(2, 10, 10), animateCorpse(3, 2), blocker)
 	w.remove([]EntityID{2})
+	w.joinReuseList(2)
 	w.ordinaryEffectPayload(0, 1, w.spells[0], 17)
 	if len(w.entities) != 2 || w.entities[1].ID != 9 {
 		t.Fatalf("failed placement left actors %+v", actorKinds(w))
@@ -219,6 +237,8 @@ func TestSecondSummonReusesTheIdOfAFinishedUnit(t *testing.T) {
 func TestSecondSummonTakesThePoolInListOrder(t *testing.T) {
 	w := summonWorld(t, 0x25, 0, goneBody(2, 3, 3), goneBody(3, 4, 3))
 	w.remove([]EntityID{3, 2})
+	w.joinReuseList(3)
+	w.joinReuseList(2)
 	for _, want := range []EntityID{2, 3, 4} {
 		if !w.ordinaryEffectPayload(0, 0, w.spells[0], 50) || indexOfEntity(w.entities, want) < 0 {
 			t.Fatalf("Summon did not build id %d: %+v", want, actorKinds(w))
@@ -245,6 +265,7 @@ func TestSecondSummonFailedPlacementLeavesTheTakenUnitGone(t *testing.T) {
 	}
 	w := summonWorld(t, 0x25, 0, append(ring, goneBody(id, 3, 3))...)
 	w.remove([]EntityID{id})
+	w.joinReuseList(id)
 	if w.ordinaryEffectPayload(0, 0, w.spells[0], 50) {
 		t.Fatal("Summon landed with no free cell")
 	}

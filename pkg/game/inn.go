@@ -592,7 +592,7 @@ func innButtons(p innProfile, home *Town, seat *innSeat, sleep bool) [4]bool {
 	buttons := [4]bool{sleep, false, false, true}
 	if seat != nil {
 		// A price above the purse leaves the button on; the press is refused
-		// with its sound (SHOP-322, R2-ENGINE-496).
+		// with its sound (SHOP-322).
 		buttons[innHire] = seat.hire()
 		buttons[innTalk] = true
 	}

@@ -94,7 +94,8 @@ func numberedVoice(gesture string) voiceRecording {
 func sameVoice(name string) [4]string { return [4]string{name, name, name, name} }
 
 // secondGameVoices: R2-ENGINE-717 (the selection and the twelve order
-// senders; patrol, town and a cast have none), R2-ENGINE-718 (the voices by
+// senders; a use of a building answers with the move voice, patrol and a cast
+// have none), R2-ENGINE-718 (the voices by
 // identity word), R2-ENGINE-719 (hires 1..20 in the armed tier), R2-ASSET-185,
 // R2-ENGINE-721 (easy, hard and dead for a person or a known word 0..23);
 // R2-ENGINE-864 (unresolved creature words stay Unknown); DIV-4347, DIV-4348,
@@ -113,6 +114,7 @@ var secondGameVoices = unitVoiceRules{
 	selection:  numberedVoice("select"),
 	gestures: map[ui.VoiceGesture]voiceRecording{
 		ui.VoiceMove: numberedVoice("move"), ui.VoiceAttack: numberedVoice("attack"), ui.VoiceSwarm: numberedVoice("swarm"),
+		ui.VoiceTown:  numberedVoice("move"),
 		ui.VoiceGuard: {leaves: []string{"defend/1"}}, ui.VoiceStandGround: {leaves: []string{"defend/1"}},
 		ui.VoiceDefend: {leaves: []string{"defend/1"}}, ui.VoiceRetreat: {leaves: []string{"retreat/1"}},
 		ui.VoicePickup: {leaves: []string{"pickup/1"}},

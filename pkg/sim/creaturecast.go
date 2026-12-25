@@ -278,7 +278,8 @@ func (w *World) plannerLevelDraws(i int, victim EntityID) {
 
 // crossingDefersCast reports a caster still crossing into a cell: both games'
 // executors run a step in progress to the next cell centre before they read
-// the cast order (AI-350, AI-352, MAGIC-239, R2-ENGINE-546, R2-ENGINE-560).
+// the cast order (AI-350, AI-352, MAGIC-239, R2-ENGINE-546). That the second
+// game keeps the order until then is Medium (R2-ENGINE-560).
 func (w *World) crossingDefersCast(i int) bool {
 	return w.entities[i].Transit > 0
 }

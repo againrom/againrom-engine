@@ -207,7 +207,7 @@ func secondSavePages(f *FrontEnd) *ui.SavePages {
 		Panel: secondPagePanel,
 		List:  secondSaveList, Rows: secondSaveRows, Ruled: true,
 		Message: secondSaveMessage, Buttons: secondPageButtons(331),
-		// The name box limit is the install language's record (R2-ENGINE-443).
+		// The name box limit is the install language's record (DIV-3078).
 		NameBox: secondPageName, NameLimit: locale.OfEntry(f.Base().Profile.Language).SecondSaveNameLimit,
 		EmptyInk: secondEmptyInk,
 		Hidden:   secondSaveHidden(),
