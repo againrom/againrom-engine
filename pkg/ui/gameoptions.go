@@ -52,7 +52,8 @@ type gameOptionDefinition struct {
 	// hint is the engine's word for the row's hover hint, and hintOff the
 	// one that follows it where the page offers Off.
 	hint, hintOff string
-	// choiceWords stand in for absent choice captions, one per value.
+	// choiceWords are the engine's words for the choices, one per value; they
+	// win and stand in as word does.
 	choiceWords []string
 	// unknown: a negative value, a party with no reading, shows "--".
 	unknown bool
@@ -96,8 +97,8 @@ var gameOptionTable = [gameOptionCount]gameOptionDefinition{
 	// The automatic-casting level: Off, Minimum, Average, Maximum. The first
 	// game offers all four and starts Off (DIV-3006); the second offers its
 	// three levels and starts at Average, the constructor's (DIV-3007). Its
-	// name is the engine's word in both games (DIV-7396); a level reads the
-	// install's caption when the game supplies it (DIV-3011).
+	// name and its levels are the engine's words in both games (DIV-7396): the
+	// second game's own Russian levels are wider than the button (DIV-3011).
 	GameOptionAutoCast: {key: "AutoCastMode", name: "autocast-mode", choices: 4, rect: image.Rect(240, 340, 456, 364), focus: 140, commit: 13,
 		steps: &gameOptionSteps{map[string][]int{"": {0, 1, 2, 3}, "rom1": {0, 1, 2, 3}, "rom2": {1, 2, 3}}, map[string]int{"": 0, "rom1": 0, "rom2": 2}},
 		word:  "options.autocast", wordWins: true, hint: "options.autocast_hint", hintOff: "options.autocast_hint_off", choiceWords: []string{"options.autocast_off", "options.autocast_minimum", "options.autocast_average", "options.autocast_maximum"}},
@@ -249,7 +250,7 @@ func (a *App) SetGameOptionControls(c GameOptionControls) {
 				}
 			}
 			for i, word := range d.choiceWords {
-				if c.Words.Choices[o][i] == "" {
+				if d.wordWins || c.Words.Choices[o][i] == "" {
 					c.Words.Choices[o][i] = f.menuWord(word)
 				}
 			}

@@ -141,7 +141,8 @@ func TestShopGenerationIsSeededAndClearsBeforeItFills(t *testing.T) {
 	}
 
 	// The plain shelves give each drawn kind 1..8 pieces at shape 0
-	// (SHOP-468); the magic shelf holds its 20 draws.
+	// (SHOP-468); the magic shelf holds its 20 draws. The table has no spell
+	// for a book.
 	for _, gen := range []int{1, 2} {
 		for shelf := ShopShelf(0); shelf < numShopShelves; shelf++ {
 			var units int
@@ -149,7 +150,11 @@ func TestShopGenerationIsSeededAndClearsBeforeItFills(t *testing.T) {
 				units += int(item.Count)
 			}
 			cells := len(a.Shelf(shelf))
-			if shelf == ShelfMagic && units != 20 || shelf != ShelfMagic && (units < cells || units > 8*cells) || cells == 0 {
+			least, most := cells, 8*cells
+			if shelf == ShelfMagic {
+				least, most = 20, 20
+			}
+			if units < least || units > most || (cells == 0) != (shelf == ShelfBooks) {
 				t.Errorf("generation %d: shelf %v holds %d units in %d cells", gen, shelf, units, cells)
 			}
 		}

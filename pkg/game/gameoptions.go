@@ -88,13 +88,12 @@ type gameOptionQueue struct {
 
 // gameOptionCaptions are a row's English words and the install text lines
 // that replace them. lines are the dialogs lines of the label and then of
-// each choice, negative for none; perGame names them from the game's files
-// instead. patch is the patch text row of the label, 0 for none.
+// each choice, negative for none. patch is the patch text row of the label,
+// 0 for none.
 type gameOptionCaptions struct {
 	label   string
 	choices []string
 	lines   []int
-	perGame func(files *gameFiles) []int
 	patch   int
 }
 
@@ -247,15 +246,8 @@ var gameOptionRows = [len(ui.GameOptionValues{})]gameOptionRow{
 			}
 			return sim.AutoCastSetting(y).LevelNumber(), true
 		}},
-		// The second game's dialogs lines name its three levels (R2-ASSET-085);
-		// the page supplies the row's name and the first game's levels
-		// (DIV-3011, DIV-7396).
-		captions: gameOptionCaptions{perGame: func(files *gameFiles) []int {
-			if c := files.autoCastCaptions; len(c) == 3 {
-				return []int{-1, -1, c[0], c[1], c[2]}
-			}
-			return nil
-		}}},
+		// The page supplies the row's name and its levels (DIV-3011, DIV-7396).
+	},
 }
 
 // Opening another mission is not starting another campaign. A carried source
@@ -574,11 +566,7 @@ func (f *FrontEnd) gameOptionWords() ui.GameOptionWords {
 	patched := false
 	for o, r := range gameOptionRows {
 		c := r.captions
-		lines := c.lines
-		if c.perGame != nil {
-			lines = c.perGame(files)
-		}
-		for i, line := range lines {
+		for i, line := range c.lines {
 			s, ok := t.At(line)
 			switch {
 			case !ok:

@@ -275,8 +275,8 @@ func (w *World) runSlotAction(slot int32, byIndex bool, by uint32) {
 	}
 	run := func(in ScriptInstant) {
 		// Only a game with a message body of its own reports a message from here.
-		if w.game.scriptOps.instant[in.Op].own && w.raisesDialogue(in) {
-			if !w.HumanOwner(by) {
+		if w.ownInstant(in) && w.raisesDialogue(in) {
+			if !w.presentPlayer(by) {
 				by = 0
 			}
 			w.raiseDialogue(in.Args[0], by)

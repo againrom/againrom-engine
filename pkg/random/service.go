@@ -34,6 +34,8 @@ const (
 	ShopStock     Name = "shop-stock"
 	Generator     Name = "generator"
 	StartFacing   Name = "start-facing"
+	// NetCharacter seeds the identity of a guest's character. It orders no draw.
+	NetCharacter Name = "net-character"
 )
 
 // ownInOriginal names the streams that keep their own generator in original

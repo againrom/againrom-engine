@@ -205,6 +205,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] The restart save of a mission no longer takes the place of a save you named yourself or of a save of the other game, whatever its name: it goes beside it under a name of its own.
 - [ROM2] A save you named `game9999-` with words of your own behind it stands in the list of the Save page again, so you can write over it. Before, only the Load page showed it.
 - [BASE] A talk of a mod whose one open reply only leads back to pages you have read now ends when you press Enter or Escape. Before, it opened again and again and you could not leave it.
+- [BASE] In the Russian game the lowest and the highest level of Auto support in Game Options are cut short, so the words stay inside their button. Before, they ran over both its edges.
+- [BASE] The tip of Auto support now says that automatic healing is a setting of its own, which still works when Auto support is off.
 
 ### For map makers and modders
 

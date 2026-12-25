@@ -6,6 +6,7 @@ import (
 	"image"
 	"image/color"
 	"os"
+	"slices"
 	"strings"
 
 	"againrom/pkg/render/frame"
@@ -251,9 +252,8 @@ func (f *flow) openGameMenu(back Screen) {
 	}
 	f.menuBack = back
 	f.rebuildGameMenu(gameMenuRoot, 0)
-	if !f.menuList.Rows()[0].Choosable {
-		f.menuList.MoveChoice(1) // the first open row (R2-ENGINE-6912)
-	}
+	// The first open row (R2-ENGINE-6912).
+	f.menuList.Select(max(0, slices.IndexFunc(f.menuList.Rows(), func(r PickerRow) bool { return r.Choosable })))
 	f.setScreen(ScreenGameMenu)
 	f.setMenuUp(true)
 }
@@ -800,7 +800,10 @@ type saveRow struct {
 var saveRowMenu, saveRowPage, saveRowQuick, saveRowTimed saveRow
 
 func init() {
-	saveRowMenu = saveRow{done: (*flow).sayInstall}
+	saveRowMenu = saveRow{done: func(f *flow, message string) {
+		f.rebuildGameMenu(f.menuPage, f.menuList.Selection()) // the first save opens the Load row
+		f.sayInstall(message)
+	}}
 	saveRowPage = saveRow{done: func(f *flow, message string) { f.leaveLoad(message, true) }}
 	saveRowQuick = saveRow{done: (*flow).postLine, failed: func(f *flow) string { return f.menuWord("quick.save_failed") }}
 	saveRowTimed = saveRow{failed: func(f *flow) string { return f.menuWord("autosave.timed_failed") }}

@@ -80,9 +80,6 @@ type gameFiles struct {
 	// itemRows reads a carried item's code as the rows the game's composer
 	// row names it by; nil for a game whose composer row names by code.
 	itemRows func(code uint16) *mapload.ItemRows
-	// autoCastCaptions are the dialogs text lines of the automatic-casting
-	// row's three levels, or none.
-	autoCastCaptions []int
 	// savePages are the game's own load and save pages; the first game's
 	// name no load page and keep its LOAD window. saveDetail is the hover
 	// hint of a save's row, the label and the time of the last write
@@ -282,7 +279,6 @@ var firstGameFiles = gameFiles{
 	shippedOwnerColours:    ownerOrdinalColours,
 	itemPacket:             "",
 	itemRows:               nil,
-	autoCastCaptions:       nil,
 	savePages:              firstSavePages,
 	saveDetail:             nil,
 	sessionConfig:          "",
@@ -409,10 +405,8 @@ var secondGameFiles = gameFiles{
 	itemNameKeys:        worldPrefix + "data/itemname.bin",
 	itemPacket:          worldPrefix + "data/itemname.pkt",
 	itemRows:            bagItemRows,
-	// R2-ASSET-085.
-	autoCastCaptions: []int{171, 172, 173},
-	savePages:        secondSavePages,
-	saveDetail:       saveRowDetail,
+	savePages:           secondSavePages,
+	saveDetail:          saveRowDetail,
 	// R2-ENGINE-271, R2-ENGINE-571: a mission-start save carries the
 	// patch.txt row 55 label.
 	missionAutosaveLabel: func(w ui.Words, _ int) string { return w.RestartLastMission },

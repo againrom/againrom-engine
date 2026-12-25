@@ -78,8 +78,9 @@ func shopScrollStackRecordLine(table *mapload.Table, seed int64, m int32) (strin
 }
 
 // The record testdata/shop_scroll_stack_record.txt is the first game's fill
-// as drawn before the scroll stack range: a scroll row's quantity there is
-// its number of picks. Each fill now ends at the same stream position with
+// as drawn before the scroll stack range, its plain arms in the counts of
+// their shape (SHOP-468): a scroll row's quantity there is its number of
+// picks. Each fill now ends at the same stream position with
 // the same next number and the same other rows, every scroll row holds
 // 51..100, rows of two or more picks included, and the rows reach both ends.
 func TestShopScrollRowsStackFiftyOneToHundred(t *testing.T) {

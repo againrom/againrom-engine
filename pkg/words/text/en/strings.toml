@@ -128,7 +128,7 @@
 "options.animation" = "Object animations"
 "options.autocast" = "Auto support"
 "options.autocast_hint" = "Which healing and support spells your mages cast by themselves; a spell you marked in the book is cast in any case."
-"options.autocast_hint_off" = "Off: none but automatic healing."
+"options.autocast_hint_off" = "Off: none; the AutoHealing setting still works."
 "options.autocast_off" = "Off"
 "options.autocast_minimum" = "Minimum"
 "options.autocast_average" = "Average"

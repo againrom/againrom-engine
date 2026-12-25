@@ -28,7 +28,7 @@ func TestGameOptionRowsHoldEveryOption(t *testing.T) {
 		"Animation":        "initial graphics caption",
 		"AutoCasting":      "initial adopt read check recorded apply open queue caption",
 		"LootDots":         "initial graphics caption",
-		"AutoCastMode":     "initial adopt read recorded apply queue caption",
+		"AutoCastMode":     "initial adopt read recorded apply queue",
 		"MessageColours":   "initial graphics caption",
 		"ShowUnitNames":    "initial graphics caption",
 	}
@@ -43,7 +43,7 @@ func TestGameOptionRowsHoldEveryOption(t *testing.T) {
 			{"remember", r.remember != nil}, {"adopt", r.adopt != nil}, {"read", r.read != nil}, {"check", r.check != nil},
 			{"recorded", r.recorded}, {"apply", r.apply != nil}, {"enter", r.enter != nil}, {"open", r.open != nil},
 			{"queue", r.queue != nil},
-			{"caption", r.captions.label != "" || len(r.captions.lines) != 0 || r.captions.perGame != nil || r.captions.patch != 0},
+			{"caption", r.captions.label != "" || len(r.captions.lines) != 0 || r.captions.patch != 0},
 		} {
 			if f.set {
 				got = append(got, f.name)

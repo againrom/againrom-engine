@@ -1832,8 +1832,12 @@ func (w *World) runInstantObserved(in ScriptInstant, obs *castObs) {
 
 // runsInstant reports whether the game has an arm for the instant's type.
 func (w *World) runsInstant(in ScriptInstant) bool {
-	return w.game.scriptOps.instant[in.Op].own || w.scriptMachine().supportsInstant(in) || w.game.runsGroupArm(in)
+	return w.ownInstant(in) || w.scriptMachine().supportsInstant(in) || w.game.runsGroupArm(in)
 }
+
+// ownInstant reports whether the instant's arm is the game's own, not the
+// body both games share.
+func (w *World) ownInstant(in ScriptInstant) bool { return w.game.scriptOps.instant[in.Op].own }
 
 // sharedInstantOps are the instant op bodies both games share, one row
 // per opcode. A game's own rows replace them in its op table

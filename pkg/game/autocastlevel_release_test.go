@@ -122,12 +122,11 @@ func TestReleaseAutoCastLevelsSurviveSAVEAndColdLOAD(t *testing.T) {
 	if ascii := strings.IndexFunc(label, func(r rune) bool { return r > 0x7e }) < 0; ascii && label != "Auto support" {
 		t.Fatalf("caption %q is not the engine word", label)
 	}
-	if f.Archives.Game() == base.GameROM2 {
-		table := LoadTextTable(f.Archives.Containers, DialogsTextPath, f.textCode())
-		for i, want := range words.Choices[ui.GameOptionAutoCast][1:] {
-			if line, ok := table.At(171 + i); !ok || line != want || line == "" {
-				t.Fatalf("level %d is %q, the install's dialogs line %d is %q", i+1, want, 171+i, line)
-			}
+	// The levels are the engine's words in both games: the button holds them.
+	for i, id := range []string{"off", "minimum", "average", "maximum"} {
+		want := EncodeInstallText(f.Words.Engine.Text("options.autocast_"+id), f.textSelector())
+		if got := words.Choices[ui.GameOptionAutoCast][i]; got != want {
+			t.Fatalf("level %d is %q, the engine's word is %q", i, got, want)
 		}
 	}
 	column := f.optionColumn()

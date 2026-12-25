@@ -35,13 +35,13 @@ func (f *flow) pollDiplomacy() {
 	if held == nil || slices.EqualFunc(held, ctx.Relations, same) {
 		return
 	}
-	was, marked := f.menuContext.Relations, f.diplomacy.relations
+	marked := f.diplomacy.relations
 	f.menuContext, f.settingsHold = ctx, settingsHold{}
 	f.openDiplomacy()
 	f.diplomacy.held = ctx.Relations
 	for i := range f.diplomacy.relations {
 		row := &f.diplomacy.relations[i]
-		if at := slices.IndexFunc(was, func(r GameMenuRelation) bool { return same(r, *row) }); at >= 0 && at < len(marked) {
+		if at := slices.IndexFunc(held, func(r GameMenuRelation) bool { return same(r, *row) }); at >= 0 && at < len(marked) {
 			row.Marks = marked[at].Marks
 		}
 	}

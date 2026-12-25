@@ -35,6 +35,7 @@ const editorPrefix = "editor."
 // owner named the support setting anew. A row led by a language holds for that
 // language alone.
 var recaptioned = map[string]bool{"keys.action.spell": true, "options.autocast": true,
+	"ru options.autocast_minimum": true, "ru options.autocast_maximum": true,
 	"ru options.loot_dots": true, "ru options.pathfinding": true, "ru tooltip.delay": true, "ru tooltip.delay_options": true}
 
 // laterIDs are ids authored after the dump, like the editor words.

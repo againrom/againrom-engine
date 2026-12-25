@@ -2,9 +2,7 @@ package game
 
 import (
 	"cmp"
-	"crypto/rand"
 	"crypto/sha256"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -322,8 +320,8 @@ type netDial struct {
 
 // netIdentity binds the two words of a guest to his file across character writes.
 // Both forms share the same stem. Another file gets new words.
-func (p *PersistenceContext) netIdentity(file sessionFile, doc []byte, id uint64) uint64 {
-	options := p.Options
+func (f *FrontEnd) netIdentity(file sessionFile, doc []byte, id uint64) uint64 {
+	options := f.Options
 	stem := strings.TrimSuffix(file.name, filepath.Ext(file.name))
 	key := fmt.Sprintf("NetCharacter.%x", sha256.Sum256([]byte(file.row.dir+"/"+stem)))
 	sum := fmt.Sprintf("%x", sha256.Sum256(doc))
@@ -336,10 +334,8 @@ func (p *PersistenceContext) netIdentity(file sessionFile, doc []byte, id uint64
 		if known, err := strconv.ParseUint(word, 16, 64); err == nil && known != 0 && held == sum {
 			return known
 		}
-		var b [8]byte
 		for id == 0 {
-			_, _ = rand.Read(b[:])
-			id = binary.LittleEndian.Uint64(b[:])
+			id = uint64(f.randomService().FreshSeed(random.NetCharacter))
 		}
 	}
 	value := fmt.Sprintf("%x %s", id, sum)

@@ -304,6 +304,12 @@ func (s *rulesSession) loseGuest(t *testing.T) {
 func TestBrokenLineReturnsTheStandingParty(t *testing.T) {
 	for _, readyFirst := range []bool{false, true} {
 		c := runeCase([2]sim.CellPoint{{X: 16, Y: 16}, {X: 34, Y: 16}})
+		made := c.front
+		c.front = func(t *testing.T) *FrontEnd {
+			f := made(t)
+			f.Font = resolved(missionFont(), nil) // the notice of the lost line
+			return f
+		}
 		s := newRulesSession(t, c, [2]string{"[Settings]\r\nGameType=TEAMPLAY\r\n", ""})
 		host := s.f[0].live
 		if readyFirst {
