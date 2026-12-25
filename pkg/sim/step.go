@@ -238,8 +238,9 @@ const (
 	// names it and Group the request.
 	KindChooseInn uint8 = 0x50
 	// KindPassInnTime is an Againrom command with no original opcode: X
-	// milliseconds of real time the ticks did not count pass on the time limit
-	// of every open delivery. It is applied before entity lookup.
+	// milliseconds of real time the ticks did not count, passed before tick Y,
+	// on the time limit of every delivery open then. It is applied before
+	// entity lookup.
 	KindPassInnTime uint8 = 0x52
 	// KindWearLayer is an Againrom command with no original opcode: Entity puts
 	// on or takes off the clothing layer whose item code Spell holds. The driver

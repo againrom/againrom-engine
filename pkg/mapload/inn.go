@@ -147,9 +147,10 @@ func innRewardItems(t *Table) sim.InnRewardItems {
 	}
 	return sim.InnRewardItems{
 		Name: func(code uint16) string {
-			// Bit 7 of the row byte marks a school book of an older save: its
-			// low bits name a spell and no row.
-			if row := int(code & 0xff); code>>8 == 0x0e && row < 0x80 && t.MagicItems != nil && row < t.MagicItems.Len() {
+			// A school book of an older save names a spell in its row byte and
+			// no row.
+			_, book := sim.PlainItem(code).BookSpell(SpellGameOf(t))
+			if row := int(code & 0xff); code>>8 == 0x0e && !book && t.MagicItems != nil && row < t.MagicItems.Len() {
 				return strings.ReplaceAll(t.MagicItems.EntryName(row), "_", " ")
 			}
 			return ""

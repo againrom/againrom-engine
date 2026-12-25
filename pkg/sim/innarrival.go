@@ -8,11 +8,13 @@ import (
 	"againrom/pkg/intmath"
 )
 
-func (w *World) innTime() uint32 { return uint32(w.tick * 1000 / 16) }
+func (w *World) innTime() uint32 { return innTimeAt(w.tick) }
 
-// InnTimeRuns reports an open quest under a time limit.
-func (w *World) InnTimeRuns() bool {
-	return slices.ContainsFunc(w.inn.InnQuests, InnQuest.timeRuns)
+func innTimeAt(tick uint64) uint32 { return uint32(tick * 1000 / 16) }
+
+// InnTimeRuns reports a quest that real time passed before tick since counts on.
+func (w *World) InnTimeRuns(since uint64) bool {
+	return slices.ContainsFunc(w.inn.InnQuests, func(q InnQuest) bool { return q.timeCounts(innTimeAt(since)) })
 }
 
 func (q InnQuest) timeRuns() bool {
@@ -20,20 +22,37 @@ func (q InnQuest) timeRuns() bool {
 	return q.State == innActive && row.limit != 0
 }
 
-// expired reports a running limit that is over by the original's raw compare
-// (R2-ENGINE-2367); a start passInnTime moved before the clock's zero stands
-// above now and counts the span.
-func (q InnQuest) expired(now uint32) bool {
-	limit := q.Duration * 1000 >> 4
-	return q.timeRuns() && (now >= q.Start+limit || q.Start > now && now-q.Start >= limit)
+// timeCounts reports a quest whose limit takes the real time passed before
+// since: it runs, or its delivery arrived from since on.
+func (q InnQuest) timeCounts(since uint32) bool {
+	row, _ := innKindOf(q.Kind)
+	return row.limit != 0 && (q.State == innActive || q.State == innFinished && q.Arrived >= since)
 }
 
-// passInnTime moves the start of every running limit back by ms, so the limit
-// follows the real clock the original reads (R2-ENGINE-5405).
-func (w *World) passInnTime(ms int32) {
+// expired reports a running limit that is over at now.
+func (q InnQuest) expired(now uint32) bool { return q.timeRuns() && q.over(now) }
+
+// over is the original's raw compare of the limit (R2-ENGINE-2367); a start
+// passInnTime moved before the clock's zero stands above now and counts the
+// span.
+func (q InnQuest) over(now uint32) bool {
+	limit := q.Duration * 1000 >> 4
+	return now >= q.Start+limit || q.Start > now && now-q.Start >= limit
+}
+
+// passInnTime moves the start of every running limit back by the ms of real
+// time that passed before tick since, so the limit follows the real clock the
+// original reads (R2-ENGINE-5405). In a network session that time comes some
+// turns late: a delivery that arrived meanwhile fails if it was over by then.
+func (w *World) passInnTime(ms int32, since uint64) {
 	for i := range w.inn.InnQuests {
-		if q := &w.inn.InnQuests[i]; q.timeRuns() {
-			q.Start -= uint32(ms)
+		q := &w.inn.InnQuests[i]
+		if !q.timeCounts(innTimeAt(since)) {
+			continue
+		}
+		q.Start -= uint32(ms)
+		if q.State == innFinished && q.over(q.Arrived) {
+			q.fail()
 		}
 	}
 }
@@ -128,7 +147,7 @@ func (w *World) ageInnOffers() {
 	counted := make([]InnPasses, 0, len(w.innMap.Sites))
 	for _, s := range w.innMap.Sites {
 		p := InnPasses{Inn: s.Key, Passes: 1}
-		if i := slices.IndexFunc(w.inn.InnPasses, func(p InnPasses) bool { return p.Inn == s.Key }); i >= 0 {
+		if i, ok := slices.BinarySearchFunc(w.inn.InnPasses, s.Key, func(p InnPasses, key uint32) int { return cmp.Compare(p.Inn, key) }); ok {
 			p.Passes = min(w.inn.InnPasses[i].Passes+1, innPassLimit+1)
 		}
 		if p.Passes > innPassLimit && !slices.ContainsFunc(w.inn.InnGuests, func(v BuildingVisit) bool { return v.Structure == s.Structure }) {
@@ -232,6 +251,9 @@ func (w *World) arriveInnQuest(q *InnQuest, event innArrival, now uint32) {
 		if i := indexOfEntity(w.entities, EntityID(uint16(q.Subject))); i >= 0 {
 			w.transferInnEscort(i, event.owner)
 		}
+	}
+	if q.timeRuns() {
+		q.Arrived = now
 	}
 	q.State = innFinished
 }

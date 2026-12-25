@@ -543,10 +543,9 @@ func (w *World) StructureSight(viewer uint32, scanRange func(kind uint16) uint8)
 // body that has just moved (TERR-TILE-079).
 func (w *World) SightOf(owner uint32, ids []EntityID) []byte {
 	stamp := make([]byte, len(w.grid))
-	for i := range w.entities {
-		e := w.entities[i]
-		if containsEntityID(ids, e.ID) {
-			w.fogBody(stamp, owner, &e)
+	for _, id := range ids {
+		if i := indexOfEntity(w.entities, id); i >= 0 {
+			w.fogBody(stamp, owner, &w.entities[i])
 		}
 	}
 	return stamp
@@ -567,15 +566,6 @@ func (e Entity) SightWord(human bool) uint16 {
 		return rules.SightWord(e.Mind, e.Reaction, int32(e.ScanRange))
 	}
 	return uint16(e.ScanRange) << 8
-}
-
-func containsEntityID(ids []EntityID, id EntityID) bool {
-	for _, v := range ids {
-		if v == id {
-			return true
-		}
-	}
-	return false
 }
 
 // actorSight rebuilds one actor's perception from canonical terrain and actor

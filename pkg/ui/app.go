@@ -3009,9 +3009,6 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 		// event whose pointer is not over the frame at all,
 		wheelAt, onFrame := a.windowToNativeFrame(in.CursorX, in.CursorY)
 		shopRows := shopRegion.WheelStep(in)
-		if pager, ok := a.flow.town.(ShopPager); ok && in.PageUp != in.PageDown {
-			pager.ShopPageKey(in.PageDown)
-		}
 		switch {
 		case shopRows != 0 && onFrame:
 			a.flow.scrollShop(wheelAt, shopRows)
@@ -3139,6 +3136,11 @@ func (a *App) stepTownAt(in appInput, now time.Time) {
 			}
 		default:
 			a.holdShopArrow(shopView, in)
+		}
+		// The page turns after the pointer's act, which names its things by the
+		// cells shown.
+		if pager, ok := a.flow.town.(ShopPager); ok && in.PageUp != in.PageDown {
+			pager.ShopPageKey(in.PageDown)
 		}
 		return
 	}

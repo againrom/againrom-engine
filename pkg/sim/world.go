@@ -2255,7 +2255,7 @@ type World struct {
 	loadedRecord LoadedRecord
 
 	// struck is each actor's last struck victim (pendingattack.go).
-	struck map[EntityID]StruckVictim
+	struck []ActorVictim
 
 	heldSpells map[EntityID]uint16
 }

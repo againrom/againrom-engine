@@ -364,6 +364,7 @@ type Viewer struct {
 	entities []MapEntity
 
 	structureStates       []MapStructure
+	structureAt           map[uint32]int // each id's first place in structureStates
 	structureInfo         map[uint32]*terrain.StructureClass
 	structureSet          *terrain.StructureSet
 	unitInspectionPicture func(uint32) *image.RGBA
@@ -2373,6 +2374,16 @@ type MapStructure struct {
 func (v *Viewer) SetStructures(structures []MapStructure) {
 	v.hover.valid = false
 	v.structureStates = structures
+	if v.structureAt == nil {
+		v.structureAt = make(map[uint32]int, len(structures))
+	} else {
+		clear(v.structureAt)
+	}
+	for i, s := range structures {
+		if _, ok := v.structureAt[s.ID]; !ok {
+			v.structureAt[s.ID] = i
+		}
+	}
 	if len(structures) == 0 {
 		clear(v.ruinedStructureIDs)
 		return

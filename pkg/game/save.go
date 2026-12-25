@@ -107,7 +107,7 @@ type Snapshot struct {
 	// form does not carry (worldcarriers.go).
 	loadedRecord sim.LoadedRecord
 	// struck is the live World's last struck victims, on the same terms.
-	struck     map[sim.EntityID]sim.StruckVictim
+	struck     []sim.ActorVictim
 	heldSpells map[sim.EntityID]uint16
 	// loadedDocument is the loaded document while the writer replaces
 	// SavedDocument with the World-built one; only unknown spans read it.

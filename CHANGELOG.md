@@ -363,6 +363,13 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] In an inn on a map where you already have a quest, the first button reads "Cancel quest" and About stays silent and carries no word, as in the original.
 - [BASE] A Heal on a unit whose health stands above its maximum, as some saves keep it, leaves that health. Before, it took health down to the maximum.
 - [ROM2] A town save opened by the original game now shows the hero's full load, and the quest scroll lies after the other things in his bag. Before, the weight left out most of the bag and the scroll lay before them.
+- [ROM1] A hero of a network game who leaves the map through a church with two scrolls ordered and neither read keeps both. Before, the second one was lost.
+- [ROM2] In a network game a courier who comes after the time limit gets no reward, also when the game stood still for a moment waiting for another player just before he came. Before, he was paid.
+- [ROM2] A character made for the network game with a face you chose keeps it on his sheet and on the map. Before, both showed the first face of his kind.
+- [BASE] A thing you take off a hero, put on or drop at the very moment a number key calls another group stays with the hero it began with. Before, the other hero could lose his own.
+- [BASE] In a shop, Page Up or Page Down pressed at the moment you let a thing go on the table puts there the thing you picked up. Before, it was another one from the new page.
+- [ROM2] The warnings before the map of a network game changes come every time. Before, they could stay out for the rest of the map after the connection had been slow for a moment.
+- [BASE] Large battles and maps with many buildings run and load a little faster.
 
 ### For map makers and modders
 
@@ -494,6 +501,9 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] Copying a dialogue with several one-time replies to another map keeps them apart. Before, taking one could hide another.
 - [BASE] In the map editor the second creature placed with the same tool keeps the chosen player. Before, on a map with numbered variables it could go to the enemy.
 - [BASE] Trying a trigger in the map editor now answers as the game does about a lost mission, the starting hero, a woman mission hero, a dropped message page and a changed variable. Before, one message number could close the editor.
+- [ROM2] The card of a weapon with a spell of a power above 255 shows the damage that power gives. Before, it counted the power from zero again past 255 and showed too little.
+- [BASE] A unit can hold more than 65,535 pieces of one thing. Before, picking up the piece past that number made the whole pile disappear.
+- [ROM2] The runes of the team game and the things that raise all skills work when a mod puts them in row 160 of the item table or later. Before, a hero could take such a rune, but bringing it home counted nothing.
 
 ### For developers
 

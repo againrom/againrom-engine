@@ -128,6 +128,22 @@ func TestScrollReadBeforeTheCastStartsReplacesIt(t *testing.T) {
 	})
 }
 
+// A hero who leaves the map with two scrolls ordered and none begun keeps both.
+func TestMissionReturnGivesBackTheQueuedScroll(t *testing.T) {
+	w := scrollQueueWorld(t, false, 3)
+	w.entities[0].TypeID = HumanTypeID
+	w.applyCommands([]Command{UseScrollAt(1, 0, CellPoint{X: 6, Y: 5}), UseScrollAt(1, 0, CellPoint{X: 8, Y: 7})}, nil)
+	if len(w.scrollCasts) != 2 || scrollQueuedCount(w) != 1 || teleportStack(w) != 1 {
+		t.Fatalf("pack %d, casts %+v; want one scroll left, one cast and one queued", teleportStack(w), w.scrollCasts)
+	}
+	if err := w.NormalizeMissionSurvivors(w.entities[0].Owner); err != nil {
+		t.Fatal(err)
+	}
+	if teleportStack(w) != 3 || len(w.scrollCasts) != 0 {
+		t.Fatalf("pack %d, casts %+v; want all three scrolls back", teleportStack(w), w.scrollCasts)
+	}
+}
+
 // A scroll used during a book wind-up leaves the wind-up running and casts
 // after the release.
 func TestScrollQueueWaitsBehindBookWindUp(t *testing.T) {

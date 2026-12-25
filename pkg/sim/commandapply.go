@@ -63,7 +63,7 @@ func (w *World) applyCommands(cmds []Command, obs *castObs) map[EntityID]bool {
 			continue
 		}
 		if c.Kind == KindPassInnTime {
-			w.passInnTime(c.X)
+			w.passInnTime(c.X, uint64(uint32(c.Y)))
 			continue
 		}
 		if c.Kind == KindWearLayer {

@@ -1,9 +1,10 @@
 package sim
 
 import (
+	"cmp"
 	"encoding/binary"
 	"fmt"
-	"maps"
+	"slices"
 )
 
 // An actor holds two victims (UNIT-625, R2-ENGINE-5580). The queued one is the order's, word
@@ -16,15 +17,30 @@ type StruckVictim struct {
 	Kind   AttackTargetKind
 }
 
+// ActorVictim is the last victim of Actor.
+type ActorVictim struct {
+	Actor EntityID
+	StruckVictim
+}
+
+// struckAt is the place of actor id among the last victims, which ascend by
+// actor.
+func (w *World) struckAt(id EntityID) (int, bool) {
+	return slices.BinarySearchFunc(w.struck, id, func(v ActorVictim, id EntityID) int { return cmp.Compare(v.Actor, id) })
+}
+
 // noteStruck keeps the victim the strike actor id now loads is aimed at. The
-// map is replaced, not changed: a staged World copy shares it.
+// list is replaced, not changed: a staged World copy shares it.
 func (w *World) noteStruck(id EntityID, v StruckVictim) {
-	if held, ok := w.struck[id]; ok && held == v {
+	at, ok := w.struckAt(id)
+	if ok && w.struck[at].StruckVictim == v {
 		return
 	}
-	next := make(map[EntityID]StruckVictim, len(w.struck)+1)
-	maps.Copy(next, w.struck)
-	next[id] = v
+	next := append(make([]ActorVictim, 0, len(w.struck)+1), w.struck...)
+	if !ok {
+		next = slices.Insert(next, at, ActorVictim{Actor: id})
+	}
+	next[at].StruckVictim = v
 	w.struck = next
 }
 
@@ -37,19 +53,22 @@ func (w *World) noteCastAt(id, target EntityID, atCell bool) {
 }
 
 // StruckVictims is each actor's last struck victim; it is read, not changed.
-func (w *World) StruckVictims() map[EntityID]StruckVictim { return w.struck }
+func (w *World) StruckVictims() []ActorVictim { return w.struck }
 
 // SetStruckVictims puts back what StruckVictims gave.
-func (w *World) SetStruckVictims(v map[EntityID]StruckVictim) { w.struck = v }
+func (w *World) SetStruckVictims(v []ActorVictim) { w.struck = v }
 
 // ActiveVictim is the victim word actor+0x5c names, while the World holds it.
 func (w *World) ActiveVictim(e Entity) (EntityID, AttackTargetKind, bool) {
 	if e.HasAttackTarget && !w.BetweenStrikes(e) {
 		return e.AttackTarget, e.AttackTargetKind, true
 	}
-	v, ok := w.struck[e.ID]
-	if !ok ||
-		v.Kind == AttackTargetUnit && indexOfEntity(w.entities, v.Target) < 0 ||
+	at, ok := w.struckAt(e.ID)
+	if !ok {
+		return 0, AttackTargetUnit, false
+	}
+	v := w.struck[at]
+	if v.Kind == AttackTargetUnit && indexOfEntity(w.entities, v.Target) < 0 ||
 		v.Kind == AttackTargetStructure && indexOfStructure(w.structures, StructureID(v.Target)) < 0 {
 		return 0, AttackTargetUnit, false
 	}

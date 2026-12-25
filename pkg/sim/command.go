@@ -339,8 +339,11 @@ func WearCarried(hero EntityID, ticket uint32) Command {
 	return Command{Kind: KindWearCarried, Entity: hero, Group: ticket}
 }
 
-// PassInnTime is ms milliseconds of real time on the open deliveries' limits.
-func PassInnTime(ms int32) Command { return Command{Kind: KindPassInnTime, X: ms} }
+// PassInnTime is ms milliseconds of real time on the deliveries' limits, passed
+// before tick since.
+func PassInnTime(ms int32, since uint64) Command {
+	return Command{Kind: KindPassInnTime, X: ms, Y: int32(uint32(since))}
+}
 
 // WearLayer has actor put on the clothing layer of item code, or take it off.
 func WearLayer(actor EntityID, code uint16) Command {

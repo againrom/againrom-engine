@@ -151,7 +151,7 @@ func (d deadBodyWriter) items(index uint16, body sim.DeadBody, w *sim.World) err
 	}
 	write := func(st sim.ItemStack, place int) (uint16, error) {
 		owned, _ := body.ChildrenAt(uint32(place))
-		return d.item(currentItemRecordValue(st.Instance(), place < sim.EquipSlots, weights, b.table), st.Count, owner, owned)
+		return d.item(currentItemRecordValue(st.Instance(), place < sim.EquipSlots, weights, b.table), min(st.Count, 65535), owner, owned)
 	}
 	var worn [sim.EquipSlots]uint16
 	for slot, item := range body.Worn {

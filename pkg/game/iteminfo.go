@@ -179,7 +179,7 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 		case 41:
 			spell, onStruck := shopstock.CastSpell(shopstock.OperandLow(effect.Operand))
 			spell = uint16(uint8(spell))
-			power, context := int32(uint8(shopstock.OperandHigh(effect.Operand))), weaponDetails
+			power, context := shopstock.OperandPower(effect.Operand), weaponDetails
 			name := weaponSpellName(spell, table)
 			if int(spell) < len(words.ItemSpellNames) && words.ItemSpellNames[spell] != "" {
 				name = words.ItemSpellNames[spell]
@@ -194,7 +194,7 @@ func castWeaponInfoLines(item sim.ItemInstance, table *mapload.Table, words ui.W
 			}
 			onStruck = onStruck && sim.SpellStrikesAlone(knower.rule)
 			if onStruck {
-				loss, ticks := sim.StruckEffect(mapload.SpellGameOf(table), mapload.TableRules(table), knower.rule, shopstock.OperandPower(effect.Operand))
+				loss, ticks := sim.StruckEffect(mapload.SpellGameOf(table), mapload.TableRules(table), knower.rule, power)
 				knower.c, context = sim.SpellCharacteristics{DamageMin: loss, DamageMax: loss, Duration: ticks}, struckDetails
 			}
 			knower.c.Range = int64(uint8(w.Range))

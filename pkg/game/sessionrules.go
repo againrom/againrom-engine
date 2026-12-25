@@ -184,11 +184,11 @@ func countdownMark(left uint64) (seconds int, ok bool) {
 	return seconds, seconds%60 == 0 || seconds < 60 && seconds%15 == 0
 }
 
-// passMapTime reads the map's time at a turn boundary, where both peers hold
-// the same tick. Past the limit the session goes back to Select map to play
-// with no packet: each peer comes to this turn by itself, and one sent ahead
-// would end the slower peer's map early.
-func (mw *mapWorld) passMapTime() {
+// passMapTime reads the map's time after a turn of ticks, where both peers hold
+// the same tick, and announces a mark any of them reached. Past the limit the
+// session goes back to Select map to play with no packet: each peer comes to
+// this turn by itself, and one sent ahead would end the slower peer's map early.
+func (mw *mapWorld) passMapTime(ticks int) {
 	s := mw.lockstep
 	if s.mapTicks == 0 || s.end != SessionPlaying {
 		return
@@ -201,7 +201,11 @@ func (mw *mapWorld) passMapTime() {
 	if mode := mw.world.BuildRules().GameType; !s.countdown || mode != sim.GameCooperative && mode != sim.GameArena {
 		return
 	}
-	if seconds, ok := countdownMark(s.mapTicks - tick); ok && mw.view != nil {
+	for back := range uint64(ticks) {
+		seconds, ok := countdownMark(s.mapTicks - tick + back)
+		if !ok || mw.view == nil {
+			continue
+		}
 		row, n := mw.view.Words().MapChangeIn[0], seconds/60
 		if seconds < 60 {
 			row, n = mw.view.Words().MapChangeIn[1], seconds

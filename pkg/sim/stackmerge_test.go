@@ -50,8 +50,8 @@ func TestStackMergePickupCountAndWeight(t *testing.T) {
 				t.Fatalf("TakeSack: %v", err)
 			}
 			stacks := w.carried[0]
-			if len(stacks) != 1 || stacks[0].Code != code || stacks[0].Count != 0 {
-				t.Fatalf("carried stacks = %+v, want code %#x count 0", stacks, code)
+			if len(stacks) != 1 || stacks[0].Code != code || stacks[0].Count != 65536 {
+				t.Fatalf("carried stacks = %+v, want code %#x count 65536", stacks, code)
 			}
 			if got := w.entities[0].ActorLoad.Accumulator - before; got != weight {
 				t.Fatalf("accumulator grew by %d, want %d", got, weight)

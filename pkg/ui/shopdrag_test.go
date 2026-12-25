@@ -143,6 +143,30 @@ func TestShopCounterRimTakesAThingAndUndoAnswersBesideItsPicture(t *testing.T) {
 	}
 }
 
+// pagedShopTown counts the drags the town took before its shelf turned.
+type pagedShopTown struct {
+	*fakeShopTown
+	draggedBefore int
+}
+
+func (p *pagedShopTown) ShopPageKey(bool) { p.draggedBefore = len(p.dragged) }
+
+// A page key in the update of the release turns the shelf after the thing that
+// was picked up is on the table.
+func TestPageKeyAtTheReleaseMovesTheThingPickedUp(t *testing.T) {
+	a, town := shopDragTestApp(t)
+	paged := &pagedShopTown{fakeShopTown: town}
+	a.SetTown(paged)
+	now := time.Unix(1_700_000_000, 0)
+	at := image.Pt(shopTableRegion.Min.X+10, shopTableRegion.Min.Y+40)
+	a.step(appInput{CursorX: shopDragShelfPoint.X, CursorY: shopDragShelfPoint.Y, PrimaryPressed: true}, now)
+	a.step(appInput{CursorX: at.X, CursorY: at.Y}, now)
+	a.step(appInput{CursorX: at.X, CursorY: at.Y, PrimaryReleased: true, PageDown: true}, now)
+	if len(town.dragged) != 1 || paged.draggedBefore != 1 {
+		t.Fatalf("%d drags, %d before the page turned; want one before it", len(town.dragged), paged.draggedBefore)
+	}
+}
+
 // TestTheApplicationDragsFromPackToAnUnwornDollArea is the doll's own
 // fallback (round-2 adversarial review, tenth pass): a release inside
 // shopDollAreaAt that names no marked slot at all — shopTestMask marks

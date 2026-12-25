@@ -293,6 +293,15 @@ func (w *World) savedGroupByID(id uint32) *SavedGroup {
 	return nil
 }
 
+// savedGroupNear is savedGroupByID for a group listed at place at, where it
+// stands until the list loses one before it.
+func (w *World) savedGroupNear(at int, id uint32) *SavedGroup {
+	if at < len(w.savedGroups.Groups) && w.savedGroups.Groups[at].ID == id {
+		return &w.savedGroups.Groups[at]
+	}
+	return w.savedGroupByID(id)
+}
+
 func (w *World) groupRateEntity(e Entity) Entity {
 	e.GroupSpeed = 0
 	if g := w.savedGroupFor(e.ID); g != nil {
@@ -692,12 +701,12 @@ func (w *World) savedGroupPassTraced(obs *castObs, withdrawals *withdrawalObs) {
 	}
 	var last listed
 	var ended []uint32
-	for _, at := range walk {
-		if last.player != 0 && w.savedGroupByID(last.id) == nil {
+	for gi, at := range walk {
+		if last.player != 0 && w.savedGroupNear(gi-1, last.id) == nil {
 			ended = append(ended, last.player)
 		}
 		last = listed{}
-		g := w.savedGroupByID(at.id)
+		g := w.savedGroupNear(gi, at.id)
 		if g == nil || slices.Contains(ended, at.player) || g.AI[0x45] == 0 && !w.safeMode {
 			continue
 		}

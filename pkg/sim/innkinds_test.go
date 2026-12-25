@@ -175,18 +175,26 @@ func TestInnKindAddedAsTimedEscortRowIsOfferedTakenAndDelivered(t *testing.T) {
 	// Real time the ticks did not count runs the limit out.
 	limit := int32(taken.Duration * 1000 >> 4)
 	for _, late := range []int32{limit - 1, limit} {
-		w.passInnTime(late)
+		w.passInnTime(late, w.tick)
 		probe := w.inn.InnQuests[slices.IndexFunc(w.inn.InnQuests, func(q InnQuest) bool { return q.Kind == added })]
 		w.arriveInnQuest(&probe, innArrival{target: probe.Target, subject: probe.Subject, unitAlive: true}, taken.Start)
-		if (probe.State == innFailed) != (late == limit) || !w.InnTimeRuns() {
+		if (probe.State == innFailed) != (late == limit) || !w.InnTimeRuns(w.tick) {
 			t.Fatalf("%d of %d ms passed: %+v", late, limit, probe)
 		}
-		w.passInnTime(-late)
+		w.passInnTime(-late, w.tick)
 	}
 	w.entities[1].X, w.entities[1].Y = 12, 12
 	w.checkInnArrivalsAt(taken.Start)
 	if !slices.ContainsFunc(w.inn.InnQuests, func(q InnQuest) bool { return q.Kind == added && q.State == innFinished }) {
 		t.Fatalf("quests %+v, want the added kind finished on the escort's arrival in time", w.inn.InnQuests)
+	}
+	// A network turn brings the time after the arrival: what passed later
+	// changes nothing, what passed before ends the delivery.
+	for _, since := range []uint64{w.tick + 1, w.tick} {
+		w.passInnTime(limit, since)
+		if slices.ContainsFunc(w.inn.InnQuests, func(q InnQuest) bool { return q.Kind == added && q.State == innFailed }) != (since == w.tick) {
+			t.Fatalf("time passed before tick %d of %d: %+v", since, w.tick, w.inn.InnQuests)
+		}
 	}
 }
 

@@ -358,15 +358,16 @@ func (w *World) cancelScroll(ci int) bool {
 	return w.cancelScrollAt(ci, k)
 }
 
-// returnScroll ends a kept member's scroll cast at the mission's end. A wind-up
+// returnScroll ends a kept member's scroll casts at the mission's end. A wind-up
 // spends its scroll and any held one; a waiting one returns to the pack, as the
-// original does only on a matching last Spell (PARTY-M100-034).
+// original does only on a matching last Spell (PARTY-M100-034), and so does one
+// queued behind another cast.
 func (w *World) returnScroll(ci int) bool {
 	if s := w.orderStateAt(ci); s.scrollBegun() {
 		w.spendScroll(s.scrollAt)
 		w.spendHeldScroll(w.entities[ci].ID)
 	}
-	return w.cancelScroll(ci)
+	return w.cancelScroll(ci) && w.dropQueuedScroll(ci)
 }
 
 func (w *World) cancelScrollAt(ci, k int) bool {

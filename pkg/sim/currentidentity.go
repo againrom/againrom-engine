@@ -39,14 +39,14 @@ func (w *World) RestoreActorIdentities(ids map[EntityID]EntityID, floor *uint64)
 	sortSavedDiaries(n.savedDiaries)
 	struck := n.struck
 	n.struck = nil
-	for id, v := range struck {
-		to, known := ids[id]
+	for _, v := range struck {
+		to, known := ids[v.Actor]
 		if v.Kind == AttackTargetUnit {
 			target, ok := ids[v.Target]
 			v.Target, known = target, known && ok
 		}
 		if known {
-			n.noteStruck(to, v)
+			n.noteStruck(to, v.StruckVictim)
 		}
 	}
 	n.remapHeldSpells(ids)

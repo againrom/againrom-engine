@@ -2520,17 +2520,23 @@ func (mw *mapWorld) deterministicFrame() {
 	})
 }
 
-func (mw *mapWorld) frameAdvance(advance func()) {
-	mw.pressEnded = true
-	mw.refreshInventorySelection()
-	mw.observeWeapons()
-	mw.advanceWeaponSwaps()
+// takeInventoryRequests orders what the last gestures asked of the hero whose
+// pack and figure are shown.
+func (mw *mapWorld) takeInventoryRequests() {
 	mw.equipFromPack()
 	mw.unequipFromWorn()
 	mw.unequipFromDoll()
 	mw.moveWithinPack()
 	mw.dropFromInventory()
 	mw.dropGoldFromPurse()
+}
+
+func (mw *mapWorld) frameAdvance(advance func()) {
+	mw.pressEnded = true
+	mw.refreshInventorySelection()
+	mw.observeWeapons()
+	mw.advanceWeaponSwaps()
+	mw.takeInventoryRequests()
 	advance()
 	mw.refreshPlayerPages()
 	mw.refreshPack()
@@ -2598,10 +2604,16 @@ func (mw *mapWorld) switchInventorySubject(selected uint32) {
 		return
 	}
 	// A worn thing in the hand goes to its holder's pack when another unit takes
-	// the lead, as a pack thing does (PARTY-072, R2-ENGINE-5743).
-	if slot, held := mw.view.DraggedDollSlot(); held && mw.invSubject.ID != selected &&
-		mw.playerMayManage(sim.EntityID(mw.invSubject.ID), false) {
-		mw.enqueueUnequip(slot)
+	// the lead, as a pack thing does (PARTY-072, R2-ENGINE-5743). So does what a
+	// gesture that ended in the same update asked: it began with the holder.
+	if mw.invSubject.ID != selected {
+		set := mw.invSubjectSet
+		mw.invSubjectSet = set && mw.playerMayManage(sim.EntityID(mw.invSubject.ID), false)
+		if slot, held := mw.view.DraggedDollSlot(); held {
+			mw.enqueueUnequip(slot)
+		}
+		mw.takeInventoryRequests()
+		mw.invSubjectSet = set
 	}
 	index := mw.managedMember(sim.EntityID(selected))
 	member, pack := mw.swapMember(sim.EntityID(selected))
@@ -3963,9 +3975,13 @@ func (mw *mapWorld) grab(entity uint32, col, row int, action ui.GrabAction) {
 // bucket the unit that arrived later (R2-ENGINE-5254).
 func (mw *mapWorld) collectTaker(press []sim.EntityID) (taker sim.EntityID, ok bool) {
 	best := uint32(0)
+	pressed := make(map[sim.EntityID]bool, len(press))
+	for _, id := range press {
+		pressed[id] = true
+	}
 	for _, e := range mw.world.EntityView() {
 		bucket := e.SourceBinding.RuntimeID >> 4 % 17
-		if slices.Contains(press, e.ID) && mw.world.SackCollector(e.ID) && (!ok || bucket <= best) {
+		if pressed[e.ID] && mw.world.SackCollector(e.ID) && (!ok || bucket <= best) {
 			taker, best, ok = e.ID, bucket, true
 		}
 	}
@@ -4278,7 +4294,7 @@ func (mw *mapWorld) paceTo(now time.Time) (ticks, applied int) {
 			mw.pauseInnTime(elapsed)
 			return 0, 0
 		}
-		mw.passInnTime(1, int(min(elapsed, nominalTick)/time.Microsecond))
+		mw.passInnTime(1, int(min(elapsed, nominalTick)/time.Microsecond), mw.world.Tick())
 		mw.clock.AdvanceOne()
 		applied = mw.tick()
 		mw.view.SetPhase(0, mw.clock.Period())
@@ -4303,7 +4319,7 @@ func (mw *mapWorld) paceTo(now time.Time) (ticks, applied int) {
 	if bound := maxCatchUp(mw.clock.Period()); n > bound {
 		n = bound
 	}
-	mw.passInnTime(n, n*mw.clock.Period())
+	mw.passInnTime(n, n*mw.clock.Period(), mw.world.Tick())
 	applied = mw.advanceTicks(n, nil)
 	mw.view.SetPhase(mw.clock.Remainder(), mw.clock.Period())
 	return n, applied
@@ -4319,18 +4335,18 @@ func (mw *mapWorld) pauseInnTime(elapsed time.Duration) {
 	}
 }
 
-// passInnTime counts n ticks that take us microseconds of real time and gives
-// the world the seconds its ticks have not counted, as one command every
-// machine of a session applies at the same turn (DIV-5664).
-func (mw *mapWorld) passInnTime(n, us int) {
-	if !mw.world.InnTimeRuns() {
+// passInnTime counts n ticks from tick since that take us microseconds of real
+// time and gives the world the seconds its ticks have not counted, as one
+// command every machine of a session applies at the same turn (DIV-5664).
+func (mw *mapWorld) passInnTime(n, us int, since uint64) {
+	if !mw.world.InnTimeRuns(since) {
 		mw.innTimeUS = 0
 		return
 	}
 	mw.innTimeUS += us - n*int(nominalTick/time.Microsecond)
 	if ms := mw.innTimeUS / 1000; ms >= 1000 || ms <= -1000 {
 		mw.innTimeUS -= ms * 1000
-		mw.pending = append(mw.pending, sim.PassInnTime(int32(ms)))
+		mw.pending = append(mw.pending, sim.PassInnTime(int32(ms), since))
 	}
 }
 

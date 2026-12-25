@@ -747,7 +747,7 @@ func (mw *mapWorld) tryLockstepTurn() (ticks, applied int) {
 	} else {
 		mw.sendTurns(turn, localCmds)
 	}
-	mw.passMapTime()
+	mw.passMapTime(turnTicks)
 	s.receive()
 	return turnTicks, applied
 }
@@ -786,7 +786,7 @@ func (mw *mapWorld) paceLockstepTo(now time.Time) (ticks, applied int) {
 		mw.lockstep.choosePace(now, time.Duration(max(1, mw.clock.Period()))*time.Microsecond)
 	}
 	if waited := mw.lockstep.elapsedUS - turnPeriodUS; counts && ticks > 0 {
-		mw.passInnTime(ticks, ticks*mw.clock.Period())
+		mw.passInnTime(ticks, ticks*mw.clock.Period(), mw.world.Tick()-uint64(ticks))
 	} else if counts {
 		mw.innTimeUS += min(waited, turnPeriodUS)
 	}

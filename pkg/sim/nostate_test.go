@@ -241,7 +241,7 @@ var nstPinned = []struct {
 		// LOAD writes and a SAVE's absence rules read, carried across a decode
 		// like ghost; no tick reads it.
 		{"loadedRecord", "sim.LoadedRecord"},
-		{"struck", "map[sim.EntityID]sim.StruckVictim"},
+		{"struck", "[]sim.ActorVictim"},
 		{"heldSpells", "map[sim.EntityID]uint16"},
 	}},
 	{"Entity", reflect.TypeOf(Entity{}), []nstField{

@@ -15,10 +15,8 @@ func (v *Viewer) structureState(ref InspectionSubject) (MapStructure, bool) {
 	if ref.Kind != InspectionStructure {
 		return MapStructure{}, false
 	}
-	for _, s := range v.structureStates {
-		if s.ID == ref.ID {
-			return s, true
-		}
+	if i, ok := v.structureAt[ref.ID]; ok {
+		return v.structureStates[i], true
 	}
 	return MapStructure{}, false
 }
@@ -79,11 +77,6 @@ func (v *Viewer) dropUnseenStructures() {
 	for _, id := range v.loadedStructures {
 		loaded[id] = true
 	}
-	owners := make(map[uint32]uint32, len(v.structureStates))
-	// Backwards, so the first state of an id wins, as in structureState.
-	for _, s := range slices.Backward(v.structureStates) {
-		owners[s.ID] = s.Owner
-	}
 	unseen := map[uint32]bool{}
 	for _, record := range v.grid.Structures {
 		ref := InspectionSubject{InspectionStructure, record.ID}
@@ -92,7 +85,8 @@ func (v *Viewer) dropUnseenStructures() {
 		}
 		c := v.structureInfo[record.ID]
 		col, row := terrain.AnchorCell(record.X, record.Y)
-		if c == nil || v.structureSight(owners[record.ID], c, image.Pt(col, row)) == FogVisible {
+		s, _ := v.structureState(ref)
+		if c == nil || v.structureSight(s.Owner, c, image.Pt(col, row)) == FogVisible {
 			continue
 		}
 		if ref == v.selStructure {

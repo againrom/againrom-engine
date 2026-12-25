@@ -113,8 +113,11 @@ type InnQuest struct {
 	Kind, State                   uint8
 	Owner, Giver, Target, Subject uint32
 	Reward                        int32
-	Duration, Start               uint32         `json:",omitempty"`
-	Prizes                        []ItemInstance `json:",omitempty"`
+	Duration, Start               uint32 `json:",omitempty"`
+	// Arrived is the clock at the arrival of a delivery under a time limit;
+	// zero before it, without a limit and in an older save.
+	Arrived uint32         `json:",omitempty"`
+	Prizes  []ItemInstance `json:",omitempty"`
 	// PrizeCounts is each prize item's unit count when one entry holds more
 	// than one unit; empty means one unit each (R2-ENGINE-3970).
 	PrizeCounts []uint16 `json:",omitempty"`

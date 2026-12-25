@@ -156,6 +156,7 @@ func secondStoredCharacter(f *FrontEnd, b []byte) (storedCharacter, error) {
 	if err != nil {
 		return storedCharacter{}, err
 	}
+	s.result.Face = int(c.A.Rest[0])
 	s.purse, s.items, s.filed = c.E.Money, items, filed
 	// The engine's first files had no D and zeros at A +0x2d..+0x2f, where the
 	// original stores the face, the skill and 5 or 4 (R2-SESSION-514).

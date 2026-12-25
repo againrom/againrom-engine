@@ -345,6 +345,7 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		freeze(body, binary.LittleEndian.Uint32(phase), complete)
 	}
 	spells := savedSpellIDs(state.Document)
+	buildings := savedVictimStructures(ms.World)
 	var bookCasts []sim.OriginalBookCast
 	took := map[sim.EntityID]bool{}
 	for _, b := range state.Actors {
@@ -405,14 +406,14 @@ func importSavedActorActions(ms *Mission, state *SnapshotSAVDocument) error {
 		// its order+0c, and the saved step goes on as saved: no attack is
 		// restored from it (AI-1252, SAV-1638).
 		movesOnly := binary.LittleEndian.Uint32(stateRaw) == 1 && order[8] == 1
-		victims := savedVictimsOf(ms.World, keys, bodyKeys, byIDForTargeting, b.EntityID, r, order, binary.LittleEndian.Uint32(stateRaw))
+		victims := savedVictimsOf(buildings, keys, bodyKeys, byIDForTargeting, b.EntityID, r, order, binary.LittleEndian.Uint32(stateRaw))
 		a.Struck, a.HasStruck, a.Stands = victims.struck, victims.hasStruck, victims.stands
 		if victims.strikes && (action == 0xd || action == 0xe) {
 			action = 3 // the executor's next pass stores it from progress 1 (AI-354)
 		}
 		if !movesOnly && !victims.between && (action == 0 || action == 1 || action == 2 || action == 3) {
 			a.Target, a.HasTarget = keys.Resolve(value("U5C"))
-			if s, ok := savedVictimStructure(ms.World, value("U5C")); ok && !a.HasTarget {
+			if s, ok := buildings[value("U5C")]; ok && !a.HasTarget {
 				a.Target, a.TargetKind, a.HasTarget = s, sim.AttackTargetStructure, true
 			}
 			if body, ok := bodyKeys[value("U5C")]; ok && !a.HasTarget {
@@ -544,7 +545,7 @@ type savedVictims struct {
 	stands bool
 }
 
-func savedVictimsOf(w *sim.World, keys *savedActorKeys, bodies savedActorNames, byID map[sim.EntityID]sim.Entity, id sim.EntityID, r *sav.DocumentRecordData, order []byte, state uint32) savedVictims {
+func savedVictimsOf(buildings map[uint32]sim.EntityID, keys *savedActorKeys, bodies savedActorNames, byID map[sim.EntityID]sim.Entity, id sim.EntityID, r *sav.DocumentRecordData, order []byte, state uint32) savedVictims {
 	var v savedVictims
 	stage, err := savedStructureValue(r, "Stage")
 	source := byID[id]
@@ -566,7 +567,7 @@ func savedVictimsOf(w *sim.World, keys *savedActorKeys, bodies savedActorNames, 
 		return v
 	}
 	key := binary.LittleEndian.Uint32(order[0x0c:])
-	if s, ok := savedVictimStructure(w, key); ok && !keys.Holds(key) {
+	if s, ok := buildings[key]; ok && !keys.Holds(key) {
 		v.queued, v.queuedKind, v.hasQueued = s, sim.AttackTargetStructure, true
 		return v
 	}
@@ -576,16 +577,17 @@ func savedVictimsOf(w *sim.World, keys *savedActorKeys, bodies savedActorNames, 
 	return v
 }
 
-// savedVictimStructure is the structure a victim word names: LOAD maps the word
-// to the Building as it maps it to a unit (UNIT-649).
-func savedVictimStructure(w *sim.World, key uint32) (sim.EntityID, bool) {
+// savedVictimStructures is the structure each victim word can name: LOAD maps
+// the word to the Building as it maps it to a unit (UNIT-649).
+func savedVictimStructures(w *sim.World) map[uint32]sim.EntityID {
 	rows, _, _ := w.SavedStructures()
+	named := make(map[uint32]sim.EntityID, len(rows))
 	for _, s := range rows {
-		if key != 0 && s.SourceKey == key {
-			return sim.EntityID(s.ID), true
+		if _, ok := named[s.SourceKey]; !ok && s.SourceKey != 0 {
+			named[s.SourceKey] = sim.EntityID(s.ID)
 		}
 	}
-	return 0, false
+	return named
 }
 
 // originalAttackCycle maps a targeted order's sub-phase U58, completion byte
