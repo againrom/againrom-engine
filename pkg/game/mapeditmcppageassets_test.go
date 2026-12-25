@@ -124,7 +124,7 @@ func TestReadWriteItemsPage(t *testing.T) {
 		itemIcons(x)
 		return ""
 	})
-	kinds := []string{"item", "weapon", "change", "material"}
+	kinds := []string{"item", "weapon", "change", "material", "factor"}
 	read := func(t *testing.T, h modHarness) flatPageRead {
 		rows := map[string]bool{}
 		every, _ := h.edits().ModPageFields(ui.ModItemsScope)

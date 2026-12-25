@@ -1,0 +1,13 @@
+# Adamantium weighs half as much, steel costs twice as much and an elven item
+# holds more magic.
+[[factor]]
+material = "Adamantium"
+weight   = 0.5
+
+[[factor]]
+material = "Steel"
+price    = 6
+
+[[factor]]
+tier = "Elven"
+mana = 6

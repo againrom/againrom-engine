@@ -332,11 +332,12 @@ type itemChangeAt = recordAt[mod.ItemChange]
 // itemsRows is the items page. Every item is chosen by its game name and
 // picture, every picture through the file choice; names are typed per language
 // and numbers as numbers. itemsArranged lays the records out.
-var itemsRows = pageRows{noted: true, files: func(*editorModDocument) []string { return itemFiles() },
+var itemsRows = pageRows{noted: true, files: func(*editorModDocument) []string { return append(itemFiles(), mod.FactorsFile) },
 	text: func(s *mapInspectionEdits) rowText { return s.itemNames }, arrange: itemsArranged,
 	// A change left with no field (its last one set back to the game's) is
-	// dropped: the reader refuses it.
+	// dropped, and so is a material or tier left with no factor: the reader refuses it.
 	after: func(_ kindFiles, d *mod.Data) error {
+		d.Factors.Rows = slices.DeleteFunc(d.Factors.Rows, func(r mod.FactorRow) bool { return len(r.Fields) == 0 })
 		d.Items.Changes = slices.DeleteFunc(d.Items.Changes, mod.ItemChange.Empty)
 		return nil
 	},
@@ -356,6 +357,8 @@ var itemsRows = pageRows{noted: true, files: func(*editorModDocument) []string {
 		addedItems(mod.ItemThing, "thing", itemBaseName, thingRows()...),
 		itemChanges,
 		itemMaterials,
+		itemFactorPick,
+		itemFactors,
 	}}
 
 func itemBaseName(r *mod.ItemRow) string { return r.Base }

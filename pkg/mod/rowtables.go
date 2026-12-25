@@ -18,7 +18,12 @@ func (t tomlTable) header() string {
 // row, "[name]" for a table that stands once. A key outside a table and a
 // table holds does not list are refused at their line.
 func rowTables(file string, data []byte, holds ...string) ([]tomlTable, error) {
-	tables, err := parseTOMLWith(data, tomlOptions{arrays: true})
+	return rowTablesWith(file, data, tomlOptions{arrays: true}, holds...)
+}
+
+// rowTablesWith is rowTables with the options o of the file's reader.
+func rowTablesWith(file string, data []byte, o tomlOptions, holds ...string) ([]tomlTable, error) {
+	tables, err := parseTOMLWith(data, o)
 	if err != nil {
 		return nil, fileError(file, err)
 	}

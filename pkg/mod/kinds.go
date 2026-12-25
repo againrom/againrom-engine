@@ -27,6 +27,7 @@ const (
 	SpeakersFile         = "data/speakers.toml"
 	StructuresFile       = "data/structures.toml"
 	ObjectsFile          = "data/objects.toml"
+	FactorsFile          = "data/factors.toml"
 	CreaturesFile        = "data/creatures.toml"
 	SpellsFile           = "data/spells.toml"
 	TerrainFile          = "data/terrain.toml"
@@ -184,6 +185,19 @@ const (
 var missionMapPaths, missionPagePaths, mapLabelPaths, missionDialoguePaths = missionTreeRows()
 
 var dataKinds = []DataKind{
+	// The factors apply before the items: an item's numbers and the check of
+	// a fire or water weapon read the changed factors.
+	{
+		Format: "TOML subset, numbers with a fraction", Language: "shared", Found: "held file", State: true,
+		Name: "factors", Files: []string{FactorsFile}, Key: "`material` or `tier`, its name in the item tables",
+		Class: CatalogData, Layer: LayerMerged,
+		Base:   "the materials and the tiers of the definition table with their seven factors",
+		Shared: mergedShared + "; one field is one factor of one material or tier",
+		read:   factorKind.read, write: factorKind.write,
+		order: func(d *Data) (bool, *Precedence) { return d.Factors.Empty(), &d.Factors.Order },
+		Draft: Drafting{Context: DraftAlways, Held: true}, drop: factorKind.drop,
+		summary: factorKind.summary,
+	},
 	{
 		Format: "TOML subset; PNG", Language: "shared", Found: "held file; row sprite", State: true,
 		Paths: []string{"assets/items/**/*.png"}, references: []Reference{ItemSprite},
@@ -667,7 +681,9 @@ func (r DataReader) text() (func(key string) (string, bool), error) {
 // Data is what the mods of a set declare, each kind in load order. A merged
 // kind holds the mods' layer records; the game merges them over layer 0.
 type Data struct {
-	Items      ItemData
+	Items ItemData
+	// Factors are what each mod changes of the materials and the tiers.
+	Factors    FactorData
 	Characters CharacterData
 	Screens    ScreenData
 	Companions CompanionData

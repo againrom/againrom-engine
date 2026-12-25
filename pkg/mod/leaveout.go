@@ -10,7 +10,7 @@ import (
 // line keeps its number, so a refusal of what is left names the lines of
 // src. left is the text left out; ok is false when no table holds line.
 func LeaveOut(src []byte, line int, alone ...string) (out []byte, left string, ok bool) {
-	tables, err := parseTOMLWith(src, tomlOptions{arrays: true})
+	tables, err := parseTOMLWith(src, tomlOptions{arrays: true, decimals: true})
 	if err != nil {
 		return nil, "", false
 	}

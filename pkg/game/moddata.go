@@ -22,6 +22,8 @@ type ModDataReport struct {
 	missionWarnings, metWarnings mod.Warnings
 	bodyWarnings                 mod.Warnings
 	modMissions                  mod.MissionData
+	// factors are the changed factors, checked once the items are applied.
+	factors []mod.FactorRow
 }
 
 // modDataKind is how one declared kind of the mods' data reaches the front end.
@@ -73,10 +75,25 @@ func classStep[R, C any](kind modClassKind[R, C]) modDataKind {
 func hasTable(f *FrontEnd) bool    { return f.Table != nil }
 func hasArchives(f *FrontEnd) bool { return f.Archives != nil && f.Archives.Containers != nil }
 
+var noItemTables = mod.Refuse("editor.mod.why.items", errors.New("the install has no item tables for the mods to extend"))
+
 // modDataAppliers apply each kind of mod.DataKinds, by its name. Screens and
 // settings reach no front end table: the window takes the screens
 // (ui.App.SetModScreens) and the mods' run takes the settings.
 var modDataAppliers = map[string]modDataKind{
+	"factors": {
+		empty: func(d mod.Data) bool { return d.Factors.Empty() },
+		ready: func(f *FrontEnd) bool {
+			return f.Table != nil && f.Table.Materials != nil && f.Table.Shapes != nil && f.Table.Weapons != nil
+		},
+		lacks: noItemTables,
+		set: func(f *FrontEnd, d mod.Data, r *ModDataReport) error {
+			rows, overrides, err := f.setModFactors(d.Factors)
+			r.override(overrides)
+			r.factors = rows
+			return err
+		},
+	},
 	"items": {
 		seat: func(f *FrontEnd, d mod.Data) {
 			f.Table.Mods.Documents = d.Documents
@@ -93,8 +110,9 @@ var modDataAppliers = map[string]modDataKind{
 			t := f.Table
 			return t != nil && t.Shapes != nil && t.Materials != nil && t.Armors != nil && t.Shields != nil && t.Weapons != nil
 		},
-		lacks: mod.Refuse("editor.mod.why.items", errors.New("the install has no item tables for the mods to extend")),
+		lacks: noItemTables,
 		set:   layered(func(f *FrontEnd, d mod.Data) ([]mod.Override, error) { return f.setModItems(d.Items) }),
+		check: func(f *FrontEnd, _ mod.Data, r *ModDataReport) error { return f.settleFactors(r.factors) },
 	},
 	"characters": {
 		empty: func(d mod.Data) bool { return d.Characters.Empty() },

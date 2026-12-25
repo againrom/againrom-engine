@@ -15,7 +15,8 @@ import (
 //   - values that are a string, a decimal integer, true or false, a one-line
 //     array of values, or a one-line inline table "{ key = value, ... }".
 //
-// Dotted keys, multi-line values, dates and floats are errors.
+// Dotted keys, multi-line values, dates and exponents are errors, and so is a
+// number with a fraction outside a file whose rows hold some.
 
 type tomlKind int
 
@@ -25,12 +26,14 @@ const (
 	tomlBool
 	tomlArray
 	tomlInline
+	tomlDecimal
 )
 
 type tomlValue struct {
 	kind tomlKind
 	str  string
 	num  int64
+	dec  float64
 	flag bool
 	list []tomlValue
 	tbl  []tomlPair
@@ -60,10 +63,12 @@ type tomlOptions struct {
 	// quotedKeys admits keys written as a basic or literal string, which may
 	// hold any character, in place of a plain key.
 	quotedKeys bool
+	// decimals admits numbers with a fraction, as 0.5.
+	decimals bool
 }
 
 func (k tomlKind) String() string {
-	return [...]string{"a string", "an integer", "a boolean", "an array", "an inline table"}[k]
+	return [...]string{"a string", "an integer", "a boolean", "an array", "an inline table", "a decimal number"}[k]
 }
 
 // parseTOML reads the subset. Top-level pairs come first as the table with the
@@ -170,7 +175,7 @@ func parseTOMLWith(data []byte, o tomlOptions) ([]tomlTable, error) {
 				after, n = code, last
 			}
 		}
-		val, rest, err := parseTOMLValue(strings.TrimSpace(after))
+		val, rest, err := parseTOMLValue(strings.TrimSpace(after), o.decimals)
 		if err != nil {
 			return nil, refuseIn("editor.mod.wrap.linekey", fmt.Errorf("line %d: %s: %w", first+1, key, err), err, first+1, key)
 		}
@@ -188,7 +193,8 @@ func parseTOMLWith(data []byte, o tomlOptions) ([]tomlTable, error) {
 	return tables, nil
 }
 
-func parseTOMLValue(v string) (tomlValue, string, error) {
+// parseTOMLValue reads the value v begins with; decimals admits a fraction.
+func parseTOMLValue(v string, decimals bool) (tomlValue, string, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
 		return tomlValue{}, "", Refuse("editor.mod.why.value.novalue", errors.New("no value"))
@@ -204,7 +210,7 @@ func parseTOMLValue(v string) (tomlValue, string, error) {
 			if strings.HasPrefix(rest, "]") {
 				return tomlValue{kind: tomlArray, list: list}, rest[1:], nil
 			}
-			item, after, err := parseTOMLValue(rest)
+			item, after, err := parseTOMLValue(rest, decimals)
 			if err != nil {
 				return tomlValue{}, "", err
 			}
@@ -236,7 +242,7 @@ func parseTOMLValue(v string) (tomlValue, string, error) {
 					return tomlValue{}, "", refuseWords("tomlinlinetwice", "%s is given twice in the inline table", key)
 				}
 			}
-			item, after, err := parseTOMLValue(rest[eq+1:])
+			item, after, err := parseTOMLValue(rest[eq+1:], decimals)
 			if err != nil {
 				return tomlValue{}, "", err
 			}
@@ -257,8 +263,24 @@ func parseTOMLValue(v string) (tomlValue, string, error) {
 		for end < len(v) && v[end] >= '0' && v[end] <= '9' {
 			end++
 		}
+		whole := end
+		if decimals && end+1 < len(v) && v[end] == '.' && v[end+1] >= '0' && v[end+1] <= '9' {
+			for end++; end < len(v) && v[end] >= '0' && v[end] <= '9'; {
+				end++
+			}
+		}
 		if end < len(v) && (v[end] == '.' || v[end] == 'e' || v[end] == 'E' || v[end] == '_' || v[end] == ':' || v[end] == '-') {
+			if decimals {
+				return tomlValue{}, "", refuseWords("tomlvalue", "cannot read the value %q", v)
+			}
 			return tomlValue{}, "", Refuse("editor.mod.why.tomldecimal", errors.New("only decimal integers are supported"))
+		}
+		if end > whole {
+			f, err := strconv.ParseFloat(v[:end], 64)
+			if err != nil {
+				return tomlValue{}, "", refuseWords("tomlvalue", "cannot read the value %q", v)
+			}
+			return tomlValue{kind: tomlDecimal, dec: f}, v[end:], nil
 		}
 		n, err := strconv.ParseInt(v[:end], 10, 64)
 		if err != nil {
@@ -293,7 +315,8 @@ func sameTOMLValue(a, b tomlValue) bool {
 // rewritePair is the one pair writer of the manifest and the data files: the
 // pair whose "=" is first at or after byte from of lines[n] takes value, and
 // its value's lines after the first are emptied; last is the line the pair
-// ended on. The value's own text is read strictly; an old value equal to value
+// ended on. The value's own text is read strictly, a fraction admitted: which
+// file may hold one its reader has judged; an old value equal to value
 // leaves every line as it was, a comment after the value stays, and so does
 // the text before the value.
 func rewritePair(lines []string, n, from int, value string) (last int, err error) {
@@ -311,14 +334,14 @@ func rewritePair(lines []string, n, from int, value string) (last int, err error
 	if !closed {
 		return n, refuseWords("tomlarrclosed", "%s: the array is not closed", key)
 	}
-	old, rest, err := parseTOMLValue(code)
+	old, rest, err := parseTOMLValue(code, true)
 	if err == nil {
 		err = onlyComment(rest)
 	}
 	if err != nil {
 		return n, refuseIn("editor.mod.wrap.field", fmt.Errorf("%s: %w", key, err), err, key)
 	}
-	next, _, err := parseTOMLValue(value)
+	next, _, err := parseTOMLValue(value, true)
 	if err != nil {
 		return n, refuseIn("editor.mod.wrap.newvalue", fmt.Errorf("%s: new value: %w", key, err), err, key)
 	}

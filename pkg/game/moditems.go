@@ -201,14 +201,15 @@ func resolveOriginalItem(r mod.ItemRow, class *itemClass, t *mapload.Table, what
 // refuses an item whose numbers the table cannot state exactly.
 func checkItemNumbers(r mod.ItemRow, code data.ItemCode, t *mapload.Table) error {
 	var defence, absorption, weight int32
+	shapes, materials := data.InstallScale(t.Shapes), data.InstallScale(t.Materials)
 	if r.SlotNo == 2 {
-		s, err := data.ShieldFromCode(code, t.Shapes, t.Materials, t.Shields)
+		s, err := data.ShieldFromCode(code, shapes, materials, t.Shields)
 		if err != nil {
 			return itemFileError(r.Mod, r.File, r.Line, "the item does not resolve: %v", err)
 		}
 		defence, absorption, weight = s.Defence, s.Absorption, s.Weight
 	} else {
-		a, err := data.ArmorFromCode(code, t.Shapes, t.Materials, t.Armors)
+		a, err := data.ArmorFromCode(code, shapes, materials, t.Armors)
 		if err != nil {
 			return itemFileError(r.Mod, r.File, r.Line, "the item does not resolve: %v", err)
 		}

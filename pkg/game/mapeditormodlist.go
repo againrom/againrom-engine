@@ -195,7 +195,11 @@ func (s *mapInspectionEdits) ShowModThing(page, key string) {
 			return
 		}
 		if at, err := s.pageOver(&itemsRows, d); err == nil {
-			if row, kind := itemsRows.row(key); kind.name != "" {
+			switch row, kind := itemsRows.row(key); kind.name {
+			case "":
+			case itemFactors.name:
+				s.factor = row.ID
+			default:
 				s.chooseItemBase(at.itemOwner(row))
 			}
 		}

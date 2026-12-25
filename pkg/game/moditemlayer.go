@@ -422,22 +422,29 @@ func checkWeaponDamage(modID, file string, line int, row string, set []mod.Weapo
 	if lo > hi {
 		return itemFileError(modID, file, line, "%s: damage-min is %d and damage-max is %d; damage-min must not exceed damage-max", row, lo, hi)
 	}
-	if kind := params[5]; kind != 11 && kind != 12 {
-		return nil
-	}
 	for shape := 0; shape < data.ShopShapes && shape < t.Shapes.Len(); shape++ {
 		for material := 0; material < data.ShopMaterials && material < t.Materials.Len(); material++ {
 			if masks[shape]&(1<<uint(material)) == 0 {
 				continue
 			}
-			base, spread := data.WeaponDamageScaled(t.Shapes, t.Materials, shape, material, lo, hi)
-			if base < 0 || base > 255 || spread < 0 || spread > 255 {
+			if base, spread, fits := byteDamage(params, t, shape, material); !fits {
 				return itemFileError(modID, file, line, "%s: damage-min %d and damage-max %d scale to base %d and spread %d at tier %q material %q; both must stay within 0..255",
 					row, lo, hi, base, spread, t.Shapes.EntryName(shape), t.Materials.EntryName(material))
 			}
 		}
 	}
 	return nil
+}
+
+// byteDamage is the damage of a weapon row at tier shape and material; fits is
+// false for a fire or water weapon whose damage leaves the byte the game keeps
+// each half in.
+func byteDamage(params []int32, t *mapload.Table, shape, material int) (base, spread int32, fits bool) {
+	if len(params) <= 7 || params[5] != 11 && params[5] != 12 {
+		return 0, 0, true
+	}
+	base, spread = data.WeaponDamageScaled(t.Shapes, t.Materials, shape, material, params[6], params[7])
+	return base, spread, base >= 0 && base <= 255 && spread >= 0 && spread <= 255
 }
 
 // pairPicture is the inventory picture of one pair a mod allows: the sprite
@@ -761,10 +768,13 @@ func (f *FrontEnd) setModItems(items mod.ItemData) ([]mod.Override, error) {
 				return nil, err
 			}
 			pictures = append(pictures, p)
-			price := data.ItemPrice(class.rows[row].Params[2], t.Shapes, t.Materials, data.ModItemShape, data.ModItemMaterial)
-			if price != r.Price {
-				return nil, itemFileError(r.Mod, r.File, r.Line, "the item table cannot state price %d for this item; it holds %d", r.Price, price)
+			// The row states its numbers by the install's common iron; a mod's
+			// factor of either then scales the item like any other of it.
+			stated := data.ItemPrice(class.rows[row].Params[2], data.InstallScale(t.Shapes), data.InstallScale(t.Materials), data.ModItemShape, data.ModItemMaterial)
+			if stated != r.Price {
+				return nil, itemFileError(r.Mod, r.File, r.Line, "the item table cannot state price %d for this item; it holds %d", r.Price, stated)
 			}
+			price := data.ItemPrice(class.rows[row].Params[2], t.Shapes, t.Materials, data.ModItemShape, data.ModItemMaterial)
 			added = append(added, mapload.ModItem{
 				Mod: r.Mod, Key: r.Key, Code: uint16(code), Row: uint8(row), StandInCode: uint16(in), StandInRow: uint8(inRow),
 				Price: price, Stock: r.Stock, Layer: layerDepth(r.Layer), Anchor: uint8(r.AnchorNo),

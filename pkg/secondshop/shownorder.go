@@ -6,11 +6,11 @@ import (
 )
 
 // ShownPrice is the price a shop cell and its total show. An item with no
-// effects shows the install's item record, unless a mod prices its pair: then
-// it shows what the deal takes.
+// effects shows the install's item record, unless a mod prices its pair or
+// changes the price factor of its tier or material: then it shows what the deal takes.
 func (t Tables) ShownPrice(it Item) int32 {
 	key, ok := t.NameKey(it)
-	if c := t.equipment(it.Table); c != nil && data.PairOf(c, it.Row, it.Class, it.Material).Price != nil {
+	if c := t.equipment(it.Table); c != nil && (data.PairOf(c, it.Row, it.Class, it.Material).Price != nil || repriced(t.Shapes, it.Class) || repriced(t.Materials, it.Material)) {
 		return it.Price
 	}
 	if ok && len(it.Effects) == 0 {
@@ -22,6 +22,17 @@ func (t Tables) ShownPrice(it Item) int32 {
 		}
 	}
 	return it.Price
+}
+
+// repriced reports that a mod changed the price factor of entry i of c, a tier
+// or material table.
+func repriced(c Collection, i int) bool {
+	own, ok := c.(data.ScaleTable)
+	if !ok {
+		return false
+	}
+	install, ok := data.InstallScale(own).(Collection)
+	return ok && factor(install, i, factorPrice) != factor(c, i, factorPrice)
 }
 
 func (t Tables) ShownFlag(it Item) bool {

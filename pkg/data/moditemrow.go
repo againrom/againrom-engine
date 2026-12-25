@@ -45,9 +45,11 @@ func attrColumn(a ItemAttr) (column, slot int) {
 
 // ReferenceColumn is the column value whose reference item carries v for the
 // attribute: v divided by the product of the reference shape's and material's
-// factor, rounded to the nearest integer.
+// factor, rounded to the nearest integer. The factors are the install's: a mod
+// that makes iron cheaper must not raise the row's items of other materials.
 func ReferenceColumn(shapes, materials ScaleTable, a ItemAttr, v int32) int32 {
 	_, slot := attrColumn(a)
+	shapes, materials = InstallScale(shapes), InstallScale(materials)
 	f := scale(shapes, ModItemShape, slot) * scale(materials, ModItemMaterial, slot)
 	if f <= 0 || math.IsNaN(f) || math.IsInf(f, 0) {
 		return v

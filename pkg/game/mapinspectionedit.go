@@ -59,6 +59,7 @@ type mapInspectionEdits struct {
 	spellStep                    int            // the open table's chosen row
 	itemBase                     string         // the items page's chosen base, "<kind>:<name or key>"
 	itemCell                     int            // the items page's chosen cell of its grid (itemCellValue), 0 for none
+	factor                       string         // the items page's chosen material or tier by its id, "" for its first
 	worldMission                 int            // the World map page's chosen mission, 0 for its first
 	worldPlay                    *worldMapState // the World map page's path preview while it runs, nil for none
 	undoWorkspace, redoWorkspace []editorWorkspaceSnapshot

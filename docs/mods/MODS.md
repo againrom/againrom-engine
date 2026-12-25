@@ -21,6 +21,7 @@ mission number. Only the manifest is required.
 <!-- fixed-tree:start -->
 | kind | paths | formats | found by | language |
 |---|---|---|---|---|
+| factors | `data/factors.toml` | TOML subset, numbers with a fraction | held file | shared |
 | items | `data/items.toml`, `assets/items/**/*.png` | TOML subset; PNG | held file; row sprite | shared |
 | characters | `data/characters.toml` | TOML subset | held file | shared |
 | screens | `data/screens.toml` | TOML subset | held file | shared |
@@ -155,6 +156,7 @@ catalog. Every held data file is read automatically before the optional entry sc
 
 | kind | file | key | layer | two mods on one record | see |
 |---|---|---|---|---|---|
+| factors | `data/factors.toml` | `material` or `tier`, its name in the item tables | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; one field is one factor of one material or tier | Materials and tiers in one place |
 | items | `data/items.toml` | the row: `key` (an added item or weapon row), `item` (a shipped row); a mask bit is one field of its row | catalog, merged | yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; one field is one number of a row, one mask bit (row, tier, material) or `off`; two mods adding one key need `load-after` too | Items, `DIV-1861`, `DIV-4005`, `DIV-4006`, `DIV-4007`, `docs/story/1201_1300/1272/story.md`, `docs/story/1501_1600/1509/story.md` |
 | characters | `data/characters.toml` | `key` (a character of the catalog); `target` (an edit of a definition row or a family of tier rows) | catalog, merged | catalog keys: yes, when `load-after` orders the mods: the later wins and the check names the override; without an order the launch is refused; `off` switches a mod's character off; target edits: all operations apply in load order, including overlapping families and rows, without requiring load-after | Guest parties, `docs/story/1201_1300/1278/story.md`, `docs/story/1501_1600/1508/story.md`, `DIV-4002`, `DIV-4003` |
 | screens | `data/screens.toml` | `key`, within the mod | configuration | no: a screen is its mod's own; one action is added by one mod | `DIV-1894`, `DIV-1906`, `docs/story/1201_1300/1277/story.md` |
@@ -1085,6 +1087,56 @@ doll_mfighter = "assets/items/meteoric-boots-man.png"
 doll_ffighter = "assets/items/meteoric-boots-woman.png"
 ```
 
+### Materials and tiers in one place
+
+A number of an armour, a shield or a weapon is its row's number times the
+factor of its tier times the factor of its material (`ITEM-SCALE-017`).
+`data/factors.toml` changes those factors: one `[[factor]]` moves every item of
+the material or tier in shops, on item cards, on heroes, on the creatures and
+people of maps and in random finds.
+
+```toml
+# Adamantium weighs half as much as iron and costs ten times as much.
+[[factor]]
+material = "Adamantium"
+weight   = 0.5
+price    = 10
+
+# Elven items hold more magic.
+[[factor]]
+tier = "Elven"
+mana = 6
+```
+
+| key | value |
+|---|---|
+| `material` | `Iron`, `Bronze`, `Steel`, `Silver`, `Gold`, `Mithrill`, `Adamantium`, `Meteoric`, `Wood`, `Magic Wood`, `Leather`, `Hard Leather`, `Dragon Leather`, `Bone`, `Crystal` or `None` |
+| `tier` | `Common`, `Uncommon`, `Rare`, `Very Rare` or `Elven`; in the second game also `Bad` and `Good` |
+| `price`, `weight`, `damage`, `to-hit`, `defence`, `absorption`, `mana` | the factor, a number from 0 to 2147483647 with or without a fraction: `2`, `0.5` |
+
+A row names one material or one tier and at least one factor. The value
+replaces the game's own factor; it does not multiply it. A factor left out
+stays the install's, and the two games hold different ones: the editor's Items
+page shows them under Materials and tiers. A changed factor of weight counts an
+item's weight, `mana` its magic capacity.
+
+- A number a `[[material]]` of `data/items.toml` states for one pair stands as
+  stated.
+- A `[[change]]`, an `[[item]]` and a `[[weapon]]` state a row's numbers by the
+  install's own factors, as without this file; the changed factors then apply.
+  Iron at a tenth of its price makes the iron item of a changed row ten times
+  cheaper and leaves its steel item alone.
+- An item's name is a whole line of its own in both games, so a material or a
+  tier has no name to change here.
+
+Refused with the file and the line: a name the open game does not have, a row
+with both names, with none or with no factor, a factor below 0, and a factor
+that takes an item of the tables past what an item holds: a weight or a mana
+capacity over 30000, or a damage of a `fire` or `water` weapon outside 0..255.
+Two mods on one factor of one material or tier need `load-after`; on different
+factors they need nothing. Both sides of a network game must have the same
+file.
+
 ### How far a number goes
 
 Health, mana, damage, to-hit, defence and absorption count in full up to
@@ -1099,6 +1151,7 @@ Health, mana, damage, to-hit, defence and absorption count in full up to
 | `data/creatures.toml` `stats` | protections, speed, sight | as the game's rows |
 | `data/items.toml` | damage of kinds `blade` to `shooting`, to-hit, defence, absorption | 1000000000 |
 | `data/items.toml` | damage of kinds `fire` and `water` | 255 |
+| `data/factors.toml` | every factor | 2147483647 |
 | `data/spells.toml` | the bounds of its own table | |
 | script action that sets a unit's health, defence or absorption | | 2147483647 |
 

@@ -307,7 +307,7 @@ func olderForm(p tomlPair, value string) bool {
 // row is appended with its keys as pad writes them. Every table of source
 // is a row of before, in order.
 func writeRows(source []byte, before, after []sourceRow, pad func(string) string) ([]byte, error) {
-	tables, err := parseTOMLWith(source, tomlOptions{arrays: true})
+	tables, err := parseTOMLWith(source, tomlOptions{arrays: true, decimals: true})
 	if err != nil {
 		return nil, err
 	}
@@ -474,7 +474,7 @@ func RewriteValues(source []byte, edits []ValueEdit) ([]byte, error) {
 		}
 	}
 	out := []byte(strings.Join(lines, ""))
-	if _, err := parseTOMLWith(out, tomlOptions{arrays: true, quotedKeys: true}); err != nil {
+	if _, err := parseTOMLWith(out, tomlOptions{arrays: true, quotedKeys: true, decimals: true}); err != nil {
 		return nil, err
 	}
 	return out, nil

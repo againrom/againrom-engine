@@ -45,6 +45,8 @@ The newest three releases stand here. Older ones are kept word for word in
 - [BASE] When a mod is opened from the editor's list of maps, a change typed in an open window is applied first and the editor asks about unsaved work. Before, the change was lost without a word.
 - [BASE] The editor tool write_dialogue refuses a `when` entry that holds both a pair of conditions and a hero word, and says to split it. Before, it kept the hero word and dropped the pair.
 - [BASE] The editor tool diff_mods also shows where a mission leads each hero. Before, two mods that differed only in that looked the same.
+- [BASE] A mod can change a material or a quality in one place: lighter adamantium, dearer steel, stronger elven things. Every sword, shield and armour of it follows, in shops, on heroes, on maps and in random finds.
+- [BASE] The Items page of the map editor has a list of the materials and qualities with their seven numbers. An empty field shows the number of the game.
 
 ## 0.180.1
 

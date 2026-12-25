@@ -382,10 +382,11 @@ func showItemGrid(at *pageAt) shown {
 // name (two armours from one game item), and a group is one record, so a
 // repeated heading takes its number. Else one group holds the chosen base's own
 // record and the changes of it, the chosen cell's card and its material
-// records.
+// records, and a last group the factors of the chosen material
+// or tier.
 func itemsArranged(page *fieldAt, out shown) shown {
 	x, shape := page.x, page.page.shape()
-	var top, card shown
+	var top, card, made shown
 	var blocks []shown
 	var rows []ui.ModRowAt
 	heads := map[string]bool{}
@@ -394,6 +395,8 @@ func itemsArranged(page *fieldAt, out shown) shown {
 		switch {
 		case !ok && (strings.HasPrefix(f.Key, itemsCellPrefix) || f.Key == itemsBaseChange):
 			card = append(card, f)
+		case !page.every && (f.Key == itemsFactorsKey || row.Kind == itemFactors.name):
+			made = append(made, f)
 		case !ok:
 			top = append(top, f)
 		case len(rows) == 0 || rows[len(rows)-1].Row != row.Row:
@@ -413,9 +416,10 @@ func itemsArranged(page *fieldAt, out shown) shown {
 		}
 		return top
 	}
+	made = inGroup(x.word("editor.items.factors"), made)
 	b, ok := page.itemBase()
 	if !ok {
-		return top
+		return append(top, made...)
 	}
 	head := b.label
 	var fields, cells shown
@@ -449,7 +453,7 @@ func itemsArranged(page *fieldAt, out shown) shown {
 		tiers, materials := itemGridSize(t)
 		head = page.offHead(fmt.Sprintf(x.word("editor.items.grid.head"), b.it.shown, b.block, itemFilled(now, tiers, materials), tiers*materials), rowOff(page.d.Items, b.it.name))
 	}
-	return append(top, inGroup(head, slices.Concat(fields, card, cells))...)
+	return slices.Concat(top, inGroup(head, slices.Concat(fields, card, cells)), made)
 }
 
 // itemOwner is the base whose view shows the record row ("install:<row name>",

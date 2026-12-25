@@ -1,0 +1,8 @@
+id          = "light-adamant"
+title       = "Light adamantium"
+version     = "1.0.0"
+author      = "Againrom"
+description = "Changes the numbers of adamantium, of steel and of the elven tier."
+api         = 1
+applies-to  = ["rom1", "rom2"]
+entry       = "main.star"

@@ -173,7 +173,7 @@ func warningPage(warning string) (string, bool) {
 	}{
 		{ui.ModTerrainScope, []string{mod.TerrainFile}},
 		{ui.ModCharactersScope, []string{mod.CharactersFile, mod.CompanionsFile}},
-		{ui.ModItemsScope, []string{mod.ItemsFile}},
+		{ui.ModItemsScope, []string{mod.ItemsFile, mod.FactorsFile}},
 		{ui.ModSpellsScope, []string{mod.SpellsFile}},
 		{ui.ModTownsScope, []string{mod.TownsFile}},
 		{ui.ModBodiesScope, append([]string{mod.BodiesFile}, mod.WeaponBodiesFiles...)},

@@ -68,11 +68,13 @@ type rowKind[K comparable, T any] struct {
 	// byLine marks rows the writer finds in the source by their line, so an
 	// edit of a key field moves no table.
 	byLine bool
+	// decimals marks a file whose numbers may have a fraction.
+	decimals bool
 	// row judges one row of a file, above being the rows before it; file judges
 	// them all together. Each is optional.
 	row  func(r *T, above []T) error
 	file func(rows []T) error
-	// record judges a merged record at the line of its field.
+	// record, optional, judges a merged record at the line of its field.
 	record func(r *T) error
 }
 
@@ -260,6 +262,39 @@ func boundField[T any, N ~int | ~int32](name string, lo, hi int64, at func(*T) *
 	return f
 }
 
+// decimalField is a key that holds a number from 0 to hi, with a fraction or
+// without one; only a kind marked decimals reads a fraction.
+func decimalField[T any](name string, hi float64, at func(*T) *float64) kindField[T] {
+	return kindField[T]{name: name,
+		read: func(v rowValue, r *T) error {
+			n := v.val.dec
+			switch v.val.kind {
+			case tomlInt:
+				n = float64(v.val.num)
+			case tomlDecimal:
+			default:
+				return v.bad("mustnumber", "%s must be a number, not %s", v.key, v.val.kind)
+			}
+			*at(r) = n
+			return checkDecimal(n, hi, func(id, format string, args ...any) error {
+				return v.bad(id, format, append([]any{v.key}, args...)...)
+			})
+		},
+		write: func(r T) (string, error) { return DecimalText(*at(&r)), nil },
+		lay:   func(r *T, from T) { *at(r) = *at(&from) }}
+}
+
+// checkDecimal refuses a number outside 0 to hi through bad.
+func checkDecimal(n, hi float64, bad func(id, format string, args ...any) error) error {
+	if n >= 0 && n <= hi {
+		return nil
+	}
+	return bad("range", "%s is %s; use %s to %s", DecimalText(n), "0", DecimalText(hi))
+}
+
+// DecimalText is n as a data file spells it: its shortest digits, no exponent.
+func DecimalText(n float64) string { return strconv.FormatFloat(n, 'f', -1, 64) }
+
 // flagField is a key that holds true or false.
 func flagField[T any](name string, at func(*T) *bool) kindField[T] {
 	return kindField[T]{name: name,
@@ -279,7 +314,7 @@ func (k rowKind[K, T]) field(name string) (kindField[T], bool) {
 // parse reads the kind's file of the mod id. A refusal names the file and the
 // line.
 func (k rowKind[K, T]) parse(id, file string, data []byte) ([]T, error) {
-	tables, err := rowTables(file, data, "[["+k.table+"]]")
+	tables, err := rowTablesWith(file, data, tomlOptions{arrays: true, decimals: k.decimals}, "[["+k.table+"]]")
 	if err != nil {
 		return nil, err
 	}
@@ -373,10 +408,10 @@ func (k rowKind[K, T]) ordinals(rows []T) map[K]int {
 	return ids
 }
 
-// merge is the records of the set after the layer step over an empty layer 0,
-// in the order of their ordinals, and the fields a later mod set over an
-// earlier one.
-func (k rowKind[K, T]) merge(rows []T, order Precedence) ([]T, []Override, error) {
+// merge is the records of the set after the layer step over base, layer 0, in
+// the order of their ordinals, and the fields a later mod set over an earlier
+// one. A record of base no row names is left out.
+func (k rowKind[K, T]) merge(rows []T, order Precedence, base ...T) ([]T, []Override, error) {
 	patches := make([]Patch[K, T], len(rows))
 	for i, r := range rows {
 		h := k.head(&r)
@@ -391,16 +426,20 @@ func (k rowKind[K, T]) merge(rows []T, order Precedence) ([]T, []Override, error
 				}
 			}}
 	}
-	l, err := Merge(k.called(), nil, k.id, patches, order, nil)
+	l, err := Merge(k.called(), base, k.id, patches, order, nil)
 	if err != nil {
 		return nil, nil, err
 	}
+	ids := k.ordinals(rows)
+	l.Records = slices.DeleteFunc(l.Records, func(r T) bool { _, named := ids[k.id(r)]; return !named })
 	for i := range l.Records {
+		if k.record == nil {
+			break
+		}
 		if err := k.record(&l.Records[i]); err != nil {
 			return nil, nil, err
 		}
 	}
-	ids := k.ordinals(rows)
 	slices.SortFunc(l.Records, func(a, b T) int { return ids[k.id(a)] - ids[k.id(b)] })
 	return l.Records, l.Overrides, nil
 }

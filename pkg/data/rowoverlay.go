@@ -12,6 +12,9 @@ type OverlayRow struct {
 	// Raw is the row's record bytes: the ten-byte block of five material masks
 	// for an armour, shield or weapon row. A nil Raw keeps the base row's.
 	Raw []byte
+	// Doubles are the row's factors, for a tier or a material. A nil Doubles
+	// keeps the base row's.
+	Doubles []float64
 	// Pairs are the numbers a mod states for single pairs of the row.
 	Pairs map[PairKey]PairNumbers
 }
@@ -29,18 +32,19 @@ type RowOverlay struct {
 	n    int
 }
 
-// NewRowOverlay lays rows over base. Negative indices and the reserved index 0
-// are ignored: row 0 of a one-based collection stays empty.
+// NewRowOverlay lays rows over base. A negative index is ignored, and so is
+// index 0 where base names nothing there: row 0 of a one-based collection stays
+// empty, while the materials and the tiers begin at 0.
 func NewRowOverlay(base Collection, rows map[int]OverlayRow) *RowOverlay {
 	o := &RowOverlay{base: base, rows: map[int]OverlayRow{}}
 	if base != nil {
 		o.n = base.Len()
 	}
 	for i, r := range rows {
-		if i < 1 {
+		if i < 0 || i == 0 && (o.n == 0 || base.EntryName(0) == "") {
 			continue
 		}
-		o.rows[i] = OverlayRow{Name: r.Name, Params: append([]int32(nil), r.Params...), Strings: slices.Clone(r.Strings), Raw: append([]byte(nil), r.Raw...), Pairs: r.Pairs}
+		o.rows[i] = OverlayRow{Name: r.Name, Params: append([]int32(nil), r.Params...), Strings: slices.Clone(r.Strings), Raw: append([]byte(nil), r.Raw...), Doubles: slices.Clone(r.Doubles), Pairs: r.Pairs}
 		if i+1 > o.n {
 			o.n = i + 1
 		}
@@ -127,15 +131,62 @@ func (o *RowOverlay) EntryRaw(i int) []byte {
 	return nil
 }
 
-// EntryDoubles is the base row's doubles when the base has them, else nil: a
-// mod states none. The second game's shop reads every collection through this
-// method, so an overlay without it is no table there.
+// EntryDoubles is the overlay row's doubles when it gives some, else the base
+// row's when the base has them, else nil. The second game's shop reads every
+// collection through this method, so an overlay without it is no table there.
 func (o *RowOverlay) EntryDoubles(i int) []float64 {
+	if r, ok := o.rows[i]; ok && r.Doubles != nil {
+		return r.Doubles
+	}
 	if d, ok := o.base.(interface{ EntryDoubles(int) []float64 }); ok && o.inBase(i) {
 		return d.EntryDoubles(i)
 	}
 	return nil
 }
+
+// Base is the collection the overlay lies over: the install's own rows.
+func (o *RowOverlay) Base() Collection { return o.base }
+
+// InstallScale is the scale beneath the mods' factors: t itself where no mod
+// changed one.
+func InstallScale(t ScaleTable) ScaleTable {
+	if o, ok := t.(*RowOverlay); ok {
+		if base, ok := o.base.(ScaleTable); ok {
+			return base
+		}
+	}
+	return t
+}
+
+// WithFactors is the scale t where the entries that set names take the factors
+// it gives, by their place among the seven an item is counted by; the others
+// stay as t holds them. False for a table no row can be laid over.
+func WithFactors(t ScaleTable, set map[int]map[int]float64) (ScaleTable, bool) {
+	base, ok := t.(Collection)
+	if !ok {
+		return t, false
+	}
+	rows := map[int]OverlayRow{}
+	for i, factors := range set {
+		d := slices.Clone(t.EntryDoubles(i))
+		for at, f := range factors {
+			if firstFactorSlot+at >= len(d) {
+				return t, false
+			}
+			d[firstFactorSlot+at] = f
+		}
+		rows[i] = OverlayRow{Name: base.EntryName(i), Params: base.EntryParams(i), Doubles: d}
+	}
+	return NewRowOverlay(base, rows), true
+}
+
+// Factor is factor at of entry i of t, by the same place.
+func Factor(t ScaleTable, i, at int) float64 { return scale(t, i, firstFactorSlot+at) }
+
+// firstFactorSlot is where a tier's and a material's seven factors begin:
+// price, weight, damage, to-hit, defence, absorption and magic capacity stand
+// one after another (ITEM-LADDER-019).
+const firstFactorSlot = scalePriceSlot
 
 // BaseLen is the number of rows of the collection the overlay lies over.
 func (o *RowOverlay) BaseLen() int {

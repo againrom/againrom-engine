@@ -12,6 +12,7 @@ import (
 // kindFixtures names, for each declared kind, the fixture mod of
 // pkg/modrt/testdata/mods that carries a file of it.
 var kindFixtures = map[string]string{
+	"factors":       "light-adamant",
 	"items":         "heavy-armor",
 	"characters":    "archer-girl",
 	"screens":       "mission-abandon",
